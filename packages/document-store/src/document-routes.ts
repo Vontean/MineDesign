@@ -26,7 +26,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { contentTypeOf, DocumentStore, watchExternalEdits, type DocumentLayout } from './document-store.ts';
-import { DECK_ROUTES, type DocumentChangeEvent, type GenericPublishError, type WireEntry } from '../../contracts/src/file-protocol.ts';
+import { DECK_ROUTES, type DeckChangeEvent, type GenericPublishError, type WireEntry } from '../../contracts/src/file-protocol.ts';
 
 /** 这次请求的权限与响应头（网关与 Web 服务不同）。 */
 export interface DocumentRouteOptions {
@@ -76,12 +76,20 @@ export interface DocumentServerOptions {
   maxDecks?: number;
 }
 
+/** 编辑器页面在发布请求里带的页面 id，与事件流的 `?client=` 相同。 */
+const CLIENT_HEADER = 'x-minedesign-client';
+
+function clientIdOf(value: string | string[] | null | undefined): string | null {
+  return typeof value === 'string' && /^[A-Za-z0-9-]{1,64}$/.test(value) ? value : null;
+}
+
 interface OpenDeck {
   grant: string;
   kind: EditorKind;
   dir: string;
   store: DocumentStore;
-  clients: Set<ServerResponse>;
+  /** 事件流连接与它所属编辑器页面的 id（`?client=`）；没带 id 的连接为 null。 */
+  clients: Map<ServerResponse, string | null>;
   stopWatch: (() => void) | null;
 }
 
@@ -313,7 +321,7 @@ export class DocumentServer {
       kind,
       dir,
       store: this.#createStore(dir, kind),
-      clients: new Set(),
+      clients: new Map(),
       stopWatch: null,
     };
     this.#byGrant.set(deck.grant, deck);
@@ -484,6 +492,11 @@ export class DocumentServer {
     }
     const outcome = await deck.store.publish(files);
     sendJson(response, outcome.status, outcome.body);
+    // 编辑器自己的保存不经文件监听（ownWrites 会过滤）；同一作品的其他页面靠这里收到改动（#41）
+    const client = clientIdOf(request.headers[CLIENT_HEADER]);
+    if (outcome.status === 200 && client !== null && deck.clients.size > 0) {
+      this.#broadcast(deck, { type: 'external-change', paths: Object.keys(files), ver: (await deck.store.listing()).ver }, client);
+    }
   }
 
   async #upload(deck: OpenDeck, request: IncomingMessage, response: ServerResponse): Promise<void> {
@@ -505,7 +518,7 @@ export class DocumentServer {
       'X-Accel-Buffering': 'no',
     });
     response.write(': connected\n\n');
-    deck.clients.add(response);
+    deck.clients.set(response, clientIdOf(new URL(request.url ?? '', 'http://localhost').searchParams.get('client')));
     deck.stopWatch ??= watchExternalEdits(
       deck.store,
       event => this.#broadcast(deck, event),
@@ -525,9 +538,10 @@ export class DocumentServer {
     response.on('close', done);
   }
 
-  #broadcast(deck: OpenDeck, event: DocumentChangeEvent): void {
+  /** 推送给事件流；except 是发起这次改动的编辑器页面，它自己不需要回声。 */
+  #broadcast(deck: OpenDeck, event: DeckChangeEvent, except: string | null = null): void {
     const frame = `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`;
-    for (const client of deck.clients) client.write(frame);
+    for (const [client, id] of deck.clients) if (except === null || id !== except) client.write(frame);
   }
 
   async #serveBlob(request: IncomingMessage, response: ServerResponse, id: string, decks: readonly OpenDeck[]): Promise<void> {
@@ -630,7 +644,7 @@ export class DocumentServer {
   #release(deck: OpenDeck): void {
     deck.stopWatch?.();
     deck.stopWatch = null;
-    for (const client of deck.clients) client.end();
+    for (const client of deck.clients.keys()) client.end();
     deck.clients.clear();
   }
 

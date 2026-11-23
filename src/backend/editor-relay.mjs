@@ -7,7 +7,8 @@ export function createEditorRelay(origin) {
   async function proxy({method='GET',path:target,headers={},body,offset=0}){
     if(typeof target!=='string'||!PROXY_PATH.test(target)||target.includes('..'))throw new Error('不允许代理的路径');
     if(!['GET','HEAD','POST'].includes(method))throw new Error('不允许的请求方法');
-    const send={};for(const name of ['content-type','accept'])if(typeof headers[name]==='string')send[name]=headers[name];
+    // x-minedesign-client：编辑器页面 id，服务据此把保存推给同一作品的其他页面
+    const send={};for(const name of ['content-type','accept','x-minedesign-client'])if(typeof headers[name]==='string')send[name]=headers[name];
     if(method==='POST')send.origin=origin();
     const response=await fetch(origin()+target,{method,headers:send,...(method==='POST'&&body!==undefined?{body:Buffer.from(body,'base64')}:{})});
     const bytes=Buffer.from(await response.arrayBuffer());
@@ -39,7 +40,8 @@ export function createEditorRelay(origin) {
     return entry;
   }
   async function events({path:target,after=0,waitMs=15000}){
-    if(typeof target!=='string'||!/^\/(?:design|design-system)\/[A-Za-z0-9_-]+\/__deck\/events$/.test(target))throw new Error('不允许订阅的路径');
+    // 每个编辑器页面带自己的 ?client=，各自一条上游连接，不收自己保存的回声
+    if(typeof target!=='string'||!/^\/(?:design|design-system)\/[A-Za-z0-9_-]+\/__deck\/events(?:\?client=[A-Za-z0-9-]{1,64})?$/.test(target))throw new Error('不允许订阅的路径');
     const entry=feed(target);
     if(after<0)return {events:[],cursor:entry.seq};
     if(after>entry.seq)after=0;

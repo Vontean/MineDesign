@@ -93,9 +93,9 @@ export function createHotChannel(win: Window & typeof globalThis, backend: Backe
 type HotChannel = ReturnType<typeof createHotChannel>;
 
 /** 订阅 `__deck/events`：deck 被编辑器以外的东西改了时，交给运行时就地应用；运行时不接手时先发布自己的改动再重新载入。 */
-function watchDeckEvents(win: Window & typeof globalThis, base: string, backend: Backend, link: ParentLink | null, hot: HotChannel): () => void {
+function watchDeckEvents(win: Window & typeof globalThis, base: string, backend: Backend, link: ParentLink | null, hot: HotChannel, clientId: string): () => void {
   if (typeof win.EventSource !== 'function') return () => {};
-  const source = new win.EventSource(base + DECK_ROUTES.events);
+  const source = new win.EventSource(`${base}${DECK_ROUTES.events}?client=${clientId}`);
   let reloading = false;
   source.addEventListener('external-change', async event => {
     if (reloading) return;
@@ -130,7 +130,9 @@ export interface InstallEditorHostOptions {
 export function connectEditorHost(options: InstallEditorHostOptions = {}): SlidesHost {
   const win = options.win ?? window;
   const base = options.base ?? new URL('./', win.location.href).href;
-  const backend = createHttpBackend(base, (...args) => win.fetch(...args));
+  // 页面 id：同一作品在多个页面打开时，服务按它把一个页面的保存推给其他页面
+  const clientId = win.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2);
+  const backend = createHttpBackend(base, (...args) => win.fetch(...args), clientId);
   const canEdit = readSessionCanEdit(base, (...args) => win.fetch(...args));
   const link = windowParentLink(win);
   const disposeLocale = installUiLocale(win, link);
@@ -146,7 +148,7 @@ export function connectEditorHost(options: InstallEditorHostOptions = {}): Slide
     ...(chat ? { chat: chat.capability } : {}),
     ...(options.commentLabels ? { commentLabels: options.commentLabels } : {}),
   });
-  watchDeckEvents(win, base, backend, link, hot);
+  watchDeckEvents(win, base, backend, link, hot, clientId);
   if (link) {
     link.onMessage(async message => {
       if (message.type !== 'editor:flush') return;

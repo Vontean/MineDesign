@@ -33,8 +33,11 @@ function upstreamError(message: string): PublishError {
   return { code: 'upstream_error', message };
 }
 
-/** 转发给 Runtime 的幻灯片路由（base 是编辑器页面的地址，以 / 结尾）。失败时抛路由返回的 PublishError。 */
-export function createHttpBackend(base: string, fetchImpl: typeof fetch = (...args) => fetch(...args)): Backend {
+/**
+ * 转发给 Runtime 的幻灯片路由（base 是编辑器页面的地址，以 / 结尾）。失败时抛路由返回的 PublishError。
+ * clientId 是这个编辑器页面的 id：发布时带上，服务把改动推给同一作品的其他页面，不推回给自己。
+ */
+export function createHttpBackend(base: string, fetchImpl: typeof fetch = (...args) => fetch(...args), clientId?: string): Backend {
   const pending = new Set<Promise<unknown>>();
   const track = <T>(work: Promise<T>): Promise<T> => {
     pending.add(work);
@@ -48,7 +51,7 @@ export function createHttpBackend(base: string, fetchImpl: typeof fetch = (...ar
         (async () => {
           const res = await fetchImpl(base + DECK_ROUTES.publish, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', ...(clientId ? { 'X-MineDesign-Client': clientId } : {}) },
             body: JSON.stringify(await encodeWireBatch(batch)),
           });
           const body: unknown = await res.json().catch(() => undefined);

@@ -106,34 +106,6 @@ function countPortContentBytes(files?: Dynamic): Dynamic {
   }
   return bytes;
 }
-function describeIndexMergeConflict(
-  conflict?: Dynamic,
-  details?: Dynamic,
-): Dynamic {
-  let properties: Dynamic = [
-      ...new Set(details.map(describeMergeField)),
-    ],
-    valueSummary: Dynamic =
-      details.length === 1 && details[0].kind !== "text"
-        ? ": yours " +
-          (details[0].to ?? "removed") +
-          ", theirs " +
-          (details[0].theirs ?? "removed")
-        : "",
-    propertySummary: Dynamic =
-      properties.slice(0, 3).join(", ") +
-      (properties.length > 3
-        ? " and " + String(properties.length - 3) + " more"
-        : "");
-  return (
-    "You and someone else changed the same thing on \u201C" +
-    conflict.replace(/\.dc\.html$/, "") +
-    "\u201D at the same moment (" +
-    propertySummary +
-    valueSummary +
-    "). Yours was kept."
-  );
-}
 function describeSamePropertyConflict(
   conflict?: Dynamic,
   details?: Dynamic,
@@ -213,7 +185,6 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
       handleRemoteUpdate: (update): Dynamic => handleRemoteUpdate(update),
       shouldHoldRemoteFile: (relativePath): Dynamic => shouldHoldRemoteFile(relativePath),
       hasUnsavedFileEdits: (relativePath): Dynamic => hasUnsavedFileEdits(relativePath),
-      describeIndexMergeConflict: describeIndexMergeConflict,
       describeSamePropertyConflict: describeSamePropertyConflict,
     }),
     rememberArtboards: Dynamic = (files?: Dynamic): Dynamic => {
@@ -2078,7 +2049,6 @@ export {
   canSaveDesignFile,
   countPortContentBytes,
   createFilesDesignDocument,
-  describeIndexMergeConflict,
   describeMissingDesignFile,
   describeReservedDesignFilename,
   describeSamePropertyConflict,

@@ -49,7 +49,6 @@ var lastDesignInteractionAt: Dynamic;
 var initialDesignTitle: Dynamic;
 var DESIGN_FOCUS_WAIT_MS: Dynamic;
 var RELATIVE_ASSET_REFERENCE_PATTERN: Dynamic;
-var LAST_FOCUSED_ARTBOARD_KEY: Dynamic;
 var DESIGN_FILES_READ_FAILURE_MESSAGE: Dynamic;
 var loadDesignDocumentTree: Dynamic;
 function captureDesignViewState(): Dynamic {
@@ -155,6 +154,40 @@ function showOverwrittenEditNotice(edit?: Dynamic): Dynamic {
       {uiMessage("canvas.designBootstrap.putMyChangeBack")}
     </Button>,
   );
+}
+// 同一块画板一次只留一条三选一提示：长时间未回应时重新提示，先关掉旧的
+const boardClashNoticeIds: Map<string, number> = new Map();
+/** 同一处被双方改动、或正在编辑的画板被删除时，让用户选择保留哪个版本（#41）。 */
+function showBoardClashNotice(offer?: Dynamic): Dynamic {
+  let title: Dynamic = offer.file.replace(/\.dc\.html$/, ""),
+    previousId: Dynamic = boardClashNoticeIds.get(offer.file),
+    noticeId: Dynamic = 0,
+    choose: Dynamic = (resolve?: Dynamic): Dynamic => (): Dynamic => {
+      boardClashNoticeIds.delete(offer.file);
+      closeEditorToast(noticeId);
+      resolve();
+    };
+  previousId !== undefined && closeEditorToast(previousId);
+  noticeId = showEditorActionToast(
+    offer.deleted
+      ? uiMessage("canvas.designBootstrap.boardDeletedWhileEditing", { title: String(title) })
+      : uiMessage("canvas.designBootstrap.boardChangedWhileEditing", { title: String(title) }),
+    <>
+      <Button type={"button"} variant={"ghost"} data-testid={"mega-board-clash-theirs"} onClick={choose(offer.takeTheirs)}>
+        {offer.deleted ? uiMessage("canvas.designBootstrap.confirmDelete") : uiMessage("canvas.designBootstrap.useTheirs")}
+      </Button>
+      <Button type={"button"} variant={"ghost"} data-testid={"mega-board-clash-mine"} onClick={choose(offer.keepMine)}>
+        {uiMessage("canvas.designBootstrap.keepMine")}
+      </Button>
+      <Button type={"button"} variant={"primary"} data-testid={"mega-board-clash-copy"} onClick={choose(offer.keepMineAsCopy)}>
+        {uiMessage("canvas.designBootstrap.keepMineAsCopy")}
+      </Button>
+    </>,
+    (): Dynamic => {
+      boardClashNoticeIds.get(offer.file) === noticeId && boardClashNoticeIds.delete(offer.file);
+    },
+  );
+  boardClashNoticeIds.set(offer.file, noticeId);
 }
 function hasDesignIndexListing(
   listing?: Dynamic,
@@ -837,7 +870,8 @@ async function bootDesignDocument({
           artboardStorePath(file) ===
             currentEditingArtboardPath() &&
           shouldDeferDesignRestart(),
-        sameBoardRule: LAST_FOCUSED_ARTBOARD_KEY,
+        // 不设 sameBoardRule：同一画板双方都改时先三方合并，合并不了或被删除时弹出三选一（#41）
+        onBoardClash: showBoardClashNotice,
         onSaveDropped: showOverwrittenEditNotice,
         saveStash: deferCrashStashAccess(
           restoreBrowserCrashStash("design"),
@@ -1047,7 +1081,6 @@ export {
   hasDesignFilesListing,
   hasDesignIndexListing,
   initialDesignTitle,
-  LAST_FOCUSED_ARTBOARD_KEY,
   lastDesignInteractionAt,
   lastFocusedDesignFile,
   loadDesignDocumentTree,
@@ -1098,7 +1131,6 @@ export function installApplicationDesignBootstrap(): () => void {
     DESIGN_FOCUS_WAIT_MS = 5e3;
     RELATIVE_ASSET_REFERENCE_PATTERN =
       /(?:\b(?:href|src)\s*=\s*["']|url\(\s*["']?)(?!(?:[a-z][a-z0-9+.-]*:|\/|#))([^"'()?#\s]+)/gi;
-    LAST_FOCUSED_ARTBOARD_KEY = "last";
     DESIGN_FILES_READ_FAILURE_MESSAGE =
       "Couldn\u2019t read this canvas\u2019s files. Reload to try again.";
     loadDesignDocumentTree = async (bootArgs?: Dynamic): Promise<Dynamic> => {

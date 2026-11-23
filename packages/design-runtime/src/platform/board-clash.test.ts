@@ -8,6 +8,29 @@ import { installEditorModelHistoryRebase } from "../editor/model/history-rebase"
 import { installEditorModelThreeWayMerge } from "../editor/model/three-way-merge";
 import { createBoardClashes } from "./board-clash";
 
+// 画板合并换成按“键=值;”逐项合并的替身：只验证冲突流程怎样使用合并结果，真实 HTML 合并由基线场景覆盖。
+// 不是“键=值”格式的内容视为无法合并，与真实实现对缺少共同祖先的文本一致。
+vi.mock("../editor/model/three-way-merge", async (original) => {
+  const actual: Record<string, unknown> = await original();
+  const parse = (text: string) =>
+    /^(\w+=[^;]*;)+$/.test(text) ? new Map(text.slice(0, -1).split(";").map((pair) => pair.split("=") as [string, string])) : null;
+  const mergeDcDocuments = (baseText: string, mineText: string, theirsText: string) => {
+    const [base, mine, theirs] = [baseText, mineText, theirsText].map(parse);
+    const regions = { template: "same", script: "same", outer: "same" };
+    if (!base || !mine || !theirs) return { ok: false, why: "unparseable", applied: [], overlaps: [], regions, guard: {} };
+    const merged = new Map(theirs), applied: unknown[] = [], overlaps: unknown[] = [];
+    for (const [key, value] of mine) {
+      if (base.get(key) === value || theirs.get(key) === value) continue;
+      const change = { tid: 0, kind: "text", name: key, from: base.get(key), to: value };
+      if (theirs.get(key) !== base.get(key)) overlaps.push({ ...change, theirs: theirs.get(key) });
+      merged.set(key, value);
+      applied.push(change);
+    }
+    return { ok: true, merged: [...merged].map(([key, value]) => `${key}=${value};`).join(""), applied, overlaps, regions, guard: {} };
+  };
+  return { ...actual, mergeDcDocuments };
+});
+
 // 路径、哈希与合并函数由各模块的初始化函数提供，顺序与应用启动一致
 beforeAll(() => {
   installPlatformDocumentValues()();
@@ -93,7 +116,6 @@ function setup(options: Record<string, unknown> = {}, initialFiles: Record<strin
     handleRemoteUpdate,
     shouldHoldRemoteFile: (path: string) => holdSet.has(path),
     hasUnsavedFileEdits: (path: string) => host.state.content.files[path] !== host.loadedFiles[path],
-    describeIndexMergeConflict: () => "index merge",
     describeSamePropertyConflict: () => "same property",
   } as never);
   return { clashes, host, remote, notices, offers, holdSet, liveHashes, publishedHashes, publisher, adoptRemoteFiles, handleRemoteUpdate, scheduleLocalSave, replaceDocument, timerQueue, index, advance: (ms: number) => void (clock += ms) };
@@ -194,8 +216,8 @@ describe("同名画板冲突：用户的选择", () => {
     await vi.waitFor(() => expect(t.replaceDocument).toHaveBeenCalled());
     const files = t.host.state.content.files;
     expect(files[BOARD]).toBe("theirs");
-    expect(files["home my copy.dc.html"]).toBe("mine");
-    expect(JSON.parse(files["canvas.json"]).artboards.map((board: any) => board.file)).toContain("home my copy.dc.html");
+    expect(files["home-my-copy.dc.html"]).toBe("mine");
+    expect(JSON.parse(files["canvas.json"]).artboards.map((board: any) => board.file)).toContain("home-my-copy.dc.html");
   });
 
   it("同一个提示只响应第一次点击", async () => {
@@ -209,9 +231,9 @@ describe("同名画板冲突：用户的选择", () => {
   });
 
   it("副本名被占用时顺延编号", () => {
-    const t = setup({}, { [BOARD]: "mine", "home my copy.dc.html": "x" });
-    expect(t.clashes.createMyCopy(BOARD, "copy-body")).toBe("home my copy 2.dc.html");
-    expect(t.clashes.createMyCopy(BOARD, "again", true)).toBe("home 2.dc.html");
+    const t = setup({}, { [BOARD]: "mine", "home-my-copy.dc.html": "x" });
+    expect(t.clashes.createMyCopy(BOARD, "copy-body")).toBe("home-my-copy-2.dc.html");
+    expect(t.clashes.createMyCopy(BOARD, "again", true)).toBe("home-2.dc.html");
   });
 });
 
@@ -257,9 +279,9 @@ describe("同名画板冲突：规则与相同内容", () => {
     await t.clashes.handleBoardClash(PATH, sha("theirs"), "remote-while-editing");
     const files = t.host.state.content.files;
     expect(files[BOARD]).toBe("theirs");
-    expect(files["home 2.dc.html"]).toBe("mine-new");
-    expect(t.index.order).toEqual([BOARD, "home 2.dc.html"]);
-    expect(t.index.boards["home 2.dc.html"]).toEqual(t.index.boards[BOARD]);
+    expect(files["home-2.dc.html"]).toBe("mine-new");
+    expect(t.index.order).toEqual([BOARD, "home-2.dc.html"]);
+    expect(t.index.boards["home-2.dc.html"]).toEqual(t.index.boards[BOARD]);
     expect(t.scheduleLocalSave).toHaveBeenCalled();
     expect(t.clashes.isResolving(BOARD)).toBe(false);
   });
@@ -386,5 +408,73 @@ describe("无冲突时没有副作用", () => {
     await t.clashes.handleBoardClash(PATH, null, "remote-while-editing");
     expect(t.offers).toHaveLength(0);
     expect(t.clashes.hasClash(BOARD)).toBe(false);
+  });
+});
+
+describe("同名画板冲突：三方合并（#41）", () => {
+  const base = "title=原标题;intro=原段落;card=原卡片;";
+
+  function clash(mine: string, theirs: string) {
+    const t = setup({}, { [BOARD]: mine });
+    t.host.savedFiles[BOARD] = base;
+    t.host.loadedFiles[BOARD] = base;
+    t.remote[BOARD] = theirs;
+    t.publishedHashes.set(PATH, sha(theirs));
+    return t;
+  }
+
+  it("双方改的不是同一处：自动合并，不弹选择", async () => {
+    const theirs = "title=原标题;intro=外部段落;card=原卡片;";
+    const t = clash("title=本地标题;intro=原段落;card=原卡片;", theirs);
+    await t.clashes.handleBoardClash(PATH, sha(theirs), "remote-while-editing");
+    expect(t.offers).toHaveLength(0);
+    expect(t.host.state.content.files[BOARD]).toBe("title=本地标题;intro=外部段落;card=原卡片;");
+    expect(t.host.savedFiles[BOARD]).toBe(theirs);
+    expect(t.scheduleLocalSave).toHaveBeenCalled();
+  });
+
+  it("同一处被双方改动：弹出选择，选择前不改本地内容", async () => {
+    const mine = "title=本地标题;intro=原段落;card=我的卡片;";
+    const theirs = "title=外部标题;intro=外部段落;card=原卡片;";
+    const t = clash(mine, theirs);
+    await t.clashes.handleBoardClash(PATH, sha(theirs), "remote-while-editing");
+    expect(t.offers).toHaveLength(1);
+    expect(t.offers[0].deleted).toBe(false);
+    expect(t.adoptRemoteFiles).not.toHaveBeenCalled();
+    expect(t.host.state.content.files[BOARD]).toBe(mine);
+  });
+
+  it("保留我的：同一处用我的，双方在其他位置的改动都保留", async () => {
+    const theirs = "title=外部标题;intro=外部段落;card=原卡片;";
+    const t = clash("title=本地标题;intro=原段落;card=我的卡片;", theirs);
+    await t.clashes.handleBoardClash(PATH, sha(theirs), "remote-while-editing");
+    t.offers[0].keepMine();
+    await vi.waitFor(() => expect(t.adoptRemoteFiles).toHaveBeenCalled());
+    expect(t.host.state.content.files[BOARD]).toBe("title=本地标题;intro=外部段落;card=我的卡片;");
+    expect(t.host.savedFiles[BOARD]).toBe(theirs);
+    expect(t.liveHashes.get(PATH)).toBe(sha(theirs));
+    expect(t.clashes.hasClash(BOARD)).toBe(false);
+  });
+
+  it("采用对方：同一处用对方的，我在其他位置的改动保留", async () => {
+    const theirs = "title=外部标题;intro=外部段落;card=原卡片;";
+    const t = clash("title=本地标题;intro=原段落;card=我的卡片;", theirs);
+    await t.clashes.handleBoardClash(PATH, sha(theirs), "remote-while-editing");
+    t.offers[0].takeTheirs();
+    await vi.waitFor(() => expect(t.adoptRemoteFiles).toHaveBeenCalled());
+    expect(t.host.state.content.files[BOARD]).toBe("title=外部标题;intro=外部段落;card=我的卡片;");
+    expect(t.clashes.hasClash(BOARD)).toBe(false);
+  });
+
+  it("提示期间对方又改了：采用对方退回整份替换，不用过期的合并结果", async () => {
+    const theirs = "title=外部标题;intro=外部段落;card=原卡片;";
+    const t = clash("title=本地标题;intro=原段落;card=我的卡片;", theirs);
+    await t.clashes.handleBoardClash(PATH, sha(theirs), "remote-while-editing");
+    const newer = "title=更新的标题;intro=外部段落;card=原卡片;";
+    t.remote[BOARD] = newer;
+    t.publishedHashes.set(PATH, sha(newer));
+    t.offers[0].takeTheirs();
+    await vi.waitFor(() => expect(t.adoptRemoteFiles).toHaveBeenCalled());
+    expect(t.host.state.content.files[BOARD]).toBe(newer);
   });
 });
