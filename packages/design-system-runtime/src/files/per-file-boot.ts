@@ -154,6 +154,8 @@ async function bootPerFileDesignSystem(
           showEditorPromiseNotification(message, null);
         },
         generated: true,
+        // 同一处被双方改动时弹出三选一，不静默保留本地版本（#43）
+        clash: "ask",
         onEvent: (eventType: string, eventData: unknown) =>
           designSystemFilesDebugger?.event("ds-" + eventType, eventData),
         reveal: designSystemFirstPaint,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PublishBatch, PublishResult, UploadResult } from '../../../contracts/src/file-protocol.ts';
 import { createEditorHost, createHttpBackend, encodeWireBatch, LOCAL_USER, readSessionCanEdit, type Backend } from './editor-host.ts';
-import { flushEdits } from './index.ts';
+import { createHotChannel, flushEdits } from './index.ts';
 
 /** 记录请求、按预设返回响应的假 fetch。 */
 function fakeFetch(respond: (url: string, init: RequestInit) => Response | Promise<Response>) {
@@ -206,5 +206,45 @@ describe('flushEdits', () => {
   it('超时回 false', async () => {
     const { win, backend } = fakeEditor(1, 200);
     expect(await flushEdits(win, backend, 20)).toBe(false);
+  });
+});
+
+describe('createHotChannel', () => {
+  // 只记录 reload 的窗口；没有 beforeunload 监听，flushEdits 立即完成
+  function fakeWin() {
+    let reloads = 0;
+    const win = Object.assign(new EventTarget(), { location: { reload: () => void reloads++ } }) as unknown as Window & typeof globalThis;
+    return { win, reloads: () => reloads };
+  }
+  const idle: Backend = { publish: async () => ({}) as PublishResult, upload: async () => ({}) as UploadResult, idle: async () => {} };
+  const change = (ver: string) => ({ type: 'external-change' as const, paths: ['project/a.md'], ver });
+
+  it('运行时没有登记 accept 时不接手，由调用方重新载入', () => {
+    const { win } = fakeWin();
+    expect(createHotChannel(win, idle).deliver(change('v2'))).toBe(false);
+  });
+
+  it('登记后交给运行时就地应用：清单版本前后相连，运行时自己对比文件', () => {
+    const { win, reloads } = fakeWin();
+    const hot = createHotChannel(win, idle);
+    const updates: unknown[] = [];
+    hot.capability.accept(update => void updates.push({ from: update.from, to: update.to, changed: update.changed, required: update.required }));
+    expect(hot.deliver(change('v2'))).toBe(true);
+    expect(hot.deliver(change('v3'))).toBe(true);
+    expect(updates).toEqual([
+      { from: { ver: '' }, to: { ver: 'v2' }, changed: null, required: 'none' },
+      { from: { ver: 'v2' }, to: { ver: 'v3' }, changed: null, required: 'none' },
+    ]);
+    expect(reloads()).toBe(0);
+  });
+
+  it('运行时要求重启时先发布再重新载入，之后的改动不再交给运行时', async () => {
+    const { win, reloads } = fakeWin();
+    const hot = createHotChannel(win, idle);
+    hot.capability.accept(() => 'restart');
+    expect(hot.deliver(change('v2'))).toBe(true);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(reloads()).toBe(1);
+    expect(hot.deliver(change('v3'))).toBe(false);
   });
 });

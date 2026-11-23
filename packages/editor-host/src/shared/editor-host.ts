@@ -8,7 +8,7 @@
  */
 import { DECK_ROUTES, isPublishError, isWriteEntry, type PublishBatch, type PublishError, type PublishResult, type UploadOptions, type UploadResult, type WirePublishRequest } from '../../../contracts/src/file-protocol.ts';
 import { bytesOf, toBase64 } from './bytes.ts';
-import type { HostChatCapability, HostCommentLabels, HostCommentsCapability, SlidesHost } from './editor-capabilities.ts';
+import type { HostChatCapability, HostCommentLabels, HostCommentsCapability, HostHotCapability, SlidesHost } from './editor-capabilities.ts';
 
 /** 宿主能力背后的存储。 */
 export interface Backend {
@@ -85,6 +85,7 @@ export interface EditorHostOptions {
   comments?: HostCommentsCapability;
   chat?: HostChatCapability;
   commentLabels?: HostCommentLabels;
+  hot?: HostHotCapability;
 }
 
 /** 把一个 Backend 包成运行时要的宿主对象。 */
@@ -105,6 +106,7 @@ export function createEditorHost(backend: Backend, options: EditorHostOptions = 
     ...(options.comments ? { comments: options.comments } : {}),
     ...(options.chat ? { chat: options.chat } : {}),
     ...(options.commentLabels ? { commentLabels: options.commentLabels } : {}),
+    ...(options.hot ? { hot: options.hot } : {}),
   };
 }
 

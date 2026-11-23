@@ -8,6 +8,8 @@
  *   user             host/user-api.ts：id / canEdit / can；name 给 lastChange.by（manifest.json），取 `__deck/session` 的
  *                    `userName`，没有时为空串，运行时当作取不到名字；不提供 isOwner，运行时当作不是所有者
  *   assets           media/assets.ts、model/asset-store.ts（上传图片、字体等，返回 /_blob/<id>；`name` 不用，只转交 `type`）
+ *   hot              files/hot-updates.ts：外部改动就地应用（三方合并、同一处冲突弹出三选一、保留本地撤销）；
+ *                    运行时要求重启时宿主先发布未保存的改动再重新载入（shared/index.ts 的 createHotChannel）
  *   chat             editor/claude-delivery.tsx 的 resolvePromptSuggestion（「Ask the agent」类请求：owner 口吻的提示放进
  *                    会话的输入框，由用户发送）；页面不在 MineDesign 的 iframe 里时没有，运行时退回复制到剪贴板
  * 不提供（运行时都有兜底，见 packages/design-system-runtime/README.md）：
@@ -16,7 +18,6 @@
  *   comments   运行时不调它（只在 DOM 上标目标）；标注的桥交给宿主自己的目标层（comment-targets.ts，docs/design/canvas §10.6）。
  *              也不提供 sendToClaude / anchorFor，claude-delivery 于是跳过评论线程这条路
  *   room       多人在线与会话路由（editor/claude-delivery.tsx 的 resolveClaudeRoom）；单用户，提示走 chat
- *   hot        外部改动就地应用（host/hot-reload.ts）；MineDesign 先发布未保存的改动再重新载入（同幻灯片 6.5）
  *   db         旧的数据库存储；运行时按文件模式工作
  *   downloads  同设计稿：导出与下载退回浏览器下载
  *   commentLabels 只有幻灯片运行时会问

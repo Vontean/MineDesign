@@ -82,17 +82,20 @@ describe('readSessionUserName', () => {
 });
 
 describe('createDesignSystemHost', () => {
-  it('不带标注、标注标签与 use；文件、用户与会话能力照转', async () => {
+  it('不带标注、标注标签与 use；文件、用户、会话与外部改动能力照转', async () => {
     const chat = { suggestPrompt: async () => {} };
+    const hot = { accept: () => {}, restart: () => {} };
     const { host, publish } = fakeSlidesHost({
       chat,
+      hot,
       comments: { customAnchors: async () => ({}) as never },
       commentLabels: {} as never,
       use: async () => null,
     });
     const ds = createDesignSystemHost(host, async () => 'jim');
-    expect(Object.keys(ds).sort()).toEqual(['artifact', 'assets', 'chat', 'self', 'user']);
+    expect(Object.keys(ds).sort()).toEqual(['artifact', 'assets', 'chat', 'hot', 'self', 'user']);
     expect(ds.chat).toBe(chat);
+    expect(ds.hot).toBe(hot);
     await ds.self.publish({});
     await ds.artifact.publish({});
     expect(publish).toHaveBeenCalledTimes(2);
@@ -132,7 +135,7 @@ describe('installDesignSystemEditorHost', () => {
     );
     installDesignSystemEditorHost({ win });
     const ds = win.designSystemHost!;
-    expect(Object.keys(ds).sort()).toEqual(['artifact', 'assets', 'self', 'user']);
+    expect(Object.keys(ds).sort()).toEqual(['artifact', 'assets', 'hot', 'self', 'user']);
     expect(await ds.user.canEdit()).toBe(false);
     expect(await ds.user.name()).toBe('jim');
     await ds.self.publish({ 'project/README.md': { content: '# Acme', contentType: 'text/markdown' } });
@@ -144,7 +147,7 @@ describe('installDesignSystemEditorHost', () => {
     const { win, posted, types } = fakeWindow(() => Response.json({ canEdit: true }), true);
     installDesignSystemEditorHost({ win });
     const ds = win.designSystemHost!;
-    expect(Object.keys(ds).sort()).toEqual(['artifact', 'assets', 'chat', 'self', 'user']);
+    expect(Object.keys(ds).sort()).toEqual(['artifact', 'assets', 'chat', 'hot', 'self', 'user']);
     // 目标层（comment-targets.ts）在页面上拦点击、听 C 与 Esc，样式只装一份
     expect(types).toEqual(expect.arrayContaining(['click', 'pointerdown', 'keydown']));
     expect(document.querySelectorAll('#minedesign-comment-targets')).toHaveLength(1);

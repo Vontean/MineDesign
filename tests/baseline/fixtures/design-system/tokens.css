@@ -1,4 +1,4 @@
-/* Pine — generated from tokens.json */
+/* Pine 设计系统 — generated from tokens.json */
 :root, [data-theme="light"] {
   --surface: #ffffff; /* 页面底色。 */
   --surface-sunken: #f5f6f7; /* 侧栏、分组背景和输入框底色。 */
@@ -27,31 +27,31 @@
   --shadow-lg: 0 16px 48px rgba(15, 17, 20, 0.16); /* 对话框。 */
 }
 [data-theme="dark"] {
-  --surface: #17181a; /* 页面底色。 */
-  --surface-sunken: #111214; /* 侧栏、分组背景和输入框底色。 */
-  --surface-raised: #202124; /* 卡片、菜单和对话框。浅色主题靠 line 与阴影区分层级。 */
-  --line: #2c2e33; /* 分隔线和卡片描边，只做装饰。 */
-  --border: #474a51; /* 输入框和可操作控件的边框，对 surface 至少 3:1。 */
-  --ink: #eef0f2; /* 主要文字。 */
-  --ink-muted: #a0a6af; /* 次要文字、说明和元信息。 */
-  --ink-subtle: #767c85; /* 占位符和不可用状态。不用于正文。 */
-  --accent: #5fbf8a; /* 主操作、选中状态和链接。每屏只有一个主操作。 */
-  --accent-hover: #7bd0a0; /* 主操作的悬停与按下。 */
-  --accent-soft: #1d3a2b; /* 选中行、强调标签的底色。 */
-  --on-accent: #0f1f17; /* accent 底色上的文字和图标。 */
-  --info: #6b9cff; /* 提示信息。 */
-  --info-soft: #1c2a4a; /* 提示信息的底色。 */
-  --success: #4cc27e; /* 完成、通过。 */
-  --success-soft: #183526; /* 完成状态的底色。 */
-  --warning: #f0a64a; /* 需要注意但不阻塞。 */
-  --warning-soft: #3d2a12; /* 注意状态的底色。 */
-  --danger: #f07167; /* 错误和破坏性操作。 */
-  --danger-soft: #3d1c1a; /* 错误状态的底色。 */
-  --focus: var(--accent); /* 键盘焦点环，与 accent 相同。 */
-  --overlay: #00000099; /* 对话框背后的遮罩。 */
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4); /* 卡片。 */
-  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.5); /* 菜单、浮层。 */
-  --shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.6); /* 对话框。 */
+  --surface: #17181a;
+  --surface-sunken: #111214;
+  --surface-raised: #202124;
+  --line: #2c2e33;
+  --border: #474a51;
+  --ink: #eef0f2;
+  --ink-muted: #a0a6af;
+  --ink-subtle: #767c85;
+  --accent: #5fbf8a;
+  --accent-hover: #7bd0a0;
+  --accent-soft: #1d3a2b;
+  --on-accent: #0f1f17;
+  --info: #6b9cff;
+  --info-soft: #1c2a4a;
+  --success: #4cc27e;
+  --success-soft: #183526;
+  --warning: #f0a64a;
+  --warning-soft: #3d2a12;
+  --danger: #f07167;
+  --danger-soft: #3d1c1a;
+  --focus: var(--accent);
+  --overlay: #00000099;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.6);
 }
 :root {
   --space-1: 4px; /* 图标与文字之间。 */
@@ -77,13 +77,76 @@
   --z-toast: 60; /* 全局提示。 */
   --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --text-display-lg: 600 40px/48px var(--font-sans); /* 落地页主标题。 */
+  --text-display-md: 600 32px/40px var(--font-sans); /* 页面主标题。 */
+  --text-heading-lg: 600 24px/32px var(--font-sans); /* 区块标题、对话框标题。 */
+  --text-heading-md: 600 18px/26px var(--font-sans); /* 卡片标题。 */
+  --text-heading-sm: 600 15px/22px var(--font-sans); /* 分组标题、表单分节。 */
+  --text-body-lg: 400 16px/26px var(--font-sans); /* 长段落、落地页正文。 */
+  --text-body-md: 400 14px/22px var(--font-sans); /* 界面默认正文。 */
+  --text-body-sm: 400 12px/18px var(--font-sans); /* 元信息、标签、辅助说明。 */
+  --text-code: 400 13px/20px var(--font-mono); /* 任务编号、代码片段。 */
 }
-.display-lg { font-family: var(--font-sans); font-size: 40px; line-height: 48px; font-weight: 600; letter-spacing: -0.8px; }
-.display-md { font-family: var(--font-sans); font-size: 32px; line-height: 40px; font-weight: 600; letter-spacing: -0.5px; }
-.heading-lg { font-family: var(--font-sans); font-size: 24px; line-height: 32px; font-weight: 600; }
-.heading-md { font-family: var(--font-sans); font-size: 18px; line-height: 26px; font-weight: 600; }
-.heading-sm { font-family: var(--font-sans); font-size: 15px; line-height: 22px; font-weight: 600; }
-.body-lg { font-family: var(--font-sans); font-size: 16px; line-height: 26px; font-weight: 400; }
-.body-md { font-family: var(--font-sans); font-size: 14px; line-height: 22px; font-weight: 400; }
-.body-sm { font-family: var(--font-sans); font-size: 12px; line-height: 18px; font-weight: 400; }
-.code { font-family: var(--font-mono); font-size: 13px; line-height: 20px; font-weight: 400; }
+.display-lg {
+  font-family: var(--font-sans);
+  font-size: 40px;
+  line-height: 48px;
+  font-weight: 600;
+  letter-spacing: -0.8px;
+}
+.display-md {
+  font-family: var(--font-sans);
+  font-size: 32px;
+  line-height: 40px;
+  font-weight: 600;
+  letter-spacing: -0.5px;
+}
+.heading-lg {
+  font-family: var(--font-sans);
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.heading-md {
+  font-family: var(--font-sans);
+  font-size: 18px;
+  line-height: 26px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.heading-sm {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.body-lg {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 26px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.body-md {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.body-sm {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.code {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 400;
+  letter-spacing: 0;
+}

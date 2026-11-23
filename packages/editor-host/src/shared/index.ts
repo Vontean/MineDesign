@@ -5,12 +5,12 @@ import { installUiLocale } from './ui-locale.ts';
  * 再启动 Slides 运行时（运行时启动时就读宿主能力）。docs/design/slides §5。设计稿编辑器用 connectEditorHost 拿同一个宿主对象，
  * 挂到 globalThis.designHost（docs/design/canvas §5）。
  */
-import { DECK_ROUTES, type DocumentChangeEvent } from '../../../contracts/src/file-protocol.ts';
+import { DECK_ROUTES, type DeckChangeEvent } from '../../../contracts/src/file-protocol.ts';
 import { createChatBridge } from './chat-bridge.ts';
 import { createCommentLabels, localeFromSearch } from './comment-labels.ts';
 import { createCommentsBridge, domPinLayer, windowParentLink, type ParentLink } from './comments-bridge.ts';
 import { createEditorHost, createHttpBackend, readSessionCanEdit, type Backend } from './editor-host.ts';
-import type { HostCommentLabels, SlidesHost } from './editor-capabilities.ts';
+import type { HostCommentLabels, HostHotAnswer, HostHotCapability, HostHotUpdate, SlidesHost } from './editor-capabilities.ts';
 
 export { createChatBridge, type ChatBridge } from './chat-bridge.ts';
 export { createCommentLabels, localeFromSearch, type CommentLabelMessages } from './comment-labels.ts';
@@ -44,21 +44,70 @@ export async function flushEdits(win: Window & typeof globalThis, backend: Backe
   return true;
 }
 
-/** 订阅 `__deck/events`：deck 被编辑器以外的东西改了时，先把自己的改动发布完，再重新载入。 */
-function watchDeckEvents(win: Window & typeof globalThis, base: string, backend: Backend, link: ParentLink | null): () => void {
+/** 先发布未保存的改动，再重新载入编辑器。 */
+async function flushAndReload(win: Window & typeof globalThis, backend: Backend): Promise<void> {
+  await flushEdits(win, backend);
+  win.location.reload();
+}
+
+/**
+ * 外部改动的就地应用（hot）。运行时登记了 accept 时，改动交给运行时：它重新读清单、三方合并，
+ * 同一处冲突时弹出三选一，并保留本地撤销历史。运行时没有登记（幻灯片）或要求重启时才重新载入。
+ */
+export function createHotChannel(win: Window & typeof globalThis, backend: Backend) {
+  let accept: ((update: HostHotUpdate) => HostHotAnswer) | null = null;
+  let version = '';
+  let reloading = false;
+  const reload = () => {
+    if (reloading) return;
+    reloading = true;
+    void flushAndReload(win, backend);
+  };
+  const capability: HostHotCapability = {
+    accept(callback) {
+      accept = callback;
+    },
+    restart: reload,
+  };
+  return {
+    capability,
+    /** 把一次外部改动交给运行时；没有接手时返回 false，由调用方重新载入。 */
+    deliver(change: DeckChangeEvent): boolean {
+      if (accept === null || reloading) return false;
+      const update: HostHotUpdate = {
+        from: { ver: version },
+        to: { ver: change.ver },
+        changed: null,
+        required: 'none',
+        adopt() {},
+        defer() {},
+        restart: reload,
+      };
+      version = change.ver;
+      if (accept(update) === 'restart') reload();
+      return true;
+    },
+  };
+}
+
+type HotChannel = ReturnType<typeof createHotChannel>;
+
+/** 订阅 `__deck/events`：deck 被编辑器以外的东西改了时，交给运行时就地应用；运行时不接手时先发布自己的改动再重新载入。 */
+function watchDeckEvents(win: Window & typeof globalThis, base: string, backend: Backend, link: ParentLink | null, hot: HotChannel): () => void {
   if (typeof win.EventSource !== 'function') return () => {};
   const source = new win.EventSource(base + DECK_ROUTES.events);
   let reloading = false;
   source.addEventListener('external-change', async event => {
     if (reloading) return;
-    let change: DocumentChangeEvent;
+    let change: DeckChangeEvent;
     try {
-      change = JSON.parse((event as MessageEvent<string>).data) as DocumentChangeEvent;
+      change = JSON.parse((event as MessageEvent<string>).data) as DeckChangeEvent;
     } catch {
       return;
     }
-    reloading = true;
     link?.post({ type: 'editor:external-change', paths: change.paths });
+    if (hot.deliver(change)) return;
+    reloading = true;
     await flushEdits(win, backend);
     source.close();
     win.location.reload();
@@ -89,13 +138,15 @@ export function connectEditorHost(options: InstallEditorHostOptions = {}): Slide
   const bridge = link ? createCommentsBridge(link, domPinLayer(win.document)) : null;
   // 页面单独打开（不在 MineDesign 的 iframe 里）时没有会话可放提示，不提供 chat，运行时直接复制到剪贴板
   const chat = link ? createChatBridge(link) : null;
+  const hot = createHotChannel(win, backend);
   const host = createEditorHost(backend, {
     canEdit,
+    hot: hot.capability,
     ...(bridge ? { comments: bridge.capability } : {}),
     ...(chat ? { chat: chat.capability } : {}),
     ...(options.commentLabels ? { commentLabels: options.commentLabels } : {}),
   });
-  watchDeckEvents(win, base, backend, link);
+  watchDeckEvents(win, base, backend, link, hot);
   if (link) {
     link.onMessage(async message => {
       if (message.type !== 'editor:flush') return;
