@@ -623,8 +623,8 @@ function CanvasShape({
                     armWindowGestureEnd={armWindowGestureEnd}
                   />
                 </div>)}
-              {(boxSpec ?? (isPenVectorEditing ? null : penSpec) ?? imageSpec) ||
-                grouped && (<div
+              {((boxSpec ?? (isPenVectorEditing ? null : penSpec) ?? imageSpec) ||
+                grouped) && (<div
                   data-mega-chrome={"annotation-resize"}
                   data-testid={"mega-annotation-resize-" + spec.id}
                   data-grouped={grouped ? "" : undefined}

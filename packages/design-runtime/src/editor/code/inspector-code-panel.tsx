@@ -329,7 +329,7 @@ function InspectorCodePanel({
           placeholder={
             tids.length === 0 ? (uiMessage("inspector.inspectorCodePanel.selectAnElementToSee")) : (readOnly ? ((emptyHint) + (".")) : (emptyHint +
                   ` yet.
-Type  color: red;  to style ` + hasManyElements ? (uiMessage("inspector.inspectorCodePanel.them")) : ((uiMessage("inspector.inspectorCodePanel.it")) + ("."))))
+Type  color: red;  to style ` + (hasManyElements ? (uiMessage("inspector.inspectorCodePanel.them")) : (uiMessage("inspector.inspectorCodePanel.it"))) + "."))
           }
         />
         <div ref={inheritedPanelRef} className={"contents"}>

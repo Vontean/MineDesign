@@ -597,7 +597,7 @@ export function createBoardClashes(context: BoardClashContext): BoardClashes {
             ...(useNumberedCopy
               ? {}
               : {
-                  get title() { return sourceBoard?.title ?? boardStem + " (my copy)"; },
+                  get title() { return (sourceBoard?.title ?? boardStem) + " (my copy)"; },
                 }),
           },
         ],

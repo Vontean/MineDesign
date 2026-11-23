@@ -214,7 +214,7 @@ function TextSessionStrip(props?: Dynamic): Dynamic {
               }
             />) : (renderFormatButton("Link", "Link", props.link)))}
       </SessionStripGroup>
-      {props.list !== undefined || props.align !== undefined && (<jsxSessionStripText.Fragment>
+      {(props.list !== undefined || props.align !== undefined) && (<jsxSessionStripText.Fragment>
           {props.compact ? (null) : (<SessionStripDivider />)}
           <SessionStripGroup wrap={true}>
             {props.list !== undefined && (<SessionChoicePopup
@@ -262,10 +262,10 @@ function TextSessionStrip(props?: Dynamic): Dynamic {
           {props.compact ? (null) : (<SessionStripDivider />)}
           {props.trailing}
         </jsxSessionStripText.Fragment>)}
-      {props.onEdit !== undefined ||
+      {(props.onEdit !== undefined ||
         props.onComment !== null ||
         props.onOpenInspector !== undefined ||
-        props.inspectorDisabledReason !== undefined && (<jsxSessionStripText.Fragment>
+        props.inspectorDisabledReason !== undefined) && (<jsxSessionStripText.Fragment>
           {props.compact ? (null) : (<SessionStripDivider />)}
           <SelectionSessionActions
             lead={

@@ -590,7 +590,7 @@ export function installCanvasChrome(): () => void {
                   ])}
                 </MenuMenuAssignValue.Popup>
               </MenuMenuAssignValue.Root>)}
-            {props.play === "edit" || props.play === "stop" && (<Button
+            {(props.play === "edit" || props.play === "stop") && (<Button
                 variant={"ghost"}
                 size={"xxs"}
                 iconOnly={true}

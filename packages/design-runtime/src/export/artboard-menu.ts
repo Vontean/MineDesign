@@ -38,9 +38,9 @@ function artboardExportMenuItems(
       );
       return {
         get label() { return (("PNG ") + (String(scale))) + ("\xD7"); },
-        get description() { return selectedScale ? (String(selectedScale.outW) + getArtboardCaptureMode(value, exportOptions) === "full"
+        get description() { return selectedScale ? (String(selectedScale.outW) + (getArtboardCaptureMode(value, exportOptions) === "full"
               ? " px wide, full length"
-              : " \xD7 " + String(selectedScale.outH) + " px" + selectedScale.fits ? "" : " \u2014 too large") : (undefined); },
+              : " \xD7 " + String(selectedScale.outH) + " px") + (selectedScale.fits ? "" : " \u2014 too large")) : (undefined); },
         disabled: selectedScale ? !selectedScale.fits : false,
         onSelect: (): Dynamic => onExportArtboard(file, scale),
       };

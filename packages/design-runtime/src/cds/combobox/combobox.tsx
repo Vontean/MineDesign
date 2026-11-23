@@ -1718,7 +1718,7 @@ function ComboboxPopupHost<Value extends ComboboxKey>({
                     />
                   </jsxForComboboxPopupHost.Fragment>
                 </div>
-                {showSelectAllFooter || footer && (<jsxForComboboxPopupHost.Fragment>
+                {(showSelectAllFooter || footer) && (<jsxForComboboxPopupHost.Fragment>
                     {footerDivider && (<div
                         aria-hidden={true}
                         className={comboboxFooterDividerClassName}

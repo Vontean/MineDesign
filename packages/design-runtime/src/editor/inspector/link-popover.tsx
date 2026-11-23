@@ -192,7 +192,7 @@ function DcLinkPopover({
                   }
                 </FieldExports.Description>)}
             </FieldExports.Root>
-            {isElementLink || href.trim() !== "" && (<div className={"flex"}>
+            {(isElementLink || href.trim() !== "") && (<div className={"flex"}>
                 <Button
                   variant={"ghost"}
                   size={"sm"}

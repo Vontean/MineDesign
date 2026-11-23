@@ -151,9 +151,9 @@ function describeExportScaleOption(
   return singleArtboardScale?.fits
     ? {
         offered: true,
-        get title() { return String(singleArtboardScale.outW) + getArtboardCaptureMode(value, captureOptions) === "full"
+        get title() { return String(singleArtboardScale.outW) + (getArtboardCaptureMode(value, captureOptions) === "full"
             ? " px wide, full length"
-            : " \xD7 " + String(singleArtboardScale.outH) + " px"; },
+            : " \xD7 " + String(singleArtboardScale.outH) + " px"); },
       }
     : scale === 1
       ? {

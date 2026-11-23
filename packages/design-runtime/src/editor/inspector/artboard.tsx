@@ -151,18 +151,18 @@ function ArtboardInspector({
               {
                 value: "flow",
                 get label() { return uiMessage("inspector.artboard.flow"); },
-                get tooltip() { return "Content flows onto Letter/A4 pages (up to 100)" + pngFollowsPrint
+                get tooltip() { return "Content flows onto Letter/A4 pages (up to 100)" + (pngFollowsPrint
                     ? ", and a PNG keeps its full length"
-                    : "" + "\u2014for document-like artboards (memos, reports)"; },
+                    : "") + "\u2014for document-like artboards (memos, reports)"; },
                 disabled: readOnly,
                 disabledReason: readOnlyReason,
               },
               {
                 value: "fixed",
                 get label() { return uiMessage("inspector.artboard.fixed"); },
-                get tooltip() { return effectiveSettings.fillPaginates ? (inspectorSingleSelectionMessage) : ("Exactly one page at the frame\u2019s size" + pngFollowsPrint
+                get tooltip() { return effectiveSettings.fillPaginates ? (inspectorSingleSelectionMessage) : ("Exactly one page at the frame\u2019s size" + (pngFollowsPrint
                       ? ", and a PNG stops at the frame"
-                      : "" + "\u2014for single-page layouts (posters, brochure pages)"); },
+                      : "") + "\u2014for single-page layouts (posters, brochure pages)"); },
                 disabled: readOnly,
                 disabledReason: readOnlyReason,
               },

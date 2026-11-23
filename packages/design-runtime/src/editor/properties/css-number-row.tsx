@@ -264,7 +264,7 @@ function PropertyCssNumberRow({
         value={liveValue ?? currentNumber}
         mixed={state.mixed && liveValue == null}
         placeholder={
-          displayNumber ? (String(roundCssNumber(displayNumber.value, displayNumber.unit)) + isFallbackUnit ? "" : displayNumber.unit) : (placeholderText === emDashPlaceholder ? (undefined) : (placeholderText))
+          displayNumber ? (String(roundCssNumber(displayNumber.value, displayNumber.unit)) + (isFallbackUnit ? "" : displayNumber.unit)) : (placeholderText === emDashPlaceholder ? (undefined) : (placeholderText))
         }
         hint={emDashPlaceholder}
         unit={

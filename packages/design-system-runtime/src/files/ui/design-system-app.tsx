@@ -1721,9 +1721,9 @@ function DesignSystemApp(): React.ReactElement {
                     ? undefined
                     : () =>
                         setConfirmation({
-                          get title() { return uiMessage("design-system.designSystemApp.delete2", { subject: String(group.name), detail: String(group.styles.length > 0 ? (" and its " + String(group.styles.length) + group.styles.length === 1
+                          get title() { return uiMessage("design-system.designSystemApp.delete2", { subject: String(group.name), detail: String(group.styles.length > 0 ? (" and its " + String(group.styles.length) + (group.styles.length === 1
                                   ? " style?"
-                                  : " styles?") : ("?")) }); },
+                                  : " styles?")) : ("?")) }); },
                           get confirmLabel() { return uiMessage("design-system.designSystemApp.delete"); },
                           body: "The set and every style in it leave tokens.json. Undo brings the set back.",
                           run: () => {

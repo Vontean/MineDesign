@@ -565,7 +565,7 @@ function CanvasObjectQuickActions({
           />
         </SessionStripGroup>)}
       {onComment != null && (<jsx_Eo.Fragment>
-          {!isImage || onCrop && (<SessionStripDivider />)}
+          {(!isImage || onCrop) && (<SessionStripDivider />)}
           <SessionStripGroup>
             <SessionStripButton
               data-testid={"mega-note-comment"}
@@ -581,7 +581,7 @@ function CanvasObjectQuickActions({
           </SessionStripGroup>
         </jsx_Eo.Fragment>)}
       {isCoarsePointer && (<jsx_Eo.Fragment>
-          {!isImage || onComment != null || onCrop && (<SessionStripDivider />)}
+          {(!isImage || onComment != null || onCrop) && (<SessionStripDivider />)}
           <SessionStripGroup>
             <SessionStripButton
               data-testid={"mega-note-delete"}

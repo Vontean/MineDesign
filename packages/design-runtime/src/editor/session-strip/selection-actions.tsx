@@ -50,7 +50,7 @@ function SelectionSessionActions({
           disabled={disabledReasons.delete !== undefined}
           onClick={touchDeleteHandler}
         />)}
-      {onOpenInspector !== undefined || disabledReasons.more !== undefined && (<SessionStripButton
+      {(onOpenInspector !== undefined || disabledReasons.more !== undefined) && (<SessionStripButton
           icon={"DotsVertical"}
           data-testid={testids?.more ?? "frame-more"}
           title={

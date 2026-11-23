@@ -141,7 +141,7 @@ function ArtboardTweaksRow({
           isMeasuring || onOpenTweaks?.(file);
         }}
       >
-        {chipCount === tweakEntries.length ? (String(chipCount) + chipCount === 1 ? (uiMessage("canvas.artboardTweaks.tweak")) : (uiMessage("canvas.artboardTweaks.tweaks"))) : (("+") + (String(chipCount)))}
+        {chipCount === tweakEntries.length ? (String(chipCount) + (chipCount === 1 ? (uiMessage("canvas.artboardTweaks.tweak")) : (uiMessage("canvas.artboardTweaks.tweaks")))) : (("+") + (String(chipCount)))}
       </button>
     );
   return (

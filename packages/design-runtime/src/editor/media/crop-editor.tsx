@@ -698,7 +698,7 @@ function MediaCropEditor({
             </div>
           );
         }))}
-      {!canResizeFrame || isShowingImageBounds && (PropertiesSidesNwNeSeValues.map(
+      {(!canResizeFrame || isShowingImageBounds) && (PropertiesSidesNwNeSeValues.map(
           (corner?: Dynamic): Dynamic => (
             <div
               key={corner}

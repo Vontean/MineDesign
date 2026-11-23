@@ -77,7 +77,7 @@ export function CanvasEmptyState({
   readOnlyReason, addArtboard,
 }: EmptyStateOptions) {
   const emptyPage = !hasArtboards && !hasIncomingArtboards;
-  const showPrompt = emptyPage && editing && hasAnnotations && showEditingPrompt;
+  const showPrompt = emptyPage && editing && (!hasAnnotations || showEditingPrompt);
   const showNotice = emptyPage && !editing;
   const space = reserveToolbarSpace ? " top-[var(--tb-overlay-h,0px)] [container-type:size]" : "";
   return (
