@@ -3,6 +3,31 @@ import { shouldShowArtboardFaceOverlay } from '../chrome';
 import { shouldHideArtboardTitle } from '../pending-artboards';
 import { isPreviewHighlighted } from '../preview-mounting';
 
+export interface ArtboardSlot {
+  isFocused: boolean;
+  isSelected: boolean;
+  isFrameless: boolean;
+  isEntered: boolean;
+  isEmptyPieces: boolean;
+  isKeyboardInside: boolean;
+  isComponent: boolean;
+  displayTitle: string;
+  isPlaying: boolean;
+  usesFaceOverlay: boolean;
+  usesSetOverlay: boolean;
+  chromeKind: "face-overlay" | "set-overlay" | "focus-overlay";
+  isHeldCover: boolean;
+  isMountDelayed: boolean;
+  canFocusArtboard: boolean;
+  shouldShowFocusOverlay: boolean;
+  aboveDistance: number | undefined;
+  shouldHideTitle: boolean;
+  isLive: boolean;
+  phoneHeaderTheme: { bg: string; lightInk: boolean } | null;
+  hasCoverOverlay: boolean;
+  noticeContent: unknown;
+}
+
 /**
  * 单个画板槽位的派生值：由画板规格与画布全局状态推导，不读写任何可变状态。
  * `overBudgetPreviewFile` 等渲染期值由调用端算好后传入。
@@ -42,7 +67,7 @@ export function deriveArtboardSlot(input: {
   coverFiles: Dynamic;
   blockedFiles: Dynamic;
   artboardNotice: Dynamic;
-}): Dynamic {
+}): ArtboardSlot {
   const {
     spec, focusedFile, selectedArtboards, enteredFile, emptyPieces, keyboardInsideFile,
     linkedArtboards, fullscreenFile, playingFile,
