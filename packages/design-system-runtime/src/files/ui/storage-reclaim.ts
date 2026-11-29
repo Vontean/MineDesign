@@ -180,10 +180,9 @@ export function useStorageReclaim({
           }
           askConfirmation({
             get title() { return uiMessage("design-system.storage.confirmTitle"); },
-            body: reclaimAssetsConfirmation(
-              value.reclaimable.length,
-              value.reclaimableBytes,
-            ),
+            get body() {
+              return reclaimAssetsConfirmation(value.reclaimable.length, value.reclaimableBytes);
+            },
             get confirmLabel() { return uiMessage("design-system.designSystemApp.deletePermanently"); },
             run: freeStorage,
           });

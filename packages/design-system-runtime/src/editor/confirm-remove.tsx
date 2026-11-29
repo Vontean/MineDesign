@@ -25,6 +25,7 @@ function ConfirmRemoveDialog({
       <CdsRoot density={"compact"} className={"contents"}>
         <ConfirmationDialog
           open={true}
+          cancelLabel={uiMessage("design-system.confirmRemove.cancel")}
           initialFocus={"cancel"}
           onOpenChange={(isOpen: boolean): void => {
             if (!isOpen) {

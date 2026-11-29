@@ -113,6 +113,7 @@ export const zh = {
   "design-system.storage.cleanUp": "清理未使用的文件（{size}）",
   "design-system.storage.cleanUpGeneral": "清理未使用的文件",
   "design-system.storage.cleaning": "正在清理…",
+  "design-system.confirmRemove.cancel": "取消",
   "design-system.storage.confirmTitle": "清理未使用的文件？",
   "design-system.storage.confirmBodyOne": "将永久删除 {count} 个未使用的文件（{size}），例如已移除或撤销导入的素材。当前设计系统用到的文件不受影响。清理后，之前的编辑将不能撤销。",
   "design-system.storage.confirmBodyOther": "将永久删除 {count} 个未使用的文件（{size}），例如已移除或撤销导入的素材。当前设计系统用到的文件不受影响。清理后，之前的编辑将不能撤销。",

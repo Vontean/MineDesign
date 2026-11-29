@@ -1894,6 +1894,7 @@ function DesignSystemApp(): React.ReactElement {
                   <span
                     className={"text-caption text-muted"}
                     data-testid={"ds-storage-used"}
+                    role={freeingStorage ? "status" : undefined}
                   >
                     {[storageUsageText, freeingStorage ? (
                         <jsxDesignSystemApp.Fragment>

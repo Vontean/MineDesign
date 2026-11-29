@@ -112,6 +112,7 @@ export const en = {
   "design-system.storage.cleanUp": "Clean up unused files ({size})",
   "design-system.storage.cleanUpGeneral": "Clean up unused files",
   "design-system.storage.cleaning": "Cleaning up…",
+  "design-system.confirmRemove.cancel": "Cancel",
   "design-system.storage.confirmTitle": "Clean up unused files?",
   "design-system.storage.confirmBodyOne": "This permanently deletes {count} unused file ({size}), such as assets you removed or whose import you undid. Files this design system uses are not affected. After cleanup, you can’t undo earlier edits.",
   "design-system.storage.confirmBodyOther": "This permanently deletes {count} unused files ({size}), such as assets you removed or whose import you undid. Files this design system uses are not affected. After cleanup, you can’t undo earlier edits.",
