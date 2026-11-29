@@ -1,0 +1,10 @@
+{
+  "v": 3,
+  "title": "Trail Journal",
+  "launch": { "view": "canvas" },
+  "boards": {
+    "Main.dc.html": { "x": 0, "y": 0, "w": 720, "h": 580, "title": "Trail Journal", "is_interactive": true },
+    "Detail.dc.html": { "x": 800, "y": 0, "w": 720, "h": 580, "title": "Route details" }
+  },
+  "order": ["Main.dc.html", "Detail.dc.html"]
+}

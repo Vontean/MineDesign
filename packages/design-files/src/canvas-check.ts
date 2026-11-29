@@ -18,6 +18,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { ASSETS_DIR } from '@minedesign/document-store';
 import { BLOB_ID_PATTERN } from '@minedesign/contracts/file-protocol';
+import { deviceChromeSchema } from '@minedesign/contracts/device-chrome';
 import {
   BOARD_SUFFIX,
   CANVAS_FILE,
@@ -497,6 +498,17 @@ function checkIndex(canvas: Record<string, unknown> & { boards: Record<string, u
     const created = canvas.createdOnFiles;
     if (!isRecord(created) || created.v !== 1 || typeof created.at !== 'string') add('createdOnFiles must be {"v":1,"at":"<ISO time>"}');
   }
+  const checkDevice = (device: unknown, field: string) => {
+    if (device === undefined) return;
+    const parsed = deviceChromeSchema.safeParse(device);
+    if (!parsed.success) {
+      for (const issue of parsed.error.issues) {
+        const at = [field, ...issue.path].join(".");
+        add(`${at}: ${issue.message}`);
+      }
+    }
+  };
+  checkDevice(canvas.deviceChrome, "deviceChrome");
   checkDesignSystems(canvas.designSystems, tree, add);
 
   const pageIds = new Set<string>();
@@ -532,6 +544,7 @@ function checkIndex(canvas: Record<string, unknown> & { boards: Record<string, u
     const sizeOk = (n: unknown): n is number => isFiniteNumber(n) && n >= BOARD_SIZE.min && n <= BOARD_SIZE.max;
     if (!sizeOk(value.w) || !sizeOk(value.h)) add(`${where}: w and h must be numbers from ${BOARD_SIZE.min} to ${BOARD_SIZE.max}`);
     boards.set(key, sizeOk(value.w) && sizeOk(value.h) ? { w: value.w, h: value.h } : null);
+    checkDevice(value.deviceChrome, `${where}.deviceChrome`);
     if (value.title !== undefined && typeof value.title !== 'string') add(`${where}: title must be a string`);
     if (value.page !== undefined && (typeof value.page !== 'string' || !pageIds.has(value.page))) add(`${where}: page must be the id of an entry in pages`);
     if (value.expand !== undefined && value.expand !== 'fill') add(`${where}: expand can only be "fill"`);

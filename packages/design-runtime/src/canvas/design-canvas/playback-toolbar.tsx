@@ -7,6 +7,10 @@ import { artboardExportMenuItems } from "../../export/artboard-menu";
 import { DownloadsArenTAvailableToYouForMessage } from "../../export/downloads";
 import { jsx_Gn } from "../../assets/image-placement";
 import type { Dynamic } from "../../runtime-types";
+import { reactChromeTheme as React } from "../../editor/chrome/theme";
+import { useUiLocale } from "../../ui-locale";
+import { DeviceChromeControls, type usePresentationDeviceChrome } from "./device-chrome-controls";
+import type { DeviceExportFormat } from "./device-chrome-export";
 import { artboardNavigationGroupLabels } from "../navigation";
 
 export function FullscreenPlaybackHeading({
@@ -84,10 +88,28 @@ export function FullscreenPlaybackControls({
   exportRules,
   downloadsWithheld,
   exportActions,
+  device,
+  exportWithDevice,
   onFitChange,
 }: Dynamic) {
+  useUiLocale();
+  const [includeDevice, setIncludeDevice] = React.useState(false);
+  const currentDevice: ReturnType<typeof usePresentationDeviceChrome> = device;
+  const runDeviceExport: (format: DeviceExportFormat) => void = exportWithDevice;
+  const activeLayout = currentDevice.layout;
+  const exportItems = artboardExportMenuItems(file, artboards, exportActions, undefined, exportRules);
+  const options = activeLayout && includeDevice ? [
+    ...[1, 2].map((scale) => ({
+      label: uiMessage("canvas.deviceChrome.png", { scale }),
+      description: `${activeLayout.totalWidth * scale} × ${activeLayout.totalHeight * scale} px`,
+      onSelect: () => runDeviceExport({ kind: "png", scale }),
+    })),
+    { label: uiMessage("canvas.deviceChrome.pdf"), onSelect: () => runDeviceExport({ kind: "pdf" }) },
+    ...exportItems.slice(3),
+  ] : exportItems;
   return (
     <jsx_Gn.Fragment>
+      <DeviceChromeControls device={currentDevice} />
       <SessionStripPopover
         icon="Download"
         label={uiMessage("canvas.designCanvas.export")}
@@ -98,7 +120,14 @@ export function FullscreenPlaybackControls({
         align="end"
         data-testid="mega-export"
       >
-        {renderMenuItems(artboardExportMenuItems(file, artboards, exportActions, undefined, exportRules))}
+        <Menu.Item
+          checked={Boolean(activeLayout && includeDevice)}
+          keepOpen={true}
+          disabled={!activeLayout}
+          onClick={() => setIncludeDevice(!includeDevice)}
+        >{uiMessage("canvas.deviceChrome.export")}</Menu.Item>
+        <Menu.Separator />
+        {renderMenuItems(options)}
       </SessionStripPopover>
       <span data-testid="mega-fit" data-view-control="" className="inline-flex shrink-0">
         <SegmentedControl

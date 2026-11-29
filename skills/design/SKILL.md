@@ -100,6 +100,7 @@ return { accent: this.props.accent ?? '#666666' };
 - 设计理由和备选说明写在你的回复里，绝不写进画板；设计上的调节杆是 `data-props` tweak，绝不做成 widget。
 - 没有设计系统？从题材出发定一套小的：1–3 种字体、一个底色、0–2 个彩度和明度相近的 accent。奶油色底、衬线标题字和陶土色是你的习惯：只有需求或品牌要求时才用。Anthropic 品牌的作品：Ivory #FAF9F5、Slate #141413、Clay #D97757，衬线标题字配无衬线正文（stack：`references/brand-colors.md`、`references/brand-typography.md`）。
 - 不用 AI 套路（大片渐变铺底、左边框卡片、emoji；Inter、Roboto、Arial）。触控目标 ≥44px；印刷正文 ≥12pt；不画假的状态栏；**PAGE** 在手机宽度下也能用。宁可过高，也不要被裁切。只有依据真实来源，复刻才做到精确；不用其他公司的专有设计。
+- 移动端全屏演示的安全区与设备预设见 [设备外观](references/format.md#设备外观与安全区)。
 - 画出来就无障碍：即使是静态 mockup 也用真的 `<button>`、`<a href>`、`<input>` + `<label>`；绝不在 div 或 span 上加 `role`/`onClick`（Tab 键会跳过它）；只有图标的按钮加 `aria-label`；SVG：装饰性的加 `aria-hidden="true"`，否则加 `role="img" aria-label`。文字 4.5:1（24px 及以上为 3:1）：说明文字的灰色和白字底下的填充色最常不达标；两者都要加深。必须区分开的颜色在明度上也要有差别，不能只靠色相；优先用蓝/橙，而不是红/绿。
 
 ## 修改：改一份设计稿

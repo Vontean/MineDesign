@@ -102,6 +102,7 @@ function buildDesignDocumentFromIndex(
   files?: Dynamic,
 ): Dynamic {
   let manifestText: Dynamic = JSON.stringify({
+    deviceChrome: index.deviceChrome,
     artboards: orderedDesignMapKeys(index.order, index.boards)
       .filter(
         (filePath?: Dynamic): Dynamic => !isDesignSystemFile(filePath),
@@ -273,6 +274,7 @@ function updateDesignIndexFromDocument(
   for (let property of ["view", "page", "file"] as Dynamic)
     updateIndexProperty(index.launch, property, launch[property]);
   updateIndexProperty(index, "cover", manifest.cover);
+  updateIndexProperty(index, "deviceChrome", manifest.deviceChrome);
   updateIndexProperty(
     index,
     "migrated",

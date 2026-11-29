@@ -1,3 +1,4 @@
+import type { DeviceChromeSettings } from "@minedesign/contracts/device-chrome";
 import { uploadedVideoAnnotation } from "./working-state";
 import { structurallyEqual } from "../platform/document-values";
 import { annotationArrowHeads, annotationTextStyle, designPageId, isShapeAnnotation, maxDesignPages, moveAnnotation, normalizeDesignLaunch, PlatformFileContentBackgroundBackgroundColorOpacityValues, maxAnnotations as maxAnnotations, updateAnnotationArrowHeads, updateAnnotationColor, updateAnnotationCrop, updateAnnotationCss, updateAnnotationTextStyle, updateArtboardRadius, validCoverArtboard } from "../platform/file-content";
@@ -11,6 +12,7 @@ export interface DesignPage {
 
 export interface CanvasArtboard {
   file: string;
+  deviceChrome?: DeviceChromeSettings;
   [key: string]: unknown;
 }
 
@@ -27,6 +29,7 @@ export type CanvasLaunch = { view: "canvas"; page?: string } | { view: "focused"
 /** 作品清单里与历史相关的部分。 */
 export interface CanvasManifest {
   artboards: CanvasArtboard[];
+  deviceChrome?: DeviceChromeSettings;
   annotations?: CanvasAnnotation[];
   pages?: DesignPage[];
   launch?: CanvasLaunch;
@@ -448,6 +451,7 @@ export function mergeMissingCanvasManifestMetadata(manifest: CanvasManifest, pre
     merged = { ...merged, annotations: previous.annotations };
   if (!("pages" in merged) && previous.pages !== undefined) merged = { ...merged, pages: previous.pages };
   if (!("migrated" in merged) && previous.migrated === true) merged = { ...merged, migrated: true };
+  if (!("deviceChrome" in merged) && previous.deviceChrome !== undefined) merged = { ...merged, deviceChrome: previous.deviceChrome };
   if (!("cover" in merged) && previous.cover !== undefined) merged = { ...merged, cover: previous.cover };
   if ("cover" in merged && validCoverArtboard(merged.cover, merged.artboards) === undefined) {
     merged = { ...merged };
@@ -533,6 +537,7 @@ export function reconcileCanvasManifestHistory(
     annotations: annotations.length > 0 ? annotations : undefined,
     pages: pages.length > 0 ? pages : undefined,
     launch: mergeField("launch"),
+    deviceChrome: mergeField("deviceChrome"),
     cover: validCoverArtboard(mergeField("cover"), artboards) ?? validCoverArtboard(after.cover, artboards),
     migrated: manifest.migrated === true || after.migrated === true ? true : undefined,
   };

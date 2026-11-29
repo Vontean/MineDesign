@@ -1,3 +1,4 @@
+import { setDeviceSafeArea } from "./device-chrome-layout";
 import { useUiLocale } from '../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
@@ -136,6 +137,7 @@ export function installCanvasArtboardFrame(): () => void {
           title: title,
           live: live = true,
           expanded: expanded = false,
+          deviceSafeArea,
           onPagePointer: onPagePointer,
           onPageScroll: onPageScroll,
           playing: playing = false,
@@ -828,6 +830,18 @@ export function installCanvasArtboardFrame(): () => void {
           setDeepSelection(false);
         };
       }, [panelMounted, installGeneration, readyGeneration]);
+      const hasSetSafeArea = (0, reactCanvasShape.useRef)(false);
+      function updateSafeArea(frame: HTMLIFrameElement | null) {
+        if (!expanded && !hasSetSafeArea.current) return;
+        const root = frame?.contentDocument?.documentElement;
+        if (!root) return;
+        setDeviceSafeArea(root, deviceSafeArea);
+        hasSetSafeArea.current = expanded;
+      }
+      (0, reactCanvasShape.useLayoutEffect)(() => {
+        updateSafeArea(iframeRef.current);
+      }, [expanded, deviceSafeArea, readyGeneration]);
+
       let editorSessionElement: Dynamic = panelMounted ? (
         <DesignEditorSession
           previewFrameRef={iframeRef}
@@ -932,7 +946,10 @@ export function installCanvasArtboardFrame(): () => void {
               inert={inertFrame ? true : undefined}
               sandbox={"allow-scripts allow-same-origin"}
               srcDoc={srcdoc}
-              onLoad={onFrameLoad}
+              onLoad={(event: { currentTarget: HTMLIFrameElement }) => {
+                updateSafeArea(event.currentTarget);
+                onFrameLoad();
+              }}
               className={"min-h-0 w-full flex-1 border-0"}
               style={{
                 display: "block",

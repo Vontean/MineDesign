@@ -97,6 +97,26 @@ describe('checkCanvas（docs/design/canvas §7.2）', () => {
     expect(await checkCanvas(await tempDir(GOOD))).toEqual({ title: 'Spring Menu Poster', boardCount: 1, issues: [] });
   });
 
+  it('校验作品默认设备和画板覆盖，同时允许缺省字段', async () => {
+    const boards = (deviceChrome: unknown) => ({ 'Main.dc.html': { x: 0, y: 0, w: 880, h: 560, deviceChrome } });
+    const valid = canvas({
+      deviceChrome: { preset: 'iphone-18-pro', safeGuides: true },
+      boards: boards({ preset: 'win-laptop', status: 'hidden' }),
+    });
+    expect(await messages({ ...GOOD, 'canvas.json': valid })).toEqual([]);
+    const invalid = canvas({
+      deviceChrome: { preset: 'unknown', finish: 'gold' },
+      boards: boards({ preset: 'duo-inner', safeGuides: 'yes', enabled: true }),
+    });
+    const issues = await messages({ ...GOOD, 'canvas.json': invalid });
+    expect(issues).toEqual(expect.arrayContaining([
+      expect.stringContaining('deviceChrome.preset'),
+      expect.stringContaining('deviceChrome.finish'),
+      expect.stringContaining('boards["Main.dc.html"].deviceChrome.safeGuides'),
+      expect.stringContaining('Unrecognized key: "enabled"'),
+    ]));
+  });
+
   it('子目录里的画板与 ds/ 里的 .dc.html；实体转义的 data-props', async () => {
     const result = await checkCanvas(
       await tempDir({

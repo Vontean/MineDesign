@@ -1,3 +1,5 @@
+import { DeviceChromeView } from "../device-chrome-view";
+import type { DeviceChromeLayout } from "../device-chrome-layout";
 import { ArtboardFocusOverlay } from "../focus-overlay";
 import { ArtboardFrame } from "../artboard-frame";
 import { ArtboardLayoutGuides } from "../layout-guides";
@@ -49,6 +51,7 @@ interface ArtboardSlotViewProps {
     isPhoneCanvas: boolean;
     fullscreenFile: string | null | undefined;
     fullscreenBox: Size | null | undefined;
+    deviceChrome?: DeviceChromeLayout | null;
     activeCropElement: string | null | undefined;
     blockedFiles: ReadonlySet<string>;
     artboardPicking: boolean;
@@ -202,7 +205,7 @@ export function ArtboardSlotView({
   } = slot;
   const {
     usesCameraPortal, registerPortalPlacement, camera, canEditCanvas, editable, isCanvasInteractive,
-    isCanvasInert, isPhoneCanvas, fullscreenFile, fullscreenBox, activeCropElement, blockedFiles,
+    isCanvasInert, isPhoneCanvas, fullscreenFile, fullscreenBox, deviceChrome, activeCropElement, blockedFiles,
     artboardPicking, isNotArtboardPicking, armedTool, isTouchPointer, hasPressedSinceSelection,
     canvasRootRef, getChromeSlotRef, options,
   } = view;
@@ -242,6 +245,7 @@ export function ArtboardSlotView({
     onLocalEdit, onUndoStack, onToolChange, onOpenFile, openFile, pasteImages, dropVideos,
     handlePointerPresence, handlePointerAt, onPresentPropsHandled, onPlaceHandled,
   } = preview;
+  const shell = spec.file === fullscreenFile ? deviceChrome : null;
   const ArtboardRoot = "div";
   const TitleRoomMarker = "span";
   const rootProps = {
@@ -602,6 +606,16 @@ export function ArtboardSlotView({
           className={"z-30"}
         />
       ),
+      shell && (
+        <DeviceChromeView
+          layout={shell}
+          title={displayTitle}
+          safeGuides={{
+            top: uiMessage("canvas.deviceChrome.safeTop", { size: shell.safeTop }),
+            bottom: uiMessage("canvas.deviceChrome.safeBottom", { size: shell.safeBottom }),
+          }}
+        />
+      ),
       <div
         data-testid={"mega-artboard-frame-" + spec.file}
         data-empty-piece={isEmptyPieces || undefined}
@@ -635,7 +649,7 @@ export function ArtboardSlotView({
         style={{
           ...PickerRuntimeScriptTAppAccentConfig,
           borderRadius:
-            isFrameless || fullscreenBox
+            shell ? shell.radius : isFrameless || fullscreenBox
               ? undefined
               : artboardRadiusCss(spec.radius),
         }}
@@ -646,6 +660,7 @@ export function ArtboardSlotView({
           title={spec.title}
           live={isLive}
           expanded={spec.file === fullscreenFile}
+          deviceSafeArea={shell}
           onPagePointer={options.onPagePointer}
           onPageScroll={options.onPageScroll}
           migrated={false}

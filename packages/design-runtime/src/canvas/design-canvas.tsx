@@ -189,6 +189,8 @@ import {
   useInlinePlaybackEscape,
   useInlinePlaybackState,
 } from "./design-canvas/playback";
+import { usePresentationDeviceChrome } from "./design-canvas/device-chrome-controls";
+import { exportWithDeviceChrome, withoutDeviceSafeArea, type DeviceExportFormat } from "./design-canvas/device-chrome-export";
 import { CanvasPlayMenu, FullscreenPlaybackControls, FullscreenPlaybackHeading } from "./design-canvas/playback-toolbar";
 import { createCanvasQuickProperties, useCanvasInspectorEdits } from "./design-canvas/inspector-actions";
 import { useCanvasSelectionInspector } from "./design-canvas/selection-inspector";
@@ -2390,6 +2392,14 @@ function DesignCanvas({
     documentStateRef,
     activePageIdRef,
   }), [resolvePageArtboard, handlePreviewOpen, handleFramePick, cameraController]);
+  const presentationDevice = usePresentationDeviceChrome({
+    file: fullscreenView?.file ?? null,
+    manifest: canvasDocumentState,
+    currentManifest: documentStateRef,
+    editable,
+    persist: persistCanvasState,
+  });
+  const deviceChrome = presentationDevice.layout;
   const fullscreenBox = useFullscreenViewport({
     fullscreenView,
     canvasDocument: canvasDocumentState,
@@ -2401,6 +2411,7 @@ function DesignCanvas({
     canvasViewport,
     canvasContainerRef,
     dockedPadding: canvasPastePositionStep,
+    deviceChrome,
   });
   const recordManifestHistoryRef: Dynamic = React.useRef(() => {});
   const {
@@ -3067,6 +3078,27 @@ function DesignCanvas({
     canvasExportSettleTimeoutMs,
     emptyCanvasNoteSet,
   });
+  const deviceExportBusy: { current: boolean } = React.useRef(false);
+  async function exportFullscreenCapture(file: string, format: DeviceExportFormat, includeDevice: boolean) {
+    if (deviceExportBusy.current) return;
+    deviceExportBusy.current = true;
+    try {
+      const frame: HTMLIFrameElement | null = artboardEntriesRef.current.get(file)?.previewFrameRef.current ?? null;
+      if (includeDevice && deviceChrome) {
+        const overlay = frame?.closest("[data-mega-artboard]")?.querySelector("svg[data-preset]");
+        if (!frame || !(overlay instanceof SVGSVGElement)) throw new Error("Device preview unavailable");
+        await exportWithDeviceChrome({ frame, overlay, file, title: getArtboardTitle(file), layout: deviceChrome, format });
+      } else {
+        const run = () => format.kind === "png" ? exportArtboardPng(file, format.scale) : exportArtboardPdf(file);
+        if (deviceChrome?.preset.kind === "mobile") await withoutDeviceSafeArea(frame, run);
+        else await run();
+      }
+    } catch {
+      showToast(uiMessage("canvas.deviceChrome.exportError"), "error");
+    } finally {
+      deviceExportBusy.current = false;
+    }
+  }
   const { showTweaks, toggleTweaks, tweaksOpenFile, showArtboardSettings } = useInspectorEntryPoints({
     editing,
     open: inspectorOpen,
@@ -3737,14 +3769,17 @@ function DesignCanvas({
                       {artboardProblems.popover}
                       {fullscreenView && !filesOpen ? (
                         <FullscreenPlaybackControls
+                          key={fullscreenView.file}
                           file={fullscreenView.file}
                           fit={fullscreenView.fit}
                           artboards={activePageContents.artboards}
                           exportRules={exportRules}
                           downloadsWithheld={downloadsWithheld}
+                          device={presentationDevice}
+                          exportWithDevice={(format: DeviceExportFormat) => exportFullscreenCapture(fullscreenView.file, format, true)}
                           exportActions={{
-                            onExportArtboard: (file: Dynamic, options: Dynamic) => { exportArtboardPng(file, options); },
-                            onExportArtboardPdf: (file: Dynamic) => { exportArtboardPdf(file); },
+                            onExportArtboard: (file: string, scale: number) => exportFullscreenCapture(file, { kind: "png", scale }, false),
+                            onExportArtboardPdf: (file: string) => exportFullscreenCapture(file, { kind: "pdf" }, false),
                             onExportArtboardHtmlZip: (file: Dynamic) => { exportArtboardHtmlZip(file); },
                             onExportAllArtboardsPdf: () => { exportPagePdf(); },
                           }}
@@ -4104,7 +4139,10 @@ function DesignCanvas({
                     onRepeatRefused={handleRepeatRefused}
                     fullscreenFile={fullscreenView?.file ?? null}
                     phone={phoneCanvas}
-                    fullscreenBox={fullscreenView?.fit === false ? fullscreenBox : null}
+                    fullscreenBox={deviceChrome
+                      ? { w: deviceChrome.w, h: deviceChrome.h }
+                      : fullscreenView?.fit === false ? fullscreenBox : null}
+                    deviceChrome={deviceChrome}
                     livePins={livePins}
                     inUseFiles={inUseFiles}
                     onToolChange={setCanvasTool}

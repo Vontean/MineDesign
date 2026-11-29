@@ -163,6 +163,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
       fullscreenFile: fullscreenFile,
       phone = false,
       fullscreenBox: fullscreenBox,
+      deviceChrome,
       livePins: livePins,
       inUseFiles: inUseFiles,
       onRenameArtboard: onRenameArtboard,
@@ -1952,7 +1953,8 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
           hasPressedSinceSelection && setHasPressedSinceSelection(false);
         }}
         className={joinClassNames(
-          "relative h-full w-full select-none overflow-clip bg-om-bg-canvas mdn-dot-grid",
+          "relative h-full w-full select-none overflow-clip bg-om-bg-canvas",
+          !deviceChrome && "mdn-dot-grid",
           armedTool === "frame" && "cursor-crosshair [&_*]:!cursor-crosshair",
           armedTool === "note" &&
             !isPanBlanketActive &&
@@ -2184,7 +2186,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
                   spec, z, slot,
                   view: {
                     usesCameraPortal, registerPortalPlacement, camera, canEditCanvas, editable,
-                    isCanvasInteractive, isCanvasInert, isPhoneCanvas, fullscreenFile, fullscreenBox,
+                    isCanvasInteractive, isCanvasInert, isPhoneCanvas, fullscreenFile, fullscreenBox, deviceChrome,
                     activeCropElement, blockedFiles, artboardPicking, isNotArtboardPicking, armedTool,
                     isTouchPointer, hasPressedSinceSelection, canvasRootRef, getChromeSlotRef, options: props,
                   },

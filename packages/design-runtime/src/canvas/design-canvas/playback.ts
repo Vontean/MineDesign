@@ -1,3 +1,4 @@
+import { deviceChromeCamera, type DeviceChromeLayout } from "../device-chrome-layout";
 import { shouldDelayPreviewMount } from "../preview-mounting";
 import { adjacentPrintableArtboard, printableArtboardIndex, printableArtboards } from "../preview-navigation";
 import { recallCanvasView, rememberCanvasView } from "../viewport-memory";
@@ -310,16 +311,20 @@ export function useFullscreenViewport({
   canvasViewport,
   canvasContainerRef,
   dockedPadding,
+  deviceChrome,
 }: Dynamic) {
   const { useCallback, useEffect, useLayoutEffect, useState } = React;
   const [fullscreenBox, setFullscreenBox] = useState(null);
-  const updateViewport = useCallback((artboard: Dynamic, fit: boolean, padding: number) => {
+  const updateViewport = useCallback((artboard: Dynamic, fit: boolean, padding: number, layout: DeviceChromeLayout | null) => {
     const { w, h, top } = canvasViewport();
     const availableHeight = h - top;
     if (!w || availableHeight <= 0) return;
-    cameraController.set(artboardFullscreenCamera(artboard, fit, w, h, top, padding), true);
+    const camera = layout
+      ? deviceChromeCamera({ layout, x: artboard.x, y: artboard.y, width: w, height: h, top, padding, fit })
+      : artboardFullscreenCamera(artboard, fit, w, h, top, padding);
+    cameraController.set(camera, true);
     setFullscreenBox((previous: Dynamic) =>
-      fit ? null : previous?.w === w && previous?.h === availableHeight
+      fit || layout ? null : previous?.w === w && previous?.h === availableHeight
         ? previous : { w, h: availableHeight },
     );
   }, [cameraController, canvasViewport]);
@@ -339,14 +344,14 @@ export function useFullscreenViewport({
     const board = canvasDocument.artboards.find((item: Dynamic) => item.file === fullscreenView.file);
     if (!board) return;
     const padding = phoneCanvas ? 0 : dockedPadding;
-    const update = () => updateViewport(board, fullscreenView.fit, padding);
+    const update = () => updateViewport(board, fullscreenView.fit, padding, deviceChrome);
     update();
     const container = canvasContainerRef.current;
     if (!container || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(update);
     observer.observe(container);
     return () => observer.disconnect();
-  }, [fullscreenView, canvasDocument, toolbarInset, phoneCanvas]);
+  }, [fullscreenView, canvasDocument, toolbarInset, phoneCanvas, deviceChrome]);
 
   return fullscreenBox;
 }

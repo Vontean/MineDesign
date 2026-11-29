@@ -162,6 +162,8 @@ Codex 中通过接口工具把编辑器装为 srcdoc，图片、字体、脚本�
 
 设计稿画布上的评论卡片（`comments/comment-cards.tsx`）是 `feedback` 能力的第二个使用方：文字、编号与状态读自同一份 `editor:feedback` 列表，编辑、标为已解决、删除走同样的 `edit`/`resolve`/`remove`，不另存状态。目标点取自评论图层算编号圆点位置的同一函数，换成图层的屏幕坐标后交给 `card-layout.ts` 排布，所以卡片大小不随缩放变化，只在评论模式下与编号圆点一起出现。缩放低于 30%、画布上播放原型（`interaction-layer` 传入 `mdnHideCommentCards`）或全屏查看时不渲染；卡片在编辑器文档里，不在画板 iframe 内，导出不会带上。显示开关存本机 localStorage（`mdn-comment-cards-visible`），经缩放视图开关列表随 `editor:view` 报告给外壳，画布上有评论时才出现。
 
+全屏设备外观使用共享的 `deviceChrome` 文件契约，作品默认和画板覆盖随 `canvas.json` 现有发布流程保存。显示开关用本机偏好。演示相机以整个外壳取景，设备向现有画板 iframe 提供视口和安全区 CSS 变量。机身作为独立矢量图层出现，批注坐标仍取画板内容框。全屏单画板导出可以合成同一机身图层，安全区参考线只在演示中显示。写作规则见 [设备外观与安全区](skills/design/references/format.md#设备外观与安全区)。
+
 批注按稳定作品 id 保存在本机数据目录的 `annotations/`。状态与转换集中在 `packages/contracts/src/annotations.mjs`（纯函数，不改入参，时间由调用方传入）：后端保存与读取时补默认状态；外壳整组保存经 `mergeSavedAnnotations` 与已存储内容合并：已解决是粘性的，传入的旧副本不能把它改回去，没传入的已解决评论保留，没传入的未解决评论按删除处理；条数上限只算未解决的评论。`prepareFeedback` 只返回草稿并只按草稿判定过期。`resolveFeedback`（HTTP `resolve-feedback`，模型可见的 MCP 工具 `minedesign_resolve_feedback`）按目录与类型走打开流程取得记录，把列出的评论标为已解决，时间由后端取，返回 `{resolved, remaining}`；外壳用它决定列表与编号（草稿与已发送）、发送内容（只含草稿）和能否发送，编辑器面板用它判断发送按钮。编辑已发送的评论回到草稿并清掉来源版本，保存时按当前版本重新记录。发送先 flush 编辑器，再检查来源版本，经宿主显式提交；成功后把本次草稿标为已发送并保存，失败保留草稿。手动标为已解决在外壳本地转换后整组保存。恢复时先发布编辑器改动，读取当前作品版本，再用 `editor:check-comment-anchor` / `editor:comment-anchor-checked` 核对目标。找不到目标时复用 `feedback_stale`；找到时用批注操作的 `restore` 参数显式恢复。服务核对当前版本与该条的解决时间后调用 `restoreAnnotation`，清除上一轮发送和解决时间并更新来源版本。外壳在构建标识轮询的同一节拍里，有已发送评论且没有编辑、发送或评论输入进行中时重新读取批注，内容变化才重绘；读取期间有本地保存时丢弃这次结果。补充说明文本框尚无持久化保证。发送成功与 Agent 修改完成分别判断。
 
 ### 资源与等价重构

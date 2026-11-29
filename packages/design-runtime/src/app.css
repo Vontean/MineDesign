@@ -13703,3 +13703,42 @@ html[data-theme-switching] *::after {
     opacity: 0;
   }
 }
+
+/* 全屏演示设备外观 */
+.mdn-device-popup {
+  width: min(310px, calc(100vw - 24px));
+}
+.mdn-device-title {
+  max-width: 144px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mdn-device-preset {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--cds-radius-md, 6px);
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  font: inherit;
+}
+.mdn-device-preset:hover,
+.mdn-device-preset[aria-pressed="true"] {
+  background: var(--cds-fill-secondary);
+}
+.mdn-device-preset[aria-pressed="true"] {
+  color: var(--cds-text-control-active, var(--cds-text-primary));
+  font-weight: 600;
+}
+@media (max-width: 959px) {
+  .mdn-device-size { display: none; }
+}
+@media (max-width: 759px) {
+  .mdn-device-title { display: none; }
+}

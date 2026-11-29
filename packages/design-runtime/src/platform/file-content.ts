@@ -1,3 +1,4 @@
+import { parseDeviceChrome } from "@minedesign/contracts/device-chrome";
 import { getPreviewGenerationGate } from "../preview/generation-gate";
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
@@ -1312,8 +1313,10 @@ function parseArtboardSpec(spec?: Dynamic): Dynamic {
     isFrameless: Dynamic = spec.frameless === true,
     guides: Dynamic = parseArtboardGuides(spec.guides),
     radius: Dynamic = normalizeArtboardRadius(spec.radius);
+  const deviceChrome = parseDeviceChrome(spec.deviceChrome);
   return {
     file: spec.file,
+    ...(deviceChrome && { deviceChrome }),
     x: clampNumber(
       finiteOrFallback(spec.x, 0),
       -maxCanvasCoordinate,
@@ -1518,8 +1521,10 @@ function parseCanvasMetadata(
     },
     isMigrated: Dynamic = metadata?.migrated === true,
     cover: Dynamic = validCoverArtboard(metadata?.cover, artboards);
+  const deviceChrome = parseDeviceChrome(metadata?.deviceChrome);
   return {
     artboards: artboards.map(removeUnknownPage),
+    ...(deviceChrome && { deviceChrome }),
     ...(annotations.length > 0
       ? {
           annotations: annotations.map(removeUnknownPage),
@@ -1561,6 +1566,7 @@ function serializeCanvasMetadata(metadata?: Dynamic): Dynamic {
       .slice(0, maxAnnotations);
   return JSON.stringify(
     {
+      deviceChrome: parseDeviceChrome(metadata.deviceChrome),
       artboards: metadata.artboards.map(
         (rawArtboard?: Dynamic): Dynamic => parseArtboardSpec(rawArtboard),
       ),
@@ -3024,6 +3030,7 @@ export function installPlatformFileContent(): () => void {
       "frameless",
       "guides",
       "radius",
+      "deviceChrome",
     ];
     defaultDesignPageLimit = 40;
     PlatformFileContentLimitAlias = defaultDesignPageLimit;
@@ -3544,6 +3551,7 @@ export function installPlatformFileContent(): () => void {
       "frameless",
       "guides",
       "radius",
+      "deviceChrome",
     ];
     ClaudeDesignValue = "claude-design";
     maxSourceUrlChars = 2048;
