@@ -141,5 +141,5 @@ export function createBridge(transport){
 
   async function events(servicePath,after){return transport.events({path:servicePath,after});}
 
-  return {root,toPath,request,html,adoptFrame,rewrite,selector:SELECTOR,events};
+  return {root,toPath,request,html,adoptFrame,objectUrl,rewrite,selector:SELECTOR,events};
 }
