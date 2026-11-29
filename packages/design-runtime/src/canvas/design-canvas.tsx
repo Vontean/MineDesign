@@ -56,7 +56,7 @@ import { MenuMenuAssignValue } from "../cds/menu/menu";
 import { createPresenceReporter, PeerCursors } from "../collaboration/peer-cursors";
 import { usePresenceComposer as R_usePresenceComposer } from "../collaboration/presence-composer";
 import { ArtboardPeerSelectionRings, CanvasPeerSelectionRings, createPeerSelectionStore, encodeArtboardSelectionPath, encodedElementPathPattern, normalizeSelectedArtboardPaths, useCanvasPeerSelections as R_useCanvasPeerSelections } from "../collaboration/selection-paths";
-import { useUiText } from "../comments/feedback-panel";
+import { mdnCommentMode, useUiText } from "../comments/feedback-panel";
 import { createPageScrollStore, PageCommentSurface, pageCommentSurfaceKey } from "../comments/page-surfaces";
 import { npm_useLocalStorage_QP } from "../dependencies";
 import { mergeDesignSystemFileOverlay } from "../design-system/file-overlay";
@@ -3995,7 +3995,10 @@ function DesignCanvas({
                     onObjectHover={handleCanvasObjectHover}
                     setMovePieces={true}
                     onHostGesturing={setHostGesturing}
-                    onCommenting={setCommenting}
+                    onCommenting={(on: boolean) => {
+                      mdnCommentMode.artboards = on ? [...selectionRef.current.artboards] : [];
+                      setCommenting(on);
+                    }}
                     quickProps={createCanvasQuickProperties({
                       selectionProbe,
                       seed: inspectorSeed,

@@ -13373,6 +13373,31 @@ html[data-theme-switching] *::after {
 .mdn-feedback-list li:focus-within {
   background: var(--cds-fill-ghost-hover);
 }
+.mdn-feedback-list-controls {
+  display: flex;
+  justify-content: flex-end;
+}
+.mdn-feedback-list-controls [data-testid="mdn-feedback-filter"] {
+  color: var(--cds-text-secondary);
+}
+.mdn-feedback-resolved li {
+  grid-template-columns: minmax(0, 1fr);
+}
+.mdn-feedback-resolved .mdn-feedback-text {
+  grid-column: 1;
+}
+.mdn-feedback-resolved-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 28px 4px 0;
+  color: var(--cds-text-secondary);
+  font-size: var(--cds-font-size-caption);
+  overflow-wrap: anywhere;
+}
+.mdn-feedback-resolved-meta time {
+  color: var(--cds-text-muted);
+}
 .mdn-feedback-index {
   width: 20px;
   height: 20px;
@@ -13476,8 +13501,12 @@ html[data-theme-switching] *::after {
 .mdn-feedback-empty {
   display: flex;
   flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  justify-content: safe center;
+  overflow-y: auto;
   gap: 4px;
-  padding: 24px 8px;
+  padding: 12px 8px;
   color: var(--cds-text-secondary);
   text-align: center;
 }

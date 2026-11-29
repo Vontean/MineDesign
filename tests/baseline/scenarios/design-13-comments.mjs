@@ -28,8 +28,9 @@ export default {
     // 点列表里第二条定位，再悬停并点垃圾桶删除
     await editor.getByText('这里留白太多').last().click();
     await session.shot('located');
-    await page.mouse.move(1280, 185);
-    await page.mouse.click(1414, 171);
+    const secondRow = editor.getByTestId('mdn-feedback').locator('li').filter({ hasText: '这里留白太多' });
+    await secondRow.hover();
+    await secondRow.getByRole('button', { name: 'Delete comment 2', exact: true }).click();
     await session.settle();
     await session.shot('deleted');
 

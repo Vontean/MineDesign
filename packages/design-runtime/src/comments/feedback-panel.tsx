@@ -2,9 +2,10 @@ import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../ui-locale.ts';
 import { getUiLocale, subscribeUiLocale } from '@minedesign/contracts/ui-locale';
 import { canSendFeedback } from '@minedesign/contracts/annotations';
+import type { ResolvedFeedbackItem } from '@minedesign/contracts/editor-messages';
 /**
  * MineDesign：设计稿右侧面板的「评论」标签，与 Properties / Code / Tweaks 并列；切到这个标签即进入评论模式。
- * 评论列表（草稿与已发送）由父窗口经宿主的 `feedback` 能力推送（packages/editor-host/src/design/feedback-bridge.ts），保存、编辑、解决、版本核对与发送也在父窗口。
+ * 评论列表由父窗口经宿主的 feedback 能力推送，保存、版本核对与发送也在父窗口。
  */
 import { uiText } from "@minedesign/contracts/ui-text";
 import {
@@ -14,6 +15,9 @@ import { canvasShapeReact as React } from "../canvas/shape";
 import { Button } from "../cds/button/button";
 import { Icon } from "../cds/components/icon";
 import { CdsIsland } from "../platform/cds-island";
+import { MenuMenuAssignValue as Menu } from "../cds/menu/menu";
+import { parseDesignCommentAnchor } from "./anchor-codec";
+import { commentRevealTarget } from "./thread-placement";
 
 function useUiText(): Dynamic {
   const locale = React.useSyncExternalStore(subscribeUiLocale, getUiLocale, getUiLocale);
@@ -25,6 +29,7 @@ let draft = "";
 let commenting = false;
 const commentListeners = new Set<() => void>();
 const commentMode = {
+  artboards: [] as string[],
   // 从「评论」切到别的标签时为 true：退出评论模式后面板保持打开，停在所选标签
   keepPanelOnExit: false,
   get: (): boolean => commenting,
@@ -41,9 +46,19 @@ const commentMode = {
 // 进出评论模式与快捷键 C 走同一个入口（comments/canvas-controller.tsx）
 const toggleCommentMode = (): void =>
   void window.dispatchEvent(new Event("canvas-comment-key"));
+
+function ResolvedCommentTime({ value }: { value?: string }) {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  const formatted = new Intl.DateTimeFormat(getUiLocale(), { dateStyle: "medium", timeStyle: "short" }).format(date);
+  return React.createElement("time", { dateTime: value }, uiMessage("feedback.comments.resolvedAt", { date: formatted }));
+}
+
 function FeedbackPanel({ host }: Dynamic): Dynamic {
   useUiLocale();
   const react: Dynamic = React;
+  const element = React.createElement;
   const state: Dynamic = react.useSyncExternalStore(
     host.subscribe,
     host.read,
@@ -52,14 +67,31 @@ function FeedbackPanel({ host }: Dynamic): Dynamic {
   const [message, setMessage]: Dynamic = react.useState(draft);
   // 正在编辑的一条：{ id, text }；同一时间只编辑一条
   const [editing, setEditing]: Dynamic = react.useState(null);
+  const [viewingResolved, setShowResolved] = React.useState(false);
+  const [selectedOnly, setSelectedOnly] = React.useState(false);
+  const restoreId: { current: string | null } = react.useRef(null);
   const listRef: Dynamic = react.useRef(null);
   const editFieldRef: Dynamic = react.useRef(null);
   // 保存或取消后把焦点交回该条的编辑按钮
   const focusAfterEdit: Dynamic = react.useRef(null);
   const t: Dynamic = useUiText();
-  const items: Dynamic[] = state.items;
+  const allItems: Dynamic[] = state.items;
+  const matchesScope = (serialized: unknown): boolean => {
+    if (!selectedOnly) return true;
+    const anchor = parseDesignCommentAnchor(serialized);
+    if (!anchor) return false;
+    const target = commentRevealTarget(anchor);
+    return target.kind === "artboard" && commentMode.artboards.some(file => target.match(file));
+  };
+  const items = allItems.filter(item => matchesScope(host.anchorFor(item.id)));
+  const resolved: ResolvedFeedbackItem[] = (state.resolved ?? []).filter(
+    (item: ResolvedFeedbackItem) => matchesScope(item.anchor),
+  );
+  const filterStatus = uiMessage(viewingResolved ? "feedback.comments.resolved" : "feedback.comments.open");
+  const hasArtboardSelection = commentMode.artboards.length > 0;
+  const restoredId = restoreId.current;
   const editingId: Dynamic = editing?.id ?? null;
-  const editingGone: boolean = editingId !== null && !items.some((item: Dynamic): boolean => item.id === editingId);
+  const editingGone: boolean = editingId !== null && !allItems.some((item: Dynamic): boolean => item.id === editingId);
   react.useEffect((): void => {
     if (editingGone) setEditing(null);
   }, [editingGone]);
@@ -68,14 +100,23 @@ function FeedbackPanel({ host }: Dynamic): Dynamic {
     if (!field) return;
     field.focus();
     field.setSelectionRange(field.value.length, field.value.length);
-  }, [editingId]);
+  }, [editingId, viewingResolved]);
   react.useEffect((): void => {
     const id: Dynamic = focusAfterEdit.current;
-    if (id === null || editingId !== null) return;
+    if (id === null || editingId !== null || viewingResolved) return;
     focusAfterEdit.current = null;
     const row: Dynamic = [...(listRef.current?.children ?? [])].find((li: Dynamic): boolean => li.dataset.id === id);
     row?.querySelector('[data-testid="mdn-feedback-edit"]')?.focus();
   });
+  React.useEffect(() => {
+    if (state.busy || restoredId === null) return;
+    const restored = allItems.some(item => item.id === restoredId);
+    restoreId.current = null;
+    if (restored) {
+      focusAfterEdit.current = restoredId;
+      setShowResolved(false);
+    }
+  }, [state, restoredId, allItems]);
   const finishEdit = (save: boolean): void => {
     if (!editing) return;
     if (save) {
@@ -93,7 +134,67 @@ function FeedbackPanel({ host }: Dynamic): Dynamic {
         data-mega-chrome={"comments"}
         data-testid={"mdn-feedback"}
       >
-        {items.length > 0 ? (<ol className={"mdn-feedback-list"} ref={listRef}>
+        {element("div", { className: "mdn-feedback-list-controls" },
+          <Menu.Root>
+            <Menu.TriggerButton
+              variant="ghost" size="sm" icon="Filter"
+              aria-label={uiMessage("feedback.comments.filter")}
+              data-testid="mdn-feedback-filter"
+            >
+              {selectedOnly ? uiMessage("feedback.comments.filterSelection", { status: filterStatus }) : filterStatus}
+            </Menu.TriggerButton>
+            <Menu.Popup align="end" data-mega-chrome="comments">
+              <Menu.Group>
+                <Menu.Item checked={!viewingResolved} checkedRole="radio" onClick={() => setShowResolved(false)}>
+                  {uiMessage("feedback.comments.open")}
+                </Menu.Item>
+                <Menu.Item checked={viewingResolved} checkedRole="radio" onClick={() => setShowResolved(true)}>
+                  {uiMessage("feedback.comments.resolved")}
+                </Menu.Item>
+              </Menu.Group>
+              <Menu.Separator />
+              <Menu.Group>
+                <Menu.Item checked={!selectedOnly} checkedRole="radio" onClick={() => setSelectedOnly(false)}>
+                  {uiMessage("feedback.comments.allArtboards")}
+                </Menu.Item>
+                <Menu.Item checked={selectedOnly} checkedRole="radio" disabled={!hasArtboardSelection}
+                  disabledReason={!hasArtboardSelection ? uiMessage("feedback.comments.selectArtboardFirst") : undefined}
+                  onClick={() => setSelectedOnly(true)}>
+                  {uiMessage("feedback.comments.selectedArtboards")}
+                </Menu.Item>
+              </Menu.Group>
+            </Menu.Popup>
+          </Menu.Root>,
+        )}
+        {viewingResolved && resolved.length > 0 ? (
+          element("ol", { className: "mdn-feedback-list mdn-feedback-resolved" },
+            [...resolved].sort((a, b) => (b.resolvedAt ?? "").localeCompare(a.resolvedAt ?? "")).map(item =>
+              element("li", { key: item.id, "data-id": item.id, "data-status": "resolved" },
+                element("div", { className: "mdn-feedback-resolved-meta" },
+                  element("span", null, item.label),
+                  <ResolvedCommentTime value={item.resolvedAt} />,
+                ),
+                element("p", { className: "mdn-feedback-text" }, item.text),
+                element("div", { className: "mdn-feedback-row-actions" },
+                  <Button
+                    variant="ghost"
+                    size="xxs"
+                    iconOnly={true}
+                    icon={<Icon name="ArrowCounterClockwise" size="sm" />}
+                    aria-label={uiMessage("feedback.comments.restore")}
+                    aria-disabled={state.busy}
+                    data-testid="mdn-feedback-restore"
+                    onClick={() => {
+                      if (state.busy) return;
+                      restoreId.current = item.id;
+                      host.restore(item.id);
+                    }}
+                  />,
+                ),
+              ),
+            ),
+          )
+        ) : !viewingResolved && items.length > 0 ? (<ol className={"mdn-feedback-list"} ref={listRef}>
             {items.map(
               (item: Dynamic): Dynamic => (
                 <li key={item.id} data-id={item.id} data-status={item.status}>
@@ -190,8 +291,10 @@ function FeedbackPanel({ host }: Dynamic): Dynamic {
               ),
             )}
           </ol>) : (<div className={"mdn-feedback-empty"}>
-            <p className={"mdn-feedback-empty-title"}>{t.noComments}</p>
-            <p>{t.noCommentsEditorHint}</p>
+            <p className={"mdn-feedback-empty-title"}>{selectedOnly
+              ? uiMessage("feedback.comments.noMatching")
+              : viewingResolved ? uiMessage("feedback.comments.noResolved") : t.noComments}</p>
+            {!selectedOnly && !viewingResolved && <p>{t.noCommentsEditorHint}</p>}
           </div>)}
         <div className={"mdn-feedback-composer"}>
           <textarea
@@ -212,14 +315,15 @@ function FeedbackPanel({ host }: Dynamic): Dynamic {
               icon={<Icon name={"Copy"} size={"sm"} />}
               aria-label={t.copyFeedback}
               title={t.copyFeedback}
+              disabled={state.busy}
               onClick={(): Dynamic => host.copy(message)}
             />
             <Button
               variant={"primary"}
               size={"sm"}
               // 没有草稿也没有补充说明时不能发送
-              disabled={!state.canSend || state.busy || !canSendFeedback(items, message)}
-              title={state.canSend && !canSendFeedback(items, message) ? uiMessage("feedback.send.empty") : undefined}
+              disabled={!state.canSend || state.busy || !canSendFeedback(allItems, message)}
+              title={state.canSend && !canSendFeedback(allItems, message) ? uiMessage("feedback.send.empty") : undefined}
               data-testid={"mdn-feedback-send"}
               onClick={(): Dynamic => host.send(message)}
             >
