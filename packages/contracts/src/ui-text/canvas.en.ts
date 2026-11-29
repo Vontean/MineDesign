@@ -216,6 +216,7 @@ export const en = {
   "canvas.designCanvas.showThePropertiesPanel": "Show the properties panel",
   "canvas.designCanvas.playAnArtboard": "Play an artboard",
   "canvas.designCanvas.exportThisArtboard": "Export this artboard",
+  "canvas.designCanvas.restartPrototype": "Restart prototype",
   "canvas.designCanvas.zoom0FitStep": "Zoom: ⌘0 fit, ⌘+ / ⌘− step",
   "canvas.designCanvas.zoomCtrl0FitCtrl": "Zoom: Ctrl+0 fit, Ctrl and + / − step",
   "canvas.designCanvas.openProperties": "Open Properties",

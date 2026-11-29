@@ -149,11 +149,17 @@ export function useFullscreenPlaybackState({
   closeInlinePlayback,
   visiblePageRef,
   artboardEntriesRef,
+  selectionRef,
+  restoreSelection,
 }: Dynamic) {
   const { useCallback, useEffect, useRef, useState } = React;
   const fullscreenActiveRef = useRef(false);
   const fullscreenFileRef = useRef(null);
-  const [fullscreenView, setFullscreenView] = useState(() => {
+  // 进入全屏会清空画布选中；记下进入前的选中，退出时交给 restoreSelection 恢复。
+  const savedSelectionRef = useRef(null);
+  const restoreSelectionRef = useRef(restoreSelection);
+  restoreSelectionRef.current = restoreSelection;
+  const [fullscreenView, setFullscreenViewState] = useState(() => {
     if (initialFile == null) return null;
     const artboard = canvasDocument.artboards.find((item: Dynamic) => item.file === initialFile);
     return {
@@ -162,6 +168,11 @@ export function useFullscreenPlaybackState({
       fit: artboardIsNotExpandedFill(artboard),
     };
   });
+
+  const setFullscreenView = useCallback((next: Dynamic) => {
+    if (!fullscreenActiveRef.current) savedSelectionRef.current = selectionRef.current;
+    setFullscreenViewState(next);
+  }, []);
 
   const savedCanvasCameraRef = useRef(null);
   const fullscreenViewRef = useRef(null);
@@ -185,8 +196,16 @@ export function useFullscreenPlaybackState({
     } else if (saved) {
       cameraController.set(saved, true);
     }
-    setFullscreenView(null);
+    setFullscreenViewState(null);
   }, [cameraController]);
+
+  // 用户主动退出（返回按钮、Esc）才恢复选中；翻页、跳转评论、导出等程序化退出会自行设置选中。
+  const exitFullscreen = useCallback(() => {
+    const savedSelection = savedSelectionRef.current;
+    savedSelectionRef.current = null;
+    restoreCamera();
+    if (savedSelection) restoreSelectionRef.current(savedSelection);
+  }, [restoreCamera]);
 
   fullscreenActiveRef.current = fullscreenView != null;
   fullscreenFileRef.current = fullscreenView?.file ?? null;
@@ -252,6 +271,7 @@ export function useFullscreenPlaybackState({
     openArtboardRef,
     pendingFrameFocus,
     restoreCamera,
+    exitFullscreen,
     setFullscreenView,
   };
 }

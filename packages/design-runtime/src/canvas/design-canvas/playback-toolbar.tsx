@@ -91,6 +91,7 @@ export function FullscreenPlaybackControls({
   device,
   exportWithDevice,
   onFitChange,
+  onRestart,
 }: Dynamic) {
   useUiLocale();
   const [includeDevice, setIncludeDevice] = React.useState(false);
@@ -107,9 +108,21 @@ export function FullscreenPlaybackControls({
     { label: uiMessage("canvas.deviceChrome.pdf"), onSelect: () => runDeviceExport({ kind: "pdf" }) },
     ...exportItems.slice(3),
   ] : exportItems;
+  // 只有原型画板有可重置的交互状态；静态画板不显示“重新开始”。
+  const interactive = artboards.find((item: Dynamic) => item.file === file)?.is_interactive === true;
   return (
     <jsx_Gn.Fragment>
       <DeviceChromeControls device={currentDevice} />
+      {interactive && (
+        <ToolbarPrimitivesComponent
+          icon="ArrowCounterClockwise"
+          label={uiMessage("canvas.designCanvas.restartPrototype")}
+          iconOnly={true}
+          data-testid="mega-restart"
+          data-view-control=""
+          onClick={onRestart}
+        />
+      )}
       <SessionStripPopover
         icon="Download"
         label={uiMessage("canvas.designCanvas.export")}

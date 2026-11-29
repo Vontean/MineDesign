@@ -217,6 +217,7 @@ export const zh = {
   "canvas.designCanvas.showThePropertiesPanel": "显示属性面板",
   "canvas.designCanvas.playAnArtboard": "播放画板",
   "canvas.designCanvas.exportThisArtboard": "导出此画板",
+  "canvas.designCanvas.restartPrototype": "重新开始",
   "canvas.designCanvas.zoom0FitStep": "缩放：⌘0 适应画布，⌘+ / ⌘− 分级缩放",
   "canvas.designCanvas.zoomCtrl0FitCtrl": "缩放：Ctrl+0 适应画布，Ctrl 和 + / − 分级缩放",
   "canvas.designCanvas.openProperties": "打开属性",

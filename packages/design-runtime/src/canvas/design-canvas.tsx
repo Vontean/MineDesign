@@ -192,6 +192,7 @@ import {
 import { usePresentationDeviceChrome } from "./design-canvas/device-chrome-controls";
 import { exportWithDeviceChrome, withoutDeviceSafeArea, type DeviceExportFormat } from "./design-canvas/device-chrome-export";
 import { CanvasPlayMenu, FullscreenPlaybackControls, FullscreenPlaybackHeading } from "./design-canvas/playback-toolbar";
+import { selectionStillInManifest } from "./design-canvas/fullscreen-selection";
 import { createCanvasQuickProperties, useCanvasInspectorEdits } from "./design-canvas/inspector-actions";
 import { useCanvasSelectionInspector } from "./design-canvas/selection-inspector";
 import { useCanvasContextMenus } from "./design-canvas/context-menus";
@@ -2097,6 +2098,7 @@ function DesignCanvas({
     openArtboardRef,
     pendingFrameFocus,
     restoreCamera,
+    exitFullscreen,
     setFullscreenView,
   } = useFullscreenPlaybackState({
     initialFile: focusedArtboardState,
@@ -2110,6 +2112,13 @@ function DesignCanvas({
     closeInlinePlayback: setPlayingFile,
     visiblePageRef: activePageContentsRef,
     artboardEntriesRef,
+    selectionRef,
+    restoreSelection(saved: Dynamic) {
+      const restored = selectionStillInManifest(saved, documentStateRef.current);
+      applyCanvasSelection(restored);
+      const elementFile = restored.primary;
+      if (elementFile != null && restored.elements.has(elementFile)) void focusArtboardAndReplay(elementFile);
+    },
   });
   restoreCameraRef.current = restoreCamera;
   let phoneCanvasWithoutFullscreen: Dynamic = phoneCanvas && fullscreenView == null;
@@ -2358,11 +2367,11 @@ function DesignCanvas({
     artboardEntriesRef,
     commenting,
     fullscreenView,
-    restoreCamera,
+    restoreCamera: exitFullscreen,
     navigateAdjacentArtboard,
     pendingFrameFocus,
     visiblePageRef: activePageContentsRef,
-  }), [fullscreenView, commenting, restoreCamera, navigateAdjacentArtboard]);
+  }), [fullscreenView, commenting, exitFullscreen, navigateAdjacentArtboard]);
   useInlinePlaybackEscape({
     playingFile,
     pageArtboards: activePageContents.artboards,
@@ -3786,6 +3795,7 @@ function DesignCanvas({
                           onFitChange={(fit: boolean) => setFullscreenView(
                             (previous: Dynamic) => previous && { ...previous, fit },
                           )}
+                          onRestart={() => { artboardEntriesRef.current.get(fullscreenView.file)?.rebuild(); }}
                         />
                       ) : null}
                       {editing && (<div
@@ -3813,7 +3823,7 @@ function DesignCanvas({
                     artboards={activePageContents.artboards}
                     toolbarCollapsed={filesOpen}
                     commenting={commenting}
-                    onExit={restoreCamera}
+                    onExit={exitFullscreen}
                   />
                 )}
               </EditorToolbar>
