@@ -21,6 +21,7 @@ export const en = {
   "canvas.designCanvas.flip": "Flip",
   "canvas.designCanvas.resize": "Resize",
   "canvas.designCanvas.paste": "Paste",
+  "canvas.designCanvas.selectArtboardBeforePasting": "Select an artboard before pasting.",
   "canvas.designCanvas.copyAsPNG": "Copy as PNG",
   "canvas.designCanvas.copyAsSVG": "Copy as SVG",
   "canvas.designCanvas.setAsThumbnail": "Set as thumbnail",
