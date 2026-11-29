@@ -235,6 +235,7 @@ export interface DesignFilesBrowserProps {
   sections: DesignFilesSection[];
   jump(id: string): void;
   openDoc?(path: string): void;
+  openComponent?(name: string): void;
   onNavigateLink?(href: string, basePath?: string): void;
   mayEdit: boolean;
 }
@@ -251,6 +252,7 @@ export interface DesignFilesLayerProps {
   files: FileTable;
   storage?: StorageCatalog;
   docs?: readonly { path: string; title: string }[];
+  components?: readonly { name: string }[];
   doc: DesignFilesDocument;
   page: FileHomeContext;
   sections: DesignFilesSection[];
@@ -262,6 +264,7 @@ export interface DesignFilesLayerProps {
   onClose(): void;
   goTo(id: string): void;
   openDoc?(path: string): void;
+  openComponent?(name: string): void;
   onNavigateLink?(href: string, basePath?: string): void;
 }
 export interface UsageNoteEditorProps {

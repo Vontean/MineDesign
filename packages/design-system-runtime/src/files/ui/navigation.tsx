@@ -4,6 +4,7 @@ import { uiMessage } from '@minedesign/contracts/ui-messages';
 import type * as React from "react";
 import type * as JsxRuntime from "react/jsx-runtime";
 import type {
+  ComponentSidebarMode,
   DocSidebarMode,
   NavigationRuntime,
   NavigationProps,
@@ -20,6 +21,7 @@ import type {
 import { loadJsxNamespace } from "../../dependencies";
 import { UNCOMMENTABLE_PROPS } from "../../editor/comment-anchors";
 import { isComposingEvent } from "../../editor/markdown-toolbar";
+import { groupComponentsForCatalog } from "../../model/component-props";
 import { createNavigationPillActivity, isFindShortcut, reactSectionNavigation, searchSectionsAndFiles } from "./navigation-search";
 import { toModuleNamespace } from "../../module-helpers";
 import { OPEN_OVERLAY_SELECTOR } from "../../platform/frame-chrome";
@@ -440,6 +442,26 @@ function SectionSearchStatus({
     </p>
   );
 }
+function DrilldownBackButton({ onClick }: { onClick: () => void }) {
+  useUiLocale();
+  return (
+    <CdsRoot density={"compact"} className={"contents"}>
+      <button
+        type={"button"}
+        className={
+          "ds-drilldown-back-btn mb-sm flex h-control w-full cursor-pointer items-center gap-xs rounded bg-fill-field px-md font-sans text-body font-normal text-primary shadow-field-ring transition duration-fast outline-none focus-visible:shadow-focus"
+        }
+        data-testid={"ds-drilldown-back"}
+        onClick={onClick}
+      >
+        <Icon name={"ArrowLeft"} size={"xs"} className={"shrink-0 text-muted"} />
+        <span className={"min-w-0 truncate"}>
+          {uiMessage("design-system.documentSections.backToDesignSystem")}
+        </span>
+      </button>
+    </CdsRoot>
+  );
+}
 function DrilldownDocNavigation({
   docMode,
   onAfterSelect,
@@ -450,24 +472,12 @@ function DrilldownDocNavigation({
   useUiLocale();
   return (
     <jsxSectionNavigation.Fragment>
-      <CdsRoot density={"compact"} className={"contents"}>
-        <button
-          type={"button"}
-          className={
-            "ds-drilldown-back-btn mb-sm flex h-control w-full cursor-pointer items-center gap-xs rounded bg-fill-field px-md font-sans text-body font-normal text-primary shadow-field-ring transition duration-fast outline-none focus-visible:shadow-focus"
-          }
-          data-testid={"ds-drilldown-back"}
-          onClick={() => {
-            onAfterSelect?.();
-            docMode.onBack();
-          }}
-        >
-          <Icon name={"ArrowLeft"} size={"xs"} className={"shrink-0 text-muted"} />
-          <span className={"min-w-0 truncate"}>
-            {uiMessage("design-system.documentSections.backToDesignSystem")}
-          </span>
-        </button>
-      </CdsRoot>
+      <DrilldownBackButton
+        onClick={() => {
+          onAfterSelect?.();
+          docMode.onBack();
+        }}
+      />
       <div
         className={"ds-doc-nav-current px-2 py-1"}
         data-testid={"ds-doc-nav-current"}
@@ -543,6 +553,120 @@ function DrilldownDocNavigation({
     </jsxSectionNavigation.Fragment>
   );
 }
+function DrilldownComponentsNavigation({
+  componentsMode,
+  onAfterSelect,
+}: {
+  componentsMode: ComponentSidebarMode;
+  onAfterSelect?: () => void;
+}) {
+  useUiLocale();
+  const [query, setQuery] = reactSectionNavigation.useState("");
+  const needle = query.trim().toLowerCase();
+  const groups = reactSectionNavigation.useMemo(() => {
+    const filtered =
+      needle === ""
+        ? componentsMode.components
+        : componentsMode.components.filter(
+            (item) =>
+              item.name.toLowerCase().includes(needle) ||
+              item.group.toLowerCase().includes(needle) ||
+              item.summary.toLowerCase().includes(needle),
+          );
+    return groupComponentsForCatalog(
+      filtered,
+      componentsMode.defaultGroupLabel,
+    );
+  }, [componentsMode.components, componentsMode.defaultGroupLabel, needle]);
+
+  return (
+    <jsxSectionNavigation.Fragment>
+      <DrilldownBackButton
+        onClick={() => {
+          onAfterSelect?.();
+          componentsMode.onBack();
+        }}
+      />
+      <CdsRoot density={"compact"} className={"contents"}>
+        <OptionList
+          value={query}
+          onChange={setQuery}
+          label={uiMessage("design-system.components.searchComponents")}
+          rowSelector={".ds-navrow"}
+          className={"mb-sm w-0 min-w-full"}
+          data-testid={"ds-comp-nav-search"}
+        />
+      </CdsRoot>
+      <div className={NAV_SECTION_LIST_CLASS}>
+        <Button
+          variant={"ghost"}
+          size={"sm"}
+          icon={"Box"}
+          aria-current={componentsMode.active === null ? "location" : undefined}
+          className={"ds-navrow w-full justify-start"}
+          data-testid={"ds-comp-nav-all"}
+          onClick={() => {
+            onAfterSelect?.();
+            componentsMode.onSelectOverview();
+          }}
+        >
+          <span className={"truncate"}>
+            {uiMessage("design-system.components.allComponents")}
+          </span>
+          <span
+            className={"pl-xs text-caption tabular-nums text-muted"}
+            data-testid={"ds-comp-nav-total"}
+          >
+            {componentsMode.components.length.toLocaleString("en-US")}
+          </span>
+        </Button>
+        <div
+          aria-hidden={"true"}
+          className={"my-1.5 shrink-0 border-t border-border-line"}
+        />
+        {groups.length === 0 ? (
+          <p
+            className={"px-2 py-2 text-footnote text-muted"}
+            data-testid={"ds-comp-nav-empty"}
+          >
+            {uiMessage("design-system.components.noMatchingComponents")}
+          </p>
+        ) : (
+          groups.map((entry) => (
+            <jsxSectionNavigation.Fragment key={entry.group}>
+              <div className={"ds-nav-subhead px-2 pb-1 pt-1 text-[11px] font-medium text-muted"}>
+                {entry.group}
+              </div>
+              {entry.items.map((item) => (
+                <Button
+                  key={item.name}
+                  variant={"ghost"}
+                  size={"sm"}
+                  aria-current={
+                    componentsMode.active === item.name ? "location" : undefined
+                  }
+                  className={"ds-navrow ds-comp-nav-item w-full justify-start"}
+                  data-testid={"ds-comp-nav-" + item.name}
+                  onClick={() => {
+                    onAfterSelect?.();
+                    componentsMode.onSelectComponent(item.name);
+                  }}
+                >
+                  <span className={"truncate"}>{item.name}</span>
+                  {item.propCount > 0 ? (
+                    <span className={"pl-xs text-caption tabular-nums text-muted"}>
+                      {item.propCount.toLocaleString("en-US")}
+                    </span>
+                  ) : null}
+                </Button>
+              ))}
+            </jsxSectionNavigation.Fragment>
+          ))
+        )}
+      </div>
+    </jsxSectionNavigation.Fragment>
+  );
+}
 function SidebarSectionNavigation({
   sections: sections,
   tail: tail,
@@ -555,10 +679,12 @@ function SidebarSectionNavigation({
   search: search,
   pending: pending,
   docMode: docMode,
+  componentsMode: componentsMode,
 }: NavigationProps) {
   useUiLocale();
+  const inDrilldown = docMode !== undefined || componentsMode !== undefined;
   let value = useSectionNavigationSearch(
-    docMode !== undefined ? undefined : search,
+    inDrilldown ? undefined : search,
     (inputElement) =>
       !hasOpenOverlay() && focusAndSelectSearchInput(inputElement),
   );
@@ -569,8 +695,16 @@ function SidebarSectionNavigation({
       }
       aria-label={uiMessage("design-system.navigation.sections")}
       data-testid={"ds-section-nav"}
-      data-search-scope={docMode === undefined && search !== undefined ? "" : undefined}
-      onKeyDown={search !== undefined ? handleNavigationRowKey : undefined}
+      data-search-scope={
+        componentsMode !== undefined || (!inDrilldown && search !== undefined)
+          ? ""
+          : undefined
+      }
+      onKeyDown={
+        componentsMode !== undefined || (!inDrilldown && search !== undefined)
+          ? handleNavigationRowKey
+          : undefined
+      }
       ref={navRef}
       {...UNCOMMENTABLE_PROPS}
       {...dropProps}
@@ -578,6 +712,18 @@ function SidebarSectionNavigation({
       {docMode !== undefined ? (
         [
           <DrilldownDocNavigation docMode={docMode} />,
+          footer !== undefined ? (
+            <div
+              className={"ds-nav-foot flex items-center gap-xs pt-sm"}
+              data-testid={"ds-nav-foot"}
+            >
+              {footer}
+            </div>
+          ) : null,
+        ]
+      ) : componentsMode !== undefined ? (
+        [
+          <DrilldownComponentsNavigation componentsMode={componentsMode} />,
           footer !== undefined ? (
             <div
               className={"ds-nav-foot flex items-center gap-xs pt-sm"}
@@ -696,15 +842,17 @@ function FloatingSectionNavigation({
   search: search,
   pending: pending,
   docMode: docMode,
+  componentsMode: componentsMode,
 }: FloatingNavigationProps) {
   useUiLocale();
+  const inDrilldown = docMode !== undefined || componentsMode !== undefined;
   let [value, setOpen] = reactSectionNavigation.useState(false),
     [isSearchOpen, setSearchOpen] = reactSectionNavigation.useState(false),
     [isFocusOpen, setFocusOpen] = reactSectionNavigation.useState(false),
     ref = reactSectionNavigation.useRef(false),
     navigationRef = reactSectionNavigation.useRef<HTMLDivElement | null>(null),
     searchController = useSectionNavigationSearch(
-      docMode !== undefined ? undefined : search,
+      inDrilldown ? undefined : search,
       (element) => {
         if (value) {
           return (
@@ -754,7 +902,7 @@ function FloatingSectionNavigation({
     currentSection = currentIndex >= 0 ? sections[currentIndex] : undefined,
     wideLayout =
       useNavigationPillActivity(port, value || isSearchOpen || isFocusOpen) &&
-      (docMode !== undefined || currentSection !== undefined);
+      (inDrilldown || currentSection !== undefined);
   return (
     <div
       ref={(element: HTMLDivElement | null) => {
@@ -782,12 +930,14 @@ function FloatingSectionNavigation({
                   wideLayout
                     ? docMode !== undefined
                       ? "BookText"
-                      : sectionIconName(current)
+                      : componentsMode !== undefined
+                        ? "Box"
+                        : sectionIconName(current)
                     : "Menu"
                 }
                 aria-label={uiMessage("design-system.navigation.sections")}
                 aria-describedby={
-                  docMode === undefined && currentSection === undefined
+                  inDrilldown || currentSection === undefined
                     ? undefined
                     : navigationId + "-n " + navigationId + "-c"
                 }
@@ -817,13 +967,15 @@ function FloatingSectionNavigation({
                       >
                         {docMode !== undefined
                           ? docMode.doc.title
-                          : (currentSection?.label ?? "")}
+                          : componentsMode !== undefined
+                            ? (componentsMode.active ?? uiMessage("design-system.components.allComponents"))
+                            : (currentSection?.label ?? "")}
                       </span>, <span
                         className={"text-caption tabular-nums text-muted"}
                         id={navigationId + "-c"}
                         data-testid={"ds-section-pill-at"}
                       >
-                        {docMode !== undefined
+                        {inDrilldown
                           ? ""
                           : currentSection === undefined
                             ? ""
@@ -847,15 +999,26 @@ function FloatingSectionNavigation({
                 }
                 aria-label={uiMessage("design-system.navigation.sections")}
                 data-testid={"ds-section-nav"}
-                data-search-scope={search !== undefined ? "" : undefined}
+                data-search-scope={
+                  componentsMode !== undefined || (!inDrilldown && search !== undefined)
+                    ? ""
+                    : undefined
+                }
                 onKeyDown={
-                  search !== undefined ? handleNavigationRowKey : undefined
+                  componentsMode !== undefined || (!inDrilldown && search !== undefined)
+                    ? handleNavigationRowKey
+                    : undefined
                 }
                 {...UNCOMMENTABLE_PROPS}
               >
                 {[docMode !== undefined ? (
                     <DrilldownDocNavigation
                       docMode={docMode}
+                      onAfterSelect={callback}
+                    />
+                  ) : componentsMode !== undefined ? (
+                    <DrilldownComponentsNavigation
+                      componentsMode={componentsMode}
                       onAfterSelect={callback}
                     />
                   ) : (
@@ -905,6 +1068,8 @@ function FloatingSectionNavigation({
 }
 export {
   assignReactRef,
+  DrilldownBackButton,
+  DrilldownComponentsNavigation,
   DrilldownDocNavigation,
   FloatingSectionNavigation,
   focusAndSelectSearchInput,

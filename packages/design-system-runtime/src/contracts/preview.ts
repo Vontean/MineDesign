@@ -99,6 +99,7 @@ export interface FluidComponentPreviewProps {
   height: number;
   ph: PreviewHeadResult;
   stage?: ComponentPreviewStage;
+  testId?: string;
 }
 export interface ScaledComponentPreviewProps
   extends FluidComponentPreviewProps {

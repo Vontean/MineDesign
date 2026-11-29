@@ -148,6 +148,7 @@ function useDesignSystemFilesBrowser({
   sections: sections,
   jump: jump,
   openDoc: openDoc,
+  openComponent: openComponent,
   onNavigateLink: onNavigateLink,
   mayEdit: mayEdit,
 }: DesignFilesBrowserProps) {
@@ -448,6 +449,7 @@ function useDesignSystemFilesBrowser({
         files={files}
         storage={storage}
         docs={docs}
+        components={components}
         doc={doc}
         page={pageContext}
         sections={sections}
@@ -472,6 +474,11 @@ function useDesignSystemFilesBrowser({
         openDoc={
           openDoc !== undefined
             ? (docPath: string) => leave(() => openDoc(docPath))
+            : undefined
+        }
+        openComponent={
+          openComponent !== undefined
+            ? (componentName: string) => leave(() => openComponent(componentName))
             : undefined
         }
         onNavigateLink={
@@ -533,6 +540,7 @@ function DesignSystemFilesLayer({
   files: files,
   storage: storage,
   docs: docs,
+  components: components,
   doc: doc,
   page: page,
   sections: sections,
@@ -544,6 +552,7 @@ function DesignSystemFilesLayer({
   onClose: onClose,
   goTo: goTo,
   openDoc: openDoc,
+  openComponent: openComponent,
   onNavigateLink: onNavigateLink,
 }: DesignFilesLayerProps) {
   useUiLocale();
@@ -700,6 +709,27 @@ function DesignSystemFilesLayer({
               let matchingDoc = docs?.find(
                   (d) => d.path === browserFile.path,
                 ),
+                matchingComponent =
+                  openComponent !== undefined &&
+                  browserFile.path.startsWith(DESIGN_SYSTEM_PATHS.componentsDir)
+                    ? (() => {
+                        const rest = browserFile.path.slice(
+                          DESIGN_SYSTEM_PATHS.componentsDir.length,
+                        );
+                        const folder = rest.split("/")[0];
+                        if (!folder || folder === COVER_COMPONENT_NAME) {
+                          return undefined;
+                        }
+                        if (components === undefined) {
+                          return { name: folder };
+                        }
+                        return components.find(
+                          (item) =>
+                            item.name === folder ||
+                            item.name.toLowerCase() === folder.toLowerCase(),
+                        );
+                      })()
+                    : undefined,
                 fileHome = callback(browserFile),
                 footer =
                   matchingDoc !== undefined && openDoc !== undefined ? (
@@ -710,6 +740,17 @@ function DesignSystemFilesLayer({
                       className={"mt-3"}
                       data-testid={"ds-files-home"}
                       onClick={() => openDoc(matchingDoc.path)}
+                    >
+                      {uiMessage("design-system.designSystemFiles.openInDesignSystem")}
+                    </Button>
+                  ) : matchingComponent !== undefined && openComponent !== undefined ? (
+                    <Button
+                      variant={"ghost"}
+                      size={"sm"}
+                      icon={"ArrowRight"}
+                      className={"mt-3"}
+                      data-testid={"ds-files-home"}
+                      onClick={() => openComponent(matchingComponent.name)}
                     >
                       {uiMessage("design-system.designSystemFiles.openInDesignSystem")}
                     </Button>

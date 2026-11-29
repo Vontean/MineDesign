@@ -148,6 +148,20 @@ export interface DocSidebarMode {
   onJumpHeading(id: string): void;
   onSwitchDoc(path: string): void;
 }
+export interface ComponentSidebarItem {
+  name: string;
+  group: string;
+  propCount: number;
+  summary: string;
+}
+export interface ComponentSidebarMode {
+  active: string | null;
+  components: ComponentSidebarItem[];
+  defaultGroupLabel: string;
+  onBack(): void;
+  onSelectOverview(): void;
+  onSelectComponent(name: string): void;
+}
 export interface NavigationProps {
   sections: SectionRow[];
   tail?: SectionRow[];
@@ -160,6 +174,7 @@ export interface NavigationProps {
   navRef?: import("react").Ref<HTMLElement>;
   dropProps?: import("react").HTMLAttributes<HTMLElement>;
   docMode?: DocSidebarMode;
+  componentsMode?: ComponentSidebarMode;
 }
 export interface FloatingNavigationProps extends NavigationProps {
   status?: ReactNode;

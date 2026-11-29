@@ -12,7 +12,7 @@ var PreviewFramePool: new (
 var sharedPreviewFramePool: Editor.PreviewFramePool | null;
 function getPreviewFramePool(): Editor.PreviewFramePool {
   if (sharedPreviewFramePool === null) {
-    sharedPreviewFramePool = new PreviewFramePool();
+    sharedPreviewFramePool = new PreviewFramePool(24);
   }
   return sharedPreviewFramePool;
 }

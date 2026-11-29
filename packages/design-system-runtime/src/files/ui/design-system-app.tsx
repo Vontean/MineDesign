@@ -31,6 +31,7 @@ import type {
   ScalarTokenKind,
   EditorFont,
   EditorComponent,
+  ComponentSidebarMode,
 } from "../../contracts/application";
 import type {
   ColorTheme,
@@ -50,7 +51,7 @@ import { artifactPageAddress, claudeDeliveryStatusMessage, githubStarterPrompt, 
 import { ColorsSection, ColorsSectionHeader } from "../../editor/colors";
 import { commentTargetId, UNCOMMENTABLE_PROPS } from "../../editor/comment-anchors";
 import { usePreviewStaticNotice } from "../../editor/component-preview";
-import { ComponentsSection, editorFeatureFlags } from "../../editor/components";
+import { ComponentDetailView, ComponentsOverviewView, ComponentsSection, editorFeatureFlags } from "../../editor/components";
 import { ConfirmRemoveDialog } from "../../editor/confirm-remove";
 import { SaveConflictBanners, useConflictedSections } from "../../editor/conflict-banners";
 import { CoverPreview } from "../../editor/cover-preview";
@@ -64,7 +65,7 @@ import { googleFontStylesheetUrls, syncGoogleFontStylesheets } from "./google-fo
 import { useInlineFontFaces } from "../../editor/font-faces";
 import { flushMarkdownCommitQueues } from "../../editor/markdown-commit";
 import { MarkdownEditor } from "../../editor/markdown-editor";
-import { extractMarkdownHeadings, resolveRelativeDocPath, slugifyMarkdownHeading } from "../../editor/markdown-parser";
+import { extractMarkdownHeadings, resolveRelativeDocPath, slugifyMarkdownHeading, summarizeMarkdownDocument } from "../../editor/markdown-parser";
 import { ClaudeRequestButton, get_MIGRATION_EMPTY_PAGE_TITLE, MigrationCleanupBanner, migrationOpenedAnalyticsEvents, reportMigrationAnalytics, reportMigrationCleanupPressed, reportMigrationCleanupResult, useMigrationCleanupEnabled } from "../../editor/migration-banners";
 import { NewAssetGroupDialog } from "../../editor/new-asset-group";
 import { IndexRecoveryBanner, MigrationLeftOutBanner, PipelineChangeBanner, PipelineChangeSummary } from "../../editor/pipeline-banners";
@@ -92,12 +93,13 @@ import { FloatingSectionNavigation, initialSectionFromHash, replaceSectionHash, 
 import { renderComponentPreview, useFileAvailability } from "./preview-availability";
 import { createPreviewHead, preferLivePreviewUrls, previewStaticStatus, supportsLivePreviewUrls } from "./preview-head";
 import { LazySection, useSectionScroller } from "./section-scroll";
-import { isDarkThemeName, previewThemeDisabledReason, PreviewThemeMenu, resolvePreviewTheme, useHostThemeMode } from "./theme";
+import { isDarkPreviewTheme, isDarkThemeName, previewThemeDisabledReason, PreviewThemeMenu, resolvePreviewTheme, useHostThemeMode } from "./theme";
 import { BrandUploadPanel, EmptyDesignSystem, HandoffNotice, IntakeProgressStatus, readmeStarterText, welcomeOptions, WelcomeSheet } from "./welcome";
 import { hostDrawsReadOnly, subscribeHostSaveChrome } from "../../host/frame-bridge";
 import { deleteTypographyGroup, renameAssetFile, renameTypographyGroup, replaceInlineFileWithPointer } from "../../model/asset-commands";
 import { assessAssetReclamation, assetStorageUsageMessage, getAssetsCatalogState, inlineStorageFallbackMessage, missingAssetsMessage, refreshAssetsCatalog, resolveAssetsCapability, subscribeAssetsState } from "../../model/asset-store";
 import { inferComponentPropControls } from "../../model/component-inference";
+import { type ComponentInspectionModel, inspectComponentForCatalog } from "../../model/component-props";
 import { humanizeDocumentFilename } from "../../model/derive-system";
 import { deleteDesignSystemFiles, fileFitsInlineBudgets, renameDesignSystemFile, sanitizeUploadFileName, setAdditionalDocument, setDesignSystemReadme } from "../../model/file-commands";
 import { assetKindForPath, DESIGN_SYSTEM_PATHS, fileExtension, mimeTypeForPath, pathBasename, pathDirname } from "../../model/file-policy";
@@ -121,6 +123,7 @@ import { TooltipWrapper } from "../../ui/color/gradient-stops";
 import { reactArtifactRoot, Spinner } from "../../ui/disclosure";
 import { FileDropOverlay, useFileDrop } from "../../ui/file-drop";
 import { Callout } from "../../ui/icons";
+import { Icon } from "../../ui/interactions";
 import { TextLink } from "../../ui/links";
 import { CdsRoot } from "../../ui/overlays";
 import { useCoarsePointer, useMediaQuery } from "../../ui/select";
@@ -196,7 +199,7 @@ function previewThemeGroundColors(
       }
     > = {};
   for (let value of themes) {
-    let isDarkTheme = isDarkThemeName(value.name);
+    let isDarkTheme = isDarkPreviewTheme(value);
     grounds[value.id] = {
       well:
         findColor(BACKGROUND_COLOR_TOKEN_PATTERNS, value.id) ??
@@ -559,6 +562,12 @@ function DesignSystemApp(): React.ReactElement {
         path: string;
         returnSection: string;
         returnScrollTop: number;
+      }
+    | {
+        kind: "components";
+        selected: string | null;
+        returnSection: string;
+        returnScrollTop: number;
       };
   let [activeView, setActiveView] = (
       reactArtifactRoot as typeof React
@@ -590,6 +599,13 @@ function DesignSystemApp(): React.ReactElement {
           ? extractMarkdownHeadings(activeDoc.markdown, "ds-doc-h")
           : [],
       [activeDoc],
+    ),
+    activeComponent = reactArtifactRoot.useMemo(
+      () =>
+        activeView.kind === "components" && activeView.selected !== null
+          ? (view.components.find((item) => item.name === activeView.selected) ?? null)
+          : null,
+      [activeView, view.components],
     );
   reactArtifactRoot.useEffect(() => {
     if (activeView.kind === "doc" && activeDoc === null) {
@@ -597,6 +613,21 @@ function DesignSystemApp(): React.ReactElement {
       setActiveHeadingId(null);
     }
   }, [activeView.kind, activeDoc]);
+  reactArtifactRoot.useEffect(() => {
+    if (activeView.kind !== "components") {
+      return;
+    }
+    if (view.components.length === 0) {
+      setActiveView({ kind: "main" });
+      setActiveHeadingId(null);
+      return;
+    }
+    if (activeView.selected !== null && activeComponent === null) {
+      setActiveView((previous) =>
+        previous.kind === "components" ? { ...previous, selected: null } : previous,
+      );
+    }
+  }, [activeView.kind, activeView, activeComponent, view.components.length]);
   let openDoc = (path: string, hash?: string): void => {
       pendingDocHashRef.current = hash ?? null;
       setActiveView((previous: ActiveDesignSystemView) => {
@@ -606,8 +637,12 @@ function DesignSystemApp(): React.ReactElement {
         return {
           kind: "doc",
           path,
-          returnSection: currentSectionRef.current,
-          returnScrollTop: scrollerRef.current?.scrollTop ?? 0,
+          returnSection:
+            previous.kind === "components" ? previous.returnSection : currentSectionRef.current,
+          returnScrollTop:
+            previous.kind === "components"
+              ? previous.returnScrollTop
+              : (scrollerRef.current?.scrollTop ?? 0),
         };
       });
     },
@@ -621,6 +656,47 @@ function DesignSystemApp(): React.ReactElement {
         top: current.returnScrollTop,
         section: current.returnSection,
       };
+      setActiveView({ kind: "main" });
+      setActiveHeadingId(null);
+    },
+    openComponentsView = (selected: string | null): void => {
+      setActiveHeadingId(null);
+      setActiveView((previous: ActiveDesignSystemView) => {
+        if (previous.kind === "components") {
+          return { ...previous, selected };
+        }
+        const fromComponents = currentSectionRef.current === "components";
+        return {
+          kind: "components",
+          selected,
+          returnSection: "components",
+          returnScrollTop:
+            previous.kind === "doc"
+              ? -1
+              : fromComponents
+                ? (scrollerRef.current?.scrollTop ?? 0)
+                : -1,
+        };
+      });
+    },
+    openComponentsOverview = (): void => openComponentsView(null),
+    openComponent = (name: string): void => openComponentsView(name),
+    backFromComponents = (): void => {
+      const current = activeViewRef.current;
+      if (current.kind !== "components") {
+        return;
+      }
+      pendingMainJumpRef.current =
+        current.returnScrollTop >= 0
+          ? {
+              type: "scrollTop",
+              top: current.returnScrollTop,
+              section: "components",
+            }
+          : {
+              type: "section",
+              section: "components",
+            };
       setActiveView({ kind: "main" });
       setActiveHeadingId(null);
     },
@@ -657,6 +733,16 @@ function DesignSystemApp(): React.ReactElement {
       focusDocHeadingElement(target);
       return true;
     };
+  let activeCompKey =
+    activeView.kind === "components" ? (activeView.selected ?? "__overview__") : "";
+  reactArtifactRoot.useLayoutEffect(() => {
+    if (activeView.kind !== "components") {
+      return;
+    }
+    if (scrollerRef.current !== null) {
+      scrollerRef.current.scrollTop = 0;
+    }
+  }, [activeView.kind, activeCompKey]);
   let activeDocPathKey = activeView.kind === "doc" ? activeView.path : "";
   reactArtifactRoot.useLayoutEffect(() => {
     if (activeView.kind !== "doc" || activeDoc === null) {
@@ -1349,6 +1435,41 @@ function DesignSystemApp(): React.ReactElement {
       needsGround && previewThemeId !== undefined
         ? themeGrounds[previewThemeId]?.well
         : undefined,
+    previewStageGround =
+      previewThemeId !== undefined
+        ? themeGrounds[previewThemeId]?.card
+        : undefined,
+    staticStatusInfo = previewStaticStatus(snapshot),
+    previewsRunnable = staticStatusInfo.staticReason === "",
+    inspectComponentForView = reactArtifactRoot.useMemo(() => {
+      const cache = new Map<string, ComponentInspectionModel>();
+      const bundleDts = snapshot.bundle.dts.map((bundleFile) => bundleFile.text);
+      const hasLiveBundle =
+        snapshot.bundle.js !== null && snapshot.bundle.js !== "";
+      return (component: EditorComponent): ComponentInspectionModel => {
+        const cached = cache.get(component.name);
+        if (cached !== undefined) {
+          return cached;
+        }
+        const model = inspectComponentForCatalog({
+          name: component.name,
+          dtsTexts: [component.types, ...bundleDts],
+          hasPreview: component.previewHtml !== undefined,
+          hasLiveBundle,
+          bundleNamespace: snapshot.bundle.namespace,
+          isStatic: !previewsRunnable,
+          declaredComponents: snapshot.bundle.header?.components,
+        });
+        cache.set(component.name, model);
+        return model;
+      };
+    }, [
+      snapshot.bundle.dts,
+      snapshot.bundle.js,
+      snapshot.bundle.namespace,
+      snapshot.bundle.header?.components,
+      previewsRunnable,
+    ]),
     announceDropLimit = (limit: number) =>
       showEditorNotification(
         String(limit) +
@@ -1964,6 +2085,7 @@ function DesignSystemApp(): React.ReactElement {
             <ComponentsSection
               components={view.components}
               mode={stageMode}
+              previewGround={previewStageGround}
               renderPreview={(
                 component: EditorComponent,
                 previewOptions: {
@@ -1971,6 +2093,7 @@ function DesignSystemApp(): React.ReactElement {
                 },
                 previewMode: import("../../contracts/preview").PreviewMode,
                 propValues?: import("../../contracts/editor-runtime").ComponentPropValues,
+                testId?: string,
               ) =>
                 renderComponentPreview(
                   component,
@@ -1988,9 +2111,12 @@ function DesignSystemApp(): React.ReactElement {
                         ...componentStage,
                         values: propValues,
                       },
+                  testId,
                 )
               }
               propsOf={componentProps}
+              inspectComponent={inspectComponentForView}
+              onOpenComponent={openComponent}
               edit={componentEdit}
               head={sectionHead("components", "Components")}
               staticNote={value.staticReason}
@@ -2171,12 +2297,20 @@ function DesignSystemApp(): React.ReactElement {
         }
         return;
       }
-      const matchedDoc = currentView.docs.find(
-        (d) =>
-          d.path === resolved ||
-          d.path === resolved + ".md" ||
-          d.path === "docs/" + resolved,
-      );
+      const rawFallbackPath = rawPathPart.replace(/^\/+/, "");
+      const matchedDoc =
+        currentView.docs.find(
+          (d) =>
+            d.path === resolved ||
+            d.path === resolved + ".md" ||
+            d.path === "docs/" + resolved,
+        ) ??
+        currentView.docs.find(
+          (d) =>
+            d.path === rawFallbackPath ||
+            d.path === rawFallbackPath + ".md" ||
+            d.path === "docs/" + rawFallbackPath,
+        );
       if (matchedDoc !== undefined) {
         openDoc(matchedDoc.path, hashPart || undefined);
         return;
@@ -2191,24 +2325,7 @@ function DesignSystemApp(): React.ReactElement {
             c.name.toLowerCase() === compFolder?.toLowerCase(),
         );
         if (matchedComp !== undefined) {
-          const entry: SearchEntry = {
-            section: "components",
-            label: matchedComp.name,
-            words: [],
-            target: commentTargetId("comp", matchedComp.name),
-          };
-          if (activeViewRef.current.kind !== "main") {
-            pendingMainJumpRef.current = { type: "reveal", entry };
-            setActiveView({ kind: "main" });
-            setActiveHeadingId(null);
-          } else {
-            sectionScroller.mark("components");
-            textReveal.reveal({
-              section: "components",
-              target: entry.target!,
-              label: entry.label,
-            });
-          }
+          openComponent(matchedComp.name);
           return;
         }
       }
@@ -2232,6 +2349,7 @@ function DesignSystemApp(): React.ReactElement {
       sections: sections,
       jump: navigateAndHint,
       openDoc: (path: string) => openDoc(path),
+      openComponent: (name: string) => openComponent(name),
       onNavigateLink: (href: string, basePath?: string) =>
         handleNavigateMarkdownLinkRef.current(href, basePath),
       mayEdit: !readOnly,
@@ -2242,6 +2360,28 @@ function DesignSystemApp(): React.ReactElement {
         : filesBrowser.leave(() => navigateAndHint(sectionId)),
     [assetSearchReveal, setAssetSearchReveal] =
       reactArtifactRoot.useState<string | null>(null),
+    revealSectionEntryOnMain = (entry: SearchEntry): void => {
+      if (
+        entry.target === undefined ||
+        !isDesignSystemSection(entry.section)
+      ) {
+        return;
+      }
+      if (activeViewRef.current.kind !== "main") {
+        pendingMainJumpRef.current = { type: "reveal", entry };
+        setActiveView({ kind: "main" });
+        setActiveHeadingId(null);
+        return;
+      }
+      sectionScroller.mark(entry.section);
+      assetManager.tiles.focus(null);
+      setAssetSearchReveal(entry.asset ?? null);
+      textReveal.reveal({
+        section: entry.section,
+        target: entry.target,
+        label: entry.label,
+      });
+    },
     navigationSearch: NavigationSearch | undefined = emptySystem
       ? undefined
       : {
@@ -2269,25 +2409,19 @@ function DesignSystemApp(): React.ReactElement {
               }
             }
             if (
-              event.target === undefined ||
-              !isDesignSystemSection(event.section)
+              event.section === "components" &&
+              event.target !== undefined &&
+              event.target.startsWith("comp-")
             ) {
-              return;
+              const matchedComp = viewRef.current.components.find(
+                (c) => commentTargetId("comp", c.name) === event.target,
+              );
+              if (matchedComp !== undefined) {
+                openComponent(matchedComp.name);
+                return;
+              }
             }
-            if (activeViewRef.current.kind !== "main") {
-              pendingMainJumpRef.current = { type: "reveal", entry: event };
-              setActiveView({ kind: "main" });
-              setActiveHeadingId(null);
-              return;
-            }
-            sectionScroller.mark(event.section);
-            assetManager.tiles.focus(null);
-            setAssetSearchReveal(event.asset ?? null);
-            textReveal.reveal({
-              section: event.section,
-              target: event.target,
-              label: event.label,
-            });
+            revealSectionEntryOnMain(event);
           },
         },
     showNavigation = !(emptySystem && editable === undefined),
@@ -2307,8 +2441,15 @@ function DesignSystemApp(): React.ReactElement {
   let commentRevealRef = reactArtifactRoot.useRef({
     index: searchIndex,
     pick: navigationSearch?.onPick,
+    revealOnMain: revealSectionEntryOnMain,
+    closeFiles: () => filesBrowser.close(false),
   });
-  commentRevealRef.current = { index: searchIndex, pick: navigationSearch?.onPick };
+  commentRevealRef.current = {
+    index: searchIndex,
+    pick: navigationSearch?.onPick,
+    revealOnMain: revealSectionEntryOnMain,
+    closeFiles: () => filesBrowser.close(false),
+  };
   reactArtifactRoot.useEffect(() => {
     let callback = (event: Event): void => {
       let detail = (event as CustomEvent<unknown>).detail as {
@@ -2316,7 +2457,7 @@ function DesignSystemApp(): React.ReactElement {
           section?: unknown;
           label?: unknown;
         } | null,
-        { index, pick } = commentRevealRef.current;
+        { index, pick, revealOnMain, closeFiles } = commentRevealRef.current;
       if (pick === undefined || typeof detail?.target !== "string") {
         return;
       }
@@ -2332,7 +2473,12 @@ function DesignSystemApp(): React.ReactElement {
               }
             : undefined);
       if (entry !== undefined) {
-        pick(entry);
+        if (entry.section === "components" && target.startsWith("comp-")) {
+          closeFiles();
+          revealOnMain(entry);
+        } else {
+          pick(entry);
+        }
       }
     };
     window.addEventListener("minedesign:reveal-comment-target", callback);
@@ -2345,9 +2491,7 @@ function DesignSystemApp(): React.ReactElement {
       getStoredSystemStatus,
     ).loaded,
     canEdit = editable !== undefined,
-    liveUrls = supportsLivePreviewUrls(),
-    previewsRunnable =
-      previewStaticStatus(snapshot).staticReason === "";
+    liveUrls = supportsLivePreviewUrls();
   useBootWarnings(
     reactArtifactRoot.useMemo(
       () =>
@@ -2530,6 +2674,26 @@ function DesignSystemApp(): React.ReactElement {
             },
             onSwitchDoc: (path: string) => openDoc(path),
           }
+        : undefined,
+    componentsSidebarMode: ComponentSidebarMode | undefined =
+      activeView.kind === "components" && !filesBrowser.open
+        ? {
+            active: activeView.selected,
+            components: view.components.map((item) => ({
+              name: item.name,
+              group:
+                (item.group ?? "").trim() ||
+                uiMessage("design-system.components.otherGroup"),
+              propCount: inspectComponentForView(item).props.length,
+              summary:
+                summarizeMarkdownDocument(item.guidelines ?? "") ||
+                (item.subtitle ?? "").trim(),
+            })),
+            defaultGroupLabel: uiMessage("design-system.components.otherGroup"),
+            onBack: backFromComponents,
+            onSelectOverview: openComponentsOverview,
+            onSelectComponent: openComponent,
+          }
         : undefined;
   reactArtifactRoot.useLayoutEffect(() => {
     if (activeView.kind !== "main" || pendingMainJumpRef.current === null) {
@@ -2582,6 +2746,7 @@ function DesignSystemApp(): React.ReactElement {
             search={navigationSearch}
             pending={pendingSections}
             docMode={docSidebarMode}
+            componentsMode={componentsSidebarMode}
           />
         ) : (
           <jsxDesignSystemApp.Fragment />
@@ -2623,6 +2788,7 @@ function DesignSystemApp(): React.ReactElement {
                       marks={flaggedSections}
                       search={navigationSearch}
                       docMode={docSidebarMode}
+                      componentsMode={componentsSidebarMode}
                     />
                   ) : null, liveBootNotice !== undefined ? (
                     <div {...UNCOMMENTABLE_PROPS}>
@@ -2677,6 +2843,94 @@ function DesignSystemApp(): React.ReactElement {
                           handleNavigateMarkdownLinkRef.current(href, basePath)
                         }
                       />
+                    </div>
+                  ) : activeView.kind === "components" ? (
+                    <div
+                      className={"ds-section flex flex-col gap-lg focus:outline-none"}
+                      data-testid={"ds-components-detail-section"}
+                    >
+                      {activeComponent !== null ? (
+                        <ComponentDetailView
+                          component={activeComponent}
+                          components={view.components}
+                          mode={stageMode}
+                          previewGround={previewStageGround}
+                          themeControl={themeMenu}
+                          renderPreview={(
+                            component: EditorComponent,
+                            previewOptions: { height: number },
+                            previewMode: import("../../contracts/preview").PreviewMode,
+                            propValues?: import("../../contracts/editor-runtime").ComponentPropValues,
+                            testId?: string,
+                          ) =>
+                            renderComponentPreview(
+                              component,
+                              previewOptions,
+                              createPreviewHead(
+                                snapshot,
+                                previewMode,
+                                previewThemeId,
+                                true,
+                                previewGround,
+                              ),
+                              propValues === undefined
+                                ? undefined
+                                : {
+                                    ...componentStage,
+                                    values: propValues,
+                                  },
+                              testId,
+                            )
+                          }
+                          inspection={inspectComponentForView(activeComponent)}
+                          edit={componentEdit}
+                          files={snapshot.files}
+                          storage={snapshot.storage}
+                          staticNote={staticStatusInfo.staticReason}
+                          staticFiles={staticStatusInfo.staticMissing}
+                          onSelectComponent={openComponent}
+                          onNavigateLink={(href: string, basePath?: string) =>
+                            handleNavigateMarkdownLinkRef.current(href, basePath)
+                          }
+                        />
+                      ) : (
+                        <ComponentsOverviewView
+                          components={view.components}
+                          mode={stageMode}
+                          previewGround={previewStageGround}
+                          themeControl={themeMenu}
+                          renderPreview={(
+                            component: EditorComponent,
+                            previewOptions: { height: number },
+                            previewMode: import("../../contracts/preview").PreviewMode,
+                            propValues?: import("../../contracts/editor-runtime").ComponentPropValues,
+                            testId?: string,
+                          ) =>
+                            renderComponentPreview(
+                              component,
+                              previewOptions,
+                              createPreviewHead(
+                                snapshot,
+                                previewMode,
+                                previewThemeId,
+                                true,
+                                previewGround,
+                              ),
+                              propValues === undefined
+                                ? undefined
+                                : {
+                                    ...componentStage,
+                                    values: propValues,
+                                  },
+                              testId,
+                            )
+                          }
+                          inspectComponent={inspectComponentForView}
+                          onOpenComponent={openComponent}
+                          staticNote={staticStatusInfo.staticReason}
+                          staticFiles={staticStatusInfo.staticMissing}
+                        />
+                      )}
                     </div>
                   ) : (
                     sections.map((section, sectionIndex) =>
@@ -2761,9 +3015,22 @@ function DesignSystemApp(): React.ReactElement {
                                           "ds-page-head-" + section.id
                                         }
                                         actions={
-                                          section.id === "components"
-                                            ? themeMenu
-                                            : sectionHeaderActions(section.id)
+                                          section.id === "components" ? (
+                                            <div className={"flex flex-wrap items-center gap-xs"}>
+                                              {[themeMenu, view.components.length > 0 ? (
+                                                  <Button
+                                                    variant={"secondary"}
+                                                    size={"sm"}
+                                                    data-testid={"ds-open-all-components"}
+                                                    onClick={openComponentsOverview}
+                                                  >
+                                                    {[<span>{uiMessage("design-system.components.allComponents")}</span>, <Icon name={"ArrowRight"} size={"xs"} className={"text-muted"} />]}
+                                                  </Button>
+                                                ) : null]}
+                                            </div>
+                                          ) : (
+                                            sectionHeaderActions(section.id)
+                                          )
                                         }
                                         note={starterSectionNote(section.id)}
                                       />, sectionIsEmptyOrStarter(section.id) ? (

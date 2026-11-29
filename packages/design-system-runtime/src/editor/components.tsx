@@ -7,13 +7,21 @@ import type * as Application from "../contracts/application";
 /** Restored application module; prepare first, initialize in original order. */
 import { loadJsxNamespace, loadReactNamespace } from "../dependencies";
 import { commentTargetProps, UNCOMMENTABLE_PROPS } from "./comment-anchors";
+import { MarkdownEditor } from "./markdown-editor";
+import { summarizeMarkdownDocument } from "./markdown-parser";
+import { SectionHeader, SectionSheet } from "./section-headers";
 import { UsageNoteEditor } from "./usage-notes";
 import { coerceControlOption } from "../model/component-inference";
+import {
+  type ComponentInspectionModel,
+  groupComponentsForCatalog,
+  inspectComponentForCatalog,
+} from "../model/component-props";
+import { DESIGN_SYSTEM_PATHS } from "../model/file-policy";
 import { toModuleNamespace } from "../module-helpers";
 import { Button } from "../ui/buttons";
 import { PropertyNumberInput } from "../ui/number-controls";
 import { joinClassNames } from "../ui/property-icons";
-import { PropertyPopup } from "../ui/property-popover";
 import { PropertyRow, PropertySectionHeader } from "../ui/property-row";
 import { Select } from "../ui/select";
 import { Switch } from "../ui/switch";
@@ -136,6 +144,7 @@ function ComponentStage({
   mode: mode,
   tweaks: tweaks,
   renderPreview: renderPreview,
+  testId: testId,
 }: Editor.ComponentStageProps): React.ReactElement {
   useUiLocale();
   if (c.previewHtml === undefined) {
@@ -162,6 +171,7 @@ function ComponentStage({
         },
         mode,
         tweaks,
+        testId,
       )}
     </div>
   );
@@ -218,6 +228,7 @@ function ComponentPropField({
         checked={propValue === true}
         onCheckedChange={(checked: boolean) => onChange(checked)}
         aria-label={spec.name}
+        data-testid={testId}
       />
     );
   }
@@ -283,12 +294,14 @@ function ComponentPropsEditor({
   values: values,
   onChange: onChange,
   onReset: onReset,
+  hasCustomValues: hasCustomValues,
 }: Editor.ComponentPropsEditorProps): React.ReactElement {
   useUiLocale();
+  const showReset = hasCustomValues ?? values !== undefined;
   return (
     <div
       className={
-        "ds-props-pop flex w-[min(18rem,calc(100vw-2rem))] flex-col py-xs [--pp-label-w:6rem]"
+        "ds-props-pop flex w-full flex-col py-xs [--pp-label-w:6.25rem]"
       }
       role={"group"}
       aria-label={uiMessage("design-system.components.props2", { subject: String(c.name) })}
@@ -298,7 +311,7 @@ function ComponentPropsEditor({
       {[<PropertySectionHeader
           title={<span className={"ds-pop-name"}>{uiMessage("design-system.components.props")}</span>}
           actions={
-            values !== undefined ? (
+            showReset ? (
               <Button
                 variant={"ghost"}
                 size={"xs"}
@@ -353,269 +366,777 @@ function ComponentPropsEditor({
     </div>
   );
 }
+
+function StaticPreviewNoticeBanner({
+  staticNote,
+  staticFiles,
+  components,
+}: {
+  staticNote?: string;
+  staticFiles?: readonly string[];
+  components: readonly Application.EditorComponent[];
+}): React.ReactElement | null {
+  if (
+    staticNote === undefined ||
+    staticNote === "" ||
+    !components.some((component): boolean => component.previewHtml !== undefined)
+  ) {
+    return null;
+  }
+  return (
+    <div
+      className={"ds-pad py-sm text-footnote text-muted"}
+      role={"note"}
+      data-testid={"ds-components-static-note"}
+      {...UNCOMMENTABLE_PROPS}
+    >
+      {staticFiles !== undefined && staticFiles.length > 0 ? (
+        <details>
+          <summary className={"cursor-pointer"}>{staticNote}</summary>
+          <ul
+            role={"list"}
+            className={"mt-xs font-mono break-all"}
+            data-testid={"ds-components-static-files"}
+          >
+            {staticFiles.map((file, fileIndex) => (
+              <li key={fileIndex}>{file}</li>
+            ))}
+          </ul>
+        </details>
+      ) : (
+        staticNote
+      )}
+    </div>
+  );
+}
+
+function ComponentSummaryText(component: Application.EditorComponent): string {
+  const docSummary = summarizeMarkdownDocument(component.guidelines ?? "");
+  if (docSummary !== "") {
+    return docSummary;
+  }
+  return (component.subtitle ?? "").trim();
+}
+
+function formatPropsCountLabel(count: number): string {
+  return uiMessage(
+    count === 1
+      ? "design-system.components.propsCountOne"
+      : "design-system.components.propsCount",
+    { count: String(count) },
+  );
+}
+
+function formatComponentCountLabel(count: number): string {
+  return uiMessage(
+    count === 1
+      ? "design-system.components.componentCountOne"
+      : "design-system.components.componentCount",
+    { count: String(count) },
+  );
+}
+
+function ComponentCardThumbnail({
+  component,
+  mode,
+  previewGround,
+  renderPreview,
+}: {
+  component: Application.EditorComponent;
+  mode: import("../contracts/preview").PreviewMode;
+  previewGround?: string;
+  renderPreview: Editor.ComponentPreviewRenderer;
+}): React.ReactElement {
+  useUiLocale();
+  const boxRef = reactComponentsSection.useRef<HTMLDivElement | null>(null);
+  const [boxWidth, setBoxWidth] = reactComponentsSection.useState<number>(260);
+
+  reactComponentsSection.useEffect(() => {
+    const el = boxRef.current;
+    if (el === null) {
+      return;
+    }
+    const measure = (): void => {
+      const width = Math.round(el.clientWidth);
+      if (width > 0) {
+        setBoxWidth(width);
+      }
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") {
+      return;
+    }
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  if (component.previewHtml === undefined) {
+    return (
+      <div
+        className={"ds-comp-card-thumb ds-comp-card-thumb-empty"}
+        style={previewGround !== undefined ? { background: previewGround } : undefined}
+        data-mode={mode}
+      >
+        <span className={"text-caption text-muted"}>
+          {component.floor === true
+            ? uiMessage("design-system.components.noExample")
+            : component.name}
+        </span>
+      </div>
+    );
+  }
+
+  const thumbHeight = 112;
+  const targetHeight = clampComponentStageHeight(component.previewHeight);
+  const virtualWidth = component.previewWidth ?? 540;
+  // FluidComponentPreview 对 [480, 659] 宽度会按 1.3x 计算，换算传入高度确保缩略舞台按目标高度呈现
+  const requestHeight =
+    component.previewWidth === undefined
+      ? Math.max(40, Math.round(targetHeight / 1.3))
+      : targetHeight;
+  const availW = Math.max(120, boxWidth - 16);
+  const availH = thumbHeight - 16;
+  const scale = Math.min(availW / virtualWidth, availH / targetHeight, 0.72);
+
+  return (
+    <div
+      ref={boxRef}
+      className={"ds-comp-card-thumb"}
+      style={previewGround !== undefined ? { background: previewGround } : undefined}
+      data-mode={mode}
+    >
+      <div
+        className={"ds-comp-card-thumb-stage ds-comp-preview-box"}
+        style={{
+          width: virtualWidth,
+          height: targetHeight,
+          transform: "scale(" + scale.toFixed(4) + ")",
+        }}
+      >
+        {renderPreview(component, { height: requestHeight }, mode)}
+      </div>
+    </div>
+  );
+}
+
+/** 分组组件卡片网格：供主视图 Components 章节与下钻总览页复用。注意容器绝不使用 button 以免嵌套 button 破坏排版。 */
+function ComponentCardGrid({
+  components,
+  mode,
+  previewGround,
+  renderPreview,
+  inspectComponent,
+  onOpenComponent,
+  testId,
+  annotateTargets = false,
+}: {
+  components: Application.EditorComponent[];
+  mode: import("../contracts/preview").PreviewMode;
+  previewGround?: string;
+  renderPreview: Editor.ComponentPreviewRenderer;
+  inspectComponent?: (
+    component: Application.EditorComponent,
+  ) => ComponentInspectionModel;
+  onOpenComponent?: (name: string) => void;
+  testId: string;
+  annotateTargets?: boolean;
+}): React.ReactElement {
+  useUiLocale();
+  const defaultGroup = uiMessage("design-system.components.otherGroup");
+  const groups = reactComponentsSection.useMemo(
+    () => groupComponentsForCatalog(components, defaultGroup),
+    [components, defaultGroup],
+  );
+  const inspectFallback = (
+    component: Application.EditorComponent,
+  ): ComponentInspectionModel =>
+    inspectComponent !== undefined
+      ? inspectComponent(component)
+      : inspectComponentForCatalog({
+          name: component.name,
+          dtsTexts: [component.types],
+          hasPreview: component.previewHtml !== undefined,
+          hasLiveBundle: false,
+          bundleNamespace: null,
+          isStatic: true,
+        });
+
+  return (
+    <div
+      className={"ds-comp-catalog ds-pad"}
+      data-testid={testId}
+      aria-label={uiMessage("design-system.components.components")}
+    >
+      {groups.map((entry) => (
+        <div key={entry.group} className={"ds-comp-group-block"}>
+          <h3 className={"ds-comp-group-title"}>{entry.group}</h3>
+          <div className={"ds-comp-grid"}>
+            {entry.items.map((component) => {
+              const inspection = inspectFallback(component);
+              const propCount = inspection.props.length;
+              const summary = ComponentSummaryText(component);
+              const triggerOpen = (): void => {
+                onOpenComponent?.(component.name);
+              };
+              return (
+                <div
+                  key={component.name}
+                  role={"button"}
+                  tabIndex={0}
+                  className={"ds-comp-card"}
+                  data-testid={"ds-comp-" + component.name}
+                  {...(annotateTargets ? commentTargetProps("comp", component.name) : {})}
+                  onClick={triggerOpen}
+                  onKeyDown={(event: React.KeyboardEvent<HTMLDivElement>): void => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      triggerOpen();
+                    }
+                  }}
+                >
+                  <ComponentCardThumbnail
+                    component={component}
+                    mode={mode}
+                    previewGround={previewGround}
+                    renderPreview={renderPreview}
+                  />
+                  <div className={"ds-comp-card-body"}>
+                    <div className={"ds-comp-card-top"}>
+                      <span
+                        className={"ds-comp-card-name"}
+                        data-testid={"ds-comp-name-" + component.name}
+                      >
+                        {component.name}
+                      </span>
+                      {propCount > 0 ? (
+                        <span className={"ds-comp-card-props"}>
+                          {formatPropsCountLabel(propCount)}
+                        </span>
+                      ) : component.floor === true ? (
+                        <span
+                          className={"ds-comp-floor text-caption text-muted"}
+                          data-floor={""}
+                          title={uiMessage(
+                            "design-system.components.aGeneratedFloorCardTheRepositoryHasNoStoryOrDocsExampleForThisComponent",
+                          )}
+                        >
+                          {uiMessage("design-system.components.noExample")}
+                        </span>
+                      ) : null}
+                    </div>
+                    {summary !== "" ? (
+                      <p className={"ds-comp-card-desc"}>{summary}</p>
+                    ) : null}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function ComponentsSection({
   components: components,
   mode: mode,
+  previewGround: previewGround,
   renderPreview: renderPreview,
-  propsOf: propsOf,
-  edit: edit,
+  inspectComponent: inspectComponent,
+  onOpenComponent: onOpenComponent,
   head: head,
   staticNote: staticNote,
   staticFiles: staticFiles,
 }: Editor.ComponentsSectionProps): React.ReactElement | null {
   useUiLocale();
-  let [value, selectedComponent] = reactComponentsSection.useState<string | null>(null),
-    [componentValueMap, setComponentProps] = reactComponentsSection.useState<
-      Record<string, Editor.ComponentPropValues>
-    >({});
   if (components.length === 0) {
     return null;
   }
-  let callback = (
-      componentName: string,
-      propName: string,
-      propValue: Editor.ComponentPropValue | undefined,
-    ) =>
-      setComponentProps((currentProps) => {
-        let state = {
-          ...(currentProps[componentName] ?? {}),
-        };
-        if (propValue === undefined) {
-          delete state[propName];
-        } else {
-          state[propName] = propValue;
-        }
-        let nextProps = {
-          ...currentProps,
-        };
-        if (Object.keys(state).length === 0) {
-          delete nextProps[componentName];
-        } else {
-          nextProps[componentName] = state;
-        }
-        return nextProps;
-      }),
-    resetComponent = (componentName: string) =>
-      setComponentProps((currentProps) => {
-        if (!(componentName in currentProps)) {
-          return currentProps;
-        }
-        let state = {
-          ...currentProps,
-        };
-        delete state[componentName];
-        return state;
-      });
   return (
     <section
       className={"ds-components-sec"}
-      aria-label={head?.title ?? (uiMessage("design-system.components.components"))}
+      aria-label={head?.title ?? uiMessage("design-system.components.components")}
       data-testid={"ds-components-pane"}
     >
-      {[staticNote !== undefined &&
-        staticNote !== "" &&
-        components.some(
-          (component): boolean => component.previewHtml !== undefined,
-        ) ? (
-          <div
-            className={"ds-pad py-sm text-footnote text-muted"}
-            role={"note"}
-            data-testid={"ds-components-static-note"}
-            {...UNCOMMENTABLE_PROPS}
-          >
-            {staticFiles !== undefined && staticFiles.length > 0 ? (<details>
-                {[<summary className={"cursor-pointer"}>
-                    {staticNote}
-                  </summary>, <ul
-                    role={"list"}
-                    className={"mt-xs font-mono break-all"}
-                    data-testid={"ds-components-static-files"}
-                  >
-                    {staticFiles.map((file, fileIndex) =>
-                      (() => {
-                        const FileListItem = "li";
-                        const fileProps = {
-                          children: file,
-                        };
-                        const fileKey = fileIndex;
-                        return (
-                          <FileListItem key={fileKey} {...fileProps} />
-                        );
-                      })(),
-                    )}
-                  </ul>]}
-              </details>) : (staticNote)}
-          </div>
-        ) : null, <div
-          className={"ds-comptable"}
-          role={"table"}
-          aria-label={uiMessage("design-system.components.components")}
-          data-testid={"ds-components"}
-        >
-          {[<div
-              className={"ds-cmrow ds-chead text-caption text-muted"}
-              role={"row"}
-              {...UNCOMMENTABLE_PROPS}
-            >
-              {[<span role={"columnheader"}>{uiMessage("design-system.components.name")}</span>, <span role={"columnheader"}>{uiMessage("design-system.components.preview")}</span>, <span className={"ds-cgutter"} aria-hidden={"true"} />]}
-            </div>, components.map((component) => {
-              let componentProps = editorFeatureFlags.componentProps,
-                propSpecs = componentProps
-                  ? (propsOf?.(component) ?? EMPTY_COMPONENT_PROPS)
-                  : EMPTY_COMPONENT_PROPS,
-                componentValues = componentProps ? componentValueMap[component.name] : undefined,
-                tweaks: Editor.ComponentPropValues | undefined =
-                  componentValues === undefined
-                    ? undefined
-                    : Object.fromEntries([
-                        ...propSpecs.flatMap((spec) =>
-                          spec.default !== undefined
-                            ? [[spec.name, spec.default]]
-                            : [],
-                        ),
-                        ...(propSpecs.some(
-                          (spec): boolean => spec.name === "children",
-                        )
-                          ? [["children", component.name]]
-                          : []),
-                        ...Object.entries(componentValues),
-                      ]);
-              return (() => {
-                const ComponentPreviewContainer = "div";
-                const previewProps = {
-                  className: "ds-cmrow ds-tokrow ds-comprow group/row",
-                  role: "row",
-                  "data-testid": "ds-comp-" + component.name,
-                  ...commentTargetProps("comp", component.name),
-                  children: [
-                    <span
-                      className={"ds-cmname flex min-w-0 flex-col gap-0.5"}
-                      role={"rowheader"}
-                    >
-                      {[<span className={"flex min-w-0 items-center gap-xs"}>
-                          {[<span
-                              className={"ds-comprow-name min-w-0 truncate"}
-                              data-testid={"ds-comp-name-" + component.name}
-                            >
-                              {component.name}
-                            </span>, componentProps ? (
-                              <span
-                                className={
-                                  "ds-cact-anchor relative inline-flex"
-                                }
-                                {...UNCOMMENTABLE_PROPS}
-                              >
-                                {[<Button
-                                    variant={"ghost"}
-                                    size={"sm"}
-                                    iconOnly={true}
-                                    icon={"Filter"}
-                                    className={joinClassNames(
-                                      "ds-cact",
-                                      componentValues !== undefined &&
-                                        "ds-cact-on text-accent",
-                                    )}
-                                    pressed={value === component.name}
-                                    aria-label={("Props: ") + (component.name)}
-                                    tooltip={uiMessage("design-system.components.props")}
-                                    aria-expanded={value === component.name}
-                                    onClick={(
-                                      event: React.MouseEvent<HTMLButtonElement>,
-                                    ): void => {
-                                      event.stopPropagation();
-                                      selectedComponent(
-                                        value !== component.name
-                                          ? component.name
-                                          : null,
-                                      );
-                                    }}
-                                    data-testid={
-                                      "ds-comp-props-btn-" + component.name
-                                    }
-                                  />, <PropertyPopup
-                                    open={value === component.name}
-                                    onClose={() => selectedComponent(null)}
-                                    align={"left"}
-                                    padding={"none"}
-                                    aria-label={("Props: ") + (component.name)}
-                                  >
-                                    {value === component.name ? (<ComponentPropsEditor
-                                        c={component}
-                                        specs={propSpecs}
-                                        values={componentValues}
-                                        onChange={(
-                                          componentName: string,
-                                          componentOptions:
-                                            | Editor.ComponentPropValue
-                                            | undefined,
-                                        ) =>
-                                          callback(
-                                            component.name,
-                                            componentName,
-                                            componentOptions,
-                                          )
-                                        }
-                                        onReset={() => resetComponent(component.name)}
-                                      />) : (null)}
-                                  </PropertyPopup>]}
-                              </span>
-                            ) : null]}
-                        </span>, component.floor === true ? (
-                          <span
-                            className={
-                              "ds-comp-floor w-fit text-caption text-muted"
-                            }
-                            data-floor={""}
-                            title={
-                              uiMessage("design-system.components.aGeneratedFloorCardTheRepositoryHasNoStoryOrDocsExampleForThisComponent")
-                            }
-                          >
-                            {uiMessage("design-system.components.noExample")}
-                          </span>
-                        ) : null]}
-                    </span>,
-                    <span className={"ds-cmprev min-w-0"} role={"cell"}>
-                      <StickyComponentNote
-                        reserve={
-                          component.previewHtml !== undefined
-                            ? componentStageStyle(component)
-                            : undefined
-                        }
-                      >
-                        <ComponentStage
-                          c={component}
-                          mode={mode}
-                          tweaks={tweaks}
-                          renderPreview={renderPreview}
-                        />
-                      </StickyComponentNote>
-                    </span>,
-                    <span
-                      className={
-                        "ds-cacts ds-cgutter relative flex items-start justify-center"
-                      }
-                      role={"cell"}
-                      {...UNCOMMENTABLE_PROPS}
-                    >
-                      <ComponentGuidelines
-                        c={component}
-                        {...(edit !== undefined
-                          ? {
-                              edit: edit,
-                            }
-                          : {})}
-                      />
-                    </span>,
-                  ],
-                };
-                const componentKey = component.name;
-                return <ComponentPreviewContainer key={componentKey} {...previewProps} />;
-              })();
-            })]}
-        </div>]}
+      <StaticPreviewNoticeBanner
+        staticNote={staticNote}
+        staticFiles={staticFiles}
+        components={components}
+      />
+      <ComponentCardGrid
+        components={components}
+        mode={mode}
+        previewGround={previewGround}
+        renderPreview={renderPreview}
+        inspectComponent={inspectComponent}
+        onOpenComponent={onOpenComponent}
+        testId={"ds-components"}
+        annotateTargets={true}
+      />
     </section>
   );
 }
+
+/** 下钻模式「全部组件」总览页：顶部分组筛选 pill + 分组卡片网格 */
+function ComponentsOverviewView({
+  components,
+  mode,
+  previewGround,
+  themeControl,
+  renderPreview,
+  inspectComponent,
+  onOpenComponent,
+  staticNote,
+  staticFiles,
+}: Editor.ComponentsOverviewProps): React.ReactElement {
+  useUiLocale();
+  const defaultGroup = uiMessage("design-system.components.otherGroup");
+  const groups = reactComponentsSection.useMemo(
+    () => groupComponentsForCatalog(components, defaultGroup),
+    [components, defaultGroup],
+  );
+  const [selectedGroup, setSelectedGroup] =
+    reactComponentsSection.useState<string | null>(null);
+
+  const visibleComponents = reactComponentsSection.useMemo(() => {
+    if (selectedGroup === null) {
+      return components;
+    }
+    const matching = groups.find((entry) => entry.group === selectedGroup);
+    return matching !== undefined ? matching.items : components;
+  }, [components, groups, selectedGroup]);
+
+  return (
+    <SectionSheet data-testid={"ds-components-overview-sheet"}>
+      <SectionHeader
+        title={uiMessage("design-system.components.components")}
+        actions={themeControl}
+        data-testid={"ds-page-head-components-overview"}
+      />
+      <div className={"ds-pad -mt-1 pb-2 text-caption text-muted"}>
+        {formatComponentCountLabel(components.length)}
+      </div>
+      <StaticPreviewNoticeBanner
+        staticNote={staticNote}
+        staticFiles={staticFiles}
+        components={components}
+      />
+      {groups.length > 1 ? (
+        <div
+          className={"ds-comp-filter-pills ds-pad"}
+          role={"group"}
+          aria-label={uiMessage("design-system.components.components")}
+        >
+          <button
+            type={"button"}
+            className={"ds-comp-pill" + (selectedGroup === null ? " is-active" : "")}
+            aria-pressed={selectedGroup === null}
+            data-testid={"ds-comp-filter-all"}
+            onClick={() => setSelectedGroup(null)}
+          >
+            {uiMessage("design-system.components.allGroups")}
+          </button>
+          {groups.map((entry) => {
+            const active = selectedGroup === entry.group;
+            return (
+              <button
+                key={entry.group}
+                type={"button"}
+                className={"ds-comp-pill" + (active ? " is-active" : "")}
+                aria-pressed={active}
+                data-testid={"ds-comp-filter-" + entry.group}
+                onClick={() => setSelectedGroup(entry.group)}
+              >
+                <span>{entry.group}</span>
+                <span className={"ds-comp-pill-cnt"}>{entry.items.length}</span>
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+      <ComponentCardGrid
+        components={visibleComponents}
+        mode={mode}
+        previewGround={previewGround}
+        renderPreview={renderPreview}
+        inspectComponent={inspectComponent}
+        onOpenComponent={onOpenComponent}
+        testId={"ds-components-overview"}
+      />
+    </SectionSheet>
+  );
+}
+
+function shallowPropValuesEqual(
+  left: Record<string, Editor.ComponentPropValue>,
+  right: Record<string, Editor.ComponentPropValue>,
+): boolean {
+  const leftKeys = Object.keys(left);
+  const rightKeys = Object.keys(right);
+  if (leftKeys.length !== rightKeys.length) {
+    return false;
+  }
+  for (const key of leftKeys) {
+    if (left[key] !== right[key]) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/** 单组件走查详情页：变体预览 + 常驻试玩舞台（复杂场景优雅隐藏）+ Props 表格 + 可编辑使用规范 */
+function ComponentDetailView({
+  component,
+  components,
+  mode,
+  previewGround,
+  themeControl,
+  renderPreview,
+  inspection,
+  edit,
+  files,
+  storage,
+  staticNote,
+  staticFiles,
+  onSelectComponent,
+  onNavigateLink,
+}: Editor.ComponentDetailViewProps): React.ReactElement {
+  useUiLocale();
+  const [valuesByComponent, setValuesByComponent] =
+    reactComponentsSection.useState<
+      Record<string, Editor.ComponentPropValues>
+    >({});
+
+  const defaultGroup = uiMessage("design-system.components.otherGroup");
+  const orderedComponents = reactComponentsSection.useMemo(
+    () =>
+      groupComponentsForCatalog(components, defaultGroup).flatMap(
+        (entry) => entry.items,
+      ),
+    [components, defaultGroup],
+  );
+  const currentIndex = orderedComponents.findIndex(
+    (c) => c.name === component.name,
+  );
+  const prevComponent =
+    currentIndex > 0 ? orderedComponents[currentIndex - 1] : null;
+  const nextComponent =
+    currentIndex >= 0 && currentIndex < orderedComponents.length - 1
+      ? orderedComponents[currentIndex + 1]
+      : null;
+
+  const summary = ComponentSummaryText(component);
+  const groupLabel = (component.group ?? "").trim() || defaultGroup;
+
+  const activePlaygroundValues: Editor.ComponentPropValues =
+    valuesByComponent[component.name] ?? inspection.playground.initialValues;
+
+  const hasCustomValues =
+    inspection.playground.supported &&
+    !shallowPropValuesEqual(
+      activePlaygroundValues,
+      inspection.playground.initialValues,
+    );
+
+  const handlePropChange = (
+    propName: string,
+    propValue: Editor.ComponentPropValue | undefined,
+  ): void => {
+    setValuesByComponent((previous) => {
+      const base: Editor.ComponentPropValues = {
+        ...(previous[component.name] ?? inspection.playground.initialValues),
+      };
+      if (propValue === undefined) {
+        delete base[propName];
+      } else {
+        base[propName] = propValue;
+      }
+      return {
+        ...previous,
+        [component.name]: base,
+      };
+    });
+  };
+
+  const handleReset = (): void => {
+    setValuesByComponent((previous) => {
+      if (!(component.name in previous)) {
+        return previous;
+      }
+      const next = { ...previous };
+      delete next[component.name];
+      return next;
+    });
+  };
+
+  const playgroundStageComponent: Application.EditorComponent =
+    reactComponentsSection.useMemo(
+      () => ({
+        ...component,
+        previewWidth: undefined,
+        previewHeight: Math.max(
+          160,
+          Math.min(260, clampComponentStageHeight(component.previewHeight)),
+        ),
+      }),
+      [component],
+    );
+
+  return (
+    <SectionSheet data-testid={"ds-comp-detail-" + component.name}>
+      <header className={"ds-page-head ds-comp-detail-head"}>
+        <div className={"flex min-w-0 flex-1 flex-col gap-1"}>
+          <div className={"flex flex-wrap items-center gap-xs"}>
+            <h1
+              className={"ds-page-title min-w-0"}
+              data-testid={"ds-comp-detail-title"}
+            >
+              {component.name}
+            </h1>
+            <span
+              className={"ds-comp-group-badge"}
+              data-testid={"ds-comp-detail-group"}
+            >
+              {groupLabel}
+            </span>
+          </div>
+          {summary !== "" ? (
+            <p className={"text-body text-secondary"}>{summary}</p>
+          ) : null}
+        </div>
+        <div className={"flex shrink-0 items-center gap-xs"} {...UNCOMMENTABLE_PROPS}>
+          {themeControl}
+          <Button
+            variant={"secondary"}
+            size={"sm"}
+            iconOnly={true}
+            icon={"CaretLeft"}
+            disabled={prevComponent === null}
+            aria-label={
+              prevComponent !== null
+                ? uiMessage("design-system.components.previousComponent", {
+                    name: prevComponent.name,
+                  })
+                : uiMessage("design-system.components.firstComponent")
+            }
+            tooltip={
+              prevComponent !== null
+                ? uiMessage("design-system.components.previousComponent", {
+                    name: prevComponent.name,
+                  })
+                : uiMessage("design-system.components.firstComponent")
+            }
+            data-testid={"ds-comp-prev"}
+            onClick={() => {
+              if (prevComponent !== null) {
+                onSelectComponent(prevComponent.name);
+              }
+            }}
+          />
+          <Button
+            variant={"secondary"}
+            size={"sm"}
+            iconOnly={true}
+            icon={"CaretRight"}
+            disabled={nextComponent === null}
+            aria-label={
+              nextComponent !== null
+                ? uiMessage("design-system.components.nextComponent", {
+                    name: nextComponent.name,
+                  })
+                : uiMessage("design-system.components.lastComponent")
+            }
+            tooltip={
+              nextComponent !== null
+                ? uiMessage("design-system.components.nextComponent", {
+                    name: nextComponent.name,
+                  })
+                : uiMessage("design-system.components.lastComponent")
+            }
+            data-testid={"ds-comp-next"}
+            onClick={() => {
+              if (nextComponent !== null) {
+                onSelectComponent(nextComponent.name);
+              }
+            }}
+          />
+        </div>
+      </header>
+
+      <StaticPreviewNoticeBanner
+        staticNote={staticNote}
+        staticFiles={staticFiles}
+        components={[component]}
+      />
+
+      <section
+        className={"ds-comp-detail-sec"}
+        data-testid={"ds-comp-sec-variants"}
+      >
+        <h2 className={"ds-comp-sec-kicker"}>
+          {uiMessage("design-system.components.variants")}
+        </h2>
+        <div
+          className={"ds-comp-variants-stage"}
+          style={previewGround !== undefined ? { background: previewGround } : undefined}
+          data-mode={mode}
+        >
+          <ComponentStage
+            c={component}
+            mode={mode}
+            renderPreview={renderPreview}
+          />
+        </div>
+      </section>
+
+      {inspection.playground.supported ? (
+        <section
+          className={"ds-comp-detail-sec"}
+          data-testid={"ds-comp-sec-playground"}
+        >
+          <h2 className={"ds-comp-sec-kicker"}>
+            {uiMessage("design-system.components.playground")}
+          </h2>
+          <div className={"ds-comp-playground-grid"}>
+            <div
+              className={"ds-comp-playground-stage"}
+              style={
+                previewGround !== undefined
+                  ? { background: previewGround }
+                  : undefined
+              }
+              data-mode={mode}
+              data-testid={"ds-comp-playground-stage"}
+            >
+              <ComponentStage
+                c={playgroundStageComponent}
+                mode={mode}
+                tweaks={activePlaygroundValues}
+                renderPreview={renderPreview}
+                testId={"ds-comp-playground-preview-" + component.name}
+              />
+            </div>
+            <div className={"ds-comp-playground-controls"}>
+              <ComponentPropsEditor
+                c={component}
+                specs={inspection.playground.controls}
+                values={activePlaygroundValues}
+                hasCustomValues={hasCustomValues}
+                onChange={handlePropChange}
+                onReset={handleReset}
+              />
+            </div>
+          </div>
+        </section>
+      ) : null}
+
+      <section
+        className={"ds-comp-detail-sec"}
+        data-testid={"ds-comp-sec-props"}
+      >
+        <h2 className={"ds-comp-sec-kicker"}>
+          {uiMessage("design-system.components.propsTable")}
+        </h2>
+        {inspection.props.length === 0 ? (
+          <p className={"text-body text-muted"}>
+            {uiMessage("design-system.components.noPropsDeclared")}
+          </p>
+        ) : (
+          <div className={"ds-props-table-wrap"}>
+            <table className={"ds-props-table"} data-testid={"ds-comp-props-table"}>
+              <thead>
+                <tr>
+                  <th>{uiMessage("design-system.components.propName")}</th>
+                  <th>{uiMessage("design-system.components.propType")}</th>
+                  <th>{uiMessage("design-system.components.propDefault")}</th>
+                  <th>{uiMessage("design-system.components.propDescription")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {inspection.props.map((row) => (
+                  <tr key={row.name}>
+                    <td>
+                      <span className={"ds-prop-name"}>{row.name}</span>
+                      {row.required ? (
+                        <span className={"ds-prop-req"} aria-hidden={"true"}>
+                          {"*"}
+                        </span>
+                      ) : null}
+                    </td>
+                    <td>
+                      <code className={"ds-prop-type"}>{row.type}</code>
+                    </td>
+                    <td>
+                      {row.defaultValue !== undefined ? (
+                        <code className={"ds-md-inline-code"}>
+                          {row.defaultValue}
+                        </code>
+                      ) : (
+                        <span className={"text-muted"}>{"—"}</span>
+                      )}
+                    </td>
+                    <td>
+                      {row.description !== "" ? (
+                        row.description
+                      ) : (
+                        <span className={"text-muted"}>{"—"}</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      <section
+        className={"ds-comp-detail-sec"}
+        data-testid={"ds-comp-sec-guidelines"}
+      >
+        <h2 className={"ds-comp-sec-kicker"}>
+          {uiMessage("design-system.components.usageGuidelines")}
+        </h2>
+        <div
+          className={"w-full max-w-[680px]"}
+          {...commentTargetProps("comp", component.name)}
+        >
+          <MarkdownEditor
+            key={"guide:" + component.name}
+            markdown={component.guidelines ?? ""}
+            hideFirstH1={true}
+            docPath={
+              component.guidelinesPath ??
+              DESIGN_SYSTEM_PATHS.componentsDir + component.name + "/README.md"
+            }
+            files={files}
+            storage={storage}
+            readOnly={edit === undefined}
+            label={component.name}
+            placeholder={uiMessage(
+              "design-system.components.usageGuidelinesWhenToUseItDoDonT",
+            )}
+            testId={"ds-comp-guide-" + component.name}
+            onNavigateLink={onNavigateLink}
+            {...(edit !== undefined
+              ? {
+                  onMarkdown: (markdown: string): void => {
+                    edit.setGuidelines(component.name, markdown);
+                  },
+                  onDone: (): void => {
+                    edit.done();
+                  },
+                }
+              : {})}
+          />
+        </div>
+      </section>
+    </SectionSheet>
+  );
+}
+
 function StickyComponentNote({
   children: children,
   reserve: reserve,
@@ -668,9 +1189,12 @@ function StickyComponentNote({
 }
 export {
   clampComponentStageHeight,
+  ComponentCardGrid,
+  ComponentDetailView,
   ComponentGuidelines,
   ComponentPropField,
   ComponentPropsEditor,
+  ComponentsOverviewView,
   ComponentsSection,
   ComponentStage,
   componentStageStyle,

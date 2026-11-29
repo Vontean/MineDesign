@@ -48,7 +48,10 @@ function useHostThemeMode(): Preview.PreviewMode {
   return value;
 }
 function isDarkThemeName(name: string): boolean {
-  return /dark|night/i.test(name);
+  return /dark|night|深色|暗色|暗黑|夜间/i.test(name);
+}
+function isDarkPreviewTheme(theme: Preview.PreviewTheme): boolean {
+  return isDarkThemeName(theme.id) || isDarkThemeName(theme.name);
 }
 function previewThemeDisabledReason(
   themeCount: number,
@@ -75,13 +78,13 @@ function resolvePreviewTheme(
       theme: Preview.PreviewTheme | undefined,
     ): Preview.PreviewMode =>
       themes.length > 1 && theme !== undefined
-        ? isDarkThemeName(theme.name)
+        ? isDarkPreviewTheme(theme)
           ? "dark"
           : "light"
         : hostMode,
     hostTheme =
       themes.find(
-        (theme) => isDarkThemeName(theme.name) === (hostMode === "dark"),
+        (theme) => isDarkPreviewTheme(theme) === (hostMode === "dark"),
       ) ?? themes[0],
     previewTheme =
       themes.find((theme) => theme.id === selectedId) ?? hostTheme,
@@ -114,6 +117,47 @@ function PreviewThemeMenu({
     [menuOpen, setMenuOpen] = reactPreviewThemeMenu.useState(false);
   if (menuOpen && disabledWhy !== undefined) {
     setMenuOpen(false);
+  }
+  if (availableThemes.length === 2) {
+    const darkCount = availableThemes.filter((theme) =>
+      isDarkPreviewTheme(theme),
+    ).length;
+    if (darkCount === 1) {
+      const ordered = [...availableThemes].sort((left, right) =>
+        Number(isDarkPreviewTheme(left)) - Number(isDarkPreviewTheme(right)),
+      );
+      return (
+        <DisabledReasonTooltip reason={disabledWhy}>
+          <div
+            className={"ds-theme-seg"}
+            role={"radiogroup"}
+            aria-label={uiMessage("design-system.theme.themesInThisSystem")}
+            data-testid={"ds-theme-menu"}
+            {...UNCOMMENTABLE_PROPS}
+          >
+            {ordered.map((theme) => {
+              const dark = isDarkPreviewTheme(theme);
+              const checked = theme.id === selectedTheme.id;
+              return (
+                <button
+                  key={theme.id}
+                  type={"button"}
+                  role={"radio"}
+                  aria-checked={checked}
+                  disabled={disabledWhy !== undefined}
+                  className={"ds-theme-seg-btn"}
+                  data-testid={"ds-theme-" + theme.id}
+                  onClick={() => onChange(theme.id)}
+                >
+                  <Icon name={dark ? "Moon" : "Sun"} size={"xs"} className={"shrink-0"} />
+                  <span>{theme.name}</span>
+                </button>
+              );
+            })}
+          </div>
+        </DisabledReasonTooltip>
+      );
+    }
   }
   return (
     <Menu.Root open={menuOpen} onOpenChange={setMenuOpen}>
@@ -168,6 +212,7 @@ function PreviewThemeMenu({
   );
 }
 export {
+  isDarkPreviewTheme,
   isDarkThemeName,
   jsxPreviewThemeMenu,
   previewThemeDisabledReason,

@@ -371,12 +371,14 @@ export type ComponentPreviewRenderer = (
   size: { height: number },
   mode: import("./preview").PreviewMode,
   tweaks?: ComponentPropValues,
+  testId?: string,
 ) => React.ReactNode;
 export interface ComponentStageProps {
   c: Application.EditorComponent;
   mode: import("./preview").PreviewMode;
   tweaks?: ComponentPropValues;
   renderPreview: ComponentPreviewRenderer;
+  testId?: string;
 }
 export interface ComponentGuidelinesProps {
   c: Application.EditorComponent;
@@ -394,18 +396,53 @@ export interface ComponentPropsEditorProps {
   values?: ComponentPropValues;
   onChange(name: string, value: ComponentPropValue | undefined): void;
   onReset(): void;
+  hasCustomValues?: boolean;
 }
 export interface ComponentsSectionProps {
   components: Application.EditorComponent[];
   mode: import("./preview").PreviewMode;
+  previewGround?: string;
   renderPreview: ComponentPreviewRenderer;
   propsOf?: (
     component: Application.EditorComponent,
   ) => Model.InferredPropControl[];
+  inspectComponent?: (
+    component: Application.EditorComponent,
+  ) => import("../model/component-props").ComponentInspectionModel;
+  onOpenComponent?: (name: string) => void;
   edit?: Application.ComponentEditActions;
   head?: import("./token-editors").SectionHead;
   staticNote?: string;
   staticFiles?: readonly string[];
+}
+export interface ComponentsOverviewProps {
+  components: Application.EditorComponent[];
+  mode: import("./preview").PreviewMode;
+  previewGround?: string;
+  themeControl?: React.ReactNode;
+  renderPreview: ComponentPreviewRenderer;
+  inspectComponent: (
+    component: Application.EditorComponent,
+  ) => import("../model/component-props").ComponentInspectionModel;
+  onOpenComponent(name: string): void;
+  staticNote?: string;
+  staticFiles?: readonly string[];
+}
+export interface ComponentDetailViewProps {
+  component: Application.EditorComponent;
+  components: Application.EditorComponent[];
+  mode: import("./preview").PreviewMode;
+  previewGround?: string;
+  themeControl?: React.ReactNode;
+  renderPreview: ComponentPreviewRenderer;
+  inspection: import("../model/component-props").ComponentInspectionModel;
+  edit?: Application.ComponentEditActions;
+  files?: Model.FileTable;
+  storage?: Model.StorageCatalog;
+  staticNote?: string;
+  staticFiles?: readonly string[];
+  onSelectComponent(name: string): void;
+  onNavigateLink?(href: string, basePath?: string): void;
 }
 export interface CoverPreviewProps {
   cover: { height: number; previewHtml: string };

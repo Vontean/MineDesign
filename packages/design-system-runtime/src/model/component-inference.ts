@@ -1003,7 +1003,7 @@ function generateComponentMountHtml(
     dom: domGlobal,
   });
   return (
-    '<style>html,body{margin:0}body{padding:16px;font-family:var(--font-sans,system-ui)}#root{display:flex;flex-wrap:wrap;align-items:center;gap:12px}</style><div id="root"></div><script>window.__dsProps = ' +
+    '<style>html,body{margin:0;min-height:100%}body{padding:20px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;min-height:100vh;font-family:var(--font-sans,system-ui)}#root{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px;width:100%;max-width:440px}</style><div id="root"></div><script>window.__dsProps = ' +
     jsonForInlineScript(mountOptions.values) +
     `;<\/script><script>(function () {
   var cfg = ` +

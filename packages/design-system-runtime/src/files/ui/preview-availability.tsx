@@ -157,6 +157,7 @@ function FluidComponentPreview({
   height: height,
   ph: ph,
   stage: stage,
+  testId: testId,
 }: Preview.FluidComponentPreviewProps): React.ReactElement {
   useUiLocale();
   let [value, isReady] = reactComponentPreviews.useState(false);
@@ -199,7 +200,7 @@ function FluidComponentPreview({
                 staticReason: previewSource.staticReason,
               }
             : {})}
-          data-testid={"ds-comp-preview-" + c.name}
+          data-testid={testId ?? "ds-comp-preview-" + c.name}
         />) : (null)}
     </div>
   );
@@ -210,6 +211,7 @@ function ScaledComponentPreview({
   height: height,
   ph: ph,
   stage: stage,
+  testId: testId,
 }: Preview.ScaledComponentPreviewProps): React.ReactElement {
   useUiLocale();
   let [value, isReady] = reactComponentPreviews.useState(false);
@@ -237,7 +239,7 @@ function ScaledComponentPreview({
                 : {})}
               staticPageWidth={width}
               onStaticNote={setStaticNote}
-              data-testid={"ds-comp-preview-" + c.name}
+              data-testid={testId ?? "ds-comp-preview-" + c.name}
             />) : (null)}
         </PreviewFitBox>, staticNote !== null ? (
           <p
@@ -257,6 +259,7 @@ function renderComponentPreview(
   },
   previewHead: Preview.PreviewHeadResult,
   stage?: Preview.ComponentPreviewStage,
+  testId?: string,
 ): React.ReactElement | null {
   if (component.previewHtml === undefined) {
     return null;
@@ -269,6 +272,7 @@ function renderComponentPreview(
         height={dimensions.height}
         ph={previewHead}
         stage={stage}
+        testId={testId}
       />
     );
   }
@@ -278,6 +282,7 @@ function renderComponentPreview(
       height={dimensions.height}
       ph={previewHead}
       stage={stage}
+      testId={testId}
     />
   );
 }
