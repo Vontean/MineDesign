@@ -97,7 +97,7 @@ return { accent: this.props.accent ?? '#666666' };
 ## 做好设计（全文见 `references/craft.md`）
 
 - 不放凑数内容、编造的数据或 lorem ipsum；缺的事实写成 [YOUR PRICE] 这样的 placeholder。
-- 设计理由和备选说明写在你的回复里，绝不写进画板；设计上的调节杆是 `data-props` tweak，绝不做成 widget。
+- 设计理由和备选说明写在你的回复里，绝不写进画板；设计上的调节杆是 `data-props` tweak，绝不做成 widget。值得设计师调时间和曲线的主动效（进场编排、关键操作反馈、加载状态）声明为 `$motion`，细小的状态过渡仍用 CSS：先读 `references/motion.md`。
 - 没有设计系统？从题材出发定一套小的：1–3 种字体、一个底色、0–2 个彩度和明度相近的 accent。奶油色底、衬线标题字和陶土色是你的习惯：只有需求或品牌要求时才用。Anthropic 品牌的作品：Ivory #FAF9F5、Slate #141413、Clay #D97757，衬线标题字配无衬线正文（stack：`references/brand-colors.md`、`references/brand-typography.md`）。
 - 不用 AI 套路（大片渐变铺底、左边框卡片、emoji；Inter、Roboto、Arial）。触控目标 ≥44px；印刷正文 ≥12pt；不画假的状态栏；**PAGE** 在手机宽度下也能用。宁可过高，也不要被裁切。只有依据真实来源，复刻才做到精确；不用其他公司的专有设计。
 - 移动端全屏演示的安全区与设备预设见 [设备外观](references/format.md#设备外观与安全区)。
@@ -114,7 +114,7 @@ return { accent: this.props.accent ?? '#666666' };
 
 ## 参考页
 
-在本 skill 的 `references/` 下（用 `文件读取工具` 取）：`format.md`（写第一块画板之前读）、`craft.md`、`diagrams.md`（做示意图时**先**读）、`print.md`（做印刷品时**先**读）、`questions.md`、`view-state.md`（处理「这块画板」、选区或设计标注之前读）、`design-system-components.md`、`brand-colors.md`、`brand-typography.md`。
+在本 skill 的 `references/` 下（用 `文件读取工具` 取）：`format.md`（写第一块画板之前读）、`craft.md`、`diagrams.md`（做示意图时**先**读）、`print.md`（做印刷品时**先**读）、`questions.md`、`view-state.md`（处理「这块画板」、选区或设计标注之前读）、`motion.md`（画板要带可调动效，或用户要调某段动效时**先**读）、`design-system-components.md`、`brand-colors.md`、`brand-typography.md`。
 
 
 ## MineDesign Codex 适配（优先于上方原始流程）
