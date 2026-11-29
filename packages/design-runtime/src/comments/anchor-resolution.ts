@@ -1,7 +1,9 @@
 import type { Dynamic } from "../runtime-types";
 import { isCanvasPageMatch } from "../canvas/page-operations";
-import { rotatedAnnotationBounds } from "../platform/file-content";
-import { stableAnchorHash } from "./anchor-codec";
+import { designPageId, rotatedAnnotationBounds } from "../platform/file-content";
+import { parseDesignCommentAnchor, stableAnchorHash } from "./anchor-codec";
+import { createPreviewHandle } from "../preview/evaluation";
+import { pickerCommentRects } from "../editor/picker/bridge";
 import { commentAreaHandlePoint, type CommentPoint, type CommentRect, denormalizeCommentArea, unionCommentRects } from "./area-geometry";
 import { objectCommentAreaHandlePoint, objectCommentAreaRect, objectCommentPoint } from "./object-geometry";
 
@@ -74,6 +76,57 @@ export function createCommentBoardLookup(input: CommentBoardLookupInput): Commen
         ? fullscreenFrame
         : { x: artboard.x, y: artboard.y, w: artboard.w, h: artboard.h },
   };
+}
+
+/** 恢复前核对锚点本身。画布上的定位回退不代表原目标仍存在。 */
+export async function checkRestoredCommentAnchor(
+  serialized: string,
+  sameVersion: boolean,
+  current: () => Dynamic,
+): Promise<boolean> {
+  const anchor = parseDesignCommentAnchor(serialized);
+  if (!anchor) return false;
+  const options = current();
+  const manifest = options.documentRef.current;
+  const lookup = createCommentBoardLookup({ ...options, manifest });
+  const firstPage = manifest.pages?.[0]?.id ?? "";
+  const matchesPage = (hash: string, page: string): boolean =>
+    isCanvasPageMatch((id: string) => stableAnchorHash(id) === hash, page, firstPage);
+  if (anchor.kind === "canvas") {
+    return (manifest.pages ?? []).some((page: Dynamic) => matchesPage(anchor.pageHash, page.id)) ||
+      matchesPage(anchor.pageHash, firstPage);
+  }
+  if (anchor.kind === "note" || anchor.kind === "notearea") return !!lookup.findNoteByHash(anchor.idHash);
+  if (anchor.kind === "boards") {
+    return anchor.boards.every(({ fileHash }) => {
+      const board = lookup.findArtboardByFile(lookup.findFileByHash(fileHash));
+      return !!board && matchesPage(anchor.pageHash, designPageId(board, manifest.pages));
+    });
+  }
+  const file = lookup.findFileByHash(anchor.fileHash);
+  if (file == null) return false;
+  if (anchor.kind === "artboard") {
+    const board = lookup.findArtboardByFile(file);
+    return !("px" in anchor) || (anchor.px <= board.w && anchor.py <= board.h);
+  }
+  if (anchor.path === null) return true;
+  const { path, tid, fp } = anchor;
+  // 版本变化后，位置选择器需要指纹确认。单个元素 ID 可以独立确认目标。
+  if (!sameVersion && !fp && !/^#[\w-]+$/.test(path)) return false;
+  const frameEntry = () => current().handlesRef.current.get(file);
+  const ready = () => frameEntry()?.isReady() && !frameEntry()?.isBlocked();
+  if (!ready()) {
+    // 目标画板可能在另一页，先载入已确认的画板，再核对里面的元素。
+    if (current().onReveal?.({ kind: "artboard", match: (candidate: string) => candidate === file }) === false) return false;
+    const deadline = performance.now() + 5000;
+    while (!ready() && performance.now() < deadline) {
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+  }
+  const frame = ready() ? frameEntry()?.previewFrameRef.current : null;
+  if (!frame) return false;
+  const rects = await pickerCommentRects(createPreviewHandle(frame), [{ path, tid, fp, verify: true }]);
+  return !!rects?.[0];
 }
 
 /** 解析锚点所需的当前一帧事实。 */

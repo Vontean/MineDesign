@@ -48,6 +48,20 @@ test('design editor serves real files, preserves ifMatch and rejects workspace e
     assert.deepEqual(revived.map(n=>[n.id,n.status]),[['a','resolved'],['b','sent'],['c','resolved'],['test-note','resolved']]);
     // 外壳只传可见评论时，已解决的保留，未解决且没传的按删除处理
     assert.deepEqual((await service.annotations(doc.id,[])).map(n=>n.id),['a','c','test-note']);
+    const restoreNote=version=>fetch(new URL('annotations',service.api),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:doc.id,restore:{id:'test-note',version,resolvedAt:resolved[0].resolvedAt}})});
+    const staleRestore=await restoreNote(savedNotes[0].sourceVersion);
+    assert.equal(staleRestore.status,400);
+    assert.equal((await staleRestore.json()).code,'feedback_stale');
+    assert.equal((await service.annotations(doc.id)).find(n=>n.id==='test-note').status,'resolved');
+    const {version}=await service.prepareFeedback(doc.id);
+    const restoreResponse=await restoreNote(version);
+    assert.equal(restoreResponse.status,200);
+    const restored=(await restoreResponse.json()).find(n=>n.id==='test-note');
+    assert.equal(restored.status,'draft');
+    assert.equal(restored.sourceVersion,version);
+    assert.equal(restored.resolvedAt,undefined);
+    assert.equal(restored.sentAt,undefined);
+    assert.deepEqual(await service.prepareFeedback(doc.id),{version,annotations:[restored],stale:false});
     await assert.rejects(service.resolveFeedback('studio','design',[]),{code:'invalid_feedback_ids'});
     const badIds=await fetch(new URL('resolve-feedback',service.api),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:'studio',ids:'a'})});
     assert.equal(badIds.status,400);assert.equal((await badIds.json()).code,'invalid_feedback_ids');

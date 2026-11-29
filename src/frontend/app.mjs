@@ -32,6 +32,8 @@ let docs=config.documents;
 const system=matchMedia('(prefers-color-scheme: dark)');
 let theme=system.matches?'dark':'light',variables={},hostTheme=false;
 const flushes=new Map();
+const anchorChecks=new Map();
+let restoring=false;
 const CARRY='minedesign:shell-carry';
 // 外壳原地换新前保存的视图状态，只读取一次
 const carried=(()=>{try{const value=JSON.parse(sessionStorage.getItem(CARRY)||'null');sessionStorage.removeItem(CARRY);return value;}catch{return null;}})();
@@ -95,11 +97,15 @@ async function drafts(value){return normalizeAnnotations(await client.annotation
 // 列表与画布编号只含草稿和已发送，编号按这份列表
 const shown=()=>visibleAnnotations(notes);
 function threads(){post({type:'editor:threads',threads:shown().map((n,i)=>({id:n.id,anchor:n.anchor,n:i+1,...(n.section?{section:n.section}:{})}))});syncFeedback();}
-// 设计稿的评论列表显示在编辑器右侧面板里；这里只推送草稿与发送状态，保存和发送仍在本页
+// 已解决的评论只发给面板，画布继续接收 threads() 中的可见评论。
 const editorFeedback=()=>document.body.dataset.feedback==='editor';
 function syncFeedback(){
   if(!editorFeedback())return;
-  post({type:'editor:feedback',items:shown().map((n,i)=>({id:n.id,n:i+1,label:String(n.label??'').slice(0,1000),text:String(n.text??'').slice(0,4000),status:n.status})),status:$('delivery').textContent,canSend:!!app,busy});
+  const content=n=>({label:String(n.label??'').slice(0,1000),text:String(n.text??'').slice(0,4000)});
+  const resolved=notes.filter(n=>n.status==='resolved').map(n=>({id:n.id,...content(n),
+    ...(typeof n.anchor==='string'&&n.anchor.length<=1024?{anchor:n.anchor}:{}),
+    ...(typeof n.resolvedAt==='string'?{resolvedAt:n.resolvedAt.slice(0,100)}:{})}));
+  post({type:'editor:feedback',items:shown().map((n,i)=>({id:n.id,n:i+1,...content(n),status:n.status})),...(resolved.length?{resolved}:{}),status:$('delivery').textContent,canSend:!!app,busy});
 }
 let shownStatus = '';
 function renderStatus(){ $('delivery').textContent = typeof shownStatus==='function' ? shownStatus() : shownStatus instanceof Error ? uiError(shownStatus,locale) : shownStatus;syncFeedback(); }
@@ -159,6 +165,31 @@ let saves=0,saving=0;
 async function save(){saves++;saving++;try{notes=await drafts(notes);}finally{saving--;}renderNotes();}
 // 手动标为已解决：数据保留，从列表与画布编号中消失
 function resolveNote(id){notes=markAnnotationsResolved(notes,[id],new Date().toISOString());save().catch(e=>status(e));}
+function checkCommentAnchor(anchor,sameVersion){
+  if(typeof anchor!=='string'||anchor.length>1024)return Promise.resolve(false);
+  const requestId=crypto.randomUUID();
+  return new Promise(resolve=>{
+    const timer=setTimeout(()=>{anchorChecks.delete(requestId);resolve(false);},10000);
+    anchorChecks.set(requestId,found=>{clearTimeout(timer);anchorChecks.delete(requestId);resolve(found);});
+    post({type:'editor:check-comment-anchor',requestId,anchor,sameVersion});
+  });
+}
+async function restoreNote(id){
+  if(!documentRecord||busy||pending||saving)return;
+  const note=notes.find(n=>n.id===id&&n.status==='resolved');
+  if(!note)return;
+  const docId=documentRecord.id;
+  restoring=true;busy=true;status('');renderProjects();syncSend();
+  try{
+    await flush();
+    const {version}=await client.prepareFeedback(docId);
+    if(!await checkCommentAnchor(note.anchor,note.sourceVersion===version))throw serviceError('feedback_stale',t.stale);
+    notes=await client.restoreAnnotation(docId,{id,version,resolvedAt:note.resolvedAt});
+    if(notes.some(n=>n.id===id&&n.status==='draft'))sessionStorage.removeItem(`sent:${docId}`);
+    renderNotes();
+  }catch(error){status(error);}
+  finally{restoring=false;busy=false;renderProjects();syncSend();syncFeedback();}
+}
 // Agent 解决评论后，已打开的列表在轮询节拍里更新：只在有已发送评论、且没有编辑、发送或评论输入进行中时读取
 const quiet=()=>!busy&&!pending&&!editing;
 async function refreshNotes(){
@@ -315,6 +346,7 @@ async function closeComposer(add){
 }
 let dismissedAt=0;
 function openComposer(m){
+  if(restoring){post({type:'editor:compose-result',requestId:m.requestId,opened:false});return;}
   // 刚因点到外部而取消时，同一次点击在评论模式下会再发一次 compose：这次点击只用来关闭，拒绝它
   if(performance.now()-dismissedAt<COMPOSE_DISMISS_MS){dismissedAt=0;post({type:'editor:compose-result',requestId:m.requestId,opened:false});return;}
   // 已写了内容时点到别处不另起一条，保留原输入框并把焦点交回，避免丢字
@@ -344,14 +376,17 @@ window.addEventListener('message',e=>{
   if(m.type==='editor:panel'){editorPanel=m.open;syncPanelButton();}
   if(m.type==='editor:view'){view=m;renderView();}
   if(m.type==='editor:feedback-action'){
+    if(restoring)return;
     if(m.action==='reveal')post({type:'editor:reveal',id:m.id});
     else if(m.action==='remove'){notes=notes.filter(n=>n.id!==m.id);save().catch(e=>status(e));}
     else if(m.action==='edit'){notes=editAnnotation(notes,m.id,m.text);save().catch(e=>status(e));}
     else if(m.action==='resolve')resolveNote(m.id);
+    else if(m.action==='restore')restoreNote(m.id);
     else if(m.action==='copy')copyFeedback(m.message);
     else sendFeedback(m.message);
   }
   if(m.type==='editor:flushed'){flushes.get(m.requestId)?.(m.saved);flushes.delete(m.requestId);}
+  if(m.type==='editor:comment-anchor-checked')anchorChecks.get(m.requestId)?.(m.found);
   if(m.type==='editor:suggest-prompt'){$('message').value=m.prompt;syncSend();$('message').focus();post({type:'editor:suggest-prompt-result',requestId:m.requestId,ok:true});}
   if(m.type==='editor:save-file'){
     const name=saveFileName(m.filename);if(!name){post({type:'editor:save-file-result',requestId:m.requestId,outcome:'failed'});return;}

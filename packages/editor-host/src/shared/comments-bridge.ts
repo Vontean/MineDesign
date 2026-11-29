@@ -150,6 +150,11 @@ export function createCommentsBridge(link: ParentLink, pins: PinLayer, newId: ()
       case 'editor:reveal':
         handlers?.reveal(message.id);
         return;
+      case 'editor:check-comment-anchor':
+        void Promise.resolve(handlers?.checkAnchor?.(message.anchor, message.sameVersion))
+          .then(found => found === true, () => false)
+          .then(found => link.post({ type: 'editor:comment-anchor-checked', requestId: message.requestId, found }));
+        return;
       case 'editor:set-mode':
         setMode(message.on);
         return;

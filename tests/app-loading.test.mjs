@@ -26,7 +26,7 @@ async function harness(record,service,{build,shell,broken=false}={}){
   win.testTransport=async({name,arguments:args})=>{
     calls.push({name,args});
     if(name==='minedesign_open_document')return {structuredContent:{document:await service.open(args.path,args.kind)}};
-    if(name==='minedesign_annotations')return {structuredContent:{annotations:await service.annotations(args.id,args.annotations)}};
+    if(name==='minedesign_annotations')return {structuredContent:{annotations:await service.annotations(args.id,args.annotations,args.restore)}};
     if(name==='minedesign_prepare_feedback')return {structuredContent:await service.prepareFeedback(args.id)};
     if(name==='minedesign_shell')return {structuredContent:shell(args.build)};
     throw new Error('Unexpected tool '+name);
@@ -186,6 +186,44 @@ test('design feedback lives in the editor panel: drafts are pushed in, editor ac
     assert.match(d.getElementById('play-menu').textContent,/原型|Prototypes/);
     items('play').find(b=>b.textContent==='登录').click();
     assert.deepEqual({...sent.at(-1)},{type:'editor:view-action',action:'play',file:'Login.dc.html'});
+  }finally{if(ui)await ui.close();await service.close();await fs.rm(noteFile,{force:true});await fs.rm(tmp,{recursive:true,force:true});}
+});
+
+test('explicit restore allows the same feedback to be sent again on the same document version',async()=>{
+  const tmp=await fs.mkdtemp(path.join(os.tmpdir(),'mdn-comment-restore-'));
+  await fs.cp(path.join(ROOT,'tests/fixtures/studio'),path.join(tmp,'studio'),{recursive:true});
+  const service=await startService({workspace:tmp});
+  const doc=await service.open('studio');
+  const noteFile=path.join(DATA,'annotations',`${doc.id}.json`);
+  let ui;
+  try{
+    const [original]=await service.annotations(doc.id,[{id:'again',anchor:'#heading',label:'标题',text:'再大一点'}]);
+    ui=await harness(doc,service);
+    const frame=ui.win.document.getElementById('editor');
+    await until(()=>!frame.hidden);
+    const dispatch=data=>ui.win.dispatchEvent(new ui.win.MessageEvent('message',{source:frame.contentWindow,data}));
+    const action=data=>dispatch({type:'editor:feedback-action',...data});
+    let feedback;
+    frame.contentWindow.postMessage=data=>{
+      if(data.type==='editor:feedback')feedback=data;
+      if(data.type==='editor:flush')queueMicrotask(()=>dispatch({type:'editor:flushed',requestId:data.requestId,saved:true}));
+      if(data.type==='editor:check-comment-anchor'){
+        assert.equal(data.sameVersion,true);
+        queueMicrotask(()=>dispatch({type:'editor:comment-anchor-checked',requestId:data.requestId,found:true}));
+      }
+    };
+    await ui.ready();
+    action({action:'send',message:''});
+    await until(()=>feedback?.items[0]?.status==='sent'&&!feedback.busy);
+    action({action:'resolve',id:'again'});
+    await until(()=>feedback?.resolved?.[0]?.id==='again');
+    action({action:'restore',id:'again'});
+    await until(()=>feedback?.items[0]?.status==='draft'&&!feedback.busy);
+    assert.deepEqual(await service.annotations(doc.id),[original]);
+    action({action:'send',message:''});
+    await until(()=>feedback?.items[0]?.status==='sent'&&!feedback.busy);
+    assert.equal(ui.win.testMessages.length,2);
+    assert.deepEqual(ui.win.testMessages[1],ui.win.testMessages[0]);
   }finally{if(ui)await ui.close();await service.close();await fs.rm(noteFile,{force:true});await fs.rm(tmp,{recursive:true,force:true});}
 });
 

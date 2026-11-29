@@ -25,9 +25,10 @@ describe('createFeedbackBridge', () => {
     let notified = 0;
     capability.subscribe(() => notified++);
     const items = [{ id: 'a', n: 1, label: '工作台', text: '更醒目', status: 'sent' as const }];
-    parent.deliver({ type: 'editor:feedback', items, status: '', canSend: true, busy: false });
+    const resolved = [{ id: 'b', label: '页脚', text: '留白', resolvedAt: '2026-11-17T08:00:00Z' }];
+    parent.deliver({ type: 'editor:feedback', items, resolved, status: '', canSend: true, busy: false });
     expect(notified).toBe(1);
-    expect(capability.read()).toEqual({ items, status: '', canSend: true, busy: false });
+    expect(capability.read()).toEqual({ items, resolved, status: '', canSend: true, busy: false });
   });
 
   it('面板里的操作交回父窗口，面板状态只在变化时报告', () => {
@@ -35,6 +36,7 @@ describe('createFeedbackBridge', () => {
     const { capability } = createFeedbackBridge(parent.link);
     capability.remove('a');
     capability.resolve('c');
+    capability.restore('c');
     capability.edit('b', '标题再大一点');
     capability.send('整体更紧凑');
     capability.panelChanged(true);
@@ -43,6 +45,7 @@ describe('createFeedbackBridge', () => {
     expect(parent.sent).toEqual([
       { type: 'editor:feedback-action', action: 'remove', id: 'a' },
       { type: 'editor:feedback-action', action: 'resolve', id: 'c' },
+      { type: 'editor:feedback-action', action: 'restore', id: 'c' },
       { type: 'editor:feedback-action', action: 'edit', id: 'b', text: '标题再大一点' },
       { type: 'editor:feedback-action', action: 'send', message: '整体更紧凑' },
       { type: 'editor:panel', open: true },

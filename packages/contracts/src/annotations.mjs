@@ -1,5 +1,5 @@
 // 批注（评论）的状态与转换：外壳、后端与编辑器面板共用这一处规则。
-// 状态：draft 草稿 → sent 已发送 → resolved 已解决。旧数据没有 status，视为草稿。
+// 状态：草稿、已发送、已解决。已解决的评论可以显式恢复为草稿。旧数据没有 status，视为草稿。
 // 所有函数不修改入参、返回新数组；时间由调用方传入（ISO 字符串）。
 
 export const ANNOTATION_STATES = Object.freeze(['draft', 'sent', 'resolved']);
@@ -37,6 +37,15 @@ export function markAnnotationsSent(notes, ids, at) {
 export function markAnnotationsResolved(notes, ids, at) {
   const wanted = new Set(ids);
   return normalizeAnnotations(notes).map(note => wanted.has(note.id) && note.status !== 'resolved' ? { ...note, status: 'resolved', resolvedAt: at } : note);
+}
+
+/** 恢复指定的已解决评论，清除上一轮的时间，并记录这次核对的作品版本。 */
+export function restoreAnnotation(notes, id, sourceVersion) {
+  return normalizeAnnotations(notes).map(note => {
+    if (note.id !== id || note.status !== 'resolved') return note;
+    const { sentAt: _sentAt, resolvedAt: _resolvedAt, ...rest } = note;
+    return { ...rest, status: 'draft', sourceVersion };
+  });
 }
 
 /**

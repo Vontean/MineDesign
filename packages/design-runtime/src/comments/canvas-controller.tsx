@@ -9,7 +9,7 @@ import { isArtboardInViewport, useViewport } from "../canvas/viewport-store";
 import { parseDesignCommentAnchor, serializeDesignCommentAnchor } from "./anchor-codec";
 import { CommentAreaOutline, react_mi, useCommentAreaMarquee, usePendingCommentArea } from "./area-drawing";
 import { artboardsCoveredByCommentArea, commentAreaHandlePoint, commentAreaWithinArtboardContent, createCommentOperationToken, describeCommentAreaLocation, nearestCommentAreaCorner, normalizeCommentArea, unionCommentRects } from "./area-geometry";
-import { commentRectsEqual, commentScopeKey, createCommentAnchorResolver, createCommentBoardLookup } from "./anchor-resolution";
+import { checkRestoredCommentAnchor, commentRectsEqual, commentScopeKey, createCommentAnchorResolver, createCommentBoardLookup } from "./anchor-resolution";
 import { useCommentElementRects } from "./element-rects";
 import { bindCustomAnchors } from "./host-controller";
 import { useCommentModeShortcuts } from "./mode-shortcuts";
@@ -109,6 +109,8 @@ function useCanvasComments(hookOptions?: Dynamic): Dynamic {
       move: (threadId?: Dynamic, position?: Dynamic): Dynamic =>
         resolveThreadMoveRef.current(threadId, position),
       hotkey: true,
+      checkAnchor: (anchor: string, sameVersion: boolean): Promise<boolean> =>
+        checkRestoredCommentAnchor(anchor, sameVersion, () => value.current),
       reveal: (threadId?: Dynamic): Dynamic => {
         let foundThread: Dynamic = threadsRef.current.find(
             (thread?: Dynamic): Dynamic => thread.id === threadId,

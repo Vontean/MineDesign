@@ -8,6 +8,7 @@ import {
   markAnnotationsSent,
   mergeSavedAnnotations,
   normalizeAnnotations,
+  restoreAnnotation,
   visibleAnnotations,
 } from './annotations.mjs';
 
@@ -63,6 +64,24 @@ describe('批注状态', () => {
     const input = [note('a', { status: 'sent' }), note('b', { status: 'resolved' }), note('c')];
     expect(visibleAnnotations(input).map(n => n.id)).toEqual(['a', 'c']);
     expect(draftAnnotations(input).map(n => n.id)).toEqual(['c']);
+  });
+
+  it('只恢复指定的已解决评论，使用当前版本并清除上轮时间', () => {
+    const input = [
+      note('a', { status: 'resolved', sentAt: AT, resolvedAt: AT }),
+      note('b', { status: 'resolved', resolvedAt: AT }),
+      note('c', { status: 'sent', sentAt: AT }),
+      note('d', { status: 'draft' }),
+    ];
+    const restored = restoreAnnotation(input, 'a', 'v2');
+    expect(restored).toEqual([{ ...note('a'), status: 'draft', sourceVersion: 'v2' }, ...input.slice(1)]);
+    expect(input[0]).toMatchObject({ status: 'resolved', sourceVersion: 'v1', sentAt: AT, resolvedAt: AT });
+    for (const id of ['a', 'c', 'd', 'missing']) {
+      expect(restoreAnnotation(restored, id, 'v3')).toEqual(restored);
+    }
+    expect(draftAnnotations(restored).map(n => n.id)).toEqual(['a', 'd']);
+    expect(markAnnotationsSent(editAnnotation(restored, 'a', '再调整'), ['a'], AT)[0])
+      .toMatchObject({ status: 'sent', sourceVersion: 'v2', text: '再调整' });
   });
 
   it('发送内容只含草稿；没有草稿时只有补充说明也能发送', () => {

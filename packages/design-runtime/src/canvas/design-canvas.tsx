@@ -3882,6 +3882,7 @@ function DesignCanvas({
                     />)}
                   <CanvasInteractionLayer
                     manifest={activePageContents}
+                    commentDocumentRef={documentStateRef}
                     viewSettled={phoneCanvas ? viewSettled : undefined}
                     phoneCanvasRunsNothing={phoneCanvasKilledEarlier}
                     guidesVisible={guidesVisible}

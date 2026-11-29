@@ -35,7 +35,6 @@ export interface EditorThread {
   section?: string;
 }
 
-/** 列表里显示的评论状态；已解决的不推送给面板。 */
 export type FeedbackItemStatus = 'draft' | 'sent';
 
 /** 编辑器右侧面板里显示的一条评论（MineDesign 的反馈批注）：`n` 是序号，`label` 是定位目标，`text` 是意见，`status` 是草稿或已发送。 */
@@ -46,10 +45,11 @@ export interface FeedbackItem {
   text: string;
   status: FeedbackItemStatus;
 }
+export type ResolvedFeedbackItem = Pick<FeedbackItem, 'id' | 'label' | 'text'> & { anchor?: string; resolvedAt?: string };
 
 /** 编辑器右侧面板对反馈的操作：定位、删除、标为已解决一条，改一条的文字，或连同补充说明复制、发送整轮反馈。 */
 export type FeedbackAction =
-  | { action: 'reveal' | 'remove' | 'resolve'; id: string }
+  | { action: 'reveal' | 'remove' | 'resolve' | 'restore'; id: string }
   | { action: 'edit'; id: string; text: string }
   | { action: 'send' | 'copy'; message: string };
 
@@ -84,6 +84,7 @@ export type EditorToHostMessage =
   | ({ type: 'editor:compose'; requestId: string; anchor: string; point: EditorPoint } & AnchorDescription)
   /** 回应 `editor:flush`：未保存的改动都发布完了（`saved` 为 false 表示有改动没能保存）。 */
   | { type: 'editor:flushed'; requestId: string; saved: boolean }
+  | { type: 'editor:comment-anchor-checked'; requestId: string; found: boolean }
   /** deck 被编辑器以外的东西改了，编辑器要重新载入。 */
   | { type: 'editor:external-change'; paths: string[] }
   /** 运行时请父窗口把一段提示放进这个会话的输入框（「让智能体修好这页」等），父窗口回 `editor:suggest-prompt-result`。 */
@@ -107,6 +108,7 @@ export type HostToEditorMessage =
   | { type: 'editor:composer-closed'; requestId: string }
   /** 跳到这条标注所在的页。 */
   | { type: 'editor:reveal'; id: string }
+  | { type: 'editor:check-comment-anchor'; requestId: string; anchor: string; sameVersion: boolean }
   /** 打开或关上标注模式（标签条上的标注开关）。 */
   | { type: 'editor:set-mode'; on: boolean }
   /** 发送消息前：把编辑器里未保存的改动发布完再回 `editor:flushed`。 */
@@ -116,7 +118,7 @@ export type HostToEditorMessage =
   /** 回应 `editor:save-file`：`saved` 交出去了，`declined` 用户在存储对话框里取消了，`failed` 没能保存。 */
   | { type: 'editor:save-file-result'; requestId: string; outcome: SaveFileOutcome }
   /** MineDesign：反馈草稿与发送状态，编辑器在评论模式的右侧面板里显示。 */
-  | { type: 'editor:feedback'; items: FeedbackItem[]; status: string; canSend: boolean; busy: boolean }
+  | { type: 'editor:feedback'; items: FeedbackItem[]; resolved?: ResolvedFeedbackItem[]; status: string; canSend: boolean; busy: boolean }
   /** MineDesign：父窗口顶栏的面板开关。 */
   | { type: 'editor:set-panel'; open: boolean }
   /** MineDesign：外壳顶栏的缩放、播放等操作。 */
@@ -132,6 +134,7 @@ const EDITOR_TYPES = new Set<EditorToHostMessage['type']>([
   'editor:mode',
   'editor:compose',
   'editor:flushed',
+  'editor:comment-anchor-checked',
   'editor:external-change',
   'editor:suggest-prompt',
   'editor:save-file',
@@ -144,6 +147,7 @@ const HOST_TYPES = new Set<HostToEditorMessage['type']>([
   'editor:compose-result',
   'editor:composer-closed',
   'editor:reveal',
+  'editor:check-comment-anchor',
   'editor:set-mode',
   'editor:flush',
   'editor:suggest-prompt-result',
@@ -256,10 +260,14 @@ export function readEditorMessage(data: unknown): EditorToHostMessage | null {
         ? { type: data.type, requestId: data.requestId, filename: data.filename, data: data.data }
         : null;
     case 'editor:feedback-action':
-      if ((data.action === 'reveal' || data.action === 'remove' || data.action === 'resolve') && isString(data.id, 100)) return { type: data.type, action: data.action, id: data.id };
+      if ((data.action === 'reveal' || data.action === 'remove' || data.action === 'resolve' || data.action === 'restore') && isString(data.id, 100)) return { type: data.type, action: data.action, id: data.id };
       if (data.action === 'edit' && isString(data.id, 100) && isString(data.text, FEEDBACK_TEXT_MAX) && data.text.trim() !== '') return { type: data.type, action: data.action, id: data.id, text: data.text };
       if ((data.action === 'send' || data.action === 'copy') && isString(data.message, FEEDBACK_MESSAGE_MAX)) return { type: data.type, action: data.action, message: data.message };
       return null;
+    case 'editor:comment-anchor-checked':
+      return isString(data.requestId, 100) && typeof data.found === 'boolean'
+        ? { type: data.type, requestId: data.requestId, found: data.found }
+        : null;
     case 'editor:panel':
       return typeof data.open === 'boolean' ? { type: data.type, open: data.open } : null;
     case 'editor:view': {
@@ -313,6 +321,10 @@ export function readHostMessage(data: unknown): HostToEditorMessage | null {
       return isString(data.requestId, 100) ? { type: data.type, requestId: data.requestId } : null;
     case 'editor:reveal':
       return isString(data.id, 100) ? { type: data.type, id: data.id } : null;
+    case 'editor:check-comment-anchor':
+      return isString(data.requestId, 100) && isString(data.anchor, 1024) && typeof data.sameVersion === 'boolean'
+        ? { type: data.type, requestId: data.requestId, anchor: data.anchor, sameVersion: data.sameVersion }
+        : null;
     case 'editor:set-mode':
       return typeof data.on === 'boolean' ? { type: data.type, on: data.on } : null;
     case 'editor:suggest-prompt-result':
@@ -325,12 +337,20 @@ export function readHostMessage(data: unknown): HostToEditorMessage | null {
       return Array.isArray(data.items) &&
         data.items.length <= 1000 &&
         data.items.every(i => isRecord(i) && isString(i.id, 100) && isFiniteNumber(i.n) && isString(i.label, 1000) && isString(i.text, FEEDBACK_TEXT_MAX) && FEEDBACK_ITEM_STATUSES.has(i.status as FeedbackItemStatus)) &&
+        (data.resolved === undefined || (Array.isArray(data.resolved) &&
+          data.resolved.every(i => isRecord(i) && isString(i.id, 100) && isString(i.label, 1000) &&
+            isString(i.text, FEEDBACK_TEXT_MAX) && (i.anchor === undefined || isString(i.anchor, 1024)) &&
+            (i.resolvedAt === undefined || isString(i.resolvedAt, 100))))) &&
         isString(data.status, 1000) &&
         typeof data.canSend === 'boolean' &&
         typeof data.busy === 'boolean'
         ? {
             type: data.type,
             items: (data.items as FeedbackItem[]).map(i => ({ id: i.id, n: i.n, label: i.label, text: i.text, status: i.status })),
+            ...(Array.isArray(data.resolved) ? { resolved: (data.resolved as ResolvedFeedbackItem[]).map(i => ({
+              id: i.id, label: i.label, text: i.text, ...(i.anchor ? { anchor: i.anchor } : {}),
+              ...(i.resolvedAt ? { resolvedAt: i.resolvedAt } : {}),
+            })) } : {}),
             status: data.status,
             canSend: data.canSend,
             busy: data.busy,

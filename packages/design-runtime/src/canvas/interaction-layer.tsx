@@ -2624,6 +2624,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
           armedTool !== "draw" && (((...args: Dynamic[]): Dynamic => (renderAnnotationQuickActions as Dynamic)({ get findPictureElements() { return findPictureElements; }, get beginImageCrop() { return beginImageCrop; }, get updateAnnotation() { return updateAnnotation; }, get getAnnotationBox() { return getAnnotationBox; }, get manifest() { return manifest; }, get onAnnotationCss() { return onAnnotationCss; }, get onDeleteAnnotation() { return onDeleteAnnotation; }, get onOpenPropsPanel() { return onOpenPropsPanel; }, get onReplaceAnnotationMedia() { return onReplaceAnnotationMedia; }, get quickActionsState() { return quickActionsState; }, get cropSession() { return cropSession; }, get finishImageCrop() { return finishImageCrop; }, get inspectorPosture() { return inspectorPosture; }, get openPropsPanel() { return openPropsPanel; }, get isInspectorSheet() { return isInspectorSheet; }, get canEditCanvas() { return canEditCanvas; }, get resolvePreviewUrl() { return resolvePreviewUrl; }, get isPhoneCanvas() { return isPhoneCanvas; }, get singleSelectedNoteId() { return singleSelectedNoteId; }, get composeNoteComment() { return composeNoteComment; } }, ...args))())}
         <R_useCanvasComments
           manifest={manifest}
+          documentRef={props.commentDocumentRef}
           annBox={getAnnotationBox}
           annUnder={isAnnotationUnder}
           pageKey={pageKey}

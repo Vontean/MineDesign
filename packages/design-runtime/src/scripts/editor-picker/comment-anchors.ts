@@ -118,6 +118,7 @@ function templateId(element: Element) {
 }
 
 interface CommentReference {
+  verify?: boolean;
   page?: boolean;
   path?: string;
   tid?: number | string | null;
@@ -226,6 +227,20 @@ export function createCommentAnchors({ findOuterComponentHost, findTemplateInsta
       const anchor = value || {};
       if (anchor.page === true) return pageBox();
       let element = querySelector(anchor.path);
+      if (anchor.verify) {
+        if (anchor.fp) {
+          const [instance, second] = anchor.tid != null && root ? findTemplateInstances(String(anchor.tid), root) : [];
+          const pathMatch = element && textFingerprint(element) === anchor.fp ? element : null;
+          const templateMatch = instance && !second && textFingerprint(instance) === anchor.fp ? instance : null;
+          if (pathMatch && templateMatch && pathMatch !== templateMatch) return null;
+          element = pathMatch ?? templateMatch;
+        } else if (element && anchor.tid != null && root &&
+          !findTemplateInstances(String(anchor.tid), root).includes(element)) {
+          return null;
+        }
+        const rect = element && viewportBox(visibleContentBounds(element));
+        return rect && rect.w > 0 && rect.h > 0 ? rect : null;
+      }
       if (anchor.tid != null && root) {
         const instances = findTemplateInstances(String(anchor.tid), root);
         if (instances.length === 1 && !(element && instances.includes(element))) {

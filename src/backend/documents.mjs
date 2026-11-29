@@ -1,5 +1,5 @@
 import { serviceError } from '@minedesign/contracts/service-errors';
-import { normalizeAnnotations, draftAnnotations, visibleAnnotations, markAnnotationsResolved, mergeSavedAnnotations } from '@minedesign/contracts/annotations';
+import { normalizeAnnotations, draftAnnotations, visibleAnnotations, markAnnotationsResolved, mergeSavedAnnotations, restoreAnnotation } from '@minedesign/contracts/annotations';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
@@ -48,6 +48,12 @@ export function createDocumentService({workspace, editors, origin, annotationRoo
     return {...uploaded,src:uploaded.url,record:{name,blob:uploaded.id,size:uploaded.sizeBytes,type},key,...(groupKey?{groupKey}:{}),indexPath:groupKey?['assetGroups',groupKey,'files',key]:['blobs',key],restoredAs:group!==undefined?`assets/${group}/${name}`:name};
   }
   const annotationFile=docId=>path.join(annotationRoot,`${docId}.json`);
+  const annotationWrites=new Map();
+  async function changeAnnotations(id,change){
+    const update=(annotationWrites.get(id)??Promise.resolve()).catch(()=>{}).then(change);
+    annotationWrites.set(id,update);
+    try{return await update;}finally{if(annotationWrites.get(id)===update)annotationWrites.delete(id);}
+  }
   async function readAnnotations(docId){
     return normalizeAnnotations(JSON.parse(await fs.readFile(annotationFile(docId),'utf8').catch(error=>{if(error.code==='ENOENT')return '[]';throw error;})));
   }
@@ -56,24 +62,42 @@ export function createDocumentService({workspace, editors, origin, annotationRoo
     const file=annotationFile(docId),temp=`${file}.${randomBytes(6).toString('hex')}.tmp`;
     await fs.writeFile(temp,JSON.stringify(notes)); await fs.rename(temp,file);
   }
-  async function annotations(docId, value) {
+  async function annotations(docId, value, restore) {
     const doc=opened.get(docId); if(!doc) throw serviceError('unknown_document','未知作品');
-    if (value!==undefined) {
+    if(restore!==undefined){
+      if(value!==undefined||!restore||typeof restore.id!=='string'||!restore.id||restore.id.length>100||
+        typeof restore.version!=='string'||(restore.resolvedAt!==undefined&&typeof restore.resolvedAt!=='string'))
+        throw serviceError('invalid_annotations','批注格式错误');
+      return changeAnnotations(docId,async()=>{
+        const notes=await readAnnotations(docId),note=notes.find(n=>n.id===restore.id);
+        if(note?.status!=='resolved'||note.resolvedAt!==restore.resolvedAt)return notes;
+        const version=(await editors.storeOf(doc.path,doc.kind).listing()).ver;
+        if(version!==restore.version)throw serviceError('feedback_stale','作品版本已变化');
+        const next=restoreAnnotation(notes,restore.id,version);
+        if(visibleAnnotations(next).length>100)throw serviceError('invalid_annotations','批注条数过多');
+        await writeAnnotations(docId,next);
+        return next;
+      });
+    }
+    if (value!==undefined) return changeAnnotations(docId,async()=>{
       // 条数上限只算未解决的评论：外壳会连同已解决的一起传回
       if(!Array.isArray(value) || visibleAnnotations(value).length>100 || JSON.stringify(value).length>200000) throw serviceError('invalid_annotations','批注格式或大小错误');
       const sourceVersion=(await editors.storeOf(doc.path,doc.kind).listing()).ver;
       // 已解决是粘性的：外壳的旧副本不能把它改回去，也不能因为没传而丢掉
       value=mergeSavedAnnotations(await readAnnotations(docId),value).map(note=>({...note,sourceVersion:note.sourceVersion||sourceVersion}));
       await writeAnnotations(docId,value);
-    }
+      return value;
+    });
     return readAnnotations(docId);
   }
   // 把指定评论标为已解决，时间取当前时间；未知 id 与已解决的忽略
   async function resolveAnnotations(id,ids){
     if(!opened.has(id))throw serviceError('unknown_document','未知作品');
-    const notes=markAnnotationsResolved(await readAnnotations(id),ids,new Date().toISOString());
-    await writeAnnotations(id,notes);
-    return notes;
+    return changeAnnotations(id,async()=>{
+      const notes=markAnnotationsResolved(await readAnnotations(id),ids,new Date().toISOString());
+      await writeAnnotations(id,notes);
+      return notes;
+    });
   }
   // Agent 报告已处理的评论：按打开作品的同一流程取得记录，再标为已解决
   async function resolveFeedback(given,kind='design',ids){

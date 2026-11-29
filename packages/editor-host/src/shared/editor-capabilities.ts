@@ -55,6 +55,7 @@ export interface CommentAnchorHandlers {
   hotkey?: boolean;
   /** 跳到这条标注所在的页。 */
   reveal(id: string): void;
+  checkAnchor?(anchor: string, sameVersion: boolean): Promise<boolean>;
 }
 
 /** 宿主交回给运行时的控制器。 */

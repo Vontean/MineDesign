@@ -112,6 +112,8 @@ function createCustomAnchorsController(): Dynamic {
       reveal: (target?: Dynamic): Dynamic => {
         boundHandlers?.reveal(target);
       },
+      checkAnchor: (anchor: string, sameVersion: boolean): Promise<boolean> =>
+        boundHandlers?.checkAnchor(anchor, sameVersion) ?? Promise.resolve(false),
       composing: (isComposing?: Dynamic): Dynamic => {
         state.composing = isComposing;
         boundHandlers?.composing?.(isComposing);
