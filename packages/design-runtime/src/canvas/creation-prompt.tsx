@@ -13,7 +13,18 @@ import { toModuleNamespace } from "../module-helpers";
 import { useClaudeActivity } from "../platform/claude-activity";
 import { useHostDrawsClaudeTips } from "../platform/frame-host-bridge";
 
-var designCreationTips: Dynamic;
+const designCreationTips: Array<() => string> = [
+  () => "Double-click text to edit it.",
+
+  () => uiMessage("canvas.creationPrompt.commentOnAnyPartAnd"),
+  () => uiMessage("canvas.creationPrompt.invitePeopleToViewComment"),
+  () => uiMessage("canvas.creationPrompt.useInACommentTo"),
+  () => uiMessage("canvas.creationPrompt.dragInAPictureFrom"),
+  () => uiMessage("canvas.creationPrompt.everyEditSavesAutomatically"),
+  () => uiMessage("canvas.creationPrompt.peopleYouShareWithSee"),
+  () => uiMessage("canvas.creationPrompt.dragAnArtboardByIts"),
+  () => uiMessage("canvas.creationPrompt.selectAnyElementToComment"),
+];
 var jsx_xu: Dynamic;
 var AddArtboardPromptButton: Dynamic;
 var CreationWorkingAnnouncement: Dynamic;
@@ -89,7 +100,7 @@ function DesignCreationPrompt({
                 text:
                   tip < 0
                     ? CanvasWorkingLabelAnimationLabel()
-                    : designCreationTips[tip],
+                    : designCreationTips[tip]?.(),
                 index: tip,
                 shimmer: true,
                 outMs: 80,
@@ -172,18 +183,6 @@ export {
 export function installCanvasCreationPrompt(): () => void {
   return () => {
     initializeCdsIndex();
-    designCreationTips = [
-      "Double-click text to edit it.",
-      // MineDesign: user-facing copy calls the agent "the agent", not Claude.
-      uiMessage("canvas.creationPrompt.commentOnAnyPartAnd"),
-      uiMessage("canvas.creationPrompt.invitePeopleToViewComment"),
-      uiMessage("canvas.creationPrompt.useInACommentTo"),
-      uiMessage("canvas.creationPrompt.dragInAPictureFrom"),
-      uiMessage("canvas.creationPrompt.everyEditSavesAutomatically"),
-      uiMessage("canvas.creationPrompt.peopleYouShareWithSee"),
-      uiMessage("canvas.creationPrompt.dragAnArtboardByIts"),
-      uiMessage("canvas.creationPrompt.selectAnyElementToComment"),
-    ];
     jsx_xu = toModuleNamespace(
       load_react_jsx_runtime(),
       1,

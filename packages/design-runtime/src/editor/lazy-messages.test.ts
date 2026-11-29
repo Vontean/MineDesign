@@ -79,3 +79,14 @@ it('属性面板“添加到…”按段落名代入完整句子', async () => {
   setUiLocale('zh-Hans');
   expect(ColorContrastCopyHandler('Fill')).toBe('添加到 Fill');
 });
+
+it('已安装的属性描述保留提示的实时翻译', async () => {
+  const { getPropertySpecification, installEditorInspectorPropertySchema } = await import('./inspector/property-schema');
+  setUiLocale('en');
+  installEditorInspectorPropertySchema()();
+  const lineHeight = getPropertySpecification('line-height');
+  const english = lineHeight.hint;
+  setUiLocale('zh-Hans');
+  expect(lineHeight.hint).not.toBe(english);
+  expect(lineHeight.hint).toMatch(/[一-鿿]/);
+});

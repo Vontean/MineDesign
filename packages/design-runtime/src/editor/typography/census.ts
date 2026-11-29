@@ -12,7 +12,29 @@ var TypographyCensusSubscribers: Dynamic;
 var TypographyCensusPattern: Dynamic;
 var TypographyCensusItems: Dynamic;
 var TypographyCensusH1H2H3Config: Dynamic;
-var TEXT_ROLE_DISPLAY_ORDER: Dynamic;
+function textRoleDisplayOrder(): string[] {
+  return [
+    "Display",
+    "Heading 1",
+    "Heading 2",
+    "Heading 3",
+    uiMessage("inspector.census.heading4"),
+    uiMessage("inspector.census.heading5"),
+    uiMessage("inspector.census.heading6"),
+    "Lead",
+    "Eyebrow",
+    "Body",
+    "Button",
+    "Link",
+    "Stat",
+    "Wordmark",
+    "Quote",
+    "Code",
+    "Label",
+    "Caption",
+    "Strong",
+  ];
+}
 var TypographyCensusHeadingPattern: Dynamic;
 var CSS_VARIABLE_REFERENCE_PATTERN: Dynamic;
 var HEX_COLOR_PATTERN: Dynamic;
@@ -283,6 +305,7 @@ function inferTypographyRole(
   return TypographyCensusH1H2H3Config[roleInput] ?? null;
 }
 function summarizeFontSizeUsage(items?: Dynamic, fontSizeUsage?: Dynamic): Dynamic {
+  const roleOrder = textRoleDisplayOrder();
   let callback: Dynamic = (fontSize?: Dynamic): Dynamic =>
       [...(fontSizeUsage.get(fontSize)?.values() ?? [])].reduce(
         (total?: Dynamic, usageCount?: Dynamic): Dynamic => total + usageCount,
@@ -296,8 +319,8 @@ function summarizeFontSizeUsage(items?: Dynamic, fontSizeUsage?: Dynamic): Dynam
         .sort(
           (leftEntry?: Dynamic, rightEntry?: Dynamic): Dynamic =>
             rightEntry[1] - leftEntry[1] ||
-            TEXT_ROLE_DISPLAY_ORDER.indexOf(leftEntry[0]) -
-              TEXT_ROLE_DISPLAY_ORDER.indexOf(rightEntry[0]),
+            roleOrder.indexOf(leftEntry[0]) -
+              roleOrder.indexOf(rightEntry[0]),
         )
         .map(([fontSize]: Dynamic): Dynamic => fontSize),
     );
@@ -324,7 +347,7 @@ function summarizeFontSizeUsage(items?: Dynamic, fontSizeUsage?: Dynamic): Dynam
   for (let fontSize of items as Dynamic)
     TypographyCensusHeadingPattern.test(entries.get(fontSize)[0]) &&
       (headingFontSizes.push(fontSize), values.delete(fontSize));
-  for (let roleLabel of TEXT_ROLE_DISPLAY_ORDER.filter(
+  for (let roleLabel of roleOrder.filter(
     (roleName?: Dynamic): Dynamic => !TypographyCensusHeadingPattern.test(roleName),
   ) as Dynamic) {
     let candidateSizes: Dynamic = [...values]
@@ -475,7 +498,6 @@ export {
   TypographyCensusH1H2H3Config,
   TypographyCensusHeadingPattern,
   TypographyCensusItems,
-  TEXT_ROLE_DISPLAY_ORDER,
   TypographyCensusPattern,
   CSS_VARIABLE_REFERENCE_PATTERN,
   HEX_COLOR_PATTERN,
@@ -555,27 +577,6 @@ export function installEditorTypographyCensus(): () => void {
       get em() { return uiMessage("inspector.census.body"); },
       get i() { return uiMessage("inspector.census.body"); },
     };
-    TEXT_ROLE_DISPLAY_ORDER = [
-      "Display",
-      "Heading 1",
-      "Heading 2",
-      "Heading 3",
-      uiMessage("inspector.census.heading4"),
-      uiMessage("inspector.census.heading5"),
-      uiMessage("inspector.census.heading6"),
-      "Lead",
-      "Eyebrow",
-      "Body",
-      "Button",
-      "Link",
-      "Stat",
-      "Wordmark",
-      "Quote",
-      "Code",
-      "Label",
-      "Caption",
-      "Strong",
-    ];
     TypographyCensusHeadingPattern = /^Heading( [1-6])?$/;
     CSS_VARIABLE_REFERENCE_PATTERN = /^var\(\s*(--[\w-]+)\s*(?:,[^)]*)?\)$/;
     HEX_COLOR_PATTERN = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;

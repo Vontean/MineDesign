@@ -8,7 +8,7 @@ import { Button } from "../../cds/button/button";
 import { initializeCdsIndex } from "../../cds/index";
 import { DisabledReasonTooltip } from "../../cds/tooltip/tooltip";
 import { load_react, load_react_jsx_runtime } from "../../dependencies";
-import { ColorContrastCopyItems, ColorContrastCopyPerSideLabel as perSideLabel, ColorContrastCopyPerCornerLabel as perCornerLabel, ColorContrastCopyValuesDifferLabel as valuesDifferLabel, ColorContrastCopyTopRightBottomValues, EditValue, HideValue } from "../color/contrast-copy";
+import { colorContrastCornerLabels, ColorContrastCopyPerSideLabel as perSideLabel, ColorContrastCopyPerCornerLabel as perCornerLabel, ColorContrastCopyValuesDifferLabel as valuesDifferLabel, ColorContrastCopyTopRightBottomValues, EditValue, HideValue } from "../color/contrast-copy";
 import { NumericInput } from "./numeric-input";
 import { EditorIcon } from "./primitives";
 import { PropertyRow } from "./row";
@@ -67,7 +67,7 @@ function PropertySidesRow({
     partNames: Dynamic =
       partLabels ??
       (kind === "corner"
-        ? ColorContrastCopyItems
+        ? colorContrastCornerLabels()
         : ColorContrastCopyTopRightBottomValues),
     toggleIcon: Dynamic =
       icon ??

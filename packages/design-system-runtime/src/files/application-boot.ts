@@ -12,7 +12,7 @@ import { loadJsxNamespace } from "../dependencies";
 import { CONTENT_SIGN_IN_REQUIRED_MESSAGE, determineSlidesWriteAccess } from "../documents/write-access";
 import { showEditorPromiseNotification } from "../editor/editable-name";
 import { FILES_INDEX_NAME, FILES_INDEX_PROJECT_PATH, hasFilesMigrationMarker, parseFilesIndex, readTreeIndex, TREE_INDEX_FIELD } from "../editor/files-index";
-import { BOOT_LIVE_NOTICE_MESSAGES, chooseDesignSystemBootMode, chooseDesignSystemFileHome, get_DUPLICATE_FILE_INDEX_MESSAGE, get_MIGRATION_RUNNING_MESSAGE, get_PIPELINE_READONLY_MESSAGE, get_REOPEN_FAILED_MESSAGE, isRecentMigrationAttempt, isRecentSingleFileMoveNote, mountInitializedFilesOutcome, STORE_META_LOADING_NOTICE_MS, STORE_META_RETRY_MS, STORE_MODE_DECISION_TIMEOUT_MS } from "./boot-decisions";
+import { bootLiveNotice, chooseDesignSystemBootMode, chooseDesignSystemFileHome, get_DUPLICATE_FILE_INDEX_MESSAGE, get_MIGRATION_RUNNING_MESSAGE, get_PIPELINE_READONLY_MESSAGE, get_REOPEN_FAILED_MESSAGE, isRecentMigrationAttempt, isRecentSingleFileMoveNote, mountInitializedFilesOutcome, STORE_META_LOADING_NOTICE_MS, STORE_META_RETRY_MS, STORE_MODE_DECISION_TIMEOUT_MS } from "./boot-decisions";
 import { createFilesDebugger, filesModeDebugEnabled } from "./debug-panel";
 import { BOOT_FILE_READ_RETRY_DELAYS_MS, canRestartArtifact, getHotCapability } from "./hot-updates";
 import { readLegacyDesignSystemState } from "./legacy-state-reader";
@@ -360,7 +360,7 @@ async function bootLegacyDesignSystemMode(
   if (mode === "start-tree") {
     let callback = (noticeMessage: string): void => {
       configureLegacyDesignSystemBoot(outcome, null, noticeMessage);
-      if (BOOT_LIVE_NOTICE_MESSAGES.has(noticeMessage)) {
+      if (bootLiveNotice(noticeMessage) !== undefined) {
         waitForBootLiveAnnouncer(noticeMessage);
       }
       prepareDesignSystemThumbnailCapture();
@@ -430,7 +430,7 @@ async function bootLegacyDesignSystemMode(
     : readOnlyReason;
   if (
     liveMessage !== undefined &&
-    BOOT_LIVE_NOTICE_MESSAGES.has(liveMessage)
+    bootLiveNotice(liveMessage) !== undefined
   ) {
     installDesignSystemTypingListener();
     waitForBootLiveAnnouncer(liveMessage);

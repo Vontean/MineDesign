@@ -140,7 +140,7 @@ export function installEditorAssetContextMenu(): () => void {
       loadJsxNamespace(),
       1,
     );
-    NEW_ASSET_GROUP_SENTINEL = Symbol(uiMessage("design-system.assetContextMenu.newGroup"));
+    NEW_ASSET_GROUP_SENTINEL = Symbol("new-asset-group");
     SINGLE_FILE_ACTION_REASON = "Works on one file at a time";
     assetActionDisabledProps = (reason: string | undefined) => ({
       disabled: reason !== undefined,

@@ -1,4 +1,5 @@
-import { uiMessage } from '@minedesign/contracts/ui-messages';
+import { getUiLocale } from '@minedesign/contracts/ui-locale';
+import { chineseMessages, englishMessages, uiMessage } from '@minedesign/contracts/ui-messages';
 import type * as Boot from "../contracts/boot";
 import type * as Model from "../contracts";
 import type * as Storage from "../contracts/model-storage";
@@ -29,7 +30,19 @@ var MIGRATION_OTHER_TAB_WAIT_MS: number;
 var MIGRATION_RUNNING_MESSAGE: string;
 var DESIGN_SYSTEM_SETUP_MESSAGE: string;
 var REOPEN_FAILED_MESSAGE: string;
-var BOOT_LIVE_NOTICE_MESSAGES: Set<string>;
+const bootLiveNoticeKeys = [
+  "design-system.bootDecisions.thisDesignSystemIsBeing",
+  "design-system.bootDecisions.partOfThisDesignSystem",
+  "design-system.bootDecisions.thisDesignSystemNowSaves",
+  "design-system.bootDecisions.thisDesignSystemIsBeing2",
+  "design-system.bootDecisions.anOlderCopyOfThis",
+] as const;
+
+export function bootLiveNotice(message: string): string | undefined {
+  const key = bootLiveNoticeKeys.find(key => englishMessages[key] === message || chineseMessages[key] === message);
+  const messages = getUiLocale() === "zh-Hans" ? chineseMessages : englishMessages;
+  return key === undefined ? undefined : messages[key];
+}
 async function readAuthoritativeStoreMeta(
   readOptions: Boot.MetaReadOptions,
   timeoutMs: number = STORE_META_READ_TIMEOUT_MS,
@@ -511,7 +524,6 @@ function get_REOPEN_FAILED_MESSAGE() {
   return uiMessage("design-system.bootDecisions.thisDesignSystemDidNot");
 }
 export {
-  BOOT_LIVE_NOTICE_MESSAGES,
   chooseDesignSystemBootMode,
   chooseDesignSystemFileHome,
   chooseTreeBootOutcome,
@@ -604,12 +616,5 @@ export function installFilesBootDecisions(): () => void {
       "This design system is being set up. The page reopens in a few seconds; if it does not, reload the page.";
     REOPEN_FAILED_MESSAGE =
       "This design system did not reopen by itself. Reload the page to start editing it.";
-    BOOT_LIVE_NOTICE_MESSAGES = new Set([
-      uiMessage("design-system.bootDecisions.thisDesignSystemIsBeing"),
-      uiMessage("design-system.bootDecisions.partOfThisDesignSystem"),
-      uiMessage("design-system.bootDecisions.thisDesignSystemNowSaves"),
-      uiMessage("design-system.bootDecisions.thisDesignSystemIsBeing2"),
-      uiMessage("design-system.bootDecisions.anOlderCopyOfThis"),
-    ]);
   };
 }

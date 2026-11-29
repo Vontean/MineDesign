@@ -85,28 +85,26 @@ export function installEditorInspectorPropertySchema(): () => void {
       defaultLabel?: Dynamic,
       section?: Dynamic,
       extraSpec: Dynamic = {},
-    ): Dynamic => ({
+    ): Dynamic => Object.defineProperties({
       prop: prop,
-      get label() { return uiPropertyLabel(prop, defaultLabel); },
+      get label() { return uiPropertyLabel(prop, typeof defaultLabel === "function" ? defaultLabel() : defaultLabel); },
       editor: "number",
       section: section,
       unit: "px",
-      ...extraSpec,
-    });
+    }, Object.getOwnPropertyDescriptors(extraSpec));
     selectPropertySpec = (
       prop?: Dynamic,
       defaultLabel?: Dynamic,
       section?: Dynamic,
       choices?: Dynamic,
       extraSpec: Dynamic = {},
-    ): Dynamic => ({
+    ): Dynamic => Object.defineProperties({
       prop: prop,
-      get label() { return uiPropertyLabel(prop, defaultLabel); },
+      get label() { return uiPropertyLabel(prop, typeof defaultLabel === "function" ? defaultLabel() : defaultLabel); },
       editor: "select",
       section: section,
       options: choices,
-      ...extraSpec,
-    });
+    }, Object.getOwnPropertyDescriptors(extraSpec));
     propertySpecifications = [
       {
         prop: "font-family",
@@ -129,7 +127,7 @@ export function installEditorInspectorPropertySchema(): () => void {
       }),
       InspectorPropertySchemaHandler(
         "line-height",
-        uiMessage("inspector.propertySchema.lineHeight"),
+        () => uiMessage("inspector.propertySchema.lineHeight"),
         "typography",
         {
           unit: "",
@@ -142,7 +140,7 @@ export function installEditorInspectorPropertySchema(): () => void {
       ),
       InspectorPropertySchemaHandler(
         "letter-spacing",
-        uiMessage("inspector.propertySchema.letterSpacing"),
+        () => uiMessage("inspector.propertySchema.letterSpacing"),
         "typography",
         {
           step: 0.1,
@@ -355,19 +353,19 @@ export function installEditorInspectorPropertySchema(): () => void {
         editor: "size",
         section: "sizing",
       },
-      InspectorPropertySchemaHandler("min-width", uiMessage("inspector.propertySchema.minWidth"), "sizing", {
+      InspectorPropertySchemaHandler("min-width", () => uiMessage("inspector.propertySchema.minWidth"), "sizing", {
         min: 0,
         longTail: true,
       }),
-      InspectorPropertySchemaHandler("max-width", uiMessage("inspector.propertySchema.maxWidth"), "sizing", {
+      InspectorPropertySchemaHandler("max-width", () => uiMessage("inspector.propertySchema.maxWidth"), "sizing", {
         min: 0,
         longTail: true,
       }),
-      InspectorPropertySchemaHandler("min-height", uiMessage("inspector.propertySchema.minHeight"), "sizing", {
+      InspectorPropertySchemaHandler("min-height", () => uiMessage("inspector.propertySchema.minHeight"), "sizing", {
         min: 0,
         longTail: true,
       }),
-      InspectorPropertySchemaHandler("max-height", uiMessage("inspector.propertySchema.maxHeight"), "sizing", {
+      InspectorPropertySchemaHandler("max-height", () => uiMessage("inspector.propertySchema.maxHeight"), "sizing", {
         min: 0,
         longTail: true,
       }),
@@ -445,7 +443,7 @@ export function installEditorInspectorPropertySchema(): () => void {
       }),
       InspectorPropertySchemaHandler(
         "border-top-left-radius",
-        uiMessage("inspector.propertySchema.radiusTopLeft"),
+        () => uiMessage("inspector.propertySchema.radiusTopLeft"),
         "radius",
         {
           min: 0,
@@ -454,7 +452,7 @@ export function installEditorInspectorPropertySchema(): () => void {
       ),
       InspectorPropertySchemaHandler(
         "border-top-right-radius",
-        uiMessage("inspector.propertySchema.radiusTopRight"),
+        () => uiMessage("inspector.propertySchema.radiusTopRight"),
         "radius",
         {
           min: 0,
@@ -463,7 +461,7 @@ export function installEditorInspectorPropertySchema(): () => void {
       ),
       InspectorPropertySchemaHandler(
         "border-bottom-right-radius",
-        uiMessage("inspector.propertySchema.radiusBottomRight"),
+        () => uiMessage("inspector.propertySchema.radiusBottomRight"),
         "radius",
         {
           min: 0,
@@ -472,20 +470,20 @@ export function installEditorInspectorPropertySchema(): () => void {
       ),
       InspectorPropertySchemaHandler(
         "border-bottom-left-radius",
-        uiMessage("inspector.propertySchema.radiusBottomLeft"),
+        () => uiMessage("inspector.propertySchema.radiusBottomLeft"),
         "radius",
         {
           min: 0,
           defaultValue: "0px",
         },
       ),
-      InspectorPropertySchemaHandler("border-width", uiMessage("inspector.propertySchema.borderWidth"), "border", {
+      InspectorPropertySchemaHandler("border-width", () => uiMessage("inspector.propertySchema.borderWidth"), "border", {
         min: 0,
         defaultValue: "0px",
       }),
       InspectorPropertySchemaHandler(
         "border-top-width",
-        uiMessage("inspector.propertySchema.borderWidthTop"),
+        () => uiMessage("inspector.propertySchema.borderWidthTop"),
         "borderSides",
         {
           min: 0,
@@ -494,7 +492,7 @@ export function installEditorInspectorPropertySchema(): () => void {
       ),
       InspectorPropertySchemaHandler(
         "border-right-width",
-        uiMessage("inspector.propertySchema.borderWidthRight"),
+        () => uiMessage("inspector.propertySchema.borderWidthRight"),
         "borderSides",
         {
           min: 0,
@@ -503,7 +501,7 @@ export function installEditorInspectorPropertySchema(): () => void {
       ),
       InspectorPropertySchemaHandler(
         "border-bottom-width",
-        uiMessage("inspector.propertySchema.borderWidthBottom"),
+        () => uiMessage("inspector.propertySchema.borderWidthBottom"),
         "borderSides",
         {
           min: 0,
@@ -512,7 +510,7 @@ export function installEditorInspectorPropertySchema(): () => void {
       ),
       InspectorPropertySchemaHandler(
         "border-left-width",
-        uiMessage("inspector.propertySchema.borderWidthLeft"),
+        () => uiMessage("inspector.propertySchema.borderWidthLeft"),
         "borderSides",
         {
           min: 0,
@@ -521,7 +519,7 @@ export function installEditorInspectorPropertySchema(): () => void {
       ),
       selectPropertySpec(
         "border-style",
-        uiMessage("inspector.propertySchema.borderStyle"),
+        () => uiMessage("inspector.propertySchema.borderStyle"),
         "border",
         ["none", "solid", "dashed", "dotted", "double"],
         {

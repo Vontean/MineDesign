@@ -30,7 +30,6 @@ var EditValue: Dynamic;
 var HideValue: Dynamic;
 const ColorContrastCopyValuesDifferLabel = (): string => uiMessage("inspector.contrastCopy.theValuesDifferMakeThem");
 var ColorContrastCopyTopRightBottomValues: Dynamic;
-var ColorContrastCopyItems: Dynamic;
 var OnValue: Dynamic;
 const ColorContrastCopyGoodContrastLabel = (): string => uiMessage("inspector.contrastCopy.goodContrast");
 const ColorContrastCopyPoorContrastLabel = (): string => uiMessage("inspector.contrastCopy.poorContrast");
@@ -95,11 +94,19 @@ function readableShadeDescription(shade?: Dynamic): Dynamic {
     shade.ground
   );
 }
+function colorContrastCornerLabels(): string[] {
+  return [
+    uiMessage("inspector.contrastCopy.topLeft"),
+    uiMessage("inspector.contrastCopy.topRight"),
+    uiMessage("inspector.contrastCopy.bottomRight"),
+    uiMessage("inspector.contrastCopy.bottomLeft"),
+  ];
+}
 export {
   additionalPassingGroundsMessage,
   CloseValue,
   ColorContrastCopyHandler,
-  ColorContrastCopyItems,
+  colorContrastCornerLabels,
   ColorContrastCopyLabel,
   ColorContrastCopyPoorContrastLabel,
   ColorContrastCopyUseReadableShadeLabel,
@@ -148,12 +155,6 @@ export function installEditorColorContrastCopy(): () => void {
     EditValue = "Edit";
     HideValue = "Hide";
     ColorContrastCopyTopRightBottomValues = ["Top", "Right", "Bottom", "Left"];
-    ColorContrastCopyItems = [
-      uiMessage("inspector.contrastCopy.topLeft"),
-      uiMessage("inspector.contrastCopy.topRight"),
-      uiMessage("inspector.contrastCopy.bottomRight"),
-      uiMessage("inspector.contrastCopy.bottomLeft"),
-    ];
     OnValue = "on";
   };
 }

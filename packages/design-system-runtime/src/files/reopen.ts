@@ -9,7 +9,7 @@ import type * as Host from "../contracts/platform-host";
 import type * as React from "react";
 /** Restored application module; prepare first, initialize in original order. */
 import { showEditorPromiseNotification } from "../editor/editable-name";
-import { BOOT_LIVE_NOTICE_MESSAGES, get_DESIGN_SYSTEM_CHANGED_MESSAGE, get_MIGRATION_RUNNING_MESSAGE, get_MOVED_RELOAD_MESSAGE, get_OLDER_COPY_READONLY_MESSAGE, get_PARTIAL_DESIGN_SYSTEM_MESSAGE, get_REOPEN_FAILED_MESSAGE, restartWithReloadFallback } from "./boot-decisions";
+import { bootLiveNotice, get_DESIGN_SYSTEM_CHANGED_MESSAGE, get_MIGRATION_RUNNING_MESSAGE, get_MOVED_RELOAD_MESSAGE, get_OLDER_COPY_READONLY_MESSAGE, get_PARTIAL_DESIGN_SYSTEM_MESSAGE, get_REOPEN_FAILED_MESSAGE, restartWithReloadFallback } from "./boot-decisions";
 import { canRestartArtifact } from "./hot-updates";
 import { announceAndWaitToReopen, announceReopenedArtifact } from "./initialize-store";
 import { restoreReopenedFocus } from "./migration-editing-hold";
@@ -21,7 +21,6 @@ var MIGRATION_ENDED_REOPEN_MESSAGE: string;
 var MIGRATION_STARTING_REOPEN_MESSAGE: string;
 var EDITABLE_DESIGN_SYSTEM_REOPENED_MESSAGE: string;
 var DESIGN_SYSTEM_REOPENED_MESSAGE: string;
-var BOOT_LIVE_ANNOUNCEMENT_MESSAGES: Map<string, string>;
 var activeDesignSystemDocument: Boot.ActiveDocument | undefined;
 var legacyDesignSystemDocument: Boot.ActiveDocument | undefined;
 var legacyDesignSystemIsBusy: () => boolean;
@@ -32,7 +31,6 @@ var safeReopenSessionStorage: () => globalThis.Storage | undefined;
 var designSystemRestartFunction: () =>
   | ((options: { note: string }) => void)
   | undefined;
-var DEFAULT_RELOAD_MESSAGE: string;
 var announceReloadRequired: (input?: string) => void;
 var DESIGN_SYSTEM_REOPEN_WATCHDOG_MS: number;
 var designSystemReopenPending: boolean;
@@ -220,13 +218,16 @@ function waitForBootLiveAnnouncer(message?: string): void {
       }
       clearInterval(timer);
       announceDesignSystemReopened();
-      if (
-        message !== undefined &&
-        BOOT_LIVE_NOTICE_MESSAGES.has(message)
-      ) {
-        announceLiveMessage(
-          BOOT_LIVE_ANNOUNCEMENT_MESSAGES.get(message) ?? message,
-        );
+      const notice = message === undefined ? undefined : bootLiveNotice(message);
+      if (notice === undefined) return;
+      if (notice === get_MIGRATION_RUNNING_MESSAGE()) {
+        announceLiveMessage(uiMessage("design-system.reopen.thisDesignSystemIsBeing"));
+      } else if (notice === get_PARTIAL_DESIGN_SYSTEM_MESSAGE()) {
+        announceLiveMessage(uiMessage("design-system.reopen.partOfThisDesignSystem"));
+      } else if (notice === get_OLDER_COPY_READONLY_MESSAGE()) {
+        announceLiveMessage(uiMessage("design-system.reopen.anOlderCopyOfThis"));
+      } else {
+        announceLiveMessage(notice);
       }
     }, 250);
 }
@@ -250,8 +251,6 @@ export {
   activeDesignSystemHasUnsentEdits,
   announceDesignSystemReopened,
   announceReloadRequired,
-  BOOT_LIVE_ANNOUNCEMENT_MESSAGES,
-  DEFAULT_RELOAD_MESSAGE,
   DESIGN_SYSTEM_REOPEN_WATCHDOG_MS,
   get_DESIGN_SYSTEM_REOPENED_MESSAGE,
   designSystemReopenPending,
@@ -291,21 +290,6 @@ export function installFilesReopen(): () => void {
     EDITABLE_DESIGN_SYSTEM_REOPENED_MESSAGE =
       "The design system has reopened. Editing is back.";
     DESIGN_SYSTEM_REOPENED_MESSAGE = "The design system has reopened.";
-    BOOT_LIVE_ANNOUNCEMENT_MESSAGES = new Map([
-      [get_MOVED_RELOAD_MESSAGE(), get_MOVED_RELOAD_MESSAGE()],
-      [
-        get_MIGRATION_RUNNING_MESSAGE(),
-        uiMessage("design-system.reopen.thisDesignSystemIsBeing"),
-      ],
-      [
-        get_PARTIAL_DESIGN_SYSTEM_MESSAGE(),
-        uiMessage("design-system.reopen.partOfThisDesignSystem"),
-      ],
-      [
-        get_OLDER_COPY_READONLY_MESSAGE(),
-        uiMessage("design-system.reopen.anOlderCopyOfThis"),
-      ],
-    ]);
     legacyDesignSystemIsBusy = (): boolean => false;
     setAutosaveInstaller(
       (document: Boot.ActiveDocument, isBusy: () => boolean): void => {
@@ -338,8 +322,7 @@ export function installFilesReopen(): () => void {
       ).designSystemHost?.hot;
       return value?.restart?.bind(value);
     };
-    DEFAULT_RELOAD_MESSAGE = get_MOVED_RELOAD_MESSAGE();
-    announceReloadRequired = (message = DEFAULT_RELOAD_MESSAGE): void => {
+    announceReloadRequired = (message = get_MOVED_RELOAD_MESSAGE()): void => {
       showEditorPromiseNotification(message, null);
       announceLiveMessage(message);
     };

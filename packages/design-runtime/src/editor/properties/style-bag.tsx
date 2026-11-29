@@ -130,7 +130,7 @@ function styleRangeField(
   return unit === undefined
     ? {
         field: field,
-        label: label,
+        get label() { return typeof label === "function" ? label() : label; },
         min: range.min,
         max: range.max,
         step: step,
@@ -138,7 +138,7 @@ function styleRangeField(
       }
     : {
         field: field,
-        label: label,
+        get label() { return typeof label === "function" ? label() : label; },
         min: range.min,
         max: range.max,
         step: step,
@@ -532,7 +532,7 @@ export function installEditorPropertiesStyleBag(): () => void {
       styleRangeField(
         transformFieldBounds,
         "translateX",
-        uiMessage("inspector.styleBag.moveX"),
+        () => uiMessage("inspector.styleBag.moveX"),
         "len",
         1,
         "px",
@@ -540,7 +540,7 @@ export function installEditorPropertiesStyleBag(): () => void {
       styleRangeField(
         transformFieldBounds,
         "translateY",
-        uiMessage("inspector.styleBag.moveY"),
+        () => uiMessage("inspector.styleBag.moveY"),
         "len",
         1,
         "px",
@@ -563,7 +563,7 @@ export function installEditorPropertiesStyleBag(): () => void {
       styleRangeField(
         transformFieldBounds,
         "skewX",
-        uiMessage("inspector.styleBag.skewX"),
+        () => uiMessage("inspector.styleBag.skewX"),
         "num",
         1,
         "\xB0",
@@ -571,7 +571,7 @@ export function installEditorPropertiesStyleBag(): () => void {
       styleRangeField(
         transformFieldBounds,
         "skewY",
-        uiMessage("inspector.styleBag.skewY"),
+        () => uiMessage("inspector.styleBag.skewY"),
         "num",
         1,
         "\xB0",

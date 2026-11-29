@@ -1267,8 +1267,8 @@ export interface ApplicationUiRuntime {
   preferLivePreviewUrls: boolean;
   supportsLivePreviewUrls(): boolean;
   PALETTE_GROUP_NAME: string;
-  README_STARTER_TEXT: string;
-  WELCOME_OPTIONS: { connect: readonly string[]; upload: readonly string[] };
+  readmeStarterText(): string;
+  welcomeOptions(): { connect: readonly string[]; upload: readonly string[] };
   DESIGN_SYSTEM_INLINE_LIMITS: { readme: number; total: number };
   DESIGN_SYSTEM_PATHS: {
     readme: string;
@@ -1287,7 +1287,7 @@ export interface ApplicationUiRuntime {
   reclaimWindowedCollectionMessage(): string;
   reclaimListFailedMessage(): string;
   reclaimNothingUnusedMessage(): string;
-  BOOT_LIVE_NOTICE_MESSAGES: ReadonlySet<string>;
+  bootLiveNotice(message: string): string | undefined;
   DOWNLOAD_INTERNAL_FAILURE: import("./model-storage").HealthEvent;
   artifactHealth: {
     report(action: string, outcome: string, code?: string): void;

@@ -405,7 +405,7 @@ export function installCanvasErrorNotices(): () => void {
       dismiss: (artboardName?: Dynamic): Dynamic =>
         uiMessage("canvas.errorNotices.dismissErrorNoticeOnArtboard") + artboardName,
       dismissTip: "Dismiss",
-      refused: uiMessage("canvas.errorNotices.couldnTCopyThePrompt", { action: String(artboardErrorsUiLabels.ask), menu: String(artboardErrorsUiLabels.title) }),
+      get refused() { return uiMessage("canvas.errorNotices.couldnTCopyThePrompt", { action: String(artboardErrorsUiLabels.ask), menu: String(artboardErrorsUiLabels.title) }); },
     };
     stopErrorNoticePropagation = (event?: Dynamic): Dynamic =>
       event.stopPropagation();

@@ -602,7 +602,7 @@ export function installEditorClipboardFileTransfer(): () => void {
         uiMessage("inspector.fileTransfer.copiedPicturesOverLimit", { limit: String(String(ClipboardAnnotationsLimit)), remaining: String(count === 1 ? "one" : String(count)) }),
       wontFitPictures:
         "Couldn't paste: this would make the canvas too large to save. Delete something here first.",
-      atLimit: uiMessage("inspector.fileTransfer.couldnTPasteThisWould", { limit: String(String(canvasLimit)) }),
+      get atLimit() { return uiMessage("inspector.fileTransfer.couldnTPasteThisWould", { limit: String(String(canvasLimit)) }); },
       tooMuchUnasked:
         "Nothing pasted: this is more than can be pasted from another canvas at once. Copy fewer notes at a time.",
       tooMuchStayed:

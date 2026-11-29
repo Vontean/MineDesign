@@ -15,6 +15,7 @@ const modules: Array<[string, string[]]> = [
   ["./files/migration-codec", ["MIGRATION_GREW_TOO_LARGE_MESSAGE", "MIGRATION_TOO_LARGE_MESSAGE"]],
   ["./files/ui/design-system-app", ["README_SIZE_EXCEEDED_MESSAGE"]],
   ["./files/ui/navigation", ["NAV_SEARCH_BROWSER_FIND_HINT"]],
+  ["./files/ui/welcome", ["readmeStarterText"]],
 ];
 
 for (const [path, names] of modules) {
@@ -33,3 +34,16 @@ for (const [path, names] of modules) {
     }
   });
 }
+
+it('待显示的迁移通知按当前语言读取，识别切换前已经生成的通知', async () => {
+  const { bootLiveNotice, get_MIGRATION_RUNNING_MESSAGE } = await import('./files/boot-decisions');
+  setUiLocale('en');
+  const english = get_MIGRATION_RUNNING_MESSAGE();
+  setUiLocale('zh-Hans');
+  const chinese = get_MIGRATION_RUNNING_MESSAGE();
+  expect(chinese).not.toBe(english);
+  expect(bootLiveNotice(english)).toBe(chinese);
+  setUiLocale('en');
+  expect(bootLiveNotice(chinese)).toBe(english);
+  expect(bootLiveNotice('Unrelated message')).toBeUndefined();
+});

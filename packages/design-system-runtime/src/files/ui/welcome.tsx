@@ -21,13 +21,56 @@ var reactWelcome: typeof import("react");
 var jsxWelcomeIcons: typeof import("react/jsx-runtime");
 var WELCOME_ICON_PATHS: Record<"github", React.ReactElement>;
 var jsxWelcome: typeof import("react/jsx-runtime");
-var README_STARTER_TEXT: string;
+export function readmeStarterText(): string {
+  return [
+    "# Your design system…",
+    "",
+    uiMessage("design-system.welcome.thisPageIsYoursTo"),
+    "",
+    "## Principles",
+    "",
+    "- A short rule the whole system follows",
+    "- Another one — keep each to a line",
+    "",
+    "## Using tokens",
+    "",
+    uiMessage("design-system.welcome.whichColoursTypeAndSpacing"),
+    "",
+    "## Using components",
+    "",
+    uiMessage("design-system.welcome.whereTheComponentsComeFrom"),
+    "",
+    "## Accessibility",
+    "",
+    uiMessage("design-system.welcome.whichTextAndBackgroundPairs"),
+    "",
+  ].join(`
+`);
+}
 var WELCOME_TYPE_REQUIRED_MESSAGE: string;
-var WELCOME_OPTIONS: {
+export function welcomeOptions(): {
   github: [string, string];
   connect: [string, string, string];
   upload: [string, string, string];
-};
+} {
+  return {
+    // MineDesign: user-facing copy calls the agent "the agent", not Claude.
+    github: [
+      uiMessage("design-system.welcome.syncFromGitHub"),
+      uiMessage("design-system.welcome.pointTheAgentAtA"),
+    ],
+    connect: [
+      uiMessage("design-system.welcome.buildFromConnectors"),
+      uiMessage("design-system.welcome.theAgentBuildsFromYour"),
+      "Connectors",
+    ],
+    upload: [
+      uiMessage("design-system.welcome.uploadBrandFiles"),
+      uiMessage("design-system.welcome.dropInLogosFontsGuidelines"),
+      "FileUpload",
+    ],
+  };
+}
 var jsxBrandUpload: typeof import("react/jsx-runtime");
 var BRAND_UPLOAD_TEXT: Preview.BrandUploadText;
 var uploadedFileIdentityIds: WeakMap<File, number>;
@@ -107,6 +150,7 @@ function WelcomeSheet({
   panel: panel,
 }: Preview.WelcomeSheetProps): React.ReactElement {
   useUiLocale();
+  const options = welcomeOptions();
   let ref = reactWelcome.useRef(false),
     optionsRef = reactWelcome.useRef<HTMLDivElement | null>(null);
   reactWelcome.useEffect(() => {
@@ -220,28 +264,28 @@ function WelcomeSheet({
                       "ds-welcome-github",
                       "green",
                       <WelcomeIcon name={"github"} size={20} />,
-                      WELCOME_OPTIONS.github[0],
-                      WELCOME_OPTIONS.github[1],
+                      options.github[0],
+                      options.github[1],
                       onGithub,
                     ), callback(
                       "ds-welcome-connect",
                       "clay",
                       <Icon
-                        name={WELCOME_OPTIONS.connect[2]}
+                        name={options.connect[2]}
                         size={"md"}
                       />,
-                      WELCOME_OPTIONS.connect[0],
-                      WELCOME_OPTIONS.connect[1],
+                      options.connect[0],
+                      options.connect[1],
                       onConnect,
                     ), callback(
                       "ds-welcome-upload",
                       "blue",
                       <Icon
-                        name={WELCOME_OPTIONS.upload[2]}
+                        name={options.upload[2]}
                         size={"md"}
                       />,
-                      WELCOME_OPTIONS.upload[0],
-                      WELCOME_OPTIONS.upload[1],
+                      options.upload[0],
+                      options.upload[1],
                       () => onUpload(),
                       false,
                     )]}
@@ -557,11 +601,9 @@ export {
   nextUploadedFileIdentityId,
   reactBrandUpload,
   reactWelcome,
-  README_STARTER_TEXT,
   uploadedFileIdentityId,
   uploadedFileIdentityIds,
   WELCOME_ICON_PATHS,
-  WELCOME_OPTIONS,
   get_WELCOME_TYPE_REQUIRED_MESSAGE,
   WelcomeIcon,
   WelcomeSheet,
@@ -596,49 +638,8 @@ export function installFilesUiWelcome(): () => void {
       1,
     );
     // MineDesign: user-facing copy calls the agent "the agent", not Claude.
-    README_STARTER_TEXT = [
-      "# Your design system…",
-      "",
-      uiMessage("design-system.welcome.thisPageIsYoursTo"),
-      "",
-      "## Principles",
-      "",
-      "- A short rule the whole system follows",
-      "- Another one — keep each to a line",
-      "",
-      "## Using tokens",
-      "",
-      uiMessage("design-system.welcome.whichColoursTypeAndSpacing"),
-      "",
-      "## Using components",
-      "",
-      uiMessage("design-system.welcome.whereTheComponentsComeFrom"),
-      "",
-      "## Accessibility",
-      "",
-      uiMessage("design-system.welcome.whichTextAndBackgroundPairs"),
-      "",
-    ].join(`
-`);
     WELCOME_TYPE_REQUIRED_MESSAGE =
       "Works in a design system made from the Design System type";
-    WELCOME_OPTIONS = {
-      // MineDesign: user-facing copy calls the agent "the agent", not Claude.
-      github: [
-        uiMessage("design-system.welcome.syncFromGitHub"),
-        uiMessage("design-system.welcome.pointTheAgentAtA"),
-      ],
-      connect: [
-        uiMessage("design-system.welcome.buildFromConnectors"),
-        uiMessage("design-system.welcome.theAgentBuildsFromYour"),
-        "Connectors",
-      ],
-      upload: [
-        uiMessage("design-system.welcome.uploadBrandFiles"),
-        uiMessage("design-system.welcome.dropInLogosFontsGuidelines"),
-        "FileUpload",
-      ],
-    };
     jsxBrandUpload = toModuleNamespace(
       loadJsxNamespace(),
       1,
@@ -653,7 +654,7 @@ export function installFilesUiWelcome(): () => void {
       adding: "Adding them to the page…",
       noneKept: "The page couldn’t keep any of them — try other files",
       // MineDesign: user-facing copy calls the agent "the agent", not Claude.
-      waiting: uiMessage("design-system.welcome.aRequestToTheAgent"),
+      get waiting() { return uiMessage("design-system.welcome.aRequestToTheAgent"); },
       removeLater: "You can remove it once the upload finishes",
       save: {
         clean: "",

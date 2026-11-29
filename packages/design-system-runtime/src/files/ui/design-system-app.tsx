@@ -77,7 +77,7 @@ import { extraTokenScaleGroups, tokenScaleGroupId, tokenScaleGroupLabel, tokenSc
 import { TypographySection, TypographySectionHeader } from "../../editor/typography";
 import { existingFontUploadFiles, pickUploadFiles } from "../../editor/upload-pipeline";
 import { assetGroupDisplayName, designSystemEditorView, emptyDesignSystemSections, extraTokenFamilySectionId, hasOnlyManifestFile, STARTER_SECTION_IDS, starterSectionState } from "../../editor/view-model";
-import { BOOT_LIVE_NOTICE_MESSAGES, get_MIGRATED_READONLY_MESSAGE } from "../boot-decisions";
+import { bootLiveNotice, get_MIGRATED_READONLY_MESSAGE } from "../boot-decisions";
 import { FILES_SECTION_ID, useDesignSystemFilesBrowser } from "./design-system-files";
 import { useAssetIntakeQueue } from "./asset-intake-queue";
 import { useWelcomeUpload } from "./welcome-upload";
@@ -92,7 +92,7 @@ import { renderComponentPreview, useFileAvailability } from "./preview-availabil
 import { createPreviewHead, preferLivePreviewUrls, previewStaticStatus, supportsLivePreviewUrls } from "./preview-head";
 import { LazySection, useSectionScroller } from "./section-scroll";
 import { isDarkThemeName, previewThemeDisabledReason, PreviewThemeMenu, resolvePreviewTheme, useHostThemeMode } from "./theme";
-import { BrandUploadPanel, EmptyDesignSystem, HandoffNotice, IntakeProgressStatus, README_STARTER_TEXT, WELCOME_OPTIONS, WelcomeSheet } from "./welcome";
+import { BrandUploadPanel, EmptyDesignSystem, HandoffNotice, IntakeProgressStatus, readmeStarterText, welcomeOptions, WelcomeSheet } from "./welcome";
 import { hostDrawsReadOnly, subscribeHostSaveChrome } from "../../host/frame-bridge";
 import { deleteTypographyGroup, renameAssetFile, renameTypographyGroup, replaceInlineFileWithPointer } from "../../model/asset-commands";
 import { assessAssetReclamation, assetStorageUsageMessage, getAssetsCatalogState, inlineStorageFallbackMessage, missingAssetsMessage, refreshAssetsCatalog, resolveAssetsCapability, subscribeAssetsState } from "../../model/asset-store";
@@ -920,8 +920,9 @@ function DesignSystemApp(): React.ReactElement {
               },
               element,
             ),
-    connectorOptionLabel = WELCOME_OPTIONS.connect[0],
-    uploadOptionLabel = WELCOME_OPTIONS.upload[0],
+    optionsForWelcome = welcomeOptions(),
+    connectorOptionLabel = optionsForWelcome.connect[0],
+    uploadOptionLabel = optionsForWelcome.upload[0],
     askConnectors =
       editable === undefined
         ? undefined
@@ -1391,7 +1392,7 @@ function DesignSystemApp(): React.ReactElement {
           editable !== undefined &&
           !readOnly,
         markdown = value
-          ? README_STARTER_TEXT
+          ? readmeStarterText()
           : removeTokenShortcutComments(view.readme);
       if (
         readmeStarterWasShownRef.current &&
@@ -2106,6 +2107,9 @@ function DesignSystemApp(): React.ReactElement {
       hostDrawsReadOnly,
       () => false,
     ),
+    liveBootNotice = saveState.status === "readonly" && saveState.message !== undefined
+      ? bootLiveNotice(saveState.message)
+      : undefined,
     showReadonlyChip =
       saveState.status === "readonly" &&
       saveState.message !== get_MIGRATED_READONLY_MESSAGE() &&
@@ -2282,16 +2286,14 @@ function DesignSystemApp(): React.ReactElement {
                       marks={flaggedSections}
                       search={navigationSearch}
                     />
-                  ) : null, saveState.status === "readonly" &&
-                  saveState.message !== undefined &&
-                  BOOT_LIVE_NOTICE_MESSAGES.has(saveState.message) ? (
+                  ) : null, liveBootNotice !== undefined ? (
                     <div {...UNCOMMENTABLE_PROPS}>
                       <Callout
                         variant={"neutral"}
                         role={"status"}
                         data-testid={"ds-move-status"}
                       >
-                        {saveState.message}
+                        {liveBootNotice}
                       </Callout>
                     </div>
                   ) : null, <SaveConflictBanners doc={applicationDocument} />, <MigrationCleanupBanner

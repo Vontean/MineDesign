@@ -27,3 +27,13 @@ for (const [path, names] of modules) {
     }
   });
 }
+
+it('同一条空画布提示在切换语言后更新', async () => {
+  const { designCreationTips } = await import('./canvas/creation-prompt');
+  const tip = designCreationTips[1]!;
+  setUiLocale('en');
+  const english = tip();
+  setUiLocale('zh-Hans');
+  expect(tip()).not.toBe(english);
+  expect(tip()).toMatch(/[一-鿿]/);
+});
