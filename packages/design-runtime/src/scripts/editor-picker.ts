@@ -1881,7 +1881,11 @@ interface EditorPickerApi {
     ),
     openSelectionMenu: contextMenu.openForSelection,
     prepareCopyOrCut: clipboard.prepareCopyOrCut,
-    schedulePasteFallback: clipboard.schedulePasteFallback,
+    schedulePasteFallback() {
+      pointerPresence.flush();
+      emitEditorEvent({ type: "clipboardKey", key: "v", pasteStart: true });
+      clipboard.schedulePasteFallback();
+    },
     emit: emitEditorEvent,
   });
   const selectionPress = createSelectionPress({

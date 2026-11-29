@@ -1,4 +1,4 @@
-import type { PastePoint } from "./external-paste-shared";
+import type { ElementPasteTarget } from "./element-paste-target";
 import { copiedAsPngMessage } from "../../editor/accessibility/announcements";
 import { copiedAsSvgMessage } from "../../editor/accessibility/announcements";
 import { conversionFailedMessage } from "../../editor/accessibility/announcements";
@@ -65,7 +65,7 @@ import { readBoundedClipboardObject } from "../../editor/clipboard/state";
 import { rememberClipboardStamp } from "../../editor/clipboard/state";
 import { sanitizePastedHtml } from "../../editor/clipboard/html-sanitization";
 import { setArtboardClipboard } from "../../editor/clipboard/state";
-import { setCanvasElementSelection } from "../../editor/selection/canvas-selection";
+import { selectionFromArtboards, setCanvasElementSelection } from "../../editor/selection/canvas-selection";
 import { startClipboardMark } from "../../editor/clipboard/state";
 import { svgCopyErrorMessage } from "../../editor/clipboard/svg-copy";
 import { svgCopyFailureMessage } from "../../editor/accessibility/announcements";
@@ -358,6 +358,9 @@ export function pasteHtmlIntoArtboard(deps: { readonly abandonSelectionGesture: 
             wrappedHtml,
             {
               doneSay: "New artboard from the paste",
+              onCreated: pastePoint.placement === "new"
+                ? (file: string) => deps.applySelection(selectionFromArtboards(new Set([file])))
+                : undefined,
             },
           );
           return;
@@ -379,7 +382,7 @@ export function pasteHtmlIntoArtboard(deps: { readonly abandonSelectionGesture: 
           pastePoint.y - artboard.y,
         ];
         (content.startsWith("<")
-          ? editor.insertHtml(sanitizeIfHtml(content), "stage", {
+          ? editor.insertHtml(sanitizeIfHtml(content), pastePoint.placement === "pointer" ? "artboard-point" : "stage", {
               ox: offsetX,
               oy: offsetY,
             })
@@ -429,15 +432,8 @@ export function pasteHtmlIntoArtboard(deps: { readonly abandonSelectionGesture: 
       }
 
 /** 注册 keydown、copy、paste 监听：决定复制或粘贴走画板、画布说明还是元素剪贴板，并处理粘贴文件与图片拒绝。 */
-export function subscribeClipboardEvents(deps: { readonly doc: Dynamic; readonly focusedFile: Dynamic; readonly selection: Dynamic; readonly camera: Dynamic; readonly clipboardAdapter: Dynamic; readonly elementPasteTarget: () => (PastePoint & { file: string }) | null; readonly copySelection: Dynamic; readonly pasteSelection: Dynamic; readonly clipboardSubscription: Dynamic; readonly measureViewport: Dynamic; readonly copySelectionRef: Dynamic; readonly pasteSelectionRef: Dynamic; readonly editing: Dynamic; readonly showDragToast: Dynamic; readonly copyBoards: Dynamic; readonly pasteBoards: Dynamic; readonly buildClipboardPayload: Dynamic; readonly pasteExternal: Dynamic; readonly pasteHtml: Dynamic; readonly handleImageDrop: Dynamic; readonly pendingCopy: Dynamic; readonly buildClipboardText: Dynamic; readonly pasteTimer: Dynamic; readonly lastPasteKeyTime: Dynamic; readonly pendingSelectionOperations: Dynamic; readonly abandonSelectionGesture: Dynamic }): Dynamic {
-    const pasteCopiedElements = () => {
-      const target = deps.elementPasteTarget();
-      if (target === null) {
-        deps.showDragToast.current(uiMessage("canvas.designCanvas.selectArtboardBeforePasting"));
-        return;
-      }
-      deps.pasteHtml.current(target, "");
-    };
+export function subscribeClipboardEvents(deps: { readonly doc: Dynamic; readonly focusedFile: Dynamic; readonly selection: Dynamic; readonly camera: Dynamic; readonly clipboardAdapter: Dynamic; readonly elementPasteTarget: () => ElementPasteTarget; readonly copySelection: Dynamic; readonly pasteSelection: Dynamic; readonly clipboardSubscription: Dynamic; readonly measureViewport: Dynamic; readonly copySelectionRef: Dynamic; readonly pasteSelectionRef: Dynamic; readonly editing: Dynamic; readonly showDragToast: Dynamic; readonly copyBoards: Dynamic; readonly pasteBoards: Dynamic; readonly buildClipboardPayload: Dynamic; readonly pasteExternal: Dynamic; readonly pasteHtml: Dynamic; readonly handleImageDrop: Dynamic; readonly pendingCopy: Dynamic; readonly buildClipboardText: Dynamic; readonly pasteTimer: Dynamic; readonly lastPasteKeyTime: Dynamic; readonly pendingSelectionOperations: Dynamic; readonly abandonSelectionGesture: Dynamic }): Dynamic {
+    let keyboardPasteTarget: ElementPasteTarget | undefined;
     let handleKeyDown: Dynamic = (event?: Dynamic): Dynamic => {
         if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
         let key: Dynamic = event.key.toLowerCase();
@@ -503,44 +499,54 @@ export function subscribeClipboardEvents(deps: { readonly doc: Dynamic; readonly
           return;
         }
         if (hasBlockingEditorOverlay()) return;
+        const elementTarget = deps.elementPasteTarget();
+        keyboardPasteTarget = elementTarget;
         const artboardClip: Dynamic = getArtboardClipboard(),
           noteClip: Dynamic = getAnnotationClipboard(),
           pasteTarget: Dynamic = deps.clipboardAdapter(),
           canvasPasteTarget: Dynamic = pasteTarget?.overAnnotation ? null : pasteTarget,
-          hasCopiedElements = getElementClipboard() != null;
-        if (!artboardClip && !canvasPasteTarget && !hasCopiedElements) return;
+          hasCopiedElements = getElementClipboard() != null,
+          wasSettling = isClipboardSettling();
+        if (!artboardClip && !canvasPasteTarget && !hasCopiedElements && !wasSettling) {
+          queueMicrotask(() => {
+            if (keyboardPasteTarget === elementTarget) keyboardPasteTarget = undefined;
+          });
+          return;
+        }
         const pasteAnchor: Dynamic = artboardClip
           ? deps.pasteSelection(artboardClip, noteClip, pasteTarget, canvasPasteTarget)
           : null;
         event.stopPropagation();
         clearTimeout(deps.pasteTimer.current);
-        let wasSettling: Dynamic = isClipboardSettling();
         deps.pasteTimer.current = setTimeout((): Dynamic => {
+          if (keyboardPasteTarget === elementTarget) keyboardPasteTarget = undefined;
           let isSettling: Dynamic =
             wasSettling || isClipboardSettling();
           afterClipboardSettled((): Dynamic => {
             if (!deps.editing.current) return;
-            let latestArtboardClip: Dynamic = isSettling
-                ? getArtboardClipboard()
-                : artboardClip,
-              latestNoteClip: Dynamic = isSettling
-                ? getAnnotationClipboard()
-                : noteClip,
-              latestPasteTarget: Dynamic = isSettling ? deps.clipboardAdapter() : pasteTarget,
-              latestCanvasTarget: Dynamic = latestPasteTarget?.overAnnotation ? null : latestPasteTarget;
-            latestArtboardClip
-              ? deps.pasteBoards.current(
-                  latestArtboardClip,
-                  latestNoteClip,
-                  isSettling
-                    ? deps.pasteSelection(latestArtboardClip, latestNoteClip, latestPasteTarget, latestCanvasTarget)
-                    : pasteAnchor,
-                )
-              : readCanvasClipboardText().then((text?: Dynamic): Dynamic => {
-                  let source: Dynamic = getActiveClipboardSource({ text, stamp: null, hasImage: false });
-                  if (source === "buffer" && getElementClipboard() != null) pasteCopiedElements();
-                  else if (latestCanvasTarget && source === "text") deps.pasteHtml.current(latestCanvasTarget, text);
-                });
+            const latestArtboardClip = isSettling ? getArtboardClipboard() : artboardClip;
+            const legacyTarget = () => isSettling ? deps.clipboardAdapter() : pasteTarget;
+            if (latestArtboardClip) {
+              const latestNoteClip = isSettling ? getAnnotationClipboard() : noteClip;
+              const target = legacyTarget();
+              deps.pasteBoards.current(
+                latestArtboardClip,
+                latestNoteClip,
+                isSettling
+                  ? deps.pasteSelection(latestArtboardClip, latestNoteClip, target, target?.overAnnotation ? null : target)
+                  : pasteAnchor,
+              );
+              return;
+            }
+            readCanvasClipboardText().then((text?: Dynamic) => {
+              const source = getActiveClipboardSource({ text, stamp: null, hasImage: false });
+              if (source === "buffer" && getElementClipboard() != null) {
+                deps.pasteHtml.current(elementTarget, "");
+              } else if (source === "text") {
+                const target = legacyTarget();
+                if (target && !target.overAnnotation) deps.pasteHtml.current(target, text);
+              }
+            });
           });
         }, 100);
       },
@@ -600,6 +606,8 @@ export function subscribeClipboardEvents(deps: { readonly doc: Dynamic; readonly
       },
       handlePaste: Dynamic = (event?: Dynamic): Dynamic => {
         clearTimeout(deps.pasteTimer.current);
+        const capturedTarget = keyboardPasteTarget;
+        keyboardPasteTarget = undefined;
         if (!deps.editing.current || event.timeStamp - deps.lastPasteKeyTime.current < 1e3)
           return;
         let items: Dynamic = [...(event.clipboardData?.files ?? [])],
@@ -635,6 +643,7 @@ export function subscribeClipboardEvents(deps: { readonly doc: Dynamic; readonly
           event.stopImmediatePropagation(),
           deps.showDragToast.current(refusal.say));
         if (refusal.to !== "canvas") return;
+        const elementTarget = capturedTarget ?? deps.elementPasteTarget();
         if (isInternalElementPaste) {
           event.preventDefault();
           event.stopImmediatePropagation();
@@ -652,7 +661,7 @@ export function subscribeClipboardEvents(deps: { readonly doc: Dynamic; readonly
             const clipboardSource: Dynamic = getActiveClipboardSource(state);
             if (clipboardSource === "buffer" && getElementClipboard() != null) {
               consumeEvent(true);
-              pasteCopiedElements();
+              deps.pasteHtml.current(elementTarget, "");
               return;
             }
             const artboardClip: Dynamic = getArtboardClipboard(),

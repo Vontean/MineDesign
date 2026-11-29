@@ -4,24 +4,29 @@ import { type Dynamic } from "../../runtime-types";
 import { visibleArtboardCenter } from "../paste-placement";
 
 /** 粘贴或放置内容需要落点时运行：根据最近一次指针位置找到其下的画板，排除界面装饰和无效区域，返回夹在画板范围内的画布坐标，指针在画布空白处时返回不带画板的坐标。 */
-export function resolvePointerInsertionPoint(deps: { readonly isHandToolActive: Dynamic; readonly clientToCanvasPoint: Dynamic; readonly manifestRef: Dynamic; readonly lastPointerRef: Dynamic; readonly focusedFileRef: Dynamic; readonly enteredFileRef: Dynamic; readonly fullscreenFileRef: Dynamic; readonly playingFileRef: Dynamic; readonly canvasRootRef: Dynamic; readonly spaceHeldRef: Dynamic }, pointerEvent?: Dynamic): Dynamic {
-        let current: Dynamic = deps.lastPointerRef.current,
-          canvasElement: Dynamic = deps.canvasRootRef.current;
+export function resolvePointerInsertionPoint(deps: { readonly isHandToolActive: Dynamic; readonly clientToCanvasPoint: Dynamic; readonly manifestRef: Dynamic; readonly lastPointerRef: Dynamic; readonly pendingInsertRef?: Dynamic; readonly focusedFileRef: Dynamic; readonly enteredFileRef: Dynamic; readonly fullscreenFileRef: Dynamic; readonly playingFileRef: Dynamic; readonly canvasRootRef: Dynamic; readonly spaceHeldRef: Dynamic }, pointerEvent?: Dynamic): Dynamic {
+        const isElementPaste = pointerEvent === "element";
+        const lastPointer = deps.lastPointerRef.current;
+        const framePointer = deps.pendingInsertRef?.current;
+        const current = isElementPaste && lastPointer?.inFrame && framePointer?.file === deps.focusedFileRef.current
+          ? framePointer?.clientPoint ?? lastPointer
+          : lastPointer;
+        let canvasElement: Dynamic = deps.canvasRootRef.current;
         if (
           !current ||
-          current.inFrame ||
+          (current.inFrame && !isElementPaste) ||
           !canvasElement ||
           deps.fullscreenFileRef.current != null ||
-          deps.spaceHeldRef.current ||
-          deps.isHandToolActive()
+          (!isElementPaste && (deps.spaceHeldRef.current || deps.isHandToolActive()))
         )
           return null;
-        let elementUnderPointer: Dynamic = (document as Dynamic).elementFromPoint(
-          current.x,
-          current.y,
-        );
-        if (!(elementUnderPointer instanceof Element) || !canvasElement.contains(elementUnderPointer))
-          return null;
+        let elementUnderPointer = document.elementFromPoint(current.x, current.y);
+        if (isElementPaste && elementUnderPointer?.getAttribute("data-testid") === "mega-comment-layer") {
+          elementUnderPointer = document.elementsFromPoint(current.x, current.y).find(hit =>
+            hit !== elementUnderPointer && !hit.closest('[data-testid="mega-comment-layer"]'),
+          ) ?? null;
+        }
+        if (!elementUnderPointer || !canvasElement.contains(elementUnderPointer)) return null;
         let ancestor: Dynamic = elementUnderPointer.closest("[data-mega-artboard]"),
           artboardFile: Dynamic = ancestor?.dataset.megaArtboard ?? null;
         artboardFile != null &&
@@ -32,10 +37,11 @@ export function resolvePointerInsertionPoint(deps: { readonly isHandToolActive: 
           ) &&
           (artboardFile = null);
         let isOverAnnotation: Dynamic =
-          ancestor == null &&
-          elementUnderPointer.closest(
-            '[data-mega-chrome="annotation"], [data-mega-chrome="picture-pending"]',
-          ) != null;
+          (ancestor == null || isElementPaste) &&
+          elementUnderPointer.closest(isElementPaste
+            ? '[data-mega-chrome="annotation"], [data-mega-chrome="annotation-resize"], [data-mega-chrome="picture-pending"], [data-testid="mega-comment-layer"], [data-mdn-comment-card]'
+            : '[data-mega-chrome="annotation"], [data-mega-chrome="picture-pending"]') != null;
+        if (isElementPaste && isOverAnnotation) artboardFile = null;
         if (
           (ancestor == null &&
             !isOverAnnotation &&

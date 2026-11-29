@@ -996,6 +996,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
     },
     lastPointerRef: Dynamic = (0, React.useRef)(null),
     pendingInsertRef: Dynamic = (0, React.useRef)(null),
+    pointerScreenOffsetRef: { current: { x: number; y: number } | null } = (0, React.useRef)(null),
     trackPointerOver: Dynamic = (event?: Dynamic): Dynamic => {
       let isFrameTarget: Dynamic =
           event.target instanceof Element &&
@@ -1005,8 +1006,12 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
               .megaArtboard ?? null)
           : null;
       pendingInsertRef.current = null;
+      const hasPointer = event.pointerType !== "touch" && isEventInsideTarget(event);
+      pointerScreenOffsetRef.current = hasPointer
+        ? { x: event.screenX - event.clientX, y: event.screenY - event.clientY }
+        : null;
       lastPointerRef.current =
-        event.pointerType !== "touch" && isEventInsideTarget(event)
+        hasPointer
           ? {
               x: event.clientX,
               y: event.clientY,
@@ -1152,20 +1157,25 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
       },
     ),
     handlePointerAt: Dynamic = useLatestCallback(
-      (file?: Dynamic, point?: Dynamic): Dynamic => {
-        focusedFileRef.current === file &&
-          (pendingInsertRef.current = {
-            file: file,
-            ...point,
-          });
+      (file: string, point: { x: number; y: number }, screenPoint?: { x: number; y: number }) => {
+        if (focusedFileRef.current !== file) return;
+        const offset = pointerScreenOffsetRef.current;
+        pendingInsertRef.current = {
+          file,
+          ...point,
+          // 预览帧的局部坐标会随画布变换，屏幕坐标保留实际鼠标位置。
+          clientPoint: offset && screenPoint
+            ? { x: screenPoint.x - offset.x, y: screenPoint.y - offset.y }
+            : undefined,
+        };
       },
     ),
     resolveInsertionPoint: Dynamic = (0, React.useCallback)(
-      (...args: Dynamic[]): Dynamic => (resolvePointerInsertionPoint as Dynamic)({ get isHandToolActive() { return isHandToolActive; }, get clientToCanvasPoint() { return clientToCanvasPoint; }, get manifestRef() { return manifestRef; }, get lastPointerRef() { return lastPointerRef; }, get focusedFileRef() { return focusedFileRef; }, get enteredFileRef() { return enteredFileRef; }, get fullscreenFileRef() { return fullscreenFileRef; }, get playingFileRef() { return playingFileRef; }, get canvasRootRef() { return canvasRootRef; }, get spaceHeldRef() { return spaceHeldRef; } }, ...args),
+      (...args: Dynamic[]): Dynamic => (resolvePointerInsertionPoint as Dynamic)({ get isHandToolActive() { return isHandToolActive; }, get clientToCanvasPoint() { return clientToCanvasPoint; }, get manifestRef() { return manifestRef; }, get lastPointerRef() { return lastPointerRef; }, get pendingInsertRef() { return pendingInsertRef; }, get focusedFileRef() { return focusedFileRef; }, get enteredFileRef() { return enteredFileRef; }, get fullscreenFileRef() { return fullscreenFileRef; }, get playingFileRef() { return playingFileRef; }, get canvasRootRef() { return canvasRootRef; }, get spaceHeldRef() { return spaceHeldRef; } }, ...args),
       [],
     ),
     getPastePoint: Dynamic = (0, React.useCallback)(
-      (): Dynamic => resolveInsertionPoint("content"),
+      (kind: "content" | "element" = "content"): Dynamic => resolveInsertionPoint(kind),
       [resolveInsertionPoint],
     ),
     getArtboardLandingPoint: Dynamic = (0,
@@ -1224,6 +1234,15 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
       );
     }, [resolveInsertionPoint]);
   props.pastePointRef && (props.pastePointRef.current = getPastePoint);
+  if (props.elementPasteSnapshotRef) {
+    props.elementPasteSnapshotRef.current = () => {
+      const bounds = canvasRootRef.current?.getBoundingClientRect();
+      return {
+        pointer: getPastePoint("element"),
+        viewport: bounds ? { w: bounds.width, h: bounds.height, top: 0 } : undefined,
+      };
+    };
+  }
   props.artboardLandingRef &&
     (props.artboardLandingRef.current = getArtboardLandingPoint);
   let pasteImages: Dynamic = (0, React.useCallback)(
@@ -1998,6 +2017,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
         onPointerLeave={(): Dynamic => {
           lastPointerRef.current = null;
           pendingInsertRef.current = null;
+          pointerScreenOffsetRef.current = null;
           notePlacement && setNotePlacement(null);
         }}
         onDragEnter={(event?: Dynamic): Dynamic => {

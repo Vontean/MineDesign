@@ -1,6 +1,6 @@
 type PointerReport =
   | { type: "pointerPresence"; inside: boolean }
-  | { type: "pointerAt"; x: number; y: number };
+  | { type: "pointerAt"; x: number; y: number; screenX: number; screenY: number };
 
 export function createPointerPresence(options: {
   hostIsDragging(): boolean;
@@ -11,7 +11,7 @@ export function createPointerPresence(options: {
   let inside = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let lastSentAt = 0;
-  let pending: { type: "pointerAt"; x: number; y: number } | null = null;
+  let pending: Extract<PointerReport, { type: "pointerAt" }> | null = null;
   const passiveCapture = { capture: true, passive: true };
 
   function noteInside() {
@@ -21,6 +21,7 @@ export function createPointerPresence(options: {
   }
 
   function flush() {
+    clearTimeout(timer);
     timer = undefined;
     if (!pending) return;
     lastSentAt = performance.now();
@@ -30,7 +31,7 @@ export function createPointerPresence(options: {
 
   function onMove(event: PointerEvent) {
     if (!event.isTrusted || options.hostIsDragging() || event.pointerType === "touch") return;
-    pending = { type: "pointerAt", x: event.clientX, y: event.clientY };
+    pending = { type: "pointerAt", x: event.clientX, y: event.clientY, screenX: event.screenX, screenY: event.screenY };
     if (timer !== undefined) return;
     const delay = 80 - (performance.now() - lastSentAt);
     if (delay <= 0) flush();
@@ -62,5 +63,5 @@ export function createPointerPresence(options: {
     }, passiveCapture);
   }
 
-  return { get inside() { return inside; }, noteInside, onMouseOver, onMouseOut, install };
+  return { get inside() { return inside; }, noteInside, onMouseOver, onMouseOut, install, flush };
 }

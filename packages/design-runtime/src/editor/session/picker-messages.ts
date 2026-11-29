@@ -61,7 +61,7 @@ interface PickerMessageDependencies {
     readonly isEditorMountedRef: Ref<boolean>;
     readonly onEditInput: (() => void) | undefined;
     readonly onPointerPresence: ((inside: boolean) => void) | undefined;
-    readonly onPointerAt: ((point: Point) => void) | undefined;
+    readonly onPointerAt: ((point: Point, screenPoint?: Point) => void) | undefined;
     readonly lastCanvasFocusTimeRef: Ref<number>;
     readonly isPickerDraggingRef: Ref<boolean>;
     readonly isPickerBoxSelectingRef: Ref<boolean>;
@@ -190,7 +190,13 @@ export function routePickerMessage(deps: PickerMessageDependencies, previewMessa
             previewFrameElement.offsetWidth,
           )
         : null;
-    artboardPointer && onPointerAt(artboardPointer);
+    if (artboardPointer) {
+      const { screenX, screenY } = pickerEvent;
+      const screenPoint = Number.isFinite(screenX) && Number.isFinite(screenY)
+        ? { x: screenX, y: screenY }
+        : undefined;
+      onPointerAt(artboardPointer, screenPoint);
+    }
     return;
   }
   if (pickerEvent.type === "dragState") {

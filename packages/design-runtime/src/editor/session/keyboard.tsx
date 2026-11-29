@@ -20,20 +20,25 @@ import { hasBlockingEditorOverlay } from "../text/typing-target";
 import { isPreviewMessage } from "../../platform/file-content";
 import { normalizePasteStamp } from "../inspector/editor";
 import { type Dynamic } from "../../runtime-types";
+import type { ElementPasteTarget } from "../../canvas/design-canvas/element-paste-target";
 import type { PreviewFrame, Ref, SessionSelection } from "./selection-state";
 
 /** 转发给预览帧的快捷键路由：返回真值表示预览帧已处理。 */
-type ForwardedKeyRouter = (
-  action: string,
-  payload?: { stamp: unknown; seen: unknown },
-  didSelectionChange?: boolean,
-  nudge?: { dx: number; dy: number; repeat: boolean },
-) => unknown;
+interface ForwardedKeyRouter {
+  (action: "capture-element-paste-target"): ElementPasteTarget | undefined;
+  (
+    action: string,
+    payload?: { stamp: unknown; seen: unknown; elementTarget?: ElementPasteTarget },
+    didSelectionChange?: boolean,
+    nudge?: { dx: number; dy: number; repeat: boolean },
+  ): unknown;
+}
 
 interface RouteFrameKeyMessageDependencies {
   readonly active: boolean;
   readonly readOnly: boolean;
   readonly routeForwardedKey: ForwardedKeyRouter | undefined;
+  readonly pendingElementPasteTarget: Ref<ElementPasteTarget | undefined>;
   readonly deleteSelectionAndAnnounce: (verb: string) => unknown;
   readonly deleteSelection: () => unknown;
   readonly queueSelectionDeletion: () => unknown;
@@ -162,6 +167,13 @@ export function routeFrameKeyMessage(deps: RouteFrameKeyMessageDependencies, mes
               : undefined,
         };
         if (keyPayload.key === "v") {
+          if (keyPayload.pasteStart === true) {
+            deps.pendingElementPasteTarget.current = deps.routeForwardedKey?.("capture-element-paste-target");
+            return;
+          }
+          const elementTarget = deps.pendingElementPasteTarget.current ??
+            deps.routeForwardedKey?.("capture-element-paste-target");
+          deps.pendingElementPasteTarget.current = undefined;
           afterClipboardSettled((): Dynamic => {
             !deps.isEditorMountedRef.current ||
               !deps.isEditorActiveRef.current ||
@@ -170,6 +182,7 @@ export function routeFrameKeyMessage(deps: RouteFrameKeyMessageDependencies, mes
                 {
                   stamp: pasteStamp,
                   seen: state,
+                  elementTarget,
                 },
                 true,
               ) ||

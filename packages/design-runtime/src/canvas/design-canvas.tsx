@@ -166,7 +166,7 @@ import { addBlankArtboard, commitInteractionLayerChange, deleteBoardsAndNotes, d
 import { createExternalPasteController } from "./design-canvas/external-paste";
 import type { PastePoint } from "./design-canvas/external-paste-shared";
 import { buildSystemClipboardPayload, copyBoardsToClipboard, pasteHtmlIntoArtboard, subscribeClipboardEvents } from "./design-canvas/clipboard";
-import { selectedArtboardPasteTarget } from "./design-canvas/element-paste-target";
+import { resolveElementPasteTarget } from "./design-canvas/element-paste-target";
 import { revealCommentTarget } from "./design-canvas/comments";
 import { useCanvasDragSession } from "./design-canvas/drag-session";
 import { usePendingPictures } from "./design-canvas/pending-pictures";
@@ -928,12 +928,18 @@ function DesignCanvas({
   } = useCanvasViewport(canvasDocumentState, activePageId, focusedArtboardState);
   let toolbarRootRef: Dynamic = (0, React.useRef)(null),
     pastePointRef: Dynamic = (0, React.useRef)(null),
+    elementPasteSnapshotRef: Dynamic = (0, React.useRef)(null),
     clipboardAdapterRef: Dynamic = (0,
     React.useCallback)((): Dynamic => {
       let pasteTarget: Dynamic = pastePointRef.current?.() ?? null;
       pasteTarget != null && pasteTarget.file == null;
       return pasteTarget;
     }, []),
+    elementPasteTarget = (): ReturnType<typeof resolveElementPasteTarget> => {
+      const snapshot = elementPasteSnapshotRef.current?.();
+      return resolveElementPasteTarget(selectionRef.current, activePageContentsRef.current.artboards,
+        snapshot?.pointer ?? null, cameraController.get(), snapshot?.viewport ?? canvasViewport());
+    },
     artboardLandingRef: Dynamic = (0, React.useRef)(null),
     copySelection: Dynamic = (0, React.useCallback)(
       (): Dynamic => artboardLandingRef.current?.() ?? null,
@@ -1179,6 +1185,7 @@ function DesignCanvas({
     clipboard: {
       copyElements: copySelectedElements,
       pointer: clipboardAdapterRef,
+      elementTarget: elementPasteTarget,
       pasteBoards: (boards, annotations, point) => pasteCanvasBoardsRef.current(boards, annotations, point),
       pasteAtPointer: (pointer) => pasteHtmlAtPointRef.current(pointer, ""),
     },
@@ -2981,7 +2988,7 @@ function DesignCanvas({
     ),
     clipboardPasteTimerRef: Dynamic = (0, React.useRef)(undefined),
     lastPasteKeyTimeRef: Dynamic = (0, React.useRef)(-1 / 0);
-  (0, React.useEffect)((): Dynamic => subscribeClipboardEvents({ get doc() { return doc; }, get focusedFile() { return focusedFileRef; }, get selection() { return selectionRef; }, get camera() { return cameraController; }, get clipboardAdapter() { return clipboardAdapterRef; }, elementPasteTarget: () => selectedArtboardPasteTarget(selectionRef.current, activePageContentsRef.current.artboards), get copySelection() { return copySelection; }, get pasteSelection() { return pasteSelection; }, get clipboardSubscription() { return clipboardSubscription; }, get measureViewport() { return canvasViewport; }, get copySelectionRef() { return copySelectionRef; }, get pasteSelectionRef() { return pasteSelectionRef; }, get editing() { return editingRef; }, get showDragToast() { return showDragToastRef; }, get copyBoards() { return copyCanvasBoardsRef; }, get pasteBoards() { return pasteCanvasBoardsRef; }, get buildClipboardPayload() { return buildClipboardPayloadRef; }, get pasteExternal() { return pasteExternalClipboardRef; }, get pasteHtml() { return pasteHtmlAtPointRef; }, get handleImageDrop() { return handleImageDropRef; }, get pendingCopy() { return pendingClipboardCopyRef; }, get buildClipboardText() { return buildClipboardText; }, get pasteTimer() { return clipboardPasteTimerRef; }, get lastPasteKeyTime() { return lastPasteKeyTimeRef; }, get pendingSelectionOperations() { return pendingSelectionOperationsRef; }, get abandonSelectionGesture() { return abandonSelectionGestureRef; } }), [
+  (0, React.useEffect)((): Dynamic => subscribeClipboardEvents({ get doc() { return doc; }, get focusedFile() { return focusedFileRef; }, get selection() { return selectionRef; }, get camera() { return cameraController; }, get clipboardAdapter() { return clipboardAdapterRef; }, elementPasteTarget, get copySelection() { return copySelection; }, get pasteSelection() { return pasteSelection; }, get clipboardSubscription() { return clipboardSubscription; }, get measureViewport() { return canvasViewport; }, get copySelectionRef() { return copySelectionRef; }, get pasteSelectionRef() { return pasteSelectionRef; }, get editing() { return editingRef; }, get showDragToast() { return showDragToastRef; }, get copyBoards() { return copyCanvasBoardsRef; }, get pasteBoards() { return pasteCanvasBoardsRef; }, get buildClipboardPayload() { return buildClipboardPayloadRef; }, get pasteExternal() { return pasteExternalClipboardRef; }, get pasteHtml() { return pasteHtmlAtPointRef; }, get handleImageDrop() { return handleImageDropRef; }, get pendingCopy() { return pendingClipboardCopyRef; }, get buildClipboardText() { return buildClipboardText; }, get pasteTimer() { return clipboardPasteTimerRef; }, get lastPasteKeyTime() { return lastPasteKeyTimeRef; }, get pendingSelectionOperations() { return pendingSelectionOperationsRef; }, get abandonSelectionGesture() { return abandonSelectionGestureRef; } }), [
     clipboardAdapterRef,
     copySelection,
     pasteSelection,
@@ -3949,6 +3956,7 @@ function DesignCanvas({
                     }
                     canvasScaleRef={canvasScaleRef}
                     pastePointRef={pastePointRef}
+                    elementPasteSnapshotRef={elementPasteSnapshotRef}
                     artboardLandingRef={artboardLandingRef}
                     pendingBoards={creationProgress.pendingBoards}
                     coverFiles={creationProgress.coverFiles}

@@ -2622,12 +2622,14 @@ function DesignEditorSession({
       },
       [computedSelectionStyle, editSelectionProperty, editSelectionProperties, showToast],
     );
+  const pendingElementPasteTarget = (0, React.useRef)(undefined);
   useEventListener(
     "message",
     (message?: Dynamic): Dynamic => routeFrameKeyMessage({
         get active() { return active; },
         get readOnly() { return readOnly; },
         get routeForwardedKey() { return routeForwardedKey; },
+        pendingElementPasteTarget,
         get deleteSelectionAndAnnounce() { return deleteSelectionAndAnnounce; },
         get deleteSelection() { return deleteSelection; },
         get queueSelectionDeletion() { return queueSelectionDeletion; },

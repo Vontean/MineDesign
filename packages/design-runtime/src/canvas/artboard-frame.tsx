@@ -878,7 +878,7 @@ export function installCanvasArtboardFrame(): () => void {
             onPointerPresence && ((pointerEvent?: Dynamic): Dynamic => onPointerPresence(previewFile, pointerEvent))
           }
           onPointerAt={
-            onPointerAt && ((point?: Dynamic): Dynamic => onPointerAt(previewFile, point))
+            onPointerAt && ((point?: Dynamic, screenPoint?: Dynamic): Dynamic => onPointerAt(previewFile, point, screenPoint))
           }
           onTextEditEnded={onTextEditEnded && ((): Dynamic => onTextEditEnded(previewFile))}
           routeForwardedKey={routeForwardedKey}

@@ -121,6 +121,7 @@ export function addBlankArtboard(deps: { readonly savePageSelection: Dynamic; re
                 designAnalyticsEvents.artboardInserted,
               );
             deps.focusArtboard(newFile);
+            insertOptions?.onCreated?.(newFile);
             deps.setTool("select");
             deps.resetTool((previousCount?: Dynamic): Dynamic => previousCount + 1);
             insertOptions?.doneSay && deps.clearDragToast(insertOptions.doneSay);

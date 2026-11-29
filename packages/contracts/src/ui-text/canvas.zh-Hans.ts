@@ -22,7 +22,6 @@ export const zh = {
   "canvas.designCanvas.flip": "翻转",
   "canvas.designCanvas.resize": "调整大小",
   "canvas.designCanvas.paste": "粘贴",
-  "canvas.designCanvas.selectArtboardBeforePasting": "选中画板后粘贴。",
   "canvas.designCanvas.copyAsPNG": "复制为 PNG",
   "canvas.designCanvas.copyAsSVG": "复制为 SVG",
   "canvas.designCanvas.setAsThumbnail": "设为缩略图",

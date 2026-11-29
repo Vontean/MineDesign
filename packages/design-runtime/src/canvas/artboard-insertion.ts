@@ -20,6 +20,12 @@ interface ArtboardInsertionOptions {
 }
 
 function resolveHtmlInsertion(model: Dynamic, html: string, mode: string, context: Dynamic) {
+  if (mode === "artboard-point") {
+    return {
+      html: positionPastedHtml(html, context),
+      placement: { targetTid: null, position: "root-end" },
+    };
+  }
   const acceptsPosition = context != null && model.topLevelTags(html)
     .filter((tag: string) => !SelectionActionsHelmetScHelmetPattern.test(tag)).length === 1;
   const position = acceptsPosition ? context : null;

@@ -8,7 +8,7 @@ import {
 import { announce } from "../../editor/accessibility/announcer";
 import { reactChromeTheme as React } from "../../editor/chrome/theme";
 import { ClipboardFileTransferRegistry } from "../../editor/clipboard/file-transfer";
-import { getActiveClipboardSource, getAnnotationClipboard, getArtboardClipboard, startClipboardMark } from "../../editor/clipboard/state";
+import { getActiveClipboardSource, getAnnotationClipboard, getArtboardClipboard, getElementClipboard, startClipboardMark } from "../../editor/clipboard/state";
 import { flipAnnotations } from "../../editor/geometry/flip-annotations";
 import { isApplePlatform, keyboardShortcutLabel } from "../../editor/keyboard/shortcuts";
 import { canvasBoardSelection, boardSelectionCount, emptyBoardSelection, emptyCanvasSelection, selectionFromBoards } from "../../editor/selection/canvas-selection";
@@ -16,13 +16,14 @@ import { hasBlockingEditorOverlay, hasHeldUndoOverlay } from "../../editor/text/
 import type { Dynamic } from "../../runtime-types";
 import type { CanvasManifest, HistoryDirection } from "../manifest-history";
 import { canvasSelectionsEqual, hasActiveUserGesture } from "./shared";
+import type { ElementPasteTarget } from "./element-paste-target";
 import { pointerCoordinates } from "../paste-placement";
 import { selectionNavigationScope, sessionAllowsMutation } from "../working-state";
 
 type Ref<T> = { current: T };
 type Axis = "horizontal" | "vertical";
 type Nudge = { dx: number; dy: number; repeat: boolean };
-type ClipboardInfo = { seen: { artboards?: unknown; text: string; stamp: unknown; hasImage: boolean } };
+type ClipboardInfo = { seen: { artboards?: unknown; text: string; stamp: unknown; hasImage: boolean }; elementTarget?: ElementPasteTarget };
 type Navigate = { kind: "enter" | "parent" | "next" | "prev" | "all" } | ({ kind: "nudge" } & Nudge);
 type InlineHistory = { busy(): boolean; undo(): string; redo(): string };
 
@@ -51,6 +52,7 @@ interface CanvasCommandOptions {
   clipboard: {
     copyElements(mark?: Dynamic): boolean;
     pointer(): { overAnnotation?: boolean } | null;
+    elementTarget(): ElementPasteTarget;
     pasteBoards(boards: Dynamic, annotations: Dynamic, point: Dynamic): void;
     pasteAtPointer(pointer: Dynamic): void;
   };
@@ -86,7 +88,9 @@ export function useCanvasCommandRouting(options: CanvasCommandOptions) {
   current.current = options;
   return React.useCallback((
     key?: string, clipboard?: ClipboardInfo, fromPreview = false, nudge?: Nudge,
-  ) => dispatchCanvasCommand(current.current, key, clipboard, fromPreview, nudge), []);
+  ) => key === "capture-element-paste-target"
+    ? current.current.clipboard.elementTarget()
+    : dispatchCanvasCommand(current.current, key, clipboard, fromPreview, nudge), []);
 }
 
 function dispatchCanvasCommand(
@@ -216,11 +220,17 @@ function pasteSelection(options: CanvasCommandOptions, clipboard?: ClipboardInfo
     }
     return true;
   }
-  const pointer = hasActiveUserGesture() && !hasBlockingEditorOverlay() ? options.clipboard.pointer() : null;
+  if (!hasActiveUserGesture() || hasBlockingEditorOverlay()) return false;
+  const source = getActiveClipboardSource(clipboard?.seen ?? { text: "", stamp: null, hasImage: false });
+  if (source === "buffer" && getElementClipboard() != null) {
+    if (!options.editing.current) return false;
+    options.clipboard.pasteAtPointer(clipboard?.elementTarget ?? options.clipboard.elementTarget());
+    return true;
+  }
+  const pointer = options.clipboard.pointer();
   if (pointer == null) return false;
   const annotations = getAnnotationClipboard();
   if (pointer.overAnnotation && annotations.length === 0) return false;
-  const source = getActiveClipboardSource(clipboard?.seen ?? { text: "", stamp: null, hasImage: false });
   if (source === "text") return false;
   const boards = getArtboardClipboard();
   if (source === "artboards" && boards) {
