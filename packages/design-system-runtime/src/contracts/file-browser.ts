@@ -6,6 +6,7 @@ import type {
   ParsedDesignSystem,
   MarkdownBlockSource,
   MarkdownFormatState,
+  StorageCatalog,
 } from "../contracts";
 export type BrowserFileType =
   | "html"
@@ -97,6 +98,10 @@ export type BrowserCustomPreview = (
   file: BrowserFile,
   width: number,
 ) => React.ReactNode | undefined;
+export type MarkdownPreviewRenderer = (
+  markdown: string,
+  file: BrowserFile,
+) => React.ReactNode;
 export interface FilesBrowserProps extends BrowserPreviewOptions {
   tree: BrowserFolder;
   onClose(): void;
@@ -108,6 +113,7 @@ export interface FilesBrowserProps extends BrowserPreviewOptions {
   whyNot?(file: BrowserFile): string | undefined;
   openFile?(file: BrowserFile): (() => void) | undefined;
   preview?: BrowserCustomPreview;
+  renderMarkdown?: MarkdownPreviewRenderer;
   kindLine?(file: BrowserFile, label: string): string;
   tipOf?(file: BrowserFile, place: "row" | "card"): string | undefined;
   footerOf?(file: BrowserFile): React.ReactNode;
@@ -135,6 +141,7 @@ export interface BrowserRowProps {
   tip?: string;
   selected: boolean;
   expanded: boolean;
+  compact?: boolean;
   dimmed?: string;
   onSelect(): void;
   onOpen(): void;
@@ -155,9 +162,11 @@ export interface BrowserPreviewProps extends BrowserPreviewOptions {
   source?: FileBrowserSource;
   reads: FileBrowserReads;
   preview?: BrowserCustomPreview;
+  renderMarkdown?: MarkdownPreviewRenderer;
   download?: FileDownloadSpec;
   footer?: React.ReactNode;
   onOpen?(): void;
+  onClosePreview?(): void;
 }
 export interface BrowserPreviewCardProps extends BrowserPreviewOptions {
   entry: BrowserEntry;
@@ -167,7 +176,9 @@ export interface BrowserPreviewCardProps extends BrowserPreviewOptions {
   source?: FileBrowserSource;
   reads: FileBrowserReads;
   preview?: BrowserCustomPreview;
+  renderMarkdown?: MarkdownPreviewRenderer;
   onOpen?(): void;
+  onClosePreview?(): void;
 }
 export interface BrowserImagePreviewProps {
   file: BrowserFile;
@@ -176,9 +187,12 @@ export interface BrowserImagePreviewProps {
   tall?: boolean;
 }
 export interface BrowserTextPreviewProps {
+  file?: BrowserFile;
   source: FileBrowserSource;
   reads: FileBrowserReads;
   tall?: boolean;
+  renderMarkdown?: MarkdownPreviewRenderer;
+  onClosePreview?(): void;
 }
 export interface BrowserDownloadButtonProps {
   file: BrowserFile;
@@ -216,10 +230,12 @@ export interface DesignFilesBrowserProps {
   doc: DesignFilesDocument;
   snap: Pick<
     ParsedDesignSystem,
-    "files" | "otherFiles" | "docsLeftOut" | "components"
+    "files" | "otherFiles" | "docsLeftOut" | "components" | "storage" | "docs"
   >;
   sections: DesignFilesSection[];
   jump(id: string): void;
+  openDoc?(path: string): void;
+  onNavigateLink?(href: string, basePath?: string): void;
   mayEdit: boolean;
 }
 export type FileListingState =
@@ -233,6 +249,8 @@ export interface ExternalFileListing {
 export type ListingUncertainty = "listing" | "failed" | "narrowed";
 export interface DesignFilesLayerProps {
   files: FileTable;
+  storage?: StorageCatalog;
+  docs?: readonly { path: string; title: string }[];
   doc: DesignFilesDocument;
   page: FileHomeContext;
   sections: DesignFilesSection[];
@@ -243,6 +261,8 @@ export interface DesignFilesLayerProps {
   retry(): void;
   onClose(): void;
   goTo(id: string): void;
+  openDoc?(path: string): void;
+  onNavigateLink?(href: string, basePath?: string): void;
 }
 export interface UsageNoteEditorProps {
   value?: string;
@@ -317,5 +337,12 @@ export interface MarkdownEditorProps {
   label?: string;
   testId?: string;
   stripClassName?: string;
+  docPath?: string;
+  hideFirstH1?: boolean;
+  files?: FileTable;
+  storage?: StorageCatalog;
+  onNavigateLink?(href: string, basePath?: string): void;
+  headingIdPrefix?: string;
+  autoEdit?: boolean;
 }
 export type FileContentSections = Partial<Record<FileKind, string>>;

@@ -40,26 +40,45 @@ export type MarkdownShortcutBlock =
 export interface UntrustedMarkdownBlock {
   readonly type?: unknown;
   readonly text?: unknown;
+  readonly level?: unknown;
+  readonly lang?: unknown;
+  readonly fence?: unknown;
   readonly items?: unknown;
   readonly src?: unknown;
   readonly alt?: unknown;
   readonly size?: unknown;
   readonly rows?: unknown;
   readonly header?: unknown;
+  readonly align?: unknown;
 }
 export type NormalizedMarkdownBlock =
   | Core.MarkdownBlock
   | { type: "p"; text: undefined };
+export interface MarkdownHeadingItem {
+  id: string;
+  slug: string;
+  level: number;
+  text: string;
+}
 export type CommitQueueRegistration = Pick<
   Core.MarkdownCommitQueue<unknown>,
   "flush" | "pending" | "dispose"
 >;
 export interface DocumentSectionsProps {
   docs: Core.ParsedDesignSystem["docs"];
+  onOpenDoc?(path: string): void;
   edit?: { setText(path: string, markdown: string): void; done(): void };
-  headFor(
+  headFor?(
     document: Core.ParsedDesignSystem["docs"][number],
   ): Tokens.SectionHead;
+}
+export interface DocumentDetailViewProps {
+  doc: Core.ParsedDesignSystem["docs"][number];
+  head: Tokens.SectionHead;
+  files?: Core.FileTable;
+  storage?: Core.StorageCatalog;
+  edit?: { setText(path: string, markdown: string): void; done(): void };
+  onNavigateLink?(href: string, basePath?: string): void;
 }
 export interface EditorCardTarget {
   kind: string;

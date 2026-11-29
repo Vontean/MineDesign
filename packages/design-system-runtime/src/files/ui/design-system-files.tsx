@@ -23,6 +23,7 @@ import { loadJsxNamespace } from "../../dependencies";
 import { addressedProjectFileUrl } from "../../editor/addressed-files";
 import { UNCOMMENTABLE_PROPS } from "../../editor/comment-anchors";
 import { filesLeftOutOfMigration, publishableFileMimeType } from "../../editor/files-index";
+import { MarkdownEditor } from "../../editor/markdown-editor";
 import { fetchFileWithRetries, FilesBrowser, projectFileUrl } from "./file-browser";
 import { buildFileBrowserTree, isHiddenBrowserPath, projectListingFiles, reactDesignSystemFiles, reactDomDesignSystemFiles, visibleFileName } from "./file-tree";
 import { blobRelativeUrlModelFilePolicy, COMPONENT_FILENAMES, COVER_COMPONENT_NAME, DESIGN_SYSTEM_PATHS, isGeneratedSystemPath, isHeldFilePointer, isTextFilePath, storagePointerForFile } from "../../model/file-policy";
@@ -146,6 +147,8 @@ function useDesignSystemFilesBrowser({
   snap: snap,
   sections: sections,
   jump: jump,
+  openDoc: openDoc,
+  onNavigateLink: onNavigateLink,
   mayEdit: mayEdit,
 }: DesignFilesBrowserProps) {
   const uiLocale = useUiLocale();
@@ -154,6 +157,8 @@ function useDesignSystemFilesBrowser({
       otherFiles: otherFiles,
       docsLeftOut: docsLeftOut,
       components: components,
+      storage: storage,
+      docs: docs,
     } = snap,
     usesFilePort = "flagged" in doc,
     [listing, setListing] =
@@ -441,6 +446,8 @@ function useDesignSystemFilesBrowser({
   let layer = !open ? null : (
       <DesignSystemFilesLayer
         files={files}
+        storage={storage}
+        docs={docs}
         doc={doc}
         page={pageContext}
         sections={sections}
@@ -462,6 +469,17 @@ function useDesignSystemFilesBrowser({
         }}
         onClose={() => close()}
         goTo={(path: string) => leave(() => jump(path))}
+        openDoc={
+          openDoc !== undefined
+            ? (docPath: string) => leave(() => openDoc(docPath))
+            : undefined
+        }
+        onNavigateLink={
+          onNavigateLink !== undefined
+            ? (href: string, basePath?: string) =>
+                leave(() => onNavigateLink(href, basePath))
+            : undefined
+        }
       />
     ),
     searchEntries = reactDesignSystemFiles.useMemo(
@@ -513,6 +531,8 @@ function useDesignSystemFilesBrowser({
 }
 function DesignSystemFilesLayer({
   files: files,
+  storage: storage,
+  docs: docs,
   doc: doc,
   page: page,
   sections: sections,
@@ -523,6 +543,8 @@ function DesignSystemFilesLayer({
   retry: retry,
   onClose: onClose,
   goTo: goTo,
+  openDoc: openDoc,
+  onNavigateLink: onNavigateLink,
 }: DesignFilesLayerProps) {
   useUiLocale();
   let memo = reactDesignSystemFiles.useMemo(() => {
@@ -644,6 +666,17 @@ function DesignSystemFilesLayer({
             fresh={true}
             reveal={reveal}
             htmlAsText={true}
+            renderMarkdown={(markdown: string, file: BrowserFile) => (
+              <MarkdownEditor
+                markdown={markdown}
+                readOnly={true}
+                docPath={file.path}
+                files={files}
+                storage={storage}
+                testId={"files-browser-md-body"}
+                onNavigateLink={onNavigateLink}
+              />
+            )}
             emptyText={
               unsure === "listing" ? ("") : (unsure !== null ? (FILES_LISTING_EMPTY_MESSAGES[unsure]) : (uiMessage("design-system.designSystemFiles.thisDesignSystemHasNo")))
             }
@@ -664,9 +697,23 @@ function DesignSystemFilesLayer({
               );
             }}
             footerOf={(browserFile: BrowserFile) => {
-              let fileHome = callback(browserFile),
+              let matchingDoc = docs?.find(
+                  (d) => d.path === browserFile.path,
+                ),
+                fileHome = callback(browserFile),
                 footer =
-                  fileHome === undefined ? null : (
+                  matchingDoc !== undefined && openDoc !== undefined ? (
+                    <Button
+                      variant={"ghost"}
+                      size={"sm"}
+                      icon={"ArrowRight"}
+                      className={"mt-3"}
+                      data-testid={"ds-files-home"}
+                      onClick={() => openDoc(matchingDoc.path)}
+                    >
+                      {uiMessage("design-system.designSystemFiles.openInDesignSystem")}
+                    </Button>
+                  ) : fileHome === undefined ? null : (
                     <Button
                       variant={"ghost"}
                       size={"sm"}

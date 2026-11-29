@@ -35,16 +35,17 @@ function focusUsageEditorBackground(
     return;
   }
   let element = event.currentTarget.querySelector<HTMLElement>(
-    ".ds-readme-editable",
+    "textarea.ds-md-textarea, .ds-md-editable-read",
   );
   if (element === null) {
     return;
   }
   event.preventDefault();
   element.focus();
-  let value = element.ownerDocument.getSelection();
-  value?.selectAllChildren(element);
-  value?.collapseToEnd();
+  if (element instanceof HTMLTextAreaElement) {
+    const end = element.value.length;
+    element.setSelectionRange(end, end);
+  }
 }
 function UsageNoteEditor({
   value: note,
@@ -224,7 +225,7 @@ function NotesPopoverEditor({
     }
     let animationFrame = requestAnimationFrame((): void => {
       let editorElement = popupRef.current?.querySelector<HTMLElement>(
-        ".ds-readme-editable",
+        "textarea.ds-md-textarea",
       );
       if (editorElement === null || editorElement === undefined) {
         return;
@@ -232,9 +233,10 @@ function NotesPopoverEditor({
       editorElement.focus({
         preventScroll: true,
       });
-      let selection = editorElement.ownerDocument.getSelection();
-      selection?.selectAllChildren(editorElement);
-      selection?.collapseToEnd();
+      if (editorElement instanceof HTMLTextAreaElement) {
+        const end = editorElement.value.length;
+        editorElement.setSelectionRange(end, end);
+      }
     });
     return () => cancelAnimationFrame(animationFrame);
   }, []);
@@ -365,6 +367,7 @@ function NotesPopoverEditor({
             markdown={note!}
             readOnly={!canEdit}
             placeholder={placeholder}
+            autoEdit={takeCaret && canEdit}
             label={((label) + (" ")) + (title.toLowerCase())}
             {...(testid !== undefined
               ? {

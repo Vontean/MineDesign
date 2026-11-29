@@ -48,13 +48,13 @@ import { collectDownloadFiles, createStoredZip, downloadZipBaseName, extractDrop
 import { chooseClaudeDeliveryRoad, createClaudeDeliveryContextStore, deliverClaudeRequest } from "../../editor/claude-delivery";
 import { artifactPageAddress, claudeDeliveryStatusMessage, githubStarterPrompt, ownerEmptySystemPrompt, ownerHandoffFilesPrompt, viewerEmptySystemPrompt, viewerGitHubSyncPrompt, viewerHandoffFilesPrompt } from "../../editor/claude-prompts";
 import { ColorsSection, ColorsSectionHeader } from "../../editor/colors";
-import { UNCOMMENTABLE_PROPS } from "../../editor/comment-anchors";
+import { commentTargetId, UNCOMMENTABLE_PROPS } from "../../editor/comment-anchors";
 import { usePreviewStaticNotice } from "../../editor/component-preview";
 import { ComponentsSection, editorFeatureFlags } from "../../editor/components";
 import { ConfirmRemoveDialog } from "../../editor/confirm-remove";
 import { SaveConflictBanners, useConflictedSections } from "../../editor/conflict-banners";
 import { CoverPreview } from "../../editor/cover-preview";
-import { DocumentSections, firstMarkdownTitle, replaceMarkdownTitle } from "../../editor/document-sections";
+import { DocumentDetailView, DocumentSections, firstMarkdownTitle, replaceMarkdownTitle } from "../../editor/document-sections";
 import { get_DOWNLOADS_UNAVAILABLE_MESSAGE } from "../../editor/download-permission";
 import { performDesignSystemEdit } from "../../editor/edit-dispatch";
 import { showEditorNotification, showEditorPromiseNotification } from "../../editor/editable-name";
@@ -64,6 +64,7 @@ import { googleFontStylesheetUrls, syncGoogleFontStylesheets } from "./google-fo
 import { useInlineFontFaces } from "../../editor/font-faces";
 import { flushMarkdownCommitQueues } from "../../editor/markdown-commit";
 import { MarkdownEditor } from "../../editor/markdown-editor";
+import { extractMarkdownHeadings, resolveRelativeDocPath, slugifyMarkdownHeading } from "../../editor/markdown-parser";
 import { ClaudeRequestButton, get_MIGRATION_EMPTY_PAGE_TITLE, MigrationCleanupBanner, migrationOpenedAnalyticsEvents, reportMigrationAnalytics, reportMigrationCleanupPressed, reportMigrationCleanupResult, useMigrationCleanupEnabled } from "../../editor/migration-banners";
 import { NewAssetGroupDialog } from "../../editor/new-asset-group";
 import { IndexRecoveryBanner, MigrationLeftOutBanner, PipelineChangeBanner, PipelineChangeSummary } from "../../editor/pipeline-banners";
@@ -551,6 +552,191 @@ function DesignSystemApp(): React.ReactElement {
       : "readme",
     currentSectionRef = reactArtifactRoot.useRef(currentSection);
   currentSectionRef.current = currentSection;
+  type ActiveDesignSystemView =
+    | { kind: "main" }
+    | {
+        kind: "doc";
+        path: string;
+        returnSection: string;
+        returnScrollTop: number;
+      };
+  let [activeView, setActiveView] = (
+      reactArtifactRoot as typeof React
+    ).useState<ActiveDesignSystemView>({ kind: "main" }),
+    activeViewRef = reactArtifactRoot.useRef(activeView);
+  activeViewRef.current = activeView;
+  let [activeHeadingId, setActiveHeadingId] = (
+      reactArtifactRoot as typeof React
+    ).useState<string | null>(null),
+    pinnedHeadingIdRef = reactArtifactRoot.useRef<string | null>(null),
+    scrollSpyIgnoreUntilRef = reactArtifactRoot.useRef<number>(0),
+    pendingDocHashRef = reactArtifactRoot.useRef<string | null>(null),
+    pendingMainJumpRef = reactArtifactRoot.useRef<
+      | { type: "scrollTop"; top: number; section: string }
+      | { type: "section"; section: string; hash?: string }
+      | { type: "reveal"; entry: SearchEntry }
+      | null
+    >(null),
+    activeDoc = reactArtifactRoot.useMemo(
+      () =>
+        activeView.kind === "doc"
+          ? (view.docs.find((docItem) => docItem.path === activeView.path) ?? null)
+          : null,
+      [activeView, view.docs],
+    ),
+    activeDocHeadings = reactArtifactRoot.useMemo(
+      () =>
+        activeDoc !== null
+          ? extractMarkdownHeadings(activeDoc.markdown, "ds-doc-h")
+          : [],
+      [activeDoc],
+    );
+  reactArtifactRoot.useEffect(() => {
+    if (activeView.kind === "doc" && activeDoc === null) {
+      setActiveView({ kind: "main" });
+      setActiveHeadingId(null);
+    }
+  }, [activeView.kind, activeDoc]);
+  let openDoc = (path: string, hash?: string): void => {
+      pendingDocHashRef.current = hash ?? null;
+      setActiveView((previous: ActiveDesignSystemView) => {
+        if (previous.kind === "doc") {
+          return { ...previous, path };
+        }
+        return {
+          kind: "doc",
+          path,
+          returnSection: currentSectionRef.current,
+          returnScrollTop: scrollerRef.current?.scrollTop ?? 0,
+        };
+      });
+    },
+    backFromDoc = (): void => {
+      const current = activeViewRef.current;
+      if (current.kind !== "doc") {
+        return;
+      }
+      pendingMainJumpRef.current = {
+        type: "scrollTop",
+        top: current.returnScrollTop,
+        section: current.returnSection,
+      };
+      setActiveView({ kind: "main" });
+      setActiveHeadingId(null);
+    },
+    focusDocHeadingElement = (target: HTMLElement): void => {
+      if (target.id !== "") {
+        pinnedHeadingIdRef.current = target.id;
+        scrollSpyIgnoreUntilRef.current = Date.now() + 800;
+        setActiveHeadingId(target.id);
+      }
+      target.scrollIntoView({ behavior: "smooth", block: "start" });
+    },
+    scrollHeadingInScroller = (hashOrId: string): boolean => {
+      const root = scrollerRef.current;
+      if (root === null) {
+        return false;
+      }
+      const clean = hashOrId.startsWith("#") ? hashOrId.slice(1) : hashOrId;
+      let decoded = clean;
+      try {
+        decoded = decodeURIComponent(clean);
+      } catch {}
+      const targetSlug = slugifyMarkdownHeading(decoded);
+      const target = Array.from<HTMLElement>(
+        root.querySelectorAll<HTMLElement>("h1, h2, h3, h4, h5, h6"),
+      ).find(
+        (el: HTMLElement) =>
+          el.id === decoded ||
+          el.getAttribute("data-md-slug") === decoded ||
+          el.getAttribute("data-md-slug") === targetSlug,
+      );
+      if (target === undefined) {
+        return false;
+      }
+      focusDocHeadingElement(target);
+      return true;
+    };
+  let activeDocPathKey = activeView.kind === "doc" ? activeView.path : "";
+  reactArtifactRoot.useLayoutEffect(() => {
+    if (activeView.kind !== "doc" || activeDoc === null) {
+      return;
+    }
+    pinnedHeadingIdRef.current = null;
+    scrollSpyIgnoreUntilRef.current = 0;
+    const scroller = scrollerRef.current;
+    const hash = pendingDocHashRef.current;
+    pendingDocHashRef.current = null;
+    if (hash && scroller !== null && scrollHeadingInScroller(hash)) {
+      return;
+    }
+    if (scroller !== null) {
+      scroller.scrollTop = 0;
+    }
+    setActiveHeadingId(activeDocHeadings[0]?.id ?? null);
+  }, [activeView.kind, activeDocPathKey]);
+  reactArtifactRoot.useEffect(() => {
+    const scroller = scrollerRef.current;
+    if (
+      scroller === null ||
+      activeView.kind !== "doc" ||
+      activeDoc === null ||
+      activeDocHeadings.length === 0
+    ) {
+      return;
+    }
+    const releasePin = (): void => {
+      pinnedHeadingIdRef.current = null;
+      scrollSpyIgnoreUntilRef.current = 0;
+    };
+    const updateActiveHeading = (): void => {
+      if (Date.now() < scrollSpyIgnoreUntilRef.current) {
+        return;
+      }
+      if (
+        pinnedHeadingIdRef.current !== null &&
+        activeDocHeadings.some((h) => h.id === pinnedHeadingIdRef.current)
+      ) {
+        setActiveHeadingId(pinnedHeadingIdRef.current);
+        return;
+      }
+      const rect = scroller.getBoundingClientRect();
+      const topOffset = rect.top + 96;
+      const atBottom =
+        scroller.scrollTop > 0 &&
+        scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 4;
+      if (atBottom) {
+        setActiveHeadingId(
+          activeDocHeadings[activeDocHeadings.length - 1]?.id ?? null,
+        );
+        return;
+      }
+      let currentId: string | null = activeDocHeadings[0]?.id ?? null;
+      for (const h of activeDocHeadings) {
+        const el = scroller.querySelector<HTMLElement>(
+          '[id="' + h.id.replace(/"/g, '\\"') + '"]',
+        );
+        if (el !== null && el.getBoundingClientRect().top <= topOffset) {
+          currentId = h.id;
+        }
+      }
+      setActiveHeadingId(currentId);
+    };
+    updateActiveHeading();
+    scroller.addEventListener("wheel", releasePin, { passive: true });
+    scroller.addEventListener("touchstart", releasePin, { passive: true });
+    scroller.addEventListener("pointerdown", releasePin, { passive: true });
+    scroller.addEventListener("scroll", updateActiveHeading, { passive: true });
+    return () => {
+      scroller.removeEventListener("wheel", releasePin);
+      scroller.removeEventListener("touchstart", releasePin);
+      scroller.removeEventListener("pointerdown", releasePin);
+      scroller.removeEventListener("scroll", updateActiveHeading);
+    };
+  }, [activeView.kind, activeDoc, activeDocHeadings]);
+  let handleNavigateMarkdownLinkRef = reactArtifactRoot.useRef<
+    (href: string, basePath?: string) => void
+  >(() => {});
   let markSectionRef = reactArtifactRoot.useRef(sectionScroller.mark);
   markSectionRef.current = sectionScroller.mark;
   let revealController = reactArtifactRoot.useMemo(
@@ -1384,6 +1570,100 @@ function DesignSystemApp(): React.ReactElement {
         "data-testid": "ds-card-" + value,
       };
     },
+    docEditActions =
+      editable === undefined
+        ? undefined
+        : {
+            setText: (path: string, text: string): void =>
+              void editable.set("doc:" + path, (documentContent) =>
+                setAdditionalDocument(documentContent, path, text),
+              ),
+            done: () => editable.seal(),
+          },
+    docHeadFor = (document: ApplicationView["docs"][number]) => ({
+      title: document.title,
+      defaultTitle: document.title,
+      get placeholder() {
+        return uiMessage("design-system.designSystemApp.eGVoiceAndTone");
+      },
+      "data-testid": "ds-card-guidance-" + document.path,
+      onRename:
+        editable === undefined
+          ? undefined
+          : (text: string) => {
+              let value = text.replace(/\s+/g, " ").trim();
+              if (value === "" || value === document.title) {
+                return;
+              }
+              if (firstMarkdownTitle(document.markdown) !== null) {
+                editable.exec("rename " + document.path, (line) =>
+                  setAdditionalDocument(
+                    line,
+                    document.path,
+                    replaceMarkdownTitle(document.markdown, value),
+                  ),
+                );
+                return;
+              }
+              let sanitizedName =
+                  /\.[^.]+$/.exec(pathBasename(document.path))?.[0] ?? ".md",
+                uploadedName = sanitizeUploadFileName(value).replace(
+                  /\.(md|mdx)$/i,
+                  "",
+                );
+              if (uploadedName === "") {
+                return;
+              }
+              let targetPath =
+                (pathDirname(document.path) === ""
+                  ? ""
+                  : pathDirname(document.path) + "/") +
+                uploadedName +
+                sanitizedName;
+              if (targetPath === document.path) {
+                return;
+              }
+              if (Object.hasOwn(snapshot.files, targetPath)) {
+                showEditorNotification("There is already a " + targetPath);
+                return;
+              }
+              if (
+                !editable.exec("rename " + document.path, (line) =>
+                  renameDesignSystemFile(line, document.path, targetPath),
+                )
+              ) {
+                showEditorNotification(
+                  "Can’t rename it to " +
+                    targetPath +
+                    " — that name isn’t one a file here can take",
+                );
+                return;
+              }
+              setActiveView((previous: ActiveDesignSystemView) =>
+                previous.kind === "doc" && previous.path === document.path
+                  ? { ...previous, path: targetPath }
+                  : previous,
+              );
+              return humanizeDocumentFilename(targetPath);
+            },
+      onRemove:
+        editable === undefined
+          ? undefined
+          : () => {
+              if (
+                editable.exec("remove " + document.path, (line) =>
+                  deleteDesignSystemFiles(line, [document.path]),
+                )
+              ) {
+                setActiveView((previous: ActiveDesignSystemView) =>
+                  previous.kind === "doc" && previous.path === document.path
+                    ? { kind: "main" }
+                    : previous,
+                );
+                announceUndoableChange("Deleted " + document.title);
+              }
+            },
+    }),
     renderReadme = (): React.ReactElement => {
       let value =
           starter.hint &&
@@ -1406,6 +1686,12 @@ function DesignSystemApp(): React.ReactElement {
         const _Element = MarkdownEditor;
         const _elementProps = {
           markdown: markdown,
+          docPath: DESIGN_SYSTEM_PATHS.readme,
+          headingIdPrefix: "ds-overview-h",
+          files: snapshot.files,
+          storage: snapshot.storage,
+          onNavigateLink: (href: string, basePath?: string) =>
+            handleNavigateMarkdownLinkRef.current(href, basePath),
           readOnly: readOnly || editable === undefined,
           // MineDesign: user-facing copy calls the agent "the agent", not Claude.
           get placeholder() { return uiMessage("design-system.designSystemApp.writeTheBrandBookHereOrAskTheAgentTo"); },
@@ -1557,121 +1843,9 @@ function DesignSystemApp(): React.ReactElement {
                   />
                 ) : null, <DocumentSections
                   docs={view.docs}
-                  edit={
-                    editable === undefined
-                      ? undefined
-                      : {
-                          setText: (path: string, text: string): void =>
-                            void editable.set("doc:" + path, (documentContent) =>
-                              setAdditionalDocument(
-                                documentContent,
-                                path,
-                                text,
-                              ),
-                            ),
-                          done: () => editable.seal(),
-                        }
-                  }
-                  headFor={(document: ApplicationView["docs"][number]) => ({
-                    title: document.title,
-                    defaultTitle: document.title,
-                    get placeholder() { return uiMessage("design-system.designSystemApp.eGVoiceAndTone"); },
-                    "data-testid": "ds-card-guidance-" + document.path,
-                    onRename:
-                      editable === undefined
-                        ? undefined
-                        : (text: string) => {
-                            let value = text.replace(/\s+/g, " ").trim();
-                            if (value === "" || value === document.title) {
-                              return;
-                            }
-                            if (
-                              firstMarkdownTitle(
-                                document.markdown,
-                              ) !== null
-                            ) {
-                              editable.exec(
-                                "rename " + document.path,
-                                (line) =>
-                                  setAdditionalDocument(
-                                    line,
-                                    document.path,
-                                    replaceMarkdownTitle(
-                                      document.markdown,
-                                      value,
-                                    ),
-                                  ),
-                              );
-                              return;
-                            }
-                            let sanitizedName =
-                                /\.[^.]+$/.exec(
-                                  pathBasename(document.path),
-                                )?.[0] ?? ".md",
-                              uploadedName = sanitizeUploadFileName(
-                                value,
-                              ).replace(/\.(md|mdx)$/i, "");
-                            if (uploadedName === "") {
-                              return;
-                            }
-                            let targetPath =
-                              (pathDirname(document.path) === ""
-                                ? ""
-                                : pathDirname(document.path) +
-                                  "/") +
-                              uploadedName +
-                              sanitizedName;
-                            if (targetPath === document.path) {
-                              return;
-                            }
-                            if (Object.hasOwn(snapshot.files, targetPath)) {
-                              showEditorNotification(
-                                "There is already a " + targetPath,
-                              );
-                              return;
-                            }
-                            if (
-                              !editable.exec(
-                                "rename " + document.path,
-                                (line) =>
-                                  renameDesignSystemFile(
-                                    line,
-                                    document.path,
-                                    targetPath,
-                                  ),
-                              )
-                            ) {
-                              showEditorNotification(
-                                "Can’t rename it to " +
-                                  targetPath +
-                                  " — that name isn’t one a file here can take",
-                              );
-                              return;
-                            }
-                            return humanizeDocumentFilename(
-                              targetPath,
-                            );
-                          },
-                    onRemove:
-                      editable === undefined
-                        ? undefined
-                        : () => {
-                            if (
-                              editable.exec(
-                                "remove " + document.path,
-                                (line) =>
-                                  deleteDesignSystemFiles(
-                                    line,
-                                    [document.path],
-                                  ),
-                              )
-                            ) {
-                              announceUndoableChange(
-                                "Deleted " + document.title,
-                              );
-                            }
-                          },
-                  })}
+                  onOpenDoc={(path: string) => openDoc(path)}
+                  edit={docEditActions}
+                  headFor={docHeadFor}
                 />]}
             </jsxDesignSystemApp.Fragment>
           );
@@ -1940,7 +2114,13 @@ function DesignSystemApp(): React.ReactElement {
       if (!isDesignSystemSection(sectionId)) {
         return;
       }
-      jumpToSection(sectionId);
+      if (activeViewRef.current.kind !== "main") {
+        pendingMainJumpRef.current = { type: "section", section: sectionId };
+        setActiveView({ kind: "main" });
+        setActiveHeadingId(null);
+      } else {
+        jumpToSection(sectionId);
+      }
       let value = sections.find((section) => section.id === sectionId)?.label;
       if (
         value !== undefined &&
@@ -1950,7 +2130,94 @@ function DesignSystemApp(): React.ReactElement {
         focusRegions.hint(value);
       }
     },
-    searchIndex: SearchEntry[] = reactArtifactRoot.useMemo(
+    handleNavigateMarkdownLink = (href: string, basePath?: string) => {
+      const hashIdx = href.indexOf("#");
+      const rawPathPart = hashIdx >= 0 ? href.slice(0, hashIdx) : href;
+      const rawHash = hashIdx >= 0 ? href.slice(hashIdx + 1) : "";
+      const hashPart = (() => {
+        try {
+          return decodeURIComponent(rawHash);
+        } catch {
+          return rawHash;
+        }
+      })();
+      if (rawPathPart === "" && hashPart !== "") {
+        scrollHeadingInScroller(hashPart);
+        return;
+      }
+      const resolved = resolveRelativeDocPath(basePath, rawPathPart);
+      if (resolved === null) {
+        return;
+      }
+      const currentSnapshot = system.getSnapshot();
+      const currentView = viewRef.current;
+      if (
+        resolved === DESIGN_SYSTEM_PATHS.readme ||
+        resolved.toLowerCase() === "readme.md"
+      ) {
+        if (activeViewRef.current.kind !== "main") {
+          pendingMainJumpRef.current = {
+            type: "section",
+            section: "readme",
+            hash: hashPart || undefined,
+          };
+          setActiveView({ kind: "main" });
+          setActiveHeadingId(null);
+        } else {
+          jumpToSection("readme");
+          if (hashPart !== "") {
+            requestAnimationFrame(() => scrollHeadingInScroller(hashPart));
+          }
+        }
+        return;
+      }
+      const matchedDoc = currentView.docs.find(
+        (d) =>
+          d.path === resolved ||
+          d.path === resolved + ".md" ||
+          d.path === "docs/" + resolved,
+      );
+      if (matchedDoc !== undefined) {
+        openDoc(matchedDoc.path, hashPart || undefined);
+        return;
+      }
+      if (resolved.startsWith(DESIGN_SYSTEM_PATHS.componentsDir)) {
+        const compFolder = resolved
+          .slice(DESIGN_SYSTEM_PATHS.componentsDir.length)
+          .split("/")[0];
+        const matchedComp = currentView.components.find(
+          (c) =>
+            c.name === compFolder ||
+            c.name.toLowerCase() === compFolder?.toLowerCase(),
+        );
+        if (matchedComp !== undefined) {
+          const entry: SearchEntry = {
+            section: "components",
+            label: matchedComp.name,
+            words: [],
+            target: commentTargetId("comp", matchedComp.name),
+          };
+          if (activeViewRef.current.kind !== "main") {
+            pendingMainJumpRef.current = { type: "reveal", entry };
+            setActiveView({ kind: "main" });
+            setActiveHeadingId(null);
+          } else {
+            sectionScroller.mark("components");
+            textReveal.reveal({
+              section: "components",
+              target: entry.target!,
+              label: entry.label,
+            });
+          }
+          return;
+        }
+      }
+      if (Object.hasOwn(currentSnapshot.files, resolved)) {
+        filesBrowser.show(resolved);
+      }
+    };
+  handleNavigateMarkdownLinkRef.current = handleNavigateMarkdownLink;
+  let searchIndex: SearchEntry[] = reactArtifactRoot.useMemo(
       () =>
         buildSectionSearchIndex(
           view,
@@ -1964,6 +2231,9 @@ function DesignSystemApp(): React.ReactElement {
       snap: snapshot,
       sections: sections,
       jump: navigateAndHint,
+      openDoc: (path: string) => openDoc(path),
+      onNavigateLink: (href: string, basePath?: string) =>
+        handleNavigateMarkdownLinkRef.current(href, basePath),
       mayEdit: !readOnly,
     }),
     navigateOrOpenFiles = (sectionId: string) =>
@@ -1986,9 +2256,28 @@ function DesignSystemApp(): React.ReactElement {
             }
             filesBrowser.close(false);
             if (
+              event.section === "readme" &&
+              event.target !== undefined &&
+              event.target.startsWith("doc-")
+            ) {
+              const matchedDoc = viewRef.current.docs.find(
+                (d) => commentTargetId("doc", d.path) === event.target,
+              );
+              if (matchedDoc !== undefined) {
+                openDoc(matchedDoc.path);
+                return;
+              }
+            }
+            if (
               event.target === undefined ||
               !isDesignSystemSection(event.section)
             ) {
+              return;
+            }
+            if (activeViewRef.current.kind !== "main") {
+              pendingMainJumpRef.current = { type: "reveal", entry: event };
+              setActiveView({ kind: "main" });
+              setActiveHeadingId(null);
               return;
             }
             sectionScroller.mark(event.section);
@@ -2222,7 +2511,54 @@ function DesignSystemApp(): React.ReactElement {
             return true;
           }}
         />
-      ) : null;
+      ) : null,
+    docSidebarMode =
+      activeView.kind === "doc" && activeDoc !== null && !filesBrowser.open
+        ? {
+            doc: { path: activeDoc.path, title: activeDoc.title },
+            docs: view.docs.map((d) => ({ path: d.path, title: d.title })),
+            headings: activeDocHeadings,
+            activeHeadingId,
+            onBack: backFromDoc,
+            onJumpHeading: (id: string) => {
+              const target = scrollerRef.current?.querySelector<HTMLElement>(
+                '[id="' + id.replace(/"/g, '\\"') + '"]',
+              );
+              if (target != null) {
+                focusDocHeadingElement(target);
+              }
+            },
+            onSwitchDoc: (path: string) => openDoc(path),
+          }
+        : undefined;
+  reactArtifactRoot.useLayoutEffect(() => {
+    if (activeView.kind !== "main" || pendingMainJumpRef.current === null) {
+      return;
+    }
+    const pending = pendingMainJumpRef.current;
+    pendingMainJumpRef.current = null;
+    const scroller = scrollerRef.current;
+    if (pending.type === "scrollTop") {
+      if (scroller !== null) {
+        scroller.scrollTop = pending.top;
+      }
+      sectionScroller.mark(pending.section);
+    } else if (pending.type === "section") {
+      jumpToSectionRef.current(pending.section);
+      if (pending.hash) {
+        requestAnimationFrame(() => scrollHeadingInScroller(pending.hash!));
+      }
+    } else if (pending.type === "reveal") {
+      sectionScroller.mark(pending.entry.section);
+      assetManager.tiles.focus(null);
+      setAssetSearchReveal(pending.entry.asset ?? null);
+      textReveal.reveal({
+        section: pending.entry.section,
+        target: pending.entry.target!,
+        label: pending.entry.label,
+      });
+    }
+  }, [activeView.kind]);
   return (
     <ArtifactShell
       doc={applicationDocument}
@@ -2245,6 +2581,7 @@ function DesignSystemApp(): React.ReactElement {
             marks={flaggedSections}
             search={navigationSearch}
             pending={pendingSections}
+            docMode={docSidebarMode}
           />
         ) : (
           <jsxDesignSystemApp.Fragment />
@@ -2285,6 +2622,7 @@ function DesignSystemApp(): React.ReactElement {
                       status={showSaveControls ? saveControls : undefined}
                       marks={flaggedSections}
                       search={navigationSearch}
+                      docMode={docSidebarMode}
                     />
                   ) : null, liveBootNotice !== undefined ? (
                     <div {...UNCOMMENTABLE_PROPS}>
@@ -2324,6 +2662,22 @@ function DesignSystemApp(): React.ReactElement {
                     />
                   ) : null, emptySystem && editable === undefined ? (
                     <EmptyDesignSystem />
+                  ) : activeView.kind === "doc" && activeDoc !== null ? (
+                    <div
+                      className={"ds-section flex flex-col gap-lg focus:outline-none"}
+                      data-testid={"ds-doc-detail-section"}
+                    >
+                      <DocumentDetailView
+                        doc={activeDoc}
+                        head={docHeadFor(activeDoc)}
+                        files={snapshot.files}
+                        storage={snapshot.storage}
+                        edit={docEditActions}
+                        onNavigateLink={(href: string, basePath?: string) =>
+                          handleNavigateMarkdownLinkRef.current(href, basePath)
+                        }
+                      />
+                    </div>
                   ) : (
                     sections.map((section, sectionIndex) =>
                       (() => {

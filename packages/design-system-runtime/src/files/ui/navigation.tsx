@@ -4,6 +4,7 @@ import { uiMessage } from '@minedesign/contracts/ui-messages';
 import type * as React from "react";
 import type * as JsxRuntime from "react/jsx-runtime";
 import type {
+  DocSidebarMode,
   NavigationRuntime,
   NavigationProps,
   FloatingNavigationProps,
@@ -25,6 +26,7 @@ import { OPEN_OVERLAY_SELECTOR } from "../../platform/frame-chrome";
 import { TOOLBAR_WIDE_BREAKPOINT } from "../../ui/artifact-toolbar";
 import { TooltipProvider } from "../../ui/avatars";
 import { Button, Button as Button_r } from "../../ui/buttons";
+import { Icon } from "../../ui/interactions";
 import { TooltipWrapper } from "../../ui/color/gradient-stops";
 import { CdsRoot } from "../../ui/overlays";
 import { isApplePlatform } from "../../ui/platform-shortcuts";
@@ -438,6 +440,109 @@ function SectionSearchStatus({
     </p>
   );
 }
+function DrilldownDocNavigation({
+  docMode,
+  onAfterSelect,
+}: {
+  docMode: DocSidebarMode;
+  onAfterSelect?: () => void;
+}) {
+  useUiLocale();
+  return (
+    <jsxSectionNavigation.Fragment>
+      <CdsRoot density={"compact"} className={"contents"}>
+        <button
+          type={"button"}
+          className={
+            "ds-drilldown-back-btn mb-sm flex h-control w-full cursor-pointer items-center gap-xs rounded bg-fill-field px-md font-sans text-body font-normal text-primary shadow-field-ring transition duration-fast outline-none focus-visible:shadow-focus"
+          }
+          data-testid={"ds-drilldown-back"}
+          onClick={() => {
+            onAfterSelect?.();
+            docMode.onBack();
+          }}
+        >
+          <Icon name={"ArrowLeft"} size={"xs"} className={"shrink-0 text-muted"} />
+          <span className={"min-w-0 truncate"}>
+            {uiMessage("design-system.documentSections.backToDesignSystem")}
+          </span>
+        </button>
+      </CdsRoot>
+      <div
+        className={"ds-doc-nav-current px-2 py-1"}
+        data-testid={"ds-doc-nav-current"}
+      >
+        <div className={"truncate text-body font-semibold text-primary"}>
+          {docMode.doc.title}
+        </div>
+        <div className={"truncate font-mono text-caption text-muted"}>
+          {docMode.doc.path}
+        </div>
+      </div>
+      <div className={NAV_SECTION_LIST_CLASS + " mt-1"}>
+        {docMode.headings.length > 0 ? (
+          <jsxSectionNavigation.Fragment>
+            <div className={"ds-nav-subhead px-2 pb-1 pt-1 text-[11px] font-medium text-muted"}>
+              {uiMessage("design-system.documentSections.onThisPage")}
+            </div>
+            {docMode.headings.map((heading) => (
+              <Button
+                key={heading.id}
+                variant={"ghost"}
+                size={"sm"}
+                aria-current={
+                  heading.id === docMode.activeHeadingId ? "location" : undefined
+                }
+                className={
+                  "ds-navrow ds-doc-toc-item w-full justify-start" +
+                  (heading.level >= 3 ? " ds-doc-toc-sub" : "")
+                }
+                data-level={heading.level}
+                data-testid={"ds-doc-toc-" + heading.slug}
+                onClick={() => {
+                  onAfterSelect?.();
+                  docMode.onJumpHeading(heading.id);
+                }}
+              >
+                <span className={"truncate"}>{heading.text}</span>
+              </Button>
+            ))}
+          </jsxSectionNavigation.Fragment>
+        ) : null}
+        {docMode.docs.length > 0 ? (
+          <jsxSectionNavigation.Fragment>
+            <div
+              aria-hidden={"true"}
+              className={"my-1.5 shrink-0 border-t border-border-line"}
+            />
+            <div className={"ds-nav-subhead px-2 pb-1 pt-0.5 text-[11px] font-medium text-muted"}>
+              {uiMessage("design-system.documentSections.allDocuments")}
+            </div>
+            {docMode.docs.map((item) => (
+              <Button
+                key={item.path}
+                variant={"ghost"}
+                size={"sm"}
+                icon={"BookText"}
+                aria-current={
+                  item.path === docMode.doc.path ? "location" : undefined
+                }
+                className={"ds-navrow ds-doc-switch-item w-full justify-start"}
+                data-testid={"ds-doc-switch-" + item.path}
+                onClick={() => {
+                  onAfterSelect?.();
+                  docMode.onSwitchDoc(item.path);
+                }}
+              >
+                <span className={"truncate"}>{item.title}</span>
+              </Button>
+            ))}
+          </jsxSectionNavigation.Fragment>
+        ) : null}
+      </div>
+    </jsxSectionNavigation.Fragment>
+  );
+}
 function SidebarSectionNavigation({
   sections: sections,
   tail: tail,
@@ -449,10 +554,11 @@ function SidebarSectionNavigation({
   marks: marks,
   search: search,
   pending: pending,
+  docMode: docMode,
 }: NavigationProps) {
   useUiLocale();
   let value = useSectionNavigationSearch(
-    search,
+    docMode !== undefined ? undefined : search,
     (inputElement) =>
       !hasOpenOverlay() && focusAndSelectSearchInput(inputElement),
   );
@@ -463,44 +569,58 @@ function SidebarSectionNavigation({
       }
       aria-label={uiMessage("design-system.navigation.sections")}
       data-testid={"ds-section-nav"}
-      data-search-scope={search !== undefined ? "" : undefined}
+      data-search-scope={docMode === undefined && search !== undefined ? "" : undefined}
       onKeyDown={search !== undefined ? handleNavigationRowKey : undefined}
       ref={navRef}
       {...UNCOMMENTABLE_PROPS}
       {...dropProps}
     >
-      {[search !== undefined ? (
-          <SectionSearchField {...value} escapeToRow={true} />
-        ) : null, <div className={NAV_SECTION_LIST_CLASS}>
-          {[<SectionNavigationRows
-              sections={sections}
-              tail={tail}
-              current={current}
-              onJump={onJump}
-              marks={marks}
-              pending={pending}
-              hits={
-                value.result !== null && search !== undefined
-                  ? {
-                      result: value.result,
-                      onPick: search.onPick,
-                    }
-                  : undefined
-              }
-            />, search !== undefined ? (
-              <SectionSearchStatus
-                query={value.query}
-                result={value.result}
-              />
-            ) : null]}
-        </div>, footer !== undefined ? (
-          <div
-            className={"ds-nav-foot flex items-center gap-xs pt-sm"}
-            data-testid={"ds-nav-foot"}
-          >
-            {footer}
-          </div>
-        ) : null]}
+      {docMode !== undefined ? (
+        [
+          <DrilldownDocNavigation docMode={docMode} />,
+          footer !== undefined ? (
+            <div
+              className={"ds-nav-foot flex items-center gap-xs pt-sm"}
+              data-testid={"ds-nav-foot"}
+            >
+              {footer}
+            </div>
+          ) : null,
+        ]
+      ) : (
+        [search !== undefined ? (
+            <SectionSearchField {...value} escapeToRow={true} />
+          ) : null, <div className={NAV_SECTION_LIST_CLASS}>
+            {[<SectionNavigationRows
+                sections={sections}
+                tail={tail}
+                current={current}
+                onJump={onJump}
+                marks={marks}
+                pending={pending}
+                hits={
+                  value.result !== null && search !== undefined
+                    ? {
+                        result: value.result,
+                        onPick: search.onPick,
+                      }
+                    : undefined
+                }
+              />, search !== undefined ? (
+                <SectionSearchStatus
+                  query={value.query}
+                  result={value.result}
+                />
+              ) : null]}
+          </div>, footer !== undefined ? (
+            <div
+              className={"ds-nav-foot flex items-center gap-xs pt-sm"}
+              data-testid={"ds-nav-foot"}
+            >
+              {footer}
+            </div>
+          ) : null]
+      )}
     </nav>
   );
 }
@@ -575,6 +695,7 @@ function FloatingSectionNavigation({
   marks: marks,
   search: search,
   pending: pending,
+  docMode: docMode,
 }: FloatingNavigationProps) {
   useUiLocale();
   let [value, setOpen] = reactSectionNavigation.useState(false),
@@ -582,24 +703,27 @@ function FloatingSectionNavigation({
     [isFocusOpen, setFocusOpen] = reactSectionNavigation.useState(false),
     ref = reactSectionNavigation.useRef(false),
     navigationRef = reactSectionNavigation.useRef<HTMLDivElement | null>(null),
-    searchController = useSectionNavigationSearch(search, (element) => {
-      if (value) {
-        return (
-          !hasOtherOpenOverlay(element) && focusAndSelectSearchInput(element)
-        );
-      }
-      if (
-        hasOpenOverlay() ||
-        navigationRef.current === null ||
-        navigationRef.current.closest("[inert]") !== null
-      ) {
-        return false;
-      }
-      navigationRef.current.querySelector<HTMLElement>(".ds-nav-fab-btn")?.focus();
-      ref.current = true;
-      setOpen(true);
-      return true;
-    }),
+    searchController = useSectionNavigationSearch(
+      docMode !== undefined ? undefined : search,
+      (element) => {
+        if (value) {
+          return (
+            !hasOtherOpenOverlay(element) && focusAndSelectSearchInput(element)
+          );
+        }
+        if (
+          hasOpenOverlay() ||
+          navigationRef.current === null ||
+          navigationRef.current.closest("[inert]") !== null
+        ) {
+          return false;
+        }
+        navigationRef.current.querySelector<HTMLElement>(".ds-nav-fab-btn")?.focus();
+        ref.current = true;
+        setOpen(true);
+        return true;
+      },
+    ),
     callback = () => {
       setOpen(false);
       searchController.setQuery("");
@@ -630,7 +754,7 @@ function FloatingSectionNavigation({
     currentSection = currentIndex >= 0 ? sections[currentIndex] : undefined,
     wideLayout =
       useNavigationPillActivity(port, value || isSearchOpen || isFocusOpen) &&
-      currentSection !== undefined;
+      (docMode !== undefined || currentSection !== undefined);
   return (
     <div
       ref={(element: HTMLDivElement | null) => {
@@ -654,10 +778,16 @@ function FloatingSectionNavigation({
             trigger={
               <Button
                 variant={"secondary"}
-                icon={wideLayout ? sectionIconName(current) : "Menu"}
+                icon={
+                  wideLayout
+                    ? docMode !== undefined
+                      ? "BookText"
+                      : sectionIconName(current)
+                    : "Menu"
+                }
                 aria-label={uiMessage("design-system.navigation.sections")}
                 aria-describedby={
-                  currentSection === undefined
+                  docMode === undefined && currentSection === undefined
                     ? undefined
                     : navigationId + "-n " + navigationId + "-c"
                 }
@@ -685,13 +815,22 @@ function FloatingSectionNavigation({
                         id={navigationId + "-n"}
                         data-testid={"ds-section-pill-name"}
                       >
-                        {currentSection?.label ?? ("")}
+                        {docMode !== undefined
+                          ? docMode.doc.title
+                          : (currentSection?.label ?? "")}
                       </span>, <span
                         className={"text-caption tabular-nums text-muted"}
                         id={navigationId + "-c"}
                         data-testid={"ds-section-pill-at"}
                       >
-                        {currentSection === undefined ? ("") : uiMessage("design-system.navigation.position", {current: currentIndex + 1, total: sections.length})}
+                        {docMode !== undefined
+                          ? ""
+                          : currentSection === undefined
+                            ? ""
+                            : uiMessage("design-system.navigation.position", {
+                                current: currentIndex + 1,
+                                total: sections.length,
+                              })}
                       </span>]}
                   </span>
                 </span>
@@ -714,34 +853,41 @@ function FloatingSectionNavigation({
                 }
                 {...UNCOMMENTABLE_PROPS}
               >
-                {[search !== undefined ? (
-                    <SectionSearchField {...searchController} />
-                  ) : null, <div className={NAV_SECTION_LIST_CLASS}>
-                    {[<SectionNavigationRows
-                        sections={sections}
-                        tail={tail}
-                        current={current}
-                        onJump={(path: string) => {
-                          callback();
-                          window.setTimeout(() => onJump(path), 0);
-                        }}
-                        marks={marks}
-                        pending={pendingSearch}
-                        hits={
-                          searchController.result !== null && search !== undefined
-                            ? {
-                                result: searchController.result,
-                                onPick: handlePick,
-                              }
-                            : undefined
-                        }
-                      />, search !== undefined ? (
-                        <SectionSearchStatus
-                          query={searchController.query}
-                          result={searchController.result}
-                        />
-                      ) : null]}
-                  </div>, footer !== undefined ? (
+                {[docMode !== undefined ? (
+                    <DrilldownDocNavigation
+                      docMode={docMode}
+                      onAfterSelect={callback}
+                    />
+                  ) : (
+                    [search !== undefined ? (
+                        <SectionSearchField {...searchController} />
+                      ) : null, <div className={NAV_SECTION_LIST_CLASS}>
+                        {[<SectionNavigationRows
+                            sections={sections}
+                            tail={tail}
+                            current={current}
+                            onJump={(path: string) => {
+                              callback();
+                              window.setTimeout(() => onJump(path), 0);
+                            }}
+                            marks={marks}
+                            pending={pendingSearch}
+                            hits={
+                              searchController.result !== null && search !== undefined
+                                ? {
+                                    result: searchController.result,
+                                    onPick: handlePick,
+                                  }
+                                : undefined
+                            }
+                          />, search !== undefined ? (
+                            <SectionSearchStatus
+                              query={searchController.query}
+                              result={searchController.result}
+                            />
+                          ) : null]}
+                      </div>]
+                  ), footer !== undefined ? (
                     <div
                       className={
                         "ds-nav-foot mt-sm flex items-center gap-xs border-t border-alpha-2 pt-sm"
@@ -759,6 +905,7 @@ function FloatingSectionNavigation({
 }
 export {
   assignReactRef,
+  DrilldownDocNavigation,
   FloatingSectionNavigation,
   focusAndSelectSearchInput,
   handleNavigationRowKey,

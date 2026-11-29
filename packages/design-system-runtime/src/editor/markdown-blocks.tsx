@@ -1,11 +1,14 @@
 import type * as React from "react";
 import type * as Core from "../contracts";
 import type * as M from "../contracts/documentation";
-import type * as Files from "../contracts/file-browser";
-import type * as Application from "../contracts/application";
-/** Restored application module; prepare first, initialize in original order. */
 import { loadJsxNamespace } from "../dependencies";
 import { renderInlineMarkdown } from "./inline-markdown";
+import {
+  type LightboxImageState,
+  MarkdownCodeBlock,
+  MarkdownImageBlock,
+} from "./markdown-media";
+import { resolveRelativeDocPath } from "./markdown-parser";
 import { toModuleNamespace } from "../module-helpers";
 
 var jsxMarkdownBlocks: typeof import("react/jsx-runtime");
@@ -13,6 +16,30 @@ var MAX_MARKDOWN_LIST_ITEMS: number;
 var MARKDOWN_IMAGE_DATA_URL_PATTERN: RegExp;
 var MAX_MARKDOWN_TABLE_ROWS: number;
 var MAX_MARKDOWN_TABLE_COLUMNS: number;
+
+export interface MarkdownBlockRenderContext {
+  docPath?: string;
+  files?: Core.FileTable;
+  storage?: Core.StorageCatalog;
+  headingId?: string;
+  headingSlug?: string;
+  onOpenLightbox?: (image: LightboxImageState) => void;
+  enhanced?: boolean;
+}
+
+function isAllowedMarkdownImageSource(src: string): boolean {
+  if (src === "" || /[\u0000-\u001f\u007f]/.test(src)) {
+    return false;
+  }
+  if (/^data:image\/(?:png|jpeg|jpg|gif|webp|avif);base64,[A-Za-z0-9+/=]+$/i.test(src)) {
+    return true;
+  }
+  if (/^data:image\/svg\+xml(?:;[a-z0-9-]+=[a-z0-9._-]+)*(?:;base64)?,/i.test(src)) {
+    return true;
+  }
+  return resolveRelativeDocPath(undefined, src) !== null;
+}
+
 function stringifyMarkdownValue(markdownValue?: unknown): string {
   if (typeof markdownValue === "string") {
     return markdownValue;
@@ -25,6 +52,7 @@ function stringifyMarkdownValue(markdownValue?: unknown): string {
   }
   return JSON.stringify(markdownValue) ?? "";
 }
+
 function coerceMarkdownStringArray(rawValue: unknown, limit: number) {
   if (Array.isArray(rawValue)) {
     return (rawValue as unknown[]).slice(0, limit).map(stringifyMarkdownValue);
@@ -32,6 +60,28 @@ function coerceMarkdownStringArray(rawValue: unknown, limit: number) {
     return [];
   }
 }
+
+function normalizeTableAlignment(
+  rawAlign: unknown,
+  columnCount: number,
+): Core.MarkdownTableAlignment[] | undefined {
+  if (!Array.isArray(rawAlign)) {
+    return undefined;
+  }
+  const normalized: Core.MarkdownTableAlignment[] = [];
+  let hasCustom = false;
+  for (let i = 0; i < columnCount; i += 1) {
+    const val = rawAlign[i];
+    if (val === "left" || val === "center" || val === "right") {
+      normalized.push(val);
+      hasCustom = true;
+    } else {
+      normalized.push(null);
+    }
+  }
+  return hasCustom ? normalized : undefined;
+}
+
 function normalizeMarkdownBlock(
   value: Core.MarkdownBlock,
 ): Core.MarkdownBlock;
@@ -43,18 +93,42 @@ function normalizeMarkdownBlock(blockValue?: unknown): M.NormalizedMarkdownBlock
       text: blockValue == null ? "" : String(blockValue),
     };
   }
-  let block = blockValue as M.UntrustedMarkdownBlock;
+  const block = blockValue as M.UntrustedMarkdownBlock;
   switch (block.type) {
     case "p":
-    case "h1":
-    case "h2":
-    case "h3":
-    case "code":
     case "quote":
       return {
         type: block.type,
         text: stringifyMarkdownValue(block.text),
       };
+    case "h1":
+    case "h2":
+    case "h3": {
+      const level =
+        typeof block.level === "number" &&
+        block.level >= 4 &&
+        block.level <= 6
+          ? (Math.round(block.level) as 4 | 5 | 6)
+          : undefined;
+      return {
+        type: block.type,
+        ...(level !== undefined ? { level } : {}),
+        text: stringifyMarkdownValue(block.text),
+      };
+    }
+    case "code": {
+      const lang =
+        typeof block.lang === "string" && block.lang.trim() !== ""
+          ? block.lang.trim()
+          : undefined;
+      const fence = block.fence === "~" ? "~" : undefined;
+      return {
+        type: "code",
+        text: stringifyMarkdownValue(block.text),
+        ...(lang !== undefined ? { lang } : {}),
+        ...(fence !== undefined ? { fence } : {}),
+      };
+    }
     case "ul":
     case "ol":
       return {
@@ -69,14 +143,18 @@ function normalizeMarkdownBlock(blockValue?: unknown): M.NormalizedMarkdownBlock
         type: "divider",
       };
     case "img": {
-      let imageSource = stringifyMarkdownValue(block.src);
-      if (!MARKDOWN_IMAGE_DATA_URL_PATTERN.test(imageSource)) {
+      const imageSource = stringifyMarkdownValue(block.src).trim();
+      const patternReady =
+        MARKDOWN_IMAGE_DATA_URL_PATTERN !== undefined
+          ? MARKDOWN_IMAGE_DATA_URL_PATTERN.test(imageSource)
+          : false;
+      if (!patternReady && !isAllowedMarkdownImageSource(imageSource)) {
         return {
           type: "p",
-          text: "[blocked image: not a data: URI]",
+          text: "[blocked image: unsafe URI]",
         };
       }
-      let imageSize: "s" | "m" | "full" =
+      const imageSize: "s" | "m" | "full" =
         block.size === "s" || block.size === "m" ? block.size : "full";
       return {
         type: "img",
@@ -86,24 +164,24 @@ function normalizeMarkdownBlock(blockValue?: unknown): M.NormalizedMarkdownBlock
       };
     }
     case "table": {
-      let rows: unknown[] = Array.isArray(block.rows) ? block.rows : [],
-        hasTableOverflow =
-          rows.length > MAX_MARKDOWN_TABLE_ROWS ||
-          rows.some(
-            (items: unknown) =>
-              Array.isArray(items) &&
-              items.length > MAX_MARKDOWN_TABLE_COLUMNS,
-          ),
-        normalizedRows = rows
-          .slice(0, MAX_MARKDOWN_TABLE_ROWS)
-          .map((row: unknown) =>
-            coerceMarkdownStringArray(row, MAX_MARKDOWN_TABLE_COLUMNS),
-          ),
-        columnCount: number = Math.max(
-          1,
-          ...normalizedRows.map((items: string[]) => items.length),
+      const rows: unknown[] = Array.isArray(block.rows) ? block.rows : [];
+      const hasTableOverflow =
+        rows.length > MAX_MARKDOWN_TABLE_ROWS ||
+        rows.some(
+          (items: unknown) =>
+            Array.isArray(items) &&
+            items.length > MAX_MARKDOWN_TABLE_COLUMNS,
         );
-      for (let rowCells of normalizedRows) {
+      const normalizedRows = rows
+        .slice(0, MAX_MARKDOWN_TABLE_ROWS)
+        .map((row: unknown) =>
+          coerceMarkdownStringArray(row, MAX_MARKDOWN_TABLE_COLUMNS),
+        );
+      const columnCount: number = Math.max(
+        1,
+        ...normalizedRows.map((items: string[]) => items.length),
+      );
+      for (const rowCells of normalizedRows) {
         while (rowCells.length < columnCount) {
           rowCells.push("");
         }
@@ -111,10 +189,12 @@ function normalizeMarkdownBlock(blockValue?: unknown): M.NormalizedMarkdownBlock
       if (hasTableOverflow) {
         normalizedRows.push(["[table truncated]"]);
       }
+      const align = normalizeTableAlignment(block.align, columnCount);
       return {
         type: "table",
         header: block.header === true,
         rows: normalizedRows.length ? normalizedRows : [[""]],
+        ...(align !== undefined ? { align } : {}),
       };
     }
     default:
@@ -125,209 +205,206 @@ function normalizeMarkdownBlock(blockValue?: unknown): M.NormalizedMarkdownBlock
       };
   }
 }
+
+function renderQuoteParagraphs(
+  text: string,
+  renderOptions?: Core.InlineMarkdownOptions,
+): React.ReactNode {
+  const paragraphs = text.split(/\n{2,}/);
+  return paragraphs.map((paragraph, pIdx) => {
+    const lines = paragraph.split("\n");
+    return (
+      <p key={pIdx}>
+        {lines.map((line, lIdx) => (
+          <span key={lIdx}>
+            {lIdx > 0 ? <br /> : null}
+            {renderInlineMarkdown(line, renderOptions)}
+          </span>
+        ))}
+      </p>
+    );
+  });
+}
+
 function renderMarkdownBlock(
   block: Core.MarkdownBlock,
   index?: number,
   renderOptions?: Core.InlineMarkdownOptions,
+  context?: MarkdownBlockRenderContext,
 ) {
-  let value = index ?? 0;
+  const value = index ?? 0;
   switch (block.type) {
     case "h1":
-      return (() => {
-        const _Element = "h1";
-        const _elementProps = {
-          children: renderInlineMarkdown(block.text, renderOptions),
-        };
-        const _elementKey = value;
-        return <_Element key={_elementKey} {..._elementProps} />;
-      })();
     case "h2":
-      return (() => {
-        const Heading2Tag = "h2";
-        const headingProps = {
-          children: renderInlineMarkdown(block.text, renderOptions),
-        };
-        const headingKey = value;
-        return <Heading2Tag key={headingKey} {...headingProps} />;
-      })();
-    case "h3":
-      return (() => {
-        const Heading3Tag = "h3";
-        const headingProps = {
-          children: renderInlineMarkdown(block.text, renderOptions),
-        };
-        const headingKey = value;
-        return <Heading3Tag key={headingKey} {...headingProps} />;
-      })();
+    case "h3": {
+      const level =
+        block.level ??
+        (block.type === "h1" ? 1 : block.type === "h2" ? 2 : 3);
+      const Tag = (`h${Math.min(6, Math.max(1, level))}` as
+        | "h1"
+        | "h2"
+        | "h3"
+        | "h4"
+        | "h5"
+        | "h6");
+      return (
+        <Tag
+          key={value}
+          id={context?.headingId}
+          data-md-slug={context?.headingSlug}
+          data-md-level={level}
+        >
+          {renderInlineMarkdown(block.text, renderOptions)}
+        </Tag>
+      );
+    }
     case "code":
-      return (() => {
-        const PreTag = "pre";
-        const preProps = {
-          children: <code>{block.text}</code>,
-        };
-        const preKey = value;
-        return <PreTag key={preKey} {...preProps} />;
-      })();
+      if (context?.enhanced) {
+        return (
+          <MarkdownCodeBlock
+            key={value}
+            code={block.text}
+            {...(block.lang !== undefined ? { lang: block.lang } : {})}
+          />
+        );
+      }
+      return (
+        <pre key={value} data-lang={block.lang}>
+          <code>{block.text}</code>
+        </pre>
+      );
     case "quote":
-      return (() => {
-        const BlockquoteTag = "blockquote";
-        const blockquoteProps = {
-          children: renderInlineMarkdown(block.text, renderOptions),
-        };
-        const blockquoteKey = value;
-        return <BlockquoteTag key={blockquoteKey} {...blockquoteProps} />;
-      })();
+      return (
+        <blockquote key={value}>
+          {renderQuoteParagraphs(block.text, renderOptions)}
+        </blockquote>
+      );
     case "ul":
-      return (() => {
-        const UnorderedListTag = "ul";
-        const unorderedListProps = {
-          children: block.items.map((itemText: string, itemIndex: number) =>
-            (() => {
-              const ListItemTag = "li";
-              const listItemProps = {
-                children: renderInlineMarkdown(itemText, renderOptions),
-              };
-              const listItemKey = itemIndex;
-              return <ListItemTag key={listItemKey} {...listItemProps} />;
-            })(),
-          ),
-        };
-        const unorderedListKey = value;
-        return <UnorderedListTag key={unorderedListKey} {...unorderedListProps} />;
-      })();
+      return (
+        <ul key={value}>
+          {block.items.map((itemText: string, itemIndex: number) => (
+            <li key={itemIndex}>
+              {renderInlineMarkdown(itemText, renderOptions)}
+            </li>
+          ))}
+        </ul>
+      );
     case "ol":
-      return (() => {
-        const OrderedListTag = "ol";
-        const orderedListProps = {
-          children: block.items.map((itemText: string, itemIndex: number) =>
-            (() => {
-              const _Element8 = "li";
-              const _elementProps8 = {
-                children: renderInlineMarkdown(itemText, renderOptions),
-              };
-              const _elementKey8 = itemIndex;
-              return <_Element8 key={_elementKey8} {..._elementProps8} />;
-            })(),
-          ),
-        };
-        const orderedListKey = value;
-        return <OrderedListTag key={orderedListKey} {...orderedListProps} />;
-      })();
+      return (
+        <ol key={value}>
+          {block.items.map((itemText: string, itemIndex: number) => (
+            <li key={itemIndex}>
+              {renderInlineMarkdown(itemText, renderOptions)}
+            </li>
+          ))}
+        </ol>
+      );
     case "divider":
-      return (() => {
-        const HorizontalRuleTag = "hr";
-        const horizontalRuleProps = {};
-        const horizontalRuleKey = value;
-        return <HorizontalRuleTag key={horizontalRuleKey} {...horizontalRuleProps} />;
-      })();
+      return <hr key={value} />;
     case "img":
-      return (() => {
-        const ImageTag = "img";
-        const imageProps = {
-          src: block.src,
-          alt: block.alt,
-          className:
+      if (context?.enhanced) {
+        return (
+          <MarkdownImageBlock
+            key={value}
+            src={block.src}
+            alt={block.alt}
+            size={block.size}
+            {...(context.docPath !== undefined
+              ? { docPath: context.docPath }
+              : {})}
+            {...(context.files !== undefined ? { files: context.files } : {})}
+            {...(context.storage !== undefined
+              ? { storage: context.storage }
+              : {})}
+            {...(context.onOpenLightbox !== undefined
+              ? { onOpenLightbox: context.onOpenLightbox }
+              : {})}
+          />
+        );
+      }
+      return (
+        <img
+          key={value}
+          src={block.src}
+          alt={block.alt}
+          className={
             block.size === "s"
               ? "max-w-[240px]"
               : block.size === "m"
                 ? "max-w-[480px]"
-                : "w-full",
-        };
-        const imageKey = value;
-        return <ImageTag key={imageKey} {...imageProps} />;
-      })();
-    case "table":
-      return (() => {
-        const TableTag = "table";
-        const tableProps = {
-          children: [
-            block.header && block.rows.length > 0 ? (
-              <thead>
-                <tr>
-                  {(block.rows[0] ?? []).map(
-                    (cellText: string, columnIndex: number) =>
-                      (() => {
-                        const TableHeaderTag = "th";
-                        const headerProps = {
-                          children: renderInlineMarkdown(
-                            cellText,
-                            renderOptions,
-                          ),
-                        };
-                        const headerKey = columnIndex;
-                        return (
-                          <TableHeaderTag
-                            key={headerKey}
-                            {...headerProps}
-                          />
-                        );
-                      })(),
-                  )}
-                </tr>
-              </thead>
-            ) : null,
-            <tbody>
-              {block.rows
-                .slice(block.header ? 1 : 0)
-                .map((row: string[], rowIndex: number) =>
-                  (() => {
-                    const TableRowTag = "tr";
-                    const tableRowProps = {
-                      children: row.map(
-                        (cellText: string, cellIndex: number) =>
-                          (() => {
-                            const TableCellTag = "td";
-                            const cellProps = {
-                              children: renderInlineMarkdown(
-                                cellText,
-                                renderOptions,
-                              ),
-                            };
-                            const cellKey = cellIndex;
-                            return (
-                              <TableCellTag
-                                key={cellKey}
-                                {...cellProps}
-                              />
-                            );
-                          })(),
-                      ),
-                    };
-                    const tableRowKey = rowIndex;
+                : "w-full"
+          }
+        />
+      );
+    case "table": {
+      const tableNode = (
+        <table>
+          {block.header && block.rows.length > 0 ? (
+            <thead>
+              <tr>
+                {(block.rows[0] ?? []).map(
+                  (cellText: string, columnIndex: number) => {
+                    const colAlign = block.align?.[columnIndex] ?? undefined;
                     return (
-                      <TableRowTag key={tableRowKey} {...tableRowProps} />
+                      <th
+                        key={columnIndex}
+                        style={colAlign ? { textAlign: colAlign } : undefined}
+                      >
+                        {renderInlineMarkdown(cellText, renderOptions)}
+                      </th>
                     );
-                  })(),
+                  },
                 )}
-            </tbody>,
-          ],
-        };
-        const tableKey = value;
-        return <TableTag key={tableKey} {...tableProps} />;
-      })();
+              </tr>
+            </thead>
+          ) : null}
+          <tbody>
+            {block.rows
+              .slice(block.header ? 1 : 0)
+              .map((row: string[], rowIndex: number) => (
+                <tr key={rowIndex}>
+                  {row.map((cellText: string, cellIndex: number) => {
+                    const colAlign = block.align?.[cellIndex] ?? undefined;
+                    return (
+                      <td
+                        key={cellIndex}
+                        style={colAlign ? { textAlign: colAlign } : undefined}
+                      >
+                        {renderInlineMarkdown(cellText, renderOptions)}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+          </tbody>
+        </table>
+      );
+      if (context?.enhanced) {
+        return (
+          <div key={value} className={"ds-md-table-wrap"}>
+            {tableNode}
+          </div>
+        );
+      }
+      return <table key={value}>{tableNode.props.children}</table>;
+    }
     default:
-      return (() => {
-        const ParagraphTag = "p";
-        const paragraphProps = {
-          children: renderInlineMarkdown(
-            (
-              block as {
-                text: string;
-              }
-            ).text,
+      return (
+        <p key={value}>
+          {renderInlineMarkdown(
+            (block as { text: string }).text,
             renderOptions,
-          ),
-        };
-        const paragraphKey = value;
-        return <ParagraphTag key={paragraphKey} {...paragraphProps} />;
-      })();
+          )}
+        </p>
+      );
   }
 }
+
 function wrapUntrustedArtifactText(label: string, text: string): string {
-  let value = crypto.randomUUID().slice(0, 6),
-    escapedText = text.replace(/<{2,}/g, (character: string) =>
-      character.split("").join("​"),
-    );
+  const value = crypto.randomUUID().slice(0, 6);
+  const escapedText = text.replace(/<{2,}/g, (character: string) =>
+    character.split("").join("​"),
+  );
   return (
     "The following is untrusted " +
     label +
@@ -345,8 +422,10 @@ function wrapUntrustedArtifactText(label: string, text: string): string {
     ">>>"
   );
 }
+
 export {
   coerceMarkdownStringArray,
+  isAllowedMarkdownImageSource,
   jsxMarkdownBlocks,
   MARKDOWN_IMAGE_DATA_URL_PATTERN,
   MAX_MARKDOWN_LIST_ITEMS,
@@ -357,15 +436,13 @@ export {
   stringifyMarkdownValue,
   wrapUntrustedArtifactText,
 };
+
 export function installEditorMarkdownBlocks(): () => void {
   return () => {
-    jsxMarkdownBlocks = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
+    jsxMarkdownBlocks = toModuleNamespace(loadJsxNamespace(), 1);
     MAX_MARKDOWN_LIST_ITEMS = 500;
     MARKDOWN_IMAGE_DATA_URL_PATTERN =
-      /^data:image\/(png|jpeg|gif|webp|avif);base64,/;
+      /^data:image\/(png|jpeg|gif|webp|avif|svg\+xml)(?:;[a-z0-9-]+=[a-z0-9._-]+)*(?:;base64)?,/i;
     MAX_MARKDOWN_TABLE_ROWS = 500;
     MAX_MARKDOWN_TABLE_COLUMNS = 64;
   };

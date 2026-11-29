@@ -1,6 +1,7 @@
 /** Application interaction contracts recovered from the shipped navigation and focus controllers. */
 import type { ReactNode, RefObject } from "react";
 import type { AssetGridInteractions, DesignSystemEditPreparation } from "./editor-runtime";
+import type { MarkdownHeadingItem } from "./documentation";
 import type {
   MarkdownCommitClock,
   ParsedAssetGroup,
@@ -138,6 +139,15 @@ export interface PendingSections {
   tip: string;
   panel(row: SectionRow, close: () => void): ReactNode;
 }
+export interface DocSidebarMode {
+  doc: { path: string; title: string };
+  docs: { path: string; title: string }[];
+  headings: MarkdownHeadingItem[];
+  activeHeadingId: string | null;
+  onBack(): void;
+  onJumpHeading(id: string): void;
+  onSwitchDoc(path: string): void;
+}
 export interface NavigationProps {
   sections: SectionRow[];
   tail?: SectionRow[];
@@ -149,6 +159,7 @@ export interface NavigationProps {
   footer?: ReactNode;
   navRef?: import("react").Ref<HTMLElement>;
   dropProps?: import("react").HTMLAttributes<HTMLElement>;
+  docMode?: DocSidebarMode;
 }
 export interface FloatingNavigationProps extends NavigationProps {
   status?: ReactNode;

@@ -1,24 +1,26 @@
-import { useUiLocale } from '../ui-locale.ts';
-import { uiMessage } from '@minedesign/contracts/ui-messages';
-/** Restored application module; prepare first, initialize in original order. */
-import type * as React from "react";
+import * as React from "react";
+import { uiMessage } from "@minedesign/contracts/ui-messages";
 import type {
-  MarkdownInlineOutput,
-  MarkdownSource,
-  MarkdownSerializedItem,
   MarkdownEditorProps,
+  MarkdownInlineOutput,
+  MarkdownSerializedItem,
+  MarkdownSource,
 } from "../contracts/file-browser";
+import type { MarkdownCommitQueue } from "../contracts";
 import { loadJsxNamespace } from "../dependencies";
-import { RENAME_BUTTON_SELECTOR } from "./editable-name";
-import { linkUrlFromElement, openExternalLink, prepareEditableLinks } from "./external-links";
-import { autoformatMarkdownBlock } from "./markdown-autoformat";
-import { renderMarkdownBlock } from "./markdown-blocks";
-import { createMarkdownCommitQueue } from "./markdown-commit";
-import { MarkdownFormattingToolbar, MarkdownLinkPopover, README_TOOLBAR_MENU_ATTRIBUTE, TOOLBAR_FOCUSABLE_SELECTOR } from "./markdown-formatting";
-import { parseMarkdownBlocks } from "./markdown-parser";
-import { DesignSystemReactRuntime } from "../model/react-runtime";
 import { toModuleNamespace } from "../module-helpers";
+import { useUiLocale } from "../ui-locale";
+import { Button } from "../ui/buttons";
 import { anyMenuOrPopoverOpen } from "../ui/property-focus";
+import { linkUrlFromElement } from "./external-links";
+import { isAllowedMarkdownImageSource, renderMarkdownBlock } from "./markdown-blocks";
+import { createMarkdownCommitQueue } from "./markdown-commit";
+import { type LightboxImageState, MarkdownImageLightbox } from "./markdown-media";
+import {
+  assignMarkdownHeadingIds,
+  parseMarkdownBlocks,
+  slugifyMarkdownHeading,
+} from "./markdown-parser";
 
 var jsxEditableMarkdown: typeof import("react/jsx-runtime");
 var MARKDOWN_COMMIT_DELAY_MS: number;
@@ -28,6 +30,7 @@ var TEXT_NODE_TYPE: number;
 var ELEMENT_NODE_TYPE: number;
 var trailingBacktickCount: (text: string) => number;
 var serializeMarkdownInlineNodes: (nodes: readonly Node[]) => string;
+
 function appendSerializedMarkdownInline(
   output: MarkdownInlineOutput,
   text: string,
@@ -35,13 +38,16 @@ function appendSerializedMarkdownInline(
   if (text === "") {
     return;
   }
-  let value: string =
-      output.ticks > 0 && text.charCodeAt(0) === 96 ? " " : "",
-    backtickCount = trailingBacktickCount(text);
+  const value: string =
+    output.ticks > 0 && text.charCodeAt(0) === 96 ? " " : "";
+  const backtickCount = trailingBacktickCount(text);
   output.ticks =
-    backtickCount === text.length && value === "" ? output.ticks + backtickCount : backtickCount;
+    backtickCount === text.length && value === ""
+      ? output.ticks + backtickCount
+      : backtickCount;
   output.s += value + text;
 }
+
 function serializeMarkdownInlineNode(
   node: Node,
   previousTicks: number = 0,
@@ -52,31 +58,28 @@ function serializeMarkdownInlineNode(
   if (node.nodeType !== ELEMENT_NODE_TYPE) {
     return "";
   }
-  let element: Element = node as Element,
-    tagName = () =>
-      serializeMarkdownInlineNodes(Array.from(element.childNodes)),
-    callback = (text: string) => text.replace(/\s*\n\s*/g, " ");
+  const element: Element = node as Element;
+  const tagName = () =>
+    serializeMarkdownInlineNodes(Array.from(element.childNodes));
+  const collapse = (text: string) => text.replace(/\s*\n\s*/g, " ");
   switch (element.tagName) {
     case "STRONG":
     case "B": {
-      let value = callback(tagName());
-      if (value.trim() === "") {
-        return value;
-      } else {
-        return "**" + value + "**";
-      }
+      const value = collapse(tagName());
+      return value.trim() === "" ? value : "**" + value + "**";
     }
     case "EM":
     case "I": {
-      let value = callback(tagName());
-      if (value.trim() === "") {
-        return value;
-      } else {
-        return "*" + value + "*";
-      }
+      const value = collapse(tagName());
+      return value.trim() === "" ? value : "*" + value + "*";
+    }
+    case "DEL":
+    case "S": {
+      const value = collapse(tagName());
+      return value.trim() === "" ? value : "~~" + value + "~~";
     }
     case "CODE": {
-      let value = callback(element.textContent ?? "");
+      const value = collapse(element.textContent ?? "");
       if (value.trim() === "") {
         return value;
       }
@@ -97,332 +100,332 @@ function serializeMarkdownInlineNode(
       while (contentEnd > index && value.charCodeAt(contentEnd) === 32) {
         contentEnd--;
       }
-      let contentText: string =
-          index < value.length &&
-          (value.charCodeAt(index) === 96 || value.charCodeAt(contentEnd) === 96)
-            ? " "
-            : "",
-        fence = "`".repeat(backtickCount);
+      const contentText: string =
+        index < value.length &&
+        (value.charCodeAt(index) === 96 || value.charCodeAt(contentEnd) === 96)
+          ? " "
+          : "";
+      const fence = "`".repeat(backtickCount);
       return fence + contentText + value + contentText + fence;
     }
     case "A": {
-      let value = linkUrlFromElement(element),
-        linkText = callback(tagName()).replace(/[\][]/g, " ");
-      if (value !== "") {
-        return "[" + linkText + "](" + value + ")";
-      } else {
-        return linkText;
-      }
+      const url =
+        element.getAttribute("data-href") ||
+        element.getAttribute("href") ||
+        linkUrlFromElement(element);
+      const linkText = collapse(tagName()).replace(/[\][]/g, " ");
+      return url !== "" ? "[" + linkText + "](" + url + ")" : linkText;
     }
     case "BR":
-      return `
-`;
+      return "\n";
     default:
       return tagName();
   }
 }
+
 function escapeMarkdownTableCell(text: string) {
-  let value = text.replace(/\|/g, "\\|").replace(/\n/g, " ").trim();
-  if (/^:?-{2,}:?$/.test(value)) {
-    return "\\" + value;
-  } else {
-    return value;
-  }
+  const value = text.replace(/\|/g, "\\|").replace(/\n/g, " ").trim();
+  return /^:?-{1,}:?$/.test(value) ? "\\" + value : value;
 }
+
 function serializeMarkdownEditor(
   root: HTMLElement,
   blockModels?: (node: Element) => MarkdownSource | undefined,
 ): string {
-  let items: MarkdownSerializedItem[] = [],
-    callback = (lineText: string): void => {
-      let trimmedText = lineText.trim();
-      if (trimmedText !== "") {
-        items.push({
-          text: trimmedText,
-          typed: false,
-        });
+  const items: MarkdownSerializedItem[] = [];
+  const callback = (lineText: string): void => {
+    const trimmedText = lineText.trim();
+    if (trimmedText !== "") {
+      items.push({ text: trimmedText, typed: false });
+    }
+  };
+  const appendText = (textValue: string): void => {
+    const trimmedText = textValue.trim();
+    if (trimmedText !== "") {
+      items.push({ text: trimmedText, typed: true });
+    }
+  };
+  let text = "";
+  let index = 0;
+  const appendInline = (inlineText: string): void => {
+    const state = { s: text, ticks: index };
+    appendSerializedMarkdownInline(state, inlineText);
+    text = state.s;
+    index = state.ticks;
+  };
+  const finishBlock = (): void => {
+    appendText(text);
+    text = "";
+    index = 0;
+  };
+  const appendHeading = (level: number, element: Element): void => {
+    finishBlock();
+    const inlineText = serializeMarkdownInlineNode(element)
+      .replace(/\s*\n\s*/g, " ")
+      .trim();
+    if (inlineText !== "") {
+      appendText("#".repeat(Math.min(6, Math.max(1, level))) + " " + inlineText);
+    }
+  };
+  const serializeElement = (element: Element): void => {
+    switch (element.tagName) {
+      case "H1":
+      case "H2":
+      case "H3":
+      case "H4":
+      case "H5":
+      case "H6": {
+        const attrLevel = Number(element.getAttribute("data-md-level") ?? "0");
+        const tagLevel = Number(element.tagName.slice(1));
+        appendHeading(
+          attrLevel >= 1 && attrLevel <= 6 ? attrLevel : tagLevel,
+          element,
+        );
+        return;
       }
-    },
-    appendText = (textValue: string): void => {
-      let trimmedText = textValue.trim();
-      if (trimmedText !== "") {
-        items.push({
-          text: trimmedText,
-          typed: true,
-        });
+      case "PRE": {
+        finishBlock();
+        const lang = (element.getAttribute("data-lang") ?? "").trim();
+        const textContent = (element.textContent ?? "").replace(/\n$/, "");
+        const maxFenceLength = [...textContent.matchAll(/`+/g)].reduce(
+          (left: number, match: RegExpMatchArray): number =>
+            Math.max(left, match[0].length),
+          0,
+        );
+        const fence = "`".repeat(Math.max(3, maxFenceLength + 1));
+        callback(fence + lang + "\n" + textContent + "\n" + fence);
+        return;
       }
-    },
-    text = "",
-    index = 0,
-    appendInline = (inlineText: string): void => {
-      let state = {
-        s: text,
-        ticks: index,
-      };
-      appendSerializedMarkdownInline(state, inlineText);
-      text = state.s;
-      index = state.ticks;
-    },
-    finishBlock = (): void => {
-      appendText(text);
-      text = "";
-      index = 0;
-    },
-    appendHeading = (prefix: string, element: Element): void => {
-      finishBlock();
-      let inlineText = serializeMarkdownInlineNode(element)
-        .replace(/\s*\n\s*/g, " ")
-        .trim();
-      if (inlineText !== "") {
-        appendText(prefix + " " + inlineText);
+      case "BLOCKQUOTE": {
+        finishBlock();
+        const paragraphs = Array.from(element.children).filter(
+          (child) => child.tagName === "P",
+        );
+        const rawText =
+          paragraphs.length > 0
+            ? paragraphs
+                .map((p) => serializeMarkdownInlineNode(p).trim())
+                .join("\n\n")
+            : serializeMarkdownInlineNode(element).trim();
+        if (rawText !== "") {
+          const quoted = rawText
+            .split("\n")
+            .map((line) => (line.trim() === "" ? ">" : "> " + line.trim()))
+            .join("\n");
+          callback(quoted);
+        }
+        return;
       }
-    },
-    serializeElement = (element: Element): void => {
-      switch (element.tagName) {
-        case "H1":
-          appendHeading("#", element);
-          return;
-        case "H2":
-          appendHeading("##", element);
-          return;
-        case "H3":
-        case "H4":
-        case "H5":
-        case "H6":
-          appendHeading("###", element);
-          return;
-        case "PRE": {
-          finishBlock();
-          let textContent = (element.textContent ?? "").replace(/\n$/, ""),
-            maxFenceLength = [...textContent.matchAll(/`+/g)].reduce(
-              (left: number, match: RegExpMatchArray): number =>
-                Math.max(left, match[0].length),
-              0,
-            ),
-            fence = "`".repeat(Math.max(3, maxFenceLength + 1));
-          callback(
-            fence +
-              `
-` +
-              textContent +
-              `
-` +
-              fence,
+      case "UL":
+      case "OL": {
+        finishBlock();
+        const isOrderedList = element.tagName === "OL";
+        const listItems = Array.from(element.children)
+          .filter((listElement) => listElement.tagName === "LI")
+          .map((listElement) =>
+            serializeMarkdownInlineNode(listElement).trim().replace(/\n/g, " "),
+          )
+          .filter((listText) => listText !== "")
+          .map(
+            (listText, listIndex) =>
+              (isOrderedList ? String(listIndex + 1) + ". " : "- ") + listText,
           );
-          return;
+        if (listItems.length > 0) {
+          callback(listItems.join("\n"));
         }
-        case "BLOCKQUOTE": {
-          finishBlock();
-          let inlineText = serializeMarkdownInlineNode(element)
-            .trim()
-            .replace(/\n/g, " ");
-          if (inlineText !== "") {
-            callback("> " + inlineText);
-          }
-          return;
-        }
-        case "UL":
-        case "OL": {
-          finishBlock();
-          let isOrderedList: boolean = element.tagName === "OL",
-            listItems = Array.from(element.children)
-              .filter((listElement: Element): boolean => listElement.tagName === "LI")
-              .map((listElement: Element) =>
-                serializeMarkdownInlineNode(listElement).trim().replace(/\n/g, " "),
-              )
-              .filter((listText: string): boolean => listText !== "")
-              .map(
-                (listText: string, listIndex: number): string =>
-                  (isOrderedList ? String(listIndex + 1) + ". " : "- ") + listText,
-              );
-          if (listItems.length > 0) {
-            callback(
-              listItems.join(`
-`),
-            );
-          }
-          return;
-        }
-        case "HR":
-          finishBlock();
-          callback("---");
-          return;
-        case "IMG": {
-          finishBlock();
-          let imageSource = element.getAttribute("src") ?? "";
-          if (EDITABLE_MARKDOWN_IMAGE_DATA_URL_PATTERN.test(imageSource)) {
-            let imageAlt = (element.getAttribute("alt") ?? "")
-              .replace(/[\][()]/g, " ")
-              .replace(/\s*\n\s*/g, " ");
-            appendText("![" + imageAlt + "](" + imageSource + ")");
-          }
-          return;
-        }
-        case "TABLE": {
-          finishBlock();
-          let tableRows: string[][] = [],
-            flag: boolean = false,
-            tableHead = element.querySelector("thead");
-          if (tableHead) {
-            let headerCells = Array.from(tableHead.querySelectorAll("th, td")).map(
-              (cell: Element) =>
-                escapeMarkdownTableCell(serializeMarkdownInlineNode(cell)),
-            );
-            if (headerCells.length > 0) {
-              tableRows.push(headerCells);
-              flag = true;
-            }
-          }
-          for (let tableRow of Array.from(
-            element.querySelectorAll("tbody tr"),
-          )) {
-            tableRows.push(
-              Array.from(tableRow.children).map((cell: Element) =>
-                escapeMarkdownTableCell(serializeMarkdownInlineNode(cell)),
-              ),
-            );
-          }
-          if (tableRows.length === 0) {
-            return;
-          }
-          let tableLines = tableRows.map(
-            (row: string[]): string => "| " + row.join(" | ") + " |",
-          );
-          if (flag && tableRows[0] !== undefined) {
-            tableLines.splice(
-              1,
-              0,
-              "| " + tableRows[0].map((): string => "---").join(" | ") + " |",
-            );
-          }
-          callback(
-            tableLines.join(`
-`),
-          );
-          return;
-        }
-        case "P":
-        case "DIV": {
-          if (
-            Array.from(element.children).some((child: Element) =>
-              /^(H[1-6]|PRE|BLOCKQUOTE|UL|OL|HR|IMG|TABLE|P|DIV)$/.test(
-                child.tagName,
-              ),
-            )
-          ) {
-            finishBlock();
-            serializeNode(element);
-            return;
-          }
-          finishBlock();
-          appendText(serializeMarkdownInlineNode(element).replace(/\n/g, " "));
-          return;
-        }
-        default: {
-          if (
-            Array.from(element.children).some((child: Element) =>
-              /^(H[1-6]|PRE|BLOCKQUOTE|UL|OL|HR|IMG|TABLE|P|DIV)$/.test(
-                child.tagName,
-              ),
-            )
-          ) {
-            finishBlock();
-            serializeNode(element);
-            return;
-          }
-          finishBlock();
-          appendText((element.textContent ?? "").replace(/\s+/g, " "));
-        }
+        return;
       }
-    },
-    serializeNode = (node: Element): void => {
-      for (let childNode of Array.from(node.childNodes)) {
-        if (childNode.nodeType === TEXT_NODE_TYPE) {
-          appendInline(childNode.textContent ?? "");
-          continue;
+      case "HR":
+        finishBlock();
+        callback("---");
+        return;
+      case "FIGURE": {
+        const img = element.querySelector("img");
+        if (img !== null) {
+          serializeElement(img);
         }
-        if (childNode.nodeType !== ELEMENT_NODE_TYPE) {
-          continue;
-        }
-        let element: Element = childNode as Element;
-        if (element.tagName === "BR") {
-          finishBlock();
-          continue;
-        }
+        return;
+      }
+      case "IMG": {
+        finishBlock();
+        const imageSource = element.getAttribute("src") ?? "";
         if (
-          /^(STRONG|B|EM|I|CODE|A|SPAN|U|S|SMALL|SUB|SUP|MARK|FONT)$/.test(
-            element.tagName,
+          EDITABLE_MARKDOWN_IMAGE_DATA_URL_PATTERN.test(imageSource) ||
+          isAllowedMarkdownImageSource(imageSource)
+        ) {
+          const imageAlt = (element.getAttribute("alt") ?? "")
+            .replace(/[\][()]/g, " ")
+            .replace(/\s*\n\s*/g, " ");
+          appendText("![" + imageAlt + "](" + imageSource + ")");
+        }
+        return;
+      }
+      case "TABLE": {
+        finishBlock();
+        const tableRows: string[][] = [];
+        const alignments: string[] = [];
+        let hasHeader = false;
+        const tableHead = element.querySelector("thead");
+        if (tableHead) {
+          const headerCells = Array.from(tableHead.querySelectorAll("th, td"));
+          if (headerCells.length > 0) {
+            tableRows.push(
+              headerCells.map((cell) =>
+                escapeMarkdownTableCell(serializeMarkdownInlineNode(cell)),
+              ),
+            );
+            for (const cell of headerCells) {
+              const align = (cell as HTMLElement).style?.textAlign;
+              alignments.push(
+                align === "center"
+                  ? ":---:"
+                  : align === "right"
+                    ? "---:"
+                    : align === "left"
+                      ? ":---"
+                      : "---",
+              );
+            }
+            hasHeader = true;
+          }
+        }
+        for (const tableRow of Array.from(
+          element.querySelectorAll("tbody tr"),
+        )) {
+          tableRows.push(
+            Array.from(tableRow.children).map((cell) =>
+              escapeMarkdownTableCell(serializeMarkdownInlineNode(cell)),
+            ),
+          );
+        }
+        if (tableRows.length === 0) {
+          return;
+        }
+        const tableLines = tableRows.map(
+          (row) => "| " + row.join(" | ") + " |",
+        );
+        if (hasHeader && tableRows[0] !== undefined) {
+          tableLines.splice(1, 0, "| " + alignments.join(" | ") + " |");
+        }
+        callback(tableLines.join("\n"));
+        return;
+      }
+      case "P":
+      case "DIV": {
+        if (
+          Array.from(element.children).some((child) =>
+            /^(H[1-6]|PRE|BLOCKQUOTE|UL|OL|HR|IMG|FIGURE|TABLE|P|DIV)$/.test(
+              child.tagName,
+            ),
           )
         ) {
-          appendInline(serializeMarkdownInlineNode(element, index));
-          continue;
-        }
-        let blockModel = node === root ? blockModels?.(element) : undefined;
-        if (blockModel !== undefined) {
           finishBlock();
-          items.push({
-            text: blockModel.text,
-            typed: false,
-            source: blockModel,
-          });
-          continue;
+          serializeNode(element);
+          return;
         }
-        serializeElement(element);
+        finishBlock();
+        appendText(serializeMarkdownInlineNode(element).replace(/\n/g, " "));
+        return;
       }
-    };
+      default: {
+        if (
+          Array.from(element.children).some((child) =>
+            /^(H[1-6]|PRE|BLOCKQUOTE|UL|OL|HR|IMG|FIGURE|TABLE|P|DIV)$/.test(
+              child.tagName,
+            ),
+          )
+        ) {
+          finishBlock();
+          serializeNode(element);
+          return;
+        }
+        finishBlock();
+        appendText((element.textContent ?? "").replace(/\s+/g, " "));
+      }
+    }
+  };
+  const serializeNode = (node: Element): void => {
+    for (const childNode of Array.from(node.childNodes)) {
+      if (childNode.nodeType === TEXT_NODE_TYPE) {
+        appendInline(childNode.textContent ?? "");
+        continue;
+      }
+      if (childNode.nodeType !== ELEMENT_NODE_TYPE) {
+        continue;
+      }
+      const element: Element = childNode as Element;
+      if (element.tagName === "BR") {
+        finishBlock();
+        continue;
+      }
+      if (
+        /^(STRONG|B|EM|I|DEL|CODE|A|SPAN|U|S|SMALL|SUB|SUP|MARK|FONT)$/.test(
+          element.tagName,
+        )
+      ) {
+        appendInline(serializeMarkdownInlineNode(element, index));
+        continue;
+      }
+      const blockModel = node === root ? blockModels?.(element) : undefined;
+      if (blockModel !== undefined) {
+        finishBlock();
+        items.push({
+          text: blockModel.text,
+          typed: false,
+          source: blockModel,
+        });
+        continue;
+      }
+      serializeElement(element);
+    }
+  };
   serializeNode(root);
   finishBlock();
-  let value: RegExp = /^\|.*\|$/,
-    unorderedListPattern: RegExp = /^[-*+] /,
-    orderedListPattern: RegExp = /^\d{1,4}[.)] /,
-    quotePattern: RegExp = /^>/,
-    firstBlockText = items[0]?.text ?? "";
-  for (let count: number = 1; count < items.length; count++) {
-    let previousBlock = items[count - 1],
-      currentBlock = items[count];
+  const value: RegExp = /^\|.*\|$/;
+  const unorderedListPattern: RegExp = /^[-*+] /;
+  const orderedListPattern: RegExp = /^\d{1,4}[.)] /;
+  const quotePattern: RegExp = /^>/;
+  let resultText = items[0]?.text ?? "";
+  for (let count = 1; count < items.length; count++) {
+    const previousBlock = items[count - 1];
+    const currentBlock = items[count];
     if (
       previousBlock.source !== undefined &&
       currentBlock.source !== undefined &&
       currentBlock.source.at === previousBlock.source.at + 1
     ) {
-      firstBlockText +=
-        `
-` +
-        currentBlock.source.lead +
-        currentBlock.text;
+      resultText += "\n" + currentBlock.source.lead + currentBlock.text;
       continue;
     }
-    let isCompatible =
+    const isCompatible =
       previousBlock.typed &&
       currentBlock.typed &&
       ((value.test(previousBlock.text) && value.test(currentBlock.text)) ||
-        (unorderedListPattern.test(previousBlock.text) && unorderedListPattern.test(currentBlock.text)) ||
-        (orderedListPattern.test(previousBlock.text) && orderedListPattern.test(currentBlock.text)) ||
-        (quotePattern.test(previousBlock.text) && quotePattern.test(currentBlock.text)));
-    firstBlockText +=
-      (isCompatible
-        ? `
-`
-        : `
-
-`) + currentBlock.text;
+        (unorderedListPattern.test(previousBlock.text) &&
+          unorderedListPattern.test(currentBlock.text)) ||
+        (orderedListPattern.test(previousBlock.text) &&
+          orderedListPattern.test(currentBlock.text)) ||
+        (quotePattern.test(previousBlock.text) &&
+          quotePattern.test(currentBlock.text)));
+    resultText += (isCompatible ? "\n" : "\n\n") + currentBlock.text;
   }
-  return firstBlockText;
+  return resultText;
 }
+
 function removeMarkdownModelNodes(
   root: HTMLElement,
   blockModels: Map<Node, MarkdownSource>,
   removedNodes: MutationRecord[],
 ): void {
-  let callback = (node: Node): void => {
+  const callback = (node: Node): void => {
     blockModels.delete(node);
-    for (let value of blockModels.keys()) {
+    for (const value of blockModels.keys()) {
       if (node.contains(value)) {
         blockModels.delete(value);
       }
     }
   };
-  for (let value of removedNodes) {
+  for (const value of removedNodes) {
     for (
       let target: Node | null = value.target;
       target !== null && target !== root;
@@ -434,386 +437,358 @@ function removeMarkdownModelNodes(
     value.removedNodes.forEach(callback);
   }
 }
+
+function autoResizeTextarea(textarea: HTMLTextAreaElement | null): void {
+  if (textarea === null) {
+    return;
+  }
+  textarea.style.height = "auto";
+  const nextHeight = Math.max(160, textarea.scrollHeight + 4);
+  textarea.style.height = String(nextHeight) + "px";
+}
+
+function scrollHeadingSlugIntoRoot(
+  root: HTMLElement | null,
+  hashHref: string,
+): boolean {
+  if (root === null || !hashHref.startsWith("#")) {
+    return false;
+  }
+  let targetRaw = hashHref.slice(1);
+  try {
+    targetRaw = decodeURIComponent(targetRaw);
+  } catch {}
+  const normalizedTarget = slugifyMarkdownHeading(targetRaw);
+  const headings = Array.from(
+    root.querySelectorAll<HTMLElement>("h1, h2, h3, h4, h5, h6"),
+  );
+  const matched = headings.find((el) => {
+    const slug = el.getAttribute("data-md-slug") ?? "";
+    const id = el.getAttribute("id") ?? "";
+    return (
+      id === targetRaw ||
+      slug === targetRaw ||
+      slug === normalizedTarget ||
+      slug.toLowerCase() === targetRaw.toLowerCase()
+    );
+  });
+  if (matched === undefined) {
+    return false;
+  }
+  matched.scrollIntoView({ behavior: "smooth", block: "start" });
+  return true;
+}
+
+/** 文档阅读与编辑组件：默认纯阅读态，双击正文进入源码编辑态，点「完成」或 Esc 写回并退出 */
 function MarkdownEditor({
-  markdown: markdown,
-  onMarkdown: onMarkdown,
-  onDone: onDone,
-  placeholder: placeholder,
-  readOnly: readOnly,
-  label: label,
-  testId: testId,
-  stripClassName: stripClassName,
+  markdown,
+  onMarkdown,
+  onDone,
+  placeholder,
+  readOnly,
+  label,
+  testId,
+  docPath,
+  hideFirstH1,
+  files,
+  storage,
+  onNavigateLink,
+  headingIdPrefix,
+  autoEdit = false,
 }: MarkdownEditorProps) {
   useUiLocale();
-  let ref = DesignSystemReactRuntime.useRef<HTMLDivElement | null>(
-      null,
-    ),
-    isComposingRef = DesignSystemReactRuntime.useRef(false),
-    [value, isFocused] = DesignSystemReactRuntime.useState(false),
-    editorRef = DesignSystemReactRuntime.useRef<HTMLDivElement | null>(
-      null,
-    ),
-    lastSerializedRef = DesignSystemReactRuntime.useRef<string | null>(null),
-    [serializationVersion, setSerializationVersion] = DesignSystemReactRuntime.useState(0),
-    markdownRef = DesignSystemReactRuntime.useRef(markdown),
-    sourceMarkdownRef = DesignSystemReactRuntime.useRef(markdown);
-  sourceMarkdownRef.current = markdown;
-  let animationFrameRef = DesignSystemReactRuntime.useRef<number | null>(null);
-  DesignSystemReactRuntime.useEffect(
-    () => (): void => {
-      if (animationFrameRef.current !== null) {
-        cancelAnimationFrame(animationFrameRef.current);
-      }
-    },
-    [],
-  );
-  DesignSystemReactRuntime.useEffect((): void => {
-    if (isComposingRef.current) {
-      return;
-    }
-    if (markdown !== markdownRef.current) {
-      markdownRef.current = markdown;
-      lastSerializedRef.current = null;
-      setSerializationVersion((version: number) => version + 1);
-    }
-  }, [markdown]);
-  let memo = DesignSystemReactRuntime.useMemo(
-      () => parseMarkdownBlocks(markdownRef.current),
-      [serializationVersion],
-    ),
-    isReadOnly = readOnly
-      ? undefined
-      : {
-          links: "edit",
-          literalUnsafeLinks: true,
-        },
-    ref8 = DesignSystemReactRuntime.useRef(
-      new Map<Node, MarkdownSource>(),
-    ),
-    contentRef = DesignSystemReactRuntime.useRef<HTMLDivElement | null>(
-      null,
-    ),
-    mutationObserverRef = DesignSystemReactRuntime.useRef<MutationObserver | null>(
-      null,
-    );
-  DesignSystemReactRuntime.useLayoutEffect(() => {
-    let current = ref.current;
-    if (current === null || typeof MutationObserver !== "function") {
-      ref8.current = new Map();
-      return;
-    }
-    if (contentRef.current !== current) {
-      contentRef.current = current;
-      ref8.current = new Map();
-      let children = Array.from(current.children);
-      if (children.length === memo.sources.length) {
-        children.forEach((child: Element, index: number): void => {
-          let source = memo.sources[index];
-          if (source !== undefined) {
-            ref8.current.set(child, {
-              at: index,
-              ...source,
-            });
-          }
-        });
-      }
-    }
-    if (readOnly) {
-      return;
-    }
-    let previousNodes = ref8.current,
-      observer = new MutationObserver((mutations: MutationRecord[]) =>
-        removeMarkdownModelNodes(current, previousNodes, mutations),
-      );
-    observer.observe(current, {
-      subtree: true,
-      childList: true,
-      characterData: true,
-      attributes: true,
-    });
-    mutationObserverRef.current = observer;
-    return (): void => {
-      observer.disconnect();
-      mutationObserverRef.current = null;
-    };
-  }, [memo, readOnly]);
-  let callback = (): void => {
-      isFocused(false);
-      commitQueueRef.current?.flush();
-      onDone?.();
-      if (animationFrameRef.current !== null) {
-        cancelAnimationFrame(animationFrameRef.current);
-      }
-      animationFrameRef.current = requestAnimationFrame((): void => {
-        animationFrameRef.current = null;
-        let current = ref.current;
-        if (
-          current !== null &&
-          current.ownerDocument.hasFocus() &&
-          current.contains(current.ownerDocument.activeElement)
-        ) {
-          return;
-        }
-        isComposingRef.current = false;
-        markdownRef.current = sourceMarkdownRef.current;
-        lastSerializedRef.current = null;
-        setSerializationVersion((version: number) => version + 1);
-      });
-    },
-    commitQueueRef = DesignSystemReactRuntime.useRef<
-      import("../contracts").MarkdownCommitQueue<string> | null
-    >(null);
+  const canEdit = readOnly !== true;
+  const resolvedTestId = testId ?? "ds-readme-rendered";
+  const [editing, setEditing] = React.useState(Boolean(canEdit && autoEdit));
+  const [draft, setDraft] = React.useState(markdown);
+  const [lightboxImage, setLightboxImage] =
+    React.useState<LightboxImageState | null>(null);
+
+  const readRootRef = React.useRef<HTMLDivElement | null>(null);
+  const editorWrapRef = React.useRef<HTMLDivElement | null>(null);
+  const textareaRef = React.useRef<HTMLTextAreaElement | null>(null);
+  const initialMarkdownRef = React.useRef(markdown);
+  const pushedDuringEditRef = React.useRef(false);
+  const exitingRef = React.useRef(false);
+  const commitQueueRef = React.useRef<MarkdownCommitQueue<string> | null>(null);
   if (commitQueueRef.current === null) {
     commitQueueRef.current = createMarkdownCommitQueue(
-      MARKDOWN_COMMIT_DELAY_MS,
-      MARKDOWN_COMMIT_MAX_DELAY_MS,
+      MARKDOWN_COMMIT_DELAY_MS ?? 150,
+      MARKDOWN_COMMIT_MAX_DELAY_MS ?? 1000,
     );
   }
-  DesignSystemReactRuntime.useLayoutEffect(
-    () => () => commitQueueRef.current?.dispose(),
-    [],
-  );
-  let readOnlyRef = DesignSystemReactRuntime.useRef(readOnly);
-  DesignSystemReactRuntime.useLayoutEffect((): void => {
-    if (readOnlyRef.current === readOnly) {
-      return;
+  React.useEffect(() => () => commitQueueRef.current?.dispose(), []);
+
+  // 非编辑态同步外部文档变化
+  React.useEffect(() => {
+    if (!editing) {
+      setDraft(markdown);
     }
-    readOnlyRef.current = readOnly;
-    commitQueueRef.current?.flush();
-    if (isComposingRef.current) {
-      isComposingRef.current = false;
-      isFocused(false);
+  }, [markdown, editing]);
+
+  // 若切换成只读模式，退出编辑态并冲刷已排队的改动
+  React.useEffect(() => {
+    if (readOnly && editing) {
+      commitQueueRef.current?.flush();
+      setEditing(false);
       onDone?.();
     }
-    setSerializationVersion((version: number) => version + 1);
-  }, [readOnly]);
-  let commitMarkdown = (): void => {
-      if (readOnly || ref.current === null) {
-        return;
+  }, [readOnly, editing, onDone]);
+
+  // 进入编辑态时自动聚焦文本域并对齐高度
+  React.useLayoutEffect(() => {
+    if (!editing) {
+      return;
+    }
+    const area = textareaRef.current;
+    if (area === null) {
+      return;
+    }
+    exitingRef.current = false;
+    autoResizeTextarea(area);
+    area.focus({ preventScroll: true });
+    const end = area.value.length;
+    area.setSelectionRange(end, end);
+  }, [editing]);
+
+  React.useEffect(() => {
+    if (editing) {
+      autoResizeTextarea(textareaRef.current);
+    }
+  }, [draft, editing]);
+
+  const enterEditMode = (): void => {
+    if (!canEdit || editing) {
+      return;
+    }
+    exitingRef.current = false;
+    initialMarkdownRef.current = markdown;
+    pushedDuringEditRef.current = false;
+    setDraft(markdown);
+    setEditing(true);
+  };
+
+  const commitDraftAndExit = (): void => {
+    if (exitingRef.current) {
+      return;
+    }
+    exitingRef.current = true;
+    const latest = textareaRef.current?.value ?? draft;
+    if (
+      onMarkdown !== undefined &&
+      (latest !== markdown || pushedDuringEditRef.current)
+    ) {
+      commitQueueRef.current?.push(latest, onMarkdown);
+    }
+    commitQueueRef.current?.flush();
+    setEditing(false);
+    onDone?.();
+  };
+
+  const cancelEditAndExit = (): void => {
+    if (exitingRef.current) {
+      return;
+    }
+    exitingRef.current = true;
+    commitQueueRef.current?.dispose();
+    commitQueueRef.current = createMarkdownCommitQueue(
+      MARKDOWN_COMMIT_DELAY_MS ?? 150,
+      MARKDOWN_COMMIT_MAX_DELAY_MS ?? 1000,
+    );
+    const original = initialMarkdownRef.current;
+    if (pushedDuringEditRef.current && onMarkdown !== undefined && original !== markdown) {
+      onMarkdown(original);
+    }
+    setDraft(original);
+    setEditing(false);
+    onDone?.();
+  };
+
+  const handleLinkNavigate = React.useCallback(
+    (href: string): void => {
+      if (href.startsWith("#")) {
+        if (scrollHeadingSlugIntoRoot(readRootRef.current, href)) {
+          return;
+        }
       }
-      if (mutationObserverRef.current !== null) {
-        removeMarkdownModelNodes(
-          ref.current,
-          ref8.current,
-          mutationObserverRef.current.takeRecords(),
-        );
-      }
-      let serializedMarkdown = serializeMarkdownEditor(ref.current, (element: Element) =>
-        ref8.current.get(element),
-      );
-      lastSerializedRef.current = serializedMarkdown;
-      markdownRef.current = serializedMarkdown;
-      if (onMarkdown !== undefined) {
-        commitQueueRef.current?.push(serializedMarkdown, onMarkdown);
-      }
+      onNavigateLink?.(href, docPath);
     },
-    isEmpty: boolean = markdownRef.current.trim() === "";
-  return (
-    <jsxEditableMarkdown.Fragment>
-      {[(() => {
-          const _Element = "div";
-          const _elementProps = {
-            ref: ref,
-            className:
-              "ds-readme" +
-              (readOnly ? "" : " ds-readme-editable") +
-              (value ? " ds-readme-editing" : ""),
-            "data-testid": testId ?? "ds-readme-rendered",
-            contentEditable: !readOnly,
-            suppressContentEditableWarning: true,
-            role: readOnly ? undefined : "textbox",
-            "aria-multiline": readOnly ? undefined : true,
-            "aria-label": label ?? "README",
-            "data-placeholder": isEmpty ? placeholder : undefined,
-            onFocus: (): void => {
-              isComposingRef.current = true;
-              isFocused(true);
-            },
-            onPaste: (event: React.ClipboardEvent<HTMLDivElement>): void => {
-              if (readOnly) {
-                return;
+    [onNavigateLink, docPath],
+  );
+
+  const parsed = React.useMemo(
+    () => parseMarkdownBlocks(editing ? draft : markdown),
+    [editing, draft, markdown],
+  );
+  const headingIds = React.useMemo(
+    () =>
+      assignMarkdownHeadingIds(parsed.blocks, headingIdPrefix ?? "ds-md-h"),
+    [parsed.blocks, headingIdPrefix],
+  );
+
+  const visibleEntries = React.useMemo(() => {
+    const startIndex =
+      hideFirstH1 === true && parsed.blocks[0]?.type === "h1" ? 1 : 0;
+    return parsed.blocks.slice(startIndex).map((block: import("../contracts").MarkdownBlock, offset: number) => ({
+      block,
+      index: startIndex + offset,
+      heading: headingIds.get(startIndex + offset),
+    }));
+  }, [parsed.blocks, headingIds, hideFirstH1]);
+
+  if (editing && canEdit) {
+    return (
+      <div
+        ref={editorWrapRef}
+        className={"ds-md-editor"}
+        data-testid={resolvedTestId + "-editor"}
+        data-md-editing={""}
+      >
+        <div className={"ds-md-editor-bar"}>
+          <span className={"ds-md-editor-meta font-mono text-caption text-muted"}>
+            {docPath ?? uiMessage("design-system.markdown.rawSource")}
+          </span>
+          <div className={"flex items-center gap-xs"}>
+            <Button
+              variant={"ghost"}
+              size={"xs"}
+              data-testid={"ds-md-edit-cancel"}
+              onMouseDown={(event: React.MouseEvent<HTMLButtonElement>) =>
+                event.preventDefault()
               }
-              event.preventDefault();
-              let pastedText = event.clipboardData.getData("text/plain");
-              if (pastedText !== "") {
-                document.execCommand("insertText", false, pastedText);
+              onClick={cancelEditAndExit}
+            >
+              {uiMessage("design-system.markdown.cancel")}
+            </Button>
+            <Button
+              variant={"primary"}
+              size={"xs"}
+              data-testid={"ds-md-edit-done"}
+              onMouseDown={(event: React.MouseEvent<HTMLButtonElement>) =>
+                event.preventDefault()
               }
-            },
-            onDrop: (event: React.DragEvent<HTMLDivElement>): void => {
-              event.preventDefault();
-            },
-            onClick: (event: React.MouseEvent<HTMLDivElement>): void => {
-              if (readOnly || !(event.metaKey || event.ctrlKey)) {
-                return;
-              }
-              let ancestor = (event.target as Element).closest(
-                "a[data-href]",
-              );
-              if (
-                ancestor === null ||
-                !event.currentTarget.contains(ancestor)
-              ) {
-                return;
-              }
-              event.preventDefault();
-              openExternalLink(
-                linkUrlFromElement(ancestor),
-              );
-            },
-            onKeyDown: (event: React.KeyboardEvent<HTMLDivElement>): void => {
-              if (event.defaultPrevented) {
-                return;
-              }
-              if (
-                event.key === "Escape" &&
-                anyMenuOrPopoverOpen(
-                  event.currentTarget.ownerDocument,
-                )
-              ) {
-                return;
-              }
-              let selection = ref.current?.ownerDocument.getSelection();
-              if (
-                event.key === "Enter" &&
-                (event.metaKey || event.ctrlKey) &&
-                !event.nativeEvent.isComposing &&
-                selection != null &&
-                selection.rangeCount > 0
-              ) {
-                let startContainer = selection.getRangeAt(0).startContainer,
-                  linkElement =
-                    (startContainer.nodeType === ELEMENT_NODE_TYPE
-                      ? (startContainer as Element)
-                      : startContainer.parentElement
-                    )?.closest("a[data-href]") ?? null;
-                if (
-                  linkElement !== null &&
-                  event.currentTarget.contains(linkElement)
-                ) {
-                  event.preventDefault();
-                  openExternalLink(
-                    linkUrlFromElement(linkElement),
-                  );
-                  return;
-                }
-              }
-              if (
-                event.key === "Escape" &&
-                (selection == null || selection.isCollapsed)
-              ) {
-                event.preventDefault();
-                event.stopPropagation();
-                let focusElement =
-                  ref.current
-                    ?.closest(".ds-tokrow, tr")
-                    ?.querySelector<HTMLElement>(
-                      RENAME_BUTTON_SELECTOR,
-                    ) ??
-                  ref.current
-                    ?.closest(".ds-postit")
-                    ?.querySelector<HTMLElement>("[data-note-close]") ??
-                  null;
-                if (focusElement !== null) {
-                  focusElement.focus();
-                } else {
-                  (
-                    ref.current?.ownerDocument
-                      .activeElement as HTMLElement | null
-                  )?.blur();
-                }
-                return;
-              }
-              if (selection == null || selection.isCollapsed) {
-                return;
-              }
-              if (event.key === "Escape") {
-                event.preventDefault();
-                event.stopPropagation();
-                selection.collapseToEnd();
-                return;
-              }
-              let inputElement =
-                  (event.key === "Tab" && !event.shiftKey) ||
-                  (event.key === "F10" && event.altKey),
-                selectionTarget =
-                  editorRef.current?.querySelector<HTMLElement>(
-                    "button:not(:disabled), input",
-                  ) ??
-                  editorRef.current?.querySelector<HTMLElement>(
-                    TOOLBAR_FOCUSABLE_SELECTOR,
-                  );
-              if (!inputElement || selectionTarget === null || selectionTarget === undefined) {
-                return;
-              }
+              onClick={commitDraftAndExit}
+            >
+              {uiMessage("design-system.markdown.done")}
+            </Button>
+          </div>
+        </div>
+        <textarea
+          ref={textareaRef}
+          className={"ds-md-textarea"}
+          data-testid={resolvedTestId + "-input"}
+          aria-label={label ?? "README"}
+          placeholder={placeholder}
+          value={draft}
+          onChange={(event: React.ChangeEvent<HTMLTextAreaElement>): void => {
+            const nextValue = event.target.value;
+            setDraft(nextValue);
+            autoResizeTextarea(event.target);
+            if (onMarkdown !== undefined) {
+              pushedDuringEditRef.current = true;
+              commitQueueRef.current?.push(nextValue, onMarkdown);
+            }
+          }}
+          onKeyDown={(event: React.KeyboardEvent<HTMLTextAreaElement>): void => {
+            if (event.nativeEvent.isComposing) {
+              return;
+            }
+            if (
+              event.key === "Escape" &&
+              !anyMenuOrPopoverOpen(event.currentTarget.ownerDocument)
+            ) {
               event.preventDefault();
               event.stopPropagation();
-              selectionTarget.focus();
-            },
-            onInput: (event: React.InputEvent<HTMLDivElement>): void => {
-              if (readOnly || ref.current === null) {
-                return;
-              }
-              if (/^history/.test(event.nativeEvent.inputType ?? "")) {
-                prepareEditableLinks(ref.current);
-              }
-              autoformatMarkdownBlock(
-                ref.current,
-                event.nativeEvent,
-                serializeMarkdownEditor,
-              );
-              commitMarkdown();
-            },
-            onBlur: (event: React.FocusEvent<HTMLDivElement>): void => {
-              let relatedTarget = event.relatedTarget ?? null;
-              if (
-                relatedTarget !== null &&
-                (ref.current?.contains(relatedTarget) ||
-                  editorRef.current?.contains(relatedTarget) ||
-                  (relatedTarget instanceof Element &&
-                    relatedTarget.closest(
-                      "[" + README_TOOLBAR_MENU_ATTRIBUTE + "]",
-                    ) !== null))
-              ) {
-                return;
-              }
-              callback();
-            },
-            children: memo.blocks.map(
-              (
-                block: import("../contracts").MarkdownBlock,
-                index: number,
-              ) => renderMarkdownBlock(block, index, isReadOnly),
-            ),
-          };
-          const _elementKey = serializationVersion;
-          return <_Element key={_elementKey} {..._elementProps} />;
-        })(), readOnly ? null : (
-          <p
-            className={
-              "ds-readme-hint not-prose mt-sm min-h-4 text-caption text-muted transition-opacity duration-base " +
-              (value ? "opacity-100" : "opacity-0")
+              commitDraftAndExit();
+              return;
             }
-            aria-hidden={!value}
-          >
-            {uiMessage("design-system.markdownEditor.markdownShortcutsSelectTextToFormat")}
+            if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+              event.preventDefault();
+              event.stopPropagation();
+              commitDraftAndExit();
+            }
+          }}
+          onBlur={(event: React.FocusEvent<HTMLTextAreaElement>): void => {
+            const related = event.relatedTarget;
+            if (
+              related instanceof Node &&
+              editorWrapRef.current?.contains(related)
+            ) {
+              return;
+            }
+            commitDraftAndExit();
+          }}
+        />
+      </div>
+    );
+  }
+
+  const inlineOptions = {
+    links: "live" as const,
+    allowInternalLinks: true,
+    literalUnsafeLinks: false,
+    onNavigateLink: handleLinkNavigate,
+  };
+
+  return (
+    <React.Fragment>
+      <div
+        ref={readRootRef}
+        className={
+          "ds-readme ds-md-body" + (canEdit ? " ds-md-editable-read" : "")
+        }
+        data-testid={resolvedTestId}
+        aria-label={label ?? "README"}
+        onDoubleClick={(event: React.MouseEvent<HTMLDivElement>): void => {
+          if (!canEdit) {
+            return;
+          }
+          const target = event.target;
+          if (
+            target instanceof Element &&
+            target.closest("a, button, img, figure, [data-md-no-edit]") !== null
+          ) {
+            return;
+          }
+          event.preventDefault();
+          enterEditMode();
+        }}
+      >
+        {visibleEntries.length === 0 ? (
+          <p className={"ds-md-empty text-secondary"}>
+            {placeholder ?? uiMessage("design-system.markdown.emptyDocument")}
           </p>
-        ), readOnly || !value ? null : (
-          <jsxEditableMarkdown.Fragment>
-            {[<MarkdownFormattingToolbar
-                root={ref}
-                hold={editorRef}
-                onApplied={commitMarkdown}
-                onLeave={callback}
-                className={stripClassName}
-              />, <MarkdownLinkPopover
-                root={ref}
-                className={stripClassName}
-              />]}
-          </jsxEditableMarkdown.Fragment>
-        )]}
-    </jsxEditableMarkdown.Fragment>
+        ) : (
+          visibleEntries.map(
+            ({
+              block,
+              index,
+              heading,
+            }: {
+              block: import("../contracts").MarkdownBlock;
+              index: number;
+              heading: import("../contracts/documentation").MarkdownHeadingItem | undefined;
+            }) =>
+              renderMarkdownBlock(block, index, inlineOptions, {
+                docPath,
+                files,
+                storage,
+                headingId: heading?.id,
+                headingSlug: heading?.slug,
+                onOpenLightbox: setLightboxImage,
+                enhanced: true,
+              }),
+          )
+        )}
+      </div>
+      <MarkdownImageLightbox
+        image={lightboxImage}
+        onClose={() => setLightboxImage(null)}
+      />
+    </React.Fragment>
   );
 }
+
 export {
   appendSerializedMarkdownInline,
   EDITABLE_MARKDOWN_IMAGE_DATA_URL_PATTERN,
@@ -830,16 +805,14 @@ export {
   TEXT_NODE_TYPE,
   trailingBacktickCount,
 };
+
 export function installEditorMarkdownEditor(): () => void {
   return () => {
-    jsxEditableMarkdown = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
+    jsxEditableMarkdown = toModuleNamespace(loadJsxNamespace(), 1);
     MARKDOWN_COMMIT_DELAY_MS = 150;
     MARKDOWN_COMMIT_MAX_DELAY_MS = 1000;
     EDITABLE_MARKDOWN_IMAGE_DATA_URL_PATTERN =
-      /^data:image\/(png|jpeg|gif|webp|avif);base64,[A-Za-z0-9+/=]+$/;
+      /^data:image\/(png|jpeg|gif|webp|avif|svg\+xml);base64,[A-Za-z0-9+/=]+$/i;
     TEXT_NODE_TYPE = 3;
     ELEMENT_NODE_TYPE = 1;
     trailingBacktickCount = (text: string): number => {
@@ -853,11 +826,8 @@ export function installEditorMarkdownEditor(): () => void {
       return index;
     };
     serializeMarkdownInlineNodes = (nodes: readonly Node[]) => {
-      let state = {
-        s: "",
-        ticks: 0,
-      };
-      for (let value of nodes) {
+      const state = { s: "", ticks: 0 };
+      for (const value of nodes) {
         appendSerializedMarkdownInline(
           state,
           serializeMarkdownInlineNode(value, state.ticks),
