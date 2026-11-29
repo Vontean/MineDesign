@@ -3424,7 +3424,13 @@ function DesignCanvas({
       return {
         label: KeyboardEditActionsCutCopyPasteConfig.paste.label,
         hotkey: KeyboardEditActionsCutCopyPasteConfig.paste.shortcut,
-        get disabledReason() { return editingRef.current ? (copiedArtboards ? (undefined) : (uiMessage("canvas.designCanvas.noArtboardOrObjectCopied") + keyboardShortcutLabel("V") + " to paste anything else.")) : (ViewOnlyYouCanInspectThisMessage()); },
+        get disabledReason() {
+          if (!editingRef.current) return ViewOnlyYouCanInspectThisMessage();
+          if (copiedArtboards) return undefined;
+          return uiMessage("canvas.designCanvas.noArtboardOrObjectCopied", {
+            shortcut: keyboardShortcutLabel("V"),
+          });
+        },
         onClick: (): Dynamic => {
           editingRef.current &&
             copiedArtboards &&

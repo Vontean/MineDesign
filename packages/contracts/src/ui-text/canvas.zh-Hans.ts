@@ -326,7 +326,7 @@ export const zh = {
   "canvas.designCanvas.tryAgainWithoutIt": "不包含它重试。",
   "canvas.designCanvas.couldnTExportTheseArtboards": "无法将这些画板导出为 PNG。重新加载此标签页后重试。",
   "canvas.designCanvas.couldnTExport": "无法导出 ",
-  "canvas.designCanvas.noArtboardOrObjectCopied": "此标签页中尚未复制任何画板或对象。按 ",
+  "canvas.designCanvas.noArtboardOrObjectCopied": "此标签页中尚未复制任何画板或对象。按 {shortcut} 粘贴其他内容。",
   "canvas.designCanvas.letTheAgentAddArtboards": "让智能体添加画板，或使用画板工具。",
   "canvas.designCanvas.thisCanvas": "此画布",
   "canvas.designCanvas.thisPage": "此页面",

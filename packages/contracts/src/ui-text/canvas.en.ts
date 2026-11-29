@@ -325,7 +325,7 @@ export const en = {
   "canvas.designCanvas.tryAgainWithoutIt": "Try again without it.",
   "canvas.designCanvas.couldnTExportTheseArtboards": "Couldn’t export these artboards as PNGs. Reload this tab and try again.",
   "canvas.designCanvas.couldnTExport": "Couldn’t export ",
-  "canvas.designCanvas.noArtboardOrObjectCopied": "No artboard or object copied in this tab yet. Press ",
+  "canvas.designCanvas.noArtboardOrObjectCopied": "No artboard or object copied in this tab yet. Press {shortcut} to paste anything else.",
   "canvas.designCanvas.letTheAgentAddArtboards": "Let the agent add artboards, or use the Artboard tool.",
   "canvas.designCanvas.thisCanvas": "This canvas",
   "canvas.designCanvas.thisPage": "This page",
