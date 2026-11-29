@@ -6,26 +6,26 @@ import {
 import { restoreUngroupedLayout, ungroupedElementRect } from "./grouping";
 import { selectedRootElementIds } from "../selection/element-order";
 
-var NothingToUngroupSelectAGroupMessage: Dynamic;
-var selfManagedComponentMessage: Dynamic;
-var componentInstanceMessage: Dynamic;
-var slideMessage: Dynamic;
-var repeatedLayerMessage: Dynamic;
-var drawingPartMessage: Dynamic;
+const NothingToUngroupSelectAGroupMessage = (): string => uiMessage("inspector.ungrouping.nothingToUngroupSelectA");
+const selfManagedComponentMessage = (): string => uiMessage("inspector.ungrouping.thisComponentManagesItselfSo");
+const componentInstanceMessage = (): string => uiMessage("inspector.ungrouping.aComponentInstanceCanT");
+const slideMessage = (): string => uiMessage("inspector.ungrouping.aSlideCanTBe");
+const repeatedLayerMessage = (): string => uiMessage("inspector.ungrouping.aRepeatedOrConditionalLayer");
+const drawingPartMessage = (): string => uiMessage("inspector.ungrouping.partsOfADrawingCan");
 function ungroupElementRefusal(model?: Dynamic, tid?: Dynamic): Dynamic {
   let element: Dynamic = model.element(tid),
     tagName: Dynamic = model.tagName(tid) ?? "",
     isGroup: Dynamic = element?.hasAttribute("data-dc-group") === true;
   if (model.isUneditable(tid))
-    return selfManagedComponentMessage;
+    return selfManagedComponentMessage();
   if (tagName === "dc-import" || tagName === "x-import")
-    return componentInstanceMessage;
+    return componentInstanceMessage();
   if (
     tagName === "sc-if" ||
     tagName === "sc-for" ||
     (model.isLoopDriven(tid) && !isGroup)
   )
-    return repeatedLayerMessage;
+    return repeatedLayerMessage();
   let isSectionContainer: Dynamic =
     isGroup ||
     (!!element &&
@@ -37,15 +37,15 @@ function ungroupElementRefusal(model?: Dynamic, tid?: Dynamic): Dynamic {
     model.targetParentLocked(tid, "before") &&
     (tagName === "section" || !isSectionContainer)
   )
-    return slideMessage;
-  if (element?.closest("svg")) return drawingPartMessage;
+    return slideMessage();
+  if (element?.closest("svg")) return drawingPartMessage();
   let hasTextNode: Dynamic = [...(element?.childNodes ?? [])].some(
     (node?: Dynamic): Dynamic =>
       node.nodeType === Node.TEXT_NODE &&
       (node.nodeValue ?? "").trim() !== "",
   );
   if (!element || hasTextNode || model.childTids(tid).length === 0)
-    return NothingToUngroupSelectAGroupMessage;
+    return NothingToUngroupSelectAGroupMessage();
 }
 function selectionUngroupRefusal(
   model?: Dynamic,
@@ -104,17 +104,3 @@ export {
   ungroupElementRefusal,
   ungroupModelElement,
 };
-export function installEditorLayoutUngrouping(): () => void {
-  return () => {
-    NothingToUngroupSelectAGroupMessage =
-      uiMessage("inspector.ungrouping.nothingToUngroupSelectA");
-    selfManagedComponentMessage =
-      uiMessage("inspector.ungrouping.thisComponentManagesItselfSo");
-    componentInstanceMessage = uiMessage("inspector.ungrouping.aComponentInstanceCanT");
-    slideMessage =
-      uiMessage("inspector.ungrouping.aSlideCanTBe");
-    repeatedLayerMessage =
-      uiMessage("inspector.ungrouping.aRepeatedOrConditionalLayer");
-    drawingPartMessage = uiMessage("inspector.ungrouping.partsOfADrawingCan");
-  };
-}

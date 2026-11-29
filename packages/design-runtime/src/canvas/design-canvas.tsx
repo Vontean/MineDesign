@@ -326,7 +326,7 @@ function DesignCanvas({
   const focusedFileRef: Dynamic = (0, React.useRef)(null);
   const selectionOverlayRef: Dynamic = (0, React.useRef)(null);
   const nothingSelectedMessageRef: Dynamic = (0, React.useRef)(
-    (): Dynamic => NothingSelectedMessage,
+    (): Dynamic => NothingSelectedMessage(),
   );
   const selectFrameBoardRef: { current: (file: string, additive: boolean) => void } =
     React.useRef(() => {});
@@ -462,7 +462,7 @@ function DesignCanvas({
         OutlineGlyphsTest(doc.content().files[input] ?? "") &&
           (unreadableToastRef.current != null && hideToast(unreadableToastRef.current),
           (unreadableToastRef.current = showToast(
-            CanTReadThisArtboardSFileAskMessage,
+            CanTReadThisArtboardSFileAskMessage(),
           )));
       },
       [doc, hideToast, showToast],
@@ -1089,11 +1089,11 @@ function DesignCanvas({
     runFlipSelectedObjects: Dynamic = (0, React.useCallback)(
       (): Dynamic =>
         canvasToolRef.current === "vector"
-          ? FinishEditingThisDrawingSPointsToMessage
+          ? FinishEditingThisDrawingSPointsToMessage()
           : activeCropElement() !== null ||
               (document as Dynamic).querySelector("[data-media-crop]") !==
                 null
-            ? finishCroppingBeforeFlipMessage
+            ? finishCroppingBeforeFlipMessage()
             : undefined,
       [],
     ),
@@ -2452,7 +2452,7 @@ function DesignCanvas({
     flipSelectedAnnotations: Dynamic = (0, React.useCallback)(
       (input?: Dynamic, options?: Dynamic): Dynamic => {
         let refusalMessage: Dynamic = flipInProgressRef.current
-          ? flipStillInProgressMessage
+          ? flipStillInProgressMessage()
           : runFlipSelectedObjects();
         if (refusalMessage !== undefined) {
           showDragToastRef.current?.(refusalMessage + ".");
@@ -2474,7 +2474,7 @@ function DesignCanvas({
             partialFlipMessage(
               refused,
               flipped,
-              GeometryFlipAnnotationsWytKytYtConfig,
+              GeometryFlipAnnotationsWytKytYtConfig(),
             ),
           );
         flipped &&
@@ -3424,7 +3424,7 @@ function DesignCanvas({
       return {
         label: KeyboardEditActionsCutCopyPasteConfig.paste.label,
         hotkey: KeyboardEditActionsCutCopyPasteConfig.paste.shortcut,
-        get disabledReason() { return editingRef.current ? (copiedArtboards ? (undefined) : (uiMessage("canvas.designCanvas.noArtboardOrObjectCopied") + keyboardShortcutLabel("V") + " to paste anything else.")) : (ViewOnlyYouCanInspectThisMessage); },
+        get disabledReason() { return editingRef.current ? (copiedArtboards ? (undefined) : (uiMessage("canvas.designCanvas.noArtboardOrObjectCopied") + keyboardShortcutLabel("V") + " to paste anything else.")) : (ViewOnlyYouCanInspectThisMessage()); },
         onClick: (): Dynamic => {
           editingRef.current &&
             copiedArtboards &&

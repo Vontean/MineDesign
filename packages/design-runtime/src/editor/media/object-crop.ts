@@ -7,9 +7,9 @@ import { imageCropVisibleRect } from "./crop-geometry";
 import { isSafeProjectPath } from "../../platform/file-content";
 
 var supportsObjectViewBox: Dynamic;
-var ThisBrowserCanTZoomAPictureMessage: Dynamic;
-var YouCanTCropAnyFurtherAtMessage: Dynamic;
-var ThePageLayoutPlacesTheTopMessage: Dynamic;
+const ThisBrowserCanTZoomAPictureMessage = (): string => uiMessage("inspector.objectCrop.thisBrowserCanTZoom");
+const YouCanTCropAnyFurtherAtMessage = (): string => uiMessage("inspector.objectCrop.youCanTCropAny");
+const ThePageLayoutPlacesTheTopMessage = (): string => uiMessage("inspector.objectCrop.thePageLayoutPlacesThe");
 var objectPositionPattern: Dynamic;
 var insetClipPathPattern: Dynamic;
 var clampUnit: Dynamic;
@@ -161,12 +161,6 @@ export function installEditorMediaObjectCrop(): () => void {
       typeof CSS !== "undefined" &&
       typeof CSS.supports == "function" &&
       CSS.supports("object-view-box", "inset(0%)");
-    ThisBrowserCanTZoomAPictureMessage =
-      uiMessage("inspector.objectCrop.thisBrowserCanTZoom");
-    YouCanTCropAnyFurtherAtMessage =
-      uiMessage("inspector.objectCrop.youCanTCropAny");
-    ThePageLayoutPlacesTheTopMessage =
-      uiMessage("inspector.objectCrop.thePageLayoutPlacesThe");
     objectPositionPattern = /^(-?\d+(?:\.\d+)?)(%|px)$/;
     insetClipPathPattern = /^inset\(((?:\d+(?:\.\d+)?% ?){1,4})\)$/;
     clampUnit = (rawFraction?: Dynamic): Dynamic =>

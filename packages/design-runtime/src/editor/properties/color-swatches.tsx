@@ -234,7 +234,7 @@ function ColorSwatchPicker({
       <PickerSearchInput
         value={searchText}
         onChange={setSearchText}
-        label={searchLabel}
+        label={searchLabel()}
         className={"mt-1 mb-2 w-0 min-w-full"}
         rowSelector={"[data-swatch]"}
         onEnterIndex={(): Dynamic =>
@@ -418,7 +418,7 @@ function ColorSwatchPicker({
               role={"status"}
               className={"px-2 py-1 text-footnote text-muted"}
             >
-              {noMatchesMessage}
+              {noMatchesMessage()}
             </p>)}
         </div>) : (customBody)}
       {hasColorPicker ? (null) : (header)}

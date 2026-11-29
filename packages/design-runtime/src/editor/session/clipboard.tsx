@@ -87,7 +87,7 @@ export async function pasteClipboardAtPoint(deps: PasteClipboardAtPointDependenc
             ),
           );
         if (topLevelCount > 1)
-          return void deps.showToast(pasteHereMessage);
+          return void deps.showToast(pasteHereMessage());
         let insertedTids: Dynamic = await deps.insertAtPoint(
             point,
             (offsetX?: Dynamic, offsetY?: Dynamic): Dynamic =>
@@ -131,7 +131,7 @@ export function copySelectionAsPngImage(deps: CopySelectionAsPngImageDependencie
         let pickerTarget: Dynamic = deps.getPreviewFrame();
         if (!pickerTarget || tids.length !== 1) return;
         if (deps.isCopyingImageRef.current || deps.pendingExportFormat)
-          return void deps.showToast(exportStillRunningMessage);
+          return void deps.showToast(exportStillRunningMessage());
         deps.isCopyingImageRef.current = true;
         deps.setIsCopyingImage(true);
         let copyGeneration: Dynamic = clipboardGeneration(),
@@ -172,13 +172,13 @@ export function copySelectionAsPngImage(deps: CopySelectionAsPngImageDependencie
                       : null)
                   : ((failureMessage =
                       capture.softError === "zero-size"
-                        ? noWidthOrHeightMessage
-                        : notSelectedAnywhereMessage),
+                        ? noWidthOrHeightMessage()
+                        : notSelectedAnywhereMessage()),
                     null)
                 : null;
             } catch (error: Dynamic) {
               console.error("[copy-png] element", error);
-              failureMessage = ItsPictureCouldnTBeMadeTryMessage;
+              failureMessage = ItsPictureCouldnTBeMadeTryMessage();
               return null;
             } finally {
               deps.isCopyingImageRef.current = false;
@@ -192,7 +192,7 @@ export function copySelectionAsPngImage(deps: CopySelectionAsPngImageDependencie
               (writeResult === "copied"
                 ? (clearClipboardBuffers(),
                   announce(
-                    copiedAsPngMessage,
+                    copiedAsPngMessage(),
                   ),
                   missingImageCount > 0 &&
                     deps.showToast(
@@ -226,7 +226,7 @@ export function copySelectionAsSvgMarkup(deps: CopySelectionAsSvgMarkupDependenc
         let pickerTarget: Dynamic = deps.getPreviewFrame();
         if (!pickerTarget || tids.length !== 1) return;
         if (deps.isCopyingImageRef.current || deps.pendingExportFormat)
-          return void deps.showToast(exportStillRunningMessage);
+          return void deps.showToast(exportStillRunningMessage());
         deps.isCopyingImageRef.current = true;
         deps.setIsCopyingImage(true);
         let copyGeneration: Dynamic = clipboardGeneration(),
@@ -264,15 +264,15 @@ export function copySelectionAsSvgMarkup(deps: CopySelectionAsSvgMarkupDependenc
                       : null)
                   : ((failureMessage =
                       capture.softError === "zero-size"
-                        ? noWidthOrHeightMessage
+                        ? noWidthOrHeightMessage()
                         : capture.softError === "no-selection"
-                          ? notSelectedAnywhereMessage
-                          : conversionFailedMessage),
+                          ? notSelectedAnywhereMessage()
+                          : conversionFailedMessage()),
                     null)
                 : null;
             } catch (error: Dynamic) {
               console.error("[copy-svg] element", error);
-              failureMessage = conversionFailedMessage;
+              failureMessage = conversionFailedMessage();
               return null;
             } finally {
               deps.isCopyingImageRef.current = false;
@@ -286,7 +286,7 @@ export function copySelectionAsSvgMarkup(deps: CopySelectionAsSvgMarkupDependenc
               (writeResult === "copied"
                 ? (clearClipboardBuffers(),
                   announce(
-                    copiedAsSvgMessage,
+                    copiedAsSvgMessage(),
                   ),
                   missingImageCount > 0 &&
                     deps.showToast(

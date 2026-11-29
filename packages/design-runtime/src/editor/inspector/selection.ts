@@ -211,16 +211,16 @@ function inspectElementSelection(elements?: Dynamic): Dynamic {
             delete mergedRow.whyDisabled);
           matchingRows.some(
             (row?: Dynamic): Dynamic =>
-              row.whyDisabled === SvgArrowPropertiesLabel,
+              row.whyDisabled === SvgArrowPropertiesLabel(),
           ) &&
             Object.assign(mergedRow, {
               disabled: true,
               whyDisabled: matchingRows.every(
                 (row?: Dynamic): Dynamic =>
-                  row.whyDisabled === SvgArrowPropertiesLabel,
+                  row.whyDisabled === SvgArrowPropertiesLabel(),
               )
-                ? SvgArrowPropertiesLabel
-                : mixedArrowheadReason,
+                ? SvgArrowPropertiesLabel()
+                : mixedArrowheadReason(),
             });
           mergedRow.spec?.longTail &&
             matchingRows.some(

@@ -10,22 +10,35 @@ import { selectedRootElementIds } from "../selection/element-order";
 import { inspectSvgArrow } from "../svg/arrows";
 import { setSvgLineEndpoints } from "../svg/layout";
 
-var GeometryFlipElementsLabel: Dynamic;
-var ThisComponentManagesItselfSoItMessage: Dynamic;
-var conditionalGroupFlipMessage: Dynamic;
-var ThisOnlyWrapsOtherLayersSoMessage: Dynamic;
-var ThisHasNoWidthOfItsMessage: Dynamic;
-var ThisHasNoHeightOfItsMessage: Dynamic;
-var ThisIsnTShownOnThePageMessage: Dynamic;
-var codedTransformFlipMessage: Dynamic;
-var inlineTextFlipMessage: Dynamic;
-var codedPositionFlipMessage: Dynamic;
-var ThisRepeatedElementCanTBeFlippedMessage: Dynamic;
-var FlippingThisWayWouldnTChangeItMessage: Dynamic;
-var FinishEditingThisDrawingSPointsToMessage: Dynamic;
-var finishCroppingToFlipMessage: Dynamic;
-var CouldnTFlipRightNowTryAgainMessage: Dynamic;
-var GeometryFlipElementsYtMytOytConfig: Dynamic;
+const GeometryFlipElementsLabel = (): string => uiMessage("inspector.flipElements.aComponentInstanceCanT");
+const ThisComponentManagesItselfSoItMessage = (): string => uiMessage("inspector.flipElements.thisComponentManagesItselfSo");
+const conditionalGroupFlipMessage = (): string => uiMessage("inspector.flipElements.aConditionalOrRepeatingGroup");
+const ThisOnlyWrapsOtherLayersSoMessage = (): string => uiMessage("inspector.flipElements.thisOnlyWrapsOtherLayers");
+const ThisHasNoWidthOfItsMessage = (): string => uiMessage("inspector.flipElements.thisHasNoWidthOf");
+const ThisHasNoHeightOfItsMessage = (): string => uiMessage("inspector.flipElements.thisHasNoHeightOf");
+const ThisIsnTShownOnThePageMessage = (): string => uiMessage("inspector.flipElements.thisIsnTShownOn");
+const codedTransformFlipMessage = (): string => uiMessage("inspector.flipElements.itsRotationOrScaleIs");
+const inlineTextFlipMessage = (): string => uiMessage("inspector.flipElements.partOfALineOf");
+const codedPositionFlipMessage = (): string => uiMessage("inspector.flipElements.itsPositionIsSetIn");
+const ThisRepeatedElementCanTBeFlippedMessage = (): string => uiMessage("inspector.flipElements.thisRepeatedElementCanT");
+const FlippingThisWayWouldnTChangeItMessage = (): string => uiMessage("inspector.flipElements.flippingThisWayWouldnT");
+const FinishEditingThisDrawingSPointsToMessage = (): string => uiMessage("inspector.flipElements.finishEditingThisDrawingS");
+const finishCroppingToFlipMessage = (): string => uiMessage("inspector.flipElements.finishCroppingToFlip");
+const CouldnTFlipRightNowTryAgainMessage = (): string => uiMessage("inspector.flipElements.couldnTFlipRightNow");
+// 拒绝原因 -> 被拒绝对象的描述；读取时取值，切换语言后立即生效
+const GeometryFlipElementsYtMytOytConfig = (): Record<string, string> => ({
+  [GeometryFlipElementsLabel()]: uiMessage("inspector.flipElements.describeComponentInstance"),
+  [ThisComponentManagesItselfSoItMessage()]: uiMessage("inspector.flipElements.describeSelfManagedComponent"),
+  [conditionalGroupFlipMessage()]: uiMessage("inspector.flipElements.describeConditionalGroup"),
+  [ThisOnlyWrapsOtherLayersSoMessage()]: uiMessage("inspector.flipElements.describeWrapperLayer"),
+  [ThisHasNoWidthOfItsMessage()]: uiMessage("inspector.flipElements.describeNoWidthLayer"),
+  [ThisHasNoHeightOfItsMessage()]: uiMessage("inspector.flipElements.describeNoHeightLayer"),
+  [ThisIsnTShownOnThePageMessage()]: uiMessage("inspector.flipElements.describeHiddenLayer"),
+  [codedTransformFlipMessage()]: uiMessage("inspector.flipElements.describeCodedTransform"),
+  [inlineTextFlipMessage()]: uiMessage("inspector.flipElements.describeInlineText"),
+  [codedPositionFlipMessage()]: uiMessage("inspector.flipElements.describeCodedPosition"),
+  [ThisRepeatedElementCanTBeFlippedMessage()]: uiMessage("inspector.flipElements.describeRepeatedElement"),
+});
 var GeometryFlipElementsTransformRotateScaleValues: Dynamic;
 var GeometryFlipElementsLimit: Dynamic;
 var minimumFlipOffset: Dynamic;
@@ -310,20 +323,20 @@ function elementFlipRefusal(
 ): Dynamic {
   let tagName: Dynamic = model.tagName(tid) ?? "";
   if (tagName === "dc-import" || tagName === "x-import")
-    return GeometryFlipElementsLabel;
+    return GeometryFlipElementsLabel();
   if (GeometryFlipElementsScIfScForPattern.test(tagName))
-    return conditionalGroupFlipMessage;
+    return conditionalGroupFlipMessage();
   if (model.isUneditable(tid))
-    return ThisComponentManagesItselfSoItMessage;
-  if (!inspection) return CouldnTFlipRightNowTryAgainMessage;
-  if (inspection.boxless) return ThisOnlyWrapsOtherLayersSoMessage;
-  if (inspection.unrendered) return ThisIsnTShownOnThePageMessage;
+    return ThisComponentManagesItselfSoItMessage();
+  if (!inspection) return CouldnTFlipRightNowTryAgainMessage();
+  if (inspection.boxless) return ThisOnlyWrapsOtherLayersSoMessage();
+  if (inspection.unrendered) return ThisIsnTShownOnThePageMessage();
   let transformText: Dynamic = model.effectiveStyleValue(tid, "transform");
   if (
     inspection.axisProps ||
     (inspection.transformed && ["", "none"].includes(transformText.trim()))
   )
-    return codedTransformFlipMessage;
+    return codedTransformFlipMessage();
   let endpoints: Dynamic = getSvgFlipEndpoints(model, tid);
   if (endpoints)
     return (
@@ -333,21 +346,21 @@ function elementFlipRefusal(
         : endpoints.shaft.sy === endpoints.shaft.ey &&
           2 * endpoints.y + endpoints.h === 2 * endpoints.shaft.sy
     )
-      ? FlippingThisWayWouldnTChangeItMessage
+      ? FlippingThisWayWouldnTChangeItMessage()
       : undefined;
-  if (inspection.inline) return inlineTextFlipMessage;
+  if (inspection.inline) return inlineTextFlipMessage();
   if (axis === "horizontal" ? inspection.flat?.x : inspection.flat?.y)
     return axis === "horizontal"
-      ? ThisHasNoWidthOfItsMessage
-      : ThisHasNoHeightOfItsMessage;
+      ? ThisHasNoWidthOfItsMessage()
+      : ThisHasNoHeightOfItsMessage();
   let flippedTransform: Dynamic = flipElementTransform(transformText, axis, inspection.centre);
   return flippedTransform === null
-    ? codedTransformFlipMessage
+    ? codedTransformFlipMessage()
     : flippedTransform === "offset"
-      ? codedPositionFlipMessage
+      ? codedPositionFlipMessage()
       : model.isLoopDriven(tid) &&
           flippedTransform !== flipElementTransform(transformText, axis)
-        ? ThisRepeatedElementCanTBeFlippedMessage
+        ? ThisRepeatedElementCanTBeFlippedMessage()
         : undefined;
 }
 function selectionFlipRefusal(
@@ -401,7 +414,7 @@ function selectionNeedsFlipInspection(
   return flipSelectionTargets(model, selection).some(
     (tid?: Dynamic): Dynamic =>
       elementFlipRefusal(model, tid, inspections.get(tid), "horizontal") ===
-      CouldnTFlipRightNowTryAgainMessage,
+      CouldnTFlipRightNowTryAgainMessage(),
   );
 }
 function flipModelSelection(
@@ -415,10 +428,10 @@ function flipModelSelection(
       (tid?: Dynamic): Dynamic =>
         elementFlipRefusal(model, tid, inspections.get(tid), axis),
     );
-  if (refusals.includes(CouldnTFlipRightNowTryAgainMessage))
+  if (refusals.includes(CouldnTFlipRightNowTryAgainMessage()))
     return {
       flipped: [],
-      refused: CouldnTFlipRightNowTryAgainMessage,
+      refused: CouldnTFlipRightNowTryAgainMessage(),
     };
   let flippedTids: Dynamic = [],
     roundCoordinate: Dynamic = (amount?: Dynamic): Dynamic =>
@@ -497,7 +510,7 @@ function flipModelSelection(
     refusals.find(
       (candidate?: Dynamic): Dynamic =>
         candidate !== undefined &&
-        candidate !== FlippingThisWayWouldnTChangeItMessage,
+        candidate !== FlippingThisWayWouldnTChangeItMessage(),
     ) ??
     (flippedTids.length === 0
       ? refusals.find((candidate?: Dynamic): Dynamic => candidate !== undefined)
@@ -517,10 +530,10 @@ function partialFlipMessage(
   reasons: Dynamic = {},
 ): Dynamic {
   let description: Dynamic =
-    GeometryFlipElementsYtMytOytConfig[reason] ?? reasons[reason];
+    GeometryFlipElementsYtMytOytConfig()[reason] ?? reasons[reason];
   return hasFlipped
     ? description !== undefined
-      ? uiMessage("inspector.flipElements.couldnTFlip") + description + ". The rest flipped."
+      ? uiMessage("inspector.flipElements.couldnTFlipPart", { what: description })
       : uiMessage("inspector.flipElements.partOfTheSelectionCouldn")
     : reason.endsWith(".")
       ? reason
@@ -566,49 +579,6 @@ export {
 };
 export function installEditorGeometryFlipElements(): () => void {
   return () => {
-    GeometryFlipElementsLabel = uiMessage("inspector.flipElements.aComponentInstanceCanT");
-    ThisComponentManagesItselfSoItMessage =
-      uiMessage("inspector.flipElements.thisComponentManagesItselfSo");
-    conditionalGroupFlipMessage =
-      uiMessage("inspector.flipElements.aConditionalOrRepeatingGroup");
-    ThisOnlyWrapsOtherLayersSoMessage =
-      uiMessage("inspector.flipElements.thisOnlyWrapsOtherLayers");
-    ThisHasNoWidthOfItsMessage =
-      uiMessage("inspector.flipElements.thisHasNoWidthOf");
-    ThisHasNoHeightOfItsMessage =
-      uiMessage("inspector.flipElements.thisHasNoHeightOf");
-    ThisIsnTShownOnThePageMessage =
-      uiMessage("inspector.flipElements.thisIsnTShownOn");
-    codedTransformFlipMessage =
-      // MineDesign: user-facing copy calls the agent "the agent", not Claude.
-      uiMessage("inspector.flipElements.itsRotationOrScaleIs");
-    inlineTextFlipMessage =
-      uiMessage("inspector.flipElements.partOfALineOf");
-    codedPositionFlipMessage =
-      uiMessage("inspector.flipElements.itsPositionIsSetIn");
-    ThisRepeatedElementCanTBeFlippedMessage =
-      uiMessage("inspector.flipElements.thisRepeatedElementCanT");
-    FlippingThisWayWouldnTChangeItMessage =
-      uiMessage("inspector.flipElements.flippingThisWayWouldnT");
-    FinishEditingThisDrawingSPointsToMessage =
-      uiMessage("inspector.flipElements.finishEditingThisDrawingS");
-    finishCroppingToFlipMessage = uiMessage("inspector.flipElements.finishCroppingToFlip");
-    CouldnTFlipRightNowTryAgainMessage =
-      uiMessage("inspector.flipElements.couldnTFlipRightNow");
-    GeometryFlipElementsYtMytOytConfig = {
-      [GeometryFlipElementsLabel]: "a component instance",
-      [ThisComponentManagesItselfSoItMessage]:
-        "a component that manages itself",
-      [conditionalGroupFlipMessage]: "a conditional or repeating group",
-      [ThisOnlyWrapsOtherLayersSoMessage]: "a layer that only wraps others",
-      [ThisHasNoWidthOfItsMessage]: "a layer with no width of its own",
-      [ThisHasNoHeightOfItsMessage]: "a layer with no height of its own",
-      [ThisIsnTShownOnThePageMessage]: "a hidden layer",
-      [codedTransformFlipMessage]: "an element rotated or scaled in code",
-      [inlineTextFlipMessage]: "part of a line of text",
-      [codedPositionFlipMessage]: "an element positioned in code",
-      [ThisRepeatedElementCanTBeFlippedMessage]: "a repeated element",
-    };
     GeometryFlipElementsTransformRotateScaleValues = [
       "transform",
       "rotate",

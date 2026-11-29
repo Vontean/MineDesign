@@ -6,8 +6,8 @@ import {
 import { hasBlockingOverlay } from "../chrome/overlay-state";
 import { isEditingInputTarget } from "./find";
 
-var KeyboardPasteLabel: Dynamic;
-var imagePasteFailureMessage: Dynamic;
+const KeyboardPasteLabel = (): string => uiMessage("inspector.paste.theImageWasnTPasted");
+const imagePasteFailureMessage = (): string => uiMessage("inspector.paste.theImageWasnTPasted2");
 var KeyboardPasteReplace: Dynamic;
 var KeyboardPasteJoinValue: Dynamic;
 var menuAndListboxSelector: Dynamic;
@@ -37,7 +37,7 @@ function imagePasteRefusal(
     ? isImagePaste
       ? {
           to: "nobody",
-          say: localizeMessage(KeyboardPasteLabel),
+          say: localizeMessage(KeyboardPasteLabel()),
         }
       : {
           to: "chrome",
@@ -46,7 +46,7 @@ function imagePasteRefusal(
       ? isTypingSurface
         ? {
             to: "nobody",
-            say: localizeMessage(imagePasteFailureMessage),
+            say: localizeMessage(imagePasteFailureMessage()),
           }
         : {
             to: "canvas",
@@ -111,10 +111,6 @@ export {
 };
 export function installEditorKeyboardPaste(): () => void {
   return () => {
-    KeyboardPasteLabel =
-      uiMessage("inspector.paste.theImageWasnTPasted");
-    imagePasteFailureMessage =
-      uiMessage("inspector.paste.theImageWasnTPasted2");
     KeyboardPasteReplace = (message?: Dynamic): Dynamic =>
       message.replace(uiMessage("inspector.paste.theImage"), uiMessage("inspector.paste.theVideo"));
     KeyboardPasteJoinValue = [

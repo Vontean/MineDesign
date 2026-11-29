@@ -769,7 +769,7 @@ interface ArtboardClipboardCaptureContext {
 export function copyArtboardAsPng(deps: ArtboardClipboardCaptureContext, file?: Dynamic): Dynamic {
         if (deps.execution.downloadsWithheld) return;
         if (deps.execution.isExportBusy())
-          return void deps.feedback.showToast(anotherExportRunningMessage);
+          return void deps.feedback.showToast(anotherExportRunningMessage());
         let artboard: Dynamic = deps.capture.pageContents.current.artboards.find(
             (item?: Dynamic): Dynamic => item.file === file,
           ),
@@ -797,8 +797,8 @@ export function copyArtboardAsPng(deps: ArtboardClipboardCaptureContext, file?: 
                 frameElement.getBoundingClientRect().width === 0
               ) {
                 failureMessage = deps.capture.artboardEntries.current.get(file)?.isBlocked()
-                  ? previewStoppedMessage
-                  : notVisibleMessage;
+                  ? previewStoppedMessage()
+                  : notVisibleMessage();
                 return null;
               }
               let captureResult: Dynamic = await captureArtboardImage(
@@ -832,13 +832,13 @@ export function copyArtboardAsPng(deps: ArtboardClipboardCaptureContext, file?: 
                       : null)
                   : ((failureMessage =
                       captureResult.softError === "zero-size"
-                        ? noSizeMessage
-                        : ItsPageHasNothingToDrawMessage),
+                        ? noSizeMessage()
+                        : ItsPageHasNothingToDrawMessage()),
                     null)
                 : null;
             } catch (error: Dynamic) {
               console.error("[copy-png] artboard", error);
-              failureMessage = ItsPictureCouldnTBeMadeTryMessage;
+              failureMessage = ItsPictureCouldnTBeMadeTryMessage();
               return null;
             } finally {
               deps.execution.setExportBusy(false);
@@ -854,7 +854,7 @@ export function copyArtboardAsPng(deps: ArtboardClipboardCaptureContext, file?: 
               if (writeResult === "copied") {
                 clearClipboardBuffers();
                 announce(
-                  copiedAsPngMessage,
+                  copiedAsPngMessage(),
                 );
                 if (state.clipped) {
                   let fileName: Dynamic = exportFileName(
@@ -904,7 +904,7 @@ export function copyArtboardAsPng(deps: ArtboardClipboardCaptureContext, file?: 
 export function copyArtboardAsSvg(deps: ArtboardClipboardCaptureContext, file?: Dynamic): Dynamic {
         if (deps.execution.downloadsWithheld) return;
         if (deps.execution.isExportBusy())
-          return void deps.feedback.showToast(anotherExportRunningMessage);
+          return void deps.feedback.showToast(anotherExportRunningMessage());
         let artboard: Dynamic = deps.capture.pageContents.current.artboards.find(
             (item?: Dynamic): Dynamic => item.file === file,
           ),
@@ -931,8 +931,8 @@ export function copyArtboardAsSvg(deps: ArtboardClipboardCaptureContext, file?: 
                 frameElement.getBoundingClientRect().width === 0
               ) {
                 failureMessage = deps.capture.artboardEntries.current.get(file)?.isBlocked()
-                  ? previewStoppedMessage
-                  : notVisibleMessage;
+                  ? previewStoppedMessage()
+                  : notVisibleMessage();
                 return null;
               }
               let captureOptions: Dynamic = artboard
@@ -977,13 +977,13 @@ export function copyArtboardAsSvg(deps: ArtboardClipboardCaptureContext, file?: 
                       : null)
                   : ((failureMessage =
                       captureResult.softError === "zero-size"
-                        ? noSizeMessage
-                        : conversionFailedMessage),
+                        ? noSizeMessage()
+                        : conversionFailedMessage()),
                     null)
                 : null;
             } catch (error: Dynamic) {
               console.error("[copy-svg] artboard", error);
-              failureMessage = conversionFailedMessage;
+              failureMessage = conversionFailedMessage();
               return null;
             } finally {
               deps.execution.setExportBusy(false);
@@ -999,7 +999,7 @@ export function copyArtboardAsSvg(deps: ArtboardClipboardCaptureContext, file?: 
               if (writeResult === "copied") {
                 clearClipboardBuffers();
                 announce(
-                  copiedAsSvgMessage,
+                  copiedAsSvgMessage(),
                 );
                 if (wasClipped) {
                   let canExportFull: Dynamic = deps.capture.canFitArtboard(file),

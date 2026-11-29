@@ -22,7 +22,7 @@ var PropertiesGradientEditorHandler: Dynamic;
 var PropertiesGradientEditorTest: Dynamic;
 var PropertiesGradientEditorAttrCalcPattern: Dynamic;
 var PropertiesGradientEditorPattern: Dynamic;
-var WrittenByHandInAFormMessage: Dynamic;
+const WrittenByHandInAFormMessage = (): string => uiMessage("inspector.gradientEditor.writtenByHandInA");
 var gradientTypeOptions: Dynamic;
 var jsxPropertiesGradientEditor: Dynamic;
 var PropertiesGradientEditorColorMixPattern: Dynamic;
@@ -572,7 +572,7 @@ function GradientEditor({
                     "aria-disabled": stop.locked === true ? true : undefined,
                     title:
                       stop.locked === true
-                        ? WrittenByHandInAFormMessage
+                        ? WrittenByHandInAFormMessage()
                         : undefined,
                     className: joinClassNames(
                       "absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 cursor-default touch-none rounded-full border-2 border-white p-0 shadow-card-ring",
@@ -651,7 +651,7 @@ function GradientEditor({
                     steppers={false}
                     disabled={isDisabled || stop.locked === true}
                     title={
-                      stop.locked === true ? (WrittenByHandInAFormMessage) : (undefined)
+                      stop.locked === true ? (WrittenByHandInAFormMessage()) : (undefined)
                     }
                     onValue={(nextPosition?: Dynamic): Dynamic =>
                       commitStops(
@@ -762,8 +762,6 @@ export function installEditorPropertiesGradientEditor(): () => void {
     PropertiesGradientEditorAttrCalcPattern =
       /\b(var|env|attr|calc|color-mix)\(|^\s*(currentcolor|inherit|initial|unset)\s*$/i;
     PropertiesGradientEditorPattern = /^\s*-?[\d.]+[a-z%]*\s*$/i;
-    WrittenByHandInAFormMessage =
-      uiMessage("inspector.gradientEditor.writtenByHandInA");
     gradientTypeOptions = (canChooseRadial?: Dynamic): Dynamic => [
       {
         value: "linear",

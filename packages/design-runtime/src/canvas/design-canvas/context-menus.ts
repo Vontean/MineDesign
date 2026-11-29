@@ -69,7 +69,7 @@ function buildArtboardContextMenu(deps: ArtboardMenuOptions, artboardFile?: Dyna
             targetCount > 1 ? " " + String(targetCount) + " artboards" : "",
           readOnlyReason: Dynamic = deps.editing.current
             ? undefined
-            : ViewOnlyYouCanInspectThisMessage,
+            : ViewOnlyYouCanInspectThisMessage(),
           canEdit: Dynamic = (): Dynamic => deps.editing.current && true,
           manifest: Dynamic = deps.manifest.current,
           artboard: Dynamic = manifest.artboards.find(
@@ -193,7 +193,7 @@ function buildArtboardContextMenu(deps: ArtboardMenuOptions, artboardFile?: Dyna
                     )
                   ? oversizedThumbnailMessage()
                   : undefined
-              : ViewOnlyYouCanInspectThisMessage,
+              : ViewOnlyYouCanInspectThisMessage(),
             onClick: (): Dynamic => {
               canEdit() && deps.setCover(artboardFile);
             },
@@ -265,7 +265,7 @@ function buildAnnotationContextMenu(deps: AnnotationMenuOptions, annotationId?: 
             hotkey: "cmd+c",
             disabledReason: deps.editing.current
               ? undefined
-              : ViewOnlyYouCanInspectThisMessage,
+              : ViewOnlyYouCanInspectThisMessage(),
             onClick: (): Dynamic => {
               deps.editing.current && deps.copyBoardsAndNotes(targetFiles, targetSelection.notes);
             },
@@ -278,7 +278,7 @@ function buildAnnotationContextMenu(deps: AnnotationMenuOptions, annotationId?: 
                 .shortcut,
             disabledReason: deps.editing.current
               ? undefined
-              : ViewOnlyYouCanInspectThisMessage,
+              : ViewOnlyYouCanInspectThisMessage(),
             onClick: (): Dynamic => {
               deps.editing.current &&
                 deps.duplicateObjects.current({
@@ -300,7 +300,7 @@ function buildAnnotationContextMenu(deps: AnnotationMenuOptions, annotationId?: 
               hotkey: axis === "horizontal" ? "shift+h" : "shift+v",
               disabledReason: deps.editing.current
                 ? ((isInSelection ? deps.flipRefusal() : undefined) ?? flipRefusal(axis))
-                : ViewOnlyYouCanInspectThisMessage,
+                : ViewOnlyYouCanInspectThisMessage(),
               onClick: (): Dynamic => {
                 isInSelection
                   ? deps.flipSelection.current(axis)
@@ -320,7 +320,7 @@ function buildAnnotationContextMenu(deps: AnnotationMenuOptions, annotationId?: 
                 }),
             disabledReason: deps.editing.current
               ? undefined
-              : ViewOnlyYouCanInspectThisMessage,
+              : ViewOnlyYouCanInspectThisMessage(),
             onClick: (): Dynamic => {
               deps.editing.current && deps.deleteBoardsAndNotes.current(targetSelection);
             },

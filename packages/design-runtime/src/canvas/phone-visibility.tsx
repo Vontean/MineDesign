@@ -1,4 +1,3 @@
-import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
 import {
   type Dynamic,
@@ -8,7 +7,8 @@ import { initializeNpm_usehooks_ts_p0, load_react } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
 
 var react_uPt: Dynamic;
-var phoneCanvasShowingPrefix: Dynamic;
+// 会话存储里的状态标记，是协议值而不是界面文案，不随语言变化
+const phoneCanvasShowingPrefix = "showing ";
 var phoneCanvasKilledMarker: Dynamic;
 var phoneCanvasDocumentMarker: Dynamic;
 var phoneCanvasDocumentId: Dynamic;
@@ -124,7 +124,6 @@ export function installCanvasPhoneVisibility(): () => void {
   return () => {
     initializeNpm_usehooks_ts_p0();
     react_uPt = toModuleNamespace(load_react(), 1);
-    phoneCanvasShowingPrefix = uiMessage("canvas.phoneVisibility.showing");
     phoneCanvasKilledMarker = "killed";
     phoneCanvasDocumentMarker = "__designPhoneCanvasDocument";
     phoneCanvasDocumentId =

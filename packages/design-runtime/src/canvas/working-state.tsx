@@ -93,7 +93,7 @@ function createCanvasWorkingState(deps?: Dynamic): Dynamic {
               (): Dynamic => (isAnnouncementPending = false),
             )),
         deps.say(
-          CanvasWorkingLabelAnimationLabel,
+          CanvasWorkingLabelAnimationLabel(),
           isQuiet,
           confirmAnnouncement,
         ));

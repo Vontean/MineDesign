@@ -202,8 +202,8 @@ export function useFullscreenPlaybackState({
     const adjacent = adjacentPrintableArtboard(boards, current, direction);
     if (!adjacent) {
       announce(printableArtboards(boards).length <= 1
-        ? ThisIsTheOnlyArtboardMessage
-        : direction > 0 ? ThisIsTheLastArtboardMessage : ThisIsTheFirstArtboardMessage);
+        ? ThisIsTheOnlyArtboardMessage()
+        : direction > 0 ? ThisIsTheLastArtboardMessage() : ThisIsTheFirstArtboardMessage());
       return false;
     }
     openArtboardRef.current(adjacent.artboard.file);

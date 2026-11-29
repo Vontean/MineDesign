@@ -60,8 +60,9 @@ export function installEditorClipboardWorkingFiles(): () => void {
   return () => {
     ClipboardWorkingFilesHandler = (announcementDetail?: Dynamic): Dynamic =>
       // MineDesign: user-facing copy calls the agent "the agent", not Claude.
-      uiMessage("inspector.workingFiles.theAgentIsAdding") +
-      AccessibilityAnnouncementsHandler(announcementDetail);
+      uiMessage("inspector.workingFiles.theAgentIsAddingItems", {
+        artboards: AccessibilityAnnouncementsHandler(announcementDetail),
+      });
     reactClipboardWorkingFiles = toModuleNamespace(
       load_react(),
       1,

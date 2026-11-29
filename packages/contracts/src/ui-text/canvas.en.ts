@@ -438,7 +438,6 @@ export const en = {
   "canvas.layoutGuides.toBottom": "to bottom",
   "canvas.pageOperations.one": "one ",
   "canvas.pageOperations.other": "other ",
-  "canvas.phoneVisibility.showing": "showing ",
   "canvas.workingState.thatArtboardIsPlaying": "that artboard is playing.",
   "canvas.workingState.thatArtboardDidNotAnswer": "that artboard did not answer in time; try again.",
   "canvas.workingState.nothingCouldTravelTryAgain": "nothing could travel; try again.",

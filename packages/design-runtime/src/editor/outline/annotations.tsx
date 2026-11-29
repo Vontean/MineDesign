@@ -11,9 +11,9 @@ import { OutlineNativeMenuLabelGlyphConfig as elementLabelGlyph, OutlineNativeMe
 import { toModuleNamespace } from "../../module-helpers";
 
 var OutlineAnnotationsSlice: Dynamic;
-var ViewOnlyYouCanInspectThisMessage: Dynamic;
-var OutlineAnnotationsLabel: Dynamic;
-var ADrawnLineOrPathCannotMessage: Dynamic;
+const ViewOnlyYouCanInspectThisMessage = (): string => uiMessage("inspector.annotations.viewOnlyYouCanInspect");
+const OutlineAnnotationsLabel = (): string => uiMessage("inspector.annotations.selectAnElementFirst");
+const ADrawnLineOrPathCannotMessage = (): string => uiMessage("inspector.annotations.aDrawnLineOrPath");
 var reactOutlineAnnotations: Dynamic;
 var OutlineAnnotationsIsWorkerConfig: Dynamic;
 var OutlineAnnotationsIsWorkerOnOmEventRoundtripConfig: Dynamic;
@@ -125,11 +125,6 @@ export function installEditorOutlineAnnotations(): () => void {
       items.length > OutlineNativeMenuLimit
         ? `${items.slice(0, 13)}\u2026${items.slice(-12)}`
         : items;
-    ViewOnlyYouCanInspectThisMessage =
-      uiMessage("inspector.annotations.viewOnlyYouCanInspect");
-    OutlineAnnotationsLabel = uiMessage("inspector.annotations.selectAnElementFirst");
-    ADrawnLineOrPathCannotMessage =
-      uiMessage("inspector.annotations.aDrawnLineOrPath");
     reactOutlineAnnotations = toModuleNamespace(
       load_react(),
       1,

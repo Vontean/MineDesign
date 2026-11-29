@@ -29,7 +29,7 @@ var parseOptionalPixelValue: Dynamic;
 var serializeOptionalPixelValue: Dynamic;
 var designSwatchCssVariable: Dynamic;
 var editListToStylePairs: Dynamic;
-var unsupportedQuickPanelValueMessage: Dynamic;
+const unsupportedQuickPanelValueMessage = (): string => uiMessage("inspector.quickPanelBindings.thatValueCanTBe");
 var areStyleEditsSupported: Dynamic;
 var quickPanelStyleIo: Dynamic;
 var emptyQuickPanelStyleEdits: Dynamic;
@@ -825,8 +825,6 @@ export function installPropertiesQuickPanelBindings(): () => void {
       edits.map(
         (edit?: Dynamic): Dynamic => [edit.prop, edit.value ?? undefined],
       );
-    unsupportedQuickPanelValueMessage =
-      uiMessage("inspector.quickPanelBindings.thatValueCanTBe");
     areStyleEditsSupported = (edits?: Dynamic): Dynamic =>
       normalizeStyleEdits(
         edits.map((edit?: Dynamic): Dynamic => [edit.prop, edit.value]),
@@ -835,7 +833,7 @@ export function installPropertiesQuickPanelBindings(): () => void {
       commit: (edits?: Dynamic): Dynamic => {
         areStyleEditsSupported(edits)
           ? io.set(editListToStylePairs(edits))
-          : showEditorToast(unsupportedQuickPanelValueMessage);
+          : showEditorToast(unsupportedQuickPanelValueMessage());
       },
       live: (edits?: Dynamic): Dynamic => {
         areStyleEditsSupported(edits) &&

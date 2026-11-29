@@ -22,7 +22,7 @@ function PropertyRow({
   title: title,
   labelProps: labelProps,
   actions: actions,
-  actionsLabel = ColorContrastCopyLabel,
+  actionsLabel = ColorContrastCopyLabel(),
   defaultActionsOpen = false,
   trailing: trailing,
   className: className,

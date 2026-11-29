@@ -1480,7 +1480,7 @@ function useCanvasComments(hookOptions?: Dynamic): Dynamic {
             announce(
               (): Dynamic =>
                 isCommentModeRef.current
-                  ? commentModePausedMessage
+                  ? commentModePausedMessage()
                   : null,
             );
         },

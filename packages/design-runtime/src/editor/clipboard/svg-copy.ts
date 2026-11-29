@@ -165,7 +165,7 @@ function svgCopyErrorMessage(error?: Dynamic): Dynamic {
   let message: Dynamic = error instanceof Error ? error.message : "";
   return /^(executeJavaScript timed out|preview is blocked)/.test(message)
     ? describeCaptureFailure(error)
-    : genericCopyFailureMessage;
+    : genericCopyFailureMessage();
 }
 async function writeClipboardSvg(
   svgPromise?: Dynamic,

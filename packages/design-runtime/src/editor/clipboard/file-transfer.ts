@@ -12,7 +12,7 @@ var ClipboardFileTransferKind: Dynamic;
 var ClipboardFileTransferHandler: Dynamic;
 var unreadableNotesAndShapesMessage: Dynamic;
 var leftOutShapesMessage: Dynamic;
-var VideosCanTBePastedFromAnotherMessage: Dynamic;
+const VideosCanTBePastedFromAnotherMessage = (): string => uiMessage("inspector.fileTransfer.videosCanTBePasted");
 var ClipboardFileTransferToUpperCase: Dynamic;
 var leftOutPicturesAndVideosMessage: Dynamic;
 var copyAgainMessage: Dynamic;
@@ -524,8 +524,6 @@ export function installEditorClipboardFileTransfer(): () => void {
       `; ${count === 1 ? "1 note or shape" : String(count) + " notes and shapes"} could not be read`;
     leftOutShapesMessage = (count?: Dynamic): Dynamic =>
       `; ${count === 1 ? "1 shape" : String(count) + " shapes"} left out (copy ${count === 1 ? "it" : "them"} with an artboard to bring ${count === 1 ? "it" : "them"})`;
-    VideosCanTBePastedFromAnotherMessage =
-      uiMessage("inspector.fileTransfer.videosCanTBePasted");
     ClipboardFileTransferToUpperCase = (text?: Dynamic): Dynamic =>
       text.charAt(0).toUpperCase() + text.slice(1);
     leftOutPicturesAndVideosMessage = (
@@ -535,7 +533,7 @@ export function installEditorClipboardFileTransfer(): () => void {
       let pictureCount: Dynamic = total - videoCount;
       return (
         (videoCount > 0
-          ? `; ${ClipboardFileTransferHandler(videoCount, "video")} left out (${VideosCanTBePastedFromAnotherMessage})`
+          ? `; ${ClipboardFileTransferHandler(videoCount, "video")} left out (${VideosCanTBePastedFromAnotherMessage()})`
           : "") +
         (pictureCount > 0
           ? `; ${ClipboardFileTransferHandler(pictureCount, "picture")} left out (${copyAgainMessage(pictureCount)})`
@@ -575,16 +573,16 @@ export function installEditorClipboardFileTransfer(): () => void {
         " with " + ClipboardFileTransferKind(annotations),
       onlyLeftOut: (pictureTotal?: Dynamic, videoCount: Dynamic = 0): Dynamic =>
         pictureTotal - videoCount <= 0
-          ? uiMessage("inspector.fileTransfer.nothingToPasteAddHere", { reason: String(VideosCanTBePastedFromAnotherMessage), items: String(videoCount === 1 ? "the video" : "them") })
+          ? uiMessage("inspector.fileTransfer.nothingToPasteAddHere", { reason: String(VideosCanTBePastedFromAnotherMessage()), items: String(videoCount === 1 ? "the video" : "them") })
           : uiMessage("inspector.fileTransfer.nothingToPasteReasons", { firstReason: String(includedPictureMessage(pictureTotal - videoCount)), secondReason: String(ClipboardFileTransferToUpperCase(copyAgainMessage(pictureTotal - videoCount))) }) +
             (videoCount > 0
-              ? ` ${ClipboardFileTransferToUpperCase(VideosCanTBePastedFromAnotherMessage)}.`
+              ? ` ${ClipboardFileTransferToUpperCase(VideosCanTBePastedFromAnotherMessage())}.`
               : ""),
       onlyShapes:
         "Nothing to paste: shapes paste into another canvas only together with an artboard. Copy them with one to bring them.",
       alsoLeftOut: (pictureTotal?: Dynamic, videoCount: Dynamic = 0): Dynamic =>
         (videoCount > 0
-          ? ` ${ClipboardFileTransferToUpperCase(VideosCanTBePastedFromAnotherMessage)}.`
+          ? ` ${ClipboardFileTransferToUpperCase(VideosCanTBePastedFromAnotherMessage())}.`
           : "") +
         (pictureTotal - videoCount > 0
           ? ` ${ClipboardFileTransferToUpperCase(includedPictureMessage(pictureTotal - videoCount))}: ${copyAgainMessage(pictureTotal - videoCount)}.`

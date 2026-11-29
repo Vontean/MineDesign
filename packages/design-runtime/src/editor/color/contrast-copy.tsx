@@ -9,31 +9,32 @@ import { toModuleNamespace } from "../../module-helpers";
 
 var reactColorContrastCopy: Dynamic;
 var ResetValue: Dynamic;
-var ColorContrastCopyLabel: Dynamic;
-var ColorContrastCopyHandler: Dynamic;
+const ColorContrastCopyLabel = (): string => uiMessage("inspector.contrastCopy.moreActions");
+const ColorContrastCopyHandler = (section?: Dynamic): string =>
+  uiMessage("inspector.contrastCopy.addToSection", { section: String(section) });
 var CloseValue: Dynamic;
 var TypeValue: Dynamic;
 var MixedValue: Dynamic;
 var ColorValue: Dynamic;
-var ColorContrastCopySearchColorsLabel: Dynamic;
-var ColorContrastCopyNoMatchesLabel: Dynamic;
-var InThisArtboardMessage: Dynamic;
-var ColorContrastCopyInTheseArtboardsLabel: Dynamic;
-var ColorContrastCopySearchStylesLabel: Dynamic;
+const ColorContrastCopySearchColorsLabel = (): string => uiMessage("inspector.contrastCopy.searchColors");
+const ColorContrastCopyNoMatchesLabel = (): string => uiMessage("inspector.contrastCopy.noMatches");
+const InThisArtboardMessage = (): string => uiMessage("inspector.contrastCopy.inThisArtboard");
+const ColorContrastCopyInTheseArtboardsLabel = (): string => uiMessage("inspector.contrastCopy.inTheseArtboards");
+const ColorContrastCopySearchStylesLabel = (): string => uiMessage("inspector.contrastCopy.searchStyles");
 var IncreaseValue: Dynamic;
 var DecreaseValue: Dynamic;
 var InheritedValue: Dynamic;
-var ColorContrastCopyPerSideLabel: Dynamic;
-var ColorContrastCopyPerCornerLabel: Dynamic;
+const ColorContrastCopyPerSideLabel = (): string => uiMessage("inspector.contrastCopy.perSide");
+const ColorContrastCopyPerCornerLabel = (): string => uiMessage("inspector.contrastCopy.perCorner");
 var EditValue: Dynamic;
 var HideValue: Dynamic;
-var ColorContrastCopyValuesDifferLabel: Dynamic;
+const ColorContrastCopyValuesDifferLabel = (): string => uiMessage("inspector.contrastCopy.theValuesDifferMakeThem");
 var ColorContrastCopyTopRightBottomValues: Dynamic;
 var ColorContrastCopyItems: Dynamic;
 var OnValue: Dynamic;
-var ColorContrastCopyGoodContrastLabel: Dynamic;
-var ColorContrastCopyPoorContrastLabel: Dynamic;
-var ColorContrastCopyUseReadableShadeLabel: Dynamic;
+const ColorContrastCopyGoodContrastLabel = (): string => uiMessage("inspector.contrastCopy.goodContrast");
+const ColorContrastCopyPoorContrastLabel = (): string => uiMessage("inspector.contrastCopy.poorContrast");
+const ColorContrastCopyUseReadableShadeLabel = (): string => uiMessage("inspector.contrastCopy.useAReadableShade");
 function invalidNumericValueMessage(
   fieldName?: Dynamic,
   unitHint?: Dynamic,
@@ -55,7 +56,7 @@ function additionalPassingGroundsMessage(count?: Dynamic): Dynamic {
 }
 function contrastSentence(result?: Dynamic): Dynamic {
   return (
-    (result.passes ? ColorContrastCopyGoodContrastLabel : ColorContrastCopyPoorContrastLabel) +
+    (result.passes ? ColorContrastCopyGoodContrastLabel() : ColorContrastCopyPoorContrastLabel()) +
     ", " +
     result.ratio +
     " " +
@@ -137,26 +138,15 @@ export function installEditorColorContrastCopy(): () => void {
     );
     initializeCdsIndex();
     ResetValue = "Reset";
-    ColorContrastCopyLabel = uiMessage("inspector.contrastCopy.moreActions");
-    ColorContrastCopyHandler = (target?: Dynamic): Dynamic => uiMessage("inspector.contrastCopy.addTo") + target;
     CloseValue = "Close";
     TypeValue = "Type";
     MixedValue = "Mixed";
     ColorValue = "Color";
-    ColorContrastCopySearchColorsLabel = uiMessage("inspector.contrastCopy.searchColors");
-    ColorContrastCopyNoMatchesLabel = uiMessage("inspector.contrastCopy.noMatches");
-    InThisArtboardMessage = uiMessage("inspector.contrastCopy.inThisArtboard");
-    ColorContrastCopyInTheseArtboardsLabel = uiMessage("inspector.contrastCopy.inTheseArtboards");
-    ColorContrastCopySearchStylesLabel = uiMessage("inspector.contrastCopy.searchStyles");
     IncreaseValue = "Increase";
     DecreaseValue = "Decrease";
     InheritedValue = "inherited";
-    ColorContrastCopyPerSideLabel = uiMessage("inspector.contrastCopy.perSide");
-    ColorContrastCopyPerCornerLabel = uiMessage("inspector.contrastCopy.perCorner");
     EditValue = "Edit";
     HideValue = "Hide";
-    ColorContrastCopyValuesDifferLabel =
-      uiMessage("inspector.contrastCopy.theValuesDifferMakeThem");
     ColorContrastCopyTopRightBottomValues = ["Top", "Right", "Bottom", "Left"];
     ColorContrastCopyItems = [
       uiMessage("inspector.contrastCopy.topLeft"),
@@ -165,8 +155,5 @@ export function installEditorColorContrastCopy(): () => void {
       uiMessage("inspector.contrastCopy.bottomLeft"),
     ];
     OnValue = "on";
-    ColorContrastCopyGoodContrastLabel = uiMessage("inspector.contrastCopy.goodContrast");
-    ColorContrastCopyPoorContrastLabel = uiMessage("inspector.contrastCopy.poorContrast");
-    ColorContrastCopyUseReadableShadeLabel = uiMessage("inspector.contrastCopy.useAReadableShade");
   };
 }

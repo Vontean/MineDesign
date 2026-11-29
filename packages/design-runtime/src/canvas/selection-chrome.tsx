@@ -18,7 +18,7 @@ import { toModuleNamespace } from "../module-helpers";
 var jsx__b: Dynamic;
 var resizeGripCursorOverrides: Dynamic;
 var noopResizeGrip: Dynamic;
-var selectionResizeDisabledMessage: Dynamic;
+const selectionResizeDisabledMessage = (): string => uiMessage("canvas.selectionChrome.nothingInThisSelectionCan");
 var selectionRotateDisabledMessages: Dynamic;
 function resizeGripCompassDirection(grip?: Dynamic): Dynamic {
   return (
@@ -221,7 +221,7 @@ function SelectionChromeOverlay({
                             ring.k === "grip" &&
                             interactive &&
                             ring.noResize
-                              ? selectionResizeDisabledMessage
+                              ? selectionResizeDisabledMessage()
                               : undefined
                           }
                           onResizeStart={
@@ -338,15 +338,13 @@ export function installCanvasSelectionChrome(): () => void {
       1,
     );
     resizeGripCursorOverrides = {
-      n: ThePageLayoutPlacesTheTopMessage,
-      w: ThePageLayoutPlacesTheTopMessage,
-      nw: ThePageLayoutPlacesTheTopMessage,
-      ne: ThePageLayoutPlacesTheTopMessage,
-      sw: ThePageLayoutPlacesTheTopMessage,
+      get n() { return ThePageLayoutPlacesTheTopMessage(); },
+      get w() { return ThePageLayoutPlacesTheTopMessage(); },
+      get nw() { return ThePageLayoutPlacesTheTopMessage(); },
+      get ne() { return ThePageLayoutPlacesTheTopMessage(); },
+      get sw() { return ThePageLayoutPlacesTheTopMessage(); },
     };
     noopResizeGrip = (): Dynamic => {};
-    selectionResizeDisabledMessage =
-      uiMessage("canvas.selectionChrome.nothingInThisSelectionCan");
     selectionRotateDisabledMessages = {
       none: "Nothing in this selection can be rotated.",
       layout:

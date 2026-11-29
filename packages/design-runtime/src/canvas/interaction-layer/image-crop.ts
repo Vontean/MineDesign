@@ -79,7 +79,7 @@ export function useImageCropLifecycle({
         (item?: Dynamic): Dynamic => item.id === annotationId,
       );
       if (flipCheckAnnotation && imageFlipCss(flipCheckAnnotation))
-        return void onSetMoveSay?.(CropDoesNotWorkWhileThisMessage);
+        return void onSetMoveSay?.(CropDoesNotWorkWhileThisMessage());
       (0, reactDomVectorToolState.flushSync)(blurBeforeCrop);
       let imageAnnotation: Dynamic = (getCurrentManifest().annotations ?? []).find(
           (item?: Dynamic): Dynamic => item.id === annotationId,

@@ -26,7 +26,7 @@ var noDesignColorTokens: Dynamic;
 var emptyArtboardColors: Dynamic;
 var emptyDefinedVars: Dynamic;
 var toastDedupeWindowMs: Dynamic;
-var editorStillLoadingMessage: Dynamic;
+const editorStillLoadingMessage = (): string => uiMessage("inspector.editor.editorIsStillLoadingTry");
 var maxPastedTextLength: Dynamic;
 var modifierOnlyKeys: Dynamic;
 var pickerInteractionListeners: Dynamic;
@@ -38,10 +38,10 @@ var InspectorEditorFontFamilyFontWeightFontSizeSet: Dynamic;
 var contrastAffectingProperties: Dynamic;
 var pickerFollowedSelectionKey: Dynamic;
 var InspectorEditorPropLabelSpecConfig: Dynamic;
-var selectOneElementForPngMessage: Dynamic;
-var selectOneElementForSvgMessage: Dynamic;
-var contentSizedReason: Dynamic;
-var inspectorSingleSelectionMessage: Dynamic;
+const selectOneElementForPngMessage = (): string => uiMessage("inspector.editor.selectJustOneElementTo");
+const selectOneElementForSvgMessage = (): string => uiMessage("inspector.editor.selectJustOneElementTo2");
+const contentSizedReason = (): string => uiMessage("inspector.editor.sizedByItsContentDouble");
+const inspectorSingleSelectionMessage = (): string => uiMessage("inspector.editor.onePageAtTheFrame");
 function markBlockedDragElements(
   model?: Dynamic,
   tids?: Dynamic,
@@ -163,8 +163,6 @@ export function installEditorInspectorEditor(): () => void {
     emptyArtboardColors = [];
     emptyDefinedVars = new Set();
     toastDedupeWindowMs = 5e3;
-    editorStillLoadingMessage =
-      uiMessage("inspector.editor.editorIsStillLoadingTry");
     maxPastedTextLength = 2 * 1024 * 1024;
     modifierOnlyKeys = new Set([
       "Meta",
@@ -244,11 +242,5 @@ export function installEditorInspectorEditor(): () => void {
       },
       value: null,
     };
-    selectOneElementForPngMessage = uiMessage("inspector.editor.selectJustOneElementTo");
-    selectOneElementForSvgMessage = uiMessage("inspector.editor.selectJustOneElementTo2");
-    contentSizedReason =
-      uiMessage("inspector.editor.sizedByItsContentDouble");
-    inspectorSingleSelectionMessage =
-      uiMessage("inspector.editor.onePageAtTheFrame");
   };
 }

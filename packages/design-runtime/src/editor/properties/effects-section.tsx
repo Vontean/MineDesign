@@ -19,7 +19,7 @@ function propertyEffectAddItems(
   shadowTarget: Dynamic = "box",
   dropShadowDisabledReason?: Dynamic,
   hasSilhouette: Dynamic = false,
-  silhouetteReason: Dynamic = NotOnDiamondOrArrowShapesMessage,
+  silhouetteReason: Dynamic = NotOnDiamondOrArrowShapesMessage(),
 ): Dynamic {
   let items: Dynamic = [],
     shadowProperty: Dynamic = getShadowProperty(nodeKind, shadowTarget);
@@ -64,7 +64,7 @@ function propertyEffectAddItems(
             onSelect: (): Dynamic => {},
             disabledReason: hasSilhouette
               ? silhouetteReason
-              : InnerShadowNeedsAFillOrMessage,
+              : InnerShadowNeedsAFillOrMessage(),
           }
         : {
             get label() { return uiMessage("inspector.effectsSection.innerShadow"); },

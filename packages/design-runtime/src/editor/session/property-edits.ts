@@ -112,7 +112,7 @@ export function applySelectionPropertyEdit(deps: PropertyEditDependencies, prop?
             deps.selection.advanceSelectionSequence();
             deps.selection.setSelection(null);
           }
-          announce(linkRemovedMessage);
+          announce(linkRemovedMessage());
           deps.feedback.cacheFeedbackLabel(
             `${docState.path}: removed link on destination clear (kept content)`,
           );

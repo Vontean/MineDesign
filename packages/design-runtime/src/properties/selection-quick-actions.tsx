@@ -123,8 +123,8 @@ function buildQuickActionSwatches(
     artboardSwatches.length > 0
       ? {
           label: isCrossFile
-            ? inTheseArtboardsLabel
-            : InThisArtboardMessage,
+            ? inTheseArtboardsLabel()
+            : InThisArtboardMessage(),
           colors: artboardSwatches,
         }
       : undefined,

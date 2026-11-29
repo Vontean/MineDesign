@@ -62,8 +62,8 @@ function PropertySidesRow({
   let kindLabel: Dynamic =
       expandLabel ??
       (kind === "corner"
-        ? perCornerLabel
-        : perSideLabel),
+        ? perCornerLabel()
+        : perSideLabel()),
     partNames: Dynamic =
       partLabels ??
       (kind === "corner"
@@ -118,7 +118,7 @@ function PropertySidesRow({
         reason={
           toggleDisabledReason ??
           (!isDisabled && hasDifferentSides && isExpanded
-            ? valuesDifferLabel
+            ? valuesDifferLabel()
             : undefined)
         }
         wrapperClassName={"shrink-0"}

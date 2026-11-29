@@ -107,7 +107,7 @@ export function createCanvasQuickProperties({
     cropping: cropping !== null && cropping === probeEl?.tid,
     cropReason: target !== null && "off" in target
       ? SessionElementStateUnloadedTurnedAutoConfig[target.off]
-      : target?.tid === probeEl?.tid ? undefined : CropIsNotAvailableHereForMessage,
+      : target?.tid === probeEl?.tid ? undefined : CropIsNotAvailableHereForMessage(),
     onReplaceImage: allowImage
       ? () => pickReplacementImage({
           artboardEntriesRef, showRejection, selectionProbe, framePickState, framePickStateRef,

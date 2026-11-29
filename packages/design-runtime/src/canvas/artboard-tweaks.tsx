@@ -125,7 +125,7 @@ function ArtboardTweaksRow({
         }
         disabled={readonly}
         title={
-          readonly ? (ViewOnlyYouCanInspectThisMessage) : (uiMessage("canvas.artboardTweaks.showAllTweaks"))
+          readonly ? (ViewOnlyYouCanInspectThisMessage()) : (uiMessage("canvas.artboardTweaks.showAllTweaks"))
         }
         aria-label={
           chipCount === tweakEntries.length ? (undefined) : (uiMessage("canvas.artboardTweaks.showRemainingTweaks", { remaining: String(String(chipCount)), total: String(String(tweakEntries.length)) }))

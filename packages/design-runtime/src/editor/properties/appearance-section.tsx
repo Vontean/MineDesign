@@ -31,15 +31,15 @@ var PropertiesAppearanceSectionMapValue: Dynamic;
 var jsxForUseVisibleInspectorProperties: Dynamic;
 var PropertiesAppearanceSectionSubscribers: Dynamic;
 var PropertiesAppearanceSectionFillProperties: Dynamic;
-var PropertiesAppearanceSectionLabel: Dynamic;
-var PropertiesAppearanceSectionFixedSizeMessage: Dynamic;
-var ACanvasPictureShowsAnUploadedMessage: Dynamic;
-var PropertiesAppearanceSectionNoteHeightMessage: Dynamic;
-var PropertiesAppearanceSectionTitleSizeMessage: Dynamic;
-var PropertiesAppearanceSectionOvalRoundMessage: Dynamic;
+const PropertiesAppearanceSectionLabel = (): string => uiMessage("inspector.appearanceSection.canvasObjectsArePlacedFreely");
+const PropertiesAppearanceSectionFixedSizeMessage = (): string => uiMessage("inspector.appearanceSection.aCanvasObjectHasA");
+const ACanvasPictureShowsAnUploadedMessage = (): string => uiMessage("inspector.appearanceSection.aCanvasPictureShowsAn");
+const PropertiesAppearanceSectionNoteHeightMessage = (): string => uiMessage("inspector.appearanceSection.aNoteIsAsTall");
+const PropertiesAppearanceSectionTitleSizeMessage = (): string => uiMessage("inspector.appearanceSection.aTitleIsAsWide");
+const PropertiesAppearanceSectionOvalRoundMessage = (): string => uiMessage("inspector.appearanceSection.anOvalIsAlwaysRound");
 var PropertiesAppearanceSectionFontStyleOptions: Dynamic;
-var PropertiesAppearanceSectionFillOnlyMessage: Dynamic;
-var PropertiesAppearanceSectionReplaceVideoMessage: Dynamic;
+const PropertiesAppearanceSectionFillOnlyMessage = (): string => uiMessage("inspector.appearanceSection.aCanvasObjectPaintsA");
+const PropertiesAppearanceSectionReplaceVideoMessage = (): string => uiMessage("inspector.appearanceSection.replaceItFromTheStrip");
 var PropertiesAppearanceSectionImageVideoRectConfig: Dynamic;
 var PropertiesAppearanceSectionWidthHeightPositionSet: Dynamic;
 var PropertiesAppearanceSectionNoteTitle1Config: Dynamic;
@@ -1021,17 +1021,6 @@ export function installEditorPropertiesAppearanceSection(): () => void {
     PropertiesAppearanceSectionFillProperties = new Set(
       PlatformFileContentBackgroundBackgroundColorOpacityValues,
     );
-    PropertiesAppearanceSectionLabel =
-      uiMessage("inspector.appearanceSection.canvasObjectsArePlacedFreely");
-    PropertiesAppearanceSectionFixedSizeMessage =
-      uiMessage("inspector.appearanceSection.aCanvasObjectHasA");
-    ACanvasPictureShowsAnUploadedMessage =
-      uiMessage("inspector.appearanceSection.aCanvasPictureShowsAn");
-    PropertiesAppearanceSectionNoteHeightMessage =
-      uiMessage("inspector.appearanceSection.aNoteIsAsTall");
-    PropertiesAppearanceSectionTitleSizeMessage =
-      uiMessage("inspector.appearanceSection.aTitleIsAsWide");
-    PropertiesAppearanceSectionOvalRoundMessage = uiMessage("inspector.appearanceSection.anOvalIsAlwaysRound");
     PropertiesAppearanceSectionFontStyleOptions = [
       {
         weight: 400,
@@ -1050,10 +1039,6 @@ export function installEditorPropertiesAppearanceSection(): () => void {
         italic: true,
       },
     ];
-    PropertiesAppearanceSectionFillOnlyMessage =
-      uiMessage("inspector.appearanceSection.aCanvasObjectPaintsA");
-    PropertiesAppearanceSectionReplaceVideoMessage =
-      uiMessage("inspector.appearanceSection.replaceItFromTheStrip");
     PropertiesAppearanceSectionImageVideoRectConfig = {
       image: new Set(["size", "sizing", "image", "appearance", "effects"]),
       video: new Set(["size", "sizing", "media", "appearance", "effects"]),

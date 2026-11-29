@@ -535,7 +535,7 @@ export function applyUndoRedoStep(deps: { readonly showToast: Dynamic; readonly 
                 ),
                 announceNothingChanged: Dynamic = (): Dynamic =>
                   announce(
-                    NothingChangedThatStepNoLongerMessage,
+                    NothingChangedThatStepNoLongerMessage(),
                   );
               announcementMode === "partner"
                 ? deps.applyBound(step.bound, direction, announceNothingChanged)

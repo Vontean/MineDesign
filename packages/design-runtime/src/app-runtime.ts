@@ -427,11 +427,9 @@ import { installEditorInspectorPopoverPosition } from "./editor/inspector/popove
 import { installEditorInspectorColorPick } from "./editor/inspector/color-pick";
 import { installEditorSessionTypingQuiet } from "./editor/session/typing-quiet";
 import { installEditorModelSelectionRelocation } from "./editor/model/selection-relocation";
-import { installEditorTextPlaceholder } from "./editor/text/placeholder";
 import { installEditorModelAdoption } from "./editor/model/adoption";
 import { installEditorLayoutGroupCapture } from "./editor/layout/group-capture";
 import { installEditorLayoutGrouping } from "./editor/layout/grouping";
-import { installEditorLayoutUngrouping } from "./editor/layout/ungrouping";
 import { installEditorSelectionTreeNavigation } from "./editor/selection/tree-navigation";
 import { installEditorSelectionNudge } from "./editor/selection/nudge";
 import { installEditorSelectionStacking } from "./editor/selection/stacking";
@@ -1014,11 +1012,9 @@ export function createDesignRuntime(
     installEditorInspectorColorPick(),
     installEditorSessionTypingQuiet(),
     installEditorModelSelectionRelocation(),
-    installEditorTextPlaceholder(),
     installEditorModelAdoption(),
     installEditorLayoutGroupCapture(),
     installEditorLayoutGrouping(),
-    installEditorLayoutUngrouping(),
     installEditorSelectionTreeNavigation(),
     installEditorSelectionNudge(),
     installEditorSelectionStacking(),

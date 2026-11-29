@@ -78,7 +78,7 @@ function editorColorSwatches(tokens?: Dynamic): Dynamic {
 function artboardColorSwatchGroup(items?: Dynamic): Dynamic {
   return items.length > 0
     ? {
-        label: InThisArtboardMessage,
+        label: InThisArtboardMessage(),
         colors: items,
       }
     : undefined;

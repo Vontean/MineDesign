@@ -214,12 +214,12 @@ function AnnotationInspector({
               ]) ??
           PropertiesAppearanceSectionImageVideoRectConfig.rect,
         readOnlyReason: Dynamic = readOnly
-          ? ViewOnlyYouCanInspectThisMessage
+          ? ViewOnlyYouCanInspectThisMessage()
           : undefined,
         fixedSizeReason: Dynamic =
           settings.kind === "title1"
-            ? titleSizeReason
-            : noteSizeReason;
+            ? titleSizeReason()
+            : noteSizeReason();
       return inspectedElement.sections
         .filter((section?: Dynamic): Dynamic => allowedSectionIds.has(section.id))
         .map(
@@ -269,7 +269,7 @@ function AnnotationInspector({
                         ...row,
                         disabled: true,
                         whyDisabled:
-                          readOnlyReason ?? PropertiesAppearanceSectionLabel,
+                          readOnlyReason ?? PropertiesAppearanceSectionLabel(),
                       }
                     : row.prop === "max-height" ||
                         row.prop === "max-width"
@@ -305,7 +305,7 @@ function AnnotationInspector({
                           ? {
                               ...row,
                               fixedSizeReason:
-                                fixedCanvasObjectSizeReason,
+                                fixedCanvasObjectSizeReason(),
                               whyDisabled: readOnlyReason,
                             }
                           : row.prop === "@src" && isVideo
@@ -314,20 +314,20 @@ function AnnotationInspector({
                                 disabled: true,
                                 whyDisabled:
                                   readOnlyReason ??
-                                  videoSourceReason,
+                                  videoSourceReason(),
                               }
                             : row.prop === "@src"
                               ? {
                                   ...row,
                                   imageUploadOnlyReason:
-                                    ACanvasPictureShowsAnUploadedMessage,
+                                    ACanvasPictureShowsAnUploadedMessage(),
                                   whyDisabled: readOnlyReason,
                                 }
                               : row.prop === "background"
                                 ? {
                                     ...row,
                                     fillNoImageReason:
-                                      canvasObjectPaintReason,
+                                      canvasObjectPaintReason(),
                                     whyDisabled: readOnlyReason,
                                     ...(settings.css?.background ===
                                       undefined &&
@@ -360,7 +360,7 @@ function AnnotationInspector({
                                           disabled: true,
                                           whyDisabled:
                                             readOnlyReason ??
-                                            ovalRoundReason,
+                                            ovalRoundReason(),
                                         }
                                       : {
                                           ...row,
@@ -441,7 +441,7 @@ function AnnotationInspector({
             ? settings.onReplaceImage?.(change.value)
             : change.value != null &&
               showToast(
-                ACanvasPictureShowsAnUploadedMessage + ".",
+                ACanvasPictureShowsAnUploadedMessage() + ".",
                 "info",
               );
         else if (hasTextStyle && change.prop === "font-size") {

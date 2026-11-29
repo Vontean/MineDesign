@@ -483,7 +483,7 @@ export function installCanvasChrome(): () => void {
                 reason={
                   props.editable || props.inert
                     ? undefined
-                    : ViewOnlyYouCanInspectThisMessage
+                    : ViewOnlyYouCanInspectThisMessage()
                 }
               >
                 <Button

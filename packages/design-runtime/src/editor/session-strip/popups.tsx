@@ -374,7 +374,7 @@ function SessionTypographyPopup({
                 {isSearchable ? (<PickerSearchInput
                     value={searchText}
                     onChange={setSearchText}
-                    label={searchStylesLabel}
+                    label={searchStylesLabel()}
                     rowSelector={'[data-kit="MenuItem"]'}
                     onEnterIndex={(): Dynamic =>
                       pickerSearchInitialIndex(
@@ -388,7 +388,7 @@ function SessionTypographyPopup({
                     role={"status"}
                     className={"px-2 py-1 text-footnote text-muted"}
                   >
-                    {noMatchesLabel}
+                    {noMatchesLabel()}
                   </p>) : (null)}
                 <div
                   className={

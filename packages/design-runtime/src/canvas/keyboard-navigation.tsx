@@ -413,14 +413,14 @@ function useCanvasKeyboardNavigation(
           }
           textEditFileRef.current = file;
           entry.startTextEdit(current.rootNameOf(file), cursorTid, "end");
-          announce(textEditStartedAnnouncement);
+          announce(textEditStartedAnnouncement());
           return;
         }
         let childNode: Dynamic = firstNestedOutlineNode(
           location.node,
         );
         if (!childNode) {
-          announce(NoLayersInsideThisOneMessage);
+          announce(NoLayersInsideThisOneMessage());
           return;
         }
         moveToNode(
@@ -565,7 +565,7 @@ function useCanvasKeyboardNavigation(
               ? false
               : ([...current.elements.keys()].some(
                   (otherFile?: Dynamic): Dynamic => otherFile !== file,
-                ) || announce(NothingSelectedMessage),
+                ) || announce(NothingSelectedMessage()),
                 "lost"));
       },
       [],

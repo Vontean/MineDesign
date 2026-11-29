@@ -11,7 +11,8 @@ import { blockingOverlaySelector } from "../chrome/overlay-state";
 import { editorThemeTokens } from "../chrome/theme";
 import { toModuleNamespace } from "../../module-helpers";
 
-var CanTReadThisArtboardSFileAskMessage: Dynamic;
+// MineDesign: user-facing copy calls the agent "the agent", not Claude.
+const CanTReadThisArtboardSFileAskMessage = (): string => uiMessage("inspector.glyphs.canTReadThisArtboard");
 var OutlineGlyphsTest: Dynamic;
 var jsxOutlineGlyphs: Dynamic;
 var OutlineGlyphsResolvedValue: Dynamic;
@@ -117,9 +118,6 @@ export {
 };
 export function installEditorOutlineGlyphs(): () => void {
   return () => {
-    CanTReadThisArtboardSFileAskMessage =
-      // MineDesign: user-facing copy calls the agent "the agent", not Claude.
-      uiMessage("inspector.glyphs.canTReadThisArtboard");
     OutlineGlyphsTest = (source?: Dynamic): Dynamic =>
       /<x-dc[\s/>]/i.test(source);
     jsxOutlineGlyphs = toModuleNamespace(

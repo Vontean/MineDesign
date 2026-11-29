@@ -417,7 +417,7 @@ export async function detachSelectedComponentInstances(deps: StructuralEditConte
       if (detachableTids.length === 0)
         return void deps.showToast(
           selectionDetachRefusal(model, orderedTids) ??
-            selectInstanceMessage,
+            selectInstanceMessage(),
         );
       let elements: Dynamic = detachableTids.map(
           (tid?: Dynamic): Dynamic => model.element(tid),
@@ -433,7 +433,7 @@ export async function detachSelectedComponentInstances(deps: StructuralEditConte
               componentName === deps.rootName
             )
               return {
-                blocked: CouldnTFindThisComponentSArtboardOnMessage,
+                blocked: CouldnTFindThisComponentSArtboardOnMessage(),
               };
             let outcome: Dynamic = (
                 await deps.modelRef.current.entryCheck(componentName)
@@ -445,7 +445,7 @@ export async function detachSelectedComponentInstances(deps: StructuralEditConte
                 modelState.path.replace(/[^/]*$/, "")
             )
               return {
-                blocked: CouldnTFindThisComponentSArtboardOnMessage,
+                blocked: CouldnTFindThisComponentSArtboardOnMessage(),
               };
             if (
               ![
@@ -457,14 +457,14 @@ export async function detachSelectedComponentInstances(deps: StructuralEditConte
               ].includes(outcome)
             )
               return {
-                blocked: CouldnTDetachThisInstanceRightNowMessage,
+                blocked: CouldnTDetachThisInstanceRightNowMessage(),
               };
             let componentModel: Dynamic = componentState.model,
               componentScript: Dynamic =
                 parseDcHtmlDocument(componentState.src)?.js ?? "";
             if (/componentDidMount|this\.state\b/.test(componentScript))
               return {
-                blocked: PartsOfThisComponentCanTBeMessage,
+                blocked: PartsOfThisComponentCanTBeMessage(),
               };
             let scriptInfo: Dynamic = pickerTarget
               ? await getPickerComponentScript(
@@ -477,11 +477,11 @@ export async function detachSelectedComponentInstances(deps: StructuralEditConte
               : null;
             return scriptInfo === "missing"
               ? {
-                  blocked: ThisInstanceIsnTShownOnTheMessage,
+                  blocked: ThisInstanceIsnTShownOnTheMessage(),
                 }
               : scriptInfo === "big"
                 ? {
-                    blocked: PartsOfThisComponentCanTBeMessage,
+                    blocked: PartsOfThisComponentCanTBeMessage(),
                   }
                 : !scriptInfo ||
                     (!scriptInfo.hasLogic && componentScript.trim() !== "") ||
@@ -489,7 +489,7 @@ export async function detachSelectedComponentInstances(deps: StructuralEditConte
                     componentState.model !== componentModel
                   ? {
                       blocked:
-                        CouldnTDetachThisInstanceRightNowMessage,
+                        CouldnTDetachThisInstanceRightNowMessage(),
                     }
                   : {
                       model: componentModel,
@@ -526,7 +526,7 @@ export async function detachSelectedComponentInstances(deps: StructuralEditConte
         )
       )
         return void deps.showToast(
-          CouldnTDetachThisInstanceRightNowMessage,
+          CouldnTDetachThisInstanceRightNowMessage(),
         );
       let redo: Dynamic = modelState.redo,
         undoMark: Dynamic = deps.pushUndoEdit(
@@ -558,15 +558,15 @@ export async function detachSelectedComponentInstances(deps: StructuralEditConte
         if (detachResult.blocked !== undefined || !insertedElements) {
           firstRefusal ??=
             detachResult.blocked ??
-            CouldnTDetachThisInstanceRightNowMessage;
+            CouldnTDetachThisInstanceRightNowMessage();
           return;
         }
         let breaksReparse: Dynamic = survivedReparseBefore && !model.survivesReparse();
         if (breaksReparse || !model.carryHelmet(detachResult.assets)) {
           for (let element of insertedElements as Dynamic) element.remove();
           firstRefusal ??= breaksReparse
-            ? ThisInstanceCanTBeDetachedWhereMessage
-            : PartsOfThisComponentCanTBeMessage;
+            ? ThisInstanceCanTBeDetachedWhereMessage()
+            : PartsOfThisComponentCanTBeMessage();
           return;
         }
         model.removeElement(tid);
@@ -718,9 +718,9 @@ export async function flipSelectedModelElements(deps: FlipSelectionContext, axis
           return;
         let blockReason: Dynamic =
           deps.toolRef.current === "vector"
-            ? FinishEditingThisDrawingSPointsToMessage
+            ? FinishEditingThisDrawingSPointsToMessage()
             : activeCropElement() !== null
-              ? cropFlipRefusal
+              ? cropFlipRefusal()
               : undefined;
         if (blockReason !== undefined) return void deps.showToast(blockReason + ".");
         let modelState: Dynamic = deps.modelRef.current.state(deps.rootName);
@@ -1022,7 +1022,7 @@ export function buildElementContextActions(deps: ElementContextActionsDependenci
           readOnlyState: Dynamic = deps.readOnly
             ? {
                 disabled: true,
-                disabledReason: ViewOnlyYouCanInspectThisMessage,
+                disabledReason: ViewOnlyYouCanInspectThisMessage(),
               }
             : null,
           model: Dynamic = deps.modelRef.current.state(deps.rootName)?.model,
@@ -1045,15 +1045,15 @@ export function buildElementContextActions(deps: ElementContextActionsDependenci
             contextTid != null && !selectedTids.includes(contextTid)
               ? undefined
               : deps.toolRef.current === "vector"
-                ? FinishEditingThisDrawingSPointsToMessage
+                ? FinishEditingThisDrawingSPointsToMessage()
                 : activeCropElement() !== null
-                  ? cropFlipRefusal
+                  ? cropFlipRefusal()
                   : undefined,
           noSelectionState: Dynamic = hasSelection
             ? null
             : {
                 disabled: true,
-                disabledReason: OutlineAnnotationsLabel,
+                disabledReason: OutlineAnnotationsLabel(),
               },
           canMove: Dynamic =
             !!model &&
@@ -1080,7 +1080,7 @@ export function buildElementContextActions(deps: ElementContextActionsDependenci
               KeyboardEditActionsCutCopyPasteConfig[
                 direction > 0 ? "front" : "back"
               ].shortcut,
-            get disabledReason() { return !model || !hasSelection ? (undefined) : (isSoleSvgPart ? (ADrawnLineOrPathCannotMessage) : (SelectionStackingEvery(
+            get disabledReason() { return !model || !hasSelection ? (undefined) : (isSoleSvgPart ? (ADrawnLineOrPathCannotMessage()) : (SelectionStackingEvery(
                         model,
                         targetTids,
                         direction,
@@ -1123,7 +1123,7 @@ export function buildElementContextActions(deps: ElementContextActionsDependenci
                   disabledReason: deps.areDownloadsWithheld
                     ? DownloadsArenTAvailableToYouForMessage
                     : targetTids.length > 1
-                      ? selectOneElementForPngMessage
+                      ? selectOneElementForPngMessage()
                       : undefined,
                   onClick: (): Dynamic => deps.copySelectionAsPng(targetTids),
                   ...noSelectionState,
@@ -1133,7 +1133,7 @@ export function buildElementContextActions(deps: ElementContextActionsDependenci
                   disabledReason: deps.areDownloadsWithheld
                     ? DownloadsArenTAvailableToYouForMessage
                     : targetTids.length > 1
-                      ? selectOneElementForSvgMessage
+                      ? selectOneElementForSvgMessage()
                       : undefined,
                   onClick: (): Dynamic => deps.copySelectionAsSvg(targetTids),
                   ...noSelectionState,

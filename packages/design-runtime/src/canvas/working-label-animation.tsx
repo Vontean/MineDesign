@@ -15,7 +15,7 @@ var CanvasWorkingLabelAnimationPow: Dynamic;
 var pulseEnvelope: Dynamic;
 var CanvasWorkingLabelAnimationReduce: Dynamic;
 var jsxCanvasWorkingLabelAnimation: Dynamic;
-var CanvasWorkingLabelAnimationLabel: Dynamic;
+const CanvasWorkingLabelAnimationLabel = (): string => uiMessage("canvas.workingLabelAnimation.theAgentIsWorking");
 var labelBoxWidth: Dynamic;
 var labelBoxHeight: Dynamic;
 var edgePadding: Dynamic;
@@ -361,7 +361,7 @@ function ClaudeWorkingLabel({
                 background: tintColor,
               }}
             >
-              {CanvasWorkingLabelAnimationLabel}
+              {CanvasWorkingLabelAnimationLabel()}
             </span>
           </div>
           <div ref={cursorRef} className={"mc-peer-cursor"}>
@@ -370,7 +370,7 @@ function ClaudeWorkingLabel({
         </div>
       </div>
       {action}
-      {working ? (<span className={"sr-only"}>{CanvasWorkingLabelAnimationLabel}</span>) : (null)}
+      {working ? (<span className={"sr-only"}>{CanvasWorkingLabelAnimationLabel()}</span>) : (null)}
     </div>
   );
 }
@@ -428,7 +428,6 @@ export function installCanvasWorkingLabelAnimation(): () => void {
       1,
     );
     // MineDesign: user-facing copy calls the agent "the agent", not Claude.
-    CanvasWorkingLabelAnimationLabel = uiMessage("canvas.workingLabelAnimation.theAgentIsWorking");
     labelBoxWidth = 176;
     labelBoxHeight = 56;
     edgePadding = 8;

@@ -16,7 +16,7 @@ var gestureEntriesByFile: Dynamic;
 var SessionElementStateItems: Dynamic;
 var SessionElementStateKey: Dynamic;
 var lateGestureByKey: Dynamic;
-var CropIsNotAvailableHereForMessage: Dynamic;
+const CropIsNotAvailableHereForMessage = (): string => uiMessage("inspector.elementState.cropIsNotAvailableHere");
 var SessionElementStateUnloadedTurnedAutoConfig: Dynamic;
 function updateElementSessionState(
   file?: Dynamic,
@@ -201,8 +201,6 @@ export function installEditorSessionElementState(): () => void {
         : gestureEntriesByFile.delete(file);
     };
     lateGestureByKey = new Map();
-    CropIsNotAvailableHereForMessage =
-      uiMessage("inspector.elementState.cropIsNotAvailableHere");
     SessionElementStateUnloadedTurnedAutoConfig = {
       unloaded:
         "This has not loaded, or its file is missing, so there is nothing to crop.",

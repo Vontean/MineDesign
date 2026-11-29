@@ -1223,7 +1223,7 @@ function DcOutline({
                               )}
                             />)}
                           {unreadableId != null && (<span id={unreadableId} hidden={true}>
-                              {CanTReadThisArtboardSFileAskMessage}
+                              {CanTReadThisArtboardSFileAskMessage()}
                             </span>)}
                         </div>
                       </div>,

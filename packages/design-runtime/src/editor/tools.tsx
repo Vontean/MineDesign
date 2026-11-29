@@ -226,7 +226,7 @@ export function installEditorTools(): () => void {
         '<div style="box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 16px; background-color: #ffffff; border-radius: 2px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08)"></div>',
       grid: '<div style="box-sizing: border-box; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 16px; background-color: #ffffff; border-radius: 2px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08)"></div>',
       oval: `<div style="box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; width: ${defaultOvalSize}px; height: ${defaultOvalSize}px; background-color: ${B6b0a7Value}; border-radius: 50%"></div>`,
-      text: `<div style="font-size: 16px; line-height: 1">${TextPlaceholderLabel}</div>`,
+      get text() { return `<div style="font-size: 16px; line-height: 1">${TextPlaceholderLabel()}</div>`; },
       arrow: "",
       line: lineDrawingHtml(
         defaultLineLength,

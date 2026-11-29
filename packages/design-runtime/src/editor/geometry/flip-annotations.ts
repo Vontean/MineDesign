@@ -6,14 +6,19 @@ import {
 import { FlippingThisWayWouldnTChangeItMessage } from "./flip-elements";
 import { annotationRotation, isShapeAnnotation, normalizeRotationDegrees, sanitizePenPath } from "../../platform/file-content";
 
-var GeometryFlipAnnotationsLabel: Dynamic;
-var ThisDrawingHasTooManyPointsMessage: Dynamic;
-var ThisDrawingSSavedPathCouldnTBeMessage: Dynamic;
-var artboardFlipRefusalMessage: Dynamic;
-var PartOfTheSelectionCouldnTBeMessage: Dynamic;
-var flipStillInProgressMessage: Dynamic;
-var GeometryFlipAnnotationsWytKytYtConfig: Dynamic;
-var CropDoesNotWorkWhileThisMessage: Dynamic;
+const GeometryFlipAnnotationsLabel = (): string => uiMessage("inspector.flipAnnotations.notesAndTitlesCanT");
+const ThisDrawingHasTooManyPointsMessage = (): string => uiMessage("inspector.flipAnnotations.thisDrawingHasTooMany");
+const ThisDrawingSSavedPathCouldnTBeMessage = (): string => uiMessage("inspector.flipAnnotations.thisDrawingSSavedPath");
+const artboardFlipRefusalMessage = (): string => uiMessage("inspector.flipAnnotations.artboardsCanTBeFlipped");
+const PartOfTheSelectionCouldnTBeMessage = (): string => uiMessage("inspector.flipAnnotations.partOfTheSelectionCouldn");
+const flipStillInProgressMessage = (): string => uiMessage("inspector.flipAnnotations.stillFinishingTheLastFlip");
+// 拒绝原因 -> 被拒绝对象的描述；读取时取值，切换语言后立即生效
+const GeometryFlipAnnotationsWytKytYtConfig = (): Record<string, string> => ({
+  [GeometryFlipAnnotationsLabel()]: uiMessage("inspector.flipAnnotations.describeNoteOrTitle"),
+  [ThisDrawingHasTooManyPointsMessage()]: uiMessage("inspector.flipAnnotations.describeTooManyPoints"),
+  [ThisDrawingSSavedPathCouldnTBeMessage()]: uiMessage("inspector.flipAnnotations.describeUnreadablePath"),
+});
+const CropDoesNotWorkWhileThisMessage = (): string => uiMessage("inspector.flipAnnotations.cropDoesNotWorkWhile");
 var GeometryFlipAnnotationsPattern: Dynamic;
 var GeometryFlipAnnotationsHandler: Dynamic;
 var GeometryFlipAnnotationsConstant: Dynamic;
@@ -110,15 +115,15 @@ function flipAnnotationPen(penAnnotation?: Dynamic, axis?: Dynamic): Dynamic {
 }
 function flipAnnotation(source?: Dynamic, axis?: Dynamic): Dynamic {
   if (!isShapeAnnotation(source))
-    return GeometryFlipAnnotationsLabel;
+    return GeometryFlipAnnotationsLabel();
   if (source.kind === "pen")
     try {
       let penFlip: Dynamic = flipAnnotationPen(source, axis);
       return penFlip === "same"
         ? null
-        : (penFlip ?? ThisDrawingHasTooManyPointsMessage);
+        : (penFlip ?? ThisDrawingHasTooManyPointsMessage());
     } catch {
-      return ThisDrawingSSavedPathCouldnTBeMessage;
+      return ThisDrawingSSavedPathCouldnTBeMessage();
     }
   if (source.kind === "line" || source.kind === "arrow")
     return (
@@ -185,7 +190,7 @@ function flipAnnotations(annotations?: Dynamic, axis?: Dynamic): Dynamic {
       flipResults.find((flipResult?: Dynamic): Dynamic => typeof flipResult == "string") ??
       (flipResults.length > 0 &&
       flipResults.every((flipResult?: Dynamic): Dynamic => flipResult === null)
-        ? FlippingThisWayWouldnTChangeItMessage
+        ? FlippingThisWayWouldnTChangeItMessage()
         : undefined),
     flips: Dynamic = flipResults.filter(
       (flipResult?: Dynamic): Dynamic =>
@@ -231,24 +236,6 @@ export {
 };
 export function installEditorGeometryFlipAnnotations(): () => void {
   return () => {
-    GeometryFlipAnnotationsLabel = uiMessage("inspector.flipAnnotations.notesAndTitlesCanT");
-    ThisDrawingHasTooManyPointsMessage =
-      uiMessage("inspector.flipAnnotations.thisDrawingHasTooMany");
-    ThisDrawingSSavedPathCouldnTBeMessage =
-      uiMessage("inspector.flipAnnotations.thisDrawingSSavedPath");
-    artboardFlipRefusalMessage =
-      uiMessage("inspector.flipAnnotations.artboardsCanTBeFlipped");
-    PartOfTheSelectionCouldnTBeMessage =
-      uiMessage("inspector.flipAnnotations.partOfTheSelectionCouldn");
-    flipStillInProgressMessage = uiMessage("inspector.flipAnnotations.stillFinishingTheLastFlip");
-    GeometryFlipAnnotationsWytKytYtConfig = {
-      [GeometryFlipAnnotationsLabel]: "notes and titles",
-      [ThisDrawingHasTooManyPointsMessage]: "a drawing with too many points",
-      [ThisDrawingSSavedPathCouldnTBeMessage]:
-        "a drawing whose saved path couldn\u2019t be read",
-    };
-    CropDoesNotWorkWhileThisMessage =
-      uiMessage("inspector.flipAnnotations.cropDoesNotWorkWhile");
     GeometryFlipAnnotationsPattern = /\d+(?:\.\d+)?/g;
     GeometryFlipAnnotationsHandler = (value?: Dynamic): Dynamic =>
       Math.round(value * 100) / 100 || 0;

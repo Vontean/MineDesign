@@ -129,7 +129,7 @@ export function renderInspectorSection(deps: InspectorSectionContext, section?: 
                                   disabledAll={deps.selection.isExternalTemplateSelection || deps.view.readOnly}
                                   disabledWhy={
                                     deps.view.readOnly
-                                      ? ViewOnlyYouCanInspectThisMessage
+                                      ? ViewOnlyYouCanInspectThisMessage()
                                       : undefined
                                   }
                                   noMargins={
@@ -309,7 +309,7 @@ export function renderInspectorSection(deps: InspectorSectionContext, section?: 
                                     mixed={listState.mixed}
                                     disabled={deps.selection.isExternalTemplateSelection || deps.view.readOnly}
                                     disabledReason={
-                                      deps.view.readOnly ? (ViewOnlyYouCanInspectThisMessage) : (listOffReason)
+                                      deps.view.readOnly ? (ViewOnlyYouCanInspectThisMessage()) : (listOffReason)
                                     }
                                     onChange={changeListKind}
                                     onReset={

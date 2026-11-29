@@ -4,9 +4,9 @@ import {
   type Dynamic,
 } from "../../runtime-types";
 
-var TextPlaceholderLabel: Dynamic;
+const TextPlaceholderLabel = (): string => uiMessage("inspector.placeholder.yourTextHere");
 function placeholderTextElement(textElement?: Dynamic, textNode?: Dynamic): Dynamic {
-  return textNode !== null && textElement?.text(textNode) === TextPlaceholderLabel
+  return textNode !== null && textElement?.text(textNode) === TextPlaceholderLabel()
     ? textNode
     : null;
 }
@@ -14,8 +14,3 @@ export {
   placeholderTextElement,
   TextPlaceholderLabel,
 };
-export function installEditorTextPlaceholder(): () => void {
-  return () => {
-    TextPlaceholderLabel = uiMessage("inspector.placeholder.yourTextHere");
-  };
-}

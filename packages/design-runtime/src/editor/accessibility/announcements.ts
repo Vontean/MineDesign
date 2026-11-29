@@ -12,52 +12,65 @@ import { isApplePlatform } from "../keyboard/shortcuts";
 import { isEmptyCanvasSelection } from "../selection/canvas-selection";
 import { isShapeAnnotation } from "../../platform/file-content";
 
-var AccessibilityAnnouncementsLabel: Dynamic;
+const AccessibilityAnnouncementsLabel = (): string => uiMessage("inspector.announcements.backgroundColor");
 var AccessibilityAnnouncementsUndoRedoConfig: Dynamic;
-var NothingChangedThatStepNoLongerMessage: Dynamic;
+const NothingChangedThatStepNoLongerMessage = (): string => uiMessage("inspector.announcements.nothingChangedThatStepNo");
 var undoRedoPastTense: Dynamic;
-var NothingSelectedMessage: Dynamic;
-var copiedAsPngMessage: Dynamic;
-var copiedAsSvgMessage: Dynamic;
-var conversionFailedMessage: Dynamic;
-var exportStillRunningMessage: Dynamic;
-var ItsPictureCouldnTBeMadeTryMessage: Dynamic;
-var notSelectedAnywhereMessage: Dynamic;
-var noWidthOrHeightMessage: Dynamic;
-var ItsPageHasNothingToDrawMessage: Dynamic;
-var previewStoppedReloadMessage: Dynamic;
-var notVisibleMessage: Dynamic;
-var pasteHereMessage: Dynamic;
-var noteSelectedMessage: Dynamic;
-var shapeSelectedMessage: Dynamic;
-var pictureSelectedMessage: Dynamic;
-var videoSelectedMessage: Dynamic;
+const NothingSelectedMessage = (): string => uiMessage("inspector.announcements.nothingSelected");
+const copiedAsPngMessage = (): string => uiMessage("inspector.announcements.copiedAsAPNG");
+const copiedAsSvgMessage = (): string => uiMessage("inspector.announcements.copiedAsAnSVG");
+const conversionFailedMessage = (): string => uiMessage("inspector.announcements.theConversionFailedTryAgain");
+const exportStillRunningMessage = (): string => uiMessage("inspector.announcements.anotherExportIsStillRunning");
+const ItsPictureCouldnTBeMadeTryMessage = (): string => uiMessage("inspector.announcements.itsPictureCouldnTBe");
+const notSelectedAnywhereMessage = (): string => uiMessage("inspector.announcements.itIsnTSelectedAny");
+const noWidthOrHeightMessage = (): string => uiMessage("inspector.announcements.itHasNoWidthOr");
+const ItsPageHasNothingToDrawMessage = (): string => uiMessage("inspector.announcements.itsPageHasNothingTo");
+const previewStoppedReloadMessage = (): string => uiMessage("inspector.announcements.itsPreviewIsStoppedReload");
+const notVisibleMessage = (): string => uiMessage("inspector.announcements.itIsnTVisibleTo");
+const pasteHereMessage = (): string => uiMessage("inspector.announcements.pasteHerePlacesOneCopied");
+const noteSelectedMessage = (): string => uiMessage("inspector.announcements.noteSelected");
+const shapeSelectedMessage = (): string => uiMessage("inspector.announcements.shapeSelected");
+const pictureSelectedMessage = (): string => uiMessage("inspector.announcements.pictureSelected");
+const videoSelectedMessage = (): string => uiMessage("inspector.announcements.videoSelected");
 var AccessibilityAnnouncementsLimit: Dynamic;
-var PressReturnToGoIntoThisMessage: Dynamic;
-var ThisIsTheFirstArtboardMessage: Dynamic;
-var ThisIsTheLastArtboardMessage: Dynamic;
-var ThisIsTheOnlyArtboardMessage: Dynamic;
+const PressReturnToGoIntoThisMessage = (): string => uiMessage("inspector.announcements.pressReturnToGoInto");
+const ThisIsTheFirstArtboardMessage = (): string => uiMessage("inspector.announcements.thisIsTheFirstArtboard");
+const ThisIsTheLastArtboardMessage = (): string => uiMessage("inspector.announcements.thisIsTheLastArtboard");
+const ThisIsTheOnlyArtboardMessage = (): string => uiMessage("inspector.announcements.thisIsTheOnlyArtboard");
 var AccessibilityAnnouncementsResolvedValue: Dynamic;
-var layerNavigationHintMessage: Dynamic;
+const layerNavigationHintMessage = (): string => uiMessage("inspector.announcements.tabNextReturnDeeperEscape");
 var AccessibilityAnnouncementsConstant: Dynamic;
-var NoLayersInsideThisOneMessage: Dynamic;
-var editingTextHintMessage: Dynamic;
-var textUpdatedMessage: Dynamic;
+const NoLayersInsideThisOneMessage = (): string => uiMessage("inspector.announcements.noLayersInsideThisOne");
+const editingTextHintMessage = (): string => uiMessage("inspector.announcements.editingTextEscapeOrTab");
+const textUpdatedMessage = (): string => uiMessage("inspector.announcements.textUpdated");
 var DeletedValue: Dynamic;
 var CutValue: Dynamic;
-var noteDeletedMessage: Dynamic;
-var shapeDeletedMessage: Dynamic;
-var pictureDeletedMessage: Dynamic;
-var videoDeletedMessage: Dynamic;
-var linkRemovedMessage: Dynamic;
-var emptyTextBoxRemovedMessage: Dynamic;
+const noteDeletedMessage = (): string => uiMessage("inspector.announcements.noteDeleted");
+const shapeDeletedMessage = (): string => uiMessage("inspector.announcements.shapeDeleted");
+const pictureDeletedMessage = (): string => uiMessage("inspector.announcements.pictureDeleted");
+const videoDeletedMessage = (): string => uiMessage("inspector.announcements.videoDeleted");
+const linkRemovedMessage = (): string => uiMessage("inspector.announcements.linkRemoved");
+const emptyTextBoxRemovedMessage = (): string => uiMessage("inspector.announcements.emptyTextBoxRemoved");
 var AccessibilityAnnouncementsHrefSrcAltConfig: Dynamic;
 var AccessibilityAnnouncementsPattern: Dynamic;
 var AccessibilityAnnouncementsPaddingMarginConfig: Dynamic;
 var AccessibilityAnnouncementsUnexpectedUnexpectedUnexpectedConfig: Dynamic;
-var commentModePausedMessage: Dynamic;
-var AccessibilityAnnouncementsHandler: Dynamic;
-var AccessibilityAnnouncementsReadyUpdatedChangedConfig: Dynamic;
+const commentModePausedMessage = (): string => uiMessage("inspector.announcements.commentModePaused");
+// 画板数量的完整短语；单复数由语言决定
+const AccessibilityAnnouncementsHandler = (count?: Dynamic): string =>
+  count === 1
+    ? uiMessage("inspector.announcements.artboardCountOne")
+    : uiMessage("inspector.announcements.artboardCountOther", { count: String(count) });
+const AccessibilityAnnouncementsReadyUpdatedChangedConfig = {
+  ready: (count?: Dynamic): string =>
+    uiMessage("inspector.announcements.designReadyWithCount", { artboards: AccessibilityAnnouncementsHandler(count) }),
+  updated: (count?: Dynamic): string =>
+    uiMessage("inspector.announcements.artboardsUpdated", { artboards: AccessibilityAnnouncementsHandler(count) }),
+  changed: (count?: Dynamic): string =>
+    count === 0
+      ? uiMessage("inspector.announcements.designUpdatedNoArtboards")
+      : uiMessage("inspector.announcements.designUpdatedInAll", { artboards: AccessibilityAnnouncementsHandler(count) }),
+};
 function resolveColorTokenValue(colorReference?: Dynamic, tokens?: Dynamic): Dynamic {
   let tokenName: Dynamic = cssVariableName(colorReference);
   if (!tokenName) return;
@@ -88,7 +101,7 @@ function textContrastContext(
   return {
     against: {
       css: cssColor,
-      label: AccessibilityAnnouncementsLabel,
+      label: AccessibilityAnnouncementsLabel(),
     },
     role: contrastTextRole(fontSize, fontWeight),
   };
@@ -456,7 +469,7 @@ function selectionAnnouncement(
   getNoteKind: Dynamic = (): Dynamic => "note",
 ): Dynamic {
   if (isEmptyCanvasSelection(selection))
-    return NothingSelectedMessage;
+    return NothingSelectedMessage();
   let layerCount: Dynamic = 0;
   for (let elementSelection of selection.elements.values() as Dynamic)
     layerCount += elementSelection.tids.length;
@@ -489,12 +502,12 @@ function selectionAnnouncement(
     noteCount: Dynamic = selection.notes.size - shapeCount - pictureCount - videoCount;
   if (selection.artboards.size === 0 && layerCount === 0 && selection.notes.size === 1)
     return videoCount
-      ? videoSelectedMessage
+      ? videoSelectedMessage()
       : pictureCount
-        ? pictureSelectedMessage
+        ? pictureSelectedMessage()
         : shapeCount
-          ? shapeSelectedMessage
-          : noteSelectedMessage;
+          ? shapeSelectedMessage()
+          : noteSelectedMessage();
   let countPhrase: Dynamic = (count?: Dynamic, noun?: Dynamic): Dynamic =>
       count === 0
         ? []
@@ -553,10 +566,10 @@ function outlineLayerNavigationAnnouncement(location?: Dynamic): Dynamic {
       location,
       AccessibilityAnnouncementsConstant -
         2 -
-        layerNavigationHintMessage.length,
+        layerNavigationHintMessage().length,
     ) +
     ". " +
-    layerNavigationHintMessage
+    layerNavigationHintMessage()
   );
 }
 function exitOutlineAnnouncement(artboardName?: Dynamic): Dynamic {
@@ -572,7 +585,7 @@ function elementSelectionAnnouncement(
   tids?: Dynamic,
 ): Dynamic {
   return tids.length === 0
-    ? NothingSelectedMessage
+    ? NothingSelectedMessage()
     : tids.length === 1
       ? outlineNodeDescription(findOutlineNode(nodes, tids[0])) + " selected"
       : String(tids.length) + " layers selected";
@@ -581,10 +594,10 @@ function selectionActionRefusalAnnouncement(
   layerLabel?: Dynamic,
   actionDone?: Dynamic,
   hasSelectableRow?: Dynamic,
-  selectionMessage: Dynamic = NothingSelectedMessage,
+  selectionMessage: Dynamic = NothingSelectedMessage(),
 ): Dynamic {
   let currentSelectionText: Dynamic =
-    selectionMessage !== NothingSelectedMessage && selectionMessage.endsWith(" selected")
+    selectionMessage !== NothingSelectedMessage() && selectionMessage.endsWith(" selected")
       ? selectionMessage
       : "";
   /^(Note|Shape|Picture|Video) selected$/.test(currentSelectionText)
@@ -620,7 +633,7 @@ function selectingAnnouncement(message?: Dynamic): Dynamic {
   return uiMessage("inspector.announcements.stillSelecting") + message;
 }
 function selectionReadyAnnouncement(message?: Dynamic): Dynamic {
-  return message + ". " + editingTextHintMessage;
+  return message + ". " + editingTextHintMessage();
 }
 function artboardsDeletedAnnouncement(artboardNames?: Dynamic): Dynamic {
   return artboardNames.length === 1
@@ -901,66 +914,24 @@ export {
 };
 export function installEditorAccessibilityAnnouncements(): () => void {
   return () => {
-    AccessibilityAnnouncementsLabel = uiMessage("inspector.announcements.backgroundColor");
     AccessibilityAnnouncementsUndoRedoConfig = {
       get undo() { return uiMessage("inspector.announcements.nothingToUndo"); },
       get redo() { return uiMessage("inspector.announcements.nothingToRedo"); },
     };
-    NothingChangedThatStepNoLongerMessage =
-      uiMessage("inspector.announcements.nothingChangedThatStepNo");
     undoRedoPastTense = {
       undo: "Undone",
       redo: "Redone",
     };
-    NothingSelectedMessage = uiMessage("inspector.announcements.nothingSelected");
-    copiedAsPngMessage = uiMessage("inspector.announcements.copiedAsAPNG");
-    copiedAsSvgMessage = uiMessage("inspector.announcements.copiedAsAnSVG");
-    conversionFailedMessage = uiMessage("inspector.announcements.theConversionFailedTryAgain");
-    exportStillRunningMessage =
-      uiMessage("inspector.announcements.anotherExportIsStillRunning");
-    ItsPictureCouldnTBeMadeTryMessage =
-      uiMessage("inspector.announcements.itsPictureCouldnTBe");
-    notSelectedAnywhereMessage =
-      uiMessage("inspector.announcements.itIsnTSelectedAny");
-    noWidthOrHeightMessage = uiMessage("inspector.announcements.itHasNoWidthOr");
-    ItsPageHasNothingToDrawMessage = uiMessage("inspector.announcements.itsPageHasNothingTo");
-    previewStoppedReloadMessage =
-      uiMessage("inspector.announcements.itsPreviewIsStoppedReload");
-    notVisibleMessage =
-      uiMessage("inspector.announcements.itIsnTVisibleTo");
-    pasteHereMessage =
-      uiMessage("inspector.announcements.pasteHerePlacesOneCopied");
-    noteSelectedMessage = uiMessage("inspector.announcements.noteSelected");
-    shapeSelectedMessage = uiMessage("inspector.announcements.shapeSelected");
-    pictureSelectedMessage = uiMessage("inspector.announcements.pictureSelected");
-    videoSelectedMessage = uiMessage("inspector.announcements.videoSelected");
     AccessibilityAnnouncementsLimit = 40;
-    PressReturnToGoIntoThisMessage =
-      uiMessage("inspector.announcements.pressReturnToGoInto");
-    ThisIsTheFirstArtboardMessage = uiMessage("inspector.announcements.thisIsTheFirstArtboard");
-    ThisIsTheLastArtboardMessage = uiMessage("inspector.announcements.thisIsTheLastArtboard");
-    ThisIsTheOnlyArtboardMessage = uiMessage("inspector.announcements.thisIsTheOnlyArtboard");
     AccessibilityAnnouncementsResolvedValue =
       "Tab: next layer \xB7 " +
       (isApplePlatform()
         ? "Return: deeper \xB7 \u21E7Return: up"
         : "Enter: deeper \xB7 Shift+Enter: up") +
       " \xB7 Esc: leave";
-    layerNavigationHintMessage =
-      uiMessage("inspector.announcements.tabNextReturnDeeperEscape");
     AccessibilityAnnouncementsConstant = 120;
-    NoLayersInsideThisOneMessage = uiMessage("inspector.announcements.noLayersInsideThisOne");
-    editingTextHintMessage =
-      uiMessage("inspector.announcements.editingTextEscapeOrTab");
-    textUpdatedMessage = uiMessage("inspector.announcements.textUpdated");
     DeletedValue = "Deleted";
     CutValue = "Cut";
-    noteDeletedMessage = uiMessage("inspector.announcements.noteDeleted");
-    shapeDeletedMessage = uiMessage("inspector.announcements.shapeDeleted");
-    pictureDeletedMessage = uiMessage("inspector.announcements.pictureDeleted");
-    videoDeletedMessage = uiMessage("inspector.announcements.videoDeleted");
-    linkRemovedMessage = uiMessage("inspector.announcements.linkRemoved");
-    emptyTextBoxRemovedMessage = uiMessage("inspector.announcements.emptyTextBoxRemoved");
     AccessibilityAnnouncementsHrefSrcAltConfig = {
       href: "Destination",
       get src() { return uiMessage("inspector.announcements.source"); },
@@ -980,20 +951,6 @@ export function installEditorAccessibilityAnnouncements(): () => void {
       "unexpected ;": "unexpected semicolon",
       "unbalanced )": "unbalanced closing parenthesis",
       "unbalanced ( or quote": "unbalanced parenthesis or quote",
-    };
-    commentModePausedMessage = uiMessage("inspector.announcements.commentModePaused");
-    AccessibilityAnnouncementsHandler = (count?: Dynamic): Dynamic =>
-      String(count) + (count === 1 ? " artboard" : " artboards");
-    AccessibilityAnnouncementsReadyUpdatedChangedConfig = {
-      ready: (count?: Dynamic): Dynamic =>
-        uiMessage("inspector.announcements.designReady") + AccessibilityAnnouncementsHandler(count),
-      updated: (count?: Dynamic): Dynamic =>
-        AccessibilityAnnouncementsHandler(count) + " updated",
-      changed: (count?: Dynamic): Dynamic =>
-        uiMessage("inspector.announcements.designUpdated") +
-        (count === 0
-          ? uiMessage("inspector.announcements.noArtboardsLeft")
-          : AccessibilityAnnouncementsHandler(count) + " in all"),
     };
   };
 }

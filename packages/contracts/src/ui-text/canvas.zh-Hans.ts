@@ -439,7 +439,6 @@ export const zh = {
   "canvas.layoutGuides.toBottom": "向下",
   "canvas.pageOperations.one": "one ",
   "canvas.pageOperations.other": "other ",
-  "canvas.phoneVisibility.showing": "显示 ",
   "canvas.workingState.thatArtboardIsPlaying": "该画板正在播放。",
   "canvas.workingState.thatArtboardDidNotAnswer": "该画板未及时响应，重试即可。",
   "canvas.workingState.nothingCouldTravelTryAgain": "内容未能传输，重试即可。",

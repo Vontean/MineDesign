@@ -157,7 +157,7 @@ function ContrastLockup({
         <Icon name={"TextAa"} size={"xs"} />
       </span>
       <span className={worst.passes ? "text-primary" : "text-warning"}>
-        {worst.passes ? (goodContrastLabel) : (poorContrastLabel)}
+        {worst.passes ? (goodContrastLabel()) : (poorContrastLabel())}
       </span>
     </span>
   );
@@ -263,7 +263,7 @@ function ReadableShadeButton({
           fix.onUse(current);
         }}
       >
-        {readableShadeLabel}
+        {readableShadeLabel()}
       </Button>
       <span id={descriptionId} className={"sr-only"}>
         {readableShadeDescription({

@@ -88,7 +88,7 @@ function DesignCreationPrompt({
                 kind: "words",
                 text:
                   tip < 0
-                    ? CanvasWorkingLabelAnimationLabel
+                    ? CanvasWorkingLabelAnimationLabel()
                     : designCreationTips[tip],
                 index: tip,
                 shimmer: true,
@@ -124,7 +124,7 @@ function DesignCreationPrompt({
       </div>
       {prompt ? (AddArtboardPromptButton(onAdd, true)) : (null)}
       <span className={"sr-only"}>
-        {CanvasWorkingLabelAnimationLabel}
+        {CanvasWorkingLabelAnimationLabel()}
       </span>
     </div>
   ) : (
@@ -153,7 +153,7 @@ function DesignCreationPrompt({
       </div>
       {prompt ? (AddArtboardPromptButton(onAdd, tucked)) : (null)}
       <span className={"sr-only"}>
-        {CanvasWorkingLabelAnimationLabel}
+        {CanvasWorkingLabelAnimationLabel()}
       </span>
     </div>
   );
@@ -210,7 +210,7 @@ export function installCanvasCreationPrompt(): () => void {
     );
     CreationWorkingAnnouncement = (): Dynamic => (
       <span className={"sr-only"} data-testid={"dc-creation-working"}>
-        {CanvasWorkingLabelAnimationLabel}
+        {CanvasWorkingLabelAnimationLabel()}
       </span>
     );
   };

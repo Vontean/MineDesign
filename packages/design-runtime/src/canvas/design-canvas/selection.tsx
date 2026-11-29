@@ -700,7 +700,7 @@ interface FlipSelectionContext {
 
 export function flipSelectedObjects(deps: FlipSelectionContext, axis?: Dynamic, flipOptions: Dynamic = {}): Dynamic {
         if (deps.session.flipInProgress.current) {
-          deps.feedback.showToast.current(flipInProgressMessage + ".");
+          deps.feedback.showToast.current(flipInProgressMessage() + ".");
           return true;
         }
         if (
@@ -731,7 +731,7 @@ export function flipSelectedObjects(deps: FlipSelectionContext, axis?: Dynamic, 
             : selection.notes;
         if (elementEdits.length === 0 && noteIds.size === 0) {
           selection.artboards.size > 0 &&
-            deps.feedback.showToast.current(flipNeedsObjectsMessage);
+            deps.feedback.showToast.current(flipNeedsObjectsMessage());
           return false;
         }
         if (elementEdits.length === 0) return deps.history.flipSelectedAnnotations.current(noteIds, axis);
@@ -777,7 +777,7 @@ export function flipSelectedObjects(deps: FlipSelectionContext, axis?: Dynamic, 
             flipReads.some((read?: Dynamic): Dynamic => read === null)
           )
             return void deps.feedback.showToast.current(
-              CouldnTFlipRightNowTryAgainMessage,
+              CouldnTFlipRightNowTryAgainMessage(),
             );
           let historyToken: Dynamic =
               noteIds.size > 0
@@ -819,7 +819,7 @@ export function flipSelectedObjects(deps: FlipSelectionContext, axis?: Dynamic, 
                 (result.flipped === 0 &&
                   (result.refused === undefined ||
                     result.refused ===
-                      CouldnTFlipRightNowTryAgainMessage)),
+                      CouldnTFlipRightNowTryAgainMessage())),
             ),
             refusals: Dynamic = [
               ...flipResults.map((result?: Dynamic): Dynamic => result?.refused),
@@ -828,17 +828,17 @@ export function flipSelectedObjects(deps: FlipSelectionContext, axis?: Dynamic, 
             mainRefusal: Dynamic =
               refusals.find(
                 (refusal?: Dynamic): Dynamic =>
-                  refusal !== FlippingThisWayWouldnTChangeItMessage,
+                  refusal !== FlippingThisWayWouldnTChangeItMessage(),
               ) ?? (didFlip ? undefined : refusals[0]),
             message: Dynamic = hasFailure
               ? didFlip
-                ? PartOfTheSelectionCouldnTBeMessage
-                : CouldnTFlipRightNowTryAgainMessage
+                ? PartOfTheSelectionCouldnTBeMessage()
+                : CouldnTFlipRightNowTryAgainMessage()
               : mainRefusal !== undefined
                 ? partialFlipMessage(
                     mainRefusal,
                     didFlip,
-                    GeometryFlipAnnotationsWytKytYtConfig,
+                    GeometryFlipAnnotationsWytKytYtConfig(),
                   )
                 : undefined;
           didFlipElements &&

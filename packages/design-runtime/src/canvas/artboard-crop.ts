@@ -221,7 +221,7 @@ export function useArtboardCrop({
             resolveComponentState(artboardComponentId)?.model.attributes(tid)?.src,
           supportsCropZoom: Dynamic = MediaObjectCropSupports()
             ? undefined
-            : ThisBrowserCanTZoomAPictureMessage;
+            : ThisBrowserCanTZoomAPictureMessage();
         setSelectedMedia({
           tid: tid,
           live: cropGeometry,
@@ -329,7 +329,7 @@ export function useArtboardCrop({
               ) {
                 Date.now() - lastCropChangeRef.current > 2e3 &&
                   announce(
-                    YouCanTCropAnyFurtherAtMessage,
+                    YouCanTCropAnyFurtherAtMessage(),
                   );
                 lastCropChangeRef.current = Date.now();
                 return;
@@ -425,7 +425,7 @@ export function useArtboardCrop({
     if (!canEditRef.current) return;
     const reason = target !== null && "off" in target
       ? SessionElementStateUnloadedTurnedAutoConfig[target.off]
-      : CropIsNotAvailableHereForMessage;
+      : CropIsNotAvailableHereForMessage();
     if (lastCropRefusal.current.reason !== reason || Date.now() - lastCropRefusal.current.at > 5e3) {
       showToast(reason);
     }

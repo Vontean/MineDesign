@@ -16,12 +16,12 @@ import { SessionStripButton } from "../session-strip/session-strip";
 import { reactSessionArtboardState, SessionArtboardStateHandler, SessionArtboardStatePausedCurrentTimeDurationConfig } from "../session/artboard-state";
 import { toModuleNamespace } from "../../module-helpers";
 
-var ThisVideoIsnTPlayingHereRightMessage: Dynamic;
-var notLoadedMessage: Dynamic;
-var ThisVideoCouldnTBeLoadedMessage: Dynamic;
-var ThisVideoCouldnTBeLoadedSoMessage: Dynamic;
+const ThisVideoIsnTPlayingHereRightMessage = (): string => uiMessage("inspector.playbackControls.thisVideoIsnTPlaying");
+const notLoadedMessage = (): string => uiMessage("inspector.playbackControls.theVideoHasnTLoaded");
+const ThisVideoCouldnTBeLoadedMessage = (): string => uiMessage("inspector.playbackControls.thisVideoCouldnTBe");
+const ThisVideoCouldnTBeLoadedSoMessage = (): string => uiMessage("inspector.playbackControls.thisVideoCouldnTBe2");
 var unavailableVideoReason: Dynamic;
-var ThisVideoDoesnTSayHowLongMessage: Dynamic;
+const ThisVideoDoesnTSayHowLongMessage = (): string => uiMessage("inspector.playbackControls.thisVideoDoesnTSay");
 var seekDisabledReason: Dynamic;
 var playDisabledReason: Dynamic;
 var reactMediaPlaybackControls: Dynamic;
@@ -246,50 +246,40 @@ export {
 };
 export function installEditorMediaPlaybackControls(): () => void {
   return () => {
-    ThisVideoIsnTPlayingHereRightMessage =
-      uiMessage("inspector.playbackControls.thisVideoIsnTPlaying");
-    notLoadedMessage = uiMessage("inspector.playbackControls.theVideoHasnTLoaded");
-    ThisVideoCouldnTBeLoadedMessage = uiMessage("inspector.playbackControls.thisVideoCouldnTBe");
-    ThisVideoCouldnTBeLoadedSoMessage =
-      uiMessage("inspector.playbackControls.thisVideoCouldnTBe2");
     unavailableVideoReason = (annotationId?: Dynamic): Dynamic =>
       isImageDecodeQueued(annotationId)
-        ? uiMessage("inspector.playbackControls.only") +
-          String(4) +
-          " videos play at once on a page. This one starts when another is deleted or leaves view."
+        ? uiMessage("inspector.playbackControls.videoLimitReached", { count: 4 })
         : (document as Dynamic).querySelector(
               '[data-mega-annotation="' +
                 CSS.escape(annotationId) +
                 '"][data-clip-failed]',
             ) != null
-          ? ThisVideoCouldnTBeLoadedSoMessage
+          ? ThisVideoCouldnTBeLoadedSoMessage()
           : undefined;
-    ThisVideoDoesnTSayHowLongMessage =
-      uiMessage("inspector.playbackControls.thisVideoDoesnTSay");
     seekDisabledReason = (
       state?: Dynamic,
       absentReason?: Dynamic,
     ): Dynamic =>
       state.found
         ? state.failed
-          ? ThisVideoCouldnTBeLoadedMessage
+          ? ThisVideoCouldnTBeLoadedMessage()
           : state.ready
             ? state.seekable
               ? undefined
-              : ThisVideoDoesnTSayHowLongMessage
-            : notLoadedMessage
-        : (absentReason ?? ThisVideoIsnTPlayingHereRightMessage);
+              : ThisVideoDoesnTSayHowLongMessage()
+            : notLoadedMessage()
+        : (absentReason ?? ThisVideoIsnTPlayingHereRightMessage());
     playDisabledReason = (
       state?: Dynamic,
       absentReason?: Dynamic,
     ): Dynamic =>
       state.found
         ? state.failed
-          ? ThisVideoCouldnTBeLoadedMessage
+          ? ThisVideoCouldnTBeLoadedMessage()
           : state.ready
             ? undefined
-            : notLoadedMessage
-        : (absentReason ?? ThisVideoIsnTPlayingHereRightMessage);
+            : notLoadedMessage()
+        : (absentReason ?? ThisVideoIsnTPlayingHereRightMessage());
     initializeCdsIndex();
     reactMediaPlaybackControls = toModuleNamespace(
       load_react(),

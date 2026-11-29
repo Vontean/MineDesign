@@ -614,7 +614,7 @@ function explainTextEditDenied(deps: PickerMessageDependencies, pickerEvent: Dyn
     !Number.isInteger(deniedTid) ||
     rootTemplateState.model.isTextEditable(deniedTid)
   ) {
-    showToast(editorStillLoadingMessage);
+    showToast(editorStillLoadingMessage());
     return;
   }
   let previousRedoEntries: Dynamic = rootTemplateState.redo,
@@ -722,7 +722,7 @@ function routeFilePaste(deps: PickerMessageDependencies, pickerEvent: Dynamic): 
   const { showToast } = deps.feedback;
   if (!Array.isArray(pickerEvent.files)) return;
   if (hasBlockingEditorOverlay())
-    return void showToast(KeyboardPasteLabel);
+    return void showToast(KeyboardPasteLabel());
   let clipboardFiles: Dynamic = pickerEvent.files.filter(
       (entry?: Dynamic): Dynamic => entry instanceof File,
     ),

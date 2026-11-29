@@ -37,7 +37,7 @@ function ArtboardInspector({
     isPaginated: Dynamic = isFlow || effectiveSettings.fillPaginates === true,
     fill: Dynamic = effectiveSettings.fill,
     readOnlyReason: Dynamic = readOnly
-      ? ViewOnlyYouCanInspectThisMessage
+      ? ViewOnlyYouCanInspectThisMessage()
       : undefined,
     inspectorContext: Dynamic = useInspectorContext(),
     artboardContext: Dynamic = (0, React.useMemo)(
@@ -63,7 +63,7 @@ function ArtboardInspector({
               key={dimension}
               label={dimension === "w" ? (uiMessage("inspector.artboard.width")) : (uiMessage("inspector.artboard.height"))}
               data-testid={"dc-artboard-" + dimension}
-              title={contentSizedReason}
+              title={contentSizedReason()}
               disabled={true}
             >
               <NumericInput
@@ -160,7 +160,7 @@ function ArtboardInspector({
               {
                 value: "fixed",
                 get label() { return uiMessage("inspector.artboard.fixed"); },
-                get tooltip() { return effectiveSettings.fillPaginates ? (inspectorSingleSelectionMessage) : ("Exactly one page at the frame\u2019s size" + (pngFollowsPrint
+                get tooltip() { return effectiveSettings.fillPaginates ? (inspectorSingleSelectionMessage()) : ("Exactly one page at the frame\u2019s size" + (pngFollowsPrint
                       ? ", and a PNG stops at the frame"
                       : "") + "\u2014for single-page layouts (posters, brochure pages)"); },
                 disabled: readOnly,

@@ -39,19 +39,19 @@ export type DetachResult =
   | { html: string; assets: unknown; atomics: unknown };
 
 // 以下提示语在初始化时按当前语言取得
-var selectInstanceMessage: string;
-var systemComponentMessage: string;
-var codeComponentMessage: string;
-var selfManagedMessage: string;
-var repeatedInstanceMessage: string;
-var takesValuesMessage: string;
-var hasContentMessage: string;
-var insideTextMessage: string;
-var ThisInstanceCanTBeDetachedWhereMessage: string;
-var CouldnTFindThisComponentSArtboardOnMessage: string;
-var ThisInstanceIsnTShownOnTheMessage: string;
-var CouldnTDetachThisInstanceRightNowMessage: string;
-var PartsOfThisComponentCanTBeMessage: string;
+const selectInstanceMessage = (): string => uiMessage("inspector.detach.selectAComponentInstanceTo");
+const systemComponentMessage = (): string => uiMessage("inspector.detach.designSystemComponentsCanT");
+const codeComponentMessage = (): string => uiMessage("inspector.detach.codeComponentsCanTBe");
+const selfManagedMessage = (): string => uiMessage("inspector.detach.thisComponentManagesItselfSo");
+const repeatedInstanceMessage = (): string => uiMessage("inspector.detach.aRepeatedInstanceCanT");
+const takesValuesMessage = (): string => uiMessage("inspector.detach.thisInstanceTakesValuesFrom");
+const hasContentMessage = (): string => uiMessage("inspector.detach.anInstanceWithContentOf");
+const insideTextMessage = (): string => uiMessage("inspector.detach.anInstanceInsideTextOr");
+const ThisInstanceCanTBeDetachedWhereMessage = (): string => uiMessage("inspector.detach.thisInstanceCanTBe");
+const CouldnTFindThisComponentSArtboardOnMessage = (): string => uiMessage("inspector.detach.couldnTFindThisComponent");
+const ThisInstanceIsnTShownOnTheMessage = (): string => uiMessage("inspector.detach.thisInstanceIsnTShown");
+const CouldnTDetachThisInstanceRightNowMessage = (): string => uiMessage("inspector.detach.couldnTDetachThisInstance");
+const PartsOfThisComponentCanTBeMessage = (): string => uiMessage("inspector.detach.partsOfThisComponentCan");
 /** 不作为 prop 内联的属性名。 */
 var reservedAttributePattern: RegExp;
 /** 实例上允许保留的定位类样式属性。 */
@@ -79,8 +79,8 @@ export function parseDetachablePropValue(raw: string): string | number | boolean
 
 /** 这个实例不能解除关联的原因（给人看的提示）；可以解除时返回 undefined。 */
 export function detachComponentRefusal(model: DetachModel, tid: Tid): string | undefined {
-  if (model.isUneditable(tid)) return selfManagedMessage;
-  if (model.isLoopDriven(tid)) return repeatedInstanceMessage;
+  if (model.isUneditable(tid)) return selfManagedMessage();
+  if (model.isLoopDriven(tid)) return repeatedInstanceMessage();
   if (
     parseStyleDeclarations(model.inlineStyleAttr(tid)).some(
       (declaration: { prop: string; value: string }) =>
@@ -89,9 +89,9 @@ export function detachComponentRefusal(model: DetachModel, tid: Tid): string | u
     /(^|;)\s*\{\{[^:;]*\}\}\s*(;|$)/.test(model.inlineStyleAttr(tid)) ||
     Object.values(model.attributes(tid)).some((attributeValue) => parseDetachablePropValue(attributeValue) === undefined)
   )
-    return takesValuesMessage;
+    return takesValuesMessage();
   if (model.childTids(tid).length > 0 || (model.element(tid)?.textContent ?? "").trim() !== "")
-    return hasContentMessage;
+    return hasContentMessage();
   let parent = model.parentTid(tid);
   // 条件与循环标签不占位置，跳到真正的父元素
   while (parent != null && /^sc-(if|for)$/.test(model.tagName(parent) ?? "")) parent = model.parentTid(parent);
@@ -99,7 +99,7 @@ export function detachComponentRefusal(model: DetachModel, tid: Tid): string | u
     (parent != null && !canContainHtmlTag(model.tagName(parent) ?? "", "div")) ||
     model.element(tid)?.closest("p")
   )
-    return insideTextMessage;
+    return insideTextMessage();
   return undefined;
 }
 
@@ -113,10 +113,10 @@ export function selectionDetachRefusal(model: DetachModel, tids: Tid[]): string 
   for (const tid of tids) if (model.tagName(tid) === "dc-import") return detachComponentRefusal(model, tid);
   const kinds = tids.map((tid) => parseComponentImport(model.tagName(tid) as string, model.attributes(tid))?.kind);
   return kinds.includes("system")
-    ? systemComponentMessage
+    ? systemComponentMessage()
     : kinds.includes("module")
-      ? codeComponentMessage
-      : selectInstanceMessage;
+      ? codeComponentMessage()
+      : selectInstanceMessage();
 }
 
 export function importedComponentName(attributes: { name?: string; component?: string }): string {
@@ -175,7 +175,7 @@ export function hasUnresolvedTemplateExpression(html: string): boolean {
  */
 export function detachImportedComponent(model: DetachModel, tid: Tid, detachContext: DetachContext): DetachResult {
   if (!isDetachableDcImport(model, tid))
-    return { blocked: selectionDetachRefusal(model, [tid]) ?? selectInstanceMessage };
+    return { blocked: selectionDetachRefusal(model, [tid]) ?? selectInstanceMessage() };
   const attributes = model.attributes(tid);
   const helmet = detachContext.model.helmetAssets();
   const rootTids = detachContext.model
@@ -192,7 +192,7 @@ export function detachImportedComponent(model: DetachModel, tid: Tid, detachCont
     detachContext.model.rootText().trim() !== "" ||
     selectionUsesFlexGrid(detachContext.model, rootTids)
   )
-    return { blocked: PartsOfThisComponentCanTBeMessage };
+    return { blocked: PartsOfThisComponentCanTBeMessage() };
   const props = detachableComponentProps(attributes);
   const { vals, held } = detachContext;
   const loopVariables = getLoopTemplateVariables(componentHtml);
@@ -200,7 +200,7 @@ export function detachImportedComponent(model: DetachModel, tid: Tid, detachCont
     if (!(name.startsWith("$") || ClipboardTemplateFlatteningTrueFalseNullSet.has(name) || loopVariables.has(name) || held.includes(name)))
       return Object.hasOwn(vals, name) ? vals[name] : Object.hasOwn(props, name) ? props[name] : undefined;
   });
-  if (hasUnresolvedTemplateExpression(flattened)) return { blocked: PartsOfThisComponentCanTBeMessage };
+  if (hasUnresolvedTemplateExpression(flattened)) return { blocked: PartsOfThisComponentCanTBeMessage() };
   const wrapper = document.createElement("div");
   const style = serializeStyleDeclarations(
     parseStyleDeclarations(model.inlineStyleAttr(tid)).filter((declaration: { prop: string }) =>
@@ -235,19 +235,6 @@ export {
 };
 export function installEditorComponentsDetach(): () => void {
   return () => {
-    selectInstanceMessage = uiMessage("inspector.detach.selectAComponentInstanceTo");
-    systemComponentMessage = uiMessage("inspector.detach.designSystemComponentsCanT");
-    codeComponentMessage = uiMessage("inspector.detach.codeComponentsCanTBe");
-    selfManagedMessage = uiMessage("inspector.detach.thisComponentManagesItselfSo");
-    repeatedInstanceMessage = uiMessage("inspector.detach.aRepeatedInstanceCanT");
-    takesValuesMessage = uiMessage("inspector.detach.thisInstanceTakesValuesFrom");
-    hasContentMessage = uiMessage("inspector.detach.anInstanceWithContentOf");
-    insideTextMessage = uiMessage("inspector.detach.anInstanceInsideTextOr");
-    ThisInstanceCanTBeDetachedWhereMessage = uiMessage("inspector.detach.thisInstanceCanTBe");
-    CouldnTFindThisComponentSArtboardOnMessage = uiMessage("inspector.detach.couldnTFindThisComponent");
-    ThisInstanceIsnTShownOnTheMessage = uiMessage("inspector.detach.thisInstanceIsnTShown");
-    CouldnTDetachThisInstanceRightNowMessage = uiMessage("inspector.detach.couldnTDetachThisInstance");
-    PartsOfThisComponentCanTBeMessage = uiMessage("inspector.detach.partsOfThisComponentCan");
     reservedAttributePattern =
       /^(name|component|style|sc-name|hint-size|dc-props|dcProps|key|ref|children|style-.*)$/;
     positionStyleProps = new Set([

@@ -181,7 +181,7 @@ export function commitFinishedTextEdit(deps: TextEditDependencies, edit?: Dynami
           });
           deps.feedback.incrementSessionEpoch();
           announce(
-            announcementFor(textUpdatedMessage),
+            announcementFor(textUpdatedMessage()),
           );
           let selection: Dynamic = currentTextSelection(),
             previewFrame: Dynamic = deps.view.getPreviewFrame();
@@ -265,7 +265,7 @@ export function commitFinishedTextEdit(deps: TextEditDependencies, edit?: Dynami
             now: true,
           });
           announce(
-            announcementFor(textUpdatedMessage),
+            announcementFor(textUpdatedMessage()),
           );
           return;
         }
@@ -327,7 +327,7 @@ export function commitFinishedTextEdit(deps: TextEditDependencies, edit?: Dynami
           });
           deps.feedback.incrementSessionEpoch();
           announce(
-            announcementFor(textUpdatedMessage),
+            announcementFor(textUpdatedMessage()),
           );
           return;
         }
@@ -363,7 +363,7 @@ export function commitFinishedTextEdit(deps: TextEditDependencies, edit?: Dynami
           deps.selection.setSelection(null);
           deps.feedback.incrementSessionEpoch();
           announce(
-            announcementFor(emptyTextBoxRemovedMessage),
+            announcementFor(emptyTextBoxRemovedMessage()),
           );
           return;
         }
@@ -406,7 +406,7 @@ export function commitFinishedTextEdit(deps: TextEditDependencies, edit?: Dynami
         });
         deps.feedback.incrementSessionEpoch();
         announce(
-          announcementFor(textUpdatedMessage),
+          announcementFor(textUpdatedMessage()),
         );
         if (newLinkTid != null) {
           let linkTid: Dynamic = newLinkTid,

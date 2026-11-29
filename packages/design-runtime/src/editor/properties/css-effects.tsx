@@ -21,8 +21,8 @@ var PropertiesCssEffectsMin: Dynamic;
 var PropertiesCssEffectsBoxShadowTextShadowFilterConfig: Dynamic;
 var PropertiesCssEffectsBoxShadowFilterBackdropFilterValues: Dynamic;
 var PropertiesCssEffectsBoxShadowTextShadowFilterValues: Dynamic;
-var ThisTextAlreadyHasAShadowMessage: Dynamic;
-var NotOnShapesInsideAGraphicMessage: Dynamic;
+const ThisTextAlreadyHasAShadowMessage = (): string => uiMessage("inspector.cssEffects.thisTextAlreadyHasA");
+const NotOnShapesInsideAGraphicMessage = (): string => uiMessage("inspector.cssEffects.notOnShapesInsideA");
 var WebkitBackdropFilterValue: Dynamic;
 var PropertiesCssEffectsXYBlurConfig: Dynamic;
 var shadowControlRanges: Dynamic;
@@ -433,10 +433,10 @@ function CssEffectsSection({
       bag={effectBag}
       shadowTarget={isShapeTarget ? "text" : shadowTarget}
       silhouette={isShapeTarget}
-      silhouetteReason={isShapeTarget ? NotOnShapesInsideAGraphicMessage : undefined}
+      silhouetteReason={isShapeTarget ? NotOnShapesInsideAGraphicMessage() : undefined}
       dropShadowDisabledReason={
         dropShadowReason ??
-        (isTextTarget && isTextShadowUnparsable ? ThisTextAlreadyHasAShadowMessage : undefined)
+        (isTextTarget && isTextShadowUnparsable ? ThisTextAlreadyHasAShadowMessage() : undefined)
       }
       openEditor={openEditor}
       setOpenEditor={setOpenEditor}
@@ -537,9 +537,6 @@ export function installEditorPropertiesCssEffects(): () => void {
       "filter",
       "backdropFilter",
     ];
-    ThisTextAlreadyHasAShadowMessage =
-      uiMessage("inspector.cssEffects.thisTextAlreadyHasA");
-    NotOnShapesInsideAGraphicMessage = uiMessage("inspector.cssEffects.notOnShapesInsideA");
     WebkitBackdropFilterValue = "-webkit-backdrop-filter";
     PropertiesCssEffectsXYBlurConfig = {
       x: 0,

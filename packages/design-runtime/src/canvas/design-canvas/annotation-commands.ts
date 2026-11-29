@@ -204,8 +204,8 @@ export function useCanvasAnnotationCommands({
         annotations: annotations.filter((entry: Dynamic) => entry.id !== id),
       });
       const message = item.kind === "image"
-        ? item.video !== undefined ? videoDeleted : imageDeleted
-        : isShapeAnnotation(item) ? shapeDeleted : noteDeleted;
+        ? item.video !== undefined ? videoDeleted() : imageDeleted()
+        : isShapeAnnotation(item) ? shapeDeleted() : noteDeleted();
       announce(message);
       return true;
     },

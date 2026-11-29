@@ -256,7 +256,7 @@ function ComponentImportPropsPanel({
           data-testid={"dc-import-props"}
           className={isDisabled ? "opacity-60" : "contents"}
           title={
-            isDisabled ? (ViewOnlyYouCanInspectThisMessage) : (undefined)
+            isDisabled ? (ViewOnlyYouCanInspectThisMessage()) : (undefined)
           }
           aria-disabled={isDisabled || undefined}
         >

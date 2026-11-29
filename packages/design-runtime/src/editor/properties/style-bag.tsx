@@ -19,8 +19,8 @@ var transformRangeFields: Dynamic;
 var PropertiesStyleBagTextAlignTextDecorationLineTextDecorationStyleConfig: Dynamic;
 var PropertiesStyleBagFilterBackdropFilterConfig: Dynamic;
 var PropertiesStyleBagConstant: Dynamic;
-var InnerShadowNeedsAFillOrMessage: Dynamic;
-var NotOnDiamondOrArrowShapesMessage: Dynamic;
+const InnerShadowNeedsAFillOrMessage = (): string => uiMessage("inspector.styleBag.innerShadowNeedsAFill");
+const NotOnDiamondOrArrowShapesMessage = (): string => uiMessage("inspector.styleBag.notOnDiamondOrArrow");
 function styleValidatorKind(source?: Dynamic): Dynamic {
   let kind: Dynamic = source.kind;
   return typeof kind == "string" ? kind : "";
@@ -599,8 +599,5 @@ export function installEditorPropertiesStyleBag(): () => void {
       backdropFilter: "Background blur",
     };
     PropertiesStyleBagConstant = 4;
-    InnerShadowNeedsAFillOrMessage =
-      uiMessage("inspector.styleBag.innerShadowNeedsAFill");
-    NotOnDiamondOrArrowShapesMessage = uiMessage("inspector.styleBag.notOnDiamondOrArrow");
   };
 }

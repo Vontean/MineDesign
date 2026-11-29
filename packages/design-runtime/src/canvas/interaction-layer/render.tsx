@@ -361,7 +361,7 @@ export function renderAnnotationQuickActions(deps: { readonly findPictureElement
                                 ? undefined
                                 : deps.findPictureElements(annotation.id)
                                   ? imageFlipCss(annotation)
-                                    ? CropDoesNotWorkWhileThisMessage
+                                    ? CropDoesNotWorkWhileThisMessage()
                                     : undefined
                                   : uiMessage("canvas.interactionLayer.thisPictureHasNotLoaded"),
                             clip:

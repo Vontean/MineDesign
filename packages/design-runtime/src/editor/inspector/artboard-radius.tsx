@@ -33,7 +33,7 @@ function ArtboardRadiusRow({
     <PropertyCornersRow
       label={uiMessage("inspector.artboardRadius.radius")}
       data-testid={"dc-artboard-radius"}
-      title={readOnly ? (ViewOnlyYouCanInspectThisMessage) : (undefined)}
+      title={readOnly ? (ViewOnlyYouCanInspectThisMessage()) : (undefined)}
       values={radius === undefined ? InspectorArtboardRadiusItems : corners}
       placeholders={radiusPlaceholders}
       unit={"px"}

@@ -1250,8 +1250,8 @@ function DesignEditorSession({
               (recoveredTemplateState && incrementSessionEpoch(),
               showDeduplicatedToast(
                 recoveredTemplateState
-                  ? editorStillLoadingMessage
-                  : CanTReadThisArtboardSFileAskMessage,
+                  ? editorStillLoadingMessage()
+                  : CanTReadThisArtboardSFileAskMessage(),
               ));
           }));
     }, [showDeduplicatedToast, ensureModel, rootName]),
@@ -2977,7 +2977,7 @@ function DesignEditorSession({
           ),
           ...selectionInspector.advanced,
         ] as Dynamic)
-          inspectorRow.whyDisabled ??= ViewOnlyYouCanInspectThisMessage;
+          inspectorRow.whyDisabled ??= ViewOnlyYouCanInspectThisMessage();
       return selectionInspector;
     }, [
       uiLocale,

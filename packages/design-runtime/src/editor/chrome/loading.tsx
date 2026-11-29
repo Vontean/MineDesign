@@ -11,7 +11,7 @@ import { defaultClearMs as announcerClearMs } from "../accessibility/announcer";
 import { joinClassNames } from "./overlay-state";
 import { jsxForDocumentLoadGate, reactForDocumentLoadGate } from "../session-strip/reveal";
 
-var ChromeLoadingLabel: Dynamic;
+const ChromeLoadingLabel = (): string => uiMessage("inspector.loading.theLatestContentFailedTo");
 var ChromeLoadingDelayMs: Dynamic;
 function ChromeSkeleton({ className: className }: Dynamic): Dynamic {
   useUiLocale();
@@ -97,7 +97,7 @@ function DocumentLoadGate({
     if (!shouldAnnounceRef.current) return;
     let announceTimer: Dynamic = setTimeout((): Dynamic => {
         shouldAnnounceRef.current = false;
-        setStatusMessage(ChromeLoadingLabel);
+        setStatusMessage(ChromeLoadingLabel());
       }, ChromeLoadingDelayMs),
       clearTimer: Dynamic = setTimeout(
         (): Dynamic => setStatusMessage(""),
@@ -141,7 +141,7 @@ function DocumentLoadGate({
               "pointer-events-auto inline-flex items-center gap-2 rounded-md border border-border-line bg-panel px-3 py-1.5 text-xs text-fg-muted shadow-sm"
             }
           >
-            {ChromeLoadingLabel}
+            {ChromeLoadingLabel()}
             <TextLink
               ref={retryLinkRef}
               onClick={(): Dynamic => {
@@ -166,7 +166,6 @@ export {
 };
 export function installEditorChromeLoading(): () => void {
   return () => {
-    ChromeLoadingLabel = uiMessage("inspector.loading.theLatestContentFailedTo");
     ChromeLoadingDelayMs = 100;
   };
 }

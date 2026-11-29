@@ -6,8 +6,8 @@ import {
 
 var SvgArrowPropertiesHeadStartHeadEndConfig: Dynamic;
 var SvgArrowPropertiesNoneOpenFilledConfig: Dynamic;
-var SvgArrowPropertiesLabel: Dynamic;
-var allArrowsNeedThicknessMessage: Dynamic;
+const SvgArrowPropertiesLabel = (): string => uiMessage("inspector.arrowProperties.toChooseAnArrowheadFirst");
+const allArrowsNeedThicknessMessage = (): string => uiMessage("inspector.arrowProperties.toChooseAnArrowheadFirst2");
 function findSvgShaft(svgRoot?: Dynamic, isShaftNode?: Dynamic): Dynamic {
   let state: Dynamic = {
       defs: 1,
@@ -53,7 +53,7 @@ function arrowHeadPropertyRows(arrowData?: Dynamic): Dynamic {
           disabled: arrowData.disabled || heads.width == null,
           ...(heads.width == null && !arrowData.disabled
             ? {
-                whyDisabled: SvgArrowPropertiesLabel,
+                whyDisabled: SvgArrowPropertiesLabel(),
               }
             : {}),
         };
@@ -79,9 +79,5 @@ export function installEditorSvgArrowProperties(): () => void {
       get open() { return uiMessage("inspector.arrowProperties.open"); },
       filled: "Filled",
     };
-    SvgArrowPropertiesLabel =
-      uiMessage("inspector.arrowProperties.toChooseAnArrowheadFirst");
-    allArrowsNeedThicknessMessage =
-      uiMessage("inspector.arrowProperties.toChooseAnArrowheadFirst2");
   };
 }

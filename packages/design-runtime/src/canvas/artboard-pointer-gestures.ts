@@ -281,8 +281,8 @@ export function useArtboardPointerGestures({
           zoomWarningShown ||
             announce(
               exceedsZoomLimit(nextCrop)
-                ? ThisBrowserCanTZoomAPictureMessage
-                : YouCanTCropAnyFurtherAtMessage,
+                ? ThisBrowserCanTZoomAPictureMessage()
+                : YouCanTCropAnyFurtherAtMessage(),
             );
           zoomWarningShown = true;
           return;
