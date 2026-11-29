@@ -137,7 +137,8 @@ var PENDING_DESIGN_SYSTEM_SECTIONS: SectionRow[];
 var designSystemSections: (extra: EditorExtraScale[]) => SectionRow[];
 var REVEAL_SECTION_BY_KIND: Record<AssetRevealTarget["kind"], string>;
 var CLAUDE_COMMENT_SENT_MESSAGE: string;
-var README_SIZE_EXCEEDED_MESSAGE: string;
+const README_SIZE_EXCEEDED_MESSAGE = (): string =>
+  uiMessage("design-system.designSystemApp.readmeTooLong", { kb: String(DESIGN_SYSTEM_INLINE_LIMITS.readme / 1024) });
 var BACKGROUND_COLOR_TOKEN_PATTERNS: RegExp[];
 var SURFACE_COLOR_TOKEN_PATTERNS: RegExp[];
 function useBootWarnings(bootContext: unknown) {
@@ -1436,7 +1437,7 @@ function DesignSystemApp(): React.ReactElement {
             });
             if (showSizeNotice && !readmeSizeNoticeRef.current) {
               showEditorNotification(
-                README_SIZE_EXCEEDED_MESSAGE,
+                README_SIZE_EXCEEDED_MESSAGE(),
               );
             }
             readmeSizeNoticeRef.current = showSizeNotice;
@@ -2650,10 +2651,6 @@ export function installFilesUiDesignSystemApp(): () => void {
     // MineDesign: user-facing copy calls the agent "the agent", not Claude.
     CLAUDE_COMMENT_SENT_MESSAGE =
       "Sent to the agent — it will reply in the comment thread";
-    README_SIZE_EXCEEDED_MESSAGE =
-      uiMessage("design-system.designSystemApp.thatIsMoreTextThan") +
-      String(DESIGN_SYSTEM_INLINE_LIMITS.readme / 1024) +
-      " KB), so it was not added. The text from before is unchanged.";
     BACKGROUND_COLOR_TOKEN_PATTERNS = [
       /^bg-?100$/,
       /^(background|bg|page|canvas|paper)$/,

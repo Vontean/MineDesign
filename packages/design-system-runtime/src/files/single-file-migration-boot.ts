@@ -148,7 +148,7 @@ async function prepareSingleFileMigrationReopen(
     if (preflight !== "too_large" || shouldAnnounceMigrationTooLarge()) {
       showEditorPromiseNotification(
         preflight === "too_large"
-          ? MIGRATION_TOO_LARGE_MESSAGE
+          ? MIGRATION_TOO_LARGE_MESSAGE()
           : preflight === "moved_before"
             ? get_OLDER_SINGLE_FILE_COPY_MESSAGE()
             : unpublishableMigrationFilesMessage(

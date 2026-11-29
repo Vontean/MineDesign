@@ -35,7 +35,8 @@ import { createOptionListKeyHandler, OptionList } from "../../ui/property-search
 var jsxSectionNavigation: typeof JsxRuntime;
 var SIDEBAR_MEDIA_QUERY: string;
 var SECTION_ICON_NAMES: Record<string, string>;
-var NAV_SEARCH_BROWSER_FIND_HINT: string;
+const NAV_SEARCH_BROWSER_FIND_HINT = (): string =>
+  uiMessage("design-system.navigation.findHint", { shortcut: isApplePlatform() ? "Command+F" : "Ctrl+F" });
 var NAV_SECTION_LIST_CLASS: string;
 var handleNavigationRowKey: React.KeyboardEventHandler<HTMLElement>;
 var NAV_ESCAPE_COMPOSITION_GRACE_MS: number;
@@ -400,7 +401,7 @@ function SectionSearchField({
             className={"mb-sm w-0 min-w-full"}
             data-testid={"ds-search"}
           />, <span id={descriptionId} hidden={true}>
-            {NAV_SEARCH_BROWSER_FIND_HINT}
+            {NAV_SEARCH_BROWSER_FIND_HINT()}
           </span>]}
       </span>
     </CdsRoot>
@@ -804,10 +805,6 @@ export function installFilesUiNavigation(): () => void {
       assets: "Image",
       files: "Folder",
     };
-    NAV_SEARCH_BROWSER_FIND_HINT =
-      uiMessage("design-system.navigation.press") +
-      (isApplePlatform() ? "Command+F" : "Ctrl+F") +
-      " in this field to find text on the page instead.";
     NAV_SECTION_LIST_CLASS =
       "-mx-2 -my-0.5 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2 py-0.5";
     handleNavigationRowKey = createOptionListKeyHandler(

@@ -17,8 +17,16 @@ import { ASSETS_COLLECTION, blobIdFromReference, COMPONENTS_COLLECTION, document
 var FILES_MIGRATION_CAPABILITIES_JSON: string;
 var DESIGN_SYSTEM_MIGRATION_LOCK_PATH: string;
 var MAX_DESIGN_SYSTEM_INDEX_CHARS: number;
-var MIGRATION_GREW_TOO_LARGE_MESSAGE: string;
-var MIGRATION_TOO_LARGE_MESSAGE: string;
+const MIGRATION_GREW_TOO_LARGE_MESSAGE = (): string =>
+  uiMessage("design-system.migrationCodec.grewTooLarge", {
+    files: String(ARTIFACT_FILE_CAPACITY.files),
+    megabytes: String(ARTIFACT_FILE_CAPACITY.bytes / 1048576),
+  });
+const MIGRATION_TOO_LARGE_MESSAGE = (): string =>
+  uiMessage("design-system.migrationCodec.tooLarge", {
+    files: String(ARTIFACT_FILE_CAPACITY.files),
+    megabytes: String(ARTIFACT_FILE_CAPACITY.bytes / 1048576),
+  });
 var DESIGN_SYSTEM_STORE_ALLOWLIST: Model.FilesMigrationAllowlistEntry[];
 var DesignSystemMigrationError: new (
   code: string,
@@ -72,7 +80,7 @@ function designSystemMigrationNextAction(
         why: outcome.reason,
         ...(outcome.reason === "too_large"
           ? {
-              notice: MIGRATION_TOO_LARGE_MESSAGE,
+              notice: MIGRATION_TOO_LARGE_MESSAGE(),
             }
           : {}),
       };
@@ -83,11 +91,11 @@ function designSystemMigrationNextAction(
     get why() { return ((outcome.stage) + (": ")) + (outcome.code); },
     ...(outcome.code === "collection_too_large"
       ? {
-          notice: MIGRATION_TOO_LARGE_MESSAGE,
+          notice: MIGRATION_TOO_LARGE_MESSAGE(),
         }
       : outcome.code === "too_large"
         ? {
-            notice: MIGRATION_GREW_TOO_LARGE_MESSAGE,
+            notice: MIGRATION_GREW_TOO_LARGE_MESSAGE(),
           }
         : {}),
   };
@@ -364,18 +372,6 @@ export function installFilesMigrationCodec(): () => void {
     DESIGN_SYSTEM_MIGRATION_LOCK_PATH =
       SYSTEM_COLLECTION + "/convert-lock";
     MAX_DESIGN_SYSTEM_INDEX_CHARS = 2000000;
-    MIGRATION_GREW_TOO_LARGE_MESSAGE =
-      uiMessage("design-system.migrationCodec.thisDesignSystemWasBeing") +
-      String(ARTIFACT_FILE_CAPACITY.files) +
-      " files or " +
-      String(ARTIFACT_FILE_CAPACITY.bytes / 1048576) +
-      " MB), so it stays as it is. Nothing is needed from you.";
-    MIGRATION_TOO_LARGE_MESSAGE =
-      uiMessage("design-system.migrationCodec.thisDesignSystemWasGoing") +
-      String(ARTIFACT_FILE_CAPACITY.files) +
-      " files or " +
-      String(ARTIFACT_FILE_CAPACITY.bytes / 1048576) +
-      " MB), so it stays as it is. Nothing was changed, and nothing is needed from you.";
     DESIGN_SYSTEM_STORE_ALLOWLIST = [
       {
         collection: SYSTEM_COLLECTION,

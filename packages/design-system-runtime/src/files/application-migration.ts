@@ -112,7 +112,7 @@ async function runDesignSystemFilesMigration(
     }
     return stop(
       preflight === "too_large"
-        ? MIGRATION_TOO_LARGE_MESSAGE
+        ? MIGRATION_TOO_LARGE_MESSAGE()
         : unpublishableMigrationFilesMessage(
             preflight.unpublishable.map(
               (file: { path: string }) => file.path,
