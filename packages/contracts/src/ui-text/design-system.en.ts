@@ -644,6 +644,8 @@ export const en = {
   "design-system.uploadPipeline.filesOrTheirShareLinks": "files or their share links",
   "design-system.uploadPipeline.itS": "it’s",
   "design-system.uploadPipeline.theyRe": "they’re",
+  "design-system.uploadPipeline.unsupportedAssetType": "“{name}” isn’t a supported asset type. You can import images, fonts, videos, PDFs, or Lottie animations.",
+  "design-system.uploadPipeline.unsupportedAssetTypes": "{count} files aren’t supported asset types: {names}. You can import images, fonts, videos, PDFs, or Lottie animations.",
   "design-system.uploadPipeline.thisKindOfFileCan": "this kind of file can’t be saved here: convert to another format",
   "design-system.applicationBoot.indexRead": "index read",
   "design-system.applicationBoot.notAMarkedIndexUnder": "not a marked index: under project/ nothing else is this system’s",

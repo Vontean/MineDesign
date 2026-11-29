@@ -771,6 +771,8 @@ export interface RefusedUpload {
   reason: string;
   handOff?: string;
   atDoor?: boolean;
+  /** 不在素材白名单内，提示文案由词条生成。 */
+  unsupported?: boolean;
 }
 export interface AssetUploadSummary {
   fonts: number;

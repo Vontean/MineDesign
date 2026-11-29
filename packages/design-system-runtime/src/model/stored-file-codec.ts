@@ -277,13 +277,6 @@ function chooseStoredConversionRoute(
         };
       }
     }
-    if (value === "zip" && fileExtension(path) === "lottie") {
-      return {
-        to: "omit",
-        carried:
-          "it is a zipped .lottie (dotLottie), which the store cannot hold, so it was left out",
-      };
-    }
   }
   if (fitsDocument) {
     if (isTextFilePath(path)) {

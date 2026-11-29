@@ -645,6 +645,8 @@ export const zh = {
   "design-system.uploadPipeline.filesOrTheirShareLinks": "文件或其分享链接",
   "design-system.uploadPipeline.itS": "它是",
   "design-system.uploadPipeline.theyRe": "它们是",
+  "design-system.uploadPipeline.unsupportedAssetType": "「{name}」不是支持的素材类型。可以导入图片、字体、视频、PDF 或 Lottie 动画。",
+  "design-system.uploadPipeline.unsupportedAssetTypes": "{count} 个文件不是支持的素材类型：{names}。可以导入图片、字体、视频、PDF 或 Lottie 动画。",
   "design-system.uploadPipeline.thisKindOfFileCan": "此处不支持保存此类文件：转为其他格式后再试",
   "design-system.applicationBoot.indexRead": "读取索引",
   "design-system.applicationBoot.notAMarkedIndexUnder": "非标记索引：project/ 目录下无属于此系统的文件",

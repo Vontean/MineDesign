@@ -5,7 +5,8 @@ import type * as Editor from "../contracts/editor-runtime";
 import type * as Model from "../contracts";
 import type * as Application from "../contracts/application";
 /** Restored application module; prepare first, initialize in original order. */
-import { ASSET_EXTENSION_MIME_TYPES, assetFileExtension, assetNameFromFileName, assetUploadDestination, bytesToFileDataUrl, classifyAssetUpload, FONT_FILE_EXTENSIONS, isFontFile } from "./asset-resources";
+import { ASSET_EXTENSION_MIME_TYPES, assetFileExtension, assetNameFromFileName, assetUploadDestination, bytesToFileDataUrl, classifyAssetUpload, FONT_FILE_EXTENSIONS, isFontFile, MAX_INLINE_ASSET_BYTES } from "./asset-resources";
+import { hasAllowedAssetType, isSupportedAssetFile } from "./asset-allowlist";
 import { downloadDataUrlBytes, inferFontMetadata, isIgnoredUploadFile, uploadedFileRelativePath } from "./asset-upload";
 import { truncateHandoffFileName } from "./claude-prompts";
 import { hasDamagedUnicode } from "./files-index";
@@ -13,9 +14,9 @@ import { ASSETS_SECTION_LABEL } from "./view-model";
 import { assetUploadFailureMessage, getAssetsCatalogState, getAssetsTierState, getRecentOrphanedAssets, listedAssetIds, rememberOrphanedAsset, resolveAssetsCapability, setAssetsTierState, sha256Hex, uploadAssetWithRetry } from "../model/asset-store";
 import { UNGROUPED_ASSETS_NAME } from "../model/derive-system";
 import { sanitizeUploadFileName } from "../model/file-commands";
-import { blobPointer, canUseStoragePointer, DESIGN_SYSTEM_PATHS, fileExtension, isTextFilePath, parseDataUriHeader, storagePointerForFile } from "../model/file-policy";
+import { blobPointer, canUseStoragePointer, DESIGN_SYSTEM_PATHS, fileExtension, mimeTypeForPath, isTextFilePath, parseDataUriHeader, storagePointerForFile } from "../model/file-policy";
 import { DESIGN_SYSTEM_INLINE_LIMITS, estimateEmbeddedStringBytes, formatInlineBudgetBytes } from "../model/file-table";
-import { chooseFileStorageRoute, EMPTY_STORAGE_CATALOG, findStoredBlobByDigest, uniqueStoredBlobBytes, uniqueStoredBlobCount } from "../model/storage";
+import { chooseFileStorageRoute, storedFileByteLimit, EMPTY_STORAGE_CATALOG, findStoredBlobByDigest, uniqueStoredBlobBytes, uniqueStoredBlobCount } from "../model/storage";
 
 var UNSUPPORTED_UPLOAD_KIND_MESSAGE: string;
 var UPLOAD_REASON_MESSAGES: Record<string, string>;
@@ -96,7 +97,7 @@ function readUploadedFileValue(
       ? ASSET_EXTENSION_MIME_TYPES[file.kind]
       : file.file.type !== ""
         ? file.file.type
-        : "application/octet-stream";
+        : mimeTypeForPath(file.name);
   return {
     value: bytesToFileDataUrl(value, bytes),
   };
@@ -492,9 +493,6 @@ function describeUploadProblem({
   }
   if (problem.cause === "kind") {
     let uploadRecordC = fileExtension(path);
-    if (uploadRecordC === "lottie") {
-      return ".lottie files can’t be saved here: add the Lottie JSON instead";
-    }
     if (["docx", "pptx", "xlsx"].includes(uploadRecordC)) {
       return (
         uiMessage("design-system.uploadPipeline.wonTOpenAsA") +
@@ -577,6 +575,20 @@ async function uploadAssetFiles(
           " · "
         : uiMessage("design-system.uploadPipeline.adding")) + uploadStatusD.name,
     );
+    const extension = fileExtension(value.name);
+    const exceedsStorageLimit = extension === "json"
+      ? value.size > MAX_INLINE_ASSET_BYTES
+      : extension === "lottie" && value.size > storedFileByteLimit("application/zip+dotlottie");
+    if (!hasAllowedAssetType(value.name, value.type) ||
+        (!exceedsStorageLimit && !(await isSupportedAssetFile(value)))) {
+      result.refused.push({
+        name: uploadStatusD.name,
+        bytes: value.size,
+        reason: "unsupported asset type",
+        unsupported: true,
+      });
+      continue;
+    }
     let uploadRecordD = await uploadAssetFile(uploadStatusD, uploadValueE.to === "fonts", group, {
       i: index,
       n: resolvedFiles.length,
@@ -830,11 +842,16 @@ function uploadResultSummary(
   }
   for (let value of ["figma", "too-large", undefined]) {
     let uploadValueI = result.refused.filter(
-      (uploadInputK): boolean => uploadInputK.handOff === value,
+      (uploadInputK): boolean =>
+        uploadInputK.unsupported !== true && uploadInputK.handOff === value,
     );
     if (uploadValueI.length > 0) {
       items.push(failedUploadSummary(value, uploadValueI));
     }
+  }
+  let unsupported = result.refused.filter((file): boolean => file.unsupported === true);
+  if (unsupported.length > 0) {
+    items.push(unsupportedUploadSummary(unsupported));
   }
   if (items.length === 0) {
     return null;
@@ -847,6 +864,20 @@ function uploadResultSummary(
         }
       : {}),
   };
+}
+/** 白名单之外的文件：单个说明文件名，多个合并为一条并限制列出的数量。 */
+function unsupportedUploadSummary(files: Application.RefusedUpload[]): string {
+  if (files.length === 1) {
+    return uiMessage("design-system.uploadPipeline.unsupportedAssetType", {
+      name: truncateHandoffFileName(files[0].name),
+    });
+  }
+  return uiMessage("design-system.uploadPipeline.unsupportedAssetTypes", {
+    count: files.length,
+    names:
+      files.slice(0, 3).map((file) => truncateHandoffFileName(file.name)).join(", ") +
+      (files.length > 3 ? " +" + String(files.length - 3) : ""),
+  });
 }
 function joinLimitedUploadMessages(messages: string[]): string {
   if (messages.length <= MAX_UPLOAD_SUMMARY_ITEMS) {

@@ -146,17 +146,6 @@ function createDesignSystemFilesPort(
           forNow: true,
         };
       }
-      if (
-        value.value !== null &&
-        typeof value.value === "object" &&
-        (value.value as { contentType?: unknown }).contentType ===
-          "application/zip+dotlottie"
-      ) {
-        return {
-          why: "a packed .lottie archive cannot be saved here yet. Export the animation as Lottie JSON instead",
-          cause: "kind",
-        };
-      }
       return filePublishRejection(portInputB, value.value);
     },
     adapter: Migration.DesignSystemFilesPort = {

@@ -72,6 +72,7 @@ const MIME: Record<string, string> = {
   mov: 'video/quicktime',
   pdf: 'application/pdf',
   wasm: 'application/wasm',
+  lottie: 'application/zip+dotlottie',
 };
 
 /** 素材文件的扩展名：按 Content-Type 取，认不出的存成 .bin。 */
@@ -93,6 +94,7 @@ const EXT_BY_MIME: Record<string, string> = {
   'audio/mpeg': 'mp3',
   'audio/wav': 'wav',
   'application/pdf': 'pdf',
+  'application/zip+dotlottie': 'lottie',
 };
 
 /** deck 目录里放素材的子目录（`DocumentLayout.blobDir` 的默认值）与它的类型索引。 */

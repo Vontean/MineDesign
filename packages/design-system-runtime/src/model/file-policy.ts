@@ -563,7 +563,7 @@ export function installModelFilePolicy(): () => void {
       json: "application/json",
       mp3: "audio/mpeg",
       wav: "audio/wav",
-      lottie: "application/json",
+      lottie: "application/zip+dotlottie",
     };
     DATA_URI_HEADER_PATTERN =
       /^data:([a-z0-9][a-z0-9!#$&^_.+-]*\/[a-z0-9][a-z0-9!#$&^_.+-]*)?((?:;[a-z0-9-]+=[a-z0-9._-]+)*)(;base64)?,/i;
