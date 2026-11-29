@@ -562,6 +562,8 @@ export function installPlatformDesignIndex(): () => void {
       "alt",
       "maxW",
       "maxH",
+      // 设计说明的关联画板（platform/design-notes.ts）
+      "spec",
     ];
   };
 }

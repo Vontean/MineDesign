@@ -14,6 +14,7 @@ import { shouldKeepLocalKeyboardEvent } from "./keyboard/paste";
 import { B6b0a7Value, defaultAnnotationStrokeColor } from "./media/video-playback";
 import { SessionTouchAndHistoryJsxValue, frameToolGlyph as frameHashGlyph } from "./session/touch-and-history";
 import { lineDrawingHtml } from "./svg/drawing";
+import { setNoteVariant } from "./note-variant";
 import { TextPlaceholderLabel } from "./text/placeholder";
 import { hasBlockingEditorOverlay } from "./text/typing-target";
 import { toolbarDensity } from "./toolbar/layout";
@@ -77,6 +78,7 @@ function DesignToolToolbar({ tool: tool, onTool: onTool }: Dynamic): Dynamic {
       )
         return;
       let shortcutTool: Dynamic = designToolForShortcut(event.key, event.shiftKey);
+      shortcutTool === "note" && setNoteVariant("note");
       shortcutTool !== null && (event.preventDefault(), pickTool(shortcutTool));
     },
   );

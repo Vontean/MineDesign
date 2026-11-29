@@ -202,6 +202,35 @@ describe('checkCanvas（docs/design/canvas §7.2）', () => {
     expectIssue(/launch\.file must be a key of boards/);
   });
 
+  it('设计说明：便签的 spec.boards 只能关联已有画板，可以为空；标题与形状不能带 spec', async () => {
+    const valid = await messages({
+      ...GOOD,
+      'canvas.json': canvas({
+        notes: {
+          s1: { x: 0, y: 700, w: 320, text: '提交后跳到订单页；接口 POST /orders', spec: { boards: ['Main.dc.html'] } },
+          s2: { x: 400, y: 700, w: 320, text: '待定：未登录时的空状态', spec: { boards: [] } },
+        },
+      }),
+    });
+    expect(valid).toEqual([]);
+
+    const issues = await messages({
+      ...GOOD,
+      'canvas.json': canvas({
+        notes: {
+          s1: { x: 0, y: 0, text: 'x', spec: { boards: ['Gone.dc.html', 'Main.dc.html', 'Main.dc.html'] } },
+          s2: { x: 0, y: 0, text: 'x', spec: ['Main.dc.html'] },
+          s3: { x: 0, y: 0, text: 'x', kind: 'title1', spec: { boards: [] } },
+        },
+      }),
+    });
+    const expectIssue = (pattern: RegExp) => expect(issues).toContainEqual(expect.stringMatching(pattern));
+    expectIssue(/notes\["s1"\]\.spec\.boards: "Gone\.dc\.html" is not a key of boards/);
+    expectIssue(/notes\["s1"\]\.spec\.boards lists "Main\.dc\.html" more than once/);
+    expectIssue(/notes\["s2"\]\.spec must be \{"boards"/);
+    expectIssue(/notes\["s3"\]\.spec is only for stickies/);
+  });
+
   it('画板文件：support.js 头行、<x-dc>、data-dc-script 块、data-props 与 $preview', async () => {
     const issues = await messages({
       ...GOOD,

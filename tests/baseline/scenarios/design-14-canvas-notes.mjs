@@ -5,7 +5,8 @@ export default {
     const { page } = session;
     await session.open();
 
-    await page.mouse.click(694, 862);
+    // 按测试标识点便签工具，不依赖它在底部工具栏里的位置
+    await session.editor().getByTestId('dc-tool-note').click();
     await page.mouse.click(300, 120);
     await session.settle();
     await page.keyboard.type('便签内容');

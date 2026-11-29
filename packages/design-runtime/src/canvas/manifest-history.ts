@@ -64,6 +64,7 @@ export type CanvasHistoryStep =
   | { kind: "ann-move"; id: string; from: Point; to: Point }
   | { kind: "ann-resize"; id: string; from: unknown; to: unknown }
   | { kind: "ann-text"; id: string; from: unknown; to: unknown }
+  | { kind: "ann-spec"; id: string; from: unknown; to: unknown }
   | { kind: "ann-style"; id: string; from: Fields; to: Fields; caps?: { from?: Fields; to?: Fields } }
   | { kind: "ann-box" | "ann-path"; id: string; from: Fields; to: Fields }
   | { kind: "ann-color"; id: string; from: unknown; to: unknown; cssFrom?: Fields; cssTo?: Fields }
@@ -333,6 +334,15 @@ export function applyCanvasManifestHistory(
       return mapAnnotations(manifest, (annotation) =>
         annotation.id === step.id && !isShapeAnnotation(annotation) ? { ...annotation, text } : annotation,
       );
+    }
+    case "ann-spec": {
+      const spec = undoing ? step.from : step.to;
+      return mapAnnotations(manifest, (annotation) => {
+        if (annotation.id !== step.id || isShapeAnnotation(annotation)) return annotation;
+        if (spec !== undefined) return { ...annotation, spec };
+        const { spec: _removed, ...rest } = annotation;
+        return rest;
+      });
     }
     case "ann-style": {
       const [style, caps] = undoing ? [step.from, step.caps?.from] : [step.to, step.caps?.to];

@@ -16,6 +16,7 @@ import { CssEffectsSection } from "../properties/css-effects";
 import { InspectorLayoutSection } from "../properties/layout-section";
 import { PropertyActions } from "../properties/primitives";
 import { PropertySection } from "../properties/section";
+import { DesignNoteLinksSection } from "./design-note-links";
 import { SessionArtboardStateEscape } from "../session/artboard-state";
 import { toModuleNamespace } from "../../module-helpers";
 import { initializePlatformCdsIsland } from "../../platform/cds-island";
@@ -523,6 +524,7 @@ function AnnotationInspector({
         data-object-kind={settings.kind}
         className={"contents"}
       >
+        {settings.spec !== undefined && (<DesignNoteLinksSection spec={settings.spec} readOnly={readOnly} />)}
         {visibleSections.map((section?: Dynamic): Dynamic => {
           if (section.id === "sizing" || section.id === "size")
             return (() => {

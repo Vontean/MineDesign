@@ -451,6 +451,28 @@ function checkRelativeFile(ctx: BoardContext, ref: string, where: string): void 
   }
 }
 
+/**
+ * 设计说明（SKILL.md 的 notes 说明）：便签带 `spec: {"boards": [...]}`，boards 是关联画板的路径，可以为空。
+ * 关联的画板必须是 boards 里的键；标题与用户画的形状不能带 spec。
+ */
+function checkDesignNoteSpec(where: string, note: Record<string, unknown>, boards: ReadonlyMap<string, unknown>, add: (message: string) => void): void {
+  if (note.kind !== undefined) {
+    add(`${where}.spec is only for stickies (no kind); remove it or remove kind`);
+    return;
+  }
+  const spec = note.spec;
+  if (!isRecord(spec) || !Array.isArray(spec.boards) || !spec.boards.every((file) => typeof file === 'string')) {
+    add(`${where}.spec must be {"boards": ["<board path>", …]} (the list may be empty)`);
+    return;
+  }
+  const seen = new Set<string>();
+  for (const file of spec.boards as string[]) {
+    if (!boards.has(file)) add(`${where}.spec.boards: "${file}" is not a key of boards`);
+    if (seen.has(file)) add(`${where}.spec.boards lists "${file}" more than once`);
+    seen.add(file);
+  }
+}
+
 const GUIDE_KINDS = new Set(['columns', 'rows', 'grid']);
 /** `title1` 是标题，没有 kind 是便签，其余是用户在画布上画的（SKILL.md 的 notes 说明）。 */
 const NOTE_KINDS = new Set(['title1', 'rect', 'oval', 'pen', 'line', 'arrow', 'image']);
@@ -604,6 +626,7 @@ function checkIndex(canvas: Record<string, unknown> & { boards: Record<string, u
           add(`notes["${id}"].kind must be "title1" (a title over several artboards), left out (a sticky), or one of the user's rect, oval, pen, line, arrow, image`);
         }
         if (note.page !== undefined && (typeof note.page !== 'string' || !pageIds.has(note.page))) add(`notes["${id}"].page must be the id of an entry in pages`);
+        if (note.spec !== undefined) checkDesignNoteSpec(`notes["${id}"]`, note, boards, add);
       }
     }
   }

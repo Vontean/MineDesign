@@ -77,7 +77,7 @@ flowchart TB
 | --- | --- |
 | `apps/design-editor/` | 设计稿编辑器浏览器入口；先安装 host，再启动 runtime。含 Vite 配置、构建和第三方许可收集 |
 | `apps/design-system-editor/` | 设计系统编辑器浏览器入口；同时提供组件预览 runner 与 React 18 静态资源 |
-| `packages/design-runtime/` | 设计稿浏览器实现：画布、属性、预览、DCLogic、导出、worker；`src/generated/` 由构建生成。文件之间用 import 表达依赖，分层与反向依赖的现状见 [runtime 模块划分](docs/runtime-modules.md)。画布评论卡片：`src/comments/card-layout.ts`（纯函数排布）与 `comment-cards.tsx`（渲染、就地编辑、显示开关），由 `comments/canvas-controller.tsx` 的评论图层挂载 |
+| `packages/design-runtime/` | 设计稿浏览器实现：画布、属性、预览、DCLogic、导出、worker；`src/generated/` 由构建生成。文件之间用 import 表达依赖，分层与反向依赖的现状见 [runtime 模块划分](docs/runtime-modules.md)。画布评论卡片：`src/comments/card-layout.ts`（纯函数排布）与 `comment-cards.tsx`（渲染、就地编辑、显示开关），由 `comments/canvas-controller.tsx` 的评论图层挂载。设计说明：`src/platform/design-notes.ts`（`spec.boards` 的读入、按画板筛选、去掉已删除画板）是唯一的数据规则，`parseAnnotation`、写出 canvas.json 前的 `serializeCanvasMetadata` 与 files 模式索引（`design-index.ts` 的 `INDEX_ANNOTATION_PROPERTIES`）都经它；画布连线 `canvas/design-note-links.tsx`，属性面板 `editor/inspector/design-note-links.tsx`，全屏底部面板 `canvas/design-canvas/design-notes-panel.tsx`；便签工具的类型（便签 / 设计说明）在 `editor/note-variant.ts`，画布与聚焦画板的两处工具栏共用 |
 | `packages/design-system-runtime/` | 设计系统浏览器实现：章节、token、排版、组件、素材、预览与文档 |
 | `packages/editor-host/src/shared/` | 浏览器 HTTP 文件客户端、发布/上传/flush、SSE、批注、chat 桥、语言标签与宿主能力类型 |
 | `packages/editor-host/src/design/` | 设计稿宿主安装、下载桥与 MineDesign 反馈桥（feedback-bridge：评论草稿、面板开关、视图状态与操作）；不包含 Node 文件服务 |

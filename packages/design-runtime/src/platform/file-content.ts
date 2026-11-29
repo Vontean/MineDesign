@@ -1,4 +1,5 @@
 import { parseDeviceChrome } from "@minedesign/contracts/device-chrome";
+import { normalizeDesignNoteSpec, pruneDesignNoteBoards } from "./design-notes";
 import { getPreviewGenerationGate } from "../preview/generation-gate";
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
@@ -1218,6 +1219,9 @@ function parseAnnotation(rawAnnotation?: Dynamic): Dynamic {
         PlatformFileContentTest(annotation.kind) || isLargeLegacyText ? "title1" : "note"
       ],
     text: Dynamic = normalizeAnnotationText(annotation.text),
+    // 设计说明只属于便签；标题不带关联画板
+    spec: Dynamic =
+      textDefaults.kind === "note" ? normalizeDesignNoteSpec(annotation.spec) : undefined,
     fontSize: Dynamic = normalizeAnnotationFontSize(
       annotation.size,
       textDefaults.size,
@@ -1278,6 +1282,7 @@ function parseAnnotation(rawAnnotation?: Dynamic): Dynamic {
           rotate: rotation,
         }
       : {}),
+    ...(spec !== undefined ? { spec } : {}),
   };
 }
 function parseDesignPages(rawPages?: Dynamic): Dynamic {
@@ -1527,7 +1532,10 @@ function parseCanvasMetadata(
     ...(deviceChrome && { deviceChrome }),
     ...(annotations.length > 0
       ? {
-          annotations: annotations.map(removeUnknownPage),
+          annotations: pruneDesignNoteBoards(
+            annotations.map(removeUnknownPage),
+            new Set(artboards.map((artboard?: Dynamic): Dynamic => artboard.file)),
+          ),
         }
       : {}),
     ...(launch !== undefined
@@ -1560,10 +1568,14 @@ function serializeCanvasMetadata(metadata?: Dynamic): Dynamic {
       pages,
     ),
     cover: Dynamic = validCoverArtboard(metadata.cover, metadata.artboards),
-    annotations: Dynamic = (metadata.annotations ?? [])
-      .map((rawAnnotation?: Dynamic): Dynamic => parseAnnotation(rawAnnotation))
-      .filter((annotation?: Dynamic): Dynamic => annotation !== null)
-      .slice(0, maxAnnotations);
+    // 写出时去掉指向已删除画板的关联，内存里保留，撤销删除画板时关联随之回来
+    annotations: Dynamic = pruneDesignNoteBoards(
+      (metadata.annotations ?? [])
+        .map((rawAnnotation?: Dynamic): Dynamic => parseAnnotation(rawAnnotation))
+        .filter((annotation?: Dynamic): Dynamic => annotation !== null)
+        .slice(0, maxAnnotations),
+      new Set(metadata.artboards.map((artboard?: Dynamic): Dynamic => artboard.file)),
+    );
   return JSON.stringify(
     {
       deviceChrome: parseDeviceChrome(metadata.deviceChrome),

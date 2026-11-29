@@ -13853,3 +13853,129 @@ html[data-theme-switching] *::after {
 @media (max-width: 759px) {
   .mdn-device-title { display: none; }
 }
+
+
+/* MineDesign：设计说明（canvas/design-note-links.tsx）。选中一条说明时，关联画板描边高亮，虚线从说明连到画板；
+   画在相机的世界坐标层，线宽与虚线按屏幕像素（non-scaling-stroke），与评论卡片的引线同色同虚线 */
+.mdn-note-links {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 40;
+}
+.mdn-note-link-board {
+  fill: var(--mdn-comment-fill, transparent);
+  stroke: var(--mdn-accent, #3a83f7);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.mdn-note-link-line {
+  stroke: var(--mdn-accent, #3a83f7);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+  vector-effect: non-scaling-stroke;
+}
+/* 设计说明便签顶部的类型标签：跟随便签文字颜色，次级透明度，与正文同样的左右内边距 */
+.mdn-note-design-label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: var(--mdn-weight-medium, 500);
+  opacity: 0.7;
+  pointer-events: none;
+  user-select: none;
+}
+/* 设计说明属性面板的「关联画板」：一行一块画板，勾选框 + 名称；行高同属性面板控件，悬停叠 ghost 底 */
+.mdn-design-note-links {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-inline: -8px;
+}
+.mdn-design-note-board {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--mdn-control-sm, 28px);
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--mdn-radius-sm);
+  background: transparent;
+  color: var(--mdn-text);
+  font: inherit;
+  font-size: var(--mdn-text-sm, 13px);
+  text-align: left;
+  cursor: default;
+}
+.mdn-design-note-board:hover:not(:disabled) {
+  background: var(--mdn-ghost-hover);
+}
+.mdn-design-note-board:focus-visible {
+  outline: 2px solid var(--mdn-ring);
+  outline-offset: -2px;
+}
+.mdn-design-note-board:disabled {
+  opacity: 0.4;
+}
+.mdn-design-note-check {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px var(--mdn-border-strong);
+}
+.mdn-design-note-check[data-checked] {
+  background: var(--mdn-accent);
+  box-shadow: none;
+  color: var(--mdn-on-accent);
+}
+.mdn-design-note-board-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mdn-design-note-note {
+  margin: 4px 8px 0;
+  color: var(--mdn-text-secondary);
+  font-size: var(--mdn-text-xs, 12px);
+  line-height: 16px;
+}
+/* 全屏底部的设计说明（canvas/design-canvas/design-notes-panel.tsx）：页面底色、顶部 1px 边缘，像演讲者备注；
+   多条说明按 280px 起的列排开，面板最高 240px，超出在面板内滚动。画板在面板上方的区域里居中 */
+.mdn-design-notes-panel {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 49;
+  max-height: 240px;
+  overflow-y: auto;
+  padding: 12px 16px 16px;
+  border-top: 1px solid var(--mdn-border);
+  background: var(--mdn-surface);
+  color: var(--mdn-text);
+}
+.mdn-design-notes-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 8px;
+}
+.mdn-design-notes-item {
+  padding: 8px 12px;
+  border-radius: var(--mdn-radius-md);
+  background: var(--mdn-surface-sunken);
+  font-size: var(--mdn-text-sm, 13px);
+  line-height: 20px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

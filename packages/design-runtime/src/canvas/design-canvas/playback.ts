@@ -332,11 +332,15 @@ export function useFullscreenViewport({
   canvasContainerRef,
   dockedPadding,
   deviceChrome,
+  bottomInset = 0,
 }: Dynamic) {
   const { useCallback, useEffect, useLayoutEffect, useState } = React;
   const [fullscreenBox, setFullscreenBox] = useState(null);
+  // bottomInset：全屏底部设计说明面板占去的高度，画板只在剩下的区域里居中
   const updateViewport = useCallback((artboard: Dynamic, fit: boolean, padding: number, layout: DeviceChromeLayout | null) => {
-    const { w, h, top } = canvasViewport();
+    const viewport = canvasViewport();
+    const { w, top } = viewport;
+    const h = viewport.h - bottomInset;
     const availableHeight = h - top;
     if (!w || availableHeight <= 0) return;
     const camera = layout
@@ -347,7 +351,7 @@ export function useFullscreenViewport({
       fit || layout ? null : previous?.w === w && previous?.h === availableHeight
         ? previous : { w, h: availableHeight },
     );
-  }, [cameraController, canvasViewport]);
+  }, [cameraController, canvasViewport, bottomInset]);
 
   useEffect(() => {
     if (fullscreenView != null) setSelection(clearSelectedBoards);
@@ -371,7 +375,7 @@ export function useFullscreenViewport({
     const observer = new ResizeObserver(update);
     observer.observe(container);
     return () => observer.disconnect();
-  }, [fullscreenView, canvasDocument, toolbarInset, phoneCanvas, deviceChrome]);
+  }, [fullscreenView, canvasDocument, toolbarInset, phoneCanvas, deviceChrome, updateViewport]);
 
   return fullscreenBox;
 }

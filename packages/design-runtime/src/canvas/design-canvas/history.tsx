@@ -584,6 +584,7 @@ export function applyUndoRedoStep(deps: { readonly showToast: Dynamic; readonly 
                 "ann-move": "Note move",
                 "ann-resize": "Note resize",
                 "ann-text": "Note edit",
+                "ann-spec": "Linked artboards",
                 "ann-style": "Note style",
                 "ann-box": "Shape move/resize",
                 "ann-path": "Edit path",

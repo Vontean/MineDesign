@@ -12,6 +12,7 @@ import { jsxInspectorEditor } from "../inspector/editor";
 import { SessionStripPopover } from "../session-strip/popover";
 import { SessionTouchAndHistoryJsxValue as TextToolGlyph, frameToolGlyph as FrameToolGlyph } from "../session/touch-and-history";
 import { usePhoneCanvas } from "../toolbar/layout";
+import { setNoteVariant, useNoteVariant, type NoteVariant } from "../note-variant";
 import { ToolbarPrimitivesComponent } from "../toolbar/primitives";
 import { designToolForShortcut, designToolIcons, designToolLabels, insertDesignTools, insertMenuIcon, isHostOnlyDesignTool, shapeDesignTools, shapesMenuIcon, ShapeToolGlyph } from "../tools";
 
@@ -26,7 +27,17 @@ export function installEditorChromeToolSelector(): () => void {
       onPick: onPick,
       canvasTools = true,
     }: Dynamic): Dynamic {
-      let t: Dynamic = useUiText(),
+      let noteVariant = useNoteVariant(),
+        // 便签与设计说明共用便签工具：两者之间切换只换类型，再点当前那个才退回选择工具
+        pickNoteVariant = (variant: NoteVariant) => {
+          if (tool === "note" && noteVariant !== variant) {
+            setNoteVariant(variant);
+            return;
+          }
+          setNoteVariant(variant);
+          pickTool("note");
+        },
+        t: Dynamic = useUiText(),
         isPhoneCanvas: Dynamic = usePhoneCanvas(),
         menuTools: Dynamic = isPhoneCanvas
           ? insertDesignTools
@@ -125,15 +136,29 @@ export function installEditorChromeToolSelector(): () => void {
               {renderToolButton("text", t.toolText, "t", {
                 glyph: TextToolGlyph,
               })}
-              {renderToolButton(
-                "note",
-                t.toolNote,
-                "n",
-                {
-                  icon: "Note",
-                },
-                frameDisabledReason,
-              )}
+              <ToolbarPrimitivesComponent
+                icon={"Note"}
+                iconOnly={true}
+                label={t.toolNote}
+                shortcut={"n"}
+                tipSide={"top"}
+                pressed={tool === "note" && noteVariant !== "spec"}
+                disabled={frameDisabledReason !== undefined}
+                disabledTip={frameDisabledReason}
+                data-testid={"dc-tool-note"}
+                onClick={(): Dynamic => pickNoteVariant("note")}
+              />
+              <ToolbarPrimitivesComponent
+                icon={"DesignNote"}
+                iconOnly={true}
+                label={uiMessage("inspector.tools.designNote")}
+                tipSide={"top"}
+                pressed={tool === "note" && noteVariant === "spec"}
+                disabled={frameDisabledReason !== undefined}
+                disabledTip={frameDisabledReason}
+                data-testid={"dc-tool-design-note"}
+                onClick={(): Dynamic => pickNoteVariant("spec")}
+              />
               {renderToolButton("draw", t.toolDraw, "p", {
                 icon: "Edit",
               })}

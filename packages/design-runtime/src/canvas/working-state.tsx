@@ -2798,6 +2798,7 @@ export function installCanvasWorkingState(): () => void {
       "ann-move": true,
       "ann-resize": true,
       "ann-text": true,
+      "ann-spec": true,
       "ann-style": true,
       "ann-box": true,
       "ann-path": true,

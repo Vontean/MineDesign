@@ -55,6 +55,9 @@ import { validateCanvasPlacedImage } from "../../assets/image-placement";
 import { videoFileTitle } from "../working-state";
 import { videoUploadFailureMessage } from "../../editor/media/video-upload";
 import { videoUploadRefusal } from "../../editor/media/video-upload";
+import { designPageId } from "../../platform/file-content";
+import { isDesignNote, toggleDesignNoteBoard } from "../../platform/design-notes";
+import { sortArtboardsInReadingOrder } from "../navigation";
 
 /** 把画布说明或图片图形转成可插入画板的 HTML 片段（含旋转、翻转、裁剪与文字样式），无法转换的图形返回 null；拖入画板时使用。 */
 export function annotationToElementHtml(deps: Record<string, never>, source?: Dynamic): Dynamic {
@@ -1058,7 +1061,36 @@ export function replaceAnnotationMedia(deps: { readonly showDragToast: Dynamic; 
       }
 
 /** 只选中一个画布图形或说明时计算（useMemo）：生成属性面板所需的位置、尺寸、颜色、线宽、箭头和文字样式及对应修改回调。 */
-export function deriveAnnotationSettings(deps: { readonly selectedFiles: Dynamic; readonly selectedNotes: Dynamic; readonly setBox: Dynamic; readonly setCss: Dynamic; readonly setArrowHeads: Dynamic; readonly setTextStyle: Dynamic; readonly replacePicture: Dynamic; readonly manifestState: Dynamic }): Dynamic {
+/** 在属性面板切换设计说明的关联画板时运行：记一步撤销并写回 canvas.json。 */
+export function setAnnotationSpec(deps: { readonly recordHistory: Dynamic; readonly manifest: Dynamic; readonly persistManifest: Dynamic }, annotationId: string, spec: Dynamic): void {
+  const annotations: Dynamic[] = deps.manifest.current.annotations ?? [];
+  const annotation = annotations.find((item) => item.id === annotationId);
+  if (!annotation || annotation.kind !== undefined) return;
+  if (JSON.stringify(annotation.spec) === JSON.stringify(spec)) return;
+  deps.recordHistory.current({ kind: "ann-spec", id: annotationId, from: annotation.spec, to: spec }, new Set());
+  deps.persistManifest({
+    ...deps.manifest.current,
+    annotations: annotations.map((item) => (item.id === annotationId ? { ...item, spec } : item)),
+  });
+}
+
+/** 设计说明在属性面板里可选的画板：说明所在页的画板（阅读顺序），加上已关联但在别的页上的画板。 */
+function designNoteBoardChoices(manifest: Dynamic, annotation: Dynamic): Dynamic[] {
+  const pageId = designPageId(annotation, manifest.pages);
+  const onPage = sortArtboardsInReadingOrder(
+    manifest.artboards.filter((artboard: Dynamic) => !artboard.frameless && designPageId(artboard, manifest.pages) === pageId),
+  );
+  const linkedElsewhere = manifest.artboards.filter(
+    (artboard: Dynamic) => annotation.spec.boards.includes(artboard.file) && !onPage.includes(artboard),
+  );
+  return [...onPage, ...linkedElsewhere].map((artboard: Dynamic) => ({
+    file: artboard.file,
+    title: artboard.title ?? artboard.file.replace(/\.dc\.html$/, ""),
+    linked: annotation.spec.boards.includes(artboard.file),
+  }));
+}
+
+export function deriveAnnotationSettings(deps: { readonly selectedFiles: Dynamic; readonly selectedNotes: Dynamic; readonly setBox: Dynamic; readonly setCss: Dynamic; readonly setArrowHeads: Dynamic; readonly setTextStyle: Dynamic; readonly replacePicture: Dynamic; readonly setSpec: Dynamic; readonly manifestState: Dynamic }): Dynamic {
       if (deps.selectedNotes.size !== 1 || deps.selectedFiles.size > 0) return null;
       let annotationId: Dynamic = [...deps.selectedNotes][0],
         annotation: Dynamic = (deps.manifestState.annotations ?? []).find(
@@ -1138,6 +1170,15 @@ export function deriveAnnotationSettings(deps: { readonly selectedFiles: Dynamic
                 : undefined,
               onSetTextStyle: (styleChanges?: Dynamic, skipHistory?: Dynamic): Dynamic =>
                 deps.setTextStyle(annotationId, styleChanges, skipHistory),
+              ...(isDesignNote(annotation)
+                ? {
+                    spec: {
+                      boards: designNoteBoardChoices(deps.manifestState, annotation),
+                      onToggle: (file: string): Dynamic =>
+                        deps.setSpec(annotationId, toggleDesignNoteBoard(annotation.spec, file)),
+                    },
+                  }
+                : {}),
             }),
         ...(annotation.kind === "image"
           ? {

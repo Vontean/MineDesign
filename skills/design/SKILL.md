@@ -20,7 +20,7 @@ version: 1.0.0
 
 ## 设计稿的文件：确切格式
 
-- **`<canvas>/canvas.json`**，index：`{"v":3,"createdOnFiles":{"v":1,"at":"2026-09-14T18:20:00Z"},"title":"Spring Menu Poster","launch":{"view":"canvas"},"pages":[],"boards":{"Main.dc.html":{"x":0,"y":0,"w":880,"h":560}},"order":["Main.dc.html"],"notes":{},"designSystems":[]}`。`createdOnFiles`：**你**新建的 index 原样带上它，`at` = 当前时间。`boards` = 每块画板一个 entry，键是它的文件在 `<canvas>/` 下的路径：`x`,`y`,`w`,`h` = 画布上的 **frame**，单位 CSS px（`w`,`h` 40–8000；同一行的 frame 之间隔 80 px，行与行之间隔 120），另有可选的 `title`、`page`（没有 = 第一页）、`expand`（`"fill"`：**PAGE**）、`print`（`"flow"`：PDF 分页）、`paper`（`"letter"`|`"a4"`）、`is_interactive`（`true`：控件真能用）、`frameless`（编辑器设置的，保留它）、`guides`（见 format.md）、`radius`（圆角 px）。`order` = 同样这些路径，从后到前；第一块画板命名为 `Main.dc.html`（入口）。`<canvas>/ds/` 之外的**每个** `.dc.html` 都会显示，不管列没列出，被 `<dc-import>` 引入的也一样：每个都要列出（`w`,`h` = 它的 `$preview`）；给它加上引入它的文件的那些 `<head>` 行，让它能单独渲染；它的 `<helmet>`（会在引入它的文件里重跑）只放字体 `<link>`、导入的 `@font-face`、`body{margin:0}`；`font-family` 和颜色写在它的根元素上。有 entry 就要有文件：把它写出来。可选的 `pages` `[{"id","name"}]`（≤40；id 为 `[A-Za-z0-9_-]{1,40}`）和 `launch`：`{"view":"canvas"}`（可加 `"page"`：已列出的某页的 id）或 `{"view":"focused","file":"Main.dc.html"}`。`notes` `{"<id>":{"x":0,"y":-300,"text":"Flows","kind":"title1","maxW":1840}}`：`x`,`y`,`text` 必填；≤200 个 note；id 规则同页。`kind` 为 `title1` = 标题，给**多块**画板用，绝不只给一块用（frame 的名称条会显示它的 `title` 或文件名）：一行 72 px 粗体；设好 `maxW`（它那一行的宽度；空间紧时再设 `maxH`）：更长的文字会缩小。放在它那一行上方 ≥223 px，避开名称条，上面不压任何东西。没有 `kind` = 便签：设好 `w`；文字按 `w` 换行，便签随文字长高，不截断不滚动；`maxH` 是它的最小高度（用户拖出来的），文字更多时照样长高：给它下方留足空间。两者都接受 `size` px|s|m|l|xl|xxl、`bold`、`italic`、`page`，以及 `color`/便签的 `fill` gray|red|orange|green|teal|blue|purple|pink。`kind` 为 rect|oval|pen|line|arrow|image 的是用户的；不要动它。`designSystems` 以及 `<canvas>/ds/<folder>/` 下的文件：只由第 4 步的安装写入。已存在的 index：你不改的每个键和 entry 都保留，这里没提到的也一样。
+- **`<canvas>/canvas.json`**，index：`{"v":3,"createdOnFiles":{"v":1,"at":"2026-09-14T18:20:00Z"},"title":"Spring Menu Poster","launch":{"view":"canvas"},"pages":[],"boards":{"Main.dc.html":{"x":0,"y":0,"w":880,"h":560}},"order":["Main.dc.html"],"notes":{},"designSystems":[]}`。`createdOnFiles`：**你**新建的 index 原样带上它，`at` = 当前时间。`boards` = 每块画板一个 entry，键是它的文件在 `<canvas>/` 下的路径：`x`,`y`,`w`,`h` = 画布上的 **frame**，单位 CSS px（`w`,`h` 40–8000；同一行的 frame 之间隔 80 px，行与行之间隔 120），另有可选的 `title`、`page`（没有 = 第一页）、`expand`（`"fill"`：**PAGE**）、`print`（`"flow"`：PDF 分页）、`paper`（`"letter"`|`"a4"`）、`is_interactive`（`true`：控件真能用）、`frameless`（编辑器设置的，保留它）、`guides`（见 format.md）、`radius`（圆角 px）。`order` = 同样这些路径，从后到前；第一块画板命名为 `Main.dc.html`（入口）。`<canvas>/ds/` 之外的**每个** `.dc.html` 都会显示，不管列没列出，被 `<dc-import>` 引入的也一样：每个都要列出（`w`,`h` = 它的 `$preview`）；给它加上引入它的文件的那些 `<head>` 行，让它能单独渲染；它的 `<helmet>`（会在引入它的文件里重跑）只放字体 `<link>`、导入的 `@font-face`、`body{margin:0}`；`font-family` 和颜色写在它的根元素上。有 entry 就要有文件：把它写出来。可选的 `pages` `[{"id","name"}]`（≤40；id 为 `[A-Za-z0-9_-]{1,40}`）和 `launch`：`{"view":"canvas"}`（可加 `"page"`：已列出的某页的 id）或 `{"view":"focused","file":"Main.dc.html"}`。`notes` `{"<id>":{"x":0,"y":-300,"text":"Flows","kind":"title1","maxW":1840}}`：`x`,`y`,`text` 必填；≤200 个 note；id 规则同页。`kind` 为 `title1` = 标题，给**多块**画板用，绝不只给一块用（frame 的名称条会显示它的 `title` 或文件名）：一行 72 px 粗体；设好 `maxW`（它那一行的宽度；空间紧时再设 `maxH`）：更长的文字会缩小。放在它那一行上方 ≥223 px，避开名称条，上面不压任何东西。没有 `kind` = 便签：设好 `w`；文字按 `w` 换行，便签随文字长高，不截断不滚动；`maxH` 是它的最小高度（用户拖出来的），文字更多时照样长高：给它下方留足空间。便签再加 `"spec":{"boards":["Main.dc.html"]}` = **设计说明**（见「设计说明」）：`boards` 是它关联的画板路径（每个都是 `boards` 的键，不重复，可以为空）；一条可关联多块，一块也可有多条；全屏播放某块画板时，底部显示关联到它的说明。`spec` 只放在便签上（不带 `kind`）。两者都接受 `size` px|s|m|l|xl|xxl、`bold`、`italic`、`page`，以及 `color`/便签的 `fill` gray|red|orange|green|teal|blue|purple|pink。`kind` 为 rect|oval|pen|line|arrow|image 的是用户的；不要动它。`designSystems` 以及 `<canvas>/ds/<folder>/` 下的文件：只由第 4 步的安装写入。已存在的 index：你不改的每个键和 entry 都保留，这里没提到的也一样。
 - **`<canvas>/<path>`**，每块画板一个文件：**完整的** `.dc.html` 源码。`<path>` 以 `.dc.html` 结尾；每一段以字母、数字或 `_` 开头，后面只能是这些字符和 `.` `-`，不能有空格；stem 不能重复。
 - 你按名字引用的辅助文件也放在 `<canvas>/` 下，用相对路径链接；不按名字引用的图片，以及字体，则导入（第 3 步）。
 
@@ -102,6 +102,16 @@ return { accent: this.props.accent ?? '#666666' };
 - 不用 AI 套路（大片渐变铺底、左边框卡片、emoji；Inter、Roboto、Arial）。触控目标 ≥44px；印刷正文 ≥12pt；不画假的状态栏；**PAGE** 在手机宽度下也能用。宁可过高，也不要被裁切。只有依据真实来源，复刻才做到精确；不用其他公司的专有设计。
 - 移动端全屏演示的安全区与设备预设见 [设备外观](references/format.md#设备外观与安全区)。
 - 画出来就无障碍：即使是静态 mockup 也用真的 `<button>`、`<a href>`、`<input>` + `<label>`；绝不在 div 或 span 上加 `role`/`onClick`（Tab 键会跳过它）；只有图标的按钮加 `aria-label`；SVG：装饰性的加 `aria-hidden="true"`，否则加 `role="img" aria-label`。文字 4.5:1（24px 及以上为 3:1）：说明文字的灰色和白字底下的填充色最常不达标；两者都要加深。必须区分开的颜色在明度上也要有差别，不能只靠色相；优先用蓝/橙，而不是红/绿。
+
+## 设计说明：代码里看不出的意图与约定
+
+可交互的原型已经说明了「它做了什么」，读代码比读文档可靠。设计说明只记**代码里看不出来的东西**，读者是 Agent 和后续实现的人：
+- 后端约定：接口、数据来源、校验规则；
+- 没画出来的状态：空、错误、加载、锁定等；
+- 业务规则与设计理由；
+- 待定问题（写明还缺谁的决定）。
+
+不写走查清单，不复述原型已经表达的内容（布局、颜色、点了跳哪里）。一条说明讲一件事，几句话写完；关联到它适用的每块画板，放在那些画板下方或旁边的空处，不压画板。原型有上面这类信息时才写；没有就不写。用户改过或新加的说明原样保留，只在它与你的改动矛盾时更新文字，并照实说。
 
 ## 修改：改一份设计稿
 

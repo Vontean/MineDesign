@@ -1,4 +1,5 @@
 /** Restored application module; prepare first, initialize in original order. */
+import { normalizeDesignNoteSpec } from "../../platform/design-notes";
 import {
   type Dynamic,
 } from "../../runtime-types";
@@ -230,6 +231,12 @@ function normalizeClipboardAnnotation(
       typeof annotation[field] == "string" && (totalStringLength += annotation[field].length);
     }
   if (totalStringLength > ClipboardAnnotationsResolvedValue) return null;
+  // 设计说明随便签一起复制；关联画板在粘贴到别的作品时，写出前会去掉不存在的画板
+  if (Object.hasOwn(annotation, "spec") && annotation.kind === undefined) {
+    let spec: Dynamic = normalizeDesignNoteSpec(annotation.spec);
+    if (spec === undefined) return null;
+    normalized.spec = spec;
+  }
   if (includeImageFields && Object.hasOwn(annotation, "crop")) {
     let crop: Dynamic = annotation.crop;
     if (typeof crop != "object" || crop === null || Array.isArray(crop))

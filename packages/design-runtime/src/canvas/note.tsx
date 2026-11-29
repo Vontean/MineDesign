@@ -8,6 +8,7 @@ import { beginArtboardResize } from "./artboard-resize";
 import { CanvasPanZoomRound, CanvasPanZoomScrollTop, reactCanvasPanZoom } from "./pan-zoom";
 import { useViewportStore, ViewportScale } from "./viewport-store";
 import { SelectionRing } from "../cds/components/selection-ring";
+import { Icon } from "../cds/components/icon";
 import { load_react_jsx_runtime } from "../dependencies";
 import { joinClassNames } from "../editor/chrome/overlay-state";
 import { showEditorToast } from "../editor/chrome/pending-toasts";
@@ -463,6 +464,17 @@ function CanvasNote({
         !editing || isEditingText || (clickEvent.stopPropagation(), setIsEditingText(true));
       }}
     >
+      {!isTitle && spec.spec !== undefined && (<div
+          data-testid={"mega-note-design-label-" + spec.id}
+          className={"mdn-note-design-label"}
+          style={{
+            color: textBoxStyle.color,
+            padding: String(fontMetrics.py) + "px " + String(fontMetrics.px) + "px 0",
+          }}
+        >
+          <Icon name={"DesignNote"} size={"sm"} />
+          {uiMessage("canvas.note.designNoteLabel")}
+        </div>)}
       <div
         ref={isTitle ? undefined : scrollRef}
         data-note-scroll={isTitle ? undefined : ""}

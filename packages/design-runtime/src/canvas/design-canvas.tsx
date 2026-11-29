@@ -161,7 +161,7 @@ import { collectProjectDependencyFiles } from "../preview/dependency-graph";
 import { createPreviewHandle } from "../preview/evaluation";
 import { createLinkedFileScript, runtimeModuleBlobs, runtimeModuleUrls } from "../preview/module-cache";
 import { stripPreviewProjectRoot } from "../preview/project-root";
-import { deriveAnnotationSettings, flipAnnotationsWithHistory, replaceAnnotationMedia, replaceAnnotationPicture, setAnnotationBox, setAnnotationCss, setAnnotationTextStyle } from "./design-canvas/annotations";
+import { deriveAnnotationSettings, flipAnnotationsWithHistory, replaceAnnotationMedia, replaceAnnotationPicture, setAnnotationBox, setAnnotationCss, setAnnotationSpec, setAnnotationTextStyle } from "./design-canvas/annotations";
 import { addBlankArtboard, commitInteractionLayerChange, deleteBoardsAndNotes, duplicateArtboardFiles, duplicateBoardsAndNotes, duplicateSelectedBoards, nudgeBoardsWithHistory } from "./design-canvas/artboards";
 import { createExternalPasteController } from "./design-canvas/external-paste";
 import type { PastePoint } from "./design-canvas/external-paste-shared";
@@ -193,6 +193,9 @@ import { usePresentationDeviceChrome } from "./design-canvas/device-chrome-contr
 import { exportWithDeviceChrome, withoutDeviceSafeArea, type DeviceExportFormat } from "./design-canvas/device-chrome-export";
 import { CanvasPlayMenu, FullscreenPlaybackControls, FullscreenPlaybackHeading } from "./design-canvas/playback-toolbar";
 import { selectionStillInManifest } from "./design-canvas/fullscreen-selection";
+import { DesignNoteLinks } from "./design-note-links";
+import { DesignNotesPanel, DesignNotesToggle } from "./design-canvas/design-notes-panel";
+import { designNotesForArtboard } from "../platform/design-notes";
 import { createCanvasQuickProperties, useCanvasInspectorEdits } from "./design-canvas/inspector-actions";
 import { useCanvasSelectionInspector } from "./design-canvas/selection-inspector";
 import { useCanvasContextMenus } from "./design-canvas/context-menus";
@@ -2409,8 +2412,16 @@ function DesignCanvas({
     persist: persistCanvasState,
   });
   const deviceChrome = presentationDevice.layout;
+  // 全屏底部的设计说明：跟随当前画板，展开状态在本次会话内保持
+  const [designNotesOpen, setDesignNotesOpen] = React.useState(true);
+  const [designNotesHeight, setDesignNotesHeight] = React.useState(0);
+  const fullscreenDesignNotes = React.useMemo(
+    () => (fullscreenView ? designNotesForArtboard(canvasDocumentState.annotations, fullscreenView.file) : []),
+    [fullscreenView?.file, canvasDocumentState.annotations],
+  );
   const fullscreenBox = useFullscreenViewport({
     fullscreenView,
+    bottomInset: designNotesHeight,
     canvasDocument: canvasDocumentState,
     restoreCamera,
     phoneCanvas,
@@ -2563,6 +2574,10 @@ function DesignCanvas({
     ),
     updateAnnotationTextStyleAction: Dynamic = (0, React.useCallback)(
       (...args: Parameters<typeof setAnnotationTextStyle> extends [unknown, ...infer Rest] ? Rest : never): Dynamic => setAnnotationTextStyle({ get recordHistory() { return recordManifestHistoryRef; }, get setManifestState() { return setCanvasDocumentState; }, get previousManifest() { return previousDocumentStateRef; }, get manifest() { return documentStateRef; }, get persistManifest() { return persistCanvasState; } }, ...args),
+      [persistCanvasState],
+    ),
+    setAnnotationSpecAction: Dynamic = (0, React.useCallback)(
+      (annotationId: string, spec: Dynamic): Dynamic => setAnnotationSpec({ get recordHistory() { return recordManifestHistoryRef; }, get manifest() { return documentStateRef; }, get persistManifest() { return persistCanvasState; } }, annotationId, spec),
       [persistCanvasState],
     ),
     replaceAnnotationPictureAction: Dynamic = (0, React.useCallback)(
@@ -3139,7 +3154,8 @@ function DesignCanvas({
     canFit: canFitArtboard,
     fitHeight: fitArtboardsToContent,
   });
-  let annotationSettings: Dynamic = (0, React.useMemo)((...args: Dynamic[]): Dynamic => (deriveAnnotationSettings as Dynamic)({ get selectedFiles() { return selectedFileIds; }, get selectedNotes() { return selectedNoteIds; }, get setBox() { return updateAnnotationBoxAction; }, get setCss() { return updateAnnotationCssAction; }, get setArrowHeads() { return setAnnotationArrowHeadsAction; }, get setTextStyle() { return updateAnnotationTextStyleAction; }, get replacePicture() { return replaceAnnotationPictureAction; }, get manifestState() { return canvasDocumentState; } }, ...args), [
+  let annotationSettings: Dynamic = (0, React.useMemo)((...args: Dynamic[]): Dynamic => (deriveAnnotationSettings as Dynamic)({ get selectedFiles() { return selectedFileIds; }, get selectedNotes() { return selectedNoteIds; }, get setBox() { return updateAnnotationBoxAction; }, get setCss() { return updateAnnotationCssAction; }, get setArrowHeads() { return setAnnotationArrowHeadsAction; }, get setTextStyle() { return updateAnnotationTextStyleAction; }, get replacePicture() { return replaceAnnotationPictureAction; }, get setSpec() { return setAnnotationSpecAction; }, get manifestState() { return canvasDocumentState; } }, ...args), [
+      setAnnotationSpecAction,
       selectedNoteIds,
       selectedFileIds,
       canvasDocumentState,
@@ -3776,6 +3792,13 @@ function DesignCanvas({
                   picking ? null : (
                     <jsx_Gn.Fragment>
                       {artboardProblems.popover}
+                      {fullscreenView && !filesOpen && (
+                        <DesignNotesToggle
+                          count={fullscreenDesignNotes.length}
+                          open={designNotesOpen}
+                          onToggle={() => setDesignNotesOpen((open: boolean) => !open)}
+                        />
+                      )}
                       {fullscreenView && !filesOpen ? (
                         <FullscreenPlaybackControls
                           key={fullscreenView.file}
@@ -3973,6 +3996,11 @@ function DesignCanvas({
                             handlesRef={artboardEntriesRef}
                             store={designContextStore}
                             fullFile={fullscreenViewFile}
+                          />
+                          <DesignNoteLinks
+                            manifest={activePageContents}
+                            selectedNoteIds={selectedNoteIds}
+                            hidden={fullscreenView != null || picking || commenting}
                           />
                           {!fullscreenView && (<ViewportScale>
                               {(input?: Dynamic): Dynamic => (
@@ -4242,6 +4270,10 @@ function DesignCanvas({
                     readOnlyReason={saveState.message}
                     addArtboard={() => pasteHtmlContent()}
                   />
+                  {fullscreenView && designNotesOpen && (<DesignNotesPanel
+                      notes={fullscreenDesignNotes}
+                      onHeight={setDesignNotesHeight}
+                    />)}
                 </main>
                 {editable ? (<R_useCanvasWorkingState
                     doc={doc}
