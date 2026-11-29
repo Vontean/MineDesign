@@ -12,7 +12,7 @@ import { stackingAnnouncement } from "../../editor/accessibility/announcements";
 import { supportsClipboardImages } from "../../editor/clipboard/png-copy";
 import { type Dynamic } from "../../runtime-types";
 import { uiMessage } from "@minedesign/contracts/ui-messages";
-import { existingThumbnailMessage, loosePiecePlaybackMessage, loosePieceRenameHint, oversizedThumbnailMessage, singleArtboardPngCopyMessage, singleArtboardSvgCopyMessage, staticArtboardPlaybackMessage } from "./messages";
+import { existingThumbnailMessage, fitArtboardsLabel, loosePiecePlaybackMessage, loosePieceRenameHint, oversizedThumbnailMessage, singleArtboardPngCopyMessage, singleArtboardSvgCopyMessage, staticArtboardPlaybackMessage } from "./messages";
 import { emptyCanvasSelectionFiles } from "./shared";
 
 interface ArtboardMenuOptions {
@@ -79,9 +79,9 @@ function buildArtboardContextMenu(deps: ArtboardMenuOptions, artboardFile?: Dyna
           playDisabledReason: Dynamic = isPlaying
             ? undefined
             : artboard?.frameless
-              ? loosePiecePlaybackMessage
+              ? loosePiecePlaybackMessage()
               : artboard?.is_interactive !== true
-                ? staticArtboardPlaybackMessage
+                ? staticArtboardPlaybackMessage()
                 : undefined;
         return [
           {
@@ -102,7 +102,7 @@ function buildArtboardContextMenu(deps: ArtboardMenuOptions, artboardFile?: Dyna
                   disabledReason: deps.downloadsWithheld
                     ? DownloadsArenTAvailableToYouForMessage
                     : targetCount > 1
-                      ? singleArtboardPngCopyMessage
+                      ? singleArtboardPngCopyMessage()
                       : undefined,
                   onClick: (): Dynamic => deps.copyPng(artboardFile),
                 },
@@ -111,7 +111,7 @@ function buildArtboardContextMenu(deps: ArtboardMenuOptions, artboardFile?: Dyna
                   disabledReason: deps.downloadsWithheld
                     ? DownloadsArenTAvailableToYouForMessage
                     : targetCount > 1
-                      ? singleArtboardSvgCopyMessage
+                      ? singleArtboardSvgCopyMessage()
                       : undefined,
                   onClick: (): Dynamic => deps.copySvg(artboardFile),
                 },
@@ -165,7 +165,7 @@ function buildArtboardContextMenu(deps: ArtboardMenuOptions, artboardFile?: Dyna
             disabledReason:
               readOnlyReason ??
               (renameOnCanvas && artboard?.frameless
-                ? loosePieceRenameHint
+                ? loosePieceRenameHint()
                 : undefined),
             onClick: (): Dynamic => {
               if (!canEdit()) return;
@@ -185,13 +185,13 @@ function buildArtboardContextMenu(deps: ArtboardMenuOptions, artboardFile?: Dyna
             get label() { return uiMessage("canvas.designCanvas.setAsThumbnail"); },
             disabledReason: deps.editing.current
               ? manifest.cover === artboardFile
-                ? existingThumbnailMessage
+                ? existingThumbnailMessage()
                 : artboard !== undefined &&
                     shouldStoreArtboardByReference(
                       artboard,
                       deps.doc.content().files[artboardFile] ?? "",
                     )
-                  ? oversizedThumbnailMessage
+                  ? oversizedThumbnailMessage()
                   : undefined
               : ViewOnlyYouCanInspectThisMessage,
             onClick: (): Dynamic => {
@@ -295,7 +295,7 @@ function buildAnnotationContextMenu(deps: AnnotationMenuOptions, annotationId?: 
             : ["horizontal", "vertical"]
           ).map(
             (axis?: Dynamic, index?: Dynamic): Dynamic => ({
-              get label() { return uiMessage("canvas.designCanvas.flipSelection", { axis: String(axis) }); },
+              get label() { return uiMessage(axis === "horizontal" ? "canvas.designCanvas.flipHorizontal" : "canvas.designCanvas.flipVertical"); },
               separatorBefore: index === 0,
               hotkey: axis === "horizontal" ? "shift+h" : "shift+v",
               disabledReason: deps.editing.current
@@ -336,7 +336,6 @@ interface CanvasMenuOptions extends ArtboardMenuOptions, AnnotationMenuOptions {
   isTextEditing: { current: (() => boolean) | null };
   focusCanvas(): void;
   fitArtboards(): void;
-  fitArtboardsLabel: string;
 }
 
 export function useCanvasContextMenus(options: CanvasMenuOptions) {
@@ -352,7 +351,7 @@ export function useCanvasContextMenus(options: CanvasMenuOptions) {
   ]);
   const emptyMenu = useCallback(() => [
     options.pasteMenuItem(),
-    { label: options.fitArtboardsLabel, hotkey: "cmd+0", separatorBefore: true, onClick: options.fitArtboards },
+    { get label() { return fitArtboardsLabel(); }, hotkey: "cmd+0", separatorBefore: true, onClick: options.fitArtboards },
   ], [options.pasteMenuItem]);
   const annotationCache = useRef(new Map());
   const annotationRows = useMemo(() =>

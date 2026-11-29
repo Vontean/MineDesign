@@ -16,7 +16,7 @@ import { ToolbarPublishControls } from "../editor/toolbar/publish-controls";
 import { EditorToolbar } from "../editor/toolbar/toolbar";
 import { useFrameSaveState } from "../platform/frame-host-bridge";
 
-var canvasNotLoadedMessage: Dynamic;
+const canvasNotLoadedMessage = (): string => uiMessage("canvas.loadState.availableOnceTheCanvasHas");
 var unavailableCanvasHistory: Dynamic;
 function useCanvasLoadState(canvasDocument?: Dynamic): Dynamic {
   let readLoadState: Dynamic = (): Dynamic => {
@@ -96,7 +96,7 @@ function CanvasLoadFailure({
             label={uiMessage("canvas.loadState.play")}
             iconOnly={true}
             disabled={true}
-            disabledTip={canvasNotLoadedMessage}
+            disabledTip={canvasNotLoadedMessage()}
           >
             {null}
           </SessionStripPopover>
@@ -114,7 +114,7 @@ function CanvasLoadFailure({
                 }
                 label={uiMessage("canvas.loadState.properties")}
                 iconOnly={true}
-                tip={canvasNotLoadedMessage}
+                tip={canvasNotLoadedMessage()}
                 onClick={(): Dynamic => {}}
               />
             </fieldset>
@@ -125,9 +125,9 @@ function CanvasLoadFailure({
                 getScale={(): Dynamic => 1}
                 onPickScale={(): Dynamic => {}}
                 onFit={(): Dynamic => {}}
-                fitLabel={fitArtboardsLabel}
+                fitLabel={fitArtboardsLabel()}
                 disabled={true}
-                disabledTip={canvasNotLoadedMessage}
+                disabledTip={canvasNotLoadedMessage()}
               />
             </span>
             <ToolbarPublishControls
@@ -159,7 +159,6 @@ export {
 };
 export function installCanvasLoadState(): () => void {
   return () => {
-    canvasNotLoadedMessage = uiMessage("canvas.loadState.availableOnceTheCanvasHas");
     unavailableCanvasHistory = {
       exec(): Dynamic {},
       seed(): Dynamic {},

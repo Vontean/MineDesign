@@ -223,7 +223,7 @@ export function useCanvasPageControl(options: PageControlOptions) {
                     get label() { return uiMessage("canvas.designCanvas.delete"); },
                     variant: "danger",
                     disabled: pages.length < 2,
-                    disabledReason: canvasNeedsPageMessage,
+                    get disabledReason() { return canvasNeedsPageMessage(); },
                     onSelect() {
                       menu.setMenuOpen(false);
                       afterLeavingEdit(() => options.removePage(page.id));

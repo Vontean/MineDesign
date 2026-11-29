@@ -1197,7 +1197,7 @@ export function buildElementContextActions(deps: ElementContextActionsDependenci
           },
           ...["horizontal", "vertical"].map(
             (axis?: Dynamic): Dynamic => ({
-              get label() { return uiMessage("inspector.session.flip", { axis: String(axis) }); },
+              get label() { return uiMessage(axis === "horizontal" ? "inspector.session.flipHorizontal" : "inspector.session.flipVertical"); },
               hotkey: axis === "horizontal" ? "shift+h" : "shift+v",
               disabledReason:
                 flipRefusal ??

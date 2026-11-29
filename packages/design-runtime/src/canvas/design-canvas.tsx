@@ -196,7 +196,7 @@ import { buildOutlineArtboardRows, deleteSelectedElements, duplicateSelectedElem
 import { useCanvasViewport, useCanvasViewportControls, useFrameViewportGestures } from "./design-canvas/viewport";
 import { useCanvasLayerIndex } from "./design-canvas/layer-index";
 import { useCanvasPlaceNavigation } from "./design-canvas/place-navigation";
-import { installCanvasMessages, canvasNeedsPageMessage, fitArtboardsLabel, pageHasNoArtboardsMessage } from "./design-canvas/messages";
+import { canvasNeedsPageMessage, fitArtboardsLabel, pageHasNoArtboardsMessage } from "./design-canvas/messages";
 import { canvasSelectionsEqual, emptyCanvasFileSet, emptyCanvasSelectionFiles, installCanvasShared, noopCanvasSubscription, zeroCanvasRevision } from "./design-canvas/shared";
 
 var MemoizedCanvasZoomControl: Dynamic;
@@ -3470,7 +3470,6 @@ function DesignCanvas({
     isTextEditing: textEditOpenRef,
     focusCanvas: clearCanvasSelection,
     fitArtboards: () => resetCanvasViewRef.current(),
-    fitArtboardsLabel,
   });
   canvasMenuRef.current = openCanvasMenu;
   let [outlineRowFocus]: Dynamic = (0, React.useState)(
@@ -3668,7 +3667,7 @@ function DesignCanvas({
     feedback: mdnFeedback, playable: fullscreenView ? null : playableGroups,
     openFile: openCanvasFile, getArtboardTitle,
   });
-  const mdnZoom = <CanvasInlineViewToolbar control={MemoizedCanvasZoomControl} toolbar={viewToolbar} fitLabel={fitArtboardsLabel} />;
+  const mdnZoom = <CanvasInlineViewToolbar control={MemoizedCanvasZoomControl} toolbar={viewToolbar} fitLabel={fitArtboardsLabel()} />;
   // toolbarDensity 内部调用 hook，必须在顶层无条件调用，不能放进按展开状态渲染的分支
   let mdnDockDensity: Dynamic = toolbarDensity(),
     mdnText: Dynamic = useUiText();
@@ -3752,7 +3751,7 @@ function DesignCanvas({
                           groups={playableGroups}
                           getTitle={getArtboardTitle}
                           onOpen={openCanvasFile}
-                          disabledTip={pageHasNoArtboardsMessage}
+                          disabledTip={pageHasNoArtboardsMessage()}
                         />
                       )}
                     </jsx_Gn.Fragment>
@@ -4228,7 +4227,6 @@ export {
 export function installCanvasDesignCanvas(): () => void {
   return () => {
     installCanvasShared();
-    installCanvasMessages();
     MemoizedCanvasZoomControl = (0, React.memo)(
       CanvasZoomControl,
     );

@@ -4,41 +4,20 @@ import type { Dynamic } from "../../runtime-types";
 /**
  * 画布的提示文案。
  *
- * 这些是 `export let`：由入口的 installCanvasDesignCanvas 在启动时调用 installCanvasMessages() 按当前语言赋值，
- * 使用方在调用时读取（ESM live binding），所以不能改成导入时求值的常量。
+ * 全部是读取时取值的函数：运行时切换 editor:locale 后，下一次调用就是新语言。
+ * 不要在模块启动时缓存结果。
  */
-export let canvasNeedsPageMessage: Dynamic;
-export let fitArtboardsLabel: Dynamic;
-export let loosePieceRenameHint: Dynamic;
-export let staleDeleteFailureMessage: Dynamic;
-export let singleArtboardPngCopyMessage: Dynamic;
-export let singleArtboardSvgCopyMessage: Dynamic;
-export let staticArtboardPlaybackMessage: Dynamic;
-export let loosePiecePlaybackMessage: Dynamic;
-export let pageHasNoArtboardsMessage: Dynamic;
-export let existingThumbnailMessage: Dynamic;
-export let oversizedThumbnailMessage: Dynamic;
-export let exportAlreadyRunningMessage: Dynamic;
-
-export function installCanvasMessages(): void {
-  canvasNeedsPageMessage = uiMessage("canvas.designCanvas.aCanvasNeedsAtLeast");
-  fitArtboardsLabel = uiMessage("canvas.designCanvas.fitArtboards");
-  loosePieceRenameHint =
-    uiMessage("canvas.designCanvas.aLoosePieceShowsNo");
-  staleDeleteFailureMessage = (input?: Dynamic): Dynamic =>
-    uiMessage("canvas.designCanvas.nothingWasDeleted") + input + "” is now the only page.";
-  singleArtboardPngCopyMessage =
-    uiMessage("canvas.designCanvas.selectJustOneArtboardTo");
-  singleArtboardSvgCopyMessage =
-    uiMessage("canvas.designCanvas.selectJustOneArtboardTo2");
-  staticArtboardPlaybackMessage =
-    uiMessage("canvas.designCanvas.onlyPrototypeArtboardsMarkedInteractive");
-  loosePiecePlaybackMessage =
-    uiMessage("canvas.designCanvas.aLoosePieceDoesnT");
-  pageHasNoArtboardsMessage = uiMessage("canvas.designCanvas.thisPageHasNoArtboards");
-  existingThumbnailMessage = uiMessage("canvas.designCanvas.thisArtboardIsAlreadyThe");
-  oversizedThumbnailMessage =
-    uiMessage("canvas.designCanvas.thisArtboardIsTooLarge");
-  exportAlreadyRunningMessage =
-    uiMessage("canvas.designCanvas.anotherExportIsStillRunning");
-}
+export const canvasNeedsPageMessage = (): string => uiMessage("canvas.designCanvas.aCanvasNeedsAtLeast");
+export const fitArtboardsLabel = (): string => uiMessage("canvas.designCanvas.fitArtboards");
+export const loosePieceRenameHint = (): string => uiMessage("canvas.designCanvas.aLoosePieceShowsNo");
+export const staleDeleteFailureMessage = (name?: Dynamic): string =>
+  uiMessage("canvas.designCanvas.nothingWasDeletedOnlyPage", { name: String(name) });
+export const singleArtboardPngCopyMessage = (): string => uiMessage("canvas.designCanvas.selectJustOneArtboardTo");
+export const singleArtboardSvgCopyMessage = (): string => uiMessage("canvas.designCanvas.selectJustOneArtboardTo2");
+export const staticArtboardPlaybackMessage = (): string =>
+  uiMessage("canvas.designCanvas.onlyPrototypeArtboardsMarkedInteractive");
+export const loosePiecePlaybackMessage = (): string => uiMessage("canvas.designCanvas.aLoosePieceDoesnT");
+export const pageHasNoArtboardsMessage = (): string => uiMessage("canvas.designCanvas.thisPageHasNoArtboards");
+export const existingThumbnailMessage = (): string => uiMessage("canvas.designCanvas.thisArtboardIsAlreadyThe");
+export const oversizedThumbnailMessage = (): string => uiMessage("canvas.designCanvas.thisArtboardIsTooLarge");
+export const exportAlreadyRunningMessage = (): string => uiMessage("canvas.designCanvas.anotherExportIsStillRunning");

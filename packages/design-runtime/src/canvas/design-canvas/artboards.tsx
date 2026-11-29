@@ -931,7 +931,7 @@ interface FitArtboardContentContext {
 
 export async function fitArtboardHeightToContent(deps: FitArtboardContentContext, files?: Dynamic, beforeFit?: Dynamic): Promise<Dynamic> {
         if (deps.execution.isBusy()) {
-          deps.feedback.showToast(exportAlreadyRunningMessage);
+          deps.feedback.showToast(exportAlreadyRunningMessage());
           return;
         }
         beforeFit?.();
