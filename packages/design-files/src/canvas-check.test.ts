@@ -230,6 +230,32 @@ describe('checkCanvas（docs/design/canvas §7.2）', () => {
     expectIssue(/^D\.dc\.html: missing the <script type="text\/x-dc" data-dc-script/);
   });
 
+  it('$motion 动效声明与 data-motion / data-motion-trigger 引用', async () => {
+    const motion = (groups: unknown) => `'${JSON.stringify({ $preview: { width: 880, height: 560 }, $motion: groups })}'`;
+    const send = { id: 'send', name: '发送', trigger: 'click', motions: [{ id: 'spin', name: '转圈', kind: 'loop', duration: 800, to: { rotate: 360 } }] };
+    const issues = await messages({
+      ...GOOD,
+      'canvas.json': canvas({
+        boards: { 'Main.dc.html': { x: 0, y: 0, w: 880, h: 560 }, 'A.dc.html': { x: 0, y: 0, w: 880, h: 560 } },
+        order: ['Main.dc.html', 'A.dc.html'],
+      }),
+      'Main.dc.html': board({
+        body: '<div style="width: 880px"><button data-motion-trigger="send"><span data-motion="spin {{ extra }}"></span></button></div>',
+        props: motion([send]),
+      }),
+      'A.dc.html': board({
+        body: '<div data-motion="ghost"></div>',
+        props: motion([{ ...send, motions: [{ ...send.motions[0], kind: 'transition' }] }]),
+      }),
+    });
+    expect(issues.filter(issue => issue.startsWith('Main.dc.html'))).toEqual([]);
+    expect(issues).toEqual(expect.arrayContaining([
+      expect.stringMatching(/^A\.dc\.html: motion "spin": "from" needs at least one effect/),
+      'A.dc.html: data-motion="ghost" has no motion in data-props "$motion"',
+      'A.dc.html: group "send" plays on an element; add data-motion-trigger="send" to the element that starts it',
+    ]));
+  });
+
   it('没登记的画板、重名、素材、嵌入与网上的脚本样式', async () => {
     const issues = await messages({
       ...GOOD,

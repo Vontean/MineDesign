@@ -17,7 +17,8 @@
     "./ui-error": "./src/ui-error.ts",
     "./ui-format": "./src/ui-format.ts",
     "./ui-value": "./src/ui-value.ts",
-    "./device-chrome": "./src/device-chrome.ts"
+    "./device-chrome": "./src/device-chrome.ts",
+    "./motion": "./src/motion.ts"
   },
   "dependencies": {
     "zod": "^4.6.5"

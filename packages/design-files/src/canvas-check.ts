@@ -4,7 +4,7 @@
  *   - canvas.json：v3、boards 的 x/y/w/h 与可选字段、guides、pages、notes、launch、order、designSystems 与 ds/<folder>/
  *   - boards 与 order 的路径都有文件；ds/ 以外的每个 .dc.html 都在 boards 里；画板文件名（不含 .dc.html）不重复
  *   - 每个画板：`<script src="./support.js"></script>` 头行、`<x-dc>`、唯一的 `data-dc-script` 块（classic JS 的
- *     `class Component extends DCLogic`）、单引号的 `data-props` 是合法 JSON、editor 取值、`$preview` 与 boards 的 w/h 一致
+ *     `class Component extends DCLogic`）、单引号的 `data-props` 是合法 JSON、editor 取值、`$preview` 与 boards 的 w/h 一致、`$motion` 动效声明与 data-motion 引用（contracts/motion）
  *   - `<x-dc>` 标记：非空元素都闭合、属性都加引号、不自闭合（svg 里除外）、不用大写标签名、`{{ }}` 只是点号路径或字面量、
  *     `<dc-import name>` 与 `<a href="….dc.html">` 指向存在的画板
  *   - 脚本不拼界面（innerHTML、appendChild、自己的 window.X）、不装全局按键处理、不连网
@@ -19,6 +19,7 @@ import path from 'node:path';
 import { ASSETS_DIR } from '@minedesign/document-store';
 import { BLOB_ID_PATTERN } from '@minedesign/contracts/file-protocol';
 import { deviceChromeSchema } from '@minedesign/contracts/device-chrome';
+import { checkMotion, motionRefTokens } from '@minedesign/contracts/motion';
 import {
   BOARD_SUFFIX,
   CANVAS_FILE,
@@ -186,6 +187,8 @@ interface BoardContext {
   /** ds/ 以外的画板文件名（不含 .dc.html）→ 路径，`<dc-import name>` 按它找。 */
   stems: ReadonlyMap<string, string>;
   issues: CanvasIssue[];
+  /** markup 里 data-motion / data-motion-trigger 引用的动效与动效组 id。 */
+  motion?: { targets: Set<string>; triggers: Set<string>; dynamic: boolean };
 }
 
 /** 标签的属性部分：引号里的 `>` 不算结束。 */
@@ -279,6 +282,13 @@ function checkMarkup(ctx: BoardContext, markup: string): void {
           if (!HOLE.test(hole[1]!)) addOnce(`hole:${hole[1]}`, `{{${hole[1]}}} is an expression; a hole is a dotted lookup only: compute it in renderVals() and use its name`);
         }
       }
+    }
+    for (const item of list) {
+      const key = item.name.toLowerCase();
+      if (item.value === null || (key !== 'data-motion' && key !== 'data-motion-trigger')) continue;
+      ctx.motion ??= { targets: new Set(), triggers: new Set(), dynamic: false };
+      if (key === 'data-motion' && item.value.includes('{{')) ctx.motion.dynamic = true;
+      for (const id of motionRefTokens(item.value)) (key === 'data-motion' ? ctx.motion.targets : ctx.motion.triggers).add(id);
     }
     const style = list.find(item => item.name.toLowerCase() === 'style')?.value ?? '';
     if (/url\(/i.test(style)) addOnce('inline-url', 'url(…) in an inline style="…"; put it in a <helmet><style> rule');
@@ -396,12 +406,13 @@ function checkBoardFile(ctx: BoardContext, html: string): void {
         }
         if (isRecord(parsed)) {
           for (const [key, spec] of Object.entries(parsed)) {
-            if (key === '$preview' || !isRecord(spec) || !('editor' in spec)) continue;
+            if (key === '$preview' || key === '$motion' || !isRecord(spec) || !('editor' in spec)) continue;
             if (spec.editor !== null && !(typeof spec.editor === 'string' && PROP_EDITORS.has(spec.editor))) {
               add(`data-props "${key}": editor must be one of text, color, int, float, range, boolean, enum or null`);
             }
           }
         }
+        for (const message of checkMotion(isRecord(parsed) ? parsed.$motion : undefined, ctx.motion ?? { targets: new Set(), triggers: new Set() })) add(message);
       }
     }
     checkScript(ctx, block[2] ?? '', true);

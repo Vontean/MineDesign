@@ -82,7 +82,7 @@ flowchart TB
 | `packages/editor-host/src/shared/` | 浏览器 HTTP 文件客户端、发布/上传/flush、SSE、批注、chat 桥、语言标签与宿主能力类型 |
 | `packages/editor-host/src/design/` | 设计稿宿主安装、下载桥与 MineDesign 反馈桥（feedback-bridge：评论草稿、面板开关、视图状态与操作）；不包含 Node 文件服务 |
 | `packages/editor-host/src/design-system/` | 设计系统宿主安装、当前用户名、批注目标读取与定位 |
-| `packages/contracts/` | 平台无关的 file-protocol、editor-messages、service 操作名称、批注状态与转换（`annotations.mjs`）、作品概要类型、i18n，以及平台无关的语言状态、按功能拆分的中英文案与错误码；前后端共享 |
+| `packages/contracts/` | 平台无关的 file-protocol、editor-messages、service 操作名称、批注状态与转换（`annotations.mjs`）、画板动效声明 `$motion` 的校验、生效值、缓动计算与写回（`motion.ts`，design_check、画板运行时与 Tweaks 共用）、作品概要类型、i18n，以及平台无关的语言状态、按功能拆分的中英文案与错误码；前后端共享 |
 | `packages/document-store/` | Node 的 document-store、document-routes：文件清单、内容版本、原子发布、素材、目录监听、grant、HTTP/CSP；不依赖浏览器宿主 |
 | `packages/design-files/` | Node 的 canvas-layout、canvas-check 与编辑器产物定位；设计稿格式规则 |
 | `packages/design-system-files/` | Node 的 layout、check、tokens-check 与产物定位；设计系统格式规则 |
