@@ -909,7 +909,10 @@ export interface ApplicationAssetsRuntime {
     > | null,
     options?: import("./model-storage").AssetRetryOptions,
   ): Promise<AssetDeletionResult>;
-  reclaimAssetsResultMessage(result: AssetDeletionResult): string;
+  reclaimAssetsResultMessage(
+    result: AssetDeletionResult,
+    attempted?: number,
+  ): string;
   reclaimAssetsConfirmation(count: number, bytes: number): string;
   reclaimAssetsButtonLabel(
     bytes: number,
@@ -1276,12 +1279,12 @@ export interface ApplicationUiRuntime {
   FILES_SECTION_ID: string;
   MIGRATED_READONLY_MESSAGE: string;
   MIGRATION_EMPTY_PAGE_TITLE: string;
-  RECLAIM_RECONNECTING_MESSAGE: string;
-  RECLAIM_SAVE_FIRST_MESSAGE: string;
-  RECLAIM_SAVING_MESSAGE: string;
-  RECLAIM_WINDOWED_COLLECTION_MESSAGE: string;
-  RECLAIM_LIST_FAILED_MESSAGE: string;
-  RECLAIM_NOTHING_UNUSED_MESSAGE: string;
+  reclaimReconnectingMessage(): string;
+  reclaimSaveFirstMessage(): string;
+  reclaimSavingMessage(): string;
+  reclaimWindowedCollectionMessage(): string;
+  reclaimListFailedMessage(): string;
+  reclaimNothingUnusedMessage(): string;
   BOOT_LIVE_NOTICE_MESSAGES: ReadonlySet<string>;
   DOWNLOAD_INTERNAL_FAILURE: import("./model-storage").HealthEvent;
   artifactHealth: {

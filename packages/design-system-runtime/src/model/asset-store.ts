@@ -1,3 +1,4 @@
+import { uiMessage } from "@minedesign/contracts/ui-messages";
 import type * as Storage from "../contracts/model-storage";
 import type * as Model from "../contracts";
 import type * as Host from "../contracts/platform-host";
@@ -19,12 +20,6 @@ var ASSET_STORE_RETRY_MS: number;
 var waitAssetRetry: (delay: number) => Promise<void>;
 var recentOrphanedAssets: Storage.OrphanedAsset[];
 var INLINE_STORAGE_UNAVAILABLE_DESCRIPTION: string;
-var RECLAIM_SAVE_FIRST_MESSAGE: string;
-var RECLAIM_SAVING_MESSAGE: string;
-var RECLAIM_NOTHING_UNUSED_MESSAGE: string;
-var RECLAIM_LIST_FAILED_MESSAGE: string;
-var RECLAIM_RECONNECTING_MESSAGE: string;
-var RECLAIM_WINDOWED_COLLECTION_MESSAGE: string;
 function assetCapabilityRuntime(): Storage.AssetSdk | undefined {
   // MineDesign: the host is globalThis.designSystemHost (packages/design-system/src/editor/design-system-host.ts), not globalThis.claude.
   let globalRuntime = globalThis as typeof globalThis & {
@@ -742,34 +737,15 @@ function assetStorageUsageMessage(
   catalog: Storage.AssetsCatalogueState,
   fallbackUsage: { files: number; bytes: number },
 ): string {
-  if (catalog.state === "listed") {
-    if (catalog.usage.files === 0 && catalog.usage.bytes === 0) {
-      return "";
-    }
-    return (
-      "Stored alongside the page: " +
-      String(catalog.usage.files) +
-      (catalog.usage.files === 1 ? " file" : " files") +
-      " · " +
-      formatAssetBytes(catalog.usage.bytes) +
-      " of " +
-      formatAssetBytes(catalog.usage.maxBytes) +
-      " used"
-    );
-  }
-  if (fallbackUsage.files === 0 && fallbackUsage.bytes === 0) {
+  // 本地作品没有存储配额，只显示已用的文件数与大小
+  let usage = catalog.state === "listed" ? catalog.usage : fallbackUsage;
+  if (usage.files === 0 && usage.bytes === 0) {
     return "";
   }
-  return (
-    "Stored alongside the page: " +
-    String(fallbackUsage.files) +
-    (fallbackUsage.files === 1 ? " file" : " files") +
-    " · " +
-    formatAssetBytes(fallbackUsage.bytes) +
-    " of " +
-    formatAssetBytes(BLOB_STORAGE_LIMITS.total) +
-    " used"
-  );
+  return uiMessage("design-system.storage.usage", {
+    count: usage.files,
+    size: formatAssetBytes(usage.bytes),
+  });
 }
 function reclaimAssetsButtonLabel(
   bytes: number,
@@ -781,49 +757,81 @@ function reclaimAssetsButtonLabel(
     return "";
   }
   if (showGeneralLabel) {
-    return "Free space";
+    return uiMessage("design-system.storage.cleanUpGeneral");
   }
   if (count === 0) {
     return "";
   } else {
-    return "Free " + formatAssetBytes(bytes);
+    return uiMessage("design-system.storage.cleanUp", {
+      size: formatAssetBytes(bytes),
+    });
   }
 }
 function reclaimAssetsConfirmation(count: number, bytes: number): string {
-  return (
-    "This permanently deletes " +
-    String(count) +
-    (count === 1 ? " stored file" : " stored files") +
-    " (" +
-    formatAssetBytes(bytes) +
-    ") that no file in this version uses. Earlier versions of this design system that still show them will lose them too. This cannot be undone."
-  );
+  return count === 1
+    ? uiMessage("design-system.storage.confirmBodyOne", {
+        count: count,
+        size: formatAssetBytes(bytes),
+      })
+    : uiMessage("design-system.storage.confirmBodyOther", {
+        count: count,
+        size: formatAssetBytes(bytes),
+      });
 }
+/** attempted：这次尝试删除的文件数；删除中途停止（不可用、被限流）时，没轮到的文件也算没删掉。 */
 function reclaimAssetsResultMessage(
   result: Storage.AssetDeletionResult,
+  attempted: number = result.freed.size + result.kept.length,
 ): string {
   let count = result.freed.size,
     bytes = 0;
   for (let value of result.freed.values()) {
     bytes += value;
   }
-  let partialMessage: string = result.unavailable
-    ? " Freeing space isn’t available here."
-    : result.rateLimited
-      ? " The store is rate-limiting — free the rest in a minute."
-      : result.kept.length > 0
-        ? " " + String(result.kept.length) + " could not be freed yet."
-        : "";
-  return (
-    (count === 0
-      ? "Nothing was freed."
-      : "Freed " +
-        String(count) +
-        (count === 1 ? " file" : " files") +
-        " (" +
-        formatAssetBytes(bytes) +
-        ").") + partialMessage
-  );
+  let keptCount = Math.max(attempted - count, result.kept.length),
+    cleaned =
+      count === 0
+        ? ""
+        : uiMessage(
+            count === 1
+              ? "design-system.storage.cleanedOne"
+              : "design-system.storage.cleanedOther",
+            { count: count, size: formatAssetBytes(bytes) },
+          ),
+    kept =
+      keptCount === 0
+        ? ""
+        : uiMessage(
+            keptCount === 1
+              ? "design-system.storage.keptOne"
+              : "design-system.storage.keptOther",
+            { count: keptCount },
+          );
+  if (cleaned !== "" && kept !== "") {
+    return uiMessage("design-system.storage.partial", {
+      cleaned: cleaned,
+      kept: kept,
+    });
+  }
+  return cleaned !== "" ? cleaned : kept;
+}
+function reclaimSaveFirstMessage(): string {
+  return uiMessage("design-system.storage.saveFirst");
+}
+function reclaimSavingMessage(): string {
+  return uiMessage("design-system.storage.stillSaving");
+}
+function reclaimNothingUnusedMessage(): string {
+  return uiMessage("design-system.storage.nothingToClean");
+}
+function reclaimListFailedMessage(): string {
+  return uiMessage("design-system.storage.readFailed");
+}
+function reclaimReconnectingMessage(): string {
+  return uiMessage("design-system.storage.reconnecting");
+}
+function reclaimWindowedCollectionMessage(): string {
+  return uiMessage("design-system.storage.tooManyFiles");
 }
 function missingAssetsMessage(paths: readonly string[]): string {
   let basenames = paths.map((path) => path.replace(/^.*\//, ""));
@@ -878,15 +886,15 @@ export {
   parseAssetsListResponse,
   publishedPageBlobIds,
   recentOrphanedAssets,
-  RECLAIM_LIST_FAILED_MESSAGE,
-  RECLAIM_NOTHING_UNUSED_MESSAGE,
-  RECLAIM_RECONNECTING_MESSAGE,
-  RECLAIM_SAVE_FIRST_MESSAGE,
-  RECLAIM_SAVING_MESSAGE,
-  RECLAIM_WINDOWED_COLLECTION_MESSAGE,
   reclaimAssetsButtonLabel,
   reclaimAssetsConfirmation,
   reclaimAssetsResultMessage,
+  reclaimListFailedMessage,
+  reclaimNothingUnusedMessage,
+  reclaimReconnectingMessage,
+  reclaimSaveFirstMessage,
+  reclaimSavingMessage,
+  reclaimWindowedCollectionMessage,
   refreshAssetsCatalog,
   rememberOrphanedAsset,
   removeCatalogAssets,
@@ -915,16 +923,5 @@ export function installModelAssetStore(): () => void {
     recentOrphanedAssets = [];
     INLINE_STORAGE_UNAVAILABLE_DESCRIPTION =
       BLOB_STORE_UNAVAILABLE_MESSAGE;
-    RECLAIM_SAVE_FIRST_MESSAGE = "Save your changes first, then free space.";
-    RECLAIM_SAVING_MESSAGE =
-      "Still saving your latest changes. Try again in a moment.";
-    RECLAIM_NOTHING_UNUSED_MESSAGE =
-      "Nothing to free: every stored file is in use.";
-    RECLAIM_LIST_FAILED_MESSAGE =
-      "Could not read what the store holds — try again in a moment.";
-    RECLAIM_RECONNECTING_MESSAGE =
-      "Reconnecting to this design system — try freeing space again in a moment.";
-    RECLAIM_WINDOWED_COLLECTION_MESSAGE =
-      "One area of this design system holds as many files as this page can load at once, so it can’t tell which stored files are unused. Nothing was freed.";
   };
 }

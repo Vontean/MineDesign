@@ -11,15 +11,15 @@ import {
   deleteStoredAssets,
   excludePublishedAssets,
   publishedPageBlobIds,
-  RECLAIM_LIST_FAILED_MESSAGE,
-  RECLAIM_NOTHING_UNUSED_MESSAGE,
-  RECLAIM_RECONNECTING_MESSAGE,
-  RECLAIM_SAVE_FIRST_MESSAGE,
-  RECLAIM_SAVING_MESSAGE,
-  RECLAIM_WINDOWED_COLLECTION_MESSAGE,
   reclaimAssetsButtonLabel,
   reclaimAssetsConfirmation,
   reclaimAssetsResultMessage,
+  reclaimListFailedMessage,
+  reclaimNothingUnusedMessage,
+  reclaimReconnectingMessage,
+  reclaimSaveFirstMessage,
+  reclaimSavingMessage,
+  reclaimWindowedCollectionMessage,
   refreshAssetsCatalog,
 } from "../../model/asset-store";
 import { reactArtifactRoot as React } from "../../ui/disclosure";
@@ -63,7 +63,7 @@ export function useStorageReclaim({
       let callback = () =>
         documentStillLoading()
           ? showEditorNotification(
-              RECLAIM_RECONNECTING_MESSAGE,
+              reclaimReconnectingMessage(),
             )
           : afterSave();
       if (!applicationDocument.dirty()) {
@@ -71,7 +71,7 @@ export function useStorageReclaim({
       }
       if (applicationDocument.saveMode() !== "auto") {
         return showEditorNotification(
-          RECLAIM_SAVE_FIRST_MESSAGE,
+          reclaimSaveFirstMessage(),
         );
       }
       if (system.holdAutosave) {
@@ -88,7 +88,7 @@ export function useStorageReclaim({
           value.status === "error"
             ? uiMessage("design-system.designSystemApp.yourLatestChangesCouldNot") +
                 (value.message ?? "")
-            : RECLAIM_SAVING_MESSAGE,
+            : reclaimSavingMessage(),
         );
       });
     },
@@ -99,7 +99,7 @@ export function useStorageReclaim({
         );
         if (value?.windowed === true) {
           return showEditorNotification(
-            RECLAIM_WINDOWED_COLLECTION_MESSAGE,
+            reclaimWindowedCollectionMessage(),
           );
         }
         if (value === null || value.reclaimable.length === 0) {
@@ -111,10 +111,10 @@ export function useStorageReclaim({
             if (applicationDocument.dirty() || documentStillLoading()) {
               showEditorNotification(
                 !applicationDocument.dirty()
-                  ? RECLAIM_RECONNECTING_MESSAGE
+                  ? reclaimReconnectingMessage()
                   : applicationDocument.saveMode() === "auto"
-                    ? RECLAIM_SAVING_MESSAGE
-                    : RECLAIM_SAVE_FIRST_MESSAGE,
+                    ? reclaimSavingMessage()
+                    : reclaimSaveFirstMessage(),
               );
               return;
             }
@@ -124,8 +124,8 @@ export function useStorageReclaim({
             if (reclaimAssessment === null || reclaimAssessment.windowed) {
               showEditorNotification(
                 reclaimAssessment === null
-                  ? RECLAIM_LIST_FAILED_MESSAGE
-                  : RECLAIM_WINDOWED_COLLECTION_MESSAGE,
+                  ? reclaimListFailedMessage()
+                  : reclaimWindowedCollectionMessage(),
               );
               return;
             }
@@ -138,7 +138,7 @@ export function useStorageReclaim({
               );
             if (reclaimableAssets.length === 0) {
               showEditorNotification(
-                RECLAIM_NOTHING_UNUSED_MESSAGE,
+                reclaimNothingUnusedMessage(),
               );
               return;
             }
@@ -150,7 +150,10 @@ export function useStorageReclaim({
                 editor.undo.clear();
               }
               showEditorNotification(
-                reclaimAssetsResultMessage(deleteResult),
+                reclaimAssetsResultMessage(
+                  deleteResult,
+                  reclaimableAssets.length,
+                ),
               );
             });
           })
@@ -168,15 +171,15 @@ export function useStorageReclaim({
           if (value === null || value.reclaimable.length === 0) {
             showEditorNotification(
               value === null
-                ? RECLAIM_LIST_FAILED_MESSAGE
+                ? reclaimListFailedMessage()
                 : value.windowed
-                  ? RECLAIM_WINDOWED_COLLECTION_MESSAGE
-                  : RECLAIM_NOTHING_UNUSED_MESSAGE,
+                  ? reclaimWindowedCollectionMessage()
+                  : reclaimNothingUnusedMessage(),
             );
             return;
           }
           askConfirmation({
-            get title() { return uiMessage("design-system.designSystemApp.freeSpace"); },
+            get title() { return uiMessage("design-system.storage.confirmTitle"); },
             body: reclaimAssetsConfirmation(
               value.reclaimable.length,
               value.reclaimableBytes,

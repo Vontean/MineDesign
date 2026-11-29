@@ -117,7 +117,7 @@ import { SaveStatusControl } from "../../ui/artifact-toolbar";
 import { Badge } from "../../ui/badges";
 import { Button } from "../../ui/buttons";
 import { TooltipWrapper } from "../../ui/color/gradient-stops";
-import { reactArtifactRoot } from "../../ui/disclosure";
+import { reactArtifactRoot, Spinner } from "../../ui/disclosure";
 import { FileDropOverlay, useFileDrop } from "../../ui/file-drop";
 import { Callout } from "../../ui/icons";
 import { TextLink } from "../../ui/links";
@@ -1894,7 +1894,11 @@ function DesignSystemApp(): React.ReactElement {
                     className={"text-caption text-muted"}
                     data-testid={"ds-storage-used"}
                   >
-                    {[storageUsageText, freeSpaceText !== "" ? (
+                    {[storageUsageText, freeingStorage ? (
+                        <jsxDesignSystemApp.Fragment>
+                          {[" ", <Spinner size={"sm"} />, " ", uiMessage("design-system.storage.cleaning")]}
+                        </jsxDesignSystemApp.Fragment>
+                      ) : freeSpaceText !== "" ? (
                         <jsxDesignSystemApp.Fragment>
                           {[" ", <TextLink
                               onClick={askFreeStorage}
@@ -1903,7 +1907,7 @@ function DesignSystemApp(): React.ReactElement {
                               {freeSpaceText}
                             </TextLink>]}
                         </jsxDesignSystemApp.Fragment>
-                      ) : null, freeingStorage ? " Freeing…" : null]}
+                      ) : null]}
                   </span>
                 ) : undefined
               }
