@@ -1,6 +1,6 @@
 # runtime 目标模块划分与迁移顺序
 
-记录日期：2026-11-15，2026-11-16 更新迁移状态，2026-11-23 更新 Ticket #38 职责拆分结果。依据 `node scripts/runtime-deps.mjs <包名>` 生成的依赖地图（输出在 `output/runtime-deps/`，不入库，可随时重新生成）。决策背景见 [规格](specs/runtime-modularization.md)。本文在各迁移批次完成后更新；注册表移除后并入 [ARCHITECTURE.md](../ARCHITECTURE.md)。
+记录日期：2026-11-15，2026-11-16 更新迁移状态，2026-11-23 更新 Ticket #38 职责拆分结果，R6 同步单画板视图与后续整理点。依据 `node scripts/runtime-deps.mjs <包名>` 生成的依赖地图（输出在 `output/runtime-deps/`，不入库，可随时重新生成）。决策背景见 [规格](specs/runtime-modularization.md)。本文在各迁移批次完成后更新；注册表移除后并入 [ARCHITECTURE.md](../ARCHITECTURE.md)。
 
 ## 迁移状态
 
@@ -128,20 +128,19 @@ Ticket #38（2026-11-23）把入口里的完整职责继续收进领域模块，
 | --- | --- | --- |
 | `canvas/design-canvas.tsx` | 约 4300 行 | `canvas/design-canvas/` 下 56 个，共享值经 `shared.ts`、`messages.ts`，子模块不反向导入入口 |
 | `editor/session.tsx` | 约 4600 行 | `editor/session/` 下 26 个，含消息路由、键盘、收尾、选区持有与写入动作 |
-| `canvas/interaction-layer.tsx` | 约 3400 行 | `canvas/interaction-layer/` 下 18 个，含拖动、槽位派生与槽位事件 |
+| `canvas/interaction-layer.tsx` | 入口函数 2578 行（R6） | `canvas/interaction-layer/` 下 19 个，含拖动、槽位派生、槽位视图和槽位事件 |
 | `platform/files-design-document.ts` | 约 2200 行 | 冲突处理在 `platform/board-clash.ts` |
 | 设计系统 `files/design-system-document.ts` | 约 1500 行 | 热重载恢复、文件冲突、撤销栈、生成文件所有权、再生成与 README 各自成模块 |
 | 设计系统 `files/ui/design-system-app.tsx` | 约 2700 行 | token 对话框与编辑、导入队列、欢迎面板、释放存储各自成模块 |
 
 两个运行时的编号机器名与 `_N` 数字后缀名已清理，只被赋值、无人读取的死绑定已删除（`Math.SQRT1_2` 是标准常量）。设计稿运行时仍大量使用 `Dynamic` 类型，类型化是独立的后续工作。
 
-已知的后续整理点（阅读时发现，尚未处理）：
+已知的后续整理点
 
-- 图片放置与视频放置两个函数高度相似，可以合并。
-- ~~两个键盘入口职责有重叠~~：画布按键与 iframe 转发按键已统一在 `editor/session/keyboard.tsx`。
-- 编辑会话里“改单个属性”与“批量改属性”是两条高度重复的路径；文字编辑提交的函数同时处理普通文字、组件属性与脚本字符串三种写回。
-- 交互层的按下处理函数在一个函数里处理批注、画板工具、形状放置、线条与箭头、自由绘制、框选和清空选中，可以按工具拆开。
-- 设计系统编辑器的界面组件仍有大文件。
+- `canvas/design-canvas/drop.tsx` 的图片和视频放置都要查找目标画板、检查播放状态，并在写入前计算落点。可提取共用步骤，保留图片密度与占位、视频上传与画板就绪检查的各自规则。
+- `editor/session/property-edits.ts` 的单个与批量属性编辑重复检查选区、校验属性并写入模型。单个编辑还有清空链接时解包的路径，整理时需保留这项行为。
+- `editor/session/text-edit.tsx` 的 `commitFinishedTextEdit` 仍负责普通元素文字、组件属性和脚本字符串三种写回。
+- 设计系统入口 `files/ui/design-system-app.tsx` 仍有约 2700 行，集中编排各章节、导入和界面操作。
 
 ## 画布、画板与 iframe 内编辑器
 
@@ -179,6 +178,7 @@ Ticket #38（2026-11-23）把入口里的完整职责继续收进领域模块，
 | 画布交互 | `canvas/interaction-layer/title-hover.ts`、`title-press.ts` | 跟踪画板标题与预览之间的悬停，按指针、选区和修饰键决定选择、聚焦或拖动。 |
 | 画布交互 | `canvas/interaction-layer/hover-curtain.ts` | 处理选中画板的悬停遮罩、坐标刷新、修饰键订阅和清理。 |
 | 画布交互 | `canvas/interaction-layer/artboard-slot.ts` | 由画板与画布状态推导单个画板槽位的聚焦、选中、遮罩形态、标题、预览存活与通知内容，纯计算。 |
+| 画布交互 | `canvas/interaction-layer/artboard-slot-view.tsx` | 消费槽位派生结果，渲染单画板标题、选中和聚焦界面、遮罩、预览容器、播放入口及通知。入口按原次序调用视图，保留以画板文件名为 key 的 DOM 根节点。 |
 | 画布交互 | `canvas/interaction-layer/artboard-slot-events.ts` | 处理单个画板槽位的指针事件：悬停进出、标题双击重命名与提交、尺寸手柄拖动与吸附、封面遮罩的选择、拖动、复制与双击。 |
 | 画布编辑器 | `canvas/design-canvas/playback-toolbar.tsx` | 渲染播放菜单、全屏标题、画板尺寸和导出控制。 |
 | 画布编辑器 | `canvas/design-canvas/frameless-sizing.ts` | 接收无框画板的实测内容尺寸，集中管理空白状态、延迟调整、限频和布局写回。 |
