@@ -13,7 +13,7 @@
  * 不提供 db（文件模式不读）、room（单用户）与 downloads。
  */
 import type { AnchorDescription, EditorPoint } from '../../../contracts/src/editor-messages.ts';
-import type { PublishBatch, PublishResult, UploadOptions, UploadResult } from '../../../contracts/src/file-protocol.ts';
+import type { BlobDeleteResult, BlobListing, PublishBatch, PublishResult, UploadOptions, UploadResult } from '../../../contracts/src/file-protocol.ts';
 
 export interface UserProfile {
   name: string;
@@ -36,6 +36,9 @@ export interface HostPublishCapability {
 
 export interface HostAssetsCapability {
   upload(file: Blob, options?: UploadOptions): Promise<UploadResult>;
+  /** 列出与删除当前作品的素材（`_blobs/`）；设计系统编辑器的「清理未使用的文件」用，其他编辑器不读。 */
+  list?(): Promise<BlobListing>;
+  delete?(id: string): Promise<BlobDeleteResult>;
 }
 
 /** 运行时交给宿主的回调（comments/slide-layer.ts 的 useSlideCommentController）。 */

@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -225,6 +225,74 @@ describe('DocumentServer 的 /design-system/ 路由（docs/design/canvas §10.4�
     expect(svg.status).toBe(413);
     const smallSvg = await upload(at('__deck/assets'), Buffer.from('<svg/>'), 'image/svg+xml');
     expect(smallSvg.status).toBe(200);
+  });
+
+  describe('素材 list / delete（释放存储）', () => {
+    const del = (id: string) => fetch(at(`__deck/assets/${id}/delete`), { method: 'POST' });
+    const list = async () => (await (await fetch(at('__deck/assets'))).json()) as { assets: { id: string; sizeBytes: number; contentType: string }[]; usage: { files: number; bytes: number } };
+    const SEED = '0123456789abcdef0123456789abcdef';
+
+    it('GET 只列 _blobs/ 里 <id>.<ext> 的普通文件，带类型、大小与用量；符号链接、临时文件与杂项不列', async () => {
+      const uploaded = (await (await upload(at('__deck/assets'), Buffer.from('system-png'))).json()) as UploadResult;
+      await writeFile(path.join(systemDir, BLOBS_DIR, 'notes.txt'), 'x');
+      await writeFile(path.join(systemDir, BLOBS_DIR, `.${uploaded.id}.png.tmp`), 'x');
+      const outside = await tempDir({ 'secret.png': 'secret' });
+      await symlink(path.join(outside, 'secret.png'), path.join(systemDir, BLOBS_DIR, 'ffffffffffffffffffffffffffffffff.png'));
+      const listing = await list();
+      expect(listing.assets.map(asset => asset.id).sort()).toEqual([SEED, uploaded.id].sort());
+      expect(listing.assets.find(asset => asset.id === uploaded.id)).toMatchObject({ contentType: 'image/png', sizeBytes: 10 });
+      expect(listing.usage).toEqual({ files: 2, bytes: 3 + 10 });
+    });
+
+    it('POST …/delete 删掉文件与索引记录，再删一次视为已删；没有被引用时才删', async () => {
+      const uploaded = (await (await upload(at('__deck/assets'), Buffer.from('system-png'))).json()) as UploadResult;
+      const indexFile = path.join(systemDir, BLOBS_DIR, 'index.json');
+      expect(JSON.parse(await readFile(indexFile, 'utf8'))).toHaveProperty(uploaded.id);
+      const first = await del(uploaded.id);
+      expect([first.status, await first.json()]).toEqual([200, { deleted: true }]);
+      expect(await readdir(path.join(systemDir, BLOBS_DIR))).not.toContain(`${uploaded.id}.png`);
+      expect(JSON.parse(await readFile(indexFile, 'utf8'))).not.toHaveProperty(uploaded.id);
+      expect((await fetch(at(`_blob/${uploaded.id}`))).status).toBe(404);
+      const again = await del(uploaded.id);
+      expect([again.status, await again.json()]).toEqual([200, { deleted: false }]);
+    });
+
+    it('作品文件仍引用的素材不会被删（409），文件与索引保持原样', async () => {
+      const uploaded = (await (await upload(at('__deck/assets'), Buffer.from('system-png'))).json()) as UploadResult;
+      await writeFile(path.join(systemDir, 'README.md'), `![x](/_blob/${uploaded.id})`);
+      const refused = await del(uploaded.id);
+      expect(refused.status).toBe(409);
+      expect(((await refused.json()) as { message: string }).message).toContain('README.md');
+      expect(await readdir(path.join(systemDir, BLOBS_DIR))).toContain(`${uploaded.id}.png`);
+      expect((await fetch(at(`_blob/${uploaded.id}`))).status).toBe(200);
+    });
+
+    it('越界的 id 一律 400，工作区里 _blobs/ 之外的文件原封不动', async () => {
+      for (const id of ['..%2Fdesign-system.json', '..%2F..%2Fsecret', '%2Fetc%2Fpasswd', 'README.md', 'index.json', `${SEED}.png`, 'ABCDEF0123456789ABCDEF0123456789', `${SEED}%2F..%2F..%2FREADME.md`, '%00']) {
+        expect((await del(id)).status, id).toBe(400);
+      }
+      expect(await readFile(path.join(systemDir, 'README.md'), 'utf8')).toBe('# Acme');
+      expect(await readFile(path.join(systemDir, 'design-system.json'), 'utf8')).toBe(INDEX);
+      expect(await readdir(path.join(systemDir, BLOBS_DIR))).toContain(`${SEED}.png`);
+    });
+
+    it('指向 _blobs/ 之外的符号链接不会被跟随删除', async () => {
+      const outside = await tempDir({ 'secret.png': 'secret' });
+      await symlink(path.join(outside, 'secret.png'), path.join(systemDir, BLOBS_DIR, 'ffffffffffffffffffffffffffffffff.png'));
+      const result = await del('ffffffffffffffffffffffffffffffff');
+      expect(await result.json()).toEqual({ deleted: false });
+      expect(await readFile(path.join(outside, 'secret.png'), 'utf8')).toBe('secret');
+    });
+
+    it('只读会话与跨源请求不能删；方法不对 405', async () => {
+      options = { canEdit: false };
+      expect((await del(SEED)).status).toBe(403);
+      options = { canEdit: true };
+      const crossOrigin = await fetch(at(`__deck/assets/${SEED}/delete`), { method: 'POST', headers: { Origin: 'http://evil.example' } });
+      expect(crossOrigin.status).toBe(403);
+      expect((await fetch(at(`__deck/assets/${SEED}/delete`), { method: 'GET' })).status).toBe(405);
+      expect(await readdir(path.join(systemDir, BLOBS_DIR))).toContain(`${SEED}.png`);
+    });
   });
 
   it('根级 /_blob/<id> 按 blobScope 收窄：design-system 只找设计系统，isolated 找设计稿与设计系统，design 只找设计稿', async () => {

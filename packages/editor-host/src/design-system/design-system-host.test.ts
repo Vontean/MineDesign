@@ -128,6 +128,19 @@ describe('createDesignSystemHost', () => {
   });
 });
 
+describe('素材 list / delete', () => {
+  it('转交编辑器宿主的 list 与 delete，运行时靠它们显示「清理未使用的文件」', async () => {
+    const listing = { assets: [], usage: { files: 0, bytes: 0 } };
+    const list = vi.fn(async () => listing);
+    const remove = vi.fn(async () => ({ deleted: true }));
+    const { host } = fakeSlidesHost();
+    const ds = createDesignSystemHost({ ...host, assets: { ...host.assets, list, delete: remove } }, async () => '');
+    expect(await ds.assets.list()).toBe(listing);
+    expect(await ds.assets.delete('a'.repeat(32))).toEqual({ deleted: true });
+    expect(remove).toHaveBeenCalledWith('a'.repeat(32));
+  });
+});
+
 describe('installDesignSystemEditorHost', () => {
   it('装上 globalThis.designSystemHost：路由相对页面所在目录，单独打开时没有 chat', async () => {
     const { win, calls } = fakeWindow(url =>

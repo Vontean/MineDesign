@@ -49,7 +49,11 @@ export function createDesignSystemHost(host: SlidesHost, userName: () => Promise
     self: host.self,
     user: { ...host.user, name: userName },
     // 素材按内容寻址，运行时给的文件名不用，只转交 type
-    assets: { upload: (file, options) => host.assets.upload(file, options?.type === undefined ? undefined : { type: options.type }) },
+    assets: {
+      upload: (file, options) => host.assets.upload(file, options?.type === undefined ? undefined : { type: options.type }),
+      list: () => host.assets.list!(),
+      delete: id => host.assets.delete!(id),
+    },
     ...(host.chat ? { chat: host.chat } : {}),
     ...(host.hot ? { hot: host.hot } : {}),
   };

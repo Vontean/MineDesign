@@ -6,7 +6,7 @@
  * 标注要 MineDesign 界面，经 postMessage 交给父窗口（comments-bridge.ts）。
  * 评论线程、协作、智能体会话留空，运行时按「没有这项能力」走自己的降级路径。
  */
-import { DECK_ROUTES, isPublishError, isWriteEntry, type PublishBatch, type PublishError, type PublishResult, type UploadOptions, type UploadResult, type WirePublishRequest } from '../../../contracts/src/file-protocol.ts';
+import { DECK_ROUTES, isPublishError, isWriteEntry, type BlobDeleteResult, type BlobListing, type PublishBatch, type PublishError, type PublishResult, type UploadOptions, type UploadResult, type WirePublishRequest } from '../../../contracts/src/file-protocol.ts';
 import { bytesOf, toBase64 } from './bytes.ts';
 import type { HostChatCapability, HostCommentLabels, HostCommentsCapability, HostHotCapability, SlidesHost } from './editor-capabilities.ts';
 
@@ -14,6 +14,10 @@ import type { HostChatCapability, HostCommentLabels, HostCommentsCapability, Hos
 export interface Backend {
   publish(batch: PublishBatch): Promise<PublishResult>;
   upload(file: Blob, options?: UploadOptions): Promise<UploadResult>;
+  /** 列出当前作品的素材；只有支持释放存储的编辑器（设计系统）用。 */
+  listAssets?(): Promise<BlobListing>;
+  /** 删除当前作品的一个素材。 */
+  deleteAsset?(id: string): Promise<BlobDeleteResult>;
   /** 还没回来的发布与上传都结束（成功或失败）后兑现。 */
   idle(): Promise<void>;
 }
@@ -72,6 +76,24 @@ export function createHttpBackend(base: string, fetchImpl: typeof fetch = (...ar
           return body as UploadResult;
         })(),
       ),
+    listAssets: () =>
+      track(
+        (async () => {
+          const res = await fetchImpl(base + DECK_ROUTES.assets, { cache: 'no-store' });
+          const body: unknown = await res.json().catch(() => undefined);
+          if (!res.ok) throw isPublishError(body) ? body : upstreamError(`list assets failed: HTTP ${res.status}`);
+          return body as BlobListing;
+        })(),
+      ),
+    deleteAsset: id =>
+      track(
+        (async () => {
+          const res = await fetchImpl(`${base}${DECK_ROUTES.assets}/${encodeURIComponent(id)}/delete`, { method: 'POST' });
+          const body: unknown = await res.json().catch(() => undefined);
+          if (!res.ok) throw isPublishError(body) ? body : upstreamError(`delete asset failed: HTTP ${res.status}`);
+          return body as BlobDeleteResult;
+        })(),
+      ),
     async idle() {
       while (pending.size > 0) await Promise.allSettled([...pending]);
     },
@@ -105,7 +127,11 @@ export function createEditorHost(backend: Backend, options: EditorHostOptions = 
       can: async () => canEdit(),
       profiles: async ids => Object.fromEntries(ids.map(id => [id, { name: id === user.id ? user.name : id }])),
     },
-    assets: { upload: (file, uploadOptions) => backend.upload(file, uploadOptions) },
+    assets: {
+      upload: (file, uploadOptions) => backend.upload(file, uploadOptions),
+      ...(backend.listAssets ? { list: () => backend.listAssets!() } : {}),
+      ...(backend.deleteAsset ? { delete: (id: string) => backend.deleteAsset!(id) } : {}),
+    },
     ...(options.comments ? { comments: options.comments } : {}),
     ...(options.chat ? { chat: options.chat } : {}),
     ...(options.commentLabels ? { commentLabels: options.commentLabels } : {}),

@@ -156,6 +156,8 @@ Codex 中通过接口工具把编辑器装为 srcdoc，图片、字体、脚本�
 
 外部改动（Agent 或其他工具写了作品文件）经 `__deck/events` 通知编辑器。`editor-host` 的 `hot` 能力把改动交给运行时就地应用：运行时对比 `_files.json`，不同位置的改动自动合并；同一处被双方改动、或正在编辑的文件被删除时，弹出采用对方、保留我的、另存副本三选一，不静默选边；外部改动不进入撤销栈，本地撤销历史保留。运行时判断只能重启时，宿主先发布未保存的改动再重新载入；没有登记 `hot` 的运行时（幻灯片）保持重新载入。同一作品在多个页面打开时，每个编辑器页面带自己的 id 订阅事件（`?client=`）和发布（`X-MineDesign-Client`），服务把一个页面的保存推给其他页面，不回推给发布者；插件页的事件中继按同一路径各开一条上游连接。
 
+设计系统的「清理未使用的文件」经 `__deck/assets`：`GET` 列出当前作品 `_blobs/` 里的素材（id、类型、大小、修改时间），`POST __deck/assets/<id>/delete` 删除一个素材（插件页的请求代理只放行 GET、HEAD、POST）的文件与索引记录。id 必须是 32 位 hex，路径由 `_blobs/` 下的目录项决定，符号链接不算；作品文件仍写着这个 id 时返回 409，只读会话与跨源请求被拒。哪些素材未被引用由运行时判断（先保存、再确认、删除后清空撤销历史），服务只做安全兜底。
+
 设计稿的评论列表显示在编辑器右侧面板的「评论」标签里，外壳经 `editor:feedback` 推送评论列表（每项带 `draft` 或 `sent` 状态）与发送状态，面板里的定位、删除、编辑、标为已解决、复制、发送以 `editor:feedback-action` 交回外壳执行；面板开关用 `editor:set-panel`/`editor:panel`，顶栏缩放与播放用 `editor:view`/`editor:view-action`。界面语言由外壳解析（About 偏好 → 宿主 locale → 浏览器 → 英文）并经 `editor:locale` 推送；`editor-host/shared/ui-locale.ts` 将结果交给 contracts 的页面级语言状态。两套 runtime 的 React 组件独立订阅，语言不再依附反馈能力。静态标签在渲染或 getter 取值时解析；切换不重建作品，不更改用户内容。目录、术语和完成标准统一见 [i18n 维护](docs/i18n.md)。设计系统仍用外壳反馈侧栏。
 
 设计稿画布上的评论卡片（`comments/comment-cards.tsx`）是 `feedback` 能力的第二个使用方：文字、编号与状态读自同一份 `editor:feedback` 列表，编辑、标为已解决、删除走同样的 `edit`/`resolve`/`remove`，不另存状态。目标点取自评论图层算编号圆点位置的同一函数，换成图层的屏幕坐标后交给 `card-layout.ts` 排布，所以卡片大小不随缩放变化，只在评论模式下与编号圆点一起出现。缩放低于 30%、画布上播放原型（`interaction-layer` 传入 `mdnHideCommentCards`）或全屏查看时不渲染；卡片在编辑器文档里，不在画板 iframe 内，导出不会带上。显示开关存本机 localStorage（`mdn-comment-cards-visible`），经缩放视图开关列表随 `editor:view` 报告给外壳，画布上有评论时才出现。

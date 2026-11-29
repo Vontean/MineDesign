@@ -26,7 +26,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { contentTypeOf, DocumentStore, watchExternalEdits, type DocumentLayout } from './document-store.ts';
-import { DECK_ROUTES, type DeckChangeEvent, type GenericPublishError, type WireEntry } from '../../contracts/src/file-protocol.ts';
+import { BLOB_ID_PATTERN, DECK_ROUTES, type DeckChangeEvent, type GenericPublishError, type WireEntry } from '../../contracts/src/file-protocol.ts';
 
 /** 这次请求的权限与响应头（网关与 Web 服务不同）。 */
 export interface DocumentRouteOptions {
@@ -112,6 +112,8 @@ const MAX_ASSET_BYTES = 256 * 1024 * 1024;
 const SSE_KEEPALIVE_MS = 25_000;
 const GRANT_PATTERN = /^[A-Za-z0-9_-]{16,64}$/;
 const BLOB_PATH = /^_blob\/([0-9a-f]{32})$/;
+/** 释放存储时删除一个素材；id 的格式在处理时校验。 */
+const ASSET_DELETE_PATH = new RegExp(`^${DECK_ROUTES.assets}/(.+)/delete$`);
 
 /**
  * 素材与 deck 文件按「数据」给：不当页面执行（例如 SVG 被直接打开）。设计系统的预览用 `<script src>`、`<link>`、`<img>`、
@@ -415,6 +417,15 @@ export class DocumentServer {
 
   async #route(deck: OpenDeck, rest: string, request: IncomingMessage, response: ServerResponse, options: DocumentRouteOptions): Promise<void> {
     const method = request.method ?? 'GET';
+    const deleting = ASSET_DELETE_PATH.exec(rest);
+    if (deleting) {
+      await this.#deleteAsset(deck, deleting[1]!, request, response, options);
+      return;
+    }
+    if (rest === DECK_ROUTES.assets && method === 'GET') {
+      sendJson(response, 200, await deck.store.listBlobs());
+      return;
+    }
     if (rest === DECK_ROUTES.publish || rest === DECK_ROUTES.assets) {
       if (method !== 'POST') {
         response.writeHead(405, { Allow: 'POST' }).end();
@@ -508,6 +519,30 @@ export class DocumentServer {
       return;
     }
     sendJson(response, 200, await deck.store.putBlob(bytes, contentType));
+  }
+
+  /** `POST __deck/assets/<id>/delete`（插件页的请求代理只放行 GET、HEAD、POST，所以删除也用 POST）：释放存储时删掉当前作品 `_blobs/` 里的一个素材。 */
+  async #deleteAsset(deck: OpenDeck, id: string, request: IncomingMessage, response: ServerResponse, options: DocumentRouteOptions): Promise<void> {
+    if (request.method !== 'POST') {
+      response.writeHead(405, { Allow: 'POST' }).end();
+      return;
+    }
+    request.resume();
+    if (!sameOrigin(request)) {
+      publishError(response, 403, 'not_writer', 'cross-origin request');
+      return;
+    }
+    if (!options.canEdit) {
+      publishError(response, 403, 'not_writer', 'this session is read-only');
+      return;
+    }
+    if (!BLOB_ID_PATTERN.test(id)) {
+      publishError(response, 400, 'invalid_content', 'invalid asset id');
+      return;
+    }
+    const outcome = await deck.store.deleteBlob(id);
+    if ('inUse' in outcome) publishError(response, 409, 'invalid_content', `${outcome.inUse} still uses this asset`);
+    else sendJson(response, 200, outcome);
   }
 
   #events(deck: OpenDeck, request: IncomingMessage, response: ServerResponse): void {

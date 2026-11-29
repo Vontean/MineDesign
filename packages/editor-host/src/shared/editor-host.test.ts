@@ -76,6 +76,22 @@ describe('createHttpBackend', () => {
     expect(calls.map(c => (c.init.headers as Record<string, string>)['Content-Type'])).toEqual(['image/png', 'image/webp']);
   });
 
+  it('listAssets 取 <base>__deck/assets；deleteAsset 向 <base>__deck/assets/<id>/delete 发 POST，id 编码后再拼', async () => {
+    const listing = { assets: [], usage: { files: 0, bytes: 0 } };
+    const list = fakeFetch(() => Response.json(listing));
+    expect(await createHttpBackend('/s/', list.impl).listAssets!()).toEqual(listing);
+    expect(list.calls.map(c => c.url)).toEqual(['/s/__deck/assets']);
+    const del = fakeFetch(() => Response.json({ deleted: true }));
+    expect(await createHttpBackend('/s/', del.impl).deleteAsset!('../x')).toEqual({ deleted: true });
+    expect(del.calls.map(c => [c.url, c.init.method])).toEqual([['/s/__deck/assets/..%2Fx/delete', 'POST']]);
+  });
+
+  it('deleteAsset 失败：服务给的 PublishError 原样抛（仍被引用），没有抛 upstream_error', async () => {
+    const inUse = { code: 'invalid_content', message: 'project/README.md still uses this asset' };
+    await expect(createHttpBackend('/', fakeFetch(() => Response.json(inUse, { status: 409 })).impl).deleteAsset!('a'.repeat(32))).rejects.toEqual(inUse);
+    await expect(createHttpBackend('/', fakeFetch(() => new Response(null, { status: 500 })).impl).deleteAsset!('a'.repeat(32))).rejects.toMatchObject({ code: 'upstream_error' });
+  });
+
   it('upload 失败：有 PublishError 原样抛（只读模式），没有抛 upstream_error', async () => {
     const readOnly = { code: 'not_writer', message: 'read only' };
     await expect(createHttpBackend('/', fakeFetch(() => Response.json(readOnly, { status: 403 })).impl).upload(new Blob(['x']))).rejects.toEqual(readOnly);
