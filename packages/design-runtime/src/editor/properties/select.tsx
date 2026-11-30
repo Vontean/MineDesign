@@ -164,7 +164,10 @@ function PropertySelect({
               className,
             )}
           >
-            {displayIcon != null ? (<EditorIcon
+            {displayIcon != null && typeof displayIcon != "string" ? (
+              // 选项可以带图形（如缓动曲线缩略图），与菜单项一样原样显示
+              displayIcon
+            ) : displayIcon != null ? (<EditorIcon
                 name={displayIcon}
                 size={13}
                 className={

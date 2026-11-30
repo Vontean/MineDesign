@@ -46,6 +46,8 @@ import { parseComponentImport, sharedComponentImport } from "./components/import
 import { canEditBoundComponentProps, inferredPropsMetadata, templatePropReferences } from "./components/inferred-metadata";
 import { parsePropsMetadata } from "./components/prop-validation";
 import { ComponentPropsPanel } from "./components/props-panel";
+import { MotionPanel } from "./components/motion-panel";
+import { motionRefTokens, readMotion } from "@minedesign/contracts/motion";
 import { normalizeComponentPropEdit, parseComponentPropsMetadata } from "./components/props";
 import { collectTemplateTextValues, normalizeComponentTextEdit } from "./components/text-edits";
 import { cachedInferredComponentProps, inferInstalledComponentProps } from "./components/type-inference-worker";
@@ -3954,6 +3956,17 @@ function DesignEditorSession({
   (0, React.useEffect)((): Dynamic => {
     editorMode === "tweaks" && (isInspectorOpen || setStoredEditorMode(null));
   }, [editorMode, layoutPosture, isInspectorOpen, setStoredEditorMode]);
+  // 动效区：画板声明了 $motion 时显示；画布上选中元素（或其祖先）所带的 data-motion 用来选中对应动效
+  const hasMotion: boolean = (0, React.useMemo)(
+    (): boolean => readMotion(dcProps.motion).length > 0,
+    [dcProps.motion],
+  );
+  const selectedMotionIds: string[] = (0, React.useMemo)((): string[] => {
+    const tid = existingSelectedTids[0];
+    const element = tid != null ? inspectorTemplateState?.model.element(tid) : null;
+    const owner = element?.closest?.("[data-motion]");
+    return owner ? motionRefTokens(owner.getAttribute("data-motion") ?? "") : [];
+  }, [existingSelectedTids[0], inspectorTemplateState]);
   let artboardOutlineEntries: Dynamic = (0, React.useMemo)(
       (): Dynamic =>
         outlineArtboards
@@ -4077,7 +4090,15 @@ function DesignEditorSession({
               }
             </Alert>
           </CdsIsland>)}
-        {editorMode === "tweaks" && (dcProps.hasProps ? (<ComponentPropsPanel dcProps={tweaksProps ?? dcProps} />) : (dcProps.booted ? (<div
+        {editorMode === "tweaks" && (dcProps.hasProps || hasMotion ? (<ComponentPropsPanel dcProps={tweaksProps ?? dcProps}>
+            {hasMotion ? (<MotionPanel
+                declaration={dcProps.motion}
+                saveMotionEdit={(tweaksProps ?? dcProps).saveMotionEdit}
+                previewFrameRef={previewFrameRef}
+                selectedMotionIds={selectedMotionIds}
+                readOnly={readOnly}
+              />) : (null)}
+          </ComponentPropsPanel>) : (dcProps.booted ? (<div
               style={{
                 padding: "12px 14px",
               }}

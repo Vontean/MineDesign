@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>登录页</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:-apple-system,"PingFang SC",sans-serif}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; padding: 72px 28px 40px; display: flex; flex-direction: column; gap: 20px; background: #ffffff; color: #0d0d0d; position: relative">
+  <div data-motion="titleIn" style="display: flex; flex-direction: column; gap: 6px">
+    <h1 style="margin: 0; font-size: 28px; font-weight: 600">欢迎回来</h1>
+    <p style="margin: 0; font-size: 15px; color: #5c5c66">输入手机号，获取验证码登录</p>
+  </div>
+  <div data-motion="cardIn" style="display: flex; flex-direction: column; gap: 12px; padding: 20px; border-radius: 16px; background: #f4f6fb">
+    <label for="phone" style="font-size: 13px; color: #5c5c66">手机号</label>
+    <input id="phone" value="138 0000 0000" style="height: 44px; border: 1px solid #d9dde7; border-radius: 10px; padding: 0 12px; font-size: 16px; background: #ffffff">
+  </div>
+  <button data-motion="ctaIn" data-motion-trigger="sendCode" style="height: 48px; border: 0; border-radius: 12px; background: {{accent}}; color: #ffffff; font-size: 16px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 10px">
+    <span data-motion="spin" style="width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.4); border-top-color: #ffffff; box-sizing: border-box"></span>
+    <span>获取验证码</span>
+  </button>
+  <div data-motion="toastIn" style="position: absolute; left: 28px; right: 28px; bottom: 40px; padding: 14px 16px; border-radius: 12px; background: #0d0d0d; color: #ffffff; font-size: 14px">验证码已发送至 138 0000 0000</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#3a83f7","options":["#3a83f7","#16a34a","#d97706"]},"$preview":{"width":390,"height":844},"$motion":[{"id":"enter","name":"进场","trigger":"load","motions":[{"id":"titleIn","name":"标题淡入","kind":"transition","duration":400,"easing":"ease-out","from":{"opacity":0,"y":8}},{"id":"cardIn","name":"卡片入场","kind":"transition","duration":600,"delay":120,"easing":{"spring":0.3},"from":{"y":24,"blur":4}},{"id":"ctaIn","name":"按钮出现","kind":"transition","duration":320,"delay":520,"easing":"back-out","from":{"scale":0.9,"opacity":0}}]},{"id":"sendCode","name":"发送验证码","trigger":"click","motions":[{"id":"spin","name":"加载转圈","kind":"loop","duration":800,"easing":"linear","repeat":"infinite","to":{"rotate":360}},{"id":"toastIn","name":"提示弹出","kind":"transition","duration":450,"delay":900,"easing":{"bezier":[0.42,0,0.58,1]},"from":{"y":40,"opacity":0}}]}]}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { accent: this.props.accent ?? '#3a83f7' };
+  }
+}
+</script>
+</body>
+</html>

@@ -31,7 +31,7 @@ import {
   Type, ZoomIn, ZoomOut, AlignHorizontalJustifyCenter, AlignHorizontalJustifyEnd, AlignHorizontalJustifyStart,
   AlignHorizontalSpaceBetween, LetterText, TableCellsSplit, TableCellsMerge,
   Columns3, BetweenVerticalStart, BetweenVerticalEnd, Rows3, BetweenHorizontalStart, BetweenHorizontalEnd, Smile,
-  SmilePlus, PanelBottom, PanelRightOpen, PanelTop, Slash, Trash2, SquareRoundCorner,
+  SmilePlus, PanelBottom, PanelRightOpen, PanelTop, Slash, Trash2, SquareRoundCorner, Repeat,
 } from "lucide";
 
 export type IconNode = [tag: string, attrs: Record<string, string | number>][];
@@ -102,4 +102,6 @@ export const lucideIcons: Record<string, IconNode> = {
   SideRight: PanelRightOpen, SideTop: PanelTop,
   CornerTopRight: SquareRoundCorner, CornerBottomRight: SquareRoundCorner, CornerBottomLeft: SquareRoundCorner,
   CornerTopLeft: SquareRoundCorner,
+  // 动效面板的“循环预览”（lucide 的 IconNode 类型比本文件的宽，同其余条目，按本文件的形状使用）
+  Repeat: Repeat as unknown as IconNode,
 };

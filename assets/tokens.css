@@ -134,4 +134,7 @@
   --mdn-skeleton-period: 1.6s;
   --mdn-duration: .15s;
   --mdn-ease: ease;
+  /* 动效曲线卡片：两个控制点与对应数值行的圆点，第一个用强调蓝，第二个用橙色区分；宿主没有对应角色 */
+  --mdn-curve-point-1: var(--mdn-accent);
+  --mdn-curve-point-2: #f5a524;
 }

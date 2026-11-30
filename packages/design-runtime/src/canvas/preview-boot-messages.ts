@@ -7,13 +7,14 @@ interface PreviewBootMessage {
   mounted?: unknown;
   tellsErrors?: unknown;
   propsMeta?: unknown;
+  motion?: unknown;
 }
 
 interface PreviewBootOptions {
   file: string;
   displayedGenerationRef: { current: number };
   clearErrors(): void;
-  updateProperties(metadata: { rootName: string; propsMeta: unknown }): void;
+  updateProperties(metadata: { rootName: string; propsMeta: unknown; motion: unknown }): void;
   pushDirtyModel(): void;
 }
 
@@ -39,7 +40,7 @@ export function usePreviewBootMessages(options: PreviewBootOptions) {
         '", host pushes to "' + expectedRoot + '" — live edits will not render',
       );
     }
-    options.updateProperties({ rootName: message.rootName, propsMeta: message.propsMeta ?? null });
+    options.updateProperties({ rootName: message.rootName, propsMeta: message.propsMeta ?? null, motion: message.motion ?? null });
     if (pushedGeneration.current !== displayedGenerationRef.current) {
       pushedGeneration.current = displayedGenerationRef.current;
       options.pushDirtyModel();

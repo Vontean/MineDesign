@@ -13214,6 +13214,57 @@ html[data-theme-switching] *::after {
   background-position: var(--mdn-dot-x, 0) var(--mdn-dot-y, 0);
 }
 
+/* MineDesign：Tweaks 的动效区（editor/components/motion-panel.tsx）。只引用 --mdn-* */
+.mdn-motion-title { display: inline-flex; align-items: center; gap: 4px; }
+.mdn-motion-info { display: inline-flex; width: 16px; height: 16px; align-items: center; justify-content: center; color: var(--mdn-text-tertiary); border-radius: var(--mdn-radius-full); cursor: default; }
+.mdn-motion-info:hover, .mdn-motion-info:focus-visible { color: var(--mdn-text-secondary); }
+.mdn-motion-info:focus-visible { outline: 2px solid var(--mdn-ring); outline-offset: 1px; }
+.mdn-motion-global { display: inline-flex; align-items: center; gap: 4px; }
+.mdn-motion-speed { display: inline-flex; }
+.mdn-motion-speed [data-kit="PropertySelect"] { width: 80px; }
+.mdn-motion-groups { display: flex; flex-direction: column; gap: 8px; }
+.mdn-motion-group-head { display: flex; align-items: center; gap: 4px; min-height: var(--mdn-control-sm); }
+.mdn-motion-group-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 600; color: var(--mdn-text); }
+.mdn-motion-list { display: flex; flex-direction: column; gap: 2px; margin-left: 6px; padding-left: 4px; border-left: 1px solid var(--mdn-border); }
+.mdn-motion-item { display: flex; align-items: center; gap: 8px; height: var(--mdn-control-sm); padding: 0 8px; border: 0; border-radius: var(--mdn-radius-sm); background: transparent; color: var(--mdn-text); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+.mdn-motion-item:hover { background: var(--mdn-ghost-hover); }
+.mdn-motion-item[aria-pressed="true"] { background: var(--mdn-ghost-active); }
+.mdn-motion-item:focus-visible { outline: 2px solid var(--mdn-ring); outline-offset: -2px; }
+.mdn-motion-dot { flex: none; width: 6px; height: 6px; border-radius: var(--mdn-radius-full); background: var(--mdn-accent); visibility: hidden; }
+.mdn-motion-dot[data-on] { visibility: visible; }
+.mdn-motion-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mdn-motion-tag { flex: none; padding: 0 6px; border-radius: var(--mdn-radius-full); background: var(--mdn-ghost-active); color: var(--mdn-text-secondary); font-size: 11px; line-height: 16px; }
+.mdn-motion-meta { flex: none; color: var(--mdn-text-secondary); font-size: 11px; font-variant-numeric: tabular-nums; }
+.mdn-motion-thumb { overflow: visible; }
+.mdn-motion-thumb polyline { fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.mdn-motion-curve { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 4px; padding: 4px 8px 8px; border-radius: var(--mdn-radius-md); background: var(--mdn-field-fill); }
+.mdn-motion-curve-svg { display: block; width: 100%; height: auto; touch-action: none; overflow: visible; }
+.mdn-motion-curve-axis { stroke: var(--mdn-border-strong); stroke-width: 1; }
+.mdn-motion-curve-line { fill: none; stroke: var(--mdn-curve-point-1); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.mdn-motion-curve-arm { stroke: var(--mdn-text-tertiary); stroke-width: 1; }
+.mdn-motion-curve-handle { stroke: var(--mdn-surface); stroke-width: 2; cursor: grab; transition: r var(--mdn-duration) var(--mdn-ease); }
+.mdn-motion-curve-handle[data-point="1"] { fill: var(--mdn-curve-point-1); }
+.mdn-motion-curve-handle[data-point="2"] { fill: var(--mdn-curve-point-2); }
+.mdn-motion-curve-progress { fill: var(--mdn-text); }
+.mdn-motion-curve-label { fill: var(--mdn-text-tertiary); font-size: 10px; }
+.mdn-motion-curve-pair { display: grid; grid-template-columns: 8px minmax(0, 1fr) minmax(0, 1fr); align-items: end; gap: 8px; padding: 4px; border-radius: var(--mdn-radius-sm); transition: background-color var(--mdn-duration) var(--mdn-ease); }
+.mdn-motion-curve-pair[data-point="spring"] { grid-template-columns: minmax(0, 1fr); }
+.mdn-motion-curve-pair[data-highlight] { background: var(--mdn-accent-soft); }
+.mdn-motion-curve-swatch { width: 8px; height: 8px; margin-bottom: 10px; border-radius: var(--mdn-radius-full); }
+.mdn-motion-curve-pair[data-point="1"] .mdn-motion-curve-swatch { background: var(--mdn-curve-point-1); }
+.mdn-motion-curve-pair[data-point="2"] .mdn-motion-curve-swatch { background: var(--mdn-curve-point-2); }
+/* 曲线卡片里的数值框衬在卡片底色上，用页面色 */
+.mdn-motion-curve [data-property-row] > :last-child { --mdn-field-fill: var(--mdn-surface); }
+/* 移除效果的 ×：悬停或键盘聚焦到这一行时出现 */
+.mdn-motion [data-property-row] .mdn-motion-remove { opacity: 0; }
+.mdn-motion [data-property-row]:hover .mdn-motion-remove,
+.mdn-motion [data-property-row]:focus-within .mdn-motion-remove { opacity: 1; }
+.mdn-motion-error { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; color: var(--mdn-danger); font-size: 12px; }
+.mdn-motion-error > span { flex: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .mdn-motion-curve-handle, .mdn-motion-curve-pair { transition: none; }
+}
+
 /* MineDesign：画布底部居中的工具栏（tool modules）；外观见下方三种浮动条的共用规则 */
 .mdn-tool-dock {
   position: absolute;

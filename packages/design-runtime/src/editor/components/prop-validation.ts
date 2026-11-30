@@ -283,6 +283,8 @@ export const emptyDcPropsState = {
     onDcBooted: (): void => {},
   },
   propsMeta: {},
+  motion: null,
+  saveMotionEdit: async (): Promise<"failed"> => "failed",
   values: {},
   setProp: (): void => {},
   reset: (): void => {},

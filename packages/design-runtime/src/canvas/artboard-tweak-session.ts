@@ -1,3 +1,4 @@
+import { readMotion } from "@minedesign/contracts/motion";
 import type { Dynamic } from "../runtime-types";
 import { equalPropValues, getPropCurrentValue, overridePropDefault } from "../editor/components/prop-validation";
 import { useDcProps } from "../editor/components/use-dc-props";
@@ -30,9 +31,11 @@ export function useArtboardTweakSession({
     onWritten: (path: string, contents: string) =>
       readEditingSession().noteOwnWrite?.(artboardComponentName(path), contents),
   });
+  // 只声明了动效（$motion）的画板同样有 Tweaks 入口
+  const hasTweaks = tweaks.hasProps || readMotion(tweaks.motion).length > 0;
   (0, reactCanvasShape.useEffect)(() => {
-    onRow?.(file, tweaks.hasProps);
-  }, [file, tweaks.hasProps, onRow]);
+    onRow?.(file, hasTweaks);
+  }, [file, hasTweaks, onRow]);
 
   const saveDefaults = (0, reactCanvasShape.useCallback)(async () => {
     await tweaks.saveAsDefaults();
@@ -44,6 +47,16 @@ export function useArtboardTweakSession({
     onDirty?.(file, canEditPreview && tweaks.dirty ? saveDefaults : null);
   }, [file, canEditPreview, tweaks.dirty, tweaks.values, saveDefaults, onDirty]);
   (0, reactCanvasShape.useEffect)(() => () => onDirty?.(file, null), [file, onDirty]);
+
+  const saveMotionEdit = (0, reactCanvasShape.useCallback)(async (motionId: string, edit: unknown) => {
+    const result = await tweaks.saveMotionEdit(motionId, edit);
+    if (result === "saved") {
+      try {
+        await readEditingSession().adoptExternal?.(file);
+      } catch {}
+    }
+    return result;
+  }, [file, tweaks.saveMotionEdit]);
 
   const tweakPropertiesRef = (0, reactCanvasShape.useRef)(tweaks);
   tweakPropertiesRef.current = tweaks;
@@ -81,7 +94,7 @@ export function useArtboardTweakSession({
   return {
     tweakProperties: tweaks,
     tweakPropertiesRef,
-    tweaksBridge: { ...tweaks, setProp: setProperty, reset: resetProperties, autoSavesDefaults: hasLoadState },
+    tweaksBridge: { ...tweaks, saveMotionEdit, setProp: setProperty, reset: resetProperties, autoSavesDefaults: hasLoadState },
     setTweaks,
   };
 }

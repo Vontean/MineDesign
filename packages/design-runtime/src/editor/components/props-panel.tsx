@@ -44,13 +44,13 @@ function groupComponentProps(propEntries?: Dynamic): Dynamic {
       ]
     : items;
 }
-function ComponentPropsPanel({ dcProps: dcProps }: Dynamic): Dynamic {
+function ComponentPropsPanel({ dcProps: dcProps, children: extra }: Dynamic): Dynamic {
   useUiLocale();
   let editableEntries: Dynamic = Object.entries(dcProps.propsMeta).filter(
     ([, meta]: Dynamic): Dynamic =>
       isEditablePropMetadata(meta),
   );
-  if (editableEntries.length === 0)
+  if (editableEntries.length === 0 && !extra)
     return (
       <div className={"px-lg py-4 text-center text-caption text-muted"}>
         {uiMessage("inspector.propsPanel.thisComponentHasNoTweakableProps")}
@@ -104,6 +104,7 @@ function ComponentPropsPanel({ dcProps: dcProps }: Dynamic): Dynamic {
               return <_Component key={_key} {..._props} />;
             })(),
         )}
+        {extra}
         <FloatingScrollbar />
       </div>
       {dcProps.dirty && !dcProps.autoSavesDefaults && (<div

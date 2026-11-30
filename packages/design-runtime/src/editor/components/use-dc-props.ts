@@ -7,6 +7,7 @@ import { emptyDcPropsState, equalPropValues, isEditablePropMetadata, normalizePr
 import { applyComponentPropDefaults } from "./props";
 import { getDcPropsJson, setDcPropsJson } from "../html/dc-props";
 import { markLocalFileChange } from "../model/file-echoes";
+import { applyMotionEdit, type MotionEdit } from "@minedesign/contracts/motion";
 import { projectFilesystem } from "../../platform/file-content";
 import { createPreviewHandle } from "../../preview/evaluation";
 
@@ -30,6 +31,9 @@ function useDcProps(hookOptions?: Dynamic): Dynamic {
     reactComponentsPropCache.useState)({}),
     [isSaving, setIsSaving]: Dynamic = (0,
     reactComponentsPropCache.useState)(false),
+    // data-props 的 `$motion` 原样：画板启动与文件更新时随 __dc_booted 送来
+    [motionDeclaration, setMotionDeclaration]: Dynamic = (0,
+    reactComponentsPropCache.useState)(null),
     enabledRef: Dynamic = (0, reactComponentsPropCache.useRef)(enabled);
   enabledRef.current = enabled;
   let bootCountRef: Dynamic = (0, reactComponentsPropCache.useRef)(
@@ -47,6 +51,7 @@ function useDcProps(hookOptions?: Dynamic): Dynamic {
         ? parsePropsMetadata(bootInfo.propsMeta)
         : {};
       setPropsMeta(propsMetaRef.current);
+      setMotionDeclaration(normalizedRootName ? (bootInfo.motion ?? null) : null);
       setBootCount((count?: Dynamic): Dynamic => count + 1);
     },
     [],
@@ -55,6 +60,7 @@ function useDcProps(hookOptions?: Dynamic): Dynamic {
     if (!enabled || readyGen === 0) {
       propsMetaRef.current = {};
       setPropsMeta({});
+      setMotionDeclaration(null);
       setRootName(null);
       return;
     }
@@ -68,7 +74,7 @@ function useDcProps(hookOptions?: Dynamic): Dynamic {
           bootCountRef.current !== bootCountAtStart ||
           previewHandle
             .executeJavaScript(
-              "(function(){try{if(!window.__dcRootName)return null;var n=window.__dcRootName();var r=window.__dcRegistry&&window.__dcRegistry[n];if(!r)return null;return JSON.stringify({n:n,p:r.propsMeta||null})}catch(e){return null}})()",
+              "(function(){try{if(!window.__dcRootName)return null;var n=window.__dcRootName();var r=window.__dcRegistry&&window.__dcRegistry[n];if(!r)return null;return JSON.stringify({n:n,p:r.propsMeta||null,m:r.motion||null})}catch(e){return null}})()",
             )
             .then((registryJson?: Dynamic): Dynamic => {
               if (isCancelled || bootCountRef.current !== bootCountAtStart) return;
@@ -80,6 +86,7 @@ function useDcProps(hookOptions?: Dynamic): Dynamic {
               handleDcBooted({
                 rootName: registry.n,
                 propsMeta: registry.p,
+                motion: registry.m,
               });
             })
             .catch((): Dynamic => {
@@ -98,6 +105,7 @@ function useDcProps(hookOptions?: Dynamic): Dynamic {
     setDraftValues({});
     propsMetaRef.current = {};
     setPropsMeta({});
+    setMotionDeclaration(null);
     setRootName(null);
     setBootCount(0);
   }, [filePath]);
@@ -309,6 +317,47 @@ function useDcProps(hookOptions?: Dynamic): Dynamic {
         setIsSaving(false);
       }
     }, []),
+    // 把一段动效的 edited（null = 恢复默认）写回作品文件；返回 saved / missing（文件里已没有这段动效）/ failed
+    saveMotionEdit: Dynamic = (0, reactComponentsPropCache.useCallback)(
+      async (motionId: string, edit: MotionEdit | null): Promise<"saved" | "missing" | "failed"> => {
+        let { projectPath: currentProject, filePath: currentFile }: Dynamic =
+          locationRef.current;
+        if (!currentProject || !currentFile) return "failed";
+        let undoWriteEcho: Dynamic;
+        try {
+          let fullPath: Dynamic = `${currentProject}/${currentFile}`,
+            fileRead: Dynamic = projectFilesystem.readFileWithVersion
+              ? await projectFilesystem.readFileWithVersion(fullPath)
+              : { content: await projectFilesystem.readFile(fullPath), version: undefined },
+            content: Dynamic = fileRead.content,
+            propsJson: Dynamic = getDcPropsJson(content),
+            parsedProps: Dynamic = propsJson == null ? null : JSON.parse(propsJson);
+          if (parsedProps == null || typeof parsedProps != "object" || Array.isArray(parsedProps)) return "failed";
+          // 文件里已没有这段动效（Agent 改过）时不写
+          let nextMotion: Dynamic = applyMotionEdit(parsedProps.$motion, motionId, edit);
+          if (!nextMotion) return "missing";
+          let newContent: Dynamic = setDcPropsJson(
+            content,
+            JSON.stringify({ ...parsedProps, $motion: nextMotion }),
+          );
+          if (newContent == null) return "failed";
+          fileRead.version !== undefined &&
+            !fileRead.isBase64 &&
+            onAdoptedRef.current?.(currentFile, fileRead.version, content);
+          undoWriteEcho = onWrittenRef.current?.(currentFile, newContent);
+          await projectFilesystem.writeFile(fullPath, newContent);
+          undoWriteEcho = undefined;
+          markLocalFileChange(currentProject, currentFile);
+          locationRef.current.filePath === currentFile && setMotionDeclaration(nextMotion);
+          return "saved";
+        } catch (error: Dynamic) {
+          undoWriteEcho?.();
+          console.error("[dc-props] saving motion failed:", error);
+          return "failed";
+        }
+      },
+      [],
+    ),
     adoptSavedDefaults: Dynamic = (0, reactComponentsPropCache.useCallback)(
       (savedValues?: Dynamic): Dynamic => {
         let propsMetaSnapshot: Dynamic = propsMetaRef.current,
@@ -345,6 +394,8 @@ function useDcProps(hookOptions?: Dynamic): Dynamic {
           onDcBooted: handleDcBooted,
         },
         propsMeta: propsMeta,
+        motion: motionDeclaration,
+        saveMotionEdit: saveMotionEdit,
         values: draftValues,
         setProp: setProp,
         reset: resetProps,

@@ -36,7 +36,7 @@ interface ArtboardPreviewOptions {
   clearPendingAdoptions(): void;
   syncBeforeCompile(file: string): Promise<unknown> | undefined;
   readEditingSession(): Dynamic;
-  updateBootProperties(metadata: { rootName: string; propsMeta: unknown }): void;
+  updateBootProperties(metadata: { rootName: string; propsMeta: unknown; motion: unknown }): void;
   pushDirtyModel(): void;
   onModelReparsed?(file: string, model: null, diagnostics: null): void;
 }
