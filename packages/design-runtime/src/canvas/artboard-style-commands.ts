@@ -33,6 +33,18 @@ function wasApplied(status: unknown) {
   return status === "applied" || status === "applied-dirty";
 }
 
+const spacingPixelProperty = /^(gap|row-gap|column-gap|(padding|margin)-(top|right|bottom|left))$/;
+const spacingResets: Record<string, string[]> = { "justify-content": ["flex-start", "start"], "align-content": ["start"] };
+
+function isSpacingEdit([property, value]: StyleEdit) {
+  if (value == null) return false;
+  if (spacingPixelProperty.test(property)) {
+    const negativeAllowed = property.startsWith("margin-");
+    return (negativeAllowed ? /^-?\d{1,5}(\.\d{1,2})?px$/ : /^\d{1,5}(\.\d{1,2})?px$/).test(value);
+  }
+  return spacingResets[property]?.includes(value) ?? false;
+}
+
 function setElementStyles(model: Dynamic, tid: number, edits: StyleEdits) {
   let changed = false;
   for (const [property, value] of edits) {
@@ -92,6 +104,31 @@ export function useArtboardStyleCommands({
             return true;
           },
           { structural: false, pushUndo: options?.undo ?? true },
+        );
+        return wasApplied(status);
+      });
+    },
+    [artboardComponentId, previewFile, enqueue],
+  );
+
+  /** 测距标注就地改间距：只接受间距属性的像素值与排列方式重置，可修改选区以外的父容器。 */
+  const setSpacingStyles = (0, reactCanvasShape.useCallback)(
+    (edits: Iterable<[number, StyleEdits]>) => {
+      const accepted = [...edits].filter(([tid, changes]) =>
+        Number.isSafeInteger(tid) && changes.length > 0 && changes.every(isSpacingEdit));
+      if (accepted.length === 0) return Promise.resolve(false);
+      return enqueue(async () => {
+        const status = await componentSessionRef.current.mutate(
+          artboardComponentId,
+          (model: Dynamic, state: Dynamic) => {
+            if (state.path !== previewFile) return false;
+            let updated = false;
+            for (const [tid, changes] of accepted) {
+              if (state.model.element(tid) && setElementStyles(model, tid, changes)) updated = true;
+            }
+            return updated;
+          },
+          { structural: false, pushUndo: true },
         );
         return wasApplied(status);
       });
@@ -187,7 +224,7 @@ export function useArtboardStyleCommands({
   }
 
   return {
-    pageFill, setPageFill, setStylePropsPerTid, beginStyleGesture, endStyleGesture,
+    pageFill, setPageFill, setStylePropsPerTid, setSpacingStyles, beginStyleGesture, endStyleGesture,
     applyStyleEdit, setStyleProperty, replayStyleEdit,
   };
 }

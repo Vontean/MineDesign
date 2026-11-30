@@ -10,8 +10,16 @@ import { load_react } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
 
 var reactCanvasMeasurements: Dynamic;
-/** 测距叠层：在画板坐标里画线段与数值标注，线宽和字号按画布缩放反向补偿。 */
-function MeasurementOverlay({ m: m, scale: scale }: { m: ChromeMeasure; scale: number }): Dynamic {
+/**
+ * 测距叠层：在画板坐标里画线段与数值标注，线宽和字号按画布缩放反向补偿。
+ * labelProps 让可编辑的标注接收鼠标事件；hiddenLabel 是正在编辑、由编辑层接管的标注。
+ */
+function MeasurementOverlay({ m: m, scale: scale, labelProps: labelExtra, hiddenLabel }: {
+  m: ChromeMeasure;
+  scale: number;
+  labelProps?: (index: number) => (Record<string, unknown> & { style?: Record<string, unknown> }) | null;
+  hiddenLabel?: number;
+}): Dynamic {
   useUiLocale();
   return (
     <jsxCanvasNote.Fragment>
@@ -53,7 +61,8 @@ function MeasurementOverlay({ m: m, scale: scale }: { m: ChromeMeasure; scale: n
       </svg>
       {m.labels.map(
         (label?: Dynamic, labelIndex?: Dynamic): Dynamic =>
-          (() => {
+          labelIndex === hiddenLabel ? null : (() => {
+            const extra = labelExtra?.(labelIndex) ?? null;
             const LabelElement = "div";
             const labelProps = {
               "data-testid": "measure-label",
@@ -76,11 +85,12 @@ function MeasurementOverlay({ m: m, scale: scale }: { m: ChromeMeasure; scale: n
                 borderRadius: 4 / scale,
                 whiteSpace: "nowrap",
                 pointerEvents: "none",
+                ...extra?.style,
               },
               children: label.text,
             } as const;
             const labelKey = "mt" + String(labelIndex);
-            return <LabelElement key={labelKey} {...labelProps} />;
+            return <LabelElement key={labelKey} {...extra} {...labelProps} />;
           })(),
       )}
     </jsxCanvasNote.Fragment>

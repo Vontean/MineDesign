@@ -29,6 +29,7 @@ import { useArtboardCrop } from "./artboard-crop";
 import { useArtboardFrameMessages } from "./frame-messages";
 import { usePreviewHotUpdates } from "./preview-hot-updates";
 import { SelectionChromeOverlay } from "./selection-chrome";
+import { SpacingMeasureLayer } from "./spacing-edit";
 import { reactCanvasShape, reactDomCanvasShape } from "./shape";
 import { useViewportMinScale, useViewportScale, ViewportScaleThreshold } from "./viewport-store";
 import { updateDropGhostDemand } from "./working-state";
@@ -59,6 +60,7 @@ function ArtboardSelectionChrome({
   onPenGesture: onPenGesture,
   vectorEdit: vectorEdit,
   board: board,
+  onSpacingCommit: onSpacingCommit,
 }: Dynamic): Dynamic {
   useUiLocale();
   let [selectionChrome, setSelectionChrome]: Dynamic = (0, reactCanvasShape.useState)(null);
@@ -67,7 +69,9 @@ function ArtboardSelectionChrome({
     canShowInteractiveChrome: Dynamic = useViewportMinScale(
       selectionChromeMinimumScale,
     ),
-    shouldCancelCrop: Dynamic = crop !== null && !(interactive && canShowInteractiveChrome);
+    shouldCancelCrop: Dynamic = crop !== null && !(interactive && canShowInteractiveChrome),
+    // 可编辑时测距由间距编辑层绘制，鼠标停在标注上时保留标注
+    spacingEditable: boolean = Boolean(interactive && canShowInteractiveChrome && onSpacingCommit);
   (0, reactCanvasShape.useEffect)((): Dynamic => {
     shouldCancelCrop && crop?.onDone(true);
   }, [shouldCancelCrop, crop]);
@@ -87,7 +91,7 @@ function ArtboardSelectionChrome({
     : (0, reactDomCanvasShape.createPortal)(
         <jsx_ip.Fragment>
           <SelectionChromeOverlay
-            chrome={selectionChrome}
+            chrome={spacingEditable ? { ...selectionChrome, measure: null } : selectionChrome}
             scale={scale}
             interactive={interactive && canShowInteractiveChrome}
             onGripDown={onGripDown}
@@ -95,6 +99,9 @@ function ArtboardSelectionChrome({
             crop={interactive && canShowInteractiveChrome ? crop : null}
             board={board}
           />
+          {spacingEditable && reactCanvasShape.createElement(SpacingMeasureLayer, {
+            measure: selectionChrome.measure, scale, onCommit: onSpacingCommit,
+          })}
           {selectionChrome.pen && vectorEdit && interactive && canShowInteractiveChrome && (<div
               className={"pointer-events-none absolute left-0 top-0"}
               style={{
@@ -407,7 +414,7 @@ export function installCanvasArtboardFrame(): () => void {
       const { removeSelection, duplicateSelection, walkSelectionTids, nudgeSelection, flipRead, flipSelection } =
         useArtboardSelectionCommands({ artboardComponentId, previewFile, iframeRef, componentSessionRef });
       const {
-        pageFill, setPageFill, setStylePropsPerTid, beginStyleGesture, endStyleGesture,
+        pageFill, setPageFill, setStylePropsPerTid, setSpacingStyles, beginStyleGesture, endStyleGesture,
         applyStyleEdit, setStyleProperty, replayStyleEdit,
       } = useArtboardStyleCommands({
         artboardComponentId, previewFile, componentSessionRef, resolveComponentState,
@@ -981,6 +988,7 @@ export function installCanvasArtboardFrame(): () => void {
             onPenCommit={handlePenCommit}
             onPenGesture={handleGripGesture}
             vectorEdit={vectorEdit}
+            onSpacingCommit={readOnly ? undefined : setSpacingStyles}
             board={artboardContentSizeDescriptor(
               box,
               boxRowH,

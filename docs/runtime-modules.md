@@ -97,6 +97,7 @@
 
 | 模块 | interface | 说明 |
 | --- | --- | --- |
+| 测距来源解析（`geometry/spacing-source.ts`） | `SpacingNode`、`SpacingPart`、`SpacingSource`、`resolveBetween`、`resolveInside`、`spacingEdits` | 新写的纯函数模块：把一段测距拆成间隔、外边距、内边距、边框与 Auto，按测距线上的顺序排列；各项相加对不上实测距离、隔着其他元素、绝对定位、外边距合并或超过三段时给出原因。画板内的采集与画布的写回共用这份契约 |
 | 画板选择框数据（`canvas/frame-payloads.ts`） | `SelectionChrome`、`ChromeRing`、`ChromeMeasure`、`ChromeGuide`、`ChromePen`、`parseSelectionChromePayload` | 画布扩展 seam。画板内的选择脚本计算元素位置，以画板像素坐标发给画布；选择框、测距、参考线、钢笔路径的叠层只依赖这些类型。新增叠层功能（例如评论卡片）沿用同一通道：选择脚本提供位置，叠层在画板坐标里渲染 |
 | 评论的几何与锚点（`comments/area-geometry.ts`、`object-geometry.ts`、`anchor-codec.tsx`、`labels.ts`） | `CommentRect`、`CommentArea`、`DesignCommentAnchor` 及各锚点类型、`CommentLabelAnchor` | 区域与对象的归一化坐标、锚点字符串的编码与解析、给人看的位置描述。评论的界面控制（`canvas-controller.tsx`）保留宿主绑定、悬停与框选、键盘焦点等共享状态；锚点解析、落点计算、元素矩形测量与模式快捷键见下方模块表 |
 | 画布评论卡片的排布（`comments/card-layout.ts`） | `CardTarget`、`CardSize`、`CardBounds`、`CardLayoutOptions`、`CardPlacement`、`layoutCommentCards` | 新写的纯函数模块，不是改写：给定目标点屏幕坐标、卡片尺寸与可用区域，算出卡片位置与引线端点，保证互不重叠、不盖住目标点、结果确定。卡片组件 `comment-cards.tsx` 只渲染它的结果 |
@@ -234,6 +235,7 @@ Ticket #38（2026-11-23）把入口里的完整职责继续收进领域模块，
 | 画板容器 | `canvas/artboard-history.ts`、`artboard-model-serialization.ts` | 将画布撤销与重做转发给画板编辑会话，写回组件属性、脚本或模板。序列化提交检查编辑来源是否过期，并区分结构变更与同结构变更。 |
 | 画板容器 | `canvas/artboard-tweak-session.ts`、`artboard-content-readers.ts` | 同步组件属性、默认值和撤销信息，查询选区描述、字体、颜色与画板内容。 |
 | 画板容器 | `canvas/artboard-style-commands.ts` | 排队写入样式，按手势合并撤销，维护字体引用、箭头外观以及裁切的延迟写回。 |
+| 画板容器 | `canvas/spacing-edit.ts` | 可编辑的测距叠层：鼠标停在标注上时钉住标注，双击后单一来源原地输入、叠加来源按来源拆段编辑，无法编辑时显示原因。写回经 `artboard-style-commands.ts` 的 `setSpacingStyles`，只接受间距属性的像素值与排列方式重置，一次修改一步撤销。 |
 | 画板容器 | `canvas/artboard-selection-commands.ts`、`artboard-selection-clipboard.ts` | 执行选区导航、删除、复制副本、微移、重排与翻转。跨画板复制时按原组件属性与实时预览值生成可移植的 HTML。 |
 | 画板容器 | `canvas/artboard-picker-selection.ts` | 管理点选和框选的预览查询、模板与标签核对，并向 iframe 同步选区和文字操作。 |
 | 画板容器 | `canvas/artboard-insertion.ts`、`artboard-media-commands.ts` | 解析 HTML 与测量后的插入落点，处理图片和视频替换及旧裁切样式清理。 |
@@ -264,7 +266,8 @@ Ticket #38（2026-11-23）把入口里的完整职责继续收进领域模块，
 | 画板 iframe | `scripts/editor-picker/selection-queries.ts`、`selection-candidates.ts` | 为点选、框选和协作选区读取可选元素与边界。框选与画板内交互共用候选规则。 |
 | 画板 iframe | `scripts/editor-picker/marquee-selection.ts` | 管理框选启动、命中、候选刷新、提交和取消，画板编辑入口接收选区更新。 |
 | 画板 iframe | `scripts/editor-picker/selection-transform-chrome.ts` | 计算单元素与编组选区的变形控制框、旋转限制和可裁剪状态。 |
-| 画板 iframe | `scripts/editor-picker/selection-chrome.ts` | 绘制用的选区边界、距离线、悬停和加载状态在这里汇总。只在上报数据变化时通知宿主。 |
+| 画板 iframe | `scripts/editor-picker/selection-chrome.ts` | 绘制用的选区边界、距离线、悬停和加载状态在这里汇总。只在上报数据变化时通知宿主。测距标注附带距离来源；指针在可编辑测距线附近或标注上时保持当前悬停，测距不会因途经的元素跳走。 |
+| 画板 iframe | `scripts/editor-picker/spacing-dom.ts` | 为测距标注采集选中元素、参照元素和中间容器的盒子与计算样式（含作者写的 auto 外边距），交给 `geometry/spacing-source.ts` 解析来源。 |
 | 画板 iframe | `scripts/editor-picker/style-preview.ts`、`editor-backdrop.ts` | 管理临时样式、重绘后的手势预览与作品背景。临时样式随编辑或取消恢复，作品背景随样式表更新。 |
 | 画板 iframe | `scripts/editor-picker/element-transform.ts` | 管理单元素和编组的缩放、旋转、样式预览与提交。变形取消时撤销临时样式，选区的旋转历史由同一模块维护。 |
 | 画板 iframe | `scripts/editor-picker/authored-layout.ts` | 读取作品的尺寸和定位规则，让缩放及拖拽保留原有布局约束。 |

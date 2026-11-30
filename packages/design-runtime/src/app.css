@@ -13584,6 +13584,66 @@ html[data-theme-switching] *::after {
   stroke-width: 1;
   stroke-dasharray: 4 3;
 }
+/* MineDesign：测距标注的编辑态与提示。编辑时标注变成与选中元素编辑条同一套外观的小胶囊（浮层底、float 投影、全圆角、
+   单按钮浮层高度），里面是名称、输入框与单位；输入框用选中灰底表示可输入。外层按画布缩放反向缩放，尺寸始终是屏幕像素 */
+.mdn-spacing-editor {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  height: var(--mdn-floatbtn-h);
+  padding-inline: 12px 4px;
+  border-radius: var(--mdn-radius-full);
+  background-color: var(--mdn-elevated);
+  box-shadow: var(--mdn-shadow-float);
+  color: var(--mdn-text);
+  font-family: var(--mdn-font);
+  font-size: var(--mdn-text-sm);
+  font-weight: var(--mdn-weight);
+  line-height: 18px;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+.mdn-spacing-editor-name {
+  color: var(--mdn-text-secondary);
+}
+.mdn-spacing-editor-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 24px;
+  padding-inline: 10px;
+  border-radius: var(--mdn-radius-full);
+  background-color: var(--mdn-ghost-active);
+}
+.mdn-spacing-editor-field input {
+  min-width: 2ch;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.mdn-spacing-editor-unit {
+  color: var(--mdn-text-tertiary);
+}
+.mdn-spacing-hint {
+  width: max-content;
+  max-width: 240px;
+  padding: var(--mdn-tooltip-pad-block) var(--mdn-tooltip-pad-inline);
+  border: 1px solid var(--mdn-tooltip-border);
+  border-radius: var(--mdn-radius-2xl);
+  background: var(--mdn-tooltip-bg);
+  box-shadow: var(--mdn-tooltip-shadow);
+  color: var(--mdn-tooltip-fg);
+  font-family: var(--mdn-font);
+  font-size: var(--mdn-text-sm);
+  line-height: var(--mdn-tooltip-line);
+  pointer-events: none;
+}
 .mdn-comment-card {
   position: absolute;
   box-sizing: border-box;
