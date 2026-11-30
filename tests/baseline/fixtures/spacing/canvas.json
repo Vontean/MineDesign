@@ -1,0 +1,14 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "Spacing.dc.html": { "h": 560, "title": "间距", "w": 720, "x": 0, "y": 0 }
+  },
+  "createdOnFiles": { "at": "2026-11-29T00:00:00Z", "v": 1 },
+  "designSystems": [],
+  "launch": { "view": "canvas" },
+  "notes": {},
+  "order": ["Spacing.dc.html"],
+  "pages": [{ "id": "page-1", "name": "Page 1" }],
+  "title": "Spacing Studio"
+}
