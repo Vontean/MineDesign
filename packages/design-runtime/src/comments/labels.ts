@@ -25,9 +25,11 @@ export interface CommentCoveredBoard {
   els?: CommentElementInfo[];
 }
 
-/** 评论所在的对象（备注或设计稿里的标注）。 */
+/** 评论所在的对象（备注或设计稿里的标注）。id 与 spec 来自便签：带 spec 的是设计说明。 */
 export interface CommentLabelObject {
+  id?: string;
   kind?: string;
+  spec?: unknown;
   text?: string | null;
   rotate?: unknown;
   flipX?: unknown;
@@ -45,7 +47,7 @@ export interface CanvasLabelAnchor {
 }
 export interface NoteLabelAnchor {
   kind: 'note';
-  note: { kind?: string; text?: string | null };
+  note: { id?: string; kind?: string; spec?: unknown; text?: string | null };
 }
 export interface ArtboardLabelAnchor {
   kind: 'artboard';
@@ -102,6 +104,18 @@ export const commentAnnotationKindLabels: Record<string, string> = {
 export const commentAnnotationKindLabel = (kind: string | undefined): string =>
   kind === undefined ? 'Note' : commentAnnotationKindLabels[kind];
 
+/** 评论对象的类型名：设计说明单独称呼，其余同标注类型。 */
+export const commentObjectKindLabel = (object: CommentLabelObject): string =>
+  object.kind === undefined && object.spec !== undefined
+    ? uiMessage('feedback.labels.designNote')
+    : commentAnnotationKindLabel(object.kind);
+
+/** 设计说明在 canvas.json 里的位置，让 Agent 能直接找到这条便签。 */
+const commentDesignNoteLocation = (object: CommentLabelObject): string =>
+  object.kind === undefined && object.spec !== undefined && object.id
+    ? ' (canvas.json notes["' + replaceUnpairedSurrogates(object.id) + '"])'
+    : '';
+
 export const formatCommentPercent = (fraction: number): string => String(Math.round(fraction * 100)) + '%';
 
 /** "#编号 类别 "文字""；textLimit 为空时不带文字。 */
@@ -137,10 +151,11 @@ export const commentObjectTransformSuffix = (object: CommentLabelObject): string
 };
 
 export const commentObjectDetail = (object: CommentLabelObject, textLimit?: number | null): string =>
-  commentAnnotationKindLabel(object.kind).toLowerCase() +
+  commentObjectKindLabel(object).toLowerCase() +
   (textLimit == null || object.text == null
     ? ''
-    : quoteCommentLabelText(shortenCommentLabelText(object.text.trim().split('\n')[0], textLimit)));
+    : quoteCommentLabelText(shortenCommentLabelText(object.text.trim().split('\n')[0], textLimit))) +
+  commentDesignNoteLocation(object);
 
 /** 把孤立的代理项替换成 U+FFFD，避免编码出非法 UTF-8。 */
 export function replaceUnpairedSurrogates(text: string): string {
@@ -209,7 +224,7 @@ export function commentAnchorShortLabel(anchor: CommentLabelAnchor): string {
       : 'Canvas';
   }
   if (anchor.kind === 'note')
-    return commentObjectShortLabel(commentAnnotationKindLabel(anchor.note.kind), (anchor.note.text ?? '').trim().split('\n')[0]);
+    return commentObjectShortLabel(commentObjectKindLabel(anchor.note), (anchor.note.text ?? '').trim().split('\n')[0]);
   const title = commentArtboardTitle(anchor.board);
   return anchor.kind === 'artboard'
     ? truncateCommentLabelBytes(title, 128)
@@ -278,7 +293,7 @@ export function commentObjectAreaShortLabel(object: CommentLabelObject, area: Co
   const suffix = location ? ' (' + location + ')' : '';
   return (
     commentObjectShortLabel(
-      commentAnnotationKindLabel(object.kind),
+      commentObjectKindLabel(object),
       (object.text ?? '').trim().split('\n')[0],
       commentLabelByteLength(suffix),
     ) + suffix

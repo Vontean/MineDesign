@@ -223,6 +223,8 @@ export const zh = {
   "canvas.designCanvas.showDesignNotes": "展开设计说明",
   "canvas.designCanvas.hideDesignNotes": "收起设计说明",
   "canvas.designCanvas.designNotesPanel": "当前画板的设计说明",
+  "canvas.designCanvas.designNoteText": "设计说明文字",
+  "canvas.designCanvas.designNoteChangedWhileEditing": "你编辑这条说明时，其他人也改了它。选择要保留的版本。",
   "canvas.designCanvas.zoom0FitStep": "缩放：⌘0 适应画布，⌘+ / ⌘− 分级缩放",
   "canvas.designCanvas.zoomCtrl0FitCtrl": "缩放：Ctrl+0 适应画布，Ctrl 和 + / − 分级缩放",
   "canvas.designCanvas.openProperties": "打开属性",

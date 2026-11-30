@@ -2,6 +2,8 @@ import { uiMessage } from "@minedesign/contracts/ui-messages";
 import { reactChromeTheme as React } from "../../editor/chrome/theme";
 import { ToolbarPrimitivesComponent } from "../../editor/toolbar/primitives";
 import type { Dynamic } from "../../runtime-types";
+import { maxAnnotationTextChars } from "../../platform/file-content";
+import { Button } from "../../cds/button/button";
 
 /** 全屏顶栏的「说明 · 数量」开关；当前画板没有关联说明时不显示。 */
 export function DesignNotesToggle({ count, open, onToggle }: Dynamic) {
@@ -19,11 +21,121 @@ export function DesignNotesToggle({ count, open, onToggle }: Dynamic) {
   );
 }
 
+/** 停顿多久后自动保存正在输入的说明；失焦与离开面板时立即保存。 */
+const saveDelayMs = 500;
+
 /**
- * 全屏底部的设计说明：只读列出与当前画板关联的说明，翻页时随画板切换。
+ * 一条说明的文字：直接编辑，停顿后或失焦时写回 canvas.json 里同一条便签。
+ * 外部（画布或 Agent）改了这条说明：本地没有未保存的输入就换成新文字；有未保存的输入时不覆盖，
+ * 在输入框下方让用户三选一（采用对方 / 保留我的 / 保留我的为副本），与画板冲突的选择一致。
+ */
+function DesignNoteEditor({ note, editable, onEditText, onSaveCopy }: Dynamic) {
+  const [draft, setDraft] = React.useState(note.text as string);
+  const [theirs, setTheirs] = React.useState(null as string | null);
+  const sentRef = React.useRef(note.text as string);
+  const timerRef = React.useRef(null as ReturnType<typeof setTimeout> | null);
+  const draftRef = React.useRef(draft);
+  draftRef.current = draft;
+  const theirsRef = React.useRef(theirs);
+  theirsRef.current = theirs;
+
+  const cancelTimer = () => {
+    if (timerRef.current !== null) clearTimeout(timerRef.current);
+    timerRef.current = null;
+  };
+  // 有待选择的冲突时不自动保存，免得悄悄盖掉外部版本
+  const flush = () => {
+    cancelTimer();
+    if (theirsRef.current !== null || draftRef.current === sentRef.current) return;
+    sentRef.current = draftRef.current;
+    onEditText(note.id, draftRef.current);
+  };
+  const flushRef = React.useRef(flush);
+  flushRef.current = flush;
+
+  React.useEffect(() => {
+    if (note.text === sentRef.current) return;
+    if (note.text === draftRef.current) {
+      // 外部改成了和本地一样的文字，不算冲突
+      sentRef.current = note.text;
+      setTheirs(null);
+      return;
+    }
+    if (draftRef.current !== sentRef.current) {
+      cancelTimer();
+      setTheirs(note.text);
+      return;
+    }
+    sentRef.current = note.text;
+    setDraft(note.text);
+  }, [note.text]);
+  React.useEffect(() => () => flushRef.current(), []);
+
+  const useTheirs = () => {
+    sentRef.current = note.text;
+    setDraft(note.text);
+    setTheirs(null);
+  };
+  const keepMine = () => {
+    sentRef.current = note.text;
+    theirsRef.current = null;
+    setTheirs(null);
+    flushRef.current();
+  };
+  const keepMineAsCopy = () => {
+    onSaveCopy(note.id, draftRef.current);
+    useTheirs();
+  };
+
+  return (
+    <div className="mdn-design-notes-entry">
+      <textarea
+        className="mdn-design-notes-item"
+        data-testid={"mega-design-note-" + note.id}
+        aria-label={uiMessage("canvas.designCanvas.designNoteText")}
+        value={draft}
+        readOnly={!editable}
+        maxLength={maxAnnotationTextChars}
+        spellCheck={false}
+        onChange={(event: Dynamic) => {
+          setDraft(event.target.value);
+          cancelTimer();
+          if (theirsRef.current === null) timerRef.current = setTimeout(() => flushRef.current(), saveDelayMs);
+        }}
+        onBlur={() => flush()}
+        onKeyDown={(event: Dynamic) => {
+          // Esc 只结束输入，不退出全屏；方向键留给输入框移动光标，不翻页
+          if (event.key === "Escape") {
+            event.preventDefault();
+            event.currentTarget.blur();
+          }
+        }}
+      />
+      {theirs !== null && (
+        <div className="mdn-design-notes-conflict" role="alert" data-testid={"mega-design-note-conflict-" + note.id}>
+          <p>{uiMessage("canvas.designCanvas.designNoteChangedWhileEditing")}</p>
+          <div className="mdn-design-notes-conflict-actions">
+            <Button variant="ghost" size="xs" data-testid="mega-design-note-use-theirs" onClick={useTheirs}>
+              {uiMessage("canvas.designBootstrap.useTheirs")}
+            </Button>
+            <Button variant="ghost" size="xs" data-testid="mega-design-note-keep-copy" onClick={keepMineAsCopy}>
+              {uiMessage("canvas.designBootstrap.keepMineAsCopy")}
+            </Button>
+            <Button variant="primary" size="xs" data-testid="mega-design-note-keep-mine" onClick={keepMine}>
+              {uiMessage("canvas.designBootstrap.keepMine")}
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * 全屏底部的设计说明：列出与当前画板关联的说明，翻页时随画板切换，文字可直接编辑。
  * 面板占去的高度通过 onHeight 交给全屏镜头，画板在剩下的区域里居中，不被遮住。
  */
-export function DesignNotesPanel({ notes, onHeight }: Dynamic) {
+export function DesignNotesPanel({ notes, onHeight, editable, onEditText, onSaveCopy }: Dynamic) {
   const panelRef = React.useRef(null as HTMLElement | null);
   const shown = notes.length > 0;
   React.useLayoutEffect(() => {
@@ -52,9 +164,7 @@ export function DesignNotesPanel({ notes, onHeight }: Dynamic) {
     >
       <div className="mdn-design-notes-list">
         {notes.map((note: Dynamic) => (
-          <article key={note.id} className="mdn-design-notes-item" data-testid={"mega-design-note-" + note.id}>
-            {note.text}
-          </article>
+          <DesignNoteEditor key={note.id} note={note} editable={editable} onEditText={onEditText} onSaveCopy={onSaveCopy} />
         ))}
       </div>
     </section>

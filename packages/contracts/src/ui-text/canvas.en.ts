@@ -222,6 +222,8 @@ export const en = {
   "canvas.designCanvas.showDesignNotes": "Show design notes",
   "canvas.designCanvas.hideDesignNotes": "Hide design notes",
   "canvas.designCanvas.designNotesPanel": "Design notes for this artboard",
+  "canvas.designCanvas.designNoteText": "Design note text",
+  "canvas.designCanvas.designNoteChangedWhileEditing": "Someone else changed this note while you were editing it. Choose which version to keep.",
   "canvas.designCanvas.zoom0FitStep": "Zoom: ⌘0 fit, ⌘+ / ⌘− step",
   "canvas.designCanvas.zoomCtrl0FitCtrl": "Zoom: Ctrl+0 fit, Ctrl and + / − step",
   "canvas.designCanvas.openProperties": "Open Properties",

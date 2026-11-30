@@ -55,7 +55,7 @@ import { validateCanvasPlacedImage } from "../../assets/image-placement";
 import { videoFileTitle } from "../working-state";
 import { videoUploadFailureMessage } from "../../editor/media/video-upload";
 import { videoUploadRefusal } from "../../editor/media/video-upload";
-import { designPageId } from "../../platform/file-content";
+import { designPageId, normalizeAnnotationText } from "../../platform/file-content";
 import { isDesignNote, toggleDesignNoteBoard } from "../../platform/design-notes";
 import { sortArtboardsInReadingOrder } from "../navigation";
 
@@ -1071,6 +1071,20 @@ export function setAnnotationSpec(deps: { readonly recordHistory: Dynamic; reado
   deps.persistManifest({
     ...deps.manifest.current,
     annotations: annotations.map((item) => (item.id === annotationId ? { ...item, spec } : item)),
+  });
+}
+
+/** 在全屏底部的说明面板里改文字时运行：记一步撤销并写回 canvas.json 里同一条便签。 */
+export function setAnnotationText(deps: { readonly recordHistory: Dynamic; readonly manifest: Dynamic; readonly persistManifest: Dynamic }, annotationId: string, text: string): void {
+  const annotations: Dynamic[] = deps.manifest.current.annotations ?? [];
+  const annotation = annotations.find((item) => item.id === annotationId);
+  if (!annotation || isShapeAnnotation(annotation)) return;
+  const nextText = normalizeAnnotationText(text);
+  if (annotation.text === nextText) return;
+  deps.recordHistory.current({ kind: "ann-text", id: annotationId, from: annotation.text, to: nextText }, new Set());
+  deps.persistManifest({
+    ...deps.manifest.current,
+    annotations: annotations.map((item) => (item.id === annotationId ? { ...item, text: nextText } : item)),
   });
 }
 

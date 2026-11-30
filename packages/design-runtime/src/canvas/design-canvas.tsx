@@ -161,7 +161,7 @@ import { collectProjectDependencyFiles } from "../preview/dependency-graph";
 import { createPreviewHandle } from "../preview/evaluation";
 import { createLinkedFileScript, runtimeModuleBlobs, runtimeModuleUrls } from "../preview/module-cache";
 import { stripPreviewProjectRoot } from "../preview/project-root";
-import { deriveAnnotationSettings, flipAnnotationsWithHistory, replaceAnnotationMedia, replaceAnnotationPicture, setAnnotationBox, setAnnotationCss, setAnnotationSpec, setAnnotationTextStyle } from "./design-canvas/annotations";
+import { deriveAnnotationSettings, flipAnnotationsWithHistory, replaceAnnotationMedia, replaceAnnotationPicture, setAnnotationBox, setAnnotationCss, setAnnotationSpec, setAnnotationText, setAnnotationTextStyle } from "./design-canvas/annotations";
 import { addBlankArtboard, commitInteractionLayerChange, deleteBoardsAndNotes, duplicateArtboardFiles, duplicateBoardsAndNotes, duplicateSelectedBoards, nudgeBoardsWithHistory } from "./design-canvas/artboards";
 import { createExternalPasteController } from "./design-canvas/external-paste";
 import type { PastePoint } from "./design-canvas/external-paste-shared";
@@ -2412,6 +2412,13 @@ function DesignCanvas({
     persist: persistCanvasState,
   });
   const deviceChrome = presentationDevice.layout;
+  // 冲突时「保留我的版本为副本」：在原说明右下方放一条同样关联的新说明，写入本地的文字
+  const saveDesignNoteCopy = (annotationId: string, text: string) => {
+    const source = (documentStateRef.current.annotations ?? []).find((item: Dynamic) => item.id === annotationId);
+    if (!source) return;
+    const { id: _sourceId, ...rest } = source;
+    addAnnotationRef.current({ ...rest, text, x: source.x + 24, y: source.y + 24 }, { quiet: true });
+  };
   // 全屏底部的设计说明：跟随当前画板，展开状态在本次会话内保持
   const [designNotesOpen, setDesignNotesOpen] = React.useState(true);
   const [designNotesHeight, setDesignNotesHeight] = React.useState(0);
@@ -2574,6 +2581,10 @@ function DesignCanvas({
     ),
     updateAnnotationTextStyleAction: Dynamic = (0, React.useCallback)(
       (...args: Parameters<typeof setAnnotationTextStyle> extends [unknown, ...infer Rest] ? Rest : never): Dynamic => setAnnotationTextStyle({ get recordHistory() { return recordManifestHistoryRef; }, get setManifestState() { return setCanvasDocumentState; }, get previousManifest() { return previousDocumentStateRef; }, get manifest() { return documentStateRef; }, get persistManifest() { return persistCanvasState; } }, ...args),
+      [persistCanvasState],
+    ),
+    setAnnotationTextAction: Dynamic = (0, React.useCallback)(
+      (annotationId: string, text: string): Dynamic => setAnnotationText({ get recordHistory() { return recordManifestHistoryRef; }, get manifest() { return documentStateRef; }, get persistManifest() { return persistCanvasState; } }, annotationId, text),
       [persistCanvasState],
     ),
     setAnnotationSpecAction: Dynamic = (0, React.useCallback)(
@@ -4273,6 +4284,9 @@ function DesignCanvas({
                   {fullscreenView && designNotesOpen && (<DesignNotesPanel
                       notes={fullscreenDesignNotes}
                       onHeight={setDesignNotesHeight}
+                      editable={editable}
+                      onEditText={setAnnotationTextAction}
+                      onSaveCopy={saveDesignNoteCopy}
                     />)}
                 </main>
                 {editable ? (<R_useCanvasWorkingState

@@ -75,3 +75,16 @@ it('默认评论点在画板右上角内缩；视口内的区域至少 8 像素'
   expect(defaultArtboardCommentPoint({ w: 40, h: 40 })).toEqual({ fx: 0.75, fy: 0.25 });
   expect(clampCommentAreaToViewport({ x: -10, y: 95, w: 2, h: 50 }, 100, 100)).toEqual({ x: 0, y: 92, w: 8, h: 8 });
 });
+
+it('评论落在设计说明上：标签写明是设计说明，描述带 canvas.json 里的便签 id，普通便签不变', () => {
+  const designNote = { id: 'spec-count', text: '接口 POST /orders\n第二行', spec: { boards: ['Main.dc.html'] } };
+  expect(commentAnchorShortLabel({ kind: 'note', note: designNote })).toContain('Design note');
+  const detail = commentObjectPointDetail(designNote, { fx: 0.5, fy: 0.5 });
+  expect(detail).toContain('design note');
+  expect(detail).toContain('canvas.json notes["spec-count"]');
+  expect(commentObjectAreaDetail(designNote, { x0: 0, y0: 0, x1: 1, y1: 1 })).toContain('notes["spec-count"]');
+
+  const sticky = { id: 'n1', text: 'todo' };
+  expect(commentAnchorShortLabel({ kind: 'note', note: sticky })).toContain('Note');
+  expect(commentObjectPointDetail(sticky, null)).toBe('note "todo"');
+});

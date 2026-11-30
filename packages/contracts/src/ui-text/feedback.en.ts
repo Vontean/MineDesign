@@ -5,6 +5,7 @@ export const en = {
   "feedback.labels.line": "Line",
   "feedback.labels.arrow": "Arrow",
   "feedback.labels.drawing": "Drawing",
+  "feedback.labels.designNote": "Design note",
   "feedback.comments.sent": "Sent",
   "feedback.comments.edit": "Edit comment",
   "feedback.comments.editN": "Edit comment {n}",

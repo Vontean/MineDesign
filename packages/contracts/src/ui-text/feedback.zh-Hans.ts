@@ -6,6 +6,7 @@ export const zh = {
   "feedback.labels.line": "直线",
   "feedback.labels.arrow": "箭头",
   "feedback.labels.drawing": "手绘",
+  "feedback.labels.designNote": "设计说明",
   "feedback.comments.sent": "已发送",
   "feedback.comments.edit": "编辑评论",
   "feedback.comments.editN": "编辑评论 {n}",

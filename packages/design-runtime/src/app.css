@@ -13970,12 +13970,55 @@ html[data-theme-switching] *::after {
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: 8px;
 }
+/* 每条说明是可直接编辑的输入框：静止时与卡片无异，高度随文字（field-sizing），悬停叠 ghost 底，聚焦出 1px 强边缘 */
 .mdn-design-notes-item {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 36px;
   padding: 8px 12px;
+  border: 0;
   border-radius: var(--mdn-radius-md);
   background: var(--mdn-surface-sunken);
+  color: inherit;
+  font: inherit;
   font-size: var(--mdn-text-sm, 13px);
   line-height: 20px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  field-sizing: content;
+  resize: none;
+  outline: none;
+}
+.mdn-design-notes-item:hover:not(:read-only) {
+  box-shadow: inset 0 0 0 1px var(--mdn-border);
+}
+.mdn-design-notes-item:focus {
+  box-shadow: inset 0 0 0 1px var(--mdn-border-strong);
+}
+/* 全屏说明编辑冲突：输入框下方一行提示与三个选择，与画板冲突同样的三选一；警示色只用在提示文字前的竖线 */
+.mdn-design-notes-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.mdn-design-notes-conflict {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  padding: 4px 4px 4px 12px;
+  border-radius: var(--mdn-radius-md);
+  background: var(--mdn-elevated);
+  box-shadow: var(--mdn-shadow-float);
+  font-size: var(--mdn-text-xs, 12px);
+  line-height: 16px;
+}
+.mdn-design-notes-conflict p {
+  margin: 0;
+  color: var(--mdn-text);
+}
+.mdn-design-notes-conflict-actions {
+  display: flex;
+  gap: 4px;
 }
