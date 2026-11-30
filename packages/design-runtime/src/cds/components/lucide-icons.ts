@@ -34,7 +34,8 @@ import {
   SmilePlus, PanelBottom, PanelRightOpen, PanelTop, Slash, Trash2, SquareRoundCorner, Repeat, FileText,
 } from "lucide";
 
-export type IconNode = [tag: string, attrs: Record<string, string | number>][];
+// 与 lucide 自带的 IconNode 一致（属性值允许 undefined），否则每一项都报类型不兼容
+export type IconNode = [tag: string, attrs: Record<string, string | number | undefined>][];
 
 // 圆角四个方向共用 Lucide 的右上圆角图形，按方向旋转
 export const lucideRotations: Record<string, number> = {
