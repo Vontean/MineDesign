@@ -203,16 +203,12 @@ function useAssetGridInteractions(
         if (dragController.justDropped() || justDroppedRef.current) {
           return;
         }
-        if (
-          !ref.current.editable &&
-          !event.shiftKey &&
-          !hasSelectionModifier(event)
-        ) {
-          selection.only(assetId);
-          ref.current.onOpen(assetId);
+        if (event.shiftKey || hasSelectionModifier(event)) {
+          selection.click(assetId, event);
           return;
         }
-        selection.click(assetId, event);
+        selection.only(assetId);
+        ref.current.onOpen(assetId);
       },
       [dragController, selection],
     ),
@@ -408,6 +404,14 @@ function useAssetGridInteractions(
     menu: menu,
     closeMenu: callback,
     focus: setFocusTarget,
+    toggleSelect: (assetId: string): void => {
+      selection.click(assetId, {
+        shiftKey: false,
+        metaKey: true,
+        ctrlKey: false,
+        altKey: false,
+      });
+    },
     remove: (assetIds: string[]) => ref.current.onRemove(assetIds),
     onPointerDown: handlePointerDown,
     onClick: handleClick,

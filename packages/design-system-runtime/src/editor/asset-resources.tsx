@@ -341,15 +341,17 @@ export function installEditorAssetResources(): () => void {
       Math.floor((DESIGN_SYSTEM_INLINE_LIMITS.font * 3) / 4) - 1024;
     MAX_INLINE_VIDEO_BYTES = MAX_INLINE_ASSET_BYTES;
     FONT_FILE_EXTENSIONS = ["woff2", "woff", "ttf", "otf"];
-    VIDEO_FILE_EXTENSIONS = ["mp4", "webm"];
+    VIDEO_FILE_EXTENSIONS = ["mp4", "webm", "mov"];
     ASSET_MIME_EXTENSIONS = {
       "image/png": "png",
       "image/jpeg": "jpeg",
       "image/webp": "webp",
       "image/gif": "gif",
+      "image/avif": "avif",
       "image/svg+xml": "svg",
       "video/mp4": "mp4",
       "video/webm": "webm",
+      "video/quicktime": "mov",
       "font/woff2": "woff2",
       "font/woff": "woff",
       "application/font-woff": "woff",
@@ -362,9 +364,11 @@ export function installEditorAssetResources(): () => void {
       jpeg: "jpeg",
       webp: "webp",
       gif: "gif",
+      avif: "avif",
       svg: "svg",
       mp4: "mp4",
       webm: "webm",
+      mov: "mov",
       woff2: "woff2",
       woff: "woff",
       ttf: "ttf",
@@ -378,9 +382,11 @@ export function installEditorAssetResources(): () => void {
       jpeg: "image/jpeg",
       webp: "image/webp",
       gif: "image/gif",
+      avif: "image/avif",
       svg: "image/svg+xml",
       mp4: "video/mp4",
       webm: "video/webm",
+      mov: "video/quicktime",
       woff2: "font/woff2",
       woff: "font/woff",
       ttf: "font/ttf",

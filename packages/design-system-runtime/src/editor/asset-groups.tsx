@@ -6,11 +6,18 @@ import type * as Model from "../contracts";
 import type * as Application from "../contracts/application";
 /** Restored application module; prepare first, initialize in original order. */
 import { loadJsxNamespace } from "../dependencies";
-import { reactAssetGroups, reactDomAssetGroups, useAssetThumbnailSources } from "./asset-thumbnails";
+import { resolvedAssetFileBytes, reactAssetGroups, reactDomAssetGroups, useAssetThumbnailSources } from "./asset-thumbnails";
+import {
+  assetSpecsSnapshot,
+  assetTypeBadgeLabel,
+  formatInitialAssetSpecs,
+  isReversedAssetName,
+  resolveAssetSurface,
+  subscribeAssetSpecs,
+} from "./asset-metadata";
 import { commentTargetId, commentTargetProps, UNCOMMENTABLE_PROPS } from "./comment-anchors";
 import { EditableName } from "./editable-name";
-import { projectFilePath } from "./files-index";
-import { addressedFileEntry } from "./published-preview";
+import { MarkdownEditor } from "./markdown-editor";
 import { RemoveRowButton } from "./row-context-menu";
 import { SECTION_CARD_CLASS_NAME, SectionCard } from "./section-card";
 import { assetGroupDisplayName } from "./view-model";
@@ -19,6 +26,7 @@ import { formatInlineBudgetBytes } from "../model/file-table";
 import { toModuleNamespace } from "../module-helpers";
 import { Button } from "../ui/buttons";
 import { FILE_DROP_RING_CLASS, useFileDrop } from "../ui/file-drop";
+import { Icon } from "../ui/interactions";
 import { TextLink } from "../ui/links";
 import { joinClassNames, KitIcon } from "../ui/property-icons";
 
@@ -31,9 +39,7 @@ var stopAssetInputKeyPropagation: (
   event: React.SyntheticEvent<HTMLElement>,
 ) => void;
 function isReversedLogoAsset(asset: Pick<Application.EditorAsset,"name">): boolean {
-  return /\b(white|reversed?|knockout|on[- ]dark|for[- ]dark)\b/i.test(
-    asset.name,
-  );
+  return isReversedAssetName(asset.name);
 }
 function isFileIconAsset(asset: Pick<Application.EditorAsset,"kind">): boolean {
   return isWallAssetKind(asset.kind);
@@ -42,6 +48,12 @@ function assetKindLabel(asset: Pick<Application.EditorAsset,"kind"|"ext">): {
   label: string;
   icon: string;
 } {
+  if (asset.kind === "lottie") {
+    return {
+      label: assetTypeBadgeLabel(asset),
+      icon: "Sparkles",
+    };
+  }
   if (asset.kind === "font") {
     return {
       get label() { return uiMessage("design-system.assetGroups.font"); },
@@ -172,7 +184,16 @@ function AssetGroupsList({
   groups: groups,
   renderThumb: renderThumb,
   tiles: tiles,
+  viewMode = "grid",
+  density = "md",
+  surface = "auto",
+  files: files,
+  storage: storage,
   onOpen: onOpen,
+  onCopyPath: onCopyPath,
+  onCopySvg: onCopySvg,
+  onEditGroupReadme: onEditGroupReadme,
+  onNavigateLink: onNavigateLink,
   footer: footer,
   headFor: headFor,
   onUpload: onUpload,
@@ -182,7 +203,11 @@ function AssetGroupsList({
 }: Editor.AssetGroupsListProps): React.ReactElement | null {
   useUiLocale();
   let memo = (reactAssetGroups as typeof React).useMemo(
-      () => groups.filter((group): boolean => group.assets.length > 0),
+      () =>
+        groups.filter(
+          (group): boolean =>
+            group.assets.length > 0 || group.readme !== undefined,
+        ),
       [groups],
     ),
     value = tiles?.drag ?? null,
@@ -213,7 +238,8 @@ function AssetGroupsList({
     isEditable = value !== null && tiles?.editable === true;
   return (
     <jsxAssetGroups.Fragment>
-      {[memo.map((group, groupIndex) =>
+      {[
+        memo.map((group, groupIndex) =>
           (() => {
             const _Element = AssetGroupGrid;
             const _elementProps = {
@@ -223,9 +249,18 @@ function AssetGroupsList({
               title: assetGroupDisplayName(group.name),
               renderThumb: renderThumb,
               tiles: tiles,
+              viewMode: viewMode,
+              density: density,
+              surface: surface,
+              files: files,
+              storage: storage,
               tabStop: focusAssetId,
               wanted: reveal,
               onOpen: onOpen,
+              onCopyPath: onCopyPath,
+              onCopySvg: onCopySvg,
+              onEditGroupReadme: onEditGroupReadme,
+              onNavigateLink: onNavigateLink,
               onUpload: onUpload,
               onDropFiles: onDropFiles,
               onRename: onRename,
@@ -238,12 +273,14 @@ function AssetGroupsList({
             const _elementKey = group.name;
             return <_Element key={_elementKey} {..._elementProps} />;
           })(),
-        ), isEditable ? (
+        ),
+        isEditable ? (
           <NewAssetGroupDropZone
             targeted={dropTarget?.kind === "new"}
             count={value!.ids.length}
           />
-        ) : null, memo.length === 0 && footer !== undefined && footer !== null ? (
+        ) : null,
+        memo.length === 0 && footer !== undefined && footer !== null ? (
           <div
             className={SECTION_CARD_CLASS_NAME}
             data-testid={"ds-assets-pane"}
@@ -255,14 +292,17 @@ function AssetGroupsList({
               {footer}
             </div>
           </div>
-        ) : null, value !== null && tiles !== undefined ? (
+        ) : null,
+        value !== null && tiles !== undefined ? (
           <AssetDragOverlay
             drag={value}
             tiles={tiles}
             lookup={groupLookup}
+            surface={surface}
             renderThumb={renderThumb}
           />
-        ) : null]}
+        ) : null,
+      ]}
     </jsxAssetGroups.Fragment>
   );
 }
@@ -296,6 +336,7 @@ function AssetDragOverlay({
   drag: drag,
   tiles: tiles,
   lookup: lookup,
+  surface = "auto",
   renderThumb: renderThumb,
 }: Editor.AssetDragOverlayProps): React.ReactElement | null {
   useUiLocale();
@@ -309,7 +350,8 @@ function AssetDragOverlay({
       .filter((assetId): boolean => assetId !== drag.lead)
       .slice(0, 3)
       .map((assetId) => lookup.get(assetId))
-      .filter((assetLookup): assetLookup is Editor.AssetLookup => assetLookup !== undefined);
+      .filter((assetLookup): assetLookup is Editor.AssetLookup => assetLookup !== undefined),
+    leadSurface = resolveAssetSurface(entry.a, surface);
   return (
     reactDomAssetGroups as typeof import("react-dom")
   ).createPortal(
@@ -329,12 +371,13 @@ function AssetDragOverlay({
       >
         {[draggedIds.map((asset, stackIndex) =>
             (() => {
+              const stackSurface = resolveAssetSurface(asset.a, surface);
               const StackElement = "div";
               const stackProps = {
-                className: "ds-ghost-tile absolute opacity-80",
-                "data-tone": isReversedLogoAsset(asset.a)
-                  ? "dark"
-                  : undefined,
+                className:
+                  "ds-ghost-tile absolute opacity-80" +
+                  (isFileIconAsset(asset.a) ? " ds-asurf-" + stackSurface : ""),
+                "data-tone": stackSurface,
                 style: {
                   width: value ? overlaySize : 160,
                   height: value ? overlaySize : 28,
@@ -346,21 +389,24 @@ function AssetDragOverlay({
                     "px)",
                 },
                 children: isFileIconAsset(asset.a)
-                  ? renderThumb(asset.a)
+                  ? renderThumb(asset.a, stackSurface, "sm")
                   : null,
               };
               const stackKey = asset.a.path;
               return <StackElement key={stackKey} {...stackProps} />;
             })(),
           ), <div
-            className={"ds-ghost-tile relative"}
-            data-tone={isReversedLogoAsset(entry.a) ? "dark" : undefined}
+            className={
+              "ds-ghost-tile relative" +
+              (value ? " ds-asurf-" + leadSurface : "")
+            }
+            data-tone={leadSurface}
             style={{
               width: value ? overlaySize : 160,
               height: value ? overlaySize : 28,
             }}
           >
-            {value ? (renderThumb(entry.a)) : (<span
+            {value ? (renderThumb(entry.a, leadSurface, "sm")) : (<span
                 className={"flex h-full items-center gap-sm px-md text-body"}
               >
                 {[<KitIcon
@@ -467,19 +513,24 @@ function useAssetGhostSlotHeights(
 }
 function AssetTileThumbnail({
   a: a,
+  surface = "auto",
+  density = "md",
   renderThumb: renderThumb,
 }: {
   a: Editor.AssetThumbnail;
+  surface?: Editor.AssetsSurfaceMode;
+  density?: Editor.AssetsDensity;
   renderThumb: Editor.AssetGroupsListProps["renderThumb"];
 }): React.ReactElement {
   useUiLocale();
   if (isFileIconAsset(a)) {
+    const resolvedSurface = resolveAssetSurface(a, surface);
     return (
       <span
-        className={"ds-athumb"}
-        data-tone={isReversedLogoAsset(a) ? "dark" : undefined}
+        className={"ds-athumb ds-asurf-" + resolvedSurface}
+        data-tone={resolvedSurface}
       >
-        {renderThumb(a)}
+        {renderThumb(a, resolvedSurface, density)}
       </span>
     );
   }
@@ -493,6 +544,111 @@ function AssetTileThumbnail({
     </span>
   );
 }
+function GroupReadmeBanner({
+  groupName: groupName,
+  readme: readme,
+  files: files,
+  storage: storage,
+  onEdit: onEdit,
+  onNavigateLink: onNavigateLink,
+}: {
+  groupName: string;
+  readme: NonNullable<Application.EditorAssetGroup["readme"]>;
+  files?: Model.FileTable;
+  storage?: Model.StorageCatalog;
+  onEdit?: Editor.AssetGroupReadmeEditActions;
+  onNavigateLink?: (href: string, basePath?: string) => void;
+}): React.ReactElement {
+  useUiLocale();
+  let [open, setOpen] = (reactAssetGroups as typeof React).useState(false);
+  return (
+    <div
+      className={"ds-group-readme"}
+      data-open={open ? "true" : undefined}
+      data-testid={"ds-group-readme-" + groupName}
+    >
+      {[
+        <button
+          key={"toggle"}
+          type={"button"}
+          className={"ds-group-readme-toggle"}
+          aria-expanded={open}
+          data-testid={"ds-group-readme-toggle-" + groupName}
+          onClick={() => setOpen((wasOpen) => !wasOpen)}
+          {...UNCOMMENTABLE_PROPS}
+        >
+          {[
+            <span key={"lead"} className={"ds-group-readme-lead min-w-0 flex-1"}>
+              {[
+                <KitIcon
+                  key={"icon"}
+                  name={"BookText"}
+                  size={14}
+                  className={"shrink-0 text-muted"}
+                />,
+                <span key={"label"} className={"ds-group-readme-label shrink-0"}>
+                  {uiMessage("design-system.assets.guidelines")}
+                </span>,
+                !open && readme.summary !== "" ? (
+                  <span
+                    key={"summary"}
+                    className={"ds-group-readme-summary min-w-0 truncate text-secondary"}
+                  >
+                    {readme.summary}
+                  </span>
+                ) : null,
+              ]}
+            </span>,
+            <span
+              key={"caret"}
+              className={"ds-group-readme-caret shrink-0 text-caption text-muted"}
+            >
+              {[
+                <span key={"text"}>
+                  {open
+                    ? uiMessage("design-system.assets.collapseGuidelines")
+                    : uiMessage("design-system.assets.expandGuidelines")}
+                </span>,
+                <span
+                  key={"arrow"}
+                  className={
+                    open
+                      ? "inline-flex rotate-180 transition-transform"
+                      : "inline-flex transition-transform"
+                  }
+                >
+                  <Icon name={"CaretDown"} size={"xs"} />
+                </span>,
+              ]}
+            </span>,
+          ]}
+        </button>,
+        open ? (
+          <div
+            key={"body"}
+            className={"ds-group-readme-body"}
+            data-testid={"ds-group-readme-body-" + groupName}
+          >
+            <MarkdownEditor
+              markdown={readme.markdown}
+              docPath={readme.path}
+              hideFirstH1={true}
+              files={files ?? {}}
+              storage={storage ?? { files: {} }}
+              readOnly={onEdit === undefined}
+              onNavigateLink={onNavigateLink ?? (() => {})}
+              onMarkdown={(nextMarkdown) =>
+                onEdit?.setText(readme.path, nextMarkdown)
+              }
+              onDone={() => onEdit?.done()}
+              testId={"ds-group-readme-md-" + groupName}
+            />
+          </div>
+        ) : null,
+      ]}
+    </div>
+  );
+}
 function AssetGroupGrid({
   group: group,
   items: items,
@@ -500,9 +656,18 @@ function AssetGroupGrid({
   title: title,
   renderThumb: renderThumb,
   tiles: tiles,
+  viewMode = "grid",
+  density = "md",
+  surface = "auto",
+  files: files,
+  storage: storage,
   tabStop: tabStop,
   wanted: wanted,
   onOpen: onOpen,
+  onCopyPath: onCopyPath,
+  onCopySvg: onCopySvg,
+  onEditGroupReadme: onEditGroupReadme,
+  onNavigateLink: onNavigateLink,
   onUpload: onUpload,
   onDropFiles: onDropFiles,
   onRename: onRename,
@@ -511,6 +676,11 @@ function AssetGroupGrid({
 }: Editor.AssetGroupGridProps): React.ReactElement {
   useUiLocale();
   useAssetThumbnailSources();
+  (reactAssetGroups as typeof React).useSyncExternalStore(
+    subscribeAssetSpecs,
+    assetSpecsSnapshot,
+    assetSpecsSnapshot,
+  );
   let [value, setExpanded] = (reactAssetGroups as typeof React).useState(
       false,
     ),
@@ -550,7 +720,14 @@ function AssetGroupGrid({
   }, [shouldExpand]);
   let groupTitle = head?.title ?? title,
     canEditTiles = tiles !== undefined && tiles.editable,
-    getAssetTileProps = (asset: Application.EditorAsset) => {
+    specsLabels = {
+      fileAttachment: uiMessage("design-system.assets.fileAttachment"),
+      weightLabel: (weight: string, italic: boolean) =>
+        italic
+          ? uiMessage("design-system.assets.fontWeightItalic", { weight })
+          : uiMessage("design-system.assets.fontWeight", { weight }),
+    },
+    getAssetTileProps = (asset: Application.EditorAsset, axis: "x" | "y") => {
       let isSelected: boolean = tiles?.selected.has(asset.path) === true;
       return {
         role: "option",
@@ -558,7 +735,7 @@ function AssetGroupGrid({
         "aria-label": assetGroupRelativePath(asset, group),
         tabIndex: tiles === undefined || tabStop === asset.path ? 0 : -1,
         "data-tile-id": asset.path,
-        "data-tile-axis": "y",
+        "data-tile-axis": axis,
         "data-selected": isSelected ? "" : undefined,
         onPointerDown:
           tiles !== undefined
@@ -590,6 +767,55 @@ function AssetGroupGrid({
               },
       };
     };
+
+  const renderNameCell = (asset: Application.EditorAsset, className: string) => {
+    if (onRename !== undefined) {
+      return (
+        <span
+          className={className}
+          onPointerDown={(event: React.PointerEvent<HTMLElement>) => {
+            if (event.button === 0) {
+              event.stopPropagation();
+            } else {
+              stopAssetInputKeyPropagation(event);
+            }
+          }}
+          onClick={(event: React.MouseEvent<HTMLElement>) =>
+            event.stopPropagation()
+          }
+          onDoubleClick={(event: React.MouseEvent<HTMLElement>) =>
+            event.stopPropagation()
+          }
+          onKeyDown={stopAssetInputKeyPropagation}
+        >
+          <EditableName
+            kind={"title"}
+            name={asset.name}
+            taken={EMPTY_ASSET_SELECTION_SET}
+            placeholder={uiMessage("design-system.assetGroups.fileName")}
+            tabIndex={-1}
+            commit={(name: string) =>
+              name === "" ||
+              name === asset.name ||
+              (onRename(asset, name) ?? true)
+            }
+            data-testid={"ds-asset-name-" + asset.path}
+          />
+        </span>
+      );
+    }
+    return (
+      <span className={className}>
+        <span
+          className={"min-w-0 truncate font-mono"}
+          data-testid={"ds-asset-open-" + asset.path}
+        >
+          {assetGroupRelativePath(asset, group)}
+        </span>
+      </span>
+    );
+  };
+
   return (
     <SectionCard
       head={{
@@ -634,144 +860,400 @@ function AssetGroupGrid({
       }
     >
       <div ref={ref} className={"flex flex-col"}>
-        {[<div
-            className={"ds-atable ds-ctable"}
-            role={"listbox"}
-            aria-multiselectable={"true"}
-            aria-label={uiMessage("design-system.assetGroups.files", { subject: String(groupTitle) })}
-            data-testid={"ds-flist"}
-          >
-            {[<div
-                className={"ds-arow ds-crow ds-chead text-caption text-muted"}
-                aria-hidden={"true"}
-                {...UNCOMMENTABLE_PROPS}
+        {[
+          group.readme !== undefined ? (
+            <GroupReadmeBanner
+              key={"readme"}
+              groupName={group.name}
+              readme={group.readme}
+              files={files}
+              storage={storage}
+              onEdit={onEditGroupReadme}
+              onNavigateLink={onNavigateLink}
+            />
+          ) : null,
+          group.assets.length > 0 || items.length > 0 ? (
+            viewMode === "list" ? (
+              <div
+                key={"list"}
+                className={"ds-atable ds-alist"}
+                role={"listbox"}
+                aria-multiselectable={"true"}
+                aria-label={uiMessage("design-system.assetGroups.files", { subject: String(groupTitle) })}
+                data-testid={"ds-flist"}
               >
-                {[<span>{uiMessage("design-system.assetGroups.name")}</span>, <span>{uiMessage("design-system.assetGroups.preview")}</span>, <span>{uiMessage("design-system.assetGroups.type")}</span>, <span className={"ds-cgutter"} />]}
-              </div>, items.length === 0 && group.assets.length > 0 ? (
-                <div
-                  className={"ds-arow ds-tokrow ds-crow"}
-                  aria-hidden={"true"}
-                />
-              ) : null, visibleItems.map((source) => {
-                if (source.kind === "slot") {
-                  return (() => {
-                    const DropSlot = "div";
-                    const dropSlotProps = {
-                      className: "ds-fslot",
-                      "data-drop-slot": "",
-                      "data-testid": "ds-slot-" + source.a.path,
-                    };
-                    const dropSlotKey = "slot:" + source.a.path;
-                    return (
-                      <DropSlot key={dropSlotKey} {...dropSlotProps} />
-                    );
-                  })();
-                }
-                let assetKind = assetKindLabel(source.a),
-                  assetSize = assetFileSizeLabel(
-                    (source.a.bytes ?? 0) > 0 || source.a.store !== "file"
-                      ? (source.a.bytes ?? 0)
-                      : (addressedFileEntry(
-                          projectFilePath(source.a.path),
-                        )?.size ?? 0),
-                  );
-                return (() => {
-                  const AssetElement = "div";
-                  const assetProps = {
-                    className:
-                      "ds-arow ds-tokrow ds-crow group/row cursor-default select-none outline-none",
-                    "data-testid": "ds-asset-" + source.a.path,
-                    ...commentTargetProps(
-                      "asset",
-                      source.a.path,
-                    ),
-                    ...getAssetTileProps(source.a),
-                    children: [
-                      onRename !== undefined ? (
-                        <span
-                          className={"ds-cname min-w-0 gap-sm font-mono"}
-                          onPointerDown={stopAssetInputKeyPropagation}
-                          onClick={stopAssetInputKeyPropagation}
-                          onDoubleClick={stopAssetInputKeyPropagation}
-                          onKeyDown={stopAssetInputKeyPropagation}
-                        >
-                          <EditableName
-                            kind={"title"}
-                            name={source.a.name}
-                            taken={EMPTY_ASSET_SELECTION_SET}
-                            placeholder={uiMessage("design-system.assetGroups.fileName")}
-                            tabIndex={-1}
-                            commit={(name: string) =>
-                              name === "" ||
-                              name === source.a.name ||
-                              onRename(source.a, name)
-                            }
-                            data-testid={"ds-asset-name-" + source.a.path}
-                          />
-                        </span>
-                      ) : (
-                        <span className={"ds-cname min-w-0 gap-sm"}>
-                          <span
-                            className={"min-w-0 truncate font-mono"}
-                            data-testid={"ds-asset-open-" + source.a.path}
-                          >
-                            {assetGroupRelativePath(source.a, group)}
-                          </span>
-                        </span>
-                      ),
-                      <span className={"ds-bcell ds-aprev min-w-0"}>
-                        <AssetTileThumbnail
-                          a={source.a}
-                          renderThumb={renderThumb}
+                {[
+                  <div
+                    key={"head"}
+                    className={"ds-arow ds-alist-head text-caption text-muted"}
+                    aria-hidden={"true"}
+                    {...UNCOMMENTABLE_PROPS}
+                  >
+                    {[
+                      <span key={"name"}>{uiMessage("design-system.assetGroups.name")}</span>,
+                      <span key={"preview"}>{uiMessage("design-system.assetGroups.preview")}</span>,
+                      <span key={"specs"}>{uiMessage("design-system.assets.columnSpecs")}</span>,
+                      <span key={"type"}>{uiMessage("design-system.assets.columnTypeSize")}</span>,
+                      <span key={"actions"} className={"ds-alist-head-actions"}>
+                        {uiMessage("design-system.assets.columnActions")}
+                      </span>,
+                    ]}
+                  </div>,
+                  items.length === 0 && group.assets.length > 0 ? (
+                    <div
+                      key={"empty-drag"}
+                      className={"ds-arow ds-tokrow ds-alist-row"}
+                      aria-hidden={"true"}
+                    />
+                  ) : null,
+                  visibleItems.map((source) => {
+                    if (source.kind === "slot") {
+                      return (
+                        <div
+                          key={"slot:" + source.a.path}
+                          className={"ds-fslot"}
+                          data-drop-slot={""}
+                          data-testid={"ds-slot-" + source.a.path}
                         />
-                      </span>,
-                      <span
+                      );
+                    }
+                    let assetKind = assetKindLabel(source.a),
+                      typeBadge = assetTypeBadgeLabel(source.a, assetKind.label),
+                      assetSize = assetFileSizeLabel(
+                        resolvedAssetFileBytes(
+                          files ?? {},
+                          source.a.path,
+                          source.a.bytes,
+                        ),
+                      ),
+                      specs = formatInitialAssetSpecs(
+                        source.a,
+                        files ?? {},
+                        specsLabels,
+                        storage,
+                      );
+                    return (
+                      <div
+                        key={source.a.path}
                         className={
-                          "ds-bcell ds-atype min-w-0 truncate text-footnote text-muted"
+                          "ds-arow ds-tokrow ds-alist-row group/row cursor-default select-none outline-none"
                         }
+                        data-testid={"ds-asset-" + source.a.path}
+                        {...commentTargetProps("asset", source.a.path)}
+                        {...getAssetTileProps(source.a, "y")}
                       >
-                        {assetKind.label + (assetSize !== "" ? " · " + assetSize : "")}
-                      </span>,
-                      <span
-                        className={"ds-cgutter"}
-                        onPointerDown={(
-                          event: React.PointerEvent<HTMLElement>,
-                        ) => event.stopPropagation()}
-                        onClick={(event: React.MouseEvent<HTMLElement>) =>
-                          event.stopPropagation()
+                        {[
+                          renderNameCell(
+                            source.a,
+                            "ds-cname min-w-0 gap-sm font-mono",
+                          ),
+                          <span key={"prev"} className={"ds-bcell ds-aprev min-w-0"}>
+                            <AssetTileThumbnail
+                              a={source.a}
+                              surface={surface}
+                              density={"sm"}
+                              renderThumb={renderThumb}
+                            />
+                          </span>,
+                          <span
+                            key={"specs"}
+                            className={"ds-bcell ds-aspecs min-w-0 truncate font-mono text-footnote text-secondary"}
+                          >
+                            {specs.label}
+                          </span>,
+                          <span
+                            key={"type"}
+                            className={
+                              "ds-bcell ds-atype min-w-0 truncate font-mono text-footnote text-muted"
+                            }
+                          >
+                            {typeBadge + (assetSize !== "" ? " · " + assetSize : "")}
+                          </span>,
+                          <span
+                            key={"actions"}
+                            className={"ds-alist-actions"}
+                            onPointerDown={(
+                              event: React.PointerEvent<HTMLElement>,
+                            ) => event.stopPropagation()}
+                            onClick={(event: React.MouseEvent<HTMLElement>) =>
+                              event.stopPropagation()
+                            }
+                            {...UNCOMMENTABLE_PROPS}
+                          >
+                            {[
+                              onCopyPath !== undefined ? (
+                                <Button
+                                  key={"path"}
+                                  variant={"ghost"}
+                                  size={"sm"}
+                                  iconOnly={true}
+                                  icon={"Copy"}
+                                  tooltip={uiMessage("design-system.assets.copyPath")}
+                                  aria-label={uiMessage("design-system.assets.copyPath")}
+                                  data-testid={"ds-asset-copy-path-" + source.a.path}
+                                  onClick={() => onCopyPath(source.a)}
+                                />
+                              ) : null,
+                              onCopySvg !== undefined && source.a.kind === "svg" ? (
+                                <Button
+                                  key={"svg"}
+                                  variant={"ghost"}
+                                  size={"sm"}
+                                  iconOnly={true}
+                                  icon={"Code"}
+                                  tooltip={uiMessage("design-system.assets.copySvg")}
+                                  aria-label={uiMessage("design-system.assets.copySvg")}
+                                  data-testid={"ds-asset-copy-svg-" + source.a.path}
+                                  onClick={() => onCopySvg(source.a)}
+                                />
+                              ) : null,
+                              canEditTiles ? (
+                                <RemoveRowButton
+                                  key={"remove"}
+                                  label={uiMessage("design-system.assetGroups.remove", { subject: String(source.a.name) })}
+                                  onRemove={() => tiles!.remove([source.a.path])}
+                                  tabIndex={-1}
+                                  data-testid={"ds-asset-remove-" + source.a.path}
+                                />
+                              ) : null,
+                            ]}
+                          </span>,
+                        ]}
+                      </div>
+                    );
+                  }),
+                ]}
+              </div>
+            ) : (
+              <div
+                key={"grid"}
+                className={"ds-agrid ds-agrid-" + density}
+                role={"listbox"}
+                aria-multiselectable={"true"}
+                aria-label={uiMessage("design-system.assetGroups.files", { subject: String(groupTitle) })}
+                data-testid={"ds-flist"}
+                data-density={density}
+                data-surface={surface}
+              >
+                {[
+                  items.length === 0 && group.assets.length > 0 ? (
+                    <div
+                      key={"empty-drag"}
+                      className={"ds-acard ds-acard-placeholder"}
+                      aria-hidden={"true"}
+                    />
+                  ) : null,
+                  visibleItems.map((source) => {
+                    if (source.kind === "slot") {
+                      return (
+                        <div
+                          key={"slot:" + source.a.path}
+                          className={"ds-gslot"}
+                          data-drop-slot={""}
+                          data-testid={"ds-slot-" + source.a.path}
+                        />
+                      );
+                    }
+                    let asset = source.a,
+                      isVisual = isFileIconAsset(asset),
+                      cardSurface = resolveAssetSurface(asset, surface),
+                      typeBadge = assetTypeBadgeLabel(
+                        asset,
+                        assetKindLabel(asset).label,
+                      ),
+                      assetSize = assetFileSizeLabel(
+                        resolvedAssetFileBytes(
+                          files ?? {},
+                          asset.path,
+                          asset.bytes,
+                        ),
+                      ),
+                      isSelected = tiles?.selected.has(asset.path) === true;
+                    return (
+                      <div
+                        key={asset.path}
+                        className={
+                          "ds-acard group/card cursor-default select-none outline-none"
                         }
-                        {...UNCOMMENTABLE_PROPS}
+                        data-testid={"ds-asset-" + asset.path}
+                        {...commentTargetProps("asset", asset.path)}
+                        {...getAssetTileProps(asset, "x")}
                       >
-                        {canEditTiles ? (<RemoveRowButton
-                            label={uiMessage("design-system.assetGroups.remove", { subject: String(source.a.name) })}
-                            onRemove={() => tiles!.remove([source.a.path])}
-                            tabIndex={-1}
-                            data-testid={"ds-asset-remove-" + source.a.path}
-                          />) : (null)}
-                      </span>,
-                    ],
-                  };
-                  const assetTileKey = source.a.path;
-                  return <AssetElement key={assetTileKey} {...assetProps} />;
-                })();
-              })]}
-          </div>, items.length > visibleItems.length ? (
+                        {[
+                          <div
+                            key={"stage"}
+                            className={
+                              "ds-acard-stage" +
+                              (isVisual
+                                ? " ds-asurf-" + cardSurface
+                                : " ds-acard-stage-file")
+                            }
+                            data-tone={isVisual ? cardSurface : undefined}
+                          >
+                            {[
+                              tiles !== undefined ? (
+                                <button
+                                  key={"select"}
+                                  type={"button"}
+                                  className={"ds-acard-check"}
+                                  aria-pressed={isSelected}
+                                  aria-label={uiMessage("design-system.assets.selectAsset", { name: asset.name })}
+                                  tabIndex={-1}
+                                  data-testid={"ds-asset-select-" + asset.path}
+                                  onPointerDown={(
+                                    event: React.PointerEvent<HTMLElement>,
+                                  ) => event.stopPropagation()}
+                                  onClick={(
+                                    event: React.MouseEvent<HTMLElement>,
+                                  ) => {
+                                    event.stopPropagation();
+                                    tiles.toggleSelect(asset.path);
+                                  }}
+                                  {...UNCOMMENTABLE_PROPS}
+                                >
+                                  <span className={"ds-acard-checkbox"}>
+                                    {isSelected ? (
+                                      <KitIcon name={"Check"} size={11} />
+                                    ) : null}
+                                  </span>
+                                </button>
+                              ) : null,
+                              onCopyPath !== undefined ||
+                              (onCopySvg !== undefined && asset.kind === "svg") ? (
+                                <div
+                                  key={"quick"}
+                                  className={"ds-acard-quick"}
+                                  onPointerDown={(
+                                    event: React.PointerEvent<HTMLElement>,
+                                  ) => event.stopPropagation()}
+                                  onClick={(
+                                    event: React.MouseEvent<HTMLElement>,
+                                  ) => event.stopPropagation()}
+                                  {...UNCOMMENTABLE_PROPS}
+                                >
+                                  {[
+                                    onCopyPath !== undefined ? (
+                                      <button
+                                        key={"path"}
+                                        type={"button"}
+                                        className={"ds-acard-qbtn"}
+                                        tabIndex={-1}
+                                        title={uiMessage("design-system.assets.copyPath")}
+                                        aria-label={uiMessage("design-system.assets.copyPath")}
+                                        data-testid={"ds-asset-copy-path-" + asset.path}
+                                        onClick={() => onCopyPath(asset)}
+                                      >
+                                        <KitIcon name={"Copy"} size={11} />
+                                        <span>
+                                          {uiMessage("design-system.assets.copyPathShort")}
+                                        </span>
+                                      </button>
+                                    ) : null,
+                                    onCopySvg !== undefined && asset.kind === "svg" ? (
+                                      <button
+                                        key={"svg"}
+                                        type={"button"}
+                                        className={"ds-acard-qbtn"}
+                                        tabIndex={-1}
+                                        title={uiMessage("design-system.assets.copySvg")}
+                                        aria-label={uiMessage("design-system.assets.copySvg")}
+                                        data-testid={"ds-asset-copy-svg-" + asset.path}
+                                        onClick={() => onCopySvg(asset)}
+                                      >
+                                        <KitIcon name={"Code"} size={11} />
+                                        <span>
+                                          {uiMessage("design-system.assets.copySvgShort")}
+                                        </span>
+                                      </button>
+                                    ) : null,
+                                  ]}
+                                </div>
+                              ) : null,
+                              <div key={"body"} className={"ds-acard-body"}>
+                                {renderThumb(asset, cardSurface, density)}
+                              </div>,
+                              asset.kind === "lottie" || asset.kind === "video" ? (
+                                <span
+                                  key={"badge"}
+                                  className={"ds-acard-badge font-mono"}
+                                  aria-hidden={"true"}
+                                >
+                                  {typeBadge}
+                                </span>
+                              ) : null,
+                            ]}
+                          </div>,
+                          <div key={"foot"} className={"ds-acard-foot"}>
+                            {[
+                              renderNameCell(
+                                asset,
+                                "ds-acard-namewrap min-w-0 font-mono",
+                              ),
+                              <div key={"sub"} className={"ds-acard-sub"}>
+                                {[
+                                  <span
+                                    key={"meta"}
+                                    className={"ds-acard-meta min-w-0 truncate font-mono text-caption text-muted"}
+                                  >
+                                    {typeBadge + (assetSize !== "" ? " · " + assetSize : "")}
+                                  </span>,
+                                  canEditTiles ? (
+                                    <span
+                                      key={"remove"}
+                                      className={"ds-acard-remove"}
+                                      onPointerDown={(
+                                        event: React.PointerEvent<HTMLElement>,
+                                      ) => event.stopPropagation()}
+                                      onClick={(
+                                        event: React.MouseEvent<HTMLElement>,
+                                      ) => event.stopPropagation()}
+                                      {...UNCOMMENTABLE_PROPS}
+                                    >
+                                      <RemoveRowButton
+                                        label={uiMessage("design-system.assetGroups.remove", { subject: String(asset.name) })}
+                                        onRemove={() => tiles!.remove([asset.path])}
+                                        tabIndex={-1}
+                                        data-testid={"ds-asset-remove-" + asset.path}
+                                      />
+                                    </span>
+                                  ) : null,
+                                ]}
+                              </div>,
+                            ]}
+                          </div>,
+                        ]}
+                      </div>
+                    );
+                  }),
+                ]}
+              </div>
+            )
+          ) : null,
+          items.length > visibleItems.length ? (
             <TextLink
+              key={"show-all"}
               className={"ds-apad mt-sm w-fit text-footnote"}
               onClick={() => setExpanded(true)}
               data-testid={"ds-wall-all"}
               {...UNCOMMENTABLE_PROPS}
             >
-              {[uiMessage("design-system.assetGroups.showAll"), String(group.assets.length), uiMessage("design-system.assetGroups.files3")]}
+              {[
+                uiMessage("design-system.assetGroups.showAll"),
+                String(group.assets.length),
+                uiMessage("design-system.assetGroups.files3"),
+              ]}
             </TextLink>
-          ) : null, footer !== undefined && footer !== null ? (
+          ) : null,
+          footer !== undefined && footer !== null ? (
             <div
+              key={"footer"}
               className={"ds-assets-foot ds-apad pt-md"}
               {...UNCOMMENTABLE_PROPS}
             >
               {footer}
             </div>
-          ) : null]}
+          ) : null,
+        ]}
       </div>
     </SectionCard>
   );

@@ -61,25 +61,33 @@ function assetRelativeGroupKey(
   }
 }
 function isWallAssetKind(kind: Model.AssetKind) {
-  return kind === "image" || kind === "svg";
+  return (
+    kind === "image" ||
+    kind === "svg" ||
+    kind === "video" ||
+    kind === "lottie" ||
+    kind === "font"
+  );
 }
 function orderAssetTiles<Asset extends { key: string; wall: boolean }>(
   assets: Asset[],
   order: string[],
 ) {
+  if (order.length === 0) {
+    return [
+      ...assets.filter((asset) => asset.wall),
+      ...assets.filter((asset): boolean => !asset.wall),
+    ];
+  }
   let rank = new Map(order.map((asset, index) => [asset, index])),
-    rankForAsset = (asset: Asset, fallbackIndex: number) =>
-      rank.get(asset.key) ?? order.length + fallbackIndex,
-    sorted: Asset[] = assets
-      .map((asset, index): [Asset, number] => [
-        asset,
-        rankForAsset(asset, index),
-      ])
-      .sort((left, right) => left[1] - right[1])
-      .map((rankedAsset) => rankedAsset[0]);
+    ordered = assets
+      .filter((asset) => rank.has(asset.key))
+      .sort((left, right) => rank.get(left.key)! - rank.get(right.key)!),
+    unordered = assets.filter((asset) => !rank.has(asset.key));
   return [
-    ...sorted.filter((asset) => asset.wall),
-    ...sorted.filter((asset): boolean => !asset.wall),
+    ...ordered,
+    ...unordered.filter((asset) => asset.wall),
+    ...unordered.filter((asset): boolean => !asset.wall),
   ];
 }
 function markdownDocumentTitle(markdown: string) {
@@ -518,7 +526,7 @@ function parseDesignSystemFiles(
         subpath: assetSubpath,
         ext: fileExtension(value),
         mime: mimeTypeForPath(value),
-        kind: assetKindForPath(value),
+        kind: assetKindForPath(value, assetContents),
         isText: isTextAsset,
         store: storageKindForFile(value, assetContents),
         bytes: isTextAsset

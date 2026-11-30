@@ -124,6 +124,23 @@ export interface AssetGridOptions {
   onOpen(path: string): void;
   onRemove(paths: string[]): void;
 }
+export type AssetsSurfaceMode = "auto" | "dark" | "checker";
+export type AssetPreviewSurface = "light" | "dark" | "checker";
+export type AssetsDensity = "sm" | "md" | "lg";
+export type AssetsViewMode = "grid" | "list";
+export interface AssetResolvedSpecs {
+  label: string;
+  width?: number;
+  height?: number;
+  viewBox?: string;
+  frameRate?: number;
+  durationSeconds?: number;
+  totalFrames?: number;
+}
+export interface AssetGroupReadmeEditActions {
+  setText(path: string, markdown: string): void;
+  done(): void;
+}
 export interface AssetGridInteractions {
   selection: AssetSelectionController;
   selected: ReadonlySet<string>;
@@ -135,6 +152,7 @@ export interface AssetGridInteractions {
   menu: AssetGridMenu | null;
   closeMenu(): void;
   focus(id: string | null): void;
+  toggleSelect(id: string): void;
   remove(ids: string[]): void;
   onPointerDown(event: React.PointerEvent<HTMLElement>, id: string): void;
   onClick(event: React.MouseEvent<HTMLElement>, id: string): void;
@@ -176,6 +194,8 @@ export interface AssetContextMenuProps {
   groups: Application.EditorAssetGroup[];
   onOpen(asset: Application.EditorAsset): void;
   onDownload(asset: Application.EditorAsset): void;
+  onCopyPath?(asset: Application.EditorAsset): void;
+  onCopySvg?(asset: Application.EditorAsset): void;
   edit?: AssetContextEdit;
 }
 export interface AssetDetailsPreviewProps {
@@ -183,11 +203,20 @@ export interface AssetDetailsPreviewProps {
   files: Model.FileTable;
   storage: Model.StorageCatalog;
   size: "full" | "grid" | "small" | "tile";
+  surface?: AssetPreviewSurface;
+  density?: AssetsDensity;
+  onMeta?(specs: AssetResolvedSpecs): void;
 }
 export interface AssetDetailsDialogProps {
   asset: Application.EditorAsset;
   files: Model.FileTable;
   storage: Model.StorageCatalog;
+  siblings?: Application.EditorAsset[];
+  siblingIndex?: number;
+  onNavigate?(asset: Application.EditorAsset): void;
+  initialSurface?: AssetsSurfaceMode;
+  onCopyPath?(asset: Application.EditorAsset): void;
+  onCopySvg?(asset: Application.EditorAsset): void;
   onClose(): void;
   onDownload(): void;
   onRename?: (name: string) => boolean | void;
@@ -256,9 +285,22 @@ export interface AssetLookup {
 }
 export interface AssetGroupsListProps {
   groups: Application.EditorAssetGroup[];
-  renderThumb(asset: AssetThumbnail): React.ReactNode;
+  renderThumb(
+    asset: AssetThumbnail,
+    surface?: AssetPreviewSurface,
+    density?: AssetsDensity,
+  ): React.ReactNode;
   tiles?: AssetGridInteractions;
+  viewMode?: AssetsViewMode;
+  density?: AssetsDensity;
+  surface?: AssetsSurfaceMode;
+  files?: Model.FileTable;
+  storage?: Model.StorageCatalog;
   onOpen(asset: Application.EditorAsset): void;
+  onCopyPath?(asset: Application.EditorAsset): void;
+  onCopySvg?(asset: Application.EditorAsset): void;
+  onEditGroupReadme?: AssetGroupReadmeEditActions;
+  onNavigateLink?(href: string, basePath?: string): void;
   footer?: React.ReactNode;
   headFor?: (
     group: Application.EditorAssetGroup,
@@ -275,6 +317,7 @@ export interface AssetDragOverlayProps {
   drag: AssetDragView;
   tiles: AssetGridInteractions;
   lookup: Map<string, AssetLookup>;
+  surface?: AssetsSurfaceMode;
   renderThumb: AssetGroupsListProps["renderThumb"];
 }
 export interface AssetGroupGridProps

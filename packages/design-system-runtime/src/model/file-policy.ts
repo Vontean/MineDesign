@@ -2,6 +2,7 @@
 import type * as Core from "../contracts/model-core";
 import type { StoragePointer } from "../contracts";
 import { HELD_BINARY_MIME_TYPES, isPublishableFilePathModelFileTable, mirrorMimeTypeForPath } from "./file-table";
+import { isLottieJson } from "./lottie-detect";
 
 var EMPTY_EMBEDDED_PAGE_PARTS: {
   title: string;
@@ -247,10 +248,21 @@ function mimeTypeForPath(path: string): string {
 }
 function assetKindForPath(
   path: string,
-): "svg" | "image" | "video" | "font" | "audio" | "other" {
+  content?: string,
+): Core.AssetKind {
   let extension = fileExtension(path);
   if (extension === "svg") {
     return "svg";
+  }
+  if (extension === "lottie") {
+    return "lottie";
+  }
+  if (
+    extension === "json" &&
+    typeof content === "string" &&
+    isLottieJson(content)
+  ) {
+    return "lottie";
   }
   let mime = FILE_MIME_TYPES[extension] ?? "";
   if (mime.startsWith("image/")) {

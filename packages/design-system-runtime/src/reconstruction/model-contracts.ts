@@ -168,7 +168,7 @@ export interface ParsedFont {
   referenced: boolean;
   missing: boolean;
 }
-export type AssetKind = "svg" | "image" | "video" | "font" | "audio" | "other";
+export type AssetKind = "svg" | "image" | "video" | "font" | "audio" | "lottie" | "other";
 export interface ParsedAsset {
   path: string;
   name: string;

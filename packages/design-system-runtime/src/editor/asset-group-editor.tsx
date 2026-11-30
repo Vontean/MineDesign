@@ -338,6 +338,16 @@ function useAssetGroupEditor(
         onDownload={(asset: Application.EditorAsset) =>
           ref.current.downloadAsset(asset)
         }
+        onCopyPath={
+          ref.current.copyPath !== undefined
+            ? (asset: Application.EditorAsset) => ref.current.copyPath?.(asset)
+            : undefined
+        }
+        onCopySvg={
+          ref.current.copySvg !== undefined
+            ? (asset: Application.EditorAsset) => ref.current.copySvg?.(asset)
+            : undefined
+        }
         edit={
           editContent === undefined
             ? undefined

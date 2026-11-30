@@ -213,7 +213,7 @@ function buildSectionSearchIndex(
         label:
           sectionTitles["assets:" + assetGroup.name] ??
           assetGroupDisplayName(assetGroup.name),
-        words: searchEntryWords(assetGroup.folder),
+        words: searchEntryWords(assetGroup.folder, assetGroup.readme?.summary),
         target: commentTargetId("agroup", assetGroup.name),
       },
       ...assetGroup.assets.map((asset) => ({

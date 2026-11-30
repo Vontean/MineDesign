@@ -494,6 +494,11 @@ export interface EditorAssetGroup {
   folder: string;
   tile: import("../contracts").AssetTileSize;
   assets: EditorAsset[];
+  readme?: {
+    path: string;
+    markdown: string;
+    summary: string;
+  };
 }
 export interface EditorComponent {
   name: string;
@@ -901,6 +906,8 @@ export interface AssetGroupEditorOptions {
   scroller: RefObject<HTMLElement | null>;
   openAsset(path: string): void;
   downloadAsset(asset: EditorAsset): void;
+  copyPath?(asset: EditorAsset): void;
+  copySvg?(asset: EditorAsset): void;
   askRemove(confirmation: ConfirmationState): void;
   removed(message: string): void;
   reveal(target: AssetRevealTarget): void;
@@ -1274,7 +1281,10 @@ export interface ApplicationModelRuntime {
   fileExtension(path: string): string;
   pathDirname(path: string): string;
   pathBasename(path: string): string;
-  assetKindForPath(path: string): import("../contracts").AssetKind;
+  assetKindForPath(
+    path: string,
+    content?: string,
+  ): import("../contracts").AssetKind;
   isCiLastChange(change: import("../contracts").LastChange): boolean;
 }
 export interface ApplicationUiRuntime {

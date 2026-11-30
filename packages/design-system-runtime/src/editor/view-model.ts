@@ -4,6 +4,7 @@ import type * as Model from "../contracts";
 import type * as Application from "../contracts/application";
 /** Restored application module; prepare first, initialize in original order. */
 import { fontFamilyStack } from "./font-faces";
+import { summarizeMarkdownDocument } from "./markdown-parser";
 import { groupColorPaletteTokens } from "../model/component-inference";
 import { UNGROUPED_ASSETS_NAME } from "../model/derive-system";
 import { DESIGN_SYSTEM_PATHS } from "../model/file-policy";
@@ -291,21 +292,45 @@ function assetForEditor(asset: Model.ParsedAsset): Application.EditorAsset {
 }
 function assetGroupsForEditor(
   groups: Model.ParsedAssetGroup[],
+  files?: Model.FileTable,
 ): Application.EditorAssetGroup[] {
   return groups
-    .map((assetGroup) => ({
-      name: assetGroup.name,
-      slug: assetGroup.slug,
-      folder:
-        assetGroup.name === UNGROUPED_ASSETS_NAME
-          ? "assets/"
-          : "assets/" + assetGroup.name + "/",
-      tile: assetGroup.tile,
-      assets: assetGroup.assets
-        .filter((source): boolean => source.kind !== "font")
-        .map((asset) => assetForEditor(asset)),
-    }))
-    .filter((group): boolean => group.assets.length > 0);
+    .map((assetGroup) => {
+      let readmeEntry: Application.EditorAssetGroup["readme"];
+      const assets: Application.EditorAsset[] = [];
+      for (const source of assetGroup.assets) {
+        if (
+          assetGroup.name !== UNGROUPED_ASSETS_NAME &&
+          source.subpath === "" &&
+          source.name.toLowerCase() === "readme.md"
+        ) {
+          const raw = files?.[source.path];
+          if (typeof raw === "string" && raw.trim() !== "") {
+            readmeEntry = {
+              path: source.path,
+              markdown: raw,
+              summary: summarizeMarkdownDocument(raw, 140),
+            };
+          }
+          continue;
+        }
+        assets.push(assetForEditor(source));
+      }
+      return {
+        name: assetGroup.name,
+        slug: assetGroup.slug,
+        folder:
+          assetGroup.name === UNGROUPED_ASSETS_NAME
+            ? "assets/"
+            : "assets/" + assetGroup.name + "/",
+        tile: assetGroup.tile,
+        assets,
+        ...(readmeEntry !== undefined ? { readme: readmeEntry } : {}),
+      };
+    })
+    .filter(
+      (group): boolean => group.assets.length > 0 || group.readme !== undefined,
+    );
 }
 function hasOnlyManifestFile(files: Model.FileTable): boolean {
   for (let value in files) {
@@ -392,7 +417,7 @@ function designSystemEditorView(
     shadows: shadowScaleForEditor(model.tokens),
     extras: extraTokenFamiliesForEditor(model.tokens),
     components: componentsForEditor(model.components),
-    assetGroups: assetGroupsForEditor(model.assetGroups),
+    assetGroups: assetGroupsForEditor(model.assetGroups, model.files),
     readme: model.readme,
     docs: documentSectionsForEditor(model.docs),
   };

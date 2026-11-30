@@ -138,7 +138,7 @@ export interface ModelCoreRuntime {
   ): Model.FileTable;
   pathBasename(path: string): string;
   mimeTypeForPath(path: string): string;
-  assetKindForPath(path: string): Model.AssetKind;
+  assetKindForPath(path: string, content?: string): Model.AssetKind;
   isHeldFilePointer(path: string, content: string): boolean;
   estimateDataUriBytes(content: string): number;
   storageRecordForFile(

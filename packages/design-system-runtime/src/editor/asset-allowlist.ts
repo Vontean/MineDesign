@@ -1,6 +1,9 @@
 /** 素材导入白名单：先看扩展名，再对照 MIME 与文件内容，不能只靠改扩展名放行。 */
 
 import { fileExtension } from "../model/file-policy";
+import { isLottieJson } from "../model/lottie-detect";
+
+export { isLottieJson };
 
 type Sniffer = (head: Uint8Array) => boolean;
 
@@ -78,24 +81,6 @@ async function hasDotLottieEntries(file: File): Promise<boolean> {
     return hasManifest && hasAnimation;
   }
   return false;
-}
-
-/** Lottie 顶层必须有版本、帧率、起止帧与图层。 */
-export function isLottieJson(text: string): boolean {
-  try {
-    const data: unknown = JSON.parse(text.replace(/^\uFEFF/, ""));
-    if (typeof data !== "object" || data === null || Array.isArray(data)) return false;
-
-    return (
-      "v" in data && typeof data.v === "string" &&
-      "fr" in data && typeof data.fr === "number" &&
-      "ip" in data && typeof data.ip === "number" &&
-      "op" in data && typeof data.op === "number" &&
-      "layers" in data && Array.isArray(data.layers)
-    );
-  } catch {
-    return false;
-  }
 }
 
 /** 同步判断：扩展名在白名单内，且 MIME 不与扩展名矛盾。 */

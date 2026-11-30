@@ -28,6 +28,8 @@ function AssetContextMenu({
   groups: groups,
   onOpen: onOpen,
   onDownload: onDownload,
+  onCopyPath: onCopyPath,
+  onCopySvg: onCopySvg,
   edit: edit,
 }: Editor.AssetContextMenuProps): React.ReactElement {
   useUiLocale();
@@ -58,7 +60,24 @@ function AssetContextMenu({
           data-testid={"ds-amenu-open"}
         >
           {uiMessage("design-system.assetContextMenu.open")}
-        </Menu.Item>, edit !== undefined ? (
+        </Menu.Item>, onCopyPath !== undefined ? (
+          <Menu.Item
+            icon={"Copy"}
+            {...assetActionDisabledProps(disabledReason)}
+            onClick={() => value !== undefined && onCopyPath(value)}
+            data-testid={"ds-amenu-copy-path"}
+          >
+            {uiMessage("design-system.assets.copyPath")}
+          </Menu.Item>
+        ) : null, onCopySvg !== undefined && value?.kind === "svg" ? (
+          <Menu.Item
+            icon={"Code"}
+            onClick={() => onCopySvg(value)}
+            data-testid={"ds-amenu-copy-svg"}
+          >
+            {uiMessage("design-system.assets.copySvg")}
+          </Menu.Item>
+        ) : null, edit !== undefined ? (
           <Menu.Item
             icon={"Edit"}
             {...assetActionDisabledProps(disabledReason)}

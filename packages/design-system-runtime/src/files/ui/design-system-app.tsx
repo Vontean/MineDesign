@@ -44,6 +44,7 @@ import { AddTokenDialog, NEW_TOKEN_GROUP_SENTINEL } from "../../editor/add-token
 import { AssetDetailsDialog, AssetDetailsPreview } from "../../editor/asset-details";
 import { useAssetGroupEditor } from "../../editor/asset-group-editor";
 import { AssetGroupsList, AssetTileThumbnail } from "../../editor/asset-groups";
+import { readAssetSvgSource } from "../../editor/asset-metadata";
 import { FONT_FILE_ACCEPT, useBlobDataUrls } from "../../editor/asset-resources";
 import { collectDownloadFiles, createStoredZip, downloadZipBaseName, extractDroppedFiles, MAX_DROPPED_FILES, readDownloadFileBytes, saveDownloadFile, unsupportedDownloadMessage } from "../../editor/asset-upload";
 import { chooseClaudeDeliveryRoad, createClaudeDeliveryContextStore, deliverClaudeRequest } from "../../editor/claude-delivery";
@@ -101,7 +102,8 @@ import { assessAssetReclamation, assetStorageUsageMessage, getAssetsCatalogState
 import { inferComponentPropControls } from "../../model/component-inference";
 import { type ComponentInspectionModel, inspectComponentForCatalog } from "../../model/component-props";
 import { humanizeDocumentFilename } from "../../model/derive-system";
-import { deleteDesignSystemFiles, fileFitsInlineBudgets, renameDesignSystemFile, sanitizeUploadFileName, setAdditionalDocument, setDesignSystemReadme } from "../../model/file-commands";
+import { deleteDesignSystemFiles, fileFitsInlineBudgets, renameDesignSystemFile, sanitizeUploadFileName, setAdditionalDocument, setDesignSystemFile, setDesignSystemReadme } from "../../model/file-commands";
+import type { AssetsDensity, AssetsSurfaceMode, AssetsViewMode, AssetPreviewSurface } from "../../contracts/editor-runtime";
 import { assetKindForPath, DESIGN_SYSTEM_PATHS, fileExtension, mimeTypeForPath, pathBasename, pathDirname } from "../../model/file-policy";
 import { DESIGN_SYSTEM_INLINE_LIMITS, isUnboundedFileParsing } from "../../model/file-table";
 import { deleteFontFace } from "../../model/font-component-commands";
@@ -1001,15 +1003,64 @@ function DesignSystemApp(): React.ReactElement {
     [openAssetPath, setOpenAssetPath] = (
       reactArtifactRoot as typeof React
     ).useState<string | null>(null),
-    openAsset = reactArtifactRoot.useMemo(
-      () =>
-        openAssetPath === null
-          ? null
-          : (view.assetGroups
-              .flatMap((group) => group.assets)
-              .find((asset) => asset.path === openAssetPath) ?? null),
-      [openAssetPath, view.assetGroups],
-    ),
+    [assetsSurface, setAssetsSurface] = (
+      reactArtifactRoot as typeof React
+    ).useState<AssetsSurfaceMode>("auto"),
+    [assetsDensity, setAssetsDensity] = (
+      reactArtifactRoot as typeof React
+    ).useState<AssetsDensity>("md"),
+    [assetsViewMode, setAssetsViewMode] = (
+      reactArtifactRoot as typeof React
+    ).useState<AssetsViewMode>("grid"),
+    openAssetContext = reactArtifactRoot.useMemo(() => {
+      if (openAssetPath === null) {
+        return null;
+      }
+      for (let group of view.assetGroups) {
+        let index = group.assets.findIndex(
+          (asset) => asset.path === openAssetPath,
+        );
+        if (index >= 0) {
+          return {
+            asset: group.assets[index],
+            group: group,
+            index: index,
+          };
+        }
+      }
+      return null;
+    }, [openAssetPath, view.assetGroups]),
+    openAsset = openAssetContext?.asset ?? null,
+    copyAssetPath = (asset: EditorAsset): void => {
+      void copyTextToClipboard(asset.path).then((copied) => {
+        if (copied) {
+          showEditorNotification(
+            uiMessage("design-system.assets.copiedPath", { path: asset.path }),
+          );
+        }
+      });
+    },
+    copyAssetSvg = (asset: EditorAsset): void => {
+      void readAssetSvgSource(
+        asset,
+        snapshot.files,
+        snapshot.storage,
+      ).then((svgText) => {
+        if (svgText === null) {
+          showEditorNotification(
+            uiMessage("design-system.assets.copySvgFailed", { name: asset.name }),
+          );
+          return;
+        }
+        void copyTextToClipboard(svgText).then((copied) => {
+          showEditorNotification(
+            copied
+              ? uiMessage("design-system.assets.copiedSvg", { name: asset.name })
+              : uiMessage("design-system.assets.copySvgFailed", { name: asset.name }),
+          );
+        });
+      });
+    },
     storageUsageText = assetStorageUsageMessage(blobCatalogue, {
       bytes: snapshot.blobBytesUsed,
       files: uniqueStoredBlobCount(snapshot.storage),
@@ -1225,12 +1276,18 @@ function DesignSystemApp(): React.ReactElement {
       getFileHandoffAction: () => fileHandoffAction,
     }),
     showWelcome = starter.hint || uploadPanelOpen,
-    renderAssetThumbnail = (thumbnail: import("../../contracts/editor-runtime").AssetThumbnail): React.ReactElement => (
+    renderAssetThumbnail = (
+      thumbnail: import("../../contracts/editor-runtime").AssetThumbnail,
+      surface?: AssetPreviewSurface,
+      density?: AssetsDensity,
+    ): React.ReactElement => (
       <AssetDetailsPreview
         asset={thumbnail}
         files={snapshot.files}
         storage={snapshot.storage}
         size={"tile"}
+        surface={surface}
+        density={density}
       />
     ),
     renderUploadThumbnail = (file: File): React.ReactElement => {
@@ -1341,6 +1398,8 @@ function DesignSystemApp(): React.ReactElement {
       scroller: scrollerRef,
       openAsset: setOpenAssetPath,
       downloadAsset: downloadAsset,
+      copyPath: copyAssetPath,
+      copySvg: copyAssetSvg,
       askRemove: setConfirmation,
       removed: announceUndoableChange,
       reveal: revealAsset,
@@ -1607,6 +1666,159 @@ function DesignSystemApp(): React.ReactElement {
           ]
         : undefined,
     sectionHeaderActions = (sectionId: string): React.ReactNode => {
+      if (sectionId === "assets") {
+        const assetsButtonClass = (active: boolean, iconOnly = false): string =>
+          "ds-theme-seg-btn ds-assets-seg-btn" +
+          (iconOnly ? " ds-assets-seg-icon" : "") +
+          (active ? " is-active" : "");
+        return (
+          <div className={"ds-assets-controls flex flex-wrap items-center gap-sm"} {...UNCOMMENTABLE_PROPS}>
+            {[
+              <div
+                key={"surface"}
+                className={"ds-theme-seg ds-assets-seg"}
+                role={"radiogroup"}
+                aria-label={uiMessage("design-system.assets.surfaceLabel")}
+                data-testid={"ds-assets-surface"}
+              >
+                {[
+                  <button
+                    key={"auto"}
+                    type={"button"}
+                    role={"radio"}
+                    aria-checked={assetsSurface === "auto"}
+                    className={assetsButtonClass(assetsSurface === "auto")}
+                    data-testid={"ds-assets-surface-auto"}
+                    onClick={() => setAssetsSurface("auto")}
+                  >
+                    <Icon name={"Sun"} size={"xs"} />
+                    <span>{uiMessage("design-system.assets.surfaceLight")}</span>
+                  </button>,
+                  <button
+                    key={"dark"}
+                    type={"button"}
+                    role={"radio"}
+                    aria-checked={assetsSurface === "dark"}
+                    className={assetsButtonClass(assetsSurface === "dark")}
+                    data-testid={"ds-assets-surface-dark"}
+                    onClick={() => setAssetsSurface("dark")}
+                  >
+                    <Icon name={"Moon"} size={"xs"} />
+                    <span>{uiMessage("design-system.assets.surfaceDark")}</span>
+                  </button>,
+                  <button
+                    key={"checker"}
+                    type={"button"}
+                    role={"radio"}
+                    aria-checked={assetsSurface === "checker"}
+                    className={assetsButtonClass(assetsSurface === "checker")}
+                    data-testid={"ds-assets-surface-checker"}
+                    onClick={() => setAssetsSurface("checker")}
+                  >
+                    <span className={"ds-checker-dot"} aria-hidden={"true"} />
+                    <span>{uiMessage("design-system.assets.surfaceChecker")}</span>
+                  </button>,
+                ]}
+              </div>,
+              assetsViewMode === "grid" ? (
+                <div
+                  key={"density"}
+                  className={"ds-theme-seg ds-assets-seg"}
+                  role={"radiogroup"}
+                  aria-label={uiMessage("design-system.assets.densityLabel")}
+                  data-testid={"ds-assets-density"}
+                >
+                  {[
+                    <button
+                      key={"sm"}
+                      type={"button"}
+                      role={"radio"}
+                      aria-checked={assetsDensity === "sm"}
+                      aria-label={uiMessage("design-system.assets.densitySmTitle")}
+                      title={uiMessage("design-system.assets.densitySmTitle")}
+                      className={assetsButtonClass(assetsDensity === "sm")}
+                      data-testid={"ds-assets-density-sm"}
+                      onClick={() => setAssetsDensity("sm")}
+                    >
+                      <span>{uiMessage("design-system.assets.densitySm")}</span>
+                    </button>,
+                    <button
+                      key={"md"}
+                      type={"button"}
+                      role={"radio"}
+                      aria-checked={assetsDensity === "md"}
+                      aria-label={uiMessage("design-system.assets.densityMdTitle")}
+                      title={uiMessage("design-system.assets.densityMdTitle")}
+                      className={assetsButtonClass(assetsDensity === "md")}
+                      data-testid={"ds-assets-density-md"}
+                      onClick={() => setAssetsDensity("md")}
+                    >
+                      <span>{uiMessage("design-system.assets.densityMd")}</span>
+                    </button>,
+                    <button
+                      key={"lg"}
+                      type={"button"}
+                      role={"radio"}
+                      aria-checked={assetsDensity === "lg"}
+                      aria-label={uiMessage("design-system.assets.densityLgTitle")}
+                      title={uiMessage("design-system.assets.densityLgTitle")}
+                      className={assetsButtonClass(assetsDensity === "lg")}
+                      data-testid={"ds-assets-density-lg"}
+                      onClick={() => setAssetsDensity("lg")}
+                    >
+                      <span>{uiMessage("design-system.assets.densityLg")}</span>
+                    </button>,
+                  ]}
+                </div>
+              ) : null,
+              <div
+                key={"view"}
+                className={"ds-theme-seg ds-assets-seg"}
+                role={"radiogroup"}
+                aria-label={uiMessage("design-system.assets.viewLabel")}
+                data-testid={"ds-assets-view"}
+              >
+                {[
+                  <button
+                    key={"grid"}
+                    type={"button"}
+                    role={"radio"}
+                    aria-checked={assetsViewMode === "grid"}
+                    aria-label={uiMessage("design-system.assets.viewGrid")}
+                    title={uiMessage("design-system.assets.viewGrid")}
+                    className={assetsButtonClass(assetsViewMode === "grid", true)}
+                    data-testid={"ds-assets-view-grid"}
+                    onClick={() => setAssetsViewMode("grid")}
+                  >
+                    <Icon name={"Grid"} size={"xs"} />
+                  </button>,
+                  <button
+                    key={"list"}
+                    type={"button"}
+                    role={"radio"}
+                    aria-checked={assetsViewMode === "list"}
+                    aria-label={uiMessage("design-system.assets.viewList")}
+                    title={uiMessage("design-system.assets.viewList")}
+                    className={assetsButtonClass(assetsViewMode === "list", true)}
+                    data-testid={"ds-assets-view-list"}
+                    onClick={() => setAssetsViewMode("list")}
+                  >
+                    <Icon name={"ListBullet"} size={"xs"} />
+                  </button>,
+                ]}
+              </div>,
+              editable !== undefined && addFiles !== undefined ? (
+                <SectionAddButton
+                  key={"add"}
+                  label={uiMessage("design-system.designSystemApp.newSet")}
+                  onClick={showNewAssetGroup}
+                  data-testid={"ds-page-add-" + sectionId}
+                />
+              ) : null,
+            ]}
+          </div>
+        );
+      }
       if (editable === undefined) {
         return;
       }
@@ -1642,19 +1854,6 @@ function DesignSystemApp(): React.ReactElement {
             data-testid={"ds-page-add-" + sectionId}
           />
         );
-      }
-      if (sectionId === "assets") {
-        if (addFiles === undefined) {
-          return undefined;
-        } else {
-          return (
-            <SectionAddButton
-              label={uiMessage("design-system.designSystemApp.newSet")}
-              onClick={showNewAssetGroup}
-              data-testid={"ds-page-add-" + sectionId}
-            />
-          );
-        }
       }
       if (isExtraTokenSection(sectionId)) {
         let value = view.extras.find(
@@ -1698,6 +1897,16 @@ function DesignSystemApp(): React.ReactElement {
             setText: (path: string, text: string): void =>
               void editable.set("doc:" + path, (documentContent) =>
                 setAdditionalDocument(documentContent, path, text),
+              ),
+            done: () => editable.seal(),
+          },
+    editAssetGroupReadme =
+      editable === undefined
+        ? undefined
+        : {
+            setText: (path: string, text: string): void =>
+              void editable.set("asset-readme:" + path, (documentContent) =>
+                setDesignSystemFile(documentContent, path, text),
               ),
             done: () => editable.seal(),
           },
@@ -2129,9 +2338,20 @@ function DesignSystemApp(): React.ReactElement {
             <AssetGroupsList
               groups={view.assetGroups}
               tiles={assetManager.tiles}
+              viewMode={assetsViewMode}
+              density={assetsDensity}
+              surface={assetsSurface}
+              files={snapshot.files}
+              storage={snapshot.storage}
               reveal={assetSearchReveal}
               renderThumb={renderAssetThumbnail}
               onOpen={(asset: EditorAsset) => setOpenAssetPath(asset.path)}
+              onCopyPath={copyAssetPath}
+              onCopySvg={copyAssetSvg}
+              onEditGroupReadme={editAssetGroupReadme}
+              onNavigateLink={(href: string, basePath?: string) =>
+                handleNavigateMarkdownLinkRef.current(href, basePath)
+              }
               onUpload={
                 addFiles === undefined
                   ? undefined
@@ -2155,7 +2375,7 @@ function DesignSystemApp(): React.ReactElement {
                       let value =
                           /\.[A-Za-z0-9]{1,8}$/.exec(asset.name)?.[0] ?? "",
                         extension =
-                          /\.(png|jpe?g|gif|webp|avif|svg|pdf|md|mdx|txt|json|woff2?|ttf|otf)$/i,
+                          /\.(png|jpe?g|gif|webp|avif|svg|lottie|mp4|webm|mov|pdf|md|mdx|txt|json|woff2?|ttf|otf)$/i,
                         renamedPath =
                           value !== "" &&
                           !newPath.toLowerCase().endsWith(value.toLowerCase())
@@ -3070,13 +3290,20 @@ function DesignSystemApp(): React.ReactElement {
                     >
                       <PipelineChangeSummary change={lastChange} />
                     </footer>
-                  ), openAsset !== null
+                  ), openAsset !== null && openAssetContext !== null
                     ? (() => {
                         const AssetDialogElement = AssetDetailsDialog;
                         const assetDialogProps = {
                           asset: openAsset,
                           files: snapshot.files,
                           storage: snapshot.storage,
+                          siblings: openAssetContext.group.assets,
+                          siblingIndex: openAssetContext.index,
+                          onNavigate: (nextAsset: EditorAsset) =>
+                            setOpenAssetPath(nextAsset.path),
+                          initialSurface: assetsSurface,
+                          onCopyPath: copyAssetPath,
+                          onCopySvg: copyAssetSvg,
                           focusName: assetManager.renaming === openAsset.path,
                           onClose: () => {
                             setOpenAssetPath(null);
@@ -3138,9 +3365,8 @@ function DesignSystemApp(): React.ReactElement {
                                   );
                                 },
                         };
-                        const assetDialogKey = openAsset.path;
                         return (
-                          <AssetDialogElement key={assetDialogKey} {...assetDialogProps} />
+                          <AssetDialogElement {...assetDialogProps} />
                         );
                       })()
                     : null, assetManager.overlay, assetGroupDialog, tokenFlow.dialog !== null ? (

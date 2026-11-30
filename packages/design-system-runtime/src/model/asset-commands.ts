@@ -268,8 +268,12 @@ function moveAssetsToGroup(
   return updateAssetGroupMetadata(working, (metadata): boolean => {
     let value = Object.keys(working.files).flatMap((filePath) => {
         let pathParts = parseAssetGroupPath(filePath),
-          assetKind = assetKindForPath(filePath);
-        if (pathParts !== null && pathParts.group === group && assetKind !== "font") {
+          assetKind = assetKindForPath(filePath, working.files[filePath]);
+        if (
+          pathParts !== null &&
+          pathParts.group === group &&
+          pathParts.key.toLowerCase() !== "readme.md"
+        ) {
           return [
             {
               key: pathParts.key,
@@ -296,10 +300,7 @@ function moveAssetsToGroup(
       0,
       ...movedKeys.filter((key) => entries.has(key)),
     );
-    let items = [
-      ...remainingKeys.filter((key): boolean => entries.get(key) === true),
-      ...remainingKeys.filter((key): boolean => entries.get(key) !== true),
-    ];
+    let items = remainingKeys;
     if (
       items.length === orderedKeys.length &&
       items.every((key, index): boolean => key === orderedKeys[index])
