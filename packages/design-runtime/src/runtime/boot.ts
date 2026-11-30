@@ -6,6 +6,7 @@
 import { createRuntime, createStreamingTracker } from "./registry";
 import { RUNTIME_CSS, mountDesignDocument } from "./document";
 import { beginErrorReporting, createErrorReporter, setErrorReporter } from "./errors";
+import { createMotionEngine } from "./motion";
 import {
   REACT_CDN_INTEGRITY,
   REACT_CDN_URL,
@@ -77,6 +78,7 @@ export function bootRuntime(): RuntimeValue {
             mounted: mounted,
             propsMeta: (entry && entry.propsMeta) || null,
             preview: (entry && entry.preview) || null,
+            motion: (entry && entry.motion) || null,
             tellsErrors: true,
           },
           "*",
@@ -102,6 +104,7 @@ export function bootRuntime(): RuntimeValue {
         (): RuntimeValue => streaming.live(),
       ),
     );
+  const motion = createMotionEngine(document, (): unknown => runtime.registry.entries[rootName]?.motion);
   const api: RuntimeValue = {
     __dcUpdate: (
       name?: RuntimeValue,
@@ -126,9 +129,11 @@ export function bootRuntime(): RuntimeValue {
       const mountedRootName: RuntimeValue = mountDesignDocument(runtime, document);
       mountedRootName != null && ((rootName = mountedRootName), (mounted = true));
       notifyBooted();
+      motion.refresh();
       beginErrorReporting();
     },
     __dcRegistry: runtime.registry.entries,
+    __dcMotion: motion,
     getDC: (name?: RuntimeValue): RuntimeValue => runtime.getDC(name),
     DCLogic: runtime.StreamableLogic,
     StreamableLogic: runtime.StreamableLogic,

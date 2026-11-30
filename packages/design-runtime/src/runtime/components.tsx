@@ -36,6 +36,10 @@ export var StreamableLogic: RuntimeValue = class {
   forceUpdate(): RuntimeValue {
     this.__host && this.__host.forceUpdate();
   }
+  /** 播放 `$motion` 里的一组动效（trigger 为 manual 的组由脚本这样触发）。 */
+  playMotion(groupId?: RuntimeValue): RuntimeValue {
+    typeof window !== "undefined" && window.__dcMotion && window.__dcMotion.play(String(groupId));
+  }
   componentDidMount(): RuntimeValue {}
   componentDidUpdate(previousProps?: RuntimeValue): RuntimeValue {}
   componentWillUnmount(): RuntimeValue {}

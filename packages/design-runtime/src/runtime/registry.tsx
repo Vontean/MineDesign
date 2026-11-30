@@ -158,6 +158,7 @@ export function createRuntime(
         }
         parsed.props && (entry.propsMeta = parsed.props);
         parsed.preview && (entry.preview = parsed.preview);
+        parsed.motion !== undefined && (entry.motion = parsed.motion);
         parsed.template && !entry.html && updateHtml(name, parsed.template);
         parsed.js && !entry.Logic && updateJs(name, parsed.js);
       })
@@ -267,10 +268,11 @@ export function createRuntime(
       setStreaming(name, "js", !!streaming);
       streaming || updateJs(name, content);
     } else if (kind === "props") {
-      const { props: props, preview: preview } = parsePropsMetadata(content),
+      const { props: props, preview: preview, motion: motion } = parsePropsMetadata(content),
         entry: RuntimeValue = registry.get(name);
       entry.propsMeta = props ?? undefined;
       entry.preview = preview;
+      entry.motion = motion;
       registry.bump(name);
     }
   }
@@ -291,6 +293,7 @@ export function createRuntime(
     const entry: RuntimeValue = registry.get(name);
     parsed.props && (entry.propsMeta = parsed.props);
     parsed.preview && (entry.preview = parsed.preview);
+    parsed.motion !== undefined && (entry.motion = parsed.motion);
     parsed.template && updateHtml(name, parsed.template);
     parsed.js && updateJs(name, parsed.js);
   }
