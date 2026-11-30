@@ -392,6 +392,11 @@ interface EditorPickerApi {
     eventOrElement?: Dynamic,
     ..._unusedArgs: Dynamic[]
   ): Dynamic {
+    // 按住 Alt 移向测距标注时保持当前悬停，否则途经的元素会让测距跳走
+    var point: Dynamic = eventOrElement && typeof eventOrElement.clientX === "number"
+      ? { x: eventOrElement.clientX, y: eventOrElement.clientY }
+      : lastPointer;
+    if (measurementEnabled && point && selectionChrome.isOverMeasureLabel(point.x, point.y)) return;
     var hit: Dynamic = resolveHitTarget(
       eventOrElement,
       deepPickingEnabled ? "deep" : "click",
@@ -1154,6 +1159,13 @@ interface EditorPickerApi {
       !textSession.current && selectedTemplateIds.length > 0 && !dragGesture &&
       !elementTransform.active && !strokeEndpoint.active && !marquee.active &&
       !drawing.shapeActive && !drawing.penActive && !drawing.hasPenOverlay,
+    cssPixels: chromePixels,
+    writableTid(element: Element) {
+      const tid = parseInt(element.getAttribute("data-dc-tpl") ?? "", 10);
+      if (!Number.isSafeInteger(tid) || readOnly || isNestedComponentImport(element)) return null;
+      const rootName = editorRootName();
+      return !rootName || componentScopeName(element) === rootName ? tid : null;
+    },
     busyDrops: () => activeDropTokenCount > 0 ? activeDropTokens : null,
     readGuides: () => dragGesture && absoluteDragSnapping.guides,
     findOuterComponentHost,

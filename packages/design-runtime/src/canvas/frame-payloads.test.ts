@@ -52,3 +52,18 @@ it('钢笔路径的点换算后超出范围时整条丢弃', () => {
   expect(parse({ pen }, { gripless: true }).pen).toBeNull();
   expect(parse({ pen: { ...pen, d: 'Z' } }).pen).toBeNull();
 });
+
+it('测距标注带来源时只保留间距属性与有限数值；不合法的来源整体丢弃', () => {
+  const label = { x: 5, y: 0, text: '14', axis: 'y', span: [0, 14] };
+  const gap = { kind: 'gap', value: 8, tid: 1, prop: 'gap', auto: true, reset: ['justify-content', 'flex-start'] };
+  const margin = { kind: 'margin', value: 6, side: 'top', tid: 3, prop: 'margin-top' };
+  const labels = (src: unknown) => parse({ measure: { lines: [{ x1: 0, y1: 0, x2: 0, y2: 14 }], labels: [{ ...label, src }] } }).measure?.labels;
+  expect(labels({ parts: [gap, margin] })).toEqual([{ ...label, span: [0, 14], src: { parts: [gap, margin] } }]);
+  expect(labels({ reason: 'between' })?.[0].src).toEqual({ reason: 'between' });
+  // 非间距属性不可写；非法的排列重置被丢弃
+  expect(labels({ parts: [{ ...margin, prop: 'width' }] })?.[0].src).toEqual({ parts: [{ ...margin, prop: null, tid: null }] });
+  expect(labels({ parts: [{ ...gap, reset: ['display', 'none'] }] })?.[0].src).toEqual({ parts: [{ kind: 'gap', value: 8, tid: 1, prop: 'gap', auto: true }] });
+  expect(labels({ parts: [{ ...margin, value: Infinity }] })?.[0].src).toBeUndefined();
+  expect(labels({ reason: 'whatever' })?.[0].src).toBeUndefined();
+  expect(labels({ parts: [margin, margin, margin, margin] })?.[0].src).toBeUndefined();
+});

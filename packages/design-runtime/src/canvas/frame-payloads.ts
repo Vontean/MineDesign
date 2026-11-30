@@ -5,6 +5,7 @@
  */
 import { parseObjectClipPath, parseObjectPosition } from "../editor/media/object-crop";
 import { getHiddenPickerTags } from "../editor/picker/hidden-tags";
+import { maxSpacingParts, type SpacingPart, type SpacingSource } from "../geometry/spacing-source";
 import { minFramelessArtboardDimension as minArtboardMeasuredSize, maxCanvasItemDimension as maxArtboardMeasuredSize } from "../platform/file-content";
 
 /** 画板内容区的尺寸（画板像素）。 */
@@ -66,7 +67,18 @@ export interface ChromeLine {
 /** 测距：线段与数值标注。ext 为 1 的线段是延长线。 */
 export interface ChromeMeasure {
   lines: Array<ChromeLine & { ext?: 1 }>;
-  labels: Array<{ x: number; y: number; text: string; axis: "x" | "y" }>;
+  labels: ChromeMeasureLabel[];
+}
+
+export interface ChromeMeasureLabel {
+  x: number;
+  y: number;
+  text: string;
+  axis: "x" | "y";
+  /** 测距线在轴向上的起止坐标。 */
+  span?: [number, number];
+  /** 距离来源；画布据此就地编辑间距。 */
+  src?: SpacingSource;
 }
 
 export interface ChromeGuide {
@@ -172,6 +184,37 @@ export function artboardContentSizeDescriptor<Component>(
   component: Component,
 ): (ArtboardBox & { component: Component }) | undefined {
   return box ? { w: box.w, h: box.h - rowHeight, component } : undefined;
+}
+
+const spacingReasons = new Set<string>(["absolute", "between", "unrelated", "flow", "collapse", "align", "complex", "multiple", "locked", "unknown"]);
+const spacingSides = new Set<string>(["top", "right", "bottom", "left"]);
+const spacingKinds = new Set<string>(["gap", "margin", "padding", "border", "auto"]);
+const spacingProps = /^(gap|row-gap|column-gap|(margin|padding)-(top|right|bottom|left))$/;
+const spacingResets: Record<string, string> = { "justify-content": "flex-start|start", "align-content": "start" };
+
+/** 校验测距来源：只接受间距相关属性与有限数值，其余整体丢弃。 */
+export function parseSpacingSource(raw: unknown): SpacingSource | null {
+  const source = raw as Loose;
+  if (!source || typeof source != "object") return null;
+  if (typeof source.reason == "string") return spacingReasons.has(source.reason) ? { reason: source.reason as Extract<SpacingSource, { reason: unknown }>["reason"] } : null;
+  if (!Array.isArray(source.parts) || source.parts.length === 0 || source.parts.length > maxSpacingParts) return null;
+  const parts: SpacingPart[] = [];
+  for (const part of source.parts as Array<Record<string, any>>) {
+    const value = finite(part?.value);
+    if (!part || !spacingKinds.has(part.kind) || value == null || Math.abs(value) > 1e5) return null;
+    const writable = Number.isSafeInteger(part.tid) && typeof part.prop == "string" && spacingProps.test(part.prop);
+    const reset = Array.isArray(part.reset) && typeof part.reset[0] == "string" && typeof part.reset[1] == "string" &&
+      (spacingResets[part.reset[0]] ?? "").split("|").includes(part.reset[1]) ? [part.reset[0], part.reset[1]] as [string, string] : null;
+    parts.push({
+      kind: part.kind, value,
+      ...(spacingSides.has(part.side) ? { side: part.side } : null),
+      ...(part.auto === true ? { auto: true as const } : null),
+      tid: writable ? part.tid : null,
+      prop: writable ? part.prop : null,
+      ...(writable && reset ? { reset } : null),
+    });
+  }
+  return source.overlap === true ? { parts, overlap: true } : { parts };
 }
 
 /**
@@ -286,7 +329,16 @@ export function parseSelectionChromePayload(
       const lx = finite(label?.x),
         ly = finite(label?.y);
       if (lx == null || ly == null || typeof label.text != "string" || !/^\d{1,6}$/.test(label.text)) continue;
-      labels.push({ x: clampX(lx), y: clampY(ly), text: label.text, axis: label.axis === "y" ? "y" : "x" });
+      const axis = label.axis === "y" ? "y" : "x";
+      const clampAxis = axis === "x" ? clampX : clampY;
+      const span = Array.isArray(label.span) ? label.span.map(finite) : null;
+      const src = parseSpacingSource(label.src);
+      labels.push({
+        x: clampX(lx), y: clampY(ly), text: label.text, axis,
+        ...(span && span.length === 2 && span[0] != null && span[1] != null && span[0] <= span[1]
+          ? { span: [clampAxis(span[0]), clampAxis(span[1])] as [number, number] } : null),
+        ...(src ? { src } : null),
+      });
     }
     if (lines.length > 0) measure = { lines, labels };
   }

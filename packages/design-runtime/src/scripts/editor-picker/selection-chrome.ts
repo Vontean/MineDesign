@@ -1,4 +1,5 @@
 import { buildDistanceGuides } from "./alignment-guides";
+import { resolveMeasureSources } from "./spacing-dom";
 import { firstRenderedInstance, isRenderedElement, textContentBounds, type ElementBounds } from "./element-bounds";
 import { expandedSvgBounds, outerSvgElement } from "./element-query";
 import { ancestorTransformInfo } from "./element-transform-geometry";
@@ -18,6 +19,10 @@ interface SelectionChromeOptions {
   endpointActive(): boolean;
   isTextPartSelected(): boolean;
   canMeasure(): boolean;
+  /** 当前画板里可写回样式的模板 id；不可写时为 null。 */
+  writableTid(element: Element): number | null;
+  /** 屏幕像素换算为画板像素（画布缩放）。 */
+  cssPixels(pixels: number): number;
   busyDrops(): Record<string, number> | null;
   readGuides(): Dynamic;
   findOuterComponentHost(): Element | null;
@@ -106,14 +111,45 @@ export function createSelectionChrome(options: SelectionChromeOptions) {
     return resolveSelectedSvgElement(element, members, outerSvgElement, options.editableLine);
   }
 
+  let measureLabels: Array<{ x: number; y: number; text: string; axis: "x" | "y" }> = [];
+  let measureLines: Array<{ x1: number; y1: number; x2: number; y2: number }> = [];
+
+  /**
+   * 指针是否在当前测距线附近或标注上。标注画在画布叠层里，指针移向它时会经过别的元素；
+   * 在这条通道里保持当前悬停，测距不会跳走。标注尺寸按字号与内边距估算。
+   */
+  function isOverMeasureLabel(x: number, y: number) {
+    const corridor = options.cssPixels(16);
+    for (const line of measureLines) {
+      const horizontal = line.y1 === line.y2;
+      const along = horizontal ? x >= line.x1 - corridor && x <= line.x2 + corridor : y >= line.y1 - corridor && y <= line.y2 + corridor;
+      const across = horizontal ? Math.abs(y - line.y1) <= corridor : Math.abs(x - line.x1) <= corridor;
+      if (along && across) return true;
+    }
+    for (const label of measureLabels) {
+      const width = options.cssPixels(label.text.length * 7 + 22);
+      const height = options.cssPixels(26);
+      const offset = options.cssPixels(5);
+      const inside = label.axis === "x"
+        ? Math.abs(x - label.x) <= width / 2 && y >= label.y && y <= label.y + offset + height
+        : x >= label.x && x <= label.x + offset + width && Math.abs(y - label.y) <= height / 2;
+      if (inside) return true;
+    }
+    return false;
+  }
+
   function buildMeasurement(clip: ClipAxes, members: Dynamic) {
+    measureLabels = [];
+    measureLines = [];
     if (!options.canMeasure()) return null;
     let firstSelected: Element | null = null;
+    let selectedCount = 0;
     let selection: { l: number; t: number; r: number; b: number } | null = null;
     for (const element of markedElements(selectionStamp)) {
       const rect = selectedSvg(element, members).getBoundingClientRect();
       if (!validRect(rect) || !isRenderedElement(element)) continue;
       firstSelected ??= element;
+      selectedCount++;
       selection = selection ? {
         l: Math.min(selection.l, rect.left), t: Math.min(selection.t, rect.top),
         r: Math.max(selection.r, rect.right), b: Math.max(selection.b, rect.bottom),
@@ -124,11 +160,15 @@ export function createSelectionChrome(options: SelectionChromeOptions) {
     const hover = firstRenderedInstance(markedElements(hoverStamp));
     let reference = hover && !hover.hasAttribute(selectionStamp) ? options.svgBounds(hover) : null;
     if (reference && !validRect(reference)) reference = null;
+    let referenceElement: Element | null = reference ? hover : null;
     const root = options.findOuterComponentHost();
     for (let parent = firstSelected.parentElement; parent && !reference; parent = parent.parentElement) {
       if (!parent.hasAttribute("data-dc-tpl") && parent !== root) continue;
       const rect = parent.getBoundingClientRect();
-      if (validRect(rect)) reference = rect;
+      if (validRect(rect)) {
+        reference = rect;
+        referenceElement = parent;
+      }
     }
     const bounds = reference
       ? { l: reference.left, t: reference.top, r: reference.right, b: reference.bottom }
@@ -149,7 +189,27 @@ export function createSelectionChrome(options: SelectionChromeOptions) {
     const labels = guides.labels.filter(({ x, y }: Dynamic) =>
       !(clip.x && (x < 0 || x > innerWidth)) && !(clip.y && (y < 0 || y > innerHeight)),
     );
-    return lines.length ? { lines, labels } : null;
+    if (!lines.length) return null;
+    // 每个标注附带距离来源与测距线在轴向上的起止，画布据此拆分编辑。
+    const sources = selectedCount === 1
+      ? resolveMeasureSources({
+        selected: firstSelected, reference: referenceElement, labels,
+        scale: ancestorTransformInfo(firstSelected).scale, writableTid: options.writableTid,
+      })
+      : labels.map(() => ({ reason: "multiple" as const }));
+    const separate = referenceElement != null && referenceElement === hover &&
+      !referenceElement.contains(firstSelected) && !firstSelected.contains(referenceElement);
+    labels.forEach((label: Dynamic, index: number) => {
+      const main = guides.lines.find((line: Dynamic) => !line.ext && (label.axis === "x"
+        ? line.y1 === label.y && line.y2 === label.y && line.x1 <= label.x && line.x2 >= label.x
+        : line.x1 === label.x && line.x2 === label.x && line.y1 <= label.y && line.y2 >= label.y));
+      if (main) label.span = label.axis === "x" ? [main.x1, main.x2] : [main.y1, main.y2];
+      label.src = sources[index];
+      // 两个分开的元素之间、可编辑的测距线才留通道：中间是空白，不会挡住别的悬停目标。
+      if (main && separate && "parts" in label.src) measureLines.push(main);
+    });
+    measureLabels = labels;
+    return { lines, labels };
   }
 
   function paint() {
@@ -243,5 +303,9 @@ export function createSelectionChrome(options: SelectionChromeOptions) {
       options.isArtboardHovered() && visible, transform?.pen || null);
   }
 
-  return { paint, connect, disconnect, clear: () => emit([], null), forgetPayload: () => { lastPayload = null; } };
+  return {
+    paint, connect, disconnect, isOverMeasureLabel,
+    clear: () => { measureLabels = []; measureLines = []; emit([], null); },
+    forgetPayload: () => { lastPayload = null; },
+  };
 }
