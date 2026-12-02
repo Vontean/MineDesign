@@ -1,5 +1,4 @@
 import { uiMessage } from "@minedesign/contracts/ui-messages";
-import { mdnCommentMode, mdnToggleCommentMode } from "../../comments/feedback-panel";
 import { npm_useLocalStorage_QP } from "../../dependencies";
 import { reactChromeTheme as React } from "../../editor/chrome/theme";
 import {
@@ -124,42 +123,13 @@ interface PanelFeedback {
 
 export function useHostedInspectorPanel(
   feedback: PanelFeedback | null,
-  commenting: boolean,
   inspectorOpen: boolean,
   setInspectorOpen: SetOpen,
 ) {
-  const { useEffect, useRef } = React;
-  const panelOpen = feedback != null && (commenting || inspectorOpen);
-  const activeCommentMode: Ref<boolean> = useRef(commenting);
-  const openBeforeComments: Ref<boolean | null> = useRef(null);
-  activeCommentMode.current = commenting;
-
-  useEffect(() => {
-    if (!feedback) return;
-    mdnCommentMode.set(commenting);
-    if (commenting) {
-      openBeforeComments.current = inspectorOpen;
-      setInspectorOpen(true);
-    } else if (openBeforeComments.current !== null) {
-      setInspectorOpen(mdnCommentMode.keepPanelOnExit || openBeforeComments.current);
-      mdnCommentMode.keepPanelOnExit = false;
-      openBeforeComments.current = null;
-    }
-  }, [feedback, commenting]);
-  useEffect(() => {
-    feedback?.panelChanged(panelOpen);
-  }, [feedback, panelOpen]);
-  useEffect(() => feedback?.onPanelRequest((open) => {
-    if (!open && activeCommentMode.current) openBeforeComments.current = false;
-    setInspectorOpen(open);
-  }), [feedback, setInspectorOpen]);
-  useEffect(() => {
-    if (!feedback || inspectorOpen || !activeCommentMode.current) return;
-    openBeforeComments.current = false;
-    mdnToggleCommentMode();
+  React.useEffect(() => {
+    feedback?.panelChanged(inspectorOpen);
   }, [feedback, inspectorOpen]);
-
-  return panelOpen;
+  React.useEffect(() => feedback?.onPanelRequest(setInspectorOpen), [feedback, setInspectorOpen]);
 }
 
 export function InspectorPanelToggle({ open, toggle }: { open: boolean; toggle(moveFocus: boolean): void }) {
@@ -206,11 +176,13 @@ interface InspectorEntryOptions {
   clearFramePick(): void;
   setSelection(selection: Dynamic): void;
   focusArtboard(file: string): Promise<boolean>;
+  commentsTabSelected: boolean;
+  setCommentsTabSelected(selected: boolean): void;
   requestProperties(): void;
 }
 
 export function useInspectorEntryPoints(options: InspectorEntryOptions) {
-  const { editing, open, selectedFile, setOpen, abandonSelectionGesture, clearFramePick, focusArtboard } = options;
+  const { editing, open, selectedFile, setOpen, abandonSelectionGesture, clearFramePick, focusArtboard, setCommentsTabSelected } = options;
   const [tab, setTab] = npm_useLocalStorage_QP(DcEditorModeKey, null);
   const focusEpoch: Ref<number> = React.useRef(0);
   React.useEffect(() => { focusEpoch.current++; }, [open, tab]);
@@ -223,11 +195,12 @@ export function useInspectorEntryPoints(options: InspectorEntryOptions) {
     const epoch = ++focusEpoch.current;
     focusArtboard(file).then((focused) => {
       if (!focused || epoch !== focusEpoch.current) return;
+      setCommentsTabSelected(false);
       setOpen(true);
       setTab("tweaks");
     });
-  }, [clearFramePick, focusArtboard, setOpen, setTab, abandonSelectionGesture]);
-  const tweaksOpenFile = getTweakSelection(editing, open, tab, selectedFile);
+  }, [clearFramePick, focusArtboard, setOpen, setTab, abandonSelectionGesture, setCommentsTabSelected]);
+  const tweaksOpenFile = options.commentsTabSelected ? null : getTweakSelection(editing, open, tab, selectedFile);
   const toggleTweaks = React.useCallback((file: string) => {
     if (file !== tweaksOpenFile) return showTweaks(file);
     focusEpoch.current++;

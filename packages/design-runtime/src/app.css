@@ -13499,9 +13499,19 @@ html[data-theme-switching] *::after {
 .mdn-feedback-list-controls {
   display: flex;
   justify-content: flex-end;
+  gap: 4px;
+}
+.mdn-feedback-list-controls [aria-pressed="true"] {
+  background: var(--mdn-accent-soft);
+  color: var(--mdn-accent);
 }
 .mdn-feedback-list-controls [data-testid="mdn-feedback-filter"] {
   color: var(--cds-text-secondary);
+}
+.mdn-feedback-list-controls [data-testid="mdn-feedback-add"] svg,
+.mdn-feedback-list-controls [data-testid="mdn-feedback-filter"] svg:first-of-type {
+  width: 13px;
+  height: 13px;
 }
 .mdn-feedback-resolved li {
   grid-template-columns: minmax(0, 1fr);
@@ -13576,6 +13586,22 @@ html[data-theme-switching] *::after {
   top: 4px;
   right: 4px;
   display: flex;
+  align-items: center;
+}
+.mdn-feedback-row-actions [data-cds="Button"] {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
+  color: var(--mdn-text-secondary);
+}
+.mdn-feedback-row-actions [data-cds="Button"]:hover,
+.mdn-feedback-row-actions [data-cds="Button"]:focus-visible {
+  color: var(--mdn-text);
+}
+.mdn-feedback-row-actions svg {
+  width: 13px;
+  height: 13px;
 }
 .mdn-feedback-row-action {
   opacity: 0;
@@ -13593,8 +13619,9 @@ html[data-theme-switching] *::after {
   margin-top: 2px;
 }
 .mdn-feedback-edit textarea {
+  box-sizing: border-box;
   min-height: 52px;
-  max-height: 240px;
+  max-height: 360px;
   padding: 6px 8px;
   border: 0;
   border-radius: var(--mdn-radius-md);
@@ -13602,6 +13629,7 @@ html[data-theme-switching] *::after {
   box-shadow: 0 0 0 1px var(--cds-border);
   color: inherit;
   font: inherit;
+  overflow-y: auto;
   resize: vertical;
   outline: none;
 }
@@ -13689,24 +13717,6 @@ html[data-theme-switching] *::after {
   color: var(--cds-text-secondary);
   font-size: var(--cds-font-size-caption);
 }
-/* 画布评论卡片（comments/comment-cards.tsx）：固定屏幕尺寸，浮层底 + 浮动投影，虚线引线连到编号圆点 */
-.mdn-comment-cards {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-.mdn-comment-card-leaders {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-.mdn-comment-card-leaders line {
-  stroke: var(--mdn-accent, #3a83f7);
-  stroke-width: 1;
-  stroke-dasharray: 4 3;
-}
 /* MineDesign：测距标注的编辑态与提示。编辑时标注变成与选中元素编辑条同一套外观的小胶囊（浮层底、float 投影、全圆角、
    单按钮浮层高度），里面是名称、输入框与单位；输入框用选中灰底表示可输入。外层按画布缩放反向缩放，尺寸始终是屏幕像素 */
 .mdn-spacing-editor {
@@ -13767,123 +13777,163 @@ html[data-theme-switching] *::after {
   line-height: var(--mdn-tooltip-line);
   pointer-events: none;
 }
-.mdn-comment-card {
+/* 编号固定在锚点，正文和底板从编号展开。 */
+.mdn-comment-marker {
   position: absolute;
-  box-sizing: border-box;
-  padding: 4px 8px 8px;
-  border-radius: var(--mdn-radius-md);
-  background: var(--mdn-elevated);
-  box-shadow: var(--mdn-shadow-float);
-  color: var(--mdn-text);
-  font-size: var(--mdn-text-xs);
-  line-height: 16px;
-  cursor: default;
-  pointer-events: auto;
+  width: 0;
+  height: 0;
+  pointer-events: none;
 }
-.mdn-comment-card[data-expanded],
-.mdn-comment-card[data-editing] {
+.mdn-comment-marker[data-expanded] {
   z-index: 1;
 }
-.mdn-comment-card-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.mdn-comment-marker-number {
+  position: absolute;
+  top: -12px;
+  left: -12px;
+  display: grid;
+  place-items: center;
+  width: 24px;
   height: 24px;
-}
-.mdn-comment-card-index {
-  flex-shrink: 0;
-  min-width: 16px;
-  height: 16px;
-  padding: 0 4px;
-  box-sizing: border-box;
+  padding: 0;
+  border: 0;
   border-radius: var(--mdn-radius-full);
   background: var(--mdn-accent);
+  box-shadow: var(--mdn-shadow-float);
   color: var(--mdn-on-accent);
+  font-size: var(--mdn-text-xs);
   font-weight: var(--mdn-weight-medium);
-  line-height: 16px;
-  text-align: center;
+  line-height: 1;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: box-shadow 180ms var(--mdn-ease);
 }
-.mdn-comment-card-state {
-  flex-shrink: 0;
+.mdn-comment-marker[data-expanded] .mdn-comment-marker-number {
+  box-shadow: none;
+}
+.mdn-comment-marker-number:focus-visible {
+  outline: 2px solid var(--mdn-accent);
+  outline-offset: 2px;
+}
+.mdn-comment-preview {
+  position: absolute;
+  top: -12px;
+  left: -12px;
+  display: grid;
+  grid-template-rows: 0fr;
+  align-content: start;
+  interpolate-size: allow-keywords;
+  width: 24px;
+  min-width: 24px;
+  min-height: 24px;
+  max-width: var(--preview-width);
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--mdn-accent);
+  color: var(--mdn-text);
+  opacity: 0;
+  transition: width 220ms var(--mdn-ease), grid-template-rows 220ms var(--mdn-ease),
+    border-radius 220ms var(--mdn-ease),
+    top 220ms var(--mdn-ease), left 220ms var(--mdn-ease), bottom 220ms var(--mdn-ease), right 220ms var(--mdn-ease),
+    background-color 220ms var(--mdn-ease), box-shadow 220ms var(--mdn-ease), opacity 160ms var(--mdn-ease);
+}
+.mdn-comment-marker[data-grow-left] .mdn-comment-preview {
+  right: -12px;
+  left: auto;
+}
+.mdn-comment-marker[data-grow-up] .mdn-comment-preview {
+  top: auto;
+  bottom: -12px;
+  align-content: end;
+}
+.mdn-comment-marker[data-expanded] .mdn-comment-preview {
+  grid-template-rows: 1fr;
+  width: max-content;
+  border-radius: calc(12px + min(var(--preview-inset-x), var(--preview-inset-y)));
+  background: var(--mdn-elevated);
+  box-shadow: var(--mdn-shadow-float);
+  opacity: 1;
+  pointer-events: auto;
+}
+.mdn-comment-marker[data-expanded]:not([data-grow-left]) .mdn-comment-preview {
+  left: calc(-12px - var(--preview-inset-x));
+}
+.mdn-comment-marker[data-expanded][data-grow-left] .mdn-comment-preview {
+  right: calc(-12px - var(--preview-inset-x));
+}
+.mdn-comment-marker[data-expanded]:not([data-grow-up]) .mdn-comment-preview {
+  top: calc(-12px - var(--preview-inset-y));
+}
+.mdn-comment-marker[data-expanded][data-grow-up] .mdn-comment-preview {
+  bottom: calc(-12px - var(--preview-inset-y));
+}
+.mdn-comment-preview-body {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  font-size: var(--mdn-text-sm);
+  line-height: 18px;
+  opacity: 0;
+  transition: opacity 120ms var(--mdn-ease);
+}
+.mdn-comment-marker[data-expanded] .mdn-comment-preview-body {
+  opacity: 1;
+  transition-delay: 70ms;
+}
+.mdn-comment-preview-content {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  width: max-content;
+  max-width: var(--preview-width);
+  padding: calc(var(--preview-inset-y) + 3px) 12px calc(var(--preview-inset-y) + 3px) calc(32px + var(--preview-inset-x));
+}
+.mdn-comment-marker[data-grow-left] .mdn-comment-preview-content {
+  padding-left: 12px;
+  padding-right: calc(32px + var(--preview-inset-x));
+}
+.mdn-comment-marker[data-grow-up] .mdn-comment-preview-content {
+  padding-top: 7px;
+  padding-bottom: calc(var(--preview-inset-y) + 3px);
+}
+.mdn-comment-preview-body p {
+  max-width: 100%;
+  max-height: var(--preview-text-height);
+  margin: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.mdn-comment-preview-body p[data-fade-bottom] {
+  -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 28px), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 28px), transparent 100%);
+}
+.mdn-comment-preview-body p[data-fade-top] {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 20px, #000 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 20px, #000 100%);
+}
+.mdn-comment-preview-body p[data-fade-top][data-fade-bottom] {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 20px, #000 calc(100% - 28px), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 20px, #000 calc(100% - 28px), transparent 100%);
+}
+.mdn-comment-preview-state {
+  display: inline-block;
   height: 16px;
   padding: 0 6px;
   border-radius: var(--mdn-radius-full);
   background: var(--mdn-ghost-active);
   color: var(--mdn-text-secondary);
+  font-size: var(--mdn-text-xs);
   line-height: 16px;
 }
-.mdn-comment-card-actions {
-  display: flex;
-  margin: 0 -4px 0 auto;
-}
-.mdn-comment-card-action {
-  opacity: 0;
-}
-.mdn-comment-card:hover .mdn-comment-card-action,
-.mdn-comment-card:focus-within .mdn-comment-card-action {
-  opacity: 1;
-}
-/* 最多三行，悬停或聚焦时展开全文（展开不触发重新排布，卡片浮在相邻卡片之上） */
-.mdn-comment-card-text {
-  display: -webkit-box;
-  margin: 0;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.mdn-comment-card[data-expanded] .mdn-comment-card-text {
-  display: block;
-  max-height: 240px;
-  overflow-y: auto;
-}
-.mdn-comment-card-edit {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.mdn-comment-card-edit textarea {
-  min-height: 48px;
-  max-height: 160px;
-  padding: 4px 8px;
-  border: 0;
-  border-radius: var(--mdn-radius-sm);
-  background: var(--mdn-surface);
-  box-shadow: 0 0 0 1px var(--mdn-border);
-  color: inherit;
-  font: inherit;
-  resize: none;
-  outline: none;
-}
-.mdn-comment-card-edit textarea:focus {
-  box-shadow: 0 0 0 1px var(--mdn-border-strong);
-}
-.mdn-comment-card-edit-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 4px;
-}
-.mdn-comment-card-edit-actions [data-cds="Button"] {
-  height: 24px;
-  padding-inline: 8px;
-  font-size: var(--mdn-text-xs);
-}
-.mdn-comment-card-edit-actions [data-testid="mdn-comment-card-edit-save"] {
-  border-radius: var(--mdn-radius-full);
-}
-/* 出现时只做很短的透明度过渡；减少动效时不做 */
-@media (prefers-reduced-motion: no-preference) {
-  .mdn-comment-card {
-    animation: mdn-comment-card-in var(--mdn-duration) var(--mdn-ease);
-  }
-  .mdn-comment-card-action {
-    transition: opacity var(--mdn-duration) var(--mdn-ease);
-  }
-}
-@keyframes mdn-comment-card-in {
-  from {
-    opacity: 0;
+@media (prefers-reduced-motion: reduce) {
+  .mdn-comment-preview,
+  .mdn-comment-preview-body,
+  .mdn-comment-marker-number {
+    transition: none;
   }
 }
 
@@ -13928,7 +13978,7 @@ html[data-theme-switching] *::after {
 
 
 /* MineDesign：设计说明（canvas/design-note-links.tsx）。选中一条说明时，关联画板描边高亮，虚线从说明连到画板；
-   画在相机的世界坐标层，线宽与虚线按屏幕像素（non-scaling-stroke），与评论卡片的引线同色同虚线 */
+   画在相机的世界坐标层，线宽与虚线按屏幕像素（non-scaling-stroke） */
 .mdn-note-links {
   position: absolute;
   left: 0;

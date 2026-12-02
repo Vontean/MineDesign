@@ -8,7 +8,7 @@ import { installUiLocale } from './ui-locale.ts';
 import { DECK_ROUTES, type DeckChangeEvent } from '../../../contracts/src/file-protocol.ts';
 import { createChatBridge } from './chat-bridge.ts';
 import { createCommentLabels, localeFromSearch } from './comment-labels.ts';
-import { createCommentsBridge, domPinLayer, windowParentLink, type ParentLink } from './comments-bridge.ts';
+import { createCommentsBridge, domPinLayer, windowParentLink, type ParentLink, type PinLayer } from './comments-bridge.ts';
 import { createEditorHost, createHttpBackend, readSessionCanEdit, type Backend } from './editor-host.ts';
 import type { HostCommentLabels, HostHotAnswer, HostHotCapability, HostHotUpdate, SlidesHost } from './editor-capabilities.ts';
 
@@ -121,6 +121,7 @@ export interface InstallEditorHostOptions {
   win?: Window & typeof globalThis;
   /** 标注位置标签里的词（只有幻灯片运行时会问）。 */
   commentLabels?: HostCommentLabels;
+  commentPins?: PinLayer | null;
 }
 
 /**
@@ -137,7 +138,7 @@ export function connectEditorHost(options: InstallEditorHostOptions = {}): Slide
   const link = windowParentLink(win);
   const disposeLocale = installUiLocale(win, link);
   win.addEventListener('pagehide', disposeLocale, { once: true });
-  const bridge = link ? createCommentsBridge(link, domPinLayer(win.document)) : null;
+  const bridge = link ? createCommentsBridge(link, options.commentPins === undefined ? domPinLayer(win.document) : options.commentPins) : null;
   // 页面单独打开（不在 MineDesign 的 iframe 里）时没有会话可放提示，不提供 chat，运行时直接复制到剪贴板
   const chat = link ? createChatBridge(link) : null;
   const hot = createHotChannel(win, backend);

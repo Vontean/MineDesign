@@ -12,7 +12,8 @@ export default {
     const panel = editor.getByTestId('mdn-feedback');
     await page.getByRole('button', { name: 'Show side panel' }).click();
     await editor.getByTestId('mega-artboard-title-Main.dc.html').click();
-    await editor.getByRole('button', { name: /^Comment/ }).click();
+    await editor.getByTestId('mdn-tab-comments').click();
+    await editor.getByTestId('mdn-feedback-add').click();
 
     const addAndResolve = async (x, y, text) => {
       await page.mouse.click(x, y);
@@ -57,14 +58,14 @@ export default {
     await session.shot('history');
     const resolvedRow = text => panel.locator('li[data-status="resolved"]').filter({ hasText: text });
     await resolvedRow('说明改成两行').getByRole('button', { name: 'Restore as draft' }).click();
-    await panel.getByRole('status').getByText(/check and reselect/i).waitFor();
+    await panel.getByRole('status').getByText(/can[’']t be restored/i).waitFor();
     assert.ok(stored().every(note => note.status === 'resolved'));
     await session.shot('missing-target');
 
     await editor.getByTestId('dc-pages').click();
     await editor.locator('[data-dc-pages-list] button', { hasText: 'Page 2' }).click();
     await session.settle();
-    await editor.getByRole('button', { name: 'Comment', exact: true }).click();
+    await choose('Entire file');
     await choose('Resolved');
     await session.settle();
     await resolvedRow('标题再大一点').getByRole('button', { name: 'Restore as draft' }).click();

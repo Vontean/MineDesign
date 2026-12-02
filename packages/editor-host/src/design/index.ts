@@ -30,7 +30,7 @@ interface FramePreamble {
 /** 在页面上装好 globalThis.designHost（设计稿编辑器）。 */
 export function installDesignEditorHost(options: InstallDesignEditorHostOptions = {}): void {
   const win = options.win ?? window;
-  const host = connectEditorHost({ base: options.base, win, commentLabels: createCommentLabels(getUiLocale()) });
+  const host = connectEditorHost({ base: options.base, win, commentLabels: createCommentLabels(getUiLocale()), commentPins: null });
   const link = windowParentLink(win);
   if (!link) {
     // 页面单独打开（不在 MineDesign 的 iframe 里）：没有父窗口可交，运行时退回浏览器下载

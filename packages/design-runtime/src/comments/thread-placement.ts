@@ -62,25 +62,25 @@ export function computeThreadPlacements(input: ThreadPlacementInput): Record<str
   return placements;
 }
 
-export interface CommentCardTargetsInput {
+export interface CommentMarkerTargetsInput {
   threads: Dynamic[];
   resolveAnchorPoint(anchor: Dynamic): CommentPoint | null;
   viewport: CommentViewport;
   layerWidth: number;
   layerHeight: number;
-  /** 卡片可用区域的顶边（工具栏之下）。 */
-  cardTop: number;
+  /** 标记可用区域的顶边（工具栏之下）。 */
+  markerTop: number;
 }
 
-/** 评论卡片的目标点：与编号圆点同一位置，只保留图层可视区域内的线程。 */
-export function commentCardTargets(input: CommentCardTargetsInput): Array<{ id: string; x: number; y: number }> {
-  const { viewport, layerWidth, layerHeight, cardTop } = input;
+/** 编号标记在图层内的坐标，只保留可视区域内的线程。 */
+export function commentMarkerTargets(input: CommentMarkerTargetsInput): Array<{ id: string; x: number; y: number }> {
+  const { viewport, layerWidth, layerHeight, markerTop } = input;
   return input.threads.flatMap((thread: Dynamic) => {
     const anchor = parseDesignCommentAnchor(thread.anchor);
     const world = anchor ? input.resolveAnchorPoint(anchor) : null;
     if (!world) return [];
     const point = canvasToLayerPoint(world, viewport);
-    return point.x < 0 || point.x > layerWidth || point.y < cardTop || point.y > layerHeight
+    return point.x < 0 || point.x > layerWidth || point.y < markerTop || point.y > layerHeight
       ? []
       : [{ id: thread.id, x: point.x, y: point.y }];
   });

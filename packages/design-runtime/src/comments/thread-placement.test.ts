@@ -4,7 +4,7 @@ import { createCommentBoardLookup } from './anchor-resolution';
 import {
   canvasToLayerPoint,
   commentAreaOutline,
-  commentCardTargets,
+  commentMarkerTargets,
   commentRevealTarget,
   computeThreadPlacements,
   revealFallbackPoint,
@@ -55,13 +55,13 @@ it('线程落点：解析不出位置的线程不出现', () => {
 });
 
 it('卡片目标点只保留可视区域内的线程', () => {
-  const targets = commentCardTargets({
+  const targets = commentMarkerTargets({
     threads: [thread('in', 200, 100), thread('out', 0, 100), thread('top', 200, 55)],
     resolveAnchorPoint: resolveCanvasPoint,
     viewport,
     layerWidth: 600,
     layerHeight: 400,
-    cardTop: 40,
+    markerTop: 40,
   });
   // top 的图层 y = 10，在工具栏之上
   expect(targets).toEqual([{ id: 'in', x: 200, y: 100 }]);

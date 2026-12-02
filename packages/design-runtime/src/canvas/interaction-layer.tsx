@@ -210,6 +210,8 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
       onRevealComment: onRevealComment,
       onCommentsController: onCommentsController,
       onCommenting: onCommenting,
+      showComments,
+      onEditComment,
       pageKey = "",
       artboardPicking = false,
     }: Dynamic = props,
@@ -2635,7 +2637,9 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
           handlesRef={artboardHandlesRef}
           fullscreenFile={fullscreenFile ?? null}
           fullscreenFrame={focusedContentRect}
-          mdnHideCommentCards={playingFile != null}
+          playing={playingFile != null}
+          showComments={showComments}
+          onEditComment={onEditComment}
           onReveal={onRevealComment}
           onController={(controller?: Dynamic): Dynamic => {
             setCommentsController(controller);

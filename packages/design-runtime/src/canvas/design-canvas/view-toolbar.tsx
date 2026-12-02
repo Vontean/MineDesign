@@ -2,7 +2,6 @@ import type { EditorView, ViewAction } from '@minedesign/contracts/editor-messag
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { reactChromeTheme as React } from '../../editor/chrome/theme';
 import { isApplePlatform } from '../../editor/keyboard/shortcuts';
-import { useCommentCardsViewToggle } from '../../comments/comment-cards';
 import { artboardNavigationGroupLabels } from '../navigation';
 import { viewportScaleLimits } from '../viewport-memory';
 import { zoomScalePresets } from '../zoom';
@@ -108,7 +107,6 @@ export function useCanvasViewToolbar({
   }), [commentsController]);
   const undo = React.useMemo(() => editing && history ? wrapHistory(history) : undefined,
     [editing, history, wrapHistory, historyRevision, manifestHistoryRevision, selectionChangeTick]);
-  const commentCardsToggle = useCommentCardsViewToggle();
   const viewToggles: ViewToggle[] = React.useMemo(() => [
     {
       get label() { return uiMessage('canvas.designCanvas.layoutGuides'); },
@@ -116,8 +114,7 @@ export function useCanvasViewToolbar({
       shortcut: 'shift+g',
       onToggle: () => setGuidesVisible((visible: boolean) => !visible),
     },
-    ...commentCardsToggle,
-  ], [guidesVisible, setGuidesVisible, commentCardsToggle]);
+  ], [guidesVisible, setGuidesVisible]);
 
   React.useEffect(() => {
     if (!feedback) return;

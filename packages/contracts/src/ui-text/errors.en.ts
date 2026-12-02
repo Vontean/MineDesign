@@ -13,5 +13,6 @@ export const en = {
   "errors.invalid_origin": "This page can’t access the document. Reopen it in MineDesign.",
   "errors.ENOENT": "This file or folder can’t be found. Check its location and open it again.",
   "errors.EACCES": "This file can’t be accessed. Check its permissions and try again.",
-  "errors.conflict": "This file changed elsewhere. Keep your edits and review the latest version before saving."
+  "errors.conflict": "This file changed elsewhere. Keep your edits and review the latest version before saving.",
+  "errors.comment_target_missing": "Original target changed or was removed, so this comment can’t be restored. Add a new comment on the canvas."
 } as const;

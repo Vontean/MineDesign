@@ -150,7 +150,7 @@ body[data-feedback="editor"] aside { display: none; }
 #annotation-list li:hover .row-action, .row-action:focus-visible { opacity: 1; }
 /* 编辑一条评论：输入框沿用输入区的外形，保存与取消在右下 */
 .comment-edit { grid-column: 2; display: flex; flex-direction: column; gap: calc(var(--mdn-space) * 2); margin-top: 2px; }
-.comment-edit textarea { min-height: 52px; max-height: 240px; padding: 6px 8px; border: 0; border-radius: var(--mdn-radius-md); background: var(--mdn-elevated); box-shadow: 0 0 0 1px var(--mdn-border); color: var(--mdn-text); outline: none; resize: vertical; line-height: 1.43; }
+.comment-edit textarea { box-sizing: border-box; min-height: 52px; max-height: 360px; padding: 6px 8px; border: 0; border-radius: var(--mdn-radius-md); background: var(--mdn-elevated); box-shadow: 0 0 0 1px var(--mdn-border); color: var(--mdn-text); outline: none; overflow-y: auto; resize: vertical; line-height: 1.43; }
 .comment-edit textarea:focus { box-shadow: 0 0 0 1px var(--mdn-border-strong); }
 .comment-edit-actions { display: flex; justify-content: flex-end; gap: calc(var(--mdn-space) * 2); }
 .comment-edit-actions .btn { padding: 0 calc(var(--mdn-space) * 3); }

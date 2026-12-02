@@ -142,9 +142,18 @@ function renderNotes(){
 function editForm(note,n){
   const form=document.createElement('form');form.className='comment-edit';
   const field=document.createElement('textarea');field.rows=2;field.maxLength=4000;field.value=editText;field.setAttribute('aria-label',uiMessage('feedback.comments.editField',{n}));field.dataset.testid='feedback-edit-field';
+  let lastAutoHeight=null,manualResized=false;
+  const syncHeight=()=>{
+    if(manualResized)return;
+    if(lastAutoHeight!==null&&Math.abs(field.offsetHeight-lastAutoHeight)>2){manualResized=true;return;}
+    field.style.height='0px';
+    const next=Math.min(240,Math.max(52,field.scrollHeight));
+    field.style.height=`${next}px`;lastAutoHeight=next;
+  };
   const cancel=document.createElement('button');cancel.type='button';cancel.className='btn btn-ghost';cancel.textContent=uiMessage('feedback.comments.cancel');cancel.dataset.testid='feedback-edit-cancel';
   const submit=document.createElement('button');submit.type='submit';submit.className='btn btn-solid';submit.textContent=uiMessage('feedback.comments.save');submit.dataset.testid='feedback-edit-save';submit.disabled=!editText.trim();
-  field.oninput=()=>{editText=field.value;submit.disabled=!editText.trim();};
+  field.oninput=()=>{editText=field.value;submit.disabled=!editText.trim();syncHeight();};
+  requestAnimationFrame(syncHeight);
   field.onkeydown=e=>{
     if(e.key==='Escape'){e.preventDefault();e.stopPropagation();finishEdit(note.id,false);}
     else if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();finishEdit(note.id,true);}
@@ -183,7 +192,7 @@ async function restoreNote(id){
   try{
     await flush();
     const {version}=await client.prepareFeedback(docId);
-    if(!await checkCommentAnchor(note.anchor,note.sourceVersion===version))throw serviceError('feedback_stale',t.stale);
+    if(!await checkCommentAnchor(note.anchor,note.sourceVersion===version))throw serviceError('comment_target_missing',uiMessage('errors.comment_target_missing'));
     notes=await client.restoreAnnotation(docId,{id,version,resolvedAt:note.resolvedAt});
     if(notes.some(n=>n.id===id&&n.status==='draft'))sessionStorage.removeItem(`sent:${docId}`);
     renderNotes();
@@ -275,7 +284,7 @@ function syncPanelButton(){
 }
 // 顶栏的缩放与播放：设计稿编辑器经 editor:view 报告状态，这里显示菜单并把操作发回编辑器
 // 编辑器报告的视图开关与分组名是英文原名，这里映射到当前语言
-const viewLabel=label=>({'Layout guides':t.layoutGuides,'Comment cards':t.commentCards,Prototypes:t.prototypes,'Static artboards':t.staticArtboards})[label]??label;
+const viewLabel=label=>({'Layout guides':t.layoutGuides,Prototypes:t.prototypes,'Static artboards':t.staticArtboards})[label]??label;
 const percent=scale=>Math.round(scale*100);
 const viewAction=action=>post({type:'editor:view-action',...action});
 function menuItem(label,{onClick,role='menuitem',checked,disabled,trailing}={}){
@@ -323,7 +332,14 @@ for(const [id,icon,action,key,keys] of [['undo',Undo2,'undo',mac?'⌘Z':'Ctrl Z'
   button.onclick=()=>{if(button.getAttribute('aria-disabled')!=='true')viewAction({action});};
 }
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('.menu-wrap'))closeMenus();});
-document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenus();});
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Escape'||e.defaultPrevented||e.isComposing)return;
+  if(document.querySelector('.menu-wrap [aria-expanded="true"]')){closeMenus();return;}
+  if(editorFeedback()&&mode&&!e.target.closest('input,textarea,[contenteditable="true"],dialog')){
+    e.preventDefault();
+    post({type:'editor:set-mode',on:false});
+  }
+});
 // 点进编辑器 iframe 时本页失去焦点，菜单随之关闭
 window.addEventListener('blur',closeMenus);
 function setPanel(open){document.body.dataset.panel=open?'open':'closed';syncPanelButton();}

@@ -13,11 +13,11 @@ import { checkRestoredCommentAnchor, commentRectsEqual, commentScopeKey, createC
 import { useCommentElementRects } from "./element-rects";
 import { bindCustomAnchors } from "./host-controller";
 import { useCommentModeShortcuts } from "./mode-shortcuts";
-import { canvasToLayerPoint as toLayerPoint, commentAreaOutline, commentCardTargets, commentRevealTarget, computeThreadPlacements, revealFallbackPoint } from "./thread-placement";
+import { canvasToLayerPoint as toLayerPoint, commentAreaOutline, commentMarkerTargets, commentRevealTarget, computeThreadPlacements, revealFallbackPoint } from "./thread-placement";
 import { clampCommentAreaToViewport, commentAnchorShortLabel, commentArtboardAreaDetail, commentArtboardAreaShortLabel, commentArtboardElementDetail, commentCanvasPointDetail, commentObjectAreaDetail, commentObjectAreaShortLabel, commentObjectPointDetail, commentSurfaceAriaLabel, commentTargetKeyboardHint, defaultArtboardCommentPoint, describeCommentElement, isCommentTargetEvent } from "./labels";
 import { moveObjectCommentArea, normalizeObjectCommentArea, normalizeObjectCommentPoint, objectCommentAreaRect, objectsCoveredByCommentArea, pointWithinCommentObject } from "./object-geometry";
 import { CommentPointer, commentPointerCursor } from "./pointer";
-import { CommentCardLayer, isCommentCardEvent } from "./comment-cards";
+import { CommentMarkers } from "./comment-markers";
 import { load_react_jsx_runtime } from "../dependencies";
 import { commentModePausedMessage } from "../editor/accessibility/announcements";
 import { announce } from "../editor/accessibility/announcer";
@@ -67,7 +67,8 @@ function useCanvasComments(hookOptions?: Dynamic): Dynamic {
         },
       }),
     [isCommentMode, setIsCommentMode]: Dynamic = (0, react_mi.useState)(false),
-    viewport: Dynamic = useViewport(isCommentMode, camera),
+    showComments = isCommentMode || hookOptions.showComments === true,
+    viewport: Dynamic = useViewport(showComments, camera),
     isCommentModeRef: Dynamic = (0, react_mi.useRef)(isCommentMode);
   isCommentModeRef.current = isCommentMode;
   let [isComposing, setIsComposing]: Dynamic = (0, react_mi.useState)(false),
@@ -87,6 +88,7 @@ function useCanvasComments(hookOptions?: Dynamic): Dynamic {
     hoverGenerationRef: Dynamic = (0, react_mi.useRef)(0),
     lastPointerRef: Dynamic = (0, react_mi.useRef)(null),
     [revealThreadId, setRevealThreadId]: Dynamic = (0, react_mi.useState)(null),
+    [revealedPoint, setRevealedPoint]: Dynamic = (0, react_mi.useState)(null),
     lastPlacedJsonRef: Dynamic = (0, react_mi.useRef)("");
   (0, react_mi.useEffect)((): Dynamic => {
     let flag: Dynamic = false;
@@ -157,9 +159,9 @@ function useCanvasComments(hookOptions?: Dynamic): Dynamic {
     }: Dynamic = boardLookup,
     findFileByHashRef: Dynamic = (0, react_mi.useRef)(findFileByHash);
   findFileByHashRef.current = findFileByHash;
-  // 评论模式下定时重测元素与页面矩形；状态与定时器都归该 Hook 所有
+  // 查看或添加评论时都需要跟踪锚点位置。
   let { elementRects, pageRects, setPageRect }: Dynamic = useCommentElementRects({
-    isCommentMode,
+    isCommentMode: showComments,
     fullscreenFile,
     threads,
     threadsRef,
@@ -179,15 +181,15 @@ function useCanvasComments(hookOptions?: Dynamic): Dynamic {
   (0, react_mi.useLayoutEffect)((): Dynamic => {
     let current: Dynamic = controllerRef.current,
       surfaceElement: Dynamic = surfaceRef.current;
-    if (!isCommentMode || !current || !surfaceElement) return;
-    let state: Dynamic = computeThreadPlacements({
+    if (!current || !surfaceElement || hookOptions.onEditComment) return;
+    let state: Dynamic = showComments ? computeThreadPlacements({
         threads,
         resolveAnchorPoint,
         viewport,
         bounds: surfaceElement.getBoundingClientRect(),
         toolbarHeight: toolbarOverlayHeight(surfaceElement),
         window: window as Dynamic,
-      }),
+      }) : {},
       placedJson: Dynamic = JSON.stringify(state);
     placedJson !== lastPlacedJsonRef.current &&
       ((lastPlacedJsonRef.current = placedJson), current.placed(state));
@@ -207,7 +209,10 @@ function useCanvasComments(hookOptions?: Dynamic): Dynamic {
     }
     let targetPoint: Dynamic = resolveAnchorPoint(parsedAnchor);
     targetPoint || (targetPoint = revealFallbackPoint(parsedAnchor, boardLookup));
-    if (!targetPoint || (setRevealThreadId(null), fullscreenFile != null)) return;
+    if (!targetPoint) return;
+    setRevealThreadId(null);
+    setRevealedPoint({ ...targetPoint });
+    if (fullscreenFile != null) return;
     let toolbarHeight: Dynamic = toolbarOverlayHeight(current),
       viewWidth: Dynamic = current.clientWidth || 1,
       viewHeight: Dynamic = (current.clientHeight || 1) - toolbarHeight,
@@ -221,6 +226,11 @@ function useCanvasComments(hookOptions?: Dynamic): Dynamic {
       true,
     );
   }, [revealThreadId, threads, manifest, elementRects, fullscreenFile, pageKey, camera]);
+  (0, react_mi.useEffect)(() => {
+    if (revealedPoint == null) return;
+    const timer = window.setTimeout(() => setRevealedPoint(null), 1200);
+    return () => window.clearTimeout(timer);
+  }, [revealedPoint]);
   let hitTestPoint: Dynamic = (
       clientX?: Dynamic,
       clientY?: Dynamic,
@@ -1553,7 +1563,7 @@ function useCanvasComments(hookOptions?: Dynamic): Dynamic {
           ? (resolveAreaRect(parsedAnchor) ?? null)
           : null;
     })();
-  if (!isCommentMode) return null;
+  if (!showComments) return null;
   let layerWidth: Dynamic =
       surfaceRef.current?.clientWidth || (window as Dynamic).innerWidth,
     layerHeight: Dynamic =
@@ -1592,29 +1602,31 @@ function useCanvasComments(hookOptions?: Dynamic): Dynamic {
     });
   let mdnTargetRect: Dynamic =
     hoverRect ?? (isComposing && !drawnAreaRect ? mdnHeldRect : null);
-  // MineDesign：评论卡片的目标点与编号圆点同一位置，换成本图层的屏幕坐标；只给可视区域内的
-  let mdnCardTop: Dynamic = surfaceRef.current
+  // 编号标记使用图层内的屏幕坐标。
+  let markerTop: Dynamic = surfaceRef.current
       ? toolbarOverlayHeight(surfaceRef.current)
       : 0,
-    mdnCardTargets: Dynamic = commentCardTargets({
+    markerTargets: Dynamic = commentMarkerTargets({
       threads,
       resolveAnchorPoint,
       viewport,
       layerWidth,
       layerHeight,
-      cardTop: mdnCardTop,
+      markerTop: markerTop,
     });
   return (
     <div
       ref={layerRef}
       data-mega-chrome={"comments"}
       data-testid={"mega-comment-layer"}
+      data-adding={isCommentMode ? "true" : undefined}
       className={"absolute inset-0 z-[48]"}
       style={{
-        cursor: commentPointerCursor,
+        cursor: isCommentMode ? commentPointerCursor : undefined,
+        pointerEvents: isCommentMode ? undefined : "none",
       }}
       onPointerDown={(event?: Dynamic): Dynamic => {
-        event.button !== 0 ||
+        !isCommentMode || event.button !== 0 ||
           isCommentTargetEvent(event.nativeEvent) ||
           startAreaDrag(event) ||
           watchPointerRelease(
@@ -1623,8 +1635,9 @@ function useCanvasComments(hookOptions?: Dynamic): Dynamic {
           );
       }}
       onPointerMove={(event?: Dynamic): Dynamic => {
-        // MineDesign：指针在评论卡片上时不高亮卡片下面的对象
-        if (!isCommentCardEvent(event.nativeEvent)) return handleLayerPointerMove(event);
+        // 指针在评论标记或预览上时，停止高亮底下的对象。
+        if (!isCommentMode) return;
+        if (!event.target.closest('[data-mdn-comment-marker]')) return handleLayerPointerMove(event);
         lastPointerRef.current = null;
         updateHoverRect(null);
       }}
@@ -1634,8 +1647,14 @@ function useCanvasComments(hookOptions?: Dynamic): Dynamic {
         lastPointerRef.current = null;
         updateHoverRect(null);
       }}
-      onWheel={handleWheel}
+      onWheel={isCommentMode ? handleWheel : undefined}
     >
+      {revealedPoint && <div
+        aria-hidden={true}
+        data-testid="mdn-comment-reveal-ring"
+        className="pointer-events-none absolute size-8 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-editor-comment-target"
+        style={{ left: canvasToLayerPoint(revealedPoint).x, top: canvasToLayerPoint(revealedPoint).y }}
+      />}
       {areaOutline?.deg ? (<div
           className={"pointer-events-none absolute h-0 w-0"}
           style={{
@@ -1793,18 +1812,18 @@ function useCanvasComments(hookOptions?: Dynamic): Dynamic {
               }}
             />)}
         </jsx_mg.Fragment>)}
-      <CommentCardLayer
-        targets={mdnCardTargets}
+      {hookOptions.onEditComment && <CommentMarkers
+        targets={markerTargets}
         bounds={{
           left: 8,
-          top: mdnCardTop + 8,
+          top: markerTop + 8,
           right: layerWidth - 8,
           // 底部留出画布工具栏（距底 16px、高 44px）
           bottom: layerHeight - 68,
         }}
-        scale={viewport.scale}
-        suppressed={fullscreenFile != null || !!hookOptions.mdnHideCommentCards}
-      />
+        previewEnabled={fullscreenFile == null && !hookOptions.playing}
+        onEdit={hookOptions.onEditComment}
+      />}
     </div>
   );
 }

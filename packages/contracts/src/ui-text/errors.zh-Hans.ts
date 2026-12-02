@@ -14,5 +14,6 @@ export const zh = {
   "errors.invalid_origin": "此页面无法访问作品，在 MineDesign 中重新打开。",
   "errors.ENOENT": "找不到此文件或文件夹，检查位置后重新打开。",
   "errors.EACCES": "无法访问此文件，检查权限后重试。",
-  "errors.conflict": "文件已在其他位置被修改。保留当前编辑，核对最新版本后再保存。"
+  "errors.conflict": "文件已在其他位置被修改。保留当前编辑，核对最新版本后再保存。",
+  "errors.comment_target_missing": "原位置已改动或被删除，无法恢复这条评论。可在画布上重新添加。"
 } satisfies Record<keyof typeof en, string>;

@@ -39,7 +39,7 @@ export function resolvePointerInsertionPoint(deps: { readonly isHandToolActive: 
         let isOverAnnotation: Dynamic =
           (ancestor == null || isElementPaste) &&
           elementUnderPointer.closest(isElementPaste
-            ? '[data-mega-chrome="annotation"], [data-mega-chrome="annotation-resize"], [data-mega-chrome="picture-pending"], [data-testid="mega-comment-layer"], [data-mdn-comment-card]'
+            ? '[data-mega-chrome="annotation"], [data-mega-chrome="annotation-resize"], [data-mega-chrome="picture-pending"], [data-testid="mega-comment-layer"], [data-mdn-comment-marker]'
             : '[data-mega-chrome="annotation"], [data-mega-chrome="picture-pending"]') != null;
         if (isElementPaste && isOverAnnotation) artboardFile = null;
         if (

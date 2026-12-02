@@ -55,7 +55,7 @@ import { MenuMenuAssignValue } from "../cds/menu/menu";
 import { createPresenceReporter, PeerCursors } from "../collaboration/peer-cursors";
 import { usePresenceComposer as R_usePresenceComposer } from "../collaboration/presence-composer";
 import { ArtboardPeerSelectionRings, CanvasPeerSelectionRings, createPeerSelectionStore, encodeArtboardSelectionPath, encodedElementPathPattern, normalizeSelectedArtboardPaths, useCanvasPeerSelections as R_useCanvasPeerSelections } from "../collaboration/selection-paths";
-import { mdnCommentMode, useUiText } from "../comments/feedback-panel";
+import { useUiText } from "../comments/feedback-panel";
 import { createPageScrollStore, PageCommentSurface, pageCommentSurfaceKey } from "../comments/page-surfaces";
 import { npm_useLocalStorage_QP } from "../dependencies";
 import { mergeDesignSystemFileOverlay } from "../design-system/file-overlay";
@@ -92,7 +92,7 @@ import { useLatestCallback } from "../editor/hooks/latest-callback";
 import { normalizeAuthoredHtml } from "../editor/html/authoring";
 import { fileDropPosition, pastedRootElementCount, wrapInlinePastedHtml } from "../editor/insert/drop-targets";
 import { textToParagraphHtml } from "../editor/insert/targets";
-import { DcEditorGuidesVisibleKey, editorToolbarId, InspectorOpenContext } from "../editor/inspector/context";
+import { DcEditorGuidesVisibleKey, editorToolbarId, InspectorCommentsContext, InspectorOpenContext } from "../editor/inspector/context";
 import { InspectorPropertySchemaItems } from "../editor/inspector/property-schema";
 import { isContextMenuShortcut, KeyboardEditActionsCutCopyPasteConfig } from "../editor/keyboard/edit-actions";
 import { focusedOutlineRow, isEditingInputTarget, isPropertyEditorTarget, McFindAttribute } from "../editor/keyboard/find";
@@ -296,6 +296,9 @@ function DesignCanvas({
     setOpen: setInspectorOpen,
     toggle: toggleInspector,
   } = useCanvasInspectorPanel();
+  const [commentsTabSelected, setCommentsTabSelected] = React.useState(false);
+  const [commentEditRequest, setCommentEditRequest] = React.useState<{ id: string } | null>(null);
+  const commentArtboards = React.useRef<string[]>([]);
   const [guidesVisible, setGuidesVisible]: Dynamic = npm_useLocalStorage_QP(DcEditorGuidesVisibleKey, true);
   let lastToolResetAtRef: Dynamic = (0, React.useRef)(0),
     editing: Dynamic = editable && mode === "edit",
@@ -3145,6 +3148,8 @@ function DesignCanvas({
     clearFramePick: handleFramePick,
     setSelection,
     focusArtboard: focusCanvasArtboard,
+    commentsTabSelected,
+    setCommentsTabSelected,
     requestProperties: () => setPresentPropsTick((tick: number) => tick + 1),
   });
   const artboardSettings = useCanvasArtboardSettings({
@@ -3741,7 +3746,16 @@ function DesignCanvas({
       />
     );
   const mdnFeedback = getCachedHostCapability("feedback") ?? null;
-  const mdnPanelOpen = useHostedInspectorPanel(mdnFeedback, commenting, inspectorOpen, setInspectorOpen);
+  useHostedInspectorPanel(mdnFeedback, inspectorOpen, setInspectorOpen);
+  const inspectorComments = {
+    selected: commentsTabSelected,
+    setSelected: setCommentsTabSelected,
+    adding: Boolean(commenting),
+    exitAdding: () => commentsController?.exitMode?.(),
+    artboards: commenting ? commentArtboards.current : [...selectedFileIds] as string[],
+    editRequest: commentEditRequest,
+    consumeEditRequest: (request: { id: string }) => setCommentEditRequest(current => current === request ? null : current),
+  };
   const viewToolbar = useCanvasViewToolbar({
     camera: cameraController, subscribeScale, zoomTo: zoomCanvasTo, fit: fitCanvasPage,
     history: canvasUndoRef.current, editing, commentsController: commentsController,
@@ -3756,6 +3770,7 @@ function DesignCanvas({
   return (
     <ViewportContext.Provider value={cameraController}>
       <CanvasWorkingStateContext.Provider value={keptEditHistory}>
+        <InspectorCommentsContext.Provider value={inspectorComments}>
         <InspectorOpenContext.Provider value={null}>
           <div
             ref={toolbarRootRef}
@@ -3875,7 +3890,7 @@ function DesignCanvas({
                     hidden={picking}
                   >
                     {/* 选中动效时这张卡片变形为时间轴（motion-timeline-dock） */}
-                    <MotionTimelineDock hidden={picking}>
+                    <MotionTimelineDock hidden={picking || commenting}>
                       <div
                         id={editorToolbarId}
                         data-testid={"dc-tool-row"}
@@ -3884,8 +3899,11 @@ function DesignCanvas({
                         }
                       >
                         {showCanvasTools && (<DesignToolToolbar
-                            tool={canvasTool}
-                            onTool={setCanvasTool}
+                            tool={commenting ? null : canvasTool}
+                            onTool={(nextTool: string) => {
+                              inspectorComments.exitAdding();
+                              setCanvasTool(nextTool);
+                            }}
                           />)}
                       </div>
                       <ToolbarDivider />
@@ -4063,7 +4081,7 @@ function DesignCanvas({
                     onDeleteAnnotation={deleteAnnotation}
                     onAnnotationCss={updateAnnotationCssAction}
                     onReplaceAnnotationMedia={replaceAnnotationMediaAction}
-                    onOpenPropsPanel={(): Dynamic => setInspectorOpen(true)}
+                    onOpenPropsPanel={(): Dynamic => setPresentPropsTick((tick: number) => tick + 1)}
                     selectedArtboards={selectedFileIds}
                     selectedNotes={selectedNoteIds}
                     onSelectObjects={picking ? selectExportTargets : setBoardSelection}
@@ -4078,9 +4096,19 @@ function DesignCanvas({
                     setMovePieces={true}
                     onHostGesturing={setHostGesturing}
                     onCommenting={(on: boolean) => {
-                      mdnCommentMode.artboards = on ? [...selectionRef.current.artboards] : [];
+                      if (on) {
+                        commentArtboards.current = [...selectionRef.current.artboards];
+                        setCanvasTool("select");
+                      }
                       setCommenting(on);
                     }}
+                    showComments={Boolean(mdnFeedback && commentsTabSelected && inspectorOpen && !filesOpen && !fullscreenView && !picking)}
+                    onEditComment={mdnFeedback ? (id: string) => {
+                      if (fullscreenView) exitFullscreen();
+                      setCommentsTabSelected(true);
+                      setInspectorOpen(true);
+                      setCommentEditRequest({ id });
+                    } : undefined}
                     quickProps={createCanvasQuickProperties({
                       selectionProbe,
                       seed: inspectorSeed,
@@ -4306,9 +4334,10 @@ function DesignCanvas({
                   />)}
               </div>
             </div>
-            <InspectorPanelMount hosted={Boolean(mdnFeedback)} open={mdnPanelOpen} filesOpen={filesOpen} />
+            <InspectorPanelMount hosted={Boolean(mdnFeedback)} open={inspectorOpen} filesOpen={filesOpen} />
           </div>
         </InspectorOpenContext.Provider>
+        </InspectorCommentsContext.Provider>
       </CanvasWorkingStateContext.Provider>
     </ViewportContext.Provider>
   );

@@ -1,4 +1,5 @@
 /** Restored application module; prepare first, initialize in original order. */
+import type { Context } from "react";
 import {
   type Dynamic,
 } from "../../runtime-types";
@@ -15,6 +16,15 @@ var DcEditorModeKey: Dynamic;
 var DcEditorGuidesVisibleKey: Dynamic;
 var defaultInspectorOpen: Dynamic;
 var InspectorOpenContext: Dynamic;
+export let InspectorCommentsContext: Context<{
+  selected: boolean;
+  setSelected(selected: boolean): void;
+  adding: boolean;
+  exitAdding(): void;
+  artboards: readonly string[];
+  editRequest: { id: string } | null;
+  consumeEditRequest(request: { id: string }): void;
+} | null>;
 var initializeInspectorContext: Dynamic;
 function getTweakSelection(
   isInspectorOpen?: Dynamic,
@@ -74,6 +84,7 @@ export function installEditorInspectorContext(): () => void {
       DcEditorGuidesVisibleKey = "dc-editor-guides-visible";
       defaultInspectorOpen = false;
       InspectorOpenContext = (0, reactInspectorContext.createContext)(null);
+      InspectorCommentsContext = reactInspectorContext.createContext(null);
     });
   };
 }

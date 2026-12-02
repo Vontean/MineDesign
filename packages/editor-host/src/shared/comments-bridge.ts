@@ -100,7 +100,7 @@ export interface CommentsBridge {
 /** 批注框没回应时多久算没打开。 */
 const COMPOSE_TIMEOUT_MS = 10_000;
 
-export function createCommentsBridge(link: ParentLink, pins: PinLayer, newId: () => string = () => crypto.randomUUID()): CommentsBridge {
+export function createCommentsBridge(link: ParentLink, pins: PinLayer | null, newId: () => string = () => crypto.randomUUID()): CommentsBridge {
   let handlers: CommentAnchorHandlers | null = null;
   let mode = false;
   let threads: EditorThread[] = [];
@@ -117,7 +117,7 @@ export function createCommentsBridge(link: ParentLink, pins: PinLayer, newId: ()
     handlers?.mode(on);
     // 运行时关标注模式时会清空它手上的标注，再打开要重新给
     if (on) feedThreads();
-    else pins.clear();
+    else pins?.clear();
     link.post({ type: 'editor:mode', on });
   };
   const settle = (requestId: string, opened: boolean) => {
@@ -136,7 +136,7 @@ export function createCommentsBridge(link: ParentLink, pins: PinLayer, newId: ()
       case 'editor:threads':
         threads = message.threads;
         feedThreads();
-        pins.render(lastPositions, threads);
+        pins?.render(lastPositions, threads);
         return;
       case 'editor:compose-result':
         settle(message.requestId, message.opened);
@@ -199,13 +199,13 @@ export function createCommentsBridge(link: ParentLink, pins: PinLayer, newId: ()
         },
         placed(positions) {
           lastPositions = positions;
-          pins.render(positions, threads);
+          pins?.render(positions, threads);
         },
         enterMode: () => setMode(true),
         exitMode: () => setMode(false),
         release() {
           if (handlers === next) handlers = null;
-          pins.clear();
+          pins?.clear();
         },
       };
       return controller;
@@ -220,7 +220,7 @@ export function createCommentsBridge(link: ParentLink, pins: PinLayer, newId: ()
     dispose() {
       stop();
       for (const id of [...pending.keys()]) settle(id, false);
-      pins.clear();
+      pins?.clear();
     },
   };
 }

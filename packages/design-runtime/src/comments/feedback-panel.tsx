@@ -4,7 +4,7 @@ import { getUiLocale, subscribeUiLocale } from '@minedesign/contracts/ui-locale'
 import { canSendFeedback } from '@minedesign/contracts/annotations';
 import type { ResolvedFeedbackItem } from '@minedesign/contracts/editor-messages';
 /**
- * MineDesign：设计稿右侧面板的「评论」标签，与 Properties / Code / Tweaks 并列；切到这个标签即进入评论模式。
+ * 设计稿右侧面板的「评论」标签用于查看和管理批注。
  * 评论列表由父窗口经宿主的 feedback 能力推送，保存、版本核对与发送也在父窗口。
  */
 import { uiText } from "@minedesign/contracts/ui-text";
@@ -23,29 +23,22 @@ function useUiText(): Dynamic {
   const locale = React.useSyncExternalStore(subscribeUiLocale, getUiLocale, getUiLocale);
   return uiText(locale);
 }
-// 补充说明跨评论模式开关保留：离开「评论」标签时视图会卸载
+// 离开「评论」标签后保留补充说明。
 let draft = "";
-// 评论模式由画布持有（canvas/design-canvas.tsx），属性面板的标签栏在编辑会话里（editor/session.tsx），经这里共享
-let commenting = false;
-const commentListeners = new Set<() => void>();
-const commentMode = {
-  artboards: [] as string[],
-  // 从「评论」切到别的标签时为 true：退出评论模式后面板保持打开，停在所选标签
-  keepPanelOnExit: false,
-  get: (): boolean => commenting,
-  set(on: boolean): void {
-    if (commenting === on) return;
-    commenting = on;
-    for (const listener of commentListeners) listener();
-  },
-  subscribe(listener: () => void): () => void {
-    commentListeners.add(listener);
-    return () => void commentListeners.delete(listener);
-  },
-};
-// 进出评论模式与快捷键 C 走同一个入口（comments/canvas-controller.tsx）
-const toggleCommentMode = (): void =>
-  void window.dispatchEvent(new Event("canvas-comment-key"));
+const editMinHeight = 52;
+const editAutoMaxHeight = 240;
+
+function syncEditHeight(field: HTMLTextAreaElement, autoHeightRef: { current: number | null }, manualResizeRef: { current: boolean }): void {
+  if (manualResizeRef.current) return;
+  if (autoHeightRef.current !== null && Math.abs(field.offsetHeight - autoHeightRef.current) > 2) {
+    manualResizeRef.current = true;
+    return;
+  }
+  field.style.height = "0px";
+  const next = Math.min(editAutoMaxHeight, Math.max(editMinHeight, field.scrollHeight));
+  field.style.height = `${next}px`;
+  autoHeightRef.current = next;
+}
 
 function ResolvedCommentTime({ value }: { value?: string }) {
   if (!value) return null;
@@ -55,7 +48,13 @@ function ResolvedCommentTime({ value }: { value?: string }) {
   return React.createElement("time", { dateTime: value }, uiMessage("feedback.comments.resolvedAt", { date: formatted }));
 }
 
-function FeedbackPanel({ host }: Dynamic): Dynamic {
+function FeedbackPanel({ host, adding = false, artboards = [], editRequest, consumeEditRequest }: {
+  host: Dynamic;
+  adding?: boolean;
+  artboards?: readonly string[];
+  editRequest?: { id: string } | null;
+  consumeEditRequest?(request: { id: string }): void;
+}): Dynamic {
   useUiLocale();
   const react: Dynamic = React;
   const element = React.createElement;
@@ -72,6 +71,8 @@ function FeedbackPanel({ host }: Dynamic): Dynamic {
   const restoreId: { current: string | null } = react.useRef(null);
   const listRef: Dynamic = react.useRef(null);
   const editFieldRef: Dynamic = react.useRef(null);
+  const editAutoHeightRef: { current: number | null } = react.useRef(null);
+  const editManualResizeRef: { current: boolean } = react.useRef(false);
   // 保存或取消后把焦点交回该条的编辑按钮
   const focusAfterEdit: Dynamic = react.useRef(null);
   const t: Dynamic = useUiText();
@@ -81,26 +82,42 @@ function FeedbackPanel({ host }: Dynamic): Dynamic {
     const anchor = parseDesignCommentAnchor(serialized);
     if (!anchor) return false;
     const target = commentRevealTarget(anchor);
-    return target.kind === "artboard" && commentMode.artboards.some(file => target.match(file));
+    return target.kind === "artboard" && artboards.some(file => target.match(file));
   };
   const items = allItems.filter(item => matchesScope(host.anchorFor(item.id)));
   const resolved: ResolvedFeedbackItem[] = (state.resolved ?? []).filter(
     (item: ResolvedFeedbackItem) => matchesScope(item.anchor),
   );
   const filterStatus = uiMessage(viewingResolved ? "feedback.comments.resolved" : "feedback.comments.open");
-  const hasArtboardSelection = commentMode.artboards.length > 0;
+  const hasArtboardSelection = artboards.length > 0;
   const restoredId = restoreId.current;
   const editingId: Dynamic = editing?.id ?? null;
   const editingGone: boolean = editingId !== null && !allItems.some((item: Dynamic): boolean => item.id === editingId);
   react.useEffect((): void => {
     if (editingGone) setEditing(null);
   }, [editingGone]);
-  react.useEffect((): void => {
-    const field: Dynamic = editFieldRef.current;
+  React.useLayoutEffect(() => {
+    if (!editRequest) return;
+    const item = allItems.find(comment => comment.id === editRequest.id);
+    if (!item) {
+      consumeEditRequest?.(editRequest);
+      return;
+    }
+    if (viewingResolved) setShowResolved(false);
+    if (!matchesScope(host.anchorFor(item.id))) setSelectedOnly(false);
+    setEditing((current: Dynamic) => current?.id === item.id ? current : { id: item.id, text: item.text });
+  }, [editRequest]);
+  React.useLayoutEffect(() => {
+    editAutoHeightRef.current = null;
+    editManualResizeRef.current = false;
+    const field = editFieldRef.current as HTMLTextAreaElement | null;
     if (!field) return;
-    field.focus();
+    syncEditHeight(field, editAutoHeightRef, editManualResizeRef);
+    field.closest('li')?.scrollIntoView({ block: 'nearest' });
+    field.focus({ preventScroll: true });
     field.setSelectionRange(field.value.length, field.value.length);
-  }, [editingId, viewingResolved]);
+    if (editRequest && editingId === editRequest.id) consumeEditRequest?.(editRequest);
+  }, [editingId, viewingResolved, selectedOnly, editRequest]);
   react.useEffect((): void => {
     const id: Dynamic = focusAfterEdit.current;
     if (id === null || editingId !== null || viewingResolved) return;
@@ -135,6 +152,11 @@ function FeedbackPanel({ host }: Dynamic): Dynamic {
         data-testid={"mdn-feedback"}
       >
         {element("div", { className: "mdn-feedback-list-controls" },
+          <Button variant="ghost" size="sm" icon={<Icon name="Chat" size="sm" />}
+            data-testid="mdn-feedback-add" aria-pressed={adding}
+            aria-label={uiMessage("feedback.comments.addLabel")}
+            onClick={() => window.dispatchEvent(new Event("canvas-comment-key"))}
+          >{uiMessage("feedback.comments.add")}</Button>,
           <Menu.Root>
             <Menu.TriggerButton
               variant="ghost" size="sm" icon="Filter"
@@ -220,7 +242,10 @@ function FeedbackPanel({ host }: Dynamic): Dynamic {
                         value={editing.text}
                         aria-label={uiMessage("feedback.comments.editField", { n: item.n })}
                         data-testid={"mdn-feedback-edit-field"}
-                        onChange={(event: Dynamic): void => setEditing({ id: item.id, text: event.target.value })}
+                        onChange={(event: Dynamic): void => {
+                          setEditing({ id: item.id, text: event.target.value });
+                          syncEditHeight(event.target, editAutoHeightRef, editManualResizeRef);
+                        }}
                         onKeyDown={(event: Dynamic): void => {
                           // Enter 保存，Shift+Enter 换行，Esc 取消；Esc 不再交给画布（不退出评论模式）
                           if (event.key === "Escape") {
@@ -294,7 +319,7 @@ function FeedbackPanel({ host }: Dynamic): Dynamic {
             <p className={"mdn-feedback-empty-title"}>{selectedOnly
               ? uiMessage("feedback.comments.noMatching")
               : viewingResolved ? uiMessage("feedback.comments.noResolved") : t.noComments}</p>
-            {!selectedOnly && !viewingResolved && <p>{t.noCommentsEditorHint}</p>}
+            {!selectedOnly && !viewingResolved && adding && <p>{t.noCommentsEditorHint}</p>}
           </div>)}
         <div className={"mdn-feedback-composer"}>
           <textarea
@@ -340,8 +365,6 @@ function FeedbackPanel({ host }: Dynamic): Dynamic {
 }
 export {
   FeedbackPanel,
-  commentMode as mdnCommentMode,
-  toggleCommentMode as mdnToggleCommentMode,
   useUiText,
 };
 export function installCommentsFeedbackPanel(): () => void {

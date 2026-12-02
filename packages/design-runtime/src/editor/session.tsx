@@ -12,7 +12,7 @@ import { Button } from "../cds/button/button";
 import { Alert } from "../cds/components/counter";
 import { Icon } from "../cds/components/icon";
 import { cn } from "../cds/theme/class-names";
-import { FeedbackPanel, mdnCommentMode, mdnToggleCommentMode, useUiText } from "../comments/feedback-panel";
+import { FeedbackPanel, useUiText } from "../comments/feedback-panel";
 import { npm_useEventListener_bc as useEventListener, npm_useLocalStorage_QP as useLocalStorage } from "../dependencies";
 import { designSystemTypographyOptions, hasDesignSystems, useDesignSystems } from "../design-system/store";
 import { getDeclarationFiles, subscribeDeclarationFiles } from "../design-system/type-declarations";
@@ -74,7 +74,7 @@ import { ArtboardInspector } from "./inspector/artboard";
 import { inspectSelectedColor, pickInspectorEyeDropper, supportsInspectorEyeDropper } from "./inspector/color-pick";
 import { normalizeContrastGround } from "./inspector/computed-data";
 import { InspectorContext } from "./inspector/context-part-2";
-import { DcEditorModeKey, editorToolbarId, hasInspectorOpenProvider, inspectorPanelId, linkPopoverAttribute, useInspectorOpen } from "./inspector/context";
+import { DcEditorModeKey, editorToolbarId, hasInspectorOpenProvider, InspectorCommentsContext, inspectorPanelId, linkPopoverAttribute, useInspectorOpen } from "./inspector/context";
 import { maxFallbackColorTokens, maxArtboardColorTokens, toastDedupeWindowMs, sameTidList, InspectorEditorFontFamilyFontWeightFontSizeSet, noDesignColorTokens, emptyArtboardColors, collectEditablePropNames, editorStillLoadingMessage, InspectorEditorLazyComponent, kebabToCamel, pickerFollowedSelectionKey, pickerInteractionListeners, inspectorPropertyRowRefKeys, InspectorEmptyState, jsxInspectorEditor, markBlockedDragElements, textContrastGround, TextListValue } from "./inspector/editor";
 import { InspectorCodePreview, InspectorHelpText } from "./inspector/help";
 import { initializeInspectorLinkPopover, linkPopoverExports } from "./inspector/link-popover";
@@ -228,6 +228,7 @@ function DesignEditorSession({
   insertAtPoint: insertAtPoint,
 }: Dynamic): Dynamic {
   const uiLocale = useUiLocale();
+  const inspectorComments = React.useContext(InspectorCommentsContext) as import("react").ContextType<typeof InspectorCommentsContext>;
   let { showToast: showToast, hideToast: hideToast }: Dynamic = useToast(),
     layoutPosture: Dynamic = useInspectorPosture(),
     [sessionEpoch, incrementSessionEpoch]: Dynamic = (0,
@@ -3880,8 +3881,11 @@ function DesignEditorSession({
         ? (0, ReactDOM.createPortal)(
             <CdsIsland density={editorToolbarDensity} className={"contents"}>
               <CanvasToolSelector
-                tool={tool}
-                onPick={chooseEditorTool}
+                tool={inspectorComments?.adding ? null : tool}
+                onPick={(nextTool: string) => {
+                  inspectorComments?.exitAdding();
+                  chooseEditorTool(nextTool);
+                }}
                 canvasTools={canvasTools}
               />
             </CdsIsland>,
@@ -3934,16 +3938,10 @@ function DesignEditorSession({
           ),
         );
   }, [externalSelectionKey, pickerPropsMetadata, isInspectorOpen]);
-  // MineDesign：「评论」是右侧面板的第四个标签，与评论模式双向联动（comments/feedback-panel.tsx）
   let mdnFeedback: Dynamic =
       getCachedHostCapability("feedback") ?? null,
     mdnText: Dynamic = useUiText(),
-    mdnCommenting: Dynamic =
-      (0, React.useSyncExternalStore)(
-        mdnCommentMode.subscribe,
-        mdnCommentMode.get,
-        mdnCommentMode.get,
-      ) && mdnFeedback != null,
+    showingComments = mdnFeedback != null && inspectorComments?.selected,
     mdnFeedbackCount: Dynamic = (0,
     React.useSyncExternalStore)(
       mdnFeedback?.subscribe ?? noopCanvasSubscription,
@@ -3954,8 +3952,8 @@ function DesignEditorSession({
     layoutPosture, inspectorHost, isInspectorOpen, outlineArtboards, selection,
   );
   (0, React.useEffect)((): Dynamic => {
-    editorMode === "tweaks" && (isInspectorOpen || setStoredEditorMode(null));
-  }, [editorMode, layoutPosture, isInspectorOpen, setStoredEditorMode]);
+    if (!mdnFeedback && editorMode === "tweaks" && !isInspectorOpen) setStoredEditorMode(null);
+  }, [mdnFeedback, editorMode, isInspectorOpen, setStoredEditorMode]);
   // 动效区：画板声明了 $motion 时显示；画布上选中元素（或其祖先）所带的 data-motion 用来选中对应动效
   const hasMotion: boolean = (0, React.useMemo)(
     (): boolean => readMotion(dcProps.motion).length > 0,
@@ -4002,11 +4000,7 @@ function DesignEditorSession({
       inspectorSheetTab,
     ),
     switchInspectorMode: Dynamic = (nextTab?: Dynamic): Dynamic => {
-      // 切到「评论」进入评论模式；从「评论」切走则退出，回到所选标签
-      if (mdnFeedback && (nextTab === "comments") !== mdnCommenting) {
-        mdnCommentMode.keepPanelOnExit = nextTab !== "comments";
-        mdnToggleCommentMode();
-      }
+      inspectorComments?.setSelected(nextTab === "comments");
       if (nextTab === "comments") return;
       let nextMode: Dynamic = inspectorModeState(nextTab);
       setStoredEditorMode(nextMode.mode);
@@ -4052,7 +4046,7 @@ function DesignEditorSession({
         <PanelShell
           data-testid={"dc-selection-header"}
           tabs={inspectorTabs}
-          tab={mdnCommenting ? "comments" : inspectorMode}
+          tab={showingComments ? "comments" : inspectorMode}
           onTabChange={(nextTab?: Dynamic): Dynamic => switchInspectorMode(nextTab)}
           activateOnFocus={false}
           tabsLabel={mdnText.panelTabs}
@@ -4448,7 +4442,7 @@ function DesignEditorSession({
           pasteClipboardElements();
         },
         openProps: (): Dynamic => {
-          setInspectorSheetTab("edit");
+          switchInspectorMode("pro");
           changeInspectorOpen(true);
         },
         closeProps: (): Dynamic => changeInspectorOpen(false),
@@ -4466,7 +4460,7 @@ function DesignEditorSession({
   }, []);
   (0, React.useEffect)((): Dynamic => {
     presentPropsTick &&
-      (setInspectorSheetTab("edit"), changeInspectorOpen(true), onPresentPropsHandled?.());
+      (switchInspectorMode("pro"), changeInspectorOpen(true), onPresentPropsHandled?.());
   }, [presentPropsTick]);
   (0, React.useEffect)((): Dynamic => {
     if (!placeRequest || !active || installGen === 0) return;
@@ -4544,7 +4538,7 @@ function DesignEditorSession({
             <CdsIsland density={"compact"} className={"contents"}>
               <DesignPropertiesSidebar>
                 {inspectorHeader}
-                {mdnCommenting ? (<FeedbackPanel host={mdnFeedback} />) : (<div
+                {showingComments ? (<FeedbackPanel host={mdnFeedback} {...inspectorComments} />) : (<div
                     data-testid={"dc-anchored-content"}
                     className={cn(
                       "flex min-h-0 flex-1 flex-col overflow-y-auto border-t select-none [&_input]:select-text [&_textarea]:select-text",
@@ -4569,7 +4563,7 @@ function DesignEditorSession({
                 headerAt={"top"}
                 data-testid={"dc-edit-side-panel"}
               >
-                {mdnCommenting ? (<FeedbackPanel host={mdnFeedback} />) : (editorMode === "pro" && inspectorSheetTab === "outline" ? (<DcOutline
+                {showingComments ? (<FeedbackPanel host={mdnFeedback} {...inspectorComments} />) : (editorMode === "pro" && inspectorSheetTab === "outline" ? (<DcOutline
                     fill={true}
                     artboards={artboardOutlineEntries}
                     nodes={rootOutline}
