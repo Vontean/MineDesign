@@ -13265,6 +13265,70 @@ html[data-theme-switching] *::after {
   .mdn-motion-curve-handle, .mdn-motion-curve-pair { transition: none; }
 }
 
+/* MineDesign：编辑动效时，底部工具栏卡片变形为时间轴（canvas/motion-timeline-dock.ts、editor/components/motion-timeline.ts） */
+/* 只在时间轴与变形期间生效：平时的工具栏不带过渡与定位，外观与原来逐像素一致 */
+.mdn-tool-dock .mdn-tool-dock-card.mdn-tool-dock-card:is([data-timeline], [data-morphing]) {
+  position: relative;
+  transition: width 320ms var(--mdn-ease), height 320ms var(--mdn-ease), border-radius 320ms var(--mdn-ease);
+}
+.mdn-tool-dock-face[data-face="tools"] {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 100%;
+  transition: opacity 180ms var(--mdn-ease);
+}
+.mdn-tool-dock .mdn-tool-dock-card.mdn-tool-dock-card[data-expanded] {
+  height: var(--mdn-timeline-h, 208px);
+}
+.mdn-tool-dock .mdn-tool-dock-card[data-timeline] {
+  overflow: hidden;
+}
+.mdn-tool-dock .mdn-tool-dock-card[data-morphing] {
+  overflow: hidden;
+}
+.mdn-tool-dock-card[data-timeline] .mdn-tool-dock-face[data-face="tools"] {
+  position: absolute;
+  inset: 0;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+}
+.mdn-tool-dock-face[data-face="timeline"] {
+  position: absolute;
+  inset: 0;
+  padding: 8px 12px 12px;
+  animation: mdn-timeline-in 200ms var(--mdn-ease) 120ms both;
+}
+@keyframes mdn-timeline-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+.mdn-timeline { display: flex; flex-direction: column; gap: 4px; height: 100%; }
+.mdn-timeline-head { display: flex; align-items: center; gap: 4px; min-height: var(--mdn-control-sm); }
+.mdn-timeline-title { font-size: 12px; font-weight: 600; color: var(--mdn-text); }
+.mdn-timeline-spacer { flex: 1; }
+.mdn-timeline-body { --mdn-timeline-name: 88px; position: relative; display: flex; flex-direction: column; gap: 4px; min-height: 0; overflow-y: auto; }
+.mdn-timeline-track { display: grid; grid-template-columns: var(--mdn-timeline-name) minmax(0, 1fr); gap: 8px; align-items: center; font-size: 12px; }
+.mdn-timeline-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mdn-text-secondary); }
+.mdn-timeline-ruler { position: relative; height: 16px; cursor: col-resize; touch-action: none; }
+.mdn-timeline-tick { position: absolute; top: 0; transform: translateX(-50%); font-size: 10px; line-height: 16px; color: var(--mdn-text-tertiary); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
+.mdn-timeline-tick:first-child { transform: none; }
+.mdn-timeline-lane { position: relative; height: 20px; border-radius: var(--mdn-radius-sm); background: var(--mdn-field-fill); }
+.mdn-timeline-bar { position: absolute; top: 2px; bottom: 2px; min-width: 6px; border-radius: calc(var(--mdn-radius-sm) / 2); background: var(--mdn-accent); opacity: 0.45; cursor: grab; touch-action: none; }
+.mdn-timeline-bar[data-selected] { opacity: 1; }
+.mdn-timeline-bar[data-loop] { background: repeating-linear-gradient(90deg, var(--mdn-accent) 0 8px, color-mix(in srgb, var(--mdn-accent) 55%, transparent) 8px 16px); }
+.mdn-timeline-bar:active { cursor: grabbing; }
+.mdn-timeline-bar:focus-visible { outline: 2px solid var(--mdn-ring); outline-offset: 1px; }
+.mdn-timeline-edge { position: absolute; top: 0; bottom: 0; width: 8px; cursor: ew-resize; }
+.mdn-timeline-edge[data-edge="start"] { left: -3px; }
+.mdn-timeline-edge[data-edge="end"] { right: -3px; }
+.mdn-timeline-playhead-layer { position: absolute; top: 0; bottom: 0; left: calc(var(--mdn-timeline-name) + 8px); right: 0; pointer-events: none; }
+.mdn-timeline-playhead { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--mdn-danger); }
+@media (prefers-reduced-motion: reduce) {
+  .mdn-tool-dock .mdn-tool-dock-card.mdn-tool-dock-card, .mdn-tool-dock-face { transition: none; animation: none; }
+}
+
 /* MineDesign：画布底部居中的工具栏（tool modules）；外观见下方三种浮动条的共用规则 */
 .mdn-tool-dock {
   position: absolute;
