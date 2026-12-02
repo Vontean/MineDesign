@@ -65,6 +65,7 @@ interface Playback {
 type Drafts = Record<string, MotionValues>;
 
 const SPEEDS = [0.25, 0.5, 1, 2];
+const TRIGGER_WIDTH_POPUP = { style: { width: "var(--anchor-width)", minWidth: 0 } };
 /** 与运行时 runtime/motion.ts 循环预览的间隔一致。 */
 const LOOP_GAP_MS = 400;
 const SAVE_DELAY_MS = 300;
@@ -301,11 +302,11 @@ export function MotionPanel({ declaration, saveMotionEdit, previewFrameRef, sele
       h(PropertySelect, {
         compact: true,
         "aria-label": uiMessage("inspector.motion.speed"),
-        title: uiMessage("inspector.motion.speed"),
         items: SPEEDS.map((s) => ({ value: String(s), label: `${s}×` })),
         value: String(speed),
         onChange: changeSpeed,
         align: "end",
+        popupAttrs: TRIGGER_WIDTH_POPUP,
       })),
   );
 
@@ -336,7 +337,7 @@ export function MotionPanel({ declaration, saveMotionEdit, previewFrameRef, sele
     )));
 
   const selectedGroup = selected ? groupOf(selected.id) : undefined;
-  return h("div", { "data-testid": "dc-motion-panel", className: "mdn-motion" },
+  return h("div", { "data-testid": "dc-motion-panel", className: "mdn-motion border-alpha-2 [&:not(:first-child)]:border-t" },
     h(PropertySection, {
       title: titleWithInfo(uiMessage("inspector.motion.title"), uiMessage("inspector.motion.info")),
       actions: globalControls,
@@ -445,6 +446,7 @@ function MotionDetail({ motion, values, edited, readOnly, playback, saveError, o
       value: key,
       disabled: readOnly,
       onChange: pickEasing,
+      popupAttrs: TRIGGER_WIDTH_POPUP,
     }),
     h(MotionCurveCard, {
       key: "curve",

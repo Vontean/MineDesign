@@ -12,18 +12,33 @@ let reactNamespace: Dynamic;
 const react = (): Dynamic => (reactNamespace ??= toModuleNamespace(load_react(), 1));
 const h: Dynamic = (...args: Dynamic[]) => react().createElement(...args);
 
-/** 曲线区域（viewBox 单位）：上下留出回弹越界与角落标注的空间。 */
+/** 曲线区域（viewBox 单位），上下留给轴名和箭头。 */
 const W = 240;
-const H = 168;
+const H = 204;
 const PAD_X = 16;
-const PAD_TOP = 36;
-const PAD_BOTTOM = 32;
-const toX = (x: number) => PAD_X + x * (W - 2 * PAD_X);
-const toY = (y: number) => H - PAD_BOTTOM - y * (H - PAD_TOP - PAD_BOTTOM);
-const fromX = (px: number) => (px - PAD_X) / (W - 2 * PAD_X);
-const fromY = (py: number) => (H - PAD_BOTTOM - py) / (H - PAD_TOP - PAD_BOTTOM);
+const PLOT_TOP = 27;
+const PLOT_BOTTOM = H - 24;
+const PLOT_WIDTH = W - 2 * PAD_X;
+const PLOT_HEIGHT = PLOT_BOTTOM - PLOT_TOP;
+const MIN_Y = -1;
+const MAX_Y = 2;
+const RANGE_STEP = 0.25;
+const RANGE_PADDING = RANGE_STEP / 2;
+const toX = (x: number) => PAD_X + x * PLOT_WIDTH;
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
+
+interface VerticalRange {
+  min: number;
+  max: number;
+}
+
+function fitVerticalRange(min: number, max: number): VerticalRange {
+  return {
+    min: Math.floor((Math.min(0, min) - RANGE_PADDING) / RANGE_STEP) * RANGE_STEP,
+    max: Math.ceil((Math.max(1, max) + RANGE_PADDING) / RANGE_STEP) * RANGE_STEP,
+  };
+}
 
 export interface MotionCurveCardProps {
   easing: MotionEasing;
@@ -43,6 +58,7 @@ export function MotionCurveCard({ easing, bezier, readOnly, progress, bounceMax,
   useUiLocale();
   const svgRef = react().useRef(null);
   const [active, setActive] = react().useState(null) as [0 | 1 | null, (v: 0 | 1 | null) => void];
+  const [dragRange, setDragRange] = react().useState(null) as [VerticalRange | null, (v: VerticalRange | null) => void];
   const [hovered, setHovered] = react().useState(null) as [0 | 1 | null, (v: 0 | 1 | null) => void];
   const [now, setNow] = react().useState(0) as [number, (v: number) => void];
   const highlighted = active ?? hovered;
@@ -57,44 +73,71 @@ export function MotionCurveCard({ easing, bezier, readOnly, progress, bounceMax,
     return () => cancelAnimationFrame(frame);
   }, [progress]);
 
-  const points: string[] = [];
-  for (let i = 0; i <= 64; i++) {
-    const x = i / 64;
-    points.push(`${toX(x).toFixed(1)},${toY(easingProgress(easing, x)).toFixed(1)}`);
-  }
+  const samples = Array.from({ length: 65 }, (_, i) => easingProgress(easing, i / 64));
+  const extents = bezier ? [bezier[1], bezier[3]] : samples;
+  const range = dragRange ?? fitVerticalRange(Math.min(...extents), Math.max(...extents));
+  const toY = (y: number) => PLOT_BOTTOM - (y - range.min) * PLOT_HEIGHT / (range.max - range.min);
+  const points = samples.map((y, i) => `${toX(i / 64).toFixed(1)},${toY(y).toFixed(1)}`);
   const p = progress ? progress(now || performance.now()) : null;
 
   const drag = (index: 0 | 1) => (event: PointerEvent) => {
-    if (readOnly || !bezier) return;
+    if (readOnly || !bezier || active !== null) return;
     event.preventDefault();
     const svg = svgRef.current as SVGSVGElement | null;
     if (!svg) return;
+    const box = svg.getBoundingClientRect();
+    // 纵轴重绘只改变显示范围，本次拖动的数值灵敏度保持固定。
+    const xPerPixel = W / (box.width * PLOT_WIDTH);
+    const yPerPixel = (range.max - range.min) * H / (box.height * PLOT_HEIGHT);
+    const xSlot = index === 0 ? 0 : 2;
+    const ySlot = index === 0 ? 1 : 3;
+    const otherY = bezier[index === 0 ? 3 : 1];
+    let pointerX = event.clientX;
+    let pointerY = event.clientY;
+    let x = bezier[xSlot];
+    let y = bezier[ySlot];
+    let fitted = range;
     svg.setPointerCapture(event.pointerId);
     setActive(index);
+    setDragRange(fitted);
     let latest = bezier;
     const move = (e: PointerEvent) => {
-      const box = svg.getBoundingClientRect();
-      const x = clamp(round2(fromX(((e.clientX - box.left) / box.width) * W)), 0, 1);
-      const y = clamp(round2(fromY(((e.clientY - box.top) / box.height) * H)), -1, 2);
-      latest = (index === 0 ? [x, y, latest[2], latest[3]] : [latest[0], latest[1], x, y]) as Bezier;
+      if (e.pointerId !== event.pointerId) return;
+      x = clamp(x + (e.clientX - pointerX) * xPerPixel, 0, 1);
+      y = clamp(y + (pointerY - e.clientY) * yPerPixel, MIN_Y, MAX_Y);
+      pointerX = e.clientX;
+      pointerY = e.clientY;
+      const nextX = round2(x);
+      const nextY = round2(y);
+      const wanted = fitVerticalRange(Math.min(nextY, otherY), Math.max(nextY, otherY));
+      if (wanted.min < fitted.min || wanted.max > fitted.max) {
+        fitted = { min: Math.min(wanted.min, fitted.min), max: Math.max(wanted.max, fitted.max) };
+        setDragRange(fitted);
+      }
+      if (latest[xSlot] === nextX && latest[ySlot] === nextY) return;
+      latest = index === 0 ? [nextX, nextY, bezier[2], bezier[3]] : [bezier[0], bezier[1], nextX, nextY];
       onBezier(latest, false);
     };
-    const up = () => {
+    const up = (e: PointerEvent) => {
+      if (e.pointerId !== event.pointerId) return;
       svg.removeEventListener("pointermove", move);
       svg.removeEventListener("pointerup", up);
       svg.removeEventListener("pointercancel", up);
+      svg.removeEventListener("lostpointercapture", up);
       setActive(null);
+      setDragRange(null);
       onBezier(latest, true);
     };
     svg.addEventListener("pointermove", move);
     svg.addEventListener("pointerup", up);
     svg.addEventListener("pointercancel", up);
+    svg.addEventListener("lostpointercapture", up);
   };
 
   const setCoordinate = (slot: 0 | 1 | 2 | 3, value: number, commit: boolean) => {
     if (!bezier) return;
     const next = [...bezier] as Bezier;
-    next[slot] = slot % 2 === 0 ? clamp(value, 0, 1) : clamp(value, -1, 2);
+    next[slot] = slot % 2 === 0 ? clamp(value, 0, 1) : clamp(value, MIN_Y, MAX_Y);
     onBezier(next, commit);
   };
   const coordinateRow = (slot: 0 | 1 | 2 | 3, label: string) =>
@@ -102,8 +145,8 @@ export function MotionCurveCard({ easing, bezier, readOnly, progress, bounceMax,
       key: label,
       label,
       value: round2(bezier![slot]),
-      min: slot % 2 === 0 ? 0 : -1,
-      max: slot % 2 === 0 ? 1 : 2,
+      min: slot % 2 === 0 ? 0 : MIN_Y,
+      max: slot % 2 === 0 ? 1 : MAX_Y,
       step: 0.01,
       disabled: readOnly,
       onValue: (n: number | undefined) => n !== undefined && setCoordinate(slot, n, true),
@@ -130,16 +173,35 @@ export function MotionCurveCard({ easing, bezier, readOnly, progress, bounceMax,
       ]
     : [];
 
+  const originX = toX(0);
+  const originY = toY(0);
+  const endX = toX(1) + 8;
+  const endY = PLOT_TOP - 6;
+  const arrow = 4;
+  const axes = [
+    `M ${originX} ${endY} V ${PLOT_BOTTOM + 4} M ${originX} ${originY} H ${endX}`,
+    `M ${originX - arrow} ${endY + arrow} L ${originX} ${endY} L ${originX + arrow} ${endY + arrow}`,
+    `M ${endX - arrow} ${originY - arrow} L ${endX} ${originY} L ${endX - arrow} ${originY + arrow}`,
+  ].join(" ");
+  const activeX = bezier && active !== null ? toX(bezier[active === 0 ? 0 : 2]) : null;
+  const activeY = bezier && active !== null ? bezier[active === 0 ? 1 : 3] : null;
   const svg = h(
     "svg",
     { ref: svgRef, viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": uiMessage("inspector.motion.curve"), className: "mdn-motion-curve-svg" },
-    h("line", { x1: toX(0), y1: toY(0), x2: toX(1), y2: toY(0), className: "mdn-motion-curve-axis" }),
+    h("path", { d: axes, className: "mdn-motion-curve-axis-line" }),
     h("line", { x1: toX(0), y1: toY(1), x2: toX(1), y2: toY(1), className: "mdn-motion-curve-axis", strokeDasharray: "3 3" }),
     h("polyline", { points: points.join(" "), className: "mdn-motion-curve-line" }),
     ...handles,
     p !== null ? h("circle", { cx: toX(p), cy: toY(easingProgress(easing, p)), r: 3.5, className: "mdn-motion-curve-progress" }) : null,
-    h("text", { x: W - PAD_X, y: H - 10, textAnchor: "end", className: "mdn-motion-curve-label" }, uiMessage("inspector.motion.curveTime")),
-    h("text", { x: PAD_X, y: PAD_TOP - 18, className: "mdn-motion-curve-label" }, uiMessage("inspector.motion.curveProgress")),
+    ...([0, 1].map((value) => h("text", { key: value, x: originX - 6, y: toY(value) + 3, textAnchor: "end", className: "mdn-motion-curve-label" }, String(value)))),
+    activeX !== null && activeY !== null ? h("text", {
+      x: activeX + (activeX > W - 54 ? -10 : 10),
+      y: toY(activeY) + 3,
+      textAnchor: activeX > W - 54 ? "end" : "start",
+      className: "mdn-motion-curve-readout",
+    }, `Y ${activeY.toFixed(2)}`) : null,
+    h("text", { x: endX, y: H - 5, textAnchor: "end", className: "mdn-motion-curve-label" }, uiMessage("inspector.motion.curveTime")),
+    h("text", { x: originX, y: endY - 8, className: "mdn-motion-curve-label" }, uiMessage("inspector.motion.curveProgress")),
   );
 
   const rows = bezier
