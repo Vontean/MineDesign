@@ -14,9 +14,6 @@ let reactNamespace: Dynamic;
 const react = (): Dynamic => (reactNamespace ??= toModuleNamespace(load_react(), 1));
 const h: Dynamic = (...args: Dynamic[]) => react().createElement(...args);
 
-/** 时间轴的最大宽度；画布较窄时两侧各留 16px。 */
-const TIMELINE_MAX_WIDTH = 720;
-const DOCK_GUTTER = 16;
 /** 与 app.css 里卡片宽高过渡的时长一致；过渡事件丢失时按它收尾。 */
 const MORPH_MS = 320;
 
@@ -47,7 +44,7 @@ export function MotionTimelineDock({ children, hidden }: { children: Dynamic; hi
   const open = model !== null && !hidden;
   const cardRef = react().useRef(null) as { current: HTMLElement | null };
   const toolsRef = react().useRef(null) as { current: HTMLElement | null };
-  // 只在变形与展开期间写入宽度；工具栏状态下宽度由内容决定
+  // 只在变形过程中记录工具栏宽度；时间轴展开后由 CSS 跟随画布
   const [width, setWidth] = react().useState(null) as [number | null, (v: number | null) => void];
   // 是否已换成时间轴的高度与圆角；展开时晚一帧，让宽高与圆角从工具栏的样子开始过渡
   const [expanded, setExpanded] = react().useState(false) as [boolean, (v: boolean) => void];
@@ -58,22 +55,20 @@ export function MotionTimelineDock({ children, hidden }: { children: Dynamic; hi
     const view = card.ownerDocument.defaultView;
     const instant = reducedMotion(view);
     if (open) {
-      const available = (card.parentElement?.clientWidth ?? TIMELINE_MAX_WIDTH) - DOCK_GUTTER * 2;
-      const target = Math.max(320, Math.min(TIMELINE_MAX_WIDTH, available));
       if (instant || width !== null) {
-        setWidth(target);
+        setWidth(null);
         setExpanded(true);
         return;
       }
       setWidth(card.getBoundingClientRect().width);
       const frame = view?.requestAnimationFrame(() => {
-        setWidth(target);
+        setWidth(null);
         setExpanded(true);
       });
       return () => frame !== undefined && view?.cancelAnimationFrame(frame);
     }
     setExpanded(false);
-    if (width === null) return;
+    if (!expanded && width === null) return;
     if (instant) {
       setWidth(null);
       return;
@@ -117,14 +112,10 @@ export function MotionTimelineDock({ children, hidden }: { children: Dynamic; hi
     "data-timeline": open ? "" : undefined,
     "data-expanded": expanded ? "" : undefined,
     "data-morphing": width !== null && !open ? "" : undefined,
-    // 变形期间才写入宽度与圆角；平时由工具栏自己的胶囊样式决定，外观不变
-    style: width !== null
-      ? {
-          width,
-          borderRadius: expanded ? "var(--mdn-radius-lg)" : "calc(var(--mdn-floatbar-h) / 2)",
-          ...(open && model ? { "--mdn-timeline-h": `${timelineHeight(model.tracks.length)}px` } : {}),
-        }
-      : undefined,
+    style: {
+      width: width ?? undefined,
+      ...(open && model ? { "--mdn-timeline-h": `${timelineHeight(model.tracks.length)}px` } : {}),
+    },
   },
     h("div", { ref: toolsRef, className: "mdn-tool-dock-face", "data-face": "tools", inert: open ? true : undefined }, children),
     open ? h("div", { className: "mdn-tool-dock-face", "data-face": "timeline" }, h(MotionTimeline, { model })) : null,

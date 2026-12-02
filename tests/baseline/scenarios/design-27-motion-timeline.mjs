@@ -12,6 +12,23 @@ export default {
     await editor.getByTestId('dc-motion-timeline').waitFor();
     await session.shot('timeline-open');
 
+    const waitForResponsiveWidth = (capped = false) => editor.waitForFunction((capped) => {
+      const card = document.querySelector('.mdn-tool-dock-card[data-timeline][data-expanded]');
+      if (!card) return false;
+      const available = card.parentElement.getBoundingClientRect().width;
+      const width = card.getBoundingClientRect().width;
+      if (capped && available <= 1200) return false;
+      return Math.abs(width - Math.min(available * 0.8, 960, available - 32)) < 1;
+    }, capped);
+    const viewport = page.viewportSize();
+    await waitForResponsiveWidth();
+    await page.setViewportSize({ ...viewport, width: 830 });
+    await waitForResponsiveWidth();
+    await page.setViewportSize({ ...viewport, width: 1700 });
+    await waitForResponsiveWidth(true);
+    await page.setViewportSize(viewport);
+    await waitForResponsiveWidth();
+
     // 把「卡片入场」往右拖，延迟变大
     const bar = editor.getByTestId('dc-motion-timeline-bar-cardIn');
     const box = await bar.boundingBox();
