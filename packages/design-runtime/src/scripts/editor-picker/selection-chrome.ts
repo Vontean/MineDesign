@@ -113,54 +113,120 @@ export function createSelectionChrome(options: SelectionChromeOptions) {
 
   let measureLabels: Array<{ x: number; y: number; text: string; axis: "x" | "y" }> = [];
   let measureLines: Array<{ x1: number; y1: number; x2: number; y2: number }> = [];
+  let measureHoverBox: { l: number; t: number; r: number; b: number } | null = null;
+  let lastPointer: { x: number; y: number } | null = null;
+  let aimOrigin: { x: number; y: number } | null = null;
+  let aimEnteredAt = 0;
+
+  function pointInTriangle(
+    px: number, py: number,
+    ax: number, ay: number,
+    bx: number, by: number,
+    cx: number, cy: number,
+  ) {
+    const d1 = (px - bx) * (ay - by) - (ax - bx) * (py - by);
+    const d2 = (px - cx) * (by - cy) - (bx - cx) * (py - cy);
+    const d3 = (px - ax) * (cy - ay) - (cx - ax) * (py - ay);
+    return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
+  }
+
+  /** 判断点 (qx, qy) 是否落在从起点 p 指向矩形 [x1, y1, x2, y2] 的安全三角区内。 */
+  function pointInAimCone(
+    qx: number, qy: number,
+    p: { x: number; y: number },
+    x1: number, y1: number, x2: number, y2: number,
+  ) {
+    if (qx >= x1 && qx <= x2 && qy >= y1 && qy <= y2) return true;
+    const dx = (x1 + x2) / 2 - p.x;
+    const dy = (y1 + y2) / 2 - p.y;
+    if (dx === 0 && dy === 0) return false;
+    const corners: Array<[number, number]> = [[x1, y1], [x2, y1], [x2, y2], [x1, y2]];
+    let minCorner = corners[0], maxCorner = corners[0];
+    let minAngle = Infinity, maxAngle = -Infinity;
+    for (const corner of corners) {
+      const vx = corner[0] - p.x;
+      const vy = corner[1] - p.y;
+      const angle = Math.atan2(dx * vy - dy * vx, dx * vx + dy * vy);
+      if (angle < minAngle) { minAngle = angle; minCorner = corner; }
+      if (angle > maxAngle) { maxAngle = angle; maxCorner = corner; }
+    }
+    return pointInTriangle(qx, qy, p.x, p.y, minCorner[0], minCorner[1], maxCorner[0], maxCorner[1]);
+  }
 
   /**
-   * 指针是否在当前测距线附近或标注上。标注画在画布叠层里，指针移向它时会经过别的元素；
-   * 在这条通道里保持当前悬停，测距不会跳走。标注尺寸按字号与内边距估算。
+   * 指针是否在当前测距线附近、标注上，或正沿着安全三角区移向标注。
+   * 标注画在画布叠层里，横向距离较长时斜向移向下方标注容易经过父容器；
+   * 在通道或安全三角区内保持当前悬停，测距不会跳走。
    */
   function isOverMeasureLabel(x: number, y: number) {
+    lastPointer = { x, y };
+    if (measureHoverBox && x >= measureHoverBox.l && x <= measureHoverBox.r && y >= measureHoverBox.t && y <= measureHoverBox.b) {
+      aimOrigin = { x, y };
+      aimEnteredAt = 0;
+      return false;
+    }
     const corridor = options.cssPixels(16);
     for (const line of measureLines) {
       const horizontal = line.y1 === line.y2;
       const along = horizontal ? x >= line.x1 - corridor && x <= line.x2 + corridor : y >= line.y1 - corridor && y <= line.y2 + corridor;
       const across = horizontal ? Math.abs(y - line.y1) <= corridor : Math.abs(x - line.x1) <= corridor;
-      if (along && across) return true;
+      if (along && across) {
+        aimEnteredAt = 0;
+        return true;
+      }
     }
-    for (const label of measureLabels) {
+    const pad = options.cssPixels(12);
+    const labelRects = measureLabels.map((label) => {
       const width = options.cssPixels(label.text.length * 7 + 22);
       const height = options.cssPixels(26);
       const offset = options.cssPixels(5);
-      const inside = label.axis === "x"
-        ? Math.abs(x - label.x) <= width / 2 && y >= label.y && y <= label.y + offset + height
-        : x >= label.x && x <= label.x + offset + width && Math.abs(y - label.y) <= height / 2;
-      if (inside) return true;
+      return label.axis === "x"
+        ? [label.x - width / 2, label.y, label.x + width / 2, label.y + offset + height] as const
+        : [label.x, label.y - height / 2, label.x + offset + width, label.y + height / 2] as const;
+    });
+    for (const [x1, y1, x2, y2] of labelRects) {
+      if (x >= x1 && x <= x2 && y >= y1 && y <= y2) {
+        aimEnteredAt = 0;
+        return true;
+      }
+    }
+    if (aimOrigin && measureHoverBox && labelRects.length > 0) {
+      const now = performance.now();
+      if (aimEnteredAt === 0) aimEnteredAt = now;
+      if (now - aimEnteredAt <= 800) {
+        for (const [x1, y1, x2, y2] of labelRects) {
+          if (pointInAimCone(x, y, aimOrigin, x1 - pad, y1 - pad, x2 + pad, y2 + pad)) return true;
+        }
+      }
+      aimOrigin = null;
+      aimEnteredAt = 0;
     }
     return false;
   }
 
-  function buildMeasurement(clip: ClipAxes, members: Dynamic) {
-    measureLabels = [];
-    measureLines = [];
-    if (!options.canMeasure()) return null;
-    let firstSelected: Element | null = null;
-    let selectedCount = 0;
-    let selection: { l: number; t: number; r: number; b: number } | null = null;
-    for (const element of markedElements(selectionStamp)) {
-      const rect = selectedSvg(element, members).getBoundingClientRect();
-      if (!validRect(rect) || !isRenderedElement(element)) continue;
-      firstSelected ??= element;
-      selectedCount++;
-      selection = selection ? {
-        l: Math.min(selection.l, rect.left), t: Math.min(selection.t, rect.top),
-        r: Math.max(selection.r, rect.right), b: Math.max(selection.b, rect.bottom),
-      } : { l: rect.left, t: rect.top, r: rect.right, b: rect.bottom };
-    }
-    if (!firstSelected || !selection) return null;
+  function elementByTid(tid: number | null): Element | null {
+    if (tid == null || !Number.isSafeInteger(tid)) return null;
+    const candidates = Array.from(document.querySelectorAll(`[data-dc-tpl="${tid}"]`)).filter(
+      (element) => !element.closest(chromeOverlays),
+    );
+    return firstRenderedInstance(candidates);
+  }
 
-    const hover = firstRenderedInstance(markedElements(hoverStamp));
-    let reference = hover && !hover.hasAttribute(selectionStamp) ? options.svgBounds(hover) : null;
-    if (reference && !validRect(reference)) reference = null;
-    let referenceElement: Element | null = reference ? hover : null;
+  function measureBetween(
+    firstSelected: Element,
+    selection: { l: number; t: number; r: number; b: number },
+    referenceElement: Element | null,
+    selectedCount: number,
+    clip: ClipAxes,
+    isHoverReference: boolean,
+  ) {
+    let reference: Pick<DOMRect, "left" | "top" | "width" | "height"> | null = referenceElement
+      ? options.svgBounds(referenceElement)
+      : null;
+    if (reference && !validRect(reference)) {
+      reference = null;
+      referenceElement = null;
+    }
     const root = options.findOuterComponentHost();
     for (let parent = firstSelected.parentElement; parent && !reference; parent = parent.parentElement) {
       if (!parent.hasAttribute("data-dc-tpl") && parent !== root) continue;
@@ -197,7 +263,7 @@ export function createSelectionChrome(options: SelectionChromeOptions) {
         scale: ancestorTransformInfo(firstSelected).scale, writableTid: options.writableTid,
       })
       : labels.map(() => ({ reason: "multiple" as const }));
-    const separate = referenceElement != null && referenceElement === hover &&
+    const separate = referenceElement != null && isHoverReference &&
       !referenceElement.contains(firstSelected) && !firstSelected.contains(referenceElement);
     labels.forEach((label: Dynamic, index: number) => {
       const main = guides.lines.find((line: Dynamic) => !line.ext && (label.axis === "x"
@@ -208,8 +274,79 @@ export function createSelectionChrome(options: SelectionChromeOptions) {
       // 两个分开的元素之间、可编辑的测距线才留通道：中间是空白，不会挡住别的悬停目标。
       if (main && separate && "parts" in label.src) measureLines.push(main);
     });
-    measureLabels = labels;
-    return { lines, labels };
+    if (separate && reference) {
+      measureHoverBox = { l: reference.left, t: reference.top, r: reference.right, b: reference.bottom };
+      if (!aimOrigin && lastPointer &&
+        lastPointer.x >= measureHoverBox.l && lastPointer.x <= measureHoverBox.r &&
+        lastPointer.y >= measureHoverBox.t && lastPointer.y <= measureHoverBox.b) {
+        aimOrigin = { ...lastPointer };
+      }
+    } else if (isHoverReference) {
+      measureHoverBox = null;
+      aimOrigin = null;
+      aimEnteredAt = 0;
+    }
+    const selectedTid = selectedCount === 1 ? options.writableTid(firstSelected) : null;
+    const referenceTid = referenceElement ? options.writableTid(referenceElement) : null;
+    const pair = selectedTid != null ? [selectedTid, referenceTid] : undefined;
+    const boxes: Array<{ x: number; y: number; w: number; h: number }> = [
+      { x: selection.l, y: selection.t, w: selection.r - selection.l, h: selection.b - selection.t },
+    ];
+    if (reference) {
+      boxes.push({ x: reference.left, y: reference.top, w: reference.width, h: reference.height });
+    }
+    return { lines, labels, ...(pair ? { pair } : null), boxes };
+  }
+
+  function buildMeasurement(clip: ClipAxes, members: Dynamic) {
+    measureLabels = [];
+    measureLines = [];
+    if (!options.canMeasure()) {
+      measureHoverBox = null;
+      aimOrigin = null;
+      aimEnteredAt = 0;
+      return null;
+    }
+    let firstSelected: Element | null = null;
+    let selectedCount = 0;
+    let selection: { l: number; t: number; r: number; b: number } | null = null;
+    for (const element of markedElements(selectionStamp)) {
+      const rect = selectedSvg(element, members).getBoundingClientRect();
+      if (!validRect(rect) || !isRenderedElement(element)) continue;
+      firstSelected ??= element;
+      selectedCount++;
+      selection = selection ? {
+        l: Math.min(selection.l, rect.left), t: Math.min(selection.t, rect.top),
+        r: Math.max(selection.r, rect.right), b: Math.max(selection.b, rect.bottom),
+      } : { l: rect.left, t: rect.top, r: rect.right, b: rect.bottom };
+    }
+    if (!firstSelected || !selection) return null;
+
+    const hover = firstRenderedInstance(markedElements(hoverStamp));
+    const referenceElement = hover && !hover.hasAttribute(selectionStamp) ? hover : null;
+    const result = measureBetween(firstSelected, selection, referenceElement, selectedCount, clip, referenceElement != null);
+    if (result) measureLabels = result.labels;
+    return result;
+  }
+
+  /** 就地修改间距后按原测量对象重算测距线与标签，避免画布叠层停留在旧位置。 */
+  function remeasure(pair: [number, number | null]) {
+    if (!Array.isArray(pair) || pair.length !== 2) return null;
+    const firstSelected = elementByTid(pair[0]);
+    if (!firstSelected || !isRenderedElement(firstSelected)) return null;
+    const rect = firstSelected.getBoundingClientRect();
+    if (!validRect(rect)) return null;
+    const referenceElement = pair[1] != null ? elementByTid(pair[1]) : null;
+    const scrolling = document.scrollingElement || document.documentElement;
+    const clip = { x: scrolling.scrollLeft > 0, y: scrolling.scrollTop > 0 };
+    return measureBetween(
+      firstSelected,
+      { l: rect.left, t: rect.top, r: rect.right, b: rect.bottom },
+      referenceElement,
+      1,
+      clip,
+      false,
+    );
   }
 
   function paint() {
@@ -304,8 +441,8 @@ export function createSelectionChrome(options: SelectionChromeOptions) {
   }
 
   return {
-    paint, connect, disconnect, isOverMeasureLabel,
-    clear: () => { measureLabels = []; measureLines = []; emit([], null); },
+    paint, connect, disconnect, isOverMeasureLabel, remeasure,
+    clear: () => { measureLabels = []; measureLines = []; measureHoverBox = null; aimOrigin = null; aimEnteredAt = 0; emit([], null); },
     forgetPayload: () => { lastPayload = null; },
   };
 }

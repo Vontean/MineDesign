@@ -36,7 +36,7 @@ import { updateDropGhostDemand } from "./working-state";
 import { observePageScrollAndPointer } from "../comments/page-surfaces";
 import { useToast } from "../editor/chrome/toast";
 import { artboardComponentName } from "../editor/html/dc-document";
-import { pickerContextMenuAt, pickerPenPreview, pickerVectorPreview, repostPickerChrome, setPickerDeepSelection, setPickerHiddenTags, setPickerHostScale, setPickerInteractive, setPickerMeasure, setPickerRingsOnly } from "../editor/picker/bridge";
+import { pickerContextMenuAt, pickerPenPreview, pickerVectorPreview, remeasurePickerSpacing, repostPickerChrome, setPickerDeepSelection, setPickerHiddenTags, setPickerHostScale, setPickerInteractive, setPickerMeasure, setPickerRingsOnly } from "../editor/picker/bridge";
 import { getHiddenPickerTags, subscribeHiddenPickerTags } from "../editor/picker/hidden-tags";
 import { observePickerCssVariables, sameStringSet } from "../editor/picker/inspection";
 import { PickerRuntimeScriptTAppAccentConfig } from "../editor/picker/runtime-script";
@@ -61,6 +61,8 @@ function ArtboardSelectionChrome({
   vectorEdit: vectorEdit,
   board: board,
   onSpacingCommit: onSpacingCommit,
+  onSpacingFocusTarget: onSpacingFocusTarget,
+  onSpacingRemeasure: onSpacingRemeasure,
 }: Dynamic): Dynamic {
   useUiLocale();
   let [selectionChrome, setSelectionChrome]: Dynamic = (0, reactCanvasShape.useState)(null);
@@ -100,7 +102,11 @@ function ArtboardSelectionChrome({
             board={board}
           />
           {spacingEditable && reactCanvasShape.createElement(SpacingMeasureLayer, {
-            measure: selectionChrome.measure, scale, onCommit: onSpacingCommit,
+            measure: selectionChrome.measure,
+            scale,
+            onCommit: onSpacingCommit,
+            onFocusTarget: onSpacingFocusTarget,
+            onRemeasure: onSpacingRemeasure,
           })}
           {selectionChrome.pen && vectorEdit && interactive && canShowInteractiveChrome && (<div
               className={"pointer-events-none absolute left-0 top-0"}
@@ -837,6 +843,30 @@ export function installCanvasArtboardFrame(): () => void {
           setDeepSelection(false);
         };
       }, [panelMounted, installGeneration, readyGeneration]);
+      const focusSpacingTarget = (0, reactCanvasShape.useCallback)((tid: number) => {
+        actionsRef.current?.openProps();
+        actionsRef.current?.selectTid(tid);
+      }, []);
+      const measureKey = (value: Dynamic) => value && Array.isArray(value.lines) && Array.isArray(value.labels)
+        ? JSON.stringify([
+          value.lines.map((line: Dynamic) => [Math.round(line.x1), Math.round(line.y1), Math.round(line.x2), Math.round(line.y2)]),
+          value.labels.map((label: Dynamic) => label.text),
+        ])
+        : "";
+      const remeasureSpacing = (0, reactCanvasShape.useCallback)(async (pair: [number, number | null], beforeMeasure?: Dynamic) => {
+        const frame = iframeRef.current;
+        if (!frame) return null;
+        const preview = createPreviewHandle(frame);
+        const beforeKey = beforeMeasure ? measureKey(beforeMeasure) : "";
+        const deadline = performance.now() + 600;
+        let latest: Dynamic = null;
+        while (performance.now() < deadline) {
+          await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+          latest = await remeasurePickerSpacing(preview, pair);
+          if (!beforeKey || measureKey(latest) !== beforeKey) return latest;
+        }
+        return latest;
+      }, []);
       const hasSetSafeArea = (0, reactCanvasShape.useRef)(false);
       function updateSafeArea(frame: HTMLIFrameElement | null) {
         if (!expanded && !hasSetSafeArea.current) return;
@@ -989,6 +1019,8 @@ export function installCanvasArtboardFrame(): () => void {
             onPenGesture={handleGripGesture}
             vectorEdit={vectorEdit}
             onSpacingCommit={readOnly ? undefined : setSpacingStyles}
+            onSpacingFocusTarget={readOnly ? undefined : focusSpacingTarget}
+            onSpacingRemeasure={readOnly ? undefined : remeasureSpacing}
             board={artboardContentSizeDescriptor(
               box,
               boxRowH,

@@ -6,6 +6,7 @@ import { MeasurementOverlay } from "./measurements";
 import { reactCanvasShape } from "./shape";
 
 export type SpacingCommit = (edits: Array<[number, Array<[string, string]>]>) => Promise<boolean>;
+export type SpacingRemeasure = (pair: [number, number | null], beforeMeasure?: ChromeMeasure) => Promise<ChromeMeasure | null>;
 
 interface Session {
   index: number;
@@ -105,13 +106,26 @@ const stop = (event: { stopPropagation(): void }) => event.stopPropagation();
  * 可编辑的测距叠层。鼠标移到标注上时“钉住”当前标注（离开画板后画板会清掉测距），
  * 双击标注：单一来源原地输入；多个来源把测距线按来源拆段，单击可编辑的段输入；无法编辑时给出原因。
  */
-export function SpacingMeasureLayer({ measure, scale, onCommit }: { measure: ChromeMeasure | null; scale: number; onCommit: SpacingCommit }) {
+export function SpacingMeasureLayer({
+  measure,
+  scale,
+  onCommit,
+  onFocusTarget,
+  onRemeasure,
+}: {
+  measure: ChromeMeasure | null;
+  scale: number;
+  onCommit: SpacingCommit;
+  onFocusTarget?: (tid: number) => void;
+  onRemeasure?: SpacingRemeasure;
+}) {
   useUiLocale();
   const { useState, useRef, useEffect } = reactCanvasShape;
   const [pinned, setPinned] = useState(null as ChromeMeasure | null);
   const [session, setSession] = useState(null as Session | null);
-  const [hint, setHint] = useState(null as { index: number; text: string } | null);
+  const [hint, setHint] = useState(null as { index: number; text: string; pair?: [number, number | null] } | null);
   const hovering = useRef(false);
+  const commitSeq = useRef(0);
   const layerRef = useRef(null as HTMLDivElement | null);
   const sessionRef = useRef(session);
   sessionRef.current = session;
@@ -139,6 +153,51 @@ export function SpacingMeasureLayer({ measure, scale, onCommit }: { measure: Chr
     } else closeSession();
   }
 
+  function applyFreshMeasure(fresh: ChromeMeasure | null, activeAxis?: "x" | "y") {
+    if (!hovering.current && !sessionRef.current) return;
+    if (!fresh) {
+      setPinned(null);
+      sessionRef.current = null;
+      setSession(null);
+      return;
+    }
+    setPinned(fresh);
+    const active = sessionRef.current;
+    if (!active) return;
+    const axis = activeAxis ?? shownRef.current?.labels[active.index]?.axis;
+    const matchedIndex = fresh.labels[active.index]?.axis === axis
+      ? active.index
+      : fresh.labels.findIndex((label) => label.axis === axis);
+    const matched = matchedIndex >= 0 ? fresh.labels[matchedIndex] : null;
+    if (matched?.src && "parts" in matched.src) {
+      const nextParts = matched.src.parts;
+      const nextEditing = active.editing != null && active.editing < nextParts.length ? active.editing : null;
+      const updated: Session = {
+        ...active,
+        index: matchedIndex,
+        parts: nextParts,
+        overlap: matched.src.overlap === true,
+        editing: nextEditing,
+        draft: nextEditing != null ? draftOf(nextParts[nextEditing]) : active.draft,
+      };
+      sessionRef.current = updated;
+      setSession(updated);
+    } else {
+      sessionRef.current = null;
+      setSession(null);
+    }
+  }
+
+  function refreshFromArtboard(beforeMeasure?: ChromeMeasure, activeAxis?: "x" | "y") {
+    const pair = beforeMeasure?.pair ?? shownRef.current?.pair;
+    if (!pair || !onRemeasure) return;
+    const seq = ++commitSeq.current;
+    void onRemeasure(pair, beforeMeasure).then((fresh) => {
+      if (commitSeq.current !== seq) return;
+      applyFreshMeasure(fresh, activeAxis);
+    });
+  }
+
   function commitDraft() {
     const current = sessionRef.current;
     if (!current || current.editing == null) return;
@@ -149,11 +208,15 @@ export function SpacingMeasureLayer({ measure, scale, onCommit }: { measure: Chr
     if (!raw || !Number.isFinite(value) || unchanged) return finishEditing();
     const edits = spacingEdits(part, value);
     if (!edits) {
-      setHint({ index: current.index, text: uiMessage("canvas.spacing.negative", { name: partName(part) }) });
+      setHint({ index: current.index, text: uiMessage("canvas.spacing.negative", { name: partName(part) }), pair: shownRef.current?.pair });
       return finishEditing();
     }
-    void onCommit([[part.tid!, edits]]);
-    // 本地先更新数值；画板重新测距后会给出新的标注。
+    const beforeMeasure = shownRef.current ?? undefined;
+    const activeAxis = beforeMeasure?.labels[current.index]?.axis;
+    void onCommit([[part.tid!, edits]]).then((applied) => {
+      if (applied) refreshFromArtboard(beforeMeasure, activeAxis);
+    });
+    // 本地先更新数值；画板完成排布后由 onRemeasure 刷新连线与标签位置。
     const parts: SpacingPart[] = current.parts.map((item: SpacingPart, index: number) => {
       if (index !== current.editing) return item;
       const { auto: _auto, reset: _reset, ...fixed } = item;
@@ -176,18 +239,26 @@ export function SpacingMeasureLayer({ measure, scale, onCommit }: { measure: Chr
     finishEditing();
   }
 
-  // 点击叠层外部或焦点进入画板（点击画板内容）时保存并退出；Esc 退出拆分。
+  // 点击叠层外部或焦点进入画板（点击画板内容）时保存并退出；Esc 退出拆分或清掉钉住的测距。
   useEffect(() => {
-    if (!session) return;
+    if (!session && !pinned) return;
     const outside = (event: Event) => {
       if (layerRef.current?.contains(event.target as Node)) return;
       commitDraft();
+      hovering.current = false;
+      setPinned(null);
+      setHint(null);
       closeSession();
     };
     const escape = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || sessionRef.current?.editing != null) return;
-      event.stopPropagation();
-      event.preventDefault();
+      if (sessionRef.current) {
+        event.stopPropagation();
+        event.preventDefault();
+      }
+      hovering.current = false;
+      setPinned(null);
+      setHint(null);
       closeSession();
     };
     document.addEventListener("pointerdown", outside, true);
@@ -198,7 +269,32 @@ export function SpacingMeasureLayer({ measure, scale, onCommit }: { measure: Chr
       window.removeEventListener("blur", outside);
       document.removeEventListener("keydown", escape, true);
     };
-  }, [session !== null]);
+  }, [session !== null, pinned !== null]);
+
+  // 撤销、重做或右侧面板改值触发画板更新时，同步重算当前钉住的测距连线与标签。
+  useEffect(() => {
+    if (!pinned && !session) return;
+    const onArtboardUpdate = () => {
+      const current = shownRef.current;
+      if (!current?.pair) return;
+      const active = sessionRef.current;
+      const axis = active ? current.labels[active.index]?.axis : undefined;
+      refreshFromArtboard(current, axis);
+    };
+    window.addEventListener("dc-update", onArtboardUpdate);
+    return () => window.removeEventListener("dc-update", onArtboardUpdate);
+  }, [pinned !== null, session !== null, onRemeasure]);
+
+  // 新的测距来自别的元素对时，非编辑态不再被旧的 pinned 遮住。
+  useEffect(() => {
+    if (!measure || sessionRef.current || !pinned) return;
+    const samePair = pinned.pair && measure.pair &&
+      pinned.pair[0] === measure.pair[0] && pinned.pair[1] === measure.pair[1];
+    if (!samePair) {
+      hovering.current = false;
+      setPinned(null);
+    }
+  }, [measure, pinned]);
 
   // 原生捕获阶段拦下指针事件：画布祖先上的原生监听会先于 React 处理，捕获指针或改变选择。
   const hasLayer = shown != null;
@@ -219,6 +315,17 @@ export function SpacingMeasureLayer({ measure, scale, onCommit }: { measure: Chr
       for (const type of types) layer.removeEventListener(type, guard, true);
     };
   }, [hasLayer]);
+
+  const pairA = shown?.pair?.[0] ?? null;
+  const pairB = shown?.pair?.[1] ?? null;
+  useEffect(() => {
+    setHint((current: { index: number; text: string; pair?: [number, number | null] } | null) => {
+      if (!current) return null;
+      if (!shown) return null;
+      if (current.pair && (current.pair[0] !== pairA || current.pair[1] !== pairB)) return null;
+      return current;
+    });
+  }, [shown === null, pairA, pairB]);
 
   useEffect(() => {
     if (!hint) return;
@@ -249,7 +356,11 @@ export function SpacingMeasureLayer({ measure, scale, onCommit }: { measure: Chr
     const source = label?.src;
     if (!source) return;
     if ("reason" in source) {
-      setHint({ index, text: uiMessage((reasonKeys[source.reason] ?? "canvas.spacing.reason.unknown") as "canvas.spacing.reason.unknown") });
+      setHint({
+        index,
+        text: uiMessage((reasonKeys[source.reason] ?? "canvas.spacing.reason.unknown") as "canvas.spacing.reason.unknown"),
+        pair: shownRef.current?.pair,
+      });
       return;
     }
     setHint(null);
@@ -261,6 +372,7 @@ export function SpacingMeasureLayer({ measure, scale, onCommit }: { measure: Chr
     };
     sessionRef.current = next;
     setSession(next);
+    if (single && source.parts[0].tid != null) onFocusTarget?.(source.parts[0].tid);
   }
 
   function startEditing(partIndex: number) {
@@ -272,6 +384,7 @@ export function SpacingMeasureLayer({ measure, scale, onCommit }: { measure: Chr
     const next = { ...latest, editing: partIndex, draft: draftOf(part) };
     sessionRef.current = next;
     setSession(next);
+    if (part.tid != null) onFocusTarget?.(part.tid);
   }
 
   if (!shown) return null;
@@ -383,14 +496,37 @@ export function SpacingMeasureLayer({ measure, scale, onCommit }: { measure: Chr
     }
   }
 
-  const hintLabel = hint ? shown.labels[hint.index] : null;
+  const hintMatchesPair = !hint?.pair || (shown.pair != null && hint.pair[0] === shown.pair[0] && hint.pair[1] === shown.pair[1]);
+  const hintLabel = hint && hintMatchesPair ? shown.labels[hint.index] : null;
   const hintBubble = hint && hintLabel
     ? screenAnchor("spacing-hint", hintLabel.x, hintLabel.y,
       hintLabel.axis === "x" ? "translate(-50%, 30px)" : "translate(8px, 16px)",
       h("div", { role: "status", "data-testid": "spacing-hint", className: "mdn-spacing-hint" }, hint.text))
     : null;
 
-  return h("div", { ref: layerRef, "data-testid": "spacing-measure", "data-mega-chrome": "spacing", className: "absolute inset-0", style: { pointerEvents: "none" } },
+  const targetBoxes = (pinned || session) && shown.boxes?.length
+    ? h("svg", {
+      "aria-hidden": "true",
+      "data-testid": "spacing-targets",
+      width: 1,
+      height: 1,
+      style: { position: "absolute", left: 0, top: 0, overflow: "visible", pointerEvents: "none" },
+    }, shown.boxes.map((box, index) => h("rect", {
+      key: `box-${index}`,
+      x: box.x,
+      y: box.y,
+      width: box.w,
+      height: box.h,
+      fill: "none",
+      stroke: "var(--t-measure)",
+      strokeWidth: 1 / scale,
+      strokeDasharray: `${3 / scale} ${2 / scale}`,
+      opacity: 0.72,
+    })))
+    : null;
+
+  return h("div", { ref: layerRef, "data-testid": "spacing-measure", "data-mega-chrome": "spacing", className: "absolute inset-0", style: { pointerEvents: "none", zIndex: 2 } },
+    targetBoxes,
     h(MeasurementOverlay, {
       m: shown,
       scale,

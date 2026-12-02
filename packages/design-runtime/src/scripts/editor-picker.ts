@@ -2650,6 +2650,12 @@ interface EditorPickerApi {
         setMeasurementEnabled(requestedEnabled);
       }
     },
+    remeasure: function (
+      this: Dynamic,
+      pair?: [number, number | null],
+    ): Dynamic {
+      return lifecycle.enabled && pair ? selectionChrome.remeasure(pair) : null;
+    },
     setDeep: function (
       this: Dynamic,
       requestedEnabled?: Dynamic,

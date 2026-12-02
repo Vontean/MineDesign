@@ -403,6 +403,16 @@ function setPickerMeasure(webContents?: Dynamic, isEnabled?: Dynamic): Dynamic {
     `window.__dcEditorPicker && window.__dcEditorPicker.setMeasure && window.__dcEditorPicker.setMeasure(${isEnabled ? "true" : "false"})`,
   );
 }
+async function remeasurePickerSpacing(webContents?: Dynamic, pair?: [number, number | null]): Promise<Dynamic> {
+  if (!webContents || !pair) return null;
+  try {
+    return await webContents.executeJavaScript(
+      `window.__dcEditorPicker && window.__dcEditorPicker.remeasure ? window.__dcEditorPicker.remeasure(${JSON.stringify(pair)}) : null`,
+    );
+  } catch {
+    return null;
+  }
+}
 function setPickerDeepSelection(webContents?: Dynamic, isDeep?: Dynamic): Dynamic {
   webContents.executeJavaScriptUnchecked(
     `window.__dcEditorPicker && window.__dcEditorPicker.setDeep && window.__dcEditorPicker.setDeep(${isDeep ? "true" : "false"})`,
@@ -1078,6 +1088,7 @@ export {
   planPickerDrop,
   repaintPickerSelection,
   repostPickerChrome,
+  remeasurePickerSpacing,
   repostPickerTextEditState,
   resizePickerSelection,
   returnPickerMove,

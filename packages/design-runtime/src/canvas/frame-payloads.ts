@@ -64,10 +64,19 @@ export interface ChromeLine {
   y2: number;
 }
 
-/** 测距：线段与数值标注。ext 为 1 的线段是延长线。 */
+export interface ChromeBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** 测距：线段与数值标注。ext 为 1 的线段是延长线；pair 记录被测两个元素的模板 id 以便修改后重算；boxes 记录被测对象的外框意符。 */
 export interface ChromeMeasure {
   lines: Array<ChromeLine & { ext?: 1 }>;
   labels: ChromeMeasureLabel[];
+  pair?: [number, number | null];
+  boxes?: ChromeBox[];
 }
 
 export interface ChromeMeasureLabel {
@@ -340,7 +349,20 @@ export function parseSelectionChromePayload(
         ...(src ? { src } : null),
       });
     }
-    if (lines.length > 0) measure = { lines, labels };
+    const rawPair = Array.isArray(measureSource.pair) && measureSource.pair.length === 2 ? measureSource.pair : null;
+    const pair: [number, number | null] | undefined = rawPair && Number.isSafeInteger(rawPair[0]) &&
+      (rawPair[1] === null || Number.isSafeInteger(rawPair[1]))
+      ? [rawPair[0], rawPair[1]]
+      : undefined;
+    const boxes: ChromeBox[] = [];
+    if (Array.isArray(measureSource.boxes)) {
+      for (const box of measureSource.boxes.slice(0, 2)) {
+        const bx = finite(box?.x), by = finite(box?.y), bw = finite(box?.w), bh = finite(box?.h);
+        if (bx == null || by == null || bw == null || bh == null || bw <= 0 || bh <= 0) continue;
+        boxes.push({ x: clampX(bx), y: clampY(by), w: bw, h: bh });
+      }
+    }
+    if (lines.length > 0) measure = { lines, labels, ...(pair ? { pair } : null), ...(boxes.length ? { boxes } : null) };
   }
 
   let guides: ChromeGuide[] | null = null;

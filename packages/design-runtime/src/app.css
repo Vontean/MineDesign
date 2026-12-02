@@ -13725,8 +13725,8 @@ html[data-theme-switching] *::after {
   gap: 8px;
   box-sizing: border-box;
   height: var(--mdn-floatbtn-h);
-  padding-inline: 12px 4px;
-  border-radius: var(--mdn-radius-full);
+  padding: 4px 4px 4px 12px;
+  border-radius: 16px;
   background-color: var(--mdn-elevated);
   box-shadow: var(--mdn-shadow-float);
   color: var(--mdn-text);
@@ -13741,12 +13741,13 @@ html[data-theme-switching] *::after {
   color: var(--mdn-text-secondary);
 }
 .mdn-spacing-editor-field {
+  box-sizing: border-box;
   display: inline-flex;
   align-items: center;
   gap: 2px;
   height: 24px;
-  padding-inline: 10px;
-  border-radius: var(--mdn-radius-full);
+  padding-inline: 8px;
+  border-radius: 12px;
   background-color: var(--mdn-ghost-active);
 }
 .mdn-spacing-editor-field input {

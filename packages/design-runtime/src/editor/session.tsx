@@ -4445,6 +4445,9 @@ function DesignEditorSession({
           switchInspectorMode("pro");
           changeInspectorOpen(true);
         },
+        selectTid: (targetTid?: Dynamic): Dynamic => {
+          if (rootName && Number.isSafeInteger(targetTid)) selectElements(rootName, [targetTid]);
+        },
         closeProps: (): Dynamic => changeInspectorOpen(false),
         setElementLink: (targetTid?: Dynamic, href?: Dynamic): Dynamic => {
           applyLinkEdit(targetTid, null, href, "model");
