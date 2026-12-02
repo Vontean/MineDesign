@@ -1137,5 +1137,9 @@ export const zh = {
   "inspector.motion.effectBlur": "模糊",
   "inspector.motion.saveMissing": "没有保存：作品文件里已找不到这段动效，可能被 Agent 改过。",
   "inspector.motion.saveFailed": "没有保存：作品文件无法写入。",
-  "inspector.motion.retry": "重试"
+  "inspector.motion.retry": "重试",
+  "inspector.motion.timelineInfo": "拖动色条改延迟，拖动两端改时长，拖动顶部刻度查看任意时刻的画面。",
+  "inspector.motion.timelineDone": "完成编辑",
+  "inspector.motion.timelineRuler": "时间刻度，拖动查看任意时刻",
+  "inspector.motion.timelineBar": "{name}：延迟 {delay}ms，时长 {duration}ms"
 } satisfies Record<keyof typeof en, string>;

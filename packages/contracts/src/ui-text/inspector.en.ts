@@ -1136,5 +1136,9 @@ export const en = {
   "inspector.motion.effectBlur": "Blur",
   "inspector.motion.saveMissing": "Not saved: this motion is no longer in the design file. The agent may have changed it.",
   "inspector.motion.saveFailed": "Not saved: the design file couldn't be written.",
-  "inspector.motion.retry": "Try again"
+  "inspector.motion.retry": "Try again",
+  "inspector.motion.timelineInfo": "Drag a bar to change its delay, drag its ends to change its duration, and drag the time scale to see any moment.",
+  "inspector.motion.timelineDone": "Done editing",
+  "inspector.motion.timelineRuler": "Time scale. Drag to see any moment",
+  "inspector.motion.timelineBar": "{name}: delay {delay}ms, duration {duration}ms"
 } as const;

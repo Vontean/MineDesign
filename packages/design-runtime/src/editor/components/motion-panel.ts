@@ -34,6 +34,7 @@ import { PropertyNumberRow, PropertySelectRow } from "../properties/rows";
 import { PropertySection } from "../properties/section";
 import { PropertySelect } from "../properties/select";
 import { MotionCurveCard } from "./motion-curve";
+import { publishMotionTimeline } from "./motion-timeline-store";
 
 // 仓库不带 React 类型声明；与其余模块一样按 Dynamic 使用，元素用 createElement 创建
 // 模块求值时依赖可能尚未初始化，首次渲染时再取 React
@@ -58,6 +59,8 @@ interface Playback {
   length: number;
   speed: number;
   loop: boolean;
+  /** 时间轴拖动刻度后停住的时刻（整组时间）。 */
+  pausedAt?: number;
 }
 type Drafts = Record<string, MotionValues>;
 
@@ -220,10 +223,52 @@ export function MotionPanel({ declaration, saveMotionEdit, previewFrameRef, sele
 
   // 播放结束（非循环）后清掉进度
   react().useEffect(() => {
-    if (!playback || playback.loop) return;
+    if (!playback || playback.loop || playback.pausedAt !== undefined) return;
     const timer = setTimeout(() => setPlayback(null), playback.length / playback.speed + 100);
     return () => clearTimeout(timer);
   }, [playback]);
+
+  /** 时间轴拖动刻度：整组停在这一时刻。 */
+  const seek = (group: MotionGroup, time: number) => {
+    const draft = draftDeclaration(draftsRef.current);
+    runInPreview(`window.__dcMotion.preview(${JSON.stringify({ declaration: draft, group: group.id, at: time, speed })})`);
+    const current = readMotion(draft).find((g) => g.id === group.id) ?? group;
+    setPlayback({ group: group.id, start: 0, length: previewLength(current), speed, loop: false, pausedAt: time });
+  };
+  /** 完成编辑：取消选中，画板回到最终状态，时间轴变回工具栏。 */
+  const done = () => {
+    setSelectedId(null);
+    runInPreview("window.__dcMotion.stop()");
+    setPlayback(null);
+  };
+
+  // 选中一段时，把它所在的组发布给底部时间轴；时间轴的修改走同一套草稿与写回
+  react().useEffect(() => {
+    const group = selected ? groupOf(selected.id) : undefined;
+    if (!selected || !group) {
+      publishMotionTimeline(null);
+      return;
+    }
+    publishMotionTimeline({
+      groupId: group.id,
+      groupName: group.name,
+      readOnly,
+      tracks: group.motions.map((motion) => {
+        const values = valuesOf(motion);
+        return { id: motion.id, name: motion.name, kind: motion.kind, delay: values.delay, duration: values.duration, repeat: values.repeat, selected: motion.id === selected.id };
+      }),
+      pausedAt: playback?.group === group.id && playback.pausedAt !== undefined ? playback.pausedAt : null,
+      playhead: (now: number) => groupPlayhead(group, valuesOf, playback, now),
+      focus: (motionId: string) => setSelectedId(motionId),
+      change: (motionId: string, patch: { delay?: number; duration?: number }, commit: boolean) => {
+        const motion = group.motions.find((m) => m.id === motionId);
+        if (motion) change(motion, patch, commit);
+      },
+      seek: (time: number) => seek(group, time),
+      done,
+    });
+  });
+  react().useEffect(() => () => publishMotionTimeline(null), []);
 
   const toggleLoop = () => {
     const next = !loop;
@@ -480,4 +525,18 @@ export function playbackProgress(motion: Motion, values: MotionValues, playback:
     const f = raw - k;
     return values.repeat === "alternate" && k % 2 === 1 ? 1 - f : f;
   };
+}
+
+/** 播放头在整组时间里的位置；单独播放一段时从这段的延迟处开始算。不在播放或已停住时 null。 */
+function groupPlayhead(group: MotionGroup, valuesOf: (motion: Motion) => MotionValues, playback: Playback | null, now: number): number | null {
+  if (!playback || playback.group !== group.id || playback.pausedAt !== undefined) return null;
+  const periodReal = playback.length / playback.speed + (playback.loop ? LOOP_GAP_MS : 0);
+  let elapsed = now - playback.start;
+  if (playback.loop) elapsed %= periodReal;
+  else if (elapsed > periodReal) return null;
+  const t = elapsed * playback.speed;
+  if (t > playback.length) return null;
+  if (!playback.motion) return t;
+  const motion = group.motions.find((m) => m.id === playback.motion);
+  return motion ? valuesOf(motion).delay + t : null;
 }

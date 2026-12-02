@@ -27,6 +27,8 @@ export interface MotionPreviewRequest {
   motion?: string;
   speed?: number;
   loop?: boolean;
+  /** 停在这一时刻（毫秒，整组时间）并暂停，用于时间轴拖动刻度。 */
+  at?: number;
 }
 
 export interface MotionEngine {
@@ -116,8 +118,13 @@ export function createMotionEngine(doc: Document, readDeclaration: () => unknown
     } catch {}
   }
 
+  /** 取消并立即移出列表：cancel 事件是异步的，留在列表里会被随后的暂停 / 定位重新激活。 */
   function cancel(filter: (entry: Running) => boolean): void {
-    for (const entry of running.slice()) if (filter(entry)) entry.animation.cancel();
+    for (const entry of running.slice()) {
+      if (!filter(entry)) continue;
+      running.splice(running.indexOf(entry), 1);
+      entry.animation.cancel();
+    }
   }
 
   function playGroup(group: MotionGroup, options: { preview: boolean; only?: string }): void {
@@ -246,6 +253,15 @@ export function createMotionEngine(doc: Document, readDeclaration: () => unknown
       if (!group) return 0;
       playGroup(group, { preview: true, only: request.motion });
       const length = previewLength(group, request.motion);
+      if (typeof request.at === "number" && Number.isFinite(request.at)) {
+        // 暂停的动画留在 running 里，下次预览或 stop 时取消，元素回到画板上的样子
+        for (const entry of running) {
+          if (!entry.preview) continue;
+          entry.animation.pause();
+          entry.animation.currentTime = Math.max(0, request.at);
+        }
+        return length;
+      }
       if (request.loop) {
         const again = (): void => {
           if (token !== previewToken) return;

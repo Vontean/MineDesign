@@ -51,7 +51,6 @@ import { afterNextPaint, boardSelectionKey, canApplyTextEditHistory, canNavigate
 import { CanvasZoomControl } from "./zoom";
 import { Button } from "../cds/button/button";
 import { Icon } from "../cds/components/icon";
-import { Surface } from "../cds/components/surface";
 import { MenuMenuAssignValue } from "../cds/menu/menu";
 import { createPresenceReporter, PeerCursors } from "../collaboration/peer-cursors";
 import { usePresenceComposer as R_usePresenceComposer } from "../collaboration/presence-composer";
@@ -148,7 +147,7 @@ import { isEmulator } from "../platform/emulator";
 import { getAllFileReferencePaths, getExternalFileReferences, saveExternalFileReference } from "../platform/external-files";
 import { awaitFeatureFlag } from "../platform/feature-flags";
 import { annotationArrowHeads, annotationGeometry, annotationKindCategory, annotationRotation, annotationTextStyle, annotationVisibleBounds, artboardAppearanceProperties, blankDcDocument, canvasMetadataFile, createAnnotationId, designPageContents, designPageId, duplicateArtboardTitle, embedMemoryPrefix, fileCapFailureMessage, findArtboardByName, getDocumentFileCap, getEmbeddedPresence, isEmbedFrozen, isPreviewMessage, isShapeAnnotation, moveAnnotation, nextArtboardTitle, PlatformFileContentBackgroundBackgroundColorOpacityValues, maxTextAnnotationWidth, minAnnotationDimensionLimit, maxAnnotationDimensionLimit, minEmbeddedArtboardDimension, minFramelessArtboardDimension, maxCanvasCoordinate, minImageDimension, defaultArtboardWidth, defaultArtboardHeight, defaultTextAnnotationWidth, minTextAnnotationWidth, PlatformFileContentFilesValue, PlatformFileContentHas, PlatformFileContentKind, PlatformFileContentMaxW, defaultDocumentFileBytes, PlatformFileContentSlice, parseAnnotationImageUrl, parseAnnotationVideoUrl, PlatformFileContentTrim, PlatformFileContentWebpAvifPattern, ProjectValue, replaceDesignArtboards, replaceDesignPageContents, setEmbedSilencer, trackEmbeddedWrite, uniqueArtboardFile, uniqueElementArtboardTitle, updateAnnotationAlt, updateAnnotationArrowHeads, updateAnnotationCrop, updateAnnotationCss, updateAnnotationTextStyle, updateAnnotationVideo, validCoverArtboard } from "../platform/file-content";
-import { PanelValue, useFrameSaveState } from "../platform/frame-host-bridge";
+import { useFrameSaveState } from "../platform/frame-host-bridge";
 import { ChatColumnOverlayActionsSlotValue, frameAnalyticsReporter } from "../platform/health-and-analytics";
 import { getCachedHostCapability } from "../platform/host-capabilities";
 import { isImageFile } from "../platform/image-processing";
@@ -195,6 +194,7 @@ import { CanvasPlayMenu, FullscreenPlaybackControls, FullscreenPlaybackHeading }
 import { selectionStillInManifest } from "./design-canvas/fullscreen-selection";
 import { DesignNoteLinks } from "./design-note-links";
 import { DesignNotesPanel, DesignNotesToggle } from "./design-canvas/design-notes-panel";
+import { MotionTimelineDock } from "./motion-timeline-dock";
 import { designNotesForArtboard } from "../platform/design-notes";
 import { createCanvasQuickProperties, useCanvasInspectorEdits } from "./design-canvas/inspector-actions";
 import { useCanvasSelectionInspector } from "./design-canvas/selection-inspector";
@@ -3874,10 +3874,8 @@ function DesignCanvas({
                     className={"mdn-tool-dock"}
                     hidden={picking}
                   >
-                    <Surface
-                      elevation={PanelValue}
-                      className={"mdn-tool-dock-card"}
-                    >
+                    {/* 选中动效时这张卡片变形为时间轴（motion-timeline-dock） */}
+                    <MotionTimelineDock hidden={picking}>
                       <div
                         id={editorToolbarId}
                         data-testid={"dc-tool-row"}
@@ -3904,7 +3902,7 @@ function DesignCanvas({
                           }
                         />
                       </span>
-                    </Surface>
+                    </MotionTimelineDock>
                   </CdsIsland>)}
                 <FindBar {...findBar} />
                 {null}
