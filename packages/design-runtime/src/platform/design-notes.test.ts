@@ -4,6 +4,7 @@ import {
   isDesignNote,
   normalizeDesignNoteSpec,
   pruneDesignNoteBoards,
+  sortArtboardsByProximity,
   toggleDesignNoteBoard,
 } from "./design-notes";
 
@@ -54,5 +55,23 @@ describe("toggleDesignNoteBoard", () => {
     const added = toggleDesignNoteBoard({ boards: ["a.dc.html"] }, "b.dc.html");
     expect(added).toEqual({ boards: ["a.dc.html", "b.dc.html"] });
     expect(toggleDesignNoteBoard(added, "a.dc.html")).toEqual({ boards: ["b.dc.html"] });
+  });
+});
+
+describe("sortArtboardsByProximity", () => {
+  it("按边缘最短距离排序，正上方画板优先于同距离的左右/下方画板", () => {
+    const note = { x: 100, y: 640, w: 300, h: 160 };
+    const boards = [
+      { id: "far", x: 900, y: 0, w: 400, h: 580 },
+      { id: "below", x: 100, y: 860, w: 300, h: 400 },
+      { id: "right", x: 460, y: 640, w: 300, h: 400 },
+      { id: "above", x: 0, y: 0, w: 400, h: 580 },
+    ];
+    expect(sortArtboardsByProximity(note, boards).map((item) => item.id)).toEqual([
+      "above",
+      "below",
+      "right",
+      "far",
+    ]);
   });
 });

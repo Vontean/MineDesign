@@ -9,8 +9,9 @@ import { jsx_Gn } from "../../assets/image-placement";
 import type { Dynamic } from "../../runtime-types";
 import { reactChromeTheme as React } from "../../editor/chrome/theme";
 import { useUiLocale } from "../../ui-locale";
-import { DeviceChromeControls, type usePresentationDeviceChrome } from "./device-chrome-controls";
+import { type usePresentationDeviceChrome } from "./device-chrome-controls";
 import type { DeviceExportFormat } from "./device-chrome-export";
+import { Icon } from "../../cds/components/icon";
 import { artboardNavigationGroupLabels } from "../navigation";
 
 export function FullscreenPlaybackHeading({
@@ -81,6 +82,19 @@ export function CanvasPlayMenu({
   );
 }
 
+export function FullscreenActiveDeviceLabel({ device }: { device: ReturnType<typeof usePresentationDeviceChrome> }) {
+  useUiLocale();
+  if (!device.layout) return null;
+  return (
+    <span
+      data-testid="mdn-device-active-name"
+      className="mdn-device-active-name truncate text-sm text-secondary"
+    >
+      {uiMessage(`canvas.deviceChrome.${device.settings.preset}`)}
+    </span>
+  );
+}
+
 export function FullscreenPlaybackControls({
   file,
   fit,
@@ -92,6 +106,8 @@ export function FullscreenPlaybackControls({
   exportWithDevice,
   onFitChange,
   onRestart,
+  panelOpen,
+  onTogglePanel,
 }: Dynamic) {
   useUiLocale();
   const [includeDevice, setIncludeDevice] = React.useState(false);
@@ -112,7 +128,6 @@ export function FullscreenPlaybackControls({
   const interactive = artboards.find((item: Dynamic) => item.file === file)?.is_interactive === true;
   return (
     <jsx_Gn.Fragment>
-      <DeviceChromeControls device={currentDevice} />
       {interactive && (
         <ToolbarPrimitivesComponent
           icon="ArrowCounterClockwise"
@@ -162,6 +177,19 @@ export function FullscreenPlaybackControls({
           onChange={(value: string) => onFitChange(value === "fit")}
         />
       </span>
+      {onTogglePanel && (
+        <ToolbarPrimitivesComponent
+          glyph={<Icon name="SidebarRight" size="auto" className="max-[599px]:rotate-90" />}
+          label={uiMessage("canvas.deviceChrome.panelLabel")}
+          iconOnly={true}
+          data-testid="mdn-presentation-panel-toggle"
+          data-view-control=""
+          tip={panelOpen ? uiMessage("canvas.deviceChrome.hidePanel") : uiMessage("canvas.deviceChrome.showPanel")}
+          shortcut={"cmd+\\"}
+          pressed={panelOpen}
+          onClick={onTogglePanel}
+        />
+      )}
     </jsx_Gn.Fragment>
   );
 }

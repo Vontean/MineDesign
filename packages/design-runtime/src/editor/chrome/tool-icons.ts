@@ -74,6 +74,9 @@ export function installEditorChromeToolIcons(): () => void {
       note: {
         name: "Note",
       },
+      "design-note": {
+        name: "DesignNote",
+      },
       title: {
         name: "TextT",
       },

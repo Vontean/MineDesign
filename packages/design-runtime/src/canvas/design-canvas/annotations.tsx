@@ -56,7 +56,7 @@ import { videoFileTitle } from "../working-state";
 import { videoUploadFailureMessage } from "../../editor/media/video-upload";
 import { videoUploadRefusal } from "../../editor/media/video-upload";
 import { designPageId, normalizeAnnotationText } from "../../platform/file-content";
-import { isDesignNote, toggleDesignNoteBoard } from "../../platform/design-notes";
+import { isDesignNote, sortArtboardsByProximity, toggleDesignNoteBoard } from "../../platform/design-notes";
 import { sortArtboardsInReadingOrder } from "../navigation";
 
 /** 把画布说明或图片图形转成可插入画板的 HTML 片段（含旋转、翻转、裁剪与文字样式），无法转换的图形返回 null；拖入画板时使用。 */
@@ -1091,8 +1091,17 @@ export function setAnnotationText(deps: { readonly recordHistory: Dynamic; reado
 /** 设计说明在属性面板里可选的画板：说明所在页的画板（阅读顺序），加上已关联但在别的页上的画板。 */
 function designNoteBoardChoices(manifest: Dynamic, annotation: Dynamic): Dynamic[] {
   const pageId = designPageId(annotation, manifest.pages);
-  const onPage = sortArtboardsInReadingOrder(
-    manifest.artboards.filter((artboard: Dynamic) => !artboard.frameless && designPageId(artboard, manifest.pages) === pageId),
+  const noteRect = {
+    x: annotation.x ?? 0,
+    y: annotation.y ?? 0,
+    w: annotation.w ?? 240,
+    h: annotation.maxH ?? 120,
+  };
+  const onPage = sortArtboardsByProximity(
+    noteRect,
+    sortArtboardsInReadingOrder(
+      manifest.artboards.filter((artboard: Dynamic) => !artboard.frameless && designPageId(artboard, manifest.pages) === pageId),
+    ),
   );
   const linkedElsewhere = manifest.artboards.filter(
     (artboard: Dynamic) => annotation.spec.boards.includes(artboard.file) && !onPage.includes(artboard),
@@ -1187,6 +1196,7 @@ export function deriveAnnotationSettings(deps: { readonly selectedFiles: Dynamic
               ...(isDesignNote(annotation)
                 ? {
                     spec: {
+                      noteId: annotation.id,
                       boards: designNoteBoardChoices(deps.manifestState, annotation),
                       onToggle: (file: string): Dynamic =>
                         deps.setSpec(annotationId, toggleDesignNoteBoard(annotation.spec, file)),

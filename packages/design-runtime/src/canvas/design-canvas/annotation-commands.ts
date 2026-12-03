@@ -96,8 +96,8 @@ export function useCanvasAnnotationCommands({
         y: Math.round(y),
         w: defaultNoteWidth,
         text: "",
-        // 设计说明：蓝色便签，先不关联画板，在属性面板里设置
-        ...(getNoteVariant() === "spec" ? { fill: "blue", spec: { boards: [] } } : {}),
+        // 设计说明：跟随明暗文档主题，不写便签填色，先不关联画板，在属性面板里设置
+        ...(getNoteVariant() === "spec" ? { spec: { boards: [] } } : {}),
         ...savePageSelection(),
       });
       // 放下一条后回到普通便签，按 N 仍是便签

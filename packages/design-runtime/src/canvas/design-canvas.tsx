@@ -190,10 +190,10 @@ import {
 } from "./design-canvas/playback";
 import { usePresentationDeviceChrome } from "./design-canvas/device-chrome-controls";
 import { exportWithDeviceChrome, withoutDeviceSafeArea, type DeviceExportFormat } from "./design-canvas/device-chrome-export";
-import { CanvasPlayMenu, FullscreenPlaybackControls, FullscreenPlaybackHeading } from "./design-canvas/playback-toolbar";
+import { CanvasPlayMenu, FullscreenActiveDeviceLabel, FullscreenPlaybackControls, FullscreenPlaybackHeading } from "./design-canvas/playback-toolbar";
 import { selectionStillInManifest } from "./design-canvas/fullscreen-selection";
 import { DesignNoteLinks } from "./design-note-links";
-import { DesignNotesPanel, DesignNotesToggle } from "./design-canvas/design-notes-panel";
+import { FullscreenPresentationPanel, type PresentationPanelTab } from "./design-canvas/presentation-panel";
 import { MotionTimelineDock } from "./motion-timeline-dock";
 import { designNotesForArtboard } from "../platform/design-notes";
 import { createCanvasQuickProperties, useCanvasInspectorEdits } from "./design-canvas/inspector-actions";
@@ -2307,8 +2307,27 @@ function DesignCanvas({
     clearFramePick: handleFramePick,
     setSelection,
   });
+  const [presentationPanelOpen, setPresentationPanelOpen] = React.useState(
+    () => typeof window === "undefined" || window.innerWidth >= 600,
+  );
+  const [presentationPanelTab, setPresentationPanelTab]: [
+    PresentationPanelTab,
+    (tab: PresentationPanelTab) => void,
+  ] = React.useState("device" as PresentationPanelTab);
+  const togglePresentationPanel = React.useCallback(() => {
+    setPresentationPanelOpen((open: boolean) => !open);
+  }, []);
+  const wasFullscreenRef = React.useRef(Boolean(fullscreenView));
+  React.useEffect(() => {
+    const isFullscreen = Boolean(fullscreenView);
+    if (isFullscreen && !wasFullscreenRef.current) {
+      setPresentationPanelOpen(typeof window === "undefined" || window.innerWidth >= 600);
+    }
+    wasFullscreenRef.current = isFullscreen;
+  }, [Boolean(fullscreenView)]);
   useInspectorPanelShortcut({
     toggle: toggleInspector,
+    toggleFullscreen: togglePresentationPanel,
     phoneCanvas,
     editing: editingRef,
     readOnly: readOnlyRef,
@@ -2422,16 +2441,13 @@ function DesignCanvas({
     const { id: _sourceId, ...rest } = source;
     addAnnotationRef.current({ ...rest, text, x: source.x + 24, y: source.y + 24 }, { quiet: true });
   };
-  // 全屏底部的设计说明：跟随当前画板，展开状态在本次会话内保持
-  const [designNotesOpen, setDesignNotesOpen] = React.useState(true);
-  const [designNotesHeight, setDesignNotesHeight] = React.useState(0);
   const fullscreenDesignNotes = React.useMemo(
     () => (fullscreenView ? designNotesForArtboard(canvasDocumentState.annotations, fullscreenView.file) : []),
     [fullscreenView?.file, canvasDocumentState.annotations],
   );
   const fullscreenBox = useFullscreenViewport({
     fullscreenView,
-    bottomInset: designNotesHeight,
+    bottomInset: 0,
     canvasDocument: canvasDocumentState,
     restoreCamera,
     phoneCanvas,
@@ -3746,7 +3762,15 @@ function DesignCanvas({
       />
     );
   const mdnFeedback = getCachedHostCapability("feedback") ?? null;
-  useHostedInspectorPanel(mdnFeedback, inspectorOpen, setInspectorOpen);
+  const activePanelOpen = fullscreenView ? presentationPanelOpen : inspectorOpen;
+  const setActivePanelOpen = React.useCallback(
+    (next: boolean | ((previous: boolean) => boolean)) => {
+      if (fullscreenActiveRef.current) setPresentationPanelOpen(next);
+      else setInspectorOpen(next);
+    },
+    [setInspectorOpen],
+  );
+  useHostedInspectorPanel(mdnFeedback, activePanelOpen, setActivePanelOpen);
   const inspectorComments = {
     selected: commentsTabSelected,
     setSelected: setCommentsTabSelected,
@@ -3814,17 +3838,13 @@ function DesignCanvas({
                   )
                 }
                 leading={fullscreenView || picking ? null : pageControl}
+                center={fullscreenView && !filesOpen && !picking ? (
+                  <FullscreenActiveDeviceLabel device={presentationDevice} />
+                ) : null}
                 extrasEnd={
                   picking ? null : (
                     <jsx_Gn.Fragment>
                       {artboardProblems.popover}
-                      {fullscreenView && !filesOpen && (
-                        <DesignNotesToggle
-                          count={fullscreenDesignNotes.length}
-                          open={designNotesOpen}
-                          onToggle={() => setDesignNotesOpen((open: boolean) => !open)}
-                        />
-                      )}
                       {fullscreenView && !filesOpen ? (
                         <FullscreenPlaybackControls
                           key={fullscreenView.file}
@@ -3845,6 +3865,8 @@ function DesignCanvas({
                             (previous: Dynamic) => previous && { ...previous, fit },
                           )}
                           onRestart={() => { artboardEntriesRef.current.get(fullscreenView.file)?.rebuild(); }}
+                          panelOpen={presentationPanelOpen}
+                          onTogglePanel={mdnFeedback ? undefined : togglePresentationPanel}
                         />
                       ) : null}
                       {editing && (<div
@@ -4307,14 +4329,19 @@ function DesignCanvas({
                     readOnlyReason={saveState.message}
                     addArtboard={() => pasteHtmlContent()}
                   />
-                  {fullscreenView && designNotesOpen && (<DesignNotesPanel
-                      notes={fullscreenDesignNotes}
-                      onHeight={setDesignNotesHeight}
-                      editable={editable}
-                      onEditText={setAnnotationTextAction}
-                      onSaveCopy={saveDesignNoteCopy}
-                    />)}
                 </main>
+                {fullscreenView && !filesOpen && (
+                  <FullscreenPresentationPanel
+                    open={presentationPanelOpen}
+                    tab={presentationPanelTab}
+                    onTabChange={setPresentationPanelTab}
+                    device={presentationDevice}
+                    notes={fullscreenDesignNotes}
+                    editable={editable}
+                    onEditNoteText={setAnnotationTextAction}
+                    onSaveNoteCopy={saveDesignNoteCopy}
+                  />
+                )}
                 {editable ? (<R_useCanvasWorkingState
                     doc={doc}
                     empty={
@@ -4334,7 +4361,7 @@ function DesignCanvas({
                   />)}
               </div>
             </div>
-            <InspectorPanelMount hosted={Boolean(mdnFeedback)} open={inspectorOpen} filesOpen={filesOpen} />
+            <InspectorPanelMount hosted={Boolean(mdnFeedback)} open={!fullscreenView && inspectorOpen} filesOpen={filesOpen} />
           </div>
         </InspectorOpenContext.Provider>
         </InspectorCommentsContext.Provider>

@@ -4,6 +4,8 @@ import { ToolbarPrimitivesComponent } from "../../editor/toolbar/primitives";
 import type { Dynamic } from "../../runtime-types";
 import { maxAnnotationTextChars } from "../../platform/file-content";
 import { Button } from "../../cds/button/button";
+import { Icon } from "../../cds/components/icon";
+import { DesignNoteMarkdown } from "../../editor/notes/design-note-markdown";
 
 /** 全屏顶栏的「说明 · 数量」开关；当前画板没有关联说明时不显示。 */
 export function DesignNotesToggle({ count, open, onToggle }: Dynamic) {
@@ -29,9 +31,11 @@ const saveDelayMs = 500;
  * 外部（画布或 Agent）改了这条说明：本地没有未保存的输入就换成新文字；有未保存的输入时不覆盖，
  * 在输入框下方让用户三选一（采用对方 / 保留我的 / 保留我的为副本），与画板冲突的选择一致。
  */
-function DesignNoteEditor({ note, editable, onEditText, onSaveCopy }: Dynamic) {
+export function DesignNoteEditor({ note, editable, onEditText, onSaveCopy }: Dynamic) {
   const [draft, setDraft] = React.useState(note.text as string);
+  const [editing, setEditing] = React.useState(false);
   const [theirs, setTheirs] = React.useState(null as string | null);
+  const areaRef = React.useRef(null as HTMLTextAreaElement | null);
   const sentRef = React.useRef(note.text as string);
   const timerRef = React.useRef(null as ReturnType<typeof setTimeout> | null);
   const draftRef = React.useRef(draft);
@@ -70,6 +74,13 @@ function DesignNoteEditor({ note, editable, onEditText, onSaveCopy }: Dynamic) {
     setDraft(note.text);
   }, [note.text]);
   React.useEffect(() => () => flushRef.current(), []);
+  React.useEffect(() => {
+    if (!editing) return;
+    const area = areaRef.current;
+    if (!area) return;
+    area.focus();
+    area.setSelectionRange(area.value.length, area.value.length);
+  }, [editing]);
 
   const useTheirs = () => {
     sentRef.current = note.text;
@@ -89,44 +100,78 @@ function DesignNoteEditor({ note, editable, onEditText, onSaveCopy }: Dynamic) {
 
   return (
     <div className="mdn-design-notes-entry">
-      <textarea
-        className="mdn-design-notes-item"
-        data-testid={"mega-design-note-" + note.id}
-        aria-label={uiMessage("canvas.designCanvas.designNoteText")}
-        value={draft}
-        readOnly={!editable}
-        maxLength={maxAnnotationTextChars}
-        spellCheck={false}
-        onChange={(event: Dynamic) => {
-          setDraft(event.target.value);
-          cancelTimer();
-          if (theirsRef.current === null) timerRef.current = setTimeout(() => flushRef.current(), saveDelayMs);
-        }}
-        onBlur={() => flush()}
-        onKeyDown={(event: Dynamic) => {
-          // Esc 只结束输入，不退出全屏；方向键留给输入框移动光标，不翻页
-          if (event.key === "Escape") {
-            event.preventDefault();
-            event.currentTarget.blur();
-          }
-        }}
-      />
-      {theirs !== null && (
-        <div className="mdn-design-notes-conflict" role="alert" data-testid={"mega-design-note-conflict-" + note.id}>
-          <p>{uiMessage("canvas.designCanvas.designNoteChangedWhileEditing")}</p>
-          <div className="mdn-design-notes-conflict-actions">
-            <Button variant="ghost" size="xs" data-testid="mega-design-note-use-theirs" onClick={useTheirs}>
-              {uiMessage("canvas.designBootstrap.useTheirs")}
-            </Button>
-            <Button variant="ghost" size="xs" data-testid="mega-design-note-keep-copy" onClick={keepMineAsCopy}>
-              {uiMessage("canvas.designBootstrap.keepMineAsCopy")}
-            </Button>
-            <Button variant="primary" size="xs" data-testid="mega-design-note-keep-mine" onClick={keepMine}>
-              {uiMessage("canvas.designBootstrap.keepMine")}
-            </Button>
+      <span className="mdn-design-notes-badge" aria-hidden="true">
+        <Icon name="DesignNote" size="xs" />
+      </span>
+      <div className="mdn-design-notes-body">
+        {editing ? (
+          <textarea
+            ref={areaRef}
+            className="mdn-design-notes-item"
+            data-testid={"mega-design-note-" + note.id}
+            aria-label={uiMessage("canvas.designCanvas.designNoteText")}
+            value={draft}
+            readOnly={!editable}
+            maxLength={maxAnnotationTextChars}
+            spellCheck={false}
+            onChange={(event: Dynamic) => {
+              setDraft(event.target.value);
+              cancelTimer();
+              if (theirsRef.current === null) timerRef.current = setTimeout(() => flushRef.current(), saveDelayMs);
+            }}
+            onBlur={() => {
+              flush();
+              if (theirsRef.current === null) setEditing(false);
+            }}
+            onKeyDown={(event: Dynamic) => {
+              // Esc / ⌘Enter 只结束输入，不退出全屏；方向键留给输入框移动光标，不翻页
+              if (event.key === "Escape" || ((event.metaKey || event.ctrlKey) && event.key === "Enter")) {
+                event.preventDefault();
+                event.currentTarget.blur();
+              }
+            }}
+          />
+        ) : (
+          <div
+            role={editable ? "button" : undefined}
+            tabIndex={editable ? 0 : undefined}
+            className="mdn-design-notes-rendered"
+            data-testid={"mega-design-note-" + note.id}
+            aria-label={uiMessage("canvas.designCanvas.designNoteText")}
+            onClick={() => { if (editable) setEditing(true); }}
+            onKeyDown={(event: Dynamic) => {
+              if (editable && (event.key === "Enter" || event.key === " ")) {
+                event.preventDefault();
+                setEditing(true);
+              }
+            }}
+          >
+            {draft.trim().length > 0 ? (
+              <DesignNoteMarkdown text={draft} className="mdn-md-compact" />
+            ) : (
+              <span className="text-secondary opacity-60">
+                {editable ? uiMessage("canvas.note.doubleClickToType") : ""}
+              </span>
+            )}
           </div>
-        </div>
-      )}
+        )}
+        {theirs !== null && (
+          <div className="mdn-design-notes-conflict" role="alert" data-testid={"mega-design-note-conflict-" + note.id}>
+            <p>{uiMessage("canvas.designCanvas.designNoteChangedWhileEditing")}</p>
+            <div className="mdn-design-notes-conflict-actions">
+              <Button variant="ghost" size="xs" data-testid="mega-design-note-use-theirs" onClick={useTheirs}>
+                {uiMessage("canvas.designBootstrap.useTheirs")}
+              </Button>
+              <Button variant="ghost" size="xs" data-testid="mega-design-note-keep-copy" onClick={keepMineAsCopy}>
+                {uiMessage("canvas.designBootstrap.keepMineAsCopy")}
+              </Button>
+              <Button variant="primary" size="xs" data-testid="mega-design-note-keep-mine" onClick={keepMine}>
+                {uiMessage("canvas.designBootstrap.keepMine")}
+              </Button>
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

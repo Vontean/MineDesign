@@ -16,6 +16,8 @@ import { angleBetweenPoints, resizeRotatedRect, snapRotation } from "../editor/g
 import { activeResizeGuides, snapResize } from "../editor/geometry/snapping";
 import { handleNoteAutoformat, handleNoteFormattingShortcut, installNoteInputRules, moveNoteCaretToEnd, NotesAutoformatOnPasteOnDropOnDragStartConfig } from "../editor/notes/autoformat";
 import { normalizeBlocksText as normalizeNoteBlocks, renderNoteMarkdown } from "../editor/notes/blocks";
+import { DesignNoteMarkdown } from "../editor/notes/design-note-markdown";
+import { DesignNoteBoardPickerPopover } from "../editor/inspector/design-note-links";
 import { applyNoteMarkdownDom, normalizeNoteLineBreaks, unescapeNoteText, NotesDomJoin, serializeNoteDom } from "../editor/notes/dom";
 import { createNoteLinkEditor, NotesLinkEditingClosest, NotesLinkEditingHandler, NotesLinkEditingMin, NotesLinkEditingSize } from "../editor/notes/link-editing";
 import { toModuleNamespace } from "../module-helpers";
@@ -24,6 +26,9 @@ import { annotationTextFit, annotationTextStyle, maxTextAnnotationWidth as noteM
 var jsxCanvasNote: Dynamic;
 function CanvasNote({
   spec: spec,
+  linkedBoards = [],
+  linkableBoards = [],
+  onToggleBoard: onToggleBoard,
   editing: editing,
   commenting = false,
   selected: selected,
@@ -42,6 +47,15 @@ function CanvasNote({
   let [isEditingText, setIsEditingText]: Dynamic = (0, reactCanvasPanZoom.useState)(
     autoEdit === true,
   );
+  let [boardPickerOpen, setBoardPickerOpen]: Dynamic = (0, reactCanvasPanZoom.useState)(
+    false,
+  );
+  let [markdownDraft, setMarkdownDraft]: Dynamic = (0, reactCanvasPanZoom.useState)(
+    spec.text ?? "",
+  );
+  let markdownDraftRef: Dynamic = (0, reactCanvasPanZoom.useRef)(markdownDraft);
+  markdownDraftRef.current = markdownDraft;
+  let markdownEditorRef: Dynamic = (0, reactCanvasPanZoom.useRef)(null);
   (0, reactCanvasPanZoom.useEffect)(
     (): Dynamic => (
       onTextEditing?.(isEditingText),
@@ -246,6 +260,19 @@ function CanvasNote({
   }, [editing, selected]);
   (0, reactCanvasPanZoom.useEffect)((): Dynamic => {
     if (!isEditingText) return;
+    if (!isTitle && spec.spec !== undefined) {
+      let initialText: Dynamic = spec.text ?? "";
+      setMarkdownDraft(initialText);
+      markdownDraftRef.current = initialText;
+      lastSavedTextRef.current = initialText;
+      hasToastedRef.current = false;
+      let area: Dynamic = markdownEditorRef.current;
+      if (area) {
+        area.focus();
+        area.setSelectionRange(initialText.length, initialText.length);
+      }
+      return;
+    }
     let current: Dynamic = editorRef.current;
     if (!current) return;
     isTitle
@@ -274,6 +301,39 @@ function CanvasNote({
   let lastSavedTextRef: Dynamic = (0, reactCanvasPanZoom.useRef)(""),
     hasToastedRef: Dynamic = (0, reactCanvasPanZoom.useRef)(false),
     finishEditing: Dynamic = (reason: Dynamic = "leave"): Dynamic => {
+      if (!isTitle && spec.spec !== undefined) {
+        let currentText: Dynamic = markdownDraftRef.current,
+          nextText: Dynamic = null;
+        if (currentText !== lastSavedTextRef.current) {
+          if (currentText.length <= noteTextLimit)
+            nextText = currentText;
+          else if (reason === "escape" && !hasToastedRef.current) {
+            hasToastedRef.current = true;
+            showEditorToast(
+              uiMessage("canvas.note.thisNoteIsOverIts") +
+                String(noteTextLimit) +
+                "-character limit. Shorten it to save; leaving discards the edit.",
+            );
+            return;
+          } else
+            showEditorToast(
+              uiMessage("canvas.note.editDiscardedTheNoteWas") +
+                String(noteTextLimit) +
+                "-character limit.",
+            );
+        }
+        setIsEditingText(false);
+        setLiveText(null);
+        nextText !== null &&
+          nextText !== spec.text &&
+          onChange(
+            {
+              text: nextText,
+            },
+            true,
+          );
+        return;
+      }
       let current: Dynamic = editorRef.current;
       if (!current) {
         setLiveText(null);
@@ -370,13 +430,20 @@ function CanvasNote({
             ),
           )
         : null,
-    textBoxStyle: Dynamic =
+    isDesignNote: Dynamic = !isTitle && spec.spec !== undefined,
+    rawTextBoxStyle: Dynamic =
       isTitle && !textFit?.wrap
         ? {
             ...NotesLinkEditingSize(spec),
             whiteSpace: "pre",
           }
         : NotesLinkEditingSize(spec),
+    textBoxStyle: Dynamic = isDesignNote
+      ? {
+          ...rawTextBoxStyle,
+          color: "var(--mdn-text)",
+        }
+      : rawTextBoxStyle,
     fadeSize: Dynamic = CanvasPanZoomRound(textStyle.size),
     maskStops: Dynamic = [
       scrollEdges.above ? "transparent" : "#000",
@@ -408,8 +475,10 @@ function CanvasNote({
       data-testid={"mega-annotation-" + spec.id}
       data-note-kind={spec.kind ?? "note"}
       data-note-size={annotationTextStyle(spec).size}
+      data-design-note={isDesignNote ? "" : undefined}
       className={joinClassNames(
         "absolute rounded-[2px]",
+        isDesignNote && "mdn-design-note-card",
         !editing && "pointer-events-none",
         editing && !isEditingText && "cursor-grab",
         isTitle
@@ -426,18 +495,14 @@ function CanvasNote({
         width: isTitle ? (scaledSize?.w ?? "max-content") : spec.w,
         height: scaledSize?.h,
         minHeight: isTitle ? undefined : spec.maxH,
-        // 编辑器样式表是预编译的，便签的圆角和描边写成行内样式
-        ...(isTitle
+        // 编辑器样式表是预编译的，便签的圆角和描边写成行内样式；设计说明改由明暗文档卡片类控制，不走便签换色
+        ...(isTitle || isDesignNote
           ? {}
           : {
               background: "var(--note-fill)",
               borderRadius: 12,
               boxShadow:
                 "inset 0 0 0 1px color-mix(in oklab, var(--note-fill), #000 14%)",
-            }),
-        ...(isTitle
-          ? {}
-          : {
               "--note-fill": NotesLinkEditingHandler(
                 textStyle.fill,
               ),
@@ -464,17 +529,17 @@ function CanvasNote({
         !editing || isEditingText || (clickEvent.stopPropagation(), setIsEditingText(true));
       }}
     >
-      {!isTitle && spec.spec !== undefined && (<div
+      {isDesignNote && (
+        <div
           data-testid={"mega-note-design-label-" + spec.id}
-          className={"mdn-note-design-label"}
-          style={{
-            color: textBoxStyle.color,
-            padding: String(fontMetrics.py) + "px " + String(fontMetrics.px) + "px 0",
-          }}
+          className={"mdn-note-design-header"}
         >
-          <Icon name={"DesignNote"} size={"sm"} />
-          {uiMessage("canvas.note.designNoteLabel")}
-        </div>)}
+          <span className={"mdn-note-design-label"}>
+            <Icon name={"DesignNote"} size={"xs"} />
+            {uiMessage("canvas.note.designNoteLabel")}
+          </span>
+        </div>
+      )}
       <div
         ref={isTitle ? undefined : scrollRef}
         data-note-scroll={isTitle ? undefined : ""}
@@ -524,7 +589,33 @@ function CanvasNote({
               : undefined
           }
         >
-          {isEditingText ? (<div
+          {isEditingText ? (isDesignNote ? (
+            <textarea
+              key={"md-edit"}
+              ref={markdownEditorRef}
+              data-note-text={""}
+              className={"mdn-design-note-editor"}
+              value={markdownDraft}
+              maxLength={noteTextLimit}
+              spellCheck={false}
+              placeholder={uiMessage("canvas.note.doubleClickToType")}
+              onChange={(event?: Dynamic): Dynamic => {
+                hasToastedRef.current = false;
+                setMarkdownDraft(event.target.value);
+              }}
+              onBlur={(): Dynamic => finishEditing()}
+              onPointerDown={(pointerEvent?: Dynamic): Dynamic =>
+                pointerEvent.stopPropagation()
+              }
+              onKeyDown={(event?: Dynamic): Dynamic => {
+                if (event.key === "Escape" || ((event.metaKey || event.ctrlKey) && event.key === "Enter")) {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  finishEditing("escape");
+                }
+              }}
+            />
+          ) : (<div
               key={"edit"}
               ref={editorRef}
               contentEditable={true}
@@ -589,7 +680,21 @@ function CanvasNote({
                 "select-text whitespace-pre-wrap break-words outline-none"
               }
               style={textBoxStyle}
-            />) : (<div
+            />)) : isDesignNote ? (
+            <div
+              key={"md-view"}
+              data-note-text={""}
+              className={"mdn-design-note-content"}
+            >
+              {spec.text.length > 0 ? (
+                <DesignNoteMarkdown text={spec.text} />
+              ) : (
+                <span className={"opacity-40 whitespace-nowrap text-sm"}>
+                  {editing ? uiMessage("canvas.note.doubleClickToType") : ""}
+                </span>
+              )}
+            </div>
+          ) : (<div
               key={"view"}
               data-note-text={""}
               className={"whitespace-pre-wrap break-words"}
@@ -619,6 +724,94 @@ function CanvasNote({
             </div>)}
         </div>
       </div>
+      {isDesignNote && (
+        <div
+          className={"mdn-note-design-footer"}
+          data-testid={"mega-note-design-boards-" + spec.id}
+          onPointerDown={(event?: Dynamic): Dynamic => {
+            if (editing && onToggleBoard) event.stopPropagation();
+          }}
+          onDoubleClick={(event?: Dynamic): Dynamic => {
+            if (editing && onToggleBoard) event.stopPropagation();
+          }}
+        >
+          {linkedBoards.length > 0 ? (
+            <>
+              {linkedBoards.map((board: Dynamic) => (
+                <span key={board.file} className={"mdn-note-design-chip"}>
+                  <Icon name={"Frame"} size={"xs"} />
+                  <span className={"truncate"}>{board.title}</span>
+                  {editing && onToggleBoard && (
+                    <button
+                      type={"button"}
+                      className={"mdn-note-design-chip-close"}
+                      aria-label={uiMessage("inspector.designNote.removeLink")}
+                      title={uiMessage("inspector.designNote.removeLink")}
+                      data-testid={"mega-note-unlink-" + board.file}
+                      onClick={(event?: Dynamic): Dynamic => {
+                        event.stopPropagation();
+                        onToggleBoard(board.file);
+                      }}
+                    >
+                      <Icon name={"X"} size={"xs"} />
+                    </button>
+                  )}
+                </span>
+              ))}
+              {editing && onToggleBoard && linkableBoards.length > 0 && (
+                <DesignNoteBoardPickerPopover
+                  noteId={spec.id}
+                  boards={linkableBoards}
+                  readOnly={!editing}
+                  open={boardPickerOpen}
+                  onOpenChange={setBoardPickerOpen}
+                  onToggle={onToggleBoard}
+                  side={"bottom"}
+                  align={"start"}
+                  testIdPrefix={"mega-note-board-option-"}
+                  trigger={
+                    <button
+                      type={"button"}
+                      className={"mdn-note-design-add-btn"}
+                      aria-label={uiMessage("inspector.designNote.addArtboard")}
+                      title={uiMessage("inspector.designNote.addArtboard")}
+                      data-testid={"mega-note-add-board-" + spec.id}
+                    >
+                      <Icon name={"Add"} size={"xs"} />
+                    </button>
+                  }
+                />
+              )}
+            </>
+          ) : editing && onToggleBoard && linkableBoards.length > 0 ? (
+            <DesignNoteBoardPickerPopover
+              noteId={spec.id}
+              boards={linkableBoards}
+              readOnly={!editing}
+              open={boardPickerOpen}
+              onOpenChange={setBoardPickerOpen}
+              onToggle={onToggleBoard}
+              side={"bottom"}
+              align={"start"}
+              testIdPrefix={"mega-note-board-option-"}
+              trigger={
+                <button
+                  type={"button"}
+                  className={"mdn-note-design-link-trigger"}
+                  data-testid={"mega-note-add-board-" + spec.id}
+                >
+                  <Icon name={"Add"} size={"xs"} />
+                  <span>{uiMessage("inspector.designNote.addArtboard")}</span>
+                </button>
+              }
+            />
+          ) : (
+            <span className={"mdn-note-design-unlinked"}>
+              {uiMessage("inspector.designNote.noLinkedArtboards")}
+            </span>
+          )}
+        </div>
+      )}
       {isTitle && (<div
           ref={measureRef}
           aria-hidden={"true"}

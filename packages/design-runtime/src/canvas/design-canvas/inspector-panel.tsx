@@ -90,9 +90,10 @@ export function useCanvasInspectorPanel() {
 }
 
 export function useInspectorPanelShortcut({
-  toggle, phoneCanvas, editing, readOnly, fullscreen, filesOpen,
+  toggle, toggleFullscreen, phoneCanvas, editing, readOnly, fullscreen, filesOpen,
 }: {
   toggle(moveFocus: boolean): void;
+  toggleFullscreen?: () => void;
   phoneCanvas: boolean;
   editing: Ref<boolean>;
   readOnly: Ref<boolean>;
@@ -102,8 +103,15 @@ export function useInspectorPanelShortcut({
   React.useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.altKey || event.shiftKey || !(event.metaKey || event.ctrlKey) ||
-        (event.key !== "\\" && event.code !== "Backslash") || !(editing.current || readOnly.current) ||
-        fullscreen.current || (phoneCanvas && !editing.current) || filesOpen.current) return;
+        (event.key !== "\\" && event.code !== "Backslash") || filesOpen.current) return;
+      if (fullscreen.current) {
+        if (!toggleFullscreen) return;
+        event.preventDefault();
+        if (event.repeat) return;
+        toggleFullscreen();
+        return;
+      }
+      if (!(editing.current || readOnly.current) || (phoneCanvas && !editing.current)) return;
       event.preventDefault();
       if (event.repeat) return;
       const active = document.activeElement;
@@ -113,7 +121,7 @@ export function useInspectorPanelShortcut({
     };
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [toggle, phoneCanvas]);
+  }, [toggle, toggleFullscreen, phoneCanvas]);
 }
 
 interface PanelFeedback {

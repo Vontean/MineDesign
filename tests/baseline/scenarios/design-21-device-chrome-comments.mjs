@@ -8,7 +8,7 @@ export default {
     const { page } = session;
     await session.open();
     const editor = session.editor();
-    const toggleDevice = editor.getByTestId('mdn-device-appearance');
+    const panel = editor.getByTestId('mdn-presentation-panel');
     const show = editor.getByRole('switch', { name: 'Show device appearance' });
     const board = editor.getByTestId('mega-artboard-frame-Main.dc.html').locator('iframe');
     const target = editor.getByTestId('mega-comment-target-Main.dc.html');
@@ -26,9 +26,8 @@ export default {
 
     await editor.getByTestId('mega-artboard-play-Main.dc.html').click();
     await editor.getByText('Play full screen', { exact: true }).click();
-    await toggleDevice.click();
+    await panel.waitFor();
     await show.check();
-    await toggleDevice.click();
 
     await page.keyboard.press('c');
     await layer.waitFor();
@@ -53,9 +52,7 @@ export default {
     assert.match(original, /Review this area/);
     await session.shot('device-comments');
 
-    await toggleDevice.click();
     await show.uncheck();
-    await toggleDevice.click();
     await layer.waitFor();
     await checkInsideArtboard();
     await session.shot('artboard-comments');

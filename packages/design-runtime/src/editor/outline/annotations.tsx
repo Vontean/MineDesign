@@ -63,6 +63,14 @@ function annotationOutlineDetail(source?: Dynamic): Dynamic {
     : {};
 }
 function annotationOutlineNode(source?: Dynamic): Dynamic {
+  if (source.kind === undefined && source.spec !== undefined) {
+    return {
+      id: source.id,
+      get label() { return uiMessage("canvas.note.designNoteLabel"); },
+      glyph: "design-note",
+      ...annotationOutlineDetail(source),
+    };
+  }
   let nodeStyle: Dynamic =
     source.kind === undefined
       ? elementLabelGlyph
@@ -83,7 +91,11 @@ function reconcileAnnotationOutline(
   let currentIds: Dynamic = new Set(),
     rows: Dynamic = annotations.map((source?: Dynamic): Dynamic => {
       currentIds.add(source.id);
-      let cacheKey: Dynamic =
+      let effectiveKind: Dynamic =
+          source.kind === undefined && source.spec !== undefined
+            ? "design-note"
+            : source.kind,
+        cacheKey: Dynamic =
           source.kind === "image"
             ? (source.video !== undefined ? "video:" : "") +
               (source.alt ?? "")
@@ -91,11 +103,11 @@ function reconcileAnnotationOutline(
               ? source.text
               : undefined,
         entry: Dynamic = rowCache.get(source.id);
-      if (entry && entry.kind === source.kind && entry.text === cacheKey)
+      if (entry && entry.kind === effectiveKind && entry.text === cacheKey)
         return entry.row;
       let row: Dynamic = annotationOutlineNode(source);
       rowCache.set(source.id, {
-        kind: source.kind,
+        kind: effectiveKind,
         text: cacheKey,
         row: row,
       });

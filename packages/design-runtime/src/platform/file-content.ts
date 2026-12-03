@@ -890,6 +890,7 @@ function updateAnnotationTextStyle(
       text: text,
       page: page,
       rotate: rotation,
+      spec: designNoteSpec,
     }: Dynamic = annotation;
   return {
     id: id,
@@ -901,6 +902,11 @@ function updateAnnotationTextStyle(
       : {}),
     text: text,
     ...annotationStyleOverrides(state),
+    ...(state.kind === "note" && designNoteSpec !== undefined
+      ? {
+          spec: designNoteSpec,
+        }
+      : {}),
     ...(page !== undefined
       ? {
           page: page,

@@ -33,6 +33,7 @@ function EditorToolbar({
   readOnly: readOnly,
   quietReadOnlyReason: quietReadOnlyReason,
   variant = "docked",
+  center: center,
   children: children,
   extrasEnd: extrasEnd,
 }: Dynamic): Dynamic {
@@ -151,7 +152,7 @@ function EditorToolbar({
             "tb-root flex shrink-0 items-center",
             isFloating
               ? "absolute inset-x-0 top-0 z-toolbar"
-              : "h-10 gap-1 px-1 shadow-[inset_0_-1px_0_0_var(--t-border)] pointer-coarse:h-12 pointer-coarse:gap-1.5 pointer-coarse:px-2",
+              : "relative h-10 gap-1 px-1 shadow-[inset_0_-1px_0_0_var(--t-border)] pointer-coarse:h-12 pointer-coarse:gap-1.5 pointer-coarse:px-2",
           )}
         />
       }
@@ -204,6 +205,13 @@ function EditorToolbar({
                 {children}
               </ToolbarScroller>
             </ToolbarSurface>
+            {!isFloating && center != null ? (
+              <div className={"mdn-toolbar-center pointer-events-none absolute inset-x-0 flex justify-center"}>
+                <div className={"pointer-events-auto flex max-w-[36vw] items-center truncate"}>
+                  {center}
+                </div>
+              </div>
+            ) : null}
             <ToolbarSurface
               floating={isFloating}
               className={

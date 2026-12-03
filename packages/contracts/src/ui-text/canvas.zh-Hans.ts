@@ -1,7 +1,17 @@
 import type { en } from './canvas.en.ts';
 export const zh = {
   "canvas.deviceChrome.title": "设备外观",
+  "canvas.deviceChrome.tabDevice": "设备",
+  "canvas.deviceChrome.tabNotes": "说明",
+  "canvas.deviceChrome.panelLabel": "演示面板",
+  "canvas.deviceChrome.showPanel": "显示演示面板",
+  "canvas.deviceChrome.hidePanel": "隐藏演示面板",
   "canvas.deviceChrome.show": "显示设备外观",
+  "canvas.deviceChrome.orientation": "方向",
+  "canvas.deviceChrome.portrait": "竖屏",
+  "canvas.deviceChrome.landscape": "横屏",
+  "canvas.deviceChrome.noNotes": "当前画板暂无关联说明",
+  "canvas.deviceChrome.noNotesHint": "在画布中为当前画板关联设计说明后，可在这里查看和编辑。",
   "canvas.deviceChrome.category": "设备类别",
   "canvas.deviceChrome.preset": "设备预设",
   "canvas.deviceChrome.app": "App",

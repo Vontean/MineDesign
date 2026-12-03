@@ -78,7 +78,7 @@ it('默认评论点在画板右上角内缩；视口内的区域至少 8 像素'
 
 it('评论落在设计说明上：标签写明是设计说明，描述带 canvas.json 里的便签 id，普通便签不变', () => {
   const designNote = { id: 'spec-count', text: '接口 POST /orders\n第二行', spec: { boards: ['Main.dc.html'] } };
-  expect(commentAnchorShortLabel({ kind: 'note', note: designNote })).toContain('Design note');
+  expect(commentAnchorShortLabel({ kind: 'note', note: designNote })).toContain('Design Note');
   const detail = commentObjectPointDetail(designNote, { fx: 0.5, fy: 0.5 });
   expect(detail).toContain('design note');
   expect(detail).toContain('canvas.json notes["spec-count"]');

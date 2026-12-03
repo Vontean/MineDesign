@@ -32,6 +32,7 @@ import {
   AlignHorizontalSpaceBetween, LetterText, TableCellsSplit, TableCellsMerge,
   Columns3, BetweenVerticalStart, BetweenVerticalEnd, Rows3, BetweenHorizontalStart, BetweenHorizontalEnd, Smile,
   SmilePlus, PanelBottom, PanelRightOpen, PanelTop, Slash, Trash2, SquareRoundCorner, Repeat, FileText,
+  RectangleVertical, RectangleHorizontal,
 } from "lucide";
 
 // 与 lucide 自带的 IconNode 一致（属性值允许 undefined），否则每一项都报类型不兼容
@@ -107,4 +108,7 @@ export const lucideIcons: Record<string, IconNode> = {
   Repeat: Repeat as unknown as IconNode,
   // MineDesign：设计说明（便签工具旁的按钮、便签上的标签、全屏说明面板）
   DesignNote: FileText,
+  // MineDesign：全屏设备演示的竖屏 / 横屏方向图标
+  OrientationPortrait: RectangleVertical,
+  OrientationLandscape: RectangleHorizontal,
 };

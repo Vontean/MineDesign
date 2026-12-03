@@ -16,6 +16,7 @@ import { canvasTouchDragThresholdPixels } from "../interaction-geometry";
 import { handleQuickActionsArrowKeys } from "../quick-action-keys";
 import { imageFlipCss } from "../../editor/geometry/flip-annotations";
 import { isShapeAnnotation } from "../../platform/file-content";
+import { sortArtboardsByProximity, toggleDesignNoteBoard } from "../../platform/design-notes";
 import { jsx_Nn } from "../interaction-geometry";
 import { rotatedAnnotationBounds } from "../../platform/file-content";
 import { supportsClickPlacement } from "../../editor/tools";
@@ -96,8 +97,45 @@ export function renderCanvasObjects(deps: { readonly armedTool: Dynamic; readonl
                       })()
                     : (() => {
                         const NoteView = CanvasNote;
+                        const isDesignNoteSpec = source.kind === undefined && source.spec !== undefined;
+                        const pageBoards = isDesignNoteSpec
+                          ? sortArtboardsByProximity(
+                              {
+                                x: source.x ?? 0,
+                                y: source.y ?? 0,
+                                w: source.w ?? 240,
+                                h: source.maxH ?? 120,
+                              },
+                              (deps.manifest.artboards ?? []).filter((board?: Dynamic) => !board.frameless),
+                            )
+                          : [];
+                        const linkedSet = new Set<string>(Array.isArray(source.spec?.boards) ? source.spec.boards : []);
+                        const linkableBoards = pageBoards.map((board: Dynamic) => ({
+                          file: board.file,
+                          title: board.title || board.file.replace(/\.dc\.html$/, ""),
+                          linked: linkedSet.has(board.file),
+                        }));
+                        const boardTitles = new Map(linkableBoards.map((board: Dynamic) => [board.file, board.title]));
+                        const linkedBoards = Array.isArray(source.spec?.boards)
+                          ? source.spec.boards
+                              .filter((file: string) => boardTitles.has(file))
+                              .map((file: string) => ({ file, title: boardTitles.get(file) }))
+                          : [];
                         const noteProps = {
                           spec: source,
+                          linkedBoards,
+                          linkableBoards,
+                          onToggleBoard: isDesignNoteSpec
+                            ? (file: string) =>
+                                deps.updateAnnotation(
+                                  source.id,
+                                  (annotation?: Dynamic): Dynamic =>
+                                    annotation?.spec === undefined
+                                      ? annotation
+                                      : { ...annotation, spec: toggleDesignNoteBoard(annotation.spec, file) },
+                                  true,
+                                )
+                            : undefined,
                           editing: deps.canEditCanvas,
                           commenting: deps.isCanvasInert,
                           selected: deps.selectedNotes.has(source.id),

@@ -179,22 +179,24 @@ function NoteTypographyQuickActions({
           ),
         }}
       />
-      <SessionActionsPopover
-        testid={"mega-note-color"}
-        title={uiMessage("inspector.annotationQuickActions.ink")}
-        paint={resolveAnnotationTextColor(
-          textStyle.kind,
-          textStyle.color,
-        )}
-        swatches={inkSwatches}
-        value={textStyle.color}
-        onSwatch={(inkName?: Dynamic): Dynamic =>
-          onRestyle({
-            color: inkName,
-          })
-        }
-        editsAreUndoSteps={!typing}
-      />
+      {spec.spec === undefined && (
+        <SessionActionsPopover
+          testid={"mega-note-color"}
+          title={uiMessage("inspector.annotationQuickActions.ink")}
+          paint={resolveAnnotationTextColor(
+            textStyle.kind,
+            textStyle.color,
+          )}
+          swatches={inkSwatches}
+          value={textStyle.color}
+          onSwatch={(inkName?: Dynamic): Dynamic =>
+            onRestyle({
+              color: inkName,
+            })
+          }
+          editsAreUndoSteps={!typing}
+        />
+      )}
     </SessionStripGroup>
   );
 }
@@ -205,7 +207,7 @@ function NoteFillQuickActions({
 }: Dynamic): Dynamic {
   useUiLocale();
   let textStyle: Dynamic = annotationTextStyle(spec);
-  if (textStyle.kind !== "note") return null;
+  if (textStyle.kind !== "note" || spec.spec !== undefined) return null;
   let fillSwatches: Dynamic = [
     "default",
     ...PlatformFileContentGrayRedOrangeValuesAlias,
@@ -245,9 +247,44 @@ function NoteQuickActions({
 }: Dynamic): Dynamic {
   useUiLocale();
   let textStyle: Dynamic = annotationTextStyle(spec),
+    isDesignNote: Dynamic = spec.spec !== undefined,
     isCoarsePointer: Dynamic =
       typeof window !== "undefined" &&
       (window as Dynamic).matchMedia("(pointer: coarse)").matches;
+  if (isDesignNote) {
+    if (onComment == null && !isCoarsePointer) return null;
+    return (
+      <jsx_Eo.Fragment>
+        {onComment != null && (
+          <SessionStripGroup>
+            <SessionStripButton
+              data-testid={"mega-note-comment"}
+              icon={"ChatAdd"}
+              title={uiMessage("inspector.annotationQuickActions.commentOnThisNote")}
+              aria-label={uiMessage("inspector.annotationQuickActions.comment")}
+              onClick={(event?: Dynamic): Dynamic =>
+                onComment(event.currentTarget)
+              }
+            />
+          </SessionStripGroup>
+        )}
+        {isCoarsePointer && (
+          <jsx_Eo.Fragment>
+            {onComment != null && <SessionStripDivider />}
+            <SessionStripGroup>
+              <SessionStripButton
+                data-testid={"mega-note-delete"}
+                title={uiMessage("inspector.annotationQuickActions.deleteNoteUndoRestoresIt")}
+                aria-label={uiMessage("inspector.annotationQuickActions.delete")}
+                icon={"Trash"}
+                onClick={onDelete}
+              />
+            </SessionStripGroup>
+          </jsx_Eo.Fragment>
+        )}
+      </jsx_Eo.Fragment>
+    );
+  }
   return (
     <jsx_Eo.Fragment>
       <NoteTypographyQuickActions spec={spec} onRestyle={onRestyle} />
@@ -313,6 +350,7 @@ function EditingNoteQuickActions({
   onComment: onComment,
 }: Dynamic): Dynamic {
   useUiLocale();
+  if (spec.spec !== undefined) return null;
   let textStyle: Dynamic = annotationTextStyle(spec),
     [, setSelectionTick]: Dynamic = (0, react_RB.useState)(0);
   (0, react_RB.useEffect)((): Dynamic => {

@@ -525,7 +525,9 @@ function AnnotationInspector({
         className={"contents"}
       >
         {settings.spec !== undefined && (<DesignNoteLinksSection spec={settings.spec} readOnly={readOnly} />)}
-        {visibleSections.map((section?: Dynamic): Dynamic => {
+        {visibleSections
+          .filter((section?: Dynamic): Dynamic => settings.spec === undefined || section.id !== "text")
+          .map((section?: Dynamic): Dynamic => {
           if (section.id === "sizing" || section.id === "size")
             return (() => {
               const SizingSectionComponent = InspectorLayoutSection;

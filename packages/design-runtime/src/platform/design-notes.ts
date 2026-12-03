@@ -62,3 +62,64 @@ export function toggleDesignNoteBoard(spec: DesignNoteSpec, file: string): Desig
     ? { boards: spec.boards.filter((item) => item !== file) }
     : { boards: [...spec.boards, file] };
 }
+
+export interface RectLike {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** 两个矩形边缘之间的最短欧氏距离（重叠或贴边为 0）。 */
+function rectEdgeDistance(a: RectLike, b: RectLike): number {
+  const dx = Math.max(0, a.x - (b.x + b.w), b.x - (a.x + a.w));
+  const dy = Math.max(0, a.y - (b.y + b.h), b.y - (a.y + a.h));
+  return Math.hypot(dx, dy);
+}
+
+/**
+ * 按与 Design Note 的空间距离对画板排序（边缘最短距离，从近到远）：
+ * 设计师习惯把说明放在画板正下方，因此对位于说明正上方（底边在说明顶边之上且水平有重叠）的画板
+ * 给予 0.75 倍等效距离加权，同距离按原有顺序兜底。
+ */
+export function sortArtboardsByProximity<T extends RectLike>(
+  note: RectLike,
+  artboards: readonly T[],
+): T[] {
+  const score = (board: T) => {
+    const dist = rectEdgeDistance(note, board);
+    const horizontalOverlap = board.x < note.x + note.w && board.x + board.w > note.x;
+    const isAbove = board.y + board.h <= note.y + 8 && horizontalOverlap;
+    return isAbove ? dist * 0.75 : dist;
+  };
+  return artboards
+    .map((board, index) => ({ board, index, score: score(board) }))
+    .sort((a, b) => a.score - b.score || a.index - b.index)
+    .map((item) => item.board);
+}
+
+export interface DesignNoteLinkPreview {
+  noteId: string;
+  file: string;
+}
+
+let currentLinkPreview: DesignNoteLinkPreview | null = null;
+const linkPreviewListeners = new Set<() => void>();
+
+/** 画板选择弹层悬停某一项时，在画布上实时预瞄高亮对应画板。 */
+export function setDesignNoteLinkPreview(next: DesignNoteLinkPreview | null): void {
+  if (currentLinkPreview?.noteId === next?.noteId && currentLinkPreview?.file === next?.file) return;
+  currentLinkPreview = next;
+  for (const listener of linkPreviewListeners) listener();
+}
+
+export function subscribeDesignNoteLinkPreview(listener: () => void): () => void {
+  linkPreviewListeners.add(listener);
+  return () => {
+    linkPreviewListeners.delete(listener);
+  };
+}
+
+export function getDesignNoteLinkPreview(): DesignNoteLinkPreview | null {
+  return currentLinkPreview;
+}

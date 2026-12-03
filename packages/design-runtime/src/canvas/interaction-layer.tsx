@@ -29,6 +29,8 @@ import { viewportScaleLimits } from "./viewport-memory";
 import { ViewportContext, ViewportScale, viewportTransformCss } from "./viewport-store";
 import { createElementMoveSessions, hasMultipleEditingGroups } from "./working-state";
 import { SelectionRing } from "../cds/components/selection-ring";
+import { Icon } from "../cds/components/icon";
+import { useNoteVariant } from "../editor/note-variant";
 import { serializeDesignCommentAnchor } from "../comments/anchor-codec";
 import { useCanvasComments as R_useCanvasComments } from "../comments/canvas-controller";
 import { commentAnchorShortLabel, commentArtboardElementDetail, describeCommentElement } from "../comments/labels";
@@ -738,7 +740,8 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
     [dragPreviewItems, setDragPreviewItems]: Dynamic = (0,
     React.useState)(null),
     [notePlacement, setNotePlacement]: Dynamic = (0,
-    React.useState)(null);
+    React.useState)(null),
+    noteVariant: Dynamic = useNoteVariant();
   (0, React.useEffect)((): Dynamic => {
     armedTool !== "note" && setNotePlacement(null);
   }, [armedTool]);
@@ -2306,26 +2309,54 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
             ))}
           {cropSession &&
             cropAnnotation?.kind === "image" && (((...args: Dynamic[]): Dynamic => (renderImageCropEditor as Dynamic)({ get cropAnnotationFrame() { return cropAnnotationFrame; }, get trackPointerGesture() { return trackPointerGesture; }, get wrapInCameraPortal() { return wrapInCameraPortal; }, get cropSession() { return cropSession; }, get setCropSession() { return setCropSession; }, get finishImageCrop() { return finishImageCrop; }, get cropAnnotation() { return cropAnnotation; }, get trackGesture() { return trackGesture; }, get resolvePreviewUrl() { return resolvePreviewUrl; } }, ...args))())}
-          {notePlacement && armedTool === "note" && (<div
-              data-testid={"mega-note-ghost"}
-              aria-hidden={"true"}
-              className={
-                "pointer-events-none absolute z-30 rounded-[12px] border border-dashed border-black/25 opacity-70"
-              }
-              style={{
-                left: notePlacement.x,
-                top: notePlacement.y,
-                width: defaultNoteWidth,
-                height: NotesLinkEditingLh({
-                  id: "",
-                  x: 0,
-                  y: 0,
-                  w: 0,
-                  text: "",
-                }),
-                background: Fef3a2Value,
-              }}
-            />)}
+          {notePlacement && armedTool === "note" && (
+            noteVariant === "spec" ? (
+              <div
+                data-testid={"mega-design-note-ghost"}
+                aria-hidden={"true"}
+                className={"mdn-design-note-ghost pointer-events-none absolute z-30"}
+                style={{
+                  left: notePlacement.x,
+                  top: notePlacement.y,
+                  width: defaultNoteWidth,
+                }}
+              >
+                <div className={"mdn-note-design-header"}>
+                  <span className={"mdn-note-design-label"}>
+                    <Icon name={"DesignNote"} size={"xs"} />
+                    {uiMessage("canvas.note.designNoteLabel")}
+                  </span>
+                </div>
+                <div className={"mdn-design-note-ghost-body"} />
+                <div className={"mdn-note-design-footer"}>
+                  <span className={"mdn-note-design-unlinked"}>
+                    {uiMessage("inspector.designNote.noLinkedArtboards")}
+                  </span>
+                </div>
+              </div>
+            ) : (
+              <div
+                data-testid={"mega-note-ghost"}
+                aria-hidden={"true"}
+                className={
+                  "pointer-events-none absolute z-30 rounded-[12px] border border-dashed border-black/25 opacity-70"
+                }
+                style={{
+                  left: notePlacement.x,
+                  top: notePlacement.y,
+                  width: defaultNoteWidth,
+                  height: NotesLinkEditingLh({
+                    id: "",
+                    x: 0,
+                    y: 0,
+                    w: 0,
+                    text: "",
+                  }),
+                  background: Fef3a2Value,
+                }}
+              />
+            )
+          )}
           {frameDraft && (<div
               data-testid={"mega-pen-ghost"}
               className={"pointer-events-none contents"}

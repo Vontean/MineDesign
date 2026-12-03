@@ -37,8 +37,8 @@ export default {
     const editor = () => session.editor();
     const option = name => editor().getByRole('radio', { name, exact: true });
     const shell = () => editor().getByTestId('mdn-device-shell');
-    const popup = () => editor().getByRole('dialog', { name: 'Device appearance' });
-    const trigger = () => editor().getByTestId('mdn-device-appearance');
+    const panel = () => editor().getByTestId('mdn-presentation-panel');
+    const activeName = () => editor().getByTestId('mdn-device-active-name');
     const on = () => editor().getByRole('switch', { name: 'Show device appearance' });
     const viewport = () => editor().getByTestId('mega-artboard-frame-Main.dc.html').locator('iframe');
     const preset = id => editor().getByTestId(`mdn-device-preset-${id}`);
@@ -49,15 +49,16 @@ export default {
     async function openPlayback() {
       await editor().getByTestId('mega-artboard-play-Main.dc.html').click();
       await editor().getByText('Play full screen', { exact: true }).click();
-      await trigger().waitFor();
+      await panel().waitFor();
     }
 
-    assert.equal(await trigger().count(), 0);
+    assert.equal(await panel().count(), 0);
     await openPlayback();
     assert.equal(await shell().count(), 0);
-    await trigger().click();
+    assert.equal(await activeName().count(), 0);
     await on().check();
     await shell().waitFor();
+    assert.equal((await activeName().textContent()).trim(), 'iPhone 18 / 18 Pro');
     assert.deepEqual(await frameSize(viewport()), [402, 874, '59px', '34px']);
     await editor().getByRole('checkbox', { name: 'Show safe area guides' }).check();
     await shell().locator('[data-device-guides]').waitFor({ state: 'attached' });
@@ -66,22 +67,17 @@ export default {
     assert.deepEqual(await frameSize(viewport()), [402, 874, '59px', '34px']);
     await option('Dark').click();
     await session.shot('app-options');
-    await trigger().click();
     await viewport().contentFrame().getByRole('button', { name: 'Save route', exact: true }).click();
 
-    await editor().getByTestId('mdn-device-rotate').click();
+    await option('Landscape').click();
     assert.deepEqual(await frameSize(viewport()), [874, 402, '20px', '20px']);
     await viewport().contentFrame().getByRole('button', { name: 'Route saved', exact: true }).waitFor();
-    await editor().getByTestId('mdn-device-rotate').click();
-    await trigger().click();
+    await option('Portrait').click();
     await preset('duo-outer').click();
-    await trigger().click();
-    await option('Inner display').click();
+    await preset('duo-inner').click();
     assert.equal(await shell().getAttribute('data-preset'), 'duo-inner');
     assert.deepEqual(await frameSize(viewport()), [626, 890, '28px', '22px']);
-    await trigger().click();
     await preset('iphone-18-pro').click();
-    await trigger().click();
 
     const exportMenu = () => editor().getByTestId('mega-export');
     await exportMenu().click();
@@ -100,21 +96,21 @@ export default {
     const dismiss = editor().getByRole('button', { name: 'Dismiss', exact: true });
     if (await dismiss.isVisible()) await dismiss.click();
 
-    await trigger().click();
-    await option('Web').click();
     await preset('web-768').click();
     assert.equal((await frameSize(viewport()))[0], 768);
-    await trigger().click();
+    assert.equal((await activeName().textContent()).trim(), 'Tablet 768');
     await session.shot('web-tablet');
 
-    await trigger().click();
     await option('This artboard').click();
-    await option('Desktop').click();
     await preset('macbook-14').click();
     await option('Titanium silver').click();
-    await trigger().click();
     assert.equal(await shell().getAttribute('data-finish'), 'silver');
+    assert.equal((await activeName().textContent()).trim(), 'MacBook Pro 14"');
     await session.shot('macbook');
+
+    // 通过外壳顶栏侧栏按钮收起全屏侧栏，再检查 Fill 全宽铺满
+    await page.locator('#panel').click();
+    await panel().waitFor({ state: 'detached' });
     await option('Fill').click();
     const filled = await shell().boundingBox();
     assert.ok(filled.width >= 1439);
@@ -127,6 +123,8 @@ export default {
     const resized = await shell().boundingBox();
     assert.ok(resized.height < initial.height && resized.y >= 0 && resized.y + resized.height <= 680);
     await page.setViewportSize({ width: 1440, height: 900 });
+    await page.locator('#panel').click();
+    await panel().waitFor();
 
     await session.saved();
     const index = JSON.parse(await readFile(settingsFile, 'utf8'));
@@ -139,15 +137,15 @@ export default {
     await session.open();
     await openPlayback();
     assert.equal(await shell().getAttribute('data-preset'), 'macbook-14');
-    await trigger().click();
     await editor().getByRole('button', { name: 'Use work default' }).click();
     assert.equal(await shell().getAttribute('data-preset'), 'web-768');
-    await option('App').click();
     await preset('iphone-18-pro').click();
     assert.deepEqual(await frameSize(viewport()), [402, 874, '59px', '34px']);
     await on().uncheck();
     assert.equal(await shell().count(), 0);
+    assert.equal(await activeName().count(), 0);
+    assert.equal(await preset('iphone-18-pro').count(), 0);
     assert.deepEqual(await frameSize(viewport()), [720, 580, '0px', '0px']);
-    await popup().waitFor();
+    await panel().waitFor();
   },
 };
