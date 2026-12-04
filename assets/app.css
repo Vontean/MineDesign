@@ -27,7 +27,8 @@ h2, p, ol { margin: 0; }
 .btn-ghost:hover:not(:disabled, [aria-disabled="true"]) { background: var(--mdn-ghost-hover); color: var(--mdn-text); }
 .btn-ghost[aria-pressed="true"] { background: var(--mdn-ghost-active); color: var(--mdn-text); }
 /* 设计系统顶栏的评论开关是模式开关：与画布工具栏的评论按钮同为全圆角胶囊，开启时浅蓝底、蓝色字 */
-#annotate { border-radius: var(--mdn-radius-full); padding: 0 calc(var(--mdn-space) * 3) 0 calc(var(--mdn-space) * 2.5); }
+#annotate { margin-left: auto; height: 26px; border-radius: var(--mdn-radius-md); padding: 0 calc(var(--mdn-space) * 2.5); font-size: var(--mdn-text-xs); color: var(--mdn-text-secondary); }
+#annotate:hover:not(:disabled) { color: var(--mdn-text); }
 #annotate[aria-pressed="true"] { background: var(--mdn-accent-soft); color: var(--mdn-accent); }
 .btn-icon { width: var(--mdn-control-sm); padding: 0; color: var(--mdn-text-tertiary); }
 .btn-icon:hover:not(:disabled, [aria-disabled="true"]) { background: var(--mdn-ghost-hover); color: var(--mdn-text); }
@@ -127,12 +128,13 @@ aside {
 body[data-panel="closed"] aside { display: none; }
 /* 设计稿的评论在编辑器右侧面板里，外壳侧栏只服务设计系统 */
 body[data-feedback="editor"] aside { display: none; }
-.notes-head { display: flex; align-items: center; gap: calc(var(--mdn-space) * 2); min-height: var(--mdn-control-sm); padding: 0 calc(var(--mdn-space) * 1); }
+.notes-head { display: flex; align-items: center; gap: calc(var(--mdn-space) * 2); min-height: 40px; padding: calc(var(--mdn-space) * 2) calc(var(--mdn-space) * 3); margin: calc(var(--mdn-space) * -3) calc(var(--mdn-space) * -3) 0; border-bottom: 1px solid var(--mdn-border); flex-shrink: 0; }
 .notes-head h2 { font-size: var(--mdn-text-sm); font-weight: var(--mdn-weight-strong); }
 .count { min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--mdn-radius-full); background: var(--mdn-ghost-active); color: var(--mdn-text-secondary); font-size: var(--mdn-text-xs); line-height: 20px; text-align: center; }
 
 /* 批注行：沿用 Codex 侧栏行的悬停与圆角；编辑、标为已解决与删除按钮在悬停或聚焦时出现 */
 #annotation-list { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+#annotation-list:empty { display: none; }
 #annotation-list li { position: relative; display: grid; grid-template-columns: 20px 1fr; column-gap: calc(var(--mdn-space) * 2); padding: calc(var(--mdn-space) * 2); border-radius: var(--mdn-radius-lg); }
 #annotation-list li:hover, #annotation-list li:focus-within { background: var(--mdn-ghost-hover); }
 .index { width: 20px; height: 20px; border-radius: var(--mdn-radius-full); background: var(--mdn-accent); color: #fff; font-size: var(--mdn-text-xs); font-weight: var(--mdn-weight-medium); line-height: 20px; text-align: center; }
@@ -165,7 +167,8 @@ body[data-feedback="editor"] aside { display: none; }
 .notes-skel-index { grid-row: span 2; align-self: start; width: 20px; height: 20px; }
 body[data-loading] .notes-skel { display: flex; }
 body[data-loading] :is(#annotation-list, #empty, #count) { display: none; }
-.empty { display: flex; flex-direction: column; align-items: center; gap: var(--mdn-space); padding: calc(var(--mdn-space) * 8) calc(var(--mdn-space) * 4); text-align: center; color: var(--mdn-text-tertiary); }
+.empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--mdn-space); padding: calc(var(--mdn-space) * 6) calc(var(--mdn-space) * 4); text-align: center; color: var(--mdn-text-tertiary); }
+.empty[hidden] { display: none; }
 .empty .icon { width: 20px; height: 20px; margin-bottom: calc(var(--mdn-space) * 1); }
 .empty-title { color: var(--mdn-text-secondary); font-weight: var(--mdn-weight-medium); }
 

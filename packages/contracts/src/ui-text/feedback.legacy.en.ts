@@ -1,8 +1,8 @@
 export const en = {
   // 反馈
-  feedbackTitle: 'Design feedback',
+  feedbackTitle: 'Comments',
   noComments: 'No comments yet',
-  noCommentsHint: 'Turn on Comment, then click an element or drag an area on an artboard.',
+  noCommentsHint: 'Click Add, then click an element on the page.',
   noCommentsEditorHint: 'Click an element or drag an area on an artboard to add a comment.',
   messageLabel: 'Note for the agent',
   messagePlaceholder: 'Add a note, such as overall direction or priority',

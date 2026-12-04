@@ -7,7 +7,7 @@ export default {
     await session.open();
     const editor = session.editor();
 
-    await page.getByRole('button', { name: 'Comment', exact: true }).click();
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
     await editor.getByTestId('ds-jump-spacing').click();
     await session.settle();
     // 评论模式下条目上盖着透明层，用真实指针点它的中心

@@ -13652,18 +13652,35 @@ html[data-theme-switching] *::after {
 .mdn-feedback-empty {
   display: flex;
   flex-direction: column;
+  align-items: center;
   flex: 1 1 auto;
   min-height: 0;
   justify-content: safe center;
   overflow-y: auto;
   gap: 4px;
-  padding: 12px 8px;
-  color: var(--cds-text-secondary);
+  padding: 24px 16px;
+  color: var(--mdn-text-tertiary, var(--cds-text-secondary));
   text-align: center;
 }
+.mdn-feedback-empty-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 4px;
+  color: var(--mdn-text-tertiary, var(--cds-text-secondary));
+}
+.mdn-feedback-empty-icon svg {
+  width: 20px;
+  height: 20px;
+}
 .mdn-feedback-empty-title {
-  color: var(--cds-text-primary);
+  color: var(--mdn-text-secondary, var(--cds-text-primary));
   font-weight: var(--cds-font-wght-medium);
+}
+.mdn-feedback-empty-hint {
+  margin: 0;
+  color: var(--mdn-text-tertiary, var(--cds-text-secondary));
+  line-height: 1.45;
 }
 .mdn-feedback-composer {
   display: flex;

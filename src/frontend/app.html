@@ -5,7 +5,6 @@
   <div class="menu-wrap"><button id="project" class="btn btn-ghost project" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="project-menu" data-i18n-label="pickProject"><span id="project-name"></span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div id="project-menu" class="menu menu-start" role="menu" data-i18n-aria="pickProject" hidden></div></div>
   <div id="files" class="file-tabs" role="tablist" data-i18n-aria="projectFiles"></div>
   <span class="spacer"></span>
-  <button id="annotate" class="btn btn-ghost" type="button" aria-pressed="false" disabled><span data-comment-icon></span><span data-i18n="comment"></span></button>
   <div id="view-controls" class="view-controls" hidden>
     <div class="menu-wrap"><button id="zoom" class="btn btn-ghost zoom" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="zoom-menu" data-i18n-tip="zoom"><span id="zoom-readout">100%</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div id="zoom-menu" class="menu" role="menu" data-i18n-aria="zoom" hidden></div></div>
     <button id="undo" class="btn btn-icon" type="button" aria-disabled="true" data-i18n-tip="undo"></button>
@@ -28,7 +27,7 @@
     </div>
   </section>
   <aside id="notes" aria-labelledby="notes-title">
-    <div class="notes-head"><h2 id="notes-title" data-i18n="feedbackTitle"></h2><span id="count" class="count" hidden></span></div>
+    <div class="notes-head"><h2 id="notes-title" data-i18n="feedbackTitle"></h2><span id="count" class="count" hidden></span><button id="annotate" class="btn btn-ghost notes-add" type="button" aria-pressed="false" disabled><span data-comment-add-icon></span><span data-i18n="add"></span></button></div>
     <ol id="annotation-list"></ol>
     <ol class="notes-skel" aria-hidden="true"><li><span class="mdn-skel-bone notes-skel-index"></span><span class="mdn-skel-bone mdn-skel-line" style="--w:40%"></span><span class="mdn-skel-bone mdn-skel-line" style="--w:88%"></span></li><li><span class="mdn-skel-bone notes-skel-index"></span><span class="mdn-skel-bone mdn-skel-line" style="--w:56%"></span><span class="mdn-skel-bone mdn-skel-line" style="--w:72%"></span></li><li><span class="mdn-skel-bone notes-skel-index"></span><span class="mdn-skel-bone mdn-skel-line" style="--w:32%"></span><span class="mdn-skel-bone mdn-skel-line" style="--w:80%"></span></li></ol>
     <div id="empty" class="empty"><span data-comment-icon></span><p class="empty-title" data-i18n="noComments"></p><p data-i18n="noCommentsHint"></p></div>

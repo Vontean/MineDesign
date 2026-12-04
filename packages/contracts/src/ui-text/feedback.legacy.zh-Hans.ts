@@ -1,8 +1,8 @@
 import type { en } from './feedback.legacy.en.ts';
 export const zh: typeof en = {
-  feedbackTitle: '设计反馈',
+  feedbackTitle: '评论',
   noComments: '还没有评论',
-  noCommentsHint: '开启“评论”后，在画板上点选元素或拖出区域。',
+  noCommentsHint: '点击“添加”后，在页面上点选元素即可评论。',
   noCommentsEditorHint: '在画板上点选元素或拖出区域，添加评论。',
   messageLabel: '给 Agent 的补充说明',
   messagePlaceholder: '补充说明，例如整体方向或优先级',

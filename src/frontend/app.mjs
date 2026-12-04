@@ -10,7 +10,7 @@ import { createBridge } from './virtual.mjs';
 import { createIllustration } from '../../assets/illustrations/index.mjs';
 import { uiText, resolveUiLocale } from '../../packages/contracts/src/ui-text.ts';
 import { createAbout } from './about.mjs';
-import { createElement, PanelsTopLeft, Component, MessageCircle, Undo2, Redo2, Pencil, Check } from 'lucide';
+import { createElement, PanelsTopLeft, Component, MessageCircle, MessageCirclePlus, Undo2, Redo2, Pencil, Check } from 'lucide';
 import { installTooltips } from './tooltip.mjs';
 const config=window.MINEDESIGN_CONFIG;
 const $=id=>document.getElementById(id);
@@ -20,8 +20,9 @@ $('about-open').querySelector('strong').textContent=displayName;
 $('about-name').textContent=displayName;
 const frame=$('editor');
 $('state-illustration').append(createIllustration('document-loading'));
-// 评论图标与画布工具栏的评论按钮同一个（CDS Chat → Lucide MessageCircle），保持语义一致
+// 空状态用 MessageCircle，添加评论按钮用带加号的 MessageCirclePlus，与画布元素浮条及设计稿侧栏统一
 for(const slot of document.querySelectorAll('[data-comment-icon]'))slot.replaceWith(createElement(MessageCircle,{class:'icon','aria-hidden':'true'}));
+for(const slot of document.querySelectorAll('[data-comment-add-icon]'))slot.replaceWith(createElement(MessageCirclePlus,{class:'icon','aria-hidden':'true'}));
 let app,client,bridge,documentRecord,notes=[],pending,mode=false,busy=false,loading=0,editorPanel=false,view=null;
 // 反馈侧栏里正在编辑的评论与输入中的文字；同一时间只编辑一条
 let editing=null,editText='';

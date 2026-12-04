@@ -152,7 +152,7 @@ function FeedbackPanel({ host, adding = false, artboards = [], editRequest, cons
         data-testid={"mdn-feedback"}
       >
         {element("div", { className: "mdn-feedback-list-controls" },
-          <Button variant="ghost" size="sm" icon={<Icon name="Chat" size="sm" />}
+          <Button variant="ghost" size="sm" icon={<Icon name="ChatAdd" size="sm" />}
             data-testid="mdn-feedback-add" aria-pressed={adding}
             aria-label={uiMessage("feedback.comments.addLabel")}
             onClick={() => window.dispatchEvent(new Event("canvas-comment-key"))}
@@ -316,10 +316,17 @@ function FeedbackPanel({ host, adding = false, artboards = [], editRequest, cons
               ),
             )}
           </ol>) : (<div className={"mdn-feedback-empty"}>
+            <span className={"mdn-feedback-empty-icon"} aria-hidden={"true"}>
+              <Icon name={"Chat"} size={"md"} />
+            </span>
             <p className={"mdn-feedback-empty-title"}>{selectedOnly
               ? uiMessage("feedback.comments.noMatching")
               : viewingResolved ? uiMessage("feedback.comments.noResolved") : t.noComments}</p>
-            {!selectedOnly && !viewingResolved && adding && <p>{t.noCommentsEditorHint}</p>}
+            {!selectedOnly && !viewingResolved && (
+              <p className={"mdn-feedback-empty-hint"}>
+                {adding ? t.noCommentsEditorHint : t.noCommentsHint}
+              </p>
+            )}
           </div>)}
         <div className={"mdn-feedback-composer"}>
           <textarea
