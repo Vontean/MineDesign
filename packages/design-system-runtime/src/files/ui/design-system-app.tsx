@@ -630,7 +630,55 @@ function DesignSystemApp(): React.ReactElement {
       );
     }
   }, [activeView.kind, activeView, activeComponent, view.components.length]);
-  let openDoc = (path: string, hash?: string): void => {
+  type DesignSystemHistoryEntry =
+    | { kind: "main"; section: string; scrollTop: number }
+    | { kind: "doc"; path: string; scrollTop: number }
+    | { kind: "components"; selected: string | null; scrollTop: number }
+    | { kind: "files"; filePath?: string };
+  let navHistoryRef = reactArtifactRoot.useRef<DesignSystemHistoryEntry[]>([]),
+    showFilesRef = reactArtifactRoot.useRef<((path?: string) => void) | null>(
+      null,
+    ),
+    pushCurrentHistory = (origin?: DesignSystemHistoryEntry): void => {
+      if (origin !== undefined) {
+        navHistoryRef.current.push(origin);
+        return;
+      }
+      const current = activeViewRef.current;
+      const scrollTop = scrollerRef.current?.scrollTop ?? 0;
+      if (current.kind === "doc") {
+        navHistoryRef.current.push({
+          kind: "doc",
+          path: current.path,
+          scrollTop,
+        });
+      } else if (current.kind === "components") {
+        navHistoryRef.current.push({
+          kind: "components",
+          selected: current.selected,
+          scrollTop,
+        });
+      } else {
+        navHistoryRef.current.push({
+          kind: "main",
+          section: currentSectionRef.current,
+          scrollTop,
+        });
+      }
+    },
+    openDoc = (
+      path: string,
+      hash?: string,
+      origin?: DesignSystemHistoryEntry,
+    ): void => {
+      const current = activeViewRef.current;
+      if (origin === undefined && current.kind === "doc" && current.path === path) {
+        pendingDocHashRef.current = hash ?? null;
+        return;
+      }
+      if (origin !== undefined || current.kind !== "doc") {
+        pushCurrentHistory(origin);
+      }
       pendingDocHashRef.current = hash ?? null;
       setActiveView((previous: ActiveDesignSystemView) => {
         if (previous.kind === "doc") {
@@ -648,20 +696,86 @@ function DesignSystemApp(): React.ReactElement {
         };
       });
     },
-    backFromDoc = (): void => {
-      const current = activeViewRef.current;
-      if (current.kind !== "doc") {
+    goBack = (): void => {
+      const previous = navHistoryRef.current.pop();
+      if (previous !== undefined) {
+        setActiveHeadingId(null);
+        if (previous.kind === "files") {
+          setActiveView({ kind: "main" });
+          showFilesRef.current?.(previous.filePath);
+          return;
+        }
+        if (previous.kind === "doc") {
+          setActiveView((current: ActiveDesignSystemView) => ({
+            kind: "doc",
+            path: previous.path,
+            returnSection:
+              current.kind === "main" ? currentSectionRef.current : current.returnSection,
+            returnScrollTop:
+              current.kind === "main" ? (scrollerRef.current?.scrollTop ?? 0) : current.returnScrollTop,
+          }));
+          return;
+        }
+        if (previous.kind === "components") {
+          setActiveView((current: ActiveDesignSystemView) => ({
+            kind: "components",
+            selected: previous.selected,
+            returnSection:
+              current.kind === "main" ? currentSectionRef.current : current.returnSection,
+            returnScrollTop:
+              current.kind === "main" ? (scrollerRef.current?.scrollTop ?? 0) : current.returnScrollTop,
+          }));
+          return;
+        }
+        pendingMainJumpRef.current = {
+          type: "scrollTop",
+          top: previous.scrollTop,
+          section: previous.section,
+        };
+        setActiveView({ kind: "main" });
         return;
       }
-      pendingMainJumpRef.current = {
-        type: "scrollTop",
-        top: current.returnScrollTop,
-        section: current.returnSection,
-      };
-      setActiveView({ kind: "main" });
-      setActiveHeadingId(null);
+      const current = activeViewRef.current;
+      if (current.kind === "doc") {
+        pendingMainJumpRef.current = {
+          type: "scrollTop",
+          top: current.returnScrollTop,
+          section: current.returnSection,
+        };
+        setActiveView({ kind: "main" });
+        setActiveHeadingId(null);
+      } else if (current.kind === "components") {
+        pendingMainJumpRef.current =
+          current.returnScrollTop >= 0
+            ? {
+                type: "scrollTop",
+                top: current.returnScrollTop,
+                section: "components",
+              }
+            : {
+                type: "section",
+                section: "components",
+              };
+        setActiveView({ kind: "main" });
+        setActiveHeadingId(null);
+      }
     },
-    openComponentsView = (selected: string | null): void => {
+    backFromDoc = goBack,
+    openComponentsView = (
+      selected: string | null,
+      origin?: DesignSystemHistoryEntry,
+    ): void => {
+      const current = activeViewRef.current;
+      if (
+        origin === undefined &&
+        current.kind === "components" &&
+        current.selected === selected
+      ) {
+        return;
+      }
+      if (origin !== undefined || current.kind !== "components") {
+        pushCurrentHistory(origin);
+      }
       setActiveHeadingId(null);
       setActiveView((previous: ActiveDesignSystemView) => {
         if (previous.kind === "components") {
@@ -682,26 +796,11 @@ function DesignSystemApp(): React.ReactElement {
       });
     },
     openComponentsOverview = (): void => openComponentsView(null),
-    openComponent = (name: string): void => openComponentsView(name),
-    backFromComponents = (): void => {
-      const current = activeViewRef.current;
-      if (current.kind !== "components") {
-        return;
-      }
-      pendingMainJumpRef.current =
-        current.returnScrollTop >= 0
-          ? {
-              type: "scrollTop",
-              top: current.returnScrollTop,
-              section: "components",
-            }
-          : {
-              type: "section",
-              section: "components",
-            };
-      setActiveView({ kind: "main" });
-      setActiveHeadingId(null);
-    },
+    openComponent = (
+      name: string,
+      origin?: DesignSystemHistoryEntry,
+    ): void => openComponentsView(name, origin),
+    backFromComponents = goBack,
     focusDocHeadingElement = (target: HTMLElement): void => {
       if (target.id !== "") {
         pinnedHeadingIdRef.current = target.id;
@@ -2568,16 +2667,21 @@ function DesignSystemApp(): React.ReactElement {
       snap: snapshot,
       sections: sections,
       jump: navigateAndHint,
-      openDoc: (path: string) => openDoc(path),
-      openComponent: (name: string) => openComponent(name),
+      openDoc: (path: string) =>
+        openDoc(path, undefined, { kind: "files", filePath: path }),
+      openComponent: (name: string, filePath?: string) =>
+        openComponent(name, { kind: "files", filePath }),
       onNavigateLink: (href: string, basePath?: string) =>
         handleNavigateMarkdownLinkRef.current(href, basePath),
       mayEdit: !readOnly,
+      showClose: !wideLayout,
     }),
-    navigateOrOpenFiles = (sectionId: string) =>
-      sectionId === FILES_SECTION_ID
+    navigateOrOpenFiles = (sectionId: string) => {
+      navHistoryRef.current = [];
+      return sectionId === FILES_SECTION_ID
         ? filesBrowser.show()
-        : filesBrowser.leave(() => navigateAndHint(sectionId)),
+        : filesBrowser.leave(() => navigateAndHint(sectionId));
+    },
     [assetSearchReveal, setAssetSearchReveal] =
       reactArtifactRoot.useState<string | null>(null),
     revealSectionEntryOnMain = (entry: SearchEntry): void => {
@@ -2650,6 +2754,7 @@ function DesignSystemApp(): React.ReactElement {
       reactArtifactRoot.useState<ApplicationSaveState>(() =>
         applicationDocument.saveState(),
       );
+  showFilesRef.current = filesBrowser.show;
   reactArtifactRoot.useEffect(() => {
     let value = applicationDocument.subscribeSave(setSaveState);
     setSaveState(applicationDocument.saveState());

@@ -229,12 +229,12 @@ function Select<Value extends string | number>({
           }
         />, <Menu.Popup
           {...popupAttrs}
-          align={align ?? (hasOptionIcons ? "end" : "start")}
+          align={align ?? "start"}
           className={joinClassNames(
-            hasOptionIcons
-              ? "w-[calc(var(--anchor-width)+1.375rem)]"
-              : "w-[var(--anchor-width)]",
-            "max-w-none min-w-[12rem] [&_.scroll-fade-y]:[scrollbar-width:none]",
+            searchable
+              ? "ds-select-menu-searchable"
+              : "ds-select-menu-match",
+            "[&_.scroll-fade-y]:[scrollbar-width:none]",
             searchable && "[&_.scroll-fade-y]:[--cds-scroll-fade-size:0px]",
           )}
           {...(searchable

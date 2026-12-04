@@ -445,21 +445,19 @@ function SectionSearchStatus({
 function DrilldownBackButton({ onClick }: { onClick: () => void }) {
   useUiLocale();
   return (
-    <CdsRoot density={"compact"} className={"contents"}>
+    <div className={"ds-drilldown-back-wrap"}>
       <button
         type={"button"}
-        className={
-          "ds-drilldown-back-btn mb-sm flex h-control w-full cursor-pointer items-center gap-xs rounded bg-fill-field px-md font-sans text-body font-normal text-primary shadow-field-ring transition duration-fast outline-none focus-visible:shadow-focus"
-        }
+        className={"ds-drilldown-back-btn"}
         data-testid={"ds-drilldown-back"}
         onClick={onClick}
       >
-        <Icon name={"ArrowLeft"} size={"xs"} className={"shrink-0 text-muted"} />
+        <Icon name={"ArrowLeft"} size={"xs"} className={"ds-drilldown-back-icon"} />
         <span className={"min-w-0 truncate"}>
           {uiMessage("design-system.documentSections.backToDesignSystem")}
         </span>
       </button>
-    </CdsRoot>
+    </div>
   );
 }
 function DrilldownDocNavigation({
@@ -597,13 +595,13 @@ function DrilldownComponentsNavigation({
           data-testid={"ds-comp-nav-search"}
         />
       </CdsRoot>
-      <div className={NAV_SECTION_LIST_CLASS}>
+      <div className={NAV_SECTION_LIST_CLASS + " ds-comp-nav-list"}>
         <Button
           variant={"ghost"}
           size={"sm"}
           icon={"Box"}
           aria-current={componentsMode.active === null ? "location" : undefined}
-          className={"ds-navrow w-full justify-start"}
+          className={"ds-navrow ds-comp-nav-all w-full justify-start"}
           data-testid={"ds-comp-nav-all"}
           onClick={() => {
             onAfterSelect?.();
@@ -614,7 +612,7 @@ function DrilldownComponentsNavigation({
             {uiMessage("design-system.components.allComponents")}
           </span>
           <span
-            className={"pl-xs text-caption tabular-nums text-muted"}
+            className={"ds-comp-nav-count"}
             data-testid={"ds-comp-nav-total"}
           >
             {componentsMode.components.length.toLocaleString("en-US")}
@@ -622,45 +620,47 @@ function DrilldownComponentsNavigation({
         </Button>
         <div
           aria-hidden={"true"}
-          className={"my-1.5 shrink-0 border-t border-border-line"}
+          className={"ds-comp-nav-divider"}
         />
         {groups.length === 0 ? (
           <p
-            className={"px-2 py-2 text-footnote text-muted"}
+            className={"ds-comp-nav-empty"}
             data-testid={"ds-comp-nav-empty"}
           >
             {uiMessage("design-system.components.noMatchingComponents")}
           </p>
         ) : (
           groups.map((entry) => (
-            <jsxSectionNavigation.Fragment key={entry.group}>
-              <div className={"ds-nav-subhead px-2 pb-1 pt-1 text-[11px] font-medium text-muted"}>
+            <div key={entry.group} className={"ds-comp-nav-group"}>
+              <div className={"ds-nav-subhead ds-comp-nav-group-title"}>
                 {entry.group}
               </div>
-              {entry.items.map((item) => (
-                <Button
-                  key={item.name}
-                  variant={"ghost"}
-                  size={"sm"}
-                  aria-current={
-                    componentsMode.active === item.name ? "location" : undefined
-                  }
-                  className={"ds-navrow ds-comp-nav-item w-full justify-start"}
-                  data-testid={"ds-comp-nav-" + item.name}
-                  onClick={() => {
-                    onAfterSelect?.();
-                    componentsMode.onSelectComponent(item.name);
-                  }}
-                >
-                  <span className={"truncate"}>{item.name}</span>
-                  {item.propCount > 0 ? (
-                    <span className={"pl-xs text-caption tabular-nums text-muted"}>
-                      {item.propCount.toLocaleString("en-US")}
-                    </span>
-                  ) : null}
-                </Button>
-              ))}
-            </jsxSectionNavigation.Fragment>
+              <div className={"ds-comp-nav-group-items"}>
+                {entry.items.map((item) => (
+                  <Button
+                    key={item.name}
+                    variant={"ghost"}
+                    size={"sm"}
+                    aria-current={
+                      componentsMode.active === item.name ? "location" : undefined
+                    }
+                    className={"ds-navrow ds-comp-nav-item w-full justify-start"}
+                    data-testid={"ds-comp-nav-" + item.name}
+                    onClick={() => {
+                      onAfterSelect?.();
+                      componentsMode.onSelectComponent(item.name);
+                    }}
+                  >
+                    <span className={"truncate"}>{item.name}</span>
+                    {item.propCount > 0 ? (
+                      <span className={"ds-comp-nav-count"}>
+                        {item.propCount.toLocaleString("en-US")}
+                      </span>
+                    ) : null}
+                  </Button>
+                ))}
+              </div>
+            </div>
           ))
         )}
       </div>

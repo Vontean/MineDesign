@@ -602,24 +602,17 @@ function GroupReadmeBanner({
             <span
               key={"caret"}
               className={"ds-group-readme-caret shrink-0 text-caption text-muted"}
+              aria-hidden={"true"}
             >
-              {[
-                <span key={"text"}>
-                  {open
-                    ? uiMessage("design-system.assets.collapseGuidelines")
-                    : uiMessage("design-system.assets.expandGuidelines")}
-                </span>,
-                <span
-                  key={"arrow"}
-                  className={
-                    open
-                      ? "inline-flex rotate-180 transition-transform"
-                      : "inline-flex transition-transform"
-                  }
-                >
-                  <Icon name={"CaretDown"} size={"xs"} />
-                </span>,
-              ]}
+              <span
+                className={
+                  open
+                    ? "inline-flex rotate-180 transition-transform"
+                    : "inline-flex transition-transform"
+                }
+              >
+                <Icon name={"CaretDown"} size={"xs"} />
+              </span>
             </span>,
           ]}
         </button>,

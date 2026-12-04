@@ -1,5 +1,6 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
+import { renderMermaidSVG } from "beautiful-mermaid";
 import { uiMessage } from "@minedesign/contracts/ui-messages";
 import type { FileTable, StorageCatalog } from "../contracts";
 import type { ThumbnailEvent } from "../contracts/editor-runtime";
@@ -333,7 +334,107 @@ function highlightCodeText(code: string, lang?: string): HighlightToken[] {
   return out;
 }
 
-/** 带语言标签、轻量高亮与一键复制的围栏代码块 */
+const MERMAID_FONT =
+  '-apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", system-ui, sans-serif';
+
+function isDocumentDarkTheme(): boolean {
+  if (typeof document === "undefined") {
+    return false;
+  }
+  const root = document.documentElement;
+  return (
+    root.classList.contains("dark") ||
+    root.getAttribute("data-theme") === "dark" ||
+    root.style.colorScheme === "dark"
+  );
+}
+
+function useDocumentDarkTheme(): boolean {
+  const [dark, setDark] = React.useState(isDocumentDarkTheme);
+  React.useEffect(() => {
+    if (
+      typeof document === "undefined" ||
+      typeof MutationObserver === "undefined"
+    ) {
+      return;
+    }
+    const sync = (): void => setDark(isDocumentDarkTheme());
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class", "data-theme", "style"],
+    });
+    return () => observer.disconnect();
+  }, []);
+  return dark;
+}
+
+function mermaidThemeOptions(dark: boolean) {
+  return dark
+    ? {
+        bg: "#2d2d2d",
+        fg: "#f5f5f5",
+        surface: "#222222",
+        border: "#444444",
+        line: "#7a7a7a",
+        accent: "#3a83f7",
+        muted: "#a3a3a3",
+        font: MERMAID_FONT,
+        padding: 16,
+        nodeSpacing: 20,
+        layerSpacing: 32,
+        transparent: true,
+      }
+    : {
+        bg: "#ffffff",
+        fg: "#0d0d0d",
+        surface: "#f7f7f7",
+        border: "#e2e2e2",
+        line: "#9ca3af",
+        accent: "#3a83f7",
+        muted: "#6b7280",
+        font: MERMAID_FONT,
+        padding: 16,
+        nodeSpacing: 20,
+        layerSpacing: 32,
+        transparent: true,
+      };
+}
+
+function MarkdownMermaidDiagram({
+  code,
+}: {
+  code: string;
+}): React.ReactElement | null {
+  const dark = useDocumentDarkTheme();
+  const svg = React.useMemo(() => {
+    const trimmed = code.trim();
+    if (trimmed === "") {
+      return null;
+    }
+    try {
+      return renderMermaidSVG(trimmed, mermaidThemeOptions(dark));
+    } catch {
+      return null;
+    }
+  }, [code, dark]);
+
+  if (svg === null) {
+    return null;
+  }
+
+  return (
+    <div
+      className={"ds-md-mermaid not-prose"}
+      data-testid={"ds-md-mermaid"}
+      // beautiful-mermaid 输出纯静态计算 SVG，无脚本标签
+      dangerouslySetInnerHTML={{ __html: svg }}
+    />
+  );
+}
+
+/** 带语言标签、轻量高亮与一键复制的围栏代码块；mermaid 围栏优先渲染矢量图 */
 export function MarkdownCodeBlock({
   code,
   lang,
@@ -342,6 +443,7 @@ export function MarkdownCodeBlock({
   lang?: string;
 }): React.ReactElement {
   useUiLocale();
+  const isMermaid = lang?.trim().toLowerCase() === "mermaid";
   const [copied, setCopied] = React.useState(false);
   const timerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -355,9 +457,22 @@ export function MarkdownCodeBlock({
   );
 
   const tokens = React.useMemo(
-    () => highlightCodeText(code, lang),
-    [code, lang],
+    () => (isMermaid ? [] : highlightCodeText(code, lang)),
+    [code, lang, isMermaid],
   );
+
+  if (isMermaid) {
+    const diagram = <MarkdownMermaidDiagram code={code} />;
+    // 语法合法时渲染矢量图，语法错误回退到源码代码块
+    try {
+      if (code.trim() !== "") {
+        renderMermaidSVG(code.trim(), mermaidThemeOptions(isDocumentDarkTheme()));
+        return diagram;
+      }
+    } catch {
+      // fallback to code block below
+    }
+  }
 
   const handleCopy = (event: React.MouseEvent<HTMLButtonElement>): void => {
     event.preventDefault();

@@ -134,6 +134,7 @@ export default {
     await editor.getByTestId('ds-comp-playground-preview-Button').frameLocator('iframe').getByText('Button').waitFor();
 
     await editor.getByTestId('ds-comp-props-table').getByText('variant', { exact: true }).waitFor();
+    await editor.getByTestId('ds-comp-guidelines-toggle').click();
     await editor.getByTestId('ds-comp-guide-Button').waitFor();
     await editor.getByTestId('ds-comp-guide-Button').dblclick();
     const guideInput = editor.getByTestId('ds-comp-guide-Button-input');
@@ -166,8 +167,8 @@ export default {
       throw new Error('Dialog 为浮层受控组件，不应展示 Playground');
     }
 
-    // 6. 上下切换步进与浅/深色主题切换
-    await editor.getByTestId('ds-comp-prev').click();
+    // 6. 侧栏 TOC 切换与浅/深色主题切换，以及一次 Back 退出组件库回主页面
+    await editor.getByTestId('ds-comp-nav-Tabs').click();
     await editor.getByTestId('ds-comp-detail-Tabs').waitFor();
     await editor.getByTestId('ds-theme-dark').click();
     await editor.getByTestId('ds-comp-preview-Tabs').frameLocator('iframe').getByText('待评审').waitFor();

@@ -105,6 +105,7 @@ export type MarkdownPreviewRenderer = (
 export interface FilesBrowserProps extends BrowserPreviewOptions {
   tree: BrowserFolder;
   onClose(): void;
+  showClose?: boolean;
   sourceOf?(file: BrowserFile): FileBrowserSource;
   retryMs?: number;
   fresh?: boolean;
@@ -116,6 +117,7 @@ export interface FilesBrowserProps extends BrowserPreviewOptions {
   renderMarkdown?: MarkdownPreviewRenderer;
   kindLine?(file: BrowserFile, label: string): string;
   tipOf?(file: BrowserFile, place: "row" | "card"): string | undefined;
+  actionOf?(file: BrowserFile): React.ReactNode;
   footerOf?(file: BrowserFile): React.ReactNode;
   rootLabel?: string;
   emptyText?: string;
@@ -164,6 +166,7 @@ export interface BrowserPreviewProps extends BrowserPreviewOptions {
   preview?: BrowserCustomPreview;
   renderMarkdown?: MarkdownPreviewRenderer;
   download?: FileDownloadSpec;
+  headerAction?: React.ReactNode;
   footer?: React.ReactNode;
   onOpen?(): void;
   onClosePreview?(): void;
@@ -177,8 +180,8 @@ export interface BrowserPreviewCardProps extends BrowserPreviewOptions {
   reads: FileBrowserReads;
   preview?: BrowserCustomPreview;
   renderMarkdown?: MarkdownPreviewRenderer;
+  mdMode?: "preview" | "source";
   onOpen?(): void;
-  onClosePreview?(): void;
 }
 export interface BrowserImagePreviewProps {
   file: BrowserFile;
@@ -192,7 +195,7 @@ export interface BrowserTextPreviewProps {
   reads: FileBrowserReads;
   tall?: boolean;
   renderMarkdown?: MarkdownPreviewRenderer;
-  onClosePreview?(): void;
+  mdMode?: "preview" | "source";
 }
 export interface BrowserDownloadButtonProps {
   file: BrowserFile;
@@ -235,9 +238,10 @@ export interface DesignFilesBrowserProps {
   sections: DesignFilesSection[];
   jump(id: string): void;
   openDoc?(path: string): void;
-  openComponent?(name: string): void;
+  openComponent?(name: string, filePath?: string): void;
   onNavigateLink?(href: string, basePath?: string): void;
   mayEdit: boolean;
+  showClose?: boolean;
 }
 export type FileListingState =
   | null
@@ -258,13 +262,14 @@ export interface DesignFilesLayerProps {
   sections: DesignFilesSection[];
   listed: BrowserListingEntry[];
   paths: string[];
+  showClose?: boolean;
   reveal: BrowserReveal | null;
   unsure: ListingUncertainty | null;
   retry(): void;
   onClose(): void;
   goTo(id: string): void;
   openDoc?(path: string): void;
-  openComponent?(name: string): void;
+  openComponent?(name: string, filePath?: string): void;
   onNavigateLink?(href: string, basePath?: string): void;
 }
 export interface UsageNoteEditorProps {

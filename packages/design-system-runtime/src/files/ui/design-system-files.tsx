@@ -151,6 +151,7 @@ function useDesignSystemFilesBrowser({
   openComponent: openComponent,
   onNavigateLink: onNavigateLink,
   mayEdit: mayEdit,
+  showClose: showClose,
 }: DesignFilesBrowserProps) {
   const uiLocale = useUiLocale();
   let {
@@ -455,6 +456,7 @@ function useDesignSystemFilesBrowser({
         sections={sections}
         listed={listedFiles}
         paths={browserPaths}
+        showClose={showClose}
         reveal={reveal}
         unsure={
           listing === null
@@ -478,7 +480,8 @@ function useDesignSystemFilesBrowser({
         }
         openComponent={
           openComponent !== undefined
-            ? (componentName: string) => leave(() => openComponent(componentName))
+            ? (componentName: string, filePath?: string) =>
+                leave(() => openComponent(componentName, filePath))
             : undefined
         }
         onNavigateLink={
@@ -546,6 +549,7 @@ function DesignSystemFilesLayer({
   sections: sections,
   listed: listed,
   paths: paths,
+  showClose: showClose,
   reveal: reveal,
   unsure: unsure,
   retry: retry,
@@ -667,6 +671,7 @@ function DesignSystemFilesLayer({
           <FilesBrowser
             tree={memo}
             onClose={onClose}
+            showClose={showClose}
             rootLabel={uiMessage("design-system.fileBrowser.files")}
             sourceOf={(browserFile: BrowserFile) =>
               heldFileBrowserSource(browserFile.path, fileContent(browserFile))
@@ -705,7 +710,7 @@ function DesignSystemFilesLayer({
                 (conflictPaths.has(browserFile.path) ? " · Not saved" : "")
               );
             }}
-            footerOf={(browserFile: BrowserFile) => {
+            actionOf={(browserFile: BrowserFile) => {
               let matchingDoc = docs?.find(
                   (d) => d.path === browserFile.path,
                 ),
@@ -730,57 +735,61 @@ function DesignSystemFilesLayer({
                         );
                       })()
                     : undefined,
-                fileHome = callback(browserFile),
-                footer =
-                  matchingDoc !== undefined && openDoc !== undefined ? (
-                    <Button
-                      variant={"ghost"}
-                      size={"sm"}
-                      icon={"ArrowRight"}
-                      className={"mt-3"}
-                      data-testid={"ds-files-home"}
-                      onClick={() => openDoc(matchingDoc.path)}
-                    >
-                      {uiMessage("design-system.designSystemFiles.openInDesignSystem")}
-                    </Button>
-                  ) : matchingComponent !== undefined && openComponent !== undefined ? (
-                    <Button
-                      variant={"ghost"}
-                      size={"sm"}
-                      icon={"ArrowRight"}
-                      className={"mt-3"}
-                      data-testid={"ds-files-home"}
-                      onClick={() => openComponent(matchingComponent.name)}
-                    >
-                      {uiMessage("design-system.designSystemFiles.openInDesignSystem")}
-                    </Button>
-                  ) : fileHome === undefined ? null : (
-                    <Button
-                      variant={"ghost"}
-                      size={"sm"}
-                      icon={"ArrowRight"}
-                      className={"mt-3"}
-                      data-testid={"ds-files-home"}
-                      onClick={() => goTo(fileHome.id)}
-                    >
-                      {uiMessage("design-system.designSystemFiles.goTo", {label:fileHome.label})}
-                    </Button>
-                  ),
-                entry = conflictPaths.get(browserFile.path);
-              if (entry !== undefined) {
+                fileHome = callback(browserFile);
+              if (matchingDoc !== undefined && openDoc !== undefined) {
                 return (
-                  <jsxDesignSystemFiles.Fragment>
-                    {[<p
-                        data-testid={"ds-files-note"}
-                        className={FILES_BROWSER_NOTE_CLASS}
-                      >
-                        {uiMessage("design-system.designSystemFiles.notSaved", {file:entry})}
-                      </p>, footer]}
-                  </jsxDesignSystemFiles.Fragment>
+                  <Button
+                    variant={"secondary"}
+                    size={"sm"}
+                    icon={"ArrowRight"}
+                    data-testid={"ds-files-home"}
+                    onClick={() => openDoc(matchingDoc.path)}
+                  >
+                    {uiMessage("design-system.designSystemFiles.openInDesignSystem")}
+                  </Button>
                 );
               }
-              if (footer !== null) {
-                return footer;
+              if (matchingComponent !== undefined && openComponent !== undefined) {
+                return (
+                  <Button
+                    variant={"secondary"}
+                    size={"sm"}
+                    icon={"ArrowRight"}
+                    data-testid={"ds-files-home"}
+                    onClick={() =>
+                      openComponent(matchingComponent.name, browserFile.path)
+                    }
+                  >
+                    {uiMessage("design-system.designSystemFiles.openInDesignSystem")}
+                  </Button>
+                );
+              }
+              if (fileHome !== undefined) {
+                return (
+                  <Button
+                    variant={"secondary"}
+                    size={"sm"}
+                    icon={"ArrowRight"}
+                    data-testid={"ds-files-home"}
+                    onClick={() => goTo(fileHome.id)}
+                  >
+                    {uiMessage("design-system.designSystemFiles.goTo", {label:fileHome.label})}
+                  </Button>
+                );
+              }
+              return null;
+            }}
+            footerOf={(browserFile: BrowserFile) => {
+              let entry = conflictPaths.get(browserFile.path);
+              if (entry !== undefined) {
+                return (
+                  <p
+                    data-testid={"ds-files-note"}
+                    className={FILES_BROWSER_NOTE_CLASS}
+                  >
+                    {uiMessage("design-system.designSystemFiles.notSaved", {file:entry})}
+                  </p>
+                );
               }
               if (
                 designSystemFileHome(browserFile.path, page).at === "written" &&
@@ -791,9 +800,7 @@ function DesignSystemFilesLayer({
                     data-testid={"ds-files-note"}
                     className={FILES_BROWSER_NOTE_CLASS}
                   >
-                    {
-                      uiMessage("design-system.designSystemFiles.olderCopy")
-                    }
+                    {uiMessage("design-system.designSystemFiles.olderCopy")}
                   </p>
                 );
               }
@@ -877,7 +884,7 @@ export function installFilesUiDesignSystemFiles(): () => void {
       }
     };
     FILES_BROWSER_NOTE_CLASS =
-      "mt-3 max-w-[36ch] text-center text-[11px] leading-[1.4] text-secondary";
+      "m-0 text-left text-[11px] leading-[1.45] text-secondary";
     FILES_LISTING_UNCERTAIN_MESSAGES = {
       get listing() { return uiMessage("design-system.designSystemFiles.listing"); },
       get failed() { return uiMessage("design-system.designSystemFiles.listingFailed"); },

@@ -92,6 +92,7 @@ function isMarkdownPreviewFile(entry?: BrowserEntry): entry is BrowserFile {
 function FilesBrowser({
   tree: tree,
   onClose: onClose,
+  showClose = true,
   sourceOf = fileBrowserDefaultSource,
   retryMs = 0,
   fresh = false,
@@ -104,6 +105,7 @@ function FilesBrowser({
   htmlAsText: htmlAsText,
   kindLine: kindLine,
   tipOf: tipOf,
+  actionOf: actionOf,
   footerOf: footerOf,
   rootLabel = "project",
   emptyText = uiMessage("design-system.fileBrowser.noFilesInThisProject"),
@@ -520,6 +522,11 @@ function FilesBrowser({
               ? downloadOf?.(selectedEntry)
               : undefined
           }
+          headerAction={
+            selectedEntry?.kind === "file"
+              ? actionOf?.(selectedEntry)
+              : undefined
+          }
           footer={
             selectedEntry?.kind === "file"
               ? footerOf?.(selectedEntry)
@@ -567,22 +574,24 @@ function FilesBrowser({
                 folder={validFolderPath}
                 onEnter={enterFolder}
               />
-            ), <span className={"flex-1"} />, <Tooltip
-              content={"Close (Esc)"}
-              side={"bottom"}
-              hoverable={false}
-            >
-              <Button
-                variant={"ghost"}
-                size={"sm"}
-                iconOnly={true}
-                icon={"X"}
-                aria-label={uiMessage("design-system.fileBrowser.closeTheFileBrowser")}
-                data-testid={"files-browser-close"}
-                onClick={onClose}
-              />
-            </Tooltip>]}
-        </div>, <div className={"flex min-h-0 flex-1"}>
+            ), <span className={"flex-1"} />, showClose ? (
+              <Tooltip
+                content={"Close (Esc)"}
+                side={"bottom"}
+                hoverable={false}
+              >
+                <Button
+                  variant={"ghost"}
+                  size={"sm"}
+                  iconOnly={true}
+                  icon={"X"}
+                  aria-label={uiMessage("design-system.fileBrowser.closeTheFileBrowser")}
+                  data-testid={"files-browser-close"}
+                  onClick={onClose}
+                />
+              </Tooltip>
+            ) : null]}
+        </div>, <div className={"ds-files-split flex min-h-0 flex-1 overflow-hidden"}>
           {[rows.length === 0
               ? (() => {
                   const _Element = "div";
@@ -612,7 +621,7 @@ function FilesBrowser({
                     "data-preview-open": desktopPreviewOpen ? "true" : "false",
                     className: joinClassNames(
                       "ds-files-list-col relative overflow-auto outline-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-stronger focus-visible:ring-inset forced-colors:focus-visible:-outline-offset-2",
-                      desktopPreviewOpen ? "border-r" : "flex-1",
+                      desktopPreviewOpen && "border-r",
                       mobilePreviewVisible && "hidden",
                     ),
                     onKeyDown: handleTreeKey,
@@ -1116,6 +1125,7 @@ function FileBrowserPreview({
   preview: preview,
   renderMarkdown: renderMarkdown,
   download: download,
+  headerAction: headerAction,
   footer: footer,
   onOpen: onOpen,
   onClosePreview: onClosePreview,
@@ -1124,13 +1134,18 @@ function FileBrowserPreview({
   let value = useMediaQuery(FILE_BROWSER_NO_HOVER_QUERY),
     isMarkdownPreview =
       isMarkdownPreviewFile(entry) && renderMarkdown !== undefined,
-    previewClassName = joinClassNames(
-      "ds-files-preview-col relative flex min-w-0 flex-1 flex-col items-center overflow-auto bg-page",
-      isMarkdownPreview ? "p-4" : "p-5",
+    [mdMode, setMdMode] = reactFilesBrowser.useState<"preview" | "source">(
+      "preview",
     );
+  reactFilesBrowser.useEffect(() => {
+    setMdMode("preview");
+  }, [entry?.path]);
   if (!entry) {
     return (
-      <div data-testid={"files-browser-preview"} className={previewClassName}>
+      <div
+        data-testid={"files-browser-preview"}
+        className={"ds-files-preview-col relative flex min-w-0 flex-1 flex-col overflow-hidden bg-page"}
+      >
         <div
           className={
             "flex flex-1 items-center justify-center text-xs text-secondary"
@@ -1148,6 +1163,7 @@ function FileBrowserPreview({
     ),
     canOpen = onOpen !== undefined && whyNot === undefined,
     metadataText = fileBrowserMetadataText(entry),
+    metaLine = [kind, metadataText].filter(Boolean).join(" · "),
     previewSource =
       value &&
       entry.kind === "file" &&
@@ -1161,11 +1177,92 @@ function FileBrowserPreview({
           fileBrowserNoPreviewReason(entry, {
             htmlAsText: htmlAsText,
           }))
-        : undefined;
+        : undefined,
+    hasNotice =
+      footer != null ||
+      (value && whyNot !== undefined) ||
+      (value && whyNot === undefined && previewSource !== undefined);
   return (
-    <div data-testid={"files-browser-preview"} className={previewClassName}>
-      {[!isMarkdownPreview && onClosePreview !== undefined ? (
-          <div className={"mb-2 flex w-full shrink-0 items-center justify-end"}>
+    <div
+      data-testid={"files-browser-preview"}
+      className={"ds-files-preview-col relative flex min-w-0 flex-1 flex-col overflow-hidden bg-page"}
+    >
+      <div className={"ds-files-preview-header"}>
+        <div className={"ds-files-preview-meta"}>
+          <div className={"ds-files-preview-title"} title={displayName}>
+            {displayName}
+          </div>
+          {metaLine !== "" ? (
+            <div className={"ds-files-preview-subtitle"} title={metaLine}>
+              {metaLine}
+            </div>
+          ) : null}
+        </div>
+        <div className={"ds-files-preview-actions"}>
+          {isMarkdownPreview ? (
+            <div
+              className={"ds-files-md-toggle"}
+              role={"radiogroup"}
+              aria-label={uiMessage("design-system.fileBrowser.viewMode")}
+            >
+              <button
+                type={"button"}
+                role={"radio"}
+                aria-checked={mdMode === "preview"}
+                data-checked={mdMode === "preview" ? "" : undefined}
+                data-testid={"files-md-mode-preview"}
+                className={"ds-files-md-toggle-btn"}
+                onClick={() => setMdMode("preview")}
+              >
+                {uiMessage("design-system.fileBrowser.preview")}
+              </button>
+              <button
+                type={"button"}
+                role={"radio"}
+                aria-checked={mdMode === "source"}
+                data-checked={mdMode === "source" ? "" : undefined}
+                data-testid={"files-md-mode-source"}
+                className={"ds-files-md-toggle-btn"}
+                onClick={() => setMdMode("source")}
+              >
+                {uiMessage("design-system.fileBrowser.source")}
+              </button>
+            </div>
+          ) : null}
+          {headerAction}
+          {onOpen !== undefined || whyNot !== undefined ? (
+            <Button
+              variant={"secondary"}
+              size={"sm"}
+              icon={
+                entry.kind === "folder" ? "FolderOpen" : "ArrowOutSquare"
+              }
+              data-testid={"files-browser-open"}
+              disabled={!canOpen}
+              disabledReason={whyNot}
+              onClick={onOpen}
+            >
+              {entry.kind === "folder" ? (uiMessage("design-system.fileBrowser.openFolder")) : (uiMessage("design-system.fileBrowser.open"))}
+            </Button>
+          ) : null}
+          {entry.kind === "file" &&
+          download !== undefined &&
+          source !== undefined
+            ? (() => {
+                const DownloadButton = FileBrowserDownloadButton;
+                const downloadProps = {
+                  file: entry,
+                  from: download,
+                  source: source,
+                  reads: reads,
+                  withheld: withheld,
+                  noHover: value,
+                };
+                const downloadKey = "dl:" + entry.path;
+                return <DownloadButton key={downloadKey} {...downloadProps} />;
+              })()
+            : null}
+          {onClosePreview !== undefined ? (
             <Button
               variant={"ghost"}
               size={"sm"}
@@ -1175,8 +1272,11 @@ function FileBrowserPreview({
               data-testid={"files-preview-close"}
               onClick={onClosePreview}
             />
-          </div>
-        ) : null, (() => {
+          ) : null}
+        </div>
+      </div>
+      <div className={"ds-files-preview-body"}>
+        {(() => {
           const PreviewCard = FileBrowserPreviewCard;
           const previewProps = {
             entry: entry,
@@ -1188,80 +1288,34 @@ function FileBrowserPreview({
             htmlAsText: htmlAsText,
             preview: preview,
             renderMarkdown: renderMarkdown,
+            mdMode: mdMode,
             onOpen: canOpen ? onOpen : undefined,
-            onClosePreview: onClosePreview,
           };
           const previewKey = entry.kind + ":" + entry.path;
           return <PreviewCard key={previewKey} {...previewProps} />;
-        })(), <div
-          className={"mt-3 mb-1 flex shrink-0 flex-wrap items-center justify-center gap-2"}
-        >
-          {[onOpen !== undefined || whyNot !== undefined ? (
-              <Button
-                variant={"secondary"}
-                size={"sm"}
-                icon={
-                  entry.kind === "folder" ? "FolderOpen" : "ArrowOutSquare"
-                }
-                data-testid={"files-browser-open"}
-                disabled={!canOpen}
-                disabledReason={whyNot}
-                onClick={onOpen}
-              >
-                {entry.kind === "folder" ? (uiMessage("design-system.fileBrowser.openFolder")) : (uiMessage("design-system.fileBrowser.open"))}
-              </Button>
-            ) : null, entry.kind === "file" &&
-            download !== undefined &&
-            source !== undefined
-              ? (() => {
-                  const DownloadButton = FileBrowserDownloadButton;
-                  const downloadProps = {
-                    file: entry,
-                    from: download,
-                    source: source,
-                    reads: reads,
-                    withheld: withheld,
-                    noHover: value,
-                  };
-                  const downloadKey = "dl:" + entry.path;
-                  return <DownloadButton key={downloadKey} {...downloadProps} />;
-                })()
-              : null, value && whyNot !== undefined ? (
-              <div
-                data-testid={"files-browser-open-note"}
-                className={
-                  "basis-full text-center text-[11px] leading-[1.4] text-secondary"
-                }
-              >
-                {whyNot}
-              </div>
-            ) : null, value && whyNot === undefined && previewSource !== undefined ? (
-              <div
-                data-testid={"files-browser-preview-note"}
-                className={
-                  "basis-full text-center text-[11px] leading-[1.4] text-secondary"
-                }
-              >
-                {previewSource}
-              </div>
-            ) : null]}
-        </div>, <div
-          className={
-            "mb-1 text-center text-sm font-semibold break-words text-primary"
-          }
-        >
-          {displayName}
-        </div>, <div
-          className={
-            "mb-3.5 text-center text-[11px] leading-[1.4] text-secondary"
-          }
-        >
-          {kind}
-        </div>, metadataText === "" ? null : (
-          <div className={"text-center text-[11px] text-secondary"}>
-            {metadataText}
-          </div>
-        ), footer]}
+        })()}
+      </div>
+      {hasNotice ? (
+        <div className={"ds-files-preview-notice"}>
+          {footer}
+          {value && whyNot !== undefined ? (
+            <div
+              data-testid={"files-browser-open-note"}
+              className={"text-[11px] leading-[1.45] text-secondary"}
+            >
+              {whyNot}
+            </div>
+          ) : null}
+          {value && whyNot === undefined && previewSource !== undefined ? (
+            <div
+              data-testid={"files-browser-preview-note"}
+              className={"text-[11px] leading-[1.45] text-secondary"}
+            >
+              {previewSource}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -1596,8 +1650,8 @@ function FileBrowserPreviewCard({
   htmlAsText: htmlAsText,
   preview: preview,
   renderMarkdown: renderMarkdown,
+  mdMode: mdMode,
   onOpen: onOpen,
-  onClosePreview: onClosePreview,
 }: BrowserPreviewCardProps) {
   useUiLocale();
   let [value, previewWidth] = useFilePreviewWidth(),
@@ -1611,10 +1665,9 @@ function FileBrowserPreviewCard({
         ref={value}
         data-testid={"files-browser-card"}
         className={joinClassNames(
-          FILE_BROWSER_PREVIEW_CARD_CLASS,
+          "ds-files-preview-media",
           onOpen && "cursor-pointer",
         )}
-        style={fileBrowserPreviewCardStyle(false)}
         onClick={onOpen}
         title={onOpen ? (uiMessage("design-system.fileBrowser.clickToOpen")) : (undefined)}
       >
@@ -1646,7 +1699,7 @@ function FileBrowserPreviewCard({
         reads={reads}
         tall={tall}
         renderMarkdown={renderMarkdown}
-        onClosePreview={onClosePreview}
+        mdMode={mdMode}
       />
     );
   }
@@ -1654,10 +1707,9 @@ function FileBrowserPreviewCard({
     <div
       data-testid={"files-browser-card"}
       className={joinClassNames(
-        FILE_BROWSER_PREVIEW_CARD_CLASS,
+        "ds-files-preview-fallback",
         onOpen && "cursor-pointer",
       )}
-      style={fileBrowserPreviewCardStyle(false)}
       onClick={onOpen}
       title={
         onOpen ? (uiMessage("design-system.fileBrowser.clickToOpen")) : (tip ?? (entry.kind === "file" ? (fileBrowserNoPreviewReason(entry, {
@@ -1748,8 +1800,7 @@ function FileBrowserImagePreview({
   return (
     <div
       data-testid={"files-browser-card"}
-      className={FILE_BROWSER_PREVIEW_CARD_CLASS}
-      style={fileBrowserPreviewCardStyle(tall)}
+      className={"ds-files-preview-media"}
     >
       {imageState === "failed" || memo === null ? (<div className={"text-xs text-secondary"}>
           {uiMessage("design-system.fileBrowser.couldnTLoadThisFile")}
@@ -1777,19 +1828,13 @@ function FileBrowserTextPreview({
   reads: reads,
   tall: tall,
   renderMarkdown: renderMarkdown,
-  onClosePreview: onClosePreview,
+  mdMode = "preview",
 }: BrowserTextPreviewProps) {
   useUiLocale();
   let { retryMs: value, fresh: retryMs } = reads,
     sourceUrl = "url" in source ? source.url : null,
     sourceText = "text" in source ? source.text : null,
-    sourceDataUri = "dataUri" in source ? source.dataUri : null,
-    [mdMode, setMdMode] = reactFilesBrowser.useState<"preview" | "source">(
-      "preview",
-    );
-  reactFilesBrowser.useEffect(() => {
-    setMdMode("preview");
-  }, [file?.path]);
+    sourceDataUri = "dataUri" in source ? source.dataUri : null;
   let memo = reactFilesBrowser.useMemo(() => {
       if (sourceText !== null) {
         return sourceText;
@@ -1846,68 +1891,12 @@ function FileBrowserTextPreview({
   return (
     <div
       data-testid={"files-browser-card"}
-      className={joinClassNames(
-        "relative w-full overflow-hidden rounded-lg border bg-surface-2 shadow-[0_4px_16px_rgba(0,0,0,0.1),0_1px_4px_rgba(0,0,0,0.06)]",
-        showMarkdownCard ? "flex min-h-[260px] flex-1 flex-col" : "shrink-0",
-      )}
-      style={
-        showMarkdownCard
-          ? undefined
-          : fileBrowserPreviewCardStyle(tall)
-      }
+      className={"ds-files-preview-text-wrap"}
     >
-      {showMarkdownCard ? (
-        <div className={"ds-files-md-bar"}>
-          <span className={"truncate font-mono text-caption text-muted"}>
-            {file?.path}
-          </span>
-          <div className={"flex shrink-0 items-center gap-1.5"}>
-            <div
-              className={"ds-files-md-toggle"}
-              role={"radiogroup"}
-              aria-label={uiMessage("design-system.fileBrowser.viewMode")}
-            >
-              <button
-                type={"button"}
-                role={"radio"}
-                aria-checked={mdMode === "preview"}
-                data-checked={mdMode === "preview" ? "" : undefined}
-                data-testid={"files-md-mode-preview"}
-                className={"ds-files-md-toggle-btn"}
-                onClick={() => setMdMode("preview")}
-              >
-                {uiMessage("design-system.fileBrowser.preview")}
-              </button>
-              <button
-                type={"button"}
-                role={"radio"}
-                aria-checked={mdMode === "source"}
-                data-checked={mdMode === "source" ? "" : undefined}
-                data-testid={"files-md-mode-source"}
-                className={"ds-files-md-toggle-btn"}
-                onClick={() => setMdMode("source")}
-              >
-                {uiMessage("design-system.fileBrowser.source")}
-              </button>
-            </div>
-            {onClosePreview !== undefined ? (
-              <Button
-                variant={"ghost"}
-                size={"xs"}
-                iconOnly={true}
-                icon={"X"}
-                aria-label={uiMessage("design-system.fileBrowser.closePreview")}
-                data-testid={"files-preview-close"}
-                onClick={onClosePreview}
-              />
-            ) : null}
-          </div>
-        </div>
-      ) : null}
       {displayText === "failed" || displayText === null ? (
         <div
           className={
-            "flex flex-1 items-center justify-center text-xs text-secondary"
+            "flex flex-1 items-center justify-center p-6 text-xs text-secondary"
           }
         >
           {displayText === null
@@ -1916,7 +1905,7 @@ function FileBrowserTextPreview({
         </div>
       ) : showMarkdownCard && mdMode === "preview" && file !== undefined ? (
         <div
-          className={"ds-files-md-body prose min-h-0 flex-1 overflow-auto p-4"}
+          className={"ds-files-md-body prose"}
           data-testid={"files-browser-markdown"}
         >
           {renderMarkdown!(textOverflowNotice, file)}
@@ -1925,9 +1914,8 @@ function FileBrowserTextPreview({
         <pre
           data-testid={"files-browser-text"}
           className={joinClassNames(
-            "m-0 w-full flex-1 overflow-auto p-3 font-mono leading-[1.45] whitespace-pre text-secondary",
-            showMarkdownCard ? "min-h-0" : "h-full",
-            tall ? "text-[11px]" : "text-[10px]",
+            "ds-files-preview-code",
+            tall && "ds-files-preview-code-tall",
           )}
         >
           {textOverflowNotice}

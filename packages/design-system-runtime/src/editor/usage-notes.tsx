@@ -139,7 +139,7 @@ function UsageNoteEditor({
               <Icon
                 name={"Note"}
                 size={"sm"}
-                className={hasNote ? "text-warning" : "text-muted"}
+                className={hasNote ? "ds-nmark-icon-active" : "text-muted"}
               />
             }
             aria-label={((ariaLabel) + (": ")) + (label)}
