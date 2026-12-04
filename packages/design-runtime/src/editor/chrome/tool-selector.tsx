@@ -13,8 +13,11 @@ import { SessionStripPopover } from "../session-strip/popover";
 import { SessionTouchAndHistoryJsxValue as TextToolGlyph, frameToolGlyph as FrameToolGlyph } from "../session/touch-and-history";
 import { usePhoneCanvas } from "../toolbar/layout";
 import { setNoteVariant, useNoteVariant, type NoteVariant } from "../note-variant";
-import { ToolbarPrimitivesComponent } from "../toolbar/primitives";
-import { designToolForShortcut, designToolIcons, designToolLabels, insertDesignTools, insertMenuIcon, isHostOnlyDesignTool, shapeDesignTools, shapesMenuIcon, ShapeToolGlyph } from "../tools";
+import { ToolbarCaret, ToolbarPrimitivesComponent } from "../toolbar/primitives";
+import { designToolForShortcut, designToolIcons, designToolLabels, insertDesignTools, insertMenuIcon, isHostOnlyDesignTool, shapeDesignTools, ShapeToolGlyph } from "../tools";
+
+type MarkupToolId = "text" | "note" | "draw";
+type ShapeToolId = "rect" | "oval" | "arrow" | "line";
 
 var CanvasToolSelector: Dynamic;
 export {
@@ -45,9 +48,52 @@ export function installEditorChromeToolSelector(): () => void {
         [isMenuOpen, setIsMenuOpen]: Dynamic = (0, React.useState)(
           false,
         ),
-        pickTool: Dynamic = (pickedTool?: Dynamic): Dynamic => {
+        [isMarkupMenuOpen, setIsMarkupMenuOpen]: Dynamic = (0, React.useState)(
+          false,
+        ),
+        [activeMarkupTool, setActiveMarkupTool]: [MarkupToolId, Dynamic] = (
+          0,
+          React.useState
+        )("text"),
+        [activeShapeTool, setActiveShapeTool]: [ShapeToolId, Dynamic] = (
+          0,
+          React.useState
+        )("arrow");
+
+      // 快捷键或其他入口切换工具时，同步更新对应 Split 组的主图标
+      (0, React.useEffect)(() => {
+        if (tool === "text" || tool === "draw") {
+          setActiveMarkupTool(tool);
+        } else if (tool === "note" && noteVariant !== "spec") {
+          setActiveMarkupTool("note");
+        } else if (
+          tool === "rect" ||
+          tool === "oval" ||
+          tool === "arrow" ||
+          tool === "line"
+        ) {
+          setActiveShapeTool(tool);
+        }
+      }, [tool, noteVariant]);
+
+      let pickTool: Dynamic = (pickedTool?: Dynamic): Dynamic => {
           setIsMenuOpen(false);
+          setIsMarkupMenuOpen(false);
           onPick(pickedTool);
+        },
+        pickMarkupTool = (picked: MarkupToolId): void => {
+          setActiveMarkupTool(picked);
+          setIsMarkupMenuOpen(false);
+          if (picked === "note") {
+            pickNoteVariant("note");
+          } else {
+            onPick(picked);
+          }
+        },
+        pickShapeTool = (picked: ShapeToolId): void => {
+          setActiveShapeTool(picked);
+          setIsMenuOpen(false);
+          onPick(picked);
         },
         frameDisabledReason: Dynamic = undefined,
         handDisabledReason: Dynamic = undefined,
@@ -58,7 +104,13 @@ export function installEditorChromeToolSelector(): () => void {
               ? frameDisabledReason
               : undefined,
         handleMenuKeyDown: Dynamic = (event?: Dynamic): Dynamic => {
-          if (!isMenuOpen || event.metaKey || event.ctrlKey || event.altKey) return;
+          if (
+            (!isMenuOpen && !isMarkupMenuOpen) ||
+            event.metaKey ||
+            event.ctrlKey ||
+            event.altKey
+          )
+            return;
           let shortcutTool: Dynamic = designToolForShortcut(
             event.key,
             event.shiftKey,
@@ -98,23 +150,200 @@ export function installEditorChromeToolSelector(): () => void {
               "data-testid": "dc-tool-" + request.tool,
               icon: request.icon,
               shortcut: request.shortcut,
-              checked: tool === request.tool,
-              checkedRole: "radio",
               disabled: disabledReason !== undefined,
               disabledReason: disabledReason ?? null,
-              onClick: (): Dynamic => pickTool(request.tool),
+              onClick: (): Dynamic =>
+                request.onSelect ? request.onSelect() : pickTool(request.tool),
               children: request.label,
             } as const;
             const _key = request.tool;
             return <_Component key={_key} {..._props} />;
           })();
-        };
+        },
+        markupOptions: Record<
+          MarkupToolId,
+          { label: string; shortcut: string; iconProps: Dynamic }
+        > = {
+          text: {
+            label: t.toolText,
+            shortcut: "t",
+            iconProps: { glyph: TextToolGlyph },
+          },
+          note: {
+            label: t.toolNote,
+            shortcut: "n",
+            iconProps: { icon: "Note" },
+          },
+          draw: {
+            label: t.toolDraw,
+            shortcut: "p",
+            iconProps: { icon: "Edit" },
+          },
+        },
+        shapeOptions: Record<
+          ShapeToolId,
+          { label: string; shortcut: string; iconProps: Dynamic }
+        > = {
+          rect: {
+            label: t.shapeRect,
+            shortcut: "r",
+            iconProps: {
+              glyph: ShapeToolGlyph(ChromeToolIconsRectOvalConfig.rect),
+            },
+          },
+          oval: {
+            label: t.shapeOval,
+            shortcut: "o",
+            iconProps: {
+              glyph: ShapeToolGlyph(ChromeToolIconsRectOvalConfig.oval),
+            },
+          },
+          arrow: {
+            label: t.shapeArrow,
+            shortcut: "shift+l",
+            iconProps: { icon: "ArrowLine" },
+          },
+          line: {
+            label: t.shapeLine,
+            shortcut: "l",
+            iconProps: { icon: "LineSegment" },
+          },
+        },
+        currentMarkup = markupOptions[activeMarkupTool],
+        currentShape = shapeOptions[activeShapeTool],
+        isMarkupActive =
+          tool === "text" ||
+          tool === "draw" ||
+          (tool === "note" && noteVariant !== "spec"),
+        isShapeActive =
+          tool === "rect" ||
+          tool === "oval" ||
+          tool === "arrow" ||
+          tool === "line";
+
       return (
         <TooltipGroup>
           {renderToolButton("select", t.toolSelect, "esc", {
             icon: "Cursor",
           })}
-          {isPhoneCanvas ? (null) : (<jsxInspectorEditor.Fragment>
+          {isPhoneCanvas ? (
+            <span className={"contents"} onKeyDownCapture={handleMenuKeyDown}>
+              <SessionStripPopover
+                {...(designToolIcons[tool] ?? insertMenuIcon)}
+                iconOnly={true}
+                caret={true}
+                label={
+                  designToolLabels[tool]
+                    ? t.toolTools + ": " + designToolLabels[tool]
+                    : t.toolTools
+                }
+                tip={t.toolsTip}
+                pressed={menuTools.includes(tool)}
+                data-testid={"dc-tool-add"}
+                open={isMenuOpen}
+                onOpenChange={setIsMenuOpen}
+              >
+                <MenuMenuAssignValue.Group
+                  aria-label={t.toolTools}
+                  data-dc-tool-menu={""}
+                >
+                  {renderMenuItem({
+                    tool: "hand",
+                    get label() {
+                      return t.toolHand;
+                    },
+                    shortcut: "h",
+                    icon: "Hand",
+                  })}
+                  <MenuMenuAssignValue.Separator />
+                  {renderMenuItem({
+                    tool: "frame",
+                    get label() {
+                      return t.toolFrame;
+                    },
+                    shortcut: "f",
+                    icon: "ArtboardFrame",
+                  })}
+                  {renderMenuItem({
+                    tool: "design-note",
+                    get label() {
+                      return uiMessage("inspector.tools.designNote");
+                    },
+                    icon: "DesignNote",
+                    checked: tool === "note" && noteVariant === "spec",
+                    onSelect: () => {
+                      setIsMenuOpen(false);
+                      pickNoteVariant("spec");
+                    },
+                  })}
+                  <MenuMenuAssignValue.Separator />
+                  {renderMenuItem({
+                    tool: "text",
+                    get label() {
+                      return t.toolText;
+                    },
+                    shortcut: "t",
+                    icon: TextToolGlyph,
+                  })}
+                  {renderMenuItem({
+                    tool: "note",
+                    get label() {
+                      return t.toolNote;
+                    },
+                    shortcut: "n",
+                    icon: "Note",
+                    checked: tool === "note" && noteVariant !== "spec",
+                    onSelect: () => {
+                      setIsMenuOpen(false);
+                      pickNoteVariant("note");
+                    },
+                  })}
+                  {renderMenuItem({
+                    tool: "draw",
+                    get label() {
+                      return t.toolDraw;
+                    },
+                    shortcut: "p",
+                    icon: "Edit",
+                  })}
+                  <MenuMenuAssignValue.Separator />
+                  {renderMenuItem({
+                    tool: "rect",
+                    get label() {
+                      return t.shapeRect;
+                    },
+                    shortcut: "r",
+                    icon: ShapeToolGlyph(ChromeToolIconsRectOvalConfig.rect),
+                  })}
+                  {renderMenuItem({
+                    tool: "oval",
+                    get label() {
+                      return t.shapeOval;
+                    },
+                    shortcut: "o",
+                    icon: ShapeToolGlyph(ChromeToolIconsRectOvalConfig.oval),
+                  })}
+                  {renderMenuItem({
+                    tool: "arrow",
+                    get label() {
+                      return t.shapeArrow;
+                    },
+                    shortcut: "shift+l",
+                    icon: "ArrowLine",
+                  })}
+                  {renderMenuItem({
+                    tool: "line",
+                    get label() {
+                      return t.shapeLine;
+                    },
+                    shortcut: "l",
+                    icon: "LineSegment",
+                  })}
+                </MenuMenuAssignValue.Group>
+              </SessionStripPopover>
+            </span>
+          ) : (
+            <jsxInspectorEditor.Fragment>
               {renderToolButton(
                 "hand",
                 t.toolHand,
@@ -129,25 +358,10 @@ export function installEditorChromeToolSelector(): () => void {
                 t.toolFrame,
                 "f",
                 {
-                  glyph: FrameToolGlyph,
+                  icon: "ArtboardFrame",
                 },
                 frameDisabledReason,
               )}
-              {renderToolButton("text", t.toolText, "t", {
-                glyph: TextToolGlyph,
-              })}
-              <ToolbarPrimitivesComponent
-                icon={"Note"}
-                iconOnly={true}
-                label={t.toolNote}
-                shortcut={"n"}
-                tipSide={"top"}
-                pressed={tool === "note" && noteVariant !== "spec"}
-                disabled={frameDisabledReason !== undefined}
-                disabledTip={frameDisabledReason}
-                data-testid={"dc-tool-note"}
-                onClick={(): Dynamic => pickNoteVariant("note")}
-              />
               <ToolbarPrimitivesComponent
                 icon={"DesignNote"}
                 iconOnly={true}
@@ -159,96 +373,177 @@ export function installEditorChromeToolSelector(): () => void {
                 data-testid={"dc-tool-design-note"}
                 onClick={(): Dynamic => pickNoteVariant("spec")}
               />
-              {renderToolButton("draw", t.toolDraw, "p", {
-                icon: "Edit",
-              })}
-            </jsxInspectorEditor.Fragment>)}
-          <span className={"contents"} onKeyDownCapture={handleMenuKeyDown}>
-            <SessionStripPopover
-              {...(isPhoneCanvas
-                ? (designToolIcons[tool] ?? insertMenuIcon)
-                : shapesMenuIcon)}
-              iconOnly={true}
-              caret={true}
-              label={
-                isPhoneCanvas ? (designToolLabels[tool] ? (((t.toolTools) + (": ")) + (designToolLabels[tool])) : (t.toolTools)) : (t.toolShapes)
-              }
-              tip={isPhoneCanvas ? t.toolsTip : t.shapesTip}
-              pressed={menuTools.includes(tool)}
-              data-testid={isPhoneCanvas ? "dc-tool-add" : "dc-tool-shapes"}
-              open={isMenuOpen}
-              onOpenChange={setIsMenuOpen}
-            >
-              <MenuMenuAssignValue.Group
-                aria-label={isPhoneCanvas ? (t.toolTools) : (t.shapesTip)}
-                data-dc-tool-menu={""}
+
+              {/* 标注 Split 组：文本 / 便签 / 画笔，默认展示文本 */}
+              <span
+                className={"mdn-tool-split"}
+                onKeyDownCapture={handleMenuKeyDown}
               >
-                {isPhoneCanvas ? (<jsxInspectorEditor.Fragment>
-                    {renderMenuItem({
-                      tool: "hand",
-                      get label() { return t.toolHand; },
-                      shortcut: "h",
-                      icon: "Hand",
-                    })}
-                    <MenuMenuAssignValue.Separator />
-                    {renderMenuItem({
-                      tool: "frame",
-                      get label() { return t.toolFrame; },
-                      shortcut: "f",
-                      icon: FrameToolGlyph,
-                    })}
-                    {renderMenuItem({
-                      tool: "text",
-                      get label() { return t.toolText; },
-                      shortcut: "t",
-                      icon: TextToolGlyph,
-                    })}
-                    {renderMenuItem({
-                      tool: "note",
-                      get label() { return t.toolNote; },
-                      shortcut: "n",
-                      icon: "Note",
-                    })}
-                    {renderMenuItem({
-                      tool: "draw",
-                      get label() { return t.toolDraw; },
-                      shortcut: "p",
-                      icon: "Edit",
-                    })}
-                    <MenuMenuAssignValue.Separator />
-                  </jsxInspectorEditor.Fragment>) : (null)}
-                {renderMenuItem({
-                  tool: "rect",
-                  get label() { return t.shapeRect; },
-                  shortcut: "r",
-                  icon: ShapeToolGlyph(
-                    ChromeToolIconsRectOvalConfig.rect,
-                  ),
-                })}
-                {renderMenuItem({
-                  tool: "oval",
-                  get label() { return t.shapeOval; },
-                  shortcut: "o",
-                  icon: ShapeToolGlyph(
-                    ChromeToolIconsRectOvalConfig.oval,
-                  ),
-                })}
-                <MenuMenuAssignValue.Separator />
-                {renderMenuItem({
-                  tool: "arrow",
-                  get label() { return t.shapeArrow; },
-                  shortcut: "shift+l",
-                  icon: "ArrowLine",
-                })}
-                {renderMenuItem({
-                  tool: "line",
-                  get label() { return t.shapeLine; },
-                  shortcut: "l",
-                  icon: "LineSegment",
-                })}
-              </MenuMenuAssignValue.Group>
-            </SessionStripPopover>
-          </span>
+                <ToolbarPrimitivesComponent
+                  {...currentMarkup.iconProps}
+                  iconOnly={true}
+                  label={currentMarkup.label}
+                  shortcut={currentMarkup.shortcut}
+                  tipSide={"top"}
+                  pressed={isMarkupActive}
+                  disabled={getDisabledReason(activeMarkupTool) !== undefined}
+                  disabledTip={getDisabledReason(activeMarkupTool)}
+                  data-testid={"dc-tool-" + activeMarkupTool}
+                  onClick={(): void => pickMarkupTool(activeMarkupTool)}
+                />
+                <MenuMenuAssignValue.Root
+                  open={isMarkupMenuOpen}
+                  onOpenChange={setIsMarkupMenuOpen}
+                >
+                  <MenuMenuAssignValue.Trigger
+                    render={
+                      <button
+                        type={"button"}
+                        className={"mdn-tool-split-caret"}
+                        aria-label={t.toolText}
+                        data-testid={"dc-tool-markup-menu"}
+                        data-open={isMarkupMenuOpen ? "" : undefined}
+                      >
+                        <ToolbarCaret />
+                      </button>
+                    }
+                  />
+                  <MenuMenuAssignValue.Popup
+                    side={"top"}
+                    align={"center"}
+                    sideOffset={8}
+                    finalFocus={false}
+                  >
+                    <MenuMenuAssignValue.Group
+                      aria-label={t.toolText}
+                      data-dc-tool-menu={""}
+                    >
+                      {renderMenuItem({
+                        tool: "text",
+                        get label() {
+                          return t.toolText;
+                        },
+                        shortcut: "t",
+                        icon: TextToolGlyph,
+                        checked: tool === "text",
+                        onSelect: () => pickMarkupTool("text"),
+                      })}
+                      {renderMenuItem({
+                        tool: "note",
+                        get label() {
+                          return t.toolNote;
+                        },
+                        shortcut: "n",
+                        icon: "Note",
+                        checked: tool === "note" && noteVariant !== "spec",
+                        onSelect: () => pickMarkupTool("note"),
+                      })}
+                      {renderMenuItem({
+                        tool: "draw",
+                        get label() {
+                          return t.toolDraw;
+                        },
+                        shortcut: "p",
+                        icon: "Edit",
+                        checked: tool === "draw",
+                        onSelect: () => pickMarkupTool("draw"),
+                      })}
+                    </MenuMenuAssignValue.Group>
+                  </MenuMenuAssignValue.Popup>
+                </MenuMenuAssignValue.Root>
+              </span>
+
+              {/* 形状 Split 组：矩形 / 椭圆 / 箭头 / 线条，默认展示矩形 */}
+              <span
+                className={"mdn-tool-split"}
+                onKeyDownCapture={handleMenuKeyDown}
+              >
+                <ToolbarPrimitivesComponent
+                  {...currentShape.iconProps}
+                  iconOnly={true}
+                  label={currentShape.label}
+                  shortcut={currentShape.shortcut}
+                  tipSide={"top"}
+                  pressed={isShapeActive}
+                  disabled={getDisabledReason(activeShapeTool) !== undefined}
+                  disabledTip={getDisabledReason(activeShapeTool)}
+                  data-testid={"dc-tool-" + activeShapeTool}
+                  onClick={(): void => pickShapeTool(activeShapeTool)}
+                />
+                <MenuMenuAssignValue.Root
+                  open={isMenuOpen}
+                  onOpenChange={setIsMenuOpen}
+                >
+                  <MenuMenuAssignValue.Trigger
+                    render={
+                      <button
+                        type={"button"}
+                        className={"mdn-tool-split-caret"}
+                        aria-label={t.toolShapes}
+                        data-testid={"dc-tool-shapes"}
+                        data-open={isMenuOpen ? "" : undefined}
+                      >
+                        <ToolbarCaret />
+                      </button>
+                    }
+                  />
+                  <MenuMenuAssignValue.Popup
+                    side={"top"}
+                    align={"center"}
+                    sideOffset={8}
+                    finalFocus={false}
+                  >
+                    <MenuMenuAssignValue.Group
+                      aria-label={t.shapesTip}
+                      data-dc-tool-menu={""}
+                    >
+                      {renderMenuItem({
+                        tool: "rect",
+                        get label() {
+                          return t.shapeRect;
+                        },
+                        shortcut: "r",
+                        icon: ShapeToolGlyph(
+                          ChromeToolIconsRectOvalConfig.rect,
+                        ),
+                        onSelect: () => pickShapeTool("rect"),
+                      })}
+                      {renderMenuItem({
+                        tool: "oval",
+                        get label() {
+                          return t.shapeOval;
+                        },
+                        shortcut: "o",
+                        icon: ShapeToolGlyph(
+                          ChromeToolIconsRectOvalConfig.oval,
+                        ),
+                        onSelect: () => pickShapeTool("oval"),
+                      })}
+                      <MenuMenuAssignValue.Separator />
+                      {renderMenuItem({
+                        tool: "arrow",
+                        get label() {
+                          return t.shapeArrow;
+                        },
+                        shortcut: "shift+l",
+                        icon: "ArrowLine",
+                        onSelect: () => pickShapeTool("arrow"),
+                      })}
+                      {renderMenuItem({
+                        tool: "line",
+                        get label() {
+                          return t.shapeLine;
+                        },
+                        shortcut: "l",
+                        icon: "LineSegment",
+                        onSelect: () => pickShapeTool("line"),
+                      })}
+                    </MenuMenuAssignValue.Group>
+                  </MenuMenuAssignValue.Popup>
+                </MenuMenuAssignValue.Root>
+              </span>
+            </jsxInspectorEditor.Fragment>
+          )}
         </TooltipGroup>
       );
     });

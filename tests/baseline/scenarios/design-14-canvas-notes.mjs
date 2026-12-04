@@ -5,7 +5,8 @@ export default {
     const { page } = session;
     await session.open();
 
-    // 按测试标识点便签工具，不依赖它在底部工具栏里的位置
+    // 便签收纳在标注 Split 组菜单内：点独立小箭头展开菜单并选中便签工具
+    await session.editor().getByTestId('dc-tool-markup-menu').click();
     await session.editor().getByTestId('dc-tool-note').click();
     await page.mouse.click(300, 120);
     await session.settle();

@@ -24,20 +24,19 @@ export default {
     await editor.locator('[data-dc-pages-list] button', { hasText: 'Page 3' }).click();
     await session.settle();
     await editor.getByTestId('dc-tool-design-note').click();
-    await page.mouse.click(820, 120);
+    await page.mouse.click(760, 120);
     await page.keyboard.type('Clicks are stored locally.');
     await page.keyboard.press('Escape');
-    await page.locator('#panel').click();
+    await editor.getByTestId('dc-design-note-add-board').click();
     await editor.getByTestId('dc-design-note-board-Counter.dc.html').click();
+    await page.keyboard.press('Escape');
     await session.saved();
     const id = Object.keys(notes()).find((key) => notes()[key].spec);
 
-    await page.locator('#panel').click();
-    await session.settle();
-
-    // 全屏底部改文字：停顿后写回 canvas.json
+    // 全屏右侧演示侧栏「说明」标签里改文字：停顿后写回 canvas.json
     await editor.getByTestId('mega-artboard-play-Counter.dc.html').click();
     await editor.getByText('Play full screen', { exact: true }).click();
+    await editor.getByTestId('mdn-presentation-tab-notes').click();
     await session.settle();
     const box = editor.getByTestId(`mega-design-note-${id}`);
     await box.click();

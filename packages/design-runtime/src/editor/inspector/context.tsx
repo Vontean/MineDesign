@@ -79,10 +79,12 @@ export function installEditorInspectorContext(): () => void {
       editorToolbarId = "dc-toolbar-tools";
       inspectorToggleId = "dc-props-toggle";
       linkPopoverAttribute = "data-dc-link-popover";
-      inspectorOpenStorageKey = "dc-editor-props-open-v2";
+      inspectorOpenStorageKey = "dc-editor-props-open-v3";
       DcEditorModeKey = "dc-editor-mode";
       DcEditorGuidesVisibleKey = "dc-editor-guides-visible";
-      defaultInspectorOpen = false;
+      // 与设计稿骨架屏（>=600px 显示右侧 312px 面板）保持一致：宽视口默认展开，窄视口默认收起
+      defaultInspectorOpen =
+        typeof window === "undefined" ? true : window.innerWidth >= 600;
       InspectorOpenContext = (0, reactInspectorContext.createContext)(null);
       InspectorCommentsContext = reactInspectorContext.createContext(null);
     });

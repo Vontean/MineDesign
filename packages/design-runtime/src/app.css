@@ -13426,6 +13426,57 @@ html[data-theme-switching] *::after {
 :is(.mdn-tool-dock-card, .tb-root[data-tb-overlay] .tb-card, [data-mega-selection-strip]) [data-cds="Button"]:is([data-state="open"], [aria-expanded="true"], [data-popup-open]) > .cds-btn-squish {
   background-color: var(--mdn-ghost-active);
 }
+/* 底部工具栏：iOS 式饱满超椭圆同心圆角 Dock（外框 20px，内按钮 34px / 15px 同心 superellipse，圆润饱满又不成正圆） */
+.mdn-tool-dock .mdn-tool-dock-card {
+  --cds-h-control: 34px;
+  --mdn-floatbar-control: 34px;
+  --mdn-floatbar-inset: 5px;
+  --tb-ring-inside: 15px;
+  border-radius: 20px;
+  corner-shape: superellipse(1.6);
+  padding: 5px;
+}
+.mdn-tool-dock-card .cds-root.cds-root.cds-root.cds-root.cds-root {
+  --cds-h-control: 34px;
+}
+:is(.mdn-tool-dock-card, .tb-root[data-tb-overlay] .tb-card, [data-mega-selection-strip]).mdn-tool-dock-card [data-cds="Button"],
+:is(.mdn-tool-dock-card, .tb-root[data-tb-overlay] .tb-card, [data-mega-selection-strip]).mdn-tool-dock-card [data-cds="Button"] > .cds-btn-squish {
+  border-radius: 15px;
+  corner-shape: superellipse(1.6);
+}
+.mdn-tool-dock-card .mdn-tool-split {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.mdn-tool-dock-card .mdn-tool-split-caret {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  corner-shape: superellipse(1.6);
+  background: transparent;
+  color: var(--mdn-text-tertiary);
+  cursor: pointer;
+  outline: none;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.mdn-tool-dock-card .mdn-tool-split-caret:hover {
+  background-color: var(--mdn-ghost-hover);
+  color: var(--mdn-text);
+}
+.mdn-tool-dock-card .mdn-tool-split-caret[data-open],
+.mdn-tool-dock-card .mdn-tool-split-caret[aria-expanded="true"] {
+  background-color: var(--mdn-ghost-active);
+  color: var(--mdn-text);
+}
+.mdn-tool-dock-card .mdn-tool-split-caret:focus-visible {
+  box-shadow: 0 0 0 2px var(--mdn-accent);
+}
 /* 底部工具栏的当前工具：Codex 蓝底、白色图标。前缀与上面共用规则相同的 :is()，使优先级不低于它 */
 :is(.mdn-tool-dock-card, .tb-root[data-tb-overlay] .tb-card, [data-mega-selection-strip]).mdn-tool-dock-card [data-cds="Button"][aria-pressed="true"] {
   color: var(--mdn-on-accent);

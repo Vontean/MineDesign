@@ -59,7 +59,7 @@ body > .mdn-skel[data-leaving] { opacity: 0; }
 .mdn-skel-board-face { aspect-ratio: 4 / 3; border-radius: var(--mdn-radius-md); }
 @container skel-canvas (max-width: 720px) { .mdn-skel-board:nth-child(n + 4) { display: none; } }
 @container skel-canvas (max-width: 480px) { .mdn-skel-board:nth-child(n + 3) { display: none; } }
-.mdn-skel-dock { position: absolute; bottom: 16px; left: 50%; width: min(416px, 100% - 24px); height: var(--mdn-floatbar-h); border-radius: var(--mdn-radius-full); transform: translateX(-50%); }
+.mdn-skel-dock { position: absolute; bottom: 16px; left: 50%; width: min(386px, 100% - 24px); height: var(--mdn-floatbar-h); border-radius: 20px; corner-shape: superellipse(1.6); transform: translateX(-50%); }
 .mdn-skel-panel { display: flex; flex: none; flex-direction: column; width: 312px; border-left: 1px solid var(--mdn-border); background: var(--mdn-surface); }
 .mdn-skel-tabs { display: flex; gap: 8px; padding: 18px 16px 10px; }
 .mdn-skel-tabs > .mdn-skel-bone { height: 12px; }

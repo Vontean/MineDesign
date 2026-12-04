@@ -86,7 +86,7 @@ export const lucideIcons: Record<string, IconNode> = {
   Tool: Wrench, Trash: Trash2, Trust: ShieldUser, Upload, User, UserCircle: CircleUser, Users, Verified: BadgeCheck,
   Voice: AudioLines, Warning: TriangleAlert, WarningCircle: CircleAlert, WarningShield: ShieldAlert, Workspace: Briefcase,
   Wrench, WrenchFilled: Wrench, X, XCircle: CircleX, GitMergeQueue: GitMerge, Orbit, SidebarRight: PanelRight, Bluetooth,
-  BluetoothSlash: BluetoothOff, Bookmark, ComputerClassic: PcCase, Linux, Windows: AppWindow, AgentSimple: Bot, AgentsSimple: Users,
+  BluetoothSlash: BluetoothOff, Bookmark, ComputerClassic: PcCase, Linux, Windows: AppWindow, ArtboardFrame: AppWindow, AgentSimple: Bot, AgentsSimple: Users,
   ArrowClockwise: RotateCw, ArrowCounterClockwise: RotateCcw, MinimizeBottomLeft: Minimize2, MinimizeBottomRight: Minimize2,
   MinimizeTopLeft: Minimize2, MinimizeTopRight: Minimize2, EyeFrame: ScanEye, Frame, Hammer, HealthConnect: HeartPulse, Heart,
   Scale, ArrowDownLeft, ArrowDownRight, ArrowUpLeft, Bank: Landmark, Goal, ProgressQuarter: CircleDashed,
