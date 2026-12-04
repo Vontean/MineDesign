@@ -801,6 +801,91 @@
   }
 }
 
+/* Files 列表：与 Codex 侧栏同一套行语言。行内缩 6px、圆角 md，悬停 ghost 底、选中为选中灰（不再整行实心蓝）；
+   分组标题为 12px 次级文字，不加大写字距与上下色带；类型图标为 ghost 底小方块里的 Lucide 线性图标 */
+.ds-files-toolbar {
+  min-height: 40px;
+  padding: 6px 8px 6px 10px;
+}
+
+.ds-files-section {
+  padding: 0 calc(var(--mdn-row-inset) + 8px) 6px;
+  background: var(--mdn-surface);
+  color: var(--mdn-text-tertiary);
+  font-size: var(--mdn-text-xs);
+  font-weight: var(--mdn-weight-medium);
+  line-height: 16px;
+}
+
+.ds-files-row {
+  left: var(--mdn-row-inset);
+  right: var(--mdn-row-inset);
+  gap: 10px;
+  padding-right: 10px;
+  border-radius: var(--mdn-row-radius);
+  background: transparent;
+  transition: background-color var(--mdn-duration) var(--mdn-ease);
+}
+
+.ds-files-row:hover {
+  background: var(--mdn-ghost-hover);
+}
+
+.ds-files-row[aria-selected="true"] {
+  background: var(--mdn-ghost-active);
+}
+
+.ds-files-row[aria-disabled="true"]:hover {
+  background: transparent;
+}
+
+.ds-files-row-name {
+  color: var(--mdn-text);
+  font-size: var(--mdn-text-sm);
+  font-weight: var(--mdn-weight);
+  line-height: 18px;
+}
+
+.ds-files-row-kind,
+.ds-files-row-size {
+  color: var(--mdn-text-tertiary);
+  font-size: var(--mdn-text-xs);
+  line-height: 16px;
+}
+
+.ds-files-row-size {
+  font-variant-numeric: tabular-nums;
+}
+
+.ds-files-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--mdn-radius-sm);
+  background: var(--mdn-ghost-hover);
+  color: var(--mdn-text-secondary);
+}
+
+.ds-files-row[aria-selected="true"] .ds-files-icon {
+  background: var(--mdn-surface);
+  box-shadow: 0 0 0 .5px var(--mdn-border-strong);
+}
+
+.ds-files-icon[data-type="folder"] {
+  color: var(--mdn-text);
+}
+
+.ds-files-preview-fallback .ds-files-icon {
+  border-radius: var(--mdn-radius-lg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-files-row {
+    transition: none;
+  }
+}
+
 /* Files 右侧三段式阅读器（顶栏元信息与操作 + 铺满正文区 + 贴底状态条） */
 .ds-files-preview-col {
   min-width: 0;
@@ -813,8 +898,8 @@
   justify-content: space-between;
   gap: 8px 12px;
   padding: 10px 14px 10px 18px;
-  border-bottom: 1px solid var(--cds-alpha-2, var(--mdn-border));
-  background: var(--cds-surface-0, var(--mdn-bg));
+  border-bottom: 1px solid var(--mdn-border);
+  background: var(--mdn-surface);
   flex: none;
 }
 
