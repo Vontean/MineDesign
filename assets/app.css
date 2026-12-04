@@ -27,7 +27,7 @@ h2, p, ol { margin: 0; }
 .btn-ghost:hover:not(:disabled, [aria-disabled="true"]) { background: var(--mdn-ghost-hover); color: var(--mdn-text); }
 .btn-ghost[aria-pressed="true"] { background: var(--mdn-ghost-active); color: var(--mdn-text); }
 /* 设计系统顶栏的评论开关是模式开关：与画布工具栏的评论按钮同为全圆角胶囊，开启时浅蓝底、蓝色字 */
-#annotate { margin-left: auto; height: 26px; border-radius: var(--mdn-radius-md); padding: 0 calc(var(--mdn-space) * 2.5); font-size: var(--mdn-text-xs); color: var(--mdn-text-secondary); }
+#annotate { margin-left: auto; height: var(--mdn-control-sm); border-radius: var(--mdn-radius-md); padding: 0 calc(var(--mdn-space) * 2.5); font-size: var(--mdn-text-xs); color: var(--mdn-text-secondary); }
 #annotate:hover:not(:disabled) { color: var(--mdn-text); }
 #annotate[aria-pressed="true"] { background: var(--mdn-accent-soft); color: var(--mdn-accent); }
 .btn-icon { width: var(--mdn-control-sm); padding: 0; color: var(--mdn-text-tertiary); }
@@ -137,7 +137,7 @@ body[data-feedback="editor"] aside { display: none; }
 #annotation-list:empty { display: none; }
 #annotation-list li { position: relative; display: grid; grid-template-columns: 20px 1fr; column-gap: calc(var(--mdn-space) * 2); padding: calc(var(--mdn-space) * 2); border-radius: var(--mdn-radius-lg); }
 #annotation-list li:hover, #annotation-list li:focus-within { background: var(--mdn-ghost-hover); }
-.index { width: 20px; height: 20px; border-radius: var(--mdn-radius-full); background: var(--mdn-accent); color: #fff; font-size: var(--mdn-text-xs); font-weight: var(--mdn-weight-medium); line-height: 20px; text-align: center; }
+.index { width: 20px; height: 20px; border-radius: var(--mdn-radius-full); background: var(--mdn-accent); color: var(--mdn-on-accent); font-size: var(--mdn-text-xs); font-weight: var(--mdn-weight-medium); line-height: 20px; text-align: center; }
 /* 目标与状态标签一行；右侧给编辑、标为已解决、删除三个按钮留位 */
 .comment-meta { grid-column: 2; display: flex; align-items: center; gap: calc(var(--mdn-space) * 2); min-width: 0; margin: 0 76px 2px 0; }
 /* 已发送：与计数同样的小胶囊，次级文字，不抢正文 */
