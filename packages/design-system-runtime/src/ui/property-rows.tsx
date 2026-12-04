@@ -153,6 +153,7 @@ function ColorChip({
   return (
     <span
       aria-hidden={"true"}
+      data-mdn-swatch={""}
       className={joinClassNames(
         COLOR_SWATCH_CLASS,
         className,

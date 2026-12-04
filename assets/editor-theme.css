@@ -118,6 +118,13 @@
 [data-cds="SegmentedControl"][class*="segmented-control-track"] > div[aria-hidden] > div { top: var(--mdn-seg-pad); bottom: var(--mdn-seg-pad); border-radius: calc(var(--mdn-seg-radius) - var(--mdn-seg-pad)); box-shadow: var(--mdn-seg-thumb-shadow); }
 [data-cds="SegmentedControl"][class*="segmented-control-track"] [role="radio"] { border-radius: calc(var(--mdn-seg-radius) - var(--mdn-seg-pad)); }
 
+/* 色块：盖一层内描边，白色在浅色主题、近黑在深色主题下仍有边界（颜色本身不变，只画在色块之上） */
+[data-mdn-swatch]::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: var(--mdn-swatch-ring); pointer-events: none; }
+
+/* 设计系统章节页头：没有说明文字时标题与右侧操作按钮垂直居中，而不是按钮比标题低半行 */
+.cds-root .ds-page-head:not(:has(.ds-page-note)) { align-items: center; }
+.cds-root .ds-page-head:not(:has(.ds-page-note)) > .ds-page-actions { margin-top: 0; }
+
 /* 设计系统章节标题：Codex 页面标题为系统字体 24px 半粗 */
 .cds-root .ds-page-title { font-size: 24px; font-weight: var(--mdn-weight-strong); font-variation-settings: normal; letter-spacing: normal; line-height: 1.25; }
 
