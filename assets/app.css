@@ -226,10 +226,10 @@ dialog.about { width: min(400px, calc(100vw - 32px)); padding: calc(var(--mdn-sp
 .about-action { height: var(--mdn-control-sm); padding: 0 calc(var(--mdn-space) * 3); border-radius: var(--mdn-radius-full); white-space: nowrap; flex-shrink: 0; }
 .about-status { color: var(--mdn-text-tertiary); font-size: var(--mdn-text-xs); line-height: 1.5; }
 .about-status:empty { display: none; }
-.segmented { display: inline-flex; padding: 2px; gap: 2px; border-radius: var(--mdn-radius-full); background: var(--mdn-surface-sunken); }
-.segmented button { height: 24px; padding: 0 calc(var(--mdn-space) * 3); border: 0; border-radius: var(--mdn-radius-full); background: none; color: var(--mdn-text-secondary); font-size: var(--mdn-text-xs); white-space: nowrap; cursor: pointer; transition: background var(--mdn-duration) var(--mdn-ease), color var(--mdn-duration) var(--mdn-ease); }
+.segmented { display: inline-flex; height: var(--mdn-seg-h); padding: var(--mdn-seg-pad); gap: var(--mdn-seg-pad); border-radius: var(--mdn-seg-radius); background: var(--mdn-seg-track); }
+.segmented button { height: 100%; padding: 0 calc(var(--mdn-space) * 3); border: 0; border-radius: calc(var(--mdn-seg-radius) - var(--mdn-seg-pad)); background: none; color: var(--mdn-text-secondary); font-size: var(--mdn-text-xs); white-space: nowrap; cursor: pointer; transition: background var(--mdn-duration) var(--mdn-ease), color var(--mdn-duration) var(--mdn-ease); }
 .segmented button:hover { color: var(--mdn-text); }
-.segmented button[aria-checked="true"] { background: var(--mdn-elevated); color: var(--mdn-text); box-shadow: 0 0 0 1px var(--mdn-border); }
+.segmented button[aria-checked="true"] { background: var(--mdn-seg-thumb); color: var(--mdn-text); box-shadow: var(--mdn-seg-thumb-shadow); }
 .segmented button:focus-visible { outline: 2px solid var(--mdn-ring); outline-offset: 0; }
 .about-links { list-style: none; margin: 0 calc(var(--mdn-space) * -2); padding: 0; }
 .about-link { display: grid; grid-template-columns: 16px auto 1fr 14px; align-items: center; gap: calc(var(--mdn-space) * 3); height: var(--mdn-control-md); padding: 0 calc(var(--mdn-space) * 2); border-radius: var(--mdn-radius-md); color: var(--mdn-text); text-decoration: none; }

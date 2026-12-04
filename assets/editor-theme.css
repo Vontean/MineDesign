@@ -89,7 +89,8 @@
   --cds-focus-shadow: 0 0 0 2px var(--mdn-ring);
   --cds-border-editor-comment-target: var(--mdn-comment);
   --cds-bg-editor-comment-target: var(--mdn-comment-fill);
-  --cds-segmented-control-thumb: var(--mdn-elevated);
+  --cds-segmented-control-thumb: var(--mdn-seg-thumb);
+  --cds-segmented-control-track: var(--mdn-seg-track);
 
   /* 浮层材质：Codex 下拉的半像素描边 + 投影；遮罩与 Tooltip */
   --cds-shadow-popover: var(--mdn-shadow-overlay);
@@ -108,6 +109,14 @@
 /* Lucide 图标（替换 Anthropicons 字体，见 cds/components/lucide-icons.ts）：线宽取统一 token */
 [data-mdn-icon] { stroke-width: var(--mdn-icon-stroke); }
 [data-mdn-icon][data-mdn-bold] { stroke-width: var(--mdn-icon-stroke-strong); }
+
+/* CDS 分段控件：与外壳、设计系统工具条同一套轨道与滑块（--mdn-seg-*）。contained 变体的滑块原为 1px 内描边，
+   深色下与轨道几乎同色；这里换成统一的滑块投影，内边距由 1px 放宽到 2px 与外壳一致 */
+[data-cds="SegmentedControl"][class*="segmented-control-track"] { padding: var(--mdn-seg-pad); border-radius: var(--mdn-seg-radius); }
+[data-cds="SegmentedControl"][class*="segmented-control-track"] > div[aria-hidden] { border-radius: var(--mdn-seg-radius); }
+/* 滑块位置由运行时按选项相对控件的偏移写入，只改上下边距与外观 */
+[data-cds="SegmentedControl"][class*="segmented-control-track"] > div[aria-hidden] > div { top: var(--mdn-seg-pad); bottom: var(--mdn-seg-pad); border-radius: calc(var(--mdn-seg-radius) - var(--mdn-seg-pad)); box-shadow: var(--mdn-seg-thumb-shadow); }
+[data-cds="SegmentedControl"][class*="segmented-control-track"] [role="radio"] { border-radius: calc(var(--mdn-seg-radius) - var(--mdn-seg-pad)); }
 
 /* 设计系统章节标题：Codex 页面标题为系统字体 24px 半粗 */
 .cds-root .ds-page-title { font-size: 24px; font-weight: var(--mdn-weight-strong); font-variation-settings: normal; letter-spacing: normal; line-height: 1.25; }
