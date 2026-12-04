@@ -12805,8 +12805,10 @@ html[data-theme-switching] *::after {
     animation: none;
   }
 }
+/* MineDesign：常驻顶栏（全屏播放顶栏等非浮层工具栏）与外壳顶栏同为页面底色，靠底部 1px 边缘分隔；
+   原取浮层色，深色下成了一条灰色色带 */
 .tb-root {
-  --tb-bg: var(--cds-surface-3);
+  --tb-bg: var(--mdn-surface, var(--cds-page-bg));
 }
 @property --tw-translate-x {
   syntax: "*";
