@@ -4093,23 +4093,21 @@ function DesignEditorSession({
                 readOnly={readOnly}
               />) : (null)}
           </ComponentPropsPanel>) : (dcProps.booted ? (<div
-              style={{
-                padding: "12px 14px",
-              }}
+              data-testid={"dc-tweaks-empty"}
+              className={"mdn-panel-empty"}
             >
-              <div
-                style={{
-                  fontSize: 11.5,
-                  lineHeight: 1.5,
-                  marginBottom: 10,
-                  color: editorThemeTokens.text.secondary,
-                }}
-              >
+              <span className={"mdn-panel-empty-icon"} aria-hidden={"true"}>
+                <Icon name={"Toggles"} size={"md"} />
+              </span>
+              <p className={"mdn-panel-empty-title"}>
+                {uiMessage("inspector.session.noTweaksTitle")}
+              </p>
+              <p className={"mdn-panel-empty-hint"}>
                 {
                   // MineDesign: user-facing copy calls the agent "the agent", not Claude.
                   uiMessage("inspector.session.thisDesignHasNoTweakable")
                 }
-              </div>
+              </p>
               <R_reservedShapeRenderHook
                 filePath={filePath}
                 onSent={(): Dynamic => {}}
@@ -4521,16 +4519,12 @@ function DesignEditorSession({
       canvasObject == null &&
       editorMode !== "tweaks",
     emptyInspector: Dynamic = (
-      <div
-        data-testid={"dc-panel-empty"}
-        className={
-          "flex min-h-0 flex-1 flex-col items-center justify-center gap-1 px-7 py-6 text-center text-secondary"
-        }
-      >
-        <div className={"text-[12.5px]"}>{mdnText.nothingSelected}</div>
-        <div className={"text-[11.5px] leading-normal opacity-75"}>
-          {mdnText.clickToEdit}
-        </div>
+      <div data-testid={"dc-panel-empty"} className={"mdn-panel-empty"}>
+        <span className={"mdn-panel-empty-icon"} aria-hidden={"true"}>
+          <Icon name={"Cursor"} size={"md"} />
+        </span>
+        <p className={"mdn-panel-empty-title"}>{mdnText.nothingSelected}</p>
+        <p className={"mdn-panel-empty-hint"}>{mdnText.clickToEdit}</p>
       </div>
     );
   return (
