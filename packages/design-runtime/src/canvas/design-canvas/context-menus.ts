@@ -1,3 +1,4 @@
+import { COPY_MINEDESIGN_REF_HOTKEY } from "@minedesign/contracts/minedesign-ref";
 import { reactChromeTheme as React } from "../../editor/chrome/theme";
 import { OutlineGlyphsLabel } from "../../editor/outline/glyphs";
 import { reconcileAnnotationOutline } from "../../editor/outline/annotations";
@@ -33,6 +34,7 @@ interface ArtboardMenuOptions {
   readonly downloadsWithheld: Dynamic;
   readonly copyPng: Dynamic;
   readonly copySvg: Dynamic;
+  copyReference(file: string): void;
   readonly selectArtboard: Dynamic;
   readonly promptRename: Dynamic;
   readonly copyBoardsAndNotes: Dynamic;
@@ -94,6 +96,11 @@ function buildArtboardContextMenu(deps: ArtboardMenuOptions, artboardFile?: Dyna
                 isInSelection ? selection.notes : emptyCanvasSelectionFiles,
               );
             },
+          },
+          {
+            get label() { return uiMessage("canvas.references.copyLink"); },
+            hotkey: COPY_MINEDESIGN_REF_HOTKEY,
+            onClick: () => deps.copyReference(artboardFile),
           },
           ...(deps.imageClipboardEnabled && supportsClipboardImages()
             ? [
@@ -342,7 +349,7 @@ export function useCanvasContextMenus(options: CanvasMenuOptions) {
   const { useCallback, useMemo, useRef, useState } = React;
   const artboardMenu = useCallback((file: string, renameOnCanvas?: boolean) =>
     buildArtboardContextMenu(options, file, renameOnCanvas), [
-    options.selectArtboard, options.copyBoardsAndNotes, options.copyPng, options.copySvg, options.downloadsWithheld,
+    options.selectArtboard, options.copyReference, options.copyBoardsAndNotes, options.copyPng, options.copySvg, options.downloadsWithheld,
     options.imageClipboardEnabled, options.pasteMenuItem, options.setCover, options.reorderArtboards,
     options.deleteArtboards, options.doc, options.openInlinePlayback, options.camera,
   ]);

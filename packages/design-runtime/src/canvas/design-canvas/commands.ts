@@ -38,6 +38,7 @@ interface CanvasCommandOptions {
   readonly container: Ref<HTMLElement | null>;
   combinedSelection: boolean;
   selectBoard(file: string): void;
+  copyReference(): boolean;
   escape(): boolean;
   navigate(command: Navigate): void;
   abandonSelectionGesture(): void;
@@ -101,6 +102,8 @@ function dispatchCanvasCommand(
   nudge: Nudge | undefined,
 ): boolean {
   switch (key) {
+    case "copy-reference":
+      return options.copyReference();
     case "artboard": {
       const file = options.focusedFile.current;
       if (file == null) return false;

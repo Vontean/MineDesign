@@ -1,4 +1,10 @@
 export const en = {
+  "canvas.references.copyLink": "Copy link",
+  "canvas.references.artboardCopied": "Copied link to “{title}”",
+  "canvas.references.elementCopied": "Copied element link",
+  "canvas.references.unavailable": "This artboard link is unavailable. Reopen the design in MineDesign and try again.",
+  "canvas.references.elementUnavailable": "Couldn’t locate this element. Select it again and retry.",
+  "canvas.references.clipboardFailed": "Couldn’t write to the clipboard. Try copying again.",
   "canvas.deviceChrome.title": "Device appearance",
   "canvas.deviceChrome.tabDevice": "Device",
   "canvas.deviceChrome.tabNotes": "Notes",

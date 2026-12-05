@@ -1,3 +1,4 @@
+import { copyArtboardReference, copyElementReference } from "../editor/clipboard/copy-reference";
 import { uiOperation } from '@minedesign/contracts/ui-value';
 import { useUiLocale } from '../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
@@ -1180,6 +1181,7 @@ function DesignCanvas({
     container: canvasContainerRef,
     combinedSelection: hasCombinedSelection,
     selectBoard: (file) => selectFrameBoardRef.current(file, false),
+    copyReference: () => copySelectedReference(),
     escape: () => routeFrameEventRef.current(),
     navigate: (command) => navigateSelectionRef.current(command),
     abandonSelectionGesture,
@@ -1810,7 +1812,28 @@ function DesignCanvas({
     setSelection,
     announce,
   });
+  const copyBoardReference = React.useCallback((file: string) => {
+    void copyArtboardReference(file, getArtboardTitle(file) ?? file, showToast);
+  }, [getArtboardTitle, showToast]);
+  function copySelectedReference(): boolean {
+    if (textEditOpenRef.current?.() || exportPickingRef.current || hostGesturingRef.current ||
+        fullscreenActiveRef.current || commenting) return false;
+    const { artboards, elements, notes } = selectionRef.current;
+    if (notes.size !== 0 || artboards.size + elements.size !== 1) return false;
+    if (artboards.size === 1) {
+      copyBoardReference(artboards.values().next().value);
+      return true;
+    }
+    const [file, selection] = elements.entries().next().value;
+    if (selection.tids.length !== 1) return false;
+    const frame = createPreviewHandle(artboardEntriesRef.current.get(file)?.previewFrameRef.current);
+    void copyElementReference({ file, frame, rootName: selection.name ?? null, templateId: selection.tids[0], showToast });
+    return true;
+  }
+  const copySelectedReferenceRef = React.useRef(copySelectedReference);
+  copySelectedReferenceRef.current = copySelectedReference;
   useCanvasKeyboardShortcuts({
+    copyReference: () => copySelectedReferenceRef.current(),
     abandonSelectionGesture,
     focusedFileRef,
     isReplayingFile: frameSelection.isReplayingFile,
@@ -3556,6 +3579,7 @@ function DesignCanvas({
     downloadsWithheld,
     copyPng: copyArtboardPng,
     copySvg: copyArtboardSvg,
+    copyReference: copyBoardReference,
     selectArtboard: selectFrameBoard,
     promptRename: setOutlineRenameRequest,
     copyBoardsAndNotes: copyBoardsAndNotes,

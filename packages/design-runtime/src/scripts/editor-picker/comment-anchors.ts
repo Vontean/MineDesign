@@ -15,14 +15,14 @@ function querySelector(selector: unknown) {
   }
 }
 
-function selectorForElement(element: Element) {
+function selectorForElement(element: Element, exact = false) {
   let segments: string[] = [];
   let elements: Element[] = [];
   for (let current: Element | null = element;
     current?.nodeType === Node.ELEMENT_NODE && current !== document.body && current !== document.documentElement;
     current = current.parentElement) {
     const selector = "#" + current.id;
-    if (selectorId.test(current.id) && querySelector(selector) === current) {
+    if (selectorId.test(current.id) && (exact ? document.querySelectorAll(selector).length === 1 : querySelector(selector) === current)) {
       segments.push(selector);
       elements.push(current);
       break;
@@ -33,6 +33,7 @@ function selectorForElement(element: Element) {
       if (sibling.tagName === current.tagName) position++;
     }
     if (!selectorTag.test(tag) || position > 9999) {
+      if (exact) return null;
       segments = [];
       elements = [];
     } else {
@@ -41,6 +42,10 @@ function selectorForElement(element: Element) {
     }
   }
   if (!segments.length) return null;
+  if (exact) {
+    if (!segments.at(-1)?.startsWith("#")) segments.push("body:nth-of-type(1)");
+    return { path: segments.reverse().join(" > "), element };
+  }
   const start = Math.max(0, segments.length - 8);
   return { path: segments.slice(start).reverse().join(" > "), element: elements[start] };
 }
@@ -174,6 +179,13 @@ export function createCommentAnchors({ findOuterComponentHost, findTemplateInsta
     return element ? forElement(element, null, null) : null;
   }
 
+  function referenceFor(requestedTemplateId: number, componentName: string | null) {
+    const [element] = findTemplateInstances(String(requestedTemplateId), componentName);
+    const selector = element && selectorForElement(element, true)?.path;
+    if (!selector || querySelector(selector) !== element) return null;
+    return { selector, fingerprint: textFingerprint(element) };
+  }
+
   function commentIn(requestedLeft?: unknown, requestedTop?: unknown, requestedRight?: unknown, requestedBottom?: unknown) {
     const left = Number(requestedLeft), top = Number(requestedTop);
     const right = Number(requestedRight), bottom = Number(requestedBottom);
@@ -253,5 +265,5 @@ export function createCommentAnchors({ findOuterComponentHost, findTemplateInsta
     });
   }
 
-  return { commentAt, commentFor, commentIn, commentRects };
+  return { commentAt, commentFor, commentIn, commentRects, referenceFor };
 }

@@ -1,3 +1,5 @@
+import type { EditorToHostMessage } from '@minedesign/contracts/editor-messages';
+import { isMineDesignDocumentPath } from '@minedesign/contracts/minedesign-ref';
 import { getUiLocale } from '@minedesign/contracts/ui-locale';
 import { installUiLocale } from './ui-locale.ts';
 /**
@@ -170,4 +172,19 @@ export function installEditorHost(options: InstallEditorHostOptions = {}): void 
     // 标注位置标签跟随 MineDesign 的界面语言（地址上的 ?lang=）；单独打开时没带，保持英文
     commentLabels: options.commentLabels ?? createCommentLabels(getUiLocale()),
   });
+}
+
+/** 真实作品目录随外壳打开的编辑器页面传入，不进入预览资源路径。 */
+export function referenceDocumentPath(): string | null {
+  const source = document.querySelector<HTMLMetaElement>('meta[name="mdn-document-path"]')?.content;
+  if (!source) return null;
+  const path = /^(?:[A-Za-z]:\\|\\\\)/.test(source) ? source.replaceAll('\\', '/') : source;
+  return isMineDesignDocumentPath(path) ? path : null;
+}
+
+/** 外壳负责跨侧栏显示通知，独立打开的编辑器继续使用自己的 Toast。 */
+export function showShellToast(text: string, variant: 'info' | 'error' = 'info'): boolean {
+  if (!document.querySelector('meta[name="mdn-document-path"]') || window.parent === window) return false;
+  window.parent.postMessage({ type: 'editor:toast', text, variant } satisfies EditorToHostMessage, '*');
+  return true;
 }

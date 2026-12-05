@@ -1,3 +1,4 @@
+import { isCopyMineDesignRefShortcut } from "@minedesign/contracts/minedesign-ref";
 import { reactChromeTheme as React } from "../../editor/chrome/theme";
 import { DeletedValue } from "../../editor/accessibility/announcements";
 import { activeCropElement } from "../../editor/session/element-state";
@@ -46,6 +47,7 @@ interface KeyboardShortcutOptions {
   readonly applySelection: Dynamic;
   readonly activeTool: Ref<string>;
   readonly fullscreen: Ref<boolean>;
+  copyReference(): boolean;
   readonly stackArtboards: Dynamic;
   readonly selectArtboardElements: Ref<(file: string) => void>;
   readonly deleteBoardsAndNotes: Dynamic;
@@ -74,8 +76,17 @@ function subscribeCanvasKeyDown(deps: KeyboardShortcutOptions): () => void {
             : deps.deleteBoardsAndNotes.current(canvasBoardSelection(selection)));
       },
       handleKeyDown: Dynamic = (event?: Dynamic): Dynamic => {
-        if (event.defaultPrevented || !deps.editing.current || deps.fullscreen.current)
+        if (event.defaultPrevented || deps.fullscreen.current) return;
+        if (isCopyMineDesignRefShortcut(event)) {
+          if (!event.repeat && !isEditingInputTarget(event.target) &&
+              !isInteractivePreviewTarget(event.target) && !hasBlockingEditorOverlay() &&
+              deps.copyReference()) {
+            event.preventDefault();
+            event.stopPropagation();
+          }
           return;
+        }
+        if (!deps.editing.current) return;
         let selection: Dynamic = deps.selectionRef.current,
           isEscapeWithEmptySelection: Dynamic =
             event.key === "Escape" &&

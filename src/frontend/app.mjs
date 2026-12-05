@@ -10,7 +10,7 @@ import { createBridge } from './virtual.mjs';
 import { createIllustration } from '../../assets/illustrations/index.mjs';
 import { uiText, resolveUiLocale } from '../../packages/contracts/src/ui-text.ts';
 import { createAbout } from './about.mjs';
-import { createElement, PanelsTopLeft, Component, MessageCircle, MessageCirclePlus, Undo2, Redo2, Pencil, Check } from 'lucide';
+import { createElement, PanelsTopLeft, Component, MessageCircle, MessageCirclePlus, Undo2, Redo2, Pencil, Check, Info, CircleAlert } from 'lucide';
 import { installTooltips } from './tooltip.mjs';
 const config=window.MINEDESIGN_CONFIG;
 const $=id=>document.getElementById(id);
@@ -19,6 +19,21 @@ document.title=displayName;
 $('about-open').querySelector('strong').textContent=displayName;
 $('about-name').textContent=displayName;
 const frame=$('editor');
+const toast=$('shell-toast');
+let toastTimer;
+function closeToast(){
+  clearTimeout(toastTimer);
+  toast.hidden=true;
+}
+function showToast({text,variant}){
+  clearTimeout(toastTimer);
+  toast.dataset.variant=variant;
+  $('shell-toast-icon').replaceChildren(createElement(variant==='error'?CircleAlert:Info,{class:'icon'}));
+  toast.hidden=false;
+  $('shell-toast-text').textContent=text;
+  toastTimer=setTimeout(closeToast,variant==='error'?6000:3000);
+}
+$('shell-toast-close').onclick=closeToast;
 $('state-illustration').append(createIllustration('document-loading'));
 // 空状态用 MessageCircle，添加评论按钮用带加号的 MessageCirclePlus，与画布元素浮条及设计稿侧栏统一
 for(const slot of document.querySelectorAll('[data-comment-icon]'))slot.replaceWith(createElement(MessageCircle,{class:'icon','aria-hidden':'true'}));
@@ -215,6 +230,7 @@ async function select(target){
   const record=(typeof target==='string'?docs.find(d=>d.id===target):target&&(docs.find(d=>sameFile(d,target))||target))||docs[0];
   if(!record){viewState('empty',{title:()=>t.noDocumentTitle,description:()=>t.noDocumentBody});renderProjects();return;}
   const ticket=++loading;
+  closeToast();
   const changed=!documentRecord||!sameFile(documentRecord,record);
   documentRecord=record;renderProjects();
   // 设计稿的评论入口在画布底部工具栏；设计系统没有该工具栏，保留顶栏入口
@@ -234,7 +250,7 @@ async function select(target){
     const savedNotes=await drafts();
     if(ticket!==loading)return;
     notes=savedNotes;renderNotes();
-    const html=await bridge.html(current.editorPath);
+    const html=await bridge.html(current.editorPath,current.path);
     if(ticket!==loading)return;
     frame.srcdoc=html;frame.hidden=false;
   }catch(error){if(ticket===loading)fail(error);}
@@ -390,6 +406,7 @@ window.addEventListener('message',e=>{
   if(m.type==='editor:ready'&&!frame.hidden){post({type:'editor:locale',locale});threads();setTheme(theme);post({type:'editor:set-mode',on:mode});viewState('ready');}
   if(m.type==='editor:mode'){mode=m.on;$('annotate').setAttribute('aria-pressed',String(mode));if(!mode)closeComposer(false);}
   if(m.type==='editor:compose')openComposer(m);
+  if(m.type==='editor:toast'&&shownState[0]==='ready')showToast(m);
   if(m.type==='editor:panel'){editorPanel=m.open;syncPanelButton();}
   if(m.type==='editor:view'){view=m;renderView();}
   if(m.type==='editor:feedback-action'){

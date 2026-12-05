@@ -1,4 +1,9 @@
 export const en = {
+  "design-system.references.copyLink": "Copy link",
+  "design-system.references.copyComponent": "Copy component link",
+  "design-system.references.componentCopied": "Copied link to “{name}”",
+  "design-system.references.unavailable": "This component link is unavailable. Reopen the design system in MineDesign and try again.",
+  "design-system.references.clipboardFailed": "Couldn’t write to the clipboard. Try copying again.",
   "design-system.count.file": "{count} file",
   "design-system.count.files": "{count} files",
   "design-system.artifactDocument.thisViewCannotEditTheDocument": "This view cannot edit the document.",

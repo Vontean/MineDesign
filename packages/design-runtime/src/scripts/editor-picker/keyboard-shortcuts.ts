@@ -1,3 +1,5 @@
+import { isCopyMineDesignRefShortcut } from "@minedesign/contracts/minedesign-ref";
+
 type ShortcutMessage =
   | { type: "clipboardKey"; key: string; shift?: boolean; typing?: boolean }
   | { type: "deleteSelection" };
@@ -71,6 +73,11 @@ export function handlePickerHostShortcut(event: KeyboardEvent, options: Shortcut
       consumeKey(event);
       if (!repeat) options.openSelectionMenu();
     }
+    return true;
+  }
+  if (!typing && canActOnSelection && !event.defaultPrevented && isCopyMineDesignRefShortcut(event)) {
+    consumeKey(event);
+    if (!repeat) sendKey("copy-reference");
     return true;
   }
   if (options.readOnly) {

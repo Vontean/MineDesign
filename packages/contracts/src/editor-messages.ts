@@ -95,6 +95,7 @@ export type EditorToHostMessage =
   | ({ type: 'editor:feedback-action' } & FeedbackAction)
   /** MineDesign：编辑器右侧面板是否显示（属性面板打开或处于评论模式）。 */
   | { type: 'editor:panel'; open: boolean }
+  | { type: 'editor:toast'; text: string; variant: 'info' | 'error' }
   /** MineDesign：视图状态变了（比例、可播放画板、撤销状态等），外壳顶栏据此更新。 */
   | ({ type: 'editor:view' } & EditorView);
 
@@ -140,6 +141,7 @@ const EDITOR_TYPES = new Set<EditorToHostMessage['type']>([
   'editor:save-file',
   'editor:feedback-action',
   'editor:panel',
+  'editor:toast',
   'editor:view',
 ]);
 const HOST_TYPES = new Set<HostToEditorMessage['type']>([
@@ -267,6 +269,10 @@ export function readEditorMessage(data: unknown): EditorToHostMessage | null {
     case 'editor:comment-anchor-checked':
       return isString(data.requestId, 100) && typeof data.found === 'boolean'
         ? { type: data.type, requestId: data.requestId, found: data.found }
+        : null;
+    case 'editor:toast':
+      return isString(data.text) && data.text.trim() !== '' && (data.variant === 'info' || data.variant === 'error')
+        ? { type: data.type, text: data.text, variant: data.variant }
         : null;
     case 'editor:panel':
       return typeof data.open === 'boolean' ? { type: data.type, open: data.open } : null;

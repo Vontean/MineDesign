@@ -18,6 +18,12 @@ index 里的 `"editing": "off"` 会关掉页面上的编辑；有它，或者有
 `assets/<Group>/` 下凡不是文本的东西（图标、标志、图片，SVG 也算，视频、PDF）都是素材上传，由一条 record `assetGroups.<Group>.files.<file>` 命名：`{"name", "blob": "<id>", "size", "type"}`：`name` = 它在素材组目录下的路径（`acme-mark.svg`），键与它相同，只是 `[A-Za-z0-9_./-]` 以外的字节写成 `~` 加两位十六进制；`<id>` 取自上传返回的 `/_blob/<id>`；`size` 以字节计；`type` 是它的媒体类型。素材组的 `order` 按 tile 顺序列出这些名字；`groups` 给素材组排序。`sections`、`blobs` 和 `docs` 留给页面去管（新 index 里分别是 `{}`、`{}`、`{"sections":[]}`）。
 修改时：只写你改过的路径。index 只写**一次**，放在你这轮工作的**最后**，绝不夹在之前那些零碎的写入里（一次写入会替换整个文件：早先读到的副本会撤销一次改名，或者丢掉别人在此期间加上的某个图标的 record）：写之前当场再读一遍，改这些（它的 `lastChange`，以及你的改动涉及的键：title、libraries、某条素材 record），其他每个键和 marker 都保留。**你**新建的设计系统（还没有 index）得到一份 `<system>/design-system.json`，`createdOnFiles` 完全照上面写，`at` = 现在。没有 marker 的 `<system>/design-system.json` 不是 index：页面以只读方式打开；说明这一点，不要往它上面写任何东西。
 
+## 收到 MineDesign 组件引用
+
+`minedesign://design-system/<doc>/component/<name>` 指向一份设计系统中的组件。按 URI 的边界拆字段，再分别用 `decodeURIComponent` 解码一次。能读取共享契约时，用 `parseMineDesignRef`。解码后的 `doc` 是设计系统在原机的绝对目录，`name` 是组件目录名，区分大小写。
+
+核对目录在当前工作授权范围内，先读该目录的 `design-system.json`，再读 `components/<name>/`。改用法看 `README.md`，改变体示例看 `preview.html`，改组件实现或 API 时核对 `components/bundle.js`、`bundle.css` 与 `index.d.ts` 中对应的声明。处理从源码导出的组件时，先定位原始实现再按项目流程更新导出。目录不可访问时，请用户提供该设计系统在当前工作区中的位置。
+
 ## 设计系统里有什么
 
 | `<system>/` 下的路径 | 是什么 | 说明 |

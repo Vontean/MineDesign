@@ -99,6 +99,11 @@ describe('MineDesign 右侧面板的反馈消息', () => {
     expect(readEditorMessage({ type: 'editor:feedback-action', action: 'edit', id: 'a', text: 'y'.repeat(4001) })).toBeNull();
     expect(readEditorMessage({ type: 'editor:feedback-action', action: 'edit', text: '再大一点' })).toBeNull();
     expect(readEditorMessage({ type: 'editor:feedback-action', action: 'delete', id: 'a' })).toBeNull();
+    const toast = { type: 'editor:toast', text: 'Copied element link', variant: 'info' };
+    expect(readEditorMessage(toast)).toEqual(toast);
+    expect(readEditorMessage({ ...toast, variant: 'custom' })).toBeNull();
+    expect(readEditorMessage({ ...toast, text: '' })).toBeNull();
+    expect(readEditorMessage({ ...toast, text: 'a'.repeat(4097) })).toBeNull();
     expect(readEditorMessage({ type: 'editor:panel', open: true })).toEqual({ type: 'editor:panel', open: true });
     expect(readEditorMessage({ type: 'editor:panel', open: 1 })).toBeNull();
   });

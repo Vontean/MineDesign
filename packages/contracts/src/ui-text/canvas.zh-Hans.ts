@@ -1,5 +1,11 @@
 import type { en } from './canvas.en.ts';
 export const zh = {
+  "canvas.references.copyLink": "复制链接",
+  "canvas.references.artboardCopied": "已复制「{title}」的链接",
+  "canvas.references.elementCopied": "已复制元素链接",
+  "canvas.references.unavailable": "无法复制此画板的链接。在 MineDesign 中重新打开设计稿后重试。",
+  "canvas.references.elementUnavailable": "无法定位此元素。重新选中它后再试。",
+  "canvas.references.clipboardFailed": "无法写入剪贴板。再试一次。",
   "canvas.deviceChrome.title": "设备外观",
   "canvas.deviceChrome.tabDevice": "设备",
   "canvas.deviceChrome.tabNotes": "说明",

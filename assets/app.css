@@ -240,3 +240,23 @@ dialog.about { width: min(400px, calc(100vw - 32px)); padding: calc(var(--mdn-sp
 .about-link-value { min-width: 0; overflow: hidden; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
 .about-link-arrow { width: 14px; height: 14px; }
 @media (prefers-reduced-motion: reduce) { .segmented button { transition: none; } }
+
+.shell-toast {
+  position: fixed;
+  right: calc(var(--mdn-space) * 4);
+  bottom: calc(var(--mdn-space) * 4);
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--mdn-space) * 2);
+  width: min(360px, calc(100vw - var(--mdn-space) * 8));
+  min-height: 44px;
+  padding: calc(var(--mdn-space) * 2) calc(var(--mdn-space) * 2) calc(var(--mdn-space) * 2) calc(var(--mdn-space) * 3);
+  border-radius: var(--mdn-radius-xl);
+  background: var(--mdn-elevated);
+  box-shadow: var(--mdn-shadow-float);
+}
+#shell-toast-icon { display: flex; flex: none; color: var(--mdn-text-secondary); }
+.shell-toast[data-variant="error"] #shell-toast-icon { color: var(--mdn-danger); }
+#shell-toast-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+#shell-toast-close { flex: none; }

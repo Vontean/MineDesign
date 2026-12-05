@@ -102,20 +102,26 @@ export function createBridge(transport){
   }
 
   // HTML 文本 → 可放进 srcdoc 的文本：设好 base、注入 shim、改写资源
-  async function prepareHtml(text,servicePath){
+  async function prepareHtml(text,servicePath,documentPath){
     const doc=new DOMParser().parseFromString(text,'text/html');
     const base=toUrl(servicePath.replace(/[^/]*$/,''));
     doc.querySelectorAll('base').forEach(node=>node.remove());
+    if(documentPath){
+      const meta=doc.createElement('meta');
+      meta.name='mdn-document-path';
+      meta.content=documentPath;
+      doc.head.prepend(meta);
+    }
     // 画板运行时没有文件地址时直接用 blob 脚本（运行时自带的回退）
     doc.querySelector('meta[name="dc-runtime-file"]')?.remove();
     await Promise.all([...doc.querySelectorAll(SELECTOR)].map(node=>rewriteElement(node,base,{scripts:true})));
     const head=`<base href="${base}"><script>window.__MDN_FRAME__=${JSON.stringify({base,key:servicePath.split('/').slice(0,3).join('/')}).replaceAll('<','\\u003c')}</script><script>${shimSource}</script>`;
     return '<!doctype html>'+doc.documentElement.outerHTML.replace(/<head([^>]*)>/i,match=>match+head);
   }
-  async function html(servicePath){
+  async function html(servicePath,documentPath){
     const response=await request({path:servicePath});
     if(response.status!==200)throw new Error(`${servicePath} 读取失败（${response.status}）`);
-    return prepareHtml(new TextDecoder().decode(response.bytes),servicePath);
+    return prepareHtml(new TextDecoder().decode(response.bytes),servicePath,documentPath);
   }
 
   // iframe 的 src 指向虚拟来源时同步接管，改为 srcdoc，不发生导航（由 shim 的 src setter 调用）。

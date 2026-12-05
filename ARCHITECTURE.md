@@ -146,6 +146,16 @@ flowchart TB
 
 外壳配置带构建标识，由外壳页面与两套编辑器入口共同计算，重建任一编辑器也会触发更新。已打开的外壳在可见且空闲时每 2 秒经 `shell` 操作比较标识；标识不同才返回整页，外壳关闭旧 App 连接后原地写入新文档，并经 sessionStorage 携带当前作品、侧栏开合和未发送说明。新文档重新完成 App 握手；批注本身已持久化，不随页面携带。
 
+### 可寻址引用
+
+复制操作通过 `@minedesign/contracts/minedesign-ref` 的 `formatMineDesignRef` 生成纯文本 URI。外壳从现有 open 结果把作品的真实目录传给对应编辑器页面，引用使用该目录及作品内的文件路径或组件名。协议独立于监听端口、会话及 grant。引用会随剪贴板分享本机作品路径，只有有权访问该路径的 Agent 才能读写对应文件。HTTP、MCP 与作品文件协议无需新增接口。
+
+- 画板 `minedesign://design/<doc>/artboard/<file>`
+- 元素 `minedesign://design/<doc>/artboard/<file>?el=<selector>[&tid=<id>[&fp=<fingerprint>]]`
+- 组件 `minedesign://design-system/<doc>/component/<name>`
+
+路径、名称与选择器按字段分别用 `encodeURIComponent` 编码，`parseMineDesignRef` 校验路径、目标种类与查询字段。元素复用评论的选择器生成方式。有唯一 ID 时从该 ID 开始，其余情况从 `body:nth-of-type(1)` 开始并保留完整层级。重复渲染的节点共享同一模板 ID，引用取第一个渲染实例作为定位线索。模板 ID 和可选文字指纹辅助比对，编辑前仍需用当前画板的 DOM 和源码确认。移动文件、改名或改变 DOM 层级后，已有引用可能需要重新复制。两套编辑器复用各自的菜单和剪贴板能力。复制提示通过 `editor:toast` 交给外壳的全局浮层，覆盖编辑器及评论侧栏。独立打开的编辑器继续使用本地 Toast。
+
 ### 接口层
 
 `packages/contracts/src/service.mjs` 集中定义作品操作的 HTTP action、MCP tool 和结果字段。`service-client` 将 MCP 的 structuredContent 包装还原为领域结果，浏览器使用同样的结果。MCP schema 保留工具参数与 app-only 可见性，HTTP 保留原有状态、大小限制与认证规则。文件发布由 file-protocol 与 document-routes 管理；批注、保存、上传和事件没有新增第二套实现。

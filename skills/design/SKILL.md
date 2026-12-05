@@ -18,6 +18,14 @@ version: 1.0.0
 告诉用户设计稿上发生了什么，绝不讲背后的机制。
 被要求把它发到 Canva 之类的应用：MineDesign 没有 Send to；照实说。不要把设计稿的路径或链接交给任何应用的导入工具。
 
+## 收到 MineDesign 画板或元素引用
+
+`minedesign://design/<doc>/artboard/<file>` 指向画板。带 `?el=<selector>` 时指向画板内的元素，可能附带 `&tid=<id>` 和 `&fp=<fingerprint>`。先按 URI 的边界拆字段，再分别用 `decodeURIComponent` 解码一次。能读取共享契约时，用 `parseMineDesignRef`。解码后的 `doc` 是作品原机的绝对目录，`file` 是相对于该目录的文件路径。
+
+1. 核对目录在当前工作授权范围内，读取其中的 `canvas.json` 和目标 `.dc.html`。目录不可访问时，请用户提供当前工作区中的对应作品位置。
+2. 对元素，在当前画板预览 DOM 中查找 `el` 的完整 CSS 选择器，再沿 DOM 对应到 `.dc.html` 的源节点。DCLogic、循环和组件导入可能改变渲染树，需要检查声明或调用点。若有 `tid`，可比对渲染时的 `data-dc-tpl`，它是模板编号。若有 `fp`，它是标签名与规范化文字的短指纹，可辅助判断目标是否变化。
+3. 引用和现有源码无法对应到同一目标时，请用户重新复制该元素链接。确认后按「修改」流程改对应文件并验证。
+
 ## 设计稿的文件：确切格式
 
 - **`<canvas>/canvas.json`**，index：`{"v":3,"createdOnFiles":{"v":1,"at":"2026-09-14T18:20:00Z"},"title":"Spring Menu Poster","launch":{"view":"canvas"},"pages":[],"boards":{"Main.dc.html":{"x":0,"y":0,"w":880,"h":560}},"order":["Main.dc.html"],"notes":{},"designSystems":[]}`。`createdOnFiles`：**你**新建的 index 原样带上它，`at` = 当前时间。`boards` = 每块画板一个 entry，键是它的文件在 `<canvas>/` 下的路径：`x`,`y`,`w`,`h` = 画布上的 **frame**，单位 CSS px（`w`,`h` 40–8000；同一行的 frame 之间隔 80 px，行与行之间隔 120），另有可选的 `title`、`page`（没有 = 第一页）、`expand`（`"fill"`：**PAGE**）、`print`（`"flow"`：PDF 分页）、`paper`（`"letter"`|`"a4"`）、`is_interactive`（`true`：控件真能用）、`frameless`（编辑器设置的，保留它）、`guides`（见 format.md）、`radius`（圆角 px）。`order` = 同样这些路径，从后到前；第一块画板命名为 `Main.dc.html`（入口）。`<canvas>/ds/` 之外的**每个** `.dc.html` 都会显示，不管列没列出，被 `<dc-import>` 引入的也一样：每个都要列出（`w`,`h` = 它的 `$preview`）；给它加上引入它的文件的那些 `<head>` 行，让它能单独渲染；它的 `<helmet>`（会在引入它的文件里重跑）只放字体 `<link>`、导入的 `@font-face`、`body{margin:0}`；`font-family` 和颜色写在它的根元素上。有 entry 就要有文件：把它写出来。可选的 `pages` `[{"id","name"}]`（≤40；id 为 `[A-Za-z0-9_-]{1,40}`）和 `launch`：`{"view":"canvas"}`（可加 `"page"`：已列出的某页的 id）或 `{"view":"focused","file":"Main.dc.html"}`。`notes` `{"<id>":{"x":0,"y":-300,"text":"Flows","kind":"title1","maxW":1840}}`：`x`,`y`,`text` 必填；≤200 个 note；id 规则同页。`kind` 为 `title1` = 标题，给**多块**画板用，绝不只给一块用（frame 的名称条会显示它的 `title` 或文件名）：一行 72 px 粗体；设好 `maxW`（它那一行的宽度；空间紧时再设 `maxH`）：更长的文字会缩小。放在它那一行上方 ≥223 px，避开名称条，上面不压任何东西。没有 `kind` = 便签：设好 `w`；文字按 `w` 换行，便签随文字长高，不截断不滚动；`maxH` 是它的最小高度（用户拖出来的），文字更多时照样长高：给它下方留足空间。便签再加 `"spec":{"boards":["Main.dc.html"]}` = **设计说明**（见「设计说明」）：`boards` 是它关联的画板路径（每个都是 `boards` 的键，不重复，可以为空）；一条可关联多块，一块也可有多条；全屏播放某块画板时，底部显示关联到它的说明。`spec` 只放在便签上（不带 `kind`）。两者都接受 `size` px|s|m|l|xl|xxl、`bold`、`italic`、`page`，以及 `color`/便签的 `fill` gray|red|orange|green|teal|blue|purple|pink。`kind` 为 rect|oval|pen|line|arrow|image 的是用户的；不要动它。`designSystems` 以及 `<canvas>/ds/<folder>/` 下的文件：只由第 4 步的安装写入。已存在的 index：你不改的每个键和 entry 都保留，这里没提到的也一样。

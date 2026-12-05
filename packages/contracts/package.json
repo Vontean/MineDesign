@@ -18,7 +18,8 @@
     "./ui-format": "./src/ui-format.ts",
     "./ui-value": "./src/ui-value.ts",
     "./device-chrome": "./src/device-chrome.ts",
-    "./motion": "./src/motion.ts"
+    "./motion": "./src/motion.ts",
+    "./minedesign-ref": "./src/minedesign-ref.ts"
   },
   "dependencies": {
     "zod": "^4.6.5"

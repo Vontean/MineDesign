@@ -1,5 +1,10 @@
 import type { en } from './design-system.en.ts';
 export const zh = {
+  "design-system.references.copyLink": "复制链接",
+  "design-system.references.copyComponent": "复制组件链接",
+  "design-system.references.componentCopied": "已复制「{name}」的链接",
+  "design-system.references.unavailable": "无法复制此组件的链接。在 MineDesign 中重新打开设计系统后重试。",
+  "design-system.references.clipboardFailed": "无法写入剪贴板。再试一次。",
   "design-system.count.file": "{count} 个文件",
   "design-system.count.files": "{count} 个文件",
   "design-system.artifactDocument.thisViewCannotEditTheDocument": "当前视图无法编辑此文档。",

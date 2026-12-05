@@ -1,3 +1,4 @@
+import { copyElementReference } from "./clipboard/copy-reference";
 import { uiOperation } from '@minedesign/contracts/ui-value';
 import { useUiLocale } from '../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
@@ -3738,6 +3739,9 @@ function DesignEditorSession({
         get deleteSelectionAndAnnounce() { return deleteSelectionAndAnnounce; },
         get deleteSelection() { return deleteSelection; },
         get copySelectionHtml() { return copySelectionHtml; },
+        copyReference: (templateId: number) => void copyElementReference({
+          file: filePath, frame: getPreviewFrame(), rootName, templateId, showToast,
+        }),
         get pasteClipboardElements() { return pasteClipboardElements; },
         get pasteElementsAtPoint() { return pasteElementsAtPoint; },
         get copySelectionAsPng() { return copySelectionAsPng; },
@@ -3754,6 +3758,7 @@ function DesignEditorSession({
         get isClipboardFeatureEnabled() { return isClipboardFeatureEnabled; },
       }, contextTid, clickPoint),
       [
+        filePath, getPreviewFrame, showToast,
         readOnly,
         rootName,
         copySelectionHtml,

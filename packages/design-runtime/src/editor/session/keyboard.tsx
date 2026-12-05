@@ -99,6 +99,10 @@ export function routeFrameKeyMessage(deps: RouteFrameKeyMessageDependencies, mes
         });
         return;
       }
+      if (keyPayload?.type === "clipboardKey" && keyPayload.key === "copy-reference") {
+        if (hasUserActivation && !hasBlockingEditorOverlay()) deps.routeForwardedKey?.("copy-reference", undefined, true);
+        return;
+      }
       if (keyPayload?.type === "clipboardKey" && keyPayload.key === "comment") {
         hasUserActivation && emitEditorEvent("canvas-comment-key");
         return;

@@ -1,3 +1,9 @@
+import { COPY_MINEDESIGN_REF_HOTKEY, formatMineDesignRef, isCopyMineDesignRefShortcut } from "@minedesign/contracts/minedesign-ref";
+import { referenceDocumentPath, showShellToast } from "@minedesign/editor-host";
+import { copyTextToClipboard } from "./row-context-menu";
+import { ContextMenu } from "../ui/context-menu";
+import { Menu } from "../ui/menu";
+import { showToast } from "../ui/toasts";
 import { useUiLocale } from '../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import type * as React from "react";
@@ -522,6 +528,16 @@ function ComponentCardThumbnail({
 }
 
 /** 统一多列组件卡片网格：供主视图 Components 章节与下钻总览页复用。注意容器绝不使用 button 以免嵌套 button 破坏排版。 */
+async function copyComponentReference(name: string) {
+  const documentPath = referenceDocumentPath();
+  const uri = documentPath && formatMineDesignRef({ kind: "component", documentPath, componentName: name });
+  const copied = uri ? await copyTextToClipboard(uri) : false;
+  const text = !uri ? uiMessage("design-system.references.unavailable")
+    : copied ? uiMessage("design-system.references.componentCopied", { name })
+    : uiMessage("design-system.references.clipboardFailed");
+  if (!showShellToast(text, copied ? "info" : "error")) showToast(text, copied ? 3000 : 6000);
+}
+
 function ComponentCardGrid({
   components,
   mode,
@@ -544,6 +560,10 @@ function ComponentCardGrid({
   annotateTargets?: boolean;
 }): React.ReactElement {
   useUiLocale();
+  const [context, setContext] = reactComponentsSection.useState<{
+    name: string; x: number; y: number; keyboard: boolean;
+  } | null>(null);
+  const copyLabel = uiMessage("design-system.references.copyLink");
   const defaultGroup = uiMessage("design-system.components.otherGroup");
   const orderedComponents = reactComponentsSection.useMemo(
     () =>
@@ -589,8 +609,16 @@ function ComponentCardGrid({
               data-testid={"ds-comp-" + component.name}
               {...(annotateTargets ? commentTargetProps("comp", component.name) : {})}
               onClick={triggerOpen}
+              onContextMenu={(event: React.MouseEvent<HTMLDivElement>) => {
+                event.preventDefault();
+                setContext({ name: component.name, x: event.clientX, y: event.clientY, keyboard: false });
+              }}
               onKeyDown={(event: React.KeyboardEvent<HTMLDivElement>): void => {
-                if (event.key === "Enter" || event.key === " ") {
+                if (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) {
+                  event.preventDefault();
+                  const { left, bottom } = event.currentTarget.getBoundingClientRect();
+                  setContext({ name: component.name, x: left, y: bottom, keyboard: true });
+                } else if (event.key === "Enter" || event.key === " ") {
                   event.preventDefault();
                   triggerOpen();
                 }
@@ -634,6 +662,23 @@ function ComponentCardGrid({
           );
         })}
       </div>
+      <ContextMenu
+        at={context}
+        onClose={() => setContext(null)}
+        title={context?.name}
+        aria-label={copyLabel}
+        focusFirstItem={context?.keyboard}
+      >
+        <Menu.Item
+          icon="Link"
+          onClick={() => {
+            if (context) void copyComponentReference(context.name);
+            setContext(null);
+          }}
+        >
+          {copyLabel}
+        </Menu.Item>
+      </ContextMenu>
     </div>
   );
 }
@@ -798,6 +843,18 @@ function ComponentDetailView({
   onNavigateLink,
 }: Editor.ComponentDetailViewProps): React.ReactElement {
   useUiLocale();
+  const copyLabel = uiMessage("design-system.references.copyComponent");
+  reactComponentsSection.useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.repeat || !isCopyMineDesignRefShortcut(event) ||
+          !(event.target instanceof HTMLElement) || event.target.isContentEditable ||
+          event.target.closest("input,textarea,select,[role=dialog],[role=menu],[role=listbox]")) return;
+      event.preventDefault();
+      void copyComponentReference(component.name);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [component.name]);
   const [valuesByComponent, setValuesByComponent] =
     reactComponentsSection.useState<
       Record<string, Editor.ComponentPropValues>
@@ -876,11 +933,20 @@ function ComponentDetailView({
         >
           {component.name}
         </h1>
-        {themeControl !== undefined ? (
-          <div className={"flex shrink-0 items-center"} {...UNCOMMENTABLE_PROPS}>
-            {themeControl}
-          </div>
-        ) : null}
+        <div className={"flex shrink-0 items-center gap-1"} {...UNCOMMENTABLE_PROPS}>
+          <Button
+            size="sm"
+            variant="ghost"
+            type="button"
+            icon={<KitIcon name="Link" size={16} />}
+            iconOnly
+            aria-label={copyLabel}
+            tooltip={copyLabel}
+            shortcut={COPY_MINEDESIGN_REF_HOTKEY}
+            onClick={() => void copyComponentReference(component.name)}
+          />
+          {themeControl}
+        </div>
       </header>
 
       <div className={"ds-comp-detail-body"}>

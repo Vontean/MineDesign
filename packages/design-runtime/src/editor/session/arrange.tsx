@@ -1,3 +1,4 @@
+import { COPY_MINEDESIGN_REF_HOTKEY } from "@minedesign/contracts/minedesign-ref";
 import { ADrawnLineOrPathCannotMessage } from "../outline/annotations";
 import { CouldnTDetachThisInstanceRightNowMessage } from "../components/detach";
 import { CouldnTFindThisComponentSArtboardOnMessage } from "../components/detach";
@@ -995,6 +996,7 @@ interface ElementContextActionsDependencies {
   readonly deleteSelectionAndAnnounce: Dynamic;
   readonly deleteSelection: Dynamic;
   readonly copySelectionHtml: Dynamic;
+  copyReference(templateId: number): void;
   readonly pasteClipboardElements: Dynamic;
   readonly pasteElementsAtPoint: Dynamic;
   readonly copySelectionAsPng: Dynamic;
@@ -1116,6 +1118,11 @@ export function buildElementContextActions(deps: ElementContextActionsDependenci
             }),
             ...noSelectionState,
           },
+          ...(targetTids.length === 1 ? [{
+            get label() { return uiMessage("canvas.references.copyLink"); },
+            hotkey: COPY_MINEDESIGN_REF_HOTKEY,
+            onClick: () => deps.copyReference(targetTids[0]),
+          }] : []),
           ...(deps.isClipboardFeatureEnabled && supportsClipboardImages()
             ? [
                 {
