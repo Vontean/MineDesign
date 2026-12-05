@@ -218,7 +218,6 @@ import { installEditorSvgDrawing } from "./editor/svg/drawing";
 import { installEditorPickerRuntimeScript } from "./editor/picker/runtime-script";
 import { installEditorPickerBridge } from "./editor/picker/bridge";
 import { installEditorPickerInspection } from "./editor/picker/inspection";
-import { installCanvasPreviewMounting } from "./canvas/preview-mounting";
 import { installCanvasViewportStore } from "./canvas/viewport-store";
 import { installCollaborationSelectionPaths } from "./collaboration/selection-paths";
 import { installEditorSessionErrors } from "./editor/session/errors";
@@ -422,7 +421,6 @@ import { installEditorInspectorHelp } from "./editor/inspector/help";
 import { installEditorChromeToolSelector } from "./editor/chrome/tool-selector";
 import { installEditorTools } from "./editor/tools";
 import { installEditorPropertiesPanel } from "./editor/properties-panel";
-import { installCanvasArtboardFocus } from "./canvas/artboard-focus";
 import { installCanvasArtboardTweaks } from "./canvas/artboard-tweaks";
 import { installCanvasSelectionChrome } from "./canvas/selection-chrome";
 import { installPropertiesQuickPanels } from "./properties/quick-panels";
@@ -432,12 +430,9 @@ import { installEditorHistoryOwnership } from "./editor/history-ownership";
 import { installEditorPrimaryModifier } from "./editor/primary-modifier";
 import { installCanvasFrameEnvironment } from "./platform/frame-environment";
 import { installGeometryInsertionTransform } from "./editor/insert/insertion-transform";
-import { installCanvasFrameReadiness } from "./canvas/frame-readiness";
 import { installCanvasContextPublisher } from "./canvas/context-publisher";
 import { installCanvasArtboardErrors } from "./canvas/artboard-errors";
 import { installCanvasContentSnapshots } from "./canvas/content-snapshots";
-import { installCanvasBootScheduler } from "./canvas/boot-scheduler";
-import { installCanvasCompilationCache } from "./canvas/compilation-cache";
 import { installCanvasArtboardFrame } from "./canvas/artboard-frame";
 import { installCanvasLayoutGuides } from "./canvas/layout-guides";
 import { installCanvasSpacePan } from "./canvas/space-pan";
@@ -450,7 +445,6 @@ import { installCanvasPastePlacement } from "./canvas/paste-placement";
 import { installCanvasQuickActionKeys } from "./canvas/quick-action-keys";
 import { installExportArtboardMenu } from "./export/artboard-menu";
 import { installCanvasInteractionGeometry } from "./canvas/interaction-geometry";
-import { installCanvasFocusOverlay } from "./canvas/focus-overlay";
 import { installCanvasPlacementGhost } from "./canvas/placement-ghost";
 import { installCanvasHitTesting } from "./canvas/hit-testing";
 import { installCanvasInteractionLayer } from "./canvas/interaction-layer";
@@ -772,7 +766,6 @@ export function createDesignRuntime(
     installEditorPickerRuntimeScript(),
     installEditorPickerBridge(),
     installEditorPickerInspection(),
-    installCanvasPreviewMounting(),
     installCanvasViewportStore(),
     installCollaborationSelectionPaths(),
     installEditorSessionErrors(),
@@ -976,7 +969,6 @@ export function createDesignRuntime(
     installEditorChromeToolSelector(),
     installEditorTools(),
     installEditorPropertiesPanel(),
-    installCanvasArtboardFocus(),
     installCanvasArtboardTweaks(),
     installCanvasSelectionChrome(),
     installPropertiesQuickPanels(),
@@ -986,12 +978,9 @@ export function createDesignRuntime(
     installEditorPrimaryModifier(),
     installCanvasFrameEnvironment(),
     installGeometryInsertionTransform(),
-    installCanvasFrameReadiness(),
     installCanvasContextPublisher(),
     installCanvasArtboardErrors(),
     installCanvasContentSnapshots(),
-    installCanvasBootScheduler(),
-    installCanvasCompilationCache(),
     installCanvasArtboardFrame(),
     installCanvasLayoutGuides(),
     installCanvasSpacePan(),
@@ -1004,7 +993,6 @@ export function createDesignRuntime(
     installCanvasQuickActionKeys(),
     installExportArtboardMenu(),
     installCanvasInteractionGeometry(),
-    installCanvasFocusOverlay(),
     installCanvasPlacementGhost(),
     installCanvasHitTesting(),
     installCanvasInteractionLayer(),

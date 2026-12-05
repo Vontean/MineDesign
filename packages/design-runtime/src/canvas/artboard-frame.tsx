@@ -8,7 +8,7 @@ import {
 import { artboardLoadErrorMessage, artboardLoadErrorMessages, emptyArtboardErrors } from "./artboard-errors";
 import { useArtboardRuntimeInstallation } from "./artboard-focus";
 import { ArtboardTweaksRow } from "./artboard-tweaks";
-import { jsx_ip } from "./compilation-cache";
+import { Fragment } from "react";
 import { artboardContentSizeDescriptor, selectionChromeMinimumScale } from "./frame-payloads";
 import { useArtboardPointerGestures } from "./artboard-pointer-gestures";
 import { useArtboardMediaCommands } from "./artboard-media-commands";
@@ -91,7 +91,7 @@ function ArtboardSelectionChrome({
       !selectionChrome.pen)
     ? null
     : (0, reactDomCanvasShape.createPortal)(
-        <jsx_ip.Fragment>
+        <Fragment>
           <SelectionChromeOverlay
             chrome={spacingEditable ? { ...selectionChrome, measure: null } : selectionChrome}
             scale={scale}
@@ -129,7 +129,7 @@ function ArtboardSelectionChrome({
                 return <_Component key={_key} {..._props} />;
               })()}
             </div>)}
-        </jsx_ip.Fragment>,
+        </Fragment>,
         slot,
       );
 }
@@ -955,7 +955,7 @@ export function installCanvasArtboardFrame(): () => void {
           {uiMessage("canvas.artboardFrame.anErrorOccurred")}
         </div>
       ) : (
-        <jsx_ip.Fragment>
+        <Fragment>
           {box && tweakProperties.hasProps && expanded && showInlineTweakControls && (<ViewportScaleThreshold
               min={selectionChromeMinimumScale}
             >
@@ -1027,7 +1027,7 @@ export function installCanvasArtboardFrame(): () => void {
               component,
             )}
           />
-        </jsx_ip.Fragment>
+        </Fragment>
       );
     });
   };
