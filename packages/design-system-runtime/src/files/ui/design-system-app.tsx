@@ -3,50 +3,16 @@ import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
 import type * as React from "react";
 import type * as JsxRuntime from "react/jsx-runtime";
-import type {
-  ApplicationRuntime,
-  ApplicationStore,
-  ApplicationDocument,
-  ApplicationCommands,
-  FileEditHistory,
-  ApplicationView,
-  ArtifactDownloadOutcome,
-  SectionRow,
-  ConfirmationState,
-  TokenFlashTarget,
-  SectionScroller,
-  AssetRevealTarget,
-  EditorExtraScale,
-  SearchEntry,
-  NavigationSearch,
-  ApplicationSaveState,
-  EditorAsset,
-  EditorAssetGroup,
-  EditorTypeGroup,
-  ScalarScaleGroup,
-  AssetIntakeOptions,
-  ClaudeRequest,
-  ClaudeDeliveryResult,
-  RefusedUpload,
-  ScalarTokenKind,
-  EditorFont,
-  EditorComponent,
-  ComponentSidebarMode,
-} from "../../contracts/application";
-import type {
-  ColorTheme,
-  NormalizedTokens,
-  ParsedDesignSystem,
-  InferredPropControl,
-} from "../../contracts";
-import { loadJsxNamespace, loadReactNamespace } from "../../dependencies";
+import type { ApplicationStore, ApplicationDocument, ApplicationCommands, FileEditHistory, ApplicationView, SectionRow, ConfirmationState, TokenFlashTarget, SectionScroller, AssetRevealTarget, SearchEntry, NavigationSearch, ApplicationSaveState, EditorAsset, EditorAssetGroup, EditorTypeGroup, ScalarScaleGroup, AssetIntakeOptions, ClaudeRequest, RefusedUpload, ScalarTokenKind, EditorFont, EditorComponent, ComponentSidebarMode } from "../../contracts/application";
+import type { ColorTheme, ParsedDesignSystem, InferredPropControl } from "../../contracts";
+import { loadJsxNamespace } from "../../dependencies";
 import { AddTokenDialog, NEW_TOKEN_GROUP_SENTINEL } from "../../editor/add-token-dialog";
 import { AssetDetailsDialog, AssetDetailsPreview } from "../../editor/asset-details";
 import { useAssetGroupEditor } from "../../editor/asset-group-editor";
 import { AssetGroupsList, AssetTileThumbnail } from "../../editor/asset-groups";
 import { readAssetSvgSource } from "../../editor/asset-metadata";
 import { FONT_FILE_ACCEPT, useBlobDataUrls } from "../../editor/asset-resources";
-import { collectDownloadFiles, createStoredZip, downloadZipBaseName, extractDroppedFiles, MAX_DROPPED_FILES, readDownloadFileBytes, saveDownloadFile, unsupportedDownloadMessage } from "../../editor/asset-upload";
+import { extractDroppedFiles, MAX_DROPPED_FILES, readDownloadFileBytes, saveDownloadFile } from "../../editor/asset-upload";
 import { chooseClaudeDeliveryRoad, createClaudeDeliveryContextStore, deliverClaudeRequest } from "../../editor/claude-delivery";
 import { artifactPageAddress, claudeDeliveryStatusMessage, githubStarterPrompt, ownerEmptySystemPrompt, ownerHandoffFilesPrompt, viewerEmptySystemPrompt, viewerGitHubSyncPrompt, viewerHandoffFilesPrompt } from "../../editor/claude-prompts";
 import { ColorsSection, ColorsSectionHeader } from "../../editor/colors";
@@ -57,17 +23,15 @@ import { ConfirmRemoveDialog } from "../../editor/confirm-remove";
 import { SaveConflictBanners, useConflictedSections } from "../../editor/conflict-banners";
 import { CoverPreview } from "../../editor/cover-preview";
 import { DocumentDetailView, DocumentSections, firstMarkdownTitle, replaceMarkdownTitle } from "../../editor/document-sections";
-import { get_DOWNLOADS_UNAVAILABLE_MESSAGE } from "../../editor/download-permission";
 import { performDesignSystemEdit } from "../../editor/edit-dispatch";
 import { showEditorNotification, showEditorPromiseNotification } from "../../editor/editable-name";
 import { EMPTY_SECTION_HINTS, EmptyEditorList, EmptySectionHint, SectionUsageNote } from "../../editor/empty-states";
 import { createFileMutationBatch } from "../../editor/files-merge";
-import { googleFontStylesheetUrls, syncGoogleFontStylesheets } from "./google-font-stylesheets";
 import { useInlineFontFaces } from "../../editor/font-faces";
 import { flushMarkdownCommitQueues } from "../../editor/markdown-commit";
 import { MarkdownEditor } from "../../editor/markdown-editor";
 import { extractMarkdownHeadings, resolveRelativeDocPath, slugifyMarkdownHeading, summarizeMarkdownDocument } from "../../editor/markdown-parser";
-import { ClaudeRequestButton, get_MIGRATION_EMPTY_PAGE_TITLE, MigrationCleanupBanner, migrationOpenedAnalyticsEvents, reportMigrationAnalytics, reportMigrationCleanupPressed, reportMigrationCleanupResult, useMigrationCleanupEnabled } from "../../editor/migration-banners";
+import { ClaudeRequestButton, get_MIGRATION_EMPTY_PAGE_TITLE, MigrationCleanupBanner, reportMigrationCleanupPressed, reportMigrationCleanupResult, useMigrationCleanupEnabled } from "../../editor/migration-banners";
 import { NewAssetGroupDialog } from "../../editor/new-asset-group";
 import { IndexRecoveryBanner, MigrationLeftOutBanner, PipelineChangeBanner, PipelineChangeSummary } from "../../editor/pipeline-banners";
 import { usePublishedPreviewGeneration } from "../../editor/published-preview";
@@ -90,11 +54,11 @@ import { useTokenEditors } from "./token-editing";
 import { notificationsFocusRegion, useFocusRegions } from "./focus-regions";
 import { claudeSendResultMessage } from "./handoff-runtime";
 import { buildSectionSearchIndex } from "./navigation-search";
-import { FloatingSectionNavigation, initialSectionFromHash, replaceSectionHash, SIDEBAR_MEDIA_QUERY, SidebarSectionNavigation } from "./navigation";
+import { FloatingSectionNavigation, replaceSectionHash, SIDEBAR_MEDIA_QUERY, SidebarSectionNavigation } from "./navigation";
 import { renderComponentPreview, useFileAvailability } from "./preview-availability";
 import { createPreviewHead, preferLivePreviewUrls, previewStaticStatus, supportsLivePreviewUrls } from "./preview-head";
 import { LazySection, useSectionScroller } from "./section-scroll";
-import { isDarkPreviewTheme, isDarkThemeName, previewThemeDisabledReason, PreviewThemeMenu, resolvePreviewTheme, useHostThemeMode } from "./theme";
+import { previewThemeDisabledReason, PreviewThemeMenu, resolvePreviewTheme, useHostThemeMode } from "./theme";
 import { BrandUploadPanel, EmptyDesignSystem, HandoffNotice, IntakeProgressStatus, readmeStarterText, welcomeOptions, WelcomeSheet } from "./welcome";
 import { hostDrawsReadOnly, subscribeHostSaveChrome } from "../../host/frame-bridge";
 import { deleteTypographyGroup, renameAssetFile, renameTypographyGroup, replaceInlineFileWithPointer } from "../../model/asset-commands";
@@ -112,11 +76,15 @@ import { DOWNLOAD_INTERNAL_FAILURE, downloadHealthOutcome } from "../../model/pu
 import { uniqueStoredBlobCount } from "../../model/storage";
 import { createDesignSystemCommands, DesignSystemStore } from "../../model/system-store";
 import { getStoredSystemStatus, subscribeStoredSystemStatus } from "../../model/system-sync";
-import { generateNamedTokensCss, isColorLiteral, resolveColorTokenValue, tokenNamesForFamily } from "../../model/tokens";
+import { tokenNamesForFamily } from "../../model/tokens";
 import { toModuleNamespace } from "../../module-helpers";
 import { artifactHealth } from "../../telemetry/health";
 import { createAnnouncedHistory } from "../../ui/announced-history";
 import { announceLiveMessage, LiveAnnouncer } from "../../ui/announcements";
+import { useBootWarnings, useGoogleFontStylesheets } from "./app-effects";
+import { designSystemSections, initialDesignSystemSection, isDesignSystemSection, isExtraTokenSection, PENDING_DESIGN_SYSTEM_SECTIONS, REVEAL_SECTION_BY_KIND } from "./design-system-sections";
+import { previewThemeGroundColors } from "./preview-ground";
+import { artifactDownloadResultMessage, exportDesignSystem } from "./system-export";
 import { ArtifactShell } from "./artifact-shell";
 import { SaveStatusControl } from "./artifact-toolbar";
 import { Badge } from "../../ui/badges";
@@ -131,176 +99,14 @@ import { CdsRoot } from "../../ui/overlays";
 import { useCoarsePointer, useMediaQuery } from "../../ui/select";
 import { closeToast } from "../../ui/toasts";
 
-const reactBootWarnings: typeof React = toModuleNamespace(
-  loadReactNamespace(),
-  1,
-);
 const jsxDesignSystemApp: typeof JsxRuntime = toModuleNamespace(
   loadJsxNamespace(),
   1,
 );
-const CORE_DESIGN_SYSTEM_SECTIONS: SectionRow[] = [
-  {
-    id: "readme",
-    get label() { return uiMessage("design-system.designSystemApp.overview"); },
-  },
-  {
-    id: "colors",
-    get label() { return uiMessage("design-system.designSystemApp.colors"); },
-  },
-  {
-    id: "type",
-    get label() { return uiMessage("design-system.designSystemApp.typography"); },
-  },
-  {
-    id: "spacing",
-    get label() { return uiMessage("design-system.designSystemApp.spacing"); },
-  },
-  {
-    id: "corners",
-    get label() { return uiMessage("design-system.designSystemApp.cornerRadius"); },
-  },
-  {
-    id: "shadows",
-    get label() { return uiMessage("design-system.designSystemApp.shadows"); },
-  },
-];
-const CONTENT_DESIGN_SYSTEM_SECTIONS: SectionRow[] = [
-  {
-    id: "components",
-    get label() { return uiMessage("design-system.designSystemApp.components"); },
-  },
-  {
-    id: "assets",
-    get label() { return uiMessage("design-system.designSystemApp.assets"); },
-  },
-];
-const BUILTIN_DESIGN_SYSTEM_SECTION_IDS: string[] = [
-  ...CORE_DESIGN_SYSTEM_SECTIONS,
-  ...CONTENT_DESIGN_SYSTEM_SECTIONS,
-].map((sectionId) => sectionId.id);
-const isExtraTokenSection: (section: string) => boolean = (items) =>
-  items.startsWith("family-") && items.length > 7;
-const isDesignSystemSection: (section: string) => boolean = (sectionId) =>
-  BUILTIN_DESIGN_SYSTEM_SECTION_IDS.includes(sectionId) ||
-  isExtraTokenSection(sectionId);
-const initialDesignSystemSection: () => string = () =>
-  initialSectionFromHash(isDesignSystemSection, "readme");
-const PENDING_DESIGN_SYSTEM_SECTIONS: SectionRow[] = [
-  ...CORE_DESIGN_SYSTEM_SECTIONS,
-  ...CONTENT_DESIGN_SYSTEM_SECTIONS,
-].filter((section) => section.id !== "readme");
-const designSystemSections: (extra: EditorExtraScale[]) => SectionRow[] = (extraGroups) => [
-  ...CORE_DESIGN_SYSTEM_SECTIONS,
-  ...extraGroups.map((extraGroup) => ({
-    id: extraTokenFamilySectionId(extraGroup.key),
-    label: extraGroup.title,
-  })),
-  ...CONTENT_DESIGN_SYSTEM_SECTIONS,
-];
-const REVEAL_SECTION_BY_KIND: Record<AssetRevealTarget["kind"], string> = {
-  type: "type",
-  assets: "assets",
-  guidance: "readme",
-};
 // MineDesign: user-facing copy calls the agent "the agent", not Claude.
 const CLAUDE_COMMENT_SENT_MESSAGE: string = "Sent to the agent — it will reply in the comment thread";
 const README_SIZE_EXCEEDED_MESSAGE = (): string =>
   uiMessage("design-system.designSystemApp.readmeTooLong", { kb: String(DESIGN_SYSTEM_INLINE_LIMITS.readme / 1024) });
-const BACKGROUND_COLOR_TOKEN_PATTERNS: RegExp[] = [
-  /^bg-?100$/,
-  /^(background|bg|page|canvas|paper)$/,
-  /^bg-?(base|page|default|primary)$/,
-  /^(surface|bg)-?(1|base)$/,
-];
-const SURFACE_COLOR_TOKEN_PATTERNS: RegExp[] = [
-  /^bg-?0{1,3}$/,
-  /^(surface|card|panel)$/,
-  /^(surface|bg)-?(0|raised|card|elevated)$/,
-  /^bg-?(card|raised|surface)$/,
-];
-function useBootWarnings(bootContext: unknown) {
-  let warnedRef = reactBootWarnings.useRef(false);
-  reactBootWarnings.useEffect(() => {
-    if (bootContext === null || warnedRef.current) {
-      return;
-    }
-    let value = migrationOpenedAnalyticsEvents(bootContext);
-    if (value.length === 0) {
-      return;
-    }
-    warnedRef.current = true;
-    for (let warning of value) {
-      reportMigrationAnalytics(warning);
-    }
-  });
-}
-function useGoogleFontStylesheets(
-  familyNames: Record<string, string>,
-  fonts: { family: string }[],
-  typeTokens: NormalizedTokens["type"],
-) {
-  const urls = googleFontStylesheetUrls(familyNames, fonts, typeTokens);
-  const fingerprint = urls.join("|");
-  (reactArtifactRoot as typeof React).useEffect(() => {
-    syncGoogleFontStylesheets(urls);
-  }, [fingerprint]);
-}
-function previewThemeGroundColors(
-  tokens: NormalizedTokens,
-  themes: ColorTheme[],
-) {
-  let findColor = (patterns: RegExp[], colorName: string) => {
-      for (let value of patterns) {
-        let token = tokens.color.tokens.find((candidate) =>
-            value.test(candidate.name),
-          ),
-          tokenValue =
-            token !== undefined
-              ? resolveColorTokenValue(token, colorName, tokens)
-              : undefined;
-        if (tokenValue !== undefined && isColorLiteral(tokenValue)) {
-          return tokenValue;
-        }
-      }
-      return;
-    },
-    grounds: Record<
-      string,
-      {
-        well: string;
-        card: string;
-      }
-    > = {};
-  for (let value of themes) {
-    let isDarkTheme = isDarkPreviewTheme(value);
-    grounds[value.id] = {
-      well:
-        findColor(BACKGROUND_COLOR_TOKEN_PATTERNS, value.id) ??
-        (isDarkTheme ? "#1f1e1d" : "#f0eee6"),
-      card:
-        findColor(SURFACE_COLOR_TOKEN_PATTERNS, value.id) ??
-        (isDarkTheme ? "#30302e" : "#ffffff"),
-    };
-  }
-  return grounds;
-}
-function artifactDownloadResultMessage(
-  name: string,
-  result: ArtifactDownloadOutcome,
-  suffix = "",
-): string {
-  if (result.outcome === "declined") {
-    return uiMessage("design-system.designSystemApp.downloadCancelled");
-  }
-  if (result.outcome === "withheld") {
-    return get_DOWNLOADS_UNAVAILABLE_MESSAGE();
-  }
-  if (result.outcome === "refused" || result.outcome === "failed") {
-    return unsupportedDownloadMessage(name, result.shell.code);
-  }
-  return uiMessage("design-system.designSystemApp.downloaded") + name + suffix;
-}
 function DesignSystemApp(): React.ReactElement {
   useUiLocale();
   let editHistory: FileEditHistory = reactArtifactRoot.useMemo(
@@ -1734,79 +1540,8 @@ function DesignSystemApp(): React.ReactElement {
       },
     }),
     [exportBusy, setExportBusy] = reactArtifactRoot.useState(false),
-    exportSystem = (format: "tokens" | "css" | "readme" | "zip") => {
-      let value = system.getSnapshot();
-      if (format === "tokens") {
-        saveDownloadFile(
-          "tokens.json",
-          value.files[DESIGN_SYSTEM_PATHS.tokens] ??
-            `{}
-`,
-          "application/json",
-        ).then((result) =>
-          showEditorNotification(
-            artifactDownloadResultMessage("tokens.json", result),
-          ),
-        );
-        return;
-      }
-      if (format === "css") {
-        saveDownloadFile(
-          "tokens.css",
-          generateNamedTokensCss(value.tokens, value.title),
-          "text/css",
-        ).then((result) =>
-          showEditorNotification(
-            artifactDownloadResultMessage("tokens.css", result),
-          ),
-        );
-        return;
-      }
-      if (format === "readme") {
-        saveDownloadFile(
-          "README.md",
-          value.readme,
-          "text/markdown",
-        ).then((result) =>
-          showEditorNotification(
-            artifactDownloadResultMessage("README.md", result),
-          ),
-        );
-        return;
-      }
-      setExportBusy(true);
-      let archiveName = downloadZipBaseName(value.title) + ".zip";
-      collectDownloadFiles(
-        value.files,
-        value.tokens,
-        value.title,
-        value.storage,
-      )
-        .then(
-          async ({ entries: entries, skipped: skipped }): Promise<void> => {
-            let saveResult = await saveDownloadFile(
-              archiveName,
-              createStoredZip(entries),
-              "application/zip",
-            );
-            showEditorNotification(
-              artifactDownloadResultMessage(
-                archiveName,
-                saveResult,
-                " — " +
-                  String(entries.length) +
-                  " files" +
-                  (skipped.length > 0
-                    ? " (" +
-                      String(skipped.length) +
-                      " stored elsewhere are listed in manifest.json only)"
-                    : ""),
-              ),
-            );
-          },
-        )
-        .finally(() => setExportBusy(false));
-    },
+    exportSystem = (format: "tokens" | "css" | "readme" | "zip") =>
+      exportDesignSystem(system.getSnapshot(), format, setExportBusy),
     typeEditWithActions =
       typeEdit === undefined
         ? undefined
@@ -3579,25 +3314,4 @@ function DesignSystemApp(): React.ReactElement {
 function get_CLAUDE_COMMENT_SENT_MESSAGE() {
   return uiMessage("design-system.designSystemApp.sentToTheAgentIt");
 }
-export {
-  artifactDownloadResultMessage,
-  BACKGROUND_COLOR_TOKEN_PATTERNS,
-  BUILTIN_DESIGN_SYSTEM_SECTION_IDS,
-  get_CLAUDE_COMMENT_SENT_MESSAGE,
-  CONTENT_DESIGN_SYSTEM_SECTIONS,
-  CORE_DESIGN_SYSTEM_SECTIONS,
-  DesignSystemApp,
-  designSystemSections,
-  initialDesignSystemSection,
-  isDesignSystemSection,
-  isExtraTokenSection,
-  jsxDesignSystemApp,
-  PENDING_DESIGN_SYSTEM_SECTIONS,
-  previewThemeGroundColors,
-  reactBootWarnings,
-  README_SIZE_EXCEEDED_MESSAGE,
-  REVEAL_SECTION_BY_KIND,
-  SURFACE_COLOR_TOKEN_PATTERNS,
-  useBootWarnings,
-  useGoogleFontStylesheets,
-};
+export { DesignSystemApp, README_SIZE_EXCEEDED_MESSAGE };
