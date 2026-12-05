@@ -6,6 +6,7 @@ export default {
   async run(session) {
     const { page } = session;
     await session.open();
+    await session.fullCanvas();
     const downloads = [];
     const htmlOption = session.editor().getByText('HTML (.zip)', { exact: true });
 

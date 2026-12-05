@@ -10,6 +10,7 @@ export default {
     const read = file => fs.readFileSync(path.join(designPath, file), 'utf8');
     const manifest = () => JSON.parse(read('canvas.json'));
     await session.open();
+    await session.fullCanvas();
 
     await page.mouse.click(137, 430);
     await session.shot('selected');

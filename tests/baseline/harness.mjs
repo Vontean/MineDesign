@@ -194,6 +194,15 @@ export async function openSession(browser, { fixture, kind = 'design', name }) {
       await READY[kind](session);
       await session.settle();
     },
+    /** 收起默认展开的右侧面板，再用顶栏缩放菜单「Fit to canvas」按全宽画布重新适配。
+     *  按全宽画布坐标点选画板内容的场景在打开后先调用它。 */
+    async fullCanvas() {
+      await page.getByRole('button', { name: 'Hide side panel' }).click();
+      await editor().getByTestId('mdn-right-panel').waitFor({ state: 'hidden' });
+      await page.locator('#zoom').click();
+      await page.getByRole('menuitem', { name: /^Fit to canvas/ }).click();
+      await session.settle();
+    },
     /** 指针回到停放点，避免悬停态进入截图。 */
     async rest() { await page.mouse.move(REST_POINT.x, REST_POINT.y); },
     /** 等待全部 frame 载入、字体就绪，并且画面在 STABLE_MS 内不再变化；返回最后一张截图。 */

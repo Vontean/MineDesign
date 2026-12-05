@@ -7,6 +7,7 @@ export default {
   async run(session) {
     const { page } = session;
     await session.open();
+    await session.fullCanvas();
     let editor = session.editor();
     const field = page.locator('#comment');
     await editor.getByTestId('dc-tool-comment').click();

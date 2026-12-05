@@ -8,6 +8,7 @@ export default {
     const { page } = session;
     await page.clock.setFixedTime(new Date('2026-11-17T08:00:00Z'));
     await session.open();
+    await session.fullCanvas();
     const editor = session.editor();
     const panel = editor.getByTestId('mdn-feedback');
     await page.getByRole('button', { name: 'Show side panel' }).click();

@@ -7,6 +7,7 @@ export default {
   async run(session) {
     const { page } = session;
     await session.open();
+    await session.fullCanvas();
     const editor = session.editor();
     const dir = path.join(session.workspace, session.fixture);
     const main = path.join(dir, 'Main.dc.html');
