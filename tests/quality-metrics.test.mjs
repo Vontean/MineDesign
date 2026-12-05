@@ -7,9 +7,9 @@ import { countDynamic, countExplicitAny, countInstallExports, countTscErrors, lo
 const recorded = {
   dynamic: 59196,
   explicitAny: 65,
-  tscErrors: 120,
+  tscErrors: 119,
   longFiles: 121,
-  installExports: 764,
+  installExports: 601,
 };
 
 function ratchet(name, actual) {
