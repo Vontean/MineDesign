@@ -50,7 +50,7 @@
 <div id="compose" class="comment-composer" role="dialog" hidden>
   <svg class="comment-pin" viewBox="0 0 28 28" aria-hidden="true"><path d="M2 26 2 14A12 12 0 1 1 14 26Z"/></svg>
   <form id="compose-form" class="comment-bar">
-    <textarea id="comment" rows="1" maxlength="4000" data-i18n-aria="commentField" data-i18n-placeholder="commentPlaceholder"></textarea>
+    <div id="comment" class="mdn-mention-field" contenteditable="plaintext-only" role="textbox" aria-multiline="true" spellcheck="false" data-i18n-aria="commentField" data-i18n-data-placeholder="commentPlaceholder"></div>
     <button id="compose-add" class="comment-submit" type="submit" data-i18n-label="add" disabled><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button>
   </form>
 </div>

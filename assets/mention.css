@@ -1,0 +1,38 @@
+/* 评论 @ 引用：@chip 与引用面板（packages/editor-host/src/shared/mention-input.ts）。只引用 --mdn-* 语义 token；构建时注入外壳与两个编辑器页面。 */
+.mdn-mention-chip { display: inline-flex; align-items: center; gap: var(--mdn-space); max-width: 100%; margin: 0 1px; padding: 0 calc(var(--mdn-space) * 1.5) 0 var(--mdn-space); border-radius: var(--mdn-radius-sm); background: var(--mdn-accent-soft); color: var(--mdn-accent); font-size: var(--mdn-text-xs); font-weight: var(--mdn-weight-medium); line-height: 18px; vertical-align: baseline; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; user-select: all; cursor: default; }
+.mdn-mention-chip-mark { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; width: 12px; height: 12px; }
+.mdn-mention-chip-mark .icon { width: 12px; height: 12px; stroke-width: var(--mdn-icon-stroke-strong); }
+.mdn-mention-chip-mark.mdn-mention-chip-mark-swatch, .mdn-mention-icon.mdn-mention-icon-swatch { position: relative; overflow: hidden; background: var(--mdn-mention-light); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mdn-text) 16%, transparent); }
+.mdn-mention-chip-mark-swatch { width: 10px; height: 10px; border-radius: 3px; }
+/* 色块右下半为深色值 */
+.mdn-mention-chip-mark-swatch::after, .mdn-mention-icon-swatch::after { content: ""; position: absolute; inset: 0; background: var(--mdn-mention-dark); clip-path: polygon(100% 0, 100% 100%, 0 100%); box-shadow: inherit; }
+
+/* 引用面板：浮层外观同菜单（不透明浮层底、下拉投影、圆角 lg） */
+.mdn-mention { position: fixed; z-index: 2147483000; display: flex; flex-direction: column; max-height: min(360px, calc(100vh - 16px)); overflow: hidden; border-radius: var(--mdn-radius-lg); background: var(--mdn-elevated); box-shadow: var(--mdn-shadow-overlay); color: var(--mdn-text); font-family: var(--mdn-font); font-size: var(--mdn-text-sm); font-weight: var(--mdn-weight); line-height: 18px; }
+.mdn-mention[hidden] { display: none; }
+.mdn-mention-head { display: flex; flex-shrink: 0; align-items: center; justify-content: space-between; gap: calc(var(--mdn-space) * 2); min-height: 32px; padding: 0 calc(var(--mdn-space) * 3); border-bottom: 1px solid var(--mdn-border); color: var(--mdn-text-tertiary); font-size: var(--mdn-text-xs); }
+.mdn-mention-crumb { min-width: 0; overflow: hidden; color: var(--mdn-text-secondary); font-weight: var(--mdn-weight-medium); text-overflow: ellipsis; white-space: nowrap; }
+.mdn-mention-back { display: inline-flex; align-items: center; gap: 2px; height: 24px; margin-left: calc(var(--mdn-space) * -2); padding: 0 calc(var(--mdn-space) * 2) 0 var(--mdn-space); border: 0; border-radius: var(--mdn-radius-md); background: transparent; color: var(--mdn-text); font: inherit; font-weight: var(--mdn-weight-medium); cursor: pointer; }
+.mdn-mention-back:hover { background: var(--mdn-ghost-hover); }
+.mdn-mention-back .icon { width: 14px; height: 14px; }
+.mdn-mention-list { flex: 1; min-height: 0; overflow-y: auto; padding: var(--mdn-space); overscroll-behavior: contain; }
+.mdn-mention-section { padding: calc(var(--mdn-space) * 2) calc(var(--mdn-space) * 2) var(--mdn-space); color: var(--mdn-text-tertiary); font-size: var(--mdn-text-xs); font-weight: var(--mdn-weight-medium); }
+.mdn-mention-row { display: flex; align-items: center; gap: calc(var(--mdn-space) * 2); min-height: 32px; padding: var(--mdn-space) calc(var(--mdn-space) * 2); border-radius: var(--mdn-radius-md); cursor: pointer; }
+.mdn-mention-row[aria-selected="true"] { background: var(--mdn-ghost-active); }
+.mdn-mention-icon { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: var(--mdn-radius-sm); background: var(--mdn-ghost-hover); color: var(--mdn-text-secondary); }
+.mdn-mention-icon .icon { width: 14px; height: 14px; stroke-width: var(--mdn-icon-stroke); }
+.mdn-mention-icon.mdn-mention-icon-swatch { width: 20px; height: 20px; margin: 2px; border-radius: var(--mdn-radius-sm); }
+.mdn-mention-main { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.mdn-mention-title, .mdn-mention-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mdn-mention-title { font-weight: var(--mdn-weight-medium); }
+.mdn-mention-title mark { background: transparent; color: var(--mdn-accent); }
+.mdn-mention-sub { color: var(--mdn-text-tertiary); font-family: var(--mdn-font-mono); font-size: var(--mdn-text-xs); line-height: 16px; }
+.mdn-mention-trailing { display: inline-flex; flex-shrink: 0; align-items: center; gap: 2px; color: var(--mdn-text-tertiary); font-size: var(--mdn-text-xs); font-variant-numeric: tabular-nums; }
+.mdn-mention-trailing .icon { width: 14px; height: 14px; }
+.mdn-mention-empty { padding: calc(var(--mdn-space) * 4) calc(var(--mdn-space) * 3); color: var(--mdn-text-tertiary); text-align: center; }
+.mdn-mention-note { margin: var(--mdn-space) var(--mdn-space) 0; padding: calc(var(--mdn-space) * 2); border-top: 1px solid var(--mdn-border); color: var(--mdn-text-tertiary); font-size: var(--mdn-text-xs); line-height: 16px; }
+.mdn-mention-foot { display: flex; flex-shrink: 0; justify-content: space-between; gap: calc(var(--mdn-space) * 2); padding: calc(var(--mdn-space) * 1.5) calc(var(--mdn-space) * 3); border-top: 1px solid var(--mdn-border); color: var(--mdn-text-tertiary); font-size: var(--mdn-text-xs); line-height: 16px; }
+
+/* 可输入 chip 的评论框：保留换行，空内容显示占位 */
+.mdn-mention-field { white-space: pre-wrap; overflow-wrap: anywhere; outline: none; cursor: text; }
+.mdn-mention-field[data-empty]::before { content: attr(data-placeholder); color: var(--mdn-text-tertiary); pointer-events: none; }

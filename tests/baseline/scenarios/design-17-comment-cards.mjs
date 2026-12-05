@@ -62,7 +62,7 @@ export default {
     const panel = editor.getByTestId('mdn-feedback');
     const edit = panel.getByTestId('mdn-feedback-edit-field');
     await edit.waitFor();
-    assert.equal(await edit.inputValue(), longText);
+    assert.equal(await edit.innerText(), longText);
     const geometry = await edit.evaluate(element => {
       const list = element.closest('ol');
       const visible = list.getBoundingClientRect();

@@ -6,7 +6,8 @@
   "exports": {
     ".": "./src/shared/index.ts",
     "./design": "./src/design/index.ts",
-    "./design-system": "./src/design-system/index.ts"
+    "./design-system": "./src/design-system/index.ts",
+    "./mention-input": "./src/shared/mention-input.ts"
   },
   "dependencies": {
     "@minedesign/contracts": "*"
