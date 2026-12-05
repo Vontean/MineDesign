@@ -8,7 +8,7 @@ import { normalizeProjectBlobPaths } from "../preview/blob-paths";
 import {
   buildPreviewDocument,
   evaluationOnlyDocumentHtml as buildPreviewFromFiles,
-  PreviewBuildDocumentStringify,
+  previewDocumentCacheKey,
 } from "../preview/build-document";
 import { collectProjectDependencyFiles } from "../preview/dependency-graph";
 import { createLinkedFileScript, runtimeModuleBlobs, runtimeModuleUrls } from "../preview/module-cache";
@@ -39,7 +39,7 @@ export function compileArtboardPreview(
   frameless: boolean,
 ) {
   const addressEnabled = artboardsAtAddressEnabled();
-  const cacheKey = PreviewBuildDocumentStringify({
+  const cacheKey = previewDocumentCacheKey({
     partMin: effectiveDesignPartMinScale(),
     frameless,
     assets,
@@ -61,7 +61,7 @@ export function compileArtboardPreview(
       });
     }
     const normalizedFiles = normalizeProjectBlobPaths(published?.files ?? dependencies);
-    const rootSheets = new Set();
+    const rootSheets = new Set<string>();
     const { doc, parts, sheetUrls, byAddress } = buildPreviewDocument(
       normalizedFiles,
       file,

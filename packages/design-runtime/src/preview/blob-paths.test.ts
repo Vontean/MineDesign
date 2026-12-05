@@ -1,10 +1,7 @@
-import { beforeAll, expect, it } from 'vitest';
-import { installPreviewComponentImports } from './component-imports';
+import { expect, it } from 'vitest';
 import { blobPlaceholderImage, normalizeBlobAssetPaths, normalizeProjectBlobPaths } from './blob-paths';
 
 const id = '0123456789abcdef0123456789abcdef';
-
-beforeAll(() => installPreviewComponentImports()());
 
 it('相对写法的素材路径统一成 前缀/_blob/id', () => {
   expect(normalizeBlobAssetPaths(`<img src="_blob/${id}">`)).toBe(`<img src="/_blob/${id}">`);

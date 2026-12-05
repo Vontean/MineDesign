@@ -5,6 +5,7 @@ import { buildPreviewDocument, evaluationOnlyDocumentHtml as ghostSrcdoc } from 
 import { collectProjectDependencyFiles } from "../../preview/dependency-graph";
 import { createLinkedFileScript, runtimeModuleBlobs, runtimeModuleUrls } from "../../preview/module-cache";
 import { type ProjectFiles } from "../../preview/asset-rewriting";
+import type { RuntimeAssets } from "../../preview/runtime-loading";
 
 const dragGhostFilename = "__drag-ghost.dc.html";
 
@@ -46,7 +47,7 @@ interface GhostArtboard {
 }
 
 interface DragGhostDependencies {
-  readonly assets: unknown;
+  readonly assets: RuntimeAssets;
   readonly doc: { content(): { files: ProjectFiles } };
   readonly artboardEntriesRef: { current: ReadonlyMap<string, GhostArtboard> };
   readonly setDragPreview: (update: (state: DragPreviewState | null) => DragPreviewState | null) => void;

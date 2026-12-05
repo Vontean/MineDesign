@@ -7,7 +7,7 @@ import {
 } from "../design-system/published-files";
 import { notifyUndoGesture } from "../editor/history-ownership";
 import { TheArtboardRuntimeDidNotLoadMessage } from "../preview/build-document";
-import { DcAddressRefusedValue } from "../preview/dependency-injection";
+import { addressRefusedMessageKey } from "../preview/dependency-injection";
 import { markRuntimeUrlBlocked } from "../preview/runtime-loading";
 import { unblockDesignFramesReady } from "./frame-readiness";
 import { reactCanvasShape } from "./shape";
@@ -82,7 +82,7 @@ export function usePreviewRecovery(options: PreviewRecoveryOptions) {
       recoverBootFailure(failure.e, failure.u, source);
       return true;
     }
-    if (DcAddressRefusedValue in message) {
+    if (addressRefusedMessageKey in message) {
       recoverAddressFailure((message as { u?: unknown }).u);
       return true;
     }

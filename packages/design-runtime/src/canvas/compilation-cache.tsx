@@ -5,8 +5,8 @@ import {
 import { load_react_jsx_runtime } from "../dependencies";
 import { getDesignSystemFiles, getDesignSystemFileUrl } from "../design-system/published-files";
 import { toModuleNamespace } from "../module-helpers";
-import { PreviewAddressedArtboardsTest } from "../preview/addressed-artboards";
-import { PreviewBuildDocumentResolvedValue } from "../preview/build-document";
+import { isDcHtmlPath } from "../preview/addressed-artboards";
+import { defaultPartMinLength } from "../preview/build-document";
 import { isStandaloneStylesheet } from "../preview/css-rewriting";
 
 var jsx_ip: Dynamic;
@@ -26,7 +26,7 @@ function selectPageFiles(files?: Dynamic): Dynamic {
       pages: Object.fromEntries(
         Object.entries(files).filter(
           ([filePath]: Dynamic): Dynamic =>
-            PreviewAddressedArtboardsTest(filePath),
+            isDcHtmlPath(filePath),
         ),
       ),
     });
@@ -100,7 +100,7 @@ function effectiveDesignPartMinScale(): Dynamic {
   let __designPartMin: Dynamic = (globalThis as Dynamic).__designPartMin;
   return typeof __designPartMin == "number" && __designPartMin >= 0
     ? __designPartMin
-    : PreviewBuildDocumentResolvedValue;
+    : defaultPartMinLength;
 }
 function recordDesignEditActivity(): Dynamic {
   lastDesignEditAt = performance.now();
