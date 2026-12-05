@@ -193,7 +193,6 @@ import { installEditorCssShorthand } from "./editor/css/shorthand";
 import { installEditorCssGrid } from "./editor/css/grid";
 import { installEditorInspectorPropertySchema } from "./editor/inspector/property-schema";
 import { installEditorSvgArrows } from "./editor/svg/arrows";
-import { installEditorComponentsImports } from "./editor/components/imports";
 import { installEditorHtmlAuthoring } from "./editor/html/authoring";
 import { installEditorModelDomText } from "./editor/model/dom-text";
 import { installEditorModelLabels } from "./editor/model/labels";
@@ -277,7 +276,6 @@ import { installEditorModelPublishing } from "./editor/model/publishing";
 import { installEditorModelThreeWayMerge } from "./editor/model/three-way-merge";
 import { installEditorModelModelState } from "./editor/model/model-state";
 import { installEditorModelUseDcModel } from "./editor/model/use-dc-model";
-import { installEditorComponentsPropCache } from "./editor/components/prop-cache";
 import { installEditorComponentsUseDcProps } from "./editor/components/use-dc-props";
 import { installEditorTextDeferredInput } from "./editor/text/deferred-input";
 import { installEditorTextTypingTarget } from "./editor/text/typing-target";
@@ -337,23 +335,13 @@ import { installEditorPropertiesPrimitives } from "./editor/properties/primitive
 import { installEditorPropertiesRow } from "./editor/properties/row";
 import { installEditorPropertiesSection } from "./editor/properties/section";
 import { installEditorPropertiesTooltip } from "./editor/properties/tooltip";
-import { installEditorPropertiesToolOptions } from "./editor/properties/tool-options";
 import { installEditorPropertiesNumericScrubber } from "./editor/properties/numeric-scrubber";
-import { installEditorPropertiesNumericInput } from "./editor/properties/numeric-input";
 import { installEditorPropertiesPickerSearch } from "./editor/properties/picker-search";
-import { installEditorPropertiesSelect } from "./editor/properties/select";
-import { installEditorPropertiesGradientEditor } from "./editor/properties/gradient-editor";
-import { installEditorPropertiesColorSwatches } from "./editor/properties/color-swatches";
-import { installEditorPropertiesColorPicker } from "./editor/properties/color-picker";
-import { installEditorPropertiesRows } from "./editor/properties/rows";
-import { installEditorComponentsPropEditors } from "./editor/components/prop-editors";
-import { installEditorComponentsPropsPanel } from "./editor/components/props-panel";
 import { installEditorChromeRoot } from "./editor/chrome/root";
 import { installEditorChromePanelShell } from "./editor/chrome/panel-shell";
 import { installEditorChromePanelWidth } from "./editor/chrome/panel-width";
 import { installEditorChromeResizeGrip } from "./editor/chrome/resize-grip";
 import { installEditorChromePanelClose } from "./editor/chrome/panel-close";
-import { installEditorPropertiesSegments } from "./editor/properties/segments";
 import { installEditorPropertiesSides } from "./editor/properties/sides";
 import { installEditorMediaCropEditor } from "./editor/media/crop-editor";
 import { installEditorSessionStripPointerState } from "./editor/session-strip/pointer-state";
@@ -364,37 +352,24 @@ import { installCollaborationPeerBadge } from "./collaboration/peer-badge";
 import { installEditorSessionStripPopover } from "./editor/session-strip/popover";
 import { installEditorPropertiesEffectPopup } from "./editor/properties/effect-popup";
 import { installEditorPropertiesStyleBag } from "./editor/properties/style-bag";
-import { installEditorPropertiesEffectsSection } from "./editor/properties/effects-section";
 import { installEditorPropertiesShadowEffects } from "./editor/properties/shadow-effects";
-import { installEditorPropertiesLiveScrub } from "./editor/properties/live-scrub";
 import { installEditorPropertiesCssEffects } from "./editor/properties/css-effects";
-import { installEditorPropertiesDropShadowEditor } from "./editor/properties/drop-shadow-editor";
 import { installEditorPropertiesTokenColorPicker } from "./editor/properties/token-color-picker";
-import { installEditorPropertiesAssetPicker } from "./editor/properties/asset-picker";
 import { installEditorCssGradients } from "./editor/css/gradients";
-import { installEditorPropertiesBackgroundEditor } from "./editor/properties/background-editor";
 import { installEditorPropertiesShadowRow } from "./editor/properties/shadow-row";
 import { installEditorPropertiesSizingRow } from "./editor/properties/sizing-row";
-import { installEditorPropertiesInheritedField } from "./editor/properties/inherited-field";
 import { installEditorPropertiesCssNumberRow } from "./editor/properties/css-number-row";
 import { installEditorPropertiesGridRow } from "./editor/properties/grid-row";
 import { installEditorPropertiesCssValueRow } from "./editor/properties/css-value-row";
 import { installEditorPropertiesFontWeightRow } from "./editor/properties/font-weight-row";
-import { installEditorPropertiesTransformRow } from "./editor/properties/transform-row";
 import { installEditorPropertiesAlignmentRow } from "./editor/properties/alignment-row";
-import { installEditorPropertiesFontFamilyRow } from "./editor/properties/font-family-row";
-import { installEditorPropertiesColorRow } from "./editor/properties/color-row";
-import { installEditorPropertiesInspectorField } from "./editor/properties/inspector-field";
 import { installEditorComponentsAttributePropsPanel } from "./editor/components/attribute-props-panel";
 import { installEditorComponentsTypeInference } from "./editor/components/type-inference";
-import { installEditorComponentsDeclarationResolver } from "./editor/components/declaration-resolver";
 import { installEditorComponentsTypeInferenceWorker } from "./editor/components/type-inference-worker";
 import { installEditorMediaObjectCrop } from "./editor/media/object-crop";
 import { installEditorSessionElementState } from "./editor/session/element-state";
 import { installEditorSessionArtboardState } from "./editor/session/artboard-state";
 import { installEditorMediaPlaybackControls } from "./editor/media/playback-controls";
-import { installEditorPropertiesBoxLayout } from "./editor/properties/box-layout";
-import { installEditorPropertiesLayoutSection } from "./editor/properties/layout-section";
 import { installEditorPropertiesAppearanceSection } from "./editor/properties/appearance-section";
 import { installEditorInspectorAnnotation } from "./editor/inspector/annotation";
 import { installEditorInspectorClassTargets } from "./editor/inspector/class-targets";
@@ -419,7 +394,6 @@ import { installEditorModelSelectionRelocation } from "./editor/model/selection-
 import { installEditorModelAdoption } from "./editor/model/adoption";
 import { installEditorLayoutGroupCapture } from "./editor/layout/group-capture";
 import { installEditorLayoutGrouping } from "./editor/layout/grouping";
-import { installEditorComponentsDetach } from "./editor/components/detach";
 import { installEditorInsertImageTransfer } from "./editor/insert/image-transfer";
 import { installEditorMediaImageReplacement } from "./editor/media/image-replacement";
 import { installEditorLayoutMoveElements } from "./editor/layout/move-elements";
@@ -430,10 +404,8 @@ import { installEditorChromeToolSelector } from "./editor/chrome/tool-selector";
 import { installEditorTools } from "./editor/tools";
 import { installEditorPropertiesPanel } from "./editor/properties-panel";
 import { installCanvasArtboardFocus } from "./canvas/artboard-focus";
-import { installCanvasArtboardTweaks } from "./canvas/artboard-tweaks";
 import { installCanvasSelectionChrome } from "./canvas/selection-chrome";
 import { installPropertiesQuickPanels } from "./properties/quick-panels";
-import { installPropertiesQuickPanelBindings } from "./properties/quick-panel-bindings";
 import { installAssetsImagePreviews } from "./assets/image-previews";
 import { installEditorHistoryOwnership } from "./editor/history-ownership";
 import { installEditorPrimaryModifier } from "./editor/primary-modifier";
@@ -450,7 +422,6 @@ import { installCanvasLayoutGuides } from "./canvas/layout-guides";
 import { installCanvasSpacePan } from "./canvas/space-pan";
 import { installCanvasKeyboardActivation } from "./canvas/keyboard-activation";
 import { installCanvasDeferredClick } from "./canvas/deferred-click";
-import { installPropertiesSelectionQuickActions } from "./properties/selection-quick-actions";
 import { installPropertiesAnnotationQuickActions } from "./properties/annotation-quick-actions";
 import { installCanvasHeaderTheme } from "./canvas/header-theme";
 import { installCanvasPastePlacement } from "./canvas/paste-placement";
@@ -754,7 +725,6 @@ export function createDesignRuntime(
     installEditorCssGrid(),
     installEditorInspectorPropertySchema(),
     installEditorSvgArrows(),
-    installEditorComponentsImports(),
     installEditorHtmlAuthoring(),
     installEditorModelDomText(),
     installEditorModelLabels(),
@@ -838,7 +808,6 @@ export function createDesignRuntime(
     installEditorModelThreeWayMerge(),
     installEditorModelModelState(),
     installEditorModelUseDcModel(),
-    installEditorComponentsPropCache(),
     installEditorComponentsUseDcProps(),
     installEditorTextDeferredInput(),
     installEditorTextTypingTarget(),
@@ -898,23 +867,13 @@ export function createDesignRuntime(
     installEditorPropertiesRow(),
     installEditorPropertiesSection(),
     installEditorPropertiesTooltip(),
-    installEditorPropertiesToolOptions(),
     installEditorPropertiesNumericScrubber(),
-    installEditorPropertiesNumericInput(),
     installEditorPropertiesPickerSearch(),
-    installEditorPropertiesSelect(),
-    installEditorPropertiesGradientEditor(),
-    installEditorPropertiesColorSwatches(),
-    installEditorPropertiesColorPicker(),
-    installEditorPropertiesRows(),
-    installEditorComponentsPropEditors(),
-    installEditorComponentsPropsPanel(),
     installEditorChromeRoot(),
     installEditorChromePanelShell(),
     installEditorChromePanelWidth(),
     installEditorChromeResizeGrip(),
     installEditorChromePanelClose(),
-    installEditorPropertiesSegments(),
     installEditorPropertiesSides(),
     installEditorMediaCropEditor(),
     installEditorSessionStripPointerState(),
@@ -925,37 +884,24 @@ export function createDesignRuntime(
     installEditorSessionStripPopover(),
     installEditorPropertiesEffectPopup(),
     installEditorPropertiesStyleBag(),
-    installEditorPropertiesEffectsSection(),
     installEditorPropertiesShadowEffects(),
-    installEditorPropertiesLiveScrub(),
     installEditorPropertiesCssEffects(),
-    installEditorPropertiesDropShadowEditor(),
     installEditorPropertiesTokenColorPicker(),
-    installEditorPropertiesAssetPicker(),
     installEditorCssGradients(),
-    installEditorPropertiesBackgroundEditor(),
     installEditorPropertiesShadowRow(),
     installEditorPropertiesSizingRow(),
-    installEditorPropertiesInheritedField(),
     installEditorPropertiesCssNumberRow(),
     installEditorPropertiesGridRow(),
     installEditorPropertiesCssValueRow(),
     installEditorPropertiesFontWeightRow(),
-    installEditorPropertiesTransformRow(),
     installEditorPropertiesAlignmentRow(),
-    installEditorPropertiesFontFamilyRow(),
-    installEditorPropertiesColorRow(),
-    installEditorPropertiesInspectorField(),
     installEditorComponentsAttributePropsPanel(),
     installEditorComponentsTypeInference(),
-    installEditorComponentsDeclarationResolver(),
     installEditorComponentsTypeInferenceWorker(),
     installEditorMediaObjectCrop(),
     installEditorSessionElementState(),
     installEditorSessionArtboardState(),
     installEditorMediaPlaybackControls(),
-    installEditorPropertiesBoxLayout(),
-    installEditorPropertiesLayoutSection(),
     installEditorPropertiesAppearanceSection(),
     installEditorInspectorAnnotation(),
     installEditorInspectorClassTargets(),
@@ -980,7 +926,6 @@ export function createDesignRuntime(
     installEditorModelAdoption(),
     installEditorLayoutGroupCapture(),
     installEditorLayoutGrouping(),
-    installEditorComponentsDetach(),
     installEditorInsertImageTransfer(),
     installEditorMediaImageReplacement(),
     installEditorLayoutMoveElements(),
@@ -991,10 +936,8 @@ export function createDesignRuntime(
     installEditorTools(),
     installEditorPropertiesPanel(),
     installCanvasArtboardFocus(),
-    installCanvasArtboardTweaks(),
     installCanvasSelectionChrome(),
     installPropertiesQuickPanels(),
-    installPropertiesQuickPanelBindings(),
     installAssetsImagePreviews(),
     installEditorHistoryOwnership(),
     installEditorPrimaryModifier(),
@@ -1011,7 +954,6 @@ export function createDesignRuntime(
     installCanvasSpacePan(),
     installCanvasKeyboardActivation(),
     installCanvasDeferredClick(),
-    installPropertiesSelectionQuickActions(),
     installPropertiesAnnotationQuickActions(),
     installCanvasHeaderTheme(),
     installCanvasPastePlacement(),

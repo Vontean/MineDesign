@@ -13,7 +13,17 @@ import { PropertySelect } from "./select";
 import { ensureWebFonts, TypographyFontCatalogMapValue, TypographyFontCatalogSerifSansSerifPattern } from "../../fonts/font-catalog";
 import { displayFontFamily } from "../typography/font-family";
 
-var PropertiesFontFamilyRowTest: Dynamic;
+const PropertiesFontFamilyRowTest = (familyName?: Dynamic): Dynamic =>
+  TypographyFontCatalogSerifSansSerifPattern.test(familyName)
+    ? {
+        fontFamily: familyName,
+      }
+    : /^[\w .-]+$/.test(familyName)
+      ? {
+          fontFamily: `'${familyName}', sans-serif`,
+        }
+      : undefined;
+
 function normalizedFontFamilyOption(familyName?: Dynamic): Dynamic {
   let entry: Dynamic = PropertiesAlignmentRowCache.get(
     familyName.toLowerCase(),
@@ -125,17 +135,3 @@ export {
   PropertiesFontFamilyRowTest,
   PropertyFontFamilyRow,
 };
-export function installEditorPropertiesFontFamilyRow(): () => void {
-  return () => {
-    PropertiesFontFamilyRowTest = (familyName?: Dynamic): Dynamic =>
-      TypographyFontCatalogSerifSansSerifPattern.test(familyName)
-        ? {
-            fontFamily: familyName,
-          }
-        : /^[\w .-]+$/.test(familyName)
-          ? {
-              fontFamily: `'${familyName}', sans-serif`,
-            }
-          : undefined;
-  };
-}

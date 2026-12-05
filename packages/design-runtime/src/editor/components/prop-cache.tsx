@@ -2,11 +2,9 @@
 import {
   type Dynamic,
 } from "../../runtime-types";
-import { load_react } from "../../dependencies";
-import { toModuleNamespace } from "../../module-helpers";
 
-var reactComponentsPropCache: Dynamic;
-var ComponentsPropCacheCache: Dynamic;
+const ComponentsPropCacheCache = new Map();
+
 function getComponentPropsCache(projectPath?: Dynamic, filePath?: Dynamic): Dynamic {
   let fileCaches: Dynamic = ComponentsPropCacheCache.get(projectPath);
   fileCaches || ((fileCaches = new Map()), ComponentsPropCacheCache.set(projectPath, fileCaches));
@@ -61,14 +59,4 @@ export {
   clearUnsavedComponentProps,
   ComponentsPropCacheCache,
   getComponentPropsCache,
-  reactComponentsPropCache,
 };
-export function installEditorComponentsPropCache(): () => void {
-  return () => {
-    reactComponentsPropCache = toModuleNamespace(
-      load_react(),
-      1,
-    );
-    ComponentsPropCacheCache = new Map();
-  };
-}

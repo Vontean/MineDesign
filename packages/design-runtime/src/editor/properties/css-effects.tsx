@@ -4,27 +4,52 @@ import { uiMessage } from '@minedesign/contracts/ui-messages';
 import {
   type Dynamic,
 } from "../../runtime-types";
-import { reactComponentsPropsPanel } from "../components/props-panel";
 import { classifyStyleValue, parseCssNumber } from "../css/values";
 import { useInspectorContext } from "../inspector/context-part-2";
 import { DropShadowEditor } from "./drop-shadow-editor";
 import { EffectsSection } from "./effects-section";
-import { jsxPropertiesLiveScrub, useStyleCommitScrub } from "./live-scrub";
+import { useStyleCommitScrub } from "./live-scrub";
 import { equalStyleBags } from "./style-bag";
 import { validateStyleColor } from "../style-schema/color-and-font";
 import { styleObjectToCss } from "../style-schema/css";
 import { styleFieldBoundsValue, StyleSchemaShadowXYBlurConfig } from "../style-schema/shadow";
 import { StyleSchemaValuesLimit } from "../style-schema/values";
+import * as reactComponentsPropsPanel from "react";
+import * as jsxPropertiesLiveScrub from "react/jsx-runtime";
 
-var ParagraphValue: Dynamic;
-var PropertiesCssEffectsMin: Dynamic;
-var PropertiesCssEffectsBoxShadowTextShadowFilterConfig: Dynamic;
-var PropertiesCssEffectsBoxShadowFilterBackdropFilterValues: Dynamic;
-var PropertiesCssEffectsBoxShadowTextShadowFilterValues: Dynamic;
+const ParagraphValue = "paragraph";
+const PropertiesCssEffectsMin = (candidate?: Dynamic, bounds?: Dynamic): Dynamic =>
+  candidate >= bounds.min &&
+  candidate <= bounds.max &&
+  Math.round(candidate * 10) / 10 === candidate;
+const PropertiesCssEffectsBoxShadowTextShadowFilterConfig: Record<string, string> = {
+  boxShadow: "box-shadow",
+  textShadow: "text-shadow",
+  filter: "filter",
+  backdropFilter: "backdrop-filter",
+};
+const PropertiesCssEffectsBoxShadowFilterBackdropFilterValues = [
+  "boxShadow",
+  "filter",
+  "backdropFilter",
+];
+const PropertiesCssEffectsBoxShadowTextShadowFilterValues = [
+  "boxShadow",
+  "textShadow",
+  "filter",
+  "backdropFilter",
+];
+const WebkitBackdropFilterValue = "-webkit-backdrop-filter";
+const PropertiesCssEffectsXYBlurConfig = {
+  x: 0,
+  y: 1,
+  blur: 3,
+  color: "#00000033",
+};
+
 const ThisTextAlreadyHasAShadowMessage = (): string => uiMessage("inspector.cssEffects.thisTextAlreadyHasA");
 const NotOnShapesInsideAGraphicMessage = (): string => uiMessage("inspector.cssEffects.notOnShapesInsideA");
-var WebkitBackdropFilterValue: Dynamic;
-var PropertiesCssEffectsXYBlurConfig: Dynamic;
+
 var shadowControlRanges: Dynamic;
 function useEditorColorSwatches(): Dynamic {
   let { designColorTokens: designColorTokens }: Dynamic = useInspectorContext();
@@ -515,35 +540,13 @@ export {
 };
 export function installEditorPropertiesCssEffects(): () => void {
   return () => {
-    ParagraphValue = "paragraph";
-    PropertiesCssEffectsMin = (candidate?: Dynamic, bounds?: Dynamic): Dynamic =>
-      candidate >= bounds.min &&
-      candidate <= bounds.max &&
-      Math.round(candidate * 10) / 10 === candidate;
-    PropertiesCssEffectsBoxShadowTextShadowFilterConfig = {
-      boxShadow: "box-shadow",
-      textShadow: "text-shadow",
-      filter: "filter",
-      backdropFilter: "backdrop-filter",
-    };
-    PropertiesCssEffectsBoxShadowFilterBackdropFilterValues = [
-      "boxShadow",
-      "filter",
-      "backdropFilter",
-    ];
-    PropertiesCssEffectsBoxShadowTextShadowFilterValues = [
-      "boxShadow",
-      "textShadow",
-      "filter",
-      "backdropFilter",
-    ];
-    WebkitBackdropFilterValue = "-webkit-backdrop-filter";
-    PropertiesCssEffectsXYBlurConfig = {
-      x: 0,
-      y: 1,
-      blur: 3,
-      color: "#00000033",
-    };
+    
+    
+    
+    
+    
+    
+    
     shadowControlRanges = {
       x: {
         ...StyleSchemaShadowXYBlurConfig.x,

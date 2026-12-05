@@ -3,13 +3,9 @@ import {
   type Dynamic,
 } from "../../runtime-types";
 import { Icon } from "../../cds/components/icon";
-import { initializeCdsIndex } from "../../cds/index";
-import { load_react } from "../../dependencies";
-import { PropertiesTooltipColorGradientConfig, reactForToolSegmentOption } from "./tooltip";
-import { toModuleNamespace } from "../../module-helpers";
+import { PropertiesTooltipColorGradientConfig } from "./tooltip";
+import * as reactForToolSegmentOption from "react";
 
-var reactPropertiesToolOptions: Dynamic;
-var reactForUseNumericScrub: Dynamic;
 function toolSegmentOption(
   optionValue?: Dynamic,
   tooltipText?: Dynamic,
@@ -75,20 +71,5 @@ function PropertyOptionIcon({
 }
 export {
   PropertyOptionIcon,
-  reactPropertiesToolOptions,
-  reactForUseNumericScrub,
   toolSegmentOption,
 };
-export function installEditorPropertiesToolOptions(): () => void {
-  return () => {
-    reactPropertiesToolOptions = toModuleNamespace(
-      load_react(),
-      1,
-    );
-    initializeCdsIndex();
-    reactForUseNumericScrub = toModuleNamespace(
-      load_react(),
-      1,
-    );
-  };
-}

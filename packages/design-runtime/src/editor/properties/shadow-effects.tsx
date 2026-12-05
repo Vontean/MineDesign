@@ -3,16 +3,15 @@ import { useUiLocale } from '../../ui-locale.ts';
 import {
   type Dynamic,
 } from "../../runtime-types";
-import { load_react } from "../../dependencies";
 import { ColorEffectButton, PropertyEditorPopover, RemovePropertyButton, ShadowEditor } from "./effect-popup";
 import { PropertyNumberRow, PropertyTextRow } from "./rows";
-import { asFiniteStyleNumber, asStyleString, clampStyleRangeField, PropertiesStyleBagItems, filterRangeFields as effectRangeFields, propertyDefaultEditorValue, propertyValidatorForNode, reactPropertiesStyleBag, shadowEffectLabel, styleRangeField, styleRangeFieldValue } from "./style-bag";
+import { asFiniteStyleNumber, asStyleString, clampStyleRangeField, PropertiesStyleBagItems, filterRangeFields as effectRangeFields, propertyDefaultEditorValue, propertyValidatorForNode, shadowEffectLabel, styleRangeField, styleRangeFieldValue } from "./style-bag";
 import { validateStyleColor } from "../style-schema/color-and-font";
 import { shadowFieldBounds } from "../style-schema/shadow";
-import { toModuleNamespace } from "../../module-helpers";
+import * as reactPropertiesStyleBag from "react";
 
 var PropertiesShadowEffectsFromEntriesValue: Dynamic;
-var reactPropertiesShadowEffects: Dynamic;
+
 function canonicalStyleColor(colorText?: Dynamic): Dynamic {
   let validation: Dynamic = validateStyleColor(colorText);
   return typeof validation == "string"
@@ -318,7 +317,6 @@ export {
   canonicalStyleColor,
   normalizeShadowEditorValue,
   PropertiesShadowEffectsFromEntriesValue,
-  reactPropertiesShadowEffects,
   setOptionalEffectField,
   shadowEditorValue,
   ShadowEffectRow,
@@ -338,9 +336,6 @@ export function installEditorPropertiesShadowEffects(): () => void {
         ],
       ),
     );
-    reactPropertiesShadowEffects = toModuleNamespace(
-      load_react(),
-      1,
-    );
+    
   };
 }

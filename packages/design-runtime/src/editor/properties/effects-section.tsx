@@ -7,11 +7,17 @@ import {
 import { PropertyActions } from "./primitives";
 import { PropertySection } from "./section";
 import { BlurEffectRow, setOptionalEffectField, ShadowEffectRow } from "./shadow-effects";
-import { asStyleRecord, createStyleBagEditor, defaultShadowValue, InnerShadowNeedsAFillOrMessage, NotOnDiamondOrArrowShapesMessage, ownStyleBagValue, PropertiesStyleBagConstant, PropertiesStyleBagFilterBackdropFilterConfig, propertyEffectLabel, reactPropertiesStyleBag, shadowEffectLabel, styleRecordList } from "./style-bag";
+import { asStyleRecord, createStyleBagEditor, defaultShadowValue, InnerShadowNeedsAFillOrMessage, NotOnDiamondOrArrowShapesMessage, ownStyleBagValue, PropertiesStyleBagConstant, PropertiesStyleBagFilterBackdropFilterConfig, propertyEffectLabel, shadowEffectLabel, styleRecordList } from "./style-bag";
 import { propertyAppliesToNode } from "../style-schema/validation";
 import { StyleSchemaValuesLimit } from "../style-schema/values";
+import * as reactPropertiesStyleBag from "react";
 
-var PropertiesEffectsSectionBoxShadowFilterBackdropFilterValues: Dynamic;
+const PropertiesEffectsSectionBoxShadowFilterBackdropFilterValues = [
+  "boxShadow",
+  "filter",
+  "backdropFilter",
+];
+
 function propertyEffectAddItems(
   nodeKind?: Dynamic,
   styleBag?: Dynamic,
@@ -241,12 +247,3 @@ export {
   PropertiesEffectsSectionBoxShadowFilterBackdropFilterValues,
   propertyEffectAddItems,
 };
-export function installEditorPropertiesEffectsSection(): () => void {
-  return () => {
-    PropertiesEffectsSectionBoxShadowFilterBackdropFilterValues = [
-      "boxShadow",
-      "filter",
-      "backdropFilter",
-    ];
-  };
-}

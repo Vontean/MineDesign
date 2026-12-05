@@ -10,18 +10,22 @@ import { joinClassNames } from "../chrome/overlay-state";
 import { ColorContrastCopySearchColorsLabel as searchLabel, ColorContrastCopyNoMatchesLabel as noMatchesMessage, TypeValue } from "../color/contrast-copy";
 import { alphaCheckerboardBackground, ColorSwatchRow, hsvaToRgbaCss, parseHsvaColor, PickerListGroup, PickerListHeader } from "../color/picker-primitives";
 import { ColorHexInput, ColorPicker } from "../color/picker";
-import { jsxPropertiesGradientEditor, PropertiesGradientEditorColorMixPattern, PropertiesGradientEditorImageCrossFadePattern, PropertiesGradientEditorLabel } from "./gradient-editor";
+import { PropertiesGradientEditorColorMixPattern, PropertiesGradientEditorImageCrossFadePattern, PropertiesGradientEditorLabel } from "./gradient-editor";
 import { PropertiesNumericInputLimit } from "./numeric-input";
 import { pickerSearchInitialIndex, PickerSearchInput, pickerSearchKeyHandler, pickerSearchMatches } from "./picker-search";
 import { PropertyRow } from "./row";
 import { PropertiesSelectOnKeyDownCaptureConfig } from "./select";
 import { toolSegmentOption } from "./tool-options";
-import { reactPropertiesTooltip } from "./tooltip";
+import * as jsxPropertiesGradientEditor from "react/jsx-runtime";
+import * as reactPropertiesTooltip from "react";
 
-var PropertiesColorSwatchesEmpty: Dynamic;
-var PropertiesColorSwatchesTest: Dynamic;
-var PropertiesColorSwatchesLimit: Dynamic;
-var NoneValue: Dynamic;
+const PropertiesColorSwatchesEmpty = (swatch?: Dynamic): Dynamic =>
+  swatch.empty === true || swatch.name === "default";
+const PropertiesColorSwatchesTest = (swatch?: Dynamic): Dynamic =>
+  /^(#|rgba?\(|hsla?\()/i.test((swatch.label ?? swatch.name).trim());
+const PropertiesColorSwatchesLimit = 12;
+const NoneValue = ":none";
+
 function colorWellStyle(paint?: Dynamic): Dynamic {
   if (paint === undefined) return;
   if (
@@ -476,13 +480,3 @@ export {
   PropertiesColorSwatchesTest,
   samePaint,
 };
-export function installEditorPropertiesColorSwatches(): () => void {
-  return () => {
-    PropertiesColorSwatchesEmpty = (swatch?: Dynamic): Dynamic =>
-      swatch.empty === true || swatch.name === "default";
-    PropertiesColorSwatchesTest = (swatch?: Dynamic): Dynamic =>
-      /^(#|rgba?\(|hsla?\()/i.test((swatch.label ?? swatch.name).trim());
-    PropertiesColorSwatchesLimit = 12;
-    NoneValue = ":none";
-  };
-}

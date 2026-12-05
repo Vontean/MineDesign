@@ -17,7 +17,12 @@ import { TextAlignCenterValue, TextAlignJustifyValue, TextAlignLeftValue, TextAl
 import { PropertiesTransformRowRowColumnRowReverseConfig } from "./transform-row";
 import { TypographyFontCatalogItems, GOOGLE_FONT_CATALOG as TypographyFontCatalogWebFonts } from "../../fonts/font-catalog";
 
-var PropertiesAlignmentRowSansSerifMonoConfig: Dynamic;
+const PropertiesAlignmentRowSansSerifMonoConfig: Record<string, string> = {
+  sans: "sans-serif",
+  serif: "serif",
+  mono: "monospace",
+};
+
 var PropertiesAlignmentRowCache: Dynamic;
 function alignmentOptionIcon(propertyName?: Dynamic, optionValue?: Dynamic): Dynamic {
   if (propertyName === "text-align")
@@ -286,11 +291,7 @@ export {
 };
 export function installEditorPropertiesAlignmentRow(): () => void {
   return () => {
-    PropertiesAlignmentRowSansSerifMonoConfig = {
-      sans: "sans-serif",
-      serif: "serif",
-      mono: "monospace",
-    };
+    
     PropertiesAlignmentRowCache = new Map(
       [
         ...TypographyFontCatalogItems,

@@ -5,17 +5,27 @@ import {
   type Dynamic,
 } from "../../runtime-types";
 import { Button } from "../../cds/button/button";
-import { load_react } from "../../dependencies";
 import { ChromeScrollbarLabel, FloatingScrollbar } from "../chrome/scrollbar";
 import { ComponentPropInput } from "./prop-editors";
 import { equalPropValues, isEditablePropMetadata } from "./prop-validation";
-import { jsxPropertiesRows } from "../properties/rows";
 import { PropertySection } from "../properties/section";
-import { toModuleNamespace } from "../../module-helpers";
+import * as jsxPropertiesRows from "react/jsx-runtime";
 
-var reactComponentsPropsPanel: Dynamic;
-var ComponentsPropsPanelCategorical1Categorical2Categorical3Values: Dynamic;
-var ComponentsPropsPanelMutedValues: Dynamic;
+const ComponentsPropsPanelCategorical1Categorical2Categorical3Values = [
+  "categorical-1",
+  "categorical-2",
+  "categorical-3",
+  "categorical-4",
+  "categorical-5",
+  "categorical-6",
+  "categorical-7",
+  "categorical-8",
+];
+const ComponentsPropsPanelMutedValues = [
+  ...ComponentsPropsPanelCategorical1Categorical2Categorical3Values,
+  "muted",
+];
+
 function groupComponentProps(propEntries?: Dynamic): Dynamic {
   let items: Dynamic = [],
     entries: Dynamic = new Map(),
@@ -139,27 +149,4 @@ export {
   ComponentsPropsPanelCategorical1Categorical2Categorical3Values,
   ComponentsPropsPanelMutedValues,
   groupComponentProps,
-  reactComponentsPropsPanel,
 };
-export function installEditorComponentsPropsPanel(): () => void {
-  return () => {
-    reactComponentsPropsPanel = toModuleNamespace(
-      load_react(),
-      1,
-    );
-    ComponentsPropsPanelCategorical1Categorical2Categorical3Values = [
-      "categorical-1",
-      "categorical-2",
-      "categorical-3",
-      "categorical-4",
-      "categorical-5",
-      "categorical-6",
-      "categorical-7",
-      "categorical-8",
-    ];
-    ComponentsPropsPanelMutedValues = [
-      ...ComponentsPropsPanelCategorical1Categorical2Categorical3Values,
-      "muted",
-    ];
-  };
-}

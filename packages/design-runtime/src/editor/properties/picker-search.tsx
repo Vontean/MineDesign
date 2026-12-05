@@ -4,14 +4,16 @@ import {
   type Dynamic,
 } from "../../runtime-types";
 import { TextInput } from "../../cds/components/text-input";
-import { load_react_jsx_runtime } from "../../dependencies";
 import { joinClassNames } from "../chrome/overlay-state";
 import { EditorIcon, PropertiesPrimitivesClassNames } from "./primitives";
-import { toModuleNamespace } from "../../module-helpers";
 
-var jsxPropertiesPickerSearch: Dynamic;
+const PropertiesPickerSearchMdLgConfig: Record<string, string> = {
+  md: "min-h-6",
+  lg: "min-h-7",
+};
+
 var pickerSelectRowClassName: Dynamic;
-var PropertiesPickerSearchMdLgConfig: Dynamic;
+
 function pickerSearchMatches(
   query?: Dynamic,
   ...candidates: Dynamic[]
@@ -161,7 +163,6 @@ function PickerSearchInput({
 }
 export {
   pickerSelectRowClassName,
-  jsxPropertiesPickerSearch,
   pickerSearchInitialIndex,
   PickerSearchInput,
   pickerSearchKeyHandler,
@@ -170,17 +171,11 @@ export {
 };
 export function installEditorPropertiesPickerSearch(): () => void {
   return () => {
-    jsxPropertiesPickerSearch = toModuleNamespace(
-      load_react_jsx_runtime(),
-      1,
-    );
+    
     pickerSelectRowClassName = joinClassNames(
       "group/select flex h-control min-w-0 items-center gap-1.5 border-0 pl-md pr-sm text-left font-sans text-body enabled:cursor-default pointer-coarse:h-10",
       PropertiesPrimitivesClassNames,
     );
-    PropertiesPickerSearchMdLgConfig = {
-      md: "min-h-6",
-      lg: "min-h-7",
-    };
+    
   };
 }

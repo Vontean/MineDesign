@@ -3,16 +3,13 @@ import { useUiLocale } from '../../ui-locale.ts';
 import {
   type Dynamic,
 } from "../../runtime-types";
-import { load_react_jsx_runtime } from "../../dependencies";
 import { announce } from "../accessibility/announcer";
 import { summarizeContrastResults } from "../color/contrast-ui";
 import { evaluateColorContrast } from "../color/contrast";
 import { hsvaToRgbaHex, parseHsvaColor } from "../color/picker-primitives";
 import { ColorSwatchPicker, NoneValue, normalizeColorSwatches } from "./color-swatches";
-import { reactPropertiesTooltip } from "./tooltip";
-import { toModuleNamespace } from "../../module-helpers";
+import * as reactPropertiesTooltip from "react";
 
-var jsxPropertiesColorPicker: Dynamic;
 function ColorPickerWithSwatches({
   value: colorValue,
   unset: unset,
@@ -106,13 +103,4 @@ function ColorPickerWithSwatches({
 }
 export {
   ColorPickerWithSwatches,
-  jsxPropertiesColorPicker,
 };
-export function installEditorPropertiesColorPicker(): () => void {
-  return () => {
-    jsxPropertiesColorPicker = toModuleNamespace(
-      load_react_jsx_runtime(),
-      1,
-    );
-  };
-}

@@ -6,7 +6,6 @@ import {
 } from "../../runtime-types";
 import { Button, Button as Button_r } from "../../cds/button/button";
 import { cn } from "../../cds/theme/class-names";
-import { load_react } from "../../dependencies";
 import { parseEqualGridColumns, serializeEqualGridColumns } from "../css/grid";
 import { parseCssTransform, serializeCssTransform } from "../css/transforms";
 import { parseCssNumber } from "../css/values";
@@ -20,9 +19,7 @@ import { PropertySection } from "./section";
 import { PropertiesSizingRowLeftHcenterRightConfig } from "./sizing-row";
 import { PropertyOptionIcon } from "./tool-options";
 import { tableColumnsIcon, tableRowsIcon } from "./tooltip";
-import { toModuleNamespace } from "../../module-helpers";
 
-var reactPropertiesLayoutSection: Dynamic;
 function LayoutSection({
   rows: rows,
   parentDisplay: parentDisplay,
@@ -846,13 +843,4 @@ export {
   LayoutSection,
   PropertyFlexWrap,
   PropertyGridTracks,
-  reactPropertiesLayoutSection,
 };
-export function installEditorPropertiesLayoutSection(): () => void {
-  return () => {
-    reactPropertiesLayoutSection = toModuleNamespace(
-      load_react(),
-      1,
-    );
-  };
-}

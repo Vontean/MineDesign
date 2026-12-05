@@ -2,13 +2,10 @@
 import {
   type Dynamic,
 } from "../../runtime-types";
-import { load_react_jsx_runtime } from "../../dependencies";
 import { useInspectorContext } from "../inspector/context-part-2";
 import { snapNumericStep } from "./numeric-scrubber";
-import { reactPropertiesShadowEffects } from "./shadow-effects";
-import { toModuleNamespace } from "../../module-helpers";
+import * as reactPropertiesShadowEffects from "react";
 
-var jsxPropertiesLiveScrub: Dynamic;
 function useLiveStyleScrub(latestOptions?: Dynamic): Dynamic {
   let optionsRef: Dynamic = (0, reactPropertiesShadowEffects.useRef)(
     latestOptions,
@@ -161,15 +158,6 @@ function useStyleCommitScrub(latestCommit?: Dynamic): Dynamic {
   };
 }
 export {
-  jsxPropertiesLiveScrub,
   useLiveStyleScrub,
   useStyleCommitScrub,
 };
-export function installEditorPropertiesLiveScrub(): () => void {
-  return () => {
-    jsxPropertiesLiveScrub = toModuleNamespace(
-      load_react_jsx_runtime(),
-      1,
-    );
-  };
-}

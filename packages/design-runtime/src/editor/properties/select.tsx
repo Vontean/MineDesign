@@ -6,18 +6,52 @@ import {
 } from "../../runtime-types";
 import { TextInput } from "../../cds/components/text-input";
 import { MenuMenuAssignValue } from "../../cds/menu/menu";
-import { load_react_jsx_runtime } from "../../dependencies";
 import { joinClassNames } from "../chrome/overlay-state";
 import { PickerListHeader } from "../color/picker-primitives";
-import { reactPropertiesNumericInput } from "./numeric-input";
-import { pickerSelectRowClassName, jsxPropertiesPickerSearch, pickerSearchInitialIndex, PropertiesPickerSearchMdLgConfig } from "./picker-search";
+import { pickerSelectRowClassName, pickerSearchInitialIndex, PropertiesPickerSearchMdLgConfig } from "./picker-search";
 import { EditorIcon } from "./primitives";
 import { useTouchToolbar } from "../toolbar/layout";
-import { toModuleNamespace } from "../../module-helpers";
+import * as reactPropertiesNumericInput from "react";
+import * as jsxPropertiesPickerSearch from "react/jsx-runtime";
 
-var jsxPropertiesSelect: Dynamic;
-var PropertiesSelectOnKeyDownCaptureConfig: Dynamic;
-var PropertiesSelectMin: Dynamic;
+const PropertiesSelectOnKeyDownCaptureConfig = {
+  onKeyDownCapture: (event?: Dynamic): Dynamic => {
+    let radioElement: Dynamic =
+      event.target instanceof HTMLElement
+        ? event.target.closest('[role="radio"]')
+        : null;
+    if (radioElement)
+      if (
+        event.key === "ArrowRight" ||
+        event.key === "ArrowLeft" ||
+        event.key === "ArrowDown" ||
+        event.key === "ArrowUp"
+      ) {
+        event.preventDefault();
+        event.stopPropagation();
+        let items: Dynamic = [
+            ...(radioElement
+              .closest('[role="radiogroup"]')
+              ?.querySelectorAll('[role="radio"]') ?? []),
+          ],
+          stepDirection: Dynamic =
+            event.key === "ArrowRight" || event.key === "ArrowDown"
+              ? 1
+              : -1;
+        items[
+          (items.indexOf(radioElement) + stepDirection + items.length) % items.length
+        ]?.focus();
+      } else
+        event.key === "Enter" &&
+          (event.preventDefault(), event.stopPropagation(), radioElement.click());
+  },
+};
+const PropertiesSelectMin = (
+  valueToClamp?: Dynamic,
+  minimum?: Dynamic,
+  maximum?: Dynamic,
+): Dynamic => Math.min(maximum, Math.max(minimum, valueToClamp));
+
 function PropertyPickerRow({
   disabledReason: disabledReason,
   className: className,
@@ -390,54 +424,8 @@ function groupPickerRows(rows?: Dynamic): Dynamic {
 }
 export {
   groupPickerRows,
-  jsxPropertiesSelect,
   PropertiesSelectMin,
   PropertiesSelectOnKeyDownCaptureConfig,
   PropertyPickerRow,
   PropertySelect,
 };
-export function installEditorPropertiesSelect(): () => void {
-  return () => {
-    jsxPropertiesSelect = toModuleNamespace(
-      load_react_jsx_runtime(),
-      1,
-    );
-    PropertiesSelectOnKeyDownCaptureConfig = {
-      onKeyDownCapture: (event?: Dynamic): Dynamic => {
-        let radioElement: Dynamic =
-          event.target instanceof HTMLElement
-            ? event.target.closest('[role="radio"]')
-            : null;
-        if (radioElement)
-          if (
-            event.key === "ArrowRight" ||
-            event.key === "ArrowLeft" ||
-            event.key === "ArrowDown" ||
-            event.key === "ArrowUp"
-          ) {
-            event.preventDefault();
-            event.stopPropagation();
-            let items: Dynamic = [
-                ...(radioElement
-                  .closest('[role="radiogroup"]')
-                  ?.querySelectorAll('[role="radio"]') ?? []),
-              ],
-              stepDirection: Dynamic =
-                event.key === "ArrowRight" || event.key === "ArrowDown"
-                  ? 1
-                  : -1;
-            items[
-              (items.indexOf(radioElement) + stepDirection + items.length) % items.length
-            ]?.focus();
-          } else
-            event.key === "Enter" &&
-              (event.preventDefault(), event.stopPropagation(), radioElement.click());
-      },
-    };
-    PropertiesSelectMin = (
-      valueToClamp?: Dynamic,
-      minimum?: Dynamic,
-      maximum?: Dynamic,
-    ): Dynamic => Math.min(maximum, Math.max(minimum, valueToClamp));
-  };
-}

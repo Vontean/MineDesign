@@ -5,17 +5,14 @@ import {
   type Dynamic,
 } from "../../runtime-types";
 import { ComponentsCollapsibleRootTriggerPanelConfig } from "../../cds/components/collapsible";
-import { initializeCdsIndex } from "../../cds/index";
-import { load_react, load_react_jsx_runtime } from "../../dependencies";
 import { joinClassNames } from "../chrome/overlay-state";
 import { reactForPropertyRow } from "../inspector/context-part-2";
-import { EditorIcon, isNestedPropertyControl, jsxForPropertySection, propertyGutterClassName, secondaryIconButtonClassName, PropertyActions } from "./primitives";
-import { toModuleNamespace } from "../../module-helpers";
+import { EditorIcon, isNestedPropertyControl, propertyGutterClassName, secondaryIconButtonClassName, PropertyActions } from "./primitives";
+import * as jsxForPropertySection from "react/jsx-runtime";
 
 var sectionControlWarningShown: Dynamic;
 var sectionTitleWarningShown: Dynamic;
-var reactPropertiesSection: Dynamic;
-var jsxPropertiesSection: Dynamic;
+
 function PropertySectionHeader({
   title: title,
   actions: actions,
@@ -224,10 +221,8 @@ function PropertySection({
   );
 }
 export {
-  jsxPropertiesSection,
   PropertySection,
   PropertySectionHeader,
-  reactPropertiesSection,
   sectionControlWarningShown,
   sectionTitleWarningShown,
   warnConflictingSectionControl,
@@ -237,16 +232,10 @@ export function installEditorPropertiesSection(): () => void {
   return () => {
     sectionControlWarningShown = false;
     sectionTitleWarningShown = false;
-    reactPropertiesSection = toModuleNamespace(
-      load_react(),
-      1,
-    );
-    initializeCdsIndex();
-    initializeCdsIndex();
-    initializeCdsIndex();
-    jsxPropertiesSection = toModuleNamespace(
-      load_react_jsx_runtime(),
-      1,
-    );
+    
+    
+    
+    
+    
   };
 }

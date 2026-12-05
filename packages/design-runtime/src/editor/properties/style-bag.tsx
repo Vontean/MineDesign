@@ -3,22 +3,46 @@ import { uiMessage } from '@minedesign/contracts/ui-messages';
 import {
   type Dynamic,
 } from "../../runtime-types";
-import { initializeCdsIndex } from "../../cds/index";
-import { load_react, load_react_jsx_runtime } from "../../dependencies";
 import { styleFieldBoundsValue, transformFieldBounds, StyleSchemaShadowXYBlurConfig } from "../style-schema/shadow";
 import { styleSchema } from "../style-schema/validation";
-import { toModuleNamespace } from "../../module-helpers";
 
-var reactPropertiesStyleBag: Dynamic;
-var jsxPropertiesStyleBag: Dynamic;
-var PropertiesStyleBagBorderWidthBorderRadiusConfig: Dynamic;
+const PropertiesStyleBagBorderWidthBorderRadiusConfig: Record<string, string[]> = {
+  borderWidth: [
+    "borderTopWidth",
+    "borderRightWidth",
+    "borderBottomWidth",
+    "borderLeftWidth",
+  ],
+  get borderRadius() { return ["borderTopLeftRadius", "borderTopRightRadius", "borderBottomRightRadius", "borderBottomLeftRadius"]; },
+};
+const PropertiesStyleBagTextAlignTextDecorationLineTextDecorationStyleConfig: Record<string, string> = {
+  get textAlign() { return uiMessage("inspector.styleBag.align"); },
+  textDecorationLine: "Decoration",
+  textDecorationStyle: "Line style",
+  textDecorationColor: "Line color",
+  textTransform: "Case",
+  fontFamily: "Family",
+  fontVariantNumeric: "Numerals",
+  letterSpacing: "Letter space",
+  textStrokeWidth: "Stroke width",
+  get textStrokeColor() { return uiMessage("inspector.styleBag.strokeColor"); },
+  get backgroundColor() { return uiMessage("inspector.styleBag.background"); },
+  get backgroundGradient() { return uiMessage("inspector.styleBag.gradient"); },
+  get boxShadow() { return uiMessage("inspector.styleBag.dropShadow"); },
+  backdropFilter: "Backdrop",
+  mixBlendMode: "Blend mode",
+};
+const PropertiesStyleBagFilterBackdropFilterConfig: Record<string, string> = {
+  filter: "Layer blur",
+  backdropFilter: "Background blur",
+};
+const PropertiesStyleBagConstant = 4;
+
 var PropertiesStyleBagItems: Dynamic;
 var styleRangeFieldValue: Dynamic;
 var filterRangeFields: Dynamic;
 var transformRangeFields: Dynamic;
-var PropertiesStyleBagTextAlignTextDecorationLineTextDecorationStyleConfig: Dynamic;
-var PropertiesStyleBagFilterBackdropFilterConfig: Dynamic;
-var PropertiesStyleBagConstant: Dynamic;
+
 const InnerShadowNeedsAFillOrMessage = (): string => uiMessage("inspector.styleBag.innerShadowNeedsAFill");
 const NotOnDiamondOrArrowShapesMessage = (): string => uiMessage("inspector.styleBag.notOnDiamondOrArrow");
 function styleValidatorKind(source?: Dynamic): Dynamic {
@@ -386,7 +410,6 @@ export {
   defaultShadowValue,
   equalStyleBags,
   InnerShadowNeedsAFillOrMessage,
-  jsxPropertiesStyleBag,
   normalizeNegativeZero,
   NotOnDiamondOrArrowShapesMessage,
   numericStyleValidator,
@@ -402,7 +425,6 @@ export {
   propertyEffectLabel,
   propertyResetPatch,
   propertyValidatorForNode,
-  reactPropertiesStyleBag,
   removeStyleBagValue,
   replaceStyleBagValue,
   setStyleBagValue,
@@ -416,24 +438,10 @@ export {
 };
 export function installEditorPropertiesStyleBag(): () => void {
   return () => {
-    reactPropertiesStyleBag = toModuleNamespace(
-      load_react(),
-      1,
-    );
-    initializeCdsIndex();
-    jsxPropertiesStyleBag = toModuleNamespace(
-      load_react_jsx_runtime(),
-      1,
-    );
-    PropertiesStyleBagBorderWidthBorderRadiusConfig = {
-      borderWidth: [
-        "borderTopWidth",
-        "borderRightWidth",
-        "borderBottomWidth",
-        "borderLeftWidth",
-      ],
-      get borderRadius() { return ["borderTopLeftRadius", "borderTopRightRadius", "borderBottomRightRadius", "borderBottomLeftRadius"]; },
-    };
+    
+    
+    
+    
     PropertiesStyleBagItems = [
       styleRangeField(
         StyleSchemaShadowXYBlurConfig,
@@ -577,27 +585,8 @@ export function installEditorPropertiesStyleBag(): () => void {
         "\xB0",
       ),
     ];
-    PropertiesStyleBagTextAlignTextDecorationLineTextDecorationStyleConfig = {
-      get textAlign() { return uiMessage("inspector.styleBag.align"); },
-      textDecorationLine: "Decoration",
-      textDecorationStyle: "Line style",
-      textDecorationColor: "Line color",
-      textTransform: "Case",
-      fontFamily: "Family",
-      fontVariantNumeric: "Numerals",
-      letterSpacing: "Letter space",
-      textStrokeWidth: "Stroke width",
-      get textStrokeColor() { return uiMessage("inspector.styleBag.strokeColor"); },
-      get backgroundColor() { return uiMessage("inspector.styleBag.background"); },
-      get backgroundGradient() { return uiMessage("inspector.styleBag.gradient"); },
-      get boxShadow() { return uiMessage("inspector.styleBag.dropShadow"); },
-      backdropFilter: "Backdrop",
-      mixBlendMode: "Blend mode",
-    };
-    PropertiesStyleBagFilterBackdropFilterConfig = {
-      filter: "Layer blur",
-      backdropFilter: "Background blur",
-    };
-    PropertiesStyleBagConstant = 4;
+    
+    
+    
   };
 }

@@ -11,11 +11,11 @@ import { ComponentPropInput } from "./prop-editors";
 import { isEditablePropMetadata } from "./prop-validation";
 import { ViewOnlyYouCanInspectThisMessage } from "../outline/annotations";
 import { PropertyTextInput } from "../properties/css-number-row";
-import { reactPropertiesDropShadowEditor } from "../properties/drop-shadow-editor";
 import { PropertiesInspectorFieldNameComponentFromSet, PropertiesInspectorFieldPattern, numericValuePattern as numberLiteralPattern, eventPropertyPattern as eventAttributePattern, PropertiesInspectorFieldReplace, PropertiesInspectorFieldTest } from "../properties/inspector-field";
 import { PropertyPickerButton } from "../properties/primitives";
 import { PropertyTextRow } from "../properties/rows";
 import { PropertySection } from "../properties/section";
+import * as reactPropertiesDropShadowEditor from "react";
 
 function inferComponentAttributeMetadata(attrs?: Dynamic): Dynamic {
   let state: Dynamic = {};

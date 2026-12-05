@@ -13,7 +13,7 @@ import { contrastingGradientSeed, CssGradientsItems, parseCssGradient, parseCssG
 import { classifyStyleValue, describeColorValue, splitColorAlpha } from "../css/values";
 import { useInspectorContext } from "../inspector/context-part-2";
 import { InspectorPropertySchemaItems } from "../inspector/property-schema";
-import { AssetColorWell, escapeCssUrl, ImageAssetPicker, jsxForUseBackgroundEditor, PropertiesAssetPickerPattern, PropertyAssetPopup, reactForUseBackgroundEditor } from "./asset-picker";
+import { AssetColorWell, escapeCssUrl, ImageAssetPicker, PropertiesAssetPickerPattern, PropertyAssetPopup } from "./asset-picker";
 import { GradientEditor, normalizedGradientStops } from "./gradient-editor";
 import { useLiveStyleScrub, useStyleCommitScrub } from "./live-scrub";
 import { NumericInput } from "./numeric-input";
@@ -22,8 +22,11 @@ import { PropertyRow } from "./row";
 import { PropertySelect } from "./select";
 import { artboardColorSwatchGroup, matchArtboardColorToken, TokenColorPicker } from "./token-color-picker";
 import { sanitizeCssBackground } from "../../platform/css-sanitization";
+import * as reactForUseBackgroundEditor from "react";
+import * as jsxForUseBackgroundEditor from "react/jsx-runtime";
 
-var PropertiesBackgroundEditorItems: Dynamic;
+const PropertiesBackgroundEditorItems: unknown[] = [];
+
 function PropertySelectTrigger({
   className: className,
   ...props
@@ -855,8 +858,3 @@ export {
   PropertySelectTrigger,
   useBackgroundEditor,
 };
-export function installEditorPropertiesBackgroundEditor(): () => void {
-  return () => {
-    PropertiesBackgroundEditorItems = [];
-  };
-}

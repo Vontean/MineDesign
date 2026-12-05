@@ -3,24 +3,53 @@ import {
   type Dynamic,
 } from "../../runtime-types";
 
-var ComponentsTypeInferenceLimit: Dynamic;
-var maxReferencedTypes: Dynamic;
-var maxMembersPerBody: Dynamic;
-var maxWorkUnits: Dynamic;
-var ComponentsTypeInferenceResolvedValue: Dynamic;
-var TYPE_INFERENCE_OVER_BUDGET: Dynamic;
-var maxReferenceDepth: Dynamic;
-var ComponentsTypeInferenceAZaZPattern: Dynamic;
-var ComponentsTypeInferencePattern: Dynamic;
-var numberLiteralPattern: Dynamic;
-var maxResolveDepth: Dynamic;
-var maxTemplateCombinations: Dynamic;
-var maxEnumOptions: Dynamic;
-var fewNumberLiteralsLimit: Dynamic;
-var ComponentsTypeInferenceSubscribers: Dynamic;
-var ComponentsTypeInferenceElementCache: Dynamic;
+const ComponentsTypeInferenceLimit = 24;
+const maxReferencedTypes = 32;
+const maxMembersPerBody = 2e3;
+const maxWorkUnits = 5e4;
+const ComponentsTypeInferenceResolvedValue = 256 * 1024 * 1024;
+const TYPE_INFERENCE_OVER_BUDGET = Symbol("over budget");
+const maxReferenceDepth = 4;
+const ComponentsTypeInferenceAZaZPattern = /^[A-Za-z_$][\w$]*$/;
+const ComponentsTypeInferencePattern = /^(?:"([^"\\]*)"|'([^'\\]*)')$/;
+const numberLiteralPattern = /^-?\d+(?:\.\d+)?$/;
+const maxResolveDepth = 12;
+const maxTemplateCombinations = 64;
+const maxEnumOptions = 400;
+const fewNumberLiteralsLimit = 3;
+const ComponentsTypeInferenceSubscribers = new Set([
+  "ReactElement",
+  "JSX.Element",
+  "Element",
+  "HTMLElement",
+  "ComponentType",
+  "FC",
+  "FunctionComponent",
+  "ElementType",
+  "Ref",
+  "RefObject",
+  "CSSProperties",
+]);
+const ComponentsTypeInferenceElementCache = new WeakMap();
+const reservedPropNames = new Set([
+  "ref",
+  "key",
+  "render",
+  "style",
+  "className",
+  "id",
+  "tabIndex",
+  "role",
+  "name",
+  "form",
+  "type",
+  "value",
+  "defaultValue",
+  "suppressHydrationWarning",
+]);
+
 var TypeDeclarationResolver: Dynamic;
-var reservedPropNames: Dynamic;
+
 var ComponentsTypeInferenceTextsRsConfig: Dynamic;
 var typeInferenceIncomplete: Dynamic;
 function convertInferredEnumValue(
@@ -549,34 +578,22 @@ export function set_typeInferenceIncomplete(value: any): any {
 }
 export function installEditorComponentsTypeInference(): () => void {
   return () => {
-    ComponentsTypeInferenceLimit = 24;
-    maxReferencedTypes = 32;
-    maxMembersPerBody = 2e3;
-    maxWorkUnits = 5e4;
-    ComponentsTypeInferenceResolvedValue = 256 * 1024 * 1024;
-    TYPE_INFERENCE_OVER_BUDGET = Symbol("over budget");
-    maxReferenceDepth = 4;
-    ComponentsTypeInferenceAZaZPattern = /^[A-Za-z_$][\w$]*$/;
-    ComponentsTypeInferencePattern = /^(?:"([^"\\]*)"|'([^'\\]*)')$/;
-    numberLiteralPattern = /^-?\d+(?:\.\d+)?$/;
-    maxResolveDepth = 12;
-    maxTemplateCombinations = 64;
-    maxEnumOptions = 400;
-    fewNumberLiteralsLimit = 3;
-    ComponentsTypeInferenceSubscribers = new Set([
-      "ReactElement",
-      "JSX.Element",
-      "Element",
-      "HTMLElement",
-      "ComponentType",
-      "FC",
-      "FunctionComponent",
-      "ElementType",
-      "Ref",
-      "RefObject",
-      "CSSProperties",
-    ]);
-    ComponentsTypeInferenceElementCache = new WeakMap();
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
     TypeDeclarationResolver = class {
       constructor(texts: Dynamic) {
         this.texts = texts;
@@ -992,22 +1009,7 @@ export function installEditorComponentsTypeInference(): () => void {
                   : null;
       }
     };
-    reservedPropNames = new Set([
-      "ref",
-      "key",
-      "render",
-      "style",
-      "className",
-      "id",
-      "tabIndex",
-      "role",
-      "name",
-      "form",
-      "type",
-      "value",
-      "defaultValue",
-      "suppressHydrationWarning",
-    ]);
+    
     ComponentsTypeInferenceTextsRsConfig = null;
     typeInferenceIncomplete = false;
   };

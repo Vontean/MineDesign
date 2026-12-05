@@ -4,12 +4,10 @@ import { uiMessage } from '@minedesign/contracts/ui-messages';
 import {
   type Dynamic,
 } from "../../runtime-types";
-import { load_react_jsx_runtime } from "../../dependencies";
 import { formatCssNumber, getFineUnitStep, parseCssNumber, roundCssNumber } from "../css/values";
 import { RemovePropertyButton } from "./effect-popup";
 import { inheritedFieldDescription, inheritedFieldForEdit, inheritedFieldsDescription, inheritedFieldsDisabledReason, inheritedFieldTooltip, PropertiesInheritedFieldMixed, PropertiesInheritedFieldValue } from "./inherited-field";
 import { PropertyInspectorField } from "./inspector-field";
-import { reactPropertiesLayoutSection } from "./layout-section";
 import { useStyleCommitScrub } from "./live-scrub";
 import { PropertyActions } from "./primitives";
 import { PropertySection } from "./section";
@@ -17,19 +15,109 @@ import { PropertySegmentsRow } from "./segments";
 import { PropertyCornersRow, PropertySidesRow } from "./sides";
 import { strokeSolidIcon as PropertiesTooltipSolidBorderGlyph, strokeDashedIcon as PropertiesTooltipDashedBorderGlyph, strokeDottedIcon as PropertiesTooltipDottedBorderGlyph } from "./tooltip";
 import { TypographyCensusBorderBorderWidthBorderStyleValues } from "../typography/census";
-import { toModuleNamespace } from "../../module-helpers";
 import { PlatformFileContentBackgroundBackgroundColorOpacityValues } from "../../platform/file-content";
+import * as jsxPropertiesAppearanceSection from "react/jsx-runtime";
+import * as jsxForUseVisibleInspectorProperties from "react/jsx-runtime";
+import * as reactPropertiesLayoutSection from "react";
 
-var jsxPropertiesAppearanceSection: Dynamic;
-var PropertiesAppearanceSectionFallback: Dynamic;
+const PropertiesAppearanceSectionFallback = (
+  field?: Dynamic,
+  defaultUnit: Dynamic = "px",
+): Dynamic => {
+  let parsed: Dynamic = parseCssNumber(field.fallback ?? "");
+  if (!parsed) return field.fallback ?? "";
+  let unit: Dynamic = parsed.unit || "px";
+  return formatCssNumber(
+    roundCssNumber(parsed.value, parsed.unit),
+    unit === defaultUnit ? "" : unit,
+  );
+};
+const PropertiesAppearanceSectionBorderTopLeftRadiusBorderTopRightRadiusBorderBottomRightRadiusValues = [
+    "border-top-left-radius",
+    "border-top-right-radius",
+    "border-bottom-right-radius",
+    "border-bottom-left-radius",
+  ];
+const PropertiesAppearanceSectionBorderTopWidthBorderRightWidthBorderBottomWidthValues = [
+    "border-top-width",
+    "border-right-width",
+    "border-bottom-width",
+    "border-left-width",
+  ];
+const PropertiesAppearanceSectionSubscribers = new Set();
+const PropertiesAppearanceSectionFontStyleOptions = [
+  {
+    weight: 400,
+    italic: false,
+  },
+  {
+    weight: 700,
+    italic: false,
+  },
+  {
+    weight: 400,
+    italic: true,
+  },
+  {
+    weight: 700,
+    italic: true,
+  },
+];
+const PropertiesAppearanceSectionImageVideoRectConfig: Record<string, Set<string>> = {
+  image: new Set(["size", "sizing", "image", "appearance", "effects"]),
+  video: new Set(["size", "sizing", "media", "appearance", "effects"]),
+  rect: new Set(["size", "sizing", "appearance", "effects"]),
+  oval: new Set(["size", "sizing", "appearance", "effects"]),
+  line: new Set(["size", "sizing", "svgPaint", "appearance", "effects"]),
+  arrow: new Set(["size", "sizing", "svgPaint", "appearance", "effects"]),
+  pen: new Set(["size", "sizing", "svgPaint", "appearance", "effects"]),
+  note: new Set(["size", "sizing", "text"]),
+  title1: new Set(["size", "sizing", "text"]),
+};
+const PropertiesAppearanceSectionWidthHeightPositionSet = new Set([
+  "width",
+  "height",
+  "position",
+  "top",
+  "left",
+]);
+const PropertiesAppearanceSectionNoteTitle1Config: Record<string, Set<string>> = {
+  note: new Set(),
+  title1: new Set(["max-width", "max-height"]),
+};
+const PropertiesAppearanceSectionImageProperties = new Set([
+  "@src",
+  "object-fit",
+  "object-position",
+]);
+const PropertiesAppearanceSectionBoxShadowFilterBackdropFilterSet = new Set([
+  "box-shadow",
+  "filter",
+  "backdrop-filter",
+]);
+const PropertiesAppearanceSectionFontSizeFontWeightSet = new Set([
+  "font-size",
+  "font-weight",
+]);
+const PropertiesAppearanceSectionHandler = (pixels?: Dynamic): Dynamic =>
+  pixels === undefined ? "none" : String(pixels) + "px";
+const PropertiesAppearanceSectionImageRectOvalConfig: Record<string, string> = {
+  image: "img",
+  rect: "div",
+  oval: "div",
+  line: "svg",
+  arrow: "svg",
+  pen: "svg",
+  note: "p",
+  title1: "h1",
+};
+
 var hasInheritedFieldValue: Dynamic;
 var hasInheritedFieldMixed: Dynamic;
-var PropertiesAppearanceSectionBorderTopLeftRadiusBorderTopRightRadiusBorderBottomRightRadiusValues: Dynamic;
-var PropertiesAppearanceSectionBorderTopWidthBorderRightWidthBorderBottomWidthValues: Dynamic;
+
 var PropertiesAppearanceSectionItems: Dynamic;
 var PropertiesAppearanceSectionMapValue: Dynamic;
-var jsxForUseVisibleInspectorProperties: Dynamic;
-var PropertiesAppearanceSectionSubscribers: Dynamic;
+
 var PropertiesAppearanceSectionFillProperties: Dynamic;
 const PropertiesAppearanceSectionLabel = (): string => uiMessage("inspector.appearanceSection.canvasObjectsArePlacedFreely");
 const PropertiesAppearanceSectionFixedSizeMessage = (): string => uiMessage("inspector.appearanceSection.aCanvasObjectHasA");
@@ -37,17 +125,10 @@ const ACanvasPictureShowsAnUploadedMessage = (): string => uiMessage("inspector.
 const PropertiesAppearanceSectionNoteHeightMessage = (): string => uiMessage("inspector.appearanceSection.aNoteIsAsTall");
 const PropertiesAppearanceSectionTitleSizeMessage = (): string => uiMessage("inspector.appearanceSection.aTitleIsAsWide");
 const PropertiesAppearanceSectionOvalRoundMessage = (): string => uiMessage("inspector.appearanceSection.anOvalIsAlwaysRound");
-var PropertiesAppearanceSectionFontStyleOptions: Dynamic;
+
 const PropertiesAppearanceSectionFillOnlyMessage = (): string => uiMessage("inspector.appearanceSection.aCanvasObjectPaintsA");
 const PropertiesAppearanceSectionReplaceVideoMessage = (): string => uiMessage("inspector.appearanceSection.replaceItFromTheStrip");
-var PropertiesAppearanceSectionImageVideoRectConfig: Dynamic;
-var PropertiesAppearanceSectionWidthHeightPositionSet: Dynamic;
-var PropertiesAppearanceSectionNoteTitle1Config: Dynamic;
-var PropertiesAppearanceSectionImageProperties: Dynamic;
-var PropertiesAppearanceSectionBoxShadowFilterBackdropFilterSet: Dynamic;
-var PropertiesAppearanceSectionFontSizeFontWeightSet: Dynamic;
-var PropertiesAppearanceSectionHandler: Dynamic;
-var PropertiesAppearanceSectionImageRectOvalConfig: Dynamic;
+
 function isLongTailPropertyVisible(
   row?: Dynamic,
   forceShown?: Dynamic,
@@ -821,9 +902,9 @@ function InspectorAppearanceSection({
     flushPendingRows: Dynamic = (key?: Dynamic): Dynamic => {
       pendingRows.length &&
         children.push(
-          <reactPropertiesLayoutSection.default.Fragment key={key}>
+          <reactPropertiesLayoutSection.Fragment key={key}>
             {renderRows(pendingRows)}
-          </reactPropertiesLayoutSection.default.Fragment>,
+          </reactPropertiesLayoutSection.Fragment>,
         );
       pendingRows = [];
     };
@@ -837,7 +918,7 @@ function InspectorAppearanceSection({
           !!row.mixed ||
           !!row.companionMixed);
       children.push(
-        <reactPropertiesLayoutSection.default.Fragment key={"fill"}>
+        <reactPropertiesLayoutSection.Fragment key={"fill"}>
           {renderRow(row, {
             onCommitMany: onCommitMany,
             trailing:
@@ -859,7 +940,7 @@ function InspectorAppearanceSection({
                 />
               ) : undefined,
           })}
-        </reactPropertiesLayoutSection.default.Fragment>,
+        </reactPropertiesLayoutSection.Fragment>,
       );
       continue;
     }
@@ -950,40 +1031,14 @@ export {
 };
 export function installEditorPropertiesAppearanceSection(): () => void {
   return () => {
-    jsxPropertiesAppearanceSection = toModuleNamespace(
-      load_react_jsx_runtime(),
-      1,
-    );
-    PropertiesAppearanceSectionFallback = (
-      field?: Dynamic,
-      defaultUnit: Dynamic = "px",
-    ): Dynamic => {
-      let parsed: Dynamic = parseCssNumber(field.fallback ?? "");
-      if (!parsed) return field.fallback ?? "";
-      let unit: Dynamic = parsed.unit || "px";
-      return formatCssNumber(
-        roundCssNumber(parsed.value, parsed.unit),
-        unit === defaultUnit ? "" : unit,
-      );
-    };
+    
+    
     hasInheritedFieldValue =
       PropertiesInheritedFieldValue;
     hasInheritedFieldMixed =
       PropertiesInheritedFieldMixed;
-    PropertiesAppearanceSectionBorderTopLeftRadiusBorderTopRightRadiusBorderBottomRightRadiusValues =
-      [
-        "border-top-left-radius",
-        "border-top-right-radius",
-        "border-bottom-right-radius",
-        "border-bottom-left-radius",
-      ];
-    PropertiesAppearanceSectionBorderTopWidthBorderRightWidthBorderBottomWidthValues =
-      [
-        "border-top-width",
-        "border-right-width",
-        "border-bottom-width",
-        "border-left-width",
-      ];
+    
+    
     PropertiesAppearanceSectionItems = [
       {
         value: "none",
@@ -1013,79 +1068,19 @@ export function installEditorPropertiesAppearanceSection(): () => void {
           value: null,
         }),
       );
-    jsxForUseVisibleInspectorProperties = toModuleNamespace(
-      load_react_jsx_runtime(),
-      1,
-    );
-    PropertiesAppearanceSectionSubscribers = new Set();
+    
+    
     PropertiesAppearanceSectionFillProperties = new Set(
       PlatformFileContentBackgroundBackgroundColorOpacityValues,
     );
-    PropertiesAppearanceSectionFontStyleOptions = [
-      {
-        weight: 400,
-        italic: false,
-      },
-      {
-        weight: 700,
-        italic: false,
-      },
-      {
-        weight: 400,
-        italic: true,
-      },
-      {
-        weight: 700,
-        italic: true,
-      },
-    ];
-    PropertiesAppearanceSectionImageVideoRectConfig = {
-      image: new Set(["size", "sizing", "image", "appearance", "effects"]),
-      video: new Set(["size", "sizing", "media", "appearance", "effects"]),
-      rect: new Set(["size", "sizing", "appearance", "effects"]),
-      oval: new Set(["size", "sizing", "appearance", "effects"]),
-      line: new Set(["size", "sizing", "svgPaint", "appearance", "effects"]),
-      arrow: new Set(["size", "sizing", "svgPaint", "appearance", "effects"]),
-      pen: new Set(["size", "sizing", "svgPaint", "appearance", "effects"]),
-      note: new Set(["size", "sizing", "text"]),
-      title1: new Set(["size", "sizing", "text"]),
-    };
-    PropertiesAppearanceSectionWidthHeightPositionSet = new Set([
-      "width",
-      "height",
-      "position",
-      "top",
-      "left",
-    ]);
-    PropertiesAppearanceSectionNoteTitle1Config = {
-      note: new Set(),
-      title1: new Set(["max-width", "max-height"]),
-    };
-    PropertiesAppearanceSectionImageProperties = new Set([
-      "@src",
-      "object-fit",
-      "object-position",
-    ]);
-    PropertiesAppearanceSectionBoxShadowFilterBackdropFilterSet = new Set([
-      "box-shadow",
-      "filter",
-      "backdrop-filter",
-    ]);
-    PropertiesAppearanceSectionFontSizeFontWeightSet = new Set([
-      "font-size",
-      "font-weight",
-    ]);
-    PropertiesAppearanceSectionHandler = (pixels?: Dynamic): Dynamic =>
-      pixels === undefined ? "none" : String(pixels) + "px";
-    PropertiesAppearanceSectionImageRectOvalConfig = {
-      image: "img",
-      rect: "div",
-      oval: "div",
-      line: "svg",
-      arrow: "svg",
-      pen: "svg",
-      note: "p",
-      title1: "h1",
-    };
+    
+    
+    
+    
+    
+    
+    
+    
+    
   };
 }

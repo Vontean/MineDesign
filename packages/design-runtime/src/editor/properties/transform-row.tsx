@@ -10,7 +10,13 @@ import { useStyleCommitScrub } from "./live-scrub";
 import { NumericInput } from "./numeric-input";
 import { PropertyRow } from "./row";
 
-var PropertiesTransformRowRowColumnRowReverseConfig: Dynamic;
+const PropertiesTransformRowRowColumnRowReverseConfig: Record<string, string> = {
+  row: "ArrowRight",
+  column: "ArrowDown",
+  "row-reverse": "ArrowLeft",
+  "column-reverse": "ArrowUp",
+};
+
 function TransformAxisRow({
   label: label,
   name: name,
@@ -168,13 +174,3 @@ export {
   PropertyTransformRow,
   TransformAxisRow,
 };
-export function installEditorPropertiesTransformRow(): () => void {
-  return () => {
-    PropertiesTransformRowRowColumnRowReverseConfig = {
-      row: "ArrowRight",
-      column: "ArrowDown",
-      "row-reverse": "ArrowLeft",
-      "column-reverse": "ArrowUp",
-    };
-  };
-}

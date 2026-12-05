@@ -6,8 +6,6 @@ import {
 } from "../runtime-types";
 import { annotationColor } from "../canvas/annotation-shape-style";
 import { SegmentedControl } from "../cds/components/selection-points";
-import { initializeCdsIndex } from "../cds/index";
-import { load_react, load_react_jsx_runtime } from "../dependencies";
 import { keyboardShortcutLabel } from "../editor/keyboard/shortcuts";
 import { MediaPlaybackControlsQuerySelector, VideoPlayControl } from "../editor/media/playback-controls";
 import { VideoMp4VideoWebmVideoQuicktimeMovValue } from "../editor/media/video-upload";
@@ -19,14 +17,12 @@ import { CropValue } from "../editor/properties/tooltip";
 import { SessionActionsPopover, SessionChoicePopup, SessionTypographyPopup } from "../editor/session-strip/popups";
 import { SessionStripButton, SessionStripDivider, SessionStripGroup } from "../editor/session-strip/session-strip";
 import { SessionArtboardStateEscape } from "../editor/session/artboard-state";
-import { toModuleNamespace } from "../module-helpers";
 import { annotationTextStyle, minAnnotationFontSize as minNoteFontSize, maxAnnotationFontSize as maxNoteFontSize, PlatformFileContentGrayRedOrangeValues, PlatformFileContentGrayRedOrangeValuesAlias, PlatformFileContentSMLConfig } from "../platform/file-content";
 import { ImageQuickPanel } from "./quick-panel-bindings";
+import * as react_RB from "react";
+import * as react_Nse from "react";
+import * as jsx_Eo from "react/jsx-runtime";
 
-var react_RB: Dynamic;
-var react_Nse: Dynamic;
-var jsx_Dse: Dynamic;
-var jsx_Eo: Dynamic;
 var noteFontSizePresets: Dynamic;
 function TextSelectionCount({
   base: base,
@@ -638,7 +634,6 @@ function CanvasObjectQuickActions({
 export {
   CanvasObjectQuickActions,
   EditingNoteQuickActions,
-  jsx_Dse,
   jsx_Eo,
   NoteFillQuickActions,
   noteFontSizePresets,
@@ -650,17 +645,11 @@ export {
 };
 export function installPropertiesAnnotationQuickActions(): () => void {
   return () => {
-    react_RB = toModuleNamespace(load_react(), 1);
-    initializeCdsIndex();
-    react_Nse = toModuleNamespace(load_react(), 1);
-    jsx_Dse = toModuleNamespace(
-      load_react_jsx_runtime(),
-      1,
-    );
-    jsx_Eo = toModuleNamespace(
-      load_react_jsx_runtime(),
-      1,
-    );
+    
+    
+    
+    
+    
     noteFontSizePresets = [
       {
         get label() { return uiMessage("inspector.annotationQuickActions.small"); },

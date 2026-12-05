@@ -1,18 +1,20 @@
 /** Restored application module; prepare first, initialize in original order. */
+import * as reactForUseNumericScrub from "react";
 import {
   type Dynamic,
 } from "../../runtime-types";
-import { load_react_jsx_runtime } from "../../dependencies";
-import { reactForUseNumericScrub } from "./tool-options";
-import { toModuleNamespace } from "../../module-helpers";
+
+const PropertiesNumericScrubberUseGroupingConfig = {
+  useGrouping: false,
+};
+const PropertiesNumericScrubberClassNames = "select-none text-muted";
+const PropertiesNumericScrubberResolvedValue = PropertiesNumericScrubberClassNames + " text-caption";
+const scrubberStepButtonClassName = "flex h-2.5 w-3 items-center justify-center rounded-sm text-muted outline-none hover:text-primary disabled:opacity-50";
 
 var PropertiesNumericScrubberAlias: Dynamic;
-var jsxPropertiesNumericScrubber: Dynamic;
-var PropertiesNumericScrubberUseGroupingConfig: Dynamic;
+
 var numericInputFormatter: Dynamic;
-var PropertiesNumericScrubberClassNames: Dynamic;
-var PropertiesNumericScrubberResolvedValue: Dynamic;
-var scrubberStepButtonClassName: Dynamic;
+
 function decimalPlaces(numericValue?: Dynamic): Dynamic {
   let text: Dynamic = String(numericValue),
     dotIndex: Dynamic = text.indexOf(".");
@@ -184,7 +186,6 @@ export {
   createNumericScrubber,
   decimalPlaces,
   installNumericScrubGesture,
-  jsxPropertiesNumericScrubber,
   numericInputDecimalPlaces,
   numericInputFormatter,
   numericStepPrecision,
@@ -201,21 +202,14 @@ export {
 export function installEditorPropertiesNumericScrubber(): () => void {
   return () => {
     PropertiesNumericScrubberAlias = null;
-    jsxPropertiesNumericScrubber = toModuleNamespace(
-      load_react_jsx_runtime(),
-      1,
-    );
-    PropertiesNumericScrubberUseGroupingConfig = {
-      useGrouping: false,
-    };
+    
+    
     numericInputFormatter = new Intl.NumberFormat(
       "en-US",
       PropertiesNumericScrubberUseGroupingConfig,
     );
-    PropertiesNumericScrubberClassNames = "select-none text-muted";
-    PropertiesNumericScrubberResolvedValue =
-      PropertiesNumericScrubberClassNames + " text-caption";
-    scrubberStepButtonClassName =
-      "flex h-2.5 w-3 items-center justify-center rounded-sm text-muted outline-none hover:text-primary disabled:opacity-50";
+    
+    
+    
   };
 }

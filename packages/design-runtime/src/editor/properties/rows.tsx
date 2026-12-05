@@ -9,7 +9,6 @@ import { Icon } from "../../cds/components/icon";
 import { SegmentedControl } from "../../cds/components/selection-points";
 import { Switch } from "../../cds/components/switch";
 import { CdsRoot } from "../../cds/theme/root";
-import { load_react_jsx_runtime } from "../../dependencies";
 import { preventInputEnterSubmit } from "../chrome/focus";
 import { joinClassNames } from "../chrome/overlay-state";
 import { EditorPopover } from "../chrome/popover";
@@ -18,19 +17,20 @@ import { ContrastMark, summarizeContrastResults } from "../color/contrast-ui";
 import { evaluateColorContrast } from "../color/contrast";
 import { hsvaToRgbHex, parseHsvaColor } from "../color/picker-primitives";
 import { ColorPickerConstant, ColorPickerLabel } from "../color/picker";
-import { ColorPickerWithSwatches, jsxPropertiesColorPicker } from "./color-picker";
+import { ColorPickerWithSwatches } from "./color-picker";
 import { NumericInput } from "./numeric-input";
 import { captureNumericPointer, stepNumericValue, useNumericScrub } from "./numeric-scrubber";
 import { isNestedPropertyControl, colorSwatchClassName, PropertyColorWell, PropertyPickerButton } from "./primitives";
 import { PropertyRow } from "./row";
-import { reactPropertiesSection } from "./section";
 import { PropertySelect } from "./select";
-import { toModuleNamespace } from "../../module-helpers";
+import * as jsxPropertiesColorPicker from "react/jsx-runtime";
+import * as reactPropertiesSection from "react";
 
-var PropertiesRowsLimit: Dynamic;
-var PropertiesRowsRgbaPattern: Dynamic;
-var PropertiesRowsPreventDefault: Dynamic;
-var jsxPropertiesRows: Dynamic;
+const PropertiesRowsLimit = 4;
+const PropertiesRowsRgbaPattern = /^(?:#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})|rgba?\(\s*[\d.]+[\s,]+[\d.]+[\s,]+[\d.]+(?:[\s,/]+[\d.]+)?\s*\))$/i;
+const PropertiesRowsPreventDefault = (event?: Dynamic): Dynamic =>
+  event.preventDefault();
+
 function PropertyPanelRoot({
   className: className,
   children: children,
@@ -964,7 +964,6 @@ function PropertyHexRow({
 }
 export {
   ColorWellFace,
-  jsxPropertiesRows,
   PropertiesRowsLimit,
   PropertiesRowsPreventDefault,
   PropertiesRowsRgbaPattern,
@@ -981,16 +980,3 @@ export {
   rangeValue,
   useColorContrast,
 };
-export function installEditorPropertiesRows(): () => void {
-  return () => {
-    PropertiesRowsLimit = 4;
-    PropertiesRowsRgbaPattern =
-      /^(?:#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})|rgba?\(\s*[\d.]+[\s,]+[\d.]+[\s,]+[\d.]+(?:[\s,/]+[\d.]+)?\s*\))$/i;
-    PropertiesRowsPreventDefault = (event?: Dynamic): Dynamic =>
-      event.preventDefault();
-    jsxPropertiesRows = toModuleNamespace(
-      load_react_jsx_runtime(),
-      1,
-    );
-  };
-}

@@ -5,10 +5,17 @@ import {
 import { ComponentsTypeInferenceLimit, maxReferenceDepth as typeInferenceMaxDepth, reservedPropNames, ComponentsTypeInferenceTextsRsConfig, inferJSDocDefault, isValidTypeDeclarationName, TYPE_INFERENCE_OVER_BUDGET, TypeDeclarationResolver, typeExpressionReferences } from "./type-inference";
 
 import { set_ComponentsTypeInferenceTextsRsConfig, set_typeInferenceIncomplete } from "./type-inference";
-var ComponentsDeclarationResolverNameTypeValueValues: Dynamic;
-var ComponentsDeclarationResolverDelayMs: Dynamic;
-var ComponentsDeclarationResolverLimit: Dynamic;
-var ComponentsDeclarationResolverElementCache: Dynamic;
+
+const ComponentsDeclarationResolverNameTypeValueValues = [
+  "name",
+  "type",
+  "value",
+  "defaultValue",
+];
+const ComponentsDeclarationResolverDelayMs = 2e3;
+const ComponentsDeclarationResolverLimit = 256;
+const ComponentsDeclarationResolverElementCache = new WeakMap();
+
 function getTypeDeclarationResolver(items?: Dynamic): Dynamic {
   if (
     ComponentsTypeInferenceTextsRsConfig !== null &&
@@ -176,16 +183,3 @@ export {
   inferPropsFromDeclarations,
   typeExpressionTooDeep,
 };
-export function installEditorComponentsDeclarationResolver(): () => void {
-  return () => {
-    ComponentsDeclarationResolverNameTypeValueValues = [
-      "name",
-      "type",
-      "value",
-      "defaultValue",
-    ];
-    ComponentsDeclarationResolverDelayMs = 2e3;
-    ComponentsDeclarationResolverLimit = 256;
-    ComponentsDeclarationResolverElementCache = new WeakMap();
-  };
-}

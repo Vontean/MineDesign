@@ -5,35 +5,73 @@ import {
   type Dynamic,
 } from "../../runtime-types";
 import { Button } from "../../cds/button/button";
-import { initializeCdsIndex } from "../../cds/index";
 import { DisabledReasonTooltip } from "../../cds/tooltip/tooltip";
-import { load_react, load_react_jsx_runtime } from "../../dependencies";
 import { colorContrastCornerLabels, ColorContrastCopyPerSideLabel as perSideLabel, ColorContrastCopyPerCornerLabel as perCornerLabel, ColorContrastCopyValuesDifferLabel as valuesDifferLabel, ColorContrastCopyTopRightBottomValues, EditValue, HideValue } from "../color/contrast-copy";
 import { NumericInput } from "./numeric-input";
 import { EditorIcon } from "./primitives";
 import { PropertyRow } from "./row";
-import { jsxPropertiesSegments, PropertiesSegmentsItems, PropertiesSegmentsSideCornerConfig, reactPropertiesSegments } from "./segments";
+import { PropertiesSegmentsItems, PropertiesSegmentsSideCornerConfig } from "./segments";
 import { PropertyOptionIcon } from "./tool-options";
 import { borderSidesIcon, cornerEachIcon } from "./tooltip";
-import { toModuleNamespace } from "../../module-helpers";
+import * as reactPropertiesSides from "react";
+import * as reactPropertiesSegments from "react";
+import * as jsxPropertiesSegments from "react/jsx-runtime";
 
-var PropertiesSidesSideTopSideRightSideBottomValues: Dynamic;
-var PropertiesSidesCornerTopLeftCornerTopRightCornerBottomRightValues: Dynamic;
-var reactPropertiesSides: Dynamic;
-var jsxPropertiesSides: Dynamic;
-var PropertiesSidesNwNeSeValues: Dynamic;
-var PropertiesSidesNESValues: Dynamic;
-var PropertiesSidesNESConfig: Dynamic;
-var PropertiesSidesNwNeSeConfig: Dynamic;
-var PropertiesSidesNSEConfig: Dynamic;
-var PropertiesSidesConstant: Dynamic;
+const PropertiesSidesSideTopSideRightSideBottomValues = [
+  "SideTop",
+  "SideRight",
+  "SideBottom",
+  "SideLeft",
+];
+const PropertiesSidesCornerTopLeftCornerTopRightCornerBottomRightValues = [
+  "CornerTopLeft",
+  "CornerTopRight",
+  "CornerBottomRight",
+  "CornerBottomLeft",
+];
+const PropertiesSidesNwNeSeValues = ["nw", "ne", "se", "sw"];
+const PropertiesSidesNESValues = ["n", "e", "s", "w", "nw", "ne", "se", "sw"];
+const PropertiesSidesNESConfig: Record<string, string> = {
+  n: "top edge",
+  e: "right edge",
+  s: "bottom edge",
+  w: "left edge",
+  nw: "top left",
+  ne: "top right",
+  se: "bottom right",
+  sw: "bottom left",
+};
+const PropertiesSidesNwNeSeConfig: Record<string, string> = {
+  nw: "top left",
+  ne: "top right",
+  se: "bottom right",
+  sw: "bottom left",
+};
+const PropertiesSidesNSEConfig: Record<string, string> = {
+  n: "ns-resize",
+  s: "ns-resize",
+  e: "ew-resize",
+  w: "ew-resize",
+  nw: "nwse-resize",
+  se: "nwse-resize",
+  ne: "nesw-resize",
+  sw: "nesw-resize",
+};
+const PropertiesSidesConstant = 0.005;
+const dimmedMediaOpacity = 0.35;
+const keyboardZoomFactor = 1.1;
+const PropertiesSidesArrowLeftArrowRightArrowUpConfig: Record<string, number[]> = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+};
+
 var RESIZE_HANDLE_HIT_SIZE_PX: Dynamic;
 var RESIZE_HANDLE_LENGTH_PX: Dynamic;
 var RESIZE_HANDLE_THICKNESS_PX: Dynamic;
 var RESIZE_EDGE_MIN_LENGTH_PX: Dynamic;
-var dimmedMediaOpacity: Dynamic;
-var keyboardZoomFactor: Dynamic;
-var PropertiesSidesArrowLeftArrowRightArrowUpConfig: Dynamic;
+
 function PropertySidesRow({
   label: label,
   kind = "side",
@@ -272,7 +310,6 @@ function PropertySideGlyph({ kind: kind, index: index }: Dynamic): Dynamic {
   );
 }
 export {
-  jsxPropertiesSides,
   PropertiesSidesArrowLeftArrowRightArrowUpConfig,
   PropertiesSidesConstant,
   dimmedMediaOpacity,
@@ -295,69 +332,25 @@ export {
 };
 export function installEditorPropertiesSides(): () => void {
   return () => {
-    PropertiesSidesSideTopSideRightSideBottomValues = [
-      "SideTop",
-      "SideRight",
-      "SideBottom",
-      "SideLeft",
-    ];
-    PropertiesSidesCornerTopLeftCornerTopRightCornerBottomRightValues = [
-      "CornerTopLeft",
-      "CornerTopRight",
-      "CornerBottomRight",
-      "CornerBottomLeft",
-    ];
-    reactPropertiesSides = toModuleNamespace(
-      load_react(),
-      1,
-    );
-    initializeCdsIndex();
-    jsxPropertiesSides = toModuleNamespace(
-      load_react_jsx_runtime(),
-      1,
-    );
-    PropertiesSidesNwNeSeValues = ["nw", "ne", "se", "sw"];
-    PropertiesSidesNESValues = ["n", "e", "s", "w", "nw", "ne", "se", "sw"];
-    PropertiesSidesNESConfig = {
-      n: "top edge",
-      e: "right edge",
-      s: "bottom edge",
-      w: "left edge",
-      nw: "top left",
-      ne: "top right",
-      se: "bottom right",
-      sw: "bottom left",
-    };
-    PropertiesSidesNwNeSeConfig = {
-      nw: "top left",
-      ne: "top right",
-      se: "bottom right",
-      sw: "bottom left",
-    };
-    PropertiesSidesNSEConfig = {
-      n: "ns-resize",
-      s: "ns-resize",
-      e: "ew-resize",
-      w: "ew-resize",
-      nw: "nwse-resize",
-      se: "nwse-resize",
-      ne: "nesw-resize",
-      sw: "nesw-resize",
-    };
-    PropertiesSidesConstant = 0.005;
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
     [
       RESIZE_HANDLE_HIT_SIZE_PX,
       RESIZE_HANDLE_LENGTH_PX,
       RESIZE_HANDLE_THICKNESS_PX,
       RESIZE_EDGE_MIN_LENGTH_PX,
     ] = [16, 12, 3, 44];
-    dimmedMediaOpacity = 0.35;
-    keyboardZoomFactor = 1.1;
-    PropertiesSidesArrowLeftArrowRightArrowUpConfig = {
-      ArrowLeft: [-1, 0],
-      ArrowRight: [1, 0],
-      ArrowUp: [0, -1],
-      ArrowDown: [0, 1],
-    };
+    
+    
+    
   };
 }

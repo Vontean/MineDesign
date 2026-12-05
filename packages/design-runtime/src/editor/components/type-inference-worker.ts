@@ -5,12 +5,14 @@ import {
 import { propertyScrubberSource } from "../../dependencies";
 import { ComponentsDeclarationResolverDelayMs, ComponentsDeclarationResolverElementCache, ComponentsDeclarationResolverNameTypeValueValues, componentTypeCandidates, inferPropsFromDeclarations, typeExpressionTooDeep } from "./declaration-resolver";
 
-var ComponentsTypeInferenceWorkerObservedElements: Dynamic;
+const ComponentsTypeInferenceWorkerObservedElements = new WeakSet();
+const ComponentsTypeInferenceWorkerCache = new Map();
+const ComponentsTypeInferenceWorkerElementCache = new WeakMap();
+
 var ComponentsTypeInferenceWorkerCurrentState: Dynamic;
 var ComponentsTypeInferenceWorkerCreateObjectURLValue: Dynamic;
 var ComponentsTypeInferenceWorkerConstant: Dynamic;
-var ComponentsTypeInferenceWorkerCache: Dynamic;
-var ComponentsTypeInferenceWorkerElementCache: Dynamic;
+
 function componentDeclarationFiles(
   componentName?: Dynamic,
   declarationFiles?: Dynamic,
@@ -181,11 +183,11 @@ export {
 };
 export function installEditorComponentsTypeInferenceWorker(): () => void {
   return () => {
-    ComponentsTypeInferenceWorkerObservedElements = new WeakSet();
+    
     ComponentsTypeInferenceWorkerCurrentState = null;
     ComponentsTypeInferenceWorkerCreateObjectURLValue = null;
     ComponentsTypeInferenceWorkerConstant = 1;
-    ComponentsTypeInferenceWorkerCache = new Map();
-    ComponentsTypeInferenceWorkerElementCache = new WeakMap();
+    
+    
   };
 }

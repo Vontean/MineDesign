@@ -5,10 +5,8 @@ import {
   type Dynamic,
 } from "../runtime-types";
 import { TextArea } from "../cds/components/text-area";
-import { initializeCdsIndex } from "../cds/index";
 import { PopoverPopoverRootTriggerPopupConfig } from "../cds/popover/popover";
 import { cn } from "../cds/theme/class-names";
-import { load_react, load_react_jsx_runtime } from "../dependencies";
 import { useDesignSystems } from "../design-system/store";
 import { choosePopoverPlacement } from "../editor/chrome/focus";
 import { ColorPickerConstant, ColorPickerLabel } from "../editor/color/picker";
@@ -19,16 +17,15 @@ import { ViewOnlyYouCanInspectThisMessage } from "../editor/outline/annotations"
 import { ColorPickerWithSwatches } from "../editor/properties/color-picker";
 import { EditorIcon } from "../editor/properties/primitives";
 import { PropertyPanelRoot } from "../editor/properties/rows";
-import { toModuleNamespace } from "../module-helpers";
 import { sanitizeCssColor } from "../platform/css-sanitization";
+import * as react_Uu from "react";
 
-var react_Uu: Dynamic;
-var jsx_wc: Dynamic;
-var artboardTweaksRowHeight: Dynamic;
-var artboardTweaksChipHeight: Dynamic;
-var artboardTweaksChipFontSize: Dynamic;
-var tweaksSecondaryTextClass: Dynamic;
-var tweaksValueTextClass: Dynamic;
+const artboardTweaksRowHeight = 36;
+const artboardTweaksChipHeight = 20;
+const artboardTweaksChipFontSize = 14;
+const tweaksSecondaryTextClass = "text-secondary";
+const tweaksValueTextClass = "text-primary tabular-nums";
+
 function ArtboardTweaksRow({
   file: file,
   dcProps: dcProps,
@@ -465,25 +462,9 @@ export {
   artboardTweaksRowHeight,
   describeTweakValue,
   hasTweakValueEditor,
-  jsx_wc,
   react_Uu,
   TweakOptionsEditor,
   tweaksSecondaryTextClass,
   tweaksValueTextClass,
   TweakValuePopover,
 };
-export function installCanvasArtboardTweaks(): () => void {
-  return () => {
-    react_Uu = toModuleNamespace(load_react(), 1);
-    initializeCdsIndex();
-    jsx_wc = toModuleNamespace(
-      load_react_jsx_runtime(),
-      1,
-    );
-    artboardTweaksRowHeight = 36;
-    artboardTweaksChipHeight = 20;
-    artboardTweaksChipFontSize = 14;
-    tweaksSecondaryTextClass = "text-secondary";
-    tweaksValueTextClass = "text-primary tabular-nums";
-  };
-}

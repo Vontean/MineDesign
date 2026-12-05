@@ -8,9 +8,11 @@ import { Button } from "../../cds/button/button";
 import { CssGradientsXYBlurConfig, parseCssBoxShadow, serializeCssBoxShadow } from "../css/gradients";
 import { classifyStyleValue } from "../css/values";
 import { useInspectorContext } from "../inspector/context-part-2";
-import { jsxForUseBackgroundEditor, PropertyAssetPopup, PropertyPopupField, reactForUseBackgroundEditor } from "./asset-picker";
+import { PropertyAssetPopup, PropertyPopupField } from "./asset-picker";
 import { AuthoredColorPicker, CssColorWell, CssNumericPopupInput, CssNumericPopupRow, PropertySelectTrigger } from "./background-editor";
 import { PropertyRow } from "./row";
+import * as reactForUseBackgroundEditor from "react";
+import * as jsxForUseBackgroundEditor from "react/jsx-runtime";
 
 function PropertyShadowRow({
   label: label,

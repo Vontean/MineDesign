@@ -5,25 +5,23 @@ import {
   type Dynamic,
 } from "../../runtime-types";
 import { Icon } from "../../cds/components/icon";
-import { initializeCdsIndex } from "../../cds/index";
 import { MenuMenuAssignValue } from "../../cds/menu/menu";
-import { load_react, load_react_jsx_runtime } from "../../dependencies";
 import { blockingOverlaySelector, joinClassNames } from "../chrome/overlay-state";
 import { ColorContrastCopyHandler } from "../color/contrast-copy";
 import { reactForPropertyRow } from "../inspector/context-part-2";
-import { toModuleNamespace } from "../../module-helpers";
+import * as reactPropertiesPrimitives from "react";
 
-var PropertiesPrimitivesLabel: Dynamic;
-var reactPropertiesPrimitives: Dynamic;
-var jsxPropertiesPrimitives: Dynamic;
-var jsxForPropertySection: Dynamic;
-var PropertiesPrimitivesClassNames: Dynamic;
+const PropertiesPrimitivesLabel = 'button,input,select,textarea,label,[role="slider"],[role="switch"],[role="radio"],[role="checkbox"],[role="menuitem"]';
+const PropertiesPrimitivesClassNames = "rounded bg-fill-field text-primary shadow-field-ring outline-none transition duration-fast placeholder:text-muted enabled:hover:shadow-field-hover focus-visible:outline-hidden focus-visible:shadow-focus aria-expanded:shadow-field-hover disabled:opacity-50";
+const colorSwatchClassName = "relative inline-block h-4 w-4 shrink-0 overflow-hidden rounded-[4px] shadow-card-ring bg-[repeating-conic-gradient(var(--cds-alpha-2)_0_25%,transparent_0_50%)] bg-[length:8px_8px]";
+const propertyGutterClassName = "pl-[var(--pp-gutter-l,var(--cds-pad-lg))] pr-[var(--pp-gutter-r,var(--cds-pad-md))]";
+const secondaryIconButtonClassName = "[&_[data-cds=Button][aria-label]:not([aria-pressed=true])]:text-secondary";
+
 var joinClassNamesValue: Dynamic;
 var propertyPickerButtonClassName: Dynamic;
-var colorSwatchClassName: Dynamic;
+
 var PropertyPickerButton: Dynamic;
-var propertyGutterClassName: Dynamic;
-var secondaryIconButtonClassName: Dynamic;
+
 function EditorIcon({
   name: name,
   size = 14,
@@ -153,8 +151,6 @@ export {
   isNestedPropertyControl,
   joinClassNamesValue,
   propertyPickerButtonClassName,
-  jsxPropertiesPrimitives,
-  jsxForPropertySection,
   PropertiesPrimitivesClassNames,
   colorSwatchClassName,
   propertyGutterClassName,
@@ -163,28 +159,16 @@ export {
   PropertyActions,
   PropertyColorWell,
   PropertyPickerButton,
-  reactPropertiesPrimitives,
   ZoomToolIcon,
 };
 export function installEditorPropertiesPrimitives(): () => void {
   return () => {
-    PropertiesPrimitivesLabel =
-      'button,input,select,textarea,label,[role="slider"],[role="switch"],[role="radio"],[role="checkbox"],[role="menuitem"]';
-    reactPropertiesPrimitives = toModuleNamespace(
-      load_react(),
-      1,
-    );
-    initializeCdsIndex();
-    jsxPropertiesPrimitives = toModuleNamespace(
-      load_react_jsx_runtime(),
-      1,
-    );
-    jsxForPropertySection = toModuleNamespace(
-      load_react_jsx_runtime(),
-      1,
-    );
-    PropertiesPrimitivesClassNames =
-      "rounded bg-fill-field text-primary shadow-field-ring outline-none transition duration-fast placeholder:text-muted enabled:hover:shadow-field-hover focus-visible:outline-hidden focus-visible:shadow-focus aria-expanded:shadow-field-hover disabled:opacity-50";
+    
+    
+    
+    
+    
+    
     joinClassNamesValue = joinClassNames(
       "h-control min-w-0 px-md text-body pointer-coarse:h-10",
       PropertiesPrimitivesClassNames,
@@ -193,8 +177,7 @@ export function installEditorPropertiesPrimitives(): () => void {
       "flex h-control min-w-0 items-center gap-sm pr-md pl-1 text-left text-body pointer-coarse:h-10",
       PropertiesPrimitivesClassNames,
     );
-    colorSwatchClassName =
-      "relative inline-block h-4 w-4 shrink-0 overflow-hidden rounded-[4px] shadow-card-ring bg-[repeating-conic-gradient(var(--cds-alpha-2)_0_25%,transparent_0_50%)] bg-[length:8px_8px]";
+    
     PropertyPickerButton = (0, reactForPropertyRow.forwardRef)(
       function (
         {
@@ -240,9 +223,7 @@ export function installEditorPropertiesPrimitives(): () => void {
         );
       },
     );
-    propertyGutterClassName =
-      "pl-[var(--pp-gutter-l,var(--cds-pad-lg))] pr-[var(--pp-gutter-r,var(--cds-pad-md))]";
-    secondaryIconButtonClassName =
-      "[&_[data-cds=Button][aria-label]:not([aria-pressed=true])]:text-secondary";
+    
+    
   };
 }

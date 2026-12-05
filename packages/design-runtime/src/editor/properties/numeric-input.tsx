@@ -5,19 +5,15 @@ import {
   type Dynamic,
 } from "../../runtime-types";
 import { NumberInput } from "../../cds/components/selection-ring";
-import { initializeCdsIndex } from "../../cds/index";
-import { load_react, load_react_jsx_runtime } from "../../dependencies";
 import { announce } from "../accessibility/announcer";
 import { joinClassNames } from "../chrome/overlay-state";
 import { DecreaseValue, IncreaseValue, invalidNumericValueMessage, MixedValue } from "../color/contrast-copy";
 import { captureNumericPointer, numericInputDecimalPlaces, numericInputFormatter, PropertiesNumericScrubberClassNames, scrubberStepButtonClassName, PropertiesNumericScrubberResolvedValue, PropertiesNumericScrubberUseGroupingConfig, useNumericScrub } from "./numeric-scrubber";
 import { EditorIcon } from "./primitives";
-import { reactPropertiesToolOptions } from "./tool-options";
-import { toModuleNamespace } from "../../module-helpers";
+import * as reactPropertiesToolOptions from "react";
 
-var reactPropertiesNumericInput: Dynamic;
-var jsxPropertiesNumericInput: Dynamic;
-var PropertiesNumericInputLimit: Dynamic;
+const PropertiesNumericInputLimit = 12;
+
 function NumericInput({
   value: currentValue,
   onValue: onValue,
@@ -402,23 +398,6 @@ function NumericInput({
   );
 }
 export {
-  jsxPropertiesNumericInput,
   NumericInput,
   PropertiesNumericInputLimit,
-  reactPropertiesNumericInput,
 };
-export function installEditorPropertiesNumericInput(): () => void {
-  return () => {
-    reactPropertiesNumericInput = toModuleNamespace(
-      load_react(),
-      1,
-    );
-    initializeCdsIndex();
-    initializeCdsIndex();
-    jsxPropertiesNumericInput = toModuleNamespace(
-      load_react_jsx_runtime(),
-      1,
-    );
-    PropertiesNumericInputLimit = 12;
-  };
-}

@@ -8,11 +8,11 @@ import { TextInput } from "../../cds/components/text-input";
 import { cn } from "../../cds/theme/class-names";
 import { classifyStyleValue, formatCssNumber, getFineUnitStep, parseCssNumber, roundCssNumber } from "../css/values";
 import { PropertyCssTextRow } from "./css-value-row";
-import { reactForPropertyInspectorField } from "./drop-shadow-editor";
 import { inspectorFieldDisplay, emDashPlaceholder } from "./inherited-field";
 import { useLiveStyleScrub } from "./live-scrub";
 import { NumericInput } from "./numeric-input";
 import { PropertyRow } from "./row";
+import * as reactForPropertyInspectorField from "react";
 
 function fieldUnitBounds(currentUnit?: Dynamic, spec?: Dynamic): Dynamic {
   let isDefaultUnit: Dynamic = currentUnit === (spec?.unit ?? "");

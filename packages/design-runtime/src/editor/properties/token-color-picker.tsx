@@ -4,18 +4,15 @@ import {
   type Dynamic,
 } from "../../runtime-types";
 import { cssVariableName, cssVariableValue } from "../../canvas/working-state";
-import { initializeCdsIndex } from "../../cds/index";
-import { load_react } from "../../dependencies";
 import { normalizeCssColor } from "../../design-system/type-declarations";
 import { resolveColorTokenValue } from "../accessibility/announcements";
 import { InThisArtboardMessage } from "../color/contrast-copy";
 import { hsvaToRgbaCss, parseHsvaColor } from "../color/picker-primitives";
 import { ColorSwatchPicker, mergeDesignSystemSwatches } from "./color-swatches";
-import { PropertiesDropShadowEditorTest, reactForTokenColorPicker } from "./drop-shadow-editor";
-import { toModuleNamespace } from "../../module-helpers";
+import { PropertiesDropShadowEditorTest } from "./drop-shadow-editor";
+import * as reactForTokenColorPicker from "react";
+import * as reactForAssetPickerContext from "react";
 
-var reactPropertiesTokenColorPicker: Dynamic;
-var reactForAssetPickerContext: Dynamic;
 var AssetPickerContext: Dynamic;
 function matchArtboardColorToken(
   cssValue?: Dynamic,
@@ -188,22 +185,14 @@ export {
   editorColorSwatches,
   matchArtboardColorToken,
   matchAuthoredColorToken,
-  reactPropertiesTokenColorPicker,
-  reactForAssetPickerContext,
   resolveColorSwatchValue,
   TokenColorPicker,
 };
 export function installEditorPropertiesTokenColorPicker(): () => void {
   return () => {
-    reactPropertiesTokenColorPicker = toModuleNamespace(
-      load_react(),
-      1,
-    );
-    initializeCdsIndex();
-    reactForAssetPickerContext = toModuleNamespace(
-      load_react(),
-      1,
-    );
+    
+    
+    
     AssetPickerContext = (0, reactForAssetPickerContext.createContext)({
       projectPath: "appifact",
       canEdit: true,

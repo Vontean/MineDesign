@@ -5,33 +5,44 @@ import {
   type Dynamic,
 } from "../../runtime-types";
 import { TextInput } from "../../cds/components/text-input";
-import { initializeCdsIndex } from "../../cds/index";
 import { cn } from "../../cds/theme/class-names";
-import { load_react_jsx_runtime } from "../../dependencies";
 import { formatCssNumber, getFineUnitStep, parseCssNumber, roundCssNumber, stepCssNumber } from "../css/values";
 import { normalizePropertyNumber } from "../inspector/property-schema";
-import { reactForUseBackgroundEditor } from "./asset-picker";
 import { useLiveStyleScrub } from "./live-scrub";
 import { PropertyRow } from "./row";
 import { PropertySelect } from "./select";
-import { toModuleNamespace } from "../../module-helpers";
+import * as reactForUseBackgroundEditor from "react";
 
-var PropertiesSizingRowHandler: Dynamic;
-var sizingIconSpec: Dynamic;
-var JustifyStartValue: Dynamic;
-var JustifyCenterValue: Dynamic;
-var JustifyEndValue: Dynamic;
-var AlignStartValue: Dynamic;
-var AlignCenterValue: Dynamic;
-var AlignEndValue: Dynamic;
-var JustifySpaceBetweenValue: Dynamic;
+const PropertiesSizingRowHandler = (
+  pathData?: Dynamic,
+  strokeWidth: Dynamic = 1,
+): Dynamic => ({
+  d: pathData,
+  strokeWidth: strokeWidth,
+});
+const sizingIconSpec = (
+  iconName?: Dynamic,
+  pathData?: Dynamic,
+): Dynamic => ({
+  name: iconName,
+  viewBox: 16,
+  paths: [PropertiesSizingRowHandler(pathData)],
+});
+const JustifyStartValue = "JustifyStart";
+const JustifyCenterValue = "JustifyCenter";
+const JustifyEndValue = "JustifyEnd";
+const AlignStartValue = "AlignStart";
+const AlignCenterValue = "AlignCenter";
+const AlignEndValue = "AlignEnd";
+const JustifySpaceBetweenValue = "JustifySpaceBetween";
+
 var PropertiesSizingRowFlexStartStartCenterConfig: Dynamic;
 var alignItemsIcons: Dynamic;
 var PropertiesSizingRowTlTrBlConfig: Dynamic;
 var PropertiesSizingRowHandlerValue: Dynamic;
 var layeredLayoutIcon: Dynamic;
 var PropertiesSizingRowLeftHcenterRightConfig: Dynamic;
-var jsxPropertiesSizingRow: Dynamic;
+
 function PropertySizingRow({
   shell: shell,
   label: label,
@@ -254,7 +265,6 @@ export {
   AlignCenterValue,
   AlignEndValue,
   AlignStartValue,
-  jsxPropertiesSizingRow,
   JustifyCenterValue,
   JustifyEndValue,
   JustifySpaceBetweenValue,
@@ -271,29 +281,16 @@ export {
 };
 export function installEditorPropertiesSizingRow(): () => void {
   return () => {
-    initializeCdsIndex();
-    PropertiesSizingRowHandler = (
-      pathData?: Dynamic,
-      strokeWidth: Dynamic = 1,
-    ): Dynamic => ({
-      d: pathData,
-      strokeWidth: strokeWidth,
-    });
-    sizingIconSpec = (
-      iconName?: Dynamic,
-      pathData?: Dynamic,
-    ): Dynamic => ({
-      name: iconName,
-      viewBox: 16,
-      paths: [PropertiesSizingRowHandler(pathData)],
-    });
-    JustifyStartValue = "JustifyStart";
-    JustifyCenterValue = "JustifyCenter";
-    JustifyEndValue = "JustifyEnd";
-    AlignStartValue = "AlignStart";
-    AlignCenterValue = "AlignCenter";
-    AlignEndValue = "AlignEnd";
-    JustifySpaceBetweenValue = "JustifySpaceBetween";
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
     PropertiesSizingRowFlexStartStartCenterConfig = {
       "flex-start": JustifyStartValue,
       start: JustifyStartValue,
@@ -382,9 +379,6 @@ export function installEditorPropertiesSizingRow(): () => void {
         "M3.42 12.07H12.6M5.01 3.83V9.41M8.01 6.52V9.41M11.01 3.83V9.41",
       ),
     };
-    jsxPropertiesSizingRow = toModuleNamespace(
-      load_react_jsx_runtime(),
-      1,
-    );
+    
   };
 }

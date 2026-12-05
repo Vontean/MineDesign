@@ -17,7 +17,14 @@ import { PropertySidesRow } from "./sides";
 import { PropertiesSizingRowFlexStartStartCenterConfig as justifyGlyphs, alignItemsIcons as alignGlyphs } from "./sizing-row";
 import { PropertyOptionIcon } from "./tool-options";
 
-var PropertiesBoxLayoutStaticRelativeAbsoluteConfig: Dynamic;
+const PropertiesBoxLayoutStaticRelativeAbsoluteConfig = {
+  static: "Inline",
+  relative: "Relative",
+  absolute: "Absolute",
+  get fixed() { return uiMessage("inspector.boxLayout.fixed"); },
+  sticky: "Sticky",
+};
+
 function unifiedBoxSideValues(
   rows?: Dynamic,
   sideName?: Dynamic,
@@ -532,14 +539,3 @@ export {
   PropertyPositionXY,
   unifiedBoxSideValues,
 };
-export function installEditorPropertiesBoxLayout(): () => void {
-  return () => {
-    PropertiesBoxLayoutStaticRelativeAbsoluteConfig = {
-      static: "Inline",
-      relative: "Relative",
-      absolute: "Absolute",
-      get fixed() { return uiMessage("inspector.boxLayout.fixed"); },
-      sticky: "Sticky",
-    };
-  };
-}

@@ -8,9 +8,13 @@ import { Switch } from "../../cds/components/switch";
 import { classifyStyleValue } from "../css/values";
 import { PropertyRow } from "./row";
 
-var emDashPlaceholder: Dynamic;
-var PropertiesInheritedFieldValue: Dynamic;
-var PropertiesInheritedFieldMixed: Dynamic;
+const emDashPlaceholder = "\u2014";
+const PropertiesInheritedFieldValue = (field?: Dynamic): Dynamic =>
+  !!field && ((field.value != null && field.value !== "") || !!field.mixed);
+const PropertiesInheritedFieldMixed = (field?: Dynamic): Dynamic =>
+  PropertiesInheritedFieldValue(field) &&
+  !(field.mixed && field.inheritedFrom);
+
 function PropertyToggleRow({
   shell: shell,
   label: label,
@@ -146,13 +150,3 @@ export {
   summarizeInheritedFields,
   emDashPlaceholder,
 };
-export function installEditorPropertiesInheritedField(): () => void {
-  return () => {
-    emDashPlaceholder = "\u2014";
-    PropertiesInheritedFieldValue = (field?: Dynamic): Dynamic =>
-      !!field && ((field.value != null && field.value !== "") || !!field.mixed);
-    PropertiesInheritedFieldMixed = (field?: Dynamic): Dynamic =>
-      PropertiesInheritedFieldValue(field) &&
-      !(field.mixed && field.inheritedFrom);
-  };
-}

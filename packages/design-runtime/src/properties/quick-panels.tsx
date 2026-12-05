@@ -5,30 +5,52 @@ import {
   type Dynamic,
 } from "../runtime-types";
 import { SegmentedControl } from "../cds/components/selection-points";
-import { initializeCdsIndex } from "../cds/index";
-import { load_react, load_react_jsx_runtime } from "../dependencies";
 import { editableElementSelector } from "../editor/chrome/focus";
 import { joinClassNames } from "../editor/chrome/overlay-state";
 import { NumericInput } from "../editor/properties/numeric-input";
 import { PropertyOptionIcon } from "../editor/properties/tool-options";
 import { PropertiesTooltipNameViewBoxPathsConfig as borderWeightIcon, borderSidesIcon as borderSidesIcon, cornerEachIcon as cornerEachIcon, strokeSolidIcon as strokeSolidIcon, strokeDashedIcon as strokeDashedIcon, strokeDottedIcon as strokeDottedIcon } from "../editor/properties/tooltip";
 import { SessionStripButton } from "../editor/session-strip/session-strip";
-import { toModuleNamespace } from "../module-helpers";
+import * as react_mB from "react";
+import * as jsx_os from "react/jsx-runtime";
 
-var react_mB: Dynamic;
-var jsx_os: Dynamic;
-var borderSideMenuOrder: Dynamic;
-var borderSides: Dynamic;
-var borderSideLabels: Dynamic;
-var borderSideInitials: Dynamic;
-var borderStyleOptions: Dynamic;
-var borderStyleLabels: Dynamic;
+const borderSideMenuOrder = ["top", "right", null, "bottom", "left", null];
+const borderSides = ["top", "right", "bottom", "left"];
+const borderSideLabels: Record<string, string> = {
+  top: "Top",
+  right: "Right",
+  bottom: "Bottom",
+  left: "Left",
+};
+const borderSideInitials: Record<string, string> = {
+  top: "T",
+  right: "R",
+  bottom: "B",
+  left: "L",
+};
+const borderStyleOptions = ["none", "solid", "dashed", "dotted"];
+const borderStyleLabels: Record<string, string> = {
+  get none() { return uiMessage("inspector.quickPanels.none"); },
+  solid: "Solid",
+  get dashed() { return uiMessage("inspector.quickPanels.dashed"); },
+  get dotted() { return uiMessage("inspector.quickPanels.dotted"); },
+};
+const quickPanelBodyClass = "flex w-[184px] flex-col gap-1.5";
+const quickPanelPopoverOptions = {
+  side: "right",
+  anchor: (element?: Dynamic): Dynamic => element.closest("[data-quick-panel]"),
+};
+const quickPanelHintClass = "px-0.5 pt-0.5 text-footnote text-muted select-none";
+const radiusCorners = ["tl", "tr", "bl", "br"];
+const radiusCornerLabels: Record<string, string> = {
+  get tl() { return uiMessage("inspector.quickPanels.topLeft"); },
+  get tr() { return uiMessage("inspector.quickPanels.topRight"); },
+  get bl() { return uiMessage("inspector.quickPanels.bottomLeft"); },
+  get br() { return uiMessage("inspector.quickPanels.bottomRight"); },
+};
+
 var borderStyleGlyphs: Dynamic;
-var quickPanelBodyClass: Dynamic;
-var quickPanelPopoverOptions: Dynamic;
-var quickPanelHintClass: Dynamic;
-var radiusCorners: Dynamic;
-var radiusCornerLabels: Dynamic;
+
 function preserveQuickPanelInputFocus(event?: Dynamic): Dynamic {
   event.target.closest(editableElementSelector) ||
     event.preventDefault();
@@ -533,50 +555,24 @@ export {
 };
 export function installPropertiesQuickPanels(): () => void {
   return () => {
-    react_mB = toModuleNamespace(load_react(), 1);
-    initializeCdsIndex();
-    jsx_os = toModuleNamespace(
-      load_react_jsx_runtime(),
-      1,
-    );
-    borderSideMenuOrder = ["top", "right", null, "bottom", "left", null];
-    borderSides = ["top", "right", "bottom", "left"];
-    borderSideLabels = {
-      top: "Top",
-      right: "Right",
-      bottom: "Bottom",
-      left: "Left",
-    };
-    borderSideInitials = {
-      top: "T",
-      right: "R",
-      bottom: "B",
-      left: "L",
-    };
-    borderStyleOptions = ["none", "solid", "dashed", "dotted"];
-    borderStyleLabels = {
-      get none() { return uiMessage("inspector.quickPanels.none"); },
-      solid: "Solid",
-      get dashed() { return uiMessage("inspector.quickPanels.dashed"); },
-      get dotted() { return uiMessage("inspector.quickPanels.dotted"); },
-    };
+    
+    
+    
+    
+    
+    
+    
+    
+    
     borderStyleGlyphs = {
       solid: strokeSolidIcon,
       dashed: strokeDashedIcon,
       dotted: strokeDottedIcon,
     };
-    quickPanelBodyClass = "flex w-[184px] flex-col gap-1.5";
-    quickPanelPopoverOptions = {
-      side: "right",
-      anchor: (element?: Dynamic): Dynamic => element.closest("[data-quick-panel]"),
-    };
-    quickPanelHintClass = "px-0.5 pt-0.5 text-footnote text-muted select-none";
-    radiusCorners = ["tl", "tr", "bl", "br"];
-    radiusCornerLabels = {
-      get tl() { return uiMessage("inspector.quickPanels.topLeft"); },
-      get tr() { return uiMessage("inspector.quickPanels.topRight"); },
-      get bl() { return uiMessage("inspector.quickPanels.bottomLeft"); },
-      get br() { return uiMessage("inspector.quickPanels.bottomRight"); },
-    };
+    
+    
+    
+    
+    
   };
 }

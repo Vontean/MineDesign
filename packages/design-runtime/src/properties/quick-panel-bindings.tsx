@@ -5,7 +5,6 @@ import {
   type Dynamic,
 } from "../runtime-types";
 import { cssVariableName } from "../canvas/working-state";
-import { load_react, load_react_jsx_runtime } from "../dependencies";
 import { showEditorToast } from "../editor/chrome/pending-toasts";
 import { normalizeStyleEdits } from "../editor/css/edit-validation";
 import { useBackgroundEditor } from "../editor/properties/background-editor";
@@ -16,23 +15,62 @@ import { CropValue, PropertiesTooltipNameViewBoxPathsConfig as borderWeightIcon,
 import { SessionActionsPopover, SessionImageReplaceButton, SessionPopup } from "../editor/session-strip/popups";
 import { SessionStripButton, SessionStripDivider, SessionStripGroup } from "../editor/session-strip/session-strip";
 import { normalizeHexColor } from "../editor/typography/census";
-import { toModuleNamespace } from "../module-helpers";
 import { BorderQuickPanel, quickPanelPopoverOptions, RadiusQuickPanel, SpacingQuickPanel } from "./quick-panels";
+import * as jsx_il from "react/jsx-runtime";
+import * as react_mEt from "react";
 
-var react_mEt: Dynamic;
-var jsx_il: Dynamic;
-var cssBoxSides: Dynamic;
-var parseQuickPanelColor: Dynamic;
-var inlineImageUrl: Dynamic;
-var radiusCssProperties: Dynamic;
-var parseOptionalPixelValue: Dynamic;
-var serializeOptionalPixelValue: Dynamic;
-var designSwatchCssVariable: Dynamic;
-var editListToStylePairs: Dynamic;
+const cssBoxSides = ["top", "right", "bottom", "left"];
+const parseQuickPanelColor = (cssValue?: Dynamic): Dynamic =>
+  cssValue == null
+    ? undefined
+    : (normalizeHexColor(cssValue) ?? undefined);
+const inlineImageUrl = (src?: Dynamic): Dynamic =>
+  src !== undefined && /^(data:image\/|blob:)/i.test(src)
+    ? src
+    : undefined;
+const radiusCssProperties: Record<string, string> = {
+  tl: "border-top-left-radius",
+  tr: "border-top-right-radius",
+  br: "border-bottom-right-radius",
+  bl: "border-bottom-left-radius",
+};
+const parseOptionalPixelValue = (cssValue?: Dynamic): Dynamic => {
+  if (cssValue === undefined) return;
+  let pixelMatch: Dynamic = /^\s*(-?\d+(?:\.\d+)?)(?:px)?\s*$/.exec(cssValue);
+  return pixelMatch ? parseFloat(pixelMatch[1]) : undefined;
+};
+const serializeOptionalPixelValue = (pixels?: Dynamic): Dynamic =>
+  pixels === undefined
+    ? undefined
+    : String(Math.round(pixels * 10) / 10) + "px";
+const designSwatchCssVariable = (swatchName?: Dynamic): Dynamic => {
+  let variableSuffix: Dynamic = /^ds:\d+:(.+)$/.exec(swatchName)?.[1];
+  return variableSuffix === undefined ? undefined : "--" + variableSuffix;
+};
+const editListToStylePairs = (edits?: Dynamic): Dynamic =>
+  edits.map(
+    (edit?: Dynamic): Dynamic => [edit.prop, edit.value ?? undefined],
+  );
+const areStyleEditsSupported = (edits?: Dynamic): Dynamic =>
+  normalizeStyleEdits(
+    edits.map((edit?: Dynamic): Dynamic => [edit.prop, edit.value]),
+  ).length === edits.length;
+const quickPanelStyleIo = (io?: Dynamic): Dynamic => ({
+  commit: (edits?: Dynamic): Dynamic => {
+    areStyleEditsSupported(edits)
+      ? io.set(editListToStylePairs(edits))
+      : showEditorToast(unsupportedQuickPanelValueMessage());
+  },
+  live: (edits?: Dynamic): Dynamic => {
+    areStyleEditsSupported(edits) &&
+      io.set(editListToStylePairs(edits), true);
+  },
+  settle: (): Dynamic => io.settle(),
+});
+const emptyQuickPanelStyleEdits: unknown[] = [];
+
 const unsupportedQuickPanelValueMessage = (): string => uiMessage("inspector.quickPanelBindings.thatValueCanTBe");
-var areStyleEditsSupported: Dynamic;
-var quickPanelStyleIo: Dynamic;
-var emptyQuickPanelStyleEdits: Dynamic;
+
 function readBorderSideWidths(styleIo?: Dynamic): Dynamic {
   let uniformWidth: Dynamic = parseOptionalPixelValue(styleIo.get("border-width")),
     readSideWidth: Dynamic = (side?: Dynamic): Dynamic =>
@@ -777,7 +815,6 @@ export {
   parseQuickPanelColor,
   quickPanelStyleIo,
   radiusCssProperties,
-  react_mEt,
   readBorderSideWidths,
   serializeOptionalPixelValue,
   sideStyleChanges,
@@ -786,61 +823,3 @@ export {
   unsupportedQuickPanelValueMessage,
   valueForDesignSwatch,
 };
-export function installPropertiesQuickPanelBindings(): () => void {
-  return () => {
-    react_mEt = toModuleNamespace(load_react(), 1);
-    jsx_il = toModuleNamespace(
-      load_react_jsx_runtime(),
-      1,
-    );
-    cssBoxSides = ["top", "right", "bottom", "left"];
-    parseQuickPanelColor = (cssValue?: Dynamic): Dynamic =>
-      cssValue == null
-        ? undefined
-        : (normalizeHexColor(cssValue) ?? undefined);
-    inlineImageUrl = (src?: Dynamic): Dynamic =>
-      src !== undefined && /^(data:image\/|blob:)/i.test(src)
-        ? src
-        : undefined;
-    radiusCssProperties = {
-      tl: "border-top-left-radius",
-      tr: "border-top-right-radius",
-      br: "border-bottom-right-radius",
-      bl: "border-bottom-left-radius",
-    };
-    parseOptionalPixelValue = (cssValue?: Dynamic): Dynamic => {
-      if (cssValue === undefined) return;
-      let pixelMatch: Dynamic = /^\s*(-?\d+(?:\.\d+)?)(?:px)?\s*$/.exec(cssValue);
-      return pixelMatch ? parseFloat(pixelMatch[1]) : undefined;
-    };
-    serializeOptionalPixelValue = (pixels?: Dynamic): Dynamic =>
-      pixels === undefined
-        ? undefined
-        : String(Math.round(pixels * 10) / 10) + "px";
-    designSwatchCssVariable = (swatchName?: Dynamic): Dynamic => {
-      let variableSuffix: Dynamic = /^ds:\d+:(.+)$/.exec(swatchName)?.[1];
-      return variableSuffix === undefined ? undefined : "--" + variableSuffix;
-    };
-    editListToStylePairs = (edits?: Dynamic): Dynamic =>
-      edits.map(
-        (edit?: Dynamic): Dynamic => [edit.prop, edit.value ?? undefined],
-      );
-    areStyleEditsSupported = (edits?: Dynamic): Dynamic =>
-      normalizeStyleEdits(
-        edits.map((edit?: Dynamic): Dynamic => [edit.prop, edit.value]),
-      ).length === edits.length;
-    quickPanelStyleIo = (io?: Dynamic): Dynamic => ({
-      commit: (edits?: Dynamic): Dynamic => {
-        areStyleEditsSupported(edits)
-          ? io.set(editListToStylePairs(edits))
-          : showEditorToast(unsupportedQuickPanelValueMessage());
-      },
-      live: (edits?: Dynamic): Dynamic => {
-        areStyleEditsSupported(edits) &&
-          io.set(editListToStylePairs(edits), true);
-      },
-      settle: (): Dynamic => io.settle(),
-    });
-    emptyQuickPanelStyleEdits = [];
-  };
-}

@@ -12,9 +12,16 @@ import { getSupportedTool, isToolNameList, reactForPropColorInput } from "../ins
 import { PropertiesRowsLimit, PropertyBooleanRow, PropertyEnumRow, PropertyHexRow, PropertyNumberRow, PropertyRangeRow, PropertySelectRow, PropertyTextRow } from "../properties/rows";
 import { sanitizeCssBackground, sanitizeCssColor } from "../../platform/css-sanitization";
 
-var ComponentsPropEditorsDataTweakPopupConfig: Dynamic;
-var ComponentsPropEditorsPattern: Dynamic;
-var ComponentsPropEditors234Config: Dynamic;
+const ComponentsPropEditorsDataTweakPopupConfig = {
+  "data-tweak-popup": "",
+};
+const ComponentsPropEditorsPattern = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+const ComponentsPropEditors234Config: Record<number, number> = {
+  2: 12,
+  3: 7,
+  4: 4,
+};
+
 function primitivePropText(value?: Dynamic): Dynamic {
   return value == null || typeof value == "object" ? "" : String(value);
 }
@@ -530,17 +537,3 @@ export {
   propStepDecimalPlaces,
   restorePropColorOption,
 };
-export function installEditorComponentsPropEditors(): () => void {
-  return () => {
-    ComponentsPropEditorsDataTweakPopupConfig = {
-      "data-tweak-popup": "",
-    };
-    ComponentsPropEditorsPattern =
-      /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
-    ComponentsPropEditors234Config = {
-      2: 12,
-      3: 7,
-      4: 4,
-    };
-  };
-}
