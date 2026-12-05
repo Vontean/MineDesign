@@ -214,7 +214,7 @@ function bootstrapArtifactApplication(bootOptions: Dynamic = {}): Dynamic {
           db: documentDatabase,
           canWrite: canWriteLive,
           readOnlyReason: readOnlyReason ?? writeAccess.reason,
-          holdRemote: (file?: Dynamic): Dynamic =>
+          holdRemote: (file: string): Dynamic =>
             file === currentEditingArtboardPath(),
           onStoreUnavailable: (reason?: Dynamic): Dynamic => {
             console.warn(
@@ -485,7 +485,7 @@ export function installApplicationBootstrap(): () => void {
     EMPTY_BOOT_CONTENT = {
       files: {},
     };
-    fetchArtifactFile = (url?: Dynamic): Dynamic =>
+    fetchArtifactFile = (url: string): Dynamic =>
       fetch(url, {
         credentials: "same-origin",
         signal: AbortSignal.timeout(

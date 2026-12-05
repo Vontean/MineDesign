@@ -4,6 +4,7 @@ import {
 } from "../runtime-types";
 import { load_react } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
+import type { Artboard } from "../contracts/canvas";
 
 var reactCanvasPreviewMounting: Dynamic;
 var currentPreviewDistanceWeight: Dynamic;
@@ -96,13 +97,13 @@ function chooseMountedPreviews(params?: Dynamic): Dynamic {
     distanceBetweenRects(artboard, viewport) === 0 && requiredFiles.add(artboard.file);
   let targetCount: Dynamic = Math.min(hardCeiling, Math.max(baseCap, requiredFiles.size)),
     now: Dynamic = params.now ?? 0,
-    isRecentlyOnScreen: Dynamic = (file?: Dynamic): Dynamic =>
+    isRecentlyOnScreen: Dynamic = (file: string): Dynamic =>
       params.current?.has(file) === true &&
       (params.lastOnScreen == null ||
         now - (params.lastOnScreen.get(file) ?? -1 / 0) < 18e4),
     usedArea: Dynamic = 0,
     addIfFits: Dynamic = (
-      file?: Dynamic,
+      file?: string,
       isRequired: Dynamic = false,
     ): Dynamic => {
       let artboard: Dynamic = file == null ? undefined : artboardsByFile.get(file);
@@ -131,8 +132,8 @@ function chooseMountedPreviews(params?: Dynamic): Dynamic {
           : Math.max(0, distance - nearThreshold)
         : distance * currentPreviewDistanceWeight,
     candidates: Dynamic = params.artboards
-      .filter((artboard?: Dynamic): Dynamic => !chosenFiles.has(artboard.file))
-      .map((artboard?: Dynamic): Dynamic => {
+      .filter((artboard: Artboard): Dynamic => !chosenFiles.has(artboard.file))
+      .map((artboard: Artboard): Dynamic => {
         let gap: Dynamic = distanceBetweenRects(artboard, viewport),
           isCurrentAndVisible: Dynamic =
             gap === 0 && params.current?.has(artboard.file) === true;
@@ -167,14 +168,14 @@ function limitMountedPreviewPixels(
   artboards?: Dynamic,
   pixelBudget?: Dynamic,
 ): Dynamic {
-  let pixelsOf: Dynamic = (file?: Dynamic): Dynamic => {
+  let pixelsOf: Dynamic = (file: string): Dynamic => {
       let artboard: Dynamic = artboards.find(
         (candidate?: Dynamic): Dynamic => candidate.file === file,
       );
       return artboard && artboard.w * artboard.h;
     },
     keptFiles: Dynamic = currentFiles.filter(
-      (file?: Dynamic): Dynamic => pixelsOf(file) !== undefined,
+      (file: string): Dynamic => pixelsOf(file) !== undefined,
     ),
     usedPixels: Dynamic = keptFiles.reduce(
       (total?: Dynamic, file?: Dynamic): Dynamic =>
@@ -193,7 +194,7 @@ function limitMountedPreviewPixels(
   return keptFiles;
 }
 function isPreviewHighlighted(
-  file?: Dynamic,
+  file?: string,
   hoveredFile?: Dynamic,
   highlightedFiles?: Dynamic,
 ): Dynamic {
@@ -204,7 +205,7 @@ function previewScaleChanged(previousScale?: Dynamic, nextScale?: Dynamic): Dyna
 }
 function recordVisiblePreviewTimes(
   timesByFile?: Dynamic,
-  artboards?: Dynamic,
+  artboards?: Artboard[],
   viewport?: Dynamic,
   extraViewport?: Dynamic,
   now?: Dynamic,
@@ -216,7 +217,7 @@ function recordVisiblePreviewTimes(
 }
 function nextPreviewExpiry(
   mountedFiles?: Dynamic,
-  artboards?: Dynamic,
+  artboards?: Artboard[],
   viewport?: Dynamic,
   lastOnScreen?: Dynamic,
   now?: Dynamic,
@@ -232,7 +233,7 @@ function nextPreviewExpiry(
   }
   return earliestExpiry;
 }
-function previewMountPriority(artboard?: Dynamic, viewport?: Dynamic): Dynamic {
+function previewMountPriority(artboard?: Artboard, viewport?: Dynamic): Dynamic {
   let gap: Dynamic = distanceBetweenRects(artboard, viewport);
   return gap === 0
     ? distanceBetweenRectCenters(artboard, viewport)

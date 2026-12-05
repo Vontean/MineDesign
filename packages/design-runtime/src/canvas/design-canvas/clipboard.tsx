@@ -79,13 +79,14 @@ import { writeClipboardObject } from "../../editor/clipboard/native";
 import { writeClipboardPng } from "../../editor/clipboard/png-copy";
 import { writeClipboardSvg } from "../../editor/clipboard/svg-copy";
 import { readCanvasClipboardText } from "./shared";
+import type { Artboard } from "../../contracts/canvas";
 
 /** 在画布上复制画板或说明时运行：读取画板文件与外观属性，写入应用内画板剪贴板并记录剪贴板标记。 */
 export function copyBoardsToClipboard(deps: { readonly doc: Dynamic; readonly artboardEntries: Dynamic; readonly manifest: Dynamic }, artboardFiles?: Dynamic, noteIds?: Dynamic, getClipboardMarker?: Dynamic): Dynamic {
         (async (): Promise<Dynamic> => {
           try {
             let artboards: Dynamic = deps.manifest.artboards.filter(
-                (artboard?: Dynamic): Dynamic => artboardFiles.has(artboard.file),
+                (artboard: Artboard): Dynamic => artboardFiles.has(artboard.file),
               ),
               notes: Dynamic = (deps.manifest.annotations ?? []).filter(
                 (note?: Dynamic): Dynamic => noteIds.has(note.id),
@@ -100,7 +101,7 @@ export function copyBoardsToClipboard(deps: { readonly doc: Dynamic; readonly ar
             }
             await Promise.all(
               artboards.map(
-                (artboard?: Dynamic): Dynamic =>
+                (artboard: Artboard): Dynamic =>
                   deps.artboardEntries.current.get(artboard.file)?.flushPending(),
               ),
             );
@@ -170,7 +171,7 @@ export function buildSystemClipboardPayload(deps: { readonly doc: Dynamic; reado
         let artboards: Dynamic = deps.manifest.current.artboards,
           artboardClipboard: Dynamic = buildArtboardClipboard(
             artboards.filter(
-              (artboard?: Dynamic): Dynamic => artboardFiles.has(artboard.file),
+              (artboard: Artboard): Dynamic => artboardFiles.has(artboard.file),
             ),
             artboards,
             deps.doc.content().files,
@@ -323,7 +324,7 @@ export function pasteHtmlIntoArtboard(deps: { readonly abandonSelectionGesture: 
           );
           return;
         }
-        let sanitizeIfHtml: Dynamic = (html?: Dynamic): Dynamic =>
+        let sanitizeIfHtml: Dynamic = (html: string): Dynamic =>
           trimmedText.startsWith("<")
             ? sanitizePastedHtml(html)
             : html;
@@ -397,7 +398,7 @@ export function pasteHtmlIntoArtboard(deps: { readonly abandonSelectionGesture: 
                   `margin: 0; position: absolute; left: ${left}px; top: ${topOffset}px`,
                 ),
               (): Dynamic => deps.editing.current,
-              (html?: Dynamic): Dynamic => {
+              (html: string): Dynamic => {
                 let currentEditor: Dynamic = deps.artboardEntries.current.get(file);
                 return currentEditor === editor
                   ? null
@@ -472,7 +473,7 @@ export function subscribeClipboardEvents(deps: { readonly doc: Dynamic; readonly
           if (
             !(selection.artboards.size === 0
               ? selection.notes.size > 0
-              : [...selection.artboards].some((file?: Dynamic): Dynamic => {
+              : [...selection.artboards].some((file: string): Dynamic => {
                   let source: Dynamic = files[file];
                   return (
                     typeof source == "string" &&
@@ -538,7 +539,7 @@ export function subscribeClipboardEvents(deps: { readonly doc: Dynamic; readonly
               );
               return;
             }
-            readCanvasClipboardText().then((text?: Dynamic) => {
+            readCanvasClipboardText().then((text: string) => {
               const source = getActiveClipboardSource({ text, stamp: null, hasImage: false });
               if (source === "buffer" && getElementClipboard() != null) {
                 deps.pasteHtml.current(elementTarget, "");
@@ -612,7 +613,7 @@ export function subscribeClipboardEvents(deps: { readonly doc: Dynamic; readonly
           return;
         let items: Dynamic = [...(event.clipboardData?.files ?? [])],
           mediaFiles: Dynamic = items.filter(
-            (file?: Dynamic): Dynamic =>
+            (file: string): Dynamic =>
               isImageFile(file) ||
               isVideoFile(file),
           ),
@@ -784,7 +785,7 @@ interface ArtboardClipboardCaptureContext {
   };
 }
 
-export function copyArtboardAsPng(deps: ArtboardClipboardCaptureContext, file?: Dynamic): Dynamic {
+export function copyArtboardAsPng(deps: ArtboardClipboardCaptureContext, file: string): Dynamic {
         if (deps.execution.downloadsWithheld) return;
         if (deps.execution.isExportBusy())
           return void deps.feedback.showToast(anotherExportRunningMessage());
@@ -919,7 +920,7 @@ export function copyArtboardAsPng(deps: ArtboardClipboardCaptureContext, file?: 
       }
 
 /** 画板菜单选择复制为 SVG 时运行：在捕获视口中生成 SVG 并写入剪贴板，处理裁切、缺图与失败提示。 */
-export function copyArtboardAsSvg(deps: ArtboardClipboardCaptureContext, file?: Dynamic): Dynamic {
+export function copyArtboardAsSvg(deps: ArtboardClipboardCaptureContext, file: string): Dynamic {
         if (deps.execution.downloadsWithheld) return;
         if (deps.execution.isExportBusy())
           return void deps.feedback.showToast(anotherExportRunningMessage());

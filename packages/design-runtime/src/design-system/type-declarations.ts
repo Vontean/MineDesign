@@ -150,11 +150,11 @@ function setPublishedFileReferences(
   set_PlatformExternalFilesResolvedValue(typeof publishedFiles == "object" && publishedFiles !== null
       ? Object.keys(publishedFiles)
           .filter(
-            (path?: Dynamic): Dynamic =>
+            (path: string): Dynamic =>
               path.startsWith(ProjectValue),
           )
           .map(
-            (path?: Dynamic): Dynamic =>
+            (path: string): Dynamic =>
               path.slice(ProjectValue.length),
           )
       : []);
@@ -331,12 +331,12 @@ function loadDesignSystemFileOverlay(
 function sameOriginFileFetcher(): Dynamic {
   return typeof location === "undefined" || typeof fetch === "undefined"
     ? undefined
-    : (url?: Dynamic): Dynamic =>
+    : (url: string): Dynamic =>
         fetch(url, {
           credentials: "same-origin",
         });
 }
-function isKnownHtmlReference(html?: Dynamic): Dynamic {
+function isKnownHtmlReference(html: string): Dynamic {
   return oversizedHtmlHashes.has(
     hashHtmlReference(html),
   );
@@ -347,7 +347,7 @@ function subscribeHtmlReferences(listener?: Dynamic): Dynamic {
     htmlReferenceListeners.delete(listener);
   };
 }
-function hashHtmlReference(text?: Dynamic): Dynamic {
+function hashHtmlReference(text: string): Dynamic {
   let hashHigh: Dynamic = 3735928559 ^ text.length,
     hashLow: Dynamic = 1103547991 ^ text.length;
   for (let index: Dynamic = 0; index < text.length; index++) {
@@ -378,7 +378,7 @@ function getReferencedHtml(blobUrl?: Dynamic): Dynamic {
 function getArtboardHtmlReference(artboardPath?: Dynamic): Dynamic {
   return htmlReferenceByArtboardPath.get(artboardPath);
 }
-function htmlReferenceForText(html?: Dynamic): Dynamic {
+function htmlReferenceForText(html: string): Dynamic {
   let entry: Dynamic = blobUrlByHtmlHash.get(
     hashHtmlReference(html),
   );
@@ -425,7 +425,7 @@ function setArtboardHtmlReferences(
         DesignSystemTypeDeclarationsGet(referenceKey) ||
         (pendingHtmlFetches.add(referenceKey),
         fetchHtmlReference(blobUrlByKey.get(referenceKey) ?? referenceKey, fetcher).then(
-          (html?: Dynamic): Dynamic => {
+          (html: string): Dynamic => {
             pendingHtmlFetches.delete(referenceKey);
             if (html === undefined) {
               lastPublishAtByHtmlHash.set(referenceKey, Date.now());
@@ -453,7 +453,7 @@ function setArtboardHtmlReferences(
         ));
 }
 async function fetchHtmlReference(
-  url?: Dynamic,
+  url?: string,
   fetcher?: Dynamic,
 ): Promise<Dynamic> {
   try {
@@ -606,13 +606,13 @@ async function publishHtmlReference(artboardPath?: Dynamic): Promise<Dynamic> {
       );
   }
 }
-function knownHtmlReferenceState(html?: Dynamic): Dynamic {
+function knownHtmlReferenceState(html: string): Dynamic {
   return DesignSystemTypeDeclarationsGet(hashHtmlReference(html));
 }
 function sameOriginAssetFetcher(): Dynamic {
   return typeof location === "undefined" || typeof fetch === "undefined"
     ? undefined
-    : (url?: Dynamic): Dynamic =>
+    : (url: string): Dynamic =>
         fetch(url, {
           credentials: "same-origin",
         });
@@ -913,7 +913,7 @@ function groupColorTokens(tokenNames?: Dynamic): Dynamic {
       ]
     : namedGroups;
 }
-function normalizeColorTokenName(name?: Dynamic): Dynamic {
+function normalizeColorTokenName(name: string): Dynamic {
   if (typeof name != "string") return;
   let bareName: Dynamic = name.replace(/^(--|\.)/, "");
   return DesignSystemTypeDeclarationsAZaZAZaZPattern.test(bareName)
@@ -921,7 +921,7 @@ function normalizeColorTokenName(name?: Dynamic): Dynamic {
     : undefined;
 }
 function boundedDesignSystemText(
-  text?: Dynamic,
+  text?: string,
   maxLength?: Dynamic,
 ): Dynamic {
   if (typeof text != "string" || text.trim() === "") return;
@@ -935,7 +935,7 @@ function designSystemName(designSystem?: Dynamic): Dynamic {
 }
 function createDesignSystemModel(
   title?: Dynamic,
-  url?: Dynamic,
+  url?: string,
   themeName?: Dynamic,
   colors?: Dynamic,
   typeStyles: Dynamic = [],
@@ -1163,7 +1163,7 @@ export function installDesignSystemTypeDeclarations(): () => void {
     htmlReferenceByArtboardPath = new Map();
     htmlReferenceListeners = new Set();
     oversizedHtmlHashes = new Set();
-    DesignSystemTypeDeclarationsReplace = (path?: Dynamic): Dynamic =>
+    DesignSystemTypeDeclarationsReplace = (path: string): Dynamic =>
       path.replace(/^\//, "");
     DesignSystemTypeDeclarationsGet = (htmlHash?: Dynamic): Dynamic => {
       let entry: Dynamic = lastPublishAtByHtmlHash.get(htmlHash);
@@ -1177,7 +1177,7 @@ export function installDesignSystemTypeDeclarations(): () => void {
     pendingHtmlByArtboardPath = new Map();
     publishTimerByArtboardPath = new Map();
     uploadingArtboardPaths = new Set();
-    DesignSystemTypeDeclarationsGetLength = (text?: Dynamic): Dynamic =>
+    DesignSystemTypeDeclarationsGetLength = (text: string): Dynamic =>
       new TextEncoder().encode(text).length;
     DesignSystemsKey = "design-systems";
     DesignSystemTypeDeclarationsAZaZAZaZPattern =

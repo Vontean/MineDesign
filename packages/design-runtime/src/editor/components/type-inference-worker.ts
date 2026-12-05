@@ -33,7 +33,7 @@ function componentDeclarationFiles(
         .slice(0, 64)
         .replace(/-+$/, "") +
       "/",
-    pathRelevance: Dynamic = (filePath?: Dynamic): Dynamic => {
+    pathRelevance: Dynamic = (filePath: string): Dynamic => {
       let lowerPath: Dynamic = filePath.toLowerCase();
       return Number(
         lowerPath.startsWith("ds/")

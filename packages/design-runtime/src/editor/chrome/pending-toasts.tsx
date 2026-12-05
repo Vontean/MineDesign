@@ -17,7 +17,7 @@ function notifyPendingToasts(): Dynamic {
   for (let listener of ChromePendingToastsSubscribers as Dynamic)
     listener(ChromePendingToastsFilterValue);
 }
-function showEditorToast(text?: Dynamic, durationMs: Dynamic = 6e3): Dynamic {
+function showEditorToast(text?: string, durationMs: Dynamic = 6e3): Dynamic {
   let toastId: Dynamic = ChromePendingToastsConstant++;
   ChromePendingToastsFilterValue = [
     ...ChromePendingToastsFilterValue,
@@ -31,7 +31,7 @@ function showEditorToast(text?: Dynamic, durationMs: Dynamic = 6e3): Dynamic {
   return toastId;
 }
 function showEditorActionToast(
-  text?: Dynamic,
+  text?: string,
   action?: Dynamic,
   onClose?: Dynamic,
 ): Dynamic {

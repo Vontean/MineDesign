@@ -345,7 +345,7 @@ function SplitButton({
     </ButtonGroupLayout>
   );
 }
-function isSingleRowFlex(element?: Dynamic): Dynamic {
+function isSingleRowFlex(element: Element): Dynamic {
   let computedStyle: Dynamic = getComputedStyle(element);
   return (
     computedStyle.display.endsWith("flex") &&
@@ -353,7 +353,7 @@ function isSingleRowFlex(element?: Dynamic): Dynamic {
     !computedStyle.flexWrap.startsWith("wrap")
   );
 }
-function elementInnerWidth(element?: Dynamic): Dynamic {
+function elementInnerWidth(element: Element): Dynamic {
   let computedStyle: Dynamic = getComputedStyle(element);
   return (
     element.getBoundingClientRect().width -

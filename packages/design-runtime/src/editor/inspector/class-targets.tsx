@@ -29,7 +29,7 @@ function sharedInheritedTextStyle(model?: Dynamic, tids?: Dynamic): Dynamic {
   if (tids.length === 0 || tids.length > InspectorClassTargetsLimit)
     return [];
   let styleLists: Dynamic = tids.map(
-      (tid?: Dynamic): Dynamic => model.inheritedTextStyle?.(tid) ?? [],
+      (tid: number): Dynamic => model.inheritedTextStyle?.(tid) ?? [],
     ),
     firstStyleList: Dynamic = styleLists[0];
   if (

@@ -233,7 +233,7 @@ function createViewportStore(
         listeners.delete(listener);
       };
     },
-    attach(element: Dynamic): Dynamic {
+    attach(element: Element): Dynamic {
       worldElement = element;
       if (worldElement) {
         worldElement.style.transform = viewportTransformCss(current);
@@ -247,7 +247,7 @@ function createViewportStore(
       frameHandle && cancelAnimationFrame(frameHandle);
       frameHandle = 0;
     },
-    stamp(element: Dynamic): Dynamic {
+    stamp(element: Element): Dynamic {
       if (element) {
         scaleElements.add(element);
         applyScaleVars(element);

@@ -85,7 +85,7 @@ function selectCoverSnapshotBoards(content?: Dynamic): Dynamic {
       !isLoadingArtboardHtml(content.files[board.file] ?? ""),
     firstBoard: Dynamic = manifest.artboards.find(isSnapshotBoard);
   if (firstBoard === undefined) return;
-  let boardsForPage: Dynamic = (pageId?: Dynamic): Dynamic =>
+  let boardsForPage: Dynamic = (pageId: string): Dynamic =>
       designPageContents(manifest, pageId)
         .artboards.filter(isSnapshotBoard)
         .slice(0, MAX_COVER_ARTBOARDS),
@@ -176,7 +176,7 @@ function DesignCover({
       (): Dynamic => new Map(),
     ),
     onBoardPainted: Dynamic = (0, ReactCover.useCallback)(
-      (file?: Dynamic): Dynamic =>
+      (file: string): Dynamic =>
         setPaintStates(
           (previousStates?: Dynamic): Dynamic =>
             previousStates.get(file) === "painted"
@@ -186,7 +186,7 @@ function DesignCover({
       [],
     ),
     onBoardBlocked: Dynamic = (0, ReactCover.useCallback)(
-      (file?: Dynamic, isBlocked?: Dynamic): Dynamic => {
+      (file?: string, isBlocked?: Dynamic): Dynamic => {
         isBlocked &&
           setPaintStates(
             (previousStates?: Dynamic): Dynamic =>

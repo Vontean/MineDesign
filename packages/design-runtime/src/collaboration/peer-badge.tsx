@@ -54,7 +54,7 @@ function CrossfadeLabel({
       ? (document as Dynamic).fonts?.ready
       : undefined
     )?.then((): Dynamic => {
-      flag && setFontsReadyTick((count?: Dynamic): Dynamic => count + 1);
+      flag && setFontsReadyTick((count: number): Dynamic => count + 1);
     });
     return (): Dynamic => {
       flag = false;

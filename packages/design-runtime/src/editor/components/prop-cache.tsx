@@ -21,7 +21,7 @@ function getComponentPropsCache(projectPath?: Dynamic, filePath?: Dynamic): Dyna
 }
 function cacheUnsavedComponentProp(
   projectPath?: Dynamic,
-  filePath?: Dynamic,
+  filePath?: string,
   propName?: Dynamic,
   value?: Dynamic,
 ): Dynamic {
@@ -43,7 +43,7 @@ function clearUnsavedComponentProps(
 }
 function adoptComponentPropDefaults(
   projectPath?: Dynamic,
-  filePath?: Dynamic,
+  filePath?: string,
   defaults?: Dynamic,
 ): Dynamic {
   if (!projectPath || !filePath) return;

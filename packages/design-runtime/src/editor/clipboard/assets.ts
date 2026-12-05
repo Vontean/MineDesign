@@ -149,7 +149,7 @@ export {
 export function installEditorClipboardAssets(): () => void {
   return () => {
     ClipboardAssetsConstant = 6e4;
-    ClipboardAssetsHandler = (count?: Dynamic): Dynamic => count * 2560 * 2560;
+    ClipboardAssetsHandler = (count: number): Dynamic => count * 2560 * 2560;
     clipboardPayloadUsage = (clipboard?: Dynamic): Dynamic => ({
       count: Object.keys(clipboard.assets).length,
       chars: [

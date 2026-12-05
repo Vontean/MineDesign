@@ -110,7 +110,7 @@ export function placeDroppedImages(deps: { readonly focusedFile: Dynamic; readon
                   nextX: Dynamic = 0,
                   nextY: Dynamic = 0;
                 return files.map(
-                  (file?: Dynamic, fileIndex?: Dynamic): Dynamic => {
+                  (file?: string, fileIndex?: Dynamic): Dynamic => {
                     if (shouldSkip(fileIndex)) return null;
                     let naturalDimensions: Dynamic = headerInfos[fileIndex].d ?? {
                       width: 320,
@@ -185,7 +185,7 @@ export function placeDroppedImages(deps: { readonly focusedFile: Dynamic; readon
             await afterNextPaint();
             let canDecodeFlags: Dynamic = await Promise.all(
                 files.map(
-                  (file?: Dynamic): Dynamic =>
+                  (file: string): Dynamic =>
                     imagePlacementRejectionReason(file) ==
                       null && !isSvgFile(file)
                       ? canDecodeRasterImage(file)
@@ -194,7 +194,7 @@ export function placeDroppedImages(deps: { readonly focusedFile: Dynamic; readon
               ),
               previews: Dynamic = await Promise.all(
                 files.map(
-                  (file?: Dynamic, fileIndex?: Dynamic): Dynamic =>
+                  (file?: string, fileIndex?: Dynamic): Dynamic =>
                     canDecodeFlags[fileIndex]
                       ? previewImageFile(file, {
                           sized: true,
@@ -205,7 +205,7 @@ export function placeDroppedImages(deps: { readonly focusedFile: Dynamic; readon
               ),
               rejections: Dynamic = await Promise.all(
                 files.map(
-                  (file?: Dynamic, fileIndex?: Dynamic): Dynamic =>
+                  (file?: string, fileIndex?: Dynamic): Dynamic =>
                     previews[fileIndex]
                       ? Promise.resolve(null)
                       : validateCanvasPlacedImage(
@@ -219,7 +219,7 @@ export function placeDroppedImages(deps: { readonly focusedFile: Dynamic; readon
             await Promise.all(
               files.map(
                 async (
-                  file?: Dynamic,
+                  file?: string,
                   fileIndex?: Dynamic,
                 ): Promise<Dynamic> => {
                   rejections[fileIndex] == null &&
@@ -238,13 +238,13 @@ export function placeDroppedImages(deps: { readonly focusedFile: Dynamic; readon
               densityList: Dynamic = headerInfos.map(
                 (headerInfo?: Dynamic): Dynamic => headerInfo.density,
               );
-            files.forEach((file?: Dynamic, fileIndex?: Dynamic): Dynamic => {
+            files.forEach((file?: string, fileIndex?: Dynamic): Dynamic => {
               rejections[fileIndex] == null &&
                 !previews[fileIndex] &&
                 dimensionList[fileIndex] == null &&
                 (rejections[fileIndex] = uiMessage("canvas.designCanvas.tooLargeToPlaceHere"));
             });
-            files.forEach((file?: Dynamic, fileIndex?: Dynamic): Dynamic => {
+            files.forEach((file?: string, fileIndex?: Dynamic): Dynamic => {
               rejections[fileIndex] != null && settleGhost(fileIndex, "cancel");
             });
             computePlacements(
@@ -283,7 +283,7 @@ export function placeDroppedImages(deps: { readonly focusedFile: Dynamic; readon
                 height: size.height,
               };
             };
-            files.forEach((file?: Dynamic, fileIndex?: Dynamic): Dynamic => {
+            files.forEach((file?: string, fileIndex?: Dynamic): Dynamic => {
               previews[fileIndex] =
                 rejections[fileIndex] != null
                   ? null
@@ -606,7 +606,7 @@ export function placeDroppedVideos(deps: { readonly focusedFile: Dynamic; readon
               values.add(message);
               deps.showDragToast([...values].join(" "));
             },
-            acceptedFiles: Dynamic = files.filter((file?: Dynamic): Dynamic => {
+            acceptedFiles: Dynamic = files.filter((file: string): Dynamic => {
               let refusal: Dynamic = videoUploadRefusal(file);
               refusal != null &&
                 reportProblem(videoUploadFailureMessage(refusal));
@@ -718,7 +718,7 @@ export function placeDroppedVideos(deps: { readonly focusedFile: Dynamic; readon
                   }
                 : rect,
             ghosts: Dynamic = uploadFiles.map(
-              (file?: Dynamic, fileIndex?: Dynamic): Dynamic =>
+              (file?: string, fileIndex?: Dynamic): Dynamic =>
                 createDropGhost({
                   file: targetArtboard?.file ?? null,
                   page: pageId,
@@ -748,7 +748,7 @@ export function placeDroppedVideos(deps: { readonly focusedFile: Dynamic; readon
           };
           let probeResults: Dynamic = await Promise.all(
               uploadFiles.map(
-                (file?: Dynamic): Dynamic =>
+                (file: string): Dynamic =>
                   (targetArtboard
                     ? probeVideoFile(file)
                     : captureVideoPoster(file)

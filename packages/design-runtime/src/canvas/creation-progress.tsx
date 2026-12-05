@@ -14,6 +14,7 @@ import { toModuleNamespace } from "../module-helpers";
 import { claudeActivityStore } from "../platform/claude-activity";
 import { getFeatureFlag } from "../platform/feature-flags";
 import { designPageId, isArtboardFile, isDesignSystemFile, defaultArtboardWidth as defaultArtboardWidth, defaultArtboardHeight as defaultArtboardHeight } from "../platform/file-content";
+import type { Artboard } from "../contracts/canvas";
 
 var jsx_U1e: Dynamic;
 var creationCursorContentInset: Dynamic;
@@ -248,7 +249,7 @@ function useDesignCreationProgress(progressOptions?: Dynamic): Dynamic {
         (isRemoteUpdate?: Dynamic): Dynamic => {
           let currentNames: Dynamic = listedArtboardNames(doc),
             newNames: Dynamic = [...currentNames].filter(
-              (name?: Dynamic): Dynamic => !progressState.names.has(name),
+              (name: string): Dynamic => !progressState.names.has(name),
             );
           progressState.names = currentNames;
           let stateKeyBefore: Dynamic = creationProgressStateKey(progressState),
@@ -440,7 +441,7 @@ function useDesignCreationProgress(progressOptions?: Dynamic): Dynamic {
           ? emptyCreationCoverFiles
           : new Set(progressState.cover),
     ),
-    onArtboardReady: Dynamic = (0, react_Gu.useRef)((file?: Dynamic): Dynamic => {
+    onArtboardReady: Dynamic = (0, react_Gu.useRef)((file: string): Dynamic => {
       progressState.cover.delete(file) && forceUpdate();
     }).current;
   return creating
@@ -596,7 +597,7 @@ export function installCanvasCreationProgress(): () => void {
     listedArtboardNames = (doc?: Dynamic): Dynamic =>
       new Set(
         Object.keys(doc.content().files).filter(
-          (file?: Dynamic): Dynamic =>
+          (file: string): Dynamic =>
             isArtboardFile(file) &&
             !isDesignSystemFile(file),
         ),
@@ -620,7 +621,7 @@ export function installCanvasCreationProgress(): () => void {
     creationProgressOptions = {};
     fitArtboardPadding = 48;
     fitArtboardHeaderHeight = 40;
-    firstArtboardInReadingOrder = (artboards?: Dynamic): Dynamic =>
+    firstArtboardInReadingOrder = (artboards: Artboard[]): Dynamic =>
       artboards.reduce(
         (best?: Dynamic, candidate?: Dynamic): Dynamic =>
           best === undefined ||

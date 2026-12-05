@@ -14,6 +14,7 @@ import { isEditingInputTarget } from "../../editor/keyboard/find";
 import { clearSelectedBoards, filterSelectedArtboards, isEmptyCanvasSelection } from "../../editor/selection/canvas-selection";
 import { hasBlockingEditorOverlay } from "../../editor/text/typing-target";
 import type { Dynamic } from "../../runtime-types";
+import type { Artboard } from "../../contracts/canvas";
 
 export const defaultCanvasCamera = { x: -60, y: -80, scale: 0.5 };
 
@@ -125,12 +126,12 @@ export function useInlinePlaybackControls({
     }
     if (previousFile == null || focusedFileRef.current != null) return;
     const boards = visiblePageRef.current.artboards;
-    if (boards.some((artboard: Dynamic) => artboard.file === previousFile)) {
+    if (boards.some((artboard: Artboard) => artboard.file === previousFile)) {
       setSelectedFile(previousFile);
     } else if (phoneCanvas && editableRef.current && !fullscreenActiveRef.current) {
       setSelectedFile(null);
     } else {
-      setSelectedFile(boards.find((artboard: Dynamic) => !artboard.frameless)?.file ?? null);
+      setSelectedFile(boards.find((artboard: Artboard) => !artboard.frameless)?.file ?? null);
     }
   }, [playingFile, selectedFile, phoneCanvas]);
 
@@ -337,7 +338,7 @@ export function useFullscreenViewport({
   const { useCallback, useEffect, useLayoutEffect, useState } = React;
   const [fullscreenBox, setFullscreenBox] = useState(null);
   // bottomInset：全屏底部设计说明面板占去的高度，画板只在剩下的区域里居中
-  const updateViewport = useCallback((artboard: Dynamic, fit: boolean, padding: number, layout: DeviceChromeLayout | null) => {
+  const updateViewport = useCallback((artboard: Artboard, fit: boolean, padding: number, layout: DeviceChromeLayout | null) => {
     const viewport = canvasViewport();
     const { w, top } = viewport;
     const h = viewport.h - bottomInset;

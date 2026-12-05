@@ -150,13 +150,13 @@ export function installEditorClipboardTrustDialog(): () => void {
     );
     ClipboardTrustDialogTitleMessageKeepCodeConfig = {
       get title() { return uiMessage("inspector.trustDialog.pasteWithCode"); },
-      message: (count?: Dynamic): Dynamic =>
+      message: (count: number): Dynamic =>
         count === 1
           ? uiMessage("inspector.trustDialog.onlyIfYouCopiedThis")
           : uiMessage("inspector.trustDialog.onlyIfYouCopiedThese"),
       keepCode: "Paste with code",
       dropCode: "Paste without code",
-      dropped: (count?: Dynamic): Dynamic =>
+      dropped: (count: number): Dynamic =>
         count === 1 ? ", without its code" : ", without their code",
     };
     ClipboardTrustDialogAlias = null;

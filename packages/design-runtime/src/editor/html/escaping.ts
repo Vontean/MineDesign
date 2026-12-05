@@ -4,7 +4,7 @@ import {
 } from "../../runtime-types";
 
 var HtmlEscapingConfig: Dynamic;
-function escapeHtml(text?: Dynamic): Dynamic {
+function escapeHtml(text: string): Dynamic {
   return text.replace(
     /[&<>"']/g,
     (character?: Dynamic): Dynamic => HtmlEscapingConfig[character],

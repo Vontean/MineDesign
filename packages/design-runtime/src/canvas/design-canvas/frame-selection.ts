@@ -4,6 +4,7 @@ import type { Dynamic } from "../../runtime-types";
 import type { FrameSelection } from "../frame-messages";
 import { keyboardNavigationMode } from "../keyboard-navigation";
 import { isSessionCancelMessage } from "../working-state";
+import type { SessionSelection } from "../../contracts/canvas";
 
 type Ref<T> = { current: T };
 type SelectionTids = number[] | null;
@@ -85,7 +86,7 @@ export function useFrameSelection(options: FrameSelectionOptions) {
       receive(file: string, event: FrameSelection) {
         routeFrameSelectionEvent(bindings, file, event);
       },
-      apply(selection: Dynamic, settings?: { repush?: Iterable<string> }) {
+      apply(selection: SessionSelection, settings?: { repush?: Iterable<string> }) {
         commitCanvasSelection(bindings, selection, settings);
       },
       focusAndReplay(file: string) {

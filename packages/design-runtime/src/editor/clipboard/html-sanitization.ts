@@ -193,7 +193,7 @@ function isPastedStylePreserved(style?: Dynamic): Dynamic {
     ? declarationCount === 0
     : splitSafeCssDeclarations(sanitizedStyle).length === declarationCount;
 }
-function getNativeDomAccessor(node?: Dynamic, memberName?: Dynamic): Dynamic {
+function getNativeDomAccessor(node?: Node, memberName?: Dynamic): Dynamic {
   let prototype: Dynamic = Object.getPrototypeOf(node);
   for (; prototype; ) {
     let descriptor: Dynamic = Object.getOwnPropertyDescriptor(prototype, memberName);
@@ -215,7 +215,7 @@ function getNativeDomAccessor(node?: Dynamic, memberName?: Dynamic): Dynamic {
       : member;
   };
 }
-function createNativeDomAccessors(node?: Dynamic): Dynamic {
+function createNativeDomAccessors(node: Node): Dynamic {
   let accessorFor: Dynamic = (memberName?: Dynamic): Dynamic =>
     getNativeDomAccessor(node, memberName);
   return {
@@ -336,7 +336,7 @@ function sanitizePastedDom(parent?: Dynamic, accessors?: Dynamic): Dynamic {
     sanitizePastedDom(element, accessors);
   }
 }
-function sanitizePastedHtml(html?: Dynamic): Dynamic {
+function sanitizePastedHtml(html: string): Dynamic {
   if (typeof DOMParser === "undefined") return escapeHtml(html);
   let currentHtml: Dynamic = html;
   for (let index: Dynamic = 0; index < 2; index++) {

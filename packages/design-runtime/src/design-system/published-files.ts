@@ -25,7 +25,7 @@ var publishedProjectRevision: Dynamic;
 function getDesignSystemFiles(): Dynamic {
   return DesignSystemPublishedFilesFromEntriesValue;
 }
-function getDesignSystemFileUrl(fileKey?: Dynamic): Dynamic {
+function getDesignSystemFileUrl(fileKey: string): Dynamic {
   let entry: Dynamic = DesignSystemPublishedFilesCache.get(fileKey);
   if (!(entry === undefined || typeof document === "undefined"))
     try {
@@ -172,7 +172,7 @@ function resolvePublishedDesignSystemFile(
       return;
     }
 }
-function decodePublishedImage(relativePath?: Dynamic, fileText?: Dynamic): Dynamic {
+function decodePublishedImage(relativePath?: string, fileText?: Dynamic): Dynamic {
   if (!PlatformFileContentWebpAvifPattern.test(relativePath)) return fileText;
   try {
     let binaryText: Dynamic = atob(fileText),
@@ -280,7 +280,7 @@ function isFilePublishedWithMimeType(
   }
   return entry.sha256 === publishedEntry.sha256;
 }
-function isFilePublishedAtAddress(relativePath?: Dynamic): Dynamic {
+function isFilePublishedAtAddress(relativePath: string): Dynamic {
   return (
     publishedFilePaths?.has(
       ProjectValue + relativePath,

@@ -31,7 +31,7 @@ export function installCanvasBootScheduler(): () => void {
         this.env = environment ?? defaultArtboardBootEnvironment;
         environment === null && (this.booted = 0);
       }
-      request(file: Dynamic, grant: Dynamic): Dynamic {
+      request(file: string, grant: Dynamic): Dynamic {
         this.drop(file);
         this.waiting = this.waiting.filter(
           (waitingItem?: Dynamic): Dynamic => waitingItem.file !== file,
@@ -48,14 +48,14 @@ export function installCanvasBootScheduler(): () => void {
           waitingIndex >= 0 && this.waiting.splice(waitingIndex, 1);
         };
       }
-      done(file: Dynamic): Dynamic {
+      done(file: string): Dynamic {
         let length: Dynamic = this.waiting.length;
         this.waiting = this.waiting.filter(
           (waitingItem?: Dynamic): Dynamic => waitingItem.file !== file,
         );
         (this.drop(file) || this.waiting.length !== length) && this.pump();
       }
-      expedite(file: Dynamic): Dynamic {
+      expedite(file: string): Dynamic {
         let waitingIndex: Dynamic = this.waiting.findIndex(
           (waitingItem?: Dynamic): Dynamic => waitingItem.file === file,
         );
@@ -64,7 +64,7 @@ export function installCanvasBootScheduler(): () => void {
       get inFlight(): Dynamic {
         return this.booting.size;
       }
-      drop(file: Dynamic): Dynamic {
+      drop(file: string): Dynamic {
         let entry: Dynamic = this.booting.get(file);
         return entry === undefined
           ? false

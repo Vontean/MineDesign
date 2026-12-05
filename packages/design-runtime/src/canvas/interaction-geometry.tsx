@@ -95,7 +95,7 @@ function freehandDrawingAnnotation(
       minPenPathExtent,
       "",
     ];
-  sampledPoints.forEach(([pointX, pointY]: Dynamic, index?: Dynamic): Dynamic => {
+  sampledPoints.forEach(([pointX, pointY]: Dynamic, index: number): Dynamic => {
     let [roundedX, roundedY]: Dynamic = [
       Math.round(pointX * scale),
       Math.round(pointY * scale),

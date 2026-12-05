@@ -16,7 +16,7 @@ function getSelectionCodeEntries(
   model?: Dynamic,
   tids?: Dynamic,
 ): Dynamic {
-  let perElementMaps: Dynamic = tids.map((tid?: Dynamic): Dynamic => {
+  let perElementMaps: Dynamic = tids.map((tid: number): Dynamic => {
     let entries: Dynamic = new Map();
     for (let declaration of parseStyleDeclarations(
       model.effectiveStyleAttr(tid),

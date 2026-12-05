@@ -8,7 +8,7 @@ import { escapeHtmlAttributeValue } from "./escaping";
 var HtmlDcPropsAmpLtGtConfig: Dynamic;
 var windows1252ControlChars: Dynamic;
 var HtmlDcPropsItems: Dynamic;
-function decodeHtmlEntities(text?: Dynamic): Dynamic {
+function decodeHtmlEntities(text: string): Dynamic {
   return text.replace(
     /&(amp|lt|gt|quot|apos|#[0-9]+|#[xX][0-9a-fA-F]+);/g,
     (entity?: Dynamic, entityBody?: Dynamic): Dynamic => {

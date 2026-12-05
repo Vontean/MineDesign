@@ -21,6 +21,7 @@ import { type Dynamic } from "../../runtime-types";
 import { uiMessage } from "@minedesign/contracts/ui-messages";
 import { uniqueArtboardFile } from "../../platform/file-content";
 import { nextArtboardPlacementPoint } from "../paste-placement";
+import type { Artboard } from "../../contracts/canvas";
 
 /** 视口、页面、选择或错误变化时运行：汇总可见画板、选中元素的文字摘要与画板错误，通过上下文发布器上报给外壳。 */
 export function reportDesignContextSnapshot(deps: { readonly selection: Dynamic; readonly camera: Dynamic; readonly measureViewport: Dynamic; readonly selectedFiles: Dynamic; readonly inUseFiles: Dynamic; readonly artboardEntries: Dynamic; readonly problems: Dynamic; readonly fullscreenView: Dynamic; readonly publisher: Dynamic; readonly dirty: Dynamic; readonly pageId: Dynamic; readonly pageTitle: Dynamic; readonly page: Dynamic }): Dynamic {
@@ -35,10 +36,10 @@ export function reportDesignContextSnapshot(deps: { readonly selection: Dynamic;
         ? [deps.fullscreenView.file]
         : deps.page.artboards
             .filter(
-              (artboard?: Dynamic): Dynamic =>
+              (artboard: Artboard): Dynamic =>
                 distanceBetweenRects(artboard, state) === 0,
             )
-            .map((artboard?: Dynamic): Dynamic => artboard.file),
+            .map((artboard: Artboard): Dynamic => artboard.file),
       selectedPaths: Dynamic = [],
       selectedElements: Dynamic = [],
       showSelection: Dynamic = !deps.fullscreenView;
@@ -192,7 +193,7 @@ export function buildHostedEditorCanvasApi(deps: HostedCanvasContext): Dynamic {
               title: board.title ?? board.file.replace(/\.dc\.html$/, ""),
             }),
           ),
-        pageIs: (pageId?: Dynamic): Dynamic =>
+        pageIs: (pageId: string): Dynamic =>
           isCanvasPageMatch(
             pageId,
             deps.document.activePage.current,
@@ -229,7 +230,7 @@ export function buildHostedEditorCanvasApi(deps: HostedCanvasContext): Dynamic {
             h: rect.h,
           });
         },
-        reveal: (file?: Dynamic): Dynamic => {
+        reveal: (file: string): Dynamic => {
           let artboard: Dynamic = deps.document.manifest.current.artboards.find(
             (item?: Dynamic): Dynamic => item.file === file,
           );
@@ -241,7 +242,7 @@ export function buildHostedEditorCanvasApi(deps: HostedCanvasContext): Dynamic {
               h: artboard.h,
             });
         },
-        focus: (file?: Dynamic): Dynamic => {
+        focus: (file: string): Dynamic => {
           deps.artboards.focus.current(file);
         },
         place: (placements?: Dynamic, historyContext?: Dynamic): Dynamic => {
@@ -466,7 +467,7 @@ export function buildHostedEditorCanvasApi(deps: HostedCanvasContext): Dynamic {
             copies: Dynamic = sources.flatMap(
               (
                 { file: file, title: title }: Dynamic,
-                index?: Dynamic,
+                index: number,
               ): Dynamic => {
                 let sourceBoard: Dynamic = boards.find(
                   (board?: Dynamic): Dynamic => board.file === file,
@@ -508,7 +509,7 @@ export function buildHostedEditorCanvasApi(deps: HostedCanvasContext): Dynamic {
               ),
               deps.document.manifest.current.artboards
                 .map((item?: Dynamic): Dynamic => item.file)
-                .filter((file?: Dynamic): Dynamic => !existingFiles.has(file)));
+                .filter((file: string): Dynamic => !existingFiles.has(file)));
         },
         remove: async (
           files?: Dynamic,
@@ -516,7 +517,7 @@ export function buildHostedEditorCanvasApi(deps: HostedCanvasContext): Dynamic {
         ): Promise<Dynamic> => {
           let targets: Dynamic = new Set(
             files.filter(
-              (file?: Dynamic): Dynamic =>
+              (file: string): Dynamic =>
                 deps.document.manifest.current.artboards.some(
                   (board?: Dynamic): Dynamic => board.file === file,
                 ),
@@ -532,7 +533,7 @@ export function buildHostedEditorCanvasApi(deps: HostedCanvasContext): Dynamic {
                   ),
               ),
               [...targets].filter(
-                (file?: Dynamic): Dynamic =>
+                (file: string): Dynamic =>
                   !deps.document.manifest.current.artboards.some(
                     (board?: Dynamic): Dynamic => board.file === file,
                   ),

@@ -235,7 +235,7 @@ export {
 };
 export function installCanvasHitTesting(): () => void {
   return () => {
-    canvasContextMenuTargetFromElement = (element?: Dynamic): Dynamic => {
+    canvasContextMenuTargetFromElement = (element: Element): Dynamic => {
       let readAttribute: Dynamic = (attributeName?: Dynamic): Dynamic =>
         element instanceof Element
           ? element.closest("[" + attributeName + "]")?.getAttribute(attributeName)

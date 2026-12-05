@@ -21,7 +21,7 @@ function refreshDesktopRendering(headerElement?: Dynamic): Dynamic {
 }
 function scheduleDesktopRenderingRefresh(getHeaderElement?: Dynamic): Dynamic {
   let timerIds: Dynamic = [150, 700, 2e3, 5e3].map(
-    (delayMs?: Dynamic): Dynamic =>
+    (delayMs: number): Dynamic =>
       (window as Dynamic).setTimeout(
         (): Dynamic => refreshDesktopRendering(getHeaderElement()),
         delayMs,

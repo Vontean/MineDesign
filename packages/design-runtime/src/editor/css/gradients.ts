@@ -65,7 +65,7 @@ function serializeCssGradientStop(stop?: Dynamic): Dynamic {
       ? stop.color
       : `${stop.color} ${Math.round(stop.pos * 100) / 100}%`;
 }
-function splitGradientArguments(text?: Dynamic): Dynamic {
+function splitGradientArguments(text: string): Dynamic {
   let args: Dynamic = [],
     parenDepth: Dynamic = 0,
     current: Dynamic = "";

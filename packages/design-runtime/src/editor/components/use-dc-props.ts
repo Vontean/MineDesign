@@ -52,7 +52,7 @@ function useDcProps(hookOptions?: Dynamic): Dynamic {
         : {};
       setPropsMeta(propsMetaRef.current);
       setMotionDeclaration(normalizedRootName ? (bootInfo.motion ?? null) : null);
-      setBootCount((count?: Dynamic): Dynamic => count + 1);
+      setBootCount((count: number): Dynamic => count + 1);
     },
     [],
   );

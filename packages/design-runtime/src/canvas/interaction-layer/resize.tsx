@@ -15,6 +15,7 @@ import { transformAnnotationBounds } from "../../editor/geometry/selection-trans
 import { transformArtboardBounds } from "../../editor/geometry/selection-transform";
 import { transformTouchedProperties } from "../../editor/geometry/selection-transform";
 import { type Dynamic } from "../../runtime-types";
+import type { CanvasAnnotation } from "../../contracts/canvas";
 
 /** 按下缩放或编组变换手柄时运行：捕获指针，移动超过 4px 后持续调用 live，松开时 commit，按 Esc、丢失捕获或手柄消失时 revert，最后清理监听。 */
 export function trackHandleDragGesture(deps: { readonly trackPointerGesture: Dynamic; readonly activeGesturesRef: Dynamic; readonly trackGesture: Dynamic; readonly canEditCanvas: Dynamic; readonly canEditCanvasRef: Dynamic }, event?: Dynamic,
@@ -155,7 +156,7 @@ export function runSelectionTransformGesture(deps: { readonly trackHandleDragGes
               ...(noteEntries.size > 0
                 ? {
                     annotations: (manifest.annotations ?? []).map(
-                      (annotation?: Dynamic): Dynamic => {
+                      (annotation: CanvasAnnotation): Dynamic => {
                         let transformEntry: Dynamic = noteEntries.get(annotation.id);
                         return transformEntry
                           ? {
@@ -189,7 +190,7 @@ export function runSelectionTransformGesture(deps: { readonly trackHandleDragGes
                           boardEntries.has(board.file),
                       ),
                       (nextManifest.annotations ?? []).filter(
-                        (annotation?: Dynamic): Dynamic =>
+                        (annotation: CanvasAnnotation): Dynamic =>
                           noteEntries.has(annotation.id),
                       ),
                     ),

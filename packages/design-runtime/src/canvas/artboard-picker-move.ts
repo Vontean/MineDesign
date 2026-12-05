@@ -7,6 +7,7 @@ import { beginPickerMove, cancelPickerMove, clearPickerDropPlan, exitPickerMove,
 import { createPreviewHandle } from "../preview/evaluation";
 import { modelHasEmptyStage } from "./artboard-picker-selection";
 import { canDropHtml, type ArtboardMoveOptions } from "./artboard-element-moves";
+import type { SessionSelection } from "../contracts/canvas";
 
 interface PickerPoint {
   x: number;
@@ -127,7 +128,7 @@ export function useArtboardPickerMoves({
     [artboardComponentId],
   ),
   moveHost: Dynamic = (0, reactCanvasShape.useCallback)(
-    async (selection?: Dynamic, point?: Dynamic): Promise<Dynamic> => {
+    async (selection?: SessionSelection, point?: Dynamic): Promise<Dynamic> => {
       let previewHandle: Dynamic = createPreviewHandle(
         iframeRef.current,
       );
@@ -166,7 +167,7 @@ export function useArtboardPickerMoves({
   ),
   dropPlanAt: Dynamic = (0, reactCanvasShape.useCallback)(
     async (
-      selection?: Dynamic,
+      selection?: SessionSelection,
       point?: Dynamic,
       movingMembers?: Dynamic,
       dropContext?: Dynamic,

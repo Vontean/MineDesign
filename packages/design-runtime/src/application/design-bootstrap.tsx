@@ -37,6 +37,7 @@ import { getStorageMigrationMarker, getStorageModeFromJson } from "../platform/s
 import { monitorDocumentLoadHealth, monitorDocumentSaveHealth } from "../platform/sync-health";
 import { completeThumbnailAfterPromise, waitForThumbnailPaint } from "../platform/thumbnail";
 import { resolveDesignWriteAccess } from "../platform/write-access";
+import type { FileListing } from "@minedesign/contracts/file-protocol";
 
 var restoredDesignViewState: Dynamic;
 var lastFocusedDesignFile: Dynamic;
@@ -192,7 +193,7 @@ function showBoardClashNotice(offer?: Dynamic): Dynamic {
   boardClashNoticeIds.set(offer.file, noticeId);
 }
 function hasDesignIndexListing(
-  listing?: Dynamic,
+  listing?: FileListing,
   bootOptions: Dynamic = {
     embedded: false,
   },
@@ -271,7 +272,7 @@ function createBootstrapFileReader(
       setTimeout(timerTask, delayMs),
   },
 ): Dynamic {
-  return async (path?: Dynamic): Promise<Dynamic> => {
+  return async (path: string): Promise<Dynamic> => {
     if (!(await mayWrite().catch((): Dynamic => false)))
       return fetchFile(path)
         .then(
@@ -417,14 +418,14 @@ async function readDesignIndexWithRetry(
 }
 function createBootDesignFilesPort(
   fetchFile?: Dynamic,
-  listing?: Dynamic,
+  listing?: FileListing,
   canWrite?: Dynamic,
   debugContext?: Dynamic,
   narrowed: Dynamic = false,
 ): Dynamic {
   return createDesignFilesPort({
     fetch: fetchFile,
-    fetchFresh: (url?: Dynamic): Dynamic =>
+    fetchFresh: (url: string): Dynamic =>
       fetch(url, {
         credentials: "same-origin",
         cache: "no-store",
@@ -462,7 +463,7 @@ function wrapBootFilesListing(listing?: Dynamic): Dynamic {
       };
 }
 function focusDesignArtboard(
-  file?: Dynamic,
+  file?: string,
   targetDocument: Dynamic = typeof document === "undefined" ? undefined : document,
 ): Dynamic {
   let canvas: Dynamic =
@@ -475,7 +476,7 @@ function focusDesignArtboard(
               '[data-testid^="mega-artboard-handle-"]',
             ) ?? []),
           ].find(
-            (element?: Dynamic): Dynamic =>
+            (element: Element): Dynamic =>
               element.getAttribute("data-testid") ===
               "mega-artboard-handle-" + file,
           ) ?? null)
@@ -487,7 +488,7 @@ function focusDesignArtboard(
     }));
 }
 function focusDesignArtboardWhenWindowActive(
-  file?: Dynamic,
+  file?: string,
   focusOptions: Dynamic = {},
 ): Dynamic {
   let targetDocument: Dynamic =
@@ -555,7 +556,7 @@ async function buildFallbackDesignFileListing(
         designIndex.order,
         designIndex.boards,
       ).filter(
-        (file?: Dynamic): Dynamic =>
+        (file: string): Dynamic =>
           validateListedDesignFile({
             path: projectPathPrefix + file,
             size: 0,
@@ -564,8 +565,8 @@ async function buildFallbackDesignFileListing(
       selectSnapshotFiles: Dynamic = (excludedFiles?: Dynamic): Dynamic => {
         let placeholderFiles: Dynamic = Object.fromEntries(
             boardFiles
-              .filter((file?: Dynamic): Dynamic => !excludedFiles.has(file))
-              .map((file?: Dynamic): Dynamic => [file, ""]),
+              .filter((file: string): Dynamic => !excludedFiles.has(file))
+              .map((file: string): Dynamic => [file, ""]),
           ),
           cover: Dynamic = selectDesignCover({
             files: {
@@ -587,9 +588,9 @@ async function buildFallbackDesignFileListing(
     for (let index: Dynamic = 0; initialSelection.snapshot; index += 1) {
       await Promise.all(
         files
-          .filter((file?: Dynamic): Dynamic => !entries.has(file))
+          .filter((file: string): Dynamic => !entries.has(file))
           .map(
-            async (file?: Dynamic): Promise<Dynamic> =>
+            async (file: string): Promise<Dynamic> =>
               entries.set(
                 file,
                 await fetchFile(projectPathPrefix + file).catch(
@@ -599,7 +600,7 @@ async function buildFallbackDesignFileListing(
           ),
       );
       let newlyMissing: Dynamic = files.filter(
-        (file?: Dynamic): Dynamic => entries.get(file)?.status === 404,
+        (file: string): Dynamic => entries.get(file)?.status === 404,
       );
       if (newlyMissing.length === 0) break;
       for (let file of newlyMissing as Dynamic) missingFiles.add(file);
@@ -608,13 +609,13 @@ async function buildFallbackDesignFileListing(
           ? selectSnapshotFiles(missingFiles)
           : {
               files: files.filter(
-                (file?: Dynamic): Dynamic => !missingFiles.has(file),
+                (file: string): Dynamic => !missingFiles.has(file),
               ),
               snapshot: true,
             };
       if (!nextSelection.snapshot || nextSelection.files.length === 0) {
         let remainingFiles: Dynamic = initialSelection.files.filter(
-          (file?: Dynamic): Dynamic => !missingFiles.has(file),
+          (file: string): Dynamic => !missingFiles.has(file),
         );
         files = remainingFiles.length > 0 ? remainingFiles : initialSelection.files;
         break;
@@ -632,7 +633,7 @@ async function buildFallbackDesignFileListing(
     await Promise.all(
       boardFiles
         .filter(isDesignSystemFile)
-        .map(async (file?: Dynamic): Promise<Dynamic> => {
+        .map(async (file: string): Promise<Dynamic> => {
           (
             await fetchFile(projectPathPrefix + file).catch(
               (): Dynamic => {},
@@ -761,7 +762,7 @@ async function bootDesignDocument({
             narrowed,
           )),
         store: (): Dynamic => getSnapshotDatabaseAdapter(),
-        readBlob: async (url?: Dynamic): Promise<Dynamic> => {
+        readBlob: async (url: string): Promise<Dynamic> => {
           for (let index: Dynamic = 0; ; index += 1)
             try {
               let response: Dynamic = await fetch(url, {
@@ -868,7 +869,7 @@ async function bootDesignDocument({
                 readOnlyReason: writeAccess.reason,
               }
             : {}),
-        holdRemote: (file?: Dynamic): Dynamic =>
+        holdRemote: (file: string): Dynamic =>
           artboardStorePath(file) ===
             currentEditingArtboardPath() &&
           shouldDeferDesignRestart(),
@@ -897,11 +898,11 @@ async function bootDesignDocument({
           showEditorToast(message);
         },
         debug: createSaveEventReporter({
-          saveStart: (file?: Dynamic, saveInfo?: Dynamic): Dynamic => (
+          saveStart: (file?: string, saveInfo?: Dynamic): Dynamic => (
             removePublishedFiles(file),
             hotDebugger.saveStart(file, saveInfo)
           ),
-          saveEnd: (file?: Dynamic, version?: Dynamic): Dynamic => (
+          saveEnd: (file?: string, version?: Dynamic): Dynamic => (
             recordPublishedVersion(version),
             hotDebugger.saveEnd(file, version)
           ),
@@ -1023,7 +1024,7 @@ async function bootDesignDocument({
         let isLive: Dynamic = designDoc.loadState() === "live";
         (!isLive ||
           !Object.keys(designDoc.content().files).some(
-            (file?: Dynamic): Dynamic =>
+            (file: string): Dynamic =>
               isArtboardFile(file) &&
               !isDesignSystemFile(file),
           )) &&
@@ -1037,7 +1038,7 @@ async function bootDesignDocument({
           announceMigrationReopen({
             say: (message?: Dynamic): Dynamic => announce(message),
             canWrite: writeAccess.canWrite,
-            focus: (file?: Dynamic): Dynamic =>
+            focus: (file: string): Dynamic =>
               focusDesignArtboardWhenWindowActive(
                 file ?? getRestoredDesignViewState()?.focused,
               ),
@@ -1122,11 +1123,11 @@ export function installApplicationDesignBootstrap(): () => void {
         return void setTimeout(frameTask, 0);
       requestAnimationFrame((): Dynamic => requestAnimationFrame(frameTask));
     };
-    hasDesignFilesListing = (listing?: Dynamic): Dynamic =>
+    hasDesignFilesListing = (listing: FileListing): Dynamic =>
       hasDesignIndexListing(listing) ||
       (listing != null && Object.hasOwn(listing, "canvas.json"));
     selectWritableBootListing = (
-      listing?: Dynamic,
+      listing?: FileListing,
       bootFlags?: Dynamic,
     ): Dynamic =>
       bootFlags.hosted || bootFlags.capture || bootFlags.narrowed || listing == null

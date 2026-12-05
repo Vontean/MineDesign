@@ -43,7 +43,7 @@ function pointerCoordinates(pointer?: Dynamic): Dynamic {
 function resolveInsertionPointer(
   pointer?: Dynamic,
   cachedPointer?: Dynamic,
-  file?: Dynamic,
+  file?: string,
   allowCanvas?: Dynamic,
 ): Dynamic {
   return !pointer ||
@@ -57,7 +57,7 @@ function resolveInsertionPointer(
 }
 function insertionPointerMatchesContent(
   kind?: Dynamic,
-  file?: Dynamic,
+  file?: string,
   currentFile?: Dynamic,
   enteredFile?: Dynamic,
 ): Dynamic {
@@ -218,7 +218,7 @@ function droppedImagePlacement(
   };
 }
 function safeDroppedImageAltText(
-  name?: Dynamic,
+  name?: string,
   fallback?: Dynamic,
 ): Dynamic {
   let altText: Dynamic = PlatformFileContentSlice(name);
@@ -265,7 +265,7 @@ export function installCanvasPastePlacement(): () => void {
   return () => {
     pasteCascadePixels = 24;
     maxPlacedImageWidth = 1200;
-    hasMalformedUnicode = (text?: Dynamic): Dynamic =>
+    hasMalformedUnicode = (text: string): Dynamic =>
       /\p{Cs}/u.test(text) ||
       [...text].some(
         (character?: Dynamic): Dynamic => character.codePointAt(0) === 65533,

@@ -225,7 +225,7 @@ function useInspectorSheetHeight(isSheetActive?: Dynamic): Dynamic {
       [isSheetActive, getHeightLimits, heightPx],
     ),
     setSheetRef: Dynamic = (0, reactCodeInspectorCodePanel.useCallback)(
-      (element?: Dynamic): Dynamic => {
+      (element: Element): Dynamic => {
         sheetRef.current = element;
       },
       [],

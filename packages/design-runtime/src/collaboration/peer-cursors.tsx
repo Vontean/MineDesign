@@ -291,7 +291,7 @@ function createPresenceReporter(reporterOptions: Dynamic = {}): Dynamic {
     clear(): Dynamic {
       clearPresence();
     },
-    setWho(name: Dynamic, color: Dynamic): Dynamic {
+    setWho(name: string, color: Dynamic): Dynamic {
       let displayName: Dynamic = Array.from(name).slice(0, 40).join(""),
         colorHex: Dynamic = CollaborationPeerCursorsPattern.test(color)
           ? color

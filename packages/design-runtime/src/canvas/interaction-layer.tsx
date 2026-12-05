@@ -77,6 +77,8 @@ import { useLinkedArtboards } from "./interaction-layer/linked-artboards";
 import { usePreviewMountLifecycle } from "./interaction-layer/preview-lifecycle";
 import { renderAnnotationQuickActions, renderCanvasObjects, renderImageCropEditor, renderSelectionQuickActions } from "./interaction-layer/render";
 import { beginSelectionGroupResize, runSelectionTransformGesture, trackHandleDragGesture } from "./interaction-layer/resize";
+import type { CanvasAnnotation } from "../contracts/canvas";
+import type { Artboard } from "../contracts/canvas";
 
 function CanvasInteractionLayer(props?: Dynamic): Dynamic {
   useUiLocale();
@@ -221,7 +223,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
     entry: Dynamic = camera.get(),
     artboardHandlesRef: Dynamic = (0, React.useRef)(new Map()),
     registerArtboardHandle: Dynamic = useLatestCallback(
-      (file?: Dynamic, handle?: Dynamic, handleMeta?: Dynamic): Dynamic => {
+      (file?: string, handle?: Dynamic, handleMeta?: Dynamic): Dynamic => {
         handle
           ? artboardHandlesRef.current.set(file, handle)
           : artboardHandlesRef.current.delete(file);
@@ -247,7 +249,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
               id: noteId,
             }),
             note: Dynamic = (manifest.annotations ?? []).find(
-              (annotation?: Dynamic): Dynamic => annotation.id === noteId,
+              (annotation: CanvasAnnotation): Dynamic => annotation.id === noteId,
             ),
             bounds: Dynamic = noteElement.getBoundingClientRect();
           noteAnchor &&
@@ -319,13 +321,13 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
       canEditCanvas || (!isPhoneCanvas && inspect && fullscreenFile == null),
     isCanvasInteractiveRef: Dynamic = (0, React.useRef)(isCanvasInteractive);
   isCanvasInteractiveRef.current = isCanvasInteractive;
-  let shouldDelayArtboardMount: Dynamic = (artboard?: Dynamic): Dynamic =>
+  let shouldDelayArtboardMount: Dynamic = (artboard: Artboard): Dynamic =>
       isPhoneCanvas &&
       shouldDelayPreviewMount(artboard, {
         editing: canEditCanvas,
         runsNothing: props.phoneCanvasRunsNothing === true,
       }),
-    shouldDelayMountForFile: Dynamic = (file?: Dynamic): Dynamic => {
+    shouldDelayMountForFile: Dynamic = (file: string): Dynamic => {
       let artboard: Dynamic =
         file == null
           ? undefined
@@ -342,7 +344,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
             manifest.artboards,
             props.phoneCanvasRunsNothing === true ? 0 : 15e5,
           ).find(
-            (file?: Dynamic): Dynamic => livePins?.has(file) !== true,
+            (file: string): Dynamic => livePins?.has(file) !== true,
           ) ?? null)
         : null,
     selectedTidsByFileRef: Dynamic = (0, React.useRef)(
@@ -385,7 +387,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
     React.useState)((): Dynamic => new Map()),
     headerThemeRequestedRef: Dynamic = (0, React.useRef)(new Set()),
     loadHeaderTheme: Dynamic = useLatestCallback(
-      (file?: Dynamic): Dynamic => {
+      (file: string): Dynamic => {
         let handle: Dynamic = artboardHandlesRef.current.get(file),
           fileContent: Dynamic = doc.content().files[file];
         !handle ||
@@ -416,7 +418,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
     if (expandingFile == null) return void (expandingSeenFullscreenRef.current = false);
     let clearExpandingFile: Dynamic = (): Dynamic =>
         setExpandingFile(
-          (file?: Dynamic): Dynamic => (file === expandingFile ? null : file),
+          (file: string): Dynamic => (file === expandingFile ? null : file),
         ),
       isFullscreenTarget: Dynamic = fullscreenFile === expandingFile;
     if (!isFullscreenTarget && expandingSeenFullscreenRef.current) return clearExpandingFile();
@@ -506,8 +508,8 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
         children
       ),
     registerPortalPlacement: Dynamic =
-      (file?: Dynamic, x?: Dynamic, y?: Dynamic): Dynamic =>
-      (element?: Dynamic): Dynamic => {
+      (file?: string, x?: Dynamic, y?: Dynamic): Dynamic =>
+      (element: Element): Dynamic => {
         if (!element) return;
         let state: Dynamic = {
           el: element,
@@ -551,7 +553,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
         ? [...selectedNotes][0]
         : null,
     selectArtboard: Dynamic = useLatestCallback(
-      (file?: Dynamic, isToggle?: Dynamic): Dynamic =>
+      (file?: string, isToggle?: Dynamic): Dynamic =>
         onSelectObjects(
           boardSelectionItems({
             file: file,
@@ -763,7 +765,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
     marqueeRectRef: Dynamic = (0, React.useRef)(null),
     marqueeElementRef: Dynamic = (0, React.useRef)(null),
     setMarqueeElement: Dynamic = (0, React.useCallback)(
-      (element?: Dynamic): Dynamic => {
+      (element: Element): Dynamic => {
         marqueeElementRef.current = element;
         applyElementRectStyle(element, marqueeRectRef.current);
       },
@@ -789,7 +791,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
   onMarqueeBeginRef.current = onMarqueeBegin;
   let beginMarquee: Dynamic = (...args: Dynamic[]): Dynamic => (beginCanvasMarquee as Dynamic)({ get clientToCanvasPoint() { return clientToCanvasPoint; }, get trackGesture() { return trackGesture; }, get manifestRef() { return manifestRef; }, get canEditCanvasRef() { return canEditCanvasRef; }, get artboardHandlesRef() { return artboardHandlesRef; }, get annotationBoxRef() { return annotationBoxRef; }, get cameraRef() { return cameraRef; }, get selectionRef() { return selectionRef; }, get onSelectObjectsRef() { return onSelectObjectsRef; }, get setIsMarqueeActive() { return setIsMarqueeActive; }, get marqueeRectRef() { return marqueeRectRef; }, get marqueeElementRef() { return marqueeElementRef; }, get canvasRootRef() { return canvasRootRef; }, get marqueeStateRef() { return marqueeStateRef; }, get onMarqueeBeginRef() { return onMarqueeBeginRef; } }, ...args),
     handleDragEvent: Dynamic = (0, React.useCallback)(
-      (file?: Dynamic, dragEvent?: Dynamic): Dynamic => {
+      (file?: string, dragEvent?: Dynamic): Dynamic => {
         if (dragEvent.type === "drop") {
           let artboard: Dynamic = manifestRef.current.artboards.find(
               (item?: Dynamic): Dynamic => item.file === file,
@@ -837,7 +839,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
     [chromeSlots, setChromeSlots]: Dynamic = (0,
     React.useState)(new Map()),
     chromeSlotRefs: Dynamic = (0, React.useRef)(new Map()),
-    getChromeSlotRef: Dynamic = (file?: Dynamic): Dynamic => {
+    getChromeSlotRef: Dynamic = (file: string): Dynamic => {
       let slotRef: Dynamic = chromeSlotRefs.current.get(file);
       slotRef ||
         ((slotRef = (slot?: Dynamic): Dynamic =>
@@ -853,7 +855,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
     [renamingFile, setRenamingFile]: Dynamic = (0,
     React.useState)(null),
     renameCancelledRef: Dynamic = (0, React.useRef)(false),
-    startRename: Dynamic = (file?: Dynamic): Dynamic => {
+    startRename: Dynamic = (file: string): Dynamic => {
       renameCancelledRef.current = false;
       setRenamingFile(file);
     };
@@ -901,7 +903,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
   React.useState)(null);
   artboardPanel &&
     !manifest.artboards.some(
-      (artboard?: Dynamic): Dynamic => artboard.file === artboardPanel.file,
+      (artboard: Artboard): Dynamic => artboard.file === artboardPanel.file,
     ) &&
     setArtboardPanel(null);
   let [quickActionsState, setQuickActionsState]: Dynamic = (0,
@@ -911,7 +913,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
   let activeCropElement: Dynamic = useActiveCropElement(),
     [, setRenderTick]: Dynamic = (0, React.useState)(0),
     forceRender: Dynamic = (0, React.useCallback)(
-      (): Dynamic => setRenderTick((count?: Dynamic): Dynamic => count + 1),
+      (): Dynamic => setRenderTick((count: number): Dynamic => count + 1),
       [],
     );
   let { findPictureElements, cropAnnotationFrame, beginImageCrop, finishImageCrop, cropAnnotation } =
@@ -934,7 +936,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
     React.useState)(false),
     streamTimerRef: Dynamic = (0, React.useRef)(null),
     handleGestureStream: Dynamic = useLatestCallback(
-      (file?: Dynamic, isStreaming?: Dynamic): Dynamic => {
+      (file?: string, isStreaming?: Dynamic): Dynamic => {
         file === focusedFile &&
           (streamTimerRef.current != null && clearTimeout(streamTimerRef.current),
           (streamTimerRef.current = isStreaming
@@ -951,7 +953,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
   let [textEditState, setTextEditState]: Dynamic = (0,
     React.useState)(null),
     handleTextEditState: Dynamic = useLatestCallback(
-      (file?: Dynamic, editState?: Dynamic): Dynamic => {
+      (file?: string, editState?: Dynamic): Dynamic => {
         file === focusedFile && setTextEditState(editState);
       },
     );
@@ -1038,26 +1040,26 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
       cancelHoverCurtain();
     },
     openTweaks: Dynamic = useLatestCallback(
-      (file?: Dynamic): Dynamic => onOpenTweaks?.(file),
+      (file: string): Dynamic => onOpenTweaks?.(file),
     ),
     toggleTweaks: Dynamic = useLatestCallback(
-      (file?: Dynamic): Dynamic => onToggleTweaks?.(file),
+      (file: string): Dynamic => onToggleTweaks?.(file),
     ),
     openFile: Dynamic = useLatestCallback(
-      (file?: Dynamic): Dynamic => onOpenFile?.(file),
+      (file: string): Dynamic => onOpenFile?.(file),
     ),
     notifyPreviewDropNotice: Dynamic = useLatestCallback(
-      (file?: Dynamic, notice?: Dynamic): Dynamic =>
+      (file?: string, notice?: Dynamic): Dynamic =>
         onPreviewDropNotice(file, notice),
     ),
     expandArtboard: Dynamic = useLatestCallback(
-      (file?: Dynamic): Dynamic => onExpandArtboard?.(file),
+      (file: string): Dynamic => onExpandArtboard?.(file),
     ),
     showProblems: Dynamic = useLatestCallback(
-      (file?: Dynamic): Dynamic => onShowProblems?.(file),
+      (file: string): Dynamic => onShowProblems?.(file),
     ),
     expandArtboardBlurred: Dynamic = useLatestCallback(
-      (file?: Dynamic): Dynamic => {
+      (file: string): Dynamic => {
         isPhoneCanvas &&
           ((document as Dynamic).activeElement instanceof HTMLElement &&
             (document as Dynamic).activeElement.blur(),
@@ -1066,7 +1068,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
       },
     ),
     togglePlayArtboard: Dynamic = useLatestCallback(
-      (file?: Dynamic): Dynamic => {
+      (file: string): Dynamic => {
         playingFileRef.current !== file
           ? onPlayArtboard?.(file)
           : isCanvasInteractive
@@ -1075,7 +1077,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
       },
     ),
     handleArtboardActivate: Dynamic = useLatestCallback(
-      (file?: Dynamic, isToggle?: Dynamic): Dynamic => {
+      (file?: string, isToggle?: Dynamic): Dynamic => {
         selectArtboard(file, isToggle);
         isCanvasInteractive &&
           !shouldDelayMountForFile(file) &&
@@ -1143,7 +1145,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
       (...args: Dynamic[]): Dynamic => composeElementComment?.(...args),
     ),
     handleExportOpenChange: Dynamic = useLatestCallback(
-      (file?: Dynamic, isOpen?: Dynamic): Dynamic =>
+      (file?: string, isOpen?: Dynamic): Dynamic =>
         setArtboardPanel(
           isOpen
             ? {
@@ -1158,7 +1160,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
         ),
     ),
     handlePointerPresence: Dynamic = useLatestCallback(
-      (file?: Dynamic, isPresent?: Dynamic): Dynamic => {
+      (file?: string, isPresent?: Dynamic): Dynamic => {
         isPresent && focusedFileRef.current === file && markPointerInFrame();
       },
     ),
@@ -1256,7 +1258,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
       [onImageDrop, getPastePoint, camera],
     ),
     dropVideos: Dynamic = (0, React.useCallback)(
-      (file?: Dynamic, videos?: Dynamic, dropContext?: Dynamic): Dynamic => {
+      (file?: string, videos?: Dynamic, dropContext?: Dynamic): Dynamic => {
         let artboard: Dynamic = manifestRef.current.artboards.find(
           (item?: Dynamic): Dynamic => item.file === file,
         );
@@ -1304,7 +1306,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
         {
           ...current,
           annotations: (current.annotations ?? []).map(
-            (annotation?: Dynamic): Dynamic =>
+            (annotation: CanvasAnnotation): Dynamic =>
               annotation.id === annotationId ? updater(annotation) : annotation,
           ),
         },
@@ -1355,7 +1357,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
   let [blockedFiles, setBlockedFiles]: Dynamic = (0,
     React.useState)((): Dynamic => new Set()),
     handleBlockedChange: Dynamic = useLatestCallback(
-      (file?: Dynamic, isBlocked?: Dynamic): Dynamic => {
+      (file?: string, isBlocked?: Dynamic): Dynamic => {
         setBlockedFiles((files?: Dynamic): Dynamic => {
           if (files.has(file) === isBlocked) return files;
           let values: Dynamic = new Set(files);
@@ -1364,7 +1366,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
         });
       },
     ),
-    activateArtboardPreview: Dynamic = (file?: Dynamic, isToggle?: Dynamic): Dynamic => {
+    activateArtboardPreview: Dynamic = (file?: string, isToggle?: Dynamic): Dynamic => {
       if (shouldDelayMountForFile(file)) return expandArtboardBlurred(file);
       touchRecentPreview(file);
       refreshMountedPreviews();
@@ -1374,7 +1376,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
     manifestWithDragPositions: Dynamic = (artboardPositions?: Dynamic, notePositions?: Dynamic): Dynamic => ({
       ...replaceDesignArtboards(
         manifest,
-        manifest.artboards.map((artboard?: Dynamic): Dynamic => {
+        manifest.artboards.map((artboard: Artboard): Dynamic => {
           let position: Dynamic = artboardPositions.get(artboard.file);
           return position
             ? {
@@ -1388,7 +1390,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
       ...(notePositions.size > 0
         ? {
             annotations: (manifest.annotations ?? []).map(
-              (annotation?: Dynamic): Dynamic => {
+              (annotation: CanvasAnnotation): Dynamic => {
                 let position: Dynamic = notePositions.get(annotation.id);
                 return position
                   ? moveAnnotation(annotation, position.x, position.y)
@@ -1398,7 +1400,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
           }
         : {}),
     }),
-    getAnnotationBox: Dynamic = (annotation?: Dynamic): Dynamic =>
+    getAnnotationBox: Dynamic = (annotation: CanvasAnnotation): Dynamic =>
       isShapeAnnotation(annotation)
         ? annotationBounds(annotation)
         : {
@@ -1417,7 +1419,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
       canvasSnapReferenceLines(
         manifest.artboards,
         (manifest.annotations ?? []).map(
-          (annotation?: Dynamic): Dynamic => ({
+          (annotation: CanvasAnnotation): Dynamic => ({
             id: annotation.id,
             ...rotatedAnnotationBounds(
               annotation,
@@ -1551,7 +1553,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
     );
   setMovePiecesRef.current = setMovePieces;
   elementMoveSessionsRef.current ??= createElementMoveSessions({
-    handle: (file?: Dynamic): Dynamic => artboardHandlesRef.current.get(file),
+    handle: (file: string): Dynamic => artboardHandlesRef.current.get(file),
     targetAt: (clientX?: Dynamic, clientY?: Dynamic): Dynamic => {
       let rootRect: Dynamic = canvasRootRef.current?.getBoundingClientRect();
       if (!rootRect || fullscreenFileRef.current != null) return null;
@@ -1597,7 +1599,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
           previousGhost === null && ghost === null ? previousGhost : ghost,
       ),
     say: (message?: Dynamic): Dynamic => onSetMoveSayRef.current?.(message),
-    origin: (file?: Dynamic): Dynamic => {
+    origin: (file: string): Dynamic => {
       let artboard: Dynamic = manifestRef.current.artboards.find(
         (item?: Dynamic): Dynamic => item.file === file,
       );
@@ -1633,7 +1635,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
       onSetMoveCommitRef.current?.(moveRequest) ?? Promise.resolve(),
     readOnly: (): Dynamic => !canEditCanvasRef.current,
     piecesAllowed: (): Dynamic => setMovePiecesRef.current === true,
-    bounds: (file?: Dynamic): Dynamic => {
+    bounds: (file: string): Dynamic => {
       let artboard: Dynamic = manifestRef.current.artboards.find(
         (item?: Dynamic): Dynamic => item.file === file,
       );
@@ -1695,11 +1697,11 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
     },
     trackHandleDragGestureBound: Dynamic = (...args: Dynamic[]): Dynamic => (trackHandleDragGesture as Dynamic)({ get trackPointerGesture() { return trackPointerGesture; }, get activeGesturesRef() { return activeGesturesRef; }, get trackGesture() { return trackGesture; }, get canEditCanvas() { return canEditCanvas; }, get canEditCanvasRef() { return canEditCanvasRef; } }, ...args),
     selectedArtboardSpecs: Dynamic = manifest.artboards.filter(
-      (artboard?: Dynamic): Dynamic => selectedArtboards.has(artboard.file),
+      (artboard: Artboard): Dynamic => selectedArtboards.has(artboard.file),
     ),
     selectedNoteEntries: Dynamic = (manifest.annotations ?? [])
-      .filter((annotation?: Dynamic): Dynamic => selectedNotes.has(annotation.id))
-      .map((annotation?: Dynamic): Dynamic => {
+      .filter((annotation: CanvasAnnotation): Dynamic => selectedNotes.has(annotation.id))
+      .map((annotation: CanvasAnnotation): Dynamic => {
         let noteBox: Dynamic = getAnnotationBox(annotation);
         return {
           spec: annotation,
@@ -1745,7 +1747,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
       ? unionRects([
           ...selectedArtboardSpecs,
           ...selectedNoteEntries.map((noteEntry?: Dynamic): Dynamic => noteEntry.bounds),
-          ...manifest.artboards.flatMap((artboard?: Dynamic): Dynamic => {
+          ...manifest.artboards.flatMap((artboard: Artboard): Dynamic => {
             let elementRect: Dynamic = selectedRectsByFile?.[artboard.file];
             if (
               !elementRect ||
@@ -2241,7 +2243,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
           </ConditionalPortal>
           {fullscreenFile == null && (((...args: Dynamic[]): Dynamic => (renderCanvasObjects as Dynamic)({ get armedTool() { return armedTool; }, get cropAnnotationFrame() { return cropAnnotationFrame; }, get beginImageCrop() { return beginImageCrop; }, get trackPointerGesture() { return trackPointerGesture; }, get updateAnnotation() { return updateAnnotation; }, get buildSnapReferenceLines() { return buildSnapReferenceLines; }, get registerTransformTarget() { return registerTransformTarget; }, get buildObjectPressHandlersBound() { return buildObjectPressHandlersBound; }, get enterVectorEdit() { return enterVectorEdit; }, get isAnnotationUnder() { return isAnnotationUnder; }, get camera() { return camera; }, get entry() { return entry; }, get manifest() { return manifest; }, get selectedNotes() { return selectedNotes; }, get setMeasuredNoteSizes() { return setMeasuredNoteSizes; }, get setQuickActionsState() { return setQuickActionsState; }, get cropSession() { return cropSession; }, get forceRender() { return forceRender; }, get isCanvasInert() { return isCanvasInert; }, get trackGesture() { return trackGesture; }, get canEditCanvas() { return canEditCanvas; }, get resolvePreviewUrl() { return resolvePreviewUrl; }, get isMultiSelection() { return isMultiSelection; }, get usesCameraPortal() { return usesCameraPortal; }, get chromePortalHost() { return chromePortalHost; }, get objectsPortalHost() { return objectsPortalHost; }, get singleSelectedNoteId() { return singleSelectedNoteId; }, get setSnapGuides() { return setSnapGuides; } }, ...args))())}
           {artboardNotice &&
-            fullscreenFile == null && (manifest.artboards.map((artboard?: Dynamic): Dynamic => {
+            fullscreenFile == null && (manifest.artboards.map((artboard: Artboard): Dynamic => {
               let notice: Dynamic = artboardNotice(artboard.file);
               return (
                 notice != null &&
@@ -2478,7 +2480,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
             artboards={
               focusedContentRect
                 ? manifest.artboards.map(
-                    (artboard?: Dynamic): Dynamic =>
+                    (artboard: Artboard): Dynamic =>
                       artboard.file === focusedContentRect.file ? focusedContentRect : artboard,
                   )
                 : manifest.artboards

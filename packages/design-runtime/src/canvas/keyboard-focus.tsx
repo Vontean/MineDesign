@@ -11,7 +11,7 @@ import { toModuleNamespace } from "../module-helpers";
 var react_LB: Dynamic;
 var canvasFocusableSelector: Dynamic;
 function isRenderedFocusableTarget(
-  element: Dynamic,
+  element: Element,
   { rendered: rendered, topmostAt: topmostAt }: Dynamic,
   scope?: Dynamic,
 ): Dynamic {
@@ -38,7 +38,7 @@ function createCanvasKeyboardFocusController(
   getRoot?: Dynamic,
   {
     blocked: isBlocked = hasBlockingEditorOverlay,
-    rendered: isRendered = (element?: Dynamic): Dynamic =>
+    rendered: isRendered = (element: Element): Dynamic =>
       element.getClientRects().length > 0,
     topmostAt: findTopmostAt = (clientX?: Dynamic, clientY?: Dynamic): Dynamic =>
       (document as Dynamic).elementFromPoint(clientX, clientY),

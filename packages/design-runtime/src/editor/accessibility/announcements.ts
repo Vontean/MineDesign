@@ -57,16 +57,16 @@ var AccessibilityAnnouncementsPaddingMarginConfig: Dynamic;
 var AccessibilityAnnouncementsUnexpectedUnexpectedUnexpectedConfig: Dynamic;
 const commentModePausedMessage = (): string => uiMessage("inspector.announcements.commentModePaused");
 // 画板数量的完整短语；单复数由语言决定
-const AccessibilityAnnouncementsHandler = (count?: Dynamic): string =>
+const AccessibilityAnnouncementsHandler = (count: number): string =>
   count === 1
     ? uiMessage("inspector.announcements.artboardCountOne")
     : uiMessage("inspector.announcements.artboardCountOther", { count: String(count) });
 const AccessibilityAnnouncementsReadyUpdatedChangedConfig = {
-  ready: (count?: Dynamic): string =>
+  ready: (count: number): string =>
     uiMessage("inspector.announcements.designReadyWithCount", { artboards: AccessibilityAnnouncementsHandler(count) }),
-  updated: (count?: Dynamic): string =>
+  updated: (count: number): string =>
     uiMessage("inspector.announcements.artboardsUpdated", { artboards: AccessibilityAnnouncementsHandler(count) }),
-  changed: (count?: Dynamic): string =>
+  changed: (count: number): string =>
     count === 0
       ? uiMessage("inspector.announcements.designUpdatedNoArtboards")
       : uiMessage("inspector.announcements.designUpdatedInAll", { artboards: AccessibilityAnnouncementsHandler(count) }),
@@ -301,13 +301,13 @@ function clippedSvgCopyMessage(elementName?: Dynamic, isFlowPrintMode?: Dynamic)
       : " \u2014 set Print mode to Flow to copy its full length.")
   );
 }
-function missingSvgImagesMessage(count?: Dynamic): Dynamic {
+function missingSvgImagesMessage(count: number): Dynamic {
   return count === 1
     ? uiMessage("inspector.announcements.onePictureCouldnTBe")
     : String(count) +
         " pictures couldn\u2019t be copied into the SVG and are left empty.";
 }
-function missingCopiedImagesMessage(count?: Dynamic): Dynamic {
+function missingCopiedImagesMessage(count: number): Dynamic {
   return count === 1
     ? uiMessage("inspector.announcements.oneImageCouldnTBe")
     : String(count) +
@@ -350,7 +350,7 @@ function fitContentResultMessage(
     );
   }
   let indexOfResult: Dynamic = (result?: Dynamic): Dynamic => fitResults.indexOf(result),
-    artboardLabel: Dynamic = (index?: Dynamic): Dynamic =>
+    artboardLabel: Dynamic = (index: number): Dynamic =>
       artboardNames[index] !== undefined
         ? '"' + artboardNames[index] + '"'
         : uiMessage("inspector.announcements.thatArtboard"),
@@ -508,7 +508,7 @@ function selectionAnnouncement(
         : shapeCount
           ? shapeSelectedMessage()
           : noteSelectedMessage();
-  let countPhrase: Dynamic = (count?: Dynamic, noun?: Dynamic): Dynamic =>
+  let countPhrase: Dynamic = (count?: number, noun?: Dynamic): Dynamic =>
       count === 0
         ? []
         : [String(count) + " " + noun + (count === 1 ? "" : "s")],
@@ -663,7 +663,7 @@ function pageDeletedAnnouncement(
     suffix
   );
 }
-function objectsDeletedAnnouncement(count?: Dynamic): Dynamic {
+function objectsDeletedAnnouncement(count: number): Dynamic {
   return String(count) + " objects deleted";
 }
 function moveDirectionAnnouncement(
@@ -718,7 +718,7 @@ function propertyAnnouncementLabel(property?: Dynamic): Dynamic {
     AccessibilityAnnouncementsPaddingMarginConfig[specification.section];
   return sectionLabel ? sectionLabel + " " + specification.label.toLowerCase() : specification.label;
 }
-function humanizePropertyName(name?: Dynamic): Dynamic {
+function humanizePropertyName(name: string): Dynamic {
   let words: Dynamic = name.replace(/^-+/, "").replace(/[-_]+/g, " ").trim();
   return words === ""
     ? "Property"
@@ -778,7 +778,7 @@ function pausedChangesAnnouncement(message?: Dynamic): Dynamic {
     ". Changes are paused until it is fixed"
   );
 }
-function discardedCodeChangesAnnouncement(count?: Dynamic): Dynamic {
+function discardedCodeChangesAnnouncement(count: number): Dynamic {
   return (
     uiMessage("inspector.announcements.unappliedChangesInTheCode") +
     String(count) +

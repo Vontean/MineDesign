@@ -183,7 +183,7 @@ function expandShorthandForProperty(
       property
     ] ?? []
   ).filter(
-    (name?: Dynamic): Dynamic =>
+    (name: string): Dynamic =>
       includeBorderShorthands || !CssShorthandBorderBorderWidthBorderStyleSet.has(name),
   );
   if (shorthands.length === 0 || !styleText) return styleText ?? "";

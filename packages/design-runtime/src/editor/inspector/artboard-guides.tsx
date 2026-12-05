@@ -375,7 +375,7 @@ export function installEditorInspectorArtboardGuides(): () => void {
               ...limitReachedProps,
             }),
           ),
-          replaceGuideAt: Dynamic = (index?: Dynamic, nextGuide?: Dynamic): Dynamic =>
+          replaceGuideAt: Dynamic = (index?: number, nextGuide?: Dynamic): Dynamic =>
             guides.map(
               (guide?: Dynamic, guideIndex?: Dynamic): Dynamic =>
                 guideIndex === index ? nextGuide : guide,

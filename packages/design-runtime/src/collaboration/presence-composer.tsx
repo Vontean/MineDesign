@@ -312,7 +312,7 @@ export {
 };
 export function installCollaborationPresenceComposer(): () => void {
   return () => {
-    CollaborationPresenceComposerJoin = (text?: Dynamic): Dynamic =>
+    CollaborationPresenceComposerJoin = (text: string): Dynamic =>
       Array.from(text)
         .slice(0, peerMessageMaxLength)
         .join("");

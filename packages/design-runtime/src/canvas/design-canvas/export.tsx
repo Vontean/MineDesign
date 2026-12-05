@@ -59,6 +59,7 @@ import type { ExportArtboard } from "../../contracts/export";
 import type { CanvasArtboard } from "../manifest-history";
 import { uiMessage } from "@minedesign/contracts/ui-messages";
 import { withClosedPreview } from "../preview-navigation";
+import type { Artboard } from "../../contracts/canvas";
 
 /** 导出或捕获画板前使用：临时关闭全屏播放，等预览布局稳定后执行任务，结束后在条件允许时恢复播放并还原焦点。 */
 interface ClosedPreviewExportContext {
@@ -112,7 +113,7 @@ export function runWithPlayPreviewClosed(deps: ClosedPreviewExportContext, expor
             deps.view.playingFile.current === null &&
             !deps.picker.isOpen() &&
             deps.artboards.pageContents.current.artboards.some(
-              (artboard?: Dynamic): Dynamic => artboard.file === previewState.file,
+              (artboard: Artboard): Dynamic => artboard.file === previewState.file,
             ),
           restoreFocus: Dynamic = (attemptsLeft?: Dynamic): Dynamic => {
             if (
@@ -143,7 +144,7 @@ export function runWithPlayPreviewClosed(deps: ClosedPreviewExportContext, expor
               return !deps.picker.fullExportEnabled || currentPreview === null
                 ? null
                 : exportArtboards.some(
-                      (artboard?: Dynamic): Dynamic =>
+                      (artboard: Artboard): Dynamic =>
                         artboard.file !== currentPreview.file,
                     )
                   ? {
@@ -176,7 +177,7 @@ export function runWithPlayPreviewClosed(deps: ClosedPreviewExportContext, expor
                   }, 0),
               );
               await Promise.all(
-                exportArtboards.map((artboard?: Dynamic): Dynamic => {
+                exportArtboards.map((artboard: Artboard): Dynamic => {
                   let webview: Dynamic = deps.artboards.entries.current.get(artboard.file)
                     ?.previewFrameRef.current;
                   return webview
@@ -419,7 +420,7 @@ interface ArtboardSourceExportContext {
   };
 }
 
-export async function exportArtboardSourceZip(deps: ArtboardSourceExportContext, file?: Dynamic): Promise<Dynamic> {
+export async function exportArtboardSourceZip(deps: ArtboardSourceExportContext, file: string): Promise<Dynamic> {
         if (!deps.execution.exportBusy) {
           if (deps.execution.downloadsWithheld) {
             deps.feedback.showToast(DownloadsArenTAvailableToYouForMessage);
@@ -437,7 +438,7 @@ export async function exportArtboardSourceZip(deps: ArtboardSourceExportContext,
             await deps.capture.artboardEntries.current.get(file)?.flushPending();
             let files: Dynamic = deps.document.doc.content().files,
               readFileContent: Dynamic = async (
-                path?: Dynamic,
+                path: string,
               ): Promise<Dynamic> => {
                 let content: Dynamic =
                   (await getKvClient().get(
@@ -543,7 +544,7 @@ export async function exportArtboardSourceZip(deps: ArtboardSourceExportContext,
             let baseName: Dynamic = exportFileName(
               file,
               deps.document.manifest.current.artboards.find(
-                (artboard?: Dynamic): Dynamic => artboard.file === file,
+                (artboard: Artboard): Dynamic => artboard.file === file,
               )?.title,
             );
             zipEntries.push({
@@ -857,7 +858,7 @@ export async function captureArtboardPngsForExport(deps: PngBatchCaptureContext,
         try {
           let captureSummary: Dynamic = await captureExportArtboards(
             artboards,
-            async (artboard?: Dynamic): Promise<Dynamic> => {
+            async (artboard: Artboard): Promise<Dynamic> => {
               let artboardLabel: Dynamic =
                   '"' +
                   (artboard.title ??
@@ -1095,7 +1096,7 @@ export async function producePngExport(deps: PngExportContext, request?: Dynamic
               (item?: Dynamic): Dynamic => !item.frameless,
             ),
             chosenArtboards: Dynamic = pickedExport.files.flatMap(
-              (file?: Dynamic): Dynamic =>
+              (file: string): Dynamic =>
                 pageArtboards.find(
                   (pageArtboard?: Dynamic): Dynamic => pageArtboard.file === file,
                 ) ?? [],

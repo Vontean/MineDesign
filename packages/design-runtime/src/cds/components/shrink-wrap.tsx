@@ -30,7 +30,7 @@ function rememberOriginalWidth(element?: Dynamic): Dynamic {
     inlineMaxWidth !== appliedWidthByElement.get(element)) &&
     ComponentsShrinkWrapElementCache.set(element, inlineMaxWidth);
 }
-function measureInlineContent(element?: Dynamic): Dynamic {
+function measureInlineContent(element: Element): Dynamic {
   let ownerDocument: Dynamic = element.ownerDocument,
     defaultView: Dynamic = ownerDocument.defaultView,
     rects: Dynamic = [],
@@ -41,7 +41,7 @@ function measureInlineContent(element?: Dynamic): Dynamic {
       rect.left < minLeft && (minLeft = rect.left);
       rect.right > maxRight && (maxRight = rect.right);
     },
-    isInsideFillElement: Dynamic = (node?: Dynamic): Dynamic => {
+    isInsideFillElement: Dynamic = (node: Node): Dynamic => {
       for (
         let ancestor: Dynamic =
           node.nodeType === 1 ? node : node.parentElement;
@@ -53,7 +53,7 @@ function measureInlineContent(element?: Dynamic): Dynamic {
     },
     textRange: Dynamic = ownerDocument.createRange(),
     treeWalker: Dynamic = ownerDocument.createTreeWalker(element, 5, {
-      acceptNode: (node?: Dynamic): Dynamic => {
+      acceptNode: (node: Node): Dynamic => {
         if (node.nodeType === 1) {
           let nodeStyle: Dynamic = defaultView?.getComputedStyle(node);
           return nodeStyle &&
@@ -101,7 +101,7 @@ function isInlineBox(element?: Dynamic, computedStyle?: Dynamic): Dynamic {
     : computedStyle.display.startsWith("inline");
 }
 function measureShrinkWrapCandidate(
-  element: Dynamic,
+  element: Element,
   {
     rects: rects,
     clipped: clipped,
@@ -157,7 +157,7 @@ function preservesContentLayout(natural?: Dynamic, candidate?: Dynamic): Dynamic
             Math.abs(naturalWidth - (candidate.widths[widthIndex] ?? NaN)) <= 0.5,
         );
 }
-function restoreShrinkWrapWidth(element?: Dynamic): Dynamic {
+function restoreShrinkWrapWidth(element: Element): Dynamic {
   ComponentsShrinkWrapElementCache.has(element) &&
     (rememberOriginalWidth(element),
     applyShrinkWrapWidth(
@@ -165,7 +165,7 @@ function restoreShrinkWrapWidth(element?: Dynamic): Dynamic {
       ComponentsShrinkWrapElementCache.get(element) ?? "",
     ));
 }
-function createShrinkWrapJob(element?: Dynamic, onDone?: Dynamic): Dynamic {
+function createShrinkWrapJob(element?: Element, onDone?: Dynamic): Dynamic {
   return {
     el: element,
     done: onDone,
@@ -313,7 +313,7 @@ function runShrinkWrapBatch(jobs?: Dynamic): Dynamic {
   for (let job of verifying as Dynamic)
     job.stage !== "settled" && settleShrinkWrapJob(job, null);
 }
-function shrinkWrapElement(element?: Dynamic): Dynamic {
+function shrinkWrapElement(element: Element): Dynamic {
   let measuredWidth: Dynamic = null;
   runShrinkWrapBatch([
     createShrinkWrapJob(element, (width?: Dynamic): Dynamic => {
@@ -396,7 +396,7 @@ function scheduleShrinkWrapJob(
           },
         ));
 }
-function cancelShrinkWrapJob(element?: Dynamic): Dynamic {
+function cancelShrinkWrapJob(element: Element): Dynamic {
   let defaultView: Dynamic = element.ownerDocument.defaultView;
   if (!defaultView) return;
   let entry: Dynamic = shrinkWrapQueueByView.get(defaultView);
@@ -417,7 +417,7 @@ function shrinkWrapNeedsResize(change?: Dynamic): Dynamic {
 }
 function observeShrinkWrapResize(
   view?: Dynamic,
-  element?: Dynamic,
+  element?: Element,
   handler?: Dynamic,
 ): Dynamic {
   let entry: Dynamic = shrinkWrapResizeObserverByView.get(view);
@@ -445,7 +445,7 @@ function observeShrinkWrapResize(
 }
 function unobserveShrinkWrapResize(
   view?: Dynamic,
-  element?: Dynamic,
+  element?: Element,
   handler?: Dynamic,
 ): Dynamic {
   let entry: Dynamic = shrinkWrapResizeObserverByView.get(view),
@@ -582,7 +582,7 @@ function useShrinkWrap({
 }: Dynamic = {}): Dynamic {
   let disposeRef: Dynamic = (0, reactComponentsShrinkWrap.useRef)(null);
   return (0, reactComponentsShrinkWrap.useCallback)(
-    (element?: Dynamic): Dynamic => {
+    (element: Element): Dynamic => {
       disposeRef.current?.();
       disposeRef.current = null;
       if (!!element) {

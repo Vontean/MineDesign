@@ -5,6 +5,7 @@ import {
 } from "../runtime-types";
 import { createPageId, designPageId, defaultDesignPageLimit as newPageLimit } from "../platform/file-content";
 import { defaultCanvasPage, type CanvasHistoryStep, type CanvasManifest } from "./manifest-history";
+import type { Artboard } from "../contracts/canvas";
 
 var pluralCanvasObjectCount: Dynamic;
 var otherCanvasObjectWord: Dynamic;
@@ -25,7 +26,7 @@ function canvasPageDeleteSnapshot(
     files: new Set(
       manifest.artboards
         .filter(belongsToPage)
-        .map((artboard?: Dynamic): Dynamic => artboard.file),
+        .map((artboard: Artboard): Dynamic => artboard.file),
     ),
     notes: new Set(
       (manifest.annotations ?? [])
@@ -36,7 +37,7 @@ function canvasPageDeleteSnapshot(
 }
 function remainingCanvasPageObjects(
   manifest?: Dynamic,
-  pageId?: Dynamic,
+  pageId?: string,
   deletedFiles?: Dynamic,
   deletedNotes?: Dynamic,
 ): Dynamic {
@@ -44,7 +45,7 @@ function remainingCanvasPageObjects(
   return snapshot
     ? {
         artboards: manifest.artboards.filter(
-          (artboard?: Dynamic): Dynamic =>
+          (artboard: Artboard): Dynamic =>
             snapshot.files.has(artboard.file) && !deletedFiles.has(artboard.file),
         ),
         notes: [...snapshot.notes].filter(
@@ -117,7 +118,7 @@ function assignImplicitFirstCanvasPage(
 }
 function isCanvasPageMatch(
   matches?: Dynamic,
-  pageId?: Dynamic,
+  pageId?: string,
   firstPageId?: Dynamic,
 ): Dynamic {
   return (
@@ -203,7 +204,7 @@ export {
 export function installCanvasPageOperations(): () => void {
   return () => {
     pluralCanvasObjectCount = (
-      count?: Dynamic,
+      count?: number,
       singular?: Dynamic,
       plural?: Dynamic,
     ): Dynamic => (count === 1 ? singular : String(count) + " " + plural);

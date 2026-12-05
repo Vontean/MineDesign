@@ -31,7 +31,7 @@ function useSheetPartProps(): Dynamic {
       createSheetMutableCell,
     ),
     dragCell: Dynamic = value?.drag ?? fallbackDragCell,
-    callback: Dynamic = (element?: Dynamic): Dynamic =>
+    callback: Dynamic = (element: Element): Dynamic =>
       value === null
         ? []
         : Array.from(

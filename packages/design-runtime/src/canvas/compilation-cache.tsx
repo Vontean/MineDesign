@@ -41,7 +41,7 @@ function createProjectAssetReadinessProbe(files?: Dynamic): Dynamic {
   )
     return;
   let designSystemFiles: Dynamic = getDesignSystemFiles();
-  return (filePath?: Dynamic): Dynamic => {
+  return (filePath: string): Dynamic => {
     if (
       files[filePath] !== designSystemFiles[filePath] ||
       !isStandaloneStylesheet(filePath, files, designSystemFiles)
@@ -59,7 +59,7 @@ function createProjectAssetReadinessProbe(files?: Dynamic): Dynamic {
   };
 }
 function getCachedArtboardCompilation(
-  file?: Dynamic,
+  file?: string,
   files?: Dynamic,
   compileOptions?: Dynamic,
 ): Dynamic {
@@ -74,7 +74,7 @@ function getCachedArtboardCompilation(
       entry);
 }
 function cacheArtboardCompilation(
-  file?: Dynamic,
+  file?: string,
   compilation?: Dynamic,
 ): Dynamic {
   for (

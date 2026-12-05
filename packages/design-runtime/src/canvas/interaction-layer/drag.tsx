@@ -6,6 +6,7 @@ import { rectangleSnapGuides } from "../../editor/geometry/snapping";
 import { rotatedAnnotationBounds } from "../../platform/file-content";
 import { type Dynamic } from "../../runtime-types";
 import { unionRects } from "../../editor/geometry/resize";
+import type { SessionSelection } from "../../contracts/canvas";
 
 /** 宿主正在拖入文件时（streamDragFile 存在）运行的 effect：监听全局指针事件，把鼠标在画布上的坐标以 move、up、cancel、stale 回报给宿主拖放。 */
 export function subscribeHostDragPointer(deps: { readonly clientToCanvasPoint: Dynamic; readonly streamDragFile: Dynamic; readonly canvasRootRef: Dynamic; readonly onHostDragRef: Dynamic }): Dynamic {
@@ -85,7 +86,7 @@ export function subscribeHostDragPointer(deps: { readonly clientToCanvasPoint: D
 export function beginBoardDrag(deps: { readonly trackPointerGesture: Dynamic; readonly endBoardDrag: Dynamic; readonly manifest: Dynamic; readonly onDuplicateObjects: Dynamic; readonly trackGesture: Dynamic; readonly annotationBoxRef: Dynamic; readonly endBoardDragRef: Dynamic; readonly updateBoardDragRef: Dynamic; readonly dragSessionRef: Dynamic }, pointerEvent?: Dynamic,
       dragTarget?: Dynamic,
       fallbackBox?: Dynamic,
-      selection?: Dynamic,
+      selection?: SessionSelection,
       onClick?: Dynamic,
       shouldFocus: Dynamic = false): Dynamic {
       if (pointerEvent.button !== 0) return;
@@ -305,7 +306,7 @@ export function beginBoardDrag(deps: { readonly trackPointerGesture: Dynamic; re
 export function beginHandedOffBoardDrag(deps: { readonly manifestRef: Dynamic; readonly endBoardDragRef: Dynamic; readonly dragSessionRef: Dynamic }, moveCallback?: Dynamic,
       pointerId?: Dynamic,
       dragTarget?: Dynamic,
-      selection?: Dynamic,
+      selection?: SessionSelection,
       startX?: Dynamic,
       startY?: Dynamic): Dynamic {
       let previousDrag: Dynamic = deps.dragSessionRef.current;

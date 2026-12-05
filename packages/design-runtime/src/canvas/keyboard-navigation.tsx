@@ -23,7 +23,7 @@ function useCanvasKeyboardNavigation(
   outlineTreesRef.current = outlineTrees;
   let [insideFile, setInsideFile]: Dynamic = (0, react_ta.useState)(null),
     insideFileRef: Dynamic = (0, react_ta.useRef)(null),
-    setInsideFileNow: Dynamic = (file?: Dynamic): Dynamic => {
+    setInsideFileNow: Dynamic = (file: string): Dynamic => {
       insideFileRef.current = file;
       setInsideFile(file);
     },
@@ -39,7 +39,7 @@ function useCanvasKeyboardNavigation(
     expectedSelectionRef: Dynamic = (0, react_ta.useRef)(null),
     pendingEnterFileRef: Dynamic = (0, react_ta.useRef)(null),
     textEditFileRef: Dynamic = (0, react_ta.useRef)(null),
-    findCursorTid: Dynamic = (file?: Dynamic, tree?: Dynamic): Dynamic => {
+    findCursorTid: Dynamic = (file?: string, tree?: Dynamic): Dynamic => {
       let current: Dynamic = cursorRef.current;
       if (
         current != null &&
@@ -174,7 +174,7 @@ function useCanvasKeyboardNavigation(
       current && runStep(current, false);
     },
     cancelPendingSteps: Dynamic = (): Dynamic => cancelAllSteps(),
-    settleArtboardSelection: Dynamic = (file?: Dynamic): Dynamic => {
+    settleArtboardSelection: Dynamic = (file: string): Dynamic => {
       let current: Dynamic = hostRef.current,
         pendingStep: Dynamic = activeStepRef.current ?? pendingSelectRef.current;
       pendingStep &&
@@ -184,7 +184,7 @@ function useCanvasKeyboardNavigation(
       cancelPendingSteps();
       current.selectArtboard(file);
     },
-    selectWholeArtboard: Dynamic = (file?: Dynamic): Dynamic => {
+    selectWholeArtboard: Dynamic = (file: string): Dynamic => {
       let current: Dynamic = hostRef.current;
       pendingEnterFileRef.current = null;
       cursorRef.current?.file === file && (cursorRef.current = null);
@@ -209,7 +209,7 @@ function useCanvasKeyboardNavigation(
   );
   let moveToNode: Dynamic = (
       file?: Dynamic,
-      tid?: Dynamic,
+      tid?: number,
       announcement?: Dynamic,
     ): Dynamic => {
       cursorRef.current = {
@@ -231,7 +231,7 @@ function useCanvasKeyboardNavigation(
         : (cancelPendingSteps(), runStep(step, true));
     },
     enterOutline: Dynamic = (0, react_ta.useCallback)(
-      (file?: Dynamic): Dynamic => {
+      (file: string): Dynamic => {
         let current: Dynamic = hostRef.current,
           tree: Dynamic = outlineTreesRef.current[file],
           handle: Dynamic = current.handlesRef.current.get(file),
@@ -376,7 +376,7 @@ function useCanvasKeyboardNavigation(
       [],
     ),
     descendOutline: Dynamic = (0, react_ta.useCallback)(
-      (file?: Dynamic): Dynamic => {
+      (file: string): Dynamic => {
         if (insideFileRef.current !== file) return;
         let current: Dynamic = hostRef.current,
           tree: Dynamic = outlineTreesRef.current[file];
@@ -434,7 +434,7 @@ function useCanvasKeyboardNavigation(
       [stepOutline],
     ),
     leaveOutline: Dynamic = (0, react_ta.useCallback)(
-      (file?: Dynamic): Dynamic => {
+      (file: string): Dynamic => {
         let current: Dynamic = hostRef.current;
         pendingEnterFileRef.current = null;
         textEditFileRef.current = null;
@@ -449,7 +449,7 @@ function useCanvasKeyboardNavigation(
       [],
     ),
     ascendOutline: Dynamic = (0, react_ta.useCallback)(
-      (file?: Dynamic): Dynamic => {
+      (file: string): Dynamic => {
         if (insideFileRef.current !== file) return;
         let tree: Dynamic = outlineTreesRef.current[file];
         if (tree === undefined) {
@@ -501,7 +501,7 @@ function useCanvasKeyboardNavigation(
       setInsideFileNow(null);
     }, []),
     handleTextEditEnded: Dynamic = (0, react_ta.useCallback)(
-      (file?: Dynamic): Dynamic => {
+      (file: string): Dynamic => {
         let wasTextEdit: Dynamic = textEditFileRef.current === file;
         textEditFileRef.current = null;
         if (
@@ -525,7 +525,7 @@ function useCanvasKeyboardNavigation(
       [],
     ),
     handleFrameRebooted: Dynamic = (0, react_ta.useCallback)(
-      (file?: Dynamic): Dynamic => {
+      (file: string): Dynamic => {
         expectedSelectionRef.current?.file === file && (expectedSelectionRef.current = null);
         let trackedStep: Dynamic = activeStepRef.current ?? pendingSelectRef.current,
           restartableStep: Dynamic =
@@ -658,14 +658,14 @@ function useCanvasKeyboardNavigation(
       [],
     ),
     isSettling: Dynamic = (0, react_ta.useCallback)(
-      (file?: Dynamic): Dynamic =>
+      (file: string): Dynamic =>
         activeStepRef.current?.file === file ||
         queuedStepRef.current?.file === file ||
         pendingSelectRef.current?.file === file,
       [],
     ),
     holdKey: Dynamic = (0, react_ta.useCallback)(
-      (file?: Dynamic): Dynamic => {
+      (file: string): Dynamic => {
         if (!isSettling(file)) return false;
         let startedAt: Dynamic =
           (queuedStepRef.current ?? activeStepRef.current ?? pendingSelectRef.current)?.at ??

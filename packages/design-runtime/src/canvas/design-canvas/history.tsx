@@ -24,6 +24,8 @@ import { type Dynamic } from "../../runtime-types";
 import { uiMessage } from "@minedesign/contracts/ui-messages";
 import { updateTextEditHistoryCounts } from "../working-state";
 import { emptyCanvasSelectionFiles } from "./shared";
+import type { Artboard } from "../../contracts/canvas";
+import type { CanvasAnnotation } from "../../contracts/canvas";
 
 /** 画布操作完成后运行：把操作推入撤销栈（最多 50 条），记录各画板的会话历史深度并清空重做。 */
 export function recordCanvasHistoryStep(deps: { readonly pendingRecords: Dynamic; readonly boundRecordMergers: Dynamic; readonly textEdit: Dynamic; readonly undo: Dynamic; readonly notify: Dynamic; readonly trimmedUndoCount: Dynamic; readonly invalidateRedo: Dynamic; readonly localDepths: Dynamic; readonly manifest: Dynamic }, source?: Dynamic,
@@ -48,9 +50,9 @@ export function recordCanvasHistoryStep(deps: { readonly pendingRecords: Dynamic
             "clear-redo",
           );
         let sessionDepths: Dynamic = deps.manifest.artboards
-          .filter((artboard?: Dynamic): Dynamic => !excludedFiles.has(artboard.file))
+          .filter((artboard: Artboard): Dynamic => !excludedFiles.has(artboard.file))
           .map(
-            (artboard?: Dynamic): Dynamic => [
+            (artboard: Artboard): Dynamic => [
               artboard.file,
               deps.localDepths.current.get(artboard.file) ?? 0,
             ],
@@ -138,7 +140,7 @@ export async function applyCanvasHistoryStep(deps: { readonly doc: Dynamic; read
             source.kind === "delete"
               ? direction === "undo"
               : direction === "redo",
-          applyArtboardMoves: Dynamic = (artboards?: Dynamic): Dynamic => {
+          applyArtboardMoves: Dynamic = (artboards: Artboard[]): Dynamic => {
             if (source.kind !== "add" || !source.moves) return artboards;
             let entries: Dynamic = new Map(
               source.moves.map(
@@ -148,7 +150,7 @@ export async function applyCanvasHistoryStep(deps: { readonly doc: Dynamic; read
                 ],
               ),
             );
-            return artboards.map((artboard?: Dynamic): Dynamic => {
+            return artboards.map((artboard: Artboard): Dynamic => {
               let entry: Dynamic = entries.get(artboard.file);
               return entry
                 ? {
@@ -159,7 +161,7 @@ export async function applyCanvasHistoryStep(deps: { readonly doc: Dynamic; read
                 : artboard;
             });
           },
-          applyAnnotationMoves: Dynamic = (annotations?: Dynamic): Dynamic => {
+          applyAnnotationMoves: Dynamic = (annotations: CanvasAnnotation[]): Dynamic => {
             if (source.kind !== "add" || !source.annMoves) return annotations;
             let entries: Dynamic = new Map(
               source.annMoves.map(
@@ -169,7 +171,7 @@ export async function applyCanvasHistoryStep(deps: { readonly doc: Dynamic; read
                 ],
               ),
             );
-            return annotations.map((annotation?: Dynamic): Dynamic => {
+            return annotations.map((annotation: CanvasAnnotation): Dynamic => {
               let entry: Dynamic = entries.get(annotation.id);
               return entry
                 ? moveAnnotation(annotation, entry.x, entry.y)
@@ -256,7 +258,7 @@ export async function applyCanvasHistoryStep(deps: { readonly doc: Dynamic; read
             source.kind === "delete"
               ? (source.anns ?? [])
               : (source.anns ?? []).map(
-                  (annotation?: Dynamic, annotationOffset?: Dynamic): Dynamic => ({
+                  (annotation?: CanvasAnnotation, annotationOffset?: Dynamic): Dynamic => ({
                     spec: annotation,
                     index: items.length + annotationOffset,
                   }),
@@ -327,7 +329,7 @@ export async function applyCanvasHistoryStep(deps: { readonly doc: Dynamic; read
                 leftEntry.index - rightEntry.index,
             ) as Dynamic)
               restoredArtboards.some(
-                (artboard?: Dynamic): Dynamic => artboard.file === artboardEntry.file,
+                (artboard: Artboard): Dynamic => artboard.file === artboardEntry.file,
               ) ||
                 restoredArtboards.splice(
                   Math.min(artboardEntry.index, restoredArtboards.length),
@@ -343,7 +345,7 @@ export async function applyCanvasHistoryStep(deps: { readonly doc: Dynamic; read
               leftNote.index - rightNote.index,
           ) as Dynamic)
             items.some(
-              (annotation?: Dynamic): Dynamic => annotation.id === noteEntry.spec.id,
+              (annotation: CanvasAnnotation): Dynamic => annotation.id === noteEntry.spec.id,
             ) ||
               items.splice(
                 Math.min(noteEntry.index, items.length),
@@ -434,7 +436,7 @@ export async function applyCanvasHistoryStep(deps: { readonly doc: Dynamic; read
               ...latestManifest,
               artboards: applyArtboardMoves(
                 latestManifest.artboards.filter(
-                  (artboard?: Dynamic): Dynamic =>
+                  (artboard: Artboard): Dynamic =>
                     !source.entries.some(
                       (removedEntry?: Dynamic): Dynamic =>
                         removedEntry.file === artboard.file,
@@ -445,7 +447,7 @@ export async function applyCanvasHistoryStep(deps: { readonly doc: Dynamic; read
                 ? {
                     annotations: applyAnnotationMoves(
                       (latestManifest.annotations ?? []).filter(
-                        (annotation?: Dynamic): Dynamic =>
+                        (annotation: CanvasAnnotation): Dynamic =>
                           !annotationEntries.some(
                             (removedNote?: Dynamic): Dynamic =>
                               removedNote.spec.id === annotation.id,

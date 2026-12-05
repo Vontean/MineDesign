@@ -385,7 +385,7 @@ export function useArtboardElementMoves({
             nextState.model.restamp();
             removedTemplateIds = protectedElements
               .map(
-                (element?: Dynamic): Dynamic =>
+                (element: Element): Dynamic =>
                   parseInt(
                     element.getAttribute("data-dc-tpl") ?? "-1",
                     10,

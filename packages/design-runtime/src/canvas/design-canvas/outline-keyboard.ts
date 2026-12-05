@@ -2,6 +2,7 @@ import type { Dynamic } from '../../runtime-types';
 import { reactChromeTheme as React } from '../../editor/chrome/theme';
 import { boardSelectionItems, canvasElementSelectionCount, emptyCanvasSelection, filterSelectedElements } from '../../editor/selection/canvas-selection';
 import { useCanvasKeyboardNavigation } from '../keyboard-navigation';
+import type { Artboard } from "../../contracts/canvas";
 
 /** 连接图层键盘导航、画板 iframe 和画布选区。 */
 export function useCanvasOutlineKeyboard({
@@ -25,9 +26,9 @@ export function useCanvasOutlineKeyboard({
         megaSelRef: selectionRef,
         handlesRef: artboardEntriesRef,
         canEditRef: editingRef,
-        titleOf: (file?: Dynamic): Dynamic =>
+        titleOf: (file: string): Dynamic =>
           documentStateRef.current.artboards.find(
-            (artboard?: Dynamic): Dynamic => artboard.file === file,
+            (artboard: Artboard): Dynamic => artboard.file === file,
           )?.title ?? file.replace(/\.dc\.html$/, ""),
         rootNameOf: rootNameOf,
         selectElementIn: selectElementIn,
@@ -38,7 +39,7 @@ export function useCanvasOutlineKeyboard({
           setSelection(emptyCanvasSelection);
         },
         selectLayerNow: (
-          file?: Dynamic,
+          file?: string,
           elementId?: Dynamic,
           token?: Dynamic,
           advancesEpoch?: Dynamic,
@@ -52,7 +53,7 @@ export function useCanvasOutlineKeyboard({
               entry.setShownSelection(null, null, token),
               entry.setShownSelection([elementId], rootNameOf(file), token));
         },
-        forgetHostSelection: (file?: Dynamic): Dynamic => {
+        forgetHostSelection: (file: string): Dynamic => {
           selectionRef.current = filterSelectedElements(
             selectionRef.current,
             (selectedFile?: Dynamic): Dynamic => selectedFile !== file,
@@ -65,7 +66,7 @@ export function useCanvasOutlineKeyboard({
               ),
           );
         },
-        selectArtboard: (file?: Dynamic): Dynamic =>
+        selectArtboard: (file: string): Dynamic =>
           setBoardSelection(
             boardSelectionItems({
               file,
@@ -73,12 +74,12 @@ export function useCanvasOutlineKeyboard({
             "replace",
           ),
         clearFrameSelection: (
-          file?: Dynamic,
+          file?: string,
           token?: Dynamic,
         ): Dynamic => {
           artboardEntriesRef.current.get(file)?.setShownSelection(null, null, token);
         },
-        focusArtboard: (file?: Dynamic): Dynamic => focusCanvasArtboardRef.current(file),
+        focusArtboard: (file: string): Dynamic => focusCanvasArtboardRef.current(file),
         bringArtboardIntoView: bringArtboardIntoView,
         stopOf: stopOf,
         sayUnreadable: sayUnreadable,

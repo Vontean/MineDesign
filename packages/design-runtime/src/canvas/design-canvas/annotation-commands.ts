@@ -25,6 +25,7 @@ import {
 } from "../../platform/file-content";
 import type { Dynamic } from "../../runtime-types";
 import { getNoteVariant, setNoteVariant } from "../../editor/note-variant";
+import type { CanvasAnnotation } from "../../contracts/canvas";
 
 export function useCanvasAnnotationCommands({
   documentStateRef,
@@ -44,7 +45,7 @@ export function useCanvasAnnotationCommands({
   const { useCallback, useRef } = React;
 
   const addAnnotation = useCallback(
-    (annotation: Dynamic, options: Dynamic = {}) => {
+    (annotation: CanvasAnnotation, options: Dynamic = {}) => {
       const annotations = documentStateRef.current.annotations ?? [];
       if (annotations.length >= annotationLimit) {
         reportRejection(

@@ -114,7 +114,7 @@ export {
 export function installDesignSystemInstalledSystems(): () => void {
   return () => {
     normalizeDisplayText = (
-      text?: Dynamic,
+      text?: string,
       maxLength?: Dynamic,
       forbiddenPattern: Dynamic = strictControlCharPattern,
     ): Dynamic =>

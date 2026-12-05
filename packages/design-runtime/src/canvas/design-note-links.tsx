@@ -5,6 +5,7 @@ import {
   subscribeDesignNoteLinkPreview,
 } from "../platform/design-notes";
 import type { Dynamic } from "../runtime-types";
+import type { Artboard } from "../contracts/canvas";
 
 /**
  * 画布上选中一条设计说明（或正在菜单中悬停预瞄某块画板）时，高亮它关联/预瞄的画板。
@@ -25,7 +26,7 @@ export function DesignNoteLinks({ manifest, selectedNoteIds, hidden }: Dynamic) 
   const linkedFiles = new Set<string>(designNote.spec.boards);
   const previewFile = preview?.noteId === designNote.id ? preview.file : null;
   const boards: Dynamic[] = manifest.artboards.filter(
-    (artboard: Dynamic) => linkedFiles.has(artboard.file) || artboard.file === previewFile,
+    (artboard: Artboard) => linkedFiles.has(artboard.file) || artboard.file === previewFile,
   );
   if (boards.length === 0) return null;
   return (

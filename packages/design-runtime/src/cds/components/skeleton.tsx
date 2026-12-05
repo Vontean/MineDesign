@@ -63,7 +63,7 @@ function flushShimmerSynchronization(): Dynamic {
     ComponentsSkeletonSubscribers.clear();
   }
 }
-function scheduleShimmerSynchronization(element?: Dynamic): Dynamic {
+function scheduleShimmerSynchronization(element: Element): Dynamic {
   element === null ||
     typeof element.ownerDocument.getAnimations != "function" ||
     (ComponentsSkeletonSubscribers.size === 0 &&
@@ -207,7 +207,7 @@ function SkeletonGroup({
     detachedRef: Dynamic = (0, reactComponentsSkeleton.useRef)(false),
     isNestedPlaceholder: Dynamic = isInsideDecorativeGroup && !isDetached,
     nestedGroupRef: Dynamic = (0, reactComponentsSkeleton.useCallback)(
-      (element?: Dynamic): Dynamic => {
+      (element: Element): Dynamic => {
         element !== null &&
           element.parentElement !== null &&
           element.parentElement.closest('[data-cds="SkeletonGroup"]') ===
@@ -222,7 +222,7 @@ function SkeletonGroup({
     labelText: Dynamic = label ?? defaultLoadingLabel,
     groupElementRef: Dynamic = (0, reactComponentsSkeleton.useRef)(null),
     setGroupElement: Dynamic = (0, reactComponentsSkeleton.useCallback)(
-      (element?: Dynamic): Dynamic => {
+      (element: Element): Dynamic => {
         groupElementRef.current = element;
       },
       [],
@@ -287,7 +287,7 @@ function SkeletonGroup({
   }, [isNestedPlaceholder, isDelayedHold, startTime]);
   let sweepClipRef: Dynamic = (0, reactComponentsSkeleton.useRef)(null),
     setSweepClip: Dynamic = (0, reactComponentsSkeleton.useCallback)(
-      (element?: Dynamic): Dynamic => {
+      (element: Element): Dynamic => {
         sweepClipRef.current = element;
       },
       [],
@@ -566,7 +566,7 @@ function SkeletonRows({ rows = 3, icon = true }: Dynamic): Dynamic {
       ? ComponentsSkeletonItems
       : rowWidthsWithoutIcon,
     validRows: Dynamic = (typeof rows == "number" ? [rows] : rows).filter(
-      (count?: Dynamic): Dynamic => count > 0,
+      (count: number): Dynamic => count > 0,
     ),
     rowGroups: Dynamic = validRows.length > 0 ? validRows : [3],
     rowElements: Dynamic = [],

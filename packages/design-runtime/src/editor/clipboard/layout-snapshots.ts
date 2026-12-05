@@ -32,7 +32,7 @@ function normalizeFrozenLayoutStyle(style?: Dynamic): Dynamic {
   }
   return state;
 }
-function parsePastedElementRects(elements?: Dynamic): Dynamic {
+function parsePastedElementRects(elements: Element[]): Dynamic {
   let values: Dynamic = new Set(),
     items: Dynamic = [];
   for (let element of elements.slice(0, 500) as Dynamic) {
@@ -62,7 +62,7 @@ function parsePastedElementRects(elements?: Dynamic): Dynamic {
   }
   return items;
 }
-function parsePastedElementKinds(elements?: Dynamic): Dynamic {
+function parsePastedElementKinds(elements: Element[]): Dynamic {
   let values: Dynamic = new Set(),
     items: Dynamic = [];
   for (let element of elements.slice(0, 500) as Dynamic) {
@@ -306,7 +306,7 @@ function normalizeSvgStrokeProperties(properties?: Dynamic): Dynamic {
       (state[propertyName] = propertyValue);
   return state;
 }
-function parseVectorElements(elements?: Dynamic): Dynamic {
+function parseVectorElements(elements: Element[]): Dynamic {
   let items: Dynamic = [];
   if (!Array.isArray(elements)) return items;
   let seenTids: Dynamic = new Set(),
@@ -469,7 +469,7 @@ export function installEditorClipboardLayoutSnapshots(): () => void {
       candidate != null && typeof candidate == "object" && !Array.isArray(candidate)
         ? candidate
         : undefined;
-    ClipboardLayoutSnapshotsHandler = (tid?: Dynamic): Dynamic =>
+    ClipboardLayoutSnapshotsHandler = (tid: number): Dynamic =>
       tid == null
         ? null
         : Number.isInteger(tid) && tid >= 0 && tid <= 1e6

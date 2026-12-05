@@ -14,6 +14,7 @@ import {
 } from "./drag";
 import { buildDragGhostPreview } from "./drag-ghost";
 import { requestDropPlanPreview, trackObjectHoverOverArtboard } from "./drag-hover";
+import type { Artboard } from "../../contracts/canvas";
 
 /**
  * 画板与画布对象的拖动会话：拖动状态、悬停落点、落点历史（含 3.5 秒撤销超时）与清理。
@@ -210,7 +211,7 @@ export function useCanvasDragSession(deps: CanvasDragSessionDependencies) {
           : [...target.pageContents.current.artboards]
               .reverse()
               .find(
-                (artboard?: Dynamic): Dynamic =>
+                (artboard: Artboard): Dynamic =>
                   !(artboard.frameless && artboard.file !== target.activeArtboard.current) &&
                   options >= artboard.x &&
                   options <= artboard.x + artboard.w &&
@@ -416,7 +417,7 @@ export function useCanvasDragSession(deps: CanvasDragSessionDependencies) {
     const entry: Dynamic = selection.current.current.elements.get(fileKey);
     if (!entry) return null;
     const values: Dynamic = new Set(entry.tids);
-    const selectedTids: Dynamic = selectedIds.filter((id?: Dynamic): Dynamic => values.has(id));
+    const selectedTids: Dynamic = selectedIds.filter((id: string): Dynamic => values.has(id));
     if (selectedTids.length === 0) return null;
     const selectedKinds: Dynamic = target.artboardEntries.current.get(fileKey)?.describeTids(selectedTids) ?? [];
     const selectionLabel: Dynamic =

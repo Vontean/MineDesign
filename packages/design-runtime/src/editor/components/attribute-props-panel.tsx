@@ -262,7 +262,7 @@ function ComponentImportPropsPanel({
         >
           <div className={"contents"} inert={isDisabled}>
             {items.map(
-              ([attrName, propMeta]: Dynamic, index?: Dynamic): Dynamic => {
+              ([attrName, propMeta]: Dynamic, index: number): Dynamic => {
                 let isDeclaredEntry: Dynamic = index < declaredEntries.length,
                   attrKey: Dynamic =
                     schemaless && !isDeclaredEntry
@@ -364,7 +364,7 @@ function ComponentImportPropsPanel({
                     key={attrName}
                     label={label}
                     onReset={resetHandler}
-                    onPress={(element?: Dynamic): Dynamic =>
+                    onPress={(element: Element): Dynamic =>
                       element.querySelector("input")?.focus()
                     }
                   >
@@ -374,7 +374,7 @@ function ComponentImportPropsPanel({
                       hint={typeHint}
                       aria-label={label}
                       disabled={isDisabled}
-                      onCommitText={(text?: Dynamic): Dynamic =>
+                      onCommitText={(text: string): Dynamic =>
                         onCommit(attrKey, text === "" ? null : text)
                       }
                     />

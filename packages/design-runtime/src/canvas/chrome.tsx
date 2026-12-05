@@ -18,6 +18,7 @@ import { toolbarOverlayHeight } from "../editor/toolbar/layout";
 import { reactDomVectorToolState, vectorToolStateReact as React } from "../editor/vector/tool-state";
 import { CdsIsland } from "../platform/cds-island";
 import { SelectionQuickActions } from "../properties/selection-quick-actions";
+import type { Artboard } from "../contracts/canvas";
 
 var canvasHandleLabelSize: Dynamic;
 var maxCanvasOverlayZIndex: Dynamic;
@@ -239,7 +240,7 @@ function focusedArtboardContentRect(
     focusedFile == null
       ? undefined
       : artboards.find(
-          (artboard?: Dynamic): Dynamic => artboard.file === focusedFile,
+          (artboard: Artboard): Dynamic => artboard.file === focusedFile,
         );
   if (!focusedArtboard || !fullscreenBox) return null;
   let contentBox: Dynamic = artboardContentBox(

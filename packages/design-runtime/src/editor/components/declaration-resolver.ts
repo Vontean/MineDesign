@@ -15,7 +15,7 @@ function getTypeDeclarationResolver(items?: Dynamic): Dynamic {
     ComponentsTypeInferenceTextsRsConfig.texts.length ===
       items.length &&
     ComponentsTypeInferenceTextsRsConfig.texts.every(
-      (text?: Dynamic, index?: Dynamic): Dynamic =>
+      (text?: string, index?: Dynamic): Dynamic =>
         text === items[index],
     )
   )
@@ -34,7 +34,7 @@ function inferComponentProps(
 ): Dynamic {
   set_typeInferenceIncomplete(false);
   let nonEmptyTexts: Dynamic = sourceTexts.filter(
-    (text?: Dynamic): Dynamic => typeof text == "string" && text !== "",
+    (text: string): Dynamic => typeof text == "string" && text !== "",
   );
   if (!isValidTypeDeclarationName(componentName) || nonEmptyTexts.length === 0)
     return [];

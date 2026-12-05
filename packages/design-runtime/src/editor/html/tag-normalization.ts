@@ -14,7 +14,7 @@ var selfClosingImportPattern: Dynamic;
 var tagAttributesPattern: Dynamic;
 var htmlAttributeTagPattern: Dynamic;
 var HtmlTagNormalizationAZaZPattern: Dynamic;
-function encodeCamelCaseAttributes(html?: Dynamic): Dynamic {
+function encodeCamelCaseAttributes(html: string): Dynamic {
   let encodeTag: Dynamic = (tagText?: Dynamic): Dynamic =>
     tagText.replace(
       HtmlTagNormalizationAZaZPattern,
