@@ -32,9 +32,13 @@ export function createStart({root,mac,canSend,unavailableTip,onOpen,onPick,onSen
   const starters=el('div',{className:'start-starters'});
   const browse=el('button',{type:'button',className:'btn btn-ghost start-browse'});
   const title=el('h2',{id:'start-title',className:'start-title'});
+  const head=el('div',{className:'start-head'},title);
+  const recentTitle=el('h3',{id:'start-recent-title',className:'start-recent-title'});
+  const recentHead=el('div',{className:'start-recent-head'},recentTitle);
   const list=el('ul',{className:'start-list'});
-  list.setAttribute('aria-labelledby','start-title');
-  root.replaceChildren(el('div',{className:'start-inner'},el('div',{className:'start-head'},title,browse),list,composer,starters));
+  list.setAttribute('aria-labelledby','start-recent-title');
+  const recentSection=el('section',{className:'start-recent'},recentHead,list);
+  root.replaceChildren(el('div',{className:'start-inner'},head,composer,starters,recentSection));
   // 点 composer 空白处也聚焦输入框
   composer.addEventListener('mousedown',e=>{if(e.target===composer||e.target.classList.contains('start-foot')){e.preventDefault();field.focus();}});
 
@@ -81,8 +85,12 @@ export function createStart({root,mac,canSend,unavailableTip,onOpen,onPick,onSen
   function render(){
     const projects=recentProjects(records),recent=projects.length>0;
     root.dataset.scene=recent?'recent':'ask';
-    title.textContent=uiMessage(recent?'start.recentTitle':'start.askTitle');
-    list.hidden=!recent;list.replaceChildren(...projects.map(row));
+    title.textContent=uiMessage('start.askTitle');
+    recentTitle.textContent=uiMessage('start.recentTitle');
+    recentSection.hidden=!recent;
+    // 有最近项目时「浏览」归入下方最近项目标题行；无最近项目时留在主标题行右侧
+    (recent?recentHead:head).append(browse);
+    list.replaceChildren(...projects.map(row));
     field.rows=2;
     field.placeholder=uiMessage(recent?'start.placeholderRecent':'start.placeholderEmpty');
     field.setAttribute('aria-label',uiMessage('start.fieldLabel'));
