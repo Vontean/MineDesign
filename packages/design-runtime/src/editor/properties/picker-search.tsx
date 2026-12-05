@@ -12,8 +12,6 @@ const PropertiesPickerSearchMdLgConfig: Record<string, string> = {
   lg: "min-h-7",
 };
 
-var pickerSelectRowClassName: Dynamic;
-
 function pickerSearchMatches(
   query?: Dynamic,
   ...candidates: Dynamic[]
@@ -161,6 +159,10 @@ function PickerSearchInput({
     </div>
   );
 }
+const pickerSelectRowClassName = joinClassNames(
+  "group/select flex h-control min-w-0 items-center gap-1.5 border-0 pl-md pr-sm text-left font-sans text-body enabled:cursor-default pointer-coarse:h-10",
+  PropertiesPrimitivesClassNames,
+);
 export {
   pickerSelectRowClassName,
   pickerSearchInitialIndex,
@@ -169,13 +171,3 @@ export {
   pickerSearchMatches,
   PropertiesPickerSearchMdLgConfig,
 };
-export function installEditorPropertiesPickerSearch(): () => void {
-  return () => {
-    
-    pickerSelectRowClassName = joinClassNames(
-      "group/select flex h-control min-w-0 items-center gap-1.5 border-0 pl-md pr-sm text-left font-sans text-body enabled:cursor-default pointer-coarse:h-10",
-      PropertiesPrimitivesClassNames,
-    );
-    
-  };
-}

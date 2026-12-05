@@ -300,6 +300,4 @@ export {
   PropertyTextInput,
   useFieldNumericArrowStep,
 };
-export function installEditorPropertiesCssNumberRow(): () => void {
-  return () => {};
-}
+

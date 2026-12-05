@@ -99,10 +99,6 @@ const PropertiesTooltipColorGradientConfig: Record<string, unknown> = {
   gradient: fillGradientIcon,
 };
 
-var cornerRadiusIcon: Dynamic;
-
-var strokeSolidIcon: Dynamic;
-
 function EditorTooltip({
   tip: tip,
   shortcut: shortcut,
@@ -138,6 +134,16 @@ function EditorTooltip({
     </Tooltip>
   );
 }
+const cornerRadiusIcon = {
+  name: "CornerRadius",
+  viewBox: 16,
+  paths: [PropertiesTooltipHandler("M3 14V9C3 5.686 5.686 3 9 3H14")],
+};
+const strokeSolidIcon = {
+  name: "StrokeSolid",
+  viewBox: 16,
+  paths: [PropertiesTooltipHandler("M2 8H14", 1.5)],
+};
 export {
   CropValue,
   EditorTooltip,
@@ -162,43 +168,3 @@ export {
   TextAlignLeftValue,
   TextAlignRightValue,
 };
-export function installEditorPropertiesTooltip(): () => void {
-  return () => {
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    cornerRadiusIcon = {
-      name: "CornerRadius",
-      viewBox: 16,
-      paths: [PropertiesTooltipHandler("M3 14V9C3 5.686 5.686 3 9 3H14")],
-    };
-    
-    
-    
-    strokeSolidIcon = {
-      name: "StrokeSolid",
-      viewBox: 16,
-      paths: [PropertiesTooltipHandler("M2 8H14", 1.5)],
-    };
-    
-    
-    
-    
-    
-    
-    
-    
-  };
-}

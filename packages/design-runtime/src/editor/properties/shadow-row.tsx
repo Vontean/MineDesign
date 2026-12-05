@@ -176,6 +176,4 @@ function PropertyShadowRow({
 export {
   PropertyShadowRow,
 };
-export function installEditorPropertiesShadowRow(): () => void {
-  return () => {};
-}
+

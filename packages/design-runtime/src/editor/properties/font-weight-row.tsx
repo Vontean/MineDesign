@@ -107,6 +107,4 @@ function PropertyFontWeightRow({
 export {
   PropertyFontWeightRow,
 };
-export function installEditorPropertiesFontWeightRow(): () => void {
-  return () => {};
-}
+

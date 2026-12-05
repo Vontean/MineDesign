@@ -119,6 +119,4 @@ export {
   PropertyGridColumnsRow,
   PropertyGridSpanRow,
 };
-export function installEditorPropertiesGridRow(): () => void {
-  return () => {};
-}
+

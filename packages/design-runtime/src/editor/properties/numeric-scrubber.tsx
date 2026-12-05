@@ -13,8 +13,6 @@ const scrubberStepButtonClassName = "flex h-2.5 w-3 items-center justify-center 
 
 var PropertiesNumericScrubberAlias: Dynamic;
 
-var numericInputFormatter: Dynamic;
-
 function decimalPlaces(numericValue?: Dynamic): Dynamic {
   let text: Dynamic = String(numericValue),
     dotIndex: Dynamic = text.indexOf(".");
@@ -181,6 +179,10 @@ function numericInputDecimalPlaces(numericValue?: Dynamic): Dynamic {
     dotIndex: Dynamic = text.indexOf(".");
   return dotIndex === -1 || text.includes("e") ? 0 : text.length - dotIndex - 1;
 }
+const numericInputFormatter = new Intl.NumberFormat(
+  "en-US",
+  PropertiesNumericScrubberUseGroupingConfig,
+);
 export {
   captureNumericPointer,
   createNumericScrubber,
@@ -204,10 +206,7 @@ export function installEditorPropertiesNumericScrubber(): () => void {
     PropertiesNumericScrubberAlias = null;
     
     
-    numericInputFormatter = new Intl.NumberFormat(
-      "en-US",
-      PropertiesNumericScrubberUseGroupingConfig,
-    );
+    
     
     
     

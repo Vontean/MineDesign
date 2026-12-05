@@ -414,6 +414,4 @@ export {
   serializeComponentAttributeValue,
   useInferredComponentMetadata,
 };
-export function installEditorComponentsAttributePropsPanel(): () => void {
-  return () => {};
-}
+

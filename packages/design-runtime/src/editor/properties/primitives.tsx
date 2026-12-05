@@ -17,9 +17,6 @@ const colorSwatchClassName = "relative inline-block h-4 w-4 shrink-0 overflow-hi
 const propertyGutterClassName = "pl-[var(--pp-gutter-l,var(--cds-pad-lg))] pr-[var(--pp-gutter-r,var(--cds-pad-md))]";
 const secondaryIconButtonClassName = "[&_[data-cds=Button][aria-label]:not([aria-pressed=true])]:text-secondary";
 
-var joinClassNamesValue: Dynamic;
-var propertyPickerButtonClassName: Dynamic;
-
 var PropertyPickerButton: Dynamic;
 
 function EditorIcon({
@@ -146,6 +143,14 @@ function PropertyColorWell({
     </span>
   );
 }
+const joinClassNamesValue = joinClassNames(
+  "h-control min-w-0 px-md text-body pointer-coarse:h-10",
+  PropertiesPrimitivesClassNames,
+);
+const propertyPickerButtonClassName = joinClassNames(
+  "flex h-control min-w-0 items-center gap-sm pr-md pl-1 text-left text-body pointer-coarse:h-10",
+  PropertiesPrimitivesClassNames,
+);
 export {
   EditorIcon,
   isNestedPropertyControl,
@@ -169,14 +174,8 @@ export function installEditorPropertiesPrimitives(): () => void {
     
     
     
-    joinClassNamesValue = joinClassNames(
-      "h-control min-w-0 px-md text-body pointer-coarse:h-10",
-      PropertiesPrimitivesClassNames,
-    );
-    propertyPickerButtonClassName = joinClassNames(
-      "flex h-control min-w-0 items-center gap-sm pr-md pl-1 text-left text-body pointer-coarse:h-10",
-      PropertiesPrimitivesClassNames,
-    );
+    
+    
     
     PropertyPickerButton = (0, reactForPropertyRow.forwardRef)(
       function (

@@ -276,7 +276,6 @@ import { installEditorModelPublishing } from "./editor/model/publishing";
 import { installEditorModelThreeWayMerge } from "./editor/model/three-way-merge";
 import { installEditorModelModelState } from "./editor/model/model-state";
 import { installEditorModelUseDcModel } from "./editor/model/use-dc-model";
-import { installEditorComponentsUseDcProps } from "./editor/components/use-dc-props";
 import { installEditorTextDeferredInput } from "./editor/text/deferred-input";
 import { installEditorTextTypingTarget } from "./editor/text/typing-target";
 import { installEditorInsertFileDrops } from "./editor/insert/file-drops";
@@ -332,11 +331,8 @@ import { installEditorFeedbackAttachments } from "./editor/feedback/attachments"
 import { installEditorCodeUnifiedDiff } from "./editor/code/unified-diff";
 import { installEditorInspectorContextPart2 } from "./editor/inspector/context-part-2";
 import { installEditorPropertiesPrimitives } from "./editor/properties/primitives";
-import { installEditorPropertiesRow } from "./editor/properties/row";
 import { installEditorPropertiesSection } from "./editor/properties/section";
-import { installEditorPropertiesTooltip } from "./editor/properties/tooltip";
 import { installEditorPropertiesNumericScrubber } from "./editor/properties/numeric-scrubber";
-import { installEditorPropertiesPickerSearch } from "./editor/properties/picker-search";
 import { installEditorChromeRoot } from "./editor/chrome/root";
 import { installEditorChromePanelShell } from "./editor/chrome/panel-shell";
 import { installEditorChromePanelWidth } from "./editor/chrome/panel-width";
@@ -356,14 +352,7 @@ import { installEditorPropertiesShadowEffects } from "./editor/properties/shadow
 import { installEditorPropertiesCssEffects } from "./editor/properties/css-effects";
 import { installEditorPropertiesTokenColorPicker } from "./editor/properties/token-color-picker";
 import { installEditorCssGradients } from "./editor/css/gradients";
-import { installEditorPropertiesShadowRow } from "./editor/properties/shadow-row";
-import { installEditorPropertiesSizingRow } from "./editor/properties/sizing-row";
-import { installEditorPropertiesCssNumberRow } from "./editor/properties/css-number-row";
-import { installEditorPropertiesGridRow } from "./editor/properties/grid-row";
-import { installEditorPropertiesCssValueRow } from "./editor/properties/css-value-row";
-import { installEditorPropertiesFontWeightRow } from "./editor/properties/font-weight-row";
 import { installEditorPropertiesAlignmentRow } from "./editor/properties/alignment-row";
-import { installEditorComponentsAttributePropsPanel } from "./editor/components/attribute-props-panel";
 import { installEditorComponentsTypeInference } from "./editor/components/type-inference";
 import { installEditorComponentsTypeInferenceWorker } from "./editor/components/type-inference-worker";
 import { installEditorMediaObjectCrop } from "./editor/media/object-crop";
@@ -808,7 +797,6 @@ export function createDesignRuntime(
     installEditorModelThreeWayMerge(),
     installEditorModelModelState(),
     installEditorModelUseDcModel(),
-    installEditorComponentsUseDcProps(),
     installEditorTextDeferredInput(),
     installEditorTextTypingTarget(),
     installEditorInsertFileDrops(),
@@ -864,11 +852,8 @@ export function createDesignRuntime(
     installEditorCodeUnifiedDiff(),
     installEditorInspectorContextPart2(),
     installEditorPropertiesPrimitives(),
-    installEditorPropertiesRow(),
     installEditorPropertiesSection(),
-    installEditorPropertiesTooltip(),
     installEditorPropertiesNumericScrubber(),
-    installEditorPropertiesPickerSearch(),
     installEditorChromeRoot(),
     installEditorChromePanelShell(),
     installEditorChromePanelWidth(),
@@ -888,14 +873,7 @@ export function createDesignRuntime(
     installEditorPropertiesCssEffects(),
     installEditorPropertiesTokenColorPicker(),
     installEditorCssGradients(),
-    installEditorPropertiesShadowRow(),
-    installEditorPropertiesSizingRow(),
-    installEditorPropertiesCssNumberRow(),
-    installEditorPropertiesGridRow(),
-    installEditorPropertiesCssValueRow(),
-    installEditorPropertiesFontWeightRow(),
     installEditorPropertiesAlignmentRow(),
-    installEditorComponentsAttributePropsPanel(),
     installEditorComponentsTypeInference(),
     installEditorComponentsTypeInferenceWorker(),
     installEditorMediaObjectCrop(),

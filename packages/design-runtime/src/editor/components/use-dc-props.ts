@@ -412,6 +412,4 @@ function useDcProps(hookOptions?: Dynamic): Dynamic {
 export {
   useDcProps,
 };
-export function installEditorComponentsUseDcProps(): () => void {
-  return () => {};
-}
+

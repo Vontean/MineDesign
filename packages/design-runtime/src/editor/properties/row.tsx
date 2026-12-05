@@ -188,6 +188,4 @@ function PropertyRow({
 export {
   PropertyRow,
 };
-export function installEditorPropertiesRow(): () => void {
-  return () => {};
-}
+

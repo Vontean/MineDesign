@@ -98,6 +98,4 @@ export {
   PropertyCssTextRow,
   propertyOptionLabel,
 };
-export function installEditorPropertiesCssValueRow(): () => void {
-  return () => {};
-}
+
