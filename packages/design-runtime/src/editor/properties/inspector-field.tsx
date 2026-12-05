@@ -37,7 +37,7 @@ const PropertiesInspectorFieldReplace = (cssName?: Dynamic): Dynamic =>
     /-([a-z])/g,
     (match?: Dynamic, letter?: Dynamic): Dynamic => letter.toUpperCase(),
   );
-const PropertiesInspectorFieldTest = (name: string): Dynamic =>
+const PropertiesInspectorFieldTest = (name: string) =>
   /^(aria|data)-/.test(name)
     ? name
     : PropertiesInspectorFieldReplace(name);

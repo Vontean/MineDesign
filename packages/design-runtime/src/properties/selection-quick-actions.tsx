@@ -46,7 +46,7 @@ const textAlignmentValues: Record<string, string> = {
 };
 const parseQuickActionNumber = (rawValue?: Dynamic): Dynamic => {
   if (rawValue == null) return;
-  let parsedNumber: Dynamic = parseFloat(rawValue);
+  let parsedNumber = parseFloat(rawValue);
   return Number.isFinite(parsedNumber) ? parsedNumber : undefined;
 };
 
@@ -60,7 +60,7 @@ function propertySidebarActionState(
       ? "disabled-with-reason"
       : "enabled";
 }
-function hasSelectionQuickActions(selection?: Dynamic): Dynamic {
+function hasSelectionQuickActions(selection?: Dynamic) {
   return selection.textEdit?.formats ||
     selection.crossFile ||
     selection.text > 0 ||
@@ -81,13 +81,13 @@ function quickActionPaintAndSeed(
   explicitColor?: Dynamic,
   inheritedColor?: Dynamic,
   seed?: Dynamic,
-): Dynamic {
-  let trimmedColor: Dynamic = explicitColor?.trim() ?? null,
-    literalColor: Dynamic =
+) {
+  let trimmedColor = explicitColor?.trim() ?? null,
+    literalColor =
       trimmedColor != null && literalQuickActionColorPattern.test(trimmedColor)
         ? trimmedColor
         : null,
-    effectiveColor: Dynamic = literalColor ?? inheritedColor;
+    effectiveColor = literalColor ?? inheritedColor;
   return effectiveColor == null
     ? {
         paint: undefined,
@@ -108,7 +108,7 @@ function buildQuickActionSwatches(
   artboardColors?: Dynamic,
   isCrossFile?: Dynamic,
   themes?: Dynamic,
-): Dynamic {
+) {
   if (!hasDesignSystems(themes))
     return (colors ?? []).map(
       (colorValue?: Dynamic): Dynamic => ({
@@ -117,7 +117,7 @@ function buildQuickActionSwatches(
         label: colorValue.startsWith("#") ? colorValue.toUpperCase() : colorValue,
       }),
     );
-  let designSystemSwatches: Dynamic = themes.flatMap(
+  let designSystemSwatches = themes.flatMap(
       (designSystem?: Dynamic, systemIndex?: Dynamic): Dynamic =>
         designSystem.colors.map(
           (colorToken?: Dynamic): Dynamic => ({
@@ -128,7 +128,7 @@ function buildQuickActionSwatches(
           }),
         ),
     ),
-    artboardSwatches: Dynamic = artboardColors ?? [];
+    artboardSwatches = artboardColors ?? [];
   return mergeDesignSystemSwatches(
     artboardSwatches.length > 0
       ? {
@@ -141,12 +141,12 @@ function buildQuickActionSwatches(
     designSystemSwatches,
   );
 }
-function selectionHasVisiblePaint(style?: Dynamic): Dynamic {
-  let hasBackground: Dynamic =
+function selectionHasVisiblePaint(style?: Dynamic) {
+  let hasBackground =
       style.textClip !== true &&
       style.bg !== undefined &&
       normalizeHexColor(style.bg) !== null,
-    isBorderWidthZero: Dynamic =
+    isBorderWidthZero =
       style.borderWidth !== undefined &&
       style.borderWidth
         .trim()
@@ -154,24 +154,24 @@ function selectionHasVisiblePaint(style?: Dynamic): Dynamic {
         .every(
           (widthPart?: Dynamic): Dynamic => /^0+(?:\.0+)?[a-z%]*$/i.test(widthPart),
         ),
-    hasBorder: Dynamic =
+    hasBorder =
       style.borderStyle !== undefined &&
       style.borderStyle !== "none" &&
       !isBorderWidthZero,
-    hasRenderedBackground: Dynamic =
+    hasRenderedBackground =
       style.textClip !== true &&
       style.renderedBg != null &&
       normalizeHexColor(style.renderedBg) !== null;
   return hasBackground || hasBorder || hasRenderedBackground;
 }
 function toggleUnderlineDecoration(decoration: string): string {
-  let otherLines: Dynamic = decoration
+  let otherLines = decoration
       .split(/\s+/)
       .filter(
-        (decorationLine?: Dynamic): Dynamic =>
+        (decorationLine?) =>
           decorationLine === "line-through" || decorationLine === "overline",
       ),
-    nextLines: Dynamic = decoration.includes("underline")
+    nextLines = decoration.includes("underline")
       ? otherLines
       : ["underline", ...otherLines];
   return nextLines.length > 0 ? nextLines.join(" ") : "none";

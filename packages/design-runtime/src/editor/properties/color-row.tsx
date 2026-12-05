@@ -24,13 +24,13 @@ const PropertiesColorRowSizeFillShadowSet = new Set([
   "transform",
 ]);
 
-function backgroundWellValue(state?: Dynamic): Dynamic {
+function backgroundWellValue(state?: Dynamic) {
   if (state.mixed)
     return {
       empty: true,
     };
-  let value: Dynamic = (state.fallback ?? "").trim(),
-    fallbackWell: Dynamic =
+  let value = (state.fallback ?? "").trim(),
+    fallbackWell =
       value && classifyStyleValue(value).kind === "literal"
         ? {
             css: value,
@@ -39,9 +39,9 @@ function backgroundWellValue(state?: Dynamic): Dynamic {
         : {
             empty: true,
           },
-    currentValue: Dynamic = (state.value ?? "").trim();
+    currentValue = (state.value ?? "").trim();
   if (!currentValue) return fallbackWell;
-  let kind: Dynamic = classifyStyleValue(currentValue).kind;
+  let kind = classifyStyleValue(currentValue).kind;
   return kind === "var"
     ? fallbackWell
     : kind !== "literal"

@@ -22,10 +22,10 @@ function ColorPickerWithSwatches({
   current: current,
   onSwatch: onSwatch,
   ...props
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
-  let normalizedSwatches: Dynamic = (0, reactPropertiesTooltip.useMemo)(
-      (): Dynamic =>
+  let normalizedSwatches = (0, reactPropertiesTooltip.useMemo)(
+      () =>
         normalizeColorSwatches(
           swatches,
           noneOption !== undefined,
@@ -33,7 +33,7 @@ function ColorPickerWithSwatches({
         ),
       [swatches, noneOption !== undefined, noneOption?.disabledReason],
     ),
-    toHex: Dynamic = (hsvaInput?: Dynamic): Dynamic =>
+    toHex = (hsvaInput?: Dynamic): Dynamic =>
       hsvaToRgbaHex({
         ...parseHsvaColor(hsvaInput),
         ...(opaque
@@ -42,24 +42,24 @@ function ColorPickerWithSwatches({
             }
           : {}),
       }),
-    swatchSignature: Dynamic = JSON.stringify(
+    swatchSignature = JSON.stringify(
       normalizedSwatches.map((swatch?: Dynamic): Dynamic => [swatch.name, swatch.color]),
     ),
-    swatchHexes: Dynamic = (0, reactPropertiesTooltip.useMemo)(
-      (): Dynamic =>
+    swatchHexes = (0, reactPropertiesTooltip.useMemo)(
+      () =>
         normalizedSwatches.map(
           (swatch?: Dynamic): Dynamic =>
             swatch.empty === true ? null : toHex(swatch.color),
         ),
       [swatchSignature, opaque],
     ),
-    currentSwatchName: Dynamic = (0,
-    reactPropertiesTooltip.useMemo)((): Dynamic => {
+    currentSwatchName = (0,
+    reactPropertiesTooltip.useMemo)(() => {
       if (noneOption?.current) return NoneValue;
       if (current !== undefined) return current;
       if (unset) return null;
-      let currentHex: Dynamic = toHex(colorValue),
-        swatchIndex: Dynamic = swatchHexes.indexOf(currentHex);
+      let currentHex = toHex(colorValue),
+        swatchIndex = swatchHexes.indexOf(currentHex);
       return swatchIndex < 0
         ? null
         : (normalizedSwatches[swatchIndex].picks ?? normalizedSwatches[swatchIndex].name);
@@ -72,16 +72,16 @@ function ColorPickerWithSwatches({
       onSwatch={(swatchName?: Dynamic): Dynamic => {
         if (swatchName === NoneValue) return noneOption?.onPick();
         if (onSwatch !== undefined) return onSwatch(swatchName);
-        let pickedSwatch: Dynamic = normalizedSwatches.find(
+        let pickedSwatch = normalizedSwatches.find(
           (swatch?: Dynamic): Dynamic => swatch.name === swatchName,
         );
         if (pickedSwatch === undefined) return;
-        let pickedHex: Dynamic = toHex(pickedSwatch.color);
+        let pickedHex = toHex(pickedSwatch.color);
         onChange(pickedHex);
         onPickEnd?.(pickedHex);
         contrast !== undefined &&
-          announce((): Dynamic => {
-            let contrastResults: Dynamic = evaluateColorContrast(
+          announce(() => {
+            let contrastResults = evaluateColorContrast(
               pickedHex,
               contrast,
             );

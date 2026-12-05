@@ -108,7 +108,7 @@ function EditorTooltip({
   delay: delay,
   className: className,
   children: children,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
   return (
     <Tooltip

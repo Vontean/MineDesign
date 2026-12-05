@@ -26,7 +26,7 @@ const PropertiesColorSwatchesTest = (swatch?: Dynamic): Dynamic =>
 const PropertiesColorSwatchesLimit = 12;
 const NoneValue = ":none";
 
-function colorWellStyle(paint?: Dynamic): Dynamic {
+function colorWellStyle(paint?: Dynamic) {
   if (paint === undefined) return;
   if (
     /gradient\(/.test(paint) &&
@@ -42,8 +42,8 @@ function colorWellStyle(paint?: Dynamic): Dynamic {
     return {
       backgroundColor: paint,
     };
-  let hsva: Dynamic = parseHsvaColor(paint),
-    rgbaCss: Dynamic = hsvaToRgbaCss(hsva);
+  let hsva = parseHsvaColor(paint),
+    rgbaCss = hsvaToRgbaCss(hsva);
   return hsva.a < 1
     ? {
         background: `linear-gradient(${rgbaCss}, ${rgbaCss}), ${alphaCheckerboardBackground}`,
@@ -52,23 +52,23 @@ function colorWellStyle(paint?: Dynamic): Dynamic {
         backgroundColor: rgbaCss,
       };
 }
-function normalizedPaintKey(paint?: Dynamic): Dynamic {
+function normalizedPaintKey(paint?: Dynamic) {
   return PropertiesGradientEditorColorMixPattern.test(paint)
     ? "sym:" + paint.trim()
     : hsvaToRgbaCss(parseHsvaColor(paint));
 }
-function samePaint(paintA?: Dynamic, paintB?: Dynamic): Dynamic {
+function samePaint(paintA?: Dynamic, paintB?: Dynamic) {
   return normalizedPaintKey(paintA) === normalizedPaintKey(paintB);
 }
 function mergeDesignSystemSwatches(
   designSystemColors?: Dynamic,
   swatches?: Dynamic,
-): Dynamic {
+) {
   if (designSystemColors === undefined || designSystemColors.colors.length === 0) return [...swatches];
-  let firstSwatchIndex: Dynamic = swatches.findIndex(
+  let firstSwatchIndex = swatches.findIndex(
       (swatch?: Dynamic): Dynamic => !PropertiesColorSwatchesEmpty(swatch),
     ),
-    leadingSwatches: Dynamic = (firstSwatchIndex < 0 ? swatches : swatches.slice(0, firstSwatchIndex)).map(
+    leadingSwatches = (firstSwatchIndex < 0 ? swatches : swatches.slice(0, firstSwatchIndex)).map(
       (swatch?: Dynamic): Dynamic =>
         swatch.group === undefined
           ? swatch
@@ -78,9 +78,9 @@ function mergeDesignSystemSwatches(
               subgroup: undefined,
             },
     ),
-    trailingSwatches: Dynamic = firstSwatchIndex < 0 ? [] : swatches.slice(firstSwatchIndex),
-    swatchByPaint: Dynamic = new Map(),
-    swatchesByLabel: Dynamic = new Map();
+    trailingSwatches = firstSwatchIndex < 0 ? [] : swatches.slice(firstSwatchIndex),
+    swatchByPaint = new Map(),
+    swatchesByLabel = new Map();
   for (let swatch of trailingSwatches as Dynamic) {
     if (
       PropertiesColorSwatchesEmpty(swatch) ||
@@ -88,13 +88,13 @@ function mergeDesignSystemSwatches(
       swatch.picks !== undefined
     )
       continue;
-    let paintKey: Dynamic = normalizedPaintKey(swatch.color);
+    let paintKey = normalizedPaintKey(swatch.color);
     swatchByPaint.has(paintKey) || swatchByPaint.set(paintKey, swatch);
-    let labelKey: Dynamic = (swatch.label ?? swatch.name).replace(/^--/, "");
+    let labelKey = (swatch.label ?? swatch.name).replace(/^--/, "");
     swatchesByLabel.set(labelKey, [...(swatchesByLabel.get(labelKey) ?? []), swatch]);
   }
-  let findByLabel: Dynamic = (labelKey?: Dynamic, paint?: Dynamic): Dynamic => {
-      let candidates: Dynamic = swatchesByLabel.get(labelKey) ?? [];
+  let findByLabel = (labelKey?: Dynamic, paint?: Dynamic): Dynamic => {
+      let candidates = swatchesByLabel.get(labelKey) ?? [];
       return candidates.length <= 1 ||
         candidates.every(
           (candidate?: Dynamic): Dynamic =>
@@ -110,14 +110,14 @@ function mergeDesignSystemSwatches(
                 normalizedPaintKey(paint),
             );
     },
-    seenNames: Dynamic = new Set(),
-    items: Dynamic = [];
+    seenNames = new Set(),
+    items = [];
   for (let usedColor of designSystemColors.colors as Dynamic) {
     if (items.length >= PropertiesColorSwatchesLimit) break;
-    let varMatch: Dynamic = /^var\(\s*--([\w-]+)\s*(?:,\s*(.+?)\s*)?\)$/.exec(
+    let varMatch = /^var\(\s*--([\w-]+)\s*(?:,\s*(.+?)\s*)?\)$/.exec(
         usedColor,
       ),
-      matchedSwatch: Dynamic =
+      matchedSwatch =
         varMatch !== null
           ? findByLabel(varMatch[1], varMatch[2])
           : swatchByPaint.get(normalizedPaintKey(usedColor));

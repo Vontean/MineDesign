@@ -16,7 +16,7 @@ import * as jsxPropertiesPickerSearch from "react/jsx-runtime";
 
 const PropertiesSelectOnKeyDownCaptureConfig = {
   onKeyDownCapture: (event?: Dynamic): Dynamic => {
-    let radioElement: Dynamic =
+    let radioElement =
       event.target instanceof HTMLElement
         ? event.target.closest('[role="radio"]')
         : null;
@@ -29,12 +29,12 @@ const PropertiesSelectOnKeyDownCaptureConfig = {
       ) {
         event.preventDefault();
         event.stopPropagation();
-        let items: Dynamic = [
+        let items = [
             ...(radioElement
               .closest('[role="radiogroup"]')
               ?.querySelectorAll('[role="radio"]') ?? []),
           ],
-          stepDirection: Dynamic =
+          stepDirection =
             event.key === "ArrowRight" || event.key === "ArrowDown"
               ? 1
               : -1;
@@ -59,10 +59,10 @@ function PropertyPickerRow({
   hint: hint,
   children: children,
   ...props
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
-  let sizeClassName: Dynamic = PropertiesPickerSearchMdLgConfig[rowSize],
-    rowContent: Dynamic =
+  let sizeClassName = PropertiesPickerSearchMdLgConfig[rowSize],
+    rowContent =
       hint !== undefined && hint !== "" ? (
         <span className={"flex min-w-0 flex-1 items-center gap-1.5"}>
           <span className={"min-w-0 truncate"}>{children}</span>
@@ -71,12 +71,12 @@ function PropertyPickerRow({
       ) : (
         children
       ),
-    itemClassName: Dynamic =
+    itemClassName =
       typeof className == "function"
         ? (state?: Dynamic): Dynamic =>
             joinClassNames(sizeClassName, className(state))
         : joinClassNames(sizeClassName, className),
-    hasDisabledReason: Dynamic = disabledReason !== undefined && disabledReason !== "";
+    hasDisabledReason = disabledReason !== undefined && disabledReason !== "";
   return (
     <MenuMenuAssignValue.Item
       {...props}
@@ -410,10 +410,10 @@ function PropertySelect({
     </MenuMenuAssignValue.Root>
   );
 }
-function groupPickerRows(rows?: Dynamic): Dynamic {
-  let items: Dynamic = [];
+function groupPickerRows(rows?: Dynamic) {
+  let items = [];
   for (let row of rows as Dynamic) {
-    let previousGroup: Dynamic = items[items.length - 1];
+    let previousGroup = items[items.length - 1];
     previousGroup !== undefined &&
     previousGroup[0].group === row.group &&
     previousGroup[0].subgroup === row.subgroup

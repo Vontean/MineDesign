@@ -129,7 +129,7 @@ function inferComponentProps(
   );
   return items;
 }
-function filterEditableInferredProps(props?: Dynamic): Dynamic {
+function filterEditableInferredProps(props?: Dynamic) {
   return props.filter(
     (prop?: Dynamic): Dynamic =>
       prop.name !== "children" &&
@@ -141,10 +141,10 @@ function inferPropsFromDeclarations(
   componentNames?: Dynamic,
   sourceTexts?: Dynamic,
   keptNames?: Dynamic,
-): Dynamic {
+) {
   try {
     for (let componentName of componentNames as Dynamic) {
-      let props: Dynamic = filterEditableInferredProps(
+      let props = filterEditableInferredProps(
         inferComponentProps(componentName, sourceTexts, {
           keep: keptNames,
         }),
@@ -154,16 +154,16 @@ function inferPropsFromDeclarations(
   } catch {}
   return [];
 }
-function componentTypeCandidates(componentName?: Dynamic): Dynamic {
-  let nameParts: Dynamic = componentName.split(".").slice(1);
+function componentTypeCandidates(componentName?: Dynamic) {
+  let nameParts = componentName.split(".").slice(1);
   if (nameParts.length === 0) return [];
-  let lastPart: Dynamic = nameParts[nameParts.length - 1];
+  let lastPart = nameParts[nameParts.length - 1];
   return [...new Set([nameParts.join(""), lastPart, lastPart + "Root"])];
 }
-function typeExpressionTooDeep(items?: Dynamic): Dynamic {
-  let nestingDepth: Dynamic = 0;
-  for (let position: Dynamic = 0; position < items.length; position++) {
-    let charCode: Dynamic = items.charCodeAt(position);
+function typeExpressionTooDeep(items?: Dynamic) {
+  let nestingDepth = 0;
+  for (let position = 0; position < items.length; position++) {
+    let charCode = items.charCodeAt(position);
     if (charCode === 40 || charCode === 91 || charCode === 123) {
       if (++nestingDepth > ComponentsDeclarationResolverLimit) return true;
     } else

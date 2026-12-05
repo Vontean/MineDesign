@@ -35,7 +35,7 @@ function PropertyPanelRoot({
   className: className,
   children: children,
   ...props
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
   return (
     <CdsRoot
@@ -64,7 +64,7 @@ function PropertyTextRow({
   disabled: isDisabled,
   trailing: trailing,
   children: children,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
   return (
     <PropertyRow
@@ -105,30 +105,30 @@ function PropertyNumberRow({
   disabled: isDisabled,
   title: title,
   description: description,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
-  let justScrubbedRef: Dynamic = (0, reactPropertiesSection.useRef)(false),
-    handleScrubEnd: Dynamic = (): Dynamic => {
+  let justScrubbedRef = (0, reactPropertiesSection.useRef)(false),
+    handleScrubEnd = () => {
       justScrubbedRef.current = true;
-      setTimeout((): Dynamic => {
+      setTimeout(() => {
         justScrubbedRef.current = false;
       }, 0);
       onScrubEnd?.();
     },
-    placeholderNumber: Dynamic =
+    placeholderNumber =
       onScrub &&
       emptyStepFrom !== null &&
       placeholder !== undefined &&
       /^-?\d+(\.\d+)?$/.test(placeholder)
         ? Number(placeholder)
         : undefined,
-    scrubBaseValue: Dynamic =
+    scrubBaseValue =
       currentValue ??
       (typeof emptyStepFrom == "number" && Number.isFinite(emptyStepFrom)
         ? emptyStepFrom
         : placeholderNumber),
-    canScrub: Dynamic = !isDisabled && !mixed && scrubBaseValue !== undefined,
-    startScrub: Dynamic = useNumericScrub({
+    canScrub = !isDisabled && !mixed && scrubBaseValue !== undefined,
+    startScrub = useNumericScrub({
       value: scrubBaseValue ?? NaN,
       step: step,
       min: minValue,
@@ -137,7 +137,7 @@ function PropertyNumberRow({
       onScrub: (scrubbedValue?: Dynamic): Dynamic => (onScrub ?? onValue)(scrubbedValue),
       onScrubEnd: handleScrubEnd,
     }),
-    hasUnitSelect: Dynamic = units !== undefined && onUnit !== undefined;
+    hasUnitSelect = units !== undefined && onUnit !== undefined;
   return (
     <PropertyRow
       label={label}
@@ -151,7 +151,7 @@ function PropertyNumberRow({
         onPointerDown: canScrub ? captureNumericPointer : undefined,
         className: canScrub ? "cursor-ew-resize" : undefined,
       }}
-      onPress={(element: Element): Dynamic => {
+      onPress={(element: Element) => {
         justScrubbedRef.current || element.querySelector("input")?.focus();
       }}
     >
@@ -197,7 +197,7 @@ function rangeFraction(
   currentValue?: Dynamic,
   minValue?: Dynamic,
   maxValue?: Dynamic,
-): Dynamic {
+) {
   return maxValue <= minValue
     ? 0
     : Math.max(0, Math.min(1, (currentValue - minValue) / (maxValue - minValue)));
@@ -207,19 +207,19 @@ function rangeValue(
   minValue?: Dynamic,
   maxValue?: Dynamic,
   step?: Dynamic,
-): Dynamic {
-  let rawValue: Dynamic =
+) {
+  let rawValue =
     minValue + Math.max(0, Math.min(1, fraction)) * (maxValue - minValue);
   if (!step || step <= 0) return rawValue;
-  let snapped: Dynamic =
+  let snapped =
       Math.round((rawValue - minValue) / step) * step + minValue,
-    countDecimals: Dynamic = (numericValue?: Dynamic): Dynamic => {
-      let text: Dynamic = String(numericValue),
-        dotIndex: Dynamic = text.indexOf(".");
+    countDecimals = (numericValue?: Dynamic): Dynamic => {
+      let text = String(numericValue),
+        dotIndex = text.indexOf(".");
       return dotIndex === -1 ? 0 : text.length - dotIndex - 1;
     },
-    precision: Dynamic = Math.max(countDecimals(step), countDecimals(minValue)),
-    rounded: Dynamic = precision === 0 ? snapped : Number(snapped.toFixed(precision));
+    precision = Math.max(countDecimals(step), countDecimals(minValue)),
+    rounded = precision === 0 ? snapped : Number(snapped.toFixed(precision));
   return Math.max(minValue, Math.min(maxValue, rounded));
 }
 function PropertyRangeRow({
@@ -238,32 +238,32 @@ function PropertyRangeRow({
   disabled: isDisabled,
   title: title,
   description: description,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
-  let cleanupCallbacksRef: Dynamic = (0, reactPropertiesSection.useRef)(new Set()),
-    latestLiveEndRef: Dynamic = (0, reactPropertiesSection.useRef)(onLiveEnd);
+  let cleanupCallbacksRef = (0, reactPropertiesSection.useRef)(new Set()),
+    latestLiveEndRef = (0, reactPropertiesSection.useRef)(onLiveEnd);
   latestLiveEndRef.current = onLiveEnd;
-  let latestValueRef: Dynamic = (0, reactPropertiesSection.useRef)(currentValue);
+  let latestValueRef = (0, reactPropertiesSection.useRef)(currentValue);
   (0, reactPropertiesSection.useEffect)(
-    (): Dynamic => (): Dynamic => {
+    () => () => {
       for (let cleanup of cleanupCallbacksRef.current as Dynamic) cleanup();
       cleanupCallbacksRef.current.clear();
     },
     [],
   );
-  let handlePointerDown: Dynamic = (event?: Dynamic): Dynamic => {
+  let handlePointerDown = (event?: Dynamic): Dynamic => {
       if (isDisabled || event.button !== 0) return;
-      let currentTarget: Dynamic = event.currentTarget,
-        bounds: Dynamic = currentTarget.getBoundingClientRect(),
-        pointerId: Dynamic = event.pointerId;
+      let currentTarget = event.currentTarget,
+        bounds = currentTarget.getBoundingClientRect(),
+        pointerId = event.pointerId;
       try {
         currentTarget.setPointerCapture(pointerId);
       } catch {}
       currentTarget.focus();
-      let lastValue: Dynamic = currentValue,
-        hasChanged: Dynamic = false,
-        applyPosition: Dynamic = (clientX?: Dynamic): Dynamic => {
-          let newValue: Dynamic = rangeValue(
+      let lastValue = currentValue,
+        hasChanged = false,
+        applyPosition = (clientX?: Dynamic): Dynamic => {
+          let newValue = rangeValue(
             (clientX - bounds.left - 6) / (bounds.width - 12),
             minValue,
             max,
@@ -273,20 +273,20 @@ function PropertyRangeRow({
             ((lastValue = newValue), (hasChanged = true), (onLive ?? onValue)(newValue));
         };
       applyPosition(event.clientX);
-      let handlePointerMove: Dynamic = (moveEvent?: Dynamic): Dynamic => {
+      let handlePointerMove = (moveEvent?: Dynamic): Dynamic => {
           moveEvent.pointerId === pointerId && applyPosition(moveEvent.clientX);
         },
-        removeWindowListeners: Dynamic = (): Dynamic => {
+        removeWindowListeners = () => {
           (window as Dynamic).removeEventListener("pointermove", handlePointerMove);
           (window as Dynamic).removeEventListener("pointerup", handlePointerEnd);
           (window as Dynamic).removeEventListener("pointercancel", handlePointerEnd);
         },
-        finishDrag: Dynamic = (): Dynamic => {
+        finishDrag = () => {
           cleanupCallbacksRef.current.delete(finishDrag);
           removeWindowListeners();
           hasChanged && ((hasChanged = false), latestLiveEndRef.current?.(lastValue));
         },
-        handlePointerEnd: Dynamic = (endEvent?: Dynamic): Dynamic => {
+        handlePointerEnd = (endEvent?: Dynamic): Dynamic => {
           endEvent.pointerId === pointerId && finishDrag();
         };
       (window as Dynamic).addEventListener("pointermove", handlePointerMove);
@@ -294,7 +294,7 @@ function PropertyRangeRow({
       (window as Dynamic).addEventListener("pointercancel", handlePointerEnd);
       cleanupCallbacksRef.current.add(finishDrag);
     },
-    handleKeyDown: Dynamic = (event?: Dynamic): Dynamic => {
+    handleKeyDown = (event?: Dynamic): Dynamic => {
       if (isDisabled) return;
       let nextValue: Dynamic;
       if (event.key === "ArrowRight" || event.key === "ArrowUp")
@@ -318,7 +318,7 @@ function PropertyRangeRow({
       nextValue !== undefined &&
         (event.preventDefault(), nextValue !== currentValue && onValue(nextValue));
     },
-    thumbFraction: Dynamic = rangeFraction(currentValue, minValue, max);
+    thumbFraction = rangeFraction(currentValue, minValue, max);
   return (
     <PropertyRow
       label={label}
@@ -340,7 +340,7 @@ function PropertyRangeRow({
             latestValueRef.current = scrubbedValue;
             (onLive ?? onValue)(scrubbedValue);
           }}
-          onScrubEnd={(): Dynamic => latestLiveEndRef.current?.(latestValueRef.current)}
+          onScrubEnd={() => latestLiveEndRef.current?.(latestValueRef.current)}
           min={minValue}
           max={max}
           step={step}
@@ -396,7 +396,7 @@ function PropertyBooleanRow({
   disabled: isDisabled,
   title: title,
   description: description,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
   return (
     <PropertyRow
@@ -405,11 +405,11 @@ function PropertyBooleanRow({
       description={description}
       disabled={isDisabled}
       onReset={onReset}
-      onPress={(): Dynamic => onChange(!checked)}
+      onPress={() => onChange(!checked)}
     >
       <Switch
         checked={checked}
-        onCheckedChange={(isChecked?: Dynamic): Dynamic => onChange(isChecked)}
+        onCheckedChange={(isChecked?) => onChange(isChecked)}
         aria-label={label}
         disabled={isDisabled}
       />
@@ -426,9 +426,9 @@ function PropertyEnumRow({
   disabled: isDisabled,
   title: title,
   description: description,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
-  let usesDropdown: Dynamic = choices.length > PropertiesRowsLimit;
+  let usesDropdown = choices.length > PropertiesRowsLimit;
   return (
     <PropertyRow
       label={label}
@@ -463,7 +463,7 @@ function PropertyEnumRow({
             )
           }
           segments={choices.map((option?: Dynamic): Dynamic => {
-            let disabledState: Dynamic = {
+            let disabledState = {
               disabled: isDisabled || option.whyDisabled !== undefined,
               disabledReason: option.whyDisabled,
             };
@@ -482,7 +482,7 @@ function PropertyEnumRow({
                 };
           })}
           value={selectedValue}
-          onChange={isDisabled ? (): Dynamic => {} : onChange}
+          onChange={isDisabled ? () => {} : onChange}
         />)}
     </PropertyRow>
   );
@@ -504,7 +504,7 @@ function PropertySelectRow({
   disabled: isDisabled,
   title: title,
   description: description,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
   return (
     <PropertyRow
@@ -539,7 +539,7 @@ function ColorWellFace({
   hex: hex,
   alpha = 100,
   className: className,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
   return (
     <span
@@ -567,11 +567,11 @@ function ColorWellFace({
     </span>
   );
 }
-function useColorContrast(contrast?: Dynamic, colorText?: Dynamic): Dynamic {
-  let contrastKey: Dynamic =
+function useColorContrast(contrast?: Dynamic, colorText?: Dynamic) {
+  let contrastKey =
     contrast === undefined ? undefined : JSON.stringify(contrast);
   return (0, reactPropertiesSection.useMemo)(
-    (): Dynamic =>
+    () =>
       contrast === undefined || colorText === undefined
         ? undefined
         : evaluateColorContrast(colorText, contrast),
@@ -616,46 +616,46 @@ function PropertyColorRow({
   onOpenChange: onOpenChange,
   title: title,
   testid: testid,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
-  let [isOpenInternal, setIsOpenInternal]: Dynamic = (0,
+  let [isOpenInternal, setIsOpenInternal] = (0,
     reactPropertiesSection.useState)(false),
-    isOpen: Dynamic = open ?? isOpenInternal,
-    setOpen: Dynamic = (nextOpen?: Dynamic): Dynamic => {
+    isOpen = open ?? isOpenInternal,
+    setOpen = (nextOpen?: Dynamic): Dynamic => {
       setIsOpenInternal(nextOpen);
       onOpenChange?.(nextOpen);
     },
-    [shouldFocusOnOpen, setShouldFocusOnOpen]: Dynamic = (0, reactPropertiesSection.useState)(
+    [shouldFocusOnOpen, setShouldFocusOnOpen] = (0, reactPropertiesSection.useState)(
       false,
     ),
-    openedByKeyboardRef: Dynamic = (0, reactPropertiesSection.useRef)(false),
-    triggerRef: Dynamic = (0, reactPropertiesSection.useRef)(null),
-    anchorOf: Dynamic = popover?.anchor,
-    getAnchor: Dynamic =
+    openedByKeyboardRef = (0, reactPropertiesSection.useRef)(false),
+    triggerRef = (0, reactPropertiesSection.useRef)(null),
+    anchorOf = popover?.anchor,
+    getAnchor =
       anchorOf === undefined
         ? undefined
-        : (): Dynamic =>
+        : () =>
             triggerRef.current === null ? null : anchorOf(triggerRef.current),
-    parsedColor: Dynamic = (0,
-    reactPropertiesSection.useMemo)((): Dynamic => {
-      let sourceColor: Dynamic = colorValue ?? placeholder;
+    parsedColor = (0,
+    reactPropertiesSection.useMemo)(() => {
+      let sourceColor = colorValue ?? placeholder;
       if (sourceColor === undefined) return;
-      let parsedHsva: Dynamic = parseHsvaColor(sourceColor);
+      let parsedHsva = parseHsvaColor(sourceColor);
       return {
         solid: hsvaToRgbHex(parsedHsva),
         alpha: parsedHsva.a,
       };
     }, [colorValue, placeholder]),
-    isHexColor: Dynamic =
+    isHexColor =
       colorValue !== undefined && PropertiesRowsRgbaPattern.test(colorValue),
-    swatchLabel: Dynamic = (0,
-    reactPropertiesSection.useMemo)((): Dynamic => {
+    swatchLabel = (0,
+    reactPropertiesSection.useMemo)(() => {
       if (!isHexColor || parsedColor === undefined) return;
       if (valueName !== undefined) return valueName ?? undefined;
       if (swatches === undefined) return;
       if (current !== undefined) {
         if (current === null) return;
-        let matchedSwatch: Dynamic = swatches.find(
+        let matchedSwatch = swatches.find(
           (swatch?: Dynamic): Dynamic =>
             typeof swatch != "string" &&
             (swatch.name === current ||
@@ -668,16 +668,16 @@ function PropertyColorRow({
           ? matchedSwatch.label
           : undefined;
       }
-      let solidHex: Dynamic = parsedColor.solid.toLowerCase();
+      let solidHex = parsedColor.solid.toLowerCase();
       for (let swatch of swatches as Dynamic) {
-        let swatchValue: Dynamic =
+        let swatchValue =
           typeof swatch == "string"
             ? swatch
             : "value" in swatch
               ? swatch.value
               : swatch.color;
         if (!PropertiesRowsRgbaPattern.test(swatchValue)) continue;
-        let swatchHsva: Dynamic = parseHsvaColor(swatchValue);
+        let swatchHsva = parseHsvaColor(swatchValue);
         if (
           !(swatchHsva.a < 1) &&
           hsvaToRgbHex(swatchHsva).toLowerCase() === solidHex
@@ -689,7 +689,7 @@ function PropertyColorRow({
             : undefined;
       }
     }, [isHexColor, parsedColor, swatches, current, valueName]),
-    displayText: Dynamic =
+    displayText =
       colorValue !== undefined
         ? typeof valueName == "string"
           ? valueName
@@ -697,34 +697,34 @@ function PropertyColorRow({
             ? (swatchLabel ?? parsedColor.solid.toUpperCase())
             : colorValue
         : (clearLabel ?? placeholder ?? "None"),
-    alphaText: Dynamic =
+    alphaText =
       isHexColor && parsedColor !== undefined && parsedColor.alpha < 1
         ? Math.round(parsedColor.alpha * 100) + "%"
         : undefined,
-    contrastColor: Dynamic =
+    contrastColor =
       mixed || chip !== undefined ? undefined : (colorValue ?? placeholder),
-    contrastResults: Dynamic = useColorContrast(contrast, contrastColor),
-    contrastSentence: Dynamic = (0, reactPropertiesSection.useMemo)(
-      (): Dynamic =>
+    contrastResults = useColorContrast(contrast, contrastColor),
+    contrastSentence = (0, reactPropertiesSection.useMemo)(
+      () =>
         contrastResults === undefined
           ? undefined
           : summarizeContrastResults(contrastResults).sentence,
       [contrastResults],
     ),
-    fullDescription: Dynamic =
+    fullDescription =
       description !== undefined && description !== ""
         ? contrastSentence !== undefined
           ? description.replace(/\.?\s*$/, ". ") + contrastSentence
           : description
         : contrastSentence,
-    descriptionId: Dynamic = (0, reactPropertiesSection.useId)(),
-    hasSwatches: Dynamic = swatches !== undefined && swatches.length > 0,
-    isColorTab: Dynamic =
+    descriptionId = (0, reactPropertiesSection.useId)(),
+    hasSwatches = swatches !== undefined && swatches.length > 0,
+    isColorTab =
       headerTabs === undefined ||
       headerTabs.value === (headerTabs.colorTab ?? "color"),
-    [swatchTab, setSwatchTab]: Dynamic = (0,
+    [swatchTab, setSwatchTab] = (0,
     reactPropertiesSection.useState)("system"),
-    [wasOpen, setWasOpen]: Dynamic = (0,
+    [wasOpen, setWasOpen] = (0,
     reactPropertiesSection.useState)(isOpen);
   isOpen !== wasOpen &&
     (setWasOpen(isOpen),
@@ -732,7 +732,7 @@ function PropertyColorRow({
       (setSwatchTab(hasSwatches && isColorTab ? "system" : "custom"),
       setShouldFocusOnOpen(openedByKeyboardRef.current),
       (openedByKeyboardRef.current = false)));
-  let pickerContent: Dynamic = (
+  let pickerContent = (
     <ColorPickerWithSwatches
       testid={testid !== undefined ? testid + "-menu" : undefined}
       title={popoverTitle ?? (label)}
@@ -756,7 +756,7 @@ function PropertyColorRow({
                   placeholder === undefined &&
                   chip === undefined &&
                   !mixed),
-              onPick: (): Dynamic => {
+              onPick: () => {
                 onNone ? onNone() : onChange(undefined);
                 setOpen(false);
               },
@@ -797,7 +797,7 @@ function PropertyColorRow({
               />
             }
             aria-label={closeLabel}
-            onClick={(): Dynamic => setOpen(false)}
+            onClick={() => setOpen(false)}
             className={"relative shrink-0"}
           />
         ) : undefined
@@ -812,8 +812,8 @@ function PropertyColorRow({
     >
       <EditorPopover
         open={isOpen}
-        onOpen={(): Dynamic => setOpen(true)}
-        onClose={(): Dynamic => setOpen(false)}
+        onOpen={() => setOpen(true)}
+        onClose={() => setOpen(false)}
         trigger={
           <PropertyPickerButton
             data-testid={testid}
@@ -915,9 +915,9 @@ function PropertyHexRow({
   title: title,
   description: description,
   ...props
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
-  let [isOpen, setIsOpen]: Dynamic = (0,
+  let [isOpen, setIsOpen] = (0,
   reactPropertiesSection.useState)(false);
   return (
     <PropertyRow
@@ -927,11 +927,11 @@ function PropertyHexRow({
       onReset={
         onReset ??
         (clearLabel !== undefined && hexValue !== undefined
-          ? (): Dynamic => onChange(undefined)
+          ? () => onChange(undefined)
           : undefined)
       }
       trailing={trailing}
-      onPress={(): Dynamic => {
+      onPress={() => {
         isDisabled || setIsOpen(!isOpen);
       }}
       onPointerDown={(event?: Dynamic): Dynamic => {

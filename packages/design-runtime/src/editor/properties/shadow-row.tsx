@@ -22,27 +22,27 @@ function PropertyShadowRow({
   mixed: mixed,
   inherited: inherited,
   onCommitMany: onCommitMany,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
-  let isTextShadow: Dynamic = prop === "text-shadow",
-    [isOpen, setIsOpen]: Dynamic = (0,
+  let isTextShadow = prop === "text-shadow",
+    [isOpen, setIsOpen] = (0,
     reactForUseBackgroundEditor.useState)(false),
-    { setOverlayHidden: setOverlayHidden }: Dynamic = useInspectorContext();
-  (0, reactForUseBackgroundEditor.useEffect)((): Dynamic => {
+    { setOverlayHidden: setOverlayHidden } = useInspectorContext();
+  (0, reactForUseBackgroundEditor.useEffect)(() => {
     if (isOpen) {
       setOverlayHidden(true);
-      return (): Dynamic => setOverlayHidden(false);
+      return () => setOverlayHidden(false);
     }
   }, [isOpen, setOverlayHidden]);
-  let parsedShadow: Dynamic = parseCssBoxShadow(shadowValue),
-    summaryText: Dynamic = mixed
+  let parsedShadow = parseCssBoxShadow(shadowValue),
+    summaryText = mixed
       ? "Mixed"
       : parsedShadow
         ? `${parsedShadow.x} ${parsedShadow.y} ${parsedShadow.blur}`
         : shadowValue && classifyStyleValue(shadowValue).kind !== "literal"
           ? shadowValue
           : "None",
-    commitShadow: Dynamic = (shadow?: Dynamic): Dynamic =>
+    commitShadow = (shadow?: Dynamic): Dynamic =>
       onCommitMany([
         {
           prop: prop,
@@ -53,7 +53,7 @@ function PropertyShadowRow({
             : null,
         },
       ]),
-    editableShadow: Dynamic = parsedShadow ?? CssGradientsXYBlurConfig;
+    editableShadow = parsedShadow ?? CssGradientsXYBlurConfig;
   return (
     <PropertyAssetPopup
       open={isOpen}
@@ -67,7 +67,7 @@ function PropertyShadowRow({
       title={label}
       removeLabel={"Remove shadow"}
       removeDisabled={isDisabled || (!shadowValue && !mixed) || !!inherited}
-      onRemove={(): Dynamic => commitShadow(null)}
+      onRemove={() => commitShadow(null)}
       data-testid={"dc-shadow-popover"}
       trigger={
         <PropertySelectTrigger
@@ -93,7 +93,7 @@ function PropertyShadowRow({
             variant={"secondary"}
             size={"sm"}
             disabled={isDisabled}
-            onClick={(): Dynamic =>
+            onClick={() =>
               commitShadow(CssGradientsXYBlurConfig)
             }
           >

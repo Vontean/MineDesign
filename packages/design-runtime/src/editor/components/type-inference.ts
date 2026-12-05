@@ -55,28 +55,28 @@ var typeInferenceIncomplete: Dynamic;
 function convertInferredEnumValue(
   inferredType?: Dynamic,
   text?: Dynamic,
-): Dynamic {
+) {
   return inferredType.numeric === true
     ? Number(text)
     : inferredType.withBool === true && (text === "true" || text === "false")
       ? text === "true"
       : text;
 }
-function isValidTypeDeclarationName(name: string): Dynamic {
+function isValidTypeDeclarationName(name: string) {
   return ComponentsTypeInferenceAZaZPattern.test(name) && name.length <= 80;
 }
 function skipBalancedTypeExpression(
   source?: Dynamic,
   start?: Dynamic,
-): Dynamic {
-  let openChar: Dynamic = source[start],
-    closeChar: Dynamic =
+) {
+  let openChar = source[start],
+    closeChar =
       openChar === "{" ? "}" : openChar === "(" ? ")" : openChar === "[" ? "]" : ">",
-    depth: Dynamic = 0;
-  for (let position: Dynamic = start; position < source.length; position++) {
-    let char: Dynamic = source[position];
+    depth = 0;
+  for (let position = start; position < source.length; position++) {
+    let char = source[position];
     if (char === '"' || char === "'" || char === "`") {
-      let quote: Dynamic = char;
+      let quote = char;
       for (position++; position < source.length && source[position] !== quote; ) {
         source[position] === "\\" && position++;
         position++;
@@ -84,13 +84,13 @@ function skipBalancedTypeExpression(
       continue;
     }
     if (char === "/" && source[position + 1] === "*") {
-      let commentEnd: Dynamic = source.indexOf("*/", position + 2);
+      let commentEnd = source.indexOf("*/", position + 2);
       if (commentEnd === -1) return -1;
       position = commentEnd + 1;
       continue;
     }
     if (char === "/" && source[position + 1] === "/") {
-      let lineEnd: Dynamic = source.indexOf(
+      let lineEnd = source.indexOf(
         `
 `,
         position,
@@ -104,19 +104,19 @@ function skipBalancedTypeExpression(
   }
   return -1;
 }
-function typeDeclarationEnd(source?: Dynamic, start?: Dynamic): Dynamic {
-  let position: Dynamic = start;
+function typeDeclarationEnd(source?: Dynamic, start?: Dynamic) {
+  let position = start;
   for (; position < source.length; ) {
-    let char: Dynamic = source[position];
+    let char = source[position];
     if (char === ";") return position;
     if (char === "{" || char === "(" || char === "[") {
-      let balancedEnd: Dynamic = skipBalancedTypeExpression(source, position);
+      let balancedEnd = skipBalancedTypeExpression(source, position);
       if (balancedEnd === -1) return source.length;
       position = balancedEnd;
       continue;
     }
     if (char === '"' || char === "'" || char === "`") {
-      let quote: Dynamic = char;
+      let quote = char;
       for (position++; position < source.length && source[position] !== quote; ) {
         source[position] === "\\" && position++;
         position++;
@@ -125,12 +125,12 @@ function typeDeclarationEnd(source?: Dynamic, start?: Dynamic): Dynamic {
       continue;
     }
     if (char === "/" && source[position + 1] === "*") {
-      let commentEnd: Dynamic = source.indexOf("*/", position + 2);
+      let commentEnd = source.indexOf("*/", position + 2);
       position = commentEnd === -1 ? source.length : commentEnd + 2;
       continue;
     }
     if (char === "/" && source[position + 1] === "/") {
-      let lineEnd: Dynamic = source.indexOf(
+      let lineEnd = source.indexOf(
         `
 `,
         position,
@@ -142,22 +142,22 @@ function typeDeclarationEnd(source?: Dynamic, start?: Dynamic): Dynamic {
   }
   return source.length;
 }
-function findTypeDeclaration(texts?: Dynamic, name?: Dynamic): Dynamic {
+function findTypeDeclaration(texts?: Dynamic, name?: Dynamic) {
   for (let text of texts as Dynamic)
     for (let kind of ["interface", "type", "const", "enum"] as Dynamic) {
-      let searchFrom: Dynamic = 0,
-        keywordPhrase: Dynamic = kind + " " + name;
+      let searchFrom = 0,
+        keywordPhrase = kind + " " + name;
       for (;;) {
-        let matchIndex: Dynamic = text.indexOf(keywordPhrase, searchFrom);
+        let matchIndex = text.indexOf(keywordPhrase, searchFrom);
         if (matchIndex === -1) break;
         searchFrom = matchIndex + keywordPhrase.length;
-        let charBefore: Dynamic = matchIndex === 0 ? " " : (text[matchIndex - 1] ?? " "),
-          charAfter: Dynamic = text[searchFrom] ?? " ";
+        let charBefore = matchIndex === 0 ? " " : (text[matchIndex - 1] ?? " "),
+          charAfter = text[searchFrom] ?? " ";
         if (/[\w$]/.test(charBefore) || /[\w$]/.test(charAfter)) continue;
         if (kind === "interface" || kind === "enum") {
-          let braceIndex: Dynamic = text.indexOf("{", searchFrom);
+          let braceIndex = text.indexOf("{", searchFrom);
           if (braceIndex === -1) break;
-          let bodyEnd: Dynamic = skipBalancedTypeExpression(text, braceIndex);
+          let bodyEnd = skipBalancedTypeExpression(text, braceIndex);
           if (bodyEnd === -1) break;
           return {
             kind: kind,
@@ -165,12 +165,12 @@ function findTypeDeclaration(texts?: Dynamic, name?: Dynamic): Dynamic {
             body: text.slice(braceIndex + 1, bodyEnd - 1),
           };
         }
-        let headSource: Dynamic = text
+        let headSource = text
             .slice(searchFrom)
             .replace(/^\s*(?:<[^=]*>\s*)?[=:]\s*/, ""),
-          strippedLength: Dynamic = text.length - searchFrom - headSource.length,
-          headStart: Dynamic = searchFrom + strippedLength,
-          headEnd: Dynamic = typeDeclarationEnd(text, headStart);
+          strippedLength = text.length - searchFrom - headSource.length,
+          headStart = searchFrom + strippedLength,
+          headEnd = typeDeclarationEnd(text, headStart);
         return {
           kind: kind,
           head: text.slice(headStart, headEnd),
@@ -180,16 +180,16 @@ function findTypeDeclaration(texts?: Dynamic, name?: Dynamic): Dynamic {
     }
   return null;
 }
-function tokenizeTypeExpression(source?: Dynamic): Dynamic {
-  let members: Dynamic = [],
-    position: Dynamic = 0,
-    pendingDoc: Dynamic = "";
+function tokenizeTypeExpression(source?: Dynamic) {
+  let members = [],
+    position = 0,
+    pendingDoc = "";
   for (
     ;
     position < source.length && members.length < maxMembersPerBody;
 
   ) {
-    let char: Dynamic = source[position];
+    let char = source[position];
     if (
       char === " " ||
       char ===
@@ -202,8 +202,8 @@ function tokenizeTypeExpression(source?: Dynamic): Dynamic {
       continue;
     }
     if (char === "/" && source[position + 1] === "*") {
-      let commentEnd: Dynamic = source.indexOf("*/", position + 2),
-        comment: Dynamic = source.slice(
+      let commentEnd = source.indexOf("*/", position + 2),
+        comment = source.slice(
           position,
           commentEnd === -1 ? source.length : commentEnd + 2,
         );
@@ -212,7 +212,7 @@ function tokenizeTypeExpression(source?: Dynamic): Dynamic {
       continue;
     }
     if (char === "/" && source[position + 1] === "/") {
-      let lineEnd: Dynamic = source.indexOf(
+      let lineEnd = source.indexOf(
         `
 `,
         position,
@@ -220,15 +220,15 @@ function tokenizeTypeExpression(source?: Dynamic): Dynamic {
       position = lineEnd === -1 ? source.length : lineEnd + 1;
       continue;
     }
-    let memberEnd: Dynamic = typeDeclarationEnd(source, position),
-      memberText: Dynamic = source.slice(position, memberEnd);
+    let memberEnd = typeDeclarationEnd(source, position),
+      memberText = source.slice(position, memberEnd);
     position = memberEnd + 1;
-    let memberMatch: Dynamic =
+    let memberMatch =
       /^\s*(?:readonly\s+)?(?:"([^"]+)"|'([^']+)'|([A-Za-z_$][\w$]*))(?:\s*(\?))?\s*:\s*([\s\S]+)$/.exec(
         memberText,
       );
     if (memberMatch !== null) {
-      let memberName: Dynamic = memberMatch[1] ?? memberMatch[2] ?? memberMatch[3] ?? "";
+      let memberName = memberMatch[1] ?? memberMatch[2] ?? memberMatch[3] ?? "";
       members.push({
         name: memberName,
         optional: memberMatch[4] !== undefined,
@@ -241,11 +241,11 @@ function tokenizeTypeExpression(source?: Dynamic): Dynamic {
   return members;
 }
 function typeExpressionReferences(source?: Dynamic): Dynamic {
-  let outerText: Dynamic = "",
-    position: Dynamic = 0;
+  let outerText = "",
+    position = 0;
   for (; position < source.length; ) {
     if (source[position] === "{") {
-      let blockEnd: Dynamic = skipBalancedTypeExpression(source, position);
+      let blockEnd = skipBalancedTypeExpression(source, position);
       if (blockEnd === -1) break;
       position = blockEnd;
       continue;
@@ -254,10 +254,10 @@ function typeExpressionReferences(source?: Dynamic): Dynamic {
     position++;
   }
   let references: Dynamic = [],
-    namePattern: Dynamic = /\b([A-Z][\w$]*)\b(\s*\[)?/g,
+    namePattern = /\b([A-Z][\w$]*)\b(\s*\[)?/g,
     match: Dynamic;
   for (; (match = namePattern.exec(outerText)) !== null; ) {
-    let typeName: Dynamic = match[1] ?? "";
+    let typeName = match[1] ?? "";
     if (
       match[2] === undefined &&
       !(
@@ -276,13 +276,13 @@ function typeExpressionReferences(source?: Dynamic): Dynamic {
   }
   return references;
 }
-function typeObjectBodies(source?: Dynamic): Dynamic {
-  let bodies: Dynamic = [],
-    position: Dynamic = 0;
+function typeObjectBodies(source?: Dynamic) {
+  let bodies = [],
+    position = 0;
   for (; position < source.length; ) {
-    let char: Dynamic = source[position];
+    let char = source[position];
     if (char === "{") {
-      let blockEnd: Dynamic = skipBalancedTypeExpression(source, position);
+      let blockEnd = skipBalancedTypeExpression(source, position);
       if (blockEnd === -1) break;
       bodies.push(source.slice(position + 1, blockEnd - 1));
       position = blockEnd;
@@ -293,7 +293,7 @@ function typeObjectBodies(source?: Dynamic): Dynamic {
       continue;
     }
     if (char === "<") {
-      let angleEnd: Dynamic = skipBalancedTypeExpression(source, position);
+      let angleEnd = skipBalancedTypeExpression(source, position);
       position = angleEnd === -1 ? source.length : angleEnd;
       continue;
     }
@@ -301,7 +301,7 @@ function typeObjectBodies(source?: Dynamic): Dynamic {
   }
   return bodies;
 }
-function createTypeInferenceState(): Dynamic {
+function createTypeInferenceState() {
   return {
     literals: [],
     numeric: true,
@@ -316,9 +316,9 @@ function createTypeInferenceState(): Dynamic {
 function addInferredLiteral(
   state?: Dynamic,
   literal?: Dynamic,
-  isQuoted: Dynamic = false,
-): Dynamic {
-  let literalSet: Dynamic = ComponentsTypeInferenceElementCache.get(
+  isQuoted = false,
+) {
+  let literalSet = ComponentsTypeInferenceElementCache.get(
     state.literals,
   );
   literalSet === undefined &&
@@ -331,13 +331,13 @@ function addInferredLiteral(
     (isQuoted || !numberLiteralPattern.test(literal)) &&
       (state.numeric = false));
 }
-function mergeInferredType(state?: Dynamic, source?: Dynamic): Dynamic {
+function mergeInferredType(state?: Dynamic, source?: Dynamic) {
   if (source === null) {
     state.other = true;
     return;
   }
   if (source.kind === "enum") {
-    let enumOptions: Dynamic = source.options ?? [];
+    let enumOptions = source.options ?? [];
     source.withBool === true && (state.bool = true);
     for (let literal of (source.withBool === true
       ? enumOptions.slice(2)
@@ -407,26 +407,26 @@ function inferDeclaredEnum(body?: Dynamic): Dynamic {
   isNumeric && (state.numeric = true);
   return state;
 }
-function normalizeArrayType(typeText?: Dynamic): Dynamic {
-  let unwrapped: Dynamic = unwrapTypeExpression(stripTypeComments(typeText)).replace(
+function normalizeArrayType(typeText?: Dynamic) {
+  let unwrapped = unwrapTypeExpression(stripTypeComments(typeText)).replace(
     /^readonly\s+/,
     "",
   );
   if (unwrapped.startsWith("[") && unwrapped.endsWith("]"))
     return splitTypeExpression(unwrapped.slice(1, -1), ",").join(" | ");
-  let arrayMatch: Dynamic = /^(?:ReadonlyArray|Array)\s*<([\s\S]*)>$/.exec(unwrapped);
+  let arrayMatch = /^(?:ReadonlyArray|Array)\s*<([\s\S]*)>$/.exec(unwrapped);
   return arrayMatch !== null
     ? (arrayMatch[1] ?? "")
     : unwrapped.endsWith("[]")
       ? unwrapped.slice(0, -2)
       : unwrapped;
 }
-function stripTypeComments(source?: Dynamic): Dynamic {
-  let kept: Dynamic = "",
-    segmentStart: Dynamic = 0,
-    position: Dynamic = 0;
+function stripTypeComments(source?: Dynamic) {
+  let kept = "",
+    segmentStart = 0,
+    position = 0;
   for (; position < source.length; ) {
-    let char: Dynamic = source[position];
+    let char = source[position];
     if (char === '"' || char === "'" || char === "`") {
       for (position++; position < source.length && source[position] !== char; )
         position += source[position] === "\\" ? 2 : 1;
@@ -435,7 +435,7 @@ function stripTypeComments(source?: Dynamic): Dynamic {
     }
     if (char === "/" && source[position + 1] === "*") {
       kept += source.slice(segmentStart, position);
-      let commentEnd: Dynamic = source.indexOf("*/", position + 2);
+      let commentEnd = source.indexOf("*/", position + 2);
       if (commentEnd === -1) return kept.trim();
       position = segmentStart = commentEnd + 2;
       continue;
@@ -444,10 +444,10 @@ function stripTypeComments(source?: Dynamic): Dynamic {
   }
   return (kept + source.slice(segmentStart)).trim();
 }
-function unwrapTypeExpression(typeText?: Dynamic): Dynamic {
-  let inner: Dynamic = typeText.trim();
+function unwrapTypeExpression(typeText?: Dynamic) {
+  let inner = typeText.trim();
   for (
-    let index: Dynamic = 0;
+    let index = 0;
     index < 8 &&
     inner.startsWith("(") &&
     skipBalancedTypeExpression(inner, 0) === inner.length;
@@ -456,19 +456,19 @@ function unwrapTypeExpression(typeText?: Dynamic): Dynamic {
     inner = inner.slice(1, -1).trim();
   return inner;
 }
-function conciseTypeDescription(typeText?: Dynamic): Dynamic {
-  let collapsed: Dynamic = stripTypeComments(typeText).replace(/\s+/g, " ");
+function conciseTypeDescription(typeText?: Dynamic) {
+  let collapsed = stripTypeComments(typeText).replace(/\s+/g, " ");
   return collapsed.length > 40 ? collapsed.slice(0, 37) + "\u2026" : collapsed;
 }
-function splitTypeExpression(source?: Dynamic, separator?: Dynamic): Dynamic {
-  let parts: Dynamic = [],
-    depth: Dynamic = 0,
-    partStart: Dynamic = 0,
-    position: Dynamic = 0;
+function splitTypeExpression(source?: Dynamic, separator?: Dynamic) {
+  let parts = [],
+    depth = 0,
+    partStart = 0,
+    position = 0;
   for (; position < source.length; ) {
-    let char: Dynamic = source[position];
+    let char = source[position];
     if (char === '"' || char === "'" || char === "`") {
-      let quote: Dynamic = char;
+      let quote = char;
       for (position++; position < source.length && source[position] !== quote; ) {
         source[position] === "\\" && position++;
         position++;
@@ -487,27 +487,27 @@ function splitTypeExpression(source?: Dynamic, separator?: Dynamic): Dynamic {
     position++;
   }
   parts.push(source.slice(partStart).trim());
-  return parts.filter((part?: Dynamic): Dynamic => part !== "");
+  return parts.filter((part?) => part !== "");
 }
-function inferVariantPropsType(typeText?: Dynamic, resolver?: Dynamic): Dynamic {
-  let variantMatch: Dynamic =
+function inferVariantPropsType(typeText?: Dynamic, resolver?: Dynamic) {
+  let variantMatch =
     /VariantProps<typeof\s+([A-Za-z_$][\w$]*)>\s*\[\s*"([^"]+)"\s*\]/.exec(
       typeText,
     );
   if (variantMatch === null) return null;
-  let declaration: Dynamic = resolver.decl(variantMatch[1] ?? "");
+  let declaration = resolver.decl(variantMatch[1] ?? "");
   if (declaration === null) return null;
-  let variantName: Dynamic = variantMatch[2] ?? "";
+  let variantName = variantMatch[2] ?? "";
   for (let head of resolver.heads(declaration.head) as Dynamic)
     for (let member of resolver.members(head) as Dynamic)
       if (member.name === variantName) return member.type;
   return null;
 }
-function inferJSDocDefault(doc?: Dynamic, source?: Dynamic): Dynamic {
-  let match: Dynamic =
+function inferJSDocDefault(doc?: Dynamic, source?: Dynamic) {
+  let match =
     /@default\s+(?:`([^`]*)`|"([^"]*)"|'([^']*)'|(\S+))/.exec(doc);
   if (match === null) return;
-  let defaultText: Dynamic = (
+  let defaultText = (
     match[1] ??
     match[2] ??
     match[3] ??
@@ -517,7 +517,7 @@ function inferJSDocDefault(doc?: Dynamic, source?: Dynamic): Dynamic {
   if (source.kind === "boolean")
     return defaultText === "true" ? true : defaultText === "false" ? false : undefined;
   if (source.kind === "number") {
-    let numberValue: Dynamic = Number(defaultText);
+    let numberValue = Number(defaultText);
     return Number.isFinite(numberValue) ? numberValue : undefined;
   }
   return source.kind === "enum"

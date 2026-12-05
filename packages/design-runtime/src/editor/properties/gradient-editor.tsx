@@ -44,8 +44,8 @@ const PropertiesGradientEditorLabel = (stopEntry?: Dynamic): Dynamic =>
 
 const WrittenByHandInAFormMessage = (): string => uiMessage("inspector.gradientEditor.writtenByHandInA");
 
-function normalizedGradientStops(stops?: Dynamic): Dynamic {
-  let positions: Dynamic = stops.map(
+function normalizedGradientStops(stops?: Dynamic) {
+  let positions = stops.map(
     (stop?: Dynamic): Dynamic =>
       stop.pos === undefined
         ? undefined
@@ -54,18 +54,18 @@ function normalizedGradientStops(stops?: Dynamic): Dynamic {
   if (positions.length === 0) return [];
   positions[0] === undefined && (positions[0] = 0);
   positions[positions.length - 1] === undefined && (positions[positions.length - 1] = 100);
-  let previousPosition: Dynamic = -1 / 0;
-  for (let index: Dynamic = 0; index < positions.length; index++)
+  let previousPosition = -1 / 0;
+  for (let index = 0; index < positions.length; index++)
     positions[index] !== undefined &&
       (positions[index] < previousPosition && (positions[index] = previousPosition),
       (previousPosition = positions[index]));
-  for (let count: Dynamic = 1; count < positions.length - 1; count++) {
+  for (let count = 1; count < positions.length - 1; count++) {
     if (positions[count] !== undefined) continue;
-    let nextDefinedIndex: Dynamic = count;
+    let nextDefinedIndex = count;
     for (; positions[nextDefinedIndex] === undefined; ) nextDefinedIndex++;
-    let startPosition: Dynamic = positions[count - 1],
-      endPosition: Dynamic = positions[nextDefinedIndex];
-    for (let fillIndex: Dynamic = count; fillIndex < nextDefinedIndex; fillIndex++)
+    let startPosition = positions[count - 1],
+      endPosition = positions[nextDefinedIndex];
+    for (let fillIndex = count; fillIndex < nextDefinedIndex; fillIndex++)
       positions[fillIndex] =
         startPosition +
         ((endPosition - startPosition) * (fillIndex - count + 1)) / (nextDefinedIndex - count + 1);
@@ -740,7 +740,7 @@ function GradientEditor({
                     disabledReason={
                       (("A gradient needs ") + (String(minStops))) + (" color stops.")
                     }
-                    onClick={(): Dynamic => removeStop(index)}
+                    onClick={() => removeStop(index)}
                   />
                 ) : null,
               ],

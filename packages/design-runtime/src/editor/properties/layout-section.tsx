@@ -401,10 +401,10 @@ function LayoutSection({
 function PropertyFlexWrap({
   wrap: wrap,
   onCommitMany: onCommitMany,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
-  let wrapField: Dynamic = inheritedFieldForEdit(wrap),
-    isWrapping: Dynamic = (
+  let wrapField = inheritedFieldForEdit(wrap),
+    isWrapping = (
       (wrapField.mixed ? "" : (wrapField.value ?? "")) ||
       wrapField.fallback ||
       "nowrap"
@@ -412,7 +412,7 @@ function PropertyFlexWrap({
       .trim()
       .toLowerCase()
       .startsWith("wrap"),
-    hasOwnWrapValue: Dynamic = PropertiesInheritedFieldValueAlias(wrapField);
+    hasOwnWrapValue = PropertiesInheritedFieldValueAlias(wrapField);
   return (
     <Button_r
       variant={"ghost"}
@@ -427,7 +427,7 @@ function PropertyFlexWrap({
       className={"shrink-0"}
       disabled={wrapField.disabled}
       data-testid={"dc-wrap-toggle"}
-      onClick={(): Dynamic =>
+      onClick={() =>
         onCommitMany([
           {
             prop: "flex-wrap",
@@ -443,9 +443,9 @@ function PropertyGridTracks({
   rows: rows,
   renderRows: renderRows,
   onCommitMany: onCommitMany,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
-  let isEqualGridField: Dynamic = (field?: Dynamic): Dynamic =>
+  let isEqualGridField = (field?: Dynamic): Dynamic =>
     !field.mixed &&
     (!(field.value ?? "").trim() ||
       parseEqualGridColumns(field.value) != null);
@@ -455,11 +455,11 @@ function PropertyGridTracks({
         {renderRows([cols, rows])}
       </jsxMediaPlaybackControls.Fragment>
     );
-  let disabledReason: Dynamic = inheritedFieldsDisabledReason(cols, rows),
-    description: Dynamic = inheritedFieldsDescription(cols, rows);
+  let disabledReason = inheritedFieldsDisabledReason(cols, rows),
+    description = inheritedFieldsDescription(cols, rows);
   cols = inheritedFieldForEdit(cols);
   rows = inheritedFieldForEdit(rows);
-  let renderCountInput: Dynamic = (
+  let renderCountInput = (
       trackField?: Dynamic,
       icon?: Dynamic,
       ariaLabel?: Dynamic,
@@ -482,7 +482,7 @@ function PropertyGridTracks({
         clearable={true}
         steppers={false}
         disabled={trackField.disabled}
-        onValue={(count: number): Dynamic =>
+        onValue={(count: number) =>
           onCommitMany([
             {
               prop: trackField.prop,
@@ -497,7 +497,7 @@ function PropertyGridTracks({
         }
       />
     ),
-    hasMixedTrack: Dynamic =
+    hasMixedTrack =
       PropertiesInheritedFieldMixedAlias(cols) ||
       PropertiesInheritedFieldMixedAlias(rows);
   return (
@@ -510,7 +510,7 @@ function PropertyGridTracks({
       description={description}
       onReset={
         hasMixedTrack
-          ? (): Dynamic =>
+          ? () =>
               onCommitMany([
                 {
                   prop: cols.prop,
@@ -523,7 +523,7 @@ function PropertyGridTracks({
               ])
           : undefined
       }
-      onPress={(element: Element): Dynamic =>
+      onPress={(element: Element) =>
         element.querySelector("input")?.focus()
       }
     >

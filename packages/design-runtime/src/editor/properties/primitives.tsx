@@ -24,7 +24,7 @@ function EditorIcon({
   size = 14,
   className: className,
   style: style,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
   return (
     <Icon
@@ -38,7 +38,7 @@ function EditorIcon({
     />
   );
 }
-function ZoomToolIcon(): Dynamic {
+function ZoomToolIcon() {
   useUiLocale();
   return (
     <Icon name={"ZoomIn"} size={"auto"} className={"shrink-0"} />
@@ -47,14 +47,14 @@ function ZoomToolIcon(): Dynamic {
 function isNestedPropertyControl(
   rowElement?: Dynamic,
   targetElement?: Dynamic,
-): Dynamic {
+) {
   if (
     targetElement.closest(PropertiesPrimitivesLabel) ||
     targetElement.closest('[data-kit="row-trailing"]') ||
     targetElement.closest("[data-mc-scrim], [data-base-ui-inert]")
   )
     return true;
-  let blockingOverlay: Dynamic = targetElement.closest(blockingOverlaySelector);
+  let blockingOverlay = targetElement.closest(blockingOverlaySelector);
   return blockingOverlay !== null && !blockingOverlay.contains(rowElement);
 }
 function PropertyActions({
@@ -67,22 +67,22 @@ function PropertyActions({
   onOpenChange: onOpenChange,
   defaultOpen = false,
   "data-testid": dataTestid,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
-  let [isOpenInternal, setIsOpenInternal]: Dynamic = (0, reactPropertiesPrimitives.useState)(
+  let [isOpenInternal, setIsOpenInternal] = (0, reactPropertiesPrimitives.useState)(
       defaultOpen,
     ),
-    isControlled: Dynamic = open !== undefined;
+    isControlled = open !== undefined;
   if (items.length === 0) {
     !isControlled && isOpenInternal && setIsOpenInternal(false);
     return null;
   }
-  let menuLabel: Dynamic =
+  let menuLabel =
       ariaLabel ??
       (section !== undefined && section !== ""
         ? ColorContrastCopyHandler(section)
         : "Add"),
-    menuElement: Dynamic = (
+    menuElement = (
       <MenuMenuAssignValue
         iconOnly={true}
         icon={"Add"}
@@ -92,12 +92,12 @@ function PropertyActions({
         disabled={isDisabled}
         align={align}
         open={isControlled ? open : isOpenInternal}
-        onOpenChange={(nextOpen?: Dynamic): Dynamic => {
+        onOpenChange={(nextOpen?) => {
           isControlled || setIsOpenInternal(nextOpen);
           onOpenChange?.(nextOpen);
         }}
         items={items.map((action?: Dynamic): Dynamic => {
-          let hasDisabledReason: Dynamic =
+          let hasDisabledReason =
             action.disabledReason !== undefined && action.disabledReason !== "";
           return {
             label: action.label,
@@ -122,7 +122,7 @@ function PropertyColorWell({
   className: className,
   children: children,
   ...props
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
   return (
     <span

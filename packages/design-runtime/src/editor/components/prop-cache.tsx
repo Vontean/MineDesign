@@ -5,10 +5,10 @@ import {
 
 const ComponentsPropCacheCache = new Map();
 
-function getComponentPropsCache(projectPath?: Dynamic, filePath?: Dynamic): Dynamic {
-  let fileCaches: Dynamic = ComponentsPropCacheCache.get(projectPath);
+function getComponentPropsCache(projectPath?: Dynamic, filePath?: Dynamic) {
+  let fileCaches = ComponentsPropCacheCache.get(projectPath);
   fileCaches || ((fileCaches = new Map()), ComponentsPropCacheCache.set(projectPath, fileCaches));
-  let cache: Dynamic = fileCaches.get(filePath);
+  let cache = fileCaches.get(filePath);
   cache ||
     ((cache = {
       unsaved: new Map(),
@@ -22,7 +22,7 @@ function cacheUnsavedComponentProp(
   filePath?: string,
   propName?: Dynamic,
   value?: Dynamic,
-): Dynamic {
+) {
   if (!(!projectPath || !filePath || !propName)) {
     if (value === undefined) {
       ComponentsPropCacheCache.get(projectPath)
@@ -36,18 +36,18 @@ function cacheUnsavedComponentProp(
 function clearUnsavedComponentProps(
   projectPath?: Dynamic,
   filePath?: Dynamic,
-): Dynamic {
+) {
   ComponentsPropCacheCache.get(projectPath)?.get(filePath)?.unsaved.clear();
 }
 function adoptComponentPropDefaults(
   projectPath?: Dynamic,
   filePath?: string,
   defaults?: Dynamic,
-): Dynamic {
+) {
   if (!projectPath || !filePath) return;
-  let propNames: Dynamic = Object.keys(defaults);
+  let propNames = Object.keys(defaults);
   if (propNames.length === 0) return;
-  let cache: Dynamic = getComponentPropsCache(projectPath, filePath);
+  let cache = getComponentPropsCache(projectPath, filePath);
   for (let propName of propNames as Dynamic) {
     cache.defaults.set(propName, defaults[propName]);
     cache.unsaved.delete(propName);

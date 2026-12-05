@@ -109,7 +109,7 @@ function PropertySegments({
     </span>
   );
 }
-function PropertySegmentsRow(rowProps?: Dynamic): Dynamic {
+function PropertySegmentsRow(rowProps?: Dynamic) {
   useUiLocale();
   let {
       label: label,
@@ -121,8 +121,8 @@ function PropertySegmentsRow(rowProps?: Dynamic): Dynamic {
       disabled: isDisabled,
       "data-testid": testId,
       ...segmentProps
-    }: Dynamic = rowProps,
-    segmentsControl: Dynamic = (
+    } = rowProps,
+    segmentsControl = (
       <PropertySegments
         {...segmentProps}
         label={label}

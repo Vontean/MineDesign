@@ -124,16 +124,16 @@ function useLiveStyleScrub(latestOptions?: Dynamic): Dynamic {
     live: liveValue,
   };
 }
-function useStyleCommitScrub(latestCommit?: Dynamic): Dynamic {
-  let { setOverlayHidden: setOverlayHidden, setScrubbing: setScrubbing }: Dynamic = useInspectorContext(),
-    isScrubbingRef: Dynamic = (0, reactPropertiesShadowEffects.useRef)(false),
-    isMountedRef: Dynamic = (0, reactPropertiesShadowEffects.useRef)(true),
-    commitRef: Dynamic = (0, reactPropertiesShadowEffects.useRef)(latestCommit);
+function useStyleCommitScrub(latestCommit?: Dynamic) {
+  let { setOverlayHidden: setOverlayHidden, setScrubbing: setScrubbing } = useInspectorContext(),
+    isScrubbingRef = (0, reactPropertiesShadowEffects.useRef)(false),
+    isMountedRef = (0, reactPropertiesShadowEffects.useRef)(true),
+    commitRef = (0, reactPropertiesShadowEffects.useRef)(latestCommit);
   commitRef.current = latestCommit;
   (0, reactPropertiesShadowEffects.useEffect)(
-    (): Dynamic => (
+    () => (
       (isMountedRef.current = true),
-      (): Dynamic => {
+      () => {
         isMountedRef.current = false;
         isScrubbingRef.current &&
           ((isScrubbingRef.current = false), setScrubbing(false), setOverlayHidden(false));

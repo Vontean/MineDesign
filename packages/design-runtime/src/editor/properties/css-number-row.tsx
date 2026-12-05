@@ -14,8 +14,8 @@ import { NumericInput } from "./numeric-input";
 import { PropertyRow } from "./row";
 import * as reactForPropertyInspectorField from "react";
 
-function fieldUnitBounds(currentUnit?: Dynamic, spec?: Dynamic): Dynamic {
-  let isDefaultUnit: Dynamic = currentUnit === (spec?.unit ?? "");
+function fieldUnitBounds(currentUnit?: Dynamic, spec?: Dynamic) {
+  let isDefaultUnit = currentUnit === (spec?.unit ?? "");
   return {
     min: isDefaultUnit
       ? spec?.min
@@ -174,19 +174,19 @@ function PropertyCssNumberRow({
   state: state,
   onCommit: onCommit,
   shell: shell,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
-  let { text: text, placeholder: placeholderText }: Dynamic = inspectorFieldDisplay(state),
-    spec: Dynamic = state.spec,
-    isVar: Dynamic =
+  let { text: text, placeholder: placeholderText } = inspectorFieldDisplay(state),
+    spec = state.spec,
+    isVar =
       !!text && classifyStyleValue(text).kind === "var",
-    parsedValue: Dynamic =
+    parsedValue =
       text && !isVar ? parseCssNumber(text) : null,
-    displayNumber: Dynamic = parseCssNumber(
+    displayNumber = parseCssNumber(
       isVar ? (state.fallback ?? "") : placeholderText,
     );
   if (!displayNumber && placeholderText && !state.mixed) {
-    let scrubStart: Dynamic =
+    let scrubStart =
       spec?.scrubFrom ??
       parseCssNumber(spec?.defaultValue)?.value;
     scrubStart != null &&
@@ -195,44 +195,44 @@ function PropertyCssNumberRow({
         unit: spec?.unit ?? "",
       });
   }
-  let isPointerDownRef: Dynamic = (0, reactForPropertyInspectorField.useRef)(
+  let isPointerDownRef = (0, reactForPropertyInspectorField.useRef)(
       false,
     ),
-    unit: Dynamic =
+    unit =
       parsedValue != null
         ? parsedValue.unit || spec?.unit || ""
         : spec?.unit === ""
           ? ""
           : displayNumber?.unit || spec?.unit || "",
-    isFallbackUnit: Dynamic = displayNumber != null && displayNumber.unit === unit,
-    isDefaultUnit: Dynamic = unit === (spec?.unit ?? ""),
-    hasFineUnitStep: Dynamic =
+    isFallbackUnit = displayNumber != null && displayNumber.unit === unit,
+    isDefaultUnit = unit === (spec?.unit ?? ""),
+    hasFineUnitStep =
       getFineUnitStep(unit, undefined) != null,
-    step: Dynamic = isDefaultUnit ? (spec?.step ?? 1) : hasFineUnitStep ? 0.1 : 1,
-    smallStep: Dynamic =
+    step = isDefaultUnit ? (spec?.step ?? 1) : hasFineUnitStep ? 0.1 : 1,
+    smallStep =
       unit === "" && Number.isInteger(step) && step >= 1
         ? step
         : hasFineUnitStep
           ? 0.01
           : undefined,
-    bounds: Dynamic = fieldUnitBounds(unit, spec),
-    currentNumber: Dynamic =
+    bounds = fieldUnitBounds(unit, spec),
+    currentNumber =
       state.mixed || parsedValue == null
         ? undefined
         : state.varSource
           ? roundCssNumber(parsedValue.value, unit)
           : parsedValue.value,
-    commitScrubbed: Dynamic = (scrubbedNumber?: Dynamic): Dynamic =>
+    commitScrubbed = (scrubbedNumber?: Dynamic): Dynamic =>
       onCommit(state.prop, formatCssNumber(scrubbedNumber, unit)),
-    commitNumber: Dynamic = (nextNumber?: Dynamic): Dynamic => {
-      let formattedValue: Dynamic = formatCssNumber(nextNumber, unit);
+    commitNumber = (nextNumber?: Dynamic): Dynamic => {
+      let formattedValue = formatCssNumber(nextNumber, unit);
       formattedValue !== (state.varSource ?? state.value ?? "") &&
         onCommit(state.prop, formattedValue);
     },
-    fallbackNumber: Dynamic = isFallbackUnit
+    fallbackNumber = isFallbackUnit
       ? roundCssNumber(displayNumber.value, displayNumber.unit)
       : (spec?.scrubFrom ?? 0),
-    { start: startScrub, live: liveValue }: Dynamic = useLiveStyleScrub({
+    { start: startScrub, live: liveValue } = useLiveStyleScrub({
       value: currentNumber ?? fallbackNumber ?? 0,
       step: isDefaultUnit
         ? getFineUnitStep(unit, spec?.scrub)
@@ -244,7 +244,7 @@ function PropertyCssNumberRow({
       disabled: state.disabled || state.mixed,
       onScrub: commitScrubbed,
     }),
-    scrubLabelProps: Dynamic =
+    scrubLabelProps =
       state.disabled || state.mixed
         ? undefined
         : {

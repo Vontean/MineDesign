@@ -21,13 +21,13 @@ function PropertyToggleRow({
   on: on,
   disabled: isDisabled,
   onToggle: onToggle,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
   return (
     <PropertyRow
       label={label}
       {...shell}
-      onPress={isDisabled ? undefined : (): Dynamic => onToggle(!on)}
+      onPress={isDisabled ? undefined : () => onToggle(!on)}
     >
       <span
         data-testid={`dc-bool-${label.toLowerCase()}`}
@@ -43,15 +43,15 @@ function PropertyToggleRow({
     </PropertyRow>
   );
 }
-function inspectorFieldDisplay(field?: Dynamic): Dynamic {
+function inspectorFieldDisplay(field?: Dynamic) {
   if (field.mixed)
     return {
       text: "",
       get placeholder() { return uiMessage("inspector.inheritedField.mixed"); },
       isLiteral: false,
     };
-  let fieldValue: Dynamic = field.value ?? "",
-    valueKind: Dynamic = classifyStyleValue(fieldValue);
+  let fieldValue = field.value ?? "",
+    valueKind = classifyStyleValue(fieldValue);
   return valueKind.kind === "unset"
     ? {
         text: "",
@@ -64,12 +64,12 @@ function inspectorFieldDisplay(field?: Dynamic): Dynamic {
         isLiteral: valueKind.kind === "literal",
       };
 }
-function isInheritedInspectorField(field?: Dynamic): Dynamic {
+function isInheritedInspectorField(field?: Dynamic) {
   return !!field.inheritedFrom && !field.mixed;
 }
-function inheritedFieldForEdit(field?: Dynamic): Dynamic {
+function inheritedFieldForEdit(field?: Dynamic) {
   if (!field || !isInheritedInspectorField(field)) return field;
-  let literalOrUndefined: Dynamic = (candidate?: Dynamic): Dynamic =>
+  let literalOrUndefined = (candidate?: Dynamic): Dynamic =>
     candidate != null &&
     candidate !== "" &&
     classifyStyleValue(candidate).kind === "literal"
@@ -84,35 +84,35 @@ function inheritedFieldForEdit(field?: Dynamic): Dynamic {
       literalOrUndefined(field.companionValue) ?? field.companionFallback,
   };
 }
-function inheritedFieldTooltip(field?: Dynamic): Dynamic {
+function inheritedFieldTooltip(field?: Dynamic) {
   if (!isInheritedInspectorField(field)) return;
-  let varSuffix: Dynamic = field.varSource ? ` (${field.varSource})` : "";
+  let varSuffix = field.varSource ? ` (${field.varSource})` : "";
   return uiMessage("inspector.inheritedField.sourceEditToOverride", { source: String(field.inheritedFrom), variableSuffix: String(varSuffix) });
 }
-function inheritedFieldDescription(field?: Dynamic): Dynamic {
+function inheritedFieldDescription(field?: Dynamic) {
   if (isInheritedInspectorField(field))
     return uiMessage("inspector.inheritedField.inheritedFromEditToOverride", { source: String(field.inheritedFrom) });
 }
-function inheritedFieldsDisabledReason(...fields: Dynamic[]): Dynamic {
-  let explicitReason: Dynamic = fields.find(
-    (field?: Dynamic): Dynamic => field?.disabled && field.whyDisabled,
+function inheritedFieldsDisabledReason(...fields: Dynamic[]) {
+  let explicitReason = fields.find(
+    (field?) => field?.disabled && field.whyDisabled,
   )?.whyDisabled;
   if (explicitReason !== undefined) return explicitReason;
-  let { names: inheritedNames, partly: isPartly }: Dynamic =
+  let { names: inheritedNames, partly: isPartly } =
     summarizeInheritedFields(fields);
   return inheritedNames.length > 0
     ? `${isPartly ? uiMessage("inspector.inheritedField.partlyFrom") : "From"} ${inheritedNames.join(", ")} \u2014 edit to override it here`
     : undefined;
 }
-function inheritedFieldsDescription(...fields: Dynamic[]): Dynamic {
-  let { names: inheritedNames, partly: isPartly }: Dynamic =
+function inheritedFieldsDescription(...fields: Dynamic[]) {
+  let { names: inheritedNames, partly: isPartly } =
     summarizeInheritedFields(fields);
   return inheritedNames.length > 0
     ? `${isPartly ? uiMessage("inspector.inheritedField.partlyInherited") : "Inherited"} from ${inheritedNames.join(", ")} \u2014 edit to override`
     : undefined;
 }
-function summarizeInheritedFields(fields?: Dynamic): Dynamic {
-  let items: Dynamic = [
+function summarizeInheritedFields(fields?: Dynamic) {
+  let items = [
       ...new Set(
         fields
           .map(
@@ -123,7 +123,7 @@ function summarizeInheritedFields(fields?: Dynamic): Dynamic {
           .flatMap((sources?: Dynamic): Dynamic => sources.split(", ")),
       ),
     ],
-    hasOwnValue: Dynamic = fields.some(
+    hasOwnValue = fields.some(
       (field?: Dynamic): Dynamic =>
         field &&
         !field.mixed &&

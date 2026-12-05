@@ -13,16 +13,16 @@ const scrubberStepButtonClassName = "flex h-2.5 w-3 items-center justify-center 
 
 let PropertiesNumericScrubberAlias: (() => void) | null = null;
 
-function decimalPlaces(numericValue?: Dynamic): Dynamic {
-  let text: Dynamic = String(numericValue),
-    dotIndex: Dynamic = text.indexOf(".");
+function decimalPlaces(numericValue?: Dynamic) {
+  let text = String(numericValue),
+    dotIndex = text.indexOf(".");
   return dotIndex === -1 || text.includes("e") ? 0 : text.length - dotIndex - 1;
 }
-function roundNumericStep(num?: Dynamic, step?: Dynamic): Dynamic {
-  let factor: Dynamic = 10 ** numericStepPrecision(step);
+function roundNumericStep(num?: Dynamic, step?: Dynamic) {
+  let factor = 10 ** numericStepPrecision(step);
   return Math.round(num * factor) / factor;
 }
-function numericStepPrecision(step?: Dynamic): Dynamic {
+function numericStepPrecision(step?: Dynamic) {
   return Math.max(
     2,
     decimalPlaces(step),
@@ -33,20 +33,20 @@ function snapNumericStep(
   rawValue?: Dynamic,
   step?: Dynamic,
   origin?: Dynamic,
-): Dynamic {
+) {
   if (!(step > 0) || !Number.isFinite(step) || !Number.isFinite(rawValue))
     return rawValue + 0;
-  let effectiveStep: Dynamic =
+  let effectiveStep =
       origin == null && Number.isInteger(step) ? 1 : step,
-    effectiveOrigin: Dynamic = origin ?? 0,
-    stepsFloat: Dynamic = (rawValue - effectiveOrigin) / effectiveStep,
-    stepCount: Dynamic = Math.round(Number(stepsFloat.toPrecision(12))),
-    scale: Dynamic =
+    effectiveOrigin = origin ?? 0,
+    stepsFloat = (rawValue - effectiveOrigin) / effectiveStep,
+    stepCount = Math.round(Number(stepsFloat.toPrecision(12))),
+    scale =
       10 ** Math.max(numericStepPrecision(effectiveStep), decimalPlaces(effectiveOrigin)),
-    snapped: Dynamic =
+    snapped =
       Math.round((stepCount * effectiveStep + effectiveOrigin) * scale) / scale + 0;
   if (Math.abs(stepsFloat) < 1e12 && Number.isFinite(snapped)) return snapped;
-  let fallback: Dynamic = roundNumericStep(rawValue, step) + 0;
+  let fallback = roundNumericStep(rawValue, step) + 0;
   return Number.isFinite(fallback) ? fallback : rawValue + 0;
 }
 function stepNumericValue(
@@ -65,14 +65,14 @@ function stepNumericValue(
   limits.max != null && (steppedValue = Math.min(limits.max, steppedValue));
   return steppedValue;
 }
-function createNumericScrubber(getOptions?: Dynamic, startX?: Dynamic): Dynamic {
-  let lastX: Dynamic = startX,
+function createNumericScrubber(getOptions?: Dynamic, startX?: Dynamic) {
+  let lastX = startX,
     scrubValue: Dynamic = null,
-    flag: Dynamic = false;
+    flag = false;
   return {
     move(clientX: Dynamic, isFast: Dynamic): Dynamic {
-      let scrubOptions: Dynamic = getOptions(),
-        deltaX: Dynamic = clientX - lastX;
+      let scrubOptions = getOptions(),
+        deltaX = clientX - lastX;
       lastX = clientX;
       if (!flag) {
         if (deltaX === 0) return;
@@ -81,26 +81,26 @@ function createNumericScrubber(getOptions?: Dynamic, startX?: Dynamic): Dynamic 
       }
       scrubValue == null &&
         (scrubValue = Number.isFinite(scrubOptions.value) ? scrubOptions.value : 0);
-      let stepSize: Dynamic = scrubOptions.step ?? 1,
-        clampValue: Dynamic = (candidate?: Dynamic): Dynamic =>
+      let stepSize = scrubOptions.step ?? 1,
+        clampValue = (candidate?: Dynamic): Dynamic =>
           Math.min(
             scrubOptions.max ?? 1 / 0,
             Math.max(scrubOptions.min ?? -1 / 0, candidate),
           );
       scrubValue = clampValue(scrubValue + deltaX * stepSize * (isFast ? 10 : 1));
-      let snappedValue: Dynamic =
+      let snappedValue =
         scrubValue === scrubOptions.min || scrubValue === scrubOptions.max
           ? scrubValue
           : clampValue(snapNumericStep(scrubValue, stepSize, scrubOptions.origin));
       scrubOptions.onScrub(snappedValue + 0);
     },
-    up(): Dynamic {
+    up() {
       if (!flag) return;
-      let scrubOptions: Dynamic = getOptions();
+      let scrubOptions = getOptions();
       scrubOptions.onScrubbing?.(false);
       scrubOptions.onScrubEnd?.();
     },
-    get live(): Dynamic {
+    get live() {
       return flag;
     },
   };
@@ -135,7 +135,7 @@ function useNumericScrub(latestOptions?: Dynamic): Dynamic {
     );
   };
 }
-function captureNumericPointer(event?: Dynamic): Dynamic {
+function captureNumericPointer(event?: Dynamic) {
   if (!(event.button !== 0 || event.pointerType === "touch"))
     try {
       event.currentTarget.setPointerCapture(event.pointerId);
@@ -143,22 +143,22 @@ function captureNumericPointer(event?: Dynamic): Dynamic {
 }
 function installNumericScrubGesture(
   scrubber?: Dynamic,
-  eventTarget: Dynamic = window,
-): Dynamic {
+  eventTarget = window,
+) {
   PropertiesNumericScrubberAlias?.();
-  let handleMouseMove: Dynamic = (rawEvent?: Dynamic): Dynamic => {
-      let mouseEvent: Dynamic = rawEvent;
+  let handleMouseMove = (rawEvent?: Dynamic): Dynamic => {
+      let mouseEvent = rawEvent;
       if (mouseEvent.buttons === 0) {
         endGesture();
         return;
       }
       scrubber.move(mouseEvent.clientX, mouseEvent.shiftKey);
     },
-    handleKeyDown: Dynamic = (event?: Dynamic): Dynamic => {
+    handleKeyDown = (event?: Dynamic): Dynamic => {
       event.key === "Escape" &&
         (scrubber.live && event.preventDefault(), endGesture());
     },
-    endGesture: Dynamic = (): Dynamic => {
+    endGesture = () => {
       PropertiesNumericScrubberAlias === endGesture &&
         (PropertiesNumericScrubberAlias = null);
       eventTarget.removeEventListener("mousemove", handleMouseMove);
@@ -174,9 +174,9 @@ function installNumericScrubGesture(
   eventTarget.addEventListener("keydown", handleKeyDown, true);
   return endGesture;
 }
-function numericInputDecimalPlaces(numericValue?: Dynamic): Dynamic {
-  let text: Dynamic = String(numericValue),
-    dotIndex: Dynamic = text.indexOf(".");
+function numericInputDecimalPlaces(numericValue?: Dynamic) {
+  let text = String(numericValue),
+    dotIndex = text.indexOf(".");
   return dotIndex === -1 || text.includes("e") ? 0 : text.length - dotIndex - 1;
 }
 const numericInputFormatter = new Intl.NumberFormat(

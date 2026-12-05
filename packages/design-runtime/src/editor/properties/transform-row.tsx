@@ -26,11 +26,11 @@ function TransformAxisRow({
   mixed: mixed,
   disabled: isDisabled,
   onChange: onChange,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
-  let displayStep: Dynamic =
+  let displayStep =
       getFineUnitStep(unit, undefined) != null ? 0.1 : step,
-    commitScrub: Dynamic = useStyleCommitScrub(
+    commitScrub = useStyleCommitScrub(
       (newValue?: Dynamic): Dynamic =>
         onChange({
           value: newValue,
@@ -70,10 +70,10 @@ function PropertyTransformRow({
   state: propertyState,
   onCommit: onCommit,
   shell: shell,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
-  let transformText: Dynamic = propertyState.mixed ? "" : (propertyState.value ?? ""),
-    parsedTransform: Dynamic = parseCssTransform(transformText);
+  let transformText = propertyState.mixed ? "" : (propertyState.value ?? ""),
+    parsedTransform = parseCssTransform(transformText);
   if (!parsedTransform)
     return (
       <PropertyCssTextRow
@@ -82,8 +82,8 @@ function PropertyTransformRow({
         shell={shell}
       />
     );
-  let commitTransform: Dynamic = (nextTransform?: Dynamic): Dynamic => {
-    let serializedTransform: Dynamic = serializeCssTransform(nextTransform);
+  let commitTransform = (nextTransform?: Dynamic): Dynamic => {
+    let serializedTransform = serializeCssTransform(nextTransform);
     (!propertyState.mixed && serializedTransform === transformText) ||
       onCommit(propertyState.prop, serializedTransform || (propertyState.inheritedFrom ? "none" : null));
   };

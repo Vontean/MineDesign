@@ -16,10 +16,10 @@ function PropertyFontWeightRow({
   onCommitMany: onCommitMany,
   onFacesOpen: onFacesOpen,
   shell: shell,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
-  let { text: value, isLiteral: isLiteral }: Dynamic = inspectorFieldDisplay(state),
-    parseWeight: Dynamic = (weightText?: Dynamic): Dynamic =>
+  let { text: value, isLiteral: isLiteral } = inspectorFieldDisplay(state),
+    parseWeight = (weightText?: Dynamic): Dynamic =>
       weightText === "bold"
         ? 700
         : weightText === "normal"
@@ -35,19 +35,19 @@ function PropertyFontWeightRow({
         shell={shell}
       />
     );
-  let companionStyle: Dynamic = (state.companionValue ?? "").trim(),
-    isItalic: Dynamic = /^(italic|oblique)/.test(
+  let companionStyle = (state.companionValue ?? "").trim(),
+    isItalic = /^(italic|oblique)/.test(
       companionStyle || (state.companionFallback ?? "").trim(),
     ),
-    variant: Dynamic = {
+    variant = {
       weight:
         parseWeight(value.trim()) ??
         parseWeight((state.fallback ?? "").trim()) ??
         400,
       italic: isItalic,
     },
-    hasExplicitValue: Dynamic = value !== "" || companionStyle !== "",
-    isMixed: Dynamic = state.mixed || state.companionMixed;
+    hasExplicitValue = value !== "" || companionStyle !== "",
+    isMixed = state.mixed || state.companionMixed;
   return (
     <PropertyRow {...shell}>
       <PropertySelect
@@ -71,7 +71,7 @@ function PropertyFontWeightRow({
         disabled={state.disabled}
         onOpenChange={(isOpen?: Dynamic): Dynamic => isOpen && onFacesOpen?.()}
         onChange={(variantKey?: Dynamic): Dynamic => {
-          let pickedVariant: Dynamic = parseFontVariantKey(variantKey);
+          let pickedVariant = parseFontVariantKey(variantKey);
           if (
             pickedVariant === undefined ||
             (hasExplicitValue &&
@@ -80,12 +80,12 @@ function PropertyFontWeightRow({
               pickedVariant.italic === variant.italic)
           )
             return;
-          let fontStyleValue: Dynamic = pickedVariant.italic
+          let fontStyleValue = pickedVariant.italic
               ? "italic"
               : isItalic
                 ? "normal"
                 : companionStyle || null,
-            items: Dynamic = [
+            items = [
               {
                 prop: state.prop,
                 value: String(pickedVariant.weight),

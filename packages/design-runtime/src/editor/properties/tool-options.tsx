@@ -10,8 +10,8 @@ function toolSegmentOption(
   optionValue?: Dynamic,
   tooltipText?: Dynamic,
   isDisabled?: Dynamic,
-): Dynamic {
-  let baseOption: Dynamic = {
+) {
+  let baseOption = {
     value: optionValue,
     tooltip: tooltipText,
     ...(isDisabled !== undefined
@@ -25,7 +25,7 @@ function toolSegmentOption(
       ...baseOption,
       icon: "Image",
     };
-  let optionIcon: Dynamic = PropertiesTooltipColorGradientConfig[optionValue];
+  let optionIcon = PropertiesTooltipColorGradientConfig[optionValue];
   return optionIcon === undefined
     ? {
         ...baseOption,
@@ -55,8 +55,8 @@ function toolSegmentOption(
 function PropertyOptionIcon({
   icon: icon,
   className: className,
-}: Dynamic): Dynamic {
-  let iconClassName: Dynamic = className ?? "shrink-0";
+}: Dynamic) {
+  let iconClassName = className ?? "shrink-0";
   return typeof icon == "string"
     ? (0, reactForToolSegmentOption.createElement)(Icon, {
         name: icon,
