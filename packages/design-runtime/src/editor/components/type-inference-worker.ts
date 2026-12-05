@@ -9,9 +9,9 @@ const ComponentsTypeInferenceWorkerObservedElements = new WeakSet();
 const ComponentsTypeInferenceWorkerCache = new Map();
 const ComponentsTypeInferenceWorkerElementCache = new WeakMap();
 
-var ComponentsTypeInferenceWorkerCurrentState: Dynamic;
-var ComponentsTypeInferenceWorkerCreateObjectURLValue: Dynamic;
-var ComponentsTypeInferenceWorkerConstant: Dynamic;
+let ComponentsTypeInferenceWorkerCurrentState: Worker | null = null;
+let ComponentsTypeInferenceWorkerCreateObjectURLValue: string | null = null;
+let ComponentsTypeInferenceWorkerConstant = 1;
 
 function componentDeclarationFiles(
   componentName?: Dynamic,
@@ -181,13 +181,3 @@ export {
   supportsTypeInferenceWorker,
   terminateTypeInferenceWorker,
 };
-export function installEditorComponentsTypeInferenceWorker(): () => void {
-  return () => {
-    
-    ComponentsTypeInferenceWorkerCurrentState = null;
-    ComponentsTypeInferenceWorkerCreateObjectURLValue = null;
-    ComponentsTypeInferenceWorkerConstant = 1;
-    
-    
-  };
-}

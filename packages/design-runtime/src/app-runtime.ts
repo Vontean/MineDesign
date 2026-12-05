@@ -331,14 +331,11 @@ import { installEditorFeedbackAttachments } from "./editor/feedback/attachments"
 import { installEditorCodeUnifiedDiff } from "./editor/code/unified-diff";
 import { installEditorInspectorContextPart2 } from "./editor/inspector/context-part-2";
 import { installEditorPropertiesPrimitives } from "./editor/properties/primitives";
-import { installEditorPropertiesSection } from "./editor/properties/section";
-import { installEditorPropertiesNumericScrubber } from "./editor/properties/numeric-scrubber";
 import { installEditorChromeRoot } from "./editor/chrome/root";
 import { installEditorChromePanelShell } from "./editor/chrome/panel-shell";
 import { installEditorChromePanelWidth } from "./editor/chrome/panel-width";
 import { installEditorChromeResizeGrip } from "./editor/chrome/resize-grip";
 import { installEditorChromePanelClose } from "./editor/chrome/panel-close";
-import { installEditorPropertiesSides } from "./editor/properties/sides";
 import { installEditorMediaCropEditor } from "./editor/media/crop-editor";
 import { installEditorSessionStripPointerState } from "./editor/session-strip/pointer-state";
 import { installEditorSessionStripSessionStrip } from "./editor/session-strip/session-strip";
@@ -354,7 +351,6 @@ import { installEditorPropertiesTokenColorPicker } from "./editor/properties/tok
 import { installEditorCssGradients } from "./editor/css/gradients";
 import { installEditorPropertiesAlignmentRow } from "./editor/properties/alignment-row";
 import { installEditorComponentsTypeInference } from "./editor/components/type-inference";
-import { installEditorComponentsTypeInferenceWorker } from "./editor/components/type-inference-worker";
 import { installEditorMediaObjectCrop } from "./editor/media/object-crop";
 import { installEditorSessionElementState } from "./editor/session/element-state";
 import { installEditorSessionArtboardState } from "./editor/session/artboard-state";
@@ -852,14 +848,11 @@ export function createDesignRuntime(
     installEditorCodeUnifiedDiff(),
     installEditorInspectorContextPart2(),
     installEditorPropertiesPrimitives(),
-    installEditorPropertiesSection(),
-    installEditorPropertiesNumericScrubber(),
     installEditorChromeRoot(),
     installEditorChromePanelShell(),
     installEditorChromePanelWidth(),
     installEditorChromeResizeGrip(),
     installEditorChromePanelClose(),
-    installEditorPropertiesSides(),
     installEditorMediaCropEditor(),
     installEditorSessionStripPointerState(),
     installEditorSessionStripSessionStrip(),
@@ -875,7 +868,6 @@ export function createDesignRuntime(
     installEditorCssGradients(),
     installEditorPropertiesAlignmentRow(),
     installEditorComponentsTypeInference(),
-    installEditorComponentsTypeInferenceWorker(),
     installEditorMediaObjectCrop(),
     installEditorSessionElementState(),
     installEditorSessionArtboardState(),

@@ -11,7 +11,7 @@ const PropertiesNumericScrubberClassNames = "select-none text-muted";
 const PropertiesNumericScrubberResolvedValue = PropertiesNumericScrubberClassNames + " text-caption";
 const scrubberStepButtonClassName = "flex h-2.5 w-3 items-center justify-center rounded-sm text-muted outline-none hover:text-primary disabled:opacity-50";
 
-var PropertiesNumericScrubberAlias: Dynamic;
+let PropertiesNumericScrubberAlias: (() => void) | null = null;
 
 function decimalPlaces(numericValue?: Dynamic): Dynamic {
   let text: Dynamic = String(numericValue),
@@ -201,14 +201,3 @@ export {
   stepNumericValue,
   useNumericScrub,
 };
-export function installEditorPropertiesNumericScrubber(): () => void {
-  return () => {
-    PropertiesNumericScrubberAlias = null;
-    
-    
-    
-    
-    
-    
-  };
-}

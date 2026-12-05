@@ -67,10 +67,10 @@ const PropertiesSidesArrowLeftArrowRightArrowUpConfig: Record<string, number[]> 
   ArrowDown: [0, 1],
 };
 
-var RESIZE_HANDLE_HIT_SIZE_PX: Dynamic;
-var RESIZE_HANDLE_LENGTH_PX: Dynamic;
-var RESIZE_HANDLE_THICKNESS_PX: Dynamic;
-var RESIZE_EDGE_MIN_LENGTH_PX: Dynamic;
+const RESIZE_HANDLE_HIT_SIZE_PX = 16;
+const RESIZE_HANDLE_LENGTH_PX = 12;
+const RESIZE_HANDLE_THICKNESS_PX = 3;
+const RESIZE_EDGE_MIN_LENGTH_PX = 44;
 
 function PropertySidesRow({
   label: label,
@@ -330,27 +330,3 @@ export {
   RESIZE_HANDLE_LENGTH_PX,
   RESIZE_HANDLE_THICKNESS_PX,
 };
-export function installEditorPropertiesSides(): () => void {
-  return () => {
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    [
-      RESIZE_HANDLE_HIT_SIZE_PX,
-      RESIZE_HANDLE_LENGTH_PX,
-      RESIZE_HANDLE_THICKNESS_PX,
-      RESIZE_EDGE_MIN_LENGTH_PX,
-    ] = [16, 12, 3, 44];
-    
-    
-    
-  };
-}

@@ -10,8 +10,8 @@ import { reactForPropertyRow } from "../inspector/context-part-2";
 import { EditorIcon, isNestedPropertyControl, propertyGutterClassName, secondaryIconButtonClassName, PropertyActions } from "./primitives";
 import * as jsxForPropertySection from "react/jsx-runtime";
 
-var sectionControlWarningShown: Dynamic;
-var sectionTitleWarningShown: Dynamic;
+let sectionControlWarningShown = false;
+let sectionTitleWarningShown = false;
 
 function PropertySectionHeader({
   title: title,
@@ -228,14 +228,3 @@ export {
   warnConflictingSectionControl,
   warnMissingSectionTitle,
 };
-export function installEditorPropertiesSection(): () => void {
-  return () => {
-    sectionControlWarningShown = false;
-    sectionTitleWarningShown = false;
-    
-    
-    
-    
-    
-  };
-}
