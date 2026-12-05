@@ -426,7 +426,7 @@ export function ArtboardSlotView({
                 "mega-artboard-inside-caption-" + spec.file
               }
               className={
-                "hidden shrink-0 whitespace-nowrap rounded-sm bg-page px-1 text-[11px] text-secondary ring-1 ring-(--cds-border) peer-focus:block"
+                "hidden shrink-0 whitespace-nowrap rounded-sm bg-page px-1 text-[12px] text-secondary ring-1 ring-(--cds-border) peer-focus:block"
               }
             >
               {

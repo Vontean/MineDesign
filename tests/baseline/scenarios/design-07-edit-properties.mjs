@@ -4,6 +4,7 @@ export default {
   async run(session) {
     const { page } = session;
     await session.open();
+    await session.fullCanvas();
     const editor = session.editor();
     const panel = editor.getByTestId('dc-edit-side-panel');
 

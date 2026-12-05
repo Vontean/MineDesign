@@ -26,6 +26,11 @@
   --cds-font-wght-medium: "wght" 500;
   --cds-font-wght-semibold: "wght" 600;
   --cds-font-wght-bold: "wght" 600;
+  /* 字号：CDS caption 档原为 11px（含 xs/sm 变体），chrome 最小字号统一为 --mdn-text-xs；其余档位已在 12/13/14/20 阶梯上 */
+  --cds-font-size-caption: var(--mdn-text-xs);
+  --cds-font-size-caption--xs: var(--mdn-text-xs);
+  --cds-font-size-caption--sm: var(--mdn-text-xs);
+  --cds-leading-caption: 16px;
 
   /* 密度与几何：控件 24px → Codex 28px，内边距随之放宽；字号保持不变；圆角取宿主圆角 */
   --cds-h-control: var(--mdn-control-sm);
@@ -89,7 +94,8 @@
   --cds-focus-shadow: 0 0 0 2px var(--mdn-ring);
   --cds-border-editor-comment-target: var(--mdn-comment);
   --cds-bg-editor-comment-target: var(--mdn-comment-fill);
-  --cds-segmented-control-thumb: var(--mdn-elevated);
+  --cds-segmented-control-thumb: var(--mdn-seg-thumb);
+  --cds-segmented-control-track: var(--mdn-seg-track);
 
   /* 浮层材质：Codex 下拉的半像素描边 + 投影；遮罩与 Tooltip */
   --cds-shadow-popover: var(--mdn-shadow-overlay);
@@ -108,6 +114,21 @@
 /* Lucide 图标（替换 Anthropicons 字体，见 cds/components/lucide-icons.ts）：线宽取统一 token */
 [data-mdn-icon] { stroke-width: var(--mdn-icon-stroke); }
 [data-mdn-icon][data-mdn-bold] { stroke-width: var(--mdn-icon-stroke-strong); }
+
+/* CDS 分段控件：与外壳、设计系统工具条同一套轨道与滑块（--mdn-seg-*）。contained 变体的滑块原为 1px 内描边，
+   深色下与轨道几乎同色；这里换成统一的滑块投影，内边距由 1px 放宽到 2px 与外壳一致 */
+[data-cds="SegmentedControl"][class*="segmented-control-track"] { padding: var(--mdn-seg-pad); border-radius: var(--mdn-seg-radius); }
+[data-cds="SegmentedControl"][class*="segmented-control-track"] > div[aria-hidden] { border-radius: var(--mdn-seg-radius); }
+/* 滑块位置由运行时按选项相对控件的偏移写入，只改上下边距与外观 */
+[data-cds="SegmentedControl"][class*="segmented-control-track"] > div[aria-hidden] > div { top: var(--mdn-seg-pad); bottom: var(--mdn-seg-pad); border-radius: calc(var(--mdn-seg-radius) - var(--mdn-seg-pad)); box-shadow: var(--mdn-seg-thumb-shadow); }
+[data-cds="SegmentedControl"][class*="segmented-control-track"] [role="radio"] { border-radius: calc(var(--mdn-seg-radius) - var(--mdn-seg-pad)); }
+
+/* 色块：盖一层内描边，白色在浅色主题、近黑在深色主题下仍有边界（颜色本身不变，只画在色块之上） */
+[data-mdn-swatch]::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: var(--mdn-swatch-ring); pointer-events: none; }
+
+/* 设计系统章节页头：没有说明文字时标题与右侧操作按钮垂直居中，而不是按钮比标题低半行 */
+.cds-root .ds-page-head:not(:has(.ds-page-note)) { align-items: center; }
+.cds-root .ds-page-head:not(:has(.ds-page-note)) > .ds-page-actions { margin-top: 0; }
 
 /* 设计系统章节标题：Codex 页面标题为系统字体 24px 半粗 */
 .cds-root .ds-page-title { font-size: 24px; font-weight: var(--mdn-weight-strong); font-variation-settings: normal; letter-spacing: normal; line-height: 1.25; }

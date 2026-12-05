@@ -43,7 +43,7 @@ function EmptyCanvasPrompt({
   useUiLocale();
   return (
     <jsx_xu.Fragment>
-      <p className={"m-0 text-[12.5px] text-secondary"}>{sentence}</p>
+      <p className={"m-0 text-[13px] text-secondary"}>{sentence}</p>
       {AddArtboardPromptButton(onAdd)}
     </jsx_xu.Fragment>
   );
@@ -65,7 +65,7 @@ function BusyCanvasPrompt({
       idle={
         <p
           className={
-            "m-0 text-[12.5px] text-secondary" + (prompt ? "" : " invisible")
+            "m-0 text-[13px] text-secondary" + (prompt ? "" : " invisible")
           }
           aria-hidden={prompt ? undefined : true}
         >
@@ -145,7 +145,7 @@ function DesignCreationPrompt({
     >
       <div className={"relative"} aria-busy={busy ? true : undefined}>
         <p
-          className={"invisible m-0 text-[12.5px] text-secondary"}
+          className={"invisible m-0 text-[13px] text-secondary"}
           aria-hidden={"true"}
         >
           {sentence}

@@ -490,7 +490,7 @@ function DrilldownDocNavigation({
       <div className={NAV_SECTION_LIST_CLASS + " mt-1"}>
         {docMode.headings.length > 0 ? (
           <jsxSectionNavigation.Fragment>
-            <div className={"ds-nav-subhead px-2 pb-1 pt-1 text-[11px] font-medium text-muted"}>
+            <div className={"ds-nav-subhead px-2 pb-1 pt-1 text-xs font-medium text-muted"}>
               {uiMessage("design-system.documentSections.onThisPage")}
             </div>
             {docMode.headings.map((heading) => (
@@ -523,7 +523,7 @@ function DrilldownDocNavigation({
               aria-hidden={"true"}
               className={"my-1.5 shrink-0 border-t border-border-line"}
             />
-            <div className={"ds-nav-subhead px-2 pb-1 pt-0.5 text-[11px] font-medium text-muted"}>
+            <div className={"ds-nav-subhead px-2 pb-1 pt-0.5 text-xs font-medium text-muted"}>
               {uiMessage("design-system.documentSections.allDocuments")}
             </div>
             {docMode.docs.map((item) => (

@@ -459,7 +459,7 @@ function ColorPicker({
           <input
             ref={hexInputRef}
             className={
-              "h-full min-w-0 flex-1 bg-transparent px-1.5 font-mono text-[11px] text-primary outline-none focus-visible:outline-hidden"
+              "h-full min-w-0 flex-1 bg-transparent px-1.5 font-mono text-[12px] text-primary outline-none focus-visible:outline-hidden"
             }
             value={hexText}
             aria-label={uiMessage("inspector.picker.hexColor")}
@@ -489,7 +489,7 @@ function ColorPicker({
               <input
                 ref={alphaInputRef}
                 className={
-                  "h-full w-[34px] bg-transparent pl-1.5 pr-1 text-right font-mono text-[11px] text-primary outline-none focus-visible:outline-hidden"
+                  "h-full w-[34px] bg-transparent pl-1.5 pr-1 text-right font-mono text-[12px] text-primary outline-none focus-visible:outline-hidden"
                 }
                 value={alphaText}
                 aria-label={uiMessage("inspector.picker.alphaPercent")}

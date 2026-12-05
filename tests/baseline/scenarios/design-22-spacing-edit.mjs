@@ -7,6 +7,7 @@ export default {
   async run(session) {
     const { page } = session;
     await session.open();
+    await session.fullCanvas();
     const editor = session.editor();
     const board = () => page.frames().find(frame => frame.parentFrame() === editor);
     const centerOf = async selector => {

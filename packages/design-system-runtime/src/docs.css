@@ -114,7 +114,8 @@
   border-radius: 5px;
   padding: 1px 5px;
   font-family: var(--cds-font-mono, var(--mdn-font-mono));
-  font-size: 0.88em;
+  /* 比正文小一档：13/14/15px 正文对应 12/13/14px，不落在半像素上 */
+  font-size: calc(1em - 1px);
   color: var(--cds-text-primary, var(--mdn-text));
 }
 
@@ -162,7 +163,7 @@
 
 .ds-md-codelang {
   font-family: var(--cds-font-mono, var(--mdn-font-mono));
-  font-size: 11px;
+  font-size: var(--mdn-text-xs);
   font-weight: 500;
   color: var(--cds-text-muted, var(--mdn-text-tertiary));
   text-transform: lowercase;
@@ -173,7 +174,7 @@
   padding: 12px 14px;
   overflow-x: auto;
   font-family: var(--cds-font-mono, var(--mdn-font-mono));
-  font-size: 12.5px;
+  font-size: var(--mdn-text-xs);
   line-height: 1.55;
   color: var(--cds-text-primary, var(--mdn-text));
   background: transparent;
@@ -495,7 +496,7 @@
 
 .ds-md-lightbox-caption-path {
   font-family: var(--mdn-font-mono);
-  font-size: 11px;
+  font-size: var(--mdn-text-xs);
   color: var(--mdn-text-tertiary);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -639,9 +640,9 @@
   border-bottom: 1px solid var(--cds-alpha-2, var(--mdn-border));
 }
 
-/* 使用说明（Usage Notes）激活图标改用 MDN 主题强调色 */
+/* 使用说明（Usage Notes）已有内容时图标用主文字色（深色白、浅色近黑），与未填写时的灰色区分；不用强调蓝，避免在 token 表里成片抢视线 */
 .ds-nmark-icon-active {
-  color: var(--cds-text-accent, var(--mdn-accent));
+  color: var(--cds-text-primary, var(--mdn-text));
 }
 
 /* 左侧下钻返回行（轻量图标 + 文本 + 底部分隔线，避免与搜索框视觉撞型） */
@@ -694,7 +695,7 @@
 
 .ds-section-nav .ds-doc-toc-item {
   padding-left: 10px;
-  font-size: 12.5px;
+  font-size: var(--mdn-text-sm);
 }
 
 .ds-section-nav .ds-doc-toc-item.ds-doc-toc-sub {
@@ -732,7 +733,7 @@
 .ds-comp-nav-count {
   margin-left: auto;
   padding-left: 8px;
-  font-size: 11px;
+  font-size: var(--mdn-text-xs);
   font-variant-numeric: tabular-nums;
   color: var(--cds-text-muted, var(--mdn-text-tertiary));
   flex: none;
@@ -755,7 +756,7 @@
 
 .ds-comp-nav-group-title {
   padding: 0 10px 6px;
-  font-size: 11px;
+  font-size: var(--mdn-text-xs);
   font-weight: 500;
   line-height: 1.3;
   letter-spacing: 0.01em;
@@ -801,6 +802,91 @@
   }
 }
 
+/* Files 列表：与 Codex 侧栏同一套行语言。行内缩 6px、圆角 md，悬停 ghost 底、选中为选中灰（不再整行实心蓝）；
+   分组标题为 12px 次级文字，不加大写字距与上下色带；类型图标为 ghost 底小方块里的 Lucide 线性图标 */
+.ds-files-toolbar {
+  min-height: 40px;
+  padding: 6px 8px 6px 10px;
+}
+
+.ds-files-section {
+  padding: 0 calc(var(--mdn-row-inset) + 8px) 6px;
+  background: var(--mdn-surface);
+  color: var(--mdn-text-tertiary);
+  font-size: var(--mdn-text-xs);
+  font-weight: var(--mdn-weight-medium);
+  line-height: 16px;
+}
+
+.ds-files-row {
+  left: var(--mdn-row-inset);
+  right: var(--mdn-row-inset);
+  gap: 10px;
+  padding-right: 10px;
+  border-radius: var(--mdn-row-radius);
+  background: transparent;
+  transition: background-color var(--mdn-duration) var(--mdn-ease);
+}
+
+.ds-files-row:hover {
+  background: var(--mdn-ghost-hover);
+}
+
+.ds-files-row[aria-selected="true"] {
+  background: var(--mdn-ghost-active);
+}
+
+.ds-files-row[aria-disabled="true"]:hover {
+  background: transparent;
+}
+
+.ds-files-row-name {
+  color: var(--mdn-text);
+  font-size: var(--mdn-text-sm);
+  font-weight: var(--mdn-weight);
+  line-height: 18px;
+}
+
+.ds-files-row-kind,
+.ds-files-row-size {
+  color: var(--mdn-text-tertiary);
+  font-size: var(--mdn-text-xs);
+  line-height: 16px;
+}
+
+.ds-files-row-size {
+  font-variant-numeric: tabular-nums;
+}
+
+.ds-files-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--mdn-radius-sm);
+  background: var(--mdn-ghost-hover);
+  color: var(--mdn-text-secondary);
+}
+
+.ds-files-row[aria-selected="true"] .ds-files-icon {
+  background: var(--mdn-surface);
+  box-shadow: 0 0 0 .5px var(--mdn-border-strong);
+}
+
+.ds-files-icon[data-type="folder"] {
+  color: var(--mdn-text);
+}
+
+.ds-files-preview-fallback .ds-files-icon {
+  border-radius: var(--mdn-radius-lg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-files-row {
+    transition: none;
+  }
+}
+
 /* Files 右侧三段式阅读器（顶栏元信息与操作 + 铺满正文区 + 贴底状态条） */
 .ds-files-preview-col {
   min-width: 0;
@@ -813,8 +899,8 @@
   justify-content: space-between;
   gap: 8px 12px;
   padding: 10px 14px 10px 18px;
-  border-bottom: 1px solid var(--cds-alpha-2, var(--mdn-border));
-  background: var(--cds-surface-0, var(--mdn-bg));
+  border-bottom: 1px solid var(--mdn-border);
+  background: var(--mdn-surface);
   flex: none;
 }
 
@@ -827,7 +913,7 @@
 }
 
 .ds-files-preview-title {
-  font-size: 13.5px;
+  font-size: var(--mdn-text-sm);
   font-weight: 600;
   line-height: 1.3;
   color: var(--cds-text-primary, var(--mdn-text));
@@ -837,7 +923,7 @@
 }
 
 .ds-files-preview-subtitle {
-  font-size: 11px;
+  font-size: var(--mdn-text-xs);
   line-height: 1.35;
   color: var(--cds-text-secondary, var(--mdn-text-secondary));
   overflow: hidden;
@@ -868,19 +954,6 @@
   height: 28px;
   min-height: 28px;
   border-radius: var(--cds-radius, 6px);
-}
-
-.ds-files-preview-actions .ds-files-md-toggle {
-  height: 28px;
-  padding: 2px;
-  border-radius: var(--cds-radius, 6px);
-}
-
-.ds-files-preview-actions .ds-files-md-toggle-btn {
-  height: 24px;
-  padding: 0 10px;
-  font-size: 12px;
-  border-radius: calc(var(--cds-radius, 6px) - 2px);
 }
 
 .ds-files-preview-body {
@@ -918,7 +991,7 @@
 }
 
 .ds-files-preview-code-tall {
-  font-size: 12.5px;
+  font-size: var(--mdn-text-xs);
 }
 
 .ds-files-md-body {
@@ -987,88 +1060,85 @@
   flex: none;
 }
 
-.ds-files-md-toggle {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px;
-  border-radius: 7px;
-  background: var(--cds-segmented-control-track, var(--mdn-ghost-hover));
-  gap: 2px;
-  flex: none;
-}
-
-.ds-files-md-toggle-btn {
-  border: 0;
-  background: transparent;
-  color: var(--cds-text-secondary, var(--mdn-text-secondary));
-  font-size: 11px;
-  font-weight: 500;
-  line-height: 1;
-  padding: 5px 9px;
-  border-radius: 5px;
-  cursor: pointer;
-}
-
-.ds-files-md-toggle-btn[aria-checked="true"] {
-  background: var(--cds-segmented-control-thumb, var(--cds-surface-1, #ffffff));
-  color: var(--cds-text-primary, var(--mdn-text));
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
-}
-
 .ds-files-md-body {
   background: var(--cds-surface-1, var(--mdn-surface));
 }
 
 /* ==================== #35 组件库走查页面样式 ==================== */
 
-/* 两档浅色 / 深色预览切换分段器（与 Files Markdown 查看切换统一视觉） */
-.ds-theme-seg {
+/* 分段控件：Files 预览/源码、组件浅/深色预览、Assets 背景/尺寸/视图共用一套外观，
+   与外壳 About 及编辑器 CDS 分段控件同源（--mdn-seg-*：28px 高、2px 内边距、滑块与轨道同心） */
+.ds-files-md-toggle,
+.ds-theme-seg,
+.ds-assets-seg {
   display: inline-flex;
-  align-items: center;
-  padding: 2px;
-  border-radius: 7px;
-  border: 1px solid var(--cds-alpha-2, var(--mdn-border));
-  background: var(--cds-segmented-control-track, var(--mdn-ghost-hover));
-  gap: 2px;
+  align-items: stretch;
   flex: none;
+  gap: var(--mdn-seg-pad);
+  height: var(--mdn-seg-h);
+  padding: var(--mdn-seg-pad);
+  border: 0;
+  border-radius: var(--mdn-seg-radius);
+  background: var(--mdn-seg-track);
 }
 
+.ds-files-md-toggle-btn,
 .ds-theme-seg-btn {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  justify-content: center;
+  gap: 6px;
+  height: auto;
+  min-height: 0;
+  padding: 0 10px;
   border: 0;
+  border-radius: calc(var(--mdn-seg-radius) - var(--mdn-seg-pad));
   background: transparent;
-  color: var(--cds-text-secondary, var(--mdn-text-secondary));
-  font-family: var(--cds-font-sans, var(--mdn-font));
-  font-size: 11.5px;
-  font-weight: 500;
+  color: var(--mdn-text-secondary);
+  font-family: var(--mdn-font);
+  font-size: var(--mdn-text-xs);
+  font-weight: var(--mdn-weight);
   line-height: 1;
-  padding: 5px 9px;
-  border-radius: 5px;
-  cursor: pointer;
   white-space: nowrap;
-  transition: background-color 0.14s ease, color 0.14s ease;
+  cursor: pointer;
   outline: none;
+  transition: background-color var(--mdn-duration) var(--mdn-ease), color var(--mdn-duration) var(--mdn-ease);
 }
 
+.ds-files-md-toggle-btn:hover:not(:disabled),
 .ds-theme-seg-btn:hover:not(:disabled) {
-  color: var(--cds-text-primary, var(--mdn-text));
+  color: var(--mdn-text);
 }
 
-.ds-theme-seg-btn[aria-checked="true"] {
-  background: var(--cds-segmented-control-thumb, var(--cds-surface-1, #ffffff));
-  color: var(--cds-text-primary, var(--mdn-text));
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+.ds-files-md-toggle-btn[aria-checked="true"],
+.ds-theme-seg-btn[aria-checked="true"],
+.ds-theme-seg-btn.is-active {
+  background: var(--mdn-seg-thumb);
+  color: var(--mdn-text);
+  box-shadow: var(--mdn-seg-thumb-shadow);
 }
 
 .ds-theme-seg-btn:disabled {
-  opacity: 0.48;
+  opacity: 0.4;
   cursor: not-allowed;
 }
 
+.ds-files-md-toggle-btn:focus-visible,
 .ds-theme-seg-btn:focus-visible {
-  box-shadow: var(--cds-focus-shadow);
+  box-shadow: 0 0 0 2px var(--mdn-ring);
+}
+
+/* 只有图标的选项（Assets 网格/列表）为正方形 */
+.ds-assets-seg-icon {
+  aspect-ratio: 1;
+  padding: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-files-md-toggle-btn,
+  .ds-theme-seg-btn {
+    transition: none;
+  }
 }
 
 /* 分组筛选 pills（All components 总览页） */
@@ -1113,7 +1183,7 @@
 }
 
 .ds-comp-pill-cnt {
-  font-size: 11px;
+  font-size: var(--mdn-text-xs);
   font-variant-numeric: tabular-nums;
   opacity: 0.72;
 }
@@ -1219,7 +1289,7 @@
 }
 
 .ds-comp-card-name {
-  font-size: 13.5px;
+  font-size: var(--mdn-text-sm);
   font-weight: 600;
   color: var(--cds-text-primary, var(--mdn-text));
   min-width: 0;
@@ -1230,7 +1300,7 @@
 
 .ds-comp-card-props {
   flex: none;
-  font-size: 11px;
+  font-size: var(--mdn-text-xs);
   color: var(--cds-text-muted, var(--mdn-text-tertiary));
   font-variant-numeric: tabular-nums;
 }
@@ -1377,7 +1447,7 @@
 .ds-props-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12.5px;
+  font-size: var(--mdn-text-sm);
   line-height: 1.5;
 }
 
@@ -1418,7 +1488,7 @@
 .ds-prop-type {
   display: inline-block;
   font-family: var(--cds-font-mono, var(--mdn-font-mono));
-  font-size: 11px;
+  font-size: var(--mdn-text-xs);
   padding: 1px 6px;
   border-radius: 5px;
   background: var(--cds-fill-control, var(--mdn-ghost-hover));
@@ -1433,36 +1503,6 @@
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-}
-
-.ds-assets-seg {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 2px;
-  border-radius: 8px;
-  background: var(--cds-surface-2, var(--t-bg2));
-  border: 1px solid var(--cds-ring-color, var(--t-border));
-}
-
-.ds-assets-seg-btn {
-  gap: 5px;
-  padding: 3px 9px;
-  border-radius: 6px;
-  font-size: 12px;
-  line-height: 18px;
-  min-height: 26px;
-}
-
-.ds-assets-seg-icon {
-  padding: 3px 7px;
-}
-
-.ds-assets-seg-btn.is-active,
-.ds-assets-seg-btn[aria-checked="true"] {
-  background: var(--cds-surface-1, var(--t-bg));
-  color: var(--cds-text-primary, var(--t-ink));
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
 }
 
 .ds-checker-dot {
@@ -1520,13 +1560,13 @@
 }
 
 .ds-group-readme-label {
-  font-size: 12.5px;
+  font-size: var(--mdn-text-sm);
   font-weight: 550;
   color: var(--cds-text-primary, var(--t-ink));
 }
 
 .ds-group-readme-summary {
-  font-size: 12.5px;
+  font-size: var(--mdn-text-sm);
 }
 
 .ds-group-readme-caret {
@@ -1806,7 +1846,7 @@
   border: 1px solid rgba(128, 128, 136, 0.28);
   background: rgba(255, 255, 255, 0.92);
   color: #18181b;
-  font-size: 11px;
+  font-size: var(--mdn-text-xs);
   font-weight: 500;
   line-height: 1;
   cursor: pointer;
@@ -1873,7 +1913,7 @@
 }
 
 .ds-acard-meta {
-  font-size: 11px;
+  font-size: var(--mdn-text-xs);
 }
 
 .ds-acard-remove {
@@ -2019,7 +2059,7 @@
 
 .ds-alb-lottie-meta {
   font-family: var(--cds-font-mono, var(--mdn-font-mono));
-  font-size: 11px;
+  font-size: var(--mdn-text-xs);
   color: var(--cds-text-secondary, var(--t-ink2));
   flex-shrink: 0;
 }
@@ -2103,7 +2143,7 @@
 }
 
 .ds-alb-meta-k {
-  font-size: 11px;
+  font-size: var(--mdn-text-xs);
   color: var(--cds-text-muted, var(--t-ink3));
 }
 

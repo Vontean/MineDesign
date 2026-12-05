@@ -4,7 +4,6 @@ import { uiMessage } from '@minedesign/contracts/ui-messages';
 import type * as React from "react";
 import type {
   BrowserEntryType,
-  BrowserFileType,
   BrowserEntry,
   BrowserFolder,
   BrowserFile,
@@ -51,7 +50,6 @@ var FILE_BROWSER_OVERSCAN_PX: number;
 var FILE_BROWSER_FALLBACK_VIEWPORT_HEIGHT: number;
 var FILE_BROWSER_MOBILE_QUERY: string;
 var FILE_BROWSER_NO_HOVER_QUERY: string;
-var FILE_BROWSER_ICON_COLORS: Record<"surface" | "hover" | "line", string>;
 var encodeFilePathPart: (path: string) => string;
 var projectFileUrl: (path: string) => string;
 var fileBrowserDefaultSource: (file: BrowserFile) => FileBrowserSource;
@@ -64,8 +62,6 @@ var initialFileBrowserSelection: (
   folder: BrowserFolder,
   whyNot: (entry: BrowserEntry) => string | undefined,
 ) => string | null;
-var FILE_BROWSER_ICON_GRADIENTS: Record<BrowserFileType, string>;
-var FILE_BROWSER_ICON_SHADOW: string;
 var MAX_DOWNLOAD_EXTENSION_LABEL_LENGTH: number;
 var fileDownloadMimeMatchesName: (
   name: string,
@@ -548,13 +544,13 @@ function FilesBrowser({
     <div
       data-testid={"files-browser"}
       className={
-        "flex h-full min-h-0 w-full flex-col bg-surface-2 text-primary"
+        "flex h-full min-h-0 w-full flex-col bg-page text-primary"
       }
       onKeyDown={handlePreviewEscape}
     >
       {[<div
           className={
-            "flex shrink-0 items-center gap-1.5 border-b bg-surface-2 px-2.5 py-1.5"
+            "ds-files-toolbar flex shrink-0 items-center gap-1.5 border-b bg-page"
           }
         >
           {[mobilePreviewVisible ? (
@@ -757,7 +753,7 @@ function FileBrowserBreadcrumbs({
                 aria-current={value ? "location" : undefined}
                 data-testid={"files-browser-crumb"}
                 className={joinClassNames(
-                  "shrink-0 whitespace-nowrap rounded-[4px] px-[5px] py-0.5 text-[11px] outline-none focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-stronger forced-colors:focus-visible:-outline-offset-1 pointer-coarse:min-h-10 pointer-coarse:min-w-10 pointer-coarse:px-2",
+                  "shrink-0 whitespace-nowrap rounded-[4px] px-[5px] py-0.5 text-xs outline-none focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-stronger forced-colors:focus-visible:-outline-offset-1 pointer-coarse:min-h-10 pointer-coarse:min-w-10 pointer-coarse:px-2",
                   value
                     ? "cursor-default font-medium text-secondary"
                     : "cursor-pointer font-normal text-secondary hover:text-primary",
@@ -797,8 +793,8 @@ function FileBrowserSectionHeading({
           : "files-browser-section"
       }
       className={joinClassNames(
-        "absolute inset-x-0 flex items-end gap-1.5 border-b bg-page px-3.5 pb-1.5 text-[10px] font-[650] [font-variation-settings:normal] tracking-[0.6px] text-secondary uppercase",
-        !first && "border-t",
+        "ds-files-section absolute inset-x-0 flex items-end",
+        first && "ds-files-section-first",
       )}
       style={{
         height: FILE_BROWSER_SECTION_HEIGHT,
@@ -851,16 +847,15 @@ function FileBrowserRow({
         (dimmed ?? tip) ?? (metadataText !== "" ? (((displayName) + (" · ")) + (metadataText)) : (displayName))
       }
       className={joinClassNames(
-        "group absolute inset-x-0 flex cursor-default items-center gap-2 border-b-[0.5px] pr-3.5",
-        selected
-          ? "bg-fill-accent hover:bg-fill-accent forced-colors:bg-[color:Highlight] forced-colors:hover:bg-[color:Highlight] forced-colors:[&>span[aria-hidden=true]]:forced-color-adjust-none"
-          : "bg-transparent hover:bg-fill-ghost-hover",
-        dimmed !== undefined && "opacity-45 hover:bg-transparent",
+        "ds-files-row group absolute flex cursor-default items-center",
+        selected &&
+          "forced-colors:bg-[color:Highlight] forced-colors:hover:bg-[color:Highlight] forced-colors:[&>span[aria-hidden=true]]:forced-color-adjust-none",
+        dimmed !== undefined && "opacity-45",
       )}
       style={{
         top: top,
         height: FILE_BROWSER_ROW_HEIGHT,
-        paddingLeft: 14 + depth * 20,
+        paddingLeft: 8 + depth * 20,
       }}
       onClick={onSelect}
       onDoubleClick={dimmed !== undefined ? undefined : onOpen}
@@ -871,7 +866,7 @@ function FileBrowserRow({
             data-testid={"files-browser-caret"}
             className={joinClassNames(
               "relative flex w-3.5 cursor-default items-center justify-center before:absolute before:inset-[-10px] before:content-[''] pointer-coarse:before:inset-[-13px]",
-              selected ? "text-on-accent" : "text-secondary",
+              "text-tertiary",
               selected && FILE_BROWSER_SELECTED_FORCED_COLORS_CLASS,
             )}
             onClick={(clickEvent: React.MouseEvent<HTMLElement>) => {
@@ -893,16 +888,14 @@ function FileBrowserRow({
         ), <FileBrowserIcon type={type} size={FILE_BROWSER_ROW_ICON_SIZE} />, <span className={"flex min-w-0 flex-1 flex-col justify-center"}>
           {[<span
               className={joinClassNames(
-                "truncate text-xs font-medium",
-                selected ? "text-on-accent" : "text-primary",
+                "ds-files-row-name truncate",
                 selected && FILE_BROWSER_SELECTED_FORCED_COLORS_CLASS,
               )}
             >
               {displayName}
             </span>, <span
               className={joinClassNames(
-                "mt-px min-h-[13px] truncate text-[10px]",
-                selected ? "text-on-accent/60" : "text-secondary",
+                "ds-files-row-kind truncate",
                 selected && FILE_BROWSER_SELECTED_FORCED_COLORS_CLASS,
               )}
             >
@@ -911,8 +904,7 @@ function FileBrowserRow({
         </span>, !compact ? (
           <span
             className={joinClassNames(
-              "w-20 shrink-0 text-right text-[11px]",
-              selected ? "text-on-accent/50" : "text-secondary",
+              "ds-files-row-size w-16 shrink-0 text-right",
               selected && FILE_BROWSER_SELECTED_FORCED_COLORS_CLASS,
             )}
           >
@@ -922,195 +914,36 @@ function FileBrowserRow({
     </div>
   );
 }
+// 文件类型图标：Lucide 线性图标放在 ghost 底的圆角小方块里，与侧栏、评论行同一套语言；不再用手绘的彩色纸张
+var FILE_BROWSER_TYPE_GLYPHS: Record<BrowserEntryType, string> = {
+  folder: "Folder",
+  html: "Code",
+  deck: "Slides",
+  css: "Styles",
+  jsx: "CodeBrackets",
+  js: "CodeBrackets",
+  image: "Image",
+  md: "DesignNote",
+  json: "CodeBrackets",
+  other: "File",
+};
 function FileBrowserIcon({ type: type, size: size }: BrowserIconProps) {
   useUiLocale();
-  let state = {
-      width: size,
-      height: size,
-    },
-    value: React.ReactNode;
-  if (type === "folder") {
-    value = (
-      <span
-        style={{
-          width: size,
-          height: size * 0.7,
-          background: FILE_BROWSER_ICON_COLORS.surface,
-          border: "1px solid " + FILE_BROWSER_ICON_COLORS.line,
-          borderRadius: 4,
-          position: "relative",
-          overflow: "hidden",
-          boxShadow: FILE_BROWSER_ICON_SHADOW,
-          display: "block",
-        }}
-      >
-        {[<span
-            style={{
-              position: "absolute",
-              top: -4,
-              left: 4,
-              width: 10,
-              height: 5,
-              background: FILE_BROWSER_ICON_COLORS.hover,
-              borderRadius: "3px 3px 0 0",
-              borderLeft: "1px solid " + FILE_BROWSER_ICON_COLORS.line,
-              borderRight: "1px solid " + FILE_BROWSER_ICON_COLORS.line,
-              borderTop: "1px solid " + FILE_BROWSER_ICON_COLORS.line,
-            }}
-          />, <span
-            style={{
-              position: "absolute",
-              top: 5,
-              left: 0,
-              right: 0,
-              bottom: 0,
-              background: FILE_BROWSER_ICON_COLORS.hover,
-              borderTop: "1px solid " + FILE_BROWSER_ICON_COLORS.line,
-            }}
-          />]}
-      </span>
-    );
-  } else if (type === "deck") {
-    let iconSize = Math.round(size * 0.72),
-      strokeWidth = Math.max(2, Math.round(size * 0.09));
-    value = (
-      <span
-        style={{
-          position: "relative",
-          width: size,
-          height: iconSize,
-          display: "block",
-        }}
-      >
-        {[<span
-            style={{
-              position: "absolute",
-              top: 0,
-              left: 0,
-              width: size - strokeWidth,
-              height: iconSize - strokeWidth,
-              background: FILE_BROWSER_ICON_COLORS.surface,
-              border: "1px solid " + FILE_BROWSER_ICON_COLORS.line,
-              borderRadius: 3,
-            }}
-          />, <span
-            style={{
-              position: "absolute",
-              bottom: 0,
-              right: 0,
-              width: size - strokeWidth,
-              height: iconSize - strokeWidth,
-              background: FILE_BROWSER_ICON_GRADIENTS.deck,
-              border: "1px solid " + FILE_BROWSER_ICON_COLORS.line,
-              borderRadius: 3,
-              boxShadow: FILE_BROWSER_ICON_SHADOW,
-              padding: 3,
-              display: "block",
-            }}
-          >
-            <span
-              style={{
-                display: "block",
-                height: "28%",
-                width: "45%",
-                background: "rgba(0,0,0,0.16)",
-                borderRadius: 1,
-              }}
-            />
-          </span>]}
-      </span>
-    );
-  } else {
-    value = (
-      <span
-        style={{
-          width: size * 0.75,
-          height: size,
-          background: FILE_BROWSER_ICON_GRADIENTS[type],
-          borderRadius: 3,
-          border: "1px solid " + FILE_BROWSER_ICON_COLORS.line,
-          padding: 3,
-          display: "flex",
-          flexDirection: "column",
-          position: "relative",
-          boxShadow: FILE_BROWSER_ICON_SHADOW,
-        }}
-      >
-        {[<span
-            style={{
-              position: "absolute",
-              top: 0,
-              right: 0,
-              width: 5,
-              height: 5,
-              background: "rgba(255,255,255,0.6)",
-              borderBottomLeftRadius: 3,
-              borderLeft: "0.5px solid " + FILE_BROWSER_ICON_COLORS.line,
-              borderBottom: "0.5px solid " + FILE_BROWSER_ICON_COLORS.line,
-            }}
-          />, type === "image" ? (
-            <span
-              style={{
-                flex: 1,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                color: "rgba(11,11,11,0.2)",
-              }}
-            >
-              <Icon
-                name={"Image"}
-                size={"xs"}
-                className={"scale-[0.67]"}
-              />
-            </span>
-          ) : (
-            <span
-              style={{
-                flex: 1,
-                display: "flex",
-                flexDirection: "column",
-                paddingTop: 3,
-                gap: 2,
-              }}
-            >
-              {[<span
-                  style={{
-                    height: 1.5,
-                    background: "rgba(0,0,0,0.12)",
-                    borderRadius: 1,
-                    width: "55%",
-                  }}
-                />, <span
-                  style={{
-                    height: 1,
-                    background: "rgba(0,0,0,0.08)",
-                    borderRadius: 1,
-                    width: "80%",
-                  }}
-                />, <span
-                  style={{
-                    height: 1,
-                    background: "rgba(0,0,0,0.08)",
-                    borderRadius: 1,
-                    width: "65%",
-                  }}
-                />]}
-            </span>
-          )]}
-      </span>
-    );
-  }
   return (
     <span
       aria-hidden={"true"}
-      className={"flex shrink-0 items-center justify-center"}
-      style={state}
+      data-type={type}
+      className={"ds-files-icon"}
+      style={{ width: size, height: size }}
     >
-      {value}
+      <Icon
+        name={FILE_BROWSER_TYPE_GLYPHS[type] ?? "File"}
+        size={size >= 40 ? "lg" : "sm"}
+      />
     </span>
   );
 }
+
 function FileBrowserPreview({
   entry: entry,
   type: type,
@@ -1301,7 +1134,7 @@ function FileBrowserPreview({
           {value && whyNot !== undefined ? (
             <div
               data-testid={"files-browser-open-note"}
-              className={"text-[11px] leading-[1.45] text-secondary"}
+              className={"text-xs leading-[1.45] text-secondary"}
             >
               {whyNot}
             </div>
@@ -1309,7 +1142,7 @@ function FileBrowserPreview({
           {value && whyNot === undefined && previewSource !== undefined ? (
             <div
               data-testid={"files-browser-preview-note"}
-              className={"text-[11px] leading-[1.45] text-secondary"}
+              className={"text-xs leading-[1.45] text-secondary"}
             >
               {previewSource}
             </div>
@@ -1608,7 +1441,7 @@ function FileBrowserDownloadButton({
           role={"status"}
           data-testid={"files-browser-download-note"}
           className={joinClassNames(
-            "basis-full text-center text-[11px] leading-[1.4] text-secondary",
+            "basis-full text-center text-xs leading-[1.4] text-secondary",
             note === null && "sr-only",
           )}
         >
@@ -1932,9 +1765,6 @@ export {
   encodeFilePathPart,
   fetchFileWithRetries,
   FILE_BROWSER_FALLBACK_VIEWPORT_HEIGHT,
-  FILE_BROWSER_ICON_COLORS,
-  FILE_BROWSER_ICON_GRADIENTS,
-  FILE_BROWSER_ICON_SHADOW,
   get_FILE_BROWSER_LOAD_ERROR_TEXT,
   FILE_BROWSER_LOADING_TEXT,
   FILE_BROWSER_MOBILE_QUERY,
@@ -1997,11 +1827,6 @@ export function installFilesUiFileBrowser(): () => void {
     FILE_BROWSER_FALLBACK_VIEWPORT_HEIGHT = 900;
     FILE_BROWSER_MOBILE_QUERY = "(max-width: 660px)";
     FILE_BROWSER_NO_HOVER_QUERY = "(hover: none)";
-    FILE_BROWSER_ICON_COLORS = {
-      surface: "var(--cds-surface-2)",
-      hover: "var(--cds-fill-ghost-hover)",
-      line: "var(--cds-border)",
-    };
     encodeFilePathPart = (pathPart: string) => {
       try {
         return encodeURIComponent(pathPart);
@@ -2046,18 +1871,6 @@ export function installFilesUiFileBrowser(): () => void {
         return null;
       }
     };
-    FILE_BROWSER_ICON_GRADIENTS = {
-      html: "linear-gradient(135deg, #FDE8E0 0%, #F5D0C0 100%)",
-      deck: "linear-gradient(135deg, #D8EEEA 0%, #C2E0D8 100%)",
-      css: "linear-gradient(135deg, #DCEAF7 0%, #C8DAF0 100%)",
-      jsx: "linear-gradient(135deg, #E0E8F0 0%, #D0D8E8 100%)",
-      js: "linear-gradient(135deg, #FFF3D0 0%, #F0E4B8 100%)",
-      image: "linear-gradient(135deg, #E0ECD8 0%, #D0DFC8 100%)",
-      md: "linear-gradient(135deg, #EEEAF5 0%, #DED8EC 100%)",
-      json: "linear-gradient(135deg, #F0EEE6 0%, #E5E2D8 100%)",
-      other: "linear-gradient(135deg, #F0EEE6 0%, #E5E2D8 100%)",
-    };
-    FILE_BROWSER_ICON_SHADOW = "0 1px 2px rgba(0,0,0,0.04)";
     MAX_DOWNLOAD_EXTENSION_LABEL_LENGTH = 12;
     fileDownloadMimeMatchesName = (
       filePath: string,

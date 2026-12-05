@@ -884,7 +884,7 @@ export function installFilesUiDesignSystemFiles(): () => void {
       }
     };
     FILES_BROWSER_NOTE_CLASS =
-      "m-0 text-left text-[11px] leading-[1.45] text-secondary";
+      "m-0 text-left text-xs leading-[1.45] text-secondary";
     FILES_LISTING_UNCERTAIN_MESSAGES = {
       get listing() { return uiMessage("design-system.designSystemFiles.listing"); },
       get failed() { return uiMessage("design-system.designSystemFiles.listingFailed"); },

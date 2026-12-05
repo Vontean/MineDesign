@@ -178,7 +178,7 @@ function ClassStyleTargets({
                     const declarationProps = {
                       "data-testid": "dc-code-inherited-" + declaration.prop,
                       className:
-                        "flex h-control min-w-0 items-center gap-2 pl-2 font-mono text-[11.5px] pointer-coarse:h-10",
+                        "flex h-control min-w-0 items-center gap-2 pl-2 font-mono text-[12px] pointer-coarse:h-10",
                       children: [
                         <span
                           className={

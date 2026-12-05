@@ -6,6 +6,7 @@ export default {
   async run(session) {
     const { page } = session;
     await session.open();
+    await session.fullCanvas();
     const editor = session.editor();
 
     await page.getByRole('button', { name: 'Show side panel' }).click();

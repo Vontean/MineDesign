@@ -4,6 +4,7 @@ export default {
   async run(session) {
     const { page } = session;
     await session.open();
+    await session.fullCanvas();
     const editor = session.editor();
     const key = async (...keys) => { for (const k of keys) await page.keyboard.press(k); };
 
