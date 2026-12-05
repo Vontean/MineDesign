@@ -116,7 +116,6 @@ Ticket #38（2026-11-23）把入口里的完整职责继续收进领域模块，
 已知的后续整理点
 
 - `canvas/design-canvas/drop.tsx` 的图片和视频放置都要查找目标画板、检查播放状态，并在写入前计算落点。可提取共用步骤，保留图片密度与占位、视频上传与画板就绪检查的各自规则。
-- `editor/session/property-edits.ts` 的单个与批量属性编辑重复检查选区、校验属性并写入模型。单个编辑还有清空链接时解包的路径，整理时需保留这项行为。
 - `editor/session/text-edit.tsx` 的 `commitFinishedTextEdit` 仍负责普通元素文字、组件属性和脚本字符串三种写回。
 - 设计系统入口 `files/ui/design-system-app.tsx` 仍有约 2700 行，集中编排各章节、导入和界面操作。
 
