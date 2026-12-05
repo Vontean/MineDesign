@@ -5,6 +5,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { registerAppTool, registerAppResource, RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server';
 import { z } from 'zod';
 import { readShell, shellUpdate } from './shell.mjs';
+import { annotationsAction } from './annotations-action.mjs';
 import { ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import { VERSION, MCP_NAME, DISPLAY_NAME, APP_URI, BRAND_ICONS, BRAND_STATES } from '../brand.mjs';
 
@@ -34,7 +35,7 @@ export async function serveMcp(service) {
     const inputSchema=kind==='design'?{canvas:z.string(),path:z.string()}:{system:z.string(),path:z.string(),group:z.string().optional()};
     registerBrandedTool(server,`${prefix}_import_asset`,{description:'Import authorized local assets; design systems also accept video/PDF and return index metadata.',inputSchema,annotations:{destructiveHint:false}},async(input)=>({content:[{type:'text',text:JSON.stringify(await service.importAsset(input.canvas||input.system,input.path,kind,input.group))}]}));
   }
-  registerBrandedTool(server,OPERATIONS.annotations.tool,{description:'Read, persist, or restore user-authored design annotations.',inputSchema:{id:z.string(),annotations:z.array(z.record(z.string(),z.unknown())).optional(),restore:z.object({id:z.string().min(1).max(100),version:z.string(),resolvedAt:z.string().optional()}).optional()},_meta:{ui:{resourceUri:uri,visibility:['app']}}},async({id,annotations,restore})=>({content:[],structuredContent:{annotations:await service.annotations(id,annotations,restore)}}));
+  registerBrandedTool(server,OPERATIONS.annotations.tool,{description:'Read, persist, or restore user-authored design annotations.',inputSchema:{id:z.string(),annotations:z.array(z.record(z.string(),z.unknown())).optional(),restore:z.object({id:z.string().min(1).max(100),version:z.string(),resolvedAt:z.string().optional()}).optional()},_meta:{ui:{resourceUri:uri,visibility:['app']}}},async({id,annotations,restore})=>({content:[],structuredContent:{annotations:await annotationsAction(service,id,{annotations,restore})}}));
   registerBrandedTool(server,OPERATIONS.prepareFeedback.tool,{description:'Check source version before explicitly sending user feedback.',inputSchema:{id:z.string()},_meta:{ui:{resourceUri:uri,visibility:['app']}}},async({id})=>({content:[],structuredContent:await service.prepareFeedback(id)}));
   // 模型可见：Agent 按反馈改完后报告已处理的评论，被报告的评论从设计师的列表与画布编号中消失
   registerBrandedTool(server,OPERATIONS.resolveFeedback.tool,{description:'Mark MineDesign comments as resolved. Call this after you receive a minedesign-feedback message and have finished and checked the corresponding changes. Pass only the ids of comments you actually addressed; leave out comments you did not handle or are unsure about, and explain why in your reply. path and kind identify the document as in minedesign_open_document. Returns how many comments were resolved and how many unresolved comments remain.',inputSchema:{path:z.string(),kind:z.enum(['design','design-system']).default('design'),ids:z.array(z.string().min(1).max(100)).min(1).max(100)},annotations:{destructiveHint:false,idempotentHint:true}},async({path,kind,ids})=>{

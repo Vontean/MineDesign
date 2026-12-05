@@ -1,6 +1,7 @@
 import { serviceError, errorRecord } from '@minedesign/contracts/service-errors';
 import { OPERATIONS } from '@minedesign/contracts/service';
 import { readShell, shellUpdate } from './shell.mjs';
+import { annotationsAction } from './annotations-action.mjs';
 const json = (res,status,body)=>res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}).end(JSON.stringify(body));
 
 export function createHttpHandler({service,editors,token,getOrigin}) {
@@ -18,7 +19,7 @@ export function createHttpHandler({service,editors,token,getOrigin}) {
         const body=size?JSON.parse(Buffer.concat(chunks)):{};
         if(action==='documents' && req.method==='GET')return json(res,200,service.documents());
         if(action===OPERATIONS.open.http && req.method==='POST')return json(res,200,await service.open(body.path,body.kind));
-        if(action===OPERATIONS.annotations.http)return json(res,200,await service.annotations(body.id||url.searchParams.get('id'),req.method==='POST'?body.annotations:undefined,req.method==='POST'?body.restore:undefined));
+        if(action===OPERATIONS.annotations.http)return json(res,200,await annotationsAction(service,body.id||url.searchParams.get('id'),req.method==='POST'?body:{}));
         if(action===OPERATIONS.prepareFeedback.http && req.method==='POST')return json(res,200,await service.prepareFeedback(body.id));
         if(action===OPERATIONS.resolveFeedback.http && req.method==='POST')return json(res,200,await service.resolveFeedback(body.path,body.kind,body.ids));
         if(action===OPERATIONS.references.http && req.method==='POST')return json(res,200,await service.references(body.id));

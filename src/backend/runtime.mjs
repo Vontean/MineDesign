@@ -40,7 +40,7 @@ export async function startRuntime(options,loadService=loadBuiltService){
     },
     async close(){if(reloading)await reloading.catch(()=>{});await current.close();},
   };
-  for(const operation of ['open','recent','pick','check','importAsset','annotations','prepareFeedback','resolveFeedback','references','proxy','events','about','settings','update']){
+  for(const operation of ['open','recent','pick','check','importAsset','readAnnotations','saveAnnotations','restoreAnnotation','prepareFeedback','resolveFeedback','references','proxy','events','about','settings','update']){
     runtime[operation]=async(...args)=>{
       if(reloading)await reloading;
       const work=Promise.resolve().then(()=>current[operation](...args));

@@ -56,7 +56,7 @@ flowchart TB
 | --- | --- |
 | `src/backend/runtime.mjs` | 稳定 MCP 服务门面、构建模块加载、等待在途操作、原子替换后端、更新失败保留旧服务 |
 | `src/backend/service.mjs` | 创建编辑器文件服务、注入依赖、监听回环端口与关闭资源；不包含作品操作规则 |
-| `src/backend/documents.mjs` | 打开/识别作品、检查、素材导入、批注持久化、反馈版本检查、解决评论；不决定 HTTP 或 MCP 响应封装 |
+| `src/backend/documents.mjs` | 打开/识别作品、检查、素材导入（类型、上限与索引位置由两个 files 模块决定）、批注的读取 / 保存 / 恢复（`readAnnotations`、`saveAnnotations`、`restoreAnnotation`）、反馈版本检查、解决评论；不决定 HTTP 或 MCP 响应封装 |
 | `src/backend/projects.mjs` | 作品所属项目：向上查找列出它的 `project.json`，没有时按设计稿的 `designSystems` 引用自动归组；打开作品时随记录返回 `project` |
 | `src/backend/workspace.mjs` | 真实路径授权；工作区和符号链接边界 |
 | `src/backend/recent.mjs` | 最近打开的作品（本机数据目录的 `recent.json`，最多 20 条，只记目录、类型与时间；读取时按当前工作区重新解析标题与项目） |
@@ -67,6 +67,7 @@ flowchart TB
 | `src/interfaces/shell.mjs` | 读取构建后的外壳、注入配置并计算构建标识；HTTP 与 MCP 共用 |
 | `src/interfaces/http.mjs` | HTTP 方法、路径、Host/Origin、请求大小与错误状态；提供外壳 HTML，适配后端操作与编辑器文件路由 |
 | `src/interfaces/mcp.mjs` | MCP 工具 schema、可见性、UI resource、工具结果封装与品牌元数据 |
+| `src/interfaces/annotations-action.mjs` | HTTP 与 MCP 共用的 annotations 协议：按参数分派到读取、保存、恢复三个具名操作 |
 | `src/cli.mjs` | 启动工作区和端口、选择 MCP 模式、默认示例和信号退出 |
 | `src/paths.mjs` | 项目根、发行形态与本机位置：有 `.git` 为源码检出（开发版，数据在项目 `.local/`，作品即项目），否则为 npm 安装（生产版，数据在 `~/.minedesign`、可用 `MINEDESIGN_HOME` 改，作品默认 `~/MineDesign`）；不依赖服务 |
 | `src/brand.mjs` | 版本、稳定 App URI、主题和选中状态图标；不依赖服务启动 |
