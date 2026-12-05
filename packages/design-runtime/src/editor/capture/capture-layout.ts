@@ -1,57 +1,80 @@
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+// 本文件的函数体会经 `toString()` 注入预览页，必须自包含，不能引用模块作用域。
 
+/**
+ * 画板内容的布局检查结果（各项为命中的元素或文字块数）：
+ * `ic` 被裁掉的内容，`sr` 需要滚动才能看到的内容，`cd` 折叠在 `details` 或高度过小的容器里的内容，`ur` 几乎透明的文字块。
+ */
+export interface CaptureLayoutReport {
+  ic: number;
+  sr: number;
+  cd: number;
+  ur: number;
+}
+
+/** 一个会裁剪或滚动内容的祖先元素的测量。 */
+interface OverflowEntry {
+  el: Element;
+  scrolls: boolean;
+  clamps: boolean;
+  top: number;
+  bottom: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * 在预览页内检查 `root` 下的元素与文字是否超出画板或被祖先裁掉、折叠、隐藏，统计命中数。
+ * 最多检查 2 万个元素与 2 万段文字，超过 `timeoutMs`（默认 300 毫秒）即停。
+ */
 function inspectCaptureLayout(
-  doc?: Dynamic,
-  getComputedStyle?: Dynamic,
-  root?: Dynamic,
-  artboardHeight?: Dynamic,
-  timeoutMs: Dynamic = 300,
-): Dynamic {
-  let mediaElementPattern: Dynamic = /^(IMG|SVG|CANVAS|VIDEO)$/i,
-    text: Dynamic =
+  doc: Document,
+  getComputedStyle: (element: Element) => CSSStyleDeclaration,
+  root: ParentNode & Node,
+  artboardHeight: number,
+  timeoutMs: number = 300,
+): CaptureLayoutReport {
+  let mediaElementPattern = /^(IMG|SVG|CANVAS|VIDEO)$/i,
+    text =
       "[data-dc-editor-overlay],[data-omelette-chrome],[data-noncommentable]",
-    state: Dynamic = {
+    state: CaptureLayoutReport = {
       ic: 0,
       sr: 0,
       cd: 0,
       ur: 0,
     },
-    body: Dynamic = doc.body,
-    documentElement: Dynamic = doc.documentElement;
+    body = doc.body,
+    documentElement = doc.documentElement;
   if (!body) return state;
-  let defaultView: Dynamic = doc.defaultView,
-    scrollY: Dynamic = defaultView ? defaultView.scrollY : 0,
-    startedAt: Dynamic = Date.now(),
-    callback: Dynamic = (): Dynamic => Date.now() - startedAt > timeoutMs,
-    hasScrollableOverflow: Dynamic = (element: Element): Dynamic =>
+  let defaultView = doc.defaultView,
+    scrollY = defaultView ? defaultView.scrollY : 0,
+    startedAt = Date.now(),
+    callback = (): boolean => Date.now() - startedAt > timeoutMs,
+    hasScrollableOverflow = (element: Element): string =>
       getComputedStyle(element).overflowY,
-    hasClippingOverflow: Dynamic = /hidden|clip/.test(
+    hasClippingOverflow = /hidden|clip/.test(
       hasScrollableOverflow(documentElement) + hasScrollableOverflow(body),
     ),
-    clippingMode: Dynamic =
+    clippingMode =
       /auto|scroll/.test(hasScrollableOverflow(body)) &&
       body.scrollHeight > body.clientHeight + 1,
-    hasLineClamp: Dynamic = (propertyValue?: Dynamic): Dynamic =>
+    hasLineClamp = (propertyValue?: string): boolean =>
       propertyValue !== undefined && propertyValue !== "" && propertyValue !== "none",
-    getClampInfo: Dynamic = (element?: Dynamic): Dynamic => {
-      let styles: Dynamic = element;
+    getClampInfo = (element: CSSStyleDeclaration): boolean => {
+      let styles = element as CSSStyleDeclaration & { lineClamp?: string; webkitLineClamp?: string };
       return (
         hasLineClamp(styles.webkitLineClamp) ||
         hasLineClamp(styles.lineClamp) ||
         element.textOverflow === "ellipsis"
       );
     },
-    entries: Dynamic = new Map(),
-    inspectScrollableElement: Dynamic = (element: Element): Dynamic => {
-      let entry: Dynamic = entries.get(element);
+    entries = new Map<Element, OverflowEntry | null>(),
+    inspectScrollableElement = (element: Element): OverflowEntry | null => {
+      let entry = entries.get(element);
       if (entry !== undefined) return entry;
-      let styles: Dynamic = getComputedStyle(element),
-        isScrollable: Dynamic = /auto|scroll/.test(styles.overflowY);
+      let styles = getComputedStyle(element),
+        isScrollable = /auto|scroll/.test(styles.overflowY);
       if (isScrollable || /hidden|clip/.test(styles.overflowY)) {
-        let bounds: Dynamic = element.getBoundingClientRect();
+        let bounds = element.getBoundingClientRect();
         entry = {
           el: element,
           scrolls: isScrollable,
@@ -65,16 +88,16 @@ function inspectCaptureLayout(
       entries.set(element, entry);
       return entry;
     },
-    ancestorEntries: Dynamic = new Map(),
-    findRelevantAncestor: Dynamic = (element: Element): Dynamic => {
-      let items: Dynamic = [],
-        relevantEntry: Dynamic = null;
+    ancestorEntries = new Map<Element, OverflowEntry | null>(),
+    findRelevantAncestor = (element: Element | null): OverflowEntry | null => {
+      let items: Element[] = [],
+        relevantEntry: OverflowEntry | null = null;
       for (
-        let ancestor: Dynamic = element;
+        let ancestor = element;
         ancestor !== null && ancestor !== body && ancestor !== documentElement;
         ancestor = ancestor.parentElement
       ) {
-        let entry: Dynamic = ancestorEntries.get(ancestor);
+        let entry = ancestorEntries.get(ancestor);
         if (entry !== undefined) {
           relevantEntry = entry;
           break;
@@ -83,17 +106,17 @@ function inspectCaptureLayout(
         relevantEntry = inspectScrollableElement(ancestor);
         if (relevantEntry !== null) break;
       }
-      for (let ancestor of items as Dynamic) ancestorEntries.set(ancestor, relevantEntry);
+      for (let ancestor of items) ancestorEntries.set(ancestor, relevantEntry);
       return relevantEntry;
     },
-    values: Dynamic = new Set(),
-    inspectAncestor: Dynamic = (
-      top?: Dynamic,
-      bottom?: Dynamic,
-      element?: Dynamic,
-    ): Dynamic => {
+    values = new Set<Element>(),
+    inspectAncestor = (
+      top: number,
+      bottom: number,
+      element: Element | null,
+    ): void => {
       for (
-        let ancestorInfo: Dynamic = findRelevantAncestor(element);
+        let ancestorInfo = findRelevantAncestor(element);
         ancestorInfo !== null;
         ancestorInfo = findRelevantAncestor(ancestorInfo.el.parentElement)
       ) {
@@ -113,29 +136,29 @@ function inspectCaptureLayout(
         bottom >= artboardHeight + 24 &&
         (clippingMode ? (state.sr += 1) : (state.ic += 1));
     },
-    isVisible: Dynamic = (element: Element): Dynamic => {
-      let checkVisibility: Dynamic = element.checkVisibility;
+    isVisible = (element: Element): boolean => {
+      let checkVisibility = element.checkVisibility;
       return typeof checkVisibility == "function"
         ? checkVisibility.call(element)
         : getComputedStyle(element).display !== "none";
     },
-    isInsideClosedDetails: Dynamic = (element: Element): Dynamic => {
-      let ancestor: Dynamic = element.closest("details:not([open])");
+    isInsideClosedDetails = (element: Element): boolean => {
+      let ancestor = element.closest("details:not([open])");
       if (ancestor === null || ancestor === element) return false;
-      let summary: Dynamic = element.closest("summary");
+      let summary = element.closest("summary");
       return !(summary !== null && summary.parentElement === ancestor);
     },
-    hasVisibleContent: Dynamic = (element: Element): Dynamic => {
+    hasVisibleContent = (element: Element): boolean => {
       for (
-        let firstChild: Dynamic = element.firstChild;
+        let firstChild = element.firstChild;
         firstChild !== null;
         firstChild = firstChild.nextSibling
       ) {
-        if (firstChild.nodeType === 3 && firstChild.data.trim() !== "")
+        if (firstChild.nodeType === 3 && (firstChild as Text).data.trim() !== "")
           return true;
-        if (firstChild.nodeType !== 1 || firstChild.tagName === "SUMMARY")
+        if (firstChild.nodeType !== 1 || (firstChild as Element).tagName === "SUMMARY")
           continue;
-        let child: Dynamic = firstChild;
+        let child = firstChild as Element;
         if (
           (child.textContent ?? "").trim() !== "" ||
           mediaElementPattern.test(child.tagName) ||
@@ -145,24 +168,24 @@ function inspectCaptureLayout(
       }
       return false;
     },
-    isNearlyTransparent: Dynamic = (element: Element): Dynamic =>
+    isNearlyTransparent = (element: Element): boolean =>
       parseFloat(getComputedStyle(element).opacity) <= 0.05,
-    isInsideClippedAncestor: Dynamic = (element: Element): Dynamic => {
+    isInsideClippedAncestor = (element: Element): boolean => {
       for (
-        let parentElement: Dynamic = element.parentElement;
+        let parentElement = element.parentElement;
         parentElement !== null && parentElement !== body;
         parentElement = parentElement.parentElement
       )
         if (isNearlyTransparent(parentElement)) return true;
       return false;
     },
-    hasRunningAnimation: Dynamic = (element: Element): Dynamic => {
+    hasRunningAnimation = (element: Element): boolean => {
       try {
-        let documentTimeline: Dynamic = defaultView && defaultView.DocumentTimeline;
+        let documentTimeline = defaultView && defaultView.DocumentTimeline;
         return element
           .getAnimations()
           .some(
-            (animation?: Dynamic): Dynamic =>
+            (animation: Animation): boolean =>
               animation.timeline !== null &&
               !(documentTimeline && animation.timeline instanceof documentTimeline),
           );
@@ -170,13 +193,13 @@ function inspectCaptureLayout(
         return false;
       }
     },
-    elements: Dynamic = root.querySelectorAll("*");
+    elements = root.querySelectorAll("*");
   for (
-    let elementIndex: Dynamic = 0;
+    let elementIndex = 0;
     elementIndex < elements.length && elementIndex < 2e4 && !callback();
     elementIndex++
   ) {
-    let element: Dynamic = elements[elementIndex];
+    let element = elements[elementIndex];
     if (
       (element.namespaceURI !== "http://www.w3.org/1999/xhtml" &&
         !mediaElementPattern.test(element.tagName)) ||
@@ -185,13 +208,13 @@ function inspectCaptureLayout(
       !isVisible(element)
     )
       continue;
-    let styles: Dynamic = getComputedStyle(element);
-    if (element.tagName === "DETAILS" && !element.open) {
+    let styles = getComputedStyle(element);
+    if (element.tagName === "DETAILS" && !(element as HTMLDetailsElement).open) {
       hasVisibleContent(element) && (state.cd += 1);
       continue;
     }
     if (mediaElementPattern.test(element.tagName)) {
-      let bounds: Dynamic = element.getBoundingClientRect();
+      let bounds = element.getBoundingClientRect();
       bounds.width > 0 &&
         bounds.height > 0 &&
         styles.visibility === "visible" &&
@@ -210,16 +233,16 @@ function inspectCaptureLayout(
       !hasRunningAnimation(element) &&
       (state.ur += 1);
   }
-  let textWalker: Dynamic = doc.createTreeWalker(root, 4),
-    range: Dynamic = doc.createRange(),
-    index: Dynamic = 0;
+  let textWalker = doc.createTreeWalker(root, 4),
+    range = doc.createRange(),
+    index = 0;
   for (
-    let textNode: Dynamic = textWalker.nextNode();
+    let textNode = textWalker.nextNode() as Text | null;
     textNode !== null && index < 2e4 && !callback();
-    textNode = textWalker.nextNode()
+    textNode = textWalker.nextNode() as Text | null
   ) {
     if (textNode.data.trim() === "") continue;
-    let parentElement: Dynamic = textNode.parentElement;
+    let parentElement = textNode.parentElement;
     if (
       parentElement === null ||
       parentElement.closest("script,style,template,noscript") !== null ||
@@ -227,13 +250,13 @@ function inspectCaptureLayout(
       isInsideClosedDetails(parentElement)
     )
       continue;
-    let parentStyles: Dynamic = getComputedStyle(parentElement);
+    let parentStyles = getComputedStyle(parentElement);
     if (parentStyles.display === "none" || parentStyles.visibility !== "visible")
       continue;
     range.selectNodeContents(textNode);
-    let clientRects: Dynamic = range.getClientRects();
-    for (let rectIndex: Dynamic = 0; rectIndex < clientRects.length; rectIndex++) {
-      let rect: Dynamic = clientRects[rectIndex];
+    let clientRects = range.getClientRects();
+    for (let rectIndex = 0; rectIndex < clientRects.length; rectIndex++) {
+      let rect = clientRects[rectIndex];
       rect.height < 0.5 ||
         rect.width < 0.5 ||
         ((index += 1),

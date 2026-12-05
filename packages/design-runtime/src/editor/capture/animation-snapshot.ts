@@ -1,41 +1,59 @@
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+// 本文件的函数体会经 `toString()` 注入预览页，必须自包含，不能引用模块作用域。
 
-function captureAnimationStates(documentRoot?: Dynamic): Dynamic {
-  let items: Dynamic = [];
+/** 暂存的动画状态：`a` 动画，`ct` 原来的时间点，`paused` 是否由我们暂停。 */
+interface AnimationState {
+  a: Animation;
+  ct: CSSNumberish | null;
+  paused?: boolean;
+}
+
+/** 需要探测"首帧是否不可见"的循环动画元素。 */
+interface AnimatedElementProbe {
+  a: Animation;
+  ct: CSSNumberish | null;
+  start: number;
+  dur: number;
+  el: Element;
+  pseudo: string | null;
+}
+
+/**
+ * 把页面里"尚未开始"或"页面隐藏时仍在跑"的有限动画跳到结束帧（截图看到的是动画结束状态）。
+ * 返回恢复函数：把动画放回原来的时间点并按需继续播放。
+ */
+function captureAnimationStates(documentRoot?: Document | null): () => void {
+  let items: AnimationState[] = [];
   if (documentRoot)
     try {
-      let value: Dynamic = documentRoot.getAnimations ? documentRoot.getAnimations() : [];
-      for (let animation of value as Dynamic)
+      let value = documentRoot.getAnimations ? documentRoot.getAnimations() : [];
+      for (let animation of value)
         try {
-          let timing: Dynamic = animation.effect?.getComputedTiming
+          let timing = animation.effect?.getComputedTiming
             ? animation.effect.getComputedTiming()
             : null;
           if (
             !timing ||
-            !isFinite(timing.endTime) ||
+            !isFinite(timing.endTime as number) ||
             (animation.timeline &&
               !(animation.timeline instanceof DocumentTimeline))
           )
             continue;
-          let isPending: Dynamic = animation.pending && animation.startTime === null,
-            isHiddenRunning: Dynamic = documentRoot.hidden && animation.playState === "running";
+          let isPending = animation.pending && animation.startTime === null,
+            isHiddenRunning = documentRoot.hidden && animation.playState === "running";
           if (!isPending && !isHiddenRunning) continue;
-          let state: Dynamic = {
+          let state: AnimationState = {
             a: animation,
             ct: animation.currentTime,
             paused: false,
           };
           items.push(state);
           isPending || (animation.pause(), (state.paused = true));
-          animation.currentTime = timing.endTime;
+          animation.currentTime = timing.endTime as number;
         } catch {}
     } catch {}
-  return function (): Dynamic {
-    for (let value: Dynamic = items.length - 1; value >= 0; value--) {
-      let animationState: Dynamic = items[value];
+  return function (): void {
+    for (let value = items.length - 1; value >= 0; value--) {
+      let animationState = items[value];
       try {
         animationState.a.currentTime = animationState.ct;
       } catch {}
@@ -45,41 +63,44 @@ function captureAnimationStates(documentRoot?: Dynamic): Dynamic {
     }
   };
 }
-function captureAnimationStyles(documentRoot?: Dynamic): Dynamic {
-  let items: Dynamic = [];
+/**
+ * 把无限循环的动画对齐到一个稳定帧（延迟之后的起点；起点完全透明或不可见时改取半周期）。
+ * 返回恢复函数：把动画放回原来的时间点。
+ */
+function captureAnimationStyles(documentRoot?: Document | null): () => void {
+  let items: AnimationState[] = [];
   if (documentRoot)
     try {
-      let value: Dynamic =
-          documentRoot.defaultView && documentRoot.defaultView.getComputedStyle,
-        animatedElements: Dynamic = [],
-        animations: Dynamic = documentRoot.getAnimations ? documentRoot.getAnimations() : [];
-      for (let animation of animations as Dynamic)
+      let value = documentRoot.defaultView && documentRoot.defaultView.getComputedStyle,
+        animatedElements: AnimatedElementProbe[] = [],
+        animations = documentRoot.getAnimations ? documentRoot.getAnimations() : [];
+      for (let animation of animations)
         try {
-          let timing: Dynamic = animation.effect?.getComputedTiming
+          let timing = animation.effect?.getComputedTiming
             ? animation.effect.getComputedTiming()
             : null;
           if (
             !timing ||
-            isFinite(timing.endTime) ||
+            isFinite(timing.endTime as number) ||
             (animation.timeline &&
               !(animation.timeline instanceof DocumentTimeline)) ||
             animation.playState !== "running"
           )
             continue;
-          let state: Dynamic = {
+          let state: AnimationState = {
             a: animation,
             ct: animation.currentTime,
           };
           items.push(state);
-          let delay: Dynamic = timing.delay || 0,
-            duration: Dynamic = timing.duration || 0,
-            startTime: Dynamic =
+          let delay = (timing.delay as number) || 0,
+            duration = (timing.duration as number) || 0,
+            startTime =
               delay >= 0 || !duration
                 ? delay
                 : delay + Math.ceil(-delay / duration) * duration;
           animation.currentTime = startTime;
-          let effect: Dynamic = animation.effect,
-            targetElement: Dynamic = effect && effect.target;
+          let effect = animation.effect as KeyframeEffect | null,
+            targetElement = effect && effect.target;
           value &&
             targetElement &&
             targetElement.nodeType === 1 &&
@@ -93,20 +114,20 @@ function captureAnimationStyles(documentRoot?: Dynamic): Dynamic {
               pseudo: (effect && effect.pseudoElement) || null,
             });
         } catch {}
-      for (let index: Dynamic = 0; index < animatedElements.length; index++)
+      for (let index = 0; index < animatedElements.length; index++)
         try {
-          let animatedElement: Dynamic = animatedElements[index],
-            callback: Dynamic = (): Dynamic => {
-              let computedStyle: Dynamic = value(animatedElement.el, animatedElement.pseudo);
+          let animatedElement = animatedElements[index],
+            callback = (): boolean => {
+              let computedStyle = (value as Window["getComputedStyle"])(animatedElement.el, animatedElement.pseudo);
               if (
                 computedStyle.opacity === "0" ||
                 computedStyle.visibility === "hidden" ||
                 computedStyle.display === "none"
               )
                 return true;
-              let transform: Dynamic = computedStyle.transform || "";
+              let transform = computedStyle.transform || "";
               if (transform.indexOf("matrix(") === 0) {
-                let matrixValues: Dynamic = transform.slice(7, -1).split(",");
+                let matrixValues = transform.slice(7, -1).split(",");
                 return (
                   Math.abs(
                     Number(matrixValues[0]) * Number(matrixValues[3]) -
@@ -115,7 +136,7 @@ function captureAnimationStyles(documentRoot?: Dynamic): Dynamic {
                 );
               }
               if (transform.indexOf("matrix3d(") === 0) {
-                let matrixValues: Dynamic = transform.slice(9, -1).split(",");
+                let matrixValues = transform.slice(9, -1).split(",");
                 return Number(matrixValues[0]) === 0 || Number(matrixValues[5]) === 0;
               }
               return false;
@@ -125,8 +146,8 @@ function captureAnimationStyles(documentRoot?: Dynamic): Dynamic {
             callback() && (animatedElement.a.currentTime = animatedElement.ct));
         } catch {}
     } catch {}
-  return function (): Dynamic {
-    for (let value: Dynamic = items.length - 1; value >= 0; value--)
+  return function (): void {
+    for (let value = items.length - 1; value >= 0; value--)
       try {
         items[value].a.currentTime = items[value].ct;
       } catch {}

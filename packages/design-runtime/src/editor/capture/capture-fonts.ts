@@ -1,25 +1,47 @@
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+// 本文件的函数体会经 `toString()` 注入预览页，必须自包含，不能引用模块作用域。
 
+/** 收集到的一条 `@font-face` 规则：`css` 是文本，`base` 是解析相对地址用的样式表地址。 */
+export interface CapturedFontFace {
+  css: string;
+  base: string | undefined;
+}
+
+/** 预览页提供的样式能力（预览页的 window 或测试替身）。 */
+interface CaptureFontPlatform {
+  matchMedia?: (query: string) => { matches: boolean };
+  CSS?: { supports?: (condition: string) => boolean };
+}
+
+/** 可能带媒体或条件的样式规则（`@media`、`@supports`、`@import`）。 */
+type ConditionalRule = CSSRule & {
+  media?: { mediaText?: string };
+  conditionText?: string;
+  styleSheet?: CSSStyleSheet | null;
+  href?: string;
+  cssRules?: CSSRuleList;
+};
+
+/**
+ * 遍历页面的所有样式表（含 `@import`、`@media` 内、adoptedStyleSheets），收集 `@font-face` 规则；
+ * 跨域读不了的样式表改用 fetch，仍失败则往 `warnings` 追加警告。
+ */
 async function resolveCaptureFonts(
-  document?: Dynamic,
-  platform?: Dynamic,
-  warnings?: Dynamic,
-): Promise<Dynamic> {
-  let items: Dynamic = [],
-    values: Dynamic = new Set();
-  function value(stylesheetUrl?: Dynamic): Dynamic {
-    let fontMatch: Dynamic =
+  document: Document,
+  platform: CaptureFontPlatform,
+  warnings: string[],
+): Promise<CapturedFontFace[]> {
+  let items: CapturedFontFace[] = [],
+    values = new Set<unknown>();
+  function value(stylesheetUrl: string): boolean {
+    let fontMatch =
         /[?&]family=([^:&]+):ital,wght@([01]),([\d.]+)&/.exec(stylesheetUrl),
-      fonts: Dynamic = document.fonts;
+      fonts = document.fonts;
     if (!fontMatch || !fonts) return true;
-    let fontFamily: Dynamic = fontMatch[1].replace(/\+/g, " ").toLowerCase(),
-      fontStyle: Dynamic = fontMatch[2] === "1" ? "italic" : "normal",
-      fontWeight: Dynamic = fontMatch[3].replace("..", " ");
+    let fontFamily = fontMatch[1].replace(/\+/g, " ").toLowerCase(),
+      fontStyle = fontMatch[2] === "1" ? "italic" : "normal",
+      fontWeight = fontMatch[3].replace("..", " ");
     try {
-      for (let font of fonts as Dynamic)
+      for (let font of fonts as unknown as Iterable<FontFace>)
         if (
           font.status !== "unloaded" &&
           font.status !== "error" &&
@@ -33,13 +55,13 @@ async function resolveCaptureFonts(
     }
     return false;
   }
-  async function fetchStylesheet(stylesheetUrl?: Dynamic): Promise<Dynamic> {
+  async function fetchStylesheet(stylesheetUrl: string): Promise<void> {
     try {
-      let response: Dynamic = await fetch(stylesheetUrl);
+      let response = await fetch(stylesheetUrl);
       if (!response.ok) throw new Error("http " + response.status);
-      let fontFaceRules: Dynamic =
+      let fontFaceRules =
         (await response.text()).match(/@font-face\s*{[^}]*}/g) || [];
-      for (let index: Dynamic = 0; index < fontFaceRules.length; index++)
+      for (let index = 0; index < fontFaceRules.length; index++)
         items.push({
           css: fontFaceRules[index],
           base: stylesheetUrl,
@@ -52,9 +74,9 @@ async function resolveCaptureFonts(
       );
     }
   }
-  function supportsMedia(rule?: Dynamic): Dynamic {
+  function supportsMedia(rule: ConditionalRule): boolean {
     try {
-      let mediaQuery: Dynamic = rule.media && rule.media.mediaText;
+      let mediaQuery = rule.media && rule.media.mediaText;
       if (mediaQuery)
         return platform.matchMedia ? platform.matchMedia(mediaQuery).matches : true;
       if (
@@ -67,9 +89,9 @@ async function resolveCaptureFonts(
     return true;
   }
   async function visitStylesheet(
-    stylesheet?: Dynamic,
-    baseUrl?: Dynamic,
-  ): Promise<Dynamic> {
+    stylesheet: CSSStyleSheet | null | undefined,
+    baseUrl: string | undefined,
+  ): Promise<void> {
     if (
       !stylesheet ||
       values.has(stylesheet) ||
@@ -78,7 +100,7 @@ async function resolveCaptureFonts(
       return;
     values.add(stylesheet);
     stylesheet.href && values.add(stylesheet.href);
-    let ownerNode: Dynamic = stylesheet.ownerNode;
+    let ownerNode = stylesheet.ownerNode as Element | null;
     if (
       stylesheet.href &&
       ownerNode &&
@@ -87,7 +109,7 @@ async function resolveCaptureFonts(
       !value(stylesheet.href)
     )
       return;
-    let rules: Dynamic;
+    let rules: CSSRuleList;
     try {
       rules = stylesheet.cssRules;
     } catch {
@@ -97,11 +119,11 @@ async function resolveCaptureFonts(
     await visitRules(rules, stylesheet.href || baseUrl);
   }
   async function visitRules(
-    rules?: Dynamic,
-    baseUrl?: Dynamic,
-  ): Promise<Dynamic> {
-    for (let index: Dynamic = 0; index < rules.length; index++) {
-      let rule: Dynamic = rules[index];
+    rules: CSSRuleList,
+    baseUrl: string | undefined,
+  ): Promise<void> {
+    for (let index = 0; index < rules.length; index++) {
+      let rule = rules[index] as ConditionalRule;
       if (rule.type === CSSRule.FONT_FACE_RULE)
         items.push({
           css: rule.cssText,
@@ -111,7 +133,7 @@ async function resolveCaptureFonts(
         if (!supportsMedia(rule)) continue;
         if (rule.styleSheet) await visitStylesheet(rule.styleSheet, baseUrl);
         else if (rule.href) {
-          let href: Dynamic = rule.href;
+          let href: string = rule.href;
           try {
             href = new URL(rule.href, baseUrl).href;
           } catch {}
@@ -124,33 +146,34 @@ async function resolveCaptureFonts(
     }
   }
   try {
-    for (let index: Dynamic = 0; index < document.styleSheets.length; index++)
+    for (let index = 0; index < document.styleSheets.length; index++)
       await visitStylesheet(document.styleSheets[index], document.baseURI);
-    let adoptedSheets: Dynamic = document.adoptedStyleSheets || [];
-    for (let index: Dynamic = 0; index < adoptedSheets.length; index++)
+    let adoptedSheets = document.adoptedStyleSheets || [];
+    for (let index = 0; index < adoptedSheets.length; index++)
       await visitStylesheet(adoptedSheets[index], document.baseURI);
   } catch {}
   return items;
 }
+/** 页面里已加载、却没被内联的字体（会退回后备字体）逐个往 `warnings` 追加一条警告。 */
 function collectUsedFontFaces(
-  document?: Dynamic,
-  items?: Dynamic,
-  warnings?: Dynamic,
-): Dynamic {
+  document: Document,
+  items: readonly CapturedFontFace[],
+  warnings: string[],
+): void {
   try {
     if (!document.fonts || !document.fonts.forEach) return;
-    let callback: Dynamic = (familyName?: Dynamic): Dynamic =>
+    let callback = (familyName: string): string =>
         familyName.replace(/^\s*["']?|["']?\s*$/g, "").toLowerCase(),
-      state: Dynamic = {};
-    for (let index: Dynamic = 0; index < items.length; index++) {
-      let value: Dynamic = items[index].css.match(
+      state: Record<string, number> = {};
+    for (let index = 0; index < items.length; index++) {
+      let value = items[index].css.match(
         /font-family\s*:\s*([^;}]+)/i,
       );
       value && (state[callback(value[1])] = 1);
     }
-    let reportedFallbacks: Dynamic = {};
-    document.fonts.forEach((fontFace?: Dynamic): Dynamic => {
-      let value: Dynamic = callback(fontFace.family);
+    let reportedFallbacks: Record<string, number> = {};
+    document.fonts.forEach((fontFace: FontFace): void => {
+      let value = callback(fontFace.family);
       fontFace.status === "loaded" &&
         !state[value] &&
         !reportedFallbacks[value] &&
