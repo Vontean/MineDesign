@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  createComponentInspector,
   extractComponentPropDocs,
   groupComponentsForCatalog,
   inspectComponentForCatalog,
@@ -233,5 +234,29 @@ describe("component-props 模型分析", () => {
     });
     expect(missing.playground.supported).toBe(false);
     expect(missing.playground.reason).toBe("no-bundle");
+  });
+});
+
+describe("createComponentInspector", () => {
+  const bundle = { dts: [{ path: "index.d.ts", text: SHOWCASE_DTS }], js: "export {}", namespace: "Pine", header: undefined } as never;
+  const button = { name: "Button", previewHtml: "<div></div>", types: undefined } as never;
+
+  it("同一组件只分析一次，反复读取得到同一结果", () => {
+    const inspect = createComponentInspector(bundle, true);
+    const first = inspect(button);
+    expect(first.playground.supported).toBe(true);
+    expect(inspect(button)).toBe(first);
+  });
+
+  it("预览不能实时运行时，试玩标为静态", () => {
+    const model = createComponentInspector(bundle, false)(button);
+    expect(model.playground.supported).toBe(false);
+    expect(model.playground.reason).toBe("static");
+  });
+
+  it("没有脚本产物或组件没有预览时不支持试玩", () => {
+    expect(createComponentInspector({ ...(bundle as object), js: null } as never, true)(button).playground.supported).toBe(false);
+    const noPreview = createComponentInspector(bundle, true)({ name: "Button" } as never);
+    expect(noPreview.playground.reason).toBe("no-preview");
   });
 });

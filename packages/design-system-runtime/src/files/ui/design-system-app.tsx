@@ -64,7 +64,7 @@ import { hostDrawsReadOnly, subscribeHostSaveChrome } from "../../host/frame-bri
 import { deleteTypographyGroup, renameAssetFile, renameTypographyGroup, replaceInlineFileWithPointer } from "../../model/asset-commands";
 import { assessAssetReclamation, assetStorageUsageMessage, getAssetsCatalogState, inlineStorageFallbackMessage, missingAssetsMessage, refreshAssetsCatalog, resolveAssetsCapability, subscribeAssetsState } from "../../model/asset-store";
 import { inferComponentPropControls } from "../../model/component-inference";
-import { type ComponentInspectionModel, inspectComponentForCatalog } from "../../model/component-props";
+import { createComponentInspector } from "../../model/component-props";
 import { humanizeDocumentFilename } from "../../model/derive-system";
 import { deleteDesignSystemFiles, fileFitsInlineBudgets, renameDesignSystemFile, sanitizeUploadFileName, setAdditionalDocument, setDesignSystemFile, setDesignSystemReadme } from "../../model/file-commands";
 import type { AssetsDensity, AssetsSurfaceMode, AssetsViewMode, AssetPreviewSurface } from "../../contracts/editor-runtime";
@@ -1477,35 +1477,16 @@ function DesignSystemApp(): React.ReactElement {
         : undefined,
     staticStatusInfo = previewStaticStatus(snapshot),
     previewsRunnable = staticStatusInfo.staticReason === "",
-    inspectComponentForView = reactArtifactRoot.useMemo(() => {
-      const cache = new Map<string, ComponentInspectionModel>();
-      const bundleDts = snapshot.bundle.dts.map((bundleFile) => bundleFile.text);
-      const hasLiveBundle =
-        snapshot.bundle.js !== null && snapshot.bundle.js !== "";
-      return (component: EditorComponent): ComponentInspectionModel => {
-        const cached = cache.get(component.name);
-        if (cached !== undefined) {
-          return cached;
-        }
-        const model = inspectComponentForCatalog({
-          name: component.name,
-          dtsTexts: [component.types, ...bundleDts],
-          hasPreview: component.previewHtml !== undefined,
-          hasLiveBundle,
-          bundleNamespace: snapshot.bundle.namespace,
-          isStatic: !previewsRunnable,
-          declaredComponents: snapshot.bundle.header?.components,
-        });
-        cache.set(component.name, model);
-        return model;
-      };
-    }, [
-      snapshot.bundle.dts,
-      snapshot.bundle.js,
-      snapshot.bundle.namespace,
-      snapshot.bundle.header?.components,
-      previewsRunnable,
-    ]),
+    inspectComponentForView = reactArtifactRoot.useMemo(
+      () => createComponentInspector(snapshot.bundle, previewsRunnable),
+      [
+        snapshot.bundle.dts,
+        snapshot.bundle.js,
+        snapshot.bundle.namespace,
+        snapshot.bundle.header?.components,
+        previewsRunnable,
+      ],
+    ),
     announceDropLimit = (limit: number) =>
       showEditorNotification(
         String(limit) +
