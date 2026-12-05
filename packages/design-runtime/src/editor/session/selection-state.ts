@@ -5,7 +5,7 @@ import type { Dynamic } from "../../runtime-types";
 import type { SessionSelection } from "../../contracts/canvas";
 import { keyConsumesSelectionSync } from "./selection-retarget";
 
-/** 与 React.RefObject 结构一致；不引入 react 类型以免依赖声明缺失。 */
+/** 只读写 current 的最小 ref 形状，与 React.RefObject 兼容。 */
 export interface Ref<T> {
   current: T;
 }
