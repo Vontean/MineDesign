@@ -45,14 +45,14 @@ function captureDomSnapshot(
         null
       );
     },
-    isIgnoredElement: Dynamic = (element?: Dynamic): Dynamic => {
+    isIgnoredElement: Dynamic = (element: Element): Dynamic => {
       if (state[element.tagName.toUpperCase()] === 1) return true;
       for (let index: Dynamic = 0; index < skippedAttributes.length; index++)
         if (element.hasAttribute(skippedAttributes[index])) return true;
       return false;
     },
     entries: Dynamic = new Map(),
-    hasTransparentAncestor: Dynamic = (element?: Dynamic): Dynamic => {
+    hasTransparentAncestor: Dynamic = (element: Element): Dynamic => {
       let entry: Dynamic = entries.get(element);
       if (entry !== undefined) return entry;
       let parentElement: Dynamic = element === rootElement ? null : callback(element),
@@ -76,18 +76,18 @@ function captureDomSnapshot(
       visibilityCache.set(element, isHidden);
       return isHidden;
     },
-    isDisplayHidden: Dynamic = (element?: Dynamic): Dynamic => {
+    isDisplayHidden: Dynamic = (element: Element): Dynamic => {
       let display: Dynamic = getComputedStyle(element).display;
       return display === "contents" ||
         typeof element.checkVisibility != "function"
         ? display === "none"
         : !element.checkVisibility();
     },
-    isInlineHidden: Dynamic = (element?: Dynamic): Dynamic =>
+    isInlineHidden: Dynamic = (element: Element): Dynamic =>
       captureOptions && captureOptions.inlineVisibility
         ? hasHiddenAncestor(element)
         : /^(hidden|collapse)$/.test(getComputedStyle(element).visibility),
-    findContainingBlock: Dynamic = (element?: Dynamic): Dynamic => {
+    findContainingBlock: Dynamic = (element: Element): Dynamic => {
       let position: Dynamic = getComputedStyle(element).position,
         parentElement: Dynamic = callback(element);
       if (position !== "absolute" && position !== "fixed") return parentElement;
@@ -119,7 +119,7 @@ function captureDomSnapshot(
       return position === "fixed" ? null : parentElement;
     },
     clippingCache: Dynamic = new Map(),
-    getClippingRect: Dynamic = (element?: Dynamic): Dynamic => {
+    getClippingRect: Dynamic = (element: Element): Dynamic => {
       if (element === rootElement) return null;
       if (clippingCache.has(element)) return clippingCache.get(element);
       let containingBlock: Dynamic = findContainingBlock(element),
@@ -176,7 +176,7 @@ function captureDomSnapshot(
     collectRectangles: Dynamic = (rootElementForRects?: Dynamic, anchorId?: Dynamic): Dynamic => {
       let rectangles: Dynamic = [],
         index: Dynamic = 0,
-        collectElementRectangles: Dynamic = (element?: Dynamic): Dynamic => {
+        collectElementRectangles: Dynamic = (element: Element): Dynamic => {
           if (++index > maxVisitedElements || hasTransparentAncestor(element) || isDisplayHidden(element))
             return;
           let clipRect: Dynamic = getClippingRect(element),
@@ -282,7 +282,7 @@ function captureDomSnapshot(
         );
       }
     },
-    collectLinks: Dynamic = (element?: Dynamic): Dynamic => {
+    collectLinks: Dynamic = (element: Element): Dynamic => {
       if (
         flag ||
         isIgnoredElement(element) ||

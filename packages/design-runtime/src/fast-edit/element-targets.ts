@@ -21,7 +21,7 @@ var nearestRawTemplateParent: Dynamic;
 var isSuitableTextTarget: Dynamic;
 var containsOnlyTemplateInterpolation: Dynamic;
 var directTargetText: Dynamic;
-function parseTargetTemplate(html?: Dynamic): Dynamic {
+function parseTargetTemplate(html: string): Dynamic {
   let template: Dynamic = (document as Dynamic).createElement("template");
   template.innerHTML = toParserHtml(html);
   return template.content;
@@ -88,7 +88,7 @@ function resolveClickedElementTarget(
   selectorPath?: Dynamic,
   hit?: Dynamic,
   handles?: Dynamic,
-  html?: Dynamic,
+  html?: string,
   prefix?: Dynamic,
 ): Dynamic {
   let pathTarget: Dynamic =
@@ -117,7 +117,7 @@ function resolveClickedElementTarget(
 }
 async function resolveFastEditClickTarget(
   webview?: Dynamic,
-  html?: Dynamic,
+  html?: string,
   click?: Dynamic,
   options?: Dynamic,
   prefix?: Dynamic,

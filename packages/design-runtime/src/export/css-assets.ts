@@ -60,7 +60,7 @@ ${css}
 }
 async function inlineExportCssImports(
   css?: Dynamic,
-  path?: Dynamic,
+  path?: string,
   resolveAsset?: Dynamic,
   assets?: Dynamic,
   depth?: Dynamic,
@@ -104,7 +104,7 @@ async function inlineExportCssImports(
 }
 async function replaceCssAssetUrlsWithIds(
   css?: Dynamic,
-  path?: Dynamic,
+  path?: string,
   resolveAsset?: Dynamic,
   assets?: Dynamic,
 ): Promise<Dynamic> {
@@ -143,7 +143,7 @@ async function replaceCssAssetUrlsWithIds(
 }
 async function inlineExportCssAssetUrls(
   css?: Dynamic,
-  path?: Dynamic,
+  path?: string,
   resolveAsset?: Dynamic,
   assets?: Dynamic,
   warnings?: Dynamic,

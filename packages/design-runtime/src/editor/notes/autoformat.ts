@@ -255,7 +255,7 @@ export function installEditorNotesAutoformat(): () => void {
       );
       return caretRange ? [caretRange.startContainer, caretRange.startOffset] : null;
     };
-    NotesAutoformatExecCommand = (text?: Dynamic): Dynamic => {
+    NotesAutoformatExecCommand = (text: string): Dynamic => {
       text && (document as Dynamic).execCommand("insertText", false, text);
     };
     NotesAutoformatOnPasteOnDropOnDragStartConfig = {

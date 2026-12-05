@@ -38,7 +38,7 @@ function pickerSearchInitialIndex(
     [
       findLabelIndex((label?: Dynamic): Dynamic => label === normalizedQuery),
       findLabelIndex((label?: Dynamic): Dynamic => label.startsWith(normalizedQuery)),
-    ].find((index?: Dynamic): Dynamic => index >= 0) ?? 0
+    ].find((index: number): Dynamic => index >= 0) ?? 0
   );
 }
 function pickerSearchKeyHandler(

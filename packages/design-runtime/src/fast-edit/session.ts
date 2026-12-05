@@ -47,7 +47,7 @@ var distanceBetweenArtboards: Dynamic;
 var normalizeFastEditThrownError: Dynamic;
 var rehydrateFastEditHtml: Dynamic;
 var resolveTemplateHandleId: Dynamic;
-function readTemplateInputDefaults(html?: Dynamic): Dynamic {
+function readTemplateInputDefaults(html: string): Dynamic {
   let defaults: Dynamic = {};
   try {
     let value: Dynamic = JSON.parse(
@@ -113,7 +113,7 @@ function removeHelmetHandleIds(html?: Dynamic, prefix?: Dynamic): Dynamic {
 }
 function resolveRenderedElementPath(
   selectorPath?: Dynamic,
-  html?: Dynamic,
+  html?: string,
   prefix?: Dynamic,
 ): Dynamic {
   let segments: Dynamic = selectorPath.split(" > "),
@@ -166,7 +166,7 @@ function resolveRenderedElementPath(
 function resolveTemplateHandleIds(
   ids?: Dynamic,
   templateHandles?: Dynamic,
-  html?: Dynamic,
+  html?: string,
   prefix?: Dynamic,
 ): Dynamic {
   if (ids.length === 0 || !/^[a-z]{1,8}$/.test(prefix))

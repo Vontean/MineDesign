@@ -95,7 +95,7 @@ function ShadowEditor({
       <PropertyRow
         label={uiMessage("inspector.effectPopup.offset")}
         disabled={isDisabled}
-        onPress={(element?: Dynamic): Dynamic =>
+        onPress={(element: Element): Dynamic =>
           element.querySelector("input")?.focus()
         }
       >

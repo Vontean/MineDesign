@@ -20,7 +20,7 @@ function PropertyGridColumnsRow({
     fallbackColumnCount: Dynamic = parseEqualGridColumns(state.fallback),
     minColumns: Dynamic = state.spec?.min ?? 1,
     maxColumns: Dynamic = state.spec?.max ?? 12,
-    commitColumnsText: Dynamic = (text?: Dynamic): Dynamic => {
+    commitColumnsText: Dynamic = (text: string): Dynamic => {
       let trimmedText: Dynamic = text.trim();
       if (!trimmedText) {
         onCommit(state.prop, null);
@@ -93,7 +93,7 @@ function PropertyGridSpanRow({
         }
         aria-label={state.label}
         disabled={state.disabled}
-        onCommitText={(text?: Dynamic): Dynamic => {
+        onCommitText={(text: string): Dynamic => {
           let trimmedText: Dynamic = text.trim();
           if (!trimmedText) return commitSpan(1);
           let parsedSpan: Dynamic = /^\d{1,2}$/.test(trimmedText)

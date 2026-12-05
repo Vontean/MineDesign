@@ -32,7 +32,7 @@ var PROMPT_STRUCTURAL_ELEMENT_TAGS: Dynamic;
 var boundedPromptNumber: Dynamic;
 var FAST_EDIT_PROMPT_PHRASES: Dynamic;
 function limitArtboardPromptHtml(
-  html?: Dynamic,
+  html?: string,
   target?: Dynamic,
   click?: Dynamic,
   element?: Dynamic,
@@ -93,9 +93,9 @@ function cropArtboardPromptHtml(
       html.includes(outerHTML) || (isVerbatim = false);
       return outerHTML;
     },
-    omittedSiblings: Dynamic = (count?: Dynamic): Dynamic =>
+    omittedSiblings: Dynamic = (count: number): Dynamic =>
       count > 0 ? [element(count)] : [],
-    escapeText: Dynamic = (text?: Dynamic): Dynamic => {
+    escapeText: Dynamic = (text: string): Dynamic => {
       let escapeContainer: Dynamic = (document as Dynamic).createElement("div");
       escapeContainer.textContent = text;
       return escapeContainer.innerHTML;
@@ -177,7 +177,7 @@ function cropArtboardPromptHtml(
       }
     : null;
 }
-function truncateLargeDataUris(text?: Dynamic): Dynamic {
+function truncateLargeDataUris(text: string): Dynamic {
   let result: Dynamic = "",
     copyOffset: Dynamic = 0;
   for (
@@ -361,7 +361,7 @@ function buildFastEditPrompt(promptContext?: Dynamic): Dynamic {
               : "");
     },
     validTypedElements: Dynamic = (promptContext.typed?.elements ?? []).filter(
-      (element?: Dynamic): Dynamic => isSafeIdentifier(element.id),
+      (element: Element): Dynamic => isSafeIdentifier(element.id),
     ),
     listedTypedElements: Dynamic = validTypedElements.slice(0, MAX_PROMPT_LIST_ITEMS),
     describeLastMade: Dynamic = (artboardId?: Dynamic, elementId?: Dynamic): Dynamic =>
@@ -377,7 +377,7 @@ function buildFastEditPrompt(promptContext?: Dynamic): Dynamic {
       listedTypedElements.length > 0
         ? FAST_EDIT_PROMPT_PHRASES.typedOn(
             promptContext.shown.id,
-            listedTypedElements.map((element?: Dynamic): Dynamic => describeSelection(element)),
+            listedTypedElements.map((element: Element): Dynamic => describeSelection(element)),
             validTypedElements.length -
               listedTypedElements.length +
               Number(
@@ -994,7 +994,7 @@ export {
 export function installFastEditPromptContext(): () => void {
   return () => {
     fastEditUtf8Encoder = new TextEncoder();
-    fastEditUtf8Size = (text?: Dynamic): Dynamic =>
+    fastEditUtf8Size = (text: string): Dynamic =>
       fastEditUtf8Encoder.encode(text).length;
     MAX_INLINE_DATA_URI_CHARS = 16e3;
     MAX_DATA_URI_SCAN_CHARS = 1e5;
@@ -1011,7 +1011,7 @@ export function installFastEditPromptContext(): () => void {
     MAX_PROMPT_TAG_NAME_CHARS = 80;
     MAX_PROMPT_LIST_ITEMS = 8;
     MAX_PROMPT_HISTORY_ENTRIES = 8;
-    utf8PromptSize = (text?: Dynamic): Dynamic =>
+    utf8PromptSize = (text: string): Dynamic =>
       new TextEncoder().encode(text).length;
     countPromptBytes = (turns?: Dynamic): Dynamic =>
       turns.reduce(
@@ -1128,11 +1128,11 @@ export function installFastEditPromptContext(): () => void {
         ),
       );
     FAST_EDIT_PROMPT_PHRASES = {
-      design: (count?: Dynamic): Dynamic =>
+      design: (count: number): Dynamic =>
         "[design] " +
         String(count) +
         (count === 1 ? " artboard:" : " artboards:"),
-      notListed: (count?: Dynamic): Dynamic =>
+      notListed: (count: number): Dynamic =>
         "and " +
         String(count) +
         " more, the farthest from here, not listed: selectors match them like the others",
@@ -1160,7 +1160,7 @@ export function installFastEditPromptContext(): () => void {
       prompt: "[prompt]",
       large:
         "This artboard is large: only the part round the click is shown, with the tags that hold it. The rest is there and stays as it is. A comment that needs a part that is not shown goes to Claude.",
-      notShown: (count?: Dynamic): Dynamic =>
+      notShown: (count: number): Dynamic =>
         "<\!-- " +
         boundedPromptNumber(count, 1e5) +
         (count === 1 ? " more element" : " more elements") +
@@ -1202,7 +1202,7 @@ export function installFastEditPromptContext(): () => void {
       places: (freePlaces?: Dynamic, artboardId?: Dynamic): Dynamic =>
         "[free places] " +
         freePlaces.replace(/^FREE PLACES near it/, "near #" + artboardId),
-      pictures: (count?: Dynamic): Dynamic =>
+      pictures: (count: number): Dynamic =>
         "[pictures] " +
         String(count) +
         " attached for you to look at. They are reference only: an artboard cannot hold them.",

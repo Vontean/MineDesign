@@ -116,7 +116,7 @@ function useToolbarPress(buttonRef?: Dynamic, pressOptions?: Dynamic): Dynamic {
       },
     ).current,
     elementRef: Dynamic = (0, reactPlatformFrameHostBridge.useRef)(null),
-    callback: Dynamic = (element?: Dynamic): Dynamic => {
+    callback: Dynamic = (element: Element): Dynamic => {
       let currentElement: Dynamic = elementRef.current;
       if (element === currentElement) return;
       let items: Dynamic = ["focusin", "focusout", "keydown", "pointerdown"];

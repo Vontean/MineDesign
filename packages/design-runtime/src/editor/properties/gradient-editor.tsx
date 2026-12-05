@@ -216,7 +216,7 @@ function GradientEditor({
       hasLiveEditRef.current = true;
       onStopsLive ? onStopsLive(nextStops) : setLiveStops(nextStops);
     },
-    restoreFocus: Dynamic = (index?: Dynamic): Dynamic => {
+    restoreFocus: Dynamic = (index: number): Dynamic => {
       let activeElement: Dynamic = (document as Dynamic).activeElement,
         container: Dynamic = containerRef.current;
       if (
@@ -269,7 +269,7 @@ function GradientEditor({
       (stop?: Dynamic): Dynamic => stop.hint !== true,
     ).length,
     canRemove: Dynamic = visibleStopCount > minStops || visibleStopCount < currentStops.length,
-    canRemoveStop: Dynamic = (index?: Dynamic): Dynamic =>
+    canRemoveStop: Dynamic = (index: number): Dynamic =>
       !isDisabled &&
       currentStops.length > 0 &&
       (currentStops[index]?.hint === true ? true : visibleStopCount > minStops),
@@ -282,7 +282,7 @@ function GradientEditor({
         changed = false;
         let keptIndices: Dynamic = currentStops
           .map((stop?: Dynamic, index?: Dynamic): Dynamic => index)
-          .filter((index?: Dynamic): Dynamic => keepMask[index]);
+          .filter((index: number): Dynamic => keepMask[index]);
         keptIndices.forEach((stopIndex?: Dynamic, position?: Dynamic): Dynamic => {
           if (currentStops[stopIndex].hint !== true || !keepMask[stopIndex]) return;
           let isFirst: Dynamic = position === 0,
@@ -360,7 +360,7 @@ function GradientEditor({
       );
     },
     createPointerDownHandler: Dynamic =
-      (index?: Dynamic): Dynamic =>
+      (index: number): Dynamic =>
       (event?: Dynamic): Dynamic => {
         if (
           isDisabled ||
@@ -420,7 +420,7 @@ function GradientEditor({
               onStopsLive ? revertDrag(drag) : onLiveEnd?.())));
     },
     createKeyDownHandler: Dynamic =
-      (index?: Dynamic): Dynamic =>
+      (index: number): Dynamic =>
       (event?: Dynamic): Dynamic => {
         if (
           isDisabled ||

@@ -11,7 +11,7 @@ var reactSessionStripReveal: Dynamic;
 var jsxSessionStripReveal: Dynamic;
 var reactForDocumentLoadGate: Dynamic;
 var jsxForDocumentLoadGate: Dynamic;
-function getSessionStripScrollRow(element?: Dynamic): Dynamic {
+function getSessionStripScrollRow(element: Element): Dynamic {
   return element.querySelector("[data-mc-row]") ?? element;
 }
 function revealSessionStripControl(

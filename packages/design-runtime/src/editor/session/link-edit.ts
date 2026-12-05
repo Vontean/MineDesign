@@ -38,7 +38,7 @@ interface LinkEditDependencies {
 }
 
 /** 链接编辑结束时运行：结束画板内的文字编辑后，链接地址为空就拆掉 <a> 保留其内容，否则校验并改写 href，记录撤销、推送实时模型并重新选中；失败时提示重试。 */
-export async function commitLinkEditResult(deps: LinkEditDependencies, tid?: Dynamic,
+export async function commitLinkEditResult(deps: LinkEditDependencies, tid?: number,
         templateName?: Dynamic,
         href?: Dynamic,
         source?: Dynamic): Promise<Dynamic> {
@@ -101,7 +101,7 @@ export async function commitLinkEditResult(deps: LinkEditDependencies, tid?: Dyn
           deps.feedback.incrementSessionEpoch();
           let unwrappedTids: Dynamic = unwrappedElements
             .map(
-              (element?: Dynamic): Dynamic =>
+              (element: Element): Dynamic =>
                 parseInt(element.getAttribute("data-dc-tpl") ?? "-1", 10),
             )
             .filter((tidNumber?: Dynamic): Dynamic => tidNumber >= 0);

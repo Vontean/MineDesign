@@ -115,7 +115,7 @@ function TextSessionStrip(props?: Dynamic): Dynamic {
         value={linkDraft}
         invalid={isLinkInvalid}
         invalidHint={linkConfig.invalidHint}
-        onChange={(text?: Dynamic): Dynamic => {
+        onChange={(text: string): Dynamic => {
           setIsLinkInvalid(false);
           setLinkDraft(text);
         }}

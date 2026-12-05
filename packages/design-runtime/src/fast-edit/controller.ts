@@ -7,6 +7,7 @@ import { finishFastEditJournalTurn } from "./journal";
 import { reportFastEditOutcome } from "./outcome-metrics";
 import { applyFastEditRequest, updateFastEditHistoryFromCanvas } from "./request";
 import { FAST_EDIT_ERROR_MESSAGES, FAST_EDIT_SANDBOX_START_TIMEOUT_MS, withFastEditTimeout } from "./session";
+import type { DesignCommentAnchor } from "../contracts/comment-anchor";
 
 var FAST_EDIT_COMPLETION_MESSAGES: Dynamic;
 var COMMENT_FAST_EDIT_TIMEOUT_MS: Dynamic;
@@ -25,7 +26,7 @@ var describeFastEditHandoff: Dynamic;
 var sleepFastEdit: Dynamic;
 var MAX_FAST_EDIT_CLICK_CONTEXT_CHARS: Dynamic;
 var COMMENT_NEAREST_ARTBOARD_DISTANCE: Dynamic;
-function truncateUtf8Text(text?: Dynamic, maxBytes?: Dynamic): Dynamic {
+function truncateUtf8Text(text?: string, maxBytes?: Dynamic): Dynamic {
   let encoder: Dynamic = new TextEncoder(),
     result: Dynamic = "",
     bytes: Dynamic = 0;
@@ -36,7 +37,7 @@ function truncateUtf8Text(text?: Dynamic, maxBytes?: Dynamic): Dynamic {
   }
   return result.trim();
 }
-function commentPinnedFile(anchor?: Dynamic, files?: Dynamic): Dynamic {
+function commentPinnedFile(anchor?: DesignCommentAnchor, files?: Dynamic): Dynamic {
   let parsedAnchor: Dynamic =
     anchor === null ? null : parseDesignCommentAnchor(anchor);
   return parsedAnchor === null || !("fileHash" in parsedAnchor)
@@ -299,14 +300,14 @@ function createFastEditController(
           editContext
             .host()
             .canvas.pageIs(
-              (pageId?: Dynamic): Dynamic =>
+              (pageId: string): Dynamic =>
                 stableAnchorHash(pageId) === anchor.pageHash,
             )
             ? findNearbyCommentArtboards(
                 editContext.host().canvas.boards(),
                 anchor.x,
                 anchor.y,
-                (file?: Dynamic): Dynamic => visibleFiles.includes(file),
+                (file: string): Dynamic => visibleFiles.includes(file),
               )
             : null,
         nearbyTargets: Dynamic = nearbyBoards ?? [],
@@ -335,8 +336,8 @@ function createFastEditController(
           anchor,
           targetBoard,
           async (
-            path?: Dynamic,
-            tid?: Dynamic,
+            path?: string,
+            tid?: number,
             fingerprint?: Dynamic,
           ): Promise<Dynamic> =>
             (
@@ -570,7 +571,7 @@ function createFastEditController(
         callback: Dynamic = (): Dynamic => controller.abort(),
         scheduleTimeout: Dynamic =
           options.timer ??
-          ((delayMs?: Dynamic, onTimeout?: Dynamic): Dynamic => {
+          ((delayMs?: number, onTimeout?: Dynamic): Dynamic => {
             let timer: Dynamic = setTimeout(onTimeout, delayMs);
             return (): Dynamic => clearTimeout(timer);
           }),

@@ -104,7 +104,7 @@ function outlineAncestorMap(nodes?: Dynamic): Dynamic {
   for (let value of nodes as Dynamic) callback(value, []);
   return entries;
 }
-function isOutlineRowTarget(element?: Dynamic): Dynamic {
+function isOutlineRowTarget(element: Element): Dynamic {
   return (
     element.closest('[data-testid="dc-outline"] [role="treeitem"]') != null &&
     element.closest("button, input") == null
@@ -122,9 +122,9 @@ export {
 };
 export function installEditorOutlineTree(): () => void {
   return () => {
-    OutlineTreeHandler = (fileKey?: Dynamic): Dynamic => `ab:${fileKey}`;
+    OutlineTreeHandler = (fileKey: string): Dynamic => `ab:${fileKey}`;
     outlineObjectRowKey = (objectId?: Dynamic): Dynamic => `ob:${objectId}`;
-    outlineElementRowKey = (fileKey?: Dynamic, tid?: Dynamic): Dynamic =>
+    outlineElementRowKey = (fileKey?: string, tid?: Dynamic): Dynamic =>
       `el:${fileKey ?? ""}:${tid}`;
     OutlineTreeMatches = (): Dynamic =>
       typeof matchMedia == "function" &&

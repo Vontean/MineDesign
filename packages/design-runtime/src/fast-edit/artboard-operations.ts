@@ -66,7 +66,7 @@ function sanitizeArtboardTitle(
     .slice(0, maxChars);
 }
 function serializeFastEditArtboard(
-  id?: Dynamic,
+  id?: string,
   board?: Dynamic,
   pageAttributes: Dynamic = "",
 ): Dynamic {

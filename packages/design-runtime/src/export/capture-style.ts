@@ -127,7 +127,7 @@ function captureElementStyle(
     },
     urlPattern: Dynamic =
       /^[A-Z_a-z\xC0-\xD6\xD8-\xF6\xF8-\u02FF\u0370-\u037D\u037F-\u1FFF\u200C-\u200D\u2070-\u218F\u2C00-\u2FEF\u3001-\uD7FF\uF900-\uFDCF\uFDF0-\uFFFD\u{10000}-\u{EFFFF}][-.0-9A-Z_a-z\xB7\xC0-\xD6\xD8-\xF6\xF8-\u037D\u037F-\u1FFF\u200C\u200D\u203F\u2040\u2070-\u218F\u2C00-\u2FEF\u3001-\uD7FF\uF900-\uFDCF\uFDF0-\uFFFD\u{10000}-\u{EFFFF}]*$/u,
-    hasUnsafeQuote: Dynamic = (text?: Dynamic): Dynamic =>
+    hasUnsafeQuote: Dynamic = (text: string): Dynamic =>
       text.indexOf("]]>") >= 0 ||
       /[{};"'\x00-\x1f]|\/\*/.test(
         text.replace(/"(?:[^"\\\n\r\f]|\\.)*"|'(?:[^'\\\n\r\f]|\\.)*'/g, ""),
@@ -229,7 +229,7 @@ function captureElementStyle(
       "mix-blend-mode": "normal",
       isolation: "auto",
     };
-  function captureFirstLetterStyle(element?: Dynamic, previousStyleSnapshot?: Dynamic): Dynamic {
+  function captureFirstLetterStyle(element?: Element, previousStyleSnapshot?: Dynamic): Dynamic {
     let computedStyles: Dynamic;
     try {
       computedStyles = getComputedStyle(element, "::first-letter");
@@ -250,7 +250,7 @@ function captureElementStyle(
     return flag ? captureCssProperties(computedStyles, allProperties) : "";
   }
   function capturePseudoElement(
-    element?: Dynamic,
+    element?: Element,
     pseudo?: Dynamic,
     pseudoStyleContainer?: Dynamic,
   ): Dynamic {

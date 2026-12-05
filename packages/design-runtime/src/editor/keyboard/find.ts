@@ -28,7 +28,7 @@ function shortcutMatchesLetter(event?: Dynamic, letter?: Dynamic): Dynamic {
         /^[\p{L}\p{M}]$/u.test(event.key) &&
         !/\p{Script=Latin}/u.test(event.key);
 }
-function registerFindOwner(element?: Dynamic, handler?: Dynamic): Dynamic {
+function registerFindOwner(element?: Element, handler?: Dynamic): Dynamic {
   KeyboardFindElementCache.set(element, handler);
   return (): Dynamic => {
     KeyboardFindElementCache.delete(element);

@@ -77,9 +77,9 @@ export function installEditorOutlineNativeMenu(): () => void {
       glyph: "image",
     };
     OutlineNativeMenuLimit = 26;
-    OutlineNativeMenuReplace = (text?: Dynamic): Dynamic =>
+    OutlineNativeMenuReplace = (text: string): Dynamic =>
       text.trim().replace(/\s+/g, " ");
-    OutlineNativeMenuSlice = (text?: Dynamic): Dynamic => {
+    OutlineNativeMenuSlice = (text: string): Dynamic => {
       let value: Dynamic = OutlineNativeMenuReplace(text);
       return value.length > OutlineNativeMenuLimit
         ? `${value.slice(0, OutlineNativeMenuLimit)}\u2026`

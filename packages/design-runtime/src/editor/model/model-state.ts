@@ -41,7 +41,7 @@ function recordModelUndo(
       true);
 }
 function resetModelBaselines(documents?: Dynamic): Dynamic {
-  documents.each((fileKey?: Dynamic, doc?: Dynamic): Dynamic => {
+  documents.each((fileKey?: string, doc?: Dynamic): Dynamic => {
     !doc.dirty &&
     doc.pendingScript === undefined &&
     doc.pendingProps === undefined
@@ -74,7 +74,7 @@ function serializeStableModel(doc?: Dynamic): Dynamic {
 }
 function hasUnsavedModelChanges(documents?: Dynamic): Dynamic {
   let hasChanges: Dynamic = false;
-  documents.each((fileKey?: Dynamic, doc?: Dynamic): Dynamic => {
+  documents.each((fileKey?: string, doc?: Dynamic): Dynamic => {
     serializeStableModel(doc) !==
       stripDragAttributes(doc.originalTemplate) && (hasChanges = true);
     doc.pendingScript !== undefined &&

@@ -151,7 +151,7 @@ function PropertyNumberRow({
         onPointerDown: canScrub ? captureNumericPointer : undefined,
         className: canScrub ? "cursor-ew-resize" : undefined,
       }}
-      onPress={(element?: Dynamic): Dynamic => {
+      onPress={(element: Element): Dynamic => {
         justScrubbedRef.current || element.querySelector("input")?.focus();
       }}
     >

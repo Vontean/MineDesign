@@ -16,6 +16,7 @@ import { ExportCancelled, react_Su } from "./host-registry";
 import { imageCaptureScaleOptions } from "./paper-and-scale";
 import { getArtboardCaptureMode } from "./warnings";
 import { toModuleNamespace } from "../module-helpers";
+import type { Artboard } from "../contracts/canvas";
 
 var exportSupportsMultipleArtboards: Dynamic;
 var exportSupportsScale: Dynamic;
@@ -31,7 +32,7 @@ function interactiveExportDeadline(
 ): Dynamic {
   return Math.max(now + 55e3, startedAt + 265e3);
 }
-function exportArtboardTitle(artboard?: Dynamic): Dynamic {
+function exportArtboardTitle(artboard: Artboard): Dynamic {
   return artboard.title ?? artboard.file.replace(/\.dc\.html$/, "");
 }
 function initialExportPickedFiles(
@@ -42,22 +43,22 @@ function initialExportPickedFiles(
   pageId?: Dynamic,
 ): Dynamic {
   if (focusedFile !== null && format === "pdf")
-    return new Set(artboards.map((artboard?: Dynamic): Dynamic => artboard.file));
+    return new Set(artboards.map((artboard: Artboard): Dynamic => artboard.file));
   let value: Dynamic =
     focusedFile === null
       ? undefined
       : artboards.find(
-          (artboard?: Dynamic): Dynamic => artboard.file === focusedFile,
+          (artboard: Artboard): Dynamic => artboard.file === focusedFile,
         );
   if (value) return new Set([value.file]);
   let initialSelection: Dynamic = artboards
-    .filter((artboard?: Dynamic): Dynamic => selectedFiles.has(artboard.file))
-    .map((artboard?: Dynamic): Dynamic => artboard.file);
+    .filter((artboard: Artboard): Dynamic => selectedFiles.has(artboard.file))
+    .map((artboard: Artboard): Dynamic => artboard.file);
   if (format === "pdf")
     return new Set(
       initialSelection.length > 0
         ? initialSelection
-        : artboards.map((artboard?: Dynamic): Dynamic => artboard.file),
+        : artboards.map((artboard: Artboard): Dynamic => artboard.file),
     );
   if (initialSelection.length > 0)
     return new Set(format === "png" && initialSelection.length > 1 ? [] : initialSelection);
@@ -65,7 +66,7 @@ function initialExportPickedFiles(
     (pageId === null
       ? undefined
       : artboards.find(
-          (artboard?: Dynamic): Dynamic => artboard.file === pageId,
+          (artboard: Artboard): Dynamic => artboard.file === pageId,
         )) ?? artboards[0];
   return new Set(defaultArtboard ? [defaultArtboard.file] : []);
 }
@@ -84,11 +85,11 @@ function pickedExportArtboards(
   pickedFiles?: Dynamic,
 ): Dynamic {
   return artboards.filter(
-    (artboard?: Dynamic): Dynamic => pickedFiles.has(artboard.file),
+    (artboard: Artboard): Dynamic => pickedFiles.has(artboard.file),
   );
 }
 function artboardSupportsExportScale(
-  artboard?: Dynamic,
+  artboard?: Artboard,
   scale?: Dynamic,
 ): Dynamic {
   return (
@@ -101,13 +102,13 @@ function artboardSupportsExportScale(
 }
 function initialExportScale(artboards?: Dynamic, file?: Dynamic): Dynamic {
   return artboards.some(
-    (artboard?: Dynamic): Dynamic =>
+    (artboard: Artboard): Dynamic =>
       artboard.file === file || !artboardSupportsExportScale(artboard, 2),
   )
     ? 1
     : 2;
 }
-function artboardNeedsScaledDownExport(artboard?: Dynamic): Dynamic {
+function artboardNeedsScaledDownExport(artboard: Artboard): Dynamic {
   return !imageCaptureScaleOptions(artboard.w, artboard.h).some(
     (scaleOption?: Dynamic): Dynamic => scaleOption.fits && scaleOption.scale <= 2,
   );
@@ -125,7 +126,7 @@ function describeExportScaleOption(
     };
   if (artboards.length > 1) {
     let unsupportedArtboard: Dynamic = artboards.find(
-      (artboard?: Dynamic): Dynamic =>
+      (artboard: Artboard): Dynamic =>
         !artboardSupportsExportScale(artboard, scale),
     );
     if (unsupportedArtboard)
@@ -219,7 +220,7 @@ function validExportSessionScale(
   artboards?: Dynamic,
 ): Dynamic {
   return pickedExportArtboards(artboards, session.picked).every(
-    (artboard?: Dynamic): Dynamic =>
+    (artboard: Artboard): Dynamic =>
       artboardSupportsExportScale(artboard, session.scale),
   )
     ? session.scale
@@ -412,7 +413,7 @@ function useExportPicker(pickerOptions?: Dynamic): Dynamic {
           if (
             nextSelection.size === source.picked.size &&
             [...nextSelection].every(
-              (file?: Dynamic): Dynamic => source.picked.has(file),
+              (file: string): Dynamic => source.picked.has(file),
             )
           )
             return source;
@@ -436,7 +437,7 @@ function useExportPicker(pickerOptions?: Dynamic): Dynamic {
         updatePickerScale((source?: Dynamic): Dynamic => {
           let artboards: Dynamic = pickerOptionsRef.current.artboards,
             matchingFiles: Dynamic = [...files].filter(
-              (file?: Dynamic): Dynamic =>
+              (file: string): Dynamic =>
                 artboards.some(
                   (candidate?: Dynamic): Dynamic => candidate.file === file,
                 ),
@@ -467,7 +468,7 @@ function useExportPicker(pickerOptions?: Dynamic): Dynamic {
             exportSupportsMultipleArtboards(source.kind)
               ? new Set(
                   pickerOptionsRef.current.artboards.map(
-                    (artboard?: Dynamic): Dynamic => artboard.file,
+                    (artboard: Artboard): Dynamic => artboard.file,
                   ),
                 )
               : source.picked,

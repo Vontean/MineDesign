@@ -240,7 +240,7 @@ export function installEditorOutlineAnnotations(): () => void {
         );
       },
       reportSpan(
-        name: Dynamic,
+        name: string,
         spanOptions: Dynamic,
         chatId: Dynamic,
         projectId: Dynamic,

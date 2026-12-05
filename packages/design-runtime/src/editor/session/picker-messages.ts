@@ -734,7 +734,7 @@ function routeFilePaste(deps: PickerMessageDependencies, pickerEvent: Dynamic): 
       (entry?: Dynamic): Dynamic => entry instanceof File,
     ),
     clipboardMedia: Dynamic = clipboardFiles.filter(
-      (file?: Dynamic): Dynamic =>
+      (file: string): Dynamic =>
         isImageFile(file) ||
         isVideoFile(file),
     ),

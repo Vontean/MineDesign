@@ -13,6 +13,7 @@ import { showVectorControls } from "./path-editing";
 import { deleteVectorAnchorKeepingCurve } from "./path-parsing";
 import { useVectorEditor } from "./use-vector-editor";
 import { toModuleNamespace } from "../../module-helpers";
+import type { SessionSelection } from "../../contracts/canvas";
 
 var jsxVectorPathEditor: Dynamic;
 var VectorPathEditorConstant: Dynamic;
@@ -140,7 +141,7 @@ function VectorPathEditor({
       },
       tool: "select",
       selected: selectedPointState,
-      onSelect: (selection?: Dynamic): Dynamic => {
+      onSelect: (selection: SessionSelection): Dynamic => {
         selection &&
           (window as Dynamic).dispatchEvent(
             new CustomEvent(AppifactPenAnchorClaimKey, {

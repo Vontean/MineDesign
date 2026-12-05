@@ -5,10 +5,11 @@ import { useClipboardFeatureFlag } from "../clipboard/working-files";
 import { useProgressCursor } from "../hooks/alternate-cursor";
 import { setPickerSelection } from "../picker/bridge";
 import type { Dynamic } from "../../runtime-types";
+import type { SessionSelection } from "../../contracts/canvas";
 
 /** 持有选区图片导出的状态、并发锁及导出请求。 */
 export function useSelectionImageExport(
-  selection: Dynamic,
+  selection: SessionSelection,
   selectionRef: Dynamic,
   filePathRef: Dynamic,
   getPreviewFrame: Dynamic,
@@ -93,7 +94,7 @@ export function useSelectionImageExport(
 /** 与原预览 effect 保持同一挂载位置，取消过期请求。 */
 export function useSelectionImagePreview(
   isExportSectionOpen: Dynamic,
-  selection: Dynamic,
+  selection: SessionSelection,
   editorMode: Dynamic,
   getPreviewFrame: Dynamic,
   exportPreviewRequestRef: Dynamic,

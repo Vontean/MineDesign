@@ -1149,7 +1149,7 @@ function DesignEditorSession({
           selectionRef.current,
           rootName,
           relocatedTids,
-          (tid?: Dynamic): Dynamic => templateState.model.tagName(tid),
+          (tid: number): Dynamic => templateState.model.tagName(tid),
         );
         if (!retargeted) return false;
         storeSelection(retargeted.selection);
@@ -2107,7 +2107,7 @@ function DesignEditorSession({
   }, [sessionEpoch, selection]);
   let styleClipboardRef: Dynamic = (0, React.useRef)(""),
     insertHtml: Dynamic = (0, React.useCallback)(
-      (html?: Dynamic, undoLabel?: Dynamic, placement?: Dynamic, shouldSelect?: Dynamic): Dynamic => insertHtmlAtTarget({
+      (html?: string, undoLabel?: Dynamic, placement?: Dynamic, shouldSelect?: Dynamic): Dynamic => insertHtmlAtTarget({
         get incrementSessionEpoch() { return incrementSessionEpoch; },
         get markModelDirty() { return markModelDirty; },
         get modelRef() { return modelRef; },
@@ -2298,7 +2298,7 @@ function DesignEditorSession({
       ],
     ),
     copySelectionAsPng: Dynamic = (0, React.useCallback)(
-      (tids?: Dynamic): Dynamic => copySelectionAsPngImage({
+      (tids: number[]): Dynamic => copySelectionAsPngImage({
         get rootName() { return rootName; },
         get showToast() { return showToast; },
         get getPreviewFrame() { return getPreviewFrame; },
@@ -2309,7 +2309,7 @@ function DesignEditorSession({
       [getPreviewFrame, rootName, pendingExportFormat, showToast],
     ),
     copySelectionAsSvg: Dynamic = (0, React.useCallback)(
-      (tids?: Dynamic): Dynamic => copySelectionAsSvgMarkup({
+      (tids: number[]): Dynamic => copySelectionAsSvgMarkup({
         get rootName() { return rootName; },
         get showToast() { return showToast; },
         get getPreviewFrame() { return getPreviewFrame; },
@@ -2548,7 +2548,7 @@ function DesignEditorSession({
       new WeakMap(),
     ),
     uploadSelectedImageReplacement: Dynamic = (0, React.useCallback)(
-      (file?: Dynamic): Dynamic => uploadReplacementImage({
+      (file: string): Dynamic => uploadReplacementImage({
         get fileDirectory() { return fileDirectory; },
         get incrementSessionEpoch() { return incrementSessionEpoch; },
         get markModelDirty() { return markModelDirty; },
@@ -2662,7 +2662,7 @@ function DesignEditorSession({
       if (!active || readOnly || event.defaultPrevented) return;
       let clipboardFiles: Dynamic = [...(event.clipboardData?.files ?? [])],
         clipboardMedia: Dynamic = clipboardFiles.filter(
-          (file?: Dynamic): Dynamic =>
+          (file: string): Dynamic =>
             isImageFile(file) ||
             isVideoFile(file),
         ),
@@ -3444,7 +3444,7 @@ function DesignEditorSession({
         templateState.model.restamp();
         let changedTids: Dynamic = changedElements
           .map(
-            (element?: Dynamic): Dynamic =>
+            (element: Element): Dynamic =>
               parseInt(element.getAttribute("data-dc-tpl") ?? "-1", 10),
           )
           .filter((stampedTid?: Dynamic): Dynamic => stampedTid >= 0);

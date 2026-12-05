@@ -5,6 +5,7 @@ import {
 import { uniqueExportFileNames } from "./file-names";
 import { artboardsInReadingOrder } from "./reading-order";
 import { createStoredZip } from "./stored-zip";
+import type { Artboard } from "../contracts/canvas";
 
 function selectExportCaptureArtboard(
   artboards?: Dynamic,
@@ -15,7 +16,7 @@ function selectExportCaptureArtboard(
   let callback: Dynamic = (fileId?: Dynamic): Dynamic =>
     fileId === null
       ? undefined
-      : artboards.find((artboard?: Dynamic): Dynamic => artboard.file === fileId);
+      : artboards.find((artboard: Artboard): Dynamic => artboard.file === fileId);
   if (focusedFile !== null) {
     let focusedArtboard: Dynamic = callback(focusedFile);
     return focusedArtboard
@@ -29,7 +30,7 @@ function selectExportCaptureArtboard(
         };
   }
   let value: Dynamic = artboards.filter(
-    (artboard?: Dynamic): Dynamic => selectedFiles.has(artboard.file),
+    (artboard: Artboard): Dynamic => selectedFiles.has(artboard.file),
   );
   if (value.length === 1)
     return {

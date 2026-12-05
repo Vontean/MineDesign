@@ -34,7 +34,7 @@ function observePickerCssVariables(
 ): Dynamic {
   let flag: Dynamic = false,
     value: Dynamic = [0, 300, 1e3, 2e3, 5e3, 12e3, 3e4].map(
-      (delayMs?: Dynamic): Dynamic =>
+      (delayMs: number): Dynamic =>
         setTimeout((): Dynamic => {
           inspectPickerCssVariables(webContents, cssVariableNames).then(
             (inspection?: Dynamic): Dynamic => {
@@ -120,7 +120,7 @@ async function getPickerComponentScript(
       !Array.isArray(parsedResult.h)
     )
       return null;
-    let callback: Dynamic = (name?: Dynamic): Dynamic =>
+    let callback: Dynamic = (name: string): Dynamic =>
         typeof name == "string" &&
         /^[A-Za-z_$][\w$]*$/.test(name) &&
         name !== "__proto__" &&

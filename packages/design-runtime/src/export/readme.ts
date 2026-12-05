@@ -73,7 +73,7 @@ function uploadedAssetsReadmeSection(assets?: Dynamic): Dynamic {
           finding.ref +
           "` (used in " +
           finding.usedIn
-            .map((name?: Dynamic): Dynamic => "`" + name + "`")
+            .map((name: string): Dynamic => "`" + name + "`")
             .join(", ") +
           ") \u2014 " +
           finding.why,

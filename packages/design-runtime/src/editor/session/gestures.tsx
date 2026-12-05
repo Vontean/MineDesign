@@ -198,10 +198,10 @@ export function moveStrokeEndpointInModel(deps: MoveStrokeEndpointInModelDepende
             deps.selectionRef.current?.name === deps.rootName
               ? deps.selectionRef.current.tids
                   .map(
-                    (tid?: Dynamic): Dynamic =>
+                    (tid: number): Dynamic =>
                       modelState.model.element(tid),
                   )
-                  .filter((element?: Dynamic): Dynamic => element != null)
+                  .filter((element: Element): Dynamic => element != null)
               : [];
         if (bareShaftTid != null)
           modelState.model.setAttribute(bareShaftTid, "d", message.d);
@@ -222,7 +222,7 @@ export function moveStrokeEndpointInModel(deps: MoveStrokeEndpointInModelDepende
           remappedTids = [
             ...new Set(
               selectedElements
-                .map((element?: Dynamic): Dynamic => {
+                .map((element: Element): Dynamic => {
                   let tid: Dynamic = parseInt(
                       element.getAttribute(DcTplAttribute) ?? "-1",
                       10,
@@ -239,7 +239,7 @@ export function moveStrokeEndpointInModel(deps: MoveStrokeEndpointInModelDepende
                       )
                     : -1;
                 })
-                .filter((tid?: Dynamic): Dynamic => tid >= 0),
+                .filter((tid: number): Dynamic => tid >= 0),
             ),
           ];
         }
@@ -255,7 +255,7 @@ export function moveStrokeEndpointInModel(deps: MoveStrokeEndpointInModelDepende
           if (
             nextTids.length !== selection.tids.length ||
             nextTids.some(
-              (tid?: Dynamic, index?: Dynamic): Dynamic =>
+              (tid?: number, index?: Dynamic): Dynamic =>
                 tid !== selection.tids[index],
             )
           ) {

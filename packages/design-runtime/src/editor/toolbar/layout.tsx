@@ -82,7 +82,7 @@ function visibleToolbarSeatCount(
         : 0;
   return index;
 }
-function updateToolbarEmptySlots(element?: Dynamic): Dynamic {
+function updateToolbarEmptySlots(element: Element): Dynamic {
   let state: Dynamic = {
     pinFixed: element.hasAttribute("data-pin-fixed"),
   };
@@ -127,7 +127,7 @@ function updateToolbarEmptySlots(element?: Dynamic): Dynamic {
     ToolbarLayoutHasAttribute(startCard, "data-tb-floor", index >= 3);
   }
 }
-function updateToolbarPinnedWords(element?: Dynamic): Dynamic {
+function updateToolbarPinnedWords(element: Element): Dynamic {
   let scrollContainer: Dynamic = element.querySelector(".tb-scroll");
   if (!scrollContainer) return;
   if (!scrollContainer.querySelector(".tb-lock-words"))
@@ -221,7 +221,7 @@ function useToolbarOverlaySize(): Dynamic {
   }, [toolbarRoot]);
   return [value, setToolbarRoot, isOverlayVisible];
 }
-function toolbarOverlayHeight(element?: Dynamic): Dynamic {
+function toolbarOverlayHeight(element: Element): Dynamic {
   return (
     parseFloat(getComputedStyle(element).getPropertyValue("--tb-overlay-h")) ||
     0
@@ -282,7 +282,7 @@ export function installEditorToolbarLayout(): () => void {
       "separator",
       "region",
     ]);
-    ToolbarLayoutMatches = (element?: Dynamic): Dynamic =>
+    ToolbarLayoutMatches = (element: Element): Dynamic =>
       element.matches(".tb-sync-dot, [data-tb-save]");
     ToolbarLayoutHasAttribute = (
       element?: Dynamic,

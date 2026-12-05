@@ -43,7 +43,7 @@ function PropertyRow({
     for (let control of focusableControls as Dynamic) {
       let describedByIds: Dynamic = (control.getAttribute("aria-describedby") ?? "")
         .split(/\s+/)
-        .filter((id?: Dynamic): Dynamic => id && id !== descriptionId);
+        .filter((id: string): Dynamic => id && id !== descriptionId);
       description && describedByIds.push(descriptionId);
       describedByIds.length > 0
         ? control.setAttribute("aria-describedby", describedByIds.join(" "))

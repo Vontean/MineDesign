@@ -7,6 +7,7 @@ import { initializeCdsIndex } from "../cds/index";
 import { getArtboardPaperSize, imageCaptureScaleOptions, isFlowExport, paperHeightForWidth, paperSizes } from "./paper-and-scale";
 import { getArtboardCaptureMode } from "./warnings";
 import { initializePlatformCdsIsland } from "../platform/cds-island";
+import type { Artboard } from "../contracts/canvas";
 
 var exportSelectionHint: Dynamic;
 var noExportableArtboardsMessage: Dynamic;
@@ -15,12 +16,12 @@ function selectedExportableArtboards(
   pickedFiles?: Dynamic,
 ): Dynamic {
   return artboards.filter(
-    (artboard?: Dynamic): Dynamic =>
+    (artboard: Artboard): Dynamic =>
       !artboard.frameless && pickedFiles.has(artboard.file),
   );
 }
 function artboardExportMenuItems(
-  file?: Dynamic,
+  file?: string,
   artboards?: Dynamic,
   callbacks?: Dynamic,
   pickedFiles: Dynamic = new Set(),
@@ -46,10 +47,10 @@ function artboardExportMenuItems(
       };
     },
     exportableArtboards: Dynamic = artboards.filter(
-      (artboard?: Dynamic): Dynamic => !artboard.frameless,
+      (artboard: Artboard): Dynamic => !artboard.frameless,
     ),
     length: Dynamic = exportableArtboards.length,
-    getPaginationMode: Dynamic = (artboard?: Dynamic): Dynamic =>
+    getPaginationMode: Dynamic = (artboard: Artboard): Dynamic =>
       isFlowExport(artboard, exportOptions)
         ? artboard.print === "flow" ||
           artboard.h >
@@ -60,7 +61,7 @@ function artboardExportMenuItems(
           ? "pages"
           : "scrolls"
         : "page",
-    formatPaperSize: Dynamic = (artboard?: Dynamic): Dynamic =>
+    formatPaperSize: Dynamic = (artboard: Artboard): Dynamic =>
       paperSizes[getArtboardPaperSize(artboard)].label +
       " pages",
     items: Dynamic = [callback(1), callback(2)];

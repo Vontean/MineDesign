@@ -96,11 +96,11 @@ export function duplicateSelectedModelElements(deps: DuplicateSelectionContext):
           ...new Set(
             current.tids
               .filter(
-                (tid?: Dynamic): Dynamic =>
+                (tid: number): Dynamic =>
                   modelState.model.element(tid) != null,
               )
               .map(
-                (tid?: Dynamic): Dynamic =>
+                (tid: number): Dynamic =>
                   promoteSvgShapeToRoot(modelState.model, tid),
               ),
           ),
@@ -115,10 +115,10 @@ export function duplicateSelectedModelElements(deps: DuplicateSelectionContext):
         ),
         duplicateElements: Dynamic = rootTids
           .map(
-            (tid?: Dynamic): Dynamic =>
+            (tid: number): Dynamic =>
               modelState.model.duplicateElement(tid),
           )
-          .filter((element?: Dynamic): Dynamic => element != null);
+          .filter((element: Element): Dynamic => element != null);
       if (duplicateElements.length === 0) {
         deps.history.revokeUndoEdit(modelState, undoMark, redo);
         return;
@@ -126,10 +126,10 @@ export function duplicateSelectedModelElements(deps: DuplicateSelectionContext):
       modelState.model.restamp();
       let duplicateTids: Dynamic = duplicateElements
         .map(
-          (element?: Dynamic): Dynamic =>
+          (element: Element): Dynamic =>
             parseInt(element.getAttribute("data-dc-tpl") ?? "-1", 10),
         )
-        .filter((tid?: Dynamic): Dynamic => tid >= 0);
+        .filter((tid: number): Dynamic => tid >= 0);
       deps.model.lastEditedTemplateRef.current = deps.model.rootName;
       deps.model.pushLiveModel(deps.model.rootName, modelState);
       deps.model.markModelDirty(deps.model.rootName);
@@ -178,7 +178,7 @@ export async function groupSelectedModelElements(deps: StructuralEditContext): P
           selectedRootElementIds(modelState.model, [
             ...new Set(
               current.tids.map(
-                (tid?: Dynamic): Dynamic =>
+                (tid: number): Dynamic =>
                   promoteSvgShapeToRoot(modelState.model, tid),
               ),
             ),
@@ -187,12 +187,12 @@ export async function groupSelectedModelElements(deps: StructuralEditContext): P
         hasSingleParent: Dynamic =
           new Set(
             orderedTids.map(
-              (tid?: Dynamic): Dynamic => modelState.model.parentTid(tid),
+              (tid: number): Dynamic => modelState.model.parentTid(tid),
             ),
           ).size === 1,
         model: Dynamic = modelState.model,
         elements: Dynamic = orderedTids.map(
-          (tid?: Dynamic): Dynamic => model.element(tid),
+          (tid: number): Dynamic => model.element(tid),
         ),
         pickerTarget: Dynamic = deps.getPreviewFrame(),
         parentTid: Dynamic = hasSingleParent
@@ -201,7 +201,7 @@ export async function groupSelectedModelElements(deps: StructuralEditContext): P
         inspections: Dynamic = pickerTarget
           ? await Promise.all(
               orderedTids.map(
-                (tid?: Dynamic): Dynamic =>
+                (tid: number): Dynamic =>
                   inspectPickerSelection(
                     pickerTarget,
                     tid,
@@ -226,7 +226,7 @@ export async function groupSelectedModelElements(deps: StructuralEditContext): P
                 ],
               )
             : null,
-        toCleanString: Dynamic = (text?: Dynamic): Dynamic =>
+        toCleanString: Dynamic = (text: string): Dynamic =>
           (typeof text == "string" ? text : "").replace(/"/g, "'"),
         carriedStyle: Dynamic = normalizeComputedStyleCarry({
           display: toCleanString(parentInspection?.computed.display),
@@ -239,7 +239,7 @@ export async function groupSelectedModelElements(deps: StructuralEditContext): P
         parentLayoutStyle: Dynamic = parentDisplay.includes("flex")
           ? `; display: ${parentDisplay}; flex-direction: ${carriedStyle["flex-direction"] || "row"}; gap: ${carriedStyle.gap || "0px"}; justify-content: ${carriedStyle["justify-content"] || "flex-start"}; align-items: ${carriedStyle["align-items"] || "stretch"}`
           : "",
-        toNumber: Dynamic = (text?: Dynamic): Dynamic => {
+        toNumber: Dynamic = (text: string): Dynamic => {
           let parsedNumber: Dynamic = parseFloat(text ?? "");
           return Number.isFinite(parsedNumber) ? parsedNumber : 0;
         },
@@ -264,7 +264,7 @@ export async function groupSelectedModelElements(deps: StructuralEditContext): P
           deps.modelRef.current.state(deps.rootName) !== modelState ||
           modelState.model !== model ||
           orderedTids.some(
-            (tid?: Dynamic, elementIndex?: Dynamic): Dynamic =>
+            (tid?: number, elementIndex?: Dynamic): Dynamic =>
               model.element(tid) !== elements[elementIndex],
           )
         )
@@ -322,7 +322,7 @@ export async function groupSelectedModelElements(deps: StructuralEditContext): P
         deps.modelRef.current.state(deps.rootName) !== modelState ||
         modelState.model !== model ||
         orderedTids.some(
-          (tid?: Dynamic, elementIndex?: Dynamic): Dynamic =>
+          (tid?: number, elementIndex?: Dynamic): Dynamic =>
             model.element(tid) !== elements[elementIndex],
         )
       ) {
@@ -375,7 +375,7 @@ export async function groupSelectedModelElements(deps: StructuralEditContext): P
         return;
       }
       isAllAbsolute &&
-        orderedTids.forEach((tid?: Dynamic, elementIndex?: Dynamic): Dynamic => {
+        orderedTids.forEach((tid?: number, elementIndex?: Dynamic): Dynamic => {
           let inspection: Dynamic = inspections[elementIndex];
           inspection &&
             (modelState.model.setStyleProperty(
@@ -412,7 +412,7 @@ export async function detachSelectedComponentInstances(deps: StructuralEditConte
           selectedRootElementIds(model, current.tids),
         ),
         detachableTids: Dynamic = orderedTids.filter(
-          (tid?: Dynamic): Dynamic =>
+          (tid: number): Dynamic =>
             isDetachableDcImport(model, tid),
         );
       if (detachableTids.length === 0)
@@ -421,11 +421,11 @@ export async function detachSelectedComponentInstances(deps: StructuralEditConte
             selectInstanceMessage(),
         );
       let elements: Dynamic = detachableTids.map(
-          (tid?: Dynamic): Dynamic => model.element(tid),
+          (tid: number): Dynamic => model.element(tid),
         ),
         pickerTarget: Dynamic = deps.getPreviewFrame(),
         componentChecks: Dynamic = await Promise.all(
-          detachableTids.map(async (tid?: Dynamic): Promise<Dynamic> => {
+          detachableTids.map(async (tid: number): Promise<Dynamic> => {
             let componentName: Dynamic = importedComponentName(
               model.attributes(tid),
             );
@@ -507,7 +507,7 @@ export async function detachSelectedComponentInstances(deps: StructuralEditConte
         deps.modelRef.current.state(deps.rootName) !== modelState ||
         modelState.model !== model ||
         detachableTids.some(
-          (tid?: Dynamic, elementIndex?: Dynamic): Dynamic =>
+          (tid?: number, elementIndex?: Dynamic): Dynamic =>
             model.element(tid) !== elements[elementIndex],
         )
       )
@@ -538,7 +538,7 @@ export async function detachSelectedComponentInstances(deps: StructuralEditConte
         detachedElements: Dynamic = [],
         survivedReparseBefore: Dynamic = model.survivesReparse(),
         blockedImport: Dynamic = orderedTids.find(
-          (tid?: Dynamic): Dynamic =>
+          (tid: number): Dynamic =>
             model.tagName(tid) === "dc-import" &&
             !isDetachableDcImport(model, tid),
         ),
@@ -546,7 +546,7 @@ export async function detachSelectedComponentInstances(deps: StructuralEditConte
           blockedImport != null
             ? detachComponentRefusal(model, blockedImport)
             : undefined;
-      detachableTids.forEach((tid?: Dynamic, elementIndex?: Dynamic): Dynamic => {
+      detachableTids.forEach((tid?: number, elementIndex?: Dynamic): Dynamic => {
         let check: Dynamic = componentChecks[elementIndex],
           detachResult: Dynamic =
             "blocked" in check
@@ -578,7 +578,7 @@ export async function detachSelectedComponentInstances(deps: StructuralEditConte
         deps.showToast(
           detachedElements.length === 0
             ? firstRefusal
-            : `${firstRefusal.replace(/\.?$/, ".")} ${detachedElements.length} of ${orderedTids.filter((tid?: Dynamic): Dynamic => model.tagName(tid) === "dc-import").length} instances ${detachedElements.length === 1 ? "was" : "were"} detached.`,
+            : `${firstRefusal.replace(/\.?$/, ".")} ${detachedElements.length} of ${orderedTids.filter((tid: number): Dynamic => model.tagName(tid) === "dc-import").length} instances ${detachedElements.length === 1 ? "was" : "were"} detached.`,
         );
       if (detachedElements.length === 0) {
         deps.revokeUndoEdit(modelState, undoMark, redo);
@@ -618,17 +618,17 @@ export async function ungroupSelectedModelElements(deps: StructuralEditContext):
           model,
           current.tids,
         ).filter(
-          (tid?: Dynamic): Dynamic =>
+          (tid: number): Dynamic =>
             ungroupElementRefusal(model, tid) === undefined,
         ),
         elementPairs: Dynamic = ungroupableTids
           .flatMap(
-            (tid?: Dynamic): Dynamic => [tid, ...model.childTids(tid)],
+            (tid: number): Dynamic => [tid, ...model.childTids(tid)],
           )
-          .map((tid?: Dynamic): Dynamic => [tid, model.element(tid)]),
+          .map((tid: number): Dynamic => [tid, model.element(tid)]),
         pickerTarget: Dynamic = deps.getPreviewFrame(),
         childLayouts: Dynamic = await Promise.all(
-          ungroupableTids.map(async (tid?: Dynamic): Promise<Dynamic> => {
+          ungroupableTids.map(async (tid: number): Promise<Dynamic> => {
             let childTids: Dynamic = model.childTids(tid),
               layouts: Dynamic =
                 pickerTarget && childTids.length > 0
@@ -677,7 +677,7 @@ export async function ungroupSelectedModelElements(deps: StructuralEditContext):
         ),
         resultTids: Dynamic = [],
         flag: Dynamic = false;
-      ungroupableTids.forEach((tid?: Dynamic, elementIndex?: Dynamic): Dynamic => {
+      ungroupableTids.forEach((tid?: number, elementIndex?: Dynamic): Dynamic => {
         let liftedTids: Dynamic = ungroupModelElement(
           model,
           tid,
@@ -728,14 +728,14 @@ export async function flipSelectedModelElements(deps: FlipSelectionContext, axis
         if (!modelState) return;
         let model: Dynamic = modelState.model,
           elements: Dynamic = current.tids.map(
-            (tid?: Dynamic): Dynamic => model.element(tid),
+            (tid: number): Dynamic => model.element(tid),
           ),
           pickerTarget: Dynamic = deps.getPreviewFrame(),
           poses: Dynamic = await inspectFlipSelection(
             model,
             current.tids,
             (
-              tid?: Dynamic,
+              tid?: number,
               properties?: Dynamic,
               isAfterPaint?: Dynamic,
             ): Dynamic =>
@@ -762,7 +762,7 @@ export async function flipSelectedModelElements(deps: FlipSelectionContext, axis
           deps.modelRef.current.state(deps.rootName) !== modelState ||
           modelState.model !== model ||
           current.tids.some(
-            (tid?: Dynamic, elementIndex?: Dynamic): Dynamic =>
+            (tid?: number, elementIndex?: Dynamic): Dynamic =>
               model.element(tid) !== elements[elementIndex],
           )
         )
@@ -803,7 +803,7 @@ export async function wrapSelectionInAutoLayout(deps: StructuralEditContext, lay
         let rootTids: Dynamic = [
             ...new Set(
               current.tids.map(
-                (tid?: Dynamic): Dynamic =>
+                (tid: number): Dynamic =>
                   promoteSvgShapeToRoot(modelState.model, tid),
               ),
             ),
@@ -811,7 +811,7 @@ export async function wrapSelectionInAutoLayout(deps: StructuralEditContext, lay
           hasPromotedShapes: Dynamic =
             rootTids.length !== current.tids.length ||
             rootTids.some(
-              (tid?: Dynamic, elementIndex?: Dynamic): Dynamic =>
+              (tid?: number, elementIndex?: Dynamic): Dynamic =>
                 tid !== current.tids[elementIndex],
             ),
           orderedTids: Dynamic = selectedElementsInDocumentOrder(
@@ -821,7 +821,7 @@ export async function wrapSelectionInAutoLayout(deps: StructuralEditContext, lay
           hasSingleParent: Dynamic =
             new Set(
               orderedTids.map(
-                (tid?: Dynamic): Dynamic =>
+                (tid: number): Dynamic =>
                   modelState.model.parentTid(tid),
               ),
             ).size === 1,
@@ -870,7 +870,7 @@ export async function wrapSelectionInAutoLayout(deps: StructuralEditContext, lay
             pickerTarget && hasSingleParent
               ? await Promise.all(
                   orderedTids.map(
-                    (tid?: Dynamic): Dynamic =>
+                    (tid: number): Dynamic =>
                       inspectPickerSelection(
                         pickerTarget,
                         tid,
@@ -880,7 +880,7 @@ export async function wrapSelectionInAutoLayout(deps: StructuralEditContext, lay
                   ),
                 )
               : [],
-          toNumber: Dynamic = (text?: Dynamic): Dynamic => {
+          toNumber: Dynamic = (text: string): Dynamic => {
             let parsedNumber: Dynamic = parseFloat(text ?? "");
             return Number.isFinite(parsedNumber) ? parsedNumber : 0;
           },
@@ -916,7 +916,7 @@ export async function wrapSelectionInAutoLayout(deps: StructuralEditContext, lay
         if (layoutKind === "grid" && isAllAbsolute) {
           let sortedBoxes: Dynamic = orderedTids
               .map(
-                (tid?: Dynamic, elementIndex?: Dynamic): Dynamic => ({
+                (tid?: number, elementIndex?: Dynamic): Dynamic => ({
                   t: tid,
                   l: toNumber(inspections[elementIndex]?.computed.left),
                   tp: toNumber(inspections[elementIndex]?.computed.top),
@@ -1065,7 +1065,7 @@ export function buildElementContextActions(deps: ElementContextActionsDependenci
             !!model &&
             promotedSvgSelection(model, targetTids).promoted &&
             targetTids.every(
-              (tid?: Dynamic): Dynamic =>
+              (tid: number): Dynamic =>
                 model
                   .childTids(model.parentTid(tid))
                   .filter(

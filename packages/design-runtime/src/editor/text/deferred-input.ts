@@ -168,7 +168,7 @@ export function installEditorTextDeferredInput(): () => void {
           500 &&
         finishDeferredTextEdit();
     };
-    isEditableHtmlElement = (node?: Dynamic): Dynamic =>
+    isEditableHtmlElement = (node: Node): Dynamic =>
       node != null && "tagName" in node && "isContentEditable" in node;
   };
 }

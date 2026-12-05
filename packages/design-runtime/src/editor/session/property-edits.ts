@@ -64,7 +64,7 @@ export function applySelectionPropertyEdit(deps: PropertyEditDependencies, prop?
         let docState: Dynamic = deps.model.modelRef.current.state(current.name);
         if (!docState) return;
         let selectedTids: Dynamic = current.tids.filter(
-          (tid?: Dynamic): Dynamic =>
+          (tid: number): Dynamic =>
             docState.model.element(tid) != null,
         );
         if (selectedTids.length === 0) return;
@@ -73,7 +73,7 @@ export function applySelectionPropertyEdit(deps: PropertyEditDependencies, prop?
           (propValue == null || propValue.trim() === "") &&
           (lowerProp === "@href" || lowerProp.endsWith(":href")) &&
           selectedTids.some(
-            (tid?: Dynamic): Dynamic =>
+            (tid: number): Dynamic =>
               docState.model.tagName(tid) === "a",
           )
         ) {
@@ -101,7 +101,7 @@ export function applySelectionPropertyEdit(deps: PropertyEditDependencies, prop?
           deps.feedback.incrementSessionEpoch();
           let unwrappedTids: Dynamic = unwrappedElements
             .map(
-              (element?: Dynamic): Dynamic =>
+              (element: Element): Dynamic =>
                 parseInt(element.getAttribute("data-dc-tpl") ?? "-1", 10),
             )
             .filter((tidNumber?: Dynamic): Dynamic => tidNumber >= 0);
@@ -119,7 +119,7 @@ export function applySelectionPropertyEdit(deps: PropertyEditDependencies, prop?
           return;
         }
         let tagNames: Dynamic = selectedTids.map(
-          (tid?: Dynamic): Dynamic => docState.model.tagName(tid),
+          (tid: number): Dynamic => docState.model.tagName(tid),
         );
         propValue != null &&
           propValue.trim() === "" &&
@@ -147,7 +147,7 @@ export function applySelectionPropertyEdit(deps: PropertyEditDependencies, prop?
           let redo: Dynamic = docState.redo,
             headUndoEntry: Dynamic = deps.history.pushUndoEdit(current.name, prop, docState),
             previousElements: Dynamic = current.tids.map(
-              (tid?: Dynamic): Dynamic => docState.model.element(tid),
+              (tid: number): Dynamic => docState.model.element(tid),
             ),
             headChange: Dynamic = changeSelectedArrowHeads(
               docState.model,
@@ -167,7 +167,7 @@ export function applySelectionPropertyEdit(deps: PropertyEditDependencies, prop?
           }
           let newTids: Dynamic = previousElements
             .map(
-              (element?: Dynamic): Dynamic =>
+              (element: Element): Dynamic =>
                 parseInt(
                   (
                     element &&
@@ -214,7 +214,7 @@ export function applySelectionPropertyEdit(deps: PropertyEditDependencies, prop?
             (prop === "object-fit" && propValue !== "cover") ||
             prop === "@src"
               ? selectedTids.filter(
-                  (tid?: Dynamic): Dynamic =>
+                  (tid: number): Dynamic =>
                     MediaObjectCropTest(
                       (styleProp?: Dynamic): Dynamic =>
                         docState.model.inlineStyleValue(tid, styleProp),
@@ -340,11 +340,11 @@ export function applySelectionPropertyEdits(deps: PropertyEditsDependencies, edi
         let docState: Dynamic = deps.model.modelRef.current.state(current.name);
         if (!docState) return;
         let selectedTids: Dynamic = current.tids.filter(
-          (tid?: Dynamic): Dynamic => docState.model.element(tid) != null,
+          (tid: number): Dynamic => docState.model.element(tid) != null,
         );
         if (selectedTids.length === 0) return;
         let tagNames: Dynamic = selectedTids.map(
-            (tid?: Dynamic): Dynamic => docState.model.tagName(tid),
+            (tid: number): Dynamic => docState.model.tagName(tid),
           ),
           validatedEdits: Dynamic = [];
         for (let edit of edits as Dynamic) {

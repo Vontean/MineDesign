@@ -13,6 +13,8 @@ import { classifyTextRangeVisibility, rangeCanvasRect, revealTextRange } from ".
 import { collapseFindWhitespace, findRenderedTextRanges, findTextOffsets } from "./text-ranges";
 import { isLoadingArtboardHtml } from "../platform/design-document-adapter";
 import { annotationTextStyle, annotationVisibleBounds, designPageId, isShapeAnnotation } from "../platform/file-content";
+import type { CanvasAnnotation } from "../contracts/canvas";
+import type { Artboard } from "../contracts/canvas";
 
 var findExcludedEditorSelector: Dynamic;
 var findFrameProbeTimeoutMs: Dynamic;
@@ -191,7 +193,7 @@ function createCanvasFindAdapter(
       for (let unsubscribe of [...values] as Dynamic) unsubscribe();
     },
     findInRange: Dynamic = (
-      element?: Dynamic,
+      element?: Element,
       limit?: Dynamic,
       query: Dynamic = text,
     ): Dynamic => {
@@ -206,7 +208,7 @@ function createCanvasFindAdapter(
         return null;
       }
     },
-    getElementBody: Dynamic = (fileKey?: Dynamic): Dynamic => {
+    getElementBody: Dynamic = (fileKey: string): Dynamic => {
       try {
         return environment.frame(fileKey)?.contentDocument?.body ?? null;
       } catch {
@@ -223,7 +225,7 @@ function createCanvasFindAdapter(
             (): Dynamic => null,
           ),
       ),
-    findTitleElement: Dynamic = (fileKey?: Dynamic): Dynamic => {
+    findTitleElement: Dynamic = (fileKey: string): Dynamic => {
       for (let element of (environment
         .canvasRoot()
         ?.querySelectorAll("[data-mega-artboard]") ?? []) as Dynamic)
@@ -295,7 +297,7 @@ function createCanvasFindAdapter(
                 !(hasWindowFile && board.frameless),
             )
             .map(
-              (annotation?: Dynamic): Dynamic => ({
+              (annotation: CanvasAnnotation): Dynamic => ({
                 ...annotation,
                 board: annotation,
                 note: undefined,
@@ -312,7 +314,7 @@ function createCanvasFindAdapter(
                       pageCandidate,
                 )
                 .map(
-                  (annotation?: Dynamic): Dynamic => ({
+                  (annotation: CanvasAnnotation): Dynamic => ({
                     ...annotationVisibleBounds(annotation),
                     note: annotation,
                     board: undefined,
@@ -373,7 +375,7 @@ function createCanvasFindAdapter(
       }
       return items;
     },
-    waitForFrame: Dynamic = (fileKey?: Dynamic, waitOptions?: Dynamic): Dynamic =>
+    waitForFrame: Dynamic = (fileKey?: string, waitOptions?: Dynamic): Dynamic =>
       new Promise((resolveFrame?: Dynamic): Dynamic => {
         let frameWindow: Dynamic = environment.frame(fileKey);
         if (frameWindow !== null || waitOptions.aborted)
@@ -416,7 +418,7 @@ function createCanvasFindAdapter(
       source.range = ranges[Math.min(source.index, ranges.length - 1)] ?? null;
       return source.range;
     },
-    isVisible: Dynamic = (element?: Dynamic): Dynamic =>
+    isVisible: Dynamic = (element: Element): Dynamic =>
       element !== null &&
       element.clientWidth > 0 &&
       element.getClientRects().length > 0,
@@ -708,7 +710,7 @@ function createCanvasFindAdapter(
         note: Dynamic =
           source.kind === "note"
             ? (manifest.annotations ?? []).find(
-                (annotation?: Dynamic): Dynamic => annotation.id === source.id,
+                (annotation: CanvasAnnotation): Dynamic => annotation.id === source.id,
               )
             : undefined,
         labelSuffix: Dynamic = artboard
@@ -727,7 +729,7 @@ function createCanvasFindAdapter(
           : label + ", " + labelSuffix;
     },
     changed: notifySubscribers,
-    frameBooted(fileKey: Dynamic): Dynamic {
+    frameBooted(fileKey: string): Dynamic {
       for (let releaseCallback of [...(entries.get(fileKey) ?? [])] as Dynamic) releaseCallback();
       notifySubscribers();
     },
@@ -761,7 +763,7 @@ function isCompatibleFindCameraGlide(
       distance === 0 ? 0 : (value * deltaX + deltaY * deltaCameraY) / distance;
   return minProjection <= tolerance && projection >= -tolerance && projection <= distance + tolerance;
 }
-function designFileTextRuns(file?: Dynamic, source?: Dynamic): Dynamic {
+function designFileTextRuns(file?: string, source?: Dynamic): Dynamic {
   if (source === undefined || isLoadingArtboardHtml(source))
     return null;
   let entry: Dynamic = cachedDesignTextRuns.get(file);
@@ -823,7 +825,7 @@ export function installFindCanvasAdapter(): () => void {
     findFrameCaptureTimeoutMs = 3e3;
     findViewportRestoreTimeoutMs = 600;
     findViewportTransformTolerance = 8;
-    findArtboardTitle = (artboard?: Dynamic): Dynamic =>
+    findArtboardTitle = (artboard: Artboard): Dynamic =>
       artboard.title ?? artboard.file.replace(/\.dc\.html$/, "");
     waitForFindReveal = (milliseconds?: Dynamic): Dynamic =>
       new Promise((resolve?: Dynamic): Dynamic => setTimeout(resolve, milliseconds));

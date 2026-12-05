@@ -6,6 +6,7 @@ import { load_react_jsx_runtime } from "../../dependencies";
 import { ContenteditableFalseValue, NotesAutoformatCaretPositionFromPoint, NotesAutoformatParentNode } from "./autoformat";
 import { toModuleNamespace } from "../../module-helpers";
 import { annotationTextStyle, maxTextAnnotationWidth as noteMaxWidth, minTextAnnotationWidth as noteMinWidth, PlatformFileContentMatch, PlatformFileContentMaxW, PlatformFileContentMin } from "../../platform/file-content";
+import type { CanvasAnnotation } from "../../contracts/canvas";
 
 var jsxNotesLinkEditing: Dynamic;
 var NotesLinkEditingLabel: Dynamic;
@@ -22,7 +23,7 @@ var NotesLinkEditingSize: Dynamic;
 var NotesLinkEditingMin: Dynamic;
 function createNoteLinkEditor(editor?: Dynamic): Dynamic {
   let dragState: Dynamic = null,
-    findChip: Dynamic = (node?: Dynamic): Dynamic => {
+    findChip: Dynamic = (node: Node): Dynamic => {
       let chip: Dynamic = node
         ? (node instanceof Element
             ? node
@@ -304,7 +305,7 @@ export function installEditorNotesLinkEditing(): () => void {
       1,
     );
     NotesLinkEditingLabel = "[data-note-typing-strip], [data-mc-popover]";
-    NotesLinkEditingClosest = (node?: Dynamic): Dynamic =>
+    NotesLinkEditingClosest = (node: Node): Dynamic =>
       node instanceof Element && node.closest(NotesLinkEditingLabel) !== null;
     // MineDesign：便签与形状底色取 Excalidraw 的背景色板（open-color 第 2 档），文字用它的默认墨色
     Fef3a2Value = "#ffec99";
@@ -349,7 +350,7 @@ export function installEditorNotesLinkEditing(): () => void {
             textColor +
             " var(--om-title-ink, 100%), var(--cds-text-primary))";
     };
-    NotesLinkEditingLh = (annotation?: Dynamic): Dynamic => {
+    NotesLinkEditingLh = (annotation: CanvasAnnotation): Dynamic => {
       let { size: fontSize }: Dynamic = annotationTextStyle(annotation),
         metrics: Dynamic = PlatformFileContentMin(fontSize);
       return Math.round(fontSize * metrics.lh) + 2 * metrics.py;
@@ -375,7 +376,7 @@ export function installEditorNotesLinkEditing(): () => void {
         widestLine + 2 * PlatformFileContentMin(fontSize).px,
       );
     };
-    NotesLinkEditingSize = (annotation?: Dynamic): Dynamic => {
+    NotesLinkEditingSize = (annotation: CanvasAnnotation): Dynamic => {
       let textStyle: Dynamic = annotationTextStyle(annotation),
         metrics: Dynamic = PlatformFileContentMin(textStyle.size);
       return {

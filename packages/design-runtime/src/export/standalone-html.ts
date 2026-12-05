@@ -250,7 +250,7 @@ function parseExportSrcset(srcset?: Dynamic): Dynamic {
   }
   return items;
 }
-function normalizeExportHtmlOutsideScripts(html?: Dynamic): Dynamic {
+function normalizeExportHtmlOutsideScripts(html: string): Dynamic {
   return html
     .split(/(<script\b[^>]*>[\s\S]*?<\/script\s*>)/i)
     .map(
@@ -259,7 +259,7 @@ function normalizeExportHtmlOutsideScripts(html?: Dynamic): Dynamic {
     )
     .join("");
 }
-function normalizeExportDesignTags(html?: Dynamic): Dynamic {
+function normalizeExportDesignTags(html: string): Dynamic {
   for (let [value, tagReplacement] of Object.entries(
     HtmlTagNormalizationSelectTableTbodyConfig,
   ) as Dynamic)
@@ -270,7 +270,7 @@ function normalizeExportDesignTags(html?: Dynamic): Dynamic {
   return html;
 }
 function decodeExportPathEscapes(
-  path?: Dynamic,
+  path?: string,
   percentDecode: Dynamic = false,
 ): Dynamic {
   let value: Dynamic = path;
@@ -343,13 +343,13 @@ function decodeExportPathEscapes(
       .replace(/\\(.)/g, "$1");
   return value;
 }
-function containsProjectServeAccessToken(path?: Dynamic): Dynamic {
+function containsProjectServeAccessToken(path: string): Dynamic {
   return (
     projectServeAccessTokenPattern.test(decodeExportPathEscapes(path)) ||
     projectServeAccessTokenPattern.test(decodeExportPathEscapes(path, true))
   );
 }
-function containsProjectServeCredential(path?: Dynamic): Dynamic {
+function containsProjectServeCredential(path: string): Dynamic {
   for (let value of [
     decodeExportPathEscapes(path),
     decodeExportPathEscapes(path, true),
@@ -366,8 +366,8 @@ function containsProjectServeCredential(path?: Dynamic): Dynamic {
   }
   return false;
 }
-function isSuspiciousExportAssetPath(path?: Dynamic): Dynamic {
-  let callback: Dynamic = (text?: Dynamic): Dynamic =>
+function isSuspiciousExportAssetPath(path: string): Dynamic {
+  let callback: Dynamic = (text: string): Dynamic =>
       /\\|%(?:[0-9a-f]{2}|u[0-9a-f]{4})/i.test(text) ||
       /\p{C}/u.test(text) ||
       /\p{Zl}|\p{Zp}|(?!\x20)\p{Zs}/u.test(text) ||
@@ -386,7 +386,7 @@ function matchesNormalizedPathPattern(
 ): Dynamic {
   return pattern.test(path) || pattern.test(path.normalize("NFKC"));
 }
-function redactProjectServeAccessToken(path?: Dynamic): Dynamic {
+function redactProjectServeAccessToken(path: string): Dynamic {
   let value: Dynamic = path,
     queryIndex: Dynamic = value.indexOf("?");
   queryIndex >= 0 &&
@@ -459,7 +459,7 @@ function parseExportRuntimeAssetPaths(source?: Dynamic): Dynamic {
 }
 async function bundleStandaloneDesignHtml(
   html?: Dynamic,
-  path?: Dynamic,
+  path?: string,
   resolveAsset?: Dynamic,
   bundleContext: Dynamic = {},
   bundleOptions: Dynamic = {},
@@ -503,7 +503,7 @@ async function bundleStandaloneDesignHtml(
         ));
       return resolvedAsset;
     };
-  async function resolveAssetUrl(url?: Dynamic): Promise<Dynamic> {
+  async function resolveAssetUrl(url: string): Promise<Dynamic> {
     if (!url || url.startsWith("#")) return null;
     let scheme: Dynamic = url
       .slice(0, url.indexOf(":") + 1)
@@ -714,7 +714,7 @@ async function bundleStandaloneDesignHtml(
           return null;
         }
         let resolveExternalAsset: Dynamic = async (
-            url?: Dynamic,
+            url: string,
           ): Promise<Dynamic> => {
             let isExternalUrl: Dynamic = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(
               url,
@@ -773,7 +773,7 @@ async function bundleStandaloneDesignHtml(
               ));
             return resolvedAsset;
           },
-          inlineCssAsset: Dynamic = async (url?: Dynamic): Promise<Dynamic> => {
+          inlineCssAsset: Dynamic = async (url: string): Promise<Dynamic> => {
             let inlineCssText: Dynamic = await inlineExportCssImports(
               url,
               assetPath,
@@ -1437,7 +1437,7 @@ async function bundleStandaloneDesignHtml(
               .trim()
               .split(/\s+/)
               .some(
-                (url?: Dynamic): Dynamic =>
+                (url: string): Dynamic =>
                   jsxAssetFilenamePattern.test(url),
               );
       },

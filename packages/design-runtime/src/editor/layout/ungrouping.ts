@@ -40,7 +40,7 @@ function ungroupElementRefusal(model?: Dynamic, tid?: Dynamic): Dynamic {
     return slideMessage();
   if (element?.closest("svg")) return drawingPartMessage();
   let hasTextNode: Dynamic = [...(element?.childNodes ?? [])].some(
-    (node?: Dynamic): Dynamic =>
+    (node: Node): Dynamic =>
       node.nodeType === Node.TEXT_NODE &&
       (node.nodeValue ?? "").trim() !== "",
   );
@@ -63,7 +63,7 @@ function selectionUngroupRefusal(
 }
 function ungroupModelElement(
   model?: Dynamic,
-  tid?: Dynamic,
+  tid?: number,
   layoutByTid?: Dynamic,
 ): Dynamic {
   if (!model.element(tid)?.parentNode) return null;

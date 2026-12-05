@@ -53,12 +53,12 @@ function splitStyleDeclarations(style?: Dynamic): Dynamic {
   declaration.trim() !== "" && declarations.push(declaration.trim());
   return declarations;
 }
-function parseFastEditTemplate(html?: Dynamic): Dynamic {
+function parseFastEditTemplate(html: string): Dynamic {
   let template: Dynamic = (document as Dynamic).createElement("template");
   template.innerHTML = toParserHtml(html);
   return template;
 }
-function findForbiddenTemplateMarkup(html?: Dynamic): Dynamic {
+function findForbiddenTemplateMarkup(html: string): Dynamic {
   let forbiddenMarkup: Dynamic =
     findForbiddenTemplateTag(html) ??
     (/<\/?x-dc/i.test(html)
@@ -77,7 +77,7 @@ function findForbiddenTemplateMarkup(html?: Dynamic): Dynamic {
       );
 }
 function* inspectTemplateElementNames(
-  element?: Dynamic,
+  element: Element,
 ): Generator<Dynamic, Dynamic, Dynamic> {
   TEMPLATE_XML_NAME_PATTERN.test(element.localName) ||
     (yield ["an element named " + element.localName, element.localName]);
@@ -129,7 +129,7 @@ function inspectTemplateComplexity(template?: Dynamic): Dynamic {
   walk(template, 0, 0);
   return complexity;
 }
-function hasClosedTemplateMarkup(html?: Dynamic): Dynamic {
+function hasClosedTemplateMarkup(html: string): Dynamic {
   let Parser: Dynamic = (document as Dynamic).defaultView.DOMParser,
     value: Dynamic = new Parser().parseFromString(
       "<!doctype html><html><head></head><body><x-dc>" +
@@ -418,7 +418,7 @@ export function installFastEditTemplateValidation(): () => void {
     };
     MULTICOLUMN_PROPERTY_PATTERN =
       /^(?:-webkit-|-moz-)?column(?:s|-count|-width)$/;
-    hasColumnLayout = (element?: Dynamic): Dynamic => {
+    hasColumnLayout = (element: Element): Dynamic => {
       let value: Dynamic = element.getAttribute("style") ?? "";
       return (
         /column/i.test(value) &&

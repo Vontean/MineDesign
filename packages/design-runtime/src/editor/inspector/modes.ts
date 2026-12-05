@@ -41,7 +41,7 @@ function inspectorModeState(mode?: Dynamic): Dynamic {
       };
   }
 }
-function isOutlineKeyboardFocus(element?: Dynamic, isSuppressed?: Dynamic): Dynamic {
+function isOutlineKeyboardFocus(element?: Element, isSuppressed?: Dynamic): Dynamic {
   return isSuppressed ||
     element?.closest(
       `[data-testid="dc-outline"], [data-menu-owner="${OutlineValue}"]`,

@@ -292,7 +292,7 @@ function resolveAssetPreviewUrl(projectPath?: Dynamic, source?: Dynamic): Dynami
       : resolveProjectAssetUrl(projectPath, value.replace(/^\.\//, ""))
     : null;
 }
-function escapeCssUrl(url?: Dynamic): Dynamic {
+function escapeCssUrl(url: string): Dynamic {
   return url.replace(
     /["'()\\\s]/g,
     (character?: Dynamic): Dynamic =>
@@ -520,7 +520,7 @@ function PropertyImageRow({
         disabled={disabled}
         onPickFile={
           onPickFile &&
-          ((file?: Dynamic): Dynamic => {
+          ((file: string): Dynamic => {
             setIsOpen(false);
             onPickFile(file);
           })

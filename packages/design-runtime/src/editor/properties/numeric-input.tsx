@@ -49,7 +49,7 @@ function NumericInput({
   useUiLocale();
   let inputElementRef: Dynamic = (0, reactPropertiesToolOptions.useRef)(null),
     setInputRef: Dynamic = (0, reactPropertiesToolOptions.useCallback)(
-      (element?: Dynamic): Dynamic => {
+      (element: Element): Dynamic => {
         inputElementRef.current = element;
         typeof inputRef == "function"
           ? inputRef(element)

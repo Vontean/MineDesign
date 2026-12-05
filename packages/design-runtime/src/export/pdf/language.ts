@@ -12,7 +12,7 @@ var hangulScriptPattern: Dynamic;
 var PdfLanguageScriptLatinPattern: Dynamic;
 var PdfLanguageAZaZAZaZPattern: Dynamic;
 var localeScriptRules: Dynamic;
-function detectTextLanguage(text?: Dynamic): Dynamic {
+function detectTextLanguage(text: string): Dynamic {
   let value: Dynamic = text.slice(0, 2e5),
     callback: Dynamic = (pattern?: Dynamic): Dynamic =>
       (value.match(pattern) ?? []).length,

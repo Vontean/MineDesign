@@ -18,7 +18,7 @@ var SessionArtboardStateHandler: Dynamic;
 function setArtboardWritableCheck(check?: Dynamic): Dynamic {
   writableCheck = check;
 }
-function isArtboardWritable(file?: Dynamic): Dynamic {
+function isArtboardWritable(file: string): Dynamic {
   return writableCheck === "cannot tell"
     ? SessionArtboardStateAlias === file
     : writableCheck?.(file) === true;

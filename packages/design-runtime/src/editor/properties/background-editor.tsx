@@ -394,11 +394,11 @@ function useBackgroundEditor({
           ],
     commitGradient: Dynamic = (nextGradient?: Dynamic): Dynamic =>
       commit(buildGradientEdits(nextGradient)),
-    toCssUrl: Dynamic = (url?: Dynamic): Dynamic =>
+    toCssUrl: Dynamic = (url: string): Dynamic =>
       /^https?:/i.test(url)
         ? `url("${escapeCssUrl(url)}")`
         : `url("${url.replace(/["\\]/g, "\\$&")}")`,
-    commitImage: Dynamic = (url?: Dynamic, size?: Dynamic): Dynamic =>
+    commitImage: Dynamic = (url?: string, size?: Dynamic): Dynamic =>
       commit(
         isTextFill
           ? url

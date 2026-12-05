@@ -19,7 +19,7 @@ var ModelHistoryRebaseNowValue: Dynamic;
 var captureHistoryRebaseNow: Dynamic;
 var getCapturedHistoryRebaseNow: Dynamic;
 function isRecentlyEditedFile(
-  filePath?: Dynamic,
+  filePath?: string,
   now: Dynamic = ModelHistoryRebaseNow(),
 ): Dynamic {
   let entry: Dynamic = ModelHistoryRebaseCache.get(filePath);
@@ -143,13 +143,13 @@ export function installEditorModelHistoryRebase(): () => void {
     ModelHistoryRebaseNow = (): Dynamic =>
       typeof performance === "undefined" ? Date.now() : performance.now();
     ModelHistoryRebaseSet = (
-      filePath?: Dynamic,
+      filePath?: string,
       timestamp: Dynamic = ModelHistoryRebaseNow(),
     ): Dynamic => {
       ModelHistoryRebaseCache.set(filePath, timestamp);
     };
     ModelHistoryRebaseDelete = (
-      filePath?: Dynamic,
+      filePath?: string,
       now: Dynamic = ModelHistoryRebaseNow(),
     ): Dynamic =>
       isRecentlyEditedFile(filePath, now) &&

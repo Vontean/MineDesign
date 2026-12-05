@@ -4,6 +4,7 @@ import {
 } from "../../runtime-types";
 import { PickerHiddenTagsPattern } from "./hidden-tags";
 import { buildPickerRuntimeScript } from "./runtime-script";
+import type { DesignCommentAnchor } from "../../contracts/comment-anchor";
 
 var PickerBridgePattern: Dynamic;
 var PickerBridgeHandler: Dynamic;
@@ -446,7 +447,7 @@ async function pickAtPoint(
 ): Promise<Dynamic> {
   try {
     let rawResult: Dynamic = await webContents.executeJavaScript(
-      `window.__dcEditorPicker && window.__dcEditorPicker.pickAt ? window.__dcEditorPicker.pickAt(${JSON.stringify(clientX)},${JSON.stringify(clientY)},${JSON.stringify(mode)},${JSON.stringify(templateTids.filter((tid?: Dynamic): Dynamic => Number.isInteger(tid)))},${JSON.stringify(textTids.filter((tid?: Dynamic): Dynamic => Number.isInteger(tid)))}) : null`,
+      `window.__dcEditorPicker && window.__dcEditorPicker.pickAt ? window.__dcEditorPicker.pickAt(${JSON.stringify(clientX)},${JSON.stringify(clientY)},${JSON.stringify(mode)},${JSON.stringify(templateTids.filter((tid: number): Dynamic => Number.isInteger(tid)))},${JSON.stringify(textTids.filter((tid: number): Dynamic => Number.isInteger(tid)))}) : null`,
       4e3,
     );
     if (rawResult == null || typeof rawResult != "object") return null;
@@ -581,7 +582,7 @@ function normalizePickerRect(rect?: Dynamic): Dynamic {
       }
     : null;
 }
-function normalizeCommentAnchor(anchor?: Dynamic): Dynamic {
+function normalizeCommentAnchor(anchor: DesignCommentAnchor): Dynamic {
   let value: Dynamic = anchor;
   if (!value || typeof value != "object") return null;
   let path: Dynamic =
@@ -709,7 +710,7 @@ async function pickerCommentIn(
 }
 async function pickerCommentFor(
   webContents?: Dynamic,
-  tid?: Dynamic,
+  tid?: number,
   rootName?: Dynamic,
 ): Promise<Dynamic> {
   try {
@@ -734,7 +735,7 @@ async function pickerCommentRects(
     );
     return Array.isArray(value)
       ? anchors.map(
-          (anchor?: Dynamic, index?: Dynamic): Dynamic =>
+          (anchor?: DesignCommentAnchor, index?: Dynamic): Dynamic =>
             normalizePickerRect(value[index]),
         )
       : null;
@@ -794,13 +795,13 @@ function pickerHoverAt(
 ): Dynamic {
   webContents.executeJavaScriptUnchecked(
     point
-      ? `window.__dcEditorPicker && window.__dcEditorPicker.hoverAt && window.__dcEditorPicker.hoverAt(${Number(point.x)},${Number(point.y)},${JSON.stringify(templateTids.filter((tid?: Dynamic): Dynamic => Number.isInteger(tid)))},${isPassthrough ? "true" : "false"},${JSON.stringify(textTids.filter((tid?: Dynamic): Dynamic => Number.isInteger(tid)))})`
+      ? `window.__dcEditorPicker && window.__dcEditorPicker.hoverAt && window.__dcEditorPicker.hoverAt(${Number(point.x)},${Number(point.y)},${JSON.stringify(templateTids.filter((tid: number): Dynamic => Number.isInteger(tid)))},${isPassthrough ? "true" : "false"},${JSON.stringify(textTids.filter((tid: number): Dynamic => Number.isInteger(tid)))})`
       : "window.__dcEditorPicker && window.__dcEditorPicker.hover(null,null)",
   );
 }
 function pickerHover(
   webContents?: Dynamic,
-  tid?: Dynamic,
+  tid?: number,
   rootName?: Dynamic,
 ): Dynamic {
   webContents.executeJavaScriptUnchecked(
@@ -851,7 +852,7 @@ function patchPickerStyle(
 function holdPickerStyle(
   webContents?: Dynamic,
   rootName?: Dynamic,
-  tids?: Dynamic,
+  tids?: number[],
   styles?: Dynamic,
   styleOptions?: Dynamic,
 ): Dynamic {
@@ -862,7 +863,7 @@ function holdPickerStyle(
 function unpatchPickerStyle(
   webContents?: Dynamic,
   rootName?: Dynamic,
-  tids?: Dynamic,
+  tids?: number[],
   propNames?: Dynamic,
 ): Dynamic {
   webContents.executeJavaScriptUnchecked(
@@ -920,7 +921,7 @@ function notePickerTextInsert(webContents?: Dynamic): Dynamic {
 }
 function startPickerInsertedTextEdit(
   webContents?: Dynamic,
-  tid?: Dynamic,
+  tid?: number,
   rootName?: Dynamic,
   typedText?: Dynamic,
   untilTimestamp?: Dynamic,
@@ -951,7 +952,7 @@ function startPickerTextEditAt(
   webContents?: Dynamic,
   clientX?: Dynamic,
   clientY?: Dynamic,
-  tid?: Dynamic,
+  tid?: number,
   rootName?: Dynamic,
 ): Dynamic {
   !Number.isFinite(clientX) ||
@@ -982,7 +983,7 @@ function cancelPickerLinkEdit(webContents?: Dynamic): Dynamic {
 }
 async function verifyPickerSelection(
   webContents?: Dynamic,
-  tids?: Dynamic,
+  tids?: number[],
   rootName?: Dynamic,
   expectedState?: Dynamic,
 ): Promise<Dynamic> {
@@ -1129,8 +1130,8 @@ export function installEditorPickerBridge(): () => void {
         shift: modifiers.shift === true,
       });
     PickerBridgeJoin = (
-      id?: Dynamic,
-      tid?: Dynamic,
+      id?: string,
+      tid?: number,
       clientX?: Dynamic,
       clientY?: Dynamic,
       modifiers?: Dynamic,
