@@ -3,12 +3,7 @@ import { currentHttpOrigin, probePreviewRuntime } from "../platform/file-content
 import type { PreviewGenerationGate } from "../preview/generation-gate";
 import { createPreviewHandle } from "../preview/evaluation";
 import { setPreviewProjectRoot } from "../preview/project-root";
-import {
-  designEditQuietPeriodMs,
-  lastDesignEditAt,
-  navigationProbeAttempts,
-  navigationProbeAttemptsAfterEdit,
-} from "./compilation-cache";
+import { navigationProbeAttemptCount } from "./compilation-cache";
 import { refreshDesktopRendering } from "./desktop-refresh";
 import { isFrameCaptureDocument } from "../platform/frame-environment";
 import { markDesignFramesReady, unblockDesignFramesReady } from "./frame-readiness";
@@ -66,9 +61,7 @@ export function usePreviewConnection({
     const generation = gate.mountedGeneration;
     const port = gate.helloPort;
     if (port == null) return;
-    const attempts = performance.now() - lastDesignEditAt < designEditQuietPeriodMs
-      ? navigationProbeAttemptsAfterEdit
-      : navigationProbeAttempts;
+    const attempts = navigationProbeAttemptCount();
     probePreviewRuntime(port, { attempts }).then((verdict: string) => {
       if (generation <= retiredGenerationRef.current) return;
       gate.verdict(generation, verdict);

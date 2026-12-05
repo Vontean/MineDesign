@@ -1,4 +1,4 @@
-import type { Dynamic } from "../runtime-types";
+import type { ProjectFiles } from "../preview/asset-rewriting";
 import { npm_useEventListener_bc } from "../dependencies";
 import { mergeDesignSystemFileOverlay } from "../design-system/file-overlay";
 import { notifyUndoGesture } from "../editor/history-ownership";
@@ -26,7 +26,7 @@ declare global {
 interface PreviewHotUpdateOptions {
   file: string;
   iframe: { current: HTMLIFrameElement | null };
-  files(): Record<string, Dynamic>;
+  files(): ProjectFiles;
   projectRoot(): string | undefined;
   loadedComponents: { current: Set<string> };
   loadingComponents: { current: Set<string> };

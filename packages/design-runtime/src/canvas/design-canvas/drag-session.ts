@@ -4,6 +4,7 @@ import { canFreezeSinglePaste, pastedElementGeometry } from "../../editor/insert
 import type { Dynamic } from "../../runtime-types";
 import { randomSessionToken } from "../working-state";
 import type { ProjectFiles } from "../../preview/asset-rewriting";
+import type { RuntimeAssets } from "../../preview/runtime-loading";
 import type { CanvasManifest } from "../manifest-history";
 import { annotationToElementHtml } from "./annotations";
 import {
@@ -57,7 +58,7 @@ interface InlineHistoryKeeper {
 /** useCanvasDragSession 的依赖：每个字段都是 getter，由入口按需读取。 */
 export interface CanvasDragSessionDependencies {
   /** assets 只透传给拖动预览；doc 供预览读取项目文件，也透传给落点提交。 */
-  project: { assets: unknown; doc: { content(): { files: ProjectFiles } } };
+  project: { assets: RuntimeAssets; doc: { content(): { files: ProjectFiles } } };
   target: {
     artboardEntries: Ref<Map<string, ArtboardDragEntry>>;
     pageContents: Ref<{ artboards: HoverableArtboard[] }>;

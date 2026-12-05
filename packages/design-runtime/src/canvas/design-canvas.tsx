@@ -2293,7 +2293,7 @@ function DesignCanvas({
           afterLeavingEdit(
             (): Dynamic =>
               setFullscreenView({
-                file: fileKey,
+                file: artboard.file,
                 prev: cameraState ?? cameraController.get(),
                 fit: artboardIsNotExpandedFill(artboard),
               }),

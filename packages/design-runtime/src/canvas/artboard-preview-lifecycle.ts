@@ -1,5 +1,6 @@
 import { uiMessage } from "@minedesign/contracts/ui-messages";
-import type { Dynamic } from "../runtime-types";
+import type { ProjectFiles } from "../preview/asset-rewriting";
+import type { RuntimeAssets } from "../preview/runtime-loading";
 import { PreviewGenerationGate, setPreviewGenerationGate } from "../preview/generation-gate";
 import { emptyArtboardErrors } from "./artboard-errors";
 import { artboardBootScheduler } from "./boot-scheduler";
@@ -22,12 +23,28 @@ import { subscribeArtboardsAtAddressFlag } from "../platform/feature-flags";
 import { filterAddressedFiles, isRequiredProjectFile } from "../preview/addressed-artboards";
 import { collectProjectDependencyFiles } from "../preview/dependency-graph";
 import { createPreviewHandle } from "../preview/evaluation";
-import { set_lastDesignEditAt } from "./compilation-cache";
+import { recordDesignEditActivity } from "./compilation-cache";
+
+/** 热更新前核对本画板的本地编辑状态所需的字段。 */
+interface EditingComponentState {
+  path: string;
+  dirty?: boolean;
+  pendingScript?: unknown;
+  pendingProps?: unknown;
+  src: string;
+  stampGen?: number;
+  liveStampsStale?: boolean;
+}
+
+interface EditingSession {
+  state(name: string): EditingComponentState | undefined;
+  pushLive(name: string): void;
+}
 
 interface ArtboardPreviewOptions {
   previewFile: string;
-  doc: { content(): { files: Record<string, Dynamic> } };
-  assets: Dynamic;
+  doc: { content(): { files: ProjectFiles } };
+  assets: RuntimeAssets;
   live: boolean;
   editable: boolean;
   frameArmed: boolean;
@@ -35,7 +52,7 @@ interface ArtboardPreviewOptions {
   shouldHoldRebuild(): boolean;
   clearPendingAdoptions(): void;
   syncBeforeCompile(file: string): Promise<unknown> | undefined;
-  readEditingSession(): Dynamic;
+  readEditingSession(): EditingSession;
   updateBootProperties(metadata: { rootName: string; propsMeta: unknown; motion: unknown }): void;
   pushDirtyModel(): void;
   onModelReparsed?(file: string, model: null, diagnostics: null): void;
@@ -192,7 +209,7 @@ export function useArtboardPreviewLifecycle({
     previousLiveRef.current = live;
     if (!live) {
       if (srcdocRef.current != null && loadErrorRef.current == null && blockedReasonRef.current == null) {
-        set_lastDesignEditAt(performance.now());
+        recordDesignEditActivity();
       }
       retireFrame();
       setScheduledToBoot(false);

@@ -2,7 +2,8 @@
 import {
   type Dynamic,
 } from "../runtime-types";
-import { getDevicePreviewCapabilities, reactCanvasPreviewMounting } from "./preview-mounting";
+import * as reactCanvasPreviewMounting from "react";
+import { getDevicePreviewCapabilities } from "./preview-mounting";
 
 var CanvasViewportStoreConstant: Dynamic;
 var CanvasViewportStoreMatches: Dynamic;

@@ -5,10 +5,10 @@ import {
   relativeProjectPath,
   type ProjectFiles,
 } from "./asset-rewriting";
-import { PreviewBuildDocumentResolvedValue } from "./build-document";
+import { defaultPartMinLength } from "./build-document";
 import {
   getProjectFileDependencies,
-  PreviewComponentImportsReplace,
+  artboardNameOf,
 } from "./component-imports";
 import { scanHtmlTags, type TextRange } from "./html-scanner";
 
@@ -100,7 +100,7 @@ export function cachedProjectDependencies(
   text: string,
   paths: string[],
 ): string[] {
-  if (text.length < PreviewBuildDocumentResolvedValue)
+  if (text.length < defaultPartMinLength)
     return getProjectFileDependencies(text, paths) as string[];
   const pathsKey = paths.join("\n");
   let perText = dependencyCache.get(text);
@@ -158,7 +158,7 @@ export function resolveComponentFile(
       : Object.keys(files).find(
           (path) =>
             path.endsWith(".dc.html") &&
-            PreviewComponentImportsReplace(path) === source.name,
+            artboardNameOf(path) === source.name,
         );
 }
 
@@ -173,7 +173,7 @@ export function updateComponentRuntimeScript(
     path === undefined || !path.endsWith(".dc.html")
       ? source.name
       : path === currentFile
-        ? PreviewComponentImportsReplace(currentFile)
+        ? artboardNameOf(currentFile)
         : relativeProjectPath(projectDirectoryOf(currentFile), path).slice(0, -8);
   return `window.__dcUpdate&&window.__dcUpdate(${JSON.stringify(componentName)},${JSON.stringify(source.kind)},${JSON.stringify(runtimeContext)},${source.streaming ? "true" : "false"},${JSON.stringify(source.viewportKey ?? "")});`;
 }

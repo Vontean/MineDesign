@@ -1,4 +1,3 @@
-import type { Dynamic } from "../runtime-types";
 import { npm_useEventListener_bc } from "../dependencies";
 import { artboardComponentName } from "../editor/html/dc-document";
 import { isEditableComponentName } from "../editor/media/object-crop";
@@ -37,7 +36,7 @@ interface FrameMessageOptions extends FrameGestureOptions {
   editing: boolean;
   frameless: boolean;
   box?: ArtboardBox | null;
-  onRecoveryMessage(message: Dynamic, source: MessageEventSource | null): boolean;
+  onRecoveryMessage(message: unknown, source: MessageEventSource | null): boolean;
   onBooted(message: Record<string, unknown> & { rootName: string }): void;
   setArtboardErrors(update: (previous: string[]) => string[]): void;
   onPreviewDropNotice(file: string, video: boolean): void;
@@ -52,8 +51,8 @@ interface FrameMessageOptions extends FrameGestureOptions {
   onSelectionSeq?(file: string, sequence: number): void;
 }
 
-function textFormats(event: Record<string, Dynamic>): TextFormatState {
-  const formats = event.formats;
+function textFormats(event: Record<string, unknown>): TextFormatState {
+  const formats = event.formats as Record<string, unknown> | null | undefined;
   return {
     formats: event.plain === true ? null : {
       bold: formats?.bold === true,
@@ -66,7 +65,7 @@ function textFormats(event: Record<string, Dynamic>): TextFormatState {
   };
 }
 
-function selectionRect(rect: Dynamic): FrameSelection["rect"] {
+function selectionRect(rect: { x?: unknown; y?: unknown; w?: unknown; h?: unknown } | null | undefined): FrameSelection["rect"] {
   const coordinate = (value: unknown) =>
     typeof value === "number" && Number.isFinite(value) && Math.abs(value) < 1e6 ? value : null;
   const x = coordinate(rect?.x);
@@ -76,15 +75,15 @@ function selectionRect(rect: Dynamic): FrameSelection["rect"] {
   return x !== null && y !== null && w !== null && h !== null ? { x, y, w, h } : null;
 }
 
-function routeSelection(event: Record<string, Dynamic>, options: FrameMessageOptions) {
+function routeSelection(event: Record<string, unknown>, options: FrameMessageOptions) {
   const sequence = typeof event.s === "number" && Number.isSafeInteger(event.s) && event.s >= 0
     ? event.s
     : undefined;
   if (sequence !== undefined) options.onSelectionSeq?.(options.file, sequence);
-  const rect = selectionRect(event.rect);
+  const rect = selectionRect(event.rect as Parameters<typeof selectionRect>[0]);
   if (!options.panelMounted) return;
   const tids = Array.isArray(event.tids)
-    ? event.tids.filter((tid) => typeof tid === "number" && Number.isInteger(tid) && tid >= 0 && tid < 1e6).slice(0, 512)
+    ? event.tids.filter((tid: unknown): tid is number => typeof tid === "number" && Number.isInteger(tid) && tid >= 0 && tid < 1e6).slice(0, 512)
     : null;
   if (event.name != null && (
     typeof event.name !== "string" ||

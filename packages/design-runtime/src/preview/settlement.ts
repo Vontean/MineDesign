@@ -1,24 +1,26 @@
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
+/** 画板“稳定”检测：在预览 iframe 里等字体、图片和动画就绪，供导出与截图使用。 */
 
-var settlementRuntimeScript: Dynamic;
-function buildSettlementScript(settlementOptions?: Dynamic): Dynamic {
-  return settlementRuntimeScript
-    .replace("__CAP__", String(settlementOptions.capMs))
-    .replace("__EAGER__", settlementOptions.eagerImages ? "1" : "0")
-    .replace("__SCROLL__", settlementOptions.scrollThrough ? "1" : "0")
-    .replace("__OPEN__", settlementOptions.openDetails ? "1" : "0")
-    .replace("__FINISH__", settlementOptions.finishAnimations ? "1" : "0");
+/** 稳定检测的选项；capMs 是总耗时上限，其余为可选的预处理动作。 */
+export interface SettlementOptions {
+  capMs: number;
+  /** 把懒加载图片改成立即加载 */
+  eagerImages?: boolean;
+  /** 沿页面滚动一遍，触发按滚动位置加载的内容 */
+  scrollThrough?: boolean;
+  /** 展开所有 details */
+  openDetails?: boolean;
+  /** 让运行中的有限动画直接结束 */
+  finishAnimations?: boolean;
 }
-export {
-  buildSettlementScript,
-  settlementRuntimeScript,
-};
-export function installExportSettlement(): () => void {
-  return () => {
-    settlementRuntimeScript = `(async function(){
+
+/** 检测脚本在 iframe 里执行后的返回值。 */
+export interface SettlementResult {
+  fontsReady: boolean;
+  imagesReady: boolean;
+  timedOut: boolean;
+}
+
+const settlementRuntimeScript = `(async function(){
   var t0=performance.now(),cap=__CAP__,eager=__EAGER__,scroll=__SCROLL__,openDets=__OPEN__,fin=__FINISH__;
   var left=function(){return Math.max(0,cap-(performance.now()-t0))};
   var race=function(p){return Promise.race([p,new Promise(function(r){setTimeout(r,left())})])};
@@ -86,5 +88,13 @@ export function installExportSettlement(): () => void {
   if(finish())await race(new Promise(function(r){requestAnimationFrame(r)}));
   return{fontsReady:fontsReady,imagesReady:imagesReady,timedOut:left()<=0};
 })()`;
-  };
+
+/** 生成要在预览 iframe 里执行的稳定检测脚本；脚本返回 SettlementResult。 */
+export function buildSettlementScript(settlementOptions: SettlementOptions): string {
+  return settlementRuntimeScript
+    .replace("__CAP__", String(settlementOptions.capMs))
+    .replace("__EAGER__", settlementOptions.eagerImages ? "1" : "0")
+    .replace("__SCROLL__", settlementOptions.scrollThrough ? "1" : "0")
+    .replace("__OPEN__", settlementOptions.openDetails ? "1" : "0")
+    .replace("__FINISH__", settlementOptions.finishAnimations ? "1" : "0");
 }
