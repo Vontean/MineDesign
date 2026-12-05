@@ -1,26 +1,23 @@
-import { uiMessage } from '@minedesign/contracts/ui-messages';
+import { Fragment, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { useUiLocale } from '../ui-locale.ts';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
-import { load_react, load_react_jsx_runtime } from "../dependencies";
-import { toModuleNamespace } from "../module-helpers";
+import type { CommentPoint, CommentRect } from "./area-geometry";
 
-var react_mi: Dynamic;
-var jsx_O_: Dynamic;
-var react_jw: Dynamic;
-var commentAreaDragThreshold: Dynamic;
-function CommentAreaOutline({
-  rect: rect,
-  origin: origin,
-  handle: handle,
-  onHandlePointerDown: onHandlePointerDown,
-  kind: kind,
-}: Dynamic): Dynamic {
+/** 拖动超过这个距离（屏幕像素）才算画出了区域。 */
+export const commentAreaDragThreshold = 12;
+
+/** 区域描边的屏幕矩形与可选的起点、手柄。 */
+export interface CommentAreaOutlineProps {
+  rect: { left: number; top: number; width: number; height: number };
+  origin?: CommentPoint | null;
+  handle?: boolean;
+  onHandlePointerDown?: (event: ReactPointerEvent<HTMLDivElement>) => void;
+  kind: "thread" | "marquee" | "drawn";
+}
+
+export function CommentAreaOutline({ rect, origin, handle, onHandlePointerDown, kind }: CommentAreaOutlineProps) {
   useUiLocale();
   return (
-    <jsx_O_.Fragment>
+    <Fragment>
       <div
         aria-hidden={true}
         data-testid={"comment-area-outline"}
@@ -62,134 +59,144 @@ function CommentAreaOutline({
           }}
           onPointerDown={onHandlePointerDown}
         />) : (null)}
-    </jsx_O_.Fragment>
+    </Fragment>
   );
 }
-function useCommentAreaMarquee(handlers?: Dynamic): Dynamic {
-  let [marquee, setMarquee]: Dynamic = (0, react_jw.useState)(null),
-    handlersRef: Dynamic = (0, react_jw.useRef)(handlers);
+
+/** 拖拽中的框选：pin 是画布坐标的固定点，x1/y1 是图层像素里的当前点。 */
+export interface CommentMarquee {
+  pin: CommentPoint;
+  x1: number;
+  y1: number;
+  resizing: boolean;
+}
+
+/** 框选结束时交给调用方的结果：c0、c1 是画布坐标的两端，at 是弹出评论框的屏幕位置。 */
+export interface CommentAreaDrawn {
+  c0: CommentPoint;
+  c1: CommentPoint;
+  at: CommentPoint;
+  resizing: boolean;
+}
+
+export interface CommentAreaMarqueeHandlers {
+  /** 屏幕位置 -> 画布坐标；图层不可用时为 null。 */
+  toLocal(clientX: number, clientY: number): CommentPoint | null;
+  toClient(point: CommentPoint): CommentPoint | null;
+  stage(): HTMLElement | null;
+  /** 移动超过这个距离才算拖拽，否则当作点击。 */
+  slopPx: number;
+  onClick(event: PointerEvent): void;
+  /** 没有产生区域（取消、点击或太小）。 */
+  onNothing(): void;
+  /** 开始拖拽新区域时调用；调整已有区域大小时不调用。 */
+  onLive?(): void;
+  onArea(area: CommentAreaDrawn): void;
+}
+
+export interface CommentAreaMarquee {
+  marquee: CommentMarquee | null;
+  drawing(): boolean;
+  /** 开始一次框选；resizeAnchor 是调整已有区域时固定的对角点。图层不可用或锚点缺失时返回 false。 */
+  start(startEvent: PointerEvent, captureTarget: Element, resizeAnchor?: CommentPoint): boolean;
+  cancel(): void;
+}
+
+/** 区域评论的框选手势：一次按下到抬起的监听、取消和结果回调都在这里。 */
+export function useCommentAreaMarquee(handlers: CommentAreaMarqueeHandlers): CommentAreaMarquee {
+  const [marquee, setMarquee] = useState<CommentMarquee | null>(null);
+  const handlersRef = useRef(handlers);
   handlersRef.current = handlers;
-  let activeDrawRef: Dynamic = (0, react_jw.useRef)(null),
-    cancelDrawing: Dynamic = (): Dynamic => {
-      activeDrawRef.current?.cleanup();
-      activeDrawRef.current = null;
-      setMarquee(null);
-    };
-  (0, react_jw.useEffect)(
-    (): Dynamic => (): Dynamic => activeDrawRef.current?.cleanup(),
-    [],
-  );
+  const activeDrawRef = useRef<{ id: number; cleanup(): void } | null>(null);
+  const cancelDrawing = (): void => {
+    activeDrawRef.current?.cleanup();
+    activeDrawRef.current = null;
+    setMarquee(null);
+  };
+  useEffect(() => () => activeDrawRef.current?.cleanup(), []);
   return {
-    marquee: marquee,
-    drawing: (): Dynamic => activeDrawRef.current !== null,
-    start: (
-      startEvent?: Dynamic,
-      captureTarget?: Dynamic,
-      resizeAnchor?: Dynamic,
-    ): Dynamic => {
-      let handlersAtStart: Dynamic = handlersRef.current,
-        stageElement: Dynamic = handlersAtStart.stage(),
-        anchorPoint: Dynamic =
-          resizeAnchor ?? handlersAtStart.toLocal(startEvent.clientX, startEvent.clientY);
+    marquee,
+    drawing: () => activeDrawRef.current !== null,
+    start: (startEvent, captureTarget, resizeAnchor) => {
+      const handlersAtStart = handlersRef.current;
+      const stageElement = handlersAtStart.stage();
+      const anchorPoint = resizeAnchor ?? handlersAtStart.toLocal(startEvent.clientX, startEvent.clientY);
       if (!stageElement || anchorPoint == null) return false;
       cancelDrawing();
-      let pointerId: Dynamic = startEvent.pointerId;
+      const pointerId = startEvent.pointerId;
       try {
         captureTarget.setPointerCapture(pointerId);
       } catch {}
-      let abortDrawing: Dynamic = (): Dynamic => {
-          cancelDrawing();
-          handlersRef.current.onNothing();
-        },
-        exceedsSlop: Dynamic = (moveEvent?: Dynamic): Dynamic =>
-          Math.hypot(
-            moveEvent.clientX - startEvent.clientX,
-            moveEvent.clientY - startEvent.clientY,
-          ) > handlersRef.current.slopPx,
-        hasStartedDrag: Dynamic = false,
-        handlePointerMove: Dynamic = (moveEvent?: Dynamic): Dynamic => {
-          if (moveEvent.pointerId !== pointerId) return;
-          if ((moveEvent.buttons & 1) === 0) return abortDrawing();
-          if (!hasStartedDrag && !exceedsSlop(moveEvent)) return;
-          !hasStartedDrag && !resizeAnchor && handlersRef.current.onLive?.();
-          hasStartedDrag = true;
-          let bounds: Dynamic = stageElement.getBoundingClientRect();
-          setMarquee({
-            pin: anchorPoint,
-            x1: moveEvent.clientX - bounds.left,
-            y1: moveEvent.clientY - bounds.top,
-            resizing: resizeAnchor !== undefined,
-          });
-        },
-        handlePointerUp: Dynamic = (upEvent?: Dynamic): Dynamic => {
-          if (upEvent.pointerId !== pointerId) return;
-          cancelDrawing();
-          let handlersAtRelease: Dynamic = handlersRef.current;
-          if (upEvent.button !== 0) return handlersAtRelease.onNothing();
-          if (!exceedsSlop(upEvent)) {
-            resizeAnchor || handlersAtRelease.onClick(upEvent);
-            return handlersAtRelease.onNothing();
-          }
-          let endLocal: Dynamic = handlersAtRelease.toLocal(
-              upEvent.clientX,
-              upEvent.clientY,
-            ),
-            anchorClient: Dynamic = handlersAtRelease.toClient(anchorPoint);
-          if (
-            endLocal == null ||
-            !anchorClient ||
-            Math.abs(upEvent.clientX - anchorClient.x) < commentAreaDragThreshold ||
-            Math.abs(upEvent.clientY - anchorClient.y) < commentAreaDragThreshold
-          )
-            return handlersAtRelease.onNothing();
-          handlersAtRelease.onArea({
-            c0: anchorPoint,
-            c1: endLocal,
-            at: resizeAnchor
-              ? anchorClient
-              : {
-                  x: upEvent.clientX,
-                  y: upEvent.clientY,
-                },
-            resizing: resizeAnchor !== undefined,
-          });
-        },
-        handleKeyDown: Dynamic = (event?: Dynamic): Dynamic => {
-          event.key !== "Escape" ||
-            !activeDrawRef.current ||
-            (event.preventDefault(), event.stopPropagation(), abortDrawing());
-        },
-        handlePointerCancel: Dynamic = (cancelEvent?: Dynamic): Dynamic => {
-          cancelEvent.pointerId === pointerId && abortDrawing();
-        };
-      (window as Dynamic).addEventListener("pointermove", handlePointerMove, true);
-      (window as Dynamic).addEventListener("pointerup", handlePointerUp, true);
-      (window as Dynamic).addEventListener("pointercancel", handlePointerCancel, true);
-      (window as Dynamic).addEventListener("keydown", handleKeyDown, true);
-      (window as Dynamic).addEventListener("blur", abortDrawing);
+      const abortDrawing = (): void => {
+        cancelDrawing();
+        handlersRef.current.onNothing();
+      };
+      const exceedsSlop = (moveEvent: PointerEvent): boolean =>
+        Math.hypot(moveEvent.clientX - startEvent.clientX, moveEvent.clientY - startEvent.clientY) >
+        handlersRef.current.slopPx;
+      let hasStartedDrag = false;
+      const handlePointerMove = (moveEvent: PointerEvent): void => {
+        if (moveEvent.pointerId !== pointerId) return;
+        if ((moveEvent.buttons & 1) === 0) return abortDrawing();
+        if (!hasStartedDrag && !exceedsSlop(moveEvent)) return;
+        !hasStartedDrag && !resizeAnchor && handlersRef.current.onLive?.();
+        hasStartedDrag = true;
+        const bounds = stageElement.getBoundingClientRect();
+        setMarquee({
+          pin: anchorPoint,
+          x1: moveEvent.clientX - bounds.left,
+          y1: moveEvent.clientY - bounds.top,
+          resizing: resizeAnchor !== undefined,
+        });
+      };
+      const handlePointerUp = (upEvent: PointerEvent): void => {
+        if (upEvent.pointerId !== pointerId) return;
+        cancelDrawing();
+        const handlersAtRelease = handlersRef.current;
+        if (upEvent.button !== 0) return handlersAtRelease.onNothing();
+        if (!exceedsSlop(upEvent)) {
+          resizeAnchor || handlersAtRelease.onClick(upEvent);
+          return handlersAtRelease.onNothing();
+        }
+        const endLocal = handlersAtRelease.toLocal(upEvent.clientX, upEvent.clientY);
+        const anchorClient = handlersAtRelease.toClient(anchorPoint);
+        if (
+          endLocal == null ||
+          !anchorClient ||
+          Math.abs(upEvent.clientX - anchorClient.x) < commentAreaDragThreshold ||
+          Math.abs(upEvent.clientY - anchorClient.y) < commentAreaDragThreshold
+        )
+          return handlersAtRelease.onNothing();
+        handlersAtRelease.onArea({
+          c0: anchorPoint,
+          c1: endLocal,
+          at: resizeAnchor ? anchorClient : { x: upEvent.clientX, y: upEvent.clientY },
+          resizing: resizeAnchor !== undefined,
+        });
+      };
+      const handleKeyDown = (event: KeyboardEvent): void => {
+        event.key !== "Escape" ||
+          !activeDrawRef.current ||
+          (event.preventDefault(), event.stopPropagation(), abortDrawing());
+      };
+      const handlePointerCancel = (cancelEvent: PointerEvent): void => {
+        cancelEvent.pointerId === pointerId && abortDrawing();
+      };
+      window.addEventListener("pointermove", handlePointerMove, true);
+      window.addEventListener("pointerup", handlePointerUp, true);
+      window.addEventListener("pointercancel", handlePointerCancel, true);
+      window.addEventListener("keydown", handleKeyDown, true);
+      window.addEventListener("blur", abortDrawing);
       activeDrawRef.current = {
         id: pointerId,
-        cleanup: (): Dynamic => {
-          (window as Dynamic).removeEventListener(
-            "pointermove",
-            handlePointerMove,
-            true,
-          );
-          (window as Dynamic).removeEventListener(
-            "pointerup",
-            handlePointerUp,
-            true,
-          );
-          (window as Dynamic).removeEventListener(
-            "pointercancel",
-            handlePointerCancel,
-            true,
-          );
-          (window as Dynamic).removeEventListener("keydown", handleKeyDown, true);
-          (window as Dynamic).removeEventListener("blur", abortDrawing);
+        cleanup: () => {
+          window.removeEventListener("pointermove", handlePointerMove, true);
+          window.removeEventListener("pointerup", handlePointerUp, true);
+          window.removeEventListener("pointercancel", handlePointerCancel, true);
+          window.removeEventListener("keydown", handleKeyDown, true);
+          window.removeEventListener("blur", abortDrawing);
           try {
-            captureTarget.hasPointerCapture(pointerId) &&
-              captureTarget.releasePointerCapture(pointerId);
+            captureTarget.hasPointerCapture(pointerId) && captureTarget.releasePointerCapture(pointerId);
           } catch {}
         },
       };
@@ -198,63 +205,44 @@ function useCommentAreaMarquee(handlers?: Dynamic): Dynamic {
     cancel: cancelDrawing,
   };
 }
-function usePendingCommentArea(isComposing?: Dynamic, scope?: Dynamic): Dynamic {
-  let [drawnRect, setDrawnRect]: Dynamic = (0, react_jw.useState)(null),
-    heldRef: Dynamic = (0, react_jw.useRef)(null),
-    latestRef: Dynamic = (0, react_jw.useRef)({
-      composing: isComposing,
-      scope: scope,
-    });
-  latestRef.current = {
-    composing: isComposing,
-    scope: scope,
+
+/** 已画好、等待写评论的区域：ox/oy 是拖动起点（画布坐标）。 */
+export type DrawnCommentArea = CommentRect & { ox: number; oy: number };
+
+export interface PendingCommentArea {
+  drawn: DrawnCommentArea | null;
+  show(rect: DrawnCommentArea | null): void;
+  /** 评论框打开后暂存区域，评论框关闭或换页时按 scope 决定是否恢复。 */
+  hold(rect: DrawnCommentArea, heldScope: string): void;
+  restore(): void;
+  clear(): void;
+}
+
+/** 评论框打开期间保持已画好的区域可见；离开评论框或换页后清掉。 */
+export function usePendingCommentArea(isComposing: boolean, scope: string): PendingCommentArea {
+  const [drawnRect, setDrawnRect] = useState<DrawnCommentArea | null>(null);
+  const heldRef = useRef<{ rect: DrawnCommentArea; scope: string } | null>(null);
+  const latestRef = useRef({ composing: isComposing, scope });
+  latestRef.current = { composing: isComposing, scope };
+  const restoreHeld = (): void => {
+    const current = heldRef.current;
+    setDrawnRect(latestRef.current.composing && current?.scope === latestRef.current.scope ? current.rect : null);
   };
-  let restoreHeld: Dynamic = (): Dynamic => {
-      let current: Dynamic = heldRef.current;
-      setDrawnRect(
-        latestRef.current.composing && current?.scope === latestRef.current.scope
-          ? current.rect
-          : null,
-      );
-    },
-    clearHeld: Dynamic = (): Dynamic => {
-      heldRef.current = null;
-      setDrawnRect(null);
-    };
-  (0, react_jw.useEffect)((): Dynamic => {
+  const clearHeld = (): void => {
+    heldRef.current = null;
+    setDrawnRect(null);
+  };
+  useEffect((): void => {
     isComposing || clearHeld();
   }, [isComposing]);
-  (0, react_jw.useEffect)(restoreHeld, [scope]);
+  useEffect(restoreHeld, [scope]);
   return {
     drawn: drawnRect,
     show: setDrawnRect,
-    hold: (rect?: Dynamic, heldScope?: Dynamic): Dynamic => {
-      heldRef.current = {
-        rect: rect,
-        scope: heldScope,
-      };
+    hold: (rect, heldScope) => {
+      heldRef.current = { rect, scope: heldScope };
     },
     restore: restoreHeld,
     clear: clearHeld,
-  };
-}
-export {
-  commentAreaDragThreshold,
-  CommentAreaOutline,
-  jsx_O_,
-  react_jw,
-  react_mi,
-  useCommentAreaMarquee,
-  usePendingCommentArea,
-};
-export function installCommentsAreaDrawing(): () => void {
-  return () => {
-    react_mi = toModuleNamespace(load_react(), 1);
-    jsx_O_ = toModuleNamespace(
-      load_react_jsx_runtime(),
-      1,
-    );
-    react_jw = toModuleNamespace(load_react(), 1);
-    commentAreaDragThreshold = 12;
   };
 }

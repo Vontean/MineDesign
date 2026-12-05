@@ -453,10 +453,6 @@ import { installEditorHistoryOwnership } from "./editor/history-ownership";
 import { installEditorPrimaryModifier } from "./editor/primary-modifier";
 import { installCanvasFrameEnvironment } from "./platform/frame-environment";
 import { installGeometryInsertionTransform } from "./editor/insert/insertion-transform";
-import { installCommentsAnchorCodec } from "./comments/anchor-codec";
-import { installCommentsHostController } from "./comments/host-controller";
-import { installCommentsFeedbackPanel } from "./comments/feedback-panel";
-import { installCommentsPageSurfaces } from "./comments/page-surfaces";
 import { installCanvasFrameReadiness } from "./canvas/frame-readiness";
 import { installCanvasContextPublisher } from "./canvas/context-publisher";
 import { installCanvasArtboardErrors } from "./canvas/artboard-errors";
@@ -465,12 +461,9 @@ import { installCanvasBootScheduler } from "./canvas/boot-scheduler";
 import { installCanvasCompilationCache } from "./canvas/compilation-cache";
 import { installCanvasArtboardFrame } from "./canvas/artboard-frame";
 import { installCanvasLayoutGuides } from "./canvas/layout-guides";
-import { installCommentsAreaDrawing } from "./comments/area-drawing";
-import { installCommentsPointer } from "./comments/pointer";
 import { installCanvasPageOperations } from "./canvas/page-operations";
 import { installCanvasSpacePan } from "./canvas/space-pan";
 import { installCanvasKeyboardActivation } from "./canvas/keyboard-activation";
-import { installCommentsCanvasController } from "./comments/canvas-controller";
 import { installCanvasDeferredClick } from "./canvas/deferred-click";
 import { installGeometrySelectionTransform } from "./editor/geometry/selection-transform";
 import { installPropertiesSelectionQuickActions } from "./properties/selection-quick-actions";
@@ -1038,10 +1031,6 @@ export function createDesignRuntime(
     installEditorPrimaryModifier(),
     installCanvasFrameEnvironment(),
     installGeometryInsertionTransform(),
-    installCommentsAnchorCodec(),
-    installCommentsHostController(),
-    installCommentsFeedbackPanel(),
-    installCommentsPageSurfaces(),
     installCanvasFrameReadiness(),
     installCanvasContextPublisher(),
     installCanvasArtboardErrors(),
@@ -1050,12 +1039,9 @@ export function createDesignRuntime(
     installCanvasCompilationCache(),
     installCanvasArtboardFrame(),
     installCanvasLayoutGuides(),
-    installCommentsAreaDrawing(),
-    installCommentsPointer(),
     installCanvasPageOperations(),
     installCanvasSpacePan(),
     installCanvasKeyboardActivation(),
-    installCommentsCanvasController(),
     installCanvasDeferredClick(),
     installGeometrySelectionTransform(),
     installPropertiesSelectionQuickActions(),

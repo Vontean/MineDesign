@@ -115,16 +115,6 @@ function assignImplicitFirstCanvasPage(
         : canvasObject,
   );
 }
-function isCanvasPageMatch(
-  matches?: Dynamic,
-  pageId?: Dynamic,
-  firstPageId?: Dynamic,
-): Dynamic {
-  return (
-    matches(pageId === firstPageId ? "" : pageId) ||
-    (pageId !== "" && matches(pageId))
-  );
-}
 function nextCanvasPageName(pages?: Dynamic): Dynamic {
   let pageNumber: Dynamic = pages.length + 1;
   for (
@@ -192,7 +182,6 @@ export {
   assignImplicitFirstCanvasPage,
   canvasPageDeleteConfirmation,
   canvasPageDeleteSnapshot,
-  isCanvasPageMatch,
   neighboringCanvasPageId,
   otherCanvasObjectWord,
   pluralCanvasObjectCount,

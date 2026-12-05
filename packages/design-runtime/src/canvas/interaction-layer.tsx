@@ -32,7 +32,7 @@ import { SelectionRing } from "../cds/components/selection-ring";
 import { Icon } from "../cds/components/icon";
 import { useNoteVariant } from "../editor/note-variant";
 import { serializeDesignCommentAnchor } from "../comments/anchor-codec";
-import { useCanvasComments as R_useCanvasComments } from "../comments/canvas-controller";
+import { CanvasComments } from "../comments/canvas-controller";
 import { commentAnchorShortLabel, commentArtboardElementDetail, describeCommentElement } from "../comments/labels";
 import { PressReturnToGoIntoThisMessage } from "../editor/accessibility/announcements";
 import { useInspectorPosture } from "../editor/chrome/inspector-sheet";
@@ -2657,7 +2657,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
           singleSelectedNoteId != null &&
           !supportsClickPlacement(armedTool) &&
           armedTool !== "draw" && (((...args: Dynamic[]): Dynamic => (renderAnnotationQuickActions as Dynamic)({ get findPictureElements() { return findPictureElements; }, get beginImageCrop() { return beginImageCrop; }, get updateAnnotation() { return updateAnnotation; }, get getAnnotationBox() { return getAnnotationBox; }, get manifest() { return manifest; }, get onAnnotationCss() { return onAnnotationCss; }, get onDeleteAnnotation() { return onDeleteAnnotation; }, get onOpenPropsPanel() { return onOpenPropsPanel; }, get onReplaceAnnotationMedia() { return onReplaceAnnotationMedia; }, get quickActionsState() { return quickActionsState; }, get cropSession() { return cropSession; }, get finishImageCrop() { return finishImageCrop; }, get inspectorPosture() { return inspectorPosture; }, get openPropsPanel() { return openPropsPanel; }, get isInspectorSheet() { return isInspectorSheet; }, get canEditCanvas() { return canEditCanvas; }, get resolvePreviewUrl() { return resolvePreviewUrl; }, get isPhoneCanvas() { return isPhoneCanvas; }, get singleSelectedNoteId() { return singleSelectedNoteId; }, get composeNoteComment() { return composeNoteComment; } }, ...args))())}
-        <R_useCanvasComments
+        <CanvasComments
           manifest={manifest}
           documentRef={props.commentDocumentRef}
           annBox={getAnnotationBox}
