@@ -640,9 +640,9 @@
   border-bottom: 1px solid var(--cds-alpha-2, var(--mdn-border));
 }
 
-/* 使用说明（Usage Notes）激活图标改用 MDN 主题强调色 */
+/* 使用说明（Usage Notes）已有内容时图标用主文字色（深色白、浅色近黑），与未填写时的灰色区分；不用强调蓝，避免在 token 表里成片抢视线 */
 .ds-nmark-icon-active {
-  color: var(--cds-text-accent, var(--mdn-accent));
+  color: var(--cds-text-primary, var(--mdn-text));
 }
 
 /* 左侧下钻返回行（轻量图标 + 文本 + 底部分隔线，避免与搜索框视觉撞型） */
