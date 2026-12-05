@@ -1,4 +1,4 @@
-# runtime 目标模块划分与迁移顺序
+# runtime 迁移记录与模块职责
 
 记录日期：2026-11-15，2026-11-16 更新迁移状态，2026-11-23 更新 Ticket #38 职责拆分结果，R6 同步单画板视图与后续整理点。依据 `node scripts/runtime-deps.mjs <包名>` 生成的依赖地图（输出在 `output/runtime-deps/`，不入库，可随时重新生成）。决策背景见 [规格](specs/runtime-modularization.md)。本文在各迁移批次完成后更新；注册表移除后并入 [ARCHITECTURE.md](../ARCHITECTURE.md)。
 
@@ -36,32 +36,9 @@
 | 全部读取的循环 | 18 组，最大 17 个文件 | 调用阶段的循环对 import 无害 |
 | 不可达文件 | 1 个 | `design-system/install-identifiers.ts` |
 
-## 目标分层
+## 分层
 
-依赖只允许从上层指向下层。括号内是当前违反该方向的文件级边数，迁移时消除。
-
-| 层 | 模块 | 说明 |
-| --- | --- | --- |
-| 6 | application | 启动与组合根 |
-| 5 | canvas | 画布编排；读取下面所有层 |
-| 4 | comments、export、find、properties、collaboration、fast-edit | 画布上的各项能力（comments → canvas 6，export → canvas 2，find → canvas 3） |
-| 3 | editor/* | 选择、属性、剪贴板、排版、撤销等编辑能力（editor → canvas 22） |
-| 2 | platform、design-system、preview、geometry | 文件与宿主访问、设计系统安装、画板预览（platform → canvas 2、→ editor 5） |
-| 1 | cds | 基础控件；只依赖第 0 层 |
-| 0 | 根目录的 helpers 与第三方依赖 | 迁移后由直接 import 取代 |
-
-现有目录与真实依赖基本一致，不需要大规模移动文件。依赖地图列出 38 个"最强关联不在本目录"的文件，在对应批次里逐个判断是否移动。
-
-领域抽离阶段的目标模块（对应规格中的领域清单）：
-
-| 目标模块 | 现在分散在 |
-| --- | --- |
-| 选择与元素几何（画布扩展 seam） | editor/selection、editor/geometry、geometry、canvas 中的选择框、测距叠层与命中测试 |
-| 评论与批注锚点 | comments、canvas 主函数中的评论接线 |
-| 预览与播放 | preview、runtime、canvas 中的预览挂载、聚焦与播放 |
-| Tweaks 与组件属性 | canvas 中的 Tweaks、editor/components、properties |
-| 撤销历史 | editor/undo、canvas 中的页面与画板历史 |
-| 导出 | export |
+终局领域地图与依赖规则见 [ARCHITECTURE.md](../ARCHITECTURE.md#编辑器-runtime-的领域地图)，本文不再维护目标分层。迁移期间按目录检查的层级顺序以 `tests/runtime-layers.test.mjs` 为准，尚存的反向 import 数量记录在同一文件，只能减少。
 
 ## 迁移批次
 

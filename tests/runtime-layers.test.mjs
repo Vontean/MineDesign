@@ -4,7 +4,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-// runtime 内部的分层：只允许上层 import 下层（docs/runtime-modules.md）。
+// runtime 内部的分层：只允许上层 import 下层（ARCHITECTURE.md 的领域地图）。
 // allowed 记录尚存的反向依赖：每对目录之间被反向 import 的不同目标文件数，只能减少，不能增加。
 // 按目标文件计数，所以把一个文件拆成几个不会被算作新增依赖。
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
