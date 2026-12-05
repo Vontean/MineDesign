@@ -29,5 +29,6 @@ export function createServiceClient({app,apiBase,fetchImpl=(...args)=>fetch(...a
     about:(check=false)=>call('about',{check}),
     settings:patch=>call('settings',patch),
     update:()=>call('update',{}),
+    pick:args=>call('pick',args),
   };
 }

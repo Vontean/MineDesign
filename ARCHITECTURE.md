@@ -58,6 +58,8 @@ flowchart TB
 | `src/backend/documents.mjs` | 打开/识别作品、检查、素材导入、批注持久化、反馈版本检查、解决评论；不决定 HTTP 或 MCP 响应封装 |
 | `src/backend/projects.mjs` | 作品所属项目：向上查找列出它的 `project.json`，没有时按设计稿的 `designSystems` 引用自动归组；打开作品时随记录返回 `project` |
 | `src/backend/workspace.mjs` | 真实路径授权；工作区和符号链接边界 |
+| `src/backend/recent.mjs` | 最近打开的作品（本机数据目录的 `recent.json`，最多 20 条，只记目录、类型与时间；读取时按当前工作区重新解析标题与项目） |
+| `src/backend/picker.mjs` | 「浏览」：macOS 上经 JXA 调起 `NSOpenPanel`，初始目录为工作区；把选中的文件、文件夹或 `project.json` 解析为所属作品后打开。选择可能超过宿主单次工具调用时限，因此先启动、再分段等待（每段 ≤25 秒）；其他系统报告不支持 |
 | `src/backend/settings.mjs` | 本机界面偏好（本机数据目录的 `settings.json`，目前只有界面语言） |
 | `src/backend/updates.mjs` | About 的版本与本机更新。源码检出：对比当前分支上游、拒绝脏工作区、快进合并、按需安装依赖、构建；npm 安装：查 npm latest、全局安装新版本、重新登记插件。两者都经 SIGHUP 入口重新加载后端，任务状态写在本机数据目录的 `update.json` |
 | `src/backend/editor-relay.mjs` | 已授权编辑器请求代理、分块、SSE 到长轮询的适配和订阅生命周期 |

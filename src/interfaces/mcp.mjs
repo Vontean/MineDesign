@@ -23,7 +23,9 @@ export async function serveMcp(service) {
     appTools.push({name,title:config.title,description:config.description,inputSchema:z.toJSONSchema(z.object(config.inputSchema)),annotations:config.annotations,_meta:config._meta,icons:BRAND_ICONS});
   }
   const ui={resourceUri:uri};
-  registerBrandedTool(server,'minedesign_open',{title:DISPLAY_NAME,description:'Open the design canvas and design-system editor.',inputSchema:{},annotations:{readOnlyHint:true},_meta:{ui,'minedesign/iconStates':BRAND_STATES,'openai/ui':{entrypoints:[{type:'global'},{type:'thread'}]}}},async()=>({content:[],structuredContent:{documents:service.documents()}}));
+  // 外壳启动配置：已打开的作品、最近打开的作品与能否在本机浏览选择
+  const shellConfig=async()=>({documents:service.documents(),recent:await service.recent(),canPick:service.canPick});
+  registerBrandedTool(server,'minedesign_open',{title:DISPLAY_NAME,description:'Open the design canvas and design-system editor.',inputSchema:{},annotations:{readOnlyHint:true},_meta:{ui,'minedesign/iconStates':BRAND_STATES,'openai/ui':{entrypoints:[{type:'global'},{type:'thread'}]}}},async()=>({content:[],structuredContent:await shellConfig()}));
   registerBrandedTool(server,'minedesign_reload',{description:'Reload the built backend without closing this MCP connection; preserve open documents and annotation drafts.',inputSchema:{},_meta:{ui}},async()=>({content:[{type:'text',text:'后端已更新，MCP 连接保持'}],structuredContent:await service.reload()}));
   registerBrandedTool(server,OPERATIONS.open.tool,{description:'Open a MineDesign-format design or design-system directory within the authorized workspace.',inputSchema:{path:z.string(),kind:z.enum(['design','design-system']).default('design')},_meta:{ui}},async({path,kind})=>({content:[{type:'text',text:'作品已在 MineDesign 打开'}],structuredContent:{document:await service.open(path,kind)}}));
   for(const kind of ['design','design-system']){
@@ -43,14 +45,15 @@ export async function serveMcp(service) {
   registerBrandedTool(server,OPERATIONS.references.tool,{description:'List components, tokens, assets, artboards and docs that a comment can reference with @.',inputSchema:{id:z.string()},annotations:{readOnlyHint:true},_meta:{ui:{resourceUri:uri,visibility:['app']}}},async({id})=>({content:[],structuredContent:{references:await service.references(id)}}));
   registerBrandedTool(server,OPERATIONS.http.tool,{description:'Relay one editor request to the local design service.',inputSchema:{method:z.enum(['GET','HEAD','POST']).default('GET'),path:z.string(),headers:z.record(z.string(),z.string()).optional(),body:z.string().optional(),offset:z.number().int().min(0).default(0)},_meta:{ui:{resourceUri:uri,visibility:['app']}}},async input=>({content:[],structuredContent:await service.proxy(input)}));
   registerBrandedTool(server,OPERATIONS.events.tool,{description:'Wait for external changes to an open design document.',inputSchema:{path:z.string(),after:z.number().int().min(-1).default(-1),waitMs:z.number().int().min(0).max(25000).default(15000)},_meta:{ui:{resourceUri:uri,visibility:['app']}}},async input=>({content:[],structuredContent:await service.events(input)}));
-  registerBrandedTool(server,OPERATIONS.shell.tool,{description:'Return the latest built shell when it differs from the given build.',inputSchema:{build:z.string().optional()},annotations:{readOnlyHint:true},_meta:{ui:{resourceUri:uri,visibility:['app']}}},async({build})=>({content:[],structuredContent:await shellUpdate({documents:service.documents()},build)}));
+  registerBrandedTool(server,OPERATIONS.shell.tool,{description:'Return the latest built shell when it differs from the given build.',inputSchema:{build:z.string().optional()},annotations:{readOnlyHint:true},_meta:{ui:{resourceUri:uri,visibility:['app']}}},async({build})=>({content:[],structuredContent:await shellUpdate(await shellConfig(),build)}));
   // About：版本、本机更新与界面语言，只向插件页开放
   const appOnly={ui:{resourceUri:uri,visibility:['app']}};
   registerBrandedTool(server,OPERATIONS.about.tool,{description:'Read MineDesign version, update status and UI settings; optionally check the upstream for updates.',inputSchema:{check:z.boolean().optional()},annotations:{readOnlyHint:true},_meta:appOnly},async input=>({content:[],structuredContent:await service.about(input)}));
   registerBrandedTool(server,OPERATIONS.settings.tool,{description:'Update MineDesign UI settings such as the interface language.',inputSchema:{language:z.enum(['system','zh-Hans','en']).optional()},_meta:appOnly},async input=>({content:[],structuredContent:await service.settings(input)}));
   registerBrandedTool(server,OPERATIONS.update.tool,{description:'Fast-forward this MineDesign checkout to its upstream, rebuild and reload the backend.',inputSchema:{},_meta:appOnly},async()=>({content:[],structuredContent:await service.update()}));
+  registerBrandedTool(server,OPERATIONS.pick.tool,{description:'Show the system file picker so the user can choose MineDesign work to open; poll with the returned id until it is chosen or cancelled.',inputSchema:{id:z.string().optional(),waitMs:z.number().int().min(0).max(25000).default(20000),message:z.string().max(200).optional(),prompt:z.string().max(40).optional()},_meta:appOnly},async input=>({content:[],structuredContent:await service.pick(input)}));
   registerAppResource(server,'editor',uri,{},async()=>{
-    const {html}=await readShell({documents:service.documents()});
+    const {html}=await readShell(await shellConfig());
     // 编辑器经 MCP 工具读写；沙箱只需放行插件页自己生成的 blob/data 资源
     return {contents:[{uri,mimeType:RESOURCE_MIME_TYPE,text:html,_meta:{ui:{csp:{resourceDomains:['blob:','data:'],frameDomains:['blob:','data:']}}}}]};
   });

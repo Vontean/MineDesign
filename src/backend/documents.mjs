@@ -120,5 +120,12 @@ export function createDocumentService({workspace, editors, origin, annotationRoo
     const doc=opened.get(id);if(!doc)throw serviceError('unknown_document','未知作品');
     return referenceCatalog(doc);
   }
-  return {open, check, importAsset, annotations, resolveAnnotations, resolveFeedback, prepareFeedback, references, documents:()=>[...opened.values()]};
+  // 不打开、只描述一个作品（标题与项目），供最近列表使用；不在工作区内或已不是有效作品时返回 null
+  async function describe(given,kind){
+    if(!['design','design-system'].includes(kind))return null;
+    const dir=await inside(workspace,given).catch(()=>null);
+    const info=dir&&await (kind==='design'?readCanvasInfo(dir):readDesignSystemInfo(dir)).catch(()=>null);
+    return info?{path:dir,kind,title:info.title||path.basename(dir),project:await projectOf(workspace,dir,kind)}:null;
+  }
+  return {open, describe, check, importAsset, annotations, resolveAnnotations, resolveFeedback, prepareFeedback, references, documents:()=>[...opened.values()]};
 }

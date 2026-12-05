@@ -15,5 +15,9 @@ export const zh = {
   "errors.ENOENT": "找不到此文件或文件夹，检查位置后重新打开。",
   "errors.EACCES": "无法访问此文件，检查权限后重试。",
   "errors.conflict": "文件已在其他位置被修改。保留当前编辑，核对最新版本后再保存。",
-  "errors.comment_target_missing": "原位置已改动或被删除，无法恢复这条评论。可在画布上重新添加。"
+  "errors.comment_target_missing": "原位置已改动或被删除，无法恢复这条评论。可在画布上重新添加。",
+  "errors.pick_not_document": "这不是 MineDesign 作品。请选择包含 canvas.json（设计稿）或 design-system.json（设计系统）的文件夹。",
+  "errors.pick_unsupported": "浏览功能在 macOS 上可用。也可以让 Agent 打开作品。",
+  "errors.pick_failed": "无法打开系统文件选择器。再试一次，或让 Agent 打开作品。",
+  "errors.pick_expired": "这次选择已结束。点「浏览」重新选择。"
 } satisfies Record<keyof typeof en, string>;

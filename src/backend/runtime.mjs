@@ -16,6 +16,7 @@ export async function startRuntime(options,loadService=loadBuiltService){
   const pending=new Set();
   const runtime={
     documents:()=>current.documents(),
+    get canPick(){return current.canPick;},
     get workspace(){return current.workspace;},
     get origin(){return current.origin;},
     get api(){return current.api;},
@@ -28,7 +29,8 @@ export async function startRuntime(options,loadService=loadBuiltService){
         let next;
         try{
           next=await (await loadService())({...options,port:0});
-          for(const doc of documents)await next.open(doc.path,doc.kind);
+          // 重载只恢复已打开的作品，不改变最近列表的顺序
+          for(const doc of documents)await (next.reopen??next.open)(doc.path,doc.kind);
         }catch(error){await next?.close();throw error;}
         const previous=current;current=next;
         await previous.close();
@@ -38,7 +40,7 @@ export async function startRuntime(options,loadService=loadBuiltService){
     },
     async close(){if(reloading)await reloading.catch(()=>{});await current.close();},
   };
-  for(const operation of ['open','check','importAsset','annotations','prepareFeedback','resolveFeedback','references','proxy','events','about','settings','update']){
+  for(const operation of ['open','recent','pick','check','importAsset','annotations','prepareFeedback','resolveFeedback','references','proxy','events','about','settings','update']){
     runtime[operation]=async(...args)=>{
       if(reloading)await reloading;
       const work=Promise.resolve().then(()=>current[operation](...args));

@@ -13,4 +13,6 @@ export const OPERATIONS = Object.freeze({
   about: {http:'about',tool:'minedesign_about'},
   settings: {http:'settings',tool:'minedesign_settings'},
   update: {http:'update',tool:'minedesign_update'},
+  // 空状态的「浏览」：本机弹出系统选择器；先启动再分段等待，结果为 {status:'pending',id} | {status:'cancelled'} | {status:'opened',document}
+  pick: {http:'pick',tool:'minedesign_pick_document'},
 });

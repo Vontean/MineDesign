@@ -6,7 +6,7 @@ const json = (res,status,body)=>res.writeHead(status,{'Content-Type':'applicatio
 export function createHttpHandler({service,editors,token,getOrigin}) {
   return async(req,res)=>{
     const origin=getOrigin();
-    const appConfig=()=>({origin,api:`${origin}/api/${token}/`,documents:service.documents()});
+    const appConfig=async()=>({origin,api:`${origin}/api/${token}/`,documents:service.documents(),recent:await service.recent(),canPick:service.canPick});
     try {
       if (!['127.0.0.1','localhost'].includes((req.headers.host||'').split(':')[0])) return json(res,403,{error:'Invalid host',code:'invalid_host'});
       const url=new URL(req.url,origin);
@@ -27,11 +27,12 @@ export function createHttpHandler({service,editors,token,getOrigin}) {
         if(action===OPERATIONS.about.http && req.method==='POST')return json(res,200,await service.about(body));
         if(action===OPERATIONS.settings.http && req.method==='POST')return json(res,200,await service.settings(body));
         if(action===OPERATIONS.update.http && req.method==='POST')return json(res,200,await service.update());
-        if(action===OPERATIONS.shell.http && req.method==='POST')return json(res,200,await shellUpdate(appConfig(),body.build));
+        if(action===OPERATIONS.pick.http && req.method==='POST')return json(res,200,await service.pick(body));
+        if(action===OPERATIONS.shell.http && req.method==='POST')return json(res,200,await shellUpdate(await appConfig(),body.build));
         return json(res,404,{error:'Unknown action'});
       }
       if(url.pathname===`/app/${token}/`){
-        const {html}=await readShell(appConfig());
+        const {html}=await readShell(await appConfig());
         res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer'}).end(html);return;
       }
       if(editors.handle(req,res,{canEdit:true,blobScope:'isolated'}))return;
