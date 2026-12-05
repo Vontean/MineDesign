@@ -277,7 +277,7 @@ function InspectorCodePanel({
         {tagName && (<div
             data-testid={"dc-code-subject"}
             className={
-              "truncate px-3.5 pt-2.5 font-mono text-[11px] text-muted select-none"
+              "truncate px-3.5 pt-2.5 font-mono text-[12px] text-muted select-none"
             }
           >
             {(("<") + (tagName)) + (">")}
@@ -323,7 +323,7 @@ function InspectorCodePanel({
             event.key === "Escape" && event.currentTarget.blur();
           }}
           className={
-            "block min-h-[6rem] w-full shrink-0 resize-none overflow-hidden border-0 bg-transparent px-3.5 py-3 [field-sizing:content] supports-[field-sizing:content]:min-h-[4.5rem] font-mono text-[11.5px] leading-[1.55] whitespace-pre-wrap [overflow-wrap:anywhere] text-primary outline-none [tab-size:2] " +
+            "block min-h-[6rem] w-full shrink-0 resize-none overflow-hidden border-0 bg-transparent px-3.5 py-3 [field-sizing:content] supports-[field-sizing:content]:min-h-[4.5rem] font-mono text-[12px] leading-[1.55] whitespace-pre-wrap [overflow-wrap:anywhere] text-primary outline-none [tab-size:2] " +
             (codeError ? "shadow-[inset_-3px_0_0_#b42318]" : "")
           }
           placeholder={

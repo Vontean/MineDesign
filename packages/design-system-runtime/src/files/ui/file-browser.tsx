@@ -753,7 +753,7 @@ function FileBrowserBreadcrumbs({
                 aria-current={value ? "location" : undefined}
                 data-testid={"files-browser-crumb"}
                 className={joinClassNames(
-                  "shrink-0 whitespace-nowrap rounded-[4px] px-[5px] py-0.5 text-[11px] outline-none focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-stronger forced-colors:focus-visible:-outline-offset-1 pointer-coarse:min-h-10 pointer-coarse:min-w-10 pointer-coarse:px-2",
+                  "shrink-0 whitespace-nowrap rounded-[4px] px-[5px] py-0.5 text-xs outline-none focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-stronger forced-colors:focus-visible:-outline-offset-1 pointer-coarse:min-h-10 pointer-coarse:min-w-10 pointer-coarse:px-2",
                   value
                     ? "cursor-default font-medium text-secondary"
                     : "cursor-pointer font-normal text-secondary hover:text-primary",
@@ -1134,7 +1134,7 @@ function FileBrowserPreview({
           {value && whyNot !== undefined ? (
             <div
               data-testid={"files-browser-open-note"}
-              className={"text-[11px] leading-[1.45] text-secondary"}
+              className={"text-xs leading-[1.45] text-secondary"}
             >
               {whyNot}
             </div>
@@ -1142,7 +1142,7 @@ function FileBrowserPreview({
           {value && whyNot === undefined && previewSource !== undefined ? (
             <div
               data-testid={"files-browser-preview-note"}
-              className={"text-[11px] leading-[1.45] text-secondary"}
+              className={"text-xs leading-[1.45] text-secondary"}
             >
               {previewSource}
             </div>
@@ -1441,7 +1441,7 @@ function FileBrowserDownloadButton({
           role={"status"}
           data-testid={"files-browser-download-note"}
           className={joinClassNames(
-            "basis-full text-center text-[11px] leading-[1.4] text-secondary",
+            "basis-full text-center text-xs leading-[1.4] text-secondary",
             note === null && "sr-only",
           )}
         >

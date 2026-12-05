@@ -2623,7 +2623,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
             {dragGhost.alt && (<span
                 data-testid={"mega-drag-ghost-copy"}
                 className={
-                  "absolute -right-2 -top-2 flex h-4 w-4 items-center justify-center rounded-full bg-app-accent text-[11px] font-semibold leading-none text-white shadow-md"
+                  "absolute -right-2 -top-2 flex h-4 w-4 items-center justify-center rounded-full bg-app-accent text-[12px] font-semibold leading-none text-white shadow-md"
                 }
               >
                 {"+"}

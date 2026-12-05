@@ -4256,7 +4256,7 @@ function DesignEditorSession({
                             className={
                               "max-w-full max-h-full object-contain p-2"
                             }
-                          />) : (<span className={"text-[11px] text-secondary"}>
+                          />) : (<span className={"text-[12px] text-secondary"}>
                             {exportImagePreview === "pending" ? (uiMessage("inspector.session.renderingPreview")) : (uiMessage("inspector.session.noPreview"))}
                           </span>)}
                       </div>
@@ -4311,7 +4311,7 @@ function DesignEditorSession({
                           "mx-3.5 flex items-center justify-end gap-2"
                         }
                       >
-                        {exportImageError && (<span className={"text-[11px] text-secondary"}>
+                        {exportImageError && (<span className={"text-[12px] text-secondary"}>
                             {exportImageError === "stale" ? (uiMessage("inspector.session.couldnTExportTryRe")) : (exportImageError === "withheld" ? (DownloadsArenTAvailableToYouForMessage) : (uiMessage("inspector.session.exportFailedTryAgain")))}
                           </span>)}
                         <span

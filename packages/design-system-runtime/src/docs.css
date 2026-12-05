@@ -114,7 +114,8 @@
   border-radius: 5px;
   padding: 1px 5px;
   font-family: var(--cds-font-mono, var(--mdn-font-mono));
-  font-size: 0.88em;
+  /* 比正文小一档：13/14/15px 正文对应 12/13/14px，不落在半像素上 */
+  font-size: calc(1em - 1px);
   color: var(--cds-text-primary, var(--mdn-text));
 }
 
@@ -162,7 +163,7 @@
 
 .ds-md-codelang {
   font-family: var(--cds-font-mono, var(--mdn-font-mono));
-  font-size: 11px;
+  font-size: var(--mdn-text-xs);
   font-weight: 500;
   color: var(--cds-text-muted, var(--mdn-text-tertiary));
   text-transform: lowercase;
@@ -173,7 +174,7 @@
   padding: 12px 14px;
   overflow-x: auto;
   font-family: var(--cds-font-mono, var(--mdn-font-mono));
-  font-size: 12.5px;
+  font-size: var(--mdn-text-xs);
   line-height: 1.55;
   color: var(--cds-text-primary, var(--mdn-text));
   background: transparent;
@@ -495,7 +496,7 @@
 
 .ds-md-lightbox-caption-path {
   font-family: var(--mdn-font-mono);
-  font-size: 11px;
+  font-size: var(--mdn-text-xs);
   color: var(--mdn-text-tertiary);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -990,7 +991,7 @@
 }
 
 .ds-files-preview-code-tall {
-  font-size: 12.5px;
+  font-size: var(--mdn-text-xs);
 }
 
 .ds-files-md-body {
@@ -1845,7 +1846,7 @@
   border: 1px solid rgba(128, 128, 136, 0.28);
   background: rgba(255, 255, 255, 0.92);
   color: #18181b;
-  font-size: 11px;
+  font-size: var(--mdn-text-xs);
   font-weight: 500;
   line-height: 1;
   cursor: pointer;

@@ -55,7 +55,7 @@ function labelStyle(scale: number, transform: string, muted = false) {
     background: "var(--t-measure)",
     color: "#FFFFFF",
     fontFamily: "system-ui, sans-serif",
-    fontSize: 11 / scale,
+    fontSize: 12 / scale,
     lineHeight: 1.4,
     fontVariantNumeric: "tabular-nums",
     padding: `${1 / scale}px ${5 / scale}px`,

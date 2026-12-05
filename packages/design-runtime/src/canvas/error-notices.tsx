@@ -161,7 +161,7 @@ function ArtboardErrorsPopover({
                         <div
                           key={index}
                           className={
-                            "select-text break-words font-mono text-[11px] leading-snug text-secondary"
+                            "select-text break-words font-mono text-[12px] leading-snug text-secondary"
                           }
                         >
                           {message}
@@ -187,7 +187,7 @@ function ArtboardErrorsPopover({
             </p>
             <pre
               className={
-                "max-h-32 select-text overflow-auto whitespace-pre-wrap break-words rounded-md bg-wash-1 p-2 text-[11px] leading-snug text-secondary"
+                "max-h-32 select-text overflow-auto whitespace-pre-wrap break-words rounded-md bg-wash-1 p-2 text-[12px] leading-snug text-secondary"
               }
             >
               {fallbackPrompt}

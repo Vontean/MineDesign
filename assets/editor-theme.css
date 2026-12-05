@@ -26,6 +26,11 @@
   --cds-font-wght-medium: "wght" 500;
   --cds-font-wght-semibold: "wght" 600;
   --cds-font-wght-bold: "wght" 600;
+  /* 字号：CDS caption 档原为 11px（含 xs/sm 变体），chrome 最小字号统一为 --mdn-text-xs；其余档位已在 12/13/14/20 阶梯上 */
+  --cds-font-size-caption: var(--mdn-text-xs);
+  --cds-font-size-caption--xs: var(--mdn-text-xs);
+  --cds-font-size-caption--sm: var(--mdn-text-xs);
+  --cds-leading-caption: 16px;
 
   /* 密度与几何：控件 24px → Codex 28px，内边距随之放宽；字号保持不变；圆角取宿主圆角 */
   --cds-h-control: var(--mdn-control-sm);

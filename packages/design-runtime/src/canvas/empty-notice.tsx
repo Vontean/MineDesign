@@ -25,7 +25,7 @@ function EmptyCanvasReadOnlyNotice({
   return !editable && wholeCanvas && value !== undefined ? (
     <p
       data-testid={"dc-empty-page-note"}
-      className={"max-w-sm text-[12.5px] text-secondary"}
+      className={"max-w-sm text-[13px] text-secondary"}
     >
       {value}
     </p>
@@ -33,11 +33,11 @@ function EmptyCanvasReadOnlyNotice({
     <jsx_H_.Fragment>
       <p
         data-testid={"dc-empty-page-note"}
-        className={"text-[12.5px] text-secondary"}
+        className={"text-[13px] text-secondary"}
       >
         {editable ? (uiMessage("canvas.emptyNotice.noArtboardsYet")) : (uiMessage("canvas.emptyNotice.noArtboardsToShowIn"))}
       </p>
-      {!editable && reason !== undefined && (<p className={"max-w-sm text-[11.5px] text-secondary"}>{reason}</p>)}
+      {!editable && reason !== undefined && (<p className={"max-w-sm text-[12px] text-secondary"}>{reason}</p>)}
     </jsx_H_.Fragment>
   );
 }

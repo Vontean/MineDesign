@@ -23,7 +23,7 @@ function InspectorHelpText(props?: Dynamic): Dynamic {
     <div
       {...props}
       className={cn(
-        "px-3.5 pb-2.5 text-[11px] text-secondary leading-normal",
+        "px-3.5 pb-2.5 text-[12px] text-secondary leading-normal",
         props.className,
       )}
     />

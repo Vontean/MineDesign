@@ -99,8 +99,8 @@ export function FullscreenPresentationPanel({
                     className="flex min-h-0 flex-1 flex-col items-center justify-center gap-1 px-4 py-8 text-center text-secondary"
                     data-testid="mdn-presentation-notes-empty"
                   >
-                    <div className="text-[12.5px]">{uiMessage("canvas.deviceChrome.noNotes")}</div>
-                    <div className="text-[11.5px] leading-normal opacity-75">
+                    <div className="text-[13px]">{uiMessage("canvas.deviceChrome.noNotes")}</div>
+                    <div className="text-[12px] leading-normal opacity-75">
                       {uiMessage("canvas.deviceChrome.noNotesHint")}
                     </div>
                   </div>
