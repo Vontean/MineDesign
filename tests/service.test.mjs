@@ -87,3 +87,37 @@ test('design system uses the same persisted token source and structural checker'
     assert.match(html,/--mdn-surface/);assert.doesNotMatch(html,/getComputedStyle\(parent/);
   }finally{await service.close();}
 });
+
+test('comment @ references list artboards and the linked design system with stable minedesign:// URIs',async()=>{
+  const tmp=await fs.mkdtemp(path.join(os.tmpdir(),'minedesign-refs-'));
+  const workspace=path.join(tmp,'workspace');await fs.mkdir(workspace);
+  await fs.cp(path.join(ROOT,'examples/showcase'),path.join(workspace,'app'),{recursive:true});
+  await fs.cp(path.join(ROOT,'examples/showcase-system'),path.join(workspace,'showcase-system'),{recursive:true});
+  await fs.cp(path.join(import.meta.dirname,'fixtures/studio'),path.join(workspace,'studio'),{recursive:true});
+  const service=await startService({workspace});
+  try{
+    const app=await service.open('app');
+    const viaHttp=await fetch(new URL('references',service.api),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:app.id})});
+    assert.equal(viaHttp.status,200);
+    const catalog=await viaHttp.json();
+    assert.equal(catalog.designSystem,'Pine 设计系统');
+    const system=encodeURIComponent(await fs.realpath(path.join(workspace,'showcase-system')));
+    const find=(kind,name)=>catalog.items.find(item=>item.kind===kind&&item.name===name);
+    assert.deepEqual(find('component','Button'),{kind:'component',name:'Button',uri:`minedesign://design-system/${system}/component/Button`,group:'操作',detail:find('component','Button').detail});
+    assert.deepEqual(find('token','accent'),{kind:'token',name:'accent',uri:`minedesign://design-system/${system}/token/color/accent`,group:'color',detail:'#2f6f4f / #5fbf8a',swatch:['#2f6f4f','#5fbf8a']});
+    assert.equal(find('token','radius-md').detail,'10px');
+    assert.equal(find('token','display-lg').group,'type');
+    assert.equal(find('asset','check-circle.svg').uri,`minedesign://design-system/${system}/asset/${encodeURIComponent('assets/Icons/check-circle.svg')}`);
+    assert.ok(!catalog.items.some(item=>item.kind==='asset'&&/readme/i.test(item.name)));
+    assert.equal(find('file','布局').uri,`minedesign://design-system/${system}/file/layout.md`);
+    assert.equal(find('artboard','工作台').detail,'Main.dc.html · 1280×820');
+    // 未关联设计系统的设计稿只列画板
+    const studio=await service.references((await service.open('studio')).id);
+    assert.equal(studio.designSystem,null);
+    assert.ok(studio.items.length>0&&studio.items.every(item=>item.kind==='artboard'));
+    // 设计系统自身也可引用，但没有画板
+    const own=await service.references((await service.open('showcase-system','design-system')).id);
+    assert.ok(own.items.some(item=>item.kind==='token')&&!own.items.some(item=>item.kind==='artboard'));
+    await assert.rejects(service.references('missing'),{code:'unknown_document'});
+  }finally{await service.close();await fs.rm(tmp,{recursive:true,force:true});}
+});
