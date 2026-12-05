@@ -466,7 +466,6 @@ import { installCanvasArtboardFrame } from "./canvas/artboard-frame";
 import { installCanvasLayoutGuides } from "./canvas/layout-guides";
 import { installCommentsAreaDrawing } from "./comments/area-drawing";
 import { installCommentsPointer } from "./comments/pointer";
-import { installCanvasPageOperations } from "./canvas/page-operations";
 import { installCanvasSpacePan } from "./canvas/space-pan";
 import { installCanvasKeyboardActivation } from "./canvas/keyboard-activation";
 import { installCommentsCanvasController } from "./comments/canvas-controller";
@@ -1050,7 +1049,6 @@ export function createDesignRuntime(
     installCanvasLayoutGuides(),
     installCommentsAreaDrawing(),
     installCommentsPointer(),
-    installCanvasPageOperations(),
     installCanvasSpacePan(),
     installCanvasKeyboardActivation(),
     installCommentsCanvasController(),
