@@ -1,6 +1,6 @@
 import { downloadsWithheldMessage } from "../../platform/host-downloads";
 import { ExportCancelled } from "../../export/host-registry";
-import { ExportCaptureViewportLimit } from "../../editor/capture/capture-viewport";
+import { captureSettleLimit } from "../../editor/capture/capture-viewport";
 import { maxExportFileBytes } from "../../platform/host-downloads";
 import { projectFileKey } from "../../platform/file-content";
 import { artboardNeedsScaledDownExport } from "../../export/picker-selection";
@@ -894,7 +894,7 @@ export async function captureArtboardPngsForExport(deps: PngBatchCaptureContext,
                     ...deps.capture.rules,
                     settle:
                       deps.capture.rules.settle &&
-                      index < ExportCaptureViewportLimit,
+                      index < captureSettleLimit,
                   }),
                 );
               } catch (captureError: Dynamic) {

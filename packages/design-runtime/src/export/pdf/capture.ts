@@ -3,8 +3,8 @@ import {
   type Dynamic,
 } from "../../runtime-types";
 import { buildCaptureScript } from "../../editor/capture/capture-script";
-import { ExportCaptureViewportLabel, lockCaptureViewport } from "../../editor/capture/capture-viewport";
-import { collectCaptureWarnings, countMatchingExportWarnings, ExportCaptureWarningsItems, FONT_FALLBACK_WARNING_PHRASES as ExportCaptureWarningsItemsForCapture } from "../../editor/capture/capture-warnings";
+import { artboardChangedWhilePaginatedMessage, lockCaptureViewport } from "../../editor/capture/capture-viewport";
+import { collectCaptureWarnings, countMatchingExportWarnings, EMBED_FAILURE_WARNING_PHRASES, FONT_FALLBACK_WARNING_PHRASES } from "../../editor/capture/capture-warnings";
 import { settleAnimationsOnly, settleWithImages } from "../../editor/capture/delivery";
 import { isLanguageTag } from "./language";
 import { normalizePdfLink } from "./link-annotations";
@@ -514,7 +514,7 @@ async function captureArtboardPdfPages(
 
         ) {
           if (++count > Math.ceil(pageCountLimit / flowCaptureBatchPages) + 1)
-            throw new Error(ExportCaptureViewportLabel);
+            throw new Error(artboardChangedWhilePaginatedMessage);
           let nextCapture: Dynamic = await callback(
               captureScale,
               pageUris.length,
@@ -532,7 +532,7 @@ async function captureArtboardPdfPages(
             typeof firstCapture.lh != "number" ||
             !(Math.abs(nextCapture.lh - firstCapture.lh) <= 4)
           )
-            throw new Error(ExportCaptureViewportLabel);
+            throw new Error(artboardChangedWhilePaginatedMessage);
           if (!nextPageUris.every(isJpegDataUri))
             throw new Error(
               "a page image came back empty; it may be too large to export",
@@ -561,7 +561,7 @@ async function captureArtboardPdfPages(
               settleConfiguration === null ||
               retryUsed ||
               !(retryError instanceof Error) ||
-              retryError.message !== ExportCaptureViewportLabel
+              retryError.message !== artboardChangedWhilePaginatedMessage
             )
               throw retryError;
             retryUsed = true;
@@ -580,7 +580,7 @@ async function captureArtboardPdfPages(
       captureWarnings: Dynamic = collectCaptureWarnings(
         [],
         captureResponse,
-        ExportCaptureWarningsItemsForCapture,
+        FONT_FALLBACK_WARNING_PHRASES,
       );
     for (let fallbackScale of [2, 1].filter(
       (candidateScale?: Dynamic): Dynamic => candidateScale < scale,
@@ -597,7 +597,7 @@ async function captureArtboardPdfPages(
       captureWarnings = collectCaptureWarnings(
         captureWarnings,
         captureResponse,
-        ExportCaptureWarningsItemsForCapture,
+        FONT_FALLBACK_WARNING_PHRASES,
       );
     }
     if (!captureResponse)
@@ -616,7 +616,7 @@ async function captureArtboardPdfPages(
     }
     let embedWarningCount: Dynamic = countMatchingExportWarnings(
         captureResponse.w,
-        ExportCaptureWarningsItems,
+        EMBED_FAILURE_WARNING_PHRASES,
       ),
       hiddenContent: Dynamic = normalizeExportWarnings(captureResponse.hc),
       length: Dynamic = captureWarnings.length,

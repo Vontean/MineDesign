@@ -3,7 +3,7 @@ import {
   type Dynamic,
 } from "../../runtime-types";
 import { reportExportBuilt, reportExportEvent } from "../../editor/capture/analytics";
-import { ExportCaptureViewportLimit, measureEmptyExportTail } from "../../editor/capture/capture-viewport";
+import { captureSettleLimit, measureEmptyExportTail } from "../../editor/capture/capture-viewport";
 import { exportDeliveryEventName } from "../../editor/capture/delivery";
 import { downloadsWithheldMessage, downloadsWithheld, saveThroughHost } from "../../platform/host-downloads";
 import { exportFileName, sanitizeExportFileName } from "../../editor/capture/file-names";
@@ -253,7 +253,7 @@ async function collectPdfExportPages(
               flow: false,
             },
         exportOptions.rules?.settle === true &&
-          captureCount < ExportCaptureViewportLimit,
+          captureCount < captureSettleLimit,
       );
     } catch (captureError: Dynamic) {
       throw new Error(

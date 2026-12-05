@@ -122,7 +122,7 @@ import { EditorToolbar } from "../editor/toolbar/toolbar";
 import { DesignToolToolbar } from "../editor/tools";
 import { useVectorToolReset } from "../editor/vector/tool-state";
 import { reportExportBuilt } from "../editor/capture/analytics";
-import { ExportCaptureViewportLimit, measureEmptyExportTail, measureExpandedContentHeight, measureFlowExportHeight, withCaptureViewport } from "../editor/capture/capture-viewport";
+import { captureSettleLimit, measureEmptyExportTail, measureExpandedContentHeight, measureFlowExportHeight, withCaptureViewport } from "../editor/capture/capture-viewport";
 import { dataUrlToBytes } from "../editor/capture/capture-warnings";
 import { captureExportArtboards, describeExportCaptureWarnings, drainArtboardExportCaptures, selectExportCaptureArtboard } from "../export/capture";
 import { exportDeliveryEventName } from "../editor/capture/delivery";

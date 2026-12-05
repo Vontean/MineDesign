@@ -110,7 +110,6 @@ import { installPlatformCssSanitization } from "./platform/css-sanitization";
 import { installPlatformLinkNavigation } from "./platform/link-navigation";
 import { installPlatformRateLimiter } from "./platform/rate-limiter";
 import { installExportSettlement } from "./preview/settlement";
-import { installExportCaptureScript } from "./editor/capture/capture-script";
 import { installPreviewEvaluation } from "./preview/evaluation";
 import { installEditorAccessibilityAnnouncer } from "./editor/accessibility/announcer";
 import { installEditorColorContrast } from "./editor/color/contrast";
@@ -128,8 +127,6 @@ import { installExportPdfTextEncoding } from "./export/pdf/text-encoding";
 import { installExportPdfTextOperators } from "./export/pdf/text-operators";
 import { installExportPdfLanguage } from "./export/pdf/language";
 import { installExportPdfDocument } from "./export/pdf/document";
-import { installExportCaptureViewport } from "./editor/capture/capture-viewport";
-import { installExportCaptureWarnings } from "./editor/capture/capture-warnings";
 import { installExportPdfCapture } from "./export/pdf/capture";
 import { installPlatformDocumentValues } from "./platform/document-values";
 import { installPlatformCommentDocuments } from "./platform/comment-documents";
@@ -646,7 +643,6 @@ export function createDesignRuntime(
     installPlatformLinkNavigation(),
     installPlatformRateLimiter(),
     installExportSettlement(),
-    installExportCaptureScript(),
     installPreviewEvaluation(),
     installEditorAccessibilityAnnouncer(),
     installEditorColorContrast(),
@@ -664,8 +660,6 @@ export function createDesignRuntime(
     installExportPdfTextOperators(),
     installExportPdfLanguage(),
     installExportPdfDocument(),
-    installExportCaptureViewport(),
-    installExportCaptureWarnings(),
     installExportPdfCapture(),
     installPlatformDocumentValues(),
     installPlatformCommentDocuments(),
