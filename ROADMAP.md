@@ -14,6 +14,10 @@
 
 核对基于本地工作区（HEAD：`70d09e6`，包含其他 Thread 的未提交改动），不是发布版本清单。此次只做源码与文档核对，没有运行编辑器或进行 Codex 宿主验收；“已有基础”不等于功能已验证可用。本轮仅新增本文，不修改另一个 Thread 的代码。
 
+## 2026-12-05 更新：代码终局规范化
+
+本节晚于下文各节，冲突时以本节为准。轨道 A–G 的主体已合入 dev，此后一段时间不加新功能，集中推进代码终局规范化：E0 立规矩 → E1 外层样板 → E2 核心类型地基 → E3 逐领域深化 → E4 合并底座 → E5 收口。决策与完成标准见 [代码终局规范化 spec](docs/specs/codebase-endgame.md)，待办在 GitHub Issues（标题前缀 `E0`–`E5`）。
+
 ## 2026-11-15 更新：现状地图、前置阶段与工作流轨道
 
 本节晚于下文的 M1–M5，两者冲突时以本节为准。决策记录在 [runtime 规范化 spec](docs/specs/runtime-modularization.md) 与 [设计师工作流 spec](docs/specs/designer-workflow.md)；待办在 GitHub Issues。
