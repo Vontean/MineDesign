@@ -665,11 +665,9 @@ function FilesBrowser({
                           } else {
                             return (() => {
                               const FileRow = FileBrowserRow;
-                              // 按所属分组内的视觉行序计算奇偶（每组第 1 行为透明、第 2 行为极轻斑马纹）
-                              let indexInSection = 0;
-                              for (let prev = rowIndex - 1; prev >= 0 && virtualItems[prev].kind !== "section"; prev--) {
-                                indexInSection++;
-                              }
+                              const lastInSection =
+                                rowIndex + 1 >= virtualItems.length ||
+                                virtualItems[rowIndex + 1].kind === "section";
                               const fileRowProps = {
                                 id: entryDomId(value.row.entry),
                                 row: value.row,
@@ -686,7 +684,7 @@ function FilesBrowser({
                                 selected:
                                   fileBrowserEntryKey(value.row.entry) ===
                                   selectedKey,
-                                striped: indexInSection % 2 === 1,
+                                lastInSection: lastInSection,
                                 expanded:
                                   value.row.entry.kind === "folder" &&
                                   expandedFolders.has(value.row.entry.path),
@@ -819,7 +817,7 @@ function FileBrowserRow({
   kind: kind,
   tip: tip,
   selected: selected,
-  striped: striped,
+  lastInSection: lastInSection,
   expanded: expanded,
   compact: compact,
   dimmed: dimmed,
@@ -850,7 +848,7 @@ function FileBrowserRow({
       aria-disabled={dimmed !== undefined ? true : undefined}
       data-testid={"files-browser-row"}
       data-path={value.path}
-      data-striped={striped ? "true" : undefined}
+      data-section-last={lastInSection ? "true" : undefined}
       title={
         (dimmed ?? tip) ?? (metadataText !== "" ? (((displayName) + (" · ")) + (metadataText)) : (displayName))
       }

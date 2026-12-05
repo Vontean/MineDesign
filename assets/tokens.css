@@ -135,8 +135,6 @@
   /* 列表行（侧栏、文件浏览器、菜单）：内缩 6px 的圆角行，悬停 ghost、选中为选中灰，不用整行实心蓝 */
   --mdn-row-inset: 6px;
   --mdn-row-radius: var(--mdn-radius-md);
-  /* 文件浏览器列表的 Finder 式极轻交替底纹（浅色 2.5%、深色 3%），帮助宽列表横向扫视 */
-  --mdn-row-stripe: light-dark(color-mix(in srgb, var(--color-text-primary) 2.5%, transparent), color-mix(in srgb, var(--color-text-primary) 3%, transparent));
   --mdn-tab-active-bg: var(--mdn-surface-sunken);
   --mdn-tab-active-shadow: 0 0 0 .5px var(--mdn-border), 0 1px 2px #0000000f;
   --mdn-shadow-overlay: 0 0 0 .5px var(--mdn-border), 0 8px 16px -4px #0000001f;
