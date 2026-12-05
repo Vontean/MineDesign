@@ -812,10 +812,20 @@
 .ds-files-section {
   padding: 0 calc(var(--mdn-row-inset) + 8px) 6px;
   background: var(--mdn-surface);
-  color: var(--mdn-text-tertiary);
+  color: var(--mdn-text-secondary);
   font-size: var(--mdn-text-xs);
   font-weight: var(--mdn-weight-medium);
   line-height: 16px;
+}
+
+.ds-files-section:not(.ds-files-section-first)::before {
+  content: "";
+  position: absolute;
+  top: 5px;
+  left: calc(var(--mdn-row-inset) + 8px);
+  right: calc(var(--mdn-row-inset) + 10px);
+  height: 1px;
+  background: var(--mdn-border);
 }
 
 .ds-files-row {
@@ -828,6 +838,10 @@
   transition: background-color var(--mdn-duration) var(--mdn-ease);
 }
 
+.ds-files-row[data-striped="true"] {
+  background: var(--mdn-row-stripe);
+}
+
 .ds-files-row:hover {
   background: var(--mdn-ghost-hover);
 }
@@ -838,6 +852,10 @@
 
 .ds-files-row[aria-disabled="true"]:hover {
   background: transparent;
+}
+
+.ds-files-row[aria-disabled="true"][data-striped="true"]:hover {
+  background: var(--mdn-row-stripe);
 }
 
 .ds-files-row-name {
