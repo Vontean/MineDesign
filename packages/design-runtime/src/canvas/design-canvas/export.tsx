@@ -1,9 +1,9 @@
-import { DownloadsArenTAvailableToYouForMessage } from "../../platform/host-downloads";
+import { downloadsWithheldMessage } from "../../platform/host-downloads";
 import { ExportCancelled } from "../../export/host-registry";
 import { ExportCaptureViewportLimit } from "../../editor/capture/capture-viewport";
-import { ExportDownloadsResolvedValue } from "../../platform/host-downloads";
+import { maxExportFileBytes } from "../../platform/host-downloads";
 import { projectFileKey } from "../../platform/file-content";
-import { artboardNeedsScaledDownExport } from "../../export/picker";
+import { artboardNeedsScaledDownExport } from "../../export/picker-selection";
 import { canvasMetadataFile } from "../../platform/file-content";
 import { captureArtboardImage } from "../../editor/capture/image";
 import { captureExportArtboards } from "../../export/capture";
@@ -34,9 +34,9 @@ import { getArtboardCaptureOptions } from "../../editor/capture/warnings";
 import { getKvClient } from "../../platform/file-content";
 import { healthReporter } from "../../platform/health-and-analytics";
 import { imageCaptureScaleOptions } from "../../editor/capture/paper-and-scale";
-import { initialExportPickedFiles } from "../../export/picker";
-import { initialExportScale } from "../../export/picker";
-import { interactiveExportDeadline } from "../../export/picker";
+import { initialExportPickedFiles } from "../../export/picker-selection";
+import { initialExportScale } from "../../export/picker-selection";
+import { interactiveExportDeadline } from "../../export/picker-selection";
 import { isEmulator } from "../../platform/emulator";
 import { isFillPagedExport } from "../../editor/capture/paper-and-scale";
 import { isLoadingArtboardHtml } from "../../platform/design-document-adapter";
@@ -256,7 +256,7 @@ interface ArtboardPngExportContext {
 export async function exportArtboardAsPng(deps: ArtboardPngExportContext, file?: Dynamic, scale?: Dynamic): Promise<Dynamic> {
         if (!deps.execution.exportBusy) {
           if (deps.execution.downloadsWithheld) {
-            deps.feedback.showToast(DownloadsArenTAvailableToYouForMessage);
+            deps.feedback.showToast(downloadsWithheldMessage);
             return;
           }
           deps.execution.setExportBusy(true);
@@ -323,7 +323,7 @@ export async function exportArtboardAsPng(deps: ArtboardPngExportContext, file?:
                 "error",
               );
             else if (capture.saveOutcome === "withheld")
-              deps.feedback.showToast(DownloadsArenTAvailableToYouForMessage);
+              deps.feedback.showToast(downloadsWithheldMessage);
             else if (
               capture.clipped &&
               capture.saveOutcome !== "declined"
@@ -423,13 +423,13 @@ interface ArtboardSourceExportContext {
 export async function exportArtboardSourceZip(deps: ArtboardSourceExportContext, file: string): Promise<Dynamic> {
         if (!deps.execution.exportBusy) {
           if (deps.execution.downloadsWithheld) {
-            deps.feedback.showToast(DownloadsArenTAvailableToYouForMessage);
+            deps.feedback.showToast(downloadsWithheldMessage);
             return;
           }
           deps.execution.setExportBusy(true);
           try {
             if (await downloadsWithheld()) {
-              deps.feedback.showToast(DownloadsArenTAvailableToYouForMessage);
+              deps.feedback.showToast(downloadsWithheldMessage);
               healthReporter.report(
                 ...classifyExportAbort("zip"),
               );
@@ -581,7 +581,7 @@ export async function exportArtboardSourceZip(deps: ArtboardSourceExportContext,
                 "error",
               );
             saveResult.outcome === "withheld" &&
-              deps.feedback.showToast(DownloadsArenTAvailableToYouForMessage);
+              deps.feedback.showToast(downloadsWithheldMessage);
             if (saveResult.outcome === "unsupported") {
               try {
                 let downloadLink: Dynamic = (document as Dynamic).createElement(
@@ -1200,7 +1200,7 @@ export async function producePngExport(deps: PngExportContext, request?: Dynamic
                   : null;
               },
               scaleAttempts,
-              pickedExport ? 1 / 0 : ExportDownloadsResolvedValue,
+              pickedExport ? 1 / 0 : maxExportFileBytes,
               deadline,
             );
           if (pickedExport?.signal.aborted) throw new ExportCancelled();
@@ -1219,11 +1219,11 @@ export async function producePngExport(deps: PngExportContext, request?: Dynamic
                 : captureOutcome.reason === "no_time"
                   ? artboardLabel +
                     (captureOutcome.after === "too_large"
-                      ? ` is over the ${String(ExportDownloadsResolvedValue >> 20)} MB export limit at 2\xD7`
+                      ? ` is over the ${String(maxExportFileBytes >> 20)} MB export limit at 2\xD7`
                       : " could not be captured at 2\xD7") +
                     ", and there wasn\u2019t time to try a smaller size. Try again to export it at 1\xD7."
                   : artboardLabel +
-                    ` is over the ${String(ExportDownloadsResolvedValue >> 20)} MB export limit` +
+                    ` is over the ${String(maxExportFileBytes >> 20)} MB export limit` +
                     (scaleAttempts.length > 1 ? " even at 1\xD7" : "") +
                     ". Export the PDF, or use the artboard\u2019s own Export menu.",
               "error",
@@ -1238,7 +1238,7 @@ export async function producePngExport(deps: PngExportContext, request?: Dynamic
           let sizeNote: Dynamic =
               captureOutcome.steppedDown !== null
                 ? captureOutcome.steppedDown === "too_large"
-                  ? ` at 1\xD7 to fit the ${String(ExportDownloadsResolvedValue >> 20)} MB export limit`
+                  ? ` at 1\xD7 to fit the ${String(maxExportFileBytes >> 20)} MB export limit`
                   : " at 1\xD7: the browser could not capture it at 2\xD7"
                 : fittingScales.length === 0
                   ? " at a reduced size: it is larger than the capture limit"

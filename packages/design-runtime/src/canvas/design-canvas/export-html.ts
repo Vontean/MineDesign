@@ -1,7 +1,7 @@
 import { uiMessage } from "@minedesign/contracts/ui-messages";
 import { reactChromeTheme as React } from "../../editor/chrome/theme";
 import { reportExportEvent } from "../../editor/capture/analytics";
-import { ExportDownloadsResolvedValue } from "../../platform/host-downloads";
+import { maxExportFileBytes } from "../../platform/host-downloads";
 import { exportBaseFileName } from "../../editor/capture/file-names";
 import { collectArtboardFontDescriptors } from "../../export/font-usage";
 import { ExportHtmlError, produceStandaloneHtmlExport, selectHtmlExportArtboards } from "../../export/html-producer";
@@ -86,7 +86,7 @@ function htmlExportErrorCode(error: unknown): string | undefined {
 function describeHtmlExportError(error: unknown) {
   switch (htmlExportErrorCode(error)) {
     case "too_large":
-      return uiMessage("canvas.designCanvas.thisDesignIsTooLarge", { limitMb: String(ExportDownloadsResolvedValue >> 20) });
+      return uiMessage("canvas.designCanvas.thisDesignIsTooLarge", { limitMb: String(maxExportFileBytes >> 20) });
     case "not_loaded":
       return uiMessage("canvas.designCanvas.anArtboardIsStillLoading");
     case "timeout":

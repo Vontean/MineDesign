@@ -28,7 +28,6 @@ const packages = {
       'editor → canvas': 6,
       'editor → comments': 1,
       'editor → collaboration': 1,
-      'export → canvas': 1,
       'fast-edit → canvas': 1,
       'find → canvas': 2,
       'properties → canvas': 2,

@@ -5,7 +5,7 @@ import { conversionFailedMessage } from "../accessibility/announcements";
 import { exportStillRunningMessage } from "../accessibility/announcements";
 import { notSelectedAnywhereMessage } from "../accessibility/announcements";
 import { noWidthOrHeightMessage } from "../accessibility/announcements";
-import { DownloadsArenTAvailableToYouForMessage } from "../../platform/host-downloads";
+import { downloadsWithheldMessage } from "../../platform/host-downloads";
 import { sameTidList } from "../inspector/editor";
 import { ItsPictureCouldnTBeMadeTryMessage } from "../accessibility/announcements";
 import { SelectionActionsHelmetScHelmetPattern } from "../selection/actions";
@@ -200,7 +200,7 @@ export function copySelectionAsPngImage(deps: CopySelectionAsPngImageDependencie
                       "info",
                     ))
                 : isClipboardImagesBlocked
-                  ? deps.showToast(DownloadsArenTAvailableToYouForMessage)
+                  ? deps.showToast(downloadsWithheldMessage)
                   : deps.showToast(
                       pngCopyFailureMessage(
                         "element",
@@ -294,7 +294,7 @@ export function copySelectionAsSvgMarkup(deps: CopySelectionAsSvgMarkupDependenc
                       "info",
                     ))
                 : isClipboardImagesBlocked
-                  ? deps.showToast(DownloadsArenTAvailableToYouForMessage)
+                  ? deps.showToast(downloadsWithheldMessage)
                   : deps.showToast(
                       svgCopyFailureMessage(
                         "element",

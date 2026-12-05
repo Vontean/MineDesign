@@ -320,6 +320,3 @@ function captureDomSnapshot(
 export {
   captureDomSnapshot,
 };
-export function installExportDomSnapshot(): () => void {
-  return () => {};
-}

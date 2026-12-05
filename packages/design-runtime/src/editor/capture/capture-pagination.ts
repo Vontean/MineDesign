@@ -42,6 +42,3 @@ function computePaginationCuts(
 export {
   computePaginationCuts,
 };
-export function installExportCapturePagination(): () => void {
-  return () => {};
-}

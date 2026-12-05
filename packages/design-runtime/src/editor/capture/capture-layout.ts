@@ -249,6 +249,3 @@ function inspectCaptureLayout(
 export {
   inspectCaptureLayout,
 };
-export function installExportCaptureLayout(): () => void {
-  return () => {};
-}

@@ -708,6 +708,3 @@ function captureElementStyle(
 export {
   captureElementStyle,
 };
-export function installExportCaptureStyle(): () => void {
-  return () => {};
-}

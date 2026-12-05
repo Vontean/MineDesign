@@ -136,6 +136,3 @@ export {
   captureAnimationStates,
   captureAnimationStyles,
 };
-export function installExportAnimationSnapshot(): () => void {
-  return () => {};
-}

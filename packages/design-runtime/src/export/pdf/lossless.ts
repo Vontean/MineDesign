@@ -52,6 +52,3 @@ export {
   deflateSizeBound,
   validateLosslessPicture,
 };
-export function installExportPdfLossless(): () => void {
-  return () => {};
-}

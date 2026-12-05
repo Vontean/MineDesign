@@ -95,6 +95,3 @@ export {
   missingExportAssetSuffix,
   uploadedAssetsReadmeSection,
 };
-export function installExportReadme(): () => void {
-  return () => {};
-}

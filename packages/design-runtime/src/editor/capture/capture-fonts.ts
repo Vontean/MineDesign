@@ -165,6 +165,3 @@ export {
   collectUsedFontFaces,
   resolveCaptureFonts,
 };
-export function installExportCaptureFonts(): () => void {
-  return () => {};
-}

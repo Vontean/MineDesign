@@ -5,7 +5,7 @@ import {
 import { reportExportBuilt, reportExportEvent } from "../../editor/capture/analytics";
 import { ExportCaptureViewportLimit, measureEmptyExportTail } from "../../editor/capture/capture-viewport";
 import { exportDeliveryEventName } from "../../editor/capture/delivery";
-import { DownloadsArenTAvailableToYouForMessage, downloadsWithheld, saveThroughHost } from "../../platform/host-downloads";
+import { downloadsWithheldMessage, downloadsWithheld, saveThroughHost } from "../../platform/host-downloads";
 import { exportFileName, sanitizeExportFileName } from "../../editor/capture/file-names";
 import { classifyExportFailure, classifyExportSaveOutcome } from "../../editor/capture/outcomes";
 import { minEmptyExportTail, getArtboardPaperSize, isFillPagedExport, isFlowExport, paperHeightForWidth, paperSizes } from "../../editor/capture/paper-and-scale";
@@ -642,7 +642,7 @@ async function exportPdfWithFeedback(
       designAnalyticsEvents.exported.pdf,
     );
     if (exportResult.saveOutcome === "withheld") {
-      notify(DownloadsArenTAvailableToYouForMessage);
+      notify(downloadsWithheldMessage);
       return;
     }
     let problemFiles: Dynamic = [...exportResult.clippedFiles, ...exportResult.emptyTailFiles],

@@ -299,6 +299,3 @@ export {
   captureArtboardThumbnail,
   exportArtboardImage,
 };
-export function installExportImage(): () => void {
-  return () => {};
-}

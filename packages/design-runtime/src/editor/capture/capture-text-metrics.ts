@@ -55,6 +55,3 @@ function adjustCaptureTextMetrics(doc?: Dynamic, scale?: Dynamic): Dynamic {
 export {
   adjustCaptureTextMetrics,
 };
-export function installExportCaptureTextMetrics(): () => void {
-  return () => {};
-}

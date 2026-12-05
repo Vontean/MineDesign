@@ -664,6 +664,3 @@ function captureReadableText(
 export {
   captureReadableText,
 };
-export function installExportCaptureText(): () => void {
-  return () => {};
-}

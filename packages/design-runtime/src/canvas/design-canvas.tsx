@@ -126,14 +126,15 @@ import { ExportCaptureViewportLimit, measureEmptyExportTail, measureExpandedCont
 import { dataUrlToBytes } from "../editor/capture/capture-warnings";
 import { captureExportArtboards, describeExportCaptureWarnings, drainArtboardExportCaptures, selectExportCaptureArtboard } from "../export/capture";
 import { exportDeliveryEventName } from "../editor/capture/delivery";
-import { DownloadsArenTAvailableToYouForMessage, saveThroughHost } from "../platform/host-downloads";
+import { downloadsWithheldMessage, saveThroughHost } from "../platform/host-downloads";
 import { exportFileName } from "../editor/capture/file-names";
 import { ExportCancelled } from "../export/host-registry";
 import { captureArtboardImage, exportArtboardImage } from "../editor/capture/image";
 import { classifyExportFailure, classifyExportSaveOutcome } from "../editor/capture/outcomes";
 import { exportHeightTolerance, minEmptyExportTail, imageCaptureScaleOptions, isFillPagedExport, resolveMeasuredExportHeight } from "../editor/capture/paper-and-scale";
 import { collectPdfExportPages, pdfExportMessage, pdfExportWarnings } from "../export/pdf/orchestration";
-import { artboardNeedsScaledDownExport, ExportPickerToolbar, initialExportPickedFiles, initialExportScale, interactiveExportDeadline } from "../export/picker";
+import { ExportPickerToolbar } from "../export/picker";
+import { artboardNeedsScaledDownExport, initialExportPickedFiles, initialExportScale, interactiveExportDeadline } from "../export/picker-selection";
 import { designExportReadme, missingExportAssetSuffix } from "../export/readme";
 import { createStoredZip } from "../export/stored-zip";
 import { collectExportUploadedAssets, fetchExportAsset } from "../export/uploaded-assets";
@@ -4229,7 +4230,7 @@ function DesignCanvas({
                     }}
                     exportDisabledReason={
                       downloadsWithheld
-                        ? DownloadsArenTAvailableToYouForMessage
+                        ? downloadsWithheldMessage
                         : undefined
                     }
                     onExportArtboardPdf={(input?: Dynamic): Dynamic => {

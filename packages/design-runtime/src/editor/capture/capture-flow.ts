@@ -96,6 +96,3 @@ function calculateFlowTail(
 export {
   calculateFlowTail,
 };
-export function installExportCaptureFlow(): () => void {
-  return () => {};
-}

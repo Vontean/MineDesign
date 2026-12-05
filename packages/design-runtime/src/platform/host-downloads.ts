@@ -1,203 +1,127 @@
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
-import { load_react } from "../dependencies";
-import { toModuleNamespace } from "../module-helpers";
+import { useEffect, useState } from "react";
 import { capabilityMetaName } from "./document-compilation";
 import { capabilityTimeoutMs, getCachedHostCapability, hasCapabilityLoader, hasCapabilityMethod, requestHostCapability, resolveHostCapability } from "./host-capabilities";
 
-var reactExportDownloads: Dynamic;
-var DownloadsArenTAvailableToYouForMessage: Dynamic;
-var ExportDownloadsResolvedValue: Dynamic;
-var ExportDownloadsGifPngJpgSet: Dynamic;
-var ExportDownloadsDocxPptxEpubSet: Dynamic;
-var ExportDownloadsDefaultIgnorablePattern: Dynamic;
-var hasCapabilityMethodValue: Dynamic;
-var ExportDownloadsAlias: Dynamic;
-function normalizeDownloadName(fileName?: Dynamic): Dynamic {
-  let value: Dynamic = fileName
-      .replace(ExportDownloadsDefaultIgnorablePattern, "")
-      .replace(/(^|[\s.])\p{M}+/gu, "$1")
-      .replace(/[\s.]+$/, ""),
-    extensionIndex: Dynamic = value.lastIndexOf("."),
-    extension: Dynamic =
-      extensionIndex === -1 ? "" : value.slice(extensionIndex + 1).toLowerCase();
-  return (
-    ExportDownloadsGifPngJpgSet.has(extension) ||
-    ExportDownloadsDocxPptxEpubSet.has(extension)
-  );
+/** 交给宿主保存的内容：Blob，或可转成字节的数据。 */
+export type HostSaveData = Blob | ArrayBuffer | ArrayLike<number>;
+
+/** 宿主保存的结果；`code` 是宿主给的错误码（成功时为空串）。 */
+export interface HostSaveResult {
+  outcome: "saved" | "withheld" | "unsupported" | "declined";
+  code: string;
 }
-function hasDownloadCapability(): Dynamic {
-  return (
-    hasCapabilityMethodValue(
-      getCachedHostCapability("downloads"),
-    ) || hasCapabilityLoader()
-  );
+
+/** 宿主不提供下载时给用户的提示。 */
+export const downloadsWithheldMessage = "Downloads aren't available to you for this artifact.";
+
+// MineDesign: the original hands the host at most 16 MB. MineDesign saves to disk instead of sending, so a file may be as large as a
+// design's own files (256 MB, docs/design/canvas §2); the save bridge allows 512 MB (SAVE_FILE_MAX_BYTES).
+/** 单个导出文件的字节上限。 */
+export const maxExportFileBytes = 256 * 1024 * 1024;
+
+/** 文件名里要去掉的不可见与控制字符。 */
+export const ignorableFileNameChars =
+  /[\p{Cf}\p{Cs}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}⠀￼\u{13441}\u{13442}\u{1D159}\u0000-\u001F\u007F-\u009F]/gu;
+
+const imageAndTextExtensions = new Set(["gif", "png", "jpg", "jpeg", "webp", "mp4", "webm", "txt", "json", "md"]);
+const documentExtensions = new Set(["docx", "pptx", "epub", "csv", "ttf", "html", "svg", "pdf", "xlsx", "zip"]);
+
+const hasSaveMethod = hasCapabilityMethod("save");
+
+/** 宿主允许保存的文件名：去掉不可见字符与结尾空白后，扩展名在宿主白名单内。 */
+export function isSavableDownloadName(fileName: string): boolean {
+  const value = fileName
+    .replace(ignorableFileNameChars, "")
+    .replace(/(^|[\s.])\p{M}+/gu, "$1")
+    .replace(/[\s.]+$/, "");
+  const extensionIndex = value.lastIndexOf(".");
+  const extension = extensionIndex === -1 ? "" : value.slice(extensionIndex + 1).toLowerCase();
+  return imageAndTextExtensions.has(extension) || documentExtensions.has(extension);
 }
-function downloadsCapabilityDeclared(): Dynamic {
+
+/** 宿主已提供保存方法，或能按需加载下载能力。 */
+export function hasDownloadCapability(): boolean {
+  return hasSaveMethod(getCachedHostCapability("downloads")) || hasCapabilityLoader();
+}
+
+/** 页面声明了 downloads 能力（meta 里的能力表含 downloads）。 */
+export function downloadsCapabilityDeclared(): boolean {
   if (typeof document === "undefined") return false;
-  let value: Dynamic = (document as Dynamic)
-    .querySelector('meta[name="' + capabilityMetaName + '"]')
-    ?.getAttribute("content");
+  const value = document.querySelector('meta[name="' + capabilityMetaName + '"]')?.getAttribute("content");
   if (value == null) return false;
   try {
-    let capabilities: Dynamic = JSON.parse(value);
-    return (
-      typeof capabilities == "object" &&
-      capabilities !== null &&
-      Object.hasOwn(capabilities, "downloads")
-    );
+    const capabilities: unknown = JSON.parse(value);
+    return typeof capabilities == "object" && capabilities !== null && Object.hasOwn(capabilities, "downloads");
   } catch {
     return false;
   }
 }
-async function downloadsWithheld(
-  timeoutMs: Dynamic = capabilityTimeoutMs,
-): Promise<Dynamic> {
-  let value: Dynamic;
+
+/**
+ * 宿主是否拒绝提供下载：页面声明了 downloads 能力，但宿主在限定时间内回应为不可用。
+ * 没有加载器、没声明或出错都按"没拒绝"处理。
+ */
+export async function downloadsWithheld(timeoutMs: number = capabilityTimeoutMs): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    if (!hasCapabilityLoader() || !downloadsCapabilityDeclared())
-      return false;
-    let promise: Dynamic = new Promise(
-      (resolveTimeout?: Dynamic): Dynamic =>
-        (value = setTimeout(resolveTimeout, timeoutMs, undefined)),
-    );
-    return (
-      (await Promise.race([
-        requestHostCapability("downloads"),
-        promise,
-      ])) === null
-    );
+    if (!hasCapabilityLoader() || !downloadsCapabilityDeclared()) return false;
+    const timeout = new Promise<undefined>((resolve) => (timer = setTimeout(resolve, timeoutMs, undefined)));
+    return (await Promise.race([requestHostCapability("downloads"), timeout])) === null;
   } catch {
     return false;
   } finally {
-    clearTimeout(value);
+    clearTimeout(timer);
   }
 }
-function useDownloadsWithheld(): Dynamic {
-  let [value, setWithheld]: Dynamic = (0, reactExportDownloads.useState)(
-    ExportDownloadsAlias,
-  );
-  (0, reactExportDownloads.useEffect)((): Dynamic => {
-    let flag: Dynamic = true;
-    downloadsWithheld().then((isWithheld?: Dynamic): Dynamic => {
-      ExportDownloadsAlias = isWithheld;
-      flag && setWithheld(isWithheld);
+
+let lastDownloadsWithheld: boolean | undefined;
+
+/** 界面用：宿主是否拒绝下载。首次渲染沿用上一次查询的结果，查询完成后更新。 */
+export function useDownloadsWithheld(): boolean | undefined {
+  const [value, setWithheld] = useState(lastDownloadsWithheld);
+  useEffect(() => {
+    let active = true;
+    void downloadsWithheld().then((isWithheld) => {
+      lastDownloadsWithheld = isWithheld;
+      active && setWithheld(isWithheld);
     });
-    return (): Dynamic => {
-      flag = false;
+    return () => {
+      active = false;
     };
   }, []);
   return value;
 }
-function downloadErrorCode(error?: Dynamic): Dynamic {
+
+function downloadErrorCode(error: unknown): string {
   if (typeof error == "object" && error !== null && "code" in error) {
-    let code: Dynamic = error.code;
+    const code = error.code;
     if (typeof code == "string") return code;
   }
   return "";
 }
-async function saveThroughHost(
-  data?: Dynamic,
-  filename?: Dynamic,
-  requestOptions: Dynamic = {},
-): Promise<Dynamic> {
-  if (await downloadsWithheld())
-    return {
-      outcome: "withheld",
-      code: "withheld",
-    };
-  let value: Dynamic = await resolveHostCapability(
-    "downloads",
-    hasCapabilityMethodValue,
-  );
-  if (value === null)
-    return {
-      outcome: "unsupported",
-      code: "no_shell_save",
-    };
+
+/**
+ * 把文件交给宿主保存。
+ * 返回 `saved`；宿主拒绝下载为 `withheld`；没有可用的保存方法为 `unsupported`（code `no_shell_save`）；
+ * 用户取消为 `declined`；其余保存失败为 `unsupported` 并带宿主错误码。不抛出。
+ * `options.request` 是宿主发起导出时给的请求 id，保存时带回。
+ */
+export async function saveThroughHost(
+  data: HostSaveData,
+  filename: string,
+  options: { request?: string } = {},
+): Promise<HostSaveResult> {
+  if (await downloadsWithheld()) return { outcome: "withheld", code: "withheld" };
+  const capability = await resolveHostCapability("downloads", hasSaveMethod);
+  if (capability === null) return { outcome: "unsupported", code: "no_shell_save" };
   try {
-    let buffer: Dynamic =
-      data instanceof Blob ? data : new Uint8Array(data).buffer;
-    await value.save(
-      requestOptions.request === undefined
-        ? {
-            filename: filename,
-            data: buffer,
-          }
-        : {
-            filename: filename,
-            data: buffer,
-            request: requestOptions.request,
-          },
+    const buffer = data instanceof Blob ? data : new Uint8Array(data).buffer;
+    await capability.save(
+      options.request === undefined ? { filename, data: buffer } : { filename, data: buffer, request: options.request },
     );
-    return {
-      outcome: "saved",
-      code: "",
-    };
-  } catch (error: Dynamic) {
-    let errorCode: Dynamic = downloadErrorCode(error);
-    return {
-      outcome: errorCode === "declined" ? "declined" : "unsupported",
-      code: errorCode,
-    };
+    return { outcome: "saved", code: "" };
+  } catch (error: unknown) {
+    const errorCode = downloadErrorCode(error);
+    return { outcome: errorCode === "declined" ? "declined" : "unsupported", code: errorCode };
   }
-}
-export {
-  downloadErrorCode,
-  DownloadsArenTAvailableToYouForMessage,
-  downloadsCapabilityDeclared,
-  downloadsWithheld,
-  ExportDownloadsAlias,
-  ExportDownloadsDefaultIgnorablePattern,
-  ExportDownloadsDocxPptxEpubSet,
-  ExportDownloadsGifPngJpgSet,
-  ExportDownloadsResolvedValue,
-  hasCapabilityMethodValue,
-  hasDownloadCapability,
-  normalizeDownloadName,
-  reactExportDownloads,
-  saveThroughHost,
-  useDownloadsWithheld,
-};
-export function installExportDownloads(): () => void {
-  return () => {
-    reactExportDownloads = toModuleNamespace(
-      load_react(),
-      1,
-    );
-    DownloadsArenTAvailableToYouForMessage =
-      "Downloads aren't available to you for this artifact.";
-    // MineDesign: the original hands the host at most 16 MB. MineDesign saves to disk instead of sending, so a file may be as large as a
-    // design's own files (256 MB, docs/design/canvas §2); the save bridge allows 512 MB (SAVE_FILE_MAX_BYTES).
-    ExportDownloadsResolvedValue = 256 * 1024 * 1024;
-    ExportDownloadsGifPngJpgSet = new Set([
-      "gif",
-      "png",
-      "jpg",
-      "jpeg",
-      "webp",
-      "mp4",
-      "webm",
-      "txt",
-      "json",
-      "md",
-    ]);
-    ExportDownloadsDocxPptxEpubSet = new Set([
-      "docx",
-      "pptx",
-      "epub",
-      "csv",
-      "ttf",
-      "html",
-      "svg",
-      "pdf",
-      "xlsx",
-      "zip",
-    ]);
-    ExportDownloadsDefaultIgnorablePattern =
-      /[\p{Cf}\p{Cs}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u2800\uFFFC\u{13441}\u{13442}\u{1D159}\u0000-\u001F\u007F-\u009F]/gu;
-    hasCapabilityMethodValue = hasCapabilityMethod("save");
-  };
 }

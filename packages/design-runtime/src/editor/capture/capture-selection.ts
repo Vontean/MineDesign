@@ -60,6 +60,3 @@ function captureSelectionSvg(
 export {
   captureSelectionSvg,
 };
-export function installExportCaptureSelection(): () => void {
-  return () => {};
-}

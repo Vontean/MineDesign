@@ -148,7 +148,7 @@ import { PropertyTextSpacing } from "./typography/spacing";
 import { TypographyStyleSelect, TypographyVariantSelect } from "./typography/style-select";
 import { applyElementUndo, modelHistoryCompatibility } from "./undo/elements";
 import { canContinueUndoEdit, combineUndoEntry, countPendingUndoEntries, removePropUndoEntries, resetUndoHistory, trimUndoHistory } from "./undo/history";
-import { DownloadsArenTAvailableToYouForMessage } from "../platform/host-downloads";
+import { downloadsWithheldMessage } from "../platform/host-downloads";
 import { captureArtboardImage } from "./capture/image";
 import { CdsIsland } from "../platform/cds-island";
 import { fileCapFailureMessage, trackEmbeddedWrite } from "../platform/file-content";
@@ -4317,11 +4317,11 @@ function DesignEditorSession({
                         }
                       >
                         {exportImageError && (<span className={"text-[12px] text-secondary"}>
-                            {exportImageError === "stale" ? (uiMessage("inspector.session.couldnTExportTryRe")) : (exportImageError === "withheld" ? (DownloadsArenTAvailableToYouForMessage) : (uiMessage("inspector.session.exportFailedTryAgain")))}
+                            {exportImageError === "stale" ? (uiMessage("inspector.session.couldnTExportTryRe")) : (exportImageError === "withheld" ? (downloadsWithheldMessage) : (uiMessage("inspector.session.exportFailedTryAgain")))}
                           </span>)}
                         <span
                           title={
-                            areDownloadsWithheld ? (DownloadsArenTAvailableToYouForMessage) : (undefined)
+                            areDownloadsWithheld ? (downloadsWithheldMessage) : (undefined)
                           }
                         >
                           <Button

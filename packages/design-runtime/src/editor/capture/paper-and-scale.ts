@@ -36,8 +36,19 @@ export const exportImageMimeTypes: Record<string, string> = {
   jpg: "image/jpeg",
 };
 
-/** 纸张尺寸；Letter 的名称随语言变化，所以由 install 函数赋值。 */
-export var paperSizes: Record<PaperSizeName, PaperSize>;
+/** 纸张尺寸；Letter 的名称随界面语言变化，所以 label 每次读取时取当前语言。 */
+export const paperSizes: Record<PaperSizeName, PaperSize> = {
+  letter: {
+    get label() { return uiMessage("canvas.paperAndScale.letter"); },
+    wPt: 612,
+    hPt: 792,
+  },
+  a4: {
+    label: "A4",
+    wPt: 595.28,
+    hPt: 841.89,
+  },
+};
 
 /** 按系统语言推断纸张：美洲等地区用 Letter，其余用 A4。 */
 export function inferLocalePaperSize(
@@ -135,21 +146,4 @@ export function imageCaptureScaleOptions(width: number, height: number): ImageCa
     outH: Math.round(height * scale),
     fits: scale <= maxScale + 1e-9,
   }));
-}
-
-export function installExportPaperAndScale(): () => void {
-  return () => {
-    paperSizes = {
-      letter: {
-        get label() { return uiMessage("canvas.paperAndScale.letter"); },
-        wPt: 612,
-        hPt: 792,
-      },
-      a4: {
-        label: "A4",
-        wPt: 595.28,
-        hPt: 841.89,
-      },
-    };
-  };
 }

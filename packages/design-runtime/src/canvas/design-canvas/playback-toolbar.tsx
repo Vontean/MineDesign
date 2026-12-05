@@ -4,7 +4,7 @@ import { MenuMenuAssignValue as Menu, renderMenuItems } from "../../cds/menu/men
 import { SessionStripPopover } from "../../editor/session-strip/popover";
 import { ToolbarPrimitivesComponent } from "../../editor/toolbar/primitives";
 import { artboardExportMenuItems } from "../../export/artboard-menu";
-import { DownloadsArenTAvailableToYouForMessage } from "../../platform/host-downloads";
+import { downloadsWithheldMessage } from "../../platform/host-downloads";
 import { jsx_Gn } from "../image-placement";
 import type { Dynamic } from "../../runtime-types";
 import { reactChromeTheme as React } from "../../editor/chrome/theme";
@@ -144,7 +144,7 @@ export function FullscreenPlaybackControls({
         iconOnly={true}
         tip={uiMessage("canvas.designCanvas.exportThisArtboard")}
         disabled={downloadsWithheld}
-        disabledTip={DownloadsArenTAvailableToYouForMessage}
+        disabledTip={downloadsWithheldMessage}
         align="end"
         data-testid="mega-export"
       >

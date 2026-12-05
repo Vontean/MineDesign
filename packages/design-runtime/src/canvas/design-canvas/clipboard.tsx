@@ -9,7 +9,7 @@ import { notVisibleMessage } from "../../editor/accessibility/announcements";
 import { ClipboardArtboardsResolvedValue } from "../../editor/clipboard/artboards";
 import { ClipboardFileTransferRegistry } from "../../editor/clipboard/file-transfer";
 import { DesignArtboardsKey } from "../../editor/clipboard/state";
-import { DownloadsArenTAvailableToYouForMessage } from "../../platform/host-downloads";
+import { downloadsWithheldMessage } from "../../platform/host-downloads";
 import { ItsPageHasNothingToDrawMessage } from "../../editor/accessibility/announcements";
 import { ItsPictureCouldnTBeMadeTryMessage } from "../../editor/accessibility/announcements";
 import { defaultArtboardWidth } from "../../platform/file-content";
@@ -907,7 +907,7 @@ export function copyArtboardAsPng(deps: ArtboardClipboardCaptureContext, file: s
                   );
               } else
                 isClipboardBlocked
-                  ? deps.feedback.showToast(DownloadsArenTAvailableToYouForMessage)
+                  ? deps.feedback.showToast(downloadsWithheldMessage)
                   : deps.feedback.showToast(
                       pngCopyFailureMessage(
                         "artboard",
@@ -1050,7 +1050,7 @@ export function copyArtboardAsSvg(deps: ArtboardClipboardCaptureContext, file: s
                   );
               } else
                 isClipboardBlocked
-                  ? deps.feedback.showToast(DownloadsArenTAvailableToYouForMessage)
+                  ? deps.feedback.showToast(downloadsWithheldMessage)
                   : deps.feedback.showToast(
                       svgCopyFailureMessage(
                         "artboard",

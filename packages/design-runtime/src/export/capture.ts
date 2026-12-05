@@ -158,6 +158,3 @@ export {
   drainArtboardExportCaptures,
   selectExportCaptureArtboard,
 };
-export function installExportCapture(): () => void {
-  return () => {};
-}

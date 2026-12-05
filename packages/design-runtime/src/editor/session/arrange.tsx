@@ -3,7 +3,7 @@ import { ADrawnLineOrPathCannotMessage } from "../outline/annotations";
 import { CouldnTDetachThisInstanceRightNowMessage } from "../components/detach";
 import { CouldnTFindThisComponentSArtboardOnMessage } from "../components/detach";
 import { CutValue } from "../accessibility/announcements";
-import { DownloadsArenTAvailableToYouForMessage } from "../../platform/host-downloads";
+import { downloadsWithheldMessage } from "../../platform/host-downloads";
 import { FinishEditingThisDrawingSPointsToMessage } from "../geometry/flip-elements";
 import { finishCroppingToFlipMessage as cropFlipRefusal } from "../geometry/flip-elements";
 import { sameTidList } from "../inspector/editor";
@@ -1128,7 +1128,7 @@ export function buildElementContextActions(deps: ElementContextActionsDependenci
                 {
                   get label() { return uiMessage("inspector.session.copyAsPNG"); },
                   disabledReason: deps.areDownloadsWithheld
-                    ? DownloadsArenTAvailableToYouForMessage
+                    ? downloadsWithheldMessage
                     : targetTids.length > 1
                       ? selectOneElementForPngMessage()
                       : undefined,
@@ -1138,7 +1138,7 @@ export function buildElementContextActions(deps: ElementContextActionsDependenci
                 {
                   get label() { return uiMessage("inspector.session.copyAsSVG"); },
                   disabledReason: deps.areDownloadsWithheld
-                    ? DownloadsArenTAvailableToYouForMessage
+                    ? downloadsWithheldMessage
                     : targetTids.length > 1
                       ? selectOneElementForSvgMessage()
                       : undefined,

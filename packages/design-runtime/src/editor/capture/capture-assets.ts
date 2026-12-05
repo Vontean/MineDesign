@@ -118,6 +118,3 @@ export {
   replaceCssImageUrls,
   sanitizeXmlCharacters,
 };
-export function installExportCaptureAssets(): () => void {
-  return () => {};
-}

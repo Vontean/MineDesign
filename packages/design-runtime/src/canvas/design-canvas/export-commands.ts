@@ -5,13 +5,14 @@ import { reactChromeTheme as React } from "../../editor/chrome/theme";
 import { emptyBoardSelection } from "../../editor/selection/canvas-selection";
 import { describeExportScope, reportExportDeliveryEvent } from "../../editor/capture/analytics";
 import { exportSelectionHint, noExportableArtboardsMessage, selectedExportableArtboards } from "../../export/artboard-menu";
-import { DownloadsArenTAvailableToYouForMessage, useDownloadsWithheld } from "../../platform/host-downloads";
+import { downloadsWithheldMessage, useDownloadsWithheld } from "../../platform/host-downloads";
 import { exportBaseFileName, sanitizeExportFileName } from "../../editor/capture/file-names";
 import { useExportFormats } from "../../export/host-registry";
 import { classifyExportAbort, classifyImageDelivery, classifyPdfDelivery } from "../../editor/capture/outcomes";
 import { needsPagedExport } from "../../editor/capture/paper-and-scale";
 import { exportPdfWithFeedback } from "../../export/pdf/orchestration";
-import { ExportArtboardPickTarget, exportPickerChromeHeight, useExportPicker } from "../../export/picker";
+import { exportPickerChromeHeight, useExportPicker } from "../../export/picker";
+import { ExportArtboardPickTarget } from "./export-pick-target";
 import { designPageId } from "../../platform/file-content";
 import { designAnalyticsEvents, healthReporter, reportExportOutcome } from "../../platform/health-and-analytics";
 import { fitArtboardHeightToContent } from "./artboards";
@@ -429,7 +430,7 @@ export function useCanvasExportCommands({
     async (input?: Dynamic): Promise<Dynamic> => {
       if (exportBusy) return;
       if (downloadsWithheld) {
-        showToast(DownloadsArenTAvailableToYouForMessage);
+        showToast(downloadsWithheldMessage);
         return;
       }
       const artboard: Dynamic = canvasDocumentState.artboards.find(
@@ -547,7 +548,7 @@ export function useCanvasExportCommands({
     async (input?: Dynamic): Promise<Dynamic> => {
       if (exportBusy) return;
       if (downloadsWithheld) {
-        showToast(DownloadsArenTAvailableToYouForMessage);
+        showToast(downloadsWithheldMessage);
         return;
       }
       const validation: Dynamic = validatePrintableArtboards(input);
