@@ -12,6 +12,7 @@ import { createBridge } from './virtual.mjs';
 import { createIllustration } from '../../assets/illustrations/index.mjs';
 import { uiText, resolveUiLocale } from '../../packages/contracts/src/ui-text.ts';
 import { createAbout } from './about.mjs';
+import { createStart } from './start.mjs';
 import { createElement, PanelsTopLeft, Component, MessageCircle, MessageCirclePlus, Undo2, Redo2, Pencil, Check, Info, CircleAlert } from 'lucide';
 import { installTooltips } from './tooltip.mjs';
 const config=window.MINEDESIGN_CONFIG;
@@ -72,7 +73,7 @@ function applyLocale(){
   for(const el of document.querySelectorAll('[data-i18n-data-placeholder]'))el.dataset.placeholder=t[el.dataset.i18nDataPlaceholder];
   composerMention?.refresh();
   post({type:'editor:locale',locale});
-  renderProjects();renderNotes();renderView();syncPanelButton();renderState();renderStatus();about.render();tooltips.refresh();
+  renderProjects();renderNotes();renderView();syncPanelButton();renderState();renderStatus();about.render();start.render();tooltips.refresh();
 }
 // 宿主推送的 MCP 标准样式变量覆盖 tokens.css 的本地快照；切换主题时先清掉上一套，缺失的变量回到快照
 function applyHostStyles(next={}){
@@ -99,6 +100,8 @@ function renderState(){
   const [state,{title,description='',error,kind}]=shownState,value=v=>typeof v==='function'?v():v;
   const panel=$('viewport-state'),failed=state==='error';
   panel.hidden=state==='ready';panel.dataset.state=state;
+  // 未打开作品时显示开始页：没有挂载项目，顶栏项目下拉、评论入口与反馈侧栏一并隐藏
+  document.body.toggleAttribute('data-start',state==='empty');
   // 打开已知类型的作品时显示该编辑器布局的骨架屏，标题与说明只留给读屏；光带相位按挂钟，与编辑器页面里的骨架屏接上
   // 外壳的反馈侧栏同时显示列表骨架屏：评论还没读到时不显示「暂无评论」
   const skeleton=state==='loading'&&!!kind;
@@ -472,6 +475,23 @@ function watchShell(){
     watchShell();
   },2000);
 }
+// 开始页：打开最近作品、浏览本机作品，或把描述交给 Agent
+const start=createStart({root:$('start'),mac,canSend:()=>!!app,unavailableTip:()=>t.sendUnavailable,
+  onOpen:target=>select(target).catch(fail),
+  // 选择可能很久：先启动，再分段等待，直到用户选定或取消
+  onPick:async({message,prompt})=>{
+    let result=await client.pick({message,prompt});
+    while(result.status==='pending')result=await client.pick({id:result.id});
+    if(result.status!=='opened')return;
+    const next=result.document;docs=docs.filter(d=>d.id!==next.id).concat(next);await select(next.id);
+  },
+  // 描述里没提到 MineDesign 时补上前缀，让 Agent 用本插件生成
+  onSend:async text=>{
+    const prompt=/minedesign/i.test(text)?text:uiMessage('start.agentPrompt',{text});
+    const result=await app.sendMessage({role:'user',content:[{type:'text',text:prompt}]});
+    if(result?.isError)throw serviceError('prompt_rejected',uiMessage('errors.prompt_rejected'));
+  },
+  onError:error=>showToast({text:typeof error==='string'?error:uiError(error,locale),variant:'error'})});
 const about=createAbout({$,text:()=>t,client:()=>client,version:__MDN_VERSION__,preference:()=>preference,
   // Codex 沙箱里经宿主打开链接；浏览器模式直接新开窗口
   openLink:url=>app?app.openLink({url}).catch(()=>{}):window.open(url,'_blank','noopener'),
@@ -481,12 +501,13 @@ applyLocale();
 async function initialize(){
   if(window.parent!==window){
     app=new App({name:displayName,version:__MDN_VERSION__});
-    app.ontoolresult=async result=>{const data=result.structuredContent;if(data?.documents){docs=data.documents;renderProjects();if(bridge)await select(documentRecord).catch(fail);}else if(data?.document){const next=data.document;docs=docs.filter(d=>d.id!==next.id).concat(next);renderProjects();if(bridge)await select(next.id).catch(fail);}};
+    app.ontoolresult=async result=>{const data=result.structuredContent;if(data?.recent)start.update(data);if(data?.documents){docs=data.documents;renderProjects();if(bridge)await select(documentRecord).catch(fail);}else if(data?.document){const next=data.document;docs=docs.filter(d=>d.id!==next.id).concat(next);renderProjects();if(bridge)await select(next.id).catch(fail);}};
     // 宿主只推送变化的字段，合并后整体应用
     app.addEventListener('hostcontextchanged',()=>{applyContext(app.getHostContext());applyLocale();});
     await app.connect();applyContext(app.getHostContext());
   }else $('send').disabled=true;
   client=createServiceClient({app,apiBase:config.api});
+  start.update({recent:config.recent??[],canPick:!!config.canPick});
   applyLocale();
   // 旧连接没有 about 工具时保持跟随 Codex
   client.about().then(info=>{preference=info.settings?.language??'system';applyLocale();},()=>{});

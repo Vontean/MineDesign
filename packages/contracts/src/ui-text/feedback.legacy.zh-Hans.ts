@@ -8,7 +8,7 @@ export const zh: typeof en = {
   messagePlaceholder: '补充说明，例如整体方向或优先级',
   copyFeedback: '复制反馈',
   send: '发送到当前聊天',
-  sendUnavailable: '在 Codex 聊天中打开 MineDesign 后可发送',
+  sendUnavailable: '连接 Agent 后可发送',
   copied: '已复制反馈',
   sent: "\u5DF2\u53D1\u9001\u5230\u5F53\u524D\u804A\u5929\uFF0C\u7B49\u5F85 Agent \u4FEE\u6539",
   removeComment: '删除评论',

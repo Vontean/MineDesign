@@ -8,7 +8,7 @@ export const en = {
   messagePlaceholder: 'Add a note, such as overall direction or priority',
   copyFeedback: 'Copy feedback',
   send: 'Send to chat',
-  sendUnavailable: 'Open MineDesign in a Codex chat to send',
+  sendUnavailable: 'Connect to an agent to send',
   copied: 'Feedback copied',
   sent: 'Sent to this chat. Waiting for the agent.',
   removeComment: 'Delete comment',

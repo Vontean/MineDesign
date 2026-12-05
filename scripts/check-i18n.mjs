@@ -8,7 +8,7 @@ const readAst = file => parse(fs.readFileSync(file, 'utf8'), { sourceType: 'modu
 const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => entry.isDirectory() ? walk(path.join(dir, entry.name)) : [path.join(dir, entry.name)]);
 const params = text => [...text.matchAll(/\{(\w+)\}/g)].map(match => match[1]).sort();
 const messages = {}, failures = [];
-for (const domain of ['canvas', 'inspector', 'design-system', 'feedback', 'errors']) {
+for (const domain of ['canvas', 'inspector', 'design-system', 'feedback', 'errors', 'start']) {
   const dictionaries = {};
   for (const [locale, binding] of [['en', 'en'], ['zh-Hans', 'zh']]) {
     traverse(readAst(`packages/contracts/src/ui-text/${domain}.${locale}.ts`), {

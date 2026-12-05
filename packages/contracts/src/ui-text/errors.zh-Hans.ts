@@ -19,5 +19,6 @@ export const zh = {
   "errors.pick_not_document": "这不是 MineDesign 作品。请选择包含 canvas.json（设计稿）或 design-system.json（设计系统）的文件夹。",
   "errors.pick_unsupported": "浏览功能在 macOS 上可用。也可以让 Agent 打开作品。",
   "errors.pick_failed": "无法打开系统文件选择器。再试一次，或让 Agent 打开作品。",
-  "errors.pick_expired": "这次选择已结束。点「浏览」重新选择。"
+  "errors.pick_expired": "这次选择已结束。点「浏览」重新选择。",
+  "errors.prompt_rejected": "Agent 没有接收这条消息，请再发送一次。"
 } satisfies Record<keyof typeof en, string>;
