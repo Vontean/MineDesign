@@ -1,16 +1,55 @@
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+// 本文件的函数体会经 `toString()` 注入预览页，必须自包含，不能引用模块作用域。
 
+/** 页面内链接的一块可点击区域（相对画板的 CSS 像素）：`u` 链接地址，`a` 调用方给的锚点标记。 */
+export interface DomSnapshotLink {
+  u: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  a?: unknown;
+}
+
+/** 链接快照：`truncated` 表示区域数量超过上限被截断。 */
+export interface DomSnapshot {
+  links: DomSnapshotLink[];
+  truncated: boolean;
+}
+
+/** 快照的可选参数。 */
+export interface DomSnapshotOptions {
+  /** 遇到带这些属性的元素就整棵跳过 */
+  skipAttrs?: string[];
+  /** 内容整体向上偏移的 CSS 像素 */
+  dy?: number;
+  /** 用元素的内联 `visibility` 判断隐藏，而不是计算样式 */
+  inlineVisibility?: boolean;
+  /** 给链接元素生成锚点标记 */
+  anchorId?: (element: Element) => unknown;
+  /** 自定义链接地址的读取方式 */
+  hrefOf?: (element: Element) => string | null | undefined;
+}
+
+/** 链接区域（元素坐标系下的左上右下）。 */
+interface SnapshotRect {
+  l: number;
+  t: number;
+  r: number;
+  b: number;
+}
+
+/**
+ * 在预览页内收集 `rootElement` 下所有 http(s)/mailto 链接的可点击区域，供 PDF 生成链接注释。
+ * 最多 4000 块，每个链接最多访问 500 个元素；被裁剪、透明、隐藏的部分不计入。
+ */
 function captureDomSnapshot(
-  getComputedStyle?: Dynamic,
-  rootElement?: Dynamic,
-  viewportWidth?: Dynamic,
-  viewportHeight?: Dynamic,
-  captureOptions?: Dynamic,
-): Dynamic {
-  let state: Dynamic = {
+  getComputedStyle: (element: Element) => CSSStyleDeclaration,
+  rootElement: HTMLElement,
+  viewportWidth?: number,
+  viewportHeight?: number,
+  captureOptions?: DomSnapshotOptions,
+): DomSnapshot {
+  let state: Record<string, number> = {
       SCRIPT: 1,
       STYLE: 1,
       NOSCRIPT: 1,
@@ -18,87 +57,87 @@ function captureDomSnapshot(
       IFRAME: 1,
       HEAD: 1,
     },
-    count: Dynamic = 4e3,
-    maxTextItems: Dynamic = 64,
-    maxVisitedElements: Dynamic = 500,
-    maxHrefLength: Dynamic = 2048,
-    minRectSize: Dynamic = 2,
-    text: Dynamic = "http://www.w3.org/1999/xlink",
-    skippedAttributes: Dynamic = (captureOptions && captureOptions.skipAttrs) || [],
-    bounds: Dynamic = rootElement.getBoundingClientRect(),
-    rootWidth: Dynamic = rootElement.offsetWidth || 0,
-    rootHeight: Dynamic = rootElement.offsetHeight || 0,
-    scaleFactor: Dynamic =
+    count = 4e3,
+    maxTextItems = 64,
+    maxVisitedElements = 500,
+    maxHrefLength = 2048,
+    minRectSize = 2,
+    text = "http://www.w3.org/1999/xlink",
+    skippedAttributes = (captureOptions && captureOptions.skipAttrs) || [],
+    bounds = rootElement.getBoundingClientRect(),
+    rootWidth = rootElement.offsetWidth || 0,
+    rootHeight = rootElement.offsetHeight || 0,
+    scaleFactor =
       rootWidth > 0 && bounds.width > 0 ? bounds.width / rootWidth : 1,
-    contentWidth: Dynamic = viewportWidth || rootWidth || bounds.width / scaleFactor,
-    contentHeight: Dynamic = viewportHeight || rootHeight || bounds.height / scaleFactor,
-    topOffset: Dynamic = bounds.top - ((captureOptions && captureOptions.dy) || 0) * scaleFactor,
-    items: Dynamic = [],
-    flag: Dynamic = false,
-    callback: Dynamic = (getParentElement?: Dynamic): Dynamic => {
+    contentWidth = viewportWidth || rootWidth || bounds.width / scaleFactor,
+    contentHeight = viewportHeight || rootHeight || bounds.height / scaleFactor,
+    topOffset = bounds.top - ((captureOptions && captureOptions.dy) || 0) * scaleFactor,
+    items: DomSnapshotLink[] = [],
+    flag = false,
+    callback = (getParentElement: Element): Element | null => {
       if (getParentElement.parentElement) return getParentElement.parentElement;
-      let parentNode: Dynamic = getParentElement.parentNode;
+      let parentNode = getParentElement.parentNode;
       return (
         (parentNode !== null &&
           parentNode.nodeType === 11 &&
-          parentNode.host) ||
+          (parentNode as ShadowRoot).host) ||
         null
       );
     },
-    isIgnoredElement: Dynamic = (element: Element): Dynamic => {
+    isIgnoredElement = (element: Element): boolean => {
       if (state[element.tagName.toUpperCase()] === 1) return true;
-      for (let index: Dynamic = 0; index < skippedAttributes.length; index++)
+      for (let index = 0; index < skippedAttributes.length; index++)
         if (element.hasAttribute(skippedAttributes[index])) return true;
       return false;
     },
-    entries: Dynamic = new Map(),
-    hasTransparentAncestor: Dynamic = (element: Element): Dynamic => {
-      let entry: Dynamic = entries.get(element);
+    entries = new Map<Element, boolean>(),
+    hasTransparentAncestor = (element: Element): boolean => {
+      let entry = entries.get(element);
       if (entry !== undefined) return entry;
-      let parentElement: Dynamic = element === rootElement ? null : callback(element),
-        isTransparent: Dynamic =
+      let parentElement = element === rootElement ? null : callback(element),
+        isTransparent =
           parseFloat(getComputedStyle(element).opacity) <= 0 ||
           (parentElement !== null && hasTransparentAncestor(parentElement));
       entries.set(element, isTransparent);
       return isTransparent;
     },
-    visibilityCache: Dynamic = new Map(),
-    hasHiddenAncestor: Dynamic = (element?: Dynamic): Dynamic => {
-      let entry: Dynamic = visibilityCache.get(element);
+    visibilityCache = new Map<Element, boolean>(),
+    hasHiddenAncestor = (element: Element): boolean => {
+      let entry = visibilityCache.get(element);
       if (entry !== undefined) return entry;
-      let style: Dynamic = element.style,
-        visibility: Dynamic = style ? style.visibility : "",
-        parentElement: Dynamic = element === rootElement ? null : callback(element),
-        isHidden: Dynamic =
+      let style = (element as HTMLElement).style,
+        visibility = style ? style.visibility : "",
+        parentElement = element === rootElement ? null : callback(element),
+        isHidden =
           visibility === "hidden" ||
           visibility === "collapse" ||
           (visibility !== "visible" && parentElement !== null && hasHiddenAncestor(parentElement));
       visibilityCache.set(element, isHidden);
       return isHidden;
     },
-    isDisplayHidden: Dynamic = (element: Element): Dynamic => {
-      let display: Dynamic = getComputedStyle(element).display;
+    isDisplayHidden = (element: Element): boolean => {
+      let display = getComputedStyle(element).display;
       return display === "contents" ||
         typeof element.checkVisibility != "function"
         ? display === "none"
         : !element.checkVisibility();
     },
-    isInlineHidden: Dynamic = (element: Element): Dynamic =>
+    isInlineHidden = (element: Element): boolean =>
       captureOptions && captureOptions.inlineVisibility
         ? hasHiddenAncestor(element)
         : /^(hidden|collapse)$/.test(getComputedStyle(element).visibility),
-    findContainingBlock: Dynamic = (element: Element): Dynamic => {
-      let position: Dynamic = getComputedStyle(element).position,
-        parentElement: Dynamic = callback(element);
+    findContainingBlock = (element: Element): Element | null => {
+      let position = getComputedStyle(element).position,
+        parentElement = callback(element);
       if (position !== "absolute" && position !== "fixed") return parentElement;
-      let isDefaultTransformValue: Dynamic = (styleValue?: Dynamic): Dynamic =>
+      let isDefaultTransformValue = (styleValue?: string): boolean =>
         styleValue === undefined ||
         styleValue === "" ||
         styleValue === "none" ||
         styleValue === "normal" ||
         styleValue === "auto";
       for (; parentElement !== null && parentElement !== rootElement; ) {
-        let parentStyle: Dynamic = getComputedStyle(parentElement);
+        let parentStyle = getComputedStyle(parentElement);
         if (
           (position === "absolute" && parentStyle.position !== "static") ||
           !isDefaultTransformValue(parentStyle.transform) ||
@@ -118,23 +157,23 @@ function captureDomSnapshot(
       }
       return position === "fixed" ? null : parentElement;
     },
-    clippingCache: Dynamic = new Map(),
-    getClippingRect: Dynamic = (element: Element): Dynamic => {
+    clippingCache = new Map<Element, SnapshotRect | null>(),
+    getClippingRect = (element: Element): SnapshotRect | null => {
       if (element === rootElement) return null;
-      if (clippingCache.has(element)) return clippingCache.get(element);
-      let containingBlock: Dynamic = findContainingBlock(element),
-        ancestorClip: Dynamic = containingBlock !== null ? getClippingRect(containingBlock) : null;
+      if (clippingCache.has(element)) return clippingCache.get(element) as SnapshotRect | null;
+      let containingBlock = findContainingBlock(element),
+        ancestorClip = containingBlock !== null ? getClippingRect(containingBlock) : null;
       if (containingBlock !== null && containingBlock !== rootElement) {
-        let containingStyle: Dynamic = getComputedStyle(containingBlock),
-          clipsHorizontally: Dynamic = /^(hidden|clip|scroll|auto)$/.test(
+        let containingStyle = getComputedStyle(containingBlock),
+          clipsHorizontally = /^(hidden|clip|scroll|auto)$/.test(
             containingStyle.overflowX,
           ),
-          clipsVertically: Dynamic = /^(hidden|clip|scroll|auto)$/.test(
+          clipsVertically = /^(hidden|clip|scroll|auto)$/.test(
             containingStyle.overflowY,
           );
         if (clipsHorizontally || clipsVertically) {
-          let containerBounds: Dynamic = containingBlock.getBoundingClientRect(),
-            containerClip: Dynamic = {
+          let containerBounds = containingBlock.getBoundingClientRect(),
+            containerClip: SnapshotRect = {
               l: clipsHorizontally
                 ? containerBounds.left + (parseFloat(containingStyle.borderLeftWidth) || 0)
                 : -1 / 0,
@@ -163,38 +202,38 @@ function captureDomSnapshot(
       clippingCache.set(element, ancestorClip);
       return ancestorClip;
     },
-    getChildNodes: Dynamic = (element?: Dynamic): Dynamic => {
+    getChildNodes = (element: Element): ArrayLike<Node> => {
       if (element.shadowRoot) return element.shadowRoot.childNodes;
       if (element.tagName.toUpperCase() === "SLOT") {
-        let assignedNodes: Dynamic = element.assignedNodes({
+        let assignedNodes = (element as HTMLSlotElement).assignedNodes({
           flatten: true,
         });
         if (assignedNodes.length) return assignedNodes;
       }
       return element.childNodes;
     },
-    collectRectangles: Dynamic = (rootElementForRects?: Dynamic, anchorId?: Dynamic): Dynamic => {
-      let rectangles: Dynamic = [],
-        index: Dynamic = 0,
-        collectElementRectangles: Dynamic = (element: Element): Dynamic => {
+    collectRectangles = (rootElementForRects: Element, anchorId: string): void => {
+      let rectangles: SnapshotRect[] = [],
+        index = 0,
+        collectElementRectangles = (element: Element): void => {
           if (++index > maxVisitedElements || hasTransparentAncestor(element) || isDisplayHidden(element))
             return;
-          let clipRect: Dynamic = getClippingRect(element),
-            clientRects: Dynamic = isInlineHidden(element)
+          let clipRect = getClippingRect(element),
+            clientRects: ArrayLike<DOMRect> = isInlineHidden(element)
               ? []
               : element.getClientRects();
-          for (let rectIndex: Dynamic = 0; rectIndex < clientRects.length; rectIndex++) {
-            let clientRect: Dynamic = clientRects[rectIndex],
-              left: Dynamic = clientRect.left,
-              top: Dynamic = clientRect.top,
-              right: Dynamic = clientRect.right,
-              bottom: Dynamic = clientRect.bottom;
+          for (let rectIndex = 0; rectIndex < clientRects.length; rectIndex++) {
+            let clientRect = clientRects[rectIndex],
+              left = clientRect.left,
+              top = clientRect.top,
+              right = clientRect.right,
+              bottom = clientRect.bottom;
             clipRect !== null &&
               ((left = Math.max(left, clipRect.l)),
               (top = Math.max(top, clipRect.t)),
               (right = Math.min(right, clipRect.r)),
               (bottom = Math.min(bottom, clipRect.b)));
-            let normalizedRect: Dynamic = {
+            let normalizedRect: SnapshotRect = {
               l: Math.max(0, (left - bounds.left) / scaleFactor),
               t: Math.max(0, (top - topOffset) / scaleFactor),
               r: Math.min(contentWidth, (right - bounds.left) / scaleFactor),
@@ -204,9 +243,9 @@ function captureDomSnapshot(
               normalizedRect.b - normalizedRect.t >= minRectSize &&
               rectangles.push(normalizedRect);
           }
-          let childNodes: Dynamic = getChildNodes(element);
-          for (let childIndex: Dynamic = 0; childIndex < childNodes.length; childIndex++) {
-            let childNode: Dynamic = childNodes[childIndex];
+          let childNodes = getChildNodes(element);
+          for (let childIndex = 0; childIndex < childNodes.length; childIndex++) {
+            let childNode = childNodes[childIndex] as Element;
             childNode &&
               childNode.nodeType === 1 &&
               !isIgnoredElement(childNode) &&
@@ -215,15 +254,15 @@ function captureDomSnapshot(
         };
       collectElementRectangles(rootElementForRects);
       rectangles.sort(
-        (rectA?: Dynamic, rectB?: Dynamic): Dynamic =>
+        (rectA: SnapshotRect, rectB: SnapshotRect): number =>
           (rectB.r - rectB.l) * (rectB.b - rectB.t) -
           (rectA.r - rectA.l) * (rectA.b - rectA.t),
       );
-      let candidateRects: Dynamic = [];
-      for (let candidateRect of rectangles as Dynamic) {
+      let candidateRects: SnapshotRect[] = [];
+      for (let candidateRect of rectangles) {
         if (candidateRects.length >= maxTextItems) break;
-        let isContained: Dynamic = false;
-        for (let acceptedRect of candidateRects as Dynamic)
+        let isContained = false;
+        for (let acceptedRect of candidateRects)
           if (
             candidateRect.l >= acceptedRect.l - 0.5 &&
             candidateRect.t >= acceptedRect.t - 0.5 &&
@@ -236,12 +275,12 @@ function captureDomSnapshot(
         isContained || candidateRects.push(candidateRect);
       }
       candidateRects.sort(
-        (rectA?: Dynamic, rectB?: Dynamic): Dynamic =>
+        (rectA: SnapshotRect, rectB: SnapshotRect): number =>
           rectA.t - rectB.t || rectA.l - rectB.l,
       );
-      let mergedLines: Dynamic = [];
-      for (let lineRect of candidateRects as Dynamic) {
-        let previousLine: Dynamic = mergedLines[mergedLines.length - 1];
+      let mergedLines: SnapshotRect[] = [];
+      for (let lineRect of candidateRects) {
+        let previousLine = mergedLines[mergedLines.length - 1];
         previousLine &&
         Math.abs(previousLine.t - lineRect.t) < 1 &&
         Math.abs(previousLine.b - lineRect.b) < 1 &&
@@ -253,11 +292,11 @@ function captureDomSnapshot(
             (previousLine.b = Math.max(previousLine.b, lineRect.b)))
           : mergedLines.push(lineRect);
       }
-      let anchor: Dynamic =
+      let anchor =
         mergedLines.length > 0 && items.length < count && captureOptions && captureOptions.anchorId
           ? captureOptions.anchorId(rootElementForRects)
           : undefined;
-      for (let line of mergedLines as Dynamic) {
+      for (let line of mergedLines) {
         if (items.length >= count) {
           flag = true;
           return;
@@ -282,7 +321,7 @@ function captureDomSnapshot(
         );
       }
     },
-    collectLinks: Dynamic = (element: Element): Dynamic => {
+    collectLinks = (element: Element): void => {
       if (
         flag ||
         isIgnoredElement(element) ||
@@ -290,12 +329,12 @@ function captureDomSnapshot(
       )
         return;
       if (element.localName.toLowerCase() === "a") {
-        let href: Dynamic =
+        let href =
             captureOptions && captureOptions.hrefOf
               ? captureOptions.hrefOf(element)
               : element.getAttribute("href") ||
                 element.getAttributeNS(text, "href"),
-          normalizedHref: Dynamic = typeof href == "string" ? href.trim() : "";
+          normalizedHref = typeof href == "string" ? href.trim() : "";
         if (
           normalizedHref !== "" &&
           normalizedHref.length <= maxHrefLength &&
@@ -305,9 +344,9 @@ function captureDomSnapshot(
           return;
         }
       }
-      let childNodes: Dynamic = getChildNodes(element);
-      for (let index: Dynamic = 0; index < childNodes.length; index++) {
-        let childNode: Dynamic = childNodes[index];
+      let childNodes = getChildNodes(element);
+      for (let index = 0; index < childNodes.length; index++) {
+        let childNode = childNodes[index] as Element;
         childNode && childNode.nodeType === 1 && collectLinks(childNode);
       }
     };

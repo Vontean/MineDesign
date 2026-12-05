@@ -1,20 +1,76 @@
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+// 本文件的函数体会经 `toString()` 注入预览页，必须自包含，不能引用模块作用域。
+
+/** 一段可读文字：`t` 文本，`x`/`y` 位置，`s` 字号，`w` 宽度，`b` 所属块序号，`i` 列表项序号，`sp` 与上一段之间是否有空格，`a` 辅助文字。 */
+export interface ReadableTextSegment {
+  t: string;
+  x: number;
+  y: number;
+  s: number;
+  w: number;
+  b: number;
+  i?: number;
+  sp?: boolean;
+  a?: string;
+}
+
+/** 图片或带 `role=img` 的元素：作为"图"块，带替代文字 `a` 与内部文字 `l`。 */
+export interface FigureSegment {
+  r: "Figure";
+  a?: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  l?: string;
+}
+
+/** 文字截取结果：`runs` 文字段，`blocks` 每个块的类型（`H1`-`H6`、`P`、`L`、`Artifact` 或图），`truncated` 是否超出字数上限。 */
+export interface ReadableText {
+  runs: ReadableTextSegment[];
+  truncated: boolean;
+  blocks: (string | FigureSegment)[];
+}
+
+/** 文字所占的纵向区间 `[上, 下]`。 */
+export type TextRun = [number, number];
+
+interface ElementMetrics {
+  none: boolean;
+  inline: boolean;
+  atomic: boolean;
+  ok: boolean;
+  size: number;
+  collapse: boolean;
+  tt: string;
+}
+
+interface TableCellInfo {
+  list: Element;
+  index: number;
+}
+
+interface TextClassification {
+  b: number;
+  i?: number;
+}
+
+/**
+ * 在预览页内读出 `root` 下的可见文字，按标题、列表、段落、图分块，供 PDF 生成带结构的文字层。
+ * 文字总量超过 `maxTextHeight` 个字符时只记录 `textRuns` 的纵向区间并标记 `truncated`。
+ */
 
 function captureReadableText(
-  document?: Dynamic,
-  getComputedStyle?: Dynamic,
-  root?: Dynamic,
-  maxTextHeight?: Dynamic,
-  maxTextWidth?: Dynamic,
-  maxLineHeight?: Dynamic,
-  textRuns?: Dynamic,
-  baselineOffset?: Dynamic,
-  textCache?: Dynamic,
-): Dynamic {
-  let state: Dynamic = {
+  document: Document,
+  getComputedStyle: (element: Element) => CSSStyleDeclaration,
+  root: HTMLElement,
+  maxTextHeight: number,
+  maxTextWidth?: number,
+  maxLineHeight?: number,
+  textRuns?: TextRun[],
+  baselineOffset?: number,
+  textCache?: Map<Node, string>,
+): ReadableText {
+  let state: Record<string, number> = {
       SCRIPT: 1,
       STYLE: 1,
       NOSCRIPT: 1,
@@ -23,45 +79,45 @@ function captureReadableText(
       HEAD: 1,
       TITLE: 1,
     },
-    lineHeightFactor: Dynamic = 511 / 2 / 1e3,
-    count: Dynamic = 2e3,
-    bounds: Dynamic = root.getBoundingClientRect(),
-    layoutWidth: Dynamic = root.offsetWidth || 0,
-    layoutHeight: Dynamic = root.offsetHeight || 0,
-    scale: Dynamic =
+    lineHeightFactor = 511 / 2 / 1e3,
+    count = 2e3,
+    bounds = root.getBoundingClientRect(),
+    layoutWidth = root.offsetWidth || 0,
+    layoutHeight = root.offsetHeight || 0,
+    scale =
       layoutWidth > 0 && bounds.width > 0 ? bounds.width / layoutWidth : 1,
-    textWidthLimit: Dynamic = maxTextWidth || layoutWidth || bounds.width / scale,
-    textHeightLimit: Dynamic = maxLineHeight || layoutHeight || bounds.height / scale,
-    range: Dynamic = document.createRange(),
-    items: Dynamic = [],
-    index: Dynamic = 0,
-    flag: Dynamic = false,
-    callback: Dynamic = (node: Node): Dynamic => {
+    textWidthLimit = maxTextWidth || layoutWidth || bounds.width / scale,
+    textHeightLimit = maxLineHeight || layoutHeight || bounds.height / scale,
+    range = document.createRange(),
+    items: ReadableTextSegment[] = [],
+    index = 0,
+    flag = false,
+    callback = (node: Node): Element | null => {
       if (node.parentElement) return node.parentElement;
-      let parentNode: Dynamic = node.parentNode;
+      let parentNode = node.parentNode;
       return (
         (parentNode !== null &&
           parentNode.nodeType === 11 &&
-          parentNode.host) ||
+          (parentNode as ShadowRoot).host) ||
         null
       );
     },
-    entries: Dynamic = new Map(),
-    inspectAncestor: Dynamic = (node: Node): Dynamic => {
-      let entry: Dynamic = entries.get(node);
+    entries = new Map<Element, boolean>(),
+    inspectAncestor = (node: Element): boolean => {
+      let entry = entries.get(node);
       if (entry !== undefined) return entry;
-      let parent: Dynamic = node === root ? null : callback(node),
-        ancestorEntry: Dynamic =
+      let parent = node === root ? null : callback(node),
+        ancestorEntry =
           parseFloat(getComputedStyle(node).opacity) <= 0 ||
           (parent !== null && inspectAncestor(parent));
       entries.set(node, ancestorEntry);
       return ancestorEntry;
     },
-    layoutEntries: Dynamic = new Map(),
-    getScrollOffset: Dynamic = (node?: Dynamic, maxScroll?: Dynamic): Dynamic => {
-      let entry: Dynamic = layoutEntries.get(node);
+    layoutEntries = new Map<Element, number>(),
+    getScrollOffset = (node: Element, maxScroll: number): number => {
+      let entry = layoutEntries.get(node);
       if (entry === undefined) {
-        let element: Dynamic = node;
+        let element = node;
         entry =
           element.scrollHeight - element.clientHeight > maxScroll
             ? 1 / 0
@@ -70,16 +126,16 @@ function captureReadableText(
       }
       return entry;
     },
-    styleEntries: Dynamic = new Map(),
-    getElementMetrics: Dynamic = (element: Element): Dynamic => {
-      let entry: Dynamic = styleEntries.get(element);
+    styleEntries = new Map<Element, ElementMetrics>(),
+    getElementMetrics = (element: Element): ElementMetrics => {
+      let entry = styleEntries.get(element);
       if (entry === undefined) {
-        let styles: Dynamic = getComputedStyle(element),
-          whiteSpace: Dynamic = styles.whiteSpace,
-          display: Dynamic = styles.display,
-          isDisplayNone: Dynamic = display === "none",
-          fontSize: Dynamic = parseFloat(styles.fontSize),
-          transform: Dynamic =
+        let styles = getComputedStyle(element),
+          whiteSpace = styles.whiteSpace,
+          display = styles.display,
+          isDisplayNone = display === "none",
+          fontSize = parseFloat(styles.fontSize),
+          transform =
             element instanceof SVGGraphicsElement &&
             !(element instanceof SVGSVGElement)
               ? element.getScreenCTM()
@@ -107,8 +163,8 @@ function captureReadableText(
       }
       return entry;
     },
-    textSegments: Dynamic = [],
-    headingRoles: Dynamic = {
+    textSegments: (string | FigureSegment)[] = [],
+    headingRoles: Record<string, number> = {
       H1: 1,
       H2: 2,
       H3: 3,
@@ -116,18 +172,18 @@ function captureReadableText(
       H5: 5,
       H6: 6,
     },
-    headingNames: Dynamic = ["H1", "H2", "H3", "H4", "H5", "H6"],
-    listRoles: Dynamic = {
+    headingNames = ["H1", "H2", "H3", "H4", "H5", "H6"],
+    listRoles: Record<string, number> = {
       UL: 1,
       OL: 1,
       MENU: 1,
     },
-    getHeadingLevel: Dynamic = (element: Element): Dynamic => {
-      let ariaRole: Dynamic = element.getAttribute("role") || null,
-        headingLevel: Dynamic = headingRoles[element.tagName.toUpperCase()];
+    getHeadingLevel = (element: Element): number => {
+      let ariaRole = element.getAttribute("role") || null,
+        headingLevel = headingRoles[element.tagName.toUpperCase()];
       if (headingLevel !== undefined && ariaRole === null) return headingLevel;
       if (ariaRole !== "heading") return 0;
-      let numericLevel: Dynamic = Math.floor(
+      let numericLevel = Math.floor(
         Number(element.getAttribute("aria-level")),
       );
       return numericLevel >= 1
@@ -136,11 +192,11 @@ function captureReadableText(
           ? headingLevel
           : 2;
     },
-    headingEntries: Dynamic = new Map(),
-    getHeadingInfo: Dynamic = (node: Node): Dynamic => {
-      let entry: Dynamic = headingEntries.get(node);
+    headingEntries = new Map<Element, Element | null>(),
+    getHeadingInfo = (node: Element): Element | null => {
+      let entry = headingEntries.get(node);
       if (entry === undefined) {
-        let parent: Dynamic = node === root ? null : callback(node);
+        let parent = node === root ? null : callback(node);
         entry =
           getHeadingLevel(node) > 0
             ? node
@@ -151,43 +207,43 @@ function captureReadableText(
       }
       return entry;
     },
-    isListElement: Dynamic = (element: Element): Dynamic => {
-      let ariaRole: Dynamic = element.getAttribute("role") || null;
+    isListElement = (element: Element): boolean => {
+      let ariaRole = element.getAttribute("role") || null;
       return (
         ariaRole === "list" ||
         (ariaRole === null && listRoles[element.tagName.toUpperCase()] === 1)
       );
     },
-    isListItem: Dynamic = (element: Element): Dynamic => {
-      let ariaRole: Dynamic = element.getAttribute("role") || null;
+    isListItem = (element: Element): boolean => {
+      let ariaRole = element.getAttribute("role") || null;
       return (
         ariaRole === "listitem" ||
         (ariaRole === null && element.tagName.toUpperCase() === "LI")
       );
     },
-    listEntries: Dynamic = new Map(),
-    getListParent: Dynamic = (node: Node): Dynamic => {
-      let entry: Dynamic = listEntries.get(node);
+    listEntries = new Map<Element, Element | null>(),
+    getListParent = (node: Element): Element | null => {
+      let entry = listEntries.get(node);
       if (entry === undefined) {
-        let parent: Dynamic = node === root ? null : callback(node),
-          listParent: Dynamic = parent === null ? null : getListParent(parent);
+        let parent = node === root ? null : callback(node),
+          listParent = parent === null ? null : getListParent(parent);
         entry =
           listParent !== null ? listParent : isListElement(node) ? node : null;
         listEntries.set(node, entry);
       }
       return entry;
     },
-    tableEntries: Dynamic = new Map(),
-    tableCounts: Dynamic = new Map(),
-    getTableCellInfo: Dynamic = (node: Node): Dynamic => {
-      let entry: Dynamic = tableEntries.get(node);
+    tableEntries = new Map<Element, TableCellInfo | null>(),
+    tableCounts = new Map<Element, number>(),
+    getTableCellInfo = (node: Element): TableCellInfo | null => {
+      let entry = tableEntries.get(node);
       if (entry === undefined) {
-        let parent: Dynamic = node === root ? null : callback(node),
-          cellInfo: Dynamic = isListItem(node)
+        let parent = node === root ? null : callback(node),
+          cellInfo = isListItem(node)
             ? parent && getListParent(parent)
             : null;
         if (cellInfo) {
-          let cellIndex: Dynamic = tableCounts.get(cellInfo) || 0;
+          let cellIndex = tableCounts.get(cellInfo) || 0;
           tableCounts.set(cellInfo, cellIndex + 1);
           entry = {
             list: cellInfo,
@@ -198,12 +254,12 @@ function captureReadableText(
       }
       return entry;
     },
-    inlineEntries: Dynamic = new Map(),
-    getInlineAncestor: Dynamic = (node?: Dynamic): Dynamic => {
-      let entry: Dynamic = inlineEntries.get(node);
+    inlineEntries = new Map<Element, Element>(),
+    getInlineAncestor = (node: Element): Element => {
+      let entry = inlineEntries.get(node);
       if (entry === undefined) {
-        let parent: Dynamic = node === root ? null : callback(node),
-          isSvgElement: Dynamic =
+        let parent = node === root ? null : callback(node),
+          isSvgElement =
             node.namespaceURI === "http://www.w3.org/2000/svg"
               ? node.tagName !== "text"
               : getElementMetrics(node).inline;
@@ -212,12 +268,12 @@ function captureReadableText(
       }
       return entry;
     },
-    visibilityEntries: Dynamic = new Map(),
-    getVisibleAncestor: Dynamic = (element: Element): Dynamic => {
-      let entry: Dynamic = visibilityEntries.get(element);
+    visibilityEntries = new Map<Element, Element | null>(),
+    getVisibleAncestor = (element: Element): Element | null => {
+      let entry = visibilityEntries.get(element);
       if (entry === undefined) {
-        let parent: Dynamic = element === root ? null : callback(element),
-          visibleAncestor: Dynamic = parent === null ? null : getVisibleAncestor(parent);
+        let parent = element === root ? null : callback(element),
+          visibleAncestor = parent === null ? null : getVisibleAncestor(parent);
         entry =
           visibleAncestor !== null
             ? visibleAncestor
@@ -229,12 +285,12 @@ function captureReadableText(
       }
       return entry;
     },
-    inlineMetricEntries: Dynamic = new Map(),
-    getInlineMetrics: Dynamic = (node: Node): Dynamic => {
-      let entry: Dynamic = inlineMetricEntries.get(node);
+    inlineMetricEntries = new Map<Element, Element | null>(),
+    getInlineMetrics = (node: Element): Element | null => {
+      let entry = inlineMetricEntries.get(node);
       if (entry === undefined) {
-        let metrics: Dynamic = getElementMetrics(node),
-          inlineAncestor: Dynamic =
+        let metrics = getElementMetrics(node),
+          inlineAncestor =
             node === root || !metrics.inline ? null : callback(node);
         entry =
           metrics.inline && metrics.atomic
@@ -246,14 +302,14 @@ function captureReadableText(
       }
       return entry;
     },
-    textEntries: Dynamic = new Map(),
-    getTextContent: Dynamic = (node: Node): Dynamic => {
+    textEntries = new Map<Element, string | null>(),
+    getTextContent = (node: Element): string | undefined => {
       if (textCache === undefined) return;
-      let entry: Dynamic = textEntries.get(node);
+      let entry = textEntries.get(node);
       if (entry === undefined) {
-        let cachedText: Dynamic = textCache.get(node),
-          parent: Dynamic = node === root ? null : callback(node),
-          textValue: Dynamic =
+        let cachedText = textCache.get(node),
+          parent = node === root ? null : callback(node),
+          textValue =
             cachedText !== undefined || parent === null
               ? undefined
               : getTextContent(parent);
@@ -267,54 +323,51 @@ function captureReadableText(
       }
       return entry === null ? undefined : entry;
     },
-    getAccessibleLabel: Dynamic = (
-      element?: Dynamic,
-      tagName?: Dynamic,
-    ): Dynamic => {
-      let attribute: Dynamic = element.getAttribute("aria-labelledby");
+    getAccessibleLabel = (element: Element, tagName: string): string | undefined => {
+      let attribute = element.getAttribute("aria-labelledby");
       if (attribute !== null) {
-        let attributeValue: Dynamic = attribute
+        let attributeValue = attribute
           .split(/\s+/)
           .map(
-            (id: string): Dynamic =>
+            (id: string): HTMLElement | null =>
               id === "" ? null : document.getElementById(id),
           )
           .map(
-            (textId?: Dynamic): Dynamic =>
+            (textId: HTMLElement | null): string =>
               textId === null ? "" : (textId.textContent || "").trim(),
           )
-          .filter((part?: Dynamic): Dynamic => part !== "")
+          .filter((part: string): boolean => part !== "")
           .join(" ")
           .slice(0, 2e3);
         if (attributeValue !== "") return attributeValue;
       }
-      let ariaLabel: Dynamic = element.getAttribute("aria-label");
+      let ariaLabel = element.getAttribute("aria-label");
       if (ariaLabel !== null && ariaLabel.trim() !== "")
         return ariaLabel.trim();
       if (tagName === "IMG") {
-        let altText: Dynamic = element.getAttribute("alt");
+        let altText = element.getAttribute("alt");
         if (altText !== null) return altText.trim();
       } else
         for (
-          let firstElementChild: Dynamic = element.firstElementChild;
+          let firstElementChild = element.firstElementChild;
           firstElementChild !== null;
           firstElementChild = firstElementChild.nextElementSibling
         )
           if (firstElementChild.tagName.toLowerCase() === "title")
             return (firstElementChild.textContent || "").trim();
-      let titleText: Dynamic = element.getAttribute("title");
+      let titleText = element.getAttribute("title");
       return titleText !== null && titleText.trim() !== ""
         ? titleText.trim()
         : undefined;
     },
-    classificationEntries: Dynamic = [new Map(), new Map(), new Map()],
-    labelEntries: Dynamic = new Map(),
-    bestIndex: Dynamic = 0,
-    bestPriority: Dynamic = -1,
-    classifyTextNode: Dynamic = (node?: Node, isFallback?: Dynamic): Dynamic => {
-      let visibleAncestor: Dynamic = getVisibleAncestor(node);
+    classificationEntries: Map<Element, number>[] = [new Map(), new Map(), new Map()],
+    labelEntries = new Map<Element, number>(),
+    bestIndex = 0,
+    bestPriority = -1,
+    classifyTextNode = (node: Element, isFallback?: boolean): TextClassification => {
+      let visibleAncestor = getVisibleAncestor(node);
       if (visibleAncestor !== null) {
-        let classEntry: Dynamic = labelEntries.get(visibleAncestor);
+        let classEntry = labelEntries.get(visibleAncestor);
         classEntry === undefined &&
           ((classEntry = textSegments.length),
           textSegments.push("Artifact"),
@@ -323,16 +376,16 @@ function captureReadableText(
           b: classEntry,
         };
       }
-      let headingInfo: Dynamic = getHeadingInfo(node),
-        tableCellInfo: Dynamic = headingInfo === null ? getTableCellInfo(node) : null,
-        classification: Dynamic = headingInfo !== null ? 0 : tableCellInfo !== null ? 1 : 2,
-        label: Dynamic =
+      let headingInfo = getHeadingInfo(node),
+        tableCellInfo = headingInfo === null ? getTableCellInfo(node) : null,
+        classification = headingInfo !== null ? 0 : tableCellInfo !== null ? 1 : 2,
+        label =
           headingInfo !== null
             ? headingInfo
             : tableCellInfo !== null
               ? tableCellInfo.list
               : getInlineAncestor(node),
-        entry: Dynamic = classificationEntries[classification].get(label);
+        entry = classificationEntries[classification].get(label);
       entry === undefined ||
       (!isFallback &&
         (entry !== bestPriority || (tableCellInfo !== null && tableCellInfo.index < bestIndex)))
@@ -357,14 +410,14 @@ function captureReadableText(
             b: entry,
           };
     },
-    hasWhitespace: Dynamic = false,
-    lastBlockIndex: Dynamic = -1,
-    lastBlockType: Dynamic = null,
-    text: Dynamic = "",
-    isPunctuationBoundary: Dynamic = (leftChar?: Dynamic, rightChar?: Dynamic): Dynamic =>
+    hasWhitespace = false,
+    lastBlockIndex = -1,
+    lastBlockType: Element | null = null,
+    text = "",
+    isPunctuationBoundary = (leftChar: string, rightChar: string): boolean =>
       /[\p{Ps}\p{Pi}]/u.test(leftChar) ||
       /[\p{Pe}\p{Pf}\p{Po}]/u.test(rightChar),
-    formControlState: Dynamic = {
+    formControlState: Record<string, number> = {
       SVG: 1,
       CANVAS: 1,
       VIDEO: 1,
@@ -379,23 +432,23 @@ function captureReadableText(
       METER: 1,
       PROGRESS: 1,
     },
-    countVisibleRects: Dynamic = (): Dynamic => {
-      let rectCount: Dynamic = 0,
-        rects: Dynamic = range.getClientRects();
-      for (let rectIndex: Dynamic = 0; rectIndex < rects.length; rectIndex++) {
-        let rect: Dynamic = rects[rectIndex];
+    countVisibleRects = (): number => {
+      let rectCount = 0,
+        rects = range.getClientRects();
+      for (let rectIndex = 0; rectIndex < rects.length; rectIndex++) {
+        let rect = rects[rectIndex];
         rect.width > 0.01 && rect.height > 0.01 && rectCount++;
       }
       return rectCount;
     },
-    getTextRanges: Dynamic = (textNode?: Dynamic): Dynamic => {
-      let length: Dynamic = textNode.data.length;
+    getTextRanges = (textNode: Text): [number, number][] => {
+      let length = textNode.data.length;
       range.setStart(textNode, 0);
       range.setEnd(textNode, length);
       if (countVisibleRects() <= 1) return [[0, length]];
-      let ranges: Dynamic = [],
-        rangeStart: Dynamic = 0;
-      for (let rangeEnd: Dynamic = 1; rangeEnd <= length; rangeEnd++) {
+      let ranges: [number, number][] = [],
+        rangeStart = 0;
+      for (let rangeEnd = 1; rangeEnd <= length; rangeEnd++) {
         range.setStart(textNode, rangeStart);
         range.setEnd(textNode, rangeEnd);
         countVisibleRects() > 1 && rangeEnd - 1 > rangeStart
@@ -406,7 +459,7 @@ function captureReadableText(
       length > rangeStart && ranges.push([rangeStart, length]);
       return ranges;
     },
-    isWhitespace: Dynamic = (character?: Dynamic): Dynamic =>
+    isWhitespace = (character: string): boolean =>
       character === " " ||
       character ===
         `
@@ -414,16 +467,16 @@ function captureReadableText(
       character === "	" ||
       character === "\r" ||
       character === "\f",
-    captureTextNode: Dynamic = (textNode?: Dynamic): Dynamic => {
-      let data: Dynamic = textNode.data;
+    captureTextNode = (textNode: Text): void => {
+      let data = textNode.data;
       if (data.trim() === "") {
         data !== "" && (hasWhitespace = true);
         return;
       }
-      let element: Dynamic = callback(textNode);
+      let element = callback(textNode);
       if (element === null) return;
-      let metrics: Dynamic = getElementMetrics(element),
-        textLabel: Dynamic = getTextContent(element);
+      let metrics = getElementMetrics(element),
+        textLabel = getTextContent(element);
       if (!metrics.ok || !(metrics.size > 0)) {
         hasWhitespace = true;
         return;
@@ -434,9 +487,9 @@ function captureReadableText(
         if (textRuns) {
           range.setStart(textNode, 0);
           range.setEnd(textNode, data.length);
-          let rects: Dynamic = range.getClientRects();
-          for (let rectIndex: Dynamic = 0; rectIndex < rects.length; rectIndex++) {
-            let rect: Dynamic = rects[rectIndex];
+          let rects = range.getClientRects();
+          for (let rectIndex = 0; rectIndex < rects.length; rectIndex++) {
+            let rect = rects[rectIndex];
             rect.height > 0.01 &&
               textRuns.push([
                 (rect.top - bounds.top) / scale,
@@ -449,11 +502,11 @@ function captureReadableText(
         }
         return;
       }
-      let classification: Dynamic,
-        textStart: Dynamic = 0;
-      for (let textRange of getTextRanges(textNode) as Dynamic) {
-        let rangeStart: Dynamic = textRange[0],
-          rangeEnd: Dynamic = textRange[1];
+      let classification: TextClassification | undefined,
+        textStart = 0;
+      for (let textRange of getTextRanges(textNode)) {
+        let rangeStart = textRange[0],
+          rangeEnd = textRange[1];
         for (; rangeStart < rangeEnd && isWhitespace(data.charAt(rangeStart)); )
           rangeStart++;
         for (; rangeEnd > rangeStart && isWhitespace(data.charAt(rangeEnd - 1)); )
@@ -464,7 +517,7 @@ function captureReadableText(
         }
         rangeStart > textStart &&
           (hasWhitespace = hasWhitespace || /[ \n\t\r\f]/.test(data.slice(textStart, rangeStart)));
-        let textContent: Dynamic = data.slice(rangeStart, rangeEnd);
+        let textContent = data.slice(rangeStart, rangeEnd);
         metrics.collapse && (textContent = textContent.replace(/[ \n\t\r\f]+/g, " "));
         metrics.tt === "uppercase"
           ? (textContent = textContent.toUpperCase())
@@ -474,18 +527,18 @@ function captureReadableText(
               (textContent = textContent.replace(
                 /(^|[^A-Za-z0-9\u00C0-\u024F'])([a-z\u00DF-\u00FF])/g,
                 (
-                  suffixCharacter?: Dynamic,
-                  prefix?: Dynamic,
-                  character?: Dynamic,
-                ): Dynamic => prefix + character.toUpperCase(),
+                  suffixCharacter: string,
+                  prefix: string,
+                  character: string,
+                ): string => prefix + character.toUpperCase(),
               ));
         range.setStart(textNode, rangeStart);
         range.setEnd(textNode, rangeEnd);
-        let textBounds: Dynamic = range.getBoundingClientRect(),
-          textX: Dynamic = (textBounds.left - bounds.left) / scale,
-          textY: Dynamic = (textBounds.top - bounds.top) / scale,
-          textHeight: Dynamic = textBounds.height / scale,
-          textWidth: Dynamic = textBounds.width / scale;
+        let textBounds = range.getBoundingClientRect(),
+          textX = (textBounds.left - bounds.left) / scale,
+          textY = (textBounds.top - bounds.top) / scale,
+          textHeight = textBounds.height / scale,
+          textWidth = textBounds.width / scale;
         if (
           textBounds.width <= 0.01 ||
           textBounds.height <= 0.01 ||
@@ -495,17 +548,17 @@ function captureReadableText(
           hasWhitespace = true;
           continue;
         }
-        let baselineY: Dynamic = textY + (baselineOffset || 0);
+        let baselineY = textY + (baselineOffset || 0);
         if (baselineY < textHeightLimit && baselineY + textHeight > 0) {
-          let visibleWidth: Dynamic = Math.min(textWidth, textWidthLimit - textX),
-            visibleHeight: Dynamic = Math.min(metrics.size, textHeight),
-            lineY: Dynamic = Math.min(
+          let visibleWidth = Math.min(textWidth, textWidthLimit - textX),
+            visibleHeight = Math.min(metrics.size, textHeight),
+            lineY = Math.min(
               textHeightLimit,
               Math.max(0, baselineY + textHeight / 2 + visibleHeight * lineHeightFactor),
             );
           classification === undefined && (classification = classifyTextNode(element));
-          let blockType: Dynamic = getInlineMetrics(element) || getInlineAncestor(element),
-            segment: Dynamic =
+          let blockType = getInlineMetrics(element) || getInlineAncestor(element),
+            segment: ReadableTextSegment =
               classification.i === undefined
                 ? {
                     t: textContent,
@@ -548,12 +601,9 @@ function captureReadableText(
       }
       textStart > 0 && textStart < data.length && (hasWhitespace = true);
     },
-    captureElementText: Dynamic = (
-      element?: Dynamic,
-      tagName?: Dynamic,
-    ): Dynamic => {
-      let attribute: Dynamic = element.getAttribute("role"),
-        parent: Dynamic = element === root ? null : callback(element);
+    captureElementText = (element: Element, tagName: string): void => {
+      let attribute = element.getAttribute("role"),
+        parent = element === root ? null : callback(element);
       if (
         attribute === "presentation" ||
         attribute === "none" ||
@@ -562,14 +612,14 @@ function captureReadableText(
         !getElementMetrics(element).ok
       )
         return;
-      let accessibleLabel: Dynamic = getAccessibleLabel(element, tagName);
+      let accessibleLabel = getAccessibleLabel(element, tagName);
       if (accessibleLabel === "") return;
-      let elementBounds: Dynamic = element.getBoundingClientRect(),
-        elementX: Dynamic = (elementBounds.left - bounds.left) / scale,
-        elementY: Dynamic =
+      let elementBounds = element.getBoundingClientRect(),
+        elementX = (elementBounds.left - bounds.left) / scale,
+        elementY =
           (elementBounds.top - bounds.top) / scale + (baselineOffset || 0),
-        elementWidth: Dynamic = elementBounds.width / scale,
-        elementHeight: Dynamic = elementBounds.height / scale;
+        elementWidth = elementBounds.width / scale,
+        elementHeight = elementBounds.height / scale;
       if (
         elementWidth <= 0.01 ||
         elementHeight <= 0.01 ||
@@ -582,7 +632,7 @@ function captureReadableText(
       parent !== null &&
         (getHeadingInfo(parent) !== null || getTableCellInfo(parent) !== null) &&
         classifyTextNode(parent, true);
-      let textSegment: Dynamic =
+      let textSegment: FigureSegment =
           accessibleLabel === undefined
             ? {
                 r: "Figure",
@@ -599,19 +649,19 @@ function captureReadableText(
                 w: elementWidth,
                 h: elementHeight,
               },
-        elementText: Dynamic = getTextContent(element);
+        elementText = getTextContent(element);
       elementText !== undefined && (textSegment.l = elementText);
       textSegments.push(textSegment);
     },
-    cloneAndCapture: Dynamic = (node: Node): Dynamic => {
+    cloneAndCapture = (node: Node): void => {
       if (flag && !textRuns) return;
       if (node.nodeType === 3) {
-        captureTextNode(node);
+        captureTextNode(node as Text);
         return;
       }
       if (node.nodeType !== 1) return;
-      let element: Dynamic = node,
-        tagName: Dynamic = element.tagName.toUpperCase();
+      let element = node as Element,
+        tagName = element.tagName.toUpperCase();
       if (
         state[tagName] === 1 ||
         element.hasAttribute("data-omelette-chrome") ||
@@ -624,7 +674,7 @@ function captureReadableText(
         hasWhitespace = true;
         return;
       }
-      let childText: Dynamic =
+      let childText =
         element !== root &&
         (!getElementMetrics(element).inline || formControlState[tagName] === 1);
       childText && (hasWhitespace = true);
@@ -640,16 +690,16 @@ function captureReadableText(
       )
         return;
       getVisibleAncestor(element);
-      let assignedNodes: Dynamic;
+      let assignedNodes: ArrayLike<Node>;
       if (element.shadowRoot) assignedNodes = element.shadowRoot.childNodes;
       else if (tagName === "SLOT") {
-        let assignedContent: Dynamic = element.assignedNodes({
+        let assignedContent = (element as HTMLSlotElement).assignedNodes({
           flatten: true,
         });
         assignedNodes = assignedContent.length ? assignedContent : element.childNodes;
       } else assignedNodes = element.childNodes;
-      for (let nodeIndex: Dynamic = 0; nodeIndex < assignedNodes.length; nodeIndex++) {
-        let assignedNode: Dynamic = assignedNodes[nodeIndex];
+      for (let nodeIndex = 0; nodeIndex < assignedNodes.length; nodeIndex++) {
+        let assignedNode = assignedNodes[nodeIndex];
         assignedNode && cloneAndCapture(assignedNode);
       }
       childText && (hasWhitespace = true);
