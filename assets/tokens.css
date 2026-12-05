@@ -81,6 +81,8 @@
   --mdn-text-md: var(--font-text-md-size);
   --mdn-text-lg: var(--font-text-lg-size);
   --mdn-heading: var(--font-heading-sm-size);
+  /* 开始页主标题：比 20px 对话框标题大一档，用于空视窗第一视觉锚点 */
+  --mdn-heading-lg: 28px;
 
   --mdn-space: 4px;
   /* 属性面板（Figma 式版式）：16px 边距，字段之间 8px，标签与字段 4px；字段为填充底色、无描边 */
