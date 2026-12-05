@@ -10,12 +10,12 @@ import { maxCanvasItemDimension as maxArtboardSize } from "../../platform/file-c
 import { PlatformFileContentSlice } from "../../platform/file-content";
 import { annotationGeometry } from "../../platform/file-content";
 import { annotationTextStyle } from "../../platform/file-content";
-import { annotationTransformSnapshot } from "../../geometry/selection-transform";
+import { annotationTransformSnapshot } from "../../editor/geometry/selection-transform";
 import { annotationVisibleBounds } from "../../platform/file-content";
 import { announce } from "../../editor/accessibility/announcer";
 import { artboardAppearanceProperties } from "../../platform/file-content";
 import { artboardResizeAnnouncement } from "../../editor/accessibility/announcements";
-import { artboardTransformSnapshot } from "../../geometry/selection-transform";
+import { artboardTransformSnapshot } from "../../editor/geometry/selection-transform";
 import { artboardsDeletedAnnouncement } from "../../editor/accessibility/announcements";
 import { blankDcDocument } from "../../platform/file-content";
 import { boardSelectionKey } from "../working-state";

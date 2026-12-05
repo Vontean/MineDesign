@@ -4,12 +4,13 @@ import {
 } from "../runtime-types";
 import { DesignCover } from "./design-cover";
 import { DesignDocumentRoot } from "./document-root";
-import { isFrameCaptureDocument } from "../canvas/frame-environment";
+import { isFrameCaptureDocument } from "../platform/frame-environment";
 import { waitForDesignProjectFrames } from "../canvas/frame-readiness";
 import { load_react_jsx_runtime } from "../dependencies";
 import { getDesignSystems } from "../design-system/store";
 import { clearPendingFileOverlay, setHtmlReferenceStore, setPublishedFileReferences } from "../design-system/type-declarations";
 import { showEditorActionToast, showEditorToast } from "../editor/chrome/pending-toasts";
+import { announce } from "../editor/accessibility/announcer";
 import { currentEditingArtboard, currentEditingArtboardPath } from "../editor/session/artboard-state";
 import { renderFailureReport } from "../export/outcomes";
 import { toModuleNamespace } from "../module-helpers";
@@ -281,6 +282,9 @@ function bootstrapArtifactApplication(bootOptions: Dynamic = {}): Dynamic {
             readOnlyReason === undefined &&
               (liveDoc.flushNow(),
               installMigrationRestartHandler({
+                toast: showEditorToast,
+                actionToast: showEditorActionToast,
+                say: (message?: Dynamic): Dynamic => announce(message),
                 isTyping: (): Dynamic =>
                   wasMigrationEventRecent(),
                 flush: (): Dynamic => liveDoc.flushNow(),

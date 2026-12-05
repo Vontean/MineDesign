@@ -11,7 +11,7 @@ import { arrowSnapshotsForPropertyChange } from "../svg/arrow-editing";
 import { changeSelectedArrowHeads } from "../svg/arrow-editing";
 import { firstFontFamily } from "../typography/font-family";
 import { isProtectedAttribute } from "../attribute-validation";
-import { knownWebFontFamily } from "../typography/font-catalog";
+import { knownWebFontFamily } from "../../fonts/font-catalog";
 import { propertyEditAnnouncement } from "../accessibility/announcements";
 import { restoreArrowSnapshots } from "../svg/arrow-editing";
 import { setPickerSelection } from "../picker/bridge";

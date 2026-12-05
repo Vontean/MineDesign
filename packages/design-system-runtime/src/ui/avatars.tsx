@@ -1,4 +1,3 @@
-import { get_MOVED_RELOAD_MESSAGE } from '../files/boot-decisions';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../ui-locale.ts';
 import type * as Overlays from "../contracts/overlays";
@@ -20,14 +19,9 @@ import type {
   ShrinkWrapSchedule,
   ShrinkWrapOptions,
   CancelableTimeout,
-  HotReloadCopyExports,
 } from "../contracts/dom";
 /** Restored application module; prepare first, initialize in original order. */
 import { baseTooltip, initializeNpmDependency, loadJsxNamespace, loadReactNamespace } from "../dependencies";
-import { get_IGNORED_LEGACY_ROOT_FILE_MESSAGE, get_UNREAD_LEGACY_STORE_CHANGES_MESSAGE } from "../files/application-boot";
-import { get_EXTERNAL_CHANGES_FOLDED_MESSAGE, storeFoldKeptFilesMessage } from "../files/per-file-boot";
-import { get_DESIGN_SYSTEM_REOPENED_MESSAGE, get_EDITABLE_DESIGN_SYSTEM_REOPENED_MESSAGE, get_MIGRATION_DONE_REOPEN_MESSAGE, get_MIGRATION_ENDED_REOPEN_MESSAGE, get_MIGRATION_STARTING_REOPEN_MESSAGE } from "../files/reopen";
-import { get_MIGRATION_INTERRUPTED_MESSAGE, get_MIGRATION_OTHER_TAB_TIMEOUT_MESSAGE, get_MIGRATION_REOPEN_UNAVAILABLE_MESSAGE, get_MIGRATION_STOPPED_RELOAD_MESSAGE, get_MIGRATION_STOPPED_REOPEN_MESSAGE, get_MIGRATION_UNCHANGED_MESSAGE, get_MIGRATION_UNREADABLE_FILE_MESSAGE, temporarilyUnsavableMigrationFilesMessage, unpublishableMigrationFilesMessage } from "../files/single-file-migration-boot";
 import { defineLiveExports, initializeOnce, toModuleNamespace } from "../module-helpers";
 import { initializeErrorReporting, initializeEventCallbacks, initializeInputDismissalTracking, invokeAndReportError, isInputTriggeredBlur, useOptionalEventCallback } from "./foundation";
 import { cn, CollisionPaddingProvider, initializeClassNames, initializeCollisionPadding, initializeLayers, initializeMergedRefs, initializePortalRoot, initializeTranslations, layerBaseContext, PortalRoot, useDefaultOverlayLayer, useMergedRefs, useTranslation } from "./interactions";
@@ -138,8 +132,6 @@ var OverflowTooltip: React.ForwardRefExoticComponent<
 var defaultTooltipImplementation: Overlays.TooltipImplementation;
 var tooltipProviderContext: React.Context<boolean>;
 var initializeTooltip: () => void;
-var initializeHostSupport: () => void;
-var hotReloadCopyExports: HotReloadCopyExports;
 function getKeycapClasses(label: string | undefined): string {
   return `${shortcutKeycapClasses} ${Array.from(label ?? "").length === 1 ? singleCharacterKeycapClasses : multipleCharacterKeycapClasses}`;
 }
@@ -1873,11 +1865,9 @@ export {
   getShortcutKeyLabel,
   getShrinkWrapQueue,
   hasDisabledReason,
-  hotReloadCopyExports,
   initializeCancelableTimeout,
   initializeDisabledReason,
   initializeDisabledReasonDebug,
-  initializeHostSupport,
   initializeShortcuts,
   initializeShrinkWrap,
   initializeShrinkWrapMeasurement,
@@ -2418,45 +2408,6 @@ export function installUiAvatars(): () => void {
         DisabledReasonTooltip: DisabledReasonTooltip,
       };
       tooltipProviderContext = reactTooltip.createContext(false);
-    });
-    initializeHostSupport = () => {};
-    hotReloadCopyExports = {} as HotReloadCopyExports;
-    defineLiveExports(hotReloadCopyExports, {
-      unpublishableWords: (): HotReloadCopyExports["unpublishableWords"] =>
-        unpublishableMigrationFilesMessage,
-      keptWords: (): HotReloadCopyExports["keptWords"] =>
-        storeFoldKeptFilesMessage,
-      downloadsRefusedWords:
-        (): HotReloadCopyExports["downloadsRefusedWords"] =>
-          temporarilyUnsavableMigrationFilesMessage,
-      STRAY_INDEX_NOTICE: (): string =>
-        get_IGNORED_LEGACY_ROOT_FILE_MESSAGE(),
-      STORE_WRITTEN_NOTICE: (): string =>
-        get_UNREAD_LEGACY_STORE_CHANGES_MESSAGE(),
-      REOPENED_VIEW_ONLY_MESSAGE: (): string =>
-        get_DESIGN_SYSTEM_REOPENED_MESSAGE(),
-      REOPENED_MESSAGE: (): string =>
-        get_EDITABLE_DESIGN_SYSTEM_REOPENED_MESSAGE(),
-      RELOAD_YOURSELF_NOTICE: get_MOVED_RELOAD_MESSAGE,
-      NOT_REOPENED_SPOKEN: (): string => get_MIGRATION_UNCHANGED_MESSAGE(),
-      NOT_REOPENED_NOTICE: (): string =>
-        get_MIGRATION_REOPEN_UNAVAILABLE_MESSAGE(),
-      NOT_MOVED_REOPEN_MESSAGE: (): string =>
-        get_MIGRATION_STOPPED_REOPEN_MESSAGE(),
-      NOT_MOVED_RELOAD_NOTICE: (): string =>
-        get_MIGRATION_STOPPED_RELOAD_MESSAGE(),
-      NOT_MOVED_INTERRUPTED_NOTICE: (): string =>
-        get_MIGRATION_INTERRUPTED_MESSAGE(),
-      MOVE_WAIT_OVER_MESSAGE: (): string =>
-        get_MIGRATION_OTHER_TAB_TIMEOUT_MESSAGE(),
-      MOVE_STOPPED_NOTICE: (): string =>
-        get_MIGRATION_UNREADABLE_FILE_MESSAGE(),
-      MOVE_ENDED_REOPEN_MESSAGE: (): string =>
-        get_MIGRATION_ENDED_REOPEN_MESSAGE(),
-      MOVED_REOPEN_MESSAGE: (): string => get_MIGRATION_DONE_REOPEN_MESSAGE(),
-      FOLDED_NOTICE: (): string => get_EXTERNAL_CHANGES_FOLDED_MESSAGE(),
-      ABOUT_TO_MOVE_MESSAGE: (): string =>
-        get_MIGRATION_STARTING_REOPEN_MESSAGE(),
     });
   };
 }

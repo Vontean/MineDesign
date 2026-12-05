@@ -442,28 +442,6 @@ export interface OptionalEventCallback {
     callback: ((...args: Args) => Result) | undefined,
   ): ((...args: Args) => Result | undefined) | undefined;
 }
-export interface HotReloadCopyExports {
-  unpublishableWords(paths: readonly string[]): string;
-  keptWords(kept: readonly { path: string; why: string }[]): string;
-  downloadsRefusedWords(paths: readonly string[]): string;
-  STRAY_INDEX_NOTICE: string;
-  STORE_WRITTEN_NOTICE: string;
-  REOPENED_VIEW_ONLY_MESSAGE: string;
-  REOPENED_MESSAGE: string;
-  RELOAD_YOURSELF_NOTICE: string;
-  NOT_REOPENED_SPOKEN: string;
-  NOT_REOPENED_NOTICE: string;
-  NOT_MOVED_REOPEN_MESSAGE: string;
-  NOT_MOVED_RELOAD_NOTICE: string;
-  NOT_MOVED_INTERRUPTED_NOTICE: string;
-  MOVE_WAIT_OVER_MESSAGE: string;
-  MOVE_STOPPED_NOTICE: string;
-  MOVE_ENDED_REOPEN_MESSAGE: string;
-  MOVED_REOPEN_MESSAGE: string;
-  FOLDED_NOTICE: string;
-  ABOUT_TO_MOVE_MESSAGE: string;
-}
-
 /** Native element attributes with the design system's string-valued data fields. */
 export type DataAttributes<ElementType extends HTMLElement = HTMLDivElement> =
   React.HTMLAttributes<ElementType> & {

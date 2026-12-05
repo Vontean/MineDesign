@@ -5,7 +5,7 @@ import type {
   UndoCommand,
   UndoActions,
 } from "../contracts/composition";
-import { reactForPlatformFrameChrome } from "../platform/frame-chrome";
+import { reactForPlatformFrameChrome } from "./frame-chrome";
 import { overlaysBlockUndo } from "./property-focus";
 
 function undoRedoKeyCommand(event: UndoKeyEvent): UndoCommand | undefined {

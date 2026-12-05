@@ -100,7 +100,7 @@ flowchart TB
 | --- | --- | --- |
 | 应用层 | 启动与组装：创建宿主连接、装配各领域、挂载界面；不含领域规则 | `application/`、`app-runtime.ts`；三个画布入口 `canvas/design-canvas.tsx`、`editor/session.tsx`、`canvas/interaction-layer.tsx` 收尾后只剩组装与跨领域编排；设计系统 `runtime.ts`、`files/ui/design-system-app.tsx` |
 | 领域层 | 画布镜头：平移、缩放、适应页面与视口记忆 | `canvas/pan-zoom.tsx`、`canvas/viewport-*`、`canvas/design-canvas/viewport.tsx` |
-| | 选择与几何：选区、命中测试、选择框、测距、吸附与变形 | `editor/selection/`、`editor/geometry/`、`geometry/`、`canvas/frame-payloads.ts`、`canvas/spacing-edit.ts` |
+| | 选择与几何：选区、命中测试、选择框、测距、吸附与变形 | `editor/selection/`、`editor/geometry/`、`geometry/spacing-source.ts`、`canvas/frame-payloads.ts`、`canvas/spacing-edit.ts` |
 | | 拖放粘贴：拖动、跨画板投放、外部粘贴、文件上传 | `canvas/design-canvas/drag-*`、`drop.tsx`、`paste-boards.ts`、`external-paste*`、`canvas/file-uploads.ts`、`editor/clipboard/` |
 | | 属性与 Tweaks：属性面板、组件属性、Tweaks | `editor/properties/`、`editor/inspector/`、`editor/components/`（动效除外）、`properties/`、`canvas/artboard-tweak*` |
 | | 文字编辑：文字、链接与脚本字符串的编辑与写回 | `editor/text/`、`editor/session/text-edit*`、`link-edit.ts` |
@@ -114,6 +114,7 @@ flowchart TB
 | | 素材（设计系统） | design-system-runtime `editor/asset-*`、`model/asset-*`、`media/` |
 | | 规范文档（设计系统） | design-system-runtime `editor/markdown-*`、`model/documentation.ts` |
 | 共享底座 | 基础控件：菜单、下拉、弹层、对话框等 | 现为 `cds/` 与 design-system-runtime `ui/` 两份，E4 合并为一份 |
+| | 字体目录：可用字体与 Google Fonts 请求解析，预览与属性面板共用 | `fonts/` |
 | | 宿主访问：文件读写、发布、事件 | `platform/`、design-system-runtime `host/`、`platform/`；跨 runtime 的部分在 `editor-host` |
 | | 文件协议与核心类型：作品、页面、画板、元素、选区、批注锚点、文件清单 | `contracts/`、`types.ts`；跨 runtime 的部分在 `@minedesign/contracts` |
 

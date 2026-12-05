@@ -3,7 +3,7 @@ import { getPreviewGenerationGate } from "./generation-gate";
 import {
   type Dynamic,
 } from "../runtime-types";
-import { buildSettlementScript } from "../export/settlement";
+import { buildSettlementScript } from "./settlement";
 import { currentHttpOrigin, isPreviewMessage } from "../platform/file-content";
 import { errorMessage } from "../platform/rate-limiter";
 

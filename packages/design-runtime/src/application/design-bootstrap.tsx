@@ -4,7 +4,7 @@ import {
   type Dynamic,
 } from "../runtime-types";
 import { selectDesignCover } from "./design-cover";
-import { isFrameCaptureDocument } from "../canvas/frame-environment";
+import { isFrameCaptureDocument } from "../platform/frame-environment";
 import { waitForActiveDesignFramesReady, waitForDesignFramesReady } from "../canvas/frame-readiness";
 import { Button } from "../cds/button/button";
 import { initializeCdsIndex } from "../cds/index";
@@ -12,16 +12,18 @@ import { load_react_jsx_runtime } from "../dependencies";
 import { recordPublishedVersion, removePublishedFiles, resetPublishedFileIndex, updatePublishedFileIndex } from "../design-system/published-files";
 import { clearPendingFileOverlay, setPublishedFileReferences } from "../design-system/type-declarations";
 import { closeEditorToast, showEditorActionToast, showEditorToast } from "../editor/chrome/pending-toasts";
+import { announce } from "../editor/accessibility/announcer";
 import { setEditorOwnsUndoProbe, setUndoGestureObserver } from "../editor/history-ownership";
-import { ModelHistoryRebaseHandler, getCapturedHistoryRebaseNow } from "../editor/model/history-rebase";
-import { artboardStorePath, currentEditingArtboardPath } from "../editor/session/artboard-state";
+import { ModelHistoryRebaseHandler, ModelHistoryRebaseSet, getCapturedHistoryRebaseNow } from "../editor/model/history-rebase";
+import { describeMergeField, mergeDcDocuments } from "../editor/model/three-way-merge";
+import { currentEditingArtboardPath } from "../editor/session/artboard-state";
 import { toModuleNamespace } from "../module-helpers";
 import { listWritableFiles, retryAccessFailure } from "../platform/access-retry";
 import { restoreBrowserCrashStash } from "../platform/crash-stash";
 import { convertDatabaseDesignToFiles } from "../platform/database-conversion";
 import { createDesignFilesPort } from "../platform/design-files-port";
 import { buildDesignDocumentFromIndex, normalizeDesignIndex, orderedDesignMapKeys } from "../platform/design-index";
-import { canvasMetadataFile, isArtboardFile, isDesignSystemFile } from "../platform/file-content";
+import { artboardStorePath, canvasMetadataFile, isArtboardFile, isDesignSystemFile } from "../platform/file-content";
 import { createFilesDesignDocument, hasUnstashedUnsendableEdits, validateListedDesignFile } from "../platform/files-design-document";
 import { canHotRestart, createFilesHotReloadController, getHotCapability, PlatformFilesHotReloadItems, PlatformFilesHotReloadLimit } from "../platform/files-hot-reload";
 import { healthReporter } from "../platform/health-and-analytics";
@@ -872,6 +874,12 @@ async function bootDesignDocument({
           shouldDeferDesignRestart(),
         // 不设 sameBoardRule：同一画板双方都改时先三方合并，合并不了或被删除时弹出三选一（#41）
         onBoardClash: showBoardClashNotice,
+        // 合并与历史重定基属于编辑器层；转发调用，保持在调用时读取模块值
+        boardMerge: {
+          merge: (base: string, mine: string, theirs: string): Dynamic => mergeDcDocuments(base, mine, theirs),
+          rebaseHistory: (relativePath: string): void => ModelHistoryRebaseSet(relativePath),
+          describeField: (detail: Dynamic): string => describeMergeField(detail),
+        },
         onSaveDropped: showOverwrittenEditNotice,
         saveStash: deferCrashStashAccess(
           restoreBrowserCrashStash("design"),
@@ -1027,6 +1035,7 @@ async function bootDesignDocument({
         afterTwoAnimationFrames((): Dynamic => {
           revealReady();
           announceMigrationReopen({
+            say: (message?: Dynamic): Dynamic => announce(message),
             canWrite: writeAccess.canWrite,
             focus: (file?: Dynamic): Dynamic =>
               focusDesignArtboardWhenWindowActive(

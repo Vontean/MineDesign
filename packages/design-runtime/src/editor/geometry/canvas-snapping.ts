@@ -1,8 +1,8 @@
 /** Restored application module; prepare first, initialize in original order. */
 import {
   type Dynamic,
-} from "../runtime-types";
-import { rectangleSnapGuides, snapTranslation } from "../editor/geometry/snapping";
+} from "../../runtime-types";
+import { rectangleSnapGuides, snapTranslation } from "./snapping";
 
 function snapCanvasDrag(
   dx?: Dynamic,

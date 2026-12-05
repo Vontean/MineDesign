@@ -13,7 +13,7 @@ import type {
 } from "../contracts/composition";
 import { loadJsxNamespace, loadReactNamespace } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
-import { OPEN_OVERLAY_SELECTOR } from "../platform/frame-chrome";
+import { OPEN_OVERLAY_SELECTOR } from "./frame-chrome";
 import { Button } from "./buttons";
 import { Menu } from "./menu";
 import { joinClassNames, KitIcon } from "./property-icons";

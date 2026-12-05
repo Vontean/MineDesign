@@ -2,8 +2,6 @@
 import {
   type Dynamic,
 } from "../runtime-types";
-import { announce } from "../editor/accessibility/announcer";
-import { showEditorActionToast, showEditorToast } from "../editor/chrome/pending-toasts";
 import { canHotRestart } from "./files-hot-reload";
 import { clearMigrationInputBlocker } from "./migration-input";
 import { announceReopenedArtifact, scheduleTypingAwareAnnouncement } from "./reopen-announcement";
@@ -52,6 +50,10 @@ function subscribeMigrationRestart(listener?: Dynamic): Dynamic {
   restartFallbackListeners.add(listener);
   return (): Dynamic => restartFallbackListeners.delete(listener);
 }
+/**
+ * 迁移后重新打开画布。提示与播报由编辑器层提供：toast（普通提示）、actionToast（重载兜底提示）、say（读屏播报）；
+ * show 同时覆盖两种提示。
+ */
 function installMigrationRestartHandler(restartOptions: Dynamic = {}): Dynamic {
   if (migrationRestartHandlerInstalled) return;
   migrationRestartHandlerInstalled = true;
@@ -60,15 +62,14 @@ function installMigrationRestartHandler(restartOptions: Dynamic = {}): Dynamic {
         ? restartOptions.hot
         // MineDesign: the host is globalThis.designHost (packages/design/src/editor/design-host.ts), not globalThis.claude.
         : (globalThis as Dynamic).designHost?.hot,
-    showToast: Dynamic = restartOptions.show ?? showEditorToast,
+    showToast: Dynamic = restartOptions.show ?? restartOptions.toast,
     speakFallback: Dynamic =
-      restartOptions.say ??
-      ((message?: Dynamic): Dynamic => announce(message)),
+      restartOptions.say,
     showReloadFallback: Dynamic = (): Dynamic => {
       (
         restartOptions.show ??
         ((message?: Dynamic): Dynamic => {
-          showEditorActionToast(message, null);
+          restartOptions.actionToast(message, null);
         })
       )(ThisCanvasNowSavesInAMessage);
       try {
@@ -110,8 +111,7 @@ function installMigrationRestartHandler(restartOptions: Dynamic = {}): Dynamic {
     };
   if (restartOptions.quiet === true) return restart();
   let say: Dynamic =
-      restartOptions.say ??
-      ((message?: Dynamic): Dynamic => announce(message)),
+      restartOptions.say,
     reopenTimers: Dynamic = timers,
     storage: Dynamic = restartOptions.store ?? getSessionStorageOrUndefined(),
     waitingForSave: Dynamic = false,
@@ -185,9 +185,7 @@ function announceMigrationReopen(reopenOptions?: Dynamic): Dynamic {
   return announceReopenedArtifact({
     store: reopenOptions.store ?? getSessionStorageOrUndefined(),
     now: reopenOptions.now ?? Date.now(),
-    say:
-      reopenOptions.say ??
-      ((message?: Dynamic): Dynamic => announce(message)),
+    say: reopenOptions.say,
     message: (): Dynamic =>
       reopenOptions.canWrite
         ? ThisCanvasIsOpenAgainYouMessage

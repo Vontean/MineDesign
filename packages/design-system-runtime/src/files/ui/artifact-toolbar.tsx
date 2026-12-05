@@ -1,4 +1,4 @@
-import { useUiLocale } from '../ui-locale.ts';
+import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
 import type * as React from "react";
@@ -13,19 +13,19 @@ import type {
   ToolbarSaveControlsProps,
   ToolbarSurfaceProps,
   ArtifactToolbarProps,
-} from "../contracts/composition";
-import { loadJsxNamespace, loadReactNamespace } from "../dependencies";
-import { hostDrawsReadOnly, hostDrawsSave, hostTakesRetry, subscribeHostSaveChrome } from "../host/frame-bridge";
-import { toModuleNamespace } from "../module-helpers";
-import { Tooltip, TooltipProvider } from "./avatars";
-import { Button } from "./buttons";
-import { Icon } from "./interactions";
-import { CdsRoot } from "./overlays";
-import { joinClassNames } from "./property-icons";
-import { collectFocusableDescendants, suppressEnterClicksUntilRelease } from "./property-popover";
-import { useCoarsePointer } from "./select";
-import { Surface } from "./surfaces";
-import { PANEL_ELEVATION, ToolbarButton, ToolbarFloatingContext, ToolbarQuietContext, useDeferredTooltipFocus, useDisabledButtonDescription } from "./toolbar-controls";
+} from "../../contracts/composition";
+import { loadJsxNamespace, loadReactNamespace } from "../../dependencies";
+import { hostDrawsReadOnly, hostDrawsSave, hostTakesRetry, subscribeHostSaveChrome } from "../../host/frame-bridge";
+import { toModuleNamespace } from "../../module-helpers";
+import { Tooltip, TooltipProvider } from "../../ui/avatars";
+import { Button } from "../../ui/buttons";
+import { Icon } from "../../ui/interactions";
+import { CdsRoot } from "../../ui/overlays";
+import { joinClassNames } from "../../ui/property-icons";
+import { collectFocusableDescendants, suppressEnterClicksUntilRelease } from "../../ui/property-popover";
+import { useCoarsePointer } from "../../ui/select";
+import { Surface } from "../../ui/surfaces";
+import { PANEL_ELEVATION, ToolbarButton, ToolbarFloatingContext, ToolbarQuietContext, useDeferredTooltipFocus, useDisabledButtonDescription } from "../../ui/toolbar-controls";
 
 var reactForUiArtifactToolbar: ReactNamespace;
 var jsxForUiArtifactToolbar: JsxNamespace;
@@ -166,7 +166,7 @@ function updateToolbarWordLock(toolbar: Element) {
   }
 }
 function effectiveToolbarDensity(
-  density: import("../contracts/controls").Density = "compact",
+  density: import("../../contracts/controls").Density = "compact",
 ) {
   if (useCoarsePointer()) {
     return "comfortable";

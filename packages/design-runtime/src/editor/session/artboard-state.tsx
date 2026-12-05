@@ -5,7 +5,7 @@ import {
 import { initializeCdsIndex } from "../../cds/index";
 import { load_react, load_react_jsx_runtime } from "../../dependencies";
 import { toModuleNamespace } from "../../module-helpers";
-import { BoardsValue, encodeStorePathSegment } from "../../platform/file-content";
+import { artboardStorePath } from "../../platform/file-content";
 
 var SessionArtboardStateConstant: Dynamic;
 var SessionArtboardStateAlias: Dynamic;
@@ -23,11 +23,6 @@ function isArtboardWritable(file?: Dynamic): Dynamic {
     ? SessionArtboardStateAlias === file
     : writableCheck?.(file) === true;
 }
-function artboardStorePath(file?: Dynamic): Dynamic {
-  return (
-    BoardsValue + "/" + encodeStorePathSegment(file)
-  );
-}
 function currentEditingArtboardPath(): Dynamic {
   return SessionArtboardStateAlias === null
     ? null
@@ -43,7 +38,6 @@ function setCurrentEditingArtboard(file?: Dynamic): Dynamic {
   return previousPath;
 }
 export {
-  artboardStorePath,
   currentEditingArtboard,
   currentEditingArtboardPath,
   isArtboardWritable,

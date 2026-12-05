@@ -4,7 +4,7 @@ import { OutlineGlyphsTest } from "../../editor/outline/glyphs";
 import { isLoadingArtboardHtml } from "../../platform/design-document-adapter";
 import { idleTaskScheduler } from "../../platform/idle-scheduler";
 import type { Dynamic } from "../../runtime-types";
-import { remoteFilesEventName } from "../frame-environment";
+import { remoteFilesEventName } from "../../platform/frame-environment";
 
 type LayerTree = Dynamic[] | null;
 type LayerIndex = Record<string, LayerTree | undefined>;

@@ -3,7 +3,8 @@ import {
   type Dynamic,
 } from "../runtime-types";
 import { SupportJsValue } from "../editor/html/dc-document";
-import { exportBabelStandaloneUrl, exportReactDomUmdUrl, exportReactUmdUrl, redactProjectServeAccessToken } from "./standalone-html";
+import { exportBabelStandaloneUrl } from "../preview/babel-standalone";
+import { exportReactDomUmdUrl, exportReactUmdUrl, redactProjectServeAccessToken } from "./standalone-html";
 import { getBabelFileUrl } from "../preview/runtime-loading";
 
 var exportUuidPattern: Dynamic;

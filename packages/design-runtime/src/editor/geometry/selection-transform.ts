@@ -1,10 +1,10 @@
 /** Restored application module; prepare first, initialize in original order. */
 import {
   type Dynamic,
-} from "../runtime-types";
-import { selectionResizeLimits, transformPointBetweenRects, transformRectBetweenRects } from "../editor/geometry/resize";
-import { rotatePoint } from "../editor/geometry/rotation";
-import { annotationBounds, annotationGeometry, annotationRotation, isShapeAnnotation, normalizeRotationDegrees, minEmbeddedArtboardDimension as defaultScale, minShapeDimension as annotationScale, minImageDimension as imageScale, maxCanvasItemDimension as maximumScale } from "../platform/file-content";
+} from "../../runtime-types";
+import { selectionResizeLimits, transformPointBetweenRects, transformRectBetweenRects } from "./resize";
+import { rotatePoint } from "./rotation";
+import { annotationBounds, annotationGeometry, annotationRotation, isShapeAnnotation, normalizeRotationDegrees, minEmbeddedArtboardDimension as defaultScale, minShapeDimension as annotationScale, minImageDimension as imageScale, maxCanvasItemDimension as maximumScale } from "../../platform/file-content";
 
 var annotationTransformSnapshot: Dynamic;
 var artboardTransformSnapshot: Dynamic;

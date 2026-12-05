@@ -5,7 +5,7 @@ import type * as Color from "../contracts/color-controls";
 /** Restored application module; prepare first, initialize in original order. */
 import { loadJsxNamespace, loadReactDomNamespace, loadReactNamespace } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
-import { OPEN_OVERLAY_SELECTOR } from "../platform/frame-chrome";
+import { OPEN_OVERLAY_SELECTOR } from "./frame-chrome";
 import { Tooltip } from "./avatars";
 import { Button } from "./buttons";
 import { TooltipWrapper } from "./color/gradient-stops";

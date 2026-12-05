@@ -11,7 +11,7 @@ import type {
 } from "../contracts/composition";
 import { loadJsxNamespace, loadReactDomNamespace, loadReactNamespace } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
-import { MENU_POPOVER_OPEN_SELECTORS } from "../platform/frame-chrome";
+import { MENU_POPOVER_OPEN_SELECTORS } from "./frame-chrome";
 import { PopoverComponents } from "./popover";
 import { anyMenuOrPopoverOpen, choosePopoverSide, pendingPopupFocusReturn, popupFocusReturnTimer, TEXT_EDITABLE_SELECTOR, ToolbarTooltipSideContext } from "./property-focus";
 import { joinClassNames } from "./property-icons";

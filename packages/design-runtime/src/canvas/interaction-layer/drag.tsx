@@ -1,4 +1,4 @@
-import { canvasSnapReferenceObjects, preserveUnroundedDragPosition, snapCanvasDrag } from "../../geometry/canvas-snapping";
+import { canvasSnapReferenceObjects, preserveUnroundedDragPosition, snapCanvasDrag } from "../../editor/geometry/canvas-snapping";
 import { canvasDragThresholdPixels, canvasTouchDragThresholdPixels } from "../interaction-geometry";
 import { focusCanvasDocument } from "../focus";
 import { boardSelectionItems, hasBoardSelection } from "../../editor/selection/canvas-selection";

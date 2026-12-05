@@ -2,24 +2,10 @@
 import {
   type Dynamic,
 } from "../runtime-types";
-import { frameAnalyticsReporter } from "../platform/health-and-analytics";
+import { frameAnalyticsReporter, sendStaggeredAnalytics } from "../platform/health-and-analytics";
 
 var exportAnalyticsEvents: Dynamic;
 var exportDeliveryAnalyticsEvents: Dynamic;
-function sendStaggeredAnalytics(
-  analyticsEvents?: Dynamic,
-  reportEvent?: Dynamic,
-  scheduler: Dynamic = globalThis,
-): Dynamic {
-  analyticsEvents.forEach(
-    (eventName?: Dynamic, eventIndex?: Dynamic): Dynamic =>
-      scheduler.setTimeout((): Dynamic => {
-        try {
-          reportEvent(eventName);
-        } catch {}
-      }, eventIndex * 300),
-  );
-}
 function describeExportScope(
   pageNumber?: Dynamic,
   scope?: Dynamic,
@@ -95,7 +81,6 @@ export {
   reportExportBuilt,
   reportExportDeliveryEvent,
   reportExportEvent,
-  sendStaggeredAnalytics,
 };
 export function installExportAnalytics(): () => void {
   return () => {

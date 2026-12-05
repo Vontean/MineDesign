@@ -15,7 +15,7 @@ import { PropertySegments } from "./segments";
 import { PropertiesSizingRowFlexStartStartCenterConfig, alignItemsIcons as PropertiesSizingRowAlignIcons } from "./sizing-row";
 import { TextAlignCenterValue, TextAlignJustifyValue, TextAlignLeftValue, TextAlignRightValue } from "./tooltip";
 import { PropertiesTransformRowRowColumnRowReverseConfig } from "./transform-row";
-import { TypographyFontCatalogItems, GOOGLE_FONT_CATALOG as TypographyFontCatalogWebFonts } from "../typography/font-catalog";
+import { TypographyFontCatalogItems, GOOGLE_FONT_CATALOG as TypographyFontCatalogWebFonts } from "../../fonts/font-catalog";
 
 var PropertiesAlignmentRowSansSerifMonoConfig: Dynamic;
 var PropertiesAlignmentRowCache: Dynamic;

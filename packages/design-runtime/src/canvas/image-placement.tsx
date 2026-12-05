@@ -2,7 +2,7 @@
 import {
   type Dynamic,
 } from "../runtime-types";
-import { CanvasWorkingStateFloorValue, isSvgFile } from "../canvas/working-state";
+import { CanvasWorkingStateFloorValue, isSvgFile } from "./working-state";
 import { load_react_jsx_runtime } from "../dependencies";
 import { maxDecodableImageBytes as maxClipboardImageBytes, isPlayableImage } from "../editor/clipboard/image-validation";
 import { toModuleNamespace } from "../module-helpers";

@@ -1922,6 +1922,10 @@ function encodeStorePathSegment(segment?: Dynamic): Dynamic {
   (text === "." || text === "..") && (text = text.replaceAll(".", "~2e"));
   return text.length > 150 ? "h~" + hashProjectFileKey(segment) : text;
 }
+/** 画板文件在作品存储中的路径：`boards/<编码后的文件名>`。 */
+function artboardStorePath(file: string): string {
+  return BoardsValue + "/" + encodeStorePathSegment(file);
+}
 function artboardDocument(spec?: Dynamic, html?: Dynamic): Dynamic {
   let boardDocument: Dynamic = {
     path: spec.file,
@@ -2666,6 +2670,7 @@ export {
   artboardStackOrder,
   awaitEmbeddedWrites,
   blankDcDocument,
+  artboardStorePath,
   BoardsValue,
   cachedRoomCapability,
   canvasMetadataFile,

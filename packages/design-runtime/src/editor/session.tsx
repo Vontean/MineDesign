@@ -141,7 +141,7 @@ import { toolbarDensity } from "./toolbar/layout";
 import { defaultClickPlacementSizes, defaultLineLength, defaultToolTemplates, drawToolExitGracePeriodMs, focusProModeButton, runtimeDesignTool } from "./tools";
 import { useTypographyCensus } from "./typography/census-store";
 import { collectColorTokens, collectFontFamilies, collectGoogleFontFamilies, inspectSvgLine } from "./typography/census";
-import { knownWebFontFamily } from "./typography/font-catalog";
+import { knownWebFontFamily } from "../fonts/font-catalog";
 import { firstFontFamily } from "./typography/font-family";
 import { typographySelectionModel } from "./typography/session-model";
 import { PropertyTextSpacing } from "./typography/spacing";

@@ -4,7 +4,7 @@ import {
 } from "../../runtime-types";
 import { parseUtilityClasses } from "../css/rules";
 import { HtmlTagNormalizationFromEntriesValue, HtmlTagNormalizationSubscribers, kebabToCamelCase, ScCamelValue, toParserHtml } from "./tag-normalization";
-import { builtInUtilityCss } from "../typography/font-catalog";
+import { builtInUtilityCss } from "../../fonts/font-catalog";
 
 var parseUtilityClassesValue: Dynamic;
 var HtmlAuthoringSubscribers: Dynamic;

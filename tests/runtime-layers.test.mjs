@@ -13,7 +13,7 @@ const packages = {
     layers: [
       ['(root)'],
       ['cds'],
-      ['platform', 'design-system', 'preview', 'geometry', 'assets', 'contracts', 'bootstrap', 'runtime', 'worker', 'scripts', 'thumbnail'],
+      ['platform', 'design-system', 'preview', 'geometry', 'assets', 'fonts', 'contracts', 'bootstrap', 'runtime', 'worker', 'scripts', 'thumbnail'],
       ['editor'],
       ['comments', 'export', 'find', 'properties', 'collaboration', 'fast-edit'],
       ['canvas'],
@@ -21,8 +21,6 @@ const packages = {
     ],
     entry: ['app-runtime.ts'],
     allowed: {
-      'assets → canvas': 1,
-      'assets → editor': 1,
       'canvas → application': 1,
       'collaboration → canvas': 1,
       'comments → canvas': 5,
@@ -31,16 +29,9 @@ const packages = {
       'editor → comments': 1,
       'editor → export': 4,
       'editor → collaboration': 1,
-      'export → canvas': 2,
+      'export → canvas': 1,
       'fast-edit → canvas': 1,
       'find → canvas': 2,
-      'geometry → editor': 4,
-      'platform → export': 1,
-      'platform → editor': 5,
-      'platform → canvas': 2,
-      'preview → export': 2,
-      'preview → canvas': 1,
-      'preview → editor': 2,
       'properties → canvas': 2,
     },
   },
@@ -59,9 +50,6 @@ const packages = {
       '(root) → model': 2,
       '(root) → platform': 1,
       '(root) → ui': 1,
-      'ui → host': 1,
-      'ui → files': 4,
-      'ui → platform': 1,
     },
   },
 };
@@ -85,8 +73,8 @@ export function upwardImports(pkg) {
     const [from, fromDir] = level(file);
     assert.notEqual(from, -1, `${pkg}/${file} 所在目录没有归入任何层`);
     const text = fs.readFileSync(path.join(src, file), 'utf8');
-    for (const m of text.matchAll(/^import (?!type )[^;]*? from "(\.[^"]+)";/gms)) {
-      const target = path.posix.normalize(path.posix.join(path.posix.dirname(file), m[1]));
+    for (const m of text.matchAll(/^import (?!type )[^;]*? from (["'])(\.[^"']+)\1;/gms)) {
+      const target = path.posix.normalize(path.posix.join(path.posix.dirname(file), m[2]));
       const [to, toDir] = level(target);
       if (to > from) { const key = `${fromDir} → ${toDir}`; (counts[key] ??= new Set()).add(target); }
     }

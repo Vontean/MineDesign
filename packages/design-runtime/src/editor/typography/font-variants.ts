@@ -2,7 +2,7 @@
 import {
   type Dynamic,
 } from "../../runtime-types";
-import { getKnownWebFont, TypographyFontCatalogItems, TypographyFontCatalogSerifSansSerifPattern } from "./font-catalog";
+import { getKnownWebFont, TypographyFontCatalogItems, TypographyFontCatalogSerifSansSerifPattern } from "../../fonts/font-catalog";
 
 var TypographyFontVariants100200300Config: Dynamic;
 var TypographyFontVariantsItems: Dynamic;

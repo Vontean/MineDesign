@@ -47,6 +47,20 @@ function createExportAnalyticsReporter(
     healthArgs[1] === "success" && trackFrameEvent(eventName);
   };
 }
+/** 逐个上报分析事件，每条间隔 300 ms；单条上报失败不影响其余。 */
+function sendStaggeredAnalytics<Event>(
+  analyticsEvents: readonly Event[],
+  reportEvent: (event: Event) => void,
+  scheduler: Pick<typeof globalThis, "setTimeout"> = globalThis,
+): void {
+  analyticsEvents.forEach((eventName, eventIndex) =>
+    scheduler.setTimeout(() => {
+      try {
+        reportEvent(eventName);
+      } catch {}
+    }, eventIndex * 300),
+  );
+}
 export {
   AppifactHealthValue,
   ChatColumnOverlayActionsSlotValue,
@@ -58,6 +72,7 @@ export {
   healthReporter,
   disabledFrameAnalyticsTransport as PlatformHealthAndAnalyticsFramedPostConfig,
   reportExportOutcome,
+  sendStaggeredAnalytics,
 };
 export function installPlatformHealthAndAnalytics(): () => void {
   return () => {

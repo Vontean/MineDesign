@@ -1,5 +1,6 @@
 import type { OwnedBytes } from "../contracts/export";
 /** Restored application module; prepare first, initialize in original order. */
+import { exportBabelStandaloneIntegrity, exportBabelStandaloneUrl } from "../preview/babel-standalone";
 import {
   type Dynamic,
 } from "../runtime-types";
@@ -16,8 +17,6 @@ var exportReactUmdUrl: Dynamic;
 var exportReactUmdIntegrity: Dynamic;
 var exportReactDomUmdUrl: Dynamic;
 var exportReactDomUmdIntegrity: Dynamic;
-var exportBabelStandaloneUrl: Dynamic;
-var exportBabelStandaloneIntegrity: Dynamic;
 var alreadyCompressedExportMimeTypes: Dynamic;
 var maxCssImportDepth: Dynamic;
 var maxEmbeddedExportDepth: Dynamic;
@@ -1756,8 +1755,6 @@ export {
   designSystemBaseFilename,
   encodeBinaryBase64,
   exportAssetUuidPattern,
-  exportBabelStandaloneIntegrity,
-  exportBabelStandaloneUrl,
   exportReactDomUmdIntegrity,
   exportReactDomUmdUrl,
   exportReactUmdIntegrity,
@@ -1798,10 +1795,6 @@ export function installExportStandaloneHtml(): () => void {
       "https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js";
     exportReactDomUmdIntegrity =
       "sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1";
-    exportBabelStandaloneUrl =
-      "https://cdn.jsdelivr.net/npm/@babel/standalone@7.29.0/babel.min.js";
-    exportBabelStandaloneIntegrity =
-      "sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y";
     alreadyCompressedExportMimeTypes = new Set([
       "image/png",
       "image/jpeg",

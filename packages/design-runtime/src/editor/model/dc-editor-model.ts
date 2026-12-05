@@ -14,7 +14,7 @@ import { HtmlTagNormalizationSubscribers, kebabToCamelCase, safeJsonStringify, S
 import { containsTemplateText, directiveParent, directiveSiblingsAdjacent, editorAssert, elementTextPreview, hasOnlyDirectText, ModelDomTextButtonInputPattern, ModelDomTextH1H2H3Config, ModelDomTextSplitValue, fontInheritanceProperties, ModelDomTextSubscribers, siblingsSeparatedOnlyByWhitespace } from "./dom-text";
 import { detectContainerLayout, isImportedIcon, labelToElementKind, readableTagName, slideElementLabel, tagIcon } from "./labels";
 import { regenerateArrowHeadIds } from "../svg/arrows";
-import { buildGoogleFontsUrl } from "../typography/font-catalog";
+import { buildGoogleFontsUrl } from "../../fonts/font-catalog";
 
 var ModelDcEditorModelStyleScriptPattern: Dynamic;
 var ModelDcEditorModelAbbrCitePattern: Dynamic;

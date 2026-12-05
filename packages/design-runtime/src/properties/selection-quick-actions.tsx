@@ -24,7 +24,7 @@ import { SessionStripButton, SessionStripDivider, SessionStripGroup } from "../e
 import { TextSessionStrip } from "../editor/session-strip/text";
 import { listKindToTag } from "../editor/text/list-state";
 import { normalizeHexColor } from "../editor/typography/census";
-import { ensureWebFonts, TypographyFontCatalogMapValue } from "../editor/typography/font-catalog";
+import { ensureWebFonts, TypographyFontCatalogMapValue } from "../fonts/font-catalog";
 import { displayFontFamily } from "../editor/typography/font-family";
 import { getAvailableFontVariants, resolveFontVariants } from "../editor/typography/font-variants";
 import { resolvedTypographyMetrics } from "../editor/typography/metrics";

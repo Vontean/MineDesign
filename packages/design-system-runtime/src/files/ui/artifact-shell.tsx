@@ -1,4 +1,4 @@
-import { useUiLocale } from '../ui-locale.ts';
+import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
 import type * as React from "react";
@@ -7,20 +7,20 @@ import type {
   ArtifactShellProps,
   ArtifactShellDocument,
   ArtifactShellUndo,
-} from "../contracts/composition";
-import { loadJsxNamespace } from "../dependencies";
-import { useHostSaveState } from "../host/frame-bridge";
-import { toModuleNamespace } from "../module-helpers";
-import { ArtifactLoadBoundary } from "./artifact-load-boundary";
+} from "../../contracts/composition";
+import { loadJsxNamespace } from "../../dependencies";
+import { useHostSaveState } from "../../host/frame-bridge";
+import { toModuleNamespace } from "../../module-helpers";
+import { ArtifactLoadBoundary } from "../../ui/artifact-load-boundary";
 import { ArtifactToolbar } from "./artifact-toolbar";
-import { Button } from "./buttons";
-import { AppDesignProvider } from "./commit-text-input";
-import { reactForUiDisclosure } from "./disclosure";
-import { Callout } from "./icons";
-import { PanedLayout } from "./side-panels";
-import { useToastBridge as R_useToastBridge } from "./toasts";
-import { ToolbarTabs } from "./toolbar-tabs";
-import { useUndoKeys } from "./undo-keys";
+import { Button } from "../../ui/buttons";
+import { AppDesignProvider } from "../../ui/commit-text-input";
+import { reactForUiDisclosure } from "../../ui/disclosure";
+import { Callout } from "../../ui/icons";
+import { PanedLayout } from "../../ui/side-panels";
+import { useToastBridge as R_useToastBridge } from "../../ui/toasts";
+import { ToolbarTabs } from "../../ui/toolbar-tabs";
+import { useUndoKeys } from "../../ui/undo-keys";
 
 var jsxForUiArtifactShell: JsxNamespace;
 var ArtifactErrorBoundary: React.ComponentClass<

@@ -1,19 +1,19 @@
 import { activeResizeGuides } from "../../editor/geometry/snapping";
-import { annotationTransformSnapshot } from "../../geometry/selection-transform";
-import { artboardTransformSnapshot } from "../../geometry/selection-transform";
+import { annotationTransformSnapshot } from "../../editor/geometry/selection-transform";
+import { artboardTransformSnapshot } from "../../editor/geometry/selection-transform";
 import { bothTransformAxes } from "../interaction-geometry";
 import { canvasTouchDragThresholdPixels } from "../interaction-geometry";
 import { focusCanvasDocument } from "../focus";
 import { resizeRect } from "../../editor/geometry/resize";
 import { resizeRectKeepingAspect } from "../../editor/geometry/resize";
 import { resizeRotatedRect } from "../../editor/geometry/rotation";
-import { selectionScaleLimits } from "../../geometry/selection-transform";
-import { selectionTransformMembers } from "../../geometry/selection-transform";
-import { selectionUniformScaleTransform } from "../../geometry/selection-transform";
+import { selectionScaleLimits } from "../../editor/geometry/selection-transform";
+import { selectionTransformMembers } from "../../editor/geometry/selection-transform";
+import { selectionUniformScaleTransform } from "../../editor/geometry/selection-transform";
 import { snapResize } from "../../editor/geometry/snapping";
-import { transformAnnotationBounds } from "../../geometry/selection-transform";
-import { transformArtboardBounds } from "../../geometry/selection-transform";
-import { transformTouchedProperties } from "../../geometry/selection-transform";
+import { transformAnnotationBounds } from "../../editor/geometry/selection-transform";
+import { transformArtboardBounds } from "../../editor/geometry/selection-transform";
+import { transformTouchedProperties } from "../../editor/geometry/selection-transform";
 import { type Dynamic } from "../../runtime-types";
 
 /** 按下缩放或编组变换手柄时运行：捕获指针，移动超过 4px 后持续调用 live，松开时 commit，按 Esc、丢失捕获或手柄消失时 revert，最后清理监听。 */

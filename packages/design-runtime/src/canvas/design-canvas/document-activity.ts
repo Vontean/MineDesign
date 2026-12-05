@@ -2,9 +2,10 @@ import { uiMessage } from '@minedesign/contracts/ui-messages';
 import type { Dynamic } from '../../runtime-types';
 import { reactChromeTheme as React } from '../../editor/chrome/theme';
 import { emitEditorEvent } from '../../editor/events/runtime';
-import { artboardStorePath, currentEditingArtboardPath, SessionArtboardStateConstant, setArtboardWritableCheck, setCurrentEditingArtboard } from '../../editor/session/artboard-state';
+import { artboardStorePath } from "../../platform/file-content";
+import { currentEditingArtboardPath, SessionArtboardStateConstant, setArtboardWritableCheck, setCurrentEditingArtboard } from '../../editor/session/artboard-state';
 import { canvasMetadataFile } from '../../platform/file-content';
-import { remoteFilesEventName } from '../frame-environment';
+import { remoteFilesEventName } from '../../platform/frame-environment';
 import { setFilePublishHandler } from '../working-state';
 
 /** 跟踪当前画板的编辑占用，并向预览转发文件变化。 */

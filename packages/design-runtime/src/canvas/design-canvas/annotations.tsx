@@ -1,5 +1,5 @@
 import { CanvasAnnotationShapeStyleLineArrowPenConfig } from "../annotation-shape-style";
-import { CanvasImagePlacementError } from "../../assets/image-placement";
+import { CanvasImagePlacementError } from "../image-placement";
 import { CanvasWorkingStateJoin } from "../working-state";
 import { CanvasWorkingStatePrint } from "../working-state";
 import { CanvasWorkingStateReplace } from "../working-state";
@@ -51,7 +51,7 @@ import { updateAnnotationTextStyle } from "../../platform/file-content";
 import { updateAnnotationVideo } from "../../platform/file-content";
 import { uploadDesignFile } from "../working-state";
 import { uploadDesignVideo } from "../working-state";
-import { validateCanvasPlacedImage } from "../../assets/image-placement";
+import { validateCanvasPlacedImage } from "../image-placement";
 import { videoFileTitle } from "../working-state";
 import { videoUploadFailureMessage } from "../../editor/media/video-upload";
 import { videoUploadRefusal } from "../../editor/media/video-upload";

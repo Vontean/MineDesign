@@ -7,7 +7,7 @@ import {
   type Dynamic,
 } from "../runtime-types";
 import { initializeDesignKeyboardBindings } from "../application/document-root";
-import { CanvasImagePlacementError, imagePlacementRejectionReason, jsx_Gn, validateCanvasPlacedImage } from "../assets/image-placement";
+import { CanvasImagePlacementError, imagePlacementRejectionReason, jsx_Gn, validateCanvasPlacedImage } from "./image-placement";
 import { annotationColor, CanvasAnnotationShapeStyleLineArrowPenConfig } from "./annotation-shape-style";
 import { artboardTextSnapshotLimit } from "./content-snapshots";
 import { createDesignContextPublisher } from "./context-publisher";
@@ -139,7 +139,7 @@ import { createStoredZip } from "../export/stored-zip";
 import { collectExportUploadedAssets, fetchExportAsset } from "../export/uploaded-assets";
 import { clippedArtboardsMessage, emptyExportTailMessage, fontSubstitutionWarnings, formatArtboardNames, getArtboardCaptureMode, getArtboardCaptureOptions } from "../export/warnings";
 import { FindBar } from "../find/bar";
-import { annotationTransformSnapshot, artboardTransformSnapshot } from "../geometry/selection-transform";
+import { annotationTransformSnapshot, artboardTransformSnapshot } from "../editor/geometry/selection-transform";
 import { fetchBlobAsset, getCachedBlobObjectUrl } from "../platform/blob-cache";
 import { CdsIsland } from "../platform/cds-island";
 import { isLoadingArtboardHtml, shouldStoreArtboardByReference } from "../platform/design-document-adapter";
