@@ -283,7 +283,6 @@ import { installEditorModelFileEchoes } from "./editor/model/file-echoes";
 import { installEditorModelPendingProps } from "./editor/model/pending-props";
 import { installEditorModelPublishing } from "./editor/model/publishing";
 import { installEditorModelThreeWayMerge } from "./editor/model/three-way-merge";
-import { installEditorModelHistoryRebase } from "./editor/model/history-rebase";
 import { installEditorModelModelState } from "./editor/model/model-state";
 import { installEditorModelUseDcModel } from "./editor/model/use-dc-model";
 import { installEditorComponentsPropCache } from "./editor/components/prop-cache";
@@ -868,7 +867,6 @@ export function createDesignRuntime(
     installEditorModelPendingProps(),
     installEditorModelPublishing(),
     installEditorModelThreeWayMerge(),
-    installEditorModelHistoryRebase(),
     installEditorModelModelState(),
     installEditorModelUseDcModel(),
     installEditorComponentsPropCache(),
