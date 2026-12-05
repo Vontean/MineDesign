@@ -62,6 +62,14 @@ async function observe(start){
     results.asset=await service.importAsset('studio','asset.svg');
     results.systemAsset=await service.importAsset('system','asset.svg','design-system','Icons');
     results.invalidGroup=await service.importAsset('system','asset.svg','design-system','../escape').catch(e=>e.message);
+    await fs.writeFile(path.join(workspace,'标.svg'),'<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"></svg>');
+    await fs.writeFile(path.join(workspace,'face.woff2'),'wOF2');
+    await fs.writeFile(path.join(workspace,'photo.avif'),'avif');
+    results.systemAssetUnicode=await service.importAsset('system','标.svg','design-system','我的 图标');
+    results.systemFont=await service.importAsset('system','face.woff2','design-system');
+    results.designAvif=await service.importAsset('studio','photo.avif');
+    results.systemAvif=await service.importAsset('system','photo.avif','design-system').catch(e=>e.message);
+    results.missingAsset=await service.importAsset('studio','missing.png').catch(e=>e.code);
     results.events=await service.events({path:doc.editorPath+'__deck/events',after:-1,waitMs:0});
     results.invalidHost=await request(service.origin+'/',{headers:{Host:'example.com'}});
     results.systemFiles=await request(new URL('_files.json',system.editorUrl));

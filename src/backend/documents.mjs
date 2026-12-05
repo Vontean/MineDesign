@@ -6,8 +6,8 @@ import { createHash, randomBytes } from 'node:crypto';
 import { inside } from './workspace.mjs';
 import { projectOf } from './projects.mjs';
 import { referenceCatalog } from './references.mjs';
-import { readCanvasInfo, checkCanvas } from '@minedesign/design-files';
-import { readDesignSystemInfo, checkDesignSystem } from '@minedesign/design-system-files';
+import { readCanvasInfo, checkCanvas, designAssetType, DESIGN_ASSET_MAX_BYTES } from '@minedesign/design-files';
+import { readDesignSystemInfo, checkDesignSystem, designSystemAssetType, isImportableAssetGroup, importedAssetEntry, DESIGN_SYSTEM_ASSET_MAX_BYTES } from '@minedesign/design-system-files';
 
 export function createDocumentService({workspace, editors, origin, annotationRoot}) {
   const opened = new Map();
@@ -27,26 +27,21 @@ export function createDocumentService({workspace, editors, origin, annotationRoo
     const result=await (kind==='design' ? checkCanvas(dir) : checkDesignSystem(dir));
     return {...result,problems:result.issues.length,notChecked:'结构校验不证明渲染、视觉或交互正确'};
   }
-  async function importAsset(given,source,kind='design',group) {
-    const doc=await open(given,kind);
-    const file=await inside(workspace,source);
-    const stat=await fs.stat(file);
-    const types={'.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.gif':'image/gif','.avif':'image/avif','.svg':'image/svg+xml','.woff2':'font/woff2','.woff':'font/woff','.ttf':'font/ttf','.otf':'font/otf'};
-    if(kind==='design-system'){
-      delete types['.avif'];Object.assign(types,{'.mp4':'video/mp4','.webm':'video/webm','.pdf':'application/pdf'});
-      if(group!==undefined && (!group.trim() || group!==group.trim() || group.length>80 || /[\\/\u0000-\u001f]/.test(group) || group==='.' || group==='..'))throw serviceError('asset_invalid_group','无效的素材组名');
-    }
-    const type=types[path.extname(file).toLowerCase()];
-    if (!type || !stat.isFile() || stat.size>20*1024*1024 || (kind==='design-system' && type==='image/svg+xml' && stat.size>2*1024*1024)) throw serviceError('asset_not_supported','不支持的素材或素材超过大小限制');
-    const bytes=await fs.readFile(file);
-    if (bytes.length>20*1024*1024) throw serviceError('asset_too_large','素材超过大小限制');
-    const uploaded=await editors.storeOf(doc.path,kind).putBlob(bytes,type);
-    if(kind==='design')return {...uploaded,src:uploaded.url,bytes:uploaded.sizeBytes,contentType:type};
-    const base=path.basename(file);
-    const name=group!==undefined?base:`${type.startsWith('font/')?'fonts':'assets'}/${base}`;
-    const encode=value=>[...Buffer.from(value)].map(byte=>/[A-Za-z0-9_./-]/.test(String.fromCharCode(byte))?String.fromCharCode(byte):`~${byte.toString(16).toUpperCase().padStart(2,'0')}`).join('');
-    const key=encode(name),groupKey=group!==undefined?encode(group):undefined;
-    return {...uploaded,src:uploaded.url,record:{name,blob:uploaded.id,size:uploaded.sizeBytes,type},key,...(groupKey?{groupKey}:{}),indexPath:groupKey?['assetGroups',groupKey,'files',key]:['blobs',key],restoredAs:group!==undefined?`assets/${group}/${name}`:name};
+  // 素材的类型、大小上限与索引位置由两种作品的格式模块决定；这里只编排读取、校验与上传。
+  async function importAsset(given, source, kind = 'design', group) {
+    const doc = await open(given, kind);
+    const file = await inside(workspace, source);
+    const stat = await fs.stat(file);
+    const system = kind === 'design-system';
+    if (system && group !== undefined && !isImportableAssetGroup(group)) throw serviceError('asset_invalid_group', '无效的素材组名');
+    const type = (system ? designSystemAssetType : designAssetType)(file, stat.size);
+    if (!type || !stat.isFile()) throw serviceError('asset_not_supported', '不支持的素材或素材超过大小限制');
+    const bytes = await fs.readFile(file);
+    // 文件可能在 stat 之后变大
+    if (bytes.length > (system ? DESIGN_SYSTEM_ASSET_MAX_BYTES : DESIGN_ASSET_MAX_BYTES)) throw serviceError('asset_too_large', '素材超过大小限制');
+    const uploaded = await editors.storeOf(doc.path, kind).putBlob(bytes, type);
+    if (!system) return { ...uploaded, src: uploaded.url, bytes: uploaded.sizeBytes, contentType: type };
+    return { ...uploaded, src: uploaded.url, ...importedAssetEntry(file, type, uploaded, group) };
   }
   const annotationFile=docId=>path.join(annotationRoot,`${docId}.json`);
   const annotationWrites=new Map();
