@@ -5,6 +5,8 @@ export const OPERATIONS = Object.freeze({
   prepareFeedback: {http:'prepare-feedback',tool:'minedesign_prepare_feedback'},
   // Agent 报告已处理的评论；结果为 {resolved 本次解决条数, remaining 仍未解决的可见条数}
   resolveFeedback: {http:'resolve-feedback',tool:'minedesign_resolve_feedback'},
+  // 评论 @ 面板：当前作品与关联设计系统里可引用的对象（mentions.ts 的 MentionCatalog）
+  references: {http:'references',tool:'minedesign_references',field:'references'},
   http: {http:'http',tool:'minedesign_http'},
   events: {http:'events',tool:'minedesign_events'},
   shell: {http:'shell',tool:'minedesign_shell'},
