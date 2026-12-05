@@ -40,7 +40,7 @@ for (const file of ['packages/design-runtime/src', 'packages/design-system-runti
       if (node.callee.name !== 'uiMessage' || node.arguments[0]?.type !== 'StringLiteral') return;
       calls++;
       const key = node.arguments[0].value;
-      if (!(key in messages)) return fail(node, `unknown key ${key}`);
+      if (!(key in messages)) { fail(node, `unknown key ${key}`); return; }
       const expected = [...new Set(params(messages[key]))].sort();
       const values = node.arguments[1];
       const actual = values?.type === 'ObjectExpression' ? values.properties.map(prop => prop.key?.name ?? prop.key?.value).sort() : [];
