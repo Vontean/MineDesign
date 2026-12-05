@@ -1,6 +1,6 @@
 import { beforeAll, expect, it } from "vitest";
 import { installEditorIndexFileStore } from "../editor/index-file-store";
-import { DESIGN_SYSTEM_PATHS, installModelFilePolicy } from "../model/file-policy";
+import { DESIGN_SYSTEM_PATHS } from "../model/file-policy";
 import {
   availableConflictCopyName,
   fileContentsSemanticallyEqual,
@@ -12,7 +12,6 @@ import {
 } from "./token-merge";
 
 beforeAll(() => {
-  installModelFilePolicy()();
   installEditorIndexFileStore()();
 });
 

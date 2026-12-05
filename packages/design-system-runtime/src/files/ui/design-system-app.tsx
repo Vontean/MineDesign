@@ -131,22 +131,54 @@ import { CdsRoot } from "../../ui/overlays";
 import { useCoarsePointer, useMediaQuery } from "../../ui/select";
 import { closeToast } from "../../ui/toasts";
 
-var reactBootWarnings: typeof React;
-var jsxDesignSystemApp: typeof JsxRuntime;
+const reactBootWarnings: typeof React = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxDesignSystemApp: typeof JsxRuntime = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
 var CORE_DESIGN_SYSTEM_SECTIONS: SectionRow[];
 var CONTENT_DESIGN_SYSTEM_SECTIONS: SectionRow[];
 var BUILTIN_DESIGN_SYSTEM_SECTION_IDS: string[];
-var isExtraTokenSection: (section: string) => boolean;
-var isDesignSystemSection: (section: string) => boolean;
-var initialDesignSystemSection: () => string;
+const isExtraTokenSection: (section: string) => boolean = (items) =>
+  items.startsWith("family-") && items.length > 7;
+const isDesignSystemSection: (section: string) => boolean = (sectionId) =>
+  BUILTIN_DESIGN_SYSTEM_SECTION_IDS.includes(sectionId) ||
+  isExtraTokenSection(sectionId);
+const initialDesignSystemSection: () => string = () =>
+  initialSectionFromHash(isDesignSystemSection, "readme");
 var PENDING_DESIGN_SYSTEM_SECTIONS: SectionRow[];
-var designSystemSections: (extra: EditorExtraScale[]) => SectionRow[];
-var REVEAL_SECTION_BY_KIND: Record<AssetRevealTarget["kind"], string>;
-var CLAUDE_COMMENT_SENT_MESSAGE: string;
+const designSystemSections: (extra: EditorExtraScale[]) => SectionRow[] = (extraGroups) => [
+  ...CORE_DESIGN_SYSTEM_SECTIONS,
+  ...extraGroups.map((extraGroup) => ({
+    id: extraTokenFamilySectionId(extraGroup.key),
+    label: extraGroup.title,
+  })),
+  ...CONTENT_DESIGN_SYSTEM_SECTIONS,
+];
+const REVEAL_SECTION_BY_KIND: Record<AssetRevealTarget["kind"], string> = {
+  type: "type",
+  assets: "assets",
+  guidance: "readme",
+};
+// MineDesign: user-facing copy calls the agent "the agent", not Claude.
+const CLAUDE_COMMENT_SENT_MESSAGE: string = "Sent to the agent — it will reply in the comment thread";
 const README_SIZE_EXCEEDED_MESSAGE = (): string =>
   uiMessage("design-system.designSystemApp.readmeTooLong", { kb: String(DESIGN_SYSTEM_INLINE_LIMITS.readme / 1024) });
-var BACKGROUND_COLOR_TOKEN_PATTERNS: RegExp[];
-var SURFACE_COLOR_TOKEN_PATTERNS: RegExp[];
+const BACKGROUND_COLOR_TOKEN_PATTERNS: RegExp[] = [
+  /^bg-?100$/,
+  /^(background|bg|page|canvas|paper)$/,
+  /^bg-?(base|page|default|primary)$/,
+  /^(surface|bg)-?(1|base)$/,
+];
+const SURFACE_COLOR_TOKEN_PATTERNS: RegExp[] = [
+  /^bg-?0{1,3}$/,
+  /^(surface|card|panel)$/,
+  /^(surface|bg)-?(0|raised|card|elevated)$/,
+  /^bg-?(card|raised|surface)$/,
+];
 function useBootWarnings(bootContext: unknown) {
   let warnedRef = reactBootWarnings.useRef(false);
   reactBootWarnings.useEffect(() => {
@@ -3531,14 +3563,6 @@ export {
 };
 export function installFilesUiDesignSystemApp(): () => void {
   return () => {
-    reactBootWarnings = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxDesignSystemApp = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
     CORE_DESIGN_SYSTEM_SECTIONS = [
       {
         id: "readme",
@@ -3579,44 +3603,9 @@ export function installFilesUiDesignSystemApp(): () => void {
       ...CORE_DESIGN_SYSTEM_SECTIONS,
       ...CONTENT_DESIGN_SYSTEM_SECTIONS,
     ].map((sectionId) => sectionId.id);
-    isExtraTokenSection = (items) =>
-      items.startsWith("family-") && items.length > 7;
-    isDesignSystemSection = (sectionId) =>
-      BUILTIN_DESIGN_SYSTEM_SECTION_IDS.includes(sectionId) ||
-      isExtraTokenSection(sectionId);
-    initialDesignSystemSection = () =>
-      initialSectionFromHash(isDesignSystemSection, "readme");
     PENDING_DESIGN_SYSTEM_SECTIONS = [
       ...CORE_DESIGN_SYSTEM_SECTIONS,
       ...CONTENT_DESIGN_SYSTEM_SECTIONS,
     ].filter((section) => section.id !== "readme");
-    designSystemSections = (extraGroups) => [
-      ...CORE_DESIGN_SYSTEM_SECTIONS,
-      ...extraGroups.map((extraGroup) => ({
-        id: extraTokenFamilySectionId(extraGroup.key),
-        label: extraGroup.title,
-      })),
-      ...CONTENT_DESIGN_SYSTEM_SECTIONS,
-    ];
-    REVEAL_SECTION_BY_KIND = {
-      type: "type",
-      assets: "assets",
-      guidance: "readme",
-    };
-    // MineDesign: user-facing copy calls the agent "the agent", not Claude.
-    CLAUDE_COMMENT_SENT_MESSAGE =
-      "Sent to the agent — it will reply in the comment thread";
-    BACKGROUND_COLOR_TOKEN_PATTERNS = [
-      /^bg-?100$/,
-      /^(background|bg|page|canvas|paper)$/,
-      /^bg-?(base|page|default|primary)$/,
-      /^(surface|bg)-?(1|base)$/,
-    ];
-    SURFACE_COLOR_TOKEN_PATTERNS = [
-      /^bg-?0{1,3}$/,
-      /^(surface|card|panel)$/,
-      /^(surface|bg)-?(0|raised|card|elevated)$/,
-      /^bg-?(card|raised|surface)$/,
-    ];
   };
 }

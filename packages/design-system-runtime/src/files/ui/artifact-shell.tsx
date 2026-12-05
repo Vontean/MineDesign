@@ -22,7 +22,10 @@ import { useToastBridge as R_useToastBridge } from "../../ui/toasts";
 import { ToolbarTabs } from "../../ui/toolbar-tabs";
 import { useUndoKeys } from "../../ui/undo-keys";
 
-var jsxForUiArtifactShell: JsxNamespace;
+const jsxForUiArtifactShell: JsxNamespace = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
 var ArtifactErrorBoundary: React.ComponentClass<
   React.PropsWithChildren,
   {
@@ -278,10 +281,6 @@ export {
 };
 export function installUiArtifactShell(): () => void {
   return () => {
-    jsxForUiArtifactShell = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
     ArtifactErrorBoundary = class ArtifactErrorBoundary extends (
       (reactForUiDisclosure.Component as typeof React.Component)
     )<

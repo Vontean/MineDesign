@@ -8,8 +8,8 @@ import type * as React from "react";
 /** Restored application module; prepare first, initialize in original order. */
 import { LEGACY_DATABASE_LIST_LIMIT } from "./migration-engine";
 
-var LEGACY_DATABASE_FRESH_READ_ATTEMPTS: number;
-var LEGACY_DATABASE_FRESH_READ_DELAY_MS: number;
+const LEGACY_DATABASE_FRESH_READ_ATTEMPTS: number = 5;
+const LEGACY_DATABASE_FRESH_READ_DELAY_MS: number = 400;
 var migrationTabHolderId: string | undefined;
 async function readFreshDatabaseSnapshot<
   Snapshot extends Boot.NativeAuthoritySnapshot,
@@ -147,9 +147,3 @@ export {
   migrationTabHolderId,
   readFreshDatabaseSnapshot,
 };
-export function installFilesLegacyStorePort(): () => void {
-  return () => {
-    LEGACY_DATABASE_FRESH_READ_ATTEMPTS = 5;
-    LEGACY_DATABASE_FRESH_READ_DELAY_MS = 400;
-  };
-}

@@ -18,22 +18,48 @@ import { toModuleNamespace } from "../module-helpers";
 import { initializeIsomorphicLayoutEffect, useIsomorphicLayoutEffect } from "./foundation";
 import { CdsLayer, cn, elevationSurfaceNames, getSurfaceClasses, Icon, initializeClassNames, initializeIcons, initializeLayers, initializePortalRoot, initializeSurfaces, initializeTranslations, PortalRoot, TOAST_LAYER_BASE, useTranslation } from "./interactions";
 
-var reactForUiToast: typeof React;
-var jsxForUiToast: typeof import("react/jsx-runtime");
-var DEFAULT_TOAST_TIMEOUT_MS: number;
-var TOAST_TRANSITION_TIMEOUT_MS: number;
+const reactForUiToast: typeof React = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxForUiToast: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const DEFAULT_TOAST_TIMEOUT_MS: number = 6000;
+const TOAST_TRANSITION_TIMEOUT_MS: number = 1000;
 var toastSurfaceClasses: string;
-var toastVariantClasses: Record<ToastVariant, string>;
-var toastVariantTextClasses: Record<ToastVariant, string>;
-var toastDefaultIconNames: Record<ToastVariant, string>;
-var toastSecondaryTextClasses: Record<ToastVariant, string>;
-var toastStackTransformClasses: string;
-var toastContentClasses: string;
-var toastBodyClasses: string;
-var toastDismissButtonClasses: string;
-var emptyToastList: Array<"up" | "down" | "left" | "right">;
-var pinnedToastContext: React.Context<PinnedToastContext | null>;
-var noopToastPinSetter: (toast: PinnedToast | null) => void;
+const toastVariantClasses: Record<ToastVariant, string> = {
+  neutral: "shadow-panel-md",
+  warning:
+    "shadow-ring-warning [background-image:linear-gradient(0deg,var(--cds-bg-warning),var(--cds-bg-warning))]",
+  danger:
+    "shadow-ring-danger [background-image:linear-gradient(0deg,var(--cds-bg-danger),var(--cds-bg-danger))]",
+};
+const toastVariantTextClasses: Record<ToastVariant, string> = {
+  neutral: "text-primary",
+  warning: "text-warning",
+  danger: "text-danger",
+};
+const toastDefaultIconNames: Record<ToastVariant, string> = {
+  neutral: "Info",
+  warning: "Warning",
+  danger: "WarningCircle",
+};
+const toastSecondaryTextClasses: Record<ToastVariant, string> = {
+  neutral: "text-secondary",
+  warning: "",
+  danger: "",
+};
+const toastStackTransformClasses: string = "absolute w-full bottom-0 right-0 origin-bottom [--ty:calc(var(--toast-index)_*_-14px)] [--ts:calc(1_-_var(--toast-index)_*_0.04)] [transform:translateY(var(--ty))_scale(var(--ts))] transition-[transform,opacity] duration-base ease-out motion-reduce:transition-none data-[starting-style]:opacity-0 data-[starting-style]:[--ty:100%] data-[ending-style]:opacity-0 data-[ending-style]:[--ts:0.85] data-[limited]:opacity-0";
+const toastContentClasses: string = "flex items-start gap-sm px-lg py-md overflow-hidden rounded-[inherit] text-body font-normal transition-[opacity,visibility] duration-base ease-out motion-reduce:transition-none data-[behind]:invisible data-[behind]:opacity-0";
+const toastBodyClasses: string = "min-w-0 flex-1 text-pretty break-words";
+const toastDismissButtonClasses: string = "cds-reset -mx-1 -mb-1 -mt-0.5 shrink-0 rounded p-1 outline-none focus-visible:outline-hidden transition duration-fast hover:bg-fill-ghost-hover focus-visible:shadow-focus";
+const emptyToastList: Array<"up" | "down" | "left" | "right"> = [];
+const pinnedToastContext: React.Context<PinnedToastContext | null> = reactForUiToast.createContext<PinnedToastContext | null>(null);
+const noopToastPinSetter: (toast: PinnedToast | null) => void = () => {
+  return;
+};
 function normalizeToastTimeout(timeout?: number): number | undefined {
   if (timeout === undefined || timeout <= 0) {
     return timeout;
@@ -680,51 +706,6 @@ export function installUiToast(): () => void {
     initializePortalRoot();
     initializeIcons();
     initializeSurfaces();
-    reactForUiToast = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxForUiToast = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    DEFAULT_TOAST_TIMEOUT_MS = 6000;
-    TOAST_TRANSITION_TIMEOUT_MS = 1000;
     toastSurfaceClasses = getSurfaceClasses("popover");
-    toastVariantClasses = {
-      neutral: "shadow-panel-md",
-      warning:
-        "shadow-ring-warning [background-image:linear-gradient(0deg,var(--cds-bg-warning),var(--cds-bg-warning))]",
-      danger:
-        "shadow-ring-danger [background-image:linear-gradient(0deg,var(--cds-bg-danger),var(--cds-bg-danger))]",
-    };
-    toastVariantTextClasses = {
-      neutral: "text-primary",
-      warning: "text-warning",
-      danger: "text-danger",
-    };
-    toastDefaultIconNames = {
-      neutral: "Info",
-      warning: "Warning",
-      danger: "WarningCircle",
-    };
-    toastSecondaryTextClasses = {
-      neutral: "text-secondary",
-      warning: "",
-      danger: "",
-    };
-    toastStackTransformClasses =
-      "absolute w-full bottom-0 right-0 origin-bottom [--ty:calc(var(--toast-index)_*_-14px)] [--ts:calc(1_-_var(--toast-index)_*_0.04)] [transform:translateY(var(--ty))_scale(var(--ts))] transition-[transform,opacity] duration-base ease-out motion-reduce:transition-none data-[starting-style]:opacity-0 data-[starting-style]:[--ty:100%] data-[ending-style]:opacity-0 data-[ending-style]:[--ts:0.85] data-[limited]:opacity-0";
-    toastContentClasses =
-      "flex items-start gap-sm px-lg py-md overflow-hidden rounded-[inherit] text-body font-normal transition-[opacity,visibility] duration-base ease-out motion-reduce:transition-none data-[behind]:invisible data-[behind]:opacity-0";
-    toastBodyClasses = "min-w-0 flex-1 text-pretty break-words";
-    toastDismissButtonClasses =
-      "cds-reset -mx-1 -mb-1 -mt-0.5 shrink-0 rounded p-1 outline-none focus-visible:outline-hidden transition duration-fast hover:bg-fill-ghost-hover focus-visible:shadow-focus";
-    emptyToastList = [];
-    pinnedToastContext =
-      reactForUiToast.createContext<PinnedToastContext | null>(null);
-    noopToastPinSetter = () => {
-      return;
-    };
   };
 }

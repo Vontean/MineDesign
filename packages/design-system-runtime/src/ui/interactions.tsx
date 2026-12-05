@@ -27,21 +27,179 @@ import { getControlSizeAttributes, getMonospaceOverrideStyle, getSurfaceBackgrou
 var classMergeThemeKeys: D.ThemeTokenManifest["themeKeys"];
 var classMergeTypographyScale: string[];
 var classMergeTypographyWeights: string[];
-var getClassMergeThemeValues: (name: D.ThemeClassGroup) => string[];
+const getClassMergeThemeValues: (name: D.ThemeClassGroup) => string[] = (group: D.ThemeClassGroup) =>
+  classMergeThemeKeys[group];
 var paddingTokenNames: string[];
 var marginTokenNames: string[];
 var gapTokenNames: string[];
-var createDirectionalClassGroups: (
+const createDirectionalClassGroups: (
   prefix: string,
   tokens: string[],
-) => Record<string, Record<string, string[]>[]>;
+) => Record<string, Record<string, string[]>[]> = (classPrefix: string, tokens: string[]) =>
+      Object.fromEntries(
+        ["", "x", "y", "s", "e", "t", "r", "b", "l"].map((direction: string) => [
+          `${classPrefix}${direction}`,
+          [
+            {
+              [`${classPrefix}${direction}`]: tokens,
+            },
+          ],
+        ]),
+      );
 var typographyClassNames: string[];
 var typographyWeightClassNames: string[];
 var mergeTailwindClasses: (classes: string) => string;
-var initializeClassNames: () => void;
+const initializeClassNames: () => void = initializeOnce(() => {
+      initializeThemeTokenManifest();
+      initializeNpmDependency();
+      initializeNpmDependency();
+      ({
+        themeKeys: classMergeThemeKeys,
+        TYPE_SCALE: classMergeTypographyScale,
+        TYPE_WEIGHT_NAMES: classMergeTypographyWeights,
+      } = themeTokenManifest);
+      paddingTokenNames = getClassMergeThemeValues("padding");
+      marginTokenNames = getClassMergeThemeValues("margin");
+      gapTokenNames = getClassMergeThemeValues("gap");
+      typographyClassNames = classMergeTypographyScale;
+      typographyWeightClassNames = classMergeTypographyScale.flatMap(
+        (scale: string) =>
+          classMergeTypographyWeights.map(
+            (weight: string) => `${scale}-${weight}`,
+          ),
+      );
+      mergeTailwindClasses = extendTailwindMerge<
+        "font-size-weight" | "grade"
+      >({
+        extend: {
+          conflictingClassGroups: {
+            "font-size-weight": ["font-size", "font-weight", "leading"],
+            "font-size": ["font-size-weight"],
+          },
+          theme: {
+            radius: getClassMergeThemeValues("borderRadius"),
+          },
+          classGroups: {
+            "font-size": [
+              {
+                text: typographyClassNames,
+              },
+            ],
+            "font-size-weight": [
+              {
+                text: typographyWeightClassNames,
+              },
+            ],
+            "font-family": [
+              {
+                font: [...getClassMergeThemeValues("fontFamily"), "inherit"],
+              },
+            ],
+            "font-weight": [
+              {
+                font: getClassMergeThemeValues("fontWeight"),
+              },
+            ],
+            grade: [
+              {
+                grad: [
+                  "semibold",
+                  "bold",
+                  validators.isInteger,
+                  validators.isArbitraryValue,
+                ],
+              },
+            ],
+            h: [
+              {
+                h: getClassMergeThemeValues("height"),
+              },
+            ],
+            w: [
+              {
+                w: [...getClassMergeThemeValues("width"), "stretch"],
+              },
+            ],
+            size: [
+              {
+                size: getClassMergeThemeValues("size"),
+              },
+            ],
+            "min-h": [
+              {
+                "min-h": getClassMergeThemeValues("minHeight"),
+              },
+            ],
+            "max-h": [
+              {
+                "max-h": ["none"],
+              },
+            ],
+            shadow: [
+              {
+                shadow: getClassMergeThemeValues("boxShadow"),
+              },
+            ],
+            duration: [
+              {
+                duration: getClassMergeThemeValues("transitionDuration"),
+              },
+            ],
+            ease: [
+              {
+                ease: getClassMergeThemeValues("transitionTimingFunction"),
+              },
+            ],
+            cursor: [
+              {
+                cursor: getClassMergeThemeValues("cursor"),
+              },
+            ],
+            z: [
+              {
+                z: getClassMergeThemeValues("zIndex"),
+              },
+            ],
+            opacity: [
+              {
+                opacity: getClassMergeThemeValues("opacity"),
+              },
+            ],
+            ...createDirectionalClassGroups("p", paddingTokenNames),
+            ...createDirectionalClassGroups("m", [
+              ...marginTokenNames,
+              "outset",
+            ]),
+            gap: [
+              {
+                gap: gapTokenNames,
+              },
+            ],
+            "gap-x": [
+              {
+                "gap-x": gapTokenNames,
+              },
+            ],
+            "gap-y": [
+              {
+                "gap-y": gapTokenNames,
+              },
+            ],
+          },
+        },
+      });
+    });
 var reactTranslations: typeof React;
 var translationContext: React.Context<I.TranslationResolver | undefined>;
-var initializeTranslations: () => void;
+const initializeTranslations: () => void = initializeOnce(() => {
+  reactTranslations = toModuleNamespace(
+    loadReactNamespace(),
+    1,
+  );
+  translationContext = reactTranslations.createContext<
+    I.TranslationResolver | undefined
+  >(undefined);
+});
 var reactSheetChrome: typeof React;
 var jsxSheetChrome: typeof import("react/jsx-runtime");
 var SheetDismissButton: C.ForwardComponent<
@@ -49,66 +207,277 @@ var SheetDismissButton: C.ForwardComponent<
   I.SheetDismissButtonProps
 >;
 var SheetChrome: I.SheetChrome;
-var initializeSheetChrome: () => void;
-var initializeSheetFocusSupport: () => void;
+const initializeSheetChrome: () => void = initializeOnce(() => {
+  initializeClassNames();
+  initializeTranslations();
+  initializeSheetDrag();
+  initializeNpmDependency();
+  reactSheetChrome = toModuleNamespace(
+    loadReactNamespace(),
+    1,
+  );
+  jsxSheetChrome = toModuleNamespace(
+    loadJsxNamespace(),
+    1,
+  );
+  SheetDismissButton = reactSheetChrome.forwardRef(function (
+    {
+      as: as2 = "button",
+      onDismiss: onDismiss,
+      label: label,
+      className: className,
+      ...props
+    }: I.SheetDismissButtonProps,
+    forwardedRef: React.ForwardedRef<HTMLElement>,
+  ) {
+    let value = useTranslation("close", "Close"),
+      buttonLabel = label ?? value;
+    return (() => {
+      const DismissElement = as2;
+      const dismissElementProps = {
+        ref: forwardedRef,
+        type: "button",
+        "data-cds-sheet-control": "",
+        onClick: onDismiss,
+        ...props,
+        className: cn(
+          "cds-reset mx-1 mb-1 block shrink-0 rounded px-2 text-start text-body font-normal text-primary outline-none select-none focus-visible:bg-fill-ghost-hover focus-visible:outline-hidden [&:not(:focus-visible):not([data-cds-sheet-control-held])]:sr-only",
+          "min-h-control",
+          className,
+        ),
+        children: buttonLabel,
+      };
+      return <DismissElement {...dismissElementProps} />;
+    })();
+  });
+  SheetChrome = {
+    Handle: SheetHandle,
+    TitleBar: SheetTitleBar,
+    DismissButton: SheetDismissButton,
+    Body: SheetBody,
+  };
+});
+const initializeSheetFocusSupport: () => void = () => {};
 var reactSheetMeasurement: typeof React;
-var initializeSheetMeasurement: () => void;
+const initializeSheetMeasurement: () => void = initializeOnce(() => {
+  initializeVisualKeyboard();
+  initializePresentationMode();
+  initializeSheetFocusSupport();
+  reactSheetMeasurement = toModuleNamespace(
+    loadReactNamespace(),
+    1,
+  );
+});
 var reactSheetPopupHost: typeof React;
-var initializeSheetPopupHost: () => void;
+const initializeSheetPopupHost: () => void = initializeOnce(() => {
+  initializeIsomorphicLayoutEffect();
+  initializeCdsRoot();
+  initializeIconSupport();
+  initializeAndroidCloseWatcher();
+  initializeSheetStyles();
+  initializePresentationMode();
+  initializeAdaptiveSheets();
+  initializeSheetDrag();
+  initializeSheetChrome();
+  initializeSheetMeasurement();
+  reactSheetPopupHost = toModuleNamespace(
+    loadReactNamespace(),
+    1,
+  );
+});
 var reactLayers: typeof React;
 var jsxLayers: typeof import("react/jsx-runtime");
-var LAYER_BAND_SIZE: number;
-var TOAST_LAYER_BASE: number;
+const LAYER_BAND_SIZE: number = 100;
+const TOAST_LAYER_BASE: number = 9000;
 var layerBaseContext: React.Context<number>;
 var overlayLayerOffsets: Record<OverlayKind, number>;
-var portalLayerClasses: string;
-var initializeLayers: () => void;
+const portalLayerClasses: string = "[&>*]:z-[var(--cds-portal-z)]";
+const initializeLayers: () => void = initializeOnce(() => {
+  initializeClassNames();
+  reactLayers = toModuleNamespace(
+    loadReactNamespace(),
+    1,
+  );
+  jsxLayers = toModuleNamespace(
+    loadJsxNamespace(),
+    1,
+  );
+  layerBaseContext = reactLayers.createContext(0);
+  (CdsLayer as React.FunctionComponent<LayerProps>).displayName =
+    "CdsLayer";
+  overlayLayerOffsets = {
+    modal: 40,
+    tooltip: 30,
+    contextmenu: 30,
+    popover: 20,
+    menu: 20,
+    combobox: 20,
+    coachmark: 10,
+  };
+  (
+    CdsLayerVarBridge as React.FunctionComponent<
+      React.PropsWithChildren<{
+        className?: string;
+      }>
+    >
+  ).displayName = "CdsLayerVarBridge";
+});
 var reactMergedRefs: typeof React;
-var initializeMergedRefs: () => void;
+const initializeMergedRefs: () => void = initializeOnce(() => {
+  initializeEventCallbacks();
+  reactMergedRefs = toModuleNamespace(
+    loadReactNamespace(),
+    1,
+  );
+});
 var reactExperimentalTheme: typeof React;
-var createResolvedThemeSnapshot: (
+const createResolvedThemeSnapshot: (
   configuration?: I.ThemeConfiguration | null,
   previous?: I.ThemeSnapshot,
-) => I.ThemeSnapshot | undefined;
+) => I.ThemeSnapshot | undefined = (
+  configuration?: I.ThemeConfiguration | null,
+  previousSnapshot?: I.ThemeSnapshot,
+) => {
+  if (
+    configuration === null ||
+    configuration === undefined ||
+    configuration.theme === undefined ||
+    configuration.theme === null
+  ) {
+    return;
+  }
+  let value = resolveExperimentalTheme(configuration);
+  if (
+    previousSnapshot !== undefined &&
+    previousSnapshot.theme === configuration.theme &&
+    previousSnapshot.resolved === value
+  ) {
+    return previousSnapshot;
+  } else {
+    return {
+      theme: configuration.theme,
+      resolved: value,
+    };
+  }
+};
 var themeStoreContext: React.Context<I.ThemeStore | undefined>;
 var defaultThemeStore: I.ThemeStore;
 var reportedThemeErrors: Set<string>;
-var initializeExperimentalTheme: () => void;
-var HTML_NAMESPACE: string;
-var SVG_NAMESPACE_GE0: string;
-var initializeElementNamespaces: () => void;
+const initializeExperimentalTheme: () => void = initializeOnce(() => {
+  initializeIsomorphicLayoutEffect();
+  reactExperimentalTheme = toModuleNamespace(
+    loadReactNamespace(),
+    1,
+  );
+  themeStoreContext = reactExperimentalTheme.createContext<
+    I.ThemeStore | undefined
+  >(undefined);
+  defaultThemeStore = createThemeStore(undefined);
+  reportedThemeErrors = new Set();
+});
+const HTML_NAMESPACE: string = "http://www.w3.org/1999/xhtml";
+const SVG_NAMESPACE_GE0: string = "http://www.w3.org/2000/svg";
+const initializeElementNamespaces: () => void = () => {};
 var reactActivityHide: typeof React;
 var jsxActivityHide: typeof import("react/jsx-runtime");
 var activityHideElementsContext: React.Context<Set<Element> | null>;
-var initializeCloseOnActivityHide: () => void;
-var modalCatcherDragSession: I.ModalCatcherDragSession | null;
+const initializeCloseOnActivityHide: () => void = initializeOnce(() => {
+  initializeElementNamespaces();
+  reactActivityHide = toModuleNamespace(
+    loadReactNamespace(),
+    1,
+  );
+  jsxActivityHide = toModuleNamespace(
+    loadJsxNamespace(),
+    1,
+  );
+  activityHideElementsContext =
+    reactActivityHide.createContext<Set<Element> | null>(null);
+});
+var modalCatcherDragSession: I.ModalCatcherDragSession | null = null;
 var modalCatcherDragEndEvents: string[];
-var initializeModalCatcher: () => void;
+const initializeModalCatcher: () => void = initializeOnce(() => {
+  initializeElementAccess();
+  modalCatcherDragEndEvents = ["dragend", "drop", "pointerdown"];
+});
 var reactPointerDismissal: typeof React;
 var jsxPointerDismissal: typeof import("react/jsx-runtime");
 var pointerDismissalContext: React.Context<boolean>;
-var initializePointerDismissal: () => void;
+const initializePointerDismissal: () => void = initializeOnce(() => {
+  reactPointerDismissal = toModuleNamespace(
+    loadReactNamespace(),
+    1,
+  );
+  jsxPointerDismissal = toModuleNamespace(
+    loadJsxNamespace(),
+    1,
+  );
+  pointerDismissalContext = reactPointerDismissal.createContext(false);
+});
 var reactSkeletonContexts: typeof React;
 var jsxSkeletonContexts: typeof import("react/jsx-runtime");
 var skeletonActiveContext: React.Context<boolean>;
 var skeletonElementContext: React.Context<C.SkeletonTag>;
 var skeletonGroupContext: React.Context<number | null>;
 var skeletonShownStoreContext: React.Context<C.SkeletonShownStore | null>;
-var initializeSkeletonContexts: () => void;
+const initializeSkeletonContexts: () => void = initializeOnce(() => {
+  reactSkeletonContexts = toModuleNamespace(
+    loadReactNamespace(),
+    1,
+  );
+  jsxSkeletonContexts = toModuleNamespace(
+    loadJsxNamespace(),
+    1,
+  );
+  skeletonActiveContext = reactSkeletonContexts.createContext(false);
+  skeletonElementContext =
+    reactSkeletonContexts.createContext<C.SkeletonTag>("div");
+  skeletonGroupContext = reactSkeletonContexts.createContext<number | null>(
+    null,
+  );
+  skeletonShownStoreContext =
+    reactSkeletonContexts.createContext<C.SkeletonShownStore | null>(null);
+});
 var jsxPortalRoot: typeof import("react/jsx-runtime");
-var initializePortalRoot: () => void;
+const initializePortalRoot: () => void = initializeOnce(() => {
+  initializeDocumentFont();
+  initializeFeatureFlags();
+  initializeInputDismissalTracking();
+  initializeExperimentalTheme();
+  initializeClassNames();
+  initializeCdsRoot();
+  initializeCloseOnActivityHide();
+  initializeModalCatcher();
+  initializePointerDismissal();
+  initializeMergedRefs();
+  initializeSkeletonContexts();
+  jsxPortalRoot = toModuleNamespace(
+    loadJsxNamespace(),
+    1,
+  );
+});
 var reactForUiInteractions: typeof React;
-var REM_SCALE_VARIABLE: string;
-var DEFAULT_ROOT_FONT_SIZE: number;
+const REM_SCALE_VARIABLE: string = "--cds-rem-scale";
+const DEFAULT_ROOT_FONT_SIZE: number = 16;
 var ROOT_REM_PROBE_LENGTH_CSS: string;
 var ROOT_REM_PROBE_STYLE: string;
-var ROOT_FONT_PROBE_ATTRIBUTE: string;
-var pixelsToScaledRem: (pixels: number) => string;
-var rootRemProbeElement: HTMLDivElement | null;
-var rootRemResizeObserver: ResizeObserver | null;
-var cachedRootRemSize: number | null;
+const ROOT_FONT_PROBE_ATTRIBUTE: string = "data-cds-root-font-size-probe";
+function pixelsToScaledRem(pixels: number): string {
+  return `calc(${pixels / 16}rem * var(${REM_SCALE_VARIABLE}, 1))`;
+}
+var rootRemProbeElement: HTMLDivElement | null = null;
+var rootRemResizeObserver: ResizeObserver | null = null;
+var cachedRootRemSize: number | null = null;
 var rootRemSubscribers: Set<() => void>;
-var initializeRemScale: () => void;
+const initializeRemScale: () => void = initializeOnce(() => {
+      reactForUiInteractions = toModuleNamespace(
+        loadReactNamespace(),
+        1,
+      );
+      ROOT_REM_PROBE_LENGTH_CSS = `calc(${DEFAULT_ROOT_FONT_SIZE}rem * var(${REM_SCALE_VARIABLE}, 1))`;
+      ROOT_REM_PROBE_STYLE = `position:fixed;top:0;left:0;width:${ROOT_REM_PROBE_LENGTH_CSS};min-width:0;max-width:none;height:0;font-size:${ROOT_REM_PROBE_LENGTH_CSS};-webkit-text-size-adjust:none;text-size-adjust:none;visibility:hidden;pointer-events:none;`;
+      rootRemSubscribers = new Set();
+    });
 var iconFontManifest: I.IconFontManifest;
 var iconCodepoints: I.IconFontManifest["icons"];
 var secondaryIconCodepoints: I.IconFontManifest["secondary"];
@@ -120,12 +489,459 @@ var iconAnimationDurations: I.IconFontManifest["animDur"];
 var iconAnimationExitDurations: I.IconFontManifest["animDurOut"];
 var iconAnimationEasings: I.IconFontManifest["animEase"];
 var iconManifest: I.IconFontManifest;
-var initializeIconManifest: () => void;
-var initializeIconAccessibility: () => void;
+const initializeIconManifest: () => void = initializeOnce(() => {
+      iconFontManifest = JSON.parse(`{
+ "icons": {
+  "Activity": 57344,
+  "Add": 57345,
+  "AddCircle": 57346,
+  "Agent": 57347,
+  "Alarm": 57348,
+  "Android": 57349,
+  "Ant": 57350,
+  "Apple": 57351,
+  "Archive": 57352,
+  "ArrowDown": 57353,
+  "ArrowDownCircle": 57354,
+  "ArrowInSquare": 57355,
+  "ArrowLeft": 57356,
+  "ArrowLeftCircle": 57357,
+  "ArrowOutSquare": 57358,
+  "ArrowReturn": 57359,
+  "ArrowRight": 57360,
+  "ArrowRightCircle": 57361,
+  "ArrowSplitRight": 57362,
+  "ArrowUp": 57363,
+  "ArrowUpCircle": 57364,
+  "ArrowUpRight": 57365,
+  "ArrowsOut": 57366,
+  "Artifacts": 57367,
+  "Atom": 57368,
+  "Attachment": 57369,
+  "Batch": 57370,
+  "Beaker": 57371,
+  "Binoculars": 57372,
+  "Book": 57373,
+  "BookClosed": 57374,
+  "BookText": 57375,
+  "Box": 57376,
+  "BrowseSelect": 57377,
+  "Bullhorn": 57378,
+  "Cache": 57379,
+  "Calendar": 57380,
+  "Camera": 57381,
+  "Capacity": 57382,
+  "CaretDown": 57383,
+  "CaretDownUp": 57384,
+  "CaretLeft": 57385,
+  "CaretRight": 57386,
+  "CaretUp": 57387,
+  "CaretUpDown": 57388,
+  "ChangesPlusMinus": 57389,
+  "ChangesPlusMinusFilled": 57390,
+  "Chart": 57391,
+  "ChartLine": 57392,
+  "Chat": 57393,
+  "ChatAdd": 57394,
+  "ChatAddFilled": 57395,
+  "ChatDelete": 57396,
+  "ChatDeleteFilled": 57397,
+  "ChatFilled": 57398,
+  "ChatSimple": 57399,
+  "ChatSimpleFilled": 57400,
+  "Chats": 57401,
+  "ChatsFilled": 57402,
+  "Check": 57403,
+  "CheckCircle": 57404,
+  "CheckCircleFilled": 57405,
+  "CheckDouble": 57406,
+  "Checklist": 57407,
+  "ChecklistFilled": 57408,
+  "Clipboard": 57409,
+  "ClipboardArrow": 57410,
+  "Clock": 57411,
+  "Cloud": 57412,
+  "CloudFilled": 57413,
+  "CloudSlash": 57414,
+  "CloudSlashFilled": 57415,
+  "Code": 57416,
+  "CodeBlock": 57417,
+  "CodeBrackets": 57418,
+  "CodeFilled": 57419,
+  "CoffeeCup": 57420,
+  "Collapse": 57421,
+  "CommandCard": 57422,
+  "CommandLine": 57423,
+  "CommandLineFilled": 57424,
+  "CommandLinePrompt": 57425,
+  "Compact": 57426,
+  "Computer": 57427,
+  "Concierge": 57428,
+  "Connectors": 57429,
+  "Copy": 57430,
+  "Create": 57431,
+  "CreditCard": 57432,
+  "Cursor": 57433,
+  "CursorFilled": 57434,
+  "DNA": 57435,
+  "Database": 57436,
+  "Disconnect": 57437,
+  "Dispatch": 57438,
+  "DollarSign": 57439,
+  "DotsCircle": 57440,
+  "DotsHorizontal": 57441,
+  "DotsVertical": 57442,
+  "Download": 57443,
+  "Edit": 57444,
+  "Email": 57445,
+  "Evals": 57446,
+  "Expand": 57447,
+  "ExtendedThinking": 57448,
+  "Eye": 57449,
+  "EyeSlash": 57450,
+  "Fastforward": 57451,
+  "File": 57452,
+  "FileAdd": 57453,
+  "FileUpload": 57454,
+  "Files": 57455,
+  "Filter": 57456,
+  "Flag": 57457,
+  "Folder": 57458,
+  "FolderOpen": 57459,
+  "FolderPlus": 57460,
+  "Ghost": 57461,
+  "GhostFilled": 57462,
+  "Gift": 57463,
+  "GitBranch": 57464,
+  "GitCommit": 57465,
+  "GitDiff": 57466,
+  "GitFork": 57467,
+  "GitMerge": 57468,
+  "GitMergeConflict": 57469,
+  "GitMergedSimple": 57470,
+  "GitPullRequest": 57471,
+  "GitPullRequestClosed": 57472,
+  "GitPullRequestDraft": 57473,
+  "Globe": 57474,
+  "GraduationCap": 57475,
+  "Grid": 57476,
+  "Hand": 57477,
+  "HandHeart": 57478,
+  "Haptics": 57479,
+  "Help": 57480,
+  "History": 57481,
+  "Home": 57482,
+  "ID": 57483,
+  "Image": 57484,
+  "Indent": 57485,
+  "InfoSimple": 57486,
+  "Info": 57487,
+  "Interactive": 57488,
+  "Key": 57489,
+  "Keyboard": 57490,
+  "Laptop": 57491,
+  "LaptopFilled": 57492,
+  "LaptopSlash": 57493,
+  "Library": 57494,
+  "Lightbulb": 57495,
+  "Lightning": 57496,
+  "Link": 57497,
+  "LinkSimple": 57498,
+  "ListAdd": 57499,
+  "ListBullet": 57500,
+  "ListNumbered": 57501,
+  "Location": 57502,
+  "LocationQuestionMark": 57503,
+  "LocationSlash": 57504,
+  "Lock": 57505,
+  "LockOpen": 57506,
+  "LockShield": 57507,
+  "Logout": 57508,
+  "Mailbox": 57509,
+  "MapPin": 57510,
+  "Mcp": 57511,
+  "Memory": 57512,
+  "Mention": 57513,
+  "Menu": 57514,
+  "Microphone": 57515,
+  "MicrophoneFilled": 57516,
+  "MicrophoneSlash": 57517,
+  "Minus": 57518,
+  "MobilePhone": 57519,
+  "Moon": 57520,
+  "MoonFilled": 57521,
+  "MoonStars": 57522,
+  "Note": 57523,
+  "Notification": 57524,
+  "NotificationSlash": 57525,
+  "Organization": 57526,
+  "Owl": 57527,
+  "Palette": 57528,
+  "PaletteFilled": 57529,
+  "PaperPlane": 57530,
+  "Pause": 57531,
+  "Phone": 57532,
+  "Pin": 57533,
+  "PinFilled": 57534,
+  "PinSlash": 57535,
+  "Placeholder": 57536,
+  "Play": 57537,
+  "PlayCircle": 57538,
+  "PlayCircleFilled": 57539,
+  "PlayFilled": 57540,
+  "Plugin": 57541,
+  "Press": 57542,
+  "Pro": 57543,
+  "Prohibit": 57544,
+  "Projects": 57545,
+  "ProjectsFilled": 57546,
+  "ProjectsX": 57547,
+  "Prompt": 57548,
+  "Recording": 57549,
+  "Reorder": 57551,
+  "Research": 57552,
+  "Screenshare": 57553,
+  "Scroll": 57554,
+  "Search": 57555,
+  "SearchCircle": 57556,
+  "Select": 57557,
+  "Settings": 57558,
+  "Shapes": 57559,
+  "ArrowBendUpRight": 57560,
+  "ShareAndroid": 57561,
+  "Share": 57562,
+  "ShieldSearch": 57563,
+  "Shuffle": 57564,
+  "Sidebar": 57565,
+  "SidebarClose": 57566,
+  "SidebarOpen": 57567,
+  "Signpost": 57568,
+  "SlashShortcutCommand": 57569,
+  "Slides": 57570,
+  "Sort": 57571,
+  "Speaker": 57572,
+  "Spinner": 57573,
+  "Spreadsheet": 57574,
+  "Star": 57575,
+  "StarFilled": 57576,
+  "StarSlash": 57577,
+  "Stop": 57578,
+  "StopCircle": 57579,
+  "StopFilled": 57580,
+  "Styles": 57581,
+  "Sun": 57582,
+  "SunFilled": 57583,
+  "SunHorizon": 57584,
+  "Tasks": 57585,
+  "Team": 57586,
+  "Temperature": 57587,
+  "TemperatureSimple": 57588,
+  "TextAa": 57589,
+  "TextBold": 57590,
+  "TextItalics": 57591,
+  "TextUnderline": 57592,
+  "ThumbsDown": 57593,
+  "ThumbsDownFilled": 57594,
+  "ThumbsUp": 57595,
+  "ThumbsUpFilled": 57596,
+  "Timer": 57597,
+  "Toggles": 57598,
+  "Token": 57599,
+  "Tool": 57600,
+  "Trash": 57601,
+  "Trust": 57602,
+  "Upload": 57603,
+  "User": 57604,
+  "UserCircle": 57605,
+  "Users": 57606,
+  "Verified": 57607,
+  "Voice": 57608,
+  "Warning": 57609,
+  "WarningCircle": 57610,
+  "WarningShield": 57611,
+  "Workspace": 57612,
+  "Wrench": 57613,
+  "WrenchFilled": 57614,
+  "X": 57615,
+  "XCircle": 57616,
+  "GitMergeQueue": 57617,
+  "Orbit": 57618,
+  "SidebarRight": 57619,
+  "Bluetooth": 57621,
+  "BluetoothSlash": 57622,
+  "Bookmark": 57623,
+  "ComputerClassic": 57624,
+  "Linux": 57625,
+  "Windows": 57626,
+  "AgentSimple": 57627,
+  "AgentsSimple": 57628,
+  "ArrowClockwise": 57629,
+  "ArrowCounterClockwise": 57630,
+  "MinimizeBottomLeft": 57631,
+  "MinimizeBottomRight": 57632,
+  "MinimizeTopLeft": 57633,
+  "MinimizeTopRight": 57634,
+  "EyeFrame": 57635,
+  "Frame": 57636,
+  "Hammer": 57637,
+  "HealthConnect": 57638,
+  "Heart": 57639,
+  "Scale": 57640,
+  "ArrowDownLeft": 57641,
+  "ArrowDownRight": 57642,
+  "ArrowUpLeft": 57643,
+  "Bank": 57644,
+  "Goal": 57645,
+  "ProgressQuarter": 57646,
+  "UsageGaugeHigh": 57647,
+  "UsageGaugeMiddle": 57648,
+  "EditFilled": 57649,
+  "Quote": 57650,
+  "MemorySlash": 57651,
+  "AddLarge": 57652,
+  "Ticket": 57653,
+  "WindowNew": 57654,
+  "BookmarkFilled": 57655,
+  "AlignStretch": 57656,
+  "ArrowLine": 57657,
+  "Crop": 57658,
+  "Diagram": 57659,
+  "Dropdown": 57660,
+  "Eraser": 57661,
+  "EyeDropper": 57662,
+  "FrameHash": 57663,
+  "Heading1": 57664,
+  "Heading2": 57665,
+  "Heading3": 57666,
+  "JustifyCenter": 57667,
+  "LineHeight": 57668,
+  "LineSegment": 57669,
+  "Outdent": 57670,
+  "Sigma": 57671,
+  "Table": 57672,
+  "TextAlignCenter": 57673,
+  "TextAlignJustify": 57674,
+  "TextAlignLeft": 57675,
+  "TextAlignRight": 57676,
+  "TextHighlight": 57677,
+  "TextT": 57678,
+  "ZoomIn": 57679,
+  "ZoomOut": 57680,
+  "AlignCenter": 57681,
+  "AlignEnd": 57682,
+  "AlignStart": 57683,
+  "CornerBottomLeft": 57684,
+  "CornerBottomRight": 57685,
+  "CornerTopLeft": 57686,
+  "CornerTopRight": 57687,
+  "JustifyEnd": 57688,
+  "JustifySpaceBetween": 57689,
+  "JustifyStart": 57690,
+  "LetterSpacing": 57691,
+  "TableCellSplit": 57692,
+  "TableCellsMerge": 57693,
+  "TableColumnDelete": 57694,
+  "TableColumnInsertLeft": 57695,
+  "TableColumnInsertRight": 57696,
+  "TableRowDelete": 57697,
+  "TableRowInsertAbove": 57698,
+  "TableRowInsertBelow": 57699,
+  "Smiley": 57719,
+  "SmileyAdd": 57720,
+  "SideBottom": 57721,
+  "SideLeft": 57722,
+  "SideRight": 57723,
+  "SideTop": 57724,
+  "Comment": 57729,
+  "CommentFilled": 57730,
+  "FolderLink": 57732,
+  "ArrowBendUpLeft": 57733,
+  "Circle": 57734,
+  "Github": 57735,
+  "Images": 57736,
+  "SpeakerSlash": 57737,
+  "CirclesAdd": 57738
+ },
+ "secondary": {
+  "AlignCenter": 57700,
+  "AlignEnd": 57701,
+  "AlignStart": 57702,
+  "CornerBottomLeft": 57703,
+  "CornerBottomRight": 57704,
+  "CornerTopLeft": 57705,
+  "CornerTopRight": 57706,
+  "JustifyEnd": 57707,
+  "JustifySpaceBetween": 57708,
+  "JustifyStart": 57709,
+  "LetterSpacing": 57710,
+  "TableCellSplit": 57711,
+  "TableCellsMerge": 57712,
+  "TableColumnDelete": 57713,
+  "TableColumnInsertLeft": 57714,
+  "TableColumnInsertRight": 57715,
+  "TableRowDelete": 57716,
+  "TableRowInsertAbove": 57717,
+  "TableRowInsertBelow": 57718,
+  "SideBottom": 57725,
+  "SideLeft": 57726,
+  "SideRight": 57727,
+  "SideTop": 57728,
+  "JustifyCenter": 57731
+ },
+ "next": 57739,
+ "wght": {
+  "16": {
+   "lo": 0.8,
+   "hi": 1.25
+  },
+  "20": {
+   "lo": 1.125,
+   "hi": 1.8
+  }
+ },
+ "anim": [
+  "Artifacts",
+  "Chart",
+  "Chats",
+  "Clock",
+  "Code",
+  "Download",
+  "Lightbulb",
+  "Palette",
+  "Projects",
+  "Signpost",
+  "Tasks",
+  "Tool"
+ ],
+ "animLoop": [
+  "Code"
+ ],
+ "animDur": {
+  "Palette": 800
+ },
+ "animDurOut": {
+  "Palette": 0
+ },
+ "animEase": {
+  "Palette": "ease-out"
+ }
+}`);
+      iconCodepoints = iconFontManifest.icons;
+      secondaryIconCodepoints = iconFontManifest.secondary;
+      nextIconCodepoint = iconFontManifest.next;
+      iconMasterWeights = iconFontManifest.wght;
+      animatedIconNames = iconFontManifest.anim;
+      loopingIconNames = iconFontManifest.animLoop;
+      iconAnimationDurations = iconFontManifest.animDur;
+      iconAnimationExitDurations = iconFontManifest.animDurOut;
+      iconAnimationEasings = iconFontManifest.animEase;
+      iconManifest = iconFontManifest;
+    });
+const initializeIconAccessibility: () => void = () => {};
 var jsxIcons: typeof import("react/jsx-runtime");
 var iconSizeMetrics: Record<C.ResolvedIconSize, I.IconSizeMetric>;
 var iconSizes: C.ResolvedIconSize[];
-var DEFAULT_ICON_SIZE: C.IconSize;
+const DEFAULT_ICON_SIZE: C.IconSize = "md";
 var primaryIconGlyphs: I.IconFontManifest["icons"];
 var secondaryIconGlyphs: Readonly<Record<string, number>>;
 var animatedIcons: Set<string>;
@@ -138,15 +954,110 @@ var MIN_ICON_FONT_WEIGHT: number;
 var MAX_ICON_FONT_WEIGHT: number;
 var customIconBaseStyle: React.CSSProperties;
 var iconFontStyles: Readonly<Record<C.ResolvedIconSize, I.IconSizeStyles>>;
-var initializeIcons: () => void;
+const initializeIcons: () => void = initializeOnce(() => {
+  initializeCdsRoot();
+  initializeRemScale();
+  initializeIconManifest();
+  initializeIconAccessibility();
+  jsxIcons = toModuleNamespace(
+    loadJsxNamespace(),
+    1,
+  );
+  iconSizeMetrics = {
+    xs: {
+      px: 12,
+      master: "small",
+      stroke: {
+        regular: 0.8,
+      },
+    },
+    sm: {
+      px: 16,
+      master: "small",
+      stroke: {
+        regular: 1,
+        strong: 1.25,
+      },
+    },
+    md: {
+      px: 20,
+      master: "base",
+      stroke: {
+        regular: 1.2,
+        strong: 1.5,
+      },
+    },
+    lg: {
+      px: 24,
+      master: "base",
+      stroke: {
+        regular: 1.4,
+      },
+    },
+    xl: {
+      px: 28,
+      master: "base",
+      stroke: {
+        regular: 1.6,
+      },
+    },
+    xxl: {
+      px: 32,
+      master: "base",
+      stroke: {
+        regular: 1.8,
+      },
+    },
+  };
+  iconSizes = ["xs", "sm", "md", "lg", "xl", "xxl"];
+  primaryIconGlyphs = iconManifest.icons;
+  secondaryIconGlyphs = iconManifest.secondary ?? {};
+  animatedIcons = new Set(iconManifest.anim ?? []);
+  loopingIcons = new Set(iconManifest.animLoop ?? []);
+  animationDurations = iconManifest.animDur ?? {};
+  animationExitDurations = iconManifest.animDurOut ?? {};
+  animationEasings = iconManifest.animEase ?? {};
+  iconWeightBounds = iconManifest.wght;
+  [MIN_ICON_FONT_WEIGHT, MAX_ICON_FONT_WEIGHT] = [400, 700];
+  customIconBaseStyle = {
+    flexShrink: 0,
+  };
+  iconFontStyles = Object.freeze({
+    xs: createIconSizeStyles("xs"),
+    sm: createIconSizeStyles("sm"),
+    md: createIconSizeStyles("md"),
+    lg: createIconSizeStyles("lg"),
+    xl: createIconSizeStyles("xl"),
+    xxl: createIconSizeStyles("xxl"),
+  });
+});
 var reactCollisionPadding: typeof React;
 var jsxCollisionPadding: typeof import("react/jsx-runtime");
-var DEFAULT_COLLISION_PADDING: number;
+const DEFAULT_COLLISION_PADDING: number = 5;
 var desktopTitlebarStores: WeakMap<Document, D.ExternalStore<number>>;
-var getZeroInsetSnapshot: () => number;
-var subscribeInsetNoop: (listener: () => void) => () => void;
+const getZeroInsetSnapshot: () => number = () => 0;
+const subscribeInsetNoop: (listener: () => void) => () => void = () => () => {
+  return;
+};
 var collisionPaddingContext: React.Context<I.CollisionPaddingContext | null>;
-var initializeCollisionPadding: () => void;
+const initializeCollisionPadding: () => void = initializeOnce(() => {
+  initializeSafeObservers();
+  initializeIsomorphicLayoutEffect();
+  initializeCdsRoot();
+  reactCollisionPadding = toModuleNamespace(
+    loadReactNamespace(),
+    1,
+  );
+  jsxCollisionPadding = toModuleNamespace(
+    loadJsxNamespace(),
+    1,
+  );
+  desktopTitlebarStores = new WeakMap();
+  collisionPaddingContext =
+    reactCollisionPadding.createContext<I.CollisionPaddingContext | null>(
+      null,
+    );
+});
 var elevationSurfaceNames: Record<
   C.SurfaceProps["elevation"],
   C.SurfaceBackground
@@ -155,32 +1066,100 @@ var elevationShadowClasses: Record<C.SurfaceProps["elevation"], string>;
 var surfaceBackgroundClasses: Record<C.SurfaceBackground, string>;
 var focusShadowByMode: Record<"light" | "dark", string>;
 var dangerFocusShadowByMode: Record<"light" | "dark", string>;
-var initializeSurfaces: () => void;
+const initializeSurfaces: () => void = initializeOnce(() => {
+  elevationSurfaceNames = {
+    panel: "surface-2",
+    popover: "surface-3",
+  };
+  elevationShadowClasses = {
+    panel: "shadow-panel-sm",
+    popover: "shadow-panel",
+  };
+  surfaceBackgroundClasses = {
+    "surface-2": "bg-surface-2",
+    "surface-3": "bg-surface-3",
+  };
+  focusShadowByMode = {
+    light:
+      "inset 0 0 0 1px var(--cds-page-bg), 0 0 0 1px var(--cds-fill-accent), 0 0 6px 1px var(--cds-bg-accent)",
+    dark: "inset 0 0 0 1px var(--cds-page-bg), 0 0 0 1px var(--cds-fill-accent), 0 0 6px 1px hsl(from var(--cds-role-accent-600) h s l / 60%)",
+  };
+  dangerFocusShadowByMode = {
+    light:
+      "inset 0 0 0 1px var(--cds-page-bg), 0 0 0 1px var(--cds-fill-danger), 0 0 6px 1px var(--cds-bg-danger)",
+    dark: "inset 0 0 0 1px var(--cds-page-bg), 0 0 0 1px var(--cds-fill-danger), 0 0 6px 1px hsl(from var(--cds-role-danger-600) h s l / 60%)",
+  };
+});
 var reactMenuContexts: typeof React;
 var menuTriggerContext: React.Context<O.MenuRootState | null>;
 var defaultSubmenuState: O.MenuItemState;
 var submenuStateContext: React.Context<O.MenuItemState>;
-var FOCUSES_NOTHING_ATTRIBUTE: string;
+const FOCUSES_NOTHING_ATTRIBUTE: string = "data-cds-focuses-nothing";
 var contextMenuContext: React.Context<boolean>;
 var menuBarContext: React.Context<boolean>;
 var menuSheetLabelsContext: React.Context<O.MenuLabels>;
-var MENU_ANCHOR_SELECTOR: string;
+const MENU_ANCHOR_SELECTOR: string = '[data-cds="Menu"], [data-cds="ContextMenu"], [data-cds="DropdownButton"], [data-cds="SplitDropdownButton"], [data-cds="ModelSelector"]';
 var menuRootIdentityContext: React.Context<React.RefObject<O.OverlayActions | null> | null>;
 var menuIsOpenContext: React.Context<React.RefObject<O.OverlayActions | null> | null>;
-var initializeMenuContexts: () => void;
+const initializeMenuContexts: () => void = initializeOnce(() => {
+  reactMenuContexts = toModuleNamespace(
+    loadReactNamespace(),
+    1,
+  );
+  menuTriggerContext =
+    reactMenuContexts.createContext<O.MenuRootState | null>(null);
+  defaultSubmenuState = {
+    label: null,
+    open: false,
+  };
+  submenuStateContext =
+    reactMenuContexts.createContext(defaultSubmenuState);
+  contextMenuContext = reactMenuContexts.createContext(false);
+  menuBarContext = reactMenuContexts.createContext(false);
+  menuSheetLabelsContext = reactMenuContexts.createContext<O.MenuLabels>({
+    sheetTitle: undefined,
+    backLabel: undefined,
+    closeLabel: undefined,
+  });
+  menuRootIdentityContext =
+    reactMenuContexts.createContext<React.RefObject<O.OverlayActions | null> | null>(
+      null,
+    );
+  menuIsOpenContext =
+    reactMenuContexts.createContext<React.RefObject<O.OverlayActions | null> | null>(
+      null,
+    );
+});
 var jsxMenuScrollContent: typeof import("react/jsx-runtime");
-var menuScrollClasses: string;
-var menuBodyScrollClasses: string;
-var menuHeaderClasses: string;
-var menuFooterClasses: string;
-var MENU_ITEM_HEIGHT_CSS: string;
-var initializeMenuScrollContent: () => void;
+const menuScrollClasses: string = "min-h-0 overflow-y-auto scroll-fade-y rounded-[inherit] border-b-[length:var(--cds-ring-inner)] border-transparent p-1";
+const menuBodyScrollClasses: string = "min-h-0 flex-1 overflow-y-auto scroll-fade-y border-b-[length:var(--cds-ring-inner)] border-transparent p-1";
+const menuHeaderClasses: string = "shrink-0 px-1 pt-1";
+const menuFooterClasses: string = "-mt-1 shrink-0 px-1 pb-1";
+const MENU_ITEM_HEIGHT_CSS: string = "max(var(--cds-h-control), var(--cds-leading-body))";
+const initializeMenuScrollContent: () => void = initializeOnce(() => {
+  initializeClassNames();
+  initializePresentationMode();
+  initializeNpmDependency();
+  jsxMenuScrollContent = toModuleNamespace(
+    loadJsxNamespace(),
+    1,
+  );
+});
 var reactKeyboardContextMenuFocus: typeof React;
 var keyboardContextMenuRoots: WeakMap<object, boolean>;
-var initializeKeyboardContextMenuFocus: () => void;
-var TEXT_ENTRY_SELECTOR: string;
-var initializeTextEntrySelector: () => void;
-var initializeSafeBlur: () => void;
+const initializeKeyboardContextMenuFocus: () => void = initializeOnce(() => {
+  initializeMenuContexts();
+  reactKeyboardContextMenuFocus = toModuleNamespace(
+    loadReactNamespace(),
+    1,
+  );
+  keyboardContextMenuRoots = new WeakMap();
+});
+const TEXT_ENTRY_SELECTOR: string = "input:not([type='hidden']):not([disabled]),[contenteditable]:not([contenteditable='false']),textarea:not([disabled])";
+const initializeTextEntrySelector: () => void = () => {};
+const initializeSafeBlur: () => void = initializeOnce(() => {
+  initializeElementAccess();
+});
 function cn(...classValues: import("clsx").ClassValue[]) {
   return mergeTailwindClasses(clsx(classValues));
 }
@@ -2629,1043 +3608,3 @@ export {
   warnNestedMenuInitialFocus,
   warnNestedMenuLayerOffset,
 };
-export function installUiInteractions(): () => void {
-  return () => {
-    getClassMergeThemeValues = (group: D.ThemeClassGroup) =>
-      classMergeThemeKeys[group];
-    createDirectionalClassGroups = (classPrefix: string, tokens: string[]) =>
-      Object.fromEntries(
-        ["", "x", "y", "s", "e", "t", "r", "b", "l"].map((direction: string) => [
-          `${classPrefix}${direction}`,
-          [
-            {
-              [`${classPrefix}${direction}`]: tokens,
-            },
-          ],
-        ]),
-      );
-    initializeClassNames = initializeOnce(() => {
-      initializeThemeTokenManifest();
-      initializeNpmDependency();
-      initializeNpmDependency();
-      ({
-        themeKeys: classMergeThemeKeys,
-        TYPE_SCALE: classMergeTypographyScale,
-        TYPE_WEIGHT_NAMES: classMergeTypographyWeights,
-      } = themeTokenManifest);
-      paddingTokenNames = getClassMergeThemeValues("padding");
-      marginTokenNames = getClassMergeThemeValues("margin");
-      gapTokenNames = getClassMergeThemeValues("gap");
-      typographyClassNames = classMergeTypographyScale;
-      typographyWeightClassNames = classMergeTypographyScale.flatMap(
-        (scale: string) =>
-          classMergeTypographyWeights.map(
-            (weight: string) => `${scale}-${weight}`,
-          ),
-      );
-      mergeTailwindClasses = extendTailwindMerge<
-        "font-size-weight" | "grade"
-      >({
-        extend: {
-          conflictingClassGroups: {
-            "font-size-weight": ["font-size", "font-weight", "leading"],
-            "font-size": ["font-size-weight"],
-          },
-          theme: {
-            radius: getClassMergeThemeValues("borderRadius"),
-          },
-          classGroups: {
-            "font-size": [
-              {
-                text: typographyClassNames,
-              },
-            ],
-            "font-size-weight": [
-              {
-                text: typographyWeightClassNames,
-              },
-            ],
-            "font-family": [
-              {
-                font: [...getClassMergeThemeValues("fontFamily"), "inherit"],
-              },
-            ],
-            "font-weight": [
-              {
-                font: getClassMergeThemeValues("fontWeight"),
-              },
-            ],
-            grade: [
-              {
-                grad: [
-                  "semibold",
-                  "bold",
-                  validators.isInteger,
-                  validators.isArbitraryValue,
-                ],
-              },
-            ],
-            h: [
-              {
-                h: getClassMergeThemeValues("height"),
-              },
-            ],
-            w: [
-              {
-                w: [...getClassMergeThemeValues("width"), "stretch"],
-              },
-            ],
-            size: [
-              {
-                size: getClassMergeThemeValues("size"),
-              },
-            ],
-            "min-h": [
-              {
-                "min-h": getClassMergeThemeValues("minHeight"),
-              },
-            ],
-            "max-h": [
-              {
-                "max-h": ["none"],
-              },
-            ],
-            shadow: [
-              {
-                shadow: getClassMergeThemeValues("boxShadow"),
-              },
-            ],
-            duration: [
-              {
-                duration: getClassMergeThemeValues("transitionDuration"),
-              },
-            ],
-            ease: [
-              {
-                ease: getClassMergeThemeValues("transitionTimingFunction"),
-              },
-            ],
-            cursor: [
-              {
-                cursor: getClassMergeThemeValues("cursor"),
-              },
-            ],
-            z: [
-              {
-                z: getClassMergeThemeValues("zIndex"),
-              },
-            ],
-            opacity: [
-              {
-                opacity: getClassMergeThemeValues("opacity"),
-              },
-            ],
-            ...createDirectionalClassGroups("p", paddingTokenNames),
-            ...createDirectionalClassGroups("m", [
-              ...marginTokenNames,
-              "outset",
-            ]),
-            gap: [
-              {
-                gap: gapTokenNames,
-              },
-            ],
-            "gap-x": [
-              {
-                "gap-x": gapTokenNames,
-              },
-            ],
-            "gap-y": [
-              {
-                "gap-y": gapTokenNames,
-              },
-            ],
-          },
-        },
-      });
-    });
-    initializeTranslations = initializeOnce(() => {
-      reactTranslations = toModuleNamespace(
-        loadReactNamespace(),
-        1,
-      );
-      translationContext = reactTranslations.createContext<
-        I.TranslationResolver | undefined
-      >(undefined);
-    });
-    initializeSheetChrome = initializeOnce(() => {
-      initializeClassNames();
-      initializeTranslations();
-      initializeSheetDrag();
-      initializeNpmDependency();
-      reactSheetChrome = toModuleNamespace(
-        loadReactNamespace(),
-        1,
-      );
-      jsxSheetChrome = toModuleNamespace(
-        loadJsxNamespace(),
-        1,
-      );
-      SheetDismissButton = reactSheetChrome.forwardRef(function (
-        {
-          as: as2 = "button",
-          onDismiss: onDismiss,
-          label: label,
-          className: className,
-          ...props
-        }: I.SheetDismissButtonProps,
-        forwardedRef: React.ForwardedRef<HTMLElement>,
-      ) {
-        let value = useTranslation("close", "Close"),
-          buttonLabel = label ?? value;
-        return (() => {
-          const DismissElement = as2;
-          const dismissElementProps = {
-            ref: forwardedRef,
-            type: "button",
-            "data-cds-sheet-control": "",
-            onClick: onDismiss,
-            ...props,
-            className: cn(
-              "cds-reset mx-1 mb-1 block shrink-0 rounded px-2 text-start text-body font-normal text-primary outline-none select-none focus-visible:bg-fill-ghost-hover focus-visible:outline-hidden [&:not(:focus-visible):not([data-cds-sheet-control-held])]:sr-only",
-              "min-h-control",
-              className,
-            ),
-            children: buttonLabel,
-          };
-          return <DismissElement {...dismissElementProps} />;
-        })();
-      });
-      SheetChrome = {
-        Handle: SheetHandle,
-        TitleBar: SheetTitleBar,
-        DismissButton: SheetDismissButton,
-        Body: SheetBody,
-      };
-    });
-    initializeSheetFocusSupport = () => {};
-    initializeSheetMeasurement = initializeOnce(() => {
-      initializeVisualKeyboard();
-      initializePresentationMode();
-      initializeSheetFocusSupport();
-      reactSheetMeasurement = toModuleNamespace(
-        loadReactNamespace(),
-        1,
-      );
-    });
-    initializeSheetPopupHost = initializeOnce(() => {
-      initializeIsomorphicLayoutEffect();
-      initializeCdsRoot();
-      initializeIconSupport();
-      initializeAndroidCloseWatcher();
-      initializeSheetStyles();
-      initializePresentationMode();
-      initializeAdaptiveSheets();
-      initializeSheetDrag();
-      initializeSheetChrome();
-      initializeSheetMeasurement();
-      reactSheetPopupHost = toModuleNamespace(
-        loadReactNamespace(),
-        1,
-      );
-    });
-    LAYER_BAND_SIZE = 100;
-    TOAST_LAYER_BASE = 9000;
-    portalLayerClasses = "[&>*]:z-[var(--cds-portal-z)]";
-    initializeLayers = initializeOnce(() => {
-      initializeClassNames();
-      reactLayers = toModuleNamespace(
-        loadReactNamespace(),
-        1,
-      );
-      jsxLayers = toModuleNamespace(
-        loadJsxNamespace(),
-        1,
-      );
-      layerBaseContext = reactLayers.createContext(0);
-      (CdsLayer as React.FunctionComponent<LayerProps>).displayName =
-        "CdsLayer";
-      overlayLayerOffsets = {
-        modal: 40,
-        tooltip: 30,
-        contextmenu: 30,
-        popover: 20,
-        menu: 20,
-        combobox: 20,
-        coachmark: 10,
-      };
-      (
-        CdsLayerVarBridge as React.FunctionComponent<
-          React.PropsWithChildren<{
-            className?: string;
-          }>
-        >
-      ).displayName = "CdsLayerVarBridge";
-    });
-    initializeMergedRefs = initializeOnce(() => {
-      initializeEventCallbacks();
-      reactMergedRefs = toModuleNamespace(
-        loadReactNamespace(),
-        1,
-      );
-    });
-    createResolvedThemeSnapshot = (
-      configuration?: I.ThemeConfiguration | null,
-      previousSnapshot?: I.ThemeSnapshot,
-    ) => {
-      if (
-        configuration === null ||
-        configuration === undefined ||
-        configuration.theme === undefined ||
-        configuration.theme === null
-      ) {
-        return;
-      }
-      let value = resolveExperimentalTheme(configuration);
-      if (
-        previousSnapshot !== undefined &&
-        previousSnapshot.theme === configuration.theme &&
-        previousSnapshot.resolved === value
-      ) {
-        return previousSnapshot;
-      } else {
-        return {
-          theme: configuration.theme,
-          resolved: value,
-        };
-      }
-    };
-    initializeExperimentalTheme = initializeOnce(() => {
-      initializeIsomorphicLayoutEffect();
-      reactExperimentalTheme = toModuleNamespace(
-        loadReactNamespace(),
-        1,
-      );
-      themeStoreContext = reactExperimentalTheme.createContext<
-        I.ThemeStore | undefined
-      >(undefined);
-      defaultThemeStore = createThemeStore(undefined);
-      reportedThemeErrors = new Set();
-    });
-    HTML_NAMESPACE = "http://www.w3.org/1999/xhtml";
-    SVG_NAMESPACE_GE0 = "http://www.w3.org/2000/svg";
-    initializeElementNamespaces = () => {};
-    initializeCloseOnActivityHide = initializeOnce(() => {
-      initializeElementNamespaces();
-      reactActivityHide = toModuleNamespace(
-        loadReactNamespace(),
-        1,
-      );
-      jsxActivityHide = toModuleNamespace(
-        loadJsxNamespace(),
-        1,
-      );
-      activityHideElementsContext =
-        reactActivityHide.createContext<Set<Element> | null>(null);
-    });
-    modalCatcherDragSession = null;
-    initializeModalCatcher = initializeOnce(() => {
-      initializeElementAccess();
-      modalCatcherDragEndEvents = ["dragend", "drop", "pointerdown"];
-    });
-    initializePointerDismissal = initializeOnce(() => {
-      reactPointerDismissal = toModuleNamespace(
-        loadReactNamespace(),
-        1,
-      );
-      jsxPointerDismissal = toModuleNamespace(
-        loadJsxNamespace(),
-        1,
-      );
-      pointerDismissalContext = reactPointerDismissal.createContext(false);
-    });
-    initializeSkeletonContexts = initializeOnce(() => {
-      reactSkeletonContexts = toModuleNamespace(
-        loadReactNamespace(),
-        1,
-      );
-      jsxSkeletonContexts = toModuleNamespace(
-        loadJsxNamespace(),
-        1,
-      );
-      skeletonActiveContext = reactSkeletonContexts.createContext(false);
-      skeletonElementContext =
-        reactSkeletonContexts.createContext<C.SkeletonTag>("div");
-      skeletonGroupContext = reactSkeletonContexts.createContext<number | null>(
-        null,
-      );
-      skeletonShownStoreContext =
-        reactSkeletonContexts.createContext<C.SkeletonShownStore | null>(null);
-    });
-    initializePortalRoot = initializeOnce(() => {
-      initializeDocumentFont();
-      initializeFeatureFlags();
-      initializeInputDismissalTracking();
-      initializeExperimentalTheme();
-      initializeClassNames();
-      initializeCdsRoot();
-      initializeCloseOnActivityHide();
-      initializeModalCatcher();
-      initializePointerDismissal();
-      initializeMergedRefs();
-      initializeSkeletonContexts();
-      jsxPortalRoot = toModuleNamespace(
-        loadJsxNamespace(),
-        1,
-      );
-    });
-    REM_SCALE_VARIABLE = "--cds-rem-scale";
-    DEFAULT_ROOT_FONT_SIZE = 16;
-    ROOT_FONT_PROBE_ATTRIBUTE = "data-cds-root-font-size-probe";
-    pixelsToScaledRem = (pixels: number): string =>
-      `calc(${pixels / 16}rem * var(${REM_SCALE_VARIABLE}, 1))`;
-    rootRemProbeElement = null;
-    rootRemResizeObserver = null;
-    cachedRootRemSize = null;
-    initializeRemScale = initializeOnce(() => {
-      reactForUiInteractions = toModuleNamespace(
-        loadReactNamespace(),
-        1,
-      );
-      ROOT_REM_PROBE_LENGTH_CSS = `calc(${DEFAULT_ROOT_FONT_SIZE}rem * var(${REM_SCALE_VARIABLE}, 1))`;
-      ROOT_REM_PROBE_STYLE = `position:fixed;top:0;left:0;width:${ROOT_REM_PROBE_LENGTH_CSS};min-width:0;max-width:none;height:0;font-size:${ROOT_REM_PROBE_LENGTH_CSS};-webkit-text-size-adjust:none;text-size-adjust:none;visibility:hidden;pointer-events:none;`;
-      rootRemSubscribers = new Set();
-    });
-    initializeIconManifest = initializeOnce(() => {
-      iconFontManifest = JSON.parse(`{
- "icons": {
-  "Activity": 57344,
-  "Add": 57345,
-  "AddCircle": 57346,
-  "Agent": 57347,
-  "Alarm": 57348,
-  "Android": 57349,
-  "Ant": 57350,
-  "Apple": 57351,
-  "Archive": 57352,
-  "ArrowDown": 57353,
-  "ArrowDownCircle": 57354,
-  "ArrowInSquare": 57355,
-  "ArrowLeft": 57356,
-  "ArrowLeftCircle": 57357,
-  "ArrowOutSquare": 57358,
-  "ArrowReturn": 57359,
-  "ArrowRight": 57360,
-  "ArrowRightCircle": 57361,
-  "ArrowSplitRight": 57362,
-  "ArrowUp": 57363,
-  "ArrowUpCircle": 57364,
-  "ArrowUpRight": 57365,
-  "ArrowsOut": 57366,
-  "Artifacts": 57367,
-  "Atom": 57368,
-  "Attachment": 57369,
-  "Batch": 57370,
-  "Beaker": 57371,
-  "Binoculars": 57372,
-  "Book": 57373,
-  "BookClosed": 57374,
-  "BookText": 57375,
-  "Box": 57376,
-  "BrowseSelect": 57377,
-  "Bullhorn": 57378,
-  "Cache": 57379,
-  "Calendar": 57380,
-  "Camera": 57381,
-  "Capacity": 57382,
-  "CaretDown": 57383,
-  "CaretDownUp": 57384,
-  "CaretLeft": 57385,
-  "CaretRight": 57386,
-  "CaretUp": 57387,
-  "CaretUpDown": 57388,
-  "ChangesPlusMinus": 57389,
-  "ChangesPlusMinusFilled": 57390,
-  "Chart": 57391,
-  "ChartLine": 57392,
-  "Chat": 57393,
-  "ChatAdd": 57394,
-  "ChatAddFilled": 57395,
-  "ChatDelete": 57396,
-  "ChatDeleteFilled": 57397,
-  "ChatFilled": 57398,
-  "ChatSimple": 57399,
-  "ChatSimpleFilled": 57400,
-  "Chats": 57401,
-  "ChatsFilled": 57402,
-  "Check": 57403,
-  "CheckCircle": 57404,
-  "CheckCircleFilled": 57405,
-  "CheckDouble": 57406,
-  "Checklist": 57407,
-  "ChecklistFilled": 57408,
-  "Clipboard": 57409,
-  "ClipboardArrow": 57410,
-  "Clock": 57411,
-  "Cloud": 57412,
-  "CloudFilled": 57413,
-  "CloudSlash": 57414,
-  "CloudSlashFilled": 57415,
-  "Code": 57416,
-  "CodeBlock": 57417,
-  "CodeBrackets": 57418,
-  "CodeFilled": 57419,
-  "CoffeeCup": 57420,
-  "Collapse": 57421,
-  "CommandCard": 57422,
-  "CommandLine": 57423,
-  "CommandLineFilled": 57424,
-  "CommandLinePrompt": 57425,
-  "Compact": 57426,
-  "Computer": 57427,
-  "Concierge": 57428,
-  "Connectors": 57429,
-  "Copy": 57430,
-  "Create": 57431,
-  "CreditCard": 57432,
-  "Cursor": 57433,
-  "CursorFilled": 57434,
-  "DNA": 57435,
-  "Database": 57436,
-  "Disconnect": 57437,
-  "Dispatch": 57438,
-  "DollarSign": 57439,
-  "DotsCircle": 57440,
-  "DotsHorizontal": 57441,
-  "DotsVertical": 57442,
-  "Download": 57443,
-  "Edit": 57444,
-  "Email": 57445,
-  "Evals": 57446,
-  "Expand": 57447,
-  "ExtendedThinking": 57448,
-  "Eye": 57449,
-  "EyeSlash": 57450,
-  "Fastforward": 57451,
-  "File": 57452,
-  "FileAdd": 57453,
-  "FileUpload": 57454,
-  "Files": 57455,
-  "Filter": 57456,
-  "Flag": 57457,
-  "Folder": 57458,
-  "FolderOpen": 57459,
-  "FolderPlus": 57460,
-  "Ghost": 57461,
-  "GhostFilled": 57462,
-  "Gift": 57463,
-  "GitBranch": 57464,
-  "GitCommit": 57465,
-  "GitDiff": 57466,
-  "GitFork": 57467,
-  "GitMerge": 57468,
-  "GitMergeConflict": 57469,
-  "GitMergedSimple": 57470,
-  "GitPullRequest": 57471,
-  "GitPullRequestClosed": 57472,
-  "GitPullRequestDraft": 57473,
-  "Globe": 57474,
-  "GraduationCap": 57475,
-  "Grid": 57476,
-  "Hand": 57477,
-  "HandHeart": 57478,
-  "Haptics": 57479,
-  "Help": 57480,
-  "History": 57481,
-  "Home": 57482,
-  "ID": 57483,
-  "Image": 57484,
-  "Indent": 57485,
-  "InfoSimple": 57486,
-  "Info": 57487,
-  "Interactive": 57488,
-  "Key": 57489,
-  "Keyboard": 57490,
-  "Laptop": 57491,
-  "LaptopFilled": 57492,
-  "LaptopSlash": 57493,
-  "Library": 57494,
-  "Lightbulb": 57495,
-  "Lightning": 57496,
-  "Link": 57497,
-  "LinkSimple": 57498,
-  "ListAdd": 57499,
-  "ListBullet": 57500,
-  "ListNumbered": 57501,
-  "Location": 57502,
-  "LocationQuestionMark": 57503,
-  "LocationSlash": 57504,
-  "Lock": 57505,
-  "LockOpen": 57506,
-  "LockShield": 57507,
-  "Logout": 57508,
-  "Mailbox": 57509,
-  "MapPin": 57510,
-  "Mcp": 57511,
-  "Memory": 57512,
-  "Mention": 57513,
-  "Menu": 57514,
-  "Microphone": 57515,
-  "MicrophoneFilled": 57516,
-  "MicrophoneSlash": 57517,
-  "Minus": 57518,
-  "MobilePhone": 57519,
-  "Moon": 57520,
-  "MoonFilled": 57521,
-  "MoonStars": 57522,
-  "Note": 57523,
-  "Notification": 57524,
-  "NotificationSlash": 57525,
-  "Organization": 57526,
-  "Owl": 57527,
-  "Palette": 57528,
-  "PaletteFilled": 57529,
-  "PaperPlane": 57530,
-  "Pause": 57531,
-  "Phone": 57532,
-  "Pin": 57533,
-  "PinFilled": 57534,
-  "PinSlash": 57535,
-  "Placeholder": 57536,
-  "Play": 57537,
-  "PlayCircle": 57538,
-  "PlayCircleFilled": 57539,
-  "PlayFilled": 57540,
-  "Plugin": 57541,
-  "Press": 57542,
-  "Pro": 57543,
-  "Prohibit": 57544,
-  "Projects": 57545,
-  "ProjectsFilled": 57546,
-  "ProjectsX": 57547,
-  "Prompt": 57548,
-  "Recording": 57549,
-  "Reorder": 57551,
-  "Research": 57552,
-  "Screenshare": 57553,
-  "Scroll": 57554,
-  "Search": 57555,
-  "SearchCircle": 57556,
-  "Select": 57557,
-  "Settings": 57558,
-  "Shapes": 57559,
-  "ArrowBendUpRight": 57560,
-  "ShareAndroid": 57561,
-  "Share": 57562,
-  "ShieldSearch": 57563,
-  "Shuffle": 57564,
-  "Sidebar": 57565,
-  "SidebarClose": 57566,
-  "SidebarOpen": 57567,
-  "Signpost": 57568,
-  "SlashShortcutCommand": 57569,
-  "Slides": 57570,
-  "Sort": 57571,
-  "Speaker": 57572,
-  "Spinner": 57573,
-  "Spreadsheet": 57574,
-  "Star": 57575,
-  "StarFilled": 57576,
-  "StarSlash": 57577,
-  "Stop": 57578,
-  "StopCircle": 57579,
-  "StopFilled": 57580,
-  "Styles": 57581,
-  "Sun": 57582,
-  "SunFilled": 57583,
-  "SunHorizon": 57584,
-  "Tasks": 57585,
-  "Team": 57586,
-  "Temperature": 57587,
-  "TemperatureSimple": 57588,
-  "TextAa": 57589,
-  "TextBold": 57590,
-  "TextItalics": 57591,
-  "TextUnderline": 57592,
-  "ThumbsDown": 57593,
-  "ThumbsDownFilled": 57594,
-  "ThumbsUp": 57595,
-  "ThumbsUpFilled": 57596,
-  "Timer": 57597,
-  "Toggles": 57598,
-  "Token": 57599,
-  "Tool": 57600,
-  "Trash": 57601,
-  "Trust": 57602,
-  "Upload": 57603,
-  "User": 57604,
-  "UserCircle": 57605,
-  "Users": 57606,
-  "Verified": 57607,
-  "Voice": 57608,
-  "Warning": 57609,
-  "WarningCircle": 57610,
-  "WarningShield": 57611,
-  "Workspace": 57612,
-  "Wrench": 57613,
-  "WrenchFilled": 57614,
-  "X": 57615,
-  "XCircle": 57616,
-  "GitMergeQueue": 57617,
-  "Orbit": 57618,
-  "SidebarRight": 57619,
-  "Bluetooth": 57621,
-  "BluetoothSlash": 57622,
-  "Bookmark": 57623,
-  "ComputerClassic": 57624,
-  "Linux": 57625,
-  "Windows": 57626,
-  "AgentSimple": 57627,
-  "AgentsSimple": 57628,
-  "ArrowClockwise": 57629,
-  "ArrowCounterClockwise": 57630,
-  "MinimizeBottomLeft": 57631,
-  "MinimizeBottomRight": 57632,
-  "MinimizeTopLeft": 57633,
-  "MinimizeTopRight": 57634,
-  "EyeFrame": 57635,
-  "Frame": 57636,
-  "Hammer": 57637,
-  "HealthConnect": 57638,
-  "Heart": 57639,
-  "Scale": 57640,
-  "ArrowDownLeft": 57641,
-  "ArrowDownRight": 57642,
-  "ArrowUpLeft": 57643,
-  "Bank": 57644,
-  "Goal": 57645,
-  "ProgressQuarter": 57646,
-  "UsageGaugeHigh": 57647,
-  "UsageGaugeMiddle": 57648,
-  "EditFilled": 57649,
-  "Quote": 57650,
-  "MemorySlash": 57651,
-  "AddLarge": 57652,
-  "Ticket": 57653,
-  "WindowNew": 57654,
-  "BookmarkFilled": 57655,
-  "AlignStretch": 57656,
-  "ArrowLine": 57657,
-  "Crop": 57658,
-  "Diagram": 57659,
-  "Dropdown": 57660,
-  "Eraser": 57661,
-  "EyeDropper": 57662,
-  "FrameHash": 57663,
-  "Heading1": 57664,
-  "Heading2": 57665,
-  "Heading3": 57666,
-  "JustifyCenter": 57667,
-  "LineHeight": 57668,
-  "LineSegment": 57669,
-  "Outdent": 57670,
-  "Sigma": 57671,
-  "Table": 57672,
-  "TextAlignCenter": 57673,
-  "TextAlignJustify": 57674,
-  "TextAlignLeft": 57675,
-  "TextAlignRight": 57676,
-  "TextHighlight": 57677,
-  "TextT": 57678,
-  "ZoomIn": 57679,
-  "ZoomOut": 57680,
-  "AlignCenter": 57681,
-  "AlignEnd": 57682,
-  "AlignStart": 57683,
-  "CornerBottomLeft": 57684,
-  "CornerBottomRight": 57685,
-  "CornerTopLeft": 57686,
-  "CornerTopRight": 57687,
-  "JustifyEnd": 57688,
-  "JustifySpaceBetween": 57689,
-  "JustifyStart": 57690,
-  "LetterSpacing": 57691,
-  "TableCellSplit": 57692,
-  "TableCellsMerge": 57693,
-  "TableColumnDelete": 57694,
-  "TableColumnInsertLeft": 57695,
-  "TableColumnInsertRight": 57696,
-  "TableRowDelete": 57697,
-  "TableRowInsertAbove": 57698,
-  "TableRowInsertBelow": 57699,
-  "Smiley": 57719,
-  "SmileyAdd": 57720,
-  "SideBottom": 57721,
-  "SideLeft": 57722,
-  "SideRight": 57723,
-  "SideTop": 57724,
-  "Comment": 57729,
-  "CommentFilled": 57730,
-  "FolderLink": 57732,
-  "ArrowBendUpLeft": 57733,
-  "Circle": 57734,
-  "Github": 57735,
-  "Images": 57736,
-  "SpeakerSlash": 57737,
-  "CirclesAdd": 57738
- },
- "secondary": {
-  "AlignCenter": 57700,
-  "AlignEnd": 57701,
-  "AlignStart": 57702,
-  "CornerBottomLeft": 57703,
-  "CornerBottomRight": 57704,
-  "CornerTopLeft": 57705,
-  "CornerTopRight": 57706,
-  "JustifyEnd": 57707,
-  "JustifySpaceBetween": 57708,
-  "JustifyStart": 57709,
-  "LetterSpacing": 57710,
-  "TableCellSplit": 57711,
-  "TableCellsMerge": 57712,
-  "TableColumnDelete": 57713,
-  "TableColumnInsertLeft": 57714,
-  "TableColumnInsertRight": 57715,
-  "TableRowDelete": 57716,
-  "TableRowInsertAbove": 57717,
-  "TableRowInsertBelow": 57718,
-  "SideBottom": 57725,
-  "SideLeft": 57726,
-  "SideRight": 57727,
-  "SideTop": 57728,
-  "JustifyCenter": 57731
- },
- "next": 57739,
- "wght": {
-  "16": {
-   "lo": 0.8,
-   "hi": 1.25
-  },
-  "20": {
-   "lo": 1.125,
-   "hi": 1.8
-  }
- },
- "anim": [
-  "Artifacts",
-  "Chart",
-  "Chats",
-  "Clock",
-  "Code",
-  "Download",
-  "Lightbulb",
-  "Palette",
-  "Projects",
-  "Signpost",
-  "Tasks",
-  "Tool"
- ],
- "animLoop": [
-  "Code"
- ],
- "animDur": {
-  "Palette": 800
- },
- "animDurOut": {
-  "Palette": 0
- },
- "animEase": {
-  "Palette": "ease-out"
- }
-}`);
-      iconCodepoints = iconFontManifest.icons;
-      secondaryIconCodepoints = iconFontManifest.secondary;
-      nextIconCodepoint = iconFontManifest.next;
-      iconMasterWeights = iconFontManifest.wght;
-      animatedIconNames = iconFontManifest.anim;
-      loopingIconNames = iconFontManifest.animLoop;
-      iconAnimationDurations = iconFontManifest.animDur;
-      iconAnimationExitDurations = iconFontManifest.animDurOut;
-      iconAnimationEasings = iconFontManifest.animEase;
-      iconManifest = iconFontManifest;
-    });
-    initializeIconAccessibility = () => {};
-    DEFAULT_ICON_SIZE = "md";
-    initializeIcons = initializeOnce(() => {
-      initializeCdsRoot();
-      initializeRemScale();
-      initializeIconManifest();
-      initializeIconAccessibility();
-      jsxIcons = toModuleNamespace(
-        loadJsxNamespace(),
-        1,
-      );
-      iconSizeMetrics = {
-        xs: {
-          px: 12,
-          master: "small",
-          stroke: {
-            regular: 0.8,
-          },
-        },
-        sm: {
-          px: 16,
-          master: "small",
-          stroke: {
-            regular: 1,
-            strong: 1.25,
-          },
-        },
-        md: {
-          px: 20,
-          master: "base",
-          stroke: {
-            regular: 1.2,
-            strong: 1.5,
-          },
-        },
-        lg: {
-          px: 24,
-          master: "base",
-          stroke: {
-            regular: 1.4,
-          },
-        },
-        xl: {
-          px: 28,
-          master: "base",
-          stroke: {
-            regular: 1.6,
-          },
-        },
-        xxl: {
-          px: 32,
-          master: "base",
-          stroke: {
-            regular: 1.8,
-          },
-        },
-      };
-      iconSizes = ["xs", "sm", "md", "lg", "xl", "xxl"];
-      primaryIconGlyphs = iconManifest.icons;
-      secondaryIconGlyphs = iconManifest.secondary ?? {};
-      animatedIcons = new Set(iconManifest.anim ?? []);
-      loopingIcons = new Set(iconManifest.animLoop ?? []);
-      animationDurations = iconManifest.animDur ?? {};
-      animationExitDurations = iconManifest.animDurOut ?? {};
-      animationEasings = iconManifest.animEase ?? {};
-      iconWeightBounds = iconManifest.wght;
-      [MIN_ICON_FONT_WEIGHT, MAX_ICON_FONT_WEIGHT] = [400, 700];
-      customIconBaseStyle = {
-        flexShrink: 0,
-      };
-      iconFontStyles = Object.freeze({
-        xs: createIconSizeStyles("xs"),
-        sm: createIconSizeStyles("sm"),
-        md: createIconSizeStyles("md"),
-        lg: createIconSizeStyles("lg"),
-        xl: createIconSizeStyles("xl"),
-        xxl: createIconSizeStyles("xxl"),
-      });
-    });
-    DEFAULT_COLLISION_PADDING = 5;
-    getZeroInsetSnapshot = () => 0;
-    subscribeInsetNoop = () => () => {
-      return;
-    };
-    initializeCollisionPadding = initializeOnce(() => {
-      initializeSafeObservers();
-      initializeIsomorphicLayoutEffect();
-      initializeCdsRoot();
-      reactCollisionPadding = toModuleNamespace(
-        loadReactNamespace(),
-        1,
-      );
-      jsxCollisionPadding = toModuleNamespace(
-        loadJsxNamespace(),
-        1,
-      );
-      desktopTitlebarStores = new WeakMap();
-      collisionPaddingContext =
-        reactCollisionPadding.createContext<I.CollisionPaddingContext | null>(
-          null,
-        );
-    });
-    initializeSurfaces = initializeOnce(() => {
-      elevationSurfaceNames = {
-        panel: "surface-2",
-        popover: "surface-3",
-      };
-      elevationShadowClasses = {
-        panel: "shadow-panel-sm",
-        popover: "shadow-panel",
-      };
-      surfaceBackgroundClasses = {
-        "surface-2": "bg-surface-2",
-        "surface-3": "bg-surface-3",
-      };
-      focusShadowByMode = {
-        light:
-          "inset 0 0 0 1px var(--cds-page-bg), 0 0 0 1px var(--cds-fill-accent), 0 0 6px 1px var(--cds-bg-accent)",
-        dark: "inset 0 0 0 1px var(--cds-page-bg), 0 0 0 1px var(--cds-fill-accent), 0 0 6px 1px hsl(from var(--cds-role-accent-600) h s l / 60%)",
-      };
-      dangerFocusShadowByMode = {
-        light:
-          "inset 0 0 0 1px var(--cds-page-bg), 0 0 0 1px var(--cds-fill-danger), 0 0 6px 1px var(--cds-bg-danger)",
-        dark: "inset 0 0 0 1px var(--cds-page-bg), 0 0 0 1px var(--cds-fill-danger), 0 0 6px 1px hsl(from var(--cds-role-danger-600) h s l / 60%)",
-      };
-    });
-    FOCUSES_NOTHING_ATTRIBUTE = "data-cds-focuses-nothing";
-    MENU_ANCHOR_SELECTOR =
-      '[data-cds="Menu"], [data-cds="ContextMenu"], [data-cds="DropdownButton"], [data-cds="SplitDropdownButton"], [data-cds="ModelSelector"]';
-    initializeMenuContexts = initializeOnce(() => {
-      reactMenuContexts = toModuleNamespace(
-        loadReactNamespace(),
-        1,
-      );
-      menuTriggerContext =
-        reactMenuContexts.createContext<O.MenuRootState | null>(null);
-      defaultSubmenuState = {
-        label: null,
-        open: false,
-      };
-      submenuStateContext =
-        reactMenuContexts.createContext(defaultSubmenuState);
-      contextMenuContext = reactMenuContexts.createContext(false);
-      menuBarContext = reactMenuContexts.createContext(false);
-      menuSheetLabelsContext = reactMenuContexts.createContext<O.MenuLabels>({
-        sheetTitle: undefined,
-        backLabel: undefined,
-        closeLabel: undefined,
-      });
-      menuRootIdentityContext =
-        reactMenuContexts.createContext<React.RefObject<O.OverlayActions | null> | null>(
-          null,
-        );
-      menuIsOpenContext =
-        reactMenuContexts.createContext<React.RefObject<O.OverlayActions | null> | null>(
-          null,
-        );
-    });
-    menuScrollClasses =
-      "min-h-0 overflow-y-auto scroll-fade-y rounded-[inherit] border-b-[length:var(--cds-ring-inner)] border-transparent p-1";
-    menuBodyScrollClasses =
-      "min-h-0 flex-1 overflow-y-auto scroll-fade-y border-b-[length:var(--cds-ring-inner)] border-transparent p-1";
-    menuHeaderClasses = "shrink-0 px-1 pt-1";
-    menuFooterClasses = "-mt-1 shrink-0 px-1 pb-1";
-    MENU_ITEM_HEIGHT_CSS = "max(var(--cds-h-control), var(--cds-leading-body))";
-    initializeMenuScrollContent = initializeOnce(() => {
-      initializeClassNames();
-      initializePresentationMode();
-      initializeNpmDependency();
-      jsxMenuScrollContent = toModuleNamespace(
-        loadJsxNamespace(),
-        1,
-      );
-    });
-    initializeKeyboardContextMenuFocus = initializeOnce(() => {
-      initializeMenuContexts();
-      reactKeyboardContextMenuFocus = toModuleNamespace(
-        loadReactNamespace(),
-        1,
-      );
-      keyboardContextMenuRoots = new WeakMap();
-    });
-    TEXT_ENTRY_SELECTOR =
-      "input:not([type='hidden']):not([disabled]),[contenteditable]:not([contenteditable='false']),textarea:not([disabled])";
-    initializeTextEntrySelector = () => {};
-    initializeSafeBlur = initializeOnce(() => {
-      initializeElementAccess();
-    });
-  };
-}

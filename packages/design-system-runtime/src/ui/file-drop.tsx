@@ -13,19 +13,43 @@ import { loadJsxNamespace, loadReactNamespace } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
 import { KitIcon } from "./property-icons";
 
-var reactFileDropTarget: ReactNamespace;
-var jsxFileDropTarget: JsxNamespace;
-var jsxFileDropHints: JsxNamespace;
-var reactFileDropUiFileDrop: ReactNamespace;
-var jsxFileDropUiFileDrop: JsxNamespace;
-var jsxFileDropContent: JsxNamespace;
-var reactpC: ReactNamespace;
-var jsxFileDropOverlay: JsxNamespace;
-var FILE_DROP_RING_CLASS: string;
-var FILE_DROP_FADE_CLASS: string;
-var FILE_DROP_RING_ENTER_CLASS: string;
-var FILE_DROP_LABEL_ENTER_CLASS: string;
-var FILE_DROP_ICON_ENTER_CLASS: string;
+const reactFileDropTarget: ReactNamespace = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxFileDropTarget: JsxNamespace = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const jsxFileDropHints: JsxNamespace = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const reactFileDropUiFileDrop: ReactNamespace = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxFileDropUiFileDrop: JsxNamespace = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const jsxFileDropContent: JsxNamespace = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const reactpC: ReactNamespace = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxFileDropOverlay: JsxNamespace = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const FILE_DROP_RING_CLASS: string = "shadow-[inset_0_0_0_2px_var(--cds-fill-accent)]";
+const FILE_DROP_FADE_CLASS: string = "motion-safe:animate-[cds-fade-in_0.15s_cubic-bezier(0.215,0.61,0.355,1)]";
+const FILE_DROP_RING_ENTER_CLASS: string = "motion-safe:animate-[mc-drop-ring-in_0.15s_cubic-bezier(0.215,0.61,0.355,1)]";
+const FILE_DROP_LABEL_ENTER_CLASS: string = "motion-safe:animate-[cds-fade-in_0.2s_cubic-bezier(0.215,0.61,0.355,1)_0.08s_backwards]";
+const FILE_DROP_ICON_ENTER_CLASS: string = "motion-safe:animate-[mc-drop-icon-rise_0.22s_cubic-bezier(0.215,0.61,0.355,1)_var(--rise-delay,0ms)_backwards]";
 function dataTransferHasFiles(
   dataTransfer: DataTransfer | null,
 ): dataTransfer is DataTransfer {
@@ -277,48 +301,3 @@ export {
   reactpC,
   useFileDrop,
 };
-export function installUiFileDrop(): () => void {
-  return () => {
-    reactFileDropTarget = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxFileDropTarget = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    jsxFileDropHints = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    reactFileDropUiFileDrop = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxFileDropUiFileDrop = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    jsxFileDropContent = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    reactpC = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxFileDropOverlay = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    FILE_DROP_RING_CLASS = "shadow-[inset_0_0_0_2px_var(--cds-fill-accent)]";
-    FILE_DROP_FADE_CLASS =
-      "motion-safe:animate-[cds-fade-in_0.15s_cubic-bezier(0.215,0.61,0.355,1)]";
-    FILE_DROP_RING_ENTER_CLASS =
-      "motion-safe:animate-[mc-drop-ring-in_0.15s_cubic-bezier(0.215,0.61,0.355,1)]";
-    FILE_DROP_LABEL_ENTER_CLASS =
-      "motion-safe:animate-[cds-fade-in_0.2s_cubic-bezier(0.215,0.61,0.355,1)_0.08s_backwards]";
-    FILE_DROP_ICON_ENTER_CLASS =
-      "motion-safe:animate-[mc-drop-icon-rise_0.22s_cubic-bezier(0.215,0.61,0.355,1)_var(--rise-delay,0ms)_backwards]";
-  };
-}

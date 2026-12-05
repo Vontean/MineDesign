@@ -36,15 +36,34 @@ import { Select } from "../ui/select";
 import { TextArea } from "../ui/text-area";
 import { TextInput } from "../ui/text-input";
 
-var jsxAddTokenDialog: typeof JsxRuntime;
-var NEW_TOKEN_GROUP_SENTINEL: string;
-var TOKEN_LENGTH_VALIDATION_MESSAGES: Record<ScalarTokenKind, string>;
-var PASSWORD_MANAGER_IGNORE_PROPS: Record<string, string>;
-var formatNumberWithUnit: (value: number, unit: string) => string;
-var NUMBER_INPUT_SELECTOR: string;
-var stripAddDialogNamespace: (name: string, namespace: string) => string;
-var ADD_DIALOG_ROW_CLASS_NAME: string;
-var ADD_DIALOG_HELP_CLASS_NAME: string;
+const jsxAddTokenDialog: typeof JsxRuntime = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const NEW_TOKEN_GROUP_SENTINEL: string = "\x00new";
+const TOKEN_LENGTH_VALIDATION_MESSAGES: Record<ScalarTokenKind, string> = {
+  spacing: "Not a length — try 8px or 0.5rem.",
+  radius: "Not a length — try 8px or 0.5rem.",
+  extra: "Not a plain CSS value.",
+};
+const PASSWORD_MANAGER_IGNORE_PROPS: Record<string, string> = {
+  autoComplete: "off",
+  "data-1p-ignore": "true",
+  "data-lpignore": "true",
+  "data-bwignore": "true",
+  "data-form-type": "other",
+};
+const formatNumberWithUnit: (value: number, unit: string) => string = (numberValue: number, unit: string) =>
+  String(Math.round(numberValue * 1e6) / 1e6) + unit;
+const NUMBER_INPUT_SELECTOR: string = '[data-cds="NumberInput"] input';
+const stripAddDialogNamespace: (name: string, namespace: string) => string = (name: string, namespace: string) =>
+  namespace !== "" &&
+  name.startsWith(namespace) &&
+  name.length > namespace.length
+    ? name.slice(namespace.length)
+    : name;
+const ADD_DIALOG_ROW_CLASS_NAME: string = "ds-addd-row grid grid-cols-[var(--pp-label-w)_minmax(0,1fr)] items-center gap-x-sm gap-y-1";
+const ADD_DIALOG_HELP_CLASS_NAME: string = "truncate text-footnote font-normal leading-normal text-muted select-none";
 function addTokenDialogTitle(request: AddTokenRequest): string {
   switch (request.kind) {
     case "color":
@@ -1311,37 +1330,3 @@ export {
   validateNewTokenValue,
   validateNewTypeField,
 };
-export function installEditorAddTokenDialog(): () => void {
-  return () => {
-    jsxAddTokenDialog = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    NEW_TOKEN_GROUP_SENTINEL = "\x00new";
-    TOKEN_LENGTH_VALIDATION_MESSAGES = {
-      spacing: "Not a length — try 8px or 0.5rem.",
-      radius: "Not a length — try 8px or 0.5rem.",
-      extra: "Not a plain CSS value.",
-    };
-    PASSWORD_MANAGER_IGNORE_PROPS = {
-      autoComplete: "off",
-      "data-1p-ignore": "true",
-      "data-lpignore": "true",
-      "data-bwignore": "true",
-      "data-form-type": "other",
-    };
-    formatNumberWithUnit = (numberValue: number, unit: string) =>
-      String(Math.round(numberValue * 1e6) / 1e6) + unit;
-    NUMBER_INPUT_SELECTOR = '[data-cds="NumberInput"] input';
-    stripAddDialogNamespace = (name: string, namespace: string) =>
-      namespace !== "" &&
-      name.startsWith(namespace) &&
-      name.length > namespace.length
-        ? name.slice(namespace.length)
-        : name;
-    ADD_DIALOG_ROW_CLASS_NAME =
-      "ds-addd-row grid grid-cols-[var(--pp-label-w)_minmax(0,1fr)] items-center gap-x-sm gap-y-1";
-    ADD_DIALOG_HELP_CLASS_NAME =
-      "truncate text-footnote font-normal leading-normal text-muted select-none";
-  };
-}

@@ -12,19 +12,31 @@ import { StaticPreviewFrame } from "./static-preview";
 import { createLiveSwatch, reactSwatchPreview, swatchHeadKey, swatchRuntimeKey } from "./swatch-runtime";
 import { toModuleNamespace } from "../module-helpers";
 
-var reactPreviewNotice: typeof import("react");
-var previewStaticNoticeShown: boolean;
-var previewStaticNoticeSubscribers: Set<() => void>;
-var jsxSwatchPreview: typeof import("react/jsx-runtime");
-var previewOwnerSequence: number;
-var PREVIEW_UPDATE_DEBOUNCE_MS: number;
-var normalizedPreviewHeight: (height: number) => number;
-var DEFAULT_STATIC_PREVIEW_PAGE_WIDTH: number;
-var PREVIEW_POOL_ENABLED_BY_DEFAULT: boolean;
-var STATIC_PREVIEW_NOTICE: string;
+const reactPreviewNotice: typeof import("react") = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+var previewStaticNoticeShown: boolean = false;
+const previewStaticNoticeSubscribers: Set<() => void> = new Set();
+const jsxSwatchPreview: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+var previewOwnerSequence: number = 0;
+const PREVIEW_UPDATE_DEBOUNCE_MS: number = 400;
+function normalizedPreviewHeight(height: number): number {
+  return Number.isFinite(height)
+    ? Math.min(4000, Math.max(40, Math.round(height)))
+    : 120;
+}
+const DEFAULT_STATIC_PREVIEW_PAGE_WIDTH: number = 720;
+const PREVIEW_POOL_ENABLED_BY_DEFAULT: boolean = false;
+const STATIC_PREVIEW_NOTICE: string = "Static preview — interactive swatches are temporarily switched off.";
 var PREVIEW_HEAD_STALL_TIMEOUT_MS: number;
-var MAX_PREVIEW_HEAD_STALL_RETRIES: number;
-var subscribePreviewPoolNoop: () => () => void;
+const MAX_PREVIEW_HEAD_STALL_RETRIES: number = 5;
+const subscribePreviewPoolNoop: () => () => void = () => (): void => {
+  return;
+};
 function previewStaticNoticeSnapshot(): boolean {
   return previewStaticNoticeShown;
 }
@@ -499,30 +511,6 @@ export {
 };
 export function installEditorComponentPreview(): () => void {
   return () => {
-    reactPreviewNotice = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    previewStaticNoticeShown = false;
-    previewStaticNoticeSubscribers = new Set();
-    jsxSwatchPreview = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    previewOwnerSequence = 0;
-    PREVIEW_UPDATE_DEBOUNCE_MS = 400;
-    normalizedPreviewHeight = (height: number): number =>
-      Number.isFinite(height)
-        ? Math.min(4000, Math.max(40, Math.round(height)))
-        : 120;
-    DEFAULT_STATIC_PREVIEW_PAGE_WIDTH = 720;
-    PREVIEW_POOL_ENABLED_BY_DEFAULT = false;
-    STATIC_PREVIEW_NOTICE =
-      "Static preview — interactive swatches are temporarily switched off.";
     PREVIEW_HEAD_STALL_TIMEOUT_MS = PREVIEW_POOL_IDLE_TTL_MS;
-    MAX_PREVIEW_HEAD_STALL_RETRIES = 5;
-    subscribePreviewPoolNoop = () => (): void => {
-      return;
-    };
   };
 }

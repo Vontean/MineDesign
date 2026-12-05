@@ -7,7 +7,7 @@ import type * as React from "react";
 /** Restored application module; prepare first, initialize in original order. */
 
 var LegacyStateReadFailure: Boot.LegacyFailureConstructor;
-var LEGACY_STATE_AMBIGUOUS_RETRY_MS: number;
+const LEGACY_STATE_AMBIGUOUS_RETRY_MS: number = 700;
 async function readLegacyStateFile(
   fetchFile: NonNullable<Boot.LegacyReadOptions["fetch"]>,
   path: string,
@@ -246,6 +246,5 @@ export function installFilesLegacyStateReader(): () => void {
         this.status = statusCode;
       }
     };
-    LEGACY_STATE_AMBIGUOUS_RETRY_MS = 700;
   };
 }

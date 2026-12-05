@@ -15,10 +15,16 @@ import { toModuleNamespace } from "../module-helpers";
 import { TooltipWrapper } from "../ui/color/gradient-stops";
 import { Callout } from "../ui/icons";
 
-var reactPipelineBanners: typeof import("react");
-var jsxPipelineBanners: typeof import("react/jsx-runtime");
-var PIPELINE_BANNER_STORAGE_PREFIX: string;
-var LEFT_OUT_BANNER_STORAGE_PREFIX: string;
+const reactPipelineBanners: typeof import("react") = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxPipelineBanners: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const PIPELINE_BANNER_STORAGE_PREFIX: string = "ds-pipeline-banner/";
+const LEFT_OUT_BANNER_STORAGE_PREFIX: string = "ds-left-out-banner/";
 function relativeChangeTime(timestamp: string, now: number = Date.now()): string { return uiRelativeTime(timestamp, now); }
 function countedChangeNoun(count: number, noun: string): string {
   if (noun === 'file') return uiMessage(count === 1 ? 'design-system.count.file' : 'design-system.count.files', { count });
@@ -229,17 +235,3 @@ export {
   reactPipelineBanners,
   relativeChangeTime,
 };
-export function installEditorPipelineBanners(): () => void {
-  return () => {
-    reactPipelineBanners = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxPipelineBanners = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    PIPELINE_BANNER_STORAGE_PREFIX = "ds-pipeline-banner/";
-    LEFT_OUT_BANNER_STORAGE_PREFIX = "ds-left-out-banner/";
-  };
-}

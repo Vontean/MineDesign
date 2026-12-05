@@ -10,7 +10,10 @@ import { UNCOMMENTABLE_PROPS } from "./comment-anchors";
 import { toModuleNamespace } from "../module-helpers";
 import { Button } from "../ui/buttons";
 
-var jsxEditorEmptyStates: typeof import("react/jsx-runtime");
+const jsxEditorEmptyStates: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
 var EMPTY_SECTION_HINTS: Record<Token.EmptySectionKind, string>;
 var READ_ONLY_EMPTY_SECTION_HINTS: Record<Token.EmptySectionKind, string>;
 function EmptyEditorList({
@@ -100,10 +103,6 @@ export {
 };
 export function installEditorEmptyStates(): () => void {
   return () => {
-    jsxEditorEmptyStates = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
     // MineDesign: user-facing copy calls the agent "the agent", not Claude.
     EMPTY_SECTION_HINTS = {
       get colors() { return uiMessage("design-system.emptyStates.askTheAgentForAPaletteADarkOrHighContrastThemeACheckForContrastAndColourBlindSaf"); },

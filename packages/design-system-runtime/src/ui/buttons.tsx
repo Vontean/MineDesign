@@ -10,174 +10,46 @@ import { initializeErrorReporting, initializeSafeObservers } from "./foundation"
 import { cn, Icon, iconSizeMetrics, isIconName, pixelsToScaledRem, useIconSize } from "./interactions";
 import { getControlSizeAttributes, pickLinkEventProps, useCdsLink } from "./overlays";
 
-var reacttJ: typeof React;
-var jsxForUiButtons: typeof import("react/jsx-runtime");
-var preventAndStopEvent: (event: React.SyntheticEvent) => void;
-var onContentButtonTextClasses: string;
-var buttonIndicatorMarginClass: string;
+const reacttJ: typeof React = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxForUiButtons: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const preventAndStopEvent: (event: React.SyntheticEvent) => void = (event: React.SyntheticEvent) => {
+  event.preventDefault();
+  event.stopPropagation();
+};
+const onContentButtonTextClasses: string = "text-primary font-medium focus-visible:shadow-[0_0_0_2px_rgb(255_255_255/0.7)] [&[data-initial-focus]:focus]:shadow-[0_0_0_2px_rgb(255_255_255/0.7)]";
+const buttonIndicatorMarginClass: string = "me-[calc((var(--cds-h-control)-1em-6px)/2-var(--cds-pad-md))]";
 var buttonVariants: C.VariantClasses<{
   variant?: C.ButtonVariant;
   iconOnly?: boolean;
 }>;
-var onContentButtonBackgroundClasses: string;
+const onContentButtonBackgroundClasses: string = "bg-[var(--cds-button-on-content)] backdrop-blur-md shadow-[inset_0_0_0_1px_var(--cds-button-on-content-ring)] group-focus-visible/btn:!shadow-[inset_0_0_0_1px_var(--cds-button-on-content-ring)] group-[[data-initial-focus]:focus]/btn:!shadow-[inset_0_0_0_1px_var(--cds-button-on-content-ring)] group-hover/btn:bg-[var(--cds-button-on-content-hover)] group-[[aria-haspopup][aria-expanded=true]]/btn:bg-[var(--cds-button-on-content-hover)]";
 var buttonBackgroundVariants: C.VariantClasses<{
   variant?: C.ButtonVariant;
 }>;
-var buttonGroupContext: React.Context<C.ButtonGroupState | null>;
-var joinedButtonRadiusClasses: Record<"start" | "middle" | "end", string>;
-var buttonOutsetClasses: Record<"start" | "end" | "both", string>;
-var buttonOutsetStyle: C.DesignStyle;
-var buttonIconSizeContext: React.Context<C.ResolvedIconSize | undefined>;
-var Button: C.ForwardComponent<C.ButtonElement, C.ButtonProps>;
-function isButtonActivationKey(
-  keyEvent: Pick<C.ButtonKeyEvent, "key">,
-): boolean {
-  return keyEvent.key === "Enter" || keyEvent.key === " ";
-}
-function isUnmodifiedButtonActivation(keyEvent: C.ButtonKeyEvent): boolean {
-  return (
-    isButtonActivationKey(keyEvent) &&
-    !keyEvent.ctrlKey &&
-    !keyEvent.metaKey &&
-    !keyEvent.altKey &&
-    !keyEvent.shiftKey
-  );
-}
-function useButtonGroup() {
-  return reacttJ.useContext(buttonGroupContext);
-}
-function getButtonIconSize(controlSize?: C.ControlSize): C.IconSize {
-  if (controlSize === "xs" || controlSize === "xxs") {
-    return "auto-sm";
-  }
-  if (controlSize === "lg") {
-    return "md";
-  } else {
-    return "auto";
-  }
-}
-function useButtonIconSize(controlSize?: C.ControlSize): C.ResolvedIconSize {
-  let value = useButtonGroup(),
-    contextIconSize = reacttJ.useContext(buttonIconSizeContext);
-  return useIconSize(
-    controlSize !== undefined
-      ? getButtonIconSize(controlSize)
-      : (contextIconSize ??
-          (value?.size !== undefined
-            ? getButtonIconSize(value.size)
-            : "auto")),
-  );
-}
-function getButtonIconVerticalPadding(iconSize: C.ResolvedIconSize): string {
-  return `calc((var(--cds-h-control) - ${pixelsToScaledRem(iconSizeMetrics[iconSize].px)}) / 2)`;
-}
-export {
-  Button,
-  buttonBackgroundVariants,
-  buttonGroupContext,
-  buttonIconSizeContext,
-  buttonIndicatorMarginClass,
-  buttonOutsetClasses,
-  buttonOutsetStyle,
-  buttonVariants,
-  getButtonIconSize,
-  getButtonIconVerticalPadding,
-  isButtonActivationKey,
-  isUnmodifiedButtonActivation,
-  joinedButtonRadiusClasses,
-  jsxForUiButtons,
-  onContentButtonBackgroundClasses,
-  onContentButtonTextClasses,
-  preventAndStopEvent,
-  reacttJ,
-  useButtonGroup,
-  useButtonIconSize,
+const buttonGroupContext: React.Context<C.ButtonGroupState | null> = reacttJ.createContext<C.ButtonGroupState | null>(null);
+const joinedButtonRadiusClasses: Record<"start" | "middle" | "end", string> = {
+  start: "rounded-e-none",
+  end: "rounded-s-none",
+  middle: "rounded-none",
 };
-export function installUiButtons(): () => void {
-  return () => {
-    reacttJ = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxForUiButtons = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    preventAndStopEvent = (event: React.SyntheticEvent) => {
-      event.preventDefault();
-      event.stopPropagation();
-    };
-    onContentButtonTextClasses =
-      "text-primary font-medium focus-visible:shadow-[0_0_0_2px_rgb(255_255_255/0.7)] [&[data-initial-focus]:focus]:shadow-[0_0_0_2px_rgb(255_255_255/0.7)]";
-    buttonIndicatorMarginClass =
-      "me-[calc((var(--cds-h-control)-1em-6px)/2-var(--cds-pad-md))]";
-    buttonVariants = cva(
-      "cds-reset group/btn relative isolate inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap select-none cursor-[var(--cds-cursor-interactive)] aria-disabled:cursor-default data-[disabled]:cursor-default border-0 outline-none focus-visible:outline-hidden [&[data-initial-focus]:focus]:outline-hidden rounded h-control font-sans text-body [&:disabled:not([aria-busy])]:opacity-disabled disabled:pointer-events-none transition-shadow duration-fast",
-      {
-        variants: {
-          variant: {
-            primary: `text-on-primary font-medium [--cds-shortcut-cap-ink:currentColor] ${buttonFocusClasses}`,
-            secondary: `text-primary font-normal aria-pressed:text-accent ${buttonFocusClasses}`,
-            ghost: `text-primary font-normal aria-pressed:text-accent ${buttonFocusClasses}`,
-            danger: `text-on-danger font-medium [--cds-shortcut-cap-ink:currentColor] ${dangerButtonFocusClasses}`,
-            brand: `text-on-brand font-medium [--cds-shortcut-cap-ink:currentColor] ${buttonFocusClasses}`,
-            onContent: onContentButtonTextClasses,
-            onAccent: onContentButtonTextClasses,
-          },
-          iconOnly: {
-            true: "aspect-square w-control px-0",
-            false: "px-md",
-          },
-        },
-        defaultVariants: {
-          variant: "secondary",
-          iconOnly: false,
-        },
-      },
-    );
-    onContentButtonBackgroundClasses =
-      "bg-[var(--cds-button-on-content)] backdrop-blur-md shadow-[inset_0_0_0_1px_var(--cds-button-on-content-ring)] group-focus-visible/btn:!shadow-[inset_0_0_0_1px_var(--cds-button-on-content-ring)] group-[[data-initial-focus]:focus]/btn:!shadow-[inset_0_0_0_1px_var(--cds-button-on-content-ring)] group-hover/btn:bg-[var(--cds-button-on-content-hover)] group-[[aria-haspopup][aria-expanded=true]]/btn:bg-[var(--cds-button-on-content-hover)]";
-    buttonBackgroundVariants = cva(
-      buttonFillLayerClasses,
-      {
-        variants: {
-          variant: {
-            primary:
-              "bg-fill-primary group-hover/btn:bg-fill-primary-hover group-[[aria-haspopup][aria-expanded=true]]/btn:bg-fill-primary-hover",
-            secondary: secondaryButtonFillClasses,
-            ghost:
-              "bg-transparent group-hover/btn:bg-fill-ghost-hover group-[[aria-haspopup][aria-expanded=true]]/btn:bg-fill-ghost-hover",
-            danger:
-              "bg-fill-danger group-hover/btn:bg-fill-danger-hover group-[[aria-haspopup][aria-expanded=true]]/btn:bg-fill-danger-hover",
-            brand:
-              "bg-fill-brand group-hover/btn:bg-fill-brand-hover group-[[aria-haspopup][aria-expanded=true]]/btn:bg-fill-brand-hover",
-            onContent: onContentButtonBackgroundClasses,
-            onAccent: onContentButtonBackgroundClasses,
-          },
-        },
-        defaultVariants: {
-          variant: "secondary",
-        },
-      },
-    );
-    buttonGroupContext = reacttJ.createContext<C.ButtonGroupState | null>(null);
-    joinedButtonRadiusClasses = {
-      start: "rounded-e-none",
-      end: "rounded-s-none",
-      middle: "rounded-none",
-    };
-    buttonOutsetClasses = {
-      start: "ms-outset",
-      end: "me-outset",
-      both: "mx-outset",
-    };
-    buttonOutsetStyle = {
-      "--cds-outset-x": "var(--cds-pad-md)",
-    };
-    buttonIconSizeContext = reacttJ.createContext<
-      C.ResolvedIconSize | undefined
-    >(undefined);
-    Button = reacttJ.forwardRef(
+const buttonOutsetClasses: Record<"start" | "end" | "both", string> = {
+  start: "ms-outset",
+  end: "me-outset",
+  both: "mx-outset",
+};
+const buttonOutsetStyle: C.DesignStyle = {
+  "--cds-outset-x": "var(--cds-pad-md)",
+};
+const buttonIconSizeContext: React.Context<C.ResolvedIconSize | undefined> = reacttJ.createContext<
+  C.ResolvedIconSize | undefined
+>(undefined);
+const Button: C.ForwardComponent<C.ButtonElement, C.ButtonProps> = reacttJ.forwardRef(
       (
         {
           variant: variant,
@@ -492,6 +364,119 @@ export function installUiButtons(): () => void {
             {buttonWithTooltip}
           </DeferredDisabledReasonTooltip>
         );
+      },
+    );
+function isButtonActivationKey(
+  keyEvent: Pick<C.ButtonKeyEvent, "key">,
+): boolean {
+  return keyEvent.key === "Enter" || keyEvent.key === " ";
+}
+function isUnmodifiedButtonActivation(keyEvent: C.ButtonKeyEvent): boolean {
+  return (
+    isButtonActivationKey(keyEvent) &&
+    !keyEvent.ctrlKey &&
+    !keyEvent.metaKey &&
+    !keyEvent.altKey &&
+    !keyEvent.shiftKey
+  );
+}
+function useButtonGroup() {
+  return reacttJ.useContext(buttonGroupContext);
+}
+function getButtonIconSize(controlSize?: C.ControlSize): C.IconSize {
+  if (controlSize === "xs" || controlSize === "xxs") {
+    return "auto-sm";
+  }
+  if (controlSize === "lg") {
+    return "md";
+  } else {
+    return "auto";
+  }
+}
+function useButtonIconSize(controlSize?: C.ControlSize): C.ResolvedIconSize {
+  let value = useButtonGroup(),
+    contextIconSize = reacttJ.useContext(buttonIconSizeContext);
+  return useIconSize(
+    controlSize !== undefined
+      ? getButtonIconSize(controlSize)
+      : (contextIconSize ??
+          (value?.size !== undefined
+            ? getButtonIconSize(value.size)
+            : "auto")),
+  );
+}
+function getButtonIconVerticalPadding(iconSize: C.ResolvedIconSize): string {
+  return `calc((var(--cds-h-control) - ${pixelsToScaledRem(iconSizeMetrics[iconSize].px)}) / 2)`;
+}
+export {
+  Button,
+  buttonBackgroundVariants,
+  buttonGroupContext,
+  buttonIconSizeContext,
+  buttonIndicatorMarginClass,
+  buttonOutsetClasses,
+  buttonOutsetStyle,
+  buttonVariants,
+  getButtonIconSize,
+  getButtonIconVerticalPadding,
+  isButtonActivationKey,
+  isUnmodifiedButtonActivation,
+  joinedButtonRadiusClasses,
+  jsxForUiButtons,
+  onContentButtonBackgroundClasses,
+  onContentButtonTextClasses,
+  preventAndStopEvent,
+  reacttJ,
+  useButtonGroup,
+  useButtonIconSize,
+};
+export function installUiButtons(): () => void {
+  return () => {
+    buttonVariants = cva(
+      "cds-reset group/btn relative isolate inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap select-none cursor-[var(--cds-cursor-interactive)] aria-disabled:cursor-default data-[disabled]:cursor-default border-0 outline-none focus-visible:outline-hidden [&[data-initial-focus]:focus]:outline-hidden rounded h-control font-sans text-body [&:disabled:not([aria-busy])]:opacity-disabled disabled:pointer-events-none transition-shadow duration-fast",
+      {
+        variants: {
+          variant: {
+            primary: `text-on-primary font-medium [--cds-shortcut-cap-ink:currentColor] ${buttonFocusClasses}`,
+            secondary: `text-primary font-normal aria-pressed:text-accent ${buttonFocusClasses}`,
+            ghost: `text-primary font-normal aria-pressed:text-accent ${buttonFocusClasses}`,
+            danger: `text-on-danger font-medium [--cds-shortcut-cap-ink:currentColor] ${dangerButtonFocusClasses}`,
+            brand: `text-on-brand font-medium [--cds-shortcut-cap-ink:currentColor] ${buttonFocusClasses}`,
+            onContent: onContentButtonTextClasses,
+            onAccent: onContentButtonTextClasses,
+          },
+          iconOnly: {
+            true: "aspect-square w-control px-0",
+            false: "px-md",
+          },
+        },
+        defaultVariants: {
+          variant: "secondary",
+          iconOnly: false,
+        },
+      },
+    );
+    buttonBackgroundVariants = cva(
+      buttonFillLayerClasses,
+      {
+        variants: {
+          variant: {
+            primary:
+              "bg-fill-primary group-hover/btn:bg-fill-primary-hover group-[[aria-haspopup][aria-expanded=true]]/btn:bg-fill-primary-hover",
+            secondary: secondaryButtonFillClasses,
+            ghost:
+              "bg-transparent group-hover/btn:bg-fill-ghost-hover group-[[aria-haspopup][aria-expanded=true]]/btn:bg-fill-ghost-hover",
+            danger:
+              "bg-fill-danger group-hover/btn:bg-fill-danger-hover group-[[aria-haspopup][aria-expanded=true]]/btn:bg-fill-danger-hover",
+            brand:
+              "bg-fill-brand group-hover/btn:bg-fill-brand-hover group-[[aria-haspopup][aria-expanded=true]]/btn:bg-fill-brand-hover",
+            onContent: onContentButtonBackgroundClasses,
+            onAccent: onContentButtonBackgroundClasses,
+          },
+        },
+        defaultVariants: {
+          variant: "secondary",
+        },
       },
     );
     Button.displayName = "Button";

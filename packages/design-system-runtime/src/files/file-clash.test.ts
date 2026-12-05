@@ -15,11 +15,10 @@ vi.mock("./paths", () => ({ retryFileRead: <T>(read: () => Promise<T>) => read()
 
 import type * as M from "../contracts/design-system-document";
 import { installEditorIndexFileStore } from "../editor/index-file-store";
-import { DESIGN_SYSTEM_PATHS, installModelFilePolicy } from "../model/file-policy";
+import { DESIGN_SYSTEM_PATHS } from "../model/file-policy";
 import { createFileClash } from "./file-clash";
 
 beforeAll(() => {
-  installModelFilePolicy()();
   installEditorIndexFileStore()();
   tokensPath = DESIGN_SYSTEM_PATHS.tokens;
 });

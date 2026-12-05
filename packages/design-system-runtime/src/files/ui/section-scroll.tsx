@@ -13,11 +13,17 @@ import type {
 import { loadJsxNamespace, loadReactNamespace } from "../../dependencies";
 import { toModuleNamespace } from "../../module-helpers";
 
-var reactSectionScroller: typeof React;
-var jsxLazySection: typeof JsxRuntime;
-var SECTION_SCROLL_MIN_LEAD_PX: number;
-var SECTION_SCROLL_VIEWPORT_LEAD_RATIO: number;
-var SECTION_SCROLL_ANCHOR_HOLD_MS: number;
+const reactSectionScroller: typeof React = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxLazySection: typeof JsxRuntime = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const SECTION_SCROLL_MIN_LEAD_PX: number = 40;
+const SECTION_SCROLL_VIEWPORT_LEAD_RATIO: number = 0.25;
+const SECTION_SCROLL_ANCHOR_HOLD_MS: number = 1200;
 function sectionAtScrollPosition(
   sections: SectionPosition[],
   leadY: number,
@@ -461,18 +467,3 @@ export {
   sectionsThroughTarget,
   useSectionScroller,
 };
-export function installFilesUiSectionScroll(): () => void {
-  return () => {
-    reactSectionScroller = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxLazySection = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    SECTION_SCROLL_MIN_LEAD_PX = 40;
-    SECTION_SCROLL_VIEWPORT_LEAD_RATIO = 0.25;
-    SECTION_SCROLL_ANCHOR_HOLD_MS = 1200;
-  };
-}

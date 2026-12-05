@@ -26,30 +26,40 @@ import { OVERLAY_ATTRIBUTE, useOverlayFinalFocus, usePortalContainer } from "./o
 import { reactDialog, useDialogVisualKeyboard } from "./tooltips";
 
 var dialogSurfaceClasses: string;
-var dialogMaximumHeightClasses: string;
+const dialogMaximumHeightClasses: string = "max-h-[calc(100dvh_-_max(2rem,2*var(--desktop-titlebar-inset,0px))_-_2*max(env(safe-area-inset-top,0px),env(safe-area-inset-bottom,0px)))]";
 var dialogFullHeightClasses: string;
-var dialogPopupPositionClasses: string;
-var dialogPopupTransitionClasses: string;
-var dialogBackdropClasses: string;
-var dialogStartingOpacityClass: string;
-var claudeActivityBridge: AbortController | null;
-var desktopWindowDragStripStyle: React.CSSProperties & {
+const dialogPopupPositionClasses: string = "isolate flex min-h-0 flex-1 flex-col overflow-y-auto scroll-fade-y rounded-[inherit] p-xl";
+const dialogPopupTransitionClasses: string = "transition-[opacity,scale,filter] duration-base ease-out motion-reduce:transition-none data-[starting-style]:opacity-0 data-[starting-style]:scale-[0.98] starting:opacity-0 starting:scale-[0.98] motion-reduce:data-[starting-style]:scale-100 data-[ending-style]:opacity-0 data-[ending-style]:scale-[0.98]";
+const dialogBackdropClasses: string = "draggable-none fixed inset-0 bg-backdrop transition-opacity duration-base ease-out motion-reduce:transition-none data-[starting-style]:opacity-0 data-[ending-style]:opacity-0 has-[~[data-nested]]:bg-transparent has-[~[data-nested]]:backdrop-blur-none";
+const dialogStartingOpacityClass: string = "starting:opacity-0";
+var claudeActivityBridge: AbortController | null = null;
+const desktopWindowDragStripStyle: React.CSSProperties & {
   WebkitAppRegion: string;
+} = {
+  height: "var(--desktop-titlebar-inset, 0px)",
+  WebkitAppRegion: "drag",
 };
-var nestedDialogOverlayClasses: string;
-var nestedDialogBlurClasses: string;
-var dialogSizeClasses: Record<
+const nestedDialogOverlayClasses: string = "after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:bg-backdrop after:opacity-0 after:z-50 after:transition-opacity after:duration-base after:ease-out data-[nested-dialog-open]:after:opacity-100";
+const nestedDialogBlurClasses: string = "data-[nested-dialog-open]:blur-[2px]";
+const dialogSizeClasses: Record<
   "sm" | "md" | "lg" | "xl" | "2xl" | "3xl",
   string
->;
-var dialogZIndexClassPattern: RegExp;
+> = {
+  sm: "max-w-[400px]",
+  md: "max-w-[520px]",
+  lg: "max-w-[720px]",
+  xl: "max-w-[880px]",
+  "2xl": "max-w-[1024px]",
+  "3xl": "max-w-[1152px]",
+};
+const dialogZIndexClassPattern: RegExp = /(^|\s)!?-?z-/;
 var dialogStateContext: React.Context<boolean | "trap-focus" | undefined>;
 var confirmationDialogContext: React.Context<boolean>;
-var dialogTitleClasses: string;
-var largeDialogTitleClasses: string;
-var dialogDescriptionSmallSpacing: string;
-var dialogDescriptionLargeSpacing: string;
-var dialogDescriptionClasses: string;
+const dialogTitleClasses: string = "text-heading font-medium break-words";
+const largeDialogTitleClasses: string = "text-title font-semibold break-words";
+const dialogDescriptionSmallSpacing: string = "-mt-0.5";
+const dialogDescriptionLargeSpacing: string = "-mt-1";
+const dialogDescriptionClasses: string = "mt-1 text-body font-normal text-secondary break-words";
 var dialogTriggerRefContext: React.Context<
   React.RefObject<HTMLButtonElement | null> | undefined
 >;
@@ -58,8 +68,8 @@ var DialogTrigger: ForwardComponent<
   HTMLButtonElement,
   import("@base-ui/react/dialog").Dialog.Trigger.Props<void>
 >;
-var DIALOG_AUTOFILL_WAIT_MS: number;
-var DIALOG_HIDDEN_SELECTOR: string;
+const DIALOG_AUTOFILL_WAIT_MS: number = 250;
+const DIALOG_HIDDEN_SELECTOR: string = '[aria-hidden="true"], [inert]';
 var DialogPopupInner: ForwardComponent<HTMLDivElement, DialogPopupInnerProps>;
 var ConfirmationDialogPopupInner: ForwardComponent<
   HTMLDivElement,
@@ -67,15 +77,20 @@ var ConfirmationDialogPopupInner: ForwardComponent<
 >;
 var DialogPopup: ForwardComponent<HTMLDivElement, DialogPopupProps>;
 var DialogTitle: ForwardComponent<HTMLHeadingElement, DialogTitleProps>;
-var dialogCloseButtonOutsetClasses: string;
+const dialogCloseButtonOutsetClasses: string = "-me-pad-sm -mt-pad-sm";
 var DialogDescription: ForwardComponent<
   HTMLParagraphElement,
   DialogDescriptionProps
 >;
-var dialogFooterAlignmentClasses: Record<
+const dialogFooterAlignmentClasses: Record<
   "start" | "center" | "end" | "between",
   string
->;
+> = {
+  start: "sm:justify-start",
+  center: "sm:justify-center",
+  end: "sm:justify-end",
+  between: "sm:justify-between",
+};
 var Dialog: {
   Root: typeof DialogRoot;
   Trigger: typeof DialogTrigger;
@@ -711,44 +726,12 @@ export {
 export function installUiDialog(): () => void {
   return () => {
     dialogSurfaceClasses = `${getSurfaceClasses("popover")} shadow-panel-lg`;
-    dialogMaximumHeightClasses =
-      "max-h-[calc(100dvh_-_max(2rem,2*var(--desktop-titlebar-inset,0px))_-_2*max(env(safe-area-inset-top,0px),env(safe-area-inset-bottom,0px)))]";
     dialogFullHeightClasses = `fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col w-[calc(100vw-2rem)] ${dialogMaximumHeightClasses} ${dialogSurfaceClasses} cds-reset text-body font-normal text-primary outline-none focus-visible:outline-hidden`;
-    dialogPopupPositionClasses =
-      "isolate flex min-h-0 flex-1 flex-col overflow-y-auto scroll-fade-y rounded-[inherit] p-xl";
-    dialogPopupTransitionClasses =
-      "transition-[opacity,scale,filter] duration-base ease-out motion-reduce:transition-none data-[starting-style]:opacity-0 data-[starting-style]:scale-[0.98] starting:opacity-0 starting:scale-[0.98] motion-reduce:data-[starting-style]:scale-100 data-[ending-style]:opacity-0 data-[ending-style]:scale-[0.98]";
-    dialogBackdropClasses =
-      "draggable-none fixed inset-0 bg-backdrop transition-opacity duration-base ease-out motion-reduce:transition-none data-[starting-style]:opacity-0 data-[ending-style]:opacity-0 has-[~[data-nested]]:bg-transparent has-[~[data-nested]]:backdrop-blur-none";
-    dialogStartingOpacityClass = "starting:opacity-0";
-    claudeActivityBridge = null;
-    desktopWindowDragStripStyle = {
-      height: "var(--desktop-titlebar-inset, 0px)",
-      WebkitAppRegion: "drag",
-    };
-    nestedDialogOverlayClasses =
-      "after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:bg-backdrop after:opacity-0 after:z-50 after:transition-opacity after:duration-base after:ease-out data-[nested-dialog-open]:after:opacity-100";
-    nestedDialogBlurClasses = "data-[nested-dialog-open]:blur-[2px]";
-    dialogSizeClasses = {
-      sm: "max-w-[400px]",
-      md: "max-w-[520px]",
-      lg: "max-w-[720px]",
-      xl: "max-w-[880px]",
-      "2xl": "max-w-[1024px]",
-      "3xl": "max-w-[1152px]",
-    };
-    dialogZIndexClassPattern = /(^|\s)!?-?z-/;
     dialogStateContext = reactDialog.createContext<
       boolean | "trap-focus" | undefined
     >(undefined);
     confirmationDialogContext =
       reactDialog.createContext(false);
-    dialogTitleClasses = "text-heading font-medium break-words";
-    largeDialogTitleClasses = "text-title font-semibold break-words";
-    dialogDescriptionSmallSpacing = "-mt-0.5";
-    dialogDescriptionLargeSpacing = "-mt-1";
-    dialogDescriptionClasses =
-      "mt-1 text-body font-normal text-secondary break-words";
     dialogTriggerRefContext = reactDialog.createContext<
       React.RefObject<HTMLButtonElement | null> | undefined
     >(undefined);
@@ -768,8 +751,6 @@ export function installUiDialog(): () => void {
       },
     );
     DialogTrigger.displayName = "Dialog.Trigger";
-    DIALOG_AUTOFILL_WAIT_MS = 250;
-    DIALOG_HIDDEN_SELECTOR = '[aria-hidden="true"], [inert]';
     DialogPopupInner = reactDialog.forwardRef(
       (
         {
@@ -926,7 +907,6 @@ export function installUiDialog(): () => void {
       },
     );
     DialogTitle.displayName = "Dialog.Title";
-    dialogCloseButtonOutsetClasses = "-me-pad-sm -mt-pad-sm";
     (
       DialogCloseButton as typeof DialogCloseButton & {
         displayName?: string;
@@ -950,12 +930,6 @@ export function installUiDialog(): () => void {
       ),
     );
     DialogDescription.displayName = "Dialog.Description";
-    dialogFooterAlignmentClasses = {
-      start: "sm:justify-start",
-      center: "sm:justify-center",
-      end: "sm:justify-end",
-      between: "sm:justify-between",
-    };
     (
       DialogFooter as typeof DialogFooter & {
         displayName?: string;

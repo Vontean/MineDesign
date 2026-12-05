@@ -8,25 +8,74 @@ import { loadReactNamespace } from "../dependencies";
 import { DESIGN_SYSTEM_INLINE_LIMITS } from "../model/file-table";
 import { toModuleNamespace } from "../module-helpers";
 
-var reactBlobResource: typeof import("react");
+const reactBlobResource: typeof import("react") = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
 var MAX_INLINE_ASSET_BYTES: number;
 var MAX_INLINE_FONT_BYTES: number;
 var MAX_INLINE_VIDEO_BYTES: number;
-var FONT_FILE_EXTENSIONS: string[];
-var VIDEO_FILE_EXTENSIONS: string[];
-var ASSET_MIME_EXTENSIONS: Record<string, string>;
-var ASSET_EXTENSION_ALIASES: Record<string, string>;
-var FONT_FILE_ACCEPT: string;
-var ASSET_EXTENSION_MIME_TYPES: Record<string, string>;
-var MAX_BLOB_READ_BYTES: number;
-var MAX_BLOB_READ_ATTEMPTS: number;
-var BLOB_READ_RETRY_DELAY_MS: number;
-var blobDataUrlCache: Map<string, string>;
-var blobReadFailureCounts: Map<string, number>;
-var reportedBlobReadFailures: Set<string>;
-var blobReadPromises: Map<string, Promise<string | null>>;
-var blobResourceSubscribers: Set<() => void>;
-var blobResourceGeneration: number;
+const FONT_FILE_EXTENSIONS: string[] = ["woff2", "woff", "ttf", "otf"];
+const VIDEO_FILE_EXTENSIONS: string[] = ["mp4", "webm", "mov"];
+const ASSET_MIME_EXTENSIONS: Record<string, string> = {
+  "image/png": "png",
+  "image/jpeg": "jpeg",
+  "image/webp": "webp",
+  "image/gif": "gif",
+  "image/avif": "avif",
+  "image/svg+xml": "svg",
+  "video/mp4": "mp4",
+  "video/webm": "webm",
+  "video/quicktime": "mov",
+  "font/woff2": "woff2",
+  "font/woff": "woff",
+  "application/font-woff": "woff",
+  "font/ttf": "ttf",
+  "font/otf": "otf",
+};
+const ASSET_EXTENSION_ALIASES: Record<string, string> = {
+  png: "png",
+  jpg: "jpeg",
+  jpeg: "jpeg",
+  webp: "webp",
+  gif: "gif",
+  avif: "avif",
+  svg: "svg",
+  mp4: "mp4",
+  webm: "webm",
+  mov: "mov",
+  woff2: "woff2",
+  woff: "woff",
+  ttf: "ttf",
+  otf: "otf",
+};
+const FONT_FILE_ACCEPT: string = FONT_FILE_EXTENSIONS.map(
+  (extension): string => "." + extension,
+).join(",");
+const ASSET_EXTENSION_MIME_TYPES: Record<string, string> = {
+  png: "image/png",
+  jpeg: "image/jpeg",
+  webp: "image/webp",
+  gif: "image/gif",
+  avif: "image/avif",
+  svg: "image/svg+xml",
+  mp4: "video/mp4",
+  webm: "video/webm",
+  mov: "video/quicktime",
+  woff2: "font/woff2",
+  woff: "font/woff",
+  ttf: "font/ttf",
+  otf: "font/otf",
+};
+const MAX_BLOB_READ_BYTES: number = 4194304;
+const MAX_BLOB_READ_ATTEMPTS: number = 2;
+const BLOB_READ_RETRY_DELAY_MS: number = 5000;
+const blobDataUrlCache: Map<string, string> = new Map();
+const blobReadFailureCounts: Map<string, number> = new Map();
+const reportedBlobReadFailures: Set<string> = new Set();
+const blobReadPromises: Map<string, Promise<string | null>> = new Map();
+const blobResourceSubscribers: Set<() => void> = new Set();
+var blobResourceGeneration: number = 0;
 function assetFileExtension(
   fileName: string,
   mimeType: string,
@@ -331,75 +380,10 @@ export {
 };
 export function installEditorAssetResources(): () => void {
   return () => {
-    reactBlobResource = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
     MAX_INLINE_ASSET_BYTES =
       Math.floor((DESIGN_SYSTEM_INLINE_LIMITS.asset * 3) / 4) - 1024;
     MAX_INLINE_FONT_BYTES =
       Math.floor((DESIGN_SYSTEM_INLINE_LIMITS.font * 3) / 4) - 1024;
     MAX_INLINE_VIDEO_BYTES = MAX_INLINE_ASSET_BYTES;
-    FONT_FILE_EXTENSIONS = ["woff2", "woff", "ttf", "otf"];
-    VIDEO_FILE_EXTENSIONS = ["mp4", "webm", "mov"];
-    ASSET_MIME_EXTENSIONS = {
-      "image/png": "png",
-      "image/jpeg": "jpeg",
-      "image/webp": "webp",
-      "image/gif": "gif",
-      "image/avif": "avif",
-      "image/svg+xml": "svg",
-      "video/mp4": "mp4",
-      "video/webm": "webm",
-      "video/quicktime": "mov",
-      "font/woff2": "woff2",
-      "font/woff": "woff",
-      "application/font-woff": "woff",
-      "font/ttf": "ttf",
-      "font/otf": "otf",
-    };
-    ASSET_EXTENSION_ALIASES = {
-      png: "png",
-      jpg: "jpeg",
-      jpeg: "jpeg",
-      webp: "webp",
-      gif: "gif",
-      avif: "avif",
-      svg: "svg",
-      mp4: "mp4",
-      webm: "webm",
-      mov: "mov",
-      woff2: "woff2",
-      woff: "woff",
-      ttf: "ttf",
-      otf: "otf",
-    };
-    FONT_FILE_ACCEPT = FONT_FILE_EXTENSIONS.map(
-      (extension): string => "." + extension,
-    ).join(",");
-    ASSET_EXTENSION_MIME_TYPES = {
-      png: "image/png",
-      jpeg: "image/jpeg",
-      webp: "image/webp",
-      gif: "image/gif",
-      avif: "image/avif",
-      svg: "image/svg+xml",
-      mp4: "video/mp4",
-      webm: "video/webm",
-      mov: "video/quicktime",
-      woff2: "font/woff2",
-      woff: "font/woff",
-      ttf: "font/ttf",
-      otf: "font/otf",
-    };
-    MAX_BLOB_READ_BYTES = 4194304;
-    MAX_BLOB_READ_ATTEMPTS = 2;
-    BLOB_READ_RETRY_DELAY_MS = 5000;
-    blobDataUrlCache = new Map();
-    blobReadFailureCounts = new Map();
-    reportedBlobReadFailures = new Set();
-    blobReadPromises = new Map();
-    blobResourceSubscribers = new Set();
-    blobResourceGeneration = 0;
   };
 }

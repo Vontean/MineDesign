@@ -8,11 +8,93 @@ import { cn, initializeClassNames, initializeMergedRefs, initializeTranslations,
 import { getControlSizeAttributes, initializeCdsRoot } from "./overlays";
 import { textAreaBaseClasses, useFieldInvalid } from "./text-input";
 
-var reactHu: typeof React;
+const reactHu: typeof React = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
 var supportsNativeFieldSizing: boolean;
-var reactForUiTextArea: typeof React;
-var jsxFu: typeof import("react/jsx-runtime");
-var TextArea: C.ForwardComponent<HTMLTextAreaElement, C.TextAreaProps>;
+const reactForUiTextArea: typeof React = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxFu: typeof import("react/jsx-runtime") = toModuleNamespace(loadJsxNamespace(), 1);
+const TextArea: C.ForwardComponent<HTMLTextAreaElement, C.TextAreaProps> = reactForUiTextArea.forwardRef(
+      (
+        {
+          className: className,
+          rows: rows,
+          resize = "none",
+          autosize = false,
+          bare = false,
+          size: size,
+          fullWidth = true,
+          id: id,
+          "aria-describedby": ariaDescribedby,
+          "aria-invalid": ariaInvalid,
+          disabled: disabled,
+          style: style,
+          ...props
+        }: C.TextAreaProps,
+        forwardedRef: React.ForwardedRef<HTMLTextAreaElement>,
+      ) => {
+        let value: boolean = useFieldInvalid(),
+          resolvedRows = rows ?? 3,
+          enforceMinimumRows = autosize && rows !== undefined,
+          resizeClassName = resize === "y" ? "resize-y" : "resize-none",
+          autosizeClassName = autosize ? "[field-sizing:content]" : "",
+          autosizeRef = useTextAreaAutosize({
+            autosize: autosize,
+            value: props.value,
+            defaultValue: props.defaultValue,
+          }),
+          mergedRef: React.Ref<HTMLTextAreaElement> = useMergedRefs(
+            forwardedRef,
+            autosizeRef,
+          ),
+          minimumHeightClassName = enforceMinimumRows
+            ? bare
+              ? "min-h-[calc(var(--cds-textarea-rows)*1lh)]"
+              : "min-h-[calc(var(--cds-textarea-rows)*1lh+2*var(--cds-pad-sm))]"
+            : "",
+          textareaStyle = enforceMinimumRows
+            ? {
+                ...style,
+                "--cds-textarea-rows": resolvedRows,
+              }
+            : style,
+          widthClassName = fullWidth ? "w-full" : "";
+        return (
+          <baseField.Control
+            id={id}
+            aria-describedby={ariaDescribedby}
+            disabled={disabled}
+            render={
+              <textarea
+                ref={mergedRef}
+                data-cds={"TextArea"}
+                rows={resolvedRows}
+                style={textareaStyle}
+                {...getControlSizeAttributes(size)}
+                data-invalid={value || undefined}
+                aria-invalid={value || ariaInvalid}
+                {...props}
+                className={cn(
+                  "cds-reset",
+                  widthClassName,
+                  bare
+                    ? "block resize-none border-0 bg-transparent p-0 shadow-none"
+                    : `cds-input font-normal ${textAreaBaseClasses} enabled:[&:hover:not(:focus):not([data-invalid])]:shadow-field-hover focus-visible:shadow-focus data-[invalid]:focus-visible:shadow-focus-danger ${resizeClassName}`,
+                  "font-sans text-body text-primary placeholder:text-muted outline-none focus-visible:outline-hidden disabled:opacity-disabled",
+                  autosizeClassName,
+                  minimumHeightClassName,
+                  className,
+                )}
+              />
+            }
+          />
+        );
+      },
+    );
 function resizeTextAreaToContent(
   textarea: HTMLTextAreaElement,
   appliedHeightRef: React.RefObject<string>,
@@ -140,96 +222,10 @@ export function installUiTextArea(): () => void {
     initializeCdsRoot();
     initializeMergedRefs();
     initializeIsomorphicLayoutEffect();
-    reactHu = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
     supportsNativeFieldSizing =
       typeof CSS === "undefined" ||
       typeof CSS.supports !== "function" ||
       CSS.supports("field-sizing", "content");
-    reactForUiTextArea = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxFu = toModuleNamespace(loadJsxNamespace(), 1);
-    TextArea = reactForUiTextArea.forwardRef(
-      (
-        {
-          className: className,
-          rows: rows,
-          resize = "none",
-          autosize = false,
-          bare = false,
-          size: size,
-          fullWidth = true,
-          id: id,
-          "aria-describedby": ariaDescribedby,
-          "aria-invalid": ariaInvalid,
-          disabled: disabled,
-          style: style,
-          ...props
-        }: C.TextAreaProps,
-        forwardedRef: React.ForwardedRef<HTMLTextAreaElement>,
-      ) => {
-        let value: boolean = useFieldInvalid(),
-          resolvedRows = rows ?? 3,
-          enforceMinimumRows = autosize && rows !== undefined,
-          resizeClassName = resize === "y" ? "resize-y" : "resize-none",
-          autosizeClassName = autosize ? "[field-sizing:content]" : "",
-          autosizeRef = useTextAreaAutosize({
-            autosize: autosize,
-            value: props.value,
-            defaultValue: props.defaultValue,
-          }),
-          mergedRef: React.Ref<HTMLTextAreaElement> = useMergedRefs(
-            forwardedRef,
-            autosizeRef,
-          ),
-          minimumHeightClassName = enforceMinimumRows
-            ? bare
-              ? "min-h-[calc(var(--cds-textarea-rows)*1lh)]"
-              : "min-h-[calc(var(--cds-textarea-rows)*1lh+2*var(--cds-pad-sm))]"
-            : "",
-          textareaStyle = enforceMinimumRows
-            ? {
-                ...style,
-                "--cds-textarea-rows": resolvedRows,
-              }
-            : style,
-          widthClassName = fullWidth ? "w-full" : "";
-        return (
-          <baseField.Control
-            id={id}
-            aria-describedby={ariaDescribedby}
-            disabled={disabled}
-            render={
-              <textarea
-                ref={mergedRef}
-                data-cds={"TextArea"}
-                rows={resolvedRows}
-                style={textareaStyle}
-                {...getControlSizeAttributes(size)}
-                data-invalid={value || undefined}
-                aria-invalid={value || ariaInvalid}
-                {...props}
-                className={cn(
-                  "cds-reset",
-                  widthClassName,
-                  bare
-                    ? "block resize-none border-0 bg-transparent p-0 shadow-none"
-                    : `cds-input font-normal ${textAreaBaseClasses} enabled:[&:hover:not(:focus):not([data-invalid])]:shadow-field-hover focus-visible:shadow-focus data-[invalid]:focus-visible:shadow-focus-danger ${resizeClassName}`,
-                  "font-sans text-body text-primary placeholder:text-muted outline-none focus-visible:outline-hidden disabled:opacity-disabled",
-                  autosizeClassName,
-                  minimumHeightClassName,
-                  className,
-                )}
-              />
-            }
-          />
-        );
-      },
-    );
     TextArea.displayName = "TextArea";
     initializeClassNames();
     initializeTranslations();

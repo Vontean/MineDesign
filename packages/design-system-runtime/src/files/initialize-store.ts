@@ -10,7 +10,7 @@ import { hashStoreDocument, hashStoreFields, MIGRATION_SENTINEL_PATH } from "./m
 import { readJsonFileState } from "./paths";
 import { CREATED_ON_FILES_MARKER_KEY, createdOnFilesMarker, MOVED_TO_MARKER_KEY, movedToMarker, readFileMigrationMarker } from "../model/migration-markers";
 
-var ARTIFACT_REOPENED_STORAGE_KEY: string;
+const ARTIFACT_REOPENED_STORAGE_KEY: string = "appifact-reopened";
 async function initializeEmptyFilesStore(
   initOptions: Boot.InitializeStoreOptions,
 ): Promise<Boot.InitializeStoreResult> {
@@ -326,8 +326,3 @@ export {
   consumeReopenMessage,
   initializeEmptyFilesStore,
 };
-export function installFilesInitializeStore(): () => void {
-  return () => {
-    ARTIFACT_REOPENED_STORAGE_KEY = "appifact-reopened";
-  };
-}

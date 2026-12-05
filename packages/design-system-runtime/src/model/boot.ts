@@ -4,14 +4,25 @@ import type * as Model from "../contracts";
 import type * as Host from "../contracts/platform-host";
 /** Restored application module; prepare first, initialize in original order. */
 
-var EMPTY_DESIGN_SYSTEM_CONTENT: Model.DesignSystemContent;
-var DESIGN_SYSTEM_TYPE_HOST_IDS: Set<string>;
-var MIGRATION_EXEMPT_HOST_IDS: Set<string>;
-var TYPE_READONLY_REASON: string;
-var EMPTY_SYSTEM_READONLY_REASON: string;
-var UNKNOWN_EDITABILITY_REASON: string;
-var SYSTEM_LOAD_FAILURE_REASON: string;
-var EMPTY_INSTANCE_STATE: Storage.RawDocumentSeed;
+const EMPTY_DESIGN_SYSTEM_CONTENT: Model.DesignSystemContent = {
+  v: 2,
+  files: {},
+};
+const DESIGN_SYSTEM_TYPE_HOST_IDS: Set<string> = new Set([
+  "23336be2-ea67-47fa-abc1-ead8c645a326",
+  "1e573998-cfe9-4209-be31-18596f11217d",
+]);
+const MIGRATION_EXEMPT_HOST_IDS: Set<string> = new Set([
+  "a283fe26-c6ed-4bf0-bd86-47e6aca1f1ba",
+  "928bc197-cd4e-407b-be55-afcbebc88ed5",
+]);
+const TYPE_READONLY_REASON: string = "This is the Design System type itself, not a design system.";
+const EMPTY_SYSTEM_READONLY_REASON: string = "Nothing is published in this design system yet.";
+const UNKNOWN_EDITABILITY_REASON: string = "The artifact runtime here didn’t say whether you can edit, so this design system is read-only.";
+const SYSTEM_LOAD_FAILURE_REASON: string = "This design system couldn’t be loaded.";
+const EMPTY_INSTANCE_STATE: Storage.RawDocumentSeed = {
+  content: EMPTY_DESIGN_SYSTEM_CONTENT,
+};
 var DESIGN_SYSTEM_TYPE_DEMO_STATE: Storage.RawDocumentSeed;
 function normalizeSaveHome(home: unknown): "page" | "files" {
   if (home === "page") {
@@ -107,28 +118,6 @@ export {
 };
 export function installModelBoot(): () => void {
   return () => {
-    EMPTY_DESIGN_SYSTEM_CONTENT = {
-      v: 2,
-      files: {},
-    };
-    DESIGN_SYSTEM_TYPE_HOST_IDS = new Set([
-      "23336be2-ea67-47fa-abc1-ead8c645a326",
-      "1e573998-cfe9-4209-be31-18596f11217d",
-    ]);
-    MIGRATION_EXEMPT_HOST_IDS = new Set([
-      "a283fe26-c6ed-4bf0-bd86-47e6aca1f1ba",
-      "928bc197-cd4e-407b-be55-afcbebc88ed5",
-    ]);
-    TYPE_READONLY_REASON =
-      "This is the Design System type itself, not a design system.";
-    EMPTY_SYSTEM_READONLY_REASON =
-      "Nothing is published in this design system yet.";
-    UNKNOWN_EDITABILITY_REASON =
-      "The artifact runtime here didn’t say whether you can edit, so this design system is read-only.";
-    SYSTEM_LOAD_FAILURE_REASON = "This design system couldn’t be loaded.";
-    EMPTY_INSTANCE_STATE = {
-      content: EMPTY_DESIGN_SYSTEM_CONTENT,
-    };
     DESIGN_SYSTEM_TYPE_DEMO_STATE = {
       get title() { return uiMessage("design-system.boot.designSystem"); },
       content: {

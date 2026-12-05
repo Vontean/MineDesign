@@ -6,9 +6,9 @@ import { DESIGN_SYSTEM_PATHS } from "./file-policy";
 
 var PACKAGED_LIBRARY_CATALOG: Core.PackagedLibrary[];
 var REACT_LIBRARY_CATALOG: Core.PackagedLibrary[];
-var LIBRARY_NAME_PATTERN: RegExp;
-var LIBRARY_VERSION_PATTERN: RegExp;
-var PACKAGED_LIBRARY_PATH_PATTERN: RegExp;
+const LIBRARY_NAME_PATTERN: RegExp = /^[a-z][a-z0-9._-]{0,40}$/;
+const LIBRARY_VERSION_PATTERN: RegExp = /^\d{1,4}(?:\.\d{1,4}){0,2}$/;
+const PACKAGED_LIBRARY_PATH_PATTERN: RegExp = /^components\/lib\/[^/]{1,120}\.m?js$/;
 function findPackagedLibrary(
   name: string,
   catalog = PACKAGED_LIBRARY_CATALOG,
@@ -201,8 +201,5 @@ export function installModelLibraries(): () => void {
     REACT_LIBRARY_CATALOG = PACKAGED_LIBRARY_CATALOG.filter(
       (library) => library.name === "react" || library.name === "react-dom",
     );
-    LIBRARY_NAME_PATTERN = /^[a-z][a-z0-9._-]{0,40}$/;
-    LIBRARY_VERSION_PATTERN = /^\d{1,4}(?:\.\d{1,4}){0,2}$/;
-    PACKAGED_LIBRARY_PATH_PATTERN = /^components\/lib\/[^/]{1,120}\.m?js$/;
   };
 }

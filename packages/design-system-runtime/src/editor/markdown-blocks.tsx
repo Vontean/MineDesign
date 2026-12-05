@@ -11,11 +11,11 @@ import {
 import { resolveRelativeDocPath } from "./markdown-parser";
 import { toModuleNamespace } from "../module-helpers";
 
-var jsxMarkdownBlocks: typeof import("react/jsx-runtime");
-var MAX_MARKDOWN_LIST_ITEMS: number;
-var MARKDOWN_IMAGE_DATA_URL_PATTERN: RegExp;
-var MAX_MARKDOWN_TABLE_ROWS: number;
-var MAX_MARKDOWN_TABLE_COLUMNS: number;
+const jsxMarkdownBlocks: typeof import("react/jsx-runtime") = toModuleNamespace(loadJsxNamespace(), 1);
+const MAX_MARKDOWN_LIST_ITEMS: number = 500;
+const MARKDOWN_IMAGE_DATA_URL_PATTERN: RegExp = /^data:image\/(png|jpeg|gif|webp|avif|svg\+xml)(?:;[a-z0-9-]+=[a-z0-9._-]+)*(?:;base64)?,/i;
+const MAX_MARKDOWN_TABLE_ROWS: number = 500;
+const MAX_MARKDOWN_TABLE_COLUMNS: number = 64;
 
 export interface MarkdownBlockRenderContext {
   docPath?: string;
@@ -436,14 +436,3 @@ export {
   stringifyMarkdownValue,
   wrapUntrustedArtifactText,
 };
-
-export function installEditorMarkdownBlocks(): () => void {
-  return () => {
-    jsxMarkdownBlocks = toModuleNamespace(loadJsxNamespace(), 1);
-    MAX_MARKDOWN_LIST_ITEMS = 500;
-    MARKDOWN_IMAGE_DATA_URL_PATTERN =
-      /^data:image\/(png|jpeg|gif|webp|avif|svg\+xml)(?:;[a-z0-9-]+=[a-z0-9._-]+)*(?:;base64)?,/i;
-    MAX_MARKDOWN_TABLE_ROWS = 500;
-    MAX_MARKDOWN_TABLE_COLUMNS = 64;
-  };
-}

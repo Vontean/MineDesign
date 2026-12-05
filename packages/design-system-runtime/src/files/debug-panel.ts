@@ -7,15 +7,27 @@ import type * as Host from "../contracts/platform-host";
 import { cachedClaudeRoom } from "../editor/claude-delivery";
 import { filePublishEncodedBytes } from "./paths";
 
-var FILES_DEBUG_REFRESH_MS: number;
-var FILES_DEBUG_EVENT_STAGGER_MS: number;
-var FILES_DEBUG_VIEW_REFRESH_MS: number;
-var FILES_DEBUG_PANEL_DEFAULT_SIZE: Record<Debug.DebugSide, number>;
-var FILES_DEBUG_PANEL_MIN_SIZE: Record<Debug.DebugSide, number>;
-var FILES_DEBUG_TOGGLE_SHORTCUT: string;
-var createFilesDebugTabId: () => string;
-var formatFilesDebugTimestamp: (timestamp: number) => string;
-var shortDebugValue: (value: string | null | undefined) => string;
+const FILES_DEBUG_REFRESH_MS: number = 1500;
+const FILES_DEBUG_EVENT_STAGGER_MS: number = 150;
+const FILES_DEBUG_VIEW_REFRESH_MS: number = 250;
+const FILES_DEBUG_PANEL_DEFAULT_SIZE: Record<Debug.DebugSide, number> = {
+  bottom: 300,
+  right: 440,
+};
+const FILES_DEBUG_PANEL_MIN_SIZE: Record<Debug.DebugSide, number> = {
+  bottom: 140,
+  right: 300,
+};
+const FILES_DEBUG_TOGGLE_SHORTCUT: string = "Ctrl+`";
+const createFilesDebugTabId: () => string = () => Math.random().toString(36).slice(2, 6);
+const formatFilesDebugTimestamp: (timestamp: number) => string = (timestamp: number) =>
+  new Date(timestamp).toISOString().slice(11, 23);
+const shortDebugValue: (value: string | null | undefined) => string = (items: string | null | undefined) =>
+  items === undefined || items === null || items === ""
+    ? "—"
+    : items.length > 18
+      ? items.slice(0, 10) + "…" + items.slice(-4)
+      : items;
 function filesDebugEnabled(
   getStorage: () => Pick<Storage, "getItem"> | null | undefined = () =>
     globalThis.localStorage,
@@ -2046,28 +2058,3 @@ export {
   shortDebugValue,
   sortedSampleQuantile,
 };
-export function installFilesDebugPanel(): () => void {
-  return () => {
-    FILES_DEBUG_REFRESH_MS = 1500;
-    FILES_DEBUG_EVENT_STAGGER_MS = 150;
-    FILES_DEBUG_VIEW_REFRESH_MS = 250;
-    FILES_DEBUG_PANEL_DEFAULT_SIZE = {
-      bottom: 300,
-      right: 440,
-    };
-    FILES_DEBUG_PANEL_MIN_SIZE = {
-      bottom: 140,
-      right: 300,
-    };
-    FILES_DEBUG_TOGGLE_SHORTCUT = "Ctrl+`";
-    createFilesDebugTabId = () => Math.random().toString(36).slice(2, 6);
-    formatFilesDebugTimestamp = (timestamp: number) =>
-      new Date(timestamp).toISOString().slice(11, 23);
-    shortDebugValue = (items: string | null | undefined) =>
-      items === undefined || items === null || items === ""
-        ? "—"
-        : items.length > 18
-          ? items.slice(0, 10) + "…" + items.slice(-4)
-          : items;
-  };
-}

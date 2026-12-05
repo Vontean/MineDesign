@@ -6,10 +6,13 @@ import type * as Application from "../contracts/application";
 import { loadReactNamespace } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
 
-var reactAssetDrag: typeof import("react");
-var ASSET_DRAG_START_DISTANCE_PX: number;
-var ASSET_DRAG_SCROLL_EDGE_PX: number;
-var ASSET_DRAG_MAX_SCROLL_STEP_PX: number;
+const reactAssetDrag: typeof import("react") = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const ASSET_DRAG_START_DISTANCE_PX: number = 5;
+const ASSET_DRAG_SCROLL_EDGE_PX: number = 56;
+const ASSET_DRAG_MAX_SCROLL_STEP_PX: number = 18;
 function assetDropTargetsEqual(
   left: Model.AssetDropTarget | null,
   right: Model.AssetDropTarget | null,
@@ -412,14 +415,3 @@ export {
   reactAssetDrag,
   useAssetDrag,
 };
-export function installEditorAssetDrag(): () => void {
-  return () => {
-    reactAssetDrag = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    ASSET_DRAG_START_DISTANCE_PX = 5;
-    ASSET_DRAG_SCROLL_EDGE_PX = 56;
-    ASSET_DRAG_MAX_SCROLL_STEP_PX = 18;
-  };
-}

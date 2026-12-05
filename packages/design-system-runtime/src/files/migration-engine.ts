@@ -7,33 +7,48 @@ import { serializeIndexDocument, sha256 } from "../editor/index-file-store";
 import { canonicalFilePathWithinPrefix, damagedTextFiles, DEFAULT_FILE_VERSION_CAPS, fileContentBytes, fileContentContainsRuntimeMarkers, filePublishEncodedBytes, filePublishRawBytes, isPrivateProjectFile, listWritableFiles, MAX_FILE_PUBLISH_ENCODED_BYTES, MIGRATION_MANIFEST_PATH, normalizeFilePublishInput, PROJECT_FILE_PREFIX, readJsonFileState, removeUnpublishableMigrationFiles, validateFilePath } from "./paths";
 import { activeConvertingMarker, CONVERTED_FROM_MARKER_KEY, convertedFromMarker, CONVERTING_MARKER_KEY, MIGRATION_LOCK_TTL_MS, MOVED_TO_MARKER_KEY, movedToMarker, readConvertingMarker, readFileMigrationMarker, readMovedToMarker } from "../model/migration-markers";
 
-var isPublishableFilePath: (path: string) => boolean;
-var MIGRATION_LEASE_TTL_MS: number;
-var MIGRATION_LEASE_RENEWAL_MS: number;
-var MIGRATION_BATCH_MAX_FILES: number;
-var MIGRATION_BATCH_MAX_BYTES: number;
-var MIGRATION_PUBLISH_SPACING_MS: number;
-var MIGRATION_MAX_STORE_RECHECKS: number;
-var MIGRATION_RETRY_INITIAL_MS: number;
-var MIGRATION_RETRY_MAX_MS: number;
-var MIGRATION_PUBLISH_RETRY_WINDOW_MS: number;
-var MIGRATION_UPSTREAM_RETRY_WINDOW_MS: number;
-var LEGACY_DATABASE_LIST_LIMIT: number;
+const isPublishableFilePath: (path: string) => boolean = (path): boolean =>
+  validateFilePath(path) === undefined;
+const MIGRATION_LEASE_TTL_MS: number = 120000;
+const MIGRATION_LEASE_RENEWAL_MS: number = 45000;
+const MIGRATION_BATCH_MAX_FILES: number = 200;
+const MIGRATION_BATCH_MAX_BYTES: number = 15728640;
+const MIGRATION_PUBLISH_SPACING_MS: number = 3000;
+const MIGRATION_MAX_STORE_RECHECKS: number = 3;
+const MIGRATION_RETRY_INITIAL_MS: number = 2000;
+const MIGRATION_RETRY_MAX_MS: number = 30000;
+const MIGRATION_PUBLISH_RETRY_WINDOW_MS: number = 300000;
+const MIGRATION_UPSTREAM_RETRY_WINDOW_MS: number = 30000;
+const LEGACY_DATABASE_LIST_LIMIT: number = 1000;
 var MIGRATION_SENTINEL_PATH: string;
 var MigrationConfigError: new (message: string) => Error;
-var PUBLIC_STORE_READ_LEVELS: string[];
-var storePathParts: (path: string) => string[];
-var storePathHasPrefix: (parts: string[], prefix: string[]) => boolean;
-var allowlistedStorePath: (
+const PUBLIC_STORE_READ_LEVELS: string[] = ["view", "interact", "admin", "owner"];
+const storePathParts: (path: string) => string[] = (path) =>
+  path.split("/").filter((segment): boolean => segment !== "");
+const storePathHasPrefix: (parts: string[], prefix: string[]) => boolean = (items, prefixParts) =>
+  prefixParts.length <= items.length &&
+  prefixParts.every((segment, index): boolean => segment === items[index]);
+const allowlistedStorePath: (
   entry: Model.FilesMigrationAllowlistEntry,
-) => string;
+) => string = (storePath) =>
+  storePath.docId === undefined
+    ? storePath.collection
+    : storePath.collection + "/" + storePath.docId;
 var MIGRATION_INTERNAL_META_FIELDS: string[];
 var MigrationLimitError: new (code: string) => Error & { code: string };
-var storeDocumentDigestView: (
+const storeDocumentDigestView: (
   document: Model.FilesMigrationStoreDocument,
   adapter?: Pick<Migration.MigrationAdapter, "digestView">,
-) => Record<string, unknown>;
-var migrationErrorCode: (error: unknown) => string;
+) => Record<string, unknown> = (document, digestOptions = {}) =>
+  digestOptions.digestView !== undefined ? digestOptions.digestView(document) : document.data;
+const migrationErrorCode: (error: unknown) => string = (error) => {
+  let value = (error as { code?: unknown } | null | undefined)?.code;
+  if (typeof value === "string" && /^[a-z][a-z0-9_]{0,31}$/.test(value)) {
+    return value;
+  } else {
+    return "internal";
+  }
+};
 function storeReadAccessLevel(path: string, rules: Migration.DatabaseRule[]) {
   let parts = storePathParts(path);
   if (parts[0] === "data" && parts[1] === "users") {
@@ -1201,31 +1216,8 @@ export {
 };
 export function installFilesMigrationEngine(): () => void {
   return () => {
-    isPublishableFilePath = (path): boolean =>
-      validateFilePath(path) === undefined;
-    MIGRATION_LEASE_TTL_MS = 120000;
-    MIGRATION_LEASE_RENEWAL_MS = 45000;
-    MIGRATION_BATCH_MAX_FILES = 200;
-    MIGRATION_BATCH_MAX_BYTES = 15728640;
-    MIGRATION_PUBLISH_SPACING_MS = 3000;
-    MIGRATION_MAX_STORE_RECHECKS = 3;
-    MIGRATION_RETRY_INITIAL_MS = 2000;
-    MIGRATION_RETRY_MAX_MS = 30000;
-    MIGRATION_PUBLISH_RETRY_WINDOW_MS = 300000;
-    MIGRATION_UPSTREAM_RETRY_WINDOW_MS = 30000;
-    LEGACY_DATABASE_LIST_LIMIT = 1000;
     MIGRATION_SENTINEL_PATH = MIGRATION_MANIFEST_PATH;
     MigrationConfigError = class MigrationConfigError extends Error {};
-    PUBLIC_STORE_READ_LEVELS = ["view", "interact", "admin", "owner"];
-    storePathParts = (path) =>
-      path.split("/").filter((segment): boolean => segment !== "");
-    storePathHasPrefix = (items, prefixParts) =>
-      prefixParts.length <= items.length &&
-      prefixParts.every((segment, index): boolean => segment === items[index]);
-    allowlistedStorePath = (storePath) =>
-      storePath.docId === undefined
-        ? storePath.collection
-        : storePath.collection + "/" + storePath.docId;
     MIGRATION_INTERNAL_META_FIELDS = [
       CONVERTING_MARKER_KEY,
       MOVED_TO_MARKER_KEY,
@@ -1235,16 +1227,6 @@ export function installFilesMigrationEngine(): () => void {
       constructor(message: string) {
         super(message);
         this.code = message;
-      }
-    };
-    storeDocumentDigestView = (document, digestOptions = {}) =>
-      digestOptions.digestView !== undefined ? digestOptions.digestView(document) : document.data;
-    migrationErrorCode = (error) => {
-      let value = (error as { code?: unknown } | null | undefined)?.code;
-      if (typeof value === "string" && /^[a-z][a-z0-9_]{0,31}$/.test(value)) {
-        return value;
-      } else {
-        return "internal";
       }
     };
   };

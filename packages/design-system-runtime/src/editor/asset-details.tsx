@@ -42,7 +42,10 @@ import { Icon } from "../ui/interactions";
 import { CdsRoot } from "../ui/overlays";
 import { KitIcon } from "../ui/property-icons";
 
-var jsxAssetDetails: typeof import("react/jsx-runtime");
+const jsxAssetDetails: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
 
 function surfaceButtonClass(active: boolean): string {
   return active ? "ds-theme-seg-btn ds-assets-seg-btn is-active" : "ds-theme-seg-btn ds-assets-seg-btn";
@@ -790,11 +793,3 @@ export {
   assetDownloadBlockedReason,
   jsxAssetDetails,
 };
-export function installEditorAssetDetails(): () => void {
-  return () => {
-    jsxAssetDetails = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-  };
-}

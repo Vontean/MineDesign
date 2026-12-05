@@ -7,16 +7,23 @@ import type {
 } from "../contracts/composition";
 import { MENU_POPOVER_OPEN_SELECTORS, OPEN_OVERLAY_SELECTOR, reactForFrameChrome as reactPropertyFocus } from "./frame-chrome";
 
-var UNDO_STEPS_ATTRIBUTE: "data-mc-undo-steps";
-var UNDO_STEPS_HELD_ATTRIBUTE: "data-mc-undo-steps-held";
-var heldUndoPointerIds: WeakMap<HTMLElement, Set<number>>;
-var pendingPopupFocusReturn: UndoPointerProps;
-var TEXT_EDITABLE_SELECTOR: string;
-var popupPointerEvent: React.KeyboardEventHandler<HTMLElement>;
+const UNDO_STEPS_ATTRIBUTE: "data-mc-undo-steps" = "data-mc-undo-steps";
+const UNDO_STEPS_HELD_ATTRIBUTE: "data-mc-undo-steps-held" = "data-mc-undo-steps-held";
+const heldUndoPointerIds: WeakMap<HTMLElement, Set<number>> = new WeakMap();
+const pendingPopupFocusReturn: UndoPointerProps = {
+  [UNDO_STEPS_ATTRIBUTE]: "",
+  onPointerDownCapture: markHeldUndoPointer,
+};
+const TEXT_EDITABLE_SELECTOR: string = 'input, select, textarea, [contenteditable="true"], [contenteditable=""], [contenteditable="plaintext-only"], [role="textbox"]';
+const popupPointerEvent: React.KeyboardEventHandler<HTMLElement> = (event: React.KeyboardEvent<HTMLElement>) => {
+  if (event.key === "Enter" && event.target instanceof HTMLInputElement) {
+    event.preventDefault();
+  }
+};
 var ToolbarTooltipSideContext: React.Context<
   PopoverSide | "left" | "right" | undefined
 >;
-var popupFocusReturnTimer: number;
+const popupFocusReturnTimer: number = 320;
 function anyMenuOrPopoverOpen(page: ParentNode = document) {
   for (let value of page.querySelectorAll(
     MENU_POPOVER_OPEN_SELECTORS,
@@ -129,23 +136,8 @@ export {
 };
 export function installUiPropertyFocus(): () => void {
   return () => {
-    UNDO_STEPS_ATTRIBUTE = "data-mc-undo-steps";
-    UNDO_STEPS_HELD_ATTRIBUTE = "data-mc-undo-steps-held";
-    heldUndoPointerIds = new WeakMap();
-    pendingPopupFocusReturn = {
-      [UNDO_STEPS_ATTRIBUTE]: "",
-      onPointerDownCapture: markHeldUndoPointer,
-    };
-    TEXT_EDITABLE_SELECTOR =
-      'input, select, textarea, [contenteditable="true"], [contenteditable=""], [contenteditable="plaintext-only"], [role="textbox"]';
-    popupPointerEvent = (event: React.KeyboardEvent<HTMLElement>) => {
-      if (event.key === "Enter" && event.target instanceof HTMLInputElement) {
-        event.preventDefault();
-      }
-    };
     ToolbarTooltipSideContext = (
       reactPropertyFocus as typeof import("react")
     ).createContext<PopoverSide | "left" | "right" | undefined>(undefined);
-    popupFocusReturnTimer = 320;
   };
 }

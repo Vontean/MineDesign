@@ -29,17 +29,21 @@ import { initializeCdsRoot, usePortalContainer } from "./overlays";
 
 var reactShortcut: typeof React;
 var jsxShortcut: typeof import("react/jsx-runtime");
-var shortcutKeycapClasses: string;
-var singleCharacterKeycapClasses: string;
-var multipleCharacterKeycapClasses: string;
-var shortcutTextKeyClasses: string;
+const shortcutKeycapClasses: string = "inline-flex shrink-0 items-center justify-center h-[calc(1em+6px)] rounded-[var(--cds-keycap-radius,4px)] [color:var(--cds-shortcut-cap-ink)] bg-[color:var(--cds-shortcut-cap-fill)] border border-[color:var(--cds-shortcut-cap-line)] font-inherit [font-variation-settings:inherit] [line-height:1]";
+const singleCharacterKeycapClasses: string = "w-[calc(1em+6px)] px-0";
+const multipleCharacterKeycapClasses: string = "min-w-[calc(1em+6px)] px-[3px]";
+const shortcutTextKeyClasses: string = "font-inherit [font-variation-settings:inherit] [color:var(--cds-shortcut-cap-ink)]";
 var shortcutVariantClasses: Record<"keycap" | "text", string>;
-var SHORTCUT_SEQUENCE_SEPARATOR: string;
-var SHORTCUT_MODIFIER_SEPARATOR: string;
+const SHORTCUT_SEQUENCE_SEPARATOR: string = "then";
+const SHORTCUT_MODIFIER_SEPARATOR: string = "+";
 var appleKeyboardUserAgentPattern: RegExp;
-var subscribeAppleKeyboardNoop: (listener: () => void) => () => void;
+const subscribeAppleKeyboardNoop: (listener: () => void) => () => void = () => () => {
+  return;
+};
 var shortcutModifierNames: ShortcutModifier[];
-var isShortcutModifier: (input: string) => input is ShortcutModifier;
+function isShortcutModifier(key: string): key is ShortcutModifier {
+  return (shortcutModifierNames as readonly string[]).includes(key);
+}
 var shortcutModifierOrder: ShortcutModifier[];
 var appleModifierLabels: Record<ShortcutModifier, string>;
 var otherModifierLabels: Record<ShortcutModifier, string>;
@@ -47,18 +51,167 @@ var appleKeyLabels: Record<string, string>;
 var otherKeyLabels: Record<string, string>;
 var appleAriaModifierNames: Record<string, string>;
 var otherAriaModifierNames: Record<string, string>;
-var initializeShortcuts: () => void;
+const initializeShortcuts: () => void = initializeOnce(() => {
+  initializeClassNames();
+  initializeTranslations();
+  reactShortcut = toModuleNamespace(
+    loadReactNamespace(),
+    1,
+  );
+  jsxShortcut = toModuleNamespace(
+    loadJsxNamespace(),
+    1,
+  );
+  shortcutVariantClasses = {
+    keycap: "inline-flex shrink-0 items-center gap-[2px] text-caption",
+    text: "inline-flex shrink-0 items-baseline gap-[0.3em] text-caption",
+  };
+  appleKeyboardUserAgentPattern = /mac|iphone|ipad|ipod/i;
+  shortcutModifierNames = [
+    "cmd",
+    "command",
+    "meta",
+    "ctrl",
+    "control",
+    "alt",
+    "option",
+    "shift",
+  ];
+  shortcutModifierOrder = [
+    "ctrl",
+    "control",
+    "alt",
+    "option",
+    "shift",
+    "cmd",
+    "command",
+    "meta",
+  ];
+  appleModifierLabels = {
+    ctrl: "⌃",
+    control: "⌃",
+    alt: "⌥",
+    option: "⌥",
+    shift: "⇧",
+    cmd: "⌘",
+    command: "⌘",
+    meta: "⌘",
+  };
+  otherModifierLabels = {
+    ctrl: "Ctrl",
+    control: "Ctrl",
+    alt: "Alt",
+    option: "Alt",
+    shift: "Shift",
+    cmd: "Ctrl",
+    command: "Ctrl",
+    meta: "Ctrl",
+  };
+  appleKeyLabels = {
+    space: "␣",
+    enter: "⏎",
+    return: "⏎",
+    delete: "⌫",
+    backspace: "⌫",
+    escape: "Esc",
+    esc: "Esc",
+    tab: "⇥",
+    up: "↑",
+    down: "↓",
+    left: "←",
+    right: "→",
+    pageup: "Page Up",
+    pagedown: "Page Down",
+    home: "Home",
+    end: "End",
+    insert: "Insert",
+  };
+  otherKeyLabels = {
+    space: "Space",
+    enter: "⏎",
+    return: "⏎",
+    delete: "Backspace",
+    backspace: "Backspace",
+    escape: "Esc",
+    esc: "Esc",
+    tab: "Tab",
+    up: "↑",
+    down: "↓",
+    left: "←",
+    right: "→",
+    pageup: "Page Up",
+    pagedown: "Page Down",
+    home: "Home",
+    end: "End",
+    insert: "Insert",
+  };
+  appleAriaModifierNames = {
+    cmd: "Command",
+    command: "Command",
+    meta: "Command",
+    ctrl: "Control",
+    control: "Control",
+    alt: "Option",
+    option: "Option",
+    shift: "Shift",
+    enter: "Enter",
+    return: "Enter",
+    space: "Space",
+    tab: "Tab",
+    delete: "Delete",
+    backspace: "Delete",
+    up: "Up",
+    down: "Down",
+    left: "Left",
+    right: "Right",
+  };
+  otherAriaModifierNames = {
+    ctrl: "Control",
+    control: "Control",
+    alt: "Alt",
+    option: "Alt",
+    shift: "Shift",
+    enter: "Enter",
+    return: "Enter",
+    escape: "Escape",
+    esc: "Escape",
+    space: "Space",
+    tab: "Tab",
+    delete: "Backspace",
+    backspace: "Backspace",
+    up: "ArrowUp",
+    down: "ArrowDown",
+    left: "ArrowLeft",
+    right: "ArrowRight",
+    home: "Home",
+    end: "End",
+    pageup: "PageUp",
+    pagedown: "PageDown",
+    insert: "Insert",
+  };
+});
 var reactTextOverflow: typeof React;
 var documentTextRanges: WeakMap<Document, Range>;
-var initializeTextClipping: () => void;
+const initializeTextClipping: () => void = initializeOnce(() => {
+  reactTextOverflow = toModuleNamespace(
+    loadReactNamespace(),
+    1,
+  );
+  documentTextRanges = new WeakMap();
+});
 var reactCancelableTimeout: typeof React;
-var initializeCancelableTimeout: () => void;
-var SHRINK_WRAP_STYLE_PROPERTY: "maxWidth";
+const initializeCancelableTimeout: () => void = initializeOnce(() => {
+  reactCancelableTimeout = toModuleNamespace(
+    loadReactNamespace(),
+    1,
+  );
+});
+const SHRINK_WRAP_STYLE_PROPERTY: "maxWidth" = "maxWidth";
 var shrinkWrapBaselineWidths: WeakMap<HTMLElement, string>;
 var shrinkWrapWrittenWidths: WeakMap<HTMLElement, string>;
-var SHRINK_WRAP_MAX_ITERATIONS: number;
-var SHRINK_WRAP_ATTRIBUTE: string;
-var SHRINK_WRAP_MAX_LINE_RECTS: number;
+const SHRINK_WRAP_MAX_ITERATIONS: number = 12;
+const SHRINK_WRAP_ATTRIBUTE: string = "data-shrinkwrap";
+const SHRINK_WRAP_MAX_LINE_RECTS: number = 16;
 var shrinkWrapAtomicTags: Set<string>;
 var shrinkWrapQueues: WeakMap<Window, ShrinkWrapQueue>;
 var shrinkWrapResizeObservers: WeakMap<BrowserWindow, ShrinkWrapResizeStore>;
@@ -66,7 +219,29 @@ var shrinkWrapWindowResizeStores: WeakMap<
   EventTarget,
   ShrinkWrapLoadingStore
 >;
-var initializeShrinkWrapMeasurement: () => void;
+const initializeShrinkWrapMeasurement: () => void = initializeOnce(() => {
+  shrinkWrapBaselineWidths = new WeakMap();
+  shrinkWrapWrittenWidths = new WeakMap();
+  shrinkWrapAtomicTags = new Set([
+    "IMG",
+    "SVG",
+    "VIDEO",
+    "AUDIO",
+    "CANVAS",
+    "IFRAME",
+    "EMBED",
+    "OBJECT",
+    "PICTURE",
+    "INPUT",
+    "TEXTAREA",
+    "SELECT",
+    "PROGRESS",
+    "METER",
+  ]);
+  shrinkWrapQueues = new WeakMap();
+  shrinkWrapResizeObservers = new WeakMap();
+  shrinkWrapWindowResizeStores = new WeakMap();
+});
 var reactShrinkWrap: typeof React;
 var jsxShrinkWrap: typeof import("react/jsx-runtime");
 var ShrinkWrap: React.ForwardRefExoticComponent<
@@ -74,64 +249,260 @@ var ShrinkWrap: React.ForwardRefExoticComponent<
     ShrinkWrapOptions &
     React.RefAttributes<HTMLDivElement>
 >;
-var initializeShrinkWrap: () => void;
-var buttonBackgroundLayerClasses: string;
-var buttonFocusClasses: string;
-var dangerButtonFocusClasses: string;
-var buttonFillLayerClasses: string;
-var buttonBackgroundShadowClasses: string;
-var buttonJoinedFillClasses: string;
-var buttonPressedFillClasses: string;
-var secondaryButtonFillClasses: string;
-var buttonSolidInsetClasses: string;
-var initializeDisabledReasonDebug: () => void;
+const initializeShrinkWrap: () => void = initializeOnce(() => {
+  initializeErrorReporting();
+  initializeMergedRefs();
+  initializeShrinkWrapMeasurement();
+  reactShrinkWrap = toModuleNamespace(
+    loadReactNamespace(),
+    1,
+  );
+  jsxShrinkWrap = toModuleNamespace(
+    loadJsxNamespace(),
+    1,
+  );
+  ShrinkWrap = reactShrinkWrap.forwardRef(
+    (
+      {
+        enabled = true,
+        immediate = false,
+        children: children,
+        ...props
+      }: React.ComponentPropsWithoutRef<"div"> & ShrinkWrapOptions,
+      forwardedRef: React.ForwardedRef<HTMLDivElement>,
+    ): React.ReactElement => {
+      let shrinkWrapRef = useShrinkWrapRef({
+          enabled: enabled,
+          immediate: immediate,
+        }),
+        mergedRef = useMergedRefs(forwardedRef, shrinkWrapRef);
+      return (
+        <div ref={mergedRef} data-cds={"ShrinkWrap"} {...props}>
+          {children}
+        </div>
+      );
+    },
+  );
+  ShrinkWrap.displayName = "ShrinkWrap";
+});
+const buttonBackgroundLayerClasses: string = "absolute -z-[1] rounded-[inherit]";
+const buttonFocusClasses: string = "focus-visible:shadow-focus [&[data-initial-focus]:focus]:shadow-focus";
+const dangerButtonFocusClasses: string = "focus-visible:shadow-focus-danger [&[data-initial-focus]:focus]:shadow-focus-danger";
+const buttonFillLayerClasses: string = "absolute inset-0 rounded-[inherit] transition-[background-color,box-shadow,color] duration-fast ease-out group-focus-visible/btn:shadow-[inset_0_0_0_1px_var(--cds-page-bg)] group-[[data-initial-focus]:focus]/btn:shadow-[inset_0_0_0_1px_var(--cds-page-bg)]";
+const buttonBackgroundShadowClasses: string = "cds-btn-squish";
+const buttonJoinedFillClasses: string = "shadow-field group-aria-pressed/btn:shadow-field-pressed group-focus-visible/btn:group-aria-pressed/btn:shadow-[inset_0_0_0_1px_var(--cds-page-bg)]";
+const buttonPressedFillClasses: string = "group-aria-pressed/btn:bg-accent group-hover/btn:group-aria-pressed/btn:bg-accent";
+const secondaryButtonFillClasses: string = "bg-fill-secondary group-hover/btn:bg-fill-secondary-hover group-[[aria-haspopup][aria-expanded=true]]/btn:bg-fill-secondary-hover";
+const buttonSolidInsetClasses: string = "inset-[0.5px]";
+const initializeDisabledReasonDebug: () => void = () => {};
 var reactDisabledReason: typeof React;
 var jsxDisabledReason: typeof import("react/jsx-runtime");
 var disabledReasonFocusClasses: string;
-var DISABLED_REASON_ATTRIBUTE: string;
-var initializeDisabledReason: () => void;
+const DISABLED_REASON_ATTRIBUTE: string = "data-cds-disabled-reason";
+const initializeDisabledReason: () => void = initializeOnce(() => {
+      initializeClassNames();
+      initializeDisabledReasonDebug();
+      reactDisabledReason = toModuleNamespace(
+        loadReactNamespace(),
+        1,
+      );
+      jsxDisabledReason = toModuleNamespace(
+        loadJsxNamespace(),
+        1,
+      );
+      disabledReasonFocusClasses = `rounded outline-none focus-visible:outline-hidden [&[data-initial-focus]:focus]:outline-hidden transition-shadow duration-fast ${buttonFocusClasses}`;
+    });
 var jsxTooltipClasses: typeof import("react/jsx-runtime");
-var tooltipBaseClasses: string;
+const tooltipBaseClasses: string = "rounded-[calc(0.375rem*var(--cds-rem-scale,1))] bg-[var(--cds-tooltip-bg)] text-[var(--cds-tooltip-fg)] shadow-sm dark:shadow-panel-sm print:hidden text-[calc(0.8125rem*var(--cds-rem-scale,1))]/[calc(1.125rem*var(--cds-rem-scale,1))] font-normal";
 var singleLineTooltipClasses: string;
-var tooltipDetailClasses: string;
-var multilineTooltipBaseClasses: string;
+const tooltipDetailClasses: string = "origin-[var(--transform-origin)] transition-[opacity,scale] duration-snap ease-snap motion-reduce:transition-none data-[starting-style]:opacity-0 data-[starting-style]:scale-[0.98] data-[ending-style]:opacity-0 data-[ending-style]:scale-[0.98] data-[instant]:duration-0";
+const multilineTooltipBaseClasses: string = "max-w-[240px] whitespace-normal";
 var multilineTooltipClasses: string;
-var multilineTooltipArrowClass: string;
-var initializeTooltipClasses: () => void;
+const multilineTooltipArrowClass: string = "min-w-0 break-words";
+const initializeTooltipClasses: () => void = initializeOnce(() => {
+      jsxTooltipClasses = toModuleNamespace(
+        loadJsxNamespace(),
+        1,
+      );
+      singleLineTooltipClasses = `px-2 ${tooltipBaseClasses}`;
+      multilineTooltipClasses = `${multilineTooltipBaseClasses} py-1.5`;
+    });
 var reactTooltipContext: typeof React;
 var tooltipsDisabledContext: React.Context<boolean>;
 var tooltipImplementationContext: React.Context<Overlays.TooltipImplementation | null>;
-var initializeTooltipContext: () => void;
-var tooltipExports: Overlays.TooltipImplementation & {
+const initializeTooltipContext: () => void = initializeOnce(() => {
+  reactTooltipContext = toModuleNamespace(
+    loadReactNamespace(),
+    1,
+  );
+  tooltipsDisabledContext = reactTooltipContext.createContext(false);
+  tooltipImplementationContext =
+    reactTooltipContext.createContext<Overlays.TooltipImplementation | null>(
+      null,
+    );
+});
+const tooltipExports: Overlays.TooltipImplementation & {
   useTooltipTrigger(): boolean;
   useTooltipGroup(): boolean;
   OverflowTooltip: React.ComponentType<Overlays.OverflowTooltipProps>;
-};
+} = {} as typeof tooltipExports;
 var reactTooltip: typeof React;
 var jsxTooltip: typeof import("react/jsx-runtime");
-var activeTooltipActionsRef: React.RefObject<Overlays.TooltipInstantActions> | null;
+var activeTooltipActionsRef: React.RefObject<Overlays.TooltipInstantActions> | null = null;
 var TOOLTIP_NO_SHOW: Overlays.EmptyTooltipContent;
 var closedTooltipState: Overlays.TooltipBodyState;
-var openTooltipState: Overlays.TooltipBodyUpdate;
-var closeTooltipState: Overlays.TooltipBodyUpdate;
-var clearTooltipBody: Overlays.TooltipBodyUpdate;
-var openTooltipWithBody: (
+const openTooltipState: Overlays.TooltipBodyUpdate = (state) =>
+  state.open
+    ? state
+    : {
+        ...state,
+        open: true,
+      };
+const closeTooltipState: Overlays.TooltipBodyUpdate = (state) =>
+  state.open
+    ? {
+        ...state,
+        open: false,
+      }
+    : state;
+const clearTooltipBody: Overlays.TooltipBodyUpdate = (state) =>
+  state.body === undefined
+    ? state
+    : {
+        ...state,
+        body: undefined,
+      };
+const openTooltipWithBody: (
   body: React.ReactNode,
-) => Overlays.TooltipBodyUpdate;
-var replaceTooltipBody: (body: React.ReactNode) => Overlays.TooltipBodyUpdate;
-var resetTooltipState: Overlays.TooltipBodyUpdate;
+) => Overlays.TooltipBodyUpdate = (body) => (state) =>
+  state.open && Object.is(state.body, body)
+    ? state
+    : {
+        open: true,
+        body: body,
+      };
+const replaceTooltipBody: (body: React.ReactNode) => Overlays.TooltipBodyUpdate = (body) => (state) =>
+  Object.is(state.body, body)
+    ? state
+    : {
+        ...state,
+        body: body,
+      };
+const resetTooltipState: Overlays.TooltipBodyUpdate = (state) =>
+  state.open || state.body !== undefined ? closedTooltipState : state;
 var tooltipSingleLineClasses: string;
-var tooltipTextBalanceClass: string;
+const tooltipTextBalanceClass: string = "text-balance";
 var tooltipSecondaryDetailClasses: string;
-var tooltipContentRowClasses: string;
-var tooltipContentAlignmentClass: string;
+const tooltipContentRowClasses: string = "inline-flex items-center gap-2 min-h-[calc(1.5rem*var(--cds-rem-scale,1))] max-w-[240px] py-[calc(0.1875rem*var(--cds-rem-scale,1))]";
+const tooltipContentAlignmentClass: string = "self-start";
 var tooltipMultilineBodyClasses: string;
 var OverflowTooltip: React.ForwardRefExoticComponent<
   Overlays.OverflowTooltipProps & React.RefAttributes<HTMLSpanElement>
 >;
 var defaultTooltipImplementation: Overlays.TooltipImplementation;
 var tooltipProviderContext: React.Context<boolean>;
-var initializeTooltip: () => void;
+const initializeTooltip: () => void = initializeOnce(() => {
+      initializeInputDismissalTracking();
+      initializeClassNames();
+      initializeCdsRoot();
+      initializeLayers();
+      initializeEventCallbacks();
+      initializeMergedRefs();
+      initializePortalRoot();
+      initializeCollisionPadding();
+      initializeTextClipping();
+      initializeCancelableTimeout();
+      initializeShortcuts();
+      initializeShrinkWrap();
+      initializeDisabledReason();
+      initializeTooltipClasses();
+      initializeTooltipContext();
+      initializeNpmDependency();
+      reactTooltip = toModuleNamespace(
+        loadReactNamespace(),
+        1,
+      );
+      jsxTooltip = toModuleNamespace(
+        loadJsxNamespace(),
+        1,
+      );
+      TOOLTIP_NO_SHOW = Symbol(
+        "cds.Tooltip.noShow",
+      ) as Overlays.EmptyTooltipContent;
+      closedTooltipState = {
+        open: false,
+        body: undefined,
+      };
+      tooltipSingleLineClasses = singleLineTooltipClasses;
+      tooltipSecondaryDetailClasses = tooltipDetailClasses;
+      tooltipMultilineBodyClasses = `flex flex-col gap-0.5 ${multilineTooltipClasses}`;
+      OverflowTooltip = reactTooltip.forwardRef(function (
+        {
+          className: className,
+          side: side,
+          align: align,
+          sideOffset: sideOffset,
+          delay: delay,
+          collisionPadding: collisionPadding,
+          hoverable: hoverable,
+          lazy: lazy,
+          children: children,
+          ...props
+        }: Overlays.OverflowTooltipProps,
+        forwardedRef: React.ForwardedRef<HTMLSpanElement>,
+      ): React.ReactElement {
+        let ref = reactTooltip.useRef<HTMLSpanElement | null>(null),
+          mergedRef = useMergedRefs(ref, forwardedRef),
+          tooltipsDisabled = useTooltipsDisabled();
+        return (
+          <Tooltip
+            content={
+              tooltipsDisabled
+                ? undefined
+                : () => {
+                    let current = ref.current;
+                    if (current === null) {
+                      return;
+                    }
+                    if (
+                      current.scrollWidth > current.clientWidth ||
+                      isTextRangeClipped(current)
+                    ) {
+                      return children;
+                    } else {
+                      return undefined;
+                    }
+                  }
+            }
+            side={side}
+            align={align}
+            sideOffset={sideOffset}
+            delay={delay}
+            collisionPadding={collisionPadding}
+            hoverable={hoverable}
+            lazy={lazy}
+          >
+            <span
+              {...props}
+              ref={mergedRef}
+              data-cds={"OverflowTooltip"}
+              className={cn(
+                "block min-w-0 overflow-x-clip text-ellipsis whitespace-nowrap",
+                className,
+              )}
+            >
+              {children}
+            </span>
+          </Tooltip>
+        );
+      });
+      OverflowTooltip.displayName = "OverflowTooltip";
+      defaultTooltipImplementation = {
+        Tooltip: Tooltip,
+        DisabledReasonTooltip: DisabledReasonTooltip,
+      };
+      tooltipProviderContext = reactTooltip.createContext(false);
+    });
 function getKeycapClasses(label: string | undefined): string {
   return `${shortcutKeycapClasses} ${Array.from(label ?? "").length === 1 ? singleCharacterKeycapClasses : multipleCharacterKeycapClasses}`;
 }
@@ -1972,290 +2343,6 @@ export {
 };
 export function installUiAvatars(): () => void {
   return () => {
-    shortcutKeycapClasses =
-      "inline-flex shrink-0 items-center justify-center h-[calc(1em+6px)] rounded-[var(--cds-keycap-radius,4px)] [color:var(--cds-shortcut-cap-ink)] bg-[color:var(--cds-shortcut-cap-fill)] border border-[color:var(--cds-shortcut-cap-line)] font-inherit [font-variation-settings:inherit] [line-height:1]";
-    singleCharacterKeycapClasses = "w-[calc(1em+6px)] px-0";
-    multipleCharacterKeycapClasses = "min-w-[calc(1em+6px)] px-[3px]";
-    shortcutTextKeyClasses =
-      "font-inherit [font-variation-settings:inherit] [color:var(--cds-shortcut-cap-ink)]";
-    SHORTCUT_SEQUENCE_SEPARATOR = "then";
-    SHORTCUT_MODIFIER_SEPARATOR = "+";
-    subscribeAppleKeyboardNoop = () => () => {
-      return;
-    };
-    isShortcutModifier = (key: string): key is ShortcutModifier =>
-      (shortcutModifierNames as readonly string[]).includes(key);
-    initializeShortcuts = initializeOnce(() => {
-      initializeClassNames();
-      initializeTranslations();
-      reactShortcut = toModuleNamespace(
-        loadReactNamespace(),
-        1,
-      );
-      jsxShortcut = toModuleNamespace(
-        loadJsxNamespace(),
-        1,
-      );
-      shortcutVariantClasses = {
-        keycap: "inline-flex shrink-0 items-center gap-[2px] text-caption",
-        text: "inline-flex shrink-0 items-baseline gap-[0.3em] text-caption",
-      };
-      appleKeyboardUserAgentPattern = /mac|iphone|ipad|ipod/i;
-      shortcutModifierNames = [
-        "cmd",
-        "command",
-        "meta",
-        "ctrl",
-        "control",
-        "alt",
-        "option",
-        "shift",
-      ];
-      shortcutModifierOrder = [
-        "ctrl",
-        "control",
-        "alt",
-        "option",
-        "shift",
-        "cmd",
-        "command",
-        "meta",
-      ];
-      appleModifierLabels = {
-        ctrl: "⌃",
-        control: "⌃",
-        alt: "⌥",
-        option: "⌥",
-        shift: "⇧",
-        cmd: "⌘",
-        command: "⌘",
-        meta: "⌘",
-      };
-      otherModifierLabels = {
-        ctrl: "Ctrl",
-        control: "Ctrl",
-        alt: "Alt",
-        option: "Alt",
-        shift: "Shift",
-        cmd: "Ctrl",
-        command: "Ctrl",
-        meta: "Ctrl",
-      };
-      appleKeyLabels = {
-        space: "␣",
-        enter: "⏎",
-        return: "⏎",
-        delete: "⌫",
-        backspace: "⌫",
-        escape: "Esc",
-        esc: "Esc",
-        tab: "⇥",
-        up: "↑",
-        down: "↓",
-        left: "←",
-        right: "→",
-        pageup: "Page Up",
-        pagedown: "Page Down",
-        home: "Home",
-        end: "End",
-        insert: "Insert",
-      };
-      otherKeyLabels = {
-        space: "Space",
-        enter: "⏎",
-        return: "⏎",
-        delete: "Backspace",
-        backspace: "Backspace",
-        escape: "Esc",
-        esc: "Esc",
-        tab: "Tab",
-        up: "↑",
-        down: "↓",
-        left: "←",
-        right: "→",
-        pageup: "Page Up",
-        pagedown: "Page Down",
-        home: "Home",
-        end: "End",
-        insert: "Insert",
-      };
-      appleAriaModifierNames = {
-        cmd: "Command",
-        command: "Command",
-        meta: "Command",
-        ctrl: "Control",
-        control: "Control",
-        alt: "Option",
-        option: "Option",
-        shift: "Shift",
-        enter: "Enter",
-        return: "Enter",
-        space: "Space",
-        tab: "Tab",
-        delete: "Delete",
-        backspace: "Delete",
-        up: "Up",
-        down: "Down",
-        left: "Left",
-        right: "Right",
-      };
-      otherAriaModifierNames = {
-        ctrl: "Control",
-        control: "Control",
-        alt: "Alt",
-        option: "Alt",
-        shift: "Shift",
-        enter: "Enter",
-        return: "Enter",
-        escape: "Escape",
-        esc: "Escape",
-        space: "Space",
-        tab: "Tab",
-        delete: "Backspace",
-        backspace: "Backspace",
-        up: "ArrowUp",
-        down: "ArrowDown",
-        left: "ArrowLeft",
-        right: "ArrowRight",
-        home: "Home",
-        end: "End",
-        pageup: "PageUp",
-        pagedown: "PageDown",
-        insert: "Insert",
-      };
-    });
-    initializeTextClipping = initializeOnce(() => {
-      reactTextOverflow = toModuleNamespace(
-        loadReactNamespace(),
-        1,
-      );
-      documentTextRanges = new WeakMap();
-    });
-    initializeCancelableTimeout = initializeOnce(() => {
-      reactCancelableTimeout = toModuleNamespace(
-        loadReactNamespace(),
-        1,
-      );
-    });
-    SHRINK_WRAP_STYLE_PROPERTY = "maxWidth";
-    SHRINK_WRAP_MAX_ITERATIONS = 12;
-    SHRINK_WRAP_ATTRIBUTE = "data-shrinkwrap";
-    SHRINK_WRAP_MAX_LINE_RECTS = 16;
-    initializeShrinkWrapMeasurement = initializeOnce(() => {
-      shrinkWrapBaselineWidths = new WeakMap();
-      shrinkWrapWrittenWidths = new WeakMap();
-      shrinkWrapAtomicTags = new Set([
-        "IMG",
-        "SVG",
-        "VIDEO",
-        "AUDIO",
-        "CANVAS",
-        "IFRAME",
-        "EMBED",
-        "OBJECT",
-        "PICTURE",
-        "INPUT",
-        "TEXTAREA",
-        "SELECT",
-        "PROGRESS",
-        "METER",
-      ]);
-      shrinkWrapQueues = new WeakMap();
-      shrinkWrapResizeObservers = new WeakMap();
-      shrinkWrapWindowResizeStores = new WeakMap();
-    });
-    initializeShrinkWrap = initializeOnce(() => {
-      initializeErrorReporting();
-      initializeMergedRefs();
-      initializeShrinkWrapMeasurement();
-      reactShrinkWrap = toModuleNamespace(
-        loadReactNamespace(),
-        1,
-      );
-      jsxShrinkWrap = toModuleNamespace(
-        loadJsxNamespace(),
-        1,
-      );
-      ShrinkWrap = reactShrinkWrap.forwardRef(
-        (
-          {
-            enabled = true,
-            immediate = false,
-            children: children,
-            ...props
-          }: React.ComponentPropsWithoutRef<"div"> & ShrinkWrapOptions,
-          forwardedRef: React.ForwardedRef<HTMLDivElement>,
-        ): React.ReactElement => {
-          let shrinkWrapRef = useShrinkWrapRef({
-              enabled: enabled,
-              immediate: immediate,
-            }),
-            mergedRef = useMergedRefs(forwardedRef, shrinkWrapRef);
-          return (
-            <div ref={mergedRef} data-cds={"ShrinkWrap"} {...props}>
-              {children}
-            </div>
-          );
-        },
-      );
-      ShrinkWrap.displayName = "ShrinkWrap";
-    });
-    buttonBackgroundLayerClasses = "absolute -z-[1] rounded-[inherit]";
-    buttonFocusClasses =
-      "focus-visible:shadow-focus [&[data-initial-focus]:focus]:shadow-focus";
-    dangerButtonFocusClasses =
-      "focus-visible:shadow-focus-danger [&[data-initial-focus]:focus]:shadow-focus-danger";
-    buttonFillLayerClasses =
-      "absolute inset-0 rounded-[inherit] transition-[background-color,box-shadow,color] duration-fast ease-out group-focus-visible/btn:shadow-[inset_0_0_0_1px_var(--cds-page-bg)] group-[[data-initial-focus]:focus]/btn:shadow-[inset_0_0_0_1px_var(--cds-page-bg)]";
-    buttonBackgroundShadowClasses = "cds-btn-squish";
-    buttonJoinedFillClasses =
-      "shadow-field group-aria-pressed/btn:shadow-field-pressed group-focus-visible/btn:group-aria-pressed/btn:shadow-[inset_0_0_0_1px_var(--cds-page-bg)]";
-    buttonPressedFillClasses =
-      "group-aria-pressed/btn:bg-accent group-hover/btn:group-aria-pressed/btn:bg-accent";
-    secondaryButtonFillClasses =
-      "bg-fill-secondary group-hover/btn:bg-fill-secondary-hover group-[[aria-haspopup][aria-expanded=true]]/btn:bg-fill-secondary-hover";
-    buttonSolidInsetClasses = "inset-[0.5px]";
-    initializeDisabledReasonDebug = () => {};
-    DISABLED_REASON_ATTRIBUTE = "data-cds-disabled-reason";
-    initializeDisabledReason = initializeOnce(() => {
-      initializeClassNames();
-      initializeDisabledReasonDebug();
-      reactDisabledReason = toModuleNamespace(
-        loadReactNamespace(),
-        1,
-      );
-      jsxDisabledReason = toModuleNamespace(
-        loadJsxNamespace(),
-        1,
-      );
-      disabledReasonFocusClasses = `rounded outline-none focus-visible:outline-hidden [&[data-initial-focus]:focus]:outline-hidden transition-shadow duration-fast ${buttonFocusClasses}`;
-    });
-    tooltipBaseClasses =
-      "rounded-[calc(0.375rem*var(--cds-rem-scale,1))] bg-[var(--cds-tooltip-bg)] text-[var(--cds-tooltip-fg)] shadow-sm dark:shadow-panel-sm print:hidden text-[calc(0.8125rem*var(--cds-rem-scale,1))]/[calc(1.125rem*var(--cds-rem-scale,1))] font-normal";
-    tooltipDetailClasses =
-      "origin-[var(--transform-origin)] transition-[opacity,scale] duration-snap ease-snap motion-reduce:transition-none data-[starting-style]:opacity-0 data-[starting-style]:scale-[0.98] data-[ending-style]:opacity-0 data-[ending-style]:scale-[0.98] data-[instant]:duration-0";
-    multilineTooltipBaseClasses = "max-w-[240px] whitespace-normal";
-    multilineTooltipArrowClass = "min-w-0 break-words";
-    initializeTooltipClasses = initializeOnce(() => {
-      jsxTooltipClasses = toModuleNamespace(
-        loadJsxNamespace(),
-        1,
-      );
-      singleLineTooltipClasses = `px-2 ${tooltipBaseClasses}`;
-      multilineTooltipClasses = `${multilineTooltipBaseClasses} py-1.5`;
-    });
-    initializeTooltipContext = initializeOnce(() => {
-      reactTooltipContext = toModuleNamespace(
-        loadReactNamespace(),
-        1,
-      );
-      tooltipsDisabledContext = reactTooltipContext.createContext(false);
-      tooltipImplementationContext =
-        reactTooltipContext.createContext<Overlays.TooltipImplementation | null>(
-          null,
-        );
-    });
-    tooltipExports = {} as typeof tooltipExports;
     defineLiveExports(tooltipExports, {
       useTooltipTrigger: () => useTooltipsDisabled,
       useTooltipGroup: () => useHasTooltipProvider,
@@ -2264,150 +2351,6 @@ export function installUiAvatars(): () => void {
       Tooltip: () => Tooltip,
       OverflowTooltip: () => OverflowTooltip,
       DisabledReasonTooltip: () => DisabledReasonTooltip,
-    });
-    activeTooltipActionsRef = null;
-    openTooltipState = (state) =>
-      state.open
-        ? state
-        : {
-            ...state,
-            open: true,
-          };
-    closeTooltipState = (state) =>
-      state.open
-        ? {
-            ...state,
-            open: false,
-          }
-        : state;
-    clearTooltipBody = (state) =>
-      state.body === undefined
-        ? state
-        : {
-            ...state,
-            body: undefined,
-          };
-    openTooltipWithBody = (body) => (state) =>
-      state.open && Object.is(state.body, body)
-        ? state
-        : {
-            open: true,
-            body: body,
-          };
-    replaceTooltipBody = (body) => (state) =>
-      Object.is(state.body, body)
-        ? state
-        : {
-            ...state,
-            body: body,
-          };
-    resetTooltipState = (state) =>
-      state.open || state.body !== undefined ? closedTooltipState : state;
-    tooltipTextBalanceClass = "text-balance";
-    tooltipContentRowClasses =
-      "inline-flex items-center gap-2 min-h-[calc(1.5rem*var(--cds-rem-scale,1))] max-w-[240px] py-[calc(0.1875rem*var(--cds-rem-scale,1))]";
-    tooltipContentAlignmentClass = "self-start";
-    initializeTooltip = initializeOnce(() => {
-      initializeInputDismissalTracking();
-      initializeClassNames();
-      initializeCdsRoot();
-      initializeLayers();
-      initializeEventCallbacks();
-      initializeMergedRefs();
-      initializePortalRoot();
-      initializeCollisionPadding();
-      initializeTextClipping();
-      initializeCancelableTimeout();
-      initializeShortcuts();
-      initializeShrinkWrap();
-      initializeDisabledReason();
-      initializeTooltipClasses();
-      initializeTooltipContext();
-      initializeNpmDependency();
-      reactTooltip = toModuleNamespace(
-        loadReactNamespace(),
-        1,
-      );
-      jsxTooltip = toModuleNamespace(
-        loadJsxNamespace(),
-        1,
-      );
-      TOOLTIP_NO_SHOW = Symbol(
-        "cds.Tooltip.noShow",
-      ) as Overlays.EmptyTooltipContent;
-      closedTooltipState = {
-        open: false,
-        body: undefined,
-      };
-      tooltipSingleLineClasses = singleLineTooltipClasses;
-      tooltipSecondaryDetailClasses = tooltipDetailClasses;
-      tooltipMultilineBodyClasses = `flex flex-col gap-0.5 ${multilineTooltipClasses}`;
-      OverflowTooltip = reactTooltip.forwardRef(function (
-        {
-          className: className,
-          side: side,
-          align: align,
-          sideOffset: sideOffset,
-          delay: delay,
-          collisionPadding: collisionPadding,
-          hoverable: hoverable,
-          lazy: lazy,
-          children: children,
-          ...props
-        }: Overlays.OverflowTooltipProps,
-        forwardedRef: React.ForwardedRef<HTMLSpanElement>,
-      ): React.ReactElement {
-        let ref = reactTooltip.useRef<HTMLSpanElement | null>(null),
-          mergedRef = useMergedRefs(ref, forwardedRef),
-          tooltipsDisabled = useTooltipsDisabled();
-        return (
-          <Tooltip
-            content={
-              tooltipsDisabled
-                ? undefined
-                : () => {
-                    let current = ref.current;
-                    if (current === null) {
-                      return;
-                    }
-                    if (
-                      current.scrollWidth > current.clientWidth ||
-                      isTextRangeClipped(current)
-                    ) {
-                      return children;
-                    } else {
-                      return undefined;
-                    }
-                  }
-            }
-            side={side}
-            align={align}
-            sideOffset={sideOffset}
-            delay={delay}
-            collisionPadding={collisionPadding}
-            hoverable={hoverable}
-            lazy={lazy}
-          >
-            <span
-              {...props}
-              ref={mergedRef}
-              data-cds={"OverflowTooltip"}
-              className={cn(
-                "block min-w-0 overflow-x-clip text-ellipsis whitespace-nowrap",
-                className,
-              )}
-            >
-              {children}
-            </span>
-          </Tooltip>
-        );
-      });
-      OverflowTooltip.displayName = "OverflowTooltip";
-      defaultTooltipImplementation = {
-        Tooltip: Tooltip,
-        DisabledReasonTooltip: DisabledReasonTooltip,
-      };
-      tooltipProviderContext = reactTooltip.createContext(false);
     });
   };
 }

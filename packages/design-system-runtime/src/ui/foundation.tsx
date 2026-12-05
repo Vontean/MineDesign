@@ -43,45 +43,129 @@ import { initializeOnce, toModuleNamespace } from "../module-helpers";
 import { initializeCdsRoot, initializeSheetImplementation, isSheetImplementationLoaded, preloadSheetImplementation, useLoadedSheetImplementation, useRootWindow, useSheetImplementationFailed, useSheetImplementationLoaded } from "./overlays";
 
 import { set_accentColorNames } from "../module-helpers";
-var initializeAccentColors: () => void;
+const initializeAccentColors: () => void = initializeOnce(() => {
+  set_accentColorNames([
+    "red",
+    "orange",
+    "yellow",
+    "green",
+    "aqua",
+    "blue",
+    "violet",
+    "magenta",
+  ]);
+});
 var reactMediaQuery: typeof React;
-var MOBILE_COARSE_POINTER_QUERY: string;
+const MOBILE_COARSE_POINTER_QUERY: string = "(pointer: coarse) and (max-width: 639.98px)";
 var mediaQueryStores: WeakMap<
   MediaQueryWindow,
   Map<string, ExternalStore<boolean>>
 >;
-var subscribeNoop: ExternalStore<boolean>["subscribe"];
-var getFalseSnapshot: () => boolean;
-var COARSE_POINTER_QUERY_rG: string;
-var initializeMediaQueryStores: () => void;
+const subscribeNoop: ExternalStore<boolean>["subscribe"] = () => () => {
+  return;
+};
+const getFalseSnapshot: () => boolean = () => false;
+const COARSE_POINTER_QUERY_rG: string = "(pointer: coarse)";
+const initializeMediaQueryStores: () => void = initializeOnce(() => {
+  reactMediaQuery = toModuleNamespace(
+    loadReactNamespace(),
+    1,
+  );
+  mediaQueryStores = new WeakMap();
+});
 var coarsePointerStores: WeakMap<MediaQueryWindow, CoarsePointerStore>;
-var initializeCoarsePointerStores: () => void;
-var initializeErrorReporting: () => void;
-var initializeSafeObservers: () => void;
+const initializeCoarsePointerStores: () => void = initializeOnce(() => {
+  initializeMediaQueryStores();
+  coarsePointerStores = new WeakMap();
+});
+const initializeErrorReporting: () => void = () => {};
+const initializeSafeObservers: () => void = initializeOnce(() => {
+  initializeErrorReporting();
+});
 var reactDocumentFont: typeof React;
 var supportedFonts: Record<DocumentFont, boolean>;
-var isSupportedFont: (input: string) => input is DocumentFont;
-var readDocumentFont: () => DocumentFont | undefined;
-var subscribeFontNoop: ExternalStore<DocumentFont | undefined>["subscribe"];
-var getUndefinedFontSnapshot: () => undefined;
-var initializeDocumentFont: () => void;
+function isSupportedFont(font: string): font is DocumentFont {
+  return Object.hasOwn(supportedFonts, font);
+}
+function readDocumentFont(): DocumentFont | undefined {
+  if (typeof document === "undefined") {
+    return;
+  }
+  let attribute = document.documentElement.getAttribute("data-font");
+  if (attribute !== null && isSupportedFont(attribute)) {
+    return attribute;
+  } else {
+    return undefined;
+  }
+}
+const subscribeFontNoop: ExternalStore<DocumentFont | undefined>["subscribe"] = () => () => {
+  return;
+};
+const getUndefinedFontSnapshot: () => undefined = () => {
+  return;
+};
+const initializeDocumentFont: () => void = initializeOnce(() => {
+  initializeSafeObservers();
+  reactDocumentFont = toModuleNamespace(
+    loadReactNamespace(),
+    1,
+  );
+  supportedFonts = {
+    anthropic: true,
+    system: true,
+  };
+});
 var reactFeatureFlags: typeof React;
 var featureFlagContext: React.Context<string | undefined>;
-var initializeFeatureFlags: () => void;
+const initializeFeatureFlags: () => void = initializeOnce(() => {
+  reactFeatureFlags = toModuleNamespace(
+    loadReactNamespace(),
+    1,
+  );
+  featureFlagContext = reactFeatureFlags.createContext<
+    string | undefined
+  >(undefined);
+});
 var inputDismissalStates: WeakMap<Document, DocumentInputState>;
 var dismissalKeys: Set<string>;
-var initializeInputDismissalTracking: () => void;
+const initializeInputDismissalTracking: () => void = initializeOnce(() => {
+  inputDismissalStates = new WeakMap();
+  dismissalKeys = new Set(["Escape", "Enter", " "]);
+});
 var transitionRunner: TransitionRunner | undefined;
-var initializeTransitionRunner: () => void;
+const initializeTransitionRunner: () => void = () => {};
 var reactIsomorphicLayoutEffect: typeof React;
 var useIsomorphicLayoutEffect: typeof React.useLayoutEffect;
-var initializeIsomorphicLayoutEffect: () => void;
-var initializeIconSupport: () => void;
+const initializeIsomorphicLayoutEffect: () => void = initializeOnce(() => {
+  reactIsomorphicLayoutEffect = toModuleNamespace(
+    loadReactNamespace(),
+    1,
+  );
+  useIsomorphicLayoutEffect =
+    typeof window !== "undefined"
+      ? reactIsomorphicLayoutEffect.useLayoutEffect
+      : reactIsomorphicLayoutEffect.useEffect;
+});
+const initializeIconSupport: () => void = () => {};
 var reactAndroidCloseWatcher: typeof React;
-var initializeAndroidCloseWatcher: () => void;
+const initializeAndroidCloseWatcher: () => void = initializeOnce(() => {
+  initializeCdsRoot();
+  reactAndroidCloseWatcher = toModuleNamespace(
+    loadReactNamespace(),
+    1,
+  );
+});
 var sheetDragSettings: SheetDragSettings;
-var initializeSheetDragSettings: () => void;
-var SAFE_AREA_TOP_CSS: string;
+const initializeSheetDragSettings: () => void = initializeOnce(() => {
+  sheetDragSettings = {
+    detentThreshold: 40,
+    dismissFraction: 0.25,
+    flingVelocity: 0.8,
+    rubberBand: 0.55,
+    overshootRoom: 0.5,
+  };
+});
+const SAFE_AREA_TOP_CSS: string = "env(safe-area-inset-top, 0px)";
 var VIEWPORT_HEIGHT_EXCLUDING_SAFE_AREA_CSS: string;
 var baseSheetPositionerStyle: CustomStyle;
 var sheetPositioningOverrides: {
@@ -91,83 +175,313 @@ var sheetPositioningOverrides: {
     align: "none";
   };
 };
-var MAX_SHEET_HEIGHT_FRACTION: number;
+const MAX_SHEET_HEIGHT_FRACTION: number = 0.9;
 var MAX_SHEET_HEIGHT_CSS: string;
 var MAX_SHEET_OVERSHOOT_HEIGHT_CSS: string;
-var SHEET_DENSITY: Overlays.Density;
-var MIN_SHEET_HEIGHT_FRACTION: number;
+const SHEET_DENSITY: Overlays.Density = "comfortable";
+const MIN_SHEET_HEIGHT_FRACTION: number = 0.5;
 var MIN_SHEET_HEIGHT_CSS: string;
-var initializeSheetStyles: () => void;
-var initializeElementAccess: () => void;
+const initializeSheetStyles: () => void = initializeOnce(() => {
+      initializeSheetDragSettings();
+      VIEWPORT_HEIGHT_EXCLUDING_SAFE_AREA_CSS = `(100dvh - ${SAFE_AREA_TOP_CSS})`;
+      baseSheetPositionerStyle = {
+        position: "fixed",
+        top: "auto",
+        right: 0,
+        bottom: 0,
+        left: 0,
+        width: "auto",
+        minWidth: 0,
+        maxWidth: "none",
+        transform: "none",
+        scrollMarginTop: SAFE_AREA_TOP_CSS,
+      };
+      sheetPositioningOverrides = {
+        disableAnchorTracking: true,
+        collisionAvoidance: {
+          side: "none",
+          align: "none",
+        },
+      };
+      MAX_SHEET_HEIGHT_CSS = `calc(${VIEWPORT_HEIGHT_EXCLUDING_SAFE_AREA_CSS} * ${MAX_SHEET_HEIGHT_FRACTION})`;
+      MAX_SHEET_OVERSHOOT_HEIGHT_CSS = `calc(${VIEWPORT_HEIGHT_EXCLUDING_SAFE_AREA_CSS} * ${MAX_SHEET_HEIGHT_FRACTION + 0.09999999999999998 * sheetDragSettings.overshootRoom})`;
+      MIN_SHEET_HEIGHT_CSS = `${MIN_SHEET_HEIGHT_FRACTION * 100}dvh`;
+    });
+const initializeElementAccess: () => void = () => {};
 var reactEventCallbacks: typeof React;
-var initializeEventCallbacks: () => void;
+const initializeEventCallbacks: () => void = initializeOnce(() => {
+  reactEventCallbacks = toModuleNamespace(
+    loadReactNamespace(),
+    1,
+  );
+});
 var reactVisualKeyboard: typeof React;
-var EDITABLE_ELEMENT_SELECTOR: string;
-var KEYBOARD_MINIMUM_HEIGHT: number;
-var VIEWPORT_SCALE_TOLERANCE: number;
-var initializeVisualKeyboard: () => void;
+const EDITABLE_ELEMENT_SELECTOR: string = 'input:not([type=button],[type=checkbox],[type=radio],[type=range],[type=submit],[type=reset],[type=color],[type=file],[type=image],[type=hidden],[readonly]), textarea:not([readonly]), [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"]';
+const KEYBOARD_MINIMUM_HEIGHT: number = 120;
+const VIEWPORT_SCALE_TOLERANCE: number = 0.01;
+const initializeVisualKeyboard: () => void = initializeOnce(() => {
+  initializeCdsRoot();
+  initializeElementAccess();
+  initializeEventCallbacks();
+  reactVisualKeyboard = toModuleNamespace(
+    loadReactNamespace(),
+    1,
+  );
+});
 var reactPresentationMode: typeof React;
 var presentationModeContext: React.Context<OverlayPresentation>;
-var SHEET_DRILLED_ATTRIBUTE: string;
-var SHEET_COVERED_ATTRIBUTE: string;
-var SHEET_PEELING_ATTRIBUTE: string;
-var SHEET_TREE_CLOSING_ATTRIBUTE: string;
-var SHEET_SCROLL_ATTRIBUTE: string;
-var SHEET_PRESSED_ATTRIBUTE: string;
-var SHEET_CONTROL_HELD_ATTRIBUTE: string;
-var OVERLAY_CLOSE_FALLBACK_MS: number;
-var initializePresentationMode: () => void;
+const SHEET_DRILLED_ATTRIBUTE: string = "data-cds-sheet-drilled";
+const SHEET_COVERED_ATTRIBUTE: string = "data-cds-sheet-covered";
+const SHEET_PEELING_ATTRIBUTE: string = "data-cds-sheet-peeling";
+const SHEET_TREE_CLOSING_ATTRIBUTE: string = "data-cds-sheet-tree-closing";
+const SHEET_SCROLL_ATTRIBUTE: string = "data-cds-sheet-scroll";
+const SHEET_PRESSED_ATTRIBUTE: string = "data-cds-sheet-pressed";
+const SHEET_CONTROL_HELD_ATTRIBUTE: string = "data-cds-sheet-control-held";
+const OVERLAY_CLOSE_FALLBACK_MS: number = 1000;
+const initializePresentationMode: () => void = initializeOnce(() => {
+  initializeMediaQueryStores();
+  initializeIsomorphicLayoutEffect();
+  initializeCdsRoot();
+  initializeVisualKeyboard();
+  reactPresentationMode = toModuleNamespace(
+    loadReactNamespace(),
+    1,
+  );
+  presentationModeContext =
+    reactPresentationMode.createContext<OverlayPresentation>("auto");
+});
 var reactInertProps: typeof React;
 var reactMajorVersion: number;
 var supportsBooleanInert: boolean;
-var initializeInertProps: () => void;
+const initializeInertProps: () => void = initializeOnce(() => {
+  reactInertProps = toModuleNamespace(
+    loadReactNamespace(),
+    1,
+  );
+  reactMajorVersion = Number.parseInt(reactInertProps.version, 10);
+  supportsBooleanInert =
+    !Number.isFinite(reactMajorVersion) ||
+    reactMajorVersion === 0 ||
+    reactMajorVersion >= 19;
+});
 var reactOverlayActions: typeof React;
-var initializeOverlayActions: () => void;
+const initializeOverlayActions: () => void = initializeOnce(() => {
+  reactOverlayActions = toModuleNamespace(
+    loadReactNamespace(),
+    1,
+  );
+});
 var reactAdaptiveSheets: typeof React;
 var jsxAdaptiveSheets: typeof import("react/jsx-runtime");
 var sheetFrameContext: React.Context<Overlays.SheetFrameContext | null>;
-var getStackedSheetCanGrow: (levels: readonly SheetLevel[]) => boolean;
+function getStackedSheetCanGrow(levels: readonly SheetLevel[]): boolean {
+  return levels.at(-1)?.grows ?? true;
+}
 var sheetParentContext: React.Context<SheetParentState | null>;
 var sheetStateContext: React.Context<SheetState>;
 var inertElementProps: {
   inert?: boolean | "";
 };
-var SHEET_IMPLEMENTATION_WAIT_MS: number;
-var sheetImplementationUnavailable: boolean;
+const SHEET_IMPLEMENTATION_WAIT_MS: number = 600;
+var sheetImplementationUnavailable: boolean = false;
 var sheetImplementationWaiters: Set<() => void>;
 var ambientCloseReasons: Set<string>;
-var SHEET_UNCOVER_CLOSE_GRACE_MS: number;
-var LIVE_REGION_SELECTOR: string;
+const SHEET_UNCOVER_CLOSE_GRACE_MS: number = 120;
+const LIVE_REGION_SELECTOR: string = '[data-cds="Toast"], [aria-live]:not([aria-live="off"]), [role="status"], [role="alert"], [role="log"]';
 var defaultSheetState: SheetState;
-var emptySheetRef: React.RefCallback<HTMLDivElement>;
+const emptySheetRef: React.RefCallback<HTMLDivElement> = () => {
+  return;
+};
 var defaultSheetHost: Overlays.SheetRenderState;
 var concealedSheetHost: Overlays.SheetRenderState;
 var sheetCoverContext: React.Context<((token: object) => () => void) | null>;
-var initializeAdaptiveSheets: () => void;
+const initializeAdaptiveSheets: () => void = initializeOnce(() => {
+  initializeSheetImplementation();
+  initializeIsomorphicLayoutEffect();
+  initializeCdsRoot();
+  initializeAndroidCloseWatcher();
+  initializeEventCallbacks();
+  initializeInertProps();
+  initializeOverlayActions();
+  initializeVisualKeyboard();
+  initializeSheetStyles();
+  initializePresentationMode();
+  reactAdaptiveSheets = toModuleNamespace(
+    loadReactNamespace(),
+    1,
+  );
+  jsxAdaptiveSheets = toModuleNamespace(
+    loadJsxNamespace(),
+    1,
+  );
+  sheetFrameContext =
+    reactAdaptiveSheets.createContext<Overlays.SheetFrameContext | null>(
+      null,
+    );
+  sheetParentContext =
+    reactAdaptiveSheets.createContext<SheetParentState | null>(null);
+  sheetStateContext = reactAdaptiveSheets.createContext<SheetState>({
+    sheet: false,
+    pending: false,
+    covered: false,
+    inert: false,
+    depth: 0,
+  });
+  inertElementProps = getInertProps(true);
+  sheetImplementationWaiters = new Set();
+  ambientCloseReasons = new Set([
+    "outside-press",
+    "focus-out",
+    "escape-key",
+  ]);
+  defaultSheetState = {
+    sheet: false,
+    pending: false,
+    covered: false,
+    inert: false,
+    depth: 0,
+  };
+  defaultSheetHost = {
+    sheet: false,
+    concealed: false,
+    chrome: null,
+    ref: emptySheetRef,
+    style: undefined,
+    positionerStyle: undefined,
+    attrs: {},
+    frame: null,
+    state: defaultSheetState,
+    stack: null,
+  };
+  concealedSheetHost = {
+    ...defaultSheetHost,
+    concealed: true,
+  };
+  sheetCoverContext = reactAdaptiveSheets.createContext<
+    ((token: object) => () => void) | null
+  >(null);
+});
 var reactReducedMotion: typeof React;
-var REDUCED_MOTION_QUERY: string;
-var REDUCED_MOTION_ATTRIBUTE: string;
-var initializeReducedMotion: () => void;
-var SHEET_DURATION_CLASS: string;
+const REDUCED_MOTION_QUERY: string = "(prefers-reduced-motion: reduce)";
+const REDUCED_MOTION_ATTRIBUTE: string = "data-reduce-motion";
+const initializeReducedMotion: () => void = initializeOnce(() => {
+  reactReducedMotion = toModuleNamespace(
+    loadReactNamespace(),
+    1,
+  );
+});
+const SHEET_DURATION_CLASS: string = "duration-sheet";
 var sheetTransitionClasses: string;
-var sheetRadiusClasses: string;
+const sheetRadiusClasses: string = "rounded-t-card rounded-b-none";
 var sheetPopupClasses: string;
-var SHEET_DISMISS_TRANSLATE_CSS: string;
+const SHEET_DISMISS_TRANSLATE_CSS: string = "calc(100% + 1.5rem)";
 var sheetDrillBodyClasses: string;
 var sheetBackdropClasses: string;
-var transparentSheetBackdropClasses: string;
-var sheetOverflowBackgroundClasses: string;
-var sheetClipClasses: string;
-var sheetSeparatorClasses: string;
-var initializeSheetClassNames: () => void;
+const transparentSheetBackdropClasses: string = "draggable-none fixed inset-0 bg-transparent";
+const sheetOverflowBackgroundClasses: string = "after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-[100dvh] after:bg-surface-3";
+const sheetClipClasses: string = "[clip-path:inset(0_0_-200vh_0)]";
+const sheetSeparatorClasses: string = "[&_[role=separator]]:-mx-1 [&_[role=separator]]:mt-0";
+const initializeSheetClassNames: () => void = initializeOnce(() => {
+      sheetTransitionClasses = `${SHEET_DURATION_CLASS} ease-out motion-reduce:transition-none`;
+      sheetPopupClasses = `group/sheet relative w-full min-w-0 max-w-none overflow-hidden ${sheetRadiusClasses} pb-[max(env(safe-area-inset-bottom),0.5rem)] transition-[translate,height,scale] ${sheetTransitionClasses} [&_[data-cds-sheet-scroll]]:overscroll-contain [&[data-cds-sheet-pressed]_[data-cds-sheet-scroll]]:[scroll-padding-block:0px]`;
+      sheetDrillBodyClasses = `flex min-h-0 flex-1 flex-col transition-[translate] ${sheetTransitionClasses} group-data-[cds-sheet-drilled]/sheet:-translate-x-full rtl:group-data-[cds-sheet-drilled]/sheet:translate-x-full`;
+      sheetBackdropClasses = `draggable-none fixed inset-0 bg-backdrop transition-opacity ${sheetTransitionClasses} data-[starting-style]:opacity-0 data-[ending-style]:opacity-0`;
+    });
 var reactSheetDrag: typeof React;
-var initializeSheetDrag: () => void;
-var THEME_TOKEN_SCHEMA_DESCRIPTION: string;
+const initializeSheetDrag: () => void = initializeOnce(() => {
+  initializeIsomorphicLayoutEffect();
+  initializeReducedMotion();
+  initializeSheetDragSettings();
+  initializeSheetStyles();
+  initializeAdaptiveSheets();
+  initializeSheetClassNames();
+  reactSheetDrag = toModuleNamespace(
+    loadReactNamespace(),
+    1,
+  );
+});
+const THEME_TOKEN_SCHEMA_DESCRIPTION: string = "GENERATED by `yarn gen:tokens` from tokens/theme.ts (key names of theme-extend.json sections, for src/utils/cn.ts)";
 var typographyScaleNames: string[];
 var typographyWeightNames: string[];
 var themeTokenKeys: Record<ThemeClassGroup, string[]>;
 var themeTokenManifest: ThemeTokenManifest;
-var initializeThemeTokenManifest: () => void;
+const initializeThemeTokenManifest: () => void = initializeOnce(() => {
+  typographyScaleNames = [
+    "caption",
+    "footnote",
+    "code",
+    "body",
+    "prose",
+    "heading",
+    "title",
+  ];
+  typographyWeightNames = ["regular", "medium", "semibold", "bold"];
+  themeTokenKeys = {
+    borderRadius: ["composer", "card", "chip"],
+    boxShadow: [
+      "sm",
+      "md",
+      "lg",
+      "popover",
+      "drop-ring",
+      "drop-ring-danger",
+      "drop-glow",
+      "drop-glow-danger",
+      "focus",
+      "focus-danger",
+      "field",
+      "field-pressed",
+      "field-drop",
+      "field-ring",
+      "field-hover",
+      "field-invalid",
+      "panel",
+      "panel-sm",
+      "panel-md",
+      "panel-lg",
+      "card-ring",
+      "composer",
+      "composer-hover",
+      "composer-focus",
+      "ring-accent",
+      "ring-pro",
+      "ring-warning",
+      "ring-danger",
+      "ring-success",
+    ],
+    cursor: ["interactive"],
+    fontFamily: ["mono", "mono-ui", "sans", "sans-display", "voice"],
+    fontWeight: ["medium", "semibold", "bold", "normal"],
+    gap: ["xs", "sm", "md", "lg", "xl"],
+    height: ["control", "control-nested", "icon"],
+    margin: [
+      "pad-xs",
+      "pad-sm",
+      "pad-md",
+      "pad-lg",
+      "pad-xl",
+      "xs",
+      "sm",
+      "md",
+      "lg",
+      "xl",
+    ],
+    minHeight: ["control"],
+    opacity: ["disabled", "icon-secondary"],
+    padding: ["xs", "sm", "md", "lg", "xl"],
+    size: ["control", "control-nested", "icon"],
+    transitionDuration: ["fast", "snap", "base", "sheet", "slow"],
+    transitionTimingFunction: ["out", "snap", "overshoot"],
+    width: ["control", "control-nested", "icon"],
+    zIndex: ["modal", "coachmark", "popover", "tooltip", "toast"],
+  };
+  themeTokenManifest = {
+    $schema: THEME_TOKEN_SCHEMA_DESCRIPTION,
+    TYPE_SCALE: typographyScaleNames,
+    TYPE_WEIGHT_NAMES: typographyWeightNames,
+    themeKeys: themeTokenKeys,
+  };
+});
 function getMediaQueryStore(
   windowObject: MediaQueryWindow,
   query: string,
@@ -2280,389 +2594,3 @@ export {
   VIEWPORT_HEIGHT_EXCLUDING_SAFE_AREA_CSS,
   VIEWPORT_SCALE_TOLERANCE,
 };
-export function installUiFoundation(): () => void {
-  return () => {
-    initializeAccentColors = initializeOnce(() => {
-      set_accentColorNames([
-        "red",
-        "orange",
-        "yellow",
-        "green",
-        "aqua",
-        "blue",
-        "violet",
-        "magenta",
-      ]);
-    });
-    MOBILE_COARSE_POINTER_QUERY = "(pointer: coarse) and (max-width: 639.98px)";
-    subscribeNoop = () => () => {
-      return;
-    };
-    getFalseSnapshot = () => false;
-    COARSE_POINTER_QUERY_rG = "(pointer: coarse)";
-    initializeMediaQueryStores = initializeOnce(() => {
-      reactMediaQuery = toModuleNamespace(
-        loadReactNamespace(),
-        1,
-      );
-      mediaQueryStores = new WeakMap();
-    });
-    initializeCoarsePointerStores = initializeOnce(() => {
-      initializeMediaQueryStores();
-      coarsePointerStores = new WeakMap();
-    });
-    initializeErrorReporting = () => {};
-    initializeSafeObservers = initializeOnce(() => {
-      initializeErrorReporting();
-    });
-    isSupportedFont = (font: string): font is DocumentFont =>
-      Object.hasOwn(supportedFonts, font);
-    readDocumentFont = (): DocumentFont | undefined => {
-      if (typeof document === "undefined") {
-        return;
-      }
-      let attribute = document.documentElement.getAttribute("data-font");
-      if (attribute !== null && isSupportedFont(attribute)) {
-        return attribute;
-      } else {
-        return undefined;
-      }
-    };
-    subscribeFontNoop = () => () => {
-      return;
-    };
-    getUndefinedFontSnapshot = () => {
-      return;
-    };
-    initializeDocumentFont = initializeOnce(() => {
-      initializeSafeObservers();
-      reactDocumentFont = toModuleNamespace(
-        loadReactNamespace(),
-        1,
-      );
-      supportedFonts = {
-        anthropic: true,
-        system: true,
-      };
-    });
-    initializeFeatureFlags = initializeOnce(() => {
-      reactFeatureFlags = toModuleNamespace(
-        loadReactNamespace(),
-        1,
-      );
-      featureFlagContext = reactFeatureFlags.createContext<
-        string | undefined
-      >(undefined);
-    });
-    initializeInputDismissalTracking = initializeOnce(() => {
-      inputDismissalStates = new WeakMap();
-      dismissalKeys = new Set(["Escape", "Enter", " "]);
-    });
-    initializeTransitionRunner = () => {};
-    initializeIsomorphicLayoutEffect = initializeOnce(() => {
-      reactIsomorphicLayoutEffect = toModuleNamespace(
-        loadReactNamespace(),
-        1,
-      );
-      useIsomorphicLayoutEffect =
-        typeof window !== "undefined"
-          ? reactIsomorphicLayoutEffect.useLayoutEffect
-          : reactIsomorphicLayoutEffect.useEffect;
-    });
-    initializeIconSupport = () => {};
-    initializeAndroidCloseWatcher = initializeOnce(() => {
-      initializeCdsRoot();
-      reactAndroidCloseWatcher = toModuleNamespace(
-        loadReactNamespace(),
-        1,
-      );
-    });
-    initializeSheetDragSettings = initializeOnce(() => {
-      sheetDragSettings = {
-        detentThreshold: 40,
-        dismissFraction: 0.25,
-        flingVelocity: 0.8,
-        rubberBand: 0.55,
-        overshootRoom: 0.5,
-      };
-    });
-    SAFE_AREA_TOP_CSS = "env(safe-area-inset-top, 0px)";
-    MAX_SHEET_HEIGHT_FRACTION = 0.9;
-    SHEET_DENSITY = "comfortable";
-    MIN_SHEET_HEIGHT_FRACTION = 0.5;
-    initializeSheetStyles = initializeOnce(() => {
-      initializeSheetDragSettings();
-      VIEWPORT_HEIGHT_EXCLUDING_SAFE_AREA_CSS = `(100dvh - ${SAFE_AREA_TOP_CSS})`;
-      baseSheetPositionerStyle = {
-        position: "fixed",
-        top: "auto",
-        right: 0,
-        bottom: 0,
-        left: 0,
-        width: "auto",
-        minWidth: 0,
-        maxWidth: "none",
-        transform: "none",
-        scrollMarginTop: SAFE_AREA_TOP_CSS,
-      };
-      sheetPositioningOverrides = {
-        disableAnchorTracking: true,
-        collisionAvoidance: {
-          side: "none",
-          align: "none",
-        },
-      };
-      MAX_SHEET_HEIGHT_CSS = `calc(${VIEWPORT_HEIGHT_EXCLUDING_SAFE_AREA_CSS} * ${MAX_SHEET_HEIGHT_FRACTION})`;
-      MAX_SHEET_OVERSHOOT_HEIGHT_CSS = `calc(${VIEWPORT_HEIGHT_EXCLUDING_SAFE_AREA_CSS} * ${MAX_SHEET_HEIGHT_FRACTION + 0.09999999999999998 * sheetDragSettings.overshootRoom})`;
-      MIN_SHEET_HEIGHT_CSS = `${MIN_SHEET_HEIGHT_FRACTION * 100}dvh`;
-    });
-    initializeElementAccess = () => {};
-    initializeEventCallbacks = initializeOnce(() => {
-      reactEventCallbacks = toModuleNamespace(
-        loadReactNamespace(),
-        1,
-      );
-    });
-    EDITABLE_ELEMENT_SELECTOR =
-      'input:not([type=button],[type=checkbox],[type=radio],[type=range],[type=submit],[type=reset],[type=color],[type=file],[type=image],[type=hidden],[readonly]), textarea:not([readonly]), [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"]';
-    KEYBOARD_MINIMUM_HEIGHT = 120;
-    VIEWPORT_SCALE_TOLERANCE = 0.01;
-    initializeVisualKeyboard = initializeOnce(() => {
-      initializeCdsRoot();
-      initializeElementAccess();
-      initializeEventCallbacks();
-      reactVisualKeyboard = toModuleNamespace(
-        loadReactNamespace(),
-        1,
-      );
-    });
-    SHEET_DRILLED_ATTRIBUTE = "data-cds-sheet-drilled";
-    SHEET_COVERED_ATTRIBUTE = "data-cds-sheet-covered";
-    SHEET_PEELING_ATTRIBUTE = "data-cds-sheet-peeling";
-    SHEET_TREE_CLOSING_ATTRIBUTE = "data-cds-sheet-tree-closing";
-    SHEET_SCROLL_ATTRIBUTE = "data-cds-sheet-scroll";
-    SHEET_PRESSED_ATTRIBUTE = "data-cds-sheet-pressed";
-    SHEET_CONTROL_HELD_ATTRIBUTE = "data-cds-sheet-control-held";
-    OVERLAY_CLOSE_FALLBACK_MS = 1000;
-    initializePresentationMode = initializeOnce(() => {
-      initializeMediaQueryStores();
-      initializeIsomorphicLayoutEffect();
-      initializeCdsRoot();
-      initializeVisualKeyboard();
-      reactPresentationMode = toModuleNamespace(
-        loadReactNamespace(),
-        1,
-      );
-      presentationModeContext =
-        reactPresentationMode.createContext<OverlayPresentation>("auto");
-    });
-    initializeInertProps = initializeOnce(() => {
-      reactInertProps = toModuleNamespace(
-        loadReactNamespace(),
-        1,
-      );
-      reactMajorVersion = Number.parseInt(reactInertProps.version, 10);
-      supportsBooleanInert =
-        !Number.isFinite(reactMajorVersion) ||
-        reactMajorVersion === 0 ||
-        reactMajorVersion >= 19;
-    });
-    initializeOverlayActions = initializeOnce(() => {
-      reactOverlayActions = toModuleNamespace(
-        loadReactNamespace(),
-        1,
-      );
-    });
-    getStackedSheetCanGrow = (levels: readonly SheetLevel[]): boolean =>
-      levels.at(-1)?.grows ?? true;
-    SHEET_IMPLEMENTATION_WAIT_MS = 600;
-    sheetImplementationUnavailable = false;
-    SHEET_UNCOVER_CLOSE_GRACE_MS = 120;
-    LIVE_REGION_SELECTOR =
-      '[data-cds="Toast"], [aria-live]:not([aria-live="off"]), [role="status"], [role="alert"], [role="log"]';
-    emptySheetRef = () => {
-      return;
-    };
-    initializeAdaptiveSheets = initializeOnce(() => {
-      initializeSheetImplementation();
-      initializeIsomorphicLayoutEffect();
-      initializeCdsRoot();
-      initializeAndroidCloseWatcher();
-      initializeEventCallbacks();
-      initializeInertProps();
-      initializeOverlayActions();
-      initializeVisualKeyboard();
-      initializeSheetStyles();
-      initializePresentationMode();
-      reactAdaptiveSheets = toModuleNamespace(
-        loadReactNamespace(),
-        1,
-      );
-      jsxAdaptiveSheets = toModuleNamespace(
-        loadJsxNamespace(),
-        1,
-      );
-      sheetFrameContext =
-        reactAdaptiveSheets.createContext<Overlays.SheetFrameContext | null>(
-          null,
-        );
-      sheetParentContext =
-        reactAdaptiveSheets.createContext<SheetParentState | null>(null);
-      sheetStateContext = reactAdaptiveSheets.createContext<SheetState>({
-        sheet: false,
-        pending: false,
-        covered: false,
-        inert: false,
-        depth: 0,
-      });
-      inertElementProps = getInertProps(true);
-      sheetImplementationWaiters = new Set();
-      ambientCloseReasons = new Set([
-        "outside-press",
-        "focus-out",
-        "escape-key",
-      ]);
-      defaultSheetState = {
-        sheet: false,
-        pending: false,
-        covered: false,
-        inert: false,
-        depth: 0,
-      };
-      defaultSheetHost = {
-        sheet: false,
-        concealed: false,
-        chrome: null,
-        ref: emptySheetRef,
-        style: undefined,
-        positionerStyle: undefined,
-        attrs: {},
-        frame: null,
-        state: defaultSheetState,
-        stack: null,
-      };
-      concealedSheetHost = {
-        ...defaultSheetHost,
-        concealed: true,
-      };
-      sheetCoverContext = reactAdaptiveSheets.createContext<
-        ((token: object) => () => void) | null
-      >(null);
-    });
-    REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
-    REDUCED_MOTION_ATTRIBUTE = "data-reduce-motion";
-    initializeReducedMotion = initializeOnce(() => {
-      reactReducedMotion = toModuleNamespace(
-        loadReactNamespace(),
-        1,
-      );
-    });
-    SHEET_DURATION_CLASS = "duration-sheet";
-    sheetRadiusClasses = "rounded-t-card rounded-b-none";
-    SHEET_DISMISS_TRANSLATE_CSS = "calc(100% + 1.5rem)";
-    transparentSheetBackdropClasses =
-      "draggable-none fixed inset-0 bg-transparent";
-    sheetOverflowBackgroundClasses =
-      "after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-[100dvh] after:bg-surface-3";
-    sheetClipClasses = "[clip-path:inset(0_0_-200vh_0)]";
-    sheetSeparatorClasses =
-      "[&_[role=separator]]:-mx-1 [&_[role=separator]]:mt-0";
-    initializeSheetClassNames = initializeOnce(() => {
-      sheetTransitionClasses = `${SHEET_DURATION_CLASS} ease-out motion-reduce:transition-none`;
-      sheetPopupClasses = `group/sheet relative w-full min-w-0 max-w-none overflow-hidden ${sheetRadiusClasses} pb-[max(env(safe-area-inset-bottom),0.5rem)] transition-[translate,height,scale] ${sheetTransitionClasses} [&_[data-cds-sheet-scroll]]:overscroll-contain [&[data-cds-sheet-pressed]_[data-cds-sheet-scroll]]:[scroll-padding-block:0px]`;
-      sheetDrillBodyClasses = `flex min-h-0 flex-1 flex-col transition-[translate] ${sheetTransitionClasses} group-data-[cds-sheet-drilled]/sheet:-translate-x-full rtl:group-data-[cds-sheet-drilled]/sheet:translate-x-full`;
-      sheetBackdropClasses = `draggable-none fixed inset-0 bg-backdrop transition-opacity ${sheetTransitionClasses} data-[starting-style]:opacity-0 data-[ending-style]:opacity-0`;
-    });
-    initializeSheetDrag = initializeOnce(() => {
-      initializeIsomorphicLayoutEffect();
-      initializeReducedMotion();
-      initializeSheetDragSettings();
-      initializeSheetStyles();
-      initializeAdaptiveSheets();
-      initializeSheetClassNames();
-      reactSheetDrag = toModuleNamespace(
-        loadReactNamespace(),
-        1,
-      );
-    });
-    THEME_TOKEN_SCHEMA_DESCRIPTION =
-      "GENERATED by `yarn gen:tokens` from tokens/theme.ts (key names of theme-extend.json sections, for src/utils/cn.ts)";
-    initializeThemeTokenManifest = initializeOnce(() => {
-      typographyScaleNames = [
-        "caption",
-        "footnote",
-        "code",
-        "body",
-        "prose",
-        "heading",
-        "title",
-      ];
-      typographyWeightNames = ["regular", "medium", "semibold", "bold"];
-      themeTokenKeys = {
-        borderRadius: ["composer", "card", "chip"],
-        boxShadow: [
-          "sm",
-          "md",
-          "lg",
-          "popover",
-          "drop-ring",
-          "drop-ring-danger",
-          "drop-glow",
-          "drop-glow-danger",
-          "focus",
-          "focus-danger",
-          "field",
-          "field-pressed",
-          "field-drop",
-          "field-ring",
-          "field-hover",
-          "field-invalid",
-          "panel",
-          "panel-sm",
-          "panel-md",
-          "panel-lg",
-          "card-ring",
-          "composer",
-          "composer-hover",
-          "composer-focus",
-          "ring-accent",
-          "ring-pro",
-          "ring-warning",
-          "ring-danger",
-          "ring-success",
-        ],
-        cursor: ["interactive"],
-        fontFamily: ["mono", "mono-ui", "sans", "sans-display", "voice"],
-        fontWeight: ["medium", "semibold", "bold", "normal"],
-        gap: ["xs", "sm", "md", "lg", "xl"],
-        height: ["control", "control-nested", "icon"],
-        margin: [
-          "pad-xs",
-          "pad-sm",
-          "pad-md",
-          "pad-lg",
-          "pad-xl",
-          "xs",
-          "sm",
-          "md",
-          "lg",
-          "xl",
-        ],
-        minHeight: ["control"],
-        opacity: ["disabled", "icon-secondary"],
-        padding: ["xs", "sm", "md", "lg", "xl"],
-        size: ["control", "control-nested", "icon"],
-        transitionDuration: ["fast", "snap", "base", "sheet", "slow"],
-        transitionTimingFunction: ["out", "snap", "overshoot"],
-        width: ["control", "control-nested", "icon"],
-        zIndex: ["modal", "coachmark", "popover", "tooltip", "toast"],
-      };
-      themeTokenManifest = {
-        $schema: THEME_TOKEN_SCHEMA_DESCRIPTION,
-        TYPE_SCALE: typographyScaleNames,
-        TYPE_WEIGHT_NAMES: typographyWeightNames,
-        themeKeys: themeTokenKeys,
-      };
-    });
-  };
-}

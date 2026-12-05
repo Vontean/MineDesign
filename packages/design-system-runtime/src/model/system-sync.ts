@@ -12,22 +12,35 @@ import { composeStoredSystemFiles, hydrateStoredSystemText } from "./store-compo
 import { documentCollectionPath, planSystemStoreConversion } from "./store-conversion";
 import { API_COLLECTION, blobIdFromReference, DESIGN_SYSTEM_COLLECTIONS, documentPathForFile, generatedReadmeTail, MAX_SYNC_COLLECTION_BYTES, MAX_SYNC_DOCUMENT_BYTES, MAX_SYNC_DOCUMENT_DEPTH, mergeReadmeWithGeneratedTail, SYSTEM_META_DOCUMENT_PATH, SYSTEM_TOKENS_DOCUMENT_PATH } from "./stored-file-codec";
 
-var EMPTY_STORED_SYSTEM_STATUS: Storage.StoredSystemStatus;
-var storedSystemStatus: Storage.StoredSystemStatus;
-var storedSystemStatusSubscribers: Set<() => void>;
-var localSystemMetadataChanges: Partial<Storage.StoredSystemMetadata>;
-var currentStoredSystemMetadata: Storage.StoredSystemMetadata | null;
-var systemMovedToFiles: boolean;
-var storedSystemMigrationFlags: Storage.StoredSystemFlags;
-var regenerateStoredDerivedFiles: boolean;
-var remoteTextDocumentRecords: Storage.DocumentRecords;
-var retainedDerivedSystemDocuments: Storage.RetainedDerivedSystem;
+const EMPTY_STORED_SYSTEM_STATUS: Storage.StoredSystemStatus = {
+  carried: [],
+  carriedMore: 0,
+  loaded: false,
+};
+var storedSystemStatus: Storage.StoredSystemStatus = EMPTY_STORED_SYSTEM_STATUS;
+const storedSystemStatusSubscribers: Set<() => void> = new Set();
+var localSystemMetadataChanges: Partial<Storage.StoredSystemMetadata> = {};
+var currentStoredSystemMetadata: Storage.StoredSystemMetadata | null = null;
+var systemMovedToFiles: boolean = false;
+var storedSystemMigrationFlags: Storage.StoredSystemFlags = {};
+var regenerateStoredDerivedFiles: boolean = false;
+var remoteTextDocumentRecords: Storage.DocumentRecords = new Map();
+var retainedDerivedSystemDocuments: Storage.RetainedDerivedSystem = {
+  derived: new Map(),
+  readmeTail: "",
+  meta: {},
+};
 var README_DOCUMENT_PATH: string;
-var isDerivedSystemDocument: (path: string) => boolean;
-var currentSystemDocumentRecords: Storage.DocumentRecords;
-var pendingSystemDocumentRecords: Storage.DocumentRecords;
-var hasWindowedSystemCollection: boolean;
-var ceilKilobytesString: (bytes: number) => string;
+const isDerivedSystemDocument: (path: string) => boolean = (path: string) =>
+  documentCollectionPath(path) === API_COLLECTION ||
+  path ===
+    documentPathForFile(GENERATED_TOKENS_CSS_PATH);
+var currentSystemDocumentRecords: Storage.DocumentRecords = new Map();
+var pendingSystemDocumentRecords: Storage.DocumentRecords = new Map();
+var hasWindowedSystemCollection: boolean = false;
+function ceilKilobytesString(bytes: number): string {
+  return String(Math.ceil(bytes / 1024));
+}
 var DESIGN_SYSTEM_DOCUMENT_CODEC: Storage.SystemDocumentCodec;
 function reuseStoredDocumentIdentity(
   previous: ReadonlyMap<string, Storage.DatabaseRecord> | undefined,
@@ -618,36 +631,9 @@ export {
 };
 export function installModelSystemSync(): () => void {
   return () => {
-    EMPTY_STORED_SYSTEM_STATUS = {
-      carried: [],
-      carriedMore: 0,
-      loaded: false,
-    };
-    storedSystemStatus = EMPTY_STORED_SYSTEM_STATUS;
-    storedSystemStatusSubscribers = new Set();
-    localSystemMetadataChanges = {};
-    currentStoredSystemMetadata = null;
-    systemMovedToFiles = false;
-    storedSystemMigrationFlags = {};
-    regenerateStoredDerivedFiles = false;
-    remoteTextDocumentRecords = new Map();
-    retainedDerivedSystemDocuments = {
-      derived: new Map(),
-      readmeTail: "",
-      meta: {},
-    };
     README_DOCUMENT_PATH = documentPathForFile(
       DESIGN_SYSTEM_PATHS.readme,
     );
-    isDerivedSystemDocument = (path: string) =>
-      documentCollectionPath(path) === API_COLLECTION ||
-      path ===
-        documentPathForFile(GENERATED_TOKENS_CSS_PATH);
-    currentSystemDocumentRecords = new Map();
-    pendingSystemDocumentRecords = new Map();
-    hasWindowedSystemCollection = false;
-    ceilKilobytesString = (bytes: number): string =>
-      String(Math.ceil(bytes / 1024));
     DESIGN_SYSTEM_DOCUMENT_CODEC = {
       collections: [
         ...DESIGN_SYSTEM_COLLECTIONS,

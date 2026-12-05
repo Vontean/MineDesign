@@ -11,10 +11,20 @@ import { appendStoredFilesGuidance, componentFileReferences, CSS_FILE_REFERENCE_
 import { addConversionUpload, blobAbsoluteUrl, blobIdFromReference, chooseStoredConversionRoute, DESIGN_SYSTEM_COLLECTIONS, FAILED_CONVERSION_UPLOAD_MESSAGE, fileContentBytesModelStoredFileCodec, fileKindDescription, formatStoredFileKilobytes, generatedReadmeTail, isPendingBlobId, makeRemoteFileRecord, makeStoredSystemMetadata, MAX_CARRIED_FILES_METADATA, MAX_FILES_PER_COLLECTION, MAX_INLINE_DATA_URI_BUDGET_FRACTION, MAX_SYNC_COLLECTION_BYTES, MAX_SYNC_DOCUMENT_BYTES, mergeReadmeWithGeneratedTail, normalizeKnownUpload, parseJsonObjectOrNull, rawDocumentPathForFile, storedContentByteLength, storedContentType, storedFileEncoder, storedFileKind, storedPathBasename, SYSTEM_COLLECTION, SYSTEM_META_DOCUMENT_PATH, SYSTEM_TOKENS_DOCUMENT_PATH } from "./stored-file-codec";
 import { generatedTokensCssForFiles, parseTokens, tokensJsonWithManifestName } from "./tokens";
 
-var collectionOverflowConversionMessage: (collection: string) => string;
-var collectionFileOverflowMessage: (collection: string) => string;
+const collectionOverflowConversionMessage: (collection: string) => string = (collection): string =>
+  collection +
+  "/ holds more than " +
+  formatStoredFileKilobytes(
+    MAX_SYNC_COLLECTION_BYTES,
+  ) +
+  " of text, so it is stored as a file";
+const collectionFileOverflowMessage: (collection: string) => string = (collection): string =>
+  collection +
+  "/ is past the " +
+  String(MAX_FILES_PER_COLLECTION) +
+  " files one area holds, so it was left out of the store";
 var BLOB_FILE_COUNT_OVERFLOW_MESSAGE: string;
-var MAX_CARRIED_FILE_REFERRERS: number;
+const MAX_CARRIED_FILE_REFERRERS: number = 5;
 function planSystemStoreConversion(
   title: string,
   files: Model.FileTable,
@@ -917,22 +927,9 @@ export {
 };
 export function installModelStoreConversion(): () => void {
   return () => {
-    collectionOverflowConversionMessage = (collection): string =>
-      collection +
-      "/ holds more than " +
-      formatStoredFileKilobytes(
-        MAX_SYNC_COLLECTION_BYTES,
-      ) +
-      " of text, so it is stored as a file";
-    collectionFileOverflowMessage = (collection): string =>
-      collection +
-      "/ is past the " +
-      String(MAX_FILES_PER_COLLECTION) +
-      " files one area holds, so it was left out of the store";
     BLOB_FILE_COUNT_OVERFLOW_MESSAGE =
       "the design system is past the " +
       String(BLOB_STORAGE_LIMITS.files) +
       " stored files it can hold, so it was left out of the store";
-    MAX_CARRIED_FILE_REFERRERS = 5;
   };
 }

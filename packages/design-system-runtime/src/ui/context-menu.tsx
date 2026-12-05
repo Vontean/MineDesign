@@ -14,9 +14,15 @@ import { toModuleNamespace } from "../module-helpers";
 import { Menu } from "./menu";
 import { PopupScrim } from "./property-popover";
 
-var reactContextMenu: ReactNamespace;
-var jsxChromeContextMenu: JsxNamespace;
-var ChromeContextMenuConstant: number;
+const reactContextMenu: ReactNamespace = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxChromeContextMenu: JsxNamespace = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const ChromeContextMenuConstant: number = 14;
 function ContextMenu({
   at: at2,
   onClose: onClose,
@@ -212,16 +218,3 @@ export {
   jsxChromeContextMenu,
   reactContextMenu,
 };
-export function installUiContextMenu(): () => void {
-  return () => {
-    reactContextMenu = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxChromeContextMenu = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    ChromeContextMenuConstant = 14;
-  };
-}

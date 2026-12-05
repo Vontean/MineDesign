@@ -10,26 +10,44 @@ import type * as React from "react";
 import { isCiLastChange, parseLastChange } from "../model/last-change";
 import { SYSTEM_COLLECTION, SYSTEM_META_DOCUMENT_PATH } from "../model/stored-file-codec";
 
-var STORE_META_READ_TIMEOUT_MS: number;
-var STORE_META_LOADING_NOTICE_MS: number;
-var STORE_META_RETRY_MS: number;
-var PIPELINE_READONLY_MESSAGE: string;
-var MIGRATED_READONLY_MESSAGE: string;
-var DESIGN_SYSTEM_CHANGED_MESSAGE: string;
-var DESIGN_SYSTEM_READONLY_MESSAGE: string;
-var storeMetaFaultCode: (input: unknown) => string;
-var presentStoreMeta: (input: unknown) => Boot.MetaOutcome;
-var STORE_MODE_DECISION_TIMEOUT_MS: number;
-var FILES_UNREADABLE_MESSAGE: string;
-var MOVED_RELOAD_MESSAGE: string;
-var PARTIAL_DESIGN_SYSTEM_MESSAGE: string;
-var DUPLICATE_FILE_INDEX_MESSAGE: string;
-var INVALID_PROJECT_INDEX_MESSAGE: string;
-var OLDER_COPY_READONLY_MESSAGE: string;
-var MIGRATION_OTHER_TAB_WAIT_MS: number;
-var MIGRATION_RUNNING_MESSAGE: string;
-var DESIGN_SYSTEM_SETUP_MESSAGE: string;
-var REOPEN_FAILED_MESSAGE: string;
+const STORE_META_READ_TIMEOUT_MS: number = 8000;
+const STORE_META_LOADING_NOTICE_MS: number = 30000;
+const STORE_META_RETRY_MS: number = 1e4;
+const PIPELINE_READONLY_MESSAGE: string = "This design system is kept up to date automatically from the codebase, so it can’t be edited here.";
+const MIGRATED_READONLY_MESSAGE: string = "Migrated from the standalone version. It can’t be edited here until it is cleaned up.";
+const DESIGN_SYSTEM_CHANGED_MESSAGE: string = "This design system has changed. The page reopens in a moment.";
+const DESIGN_SYSTEM_READONLY_MESSAGE: string = "This design system can’t be edited here.";
+const storeMetaFaultCode: (input: unknown) => string = (error) => {
+  let value = (error as { code?: unknown } | null | undefined)?.code;
+  if (typeof value === "string") {
+    return value;
+  } else {
+    return "error";
+  }
+};
+const presentStoreMeta: (input: unknown) => Boot.MetaOutcome = (metadata) =>
+  typeof metadata === "object" &&
+  metadata !== null &&
+  Object.keys(metadata).length > 0
+    ? {
+        state: "present",
+        meta: metadata,
+      }
+    : {
+        state: "present",
+      };
+const STORE_MODE_DECISION_TIMEOUT_MS: number = 1500;
+const FILES_UNREADABLE_MESSAGE: string = "Couldn’t read this design system’s files. Reload to try again.";
+const MOVED_RELOAD_MESSAGE: string = "This design system now saves in a newer way. Reload the page to keep editing it.";
+// MineDesign: user-facing copy calls the agent "the agent", not Claude.
+const PARTIAL_DESIGN_SYSTEM_MESSAGE: string = "Part of this design system could not be found just now, so editing is off, and what is shown here may be out of date or incomplete. Reload to try again; if it stays like this, ask the agent to restore this design system’s design-system.json from its version history.";
+const DUPLICATE_FILE_INDEX_MESSAGE: string = "This design system has two different lists of its files, so editing is off until one of them is removed. Ask the agent to compare project/design-system.json with design-system.json and remove the one that is out of date.";
+const INVALID_PROJECT_INDEX_MESSAGE: string = "project/design-system.json isn’t a valid file list. Ask the agent to repair it.";
+const OLDER_COPY_READONLY_MESSAGE: string = "An older copy of this design system was saved over the current one, so editing is off here. Ask the agent to compare the two and put back the one you want.";
+const MIGRATION_OTHER_TAB_WAIT_MS: number = 150000;
+const MIGRATION_RUNNING_MESSAGE: string = "This design system is being moved to a newer way of saving. The page reopens when that is done.";
+const DESIGN_SYSTEM_SETUP_MESSAGE: string = "This design system is being set up. The page reopens in a few seconds; if it does not, reload the page.";
+const REOPEN_FAILED_MESSAGE: string = "This design system did not reopen by itself. Reload the page to start editing it.";
 const bootLiveNoticeKeys = [
   "design-system.bootDecisions.thisDesignSystemIsBeing",
   "design-system.bootDecisions.partOfThisDesignSystem",
@@ -564,57 +582,3 @@ export {
   STORE_MODE_DECISION_TIMEOUT_MS,
   storeMetaFaultCode,
 };
-export function installFilesBootDecisions(): () => void {
-  return () => {
-    STORE_META_READ_TIMEOUT_MS = 8000;
-    STORE_META_LOADING_NOTICE_MS = 30000;
-    STORE_META_RETRY_MS = 1e4;
-    PIPELINE_READONLY_MESSAGE =
-      "This design system is kept up to date automatically from the codebase, so it can’t be edited here.";
-    MIGRATED_READONLY_MESSAGE =
-      "Migrated from the standalone version. It can’t be edited here until it is cleaned up.";
-    DESIGN_SYSTEM_CHANGED_MESSAGE =
-      "This design system has changed. The page reopens in a moment.";
-    DESIGN_SYSTEM_READONLY_MESSAGE = "This design system can’t be edited here.";
-    storeMetaFaultCode = (error) => {
-      let value = (error as { code?: unknown } | null | undefined)?.code;
-      if (typeof value === "string") {
-        return value;
-      } else {
-        return "error";
-      }
-    };
-    presentStoreMeta = (metadata) =>
-      typeof metadata === "object" &&
-      metadata !== null &&
-      Object.keys(metadata).length > 0
-        ? {
-            state: "present",
-            meta: metadata,
-          }
-        : {
-            state: "present",
-          };
-    STORE_MODE_DECISION_TIMEOUT_MS = 1500;
-    FILES_UNREADABLE_MESSAGE =
-      "Couldn’t read this design system’s files. Reload to try again.";
-    MOVED_RELOAD_MESSAGE =
-      "This design system now saves in a newer way. Reload the page to keep editing it.";
-    // MineDesign: user-facing copy calls the agent "the agent", not Claude.
-    PARTIAL_DESIGN_SYSTEM_MESSAGE =
-      "Part of this design system could not be found just now, so editing is off, and what is shown here may be out of date or incomplete. Reload to try again; if it stays like this, ask the agent to restore this design system’s design-system.json from its version history.";
-    DUPLICATE_FILE_INDEX_MESSAGE =
-      "This design system has two different lists of its files, so editing is off until one of them is removed. Ask the agent to compare project/design-system.json with design-system.json and remove the one that is out of date.";
-    INVALID_PROJECT_INDEX_MESSAGE =
-      "project/design-system.json isn’t a valid file list. Ask the agent to repair it.";
-    OLDER_COPY_READONLY_MESSAGE =
-      "An older copy of this design system was saved over the current one, so editing is off here. Ask the agent to compare the two and put back the one you want.";
-    MIGRATION_OTHER_TAB_WAIT_MS = 150000;
-    MIGRATION_RUNNING_MESSAGE =
-      "This design system is being moved to a newer way of saving. The page reopens when that is done.";
-    DESIGN_SYSTEM_SETUP_MESSAGE =
-      "This design system is being set up. The page reopens in a few seconds; if it does not, reload the page.";
-    REOPEN_FAILED_MESSAGE =
-      "This design system did not reopen by itself. Reload the page to start editing it.";
-  };
-}

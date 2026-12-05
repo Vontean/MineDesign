@@ -7,19 +7,19 @@ import { normalizeDesignSystemPath, parseManifest } from "./file-table";
 import { LIBRARY_NAME_PATTERN, LIBRARY_VERSION_PATTERN, PACKAGED_LIBRARY_PATH_PATTERN } from "./libraries";
 import { MAX_TOKEN_LABEL_LENGTH } from "./tokens";
 
-var isManifestMetadataObject: (
-  input: unknown,
-) => input is Record<string, unknown>;
-var MAX_MANIFEST_LIBRARIES: number;
-var MAX_BUNDLE_HEADER_COMPONENTS: number;
-var MAX_MANIFEST_ASSET_GROUPS: number;
-var MAX_ASSET_GROUP_NAME_LENGTH: number;
-var ASSET_TILE_SIZES: string[];
-var DEFAULT_ASSET_TILE_SIZE: Model.AssetTileSize;
-var SECTION_TITLE_KEY_PATTERN: RegExp;
-var isDesignSystemContentObject: (
-  input: unknown,
-) => input is Record<string, unknown>;
+function isManifestMetadataObject(candidate: unknown): candidate is Record<string, unknown> {
+  return typeof candidate === "object" && candidate !== null && !Array.isArray(candidate);
+}
+const MAX_MANIFEST_LIBRARIES: number = 12;
+const MAX_BUNDLE_HEADER_COMPONENTS: number = 300;
+const MAX_MANIFEST_ASSET_GROUPS: number = 60;
+const MAX_ASSET_GROUP_NAME_LENGTH: number = 80;
+const ASSET_TILE_SIZES: string[] = ["xs", "s", "m", "l", "xl"];
+const DEFAULT_ASSET_TILE_SIZE: Model.AssetTileSize = "m";
+const SECTION_TITLE_KEY_PATTERN: RegExp = /^\S[^\x00-\x1f]{0,80}$/;
+function isDesignSystemContentObject(candidate: unknown): candidate is Record<string, unknown> {
+  return typeof candidate === "object" && candidate !== null && !Array.isArray(candidate);
+}
 function parseManifestLibraries(
   rawLibraries: unknown,
   sourceLabel: string,
@@ -423,22 +423,3 @@ export {
   serializeAssetGroupMetadata,
   serializeSectionTitles,
 };
-export function installModelManifestMetadata(): () => void {
-  return () => {
-    isManifestMetadataObject = (
-      candidate: unknown,
-    ): candidate is Record<string, unknown> =>
-      typeof candidate === "object" && candidate !== null && !Array.isArray(candidate);
-    MAX_MANIFEST_LIBRARIES = 12;
-    MAX_BUNDLE_HEADER_COMPONENTS = 300;
-    MAX_MANIFEST_ASSET_GROUPS = 60;
-    MAX_ASSET_GROUP_NAME_LENGTH = 80;
-    ASSET_TILE_SIZES = ["xs", "s", "m", "l", "xl"];
-    DEFAULT_ASSET_TILE_SIZE = "m";
-    SECTION_TITLE_KEY_PATTERN = /^\S[^\x00-\x1f]{0,80}$/;
-    isDesignSystemContentObject = (
-      candidate: unknown,
-    ): candidate is Record<string, unknown> =>
-      typeof candidate === "object" && candidate !== null && !Array.isArray(candidate);
-  };
-}

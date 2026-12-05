@@ -12,46 +12,102 @@ import { SWATCH_LOCAL_URL_PATTERN } from "./swatch-runtime";
 import { encodeRelativeUrlPath, estimateDataUriBytes, parseDataUriHeader } from "../model/file-policy";
 import { toModuleNamespace } from "../module-helpers";
 
-var reactPublishedPreview: typeof import("react");
-var FILES_LISTING_NAME: string;
-var FILES_LISTING_TIMEOUT_MS: number;
-var FILES_LISTING_RETRY_MS: number;
-var FILES_LISTING_EXHAUSTED_RETRY_MS: number;
-var FILES_LISTING_MAX_ATTEMPTS: number;
-var ADDRESSED_VERSION_PATH_PATTERN: RegExp;
-var FILE_SHA256_PATTERNEditorPublishedPreview: RegExp;
-var addressedVersionFromPage: () => string;
-var fetchProjectFilesListing: () => Promise<unknown>;
-var publishedFilesRegistry: Editor.PublishedFilesRegistry;
-var addressedFileEntry: (
+const reactPublishedPreview: typeof import("react") = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const FILES_LISTING_NAME: string = "_files.json";
+const FILES_LISTING_TIMEOUT_MS: number = 30000;
+const FILES_LISTING_RETRY_MS: number = 5000;
+const FILES_LISTING_EXHAUSTED_RETRY_MS: number = 60000;
+const FILES_LISTING_MAX_ATTEMPTS: number = 6;
+const ADDRESSED_VERSION_PATH_PATTERN: RegExp = /\/_f\/([^/]+)\//;
+const FILE_SHA256_PATTERNEditorPublishedPreview: RegExp = /^[0-9a-f]{64}$/;
+const addressedVersionFromPage: () => string = () => {
+  try {
+    let value = globalThis,
+      version =
+        value.document?.baseURI !== undefined
+          ? new URL(value.document.baseURI).pathname
+          : (value.location?.pathname ?? "");
+    return ADDRESSED_VERSION_PATH_PATTERN.exec(version)?.[1] ?? "";
+  } catch {
+    return "";
+  }
+};
+async function fetchProjectFilesListing(): Promise<unknown> {
+  let value = await globalThis.fetch(FILES_LISTING_NAME, {
+    credentials: "same-origin",
+    signal: AbortSignal.timeout(FILES_LISTING_TIMEOUT_MS),
+  });
+  if (!value.ok) {
+    throw Error(FILES_LISTING_NAME + ": HTTP " + String(value.status));
+  }
+  return await value.json();
+}
+const publishedFilesRegistry: Editor.PublishedFilesRegistry = createPublishedFilesRegistry();
+const addressedFileEntry: (
   path: string,
-) => Model.PublishedFileFacts | null | undefined;
-var subscribeAddressedFileEntries: (listener: () => void) => () => void;
-var PREVIEW_FILE_MIME_PREDICATES: Record<
+) => Model.PublishedFileFacts | null | undefined = (path: string) =>
+  publishedFilesRegistry.addressedFile(path);
+const subscribeAddressedFileEntries: (listener: () => void) => () => void = (listener: () => void) =>
+  publishedFilesRegistry.onAddressedChange(listener);
+const PREVIEW_FILE_MIME_PREDICATES: Record<
   Editor.PublishedFileKind,
   (mime: string) => boolean
->;
-var PUBLISHED_FILE_ADDRESS_ROOT_PATTERN: RegExp;
-var MAX_PUBLISHED_LISTING_FAILURES: number;
-var sha256Integrity: (hexDigest: string) => string;
-var publishedPreviewCache: Editor.PublishedPreviewCache;
-var publishedPreviewUrl: (
+> = {
+  style: (mimeType: string): boolean => mimeType === "text/css",
+  script: (mimeType: string) =>
+    mimeType === "text/javascript" || mimeType === "application/javascript",
+  font: (mimeType: string) => mimeType.startsWith("font/"),
+};
+const PUBLISHED_FILE_ADDRESS_ROOT_PATTERN: RegExp = /^(.*?\/_f\/[^/]+\/)/;
+const MAX_PUBLISHED_LISTING_FAILURES: number = 4;
+function sha256Integrity(hexDigest: string): string {
+  return "sha256-" +
+  btoa(
+    String.fromCharCode(
+      ...(hexDigest.match(/../g) ?? []).map((hexByte) => parseInt(hexByte, 16)),
+    ),
+  );
+}
+const publishedPreviewCache: Editor.PublishedPreviewCache = createPublishedPreviewCache();
+const publishedPreviewUrl: (
   path: string,
   contents: string,
   kind: Editor.PublishedFileKind,
-) => Model.PublishedFileReference | undefined;
-var notePublishedPreviewFailure: (
+) => Model.PublishedFileReference | undefined = (
+  path: string,
+  contents: string,
+  kind: Editor.PublishedFileKind,
+) => publishedPreviewCache.publishedUrl(path, contents, kind);
+const notePublishedPreviewFailure: (
   url: string,
   label: string | undefined,
   timeoutSeconds?: string | number,
-) => void;
-var isPublishedPreviewStillOffered: (url: string) => boolean;
-var SAVE_STATES_WITH_CURRENT_ADDRESSES: Record<
+) => void = (
+  url: string,
+  label: string | undefined,
+  timeoutSeconds?: string | number,
+) => publishedPreviewCache.noteFailed(url, label, timeoutSeconds);
+const isPublishedPreviewStillOffered: (url: string) => boolean = (url: string) =>
+  publishedPreviewCache.stillOffered(url);
+const SAVE_STATES_WITH_CURRENT_ADDRESSES: Record<
   Application.ApplicationSaveState["status"],
   boolean
->;
-var subscribePublishedPreviewCache: (listener: () => void) => () => void;
-var publishedPreviewGeneration: () => number;
+> = {
+  loading: true,
+  ready: true,
+  readonly: true,
+  dirty: false,
+  saving: false,
+  saved: false,
+  cached: false,
+  error: false,
+};
+const subscribePublishedPreviewCache: (listener: () => void) => () => void = (listener: () => void) =>
+  publishedPreviewCache.subscribe(listener);
+const publishedPreviewGeneration: () => number = () => publishedPreviewCache.generation();
 function createPublishedFilesRegistry(
   registryOptions: Editor.PublishedRegistryOptions = {},
 ): Editor.PublishedFilesRegistry {
@@ -542,86 +598,3 @@ export {
   subscribePublishedPreviewToSaveState,
   usePublishedPreviewGeneration,
 };
-export function installEditorPublishedPreview(): () => void {
-  return () => {
-    reactPublishedPreview = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    FILES_LISTING_NAME = "_files.json";
-    FILES_LISTING_TIMEOUT_MS = 30000;
-    FILES_LISTING_RETRY_MS = 5000;
-    FILES_LISTING_EXHAUSTED_RETRY_MS = 60000;
-    FILES_LISTING_MAX_ATTEMPTS = 6;
-    ADDRESSED_VERSION_PATH_PATTERN = /\/_f\/([^/]+)\//;
-    FILE_SHA256_PATTERNEditorPublishedPreview = /^[0-9a-f]{64}$/;
-    addressedVersionFromPage = () => {
-      try {
-        let value = globalThis,
-          version =
-            value.document?.baseURI !== undefined
-              ? new URL(value.document.baseURI).pathname
-              : (value.location?.pathname ?? "");
-        return ADDRESSED_VERSION_PATH_PATTERN.exec(version)?.[1] ?? "";
-      } catch {
-        return "";
-      }
-    };
-    fetchProjectFilesListing = async (): Promise<unknown> => {
-      let value = await globalThis.fetch(FILES_LISTING_NAME, {
-        credentials: "same-origin",
-        signal: AbortSignal.timeout(FILES_LISTING_TIMEOUT_MS),
-      });
-      if (!value.ok) {
-        throw Error(FILES_LISTING_NAME + ": HTTP " + String(value.status));
-      }
-      return await value.json();
-    };
-    publishedFilesRegistry = createPublishedFilesRegistry();
-    addressedFileEntry = (path: string) =>
-      publishedFilesRegistry.addressedFile(path);
-    subscribeAddressedFileEntries = (listener: () => void) =>
-      publishedFilesRegistry.onAddressedChange(listener);
-    PREVIEW_FILE_MIME_PREDICATES = {
-      style: (mimeType: string): boolean => mimeType === "text/css",
-      script: (mimeType: string) =>
-        mimeType === "text/javascript" || mimeType === "application/javascript",
-      font: (mimeType: string) => mimeType.startsWith("font/"),
-    };
-    PUBLISHED_FILE_ADDRESS_ROOT_PATTERN = /^(.*?\/_f\/[^/]+\/)/;
-    MAX_PUBLISHED_LISTING_FAILURES = 4;
-    sha256Integrity = (hexDigest: string): string =>
-      "sha256-" +
-      btoa(
-        String.fromCharCode(
-          ...(hexDigest.match(/../g) ?? []).map((hexByte) => parseInt(hexByte, 16)),
-        ),
-      );
-    publishedPreviewCache = createPublishedPreviewCache();
-    publishedPreviewUrl = (
-      path: string,
-      contents: string,
-      kind: Editor.PublishedFileKind,
-    ) => publishedPreviewCache.publishedUrl(path, contents, kind);
-    notePublishedPreviewFailure = (
-      url: string,
-      label: string | undefined,
-      timeoutSeconds?: string | number,
-    ) => publishedPreviewCache.noteFailed(url, label, timeoutSeconds);
-    isPublishedPreviewStillOffered = (url: string) =>
-      publishedPreviewCache.stillOffered(url);
-    SAVE_STATES_WITH_CURRENT_ADDRESSES = {
-      loading: true,
-      ready: true,
-      readonly: true,
-      dirty: false,
-      saving: false,
-      saved: false,
-      cached: false,
-      error: false,
-    };
-    subscribePublishedPreviewCache = (listener: () => void) =>
-      publishedPreviewCache.subscribe(listener);
-    publishedPreviewGeneration = () => publishedPreviewCache.generation();
-  };
-}

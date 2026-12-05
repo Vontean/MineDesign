@@ -23,14 +23,14 @@ import { hasPendingRemoteTextUploads, hasUnhydratedRemoteText, remoteTextEntry, 
 import { getStoredSystemStatus, requestStoredDerivedRegeneration, stampLocalSystemLastChange } from "./system-sync";
 import { artifactHealth } from "../telemetry/health";
 
-var DERIVED_REFRESH_DELAY_MS: number;
+const DERIVED_REFRESH_DELAY_MS: number = 4000;
 var autosaveInstaller:
   | ((document: Storage.SystemDocument, hold: () => boolean) => void)
   | undefined;
 var documentBootOptions: Partial<
   Host.DocumentOptions<Model.DesignSystemContent>
->;
-var instanceUsesFilesPublisher: boolean;
+> = {};
+var instanceUsesFilesPublisher: boolean = false;
 var storedSystemDocumentFactory:
   | ((
       parser: Host.ArtifactParser<Model.DesignSystemContent>,
@@ -48,9 +48,13 @@ var DesignSystemStore: new (
   document?: Storage.SystemDocument,
   options?: Storage.StoreOptions,
 ) => Storage.DesignSystemStore;
-var commandCapableDocument: (
+const commandCapableDocument: (
   document: Storage.SystemDocument,
-) => Storage.CommandDocument | null;
+) => Storage.CommandDocument | null = (document: Storage.SystemDocument) =>
+  typeof (document as Partial<Storage.CommandDocument>)?.stepCommand ===
+  "function"
+    ? (document as Storage.CommandDocument)
+    : null;
 function refreshNonemptyManifest(
   content: Model.DesignSystemContent,
   title: string,
@@ -714,9 +718,6 @@ export {
 };
 export function installModelSystemStore(): () => void {
   return () => {
-    DERIVED_REFRESH_DELAY_MS = 4000;
-    documentBootOptions = {};
-    instanceUsesFilesPublisher = false;
     DesignSystemStore = class DesignSystemStore {
       doc!: Storage.SystemDocument;
       bootReport: Model.ParseReport = {
@@ -1229,10 +1230,5 @@ export function installModelSystemStore(): () => void {
         }
       }
     };
-    commandCapableDocument = (document: Storage.SystemDocument) =>
-      typeof (document as Partial<Storage.CommandDocument>)?.stepCommand ===
-      "function"
-        ? (document as Storage.CommandDocument)
-        : null;
   };
 }

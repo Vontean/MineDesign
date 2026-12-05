@@ -84,6 +84,3 @@ export {
   undoRedoKeyCommand,
   useUndoKeys,
 };
-export function installUiUndoKeys(): () => void {
-  return () => {};
-}

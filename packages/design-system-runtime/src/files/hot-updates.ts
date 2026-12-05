@@ -16,21 +16,61 @@ import { filesPortExtensions, isRuntimeInternalFilePath, listWritableFiles, retr
 import { getClaudeCapability } from "../host/claude-capabilities";
 import { currentHotReloadBridge } from "../host/hot-reload";
 
-var BOOT_FILE_READ_RETRY_DELAYS_MS: number[];
-var MAX_HOT_FETCH_RETRIES: number;
-var getHotWindowName: () => string;
-var HOT_UPDATE_MAX_DEFER_MS: number;
-var HOT_RESTARTS_PER_WINDOW: number;
-var HOT_EVENT_HISTORY_LIMIT: number;
-var hotChangedPathSha: (change: FilesHotChange) => string | null;
-var shortHotErrorMessage: (error: unknown) => string;
-var hotListingDescriptor: (version: Host.HotVersion) => Files.FileVersion;
-var describeHotChangedPaths: (
+const BOOT_FILE_READ_RETRY_DELAYS_MS: number[] = [
+  150, 300, 600, 1000, 2000, 2000, 2000, 2000, 2000, 2000, 2000, 2000,
+];
+const MAX_HOT_FETCH_RETRIES: number = 4;
+function getHotWindowName(): string {
+  try {
+    if (typeof window === "undefined") {
+      return "";
+    } else {
+      return String(window.name ?? "");
+    }
+  } catch {
+    return "";
+  }
+}
+const HOT_UPDATE_MAX_DEFER_MS: number = 60000;
+const HOT_RESTARTS_PER_WINDOW: number = 1;
+const HOT_EVENT_HISTORY_LIMIT: number = 50;
+const hotChangedPathSha: (change: FilesHotChange) => string | null = (source: FilesHotChange) =>
+  source.kind === "removed"
+    ? null
+    : typeof source.to === "string"
+      ? source.to
+      : null;
+const shortHotErrorMessage: (error: unknown) => string = (updateInputn: unknown) =>
+  (updateInputn instanceof Error
+    ? updateInputn.message
+    : String((updateInputn as FileRetryError | null)?.message ?? updateInputn)
+  ).slice(0, 120);
+const hotListingDescriptor: (version: Host.HotVersion) => Files.FileVersion = (updateInputo: Host.HotVersion) => ({
+  version: updateInputo.ver,
+  ...(updateInputo.seq !== undefined
+    ? {
+        seq: updateInputo.seq,
+      }
+    : {}),
+});
+const describeHotChangedPaths: (
   changes: Host.HotFileChange[] | null,
   isCode: (path: string) => boolean,
-) => { path: string; kind: string; klass: string }[] | null;
-var hotAdoptMethodKind: (update: Host.HotUpdate) => string;
-var HOT_INDEX_RECHECK_DELAY_MS: number;
+) => { path: string; kind: string; klass: string }[] | null = (
+  updateInputp: Host.HotFileChange[] | null,
+  updateOptionsJ: (path: string) => boolean,
+) =>
+  updateInputp === null
+    ? null
+    : updateInputp.map((source: Host.HotFileChange) => ({
+        path: source.path,
+        kind: String(source.kind),
+        klass: updateOptionsJ(source.path) ? "code" : "content",
+      }));
+function hotAdoptMethodKind(updateInputq: Host.HotUpdate): string {
+  return typeof updateInputq.adopt === "function" ? "calls" : "string";
+}
+const HOT_INDEX_RECHECK_DELAY_MS: number = 4500;
 function getHotCapability(): FilesHotCapability | null {
   let value = getClaudeCapability("hot");
   if (
@@ -813,58 +853,3 @@ export {
   shortHotErrorMessage,
   waitForHotUpdateIdle,
 };
-export function installFilesHotUpdates(): () => void {
-  return () => {
-    BOOT_FILE_READ_RETRY_DELAYS_MS = [
-      150, 300, 600, 1000, 2000, 2000, 2000, 2000, 2000, 2000, 2000, 2000,
-    ];
-    MAX_HOT_FETCH_RETRIES = 4;
-    getHotWindowName = (): string => {
-      try {
-        if (typeof window === "undefined") {
-          return "";
-        } else {
-          return String(window.name ?? "");
-        }
-      } catch {
-        return "";
-      }
-    };
-    HOT_UPDATE_MAX_DEFER_MS = 60000;
-    HOT_RESTARTS_PER_WINDOW = 1;
-    HOT_EVENT_HISTORY_LIMIT = 50;
-    hotChangedPathSha = (source: FilesHotChange) =>
-      source.kind === "removed"
-        ? null
-        : typeof source.to === "string"
-          ? source.to
-          : null;
-    shortHotErrorMessage = (updateInputn: unknown) =>
-      (updateInputn instanceof Error
-        ? updateInputn.message
-        : String((updateInputn as FileRetryError | null)?.message ?? updateInputn)
-      ).slice(0, 120);
-    hotListingDescriptor = (updateInputo: Host.HotVersion) => ({
-      version: updateInputo.ver,
-      ...(updateInputo.seq !== undefined
-        ? {
-            seq: updateInputo.seq,
-          }
-        : {}),
-    });
-    describeHotChangedPaths = (
-      updateInputp: Host.HotFileChange[] | null,
-      updateOptionsJ: (path: string) => boolean,
-    ) =>
-      updateInputp === null
-        ? null
-        : updateInputp.map((source: Host.HotFileChange) => ({
-            path: source.path,
-            kind: String(source.kind),
-            klass: updateOptionsJ(source.path) ? "code" : "content",
-          }));
-    hotAdoptMethodKind = (updateInputq: Host.HotUpdate): string =>
-      typeof updateInputq.adopt === "function" ? "calls" : "string";
-    HOT_INDEX_RECHECK_DELAY_MS = 4500;
-  };
-}

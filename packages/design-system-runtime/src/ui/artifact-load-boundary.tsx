@@ -16,10 +16,16 @@ import { TextLink } from "./links";
 import { joinClassNames } from "./property-icons";
 import { SkeletonPrimitive } from "./skeleton";
 
-var reactGQ: ReactNamespace;
-var jsxForUiArtifactLoadBoundary: JsxNamespace;
-var ARTIFACT_LOAD_FAILURE_MESSAGE: string;
-var ARTIFACT_LOAD_DELAY_MS: number;
+const reactGQ: ReactNamespace = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxForUiArtifactLoadBoundary: JsxNamespace = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const ARTIFACT_LOAD_FAILURE_MESSAGE: string = "The latest content failed to load";
+const ARTIFACT_LOAD_DELAY_MS: number = 100;
 function ArtifactSkeleton({ className: className }: { className?: string }) {
   useUiLocale();
   return (
@@ -171,17 +177,3 @@ export {
   jsxForUiArtifactLoadBoundary,
   reactGQ,
 };
-export function installUiArtifactLoadBoundary(): () => void {
-  return () => {
-    reactGQ = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxForUiArtifactLoadBoundary = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    ARTIFACT_LOAD_FAILURE_MESSAGE = "The latest content failed to load";
-    ARTIFACT_LOAD_DELAY_MS = 100;
-  };
-}

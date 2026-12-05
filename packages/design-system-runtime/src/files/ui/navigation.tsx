@@ -36,17 +36,30 @@ import { hasOpenOverlay, isOverlayClosed } from "../../ui/property-focus";
 import { PropertyPopup } from "../../ui/property-popover";
 import { createOptionListKeyHandler, OptionList } from "../../ui/property-search";
 
-var jsxSectionNavigation: typeof JsxRuntime;
+const jsxSectionNavigation: typeof JsxRuntime = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
 var SIDEBAR_MEDIA_QUERY: string;
-var SECTION_ICON_NAMES: Record<string, string>;
+const SECTION_ICON_NAMES: Record<string, string> = {
+  readme: "BookText",
+  colors: "Palette",
+  type: "TextAa",
+  spacing: "ArrowsOut",
+  corners: "Frame",
+  shadows: "Copy",
+  components: "Box",
+  assets: "Image",
+  files: "Folder",
+};
 const NAV_SEARCH_BROWSER_FIND_HINT = (): string =>
   uiMessage("design-system.navigation.findHint", { shortcut: isApplePlatform() ? "Command+F" : "Ctrl+F" });
-var NAV_SECTION_LIST_CLASS: string;
+const NAV_SECTION_LIST_CLASS: string = "-mx-2 -my-0.5 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2 py-0.5";
 var handleNavigationRowKey: React.KeyboardEventHandler<HTMLElement>;
-var NAV_ESCAPE_COMPOSITION_GRACE_MS: number;
-var NAV_PILL_ACTIVITY_MS: number;
-var NAV_PILL_INITIAL_ACTIVITY_MS: number;
-var navigationPillInitialHintShown: boolean;
+const NAV_ESCAPE_COMPOSITION_GRACE_MS: number = 500;
+const NAV_PILL_ACTIVITY_MS: number = 1000;
+const NAV_PILL_INITIAL_ACTIVITY_MS: number = 2500;
+var navigationPillInitialHintShown: boolean = false;
 function sectionIconName(id: string): string {
   return SECTION_ICON_NAMES[id] ?? "Token";
 }
@@ -1100,31 +1113,10 @@ export {
 };
 export function installFilesUiNavigation(): () => void {
   return () => {
-    jsxSectionNavigation = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
     SIDEBAR_MEDIA_QUERY =
       "(min-width: " + String(TOOLBAR_WIDE_BREAKPOINT) + "px)";
-    SECTION_ICON_NAMES = {
-      readme: "BookText",
-      colors: "Palette",
-      type: "TextAa",
-      spacing: "ArrowsOut",
-      corners: "Frame",
-      shadows: "Copy",
-      components: "Box",
-      assets: "Image",
-      files: "Folder",
-    };
-    NAV_SECTION_LIST_CLASS =
-      "-mx-2 -my-0.5 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2 py-0.5";
     handleNavigationRowKey = createOptionListKeyHandler(
       ".ds-navrow",
     );
-    NAV_ESCAPE_COMPOSITION_GRACE_MS = 500;
-    NAV_PILL_ACTIVITY_MS = 1000;
-    NAV_PILL_INITIAL_ACTIVITY_MS = 2500;
-    navigationPillInitialHintShown = false;
   };
 }

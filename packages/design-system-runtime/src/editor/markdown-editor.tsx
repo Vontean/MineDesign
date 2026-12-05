@@ -22,14 +22,32 @@ import {
   slugifyMarkdownHeading,
 } from "./markdown-parser";
 
-var jsxEditableMarkdown: typeof import("react/jsx-runtime");
-var MARKDOWN_COMMIT_DELAY_MS: number;
-var MARKDOWN_COMMIT_MAX_DELAY_MS: number;
-var EDITABLE_MARKDOWN_IMAGE_DATA_URL_PATTERN: RegExp;
-var TEXT_NODE_TYPE: number;
-var ELEMENT_NODE_TYPE: number;
-var trailingBacktickCount: (text: string) => number;
-var serializeMarkdownInlineNodes: (nodes: readonly Node[]) => string;
+const jsxEditableMarkdown: typeof import("react/jsx-runtime") = toModuleNamespace(loadJsxNamespace(), 1);
+const MARKDOWN_COMMIT_DELAY_MS: number = 150;
+const MARKDOWN_COMMIT_MAX_DELAY_MS: number = 1000;
+const EDITABLE_MARKDOWN_IMAGE_DATA_URL_PATTERN: RegExp = /^data:image\/(png|jpeg|gif|webp|avif|svg\+xml);base64,[A-Za-z0-9+/=]+$/i;
+const TEXT_NODE_TYPE: number = 3;
+const ELEMENT_NODE_TYPE: number = 1;
+function trailingBacktickCount(text: string): number {
+  let index: number = 0;
+  while (
+    index < text.length &&
+    text.charCodeAt(text.length - 1 - index) === 96
+  ) {
+    index++;
+  }
+  return index;
+}
+const serializeMarkdownInlineNodes: (nodes: readonly Node[]) => string = (nodes: readonly Node[]) => {
+  const state = { s: "", ticks: 0 };
+  for (const value of nodes) {
+    appendSerializedMarkdownInline(
+      state,
+      serializeMarkdownInlineNode(value, state.ticks),
+    );
+  }
+  return state.s;
+};
 
 function appendSerializedMarkdownInline(
   output: MarkdownInlineOutput,
@@ -805,35 +823,3 @@ export {
   TEXT_NODE_TYPE,
   trailingBacktickCount,
 };
-
-export function installEditorMarkdownEditor(): () => void {
-  return () => {
-    jsxEditableMarkdown = toModuleNamespace(loadJsxNamespace(), 1);
-    MARKDOWN_COMMIT_DELAY_MS = 150;
-    MARKDOWN_COMMIT_MAX_DELAY_MS = 1000;
-    EDITABLE_MARKDOWN_IMAGE_DATA_URL_PATTERN =
-      /^data:image\/(png|jpeg|gif|webp|avif|svg\+xml);base64,[A-Za-z0-9+/=]+$/i;
-    TEXT_NODE_TYPE = 3;
-    ELEMENT_NODE_TYPE = 1;
-    trailingBacktickCount = (text: string): number => {
-      let index: number = 0;
-      while (
-        index < text.length &&
-        text.charCodeAt(text.length - 1 - index) === 96
-      ) {
-        index++;
-      }
-      return index;
-    };
-    serializeMarkdownInlineNodes = (nodes: readonly Node[]) => {
-      const state = { s: "", ticks: 0 };
-      for (const value of nodes) {
-        appendSerializedMarkdownInline(
-          state,
-          serializeMarkdownInlineNode(value, state.ticks),
-        );
-      }
-      return state.s;
-    };
-  };
-}

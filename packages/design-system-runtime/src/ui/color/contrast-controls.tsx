@@ -12,11 +12,21 @@ import { Icon } from "../interactions";
 import { joinClassNames } from "../property-icons";
 import { CONTRAST_GROUND_PREPOSITION, contrastFixDescription, contrastResultCountSummary, contrastResultDetails, get_COLOR_FIX_LABEL, get_CONTRAST_FAILS_LABEL, get_CONTRAST_PASSES_LABEL, get_CONTRAST_POOR_GROUND_PREPOSITION, reactForUiContrastControls } from "../property-labels";
 
-var jsxForUiContrastControls: typeof import("react/jsx-runtime");
-var opaqueContrastColor: (
+const jsxForUiContrastControls: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const opaqueContrastColor: (
   color: Color.RgbaColor | undefined,
-) => Color.RgbaColor | undefined;
-var contrastVerdictClass: (passes: boolean) => string;
+) => Color.RgbaColor | undefined = (color) =>
+  color === undefined
+    ? undefined
+    : {
+        ...color,
+        a: 1,
+      };
+const contrastVerdictClass: (passes: boolean) => string = (passes) =>
+  passes ? "text-secondary" : "text-warning";
 function contrastDisplayInfo(
   results: Color.ContrastResult[],
 ): Color.ContrastDisplayInfo {
@@ -328,20 +338,3 @@ export {
   jsxForUiContrastControls,
   opaqueContrastColor,
 };
-export function installUiColorContrastControls(): () => void {
-  return () => {
-    jsxForUiContrastControls = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    opaqueContrastColor = (color) =>
-      color === undefined
-        ? undefined
-        : {
-            ...color,
-            a: 1,
-          };
-    contrastVerdictClass = (passes) =>
-      passes ? "text-secondary" : "text-warning";
-  };
-}

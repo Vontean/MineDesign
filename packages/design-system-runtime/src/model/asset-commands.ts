@@ -885,6 +885,3 @@ export {
   updateAssetGroupMetadata,
   updateStorageCatalog,
 };
-export function installModelAssetCommands(): () => void {
-  return () => {};
-}

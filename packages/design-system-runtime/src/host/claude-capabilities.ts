@@ -2,7 +2,7 @@ import type * as Host from "../contracts/platform-host";
 import type * as React from "react";
 /** Restored application module; prepare first, initialize in original order. */
 
-var capabilityLoadTimeoutMs: number;
+const capabilityLoadTimeoutMs: number = 45000;
 function getClaudeBridge(): Host.ClaudeBridge | undefined {
   // MineDesign: the host is globalThis.designSystemHost (packages/design-system/src/editor/design-system-host.ts), not globalThis.claude.
   return (
@@ -86,8 +86,3 @@ export {
   loadClaudeCapability,
   loadClaudeCapabilityWithTimeout,
 };
-export function installHostClaudeCapabilities(): () => void {
-  return () => {
-    capabilityLoadTimeoutMs = 45000;
-  };
-}

@@ -14,10 +14,16 @@ import { Button } from "../ui/buttons";
 import { ContextMenu } from "../ui/context-menu";
 import { Menu } from "../ui/menu";
 
-var reactRowContextMenu: typeof import("react");
-var jsxRowContextMenu: typeof import("react/jsx-runtime");
-var ROW_CONTEXT_LONG_PRESS_MS: number;
-var ROW_CONTEXT_MOVE_TOLERANCE_PX: number;
+const reactRowContextMenu: typeof import("react") = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxRowContextMenu: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const ROW_CONTEXT_LONG_PRESS_MS: number = 500;
+const ROW_CONTEXT_MOVE_TOLERANCE_PX: number = 10;
 async function copyTextToClipboard(text: string): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text);
@@ -332,17 +338,3 @@ export {
   RowContextMenu,
   useRowContextMenu,
 };
-export function installEditorRowContextMenu(): () => void {
-  return () => {
-    reactRowContextMenu = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxRowContextMenu = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    ROW_CONTEXT_LONG_PRESS_MS = 500;
-    ROW_CONTEXT_MOVE_TOLERANCE_PX = 10;
-  };
-}

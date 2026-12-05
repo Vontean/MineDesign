@@ -8,22 +8,22 @@ import { blobIdFromReference } from "./stored-file-codec";
 
 var MAX_SYSTEM_MIRROR_FILES: number;
 var MAX_SYSTEM_MIRROR_BYTES: number;
-var REMOTE_TEXT_RETRY_DELAY_MS: number;
-var remoteTextEntries: Map<string, Storage.RemoteTextEntry>;
-var fetchingRemoteTextReferences: Set<string>;
-var failedRemoteTextTimes: Map<string, number>;
+const REMOTE_TEXT_RETRY_DELAY_MS: number = 60000;
+const remoteTextEntries: Map<string, Storage.RemoteTextEntry> = new Map();
+const fetchingRemoteTextReferences: Set<string> = new Set();
+const failedRemoteTextTimes: Map<string, number> = new Map();
 var remoteTextHydrator: Storage.RemoteTextHydrator | undefined;
 var remoteTextRetryTimer: ReturnType<typeof setTimeout> | undefined;
-var uploadedRemoteTextEntries: Map<string, Storage.UploadedRemoteText>;
-var uploadingRemoteTextKeys: Set<string>;
-var failedRemoteTextUploadKeys: Set<string>;
-var remoteTextUploadProblems: Map<string, string>;
-var remoteTextProblemSnapshot: ReadonlyMap<string, string>;
-var remoteTextProblemSubscribers: Set<() => void>;
-var failedRemoteTextReferenceByPath: Map<string, string | undefined>;
+const uploadedRemoteTextEntries: Map<string, Storage.UploadedRemoteText> = new Map();
+const uploadingRemoteTextKeys: Set<string> = new Set();
+const failedRemoteTextUploadKeys: Set<string> = new Set();
+const remoteTextUploadProblems: Map<string, string> = new Map();
+var remoteTextProblemSnapshot: ReadonlyMap<string, string> = new Map();
+const remoteTextProblemSubscribers: Set<() => void> = new Set();
+const failedRemoteTextReferenceByPath: Map<string, string | undefined> = new Map();
 var remoteTextUploadedCallback: (() => void) | undefined;
-var localRemoteTextEdits: Map<string, string>;
-var extraRetainedBlobIdsProvider: () => Iterable<string>;
+const localRemoteTextEdits: Map<string, string> = new Map();
+var extraRetainedBlobIdsProvider: () => Iterable<string> = () => new Set();
 function setRemoteTextHydrator(
   hydrator: Storage.RemoteTextHydrator | undefined,
 ): void {
@@ -441,18 +441,5 @@ export function installModelRemoteText(): () => void {
       TYPE_RESERVED_FILE_BUDGET.files;
     MAX_SYSTEM_MIRROR_BYTES =
       15728640 - TYPE_RESERVED_FILE_BUDGET.bytes;
-    REMOTE_TEXT_RETRY_DELAY_MS = 60000;
-    remoteTextEntries = new Map();
-    fetchingRemoteTextReferences = new Set();
-    failedRemoteTextTimes = new Map();
-    uploadedRemoteTextEntries = new Map();
-    uploadingRemoteTextKeys = new Set();
-    failedRemoteTextUploadKeys = new Set();
-    remoteTextUploadProblems = new Map();
-    remoteTextProblemSnapshot = new Map();
-    remoteTextProblemSubscribers = new Set();
-    failedRemoteTextReferenceByPath = new Map();
-    localRemoteTextEdits = new Map();
-    extraRetainedBlobIdsProvider = () => new Set();
   };
 }

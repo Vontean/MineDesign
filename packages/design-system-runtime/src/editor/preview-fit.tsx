@@ -7,9 +7,18 @@ import type * as Application from "../contracts/application";
 import { loadJsxNamespace, loadReactNamespace } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
 
-var reactPreviewFit: typeof import("react");
-var jsxPreviewFit: typeof import("react/jsx-runtime");
-var previewFitScale: (containerWidth: number, previewWidth: number) => number;
+const reactPreviewFit: typeof import("react") = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxPreviewFit: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const previewFitScale: (containerWidth: number, previewWidth: number) => number = (containerWidth: number, previewWidth: number) =>
+  containerWidth <= 0 || containerWidth >= previewWidth - 2
+    ? 1
+    : containerWidth / previewWidth;
 function PreviewFitBox({
   width: width,
   height: height,
@@ -82,19 +91,3 @@ export {
   previewFitScale,
   reactPreviewFit,
 };
-export function installEditorPreviewFit(): () => void {
-  return () => {
-    reactPreviewFit = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxPreviewFit = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    previewFitScale = (containerWidth: number, previewWidth: number) =>
-      containerWidth <= 0 || containerWidth >= previewWidth - 2
-        ? 1
-        : containerWidth / previewWidth;
-  };
-}

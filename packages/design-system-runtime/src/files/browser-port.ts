@@ -18,15 +18,38 @@ import { sha256 } from "../editor/index-file-store";
 import { encodeFileUrlPath, fileContentBytes, fileContentContainsRuntimeMarkers, fileMimeTypeFromPath, isHtmlFilePath, normalizeFilePublishInput, stripFrameRuntimeBlock, validateFilePublishBatch } from "./paths";
 import { capabilityHasMethod, getOrLoadClaudeCapability } from "../host/claude-capabilities";
 
-var FILE_LISTING_PATH: string;
+const FILE_LISTING_PATH: string = "_files.json";
 var supportsFilesPublish: (value: unknown) => value is FilesPublishCapability;
-var FILE_PUBLISH_WRITE_REVOKED_CODES: Set<Files.FilePublishFailureCode>;
-var FILE_PUBLISH_ERROR_CODE_MAP: Record<string, Files.FilePublishFailureCode>;
-var FILE_SHA256_PATTERN: RegExp;
-var normalizeFileSha256: (value: unknown) => string | null | undefined;
-var FILE_SCOPE_PATH_PATTERN: RegExp;
-var FILE_FETCH_TIMEOUT_MS: number;
-var fileTextDecoder: TextDecoder;
+const FILE_PUBLISH_WRITE_REVOKED_CODES: Set<Files.FilePublishFailureCode> = new Set([
+  "not_writer",
+  "not_declared",
+  "capability_disabled",
+]);
+const FILE_PUBLISH_ERROR_CODE_MAP: Record<string, Files.FilePublishFailureCode> = {
+  conflict: "conflict",
+  rate_limited: "rate_limited",
+  too_large: "too_large",
+  not_writer: "not_writer",
+  not_declared: "not_declared",
+  invalid_content: "invalid_content",
+  read_only_path: "read_only_path",
+  capability_disabled: "capability_disabled",
+  upstream_error: "upstream_error",
+  not_granted: "capability_disabled",
+  consent_required: "capability_disabled",
+  capability_removed: "capability_disabled",
+  transform_error: "invalid_content",
+};
+const FILE_SHA256_PATTERN: RegExp = /^[0-9a-f]{64}$/;
+const normalizeFileSha256: (value: unknown) => string | null | undefined = (portInputc: unknown) =>
+  portInputc === null
+    ? null
+    : typeof portInputc === "string" && FILE_SHA256_PATTERN.test(portInputc)
+      ? portInputc
+      : undefined;
+const FILE_SCOPE_PATH_PATTERN: RegExp = /\/_f\/([^/]+)\//;
+const FILE_FETCH_TIMEOUT_MS: number = 1e4;
+const fileTextDecoder: TextDecoder = new TextDecoder();
 async function getFilesPublishCapability(): Promise<FilesPublishCapability | null> {
   return (
     (await getOrLoadClaudeCapability(
@@ -1115,39 +1138,8 @@ export {
 };
 export function installFilesBrowserPort(): () => void {
   return () => {
-    FILE_LISTING_PATH = "_files.json";
     supportsFilesPublish = capabilityHasMethod("publish") as (
       value: unknown,
     ) => value is FilesPublishCapability;
-    FILE_PUBLISH_WRITE_REVOKED_CODES = new Set([
-      "not_writer",
-      "not_declared",
-      "capability_disabled",
-    ]);
-    FILE_PUBLISH_ERROR_CODE_MAP = {
-      conflict: "conflict",
-      rate_limited: "rate_limited",
-      too_large: "too_large",
-      not_writer: "not_writer",
-      not_declared: "not_declared",
-      invalid_content: "invalid_content",
-      read_only_path: "read_only_path",
-      capability_disabled: "capability_disabled",
-      upstream_error: "upstream_error",
-      not_granted: "capability_disabled",
-      consent_required: "capability_disabled",
-      capability_removed: "capability_disabled",
-      transform_error: "invalid_content",
-    };
-    FILE_SHA256_PATTERN = /^[0-9a-f]{64}$/;
-    normalizeFileSha256 = (portInputc: unknown) =>
-      portInputc === null
-        ? null
-        : typeof portInputc === "string" && FILE_SHA256_PATTERN.test(portInputc)
-          ? portInputc
-          : undefined;
-    FILE_SCOPE_PATH_PATTERN = /\/_f\/([^/]+)\//;
-    FILE_FETCH_TIMEOUT_MS = 1e4;
-    fileTextDecoder = new TextDecoder();
   };
 }

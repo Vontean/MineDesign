@@ -16,25 +16,47 @@ import { restoreReopenedFocus } from "./migration-editing-hold";
 import { setAutosaveInstaller } from "../model/system-store";
 import { announceLiveMessage } from "../ui/announcements";
 
-var MIGRATION_DONE_REOPEN_MESSAGE: string;
-var MIGRATION_ENDED_REOPEN_MESSAGE: string;
-var MIGRATION_STARTING_REOPEN_MESSAGE: string;
-var EDITABLE_DESIGN_SYSTEM_REOPENED_MESSAGE: string;
-var DESIGN_SYSTEM_REOPENED_MESSAGE: string;
+const MIGRATION_DONE_REOPEN_MESSAGE: string = "This design system has moved to a newer way of saving. The page reopens in a moment.";
+const MIGRATION_ENDED_REOPEN_MESSAGE: string = "The move of this design system has ended. The page reopens in a moment.";
+const MIGRATION_STARTING_REOPEN_MESSAGE: string = "This design system is about to be moved to a newer way of saving. Your changes are saved. The page reopens in a moment.";
+const EDITABLE_DESIGN_SYSTEM_REOPENED_MESSAGE: string = "The design system has reopened. Editing is back.";
+const DESIGN_SYSTEM_REOPENED_MESSAGE: string = "The design system has reopened.";
 var activeDesignSystemDocument: Boot.ActiveDocument | undefined;
 var legacyDesignSystemDocument: Boot.ActiveDocument | undefined;
-var legacyDesignSystemIsBusy: () => boolean;
-var activeDesignSystemHasUnsentEdits: () => boolean;
-var lastDesignSystemTypingAt: number;
-var designSystemTypingListenerInstalled: boolean;
-var safeReopenSessionStorage: () => globalThis.Storage | undefined;
-var designSystemRestartFunction: () =>
+var legacyDesignSystemIsBusy: () => boolean = (): boolean => false;
+const activeDesignSystemHasUnsentEdits: () => boolean = () => {
+  let value = activeDesignSystemDocument?.saveState().status;
+  return value === "dirty" || value === "saving";
+};
+var lastDesignSystemTypingAt: number = 0;
+var designSystemTypingListenerInstalled: boolean = false;
+const safeReopenSessionStorage: () => globalThis.Storage | undefined = () => {
+  try {
+    return sessionStorage;
+  } catch {
+    return;
+  }
+};
+const designSystemRestartFunction: () =>
   | ((options: { note: string }) => void)
-  | undefined;
-var announceReloadRequired: (input?: string) => void;
-var DESIGN_SYSTEM_REOPEN_WATCHDOG_MS: number;
-var designSystemReopenPending: boolean;
-var singleFileMigrationRunning: boolean;
+  | undefined = () => {
+  if (!canRestartArtifact()) {
+    return;
+  }
+  // MineDesign: the host is globalThis.designSystemHost (packages/design-system/src/editor/design-system-host.ts), not globalThis.claude.
+  let value = (
+    globalThis as typeof globalThis &
+      Pick<Host.ProtocolGlobal, "designSystemHost">
+  ).designSystemHost?.hot;
+  return value?.restart?.bind(value);
+};
+const announceReloadRequired: (input?: string) => void = (message = get_MOVED_RELOAD_MESSAGE()): void => {
+  showEditorPromiseNotification(message, null);
+  announceLiveMessage(message);
+};
+const DESIGN_SYSTEM_REOPEN_WATCHDOG_MS: number = 6000;
+var designSystemReopenPending: boolean = false;
+var singleFileMigrationRunning: boolean = false;
 function installDesignSystemTypingListener(): void {
   if (designSystemTypingListenerInstalled || typeof window === "undefined") {
     return;
@@ -281,16 +303,6 @@ export function set_singleFileMigrationRunning(migrationValue: any): any {
 }
 export function installFilesReopen(): () => void {
   return () => {
-    MIGRATION_DONE_REOPEN_MESSAGE =
-      "This design system has moved to a newer way of saving. The page reopens in a moment.";
-    MIGRATION_ENDED_REOPEN_MESSAGE =
-      "The move of this design system has ended. The page reopens in a moment.";
-    MIGRATION_STARTING_REOPEN_MESSAGE =
-      "This design system is about to be moved to a newer way of saving. Your changes are saved. The page reopens in a moment.";
-    EDITABLE_DESIGN_SYSTEM_REOPENED_MESSAGE =
-      "The design system has reopened. Editing is back.";
-    DESIGN_SYSTEM_REOPENED_MESSAGE = "The design system has reopened.";
-    legacyDesignSystemIsBusy = (): boolean => false;
     setAutosaveInstaller(
       (document: Boot.ActiveDocument, isBusy: () => boolean): void => {
         legacyDesignSystemDocument = document;
@@ -298,36 +310,5 @@ export function installFilesReopen(): () => void {
         activeDesignSystemDocument ??= document;
       },
     );
-    activeDesignSystemHasUnsentEdits = () => {
-      let value = activeDesignSystemDocument?.saveState().status;
-      return value === "dirty" || value === "saving";
-    };
-    lastDesignSystemTypingAt = 0;
-    designSystemTypingListenerInstalled = false;
-    safeReopenSessionStorage = () => {
-      try {
-        return sessionStorage;
-      } catch {
-        return;
-      }
-    };
-    designSystemRestartFunction = () => {
-      if (!canRestartArtifact()) {
-        return;
-      }
-      // MineDesign: the host is globalThis.designSystemHost (packages/design-system/src/editor/design-system-host.ts), not globalThis.claude.
-      let value = (
-        globalThis as typeof globalThis &
-          Pick<Host.ProtocolGlobal, "designSystemHost">
-      ).designSystemHost?.hot;
-      return value?.restart?.bind(value);
-    };
-    announceReloadRequired = (message = get_MOVED_RELOAD_MESSAGE()): void => {
-      showEditorPromiseNotification(message, null);
-      announceLiveMessage(message);
-    };
-    DESIGN_SYSTEM_REOPEN_WATCHDOG_MS = 6000;
-    designSystemReopenPending = false;
-    singleFileMigrationRunning = false;
   };
 }

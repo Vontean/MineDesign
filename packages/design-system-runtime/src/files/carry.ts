@@ -18,26 +18,76 @@ import { lazyFileReadMode } from "./lazy-reads";
 import { blobRelativeUrlModelFilePolicy } from "../model/file-policy";
 import { isSystemEditingDisabled } from "../model/system-sync";
 
-var designSystemFilesCodec: (
+const designSystemFilesCodec: (
   indexPath: string,
   lazy?: LazyReadState,
-) => DesignFilesCodec;
+) => DesignFilesCodec = (fileInputG: string, fileOptionsB?: LazyReadState) => ({
+  indexPath: fileInputG,
+  type: "design_system",
+  schema: FILES_INDEX_MERGE_SCHEMA,
+  emptyIndex: createEmptyFilesIndex,
+  wants: (fileInputH: Files.FileListingRow) =>
+    isProjectContentPath(fileInputH.path) &&
+    !(
+      fileOptionsB !== undefined &&
+      lazyFileReadMode(fileOptionsB, fileInputH.path) === "skipped"
+    ),
+  indexOf: (
+    fileInputI: import("../contracts/files-core").FileDocumentState<{
+      files: Files.FileTable;
+    }>,
+    fileOptionsC?: Files.FilesIndex,
+  ) =>
+    buildFilesIndex(
+      fileInputI.title,
+      fileInputI.content.files,
+      fileOptionsC,
+    ),
+  filesOf: (
+    fileInputJ: import("../contracts/files-core").FileDocumentState<{
+      files: Files.FileTable;
+    }>,
+  ) => projectFilesForSave(fileInputJ.content.files),
+  compose: (fileInputK: Files.FilesIndex, fileOptionsD: Map<string, string>) =>
+    restoreFilesFromIndex(fileInputK, fileOptionsD),
+});
 var DEFAULT_DESIGN_SYSTEM_FILES_CODEC: DesignFilesCodec;
-var HOT_CARRY_MAX_INLINE_CHARS: number;
+const HOT_CARRY_MAX_INLINE_CHARS: number = 131072;
 var HOT_CARRY_MAX_AGE_MS: number;
 var HOT_CARRY_MAX_FILES: number;
 var HOT_CARRY_MAX_TOTAL_CHARS: number;
-var HOT_CARRY_STORAGE_PREFIX: string;
-var EMPTY_FILES_PEER_SOURCE: FilesPeerSource;
-var isCarriedFileIndex: (
-  value: unknown,
-) => value is import("../contracts/files-core").CarriedFilesIndex;
-var RECENT_PUBLISH_HEAL_WINDOW_MS: number;
-var RECENT_PUBLISH_CLASH_NOTICE_MS: number;
-var safeSessionStorage: () => Storage | null;
-var fileBaseName: (path: string) => string;
-var summarizeFileNames: (paths: readonly string[]) => string;
-var FILE_CONFLICT_CHOICE_SUFFIX: string;
+const HOT_CARRY_STORAGE_PREFIX: string = "ds-carry:";
+const EMPTY_FILES_PEER_SOURCE: FilesPeerSource = {
+  getSnapshot: () => [],
+  subscribe: () => (): void => {
+    return;
+  },
+};
+function isCarriedFileIndex(fileInputL: unknown): fileInputL is Files.FilesIndex {
+  return typeof fileInputL === "object" &&
+  fileInputL !== null &&
+  !Array.isArray(fileInputL) &&
+  typeof (fileInputL as { v?: unknown }).v === "number";
+}
+const RECENT_PUBLISH_HEAL_WINDOW_MS: number = 3000;
+const RECENT_PUBLISH_CLASH_NOTICE_MS: number = 1000;
+const safeSessionStorage: () => Storage | null = () => {
+  try {
+    if (typeof sessionStorage !== "undefined") {
+      return sessionStorage;
+    } else {
+      return null;
+    }
+  } catch {
+    return null;
+  }
+};
+const fileBaseName: (path: string) => string = (fileInputM: string) => fileInputM.slice(fileInputM.lastIndexOf("/") + 1);
+const summarizeFileNames: (paths: readonly string[]) => string = (items: readonly string[]) =>
+  items.length <= 2
+    ? items.map(fileBaseName).join(" and ")
+    : fileBaseName(items[0]) + " and " + String(items.length - 1) + " more";
+const FILE_CONFLICT_CHOICE_SUFFIX: string = " Choose theirs, yours, or yours as a copy in the banner at the top.";
 function currentDesignSystemArtifactPath(
   pageLocation: Pick<Location, "pathname"> | undefined = globalThis.location,
 ) {
@@ -331,74 +381,11 @@ export {
 };
 export function installFilesCarry(): () => void {
   return () => {
-    designSystemFilesCodec = (fileInputG: string, fileOptionsB?: LazyReadState) => ({
-      indexPath: fileInputG,
-      type: "design_system",
-      schema: FILES_INDEX_MERGE_SCHEMA,
-      emptyIndex: createEmptyFilesIndex,
-      wants: (fileInputH: Files.FileListingRow) =>
-        isProjectContentPath(fileInputH.path) &&
-        !(
-          fileOptionsB !== undefined &&
-          lazyFileReadMode(fileOptionsB, fileInputH.path) === "skipped"
-        ),
-      indexOf: (
-        fileInputI: import("../contracts/files-core").FileDocumentState<{
-          files: Files.FileTable;
-        }>,
-        fileOptionsC?: Files.FilesIndex,
-      ) =>
-        buildFilesIndex(
-          fileInputI.title,
-          fileInputI.content.files,
-          fileOptionsC,
-        ),
-      filesOf: (
-        fileInputJ: import("../contracts/files-core").FileDocumentState<{
-          files: Files.FileTable;
-        }>,
-      ) => projectFilesForSave(fileInputJ.content.files),
-      compose: (fileInputK: Files.FilesIndex, fileOptionsD: Map<string, string>) =>
-        restoreFilesFromIndex(fileInputK, fileOptionsD),
-    });
     DEFAULT_DESIGN_SYSTEM_FILES_CODEC = designSystemFilesCodec(
       FILES_INDEX_PROJECT_PATH,
     );
-    HOT_CARRY_MAX_INLINE_CHARS = 131072;
     HOT_CARRY_MAX_AGE_MS = CRASH_STASH_MAX_AGE_MS;
     HOT_CARRY_MAX_FILES = CRASH_STASH_MAX_ENTRIES;
     HOT_CARRY_MAX_TOTAL_CHARS = CRASH_STASH_MAX_ARTIFACT_CHARS;
-    HOT_CARRY_STORAGE_PREFIX = "ds-carry:";
-    EMPTY_FILES_PEER_SOURCE = {
-      getSnapshot: () => [],
-      subscribe: () => (): void => {
-        return;
-      },
-    };
-    isCarriedFileIndex = (fileInputL: unknown): fileInputL is Files.FilesIndex =>
-      typeof fileInputL === "object" &&
-      fileInputL !== null &&
-      !Array.isArray(fileInputL) &&
-      typeof (fileInputL as { v?: unknown }).v === "number";
-    RECENT_PUBLISH_HEAL_WINDOW_MS = 3000;
-    RECENT_PUBLISH_CLASH_NOTICE_MS = 1000;
-    safeSessionStorage = () => {
-      try {
-        if (typeof sessionStorage !== "undefined") {
-          return sessionStorage;
-        } else {
-          return null;
-        }
-      } catch {
-        return null;
-      }
-    };
-    fileBaseName = (fileInputM: string) => fileInputM.slice(fileInputM.lastIndexOf("/") + 1);
-    summarizeFileNames = (items: readonly string[]) =>
-      items.length <= 2
-        ? items.map(fileBaseName).join(" and ")
-        : fileBaseName(items[0]) + " and " + String(items.length - 1) + " more";
-    FILE_CONFLICT_CHOICE_SUFFIX =
-      " Choose theirs, yours, or yours as a copy in the banner at the top.";
   };
 }

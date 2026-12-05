@@ -6,9 +6,47 @@ import { toModuleNamespace } from "../module-helpers";
 import { cn, dangerFocusShadowByMode, elevationSurfaceNames, focusShadowByMode, getSurfaceClasses, initializeClassNames, initializeSurfaces, initializeTranslations } from "./interactions";
 import { getSurfaceBackgroundStyle, initializeCdsRoot, surfaceBackgroundContext, useResolvedColorMode } from "./overlays";
 
-var reactForUiSurfaces: typeof React;
-var jsxrm: typeof import("react/jsx-runtime");
-var Surface: C.ForwardComponent<HTMLDivElement, C.SurfaceProps>;
+const reactForUiSurfaces: typeof React = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxrm: typeof import("react/jsx-runtime") = toModuleNamespace(loadJsxNamespace(), 1);
+const Surface: C.ForwardComponent<HTMLDivElement, C.SurfaceProps> = reactForUiSurfaces.forwardRef(
+  (
+    {
+      elevation: elevation,
+      className: className,
+      style: style,
+      children: children,
+      ...props
+    }: C.SurfaceProps,
+    forwardedRef: React.ForwardedRef<HTMLDivElement>,
+  ) => {
+    let value = useSurfaceStyle(elevationSurfaceNames[elevation]);
+    return (
+      <div
+        ref={forwardedRef}
+        data-cds={"Surface"}
+        data-surface={elevation}
+        {...props}
+        className={cn(
+          getSurfaceClasses(elevation),
+          className,
+        )}
+        style={{
+          ...value,
+          ...style,
+        }}
+      >
+        <surfaceBackgroundContext.Provider
+          value={elevationSurfaceNames[elevation]}
+        >
+          {children}
+        </surfaceBackgroundContext.Provider>
+      </div>
+    );
+  },
+);
 function useSurfaceStyle(background: C.SurfaceBackground): C.DesignStyle {
   let value: "light" | "dark" = useResolvedColorMode();
   return {
@@ -27,47 +65,6 @@ export function installUiSurfaces(): () => void {
   return () => {
     initializeCdsRoot();
     initializeSurfaces();
-    reactForUiSurfaces = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxrm = toModuleNamespace(loadJsxNamespace(), 1);
-    Surface = reactForUiSurfaces.forwardRef(
-      (
-        {
-          elevation: elevation,
-          className: className,
-          style: style,
-          children: children,
-          ...props
-        }: C.SurfaceProps,
-        forwardedRef: React.ForwardedRef<HTMLDivElement>,
-      ) => {
-        let value = useSurfaceStyle(elevationSurfaceNames[elevation]);
-        return (
-          <div
-            ref={forwardedRef}
-            data-cds={"Surface"}
-            data-surface={elevation}
-            {...props}
-            className={cn(
-              getSurfaceClasses(elevation),
-              className,
-            )}
-            style={{
-              ...value,
-              ...style,
-            }}
-          >
-            <surfaceBackgroundContext.Provider
-              value={elevationSurfaceNames[elevation]}
-            >
-              {children}
-            </surfaceBackgroundContext.Provider>
-          </div>
-        );
-      },
-    );
     Surface.displayName = "Surface";
     initializeClassNames();
     initializeTranslations();

@@ -13,12 +13,28 @@ import { FILE_FETCH_RETRY_DELAYS_MS, fileListingIsNarrowed, filesPortExtensions,
 import { currentHotReloadBridge } from "../host/hot-reload";
 
 var BootReadError: Boot.BootReadConstructor;
-var MAX_BOOT_EARLY_FILE_READ_PASSES: number;
-var errorHttpStatus: (input: unknown) => number | undefined;
-var errorMessage: (input: unknown) => string;
-var isPermanentFilesBootFailure: (input: unknown) => boolean;
-var FILES_BOOT_RECOVERY_DELAYS_MS: number[];
-var FILES_BOOT_PERMANENT_RETRY_MS: number;
+const MAX_BOOT_EARLY_FILE_READ_PASSES: number = 6;
+const errorHttpStatus: (input: unknown) => number | undefined = (bootInputR) => {
+  let value = (bootInputR as { status?: unknown } | null | undefined)?.status;
+  if (typeof value === "number") {
+    return value;
+  } else {
+    return undefined;
+  }
+};
+const errorMessage: (input: unknown) => string = (bootInputS) =>
+  bootInputS instanceof Error
+    ? bootInputS.message
+    : String(
+        (bootInputS as { message?: unknown } | null | undefined)?.message ??
+          bootInputS,
+      );
+const isPermanentFilesBootFailure: (input: unknown) => boolean = (bootInputT): boolean =>
+  classifyFilesBootFailure(bootInputT) !== "transient";
+const FILES_BOOT_RECOVERY_DELAYS_MS: number[] = [
+  2000, 4000, 8000, 15000, 30000, 60000, 120000, 300000,
+];
+const FILES_BOOT_PERMANENT_RETRY_MS: number = 60000;
 async function readFilesBootState(
   bootOptions: Boot.BootReaderOptions,
 ): Promise<Boot.BootReadResult> {
@@ -413,27 +429,5 @@ export function installFilesBootReader(): () => void {
         this.narrowed = bootValueZ;
       }
     };
-    MAX_BOOT_EARLY_FILE_READ_PASSES = 6;
-    errorHttpStatus = (bootInputR) => {
-      let value = (bootInputR as { status?: unknown } | null | undefined)?.status;
-      if (typeof value === "number") {
-        return value;
-      } else {
-        return undefined;
-      }
-    };
-    errorMessage = (bootInputS) =>
-      bootInputS instanceof Error
-        ? bootInputS.message
-        : String(
-            (bootInputS as { message?: unknown } | null | undefined)?.message ??
-              bootInputS,
-          );
-    isPermanentFilesBootFailure = (bootInputT): boolean =>
-      classifyFilesBootFailure(bootInputT) !== "transient";
-    FILES_BOOT_RECOVERY_DELAYS_MS = [
-      2000, 4000, 8000, 15000, 30000, 60000, 120000, 300000,
-    ];
-    FILES_BOOT_PERMANENT_RETRY_MS = 60000;
   };
 }

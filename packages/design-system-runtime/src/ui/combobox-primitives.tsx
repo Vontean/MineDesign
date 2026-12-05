@@ -43,7 +43,7 @@ import { initializeAdaptiveSheets, initializeIsomorphicLayoutEffect, initializeP
 import { initializeClassNames, initializeCloseOnActivityHide, initializeIcons, initializeLayers, initializeMergedRefs, initializePortalRoot, initializeRemScale, initializeSurfaces, initializeTranslations, useMergedRefs, useTranslation } from "./interactions";
 import { initializeCdsRoot, initializeClickToFocus } from "./overlays";
 
-var typographyThemeValues: {
+const typographyThemeValues: {
   "font-size-body": {
     compact: number;
     comfortable: number;
@@ -155,18 +155,169 @@ var typographyThemeValues: {
     compact: number;
     comfortable: number;
   };
+} = {
+  "font-size-body": {
+    compact: 0.8125,
+    comfortable: 0.875,
+    steps: [0.75, 0.8125, 0.875, 0.875, 0.9375],
+    textSize: {
+      compact: {
+        sm: 0.8125,
+        md: 0.875,
+        lg: 0.9375,
+      },
+      comfortable: {
+        sm: 0.8125,
+        md: 0.875,
+        lg: 0.9375,
+      },
+    },
+  },
+  "font-size-caption": {
+    compact: 0.6875,
+    comfortable: 0.75,
+    steps: [0.625, 0.6875, 0.75, 0.75, 0.8125],
+  },
+  "font-size-code": {
+    compact: 0.75,
+    comfortable: 0.8125,
+  },
+  "font-size-footnote": {
+    compact: 0.75,
+    comfortable: 0.8125,
+  },
+  "font-size-heading": {
+    compact: 0.875,
+    comfortable: 0.9375,
+    textSize: {
+      compact: {
+        sm: 0.8125,
+        md: 0.875,
+        lg: 0.9375,
+      },
+      comfortable: {
+        sm: 0.875,
+        md: 0.9375,
+        lg: 1,
+      },
+    },
+  },
+  "font-size-prose": {
+    compact: 0.875,
+    comfortable: 1,
+    steps: [0.8125, 0.875, 0.9375, 1, 1.125],
+    textSize: "shift",
+  },
+  "font-size-title": {
+    compact: 1.25,
+    comfortable: 1.375,
+  },
+  "leading-body": {
+    compact: 1.1875,
+    comfortable: 1.25,
+    steps: [1.0625, 1.1875, 1.25, 1.25, 1.375],
+    textSize: {
+      compact: {
+        sm: 1.1875,
+        md: 1.25,
+        lg: 1.375,
+      },
+      comfortable: {
+        sm: 1.1875,
+        md: 1.25,
+        lg: 1.375,
+      },
+    },
+  },
+  "leading-caption": {
+    compact: 1.0625,
+    comfortable: 1.0625,
+  },
+  "leading-code": {
+    compact: 1.0625,
+    comfortable: 1.1875,
+  },
+  "leading-footnote": {
+    compact: 0.9375,
+    comfortable: 1.0625,
+  },
+  "leading-heading": {
+    compact: 1.125,
+    comfortable: 1.25,
+    textSize: {
+      compact: {
+        sm: 1.125,
+        md: 1.125,
+        lg: 1.375,
+      },
+      comfortable: {
+        sm: 1.25,
+        md: 1.25,
+        lg: 1.5,
+      },
+    },
+  },
+  "leading-prose": {
+    compact: 1.25,
+    comfortable: 1.5,
+    steps: [1.1875, 1.25, 1.375, 1.5, 1.6875],
+    textSize: "shift",
+  },
+  "leading-title": {
+    compact: 1.5625,
+    comfortable: 1.75,
+  },
 };
-var reactAccessibleCombobox: typeof React;
-var reactComboboxStatus: typeof React;
-var jsxComboboxStatus: typeof import("react/jsx-runtime");
-var COMBOBOX_STATUS_DELAY_MS: number;
-var COMBOBOX_STATUS_CLASS: string;
-var COMBOBOX_LOADING_CLASS: string;
-var ComboboxStatus: ForwardComponent<HTMLDivElement, ComboboxStatusProps>;
-var reactComboboxHandle: typeof React;
-var comboboxJsx: typeof import("react/jsx-runtime");
-var COMBOBOX_VIRTUAL_OVERSCAN: number;
-var COMBOBOX_SKELETON_ROW_COUNT: number;
+const reactAccessibleCombobox: typeof React = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const reactComboboxStatus: typeof React = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxComboboxStatus: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const COMBOBOX_STATUS_DELAY_MS: number = 500;
+const COMBOBOX_STATUS_CLASS: string = "px-md py-1.5 text-body text-muted select-none";
+const COMBOBOX_LOADING_CLASS: string = `flex items-center gap-2 ${COMBOBOX_STATUS_CLASS}`;
+const ComboboxStatus: ForwardComponent<HTMLDivElement, ComboboxStatusProps> = reactComboboxStatus.forwardRef(
+  (
+    {
+      loading = false,
+      delay = COMBOBOX_STATUS_DELAY_MS,
+      loadingLabel: loadingLabel,
+      ...props
+    }: ComboboxStatusProps,
+    forwardedRef: React.ForwardedRef<HTMLDivElement>,
+  ): React.ReactElement => {
+    let value = useTranslation(
+      "loadingOptions",
+      uiMessage("design-system.comboboxPrimitives.loadingOptions"),
+    );
+    return (
+      <baseCombobox.Status ref={forwardedRef} {...props}>
+        {loading && (<DelayedVisible ms={delay}>
+            <div className={COMBOBOX_LOADING_CLASS}>
+              {[<Spinner size={"sm"} />, <span>{loadingLabel ?? (value)}</span>]}
+            </div>
+          </DelayedVisible>)}
+      </baseCombobox.Status>
+    );
+  },
+);
+const reactComboboxHandle: typeof React = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const comboboxJsx: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const COMBOBOX_VIRTUAL_OVERSCAN: number = 5;
+const COMBOBOX_SKELETON_ROW_COUNT: number = 4;
 function comboboxAccessibilityProps({
   reactId: reactId,
   label: label,
@@ -343,173 +494,10 @@ export function installUiComboboxPrimitives(): () => void {
     initializePresentationMode();
     initializeAdaptiveSheets();
     initializeSheetClassNames();
-    typographyThemeValues = {
-      "font-size-body": {
-        compact: 0.8125,
-        comfortable: 0.875,
-        steps: [0.75, 0.8125, 0.875, 0.875, 0.9375],
-        textSize: {
-          compact: {
-            sm: 0.8125,
-            md: 0.875,
-            lg: 0.9375,
-          },
-          comfortable: {
-            sm: 0.8125,
-            md: 0.875,
-            lg: 0.9375,
-          },
-        },
-      },
-      "font-size-caption": {
-        compact: 0.6875,
-        comfortable: 0.75,
-        steps: [0.625, 0.6875, 0.75, 0.75, 0.8125],
-      },
-      "font-size-code": {
-        compact: 0.75,
-        comfortable: 0.8125,
-      },
-      "font-size-footnote": {
-        compact: 0.75,
-        comfortable: 0.8125,
-      },
-      "font-size-heading": {
-        compact: 0.875,
-        comfortable: 0.9375,
-        textSize: {
-          compact: {
-            sm: 0.8125,
-            md: 0.875,
-            lg: 0.9375,
-          },
-          comfortable: {
-            sm: 0.875,
-            md: 0.9375,
-            lg: 1,
-          },
-        },
-      },
-      "font-size-prose": {
-        compact: 0.875,
-        comfortable: 1,
-        steps: [0.8125, 0.875, 0.9375, 1, 1.125],
-        textSize: "shift",
-      },
-      "font-size-title": {
-        compact: 1.25,
-        comfortable: 1.375,
-      },
-      "leading-body": {
-        compact: 1.1875,
-        comfortable: 1.25,
-        steps: [1.0625, 1.1875, 1.25, 1.25, 1.375],
-        textSize: {
-          compact: {
-            sm: 1.1875,
-            md: 1.25,
-            lg: 1.375,
-          },
-          comfortable: {
-            sm: 1.1875,
-            md: 1.25,
-            lg: 1.375,
-          },
-        },
-      },
-      "leading-caption": {
-        compact: 1.0625,
-        comfortable: 1.0625,
-      },
-      "leading-code": {
-        compact: 1.0625,
-        comfortable: 1.1875,
-      },
-      "leading-footnote": {
-        compact: 0.9375,
-        comfortable: 1.0625,
-      },
-      "leading-heading": {
-        compact: 1.125,
-        comfortable: 1.25,
-        textSize: {
-          compact: {
-            sm: 1.125,
-            md: 1.125,
-            lg: 1.375,
-          },
-          comfortable: {
-            sm: 1.25,
-            md: 1.25,
-            lg: 1.5,
-          },
-        },
-      },
-      "leading-prose": {
-        compact: 1.25,
-        comfortable: 1.5,
-        steps: [1.1875, 1.25, 1.375, 1.5, 1.6875],
-        textSize: "shift",
-      },
-      "leading-title": {
-        compact: 1.5625,
-        comfortable: 1.75,
-      },
-    };
     initializeMergedRefs();
     initializeVisualKeyboard();
-    reactAccessibleCombobox = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
     initializeTranslations();
-    reactComboboxStatus = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxComboboxStatus = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    COMBOBOX_STATUS_DELAY_MS = 500;
-    COMBOBOX_STATUS_CLASS = "px-md py-1.5 text-body text-muted select-none";
-    COMBOBOX_LOADING_CLASS = `flex items-center gap-2 ${COMBOBOX_STATUS_CLASS}`;
-    ComboboxStatus = reactComboboxStatus.forwardRef(
-      (
-        {
-          loading = false,
-          delay = COMBOBOX_STATUS_DELAY_MS,
-          loadingLabel: loadingLabel,
-          ...props
-        }: ComboboxStatusProps,
-        forwardedRef: React.ForwardedRef<HTMLDivElement>,
-      ): React.ReactElement => {
-        let value = useTranslation(
-          "loadingOptions",
-          uiMessage("design-system.comboboxPrimitives.loadingOptions"),
-        );
-        return (
-          <baseCombobox.Status ref={forwardedRef} {...props}>
-            {loading && (<DelayedVisible ms={delay}>
-                <div className={COMBOBOX_LOADING_CLASS}>
-                  {[<Spinner size={"sm"} />, <span>{loadingLabel ?? (value)}</span>]}
-                </div>
-              </DelayedVisible>)}
-          </baseCombobox.Status>
-        );
-      },
-    );
     ComboboxStatus.displayName = "Combobox.Status";
     initializeIsomorphicLayoutEffect();
-    reactComboboxHandle = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    comboboxJsx = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    COMBOBOX_VIRTUAL_OVERSCAN = 5;
-    COMBOBOX_SKELETON_ROW_COUNT = 4;
   };
 }

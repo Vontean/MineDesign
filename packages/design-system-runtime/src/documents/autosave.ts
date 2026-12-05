@@ -3,9 +3,9 @@ import type * as React from "react";
 /** Restored application module; prepare first, initialize in original order. */
 import { createArtifactLocalFlag } from "./storage";
 
-var AUTOSAVE_IDLE_MS: number;
-var AUTOSAVE_MAX_WAIT_MS: number;
-var AUTOSAVE_RETRY_DELAYS_MS: number[];
+const AUTOSAVE_IDLE_MS: number = 3000;
+const AUTOSAVE_MAX_WAIT_MS: number = 30000;
+const AUTOSAVE_RETRY_DELAYS_MS: number[] = [20000, 60000, 180000];
 function withAutomaticSave<Content>(
   artifactDocument: Host.ArtifactDocument<Content>,
   autosaveOptions: Host.AutosaveOptions = {},
@@ -165,10 +165,3 @@ export {
   AUTOSAVE_RETRY_DELAYS_MS,
   withAutomaticSave,
 };
-export function installDocumentsAutosave(): () => void {
-  return () => {
-    AUTOSAVE_IDLE_MS = 3000;
-    AUTOSAVE_MAX_WAIT_MS = 30000;
-    AUTOSAVE_RETRY_DELAYS_MS = [20000, 60000, 180000];
-  };
-}

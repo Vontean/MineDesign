@@ -6,21 +6,48 @@ import type * as Application from "../contracts/application";
 import { projectFilePath } from "./files-index";
 import { encodeRelativeUrlPath } from "../model/file-policy";
 
-var fileVersionResolver: (path: string) => string | undefined;
-var setFileVersionResolver: (
-  resolver: (path: string) => string | undefined,
-) => void;
-var resolveFileVersion: (path: string) => string | undefined;
-var addressedVersionResolver: () => string | undefined;
-var setAddressedVersionResolver: (resolver: () => string | undefined) => void;
-var addressedFileSubscribers: Set<() => void>;
-var subscribeAddressedFiles: (listener: () => void) => () => void;
-var notifyAddressedFiles: () => void;
-var createAddressedFileLoadState: (
+var fileVersionResolver: (path: string) => string | undefined = (): undefined => {
+  return;
+};
+function setFileVersionResolver(resolver: (path: string) => string | undefined): void {
+  fileVersionResolver = resolver;
+}
+const resolveFileVersion: (path: string) => string | undefined = (path: string) => fileVersionResolver(path);
+var addressedVersionResolver: () => string | undefined = (): undefined => {
+  return;
+};
+function setAddressedVersionResolver(resolver: () => string | undefined): void {
+  addressedVersionResolver = resolver;
+}
+const addressedFileSubscribers: Set<() => void> = new Set();
+const subscribeAddressedFiles: (listener: () => void) => () => void = (listener: () => void) => {
+  addressedFileSubscribers.add(listener);
+  return () => void addressedFileSubscribers.delete(listener);
+};
+function notifyAddressedFiles(): void {
+  for (let value of [...addressedFileSubscribers]) {
+    try {
+      value();
+    } catch {}
+  }
+}
+const createAddressedFileLoadState: (
   version?: string,
   src?: string,
-) => Editor.AddressedLoadState;
-var MAX_ADDRESS_REFUSAL_ROUNDS: number;
+) => Editor.AddressedLoadState = (version?: string, src?: string) => ({
+  last: version,
+  loads: 0,
+  src: src,
+  loaded: false,
+  stay: false,
+  again: false,
+  other: false,
+  gaveUpAt: null,
+  next: null,
+  refused: null,
+  rounds: 0,
+});
+const MAX_ADDRESS_REFUSAL_ROUNDS: number = 3;
 function addressedProjectFileUrl(
   path: string,
   baseURI: string | undefined = globalThis.document?.baseURI,
@@ -169,50 +196,3 @@ export {
   setFileVersionResolver,
   subscribeAddressedFiles,
 };
-export function installEditorAddressedFiles(): () => void {
-  return () => {
-    fileVersionResolver = (): undefined => {
-      return;
-    };
-    setFileVersionResolver = (
-      resolver: (path: string) => string | undefined,
-    ): void => {
-      fileVersionResolver = resolver;
-    };
-    resolveFileVersion = (path: string) => fileVersionResolver(path);
-    addressedVersionResolver = (): undefined => {
-      return;
-    };
-    setAddressedVersionResolver = (
-      resolver: () => string | undefined,
-    ): void => {
-      addressedVersionResolver = resolver;
-    };
-    addressedFileSubscribers = new Set();
-    subscribeAddressedFiles = (listener: () => void) => {
-      addressedFileSubscribers.add(listener);
-      return () => void addressedFileSubscribers.delete(listener);
-    };
-    notifyAddressedFiles = (): void => {
-      for (let value of [...addressedFileSubscribers]) {
-        try {
-          value();
-        } catch {}
-      }
-    };
-    createAddressedFileLoadState = (version?: string, src?: string) => ({
-      last: version,
-      loads: 0,
-      src: src,
-      loaded: false,
-      stay: false,
-      again: false,
-      other: false,
-      gaveUpAt: null,
-      next: null,
-      refused: null,
-      rounds: 0,
-    });
-    MAX_ADDRESS_REFUSAL_ROUNDS = 3;
-  };
-}

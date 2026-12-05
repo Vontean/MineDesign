@@ -20,22 +20,89 @@ import { DOWNLOAD_NAME_IGNORABLE_PATTERN } from "../../editor/download-permissio
 import { isReservedProjectFile, PROJECT_FILE_PREFIX } from "../paths";
 import { toModuleNamespace } from "../../module-helpers";
 
-var reactDesignSystemFiles: typeof import("react");
-var reactDomDesignSystemFiles: typeof import("react-dom");
-var reactFilesBrowser: typeof import("react");
-var reactDomFilesBrowser: typeof import("react-dom");
-var FILE_BROWSER_SECTION_ORDER: BrowserSection[];
-var FILE_BROWSER_SECTION_BY_TYPE: Record<BrowserEntryType, BrowserSection>;
-var FILE_BROWSER_KIND_LABELS: Record<BrowserEntryType, string>;
-var fileBrowserSize: (value: unknown) => number | undefined;
-var fileBrowserContentType: (value: unknown) => string | undefined;
-var visibleFileName: (value: string) => string;
-var sanitizedFileName: (value: string) => string;
-var fileNameCollator: Intl.Collator;
-var compareFileNames: (first: string, second: string) => number;
-var MAX_FILE_BROWSER_TEXT_BYTES: number;
-var folderFileCountCache: WeakMap<BrowserFolder, number>;
-var DOWNLOAD_MIME_TYPES_BY_EXTENSION: Record<string, string>;
+const reactDesignSystemFiles: typeof import("react") = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const reactDomDesignSystemFiles: typeof import("react-dom") = toModuleNamespace(
+  loadReactDomNamespace(),
+  1,
+);
+const reactFilesBrowser: typeof import("react") = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const reactDomFilesBrowser: typeof import("react-dom") = toModuleNamespace(
+  loadReactDomNamespace(),
+  1,
+);
+const FILE_BROWSER_SECTION_ORDER: BrowserSection[] = [
+  "Folders",
+  "Pages",
+  "Components",
+  "Stylesheets",
+  "Scripts",
+  "Images",
+  "Documents",
+  "Data",
+  "Other",
+];
+const FILE_BROWSER_SECTION_BY_TYPE: Record<BrowserEntryType, BrowserSection> = {
+  folder: "Folders",
+  html: "Pages",
+  deck: "Pages",
+  jsx: "Components",
+  css: "Stylesheets",
+  js: "Scripts",
+  image: "Images",
+  md: "Documents",
+  json: "Data",
+  other: "Other",
+};
+const FILE_BROWSER_KIND_LABELS: Record<BrowserEntryType, string> = {
+  folder: "Folder",
+  html: "HTML page",
+  deck: "Slide deck",
+  jsx: "Component",
+  css: "Stylesheet",
+  js: "Script",
+  image: "Image",
+  md: "Document",
+  json: "Data file",
+  other: "File",
+};
+const fileBrowserSize: (value: unknown) => number | undefined = (size: unknown) =>
+  typeof size === "number" && Number.isFinite(size) && size >= 0
+    ? size
+    : undefined;
+const fileBrowserContentType: (value: unknown) => string | undefined = (items: unknown) =>
+  typeof items === "string" && items.length > 0 ? items : undefined;
+const visibleFileName: (value: string) => string = (fileName: string) =>
+  fileName.replace(
+    DOWNLOAD_NAME_IGNORABLE_PATTERN,
+    (character: string) => (character === "‌" || character === "‍" ? character : ""),
+  );
+const sanitizedFileName: (value: string) => string = (fileName: string) =>
+  fileName
+    .replace(DOWNLOAD_NAME_IGNORABLE_PATTERN, "")
+    .replace(/(^|[\s.])\p{M}+/gu, "$1")
+    .replace(/[\s.]+$/, "");
+const fileNameCollator: Intl.Collator = new Intl.Collator(undefined, {
+  numeric: true,
+  sensitivity: "base",
+});
+const compareFileNames: (first: string, second: string) => number = (leftName: string, rightName: string) =>
+  fileNameCollator.compare(leftName, rightName) ||
+  (leftName < rightName ? -1 : leftName > rightName ? 1 : 0);
+const MAX_FILE_BROWSER_TEXT_BYTES: number = 524288;
+const folderFileCountCache: WeakMap<BrowserFolder, number> = new WeakMap();
+const DOWNLOAD_MIME_TYPES_BY_EXTENSION: Record<string, string> = {
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  zip: "application/zip",
+  fig: "application/x-figma",
+};
 function fileBrowserTypeFromName(name: string): BrowserFileType {
   let extension = name.includes(".")
     ? name.slice(name.lastIndexOf(".") + 1).toLowerCase()
@@ -505,90 +572,3 @@ export {
   visibleFileName,
   visibleVirtualFileRows,
 };
-export function installFilesUiFileTree(): () => void {
-  return () => {
-    reactDesignSystemFiles = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    reactDomDesignSystemFiles = toModuleNamespace(
-      loadReactDomNamespace(),
-      1,
-    );
-    reactFilesBrowser = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    reactDomFilesBrowser = toModuleNamespace(
-      loadReactDomNamespace(),
-      1,
-    );
-    FILE_BROWSER_SECTION_ORDER = [
-      "Folders",
-      "Pages",
-      "Components",
-      "Stylesheets",
-      "Scripts",
-      "Images",
-      "Documents",
-      "Data",
-      "Other",
-    ];
-    FILE_BROWSER_SECTION_BY_TYPE = {
-      folder: "Folders",
-      html: "Pages",
-      deck: "Pages",
-      jsx: "Components",
-      css: "Stylesheets",
-      js: "Scripts",
-      image: "Images",
-      md: "Documents",
-      json: "Data",
-      other: "Other",
-    };
-    FILE_BROWSER_KIND_LABELS = {
-      folder: "Folder",
-      html: "HTML page",
-      deck: "Slide deck",
-      jsx: "Component",
-      css: "Stylesheet",
-      js: "Script",
-      image: "Image",
-      md: "Document",
-      json: "Data file",
-      other: "File",
-    };
-    fileBrowserSize = (size: unknown) =>
-      typeof size === "number" && Number.isFinite(size) && size >= 0
-        ? size
-        : undefined;
-    fileBrowserContentType = (items: unknown) =>
-      typeof items === "string" && items.length > 0 ? items : undefined;
-    visibleFileName = (fileName: string) =>
-      fileName.replace(
-        DOWNLOAD_NAME_IGNORABLE_PATTERN,
-        (character: string) => (character === "‌" || character === "‍" ? character : ""),
-      );
-    sanitizedFileName = (fileName: string) =>
-      fileName
-        .replace(DOWNLOAD_NAME_IGNORABLE_PATTERN, "")
-        .replace(/(^|[\s.])\p{M}+/gu, "$1")
-        .replace(/[\s.]+$/, "");
-    fileNameCollator = new Intl.Collator(undefined, {
-      numeric: true,
-      sensitivity: "base",
-    });
-    compareFileNames = (leftName: string, rightName: string) =>
-      fileNameCollator.compare(leftName, rightName) ||
-      (leftName < rightName ? -1 : leftName > rightName ? 1 : 0);
-    MAX_FILE_BROWSER_TEXT_BYTES = 524288;
-    folderFileCountCache = new WeakMap();
-    DOWNLOAD_MIME_TYPES_BY_EXTENSION = {
-      docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-      pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-      xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      zip: "application/zip",
-      fig: "application/x-figma",
-    };
-  };
-}

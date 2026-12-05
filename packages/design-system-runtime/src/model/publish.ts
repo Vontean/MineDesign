@@ -9,17 +9,74 @@ import { DESIGN_SYSTEM_ENVELOPE_PATH, DESIGN_SYSTEM_PATHS, explainUnsafeMirrorPa
 import { ARTIFACT_FILE_LIMITS, isMirrorEligibleFile, mirrorMimeTypeForPath } from "./file-table";
 import { generatedTokensCssForFiles, tokensJsonWithManifestName } from "./tokens";
 
-var mirrorContentEncoder: TextEncoder;
-var MAX_PUBLISH_BATCH_BYTES: number;
-var SYNC_HOST_ERROR_CLASSIFICATIONS: Record<string, string>;
-var SYNC_FILE_ERROR_CLASSIFICATIONS: Record<string, string>;
-var SYNC_FILE_INPUT_ERROR_CLASSIFICATIONS: Record<string, string>;
-var SYNC_PENDING_SAVE_STATES: Set<string>;
-var SYNC_READY_SAVE_STATES: Set<string>;
-var DOWNLOAD_INTERNAL_FAILURE: Storage.HealthEvent;
-var DOWNLOAD_OUTCOME_HEALTH: Record<string, Storage.HealthEvent>;
-var DOWNLOAD_ERROR_HEALTH: Record<string, Storage.HealthEvent>;
-var SAVE_ERROR_HEALTH: Record<string, string>;
+const mirrorContentEncoder: TextEncoder = new TextEncoder();
+const MAX_PUBLISH_BATCH_BYTES: number = 15728640;
+const SYNC_HOST_ERROR_CLASSIFICATIONS: Record<string, string> = {
+  refused: "too_large",
+  quota_exceeded: "too_large",
+  invalid_argument: "invalid_content",
+  transform_error: "invalid_content",
+  resource_exhausted: "backpressure",
+  unavailable: "transient",
+  timeout: "timeout",
+  revoked: "capability_denied",
+  not_granted: "capability_denied",
+  capability_disabled: "capability_denied",
+  capability_removed: "capability_denied",
+};
+const SYNC_FILE_ERROR_CLASSIFICATIONS: Record<string, string> = {
+  conflict: "conflict",
+  too_large: "too_large",
+  invalid_content: "invalid_content",
+  index_damaged: "invalid_content",
+  index_newer_build: "internal",
+  upstream_error: "transient",
+  rate_limited: "backpressure",
+  read_only_path: "internal",
+  not_writer: "capability_denied",
+  not_declared: "capability_denied",
+  capability_disabled: "capability_denied",
+};
+const SYNC_FILE_INPUT_ERROR_CLASSIFICATIONS: Record<string, string> = {
+  size: "too_large",
+  kind: "validation",
+  name: "user_error",
+  damaged_text: "user_error",
+  gone: "internal",
+  unreadable: "internal",
+  other: "invalid_content",
+};
+const SYNC_PENDING_SAVE_STATES: Set<string> = new Set(["dirty", "saving", "error"]);
+const SYNC_READY_SAVE_STATES: Set<string> = new Set(["ready", "dirty", "saving"]);
+const DOWNLOAD_INTERNAL_FAILURE: Storage.HealthEvent = ["download", "failure", "internal"];
+const DOWNLOAD_OUTCOME_HEALTH: Record<string, Storage.HealthEvent> = {
+  saved: ["download", "success"],
+  declined: ["download", "aborted"],
+  withheld: ["download", "aborted"],
+  unsupported: ["download", "failure", "capability_error"],
+};
+const DOWNLOAD_ERROR_HEALTH: Record<string, Storage.HealthEvent> = {
+  too_large: ["download", "aborted"],
+  rate_limited: ["download", "aborted"],
+  rejected_extension: ["download", "aborted"],
+  extension_not_enabled: ["download", "aborted"],
+  bad_request: ["download", "failure", "invalid_content"],
+};
+const SAVE_ERROR_HEALTH: Record<string, string> = {
+  conflict: "conflict",
+  too_large: "too_large",
+  invalid_content: "invalid_content",
+  transform_error: "invalid_content",
+  upstream_error: "transient",
+  rate_limited: "backpressure",
+  read_only_path: "internal",
+  not_writer: "capability_denied",
+  not_declared: "capability_denied",
+  not_granted: "capability_denied",
+  consent_required: "capability_denied",
+  capability_disabled: "capability_denied",
+  capability_removed: "capability_denied",
+};
 function fileTableOrNull(content: unknown): Model.FileTable | null {
   let files = (content as { files?: unknown } | null | undefined)?.files;
   if (typeof files === "object" && files !== null) {
@@ -1010,75 +1067,3 @@ export {
   SYNC_READY_SAVE_STATES,
   syncLoadHealthOutcome,
 };
-export function installModelPublish(): () => void {
-  return () => {
-    mirrorContentEncoder = new TextEncoder();
-    MAX_PUBLISH_BATCH_BYTES = 15728640;
-    SYNC_HOST_ERROR_CLASSIFICATIONS = {
-      refused: "too_large",
-      quota_exceeded: "too_large",
-      invalid_argument: "invalid_content",
-      transform_error: "invalid_content",
-      resource_exhausted: "backpressure",
-      unavailable: "transient",
-      timeout: "timeout",
-      revoked: "capability_denied",
-      not_granted: "capability_denied",
-      capability_disabled: "capability_denied",
-      capability_removed: "capability_denied",
-    };
-    SYNC_FILE_ERROR_CLASSIFICATIONS = {
-      conflict: "conflict",
-      too_large: "too_large",
-      invalid_content: "invalid_content",
-      index_damaged: "invalid_content",
-      index_newer_build: "internal",
-      upstream_error: "transient",
-      rate_limited: "backpressure",
-      read_only_path: "internal",
-      not_writer: "capability_denied",
-      not_declared: "capability_denied",
-      capability_disabled: "capability_denied",
-    };
-    SYNC_FILE_INPUT_ERROR_CLASSIFICATIONS = {
-      size: "too_large",
-      kind: "validation",
-      name: "user_error",
-      damaged_text: "user_error",
-      gone: "internal",
-      unreadable: "internal",
-      other: "invalid_content",
-    };
-    SYNC_PENDING_SAVE_STATES = new Set(["dirty", "saving", "error"]);
-    SYNC_READY_SAVE_STATES = new Set(["ready", "dirty", "saving"]);
-    DOWNLOAD_INTERNAL_FAILURE = ["download", "failure", "internal"];
-    DOWNLOAD_OUTCOME_HEALTH = {
-      saved: ["download", "success"],
-      declined: ["download", "aborted"],
-      withheld: ["download", "aborted"],
-      unsupported: ["download", "failure", "capability_error"],
-    };
-    DOWNLOAD_ERROR_HEALTH = {
-      too_large: ["download", "aborted"],
-      rate_limited: ["download", "aborted"],
-      rejected_extension: ["download", "aborted"],
-      extension_not_enabled: ["download", "aborted"],
-      bad_request: ["download", "failure", "invalid_content"],
-    };
-    SAVE_ERROR_HEALTH = {
-      conflict: "conflict",
-      too_large: "too_large",
-      invalid_content: "invalid_content",
-      transform_error: "invalid_content",
-      upstream_error: "transient",
-      rate_limited: "backpressure",
-      read_only_path: "internal",
-      not_writer: "capability_denied",
-      not_declared: "capability_denied",
-      not_granted: "capability_denied",
-      consent_required: "capability_denied",
-      capability_disabled: "capability_denied",
-      capability_removed: "capability_denied",
-    };
-  };
-}

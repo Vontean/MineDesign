@@ -4,12 +4,12 @@ import type * as Model from "../contracts";
 import type * as Application from "../contracts/application";
 /** Restored application module; prepare first, initialize in original order. */
 
-var PREVIEW_POOL_IDLE_TTL_MS: number;
+const PREVIEW_POOL_IDLE_TTL_MS: number = 6000;
 var PreviewFramePool: new (
   maxLive?: number,
   now?: () => number,
 ) => Editor.PreviewFramePool;
-var sharedPreviewFramePool: Editor.PreviewFramePool | null;
+var sharedPreviewFramePool: Editor.PreviewFramePool | null = null;
 function getPreviewFramePool(): Editor.PreviewFramePool {
   if (sharedPreviewFramePool === null) {
     sharedPreviewFramePool = new PreviewFramePool(24);
@@ -24,7 +24,6 @@ export {
 };
 export function installEditorPreviewPool(): () => void {
   return () => {
-    PREVIEW_POOL_IDLE_TTL_MS = 6000;
     PreviewFramePool = class PreviewFramePool {
       maxLive: number;
       now: () => number;
@@ -200,6 +199,5 @@ export function installEditorPreviewPool(): () => void {
         return true;
       }
     };
-    sharedPreviewFramePool = null;
   };
 }

@@ -4,22 +4,44 @@ import type * as React from "react";
 import { loadReactNamespace } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
 
-var react_z: typeof React;
-var SAVE_NOW_COMMAND: string;
-var OPEN_FIND_COMMAND: string;
-var EXPORT_FORMAT_PATTERN: RegExp;
-var validExportTimeout: (input: unknown) => number | undefined;
-var MAX_HOST_EXPORT_FORMATS: number;
-var HOST_DESTINATION_PATTERN: RegExp;
-var MAX_HOST_DESTINATIONS: number;
-var HOST_REQUEST_ID_PATTERN: RegExp;
-var HOST_COMMAND_PATTERN: RegExp;
-var MAX_HOST_COMMANDS: number;
-var MAX_HOST_FOOT_INSET: number;
-var HOST_BACKGROUND_HEX_PATTERN: RegExp;
-var DEFAULT_HOST_ORIGINS: string[];
-var allowedHostOrigins: string[];
-var hostFrameBridge: Host.HostFrameBridge | null;
+const react_z: typeof React = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const SAVE_NOW_COMMAND: string = "save_now";
+const OPEN_FIND_COMMAND: string = "open_find";
+const EXPORT_FORMAT_PATTERN: RegExp = /^[a-z0-9]{1,8}$/;
+const validExportTimeout: (input: unknown) => number | undefined = (timeoutMs) =>
+  typeof timeoutMs === "number" &&
+  Number.isSafeInteger(timeoutMs) &&
+  timeoutMs > 5000 &&
+  timeoutMs <= 900000
+    ? timeoutMs
+    : undefined;
+const MAX_HOST_EXPORT_FORMATS: number = 8;
+const HOST_DESTINATION_PATTERN: RegExp = /^[a-z][a-z0-9_-]{0,31}$/;
+const MAX_HOST_DESTINATIONS: number = 8;
+const HOST_REQUEST_ID_PATTERN: RegExp = /^[A-Za-z0-9_-]{16,64}$/;
+const HOST_COMMAND_PATTERN: RegExp = /^[a-z][a-z0-9_-]{0,31}$/;
+const MAX_HOST_COMMANDS: number = 8;
+const MAX_HOST_FOOT_INSET: number = 9999;
+const HOST_BACKGROUND_HEX_PATTERN: RegExp = /^#[0-9a-f]{6}$/;
+// MineDesign: no host frame origin is trusted by default. The editor talks to MineDesign through its own shim
+// (packages/design-system/src/editor), not this frame bridge; a page that needs the bridge declares its
+// origins in __FRAME_PREAMBLE.
+const DEFAULT_HOST_ORIGINS: string[] = [];
+const allowedHostOrigins: string[] = (() => {
+  try {
+    if (typeof window === "object") {
+      return hostOrigins(window);
+    } else {
+      return DEFAULT_HOST_ORIGINS;
+    }
+  } catch {
+    return DEFAULT_HOST_ORIGINS;
+  }
+})();
+var hostFrameBridge: Host.HostFrameBridge | null = null;
 function hostSaveStatus(
   status: Host.SaveState["status"],
 ): null | string | undefined {
@@ -722,45 +744,3 @@ export {
   useHostSaveState,
   validExportTimeout,
 };
-export function installHostFrameBridge(): () => void {
-  return () => {
-    react_z = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    SAVE_NOW_COMMAND = "save_now";
-    OPEN_FIND_COMMAND = "open_find";
-    EXPORT_FORMAT_PATTERN = /^[a-z0-9]{1,8}$/;
-    validExportTimeout = (timeoutMs) =>
-      typeof timeoutMs === "number" &&
-      Number.isSafeInteger(timeoutMs) &&
-      timeoutMs > 5000 &&
-      timeoutMs <= 900000
-        ? timeoutMs
-        : undefined;
-    MAX_HOST_EXPORT_FORMATS = 8;
-    HOST_DESTINATION_PATTERN = /^[a-z][a-z0-9_-]{0,31}$/;
-    MAX_HOST_DESTINATIONS = 8;
-    HOST_REQUEST_ID_PATTERN = /^[A-Za-z0-9_-]{16,64}$/;
-    HOST_COMMAND_PATTERN = /^[a-z][a-z0-9_-]{0,31}$/;
-    MAX_HOST_COMMANDS = 8;
-    MAX_HOST_FOOT_INSET = 9999;
-    HOST_BACKGROUND_HEX_PATTERN = /^#[0-9a-f]{6}$/;
-    // MineDesign: no host frame origin is trusted by default. The editor talks to MineDesign through its own shim
-    // (packages/design-system/src/editor), not this frame bridge; a page that needs the bridge declares its
-    // origins in __FRAME_PREAMBLE.
-    DEFAULT_HOST_ORIGINS = [];
-    allowedHostOrigins = (() => {
-      try {
-        if (typeof window === "object") {
-          return hostOrigins(window);
-        } else {
-          return DEFAULT_HOST_ORIGINS;
-        }
-      } catch {
-        return DEFAULT_HOST_ORIGINS;
-      }
-    })();
-    hostFrameBridge = null;
-  };
-}

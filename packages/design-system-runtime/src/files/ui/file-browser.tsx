@@ -39,45 +39,125 @@ import { Icon } from "../../ui/interactions";
 import { joinClassNames } from "../../ui/property-icons";
 import { useMediaQuery } from "../../ui/select";
 
-var jsxFilesBrowser: typeof import("react/jsx-runtime");
-var FILE_BROWSER_ROW_HEIGHT: number;
-var FILE_BROWSER_SELECTED_FORCED_COLORS_CLASS: string;
-var FILE_BROWSER_SECTION_HEIGHT: number;
-var FILE_BROWSER_ROW_ICON_SIZE: number;
-var FILE_BROWSER_PREVIEW_WIDTH: number;
-var FILE_BROWSER_PREVIEW_HEIGHT: number;
-var FILE_BROWSER_OVERSCAN_PX: number;
-var FILE_BROWSER_FALLBACK_VIEWPORT_HEIGHT: number;
-var FILE_BROWSER_MOBILE_QUERY: string;
-var FILE_BROWSER_NO_HOVER_QUERY: string;
-var encodeFilePathPart: (path: string) => string;
-var projectFileUrl: (path: string) => string;
-var fileBrowserDefaultSource: (file: BrowserFile) => FileBrowserSource;
-var fileCountLabel: (count: number, label: string) => string;
-var parentFolderPath: (path: string) => string;
-var fileBrowserEntryKey: (entry: BrowserEntry) => string;
-var fileBrowserEntryEncoder: TextEncoder;
-var fileBrowserEntryId: (path: string) => string;
-var initialFileBrowserSelection: (
+const jsxFilesBrowser: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const FILE_BROWSER_ROW_HEIGHT: number = 44;
+const FILE_BROWSER_SELECTED_FORCED_COLORS_CLASS: string = "forced-colors:forced-color-adjust-none forced-colors:text-[color:HighlightText]";
+const FILE_BROWSER_SECTION_HEIGHT: number = 28;
+const FILE_BROWSER_ROW_ICON_SIZE: number = 28;
+const FILE_BROWSER_PREVIEW_WIDTH: number = 1200;
+const FILE_BROWSER_PREVIEW_HEIGHT: number = 800;
+const FILE_BROWSER_OVERSCAN_PX: number = 5 * FILE_BROWSER_ROW_HEIGHT;
+const FILE_BROWSER_FALLBACK_VIEWPORT_HEIGHT: number = 900;
+const FILE_BROWSER_MOBILE_QUERY: string = "(max-width: 660px)";
+const FILE_BROWSER_NO_HOVER_QUERY: string = "(hover: none)";
+const encodeFilePathPart: (path: string) => string = (pathPart: string) => {
+  try {
+    return encodeURIComponent(pathPart);
+  } catch {
+    return encodeURIComponent(
+      pathPart.replace(/[\uD800-\uDFFF]/g, String.fromCharCode(65533)),
+    );
+  }
+};
+const projectFileUrl: (path: string) => string = (path: string) =>
+  PROJECT_FILE_PREFIX +
+  path.split("/").map(encodeFilePathPart).join("/");
+const fileBrowserDefaultSource: (file: BrowserFile) => FileBrowserSource = (file: BrowserFile) => ({
+  url: projectFileUrl(file.path),
+});
+const fileCountLabel: (count: number, label: string) => string = (count: number, label: string) =>
+  count.toLocaleString("en-US") + " " + label + (count === 1 ? "" : "s");
+const parentFolderPath: (path: string) => string = (folderPath: string) =>
+  folderPath.includes("/") ? folderPath.slice(0, folderPath.lastIndexOf("/")) : "";
+const fileBrowserEntryKey: (entry: BrowserEntry) => string = (source: BrowserEntry) =>
+  source.kind + ":" + source.path;
+const fileBrowserEntryEncoder: TextEncoder = new TextEncoder();
+const fileBrowserEntryId: (path: string) => string = (path: string) =>
+  Array.from<number, string>(
+    fileBrowserEntryEncoder.encode(path),
+    (byte: number) => byte.toString(16).padStart(2, "0"),
+  ).join("");
+const initialFileBrowserSelection: (
   folder: BrowserFolder,
   whyNot: (entry: BrowserEntry) => string | undefined,
-) => string | null;
-var MAX_DOWNLOAD_EXTENSION_LABEL_LENGTH: number;
-var fileDownloadMimeMatchesName: (
+) => string | null = (
+  folder: BrowserFolder,
+  entryKey: (entry: BrowserEntry) => string | undefined,
+) => {
+  let value = flattenFileBrowserTree(folder, new Set()).filter(
+      (row: BrowserRow) => row.entry.kind === "file",
+    ),
+    fileRow =
+      value.find(
+        (row: BrowserRow) => entryKey(row.entry) === undefined,
+      ) ?? value[0];
+  if (fileRow) {
+    return fileBrowserEntryKey(fileRow.entry);
+  } else {
+    return null;
+  }
+};
+const MAX_DOWNLOAD_EXTENSION_LABEL_LENGTH: number = 12;
+const fileDownloadMimeMatchesName: (
   name: string,
   mime: string,
   expected?: string,
-) => boolean;
-var responseMimeType: (response: Response) => string;
-var fileFetchHttpError: (status: number) => HttpError;
-var fileFetchRetryDelays: (milliseconds: number) => number[];
-var FILE_DOWNLOAD_MAX_RETRY_MS: number;
-var FILE_BROWSER_PREVIEW_CARD_CLASS: string;
-var fileBrowserPreviewCardStyle: (
+) => boolean = (
+  filePath: string,
+  expectedMime: string,
+  sourceMime?: string,
+) => {
+  let value = sourceMime ?? downloadMimeTypeFromName(filePath);
+  if (value !== undefined) {
+    return expectedMime === value;
+  }
+  let pathMime = fileMimeTypeFromPath(
+    sanitizedFileName(filePath),
+  );
+  return (
+    pathMime === undefined || expectedMime === pathMime || expectedMime === "text/plain"
+  );
+};
+const responseMimeType: (response: Response) => string = (response: Response) =>
+  (response.headers.get("content-type") ?? "")
+    .split(";")[0]
+    .trim()
+    .toLowerCase();
+const fileFetchHttpError: (status: number) => HttpError = (status: number) =>
+  Object.assign(Error("HTTP " + String(status)), {
+    status: status,
+  });
+const fileFetchRetryDelays: (milliseconds: number) => number[] = (retryMs: number) => {
+  let items: number[] = [];
+  for (
+    let index = 0, count = 150;
+    index + count <= retryMs;
+    index += count, count = Math.min(count * 2, 2000)
+  ) {
+    items.push(count);
+  }
+  return items;
+};
+const FILE_DOWNLOAD_MAX_RETRY_MS: number = 4000;
+const FILE_BROWSER_PREVIEW_CARD_CLASS: string = "relative flex w-full items-center justify-center overflow-hidden rounded-lg border bg-fill-control shadow-[0_4px_16px_rgba(0,0,0,0.1),0_1px_4px_rgba(0,0,0,0.06)]";
+const fileBrowserPreviewCardStyle: (
   tall: boolean | undefined,
-) => React.CSSProperties;
-var FILE_BROWSER_LOAD_ERROR_TEXT: string;
-var FILE_BROWSER_LOADING_TEXT: string;
+) => React.CSSProperties = (isCompact: boolean | undefined) =>
+  isCompact
+    ? {
+        height: "52vh",
+      }
+    : {
+        aspectRatio:
+          String(FILE_BROWSER_PREVIEW_WIDTH) +
+          " / " +
+          String(FILE_BROWSER_PREVIEW_HEIGHT),
+      };
+const FILE_BROWSER_LOAD_ERROR_TEXT: string = "Couldn’t load this file";
+const FILE_BROWSER_LOADING_TEXT: string = "Loading…";
 function isMarkdownPreviewFile(entry?: BrowserEntry): entry is BrowserFile {
   return (
     entry !== undefined &&
@@ -1816,119 +1896,3 @@ export {
   useFileBrowserDownload,
   useFilePreviewWidth,
 };
-export function installFilesUiFileBrowser(): () => void {
-  return () => {
-    jsxFilesBrowser = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    FILE_BROWSER_ROW_HEIGHT = 44;
-    FILE_BROWSER_SELECTED_FORCED_COLORS_CLASS =
-      "forced-colors:forced-color-adjust-none forced-colors:text-[color:HighlightText]";
-    FILE_BROWSER_SECTION_HEIGHT = 28;
-    FILE_BROWSER_ROW_ICON_SIZE = 28;
-    FILE_BROWSER_PREVIEW_WIDTH = 1200;
-    FILE_BROWSER_PREVIEW_HEIGHT = 800;
-    FILE_BROWSER_OVERSCAN_PX = 5 * FILE_BROWSER_ROW_HEIGHT;
-    FILE_BROWSER_FALLBACK_VIEWPORT_HEIGHT = 900;
-    FILE_BROWSER_MOBILE_QUERY = "(max-width: 660px)";
-    FILE_BROWSER_NO_HOVER_QUERY = "(hover: none)";
-    encodeFilePathPart = (pathPart: string) => {
-      try {
-        return encodeURIComponent(pathPart);
-      } catch {
-        return encodeURIComponent(
-          pathPart.replace(/[\uD800-\uDFFF]/g, String.fromCharCode(65533)),
-        );
-      }
-    };
-    projectFileUrl = (path: string) =>
-      PROJECT_FILE_PREFIX +
-      path.split("/").map(encodeFilePathPart).join("/");
-    fileBrowserDefaultSource = (file: BrowserFile) => ({
-      url: projectFileUrl(file.path),
-    });
-    fileCountLabel = (count: number, label: string) =>
-      count.toLocaleString("en-US") + " " + label + (count === 1 ? "" : "s");
-    parentFolderPath = (folderPath: string) =>
-      folderPath.includes("/") ? folderPath.slice(0, folderPath.lastIndexOf("/")) : "";
-    fileBrowserEntryKey = (source: BrowserEntry) =>
-      source.kind + ":" + source.path;
-    fileBrowserEntryEncoder = new TextEncoder();
-    fileBrowserEntryId = (path: string) =>
-      Array.from<number, string>(
-        fileBrowserEntryEncoder.encode(path),
-        (byte: number) => byte.toString(16).padStart(2, "0"),
-      ).join("");
-    initialFileBrowserSelection = (
-      folder: BrowserFolder,
-      entryKey: (entry: BrowserEntry) => string | undefined,
-    ) => {
-      let value = flattenFileBrowserTree(folder, new Set()).filter(
-          (row: BrowserRow) => row.entry.kind === "file",
-        ),
-        fileRow =
-          value.find(
-            (row: BrowserRow) => entryKey(row.entry) === undefined,
-          ) ?? value[0];
-      if (fileRow) {
-        return fileBrowserEntryKey(fileRow.entry);
-      } else {
-        return null;
-      }
-    };
-    MAX_DOWNLOAD_EXTENSION_LABEL_LENGTH = 12;
-    fileDownloadMimeMatchesName = (
-      filePath: string,
-      expectedMime: string,
-      sourceMime?: string,
-    ) => {
-      let value = sourceMime ?? downloadMimeTypeFromName(filePath);
-      if (value !== undefined) {
-        return expectedMime === value;
-      }
-      let pathMime = fileMimeTypeFromPath(
-        sanitizedFileName(filePath),
-      );
-      return (
-        pathMime === undefined || expectedMime === pathMime || expectedMime === "text/plain"
-      );
-    };
-    responseMimeType = (response: Response) =>
-      (response.headers.get("content-type") ?? "")
-        .split(";")[0]
-        .trim()
-        .toLowerCase();
-    fileFetchHttpError = (status: number) =>
-      Object.assign(Error("HTTP " + String(status)), {
-        status: status,
-      });
-    fileFetchRetryDelays = (retryMs: number) => {
-      let items: number[] = [];
-      for (
-        let index = 0, count = 150;
-        index + count <= retryMs;
-        index += count, count = Math.min(count * 2, 2000)
-      ) {
-        items.push(count);
-      }
-      return items;
-    };
-    FILE_DOWNLOAD_MAX_RETRY_MS = 4000;
-    FILE_BROWSER_PREVIEW_CARD_CLASS =
-      "relative flex w-full items-center justify-center overflow-hidden rounded-lg border bg-fill-control shadow-[0_4px_16px_rgba(0,0,0,0.1),0_1px_4px_rgba(0,0,0,0.06)]";
-    fileBrowserPreviewCardStyle = (isCompact: boolean | undefined) =>
-      isCompact
-        ? {
-            height: "52vh",
-          }
-        : {
-            aspectRatio:
-              String(FILE_BROWSER_PREVIEW_WIDTH) +
-              " / " +
-              String(FILE_BROWSER_PREVIEW_HEIGHT),
-          };
-    FILE_BROWSER_LOAD_ERROR_TEXT = "Couldn’t load this file";
-    FILE_BROWSER_LOADING_TEXT = "Loading…";
-  };
-}

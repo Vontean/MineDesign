@@ -18,12 +18,20 @@ import { blobPointer, canUseStoragePointer, DESIGN_SYSTEM_PATHS, fileExtension, 
 import { DESIGN_SYSTEM_INLINE_LIMITS, estimateEmbeddedStringBytes, formatInlineBudgetBytes } from "../model/file-table";
 import { chooseFileStorageRoute, storedFileByteLimit, EMPTY_STORAGE_CATALOG, findStoredBlobByDigest, uniqueStoredBlobBytes, uniqueStoredBlobCount } from "../model/storage";
 
-var UNSUPPORTED_UPLOAD_KIND_MESSAGE: string;
-var UPLOAD_REASON_MESSAGES: Record<string, string>;
-var countedFileLabel: (count: number) => string;
-var ADDED_FILES_PREFIX: string;
-var MAX_UPLOAD_SUMMARY_ITEMS: number;
-var MAX_UPLOAD_ERROR_DETAILS: number;
+const UNSUPPORTED_UPLOAD_KIND_MESSAGE: string = "this kind of file can’t be saved here: convert to another format";
+const UPLOAD_REASON_MESSAGES: Record<string, string> = {
+  damaged_text: "fix the damaged character in the text, then add again",
+  size: "too large to save here",
+  unreadable: "contents could not be read",
+  gone: "can’t be saved here",
+  other: "can’t be saved here",
+};
+function countedFileLabel(count: number): string {
+  return String(count) + (count === 1 ? " file" : " files");
+}
+const ADDED_FILES_PREFIX: string = "Added ";
+const MAX_UPLOAD_SUMMARY_ITEMS: number = 5;
+const MAX_UPLOAD_ERROR_DETAILS: number = 3;
 function uploadedAssetFile(file: File): Model.UploadedAssetFile {
   return {
     file: file,
@@ -1082,21 +1090,3 @@ export {
   uploadFileBaseName,
   uploadResultSummary,
 };
-export function installEditorUploadPipeline(): () => void {
-  return () => {
-    UNSUPPORTED_UPLOAD_KIND_MESSAGE =
-      "this kind of file can’t be saved here: convert to another format";
-    UPLOAD_REASON_MESSAGES = {
-      damaged_text: "fix the damaged character in the text, then add again",
-      size: "too large to save here",
-      unreadable: "contents could not be read",
-      gone: "can’t be saved here",
-      other: "can’t be saved here",
-    };
-    countedFileLabel = (count: number): string =>
-      String(count) + (count === 1 ? " file" : " files");
-    ADDED_FILES_PREFIX = "Added ";
-    MAX_UPLOAD_SUMMARY_ITEMS = 5;
-    MAX_UPLOAD_ERROR_DETAILS = 3;
-  };
-}

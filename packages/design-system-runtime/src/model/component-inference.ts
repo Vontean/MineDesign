@@ -2,33 +2,60 @@ import type * as Core from "../contracts";
 import type * as M from "../contracts/documentation";
 /** Restored application module; prepare first, initialize in original order. */
 
-var DEFAULT_COMPONENT_PREVIEW_HEIGHT: number;
-var MAX_COMPONENT_GROUP_LABEL_LENGTH: number;
-var COMPONENT_CARD_HEADER_PATTERN: RegExp;
-var COMPONENT_CARD_ATTRIBUTE_PATTERN: RegExp;
-var NUMERIC_TOKEN_SUFFIX_PATTERN: RegExp;
-var TOKEN_NAME_SEPARATOR: string;
-var PALETTE_GROUP_NAME: string;
-var MAX_INFERRED_COMPONENT_PROPS: number;
-var MAX_REFERENCED_TYPE_NAMES: number;
-var MAX_TYPE_BODY_MEMBERS: number;
-var MAX_TYPE_INFERENCE_WORK: number;
-var MAX_TYPE_INFERENCE_SCANNED_CHARACTERS: number;
-var TYPE_INFERENCE_OVER_BUDGET: symbol;
-var MAX_PROPS_INHERITANCE_DEPTH: number;
-var TYPE_IDENTIFIER_PATTERN: RegExp;
-var QUOTED_TYPE_LITERAL_PATTERN: RegExp;
-var NUMERIC_TYPE_LITERAL_PATTERN: RegExp;
-var MAX_TYPE_RESOLUTION_DEPTH: number;
-var MAX_TEMPLATE_TYPE_EXPANSIONS: number;
-var MAX_ENUM_CONTROL_OPTIONS: number;
-var MIN_NUMERIC_ENUM_OPTIONS: number;
-var NON_EDITABLE_REACT_TYPES: Set<string>;
-var typeLiteralSets: WeakMap<string[], Set<string>>;
+const DEFAULT_COMPONENT_PREVIEW_HEIGHT: number = 120;
+const MAX_COMPONENT_GROUP_LABEL_LENGTH: number = 64;
+const COMPONENT_CARD_HEADER_PATTERN: RegExp = /^[ \t]*<\!--\s*@dsCard\b((?:(?!--)[^\r\n])*)(?:[\r\n]\s*)?-->/;
+const COMPONENT_CARD_ATTRIBUTE_PATTERN: RegExp = /([A-Za-z][A-Za-z0-9_-]*)(?:\s*=\s*(?:"([^"]*)"|([^\s"'<>=]+)))?/g;
+const NUMERIC_TOKEN_SUFFIX_PATTERN: RegExp = /^(.*?)-\d{1,4}$/;
+const TOKEN_NAME_SEPARATOR: string = "-";
+const PALETTE_GROUP_NAME: string = "Palette";
+const MAX_INFERRED_COMPONENT_PROPS: number = 24;
+const MAX_REFERENCED_TYPE_NAMES: number = 32;
+const MAX_TYPE_BODY_MEMBERS: number = 2000;
+const MAX_TYPE_INFERENCE_WORK: number = 50000;
+const MAX_TYPE_INFERENCE_SCANNED_CHARACTERS: number = 268435456;
+const TYPE_INFERENCE_OVER_BUDGET: symbol = Symbol("over budget");
+const MAX_PROPS_INHERITANCE_DEPTH: number = 4;
+const TYPE_IDENTIFIER_PATTERN: RegExp = /^[A-Za-z_$][\w$]*$/;
+const QUOTED_TYPE_LITERAL_PATTERN: RegExp = /^(?:"([^"\\]*)"|'([^'\\]*)')$/;
+const NUMERIC_TYPE_LITERAL_PATTERN: RegExp = /^-?\d+(?:\.\d+)?$/;
+const MAX_TYPE_RESOLUTION_DEPTH: number = 12;
+const MAX_TEMPLATE_TYPE_EXPANSIONS: number = 64;
+const MAX_ENUM_CONTROL_OPTIONS: number = 400;
+const MIN_NUMERIC_ENUM_OPTIONS: number = 3;
+const NON_EDITABLE_REACT_TYPES: Set<string> = new Set([
+  "ReactElement",
+  "JSX.Element",
+  "Element",
+  "HTMLElement",
+  "ComponentType",
+  "FC",
+  "FunctionComponent",
+  "ElementType",
+  "Ref",
+  "RefObject",
+  "CSSProperties",
+]);
+const typeLiteralSets: WeakMap<string[], Set<string>> = new WeakMap();
 var TypeDeclarationResolver: M.TypeDeclarationResolverConstructor;
-var OMITTED_COMPONENT_PROPS: Set<string>;
-var cachedTypeDeclarationResolver: M.ResolverCache | null;
-var typeInferenceIncomplete: boolean;
+const OMITTED_COMPONENT_PROPS: Set<string> = new Set([
+  "ref",
+  "key",
+  "render",
+  "style",
+  "className",
+  "id",
+  "tabIndex",
+  "role",
+  "name",
+  "form",
+  "type",
+  "value",
+  "defaultValue",
+  "suppressHydrationWarning",
+]);
+var cachedTypeDeclarationResolver: M.ResolverCache | null = null;
+var typeInferenceIncomplete: boolean = false;
 function clampSingleLineText(text: string, maxLength: number): string {
   let characters = Array.from<string>(text.replace(/[\r\n\t]+/g, " ").trim());
   if (characters.length > maxLength) {
@@ -1096,43 +1123,6 @@ export {
 };
 export function installModelComponentInference(): () => void {
   return () => {
-    DEFAULT_COMPONENT_PREVIEW_HEIGHT = 120;
-    MAX_COMPONENT_GROUP_LABEL_LENGTH = 64;
-    COMPONENT_CARD_HEADER_PATTERN =
-      /^[ \t]*<\!--\s*@dsCard\b((?:(?!--)[^\r\n])*)(?:[\r\n]\s*)?-->/;
-    COMPONENT_CARD_ATTRIBUTE_PATTERN =
-      /([A-Za-z][A-Za-z0-9_-]*)(?:\s*=\s*(?:"([^"]*)"|([^\s"'<>=]+)))?/g;
-    NUMERIC_TOKEN_SUFFIX_PATTERN = /^(.*?)-\d{1,4}$/;
-    TOKEN_NAME_SEPARATOR = "-";
-    PALETTE_GROUP_NAME = "Palette";
-    MAX_INFERRED_COMPONENT_PROPS = 24;
-    MAX_REFERENCED_TYPE_NAMES = 32;
-    MAX_TYPE_BODY_MEMBERS = 2000;
-    MAX_TYPE_INFERENCE_WORK = 50000;
-    MAX_TYPE_INFERENCE_SCANNED_CHARACTERS = 268435456;
-    TYPE_INFERENCE_OVER_BUDGET = Symbol("over budget");
-    MAX_PROPS_INHERITANCE_DEPTH = 4;
-    TYPE_IDENTIFIER_PATTERN = /^[A-Za-z_$][\w$]*$/;
-    QUOTED_TYPE_LITERAL_PATTERN = /^(?:"([^"\\]*)"|'([^'\\]*)')$/;
-    NUMERIC_TYPE_LITERAL_PATTERN = /^-?\d+(?:\.\d+)?$/;
-    MAX_TYPE_RESOLUTION_DEPTH = 12;
-    MAX_TEMPLATE_TYPE_EXPANSIONS = 64;
-    MAX_ENUM_CONTROL_OPTIONS = 400;
-    MIN_NUMERIC_ENUM_OPTIONS = 3;
-    NON_EDITABLE_REACT_TYPES = new Set([
-      "ReactElement",
-      "JSX.Element",
-      "Element",
-      "HTMLElement",
-      "ComponentType",
-      "FC",
-      "FunctionComponent",
-      "ElementType",
-      "Ref",
-      "RefObject",
-      "CSSProperties",
-    ]);
-    typeLiteralSets = new WeakMap();
     TypeDeclarationResolver = class TypeDeclarationResolver {
       readonly texts: readonly string[];
       decls = new Map<string, M.TypeDeclaration | null>();
@@ -1636,23 +1626,5 @@ export function installModelComponentInference(): () => void {
         return null;
       }
     };
-    OMITTED_COMPONENT_PROPS = new Set([
-      "ref",
-      "key",
-      "render",
-      "style",
-      "className",
-      "id",
-      "tabIndex",
-      "role",
-      "name",
-      "form",
-      "type",
-      "value",
-      "defaultValue",
-      "suppressHydrationWarning",
-    ]);
-    cachedTypeDeclarationResolver = null;
-    typeInferenceIncomplete = false;
   };
 }

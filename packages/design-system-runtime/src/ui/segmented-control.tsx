@@ -12,39 +12,223 @@ import { cn, Icon, initializeClassNames, initializeIcons, initializeMergedRefs }
 import { getConnectedElementWindow, getControlSizeAttributes, getElementWindow, initializeCdsRoot, initializeClickToFocus, initializeElementWindow } from "./overlays";
 import { useHasFieldContext } from "./text-input";
 
-var reactForUiSegmentedControl: typeof React;
-var jsxX_: typeof import("react/jsx-runtime");
-var RESIZE_DRAG_THRESHOLD_PX: number;
-var RESIZE_KEYBOARD_STEP_PX: number;
-var RESIZE_KEYBOARD_LARGE_STEP_PX: number;
-var resizeHandleSideClasses: Record<
+const reactForUiSegmentedControl: typeof React = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxX_: typeof import("react/jsx-runtime") = toModuleNamespace(loadJsxNamespace(), 1);
+const RESIZE_DRAG_THRESHOLD_PX: number = 3;
+const RESIZE_KEYBOARD_STEP_PX: number = 8;
+const RESIZE_KEYBOARD_LARGE_STEP_PX: number = 32;
+const resizeHandleSideClasses: Record<
   NonNullable<C.ResizeHandleProps["side"]>,
   string
->;
-var ResizeHandle: C.ForwardComponent<HTMLDivElement, C.ResizeHandleProps>;
-var noopFlipCleanup: () => void;
-var FLIP_HELD_MARKER: string;
-var FLIP_PAUSE_DURATION_MS: number;
-var pausedFlipAnimations: WeakMap<HTMLElement, Animation>;
-var reactSegmentedControl: typeof React;
-var jsxForUiSegmentedControl: typeof import("react/jsx-runtime");
-var segmentedControlSegmentClasses: string;
-var segmentedControlTextPaddingClasses: string;
-var segmentedControlIconAspectClasses: string;
-var segmentedControlVisualLayerClasses: string;
-var segmentedControlFlexibleItemClasses: string;
-var segmentedControlFullWidthItemClasses: string;
-var segmentedControlTextClasses: string;
-var ghostSegmentHoverClasses: string;
-var segmentedControlThumbClasses: string;
-var containedSegmentThumbClasses: string;
-var ghostSegmentThumbClasses: string;
-var SEGMENT_INDICATOR_SETTLE_MS: number;
-var SEGMENT_INDICATOR_SETTLE_FRAMES: number;
-var SEGMENT_TOOLTIP_DELAY_MS: number;
-var segmentedControlResizeObservers: WeakMap<Window, C.SegmentObserverEntry>;
-var DISAMBIGUATED_CURRENCY_CODES: Set<string>;
-var CURRENCY_NUMBER_PART_TYPES: Set<Intl.NumberFormatPartTypes>;
+> = {
+  "inline-start":
+    "inset-y-0 start-[calc(-6px_-_(var(--cds-ring-outer,0px)_-_var(--cds-ring-inner,0px))_/_2)]",
+  "inline-end":
+    "inset-y-0 end-[calc(-6px_-_(var(--cds-ring-outer,0px)_-_var(--cds-ring-inner,0px))_/_2)]",
+  top: "inset-x-0 top-[calc(-6px_-_(var(--cds-ring-outer,0px)_-_var(--cds-ring-inner,0px))_/_2)]",
+  bottom:
+    "inset-x-0 bottom-[calc(-6px_-_(var(--cds-ring-outer,0px)_-_var(--cds-ring-inner,0px))_/_2)]",
+};
+const ResizeHandle: C.ForwardComponent<HTMLDivElement, C.ResizeHandleProps> = reactForUiSegmentedControl.forwardRef(function (
+  {
+    orientation = "vertical",
+    side: side,
+    onResize: onResize,
+    onResizeStart: onResizeStart,
+    onResizeEnd: onResizeEnd,
+    onMouseDown: onMouseDown,
+    onKeyDown: onKeyDown,
+    className: className,
+    ...props
+  }: C.ResizeHandleProps,
+  forwardedRef: React.ForwardedRef<HTMLDivElement>,
+) {
+  let value =
+      side === undefined
+        ? orientation === "vertical"
+        : side === "inline-start" || side === "inline-end",
+    [isDragging, setIsDragging] = reactForUiSegmentedControl.useState(false),
+    ref = reactForUiSegmentedControl.useRef<Document>(null),
+    resizeCallbackRef = reactForUiSegmentedControl.useRef(onResize),
+    resizeStartCallbackRef = reactForUiSegmentedControl.useRef(onResizeStart),
+    resizeEndCallbackRef = reactForUiSegmentedControl.useRef(onResizeEnd);
+  useIsomorphicLayoutEffect(() => {
+    resizeCallbackRef.current = onResize;
+    resizeStartCallbackRef.current = onResizeStart;
+    resizeEndCallbackRef.current = onResizeEnd;
+  }, [onResize, onResizeStart, onResizeEnd]);
+  let dragStartCoordinateRef = reactForUiSegmentedControl.useRef(0),
+    crossedDragThresholdRef = reactForUiSegmentedControl.useRef(false),
+    dragFinishedRef = reactForUiSegmentedControl.useRef(true),
+    callback = reactForUiSegmentedControl.useCallback(() => {
+      if (dragFinishedRef.current) {
+        return;
+      }
+      dragFinishedRef.current = true;
+      setIsDragging(false);
+      resizeEndCallbackRef.current?.(crossedDragThresholdRef.current);
+    }, []);
+  reactForUiSegmentedControl.useEffect(() => {
+    let current = ref.current;
+    if (!isDragging || current === null) {
+      return;
+    }
+    let handleDragMove = (mouseEvent: MouseEvent) => {
+        let dragDelta = (value ? mouseEvent.clientX : mouseEvent.clientY) - dragStartCoordinateRef.current;
+        if (Math.abs(dragDelta) > RESIZE_DRAG_THRESHOLD_PX) {
+          crossedDragThresholdRef.current = true;
+        }
+        resizeCallbackRef.current(dragDelta);
+      },
+      style = current.body.style;
+    style.cursor = value ? "col-resize" : "row-resize";
+    style.userSelect = "none";
+    current.addEventListener("mousemove", handleDragMove);
+    current.addEventListener("mouseup", callback);
+    return () => {
+      current.removeEventListener("mousemove", handleDragMove);
+      current.removeEventListener("mouseup", callback);
+      style.cursor = "";
+      style.userSelect = "";
+    };
+  }, [isDragging, value, callback]);
+  reactForUiSegmentedControl.useEffect(() => callback, [callback]);
+  let handleMouseDown = (event: React.MouseEvent<HTMLDivElement>) => {
+      if (event.button === 0) {
+        event.preventDefault();
+        dragStartCoordinateRef.current = value ? event.clientX : event.clientY;
+        crossedDragThresholdRef.current = false;
+        dragFinishedRef.current = false;
+        ref.current = event.currentTarget.ownerDocument;
+        setIsDragging(true);
+        resizeStartCallbackRef.current?.();
+      }
+      onMouseDown?.(event);
+    },
+    handleResizeKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+      if (event.metaKey || event.ctrlKey || event.altKey || !dragFinishedRef.current) {
+        return;
+      }
+      if ((event.key === "Enter" || event.key === " ") && !event.shiftKey) {
+        event.preventDefault();
+        if (event.repeat) {
+          return;
+        }
+        resizeStartCallbackRef.current?.();
+        resizeEndCallbackRef.current?.(false);
+        return;
+      }
+      let stepSize = event.shiftKey
+          ? RESIZE_KEYBOARD_LARGE_STEP_PX
+          : RESIZE_KEYBOARD_STEP_PX,
+        [decreaseKey, increaseKey] = value
+          ? ["ArrowLeft", "ArrowRight"]
+          : ["ArrowUp", "ArrowDown"],
+        keyboardDelta =
+          event.key === decreaseKey
+            ? -stepSize
+            : event.key === increaseKey
+              ? stepSize
+              : 0;
+      if (keyboardDelta === 0) {
+        return;
+      }
+      event.preventDefault();
+      resizeStartCallbackRef.current?.();
+      resizeCallbackRef.current(keyboardDelta);
+      resizeEndCallbackRef.current?.(true);
+    };
+  return (
+    <div
+      {...props}
+      ref={forwardedRef}
+      data-cds={"ResizeHandle"}
+      role={"separator"}
+      aria-orientation={value ? "vertical" : "horizontal"}
+      tabIndex={0}
+      data-dragging={isDragging ? "" : undefined}
+      onMouseDown={handleMouseDown}
+      onKeyDown={(keyEvent: React.KeyboardEvent<HTMLDivElement>) => {
+        handleResizeKeyDown(keyEvent);
+        onKeyDown?.(keyEvent);
+      }}
+      className={cn(
+        "cds-reset group/resize outline-none focus-visible:outline-hidden",
+        value ? "w-3 cursor-col-resize" : "h-3 cursor-row-resize",
+        side === undefined
+          ? ["relative", value ? "h-full" : "w-full"]
+          : ["absolute", resizeHandleSideClasses[side]],
+        className,
+      )}
+    >
+      {[<div
+          aria-hidden={true}
+          className={clsx(
+            "absolute rounded-full transition-shadow duration-fast group-focus-visible/resize:shadow-focus",
+            value
+              ? "inset-y-0 left-1/2 w-3 -translate-x-1/2 cursor-col-resize"
+              : "inset-x-0 top-1/2 h-3 -translate-y-1/2 cursor-row-resize",
+          )}
+        />, <div
+          aria-hidden={true}
+          data-cds-part={"resize-pill"}
+          className={clsx(
+            "absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-current transition-[opacity,color,background-color]",
+            value
+              ? "h-full max-h-12 w-[3px] group-focus-visible/resize:max-h-none"
+              : "h-[3px] w-full max-w-12 group-focus-visible/resize:max-w-none",
+            isDragging
+              ? "text-secondary opacity-100 duration-snap"
+              : "text-muted opacity-[var(--cds-resize-pill-force,0)] delay-200 duration-base group-hover/resize:opacity-100",
+            "group-focus-visible/resize:bg-fill-accent group-focus-visible/resize:opacity-100 group-focus-visible/resize:delay-0",
+          )}
+        />]}
+    </div>
+  );
+});
+const noopFlipCleanup: () => void = () => {
+  return;
+};
+const FLIP_HELD_MARKER: string = "held";
+const FLIP_PAUSE_DURATION_MS: number = 1000;
+const pausedFlipAnimations: WeakMap<HTMLElement, Animation> = new WeakMap();
+const reactSegmentedControl: typeof React = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxForUiSegmentedControl: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const segmentedControlSegmentClasses: string = "cds-reset relative z-[1] inline-flex h-full items-center justify-center gap-1.5 select-none border-0 bg-transparent outline-none focus-visible:outline-hidden rounded-[calc(var(--cds-radius)-2px)] text-body font-normal [&:not([data-disabled])]:hover:text-primary data-[checked]:text-primary data-[disabled]:opacity-disabled transition-shadow duration-fast focus-visible:shadow-focus";
+const segmentedControlTextPaddingClasses: string = "px-md";
+const segmentedControlIconAspectClasses: string = "aspect-square";
+const segmentedControlVisualLayerClasses: string = "h-full relative z-[1] rounded-[calc(var(--cds-radius)-2px)]";
+const segmentedControlFlexibleItemClasses: string = "grow basis-[calc(var(--cds-pad-md)*2)]";
+const segmentedControlFullWidthItemClasses: string = "flex-1";
+const segmentedControlTextClasses: string = "text-secondary";
+const ghostSegmentHoverClasses: string = "text-secondary [&:not([data-checked]):not([data-disabled])]:hover:bg-fill-ghost-hover";
+const segmentedControlThumbClasses: string = "invisible absolute left-0 origin-left rounded-[calc(var(--cds-radius)-1px)] bg-[var(--cds-segmented-control-thumb)]";
+const containedSegmentThumbClasses: string = "top-px bottom-px [box-shadow:inset_0_0_0_1px_var(--cds-border),0_1px_2px_0_rgb(0_0_0/0.05)]";
+const ghostSegmentThumbClasses: string = "inset-y-0 [box-shadow:inset_0_0_0_1px_var(--cds-border)]";
+const SEGMENT_INDICATOR_SETTLE_MS: number = 30;
+const SEGMENT_INDICATOR_SETTLE_FRAMES: number = 2;
+const SEGMENT_TOOLTIP_DELAY_MS: number = 600;
+const segmentedControlResizeObservers: WeakMap<Window, C.SegmentObserverEntry> = new WeakMap();
+const DISAMBIGUATED_CURRENCY_CODES: Set<string> = new Set(["SGD", "AUD", "NZD"]);
+const CURRENCY_NUMBER_PART_TYPES: Set<Intl.NumberFormatPartTypes> = new Set([
+  "integer",
+  "group",
+  "decimal",
+  "fraction",
+  "minusSign",
+  "plusSign",
+  "nan",
+  "infinity",
+]);
 function animateSegmentedControlThumb(
   thumb: HTMLElement,
   track: HTMLElement,
@@ -692,180 +876,6 @@ export function installUiSegmentedControl(): () => void {
   return () => {
     initializeIsomorphicLayoutEffect();
     initializeClassNames();
-    reactForUiSegmentedControl = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxX_ = toModuleNamespace(loadJsxNamespace(), 1);
-    RESIZE_DRAG_THRESHOLD_PX = 3;
-    RESIZE_KEYBOARD_STEP_PX = 8;
-    RESIZE_KEYBOARD_LARGE_STEP_PX = 32;
-    resizeHandleSideClasses = {
-      "inline-start":
-        "inset-y-0 start-[calc(-6px_-_(var(--cds-ring-outer,0px)_-_var(--cds-ring-inner,0px))_/_2)]",
-      "inline-end":
-        "inset-y-0 end-[calc(-6px_-_(var(--cds-ring-outer,0px)_-_var(--cds-ring-inner,0px))_/_2)]",
-      top: "inset-x-0 top-[calc(-6px_-_(var(--cds-ring-outer,0px)_-_var(--cds-ring-inner,0px))_/_2)]",
-      bottom:
-        "inset-x-0 bottom-[calc(-6px_-_(var(--cds-ring-outer,0px)_-_var(--cds-ring-inner,0px))_/_2)]",
-    };
-    ResizeHandle = reactForUiSegmentedControl.forwardRef(function (
-      {
-        orientation = "vertical",
-        side: side,
-        onResize: onResize,
-        onResizeStart: onResizeStart,
-        onResizeEnd: onResizeEnd,
-        onMouseDown: onMouseDown,
-        onKeyDown: onKeyDown,
-        className: className,
-        ...props
-      }: C.ResizeHandleProps,
-      forwardedRef: React.ForwardedRef<HTMLDivElement>,
-    ) {
-      let value =
-          side === undefined
-            ? orientation === "vertical"
-            : side === "inline-start" || side === "inline-end",
-        [isDragging, setIsDragging] = reactForUiSegmentedControl.useState(false),
-        ref = reactForUiSegmentedControl.useRef<Document>(null),
-        resizeCallbackRef = reactForUiSegmentedControl.useRef(onResize),
-        resizeStartCallbackRef = reactForUiSegmentedControl.useRef(onResizeStart),
-        resizeEndCallbackRef = reactForUiSegmentedControl.useRef(onResizeEnd);
-      useIsomorphicLayoutEffect(() => {
-        resizeCallbackRef.current = onResize;
-        resizeStartCallbackRef.current = onResizeStart;
-        resizeEndCallbackRef.current = onResizeEnd;
-      }, [onResize, onResizeStart, onResizeEnd]);
-      let dragStartCoordinateRef = reactForUiSegmentedControl.useRef(0),
-        crossedDragThresholdRef = reactForUiSegmentedControl.useRef(false),
-        dragFinishedRef = reactForUiSegmentedControl.useRef(true),
-        callback = reactForUiSegmentedControl.useCallback(() => {
-          if (dragFinishedRef.current) {
-            return;
-          }
-          dragFinishedRef.current = true;
-          setIsDragging(false);
-          resizeEndCallbackRef.current?.(crossedDragThresholdRef.current);
-        }, []);
-      reactForUiSegmentedControl.useEffect(() => {
-        let current = ref.current;
-        if (!isDragging || current === null) {
-          return;
-        }
-        let handleDragMove = (mouseEvent: MouseEvent) => {
-            let dragDelta = (value ? mouseEvent.clientX : mouseEvent.clientY) - dragStartCoordinateRef.current;
-            if (Math.abs(dragDelta) > RESIZE_DRAG_THRESHOLD_PX) {
-              crossedDragThresholdRef.current = true;
-            }
-            resizeCallbackRef.current(dragDelta);
-          },
-          style = current.body.style;
-        style.cursor = value ? "col-resize" : "row-resize";
-        style.userSelect = "none";
-        current.addEventListener("mousemove", handleDragMove);
-        current.addEventListener("mouseup", callback);
-        return () => {
-          current.removeEventListener("mousemove", handleDragMove);
-          current.removeEventListener("mouseup", callback);
-          style.cursor = "";
-          style.userSelect = "";
-        };
-      }, [isDragging, value, callback]);
-      reactForUiSegmentedControl.useEffect(() => callback, [callback]);
-      let handleMouseDown = (event: React.MouseEvent<HTMLDivElement>) => {
-          if (event.button === 0) {
-            event.preventDefault();
-            dragStartCoordinateRef.current = value ? event.clientX : event.clientY;
-            crossedDragThresholdRef.current = false;
-            dragFinishedRef.current = false;
-            ref.current = event.currentTarget.ownerDocument;
-            setIsDragging(true);
-            resizeStartCallbackRef.current?.();
-          }
-          onMouseDown?.(event);
-        },
-        handleResizeKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-          if (event.metaKey || event.ctrlKey || event.altKey || !dragFinishedRef.current) {
-            return;
-          }
-          if ((event.key === "Enter" || event.key === " ") && !event.shiftKey) {
-            event.preventDefault();
-            if (event.repeat) {
-              return;
-            }
-            resizeStartCallbackRef.current?.();
-            resizeEndCallbackRef.current?.(false);
-            return;
-          }
-          let stepSize = event.shiftKey
-              ? RESIZE_KEYBOARD_LARGE_STEP_PX
-              : RESIZE_KEYBOARD_STEP_PX,
-            [decreaseKey, increaseKey] = value
-              ? ["ArrowLeft", "ArrowRight"]
-              : ["ArrowUp", "ArrowDown"],
-            keyboardDelta =
-              event.key === decreaseKey
-                ? -stepSize
-                : event.key === increaseKey
-                  ? stepSize
-                  : 0;
-          if (keyboardDelta === 0) {
-            return;
-          }
-          event.preventDefault();
-          resizeStartCallbackRef.current?.();
-          resizeCallbackRef.current(keyboardDelta);
-          resizeEndCallbackRef.current?.(true);
-        };
-      return (
-        <div
-          {...props}
-          ref={forwardedRef}
-          data-cds={"ResizeHandle"}
-          role={"separator"}
-          aria-orientation={value ? "vertical" : "horizontal"}
-          tabIndex={0}
-          data-dragging={isDragging ? "" : undefined}
-          onMouseDown={handleMouseDown}
-          onKeyDown={(keyEvent: React.KeyboardEvent<HTMLDivElement>) => {
-            handleResizeKeyDown(keyEvent);
-            onKeyDown?.(keyEvent);
-          }}
-          className={cn(
-            "cds-reset group/resize outline-none focus-visible:outline-hidden",
-            value ? "w-3 cursor-col-resize" : "h-3 cursor-row-resize",
-            side === undefined
-              ? ["relative", value ? "h-full" : "w-full"]
-              : ["absolute", resizeHandleSideClasses[side]],
-            className,
-          )}
-        >
-          {[<div
-              aria-hidden={true}
-              className={clsx(
-                "absolute rounded-full transition-shadow duration-fast group-focus-visible/resize:shadow-focus",
-                value
-                  ? "inset-y-0 left-1/2 w-3 -translate-x-1/2 cursor-col-resize"
-                  : "inset-x-0 top-1/2 h-3 -translate-y-1/2 cursor-row-resize",
-              )}
-            />, <div
-              aria-hidden={true}
-              data-cds-part={"resize-pill"}
-              className={clsx(
-                "absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-current transition-[opacity,color,background-color]",
-                value
-                  ? "h-full max-h-12 w-[3px] group-focus-visible/resize:max-h-none"
-                  : "h-[3px] w-full max-w-12 group-focus-visible/resize:max-w-none",
-                isDragging
-                  ? "text-secondary opacity-100 duration-snap"
-                  : "text-muted opacity-[var(--cds-resize-pill-force,0)] delay-200 duration-base group-hover/resize:opacity-100",
-                "group-focus-visible/resize:bg-fill-accent group-focus-visible/resize:opacity-100 group-focus-visible/resize:delay-0",
-              )}
-            />]}
-        </div>
-      );
-    });
     initializeErrorReporting();
     initializeClassNames();
     initializeElementWindow();
@@ -875,56 +885,9 @@ export function installUiSegmentedControl(): () => void {
     initializeShortcuts();
     initializeTooltip();
     initializeReducedMotion();
-    noopFlipCleanup = () => {
-      return;
-    };
-    FLIP_HELD_MARKER = "held";
-    FLIP_PAUSE_DURATION_MS = 1000;
-    pausedFlipAnimations = new WeakMap();
-    reactSegmentedControl = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxForUiSegmentedControl = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    segmentedControlSegmentClasses =
-      "cds-reset relative z-[1] inline-flex h-full items-center justify-center gap-1.5 select-none border-0 bg-transparent outline-none focus-visible:outline-hidden rounded-[calc(var(--cds-radius)-2px)] text-body font-normal [&:not([data-disabled])]:hover:text-primary data-[checked]:text-primary data-[disabled]:opacity-disabled transition-shadow duration-fast focus-visible:shadow-focus";
-    segmentedControlTextPaddingClasses = "px-md";
-    segmentedControlIconAspectClasses = "aspect-square";
-    segmentedControlVisualLayerClasses =
-      "h-full relative z-[1] rounded-[calc(var(--cds-radius)-2px)]";
-    segmentedControlFlexibleItemClasses =
-      "grow basis-[calc(var(--cds-pad-md)*2)]";
-    segmentedControlFullWidthItemClasses = "flex-1";
-    segmentedControlTextClasses = "text-secondary";
-    ghostSegmentHoverClasses =
-      "text-secondary [&:not([data-checked]):not([data-disabled])]:hover:bg-fill-ghost-hover";
-    segmentedControlThumbClasses =
-      "invisible absolute left-0 origin-left rounded-[calc(var(--cds-radius)-1px)] bg-[var(--cds-segmented-control-thumb)]";
-    containedSegmentThumbClasses =
-      "top-px bottom-px [box-shadow:inset_0_0_0_1px_var(--cds-border),0_1px_2px_0_rgb(0_0_0/0.05)]";
-    ghostSegmentThumbClasses =
-      "inset-y-0 [box-shadow:inset_0_0_0_1px_var(--cds-border)]";
-    SEGMENT_INDICATOR_SETTLE_MS = 30;
-    SEGMENT_INDICATOR_SETTLE_FRAMES = 2;
-    SEGMENT_TOOLTIP_DELAY_MS = 600;
-    segmentedControlResizeObservers = new WeakMap();
     initializeClassNames();
     initializeCdsRoot();
     initializeClickToFocus();
     initializeMergedRefs();
-    DISAMBIGUATED_CURRENCY_CODES = new Set(["SGD", "AUD", "NZD"]);
-    CURRENCY_NUMBER_PART_TYPES = new Set([
-      "integer",
-      "group",
-      "decimal",
-      "fraction",
-      "minusSign",
-      "plusSign",
-      "nan",
-      "infinity",
-    ]);
   };
 }

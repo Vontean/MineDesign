@@ -10,11 +10,23 @@ import { UNGROUPED_ASSETS_NAME } from "../model/derive-system";
 import { DESIGN_SYSTEM_PATHS } from "../model/file-policy";
 import { colorAliasTarget, colorValueForThemeModelTokens, resolveColorTokenValue, shadowValueForTheme } from "../model/tokens";
 
-var optionalNonemptyText: (text: string | undefined) => string | undefined;
-var ASSETS_SECTION_LABEL: string;
-var assetGroupDisplayName: (group: string) => string;
-var extraTokenFamilySectionId: (key: string) => string;
-var STARTER_SECTION_IDS: string[];
+const optionalNonemptyText: (text: string | undefined) => string | undefined = (text: string | undefined) =>
+  text === "" ? undefined : text;
+const ASSETS_SECTION_LABEL: string = "Assets";
+const assetGroupDisplayName: (group: string) => string = (group: string) =>
+  group === UNGROUPED_ASSETS_NAME ? ASSETS_SECTION_LABEL : group;
+function extraTokenFamilySectionId(key: string): string {
+  return "family-" + key;
+}
+const STARTER_SECTION_IDS: string[] = [
+  "colors",
+  "type",
+  "spacing",
+  "corners",
+  "shadows",
+  "components",
+  "assets",
+];
 function tokenGroupRenamePairs(
   names: string[],
   namespace: string,
@@ -447,22 +459,3 @@ export {
   tokenScaleForEditor,
   typeGroupsForEditor,
 };
-export function installEditorViewModel(): () => void {
-  return () => {
-    optionalNonemptyText = (text: string | undefined) =>
-      text === "" ? undefined : text;
-    ASSETS_SECTION_LABEL = "Assets";
-    assetGroupDisplayName = (group: string) =>
-      group === UNGROUPED_ASSETS_NAME ? ASSETS_SECTION_LABEL : group;
-    extraTokenFamilySectionId = (key: string): string => "family-" + key;
-    STARTER_SECTION_IDS = [
-      "colors",
-      "type",
-      "spacing",
-      "corners",
-      "shadows",
-      "components",
-      "assets",
-    ];
-  };
-}

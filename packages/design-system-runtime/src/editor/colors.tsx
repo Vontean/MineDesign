@@ -26,10 +26,14 @@ import { TextLink } from "../ui/links";
 import { joinClassNames } from "../ui/property-icons";
 import { ColorChip, ColorTextPropertyRow } from "../ui/property-rows";
 
-var jsxColorEditors: typeof import("react/jsx-runtime");
-var COLORS_SECTION_LABEL: string;
-var COLOR_REQUEST_PENDING_MESSAGE: string;
-var colorCssConversionCache: Map<string, string | undefined>;
+const jsxColorEditors: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const COLORS_SECTION_LABEL: string = "Colors";
+// MineDesign: user-facing copy calls the agent "the agent", not Claude.
+const COLOR_REQUEST_PENDING_MESSAGE: string = "A request to the agent is on its way";
+const colorCssConversionCache: Map<string, string | undefined> = new Map();
 function colorValueForTheme(
   token: Token.EditorColorToken,
   theme: string,
@@ -956,15 +960,3 @@ export {
   stripThemeSuffixFromColorLabel,
   useColorContrastReport,
 };
-export function installEditorColors(): () => void {
-  return () => {
-    jsxColorEditors = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    COLORS_SECTION_LABEL = "Colors";
-    // MineDesign: user-facing copy calls the agent "the agent", not Claude.
-    COLOR_REQUEST_PENDING_MESSAGE = "A request to the agent is on its way";
-    colorCssConversionCache = new Map();
-  };
-}
