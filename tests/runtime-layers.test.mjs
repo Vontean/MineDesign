@@ -23,7 +23,7 @@ const packages = {
     allowed: {
       'canvas → application': 1,
       'collaboration → canvas': 1,
-      'comments → canvas': 5,
+      'comments → canvas': 3,
       '(root) → scripts': 1,
       'editor → canvas': 6,
       'editor → comments': 1,

@@ -1,4 +1,5 @@
 import { beforeAll, expect, it } from 'vitest';
+import type { ParsedDesignCommentAnchor } from '../contracts/comment-anchor';
 import { installPlatformFileContent } from '../platform/file-content';
 import { stableAnchorHash } from './anchor-codec';
 import {
@@ -6,6 +7,7 @@ import {
   commentScopeKey,
   createCommentAnchorResolver,
   createCommentBoardLookup,
+  isCanvasPageMatch,
   type CommentAnchorResolverContext,
 } from './anchor-resolution';
 
@@ -14,13 +16,15 @@ beforeAll(() => {
 });
 
 const manifest = {
-  pages: [{ id: 'home' }, { id: 'about' }],
+  pages: [{ id: 'home', name: 'Home' }, { id: 'about', name: 'About' }],
   artboards: [
     { file: 'a.dc.html', x: 100, y: 200, w: 400, h: 300 },
     { file: 'b.dc.html', x: 600, y: 200, w: 200, h: 300 },
   ],
-  annotations: [{ id: 'n1' }],
+  annotations: [{ id: 'n1', x: 0, y: 0, x2: 0, y2: 0 }],
 };
+// 锚点用例只给出该分支用到的字段
+const parsed = (anchor: object) => anchor as ParsedDesignCommentAnchor;
 
 const makeContext = (patch: Partial<CommentAnchorResolverContext & { fullscreenFile: string | null }> = {}) => {
   const fullscreenFile = patch.fullscreenFile ?? null;
@@ -91,7 +95,7 @@ it('画布锚点只在所属页面显示；首页的锚点哈希按空页面标�
 });
 
 it('元素锚点：未测得时退回画板中心，已测得按比例，元素消失为 null，越出画板为 null', () => {
-  const anchor = { kind: 'el', fileHash: hashA, path: 'p', tid: 1, fp: 'f', fx: 0.5, fy: 0.5 };
+  const anchor = parsed({ kind: 'el', fileHash: hashA, path: 'p', tid: 1, fp: 'f', fx: 0.5, fy: 0.5 });
   const key = commentScopeKey('p', 1, 'f');
   expect(createCommentAnchorResolver(makeContext()).resolveAnchorPoint(anchor)).toEqual({ x: 300, y: 350 });
   const measured = (rect: unknown) =>
@@ -102,7 +106,7 @@ it('元素锚点：未测得时退回画板中心，已测得按比例，元素�
 });
 
 it('像素锚点：按页面矩形偏移并收进页面内，页面未测得时直接用像素', () => {
-  const anchor = { kind: 'artboard', fileHash: hashA, px: 50, py: 60 };
+  const anchor = parsed({ kind: 'artboard', fileHash: hashA, px: 50, py: 60 });
   expect(createCommentAnchorResolver(makeContext()).resolveAnchorPoint(anchor)).toEqual({ x: 150, y: 260 });
   const withPage = createCommentAnchorResolver(
     makeContext({ pageRects: new Map([['a.dc.html', { x: 10, y: 0, w: 60, h: 300 }]]) }),
@@ -115,11 +119,11 @@ it('像素锚点：按页面矩形偏移并收进页面内，页面未测得时�
 
 it('区域锚点：整画板区域按比例换算，元素区域的未测得与失效要区分开', () => {
   const box = { x0: 0.25, y0: 0.5, x1: 0.75, y1: 0.75, corner: 0 };
-  const wholeBoard = { kind: 'area', fileHash: hashA, path: null, box };
+  const wholeBoard = parsed({ kind: 'area', fileHash: hashA, path: null, box });
   const resolver = createCommentAnchorResolver(makeContext());
   expect(resolver.resolveAreaRect(wholeBoard)).toEqual({ x: 200, y: 350, w: 200, h: 75 });
 
-  const elementArea = { kind: 'area', fileHash: hashA, path: 'p', tid: 1, fp: 'f', box };
+  const elementArea = parsed({ kind: 'area', fileHash: hashA, path: 'p', tid: 1, fp: 'f', box });
   expect(resolver.resolveAreaRect(elementArea)).toBeUndefined();
   // 未测得：锚点点位退回画板中心；失效：null
   expect(resolver.resolveAnchorPoint(elementArea)).toEqual({ x: 300, y: 350 });
@@ -131,11 +135,11 @@ it('区域锚点：整画板区域按比例换算，元素区域的未测得与�
 });
 
 it('多画板区域取画板并集；全屏时不显示', () => {
-  const source = {
+  const source = parsed({
     kind: 'boards',
     boards: [{ fileHash: hashA }, { fileHash: hashB }],
     box: { x0: 0, y0: 0, x1: 1, y1: 1, corner: 0 },
-  };
+  });
   expect(createCommentAnchorResolver(makeContext()).resolveAreaRect(source)).toEqual({ x: 100, y: 200, w: 700, h: 300 });
   expect(createCommentAnchorResolver(makeContext({ fullscreenFile: 'a.dc.html' })).resolveAreaRect(source)).toBeNull();
 });
@@ -145,4 +149,11 @@ it('画板内矩形裁到画板范围后换成画布坐标，完全在外为 nul
   expect(artboardRectToCanvas('a.dc.html', { x: -10, y: 10, w: 50, h: 20 })).toEqual({ x: 100, y: 210, w: 40, h: 20 });
   expect(artboardRectToCanvas('a.dc.html', { x: 500, y: 10, w: 50, h: 20 })).toBeNull();
   expect(artboardRectToCanvas('missing', { x: 0, y: 0, w: 1, h: 1 })).toBeNull();
+});
+
+it("页面匹配：第一页同时匹配空标记", () => {
+  const onlyEmpty = (id: string) => id === "";
+  expect(isCanvasPageMatch(onlyEmpty, "p1", "p1")).toBe(true);
+  expect(isCanvasPageMatch(onlyEmpty, "p2", "p1")).toBe(false);
+  expect(isCanvasPageMatch((id) => id === "p2", "p2", "p1")).toBe(true);
 });

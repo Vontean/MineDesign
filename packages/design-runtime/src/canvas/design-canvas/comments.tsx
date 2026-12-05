@@ -1,5 +1,5 @@
 import { designPageId } from "../../platform/file-content";
-import { isCanvasPageMatch } from "../page-operations";
+import { isCanvasPageMatch } from "../../comments/anchor-resolution";
 import { recallCanvasView } from "../viewport-memory";
 import { type Dynamic } from "../../runtime-types";
 import { artboardIsNotExpandedFill, defaultCanvasCamera } from "./playback";

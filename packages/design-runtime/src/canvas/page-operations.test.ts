@@ -3,7 +3,6 @@ import {
   assignImplicitFirstCanvasPage,
   canvasPageDeleteConfirmation,
   canvasPageDeleteSnapshot,
-  isCanvasPageMatch,
   neighboringCanvasPageId,
   planCanvasPageAddition,
   remainingCanvasPageObjects,
@@ -94,13 +93,6 @@ it("不带页面的删除步骤不会被改动", () => {
 it("给没标页面的第一页对象补上第一页 id", () => {
   const assigned = assignImplicitFirstCanvasPage(manifest().artboards, pages);
   expect(assigned.map((artboard) => artboard.page)).toEqual(["p1", "p2", "p2"]);
-});
-
-it("页面匹配：第一页同时匹配空标记", () => {
-  const onlyEmpty = (id: string) => id === "";
-  expect(isCanvasPageMatch(onlyEmpty, "p1", "p1")).toBe(true);
-  expect(isCanvasPageMatch(onlyEmpty, "p2", "p1")).toBe(false);
-  expect(isCanvasPageMatch((id) => id === "p2", "p2", "p1")).toBe(true);
 });
 
 it("新增页面：没有页面列表时补上默认第一页，并记下它供撤销还原", () => {

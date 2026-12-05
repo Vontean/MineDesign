@@ -1,15 +1,5 @@
 /** 评论锚点的编码：把锚点序列化成一条只含 nth-of-type 选择器片段的字符串，并能解析回来。 */
-import { type Dynamic } from "../runtime-types";
-import { load_react, load_react_dom, load_react_jsx_runtime } from "../dependencies";
-import { initializeInspectorContext } from "../editor/inspector/context";
-import { toModuleNamespace } from "../module-helpers";
-import { initializePlatformCdsIsland } from "../platform/cds-island";
 import type { AnchorBox, DesignCommentAnchor, ParsedDesignCommentAnchor } from "../contracts/comment-anchor";
-
-var react_bB: Dynamic;
-var reactDOM_idn: Dynamic;
-var jsx_sdn: Dynamic;
-var react_YEt: Dynamic;
 
 export const anchorRootIdPattern = /^#[A-Za-z_][A-Za-z0-9_-]{0,31}$/;
 export const anchorElementPathPattern = /^[a-z][a-z0-9-]{0,23}:nth-of-type\([1-9][0-9]{0,3}\)$/;
@@ -285,16 +275,4 @@ export function parseDesignCommentAnchor(serializedAnchor: unknown): ParsedDesig
   const x = decodeSignedAnchorCoordinate(body.slice(0, 8));
   const y = decodeSignedAnchorCoordinate(body.slice(8));
   return page && x != null && y != null && body.length === 16 ? { kind: "canvas", pageHash: page[1], x, y } : null;
-}
-
-export { jsx_sdn, react_bB, react_YEt, reactDOM_idn };
-export function installCommentsAnchorCodec(): () => void {
-  return () => {
-    react_bB = toModuleNamespace(load_react(), 1);
-    reactDOM_idn = toModuleNamespace(load_react_dom(), 1);
-    initializePlatformCdsIsland();
-    initializeInspectorContext();
-    jsx_sdn = toModuleNamespace(load_react_jsx_runtime(), 1);
-    react_YEt = toModuleNamespace(load_react(), 1);
-  };
 }

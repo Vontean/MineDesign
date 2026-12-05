@@ -12,7 +12,7 @@ import { encodeArtboardSelectionPath } from "../../collaboration/selection-paths
 import { encodedElementPathPattern } from "../../collaboration/selection-paths";
 import { getEmbeddedPresence } from "../../platform/file-content";
 import { getKvClient } from "../../platform/file-content";
-import { isCanvasPageMatch } from "../page-operations";
+import { isCanvasPageMatch } from "../../comments/anchor-resolution";
 import { nextArtboardTitle } from "../../platform/file-content";
 import { normalizeSelectedArtboardPaths } from "../../collaboration/selection-paths";
 import { randomSessionToken } from "../working-state";

@@ -41,7 +41,7 @@ import { useCanvasKeyboardFocus } from "./keyboard-focus";
 import { keyboardNavigationMode } from "./keyboard-navigation";
 import { applyCanvasManifestHistory, canvasHistoryAnnouncementMode, compatibleRestoredCanvasLaunch, filterSettingHistoryStep, repairCanvasLaunchAfterDeletion } from "./manifest-history";
 import { groupNavigableArtboards, initialFocusedArtboard, prototypeFileFromPlaceFragment } from "./navigation";
-import { assignImplicitFirstCanvasPage, isCanvasPageMatch, neighboringCanvasPageId, remainingCanvasPageObjects, restoreCanvasPageSpec, retargetCanvasPageHistory } from "./page-operations";
+import { assignImplicitFirstCanvasPage, neighboringCanvasPageId, remainingCanvasPageObjects, restoreCanvasPageSpec, retargetCanvasPageHistory } from "./page-operations";
 import { avoidPastedObjectCollisions, defaultPlacedImageSize, droppedImageLabel, droppedImageMarkup, droppedImagePlacement, insertBlankArtboardMarkup, pasteCascadeStep, pastedObjectsBounds, pastedObjectsOrigin, pointerCoordinates, safeDroppedImageAltText, visibleArtboardCenter } from "./paste-placement";
 import { getPhoneCanvasStorage, phoneCanvasStorageKey, usePhoneCanvasVisibility, wasPhoneCanvasKilled } from "./phone-visibility";
 import { classifyPlaceLink } from "./place-link";

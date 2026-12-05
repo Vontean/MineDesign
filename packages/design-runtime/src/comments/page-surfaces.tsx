@@ -1,83 +1,84 @@
+import { useSyncExternalStore } from "react";
 import { useUiLocale } from '../ui-locale.ts';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 import { ViewportScale } from "../canvas/viewport-store";
 import { PeerCursors } from "../collaboration/peer-cursors";
-import { react_YEt, stableAnchorHash } from "./anchor-codec";
-import { load_react_jsx_runtime } from "../dependencies";
-import { toModuleNamespace } from "../module-helpers";
+import { stableAnchorHash } from "./anchor-codec";
 import { embedMemoryPrefix } from "../platform/file-content";
 
-var jsx_zMe: Dynamic;
-var zeroPageScroll: Dynamic;
-var pageCommentSurfaceKey: Dynamic;
-function createPageScrollStore(): Dynamic {
-  let entries: Dynamic = new Map(),
-    values: Dynamic = new Set();
+/** 画板内页面的滚动位置。 */
+export interface PageScroll {
+  x: number;
+  y: number;
+}
+
+const zeroPageScroll: PageScroll = { x: 0, y: 0 };
+
+/** 各画板页面滚动位置的外部存储，供 useSyncExternalStore 订阅。 */
+export interface PageScrollStore {
+  get(file: string): PageScroll;
+  /** 位置有变化才通知订阅者。 */
+  set(file: string, x: number, y: number): void;
+  subscribe(listener: () => void): () => void;
+}
+
+export function createPageScrollStore(): PageScrollStore {
+  const entries = new Map<string, PageScroll>();
+  const listeners = new Set<() => void>();
   return {
-    get: (file?: Dynamic): Dynamic => entries.get(file) ?? zeroPageScroll,
-    set(file: Dynamic, x: Dynamic, y: Dynamic): Dynamic {
-      let currentScroll: Dynamic = entries.get(file) ?? zeroPageScroll;
+    get: (file) => entries.get(file) ?? zeroPageScroll,
+    set(file, x, y) {
+      const currentScroll = entries.get(file) ?? zeroPageScroll;
       if (!(currentScroll.x === x && currentScroll.y === y)) {
-        entries.set(file, {
-          x: x,
-          y: y,
-        });
-        for (let listener of [...values] as Dynamic) listener();
+        entries.set(file, { x, y });
+        for (const listener of [...listeners]) listener();
       }
     },
-    subscribe(listener: Dynamic): Dynamic {
-      values.add(listener);
-      return (): Dynamic => values.delete(listener);
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
     },
   };
 }
-function observePageScrollAndPointer(
-  targetWindow?: Dynamic,
-  onPointer?: Dynamic,
-  onScroll?: Dynamic,
-): Dynamic {
-  let toFiniteNumber: Dynamic = (candidate?: Dynamic): Dynamic =>
-      typeof candidate == "number" && Number.isFinite(candidate) ? candidate : 0,
-    lastPointer: Dynamic = null,
-    reportScrollAndPointer: Dynamic = (): Dynamic => {
-      try {
-        let scrollX: Dynamic = toFiniteNumber(targetWindow.scrollX),
-          scrollY: Dynamic = toFiniteNumber(targetWindow.scrollY);
-        onScroll(scrollX, scrollY);
-        lastPointer && onPointer(lastPointer.x + scrollX, lastPointer.y + scrollY);
-      } catch {}
-    },
-    handlePointerMove: Dynamic = (rawEvent?: Dynamic): Dynamic => {
-      let pointerEvent: Dynamic = rawEvent;
-      pointerEvent.isTrusted &&
-        ((lastPointer = {
-          x: pointerEvent.clientX,
-          y: pointerEvent.clientY,
-        }),
-        reportScrollAndPointer());
-    },
-    handlePointerOut: Dynamic = (rawEvent?: Dynamic): Dynamic => {
-      let pointerEvent: Dynamic = rawEvent;
-      pointerEvent.isTrusted && pointerEvent.relatedTarget == null && (lastPointer = null);
-    },
-    state: Dynamic = {
-      capture: true,
-      passive: true,
-    };
+
+/**
+ * 监听画板页面里的滚动和指针：滚动时报告 (scrollX, scrollY)，并把最近的指针位置换成页面坐标报告。
+ * 只处理受信任的指针事件；窗口不可监听时返回 null，否则返回停止监听的函数。
+ */
+export function observePageScrollAndPointer(
+  targetWindow: Window,
+  onPointer: (x: number, y: number) => void,
+  onScroll: (x: number, y: number) => void,
+): (() => void) | null {
+  const toFiniteNumber = (candidate: unknown): number =>
+    typeof candidate == "number" && Number.isFinite(candidate) ? candidate : 0;
+  let lastPointer: { x: number; y: number } | null = null;
+  const reportScrollAndPointer = (): void => {
+    try {
+      const scrollX = toFiniteNumber(targetWindow.scrollX);
+      const scrollY = toFiniteNumber(targetWindow.scrollY);
+      onScroll(scrollX, scrollY);
+      lastPointer && onPointer(lastPointer.x + scrollX, lastPointer.y + scrollY);
+    } catch {}
+  };
+  const handlePointerMove = (rawEvent: Event): void => {
+    const pointerEvent = rawEvent as PointerEvent;
+    pointerEvent.isTrusted &&
+      ((lastPointer = { x: pointerEvent.clientX, y: pointerEvent.clientY }), reportScrollAndPointer());
+  };
+  const handlePointerOut = (rawEvent: Event): void => {
+    const pointerEvent = rawEvent as PointerEvent;
+    pointerEvent.isTrusted && pointerEvent.relatedTarget == null && (lastPointer = null);
+  };
+  const state = { capture: true, passive: true };
   try {
     targetWindow.addEventListener("pointermove", handlePointerMove, state);
     targetWindow.addEventListener("pointerout", handlePointerOut, state);
-    targetWindow.addEventListener("scroll", reportScrollAndPointer, {
-      passive: true,
-    });
+    targetWindow.addEventListener("scroll", reportScrollAndPointer, { passive: true });
   } catch {
     return null;
   }
   reportScrollAndPointer();
-  return (): Dynamic => {
+  return () => {
     try {
       targetWindow.removeEventListener("pointermove", handlePointerMove, state);
       targetWindow.removeEventListener("pointerout", handlePointerOut, state);
@@ -85,68 +86,45 @@ function observePageScrollAndPointer(
     } catch {}
   };
 }
-function pagePointerWithinBox(
-  clientX?: Dynamic,
-  clientY?: Dynamic,
-  scroll?: Dynamic,
-  box?: Dynamic,
-): Dynamic {
-  let left: Dynamic = clientX - scroll.x,
-    top: Dynamic = clientY - scroll.y;
-  return left < 0 || top < 0 || left > box.w || top > box.h
-    ? null
-    : {
-        left: left,
-        top: top,
-      };
+
+/** 指针（视口坐标）换成画板页面内的位置；落在页面外时为 null。 */
+export function pagePointerWithinBox(
+  clientX: number,
+  clientY: number,
+  scroll: PageScroll,
+  box: { w: number; h: number },
+): { left: number; top: number } | null {
+  const left = clientX - scroll.x;
+  const top = clientY - scroll.y;
+  return left < 0 || top < 0 || left > box.w || top > box.h ? null : { left, top };
 }
-function PageCommentSurface({
-  file: file,
-  box: box,
-  store: store,
-}: Dynamic): Dynamic {
+
+/** 协作光标在某个画板页面内的 key，对应 presence 里的 surface。 */
+export function pageCommentSurfaceKey(file: string): string {
+  return embedMemoryPrefix() + "page:" + stableAnchorHash(file);
+}
+
+/** 画板页面内的协作光标图层。 */
+export function PageCommentSurface({ file, box, store }: {
+  file: string;
+  box: { w: number; h: number };
+  store: PageScrollStore;
+}) {
   useUiLocale();
-  let pageScroll: Dynamic = (0, react_YEt.useSyncExternalStore)(
+  const pageScroll = useSyncExternalStore(
     store.subscribe,
-    (): Dynamic => store.get(file),
-    (): Dynamic => store.get(file),
+    () => store.get(file),
+    () => store.get(file),
   );
   return (
     <ViewportScale>
-      {(scale?: Dynamic): Dynamic => (
+      {(scale: number) => (
         <PeerCursors
           surface={pageCommentSurfaceKey(file)}
-          toLocal={(clientX?: Dynamic, clientY?: Dynamic): Dynamic =>
-            pagePointerWithinBox(clientX, clientY, pageScroll, box)
-          }
+          toLocal={(clientX: number, clientY: number) => pagePointerWithinBox(clientX, clientY, pageScroll, box)}
           glyphScale={1 / scale}
         />
       )}
     </ViewportScale>
   );
-}
-export {
-  createPageScrollStore,
-  jsx_zMe,
-  observePageScrollAndPointer,
-  PageCommentSurface,
-  pageCommentSurfaceKey,
-  pagePointerWithinBox,
-  zeroPageScroll,
-};
-export function installCommentsPageSurfaces(): () => void {
-  return () => {
-    jsx_zMe = toModuleNamespace(
-      load_react_jsx_runtime(),
-      1,
-    );
-    zeroPageScroll = {
-      x: 0,
-      y: 0,
-    };
-    pageCommentSurfaceKey = (file?: Dynamic): Dynamic =>
-      embedMemoryPrefix() +
-      "page:" +
-      stableAnchorHash(file);
-  };
 }

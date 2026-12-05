@@ -98,11 +98,6 @@ export function assignImplicitFirstCanvasPage<T extends object>(objects: T[], pa
   );
 }
 
-/** 对象所在页是否匹配：第一页还要匹配空页面标记；空 pageId 只按原样匹配。 */
-export function isCanvasPageMatch(matches: (pageId: string) => boolean, pageId: string, firstPageId: string): boolean {
-  return matches(pageId === firstPageId ? "" : pageId) || (pageId !== "" && matches(pageId));
-}
-
 function nextCanvasPageName(pages: DesignPage[]): string {
   const prefix = uiMessage("canvas.pageOperations.page");
   let pageNumber = pages.length + 1;
