@@ -176,7 +176,6 @@ import { installPlatformTombstoneActions } from "./platform/tombstone-actions";
 import { installPlatformDesignDocumentAdapter } from "./platform/design-document-adapter";
 import { installPlatformIdleScheduler } from "./platform/idle-scheduler";
 import { installEditorChromeSaveStatus } from "./editor/chrome/save-status";
-import { installEditorSelectionHost } from "./editor/selection/host";
 import { installPlatformSaveEvents } from "./platform/save-events";
 import { installCollaborationPeerCursors } from "./collaboration/peer-cursors";
 import { installCollaborationPresenceComposer } from "./collaboration/presence-composer";
@@ -209,21 +208,14 @@ import { installEditorInspectorSelection } from "./editor/inspector/selection";
 import { installEditorTypographyCensus } from "./editor/typography/census";
 import { installEditorHtmlDcDocument } from "./editor/html/dc-document";
 import { installEditorHtmlDcProps } from "./editor/html/dc-props";
-import { installEditorSelectionCanvasSelection } from "./editor/selection/canvas-selection";
-import { installEditorSelectionActions } from "./editor/selection/actions";
 import { installEditorLayoutInsets } from "./editor/layout/insets";
 import { installEditorClipboardHtmlSanitization } from "./editor/clipboard/html-sanitization";
 import { installEditorClipboardLayoutSnapshots } from "./editor/clipboard/layout-snapshots";
 import { installEditorLayoutFrozenStyle } from "./editor/layout/frozen-style";
-import { installEditorSelectionElementOrder } from "./editor/selection/element-order";
 import { installEditorClipboardTemplateFlattening } from "./editor/clipboard/template-flattening";
 import { installEditorInsertTargets } from "./editor/insert/targets";
 import { installEditorCssEditValidation } from "./editor/css/edit-validation";
 import { installEditorPickerHiddenTags } from "./editor/picker/hidden-tags";
-import { installEditorGeometrySnapping } from "./editor/geometry/snapping";
-import { installEditorGeometryResize } from "./editor/geometry/resize";
-import { installEditorGeometryRotation } from "./editor/geometry/rotation";
-import { installEditorGeometryPen } from "./editor/geometry/pen";
 import { installEditorSvgDrawing } from "./editor/svg/drawing";
 import { installEditorPickerRuntimeScript } from "./editor/picker/runtime-script";
 import { installEditorPickerBridge } from "./editor/picker/bridge";
@@ -330,8 +322,6 @@ import { installEditorVectorAnnotationPenEditor } from "./editor/vector/annotati
 import { installEditorVectorElementPenEditor } from "./editor/vector/element-pen-editor";
 import { installEditorMediaVideoPlayback } from "./editor/media/video-playback";
 import { installEditorSvgLayout } from "./editor/svg/layout";
-import { installEditorGeometryFlipElements } from "./editor/geometry/flip-elements";
-import { installEditorGeometryFlipAnnotations } from "./editor/geometry/flip-annotations";
 import { installCanvasImageDecodeScheduler } from "./canvas/image-decode-scheduler";
 import { installCanvasAnnotationShapeStyle } from "./canvas/annotation-shape-style";
 import { installCanvasShape } from "./canvas/shape";
@@ -430,9 +420,6 @@ import { installEditorModelSelectionRelocation } from "./editor/model/selection-
 import { installEditorModelAdoption } from "./editor/model/adoption";
 import { installEditorLayoutGroupCapture } from "./editor/layout/group-capture";
 import { installEditorLayoutGrouping } from "./editor/layout/grouping";
-import { installEditorSelectionTreeNavigation } from "./editor/selection/tree-navigation";
-import { installEditorSelectionNudge } from "./editor/selection/nudge";
-import { installEditorSelectionStacking } from "./editor/selection/stacking";
 import { installEditorComponentsDetach } from "./editor/components/detach";
 import { installEditorInsertImageTransfer } from "./editor/insert/image-transfer";
 import { installEditorMediaImageReplacement } from "./editor/media/image-replacement";
@@ -472,7 +459,6 @@ import { installCanvasSpacePan } from "./canvas/space-pan";
 import { installCanvasKeyboardActivation } from "./canvas/keyboard-activation";
 import { installCommentsCanvasController } from "./comments/canvas-controller";
 import { installCanvasDeferredClick } from "./canvas/deferred-click";
-import { installGeometrySelectionTransform } from "./editor/geometry/selection-transform";
 import { installPropertiesSelectionQuickActions } from "./properties/selection-quick-actions";
 import { installPropertiesAnnotationQuickActions } from "./properties/annotation-quick-actions";
 import { installCanvasHeaderTheme } from "./canvas/header-theme";
@@ -483,7 +469,6 @@ import { installCanvasInteractionGeometry } from "./canvas/interaction-geometry"
 import { installCanvasFocusOverlay } from "./canvas/focus-overlay";
 import { installCanvasPlacementGhost } from "./canvas/placement-ghost";
 import { installCanvasHitTesting } from "./canvas/hit-testing";
-import { installGeometryCanvasSnapping } from "./editor/geometry/canvas-snapping";
 import { installCanvasInteractionLayer } from "./canvas/interaction-layer";
 import { installCanvasChrome } from "./canvas/chrome";
 import { installCanvasCreationPrompt } from "./canvas/creation-prompt";
@@ -761,7 +746,6 @@ export function createDesignRuntime(
     installPlatformDesignDocumentAdapter(),
     installPlatformIdleScheduler(),
     installEditorChromeSaveStatus(),
-    installEditorSelectionHost(),
     installPlatformSaveEvents(),
     installCollaborationPeerCursors(),
     installCollaborationPresenceComposer(),
@@ -794,21 +778,14 @@ export function createDesignRuntime(
     installEditorTypographyCensus(),
     installEditorHtmlDcDocument(),
     installEditorHtmlDcProps(),
-    installEditorSelectionCanvasSelection(),
-    installEditorSelectionActions(),
     installEditorLayoutInsets(),
     installEditorClipboardHtmlSanitization(),
     installEditorClipboardLayoutSnapshots(),
     installEditorLayoutFrozenStyle(),
-    installEditorSelectionElementOrder(),
     installEditorClipboardTemplateFlattening(),
     installEditorInsertTargets(),
     installEditorCssEditValidation(),
     installEditorPickerHiddenTags(),
-    installEditorGeometrySnapping(),
-    installEditorGeometryResize(),
-    installEditorGeometryRotation(),
-    installEditorGeometryPen(),
     installEditorSvgDrawing(),
     installEditorPickerRuntimeScript(),
     installEditorPickerBridge(),
@@ -915,8 +892,6 @@ export function createDesignRuntime(
     installEditorVectorElementPenEditor(),
     installEditorMediaVideoPlayback(),
     installEditorSvgLayout(),
-    installEditorGeometryFlipElements(),
-    installEditorGeometryFlipAnnotations(),
     installCanvasImageDecodeScheduler(),
     installCanvasAnnotationShapeStyle(),
     installCanvasShape(),
@@ -1015,9 +990,6 @@ export function createDesignRuntime(
     installEditorModelAdoption(),
     installEditorLayoutGroupCapture(),
     installEditorLayoutGrouping(),
-    installEditorSelectionTreeNavigation(),
-    installEditorSelectionNudge(),
-    installEditorSelectionStacking(),
     installEditorComponentsDetach(),
     installEditorInsertImageTransfer(),
     installEditorMediaImageReplacement(),
@@ -1057,7 +1029,6 @@ export function createDesignRuntime(
     installCanvasKeyboardActivation(),
     installCommentsCanvasController(),
     installCanvasDeferredClick(),
-    installGeometrySelectionTransform(),
     installPropertiesSelectionQuickActions(),
     installPropertiesAnnotationQuickActions(),
     installCanvasHeaderTheme(),
@@ -1068,7 +1039,6 @@ export function createDesignRuntime(
     installCanvasFocusOverlay(),
     installCanvasPlacementGhost(),
     installCanvasHitTesting(),
-    installGeometryCanvasSnapping(),
     installCanvasInteractionLayer(),
     installCanvasChrome(),
     installCanvasCreationPrompt(),

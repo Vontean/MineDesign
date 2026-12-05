@@ -4,10 +4,13 @@ import type {
   ResizeHandle,
   Size,
 } from "../../contracts/geometry";
-/** Restored application module; prepare first, initialize in original order. */
 import { resizeRect, resizeRectKeepingAspect } from "./resize";
 
-function snapRotation(angle: number, snap15Degrees?: boolean): number {
+/**
+ * 把旋转角吸附到整数度；接近直角（3 度内）时吸附到直角。snap15Degrees 为真时按 15 度吸附。
+ * 结果归一到 (-180, 180]。
+ */
+export function snapRotation(angle: number, snap15Degrees?: boolean): number {
   let snapped = snap15Degrees
       ? Math.round(angle / 15) * 15
       : Math.round(angle),
@@ -18,7 +21,8 @@ function snapRotation(angle: number, snap15Degrees?: boolean): number {
   snapped = ((snapped % 360) + 360) % 360;
   return snapped > 180 ? snapped - 360 : snapped;
 }
-function angleBetweenPoints(
+/** 从点 1 指向点 2 的角度，单位为度（-180 到 180）。 */
+export function angleBetweenPoints(
   x1: number,
   y1: number,
   x2: number,
@@ -26,7 +30,8 @@ function angleBetweenPoints(
 ): number {
   return (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI;
 }
-function rotatePoint(point: Point, center: Point, degrees: number): Point {
+/** 点绕 center 旋转 degrees 度（屏幕坐标系，顺时针为正）。 */
+export function rotatePoint(point: Point, center: Point, degrees: number): Point {
   let radians = (degrees * Math.PI) / 180,
     [cosAngle, sinAngle, offsetX, offsetY] = [
       Math.cos(radians),
@@ -39,7 +44,11 @@ function rotatePoint(point: Point, center: Point, degrees: number): Point {
     y: center.y + offsetX * sinAngle + offsetY * cosAngle,
   };
 }
-function rotatedRectCorner(
+/**
+ * 旋转后的矩形是否与 area 相交（分离轴检测，含边缘接触）。
+ * 函数名沿用旧称；返回的是相交与否。
+ */
+export function rotatedRectCorner(
   rect: Rectangle,
   degrees: number,
   area: Rectangle,
@@ -115,7 +124,11 @@ function rotatedRectCorner(
   }
   return true;
 }
-function resizeRotatedRect(
+/**
+ * 缩放旋转过的矩形：dx、dy 是屏幕坐标下的指针位移，先换到矩形自身坐标系缩放，
+ * 再补偿中心点，使手柄对边在屏幕上保持不动。degrees 为 0 时等同 resizeRect。
+ */
+export function resizeRotatedRect(
   rect: Rectangle,
   degrees: number,
   handle: ResizeHandle,
@@ -156,14 +169,4 @@ function resizeRotatedRect(
     w: resized.w,
     h: resized.h,
   };
-}
-export {
-  angleBetweenPoints,
-  resizeRotatedRect,
-  rotatedRectCorner,
-  rotatePoint,
-  snapRotation,
-};
-export function installEditorGeometryRotation(): () => void {
-  return () => {};
 }

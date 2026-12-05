@@ -9,6 +9,7 @@ import { announce } from "../../editor/accessibility/announcer";
 import { reactChromeTheme as React } from "../../editor/chrome/theme";
 import { ClipboardFileTransferRegistry } from "../../editor/clipboard/file-transfer";
 import { getActiveClipboardSource, getAnnotationClipboard, getArtboardClipboard, getElementClipboard, startClipboardMark } from "../../editor/clipboard/state";
+import type { CanvasAnnotation } from "../../contracts/canvas";
 import { flipAnnotations } from "../../editor/geometry/flip-annotations";
 import { isApplePlatform, keyboardShortcutLabel } from "../../editor/keyboard/shortcuts";
 import { canvasBoardSelection, boardSelectionCount, emptyBoardSelection, emptyCanvasSelection, selectionFromBoards } from "../../editor/selection/canvas-selection";
@@ -277,7 +278,8 @@ function flipSelection(options: CanvasCommandOptions, axis: Axis, fromPreview: b
     then(message, includeDirection) {
       if (!options.editing.current || !canvasSelectionsEqual(selectionBefore, options.selection.current)) return false;
       const annotations = (options.manifest.current.annotations ?? []).filter(({ id }) => boards.notes.has(id));
-      if (flipAnnotations(annotations, axis).flips.length === 0) return false;
+      // 清单里的标注已经过校验；manifest-history 的宽松标注类型并入 contracts 后可去掉转换
+      if (flipAnnotations(annotations as unknown as CanvasAnnotation[], axis).flips.length === 0) return false;
       options.abandonSelectionGesture();
       options.applySelection(selectionFromBoards(boards));
       const prefix = message !== undefined ? message + " " : includeDirection ? flipDirectionAnnouncement(axis) + ". " : "";
