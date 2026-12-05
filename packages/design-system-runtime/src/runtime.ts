@@ -44,7 +44,7 @@ import { installFilesUiNavigation } from "./files/ui/navigation";
 import { installFilesApplicationBoot } from "./files/application-boot";
 import { installFilesSingleFileMigrationBoot } from "./files/single-file-migration-boot";
 import { installFilesReopen } from "./files/reopen";
-import { installBootstrap } from "./bootstrap";
+import { installBootstrap } from "./files/bootstrap";
 
 /** Preserve hoisting, live bindings, and initialization order from the shipped IIFE. */
 export function createDesignSystemRuntime(
