@@ -30,7 +30,7 @@
 .mdn-mention-trailing { display: inline-flex; flex-shrink: 0; align-items: center; gap: 2px; color: var(--mdn-text-tertiary); font-size: var(--mdn-text-xs); font-variant-numeric: tabular-nums; }
 .mdn-mention-trailing .icon { width: 14px; height: 14px; }
 .mdn-mention-empty { padding: calc(var(--mdn-space) * 4) calc(var(--mdn-space) * 3); color: var(--mdn-text-tertiary); text-align: center; }
-.mdn-mention-note { margin: var(--mdn-space) var(--mdn-space) 0; padding: calc(var(--mdn-space) * 2); border-top: 1px solid var(--mdn-border); color: var(--mdn-text-tertiary); font-size: var(--mdn-text-xs); line-height: 16px; }
+.mdn-mention-note { margin: var(--mdn-space) var(--mdn-space) 0; padding: calc(var(--mdn-space) * 2); border-top: 1px solid var(--mdn-border); color: var(--mdn-text-quaternary); font-size: var(--mdn-text-xs); line-height: 16px; }
 .mdn-mention-foot { display: flex; flex-shrink: 0; justify-content: space-between; gap: calc(var(--mdn-space) * 2); padding: calc(var(--mdn-space) * 1.5) calc(var(--mdn-space) * 3); border-top: 1px solid var(--mdn-border); color: var(--mdn-text-tertiary); font-size: var(--mdn-text-xs); line-height: 16px; }
 
 /* 可输入 chip 的评论框：保留换行，空内容显示占位 */

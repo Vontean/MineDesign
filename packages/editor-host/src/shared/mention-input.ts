@@ -283,9 +283,7 @@ export function attachMentionInput({ field, catalog, anchor = () => field, onCha
       const title = doc.createElement('span');
       title.className = 'mdn-mention-crumb';
       title.textContent = uiMessage('feedback.mention.title');
-      const hint = doc.createElement('span');
-      hint.textContent = uiMessage('feedback.mention.searchHint');
-      head.append(title, hint);
+      head.append(title);
     }
     const listbox = doc.createElement('div');
     listbox.className = 'mdn-mention-list';
