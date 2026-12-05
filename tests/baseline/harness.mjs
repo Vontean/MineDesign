@@ -77,6 +77,8 @@ function createNormalizer({ url, workspace }) {
   const realWorkspace = fs.realpathSync(workspace);
   const text = value => value
     .replaceAll(realWorkspace, '<workspace>').replaceAll(workspace, '<workspace>')
+    // minedesign:// 引用里的作品目录按 URI 编码
+    .replaceAll(encodeURIComponent(realWorkspace), '<workspace>').replaceAll(encodeURIComponent(workspace), '<workspace>')
     .replace(new RegExp(`https?://(?:localhost|127\\.0\\.0\\.1):${origin}`, 'g'), '<origin>')
     .replaceAll(token, '<token>')
     .replace(/\/(design-system|design)\/[A-Za-z0-9_-]{16,}\//g, '/$1/<grant>/')

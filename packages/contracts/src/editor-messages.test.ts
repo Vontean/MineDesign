@@ -109,6 +109,30 @@ describe('MineDesign 右侧面板的反馈消息', () => {
   });
 });
 
+describe('MineDesign 评论 @ 引用的消息', () => {
+  const ref = { kind: 'component', name: 'Button', uri: 'minedesign://design-system/%2Fds/component/Button' };
+  it('评论列表与编辑动作带核对过的引用，不合规的引用被丢弃', () => {
+    const feedback = readHostMessage({
+      type: 'editor:feedback', status: '', canSend: true, busy: false,
+      items: [{ id: 'a', n: 1, label: '按钮', text: '换成 @Button', status: 'draft', refs: [ref, { name: 'x', uri: 'https://x' }] }],
+      resolved: [{ id: 'b', label: '标题', text: '@Button', refs: [ref] }],
+    });
+    expect(feedback).toMatchObject({ items: [{ refs: [ref] }], resolved: [{ refs: [ref] }] });
+    const plain = readHostMessage({ type: 'editor:feedback', status: '', canSend: true, busy: false, items: [{ id: 'a', n: 1, label: 'l', text: 't', status: 'draft', refs: 'bad' }] });
+    expect(plain && plain.type === 'editor:feedback' && plain.items[0]).not.toHaveProperty('refs');
+    expect(readEditorMessage({ type: 'editor:feedback-action', action: 'edit', id: 'a', text: '@Button', refs: [ref, ref] }))
+      .toEqual({ type: 'editor:feedback-action', action: 'edit', id: 'a', text: '@Button', refs: [ref] });
+    expect(readEditorMessage({ type: 'editor:feedback-action', action: 'edit', id: 'a', text: '无引用' })).not.toHaveProperty('refs');
+  });
+
+  it('编辑器只认合规的引用目录', () => {
+    const message = { type: 'editor:mention-catalog', catalog: { designSystem: 'Pine', items: [ref] } };
+    expect(readHostMessage(message)).toEqual(message);
+    expect(readHostMessage({ type: 'editor:mention-catalog', catalog: { designSystem: null, items: [{ ...ref, kind: 'token' }] } })).toBeNull();
+    expect(readHostMessage({ type: 'editor:mention-catalog' })).toBeNull();
+  });
+});
+
 describe('MineDesign 顶栏的视图消息', () => {
   const view = {
     scale: 0.26,

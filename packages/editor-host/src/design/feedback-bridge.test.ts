@@ -53,6 +53,21 @@ describe('createFeedbackBridge', () => {
     ]);
   });
 
+  it('引用目录随后续评论状态保留，编辑动作带上 @ 引用', () => {
+    const parent = fakeLink();
+    const { capability } = createFeedbackBridge(parent.link);
+    let notified = 0;
+    capability.subscribe(() => notified++);
+    const ref = { kind: 'component' as const, name: 'Button', uri: 'minedesign://design-system/%2Fds/component/Button' };
+    const catalog = { designSystem: 'Pine', items: [ref] };
+    parent.deliver({ type: 'editor:mention-catalog', catalog });
+    parent.deliver({ type: 'editor:feedback', items: [], status: '', canSend: true, busy: false });
+    expect(notified).toBe(2);
+    expect(capability.read().mentions).toEqual(catalog);
+    capability.edit('a', '换成 @Button', [ref]);
+    expect(parent.sent).toEqual([{ type: 'editor:feedback-action', action: 'edit', id: 'a', text: '换成 @Button', refs: [ref] }]);
+  });
+
   it('父窗口的面板开关交给运行时；dispose 后不再收消息', () => {
     const parent = fakeLink();
     const bridge = createFeedbackBridge(parent.link);

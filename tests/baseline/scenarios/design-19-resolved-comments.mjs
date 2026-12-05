@@ -8,25 +8,26 @@ export default {
     const { page } = session;
     await page.clock.setFixedTime(new Date('2026-11-17T08:00:00Z'));
     await session.open();
-    await session.fullCanvas();
     const editor = session.editor();
     const panel = editor.getByTestId('mdn-feedback');
-    await page.getByRole('button', { name: 'Show side panel' }).click();
+    await editor.getByTestId('mdn-right-panel').waitFor();
     await editor.getByTestId('mega-artboard-title-Main.dc.html').click();
     await editor.getByTestId('mdn-tab-comments').click();
     await editor.getByTestId('mdn-feedback-add').click();
 
-    const addAndResolve = async (x, y, text) => {
-      await page.mouse.click(x, y);
+    // 按画板里的真实元素取点：右侧面板默认展开后画布宽度变化，固定坐标会落到别的元素上
+    const addAndResolve = async (file, selector, text) => {
+      const { x, y, height } = await editor.getByTestId(`mega-artboard-frame-${file}`).locator('iframe').contentFrame().locator(selector).first().boundingBox();
+      await page.mouse.click(x + 16, y + height / 2);
       await page.locator('#comment').waitFor();
       await page.keyboard.type(text);
       await page.keyboard.press('Enter');
       await panel.getByTestId('mdn-feedback-resolve').click();
       await session.saved();
     };
-    await addAndResolve(137, 380, '标题再大一点');
-    await addAndResolve(137, 430, '说明改成两行');
-    await addAndResolve(904, 380, '详情标题再醒目一点');
+    await addAndResolve('Main.dc.html', 'h1', '标题再大一点');
+    await addAndResolve('Main.dc.html', 'p:has-text("让想法成为可以讨论和修改的设计。")', '说明改成两行');
+    await addAndResolve('Detail.dc.html', 'h1', '详情标题再醒目一点');
 
     const list = path.join(session.home, 'annotations');
     const stored = () => JSON.parse(fs.readFileSync(path.join(list, fs.readdirSync(list).find(file => file.endsWith('.json'))), 'utf8'));

@@ -5,6 +5,8 @@ import { uiError } from '@minedesign/contracts/ui-error';
 import { serviceError } from '@minedesign/contracts/service-errors';
 import { App } from '@modelcontextprotocol/ext-apps';
 import { readEditorMessage, saveFileName } from '../../packages/contracts/src/editor-messages.ts';
+import { readMentionCatalog, readMentionRefs, mentionRefsInText } from '@minedesign/contracts/mentions';
+import { attachMentionInput, renderMentionText } from '@minedesign/editor-host/mention-input';
 import { createServiceClient } from './service-client.mjs';
 import { createBridge } from './virtual.mjs';
 import { createIllustration } from '../../assets/illustrations/index.mjs';
@@ -39,8 +41,10 @@ $('state-illustration').append(createIllustration('document-loading'));
 for(const slot of document.querySelectorAll('[data-comment-icon]'))slot.replaceWith(createElement(MessageCircle,{class:'icon','aria-hidden':'true'}));
 for(const slot of document.querySelectorAll('[data-comment-add-icon]'))slot.replaceWith(createElement(MessageCirclePlus,{class:'icon','aria-hidden':'true'}));
 let app,client,bridge,documentRecord,notes=[],pending,mode=false,busy=false,loading=0,editorPanel=false,view=null;
-// 反馈侧栏里正在编辑的评论与输入中的文字；同一时间只编辑一条
-let editing=null,editText='';
+// 反馈侧栏里正在编辑的评论与输入中的文字（含 @ 引用）；同一时间只编辑一条
+let editing=null,editText='',editRefs=[],editMention=null;
+// 评论 @ 面板的可引用对象：打开作品后读取，同时转给编辑器面板
+let mentionCatalog=null;
 const mac=/Mac|iPhone|iPad/.test(navigator.platform),tooltips=installTooltips();
 // 失焦（按下鼠标）到 iframe 发来 compose（松开鼠标后）之间的上限；长按拖动框选超过它时照常开始新评论
 const COMPOSE_DISMISS_MS=600;
@@ -65,6 +69,8 @@ function applyLocale(){
   for(const el of document.querySelectorAll('[data-i18n-tip]')){el.setAttribute('aria-label',t[el.dataset.i18nTip]);el.dataset.tip=t[el.dataset.i18nTip];}
   for(const el of document.querySelectorAll('[data-i18n-aria]'))el.setAttribute('aria-label',t[el.dataset.i18nAria]);
   for(const el of document.querySelectorAll('[data-i18n-placeholder]'))el.placeholder=t[el.dataset.i18nPlaceholder];
+  for(const el of document.querySelectorAll('[data-i18n-data-placeholder]'))el.dataset.placeholder=t[el.dataset.i18nDataPlaceholder];
+  composerMention?.refresh();
   post({type:'editor:locale',locale});
   renderProjects();renderNotes();renderView();syncPanelButton();renderState();renderStatus();about.render();tooltips.refresh();
 }
@@ -117,7 +123,7 @@ function threads(){post({type:'editor:threads',threads:shown().map((n,i)=>({id:n
 const editorFeedback=()=>document.body.dataset.feedback==='editor';
 function syncFeedback(){
   if(!editorFeedback())return;
-  const content=n=>({label:String(n.label??'').slice(0,1000),text:String(n.text??'').slice(0,4000)});
+  const content=n=>{const text=String(n.text??'').slice(0,4000),refs=mentionRefsInText(text,readMentionRefs(n.refs));return {label:String(n.label??'').slice(0,1000),text,...(refs.length?{refs}:{})};};
   const resolved=notes.filter(n=>n.status==='resolved').map(n=>({id:n.id,...content(n),
     ...(typeof n.anchor==='string'&&n.anchor.length<=1024?{anchor:n.anchor}:{}),
     ...(typeof n.resolvedAt==='string'?{resolvedAt:n.resolvedAt.slice(0,100)}:{})}));
@@ -130,17 +136,17 @@ const svg=paths=>`<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${pat
 function renderNotes(){
   const visible=shown(),list=$('annotation-list');
   if(editing&&!visible.some(n=>n.id===editing))editing=null;
-  const refocus=list.contains(document.activeElement)&&document.activeElement.tagName==='TEXTAREA';
+  const refocus=list.contains(document.activeElement)&&document.activeElement.classList.contains('comment-edit-field');
   const items=visible.map((note,i)=>{
     const li=document.createElement('li');li.dataset.id=note.id;li.dataset.status=note.status;
     const index=document.createElement('span');index.className='index';index.textContent=String(i+1);
     const target=document.createElement('button');target.type='button';target.className='target-link';target.textContent=note.label;target.title=t.locate(note.label);target.onclick=()=>post({type:'editor:reveal',id:note.id});
     const meta=document.createElement('div');meta.className='comment-meta';meta.append(target);
     if(note.status==='sent'){const tag=document.createElement('span');tag.className='comment-state';tag.textContent=uiMessage('feedback.comments.sent');meta.append(tag);}
-    const body=editing===note.id?editForm(note,i+1):Object.assign(document.createElement('p'),{className:'comment',textContent:note.text});
+    const body=editing===note.id?editForm(note,i+1):commentText(note);
     const edit=document.createElement('button');edit.type='button';edit.className='btn btn-icon row-action edit';edit.setAttribute('aria-label',uiMessage('feedback.comments.editN',{n:i+1}));edit.title=uiMessage('feedback.comments.edit');edit.dataset.testid='feedback-edit';
     edit.append(createElement(Pencil,{class:'icon','aria-hidden':'true'}));edit.hidden=editing===note.id;
-    edit.onclick=()=>{editing=note.id;editText=note.text;renderNotes();const field=list.querySelector('textarea');field?.focus();field?.setSelectionRange(editText.length,editText.length);};
+    edit.onclick=()=>{editing=note.id;editText=note.text;editRefs=readMentionRefs(note.refs);renderNotes();focusEnd(list.querySelector('.comment-edit-field'));};
     const done=document.createElement('button');done.type='button';done.className='btn btn-icon row-action resolve';done.setAttribute('aria-label',uiMessage('feedback.comments.resolveN',{n:i+1}));done.title=uiMessage('feedback.comments.resolve');done.dataset.testid='feedback-resolve';
     done.append(createElement(Check,{class:'icon','aria-hidden':'true'}));done.onclick=()=>resolveNote(note.id);
     const remove=document.createElement('button');remove.type='button';remove.className='btn btn-icon row-action remove';remove.setAttribute('aria-label',t.removeCommentN(i+1));remove.title=t.removeComment;
@@ -149,27 +155,24 @@ function renderNotes(){
     li.append(index,meta,body,edit,done,remove);return li;
   });
   list.replaceChildren(...items);
-  if(refocus)list.querySelector('textarea')?.focus();
+  if(refocus)focusEnd(list.querySelector('.comment-edit-field'));
   $('empty').hidden=visible.length>0;
   $('count').hidden=!visible.length;$('count').textContent=String(visible.length);
   threads();syncSend();
 }
-// 编辑一条评论：Enter 保存，Shift+Enter 换行，Esc 取消；空文字不能保存
+// 评论正文：@名称 显示为 chip
+function commentText(note){const p=document.createElement('p');p.className='comment';p.append(renderMentionText(document,String(note.text??''),readMentionRefs(note.refs)));return p;}
+// 光标放到可编辑框末尾
+function focusEnd(field){if(!field)return;field.focus();const range=document.createRange();range.selectNodeContents(field);range.collapse(false);const selection=getSelection();selection.removeAllRanges();selection.addRange(range);}
+// 编辑一条评论：Enter 保存，Shift+Enter 换行，Esc 取消；空文字不能保存。输入 @ 可引用设计资产
 function editForm(note,n){
   const form=document.createElement('form');form.className='comment-edit';
-  const field=document.createElement('textarea');field.rows=2;field.maxLength=4000;field.value=editText;field.setAttribute('aria-label',uiMessage('feedback.comments.editField',{n}));field.dataset.testid='feedback-edit-field';
-  let lastAutoHeight=null,manualResized=false;
-  const syncHeight=()=>{
-    if(manualResized)return;
-    if(lastAutoHeight!==null&&Math.abs(field.offsetHeight-lastAutoHeight)>2){manualResized=true;return;}
-    field.style.height='0px';
-    const next=Math.min(240,Math.max(52,field.scrollHeight));
-    field.style.height=`${next}px`;lastAutoHeight=next;
-  };
+  const field=document.createElement('div');field.className='comment-edit-field mdn-mention-field';field.contentEditable='plaintext-only';field.setAttribute('role','textbox');field.setAttribute('aria-multiline','true');field.spellcheck=false;field.setAttribute('aria-label',uiMessage('feedback.comments.editField',{n}));field.dataset.testid='feedback-edit-field';
   const cancel=document.createElement('button');cancel.type='button';cancel.className='btn btn-ghost';cancel.textContent=uiMessage('feedback.comments.cancel');cancel.dataset.testid='feedback-edit-cancel';
   const submit=document.createElement('button');submit.type='submit';submit.className='btn btn-solid';submit.textContent=uiMessage('feedback.comments.save');submit.dataset.testid='feedback-edit-save';submit.disabled=!editText.trim();
-  field.oninput=()=>{editText=field.value;submit.disabled=!editText.trim();syncHeight();};
-  requestAnimationFrame(syncHeight);
+  editMention?.dispose();
+  editMention=attachMentionInput({field,catalog:()=>mentionCatalog,onChange:()=>{({text:editText,refs:editRefs}=editMention.value());submit.disabled=!editText.trim()||editText.length>4000;}});
+  editMention.setValue(editText,editRefs);
   field.onkeydown=e=>{
     if(e.key==='Escape'){e.preventDefault();e.stopPropagation();finishEdit(note.id,false);}
     else if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();finishEdit(note.id,true);}
@@ -180,8 +183,9 @@ function editForm(note,n){
   form.append(field,actions);return form;
 }
 async function finishEdit(id,keep){
-  if(keep&&!editText.trim())return;
-  editing=null;if(keep)notes=editAnnotation(notes,id,editText);renderNotes();
+  if(keep&&(!editText.trim()||editText.length>4000))return;
+  editMention?.dispose();editMention=null;
+  editing=null;if(keep)notes=editAnnotation(notes,id,editText,mentionRefsInText(editText,editRefs));renderNotes();
   [...$('annotation-list').children].find(li=>li.dataset.id===id)?.querySelector('.edit')?.focus();
   if(keep)await save().catch(e=>status(e));
 }
@@ -223,6 +227,16 @@ async function refreshNotes(){
   if(documentRecord?.id!==id||rev!==saves||!quiet()||JSON.stringify(next)===JSON.stringify(notes))return;
   notes=next;renderNotes();
 }
+// 评论 @ 面板的目录：读取当前作品可引用的对象并转给编辑器；旧后端没有这个操作时只是没有可引用对象
+function postMentions(){if(mentionCatalog)post({type:'editor:mention-catalog',catalog:mentionCatalog});}
+async function loadMentions(){
+  const record=documentRecord;if(!record||!client)return;
+  try{
+    const catalog=readMentionCatalog(await client.references(record.id));
+    if(!catalog||documentRecord?.id!==record.id)return;
+    mentionCatalog=catalog;postMentions();composerMention.refresh();editMention?.refresh();
+  }catch{}
+}
 // 目标可以是已打开作品的 id，也可以是项目里尚未打开的文件 {kind,path,title}
 const sameFile=(a,b)=>a.path===b.path&&a.kind===b.kind;
 async function select(target){
@@ -239,7 +253,7 @@ async function select(target){
   document.body.dataset.feedback=record.kind==='design'?'editor':'shell';
   if(changed){editorPanel=false;view=null;}
   syncPanelButton();renderView();
-  if(changed){notes=[];renderNotes();}
+  if(changed){notes=[];mentionCatalog=null;renderNotes();}
   viewState('loading',{title:()=>t.opening,description:record.title,kind:record.kind});
   try{
     // 宿主会缓存页面；grant 属于服务进程，必须按稳定目录重新打开，不能复用缓存地址。
@@ -352,7 +366,7 @@ document.addEventListener('pointerdown',e=>{if(!e.target.closest('.menu-wrap'))c
 document.addEventListener('keydown',e=>{
   if(e.key!=='Escape'||e.defaultPrevented||e.isComposing)return;
   if(document.querySelector('.menu-wrap [aria-expanded="true"]')){closeMenus();return;}
-  if(editorFeedback()&&mode&&!e.target.closest('input,textarea,[contenteditable="true"],dialog')){
+  if(editorFeedback()&&mode&&!e.target.closest('input,textarea,[contenteditable]:not([contenteditable="false"]),dialog')){
     e.preventDefault();
     post({type:'editor:set-mode',on:false});
   }
@@ -370,11 +384,14 @@ function placeComposer(point){
   bar.style.left=`${Math.max(box.left+8,Math.min(x+28,box.right-w-8))}px`;
   bar.style.top=`${Math.max(box.top+8,Math.min(y-13-h/2,box.bottom-h-8))}px`;
 }
-function fitComment(){const c=$('comment');c.style.height='auto';c.style.height=`${Math.min(c.scrollHeight,120)}px`;$('compose-add').disabled=!c.value.trim();}
+// 评论框是可插入 @chip 的 contenteditable；高度随内容，最高由样式限制
+const composerMention=attachMentionInput({field:$('comment'),catalog:()=>mentionCatalog,anchor:()=>$('compose-form'),onChange:()=>{fitComment();if(pending)placeComposer(pending.point);}});
+const composerText=()=>composerMention.value().text.trim();
+function fitComment(){const text=composerText();$('compose-add').disabled=!text||text.length>4000;}
 async function closeComposer(add){
   if(!pending)return;
-  const m=pending,text=$('comment').value.trim();pending=null;$('compose').hidden=true;
-  try{if(add&&text){notes.push({id:crypto.randomUUID(),anchor:m.anchor,label:m.label,detail:m.detail,section:m.section,text,createdAt:new Date().toISOString()});await save();}}catch(e){status(e);}
+  const value=composerMention.value(),text=value.text.trim(),refs=mentionRefsInText(text,value.refs),m=pending;pending=null;composerMention.close();$('compose').hidden=true;
+  try{if(add&&text&&text.length<=4000){notes.push({id:crypto.randomUUID(),anchor:m.anchor,label:m.label,detail:m.detail,section:m.section,text,...(refs.length?{refs}:{}),createdAt:new Date().toISOString()});await save();}}catch(e){status(e);}
   post({type:'editor:composer-closed',requestId:m.requestId});
 }
 let dismissedAt=0;
@@ -383,13 +400,12 @@ function openComposer(m){
   // 刚因点到外部而取消时，同一次点击在评论模式下会再发一次 compose：这次点击只用来关闭，拒绝它
   if(performance.now()-dismissedAt<COMPOSE_DISMISS_MS){dismissedAt=0;post({type:'editor:compose-result',requestId:m.requestId,opened:false});return;}
   // 已写了内容时点到别处不另起一条，保留原输入框并把焦点交回，避免丢字
-  if(pending&&$('comment').value.trim()){post({type:'editor:compose-result',requestId:m.requestId,opened:false});$('comment').focus();return;}
+  if(pending&&composerText()){post({type:'editor:compose-result',requestId:m.requestId,opened:false});$('comment').focus();return;}
   if(pending)closeComposer(false);
-  pending=m;$('compose').setAttribute('aria-label',`${t.composeTitle}: ${m.label}`);$('comment').value='';$('compose').hidden=false;fitComment();placeComposer(m.point);
+  pending=m;$('compose').setAttribute('aria-label',`${t.composeTitle}: ${m.label}`);composerMention.setValue('');$('compose').hidden=false;fitComment();placeComposer(m.point);loadMentions();
   post({type:'editor:compose-result',requestId:m.requestId,opened:true});$('comment').focus();
 }
 $('compose-form').onsubmit=e=>{e.preventDefault();closeComposer(true);};
-$('comment').oninput=()=>{fitComment();if(pending)placeComposer(pending.point);};
 $('comment').onkeydown=e=>{
   if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeComposer(false);}
   else if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();closeComposer(true);}
@@ -397,13 +413,13 @@ $('comment').onkeydown=e=>{
 // 未输入内容时点到输入框以外（画布 iframe 或外壳其他控件）即取消这次评论；已有内容时保留，避免丢字。
 // 画布在 iframe 里，外壳收不到点击，只能看焦点去向；切到别的应用时整页失焦（hasFocus 为 false），不算取消。
 $('compose').addEventListener('focusout',()=>setTimeout(()=>{
-  if(!pending||$('comment').value.trim()||$('compose').contains(document.activeElement)||!document.hasFocus())return;
+  if(!pending||composerText()||$('compose').contains(document.activeElement)||!document.hasFocus())return;
   dismissedAt=performance.now();closeComposer(false);
 }));
 window.addEventListener('message',e=>{
   if(e.source!==frame.contentWindow)return;
   const m=readEditorMessage(e.data);if(!m)return;
-  if(m.type==='editor:ready'&&!frame.hidden){post({type:'editor:locale',locale});threads();setTheme(theme);post({type:'editor:set-mode',on:mode});viewState('ready');}
+  if(m.type==='editor:ready'&&!frame.hidden){post({type:'editor:locale',locale});threads();postMentions();loadMentions();setTheme(theme);post({type:'editor:set-mode',on:mode});viewState('ready');}
   if(m.type==='editor:mode'){mode=m.on;$('annotate').setAttribute('aria-pressed',String(mode));if(!mode)closeComposer(false);}
   if(m.type==='editor:compose')openComposer(m);
   if(m.type==='editor:toast'&&shownState[0]==='ready')showToast(m);
@@ -413,7 +429,7 @@ window.addEventListener('message',e=>{
     if(restoring)return;
     if(m.action==='reveal')post({type:'editor:reveal',id:m.id});
     else if(m.action==='remove'){notes=notes.filter(n=>n.id!==m.id);save().catch(e=>status(e));}
-    else if(m.action==='edit'){notes=editAnnotation(notes,m.id,m.text);save().catch(e=>status(e));}
+    else if(m.action==='edit'){notes=editAnnotation(notes,m.id,m.text,m.refs&&mentionRefsInText(m.text,m.refs));save().catch(e=>status(e));}
     else if(m.action==='resolve')resolveNote(m.id);
     else if(m.action==='restore')restoreNote(m.id);
     else if(m.action==='copy')copyFeedback(m.message);

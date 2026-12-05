@@ -13,17 +13,25 @@ export function normalizeAnnotations(notes) {
   return Array.isArray(notes) ? notes.map(normalizeAnnotation) : [];
 }
 
+/** 引用列表的比较键：只看 URI 与顺序。 */
+const refsKey = refs => (Array.isArray(refs) ? refs.map(ref => ref?.uri).join('\n') : '');
+
 /**
- * 改一条草稿或已发送评论的文字，目标不变。空文字、文字未变、已解决或找不到时原样返回。
+ * 改一条草稿或已发送评论的文字（与 @ 引用），目标不变。空文字、内容未变、已解决或找不到时原样返回。
+ * `refs` 省略时保留原引用；传入时替换（调用方已核对并去掉正文里不再出现的引用），空数组表示去掉全部引用。
  * 已发送的评论改过后回到草稿：去掉发送时间与来源版本，保存时按当前作品版本重新记录。
  */
-export function editAnnotation(notes, id, text) {
+export function editAnnotation(notes, id, text, refs) {
   const value = typeof text === 'string' ? text.trim() : '';
   return normalizeAnnotations(notes).map(note => {
-    if (note.id !== id || !value || note.status === 'resolved' || note.text === value) return note;
-    if (note.status === 'draft') return { ...note, text: value };
-    const { sentAt: _sentAt, sourceVersion: _sourceVersion, ...rest } = note;
-    return { ...rest, text: value, status: 'draft' };
+    if (note.id !== id || !value || note.status === 'resolved') return note;
+    const nextRefs = refs === undefined ? note.refs : refs;
+    if (note.text === value && refsKey(note.refs) === refsKey(nextRefs)) return note;
+    const { refs: _refs, ...base } = note;
+    const changed = { ...base, text: value, ...(Array.isArray(nextRefs) && nextRefs.length ? { refs: nextRefs } : {}) };
+    if (note.status === 'draft') return changed;
+    const { sentAt: _sentAt, sourceVersion: _sourceVersion, ...rest } = changed;
+    return { ...rest, status: 'draft' };
   });
 }
 
@@ -75,7 +83,35 @@ export function canSendFeedback(notes, message) {
   return draftAnnotations(notes).length > 0 || (typeof message === 'string' && message.trim() !== '');
 }
 
-/** 发送给 Agent（以及复制）的一轮反馈：只含草稿。 */
+const validRef = ref => typeof ref?.name === 'string' && ref.name && typeof ref?.uri === 'string' && ref.uri.startsWith('minedesign://');
+
+/**
+ * 一组评论引用到的对象，供 Agent 精确定位：`@名称`、种类、子分类、关键语义值（如色值、尺寸）与完整 URI。
+ * 同一 URI 只列一次，按首次出现的顺序。
+ */
+export function feedbackReferences(notes) {
+  const seen = new Set();
+  const table = [];
+  for (const note of notes) {
+    for (const ref of Array.isArray(note?.refs) ? note.refs : []) {
+      if (!validRef(ref) || seen.has(ref.uri)) continue;
+      seen.add(ref.uri);
+      table.push({ mention: `@${ref.name}`, kind: ref.kind, ...(ref.group ? { group: ref.group } : {}), ...(ref.detail ? { value: ref.detail } : {}), uri: ref.uri });
+    }
+  }
+  return table;
+}
+
+/**
+ * 发送给 Agent（以及复制）的一轮反馈：只含草稿。评论正文保持 `@名称`，每条只列它引用的名称；
+ * 有引用时末尾附 `references` 映射表（见 `feedbackReferences`）。
+ */
 export function feedbackContent({ document, editor, annotations, message }) {
-  return JSON.stringify({ kind: 'minedesign-feedback', document, editor, annotations: draftAnnotations(annotations), message }, null, 2);
+  const drafts = draftAnnotations(annotations);
+  const references = feedbackReferences(drafts);
+  const notes = drafts.map(({ refs, ...note }) => {
+    const names = Array.isArray(refs) ? refs.filter(validRef).map(ref => `@${ref.name}`) : [];
+    return names.length ? { ...note, references: names } : note;
+  });
+  return JSON.stringify({ kind: 'minedesign-feedback', document, editor, annotations: notes, message, ...(references.length ? { references } : {}) }, null, 2);
 }

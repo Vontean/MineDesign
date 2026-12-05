@@ -43,6 +43,8 @@
   /* 宿主把 secondary 映射为 description（与 tertiary 同值）；原生次级文字为主文字 65% */
   --mdn-text-secondary: color-mix(in srgb, var(--color-text-primary) 65%, transparent);
   --mdn-text-tertiary: var(--color-text-tertiary);
+  /* 四级文字：比 tertiary 更浅，只用于不影响操作的补充说明（如引用面板的空分类说明） */
+  --mdn-text-quaternary: color-mix(in srgb, var(--color-text-primary) 32%, transparent);
   --mdn-danger: var(--color-text-danger);
   --mdn-success: var(--color-text-success);
   --mdn-border: var(--color-border-secondary);

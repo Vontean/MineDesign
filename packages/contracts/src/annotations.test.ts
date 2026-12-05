@@ -120,4 +120,34 @@ describe('批注状态', () => {
     expect(markAnnotationsSent(input, ['missing'], AT)).toEqual(normalizeAnnotations(input));
     expect(markAnnotationsResolved(input, ['missing'], AT)).toEqual(normalizeAnnotations(input));
   });
+
+  it('编辑可替换 @ 引用；省略引用时保留原引用，空数组去掉全部引用', () => {
+    const button = { kind: 'component', name: 'Button', uri: 'minedesign://design-system/%2Fds/component/Button' };
+    const input = [note('a', { text: '换成 @Button', refs: [button] })];
+    expect(editAnnotation(input, 'a', '换成 @Button 吧')[0].refs).toEqual([button]);
+    expect(editAnnotation(input, 'a', '不用组件了', [])[0]).not.toHaveProperty('refs');
+    // 只改引用也算修改
+    expect(editAnnotation([note('a', { text: '换成 @Button' })], 'a', '换成 @Button', [button])[0].refs).toEqual([button]);
+  });
+
+  it('发送内容正文保持 @名称，并在末尾附去重的 references 映射表', () => {
+    const accent = { kind: 'token', name: 'accent', uri: 'minedesign://design-system/%2Fds/token/color/accent', group: 'color', detail: '#2f6f4f / #5fbf8a', swatch: ['#2f6f4f', '#5fbf8a'] };
+    const button = { kind: 'component', name: 'Button', uri: 'minedesign://design-system/%2Fds/component/Button' };
+    const input = [
+      note('a', { text: '主色改用 @accent', refs: [accent] }),
+      note('b', { text: '换成 @Button，颜色 @accent', refs: [button, accent, { name: 'bad' }] }),
+      note('c', { status: 'sent', text: '@Button', refs: [button] }),
+    ];
+    const text = feedbackContent({ document: '/w/app', editor: 'design', annotations: input, message: '' });
+    const content = JSON.parse(text);
+    expect(content.annotations.map((n: { text: string }) => n.text)).toEqual(['主色改用 @accent', '换成 @Button，颜色 @accent']);
+    expect(content.annotations[1].references).toEqual(['@Button', '@accent']);
+    expect(content.annotations[0]).not.toHaveProperty('refs');
+    expect(content.references).toEqual([
+      { mention: '@accent', kind: 'token', group: 'color', value: '#2f6f4f / #5fbf8a', uri: accent.uri },
+      { mention: '@Button', kind: 'component', uri: button.uri },
+    ]);
+    expect(Object.keys(content).at(-1)).toBe('references');
+    expect(JSON.parse(feedbackContent({ document: '/w/app', editor: 'design', annotations: [note('x')], message: '' }))).not.toHaveProperty('references');
+  });
 });

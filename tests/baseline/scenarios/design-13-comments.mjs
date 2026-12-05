@@ -6,10 +6,10 @@ export default {
   async run(session) {
     const { page } = session;
     await session.open();
-    await session.fullCanvas();
     const editor = session.editor();
 
-    await page.getByRole('button', { name: 'Show side panel' }).click();
+    // 宽视口下右侧面板默认展开
+    await editor.getByTestId('mdn-right-panel').waitFor();
     await session.settle();
     const comments = editor.getByTestId('mdn-tab-comments');
     const properties = editor.getByTestId('dc-mode-pro');

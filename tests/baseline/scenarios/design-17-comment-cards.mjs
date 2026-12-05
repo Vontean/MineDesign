@@ -38,6 +38,9 @@ export default {
 
     const preview = editor.getByTestId('mdn-comment-preview');
     const number = editor.getByTestId('mdn-comment-marker').filter({ hasText: /^20$/ });
+    // 只看画布标记：先收起默认展开的右侧面板
+    await page.getByRole('button', { name: 'Hide side panel' }).click();
+    await editor.getByTestId('mdn-right-panel').waitFor({ state: 'hidden' });
     await editor.getByTestId('dc-tool-comment').click();
     await number.waitFor();
     await session.shot('markers-only');
@@ -63,7 +66,7 @@ export default {
     const panel = editor.getByTestId('mdn-feedback');
     const edit = panel.getByTestId('mdn-feedback-edit-field');
     await edit.waitFor();
-    assert.equal(await edit.inputValue(), longText);
+    assert.equal(await edit.innerText(), longText);
     const geometry = await edit.evaluate(element => {
       const list = element.closest('ol');
       const visible = list.getBoundingClientRect();

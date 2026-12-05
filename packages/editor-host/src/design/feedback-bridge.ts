@@ -8,6 +8,7 @@
  * 界面语言独立于评论，在 shared/ui-locale.ts 中接收。
  */
 import type { EditorView, FeedbackItem, ResolvedFeedbackItem, ViewAction } from '@minedesign/contracts/editor-messages';
+import type { MentionCatalog, MentionRef } from '@minedesign/contracts/mentions';
 import type { ParentLink } from '@minedesign/editor-host';
 
 export interface HostFeedbackState {
@@ -16,6 +17,8 @@ export interface HostFeedbackState {
   status: string;
   canSend: boolean;
   busy: boolean;
+  /** 评论 @ 面板可引用的对象；外壳还没读到时省略。 */
+  mentions?: MentionCatalog;
 }
 
 export interface HostFeedbackCapability {
@@ -27,8 +30,8 @@ export interface HostFeedbackCapability {
   /** 把一条评论标为已解决：从列表与画布编号中消失，数据保留。 */
   resolve(id: string): void;
   restore(id: string): void;
-  /** 改一条评论的文字；空文字由面板拦下，外壳经批注模块再核对一次。 */
-  edit(id: string, text: string): void;
+  /** 改一条评论的文字与 @ 引用；空文字由面板拦下，外壳经批注模块再核对一次。 */
+  edit(id: string, text: string, refs?: MentionRef[]): void;
   copy(message: string): void;
   send(message: string): void;
   /** 运行时报告右侧面板是否显示；相同的值不重复发送。 */
@@ -48,6 +51,7 @@ const EMPTY: HostFeedbackState = { items: [], status: '', canSend: false, busy: 
 
 export function createFeedbackBridge(link: ParentLink): FeedbackBridge {
   let state = EMPTY;
+  let mentions: MentionCatalog | undefined;
   let anchors = new Map<string, string>();
   let panel: boolean | null = null;
   const listeners = new Set<() => void>();
@@ -58,7 +62,11 @@ export function createFeedbackBridge(link: ParentLink): FeedbackBridge {
       anchors = new Map(message.threads.map(thread => [thread.id, thread.anchor]));
     } else if (message.type === 'editor:feedback') {
       const { type: _type, ...next } = message;
-      state = next;
+      state = mentions ? { ...next, mentions } : next;
+      for (const listener of listeners) listener();
+    } else if (message.type === 'editor:mention-catalog') {
+      mentions = message.catalog;
+      state = { ...state, mentions };
       for (const listener of listeners) listener();
     } else if (message.type === 'editor:set-panel') {
       for (const listener of panelListeners) listener(message.open);
@@ -80,7 +88,7 @@ export function createFeedbackBridge(link: ParentLink): FeedbackBridge {
       remove: id => link.post({ type: 'editor:feedback-action', action: 'remove', id }),
       resolve: id => link.post({ type: 'editor:feedback-action', action: 'resolve', id }),
       restore: id => link.post({ type: 'editor:feedback-action', action: 'restore', id }),
-      edit: (id, text) => link.post({ type: 'editor:feedback-action', action: 'edit', id, text }),
+      edit: (id, text, refs) => link.post({ type: 'editor:feedback-action', action: 'edit', id, text, ...(refs ? { refs } : {}) }),
       copy: message => link.post({ type: 'editor:feedback-action', action: 'copy', message }),
       send: message => link.post({ type: 'editor:feedback-action', action: 'send', message }),
       panelChanged(open) {

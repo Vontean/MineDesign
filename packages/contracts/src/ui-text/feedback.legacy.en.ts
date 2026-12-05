@@ -16,7 +16,7 @@ export const en = {
   locate: (label: string) => `Show on artboard: ${label}`,
   composeTitle: 'Add comment',
   commentField: 'Comment',
-  commentPlaceholder: 'Add a comment…',
+  commentPlaceholder: 'Add a comment, type @ to reference components, tokens, assets or artboards…',
   add: 'Add',
   close: 'Close',
   saveTimeout: "Saving timed out. Your feedback is kept, try again.",

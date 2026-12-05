@@ -152,8 +152,8 @@ body[data-feedback="editor"] aside { display: none; }
 #annotation-list li:hover .row-action, .row-action:focus-visible { opacity: 1; }
 /* 编辑一条评论：输入框沿用输入区的外形，保存与取消在右下 */
 .comment-edit { grid-column: 2; display: flex; flex-direction: column; gap: calc(var(--mdn-space) * 2); margin-top: 2px; }
-.comment-edit textarea { box-sizing: border-box; min-height: 52px; max-height: 360px; padding: 6px 8px; border: 0; border-radius: var(--mdn-radius-md); background: var(--mdn-elevated); box-shadow: 0 0 0 1px var(--mdn-border); color: var(--mdn-text); outline: none; overflow-y: auto; resize: vertical; line-height: 1.43; }
-.comment-edit textarea:focus { box-shadow: 0 0 0 1px var(--mdn-border-strong); }
+.comment-edit .comment-edit-field { box-sizing: border-box; min-height: 52px; max-height: 360px; padding: 6px 8px; border: 0; border-radius: var(--mdn-radius-md); background: var(--mdn-elevated); box-shadow: 0 0 0 1px var(--mdn-border); color: var(--mdn-text); outline: none; overflow-y: auto; resize: vertical; line-height: 1.43; }
+.comment-edit .comment-edit-field:focus { box-shadow: 0 0 0 1px var(--mdn-border-strong); }
 .comment-edit-actions { display: flex; justify-content: flex-end; gap: calc(var(--mdn-space) * 2); }
 .comment-edit-actions .btn { padding: 0 calc(var(--mdn-space) * 3); }
 .comment-edit-actions .btn-solid { border-radius: var(--mdn-radius-full); }
@@ -186,7 +186,7 @@ textarea::placeholder { color: var(--mdn-text-tertiary); }
 .comment-composer { position: fixed; inset: 0; z-index: 30; pointer-events: none; }
 .comment-pin { position: fixed; left: calc(var(--pin-x) - 2px); top: calc(var(--pin-y) - 26px); width: 28px; height: 28px; fill: var(--mdn-comment-pointer); stroke: #fff; stroke-width: 2; }
 .comment-bar { position: fixed; display: flex; align-items: flex-end; gap: calc(var(--mdn-space) * 2); width: min(360px, calc(100vw - 32px)); padding: calc(var(--mdn-space) * 1.5) calc(var(--mdn-space) * 1.5) calc(var(--mdn-space) * 1.5) calc(var(--mdn-space) * 4); border-radius: 22px; background: var(--mdn-elevated); box-shadow: var(--mdn-shadow-overlay); pointer-events: auto; }
-.comment-bar textarea { flex: 1; min-width: 0; height: 32px; padding: 6px 0; border: 0; background: transparent; color: var(--mdn-text); outline: none; resize: none; line-height: 20px; }
+.comment-bar .mdn-mention-field { flex: 1; min-width: 0; min-height: 32px; max-height: 120px; box-sizing: border-box; padding: 6px 0; overflow-y: auto; color: var(--mdn-text); line-height: 20px; }
 .comment-submit { display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: var(--mdn-control-md); height: var(--mdn-control-md); padding: 0; border: 0; border-radius: var(--mdn-radius-full); background: var(--mdn-solid); color: var(--mdn-on-solid); cursor: pointer; }
 .comment-submit:hover:not(:disabled) { background: var(--mdn-solid-hover); }
 .comment-submit:disabled { background: color-mix(in srgb, var(--mdn-text) 38%, transparent); cursor: default; }

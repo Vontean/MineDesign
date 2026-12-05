@@ -22,6 +22,7 @@ export function createServiceClient({app,apiBase,fetchImpl=(...args)=>fetch(...a
     restoreAnnotation:(id,restore)=>call('annotations',{id,restore}),
     prepareFeedback:id=>call('prepareFeedback',{id}),
     resolveFeedback:({path,kind,ids})=>call('resolveFeedback',{path,kind,ids}),
+    references:id=>call('references',{id}),
     http:args=>call('http',args),
     events:args=>call('events',args),
     shell:build=>call('shell',{build}),

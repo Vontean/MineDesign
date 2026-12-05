@@ -13665,7 +13665,7 @@ html[data-theme-switching] *::after {
   gap: 8px;
   margin-top: 2px;
 }
-.mdn-feedback-edit textarea {
+.mdn-feedback-edit .mdn-feedback-edit-field {
   box-sizing: border-box;
   min-height: 52px;
   max-height: 360px;
@@ -13680,7 +13680,7 @@ html[data-theme-switching] *::after {
   resize: vertical;
   outline: none;
 }
-.mdn-feedback-edit textarea:focus {
+.mdn-feedback-edit .mdn-feedback-edit-field:focus {
   box-shadow: 0 0 0 1px var(--cds-border-strong);
 }
 .mdn-feedback-edit-actions {

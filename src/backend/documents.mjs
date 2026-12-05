@@ -5,6 +5,7 @@ import path from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
 import { inside } from './workspace.mjs';
 import { projectOf } from './projects.mjs';
+import { referenceCatalog } from './references.mjs';
 import { readCanvasInfo, checkCanvas } from '@minedesign/design-files';
 import { readDesignSystemInfo, checkDesignSystem } from '@minedesign/design-system-files';
 
@@ -114,5 +115,10 @@ export function createDocumentService({workspace, editors, origin, annotationRoo
     const notes=draftAnnotations(await annotations(id));
     return {version,annotations:notes,stale:notes.some(note=>!note.sourceVersion||note.sourceVersion!==version)};
   }
-  return {open, check, importAsset, annotations, resolveAnnotations, resolveFeedback, prepareFeedback, documents:()=>[...opened.values()]};
+  // 评论 @ 面板的可引用对象；按打开时记录的项目归属找关联设计系统
+  async function references(id){
+    const doc=opened.get(id);if(!doc)throw serviceError('unknown_document','未知作品');
+    return referenceCatalog(doc);
+  }
+  return {open, check, importAsset, annotations, resolveAnnotations, resolveFeedback, prepareFeedback, references, documents:()=>[...opened.values()]};
 }

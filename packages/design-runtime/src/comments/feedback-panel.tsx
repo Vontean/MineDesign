@@ -18,6 +18,8 @@ import { CdsIsland } from "../platform/cds-island";
 import { MenuMenuAssignValue as Menu } from "../cds/menu/menu";
 import { parseDesignCommentAnchor } from "./anchor-codec";
 import { commentRevealTarget } from "./thread-placement";
+import { mentionRefsInText } from "@minedesign/contracts/mentions";
+import { MentionField, MentionText } from "./mention-field";
 
 function useUiText(): Dynamic {
   const locale = React.useSyncExternalStore(subscribeUiLocale, getUiLocale, getUiLocale);
@@ -28,7 +30,7 @@ let draft = "";
 const editMinHeight = 52;
 const editAutoMaxHeight = 240;
 
-function syncEditHeight(field: HTMLTextAreaElement, autoHeightRef: { current: number | null }, manualResizeRef: { current: boolean }): void {
+function syncEditHeight(field: HTMLElement, autoHeightRef: { current: number | null }, manualResizeRef: { current: boolean }): void {
   if (manualResizeRef.current) return;
   if (autoHeightRef.current !== null && Math.abs(field.offsetHeight - autoHeightRef.current) > 2) {
     manualResizeRef.current = true;
@@ -105,17 +107,23 @@ function FeedbackPanel({ host, adding = false, artboards = [], editRequest, cons
     }
     if (viewingResolved) setShowResolved(false);
     if (!matchesScope(host.anchorFor(item.id))) setSelectedOnly(false);
-    setEditing((current: Dynamic) => current?.id === item.id ? current : { id: item.id, text: item.text });
+    setEditing((current: Dynamic) => current?.id === item.id ? current : { id: item.id, text: item.text, refs: item.refs ?? [] });
   }, [editRequest]);
   React.useLayoutEffect(() => {
     editAutoHeightRef.current = null;
     editManualResizeRef.current = false;
-    const field = editFieldRef.current as HTMLTextAreaElement | null;
+    const field = editFieldRef.current as HTMLElement | null;
     if (!field) return;
     syncEditHeight(field, editAutoHeightRef, editManualResizeRef);
     field.closest('li')?.scrollIntoView({ block: 'nearest' });
     field.focus({ preventScroll: true });
-    field.setSelectionRange(field.value.length, field.value.length);
+    // 光标放到末尾
+    const range = field.ownerDocument.createRange();
+    range.selectNodeContents(field);
+    range.collapse(false);
+    const selection = field.ownerDocument.getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
     if (editRequest && editingId === editRequest.id) consumeEditRequest?.(editRequest);
   }, [editingId, viewingResolved, selectedOnly, editRequest]);
   react.useEffect((): void => {
@@ -137,8 +145,8 @@ function FeedbackPanel({ host, adding = false, artboards = [], editRequest, cons
   const finishEdit = (save: boolean): void => {
     if (!editing) return;
     if (save) {
-      if (!editing.text.trim()) return;
-      host.edit(editing.id, editing.text);
+      if (!editing.text.trim() || editing.text.length > 4000) return;
+      host.edit(editing.id, editing.text, mentionRefsInText(editing.text, editing.refs ?? []));
     }
     focusAfterEdit.current = editing.id;
     setEditing(null);
@@ -196,7 +204,7 @@ function FeedbackPanel({ host, adding = false, artboards = [], editRequest, cons
                   element("span", null, item.label),
                   <ResolvedCommentTime value={item.resolvedAt} />,
                 ),
-                element("p", { className: "mdn-feedback-text" }, item.text),
+                <MentionText className="mdn-feedback-text" text={item.text} refs={item.refs} />,
                 element("div", { className: "mdn-feedback-row-actions" },
                   <Button
                     variant="ghost"
@@ -235,19 +243,20 @@ function FeedbackPanel({ host, adding = false, artboards = [], editRequest, cons
                       </span>) : null}
                   </div>
                   {editingId === item.id ? (<div className={"mdn-feedback-edit"}>
-                      <textarea
-                        ref={editFieldRef}
-                        rows={2}
-                        maxLength={4000}
-                        value={editing.text}
-                        aria-label={uiMessage("feedback.comments.editField", { n: item.n })}
-                        data-testid={"mdn-feedback-edit-field"}
-                        onChange={(event: Dynamic): void => {
-                          setEditing({ id: item.id, text: event.target.value });
-                          syncEditHeight(event.target, editAutoHeightRef, editManualResizeRef);
+                      <MentionField
+                        key={item.id}
+                        fieldRef={editFieldRef}
+                        text={editing.text}
+                        refs={editing.refs}
+                        catalog={state.mentions}
+                        label={uiMessage("feedback.comments.editField", { n: item.n })}
+                        testId={"mdn-feedback-edit-field"}
+                        onChange={(value, field): void => {
+                          setEditing({ id: item.id, text: value.text, refs: value.refs });
+                          syncEditHeight(field, editAutoHeightRef, editManualResizeRef);
                         }}
                         onKeyDown={(event: Dynamic): void => {
-                          // Enter 保存，Shift+Enter 换行，Esc 取消；Esc 不再交给画布（不退出评论模式）
+                          // Enter 保存，Shift+Enter 换行，Esc 取消；Esc 不再交给画布（不退出评论模式）。@ 面板打开时这些键由面板处理
                           if (event.key === "Escape") {
                             event.preventDefault();
                             event.stopPropagation();
@@ -270,14 +279,14 @@ function FeedbackPanel({ host, adding = false, artboards = [], editRequest, cons
                         <Button
                           variant={"primary"}
                           size={"sm"}
-                          disabled={!editing.text.trim()}
+                          disabled={!editing.text.trim() || editing.text.length > 4000}
                           data-testid={"mdn-feedback-edit-save"}
                           onClick={(): void => finishEdit(true)}
                         >
                           {uiMessage("feedback.comments.save")}
                         </Button>
                       </div>
-                    </div>) : (<p className={"mdn-feedback-text"}>{item.text}</p>)}
+                    </div>) : (<MentionText className={"mdn-feedback-text"} text={item.text} refs={item.refs} />)}
                   <div className={"mdn-feedback-row-actions"}>
                     {editingId === item.id ? null : (<Button
                         variant={"ghost"}
@@ -288,7 +297,7 @@ function FeedbackPanel({ host, adding = false, artboards = [], editRequest, cons
                         title={uiMessage("feedback.comments.edit")}
                         className={"mdn-feedback-row-action"}
                         data-testid={"mdn-feedback-edit"}
-                        onClick={(): void => setEditing({ id: item.id, text: item.text })}
+                        onClick={(): void => setEditing({ id: item.id, text: item.text, refs: item.refs ?? [] })}
                       />)}
                     <Button
                       variant={"ghost"}
