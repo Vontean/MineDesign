@@ -39,7 +39,9 @@ const SHELL_BINARY_DOWNLOAD_EXTENSIONS: Set<string> = new Set([
   "zip",
 ]);
 const DOWNLOAD_NAME_IGNORABLE_PATTERN: RegExp = /[\p{Cf}\p{Cs}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u2800\uFFFC\u{13441}\u{13442}\u{1D159}\u0000-\u001F\u007F-\u009F]/gu;
-var supportsShellSave: (
+const supportsShellSave: (
+  capability: unknown,
+) => capability is Editor.DownloadCapability = capabilityHasMethod("save") as (
   capability: unknown,
 ) => capability is Editor.DownloadCapability;
 var cachedDownloadsWithheld: boolean | undefined;
@@ -205,10 +207,3 @@ export {
   supportsShellSave,
   useDownloadsWithheld,
 };
-export function installEditorDownloadPermission(): () => void {
-  return () => {
-    supportsShellSave = capabilityHasMethod("save") as (
-      capability: unknown,
-    ) => capability is Editor.DownloadCapability;
-  };
-}

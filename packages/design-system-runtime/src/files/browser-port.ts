@@ -19,7 +19,9 @@ import { encodeFileUrlPath, fileContentBytes, fileContentContainsRuntimeMarkers,
 import { capabilityHasMethod, getOrLoadClaudeCapability } from "../host/claude-capabilities";
 
 const FILE_LISTING_PATH: string = "_files.json";
-var supportsFilesPublish: (value: unknown) => value is FilesPublishCapability;
+const supportsFilesPublish: (value: unknown) => value is FilesPublishCapability = capabilityHasMethod("publish") as (
+  value: unknown,
+) => value is FilesPublishCapability;
 const FILE_PUBLISH_WRITE_REVOKED_CODES: Set<Files.FilePublishFailureCode> = new Set([
   "not_writer",
   "not_declared",
@@ -1136,10 +1138,3 @@ export {
   parseFileShaListing,
   supportsFilesPublish,
 };
-export function installFilesBrowserPort(): () => void {
-  return () => {
-    supportsFilesPublish = capabilityHasMethod("publish") as (
-      value: unknown,
-    ) => value is FilesPublishCapability;
-  };
-}

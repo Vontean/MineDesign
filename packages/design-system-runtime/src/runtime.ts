@@ -32,20 +32,15 @@ import { installUiPropertyFocus } from "./ui/property-focus";
 import { installUiPropertyRow } from "./ui/property-row";
 import { installUiSelect } from "./ui/select";
 import { installUiToolbarControls } from "./ui/toolbar-controls";
-import { installUiArtifactShell } from "./files/ui/artifact-shell";
-import { installDocumentsSelfPublish } from "./documents/self-publish";
-import { installModelLibraries } from "./model/libraries";
 import { installModelSystemSync } from "./model/system-sync";
 import { installEditorExternalLinks } from "./editor/external-links";
 import { installEditorMarkdownCommit } from "./editor/markdown-commit";
 import { installEditorTypography } from "./editor/typography";
 import { installEditorAssetThumbnails } from "./editor/asset-thumbnails";
-import { installEditorDownloadPermission } from "./editor/download-permission";
 import { installFilesMigrationEngine } from "./files/migration-engine";
 import { installFilesUiHandoffRuntime } from "./files/ui/handoff-runtime";
 import { installFilesUiNavigationSearch } from "./files/ui/navigation-search";
 import { installFilesUiNavigation } from "./files/ui/navigation";
-import { installFilesBrowserPort } from "./files/browser-port";
 import { installFilesApplicationBoot } from "./files/application-boot";
 import { installFilesSingleFileMigrationBoot } from "./files/single-file-migration-boot";
 import { installFilesReopen } from "./files/reopen";
@@ -88,20 +83,15 @@ export function createDesignSystemRuntime(
     installUiPropertyRow(),
     installUiSelect(),
     installUiToolbarControls(),
-    installUiArtifactShell(),
-    installDocumentsSelfPublish(),
-    installModelLibraries(),
     installModelSystemSync(),
     installEditorExternalLinks(),
     installEditorMarkdownCommit(),
     installEditorTypography(),
     installEditorAssetThumbnails(),
-    installEditorDownloadPermission(),
     installFilesMigrationEngine(),
     installFilesUiHandoffRuntime(),
     installFilesUiNavigationSearch(),
     installFilesUiNavigation(),
-    installFilesBrowserPort(),
     installFilesApplicationBoot(),
     installFilesSingleFileMigrationBoot(),
     installFilesReopen(),

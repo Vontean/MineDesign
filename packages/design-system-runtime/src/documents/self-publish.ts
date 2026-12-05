@@ -12,7 +12,9 @@ const SELF_PUBLISH_PERMISSION_ERROR_CODES: string[] = [
   "capability_disabled",
   "capability_removed",
 ];
-var supportsSelfPublish: (value: unknown) => value is Host.SelfCapability;
+const supportsSelfPublish: (value: unknown) => value is Host.SelfCapability = capabilityHasMethod(
+  "publish",
+) as typeof supportsSelfPublish;
 const SELF_PUBLISH_ERROR_CODE_SET: Set<string> = new Set([
   "conflict",
   "not_writer",
@@ -107,10 +109,3 @@ export {
   selfPublishInstalled,
   supportsSelfPublish,
 };
-export function installDocumentsSelfPublish(): () => void {
-  return () => {
-    supportsSelfPublish = capabilityHasMethod(
-      "publish",
-    ) as typeof supportsSelfPublish;
-  };
-}

@@ -8,7 +8,7 @@ import type {
   ArtifactShellDocument,
   ArtifactShellUndo,
 } from "../../contracts/composition";
-import { loadJsxNamespace } from "../../dependencies";
+import { loadJsxNamespace, loadReactNamespace } from "../../dependencies";
 import { useHostSaveState } from "../../host/frame-bridge";
 import { toModuleNamespace } from "../../module-helpers";
 import { ArtifactLoadBoundary } from "../../ui/artifact-load-boundary";
@@ -26,12 +26,51 @@ const jsxForUiArtifactShell: JsxNamespace = toModuleNamespace(
   loadJsxNamespace(),
   1,
 );
-var ArtifactErrorBoundary: React.ComponentClass<
+class ArtifactErrorBoundary extends (
+  (loadReactNamespace().Component as typeof React.Component)
+)<
   React.PropsWithChildren,
   {
     error?: string;
   }
->;
+> {
+  declare props: React.PropsWithChildren;
+  state: {
+    error?: string;
+  } = {};
+  static getDerivedStateFromError(error: unknown) {
+    return {
+      error: error instanceof Error ? error.message : String(error),
+    };
+  }
+  componentDidCatch(error: unknown) {
+    try {
+      if (typeof reportError === "function") {
+        reportError(error);
+      }
+    } catch {}
+  }
+  render() {
+    if (this.state.error !== undefined) {
+      return (
+        <div
+          className={
+            "m-6 rounded-lg border border-border-line bg-panel p-4 text-sm"
+          }
+        >
+          {[<p className={"font-semibold"}>
+              {uiMessage("design-system.artifactShell.thisAppifactHitARenderingError")}
+            </p>, <p className={"mt-1 text-fg-muted"}>{this.state.error}</p>, <p className={"mt-2 text-fg-muted"}>
+              {
+                uiMessage("design-system.artifactShell.reloadToTryAgainIf")
+              }
+            </p>]}
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 function LocalStashRecoveryOffer<Seed>({
   doc: doc,
   undo: undo,
@@ -279,52 +318,3 @@ export {
   jsxForUiArtifactShell,
   LocalStashRecoveryOffer,
 };
-export function installUiArtifactShell(): () => void {
-  return () => {
-    ArtifactErrorBoundary = class ArtifactErrorBoundary extends (
-      (reactForUiDisclosure.Component as typeof React.Component)
-    )<
-      React.PropsWithChildren,
-      {
-        error?: string;
-      }
-    > {
-      declare props: React.PropsWithChildren;
-      state: {
-        error?: string;
-      } = {};
-      static getDerivedStateFromError(error: unknown) {
-        return {
-          error: error instanceof Error ? error.message : String(error),
-        };
-      }
-      componentDidCatch(error: unknown) {
-        try {
-          if (typeof reportError === "function") {
-            reportError(error);
-          }
-        } catch {}
-      }
-      render() {
-        if (this.state.error !== undefined) {
-          return (
-            <div
-              className={
-                "m-6 rounded-lg border border-border-line bg-panel p-4 text-sm"
-              }
-            >
-              {[<p className={"font-semibold"}>
-                  {uiMessage("design-system.artifactShell.thisAppifactHitARenderingError")}
-                </p>, <p className={"mt-1 text-fg-muted"}>{this.state.error}</p>, <p className={"mt-2 text-fg-muted"}>
-                  {
-                    uiMessage("design-system.artifactShell.reloadToTryAgainIf")
-                  }
-                </p>]}
-            </div>
-          );
-        }
-        return this.props.children;
-      }
-    };
-  };
-}
