@@ -7,6 +7,7 @@ import { PickerRuntimeScriptTAppAccentConfig } from "../../editor/picker/runtime
 import { SelectionRing } from "../../cds/components/selection-ring";
 import { ViewportScaleThreshold, ViewportScale } from "../viewport-store";
 import { artboardExportMenuItems } from "../../export/artboard-menu";
+import type { FlowExportOptions } from "../../editor/capture/paper-and-scale";
 import { artboardOverlayIdPrefixes, shouldPassFileDropThroughOverlay } from "../hit-testing";
 import { artboardPositionAnnouncement, AccessibilityAnnouncementsResolvedValue } from "../../editor/accessibility/announcements";
 import { artboardRadiusCss } from "../../platform/file-content";
@@ -118,7 +119,7 @@ interface ArtboardSlotViewProps {
     artboardPanel: { file: string; open: boolean } | null;
     manifest: { artboards: readonly Artboard[] };
     exportDisabledReason: string | null | undefined;
-    exportRules: unknown;
+    exportRules: FlowExportOptions;
     onExportArtboard: FileCallback;
     onExportArtboardPdf: FileCallback;
     onExportArtboardHtmlZip: FileCallback;

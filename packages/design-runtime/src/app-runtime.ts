@@ -128,8 +128,6 @@ import { installExportPdfTextEncoding } from "./export/pdf/text-encoding";
 import { installExportPdfTextOperators } from "./export/pdf/text-operators";
 import { installExportPdfLanguage } from "./export/pdf/language";
 import { installExportPdfDocument } from "./export/pdf/document";
-import { installExportAnalytics } from "./editor/capture/analytics";
-import { installExportDelivery } from "./editor/capture/delivery";
 import { installExportCaptureViewport } from "./editor/capture/capture-viewport";
 import { installExportCaptureWarnings } from "./editor/capture/capture-warnings";
 import { installExportPdfCapture } from "./export/pdf/capture";
@@ -446,7 +444,6 @@ import { installCanvasChrome } from "./canvas/chrome";
 import { installCanvasCreationPrompt } from "./canvas/creation-prompt";
 import { installCanvasCreationProgress } from "./canvas/creation-progress";
 import { installExportUploadedAssets } from "./export/uploaded-assets";
-import { installExportStandaloneBootstrap } from "./export/standalone-bootstrap";
 import { installExportStandaloneHtml } from "./export/standalone-html";
 import { installExportCssAssets } from "./export/css-assets";
 import { installExportCompressionIntegrity } from "./export/compression-integrity";
@@ -667,8 +664,6 @@ export function createDesignRuntime(
     installExportPdfTextOperators(),
     installExportPdfLanguage(),
     installExportPdfDocument(),
-    installExportAnalytics(),
-    installExportDelivery(),
     installExportCaptureViewport(),
     installExportCaptureWarnings(),
     installExportPdfCapture(),
@@ -985,7 +980,6 @@ export function createDesignRuntime(
     installCanvasCreationPrompt(),
     installCanvasCreationProgress(),
     installExportUploadedAssets(),
-    installExportStandaloneBootstrap(),
     installExportStandaloneHtml(),
     installExportCssAssets(),
     installExportCompressionIntegrity(),

@@ -5,7 +5,7 @@ import {
 import { buildCaptureScript } from "../../editor/capture/capture-script";
 import { ExportCaptureViewportLabel, lockCaptureViewport } from "../../editor/capture/capture-viewport";
 import { collectCaptureWarnings, countMatchingExportWarnings, ExportCaptureWarningsItems, FONT_FALLBACK_WARNING_PHRASES as ExportCaptureWarningsItemsForCapture } from "../../editor/capture/capture-warnings";
-import { ExportDeliveryCapMsFinishAnimationsConfig, ExportDeliveryCapMsFinishAnimationsEagerImagesConfig } from "../../editor/capture/delivery";
+import { settleAnimationsOnly, settleWithImages } from "../../editor/capture/delivery";
 import { isLanguageTag } from "./language";
 import { normalizePdfLink } from "./link-annotations";
 import { maxListItemIndex as pdfTextOperatorsLimit } from "./text-operators";
@@ -374,8 +374,8 @@ async function captureArtboardPdfPages(
 ): Promise<Dynamic> {
   let settleConfiguration: Dynamic = waitForSettle
       ? captureContext?.flow
-        ? ExportDeliveryCapMsFinishAnimationsConfig
-        : ExportDeliveryCapMsFinishAnimationsEagerImagesConfig
+        ? settleAnimationsOnly
+        : settleWithImages
       : null,
     viewportLock: Dynamic = await lockCaptureViewport(
       browserPage,

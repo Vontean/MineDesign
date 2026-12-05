@@ -2,7 +2,7 @@
 import {
   type Dynamic,
 } from "../../runtime-types";
-import { ExportDeliveryCapMsFinishAnimationsEagerImagesConfig } from "./delivery";
+import { settleWithImages } from "./delivery";
 import { exportHeightTolerance } from "./paper-and-scale";
 import { maxCanvasItemDimension as MAX_CANVAS_ITEM_DIMENSION } from "../../platform/file-content";
 
@@ -217,7 +217,7 @@ async function withCaptureViewport(
       captureClient,
       viewportSize,
       finishAnimations
-        ? ExportDeliveryCapMsFinishAnimationsEagerImagesConfig
+        ? settleWithImages
         : null,
     );
   try {
