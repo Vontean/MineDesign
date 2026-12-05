@@ -25,9 +25,10 @@ function recentProjects(records){
 
 export function createStart({root,mac,canSend,unavailableTip,onOpen,onPick,onSend,onError}){
   let records=[],canPick=false,group='design',starter=null,doneTimer,picking=false;
-  const field=el('textarea',{className:'start-field',rows:3});
+  const field=el('textarea',{className:'start-field',rows:2});
+  const seg=el('div',{className:'segmented start-seg'});seg.setAttribute('role','radiogroup');
   const send=el('button',{type:'button',className:'btn btn-solid start-send'});
-  const composer=el('div',{className:'start-composer'},field,el('div',{className:'start-foot'},send));
+  const composer=el('div',{className:'start-composer'},field,el('div',{className:'start-foot'},seg,send));
   const starters=el('div',{className:'start-starters'});
   const browse=el('button',{type:'button',className:'btn btn-ghost start-browse'});
   const title=el('h2',{id:'start-title',className:'start-title'});
@@ -51,13 +52,14 @@ export function createStart({root,mac,canSend,unavailableTip,onOpen,onPick,onSen
     sync();
   }
   function renderStarters(){
-    const seg=el('div',{className:'segmented start-seg'});seg.setAttribute('role','radiogroup');seg.setAttribute('aria-label',uiMessage('start.typeLabel'));
-    for(const [value,key] of [['design','start.typeDesign'],['system','start.typeSystem']]){
+    seg.setAttribute('aria-label',uiMessage('start.typeLabel'));
+    seg.replaceChildren(...[['design','start.typeDesign'],['system','start.typeSystem']].map(([value,key])=>{
       const b=el('button',{type:'button',textContent:uiMessage(key)});b.setAttribute('role','radio');b.setAttribute('aria-checked',String(group===value));
-      b.onclick=()=>{group=value;renderStarters();starters.querySelector('[aria-checked="true"]').focus();};seg.append(b);
-    }
+      b.onclick=()=>{group=value;renderStarters();seg.querySelector('[aria-checked="true"]').focus();};
+      return b;
+    }));
     const current=currentStarter();
-    starters.replaceChildren(seg,...STARTERS[group].map(([id,node])=>{
+    starters.replaceChildren(...STARTERS[group].map(([id,node])=>{
       const chip=el('button',{type:'button',className:'start-chip',title:uiMessage(`start.starters.${id}.hint`)},icon(node),el('span',{textContent:uiMessage(`start.starters.${id}.title`)}));
       chip.setAttribute('aria-pressed',String(current===id));
       // 起点只填入输入框，用户改完再发送
@@ -81,7 +83,7 @@ export function createStart({root,mac,canSend,unavailableTip,onOpen,onPick,onSen
     root.dataset.scene=recent?'recent':'ask';
     title.textContent=uiMessage(recent?'start.recentTitle':'start.askTitle');
     list.hidden=!recent;list.replaceChildren(...projects.map(row));
-    field.rows=recent?2:3;
+    field.rows=2;
     field.placeholder=uiMessage(recent?'start.placeholderRecent':'start.placeholderEmpty');
     field.setAttribute('aria-label',uiMessage('start.fieldLabel'));
     // 切换语言时，若输入框里就是某个起点的原文，换成新语言的版本
