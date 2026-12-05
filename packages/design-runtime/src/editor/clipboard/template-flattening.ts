@@ -187,11 +187,11 @@ function flattenSelectionTemplates(
   let selectedElements: Dynamic = selectedRootElementIds(editorApi, [
       ...new Set<number>(
         selectedIds.map(
-          (id: string): Dynamic =>
+          (id: number): Dynamic =>
             promoteSvgShapeToRoot(editorApi, id),
         ),
       ),
-    ]).map((id: string): Dynamic => editorApi.element(id)),
+    ]).map((id: number): Dynamic => editorApi.element(id)),
     wrappedHtml: Dynamic = html;
   for (
     let ancestor: Dynamic = selectedElements[0]?.parentElement ?? null;

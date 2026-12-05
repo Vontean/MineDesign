@@ -9,7 +9,7 @@ import { getDcPropsJson, setDcScript } from "../html/dc-props";
 import { DcEditorModel } from "./dc-editor-model";
 import { loadDcModelEntry } from "./load-entry";
 import { consumeLocalFileEcho, expectLocalFileEcho, markLocalFileChange, normalizeProjectFilePath } from "./file-echoes";
-import { isRecentlyEditedFile, ModelHistoryRebaseDelete, isHistoryRebaseEnabled, captureHistoryRebaseNow, ModelHistoryRebaseUndo, rebaseModelHistory } from "./history-rebase";
+import { isRecentlyEditedFile, consumeRecentFileEdit, isHistoryRebaseEnabled, captureHistoryRebaseNow, reportHistoryRebase, rebaseModelHistory } from "./history-rebase";
 import { adoptModelVersion, DcModelKey, getPreDragBaseline, ModelModelStateConstant, ModelModelStateDataDcDraggingDataDcDragParentDataDcDragFollowerValues, rebuildModelTemplate, recordModelUndo, serializeAsyncFileTask, serializeStableModel, warnUnreadableDcDocument } from "./model-state";
 import { clearSavedPendingProps, getPendingPropKeys } from "./pending-props";
 import { publishModelChanges } from "./publishing";
@@ -288,11 +288,11 @@ function useDcModel(
             entry.carriedEditCount = 0;
             entry.src = diskSource;
             mirroredSourceRef.current.delete(name);
-            let rebaseHandled: Dynamic = ModelHistoryRebaseDelete(
+            let rebaseHandled: Dynamic = consumeRecentFileEdit(
               entry.path,
             );
             isHistoryRebaseEnabled() && !rebaseHandled
-              ? ModelHistoryRebaseUndo(
+              ? reportHistoryRebase(
                   name,
                   rebaseModelHistory(
                     entry,
@@ -767,13 +767,13 @@ function useDcModel(
     ),
     syncEntry: Dynamic = (0, reactOutlineAnnotations.useCallback)(
       async (
-        name?: string,
+        name: string,
         entry?: Dynamic,
         syncOptions?: Dynamic,
       ): Promise<Dynamic> => {
         if (isRecentlyEditedFile(entry.path)) {
           await refreshFromDisk(name);
-          ModelHistoryRebaseDelete(entry.path);
+          consumeRecentFileEdit(entry.path);
           if (
             !(
               entry.dirty ||
@@ -904,11 +904,11 @@ function useDcModel(
           );
           entry.src = diskSource;
           if (templateChanged) {
-            let rebaseHandled: Dynamic = ModelHistoryRebaseDelete(
+            let rebaseHandled: Dynamic = consumeRecentFileEdit(
               entry.path,
             );
             isHistoryRebaseEnabled() && !rebaseHandled
-              ? ModelHistoryRebaseUndo(
+              ? reportHistoryRebase(
                   name,
                   rebaseModelHistory(
                     entry,

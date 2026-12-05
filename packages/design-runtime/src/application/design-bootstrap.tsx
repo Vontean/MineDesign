@@ -14,7 +14,7 @@ import { clearPendingFileOverlay, setPublishedFileReferences } from "../design-s
 import { closeEditorToast, showEditorActionToast, showEditorToast } from "../editor/chrome/pending-toasts";
 import { announce } from "../editor/accessibility/announcer";
 import { setEditorOwnsUndoProbe, setUndoGestureObserver } from "../editor/history-ownership";
-import { ModelHistoryRebaseHandler, ModelHistoryRebaseSet, getCapturedHistoryRebaseNow } from "../editor/model/history-rebase";
+import { configureHistoryRebase, markRecentFileEdit, getCapturedHistoryRebaseNow } from "../editor/model/history-rebase";
 import { describeMergeField, mergeDcDocuments } from "../editor/model/three-way-merge";
 import { currentEditingArtboardPath } from "../editor/session/artboard-state";
 import { toModuleNamespace } from "../module-helpers";
@@ -815,7 +815,7 @@ async function bootDesignDocument({
     (eventName?: Dynamic, eventPayload?: Dynamic): Dynamic =>
       hotDebugger.event(eventName, eventPayload),
   );
-  ModelHistoryRebaseHandler(
+  configureHistoryRebase(
     true,
     (board?: Dynamic, rebasePayload?: Dynamic): Dynamic =>
       hotDebugger.event("undo-rebased", {
@@ -878,7 +878,7 @@ async function bootDesignDocument({
         // 合并与历史重定基属于编辑器层；转发调用，保持在调用时读取模块值
         boardMerge: {
           merge: (base: string, mine: string, theirs: string): Dynamic => mergeDcDocuments(base, mine, theirs),
-          rebaseHistory: (relativePath: string): void => ModelHistoryRebaseSet(relativePath),
+          rebaseHistory: (relativePath: string): void => markRecentFileEdit(relativePath),
           describeField: (detail: Dynamic): string => describeMergeField(detail),
         },
         onSaveDropped: showOverwrittenEditNotice,

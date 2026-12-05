@@ -275,7 +275,6 @@ import { installEditorModelFileEchoes } from "./editor/model/file-echoes";
 import { installEditorModelPendingProps } from "./editor/model/pending-props";
 import { installEditorModelPublishing } from "./editor/model/publishing";
 import { installEditorModelThreeWayMerge } from "./editor/model/three-way-merge";
-import { installEditorModelHistoryRebase } from "./editor/model/history-rebase";
 import { installEditorModelModelState } from "./editor/model/model-state";
 import { installEditorModelUseDcModel } from "./editor/model/use-dc-model";
 import { installEditorComponentsPropCache } from "./editor/components/prop-cache";
@@ -454,7 +453,6 @@ import { installCanvasArtboardFrame } from "./canvas/artboard-frame";
 import { installCanvasLayoutGuides } from "./canvas/layout-guides";
 import { installCommentsAreaDrawing } from "./comments/area-drawing";
 import { installCommentsPointer } from "./comments/pointer";
-import { installCanvasPageOperations } from "./canvas/page-operations";
 import { installCanvasSpacePan } from "./canvas/space-pan";
 import { installCanvasKeyboardActivation } from "./canvas/keyboard-activation";
 import { installCommentsCanvasController } from "./comments/canvas-controller";
@@ -845,7 +843,6 @@ export function createDesignRuntime(
     installEditorModelPendingProps(),
     installEditorModelPublishing(),
     installEditorModelThreeWayMerge(),
-    installEditorModelHistoryRebase(),
     installEditorModelModelState(),
     installEditorModelUseDcModel(),
     installEditorComponentsPropCache(),
@@ -1024,7 +1021,6 @@ export function createDesignRuntime(
     installCanvasLayoutGuides(),
     installCommentsAreaDrawing(),
     installCommentsPointer(),
-    installCanvasPageOperations(),
     installCanvasSpacePan(),
     installCanvasKeyboardActivation(),
     installCommentsCanvasController(),

@@ -553,7 +553,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
         ? [...selectedNotes][0]
         : null,
     selectArtboard: Dynamic = useLatestCallback(
-      (file?: string, isToggle?: Dynamic): Dynamic =>
+      (file: string, isToggle?: Dynamic): Dynamic =>
         onSelectObjects(
           boardSelectionItems({
             file: file,

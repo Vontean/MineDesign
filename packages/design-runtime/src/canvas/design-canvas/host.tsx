@@ -193,7 +193,7 @@ export function buildHostedEditorCanvasApi(deps: HostedCanvasContext): Dynamic {
               title: board.title ?? board.file.replace(/\.dc\.html$/, ""),
             }),
           ),
-        pageIs: (pageId: string): Dynamic =>
+        pageIs: (pageId: (id: string) => boolean): Dynamic =>
           isCanvasPageMatch(
             pageId,
             deps.document.activePage.current,

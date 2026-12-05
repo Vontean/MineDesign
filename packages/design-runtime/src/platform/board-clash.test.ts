@@ -4,7 +4,7 @@ import { installPlatformFileContent } from "./file-content";
 import { installPlatformIndexMerge } from "./index-merge";
 import { installPlatformProjectPaths } from "./project-paths";
 import { installPlatformSha256, PlatformSha256Encode, sha256Fallback } from "./sha256";
-import { installEditorModelHistoryRebase, ModelHistoryRebaseSet } from "../editor/model/history-rebase";
+import { markRecentFileEdit } from "../editor/model/history-rebase";
 import { describeMergeField, installEditorModelThreeWayMerge, mergeDcDocuments } from "../editor/model/three-way-merge";
 import { createBoardClashes } from "./board-clash";
 
@@ -38,7 +38,6 @@ beforeAll(() => {
   installPlatformProjectPaths()();
   installPlatformSha256()();
   installPlatformIndexMerge()();
-  installEditorModelHistoryRebase()();
   installEditorModelThreeWayMerge()();
 });
 
@@ -90,7 +89,7 @@ function setup(options: Record<string, unknown> = {}, initialFiles: Record<strin
       onBoardClash: (offer: any) => offers.push(offer),
       boardMerge: {
         merge: (base: string, mine: string, theirs: string) => mergeDcDocuments(base, mine, theirs),
-        rebaseHistory: (relativePath: string) => ModelHistoryRebaseSet(relativePath),
+        rebaseHistory: (relativePath: string) => markRecentFileEdit(relativePath),
         describeField: (detail: unknown) => describeMergeField(detail),
       },
       ...options,

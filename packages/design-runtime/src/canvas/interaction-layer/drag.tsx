@@ -6,7 +6,7 @@ import { rectangleSnapGuides } from "../../editor/geometry/snapping";
 import { rotatedAnnotationBounds } from "../../platform/file-content";
 import { type Dynamic } from "../../runtime-types";
 import { unionRects } from "../../editor/geometry/resize";
-import type { SessionSelection } from "../../contracts/canvas";
+import type { BoardSelection } from "../../editor/selection/canvas-selection";
 
 /** 宿主正在拖入文件时（streamDragFile 存在）运行的 effect：监听全局指针事件，把鼠标在画布上的坐标以 move、up、cancel、stale 回报给宿主拖放。 */
 export function subscribeHostDragPointer(deps: { readonly clientToCanvasPoint: Dynamic; readonly streamDragFile: Dynamic; readonly canvasRootRef: Dynamic; readonly onHostDragRef: Dynamic }): Dynamic {
@@ -83,10 +83,10 @@ export function subscribeHostDragPointer(deps: { readonly clientToCanvasPoint: D
   }
 
 /** 按住画板标题栏或便签开始拖动时运行：捕获指针，收集要一起移动的画板与便签（按 Alt 时准备复制），计算吸附参照，并在 Ctrl/Esc 等按键下切换或取消拖动。 */
-export function beginBoardDrag(deps: { readonly trackPointerGesture: Dynamic; readonly endBoardDrag: Dynamic; readonly manifest: Dynamic; readonly onDuplicateObjects: Dynamic; readonly trackGesture: Dynamic; readonly annotationBoxRef: Dynamic; readonly endBoardDragRef: Dynamic; readonly updateBoardDragRef: Dynamic; readonly dragSessionRef: Dynamic }, pointerEvent?: Dynamic,
-      dragTarget?: Dynamic,
-      fallbackBox?: Dynamic,
-      selection?: SessionSelection,
+export function beginBoardDrag(deps: { readonly trackPointerGesture: Dynamic; readonly endBoardDrag: Dynamic; readonly manifest: Dynamic; readonly onDuplicateObjects: Dynamic; readonly trackGesture: Dynamic; readonly annotationBoxRef: Dynamic; readonly endBoardDragRef: Dynamic; readonly updateBoardDragRef: Dynamic; readonly dragSessionRef: Dynamic }, pointerEvent: Dynamic,
+      dragTarget: Dynamic,
+      fallbackBox: Dynamic,
+      selection: BoardSelection,
       onClick?: Dynamic,
       shouldFocus: Dynamic = false): Dynamic {
       if (pointerEvent.button !== 0) return;
@@ -303,10 +303,10 @@ export function beginBoardDrag(deps: { readonly trackPointerGesture: Dynamic; re
     }
 
 /** 其他手势通过 canvas.start 接管为画板拖动时运行：结束旧的拖动，按当前选择收集画板与便签，记录起点与原位置，建立拖动状态。 */
-export function beginHandedOffBoardDrag(deps: { readonly manifestRef: Dynamic; readonly endBoardDragRef: Dynamic; readonly dragSessionRef: Dynamic }, moveCallback?: Dynamic,
-      pointerId?: Dynamic,
-      dragTarget?: Dynamic,
-      selection?: SessionSelection,
+export function beginHandedOffBoardDrag(deps: { readonly manifestRef: Dynamic; readonly endBoardDragRef: Dynamic; readonly dragSessionRef: Dynamic }, moveCallback: Dynamic,
+      pointerId: Dynamic,
+      dragTarget: Dynamic,
+      selection: BoardSelection,
       startX?: Dynamic,
       startY?: Dynamic): Dynamic {
       let previousDrag: Dynamic = deps.dragSessionRef.current;
