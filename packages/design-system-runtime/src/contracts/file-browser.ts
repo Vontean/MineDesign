@@ -142,7 +142,7 @@ export interface BrowserRowProps {
   kind: string;
   tip?: string;
   selected: boolean;
-  striped?: boolean;
+  lastInSection?: boolean;
   expanded: boolean;
   compact?: boolean;
   dimmed?: string;

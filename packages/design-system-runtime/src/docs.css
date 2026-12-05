@@ -810,22 +810,17 @@
 }
 
 .ds-files-section {
-  padding: 0 calc(var(--mdn-row-inset) + 8px) 6px;
-  background: var(--mdn-surface);
+  padding: 0 calc(var(--mdn-row-inset) + 8px);
+  border-bottom: 1px solid var(--mdn-border);
+  background: var(--mdn-section-bar);
   color: var(--mdn-text-secondary);
   font-size: var(--mdn-text-xs);
   font-weight: var(--mdn-weight-medium);
   line-height: 16px;
 }
 
-.ds-files-section:not(.ds-files-section-first)::before {
-  content: "";
-  position: absolute;
-  top: 14px;
-  left: calc(var(--mdn-row-inset) + 8px);
-  right: calc(var(--mdn-row-inset) + 10px);
-  height: 1px;
-  background: var(--mdn-border);
+.ds-files-section:not(.ds-files-section-first) {
+  border-top: 1px solid var(--mdn-border);
 }
 
 .ds-files-row {
@@ -838,8 +833,22 @@
   transition: background-color var(--mdn-duration) var(--mdn-ease);
 }
 
-.ds-files-row[data-striped="true"] {
-  background: var(--mdn-row-stripe);
+.ds-files-row:not([data-section-last="true"])::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 0;
+  height: 1px;
+  background: var(--mdn-border);
+  pointer-events: none;
+}
+
+.ds-files-row:hover::after,
+.ds-files-row[aria-selected="true"]::after,
+.ds-files-row:has(+ .ds-files-row:hover)::after,
+.ds-files-row:has(+ .ds-files-row[aria-selected="true"])::after {
+  opacity: 0;
 }
 
 .ds-files-row:hover {
@@ -864,10 +873,6 @@
 
 .ds-files-row[aria-disabled="true"]:hover {
   background: transparent;
-}
-
-.ds-files-row[aria-disabled="true"][data-striped="true"]:hover {
-  background: var(--mdn-row-stripe);
 }
 
 .ds-files-row-name {
