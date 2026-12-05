@@ -2,9 +2,13 @@ import type { OwnedBytes } from "../contracts/export";
 /** Restored application module; prepare first, initialize in original order. */
 import { encodeBinaryBase64 } from "./standalone-html";
 
-var exportIntegrityHashAlgorithms: Readonly<
+const exportIntegrityHashAlgorithms: Readonly<
   Record<string, string | undefined>
->;
+> = {
+    sha256: "SHA-256",
+    sha384: "SHA-384",
+    sha512: "SHA-512",
+  };
 async function gzipExportAsset(bytes: OwnedBytes): Promise<OwnedBytes> {
   let value = new CompressionStream("gzip"),
     writer = value.writable.getWriter();
@@ -48,12 +52,3 @@ export {
   gzipExportAsset,
   verifyExportAssetIntegrity,
 };
-export function installExportCompressionIntegrity(): () => void {
-  return () => {
-    exportIntegrityHashAlgorithms = {
-      sha256: "SHA-256",
-      sha384: "SHA-384",
-      sha512: "SHA-512",
-    };
-  };
-}

@@ -440,11 +440,6 @@ import { installCanvasChrome } from "./canvas/chrome";
 import { installCanvasCreationPrompt } from "./canvas/creation-prompt";
 import { installCanvasCreationProgress } from "./canvas/creation-progress";
 import { installExportUploadedAssets } from "./export/uploaded-assets";
-import { installExportStandaloneHtml } from "./export/standalone-html";
-import { installExportCssAssets } from "./export/css-assets";
-import { installExportCompressionIntegrity } from "./export/compression-integrity";
-import { installExportAssetResolver } from "./export/asset-resolver";
-import { installExportFontUsage } from "./export/font-usage";
 import { installExportStaticArtboard } from "./export/static-artboard";
 import { installExportHtmlProducer } from "./export/html-producer";
 import { installCanvasClaudeHandoff } from "./canvas/claude-handoff";
@@ -972,11 +967,6 @@ export function createDesignRuntime(
     installCanvasCreationPrompt(),
     installCanvasCreationProgress(),
     installExportUploadedAssets(),
-    installExportStandaloneHtml(),
-    installExportCssAssets(),
-    installExportCompressionIntegrity(),
-    installExportAssetResolver(),
-    installExportFontUsage(),
     installExportStaticArtboard(),
     installExportHtmlProducer(),
     installCanvasClaudeHandoff(),
