@@ -2,19 +2,39 @@ import type * as React from "react";
 import type * as Color from "../../contracts/color-controls";
 /** Restored application module; prepare first, initialize in original order. */
 
-var CONTRAST_HEX_PATTERN: RegExp;
-var CONTRAST_RGB_PATTERN: RegExp;
-var clampColorChannel_di: (channel: number) => number;
-var CONTRAST_RATIO_EPSILON: number;
-var CONTRAST_MINIMUMS: Record<
+const CONTRAST_HEX_PATTERN: RegExp = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+const CONTRAST_RGB_PATTERN: RegExp = /^rgba?\(\s*([\d.]+)(%?)[\s,]+([\d.]+)(%?)[\s,]+([\d.]+)(%?)(?:[\s,/]+([\d.]+)(%?))?\s*\)$/i;
+const clampColorChannel_di: (channel: number) => number = (channel: number) =>
+  channel < 0 ? 0 : channel > 1 ? 1 : channel;
+const CONTRAST_RATIO_EPSILON: number = 0.000000001;
+const CONTRAST_MINIMUMS: Record<
   NonNullable<Color.ContrastOptions["role"]>,
   number
->;
-var formatContrastRatio: (ratio: number) => string;
-var srgbToLinearChannel: (channel: number) => number;
-var linearToSrgbChannel: (channel: number) => number;
-var RGB_GAMUT_TOLERANCE: number;
-var rgbIsInGamut: (color: number[]) => boolean;
+> = {
+  text: 4.5,
+  largeText: 3,
+  graphic: 3,
+};
+const formatContrastRatio: (ratio: number) => string = (ratio: number) => {
+  let value = Math.floor((ratio + CONTRAST_RATIO_EPSILON) * 10) / 10;
+  if (value < 10 || !Number.isInteger(value)) {
+    return value.toFixed(1);
+  } else {
+    return String(value);
+  }
+};
+const srgbToLinearChannel: (channel: number) => number = (channel: number) =>
+  channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+const linearToSrgbChannel: (channel: number) => number = (channel: number) =>
+  channel <= 0.0031308
+    ? 12.92 * channel
+    : 1.055 * channel ** 0.4166666666666667 - 0.055;
+const RGB_GAMUT_TOLERANCE: number = 0.001953125;
+const rgbIsInGamut: (color: number[]) => boolean = (color) =>
+  color.every(
+    (channel: number) =>
+      channel >= -RGB_GAMUT_TOLERANCE && channel <= 1 + RGB_GAMUT_TOLERANCE,
+  );
 function parseContrastColor(text: string): Color.RgbaColor | undefined {
   let value = text.trim(),
     hexDigits = CONTRAST_HEX_PATTERN.exec(value)?.[1];
@@ -355,38 +375,3 @@ export {
   srgbToLinearChannel,
   worstContrastResult,
 };
-export function installUiColorContrast(): () => void {
-  return () => {
-    CONTRAST_HEX_PATTERN = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
-    CONTRAST_RGB_PATTERN =
-      /^rgba?\(\s*([\d.]+)(%?)[\s,]+([\d.]+)(%?)[\s,]+([\d.]+)(%?)(?:[\s,/]+([\d.]+)(%?))?\s*\)$/i;
-    clampColorChannel_di = (channel: number) =>
-      channel < 0 ? 0 : channel > 1 ? 1 : channel;
-    CONTRAST_RATIO_EPSILON = 0.000000001;
-    CONTRAST_MINIMUMS = {
-      text: 4.5,
-      largeText: 3,
-      graphic: 3,
-    };
-    formatContrastRatio = (ratio: number) => {
-      let value = Math.floor((ratio + CONTRAST_RATIO_EPSILON) * 10) / 10;
-      if (value < 10 || !Number.isInteger(value)) {
-        return value.toFixed(1);
-      } else {
-        return String(value);
-      }
-    };
-    srgbToLinearChannel = (channel: number) =>
-      channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
-    linearToSrgbChannel = (channel: number) =>
-      channel <= 0.0031308
-        ? 12.92 * channel
-        : 1.055 * channel ** 0.4166666666666667 - 0.055;
-    RGB_GAMUT_TOLERANCE = 0.001953125;
-    rgbIsInGamut = (color) =>
-      color.every(
-        (channel: number) =>
-          channel >= -RGB_GAMUT_TOLERANCE && channel <= 1 + RGB_GAMUT_TOLERANCE,
-      );
-  };
-}

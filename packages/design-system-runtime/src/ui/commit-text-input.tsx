@@ -16,9 +16,15 @@ import { CdsRoot } from "./overlays";
 import { joinClassNames } from "./property-icons";
 import { ToastProvider } from "./toast";
 
-var jsxSC: JsxNamespace;
-var reactJW: ReactNamespace;
-var jsxForUiCommitTextInput: JsxNamespace;
+const jsxSC: JsxNamespace = toModuleNamespace(loadJsxNamespace(), 1);
+const reactJW: ReactNamespace = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxForUiCommitTextInput: JsxNamespace = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
 function AppDesignProvider({ children: children }: React.PropsWithChildren) {
   useUiLocale();
   return (
@@ -230,16 +236,3 @@ export {
   jsxSC,
   reactJW,
 };
-export function installUiCommitTextInput(): () => void {
-  return () => {
-    jsxSC = toModuleNamespace(loadJsxNamespace(), 1);
-    reactJW = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxForUiCommitTextInput = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-  };
-}

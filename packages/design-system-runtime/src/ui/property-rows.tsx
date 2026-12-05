@@ -26,10 +26,14 @@ import { PropertyPopup } from "./property-popover";
 import { COLOR_SWATCH_CLASS, FieldButton, PropertyColorPreview, PropertyRow, propertyRowPressShouldIgnore } from "./property-row";
 import { Select } from "./select";
 
-var reactForUiPropertyRows: ReactNamespace;
-var jsxmq: JsxNamespace;
-var COLOR_CHIP_PATTERN: RegExp;
-var preventDefaultEvent: (event: React.SyntheticEvent) => void;
+const reactForUiPropertyRows: ReactNamespace = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxmq: JsxNamespace = toModuleNamespace(loadJsxNamespace(), 1);
+const COLOR_CHIP_PATTERN: RegExp = /^(?:#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})|rgba?\(\s*[\d.]+[\s,]+[\d.]+[\s,]+[\d.]+(?:[\s,/]+[\d.]+)?\s*\))$/i;
+const preventDefaultEvent: (event: React.SyntheticEvent) => void = (event: React.SyntheticEvent) =>
+  event.preventDefault();
 function NumberPropertyRow({
   label: label,
   value: numberValue,
@@ -610,16 +614,3 @@ export {
   reactForUiPropertyRows,
   useContrastResult,
 };
-export function installUiPropertyRows(): () => void {
-  return () => {
-    reactForUiPropertyRows = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxmq = toModuleNamespace(loadJsxNamespace(), 1);
-    COLOR_CHIP_PATTERN =
-      /^(?:#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})|rgba?\(\s*[\d.]+[\s,]+[\d.]+[\s,]+[\d.]+(?:[\s,/]+[\d.]+)?\s*\))$/i;
-    preventDefaultEvent = (event: React.SyntheticEvent) =>
-      event.preventDefault();
-  };
-}

@@ -6,9 +6,19 @@ import type * as Application from "../contracts/application";
 import { loadReactNamespace } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
 
-var reactAssetInteractions: typeof import("react");
-var reactAssetSelection: typeof import("react");
-var EMPTY_ASSET_SELECTION: Model.AssetSelection;
+const reactAssetInteractions: typeof import("react") = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const reactAssetSelection: typeof import("react") = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const EMPTY_ASSET_SELECTION: Model.AssetSelection = {
+  selected: [],
+  anchor: null,
+  focus: null,
+};
 function hasSelectionModifier(
   event: Pick<Editor.SelectionKeys, "metaKey" | "ctrlKey" | "altKey">,
 ): boolean {
@@ -207,20 +217,3 @@ export {
   selectAssetRange,
   useAssetSelection,
 };
-export function installEditorAssetSelection(): () => void {
-  return () => {
-    reactAssetInteractions = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    reactAssetSelection = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    EMPTY_ASSET_SELECTION = {
-      selected: [],
-      anchor: null,
-      focus: null,
-    };
-  };
-}

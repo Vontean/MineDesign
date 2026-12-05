@@ -12,24 +12,38 @@ import { documentCollectionPath, MAX_CARRIED_FILE_REFERRERS } from "./store-conv
 import { API_COLLECTION, ASSETS_COLLECTION, blobAbsoluteUrl, blobIdFromReference, CARRIED_FILE_FORMS, COMPONENTS_COLLECTION, DESIGN_SYSTEM_COLLECTIONS, documentPathForFile, encodeDocumentId, FILES_COLLECTION, FONTS_COLLECTION, isPendingBlobId, makeRemoteFileRecord, MAX_CARRIED_FILES_METADATA, MAX_SYNC_COLLECTION_BYTES, MAX_SYNC_DOCUMENT_BYTES, PREVIEWS_COLLECTION, RAW_TOKENS_DOCUMENT_PATH, rawDocumentPathForFile, SYSTEM_COLLECTION, SYSTEM_META_DOCUMENT_PATH, SYSTEM_SOURCE_DOCUMENT_PATH, SYSTEM_TOKENS_DOCUMENT_PATH, SYSTEM_UPGRADED_DOCUMENT_PATH, TOKENS_DOCUMENT_ID, validatedFilePathForDocument } from "./stored-file-codec";
 import { parseTokens } from "./tokens";
 
-var stringOrUndefined: (input: unknown) => string | undefined;
-var isStoredDocumentObject: (
-  input: unknown,
-) => input is Storage.DatabaseRecord;
-var REMOTE_FILE_MIME_TYPE_PATTERN: RegExp;
-var REMOTE_FILE_SHA256_PATTERN: RegExp;
-var safeBoundedRemoteFileText: (
+const stringOrUndefined: (input: unknown) => string | undefined = (candidateValue: unknown) =>
+  typeof candidateValue === "string" ? candidateValue : undefined;
+function isStoredDocumentObject(candidate: unknown): candidate is Storage.DatabaseRecord {
+  return typeof candidate === "object" && candidate !== null && !Array.isArray(candidate);
+}
+const REMOTE_FILE_MIME_TYPE_PATTERN: RegExp = /^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}\/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}$/;
+const REMOTE_FILE_SHA256_PATTERN: RegExp = /^[0-9a-f]{64}$/i;
+const safeBoundedRemoteFileText: (
   input: unknown,
   length: number,
-) => string | undefined;
-var EXTERNAL_URL_SCHEME_PATTERN: RegExp;
-var HTML_FILE_REFERENCE_PATTERN: RegExp;
-var CSS_FILE_REFERENCE_PATTERN: RegExp;
-var MARKDOWN_IMAGE_REFERENCE_PATTERN: RegExp;
-var sanitizeStoredReadmeCell: (input: string) => string;
-var STORED_README_CODE_DELIMITER: string;
-var storedReadmeCodeSpan: (input: string) => string;
-var STORED_FILES_GUIDANCE_HEADING: string;
+) => string | undefined = (items: unknown, maxLength: number) =>
+  typeof items === "string" &&
+  items.length <= maxLength &&
+  !/[\u0000-\u001f\u007f]/.test(items)
+    ? items
+    : undefined;
+const EXTERNAL_URL_SCHEME_PATTERN: RegExp = /^[a-z][a-z0-9+.-]*:/i;
+const HTML_FILE_REFERENCE_PATTERN: RegExp = /\b(?:src|href|poster)\s*=\s*(?:"([^"]*)"|'([^']*)')/gi;
+const CSS_FILE_REFERENCE_PATTERN: RegExp = /(?:^|[\s:,(])url\(\s*(?:"([^"]*)"|'([^']*)'|([^)"'\s]+))\s*\)/g;
+const MARKDOWN_IMAGE_REFERENCE_PATTERN: RegExp = /!\[[^\]]*\]\(\s*<?([^)>\s]+)>?(?:\s+"[^"]*")?\s*\)/g;
+const sanitizeStoredReadmeCell: (input: string) => string = (cell: string) =>
+  cell.replace(/[|\r\n]+/g, " ").trim();
+const STORED_README_CODE_DELIMITER: string = "`";
+function storedReadmeCodeSpan(text: string): string {
+  return STORED_README_CODE_DELIMITER +
+  sanitizeStoredReadmeCell(text).replaceAll(
+    STORED_README_CODE_DELIMITER,
+    "",
+  ) +
+  STORED_README_CODE_DELIMITER;
+}
+const STORED_FILES_GUIDANCE_HEADING: string = "**Where these live (this artifact’s store):**";
 function parseRemoteFileRecord(
   path: string,
   record: Storage.DatabaseRecord,
@@ -756,41 +770,3 @@ export {
   storedReadmeCodeSpan,
   stringOrUndefined,
 };
-export function installModelStoreCompose(): () => void {
-  return () => {
-    stringOrUndefined = (candidateValue: unknown) =>
-      typeof candidateValue === "string" ? candidateValue : undefined;
-    isStoredDocumentObject = (
-      candidate: unknown,
-    ): candidate is Storage.DatabaseRecord =>
-      typeof candidate === "object" && candidate !== null && !Array.isArray(candidate);
-    REMOTE_FILE_MIME_TYPE_PATTERN =
-      /^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}\/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}$/;
-    REMOTE_FILE_SHA256_PATTERN = /^[0-9a-f]{64}$/i;
-    safeBoundedRemoteFileText = (items: unknown, maxLength: number) =>
-      typeof items === "string" &&
-      items.length <= maxLength &&
-      !/[\u0000-\u001f\u007f]/.test(items)
-        ? items
-        : undefined;
-    EXTERNAL_URL_SCHEME_PATTERN = /^[a-z][a-z0-9+.-]*:/i;
-    HTML_FILE_REFERENCE_PATTERN =
-      /\b(?:src|href|poster)\s*=\s*(?:"([^"]*)"|'([^']*)')/gi;
-    CSS_FILE_REFERENCE_PATTERN =
-      /(?:^|[\s:,(])url\(\s*(?:"([^"]*)"|'([^']*)'|([^)"'\s]+))\s*\)/g;
-    MARKDOWN_IMAGE_REFERENCE_PATTERN =
-      /!\[[^\]]*\]\(\s*<?([^)>\s]+)>?(?:\s+"[^"]*")?\s*\)/g;
-    sanitizeStoredReadmeCell = (cell: string) =>
-      cell.replace(/[|\r\n]+/g, " ").trim();
-    STORED_README_CODE_DELIMITER = "`";
-    storedReadmeCodeSpan = (text: string): string =>
-      STORED_README_CODE_DELIMITER +
-      sanitizeStoredReadmeCell(text).replaceAll(
-        STORED_README_CODE_DELIMITER,
-        "",
-      ) +
-      STORED_README_CODE_DELIMITER;
-    STORED_FILES_GUIDANCE_HEADING =
-      "**Where these live (this artifact’s store):**";
-  };
-}

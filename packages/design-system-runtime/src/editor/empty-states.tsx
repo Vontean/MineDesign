@@ -10,9 +10,31 @@ import { UNCOMMENTABLE_PROPS } from "./comment-anchors";
 import { toModuleNamespace } from "../module-helpers";
 import { Button } from "../ui/buttons";
 
-var jsxEditorEmptyStates: typeof import("react/jsx-runtime");
-var EMPTY_SECTION_HINTS: Record<Token.EmptySectionKind, string>;
-var READ_ONLY_EMPTY_SECTION_HINTS: Record<Token.EmptySectionKind, string>;
+const jsxEditorEmptyStates: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+// MineDesign: user-facing copy calls the agent "the agent", not Claude.
+const EMPTY_SECTION_HINTS: Record<Token.EmptySectionKind, string> = {
+  get colors() { return uiMessage("design-system.emptyStates.askTheAgentForAPaletteADarkOrHighContrastThemeACheckForContrastAndColourBlindSaf"); },
+  get type() { return uiMessage("design-system.emptyStates.askTheAgentToPickATypePairingSetUpDisplayHeadingAndBodyStylesOrLoadYourBrandFont"); },
+  get spacing() { return uiMessage("design-system.emptyStates.askTheAgentForASpacingScaleAFewStepsFromTightToRoomyOrAddValuesYourselfWithANote"); },
+  get corners() { return uiMessage("design-system.emptyStates.askTheAgentForTheCornerRadiiFromSharpToFullyRoundOrAddThemYourself"); },
+  get shadows() { return uiMessage("design-system.emptyStates.askTheAgentForAnElevationScaleOneShadowPerLevelInEachThemeOrAddThemYourself"); },
+  get components() { return uiMessage("design-system.emptyStates.askTheAgentToBuildComponentsFromYourCodeOrADescriptionButtonsInputsCardsAndTheir"); },
+  get assets() { return uiMessage("design-system.emptyStates.askTheAgentToGatherYourLogosAndIconsFromARepoOrDropFilesAnywhereOnThePage"); },
+  get family() { return uiMessage("design-system.emptyStates.askTheAgentToFillThisInOrAddValuesWithANoteOnWhenToUseEach"); },
+};
+const READ_ONLY_EMPTY_SECTION_HINTS: Record<Token.EmptySectionKind, string> = {
+  get colors() { return uiMessage("design-system.emptyStates.noColorsYet"); },
+  get type() { return uiMessage("design-system.emptyStates.noTypeStylesOrFontFilesYet"); },
+  get spacing() { return uiMessage("design-system.emptyStates.noSpacingValuesYet"); },
+  get corners() { return uiMessage("design-system.emptyStates.noCornerRadiiYet"); },
+  get shadows() { return uiMessage("design-system.emptyStates.noShadowsYet"); },
+  get components() { return uiMessage("design-system.emptyStates.noComponentsYet"); },
+  get assets() { return uiMessage("design-system.emptyStates.noFilesYet"); },
+  get family() { return uiMessage("design-system.emptyStates.noTokensYet"); },
+};
 function EmptyEditorList({
   text: text,
 }: {
@@ -98,32 +120,3 @@ export {
   READ_ONLY_EMPTY_SECTION_HINTS,
   SectionUsageNote,
 };
-export function installEditorEmptyStates(): () => void {
-  return () => {
-    jsxEditorEmptyStates = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    // MineDesign: user-facing copy calls the agent "the agent", not Claude.
-    EMPTY_SECTION_HINTS = {
-      get colors() { return uiMessage("design-system.emptyStates.askTheAgentForAPaletteADarkOrHighContrastThemeACheckForContrastAndColourBlindSaf"); },
-      get type() { return uiMessage("design-system.emptyStates.askTheAgentToPickATypePairingSetUpDisplayHeadingAndBodyStylesOrLoadYourBrandFont"); },
-      get spacing() { return uiMessage("design-system.emptyStates.askTheAgentForASpacingScaleAFewStepsFromTightToRoomyOrAddValuesYourselfWithANote"); },
-      get corners() { return uiMessage("design-system.emptyStates.askTheAgentForTheCornerRadiiFromSharpToFullyRoundOrAddThemYourself"); },
-      get shadows() { return uiMessage("design-system.emptyStates.askTheAgentForAnElevationScaleOneShadowPerLevelInEachThemeOrAddThemYourself"); },
-      get components() { return uiMessage("design-system.emptyStates.askTheAgentToBuildComponentsFromYourCodeOrADescriptionButtonsInputsCardsAndTheir"); },
-      get assets() { return uiMessage("design-system.emptyStates.askTheAgentToGatherYourLogosAndIconsFromARepoOrDropFilesAnywhereOnThePage"); },
-      get family() { return uiMessage("design-system.emptyStates.askTheAgentToFillThisInOrAddValuesWithANoteOnWhenToUseEach"); },
-    };
-    READ_ONLY_EMPTY_SECTION_HINTS = {
-      get colors() { return uiMessage("design-system.emptyStates.noColorsYet"); },
-      get type() { return uiMessage("design-system.emptyStates.noTypeStylesOrFontFilesYet"); },
-      get spacing() { return uiMessage("design-system.emptyStates.noSpacingValuesYet"); },
-      get corners() { return uiMessage("design-system.emptyStates.noCornerRadiiYet"); },
-      get shadows() { return uiMessage("design-system.emptyStates.noShadowsYet"); },
-      get components() { return uiMessage("design-system.emptyStates.noComponentsYet"); },
-      get assets() { return uiMessage("design-system.emptyStates.noFilesYet"); },
-      get family() { return uiMessage("design-system.emptyStates.noTokensYet"); },
-    };
-  };
-}

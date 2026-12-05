@@ -8,11 +8,50 @@ import { toModuleNamespace } from "../../module-helpers";
 import { Tooltip } from "../avatars";
 import { joinClassNames } from "../property-icons";
 
-var jsxGradientStopKeyboardHandlers: typeof import("react/jsx-runtime");
-var gradientStopKeyboardHandlers: {
+const jsxGradientStopKeyboardHandlers: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const gradientStopKeyboardHandlers: {
   onKeyDownCapture: React.KeyboardEventHandler<HTMLElement>;
+} = {
+  onKeyDownCapture: (event) => {
+    let value =
+      event.target instanceof HTMLElement
+        ? event.target.closest<HTMLElement>('[role="radio"]')
+        : null;
+    if (!value) {
+      return;
+    }
+    if (
+      event.key === "ArrowRight" ||
+      event.key === "ArrowLeft" ||
+      event.key === "ArrowDown" ||
+      event.key === "ArrowUp"
+    ) {
+      event.preventDefault();
+      event.stopPropagation();
+      let items = [
+          ...(value
+            .closest('[role="radiogroup"]')
+            ?.querySelectorAll<HTMLElement>('[role="radio"]') ?? []),
+        ],
+        direction =
+          event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : -1;
+      items[
+        (items.indexOf(value) + direction + items.length) % items.length
+      ]?.focus();
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      event.stopPropagation();
+      value.click();
+    }
+  },
 };
-var TooltipWrapperJsx: typeof import("react/jsx-runtime");
+const TooltipWrapperJsx: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
 function TooltipWrapper({
   tip: tip,
   shortcut: shortcut,
@@ -54,49 +93,3 @@ export {
   TooltipWrapper,
   TooltipWrapperJsx,
 };
-export function installUiColorGradientStops(): () => void {
-  return () => {
-    jsxGradientStopKeyboardHandlers = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    gradientStopKeyboardHandlers = {
-      onKeyDownCapture: (event) => {
-        let value =
-          event.target instanceof HTMLElement
-            ? event.target.closest<HTMLElement>('[role="radio"]')
-            : null;
-        if (!value) {
-          return;
-        }
-        if (
-          event.key === "ArrowRight" ||
-          event.key === "ArrowLeft" ||
-          event.key === "ArrowDown" ||
-          event.key === "ArrowUp"
-        ) {
-          event.preventDefault();
-          event.stopPropagation();
-          let items = [
-              ...(value
-                .closest('[role="radiogroup"]')
-                ?.querySelectorAll<HTMLElement>('[role="radio"]') ?? []),
-            ],
-            direction =
-              event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : -1;
-          items[
-            (items.indexOf(value) + direction + items.length) % items.length
-          ]?.focus();
-        } else if (event.key === "Enter") {
-          event.preventDefault();
-          event.stopPropagation();
-          value.click();
-        }
-      },
-    };
-    TooltipWrapperJsx = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-  };
-}

@@ -12,9 +12,18 @@ import { Button } from "../../ui/buttons";
 import { Icon } from "../../ui/interactions";
 import { Menu } from "../../ui/menu";
 
-var reactHostTheme: typeof import("react");
-var reactPreviewThemeMenu: typeof import("react");
-var jsxPreviewThemeMenu: typeof import("react/jsx-runtime");
+const reactHostTheme: typeof import("react") = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const reactPreviewThemeMenu: typeof import("react") = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxPreviewThemeMenu: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
 function readHostThemeMode(): Preview.PreviewMode {
   let attribute = document.documentElement.getAttribute("data-theme");
   if (attribute === "light" || attribute === "dark") {
@@ -223,19 +232,3 @@ export {
   resolvePreviewTheme,
   useHostThemeMode,
 };
-export function installFilesUiTheme(): () => void {
-  return () => {
-    reactHostTheme = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    reactPreviewThemeMenu = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxPreviewThemeMenu = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-  };
-}

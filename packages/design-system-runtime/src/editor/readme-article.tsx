@@ -8,8 +8,11 @@ import type * as Application from "../contracts/application";
 import { loadJsxNamespace } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
 
-var jsxReadmeArticle: typeof import("react/jsx-runtime");
-var README_MEASURE_CLASS_NAME: string;
+const jsxReadmeArticle: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const README_MEASURE_CLASS_NAME: string = "ds-readme-measure ds-pad prose w-full max-w-[calc(680px+28px)] pt-md pb-lg";
 function removeTokenShortcutComments(markdown: string): string {
   let value: string | null = null;
   return markdown
@@ -56,13 +59,3 @@ export {
   ReadmeArticle,
   removeTokenShortcutComments,
 };
-export function installEditorReadmeArticle(): () => void {
-  return () => {
-    jsxReadmeArticle = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    README_MEASURE_CLASS_NAME =
-      "ds-readme-measure ds-pad prose w-full max-w-[calc(680px+28px)] pt-md pb-lg";
-  };
-}

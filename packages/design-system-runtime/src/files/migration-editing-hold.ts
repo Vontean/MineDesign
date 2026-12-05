@@ -6,8 +6,24 @@ import type * as Host from "../contracts/platform-host";
 import type * as React from "react";
 /** Restored application module; prepare first, initialize in original order. */
 
-var MIGRATION_HOLD_BLOCKED_EVENTS: string[];
-var REOPEN_FOCUS_HOLD_MS: number;
+const MIGRATION_HOLD_BLOCKED_EVENTS: string[] = [
+  "keydown",
+  "keyup",
+  "keypress",
+  "beforeinput",
+  "paste",
+  "cut",
+  "drop",
+  "dragstart",
+  "pointerdown",
+  "pointermove",
+  "pointerup",
+  "mousedown",
+  "mouseup",
+  "click",
+  "touchstart",
+];
+const REOPEN_FOCUS_HOLD_MS: number = 5000;
 function migrationHoldAllowsKey(event: { key?: string }): boolean {
   let key = event.key ?? "";
   return key === "Escape" || key === "Tab" || /^F\d{1,2}$/.test(key);
@@ -127,25 +143,3 @@ export {
   REOPEN_FOCUS_HOLD_MS,
   restoreReopenedFocus,
 };
-export function installFilesMigrationEditingHold(): () => void {
-  return () => {
-    MIGRATION_HOLD_BLOCKED_EVENTS = [
-      "keydown",
-      "keyup",
-      "keypress",
-      "beforeinput",
-      "paste",
-      "cut",
-      "drop",
-      "dragstart",
-      "pointerdown",
-      "pointermove",
-      "pointerup",
-      "mousedown",
-      "mouseup",
-      "click",
-      "touchstart",
-    ];
-    REOPEN_FOCUS_HOLD_MS = 5000;
-  };
-}

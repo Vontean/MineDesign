@@ -4,11 +4,55 @@ import type * as Core from "../contracts/model-core";
 import type { UploadFontInput } from "../contracts/application";
 import { DESIGN_SYSTEM_PATHS } from "./file-policy";
 
-var PACKAGED_LIBRARY_CATALOG: Core.PackagedLibrary[];
-var REACT_LIBRARY_CATALOG: Core.PackagedLibrary[];
-var LIBRARY_NAME_PATTERN: RegExp;
-var LIBRARY_VERSION_PATTERN: RegExp;
-var PACKAGED_LIBRARY_PATH_PATTERN: RegExp;
+// MineDesign: previews take React 18.3.1 from the editor page's own copy (artifact-type/vendor/, put there by
+// apps/design-system-editor/build.mjs), not from jsDelivr: MineDesign's CSP admits no CDN, and the desktop app
+// works offline. The files are the npm package's UMD builds, the same bytes jsDelivr serves, so the integrity
+// values stay. The address is root-relative, as editor/swatch-runtime.tsx requires.
+function pageVendorUrl(file: string): string {
+  try {
+    return new URL("artifact-type/vendor/" + file, document.baseURI).pathname;
+  } catch {
+    return "/artifact-type/vendor/" + file;
+  }
+}
+const PACKAGED_LIBRARY_CATALOG: Core.PackagedLibrary[] = [
+  {
+    name: "react",
+    version: "18.3.1",
+    provides: ["React"],
+    requires: [],
+    packedFile:
+      DESIGN_SYSTEM_PATHS.libDir + "react.production.min.js",
+    sha256:
+      "d949f1c3687aedadcedac85261865f29b17cd273997e7f6b2bfc53b2f9d4c4dd",
+    cdn: {
+      url: pageVendorUrl("react.production.min.js"),
+      integrity:
+        "sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z",
+    },
+  },
+  {
+    name: "react-dom",
+    version: "18.3.1",
+    provides: ["ReactDOM"],
+    requires: ["react"],
+    packedFile:
+      DESIGN_SYSTEM_PATHS.libDir + "react-dom.production.min.js",
+    sha256:
+      "35f4f974f4b2bcd44da73963347f8952e341f83909e4498227d4e26b98f66f0d",
+    cdn: {
+      url: pageVendorUrl("react-dom.production.min.js"),
+      integrity:
+        "sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1",
+    },
+  },
+];
+const REACT_LIBRARY_CATALOG: Core.PackagedLibrary[] = PACKAGED_LIBRARY_CATALOG.filter(
+  (library) => library.name === "react" || library.name === "react-dom",
+);
+const LIBRARY_NAME_PATTERN: RegExp = /^[a-z][a-z0-9._-]{0,40}$/;
+const LIBRARY_VERSION_PATTERN: RegExp = /^\d{1,4}(?:\.\d{1,4}){0,2}$/;
+const PACKAGED_LIBRARY_PATH_PATTERN: RegExp = /^components\/lib\/[^/]{1,120}\.m?js$/;
 function findPackagedLibrary(
   name: string,
   catalog = PACKAGED_LIBRARY_CATALOG,
@@ -153,56 +197,3 @@ export {
   resolvePreviewLibraries,
   serializeResolvedLibraries,
 };
-export function installModelLibraries(): () => void {
-  return () => {
-    // MineDesign: previews take React 18.3.1 from the editor page's own copy (artifact-type/vendor/, put there by
-    // apps/design-system-editor/build.mjs), not from jsDelivr: MineDesign's CSP admits no CDN, and the desktop app
-    // works offline. The files are the npm package's UMD builds, the same bytes jsDelivr serves, so the integrity
-    // values stay. The address is root-relative, as editor/swatch-runtime.tsx requires.
-    let pageVendorUrl = (file: string): string => {
-      try {
-        return new URL("artifact-type/vendor/" + file, document.baseURI).pathname;
-      } catch {
-        return "/artifact-type/vendor/" + file;
-      }
-    };
-    PACKAGED_LIBRARY_CATALOG = [
-      {
-        name: "react",
-        version: "18.3.1",
-        provides: ["React"],
-        requires: [],
-        packedFile:
-          DESIGN_SYSTEM_PATHS.libDir + "react.production.min.js",
-        sha256:
-          "d949f1c3687aedadcedac85261865f29b17cd273997e7f6b2bfc53b2f9d4c4dd",
-        cdn: {
-          url: pageVendorUrl("react.production.min.js"),
-          integrity:
-            "sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z",
-        },
-      },
-      {
-        name: "react-dom",
-        version: "18.3.1",
-        provides: ["ReactDOM"],
-        requires: ["react"],
-        packedFile:
-          DESIGN_SYSTEM_PATHS.libDir + "react-dom.production.min.js",
-        sha256:
-          "35f4f974f4b2bcd44da73963347f8952e341f83909e4498227d4e26b98f66f0d",
-        cdn: {
-          url: pageVendorUrl("react-dom.production.min.js"),
-          integrity:
-            "sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1",
-        },
-      },
-    ];
-    REACT_LIBRARY_CATALOG = PACKAGED_LIBRARY_CATALOG.filter(
-      (library) => library.name === "react" || library.name === "react-dom",
-    );
-    LIBRARY_NAME_PATTERN = /^[a-z][a-z0-9._-]{0,40}$/;
-    LIBRARY_VERSION_PATTERN = /^\d{1,4}(?:\.\d{1,4}){0,2}$/;
-    PACKAGED_LIBRARY_PATH_PATTERN = /^components\/lib\/[^/]{1,120}\.m?js$/;
-  };
-}

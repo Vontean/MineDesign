@@ -8,14 +8,17 @@ import { safeArtifactLabel } from "./claude-delivery";
 import { wrapUntrustedArtifactText } from "./markdown-blocks";
 import { formatInlineBudgetBytes } from "../model/file-table";
 
-var BRAND_STARTER_QUESTIONS: string;
-var FIX_WITH_CLAUDE_LABEL: string;
-var MAX_COLOR_FIX_REQUESTS: number;
-var MAX_HANDOFF_FILE_NAMES: number;
-var MAX_HANDOFF_FILE_NAME_CHARACTERS: number;
-var HANDOFF_TEXT_RESERVE: number;
-var DESIGN_SYSTEM_CONTENT_PROMPT_SUFFIX: string;
-var DESIGN_SYSTEM_UPDATE_PROMPT_SUFFIX: string;
+// MineDesign: the system is files in the working directory (not an artifact updated in place).
+const BRAND_STARTER_QUESTIONS: string = "three or four short questions about the brand (its name, colours, typefaces, what it’s for, any accessibility needs such as contrast level or colour-blind-safe status colours) in a single message, then write a small first draft into this design system’s files and offer once to take it further.";
+// MineDesign: user-facing copy calls the agent "the agent", not Claude.
+const FIX_WITH_CLAUDE_LABEL: string = "Fix with the agent";
+const MAX_COLOR_FIX_REQUESTS: number = 5;
+const MAX_HANDOFF_FILE_NAMES: number = 5;
+const MAX_HANDOFF_FILE_NAME_CHARACTERS: number = 80;
+const HANDOFF_TEXT_RESERVE: number = 16;
+const DESIGN_SYSTEM_CONTENT_PROMPT_SUFFIX: string = " (colors, type styles, font files, logos and images, components)";
+// MineDesign: the system is files in the working directory (not an artifact updated in place).
+const DESIGN_SYSTEM_UPDATE_PROMPT_SUFFIX: string = " (edit its files in the working directory; do not create a new system).";
 // MineDesign: prompts name the design system by its directory path, the page address's `path` parameter (set when
 // the tab opens the system). The page address itself carries a grant and means nothing to the agent, so it is
 // never written into a prompt. The parameter keeps the original's type; only `search` is read from it.
@@ -454,21 +457,3 @@ export {
   viewerGitHubSyncPrompt,
   viewerHandoffFilesPrompt,
 };
-export function installEditorClaudePrompts(): () => void {
-  return () => {
-    // MineDesign: the system is files in the working directory (not an artifact updated in place).
-    BRAND_STARTER_QUESTIONS =
-      "three or four short questions about the brand (its name, colours, typefaces, what it’s for, any accessibility needs such as contrast level or colour-blind-safe status colours) in a single message, then write a small first draft into this design system’s files and offer once to take it further.";
-    // MineDesign: user-facing copy calls the agent "the agent", not Claude.
-    FIX_WITH_CLAUDE_LABEL = "Fix with the agent";
-    MAX_COLOR_FIX_REQUESTS = 5;
-    MAX_HANDOFF_FILE_NAMES = 5;
-    MAX_HANDOFF_FILE_NAME_CHARACTERS = 80;
-    HANDOFF_TEXT_RESERVE = 16;
-    DESIGN_SYSTEM_CONTENT_PROMPT_SUFFIX =
-      " (colors, type styles, font files, logos and images, components)";
-    // MineDesign: the system is files in the working directory (not an artifact updated in place).
-    DESIGN_SYSTEM_UPDATE_PROMPT_SUFFIX =
-      " (edit its files in the working directory; do not create a new system).";
-  };
-}

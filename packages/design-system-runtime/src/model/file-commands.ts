@@ -4,8 +4,8 @@ import type * as Core from "../contracts/model-core";
 import { canUseStoragePointer, DESIGN_SYSTEM_PATHS, explainGeneratedOrRetiredPath, explainReservedSystemPath, fileExtension, isTextFilePath, isValidDesignSystemPath, MAX_DESIGN_SYSTEM_FILES, parseDataUriHeader, parseStoragePointer, storagePointerForFile } from "./file-policy";
 import { classifyDesignSystemFile, DESIGN_SYSTEM_INLINE_LIMITS, estimateEmbeddedStringBytes, inlineLimitForPath, isUnboundedFileParsing, normalizeDesignSystemPath } from "./file-table";
 
-var fileTableBytesCache: WeakMap<Model.FileTable, number>;
-var protectedFilePathPredicate: (path: string) => boolean;
+const fileTableBytesCache: WeakMap<Model.FileTable, number> = new WeakMap();
+var protectedFilePathPredicate: (path: string) => boolean = (): boolean => false;
 function freezeSortedFileTable(files: Model.FileTable) {
   let sorted: Record<string, string> = {};
   for (let value of Object.keys(files).sort()) {
@@ -265,9 +265,3 @@ export {
   setProtectedFilePathPredicate,
   unusedFileName,
 };
-export function installModelFileCommands(): () => void {
-  return () => {
-    fileTableBytesCache = new WeakMap();
-    protectedFilePathPredicate = (): boolean => false;
-  };
-}

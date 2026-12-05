@@ -12,12 +12,153 @@ import { currencyDisplayParts } from "./segmented-control";
 import { applyTabFlexCorrection, parsePixelCssValue } from "./tabs";
 import { inputContainerClasses, inputElementClasses, useFieldDisabled, useFieldInvalid } from "./text-input";
 
-var reactNumberInput: typeof React;
-var jsxNumberInput: typeof import("react/jsx-runtime");
-var numberFieldHydrationNoop: () => void;
-var subscribeHydration: (listener: () => void) => () => void;
-var NumberInput: C.ForwardComponent<HTMLInputElement, C.NumberInputProps>;
-var findBarListenerWindows: WeakSet<Document>;
+const reactNumberInput: typeof React = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxNumberInput: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const numberFieldHydrationNoop: () => void = () => {
+  return;
+};
+const subscribeHydration: (listener: () => void) => () => void = () => numberFieldHydrationNoop;
+const NumberInput: C.ForwardComponent<HTMLInputElement, C.NumberInputProps> = reactNumberInput.forwardRef(
+  (
+    {
+      className: className,
+      size: size,
+      fullWidth = true,
+      currency: currency,
+      slotStart: slotStart,
+      slotEnd: slotEnd,
+      value: numberValue,
+      defaultValue: defaultValue,
+      onValueChange: onValueChange,
+      onValueCommitted: onValueCommitted,
+      format: format,
+      locale: locale,
+      min: min,
+      max: max,
+      step: step,
+      smallStep: smallStep,
+      largeStep: largeStep,
+      snapOnStep: snapOnStep,
+      allowOutOfRange: allowOutOfRange,
+      required: required,
+      disabled: disabled,
+      readOnly: readOnly,
+      name: name,
+      form: form,
+      ...props
+    }: C.NumberInputProps,
+    forwardedRef: React.ForwardedRef<HTMLInputElement>,
+  ) => {
+    let { id: inputId, ...inputProps } = props,
+      contextLocale: Intl.LocalesArgument | undefined = useCdsLocale(),
+      requestedLocale = locale ?? contextLocale,
+      isHydrated = useClientHydrated(),
+      resolvedLocale = requestedLocale ?? (isHydrated ? undefined : "en-US"),
+      memo = reactNumberInput.useMemo<C.CurrencyDisplayParts | null>(
+        () =>
+          currency !== undefined &&
+          slotStart === undefined &&
+          slotEnd === undefined
+            ? currencyDisplayParts(currency, resolvedLocale)
+            : null,
+        [currency, resolvedLocale, slotStart, slotEnd],
+      ),
+      leadingContent = slotStart ?? (memo?.side === "start" ? memo.symbol : null),
+      trailingContent = slotEnd ?? (memo?.side === "end" ? memo.symbol : null),
+      hasCurrencyAdornment = memo !== null || undefined,
+      fieldInvalid: boolean = useFieldInvalid(),
+      fieldDisabled: boolean = useFieldDisabled(),
+      widthClasses = fullWidth ? "w-full min-w-0" : "",
+      ref = reactNumberInput.useRef<HTMLInputElement>(null),
+      {
+        clickToFocusProps: clickToFocusProps,
+      }: {
+        clickToFocusProps: React.HTMLAttributes<HTMLDivElement>;
+      } = useClickToFocus(() => ref.current?.focus(), {
+        disabled: disabled || fieldDisabled,
+        readOnly: readOnly,
+      }),
+      [, refreshAfterBlur] = reactNumberInput.useReducer(
+        (revision: number) => revision + 1,
+        0,
+      ),
+      callback = (focusEvent: React.FocusEvent<HTMLInputElement>) => {
+        inputProps.onBlur?.(focusEvent);
+        refreshAfterBlur();
+      },
+      mergedRef: React.RefCallback<HTMLInputElement> = useMergedRefs(ref, forwardedRef);
+    return (
+      <baseNumberField.Root
+        data-cds={"NumberInput"}
+        {...getControlSizeAttributes(size)}
+        data-invalid={fieldInvalid || undefined}
+        id={inputId}
+        value={numberValue}
+        defaultValue={defaultValue}
+        onValueChange={onValueChange}
+        onValueCommitted={onValueCommitted}
+        format={format}
+        locale={requestedLocale}
+        min={min}
+        max={max}
+        step={step}
+        smallStep={smallStep}
+        largeStep={largeStep}
+        snapOnStep={snapOnStep}
+        allowOutOfRange={allowOutOfRange}
+        required={required}
+        disabled={disabled}
+        readOnly={readOnly}
+        name={name}
+        form={form}
+        onMouseDown={clickToFocusProps.onMouseDown}
+        className={cn(
+          inputContainerClasses,
+          "pr-md",
+          "inline-flex",
+          widthClasses,
+          "cursor-text items-center gap-[var(--cds-pad-sm,6px)] has-[:focus-visible]:shadow-focus",
+          "data-[disabled]:opacity-disabled",
+          !disabled &&
+            "[&:hover:not(:focus-visible):not(:has(:focus-visible)):not([data-invalid]):not([data-disabled])]:shadow-field-hover",
+          className,
+        )}
+      >
+        {[leadingContent ? (
+            <span
+              aria-hidden={hasCurrencyAdornment}
+              className={"flex shrink-0 items-center text-muted"}
+            >
+              {leadingContent}
+            </span>
+          ) : null, <baseNumberField.Input
+            ref={mergedRef}
+            aria-invalid={inputProps["aria-invalid"] ?? (fieldInvalid || undefined)}
+            {...inputProps}
+            onBlur={callback}
+            className={cn(
+              inputElementClasses,
+              "disabled:opacity-100",
+            )}
+          />, trailingContent ? (
+            <span
+              aria-hidden={hasCurrencyAdornment}
+              className={"flex shrink-0 items-center text-muted"}
+            >
+              {trailingContent}
+            </span>
+          ) : null]}
+      </baseNumberField.Root>
+    );
+  },
+);
+const findBarListenerWindows: WeakSet<Document> = new WeakSet();
 function useClientHydrated() {
   return reactNumberInput.useSyncExternalStore(
     subscribeHydration,
@@ -113,152 +254,6 @@ export {
 };
 export function installUiNumberInput(): () => void {
   return () => {
-    reactNumberInput = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxNumberInput = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    numberFieldHydrationNoop = () => {
-      return;
-    };
-    subscribeHydration = () => numberFieldHydrationNoop;
-    NumberInput = reactNumberInput.forwardRef(
-      (
-        {
-          className: className,
-          size: size,
-          fullWidth = true,
-          currency: currency,
-          slotStart: slotStart,
-          slotEnd: slotEnd,
-          value: numberValue,
-          defaultValue: defaultValue,
-          onValueChange: onValueChange,
-          onValueCommitted: onValueCommitted,
-          format: format,
-          locale: locale,
-          min: min,
-          max: max,
-          step: step,
-          smallStep: smallStep,
-          largeStep: largeStep,
-          snapOnStep: snapOnStep,
-          allowOutOfRange: allowOutOfRange,
-          required: required,
-          disabled: disabled,
-          readOnly: readOnly,
-          name: name,
-          form: form,
-          ...props
-        }: C.NumberInputProps,
-        forwardedRef: React.ForwardedRef<HTMLInputElement>,
-      ) => {
-        let { id: inputId, ...inputProps } = props,
-          contextLocale: Intl.LocalesArgument | undefined = useCdsLocale(),
-          requestedLocale = locale ?? contextLocale,
-          isHydrated = useClientHydrated(),
-          resolvedLocale = requestedLocale ?? (isHydrated ? undefined : "en-US"),
-          memo = reactNumberInput.useMemo<C.CurrencyDisplayParts | null>(
-            () =>
-              currency !== undefined &&
-              slotStart === undefined &&
-              slotEnd === undefined
-                ? currencyDisplayParts(currency, resolvedLocale)
-                : null,
-            [currency, resolvedLocale, slotStart, slotEnd],
-          ),
-          leadingContent = slotStart ?? (memo?.side === "start" ? memo.symbol : null),
-          trailingContent = slotEnd ?? (memo?.side === "end" ? memo.symbol : null),
-          hasCurrencyAdornment = memo !== null || undefined,
-          fieldInvalid: boolean = useFieldInvalid(),
-          fieldDisabled: boolean = useFieldDisabled(),
-          widthClasses = fullWidth ? "w-full min-w-0" : "",
-          ref = reactNumberInput.useRef<HTMLInputElement>(null),
-          {
-            clickToFocusProps: clickToFocusProps,
-          }: {
-            clickToFocusProps: React.HTMLAttributes<HTMLDivElement>;
-          } = useClickToFocus(() => ref.current?.focus(), {
-            disabled: disabled || fieldDisabled,
-            readOnly: readOnly,
-          }),
-          [, refreshAfterBlur] = reactNumberInput.useReducer(
-            (revision: number) => revision + 1,
-            0,
-          ),
-          callback = (focusEvent: React.FocusEvent<HTMLInputElement>) => {
-            inputProps.onBlur?.(focusEvent);
-            refreshAfterBlur();
-          },
-          mergedRef: React.RefCallback<HTMLInputElement> = useMergedRefs(ref, forwardedRef);
-        return (
-          <baseNumberField.Root
-            data-cds={"NumberInput"}
-            {...getControlSizeAttributes(size)}
-            data-invalid={fieldInvalid || undefined}
-            id={inputId}
-            value={numberValue}
-            defaultValue={defaultValue}
-            onValueChange={onValueChange}
-            onValueCommitted={onValueCommitted}
-            format={format}
-            locale={requestedLocale}
-            min={min}
-            max={max}
-            step={step}
-            smallStep={smallStep}
-            largeStep={largeStep}
-            snapOnStep={snapOnStep}
-            allowOutOfRange={allowOutOfRange}
-            required={required}
-            disabled={disabled}
-            readOnly={readOnly}
-            name={name}
-            form={form}
-            onMouseDown={clickToFocusProps.onMouseDown}
-            className={cn(
-              inputContainerClasses,
-              "pr-md",
-              "inline-flex",
-              widthClasses,
-              "cursor-text items-center gap-[var(--cds-pad-sm,6px)] has-[:focus-visible]:shadow-focus",
-              "data-[disabled]:opacity-disabled",
-              !disabled &&
-                "[&:hover:not(:focus-visible):not(:has(:focus-visible)):not([data-invalid]):not([data-disabled])]:shadow-field-hover",
-              className,
-            )}
-          >
-            {[leadingContent ? (
-                <span
-                  aria-hidden={hasCurrencyAdornment}
-                  className={"flex shrink-0 items-center text-muted"}
-                >
-                  {leadingContent}
-                </span>
-              ) : null, <baseNumberField.Input
-                ref={mergedRef}
-                aria-invalid={inputProps["aria-invalid"] ?? (fieldInvalid || undefined)}
-                {...inputProps}
-                onBlur={callback}
-                className={cn(
-                  inputElementClasses,
-                  "disabled:opacity-100",
-                )}
-              />, trailingContent ? (
-                <span
-                  aria-hidden={hasCurrencyAdornment}
-                  className={"flex shrink-0 items-center text-muted"}
-                >
-                  {trailingContent}
-                </span>
-              ) : null]}
-          </baseNumberField.Root>
-        );
-      },
-    );
     NumberInput.displayName = "NumberInput";
     initializeSafeObservers();
     initializeIsomorphicLayoutEffect();
@@ -271,6 +266,5 @@ export function installUiNumberInput(): () => void {
     initializeTooltip();
     initializeInertProps();
     initializeElementNamespaces();
-    findBarListenerWindows = new WeakSet();
   };
 }

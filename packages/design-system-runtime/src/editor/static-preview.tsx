@@ -9,13 +9,27 @@ import { loadJsxNamespace, loadReactNamespace } from "../dependencies";
 import { swatchHtmlAttributes } from "./swatch-runtime";
 import { toModuleNamespace } from "../module-helpers";
 
-var reactStaticPreview: typeof import("react");
-var jsxStaticPreview: typeof import("react/jsx-runtime");
-var EMPTY_STATIC_PREVIEW_HTML: string;
-var validatedPreviewDimension: (
+const reactStaticPreview: typeof import("react") = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxStaticPreview: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const EMPTY_STATIC_PREVIEW_HTML: string = "";
+const validatedPreviewDimension: (
   value: number | undefined,
   fallback: number,
-) => number;
+) => number = (
+  dimension: number | undefined,
+  fallback: number,
+) =>
+  Number.isFinite(dimension) &&
+  (dimension as number) >= 16 &&
+  (dimension as number) <= 1e4
+    ? dimension!
+    : fallback;
 function staticPreviewDocumentHtml(
   html: string,
   head: Editor.PreviewRuntimeHead,
@@ -90,25 +104,3 @@ export {
   StaticPreviewFrame,
   validatedPreviewDimension,
 };
-export function installEditorStaticPreview(): () => void {
-  return () => {
-    reactStaticPreview = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxStaticPreview = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    EMPTY_STATIC_PREVIEW_HTML = "";
-    validatedPreviewDimension = (
-      dimension: number | undefined,
-      fallback: number,
-    ) =>
-      Number.isFinite(dimension) &&
-      (dimension as number) >= 16 &&
-      (dimension as number) <= 1e4
-        ? dimension!
-        : fallback;
-  };
-}

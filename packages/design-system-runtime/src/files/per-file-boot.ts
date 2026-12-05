@@ -44,9 +44,11 @@ import { artifactHealth } from "../telemetry/health";
 
 import { set_perFileDesignSystemBooted } from "./application-boot";
 import { set_activeDesignSystemDocument } from "./reopen";
-var EXTERNAL_CHANGES_FOLDED_MESSAGE: string;
-var designSystemTypeReadonlyReason: () => string;
-var MARKED_INDEX_STORAGE_PREFIX: string;
+const EXTERNAL_CHANGES_FOLDED_MESSAGE: string = "Changes made to this design system outside this page were brought in.";
+function designSystemTypeReadonlyReason(): string {
+  return uiMessage("design-system.perFileBoot.thisIsTheDesignSystem");
+}
+const MARKED_INDEX_STORAGE_PREFIX: string = "ds-marked-index/";
 async function bootPerFileDesignSystem(
   outcome: Boot.LegacyInitialState,
   readOnlyReason?: string,
@@ -708,12 +710,3 @@ export {
   storeFoldKeptFilesMessage,
   watchLegacyStoreChanges,
 };
-export function installFilesPerFileBoot(): () => void {
-  return () => {
-    EXTERNAL_CHANGES_FOLDED_MESSAGE =
-      "Changes made to this design system outside this page were brought in.";
-    designSystemTypeReadonlyReason = (): string =>
-      uiMessage("design-system.perFileBoot.thisIsTheDesignSystem");
-    MARKED_INDEX_STORAGE_PREFIX = "ds-marked-index/";
-  };
-}

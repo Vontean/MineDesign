@@ -5,8 +5,14 @@ import type * as Files from "../contracts/file-browser";
 import type * as Application from "../contracts/application";
 /** Restored application module; prepare first, initialize in original order. */
 
-var markdownCommitClock: Core.MarkdownCommitClock;
-var markdownCommitQueues: Set<M.CommitQueueRegistration>;
+const markdownCommitClock: Core.MarkdownCommitClock = {
+  now: (): number => Date.now(),
+  setTimeout: (timeoutCallback: () => void, delayMs: number) =>
+    setTimeout(timeoutCallback, delayMs),
+  clearTimeout: (timeoutId: ReturnType<typeof setTimeout>) =>
+    clearTimeout(timeoutId),
+};
+const markdownCommitQueues: Set<M.CommitQueueRegistration> = new Set();
 function flushMarkdownCommitQueues(): void {
   for (let value of markdownCommitQueues) {
     value.flush();
@@ -73,14 +79,6 @@ export {
 };
 export function installEditorMarkdownCommit(): () => void {
   return () => {
-    markdownCommitClock = {
-      now: (): number => Date.now(),
-      setTimeout: (timeoutCallback: () => void, delayMs: number) =>
-        setTimeout(timeoutCallback, delayMs),
-      clearTimeout: (timeoutId: ReturnType<typeof setTimeout>) =>
-        clearTimeout(timeoutId),
-    };
-    markdownCommitQueues = new Set();
     if (typeof window !== "undefined" && typeof document !== "undefined") {
       window.addEventListener(
         "keydown",

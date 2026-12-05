@@ -6,22 +6,50 @@ import type { ParseReport, StorageCatalog } from "../contracts";
 import { BLOB_ID_PATTERN, canUseStoragePointer, fileExtension, isHeldFilePointer, isTextFilePath, isValidDesignSystemPath, MAX_DESIGN_SYSTEM_FILES, mimeTypeForPath, storagePointerForFile } from "./file-policy";
 import { DESIGN_SYSTEM_INLINE_LIMITS, KIBIBYTE, MEBIBYTE, parseManifest } from "./file-table";
 
-var SVG_MIME_TYPE: string;
-var BLOB_STORAGE_LIMITS: Storage.StorageLimits;
-var BLOB_STORAGE_MIME_TYPES: Record<string, string>;
-var BLOB_STORAGE_ACCEPTED_MIME_TYPES: Set<string>;
-var MAX_INLINE_FONT_BYTESModelStorage: number;
-var MAX_INLINE_ASSET_BYTESModelStorage: number;
-var FIGMA_FILE_REFUSAL_MESSAGE: string;
-var INLINE_NO_ROOM_MESSAGE: string;
-var BLOB_STORE_UNAVAILABLE_MESSAGE: string;
-var EMPTY_STORAGE_CATALOG: Model.StorageCatalog;
-var STORAGE_SHA256_PATTERN: RegExp;
-var STORAGE_MIME_TYPE_PATTERN: RegExp;
-var STORAGE_BLOB_URL_PATTERN: RegExp;
-var isStorageCatalogObject: (
-  input: unknown,
-) => input is Storage.DatabaseRecord;
+const SVG_MIME_TYPE: string = "image/svg+xml";
+const BLOB_STORAGE_LIMITS: Storage.StorageLimits = {
+  file: 20 * MEBIBYTE,
+  svgFile: 2 * MEBIBYTE,
+  total: 1024 * MEBIBYTE,
+  files: 5000,
+};
+const BLOB_STORAGE_MIME_TYPES: Record<string, string> = {
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  gif: "image/gif",
+  webp: "image/webp",
+  avif: "image/avif",
+  svg: SVG_MIME_TYPE,
+  mp4: "video/mp4",
+  webm: "video/webm",
+  mov: "video/quicktime",
+  lottie: "application/zip+dotlottie",
+  pdf: "application/pdf",
+  woff2: "font/woff2",
+  woff: "font/woff",
+  ttf: "font/ttf",
+  otf: "font/otf",
+};
+const BLOB_STORAGE_ACCEPTED_MIME_TYPES: Set<string> = new Set(
+  Object.values(BLOB_STORAGE_MIME_TYPES),
+);
+const MAX_INLINE_FONT_BYTESModelStorage: number = Math.floor((DESIGN_SYSTEM_INLINE_LIMITS.font * 3) / 4) - 1024;
+const MAX_INLINE_ASSET_BYTESModelStorage: number = Math.floor((DESIGN_SYSTEM_INLINE_LIMITS.asset * 3) / 4) - 1024;
+const FIGMA_FILE_REFUSAL_MESSAGE: string = ".fig files can’t be used here directly";
+const INLINE_NO_ROOM_MESSAGE: string = "no room: the page holds " +
+  formatUploadBytes(DESIGN_SYSTEM_INLINE_LIMITS.total) +
+  " in all — remove something first";
+const BLOB_STORE_UNAVAILABLE_MESSAGE: string = "large-file storage isn’t available in this view";
+const EMPTY_STORAGE_CATALOG: Model.StorageCatalog = {
+  files: {},
+};
+const STORAGE_SHA256_PATTERN: RegExp = /^[0-9a-f]{64}$/;
+const STORAGE_MIME_TYPE_PATTERN: RegExp = /^[a-z0-9][a-z0-9!#$&^_.+-]*\/[a-z0-9][a-z0-9!#$&^_.+-]*$/;
+const STORAGE_BLOB_URL_PATTERN: RegExp = /^blob:[^\s"'<>\\]{1,2040}$/;
+function isStorageCatalogObject(candidate: unknown): candidate is Storage.DatabaseRecord {
+  return typeof candidate === "object" && candidate !== null && !Array.isArray(candidate);
+}
 function storedFileByteLimit(mime: string | null): number {
   if (mime === SVG_MIME_TYPE) {
     return BLOB_STORAGE_LIMITS.svgFile;
@@ -732,57 +760,3 @@ export {
   uniqueStoredBlobBytes,
   uniqueStoredBlobCount,
 };
-export function installModelStorage(): () => void {
-  return () => {
-    SVG_MIME_TYPE = "image/svg+xml";
-    BLOB_STORAGE_LIMITS = {
-      file: 20 * MEBIBYTE,
-      svgFile: 2 * MEBIBYTE,
-      total: 1024 * MEBIBYTE,
-      files: 5000,
-    };
-    BLOB_STORAGE_MIME_TYPES = {
-      png: "image/png",
-      jpg: "image/jpeg",
-      jpeg: "image/jpeg",
-      gif: "image/gif",
-      webp: "image/webp",
-      avif: "image/avif",
-      svg: SVG_MIME_TYPE,
-      mp4: "video/mp4",
-      webm: "video/webm",
-      mov: "video/quicktime",
-      lottie: "application/zip+dotlottie",
-      pdf: "application/pdf",
-      woff2: "font/woff2",
-      woff: "font/woff",
-      ttf: "font/ttf",
-      otf: "font/otf",
-    };
-    BLOB_STORAGE_ACCEPTED_MIME_TYPES = new Set(
-      Object.values(BLOB_STORAGE_MIME_TYPES),
-    );
-    MAX_INLINE_FONT_BYTESModelStorage =
-      Math.floor((DESIGN_SYSTEM_INLINE_LIMITS.font * 3) / 4) - 1024;
-    MAX_INLINE_ASSET_BYTESModelStorage =
-      Math.floor((DESIGN_SYSTEM_INLINE_LIMITS.asset * 3) / 4) - 1024;
-    FIGMA_FILE_REFUSAL_MESSAGE = ".fig files can’t be used here directly";
-    INLINE_NO_ROOM_MESSAGE =
-      "no room: the page holds " +
-      formatUploadBytes(DESIGN_SYSTEM_INLINE_LIMITS.total) +
-      " in all — remove something first";
-    BLOB_STORE_UNAVAILABLE_MESSAGE =
-      "large-file storage isn’t available in this view";
-    EMPTY_STORAGE_CATALOG = {
-      files: {},
-    };
-    STORAGE_SHA256_PATTERN = /^[0-9a-f]{64}$/;
-    STORAGE_MIME_TYPE_PATTERN =
-      /^[a-z0-9][a-z0-9!#$&^_.+-]*\/[a-z0-9][a-z0-9!#$&^_.+-]*$/;
-    STORAGE_BLOB_URL_PATTERN = /^blob:[^\s"'<>\\]{1,2040}$/;
-    isStorageCatalogObject = (
-      candidate: unknown,
-    ): candidate is Storage.DatabaseRecord =>
-      typeof candidate === "object" && candidate !== null && !Array.isArray(candidate);
-  };
-}

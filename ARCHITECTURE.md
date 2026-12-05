@@ -98,7 +98,7 @@ flowchart TB
 
 | 层 | 模块 | 归属目录（design-runtime 下，另注明的除外） |
 | --- | --- | --- |
-| 应用层 | 启动与组装：创建宿主连接、装配各领域、挂载界面；不含领域规则 | `application/`、`app-runtime.ts`；三个画布入口 `canvas/design-canvas.tsx`、`editor/session.tsx`、`canvas/interaction-layer.tsx` 收尾后只剩组装与跨领域编排；设计系统 `runtime.ts`、`files/ui/design-system-app.tsx` |
+| 应用层 | 启动与组装：创建宿主连接、装配各领域、挂载界面；不含领域规则 | `application/`、`app-runtime.ts`；三个画布入口 `canvas/design-canvas.tsx`、`editor/session.tsx`、`canvas/interaction-layer.tsx` 收尾后只剩组装与跨领域编排；设计系统 `runtime.ts`、`files/bootstrap.tsx`、`files/ui/design-system-app.tsx` |
 | 领域层 | 画布镜头：平移、缩放、适应页面与视口记忆 | `canvas/pan-zoom.tsx`、`canvas/viewport-*`、`canvas/design-canvas/viewport.tsx` |
 | | 选择与几何：选区、命中测试、选择框、测距、吸附与变形 | `editor/selection/`、`editor/geometry/`、`geometry/spacing-source.ts`、`canvas/frame-payloads.ts`、`canvas/spacing-edit.ts` |
 | | 拖放粘贴：拖动、跨画板投放、外部粘贴、文件上传 | `canvas/design-canvas/drag-*`、`drop.tsx`、`paste-boards.ts`、`external-paste*`、`canvas/file-uploads.ts`、`editor/clipboard/` |

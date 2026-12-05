@@ -21,14 +21,20 @@ import { toModuleNamespace } from "../../module-helpers";
 import { isApplePlatform } from "../../ui/platform-shortcuts";
 import { optionMatchesQuery } from "../../ui/property-search";
 
-var reactSectionNavigation: typeof React;
-var FIND_BAR_ATTRIBUTE: string;
-var FIND_BAR_EDIT_SHORTCUTS: string[];
-var findBarKeyHandlers: WeakMap<Element, (event: KeyboardEvent) => boolean>;
-var findBarGuardedWindows: WeakSet<Window>;
-var NAV_SEARCH_MATCH_LIMIT: number;
-var searchEntryWords: (...words: (string | number | undefined)[]) => string[];
-var FILE_SEARCH_MATCH_LIMIT: number;
+const reactSectionNavigation: typeof React = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const FIND_BAR_ATTRIBUTE: string = "data-mc-find";
+const FIND_BAR_EDIT_SHORTCUTS: string[] = ["x", "c", "v", "z", "y", "a", "d"];
+const findBarKeyHandlers: WeakMap<Element, (event: KeyboardEvent) => boolean> = new WeakMap();
+const findBarGuardedWindows: WeakSet<Window> = new WeakSet();
+const NAV_SEARCH_MATCH_LIMIT: number = 100;
+const searchEntryWords: (...words: (string | number | undefined)[]) => string[] = (...terms) =>
+  terms
+    .filter((term) => term !== undefined && term !== "")
+    .map(String);
+const FILE_SEARCH_MATCH_LIMIT: number = 20;
 function matchesLatinShortcut(
   event: Pick<KeyboardEvent, "key" | "code">,
   letter: string,
@@ -454,22 +460,8 @@ export {
 };
 export function installFilesUiNavigationSearch(): () => void {
   return () => {
-    reactSectionNavigation = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    FIND_BAR_ATTRIBUTE = "data-mc-find";
-    FIND_BAR_EDIT_SHORTCUTS = ["x", "c", "v", "z", "y", "a", "d"];
-    findBarKeyHandlers = new WeakMap();
-    findBarGuardedWindows = new WeakSet();
     if (typeof window !== "undefined") {
       installFindBarEventGuards(window);
     }
-    NAV_SEARCH_MATCH_LIMIT = 100;
-    searchEntryWords = (...terms) =>
-      terms
-        .filter((term) => term !== undefined && term !== "")
-        .map(String);
-    FILE_SEARCH_MATCH_LIMIT = 20;
   };
 }

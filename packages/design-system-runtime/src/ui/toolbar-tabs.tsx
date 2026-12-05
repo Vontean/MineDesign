@@ -10,7 +10,7 @@ import { loadJsxNamespace } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
 import { Tabs } from "./tabs";
 
-var jsxT_: JsxNamespace;
+const jsxT_: JsxNamespace = toModuleNamespace(loadJsxNamespace(), 1);
 function ToolbarTabs({
   tabs: tabs,
   value: activeTab,
@@ -52,8 +52,3 @@ export {
   jsxT_,
   ToolbarTabs,
 };
-export function installUiToolbarTabs(): () => void {
-  return () => {
-    jsxT_ = toModuleNamespace(loadJsxNamespace(), 1);
-  };
-}

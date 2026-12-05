@@ -4,42 +4,34 @@ import type * as React from "react";
 import { loadReactNamespace } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
 
-var reactForPlatformFrameChrome: typeof React;
-var reactForFrameChrome: typeof React;
-var OPEN_OVERLAY_SELECTOR: string;
-var MENU_POPOVER_OPEN_SELECTORS: string;
+const reactForPlatformFrameChrome: typeof React = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const reactForFrameChrome: typeof React = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const OPEN_OVERLAY_SELECTOR: string = [
+  "[data-mc-popover]",
+  "[data-mc-menu]",
+  "[data-mc-scrim]",
+  '[data-cds="Menu"]',
+  '[data-cds="Popover"]',
+  '[data-cds="Dialog"]',
+  '[role="alertdialog"]:not([aria-modal="false"])',
+  '[role="dialog"][aria-modal="true"]',
+].join(", ");
+const MENU_POPOVER_OPEN_SELECTORS: string = [
+  '[data-cds="Menu"]',
+  '[data-cds="ContextMenu"]',
+  '[data-cds="DropdownButton"]',
+  '[data-cds="SplitDropdownButton"]',
+  '[data-cds="ModelSelector"]',
+].join(", ");
 export {
   MENU_POPOVER_OPEN_SELECTORS,
   OPEN_OVERLAY_SELECTOR,
   reactForPlatformFrameChrome,
   reactForFrameChrome,
 };
-export function installPlatformFrameChrome(): () => void {
-  return () => {
-    reactForPlatformFrameChrome = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    reactForFrameChrome = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    OPEN_OVERLAY_SELECTOR = [
-      "[data-mc-popover]",
-      "[data-mc-menu]",
-      "[data-mc-scrim]",
-      '[data-cds="Menu"]',
-      '[data-cds="Popover"]',
-      '[data-cds="Dialog"]',
-      '[role="alertdialog"]:not([aria-modal="false"])',
-      '[role="dialog"][aria-modal="true"]',
-    ].join(", ");
-    MENU_POPOVER_OPEN_SELECTORS = [
-      '[data-cds="Menu"]',
-      '[data-cds="ContextMenu"]',
-      '[data-cds="DropdownButton"]',
-      '[data-cds="SplitDropdownButton"]',
-      '[data-cds="ModelSelector"]',
-    ].join(", ");
-  };
-}

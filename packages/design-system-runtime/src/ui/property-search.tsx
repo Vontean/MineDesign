@@ -11,9 +11,15 @@ import { toModuleNamespace } from "../module-helpers";
 import { KitIcon } from "./property-icons";
 import { TextInput } from "./text-input";
 
-var SelectReact: ReactNamespace;
-var jsxCommentSelection: JsxNamespace;
-var COMMENT_AREA_RESIZE_MIN_PX: number;
+const SelectReact: ReactNamespace = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxCommentSelection: JsxNamespace = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const COMMENT_AREA_RESIZE_MIN_PX: number = 12;
 function optionMatchesQuery(
   query: string,
   ...values: (string | undefined)[]
@@ -183,16 +189,3 @@ export {
   optionTypeaheadMatch,
   SelectReact,
 };
-export function installUiPropertySearch(): () => void {
-  return () => {
-    SelectReact = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxCommentSelection = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    COMMENT_AREA_RESIZE_MIN_PX = 12;
-  };
-}

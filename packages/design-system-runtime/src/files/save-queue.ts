@@ -18,31 +18,51 @@ import { IndexFileError } from "../editor/index-file-store";
 import { FILES_BOOT_PERMANENT_RETRY_MS } from "./boot-reader";
 import { fileContentContainsRuntimeMarkers, fileListingIsNarrowed, filePublishRawBytes, filePublishRejection, filePublishSizeRejection, filesPortExtensions, hashFilePublishEntries, isProjectIndexFilePath, listWritableFiles, retryFileRead, splitFilePublishBatches } from "./paths";
 
-var FILE_SAVE_DEBOUNCE_POLICY: {
+const FILE_SAVE_DEBOUNCE_POLICY: {
   solo: { gapMs: number; maxWaitMs: number };
   shared: { gapMs: number; maxWaitMs: number };
   recentMs: number;
+} = {
+  solo: {
+    gapMs: 1e4,
+    maxWaitMs: 1e4,
+  },
+  shared: {
+    gapMs: 0,
+    maxWaitMs: 1500,
+  },
+  recentMs: 300000,
 };
-var FILE_SAVE_RETRY_MIN_MS: number;
-var FILE_SAVE_RETRY_MAX_MS: number;
-var FILE_SAVE_BACKPRESSURE_DELAY_MS: number;
-var FILE_SAVE_STUCK_TIMEOUT_MS: number;
-var FILE_SAVE_SHARED_ACTIVITY_TIMEOUT_MS: number;
-var FILE_SAVE_QUICK_RETRY_MS: number;
-var FILE_SAVE_LONG_REQUEST_MS: number;
-var FILE_SAVE_CONFLICT_RETRY_MS: number;
-var FILE_SAVE_MAX_TRANSIENT_RETRIES: number;
-var FILE_SAVE_TOTAL_RETRY_WINDOW_MS: number;
-var FILE_SAVE_RECENT_PEER_WINDOW_MS: number;
-var FILE_SAVE_MAX_CONFLICT_PATHS: number;
-var FILE_SAVE_RECENT_ACTIVITY_WINDOW_MS: number;
-var FILE_SAVE_MAX_CONFLICT_RETRIES: number;
-var FILE_SAVE_MAX_BATCH_CONFLICTS: number;
-var FILE_SAVE_RETRY_JITTER_MS: number;
-var FILE_SAVE_CONFLICT_BACKOFF_MS: [number, number];
-var FILE_SAVE_READ_RETRY_DELAYS_MS: number[];
-var FILE_SAVE_TERMINAL_ERROR_CODES: Set<string>;
-var isIndexFileSaveError: (code: string | undefined) => boolean;
+const FILE_SAVE_RETRY_MIN_MS: number = 5000;
+const FILE_SAVE_RETRY_MAX_MS: number = 15000;
+const FILE_SAVE_BACKPRESSURE_DELAY_MS: number = 2000;
+const FILE_SAVE_STUCK_TIMEOUT_MS: number = 30000;
+const FILE_SAVE_SHARED_ACTIVITY_TIMEOUT_MS: number = 1e4;
+const FILE_SAVE_QUICK_RETRY_MS: number = 200;
+const FILE_SAVE_LONG_REQUEST_MS: number = 3000;
+const FILE_SAVE_CONFLICT_RETRY_MS: number = 2000;
+const FILE_SAVE_MAX_TRANSIENT_RETRIES: number = 3;
+const FILE_SAVE_TOTAL_RETRY_WINDOW_MS: number = 60000;
+const FILE_SAVE_RECENT_PEER_WINDOW_MS: number = 20000;
+const FILE_SAVE_MAX_CONFLICT_PATHS: number = 20;
+const FILE_SAVE_RECENT_ACTIVITY_WINDOW_MS: number = 300000;
+const FILE_SAVE_MAX_CONFLICT_RETRIES: number = 4;
+const FILE_SAVE_MAX_BATCH_CONFLICTS: number = 64;
+const FILE_SAVE_RETRY_JITTER_MS: number = 1000;
+const FILE_SAVE_CONFLICT_BACKOFF_MS: [number, number] = [300, 800];
+const FILE_SAVE_READ_RETRY_DELAYS_MS: number[] = [150, 300, 600, 1000, 2000];
+const FILE_SAVE_TERMINAL_ERROR_CODES: Set<string> = new Set([
+  "not_writer",
+  "not_declared",
+  "capability_disabled",
+  "too_large",
+  "invalid_content",
+  "read_only_path",
+  "index_newer_build",
+  "index_damaged",
+]);
+const isIndexFileSaveError: (code: string | undefined) => boolean = (errorCode: string | undefined) =>
+  errorCode === "index_newer_build" || errorCode === "index_damaged";
 function defaultFilesSaveTimers(): Files.FilesTimers {
   return {
     setTimeout: (timerCallback, delayMs) => setTimeout(timerCallback, delayMs),
@@ -1604,48 +1624,3 @@ export {
   installFilesSaveLifecycle,
   isIndexFileSaveError,
 };
-export function installFilesSaveQueue(): () => void {
-  return () => {
-    FILE_SAVE_DEBOUNCE_POLICY = {
-      solo: {
-        gapMs: 1e4,
-        maxWaitMs: 1e4,
-      },
-      shared: {
-        gapMs: 0,
-        maxWaitMs: 1500,
-      },
-      recentMs: 300000,
-    };
-    FILE_SAVE_RETRY_MIN_MS = 5000;
-    FILE_SAVE_RETRY_MAX_MS = 15000;
-    FILE_SAVE_BACKPRESSURE_DELAY_MS = 2000;
-    FILE_SAVE_STUCK_TIMEOUT_MS = 30000;
-    FILE_SAVE_SHARED_ACTIVITY_TIMEOUT_MS = 1e4;
-    FILE_SAVE_QUICK_RETRY_MS = 200;
-    FILE_SAVE_LONG_REQUEST_MS = 3000;
-    FILE_SAVE_CONFLICT_RETRY_MS = 2000;
-    FILE_SAVE_MAX_TRANSIENT_RETRIES = 3;
-    FILE_SAVE_TOTAL_RETRY_WINDOW_MS = 60000;
-    FILE_SAVE_RECENT_PEER_WINDOW_MS = 20000;
-    FILE_SAVE_MAX_CONFLICT_PATHS = 20;
-    FILE_SAVE_RECENT_ACTIVITY_WINDOW_MS = 300000;
-    FILE_SAVE_MAX_CONFLICT_RETRIES = 4;
-    FILE_SAVE_MAX_BATCH_CONFLICTS = 64;
-    FILE_SAVE_RETRY_JITTER_MS = 1000;
-    FILE_SAVE_CONFLICT_BACKOFF_MS = [300, 800];
-    FILE_SAVE_READ_RETRY_DELAYS_MS = [150, 300, 600, 1000, 2000];
-    FILE_SAVE_TERMINAL_ERROR_CODES = new Set([
-      "not_writer",
-      "not_declared",
-      "capability_disabled",
-      "too_large",
-      "invalid_content",
-      "read_only_path",
-      "index_newer_build",
-      "index_damaged",
-    ]);
-    isIndexFileSaveError = (errorCode: string | undefined) =>
-      errorCode === "index_newer_build" || errorCode === "index_damaged";
-  };
-}

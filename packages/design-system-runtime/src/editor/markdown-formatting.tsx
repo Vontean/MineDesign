@@ -17,18 +17,39 @@ import { joinClassNames, KitIcon } from "../ui/property-icons";
 import { useSelectionToolbar } from "../ui/selection-toolbar";
 import { ToolbarDivider, ToolbarStrip, ToolbarStripButton } from "../ui/toolbar-controls";
 
-var jsxMarkdownToolbar: typeof import("react/jsx-runtime");
-var MARKDOWN_BLOCK_LABELS: Record<Core.MarkdownFormatState["block"], string>;
-var README_TOOLBAR_MENU_ATTRIBUTE: string;
-var README_TOOLBAR_MENU_PROPS: {
-  [attribute: `data-${string}`]: string;
+const jsxMarkdownToolbar: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const MARKDOWN_BLOCK_LABELS: Record<Core.MarkdownFormatState["block"], string> = {
+  p: "Paragraph",
+  h1: "Title",
+  h2: "Heading",
+  h3: "Subheading",
+  quote: "Quote",
+  pre: "Code",
 };
-var TOOLBAR_FOCUSABLE_SELECTOR: string;
-var EDITABLE_MARKDOWN_BLOCK_TYPES: ("p" | "h2" | "h3" | "quote")[];
-var isEditableMarkdownBlock: (
+const README_TOOLBAR_MENU_ATTRIBUTE: string = "data-readme-strip-menu";
+const README_TOOLBAR_MENU_PROPS: {
+  [attribute: `data-${string}`]: string;
+} = {
+  ...UNCOMMENTABLE_PROPS,
+  [README_TOOLBAR_MENU_ATTRIBUTE]: "",
+};
+const TOOLBAR_FOCUSABLE_SELECTOR: string = 'button:not(:disabled), [role="button"][aria-disabled="true"], input';
+const EDITABLE_MARKDOWN_BLOCK_TYPES: ("p" | "h2" | "h3" | "quote")[] = ["p", "h2", "h3", "quote"];
+const isEditableMarkdownBlock: (
   kind: Core.MarkdownFormatState["block"],
-) => boolean;
-var EMPTY_SELECTION_STYLE_STATE: M.SelectionStyleState;
+) => boolean = (block: Core.MarkdownFormatState["block"]) =>
+  (
+    EDITABLE_MARKDOWN_BLOCK_TYPES as readonly Core.MarkdownFormatState["block"][]
+  ).includes(block);
+const EMPTY_SELECTION_STYLE_STATE: M.SelectionStyleState = {
+  bold: false,
+  italic: false,
+  code: false,
+  link: false,
+};
 function disabledMarkdownFormats(
   format: Core.MarkdownFormatState,
   hasSelection: boolean,
@@ -566,37 +587,3 @@ export {
   selectedMarkdownStyles,
   TOOLBAR_FOCUSABLE_SELECTOR,
 };
-export function installEditorMarkdownFormatting(): () => void {
-  return () => {
-    jsxMarkdownToolbar = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    MARKDOWN_BLOCK_LABELS = {
-      p: "Paragraph",
-      h1: "Title",
-      h2: "Heading",
-      h3: "Subheading",
-      quote: "Quote",
-      pre: "Code",
-    };
-    README_TOOLBAR_MENU_ATTRIBUTE = "data-readme-strip-menu";
-    README_TOOLBAR_MENU_PROPS = {
-      ...UNCOMMENTABLE_PROPS,
-      [README_TOOLBAR_MENU_ATTRIBUTE]: "",
-    };
-    TOOLBAR_FOCUSABLE_SELECTOR =
-      'button:not(:disabled), [role="button"][aria-disabled="true"], input';
-    EDITABLE_MARKDOWN_BLOCK_TYPES = ["p", "h2", "h3", "quote"];
-    isEditableMarkdownBlock = (block: Core.MarkdownFormatState["block"]) =>
-      (
-        EDITABLE_MARKDOWN_BLOCK_TYPES as readonly Core.MarkdownFormatState["block"][]
-      ).includes(block);
-    EMPTY_SELECTION_STYLE_STATE = {
-      bold: false,
-      italic: false,
-      code: false,
-      link: false,
-    };
-  };
-}

@@ -8,25 +8,43 @@ import { toModuleNamespace } from "../module-helpers";
 import { createSafeMutationObserver, createSafeResizeObserver, getResizeObserverConstructor, initializeIconSupport, invokeAndReportError } from "./foundation";
 import { cn, initializeClassNames, initializeSkeletonContexts, initializeTranslations, skeletonActiveContext, skeletonElementContext, skeletonGroupContext, skeletonShownStoreContext, useTranslation } from "./interactions";
 
-var reactForUiSkeleton: typeof React;
-var jsxForUiSkeleton: typeof import("react/jsx-runtime");
-var skeletonElementTags: Record<C.SkeletonTag, C.SkeletonTag>;
-var pendingShimmerElements: Set<Element>;
-var shimmerStartTimes: WeakMap<Document, number>;
-var skeletonNotShownSnapshot: C.SkeletonSnapshot;
-var skeletonShownSnapshot: C.SkeletonSnapshot;
-var SKELETON_BREATHE_ANIMATION: string;
-var SKELETON_SWEEP_ANIMATION: string;
-var SKELETON_ANIMATION_DURATION_MS: number;
-var DEFAULT_SKELETON_MOTION: C.SkeletonMotion;
-var SKELETON_MINIMUM_HOLD_MS: number;
-var SKELETON_DURATION_LIMIT_MS: number;
-var SKELETON_SYNC_TOLERANCE_MS: number;
-var skeletonAnimationStartTimes: WeakMap<Document, number>;
-var skeletonIconRowWidths: number[];
-var skeletonTextRowWidths: number[];
-var skeletonLineWidths: string[];
-var SkeletonPrimitive: C.SkeletonComponent;
+const reactForUiSkeleton: typeof React = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxForUiSkeleton: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const skeletonElementTags: Record<C.SkeletonTag, C.SkeletonTag> = {
+  div: "div",
+  span: "span",
+};
+const pendingShimmerElements: Set<Element> = new Set();
+const shimmerStartTimes: WeakMap<Document, number> = new WeakMap();
+const skeletonNotShownSnapshot: C.SkeletonSnapshot = Object.freeze({
+  shown: false,
+});
+const skeletonShownSnapshot: C.SkeletonSnapshot = Object.freeze({
+  shown: true,
+});
+const SKELETON_BREATHE_ANIMATION: string = "cds-skeleton-breathe";
+const SKELETON_SWEEP_ANIMATION: string = "cds-skeleton-sweep";
+const SKELETON_ANIMATION_DURATION_MS: number = 2000;
+const DEFAULT_SKELETON_MOTION: C.SkeletonMotion = "wave";
+const SKELETON_MINIMUM_HOLD_MS: number = 90;
+const SKELETON_DURATION_LIMIT_MS: number = 1e5;
+const SKELETON_SYNC_TOLERANCE_MS: number = 1;
+const skeletonAnimationStartTimes: WeakMap<Document, number> = new WeakMap();
+const skeletonIconRowWidths: number[] = [160, 128, 144];
+const skeletonTextRowWidths: number[] = [120, 88, 104];
+const skeletonLineWidths: string[] = ["92%", "100%", "96%", "58%"];
+const SkeletonPrimitive: C.SkeletonComponent = Object.assign(Skeleton, {
+  Rows: SkeletonRows,
+  Chip: SkeletonChip,
+  Lines: SkeletonLines,
+  Block: SkeletonBlock,
+});
 function isShimmerAnimation(animation: C.NamedAnimation): boolean {
   return animation.animationName === "cds-shimmer";
 }
@@ -796,41 +814,10 @@ export function installUiSkeleton(): () => void {
     initializeTranslations();
     initializeIconSupport();
     initializeSkeletonContexts();
-    reactForUiSkeleton = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxForUiSkeleton = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    skeletonElementTags = {
-      div: "div",
-      span: "span",
-    };
-    pendingShimmerElements = new Set();
-    shimmerStartTimes = new WeakMap();
-    skeletonNotShownSnapshot = Object.freeze({
-      shown: false,
-    });
-    skeletonShownSnapshot = Object.freeze({
-      shown: true,
-    });
-    SKELETON_BREATHE_ANIMATION = "cds-skeleton-breathe";
-    SKELETON_SWEEP_ANIMATION = "cds-skeleton-sweep";
-    SKELETON_ANIMATION_DURATION_MS = 2000;
-    DEFAULT_SKELETON_MOTION = "wave";
-    SKELETON_MINIMUM_HOLD_MS = 90;
-    SKELETON_DURATION_LIMIT_MS = 1e5;
-    SKELETON_SYNC_TOLERANCE_MS = 1;
-    skeletonAnimationStartTimes = new WeakMap();
-    skeletonIconRowWidths = [160, 128, 144];
-    skeletonTextRowWidths = [120, 88, 104];
     (SkeletonRows as React.FunctionComponent<C.SkeletonRowsProps>).displayName =
       "Skeleton.Rows";
     (SkeletonChip as React.FunctionComponent<C.SkeletonChipProps>).displayName =
       "Skeleton.Chip";
-    skeletonLineWidths = ["92%", "100%", "96%", "58%"];
     (
       SkeletonLines as React.FunctionComponent<C.SkeletonLinesProps>
     ).displayName = "Skeleton.Lines";
@@ -842,12 +829,6 @@ export function installUiSkeleton(): () => void {
     (
       SkeletonGroup as React.FunctionComponent<C.SkeletonGroupProps>
     ).displayName = "SkeletonGroup";
-    SkeletonPrimitive = Object.assign(Skeleton, {
-      Rows: SkeletonRows,
-      Chip: SkeletonChip,
-      Lines: SkeletonLines,
-      Block: SkeletonBlock,
-    });
     initializeClassNames();
   };
 }

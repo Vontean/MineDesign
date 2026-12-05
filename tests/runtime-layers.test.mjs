@@ -44,13 +44,7 @@ const packages = {
       ['files'],
     ],
     entry: ['runtime.ts'],
-    allowed: {
-      '(root) → documents': 1,
-      '(root) → files': 3,
-      '(root) → model': 2,
-      '(root) → platform': 1,
-      '(root) → ui': 1,
-    },
+    allowed: {},
   },
 };
 

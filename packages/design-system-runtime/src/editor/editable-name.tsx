@@ -13,11 +13,17 @@ import { toModuleNamespace } from "../module-helpers";
 import { EditableText } from "../ui/commit-text-input";
 import { clearAllToasts, clearNonActionToasts, showActionToast, showToast } from "../ui/toasts";
 
-var reactTokenRename: typeof import("react");
-var jsxTokenRename: typeof import("react/jsx-runtime");
-var TOKEN_ROW_SELECTOR: string;
-var RENAME_NAME_SELECTOR: string;
-var RENAME_BUTTON_SELECTOR: string;
+const reactTokenRename: typeof import("react") = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxTokenRename: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const TOKEN_ROW_SELECTOR: string = ".ds-tokrow, tr";
+const RENAME_NAME_SELECTOR: string = "[data-rn-name]";
+const RENAME_BUTTON_SELECTOR: string = RENAME_NAME_SELECTOR + ' [role="button"]';
 function showEditorNotification(message: string, toastOptions?: number): void {
   clearNonActionToasts();
   showToast(message, toastOptions);
@@ -240,18 +246,3 @@ export {
   TOKEN_ROW_SELECTOR,
   validateTokenRename,
 };
-export function installEditorEditableName(): () => void {
-  return () => {
-    reactTokenRename = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxTokenRename = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    TOKEN_ROW_SELECTOR = ".ds-tokrow, tr";
-    RENAME_NAME_SELECTOR = "[data-rn-name]";
-    RENAME_BUTTON_SELECTOR = RENAME_NAME_SELECTOR + ' [role="button"]';
-  };
-}

@@ -8,14 +8,21 @@ import type * as Application from "../contracts/application";
 import { loadReactNamespace } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
 
-var reactSectionNavigationEditorSectionNavigation: typeof React;
-var editorCardKey: (kind: string, key: string) => string;
-var CARD_FLASH_DURATION_MS: number;
-var CARD_RETRY_TIMEOUT_MS: number;
-var SECTION_SCROLL_CANCEL_TIMEOUT_MS: number;
-var SECTION_SCROLL_TARGET_TIMEOUT_MS: number;
-var USER_SCROLL_INTERRUPTION_EVENTS: string[];
-var SECTION_SCROLL_MARGIN_PX: number;
+const reactSectionNavigationEditorSectionNavigation: typeof React = toModuleNamespace(loadReactNamespace(), 1);
+function editorCardKey(kind: string, key: string): string {
+  return kind + ":" + key;
+}
+const CARD_FLASH_DURATION_MS: number = 1500;
+const CARD_RETRY_TIMEOUT_MS: number = 15000;
+const SECTION_SCROLL_CANCEL_TIMEOUT_MS: number = 1200;
+const SECTION_SCROLL_TARGET_TIMEOUT_MS: number = 3000;
+const USER_SCROLL_INTERRUPTION_EVENTS: string[] = [
+  "wheel",
+  "touchstart",
+  "pointerdown",
+  "keydown",
+];
+const SECTION_SCROLL_MARGIN_PX: number = 56;
 function findEditorCard(
   root: ParentNode | null,
   target: M.EditorCardTarget,
@@ -337,20 +344,3 @@ export {
   useEditorSectionNavigation,
   USER_SCROLL_INTERRUPTION_EVENTS,
 };
-export function installEditorSectionNavigation(): () => void {
-  return () => {
-    reactSectionNavigationEditorSectionNavigation = toModuleNamespace(loadReactNamespace(), 1);
-    editorCardKey = (kind: string, key: string): string => kind + ":" + key;
-    CARD_FLASH_DURATION_MS = 1500;
-    CARD_RETRY_TIMEOUT_MS = 15000;
-    SECTION_SCROLL_CANCEL_TIMEOUT_MS = 1200;
-    SECTION_SCROLL_TARGET_TIMEOUT_MS = 3000;
-    USER_SCROLL_INTERRUPTION_EVENTS = [
-      "wheel",
-      "touchstart",
-      "pointerdown",
-      "keydown",
-    ];
-    SECTION_SCROLL_MARGIN_PX = 56;
-  };
-}

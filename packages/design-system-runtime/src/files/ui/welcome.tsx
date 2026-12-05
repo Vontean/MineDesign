@@ -16,11 +16,33 @@ import { Collapsible } from "../../ui/disclosure";
 import { Icon } from "../../ui/interactions";
 import { TextLink } from "../../ui/links";
 
-var reactBrandUpload: typeof import("react");
-var reactWelcome: typeof import("react");
-var jsxWelcomeIcons: typeof import("react/jsx-runtime");
-var WELCOME_ICON_PATHS: Record<"github", React.ReactElement>;
-var jsxWelcome: typeof import("react/jsx-runtime");
+const reactBrandUpload: typeof import("react") = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const reactWelcome: typeof import("react") = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxWelcomeIcons: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const WELCOME_ICON_PATHS: Record<"github", React.ReactElement> = {
+  github: (
+    <path
+      d={
+        "M8 1.8a6.3 6.3 0 0 0-2 12.3c.3.1.4-.1.4-.3v-1.1c-1.8.4-2.1-.8-2.1-.8-.3-.7-.7-.9-.7-.9-.6-.4 0-.4 0-.4.6 0 1 .6 1 .6.6 1 1.5.7 1.9.5.1-.4.2-.7.4-.9-1.4-.2-2.9-.7-2.9-3.1 0-.7.2-1.2.6-1.7-.1-.2-.3-.8.1-1.7 0 0 .5-.2 1.7.6a5.8 5.8 0 0 1 3.1 0c1.2-.8 1.7-.6 1.7-.6.4.9.1 1.5.1 1.7.4.5.6 1 .6 1.7 0 2.4-1.5 2.9-2.9 3.1.2.2.4.6.4 1.2v1.8c0 .2.1.4.4.3A6.3 6.3 0 0 0 8 1.8Z"
+      }
+      fill={"currentColor"}
+      stroke={"none"}
+    />
+  ),
+};
+const jsxWelcome: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
 export function readmeStarterText(): string {
   return [
     "# Your design system…",
@@ -47,7 +69,8 @@ export function readmeStarterText(): string {
   ].join(`
 `);
 }
-var WELCOME_TYPE_REQUIRED_MESSAGE: string;
+// MineDesign: user-facing copy calls the agent "the agent", not Claude.
+const WELCOME_TYPE_REQUIRED_MESSAGE: string = "Works in a design system made from the Design System type";
 export function welcomeOptions(): {
   github: [string, string];
   connect: [string, string, string];
@@ -71,10 +94,31 @@ export function welcomeOptions(): {
     ],
   };
 }
-var jsxBrandUpload: typeof import("react/jsx-runtime");
-var BRAND_UPLOAD_TEXT: Preview.BrandUploadText;
-var uploadedFileIdentityIds: WeakMap<File, number>;
-var nextUploadedFileIdentityId: number;
+const jsxBrandUpload: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const BRAND_UPLOAD_TEXT: Preview.BrandUploadText = {
+  get title() { return uiMessage("design-system.welcome.uploadYourBrandSFiles"); },
+  line: "Drop logos, fonts, brand guidelines and token files here",
+  get hint() { return uiMessage("design-system.welcome.imagesFontFilesPDFsCSSOrJSONTokensScreenshotsAFolderKeepsItsNameAsAGroup"); },
+  create: "Create design system",
+  back: "Back",
+  noFiles: "Drop or choose the brand’s files first",
+  adding: "Adding them to the page…",
+  noneKept: "The page couldn’t keep any of them — try other files",
+  // MineDesign: user-facing copy calls the agent "the agent", not Claude.
+  get waiting() { return uiMessage("design-system.welcome.aRequestToTheAgent"); },
+  removeLater: "You can remove it once the upload finishes",
+  save: {
+    clean: "",
+    hold: " Not saved yet; creating saves the page first.",
+    saving: " The page is still saving.",
+    error: " The last save failed; creating tries it again.",
+  },
+};
+const uploadedFileIdentityIds: WeakMap<File, number> = new WeakMap();
+var nextUploadedFileIdentityId: number = 0;
 function WelcomeIcon({
   name: name,
   size = 14,
@@ -608,62 +652,3 @@ export {
   WelcomeIcon,
   WelcomeSheet,
 };
-export function installFilesUiWelcome(): () => void {
-  return () => {
-    reactBrandUpload = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    reactWelcome = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxWelcomeIcons = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    WELCOME_ICON_PATHS = {
-      github: (
-        <path
-          d={
-            "M8 1.8a6.3 6.3 0 0 0-2 12.3c.3.1.4-.1.4-.3v-1.1c-1.8.4-2.1-.8-2.1-.8-.3-.7-.7-.9-.7-.9-.6-.4 0-.4 0-.4.6 0 1 .6 1 .6.6 1 1.5.7 1.9.5.1-.4.2-.7.4-.9-1.4-.2-2.9-.7-2.9-3.1 0-.7.2-1.2.6-1.7-.1-.2-.3-.8.1-1.7 0 0 .5-.2 1.7.6a5.8 5.8 0 0 1 3.1 0c1.2-.8 1.7-.6 1.7-.6.4.9.1 1.5.1 1.7.4.5.6 1 .6 1.7 0 2.4-1.5 2.9-2.9 3.1.2.2.4.6.4 1.2v1.8c0 .2.1.4.4.3A6.3 6.3 0 0 0 8 1.8Z"
-          }
-          fill={"currentColor"}
-          stroke={"none"}
-        />
-      ),
-    };
-    jsxWelcome = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    // MineDesign: user-facing copy calls the agent "the agent", not Claude.
-    WELCOME_TYPE_REQUIRED_MESSAGE =
-      "Works in a design system made from the Design System type";
-    jsxBrandUpload = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    BRAND_UPLOAD_TEXT = {
-      get title() { return uiMessage("design-system.welcome.uploadYourBrandSFiles"); },
-      line: "Drop logos, fonts, brand guidelines and token files here",
-      get hint() { return uiMessage("design-system.welcome.imagesFontFilesPDFsCSSOrJSONTokensScreenshotsAFolderKeepsItsNameAsAGroup"); },
-      create: "Create design system",
-      back: "Back",
-      noFiles: "Drop or choose the brand’s files first",
-      adding: "Adding them to the page…",
-      noneKept: "The page couldn’t keep any of them — try other files",
-      // MineDesign: user-facing copy calls the agent "the agent", not Claude.
-      get waiting() { return uiMessage("design-system.welcome.aRequestToTheAgent"); },
-      removeLater: "You can remove it once the upload finishes",
-      save: {
-        clean: "",
-        hold: " Not saved yet; creating saves the page first.",
-        saving: " The page is still saving.",
-        error: " The last save failed; creating tries it again.",
-      },
-    };
-    uploadedFileIdentityIds = new WeakMap();
-    nextUploadedFileIdentityId = 0;
-  };
-}

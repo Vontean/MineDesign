@@ -11,16 +11,36 @@ import { decodeFileIndexKey } from "../editor/files-index";
 import { isOrderSubsequence } from "../editor/files-merge";
 import { FILE_MIGRATION_MARKER_FIELDS, mergeValuesEqual } from "../editor/index-file-store";
 
-var HOT_CARRY_PROTOCOL_FIELD: string;
-var describeIndexConflicts: (
+const HOT_CARRY_PROTOCOL_FIELD: string = "books";
+const describeIndexConflicts: (
   paths: readonly string[],
   index: Files.FilesIndex,
-) => string[];
-var isGeneratedIndexField: (path: string) => boolean;
-var indexPresentationField: (
+) => string[] = (
+  paths: readonly string[],
+  index: Files.FilesIndex,
+) => [
+  ...new Set(
+    paths.map((path: string) =>
+      describeIndexConflictPath(path, index),
+    ),
+  ),
+];
+const isGeneratedIndexField: (path: string) => boolean = (field: string) =>
+  FILE_MIGRATION_MARKER_FIELDS.includes(field.split("/")[0]);
+const indexPresentationField: (
   index: Files.FilesIndex,
   path: string,
-) => string | undefined;
+) => string | undefined = (index: Files.FilesIndex, path: string) => {
+  if (path.startsWith("sections/")) {
+    return index.sections?.[path.slice(9)];
+  }
+  let value = /^assetGroups\/([^/]+)\/tile$/.exec(path);
+  if (value !== null) {
+    return index.assetGroups?.[value[1]]?.tile;
+  } else {
+    return undefined;
+  }
+};
 function indexWithoutTitleAndDocs(index: Files.FilesIndex) {
   let { title: title, docs: docs, ...contentIndex } = index;
   return contentIndex;
@@ -205,31 +225,3 @@ export {
   invalidAssetGroupOrders,
   isGeneratedIndexField,
 };
-export function installFilesIndexConflicts(): () => void {
-  return () => {
-    HOT_CARRY_PROTOCOL_FIELD = "books";
-    describeIndexConflicts = (
-      paths: readonly string[],
-      index: Files.FilesIndex,
-    ) => [
-      ...new Set(
-        paths.map((path: string) =>
-          describeIndexConflictPath(path, index),
-        ),
-      ),
-    ];
-    isGeneratedIndexField = (field: string) =>
-      FILE_MIGRATION_MARKER_FIELDS.includes(field.split("/")[0]);
-    indexPresentationField = (index: Files.FilesIndex, path: string) => {
-      if (path.startsWith("sections/")) {
-        return index.sections?.[path.slice(9)];
-      }
-      let value = /^assetGroups\/([^/]+)\/tile$/.exec(path);
-      if (value !== null) {
-        return index.assetGroups?.[value[1]]?.tile;
-      } else {
-        return undefined;
-      }
-    };
-  };
-}

@@ -12,13 +12,49 @@ import { BOOT_FILE_READ_RETRY_DELAYS_MS } from "./hot-updates";
 import { FILE_FETCH_RETRY_DELAYS_MS, fileListingIsNarrowed, filesPortExtensions, isRetryableFileReadAccessError, retryFileRead } from "./paths";
 import { currentHotReloadBridge } from "../host/hot-reload";
 
-var BootReadError: Boot.BootReadConstructor;
-var MAX_BOOT_EARLY_FILE_READ_PASSES: number;
-var errorHttpStatus: (input: unknown) => number | undefined;
-var errorMessage: (input: unknown) => string;
-var isPermanentFilesBootFailure: (input: unknown) => boolean;
-var FILES_BOOT_RECOVERY_DELAYS_MS: number[];
-var FILES_BOOT_PERMANENT_RETRY_MS: number;
+const BootReadError: Boot.BootReadConstructor = class BootReadError extends Error {
+  declare name: string;
+  code: Boot.BootReadException["code"];
+  path: string;
+  status: number | undefined;
+  narrowed: boolean | undefined;
+  constructor(
+    bootInputQ: Boot.BootReadException["code"],
+    bootOptionsG: string,
+    bootValueX: string,
+    bootValueY?: number,
+    bootValueZ?: boolean,
+  ) {
+    super(bootValueX);
+    this.name = "BootReadError";
+    this.code = bootInputQ;
+    this.path = bootOptionsG;
+    this.status = bootValueY;
+    this.narrowed = bootValueZ;
+  }
+};
+const MAX_BOOT_EARLY_FILE_READ_PASSES: number = 6;
+const errorHttpStatus: (input: unknown) => number | undefined = (bootInputR) => {
+  let value = (bootInputR as { status?: unknown } | null | undefined)?.status;
+  if (typeof value === "number") {
+    return value;
+  } else {
+    return undefined;
+  }
+};
+const errorMessage: (input: unknown) => string = (bootInputS) =>
+  bootInputS instanceof Error
+    ? bootInputS.message
+    : String(
+        (bootInputS as { message?: unknown } | null | undefined)?.message ??
+          bootInputS,
+      );
+const isPermanentFilesBootFailure: (input: unknown) => boolean = (bootInputT): boolean =>
+  classifyFilesBootFailure(bootInputT) !== "transient";
+const FILES_BOOT_RECOVERY_DELAYS_MS: number[] = [
+  2000, 4000, 8000, 15000, 30000, 60000, 120000, 300000,
+];
+const FILES_BOOT_PERMANENT_RETRY_MS: number = 60000;
 async function readFilesBootState(
   bootOptions: Boot.BootReaderOptions,
 ): Promise<Boot.BootReadResult> {
@@ -390,50 +426,3 @@ export {
   MAX_BOOT_EARLY_FILE_READ_PASSES,
   readFilesBootState,
 };
-export function installFilesBootReader(): () => void {
-  return () => {
-    BootReadError = class BootReadError extends Error {
-      declare name: string;
-      code: Boot.BootReadException["code"];
-      path: string;
-      status: number | undefined;
-      narrowed: boolean | undefined;
-      constructor(
-        bootInputQ: Boot.BootReadException["code"],
-        bootOptionsG: string,
-        bootValueX: string,
-        bootValueY?: number,
-        bootValueZ?: boolean,
-      ) {
-        super(bootValueX);
-        this.name = "BootReadError";
-        this.code = bootInputQ;
-        this.path = bootOptionsG;
-        this.status = bootValueY;
-        this.narrowed = bootValueZ;
-      }
-    };
-    MAX_BOOT_EARLY_FILE_READ_PASSES = 6;
-    errorHttpStatus = (bootInputR) => {
-      let value = (bootInputR as { status?: unknown } | null | undefined)?.status;
-      if (typeof value === "number") {
-        return value;
-      } else {
-        return undefined;
-      }
-    };
-    errorMessage = (bootInputS) =>
-      bootInputS instanceof Error
-        ? bootInputS.message
-        : String(
-            (bootInputS as { message?: unknown } | null | undefined)?.message ??
-              bootInputS,
-          );
-    isPermanentFilesBootFailure = (bootInputT): boolean =>
-      classifyFilesBootFailure(bootInputT) !== "transient";
-    FILES_BOOT_RECOVERY_DELAYS_MS = [
-      2000, 4000, 8000, 15000, 30000, 60000, 120000, 300000,
-    ];
-    FILES_BOOT_PERMANENT_RETRY_MS = 60000;
-  };
-}

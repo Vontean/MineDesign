@@ -34,21 +34,51 @@ import { Select } from "../ui/select";
 import { Switch } from "../ui/switch";
 import { TextInput } from "../ui/text-input";
 
-var reactComponentsSection: typeof import("react");
-var DEFAULT_EDITOR_FEATURE_FLAGS: Partial<Record<string, boolean>>;
-var isEditorFeatureEnabled: (flag: string, queryKey: string) => boolean;
-var editorFeatureFlags: {
-  componentProps: boolean;
+const reactComponentsSection: typeof import("react") = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const DEFAULT_EDITOR_FEATURE_FLAGS: Partial<Record<string, boolean>> = {
+  componentProps: false,
 };
-var jsxComponentsSection: typeof import("react/jsx-runtime");
-var normalizedComponentTitle: (title: string) => string;
-var DEFAULT_COMPONENT_STAGE_HEIGHT: number;
-var MAX_COMPONENT_STAGE_HEIGHT: number;
-var clampComponentStageHeight: (height: number | undefined) => number;
-var componentStageStyle: (
+const isEditorFeatureEnabled: (flag: string, queryKey: string) => boolean = (flag: string, queryKey: string) =>
+  DEFAULT_EDITOR_FEATURE_FLAGS[flag] ||
+  hasEditorFlagInParentLocation(queryKey) ||
+  hasEditorFlagInStorage(flag);
+const editorFeatureFlags: {
+  componentProps: boolean;
+} = {
+  componentProps: isEditorFeatureEnabled("componentProps", "ds_props"),
+};
+const jsxComponentsSection: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const normalizedComponentTitle: (title: string) => string = (title: string) =>
+  title.toLowerCase().replace(/[^a-z0-9]+/g, "");
+const DEFAULT_COMPONENT_STAGE_HEIGHT: number = 120;
+const MAX_COMPONENT_STAGE_HEIGHT: number = 4000;
+function clampComponentStageHeight(height: number | undefined): number {
+  return height !== undefined && Number.isFinite(height)
+    ? Math.min(MAX_COMPONENT_STAGE_HEIGHT, Math.max(40, Math.round(height)))
+    : DEFAULT_COMPONENT_STAGE_HEIGHT;
+}
+const componentStageStyle: (
   component: Application.EditorComponent,
-) => React.CSSProperties;
-var EMPTY_COMPONENT_PROPS: Model.InferredPropControl[];
+) => React.CSSProperties = (component: Application.EditorComponent) => {
+  let value = clampComponentStageHeight(component.previewHeight);
+  if (component.previewWidth === undefined) {
+    return {
+      height: value,
+    };
+  } else {
+    return {
+      aspectRatio: String(component.previewWidth) + " / " + String(value),
+      maxHeight: value,
+    };
+  }
+};
+const EMPTY_COMPONENT_PROPS: Model.InferredPropControl[] = [];
 function hasEditorFlagInLocation(
   location: Pick<Location, "search" | "hash"> | undefined,
   key: string,
@@ -1259,47 +1289,3 @@ export {
   StickyComponentNote,
   stripMatchingComponentHeading,
 };
-export function installEditorComponents(): () => void {
-  return () => {
-    reactComponentsSection = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    DEFAULT_EDITOR_FEATURE_FLAGS = {
-      componentProps: false,
-    };
-    isEditorFeatureEnabled = (flag: string, queryKey: string) =>
-      DEFAULT_EDITOR_FEATURE_FLAGS[flag] ||
-      hasEditorFlagInParentLocation(queryKey) ||
-      hasEditorFlagInStorage(flag);
-    editorFeatureFlags = {
-      componentProps: isEditorFeatureEnabled("componentProps", "ds_props"),
-    };
-    jsxComponentsSection = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    normalizedComponentTitle = (title: string) =>
-      title.toLowerCase().replace(/[^a-z0-9]+/g, "");
-    DEFAULT_COMPONENT_STAGE_HEIGHT = 120;
-    MAX_COMPONENT_STAGE_HEIGHT = 4000;
-    clampComponentStageHeight = (height: number | undefined): number =>
-      height !== undefined && Number.isFinite(height)
-        ? Math.min(MAX_COMPONENT_STAGE_HEIGHT, Math.max(40, Math.round(height)))
-        : DEFAULT_COMPONENT_STAGE_HEIGHT;
-    componentStageStyle = (component: Application.EditorComponent) => {
-      let value = clampComponentStageHeight(component.previewHeight);
-      if (component.previewWidth === undefined) {
-        return {
-          height: value,
-        };
-      } else {
-        return {
-          aspectRatio: String(component.previewWidth) + " / " + String(value),
-          maxHeight: value,
-        };
-      }
-    };
-    EMPTY_COMPONENT_PROPS = [];
-  };
-}

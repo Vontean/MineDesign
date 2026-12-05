@@ -13,17 +13,55 @@ import { DESIGN_SYSTEM_PATHS, fileExtension, GENERATED_TOKENS_CSS_PATH, isHeldFi
 import { generateNamedTokensCss } from "../model/tokens";
 import { toModuleNamespace } from "../module-helpers";
 
-var reactAssetUpload: typeof import("react");
-var zipCrc32Table: Uint32Array;
-var fetchDownloadFileBytes: Editor.DownloadBytesFetcher;
-var addressedDownloadFileUrl: (
+const reactAssetUpload: typeof import("react") = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const zipCrc32Table: Uint32Array = (() => {
+  let value = new Uint32Array(256);
+  for (let index: number = 0; index < 256; index++) {
+    let crc: number = index;
+    for (let bit: number = 0; bit < 8; bit++) {
+      crc = crc & 1 ? 3988292384 ^ (crc >>> 1) : crc >>> 1;
+    }
+    value[index] = crc >>> 0;
+  }
+  return value;
+})();
+async function fetchDownloadFileBytes(url: string): Promise<Uint8Array | null> {
+  try {
+    let value = await fetch(url, {
+      credentials: "same-origin",
+    });
+    if (!value.ok) {
+      return null;
+    }
+    return new Uint8Array(await value.arrayBuffer());
+  } catch {
+    return null;
+  }
+}
+const addressedDownloadFileUrl: (
   files: Model.FileTable,
   path: string,
-) => string | undefined;
-var FONT_FILE_WEIGHT_PATTERNS: [RegExp, string][];
-var fileRelativePathOverrides: WeakMap<File, string>;
-var MAX_DROPPED_FILES: number;
-var IGNORED_UPLOAD_FILE_NAME_PATTERN: RegExp;
+) => string | undefined = (files: Model.FileTable, path: string) =>
+  isHeldFilePointer(path, files[path] ?? "")
+    ? addressedProjectFileUrl(path)
+    : undefined;
+const FONT_FILE_WEIGHT_PATTERNS: [RegExp, string][] = [
+  [/thin|hairline/i, "100"],
+  [/extra-?light|ultra-?light/i, "200"],
+  [/light/i, "300"],
+  [/regular|roman|book|normal|text/i, "400"],
+  [/medium/i, "500"],
+  [/semi-?bold|demi-?bold/i, "600"],
+  [/extra-?bold|ultra-?bold|heavy/i, "800"],
+  [/bold/i, "700"],
+  [/black/i, "900"],
+];
+const fileRelativePathOverrides: WeakMap<File, string> = new WeakMap();
+const MAX_DROPPED_FILES: number = 500;
+const IGNORED_UPLOAD_FILE_NAME_PATTERN: RegExp = /^(?:\.|__MACOSX$|Thumbs\.db$|desktop\.ini$)/i;
 function downloadZipBaseName(name: string): string {
   let baseName = name
     .toLowerCase()
@@ -518,56 +556,3 @@ export {
   zipCrc32,
   zipCrc32Table,
 };
-export function installEditorAssetUpload(): () => void {
-  return () => {
-    reactAssetUpload = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    zipCrc32Table = (() => {
-      let value = new Uint32Array(256);
-      for (let index: number = 0; index < 256; index++) {
-        let crc: number = index;
-        for (let bit: number = 0; bit < 8; bit++) {
-          crc = crc & 1 ? 3988292384 ^ (crc >>> 1) : crc >>> 1;
-        }
-        value[index] = crc >>> 0;
-      }
-      return value;
-    })();
-    fetchDownloadFileBytes = async (
-      url: string,
-    ): Promise<Uint8Array | null> => {
-      try {
-        let value = await fetch(url, {
-          credentials: "same-origin",
-        });
-        if (!value.ok) {
-          return null;
-        }
-        return new Uint8Array(await value.arrayBuffer());
-      } catch {
-        return null;
-      }
-    };
-    addressedDownloadFileUrl = (files: Model.FileTable, path: string) =>
-      isHeldFilePointer(path, files[path] ?? "")
-        ? addressedProjectFileUrl(path)
-        : undefined;
-    FONT_FILE_WEIGHT_PATTERNS = [
-      [/thin|hairline/i, "100"],
-      [/extra-?light|ultra-?light/i, "200"],
-      [/light/i, "300"],
-      [/regular|roman|book|normal|text/i, "400"],
-      [/medium/i, "500"],
-      [/semi-?bold|demi-?bold/i, "600"],
-      [/extra-?bold|ultra-?bold|heavy/i, "800"],
-      [/bold/i, "700"],
-      [/black/i, "900"],
-    ];
-    fileRelativePathOverrides = new WeakMap();
-    MAX_DROPPED_FILES = 500;
-    IGNORED_UPLOAD_FILE_NAME_PATTERN =
-      /^(?:\.|__MACOSX$|Thumbs\.db$|desktop\.ini$)/i;
-  };
-}

@@ -13,11 +13,28 @@ import { isAssetGroupName, isAssetTileSize } from "../model/manifest-metadata";
 import { composeStoredSystemFiles, parseStoredSystemMetadata } from "../model/store-compose";
 import { ASSETS_COLLECTION, SYSTEM_META_DOCUMENT_PATH, SYSTEM_SOURCE_DOCUMENT_PATH, SYSTEM_TOKENS_DOCUMENT_PATH, SYSTEM_UPGRADED_DOCUMENT_PATH } from "../model/stored-file-codec";
 
-var lastStoreFoldSummary: Migration.FoldSummary;
-var OTHER_VERSION_COPY_SUFFIX: string;
-var assetGroupPathParts: (
+var lastStoreFoldSummary: Migration.FoldSummary = {
+  kept: [],
+  came: false,
+};
+const OTHER_VERSION_COPY_SUFFIX: string = " (other version)";
+const assetGroupPathParts: (
   path: string,
-) => { key: string; rel: string } | null;
+) => { key: string; rel: string } | null = (assetPath) => {
+  if (!assetPath.startsWith(DESIGN_SYSTEM_PATHS.assetsDir)) {
+    return null;
+  }
+  let value = assetPath.slice(DESIGN_SYSTEM_PATHS.assetsDir.length),
+    separatorIndex = value.indexOf("/");
+  if (separatorIndex <= 0) {
+    return null;
+  } else {
+    return {
+      key: encodeFileIndexKey_r(value.slice(0, separatorIndex)),
+      rel: value.slice(separatorIndex + 1),
+    };
+  }
+};
 async function foldLegacyStoreChangesIntoFiles(
   foldContext: Migration.FoldContext,
   fetchBlob: Migration.FetchMigrationBlob,
@@ -653,27 +670,3 @@ export {
   storeFoldFileComparison,
   takeStoreFoldSummary,
 };
-export function installFilesMigrationFold(): () => void {
-  return () => {
-    lastStoreFoldSummary = {
-      kept: [],
-      came: false,
-    };
-    OTHER_VERSION_COPY_SUFFIX = " (other version)";
-    assetGroupPathParts = (assetPath) => {
-      if (!assetPath.startsWith(DESIGN_SYSTEM_PATHS.assetsDir)) {
-        return null;
-      }
-      let value = assetPath.slice(DESIGN_SYSTEM_PATHS.assetsDir.length),
-        separatorIndex = value.indexOf("/");
-      if (separatorIndex <= 0) {
-        return null;
-      } else {
-        return {
-          key: encodeFileIndexKey_r(value.slice(0, separatorIndex)),
-          rel: value.slice(separatorIndex + 1),
-        };
-      }
-    };
-  };
-}

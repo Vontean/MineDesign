@@ -46,34 +46,453 @@ import { SkeletonGroup, SkeletonPrimitive } from "./skeleton";
 import { concealedPopupStyle, PendingSheetBackdrop, recordCompositionEnd, resetCompositionSuppression, shouldSuppressCompositionEnter, suppressFollowupCompositionLineBreak, useRefocusAfterPendingSheet } from "./text-input-overlay";
 import { TextInput } from "./text-input";
 
-var jsxo_: typeof import("react/jsx-runtime");
-var reacttM: typeof React;
-var reactForUiMenu: typeof React;
-var jsxForUiMenu: typeof import("react/jsx-runtime");
-var numericShortcutPattern: RegExp;
-var MenuPopup: ForwardComponent<HTMLDivElement, MenuPopupProps>;
-var MenuSheetCapablePopup: ForwardComponent<HTMLDivElement, MenuPopupProps>;
-var MenuItem: ForwardComponent<HTMLDivElement, MenuItemProps>;
-var MenuSubmenuTrigger: ForwardComponent<
+const jsxo_: typeof import("react/jsx-runtime") = toModuleNamespace(loadJsxNamespace(), 1);
+const reacttM: typeof React = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const reactForUiMenu: typeof React = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxForUiMenu: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const numericShortcutPattern: RegExp = /^\d+$/;
+const MenuPopup: ForwardComponent<HTMLDivElement, MenuPopupProps> = reactForUiMenu.forwardRef(
+  (
+    {
+      align = "start",
+      stableWhileOpen = false,
+      "data-cds": dataCds = "Menu",
+      ...props
+    }: MenuPopupProps,
+    forwardedRef: React.ForwardedRef<HTMLDivElement>,
+  ): React.ReactElement => {
+    let state = {
+        align: align,
+        stableWhileOpen: stableWhileOpen,
+        "data-cds": dataCds,
+        ...props,
+      },
+      value = useHasSheetFrame(),
+      popup = useMenuPopupElement(state, forwardedRef, !value, false);
+    if (value) {
+      return <MenuSheetCapablePopup {...state} ref={forwardedRef} />;
+    }
+    return popup;
+  },
+);
+const MenuSheetCapablePopup: ForwardComponent<HTMLDivElement, MenuPopupProps> = reactForUiMenu.forwardRef(
+  (
+    props: MenuPopupProps,
+    forwardedRef: React.ForwardedRef<HTMLDivElement>,
+  ): React.ReactElement => {
+    let value = useSheetImplementation(),
+      { pending: isPending } = useSheetState(),
+      triggerState = reactForUiMenu.useContext<MenuRootState | null>(
+        menuTriggerContext,
+      ),
+      overlayKind: import("../contracts/overlays").OverlayKind =
+        reactForUiMenu.useContext<boolean>(contextMenuContext) &&
+        triggerState === null
+          ? "contextmenu"
+          : "menu",
+      fallbackPopup = useMenuPopupElement(
+        props,
+        forwardedRef,
+        value === null,
+        value === null && isPending,
+      );
+    if (value !== null) {
+      return <value.MenuSheetPopup {...props} ref={forwardedRef} />;
+    }
+    return (
+      <jsxForUiMenu.Fragment>
+        {[fallbackPopup, isPending && triggerState === null ? (
+            <PendingSheetBackdrop kind={overlayKind} />
+          ) : null]}
+      </jsxForUiMenu.Fragment>
+    );
+  },
+);
+const MenuItem: ForwardComponent<HTMLDivElement, MenuItemProps> = reactForUiMenu.forwardRef(
+      (
+        {
+          variant: variant,
+          icon: icon,
+          shortcut: shortcut,
+          checked: checked,
+          checkedRole: checkedRole,
+          checkPosition: checkPosition,
+          indicator = "check",
+          indeterminate: indeterminate,
+          hint: hint,
+          description: description,
+          disabledReason: disabledReason,
+          href: href,
+          routerOptions: routerOptions,
+          target: target,
+          rel: rel,
+          download: download,
+          keepOpen: keepOpen,
+          focusesNothing: focusesNothing,
+          leading: leading,
+          trailing: trailing,
+          className: className,
+          children: children,
+          ...props
+        }: MenuItemProps,
+        forwardedRef: React.ForwardedRef<HTMLDivElement>,
+      ): React.ReactElement => {
+        let value = indicator === "checkbox",
+          resolvedChecked = value
+            ? href !== undefined
+              ? undefined
+              : (checked ?? false)
+            : checked,
+          resolvedCheckedRole = value ? "checkbox" : (checkedRole ?? "checkbox"),
+          resolvedCheckPosition = checkPosition ?? (value ? "leading" : "trailing"),
+          usesAppleKeyboard = useAppleKeyboard(),
+          announcementId = reactForUiMenu.useId(),
+          {
+            label: resolvedLabel,
+            labelSpanRef: labelSpanRef,
+            rowRef: rowRef,
+          } = useMenuItemLabel(children, props.label),
+          mergedRef = useMergedRefs(forwardedRef, rowRef),
+          showDisabledReason =
+            props.disabled === true &&
+            hasDisabledReason(disabledReason),
+          state = {
+            "aria-keyshortcuts": shortcut
+              ? shortcutToAriaKeyShortcuts(shortcut, usesAppleKeyboard)
+              : undefined,
+            "data-cds-icon-row":
+              icon !== undefined &&
+              !(resolvedChecked !== undefined && resolvedCheckPosition === "leading")
+                ? ""
+                : undefined,
+            [FOCUSES_NOTHING_ATTRIBUTE]: focusesNothing
+              ? ""
+              : undefined,
+            ...props,
+            label: resolvedLabel,
+            "aria-describedby":
+              [showDisabledReason ? announcementId : undefined, props["aria-describedby"]]
+                .filter(Boolean)
+                .join(" ") || undefined,
+          },
+          passiveFocusProps = useMenuPassiveFocusProps(),
+          callback = (itemElement: React.ReactElement): React.ReactElement =>
+            disabledReason === undefined ? (
+              itemElement
+            ) : (
+              <Tooltip
+                content={showDisabledReason ? disabledReason : undefined}
+                side={"right"}
+                multiline={true}
+                closeOnClick={false}
+              >
+                <div role={"none"}>
+                  {[itemElement, <DisabledReasonAnnouncement
+                      id={announcementId}
+                      reason={showDisabledReason ? disabledReason : undefined}
+                    />]}
+                </div>
+              </Tooltip>
+            ),
+          anchorAttributes = useCdsLink({
+            href: href,
+            routerOptions: routerOptions,
+            target: target,
+            rel: rel,
+            download: download,
+            ...pickLinkEventProps(props),
+          }),
+          itemClassName = cn(
+            menuItemVariants({
+              variant: variant,
+            }),
+            description ? `${menuItemDescriptionPaddingClass} ` : "",
+            className,
+          ),
+          checkIndicator = resolvedChecked !== undefined && (
+            <span
+              className={clsx(
+                "flex size-icon shrink-0 items-center justify-center",
+                resolvedCheckPosition === "trailing" && !hint && !shortcut && "-mr-1",
+                Boolean(resolvedCheckPosition === "trailing" && shortcut && !hint) &&
+                  "pointer-coarse:-mr-1",
+                value &&
+                  resolvedCheckPosition === "leading" &&
+                  "-ml-1 group-has-[[data-cds-icon-row]]/menu-popup:ml-0",
+              )}
+              style={
+                value
+                  ? undefined
+                  : {
+                      color: "var(--cds-fill-accent)",
+                    }
+              }
+            >
+              {value ? (<span data-size={"xs"} className={"flex shrink-0"}>
+                  <CheckboxVisual
+                    checked={resolvedChecked}
+                    indeterminate={indeterminate}
+                  />
+                </span>) : (resolvedChecked && (<Icon name={"Check"} size={"auto"} bold={true} />))}
+            </span>
+          ),
+          itemContent = (
+            <jsxForUiMenu.Fragment>
+              {[leading, resolvedCheckPosition === "leading" && checkIndicator, icon !== undefined && <IconSlot icon={icon} />, description ? (
+                  <span className={"flex min-w-0 flex-1 flex-col"}>
+                    {[<span ref={labelSpanRef} className={"truncate"}>
+                        {children}
+                      </span>, <span
+                        className={
+                          "truncate py-[0.125em] -my-[0.125em] text-footnote text-muted group-data-[highlighted]/menu-danger:text-on-danger"
+                        }
+                      >
+                        {description}
+                      </span>]}
+                  </span>
+                ) : (
+                  <span ref={labelSpanRef} className={"min-w-0 flex-1 truncate"}>
+                    {children}
+                  </span>
+                ), Boolean(
+                  trailing ||
+                    (resolvedChecked !== undefined && resolvedCheckPosition === "trailing") ||
+                    hint ||
+                    shortcut,
+                ) && (
+                  <span
+                    className={clsx(
+                      "ml-md flex shrink-0 items-center gap-xs",
+                      Boolean(
+                        shortcut &&
+                          !trailing &&
+                          !(resolvedChecked !== undefined && resolvedCheckPosition === "trailing") &&
+                          !hint,
+                      ) && "pointer-coarse:hidden",
+                    )}
+                  >
+                    {[trailing, resolvedCheckPosition === "trailing" && checkIndicator, hint && (
+                        <span
+                          className={`max-w-[160px] shrink-0 truncate py-[0.125em] -my-[0.125em] text-footnote text-muted group-data-[highlighted]/menu-danger:text-on-danger ${getShortcutNumeralClasses(hint)}`}
+                        >
+                          {hint}
+                        </span>
+                      ), shortcut && <MenuShortcut keys={shortcut} />]}
+                  </span>
+                )]}
+            </jsxForUiMenu.Fragment>
+          );
+        if (href !== undefined) {
+          let linkItemProps = omitLinkEventProps(state);
+          return callback(
+            <baseMenu.Item
+              ref={mergedRef}
+              {...linkItemProps}
+              {...passiveFocusProps}
+              closeOnClick={keepOpen ? false : undefined}
+              className={itemClassName}
+              render={<a {...anchorAttributes} />}
+            >
+              {itemContent}
+            </baseMenu.Item>,
+          );
+        }
+        if (resolvedChecked !== undefined) {
+          if (resolvedCheckedRole === "radio") {
+            return callback(
+              <baseMenu.Item
+                ref={mergedRef}
+                {...state}
+                {...passiveFocusProps}
+                role={"menuitemradio"}
+                aria-checked={resolvedChecked}
+                closeOnClick={keepOpen ? false : undefined}
+                className={itemClassName}
+              >
+                {itemContent}
+              </baseMenu.Item>,
+            );
+          }
+          return callback(
+            <baseMenu.CheckboxItem
+              ref={mergedRef}
+              {...state}
+              {...(value && indeterminate
+                ? {
+                    "aria-checked": "mixed",
+                  }
+                : {})}
+              {...passiveFocusProps}
+              checked={resolvedChecked}
+              closeOnClick={value ? false : !keepOpen}
+              className={itemClassName}
+            >
+              {itemContent}
+            </baseMenu.CheckboxItem>,
+          );
+        }
+        return callback(
+          <baseMenu.Item
+            ref={mergedRef}
+            {...state}
+            {...passiveFocusProps}
+            closeOnClick={keepOpen ? false : undefined}
+            className={itemClassName}
+          >
+            {itemContent}
+          </baseMenu.Item>,
+        );
+      },
+    );
+const MenuSubmenuTrigger: ForwardComponent<
   HTMLDivElement,
   MenuSubmenuTriggerProps
->;
-var menuGroupLabelClasses: string;
-var MenuTriggerButton: ForwardComponent<
+> = reactForUiMenu.forwardRef(
+      (
+        {
+          icon: icon,
+          leading: leading,
+          hint: hint,
+          trailing: trailing,
+          className: className,
+          children: children,
+          openOnHover: openOnHover,
+          ...props
+        }: MenuSubmenuTriggerProps,
+        forwardedRef: React.ForwardedRef<HTMLDivElement>,
+      ): React.ReactElement => {
+        let value = reactForUiMenu.useContext<MenuRootState | null>(
+            menuTriggerContext,
+          ),
+          isSheet = useIsSheet(),
+          passiveFocusProps = useMenuPassiveFocusProps(),
+          {
+            label: resolvedLabel,
+            labelSpanRef: labelSpanRef,
+            rowRef: rowRef,
+          } = useMenuItemLabel(children, props.label),
+          mergedRef = useMergedRefs(
+            value?.setTriggerNode,
+            forwardedRef,
+            rowRef,
+          ),
+          stashLabel = value?.stashLabel;
+        useIsomorphicLayoutEffect(() => {
+          if (isSheet) {
+            stashLabel?.(children);
+          }
+        }, [isSheet, stashLabel, children]);
+        return (
+          <baseMenu.SubmenuTrigger
+            ref={mergedRef}
+            data-cds-icon-row={icon !== undefined ? "" : undefined}
+            {...props}
+            label={resolvedLabel}
+            {...passiveFocusProps}
+            openOnHover={isSheet ? false : openOnHover}
+            className={cn(
+              menuItemVariants({
+                variant: "default",
+              }),
+              "justify-between data-[popup-open]:bg-fill-ghost-hover",
+              className,
+            )}
+          >
+            {[leading, icon !== undefined && <IconSlot icon={icon} />, <span ref={labelSpanRef} className={"min-w-0 flex-1 truncate"}>
+                {children}
+              </span>, trailing || hint ? (
+                <span className={"ml-md flex shrink-0 items-center gap-xs"}>
+                  {[trailing, hint && (
+                      <span
+                        className={`max-w-[160px] shrink-0 truncate py-[0.125em] -my-[0.125em] text-footnote text-muted ${getShortcutNumeralClasses(hint)}`}
+                      >
+                        {hint}
+                      </span>
+                    ), <Icon
+                      name={"CaretRight"}
+                      size={"sm"}
+                      className={"-mr-1 shrink-0 text-muted"}
+                    />]}
+                </span>
+              ) : (
+                <Icon
+                  name={"CaretRight"}
+                  size={"sm"}
+                  className={"-mr-1 shrink-0 text-muted"}
+                />
+              )]}
+          </baseMenu.SubmenuTrigger>
+        );
+      },
+    );
+const menuGroupLabelClasses: string = "compact:px-2 comfortable:px-2.5 py-1 text-footnote font-medium text-muted";
+const MenuTriggerButton: ForwardComponent<
   HTMLButtonElement,
   MenuTriggerButtonProps
->;
-var MENU_PLACEHOLDER_MINIMUM_WIDTH: number;
-var emptyMenuSize: {
+> = reactForUiMenu.forwardRef(function (
+  { children: children, id: id, ...props }: MenuTriggerButtonProps,
+  forwardedRef: React.ForwardedRef<HTMLButtonElement>,
+): React.ReactElement {
+  return (
+    <baseMenu.Trigger
+      id={id}
+      disabled={props.disabled || props.busy}
+      render={
+        <Button
+          ref={forwardedRef}
+          {...props}
+          {...(props.busy
+            ? {
+                disabled: props.disabled,
+              }
+            : undefined)}
+        >
+          {[children, <MenuCaret size={props.size} />]}
+        </Button>
+      }
+    />
+  );
+});
+const MENU_PLACEHOLDER_MINIMUM_WIDTH: number = 20;
+const emptyMenuSize: {
   width: number;
   height: number;
+} = {
+  width: 0,
+  height: 0,
 };
-var HIGHLIGHTED_MENU_ITEM_SELECTOR: string;
-var MenuBar: ForwardComponent<
+const HIGHLIGHTED_MENU_ITEM_SELECTOR: string = '[data-highlighted][tabindex="0"]';
+const MenuBar: ForwardComponent<
   HTMLDivElement,
   import("@base-ui/react/menubar").Menubar.Props
->;
-var Menu: typeof SimpleMenu & {
+> = reactForUiMenu.forwardRef(function (
+  {
+    className: className,
+    ...props
+  }: import("@base-ui/react/menubar").Menubar.Props,
+  forwardedRef: React.ForwardedRef<HTMLDivElement>,
+): React.ReactElement {
+  return (
+    <menuBarContext.Provider value={true}>
+      <R_baseMenubarRoot
+        ref={forwardedRef}
+        data-cds={"MenuBar"}
+        {...props}
+        className={cn("flex items-center gap-xs", className)}
+      />
+    </menuBarContext.Provider>
+  );
+});
+const Menu: typeof SimpleMenu & {
   Root: typeof MenuRoot;
   Bar: typeof MenuBar;
   Trigger: typeof import("@base-ui/react/menu").Menu.Trigger;
@@ -88,7 +507,22 @@ var Menu: typeof SimpleMenu & {
   SubmenuTrigger: typeof MenuSubmenuTrigger;
   SearchablePopup: typeof MenuSearchablePopup;
   PendingList: typeof MenuPendingList;
-};
+} = Object.assign(SimpleMenu, {
+  Root: MenuRoot,
+  Bar: MenuBar,
+  Trigger: baseMenu.Trigger,
+  TriggerButton: MenuTriggerButton,
+  Popup: MenuPopup,
+  Item: MenuItem,
+  Separator: MenuSeparator,
+  Group: baseMenu.Group,
+  GroupLabel: MenuGroupLabel,
+  Header: MenuHeader,
+  Submenu: MenuSubmenu,
+  SubmenuTrigger: MenuSubmenuTrigger,
+  SearchablePopup: MenuSearchablePopup,
+  PendingList: MenuPendingList,
+});
 function MenuContextProviders(
   content: React.ReactNode,
   passiveOpenCell: PassiveOpenCell | null,
@@ -1693,398 +2127,13 @@ export function installUiMenu(): () => void {
     initializeMenuContexts();
     initializePassiveOpen();
     initializeMenuOpener();
-    jsxo_ = toModuleNamespace(loadJsxNamespace(), 1);
     initializeMenuPopupElement();
     initializeElementAccess();
     initializeStablePopupPlacement();
     initializeIsomorphicLayoutEffect();
-    reacttM = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    reactForUiMenu = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxForUiMenu = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    numericShortcutPattern = /^\d+$/;
-    MenuPopup = reactForUiMenu.forwardRef(
-      (
-        {
-          align = "start",
-          stableWhileOpen = false,
-          "data-cds": dataCds = "Menu",
-          ...props
-        }: MenuPopupProps,
-        forwardedRef: React.ForwardedRef<HTMLDivElement>,
-      ): React.ReactElement => {
-        let state = {
-            align: align,
-            stableWhileOpen: stableWhileOpen,
-            "data-cds": dataCds,
-            ...props,
-          },
-          value = useHasSheetFrame(),
-          popup = useMenuPopupElement(state, forwardedRef, !value, false);
-        if (value) {
-          return <MenuSheetCapablePopup {...state} ref={forwardedRef} />;
-        }
-        return popup;
-      },
-    );
     MenuPopup.displayName = "Menu.Popup";
-    MenuSheetCapablePopup = reactForUiMenu.forwardRef(
-      (
-        props: MenuPopupProps,
-        forwardedRef: React.ForwardedRef<HTMLDivElement>,
-      ): React.ReactElement => {
-        let value = useSheetImplementation(),
-          { pending: isPending } = useSheetState(),
-          triggerState = reactForUiMenu.useContext<MenuRootState | null>(
-            menuTriggerContext,
-          ),
-          overlayKind: import("../contracts/overlays").OverlayKind =
-            reactForUiMenu.useContext<boolean>(contextMenuContext) &&
-            triggerState === null
-              ? "contextmenu"
-              : "menu",
-          fallbackPopup = useMenuPopupElement(
-            props,
-            forwardedRef,
-            value === null,
-            value === null && isPending,
-          );
-        if (value !== null) {
-          return <value.MenuSheetPopup {...props} ref={forwardedRef} />;
-        }
-        return (
-          <jsxForUiMenu.Fragment>
-            {[fallbackPopup, isPending && triggerState === null ? (
-                <PendingSheetBackdrop kind={overlayKind} />
-              ) : null]}
-          </jsxForUiMenu.Fragment>
-        );
-      },
-    );
     MenuSheetCapablePopup.displayName = "MenuSheetCapablePopup";
-    MenuItem = reactForUiMenu.forwardRef(
-      (
-        {
-          variant: variant,
-          icon: icon,
-          shortcut: shortcut,
-          checked: checked,
-          checkedRole: checkedRole,
-          checkPosition: checkPosition,
-          indicator = "check",
-          indeterminate: indeterminate,
-          hint: hint,
-          description: description,
-          disabledReason: disabledReason,
-          href: href,
-          routerOptions: routerOptions,
-          target: target,
-          rel: rel,
-          download: download,
-          keepOpen: keepOpen,
-          focusesNothing: focusesNothing,
-          leading: leading,
-          trailing: trailing,
-          className: className,
-          children: children,
-          ...props
-        }: MenuItemProps,
-        forwardedRef: React.ForwardedRef<HTMLDivElement>,
-      ): React.ReactElement => {
-        let value = indicator === "checkbox",
-          resolvedChecked = value
-            ? href !== undefined
-              ? undefined
-              : (checked ?? false)
-            : checked,
-          resolvedCheckedRole = value ? "checkbox" : (checkedRole ?? "checkbox"),
-          resolvedCheckPosition = checkPosition ?? (value ? "leading" : "trailing"),
-          usesAppleKeyboard = useAppleKeyboard(),
-          announcementId = reactForUiMenu.useId(),
-          {
-            label: resolvedLabel,
-            labelSpanRef: labelSpanRef,
-            rowRef: rowRef,
-          } = useMenuItemLabel(children, props.label),
-          mergedRef = useMergedRefs(forwardedRef, rowRef),
-          showDisabledReason =
-            props.disabled === true &&
-            hasDisabledReason(disabledReason),
-          state = {
-            "aria-keyshortcuts": shortcut
-              ? shortcutToAriaKeyShortcuts(shortcut, usesAppleKeyboard)
-              : undefined,
-            "data-cds-icon-row":
-              icon !== undefined &&
-              !(resolvedChecked !== undefined && resolvedCheckPosition === "leading")
-                ? ""
-                : undefined,
-            [FOCUSES_NOTHING_ATTRIBUTE]: focusesNothing
-              ? ""
-              : undefined,
-            ...props,
-            label: resolvedLabel,
-            "aria-describedby":
-              [showDisabledReason ? announcementId : undefined, props["aria-describedby"]]
-                .filter(Boolean)
-                .join(" ") || undefined,
-          },
-          passiveFocusProps = useMenuPassiveFocusProps(),
-          callback = (itemElement: React.ReactElement): React.ReactElement =>
-            disabledReason === undefined ? (
-              itemElement
-            ) : (
-              <Tooltip
-                content={showDisabledReason ? disabledReason : undefined}
-                side={"right"}
-                multiline={true}
-                closeOnClick={false}
-              >
-                <div role={"none"}>
-                  {[itemElement, <DisabledReasonAnnouncement
-                      id={announcementId}
-                      reason={showDisabledReason ? disabledReason : undefined}
-                    />]}
-                </div>
-              </Tooltip>
-            ),
-          anchorAttributes = useCdsLink({
-            href: href,
-            routerOptions: routerOptions,
-            target: target,
-            rel: rel,
-            download: download,
-            ...pickLinkEventProps(props),
-          }),
-          itemClassName = cn(
-            menuItemVariants({
-              variant: variant,
-            }),
-            description ? `${menuItemDescriptionPaddingClass} ` : "",
-            className,
-          ),
-          checkIndicator = resolvedChecked !== undefined && (
-            <span
-              className={clsx(
-                "flex size-icon shrink-0 items-center justify-center",
-                resolvedCheckPosition === "trailing" && !hint && !shortcut && "-mr-1",
-                Boolean(resolvedCheckPosition === "trailing" && shortcut && !hint) &&
-                  "pointer-coarse:-mr-1",
-                value &&
-                  resolvedCheckPosition === "leading" &&
-                  "-ml-1 group-has-[[data-cds-icon-row]]/menu-popup:ml-0",
-              )}
-              style={
-                value
-                  ? undefined
-                  : {
-                      color: "var(--cds-fill-accent)",
-                    }
-              }
-            >
-              {value ? (<span data-size={"xs"} className={"flex shrink-0"}>
-                  <CheckboxVisual
-                    checked={resolvedChecked}
-                    indeterminate={indeterminate}
-                  />
-                </span>) : (resolvedChecked && (<Icon name={"Check"} size={"auto"} bold={true} />))}
-            </span>
-          ),
-          itemContent = (
-            <jsxForUiMenu.Fragment>
-              {[leading, resolvedCheckPosition === "leading" && checkIndicator, icon !== undefined && <IconSlot icon={icon} />, description ? (
-                  <span className={"flex min-w-0 flex-1 flex-col"}>
-                    {[<span ref={labelSpanRef} className={"truncate"}>
-                        {children}
-                      </span>, <span
-                        className={
-                          "truncate py-[0.125em] -my-[0.125em] text-footnote text-muted group-data-[highlighted]/menu-danger:text-on-danger"
-                        }
-                      >
-                        {description}
-                      </span>]}
-                  </span>
-                ) : (
-                  <span ref={labelSpanRef} className={"min-w-0 flex-1 truncate"}>
-                    {children}
-                  </span>
-                ), Boolean(
-                  trailing ||
-                    (resolvedChecked !== undefined && resolvedCheckPosition === "trailing") ||
-                    hint ||
-                    shortcut,
-                ) && (
-                  <span
-                    className={clsx(
-                      "ml-md flex shrink-0 items-center gap-xs",
-                      Boolean(
-                        shortcut &&
-                          !trailing &&
-                          !(resolvedChecked !== undefined && resolvedCheckPosition === "trailing") &&
-                          !hint,
-                      ) && "pointer-coarse:hidden",
-                    )}
-                  >
-                    {[trailing, resolvedCheckPosition === "trailing" && checkIndicator, hint && (
-                        <span
-                          className={`max-w-[160px] shrink-0 truncate py-[0.125em] -my-[0.125em] text-footnote text-muted group-data-[highlighted]/menu-danger:text-on-danger ${getShortcutNumeralClasses(hint)}`}
-                        >
-                          {hint}
-                        </span>
-                      ), shortcut && <MenuShortcut keys={shortcut} />]}
-                  </span>
-                )]}
-            </jsxForUiMenu.Fragment>
-          );
-        if (href !== undefined) {
-          let linkItemProps = omitLinkEventProps(state);
-          return callback(
-            <baseMenu.Item
-              ref={mergedRef}
-              {...linkItemProps}
-              {...passiveFocusProps}
-              closeOnClick={keepOpen ? false : undefined}
-              className={itemClassName}
-              render={<a {...anchorAttributes} />}
-            >
-              {itemContent}
-            </baseMenu.Item>,
-          );
-        }
-        if (resolvedChecked !== undefined) {
-          if (resolvedCheckedRole === "radio") {
-            return callback(
-              <baseMenu.Item
-                ref={mergedRef}
-                {...state}
-                {...passiveFocusProps}
-                role={"menuitemradio"}
-                aria-checked={resolvedChecked}
-                closeOnClick={keepOpen ? false : undefined}
-                className={itemClassName}
-              >
-                {itemContent}
-              </baseMenu.Item>,
-            );
-          }
-          return callback(
-            <baseMenu.CheckboxItem
-              ref={mergedRef}
-              {...state}
-              {...(value && indeterminate
-                ? {
-                    "aria-checked": "mixed",
-                  }
-                : {})}
-              {...passiveFocusProps}
-              checked={resolvedChecked}
-              closeOnClick={value ? false : !keepOpen}
-              className={itemClassName}
-            >
-              {itemContent}
-            </baseMenu.CheckboxItem>,
-          );
-        }
-        return callback(
-          <baseMenu.Item
-            ref={mergedRef}
-            {...state}
-            {...passiveFocusProps}
-            closeOnClick={keepOpen ? false : undefined}
-            className={itemClassName}
-          >
-            {itemContent}
-          </baseMenu.Item>,
-        );
-      },
-    );
     MenuItem.displayName = "Menu.Item";
-    MenuSubmenuTrigger = reactForUiMenu.forwardRef(
-      (
-        {
-          icon: icon,
-          leading: leading,
-          hint: hint,
-          trailing: trailing,
-          className: className,
-          children: children,
-          openOnHover: openOnHover,
-          ...props
-        }: MenuSubmenuTriggerProps,
-        forwardedRef: React.ForwardedRef<HTMLDivElement>,
-      ): React.ReactElement => {
-        let value = reactForUiMenu.useContext<MenuRootState | null>(
-            menuTriggerContext,
-          ),
-          isSheet = useIsSheet(),
-          passiveFocusProps = useMenuPassiveFocusProps(),
-          {
-            label: resolvedLabel,
-            labelSpanRef: labelSpanRef,
-            rowRef: rowRef,
-          } = useMenuItemLabel(children, props.label),
-          mergedRef = useMergedRefs(
-            value?.setTriggerNode,
-            forwardedRef,
-            rowRef,
-          ),
-          stashLabel = value?.stashLabel;
-        useIsomorphicLayoutEffect(() => {
-          if (isSheet) {
-            stashLabel?.(children);
-          }
-        }, [isSheet, stashLabel, children]);
-        return (
-          <baseMenu.SubmenuTrigger
-            ref={mergedRef}
-            data-cds-icon-row={icon !== undefined ? "" : undefined}
-            {...props}
-            label={resolvedLabel}
-            {...passiveFocusProps}
-            openOnHover={isSheet ? false : openOnHover}
-            className={cn(
-              menuItemVariants({
-                variant: "default",
-              }),
-              "justify-between data-[popup-open]:bg-fill-ghost-hover",
-              className,
-            )}
-          >
-            {[leading, icon !== undefined && <IconSlot icon={icon} />, <span ref={labelSpanRef} className={"min-w-0 flex-1 truncate"}>
-                {children}
-              </span>, trailing || hint ? (
-                <span className={"ml-md flex shrink-0 items-center gap-xs"}>
-                  {[trailing, hint && (
-                      <span
-                        className={`max-w-[160px] shrink-0 truncate py-[0.125em] -my-[0.125em] text-footnote text-muted ${getShortcutNumeralClasses(hint)}`}
-                      >
-                        {hint}
-                      </span>
-                    ), <Icon
-                      name={"CaretRight"}
-                      size={"sm"}
-                      className={"-mr-1 shrink-0 text-muted"}
-                    />]}
-                </span>
-              ) : (
-                <Icon
-                  name={"CaretRight"}
-                  size={"sm"}
-                  className={"-mr-1 shrink-0 text-muted"}
-                />
-              )]}
-          </baseMenu.SubmenuTrigger>
-        );
-      },
-    );
     MenuSubmenuTrigger.displayName = "Menu.SubmenuTrigger";
     (
       MenuSubmenu as typeof MenuSubmenu & {
@@ -2096,8 +2145,6 @@ export function installUiMenu(): () => void {
         displayName?: string;
       }
     ).displayName = "Menu.Separator";
-    menuGroupLabelClasses =
-      "compact:px-2 comfortable:px-2.5 py-1 text-footnote font-medium text-muted";
     (
       MenuHeader as typeof MenuHeader & {
         displayName?: string;
@@ -2118,82 +2165,18 @@ export function installUiMenu(): () => void {
         displayName?: string;
       }
     ).displayName = "Menu.Root";
-    MenuTriggerButton = reactForUiMenu.forwardRef(function (
-      { children: children, id: id, ...props }: MenuTriggerButtonProps,
-      forwardedRef: React.ForwardedRef<HTMLButtonElement>,
-    ): React.ReactElement {
-      return (
-        <baseMenu.Trigger
-          id={id}
-          disabled={props.disabled || props.busy}
-          render={
-            <Button
-              ref={forwardedRef}
-              {...props}
-              {...(props.busy
-                ? {
-                    disabled: props.disabled,
-                  }
-                : undefined)}
-            >
-              {[children, <MenuCaret size={props.size} />]}
-            </Button>
-          }
-        />
-      );
-    });
     MenuTriggerButton.displayName = "Menu.TriggerButton";
     (
       MenuSearchablePopup as typeof MenuSearchablePopup & {
         displayName?: string;
       }
     ).displayName = "Menu.SearchablePopup";
-    MENU_PLACEHOLDER_MINIMUM_WIDTH = 20;
-    emptyMenuSize = {
-      width: 0,
-      height: 0,
-    };
-    HIGHLIGHTED_MENU_ITEM_SELECTOR = '[data-highlighted][tabindex="0"]';
     (
       MenuPendingList as typeof MenuPendingList & {
         displayName?: string;
       }
     ).displayName = "Menu.PendingList";
-    MenuBar = reactForUiMenu.forwardRef(function (
-      {
-        className: className,
-        ...props
-      }: import("@base-ui/react/menubar").Menubar.Props,
-      forwardedRef: React.ForwardedRef<HTMLDivElement>,
-    ): React.ReactElement {
-      return (
-        <menuBarContext.Provider value={true}>
-          <R_baseMenubarRoot
-            ref={forwardedRef}
-            data-cds={"MenuBar"}
-            {...props}
-            className={cn("flex items-center gap-xs", className)}
-          />
-        </menuBarContext.Provider>
-      );
-    });
     MenuBar.displayName = "Menu.Bar";
-    Menu = Object.assign(SimpleMenu, {
-      Root: MenuRoot,
-      Bar: MenuBar,
-      Trigger: baseMenu.Trigger,
-      TriggerButton: MenuTriggerButton,
-      Popup: MenuPopup,
-      Item: MenuItem,
-      Separator: MenuSeparator,
-      Group: baseMenu.Group,
-      GroupLabel: MenuGroupLabel,
-      Header: MenuHeader,
-      Submenu: MenuSubmenu,
-      SubmenuTrigger: MenuSubmenuTrigger,
-      SearchablePopup: MenuSearchablePopup,
-      PendingList: MenuPendingList,
-    });
     initializeIsomorphicLayoutEffect();
     initializeClassNames();
     initializeCdsRoot();

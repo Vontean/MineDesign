@@ -6,16 +6,27 @@ import type * as Application from "../contracts/application";
 /** Restored application module; prepare first, initialize in original order. */
 import { isApplePlatform } from "../ui/platform-shortcuts";
 
-var EXTERNAL_LINK_CLASS_NAME: string;
-var EXTERNAL_LINK_PATTERN: RegExp;
-var STORED_EXTERNAL_LINK_PATTERN: RegExp;
+const EXTERNAL_LINK_CLASS_NAME: string = "text-blue-text underline underline-offset-2";
+const EXTERNAL_LINK_PATTERN: RegExp = /^https?:\/\/[^\s)\[]*$/;
+const STORED_EXTERNAL_LINK_PATTERN: RegExp = /^https?:\/\/\S*$/;
 var MODIFIER_KEY_LABEL: string;
 var EXTERNAL_LINK_OPEN_HINT: string;
-var createLinkEnterHandler: (
+const createLinkEnterHandler: (
   requiresModifier: boolean,
-) => React.KeyboardEventHandler<HTMLElement>;
-var onModifiedLinkEnter: React.KeyboardEventHandler<HTMLElement>;
-var onLinkEnter: React.KeyboardEventHandler<HTMLElement>;
+) => React.KeyboardEventHandler<HTMLElement> = (requiresModifier: boolean) =>
+  (event: React.KeyboardEvent<HTMLElement>): void => {
+    if (
+      event.key !== "Enter" ||
+      event.nativeEvent?.isComposing ||
+      (requiresModifier && !(event.metaKey || event.ctrlKey))
+    ) {
+      return;
+    }
+    event.preventDefault();
+    openExternalLink(linkUrlFromElement(event.currentTarget));
+  };
+const onModifiedLinkEnter: React.KeyboardEventHandler<HTMLElement> = createLinkEnterHandler(true);
+const onLinkEnter: React.KeyboardEventHandler<HTMLElement> = createLinkEnterHandler(false);
 function classifyExternalLink(
   url: string,
   linkOptions?: Core.EditorLinkOptions,
@@ -158,9 +169,6 @@ export {
 };
 export function installEditorExternalLinks(): () => void {
   return () => {
-    EXTERNAL_LINK_CLASS_NAME = "text-blue-text underline underline-offset-2";
-    EXTERNAL_LINK_PATTERN = /^https?:\/\/[^\s)\[]*$/;
-    STORED_EXTERNAL_LINK_PATTERN = /^https?:\/\/\S*$/;
     MODIFIER_KEY_LABEL = isApplePlatform() ? "⌘" : "Ctrl";
     EXTERNAL_LINK_OPEN_HINT =
       " (" +
@@ -168,20 +176,5 @@ export function installEditorExternalLinks(): () => void {
       "-click or " +
       MODIFIER_KEY_LABEL +
       "+Enter to open)";
-    createLinkEnterHandler =
-      (requiresModifier: boolean) =>
-      (event: React.KeyboardEvent<HTMLElement>): void => {
-        if (
-          event.key !== "Enter" ||
-          event.nativeEvent?.isComposing ||
-          (requiresModifier && !(event.metaKey || event.ctrlKey))
-        ) {
-          return;
-        }
-        event.preventDefault();
-        openExternalLink(linkUrlFromElement(event.currentTarget));
-      };
-    onModifiedLinkEnter = createLinkEnterHandler(true);
-    onLinkEnter = createLinkEnterHandler(false);
   };
 }

@@ -12,9 +12,18 @@ import { toModuleNamespace } from "../module-helpers";
 import { Button } from "../ui/buttons";
 import { Icon } from "../ui/interactions";
 
-var reactAssetFileDrop: typeof import("react");
-var reactFileDrop: typeof import("react");
-var jsxFileDrop: typeof import("react/jsx-runtime");
+const reactAssetFileDrop: typeof import("react") = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const reactFileDrop: typeof import("react") = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxFileDrop: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
 function FileDropZone({
   onFiles: onFiles,
   onLeftOut: onLeftOut,
@@ -166,19 +175,3 @@ export {
   reactAssetFileDrop,
   reactFileDrop,
 };
-export function installEditorFileDrop(): () => void {
-  return () => {
-    reactAssetFileDrop = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    reactFileDrop = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxFileDrop = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-  };
-}

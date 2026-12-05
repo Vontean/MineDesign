@@ -7,10 +7,10 @@ import { fileContentBytes, listWritableFiles, normalizeFilePublishInput, readJso
 import { CONVERTED_FROM_MARKER_KEY, CREATED_ON_FILES_MARKER_KEY, readFileMigrationMarker, readMovedToMarker } from "../model/migration-markers";
 import { artifactHealth } from "../telemetry/health";
 
-var STORE_FOLD_DEBOUNCE_MS: number;
-var STORE_FOLD_PUBLISH_SPACING_MS: number;
-var STORE_FOLD_RETRY_DELAY_MS: number;
-var STORE_FOLD_MAX_RETRIES: number;
+const STORE_FOLD_DEBOUNCE_MS: number = 1000;
+const STORE_FOLD_PUBLISH_SPACING_MS: number = 1e4;
+const STORE_FOLD_RETRY_DELAY_MS: number = 5000;
+const STORE_FOLD_MAX_RETRIES: number = 5;
 function createStoreToFilesFoldController<
   Index extends object = Migration.MigrationWireIndex,
 >(foldOptions: Migration.StoreFoldOptions<Index>): Migration.StoreFoldController {
@@ -685,11 +685,3 @@ export {
   STORE_FOLD_PUBLISH_SPACING_MS,
   STORE_FOLD_RETRY_DELAY_MS,
 };
-export function installFilesStoreFoldController(): () => void {
-  return () => {
-    STORE_FOLD_DEBOUNCE_MS = 1000;
-    STORE_FOLD_PUBLISH_SPACING_MS = 1e4;
-    STORE_FOLD_RETRY_DELAY_MS = 5000;
-    STORE_FOLD_MAX_RETRIES = 5;
-  };
-}

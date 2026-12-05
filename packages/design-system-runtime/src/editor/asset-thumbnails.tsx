@@ -10,21 +10,43 @@ import { addressedFileEntry, isPublishedPreviewStillOffered, notePublishedPrevie
 import { encodeRelativeUrlPath, isHeldFilePointer } from "../model/file-policy";
 import { toModuleNamespace } from "../module-helpers";
 
-var reactAssetGroups: typeof import("react");
-var reactDomAssetGroups: typeof import("react-dom");
-var reactAssetThumbnail: typeof import("react");
-var assetThumbnailGeneration: number;
-var assetThumbnailSubscribers: Set<() => void>;
-var notifyAssetThumbnailSources: () => void;
-var subscribeAssetThumbnailSources: (listener: () => void) => () => void;
-var assetThumbnailSourceSnapshot: () => number;
-var ASSET_THUMBNAIL_RETRY_MS: number;
-var reportedAssetThumbnailFailures: Set<string>;
-var assetThumbnailRetryTimers: Map<
+const reactAssetGroups: typeof import("react") = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const reactDomAssetGroups: typeof import("react-dom") = toModuleNamespace(
+  loadReactDomNamespace(),
+  1,
+);
+const reactAssetThumbnail: typeof import("react") = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+var assetThumbnailGeneration: number = 0;
+const assetThumbnailSubscribers: Set<() => void> = new Set();
+function notifyAssetThumbnailSources(): void {
+  assetThumbnailGeneration++;
+  for (let value of [...assetThumbnailSubscribers]) {
+    try {
+      value();
+    } catch {}
+  }
+}
+const subscribeAssetThumbnailSources: (listener: () => void) => () => void = (subscriber: () => void) => {
+  assetThumbnailSubscribers.add(subscriber);
+  return () => void assetThumbnailSubscribers.delete(subscriber);
+};
+function assetThumbnailSourceSnapshot(): number {
+  return assetThumbnailGeneration;
+}
+const ASSET_THUMBNAIL_RETRY_MS: number = 300;
+const reportedAssetThumbnailFailures: Set<string> = new Set();
+const assetThumbnailRetryTimers: Map<
   string,
   Promise<Editor.ThumbnailProbeResult>
->;
-var assetAddressRoot: (url: string) => string;
+> = new Map();
+const assetAddressRoot: (url: string) => string = (url: string) =>
+  /^(.*?\/_f\/[^/]+\/)/.exec(url)?.[1] ?? url;
 function useAssetThumbnailSources(): void {
   reactAssetThumbnail.useSyncExternalStore(
     subscribeAssetThumbnailSources,
@@ -212,39 +234,7 @@ export {
 };
 export function installEditorAssetThumbnails(): () => void {
   return () => {
-    reactAssetGroups = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    reactDomAssetGroups = toModuleNamespace(
-      loadReactDomNamespace(),
-      1,
-    );
-    reactAssetThumbnail = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    assetThumbnailGeneration = 0;
-    assetThumbnailSubscribers = new Set();
-    notifyAssetThumbnailSources = (): void => {
-      assetThumbnailGeneration++;
-      for (let value of [...assetThumbnailSubscribers]) {
-        try {
-          value();
-        } catch {}
-      }
-    };
     subscribeAddressedFileEntries(notifyAssetThumbnailSources);
     subscribeAddressedFiles(notifyAssetThumbnailSources);
-    subscribeAssetThumbnailSources = (subscriber: () => void) => {
-      assetThumbnailSubscribers.add(subscriber);
-      return () => void assetThumbnailSubscribers.delete(subscriber);
-    };
-    assetThumbnailSourceSnapshot = (): number => assetThumbnailGeneration;
-    ASSET_THUMBNAIL_RETRY_MS = 300;
-    reportedAssetThumbnailFailures = new Set();
-    assetThumbnailRetryTimers = new Map();
-    assetAddressRoot = (url: string) =>
-      /^(.*?\/_f\/[^/]+\/)/.exec(url)?.[1] ?? url;
   };
 }

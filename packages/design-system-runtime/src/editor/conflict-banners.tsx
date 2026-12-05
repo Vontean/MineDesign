@@ -13,12 +13,28 @@ import { toModuleNamespace } from "../module-helpers";
 import { Button } from "../ui/buttons";
 import { Callout } from "../ui/icons";
 
-var reactConflictBanners: typeof import("react");
-var jsxConflictBanners: typeof import("react/jsx-runtime");
-var CONFLICT_COPIED_DURATION_MS: number;
-var isConflictTextFile: (path: string, value: string | null) => boolean;
-var conflictFileSummary: (path: string, value: string | null) => string;
-var EMPTY_CONFLICT_FLAGS: ReadonlyMap<string, Editor.ConflictFlag>;
+const reactConflictBanners: typeof import("react") = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxConflictBanners: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const CONFLICT_COPIED_DURATION_MS: number = 1500;
+const isConflictTextFile: (path: string, value: string | null) => boolean = (path: string, fileContent: string | null) =>
+  fileContent === null ||
+  !(
+    fileContent.startsWith("data:") || isHeldFilePointer(path, fileContent)
+  );
+function conflictFileSummary(path: string, fileContent: string | null): string {
+  return fileContent === null
+    ? uiMessage("design-system.conflictBanners.theFileIsDeleted")
+    : isHeldFilePointer(path, fileContent)
+      ? uiMessage("design-system.conflictBanners.theFileIsKeptAs")
+      : String(fileContent.length) + " characters.";
+}
+const EMPTY_CONFLICT_FLAGS: ReadonlyMap<string, Editor.ConflictFlag> = new Map();
 function sectionForFilePath(path: string): string {
   if (
     path === DESIGN_SYSTEM_PATHS.readme ||
@@ -441,28 +457,3 @@ export {
   useFileConflictFlags,
   useStuckSave,
 };
-export function installEditorConflictBanners(): () => void {
-  return () => {
-    reactConflictBanners = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxConflictBanners = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    CONFLICT_COPIED_DURATION_MS = 1500;
-    isConflictTextFile = (path: string, fileContent: string | null) =>
-      fileContent === null ||
-      !(
-        fileContent.startsWith("data:") || isHeldFilePointer(path, fileContent)
-      );
-    conflictFileSummary = (path: string, fileContent: string | null): string =>
-      fileContent === null
-        ? uiMessage("design-system.conflictBanners.theFileIsDeleted")
-        : isHeldFilePointer(path, fileContent)
-          ? uiMessage("design-system.conflictBanners.theFileIsKeptAs")
-          : String(fileContent.length) + " characters.";
-    EMPTY_CONFLICT_FLAGS = new Map();
-  };
-}

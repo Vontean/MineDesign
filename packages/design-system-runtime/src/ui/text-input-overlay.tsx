@@ -8,17 +8,37 @@ import { sheetBackdropClasses, sheetFrameContext, useAndroidCloseWatcher } from 
 import { initializeClassNames, initializeIcons, PortalRoot, useDefaultOverlayLayer } from "./interactions";
 import { usePortalContainer, useRootWindow } from "./overlays";
 
-var reactiZ: typeof React;
-var jsxZu: typeof import("react/jsx-runtime");
-var reactDOMForUiTextInputOverlay: typeof import("react-dom");
-var SHEET_PENDING_ATTRIBUTE: string;
-var concealedPopupStyle: React.CSSProperties;
-var preventPendingSheetFocus: (event: Pick<Event, "preventDefault">) => void;
-var COMPOSITION_TIME_SENTINEL: number;
-var lastCompositionEndTime: number;
-var suppressedCompositionEvents: WeakSet<Event>;
-var compositionLineBreakInputTypes: Set<string>;
-var compositionSuppressionResetEvents: string[];
+const reactiZ: typeof React = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxZu: typeof import("react/jsx-runtime") = toModuleNamespace(loadJsxNamespace(), 1);
+const reactDOMForUiTextInputOverlay: typeof import("react-dom") = toModuleNamespace(
+  loadReactDomNamespace(),
+  1,
+);
+const SHEET_PENDING_ATTRIBUTE: string = "data-cds-sheet-pending";
+const concealedPopupStyle: React.CSSProperties = {
+  visibility: "hidden",
+  opacity: 0,
+};
+const preventPendingSheetFocus: (event: Pick<Event, "preventDefault">) => void = (event: Pick<Event, "preventDefault">) => {
+  event.preventDefault();
+};
+const COMPOSITION_TIME_SENTINEL: number = -1e8;
+var lastCompositionEndTime: number = COMPOSITION_TIME_SENTINEL;
+const suppressedCompositionEvents: WeakSet<Event> = new WeakSet();
+const compositionLineBreakInputTypes: Set<string> = new Set([
+  "insertParagraph",
+  "insertLineBreak",
+]);
+const compositionSuppressionResetEvents: string[] = [
+  "beforeinput",
+  "keydown",
+  "keyup",
+  "compositionstart",
+  "focusout",
+];
 function useRefocusAfterPendingSheet(isPending: boolean) {
   let ref = reactiZ.useRef<HTMLElement>(null),
     wasPendingRef = reactiZ.useRef(isPending);
@@ -198,37 +218,6 @@ export {
 };
 export function installUiTextInputOverlay(): () => void {
   return () => {
-    reactiZ = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxZu = toModuleNamespace(loadJsxNamespace(), 1);
-    reactDOMForUiTextInputOverlay = toModuleNamespace(
-      loadReactDomNamespace(),
-      1,
-    );
-    SHEET_PENDING_ATTRIBUTE = "data-cds-sheet-pending";
-    concealedPopupStyle = {
-      visibility: "hidden",
-      opacity: 0,
-    };
-    preventPendingSheetFocus = (event: Pick<Event, "preventDefault">) => {
-      event.preventDefault();
-    };
-    COMPOSITION_TIME_SENTINEL = -1e8;
-    lastCompositionEndTime = COMPOSITION_TIME_SENTINEL;
-    suppressedCompositionEvents = new WeakSet();
-    compositionLineBreakInputTypes = new Set([
-      "insertParagraph",
-      "insertLineBreak",
-    ]);
-    compositionSuppressionResetEvents = [
-      "beforeinput",
-      "keydown",
-      "keyup",
-      "compositionstart",
-      "focusout",
-    ];
     initializeClassNames();
     initializeIcons();
   };

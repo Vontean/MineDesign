@@ -6,8 +6,27 @@ import type * as Host from "../contracts/platform-host";
 import type * as React from "react";
 /** Restored application module; prepare first, initialize in original order. */
 
-var LegacyStateReadFailure: Boot.LegacyFailureConstructor;
-var LEGACY_STATE_AMBIGUOUS_RETRY_MS: number;
+const LegacyStateReadFailure: Boot.LegacyFailureConstructor = class LegacyStateReadFailure {
+  fail: string;
+  at: "fetch" | "read";
+  missing: boolean;
+  answered: boolean;
+  status: number | undefined;
+  constructor(
+    failureMessage: string,
+    failureLocation: Boot.LegacyFailure["at"],
+    isMissing: boolean = false,
+    isAnswered: boolean = true,
+    statusCode?: number,
+  ) {
+    this.fail = failureMessage;
+    this.at = failureLocation;
+    this.missing = isMissing;
+    this.answered = isAnswered;
+    this.status = statusCode;
+  }
+};
+const LEGACY_STATE_AMBIGUOUS_RETRY_MS: number = 700;
 async function readLegacyStateFile(
   fetchFile: NonNullable<Boot.LegacyReadOptions["fetch"]>,
   path: string,
@@ -224,28 +243,3 @@ export {
   readLegacyDesignSystemState,
   readLegacyStateFile,
 };
-export function installFilesLegacyStateReader(): () => void {
-  return () => {
-    LegacyStateReadFailure = class LegacyStateReadFailure {
-      fail: string;
-      at: "fetch" | "read";
-      missing: boolean;
-      answered: boolean;
-      status: number | undefined;
-      constructor(
-        failureMessage: string,
-        failureLocation: Boot.LegacyFailure["at"],
-        isMissing: boolean = false,
-        isAnswered: boolean = true,
-        statusCode?: number,
-      ) {
-        this.fail = failureMessage;
-        this.at = failureLocation;
-        this.missing = isMissing;
-        this.answered = isAnswered;
-        this.status = statusCode;
-      }
-    };
-    LEGACY_STATE_AMBIGUOUS_RETRY_MS = 700;
-  };
-}

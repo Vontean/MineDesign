@@ -31,43 +31,194 @@ import { asElement, initializeElementAccess } from "./foundation";
 import { cn, Icon, initializeClassNames, initializeIcons, initializeLayers, initializeMergedRefs, initializeRemScale, pixelsToScaledRem, useMergedRefs } from "./interactions";
 import { initializeCdsLink, initializeCdsRoot } from "./overlays";
 
-var reactDOMClientForUiDisclosure: typeof import("react-dom/client");
-var reactArtifactRoot: typeof React;
-var reactForUiDisclosure: typeof React;
-var repeatedClickSelectionProps: Readonly<{
+const reactDOMClientForUiDisclosure: typeof import("react-dom/client") = toModuleNamespace(
+  loadReactDomClientNamespace(),
+  1,
+);
+const reactArtifactRoot: typeof React = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const reactForUiDisclosure: typeof React = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const repeatedClickSelectionProps: Readonly<{
   onMouseDown: typeof preventRepeatedClickSelection;
-}>;
-var react_k: typeof React;
-var reactXk: typeof React;
-var disclosurePanelClasses: string;
-var isHeightTransition: (input: Animation) => boolean;
-var observeDisclosureAnimation: (element: HTMLElement) => () => void;
-var useDisclosureAnimationRef: () => React.RefCallback<HTMLElement>;
-var useDisclosurePanelRef: (
+}> = Object.freeze({
+  onMouseDown: preventRepeatedClickSelection,
+});
+const react_k: typeof React = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const reactXk: typeof React = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const disclosurePanelClasses: string = "break-words h-[var(--cds-disclosure-panel-height)] transition-[height] duration-base ease-out motion-reduce:transition-none data-[starting-style]:h-0 data-[ending-style]:h-0 data-[starting-style]:[clip-path:inset(-8px_-100vw_0_-100vw)] data-[ending-style]:[clip-path:inset(-8px_-100vw_0_-100vw)] data-[animating]:[clip-path:inset(-8px_-100vw_0_-100vw)] data-[starting-style]:contain-layout data-[ending-style]:contain-layout data-[animating]:contain-layout";
+const isHeightTransition: (input: Animation) => boolean = (animation: Animation) =>
+  "transitionProperty" in animation && animation.transitionProperty === "height";
+const observeDisclosureAnimation: (element: HTMLElement) => () => void = (element: HTMLElement) => {
+  let callback = () => {
+      let isAnimating =
+        element.hasAttribute("data-starting-style") ||
+        element.hasAttribute("data-ending-style") ||
+        (element.getAnimations?.().some(isHeightTransition) ?? false);
+      element.toggleAttribute("data-animating", isAnimating);
+    },
+    value = new (element.ownerDocument.defaultView?.MutationObserver ??
+      MutationObserver)(callback);
+  value.observe(element, {
+    attributeFilter: ["data-starting-style", "data-ending-style"],
+  });
+  callback();
+  let handleTransitionStart = (event: TransitionEvent) => {
+      if (event.target === element && event.propertyName === "height") {
+        element.setAttribute("data-animating", "");
+      }
+    },
+    handleTransitionFinish = (event: TransitionEvent) => {
+      if (event.target === element && event.propertyName === "height") {
+        callback();
+      }
+    };
+  element.addEventListener("transitionrun", handleTransitionStart);
+  element.addEventListener("transitionend", handleTransitionFinish);
+  element.addEventListener("transitioncancel", handleTransitionFinish);
+  return () => {
+    value.disconnect();
+    element.removeEventListener("transitionrun", handleTransitionStart);
+    element.removeEventListener("transitionend", handleTransitionFinish);
+    element.removeEventListener("transitioncancel", handleTransitionFinish);
+    element.removeAttribute("data-animating");
+  };
+};
+const useDisclosureAnimationRef: () => React.RefCallback<HTMLElement> = () => {
+  let ref = reactXk.useRef<(() => void) | null>(null);
+  return reactXk.useCallback((element: HTMLElement | null) => {
+    ref.current?.();
+    ref.current = element ? observeDisclosureAnimation(element) : null;
+  }, []);
+};
+const useDisclosurePanelRef: (
   ref: React.Ref<HTMLElement> | undefined,
-) => React.RefCallback<HTMLElement>;
-var reactCollapsible: typeof React;
-var reactDOMForUiDisclosure: typeof import("react/jsx-runtime");
-var CollapsibleRoot: ForwardComponent<HTMLDivElement, CollapsibleRootProps>;
-var collapsibleTriggerClasses: string;
-var collapsibleIconClasses: string;
-var CollapsibleTrigger: ForwardComponent<
+) => React.RefCallback<HTMLElement> = (forwardedRef: React.Ref<HTMLElement> | undefined) =>
+  useMergedRefs(
+    forwardedRef,
+    useDisclosureAnimationRef(),
+    useHiddenUntilFoundRef(),
+  );
+const reactCollapsible: typeof React = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const reactDOMForUiDisclosure: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const CollapsibleRoot: ForwardComponent<HTMLDivElement, CollapsibleRootProps> = reactCollapsible.forwardRef(
+  (
+    rootProps: CollapsibleRootProps,
+    forwardedRef: React.ForwardedRef<HTMLDivElement>,
+  ): React.ReactElement => (
+    <baseCollapsible.Root
+      ref={forwardedRef}
+      data-cds={"Collapsible"}
+      {...rootProps}
+    />
+  ),
+);
+const collapsibleTriggerClasses: string = "cds-reset group/clp inline-flex w-fit items-center gap-1.5 border-0 select-none outline-none focus-visible:outline-hidden font-sans text-body font-normal text-secondary hover:text-primary transition-shadow duration-fast focus-visible:shadow-focus rounded data-[disabled]:opacity-disabled data-[disabled]:pointer-events-none";
+const collapsibleIconClasses: string = "shrink-0 transition-transform rtl:rotate-180 group-data-[panel-open]/clp:rotate-90";
+const CollapsibleTrigger: ForwardComponent<
   HTMLButtonElement,
   CollapsibleTriggerProps
->;
-var collapsiblePanelClasses: string;
-var CollapsiblePanel: ForwardComponent<HTMLDivElement, CollapsiblePanelProps>;
-var Collapsible: {
+> = reactCollapsible.forwardRef(
+  (
+    {
+      className: className,
+      children: children,
+      caretPosition: caretPosition,
+      hideCaret: hideCaret,
+      render: render,
+      ...props
+    }: CollapsibleTriggerProps,
+    forwardedRef: React.ForwardedRef<HTMLButtonElement>,
+  ): React.ReactElement => {
+    let value = withRepeatedClickSelectionPrevention(props.onMouseDown),
+      caretIcon = hideCaret ? null : (
+        <Icon
+          name={"CaretRight"}
+          size={"sm"}
+          className={clsx(
+            collapsibleIconClasses,
+            caretPosition === "end" && "ms-auto",
+          )}
+        />
+      );
+    if (render) {
+      return (
+        <baseCollapsible.Trigger
+          ref={forwardedRef}
+          render={render}
+          className={className}
+          {...props}
+          onMouseDown={value}
+        />
+      );
+    } else {
+      return (
+        <baseCollapsible.Trigger
+          ref={forwardedRef}
+          {...props}
+          className={cn(collapsibleTriggerClasses, className)}
+          onMouseDown={value}
+        >
+          {[caretPosition !== "end" && caretIcon, children, caretPosition === "end" && caretIcon]}
+        </baseCollapsible.Trigger>
+      );
+    }
+  },
+);
+const collapsiblePanelClasses: string = `${disclosurePanelClasses} [--cds-disclosure-panel-height:var(--collapsible-panel-height)]`;
+const CollapsiblePanel: ForwardComponent<HTMLDivElement, CollapsiblePanelProps> = reactCollapsible.forwardRef(
+  (
+    { className: className, ...props }: CollapsiblePanelProps,
+    forwardedRef: React.ForwardedRef<HTMLDivElement>,
+  ): React.ReactElement => {
+    let value = useDisclosurePanelRef(forwardedRef);
+    return (
+      <baseCollapsible.Panel
+        ref={value}
+        {...props}
+        className={cn(collapsiblePanelClasses, className)}
+      />
+    );
+  },
+);
+const Collapsible: {
   Root: typeof CollapsibleRoot;
   Trigger: typeof CollapsibleTrigger;
   Panel: typeof CollapsiblePanel;
+} = {
+  Root: CollapsibleRoot,
+  Trigger: CollapsibleTrigger,
+  Panel: CollapsiblePanel,
 };
-var reactcK: typeof React;
-var jsxEq: typeof import("react/jsx-runtime");
-var spinnerSizeAliases: Partial<
+const reactcK: typeof React = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxEq: typeof import("react/jsx-runtime") = toModuleNamespace(loadJsxNamespace(), 1);
+const spinnerSizeAliases: Partial<
   Record<NonNullable<SpinnerProps["size"]>, "sm" | "md" | "lg">
->;
-var spinnerSizeMetrics: {
+> = {
+  s: "sm",
+  m: "md",
+  l: "lg",
+};
+const spinnerSizeMetrics: {
   sm: {
     box: number;
     stroke: number;
@@ -80,25 +231,54 @@ var spinnerSizeMetrics: {
     box: number;
     stroke: number;
   };
+} = {
+  sm: {
+    box: 12,
+    stroke: 1.5,
+  },
+  md: {
+    box: 16,
+    stroke: 1.75,
+  },
+  lg: {
+    box: 20,
+    stroke: 2,
+  },
 };
-var reactfk: typeof React;
-var compactableControlContext: React.Context<CompactableControlState>;
-var COMPACTABLE_ATTRIBUTE: string;
-var reactCompactableDebug: typeof React;
-var reactDeferredTooltip: typeof React;
-var jsxForUiDisclosure: typeof import("react/jsx-runtime");
-var loadedTooltipImplementation: TooltipImplementation | null;
-var tooltipImplementationPromise: Promise<TooltipImplementation> | null;
-var tooltipImplementationListeners: Set<() => void>;
-var tooltipBatchTimer: ReturnType<typeof setTimeout> | null;
-var tooltipBatchCallbacks: Set<() => void>;
-var tooltipPreloadEvents: string[];
-var tooltipPreloadStarted: boolean;
-var pendingTooltipProps: {
+const reactfk: typeof React = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const compactableControlContext: React.Context<CompactableControlState> = reactfk.createContext<CompactableControlState>({
+  compact: false,
+});
+const COMPACTABLE_ATTRIBUTE: string = "data-cds-compactable";
+const reactCompactableDebug: typeof React = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const reactDeferredTooltip: typeof React = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxForUiDisclosure: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+var loadedTooltipImplementation: TooltipImplementation | null = null;
+var tooltipImplementationPromise: Promise<TooltipImplementation> | null = null;
+const tooltipImplementationListeners: Set<() => void> = new Set();
+var tooltipBatchTimer: ReturnType<typeof setTimeout> | null = null;
+const tooltipBatchCallbacks: Set<() => void> = new Set();
+const tooltipPreloadEvents: string[] = ["pointermove", "keydown", "touchstart"];
+var tooltipPreloadStarted: boolean = false;
+const pendingTooltipProps: {
   "data-cds-tooltip-pending": string;
+} = {
+  "data-cds-tooltip-pending": "",
 };
-var TOUCH_TOOLTIP_HOLD_MS: number;
-var deferredTooltipImplementationContext: React.Context<DeferredTooltipScope | null>;
+const TOUCH_TOOLTIP_HOLD_MS: number = 700;
+const deferredTooltipImplementationContext: React.Context<DeferredTooltipScope | null> = reactDeferredTooltip.createContext<DeferredTooltipScope | null>(null);
 function preventRepeatedClickSelection(event: SelectionMouseEvent): void {
   if (event.detail <= 1 || event.button !== 0) {
     return;
@@ -829,210 +1009,19 @@ export {
 };
 export function installUiDisclosure(): () => void {
   return () => {
-    reactDOMClientForUiDisclosure = toModuleNamespace(
-      loadReactDomClientNamespace(),
-      1,
-    );
-    reactArtifactRoot = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    reactForUiDisclosure = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
     initializeCdsRoot();
     initializeLayers();
     initializeIcons();
     initializeShortcuts();
     initializeTooltip();
     initializeClassNames();
-    repeatedClickSelectionProps = Object.freeze({
-      onMouseDown: preventRepeatedClickSelection,
-    });
     initializeMergedRefs();
-    react_k = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    reactXk = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    disclosurePanelClasses =
-      "break-words h-[var(--cds-disclosure-panel-height)] transition-[height] duration-base ease-out motion-reduce:transition-none data-[starting-style]:h-0 data-[ending-style]:h-0 data-[starting-style]:[clip-path:inset(-8px_-100vw_0_-100vw)] data-[ending-style]:[clip-path:inset(-8px_-100vw_0_-100vw)] data-[animating]:[clip-path:inset(-8px_-100vw_0_-100vw)] data-[starting-style]:contain-layout data-[ending-style]:contain-layout data-[animating]:contain-layout";
-    isHeightTransition = (animation: Animation) =>
-      "transitionProperty" in animation && animation.transitionProperty === "height";
-    observeDisclosureAnimation = (element: HTMLElement) => {
-      let callback = () => {
-          let isAnimating =
-            element.hasAttribute("data-starting-style") ||
-            element.hasAttribute("data-ending-style") ||
-            (element.getAnimations?.().some(isHeightTransition) ?? false);
-          element.toggleAttribute("data-animating", isAnimating);
-        },
-        value = new (element.ownerDocument.defaultView?.MutationObserver ??
-          MutationObserver)(callback);
-      value.observe(element, {
-        attributeFilter: ["data-starting-style", "data-ending-style"],
-      });
-      callback();
-      let handleTransitionStart = (event: TransitionEvent) => {
-          if (event.target === element && event.propertyName === "height") {
-            element.setAttribute("data-animating", "");
-          }
-        },
-        handleTransitionFinish = (event: TransitionEvent) => {
-          if (event.target === element && event.propertyName === "height") {
-            callback();
-          }
-        };
-      element.addEventListener("transitionrun", handleTransitionStart);
-      element.addEventListener("transitionend", handleTransitionFinish);
-      element.addEventListener("transitioncancel", handleTransitionFinish);
-      return () => {
-        value.disconnect();
-        element.removeEventListener("transitionrun", handleTransitionStart);
-        element.removeEventListener("transitionend", handleTransitionFinish);
-        element.removeEventListener("transitioncancel", handleTransitionFinish);
-        element.removeAttribute("data-animating");
-      };
-    };
-    useDisclosureAnimationRef = () => {
-      let ref = reactXk.useRef<(() => void) | null>(null);
-      return reactXk.useCallback((element: HTMLElement | null) => {
-        ref.current?.();
-        ref.current = element ? observeDisclosureAnimation(element) : null;
-      }, []);
-    };
-    useDisclosurePanelRef = (forwardedRef: React.Ref<HTMLElement> | undefined) =>
-      useMergedRefs(
-        forwardedRef,
-        useDisclosureAnimationRef(),
-        useHiddenUntilFoundRef(),
-      );
     initializeIcons();
-    reactCollapsible = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    reactDOMForUiDisclosure = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    CollapsibleRoot = reactCollapsible.forwardRef(
-      (
-        rootProps: CollapsibleRootProps,
-        forwardedRef: React.ForwardedRef<HTMLDivElement>,
-      ): React.ReactElement => (
-        <baseCollapsible.Root
-          ref={forwardedRef}
-          data-cds={"Collapsible"}
-          {...rootProps}
-        />
-      ),
-    );
     CollapsibleRoot.displayName = "Collapsible.Root";
-    collapsibleTriggerClasses =
-      "cds-reset group/clp inline-flex w-fit items-center gap-1.5 border-0 select-none outline-none focus-visible:outline-hidden font-sans text-body font-normal text-secondary hover:text-primary transition-shadow duration-fast focus-visible:shadow-focus rounded data-[disabled]:opacity-disabled data-[disabled]:pointer-events-none";
-    collapsibleIconClasses =
-      "shrink-0 transition-transform rtl:rotate-180 group-data-[panel-open]/clp:rotate-90";
-    CollapsibleTrigger = reactCollapsible.forwardRef(
-      (
-        {
-          className: className,
-          children: children,
-          caretPosition: caretPosition,
-          hideCaret: hideCaret,
-          render: render,
-          ...props
-        }: CollapsibleTriggerProps,
-        forwardedRef: React.ForwardedRef<HTMLButtonElement>,
-      ): React.ReactElement => {
-        let value = withRepeatedClickSelectionPrevention(props.onMouseDown),
-          caretIcon = hideCaret ? null : (
-            <Icon
-              name={"CaretRight"}
-              size={"sm"}
-              className={clsx(
-                collapsibleIconClasses,
-                caretPosition === "end" && "ms-auto",
-              )}
-            />
-          );
-        if (render) {
-          return (
-            <baseCollapsible.Trigger
-              ref={forwardedRef}
-              render={render}
-              className={className}
-              {...props}
-              onMouseDown={value}
-            />
-          );
-        } else {
-          return (
-            <baseCollapsible.Trigger
-              ref={forwardedRef}
-              {...props}
-              className={cn(collapsibleTriggerClasses, className)}
-              onMouseDown={value}
-            >
-              {[caretPosition !== "end" && caretIcon, children, caretPosition === "end" && caretIcon]}
-            </baseCollapsible.Trigger>
-          );
-        }
-      },
-    );
     CollapsibleTrigger.displayName = "Collapsible.Trigger";
-    collapsiblePanelClasses = `${disclosurePanelClasses} [--cds-disclosure-panel-height:var(--collapsible-panel-height)]`;
-    CollapsiblePanel = reactCollapsible.forwardRef(
-      (
-        { className: className, ...props }: CollapsiblePanelProps,
-        forwardedRef: React.ForwardedRef<HTMLDivElement>,
-      ): React.ReactElement => {
-        let value = useDisclosurePanelRef(forwardedRef);
-        return (
-          <baseCollapsible.Panel
-            ref={value}
-            {...props}
-            className={cn(collapsiblePanelClasses, className)}
-          />
-        );
-      },
-    );
     CollapsiblePanel.displayName = "Collapsible.Panel";
-    Collapsible = {
-      Root: CollapsibleRoot,
-      Trigger: CollapsibleTrigger,
-      Panel: CollapsiblePanel,
-    };
     initializeClassNames();
     initializeRemScale();
-    reactcK = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxEq = toModuleNamespace(loadJsxNamespace(), 1);
-    spinnerSizeAliases = {
-      s: "sm",
-      m: "md",
-      l: "lg",
-    };
-    spinnerSizeMetrics = {
-      sm: {
-        box: 12,
-        stroke: 1.5,
-      },
-      md: {
-        box: 16,
-        stroke: 1.75,
-      },
-      lg: {
-        box: 20,
-        stroke: 2,
-      },
-    };
     initializeClassNames();
     initializeCdsLink();
     initializeCdsRoot();
@@ -1041,41 +1030,8 @@ export function installUiDisclosure(): () => void {
     initializeShortcuts();
     initializeDisabledReasonDebug();
     initializeTooltipContext();
-    reactfk = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    compactableControlContext = reactfk.createContext<CompactableControlState>({
-      compact: false,
-    });
-    COMPACTABLE_ATTRIBUTE = "data-cds-compactable";
-    reactCompactableDebug = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
     initializeElementAccess();
     initializeDisabledReason();
     initializeTooltipContext();
-    reactDeferredTooltip = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxForUiDisclosure = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    loadedTooltipImplementation = null;
-    tooltipImplementationPromise = null;
-    tooltipImplementationListeners = new Set();
-    tooltipBatchTimer = null;
-    tooltipBatchCallbacks = new Set();
-    tooltipPreloadEvents = ["pointermove", "keydown", "touchstart"];
-    tooltipPreloadStarted = false;
-    pendingTooltipProps = {
-      "data-cds-tooltip-pending": "",
-    };
-    TOUCH_TOOLTIP_HOLD_MS = 700;
-    deferredTooltipImplementationContext =
-      reactDeferredTooltip.createContext<DeferredTooltipScope | null>(null);
   };
 }

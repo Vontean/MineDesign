@@ -15,8 +15,11 @@ import { componentPreviewPath, reactPreviewComponents } from "./preview-runner";
 import { COVER_COMPONENT_NAME } from "../model/file-policy";
 import { toModuleNamespace } from "../module-helpers";
 
-var jsxCoverPreview: typeof import("react/jsx-runtime");
-var COVER_PREVIEW_WIDTH: number;
+const jsxCoverPreview: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const COVER_PREVIEW_WIDTH: number = 960;
 function coverPreviewHead(
   cover: import("../contracts/preview").PreviewHeadResult,
 ): import("../contracts/preview").PreviewHead {
@@ -102,12 +105,3 @@ export {
   coverPreviewHead,
   jsxCoverPreview,
 };
-export function installEditorCoverPreview(): () => void {
-  return () => {
-    jsxCoverPreview = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    COVER_PREVIEW_WIDTH = 960;
-  };
-}

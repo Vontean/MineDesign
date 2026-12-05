@@ -11,7 +11,10 @@ import { toModuleNamespace } from "../module-helpers";
 import { ConfirmationDialog } from "../ui/dialog";
 import { CdsRoot } from "../ui/overlays";
 
-var jsxConfirmDialog: typeof import("react/jsx-runtime");
+const jsxConfirmDialog: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
 function ConfirmRemoveDialog({
   title: title,
   children: children,
@@ -47,11 +50,3 @@ export {
   ConfirmRemoveDialog,
   jsxConfirmDialog,
 };
-export function installEditorConfirmRemove(): () => void {
-  return () => {
-    jsxConfirmDialog = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-  };
-}

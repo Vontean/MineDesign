@@ -11,16 +11,39 @@ import {
 } from "./external-links";
 import { toModuleNamespace } from "../module-helpers";
 
-var jsxInlineMarkdown: typeof import("react/jsx-runtime");
-var INLINE_MARKDOWN_PATTERN: RegExp;
-var MARKDOWN_ESCAPABLE_CHARACTERS: string;
-var MARKDOWN_ESCAPE_SENTINEL_PATTERN: RegExp;
-var encodeMarkdownEscapes: (markdown: string) => string;
-var decodeMarkdownEscapes: (
+const jsxInlineMarkdown: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const INLINE_MARKDOWN_PATTERN: RegExp = /(\*\*([^*]+)\*\*)|(\*([^*]+)\*)|(\[([^\]\[]+)\]\(([^)\s\[]+)\))/g;
+const MARKDOWN_ESCAPABLE_CHARACTERS: string = "*`[]\\~_";
+const MARKDOWN_ESCAPE_SENTINEL_PATTERN: RegExp = /[\uFDD0-\uFDD6]/g;
+const encodeMarkdownEscapes: (markdown: string) => string = (markdown: string) =>
+  markdown
+    .replace(MARKDOWN_ESCAPE_SENTINEL_PATTERN, "")
+    .replace(/\\([*\u0060[\]\\~_])/g, (_escapedChar: string, character: string) =>
+      String.fromCharCode(
+        64976 + MARKDOWN_ESCAPABLE_CHARACTERS.indexOf(character),
+      ),
+    );
+const decodeMarkdownEscapes: (
   markdown: string,
   preserveBackslashes?: boolean,
-) => string;
-var renderInlineCode: (key: number, text: string) => React.ReactElement;
+) => string = (markdown: string, preserveBackslashes = false) =>
+  markdown.replace(
+    MARKDOWN_ESCAPE_SENTINEL_PATTERN,
+    (character: string): string =>
+      (preserveBackslashes ? "\\" : "") +
+      (MARKDOWN_ESCAPABLE_CHARACTERS[character.charCodeAt(0) - 64976] ?? ""),
+  );
+const renderInlineCode: (key: number, text: string) => React.ReactElement = (key: number, text: string) => (
+  <code
+    key={key}
+    className={"ds-md-inline-code rounded bg-bg-warm px-1 font-mono text-[0.9em]"}
+  >
+    {text}
+  </code>
+);
 
 const WORD_CHAR_PATTERN = /[A-Za-z0-9]/;
 const MAX_INLINE_NESTING_DEPTH = 6;
@@ -652,39 +675,3 @@ export {
   tokenizeCodeSpans,
   tokenizeInlineMarkdown,
 };
-
-export function installEditorInlineMarkdown(): () => void {
-  return () => {
-    jsxInlineMarkdown = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    INLINE_MARKDOWN_PATTERN =
-      /(\*\*([^*]+)\*\*)|(\*([^*]+)\*)|(\[([^\]\[]+)\]\(([^)\s\[]+)\))/g;
-    MARKDOWN_ESCAPABLE_CHARACTERS = "*`[]\\~_";
-    MARKDOWN_ESCAPE_SENTINEL_PATTERN = /[\uFDD0-\uFDD6]/g;
-    encodeMarkdownEscapes = (markdown: string) =>
-      markdown
-        .replace(MARKDOWN_ESCAPE_SENTINEL_PATTERN, "")
-        .replace(/\\([*\u0060[\]\\~_])/g, (_escapedChar: string, character: string) =>
-          String.fromCharCode(
-            64976 + MARKDOWN_ESCAPABLE_CHARACTERS.indexOf(character),
-          ),
-        );
-    decodeMarkdownEscapes = (markdown: string, preserveBackslashes = false) =>
-      markdown.replace(
-        MARKDOWN_ESCAPE_SENTINEL_PATTERN,
-        (character: string): string =>
-          (preserveBackslashes ? "\\" : "") +
-          (MARKDOWN_ESCAPABLE_CHARACTERS[character.charCodeAt(0) - 64976] ?? ""),
-      );
-    renderInlineCode = (key: number, text: string) => (
-      <code
-        key={key}
-        className={"ds-md-inline-code rounded bg-bg-warm px-1 font-mono text-[0.9em]"}
-      >
-        {text}
-      </code>
-    );
-  };
-}

@@ -46,22 +46,54 @@ import { asElement, COARSE_POINTER_QUERY_rG, createSafeMutationObserver, feature
 import { blurWithSafeRelatedTarget, cn, collisionPaddingContext, CollisionPaddingProvider, contextMenuContext, createMenuVirtualAnchor, createSheetUncoverGate, elevationSurfaceNames, getOverlayOwnerAncestors, getSurfaceClasses, Icon, IconSlot, initializeClassNames, initializeCollisionPadding, initializeExperimentalTheme, initializeIcons, initializeKeyboardContextMenuFocus, initializeLayers, initializeMenuContexts, initializeMenuScrollContent, initializeMergedRefs, initializePortalRoot, initializeSafeBlur, initializeSheetChrome, initializeSheetMeasurement, initializeSheetPopupHost, initializeSurfaces, initializeTextEntrySelector, initializeTranslations, isScrollContentReplacement, layerBaseContext, measureNaturalSheetHeight, menuRootIdentityContext, MenuScrollContent, menuSheetLabelsContext, menuTriggerContext, PortalRoot, registerOverlayOwner, SheetHandle, SheetPopupHost, SheetTitleBar, submenuStateContext, TEXT_ENTRY_SELECTOR, themeStoreContext, translationContext, useDefaultOverlayLayer, useDismissSheetOnForeignFocus, useExperimentalThemeStore, useKeyboardContextMenuInitialFocus, useMergedRefs, useOverlayLayer, useSheetPressedState, useSheetTextEntryFocus, useStableMergedRef, useTranslation, warnNestedMenuInitialFocus, warnNestedMenuLayerOffset } from "./interactions";
 
 var overlayOwnerResolvers: WeakMap<Element, () => FocusableElement | null>;
-var MAX_OVERLAY_OWNER_DEPTH: number;
-var initializeOverlayOwners: () => void;
+const MAX_OVERLAY_OWNER_DEPTH: number = 8;
+const initializeOverlayOwners: () => void = initializeOnce(() => {
+  overlayOwnerResolvers = new WeakMap();
+});
 var reactOverlayFocus: typeof React;
-var initializeOverlayFocus: () => void;
-var OVERLAY_ATTRIBUTE: "data-cds-overlay";
+const initializeOverlayFocus: () => void = initializeOnce(() => {
+  initializeCdsRoot();
+  initializeElementAccess();
+  initializeTextEntrySelector();
+  initializeSafeBlur();
+  initializeOverlayOwners();
+  reactOverlayFocus = toModuleNamespace(
+    loadReactNamespace(),
+    1,
+  );
+});
+const OVERLAY_ATTRIBUTE: "data-cds-overlay" = "data-cds-overlay";
 var OPEN_OVERLAY_SELECTOR_VQ5: string;
-var initializeOverlaySelector: () => void;
+const initializeOverlaySelector: () => void = initializeOnce(() => {
+      OPEN_OVERLAY_SELECTOR_VQ5 = `[${OVERLAY_ATTRIBUTE}][data-open]`;
+    });
 var reactOverlayStack: typeof React;
 var overlayStackContext: React.Context<OverlayStack | null>;
-var DOCUMENT_NODE_TYPE: number;
-var initializeOverlayStack: () => void;
+const DOCUMENT_NODE_TYPE: number = 9;
+const initializeOverlayStack: () => void = initializeOnce(() => {
+  reactOverlayStack = toModuleNamespace(
+    loadReactNamespace(),
+    1,
+  );
+  overlayStackContext =
+    reactOverlayStack.createContext<OverlayStack | null>(null);
+});
 var reactMenuOverlayRegistration: typeof React;
 var menuOverlayAttributes: {
   "data-cds-overlay": string;
 };
-var initializeMenuOverlayRegistration: () => void;
+const initializeMenuOverlayRegistration: () => void = initializeOnce(() => {
+  initializeOverlaySelector();
+  initializeMenuContexts();
+  initializeOverlayStack();
+  reactMenuOverlayRegistration = toModuleNamespace(
+    loadReactNamespace(),
+    1,
+  );
+  menuOverlayAttributes = {
+    [OVERLAY_ATTRIBUTE]: "",
+  };
+});
 var reactContextMenuPopup: typeof React;
 var jsxContextMenuPopup: typeof import("react/jsx-runtime");
 var contextMenuPopupClasses: string;
@@ -69,32 +101,205 @@ var ContextMenuPopupFrame: ForwardComponent<
   HTMLDivElement,
   MenuPopupElementProps
 >;
-var initializeContextMenuPopup: () => void;
+const initializeContextMenuPopup: () => void = initializeOnce(() => {
+      initializeClassNames();
+      initializeLayers();
+      initializeMergedRefs();
+      initializePortalRoot();
+      initializeCollisionPadding();
+      initializeSurfaces();
+      initializeAdaptiveSheets();
+      initializeKeyboardContextMenuFocus();
+      initializeOverlayFocus();
+      initializeMenuOverlayRegistration();
+      initializeMenuScrollContent();
+      initializeNpmDependency();
+      reactContextMenuPopup = toModuleNamespace(
+        loadReactNamespace(),
+        1,
+      );
+      jsxContextMenuPopup = toModuleNamespace(
+        loadJsxNamespace(),
+        1,
+      );
+      contextMenuPopupClasses = `cds-reset draggable-none group/menu-popup relative flex flex-col min-w-[128px] max-w-[320px] max-h-[var(--available-height)] ${getSurfaceClasses("popover")} text-body font-normal text-primary outline-none focus-visible:outline-hidden`;
+      ContextMenuPopupFrame = reactContextMenuPopup.forwardRef(
+        (
+          {
+            anchor: anchor,
+            side: side,
+            align: align,
+            sideOffset: sideOffset,
+            collisionPadding: collisionPadding,
+            finalFocus: finalFocus,
+            className: className,
+            children: children,
+            "data-cds": dataCds,
+            ...props
+          }: MenuPopupProps,
+          forwardedRef: React.ForwardedRef<HTMLDivElement>,
+        ): React.ReactElement => {
+          let { finalFocus: value, popupRef: focusPopupRef } = useOverlayFocusReturn({
+            registerOpenerReturn:
+              finalFocus === undefined || finalFocus === null,
+          });
+          useKeyboardContextMenuInitialFocus(focusPopupRef);
+          let overlayLayer = useDefaultOverlayLayer("contextmenu"),
+            { elementRef: overlayElementRef, overlayAttrs: overlayAttributes } =
+              useMenuOverlayRegistration(),
+            mergedRef = useMergedRefs(forwardedRef, focusPopupRef, overlayElementRef);
+          return (
+            <ResetSheetContexts>
+              <PortalRoot
+                {...overlayLayer.portalProps}
+                surface={elevationSurfaceNames.popover}
+                companionModalCatcher={true}
+                closeOnActivityHide={true}
+              >
+                <CollisionPaddingProvider
+                  override={collisionPadding}
+                  provideInherit={true}
+                >
+                  {(resolvedCollisionPadding: CollisionPadding) => (
+                    <layerBaseContext.Provider value={overlayLayer.base}>
+                      <baseContextMenu.Positioner
+                        style={overlayLayer.style}
+                        anchor={anchor}
+                        side={side}
+                        align={align}
+                        sideOffset={sideOffset}
+                        collisionPadding={resolvedCollisionPadding}
+                      >
+                        <baseContextMenu.Popup
+                          data-cds={dataCds}
+                          {...overlayAttributes}
+                          ref={mergedRef}
+                          finalFocus={(finalFocus ?? value) as import("../contracts/overlays").BaseUIPopupFocus}
+                          {...props}
+                          className={cn(
+                            contextMenuPopupClasses,
+                            className,
+                          )}
+                        >
+                          <MenuScrollContent>
+                            {children}
+                          </MenuScrollContent>
+                        </baseContextMenu.Popup>
+                      </baseContextMenu.Positioner>
+                    </layerBaseContext.Provider>
+                  )}
+                </CollisionPaddingProvider>
+              </PortalRoot>
+            </ResetSheetContexts>
+          );
+        },
+      );
+      ContextMenuPopupFrame.displayName = "ContextMenuPopupFrame";
+    });
 var reactClickToFocus: typeof React;
 var INTERACTIVE_CLICK_TARGET_SELECTOR: string;
-var initializeClickToFocus: () => void;
-var FORM_POINTER_FOCUS_SELECTOR: string;
-var SELECT_ELEMENT_SELECTOR: string;
-var DRAGGABLE_ELEMENT_SELECTOR: string;
-var initializePopupPointerFocus: () => void;
+const initializeClickToFocus: () => void = initializeOnce(() => {
+      initializeTextEntrySelector();
+      initializeEventCallbacks();
+      reactClickToFocus = toModuleNamespace(
+        loadReactNamespace(),
+        1,
+      );
+      INTERACTIVE_CLICK_TARGET_SELECTOR = `button,a[href],label,[role="button"],select,[tabindex]:not([tabindex="-1"]),${TEXT_ENTRY_SELECTOR}`;
+    });
+const FORM_POINTER_FOCUS_SELECTOR: string = 'input[type="range"], select, input[readonly], textarea[readonly]';
+const SELECT_ELEMENT_SELECTOR: string = "select";
+const DRAGGABLE_ELEMENT_SELECTOR: string = '[draggable="true"]';
+const initializePopupPointerFocus: () => void = initializeOnce(() => {
+  initializeElementAccess();
+  initializeClickToFocus();
+  initializeVisualKeyboard();
+});
 var reactPassiveOpen: typeof React;
 var jsxPassiveOpen: typeof import("react/jsx-runtime");
 var reactDomPassiveOpen: typeof import("react-dom");
-var PASSIVE_HOVER_OPEN_REASON: string;
-var PASSIVE_FOCUS_OUT_REASON: string;
+const PASSIVE_HOVER_OPEN_REASON: string = "trigger-hover";
+const PASSIVE_FOCUS_OUT_REASON: string = "focus-out";
 var passiveOpenStateContext: React.Context<PassiveOpenCell | null>;
 var passiveFocusDeclinedContext: React.Context<boolean>;
 var passiveDeclinedFocusProps: Pick<PassivePopupProps, "tabIndex">;
 var passiveDefaultFocusProps: Pick<PassivePopupProps, "tabIndex">;
 var passiveOpenEngagementKeys: Set<string>;
 var passiveOpenModifierKeys: Set<string>;
-var subscribePassiveOpenNoop: (listener: () => void) => () => void;
-var getPassiveOffSnapshot: () => "off";
-var unchangedPopupProps: PassivePopupTransform;
-var initializePassiveOpen: () => void;
+const subscribePassiveOpenNoop: (listener: () => void) => () => void = () => () => {
+  return;
+};
+const getPassiveOffSnapshot: () => "off" = () => "off";
+const unchangedPopupProps: PassivePopupTransform = (popupProps: PassivePopupProps) => popupProps;
+const initializePassiveOpen: () => void = initializeOnce(() => {
+  initializeElementAccess();
+  initializeSafeBlur();
+  initializePopupPointerFocus();
+  reactPassiveOpen = toModuleNamespace(
+    loadReactNamespace(),
+    1,
+  );
+  jsxPassiveOpen = toModuleNamespace(
+    loadJsxNamespace(),
+    1,
+  );
+  reactDomPassiveOpen = toModuleNamespace(
+    loadReactDomNamespace(),
+    1,
+  );
+  passiveOpenStateContext =
+    reactPassiveOpen.createContext<PassiveOpenCell | null>(null);
+  passiveFocusDeclinedContext =
+    reactPassiveOpen.createContext<boolean>(false);
+  passiveDeclinedFocusProps = {
+    tabIndex: undefined,
+  };
+  passiveDefaultFocusProps = {};
+  passiveOpenEngagementKeys = new Set([
+    "ArrowDown",
+    "ArrowUp",
+    "Home",
+    "End",
+  ]);
+  (PassiveOpenGate as React.FC<PassiveGateProps>).displayName =
+    "PassiveOpenGate";
+  passiveOpenModifierKeys = new Set([
+    "Shift",
+    "Control",
+    "Alt",
+    "Meta",
+    "AltGraph",
+    "CapsLock",
+    "NumLock",
+    "ScrollLock",
+    "Fn",
+    "FnLock",
+    "Hyper",
+    "Super",
+    "Symbol",
+    "SymbolLock",
+  ]);
+});
 var menuItemVariants: (props?: { variant?: "default" | "danger" }) => string;
-var menuItemDescriptionPaddingClass: string;
-var initializeMenuItemVariants: () => void;
+const menuItemDescriptionPaddingClass: string = "pb-[calc((var(--cds-h-control)-var(--cds-font-size-body)-var(--cds-leading-footnote)+var(--cds-font-size-footnote))/2)]";
+const initializeMenuItemVariants: () => void = initializeOnce(() => {
+  initializeNpmDependency();
+  menuItemVariants = cva(
+    "cds-reset flex w-full items-center gap-xs compact:px-2 comfortable:px-2.5 py-[calc((var(--cds-h-control)-var(--cds-leading-body))/2)] rounded text-body font-normal [--cds-shortcut-cap-ink:var(--cds-text-muted)] select-none outline-none focus-visible:outline-hidden data-[disabled]:opacity-disabled data-[disabled]:pointer-events-none",
+    {
+      variants: {
+        variant: {
+          default: "text-primary data-[highlighted]:bg-fill-ghost-hover",
+          danger:
+            "group/menu-danger text-danger data-[highlighted]:bg-fill-danger data-[highlighted]:text-on-danger data-[highlighted]:[--cds-shortcut-cap-ink:currentColor]",
+        },
+      },
+      defaultVariants: {
+        variant: "default",
+      },
+    },
+  );
+});
 var reactMenuOpener: typeof React;
 var menuOpenerRefContext: React.Context<
   React.RefObject<HTMLElement | null> | undefined
@@ -102,62 +307,873 @@ var menuOpenerRefContext: React.Context<
 var MenuOpenerProvider: React.Provider<
   React.RefObject<HTMLElement | null> | undefined
 >;
-var initializeMenuOpener: () => void;
+const initializeMenuOpener: () => void = initializeOnce(() => {
+  initializeIsomorphicLayoutEffect();
+  initializeEventCallbacks();
+  initializeOverlayOwners();
+  reactMenuOpener = toModuleNamespace(
+    loadReactNamespace(),
+    1,
+  );
+  menuOpenerRefContext = reactMenuOpener.createContext<
+    React.RefObject<HTMLElement | null> | undefined
+  >(undefined);
+  MenuOpenerProvider = menuOpenerRefContext.Provider;
+});
 var reactMenuPopupElement: typeof React;
 var jsxMenuPopupElement: typeof import("react/jsx-runtime");
 var MenuPopupElement: ForwardComponent<HTMLDivElement, MenuPopupElementProps>;
-var initializeMenuPopupElement: () => void;
+const initializeMenuPopupElement: () => void = initializeOnce(() => {
+  initializeMergedRefs();
+  initializeAdaptiveSheets();
+  initializeOverlayFocus();
+  initializeMenuOverlayRegistration();
+  initializeMenuOpener();
+  initializeNpmDependency();
+  reactMenuPopupElement = toModuleNamespace(
+    loadReactNamespace(),
+    1,
+  );
+  jsxMenuPopupElement = toModuleNamespace(
+    loadJsxNamespace(),
+    1,
+  );
+  MenuPopupElement = reactMenuPopupElement.forwardRef(
+    (
+      {
+        anchoredWithoutFinalFocus: anchoredWithoutFinalFocus,
+        cursorAnchored = false,
+        finalFocus: finalFocus,
+        ...props
+      }: MenuPopupElementProps,
+      forwardedRef: React.ForwardedRef<HTMLDivElement>,
+    ): React.ReactElement => {
+      let value =
+          reactMenuPopupElement.useContext(
+            sheetFrameContext as React.Context<
+              | (SheetFrame & {
+                  open: boolean;
+                })
+              | null
+            >,
+          )?.open ?? true,
+        { elementRef: overlayElementRef, overlayAttrs: overlayAttributes } =
+          useMenuOverlayRegistration(),
+        focusReturn = useOverlayFocusReturn({
+          open: value,
+          skipRestoreOnOutsideFocus: !cursorAnchored,
+          registerOpenerReturn: anchoredWithoutFinalFocus,
+          triggerRef: useMenuOpenerRef(),
+        }),
+        mergedRef = useMergedRefs(
+          forwardedRef,
+          overlayElementRef,
+          anchoredWithoutFinalFocus ? focusReturn.popupRef : undefined,
+        );
+      return (
+        <baseMenu.Popup
+          {...overlayAttributes}
+          ref={mergedRef}
+          finalFocus={
+            ((finalFocus === undefined ||
+              (cursorAnchored && finalFocus === null)) &&
+            anchoredWithoutFinalFocus
+              ? focusReturn.finalFocus
+              : finalFocus) as import("../contracts/overlays").BaseUIPopupFocus
+          }
+          {...props}
+        />
+      );
+    },
+  );
+  MenuPopupElement.displayName = "MenuPopupElement";
+});
 var reactStablePopupPlacement: typeof React;
-var heldPositionerClasses: string;
-var heldPopupClasses: string;
-var POPUP_PLACEMENT_SETTLE_FRAMES: number;
-var initializeStablePopupPlacement: () => void;
-var TOUCH_DEVICE_QUERY: string;
-var ELECTRON_USER_AGENT_TOKEN: string;
-var initializeModalReleasePlatform: () => void;
+const heldPositionerClasses: string = "pointer-events-none";
+const heldPopupClasses: string = "pointer-events-auto";
+const POPUP_PLACEMENT_SETTLE_FRAMES: number = 2;
+const initializeStablePopupPlacement: () => void = initializeOnce(() => {
+  reactStablePopupPlacement = toModuleNamespace(
+    loadReactNamespace(),
+    1,
+  );
+});
+const TOUCH_DEVICE_QUERY: string = "(pointer: coarse)";
+const ELECTRON_USER_AGENT_TOKEN: string = " Electron/";
+const initializeModalReleasePlatform: () => void = () => {};
 var reactModalPortalInert: typeof React;
 var inertExcludedTags: Set<string>;
-var MODAL_INERT_LIVE_REGION_SELECTOR: string;
+const MODAL_INERT_LIVE_REGION_SELECTOR: string = '[aria-live]:not([aria-live="off"]), [role="status"], [role="alert"], [role="log"], [data-cds="Toast"]';
 var modalInertRefCounts: Layers.InertRefCounts;
-var initializeModalPortalInert: () => void;
+const initializeModalPortalInert: () => void = initializeOnce(() => {
+  initializeIsomorphicLayoutEffect();
+  initializeCdsRoot();
+  initializeModalReleasePlatform();
+  initializeEventCallbacks();
+  initializeReducedMotion();
+  reactModalPortalInert = toModuleNamespace(
+    loadReactNamespace(),
+    1,
+  );
+  inertExcludedTags = new Set([
+    "SCRIPT",
+    "STYLE",
+    "LINK",
+    "TEMPLATE",
+    "NOSCRIPT",
+  ]);
+  modalInertRefCounts = new WeakMap();
+});
 var reactMenuSheetPopup: typeof React;
 var jsxMenuSheetPopup: typeof import("react/jsx-runtime");
 var coveredMenuSheetOwners: Layers.CoveredMenuSheetOwners;
 var MenuSheetPopup: ForwardComponent<HTMLDivElement, MenuPopupProps>;
-var initializeMenuSheetPopup: () => void;
+const initializeMenuSheetPopup: () => void = initializeOnce(() => {
+      initializeIsomorphicLayoutEffect();
+      initializeClassNames();
+      initializeTranslations();
+      initializeCdsRoot();
+      initializeLayers();
+      initializeAndroidCloseWatcher();
+      initializeMergedRefs();
+      initializePortalRoot();
+      initializeIcons();
+      initializeCollisionPadding();
+      initializeSurfaces();
+      initializeSheetStyles();
+      initializePresentationMode();
+      initializeAdaptiveSheets();
+      initializeSheetClassNames();
+      initializeMenuContexts();
+      initializeMenuScrollContent();
+      initializeContextMenuPopup();
+      initializePassiveOpen();
+      initializeMenuItemVariants();
+      initializeMenuOpener();
+      initializeMenuPopupElement();
+      initializeStablePopupPlacement();
+      initializeSheetDrag();
+      initializeSheetChrome();
+      initializeSheetMeasurement();
+      initializeModalPortalInert();
+      initializeNpmDependency();
+      reactMenuSheetPopup = toModuleNamespace(
+        loadReactNamespace(),
+        1,
+      );
+      jsxMenuSheetPopup = toModuleNamespace(
+        loadJsxNamespace(),
+        1,
+      );
+      coveredMenuSheetOwners = new WeakMap();
+      MenuSheetPopup = reactMenuSheetPopup.forwardRef(
+        (
+          {
+            side: side,
+            align = "start",
+            sideOffset: sideOffset,
+            collisionPadding: collisionPadding,
+            collisionAvoidance: collisionAvoidance,
+            anchor: anchor,
+            container: container,
+            className: className,
+            children: children,
+            header: header,
+            footer: footer,
+            maxVisibleItems: maxVisibleItems,
+            layerOffset: layerOffset,
+            stableWhileOpen = false,
+            "data-cds": dataCds = "Menu",
+            style: style,
+            initialFocus: initialFocus,
+            ...props
+          }: MenuPopupProps,
+          forwardedRef: React.ForwardedRef<HTMLDivElement>,
+        ) => {
+          let value = usePortalContainer(),
+            triggerState =
+              reactMenuSheetPopup.useContext<Overlays.MenuRootState | null>(
+                menuTriggerContext,
+              ),
+            isCursorAnchored =
+              reactMenuSheetPopup.useContext<boolean>(
+                contextMenuContext,
+              ) && triggerState === null,
+            isSheet = useIsSheet(),
+            isNestedSheet = isSheet && triggerState !== null,
+            inheritedCollision = reactMenuSheetPopup.useContext<{
+              collisionPadding?: CollisionPadding;
+            } | null>(collisionPaddingContext),
+            requestedCollisionPadding = collisionPadding ?? inheritedCollision?.collisionPadding,
+            memo = reactMenuSheetPopup.useMemo(
+              () =>
+                anchor !== undefined || !triggerState
+                  ? anchor
+                  : createMenuVirtualAnchor(triggerState),
+              [anchor, triggerState],
+            ),
+            resolvedSideOffset =
+              sideOffset ??
+              (isCursorAnchored ? undefined : triggerState && anchor === undefined ? 2 : 6),
+            stablePlacement = useStablePopupPlacement({
+              enabled: stableWhileOpen && !isSheet && !isCursorAnchored,
+              side: side,
+              align: align,
+            }),
+            sheetFrame =
+              reactMenuSheetPopup.useContext<Overlays.SheetFrameContext | null>(
+                sheetFrameContext,
+              ),
+            submenuState = reactMenuSheetPopup.useContext<Overlays.MenuItemState>(
+              submenuStateContext,
+            ),
+            ref = reactMenuSheetPopup.useRef<HTMLElement | null>(null),
+            coveredParentRef = reactMenuSheetPopup.useRef<Element | null>(null),
+            callback = reactMenuSheetPopup.useCallback(() => {
+              let current = coveredParentRef.current;
+              if (current !== null) {
+                uncoverParentMenuSheet(current, coveredParentRef);
+                coveredParentRef.current = null;
+              }
+            }, []),
+            coverParentAndFocus = reactMenuSheetPopup.useCallback(
+              (element: HTMLElement) => {
+                if (triggerState === null) {
+                  return;
+                }
+                let parentSheetElement =
+                  sheetFrame !== null
+                    ? (triggerState.triggerRef.current?.closest(
+                        `[data-sheet-tree="${CSS.escape(sheetFrame.treeId)}"][data-presentation="sheet"]`,
+                      ) ?? null)
+                    : null;
+                if (parentSheetElement !== null && coveredParentRef.current !== parentSheetElement) {
+                  callback();
+                  coverParentMenuSheet(parentSheetElement, coveredParentRef);
+                  coveredParentRef.current = parentSheetElement;
+                }
+                if (!element.contains(element.ownerDocument.activeElement)) {
+                  element.focus({
+                    preventScroll: true,
+                  });
+                }
+              },
+              [triggerState, callback, sheetFrame],
+            ),
+            [useHalfHeightFloor, setHalfHeightFloor] = reactMenuSheetPopup.useState(false),
+            halfHeightFloorRef = reactMenuSheetPopup.useRef(false),
+            updateHalfHeightFloor = reactMenuSheetPopup.useCallback((shouldUseHalfHeightFloor: boolean) => {
+              halfHeightFloorRef.current = shouldUseHalfHeightFloor;
+              setHalfHeightFloor(shouldUseHalfHeightFloor);
+            }, []),
+            [modalPopup, setModalPopup] =
+              reactMenuSheetPopup.useState<HTMLElement | null>(null),
+            takeCloseRequest = sheetFrame?.takeCloseRequest,
+            getInertReleaseTiming = reactMenuSheetPopup.useCallback(
+              () => getSheetInertReleaseTiming(takeCloseRequest?.() ?? null),
+              [takeCloseRequest],
+            ),
+            finishDeferredInertRelease = useModalPortalInert({
+              node: modalPopup,
+              open: isSheet && !isNestedSheet && (sheetFrame?.open ?? false),
+              liftOnClose: getInertReleaseTiming,
+            }),
+            sheetState: Dom.SheetState = useSheetState(),
+            parentSheet =
+              reactMenuSheetPopup.useContext<Dom.SheetParentState | null>(
+                sheetParentContext,
+              ),
+            coverSheet = reactMenuSheetPopup.useContext<
+              ((token: object) => () => void) | null
+            >(sheetCoverContext),
+            [sheetElement, setSheetElement] =
+              reactMenuSheetPopup.useState<HTMLElement | null>(null),
+            attachPopup = reactMenuSheetPopup.useCallback(
+              (element: HTMLElement | null) => {
+                ref.current = isSheet ? element : null;
+                setSheetElement(isSheet ? element : null);
+                setModalPopup(isSheet && !isNestedSheet ? element : null);
+                if (element === null) {
+                  finishDeferredInertRelease();
+                  callback();
+                  updateHalfHeightFloor(false);
+                  return;
+                }
+                if (!isSheet) {
+                  updateHalfHeightFloor(false);
+                  return;
+                }
+                if (!isNestedSheet) {
+                  let hasTextEntry = hasEditableSheetContent(element);
+                  if (hasTextEntry) {
+                    element.style.minHeight = MIN_SHEET_HEIGHT_CSS;
+                    element.style.maxHeight = MIN_SHEET_HEIGHT_CSS;
+                  }
+                  updateHalfHeightFloor(hasTextEntry);
+                  sheetFrame?.pinHeight(
+                    element.getBoundingClientRect().height,
+                    sheetContentCanGrow(element),
+                  );
+                  return;
+                }
+                coverParentAndFocus(element);
+                element.style.transition = "none";
+                element.style.translate =
+                  element.ownerDocument.defaultView?.getComputedStyle(element)
+                    .direction === "rtl"
+                    ? "-100% 0"
+                    : "100% 0";
+                element.getBoundingClientRect();
+                element.style.transition = "";
+                element.style.translate = "";
+              },
+              [
+                isSheet,
+                isNestedSheet,
+                sheetFrame,
+                callback,
+                coverParentAndFocus,
+                updateHalfHeightFloor,
+                finishDeferredInertRelease,
+              ],
+            );
+          useSheetTextEntryFocus(sheetElement, sheetFrame);
+          useSheetPressedState(sheetElement);
+          useDismissSheetOnForeignFocus(
+            sheetElement,
+            sheetFrame,
+            sheetState.covered,
+          );
+          let isCovered = isSheet && sheetState.covered,
+            isInert = isSheet && sheetState.inert;
+          useAndroidCloseWatcher(
+            isSheet && (isNestedSheet ? submenuState.open : (sheetFrame?.open ?? false)),
+            isNestedSheet ? triggerState?.close : sheetFrame?.dismiss,
+          );
+          let wasNestedSheetMountedRef = reactMenuSheetPopup.useRef(false),
+            isFrameOpen = sheetFrame?.open ?? false;
+          useIsomorphicLayoutEffect(() => {
+            let current = ref.current,
+              isNestedSheetMounted = isNestedSheet && submenuState.open && current !== null,
+              wasNestedSheetMounted = wasNestedSheetMountedRef.current;
+            wasNestedSheetMountedRef.current = isNestedSheetMounted;
+            if (isNestedSheetMounted && !wasNestedSheetMounted) {
+              coverParentAndFocus(current!);
+            } else if (!isNestedSheetMounted && isFrameOpen) {
+              callback();
+            }
+          }, [isNestedSheet, submenuState.open, isFrameOpen, coverParentAndFocus, callback]);
+          let wasNestedSheetOpenRef = reactMenuSheetPopup.useRef(false),
+            [isReturningToParent, setIsReturningToParent] = reactMenuSheetPopup.useState(false);
+          useIsomorphicLayoutEffect(() => {
+            let isNestedSheetOpen = isNestedSheet && submenuState.open,
+              current = wasNestedSheetOpenRef.current;
+            wasNestedSheetOpenRef.current = isNestedSheetOpen;
+            if (isNestedSheetOpen !== current) {
+              setIsReturningToParent(!isNestedSheetOpen && isFrameOpen);
+            }
+          }, [isNestedSheet, submenuState.open, isFrameOpen]);
+          useIsomorphicLayoutEffect(() => {
+            let current = ref.current;
+            if (isNestedSheet && submenuState.open && current !== null) {
+              resetSheetDragStyle(current);
+            }
+          }, [isNestedSheet, submenuState.open]);
+          let pushLevelHeight = sheetFrame?.pushLevelHeight,
+            dragState = sheetFrame?.drag;
+          reactMenuSheetPopup.useEffect(() => {
+            if (
+              !isNestedSheet ||
+              !submenuState.open ||
+              sheetElement === null ||
+              pushLevelHeight === undefined
+            ) {
+              return;
+            }
+            let defaultView = sheetElement.ownerDocument.defaultView,
+              heightHandle: Dom.SheetLevelHandle | undefined,
+              flag = false,
+              measureNestedSheet = () => {
+                let viewportHeight = defaultView?.innerHeight ?? 1 / 0,
+                  maximumHeight =
+                    (defaultView
+                      ? getSheetAvailableHeight(
+                          defaultView,
+                          sheetElement,
+                        )
+                      : 1 / 0) * MAX_SHEET_HEIGHT_FRACTION,
+                  hasTextEntry = hasEditableSheetContent(sheetElement),
+                  naturalHeight = measureNaturalSheetHeight(sheetElement);
+                flag = naturalHeight > maximumHeight;
+                let nextHeight = hasTextEntry
+                    ? viewportHeight * MIN_SHEET_HEIGHT_FRACTION
+                    : Math.min(naturalHeight, maximumHeight),
+                  canGrow = hasTextEntry || flag;
+                if (heightHandle === undefined) {
+                  heightHandle = pushLevelHeight(nextHeight, canGrow);
+                } else {
+                  heightHandle.set(nextHeight, canGrow);
+                }
+              },
+              measureWhenUncovered = () => {
+                measurementFrame = undefined;
+                if (dragState !== undefined && dragState.get() !== null) {
+                  measurementFrame = defaultView?.requestAnimationFrame(measureWhenUncovered);
+                  return;
+                }
+                if (!uncoverGate.ready()) {
+                  return;
+                }
+                measureNestedSheet();
+              },
+              uncoverGate = createSheetUncoverGate(sheetElement, () => {
+                if (measurementFrame === undefined) {
+                  measurementFrame = defaultView?.requestAnimationFrame(measureWhenUncovered);
+                }
+              }),
+              measurementFrame = defaultView?.requestAnimationFrame(measureWhenUncovered),
+              contentObserver =
+                defaultView !== null &&
+                typeof defaultView.MutationObserver !== "undefined"
+                  ? new defaultView.MutationObserver(
+                      (mutations: MutationRecord[]) => {
+                        if (
+                          measurementFrame !== undefined ||
+                          heightHandle === undefined ||
+                          isScrollContentReplacement(mutations, flag)
+                        ) {
+                          return;
+                        }
+                        measurementFrame = defaultView.requestAnimationFrame(measureWhenUncovered);
+                      },
+                    )
+                  : null;
+            contentObserver?.observe(sheetElement, {
+              childList: true,
+              subtree: true,
+            });
+            return () => {
+              contentObserver?.disconnect();
+              uncoverGate.dispose();
+              if (measurementFrame !== undefined) {
+                defaultView?.cancelAnimationFrame(measurementFrame);
+              }
+              heightHandle?.release();
+            };
+          }, [isNestedSheet, submenuState.open, sheetElement, pushLevelHeight, dragState]);
+          let repinHeight = sheetFrame?.repinHeight,
+            shouldMeasureOpenSheet = sheetFrame?.open ?? false;
+          reactMenuSheetPopup.useEffect(() => {
+            if (
+              !isSheet ||
+              isNestedSheet ||
+              !shouldMeasureOpenSheet ||
+              sheetElement === null ||
+              repinHeight === undefined
+            ) {
+              return;
+            }
+            let defaultView = sheetElement.ownerDocument.defaultView;
+            if (
+              defaultView === null ||
+              typeof defaultView.MutationObserver === "undefined"
+            ) {
+              return;
+            }
+            let index = 0,
+              flag = false,
+              remeasureRootSheet = () => {
+                index = 0;
+                if (dragState !== undefined && dragState.get() !== null) {
+                  index = defaultView.requestAnimationFrame(remeasureRootSheet);
+                  return;
+                }
+                if (!uncoverGate.ready()) {
+                  return;
+                }
+                if (hasEditableSheetContent(sheetElement)) {
+                  if (!halfHeightFloorRef.current) {
+                    updateHalfHeightFloor(true);
+                    repinHeight(
+                      defaultView.innerHeight *
+                        MIN_SHEET_HEIGHT_FRACTION,
+                      true,
+                    );
+                  }
+                  return;
+                }
+                let maximumHeight =
+                    getSheetAvailableHeight(defaultView, sheetElement) *
+                    MAX_SHEET_HEIGHT_FRACTION,
+                  naturalHeight = measureNaturalSheetHeight(sheetElement);
+                flag = naturalHeight > maximumHeight;
+                let minimumHeight = getSheetMinimumHeight(
+                  defaultView.innerHeight,
+                  halfHeightFloorRef.current,
+                );
+                repinHeight(Math.max(Math.min(naturalHeight, maximumHeight), minimumHeight), flag);
+              },
+              uncoverGate = createSheetUncoverGate(sheetElement, () => {
+                if (index === 0) {
+                  index = defaultView.requestAnimationFrame(remeasureRootSheet);
+                }
+              }),
+              contentObserver = new defaultView.MutationObserver(
+                (mutations: MutationRecord[]) => {
+                  if (
+                    index !== 0 ||
+                    isScrollContentReplacement(mutations, flag)
+                  ) {
+                    return;
+                  }
+                  index = defaultView.requestAnimationFrame(remeasureRootSheet);
+                },
+              );
+            contentObserver.observe(sheetElement, {
+              childList: true,
+              subtree: true,
+            });
+            return () => {
+              contentObserver.disconnect();
+              uncoverGate.dispose();
+              if (index !== 0) {
+                defaultView.cancelAnimationFrame(index);
+              }
+            };
+          }, [isSheet, isNestedSheet, shouldMeasureOpenSheet, sheetElement, repinHeight, dragState, updateHalfHeightFloor]);
+          let pinnedHeight = sheetFrame?.height,
+            pinHeight = sheetFrame?.pinHeight;
+          useIsomorphicLayoutEffect(() => {
+            let current = ref.current;
+            if (
+              !isSheet ||
+              isNestedSheet ||
+              pinnedHeight !== undefined ||
+              current === null
+            ) {
+              return;
+            }
+            resetSheetDragStyle(current);
+            pinHeight?.(
+              current.getBoundingClientRect().height,
+              sheetContentCanGrow(current),
+            );
+          }, [isSheet, isNestedSheet, pinnedHeight, pinHeight]);
+          let ownerRef = useMenuOwnerRef(triggerState?.triggerRef, props.finalFocus),
+            anchoredWithoutFinalFocus = isCursorAnchored
+              ? props.finalFocus === undefined || props.finalFocus === null
+              : anchor !== undefined &&
+                anchor !== null &&
+                triggerState === null &&
+                props.finalFocus === undefined,
+            passiveOpen = usePassiveOpenContext(triggerState === null);
+          passiveOpen.root?.declareFocusProps(initialFocus, props.finalFocus);
+          if (triggerState !== null && initialFocus !== undefined) {
+            warnNestedMenuInitialFocus();
+          }
+          let state = {
+              ...props,
+              onKeyDown: (
+                keyEvent: Parameters<NonNullable<MenuPopupProps["onKeyDown"]>>[0],
+              ) => {
+                props.onKeyDown?.(keyEvent);
+                preventModalTabNavigation(keyEvent);
+              },
+            },
+            mergedPopupRef = useStableMergedRef(
+              (popup: HTMLElement | null) => {
+                stablePlacement.popupRef(popup);
+                attachPopup(popup);
+                ownerRef(popup);
+                passiveOpen.root?.registerPopup(popup);
+              },
+              forwardedRef,
+            ),
+            sheetStyle = isSheet
+              ? getSheetPopupStyle(sheetFrame, {
+                  floor: useHalfHeightFloor ? "half" : "content",
+                  parentFrameHeight: isNestedSheet ? undefined : parentSheet?.frameHeight,
+                })
+              : undefined,
+            popupStyle =
+              sheetStyle === undefined
+                ? style
+                : typeof style === "function"
+                  ? (
+                      popupState: import("@base-ui/react/menu").Menu.Popup.State,
+                    ) => ({
+                      ...(
+                        style as (
+                          state: import("@base-ui/react/menu").Menu.Popup.State,
+                        ) => React.CSSProperties
+                      )(popupState),
+                      ...sheetStyle,
+                    })
+                  : {
+                      ...style,
+                      ...sheetStyle,
+                    };
+          if (triggerState !== null && layerOffset !== undefined) {
+            warnNestedMenuLayerOffset();
+          }
+          let overlayLayer = useOverlayLayer(
+              isCursorAnchored ? "contextmenu" : "menu",
+              triggerState === null ? layerOffset : undefined,
+            ),
+            rootWindow = useRootWindow(),
+            frameHeight = getSheetFrameHeight(
+              sheetFrame,
+              rootWindow,
+              sheetElement,
+            ),
+            sheetParentContextValue = reactMenuSheetPopup.useMemo(
+              () =>
+                isSheet && coverSheet !== null
+                  ? {
+                      depth: sheetState.depth,
+                      frameHeight: frameHeight,
+                      cover: coverSheet,
+                    }
+                  : null,
+              [isSheet, coverSheet, sheetState.depth, frameHeight],
+            );
+          return (
+            <baseMenu.Portal container={(container ?? value) as import("../contracts/overlays").BaseUIPortalContainer}>
+              <PortalRoot
+                {...overlayLayer.portalProps}
+                surface={elevationSurfaceNames.popover}
+                density={isSheet ? SHEET_DENSITY : undefined}
+                companionModalCatcher={!isSheet}
+                closeOnActivityHide={true}
+              >
+                {[isSheet && !isNestedSheet && (
+                    <baseMenu.Backdrop
+                      data-presentation={"sheet"}
+                      data-sheet-scrim={sheetFrame?.treeId}
+                      className={
+                        sheetState.depth > 0
+                          ? "draggable-none fixed inset-0 bg-transparent"
+                          : sheetBackdropClasses
+                      }
+                    />
+                  ), <CollisionPaddingProvider
+                    override={requestedCollisionPadding}
+                    container={container ?? value}
+                    provideInherit={true}
+                  >
+                    {(resolvedCollisionPadding: CollisionPadding | undefined) => (
+                      <layerBaseContext.Provider value={overlayLayer.base}>
+                        <baseMenu.Positioner
+                          ref={stablePlacement.positionerRef}
+                          data-sheet-tree={isSheet ? sheetFrame?.treeId : undefined}
+                          style={
+                            isSheet
+                              ? {
+                                  ...overlayLayer.style,
+                                  ...getSheetPositionerStyle(
+                                    sheetFrame,
+                                  ),
+                                }
+                              : stablePlacement.held !== null
+                                ? {
+                                    ...overlayLayer.style,
+                                    ...stablePlacement.held.positionerStyle,
+                                  }
+                                : overlayLayer.style
+                          }
+                          side={stablePlacement.side}
+                          align={stablePlacement.align}
+                          sideOffset={resolvedSideOffset}
+                          collisionPadding={resolvedCollisionPadding}
+                          collisionAvoidance={collisionAvoidance}
+                          anchor={memo}
+                          {...(isSheet ? (sheetPositioningOverrides as Partial<typeof sheetPositioningOverrides>) : {})}
+                          className={
+                            isSheet
+                              ? isNestedSheet
+                                ? sheetClipClasses
+                                : sheetState.depth === 0
+                                  ? sheetOverflowBackgroundClasses
+                                  : undefined
+                              : stablePlacement.held?.positionerClassName
+                          }
+                        >
+                          <PassiveOpenGate
+                            cell={isSheet ? null : passiveOpen.cell}
+                            nested={triggerState !== null}
+                          >
+                            {(applyPassivePopupProps: PassivePopupTransform) => (
+                              <MenuPopupElement
+                                anchoredWithoutFinalFocus={anchoredWithoutFinalFocus}
+                                cursorAnchored={isCursorAnchored}
+                                data-cds={dataCds}
+                                data-presentation={isSheet ? "sheet" : undefined}
+                                data-sheet-tree={
+                                  isSheet ? sheetFrame?.treeId : undefined
+                                }
+                                data-cds-sheet-depth={
+                                  isSheet ? String(sheetState.depth) : undefined
+                                }
+                                {...(isCovered
+                                  ? {
+                                      [SHEET_COVERED_ATTRIBUTE]: "",
+                                    }
+                                  : {})}
+                                {...(isInert ? (inertElementProps as React.HTMLAttributes<HTMLDivElement>) : {})}
+                                {...(isNestedSheet && sheetFrame !== null && !sheetFrame.open
+                                  ? {
+                                      [SHEET_TREE_CLOSING_ATTRIBUTE]:
+                                        "",
+                                    }
+                                  : {})}
+                                {...(isNestedSheet && isReturningToParent && !submenuState.open
+                                  ? {
+                                      [SHEET_PEELING_ATTRIBUTE]: "",
+                                    }
+                                  : {})}
+                                {...(isSheet
+                                  ? getControlSizeAttributes("lg")
+                                  : {})}
+                                ref={mergedPopupRef}
+                                {...applyPassivePopupProps(isSheet ? state : props)}
+                                style={popupStyle}
+                                className={cn(
+                                  contextMenuPopupClasses,
+                                  stablePlacement.held?.popupClassName,
+                                  isSheet && sheetPopupClasses,
+                                  isSheet &&
+                                    (isNestedSheet
+                                      ? "bg-transparent shadow-none [&[data-ending-style]:not([data-cds-sheet-tree-closing])]:translate-x-full rtl:[&[data-ending-style]:not([data-cds-sheet-tree-closing])]:-translate-x-full [&[data-ending-style][data-cds-sheet-peeling]]:translate-x-full rtl:[&[data-ending-style][data-cds-sheet-peeling]]:-translate-x-full [&[data-ending-style][data-cds-sheet-tree-closing]]:translate-y-[calc(100%+1.5rem)]"
+                                      : "data-[starting-style]:translate-y-[calc(100%+1.5rem)] data-[ending-style]:translate-y-[calc(100%+1.5rem)]"),
+                                  isSheet &&
+                                    "origin-top [&[data-cds-sheet-covered]:not([data-starting-style]):not([data-ending-style])]:-translate-y-3 data-[cds-sheet-covered]:scale-[0.94] after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:bg-backdrop after:opacity-0 after:transition-opacity after:duration-sheet motion-reduce:after:transition-none data-[cds-sheet-covered]:after:opacity-100",
+                                  className,
+                                )}
+                              >
+                                {isSheet ? (<sheetParentContext.Provider
+                                    value={sheetParentContextValue}
+                                  >
+                                    {[<SheetHandle
+                                        drawPill={!isNestedSheet}
+                                      />, <div
+                                        className={
+                                          sheetDrillBodyClasses
+                                        }
+                                      >
+                                        {[<MenuScrollContent
+                                            header={header}
+                                            headerClassName={
+                                              sheetSeparatorClasses
+                                            }
+                                            footer={footer}
+                                            fill={true}
+                                          >
+                                            {[children, !isNestedSheet && (
+                                                <MenuSheetCloseButton />
+                                              )]}
+                                          </MenuScrollContent>, <MenuSheetTitleBar nested={isNestedSheet} />]}
+                                      </div>]}
+                                  </sheetParentContext.Provider>) : (<MenuScrollContent
+                                    header={header}
+                                    footer={footer}
+                                    maxVisibleItems={maxVisibleItems}
+                                  >
+                                    {children}
+                                  </MenuScrollContent>)}
+                              </MenuPopupElement>
+                            )}
+                          </PassiveOpenGate>
+                        </baseMenu.Positioner>
+                      </layerBaseContext.Provider>
+                    )}
+                  </CollisionPaddingProvider>]}
+              </PortalRoot>
+            </baseMenu.Portal>
+          );
+        },
+      );
+      MenuSheetPopup.displayName = "MenuSheetPopup";
+    });
 var jsxPopoverSheetBody: typeof import("react/jsx-runtime");
-var initializePopoverSheetContent: () => void;
+const initializePopoverSheetContent: () => void = initializeOnce(() => {
+  initializeClassNames();
+  initializePresentationMode();
+  initializeAdaptiveSheets();
+  initializeSheetClassNames();
+  initializeNpmDependency();
+  jsxPopoverSheetBody = toModuleNamespace(
+    loadJsxNamespace(),
+    1,
+  );
+});
 var jsxComboboxSheetBackdrop: typeof import("react/jsx-runtime");
-var initializeComboboxSheetBackdrop: () => void;
-var mobileSheetExports: Overlays.MobileSheetParts;
-var initializeMobileSheetExports: () => void;
+const initializeComboboxSheetBackdrop: () => void = initializeOnce(() => {
+  initializeSheetClassNames();
+  initializeNpmDependency();
+  jsxComboboxSheetBackdrop = toModuleNamespace(
+    loadJsxNamespace(),
+    1,
+  );
+});
+const mobileSheetExports: Overlays.MobileSheetParts = {} as Overlays.MobileSheetParts;
+const initializeMobileSheetExports: () => void = initializeOnce(() => {
+  initializeSheetPopupHost();
+  initializeMenuSheetPopup();
+  initializePopoverSheetContent();
+  initializeComboboxSheetBackdrop();
+});
 var reactSheetImplementation: typeof React;
-var loadedSheetImplementation: Overlays.MobileSheetParts | null;
-var sheetImplementationFailed: boolean;
-var sheetImplementationRequests: number;
-var sheetImplementationGeneration: number;
-var sheetImplementationPromise: Promise<Overlays.MobileSheetParts | null> | null;
+var loadedSheetImplementation: Overlays.MobileSheetParts | null = null;
+var sheetImplementationFailed: boolean = false;
+var sheetImplementationRequests: number = 0;
+const sheetImplementationGeneration: number = 0;
+var sheetImplementationPromise: Promise<Overlays.MobileSheetParts | null> | null = null;
 var sheetImplementationSubscribers: Set<() => void>;
-var getSheetImplementationSnapshot: () => Overlays.MobileSheetParts | null;
-var getSheetImplementationLoadedSnapshot: () => boolean;
-var getSheetImplementationFailedSnapshot: () => boolean;
-var getNullSheetImplementationSnapshot: () => null;
-var getFalseSheetImplementationSnapshot: () => false;
-var initializeSheetImplementation: () => void;
+const getSheetImplementationSnapshot: () => Overlays.MobileSheetParts | null = () => loadedSheetImplementation;
+const getSheetImplementationLoadedSnapshot: () => boolean = () =>
+  loadedSheetImplementation !== null;
+const getSheetImplementationFailedSnapshot: () => boolean = () => sheetImplementationFailed;
+const getNullSheetImplementationSnapshot: () => null = () => null;
+const getFalseSheetImplementationSnapshot: () => false = () => false;
+const initializeSheetImplementation: () => void = initializeOnce(() => {
+  initializeTransitionRunner();
+  reactSheetImplementation = toModuleNamespace(
+    loadReactNamespace(),
+    1,
+  );
+  sheetImplementationSubscribers = new Set();
+});
 var reactPreloadSheets: typeof React;
-var initializePreloadSheets: () => void;
+const initializePreloadSheets: () => void = initializeOnce(() => {
+  initializeMediaQueryStores();
+  initializeSheetImplementation();
+  reactPreloadSheets = toModuleNamespace(
+    loadReactNamespace(),
+    1,
+  );
+});
 var desktopPlatformUserAgentPattern: RegExp;
-var initializeCdsPlatform: () => void;
-var MAX_LINK_DEBUG_WARNINGS: number;
-var MAX_LINK_DEBUG_LENGTH: number;
+const initializeCdsPlatform: () => void = initializeOnce(() => {
+  // MineDesign: the desktop app is told apart by Electron alone.
+  desktopPlatformUserAgentPattern = /\bElectron\//i;
+});
+const MAX_LINK_DEBUG_WARNINGS: number = 50;
+const MAX_LINK_DEBUG_LENGTH: number = 120;
 var reportedLinkWarnings: Set<string>;
-var linkWarningLimitReached: boolean;
-var initializeLinkWarnings: () => void;
+const linkWarningLimitReached: boolean = false;
+const initializeLinkWarnings: () => void = initializeOnce(() => {
+  reportedLinkWarnings = new Set();
+});
 var linkWhitespacePattern: RegExp;
-var initializeHrefWhitespace: () => void;
+const initializeHrefWhitespace: () => void = initializeOnce(() => {
+  linkWhitespacePattern = /[\t\n\r]/g;
+});
 var existingBrowsingContextNames: Set<string>;
 var unsafeLinkRelTokenPattern: RegExp;
-var initializeLinkTargets: () => void;
+const initializeLinkTargets: () => void = initializeOnce(() => {
+  existingBrowsingContextNames = new Set(["_self", "_parent", "_top"]);
+  unsafeLinkRelTokenPattern = /^no(?:opener|referrer)$/i;
+});
 var reactCdsLink: typeof React;
 var cdsRouterContext: React.Context<Overlays.LinkRouter | undefined>;
 var forbiddenHrefControlCharacterPattern: RegExp;
@@ -176,30 +1192,92 @@ var allowedIntentPropertyNames: Set<string>;
 var absoluteHrefPattern: RegExp;
 var trustedAnthropicDomains: string[];
 var trustedAndroidIntentPackages: Set<string>;
-var HTTPS_RELATIVE_HREF_BASE: string;
-var HTTP_RELATIVE_HREF_BASE: string;
+const HTTPS_RELATIVE_HREF_BASE: string = "https://cds-relative-href.invalid";
+const HTTP_RELATIVE_HREF_BASE: string = "http://cds-relative-href.invalid";
 var linkEventPropNames: Layers.LinkEventName[];
 var linkPrefetchEventKinds: Record<Layers.LinkIntentEventName, boolean>;
 var linkPrefetchEventNames: Layers.LinkIntentEventName[];
-var initializeCdsLink: () => void;
-var initializeElementWindow: () => void;
+const initializeCdsLink: () => void = initializeOnce(() => {
+  initializeLinkWarnings();
+  initializeHrefWhitespace();
+  initializeLinkTargets();
+  reactCdsLink = toModuleNamespace(
+    loadReactNamespace(),
+    1,
+  );
+  cdsRouterContext = reactCdsLink.createContext<
+    Overlays.LinkRouter | undefined
+  >(undefined);
+  forbiddenHrefControlCharacterPattern = /[\x00-\x1f\x7f-\x9f]/;
+  leadingHrefWhitespacePattern = /^\s/;
+  networkPathHrefPattern = /^[/\\]{2}/;
+  rootRelativeHrefPattern = /^[/\\](?![/\\])/;
+  unrootedHrefPattern = /^[^/\\]/;
+  relativePathDotSegmentPattern = /\/(?:\.|%2e){1,2}(?:\/|$)/i;
+  dotSegmentPattern = /^(?:\.|%2e){1,2}$/i;
+  encodedOrBackslashPathPattern = /\\|%2e/i;
+  // MineDesign: the Claude app schemes (claude, claude-cli, claude-nest) are not link targets here.
+  allowedHrefSchemePattern = /^(?:https?|mailto|tel|slack|blob):/i;
+  androidIntentHrefPattern = /^intent:/i;
+  editorHrefSchemePattern = /^(?:vscode|cursor):/i;
+  // MineDesign: no first-party editor extensions; only VS Code settings links are followed.
+  allowedEditorHrefPattern =
+    /^vscode:\/\/settings\/[A-Za-z0-9][A-Za-z0-9_.-]*$/;
+  allowedIntentPropertyNames = new Set([
+    "scheme",
+    "package",
+    "S.browser_fallback_url",
+  ]);
+  absoluteHrefPattern = /^(?:[a-z][a-z\d+.-]*:|\/\/)/i;
+  // MineDesign: no first-party web domains or Android apps; every external link is treated as "other".
+  trustedAnthropicDomains = [];
+  trustedAndroidIntentPackages = new Set();
+  linkEventPropNames = [
+    "onClick",
+    "onPointerEnter",
+    "onPointerLeave",
+    "onPointerDown",
+    "onFocus",
+    "onBlur",
+  ];
+  linkPrefetchEventKinds = {
+    onPointerEnter: true,
+    onPointerLeave: false,
+    onPointerDown: true,
+    onFocus: true,
+    onBlur: false,
+  };
+  linkPrefetchEventNames = Object.keys(
+    linkPrefetchEventKinds,
+  ) as Layers.LinkIntentEventName[];
+});
+const initializeElementWindow: () => void = () => {};
 var reactCdsRoot: typeof React;
 var jsxCdsRoot: typeof import("react/jsx-runtime");
-var subscribePlatformNoop: (listener: () => void) => () => void;
-var getWebPlatformSnapshot: () => "web";
-var getCoarsePointerServerSnapshot: () => boolean;
-var subscribeRootCoarsePointer: (listener: () => void) => () => void;
-var hasMigratedHtmlFontSizing: boolean;
+const subscribePlatformNoop: (listener: () => void) => () => void = () => () => {};
+const getWebPlatformSnapshot: () => "web" = () => "web";
+const getCoarsePointerServerSnapshot: () => boolean = () => false;
+const subscribeRootCoarsePointer: (listener: () => void) => () => void = (listener: () => void) => {
+  let value = subscribeCoarsePointer(listener);
+  queueMicrotask(listener);
+  return value;
+};
+var hasMigratedHtmlFontSizing: boolean = false;
 var densitySizeIndices: Record<Density, number>;
 var controlSizeOffsets: Partial<Record<ControlSize, number>>;
 var densityContext: React.Context<Density>;
 var portalDensityContext: React.Context<Density>;
 var colorModeStoreContext: React.Context<Layers.ColorModeStore | undefined>;
 var defaultColorModeStore: Layers.ColorModeStore;
-var DARK_COLOR_SCHEME_QUERY: string;
-var normalizeColorMode: (
+const DARK_COLOR_SCHEME_QUERY: string = "(prefers-color-scheme: dark)";
+const normalizeColorMode: (
   mode: string | null | undefined,
-) => Layers.ConfiguredColorMode | undefined;
+) => Layers.ConfiguredColorMode | undefined = (mode: string | null | undefined) =>
+  mode === "dark" || mode === "light"
+    ? mode
+    : mode === "auto" || mode === "system"
+      ? "system"
+      : undefined;
 var platformContext: React.Context<Layers.CdsPlatform | undefined>;
 var fontContext: React.Context<Layers.CdsFont | undefined>;
 var monospaceFontContext: React.Context<string | null | undefined>;
@@ -213,7 +1291,113 @@ var rootPortalContainerContext: React.Context<Layers.PortalContainer>;
 var isPortalRootContext: React.Context<boolean>;
 var opaqueTintOverrides: DesignStyle;
 var surfaceTokenNames: Set<string>;
-var initializeCdsRoot: () => void;
+const initializeCdsRoot: () => void = initializeOnce(() => {
+      initializeAccentColors();
+      initializeCoarsePointerStores();
+      initializeSafeObservers();
+      initializeDocumentFont();
+      initializeFeatureFlags();
+      initializeInputDismissalTracking();
+      initializePreloadSheets();
+      initializeIsomorphicLayoutEffect();
+      initializeExperimentalTheme();
+      initializeClassNames();
+      initializeTranslations();
+      initializeCdsPlatform();
+      initializeCdsLink();
+      initializeElementWindow();
+      initializeNpmDependency();
+      reactCdsRoot = toModuleNamespace(
+        loadReactNamespace(),
+        1,
+      );
+      jsxCdsRoot = toModuleNamespace(
+        loadJsxNamespace(),
+        1,
+      );
+      densitySizeIndices = {
+        compact: 2,
+        comfortable: 4,
+      };
+      controlSizeOffsets = {
+        xs: -2,
+        sm: -1,
+        base: 0,
+        lg: 1,
+      };
+      densityContext = reactCdsRoot.createContext<Density>("comfortable");
+      portalDensityContext = densityContext;
+      colorModeStoreContext = reactCdsRoot.createContext<
+        Layers.ColorModeStore | undefined
+      >(undefined);
+      defaultColorModeStore = {
+        setElement: () => {
+          return;
+        },
+        subscribe: () => () => {
+          return;
+        },
+        getSnapshot: (): undefined => {
+          return;
+        },
+        getServerSnapshot: (): undefined => {
+          return;
+        },
+        getAttrSnapshot: (): undefined => {
+          return;
+        },
+        getServerAttrSnapshot: (): undefined => {
+          return;
+        },
+        getSettingSnapshot: (): undefined => {
+          return;
+        },
+        getServerSettingSnapshot: (): undefined => {
+          return;
+        },
+      };
+      platformContext = reactCdsRoot.createContext<
+        Layers.CdsPlatform | undefined
+      >(undefined);
+      fontContext = reactCdsRoot.createContext<Layers.CdsFont | undefined>(
+        undefined,
+      );
+      monospaceFontContext = reactCdsRoot.createContext<
+        string | null | undefined
+      >(undefined);
+      pageBackgroundContext = reactCdsRoot.createContext<string | undefined>(
+        undefined,
+      );
+      naturalImageTilesContext = reactCdsRoot.createContext<
+        boolean | undefined
+      >(undefined);
+      densityOverrideContext = reactCdsRoot.createContext<Density | undefined>(
+        undefined,
+      );
+      surfaceBackgroundContext = reactCdsRoot.createContext<string | undefined>(
+        undefined,
+      );
+      localeContext = reactCdsRoot.createContext<string | undefined>(undefined);
+      rootElementContext = reactCdsRoot.createContext<HTMLElement | undefined>(
+        undefined,
+      );
+      rootPortalContainerContext =
+        reactCdsRoot.createContext<Layers.PortalContainer>(undefined);
+      isPortalRootContext = reactCdsRoot.createContext<boolean>(false);
+      opaqueTintOverrides = Object.fromEntries(
+        accentColorNames.map((accentColor: string) => [
+          `--cds-bg-tint-${accentColor}`,
+          `var(--cds-bg-tint-${accentColor}-opaque)`,
+        ]),
+      );
+      surfaceTokenNames = new Set([
+        "surface-0",
+        "surface-1",
+        "surface-2",
+        "surface-3",
+        "fill-accent",
+      ]);
+    });
 function useCaptureOverlayOpener(
   open: boolean | undefined,
   openerRef: React.RefObject<HTMLElement | null>,
@@ -3175,1268 +4359,12 @@ export {
 };
 export function installUiOverlays(): () => void {
   return () => {
-    MAX_OVERLAY_OWNER_DEPTH = 8;
-    initializeOverlayOwners = initializeOnce(() => {
-      overlayOwnerResolvers = new WeakMap();
-    });
-    initializeOverlayFocus = initializeOnce(() => {
-      initializeCdsRoot();
-      initializeElementAccess();
-      initializeTextEntrySelector();
-      initializeSafeBlur();
-      initializeOverlayOwners();
-      reactOverlayFocus = toModuleNamespace(
-        loadReactNamespace(),
-        1,
-      );
-    });
-    OVERLAY_ATTRIBUTE = "data-cds-overlay";
-    initializeOverlaySelector = initializeOnce(() => {
-      OPEN_OVERLAY_SELECTOR_VQ5 = `[${OVERLAY_ATTRIBUTE}][data-open]`;
-    });
-    DOCUMENT_NODE_TYPE = 9;
-    initializeOverlayStack = initializeOnce(() => {
-      reactOverlayStack = toModuleNamespace(
-        loadReactNamespace(),
-        1,
-      );
-      overlayStackContext =
-        reactOverlayStack.createContext<OverlayStack | null>(null);
-    });
-    initializeMenuOverlayRegistration = initializeOnce(() => {
-      initializeOverlaySelector();
-      initializeMenuContexts();
-      initializeOverlayStack();
-      reactMenuOverlayRegistration = toModuleNamespace(
-        loadReactNamespace(),
-        1,
-      );
-      menuOverlayAttributes = {
-        [OVERLAY_ATTRIBUTE]: "",
-      };
-    });
-    initializeContextMenuPopup = initializeOnce(() => {
-      initializeClassNames();
-      initializeLayers();
-      initializeMergedRefs();
-      initializePortalRoot();
-      initializeCollisionPadding();
-      initializeSurfaces();
-      initializeAdaptiveSheets();
-      initializeKeyboardContextMenuFocus();
-      initializeOverlayFocus();
-      initializeMenuOverlayRegistration();
-      initializeMenuScrollContent();
-      initializeNpmDependency();
-      reactContextMenuPopup = toModuleNamespace(
-        loadReactNamespace(),
-        1,
-      );
-      jsxContextMenuPopup = toModuleNamespace(
-        loadJsxNamespace(),
-        1,
-      );
-      contextMenuPopupClasses = `cds-reset draggable-none group/menu-popup relative flex flex-col min-w-[128px] max-w-[320px] max-h-[var(--available-height)] ${getSurfaceClasses("popover")} text-body font-normal text-primary outline-none focus-visible:outline-hidden`;
-      ContextMenuPopupFrame = reactContextMenuPopup.forwardRef(
-        (
-          {
-            anchor: anchor,
-            side: side,
-            align: align,
-            sideOffset: sideOffset,
-            collisionPadding: collisionPadding,
-            finalFocus: finalFocus,
-            className: className,
-            children: children,
-            "data-cds": dataCds,
-            ...props
-          }: MenuPopupProps,
-          forwardedRef: React.ForwardedRef<HTMLDivElement>,
-        ): React.ReactElement => {
-          let { finalFocus: value, popupRef: focusPopupRef } = useOverlayFocusReturn({
-            registerOpenerReturn:
-              finalFocus === undefined || finalFocus === null,
-          });
-          useKeyboardContextMenuInitialFocus(focusPopupRef);
-          let overlayLayer = useDefaultOverlayLayer("contextmenu"),
-            { elementRef: overlayElementRef, overlayAttrs: overlayAttributes } =
-              useMenuOverlayRegistration(),
-            mergedRef = useMergedRefs(forwardedRef, focusPopupRef, overlayElementRef);
-          return (
-            <ResetSheetContexts>
-              <PortalRoot
-                {...overlayLayer.portalProps}
-                surface={elevationSurfaceNames.popover}
-                companionModalCatcher={true}
-                closeOnActivityHide={true}
-              >
-                <CollisionPaddingProvider
-                  override={collisionPadding}
-                  provideInherit={true}
-                >
-                  {(resolvedCollisionPadding: CollisionPadding) => (
-                    <layerBaseContext.Provider value={overlayLayer.base}>
-                      <baseContextMenu.Positioner
-                        style={overlayLayer.style}
-                        anchor={anchor}
-                        side={side}
-                        align={align}
-                        sideOffset={sideOffset}
-                        collisionPadding={resolvedCollisionPadding}
-                      >
-                        <baseContextMenu.Popup
-                          data-cds={dataCds}
-                          {...overlayAttributes}
-                          ref={mergedRef}
-                          finalFocus={(finalFocus ?? value) as import("../contracts/overlays").BaseUIPopupFocus}
-                          {...props}
-                          className={cn(
-                            contextMenuPopupClasses,
-                            className,
-                          )}
-                        >
-                          <MenuScrollContent>
-                            {children}
-                          </MenuScrollContent>
-                        </baseContextMenu.Popup>
-                      </baseContextMenu.Positioner>
-                    </layerBaseContext.Provider>
-                  )}
-                </CollisionPaddingProvider>
-              </PortalRoot>
-            </ResetSheetContexts>
-          );
-        },
-      );
-      ContextMenuPopupFrame.displayName = "ContextMenuPopupFrame";
-    });
-    initializeClickToFocus = initializeOnce(() => {
-      initializeTextEntrySelector();
-      initializeEventCallbacks();
-      reactClickToFocus = toModuleNamespace(
-        loadReactNamespace(),
-        1,
-      );
-      INTERACTIVE_CLICK_TARGET_SELECTOR = `button,a[href],label,[role="button"],select,[tabindex]:not([tabindex="-1"]),${TEXT_ENTRY_SELECTOR}`;
-    });
-    FORM_POINTER_FOCUS_SELECTOR =
-      'input[type="range"], select, input[readonly], textarea[readonly]';
-    SELECT_ELEMENT_SELECTOR = "select";
-    DRAGGABLE_ELEMENT_SELECTOR = '[draggable="true"]';
-    initializePopupPointerFocus = initializeOnce(() => {
-      initializeElementAccess();
-      initializeClickToFocus();
-      initializeVisualKeyboard();
-    });
-    PASSIVE_HOVER_OPEN_REASON = "trigger-hover";
-    PASSIVE_FOCUS_OUT_REASON = "focus-out";
-    subscribePassiveOpenNoop = () => () => {
-      return;
-    };
-    getPassiveOffSnapshot = () => "off";
-    unchangedPopupProps = (popupProps: PassivePopupProps) => popupProps;
-    initializePassiveOpen = initializeOnce(() => {
-      initializeElementAccess();
-      initializeSafeBlur();
-      initializePopupPointerFocus();
-      reactPassiveOpen = toModuleNamespace(
-        loadReactNamespace(),
-        1,
-      );
-      jsxPassiveOpen = toModuleNamespace(
-        loadJsxNamespace(),
-        1,
-      );
-      reactDomPassiveOpen = toModuleNamespace(
-        loadReactDomNamespace(),
-        1,
-      );
-      passiveOpenStateContext =
-        reactPassiveOpen.createContext<PassiveOpenCell | null>(null);
-      passiveFocusDeclinedContext =
-        reactPassiveOpen.createContext<boolean>(false);
-      passiveDeclinedFocusProps = {
-        tabIndex: undefined,
-      };
-      passiveDefaultFocusProps = {};
-      passiveOpenEngagementKeys = new Set([
-        "ArrowDown",
-        "ArrowUp",
-        "Home",
-        "End",
-      ]);
-      (PassiveOpenGate as React.FC<PassiveGateProps>).displayName =
-        "PassiveOpenGate";
-      passiveOpenModifierKeys = new Set([
-        "Shift",
-        "Control",
-        "Alt",
-        "Meta",
-        "AltGraph",
-        "CapsLock",
-        "NumLock",
-        "ScrollLock",
-        "Fn",
-        "FnLock",
-        "Hyper",
-        "Super",
-        "Symbol",
-        "SymbolLock",
-      ]);
-    });
-    menuItemDescriptionPaddingClass =
-      "pb-[calc((var(--cds-h-control)-var(--cds-font-size-body)-var(--cds-leading-footnote)+var(--cds-font-size-footnote))/2)]";
-    initializeMenuItemVariants = initializeOnce(() => {
-      initializeNpmDependency();
-      menuItemVariants = cva(
-        "cds-reset flex w-full items-center gap-xs compact:px-2 comfortable:px-2.5 py-[calc((var(--cds-h-control)-var(--cds-leading-body))/2)] rounded text-body font-normal [--cds-shortcut-cap-ink:var(--cds-text-muted)] select-none outline-none focus-visible:outline-hidden data-[disabled]:opacity-disabled data-[disabled]:pointer-events-none",
-        {
-          variants: {
-            variant: {
-              default: "text-primary data-[highlighted]:bg-fill-ghost-hover",
-              danger:
-                "group/menu-danger text-danger data-[highlighted]:bg-fill-danger data-[highlighted]:text-on-danger data-[highlighted]:[--cds-shortcut-cap-ink:currentColor]",
-            },
-          },
-          defaultVariants: {
-            variant: "default",
-          },
-        },
-      );
-    });
-    initializeMenuOpener = initializeOnce(() => {
-      initializeIsomorphicLayoutEffect();
-      initializeEventCallbacks();
-      initializeOverlayOwners();
-      reactMenuOpener = toModuleNamespace(
-        loadReactNamespace(),
-        1,
-      );
-      menuOpenerRefContext = reactMenuOpener.createContext<
-        React.RefObject<HTMLElement | null> | undefined
-      >(undefined);
-      MenuOpenerProvider = menuOpenerRefContext.Provider;
-    });
-    initializeMenuPopupElement = initializeOnce(() => {
-      initializeMergedRefs();
-      initializeAdaptiveSheets();
-      initializeOverlayFocus();
-      initializeMenuOverlayRegistration();
-      initializeMenuOpener();
-      initializeNpmDependency();
-      reactMenuPopupElement = toModuleNamespace(
-        loadReactNamespace(),
-        1,
-      );
-      jsxMenuPopupElement = toModuleNamespace(
-        loadJsxNamespace(),
-        1,
-      );
-      MenuPopupElement = reactMenuPopupElement.forwardRef(
-        (
-          {
-            anchoredWithoutFinalFocus: anchoredWithoutFinalFocus,
-            cursorAnchored = false,
-            finalFocus: finalFocus,
-            ...props
-          }: MenuPopupElementProps,
-          forwardedRef: React.ForwardedRef<HTMLDivElement>,
-        ): React.ReactElement => {
-          let value =
-              reactMenuPopupElement.useContext(
-                sheetFrameContext as React.Context<
-                  | (SheetFrame & {
-                      open: boolean;
-                    })
-                  | null
-                >,
-              )?.open ?? true,
-            { elementRef: overlayElementRef, overlayAttrs: overlayAttributes } =
-              useMenuOverlayRegistration(),
-            focusReturn = useOverlayFocusReturn({
-              open: value,
-              skipRestoreOnOutsideFocus: !cursorAnchored,
-              registerOpenerReturn: anchoredWithoutFinalFocus,
-              triggerRef: useMenuOpenerRef(),
-            }),
-            mergedRef = useMergedRefs(
-              forwardedRef,
-              overlayElementRef,
-              anchoredWithoutFinalFocus ? focusReturn.popupRef : undefined,
-            );
-          return (
-            <baseMenu.Popup
-              {...overlayAttributes}
-              ref={mergedRef}
-              finalFocus={
-                ((finalFocus === undefined ||
-                  (cursorAnchored && finalFocus === null)) &&
-                anchoredWithoutFinalFocus
-                  ? focusReturn.finalFocus
-                  : finalFocus) as import("../contracts/overlays").BaseUIPopupFocus
-              }
-              {...props}
-            />
-          );
-        },
-      );
-      MenuPopupElement.displayName = "MenuPopupElement";
-    });
-    heldPositionerClasses = "pointer-events-none";
-    heldPopupClasses = "pointer-events-auto";
-    POPUP_PLACEMENT_SETTLE_FRAMES = 2;
-    initializeStablePopupPlacement = initializeOnce(() => {
-      reactStablePopupPlacement = toModuleNamespace(
-        loadReactNamespace(),
-        1,
-      );
-    });
-    TOUCH_DEVICE_QUERY = "(pointer: coarse)";
-    ELECTRON_USER_AGENT_TOKEN = " Electron/";
-    initializeModalReleasePlatform = () => {};
-    MODAL_INERT_LIVE_REGION_SELECTOR =
-      '[aria-live]:not([aria-live="off"]), [role="status"], [role="alert"], [role="log"], [data-cds="Toast"]';
-    initializeModalPortalInert = initializeOnce(() => {
-      initializeIsomorphicLayoutEffect();
-      initializeCdsRoot();
-      initializeModalReleasePlatform();
-      initializeEventCallbacks();
-      initializeReducedMotion();
-      reactModalPortalInert = toModuleNamespace(
-        loadReactNamespace(),
-        1,
-      );
-      inertExcludedTags = new Set([
-        "SCRIPT",
-        "STYLE",
-        "LINK",
-        "TEMPLATE",
-        "NOSCRIPT",
-      ]);
-      modalInertRefCounts = new WeakMap();
-    });
-    initializeMenuSheetPopup = initializeOnce(() => {
-      initializeIsomorphicLayoutEffect();
-      initializeClassNames();
-      initializeTranslations();
-      initializeCdsRoot();
-      initializeLayers();
-      initializeAndroidCloseWatcher();
-      initializeMergedRefs();
-      initializePortalRoot();
-      initializeIcons();
-      initializeCollisionPadding();
-      initializeSurfaces();
-      initializeSheetStyles();
-      initializePresentationMode();
-      initializeAdaptiveSheets();
-      initializeSheetClassNames();
-      initializeMenuContexts();
-      initializeMenuScrollContent();
-      initializeContextMenuPopup();
-      initializePassiveOpen();
-      initializeMenuItemVariants();
-      initializeMenuOpener();
-      initializeMenuPopupElement();
-      initializeStablePopupPlacement();
-      initializeSheetDrag();
-      initializeSheetChrome();
-      initializeSheetMeasurement();
-      initializeModalPortalInert();
-      initializeNpmDependency();
-      reactMenuSheetPopup = toModuleNamespace(
-        loadReactNamespace(),
-        1,
-      );
-      jsxMenuSheetPopup = toModuleNamespace(
-        loadJsxNamespace(),
-        1,
-      );
-      coveredMenuSheetOwners = new WeakMap();
-      MenuSheetPopup = reactMenuSheetPopup.forwardRef(
-        (
-          {
-            side: side,
-            align = "start",
-            sideOffset: sideOffset,
-            collisionPadding: collisionPadding,
-            collisionAvoidance: collisionAvoidance,
-            anchor: anchor,
-            container: container,
-            className: className,
-            children: children,
-            header: header,
-            footer: footer,
-            maxVisibleItems: maxVisibleItems,
-            layerOffset: layerOffset,
-            stableWhileOpen = false,
-            "data-cds": dataCds = "Menu",
-            style: style,
-            initialFocus: initialFocus,
-            ...props
-          }: MenuPopupProps,
-          forwardedRef: React.ForwardedRef<HTMLDivElement>,
-        ) => {
-          let value = usePortalContainer(),
-            triggerState =
-              reactMenuSheetPopup.useContext<Overlays.MenuRootState | null>(
-                menuTriggerContext,
-              ),
-            isCursorAnchored =
-              reactMenuSheetPopup.useContext<boolean>(
-                contextMenuContext,
-              ) && triggerState === null,
-            isSheet = useIsSheet(),
-            isNestedSheet = isSheet && triggerState !== null,
-            inheritedCollision = reactMenuSheetPopup.useContext<{
-              collisionPadding?: CollisionPadding;
-            } | null>(collisionPaddingContext),
-            requestedCollisionPadding = collisionPadding ?? inheritedCollision?.collisionPadding,
-            memo = reactMenuSheetPopup.useMemo(
-              () =>
-                anchor !== undefined || !triggerState
-                  ? anchor
-                  : createMenuVirtualAnchor(triggerState),
-              [anchor, triggerState],
-            ),
-            resolvedSideOffset =
-              sideOffset ??
-              (isCursorAnchored ? undefined : triggerState && anchor === undefined ? 2 : 6),
-            stablePlacement = useStablePopupPlacement({
-              enabled: stableWhileOpen && !isSheet && !isCursorAnchored,
-              side: side,
-              align: align,
-            }),
-            sheetFrame =
-              reactMenuSheetPopup.useContext<Overlays.SheetFrameContext | null>(
-                sheetFrameContext,
-              ),
-            submenuState = reactMenuSheetPopup.useContext<Overlays.MenuItemState>(
-              submenuStateContext,
-            ),
-            ref = reactMenuSheetPopup.useRef<HTMLElement | null>(null),
-            coveredParentRef = reactMenuSheetPopup.useRef<Element | null>(null),
-            callback = reactMenuSheetPopup.useCallback(() => {
-              let current = coveredParentRef.current;
-              if (current !== null) {
-                uncoverParentMenuSheet(current, coveredParentRef);
-                coveredParentRef.current = null;
-              }
-            }, []),
-            coverParentAndFocus = reactMenuSheetPopup.useCallback(
-              (element: HTMLElement) => {
-                if (triggerState === null) {
-                  return;
-                }
-                let parentSheetElement =
-                  sheetFrame !== null
-                    ? (triggerState.triggerRef.current?.closest(
-                        `[data-sheet-tree="${CSS.escape(sheetFrame.treeId)}"][data-presentation="sheet"]`,
-                      ) ?? null)
-                    : null;
-                if (parentSheetElement !== null && coveredParentRef.current !== parentSheetElement) {
-                  callback();
-                  coverParentMenuSheet(parentSheetElement, coveredParentRef);
-                  coveredParentRef.current = parentSheetElement;
-                }
-                if (!element.contains(element.ownerDocument.activeElement)) {
-                  element.focus({
-                    preventScroll: true,
-                  });
-                }
-              },
-              [triggerState, callback, sheetFrame],
-            ),
-            [useHalfHeightFloor, setHalfHeightFloor] = reactMenuSheetPopup.useState(false),
-            halfHeightFloorRef = reactMenuSheetPopup.useRef(false),
-            updateHalfHeightFloor = reactMenuSheetPopup.useCallback((shouldUseHalfHeightFloor: boolean) => {
-              halfHeightFloorRef.current = shouldUseHalfHeightFloor;
-              setHalfHeightFloor(shouldUseHalfHeightFloor);
-            }, []),
-            [modalPopup, setModalPopup] =
-              reactMenuSheetPopup.useState<HTMLElement | null>(null),
-            takeCloseRequest = sheetFrame?.takeCloseRequest,
-            getInertReleaseTiming = reactMenuSheetPopup.useCallback(
-              () => getSheetInertReleaseTiming(takeCloseRequest?.() ?? null),
-              [takeCloseRequest],
-            ),
-            finishDeferredInertRelease = useModalPortalInert({
-              node: modalPopup,
-              open: isSheet && !isNestedSheet && (sheetFrame?.open ?? false),
-              liftOnClose: getInertReleaseTiming,
-            }),
-            sheetState: Dom.SheetState = useSheetState(),
-            parentSheet =
-              reactMenuSheetPopup.useContext<Dom.SheetParentState | null>(
-                sheetParentContext,
-              ),
-            coverSheet = reactMenuSheetPopup.useContext<
-              ((token: object) => () => void) | null
-            >(sheetCoverContext),
-            [sheetElement, setSheetElement] =
-              reactMenuSheetPopup.useState<HTMLElement | null>(null),
-            attachPopup = reactMenuSheetPopup.useCallback(
-              (element: HTMLElement | null) => {
-                ref.current = isSheet ? element : null;
-                setSheetElement(isSheet ? element : null);
-                setModalPopup(isSheet && !isNestedSheet ? element : null);
-                if (element === null) {
-                  finishDeferredInertRelease();
-                  callback();
-                  updateHalfHeightFloor(false);
-                  return;
-                }
-                if (!isSheet) {
-                  updateHalfHeightFloor(false);
-                  return;
-                }
-                if (!isNestedSheet) {
-                  let hasTextEntry = hasEditableSheetContent(element);
-                  if (hasTextEntry) {
-                    element.style.minHeight = MIN_SHEET_HEIGHT_CSS;
-                    element.style.maxHeight = MIN_SHEET_HEIGHT_CSS;
-                  }
-                  updateHalfHeightFloor(hasTextEntry);
-                  sheetFrame?.pinHeight(
-                    element.getBoundingClientRect().height,
-                    sheetContentCanGrow(element),
-                  );
-                  return;
-                }
-                coverParentAndFocus(element);
-                element.style.transition = "none";
-                element.style.translate =
-                  element.ownerDocument.defaultView?.getComputedStyle(element)
-                    .direction === "rtl"
-                    ? "-100% 0"
-                    : "100% 0";
-                element.getBoundingClientRect();
-                element.style.transition = "";
-                element.style.translate = "";
-              },
-              [
-                isSheet,
-                isNestedSheet,
-                sheetFrame,
-                callback,
-                coverParentAndFocus,
-                updateHalfHeightFloor,
-                finishDeferredInertRelease,
-              ],
-            );
-          useSheetTextEntryFocus(sheetElement, sheetFrame);
-          useSheetPressedState(sheetElement);
-          useDismissSheetOnForeignFocus(
-            sheetElement,
-            sheetFrame,
-            sheetState.covered,
-          );
-          let isCovered = isSheet && sheetState.covered,
-            isInert = isSheet && sheetState.inert;
-          useAndroidCloseWatcher(
-            isSheet && (isNestedSheet ? submenuState.open : (sheetFrame?.open ?? false)),
-            isNestedSheet ? triggerState?.close : sheetFrame?.dismiss,
-          );
-          let wasNestedSheetMountedRef = reactMenuSheetPopup.useRef(false),
-            isFrameOpen = sheetFrame?.open ?? false;
-          useIsomorphicLayoutEffect(() => {
-            let current = ref.current,
-              isNestedSheetMounted = isNestedSheet && submenuState.open && current !== null,
-              wasNestedSheetMounted = wasNestedSheetMountedRef.current;
-            wasNestedSheetMountedRef.current = isNestedSheetMounted;
-            if (isNestedSheetMounted && !wasNestedSheetMounted) {
-              coverParentAndFocus(current!);
-            } else if (!isNestedSheetMounted && isFrameOpen) {
-              callback();
-            }
-          }, [isNestedSheet, submenuState.open, isFrameOpen, coverParentAndFocus, callback]);
-          let wasNestedSheetOpenRef = reactMenuSheetPopup.useRef(false),
-            [isReturningToParent, setIsReturningToParent] = reactMenuSheetPopup.useState(false);
-          useIsomorphicLayoutEffect(() => {
-            let isNestedSheetOpen = isNestedSheet && submenuState.open,
-              current = wasNestedSheetOpenRef.current;
-            wasNestedSheetOpenRef.current = isNestedSheetOpen;
-            if (isNestedSheetOpen !== current) {
-              setIsReturningToParent(!isNestedSheetOpen && isFrameOpen);
-            }
-          }, [isNestedSheet, submenuState.open, isFrameOpen]);
-          useIsomorphicLayoutEffect(() => {
-            let current = ref.current;
-            if (isNestedSheet && submenuState.open && current !== null) {
-              resetSheetDragStyle(current);
-            }
-          }, [isNestedSheet, submenuState.open]);
-          let pushLevelHeight = sheetFrame?.pushLevelHeight,
-            dragState = sheetFrame?.drag;
-          reactMenuSheetPopup.useEffect(() => {
-            if (
-              !isNestedSheet ||
-              !submenuState.open ||
-              sheetElement === null ||
-              pushLevelHeight === undefined
-            ) {
-              return;
-            }
-            let defaultView = sheetElement.ownerDocument.defaultView,
-              heightHandle: Dom.SheetLevelHandle | undefined,
-              flag = false,
-              measureNestedSheet = () => {
-                let viewportHeight = defaultView?.innerHeight ?? 1 / 0,
-                  maximumHeight =
-                    (defaultView
-                      ? getSheetAvailableHeight(
-                          defaultView,
-                          sheetElement,
-                        )
-                      : 1 / 0) * MAX_SHEET_HEIGHT_FRACTION,
-                  hasTextEntry = hasEditableSheetContent(sheetElement),
-                  naturalHeight = measureNaturalSheetHeight(sheetElement);
-                flag = naturalHeight > maximumHeight;
-                let nextHeight = hasTextEntry
-                    ? viewportHeight * MIN_SHEET_HEIGHT_FRACTION
-                    : Math.min(naturalHeight, maximumHeight),
-                  canGrow = hasTextEntry || flag;
-                if (heightHandle === undefined) {
-                  heightHandle = pushLevelHeight(nextHeight, canGrow);
-                } else {
-                  heightHandle.set(nextHeight, canGrow);
-                }
-              },
-              measureWhenUncovered = () => {
-                measurementFrame = undefined;
-                if (dragState !== undefined && dragState.get() !== null) {
-                  measurementFrame = defaultView?.requestAnimationFrame(measureWhenUncovered);
-                  return;
-                }
-                if (!uncoverGate.ready()) {
-                  return;
-                }
-                measureNestedSheet();
-              },
-              uncoverGate = createSheetUncoverGate(sheetElement, () => {
-                if (measurementFrame === undefined) {
-                  measurementFrame = defaultView?.requestAnimationFrame(measureWhenUncovered);
-                }
-              }),
-              measurementFrame = defaultView?.requestAnimationFrame(measureWhenUncovered),
-              contentObserver =
-                defaultView !== null &&
-                typeof defaultView.MutationObserver !== "undefined"
-                  ? new defaultView.MutationObserver(
-                      (mutations: MutationRecord[]) => {
-                        if (
-                          measurementFrame !== undefined ||
-                          heightHandle === undefined ||
-                          isScrollContentReplacement(mutations, flag)
-                        ) {
-                          return;
-                        }
-                        measurementFrame = defaultView.requestAnimationFrame(measureWhenUncovered);
-                      },
-                    )
-                  : null;
-            contentObserver?.observe(sheetElement, {
-              childList: true,
-              subtree: true,
-            });
-            return () => {
-              contentObserver?.disconnect();
-              uncoverGate.dispose();
-              if (measurementFrame !== undefined) {
-                defaultView?.cancelAnimationFrame(measurementFrame);
-              }
-              heightHandle?.release();
-            };
-          }, [isNestedSheet, submenuState.open, sheetElement, pushLevelHeight, dragState]);
-          let repinHeight = sheetFrame?.repinHeight,
-            shouldMeasureOpenSheet = sheetFrame?.open ?? false;
-          reactMenuSheetPopup.useEffect(() => {
-            if (
-              !isSheet ||
-              isNestedSheet ||
-              !shouldMeasureOpenSheet ||
-              sheetElement === null ||
-              repinHeight === undefined
-            ) {
-              return;
-            }
-            let defaultView = sheetElement.ownerDocument.defaultView;
-            if (
-              defaultView === null ||
-              typeof defaultView.MutationObserver === "undefined"
-            ) {
-              return;
-            }
-            let index = 0,
-              flag = false,
-              remeasureRootSheet = () => {
-                index = 0;
-                if (dragState !== undefined && dragState.get() !== null) {
-                  index = defaultView.requestAnimationFrame(remeasureRootSheet);
-                  return;
-                }
-                if (!uncoverGate.ready()) {
-                  return;
-                }
-                if (hasEditableSheetContent(sheetElement)) {
-                  if (!halfHeightFloorRef.current) {
-                    updateHalfHeightFloor(true);
-                    repinHeight(
-                      defaultView.innerHeight *
-                        MIN_SHEET_HEIGHT_FRACTION,
-                      true,
-                    );
-                  }
-                  return;
-                }
-                let maximumHeight =
-                    getSheetAvailableHeight(defaultView, sheetElement) *
-                    MAX_SHEET_HEIGHT_FRACTION,
-                  naturalHeight = measureNaturalSheetHeight(sheetElement);
-                flag = naturalHeight > maximumHeight;
-                let minimumHeight = getSheetMinimumHeight(
-                  defaultView.innerHeight,
-                  halfHeightFloorRef.current,
-                );
-                repinHeight(Math.max(Math.min(naturalHeight, maximumHeight), minimumHeight), flag);
-              },
-              uncoverGate = createSheetUncoverGate(sheetElement, () => {
-                if (index === 0) {
-                  index = defaultView.requestAnimationFrame(remeasureRootSheet);
-                }
-              }),
-              contentObserver = new defaultView.MutationObserver(
-                (mutations: MutationRecord[]) => {
-                  if (
-                    index !== 0 ||
-                    isScrollContentReplacement(mutations, flag)
-                  ) {
-                    return;
-                  }
-                  index = defaultView.requestAnimationFrame(remeasureRootSheet);
-                },
-              );
-            contentObserver.observe(sheetElement, {
-              childList: true,
-              subtree: true,
-            });
-            return () => {
-              contentObserver.disconnect();
-              uncoverGate.dispose();
-              if (index !== 0) {
-                defaultView.cancelAnimationFrame(index);
-              }
-            };
-          }, [isSheet, isNestedSheet, shouldMeasureOpenSheet, sheetElement, repinHeight, dragState, updateHalfHeightFloor]);
-          let pinnedHeight = sheetFrame?.height,
-            pinHeight = sheetFrame?.pinHeight;
-          useIsomorphicLayoutEffect(() => {
-            let current = ref.current;
-            if (
-              !isSheet ||
-              isNestedSheet ||
-              pinnedHeight !== undefined ||
-              current === null
-            ) {
-              return;
-            }
-            resetSheetDragStyle(current);
-            pinHeight?.(
-              current.getBoundingClientRect().height,
-              sheetContentCanGrow(current),
-            );
-          }, [isSheet, isNestedSheet, pinnedHeight, pinHeight]);
-          let ownerRef = useMenuOwnerRef(triggerState?.triggerRef, props.finalFocus),
-            anchoredWithoutFinalFocus = isCursorAnchored
-              ? props.finalFocus === undefined || props.finalFocus === null
-              : anchor !== undefined &&
-                anchor !== null &&
-                triggerState === null &&
-                props.finalFocus === undefined,
-            passiveOpen = usePassiveOpenContext(triggerState === null);
-          passiveOpen.root?.declareFocusProps(initialFocus, props.finalFocus);
-          if (triggerState !== null && initialFocus !== undefined) {
-            warnNestedMenuInitialFocus();
-          }
-          let state = {
-              ...props,
-              onKeyDown: (
-                keyEvent: Parameters<NonNullable<MenuPopupProps["onKeyDown"]>>[0],
-              ) => {
-                props.onKeyDown?.(keyEvent);
-                preventModalTabNavigation(keyEvent);
-              },
-            },
-            mergedPopupRef = useStableMergedRef(
-              (popup: HTMLElement | null) => {
-                stablePlacement.popupRef(popup);
-                attachPopup(popup);
-                ownerRef(popup);
-                passiveOpen.root?.registerPopup(popup);
-              },
-              forwardedRef,
-            ),
-            sheetStyle = isSheet
-              ? getSheetPopupStyle(sheetFrame, {
-                  floor: useHalfHeightFloor ? "half" : "content",
-                  parentFrameHeight: isNestedSheet ? undefined : parentSheet?.frameHeight,
-                })
-              : undefined,
-            popupStyle =
-              sheetStyle === undefined
-                ? style
-                : typeof style === "function"
-                  ? (
-                      popupState: import("@base-ui/react/menu").Menu.Popup.State,
-                    ) => ({
-                      ...(
-                        style as (
-                          state: import("@base-ui/react/menu").Menu.Popup.State,
-                        ) => React.CSSProperties
-                      )(popupState),
-                      ...sheetStyle,
-                    })
-                  : {
-                      ...style,
-                      ...sheetStyle,
-                    };
-          if (triggerState !== null && layerOffset !== undefined) {
-            warnNestedMenuLayerOffset();
-          }
-          let overlayLayer = useOverlayLayer(
-              isCursorAnchored ? "contextmenu" : "menu",
-              triggerState === null ? layerOffset : undefined,
-            ),
-            rootWindow = useRootWindow(),
-            frameHeight = getSheetFrameHeight(
-              sheetFrame,
-              rootWindow,
-              sheetElement,
-            ),
-            sheetParentContextValue = reactMenuSheetPopup.useMemo(
-              () =>
-                isSheet && coverSheet !== null
-                  ? {
-                      depth: sheetState.depth,
-                      frameHeight: frameHeight,
-                      cover: coverSheet,
-                    }
-                  : null,
-              [isSheet, coverSheet, sheetState.depth, frameHeight],
-            );
-          return (
-            <baseMenu.Portal container={(container ?? value) as import("../contracts/overlays").BaseUIPortalContainer}>
-              <PortalRoot
-                {...overlayLayer.portalProps}
-                surface={elevationSurfaceNames.popover}
-                density={isSheet ? SHEET_DENSITY : undefined}
-                companionModalCatcher={!isSheet}
-                closeOnActivityHide={true}
-              >
-                {[isSheet && !isNestedSheet && (
-                    <baseMenu.Backdrop
-                      data-presentation={"sheet"}
-                      data-sheet-scrim={sheetFrame?.treeId}
-                      className={
-                        sheetState.depth > 0
-                          ? "draggable-none fixed inset-0 bg-transparent"
-                          : sheetBackdropClasses
-                      }
-                    />
-                  ), <CollisionPaddingProvider
-                    override={requestedCollisionPadding}
-                    container={container ?? value}
-                    provideInherit={true}
-                  >
-                    {(resolvedCollisionPadding: CollisionPadding | undefined) => (
-                      <layerBaseContext.Provider value={overlayLayer.base}>
-                        <baseMenu.Positioner
-                          ref={stablePlacement.positionerRef}
-                          data-sheet-tree={isSheet ? sheetFrame?.treeId : undefined}
-                          style={
-                            isSheet
-                              ? {
-                                  ...overlayLayer.style,
-                                  ...getSheetPositionerStyle(
-                                    sheetFrame,
-                                  ),
-                                }
-                              : stablePlacement.held !== null
-                                ? {
-                                    ...overlayLayer.style,
-                                    ...stablePlacement.held.positionerStyle,
-                                  }
-                                : overlayLayer.style
-                          }
-                          side={stablePlacement.side}
-                          align={stablePlacement.align}
-                          sideOffset={resolvedSideOffset}
-                          collisionPadding={resolvedCollisionPadding}
-                          collisionAvoidance={collisionAvoidance}
-                          anchor={memo}
-                          {...(isSheet ? (sheetPositioningOverrides as Partial<typeof sheetPositioningOverrides>) : {})}
-                          className={
-                            isSheet
-                              ? isNestedSheet
-                                ? sheetClipClasses
-                                : sheetState.depth === 0
-                                  ? sheetOverflowBackgroundClasses
-                                  : undefined
-                              : stablePlacement.held?.positionerClassName
-                          }
-                        >
-                          <PassiveOpenGate
-                            cell={isSheet ? null : passiveOpen.cell}
-                            nested={triggerState !== null}
-                          >
-                            {(applyPassivePopupProps: PassivePopupTransform) => (
-                              <MenuPopupElement
-                                anchoredWithoutFinalFocus={anchoredWithoutFinalFocus}
-                                cursorAnchored={isCursorAnchored}
-                                data-cds={dataCds}
-                                data-presentation={isSheet ? "sheet" : undefined}
-                                data-sheet-tree={
-                                  isSheet ? sheetFrame?.treeId : undefined
-                                }
-                                data-cds-sheet-depth={
-                                  isSheet ? String(sheetState.depth) : undefined
-                                }
-                                {...(isCovered
-                                  ? {
-                                      [SHEET_COVERED_ATTRIBUTE]: "",
-                                    }
-                                  : {})}
-                                {...(isInert ? (inertElementProps as React.HTMLAttributes<HTMLDivElement>) : {})}
-                                {...(isNestedSheet && sheetFrame !== null && !sheetFrame.open
-                                  ? {
-                                      [SHEET_TREE_CLOSING_ATTRIBUTE]:
-                                        "",
-                                    }
-                                  : {})}
-                                {...(isNestedSheet && isReturningToParent && !submenuState.open
-                                  ? {
-                                      [SHEET_PEELING_ATTRIBUTE]: "",
-                                    }
-                                  : {})}
-                                {...(isSheet
-                                  ? getControlSizeAttributes("lg")
-                                  : {})}
-                                ref={mergedPopupRef}
-                                {...applyPassivePopupProps(isSheet ? state : props)}
-                                style={popupStyle}
-                                className={cn(
-                                  contextMenuPopupClasses,
-                                  stablePlacement.held?.popupClassName,
-                                  isSheet && sheetPopupClasses,
-                                  isSheet &&
-                                    (isNestedSheet
-                                      ? "bg-transparent shadow-none [&[data-ending-style]:not([data-cds-sheet-tree-closing])]:translate-x-full rtl:[&[data-ending-style]:not([data-cds-sheet-tree-closing])]:-translate-x-full [&[data-ending-style][data-cds-sheet-peeling]]:translate-x-full rtl:[&[data-ending-style][data-cds-sheet-peeling]]:-translate-x-full [&[data-ending-style][data-cds-sheet-tree-closing]]:translate-y-[calc(100%+1.5rem)]"
-                                      : "data-[starting-style]:translate-y-[calc(100%+1.5rem)] data-[ending-style]:translate-y-[calc(100%+1.5rem)]"),
-                                  isSheet &&
-                                    "origin-top [&[data-cds-sheet-covered]:not([data-starting-style]):not([data-ending-style])]:-translate-y-3 data-[cds-sheet-covered]:scale-[0.94] after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:bg-backdrop after:opacity-0 after:transition-opacity after:duration-sheet motion-reduce:after:transition-none data-[cds-sheet-covered]:after:opacity-100",
-                                  className,
-                                )}
-                              >
-                                {isSheet ? (<sheetParentContext.Provider
-                                    value={sheetParentContextValue}
-                                  >
-                                    {[<SheetHandle
-                                        drawPill={!isNestedSheet}
-                                      />, <div
-                                        className={
-                                          sheetDrillBodyClasses
-                                        }
-                                      >
-                                        {[<MenuScrollContent
-                                            header={header}
-                                            headerClassName={
-                                              sheetSeparatorClasses
-                                            }
-                                            footer={footer}
-                                            fill={true}
-                                          >
-                                            {[children, !isNestedSheet && (
-                                                <MenuSheetCloseButton />
-                                              )]}
-                                          </MenuScrollContent>, <MenuSheetTitleBar nested={isNestedSheet} />]}
-                                      </div>]}
-                                  </sheetParentContext.Provider>) : (<MenuScrollContent
-                                    header={header}
-                                    footer={footer}
-                                    maxVisibleItems={maxVisibleItems}
-                                  >
-                                    {children}
-                                  </MenuScrollContent>)}
-                              </MenuPopupElement>
-                            )}
-                          </PassiveOpenGate>
-                        </baseMenu.Positioner>
-                      </layerBaseContext.Provider>
-                    )}
-                  </CollisionPaddingProvider>]}
-              </PortalRoot>
-            </baseMenu.Portal>
-          );
-        },
-      );
-      MenuSheetPopup.displayName = "MenuSheetPopup";
-    });
-    initializePopoverSheetContent = initializeOnce(() => {
-      initializeClassNames();
-      initializePresentationMode();
-      initializeAdaptiveSheets();
-      initializeSheetClassNames();
-      initializeNpmDependency();
-      jsxPopoverSheetBody = toModuleNamespace(
-        loadJsxNamespace(),
-        1,
-      );
-    });
-    initializeComboboxSheetBackdrop = initializeOnce(() => {
-      initializeSheetClassNames();
-      initializeNpmDependency();
-      jsxComboboxSheetBackdrop = toModuleNamespace(
-        loadJsxNamespace(),
-        1,
-      );
-    });
-    mobileSheetExports = {} as Overlays.MobileSheetParts;
     defineLiveExports(mobileSheetExports, {
       SheetPopupHost: () => SheetPopupHost,
       PopoverSheetContent: () => PopoverSheetBody,
       PopoverSheetBackdrop: () => PopoverSheetBackdrop,
       MenuSheetPopup: () => MenuSheetPopup,
       ComboboxSheetBackdrop: () => ContextMenuSheetBackdrop,
-    });
-    initializeMobileSheetExports = initializeOnce(() => {
-      initializeSheetPopupHost();
-      initializeMenuSheetPopup();
-      initializePopoverSheetContent();
-      initializeComboboxSheetBackdrop();
-    });
-    loadedSheetImplementation = null;
-    sheetImplementationFailed = false;
-    sheetImplementationRequests = 0;
-    sheetImplementationGeneration = 0;
-    sheetImplementationPromise = null;
-    getSheetImplementationSnapshot = () => loadedSheetImplementation;
-    getSheetImplementationLoadedSnapshot = () =>
-      loadedSheetImplementation !== null;
-    getSheetImplementationFailedSnapshot = () => sheetImplementationFailed;
-    getNullSheetImplementationSnapshot = () => null;
-    getFalseSheetImplementationSnapshot = () => false;
-    initializeSheetImplementation = initializeOnce(() => {
-      initializeTransitionRunner();
-      reactSheetImplementation = toModuleNamespace(
-        loadReactNamespace(),
-        1,
-      );
-      sheetImplementationSubscribers = new Set();
-    });
-    initializePreloadSheets = initializeOnce(() => {
-      initializeMediaQueryStores();
-      initializeSheetImplementation();
-      reactPreloadSheets = toModuleNamespace(
-        loadReactNamespace(),
-        1,
-      );
-    });
-    initializeCdsPlatform = initializeOnce(() => {
-      // MineDesign: the desktop app is told apart by Electron alone.
-      desktopPlatformUserAgentPattern = /\bElectron\//i;
-    });
-    MAX_LINK_DEBUG_WARNINGS = 50;
-    MAX_LINK_DEBUG_LENGTH = 120;
-    linkWarningLimitReached = false;
-    initializeLinkWarnings = initializeOnce(() => {
-      reportedLinkWarnings = new Set();
-    });
-    initializeHrefWhitespace = initializeOnce(() => {
-      linkWhitespacePattern = /[\t\n\r]/g;
-    });
-    initializeLinkTargets = initializeOnce(() => {
-      existingBrowsingContextNames = new Set(["_self", "_parent", "_top"]);
-      unsafeLinkRelTokenPattern = /^no(?:opener|referrer)$/i;
-    });
-    HTTPS_RELATIVE_HREF_BASE = "https://cds-relative-href.invalid";
-    HTTP_RELATIVE_HREF_BASE = "http://cds-relative-href.invalid";
-    initializeCdsLink = initializeOnce(() => {
-      initializeLinkWarnings();
-      initializeHrefWhitespace();
-      initializeLinkTargets();
-      reactCdsLink = toModuleNamespace(
-        loadReactNamespace(),
-        1,
-      );
-      cdsRouterContext = reactCdsLink.createContext<
-        Overlays.LinkRouter | undefined
-      >(undefined);
-      forbiddenHrefControlCharacterPattern = /[\x00-\x1f\x7f-\x9f]/;
-      leadingHrefWhitespacePattern = /^\s/;
-      networkPathHrefPattern = /^[/\\]{2}/;
-      rootRelativeHrefPattern = /^[/\\](?![/\\])/;
-      unrootedHrefPattern = /^[^/\\]/;
-      relativePathDotSegmentPattern = /\/(?:\.|%2e){1,2}(?:\/|$)/i;
-      dotSegmentPattern = /^(?:\.|%2e){1,2}$/i;
-      encodedOrBackslashPathPattern = /\\|%2e/i;
-      // MineDesign: the Claude app schemes (claude, claude-cli, claude-nest) are not link targets here.
-      allowedHrefSchemePattern = /^(?:https?|mailto|tel|slack|blob):/i;
-      androidIntentHrefPattern = /^intent:/i;
-      editorHrefSchemePattern = /^(?:vscode|cursor):/i;
-      // MineDesign: no first-party editor extensions; only VS Code settings links are followed.
-      allowedEditorHrefPattern =
-        /^vscode:\/\/settings\/[A-Za-z0-9][A-Za-z0-9_.-]*$/;
-      allowedIntentPropertyNames = new Set([
-        "scheme",
-        "package",
-        "S.browser_fallback_url",
-      ]);
-      absoluteHrefPattern = /^(?:[a-z][a-z\d+.-]*:|\/\/)/i;
-      // MineDesign: no first-party web domains or Android apps; every external link is treated as "other".
-      trustedAnthropicDomains = [];
-      trustedAndroidIntentPackages = new Set();
-      linkEventPropNames = [
-        "onClick",
-        "onPointerEnter",
-        "onPointerLeave",
-        "onPointerDown",
-        "onFocus",
-        "onBlur",
-      ];
-      linkPrefetchEventKinds = {
-        onPointerEnter: true,
-        onPointerLeave: false,
-        onPointerDown: true,
-        onFocus: true,
-        onBlur: false,
-      };
-      linkPrefetchEventNames = Object.keys(
-        linkPrefetchEventKinds,
-      ) as Layers.LinkIntentEventName[];
-    });
-    initializeElementWindow = () => {};
-    subscribePlatformNoop = () => () => {};
-    getWebPlatformSnapshot = () => "web";
-    getCoarsePointerServerSnapshot = () => false;
-    subscribeRootCoarsePointer = (listener: () => void) => {
-      let value = subscribeCoarsePointer(listener);
-      queueMicrotask(listener);
-      return value;
-    };
-    hasMigratedHtmlFontSizing = false;
-    DARK_COLOR_SCHEME_QUERY = "(prefers-color-scheme: dark)";
-    normalizeColorMode = (mode: string | null | undefined) =>
-      mode === "dark" || mode === "light"
-        ? mode
-        : mode === "auto" || mode === "system"
-          ? "system"
-          : undefined;
-    initializeCdsRoot = initializeOnce(() => {
-      initializeAccentColors();
-      initializeCoarsePointerStores();
-      initializeSafeObservers();
-      initializeDocumentFont();
-      initializeFeatureFlags();
-      initializeInputDismissalTracking();
-      initializePreloadSheets();
-      initializeIsomorphicLayoutEffect();
-      initializeExperimentalTheme();
-      initializeClassNames();
-      initializeTranslations();
-      initializeCdsPlatform();
-      initializeCdsLink();
-      initializeElementWindow();
-      initializeNpmDependency();
-      reactCdsRoot = toModuleNamespace(
-        loadReactNamespace(),
-        1,
-      );
-      jsxCdsRoot = toModuleNamespace(
-        loadJsxNamespace(),
-        1,
-      );
-      densitySizeIndices = {
-        compact: 2,
-        comfortable: 4,
-      };
-      controlSizeOffsets = {
-        xs: -2,
-        sm: -1,
-        base: 0,
-        lg: 1,
-      };
-      densityContext = reactCdsRoot.createContext<Density>("comfortable");
-      portalDensityContext = densityContext;
-      colorModeStoreContext = reactCdsRoot.createContext<
-        Layers.ColorModeStore | undefined
-      >(undefined);
-      defaultColorModeStore = {
-        setElement: () => {
-          return;
-        },
-        subscribe: () => () => {
-          return;
-        },
-        getSnapshot: (): undefined => {
-          return;
-        },
-        getServerSnapshot: (): undefined => {
-          return;
-        },
-        getAttrSnapshot: (): undefined => {
-          return;
-        },
-        getServerAttrSnapshot: (): undefined => {
-          return;
-        },
-        getSettingSnapshot: (): undefined => {
-          return;
-        },
-        getServerSettingSnapshot: (): undefined => {
-          return;
-        },
-      };
-      platformContext = reactCdsRoot.createContext<
-        Layers.CdsPlatform | undefined
-      >(undefined);
-      fontContext = reactCdsRoot.createContext<Layers.CdsFont | undefined>(
-        undefined,
-      );
-      monospaceFontContext = reactCdsRoot.createContext<
-        string | null | undefined
-      >(undefined);
-      pageBackgroundContext = reactCdsRoot.createContext<string | undefined>(
-        undefined,
-      );
-      naturalImageTilesContext = reactCdsRoot.createContext<
-        boolean | undefined
-      >(undefined);
-      densityOverrideContext = reactCdsRoot.createContext<Density | undefined>(
-        undefined,
-      );
-      surfaceBackgroundContext = reactCdsRoot.createContext<string | undefined>(
-        undefined,
-      );
-      localeContext = reactCdsRoot.createContext<string | undefined>(undefined);
-      rootElementContext = reactCdsRoot.createContext<HTMLElement | undefined>(
-        undefined,
-      );
-      rootPortalContainerContext =
-        reactCdsRoot.createContext<Layers.PortalContainer>(undefined);
-      isPortalRootContext = reactCdsRoot.createContext<boolean>(false);
-      opaqueTintOverrides = Object.fromEntries(
-        accentColorNames.map((accentColor: string) => [
-          `--cds-bg-tint-${accentColor}`,
-          `var(--cds-bg-tint-${accentColor}-opaque)`,
-        ]),
-      );
-      surfaceTokenNames = new Set([
-        "surface-0",
-        "surface-1",
-        "surface-2",
-        "surface-3",
-        "fill-accent",
-      ]);
     });
   };
 }

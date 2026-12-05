@@ -4,8 +4,14 @@ import type * as C from "../contracts/controls";
 import { loadJsxNamespace, loadReactNamespace } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
 
-var reactPlatformShortcuts: typeof React;
-var jsxPlatformShortcuts: typeof import("react/jsx-runtime");
+const reactPlatformShortcuts: typeof React = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxPlatformShortcuts: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
 function isApplePlatform() {
   if (typeof navigator === "undefined") {
     return false;
@@ -24,15 +30,3 @@ export {
   jsxPlatformShortcuts,
   reactPlatformShortcuts,
 };
-export function installUiPlatformShortcuts(): () => void {
-  return () => {
-    reactPlatformShortcuts = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxPlatformShortcuts = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-  };
-}

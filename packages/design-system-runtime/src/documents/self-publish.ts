@@ -4,9 +4,32 @@ import type * as React from "react";
 /** Restored application module; prepare first, initialize in original order. */
 import { capabilityHasMethod, getClaudeCapability, getOrLoadClaudeCapability, hasClaudeCapabilityLoader } from "../host/claude-capabilities";
 
-var SELF_PUBLISH_PERMISSION_ERROR_CODES: string[];
-var supportsSelfPublish: (value: unknown) => value is Host.SelfCapability;
-var SELF_PUBLISH_ERROR_CODE_SET: Set<string>;
+const SELF_PUBLISH_PERMISSION_ERROR_CODES: string[] = [
+  "not_writer",
+  "not_declared",
+  "not_granted",
+  "consent_required",
+  "capability_disabled",
+  "capability_removed",
+];
+const supportsSelfPublish: (value: unknown) => value is Host.SelfCapability = capabilityHasMethod(
+  "publish",
+) as typeof supportsSelfPublish;
+const SELF_PUBLISH_ERROR_CODE_SET: Set<string> = new Set([
+  "conflict",
+  "not_writer",
+  "not_declared",
+  "too_large",
+  "invalid_content",
+  "read_only_path",
+  "rate_limited",
+  "consent_required",
+  "upstream_error",
+  "not_granted",
+  "capability_disabled",
+  "capability_removed",
+  "transform_error",
+]);
 function selfPublishInstalled(): boolean {
   return supportsSelfPublish(getClaudeCapability("self"));
 }
@@ -86,33 +109,3 @@ export {
   selfPublishInstalled,
   supportsSelfPublish,
 };
-export function installDocumentsSelfPublish(): () => void {
-  return () => {
-    SELF_PUBLISH_PERMISSION_ERROR_CODES = [
-      "not_writer",
-      "not_declared",
-      "not_granted",
-      "consent_required",
-      "capability_disabled",
-      "capability_removed",
-    ];
-    supportsSelfPublish = capabilityHasMethod(
-      "publish",
-    ) as typeof supportsSelfPublish;
-    SELF_PUBLISH_ERROR_CODE_SET = new Set([
-      "conflict",
-      "not_writer",
-      "not_declared",
-      "too_large",
-      "invalid_content",
-      "read_only_path",
-      "rate_limited",
-      "consent_required",
-      "upstream_error",
-      "not_granted",
-      "capability_disabled",
-      "capability_removed",
-      "transform_error",
-    ]);
-  };
-}

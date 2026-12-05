@@ -23,6 +23,3 @@ export {
   emulatorPageDetected,
   isEmulatorPage,
 };
-export function installPlatformEmulator(): () => void {
-  return () => {};
-}

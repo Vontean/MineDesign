@@ -5,8 +5,15 @@ import { isProjectContentPath, relativeProjectFilePath } from "../editor/files-i
 import { assetKindForPath, canUseStoragePointer, DESIGN_SYSTEM_PATHS, isTextFilePath } from "../model/file-policy";
 import { classifyDesignSystemFile, DESIGN_SYSTEM_INLINE_LIMITS, isPublishableFilePathModelFileTable, MAX_DISPLAYED_DOCUMENTS } from "../model/file-table";
 
-var LAZY_READ_SKIPPED_CONTENT_KINDS: Set<Files.FileKind>;
-var listingRowIsSvg: (row: Files.FileListingRow | undefined) => boolean;
+const LAZY_READ_SKIPPED_CONTENT_KINDS: Set<Files.FileKind> = new Set([
+  "other",
+  "componentOther",
+  "componentSource",
+]);
+function listingRowIsSvg(entry: Files.FileListingRow | undefined): boolean {
+  return (entry?.contentType.split(";")[0] ?? "").trim().toLowerCase() ===
+  "image/svg+xml";
+}
 function lazyReadLastDocumentPath(listing: Files.FileListingRow[]) {
   let documents = listing
       .flatMap((entry: Files.FileListingRow) => {
@@ -98,15 +105,3 @@ export {
   listingRowIsSvg,
   updateLazyReadListing,
 };
-export function installFilesLazyReads(): () => void {
-  return () => {
-    LAZY_READ_SKIPPED_CONTENT_KINDS = new Set([
-      "other",
-      "componentOther",
-      "componentSource",
-    ]);
-    listingRowIsSvg = (entry: Files.FileListingRow | undefined): boolean =>
-      (entry?.contentType.split(";")[0] ?? "").trim().toLowerCase() ===
-      "image/svg+xml";
-  };
-}

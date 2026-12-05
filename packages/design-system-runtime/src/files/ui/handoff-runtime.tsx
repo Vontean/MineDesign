@@ -5,17 +5,37 @@ import type * as Host from "../../contracts/platform-host";
 import { loadJsxNamespace, loadReactDomNamespace, loadReactNamespace } from "../../dependencies";
 import { toModuleNamespace } from "../../module-helpers";
 
-var reactHandoff: typeof React;
-var reactDomHandoff: typeof import("react-dom");
-var jsxHandoff: typeof import("react/jsx-runtime");
-var reactHandoffTargets: typeof React;
-var jsxHandoffTargets: typeof import("react/jsx-runtime");
-var HANDOFF_TARGETS: Host.HandoffTarget[];
-var HANDOFF_TARGET_STORAGE_KEY: string;
-var preferredHandoffTarget: Host.HandoffTarget | null;
-var reactArtifactClipboard: typeof React;
-var ARTIFACT_CLIPBOARD_ATTRIBUTE: string;
-var ARTIFACT_CLIPBOARD_PATTERN: RegExp;
+const reactHandoff: typeof React = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const reactDomHandoff: typeof import("react-dom") = toModuleNamespace(
+  loadReactDomNamespace(),
+  1,
+);
+const jsxHandoff: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const reactHandoffTargets: typeof React = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxHandoffTargets: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const HANDOFF_TARGETS: Host.HandoffTarget[] = ["cowork", "code", "coworker"];
+const HANDOFF_TARGET_STORAGE_KEY: string = "appifact.handOff.target";
+var preferredHandoffTarget: Host.HandoffTarget | null = null;
+const reactArtifactClipboard: typeof React = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const ARTIFACT_CLIPBOARD_ATTRIBUTE: string = "data-appifact-object";
+const ARTIFACT_CLIPBOARD_PATTERN: RegExp = new RegExp(
+  ARTIFACT_CLIPBOARD_ATTRIBUTE + '="([A-Za-z0-9+/=]+)"',
+);
 function claudeSendResultMessage(
   kind: Host.ClaudeSendKind,
   suffix?: string,
@@ -74,29 +94,6 @@ export {
 };
 export function installFilesUiHandoffRuntime(): () => void {
   return () => {
-    reactHandoff = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    reactDomHandoff = toModuleNamespace(
-      loadReactDomNamespace(),
-      1,
-    );
-    jsxHandoff = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    reactHandoffTargets = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxHandoffTargets = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    HANDOFF_TARGETS = ["cowork", "code", "coworker"];
-    HANDOFF_TARGET_STORAGE_KEY = "appifact.handOff.target";
-    preferredHandoffTarget = null;
     try {
       let value = localStorage.getItem(HANDOFF_TARGET_STORAGE_KEY);
       preferredHandoffTarget =
@@ -104,13 +101,5 @@ export function installFilesUiHandoffRuntime(): () => void {
     } catch {
       preferredHandoffTarget = null;
     }
-    reactArtifactClipboard = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    ARTIFACT_CLIPBOARD_ATTRIBUTE = "data-appifact-object";
-    ARTIFACT_CLIPBOARD_PATTERN = new RegExp(
-      ARTIFACT_CLIPBOARD_ATTRIBUTE + '="([A-Za-z0-9+/=]+)"',
-    );
   };
 }

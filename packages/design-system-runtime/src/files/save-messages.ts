@@ -8,8 +8,21 @@ import type * as React from "react";
 /** Restored application module; prepare first, initialize in original order. */
 import { CRASH_STASH_RETENTION_LABEL } from "./crash-stash";
 
-var STUCK_SAVE_REASON_MESSAGES: Record<string, string>;
-var isTextFileListingRow: (row: Model.FileListingRow) => boolean;
+const STUCK_SAVE_REASON_MESSAGES: Record<string, string> = {
+  not_writer:
+    "you no longer have edit access here. Ask an owner for access, then reload; your edit can be saved once you have it",
+  not_declared: "saving is not available on this page",
+  capability_disabled:
+    "saving is not available on this page right now. Reload to try again",
+  too_large:
+    "this change is too large to save. Make it smaller and try again",
+  read_only_path:
+    "this file belongs to the editor itself and cannot be changed",
+};
+const isTextFileListingRow: (row: Model.FileListingRow) => boolean = (fileEntry) =>
+  fileEntry.contentType.startsWith("text/") ||
+  fileEntry.contentType === "application/json" ||
+  fileEntry.contentType === "image/svg+xml";
 function describeStuckSave(
   stuck: Boot.StuckSave,
   now: number = Date.now(),
@@ -136,22 +149,3 @@ export {
   isTextFileListingRow,
   STUCK_SAVE_REASON_MESSAGES,
 };
-export function installFilesSaveMessages(): () => void {
-  return () => {
-    STUCK_SAVE_REASON_MESSAGES = {
-      not_writer:
-        "you no longer have edit access here. Ask an owner for access, then reload; your edit can be saved once you have it",
-      not_declared: "saving is not available on this page",
-      capability_disabled:
-        "saving is not available on this page right now. Reload to try again",
-      too_large:
-        "this change is too large to save. Make it smaller and try again",
-      read_only_path:
-        "this file belongs to the editor itself and cannot be changed",
-    };
-    isTextFileListingRow = (fileEntry) =>
-      fileEntry.contentType.startsWith("text/") ||
-      fileEntry.contentType === "application/json" ||
-      fileEntry.contentType === "image/svg+xml";
-  };
-}
