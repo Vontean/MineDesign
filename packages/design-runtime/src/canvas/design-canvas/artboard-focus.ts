@@ -1,6 +1,5 @@
 import { reactChromeTheme as React } from "../../editor/chrome/theme";
-import { emptyCanvasSelection } from "../../editor/selection/canvas-selection";
-import type { Dynamic } from "../../runtime-types";
+import { emptyCanvasSelection, type CanvasSelection } from "../../editor/selection/canvas-selection";
 import type { CanvasArtboard, CanvasManifest } from "../manifest-history";
 
 type Ref<T> = { current: T };
@@ -25,7 +24,7 @@ interface ArtboardFocusOptions {
   dragTimes: Ref<Map<string, number>>;
   abandonSelectionGesture(): void;
   clearFramePick(): void;
-  setSelection(selection: Dynamic): void;
+  setSelection(selection: CanvasSelection): void;
 }
 
 /** 切换编辑画板时先完成旧会话，离开临时选中的画板后恢复先前的画板。 */
