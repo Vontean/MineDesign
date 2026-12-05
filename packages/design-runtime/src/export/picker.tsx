@@ -13,8 +13,8 @@ import { announce } from "../editor/accessibility/announcer";
 import { PickerRuntimeScriptTAppAccentConfig } from "../editor/picker/runtime-script";
 import { SessionStrip, SessionStripButton, SessionStripDivider, SessionStripGroup } from "../editor/session-strip/session-strip";
 import { ExportCancelled, react_Su } from "./host-registry";
-import { imageCaptureScaleOptions } from "./paper-and-scale";
-import { getArtboardCaptureMode } from "./warnings";
+import { imageCaptureScaleOptions } from "../editor/capture/paper-and-scale";
+import { getArtboardCaptureMode } from "../editor/capture/warnings";
 import { toModuleNamespace } from "../module-helpers";
 import type { Artboard } from "../contracts/canvas";
 

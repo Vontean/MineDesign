@@ -14,7 +14,7 @@ import { PropertyInspectorField } from "../properties/inspector-field";
 import { NumericInput } from "../properties/numeric-input";
 import { PropertyRow } from "../properties/row";
 import { PropertySection } from "../properties/section";
-import { paperSizes } from "../../export/paper-and-scale";
+import { paperSizes } from "../capture/paper-and-scale";
 
 function ArtboardInspector({
   settings: settings,

@@ -4,8 +4,8 @@ import {
   type Dynamic,
 } from "../runtime-types";
 import { initializeCdsIndex } from "../cds/index";
-import { getArtboardPaperSize, imageCaptureScaleOptions, isFlowExport, paperHeightForWidth, paperSizes } from "./paper-and-scale";
-import { getArtboardCaptureMode } from "./warnings";
+import { getArtboardPaperSize, imageCaptureScaleOptions, isFlowExport, paperHeightForWidth, paperSizes } from "../editor/capture/paper-and-scale";
+import { getArtboardCaptureMode } from "../editor/capture/warnings";
 import { initializePlatformCdsIsland } from "../platform/cds-island";
 import type { Artboard } from "../contracts/canvas";
 

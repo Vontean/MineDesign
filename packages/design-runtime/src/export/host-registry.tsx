@@ -7,7 +7,7 @@ import { initializeButtonButton } from "../cds/button/button";
 import { initializeIconSizeMetrics } from "../cds/components/icon";
 import { initializeSelectionRingComponent } from "../cds/components/selection-ring";
 import { load_react } from "../dependencies";
-import { saveThroughHost } from "./downloads";
+import { saveThroughHost } from "../platform/host-downloads";
 import { toModuleNamespace } from "../module-helpers";
 import { declineFrameExport, setFrameExportHandler, setFrameExports } from "../platform/frame-host-bridge";
 

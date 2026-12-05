@@ -1,7 +1,7 @@
 /** Restored application module; prepare first, initialize in original order. */
 import {
   type Dynamic,
-} from "../runtime-types";
+} from "../../runtime-types";
 import { imageCaptureRuntimeScript } from "./capture-runtime";
 import { adjustCaptureTextMetrics } from "./capture-text-metrics";
 

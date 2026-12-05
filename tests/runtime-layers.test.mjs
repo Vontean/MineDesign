@@ -27,7 +27,6 @@ const packages = {
       '(root) → scripts': 1,
       'editor → canvas': 6,
       'editor → comments': 1,
-      'editor → export': 4,
       'editor → collaboration': 1,
       'export → canvas': 1,
       'fast-edit → canvas': 1,

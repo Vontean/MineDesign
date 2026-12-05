@@ -1,7 +1,7 @@
 /** Restored application module; prepare first, initialize in original order. */
 import {
   type Dynamic,
-} from "../runtime-types";
+} from "../../runtime-types";
 
 var ExportCaptureWarningsItems: Dynamic;
 var FONT_FALLBACK_WARNING_PHRASES: Dynamic;

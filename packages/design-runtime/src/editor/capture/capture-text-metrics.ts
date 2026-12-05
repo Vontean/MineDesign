@@ -1,7 +1,7 @@
 /** Restored application module; prepare first, initialize in original order. */
 import {
   type Dynamic,
-} from "../runtime-types";
+} from "../../runtime-types";
 
 function adjustCaptureTextMetrics(doc?: Dynamic, scale?: Dynamic): Dynamic {
   let documentElement: Dynamic = doc.documentElement;

@@ -1,10 +1,10 @@
 /** Restored application module; prepare first, initialize in original order. */
 import {
   type Dynamic,
-} from "../runtime-types";
+} from "../../runtime-types";
 import { ExportDeliveryCapMsFinishAnimationsEagerImagesConfig } from "./delivery";
 import { exportHeightTolerance } from "./paper-and-scale";
-import { maxCanvasItemDimension as MAX_CANVAS_ITEM_DIMENSION } from "../platform/file-content";
+import { maxCanvasItemDimension as MAX_CANVAS_ITEM_DIMENSION } from "../../platform/file-content";
 
 var ExportCaptureViewportLimit: Dynamic;
 var ExportCaptureViewportLabel: Dynamic;

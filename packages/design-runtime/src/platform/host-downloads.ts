@@ -4,8 +4,8 @@ import {
 } from "../runtime-types";
 import { load_react } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
-import { capabilityMetaName } from "../platform/document-compilation";
-import { capabilityTimeoutMs, getCachedHostCapability, hasCapabilityLoader, hasCapabilityMethod, requestHostCapability, resolveHostCapability } from "../platform/host-capabilities";
+import { capabilityMetaName } from "./document-compilation";
+import { capabilityTimeoutMs, getCachedHostCapability, hasCapabilityLoader, hasCapabilityMethod, requestHostCapability, resolveHostCapability } from "./host-capabilities";
 
 var reactExportDownloads: Dynamic;
 var DownloadsArenTAvailableToYouForMessage: Dynamic;

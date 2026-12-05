@@ -4,7 +4,7 @@ import {
 } from "../runtime-types";
 import { CanvasWorkingStateConstant } from "./working-state";
 import { load_react } from "../dependencies";
-import { openAbortedReport } from "../export/outcomes";
+import { openAbortedReport } from "../editor/capture/outcomes";
 import { toModuleNamespace } from "../module-helpers";
 import { claudeActivityStore } from "../platform/claude-activity";
 import { embedMemoryPrefix } from "../platform/file-content";

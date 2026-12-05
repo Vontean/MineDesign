@@ -1,8 +1,8 @@
 /** Restored application module; prepare first, initialize in original order. */
 import {
   type Dynamic,
-} from "../runtime-types";
-import { frameAnalyticsReporter, sendStaggeredAnalytics } from "../platform/health-and-analytics";
+} from "../../runtime-types";
+import { frameAnalyticsReporter, sendStaggeredAnalytics } from "../../platform/health-and-analytics";
 
 var exportAnalyticsEvents: Dynamic;
 var exportDeliveryAnalyticsEvents: Dynamic;

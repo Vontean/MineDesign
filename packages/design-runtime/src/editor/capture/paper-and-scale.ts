@@ -5,10 +5,10 @@ import type {
   ExportArtboard,
   ExportHeight,
   ImageCaptureScale,
-} from "../contracts/export";
-import type { Size } from "../contracts/geometry";
+} from "../../contracts/export";
+import type { Size } from "../../contracts/geometry";
 import { maxCaptureEdge, maxCapturePixels } from "./capture-runtime";
-import { maxCanvasItemDimension as platformFileContentLimit } from "../platform/file-content";
+import { maxCanvasItemDimension as platformFileContentLimit } from "../../platform/file-content";
 
 /** 判断导出方式时，画板需要的字段。 */
 export type PrintableArtboard = ExportArtboard;

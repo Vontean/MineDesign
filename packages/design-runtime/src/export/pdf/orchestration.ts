@@ -2,19 +2,19 @@
 import {
   type Dynamic,
 } from "../../runtime-types";
-import { reportExportBuilt, reportExportEvent } from "../analytics";
-import { ExportCaptureViewportLimit, measureEmptyExportTail } from "../capture-viewport";
-import { exportDeliveryEventName } from "../delivery";
-import { DownloadsArenTAvailableToYouForMessage, downloadsWithheld, saveThroughHost } from "../downloads";
-import { exportFileName, sanitizeExportFileName } from "../file-names";
-import { classifyExportFailure, classifyExportSaveOutcome } from "../outcomes";
-import { minEmptyExportTail, getArtboardPaperSize, isFillPagedExport, isFlowExport, paperHeightForWidth, paperSizes } from "../paper-and-scale";
+import { reportExportBuilt, reportExportEvent } from "../../editor/capture/analytics";
+import { ExportCaptureViewportLimit, measureEmptyExportTail } from "../../editor/capture/capture-viewport";
+import { exportDeliveryEventName } from "../../editor/capture/delivery";
+import { DownloadsArenTAvailableToYouForMessage, downloadsWithheld, saveThroughHost } from "../../platform/host-downloads";
+import { exportFileName, sanitizeExportFileName } from "../../editor/capture/file-names";
+import { classifyExportFailure, classifyExportSaveOutcome } from "../../editor/capture/outcomes";
+import { minEmptyExportTail, getArtboardPaperSize, isFillPagedExport, isFlowExport, paperHeightForWidth, paperSizes } from "../../editor/capture/paper-and-scale";
 import { captureArtboardPdfPages, getPdfRasterScale, maxFlowPages as pdfCapturePageLimit } from "./capture";
 import { buildPdfDocument } from "./document";
 import { decodeJpegDataUrl, pixelsToPoints, readJpegDimensions } from "./jpeg";
 import { inferPdfLanguage } from "./language";
 import { artboardsInReadingOrder } from "../reading-order";
-import { emptyExportTailMessage, fontSubstitutionWarnings, formatArtboardNames } from "../warnings";
+import { emptyExportTailMessage, fontSubstitutionWarnings, formatArtboardNames } from "../../editor/capture/warnings";
 import { designAnalyticsEvents, healthReporter, reportExportOutcome } from "../../platform/health-and-analytics";
 import { createPreviewHandle } from "../../preview/evaluation";
 

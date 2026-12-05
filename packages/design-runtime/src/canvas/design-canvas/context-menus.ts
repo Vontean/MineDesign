@@ -2,7 +2,7 @@ import { COPY_MINEDESIGN_REF_HOTKEY } from "@minedesign/contracts/minedesign-ref
 import { reactChromeTheme as React } from "../../editor/chrome/theme";
 import { OutlineGlyphsLabel } from "../../editor/outline/glyphs";
 import { reconcileAnnotationOutline } from "../../editor/outline/annotations";
-import { DownloadsArenTAvailableToYouForMessage } from "../../export/downloads";
+import { DownloadsArenTAvailableToYouForMessage } from "../../platform/host-downloads";
 import { KeyboardEditActionsCutCopyPasteConfig } from "../../editor/keyboard/edit-actions";
 import { ViewOnlyYouCanInspectThisMessage } from "../../editor/outline/annotations";
 import { emptyBoardSelection } from "../../editor/selection/canvas-selection";

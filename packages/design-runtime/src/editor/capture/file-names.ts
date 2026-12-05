@@ -1,9 +1,9 @@
 import type {
   ExportNameOptions,
   ExportNameAllocator,
-} from "../contracts/export";
+} from "../../contracts/export";
 /** Restored application module; prepare first, initialize in original order. */
-import { ExportDownloadsDefaultIgnorablePattern } from "./downloads";
+import { ExportDownloadsDefaultIgnorablePattern } from "../../platform/host-downloads";
 
 function exportBaseFileName(
   path: string,

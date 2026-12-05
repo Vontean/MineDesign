@@ -1,18 +1,18 @@
 /** Restored application module; prepare first, initialize in original order. */
 import {
   type Dynamic,
-} from "../runtime-types";
+} from "../../runtime-types";
 import { reportExportBuilt, reportExportEvent } from "./analytics";
 import { buildCaptureScript } from "./capture-script";
 import { withCaptureViewport } from "./capture-viewport";
 import { countMatchingExportWarnings, dataUrlToBytes, describeCaptureFailure, ExportCaptureWarningsItems, FONT_FALLBACK_WARNING_PHRASES as ExportCaptureWarningsItemsForImage } from "./capture-warnings";
 import { exportDeliveryEventName, triggerBrowserDownload } from "./delivery";
-import { downloadsWithheld, saveThroughHost } from "./downloads";
+import { downloadsWithheld, saveThroughHost } from "../../platform/host-downloads";
 import { exportFileName } from "./file-names";
 import { classifyExportAbort, classifyExportFailure, classifyImageSaveOutcome } from "./outcomes";
 import { exportImageMimeTypes, artboardThumbnailWidth } from "./paper-and-scale";
 import { normalizeExportWarnings, selectionExportFileName } from "./warnings";
-import { designAnalyticsEvents, healthReporter, reportExportOutcome } from "../platform/health-and-analytics";
+import { designAnalyticsEvents, healthReporter, reportExportOutcome } from "../../platform/health-and-analytics";
 
 async function captureArtboardImage(
   preview?: Dynamic,

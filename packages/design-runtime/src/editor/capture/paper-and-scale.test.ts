@@ -11,7 +11,7 @@ import {
   resolveMeasuredExportHeight,
 } from "./paper-and-scale";
 import { installExportCaptureRuntime } from "./capture-runtime";
-import { installPlatformFileContent } from "../platform/file-content";
+import { installPlatformFileContent } from "../../platform/file-content";
 
 // 纸张尺寸、截图上限与高度上限由各自的初始化函数提供
 beforeAll(() => {

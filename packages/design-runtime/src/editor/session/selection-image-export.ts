@@ -1,6 +1,6 @@
 import { canvasShapeReact as React } from "../../canvas/shape";
-import { useDownloadsWithheld } from "../../export/downloads";
-import { captureArtboardThumbnail, exportArtboardImage } from "../../export/image";
+import { useDownloadsWithheld } from "../../platform/host-downloads";
+import { captureArtboardThumbnail, exportArtboardImage } from "../capture/image";
 import { useClipboardFeatureFlag } from "../clipboard/working-files";
 import { useProgressCursor } from "../hooks/alternate-cursor";
 import { setPickerSelection } from "../picker/bridge";

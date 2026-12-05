@@ -2,7 +2,7 @@
 import {
   type Dynamic,
 } from "../runtime-types";
-import { uniqueExportFileNames } from "./file-names";
+import { uniqueExportFileNames } from "../editor/capture/file-names";
 import { artboardsInReadingOrder } from "./reading-order";
 import { createStoredZip } from "./stored-zip";
 import type { Artboard } from "../contracts/canvas";

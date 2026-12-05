@@ -11,8 +11,8 @@ import { initializeCdsIndex } from "../cds/index";
 import { DisabledReasonTooltip } from "../cds/tooltip/tooltip";
 import { initializeNpm_usehooks_ts_p0, load_react, load_react_jsx_runtime, npm_useEventListener_bc } from "../dependencies";
 import { useToast } from "../editor/chrome/toast";
-import { exportDeliveryEventName } from "./delivery";
-import { hasDownloadCapability, normalizeDownloadName, saveThroughHost } from "./downloads";
+import { exportDeliveryEventName } from "../editor/capture/delivery";
+import { hasDownloadCapability, normalizeDownloadName, saveThroughHost } from "../platform/host-downloads";
 import { toModuleNamespace } from "../module-helpers";
 import { CdsIsland, initializePlatformCdsIsland } from "../platform/cds-island";
 

@@ -2,14 +2,14 @@
 import {
   type Dynamic,
 } from "../../runtime-types";
-import { buildCaptureScript } from "../capture-script";
-import { ExportCaptureViewportLabel, lockCaptureViewport } from "../capture-viewport";
-import { collectCaptureWarnings, countMatchingExportWarnings, ExportCaptureWarningsItems, FONT_FALLBACK_WARNING_PHRASES as ExportCaptureWarningsItemsForCapture } from "../capture-warnings";
-import { ExportDeliveryCapMsFinishAnimationsConfig, ExportDeliveryCapMsFinishAnimationsEagerImagesConfig } from "../delivery";
+import { buildCaptureScript } from "../../editor/capture/capture-script";
+import { ExportCaptureViewportLabel, lockCaptureViewport } from "../../editor/capture/capture-viewport";
+import { collectCaptureWarnings, countMatchingExportWarnings, ExportCaptureWarningsItems, FONT_FALLBACK_WARNING_PHRASES as ExportCaptureWarningsItemsForCapture } from "../../editor/capture/capture-warnings";
+import { ExportDeliveryCapMsFinishAnimationsConfig, ExportDeliveryCapMsFinishAnimationsEagerImagesConfig } from "../../editor/capture/delivery";
 import { isLanguageTag } from "./language";
 import { normalizePdfLink } from "./link-annotations";
 import { maxListItemIndex as pdfTextOperatorsLimit } from "./text-operators";
-import { normalizeExportWarnings } from "../warnings";
+import { normalizeExportWarnings } from "../../editor/capture/warnings";
 
 var PdfCaptureLimit: Dynamic;
 var PdfCaptureConstant: Dynamic;

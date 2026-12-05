@@ -817,7 +817,7 @@ DEALINGS IN THE SOFTWARE.
 - **文案**：界面里称智能体为「the agent」。
 - **页面模板**：不带写给托管平台的 README 注释与 meta、`mega-build-stamp`。
 - **Babel 的来源**：画板 x-import 了 JSX 时运行时才加载 Babel standalone，原版从 CDN 取，编辑器的 CSP 不放行 CDN。预览文档用 `window.__resources` 把 CDN 地址映射到编辑器自带的 `artifact-type/babel.min.js`（页面 meta `dc-babel-file`，`preview/runtime-loading.ts` 的 `getBabelFileUrl`、`preview/build-document.ts`）；整份 HTML 导出要内嵌 Babel 时也从这份取（`export/asset-resolver.ts`），与 CDN 上的文件逐字节相同，过得了导出的完整性校验。
-- **导出体积上限**：运行时交给宿主的单个导出文件原版最多 16 MB，BaoCut 改为 256 MB，与一份设计稿的文件总量上限相同（`export/downloads.tsx`；保存桥另限 512 MB），超限提示里的数字跟着上限走（`export/html-producer.ts`、`canvas/design-canvas.tsx`）。
+- **导出体积上限**：运行时交给宿主的单个导出文件原版最多 16 MB，BaoCut 改为 256 MB，与一份设计稿的文件总量上限相同（`platform/host-downloads.ts`；保存桥另限 512 MB），超限提示里的数字跟着上限走（`export/html-producer.ts`、`canvas/design-canvas.tsx`）。
 
 从 `src/design-type` 原样继承、与线上原页面不同的一点：
 

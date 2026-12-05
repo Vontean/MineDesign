@@ -4,7 +4,7 @@ import { MenuMenuAssignValue as Menu, renderMenuItems } from "../../cds/menu/men
 import { SessionStripPopover } from "../../editor/session-strip/popover";
 import { ToolbarPrimitivesComponent } from "../../editor/toolbar/primitives";
 import { artboardExportMenuItems } from "../../export/artboard-menu";
-import { DownloadsArenTAvailableToYouForMessage } from "../../export/downloads";
+import { DownloadsArenTAvailableToYouForMessage } from "../../platform/host-downloads";
 import { jsx_Gn } from "../image-placement";
 import type { Dynamic } from "../../runtime-types";
 import { reactChromeTheme as React } from "../../editor/chrome/theme";

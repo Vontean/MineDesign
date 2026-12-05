@@ -5,7 +5,7 @@ import {
 import { injected_svgCapture as injected_svgCapture_r } from "../../dependencies";
 import { conversionFailedMessage as genericCopyFailureMessage } from "../accessibility/announcements";
 import { ClipboardPngCopyASwitchSet, ClipboardPngCopyDataImagePattern, ClipboardPngCopyPattern, ClipboardPngCopySubscribers, ClipboardPngCopyUrlAttributeSet as svgUrlAttributeNames, HttpWwwW3Org1999XlinkValue, svgNamespaceUriForCopy, HttpWwwW3Org2000XmlnsValue, HttpWwwW3OrgXML1998NamespaceValue } from "./png-copy";
-import { describeCaptureFailure } from "../../export/capture-warnings";
+import { describeCaptureFailure } from "../capture/capture-warnings";
 
 function containsSvgExternalResource(cssValue?: Dynamic): Dynamic {
   return (

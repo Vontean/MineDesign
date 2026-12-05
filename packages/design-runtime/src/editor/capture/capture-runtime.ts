@@ -1,8 +1,8 @@
 /** Restored application module; prepare first, initialize in original order. */
 import {
   type Dynamic,
-} from "../runtime-types";
-import { buildCaptureTemplate } from "../dependencies";
+} from "../../runtime-types";
+import { buildCaptureTemplate } from "../../dependencies";
 import { captureAnimationStates, captureAnimationStyles } from "./animation-snapshot";
 import { collectCssImageUrls, prepareWebGlCanvasCapture, replaceCssImageUrls, sanitizeXmlCharacters } from "./capture-assets";
 import { calculateFlowTail } from "./capture-flow";

@@ -26,7 +26,7 @@ export interface DownloadsBridge {
   dispose(): void;
 }
 
-/** 拒绝时给运行时读的错误：`code` 是 `declined` 或 `failed`（export/downloads.tsx 的 downloadErrorCode）。 */
+/** 拒绝时给运行时读的错误：`code` 是 `declined` 或 `failed`（platform/host-downloads.ts 的 downloadErrorCode）。 */
 class SaveFileError extends Error {
   readonly code: Exclude<SaveFileOutcome, 'saved'>;
   constructor(code: Exclude<SaveFileOutcome, 'saved'>) {
