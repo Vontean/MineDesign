@@ -216,10 +216,6 @@ import { installEditorClipboardTemplateFlattening } from "./editor/clipboard/tem
 import { installEditorInsertTargets } from "./editor/insert/targets";
 import { installEditorCssEditValidation } from "./editor/css/edit-validation";
 import { installEditorPickerHiddenTags } from "./editor/picker/hidden-tags";
-import { installEditorGeometrySnapping } from "./editor/geometry/snapping";
-import { installEditorGeometryResize } from "./editor/geometry/resize";
-import { installEditorGeometryRotation } from "./editor/geometry/rotation";
-import { installEditorGeometryPen } from "./editor/geometry/pen";
 import { installEditorSvgDrawing } from "./editor/svg/drawing";
 import { installEditorPickerRuntimeScript } from "./editor/picker/runtime-script";
 import { installEditorPickerBridge } from "./editor/picker/bridge";
@@ -326,8 +322,6 @@ import { installEditorVectorAnnotationPenEditor } from "./editor/vector/annotati
 import { installEditorVectorElementPenEditor } from "./editor/vector/element-pen-editor";
 import { installEditorMediaVideoPlayback } from "./editor/media/video-playback";
 import { installEditorSvgLayout } from "./editor/svg/layout";
-import { installEditorGeometryFlipElements } from "./editor/geometry/flip-elements";
-import { installEditorGeometryFlipAnnotations } from "./editor/geometry/flip-annotations";
 import { installCanvasImageDecodeScheduler } from "./canvas/image-decode-scheduler";
 import { installCanvasAnnotationShapeStyle } from "./canvas/annotation-shape-style";
 import { installCanvasShape } from "./canvas/shape";
@@ -465,7 +459,6 @@ import { installCanvasSpacePan } from "./canvas/space-pan";
 import { installCanvasKeyboardActivation } from "./canvas/keyboard-activation";
 import { installCommentsCanvasController } from "./comments/canvas-controller";
 import { installCanvasDeferredClick } from "./canvas/deferred-click";
-import { installGeometrySelectionTransform } from "./editor/geometry/selection-transform";
 import { installPropertiesSelectionQuickActions } from "./properties/selection-quick-actions";
 import { installPropertiesAnnotationQuickActions } from "./properties/annotation-quick-actions";
 import { installCanvasHeaderTheme } from "./canvas/header-theme";
@@ -476,7 +469,6 @@ import { installCanvasInteractionGeometry } from "./canvas/interaction-geometry"
 import { installCanvasFocusOverlay } from "./canvas/focus-overlay";
 import { installCanvasPlacementGhost } from "./canvas/placement-ghost";
 import { installCanvasHitTesting } from "./canvas/hit-testing";
-import { installGeometryCanvasSnapping } from "./editor/geometry/canvas-snapping";
 import { installCanvasInteractionLayer } from "./canvas/interaction-layer";
 import { installCanvasChrome } from "./canvas/chrome";
 import { installCanvasCreationPrompt } from "./canvas/creation-prompt";
@@ -794,10 +786,6 @@ export function createDesignRuntime(
     installEditorInsertTargets(),
     installEditorCssEditValidation(),
     installEditorPickerHiddenTags(),
-    installEditorGeometrySnapping(),
-    installEditorGeometryResize(),
-    installEditorGeometryRotation(),
-    installEditorGeometryPen(),
     installEditorSvgDrawing(),
     installEditorPickerRuntimeScript(),
     installEditorPickerBridge(),
@@ -904,8 +892,6 @@ export function createDesignRuntime(
     installEditorVectorElementPenEditor(),
     installEditorMediaVideoPlayback(),
     installEditorSvgLayout(),
-    installEditorGeometryFlipElements(),
-    installEditorGeometryFlipAnnotations(),
     installCanvasImageDecodeScheduler(),
     installCanvasAnnotationShapeStyle(),
     installCanvasShape(),
@@ -1043,7 +1029,6 @@ export function createDesignRuntime(
     installCanvasKeyboardActivation(),
     installCommentsCanvasController(),
     installCanvasDeferredClick(),
-    installGeometrySelectionTransform(),
     installPropertiesSelectionQuickActions(),
     installPropertiesAnnotationQuickActions(),
     installCanvasHeaderTheme(),
@@ -1054,7 +1039,6 @@ export function createDesignRuntime(
     installCanvasFocusOverlay(),
     installCanvasPlacementGhost(),
     installCanvasHitTesting(),
-    installGeometryCanvasSnapping(),
     installCanvasInteractionLayer(),
     installCanvasChrome(),
     installCanvasCreationPrompt(),

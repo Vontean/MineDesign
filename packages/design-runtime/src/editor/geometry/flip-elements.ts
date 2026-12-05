@@ -1,32 +1,30 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type { Point } from "../../contracts/geometry";
 import { getStyleProperty } from "../css/declarations";
 import { parseCssTransform, serializeCssTransform } from "../css/transforms";
 import { DcTplAttribute } from "../html/authoring";
 import { selectedRootElementIds } from "../selection/element-order";
+import type { SelectionModel } from "../selection/selection-model";
 import { inspectSvgArrow } from "../svg/arrows";
 import { setSvgLineEndpoints } from "../svg/layout";
 
-const GeometryFlipElementsLabel = (): string => uiMessage("inspector.flipElements.aComponentInstanceCanT");
-const ThisComponentManagesItselfSoItMessage = (): string => uiMessage("inspector.flipElements.thisComponentManagesItselfSo");
-const conditionalGroupFlipMessage = (): string => uiMessage("inspector.flipElements.aConditionalOrRepeatingGroup");
-const ThisOnlyWrapsOtherLayersSoMessage = (): string => uiMessage("inspector.flipElements.thisOnlyWrapsOtherLayers");
-const ThisHasNoWidthOfItsMessage = (): string => uiMessage("inspector.flipElements.thisHasNoWidthOf");
-const ThisHasNoHeightOfItsMessage = (): string => uiMessage("inspector.flipElements.thisHasNoHeightOf");
-const ThisIsnTShownOnThePageMessage = (): string => uiMessage("inspector.flipElements.thisIsnTShownOn");
-const codedTransformFlipMessage = (): string => uiMessage("inspector.flipElements.itsRotationOrScaleIs");
-const inlineTextFlipMessage = (): string => uiMessage("inspector.flipElements.partOfALineOf");
-const codedPositionFlipMessage = (): string => uiMessage("inspector.flipElements.itsPositionIsSetIn");
-const ThisRepeatedElementCanTBeFlippedMessage = (): string => uiMessage("inspector.flipElements.thisRepeatedElementCanT");
-const FlippingThisWayWouldnTChangeItMessage = (): string => uiMessage("inspector.flipElements.flippingThisWayWouldnT");
-const FinishEditingThisDrawingSPointsToMessage = (): string => uiMessage("inspector.flipElements.finishEditingThisDrawingS");
-const finishCroppingToFlipMessage = (): string => uiMessage("inspector.flipElements.finishCroppingToFlip");
-const CouldnTFlipRightNowTryAgainMessage = (): string => uiMessage("inspector.flipElements.couldnTFlipRightNow");
+export const GeometryFlipElementsLabel = (): string => uiMessage("inspector.flipElements.aComponentInstanceCanT");
+export const ThisComponentManagesItselfSoItMessage = (): string => uiMessage("inspector.flipElements.thisComponentManagesItselfSo");
+export const conditionalGroupFlipMessage = (): string => uiMessage("inspector.flipElements.aConditionalOrRepeatingGroup");
+export const ThisOnlyWrapsOtherLayersSoMessage = (): string => uiMessage("inspector.flipElements.thisOnlyWrapsOtherLayers");
+export const ThisHasNoWidthOfItsMessage = (): string => uiMessage("inspector.flipElements.thisHasNoWidthOf");
+export const ThisHasNoHeightOfItsMessage = (): string => uiMessage("inspector.flipElements.thisHasNoHeightOf");
+export const ThisIsnTShownOnThePageMessage = (): string => uiMessage("inspector.flipElements.thisIsnTShownOn");
+export const codedTransformFlipMessage = (): string => uiMessage("inspector.flipElements.itsRotationOrScaleIs");
+export const inlineTextFlipMessage = (): string => uiMessage("inspector.flipElements.partOfALineOf");
+export const codedPositionFlipMessage = (): string => uiMessage("inspector.flipElements.itsPositionIsSetIn");
+export const ThisRepeatedElementCanTBeFlippedMessage = (): string => uiMessage("inspector.flipElements.thisRepeatedElementCanT");
+export const FlippingThisWayWouldnTChangeItMessage = (): string => uiMessage("inspector.flipElements.flippingThisWayWouldnT");
+export const FinishEditingThisDrawingSPointsToMessage = (): string => uiMessage("inspector.flipElements.finishEditingThisDrawingS");
+export const finishCroppingToFlipMessage = (): string => uiMessage("inspector.flipElements.finishCroppingToFlip");
+export const CouldnTFlipRightNowTryAgainMessage = (): string => uiMessage("inspector.flipElements.couldnTFlipRightNow");
 // 拒绝原因 -> 被拒绝对象的描述；读取时取值，切换语言后立即生效
-const GeometryFlipElementsYtMytOytConfig = (): Record<string, string> => ({
+export const GeometryFlipElementsYtMytOytConfig = (): Record<string, string> => ({
   [GeometryFlipElementsLabel()]: uiMessage("inspector.flipElements.describeComponentInstance"),
   [ThisComponentManagesItselfSoItMessage()]: uiMessage("inspector.flipElements.describeSelfManagedComponent"),
   [conditionalGroupFlipMessage()]: uiMessage("inspector.flipElements.describeConditionalGroup"),
@@ -39,145 +37,157 @@ const GeometryFlipElementsYtMytOytConfig = (): Record<string, string> => ({
   [codedPositionFlipMessage()]: uiMessage("inspector.flipElements.describeCodedPosition"),
   [ThisRepeatedElementCanTBeFlippedMessage()]: uiMessage("inspector.flipElements.describeRepeatedElement"),
 });
-var GeometryFlipElementsTransformRotateScaleValues: Dynamic;
-var GeometryFlipElementsLimit: Dynamic;
-var minimumFlipOffset: Dynamic;
-var GeometryFlipElementsTranslateTranslatexTranslateyConfig: Dynamic;
-var GeometryFlipElementsDegRadTurnConfig: Dynamic;
-var GeometryFlipElementsHandler: Dynamic;
-var GeometryFlipElementsScIfScForPattern: Dynamic;
-function parseFlipInspection(rawInspection?: Dynamic): Dynamic {
-  if (typeof rawInspection != "object" || rawInspection === null) return null;
-  let inspection: Dynamic = rawInspection;
-  if (
-    typeof inspection.pose == "object" &&
-    inspection.pose !== null &&
-    inspection.pose.boxless === true
-  )
-    return {
-      boxless: true,
-    };
-  if (inspection.missing === true || inspection.rendered === false)
-    return {
-      unrendered: true,
-    };
-  if (
-    typeof inspection.computed != "object" ||
-    inspection.computed === null ||
-    typeof inspection.pose != "object" ||
-    inspection.pose === null
-  )
+
+/** 翻转方向：horizontal 左右翻转，vertical 上下翻转。 */
+export type FlipAxis = "horizontal" | "vertical";
+
+/**
+ * 画板里量到的元素状态（解析自画板脚本的回报）：
+ * boxless 无外框，unrendered 未显示，其余字段描述翻转前需要知道的布局。
+ */
+export interface FlipInspection {
+  boxless?: true;
+  unrendered?: true;
+  /** 元素中心相对自身变换原点的偏移。 */
+  centre?: Point;
+  inline?: true;
+  flat?: { x: boolean; y: boolean };
+  /** 计算样式里有 transform。 */
+  transformed?: true;
+  /** 计算样式里用了独立的 rotate、scale 或 translate 属性。 */
+  axisProps?: true;
+}
+
+/** 向画板量取元素翻转所需的计算样式与姿态；suppressTransform 为 true 时在去掉 transform 的状态下量。 */
+export type FlipMeasure = (tid: number, properties: string[], suppressTransform: boolean) => Promise<unknown>;
+
+/** 翻转结果：flipped 是已翻转的元素；refused 是被拒绝的原因（部分元素被拒绝时 flipped 仍包含其余元素）。 */
+export interface FlipOutcome {
+  flipped: number[];
+  refused?: string;
+}
+
+interface FlipTransform {
+  x: { value: number; unit: string };
+  y: { value: number; unit: string };
+  rotate: { value: number; unit: string };
+  scaleX: number;
+  scaleY: number;
+}
+
+interface SvgFlipEndpoints {
+  /** 箭头杆的检查结果。 */
+  arrow: { shaft: Element; sx: number; sy: number; ex: number; ey: number; legacy?: boolean };
+  shaftTid: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** 向画板量取的计算样式。 */
+const measuredProperties = ["transform", "rotate", "scale", "translate"];
+/** 坐标的合理上限，超出视为无效数据。 */
+const coordinateLimit = 1e5;
+/** 偏移小于这个值（像素）时翻转不需要补偿位置。 */
+const minimumFlipOffset = 1;
+/** 变换函数在 CSS 中允许的先后顺序：平移、旋转、缩放。 */
+const transformFunctionOrder: Record<string, number> = {
+  translate: 0,
+  translatex: 0,
+  translatey: 0,
+  rotate: 1,
+  scale: 2,
+  scalex: 2,
+  scaley: 2,
+};
+/** 角度单位换算成弧度的系数。 */
+const angleUnitToRadians: Record<string, number> = {
+  deg: Math.PI / 180,
+  rad: 1,
+  turn: 2 * Math.PI,
+  grad: Math.PI / 200,
+};
+const roundToHundredth = (amount: number): number => Math.round(amount * 100) / 100 || 0;
+const groupTagPattern = /^(sc-if|sc-for|helmet|sc-helmet)$/i;
+
+const asRecord = (value: unknown): Record<string, unknown> | null =>
+  typeof value == "object" && value !== null ? (value as Record<string, unknown>) : null;
+
+/** 把画板脚本回报的元素状态整理成 FlipInspection；格式不对（缺字段、坐标无效）时返回 null。 */
+function parseFlipInspection(rawInspection: unknown): FlipInspection | null {
+  const inspection = asRecord(rawInspection);
+  if (inspection === null) return null;
+  const pose = asRecord(inspection.pose);
+  if (pose !== null && pose.boxless === true) return { boxless: true };
+  if (inspection.missing === true || inspection.rendered === false) return { unrendered: true };
+  const computed = asRecord(inspection.computed);
+  if (computed === null || pose === null) return null;
+  const flatAxes = asRecord(pose.flat) ?? {};
+  const centrePoint = asRecord(pose.centre) ?? {};
+  const isValidCoordinate = (candidate: unknown): candidate is number =>
+    typeof candidate == "number" && Number.isFinite(candidate) && Math.abs(candidate) <= coordinateLimit;
+  if (!isValidCoordinate(centrePoint.x) || !isValidCoordinate(centrePoint.y) || typeof pose.inline != "boolean")
     return null;
-  let computed: Dynamic = inspection.computed,
-    pose: Dynamic = inspection.pose,
-    flatAxes: Dynamic =
-      typeof pose.flat == "object" && pose.flat !== null ? pose.flat : {},
-    centrePoint: Dynamic =
-      typeof pose.centre == "object" && pose.centre !== null
-        ? pose.centre
-        : {},
-    isValidCoordinate: Dynamic = (candidate?: Dynamic): Dynamic =>
-      typeof candidate == "number" &&
-      Number.isFinite(candidate) &&
-      Math.abs(candidate) <= GeometryFlipElementsLimit;
-  if (
-    !isValidCoordinate(centrePoint.x) ||
-    !isValidCoordinate(centrePoint.y) ||
-    typeof pose.inline != "boolean"
-  )
-    return null;
-  let hasComputedValue: Dynamic = (property?: Dynamic): Dynamic =>
-    typeof computed[property] == "string" &&
-    !["", "none"].includes(computed[property].trim());
+  const hasComputedValue = (property: string): boolean => {
+    const value = computed[property];
+    return typeof value == "string" && !["", "none"].includes(value.trim());
+  };
   return {
-    centre: {
-      x: centrePoint.x,
-      y: centrePoint.y,
-    },
-    ...(pose.inline
-      ? {
-          inline: true,
-        }
-      : {}),
-    ...(flatAxes.x === true || flatAxes.y === true
-      ? {
-          flat: {
-            x: flatAxes.x === true,
-            y: flatAxes.y === true,
-          },
-        }
-      : {}),
-    ...(hasComputedValue("transform")
-      ? {
-          transformed: true,
-        }
-      : {}),
+    centre: { x: centrePoint.x, y: centrePoint.y },
+    ...(pose.inline ? { inline: true as const } : {}),
+    ...(flatAxes.x === true || flatAxes.y === true ? { flat: { x: flatAxes.x === true, y: flatAxes.y === true } } : {}),
+    ...(hasComputedValue("transform") ? { transformed: true as const } : {}),
     ...(hasComputedValue("rotate") || hasComputedValue("scale") || hasComputedValue("translate")
-      ? {
-          axisProps: true,
-        }
+      ? { axisProps: true as const }
       : {}),
   };
 }
-async function inspectFlipSelection(
-  model?: Dynamic,
-  selection?: Dynamic,
-  measure?: Dynamic,
-): Promise<Dynamic> {
-  let inspectTarget: Dynamic = async (
-      tid?: Dynamic,
-      isTransformSuppressed?: Dynamic,
-    ): Promise<Dynamic> =>
-      parseFlipInspection(
-        await measure(
-          tid,
-          GeometryFlipElementsTransformRotateScaleValues,
-          isTransformSuppressed,
-        ).catch((): Dynamic => null),
-      ),
-    needsReinspection: Dynamic = (tid?: Dynamic, inspection?: Dynamic): Dynamic =>
-      inspection != null &&
-      inspection.unrendered !== true &&
-      (inspection.transformed === true) ===
-        ["", "none"].includes(
-          model.effectiveStyleValue(tid, "transform").trim(),
-        ),
-    targets: Dynamic = flipSelectionTargets(model, selection),
-    inspections: Dynamic = await Promise.all(
-      targets.map(async (tid?: Dynamic): Promise<Dynamic> => {
-        let firstInspection: Dynamic = await inspectTarget(tid, false);
-        return needsReinspection(tid, firstInspection) ? inspectTarget(tid, true) : firstInspection;
-      }),
-    );
-  return new Map(
-    targets.flatMap(
-      (tid?: Dynamic, targetIndex?: Dynamic): Dynamic =>
-        inspections[targetIndex] ? [[tid, inspections[targetIndex]]] : [],
-    ),
+
+/**
+ * 向画板量取要翻转的元素。已有 transform 的状态与计算样式对不上时，去掉 transform 再量一次。
+ * 返回量到的元素状态，量取失败或格式无效的元素不在结果里。
+ */
+export async function inspectFlipSelection(
+  model: SelectionModel,
+  selection: readonly number[],
+  measure: FlipMeasure,
+): Promise<Map<number, FlipInspection>> {
+  const inspectTarget = async (tid: number, isTransformSuppressed: boolean): Promise<FlipInspection | null> =>
+    parseFlipInspection(await measure(tid, measuredProperties, isTransformSuppressed).catch(() => null));
+  const needsReinspection = (tid: number, inspection: FlipInspection | null): boolean =>
+    inspection != null &&
+    inspection.unrendered !== true &&
+    (inspection.transformed === true) === ["", "none"].includes(model.effectiveStyleValue(tid, "transform").trim());
+  const targets = flipSelectionTargets(model, selection);
+  const inspections = await Promise.all(
+    targets.map(async (tid) => {
+      const firstInspection = await inspectTarget(tid, false);
+      return needsReinspection(tid, firstInspection) ? inspectTarget(tid, true) : firstInspection;
+    }),
   );
+  return new Map(targets.flatMap((tid, targetIndex): Array<[number, FlipInspection]> => {
+    const inspection = inspections[targetIndex];
+    return inspection ? [[tid, inspection]] : [];
+  }));
 }
-function isOrderedSimpleTransform(transformText?: Dynamic): Dynamic {
-  let index: Dynamic = 0;
-  for (let [, functionName] of transformText.matchAll(/([a-zA-Z]+)\(/g) as Dynamic) {
-    let lowerFunctionName: Dynamic = functionName.toLowerCase();
-    if (
-      !Object.hasOwn(
-        GeometryFlipElementsTranslateTranslatexTranslateyConfig,
-        lowerFunctionName,
-      ) ||
-      GeometryFlipElementsTranslateTranslatexTranslateyConfig[lowerFunctionName] < index
-    )
+
+/** transform 里的函数是否按平移、旋转、缩放的顺序出现（其他顺序翻转后会改变视觉效果）。 */
+function isOrderedSimpleTransform(transformText: string): boolean {
+  let index = 0;
+  for (const [, functionName] of transformText.matchAll(/([a-zA-Z]+)\(/g)) {
+    const lowerFunctionName = functionName!.toLowerCase();
+    if (!Object.hasOwn(transformFunctionOrder, lowerFunctionName) || transformFunctionOrder[lowerFunctionName]! < index)
       return false;
-    index = GeometryFlipElementsTranslateTranslatexTranslateyConfig[lowerFunctionName];
+    index = transformFunctionOrder[lowerFunctionName]!;
   }
   return true;
 }
-function serializeFlipTransform(transform?: Dynamic): Dynamic {
-  let formatNumber: Dynamic = (amount?: Dynamic, unit?: Dynamic): Dynamic =>
-      (/e/i.test(String(amount))
-        ? amount.toFixed(12).replace(/\.?0+$/, "")
-        : String(amount || 0)) + unit,
-    parts: Dynamic = [];
+
+function serializeFlipTransform(transform: FlipTransform): string {
+  const formatNumber = (amount: number, unit: string): string =>
+    (/e/i.test(String(amount)) ? amount.toFixed(12).replace(/\.?0+$/, "") : String(amount || 0)) + unit;
+  const parts: string[] = [];
   (transform.x.value !== 0 || transform.y.value !== 0) &&
     parts.push(
       "translate(" +
@@ -187,11 +197,7 @@ function serializeFlipTransform(transform?: Dynamic): Dynamic {
         ")",
     );
   transform.rotate.value !== 0 &&
-    parts.push(
-      "rotate(" +
-        formatNumber(transform.rotate.value, transform.rotate.unit || "deg") +
-        ")",
-    );
+    parts.push("rotate(" + formatNumber(transform.rotate.value, transform.rotate.unit || "deg") + ")");
   (transform.scaleX !== 1 || transform.scaleY !== 1) &&
     parts.push(
       transform.scaleX === transform.scaleY
@@ -200,283 +206,195 @@ function serializeFlipTransform(transform?: Dynamic): Dynamic {
           ? "scaleX(" + formatNumber(transform.scaleX, "") + ")"
           : transform.scaleX === 1
             ? "scaleY(" + formatNumber(transform.scaleY, "") + ")"
-            : "scale(" +
-              formatNumber(transform.scaleX, "") +
-              ", " +
-              formatNumber(transform.scaleY, "") +
-              ")",
+            : "scale(" + formatNumber(transform.scaleX, "") + ", " + formatNumber(transform.scaleY, "") + ")",
     );
   return parts.join(" ");
 }
-function flipElementTransform(
-  transformText?: Dynamic,
-  axis?: Dynamic,
-  centre?: Dynamic,
-): Dynamic {
-  let parsed: Dynamic = parseCssTransform(transformText);
+
+/**
+ * 翻转后的 transform 文本：取反旋转与对应轴的缩放，并按元素中心 centre 补偿平移，使元素留在原处。
+ * 返回 null 表示 transform 写法太复杂无法翻转；返回 "offset" 表示需要补偿位移但平移不是 px 单位。
+ */
+function flipElementTransform(transformText: string, axis: FlipAxis, centre?: Point | null): string | null {
+  const parsed: FlipTransform | null = parseCssTransform(transformText);
   if (!parsed || !isOrderedSimpleTransform(transformText ?? "")) return null;
-  let finiteOrZero: Dynamic = (candidate?: Dynamic): Dynamic =>
-      typeof candidate == "number" &&
-      Number.isFinite(candidate) &&
-      Math.abs(candidate) <= GeometryFlipElementsLimit
-        ? candidate
-        : 0,
-    radians: Dynamic =
-      parsed.rotate.value *
-      (GeometryFlipElementsDegRadTurnConfig[
-        parsed.rotate.unit.toLowerCase() || "deg"
-      ] ?? Math.PI / 180),
-    [centreX, centreY]: Dynamic = [
-      finiteOrZero(centre?.x) * parsed.scaleX,
-      finiteOrZero(centre?.y) * parsed.scaleY,
-    ],
-    offsetShift: Dynamic =
-      axis === "horizontal"
-        ? 2 * (Math.cos(radians) * centreX - Math.sin(radians) * centreY)
-        : 2 * (Math.sin(radians) * centreX + Math.cos(radians) * centreY),
-    needsOffset: Dynamic = Math.abs(offsetShift) >= minimumFlipOffset,
-    offsetAxis: Dynamic = axis === "horizontal" ? parsed.x : parsed.y;
-  if (needsOffset && offsetAxis.value !== 0 && offsetAxis.unit.toLowerCase() !== "px")
-    return "offset";
-  let offsetState: Dynamic = {
-    value: GeometryFlipElementsHandler(offsetAxis.value + offsetShift),
-    unit: "px",
-  };
+  const finiteOrZero = (candidate: unknown): number =>
+    typeof candidate == "number" && Number.isFinite(candidate) && Math.abs(candidate) <= coordinateLimit ? candidate : 0;
+  const radians = parsed.rotate.value * (angleUnitToRadians[parsed.rotate.unit.toLowerCase() || "deg"] ?? Math.PI / 180);
+  const [centreX, centreY] = [finiteOrZero(centre?.x) * parsed.scaleX, finiteOrZero(centre?.y) * parsed.scaleY];
+  const offsetShift =
+    axis === "horizontal"
+      ? 2 * (Math.cos(radians) * centreX - Math.sin(radians) * centreY)
+      : 2 * (Math.sin(radians) * centreX + Math.cos(radians) * centreY);
+  const needsOffset = Math.abs(offsetShift) >= minimumFlipOffset;
+  const offsetAxis = axis === "horizontal" ? parsed.x : parsed.y;
+  if (needsOffset && offsetAxis.value !== 0 && offsetAxis.unit.toLowerCase() !== "px") return "offset";
+  const offsetState = { value: roundToHundredth(offsetAxis.value + offsetShift), unit: "px" };
   return serializeFlipTransform({
     x: needsOffset && axis === "horizontal" ? offsetState : parsed.x,
     y: needsOffset && axis === "vertical" ? offsetState : parsed.y,
-    rotate: {
-      value: -parsed.rotate.value || 0,
-      unit: parsed.rotate.unit,
-    },
+    rotate: { value: -parsed.rotate.value || 0, unit: parsed.rotate.unit },
     scaleX: axis === "horizontal" ? -parsed.scaleX || 0 : parsed.scaleX,
     scaleY: axis === "vertical" ? -parsed.scaleY || 0 : parsed.scaleY,
   });
 }
-function flipSelectionTargets(model?: Dynamic, selection?: Dynamic): Dynamic {
-  let resolveTarget: Dynamic = (tid?: Dynamic): Dynamic => {
-    let element: Dynamic = model.element(tid),
-      flipTarget: Dynamic =
-        element?.tagName.toLowerCase() === "picture"
-          ? element.querySelector("img[" + DcTplAttribute + "]")
-          : null;
-    for (
-      let ancestor: Dynamic = element?.parentElement ?? null;
-      ancestor;
-      ancestor = ancestor.parentElement
-    )
+
+/**
+ * 实际要翻转的元素：选中根；picture 翻转它里面的 img，位于 svg 内的元素翻转最外层 svg。
+ */
+function flipSelectionTargets(model: SelectionModel, selection: readonly number[]): number[] {
+  const resolveTarget = (tid: number): number => {
+    const element = model.element(tid);
+    let flipTarget: Element | null =
+      element?.tagName.toLowerCase() === "picture" ? element.querySelector("img[" + DcTplAttribute + "]") : null;
+    for (let ancestor = element?.parentElement ?? null; ancestor; ancestor = ancestor.parentElement)
       ancestor.tagName.toLowerCase() === "svg" && (flipTarget = ancestor);
-    let resolvedTid: Dynamic = flipTarget
-      ? parseInt(flipTarget.getAttribute(DcTplAttribute) ?? "", 10)
-      : NaN;
+    const resolvedTid = flipTarget ? parseInt(flipTarget.getAttribute(DcTplAttribute) ?? "", 10) : NaN;
     return Number.isFinite(resolvedTid) ? resolvedTid : tid;
   };
   return selectedRootElementIds(model, [
-    ...new Set<number>(
-      selection
-        .filter((tid?: Dynamic): Dynamic => model.element(tid) != null)
-        .map(resolveTarget),
-    ),
+    ...new Set<number>(selection.filter((tid) => model.element(tid) != null).map(resolveTarget)),
   ]);
 }
-function getSvgFlipEndpoints(model?: Dynamic, tid?: Dynamic): Dynamic {
-  let svgElement: Dynamic =
-      model.tagName(tid) === "svg" ? model.element(tid) : null,
-    arrow: Dynamic = svgElement ? inspectSvgArrow(svgElement) : null,
-    transform: Dynamic = parseCssTransform(
-      model.effectiveStyleValue(tid, "transform"),
-    );
-  if (!arrow || !transform || serializeCssTransform(transform) !== "")
-    return null;
-  let shaftTid: Dynamic = parseInt(
-      arrow.shaft.getAttribute(DcTplAttribute) ?? "",
-      10,
-    ),
-    attributes: Dynamic = model.attributes(tid),
-    viewBox: Dynamic = (attributes.viewBox ?? "")
-      .trim()
-      .split(/[\s,]+/)
-      .map(Number);
+
+/** 画板里的 svg 直线或箭头：翻转时直接改端点而不是加 transform。不是这类 svg 时返回 null。 */
+function getSvgFlipEndpoints(model: SelectionModel, tid: number): SvgFlipEndpoints | null {
+  const svgElement = model.tagName(tid) === "svg" ? model.element(tid) : null;
+  const arrow: SvgFlipEndpoints["arrow"] | null = svgElement ? inspectSvgArrow(svgElement) : null;
+  const transform = parseCssTransform(model.effectiveStyleValue(tid, "transform"));
+  if (!arrow || !transform || serializeCssTransform(transform) !== "") return null;
+  const shaftTid = parseInt(arrow.shaft.getAttribute(DcTplAttribute) ?? "", 10);
+  const attributes = model.attributes(tid);
+  const viewBox = (attributes.viewBox ?? "").trim().split(/[\s,]+/).map(Number);
   return !Number.isFinite(shaftTid) ||
     viewBox.length !== 4 ||
-    viewBox.some((coordinate?: Dynamic): Dynamic => !Number.isFinite(coordinate)) ||
-    !(viewBox[2] > 0) ||
-    !(viewBox[3] > 0) ||
-    !/^(none|xMidYMid)\b/.test(
-      (attributes.preserveAspectRatio ?? "xMidYMid").trim(),
-    )
+    viewBox.some((coordinate) => !Number.isFinite(coordinate)) ||
+    !(viewBox[2]! > 0) ||
+    !(viewBox[3]! > 0) ||
+    !/^(none|xMidYMid)\b/.test((attributes.preserveAspectRatio ?? "xMidYMid").trim())
     ? null
-    : {
-        shaft: arrow,
-        shaftTid: shaftTid,
-        x: viewBox[0],
-        y: viewBox[1],
-        w: viewBox[2],
-        h: viewBox[3],
-      };
+    : { arrow, shaftTid, x: viewBox[0]!, y: viewBox[1]!, w: viewBox[2]!, h: viewBox[3]! };
 }
+
+/**
+ * 单个元素不能翻转的原因（已本地化的提示文案）；可以翻转时返回 undefined。
+ * “翻转不会有变化”也算一种原因。inspection 为空表示还没有量到元素状态。
+ */
 function elementFlipRefusal(
-  model?: Dynamic,
-  tid?: Dynamic,
-  inspection?: Dynamic,
-  axis?: Dynamic,
-): Dynamic {
-  let tagName: Dynamic = model.tagName(tid) ?? "";
-  if (tagName === "dc-import" || tagName === "x-import")
-    return GeometryFlipElementsLabel();
-  if (GeometryFlipElementsScIfScForPattern.test(tagName))
-    return conditionalGroupFlipMessage();
-  if (model.isUneditable(tid))
-    return ThisComponentManagesItselfSoItMessage();
+  model: SelectionModel,
+  tid: number,
+  inspection: FlipInspection | null | undefined,
+  axis: FlipAxis,
+): string | undefined {
+  const tagName = model.tagName(tid) ?? "";
+  if (tagName === "dc-import" || tagName === "x-import") return GeometryFlipElementsLabel();
+  if (groupTagPattern.test(tagName)) return conditionalGroupFlipMessage();
+  if (model.isUneditable(tid)) return ThisComponentManagesItselfSoItMessage();
   if (!inspection) return CouldnTFlipRightNowTryAgainMessage();
   if (inspection.boxless) return ThisOnlyWrapsOtherLayersSoMessage();
   if (inspection.unrendered) return ThisIsnTShownOnThePageMessage();
-  let transformText: Dynamic = model.effectiveStyleValue(tid, "transform");
-  if (
-    inspection.axisProps ||
-    (inspection.transformed && ["", "none"].includes(transformText.trim()))
-  )
+  const transformText = model.effectiveStyleValue(tid, "transform");
+  if (inspection.axisProps || (inspection.transformed && ["", "none"].includes(transformText.trim())))
     return codedTransformFlipMessage();
-  let endpoints: Dynamic = getSvgFlipEndpoints(model, tid);
+  const endpoints = getSvgFlipEndpoints(model, tid);
   if (endpoints)
     return (
       axis === "horizontal"
-        ? endpoints.shaft.sx === endpoints.shaft.ex &&
-          2 * endpoints.x + endpoints.w === 2 * endpoints.shaft.sx
-        : endpoints.shaft.sy === endpoints.shaft.ey &&
-          2 * endpoints.y + endpoints.h === 2 * endpoints.shaft.sy
+        ? endpoints.arrow.sx === endpoints.arrow.ex && 2 * endpoints.x + endpoints.w === 2 * endpoints.arrow.sx
+        : endpoints.arrow.sy === endpoints.arrow.ey && 2 * endpoints.y + endpoints.h === 2 * endpoints.arrow.sy
     )
       ? FlippingThisWayWouldnTChangeItMessage()
       : undefined;
   if (inspection.inline) return inlineTextFlipMessage();
   if (axis === "horizontal" ? inspection.flat?.x : inspection.flat?.y)
-    return axis === "horizontal"
-      ? ThisHasNoWidthOfItsMessage()
-      : ThisHasNoHeightOfItsMessage();
-  let flippedTransform: Dynamic = flipElementTransform(transformText, axis, inspection.centre);
+    return axis === "horizontal" ? ThisHasNoWidthOfItsMessage() : ThisHasNoHeightOfItsMessage();
+  const flippedTransform = flipElementTransform(transformText, axis, inspection.centre);
   return flippedTransform === null
     ? codedTransformFlipMessage()
     : flippedTransform === "offset"
       ? codedPositionFlipMessage()
-      : model.isLoopDriven(tid) &&
-          flippedTransform !== flipElementTransform(transformText, axis)
+      : model.isLoopDriven(tid) && flippedTransform !== flipElementTransform(transformText, axis)
         ? ThisRepeatedElementCanTBeFlippedMessage()
         : undefined;
 }
+
+/** 选区能否翻转的第一条拒绝原因；只要有一个元素可以翻转就返回 undefined。 */
 function selectionFlipRefusal(
-  model?: Dynamic,
-  selection?: Dynamic,
-  axis?: Dynamic,
-  inspections?: Dynamic,
-): Dynamic {
-  let firstRefusal: Dynamic;
-  for (let tid of flipSelectionTargets(model, selection) as Dynamic) {
-    let refusal: Dynamic = elementFlipRefusal(
-      model,
-      tid,
-      inspections.get(tid),
-      axis,
-    );
+  model: SelectionModel,
+  selection: readonly number[],
+  axis: FlipAxis,
+  inspections: ReadonlyMap<number, FlipInspection>,
+): string | undefined {
+  let firstRefusal: string | undefined;
+  for (const tid of flipSelectionTargets(model, selection)) {
+    const refusal = elementFlipRefusal(model, tid, inspections.get(tid), axis);
     if (refusal === undefined) return;
     firstRefusal ??= refusal;
   }
   return firstRefusal;
 }
-function canFlipSelection(
-  model?: Dynamic,
-  selection?: Dynamic,
-  axis?: Dynamic,
-): Dynamic {
+
+/**
+ * 不向画板量取状态，先按元素类型、样式写法判断选区能否翻转（用于启用或禁用菜单项）。
+ * 可以翻转返回 undefined，否则返回第一条拒绝原因。位置补偿要等量取后才知道，这里按中心在原点估计。
+ */
+export function canFlipSelection(model: SelectionModel, selection: readonly number[], axis: FlipAxis): string | undefined {
   return selectionFlipRefusal(
     model,
     selection,
     axis,
-    new Map(
-      flipSelectionTargets(model, selection).map(
-        (tid?: Dynamic): Dynamic => [
-          tid,
-          {
-            centre: {
-              x: 0,
-              y: 0,
-            },
-          },
-        ],
-      ),
-    ),
+    new Map(flipSelectionTargets(model, selection).map((tid): [number, FlipInspection] => [tid, { centre: { x: 0, y: 0 } }])),
   );
 }
-function selectionNeedsFlipInspection(
-  model?: Dynamic,
-  selection?: Dynamic,
-  inspections?: Dynamic,
-): Dynamic {
+
+/** 是否有元素只因为还没量取状态而无法判断（需要先调用 inspectFlipSelection）。 */
+export function selectionNeedsFlipInspection(
+  model: SelectionModel,
+  selection: readonly number[],
+  inspections: ReadonlyMap<number, FlipInspection>,
+): boolean {
   return flipSelectionTargets(model, selection).some(
-    (tid?: Dynamic): Dynamic =>
-      elementFlipRefusal(model, tid, inspections.get(tid), "horizontal") ===
-      CouldnTFlipRightNowTryAgainMessage(),
+    (tid) => elementFlipRefusal(model, tid, inspections.get(tid), "horizontal") === CouldnTFlipRightNowTryAgainMessage(),
   );
 }
-function flipModelSelection(
-  model?: Dynamic,
-  selection?: Dynamic,
-  axis?: Dynamic,
-  inspections?: Dynamic,
-): Dynamic {
-  let targets: Dynamic = flipSelectionTargets(model, selection),
-    refusals: Dynamic = targets.map(
-      (tid?: Dynamic): Dynamic =>
-        elementFlipRefusal(model, tid, inspections.get(tid), axis),
-    );
+
+/**
+ * 翻转选区里的元素：普通元素改写 transform（取反缩放与旋转并补偿位置），svg 直线与箭头改端点。
+ * 返回 flipped（已翻转的元素）与 refused：
+ * 有元素还没量到状态时整体不翻转并要求重试；否则无法翻转的元素被跳过，refused 是第一条非“没有变化”的原因，
+ * 全部没有翻转时取第一条原因。
+ */
+export function flipModelSelection(
+  model: SelectionModel,
+  selection: readonly number[],
+  axis: FlipAxis,
+  inspections: ReadonlyMap<number, FlipInspection>,
+): FlipOutcome {
+  const targets = flipSelectionTargets(model, selection);
+  const refusals = targets.map((tid) => elementFlipRefusal(model, tid, inspections.get(tid), axis));
   if (refusals.includes(CouldnTFlipRightNowTryAgainMessage()))
-    return {
-      flipped: [],
-      refused: CouldnTFlipRightNowTryAgainMessage(),
-    };
-  let flippedTids: Dynamic = [],
-    roundCoordinate: Dynamic = (amount?: Dynamic): Dynamic =>
-      Math.round(amount * 1e4) / 1e4 || 0,
-    flipXCoordinate: Dynamic = (endpoints?: Dynamic, x?: Dynamic): Dynamic =>
-      axis === "horizontal"
-        ? roundCoordinate(2 * endpoints.x + endpoints.w - x)
-        : x,
-    flipYCoordinate: Dynamic = (endpoints?: Dynamic, y?: Dynamic): Dynamic =>
-      axis === "vertical"
-        ? roundCoordinate(2 * endpoints.y + endpoints.h - y)
-        : y;
-  targets.forEach((tid?: Dynamic, targetIndex?: Dynamic): Dynamic => {
+    return { flipped: [], refused: CouldnTFlipRightNowTryAgainMessage() };
+  const flippedTids: number[] = [];
+  const roundCoordinate = (amount: number): number => Math.round(amount * 1e4) / 1e4 || 0;
+  const flipXCoordinate = (endpoints: SvgFlipEndpoints, x: number): number =>
+    axis === "horizontal" ? roundCoordinate(2 * endpoints.x + endpoints.w - x) : x;
+  const flipYCoordinate = (endpoints: SvgFlipEndpoints, y: number): number =>
+    axis === "vertical" ? roundCoordinate(2 * endpoints.y + endpoints.h - y) : y;
+  targets.forEach((tid, targetIndex) => {
     if (refusals[targetIndex] !== undefined) return;
-    let endpoints: Dynamic = getSvgFlipEndpoints(model, tid);
+    const endpoints = getSvgFlipEndpoints(model, tid);
     if (endpoints) {
-      let {
-        shaft: shaft,
-        sx: startX,
-        sy: startY,
-        ex: endX,
-        ey: endY,
-        legacy: isLegacy,
-      }: Dynamic = endpoints.shaft;
+      const { shaft, sx: startX, sy: startY, ex: endX, ey: endY, legacy: isLegacy } = endpoints.arrow;
       if (isLegacy) {
-        let pathNumbers: Dynamic = (shaft.getAttribute("d") ?? "")
-            .match(/[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g)
-            .map(Number),
-          pathPoint: Dynamic = (pointIndex?: Dynamic): Dynamic =>
-            String(flipXCoordinate(endpoints, pathNumbers[2 * pointIndex])) +
-            " " +
-            String(flipYCoordinate(endpoints, pathNumbers[2 * pointIndex + 1]));
+        const pathNumbers = (shaft.getAttribute("d") ?? "").match(/[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g)!.map(Number);
+        const pathPoint = (pointIndex: number): string =>
+          String(flipXCoordinate(endpoints, pathNumbers[2 * pointIndex]!)) +
+          " " +
+          String(flipYCoordinate(endpoints, pathNumbers[2 * pointIndex + 1]!));
         model.setAttribute(
           endpoints.shaftTid,
           "d",
-          "M " +
-            pathPoint(0) +
-            " L " +
-            pathPoint(1) +
-            " M " +
-            pathPoint(2) +
-            " L " +
-            pathPoint(3) +
-            " L " +
-            pathPoint(4),
+          "M " + pathPoint(0) + " L " + pathPoint(1) + " M " + pathPoint(2) + " L " + pathPoint(3) + " L " + pathPoint(4),
         );
       } else
         setSvgLineEndpoints(
@@ -488,49 +406,28 @@ function flipModelSelection(
           flipYCoordinate(endpoints, endY),
         );
     } else {
-      let flippedTransform: Dynamic = flipElementTransform(
-          model.effectiveStyleValue(tid, "transform"),
-          axis,
-          inspections.get(tid)?.centre,
-        ),
-        hadAuthoredTransform: Dynamic =
-          getStyleProperty(
-            model.classOnlyStyleAttr(tid),
-            "transform",
-          ) !== "";
-      model.setStyleProperty(
-        tid,
-        "transform",
-        flippedTransform || (hadAuthoredTransform ? "none" : null),
+      const flippedTransform = flipElementTransform(
+        model.effectiveStyleValue(tid, "transform"),
+        axis,
+        inspections.get(tid)?.centre,
       );
+      const hadAuthoredTransform = getStyleProperty(model.classOnlyStyleAttr(tid), "transform") !== "";
+      model.setStyleProperty(tid, "transform", flippedTransform || (hadAuthoredTransform ? "none" : null));
     }
     flippedTids.push(tid);
   });
-  let refusal: Dynamic =
-    refusals.find(
-      (candidate?: Dynamic): Dynamic =>
-        candidate !== undefined &&
-        candidate !== FlippingThisWayWouldnTChangeItMessage(),
-    ) ??
-    (flippedTids.length === 0
-      ? refusals.find((candidate?: Dynamic): Dynamic => candidate !== undefined)
-      : undefined);
-  return refusal === undefined
-    ? {
-        flipped: flippedTids,
-      }
-    : {
-        flipped: flippedTids,
-        refused: refusal,
-      };
+  const refusal =
+    refusals.find((candidate) => candidate !== undefined && candidate !== FlippingThisWayWouldnTChangeItMessage()) ??
+    (flippedTids.length === 0 ? refusals.find((candidate) => candidate !== undefined) : undefined);
+  return refusal === undefined ? { flipped: flippedTids } : { flipped: flippedTids, refused: refusal };
 }
-function partialFlipMessage(
-  reason?: Dynamic,
-  hasFlipped?: Dynamic,
-  reasons: Dynamic = {},
-): Dynamic {
-  let description: Dynamic =
-    GeometryFlipElementsYtMytOytConfig()[reason] ?? reasons[reason];
+
+/**
+ * 部分元素被拒绝时给用户的提示：hasFlipped 为 true 说明其余元素已翻转，提示哪类对象没翻转；
+ * 否则直接给出拒绝原因（补句号）。reasons 补充 GeometryFlipElementsYtMytOytConfig 里没有的原因描述。
+ */
+export function partialFlipMessage(reason: string, hasFlipped: boolean, reasons: Record<string, string> = {}): string {
+  const description = GeometryFlipElementsYtMytOytConfig()[reason] ?? reasons[reason];
   return hasFlipped
     ? description !== undefined
       ? uiMessage("inspector.flipElements.couldnTFlipPart", { what: description })
@@ -538,72 +435,4 @@ function partialFlipMessage(
     : reason.endsWith(".")
       ? reason
       : reason + ".";
-}
-export {
-  canFlipSelection,
-  CouldnTFlipRightNowTryAgainMessage,
-  elementFlipRefusal,
-  FinishEditingThisDrawingSPointsToMessage,
-  flipElementTransform,
-  flipModelSelection,
-  FlippingThisWayWouldnTChangeItMessage,
-  flipSelectionTargets,
-  GeometryFlipElementsDegRadTurnConfig,
-  GeometryFlipElementsHandler,
-  GeometryFlipElementsLabel,
-  conditionalGroupFlipMessage,
-  codedTransformFlipMessage,
-  inlineTextFlipMessage,
-  codedPositionFlipMessage,
-  finishCroppingToFlipMessage,
-  GeometryFlipElementsLimit,
-  minimumFlipOffset,
-  GeometryFlipElementsScIfScForPattern,
-  GeometryFlipElementsTransformRotateScaleValues,
-  GeometryFlipElementsTranslateTranslatexTranslateyConfig,
-  GeometryFlipElementsYtMytOytConfig,
-  getSvgFlipEndpoints,
-  inspectFlipSelection,
-  isOrderedSimpleTransform,
-  parseFlipInspection,
-  partialFlipMessage,
-  selectionFlipRefusal,
-  selectionNeedsFlipInspection,
-  serializeFlipTransform,
-  ThisComponentManagesItselfSoItMessage,
-  ThisHasNoHeightOfItsMessage,
-  ThisHasNoWidthOfItsMessage,
-  ThisIsnTShownOnThePageMessage,
-  ThisOnlyWrapsOtherLayersSoMessage,
-  ThisRepeatedElementCanTBeFlippedMessage,
-};
-export function installEditorGeometryFlipElements(): () => void {
-  return () => {
-    GeometryFlipElementsTransformRotateScaleValues = [
-      "transform",
-      "rotate",
-      "scale",
-      "translate",
-    ];
-    GeometryFlipElementsLimit = 1e5;
-    minimumFlipOffset = 1;
-    GeometryFlipElementsTranslateTranslatexTranslateyConfig = {
-      translate: 0,
-      translatex: 0,
-      translatey: 0,
-      rotate: 1,
-      scale: 2,
-      scalex: 2,
-      scaley: 2,
-    };
-    GeometryFlipElementsDegRadTurnConfig = {
-      deg: Math.PI / 180,
-      rad: 1,
-      turn: 2 * Math.PI,
-      grad: Math.PI / 200,
-    };
-    GeometryFlipElementsHandler = (amount?: Dynamic): Dynamic =>
-      Math.round(amount * 100) / 100 || 0;
-    GeometryFlipElementsScIfScForPattern = /^(sc-if|sc-for|helmet|sc-helmet)$/i;
-  };
 }
