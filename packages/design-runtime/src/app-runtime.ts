@@ -125,7 +125,6 @@ import { installPlatformHealthAndAnalytics } from "./platform/health-and-analyti
 import { installExportPdfUnicodeFont } from "./export/pdf/unicode-font";
 import { installExportPdfTextEncoding } from "./export/pdf/text-encoding";
 import { installExportPdfTextOperators } from "./export/pdf/text-operators";
-import { installExportPdfLanguage } from "./export/pdf/language";
 import { installExportPdfDocument } from "./export/pdf/document";
 import { installExportPdfCapture } from "./export/pdf/capture";
 import { installPlatformDocumentValues } from "./platform/document-values";
@@ -658,7 +657,6 @@ export function createDesignRuntime(
     installExportPdfUnicodeFont(),
     installExportPdfTextEncoding(),
     installExportPdfTextOperators(),
-    installExportPdfLanguage(),
     installExportPdfDocument(),
     installExportPdfCapture(),
     installPlatformDocumentValues(),

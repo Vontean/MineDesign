@@ -1,9 +1,4 @@
-/** CSS 里的一处 `url(...)`：`full` 是原文，`url` 是地址，`d` 是替换成的 data URL。 */
-export interface CssImageUrl {
-  full: string;
-  url: string;
-  d?: string;
-}
+import type { CssImageUrl, EmbeddedCssImageUrl } from "../../contracts/export";
 
 /** WebGL 画布的快照记录：`c` 画布，`m` 存放截到的 data URL。 */
 interface WebGlCanvasRecord {
@@ -50,7 +45,7 @@ function collectCssImageUrls(cssText?: string): CssImageUrl[] {
   return items;
 }
 /** 把 `collectCssImageUrls` 收集到的地址替换成各自的 data URL（`d`）。 */
-function replaceCssImageUrls(cssText: string, items: readonly CssImageUrl[]): string {
+function replaceCssImageUrls(cssText: string, items: readonly EmbeddedCssImageUrl[]): string {
   let value = cssText;
   for (let index = 0; index < items.length; index++)
     value = value
