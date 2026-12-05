@@ -821,7 +821,7 @@
 .ds-files-section:not(.ds-files-section-first)::before {
   content: "";
   position: absolute;
-  top: 5px;
+  top: 14px;
   left: calc(var(--mdn-row-inset) + 8px);
   right: calc(var(--mdn-row-inset) + 10px);
   height: 1px;
@@ -846,8 +846,20 @@
   background: var(--mdn-ghost-hover);
 }
 
-.ds-files-row[aria-selected="true"] {
-  background: var(--mdn-ghost-active);
+.ds-files-row[aria-selected="true"],
+.ds-files-row[aria-selected="true"]:hover {
+  background: var(--mdn-accent);
+}
+
+.ds-files-row[aria-selected="true"] .ds-files-row-name {
+  color: var(--mdn-on-accent);
+  font-weight: var(--mdn-weight-medium);
+}
+
+.ds-files-row[aria-selected="true"] .ds-files-row-kind,
+.ds-files-row[aria-selected="true"] .ds-files-row-size,
+.ds-files-row[aria-selected="true"] [data-testid="files-browser-caret"] {
+  color: color-mix(in srgb, var(--mdn-on-accent) 75%, transparent);
 }
 
 .ds-files-row[aria-disabled="true"]:hover {
@@ -887,8 +899,9 @@
 }
 
 .ds-files-row[aria-selected="true"] .ds-files-icon {
-  background: var(--mdn-surface);
-  box-shadow: 0 0 0 .5px var(--mdn-border-strong);
+  background: color-mix(in srgb, var(--mdn-on-accent) 18%, transparent);
+  box-shadow: none;
+  color: var(--mdn-on-accent);
 }
 
 .ds-files-icon[data-type="folder"] {

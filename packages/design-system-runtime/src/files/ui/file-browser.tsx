@@ -183,7 +183,7 @@ function FilesBrowser({
       });
       let value = items.map((source: VirtualFileItem) =>
         source.kind === "section"
-          ? FILE_BROWSER_SECTION_HEIGHT
+          ? (source.first ? FILE_BROWSER_SECTION_HEIGHT : FILE_BROWSER_SECTION_HEIGHT + 16)
           : FILE_BROWSER_ROW_HEIGHT,
       );
       return {
@@ -803,7 +803,7 @@ function FileBrowserSectionHeading({
         first && "ds-files-section-first",
       )}
       style={{
-        height: FILE_BROWSER_SECTION_HEIGHT,
+        height: first ? FILE_BROWSER_SECTION_HEIGHT : FILE_BROWSER_SECTION_HEIGHT + 16,
         top: top,
       }}
     >
@@ -1827,7 +1827,7 @@ export function installFilesUiFileBrowser(): () => void {
     FILE_BROWSER_ROW_HEIGHT = 44;
     FILE_BROWSER_SELECTED_FORCED_COLORS_CLASS =
       "forced-colors:forced-color-adjust-none forced-colors:text-[color:HighlightText]";
-    FILE_BROWSER_SECTION_HEIGHT = 36;
+    FILE_BROWSER_SECTION_HEIGHT = 32;
     FILE_BROWSER_ROW_ICON_SIZE = 28;
     FILE_BROWSER_PREVIEW_WIDTH = 1200;
     FILE_BROWSER_PREVIEW_HEIGHT = 800;
