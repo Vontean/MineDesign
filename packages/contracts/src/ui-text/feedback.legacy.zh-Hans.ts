@@ -16,7 +16,7 @@ export const zh: typeof en = {
   locate: (label: string) => `在画板中定位：${label}`,
   composeTitle: '添加评论',
   commentField: '评论内容',
-  commentPlaceholder: '添加评论，输入 @ 引用组件、设计变量、素材或画板…',
+  commentPlaceholder: '添加评论，@ 引用对象…',
   add: '添加',
   close: '关闭',
   saveTimeout: "\u4FDD\u5B58\u8D85\u65F6\uFF0C\u53CD\u9988\u5DF2\u4FDD\u7559\uFF0C\u53EF\u91CD\u8BD5\u3002",
