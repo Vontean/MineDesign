@@ -163,7 +163,38 @@ const fontConsumptionGuide: (
     "- **Any other page:** " + OTHER_PAGE_FONT_GUIDANCE,
   ];
 };
-var COLOR_DOCUMENTATION_GROUPS: M.ColorDocumentationGroup[];
+const COLOR_DOCUMENTATION_GROUPS: M.ColorDocumentationGroup[] = [
+  {
+    key: "surface",
+    get title() { return uiMessage("design-system.documentation.surfaces"); },
+    test: /^(?:surface|page|backdrop|background|canvas|paper|ground)/,
+  },
+  {
+    key: "text",
+    get title() { return uiMessage("design-system.documentation.text"); },
+    test: /^(?:text|oncolor|ink|fg|foreground)/,
+  },
+  {
+    key: "fill",
+    get title() { return uiMessage("design-system.documentation.fillsAndStatusBackgrounds"); },
+    test: /^(?:fill|on|bg|accent)-/,
+  },
+  {
+    key: "border",
+    get title() { return uiMessage("design-system.documentation.bordersAndRings"); },
+    test: /^(?:border|ring|alpha|shadow-color|divider|stroke|outline|hairline)/,
+  },
+  {
+    key: "chart",
+    get title() { return uiMessage("design-system.documentation.charts"); },
+    test: /^chart-/,
+  },
+  {
+    key: "palette",
+    get title() { return uiMessage("design-system.documentation.paletteRampsAndBrand"); },
+    test: /^/,
+  },
+];
 const COLOR_INTERACTION_SUFFIX_PATTERN: RegExp = /-(?:hover|hovered|active|pressed|disabled|focus)$/;
 const PALETTE_RAMP_TOKEN_PATTERN: RegExp = /^([a-z]+)-(\d+)$/;
 const makeApiDocumentationCard: (
@@ -3878,39 +3909,3 @@ export {
   unicodeCharacterCount,
   uniqueValues,
 };
-export function installModelDocumentation(): () => void {
-  return () => {
-    COLOR_DOCUMENTATION_GROUPS = [
-      {
-        key: "surface",
-        get title() { return uiMessage("design-system.documentation.surfaces"); },
-        test: /^(?:surface|page|backdrop|background|canvas|paper|ground)/,
-      },
-      {
-        key: "text",
-        get title() { return uiMessage("design-system.documentation.text"); },
-        test: /^(?:text|oncolor|ink|fg|foreground)/,
-      },
-      {
-        key: "fill",
-        get title() { return uiMessage("design-system.documentation.fillsAndStatusBackgrounds"); },
-        test: /^(?:fill|on|bg|accent)-/,
-      },
-      {
-        key: "border",
-        get title() { return uiMessage("design-system.documentation.bordersAndRings"); },
-        test: /^(?:border|ring|alpha|shadow-color|divider|stroke|outline|hairline)/,
-      },
-      {
-        key: "chart",
-        get title() { return uiMessage("design-system.documentation.charts"); },
-        test: /^chart-/,
-      },
-      {
-        key: "palette",
-        get title() { return uiMessage("design-system.documentation.paletteRampsAndBrand"); },
-        test: /^/,
-      },
-    ];
-  };
-}

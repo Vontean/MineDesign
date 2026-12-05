@@ -7,7 +7,12 @@ import { BLOB_ID_PATTERN, canUseStoragePointer, fileExtension, isHeldFilePointer
 import { DESIGN_SYSTEM_INLINE_LIMITS, KIBIBYTE, MEBIBYTE, parseManifest } from "./file-table";
 
 const SVG_MIME_TYPE: string = "image/svg+xml";
-var BLOB_STORAGE_LIMITS: Storage.StorageLimits;
+const BLOB_STORAGE_LIMITS: Storage.StorageLimits = {
+  file: 20 * MEBIBYTE,
+  svgFile: 2 * MEBIBYTE,
+  total: 1024 * MEBIBYTE,
+  files: 5000,
+};
 const BLOB_STORAGE_MIME_TYPES: Record<string, string> = {
   png: "image/png",
   jpg: "image/jpeg",
@@ -29,10 +34,12 @@ const BLOB_STORAGE_MIME_TYPES: Record<string, string> = {
 const BLOB_STORAGE_ACCEPTED_MIME_TYPES: Set<string> = new Set(
   Object.values(BLOB_STORAGE_MIME_TYPES),
 );
-var MAX_INLINE_FONT_BYTESModelStorage: number;
-var MAX_INLINE_ASSET_BYTESModelStorage: number;
+const MAX_INLINE_FONT_BYTESModelStorage: number = Math.floor((DESIGN_SYSTEM_INLINE_LIMITS.font * 3) / 4) - 1024;
+const MAX_INLINE_ASSET_BYTESModelStorage: number = Math.floor((DESIGN_SYSTEM_INLINE_LIMITS.asset * 3) / 4) - 1024;
 const FIGMA_FILE_REFUSAL_MESSAGE: string = ".fig files can’t be used here directly";
-var INLINE_NO_ROOM_MESSAGE: string;
+const INLINE_NO_ROOM_MESSAGE: string = "no room: the page holds " +
+  formatUploadBytes(DESIGN_SYSTEM_INLINE_LIMITS.total) +
+  " in all — remove something first";
 const BLOB_STORE_UNAVAILABLE_MESSAGE: string = "large-file storage isn’t available in this view";
 const EMPTY_STORAGE_CATALOG: Model.StorageCatalog = {
   files: {},
@@ -753,21 +760,3 @@ export {
   uniqueStoredBlobBytes,
   uniqueStoredBlobCount,
 };
-export function installModelStorage(): () => void {
-  return () => {
-    BLOB_STORAGE_LIMITS = {
-      file: 20 * MEBIBYTE,
-      svgFile: 2 * MEBIBYTE,
-      total: 1024 * MEBIBYTE,
-      files: 5000,
-    };
-    MAX_INLINE_FONT_BYTESModelStorage =
-      Math.floor((DESIGN_SYSTEM_INLINE_LIMITS.font * 3) / 4) - 1024;
-    MAX_INLINE_ASSET_BYTESModelStorage =
-      Math.floor((DESIGN_SYSTEM_INLINE_LIMITS.asset * 3) / 4) - 1024;
-    INLINE_NO_ROOM_MESSAGE =
-      "no room: the page holds " +
-      formatUploadBytes(DESIGN_SYSTEM_INLINE_LIMITS.total) +
-      " in all — remove something first";
-  };
-}

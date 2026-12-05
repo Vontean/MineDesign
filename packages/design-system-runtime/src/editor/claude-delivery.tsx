@@ -41,7 +41,9 @@ const CLAUDE_SELECTION_LABEL_MAX: number = 120;
 const CLAUDE_REQUEST_MAX: number = 2000;
 const CLAUDE_PAYLOAD_MAX: number = 4000;
 const CLAUDE_SEND_TIMEOUT_MS: number = 4000;
-var ClaudeRequestTimeoutError: new (message?: string) => Error;
+const ClaudeRequestTimeoutError: new (message?: string) => Error = class ClaudeRequestTimeoutError extends (
+  Error
+) {};
 const UNSAFE_CLAUDE_REQUEST_CHARACTERS: RegExp = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u2028\u2029\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180B-\u180F\u200B\u200E\u200F\u202A-\u202E\u2060-\u206F\u2800\u3164\uFEFF\uFFA0\uFFF0-\uFFF8\uFFFD\u{16FE4}\u{1BCA0}-\u{1BCA3}\u{1D173}-\u{1D17A}\u{E0000}-\u{E00FF}\u{E01F0}-\u{E0FFF}]|(?![\u200C\u200D])\p{Cf}|\p{Co}|\p{Noncharacter_Code_Point}|[\uD800-\uDFFF]/gu;
 const sanitizeClaudeRequest: (text: string, limit: number) => string = (text: string, limit: number) =>
   truncateUtf16Safely(
@@ -713,10 +715,3 @@ export {
   UNSAFE_CLAUDE_REQUEST_CHARACTERS,
   withClaudeRequestTimeout,
 };
-export function installEditorClaudeDelivery(): () => void {
-  return () => {
-    ClaudeRequestTimeoutError = class ClaudeRequestTimeoutError extends (
-      Error
-    ) {};
-  };
-}

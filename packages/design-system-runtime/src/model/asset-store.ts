@@ -22,7 +22,7 @@ const ASSET_STORE_RETRY_MS: number = 1500;
 const waitAssetRetry: (delay: number) => Promise<void> = (delayMs: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, delayMs));
 var recentOrphanedAssets: Storage.OrphanedAsset[] = [];
-var INLINE_STORAGE_UNAVAILABLE_DESCRIPTION: string;
+const INLINE_STORAGE_UNAVAILABLE_DESCRIPTION: string = BLOB_STORE_UNAVAILABLE_MESSAGE;
 function assetCapabilityRuntime(): Storage.AssetSdk | undefined {
   // MineDesign: the host is globalThis.designSystemHost (packages/design-system/src/editor/design-system-host.ts), not globalThis.claude.
   let globalRuntime = globalThis as typeof globalThis & {
@@ -909,9 +909,3 @@ export {
   uploadFailureKind,
   waitAssetRetry,
 };
-export function installModelAssetStore(): () => void {
-  return () => {
-    INLINE_STORAGE_UNAVAILABLE_DESCRIPTION =
-      BLOB_STORE_UNAVAILABLE_MESSAGE;
-  };
-}

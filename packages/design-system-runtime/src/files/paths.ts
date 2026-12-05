@@ -175,7 +175,17 @@ const filePublishContent: (
     : fileContent;
 const encodeFileUrlPath: (path: string) => string = (filePath: string) =>
   filePath.split("/").map(encodeURIComponent).join("/");
-var PathCheckError: PathCheckErrorConstructor;
+const PathCheckError: PathCheckErrorConstructor = class PathCheckError extends Error {
+  declare name: string;
+  code: PathCheckException["code"];
+  subject: string;
+  constructor(errorCode: PathCheckException["code"], subject: string) {
+    super(errorCode + ": " + JSON.stringify(subject));
+    this.code = errorCode;
+    this.subject = subject;
+    this.name = "PathCheckError";
+  }
+};
 const PATH_CONTROL_CHARACTER_PATTERN: RegExp = /[\u0000-\u001f\u007f]/;
 const PATH_RESERVED_CHARACTER_PATTERN: RegExp = /[%;:]/;
 const FILE_FETCH_RETRY_DELAYS_MS: number[] = [50, 100, 200, 400, 800];
@@ -789,18 +799,3 @@ export {
   validateFilePublishBatch,
   validateProjectFilePrefix,
 };
-export function installFilesPaths(): () => void {
-  return () => {
-    PathCheckError = class PathCheckError extends Error {
-      declare name: string;
-      code: PathCheckException["code"];
-      subject: string;
-      constructor(errorCode: PathCheckException["code"], subject: string) {
-        super(errorCode + ": " + JSON.stringify(subject));
-        this.code = errorCode;
-        this.subject = subject;
-        this.name = "PathCheckError";
-      }
-    };
-  };
-}

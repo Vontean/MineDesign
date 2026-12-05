@@ -41,7 +41,18 @@ var hasWindowedSystemCollection: boolean = false;
 function ceilKilobytesString(bytes: number): string {
   return String(Math.ceil(bytes / 1024));
 }
-var DESIGN_SYSTEM_DOCUMENT_CODEC: Storage.SystemDocumentCodec;
+const DESIGN_SYSTEM_DOCUMENT_CODEC: Storage.SystemDocumentCodec = {
+  collections: [
+    ...DESIGN_SYSTEM_COLLECTIONS,
+    COMMENT_DOCUMENT_PREFIX,
+  ],
+  metaPath: SYSTEM_META_DOCUMENT_PATH,
+  decompose: decomposeDesignSystemDocuments,
+  compose: composeDesignSystemDocuments,
+  refuse: refuseOversizedSystemDocument,
+  replaceOnly: (path: string): boolean =>
+    path === SYSTEM_TOKENS_DOCUMENT_PATH,
+};
 function reuseStoredDocumentIdentity(
   previous: ReadonlyMap<string, Storage.DatabaseRecord> | undefined,
   path: string,
@@ -634,17 +645,5 @@ export function installModelSystemSync(): () => void {
     README_DOCUMENT_PATH = documentPathForFile(
       DESIGN_SYSTEM_PATHS.readme,
     );
-    DESIGN_SYSTEM_DOCUMENT_CODEC = {
-      collections: [
-        ...DESIGN_SYSTEM_COLLECTIONS,
-        COMMENT_DOCUMENT_PREFIX,
-      ],
-      metaPath: SYSTEM_META_DOCUMENT_PATH,
-      decompose: decomposeDesignSystemDocuments,
-      compose: composeDesignSystemDocuments,
-      refuse: refuseOversizedSystemDocument,
-      replaceOnly: (path: string): boolean =>
-        path === SYSTEM_TOKENS_DOCUMENT_PATH,
-    };
   };
 }

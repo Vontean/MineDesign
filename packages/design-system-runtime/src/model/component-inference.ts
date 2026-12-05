@@ -37,7 +37,509 @@ const NON_EDITABLE_REACT_TYPES: Set<string> = new Set([
   "CSSProperties",
 ]);
 const typeLiteralSets: WeakMap<string[], Set<string>> = new WeakMap();
-var TypeDeclarationResolver: M.TypeDeclarationResolverConstructor;
+const TypeDeclarationResolver: M.TypeDeclarationResolverConstructor = class TypeDeclarationResolver {
+      readonly texts: readonly string[];
+      decls = new Map<string, M.TypeDeclaration | null>();
+      named = new Map<string, M.InferredControl | null>();
+      busy = new Set<string>();
+      readonly textBytes: number;
+      constructor(texts: readonly string[]) {
+        this.texts = texts;
+        this.textBytes = texts.reduce(
+          (count, items) => count + items.length,
+          0,
+        );
+      }
+      work = 0;
+      scanned = 0;
+      reuse() {
+        this.work = 0;
+        this.scanned = 0;
+        this.busy.clear();
+        this.named.clear();
+        return this;
+      }
+      tick(units = 1): void {
+        if ((this.work += units) > MAX_TYPE_INFERENCE_WORK) {
+          throw TYPE_INFERENCE_OVER_BUDGET;
+        }
+      }
+      charge(characters: number): void {
+        if (
+          (this.scanned += characters) > MAX_TYPE_INFERENCE_SCANNED_CHARACTERS
+        ) {
+          throw TYPE_INFERENCE_OVER_BUDGET;
+        }
+      }
+      headBodies = new Map<string, string[]>();
+      heads(typeText: string): string[] {
+        let cached = this.headBodies.get(typeText);
+        if (cached === undefined) {
+          this.charge(typeText.length);
+          cached = inlineTypeObjectBodies(typeText);
+          this.headBodies.set(typeText, cached);
+        }
+        this.tick();
+        return cached;
+      }
+      bodies = new Map<string, M.TypeBodyMember[]>();
+      members(body: string): M.TypeBodyMember[] {
+        let members = this.bodies.get(body);
+        if (members === undefined) {
+          this.charge(body.length);
+          members = parseTypeBodyMembers(body);
+          this.bodies.set(body, members);
+        }
+        this.tick(1 + (members.length >> 4));
+        return members;
+      }
+      decl(name: string): M.TypeDeclaration | null {
+        let cached = this.decls.get(name);
+        if (cached !== undefined) {
+          return cached;
+        }
+        this.tick(25);
+        this.charge(this.textBytes);
+        let declaration = findTypeDeclaration(this.texts, name);
+        this.decls.set(name, declaration);
+        return declaration;
+      }
+      resolve(typeText: string, depth: number): M.InferredControl | null {
+        this.tick();
+        let state = createTypeInferenceState();
+        this.arms(typeText, depth, state);
+        return this.control(state, typeText);
+      }
+      resolveName(name: string, depth: number): M.InferredControl | null {
+        let cached = this.named.get(name);
+        if (cached !== undefined) {
+          return cached;
+        }
+        if (this.busy.has(name) || depth > MAX_TYPE_RESOLUTION_DEPTH) {
+          return {
+            kind: "string",
+            typeName: name,
+          };
+        }
+        this.busy.add(name);
+        let control: M.InferredControl | null,
+          declaration = this.decl(name);
+        if (declaration === null) {
+          control = NON_EDITABLE_REACT_TYPES.has(name)
+            ? null
+            : {
+                kind: "string",
+                typeName: name,
+              };
+        } else if (declaration.kind === "type") {
+          control = this.resolve(declaration.head, depth + 1);
+          if (
+            control !== null &&
+            control.kind === "string" &&
+            control.typeName !== undefined &&
+            this.decl(control.typeName) === null
+          ) {
+            control = {
+              kind: "string",
+              typeName: name,
+            };
+          }
+        } else if (declaration.kind === "enum") {
+          control = inferEnumDeclaration(declaration.body);
+        } else {
+          control = null;
+        }
+        this.busy.delete(name);
+        this.named.set(name, control);
+        return control;
+      }
+      arms(typeText: string, depth: number, state: M.TypeInferenceState): void {
+        this.charge(typeText.length);
+        for (let value of splitTypeExpression(
+          stripTypeComments(typeText),
+          "|",
+        )) {
+          this.tick();
+          this.charge(value.length);
+          let unwrappedType = unwrapTypeExpression(value);
+          if (
+            unwrappedType === "" ||
+            unwrappedType === "undefined" ||
+            unwrappedType === "null" ||
+            unwrappedType === "never"
+          ) {
+            continue;
+          }
+          let quotedMatch = QUOTED_TYPE_LITERAL_PATTERN.exec(unwrappedType);
+          if (quotedMatch !== null) {
+            appendTypeLiteral(state, quotedMatch[1] ?? quotedMatch[2] ?? "", true);
+            continue;
+          }
+          if (NUMERIC_TYPE_LITERAL_PATTERN.test(unwrappedType)) {
+            appendTypeLiteral(state, unwrappedType);
+            continue;
+          }
+          if (unwrappedType === "boolean" || unwrappedType === "true" || unwrappedType === "false") {
+            state.bool = true;
+            continue;
+          }
+          if (unwrappedType === "number") {
+            state.num = true;
+            continue;
+          }
+          if (unwrappedType === "string") {
+            state.str = true;
+            continue;
+          }
+          if (unwrappedType === "ReactNode" || unwrappedType === "React.ReactNode") {
+            state.node = true;
+            continue;
+          }
+          if (unwrappedType.startsWith("`") && unwrappedType.endsWith("`")) {
+            let templateOptions = this.template(unwrappedType.slice(1, -1), depth);
+            if (templateOptions === null) {
+              state.str = true;
+            } else {
+              for (let option of templateOptions) {
+                appendTypeLiteral(state, option);
+              }
+            }
+            continue;
+          }
+          let specialControl = this.special(unwrappedType, depth);
+          if (specialControl !== undefined) {
+            mergeInferredControl(state, specialControl);
+            continue;
+          }
+          if (TYPE_IDENTIFIER_PATTERN.test(unwrappedType)) {
+            mergeInferredControl(state, this.resolveName(unwrappedType, depth));
+            continue;
+          }
+          state.other = true;
+        }
+      }
+      special(
+        typeText: string,
+        depth: number,
+      ): M.InferredControl | null | undefined {
+        let generic = /^([A-Za-z_$][\w$]*)\s*<([\s\S]*)>$/.exec(typeText);
+        if (generic !== null) {
+          if (depth > MAX_TYPE_RESOLUTION_DEPTH) {
+            return null;
+          }
+          let value = generic[1] ?? "",
+            genericArguments = splitTypeExpression(generic[2] ?? "", ",");
+          if (value === "NonNullable" && genericArguments.length === 1) {
+            return this.resolve(genericArguments[0] ?? "", depth + 1);
+          }
+          if (
+            (value === "Extract" || value === "Exclude") &&
+            genericArguments.length === 2
+          ) {
+            return this.extract(
+              value === "Extract",
+              genericArguments[0] ?? "",
+              genericArguments[1] ?? "",
+              depth,
+            );
+          }
+          return null;
+        }
+        let variantType = inferVariantPropsType(typeText, this);
+        if (variantType !== null) {
+          return this.resolve(variantType, depth + 1);
+        }
+        let keyofMatch = /^keyof\s+(typeof\s+)?([A-Za-z_$][\w$]*)$/.exec(
+          typeText,
+        );
+        if (keyofMatch !== null) {
+          let value = this.keysOf(
+            keyofMatch[2] ?? "",
+            keyofMatch[1] !== undefined,
+            depth,
+          );
+          if (value === null) {
+            return null;
+          } else {
+            return enumControlFromLiterals(value);
+          }
+        }
+        let arrayMatch =
+          /^\(?\s*typeof\s+([A-Za-z_$][\w$]*)\s*\)?\s*\[\s*number\s*\]$/.exec(
+            typeText,
+          );
+        if (arrayMatch !== null) {
+          let value = this.decl(arrayMatch[1] ?? "");
+          if (value === null || value.kind !== "const") {
+            return null;
+          }
+          this.charge(value.head.length);
+          return this.resolve(
+            arrayElementTypeExpression(value.head),
+            depth + 1,
+          );
+        }
+        let memberMatch =
+          /^([A-Za-z_$][\w$]*)\s*\[\s*(?:"([^"]+)"|'([^']+)')\s*\]$/.exec(
+            typeText,
+          );
+        if (memberMatch !== null) {
+          let value = this.memberType(
+            memberMatch[1] ?? "",
+            memberMatch[2] ?? memberMatch[3] ?? "",
+            depth,
+          );
+          if (value === null) {
+            return null;
+          } else {
+            return this.resolve(value, depth + 1);
+          }
+        }
+        if (typeText.startsWith("typeof ")) {
+          return null;
+        }
+        return;
+      }
+      extract(
+        isExtract: boolean,
+        sourceType: string,
+        filterType: string,
+        depth: number,
+      ) {
+        let filterState = createTypeInferenceState();
+        this.arms(filterType, depth + 1, filterState);
+        let sourceState = createTypeInferenceState();
+        this.arms(sourceType, depth + 1, sourceState);
+        if (isExtract) {
+          if (
+            sourceState.literals.length === 0 &&
+            !sourceState.str &&
+            !sourceState.num &&
+            !sourceState.bool &&
+            filterState.literals.length > 0 &&
+            !filterState.str
+          ) {
+            return enumControlFromLiterals(filterState.literals);
+          }
+          let state = {
+            ...createTypeInferenceState(),
+            literals: filterState.str
+              ? sourceState.literals
+              : sourceState.literals.filter((literal) =>
+                  filterState.literals.includes(literal),
+                ),
+          };
+          state.numeric = state.literals.every((literal) =>
+            NUMERIC_TYPE_LITERAL_PATTERN.test(literal),
+          );
+          state.str = sourceState.str && filterState.str;
+          state.num = sourceState.num && filterState.num;
+          state.bool = sourceState.bool && filterState.bool;
+          state.node = sourceState.node && filterState.node;
+          return this.control(state, sourceType);
+        }
+        let excluded = {
+          ...sourceState,
+          literals: sourceState.literals.filter(
+            (literal): boolean => !filterState.literals.includes(literal),
+          ),
+          unresolved: [...sourceState.unresolved],
+        };
+        if (filterState.str) {
+          excluded.literals = [];
+        }
+        excluded.numeric = excluded.literals.every((literal) =>
+          NUMERIC_TYPE_LITERAL_PATTERN.test(literal),
+        );
+        if (filterState.bool) {
+          excluded.bool = false;
+        }
+        if (filterState.num) {
+          excluded.num = false;
+        }
+        if (filterState.str) {
+          excluded.str = false;
+        }
+        return this.control(excluded, sourceType);
+      }
+      keysOf(name: string, isTypeof: boolean, depth: number): string[] | null {
+        if (depth > MAX_TYPE_RESOLUTION_DEPTH) {
+          return null;
+        }
+        let declaration = this.decl(name);
+        if (declaration === null) {
+          return null;
+        }
+        if (isTypeof) {
+          if (declaration.kind !== "const") {
+            return null;
+          }
+          let value = this.heads(declaration.head);
+          if (value.length === 0) {
+            return null;
+          } else {
+            return this.members(value[0] ?? "").map((member) => member.name);
+          }
+        }
+        if (declaration.kind === "interface") {
+          return this.members(declaration.body).map((member) => member.name);
+        }
+        if (declaration.kind !== "type") {
+          return null;
+        }
+        this.charge(declaration.head.length);
+        let head = unwrapTypeExpression(stripTypeComments(declaration.head)),
+          typeOfMatch = /^typeof\s+([A-Za-z_$][\w$]*)$/.exec(head);
+        if (typeOfMatch !== null) {
+          return this.keysOf(typeOfMatch[1] ?? "", true, depth + 1);
+        }
+        if (TYPE_IDENTIFIER_PATTERN.test(head)) {
+          return this.keysOf(head, false, depth + 1);
+        }
+        let bodies = this.heads(head);
+        if (bodies.length === 0) {
+          return null;
+        } else {
+          return this.members(bodies[0] ?? "").map((member) => member.name);
+        }
+      }
+      memberType(name: string, property: string, depth: number): string | null {
+        if (depth > MAX_TYPE_RESOLUTION_DEPTH) {
+          return null;
+        }
+        let declaration = this.decl(name);
+        if (declaration === null || declaration.kind === "enum") {
+          return null;
+        }
+        let bodies =
+          declaration.kind === "interface"
+            ? [declaration.body]
+            : this.heads(declaration.head);
+        for (let value of bodies) {
+          for (let member of this.members(value)) {
+            if (member.name === property) {
+              return member.type;
+            }
+          }
+        }
+        if (declaration.kind === "type") {
+          this.charge(declaration.head.length);
+          let value = unwrapTypeExpression(stripTypeComments(declaration.head));
+          if (TYPE_IDENTIFIER_PATTERN.test(value)) {
+            return this.memberType(value, property, depth + 1);
+          }
+        }
+        return null;
+      }
+      template(templateText: string, depth: number): string[] | null {
+        let expansions = [""],
+          offset = 0;
+        while (offset < templateText.length) {
+          let value = templateText.indexOf("${", offset);
+          if (value === -1) {
+            let suffix = templateText.slice(offset);
+            expansions = expansions.map((prefix) => prefix + suffix);
+            break;
+          }
+          let templatePrefix = templateText.slice(offset, value),
+            expressionEnd = skipBalancedTypeExpression(templateText, value + 1);
+          if (expressionEnd === -1) {
+            return null;
+          }
+          let resolvedEnum = this.resolve(
+            templateText.slice(value + 2, expressionEnd - 1),
+            depth + 1,
+          );
+          if (resolvedEnum === null || resolvedEnum.kind !== "enum") {
+            return null;
+          }
+          let enumOptions = resolvedEnum.options ?? [];
+          if (
+            expansions.length * enumOptions.length >
+            MAX_TEMPLATE_TYPE_EXPANSIONS
+          ) {
+            return null;
+          }
+          expansions = expansions.flatMap((prefix) =>
+            enumOptions.map((option) => prefix + templatePrefix + option),
+          );
+          offset = expressionEnd;
+        }
+        return expansions;
+      }
+      control(
+        state: M.TypeInferenceState,
+        typeText: string,
+      ): M.InferredControl | null {
+        let literals = state.literals,
+          hasStringOrNode = state.str || state.node;
+        if (literals.length > 0 && !hasStringOrNode) {
+          if (state.num && literals.length < MIN_NUMERIC_ENUM_OPTIONS) {
+            return {
+              kind: "string",
+              typeName: conciseTypeDescription(typeText),
+            };
+          }
+          if (literals.length > MAX_ENUM_CONTROL_OPTIONS) {
+            return {
+              kind: "string",
+              typeName: conciseTypeDescription(typeText),
+            };
+          }
+          let inferredState: M.InferredControl = {
+            kind: "enum",
+            options: state.bool ? ["true", "false", ...literals] : literals,
+          };
+          if (state.bool) {
+            inferredState.withBool = true;
+          } else if (state.numeric) {
+            inferredState.numeric = true;
+          }
+          return inferredState;
+        }
+        if (hasStringOrNode) {
+          if (!state.str && state.other && state.unresolved.length === 0) {
+            return {
+              kind: "string",
+              typeName: "ReactNode",
+            };
+          }
+          if (state.unresolved.length > 0) {
+            return {
+              kind: "string",
+              typeName: state.unresolved[0],
+            };
+          } else {
+            return {
+              kind: "string",
+            };
+          }
+        }
+        if (state.num && !state.bool) {
+          return {
+            kind: "number",
+          };
+        }
+        if (state.bool && !state.num) {
+          return {
+            kind: "boolean",
+          };
+        }
+        if (state.num && state.bool) {
+          return {
+            kind: "string",
+            typeName: conciseTypeDescription(typeText),
+          };
+        }
+        if (state.unresolved.length > 0) {
+          return {
+            kind: "string",
+            typeName: state.unresolved[0],
+          };
+        }
+        return null;
+      }
+    };
 const OMITTED_COMPONENT_PROPS: Set<string> = new Set([
   "ref",
   "key",
@@ -1121,510 +1623,3 @@ export {
   unwrapTypeExpression,
   wasTypeInferenceIncomplete,
 };
-export function installModelComponentInference(): () => void {
-  return () => {
-    TypeDeclarationResolver = class TypeDeclarationResolver {
-      readonly texts: readonly string[];
-      decls = new Map<string, M.TypeDeclaration | null>();
-      named = new Map<string, M.InferredControl | null>();
-      busy = new Set<string>();
-      readonly textBytes: number;
-      constructor(texts: readonly string[]) {
-        this.texts = texts;
-        this.textBytes = texts.reduce(
-          (count, items) => count + items.length,
-          0,
-        );
-      }
-      work = 0;
-      scanned = 0;
-      reuse() {
-        this.work = 0;
-        this.scanned = 0;
-        this.busy.clear();
-        this.named.clear();
-        return this;
-      }
-      tick(units = 1): void {
-        if ((this.work += units) > MAX_TYPE_INFERENCE_WORK) {
-          throw TYPE_INFERENCE_OVER_BUDGET;
-        }
-      }
-      charge(characters: number): void {
-        if (
-          (this.scanned += characters) > MAX_TYPE_INFERENCE_SCANNED_CHARACTERS
-        ) {
-          throw TYPE_INFERENCE_OVER_BUDGET;
-        }
-      }
-      headBodies = new Map<string, string[]>();
-      heads(typeText: string): string[] {
-        let cached = this.headBodies.get(typeText);
-        if (cached === undefined) {
-          this.charge(typeText.length);
-          cached = inlineTypeObjectBodies(typeText);
-          this.headBodies.set(typeText, cached);
-        }
-        this.tick();
-        return cached;
-      }
-      bodies = new Map<string, M.TypeBodyMember[]>();
-      members(body: string): M.TypeBodyMember[] {
-        let members = this.bodies.get(body);
-        if (members === undefined) {
-          this.charge(body.length);
-          members = parseTypeBodyMembers(body);
-          this.bodies.set(body, members);
-        }
-        this.tick(1 + (members.length >> 4));
-        return members;
-      }
-      decl(name: string): M.TypeDeclaration | null {
-        let cached = this.decls.get(name);
-        if (cached !== undefined) {
-          return cached;
-        }
-        this.tick(25);
-        this.charge(this.textBytes);
-        let declaration = findTypeDeclaration(this.texts, name);
-        this.decls.set(name, declaration);
-        return declaration;
-      }
-      resolve(typeText: string, depth: number): M.InferredControl | null {
-        this.tick();
-        let state = createTypeInferenceState();
-        this.arms(typeText, depth, state);
-        return this.control(state, typeText);
-      }
-      resolveName(name: string, depth: number): M.InferredControl | null {
-        let cached = this.named.get(name);
-        if (cached !== undefined) {
-          return cached;
-        }
-        if (this.busy.has(name) || depth > MAX_TYPE_RESOLUTION_DEPTH) {
-          return {
-            kind: "string",
-            typeName: name,
-          };
-        }
-        this.busy.add(name);
-        let control: M.InferredControl | null,
-          declaration = this.decl(name);
-        if (declaration === null) {
-          control = NON_EDITABLE_REACT_TYPES.has(name)
-            ? null
-            : {
-                kind: "string",
-                typeName: name,
-              };
-        } else if (declaration.kind === "type") {
-          control = this.resolve(declaration.head, depth + 1);
-          if (
-            control !== null &&
-            control.kind === "string" &&
-            control.typeName !== undefined &&
-            this.decl(control.typeName) === null
-          ) {
-            control = {
-              kind: "string",
-              typeName: name,
-            };
-          }
-        } else if (declaration.kind === "enum") {
-          control = inferEnumDeclaration(declaration.body);
-        } else {
-          control = null;
-        }
-        this.busy.delete(name);
-        this.named.set(name, control);
-        return control;
-      }
-      arms(typeText: string, depth: number, state: M.TypeInferenceState): void {
-        this.charge(typeText.length);
-        for (let value of splitTypeExpression(
-          stripTypeComments(typeText),
-          "|",
-        )) {
-          this.tick();
-          this.charge(value.length);
-          let unwrappedType = unwrapTypeExpression(value);
-          if (
-            unwrappedType === "" ||
-            unwrappedType === "undefined" ||
-            unwrappedType === "null" ||
-            unwrappedType === "never"
-          ) {
-            continue;
-          }
-          let quotedMatch = QUOTED_TYPE_LITERAL_PATTERN.exec(unwrappedType);
-          if (quotedMatch !== null) {
-            appendTypeLiteral(state, quotedMatch[1] ?? quotedMatch[2] ?? "", true);
-            continue;
-          }
-          if (NUMERIC_TYPE_LITERAL_PATTERN.test(unwrappedType)) {
-            appendTypeLiteral(state, unwrappedType);
-            continue;
-          }
-          if (unwrappedType === "boolean" || unwrappedType === "true" || unwrappedType === "false") {
-            state.bool = true;
-            continue;
-          }
-          if (unwrappedType === "number") {
-            state.num = true;
-            continue;
-          }
-          if (unwrappedType === "string") {
-            state.str = true;
-            continue;
-          }
-          if (unwrappedType === "ReactNode" || unwrappedType === "React.ReactNode") {
-            state.node = true;
-            continue;
-          }
-          if (unwrappedType.startsWith("`") && unwrappedType.endsWith("`")) {
-            let templateOptions = this.template(unwrappedType.slice(1, -1), depth);
-            if (templateOptions === null) {
-              state.str = true;
-            } else {
-              for (let option of templateOptions) {
-                appendTypeLiteral(state, option);
-              }
-            }
-            continue;
-          }
-          let specialControl = this.special(unwrappedType, depth);
-          if (specialControl !== undefined) {
-            mergeInferredControl(state, specialControl);
-            continue;
-          }
-          if (TYPE_IDENTIFIER_PATTERN.test(unwrappedType)) {
-            mergeInferredControl(state, this.resolveName(unwrappedType, depth));
-            continue;
-          }
-          state.other = true;
-        }
-      }
-      special(
-        typeText: string,
-        depth: number,
-      ): M.InferredControl | null | undefined {
-        let generic = /^([A-Za-z_$][\w$]*)\s*<([\s\S]*)>$/.exec(typeText);
-        if (generic !== null) {
-          if (depth > MAX_TYPE_RESOLUTION_DEPTH) {
-            return null;
-          }
-          let value = generic[1] ?? "",
-            genericArguments = splitTypeExpression(generic[2] ?? "", ",");
-          if (value === "NonNullable" && genericArguments.length === 1) {
-            return this.resolve(genericArguments[0] ?? "", depth + 1);
-          }
-          if (
-            (value === "Extract" || value === "Exclude") &&
-            genericArguments.length === 2
-          ) {
-            return this.extract(
-              value === "Extract",
-              genericArguments[0] ?? "",
-              genericArguments[1] ?? "",
-              depth,
-            );
-          }
-          return null;
-        }
-        let variantType = inferVariantPropsType(typeText, this);
-        if (variantType !== null) {
-          return this.resolve(variantType, depth + 1);
-        }
-        let keyofMatch = /^keyof\s+(typeof\s+)?([A-Za-z_$][\w$]*)$/.exec(
-          typeText,
-        );
-        if (keyofMatch !== null) {
-          let value = this.keysOf(
-            keyofMatch[2] ?? "",
-            keyofMatch[1] !== undefined,
-            depth,
-          );
-          if (value === null) {
-            return null;
-          } else {
-            return enumControlFromLiterals(value);
-          }
-        }
-        let arrayMatch =
-          /^\(?\s*typeof\s+([A-Za-z_$][\w$]*)\s*\)?\s*\[\s*number\s*\]$/.exec(
-            typeText,
-          );
-        if (arrayMatch !== null) {
-          let value = this.decl(arrayMatch[1] ?? "");
-          if (value === null || value.kind !== "const") {
-            return null;
-          }
-          this.charge(value.head.length);
-          return this.resolve(
-            arrayElementTypeExpression(value.head),
-            depth + 1,
-          );
-        }
-        let memberMatch =
-          /^([A-Za-z_$][\w$]*)\s*\[\s*(?:"([^"]+)"|'([^']+)')\s*\]$/.exec(
-            typeText,
-          );
-        if (memberMatch !== null) {
-          let value = this.memberType(
-            memberMatch[1] ?? "",
-            memberMatch[2] ?? memberMatch[3] ?? "",
-            depth,
-          );
-          if (value === null) {
-            return null;
-          } else {
-            return this.resolve(value, depth + 1);
-          }
-        }
-        if (typeText.startsWith("typeof ")) {
-          return null;
-        }
-        return;
-      }
-      extract(
-        isExtract: boolean,
-        sourceType: string,
-        filterType: string,
-        depth: number,
-      ) {
-        let filterState = createTypeInferenceState();
-        this.arms(filterType, depth + 1, filterState);
-        let sourceState = createTypeInferenceState();
-        this.arms(sourceType, depth + 1, sourceState);
-        if (isExtract) {
-          if (
-            sourceState.literals.length === 0 &&
-            !sourceState.str &&
-            !sourceState.num &&
-            !sourceState.bool &&
-            filterState.literals.length > 0 &&
-            !filterState.str
-          ) {
-            return enumControlFromLiterals(filterState.literals);
-          }
-          let state = {
-            ...createTypeInferenceState(),
-            literals: filterState.str
-              ? sourceState.literals
-              : sourceState.literals.filter((literal) =>
-                  filterState.literals.includes(literal),
-                ),
-          };
-          state.numeric = state.literals.every((literal) =>
-            NUMERIC_TYPE_LITERAL_PATTERN.test(literal),
-          );
-          state.str = sourceState.str && filterState.str;
-          state.num = sourceState.num && filterState.num;
-          state.bool = sourceState.bool && filterState.bool;
-          state.node = sourceState.node && filterState.node;
-          return this.control(state, sourceType);
-        }
-        let excluded = {
-          ...sourceState,
-          literals: sourceState.literals.filter(
-            (literal): boolean => !filterState.literals.includes(literal),
-          ),
-          unresolved: [...sourceState.unresolved],
-        };
-        if (filterState.str) {
-          excluded.literals = [];
-        }
-        excluded.numeric = excluded.literals.every((literal) =>
-          NUMERIC_TYPE_LITERAL_PATTERN.test(literal),
-        );
-        if (filterState.bool) {
-          excluded.bool = false;
-        }
-        if (filterState.num) {
-          excluded.num = false;
-        }
-        if (filterState.str) {
-          excluded.str = false;
-        }
-        return this.control(excluded, sourceType);
-      }
-      keysOf(name: string, isTypeof: boolean, depth: number): string[] | null {
-        if (depth > MAX_TYPE_RESOLUTION_DEPTH) {
-          return null;
-        }
-        let declaration = this.decl(name);
-        if (declaration === null) {
-          return null;
-        }
-        if (isTypeof) {
-          if (declaration.kind !== "const") {
-            return null;
-          }
-          let value = this.heads(declaration.head);
-          if (value.length === 0) {
-            return null;
-          } else {
-            return this.members(value[0] ?? "").map((member) => member.name);
-          }
-        }
-        if (declaration.kind === "interface") {
-          return this.members(declaration.body).map((member) => member.name);
-        }
-        if (declaration.kind !== "type") {
-          return null;
-        }
-        this.charge(declaration.head.length);
-        let head = unwrapTypeExpression(stripTypeComments(declaration.head)),
-          typeOfMatch = /^typeof\s+([A-Za-z_$][\w$]*)$/.exec(head);
-        if (typeOfMatch !== null) {
-          return this.keysOf(typeOfMatch[1] ?? "", true, depth + 1);
-        }
-        if (TYPE_IDENTIFIER_PATTERN.test(head)) {
-          return this.keysOf(head, false, depth + 1);
-        }
-        let bodies = this.heads(head);
-        if (bodies.length === 0) {
-          return null;
-        } else {
-          return this.members(bodies[0] ?? "").map((member) => member.name);
-        }
-      }
-      memberType(name: string, property: string, depth: number): string | null {
-        if (depth > MAX_TYPE_RESOLUTION_DEPTH) {
-          return null;
-        }
-        let declaration = this.decl(name);
-        if (declaration === null || declaration.kind === "enum") {
-          return null;
-        }
-        let bodies =
-          declaration.kind === "interface"
-            ? [declaration.body]
-            : this.heads(declaration.head);
-        for (let value of bodies) {
-          for (let member of this.members(value)) {
-            if (member.name === property) {
-              return member.type;
-            }
-          }
-        }
-        if (declaration.kind === "type") {
-          this.charge(declaration.head.length);
-          let value = unwrapTypeExpression(stripTypeComments(declaration.head));
-          if (TYPE_IDENTIFIER_PATTERN.test(value)) {
-            return this.memberType(value, property, depth + 1);
-          }
-        }
-        return null;
-      }
-      template(templateText: string, depth: number): string[] | null {
-        let expansions = [""],
-          offset = 0;
-        while (offset < templateText.length) {
-          let value = templateText.indexOf("${", offset);
-          if (value === -1) {
-            let suffix = templateText.slice(offset);
-            expansions = expansions.map((prefix) => prefix + suffix);
-            break;
-          }
-          let templatePrefix = templateText.slice(offset, value),
-            expressionEnd = skipBalancedTypeExpression(templateText, value + 1);
-          if (expressionEnd === -1) {
-            return null;
-          }
-          let resolvedEnum = this.resolve(
-            templateText.slice(value + 2, expressionEnd - 1),
-            depth + 1,
-          );
-          if (resolvedEnum === null || resolvedEnum.kind !== "enum") {
-            return null;
-          }
-          let enumOptions = resolvedEnum.options ?? [];
-          if (
-            expansions.length * enumOptions.length >
-            MAX_TEMPLATE_TYPE_EXPANSIONS
-          ) {
-            return null;
-          }
-          expansions = expansions.flatMap((prefix) =>
-            enumOptions.map((option) => prefix + templatePrefix + option),
-          );
-          offset = expressionEnd;
-        }
-        return expansions;
-      }
-      control(
-        state: M.TypeInferenceState,
-        typeText: string,
-      ): M.InferredControl | null {
-        let literals = state.literals,
-          hasStringOrNode = state.str || state.node;
-        if (literals.length > 0 && !hasStringOrNode) {
-          if (state.num && literals.length < MIN_NUMERIC_ENUM_OPTIONS) {
-            return {
-              kind: "string",
-              typeName: conciseTypeDescription(typeText),
-            };
-          }
-          if (literals.length > MAX_ENUM_CONTROL_OPTIONS) {
-            return {
-              kind: "string",
-              typeName: conciseTypeDescription(typeText),
-            };
-          }
-          let inferredState: M.InferredControl = {
-            kind: "enum",
-            options: state.bool ? ["true", "false", ...literals] : literals,
-          };
-          if (state.bool) {
-            inferredState.withBool = true;
-          } else if (state.numeric) {
-            inferredState.numeric = true;
-          }
-          return inferredState;
-        }
-        if (hasStringOrNode) {
-          if (!state.str && state.other && state.unresolved.length === 0) {
-            return {
-              kind: "string",
-              typeName: "ReactNode",
-            };
-          }
-          if (state.unresolved.length > 0) {
-            return {
-              kind: "string",
-              typeName: state.unresolved[0],
-            };
-          } else {
-            return {
-              kind: "string",
-            };
-          }
-        }
-        if (state.num && !state.bool) {
-          return {
-            kind: "number",
-          };
-        }
-        if (state.bool && !state.num) {
-          return {
-            kind: "boolean",
-          };
-        }
-        if (state.num && state.bool) {
-          return {
-            kind: "string",
-            typeName: conciseTypeDescription(typeText),
-          };
-        }
-        if (state.unresolved.length > 0) {
-          return {
-            kind: "string",
-            typeName: state.unresolved[0],
-          };
-        }
-        return null;
-      }
-    };
-  };
-}

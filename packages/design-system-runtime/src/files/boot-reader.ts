@@ -12,7 +12,27 @@ import { BOOT_FILE_READ_RETRY_DELAYS_MS } from "./hot-updates";
 import { FILE_FETCH_RETRY_DELAYS_MS, fileListingIsNarrowed, filesPortExtensions, isRetryableFileReadAccessError, retryFileRead } from "./paths";
 import { currentHotReloadBridge } from "../host/hot-reload";
 
-var BootReadError: Boot.BootReadConstructor;
+const BootReadError: Boot.BootReadConstructor = class BootReadError extends Error {
+  declare name: string;
+  code: Boot.BootReadException["code"];
+  path: string;
+  status: number | undefined;
+  narrowed: boolean | undefined;
+  constructor(
+    bootInputQ: Boot.BootReadException["code"],
+    bootOptionsG: string,
+    bootValueX: string,
+    bootValueY?: number,
+    bootValueZ?: boolean,
+  ) {
+    super(bootValueX);
+    this.name = "BootReadError";
+    this.code = bootInputQ;
+    this.path = bootOptionsG;
+    this.status = bootValueY;
+    this.narrowed = bootValueZ;
+  }
+};
 const MAX_BOOT_EARLY_FILE_READ_PASSES: number = 6;
 const errorHttpStatus: (input: unknown) => number | undefined = (bootInputR) => {
   let value = (bootInputR as { status?: unknown } | null | undefined)?.status;
@@ -406,28 +426,3 @@ export {
   MAX_BOOT_EARLY_FILE_READ_PASSES,
   readFilesBootState,
 };
-export function installFilesBootReader(): () => void {
-  return () => {
-    BootReadError = class BootReadError extends Error {
-      declare name: string;
-      code: Boot.BootReadException["code"];
-      path: string;
-      status: number | undefined;
-      narrowed: boolean | undefined;
-      constructor(
-        bootInputQ: Boot.BootReadException["code"],
-        bootOptionsG: string,
-        bootValueX: string,
-        bootValueY?: number,
-        bootValueZ?: boolean,
-      ) {
-        super(bootValueX);
-        this.name = "BootReadError";
-        this.code = bootInputQ;
-        this.path = bootOptionsG;
-        this.status = bootValueY;
-        this.narrowed = bootValueZ;
-      }
-    };
-  };
-}

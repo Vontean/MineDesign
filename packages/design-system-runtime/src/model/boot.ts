@@ -23,7 +23,18 @@ const SYSTEM_LOAD_FAILURE_REASON: string = "This design system couldn’t be loa
 const EMPTY_INSTANCE_STATE: Storage.RawDocumentSeed = {
   content: EMPTY_DESIGN_SYSTEM_CONTENT,
 };
-var DESIGN_SYSTEM_TYPE_DEMO_STATE: Storage.RawDocumentSeed;
+const DESIGN_SYSTEM_TYPE_DEMO_STATE: Storage.RawDocumentSeed = {
+      get title() { return uiMessage("design-system.boot.designSystem"); },
+      content: {
+        v: 2,
+        files: {
+          "README.md": `# Design System type
+
+Create a design system from this type to start one of your own.
+`,
+        },
+      },
+    };
 function normalizeSaveHome(home: unknown): "page" | "files" {
   if (home === "page") {
     return "page";
@@ -116,19 +127,3 @@ export {
   TYPE_READONLY_REASON,
   UNKNOWN_EDITABILITY_REASON,
 };
-export function installModelBoot(): () => void {
-  return () => {
-    DESIGN_SYSTEM_TYPE_DEMO_STATE = {
-      get title() { return uiMessage("design-system.boot.designSystem"); },
-      content: {
-        v: 2,
-        files: {
-          "README.md": `# Design System type
-
-Create a design system from this type to start one of your own.
-`,
-        },
-      },
-    };
-  };
-}

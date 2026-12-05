@@ -1,14 +1,9 @@
-import { beforeAll, describe, expect, it } from "vitest";
-import { installModelComponentInference } from "./component-inference";
+import { describe, expect, it } from "vitest";
 import {
   extractComponentPropDocs,
   groupComponentsForCatalog,
   inspectComponentForCatalog,
 } from "./component-props";
-
-beforeAll(() => {
-  installModelComponentInference()();
-});
 
 const SHOWCASE_DTS = `import type * as React from 'react';
 export type IconName = 'plus' | 'check' | 'x' | 'search' | 'bell' | 'settings' | 'calendar' | 'user' | 'users' | 'folder' | 'more' | 'chevron-down' | 'chevron-right' | 'chevron-left' | 'alert' | 'info' | 'check-circle' | 'x-circle' | 'loader' | 'trash' | 'inbox' | 'filter' | 'message' | 'paperclip' | 'star' | 'clock' | 'arrow' | 'logout' | 'home' | 'grid' | 'list' | 'flag' | 'lock' | 'mail' | 'eye' | 'sun' | 'moon' | 'sparkles' | 'chart' | 'link' | 'upload' | 'edit' | 'tag' | 'target';

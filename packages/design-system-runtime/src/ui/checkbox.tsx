@@ -20,7 +20,7 @@ const jsxCheckbox: typeof import("react/jsx-runtime") = toModuleNamespace(
   loadJsxNamespace(),
   1,
 );
-var CHECKBOX_INDICATOR_CLASS: string;
+const CHECKBOX_INDICATOR_CLASS: string = `${checkboxVisualClasses} transition-colors duration-fast ease-out motion-reduce:transition-none group-data-[unchecked]/cb:group-hover/cb:border-stronger group-data-[checked]/cb:bg-fill-accent group-data-[checked]/cb:border-transparent group-data-[indeterminate]/cb:bg-fill-accent group-data-[indeterminate]/cb:border-transparent group-data-[checked]/cb:group-hover/cb:bg-fill-accent-hover group-data-[indeterminate]/cb:group-hover/cb:bg-fill-accent-hover group-data-[disabled]/cb:group-data-[unchecked]/cb:group-hover/cb:border-strong group-focus-visible/cb:shadow-focus`;
 const Checkbox: C.ForwardComponent<HTMLElement, C.CheckboxProps> = reactCheckbox.forwardRef(
   (
     {
@@ -228,7 +228,6 @@ export function installUiCheckbox(): () => void {
     initializeClassNames();
     initializeCdsRoot();
     initializeTooltip();
-    CHECKBOX_INDICATOR_CLASS = `${checkboxVisualClasses} transition-colors duration-fast ease-out motion-reduce:transition-none group-data-[unchecked]/cb:group-hover/cb:border-stronger group-data-[checked]/cb:bg-fill-accent group-data-[checked]/cb:border-transparent group-data-[indeterminate]/cb:bg-fill-accent group-data-[indeterminate]/cb:border-transparent group-data-[checked]/cb:group-hover/cb:bg-fill-accent-hover group-data-[indeterminate]/cb:group-hover/cb:bg-fill-accent-hover group-data-[disabled]/cb:group-data-[unchecked]/cb:group-hover/cb:border-strong group-focus-visible/cb:shadow-focus`;
     Checkbox.displayName = "Checkbox";
     FieldCheckbox.displayName = "Field.Checkbox";
   };

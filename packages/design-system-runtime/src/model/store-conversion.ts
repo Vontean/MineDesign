@@ -23,7 +23,9 @@ const collectionFileOverflowMessage: (collection: string) => string = (collectio
   "/ is past the " +
   String(MAX_FILES_PER_COLLECTION) +
   " files one area holds, so it was left out of the store";
-var BLOB_FILE_COUNT_OVERFLOW_MESSAGE: string;
+const BLOB_FILE_COUNT_OVERFLOW_MESSAGE: string = "the design system is past the " +
+  String(BLOB_STORAGE_LIMITS.files) +
+  " stored files it can hold, so it was left out of the store";
 const MAX_CARRIED_FILE_REFERRERS: number = 5;
 function planSystemStoreConversion(
   title: string,
@@ -925,11 +927,3 @@ export {
   metadataWithCarriedFiles,
   planSystemStoreConversion,
 };
-export function installModelStoreConversion(): () => void {
-  return () => {
-    BLOB_FILE_COUNT_OVERFLOW_MESSAGE =
-      "the design system is past the " +
-      String(BLOB_STORAGE_LIMITS.files) +
-      " stored files it can hold, so it was left out of the store";
-  };
-}

@@ -34,42 +34,18 @@ import { installUiSelect } from "./ui/select";
 import { installUiToolbarControls } from "./ui/toolbar-controls";
 import { installUiArtifactShell } from "./files/ui/artifact-shell";
 import { installDocumentsSelfPublish } from "./documents/self-publish";
-import { installModelComponentInference } from "./model/component-inference";
 import { installModelLibraries } from "./model/libraries";
-import { installModelDocumentation } from "./model/documentation";
-import { installModelBoot } from "./model/boot";
-import { installModelStorage } from "./model/storage";
-import { installModelStoreConversion } from "./model/store-conversion";
-import { installModelRemoteText } from "./model/remote-text";
 import { installModelSystemSync } from "./model/system-sync";
-import { installModelAssetStore } from "./model/asset-store";
-import { installModelSystemStore } from "./model/system-store";
 import { installEditorExternalLinks } from "./editor/external-links";
-import { installEditorMarkdownFormatting } from "./editor/markdown-formatting";
 import { installEditorMarkdownCommit } from "./editor/markdown-commit";
-import { installEditorAssetResources } from "./editor/asset-resources";
-import { installEditorClaudeDelivery } from "./editor/claude-delivery";
-import { installEditorEmptyStates } from "./editor/empty-states";
 import { installEditorTypography } from "./editor/typography";
-import { installEditorIndexFileStore } from "./editor/index-file-store";
-import { installEditorPreviewPool } from "./editor/preview-pool";
-import { installEditorComponentPreview } from "./editor/component-preview";
 import { installEditorAssetThumbnails } from "./editor/asset-thumbnails";
 import { installEditorDownloadPermission } from "./editor/download-permission";
-import { installFilesPaths } from "./files/paths";
 import { installFilesMigrationEngine } from "./files/migration-engine";
-import { installFilesUiWelcome } from "./files/ui/welcome";
 import { installFilesUiHandoffRuntime } from "./files/ui/handoff-runtime";
 import { installFilesUiNavigationSearch } from "./files/ui/navigation-search";
 import { installFilesUiNavigation } from "./files/ui/navigation";
-import { installFilesUiDesignSystemFiles } from "./files/ui/design-system-files";
-import { installFilesUiDesignSystemApp } from "./files/ui/design-system-app";
-import { installFilesLegacyStateReader } from "./files/legacy-state-reader";
 import { installFilesBrowserPort } from "./files/browser-port";
-import { installFilesBootReader } from "./files/boot-reader";
-import { installFilesCarry } from "./files/carry";
-import { installFilesMigrationCodec } from "./files/migration-codec";
-import { installFilesCoverCapture } from "./files/cover-capture";
 import { installFilesApplicationBoot } from "./files/application-boot";
 import { installFilesSingleFileMigrationBoot } from "./files/single-file-migration-boot";
 import { installFilesReopen } from "./files/reopen";
@@ -114,42 +90,18 @@ export function createDesignSystemRuntime(
     installUiToolbarControls(),
     installUiArtifactShell(),
     installDocumentsSelfPublish(),
-    installModelComponentInference(),
     installModelLibraries(),
-    installModelDocumentation(),
-    installModelBoot(),
-    installModelStorage(),
-    installModelStoreConversion(),
-    installModelRemoteText(),
     installModelSystemSync(),
-    installModelAssetStore(),
-    installModelSystemStore(),
     installEditorExternalLinks(),
-    installEditorMarkdownFormatting(),
     installEditorMarkdownCommit(),
-    installEditorAssetResources(),
-    installEditorClaudeDelivery(),
-    installEditorEmptyStates(),
     installEditorTypography(),
-    installEditorIndexFileStore(),
-    installEditorPreviewPool(),
-    installEditorComponentPreview(),
     installEditorAssetThumbnails(),
     installEditorDownloadPermission(),
-    installFilesPaths(),
     installFilesMigrationEngine(),
-    installFilesUiWelcome(),
     installFilesUiHandoffRuntime(),
     installFilesUiNavigationSearch(),
     installFilesUiNavigation(),
-    installFilesUiDesignSystemFiles(),
-    installFilesUiDesignSystemApp(),
-    installFilesLegacyStateReader(),
     installFilesBrowserPort(),
-    installFilesBootReader(),
-    installFilesCarry(),
-    installFilesMigrationCodec(),
-    installFilesCoverCapture(),
     installFilesApplicationBoot(),
     installFilesSingleFileMigrationBoot(),
     installFilesReopen(),

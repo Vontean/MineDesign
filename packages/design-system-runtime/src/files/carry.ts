@@ -51,11 +51,13 @@ const designSystemFilesCodec: (
   compose: (fileInputK: Files.FilesIndex, fileOptionsD: Map<string, string>) =>
     restoreFilesFromIndex(fileInputK, fileOptionsD),
 });
-var DEFAULT_DESIGN_SYSTEM_FILES_CODEC: DesignFilesCodec;
+const DEFAULT_DESIGN_SYSTEM_FILES_CODEC: DesignFilesCodec = designSystemFilesCodec(
+  FILES_INDEX_PROJECT_PATH,
+);
 const HOT_CARRY_MAX_INLINE_CHARS: number = 131072;
-var HOT_CARRY_MAX_AGE_MS: number;
-var HOT_CARRY_MAX_FILES: number;
-var HOT_CARRY_MAX_TOTAL_CHARS: number;
+const HOT_CARRY_MAX_AGE_MS: number = CRASH_STASH_MAX_AGE_MS;
+const HOT_CARRY_MAX_FILES: number = CRASH_STASH_MAX_ENTRIES;
+const HOT_CARRY_MAX_TOTAL_CHARS: number = CRASH_STASH_MAX_ARTIFACT_CHARS;
 const HOT_CARRY_STORAGE_PREFIX: string = "ds-carry:";
 const EMPTY_FILES_PEER_SOURCE: FilesPeerSource = {
   getSnapshot: () => [],
@@ -379,13 +381,3 @@ export {
   stripEditingOffFromStashedIndex,
   summarizeFileNames,
 };
-export function installFilesCarry(): () => void {
-  return () => {
-    DEFAULT_DESIGN_SYSTEM_FILES_CODEC = designSystemFilesCodec(
-      FILES_INDEX_PROJECT_PATH,
-    );
-    HOT_CARRY_MAX_AGE_MS = CRASH_STASH_MAX_AGE_MS;
-    HOT_CARRY_MAX_FILES = CRASH_STASH_MAX_ENTRIES;
-    HOT_CARRY_MAX_TOTAL_CHARS = CRASH_STASH_MAX_ARTIFACT_CHARS;
-  };
-}

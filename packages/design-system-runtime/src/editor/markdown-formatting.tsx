@@ -30,8 +30,11 @@ const MARKDOWN_BLOCK_LABELS: Record<Core.MarkdownFormatState["block"], string> =
   pre: "Code",
 };
 const README_TOOLBAR_MENU_ATTRIBUTE: string = "data-readme-strip-menu";
-var README_TOOLBAR_MENU_PROPS: {
+const README_TOOLBAR_MENU_PROPS: {
   [attribute: `data-${string}`]: string;
+} = {
+  ...UNCOMMENTABLE_PROPS,
+  [README_TOOLBAR_MENU_ATTRIBUTE]: "",
 };
 const TOOLBAR_FOCUSABLE_SELECTOR: string = 'button:not(:disabled), [role="button"][aria-disabled="true"], input';
 const EDITABLE_MARKDOWN_BLOCK_TYPES: ("p" | "h2" | "h3" | "quote")[] = ["p", "h2", "h3", "quote"];
@@ -584,11 +587,3 @@ export {
   selectedMarkdownStyles,
   TOOLBAR_FOCUSABLE_SELECTOR,
 };
-export function installEditorMarkdownFormatting(): () => void {
-  return () => {
-    README_TOOLBAR_MENU_PROPS = {
-      ...UNCOMMENTABLE_PROPS,
-      [README_TOOLBAR_MENU_ATTRIBUTE]: "",
-    };
-  };
-}

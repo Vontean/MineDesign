@@ -1,5 +1,4 @@
-import { beforeAll, expect, it } from "vitest";
-import { installEditorIndexFileStore } from "../editor/index-file-store";
+import { expect, it } from "vitest";
 import { DESIGN_SYSTEM_PATHS } from "../model/file-policy";
 import {
   availableConflictCopyName,
@@ -10,10 +9,6 @@ import {
   remoteTextLostLocalLines,
   summarizeConflictNames,
 } from "./token-merge";
-
-beforeAll(() => {
-  installEditorIndexFileStore()();
-});
 
 const tokens = (colors: [string, string][]) =>
   JSON.stringify({ version: 1, color: { themes: [{ id: "light", name: "浅色" }], tokens: colors.map(([name, light]) => ({ name, value: { light }, usage: "" })) } });

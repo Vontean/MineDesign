@@ -64,10 +64,14 @@ const ComboboxJsx: typeof import("react/jsx-runtime") = toModuleNamespace(
   1,
 );
 const COMBOBOX_TRIGGER_CLASS: string = "cds-reset group/cbx inline-flex items-center gap-1.5 h-control rounded font-sans text-body font-normal text-primary outline-none focus-visible:outline-hidden transition duration-fast data-[disabled]:opacity-disabled data-[disabled]:pointer-events-none";
-var COMBOBOX_VARIANT_CLASSES: {
+const COMBOBOX_VARIANT_CLASSES: {
   outline: string;
   ghost: string;
-};
+} = {
+      outline: `${fieldRingClasses} ${fieldHoverClasses}`,
+      ghost:
+        "bg-transparent hover:bg-fill-ghost-hover has-[[aria-haspopup][aria-expanded=true]]:bg-fill-ghost-hover aria-expanded:bg-fill-ghost-hover",
+    };
 const COMBOBOX_FOCUS_CLASS: string = "has-[:focus-visible]:shadow-focus data-[invalid]:has-[:focus-visible]:shadow-focus-danger";
 const COMBOBOX_MODE_CLASSES: {
   select: string;
@@ -76,7 +80,7 @@ const COMBOBOX_MODE_CLASSES: {
       select: `pl-0 ${COMBOBOX_FOCUS_CLASS} data-[disabled]:cursor-default`,
       input: `pl-sm cursor-text ${COMBOBOX_FOCUS_CLASS} data-[disabled]:cursor-default`,
     };
-var COMBOBOX_CHIPS_INPUT_CLASS: string;
+const COMBOBOX_CHIPS_INPUT_CLASS: string = `cds-reset group/cbx flex min-w-0 items-center gap-1.5 h-control pr-sm rounded font-sans text-body font-normal text-primary ${fieldRingClasses} ${fieldHoverClasses} cursor-text transition duration-fast ${COMBOBOX_FOCUS_CLASS} data-[disabled]:opacity-disabled data-[disabled]:pointer-events-none`;
 const COMBOBOX_TRIGGER_BUTTON_CLASS: string = "cds-reset flex min-w-0 flex-1 items-center gap-1.5 self-stretch pl-sm text-left border-0 bg-transparent p-0 outline-none focus-visible:outline-hidden";
 const COMBOBOX_INLINE_INPUT_CLASS: string = "cds-reset min-w-0 flex-1 self-stretch bg-transparent border-0 outline-none focus-visible:outline-hidden p-0 text-body font-normal text-primary placeholder:text-muted";
 const COMBOBOX_SEARCH_INPUT_CLASS: string = "cds-reset min-w-0 flex-1 bg-transparent border-0 outline-none focus-visible:outline-hidden p-0 text-body font-normal text-primary placeholder:text-muted";
@@ -93,7 +97,7 @@ const COMBOBOX_SEPARATOR_CLASS: string = "mx-pad-md my-1 h-px bg-border";
 const COMBOBOX_SEPARATOR_PART: string = "separator";
 const COMBOBOX_GROUP_LABEL_CLASS: string = "px-md pt-2 pb-1 text-footnote font-medium text-muted select-none";
 const COMBOBOX_SELECTED_SEPARATOR_CLASS: string = "[&>[data-selected]+[role=option]:not([data-selected])]:relative [&>[data-selected]+[role=option]:not([data-selected])]:mt-2 [&>[data-selected]+[role=option]:not([data-selected])]:before:absolute [&>[data-selected]+[role=option]:not([data-selected])]:before:-top-1 [&>[data-selected]+[role=option]:not([data-selected])]:before:inset-x-0 [&>[data-selected]+[role=option]:not([data-selected])]:before:border-t";
-var COMBOBOX_EMPTY_CLASS: string;
+const COMBOBOX_EMPTY_CLASS: string = `empty:hidden ${COMBOBOX_STATUS_CLASS}`;
 const COMBOBOX_FOOTER_DIVIDER_CLASS: string = "mx-pad-md mt-1 h-px shrink-0 bg-border";
 const COMBOBOX_FOOTER_CLASS: string = "shrink-0 pt-1";
 const COMBOBOX_NO_RESULTS_LABEL: string = "No results";
@@ -2752,14 +2756,7 @@ export {
 };
 export function installUiCombobox(): () => void {
   return () => {
-    COMBOBOX_VARIANT_CLASSES = {
-      outline: `${fieldRingClasses} ${fieldHoverClasses}`,
-      ghost:
-        "bg-transparent hover:bg-fill-ghost-hover has-[[aria-haspopup][aria-expanded=true]]:bg-fill-ghost-hover aria-expanded:bg-fill-ghost-hover",
-    };
-    COMBOBOX_CHIPS_INPUT_CLASS = `cds-reset group/cbx flex min-w-0 items-center gap-1.5 h-control pr-sm rounded font-sans text-body font-normal text-primary ${fieldRingClasses} ${fieldHoverClasses} cursor-text transition duration-fast ${COMBOBOX_FOCUS_CLASS} data-[disabled]:opacity-disabled data-[disabled]:pointer-events-none`;
     COMBOBOX_POPUP_CLASS = `draggable-none flex flex-col max-h-[min(var(--available-height,100dvh),var(--cds-popup-max-h,320px))] ${getSurfaceClasses("popover")} cds-reset text-body font-normal text-primary outline-none focus-visible:outline-hidden`;
-    COMBOBOX_EMPTY_CLASS = `empty:hidden ${COMBOBOX_STATUS_CLASS}`;
     ComboboxChip.displayName = "Combobox.Chip";
     ComboboxChipRemove.displayName = "Combobox.ChipRemove";
     (

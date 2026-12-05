@@ -40,7 +40,7 @@ const jsxSectionNavigation: typeof JsxRuntime = toModuleNamespace(
   loadJsxNamespace(),
   1,
 );
-var SIDEBAR_MEDIA_QUERY: string;
+const SIDEBAR_MEDIA_QUERY: string = "(min-width: " + String(TOOLBAR_WIDE_BREAKPOINT) + "px)";
 const SECTION_ICON_NAMES: Record<string, string> = {
   readme: "BookText",
   colors: "Palette",
@@ -1113,8 +1113,6 @@ export {
 };
 export function installFilesUiNavigation(): () => void {
   return () => {
-    SIDEBAR_MEDIA_QUERY =
-      "(min-width: " + String(TOOLBAR_WIDE_BREAKPOINT) + "px)";
     handleNavigationRowKey = createOptionListKeyHandler(
       ".ds-navrow",
     );

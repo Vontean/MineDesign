@@ -6,8 +6,9 @@ import { blobRelativeUrlModelFilePolicy, TYPE_RESERVED_FILE_BUDGET } from "./fil
 import { ARTIFACT_FILE_LIMITS } from "./file-table";
 import { blobIdFromReference } from "./stored-file-codec";
 
-var MAX_SYSTEM_MIRROR_FILES: number;
-var MAX_SYSTEM_MIRROR_BYTES: number;
+const MAX_SYSTEM_MIRROR_FILES: number = ARTIFACT_FILE_LIMITS.files -
+  TYPE_RESERVED_FILE_BUDGET.files;
+const MAX_SYSTEM_MIRROR_BYTES: number = 15728640 - TYPE_RESERVED_FILE_BUDGET.bytes;
 const REMOTE_TEXT_RETRY_DELAY_MS: number = 60000;
 const remoteTextEntries: Map<string, Storage.RemoteTextEntry> = new Map();
 const fetchingRemoteTextReferences: Set<string> = new Set();
@@ -434,12 +435,3 @@ export {
   uploadedRemoteTextEntries,
   uploadingRemoteTextKeys,
 };
-export function installModelRemoteText(): () => void {
-  return () => {
-    MAX_SYSTEM_MIRROR_FILES =
-      ARTIFACT_FILE_LIMITS.files -
-      TYPE_RESERVED_FILE_BUDGET.files;
-    MAX_SYSTEM_MIRROR_BYTES =
-      15728640 - TYPE_RESERVED_FILE_BUDGET.bytes;
-  };
-}

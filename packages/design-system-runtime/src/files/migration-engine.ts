@@ -21,7 +21,7 @@ const MIGRATION_PUBLISH_RETRY_WINDOW_MS: number = 300000;
 const MIGRATION_UPSTREAM_RETRY_WINDOW_MS: number = 30000;
 const LEGACY_DATABASE_LIST_LIMIT: number = 1000;
 var MIGRATION_SENTINEL_PATH: string;
-var MigrationConfigError: new (message: string) => Error;
+const MigrationConfigError: new (message: string) => Error = class MigrationConfigError extends Error {};
 const PUBLIC_STORE_READ_LEVELS: string[] = ["view", "interact", "admin", "owner"];
 const storePathParts: (path: string) => string[] = (path) =>
   path.split("/").filter((segment): boolean => segment !== "");
@@ -34,8 +34,17 @@ const allowlistedStorePath: (
   storePath.docId === undefined
     ? storePath.collection
     : storePath.collection + "/" + storePath.docId;
-var MIGRATION_INTERNAL_META_FIELDS: string[];
-var MigrationLimitError: new (code: string) => Error & { code: string };
+const MIGRATION_INTERNAL_META_FIELDS: string[] = [
+  CONVERTING_MARKER_KEY,
+  MOVED_TO_MARKER_KEY,
+];
+const MigrationLimitError: new (code: string) => Error & { code: string } = class MigrationLimitError extends Error {
+  code: string;
+  constructor(message: string) {
+    super(message);
+    this.code = message;
+  }
+};
 const storeDocumentDigestView: (
   document: Model.FilesMigrationStoreDocument,
   adapter?: Pick<Migration.MigrationAdapter, "digestView">,
@@ -1217,17 +1226,5 @@ export {
 export function installFilesMigrationEngine(): () => void {
   return () => {
     MIGRATION_SENTINEL_PATH = MIGRATION_MANIFEST_PATH;
-    MigrationConfigError = class MigrationConfigError extends Error {};
-    MIGRATION_INTERNAL_META_FIELDS = [
-      CONVERTING_MARKER_KEY,
-      MOVED_TO_MARKER_KEY,
-    ];
-    MigrationLimitError = class MigrationLimitError extends Error {
-      code: string;
-      constructor(message: string) {
-        super(message);
-        this.code = message;
-      }
-    };
   };
 }

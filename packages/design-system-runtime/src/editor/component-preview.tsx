@@ -32,7 +32,7 @@ function normalizedPreviewHeight(height: number): number {
 const DEFAULT_STATIC_PREVIEW_PAGE_WIDTH: number = 720;
 const PREVIEW_POOL_ENABLED_BY_DEFAULT: boolean = false;
 const STATIC_PREVIEW_NOTICE: string = "Static preview — interactive swatches are temporarily switched off.";
-var PREVIEW_HEAD_STALL_TIMEOUT_MS: number;
+const PREVIEW_HEAD_STALL_TIMEOUT_MS: number = PREVIEW_POOL_IDLE_TTL_MS;
 const MAX_PREVIEW_HEAD_STALL_RETRIES: number = 5;
 const subscribePreviewPoolNoop: () => () => void = () => (): void => {
   return;
@@ -509,8 +509,3 @@ export {
   useDebouncedPreviewValue,
   usePreviewStaticNotice,
 };
-export function installEditorComponentPreview(): () => void {
-  return () => {
-    PREVIEW_HEAD_STALL_TIMEOUT_MS = PREVIEW_POOL_IDLE_TTL_MS;
-  };
-}

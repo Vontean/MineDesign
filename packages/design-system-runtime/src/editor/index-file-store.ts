@@ -50,7 +50,15 @@ const LEAF_MERGE_SCHEMA: MergeSchema = {
   kind: "leaf",
 };
 const MAX_KEYED_MERGE_LIST_ITEMS: number = 64;
-var IndexFileError: IndexFileErrorConstructor;
+const IndexFileError: IndexFileErrorConstructor = class IndexFileError extends Error {
+  declare name: string;
+  code: IndexFileErrorCode;
+  constructor(indexValuet: IndexFileErrorCode, indexValueu: string) {
+    super(indexValueu);
+    this.code = indexValuet;
+    this.name = "IndexFileError";
+  }
+};
 function sha256Sync(inputData: string | Uint8Array<ArrayBufferLike>) {
   let bytes = typeof inputData === "string" ? encodeFileUtf8(inputData) : inputData,
     byteLength = bytes.length,
@@ -796,16 +804,3 @@ export {
   sortIndexDocumentKeys,
   uniqueMergeList,
 };
-export function installEditorIndexFileStore(): () => void {
-  return () => {
-    IndexFileError = class IndexFileError extends Error {
-      declare name: string;
-      code: IndexFileErrorCode;
-      constructor(indexValuet: IndexFileErrorCode, indexValueu: string) {
-        super(indexValueu);
-        this.code = indexValuet;
-        this.name = "IndexFileError";
-      }
-    };
-  };
-}

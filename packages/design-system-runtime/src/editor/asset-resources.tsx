@@ -12,9 +12,9 @@ const reactBlobResource: typeof import("react") = toModuleNamespace(
   loadReactNamespace(),
   1,
 );
-var MAX_INLINE_ASSET_BYTES: number;
-var MAX_INLINE_FONT_BYTES: number;
-var MAX_INLINE_VIDEO_BYTES: number;
+const MAX_INLINE_ASSET_BYTES: number = Math.floor((DESIGN_SYSTEM_INLINE_LIMITS.asset * 3) / 4) - 1024;
+const MAX_INLINE_FONT_BYTES: number = Math.floor((DESIGN_SYSTEM_INLINE_LIMITS.font * 3) / 4) - 1024;
+const MAX_INLINE_VIDEO_BYTES: number = MAX_INLINE_ASSET_BYTES;
 const FONT_FILE_EXTENSIONS: string[] = ["woff2", "woff", "ttf", "otf"];
 const VIDEO_FILE_EXTENSIONS: string[] = ["mp4", "webm", "mov"];
 const ASSET_MIME_EXTENSIONS: Record<string, string> = {
@@ -378,12 +378,3 @@ export {
   useBlobDataUrls,
   VIDEO_FILE_EXTENSIONS,
 };
-export function installEditorAssetResources(): () => void {
-  return () => {
-    MAX_INLINE_ASSET_BYTES =
-      Math.floor((DESIGN_SYSTEM_INLINE_LIMITS.asset * 3) / 4) - 1024;
-    MAX_INLINE_FONT_BYTES =
-      Math.floor((DESIGN_SYSTEM_INLINE_LIMITS.font * 3) / 4) - 1024;
-    MAX_INLINE_VIDEO_BYTES = MAX_INLINE_ASSET_BYTES;
-  };
-}

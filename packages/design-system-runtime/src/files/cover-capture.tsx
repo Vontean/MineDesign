@@ -30,8 +30,17 @@ const jsxCoverCapture: typeof import("react/jsx-runtime") = toModuleNamespace(
   loadJsxNamespace(),
   1,
 );
-var COVER_COMPONENT_DIRECTORY: string;
-var COVER_CAPTURE_REQUIRED_PATHS: string[];
+const COVER_COMPONENT_DIRECTORY: string = DESIGN_SYSTEM_PATHS.componentsDir +
+  COVER_COMPONENT_NAME +
+  "/";
+const COVER_CAPTURE_REQUIRED_PATHS: string[] = [
+  COVER_COMPONENT_DIRECTORY + COMPONENT_FILENAMES.preview,
+  DESIGN_SYSTEM_PATHS.tokens,
+  DESIGN_SYSTEM_PATHS.bundleCss,
+  COVER_COMPONENT_DIRECTORY + COMPONENT_FILENAMES.readme,
+  COVER_COMPONENT_DIRECTORY + COVER_COMPONENT_NAME + ".d.ts",
+  DESIGN_SYSTEM_PATHS.bundleJs,
+];
 const COVER_CAPTURE_FETCH_TIMEOUT_MS: number = 3000;
 const COVER_CAPTURE_FONT_LIMITS: Boot.CoverFontLimits = {
   files: 12,
@@ -360,19 +369,3 @@ export {
   readCoverCaptureSystem,
   renderDesignSystemCoverCapture,
 };
-export function installFilesCoverCapture(): () => void {
-  return () => {
-    COVER_COMPONENT_DIRECTORY =
-      DESIGN_SYSTEM_PATHS.componentsDir +
-      COVER_COMPONENT_NAME +
-      "/";
-    COVER_CAPTURE_REQUIRED_PATHS = [
-      COVER_COMPONENT_DIRECTORY + COMPONENT_FILENAMES.preview,
-      DESIGN_SYSTEM_PATHS.tokens,
-      DESIGN_SYSTEM_PATHS.bundleCss,
-      COVER_COMPONENT_DIRECTORY + COMPONENT_FILENAMES.readme,
-      COVER_COMPONENT_DIRECTORY + COVER_COMPONENT_NAME + ".d.ts",
-      DESIGN_SYSTEM_PATHS.bundleJs,
-    ];
-  };
-}

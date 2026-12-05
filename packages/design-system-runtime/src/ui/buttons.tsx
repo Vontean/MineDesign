@@ -24,14 +24,59 @@ const preventAndStopEvent: (event: React.SyntheticEvent) => void = (event: React
 };
 const onContentButtonTextClasses: string = "text-primary font-medium focus-visible:shadow-[0_0_0_2px_rgb(255_255_255/0.7)] [&[data-initial-focus]:focus]:shadow-[0_0_0_2px_rgb(255_255_255/0.7)]";
 const buttonIndicatorMarginClass: string = "me-[calc((var(--cds-h-control)-1em-6px)/2-var(--cds-pad-md))]";
-var buttonVariants: C.VariantClasses<{
+const buttonVariants: C.VariantClasses<{
   variant?: C.ButtonVariant;
   iconOnly?: boolean;
-}>;
+}> = cva(
+      "cds-reset group/btn relative isolate inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap select-none cursor-[var(--cds-cursor-interactive)] aria-disabled:cursor-default data-[disabled]:cursor-default border-0 outline-none focus-visible:outline-hidden [&[data-initial-focus]:focus]:outline-hidden rounded h-control font-sans text-body [&:disabled:not([aria-busy])]:opacity-disabled disabled:pointer-events-none transition-shadow duration-fast",
+      {
+        variants: {
+          variant: {
+            primary: `text-on-primary font-medium [--cds-shortcut-cap-ink:currentColor] ${buttonFocusClasses}`,
+            secondary: `text-primary font-normal aria-pressed:text-accent ${buttonFocusClasses}`,
+            ghost: `text-primary font-normal aria-pressed:text-accent ${buttonFocusClasses}`,
+            danger: `text-on-danger font-medium [--cds-shortcut-cap-ink:currentColor] ${dangerButtonFocusClasses}`,
+            brand: `text-on-brand font-medium [--cds-shortcut-cap-ink:currentColor] ${buttonFocusClasses}`,
+            onContent: onContentButtonTextClasses,
+            onAccent: onContentButtonTextClasses,
+          },
+          iconOnly: {
+            true: "aspect-square w-control px-0",
+            false: "px-md",
+          },
+        },
+        defaultVariants: {
+          variant: "secondary",
+          iconOnly: false,
+        },
+      },
+    );
 const onContentButtonBackgroundClasses: string = "bg-[var(--cds-button-on-content)] backdrop-blur-md shadow-[inset_0_0_0_1px_var(--cds-button-on-content-ring)] group-focus-visible/btn:!shadow-[inset_0_0_0_1px_var(--cds-button-on-content-ring)] group-[[data-initial-focus]:focus]/btn:!shadow-[inset_0_0_0_1px_var(--cds-button-on-content-ring)] group-hover/btn:bg-[var(--cds-button-on-content-hover)] group-[[aria-haspopup][aria-expanded=true]]/btn:bg-[var(--cds-button-on-content-hover)]";
-var buttonBackgroundVariants: C.VariantClasses<{
+const buttonBackgroundVariants: C.VariantClasses<{
   variant?: C.ButtonVariant;
-}>;
+}> = cva(
+  buttonFillLayerClasses,
+  {
+    variants: {
+      variant: {
+        primary:
+          "bg-fill-primary group-hover/btn:bg-fill-primary-hover group-[[aria-haspopup][aria-expanded=true]]/btn:bg-fill-primary-hover",
+        secondary: secondaryButtonFillClasses,
+        ghost:
+          "bg-transparent group-hover/btn:bg-fill-ghost-hover group-[[aria-haspopup][aria-expanded=true]]/btn:bg-fill-ghost-hover",
+        danger:
+          "bg-fill-danger group-hover/btn:bg-fill-danger-hover group-[[aria-haspopup][aria-expanded=true]]/btn:bg-fill-danger-hover",
+        brand:
+          "bg-fill-brand group-hover/btn:bg-fill-brand-hover group-[[aria-haspopup][aria-expanded=true]]/btn:bg-fill-brand-hover",
+        onContent: onContentButtonBackgroundClasses,
+        onAccent: onContentButtonBackgroundClasses,
+      },
+    },
+    defaultVariants: {
+      variant: "secondary",
+    },
+  },
+);
 const buttonGroupContext: React.Context<C.ButtonGroupState | null> = reacttJ.createContext<C.ButtonGroupState | null>(null);
 const joinedButtonRadiusClasses: Record<"start" | "middle" | "end", string> = {
   start: "rounded-e-none",
@@ -432,53 +477,6 @@ export {
 };
 export function installUiButtons(): () => void {
   return () => {
-    buttonVariants = cva(
-      "cds-reset group/btn relative isolate inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap select-none cursor-[var(--cds-cursor-interactive)] aria-disabled:cursor-default data-[disabled]:cursor-default border-0 outline-none focus-visible:outline-hidden [&[data-initial-focus]:focus]:outline-hidden rounded h-control font-sans text-body [&:disabled:not([aria-busy])]:opacity-disabled disabled:pointer-events-none transition-shadow duration-fast",
-      {
-        variants: {
-          variant: {
-            primary: `text-on-primary font-medium [--cds-shortcut-cap-ink:currentColor] ${buttonFocusClasses}`,
-            secondary: `text-primary font-normal aria-pressed:text-accent ${buttonFocusClasses}`,
-            ghost: `text-primary font-normal aria-pressed:text-accent ${buttonFocusClasses}`,
-            danger: `text-on-danger font-medium [--cds-shortcut-cap-ink:currentColor] ${dangerButtonFocusClasses}`,
-            brand: `text-on-brand font-medium [--cds-shortcut-cap-ink:currentColor] ${buttonFocusClasses}`,
-            onContent: onContentButtonTextClasses,
-            onAccent: onContentButtonTextClasses,
-          },
-          iconOnly: {
-            true: "aspect-square w-control px-0",
-            false: "px-md",
-          },
-        },
-        defaultVariants: {
-          variant: "secondary",
-          iconOnly: false,
-        },
-      },
-    );
-    buttonBackgroundVariants = cva(
-      buttonFillLayerClasses,
-      {
-        variants: {
-          variant: {
-            primary:
-              "bg-fill-primary group-hover/btn:bg-fill-primary-hover group-[[aria-haspopup][aria-expanded=true]]/btn:bg-fill-primary-hover",
-            secondary: secondaryButtonFillClasses,
-            ghost:
-              "bg-transparent group-hover/btn:bg-fill-ghost-hover group-[[aria-haspopup][aria-expanded=true]]/btn:bg-fill-ghost-hover",
-            danger:
-              "bg-fill-danger group-hover/btn:bg-fill-danger-hover group-[[aria-haspopup][aria-expanded=true]]/btn:bg-fill-danger-hover",
-            brand:
-              "bg-fill-brand group-hover/btn:bg-fill-brand-hover group-[[aria-haspopup][aria-expanded=true]]/btn:bg-fill-brand-hover",
-            onContent: onContentButtonBackgroundClasses,
-            onAccent: onContentButtonBackgroundClasses,
-          },
-        },
-        defaultVariants: {
-          variant: "secondary",
-        },
-      },
-    );
     Button.displayName = "Button";
     initializeErrorReporting();
     initializeSafeObservers();

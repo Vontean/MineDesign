@@ -44,10 +44,521 @@ var fileSystemDocumentFactory:
 var legacyCleanupGate:
   | (() => Promise<boolean | "later" | null | undefined>)
   | undefined;
-var DesignSystemStore: new (
+const DesignSystemStore: new (
   document?: Storage.SystemDocument,
   options?: Storage.StoreOptions,
-) => Storage.DesignSystemStore;
+) => Storage.DesignSystemStore = class DesignSystemStore {
+  doc!: Storage.SystemDocument;
+  bootReport: Model.ParseReport = {
+    dropped: [],
+    warnings: [],
+  };
+  listeners = new Set<() => void>();
+  snapshot!: Model.ParsedDesignSystem & { title: string };
+  note = "";
+  noteFor: Storage.AnnouncedNote | null = null;
+  by: Promise<string>;
+  holdAutosave = false;
+  beforeSave: (() => Promise<unknown>) | null = null;
+  constructor(
+    providedDocument?: Storage.SystemDocument,
+    storeOptions?: Storage.StoreOptions,
+  ) {
+    let parserOptions = {
+      parseContent: (rawContent: unknown) =>
+        parseDesignSystemContent(
+          rawContent,
+          this.bootReport,
+          storedSystemDocumentFactory !== undefined &&
+            providedDocument === undefined
+            ? {
+                unbounded: true,
+              }
+            : undefined,
+        ),
+      initialContent: parseDesignSystemContent(
+        EMPTY_DESIGN_SYSTEM_CONTENT,
+      ),
+      defaultTitle:
+        (typeof document !== "undefined" && document.title) ||
+        "Design System",
+    };
+    if (
+      providedDocument === undefined &&
+      storedSystemDocumentFactory !== undefined
+    ) {
+      setUnboundedFileParsing(true);
+      setProtectedFilePathPredicate(
+        (path: string): boolean =>
+          remoteTextEntry(path) !== undefined,
+      );
+    }
+    if (
+      providedDocument === undefined &&
+      storedSystemDocumentFactory === undefined &&
+      fileSystemDocumentFactory !== undefined
+    ) {
+      setUnboundedFileParsing(true);
+    }
+    let fileSystemDocument =
+        providedDocument === undefined &&
+        storedSystemDocumentFactory === undefined
+          ? fileSystemDocumentFactory?.({
+              ...parserOptions,
+              parseContent: (rawContent: unknown) =>
+                parseDesignSystemContent(
+                  rawContent,
+                  this.bootReport,
+                  {
+                    unbounded: true,
+                  },
+                ),
+            })
+          : undefined,
+      storedDocument =
+        providedDocument === undefined
+          ? storedSystemDocumentFactory?.(parserOptions)
+          : undefined,
+      baseDocument =
+        providedDocument ??
+        fileSystemDocument ??
+        storedDocument ??
+        createArtifactDocument({
+          parseContent: (rawContent: unknown) =>
+            parseDesignSystemContent(rawContent, this.bootReport),
+          initialContent: parseDesignSystemContent(
+            EMPTY_DESIGN_SYSTEM_CONTENT,
+          ),
+          defaultTitle:
+            (typeof document !== "undefined" && document.title) ||
+            "Design System",
+          ...(getAutoSavingArtifactRuntime() === undefined &&
+          selfPublishAvailable()
+            ? {
+                publish: reportPublisherOutcome(
+                  instanceUsesFilesPublisher
+                    ? createSystemFilesPublisher({
+                        onStale: (message: string) =>
+                          console.warn("[design-system] " + message),
+                      })
+                    : createPageMirrorPublisher({
+                        onStale: (message: string) =>
+                          console.warn(
+                            "[design-system] saved the page alone; the files mirrored beside it were NOT updated (" +
+                              message +
+                              ") — the next save from a view that can, or a make.ts build, refreshes what agents read",
+                          ),
+                      }),
+                  (reason: string): void => {
+                    this.publishEnd = reason;
+                  },
+                ),
+                publishWrapsFrame: true,
+                publishesPage: !instanceUsesFilesPublisher,
+              }
+            : instanceUsesFilesPublisher
+              ? {
+                  canPublish: false,
+                }
+              : {}),
+          ...documentBootOptions,
+        });
+    this.by =
+      storeOptions?.by !== undefined
+        ? Promise.resolve(storeOptions.by)
+        : getCurrentUserName().then(
+            (author) => author ?? "someone",
+          );
+    this.by.then((author: string) => (this.byName = author));
+    let now = storeOptions?.now ?? (() => new Date().toISOString());
+    this.stampNow = now;
+    this.synced = storedDocument !== undefined;
+    if (storeOptions?.legacyServed !== undefined) {
+      this.legacyProbe = storeOptions.legacyServed;
+    }
+    if (fileSystemDocument !== undefined) {
+      this.doc = fileSystemDocument;
+      this.snapshot = this.buildSnapshot();
+      this.lastTitle = this.doc.title();
+      this.doc.subscribe(() => this.bump());
+      return;
+    }
+    if (storedDocument !== undefined) {
+      setRemoteTextHydrator({
+        hydrate: (path: string, text: string, onlyIfMissing?: boolean) =>
+          this.update(
+            (content) =>
+              onlyIfMissing === true && Object.hasOwn(content.files, path)
+                ? content
+                : {
+                    ...content,
+                    files: Object.freeze({
+                      ...content.files,
+                      [path]: text,
+                    }),
+                  },
+            {
+              auto: true,
+            },
+          ),
+      });
+      setRemoteTextUploadedCallback(() =>
+        this.doc.updateContent(
+          (content) => ({
+            ...content,
+            files: Object.freeze({
+              ...content.files,
+            }),
+          }),
+          {
+            auto: true,
+          },
+        ),
+      );
+      this.doc = storedDocument;
+      this.snapshot = this.buildSnapshot();
+      this.lastTitle = this.doc.title();
+      this.doc.subscribe(() => this.bump());
+      this.doc.subscribeSave((state) => this.scheduleDerived(state.status));
+      this.doc.subscribe(() => void this.publishOwed(now));
+      return;
+    }
+    queueMicrotask((): void => {
+      try {
+        autosaveInstaller?.(this.doc, () => this.holdAutosave);
+      } catch {}
+    });
+    this.doc = withAutomaticSave(
+      {
+        ...baseDocument,
+        save: async (): Promise<void> => {
+          let value = await this.by;
+          if (
+            baseDocument.readOnly() ||
+            !baseDocument.dirty() ||
+            baseDocument.saveState().status === "saving"
+          ) {
+            return baseDocument.save();
+          }
+          if (this.beforeSave !== null) {
+            await this.beforeSave().catch((): void => {
+              return;
+            });
+            if (
+              !baseDocument.dirty() ||
+              baseDocument.saveState().status === "saving"
+            ) {
+              return baseDocument.save();
+            }
+          }
+          let saveNote = this.saveNote().trim();
+          this.update(
+            (content) =>
+              removeMissingStorageDigests(
+                content,
+                missingStoredBlobIds(content.files),
+              ),
+            {
+              auto: true,
+            },
+          );
+          this.update(
+            (content) =>
+              setLastChange(content, {
+                by: value,
+                via: "page",
+                at: now(),
+                ...(saveNote !== ""
+                  ? {
+                      note: saveNote,
+                    }
+                  : {}),
+              }),
+            {
+              auto: true,
+            },
+          );
+          this.publishEnd = undefined;
+          await baseDocument.save();
+          let healthEvent: Storage.HealthEvent | null = saveHealthOutcome(
+            baseDocument.saveState().status,
+            this.publishEnd,
+          );
+          if (healthEvent !== null) {
+            artifactHealth.report(...healthEvent);
+          }
+          if (
+            baseDocument.saveState().status !== "error" &&
+            (saveNote !== "" || this.noteFor === null)
+          ) {
+            this.setNote("");
+          }
+        },
+      },
+      {
+        hold: () => this.holdAutosave,
+      },
+    );
+    this.snapshot = this.buildSnapshot();
+    this.lastTitle = this.doc.title();
+    this.doc.subscribe(() => this.bump());
+  }
+  lastTitle = "";
+  owedRunning = false;
+  owedGaveUp = false;
+  legacyServed: Promise<boolean | null | undefined> | undefined;
+  legacyProbe = isLegacyEnvelopeCurrent;
+  synced = false;
+  byName = "someone";
+  stampNow = () => new Date().toISOString();
+  stampBy(): string {
+    return this.byName;
+  }
+  episodeStamped = false;
+  async publishOwed(now?: () => string): Promise<void> {
+    let status = getStoredSystemStatus(),
+      isLive = "loadState" in this.doc && this.doc.loadState() === "live";
+    if (
+      typeof location !== "undefined" &&
+      isMigrationExemptHost(location.hostname)
+    ) {
+      return;
+    }
+    if (
+      this.owedRunning ||
+      this.owedGaveUp ||
+      !isLive ||
+      !status.loaded ||
+      this.doc.readOnly() ||
+      hasUnhydratedRemoteText()
+    ) {
+      return;
+    }
+    this.legacyServed ??= this.legacyProbe(status.convertedAt);
+    if ((await this.legacyServed) !== true) {
+      return;
+    }
+    this.owedRunning = true;
+    try {
+      let value = await getSelfPublishCapability();
+      if (value === null) {
+        return;
+      }
+      if (legacyCleanupGate !== undefined) {
+        let canCleanUp = await legacyCleanupGate();
+        if (canCleanUp === "later") {
+          return;
+        }
+        if (!canCleanUp) {
+          this.owedGaveUp = true;
+          return;
+        }
+        if ((await this.legacyProbe(status.convertedAt)) !== true) {
+          this.legacyServed = Promise.resolve(false);
+          return;
+        }
+      }
+      for (let batch of chunkPublishChanges(
+        obsoleteMirrorDeletions(this.doc.content().files),
+      )) {
+        await value.publish(batch);
+      }
+      this.legacyServed = Promise.resolve(false);
+    } catch (value: unknown) {
+      this.owedGaveUp = true;
+      console.warn(
+        "[design-system] could not remove this system’s old files after its move to the store; a later open retries: " +
+          String(
+            (value as { message?: unknown } | null | undefined)?.message ??
+              value,
+          ),
+      );
+    } finally {
+      this.owedRunning = false;
+    }
+  }
+  derivedTimer: ReturnType<typeof setTimeout> | undefined;
+  sawDirty = false;
+  scheduleDerived(status: Host.SaveState["status"]): void {
+    if (status === "dirty" || status === "saving") {
+      clearTimeout(this.derivedTimer);
+      this.derivedTimer = undefined;
+      return;
+    }
+    if (
+      !this.sawDirty ||
+      this.derivedTimer !== undefined ||
+      this.doc.readOnly()
+    ) {
+      return;
+    }
+    this.derivedTimer = setTimeout((): void => {
+      this.derivedTimer = undefined;
+      if (this.doc.readOnly() || this.doc.saveState().status !== "ready") {
+        return;
+      }
+      if (
+        hasUnhydratedRemoteText() ||
+        hasPendingRemoteTextUploads()
+      ) {
+        this.scheduleDerived("ready");
+        return;
+      }
+      this.sawDirty = false;
+      this.episodeStamped = false;
+      requestStoredDerivedRegeneration();
+      this.doc.updateContent(
+        (content) => ({
+          ...content,
+          files: Object.freeze({
+            ...content.files,
+          }),
+        }),
+        {
+          auto: true,
+        },
+      );
+    }, DERIVED_REFRESH_DELAY_MS);
+  }
+  publishEnd: string | undefined;
+  saveNote(): string {
+    if (this.noteFor === null || this.noteFor.present) {
+      return this.note;
+    } else {
+      return "";
+    }
+  }
+  setNote(note: string, announcedFiles?: Model.FileTable): void {
+    let oldSaveNote = this.saveNote(),
+      paths =
+        note !== "" && announcedFiles !== undefined
+          ? Object.keys(announcedFiles)
+          : [],
+      files = this.doc.content().files;
+    this.noteFor =
+      paths.length > 0 && announcedFiles !== undefined
+        ? {
+            paths: new Set(paths),
+            values: new Set(Object.values(announcedFiles)),
+            asOf: files,
+            present: paths.some((path): boolean => path in files),
+          }
+        : null;
+    this.note = note;
+    if (this.saveNote() !== oldSaveNote) {
+      for (let value of this.listeners) {
+        value();
+      }
+    }
+  }
+  followAnnounced(): void {
+    let announcement = this.noteFor;
+    if (announcement === null) {
+      return;
+    }
+    let files = this.doc.content().files;
+    if (files === announcement.asOf) {
+      return;
+    }
+    for (let [value, fileText] of Object.entries(files)) {
+      if (announcement.paths.has(value)) {
+        announcement.values.add(fileText);
+      } else if (
+        announcement.values.has(fileText) &&
+        !(value in announcement.asOf)
+      ) {
+        announcement.paths.add(value);
+      }
+    }
+    announcement.asOf = files;
+    announcement.present = false;
+    for (let value of announcement.paths) {
+      if (value in files) {
+        announcement.present = true;
+      }
+    }
+  }
+  getSnapshot(): Model.ParsedDesignSystem & { title: string } {
+    return this.snapshot;
+  }
+  subscribe(subscriber: () => void): () => void {
+    this.listeners.add(subscriber);
+    return () => this.listeners.delete(subscriber);
+  }
+  content(): Model.DesignSystemContent {
+    return this.doc.content();
+  }
+  update(
+    mutate: Storage.ContentMutation,
+    updateOptions?: { auto?: boolean },
+  ): void {
+    let before = this.doc.content(),
+      after = finalizeContentChange(
+        before,
+        mutate(before),
+        this.doc.title(),
+      );
+    if (after === before) {
+      return;
+    }
+    if (updateOptions?.auto !== true) {
+      this.sawDirty = true;
+      if (this.synced && !this.episodeStamped) {
+        this.episodeStamped = true;
+        stampLocalSystemLastChange({
+          by: this.stampBy(),
+          via: "page",
+          at: this.stampNow(),
+        });
+      }
+    }
+    this.doc.updateContent(() => after, updateOptions);
+  }
+  buildSnapshot(): Model.ParsedDesignSystem & { title: string } {
+    let system = parsedDesignSystem(this.doc.content()),
+      title = this.doc.title(),
+      previousSnapshot = this.snapshot;
+    if (
+      previousSnapshot !== undefined &&
+      previousSnapshot.files === system.files &&
+      previousSnapshot.title === title
+    ) {
+      return previousSnapshot;
+    }
+    return {
+      ...system,
+      title: title,
+    };
+  }
+  bump(): void {
+    this.followAnnounced();
+    let title = this.doc.title();
+    if (title !== this.lastTitle) {
+      this.lastTitle = title;
+      if (!this.doc.readOnly()) {
+        let value = this.doc.content(),
+          refreshedContent = refreshNonemptyManifest(value, title);
+        if (refreshedContent !== value) {
+          this.doc.updateContent(() => refreshedContent, {
+            auto: true,
+          });
+          return;
+        }
+      }
+    }
+    let snapshot = this.buildSnapshot();
+    if (snapshot === this.snapshot) {
+      for (let value of this.listeners) {
+        value();
+      }
+      return;
+    }
+    this.snapshot = snapshot;
+    for (let value of this.listeners) {
+      value();
+    }
+  }
+};
 const commandCapableDocument: (
   document: Storage.SystemDocument,
 ) => Storage.CommandDocument | null = (document: Storage.SystemDocument) =>
@@ -716,519 +1227,3 @@ export {
   setFileSystemDocumentFactory,
   storedSystemDocumentFactory,
 };
-export function installModelSystemStore(): () => void {
-  return () => {
-    DesignSystemStore = class DesignSystemStore {
-      doc!: Storage.SystemDocument;
-      bootReport: Model.ParseReport = {
-        dropped: [],
-        warnings: [],
-      };
-      listeners = new Set<() => void>();
-      snapshot!: Model.ParsedDesignSystem & { title: string };
-      note = "";
-      noteFor: Storage.AnnouncedNote | null = null;
-      by: Promise<string>;
-      holdAutosave = false;
-      beforeSave: (() => Promise<unknown>) | null = null;
-      constructor(
-        providedDocument?: Storage.SystemDocument,
-        storeOptions?: Storage.StoreOptions,
-      ) {
-        let parserOptions = {
-          parseContent: (rawContent: unknown) =>
-            parseDesignSystemContent(
-              rawContent,
-              this.bootReport,
-              storedSystemDocumentFactory !== undefined &&
-                providedDocument === undefined
-                ? {
-                    unbounded: true,
-                  }
-                : undefined,
-            ),
-          initialContent: parseDesignSystemContent(
-            EMPTY_DESIGN_SYSTEM_CONTENT,
-          ),
-          defaultTitle:
-            (typeof document !== "undefined" && document.title) ||
-            "Design System",
-        };
-        if (
-          providedDocument === undefined &&
-          storedSystemDocumentFactory !== undefined
-        ) {
-          setUnboundedFileParsing(true);
-          setProtectedFilePathPredicate(
-            (path: string): boolean =>
-              remoteTextEntry(path) !== undefined,
-          );
-        }
-        if (
-          providedDocument === undefined &&
-          storedSystemDocumentFactory === undefined &&
-          fileSystemDocumentFactory !== undefined
-        ) {
-          setUnboundedFileParsing(true);
-        }
-        let fileSystemDocument =
-            providedDocument === undefined &&
-            storedSystemDocumentFactory === undefined
-              ? fileSystemDocumentFactory?.({
-                  ...parserOptions,
-                  parseContent: (rawContent: unknown) =>
-                    parseDesignSystemContent(
-                      rawContent,
-                      this.bootReport,
-                      {
-                        unbounded: true,
-                      },
-                    ),
-                })
-              : undefined,
-          storedDocument =
-            providedDocument === undefined
-              ? storedSystemDocumentFactory?.(parserOptions)
-              : undefined,
-          baseDocument =
-            providedDocument ??
-            fileSystemDocument ??
-            storedDocument ??
-            createArtifactDocument({
-              parseContent: (rawContent: unknown) =>
-                parseDesignSystemContent(rawContent, this.bootReport),
-              initialContent: parseDesignSystemContent(
-                EMPTY_DESIGN_SYSTEM_CONTENT,
-              ),
-              defaultTitle:
-                (typeof document !== "undefined" && document.title) ||
-                "Design System",
-              ...(getAutoSavingArtifactRuntime() === undefined &&
-              selfPublishAvailable()
-                ? {
-                    publish: reportPublisherOutcome(
-                      instanceUsesFilesPublisher
-                        ? createSystemFilesPublisher({
-                            onStale: (message: string) =>
-                              console.warn("[design-system] " + message),
-                          })
-                        : createPageMirrorPublisher({
-                            onStale: (message: string) =>
-                              console.warn(
-                                "[design-system] saved the page alone; the files mirrored beside it were NOT updated (" +
-                                  message +
-                                  ") — the next save from a view that can, or a make.ts build, refreshes what agents read",
-                              ),
-                          }),
-                      (reason: string): void => {
-                        this.publishEnd = reason;
-                      },
-                    ),
-                    publishWrapsFrame: true,
-                    publishesPage: !instanceUsesFilesPublisher,
-                  }
-                : instanceUsesFilesPublisher
-                  ? {
-                      canPublish: false,
-                    }
-                  : {}),
-              ...documentBootOptions,
-            });
-        this.by =
-          storeOptions?.by !== undefined
-            ? Promise.resolve(storeOptions.by)
-            : getCurrentUserName().then(
-                (author) => author ?? "someone",
-              );
-        this.by.then((author: string) => (this.byName = author));
-        let now = storeOptions?.now ?? (() => new Date().toISOString());
-        this.stampNow = now;
-        this.synced = storedDocument !== undefined;
-        if (storeOptions?.legacyServed !== undefined) {
-          this.legacyProbe = storeOptions.legacyServed;
-        }
-        if (fileSystemDocument !== undefined) {
-          this.doc = fileSystemDocument;
-          this.snapshot = this.buildSnapshot();
-          this.lastTitle = this.doc.title();
-          this.doc.subscribe(() => this.bump());
-          return;
-        }
-        if (storedDocument !== undefined) {
-          setRemoteTextHydrator({
-            hydrate: (path: string, text: string, onlyIfMissing?: boolean) =>
-              this.update(
-                (content) =>
-                  onlyIfMissing === true && Object.hasOwn(content.files, path)
-                    ? content
-                    : {
-                        ...content,
-                        files: Object.freeze({
-                          ...content.files,
-                          [path]: text,
-                        }),
-                      },
-                {
-                  auto: true,
-                },
-              ),
-          });
-          setRemoteTextUploadedCallback(() =>
-            this.doc.updateContent(
-              (content) => ({
-                ...content,
-                files: Object.freeze({
-                  ...content.files,
-                }),
-              }),
-              {
-                auto: true,
-              },
-            ),
-          );
-          this.doc = storedDocument;
-          this.snapshot = this.buildSnapshot();
-          this.lastTitle = this.doc.title();
-          this.doc.subscribe(() => this.bump());
-          this.doc.subscribeSave((state) => this.scheduleDerived(state.status));
-          this.doc.subscribe(() => void this.publishOwed(now));
-          return;
-        }
-        queueMicrotask((): void => {
-          try {
-            autosaveInstaller?.(this.doc, () => this.holdAutosave);
-          } catch {}
-        });
-        this.doc = withAutomaticSave(
-          {
-            ...baseDocument,
-            save: async (): Promise<void> => {
-              let value = await this.by;
-              if (
-                baseDocument.readOnly() ||
-                !baseDocument.dirty() ||
-                baseDocument.saveState().status === "saving"
-              ) {
-                return baseDocument.save();
-              }
-              if (this.beforeSave !== null) {
-                await this.beforeSave().catch((): void => {
-                  return;
-                });
-                if (
-                  !baseDocument.dirty() ||
-                  baseDocument.saveState().status === "saving"
-                ) {
-                  return baseDocument.save();
-                }
-              }
-              let saveNote = this.saveNote().trim();
-              this.update(
-                (content) =>
-                  removeMissingStorageDigests(
-                    content,
-                    missingStoredBlobIds(content.files),
-                  ),
-                {
-                  auto: true,
-                },
-              );
-              this.update(
-                (content) =>
-                  setLastChange(content, {
-                    by: value,
-                    via: "page",
-                    at: now(),
-                    ...(saveNote !== ""
-                      ? {
-                          note: saveNote,
-                        }
-                      : {}),
-                  }),
-                {
-                  auto: true,
-                },
-              );
-              this.publishEnd = undefined;
-              await baseDocument.save();
-              let healthEvent: Storage.HealthEvent | null = saveHealthOutcome(
-                baseDocument.saveState().status,
-                this.publishEnd,
-              );
-              if (healthEvent !== null) {
-                artifactHealth.report(...healthEvent);
-              }
-              if (
-                baseDocument.saveState().status !== "error" &&
-                (saveNote !== "" || this.noteFor === null)
-              ) {
-                this.setNote("");
-              }
-            },
-          },
-          {
-            hold: () => this.holdAutosave,
-          },
-        );
-        this.snapshot = this.buildSnapshot();
-        this.lastTitle = this.doc.title();
-        this.doc.subscribe(() => this.bump());
-      }
-      lastTitle = "";
-      owedRunning = false;
-      owedGaveUp = false;
-      legacyServed: Promise<boolean | null | undefined> | undefined;
-      legacyProbe = isLegacyEnvelopeCurrent;
-      synced = false;
-      byName = "someone";
-      stampNow = () => new Date().toISOString();
-      stampBy(): string {
-        return this.byName;
-      }
-      episodeStamped = false;
-      async publishOwed(now?: () => string): Promise<void> {
-        let status = getStoredSystemStatus(),
-          isLive = "loadState" in this.doc && this.doc.loadState() === "live";
-        if (
-          typeof location !== "undefined" &&
-          isMigrationExemptHost(location.hostname)
-        ) {
-          return;
-        }
-        if (
-          this.owedRunning ||
-          this.owedGaveUp ||
-          !isLive ||
-          !status.loaded ||
-          this.doc.readOnly() ||
-          hasUnhydratedRemoteText()
-        ) {
-          return;
-        }
-        this.legacyServed ??= this.legacyProbe(status.convertedAt);
-        if ((await this.legacyServed) !== true) {
-          return;
-        }
-        this.owedRunning = true;
-        try {
-          let value = await getSelfPublishCapability();
-          if (value === null) {
-            return;
-          }
-          if (legacyCleanupGate !== undefined) {
-            let canCleanUp = await legacyCleanupGate();
-            if (canCleanUp === "later") {
-              return;
-            }
-            if (!canCleanUp) {
-              this.owedGaveUp = true;
-              return;
-            }
-            if ((await this.legacyProbe(status.convertedAt)) !== true) {
-              this.legacyServed = Promise.resolve(false);
-              return;
-            }
-          }
-          for (let batch of chunkPublishChanges(
-            obsoleteMirrorDeletions(this.doc.content().files),
-          )) {
-            await value.publish(batch);
-          }
-          this.legacyServed = Promise.resolve(false);
-        } catch (value: unknown) {
-          this.owedGaveUp = true;
-          console.warn(
-            "[design-system] could not remove this system’s old files after its move to the store; a later open retries: " +
-              String(
-                (value as { message?: unknown } | null | undefined)?.message ??
-                  value,
-              ),
-          );
-        } finally {
-          this.owedRunning = false;
-        }
-      }
-      derivedTimer: ReturnType<typeof setTimeout> | undefined;
-      sawDirty = false;
-      scheduleDerived(status: Host.SaveState["status"]): void {
-        if (status === "dirty" || status === "saving") {
-          clearTimeout(this.derivedTimer);
-          this.derivedTimer = undefined;
-          return;
-        }
-        if (
-          !this.sawDirty ||
-          this.derivedTimer !== undefined ||
-          this.doc.readOnly()
-        ) {
-          return;
-        }
-        this.derivedTimer = setTimeout((): void => {
-          this.derivedTimer = undefined;
-          if (this.doc.readOnly() || this.doc.saveState().status !== "ready") {
-            return;
-          }
-          if (
-            hasUnhydratedRemoteText() ||
-            hasPendingRemoteTextUploads()
-          ) {
-            this.scheduleDerived("ready");
-            return;
-          }
-          this.sawDirty = false;
-          this.episodeStamped = false;
-          requestStoredDerivedRegeneration();
-          this.doc.updateContent(
-            (content) => ({
-              ...content,
-              files: Object.freeze({
-                ...content.files,
-              }),
-            }),
-            {
-              auto: true,
-            },
-          );
-        }, DERIVED_REFRESH_DELAY_MS);
-      }
-      publishEnd: string | undefined;
-      saveNote(): string {
-        if (this.noteFor === null || this.noteFor.present) {
-          return this.note;
-        } else {
-          return "";
-        }
-      }
-      setNote(note: string, announcedFiles?: Model.FileTable): void {
-        let oldSaveNote = this.saveNote(),
-          paths =
-            note !== "" && announcedFiles !== undefined
-              ? Object.keys(announcedFiles)
-              : [],
-          files = this.doc.content().files;
-        this.noteFor =
-          paths.length > 0 && announcedFiles !== undefined
-            ? {
-                paths: new Set(paths),
-                values: new Set(Object.values(announcedFiles)),
-                asOf: files,
-                present: paths.some((path): boolean => path in files),
-              }
-            : null;
-        this.note = note;
-        if (this.saveNote() !== oldSaveNote) {
-          for (let value of this.listeners) {
-            value();
-          }
-        }
-      }
-      followAnnounced(): void {
-        let announcement = this.noteFor;
-        if (announcement === null) {
-          return;
-        }
-        let files = this.doc.content().files;
-        if (files === announcement.asOf) {
-          return;
-        }
-        for (let [value, fileText] of Object.entries(files)) {
-          if (announcement.paths.has(value)) {
-            announcement.values.add(fileText);
-          } else if (
-            announcement.values.has(fileText) &&
-            !(value in announcement.asOf)
-          ) {
-            announcement.paths.add(value);
-          }
-        }
-        announcement.asOf = files;
-        announcement.present = false;
-        for (let value of announcement.paths) {
-          if (value in files) {
-            announcement.present = true;
-          }
-        }
-      }
-      getSnapshot(): Model.ParsedDesignSystem & { title: string } {
-        return this.snapshot;
-      }
-      subscribe(subscriber: () => void): () => void {
-        this.listeners.add(subscriber);
-        return () => this.listeners.delete(subscriber);
-      }
-      content(): Model.DesignSystemContent {
-        return this.doc.content();
-      }
-      update(
-        mutate: Storage.ContentMutation,
-        updateOptions?: { auto?: boolean },
-      ): void {
-        let before = this.doc.content(),
-          after = finalizeContentChange(
-            before,
-            mutate(before),
-            this.doc.title(),
-          );
-        if (after === before) {
-          return;
-        }
-        if (updateOptions?.auto !== true) {
-          this.sawDirty = true;
-          if (this.synced && !this.episodeStamped) {
-            this.episodeStamped = true;
-            stampLocalSystemLastChange({
-              by: this.stampBy(),
-              via: "page",
-              at: this.stampNow(),
-            });
-          }
-        }
-        this.doc.updateContent(() => after, updateOptions);
-      }
-      buildSnapshot(): Model.ParsedDesignSystem & { title: string } {
-        let system = parsedDesignSystem(this.doc.content()),
-          title = this.doc.title(),
-          previousSnapshot = this.snapshot;
-        if (
-          previousSnapshot !== undefined &&
-          previousSnapshot.files === system.files &&
-          previousSnapshot.title === title
-        ) {
-          return previousSnapshot;
-        }
-        return {
-          ...system,
-          title: title,
-        };
-      }
-      bump(): void {
-        this.followAnnounced();
-        let title = this.doc.title();
-        if (title !== this.lastTitle) {
-          this.lastTitle = title;
-          if (!this.doc.readOnly()) {
-            let value = this.doc.content(),
-              refreshedContent = refreshNonemptyManifest(value, title);
-            if (refreshedContent !== value) {
-              this.doc.updateContent(() => refreshedContent, {
-                auto: true,
-              });
-              return;
-            }
-          }
-        }
-        let snapshot = this.buildSnapshot();
-        if (snapshot === this.snapshot) {
-          for (let value of this.listeners) {
-            value();
-          }
-          return;
-        }
-        this.snapshot = snapshot;
-        for (let value of this.listeners) {
-          value();
-        }
-      }
-    };
-  };
-}

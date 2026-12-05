@@ -139,9 +139,46 @@ const jsxDesignSystemApp: typeof JsxRuntime = toModuleNamespace(
   loadJsxNamespace(),
   1,
 );
-var CORE_DESIGN_SYSTEM_SECTIONS: SectionRow[];
-var CONTENT_DESIGN_SYSTEM_SECTIONS: SectionRow[];
-var BUILTIN_DESIGN_SYSTEM_SECTION_IDS: string[];
+const CORE_DESIGN_SYSTEM_SECTIONS: SectionRow[] = [
+  {
+    id: "readme",
+    get label() { return uiMessage("design-system.designSystemApp.overview"); },
+  },
+  {
+    id: "colors",
+    get label() { return uiMessage("design-system.designSystemApp.colors"); },
+  },
+  {
+    id: "type",
+    get label() { return uiMessage("design-system.designSystemApp.typography"); },
+  },
+  {
+    id: "spacing",
+    get label() { return uiMessage("design-system.designSystemApp.spacing"); },
+  },
+  {
+    id: "corners",
+    get label() { return uiMessage("design-system.designSystemApp.cornerRadius"); },
+  },
+  {
+    id: "shadows",
+    get label() { return uiMessage("design-system.designSystemApp.shadows"); },
+  },
+];
+const CONTENT_DESIGN_SYSTEM_SECTIONS: SectionRow[] = [
+  {
+    id: "components",
+    get label() { return uiMessage("design-system.designSystemApp.components"); },
+  },
+  {
+    id: "assets",
+    get label() { return uiMessage("design-system.designSystemApp.assets"); },
+  },
+];
+const BUILTIN_DESIGN_SYSTEM_SECTION_IDS: string[] = [
+  ...CORE_DESIGN_SYSTEM_SECTIONS,
+  ...CONTENT_DESIGN_SYSTEM_SECTIONS,
+].map((sectionId) => sectionId.id);
 const isExtraTokenSection: (section: string) => boolean = (items) =>
   items.startsWith("family-") && items.length > 7;
 const isDesignSystemSection: (section: string) => boolean = (sectionId) =>
@@ -149,7 +186,10 @@ const isDesignSystemSection: (section: string) => boolean = (sectionId) =>
   isExtraTokenSection(sectionId);
 const initialDesignSystemSection: () => string = () =>
   initialSectionFromHash(isDesignSystemSection, "readme");
-var PENDING_DESIGN_SYSTEM_SECTIONS: SectionRow[];
+const PENDING_DESIGN_SYSTEM_SECTIONS: SectionRow[] = [
+  ...CORE_DESIGN_SYSTEM_SECTIONS,
+  ...CONTENT_DESIGN_SYSTEM_SECTIONS,
+].filter((section) => section.id !== "readme");
 const designSystemSections: (extra: EditorExtraScale[]) => SectionRow[] = (extraGroups) => [
   ...CORE_DESIGN_SYSTEM_SECTIONS,
   ...extraGroups.map((extraGroup) => ({
@@ -3561,51 +3601,3 @@ export {
   useBootWarnings,
   useGoogleFontStylesheets,
 };
-export function installFilesUiDesignSystemApp(): () => void {
-  return () => {
-    CORE_DESIGN_SYSTEM_SECTIONS = [
-      {
-        id: "readme",
-        get label() { return uiMessage("design-system.designSystemApp.overview"); },
-      },
-      {
-        id: "colors",
-        get label() { return uiMessage("design-system.designSystemApp.colors"); },
-      },
-      {
-        id: "type",
-        get label() { return uiMessage("design-system.designSystemApp.typography"); },
-      },
-      {
-        id: "spacing",
-        get label() { return uiMessage("design-system.designSystemApp.spacing"); },
-      },
-      {
-        id: "corners",
-        get label() { return uiMessage("design-system.designSystemApp.cornerRadius"); },
-      },
-      {
-        id: "shadows",
-        get label() { return uiMessage("design-system.designSystemApp.shadows"); },
-      },
-    ];
-    CONTENT_DESIGN_SYSTEM_SECTIONS = [
-      {
-        id: "components",
-        get label() { return uiMessage("design-system.designSystemApp.components"); },
-      },
-      {
-        id: "assets",
-        get label() { return uiMessage("design-system.designSystemApp.assets"); },
-      },
-    ];
-    BUILTIN_DESIGN_SYSTEM_SECTION_IDS = [
-      ...CORE_DESIGN_SYSTEM_SECTIONS,
-      ...CONTENT_DESIGN_SYSTEM_SECTIONS,
-    ].map((sectionId) => sectionId.id);
-    PENDING_DESIGN_SYSTEM_SECTIONS = [
-      ...CORE_DESIGN_SYSTEM_SECTIONS,
-      ...CONTENT_DESIGN_SYSTEM_SECTIONS,
-    ].filter((section) => section.id !== "readme");
-  };
-}

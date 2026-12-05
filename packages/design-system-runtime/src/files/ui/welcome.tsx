@@ -98,7 +98,25 @@ const jsxBrandUpload: typeof import("react/jsx-runtime") = toModuleNamespace(
   loadJsxNamespace(),
   1,
 );
-var BRAND_UPLOAD_TEXT: Preview.BrandUploadText;
+const BRAND_UPLOAD_TEXT: Preview.BrandUploadText = {
+  get title() { return uiMessage("design-system.welcome.uploadYourBrandSFiles"); },
+  line: "Drop logos, fonts, brand guidelines and token files here",
+  get hint() { return uiMessage("design-system.welcome.imagesFontFilesPDFsCSSOrJSONTokensScreenshotsAFolderKeepsItsNameAsAGroup"); },
+  create: "Create design system",
+  back: "Back",
+  noFiles: "Drop or choose the brand’s files first",
+  adding: "Adding them to the page…",
+  noneKept: "The page couldn’t keep any of them — try other files",
+  // MineDesign: user-facing copy calls the agent "the agent", not Claude.
+  get waiting() { return uiMessage("design-system.welcome.aRequestToTheAgent"); },
+  removeLater: "You can remove it once the upload finishes",
+  save: {
+    clean: "",
+    hold: " Not saved yet; creating saves the page first.",
+    saving: " The page is still saving.",
+    error: " The last save failed; creating tries it again.",
+  },
+};
 const uploadedFileIdentityIds: WeakMap<File, number> = new WeakMap();
 var nextUploadedFileIdentityId: number = 0;
 function WelcomeIcon({
@@ -634,26 +652,3 @@ export {
   WelcomeIcon,
   WelcomeSheet,
 };
-export function installFilesUiWelcome(): () => void {
-  return () => {
-    BRAND_UPLOAD_TEXT = {
-      get title() { return uiMessage("design-system.welcome.uploadYourBrandSFiles"); },
-      line: "Drop logos, fonts, brand guidelines and token files here",
-      get hint() { return uiMessage("design-system.welcome.imagesFontFilesPDFsCSSOrJSONTokensScreenshotsAFolderKeepsItsNameAsAGroup"); },
-      create: "Create design system",
-      back: "Back",
-      noFiles: "Drop or choose the brand’s files first",
-      adding: "Adding them to the page…",
-      noneKept: "The page couldn’t keep any of them — try other files",
-      // MineDesign: user-facing copy calls the agent "the agent", not Claude.
-      get waiting() { return uiMessage("design-system.welcome.aRequestToTheAgent"); },
-      removeLater: "You can remove it once the upload finishes",
-      save: {
-        clean: "",
-        hold: " Not saved yet; creating saves the page first.",
-        saving: " The page is still saving.",
-        error: " The last save failed; creating tries it again.",
-      },
-    };
-  };
-}
