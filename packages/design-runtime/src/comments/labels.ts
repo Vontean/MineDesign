@@ -2,7 +2,8 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { encodeArtboardSelectionPath } from '../collaboration/selection-paths';
 import { classifyElementStyleKind } from '../editor/insert/element-kinds';
-import { describeCommentAreaLocation, type CommentArea, type CommentRect } from './area-geometry';
+import { describeCommentAreaLocation, type CommentRect } from './area-geometry';
+import type { CommentArea } from '../contracts/comment-anchor';
 
 export interface CommentArtboardRef {
   file: string;

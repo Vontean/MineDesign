@@ -80,6 +80,11 @@ export type CanvasAnnotation =
   | LineAnnotation
   | ImageAnnotation
   | PenAnnotation;
+/** 元素选区：画板模板名加所选元素的模板序号（tid）列表。 */
+export interface SessionSelection {
+  readonly name: string;
+  readonly tids: number[];
+}
 /** Validated editor model: annotations are an ordered list; artboards contain file names. */
 export interface CanvasDocument {
   title?: string;

@@ -116,7 +116,7 @@ flowchart TB
 | 共享底座 | 基础控件：菜单、下拉、弹层、对话框等 | 现为 `cds/` 与 design-system-runtime `ui/` 两份，E4 合并为一份 |
 | | 字体目录：可用字体与 Google Fonts 请求解析，预览与属性面板共用 | `fonts/` |
 | | 宿主访问：文件读写、发布、事件 | `platform/`、design-system-runtime `host/`、`platform/`；跨 runtime 的部分在 `editor-host` |
-| | 文件协议与核心类型：作品、页面、画板、元素、选区、批注锚点、文件清单 | `contracts/`、`types.ts`；跨 runtime 的部分在 `@minedesign/contracts` |
+| | 文件协议与核心类型：作品、页面、画板、元素、选区、批注锚点、文件清单 | `contracts/canvas.ts`（作品 `CanvasDocument`、页面、画板、选区 `SessionSelection`）、`contracts/comment-anchor.ts`（批注锚点）；元素用 DOM `Element` 与 tid；文件清单 `FileListing` 在 `@minedesign/contracts/file-protocol` |
 
 迁移期间的分层由 `tests/runtime-layers.test.mjs` 断言，反向 import 只能减少；质量数字（`Dynamic`、显式 `any`、tsc 错误、超过 800 行的文件、`installXxx` 导出）由 `tests/quality-metrics.test.mjs` 断言只降不升，当前值用 `node scripts/quality-metrics.mjs` 查看。
 

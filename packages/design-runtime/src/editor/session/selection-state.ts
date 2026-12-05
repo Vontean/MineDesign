@@ -2,17 +2,12 @@ import { canvasShapeReact as React } from "../../canvas/shape";
 import { modifierOnlyKeys, sameTidList } from "../inspector/editor";
 import { latestSelectionSequence } from "../model/selection-relocation";
 import type { Dynamic } from "../../runtime-types";
+import type { SessionSelection } from "../../contracts/canvas";
 import { keyConsumesSelectionSync } from "./selection-retarget";
 
 /** 与 React.RefObject 结构一致；不引入 react 类型以免依赖声明缺失。 */
 export interface Ref<T> {
   current: T;
-}
-
-/** 会话选区：模板名加元素 tid 列表。 */
-export interface SessionSelection {
-  readonly name: string;
-  readonly tids: number[];
 }
 
 /** 画板预览 iframe；编辑器通过 picker/bridge 的消息协议与它通信。 */

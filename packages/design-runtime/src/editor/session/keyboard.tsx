@@ -21,7 +21,8 @@ import { isPreviewMessage } from "../../platform/file-content";
 import { normalizePasteStamp } from "../inspector/editor";
 import { type Dynamic } from "../../runtime-types";
 import type { ElementPasteTarget } from "../../canvas/design-canvas/element-paste-target";
-import type { PreviewFrame, Ref, SessionSelection } from "./selection-state";
+import type { PreviewFrame, Ref } from "./selection-state";
+import type { SessionSelection } from "../../contracts/canvas";
 
 /** 转发给预览帧的快捷键路由：返回真值表示预览帧已处理。 */
 interface ForwardedKeyRouter {
