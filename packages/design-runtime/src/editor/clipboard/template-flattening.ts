@@ -185,7 +185,7 @@ function flattenSelectionTemplates(
   html?: Dynamic,
 ): Dynamic {
   let selectedElements: Dynamic = selectedRootElementIds(editorApi, [
-      ...new Set(
+      ...new Set<number>(
         selectedIds.map(
           (id?: Dynamic): Dynamic =>
             promoteSvgShapeToRoot(editorApi, id),

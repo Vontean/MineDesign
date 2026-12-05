@@ -93,7 +93,7 @@ export function duplicateSelectedModelElements(deps: DuplicateSelectionContext):
       let rootTids: Dynamic = selectedRootElementIds(
         modelState.model,
         [
-          ...new Set(
+          ...new Set<number>(
             current.tids
               .filter(
                 (tid?: Dynamic): Dynamic =>
@@ -176,7 +176,7 @@ export async function groupSelectedModelElements(deps: StructuralEditContext): P
       let orderedTids: Dynamic = selectedElementsInDocumentOrder(
           modelState.model,
           selectedRootElementIds(modelState.model, [
-            ...new Set(
+            ...new Set<number>(
               current.tids.map(
                 (tid?: Dynamic): Dynamic =>
                   promoteSvgShapeToRoot(modelState.model, tid),

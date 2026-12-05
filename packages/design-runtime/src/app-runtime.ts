@@ -176,7 +176,6 @@ import { installPlatformTombstoneActions } from "./platform/tombstone-actions";
 import { installPlatformDesignDocumentAdapter } from "./platform/design-document-adapter";
 import { installPlatformIdleScheduler } from "./platform/idle-scheduler";
 import { installEditorChromeSaveStatus } from "./editor/chrome/save-status";
-import { installEditorSelectionHost } from "./editor/selection/host";
 import { installPlatformSaveEvents } from "./platform/save-events";
 import { installCollaborationPeerCursors } from "./collaboration/peer-cursors";
 import { installCollaborationPresenceComposer } from "./collaboration/presence-composer";
@@ -209,13 +208,10 @@ import { installEditorInspectorSelection } from "./editor/inspector/selection";
 import { installEditorTypographyCensus } from "./editor/typography/census";
 import { installEditorHtmlDcDocument } from "./editor/html/dc-document";
 import { installEditorHtmlDcProps } from "./editor/html/dc-props";
-import { installEditorSelectionCanvasSelection } from "./editor/selection/canvas-selection";
-import { installEditorSelectionActions } from "./editor/selection/actions";
 import { installEditorLayoutInsets } from "./editor/layout/insets";
 import { installEditorClipboardHtmlSanitization } from "./editor/clipboard/html-sanitization";
 import { installEditorClipboardLayoutSnapshots } from "./editor/clipboard/layout-snapshots";
 import { installEditorLayoutFrozenStyle } from "./editor/layout/frozen-style";
-import { installEditorSelectionElementOrder } from "./editor/selection/element-order";
 import { installEditorClipboardTemplateFlattening } from "./editor/clipboard/template-flattening";
 import { installEditorInsertTargets } from "./editor/insert/targets";
 import { installEditorCssEditValidation } from "./editor/css/edit-validation";
@@ -430,9 +426,6 @@ import { installEditorModelSelectionRelocation } from "./editor/model/selection-
 import { installEditorModelAdoption } from "./editor/model/adoption";
 import { installEditorLayoutGroupCapture } from "./editor/layout/group-capture";
 import { installEditorLayoutGrouping } from "./editor/layout/grouping";
-import { installEditorSelectionTreeNavigation } from "./editor/selection/tree-navigation";
-import { installEditorSelectionNudge } from "./editor/selection/nudge";
-import { installEditorSelectionStacking } from "./editor/selection/stacking";
 import { installEditorComponentsDetach } from "./editor/components/detach";
 import { installEditorInsertImageTransfer } from "./editor/insert/image-transfer";
 import { installEditorMediaImageReplacement } from "./editor/media/image-replacement";
@@ -761,7 +754,6 @@ export function createDesignRuntime(
     installPlatformDesignDocumentAdapter(),
     installPlatformIdleScheduler(),
     installEditorChromeSaveStatus(),
-    installEditorSelectionHost(),
     installPlatformSaveEvents(),
     installCollaborationPeerCursors(),
     installCollaborationPresenceComposer(),
@@ -794,13 +786,10 @@ export function createDesignRuntime(
     installEditorTypographyCensus(),
     installEditorHtmlDcDocument(),
     installEditorHtmlDcProps(),
-    installEditorSelectionCanvasSelection(),
-    installEditorSelectionActions(),
     installEditorLayoutInsets(),
     installEditorClipboardHtmlSanitization(),
     installEditorClipboardLayoutSnapshots(),
     installEditorLayoutFrozenStyle(),
-    installEditorSelectionElementOrder(),
     installEditorClipboardTemplateFlattening(),
     installEditorInsertTargets(),
     installEditorCssEditValidation(),
@@ -1015,9 +1004,6 @@ export function createDesignRuntime(
     installEditorModelAdoption(),
     installEditorLayoutGroupCapture(),
     installEditorLayoutGrouping(),
-    installEditorSelectionTreeNavigation(),
-    installEditorSelectionNudge(),
-    installEditorSelectionStacking(),
     installEditorComponentsDetach(),
     installEditorInsertImageTransfer(),
     installEditorMediaImageReplacement(),

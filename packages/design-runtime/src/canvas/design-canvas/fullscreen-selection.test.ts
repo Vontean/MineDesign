@@ -1,12 +1,9 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   emptyCanvasSelection,
-  installEditorSelectionCanvasSelection,
   selectionFromParts,
 } from "../../editor/selection/canvas-selection";
 import { selectionStillInManifest } from "./fullscreen-selection";
-
-beforeAll(() => installEditorSelectionCanvasSelection()());
 
 const element = (tid: number) => ({ name: "Board", tids: [tid], rect: null, count: 1 });
 

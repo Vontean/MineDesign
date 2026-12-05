@@ -272,7 +272,7 @@ function flipSelectionTargets(model?: Dynamic, selection?: Dynamic): Dynamic {
     return Number.isFinite(resolvedTid) ? resolvedTid : tid;
   };
   return selectedRootElementIds(model, [
-    ...new Set(
+    ...new Set<number>(
       selection
         .filter((tid?: Dynamic): Dynamic => model.element(tid) != null)
         .map(resolveTarget),
