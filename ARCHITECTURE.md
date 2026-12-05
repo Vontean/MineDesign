@@ -79,13 +79,13 @@ flowchart TB
 | `apps/design-system-editor/` | 设计系统编辑器浏览器入口；同时提供组件预览 runner 与 React 18 静态资源 |
 | `packages/design-runtime/` | 设计稿浏览器实现：画布、属性、预览、DCLogic、导出、worker；`src/generated/` 由构建生成。文件之间用 import 表达依赖，分层与反向依赖的现状见 [runtime 模块划分](docs/runtime-modules.md)。画布评论标记与悬停预览由 `comments/canvas-controller.tsx` 挂载 `comments/comment-markers.tsx`。设计说明：`src/platform/design-notes.ts`（`spec.boards` 的读入、按画板筛选、去掉已删除画板）是唯一的数据规则，`parseAnnotation`、写出 canvas.json 前的 `serializeCanvasMetadata` 与 files 模式索引（`design-index.ts` 的 `INDEX_ANNOTATION_PROPERTIES`）都经它；画布连线 `canvas/design-note-links.tsx`，属性面板 `editor/inspector/design-note-links.tsx`，全屏底部面板 `canvas/design-canvas/design-notes-panel.tsx`（直接编辑文字，经 `setAnnotationText` 写回；本地有未保存输入时遇到外部修改在卡片内三选一，其余沿用 canvas.json 的三方合并）；评论落在说明上时 `comments/labels.ts` 在描述里带 `canvas.json notes["<id>"]`；便签工具的类型（便签 / 设计说明）在 `editor/note-variant.ts`，画布与聚焦画板的两处工具栏共用 |
 | `packages/design-system-runtime/` | 设计系统浏览器实现：章节、token、排版、组件、素材、预览与文档 |
-| `packages/editor-host/src/shared/` | 浏览器 HTTP 文件客户端、发布/上传/flush、SSE、批注、chat 桥、语言标签与宿主能力类型 |
+| `packages/editor-host/src/shared/` | 浏览器 HTTP 文件客户端、发布/上传/flush、SSE、批注、chat 桥、语言标签、宿主能力类型，以及评论 @ 引用输入（`mention-input.ts`：可放 @chip 的评论框与引用面板，外壳与设计稿评论面板共用） |
 | `packages/editor-host/src/design/` | 设计稿宿主安装、下载桥与 MineDesign 反馈桥（feedback-bridge：评论草稿、面板开关、视图状态与操作）；不包含 Node 文件服务 |
 | `packages/editor-host/src/design-system/` | 设计系统宿主安装、当前用户名、批注目标读取与定位 |
-| `packages/contracts/` | 平台无关的 file-protocol、editor-messages、service 操作名称、批注状态与转换（`annotations.mjs`）、画板动效声明 `$motion` 的校验、生效值、缓动计算与写回（`motion.ts`，design_check、画板运行时与 Tweaks 共用）、作品概要类型、i18n，以及平台无关的语言状态、按功能拆分的中英文案与错误码；前后端共享 |
+| `packages/contracts/` | 平台无关的 file-protocol、editor-messages、service 操作名称、批注状态与转换（`annotations.mjs`）、画板动效声明 `$motion` 的校验、生效值、缓动计算与写回（`motion.ts`，design_check、画板运行时与 Tweaks 共用）、作品概要类型、评论 @ 引用目录与面板导航（`mentions.ts`）、i18n，以及平台无关的语言状态、按功能拆分的中英文案与错误码；前后端共享 |
 | `packages/document-store/` | Node 的 document-store、document-routes：文件清单、内容版本、原子发布、素材、目录监听、grant、HTTP/CSP；不依赖浏览器宿主 |
 | `packages/design-files/` | Node 的 canvas-layout、canvas-check 与编辑器产物定位；设计稿格式规则 |
-| `packages/design-system-files/` | Node 的 layout、check、tokens-check 与产物定位；设计系统格式规则 |
+| `packages/design-system-files/` | Node 的 layout、check、tokens-check、可引用对象读取（`references.ts`）与产物定位；设计系统格式规则 |
 | `packages/preview-react18/` | 独立 React 18 预览依赖；编辑器使用根 React 19 |
 
 `__deck/*` 路由、`slidesHost` 等既有宿主能力名属于兼容协议，保留其线上值；不代表新增幻灯片产品功能。未使用的幻灯片编译器、整个应用协议目录和重复技能副本已从源码树移除。源文件中的原始版权声明继续保留。
@@ -96,6 +96,7 @@ flowchart TB
 | --- | --- |
 | `assets/tokens.css` | 基础与语义 token，以及宿主变量缺失时的回退 |
 | `assets/app.css` | 外壳布局与组件；插画构图由独立资源模块管理 |
+| `assets/mention.css` | 评论 @chip 与引用面板样式；构建时注入外壳和两个编辑器页面 |
 | `assets/editor-theme.css` | 编辑器 chrome 的主题适配；作品品牌不在此覆盖 |
 | `assets/skeleton/` | 设计稿与设计系统的加载骨架屏结构与样式；构建时注入外壳和两个编辑器页面 |
 | `assets/illustrations/` | 插画注册入口、实现和样式；读取其中 README 了解用途与替换契约 |
@@ -148,11 +149,16 @@ flowchart TB
 
 ### 可寻址引用
 
-复制操作通过 `@minedesign/contracts/minedesign-ref` 的 `formatMineDesignRef` 生成纯文本 URI。外壳从现有 open 结果把作品的真实目录传给对应编辑器页面，引用使用该目录及作品内的文件路径或组件名。协议独立于监听端口、会话及 grant。引用会随剪贴板分享本机作品路径，只有有权访问该路径的 Agent 才能读写对应文件。HTTP、MCP 与作品文件协议无需新增接口。
+复制操作通过 `@minedesign/contracts/minedesign-ref` 的 `formatMineDesignRef` 生成纯文本 URI。外壳从现有 open 结果把作品的真实目录传给对应编辑器页面，引用使用该目录及作品内的文件路径、组件名或设计变量名。协议独立于监听端口、会话及 grant。引用会随剪贴板分享本机作品路径，只有有权访问该路径的 Agent 才能读写对应文件。复制引用无需新增接口；评论 @ 引用见下文。
 
 - 画板 `minedesign://design/<doc>/artboard/<file>`
 - 元素 `minedesign://design/<doc>/artboard/<file>?el=<selector>[&tid=<id>[&fp=<fingerprint>]]`
 - 组件 `minedesign://design-system/<doc>/component/<name>`
+- 设计变量 `minedesign://design-system/<doc>/token/<category>/<name>`（`category` 是 tokens.json 的分类键，如 `color`、`spacing`、`type`）
+- 素材 `minedesign://design-system/<doc>/asset/<path>`（作品内路径，如 `assets/icons/flag.svg`）
+- 规范文档 `minedesign://design-system/<doc>/file/<path>`（作品内 Markdown 路径）
+
+评论 @ 引用：`references` 操作（HTTP `references`，app-only 只读 MCP 工具 `minedesign_references`，参数 `{id}`）由 `src/backend/references.mjs` 汇总当前作品的画板与所关联设计系统的组件、设计变量、素材和文档；设计系统部分经 `design-system-files` 的 `readDesignSystemReferences` 读取，没有关联设计系统时只返回画板。外壳拿到目录后自用，并经 `editor:mention-catalog` 推给设计稿评论面板。评论保存 `text`（保留 `@name`）与 `refs`（名称、种类、URI、关键值）；`feedbackContent` 在每条草稿里列出 `references:['@name']`，并在末尾附上去重的 `references` 表（`mention`、`kind`、`group`、`value`、`uri`），Agent 用 URI 精确定位。
 
 路径、名称与选择器按字段分别用 `encodeURIComponent` 编码，`parseMineDesignRef` 校验路径、目标种类与查询字段。元素复用评论的选择器生成方式。有唯一 ID 时从该 ID 开始，其余情况从 `body:nth-of-type(1)` 开始并保留完整层级。重复渲染的节点共享同一模板 ID，引用取第一个渲染实例作为定位线索。模板 ID 和可选文字指纹辅助比对，编辑前仍需用当前画板的 DOM 和源码确认。移动文件、改名或改变 DOM 层级后，已有引用可能需要重新复制。两套编辑器复用各自的菜单和剪贴板能力。复制提示通过 `editor:toast` 交给外壳的全局浮层，覆盖编辑器及评论侧栏。独立打开的编辑器继续使用本地 Toast。
 
