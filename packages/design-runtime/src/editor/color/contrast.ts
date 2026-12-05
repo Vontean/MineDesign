@@ -20,7 +20,7 @@ function parseRgbaColor(cssColor?: Dynamic): Dynamic {
               (char?: Dynamic): Dynamic => char + char,
             )
           : hexDigits,
-      channelAt: Dynamic = (index?: Dynamic): Dynamic =>
+      channelAt: Dynamic = (index: number): Dynamic =>
         parseInt(expandedHex.slice(index * 2, index * 2 + 2), 16) / 255;
     return {
       r: channelAt(0),

@@ -5,26 +5,29 @@ import type * as Color from "../contracts/color-controls";
 import { loadReactNamespace } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
 
-var reactForUiContrastControls: typeof import("react");
-var RESET_LABEL: string;
-var MORE_ACTIONS_LABEL: string;
-var DEFAULT_CLOSE_LABEL: string;
-var TYPE_LABEL: string;
-var MIXED_LABEL: string;
-var COLOR_LABEL: string;
-var COLOR_SEARCH_LABEL: string;
-var NO_COLOR_MATCHES_LABEL: string;
-var INCREASE_LABEL: string;
-var DECREASE_LABEL: string;
-var CONTRAST_GROUND_PREPOSITION: string;
-var CONTRAST_POOR_GROUND_PREPOSITION: string;
-var CONTRAST_PASSES_LABEL: string;
-var CONTRAST_FAILS_LABEL: string;
-var COLOR_FIX_LABEL: string;
-var UNDO_COMPLETE_LABEL: string;
-var REDO_COMPLETE_LABEL: string;
-var UNDO_UNAVAILABLE_LABEL: string;
-var REDO_UNAVAILABLE_LABEL: string;
+const reactForUiContrastControls: typeof import("react") = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const RESET_LABEL: string = "Reset";
+const MORE_ACTIONS_LABEL: string = "More actions";
+const DEFAULT_CLOSE_LABEL: string = "Close";
+const TYPE_LABEL: string = "Type";
+const MIXED_LABEL: string = "Mixed";
+const COLOR_LABEL: string = "Color";
+const COLOR_SEARCH_LABEL: string = "Search colors";
+const NO_COLOR_MATCHES_LABEL: string = "No matches";
+const INCREASE_LABEL: string = "Increase";
+const DECREASE_LABEL: string = "Decrease";
+const CONTRAST_GROUND_PREPOSITION: string = "on";
+const CONTRAST_POOR_GROUND_PREPOSITION: string = "hard to read on";
+const CONTRAST_PASSES_LABEL: string = "Good contrast";
+const CONTRAST_FAILS_LABEL: string = "Poor contrast";
+const COLOR_FIX_LABEL: string = "Use a readable shade";
+const UNDO_COMPLETE_LABEL: string = "Undone";
+const REDO_COMPLETE_LABEL: string = "Redone";
+const UNDO_UNAVAILABLE_LABEL: string = "Nothing to undo";
+const REDO_UNAVAILABLE_LABEL: string = "Nothing to redo";
 function numberChangeRefusalMessage(label?: string, unit?: string): string {
   return (
     uiMessage("design-system.propertyLabels.nothingChanged") +
@@ -150,30 +153,3 @@ export {
   UNDO_COMPLETE_LABEL,
   get_UNDO_UNAVAILABLE_LABEL,
 };
-export function installUiPropertyLabels(): () => void {
-  return () => {
-    reactForUiContrastControls = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    RESET_LABEL = "Reset";
-    MORE_ACTIONS_LABEL = "More actions";
-    DEFAULT_CLOSE_LABEL = "Close";
-    TYPE_LABEL = "Type";
-    MIXED_LABEL = "Mixed";
-    COLOR_LABEL = "Color";
-    COLOR_SEARCH_LABEL = "Search colors";
-    NO_COLOR_MATCHES_LABEL = "No matches";
-    INCREASE_LABEL = "Increase";
-    DECREASE_LABEL = "Decrease";
-    CONTRAST_GROUND_PREPOSITION = "on";
-    CONTRAST_POOR_GROUND_PREPOSITION = "hard to read on";
-    CONTRAST_PASSES_LABEL = "Good contrast";
-    CONTRAST_FAILS_LABEL = "Poor contrast";
-    COLOR_FIX_LABEL = "Use a readable shade";
-    UNDO_COMPLETE_LABEL = "Undone";
-    REDO_COMPLETE_LABEL = "Redone";
-    UNDO_UNAVAILABLE_LABEL = "Nothing to undo";
-    REDO_UNAVAILABLE_LABEL = "Nothing to redo";
-  };
-}

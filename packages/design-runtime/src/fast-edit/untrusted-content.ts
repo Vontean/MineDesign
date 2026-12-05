@@ -21,7 +21,7 @@ function createUntrustedMarker(): Dynamic {
     issuedUntrustedMarkers.shift();
   return marker;
 }
-function sanitizeUntrustedText(text?: Dynamic): Dynamic {
+function sanitizeUntrustedText(text: string): Dynamic {
   let sanitized: Dynamic = String(text).replace(/\p{Cf}/gu, "");
   for (let index: Dynamic = 0; ; index++) {
     if (index >= MAX_UNTRUSTED_SANITIZE_PASSES)
@@ -51,7 +51,7 @@ function fenceUntrustedContent(
     )
     .replace(
       /<{2,}|>{2,}/g,
-      (text?: Dynamic): Dynamic =>
+      (text: string): Dynamic =>
         text.split("").join(UNTRUSTED_FENCE_SEPARATOR),
     );
   return (

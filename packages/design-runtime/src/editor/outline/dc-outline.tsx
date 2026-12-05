@@ -193,7 +193,7 @@ function DcOutline({
       let current: Dynamic = previousIdsRef.current;
       previousIdsRef.current = selectedIds ?? new Set();
       let addedId: Dynamic = selectedIds
-        ? [...selectedIds].find((id?: Dynamic): Dynamic => !current.has(id))
+        ? [...selectedIds].find((id: string): Dynamic => !current.has(id))
         : undefined;
       if (addedId == null) return;
       revealed.row = revealSignature;
@@ -1249,7 +1249,7 @@ function DcOutline({
             )) : (nodes.length === 0 ? (<div className={"px-3.5 py-2.5 text-caption text-muted"}>
               {uiMessage("inspector.dcOutline.noElementsYet")}
             </div>) : (nodes.map(
-              (node?: Dynamic, index?: Dynamic): Dynamic =>
+              (node?: Node, index?: Dynamic): Dynamic =>
                 renderNode(node, 0, {
                   index: index,
                   count: nodes.length,

@@ -2,7 +2,7 @@
 import {
   type Dynamic,
 } from "../runtime-types";
-import { isFrameCaptureDocument } from "../canvas/frame-environment";
+import { isFrameCaptureDocument } from "./frame-environment";
 import { detectDocumentStorageMode } from "./document-compilation";
 
 var THUMBNAIL_READY_ATTRIBUTE: Dynamic;

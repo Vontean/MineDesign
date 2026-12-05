@@ -4,6 +4,7 @@ import { selectionFromBoards } from '../../editor/selection/canvas-selection';
 import { designAnalyticsEvents, frameAnalyticsReporter } from '../../platform/health-and-analytics';
 import { PlatformFileContentFilesValue, projectFileKey, maxAnnotations, annotationVisibleBounds, artboardAppearanceProperties, designPageContents, duplicateArtboardTitle, getKvClient, uniqueArtboardFile } from '../../platform/file-content';
 import { avoidPastedObjectCollisions, nextArtboardPlacementPoint, pasteCascadeStep, pastedObjectsBounds, pastedObjectsOrigin } from '../paste-placement';
+import type { Artboard } from "../../contracts/canvas";
 
 interface PasteBoardsContext {
   document: { doc: Dynamic; supportsLoadState: boolean; manifest: Dynamic; activePage: Dynamic; pendingFiles: Dynamic; persistManifest: Dynamic; pageSelection: Dynamic; createNotes: Dynamic; recordHistory: Dynamic };
@@ -63,7 +64,7 @@ export function pasteBoardsFromClipboard(context: PasteBoardsContext, artboardCl
           context.document.activePage.current,
         ),
         existingArtboards: Dynamic = pageContents.artboards.filter(
-          (artboard?: Dynamic): Dynamic =>
+          (artboard: Artboard): Dynamic =>
             !context.document.pendingFiles.current.has(artboard.file),
         ),
         pasteOrigin: Dynamic = pasteAnchor
@@ -135,12 +136,12 @@ export function pasteBoardsFromClipboard(context: PasteBoardsContext, artboardCl
         );
       if (newArtboards.length === 0 && newNotes.length === 0) return;
       let values: Dynamic = new Set(
-        newArtboards.map((artboard?: Dynamic): Dynamic => artboard.file),
+        newArtboards.map((artboard: Artboard): Dynamic => artboard.file),
       );
       context.document.persistManifest({
         artboards: [
           ...context.document.manifest.current.artboards.filter(
-            (artboard?: Dynamic): Dynamic => !values.has(artboard.file),
+            (artboard: Artboard): Dynamic => !values.has(artboard.file),
           ),
           ...newArtboards,
         ],

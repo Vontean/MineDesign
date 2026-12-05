@@ -12,6 +12,7 @@ import { artboardsInReadingOrder } from "./reading-order";
 import { bundleStandaloneDesignHtml, decodeBinaryBase64, redactProjectServeAccessToken } from "./standalone-html";
 import { prepareStaticArtboardExport } from "./static-artboard";
 import { artboardRadiusCss, designPageId } from "../platform/file-content";
+import type { Artboard } from "../contracts/canvas";
 
 var designExportRuntimeSource: Dynamic;
 var exportImageFilenamePattern: Dynamic;
@@ -20,14 +21,14 @@ var ExportHtmlError: Dynamic;
 var exportedCanvasOverviewFilename: Dynamic;
 function selectHtmlExportArtboards(
   manifest?: Dynamic,
-  pageId?: Dynamic,
+  pageId?: string,
   focusedFile?: Dynamic,
 ): Dynamic {
   let value: Dynamic =
     focusedFile === null
       ? undefined
       : manifest.artboards.find(
-          (artboard?: Dynamic): Dynamic => artboard.file === focusedFile,
+          (artboard: Artboard): Dynamic => artboard.file === focusedFile,
         );
   return value !== undefined
     ? {
@@ -36,7 +37,7 @@ function selectHtmlExportArtboards(
       }
     : {
         artboards: manifest.artboards.filter(
-          (artboard?: Dynamic): Dynamic =>
+          (artboard: Artboard): Dynamic =>
             designPageId(artboard, manifest.pages) === pageId &&
             !artboard.frameless,
         ),
@@ -145,7 +146,7 @@ async function fetchExportProjectBlob(
 function createDesignDocumentAssetReader(document?: Dynamic): Dynamic {
   let values: Dynamic = new Set(document.paths),
     value: Dynamic = new TextEncoder();
-  return async (path?: Dynamic): Promise<Dynamic> => {
+  return async (path: string): Promise<Dynamic> => {
     let blobPath: Dynamic = exportBlobPathPattern.exec(path)?.[1];
     if (blobPath !== undefined)
       return fetchExportProjectBlob(document.fetchBlob, blobPath);
@@ -222,7 +223,7 @@ async function produceStandaloneHtmlExport(
       exportInput.open === undefined
         ? undefined
         : exportInput.artboards.find(
-            (artboard?: Dynamic): Dynamic => artboard.file === exportInput.open,
+            (artboard: Artboard): Dynamic => artboard.file === exportInput.open,
           );
     if (exportInput.open !== undefined && openArtboard === undefined)
       throw new ExportHtmlError(

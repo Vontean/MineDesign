@@ -454,7 +454,7 @@ export function installFindScrollReveal(): () => void {
       transformValue !== "" &&
       transformValue !== "none" &&
       transformValue !== "auto";
-    scrollRevealPixelTolerance = (element?: Dynamic): Dynamic =>
+    scrollRevealPixelTolerance = (element: Element): Dynamic =>
       0.625 *
       Math.max(
         1,

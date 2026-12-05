@@ -42,12 +42,12 @@ function validateNavigableUrl(url?: Dynamic, validationOptions?: Dynamic): Dynam
     ? null
     : url;
 }
-function getElementLinkHref(element?: Dynamic): Dynamic {
+function getElementLinkHref(element: Element): Dynamic {
   let href: Dynamic =
     element.getAttribute("href") || element.getAttribute("data-href") || "";
   return linkUrlPattern.test(href) ? href : "";
 }
-function openValidatedLink(url?: Dynamic, validationOptions?: Dynamic): Dynamic {
+function openValidatedLink(url?: string, validationOptions?: Dynamic): Dynamic {
   if (validateNavigableUrl(url, validationOptions) === null) return;
   let anchor: Dynamic = (document as Dynamic).createElement("a");
   anchor.href = url;

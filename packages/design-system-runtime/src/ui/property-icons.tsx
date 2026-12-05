@@ -6,7 +6,10 @@ import { loadJsxNamespace } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
 import { Icon } from "./interactions";
 
-var jsxForUiPropertyIcons: typeof import("react/jsx-runtime");
+const jsxForUiPropertyIcons: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
 function joinClassNames(...classNames: (string | false | null | undefined)[]) {
   return classNames.filter(Boolean).join(" ");
 }
@@ -34,11 +37,3 @@ export {
   jsxForUiPropertyIcons,
   KitIcon,
 };
-export function installUiPropertyIcons(): () => void {
-  return () => {
-    jsxForUiPropertyIcons = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-  };
-}

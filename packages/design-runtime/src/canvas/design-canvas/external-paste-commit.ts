@@ -19,6 +19,7 @@ import { type Dynamic } from "../../runtime-types";
 import { uiMessage } from "@minedesign/contracts/ui-messages";
 import { nextArtboardPlacementPoint } from "../paste-placement";
 import { deletePasteFile, type ExternalPasteOptions, type PastePoint } from "./external-paste-shared";
+import type { Artboard } from "../../contracts/canvas";
 
 interface PreparedPaste {
   preparedFiles: Dynamic;
@@ -113,7 +114,7 @@ export async function commitArtboardPaste(
         boardEntry.stem.split("/").pop() ??
         boardEntry.stem,
       isTitleTaken: Dynamic = [...artboards, ...newArtboards].some(
-        (artboard?: Dynamic): Dynamic =>
+        (artboard: Artboard): Dynamic =>
           (artboard.title ??
             artboard.file.replace(/\.dc\.html$/, "")) === boardTitle,
       );
@@ -134,11 +135,11 @@ export async function commitArtboardPaste(
     });
   }
   let newFiles: Dynamic = new Set(
-      newArtboards.map((artboard?: Dynamic): Dynamic => artboard.file),
+      newArtboards.map((artboard: Artboard): Dynamic => artboard.file),
     ),
     allArtboards: Dynamic = [
       ...document.readManifest().artboards.filter(
-        (artboard?: Dynamic): Dynamic => !newFiles.has(artboard.file),
+        (artboard: Artboard): Dynamic => !newFiles.has(artboard.file),
       ),
       ...newArtboards,
     ],
@@ -203,12 +204,12 @@ export async function commitArtboardPaste(
         ),
         ...uploadedPaths
           .filter(
-            (file?: Dynamic): Dynamic =>
+            (file: string): Dynamic =>
               typeof files[file] == "string" &&
               (acceptedNotes.length > 0 || !storedPictureFiles.includes(file)),
           )
           .map(
-            (file?: Dynamic): Dynamic => ({
+            (file: string): Dynamic => ({
               path: file,
               src: files[file],
             }),

@@ -26,7 +26,7 @@ function PropertyCssTextRow({
         hint={state.hint}
         aria-label={state.label}
         disabled={state.disabled}
-        onCommitText={(text?: Dynamic): Dynamic =>
+        onCommitText={(text: string): Dynamic =>
           onCommit(
             state.prop,
             text.trim()

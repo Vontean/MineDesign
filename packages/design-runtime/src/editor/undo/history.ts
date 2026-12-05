@@ -73,11 +73,13 @@ export interface OpenUndoEdit {
   at: number;
 }
 
+/** 从最旧一端裁掉 count 条撤销条目（count 小于 0 按 0 算），并把裁掉的条数计入 undoFloor。 */
 export function trimUndoHistory(state: UndoHistoryState, count: number): void {
   const removed = state.undo.splice(0, Math.max(0, count)).length;
   state.undoFloor = (state.undoFloor ?? 0) + removed;
 }
 
+/** 清空撤销与重做栈；清掉的撤销条数计入 undoFloor。 */
 export function resetUndoHistory(state: UndoHistoryState): void {
   state.undoFloor = (state.undoFloor ?? 0) + state.undo.length;
   state.undo = [];
@@ -100,6 +102,10 @@ export function dcPropValue(src: string, propName: string): string | undefined {
   }
 }
 
+/**
+ * 把一条属性或脚本的撤销条目应用到还没提交的编辑状态上（就地修改 state）。
+ * 返回应用结果和要放进对侧栈的条目；条目已与当前值对不上（别处改过）时返回 null，调用方应丢弃它。
+ */
 export function applyPendingUndoEntry(
   state: UndoHistoryState,
   entry: PropUndoEntry | ScriptUndoEntry,
@@ -119,6 +125,7 @@ function propResult(
   return { kind: "prop", prop, liveValue, episode };
 }
 
+/** 应用一条属性默认值的撤销条目；规则同 applyPendingUndoEntry，live.overrides 用来发现预览里的值已被别处改过。 */
 export function applyPendingPropUndo(
   state: UndoHistoryState,
   entry: PropUndoEntry,
@@ -220,6 +227,7 @@ export function applyPendingPropUndo(
   };
 }
 
+/** 应用一条组件脚本的撤销条目；规则同 applyPendingUndoEntry。 */
 export function applyPendingScriptUndo(
   state: UndoHistoryState,
   entry: ScriptUndoEntry,

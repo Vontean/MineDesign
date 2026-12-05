@@ -9,7 +9,7 @@ import { MediaObjectCropTest } from "./object-crop";
 
 function imageElementSizing(
   model?: Dynamic,
-  tid?: Dynamic,
+  tid?: number,
   element?: Dynamic,
 ): Dynamic {
   let widthAttribute: Dynamic = element.getAttribute("width"),
@@ -158,7 +158,7 @@ async function replaceSelectedImage(params?: Dynamic): Promise<Dynamic> {
         },
         relocate: (src?: Dynamic): Dynamic =>
           getModel().elementsByAttr("src", src)[0] ?? null,
-        readSrc: (element?: Dynamic): Dynamic => element.getAttribute("src"),
+        readSrc: (element: Element): Dynamic => element.getAttribute("src"),
         onSettled: (src?: Dynamic, attrs?: Dynamic): Dynamic =>
           recordSettled({
             src: src,

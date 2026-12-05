@@ -17,11 +17,30 @@ import { ToolbarTooltipSideContext } from "../ui/property-focus";
 import { PopupScrim } from "../ui/property-popover";
 import { ToolbarStripButton } from "../ui/toolbar-controls";
 
-var reactMarkdownToolbar: typeof import("react");
-var reactDomMarkdownToolbar: typeof import("react-dom");
-var reactToolbarPicker: typeof import("react");
-var jsxToolbarPicker: typeof import("react/jsx-runtime");
-var EMPTY_MARKDOWN_FORMAT_STATE: import("../contracts").MarkdownFormatState;
+const reactMarkdownToolbar: typeof import("react") = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const reactDomMarkdownToolbar: typeof import("react-dom") = toModuleNamespace(
+  loadReactDomNamespace(),
+  1,
+);
+const reactToolbarPicker: typeof import("react") = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxToolbarPicker: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const EMPTY_MARKDOWN_FORMAT_STATE: import("../contracts").MarkdownFormatState = {
+  bold: false,
+  italic: false,
+  ul: false,
+  ol: false,
+  code: false,
+  block: "p",
+};
 function ToolbarSelect({
   value: selectedValue,
   options: selectOptions,
@@ -378,31 +397,3 @@ export {
   selectedMarkdownBlockKinds,
   ToolbarSelect,
 };
-export function installEditorMarkdownToolbar(): () => void {
-  return () => {
-    reactMarkdownToolbar = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    reactDomMarkdownToolbar = toModuleNamespace(
-      loadReactDomNamespace(),
-      1,
-    );
-    reactToolbarPicker = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxToolbarPicker = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    EMPTY_MARKDOWN_FORMAT_STATE = {
-      bold: false,
-      italic: false,
-      ul: false,
-      ol: false,
-      code: false,
-      block: "p",
-    };
-  };
-}

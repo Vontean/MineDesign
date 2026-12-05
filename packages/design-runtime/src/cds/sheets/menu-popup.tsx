@@ -88,7 +88,7 @@ function subscribeSheetMedia(onChange?: Dynamic, windowOverride?: Dynamic): Dyna
       mediaQueryList.removeEventListener("change", onChange);
   };
 }
-function makeSheetSiblingsInert(element?: Dynamic): Dynamic {
+function makeSheetSiblingsInert(element: Element): Dynamic {
   let items: Dynamic = [],
     markInert: Dynamic = (target?: Dynamic): Dynamic => {
       let refCount: Dynamic = SheetsMenuPopupElementCache.get(target) ?? 0;
@@ -215,7 +215,7 @@ function deferSheetInertRemoval(
   ownerDocument.addEventListener("visibilitychange", handleVisibilityChange);
   return finishRemoval;
 }
-function sheetPortalAncestor(element?: Dynamic): Dynamic {
+function sheetPortalAncestor(element: Element): Dynamic {
   let body: Dynamic = element.ownerDocument.body,
     currentElement: Dynamic = element,
     lastElement: Dynamic = null;

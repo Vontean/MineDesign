@@ -10,12 +10,12 @@ import { maxCanvasItemDimension as maxArtboardSize } from "../../platform/file-c
 import { PlatformFileContentSlice } from "../../platform/file-content";
 import { annotationGeometry } from "../../platform/file-content";
 import { annotationTextStyle } from "../../platform/file-content";
-import { annotationTransformSnapshot } from "../../geometry/selection-transform";
+import { annotationTransformSnapshot } from "../../editor/geometry/selection-transform";
 import { annotationVisibleBounds } from "../../platform/file-content";
 import { announce } from "../../editor/accessibility/announcer";
 import { artboardAppearanceProperties } from "../../platform/file-content";
 import { artboardResizeAnnouncement } from "../../editor/accessibility/announcements";
-import { artboardTransformSnapshot } from "../../geometry/selection-transform";
+import { artboardTransformSnapshot } from "../../editor/geometry/selection-transform";
 import { artboardsDeletedAnnouncement } from "../../editor/accessibility/announcements";
 import { blankDcDocument } from "../../platform/file-content";
 import { boardSelectionKey } from "../working-state";
@@ -51,6 +51,9 @@ import { uniqueArtboardFile } from "../../platform/file-content";
 import { exportAlreadyRunningMessage, staleDeleteFailureMessage } from "./messages";
 import { emptyCanvasSelectionFiles } from "./shared";
 import { nextArtboardPlacementPoint } from "../paste-placement";
+import type { Artboard } from "../../contracts/canvas";
+import type { CanvasAnnotation } from "../../contracts/canvas";
+import type { SessionSelection } from "../../contracts/canvas";
 
 /** 绘制画板或点击新增画板时运行（onDrawArtboard/onAdd）：生成空白 dc 文件与唯一标题，放到指定或下一个位置并选中，失败时提示。 */
 export function addBlankArtboard(deps: { readonly savePageSelection: Dynamic; readonly doc: Dynamic; readonly showToast: Dynamic; readonly supportsLoadState: Dynamic; readonly clearDragToast: Dynamic; readonly focusArtboard: Dynamic; readonly placeActive: Dynamic; readonly setTool: Dynamic; readonly resetTool: Dynamic; readonly recordHistory: Dynamic; readonly manifest: Dynamic; readonly placementObstacles: Dynamic; readonly persistManifest: Dynamic }, placement?: Dynamic, markupToInsert?: Dynamic, insertOptions?: Dynamic): Dynamic {
@@ -74,7 +77,7 @@ export function addBlankArtboard(deps: { readonly savePageSelection: Dynamic; re
               newMarkup,
             );
             let otherArtboards: Dynamic = deps.placementObstacles.current.filter(
-                (artboard?: Dynamic): Dynamic => artboard.file !== newFile,
+                (artboard: Artboard): Dynamic => artboard.file !== newFile,
               ),
               position: Dynamic =
                 placement ?? nextArtboardPlacementPoint(otherArtboards),
@@ -111,7 +114,7 @@ export function addBlankArtboard(deps: { readonly savePageSelection: Dynamic; re
             deps.persistManifest({
               artboards: [
                 ...deps.manifest.current.artboards.filter(
-                  (artboard?: Dynamic): Dynamic => artboard.file !== newFile,
+                  (artboard: Artboard): Dynamic => artboard.file !== newFile,
                 ),
                 state,
               ],
@@ -138,7 +141,7 @@ export function addBlankArtboard(deps: { readonly savePageSelection: Dynamic; re
 /** 复制快捷键选中画板或画布说明时运行：计算偏移后的位置，交给 onDuplicateObjects 生成副本。 */
 export function duplicateSelectedBoards(deps: { readonly duplicateObjects: Dynamic; readonly revealBounds: Dynamic; readonly pageContents: Dynamic; readonly placementObstacles: Dynamic }, selection?: Dynamic, duplicateOptions?: Dynamic): Dynamic {
         let selectedArtboards: Dynamic = deps.pageContents.current.artboards.filter(
-            (artboard?: Dynamic): Dynamic => selection.files.has(artboard.file),
+            (artboard: Artboard): Dynamic => selection.files.has(artboard.file),
           ),
           selectedNotes: Dynamic = (deps.pageContents.current.annotations ?? []).filter(
             (note?: Dynamic): Dynamic => selection.notes.has(note.id),
@@ -181,7 +184,7 @@ export function duplicateSelectedBoards(deps: { readonly duplicateObjects: Dynam
         });
         return deps.duplicateObjects.current(
           selectedArtboards.map(
-            (artboard?: Dynamic): Dynamic => ({
+            (artboard: Artboard): Dynamic => ({
               file: artboard.file,
               x: artboard.x + offsetX,
               y: artboard.y + offsetY,
@@ -210,7 +213,7 @@ export function duplicateArtboardFiles(deps: { readonly createNotes: Dynamic; re
             let sourceEntries: Dynamic = artboardCopies.flatMap(
               (copyRequest?: Dynamic): Dynamic => {
                 let sourceArtboard: Dynamic = deps.manifest.current.artboards.find(
-                  (artboard?: Dynamic): Dynamic => artboard.file === copyRequest.file,
+                  (artboard: Artboard): Dynamic => artboard.file === copyRequest.file,
                 );
                 return sourceArtboard
                   ? [
@@ -346,7 +349,7 @@ export function duplicateArtboardFiles(deps: { readonly createNotes: Dynamic; re
             deps.persistManifest({
               artboards: [
                 ...deps.manifest.current.artboards.filter(
-                  (artboard?: Dynamic): Dynamic => !values.has(artboard.file),
+                  (artboard: Artboard): Dynamic => !values.has(artboard.file),
                 ),
                 ...newEntries.map((newEntry?: Dynamic): Dynamic => newEntry.spec),
               ],
@@ -426,7 +429,7 @@ export function duplicateBoardsAndNotes(deps: { readonly createNotes: Dynamic; r
           annotations: Dynamic = deps.manifest.current.annotations ?? [],
           noteCopies: Dynamic = noteMoves.flatMap((noteMove?: Dynamic): Dynamic => {
             let sourceNote: Dynamic = annotations.find(
-              (annotation?: Dynamic): Dynamic => annotation.id === noteMove.id,
+              (annotation: CanvasAnnotation): Dynamic => annotation.id === noteMove.id,
             );
             return sourceNote
               ? [
@@ -462,7 +465,7 @@ export function duplicateBoardsAndNotes(deps: { readonly createNotes: Dynamic; r
         let artboardsToCopy: Dynamic = artboardMoves.filter(
           (artboardMove?: Dynamic): Dynamic =>
             deps.manifest.current.artboards.some(
-              (artboard?: Dynamic): Dynamic => artboard.file === artboardMove.file,
+              (artboard: Artboard): Dynamic => artboard.file === artboardMove.file,
             ),
         );
         if (artboardsToCopy.length > 0) {
@@ -506,7 +509,7 @@ export function duplicateBoardsAndNotes(deps: { readonly createNotes: Dynamic; r
       }
 
 /** 在画板属性中输入宽高时运行：按上下限钳制尺寸，写回清单并播报调整结果。 */
-export function resizeArtboardFromInput(deps: { readonly record: Dynamic; readonly setPreview: Dynamic; readonly saved: Dynamic; readonly current: Dynamic; readonly persist: Dynamic }, file?: Dynamic, newSize?: Dynamic, shouldRecordHistory?: Dynamic): Dynamic {
+export function resizeArtboardFromInput(deps: { readonly record: Dynamic; readonly setPreview: Dynamic; readonly saved: Dynamic; readonly current: Dynamic; readonly persist: Dynamic }, file?: string, newSize?: Dynamic, shouldRecordHistory?: Dynamic): Dynamic {
         let artboard: Dynamic = deps.current.current.artboards.find(
           (item?: Dynamic): Dynamic => item.file === file,
         );
@@ -602,7 +605,7 @@ export function nudgeBoardsWithHistory(deps: {
     invalidateRedo(): void;
     record(step: Dynamic, excluded: Set<string>): void;
   };
-  readonly manifest: Dynamic; readonly persistManifest: Dynamic }, selection?: Dynamic,
+  readonly manifest: Dynamic; readonly persistManifest: Dynamic }, selection?: SessionSelection,
         nudgeDelta?: Dynamic,
         nudgeContext?: Dynamic,
         depthOverrides?: Dynamic): Dynamic {
@@ -703,7 +706,7 @@ export function deleteBoardsAndNotes(deps: { readonly doc: Dynamic; readonly set
         pageToDelete?: Dynamic): Dynamic {
         let artboards: Dynamic = deps.manifest.current.artboards,
           artboardsToDelete: Dynamic = artboards.filter(
-            (artboard?: Dynamic): Dynamic => fileSet.has(artboard.file),
+            (artboard: Artboard): Dynamic => fileSet.has(artboard.file),
           );
         return artboardsToDelete.length === 0 && pageToDelete === undefined
           ? false
@@ -833,7 +836,7 @@ export function deleteBoardsAndNotes(deps: { readonly doc: Dynamic; readonly set
                       : [];
                 deps.persistManifest({
                   artboards: deps.manifest.current.artboards.filter(
-                    (artboard?: Dynamic): Dynamic => !values.has(artboard.file),
+                    (artboard: Artboard): Dynamic => !values.has(artboard.file),
                   ),
                   ...(deletedNotes.length > 0
                     ? {
@@ -881,7 +884,7 @@ export function deleteBoardsAndNotes(deps: { readonly doc: Dynamic; readonly set
                         )
                       : artboardsDeletedAnnouncement(
                           artboardsToDelete.map(
-                            (artboard?: Dynamic): Dynamic =>
+                            (artboard: Artboard): Dynamic =>
                               artboard.title ??
                               artboard.file.replace(/\.dc\.html$/, ""),
                           ),
@@ -946,7 +949,7 @@ export async function fitArtboardHeightToContent(deps: FitArtboardContentContext
         let singleArtboard: Dynamic =
             files.length === 1
               ? deps.artboards.manifest.current.artboards.find(
-                  (artboard?: Dynamic): Dynamic => artboard.file === files[0],
+                  (artboard: Artboard): Dynamic => artboard.file === files[0],
                 )
               : undefined,
           measuringToastId: Dynamic =
@@ -973,14 +976,14 @@ export async function fitArtboardHeightToContent(deps: FitArtboardContentContext
         try {
           await deps.execution.withPreviewClosed(
             files.map(
-              (file?: Dynamic): Dynamic => ({
+              (file: string): Dynamic => ({
                 file: file,
               }),
             ),
             async (): Promise<Dynamic> => {
               for (let file of files as Dynamic) {
                 let startArtboard: Dynamic = deps.artboards.manifest.current.artboards.find(
-                  (artboard?: Dynamic): Dynamic => artboard.file === file,
+                  (artboard: Artboard): Dynamic => artboard.file === file,
                 );
                 artboardLabels.push(deps.artboards.getTitle(file));
                 if (!startArtboard || !needsPagedExport(startArtboard)) {
@@ -994,7 +997,7 @@ export async function fitArtboardHeightToContent(deps: FitArtboardContentContext
                 if (!frameElement || !previewHandle) {
                   outcomes.push(
                     deps.artboards.pageContents.current.artboards.some(
-                      (artboard?: Dynamic): Dynamic => artboard.file === file,
+                      (artboard: Artboard): Dynamic => artboard.file === file,
                     )
                       ? deps.artboards.entries.current.get(file)?.isBlocked()
                         ? "stopped"
@@ -1025,7 +1028,7 @@ export async function fitArtboardHeightToContent(deps: FitArtboardContentContext
                   break;
                 }
                 let latestArtboard: Dynamic = deps.artboards.manifest.current.artboards.find(
-                  (artboard?: Dynamic): Dynamic => artboard.file === file,
+                  (artboard: Artboard): Dynamic => artboard.file === file,
                 );
                 if (
                   !latestArtboard ||
@@ -1148,7 +1151,7 @@ export function commitInteractionLayerChange(deps: { readonly boundMoveRecords: 
                           Math.round(before.x) !== Math.round(after.x) ||
                           Math.round(before.y) !== Math.round(after.y),
                         boardMoves: Dynamic = nextManifest.artboards.flatMap(
-                          (artboard?: Dynamic): Dynamic => {
+                          (artboard: Artboard): Dynamic => {
                             let previous: Dynamic = movedFrom?.get(
                               artboard.file,
                             );
@@ -1259,7 +1262,7 @@ export function commitInteractionLayerChange(deps: { readonly boundMoveRecords: 
                                 };
                           },
                           boardTransforms: Dynamic = nextManifest.artboards.flatMap(
-                            (artboard?: Dynamic): Dynamic => {
+                            (artboard: Artboard): Dynamic => {
                               let entry: Dynamic = transformedFrom.boards.get(
                                   artboard.file,
                                 ),
@@ -1327,7 +1330,7 @@ export function commitInteractionLayerChange(deps: { readonly boundMoveRecords: 
                       let resizeStart: Dynamic = resizedFromBoard,
                         resizedBoard: Dynamic = resizeStart
                           ? nextManifest.artboards.find(
-                              (artboard?: Dynamic): Dynamic =>
+                              (artboard: Artboard): Dynamic =>
                                 artboard.file === resizeStart.file &&
                                 (Math.round(resizeStart.w) !==
                                   Math.round(artboard.w) ||
@@ -1533,7 +1536,7 @@ export function commitInteractionLayerChange(deps: { readonly boundMoveRecords: 
                             currentNotes,
                             new Set(
                               [...deps.selectedNoteIds].filter(
-                                (id?: Dynamic): Dynamic =>
+                                (id: string): Dynamic =>
                                   !values.has(id),
                               ),
                             ),

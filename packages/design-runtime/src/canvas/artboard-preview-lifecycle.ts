@@ -4,7 +4,7 @@ import { PreviewGenerationGate, setPreviewGenerationGate } from "../preview/gene
 import { emptyArtboardErrors } from "./artboard-errors";
 import { artboardBootScheduler } from "./boot-scheduler";
 import { scheduleDesktopRenderingRefresh } from "./desktop-refresh";
-import { forceRefreshEventName, remoteFilesEventName } from "./frame-environment";
+import { forceRefreshEventName, remoteFilesEventName } from "../platform/frame-environment";
 import { unblockDesignFramesReady } from "./frame-readiness";
 import { compileArtboardPreview, readArtboardProjectFiles } from "./preview-compilation";
 import { usePreviewBootMessages } from "./preview-boot-messages";

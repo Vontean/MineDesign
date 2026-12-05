@@ -127,7 +127,7 @@ interface CopySelectionAsPngImageDependencies {
 }
 
 /** 选择“复制为 PNG”时运行：截取所选元素的画面并写入系统剪贴板，处理尺寸为零、截图失败、图片缺失与浏览器拒绝等情况并给出提示和播报。 */
-export function copySelectionAsPngImage(deps: CopySelectionAsPngImageDependencies, tids?: Dynamic): Dynamic {
+export function copySelectionAsPngImage(deps: CopySelectionAsPngImageDependencies, tids: number[]): Dynamic {
         let pickerTarget: Dynamic = deps.getPreviewFrame();
         if (!pickerTarget || tids.length !== 1) return;
         if (deps.isCopyingImageRef.current || deps.pendingExportFormat)
@@ -222,7 +222,7 @@ interface CopySelectionAsSvgMarkupDependencies {
 }
 
 /** 选择“复制为 SVG”时运行：把所选元素导出为 SVG 并写入系统剪贴板，处理无选中、尺寸为零、图片缺失与浏览器拒绝等情况并给出提示和播报。 */
-export function copySelectionAsSvgMarkup(deps: CopySelectionAsSvgMarkupDependencies, tids?: Dynamic): Dynamic {
+export function copySelectionAsSvgMarkup(deps: CopySelectionAsSvgMarkupDependencies, tids: number[]): Dynamic {
         let pickerTarget: Dynamic = deps.getPreviewFrame();
         if (!pickerTarget || tids.length !== 1) return;
         if (deps.isCopyingImageRef.current || deps.pendingExportFormat)

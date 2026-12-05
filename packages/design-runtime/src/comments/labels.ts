@@ -2,7 +2,8 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { encodeArtboardSelectionPath } from '../collaboration/selection-paths';
 import { classifyElementStyleKind } from '../editor/insert/element-kinds';
-import { describeCommentAreaLocation, type CommentArea, type CommentRect } from './area-geometry';
+import { describeCommentAreaLocation, type CommentRect } from './area-geometry';
+import type { CommentArea } from '../contracts/comment-anchor';
 
 export interface CommentArtboardRef {
   file: string;
@@ -206,7 +207,7 @@ export function commentObjectShortLabel(kind: string, text: string | null | unde
 /** 元素的类别与文字：优先取视图里的元素，否则按标签名推断。 */
 export function describeCommentElement(
   model: CommentElementModel | null | undefined,
-  target: { tid?: number | null; tag?: string; text?: string | null },
+  target: { tid?: number | null; tag?: string | null; text?: string | null },
 ): { kind: string | null | undefined; text: string | null | undefined } {
   const entry = target.tid != null ? model?.viewEntries([target.tid])[0] : undefined;
   return entry

@@ -43,7 +43,7 @@ async function sniffQuicktimeFormat(file?: Dynamic): Promise<Dynamic> {
     : null;
 }
 async function normalizeQuicktimeUpload(
-  file?: Dynamic,
+  file?: string,
   timeoutMs: Dynamic = 8e3,
 ): Promise<Dynamic> {
   if (videoMimeType(file) !== quicktimeMimeType)
@@ -74,7 +74,7 @@ async function normalizeQuicktimeUpload(
   }
 }
 function withVideoProbe(
-  file?: Dynamic,
+  file?: string,
   timeoutMs?: Dynamic,
   inspect?: Dynamic,
   seekTime?: Dynamic,
@@ -145,7 +145,7 @@ function videoMetadata(video?: Dynamic): Dynamic {
       }
     : "unplayable";
 }
-function probeVideoFile(file?: Dynamic, timeoutMs: Dynamic = 6e3): Dynamic {
+function probeVideoFile(file?: string, timeoutMs: Dynamic = 6e3): Dynamic {
   return withVideoProbe(file, timeoutMs, videoMetadata);
 }
 function videoFrameLuminance(video?: Dynamic): Dynamic {
@@ -213,7 +213,7 @@ function captureVideoPoster(file?: Dynamic, posterOptions: Dynamic = {}): Dynami
   );
 }
 async function uploadVideo(
-  file?: Dynamic,
+  file?: string,
   uploadOptions: Dynamic = {},
 ): Promise<Dynamic> {
   let refused: Dynamic = (reason?: Dynamic): Dynamic => ({
@@ -339,7 +339,7 @@ export function installEditorMediaVideoUpload(): () => void {
       muted: "muted",
       playsinline: "playsinline",
     };
-    escapeHtmlAttribute = (text?: Dynamic): Dynamic =>
+    escapeHtmlAttribute = (text: string): Dynamic =>
       text
         .replace(/&/g, "&amp;")
         .replace(/"/g, "&quot;")

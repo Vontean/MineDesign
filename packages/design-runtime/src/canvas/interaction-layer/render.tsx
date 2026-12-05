@@ -25,6 +25,7 @@ import { uiMessage } from "@minedesign/contracts/ui-messages";
 import { updateAnnotationCrop } from "../../platform/file-content";
 import { updateAnnotationTextStyle } from "../../platform/file-content";
 import { updateShapeColor } from "../../platform/file-content";
+import type { CanvasAnnotation } from "../../contracts/canvas";
 
 /** 渲染画布对象层时运行：为每个批注渲染形状或便签组件，接上选中、按下、裁剪、吸附参考线、矢量编辑与文字编辑等回调。 */
 export function renderCanvasObjects(deps: { readonly armedTool: Dynamic; readonly cropAnnotationFrame: Dynamic; readonly beginImageCrop: Dynamic; readonly trackPointerGesture: Dynamic; readonly updateAnnotation: Dynamic; readonly buildSnapReferenceLines: Dynamic; readonly registerTransformTarget: Dynamic; readonly buildObjectPressHandlersBound: Dynamic; readonly enterVectorEdit: Dynamic; readonly isAnnotationUnder: Dynamic; readonly camera: Dynamic; readonly entry: Dynamic; readonly manifest: Dynamic; readonly selectedNotes: Dynamic; readonly setMeasuredNoteSizes: Dynamic; readonly setQuickActionsState: Dynamic; readonly cropSession: Dynamic; readonly forceRender: Dynamic; readonly isCanvasInert: Dynamic; readonly trackGesture: Dynamic; readonly canEditCanvas: Dynamic; readonly resolvePreviewUrl: Dynamic; readonly isMultiSelection: Dynamic; readonly usesCameraPortal: Dynamic; readonly chromePortalHost: Dynamic; readonly objectsPortalHost: Dynamic; readonly singleSelectedNoteId: Dynamic; readonly setSnapGuides: Dynamic }): Dynamic {
@@ -65,7 +66,7 @@ export function renderCanvasObjects(deps: { readonly armedTool: Dynamic; readonl
                           ): Dynamic =>
                             deps.updateAnnotation(
                               source.id,
-                              (annotation?: Dynamic): Dynamic =>
+                              (annotation: CanvasAnnotation): Dynamic =>
                                 isShapeAnnotation(annotation)
                                   ? {
                                       ...annotation,
@@ -147,7 +148,7 @@ export function renderCanvasObjects(deps: { readonly armedTool: Dynamic; readonl
                           ): Dynamic =>
                             deps.updateAnnotation(
                               source.id,
-                              (annotation?: Dynamic): Dynamic =>
+                              (annotation: CanvasAnnotation): Dynamic =>
                                 isShapeAnnotation(annotation)
                                   ? annotation
                                   : {

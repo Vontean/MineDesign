@@ -43,6 +43,3 @@ function createAnnouncedHistory<Command, Seed>(
 export {
   createAnnouncedHistory,
 };
-export function installUiAnnouncedHistory(): () => void {
-  return () => {};
-}

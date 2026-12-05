@@ -4,12 +4,11 @@
  */
 import { attachMentionInput, renderMentionText, type MentionInput } from "@minedesign/editor-host/mention-input";
 import type { MentionCatalog, MentionRef } from "@minedesign/contracts/mentions";
-import type { Dynamic } from "../runtime-types";
-import { canvasShapeReact as React } from "../canvas/shape";
+import * as React from "react";
 import { useUiLocale } from "../ui-locale.ts";
 
 /** 评论正文：文字原样，`@名称` 显示为 chip。 */
-export function MentionText({ text, refs, className }: { text: string; refs?: readonly MentionRef[]; className?: string }): Dynamic {
+export function MentionText({ text, refs, className }: { text: string; refs?: readonly MentionRef[]; className?: string }) {
   const locale = useUiLocale();
   const element: { current: HTMLElement | null } = React.useRef(null);
   React.useLayoutEffect(() => {
@@ -30,11 +29,11 @@ export function MentionField({ text, refs, catalog, onChange, onKeyDown, label, 
   refs?: readonly MentionRef[];
   catalog?: MentionCatalog;
   onChange(value: MentionValue, field: HTMLElement): void;
-  onKeyDown?(event: Dynamic): void;
+  onKeyDown?(event: React.KeyboardEvent<HTMLDivElement>): void;
   label: string;
   testId?: string;
   fieldRef?: { current: HTMLElement | null };
-}): Dynamic {
+}) {
   const element: { current: HTMLElement | null } = React.useRef(null);
   const input: { current: MentionInput | null } = React.useRef(null);
   const latest = React.useRef({ catalog, onChange });

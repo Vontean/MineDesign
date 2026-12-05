@@ -10,9 +10,32 @@ import { isDataUriUrl } from "../model/derive-system";
 import { assetKindForPath, fileExtension, mimeTypeForPath } from "../model/file-policy";
 import { HELD_BINARY_MIME_TYPES } from "../model/file-table";
 
-var CSS_GENERIC_FONT_FAMILIES: Set<string>;
-var FONT_DATA_URL_PATTERN: RegExp;
-var fontFileUrl: (font: Model.ParsedFont) => string;
+const CSS_GENERIC_FONT_FAMILIES: Set<string> = new Set([
+  "serif",
+  "sans-serif",
+  "monospace",
+  "cursive",
+  "fantasy",
+  "system-ui",
+  "math",
+  "emoji",
+  "fangsong",
+  "ui-serif",
+  "ui-sans-serif",
+  "ui-monospace",
+  "ui-rounded",
+]);
+const FONT_DATA_URL_PATTERN: RegExp = /^data:(?:font\/(?:woff2|woff|ttf|otf|sfnt)|application\/(?:font-woff2?|x-font-(?:ttf|otf|woff))|application\/octet-stream);base64,[A-Za-z0-9+/=]+$/;
+const fontFileUrl: (font: Model.ParsedFont) => string = (font: Model.ParsedFont) => {
+  try {
+    return new URL(
+      addressedProjectFileUrl(font.path) ?? font.src,
+      document.baseURI,
+    ).href;
+  } catch {
+    return "";
+  }
+};
 function quoteCssFontFamily(family: string): string {
   let normalizedFamily = family.trim().toLowerCase();
   if (CSS_GENERIC_FONT_FAMILIES.has(normalizedFamily)) {
@@ -250,34 +273,3 @@ export {
   useAddressedFontFaces,
   useInlineFontFaces,
 };
-export function installEditorFontFaces(): () => void {
-  return () => {
-    CSS_GENERIC_FONT_FAMILIES = new Set([
-      "serif",
-      "sans-serif",
-      "monospace",
-      "cursive",
-      "fantasy",
-      "system-ui",
-      "math",
-      "emoji",
-      "fangsong",
-      "ui-serif",
-      "ui-sans-serif",
-      "ui-monospace",
-      "ui-rounded",
-    ]);
-    FONT_DATA_URL_PATTERN =
-      /^data:(?:font\/(?:woff2|woff|ttf|otf|sfnt)|application\/(?:font-woff2?|x-font-(?:ttf|otf|woff))|application\/octet-stream);base64,[A-Za-z0-9+/=]+$/;
-    fontFileUrl = (font: Model.ParsedFont) => {
-      try {
-        return new URL(
-          addressedProjectFileUrl(font.path) ?? font.src,
-          document.baseURI,
-        ).href;
-      } catch {
-        return "";
-      }
-    };
-  };
-}

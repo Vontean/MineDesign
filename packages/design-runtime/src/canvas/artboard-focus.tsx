@@ -75,7 +75,7 @@ function useArtboardRuntimeInstallation(
     setInstallGeneration((generation?: Dynamic): Dynamic => generation + 1);
     let flag: Dynamic = false,
       retryTimerIds: Dynamic = [700, 2e3].map(
-        (delayMs?: Dynamic): Dynamic =>
+        (delayMs: number): Dynamic =>
           setTimeout((): Dynamic => {
             isPickerInstalled(previewHandle).then(
               (isPickerReady?: Dynamic): Dynamic => {

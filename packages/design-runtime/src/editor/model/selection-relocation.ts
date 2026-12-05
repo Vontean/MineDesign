@@ -81,7 +81,7 @@ function indexModelForRelocation(model?: Dynamic): Dynamic {
       ));
   }
   let signatureCache: Dynamic = new Map(),
-    getSubtreeSignature: Dynamic = (id?: Dynamic): Dynamic => {
+    getSubtreeSignature: Dynamic = (id: string): Dynamic => {
       let signature: Dynamic = signatureCache.get(id);
       if (signature == null) {
         signature = "";
@@ -92,7 +92,7 @@ function indexModelForRelocation(model?: Dynamic): Dynamic {
       }
       return signature;
     },
-    isBareSubtree: Dynamic = (id?: Dynamic): Dynamic => {
+    isBareSubtree: Dynamic = (id: string): Dynamic => {
       for (let descendantId: Dynamic = id; descendantId < subtreeEnds[id]; descendantId++)
         if (
           ownSignatures[descendantId] !== ModelSelectionRelocationReplace(tagNames[descendantId])
@@ -130,8 +130,8 @@ function indexModelForRelocation(model?: Dynamic): Dynamic {
       }
       return bucketsBySignature.get(signature) ?? [];
     },
-    tag: (id?: Dynamic): Dynamic => tagNames[id] ?? "",
-    kids: (id?: Dynamic): Dynamic => model.childTids(id),
+    tag: (id: string): Dynamic => tagNames[id] ?? "",
+    kids: (id: string): Dynamic => model.childTids(id),
   };
 }
 function buildModelSignatureLookup(
@@ -210,7 +210,7 @@ function relocateModelElementIds(
         matchModelElementIds(previousModel, currentModel, uniqueIds),
       );
     return elementIds.map(
-      (id?: Dynamic): Dynamic => relocatedIds[uniqueIds.indexOf(id)],
+      (id: string): Dynamic => relocatedIds[uniqueIds.indexOf(id)],
     );
   } catch (error: Dynamic) {
     ModelSelectionRelocationConstant++;
@@ -265,11 +265,11 @@ function matchModelElementIds(
       return matches;
     },
     alignedIdCache: Dynamic = new Map(),
-    getAlignedId: Dynamic = (id?: Dynamic): Dynamic => (
+    getAlignedId: Dynamic = (id: string): Dynamic => (
       alignedIdCache.has(id) || alignedIdCache.set(id, computeAlignedId(id)),
       alignedIdCache.get(id)
     ),
-    computeAlignedId: Dynamic = (id?: Dynamic): Dynamic => {
+    computeAlignedId: Dynamic = (id: string): Dynamic => {
       if (
         !(
           id <= headLength &&
@@ -488,7 +488,7 @@ function relocateSelectionRef(
   if (current?.name !== ownerName || previousModel === currentModel) return;
   let relocatedIds: Dynamic = previousModel
     ? relocateModelElementIds(previousModel, currentModel, current.tids).filter(
-        (id?: Dynamic): Dynamic => id != null,
+        (id: string): Dynamic => id != null,
       )
     : [];
   selectionRef.current =
@@ -537,12 +537,12 @@ function modelSelectionIdentityGuard(
   elementIds?: Dynamic,
 ): Dynamic {
   let elements: Dynamic = elementIds.map(
-    (id?: Dynamic): Dynamic => model.element(id),
+    (id: string): Dynamic => model.element(id),
   );
   return (currentModel?: Dynamic): Dynamic =>
     currentModel === model &&
     elementIds.every(
-      (id?: Dynamic, index?: Dynamic): Dynamic =>
+      (id?: string, index?: Dynamic): Dynamic =>
         model.element(id) === elements[index],
     );
 }
@@ -576,13 +576,13 @@ export function installEditorModelSelectionRelocation(): () => void {
   return () => {
     ModelSelectionRelocationLimit = 2e4;
     maxRelocationTextLength = 1024;
-    ModelSelectionRelocationImul = (text?: Dynamic): Dynamic => {
+    ModelSelectionRelocationImul = (text: string): Dynamic => {
       let hash: Dynamic = 2166136261;
       for (let index: Dynamic = 0; index < text.length; index++)
         hash = Math.imul(hash ^ text.charCodeAt(index), 16777619);
       return "\\#" + text.length + "#" + (hash >>> 0).toString(36);
     };
-    ModelSelectionRelocationReplace = (text?: Dynamic): Dynamic =>
+    ModelSelectionRelocationReplace = (text: string): Dynamic =>
       text.length > maxRelocationTextLength
         ? ModelSelectionRelocationImul(text)
         : text.replace(
@@ -593,12 +593,12 @@ export function installEditorModelSelectionRelocation(): () => void {
     ModelSelectionRelocationConstant = 0;
     ModelSelectionRelocationMap = (ids?: Dynamic): Dynamic =>
       ids.map(
-        (id?: Dynamic): Dynamic =>
+        (id: string): Dynamic =>
           id != null && ids.indexOf(id) !== ids.lastIndexOf(id)
             ? null
             : id,
       );
-    ModelSelectionRelocationIncludes = (text?: Dynamic): Dynamic =>
+    ModelSelectionRelocationIncludes = (text: string): Dynamic =>
       text.includes("") ? text.slice(text.indexOf("")) : "";
   };
 }

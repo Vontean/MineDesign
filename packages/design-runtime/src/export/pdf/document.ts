@@ -16,7 +16,7 @@ import { buildPdfFontObjects, pdfHexCodeUnit, PdfUnicodeFontConstant } from "./u
 var PdfDocumentLimit: Dynamic;
 var maxPdfDimensionPt: Dynamic;
 var PdfDocumentResolvedValue: Dynamic;
-function encodeAsciiBytes(text?: Dynamic): Dynamic {
+function encodeAsciiBytes(text: string): Dynamic {
   let bytes: Dynamic = new Uint8Array(text.length);
   for (let index: Dynamic = 0; index < text.length; index++) {
     let value: Dynamic = text.charCodeAt(index);

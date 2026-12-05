@@ -63,7 +63,7 @@ function SessionStripPopover(props?: Dynamic): Dynamic {
       false,
     ),
     popupRefCallback: Dynamic = (0, reactForSessionStripPopover.useCallback)(
-      (element?: Dynamic): Dynamic => {
+      (element: Element): Dynamic => {
         popupRef.current = element;
         element === null &&
           setTimeout((): Dynamic => {

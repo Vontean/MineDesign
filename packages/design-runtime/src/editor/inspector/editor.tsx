@@ -44,7 +44,7 @@ const contentSizedReason = (): string => uiMessage("inspector.editor.sizedByItsC
 const inspectorSingleSelectionMessage = (): string => uiMessage("inspector.editor.onePageAtTheFrame");
 function markBlockedDragElements(
   model?: Dynamic,
-  tids?: Dynamic,
+  tids?: number[],
   exceptTid?: Dynamic,
 ): Dynamic {
   for (let tid of (tids ?? []) as Dynamic)

@@ -19,7 +19,7 @@ var lateGestureByKey: Dynamic;
 const CropIsNotAvailableHereForMessage = (): string => uiMessage("inspector.elementState.cropIsNotAvailableHere");
 var SessionElementStateUnloadedTurnedAutoConfig: Dynamic;
 function updateElementSessionState(
-  file?: Dynamic,
+  file?: string,
   patch?: Dynamic,
 ): Dynamic {
   let state: Dynamic = {
@@ -36,7 +36,7 @@ function updateElementSessionState(
     for (let notifySubscriber of SessionElementStateSubscribers as Dynamic) notifySubscriber();
   }
 }
-function useElementSessionState(file?: Dynamic): Dynamic {
+function useElementSessionState(file: string): Dynamic {
   return (0, reactSessionElementState.useSyncExternalStore)(
     (onChange?: Dynamic): Dynamic => (
       SessionElementStateSubscribers.add(onChange),
@@ -48,7 +48,7 @@ function useElementSessionState(file?: Dynamic): Dynamic {
         : SessionElementStateGet(file),
   );
 }
-function registerElementSession(file?: Dynamic, element?: Dynamic): Dynamic {
+function registerElementSession(file?: string, element?: Dynamic): Dynamic {
   gestureEntriesByFile.set(file, [
     ...(gestureEntriesByFile.get(file) ?? []),
     {
@@ -57,8 +57,8 @@ function registerElementSession(file?: Dynamic, element?: Dynamic): Dynamic {
   ]);
 }
 function unregisterElementSession(
-  file?: Dynamic,
-  element?: Dynamic,
+  file?: string,
+  element?: Element,
   isDeferred?: Dynamic,
 ): Dynamic {
   let entry: Dynamic = [...(gestureEntriesByFile.get(file) ?? [])]
@@ -70,7 +70,7 @@ function unregisterElementSession(
       : SessionElementStateKey(file, entry));
 }
 function dispatchElementSessionGesture(
-  file?: Dynamic,
+  file?: string,
   gesture?: Dynamic,
   model?: Dynamic,
   shouldRelease: Dynamic = false,
@@ -105,7 +105,7 @@ function dispatchElementSessionGesture(
   return model.element(tid) === entry.el ? tid : null;
 }
 function registerLateGesture(
-  file?: Dynamic,
+  file?: string,
   gestureKey?: Dynamic,
   pendingGesture?: Dynamic,
 ): Dynamic {
@@ -117,9 +117,9 @@ function registerLateGesture(
   }, 3e3);
 }
 function claimLateGesture(
-  file?: Dynamic,
+  file?: string,
   gestureKey?: Dynamic,
-  element?: Dynamic,
+  element?: Element,
   isFinalClaim?: Dynamic,
 ): Dynamic {
   let lateKey: Dynamic = file + "|" + String(gestureKey),
@@ -184,12 +184,12 @@ export function installEditorSessionElementState(): () => void {
     };
     SessionElementStateCache = new Map();
     SessionElementStateSubscribers = new Set();
-    SessionElementStateGet = (file?: Dynamic): Dynamic =>
+    SessionElementStateGet = (file: string): Dynamic =>
       SessionElementStateCache.get(file) ??
       SessionElementStateCroppingTargetSelectedConfig;
     gestureEntriesByFile = new Map();
     SessionElementStateItems = [];
-    SessionElementStateKey = (file?: Dynamic, entry?: Dynamic): Dynamic => {
+    SessionElementStateKey = (file?: string, entry?: Dynamic): Dynamic => {
       entry.key !== undefined &&
         SessionElementStateItems.push(file + "|" + entry.key) > 32 &&
         SessionElementStateItems.shift();

@@ -239,7 +239,7 @@ function startClipboardMark(markOptions?: Dynamic): Dynamic {
     },
   };
 }
-function sameClipboardText(text?: Dynamic, otherText?: Dynamic): Dynamic {
+function sameClipboardText(text?: string, otherText?: Dynamic): Dynamic {
   return (
     otherText != null &&
     otherText !== "" &&
@@ -405,7 +405,7 @@ export function installEditorClipboardState(): () => void {
       candidate !== null &&
       Array.isArray(candidate.artboards) &&
       candidate.artboards.length > 0;
-    ClipboardStateHandler = (count?: Dynamic): Dynamic =>
+    ClipboardStateHandler = (count: number): Dynamic =>
       typeof count == "number" &&
       Number.isInteger(count) &&
       count > 0 &&
@@ -441,7 +441,7 @@ export function installEditorClipboardState(): () => void {
     ClipboardStateNowValue = 0;
     ClipboardStateArtboardStamp = null;
     ClipboardStateArtboardRendition = null;
-    ClipboardStateReplace = (text?: Dynamic): Dynamic =>
+    ClipboardStateReplace = (text: string): Dynamic =>
       text.replace(
         /\r\n?/g,
         `

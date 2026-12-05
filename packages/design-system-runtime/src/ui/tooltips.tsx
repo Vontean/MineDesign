@@ -13,15 +13,32 @@ import { initializeElementAccess, initializeIsomorphicLayoutEffect, initializeOv
 import { initializeClassNames, initializeCloseOnActivityHide, initializeLayers, initializeMergedRefs, initializePortalRoot, initializeSurfaces, initializeTranslations } from "./interactions";
 import { initializeCdsRoot, initializeOverlayFocus, initializeOverlaySelector } from "./overlays";
 
-var reactForUiTooltips: typeof React;
-var DIALOG_KEYBOARD_MARGIN_PX: number;
-var DIALOG_KEYBOARD_MARGIN_CSS: string;
-var MINIMUM_DIALOG_KEYBOARD_VISIBLE_HEIGHT: number;
-var dialogOverrideStyleProperties: DialogStyleProperty[];
-var dialogKeyboardExcludedStyleProperties: string[];
-var dialogKeyboardPositionProperties: string[];
-var reactDialog: typeof React;
-var jsxForUiTooltips: typeof import("react/jsx-runtime");
+const reactForUiTooltips: typeof React = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const DIALOG_KEYBOARD_MARGIN_PX: number = 8;
+const DIALOG_KEYBOARD_MARGIN_CSS: string = `max(${DIALOG_KEYBOARD_MARGIN_PX}px, env(safe-area-inset-bottom, 0px))`;
+const MINIMUM_DIALOG_KEYBOARD_VISIBLE_HEIGHT: number = 240;
+const dialogOverrideStyleProperties: DialogStyleProperty[] = ["top", "max-height", "min-height"];
+const dialogKeyboardExcludedStyleProperties: string[] = [
+  "bottom",
+  "inset",
+  "translate",
+  "transform",
+];
+const dialogKeyboardPositionProperties: string[] = [
+  "top",
+  ...dialogKeyboardExcludedStyleProperties,
+];
+const reactDialog: typeof React = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxForUiTooltips: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
 function readInlineStyleProperty(
   style: CSSStyleDeclaration,
   property: string,
@@ -271,31 +288,5 @@ export function installUiTooltips(): () => void {
     initializeOverlayFocus();
     initializeIsomorphicLayoutEffect();
     initializeVisualKeyboard();
-    reactForUiTooltips = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    DIALOG_KEYBOARD_MARGIN_PX = 8;
-    DIALOG_KEYBOARD_MARGIN_CSS = `max(${DIALOG_KEYBOARD_MARGIN_PX}px, env(safe-area-inset-bottom, 0px))`;
-    MINIMUM_DIALOG_KEYBOARD_VISIBLE_HEIGHT = 240;
-    dialogOverrideStyleProperties = ["top", "max-height", "min-height"];
-    dialogKeyboardExcludedStyleProperties = [
-      "bottom",
-      "inset",
-      "translate",
-      "transform",
-    ];
-    dialogKeyboardPositionProperties = [
-      "top",
-      ...dialogKeyboardExcludedStyleProperties,
-    ];
-    reactDialog = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxForUiTooltips = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
   };
 }

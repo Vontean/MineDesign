@@ -20,7 +20,7 @@ function isDcHtmlDocument(source?: Dynamic): Dynamic {
     /<x-dc[\s>]/i.test(source)
   );
 }
-function expandSelfClosingImports(html?: Dynamic): Dynamic {
+function expandSelfClosingImports(html: string): Dynamic {
   return html.replace(
     HtmlDcDocumentXImportDcImportPattern,
     (matchedText?: Dynamic, tagName?: Dynamic, attributes?: Dynamic): Dynamic =>
@@ -48,7 +48,7 @@ function normalizeDcScriptType(source?: Dynamic): Dynamic {
         ` type="${TextXDcValue}"` +
         source.slice(insertAt);
 }
-function artboardComponentName(path?: Dynamic): Dynamic {
+function artboardComponentName(path: string): Dynamic {
   return (path.split("/").pop() || path).replace(/\.dc\.html$/, "");
 }
 function findHtmlTagEnd(source?: Dynamic, startIndex?: Dynamic): Dynamic {
@@ -88,7 +88,7 @@ function findDcScriptStart(source?: Dynamic, minIndex?: Dynamic): Dynamic {
     ? scriptMatch
     : null;
 }
-function isSourceOffsetCompatible(html?: Dynamic): Dynamic {
+function isSourceOffsetCompatible(html: string): Dynamic {
   if (
     /<plaintext[\s/>]/i.test(html) ||
     Object.keys(HtmlTagNormalizationSelectTableTbodyConfig).some(
@@ -97,7 +97,7 @@ function isSourceOffsetCompatible(html?: Dynamic): Dynamic {
     )
   )
     return false;
-  let countOccurrences: Dynamic = (name?: Dynamic): Dynamic =>
+  let countOccurrences: Dynamic = (name: string): Dynamic =>
     html.match(new RegExp(name + "[\\s/>]", "gi"))?.length ?? 0;
   return HtmlDcDocumentScriptStyleTextareaValues.every(
     (tagName?: Dynamic): Dynamic =>
@@ -105,7 +105,7 @@ function isSourceOffsetCompatible(html?: Dynamic): Dynamic {
   );
 }
 function sameDcScriptContent(xDcElement?: Dynamic, scriptMatch?: Dynamic): Dynamic {
-  let normalizeNewlines: Dynamic = (text?: Dynamic): Dynamic =>
+  let normalizeNewlines: Dynamic = (text: string): Dynamic =>
       text.replace(
         /\r\n?/g,
         `
@@ -191,7 +191,7 @@ function validateSourceOffset(
   HtmlDcDocumentItems.length = Math.min(HtmlDcDocumentItems.length, 8);
   return cacheEntry.ok;
   function checkOffsets(): Dynamic {
-    let parseHtml: Dynamic = (html?: Dynamic): Dynamic =>
+    let parseHtml: Dynamic = (html: string): Dynamic =>
         new DOMParser().parseFromString(html, "text/html"),
       sourceDocument: Dynamic = parseHtml(source),
       sourceXDcElements: Dynamic = [...sourceDocument.querySelectorAll("x-dc")],
@@ -229,7 +229,7 @@ function validateSourceOffset(
     }
     let state: Dynamic = {
         at: templateStart,
-        holds: (node?: Dynamic): Dynamic =>
+        holds: (node: Node): Dynamic =>
           node.parentElement?.localName === "x-dc" &&
           node.previousSibling === null,
       },
@@ -394,10 +394,10 @@ export function installEditorHtmlDcDocument(): () => void {
       "noframes",
       "noscript",
     ];
-    HtmlDcDocumentJoin = (elements?: Dynamic): Dynamic =>
+    HtmlDcDocumentJoin = (elements: Element[]): Dynamic =>
       [...elements]
         .map(
-          (element?: Dynamic): Dynamic =>
+          (element: Element): Dynamic =>
             HtmlTagNormalizationFromEntriesValue[element.localName] ??
             (element.localName === "sc-helmet" ? "helmet" : element.localName),
         )
@@ -406,7 +406,7 @@ export function installEditorHtmlDcDocument(): () => void {
       node?.nodeType === 1 &&
       node.localName === "script" &&
       node.hasAttribute("data-dc-script");
-    HtmlDcDocumentNextSibling = (node?: Dynamic): Dynamic =>
+    HtmlDcDocumentNextSibling = (node: Node): Dynamic =>
       HtmlDcDocumentLocalName(node.nextSibling);
     HtmlDcDocumentClosest = (node?: Dynamic): Dynamic => {
       let ancestor: Dynamic = node.closest("x-dc");

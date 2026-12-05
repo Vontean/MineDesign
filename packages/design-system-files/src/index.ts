@@ -4,3 +4,4 @@ export * from './tokens-check.ts';
 export * from './check.ts';
 export * from './editor-dist.ts';
 export * from './references.ts';
+export * from './asset-import.ts';

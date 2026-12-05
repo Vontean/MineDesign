@@ -18,20 +18,56 @@ import { parseDesignSystemFiles } from "../model/derive-system";
 import { assetKindForPath, COMPONENT_FILENAMES, COVER_COMPONENT_NAME, DESIGN_SYSTEM_PATHS, encodeRelativeUrlPath, mimeTypeForPath } from "../model/file-policy";
 import { toModuleNamespace } from "../module-helpers";
 
-var reactCoverCapture: typeof React;
-var reactDomCoverCapture: typeof import("react-dom/client");
-var jsxCoverCapture: typeof import("react/jsx-runtime");
-var COVER_COMPONENT_DIRECTORY: string;
-var COVER_CAPTURE_REQUIRED_PATHS: string[];
-var COVER_CAPTURE_FETCH_TIMEOUT_MS: number;
-var COVER_CAPTURE_FONT_LIMITS: Boot.CoverFontLimits;
-var COVER_CAPTURE_TIMEOUT_MS: number;
-var COVER_CAPTURE_PAGE_WIDTH: number;
-var COVER_CAPTURE_VIEWPORT_RATIO: {
+const reactCoverCapture: typeof React = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const reactDomCoverCapture: typeof import("react-dom/client") = toModuleNamespace(
+  loadReactDomClientNamespace(),
+  1,
+);
+const jsxCoverCapture: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const COVER_COMPONENT_DIRECTORY: string = DESIGN_SYSTEM_PATHS.componentsDir +
+  COVER_COMPONENT_NAME +
+  "/";
+const COVER_CAPTURE_REQUIRED_PATHS: string[] = [
+  COVER_COMPONENT_DIRECTORY + COMPONENT_FILENAMES.preview,
+  DESIGN_SYSTEM_PATHS.tokens,
+  DESIGN_SYSTEM_PATHS.bundleCss,
+  COVER_COMPONENT_DIRECTORY + COMPONENT_FILENAMES.readme,
+  COVER_COMPONENT_DIRECTORY + COVER_COMPONENT_NAME + ".d.ts",
+  DESIGN_SYSTEM_PATHS.bundleJs,
+];
+const COVER_CAPTURE_FETCH_TIMEOUT_MS: number = 3000;
+const COVER_CAPTURE_FONT_LIMITS: Boot.CoverFontLimits = {
+  files: 12,
+  bytes: 4194304,
+  deadlineMs: 2500,
+};
+const COVER_CAPTURE_TIMEOUT_MS: number = 6000;
+const COVER_CAPTURE_PAGE_WIDTH: number = 960;
+const COVER_CAPTURE_VIEWPORT_RATIO: {
   width: number;
   height: number;
+} = {
+  width: 0.78,
+  height: 0.76,
 };
-var defaultCoverCaptureReader: Boot.CoverCaptureReader;
+const defaultCoverCaptureReader: Boot.CoverCaptureReader = {
+  text: async (fileInputJ) =>
+    (await fetchCoverCaptureFile(fileInputJ))?.text() ?? null,
+  bytes: async (fileInputK) => {
+    let value = await fetchCoverCaptureFile(fileInputK);
+    if (value === null) {
+      return null;
+    } else {
+      return new Uint8Array(await value.arrayBuffer());
+    }
+  },
+};
 async function fetchCoverCaptureFile(url: string): Promise<Response | null> {
   let response = await fetch(url, {
     signal: AbortSignal.timeout(COVER_CAPTURE_FETCH_TIMEOUT_MS),
@@ -333,55 +369,3 @@ export {
   readCoverCaptureSystem,
   renderDesignSystemCoverCapture,
 };
-export function installFilesCoverCapture(): () => void {
-  return () => {
-    reactCoverCapture = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    reactDomCoverCapture = toModuleNamespace(
-      loadReactDomClientNamespace(),
-      1,
-    );
-    jsxCoverCapture = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    COVER_COMPONENT_DIRECTORY =
-      DESIGN_SYSTEM_PATHS.componentsDir +
-      COVER_COMPONENT_NAME +
-      "/";
-    COVER_CAPTURE_REQUIRED_PATHS = [
-      COVER_COMPONENT_DIRECTORY + COMPONENT_FILENAMES.preview,
-      DESIGN_SYSTEM_PATHS.tokens,
-      DESIGN_SYSTEM_PATHS.bundleCss,
-      COVER_COMPONENT_DIRECTORY + COMPONENT_FILENAMES.readme,
-      COVER_COMPONENT_DIRECTORY + COVER_COMPONENT_NAME + ".d.ts",
-      DESIGN_SYSTEM_PATHS.bundleJs,
-    ];
-    COVER_CAPTURE_FETCH_TIMEOUT_MS = 3000;
-    COVER_CAPTURE_FONT_LIMITS = {
-      files: 12,
-      bytes: 4194304,
-      deadlineMs: 2500,
-    };
-    COVER_CAPTURE_TIMEOUT_MS = 6000;
-    COVER_CAPTURE_PAGE_WIDTH = 960;
-    COVER_CAPTURE_VIEWPORT_RATIO = {
-      width: 0.78,
-      height: 0.76,
-    };
-    defaultCoverCaptureReader = {
-      text: async (fileInputJ) =>
-        (await fetchCoverCaptureFile(fileInputJ))?.text() ?? null,
-      bytes: async (fileInputK) => {
-        let value = await fetchCoverCaptureFile(fileInputK);
-        if (value === null) {
-          return null;
-        } else {
-          return new Uint8Array(await value.arrayBuffer());
-        }
-      },
-    };
-  };
-}

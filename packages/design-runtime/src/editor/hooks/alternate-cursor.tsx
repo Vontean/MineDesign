@@ -80,7 +80,7 @@ export function installEditorHooksAlternateCursor(): () => void {
       crosshair: "* { cursor: crosshair !important; }",
     };
     HooksAlternateCursorCrosshairProgressValues = ["crosshair", "progress"];
-    HooksAlternateCursorHandler = (element?: Dynamic): Dynamic =>
+    HooksAlternateCursorHandler = (element: Element): Dynamic =>
       parseInt(element?.getAttribute(DcTplAttribute) ?? "-1", 10);
     HooksAlternateCursorSubscribers = new Set([
       "stroke",

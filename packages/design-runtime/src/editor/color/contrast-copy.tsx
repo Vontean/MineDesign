@@ -46,7 +46,7 @@ function invalidNumericValueMessage(
     "."
   );
 }
-function additionalPassingGroundsMessage(count?: Dynamic): Dynamic {
+function additionalPassingGroundsMessage(count: number): Dynamic {
   return count > 0
     ? "; " +
         String(count) +

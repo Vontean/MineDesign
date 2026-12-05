@@ -485,7 +485,7 @@ function PropertyGridTracks({
         clearable={true}
         steppers={false}
         disabled={trackField.disabled}
-        onValue={(count?: Dynamic): Dynamic =>
+        onValue={(count: number): Dynamic =>
           onCommitMany([
             {
               prop: trackField.prop,
@@ -526,7 +526,7 @@ function PropertyGridTracks({
               ])
           : undefined
       }
-      onPress={(element?: Dynamic): Dynamic =>
+      onPress={(element: Element): Dynamic =>
         element.querySelector("input")?.focus()
       }
     >

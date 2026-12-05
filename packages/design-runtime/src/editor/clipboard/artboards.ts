@@ -8,6 +8,7 @@ import { artboardAppearanceProperties, artboardSpecFromProps, canvasMetadataFile
 import { isEmulatorBlobUrl } from "../../platform/image-upload";
 import { getImportedArtboardNames, isProjectSourcePath } from "../../preview/component-imports";
 import { collectProjectDependencyFiles } from "../../preview/dependency-graph";
+import type { Artboard } from "../../contracts/canvas";
 
 var ClipboardArtboardsResolvedValue: Dynamic;
 var ClipboardArtboardsLimit: Dynamic;
@@ -76,16 +77,16 @@ function collectArtboardClipboardSource(
   files?: Dynamic,
 ): Dynamic {
   let loadedArtboards: Dynamic = selectedArtboards.filter(
-    (artboard?: Dynamic): Dynamic =>
+    (artboard: Artboard): Dynamic =>
       typeof files[artboard.file] == "string" &&
       !isLoadingArtboardHtml(files[artboard.file]),
   );
   if (loadedArtboards.length === 0) return null;
   let originX: Dynamic = Math.min(
-      ...loadedArtboards.map((artboard?: Dynamic): Dynamic => artboard.x),
+      ...loadedArtboards.map((artboard: Artboard): Dynamic => artboard.x),
     ),
     originY: Dynamic = Math.min(
-      ...loadedArtboards.map((artboard?: Dynamic): Dynamic => artboard.y),
+      ...loadedArtboards.map((artboard: Artboard): Dynamic => artboard.y),
     ),
     toClipboardArtboard: Dynamic = (
       spec?: Dynamic,
@@ -106,18 +107,18 @@ function collectArtboardClipboardSource(
       ...artboardAppearanceProperties(spec),
     }),
     clipboardArtboards: Dynamic = loadedArtboards.map(
-      (artboard?: Dynamic): Dynamic =>
+      (artboard: Artboard): Dynamic =>
         toClipboardArtboard(artboard, artboard.x - originX, artboard.y - originY),
     ),
     artboardFileByName: Dynamic = new Map(
       Object.keys(files)
         .filter(isArtboardFile)
         .map(
-          (file?: Dynamic): Dynamic => [artboardBaseName(file), file],
+          (file: string): Dynamic => [artboardBaseName(file), file],
         ),
     ),
     includedFiles: Dynamic = new Set(
-      loadedArtboards.map((artboard?: Dynamic): Dynamic => artboard.file),
+      loadedArtboards.map((artboard: Artboard): Dynamic => artboard.file),
     ),
     nextImportX: Dynamic =
       Math.max(
@@ -328,7 +329,7 @@ function parseArtboardClipboard(clipboard?: Dynamic): Dynamic {
   let parsed: Dynamic = clipboard;
   if (!Array.isArray(parsed.artboards)) return null;
   let totalChars: Dynamic = 0,
-    fitsBudget: Dynamic = (text?: Dynamic): Dynamic =>
+    fitsBudget: Dynamic = (text: string): Dynamic =>
       (totalChars += text.length) <= ClipboardArtboardsResolvedValue,
     artboards: Dynamic = [];
   for (let rawArtboard of parsed.artboards as Dynamic) {
@@ -516,12 +517,12 @@ export function installEditorClipboardArtboards(): () => void {
       /^data:image\/(?:png|jpe?g|gif|webp|avif|bmp|svg\+xml);base64,[A-Za-z0-9+/=\s]*$/i;
     ClipboardArtboardsDataTextPattern =
       /^data:(?:text\/(?:css|javascript|plain)|application\/json)(?:;\s*charset="?[\w-]+"?)?;base64,[A-Za-z0-9+/=\s]*$/i;
-    ClipboardArtboardsTest = (text?: Dynamic): Dynamic =>
+    ClipboardArtboardsTest = (text: string): Dynamic =>
       ClipboardArtboardsDataTextPattern.test(text);
     ClipboardArtboardsDataFontPattern =
       /^data:font\/(?:woff2?|ttf|otf);base64,[A-Za-z0-9+/=\s]*$/i;
     anyDataFontPattern = /^data:font\//i;
-    isFontDataUrl = (text?: Dynamic): Dynamic =>
+    isFontDataUrl = (text: string): Dynamic =>
       ClipboardArtboardsDataFontPattern.test(text);
     maxFontAssets = 24;
     ClipboardArtboardsConstant = 24;
@@ -532,7 +533,7 @@ export function installEditorClipboardArtboards(): () => void {
     maxReferencedAssetFiles = 24;
     ClipboardArtboardsReplace = (fileName?: Dynamic): Dynamic =>
       fileName.replace(/\.(?:d\.ts|css|m?js)$/i, "");
-    isCarryableAssetPath = (path?: Dynamic): Dynamic =>
+    isCarryableAssetPath = (path: string): Dynamic =>
       typeof path == "string" &&
       ((isProjectTextFilePath(path) &&
         /\.(?:css|m?js)$/i.test(path)) ||
@@ -550,9 +551,9 @@ export function installEditorClipboardArtboards(): () => void {
       /blob:https?:\/\/[A-Za-z0-9.:-]{1,80}\/[0-9a-f-]{36}/g;
     stripArtboardExtension = (fileName?: Dynamic): Dynamic =>
       fileName.replace(/\.dc\.html$/, "");
-    artboardBaseName = (path?: Dynamic): Dynamic =>
+    artboardBaseName = (path: string): Dynamic =>
       stripArtboardExtension(path.split("/").pop() ?? path);
-    fileBaseName = (path?: Dynamic): Dynamic =>
+    fileBaseName = (path: string): Dynamic =>
       path.split("/").pop() ?? path;
     clipboardSourceStrings = (source?: Dynamic): Dynamic => [
       ...source.artboards.map((artboard?: Dynamic): Dynamic => artboard.src),
@@ -564,7 +565,7 @@ export function installEditorClipboardArtboards(): () => void {
         .map(([, content]: Dynamic): Dynamic => content),
     ];
     ClipboardArtboardsTextEncoder = new TextEncoder();
-    ClipboardArtboardsEncode = (text?: Dynamic): Dynamic =>
+    ClipboardArtboardsEncode = (text: string): Dynamic =>
       text.length <= maxFileContentBytes &&
       (text.length * 3 <= maxFileContentBytes ||
         ClipboardArtboardsTextEncoder.encode(text).length <=

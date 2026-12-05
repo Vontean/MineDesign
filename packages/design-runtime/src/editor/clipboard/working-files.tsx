@@ -9,6 +9,7 @@ import { AccessibilityAnnouncementsHandler } from "../accessibility/announcement
 import { toModuleNamespace } from "../../module-helpers";
 import { awaitFeatureFlag } from "../../platform/feature-flags";
 import { canvasMetadataFile, parseCanvasMetadata } from "../../platform/file-content";
+import type { Artboard } from "../../contracts/canvas";
 
 var ClipboardWorkingFilesHandler: Dynamic;
 var reactClipboardWorkingFiles: Dynamic;
@@ -18,7 +19,7 @@ function createWorkingFileMap(files?: Dynamic): Dynamic {
   let artboardFiles: Dynamic = new Set(
       parseCanvasMetadata(files[canvasMetadataFile], {
         ...files,
-      }).artboards.map((artboard?: Dynamic): Dynamic => artboard.file),
+      }).artboards.map((artboard: Artboard): Dynamic => artboard.file),
     ),
     entries: Dynamic = new Map();
   for (let [fileName, fileContent] of Object.entries(files) as Dynamic)

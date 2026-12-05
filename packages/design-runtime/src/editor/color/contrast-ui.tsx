@@ -210,7 +210,7 @@ function ReadableShadeButton({
     isTouchRef: Dynamic = (0, reactColorContrastCopy.useRef)(false),
     rootElementRef: Dynamic = (0, reactColorContrastCopy.useRef)(null),
     setRootRef: Dynamic = (0, reactColorContrastCopy.useCallback)(
-      (element?: Dynamic): Dynamic => {
+      (element: Element): Dynamic => {
         rootElementRef.current = element;
         typeof rootRef == "function"
           ? rootRef(element)

@@ -4,6 +4,7 @@ import { isOutlineKeyboardFocus } from "../inspector/modes";
 import { consumeOutlineRefocus } from "../outline/rename";
 import { focusProModeButton } from "../tools";
 import type { Dynamic } from "../../runtime-types";
+import type { SessionSelection } from "../../contracts/canvas";
 
 /** 管理检查器标签、输入方式和图层选区变化后的焦点恢复。 */
 export function useInspectorFocus(
@@ -11,7 +12,7 @@ export function useInspectorFocus(
   inspectorHost: Dynamic,
   isInspectorOpen: Dynamic,
   outlineArtboards: Dynamic,
-  selection: Dynamic,
+  selection: SessionSelection,
 ) {
   let [inspectorSheetTab, setInspectorSheetTab]: Dynamic = (0,
     React.useState)("edit"),

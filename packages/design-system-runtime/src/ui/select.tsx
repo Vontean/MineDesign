@@ -12,11 +12,20 @@ import { FIELD_SURFACE_CLASS } from "./property-row";
 import { optionTypeaheadMatch, SelectReact } from "./property-search";
 import { TextInput } from "./text-input";
 
-var reactAC: typeof React;
-var COARSE_POINTER_QUERY: string;
-var SelectJsx: typeof import("react/jsx-runtime");
+const reactAC: typeof React = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const COARSE_POINTER_QUERY: string = "(pointer: coarse)";
+const SelectJsx: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
 var selectTriggerClasses: string;
-var selectRowSizes: Record<"md" | "lg", string>;
+const selectRowSizes: Record<"md" | "lg", string> = {
+  md: "min-h-6",
+  lg: "min-h-7",
+};
 function useMediaQuery(query: string): boolean {
   let callback = reactAC.useCallback(
     (listener: () => void) => {
@@ -452,22 +461,9 @@ export {
 };
 export function installUiSelect(): () => void {
   return () => {
-    reactAC = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    COARSE_POINTER_QUERY = "(pointer: coarse)";
-    SelectJsx = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
     selectTriggerClasses = joinClassNames(
       "group/select flex h-control min-w-0 items-center gap-1.5 border-0 pl-md pr-sm text-left font-sans text-body enabled:cursor-default pointer-coarse:h-10",
       FIELD_SURFACE_CLASS,
     );
-    selectRowSizes = {
-      md: "min-h-6",
-      lg: "min-h-7",
-    };
   };
 }

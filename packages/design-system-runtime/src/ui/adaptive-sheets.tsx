@@ -13,7 +13,7 @@ import { concealedSheetHost, defaultSheetHost, initializeAdaptiveSheets, initial
 import { initializeOverlayFocus, initializeOverlayStack, initializePopupPointerFocus } from "./overlays";
 import { PendingSheetBackdrop } from "./text-input-overlay";
 
-var jsxtK: typeof import("react/jsx-runtime");
+const jsxtK: typeof import("react/jsx-runtime") = toModuleNamespace(loadJsxNamespace(), 1);
 function AdaptiveSheetPopupHost({
   kind: kind,
   children: children,
@@ -48,7 +48,6 @@ export function installUiAdaptiveSheets(): () => void {
     initializeAdaptiveSheets();
     initializeSheetClassNames();
     initializeAdaptiveSheets();
-    jsxtK = toModuleNamespace(loadJsxNamespace(), 1);
     initializeOverlayFocus();
     initializeOverlayStack();
     initializePopupPointerFocus();

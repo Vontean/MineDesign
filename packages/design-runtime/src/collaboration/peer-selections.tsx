@@ -21,7 +21,7 @@ function normalizePeerSelectionPaths(paths?: Dynamic): Dynamic {
   );
   return validPaths
     .filter(
-      (path?: Dynamic, index?: Dynamic): Dynamic =>
+      (path?: string, index?: Dynamic): Dynamic =>
         validPaths.lastIndexOf(path) === index,
     )
     .slice(-CollaborationPeerSelectionsConstant);

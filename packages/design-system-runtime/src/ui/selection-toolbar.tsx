@@ -7,8 +7,17 @@ import type {
 import { loadReactNamespace } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
 
-var reactSelectionToolbar: ReactNamespace;
-var HIDDEN_SELECTION_TOOLBAR_STYLE: React.CSSProperties;
+const reactSelectionToolbar: ReactNamespace = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const HIDDEN_SELECTION_TOOLBAR_STYLE: React.CSSProperties = {
+  position: "fixed",
+  top: 0,
+  left: 0,
+  visibility: "hidden",
+  pointerEvents: "none",
+};
 function useSelectionToolbar(
   containerRef: React.RefObject<HTMLElement | null>,
   options: SelectionToolbarOptions = {},
@@ -131,18 +140,3 @@ export {
   reactSelectionToolbar,
   useSelectionToolbar,
 };
-export function installUiSelectionToolbar(): () => void {
-  return () => {
-    reactSelectionToolbar = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    HIDDEN_SELECTION_TOOLBAR_STYLE = {
-      position: "fixed",
-      top: 0,
-      left: 0,
-      visibility: "hidden",
-      pointerEvents: "none",
-    };
-  };
-}

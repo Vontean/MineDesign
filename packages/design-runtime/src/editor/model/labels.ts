@@ -45,7 +45,7 @@ function labelToElementKind(label?: Dynamic, fallbackKind?: Dynamic): Dynamic {
   if (label === "Line") return "line";
   if (ModelLabelsSubscribers.has(label)) return fallbackKind ?? "frame";
 }
-function isImportedIcon(element?: Dynamic): Dynamic {
+function isImportedIcon(element: Element): Dynamic {
   let tagName: Dynamic = element.tagName.toLowerCase();
   return tagName !== "x-import" && tagName !== "dc-import"
     ? false
@@ -59,7 +59,7 @@ function isImportedIcon(element?: Dynamic): Dynamic {
         .toLowerCase()
         .includes("deck-stage");
 }
-function slideElementLabel(element?: Dynamic): Dynamic {
+function slideElementLabel(element: Element): Dynamic {
   let slideAttribute: Dynamic = (element.getAttribute("data-deck-slide") ?? "").trim();
   if (/^\d+$/.test(slideAttribute)) return uiMessage("inspector.labels.slideNumber", { number: String(parseInt(slideAttribute, 10) + 1) });
   let parentElement: Dynamic = element.parentElement;
@@ -75,7 +75,7 @@ function slideElementLabel(element?: Dynamic): Dynamic {
     }
   return null;
 }
-function isDeckStageElement(element?: Dynamic): Dynamic {
+function isDeckStageElement(element: Element): Dynamic {
   let tagName: Dynamic = element.tagName.toLowerCase();
   return (
     tagName === "deck-stage" ||

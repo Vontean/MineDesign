@@ -1,18 +1,11 @@
 /** 评论区域的几何计算：矩形相交、归一化（0–1）、角点与位置描述。 */
+import type { CommentArea } from "../contracts/comment-anchor";
 
 export interface CommentRect {
   x: number;
   y: number;
   w: number;
   h: number;
-}
-
-/** 以所在盒子为基准的归一化区域，坐标范围 0–1。 */
-export interface CommentArea {
-  x0: number;
-  y0: number;
-  x1: number;
-  y1: number;
 }
 
 export interface CommentArtboard<Board = unknown> {

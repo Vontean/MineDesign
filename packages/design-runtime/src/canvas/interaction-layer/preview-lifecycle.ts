@@ -23,7 +23,7 @@ export function usePreviewMountLifecycle({ view, selection, files, interaction, 
   const { manifest, manifestRef, focusedFile, focusedFileRef, fullscreenFile, fullscreenFileRef, playingFile, playingFileRef, livePins, livePinsRef, inUseFiles, inUseFilesRef, recentPreviewsRef } = files;
   const { canEditCanvas, canEditCanvasRef, activeGesturesRef, isWheelingRef, wheelStartRef, gestureStartRef } = interaction;
   const { maxInteractivePreviewCount, maxMountedPreviewCount } = limits;
-  let touchRecentPreview: Dynamic = (file?: Dynamic): Dynamic => {
+  let touchRecentPreview: Dynamic = (file: string): Dynamic => {
       let others: Dynamic = recentPreviewsRef.current.filter(
         (item?: Dynamic): Dynamic => item !== file,
       );
@@ -62,7 +62,7 @@ export function usePreviewMountLifecycle({ view, selection, files, interaction, 
               ? current
               : Math.min(current, gestureStart);
         },
-        rank: (file?: Dynamic): Dynamic => {
+        rank: (file: string): Dynamic => {
           if (
             (phone && fullscreenFileRef.current == null
               ? canEditCanvasRef.current && file === focusedFileRef.current
@@ -104,7 +104,7 @@ export function usePreviewMountLifecycle({ view, selection, files, interaction, 
         current != null &&
         mountedFilesRef.current.has(current) &&
         [...(livePinsRef.current ?? [])].every(
-          (file?: Dynamic): Dynamic => mountedFilesRef.current.has(file),
+          (file: string): Dynamic => mountedFilesRef.current.has(file),
         )
       )
         return;

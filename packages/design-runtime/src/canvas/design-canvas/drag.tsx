@@ -25,6 +25,8 @@ import { uiMessage } from "@minedesign/contracts/ui-messages";
 import { uniqueArtboardFile } from "../../platform/file-content";
 import { uniqueElementArtboardTitle } from "../../platform/file-content";
 import { emptyCanvasSelectionFiles } from "./shared";
+import type { Artboard } from "../../contracts/canvas";
+import type { CanvasAnnotation } from "../../contracts/canvas";
 
 /** 跨画板拖动携带 pieces（元素被拖出到空白画布）时运行：把拖出的元素生成为新画板或画布图形，处理复制/移动、只读与中断，返回写入与被拒结果。 */
 export async function commitPieceDragOntoCanvas(deps: { readonly target: { readonly getArtboardTitle: Dynamic; readonly artboardEntries: Dynamic; readonly componentName: Dynamic }; readonly session: { readonly dragSessions: Dynamic; readonly editing: Dynamic; readonly waitForBoundOperation: Dynamic }; readonly history: { readonly boundRecordMergers: Dynamic; readonly boundSelections: Dynamic; readonly boundMoveRecords: Dynamic; readonly recordManifestHistory: Dynamic; readonly inlineHistory: Dynamic }; readonly document: { readonly savePageSelection: Dynamic; readonly doc: Dynamic; readonly supportsLoadState: Dynamic; readonly manifest: Dynamic; readonly persistManifest: Dynamic; readonly markArtboardDropped: Dynamic }; readonly selection: { readonly abandonGesture: Dynamic; readonly focusedFile: Dynamic; readonly current: Dynamic; readonly setSelection: Dynamic; readonly setShownFrameSelection: Dynamic; readonly clearFramePick: Dynamic }; readonly feedback: { readonly clearToast: Dynamic; readonly showToast: Dynamic } }, pieceDrag?: Dynamic): Promise<Dynamic> {
@@ -413,7 +415,7 @@ export async function commitPieceDragOntoCanvas(deps: { readonly target: { reado
       deps.document.persistManifest({
         artboards: [
           ...deps.document.manifest.current.artboards.filter(
-            (artboard?: Dynamic): Dynamic =>
+            (artboard: Artboard): Dynamic =>
               !newPieces.some(
                 (createdPiece?: Dynamic): Dynamic => createdPiece.file === artboard.file,
               ),
@@ -433,7 +435,7 @@ export async function commitPieceDragOntoCanvas(deps: { readonly target: { reado
         writtenFiles: Dynamic = [],
         keptTidsByFile: Dynamic = new Map();
       await Promise.all(
-        sourceFiles.map(async (file?: Dynamic): Promise<Dynamic> => {
+        sourceFiles.map(async (file: string): Promise<Dynamic> => {
           if (travel.copy) {
             travel.endHome(file, false);
             return;
@@ -443,7 +445,7 @@ export async function commitPieceDragOntoCanvas(deps: { readonly target: { reado
             remainingTids: Dynamic = (
               selectionAtStart.elements.get(file)?.tids ?? []
             ).filter(
-              (tid?: Dynamic): Dynamic => !movedTids.includes(tid),
+              (tid: number): Dynamic => !movedTids.includes(tid),
             ),
             removeResult: Dynamic = entry
               ? await entry
@@ -464,7 +466,7 @@ export async function commitPieceDragOntoCanvas(deps: { readonly target: { reado
       for (let writtenFile of writtenFiles as Dynamic)
         deps.session.dragSessions.current.set(writtenFile, Date.now());
       let bothPlacesFiles: Dynamic = sourceFiles.filter(
-          (file?: Dynamic): Dynamic => refusedFiles.includes(file),
+          (file: string): Dynamic => refusedFiles.includes(file),
         ),
         staysByFile: Dynamic = new Map();
       for (let piece of pieces as Dynamic)
@@ -570,7 +572,7 @@ export async function commitPieceDragOntoCanvas(deps: { readonly target: { reado
         }
       }, 80);
       let unmovedFiles: Dynamic = items.filter(
-        (file?: Dynamic): Dynamic =>
+        (file: string): Dynamic =>
           !sourceFiles.includes(file) && selectionAtStart.elements.has(file),
       );
       unmovedFiles.length > 0 &&
@@ -614,7 +616,7 @@ export async function commitElementMoveAcrossArtboards(deps: { readonly target: 
             .filter((traveller?: Dynamic): Dynamic => !traveller.external)
             .map((traveller?: Dynamic): Dynamic => traveller.file),
           otherFiles: Dynamic = items.filter(
-            (file?: Dynamic): Dynamic =>
+            (file: string): Dynamic =>
               file !== target && !canvasSourceFiles.includes(file),
           ),
           landingItems: Dynamic = [],
@@ -660,7 +662,7 @@ export async function commitElementMoveAcrossArtboards(deps: { readonly target: 
                   atomic: true,
                   holder: target,
                   waiting: canvasSourceFiles.filter(
-                    (file?: Dynamic): Dynamic => file !== target,
+                    (file: string): Dynamic => file !== target,
                   ),
                 },
           );
@@ -756,7 +758,7 @@ export async function commitElementMoveAcrossArtboards(deps: { readonly target: 
           }
           let moveResults: Dynamic = await Promise.all(
             otherFiles.map(
-              (file?: Dynamic): Dynamic =>
+              (file: string): Dynamic =>
                 (
                   deps.target.artboardEntries.current
                     .get(file)
@@ -767,7 +769,7 @@ export async function commitElementMoveAcrossArtboards(deps: { readonly target: 
                   .finally((): Dynamic => historyGroup?.settled(file)),
             ),
           );
-          otherFiles.forEach((file?: Dynamic, fileIndex?: Dynamic): Dynamic => {
+          otherFiles.forEach((file?: string, fileIndex?: Dynamic): Dynamic => {
             let moveResult: Dynamic = moveResults[fileIndex],
               previousEntry: Dynamic = selectionAtStart.elements.get(file);
             if (typeof moveResult == "string" || !previousEntry) {
@@ -810,7 +812,7 @@ export async function commitElementMoveAcrossArtboards(deps: { readonly target: 
               remainingTids: Dynamic = (
                 selectionAtStart.elements.get(traveller.file)?.tids ?? []
               ).filter(
-                (tid?: Dynamic): Dynamic => !landedTids.includes(tid),
+                (tid: number): Dynamic => !landedTids.includes(tid),
               ),
               keptTids: Dynamic = remainingTids,
               didRemove: Dynamic = false;
@@ -859,7 +861,7 @@ export async function commitElementMoveAcrossArtboards(deps: { readonly target: 
                 });
           }
           let partlyStayedFiles: Dynamic = canvasSourceFiles.filter(
-              (file?: Dynamic): Dynamic =>
+              (file: string): Dynamic =>
                 !noLandingFiles.includes(file) &&
                 (leftoverTidsByFile.get(file)?.length ?? 0) > 0,
             ),
@@ -944,7 +946,7 @@ export async function commitElementMoveAcrossArtboards(deps: { readonly target: 
           (deps.selection.ignoreClearFromFile.current = focusedFile);
         let moveResults: Dynamic = await Promise.all(
           items.map(
-            (file?: Dynamic): Dynamic =>
+            (file: string): Dynamic =>
               (
                 deps.target.artboardEntries.current
                   .get(file)
@@ -956,7 +958,7 @@ export async function commitElementMoveAcrossArtboards(deps: { readonly target: 
           ),
         );
         historyGroup?.end();
-        items.forEach((file?: Dynamic, fileIndex?: Dynamic): Dynamic => {
+        items.forEach((file?: string, fileIndex?: Dynamic): Dynamic => {
           let moveResult: Dynamic = moveResults[fileIndex],
             entry: Dynamic = selectionAtStart.elements.get(file);
           if (typeof moveResult == "string" || !entry) {
@@ -975,7 +977,7 @@ export async function commitElementMoveAcrossArtboards(deps: { readonly target: 
           });
         });
         writtenFiles = items.filter(
-          (file?: Dynamic, fileIndex?: Dynamic): Dynamic =>
+          (file?: string, fileIndex?: Dynamic): Dynamic =>
             typeof moveResults[fileIndex] != "string",
         );
       }
@@ -1096,7 +1098,7 @@ export function dropCanvasObjectIntoArtboard(deps: { readonly target: { readonly
         let loadMarkup: Dynamic, movedSelection: Dynamic, objectKind: Dynamic;
         if ("note" in objectDrop.object) {
           let note: Dynamic = (deps.document.manifest.current.annotations ?? []).find(
-            (annotation?: Dynamic): Dynamic => annotation.id === objectDrop.object.note,
+            (annotation: CanvasAnnotation): Dynamic => annotation.id === objectDrop.object.note,
           );
           if (!note) return false;
           let noteMarkup: Dynamic = deps.document.annotationToHtml(note);
@@ -1342,7 +1344,7 @@ export function dropCanvasObjectIntoArtboard(deps: { readonly target: { readonly
               filteredSelection: Dynamic = filterSelectedAnnotations(
                 filterSelectedArtboards(
                   selectionAfter,
-                  (file?: Dynamic): Dynamic => !movedSelection.files.has(file),
+                  (file: string): Dynamic => !movedSelection.files.has(file),
                 ),
                 (noteId?: Dynamic): Dynamic => !movedSelection.notes.has(noteId),
               ),
@@ -1844,7 +1846,7 @@ export function dropElementDragAtCanvasPoint(deps: { readonly target: { readonly
       }
 
 /** 画板 iframe 上报元素拖动事件（arm/move/exit/finish/cancel）时运行：维护拖出会话状态，松手时调用 dropElementDragAtCanvasPoint。 */
-export function handleFrameElementDragEvent(deps: { readonly target: { readonly focusedFile: Dynamic; readonly artboardEntries: Dynamic }; readonly session: { readonly frameDrag: Dynamic; readonly setStreamDragFile: Dynamic; readonly dragTimer: Dynamic; readonly startHoverSession: Dynamic; readonly updateHoverTarget: Dynamic; readonly clearFrameDrag: Dynamic; readonly finishDragSession: Dynamic; readonly cancelFrameDrag: Dynamic; readonly handleElementDrag: Dynamic; readonly draggedArtboard: Dynamic; readonly hostGesturing: Dynamic }; readonly preview: { readonly setDragPreview: Dynamic; readonly describeDragPreview: Dynamic; readonly prepareDragGhost: Dynamic }; readonly selection: { readonly describeSelection: Dynamic }; readonly document: { readonly manifest: Dynamic }; readonly feedback: { readonly showDragToast: Dynamic } }, file?: Dynamic, dragEvent?: Dynamic): Dynamic {
+export function handleFrameElementDragEvent(deps: { readonly target: { readonly focusedFile: Dynamic; readonly artboardEntries: Dynamic }; readonly session: { readonly frameDrag: Dynamic; readonly setStreamDragFile: Dynamic; readonly dragTimer: Dynamic; readonly startHoverSession: Dynamic; readonly updateHoverTarget: Dynamic; readonly clearFrameDrag: Dynamic; readonly finishDragSession: Dynamic; readonly cancelFrameDrag: Dynamic; readonly handleElementDrag: Dynamic; readonly draggedArtboard: Dynamic; readonly hostGesturing: Dynamic }; readonly preview: { readonly setDragPreview: Dynamic; readonly describeDragPreview: Dynamic; readonly prepareDragGhost: Dynamic }; readonly selection: { readonly describeSelection: Dynamic }; readonly document: { readonly manifest: Dynamic }; readonly feedback: { readonly showDragToast: Dynamic } }, file?: string, dragEvent?: Dynamic): Dynamic {
         let activeDrag: Dynamic = deps.session.frameDrag.current;
         if (dragEvent.type === "arm") {
           if (

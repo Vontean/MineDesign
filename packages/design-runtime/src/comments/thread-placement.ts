@@ -1,7 +1,8 @@
-import type { Dynamic } from "../runtime-types";
+import type { ParsedDesignCommentAnchor } from "../contracts/comment-anchor";
 import { parseDesignCommentAnchor, stableAnchorHash } from "./anchor-codec";
 import type { CommentAreaRect, CommentBoardLookup } from "./anchor-resolution";
 import type { CommentPoint } from "./area-geometry";
+import type { CommentThread } from "./host-controller";
 
 /**
  * 评论线程在评论图层上的落点：画布坐标换算、给宿主的窗口坐标、卡片目标点、
@@ -20,8 +21,8 @@ export function canvasToLayerPoint(point: CommentPoint, viewport: CommentViewpor
 }
 
 export interface ThreadPlacementInput {
-  threads: Dynamic[];
-  resolveAnchorPoint(anchor: Dynamic): CommentPoint | null;
+  threads: CommentThread[];
+  resolveAnchorPoint(anchor: ParsedDesignCommentAnchor): CommentPoint | null;
   viewport: CommentViewport;
   /** 评论图层所在容器的屏幕外框。 */
   bounds: { left: number; top: number; width: number; height: number };
@@ -63,8 +64,8 @@ export function computeThreadPlacements(input: ThreadPlacementInput): Record<str
 }
 
 export interface CommentMarkerTargetsInput {
-  threads: Dynamic[];
-  resolveAnchorPoint(anchor: Dynamic): CommentPoint | null;
+  threads: CommentThread[];
+  resolveAnchorPoint(anchor: ParsedDesignCommentAnchor): CommentPoint | null;
   viewport: CommentViewport;
   layerWidth: number;
   layerHeight: number;
@@ -75,7 +76,7 @@ export interface CommentMarkerTargetsInput {
 /** 编号标记在图层内的坐标，只保留可视区域内的线程。 */
 export function commentMarkerTargets(input: CommentMarkerTargetsInput): Array<{ id: string; x: number; y: number }> {
   const { viewport, layerWidth, layerHeight, markerTop } = input;
-  return input.threads.flatMap((thread: Dynamic) => {
+  return input.threads.flatMap((thread) => {
     const anchor = parseDesignCommentAnchor(thread.anchor);
     const world = anchor ? input.resolveAnchorPoint(anchor) : null;
     if (!world) return [];
@@ -146,28 +147,27 @@ export function commentAreaOutline(input: CommentAreaOutlineInput): CommentAreaO
 /** 宿主请求“定位到线程”时，让画布展示的目标：画板、便签或页面。 */
 export interface CommentRevealTarget {
   kind: "artboard" | "note" | "page";
-  match(id?: Dynamic): boolean;
+  match(id: string): boolean;
   /** 多画板区域：只要命中其中任一画板。 */
   boards?: true;
 }
 
-export function commentRevealTarget(parsedAnchor: Dynamic): CommentRevealTarget {
+export function commentRevealTarget(parsedAnchor: ParsedDesignCommentAnchor): CommentRevealTarget {
   if (parsedAnchor.kind === "el" || parsedAnchor.kind === "artboard" || parsedAnchor.kind === "area")
-    return { kind: "artboard", match: (file?: Dynamic) => stableAnchorHash(file) === parsedAnchor.fileHash };
+    return { kind: "artboard", match: (file) => stableAnchorHash(file) === parsedAnchor.fileHash };
   if (parsedAnchor.kind === "note" || parsedAnchor.kind === "notearea")
-    return { kind: "note", match: (noteId?: Dynamic) => stableAnchorHash(noteId) === parsedAnchor.idHash };
+    return { kind: "note", match: (noteId) => stableAnchorHash(noteId) === parsedAnchor.idHash };
   if (parsedAnchor.kind === "boards")
     return {
       kind: "artboard",
-      match: (file?: Dynamic) =>
-        parsedAnchor.boards.some((board?: Dynamic) => board.fileHash === stableAnchorHash(file)),
+      match: (file) => parsedAnchor.boards.some((board) => board.fileHash === stableAnchorHash(file)),
       boards: true,
     };
-  return { kind: "page", match: (pageId?: Dynamic) => stableAnchorHash(pageId) === parsedAnchor.pageHash };
+  return { kind: "page", match: (pageId) => stableAnchorHash(pageId) === parsedAnchor.pageHash };
 }
 
 /** 锚点本身解析不出位置（元素已不在）时，退回到所属画板的中心。 */
-export function revealFallbackPoint(parsedAnchor: Dynamic, lookup: CommentBoardLookup): CommentPoint | null {
+export function revealFallbackPoint(parsedAnchor: ParsedDesignCommentAnchor, lookup: CommentBoardLookup): CommentPoint | null {
   if (
     parsedAnchor.kind !== "el" &&
     parsedAnchor.kind !== "artboard" &&

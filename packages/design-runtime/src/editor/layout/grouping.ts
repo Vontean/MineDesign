@@ -175,7 +175,7 @@ function commonSelectedAncestor(model?: Dynamic, tids?: Dynamic): Dynamic {
     ;
     ancestorTid !== null &&
     !tids.every(
-      (tid?: Dynamic): Dynamic => model.isWithin(ancestorTid, tid),
+      (tid: number): Dynamic => model.isWithin(ancestorTid, tid),
     );
 
   )
@@ -191,7 +191,7 @@ function commonSelectedAncestor(model?: Dynamic, tids?: Dynamic): Dynamic {
 }
 function freezeTextStyleForLayout(
   model?: Dynamic,
-  tid?: Dynamic,
+  tid?: number,
   layout?: Dynamic,
 ): Dynamic {
   if (!(!layout.freeze || layout.changed.length === 0))
@@ -204,7 +204,7 @@ function freezeTextStyleForLayout(
 }
 function resetPositioningProperty(
   model?: Dynamic,
-  tid?: Dynamic,
+  tid?: number,
   property?: Dynamic,
   renderedValue?: Dynamic,
   hadInlineInset?: Dynamic,
@@ -236,7 +236,7 @@ function layoutCarryStyle(layout?: Dynamic): Dynamic {
 }
 function ungroupedElementRect(
   model?: Dynamic,
-  tid?: Dynamic,
+  tid?: number,
   layout?: Dynamic,
 ): Dynamic {
   if (layout.position === "flow")
@@ -298,7 +298,7 @@ function ungroupedElementRect(
 }
 function restoreUngroupedLayout(
   model?: Dynamic,
-  tid?: Dynamic,
+  tid?: number,
   layout?: Dynamic,
   rect?: Dynamic,
   offsetX?: Dynamic,
@@ -375,8 +375,8 @@ function groupModelElements(
   layouts?: Dynamic,
 ): Dynamic {
   let elements: Dynamic = tids
-    .map((tid?: Dynamic): Dynamic => model.element(tid))
-    .filter((element?: Dynamic): Dynamic => element !== null);
+    .map((tid: number): Dynamic => model.element(tid))
+    .filter((element: Element): Dynamic => element !== null);
   if (
     elements.length === 0 ||
     elements.length !== layouts.length ||
@@ -387,7 +387,7 @@ function groupModelElements(
   for (
     ;
     parentNode &&
-    !elements.every((element?: Dynamic): Dynamic => parentNode.contains(element));
+    !elements.every((element: Element): Dynamic => parentNode.contains(element));
 
   )
     parentNode = parentNode.parentNode;
@@ -460,7 +460,7 @@ function groupModelElements(
         groupElement.parentNode === parentNode &&
         nextSibling !== groupElement &&
         parentNode.insertBefore(groupElement, nextSibling),
-      tids.forEach((tid?: Dynamic, index?: Dynamic): Dynamic => {
+      tids.forEach((tid?: number, index?: Dynamic): Dynamic => {
         restoreUngroupedLayout(
           model,
           tid,

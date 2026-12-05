@@ -9,42 +9,183 @@ import { clampPreviewHeight, observePreviewHeight } from "./preview-height";
 import { BLOCKED_SCRIPT_IMPORT_GUIDANCE, BLOCKED_SCRIPT_SOURCE_GUIDANCE, blockedPreviewScriptReference, hasPreviewRunnerDocument, hasRawProjectReferences, isPreviewRunnerAvailable, isPreviewRunnerCoolingDown, PREVIEW_RUNNER_PATH, previewRunnerAddresses, RAW_PROJECT_REFERENCE_GUIDANCE, recordPreviewRunnerOutcome, registerPreviewRunnerDocument, removePreviewRunnerDocument, wasPreviewRunnerRecentlyTaken } from "./preview-runner";
 import { toModuleNamespace } from "../module-helpers";
 
-var reactSwatchPreview: typeof import("react");
-var SWATCH_NAVIGATING_MESSAGE: string;
-var SWATCH_READY_MESSAGE: string;
-var SWATCH_ERROR_MESSAGE: string;
-var SWATCH_REACT_ERROR_MESSAGE: string;
-var MISSING_REACT_ERROR_PATTERN: RegExp;
-var PREVIEW_STORAGE_PREFIX: string;
-var PREVIEW_SCOPED_STORAGE_SCRIPT: string;
-var createPreviewLifecycleScript: (
-  admittedCdnPrefixes: readonly string[],
-) => string;
-var SWATCH_ATTRIBUTE: string;
-var PREVIEW_BOOT_TIMEOUT_MS: number;
-var PREVIEW_IFRAME_SANDBOX: string;
-var ADMITTED_PREVIEW_CDN_PREFIXES: string[];
-var PREVIEW_LIFECYCLE_SCRIPT: string;
-var clearedPreviewStorageWindows: WeakSet<object>;
-var swatchHeadKeyCache: WeakMap<Editor.PreviewRuntimeHead, string>;
-var swatchRuntimeKeyCache: WeakMap<Editor.PreviewRuntimeHead, string>;
-var SWATCH_HEAD_REGISTRY_GLOBAL: string;
-var SWATCH_HEAD_SEQUENCE_GLOBAL: string;
-var registeredSwatchHeadIds: WeakMap<Editor.PreviewRuntimeHead, string>;
-var ALL_SWATCH_HEAD_PIECES: "all";
-var SWATCH_PIECE_ATTRIBUTE: string;
-var SWATCH_FAILED_ATTRIBUTE: string;
-var SWATCH_LOCAL_URL_PATTERN: RegExp;
-var SWATCH_SHA256_INTEGRITY_PATTERN: RegExp;
-var SWATCH_THEME_ID_PATTERN: RegExp;
-var SWATCH_RUNTIME_TAG_URL_PATTERN: RegExp;
-var SWATCH_SHA384_INTEGRITY_PATTERN: RegExp;
-var SWATCH_PLACED_ATTRIBUTE: string;
-var bundlePageAddressReferenceCache: WeakMap<
+const reactSwatchPreview: typeof import("react") = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const SWATCH_NAVIGATING_MESSAGE: string = "ds-swatch:navigating";
+const SWATCH_READY_MESSAGE: string = "ds-swatch:ready";
+const SWATCH_ERROR_MESSAGE: string = "ds-swatch:error";
+const SWATCH_REACT_ERROR_MESSAGE: string = "ds-swatch:error-react";
+const MISSING_REACT_ERROR_PATTERN: RegExp = /^(?:Uncaught )?ReferenceError: (?:(?:React|ReactDOM) is not defined|Can't find variable: (?:React|ReactDOM))$/;
+const PREVIEW_STORAGE_PREFIX: string = "preview:";
+const PREVIEW_SCOPED_STORAGE_SCRIPT: string = `(function () {
+  var PREFIX = '` +
+      PREVIEW_STORAGE_PREFIX +
+      `';
+  var memory = function () {
+    var m = Object.create(null);
+    return {
+      getItem: function (k) { return k in m ? m[k] : null; },
+      setItem: function (k, v) { m[k] = String(v); },
+      removeItem: function (k) { delete m[k]; },
+      key: function (i) { var ks = Object.keys(m); i = Math.floor(Number(i)) || 0; return i >= 0 && i < ks.length ? ks[i] : null; },
+      get length() { return Object.keys(m).length; }
+    };
+  };
+  var scope = function (real) {
+    var keys = function () {
+      var out = [];
+      for (var i = 0, n = real.length; i < n; i++) { var k = real.key(i); if (k !== null && k.indexOf(PREFIX) === 0) out.push(k.slice(PREFIX.length)); }
+      return out;
+    };
+    var api = {
+      getItem: function (k) { return real.getItem(PREFIX + String(k)); },
+      setItem: function (k, v) { real.setItem(PREFIX + String(k), String(v)); },
+      removeItem: function (k) { real.removeItem(PREFIX + String(k)); },
+      clear: function () { keys().forEach(function (k) { real.removeItem(PREFIX + k); }); },
+      key: function (i) { var ks = keys(); i = Math.floor(Number(i)) || 0; return i >= 0 && i < ks.length ? ks[i] : null; },
+      get length() { return keys().length; }
+    };
+    if (typeof Proxy !== 'function') return api;
+    var own = function (p) { return typeof p === 'string' && !(p in api) && p !== 'length'; };
+    return new Proxy(api, {
+      get: function (t, p) { if (p === 'length') return keys().length; if (p in api) return api[p]; if (!own(p)) return undefined; var v = real.getItem(PREFIX + p); return v === null ? undefined : v; },
+      set: function (t, p, v) { if (own(p)) real.setItem(PREFIX + p, String(v)); return true; },
+      deleteProperty: function (t, p) { if (own(p)) real.removeItem(PREFIX + p); return true; },
+      has: function (t, p) { return p in api || p === 'length' || (own(p) && real.getItem(PREFIX + p) !== null); },
+      ownKeys: function () { return keys(); },
+      getOwnPropertyDescriptor: function (t, p) { if (!own(p)) return undefined; var v = real.getItem(PREFIX + p); return v === null ? undefined : { value: v, writable: true, enumerable: true, configurable: true }; }
+    });
+  };
+  var natives = {};
+  var views = {};
+  ['localStorage', 'sessionStorage'].forEach(function (n) {
+    var real = null;
+    try { real = window[n]; } catch (e) { real = null; }
+    if (!real || typeof real.getItem !== 'function') real = memory();
+    natives[n] = real;
+    views[n] = scope(real);
+    try { Object.defineProperty(window, n, { value: views[n], configurable: true }); } catch (e) {}
+  });
+  try {
+    window.addEventListener('storage', function (e) {
+      if (!e.isTrusted) return;
+      var k = e.key;
+      var area = e.storageArea === natives.localStorage ? views.localStorage : e.storageArea === natives.sessionStorage ? views.sessionStorage : null;
+      if (k === null || (typeof k === 'string' && k.indexOf(PREFIX) === 0)) {
+        try { Object.defineProperties(e, { key: { value: k === null ? null : k.slice(PREFIX.length), configurable: true }, storageArea: { value: area, configurable: true } }); } catch (x) { e.stopImmediatePropagation(); }
+        return;
+      }
+      e.stopImmediatePropagation();
+    }, true);
+  } catch (e) {}
+})();`;
+function createPreviewLifecycleScript(admittedCdnPrefixes: readonly string[]): string {
+  return `(function () {
+  var sent = false;
+  var booted = false;
+  var failed = false;
+  var noReact = false;
+  var noReactRe = ` +
+      escapeScriptJson(String(MISSING_REACT_ERROR_PATTERN)) +
+      `;
+  function nav() {
+    if (sent) return;
+    sent = true;
+    try { parent.postMessage({ type: 'ds-swatch:navigating' }, '*'); } catch (e) {}
+  }
+  window.addEventListener('beforeunload', nav);
+  window.addEventListener('pagehide', nav);
+  /* Boot-failure detection, through load plus one tick. capture
+   * is true so element-targeted errors are seen (they do not
+   * bubble). FILTERED: uncaught exceptions (window-targeted) are
+   * boot failures; an element error on a SCRIPT is one when the
+   * script is INLINE, or when its src is on the admitted CDN list -
+   * that script is load-bearing (a card from Claude Design runs its
+   * JSX through Babel fetched there), so a CDN that does not answer,
+   * an integrity mismatch or an offline viewer demotes the preview
+   * to the static tier with a notice instead of leaving it blank.
+   * Any other failed src/href - a relative bundle.js tag a preview.html
+   * carries for folder portability (the frame has provided the bundle
+   * already; beside the page it is a 404 or a text/plain sibling the
+   * browser will not execute), an image that is gone - is a degraded
+   * asset, not a reason to demote. v2 has no module graph, so nothing
+   * else reports at a script element. */
+  var admitted = ` +
+      escapeScriptJson(JSON.stringify(admittedCdnPrefixes)) +
+      `;
+  function onList(u) {
+    var m = /^(?:https:)?\\/\\/([^\\/?#]+)([^?#]*)/i.exec(String(u)); if (!m) return false;
+    var host = m[1].toLowerCase(), path = m[2] === '' ? '/' : m[2];
+    for (var i = 0; i < admitted.length; i++) { var s = /^https:\\/\\/([^\\/]+)(\\/.*)?$/.exec(admitted[i]); if (s && host === s[1] && (!s[2] || path.slice(0, s[2].length) === s[2])) return true; }
+    return false;
+  }
+  window.addEventListener('error', function (e) {
+    if (booted) return;
+    var t = e.target;
+    if (t === window || t === null || t === undefined) { failed = true; if (typeof e.message === 'string' && noReactRe.test(e.message)) noReact = true; return; }
+    var tag = t.tagName ? String(t.tagName).toUpperCase() : '';
+    var src = '';
+    try { src = (t.getAttribute && (t.getAttribute('src') || t.getAttribute('href'))) || ''; } catch (x) {}
+    if (tag === 'SCRIPT' && (src === '' || onList(src))) { failed = true; }
+  }, true);
+  function tall() { try { var de = document.documentElement, b = document.body; return Math.ceil(Math.max(de.scrollHeight, b ? b.scrollHeight : 0)); } catch (x) { return 0; } }
+  function post() {
+    var h = tall();
+    try { parent.postMessage(failed ? { type: noReact ? 'ds-swatch:error-react' : 'ds-swatch:error' } : { type: 'ds-swatch:ready', h: h }, '*'); } catch (e) {}
+  }
+  window.addEventListener('load', function () {
+    setTimeout(function () {
+      booted = true;
+      var fr = null;
+      try { fr = document.fonts ? document.fonts.ready : null; } catch (x) {}
+      if (failed || !fr || typeof fr.then !== 'function') { post(); return; }
+      var done = false;
+      function once() { if (done) return; done = true; post(); }
+      fr.then(once, once);
+      setTimeout(once, 1000);
+    }, 0);
+  });
+})();`;
+}
+const SWATCH_ATTRIBUTE: string = "data-ds-swatch";
+const PREVIEW_BOOT_TIMEOUT_MS: number = 4000;
+const PREVIEW_IFRAME_SANDBOX: string = "allow-scripts allow-same-origin";
+const ADMITTED_PREVIEW_CDN_PREFIXES: string[] = [
+  "https://cdnjs.cloudflare.com",
+  "https://cdn.jsdelivr.net/pyodide/",
+  "https://cdn.jsdelivr.net/gh/python-visualization/",
+  "https://cdn.jsdelivr.net/npm/",
+  "https://cdn.tailwindcss.com",
+  "https://code.jquery.com",
+  "https://unpkg.com",
+];
+const PREVIEW_LIFECYCLE_SCRIPT: string = createPreviewLifecycleScript(
+  ADMITTED_PREVIEW_CDN_PREFIXES,
+);
+const clearedPreviewStorageWindows: WeakSet<object> = new WeakSet();
+const swatchHeadKeyCache: WeakMap<Editor.PreviewRuntimeHead, string> = new WeakMap();
+const swatchRuntimeKeyCache: WeakMap<Editor.PreviewRuntimeHead, string> = new WeakMap();
+const SWATCH_HEAD_REGISTRY_GLOBAL: string = "__dsSwatchHeads";
+const SWATCH_HEAD_SEQUENCE_GLOBAL: string = "__dsSwatchHeadSeq";
+const registeredSwatchHeadIds: WeakMap<Editor.PreviewRuntimeHead, string> = new WeakMap();
+const ALL_SWATCH_HEAD_PIECES: "all" = "all";
+const SWATCH_PIECE_ATTRIBUTE: string = "data-ds-piece";
+const SWATCH_FAILED_ATTRIBUTE: string = "data-ds-failed";
+const SWATCH_LOCAL_URL_PATTERN: RegExp = /^\/(?!\/)[^\s"<>&\\]*$/;
+const SWATCH_SHA256_INTEGRITY_PATTERN: RegExp = /^sha256-[A-Za-z0-9+/]{43}=$/;
+const SWATCH_THEME_ID_PATTERN: RegExp = /^[a-z0-9][a-z0-9_.-]{0,63}$/;
+// MineDesign: a runtime tag is the editor page's own vendor copy (model/libraries.ts), a root-relative path under
+// the page's artifact-type/vendor/, not a jsDelivr npm UMD address.
+const SWATCH_RUNTIME_TAG_URL_PATTERN: RegExp = /^\/(?!\/)(?:[A-Za-z0-9._~%-]+\/)*artifact-type\/vendor\/[a-z][a-z0-9.-]*\.js$/;
+const SWATCH_SHA384_INTEGRITY_PATTERN: RegExp = /^sha384-[A-Za-z0-9+/]{64}$/;
+const SWATCH_PLACED_ATTRIBUTE: string = "data-ds-placed";
+const bundlePageAddressReferenceCache: WeakMap<
   Editor.PreviewRuntimeHead,
   boolean
->;
-var reportedPageAddressReasons: WeakMap<object, Set<string>>;
+> = new WeakMap();
+const reportedPageAddressReasons: WeakMap<object, Set<string>> = new WeakMap();
 function escapeScriptJson(json: string): string {
   return json.replaceAll("<", "\\u003c");
 }
@@ -1169,185 +1310,3 @@ export {
   syncSwatchTheme,
   windowOrigin,
 };
-export function installEditorSwatchRuntime(): () => void {
-  return () => {
-    reactSwatchPreview = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    SWATCH_NAVIGATING_MESSAGE = "ds-swatch:navigating";
-    SWATCH_READY_MESSAGE = "ds-swatch:ready";
-    SWATCH_ERROR_MESSAGE = "ds-swatch:error";
-    SWATCH_REACT_ERROR_MESSAGE = "ds-swatch:error-react";
-    MISSING_REACT_ERROR_PATTERN =
-      /^(?:Uncaught )?ReferenceError: (?:(?:React|ReactDOM) is not defined|Can't find variable: (?:React|ReactDOM))$/;
-    PREVIEW_STORAGE_PREFIX = "preview:";
-    PREVIEW_SCOPED_STORAGE_SCRIPT =
-      `(function () {
-  var PREFIX = '` +
-      PREVIEW_STORAGE_PREFIX +
-      `';
-  var memory = function () {
-    var m = Object.create(null);
-    return {
-      getItem: function (k) { return k in m ? m[k] : null; },
-      setItem: function (k, v) { m[k] = String(v); },
-      removeItem: function (k) { delete m[k]; },
-      key: function (i) { var ks = Object.keys(m); i = Math.floor(Number(i)) || 0; return i >= 0 && i < ks.length ? ks[i] : null; },
-      get length() { return Object.keys(m).length; }
-    };
-  };
-  var scope = function (real) {
-    var keys = function () {
-      var out = [];
-      for (var i = 0, n = real.length; i < n; i++) { var k = real.key(i); if (k !== null && k.indexOf(PREFIX) === 0) out.push(k.slice(PREFIX.length)); }
-      return out;
-    };
-    var api = {
-      getItem: function (k) { return real.getItem(PREFIX + String(k)); },
-      setItem: function (k, v) { real.setItem(PREFIX + String(k), String(v)); },
-      removeItem: function (k) { real.removeItem(PREFIX + String(k)); },
-      clear: function () { keys().forEach(function (k) { real.removeItem(PREFIX + k); }); },
-      key: function (i) { var ks = keys(); i = Math.floor(Number(i)) || 0; return i >= 0 && i < ks.length ? ks[i] : null; },
-      get length() { return keys().length; }
-    };
-    if (typeof Proxy !== 'function') return api;
-    var own = function (p) { return typeof p === 'string' && !(p in api) && p !== 'length'; };
-    return new Proxy(api, {
-      get: function (t, p) { if (p === 'length') return keys().length; if (p in api) return api[p]; if (!own(p)) return undefined; var v = real.getItem(PREFIX + p); return v === null ? undefined : v; },
-      set: function (t, p, v) { if (own(p)) real.setItem(PREFIX + p, String(v)); return true; },
-      deleteProperty: function (t, p) { if (own(p)) real.removeItem(PREFIX + p); return true; },
-      has: function (t, p) { return p in api || p === 'length' || (own(p) && real.getItem(PREFIX + p) !== null); },
-      ownKeys: function () { return keys(); },
-      getOwnPropertyDescriptor: function (t, p) { if (!own(p)) return undefined; var v = real.getItem(PREFIX + p); return v === null ? undefined : { value: v, writable: true, enumerable: true, configurable: true }; }
-    });
-  };
-  var natives = {};
-  var views = {};
-  ['localStorage', 'sessionStorage'].forEach(function (n) {
-    var real = null;
-    try { real = window[n]; } catch (e) { real = null; }
-    if (!real || typeof real.getItem !== 'function') real = memory();
-    natives[n] = real;
-    views[n] = scope(real);
-    try { Object.defineProperty(window, n, { value: views[n], configurable: true }); } catch (e) {}
-  });
-  try {
-    window.addEventListener('storage', function (e) {
-      if (!e.isTrusted) return;
-      var k = e.key;
-      var area = e.storageArea === natives.localStorage ? views.localStorage : e.storageArea === natives.sessionStorage ? views.sessionStorage : null;
-      if (k === null || (typeof k === 'string' && k.indexOf(PREFIX) === 0)) {
-        try { Object.defineProperties(e, { key: { value: k === null ? null : k.slice(PREFIX.length), configurable: true }, storageArea: { value: area, configurable: true } }); } catch (x) { e.stopImmediatePropagation(); }
-        return;
-      }
-      e.stopImmediatePropagation();
-    }, true);
-  } catch (e) {}
-})();`;
-    createPreviewLifecycleScript = (
-      admittedCdnPrefixes: readonly string[],
-    ): string =>
-      `(function () {
-  var sent = false;
-  var booted = false;
-  var failed = false;
-  var noReact = false;
-  var noReactRe = ` +
-      escapeScriptJson(String(MISSING_REACT_ERROR_PATTERN)) +
-      `;
-  function nav() {
-    if (sent) return;
-    sent = true;
-    try { parent.postMessage({ type: 'ds-swatch:navigating' }, '*'); } catch (e) {}
-  }
-  window.addEventListener('beforeunload', nav);
-  window.addEventListener('pagehide', nav);
-  /* Boot-failure detection, through load plus one tick. capture
-   * is true so element-targeted errors are seen (they do not
-   * bubble). FILTERED: uncaught exceptions (window-targeted) are
-   * boot failures; an element error on a SCRIPT is one when the
-   * script is INLINE, or when its src is on the admitted CDN list -
-   * that script is load-bearing (a card from Claude Design runs its
-   * JSX through Babel fetched there), so a CDN that does not answer,
-   * an integrity mismatch or an offline viewer demotes the preview
-   * to the static tier with a notice instead of leaving it blank.
-   * Any other failed src/href - a relative bundle.js tag a preview.html
-   * carries for folder portability (the frame has provided the bundle
-   * already; beside the page it is a 404 or a text/plain sibling the
-   * browser will not execute), an image that is gone - is a degraded
-   * asset, not a reason to demote. v2 has no module graph, so nothing
-   * else reports at a script element. */
-  var admitted = ` +
-      escapeScriptJson(JSON.stringify(admittedCdnPrefixes)) +
-      `;
-  function onList(u) {
-    var m = /^(?:https:)?\\/\\/([^\\/?#]+)([^?#]*)/i.exec(String(u)); if (!m) return false;
-    var host = m[1].toLowerCase(), path = m[2] === '' ? '/' : m[2];
-    for (var i = 0; i < admitted.length; i++) { var s = /^https:\\/\\/([^\\/]+)(\\/.*)?$/.exec(admitted[i]); if (s && host === s[1] && (!s[2] || path.slice(0, s[2].length) === s[2])) return true; }
-    return false;
-  }
-  window.addEventListener('error', function (e) {
-    if (booted) return;
-    var t = e.target;
-    if (t === window || t === null || t === undefined) { failed = true; if (typeof e.message === 'string' && noReactRe.test(e.message)) noReact = true; return; }
-    var tag = t.tagName ? String(t.tagName).toUpperCase() : '';
-    var src = '';
-    try { src = (t.getAttribute && (t.getAttribute('src') || t.getAttribute('href'))) || ''; } catch (x) {}
-    if (tag === 'SCRIPT' && (src === '' || onList(src))) { failed = true; }
-  }, true);
-  function tall() { try { var de = document.documentElement, b = document.body; return Math.ceil(Math.max(de.scrollHeight, b ? b.scrollHeight : 0)); } catch (x) { return 0; } }
-  function post() {
-    var h = tall();
-    try { parent.postMessage(failed ? { type: noReact ? 'ds-swatch:error-react' : 'ds-swatch:error' } : { type: 'ds-swatch:ready', h: h }, '*'); } catch (e) {}
-  }
-  window.addEventListener('load', function () {
-    setTimeout(function () {
-      booted = true;
-      var fr = null;
-      try { fr = document.fonts ? document.fonts.ready : null; } catch (x) {}
-      if (failed || !fr || typeof fr.then !== 'function') { post(); return; }
-      var done = false;
-      function once() { if (done) return; done = true; post(); }
-      fr.then(once, once);
-      setTimeout(once, 1000);
-    }, 0);
-  });
-})();`;
-    SWATCH_ATTRIBUTE = "data-ds-swatch";
-    PREVIEW_BOOT_TIMEOUT_MS = 4000;
-    PREVIEW_IFRAME_SANDBOX = "allow-scripts allow-same-origin";
-    ADMITTED_PREVIEW_CDN_PREFIXES = [
-      "https://cdnjs.cloudflare.com",
-      "https://cdn.jsdelivr.net/pyodide/",
-      "https://cdn.jsdelivr.net/gh/python-visualization/",
-      "https://cdn.jsdelivr.net/npm/",
-      "https://cdn.tailwindcss.com",
-      "https://code.jquery.com",
-      "https://unpkg.com",
-    ];
-    PREVIEW_LIFECYCLE_SCRIPT = createPreviewLifecycleScript(
-      ADMITTED_PREVIEW_CDN_PREFIXES,
-    );
-    clearedPreviewStorageWindows = new WeakSet();
-    swatchHeadKeyCache = new WeakMap();
-    swatchRuntimeKeyCache = new WeakMap();
-    SWATCH_HEAD_REGISTRY_GLOBAL = "__dsSwatchHeads";
-    SWATCH_HEAD_SEQUENCE_GLOBAL = "__dsSwatchHeadSeq";
-    registeredSwatchHeadIds = new WeakMap();
-    ALL_SWATCH_HEAD_PIECES = "all";
-    SWATCH_PIECE_ATTRIBUTE = "data-ds-piece";
-    SWATCH_FAILED_ATTRIBUTE = "data-ds-failed";
-    SWATCH_LOCAL_URL_PATTERN = /^\/(?!\/)[^\s"<>&\\]*$/;
-    SWATCH_SHA256_INTEGRITY_PATTERN = /^sha256-[A-Za-z0-9+/]{43}=$/;
-    SWATCH_THEME_ID_PATTERN = /^[a-z0-9][a-z0-9_.-]{0,63}$/;
-    // MineDesign: a runtime tag is the editor page's own vendor copy (model/libraries.ts), a root-relative path under
-    // the page's artifact-type/vendor/, not a jsDelivr npm UMD address.
-    SWATCH_RUNTIME_TAG_URL_PATTERN =
-      /^\/(?!\/)(?:[A-Za-z0-9._~%-]+\/)*artifact-type\/vendor\/[a-z][a-z0-9.-]*\.js$/;
-    SWATCH_SHA384_INTEGRITY_PATTERN = /^sha384-[A-Za-z0-9+/]{64}$/;
-    SWATCH_PLACED_ATTRIBUTE = "data-ds-placed";
-    bundlePageAddressReferenceCache = new WeakMap();
-    reportedPageAddressReasons = new WeakMap();
-  };
-}

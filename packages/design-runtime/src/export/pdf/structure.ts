@@ -4,6 +4,7 @@ import {
 } from "../../runtime-types";
 import { formatPdfNumber, pdfStringOperand, truncatePdfText } from "./document";
 import { clipPdfBlockBox, maxFigureAltLength } from "./figure-operators";
+import type { CanvasAnnotation } from "../../contracts/canvas";
 
 function collectPdfStructureRoles(
   pages?: Dynamic,
@@ -345,7 +346,7 @@ function buildPdfStructureTree(
     }
     let annotationObjects: Dynamic = new Map();
     annotationsByPage[pageIndex].forEach(
-      (annotation?: Dynamic, annotationIndex?: Dynamic): Dynamic => {
+      (annotation?: CanvasAnnotation, annotationIndex?: Dynamic): Dynamic => {
         let annotationObject: Dynamic =
             "<< /Type /OBJR /Obj " +
             formatObjectReference(annotation) +

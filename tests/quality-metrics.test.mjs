@@ -5,11 +5,11 @@ import { countDynamic, countExplicitAny, countInstallExports, countTscErrors, lo
 // 代码终局规范化的质量门槛（docs/specs/codebase-endgame.md）：只能下降，不能上升。
 // 数字下降后，在同一提交中把记录值下调到新值。统计口径见 scripts/quality-metrics.mjs。
 const recorded = {
-  dynamic: 62971,
+  dynamic: 59196,
   explicitAny: 65,
-  tscErrors: 5210,
-  longFiles: 122,
-  installExports: 788,
+  tscErrors: 119,
+  longFiles: 121,
+  installExports: 601,
 };
 
 function ratchet(name, actual) {

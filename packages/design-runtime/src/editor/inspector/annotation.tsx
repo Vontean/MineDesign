@@ -509,7 +509,7 @@ function AnnotationInspector({
           },
         ]),
       onCommitMany: commitProperties,
-      onPickImageFile: (file?: Dynamic): Dynamic =>
+      onPickImageFile: (file: string): Dynamic =>
         settings.onReplaceImage?.(file),
     }),
     {

@@ -17,7 +17,7 @@ export function useArtboardContentReaders({
   artboardComponentId, iframeRef, frameUpdateCountRef, resolveComponentState,
 }: ArtboardContentOptions) {
   const describeSelectionTids: Dynamic = (0, reactCanvasShape.useCallback)(
-      (tids?: Dynamic): Dynamic => {
+      (tids: number[]): Dynamic => {
         let componentState: Dynamic = resolveComponentState(artboardComponentId);
         if (!componentState) return [];
         let descriptions: Dynamic = [];
@@ -34,7 +34,7 @@ export function useArtboardContentReaders({
           }
           let tagName: Dynamic =
               componentState.model.tagName(tid)?.toLowerCase() ?? "",
-            extractText: Dynamic = (element?: Dynamic): Dynamic =>
+            extractText: Dynamic = (element: Element): Dynamic =>
               tagName === "img"
                 ? (describedElement.getAttribute("alt") ?? "")
                 : extractVisibleElementText(describedElement, {
@@ -55,15 +55,15 @@ export function useArtboardContentReaders({
       [resolveComponentState, artboardComponentId],
     ),
     describeTids: Dynamic = (0, reactCanvasShape.useCallback)(
-      (tids?: Dynamic): Dynamic => {
+      (tids: number[]): Dynamic => {
         let componentState: Dynamic = resolveComponentState(artboardComponentId);
         return componentState
           ? tids
               .filter(
-                (tid?: Dynamic): Dynamic =>
+                (tid: number): Dynamic =>
                   componentState.model.element(tid) != null,
               )
-              .map((tid?: Dynamic): Dynamic => {
+              .map((tid: number): Dynamic => {
                 let element: Dynamic = componentState.model.element(tid),
                   isTextEditable: Dynamic = componentState.model.isTextEditable(tid);
                 return {

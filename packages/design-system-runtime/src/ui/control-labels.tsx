@@ -7,10 +7,10 @@ import { loadJsxNamespace } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
 import { cn, Icon } from "./interactions";
 
-var jsxsM: typeof import("react/jsx-runtime");
-var checkboxVisualClasses: string;
-var CONTROL_LABEL_CLASS: string;
-var CHECKBOX_LABEL_ALIGNMENT_CLASS: string;
+const jsxsM: typeof import("react/jsx-runtime") = toModuleNamespace(loadJsxNamespace(), 1);
+const checkboxVisualClasses: string = "flex shrink-0 size-[var(--cds-checkbox)] items-center justify-center rounded-[var(--cds-checkbox-radius)] border border-strong bg-transparent";
+const CONTROL_LABEL_CLASS: string = "inline-flex gap-xs text-start font-sans text-body font-normal text-primary";
+const CHECKBOX_LABEL_ALIGNMENT_CLASS: string = "mt-[calc((1lh_-_var(--cds-checkbox,1rem))_/_2)]";
 function CheckboxGlyph({ indeterminate = false }: C.CheckboxGlyphProps) {
   useUiLocale();
   return (
@@ -56,14 +56,3 @@ export {
   CONTROL_LABEL_CLASS,
   jsxsM,
 };
-export function installUiControlLabels(): () => void {
-  return () => {
-    jsxsM = toModuleNamespace(loadJsxNamespace(), 1);
-    checkboxVisualClasses =
-      "flex shrink-0 size-[var(--cds-checkbox)] items-center justify-center rounded-[var(--cds-checkbox-radius)] border border-strong bg-transparent";
-    CONTROL_LABEL_CLASS =
-      "inline-flex gap-xs text-start font-sans text-body font-normal text-primary";
-    CHECKBOX_LABEL_ALIGNMENT_CLASS =
-      "mt-[calc((1lh_-_var(--cds-checkbox,1rem))_/_2)]";
-  };
-}

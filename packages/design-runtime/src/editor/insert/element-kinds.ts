@@ -121,7 +121,7 @@ export function installEditorInsertElementKinds(): () => void {
       "polyline",
       "hr",
     ]);
-    InsertElementKindsEvery = (element?: Dynamic): Dynamic =>
+    InsertElementKindsEvery = (element: Element): Dynamic =>
       [...element.querySelectorAll("*")].every(
         (descendant?: Dynamic): Dynamic =>
           HtmlTagNormalizationSubscribers.has(

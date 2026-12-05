@@ -23,34 +23,277 @@ import { Menu } from "./menu";
 import { findBarListenerWindows, getInnerElementWidth, getTabOverflowWidth, isUnwrappedHorizontalFlex } from "./number-input";
 import { getControlSizeAttributes } from "./overlays";
 
-var reactuP: typeof React;
-var tabsOverflowContext: React.Context<TabsOverflowState | null>;
-var TABS_STASHED_ATTRIBUTE: string;
-var TABS_MENU_TRIGGER_ID: string;
-var TABS_MENU_LABEL_ID: string;
-var reactForUiTabs: typeof React;
-var jsxForUiTabs: typeof import("react/jsx-runtime");
-var TAB_SELECTOR: string;
-var TAB_TEXT_EXCLUDED_SELECTOR: string;
-var reactTabs: typeof React;
-var jsxrZ: typeof import("react/jsx-runtime");
-var tabsListBaseClasses: string;
-var tabsFirstTabIndicatorClasses: string;
-var tabsLastTabIndicatorClasses: string;
-var tabsFlushClasses: string;
-var stashedTabsClasses: string;
-var TABS_OVERFLOW_RECHECK_MS: number;
-var TabsList: ForwardComponent<HTMLDivElement, TabsListProps>;
-var tabBaseClasses: string;
-var disabledTabPointerClasses: string;
-var TabsTab: ForwardComponent<HTMLButtonElement, TabsTabProps>;
-var TabsPanel: ForwardComponent<HTMLDivElement, TabsPanelProps>;
-var TabsRoot: ForwardComponent<HTMLDivElement, TabsRootProps>;
-var Tabs: {
+const reactuP: typeof React = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const tabsOverflowContext: React.Context<TabsOverflowState | null> = reactuP.createContext<TabsOverflowState | null>(null);
+const TABS_STASHED_ATTRIBUTE: string = "data-cds-stashed";
+const TABS_MENU_TRIGGER_ID: string = "tabs-menu-trigger";
+const TABS_MENU_LABEL_ID: string = "tabs-menu-label";
+const reactForUiTabs: typeof React = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxForUiTabs: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const TAB_SELECTOR: string = '[role="tab"]';
+const TAB_TEXT_EXCLUDED_SELECTOR: string = '[aria-hidden="true"], [hidden], [data-cds-disabled-reason], [role="img"], svg, .sr-only';
+const reactTabs: typeof React = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxrZ: typeof import("react/jsx-runtime") = toModuleNamespace(loadJsxNamespace(), 1);
+const tabsListBaseClasses: string = "flex items-center font-sans";
+const tabsFirstTabIndicatorClasses: string = "data-[orientation=horizontal]:[&>[role=tab]:first-child]:before:start-0 data-[orientation=horizontal]:[&>:first-child>[data-orientation][role=tab]:first-child]:before:start-0 data-[orientation=horizontal]:[&>:first-child>:first-child>[data-orientation][role=tab]:first-child]:before:start-0";
+const tabsLastTabIndicatorClasses: string = "data-[orientation=horizontal]:[&>[role=tab]:last-child]:before:end-0 data-[orientation=horizontal]:[&>:last-child>[data-orientation][role=tab]:last-child]:before:end-0 data-[orientation=horizontal]:[&>:last-child>:last-child>[data-orientation][role=tab]:last-child]:before:end-0";
+const tabsFlushClasses: string = "-ml-pad-md";
+const stashedTabsClasses: string = "invisible absolute size-0 min-h-0 min-w-0 max-w-none overflow-hidden";
+const TABS_OVERFLOW_RECHECK_MS: number = 500;
+const TabsList: ForwardComponent<HTMLDivElement, TabsListProps> = reactTabs.forwardRef(
+  (
+    {
+      className: className,
+      flush: flush,
+      size: size,
+      activateOnFocus = true,
+      ...props
+    }: TabsListProps,
+    forwardedRef: React.ForwardedRef<HTMLDivElement>,
+  ) => {
+    let ref = reactTabs.useRef<HTMLElement | null>(null),
+      value = useMergedRefs(forwardedRef, ref),
+      fitPolicy = useCompactableControl(),
+      showOverflowMenu = useTabsOverflowMenu(
+        ref,
+        props["aria-label"] ?? props["aria-labelledby"],
+        fitPolicy.compact,
+        fitPolicy.exactFit === true,
+      ),
+      setCollapsed = useTabsOverflow()?.setCollapsed;
+    useIsomorphicLayoutEffect(() => {
+      setCollapsed?.(showOverflowMenu);
+      return () => setCollapsed?.(false);
+    }, [showOverflowMenu, setCollapsed]);
+    let menuTriggerHadFocusRef = reactTabs.useRef(false);
+    useIsomorphicLayoutEffect(() => {
+      if (!showOverflowMenu && menuTriggerHadFocusRef.current) {
+        menuTriggerHadFocusRef.current = false;
+        ref.current
+          ?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+          ?.focus();
+      }
+    }, [showOverflowMenu]);
+    return (
+      <jsxrZ.Fragment>
+        {[<baseTabs.List
+            ref={value}
+            activateOnFocus={activateOnFocus}
+            {...props}
+            {...getControlSizeAttributes(size)}
+            {...(getInertProps(showOverflowMenu) as React.HTMLAttributes<HTMLDivElement>)}
+            {...(showOverflowMenu
+              ? {
+                  [TABS_STASHED_ATTRIBUTE]: "",
+                }
+              : null)}
+            className={cn(
+              tabsListBaseClasses,
+              tabsFirstTabIndicatorClasses,
+              tabsLastTabIndicatorClasses,
+              flush ? tabsFlushClasses : "",
+              className,
+              showOverflowMenu && stashedTabsClasses,
+            )}
+          />, showOverflowMenu ? (
+            <TabsListMenu
+              size={size}
+              aria-label={props["aria-label"]}
+              aria-labelledby={props["aria-labelledby"]}
+              listRef={ref}
+              triggerHadFocusRef={menuTriggerHadFocusRef}
+            />
+          ) : null]}
+      </jsxrZ.Fragment>
+    );
+  },
+);
+const tabBaseClasses: string = "relative isolate inline-flex shrink-0 items-center justify-center gap-1.5 rounded-none h-control px-md cds-reset whitespace-nowrap select-none outline-none focus-visible:outline-hidden bg-transparent text-body font-medium text-muted before:absolute before:inset-y-0 before:inset-x-px before:rounded before:-z-[1] before:transition-shadow before:duration-fast [&:not([data-active]):not([data-disabled])]:hover:text-secondary [&:not([data-active]):not([data-disabled])]:hover:before:bg-fill-ghost-hover data-[active]:text-primary data-[active]:before:bg-fill-ghost-hover focus-visible:before:shadow-focus data-[disabled]:opacity-disabled data-[disabled]:pointer-events-none";
+const disabledTabPointerClasses: string = "data-[disabled]:pointer-events-auto";
+const TabsTab: ForwardComponent<HTMLButtonElement, TabsTabProps> = reactTabs.forwardRef(
+  (
+    {
+      className: className,
+      children: children,
+      disabledReason: disabledReason,
+      disabledReasonSide: disabledReasonSide,
+      "aria-describedby": ariaDescribedby,
+      ...props
+    }: TabsTabProps,
+    forwardedRef: React.ForwardedRef<HTMLButtonElement>,
+  ) => {
+    let value = reactTabs.useId(),
+      showDisabledReason =
+        !!props.disabled && hasDisabledReason(disabledReason),
+      registerTab = useTabsOverflow()?.registerTab,
+      { value: tabValue } = props,
+      ref = reactTabs.useRef<HTMLElement | null>(null),
+      callback = reactTabs.useCallback(
+        (tabElement: HTMLElement | null) => {
+          registerTab?.(tabValue, tabElement, ref.current);
+          ref.current = tabElement;
+        },
+        [registerTab, tabValue],
+      ),
+      mergedRef = useMergedRefs(forwardedRef, callback),
+      tab = (
+        <baseTabs.Tab
+          ref={mergedRef}
+          {...props}
+          aria-describedby={
+            showDisabledReason
+              ? [ariaDescribedby, value].filter(Boolean).join(" ")
+              : ariaDescribedby
+          }
+          className={cn(
+            tabBaseClasses,
+            showDisabledReason ? disabledTabPointerClasses : undefined,
+            className,
+          )}
+          onMouseDown={withRepeatedClickSelectionPrevention(
+            props.onMouseDown,
+          )}
+        >
+          {[children, disabledReason !== undefined && (
+              <DisabledReasonAnnouncement
+                id={value}
+                reason={showDisabledReason ? disabledReason : undefined}
+              />
+            )]}
+        </baseTabs.Tab>
+      );
+    if (disabledReason === undefined) {
+      return tab;
+    }
+    return (
+      <Tooltip
+        content={showDisabledReason ? disabledReason : undefined}
+        side={disabledReasonSide}
+        multiline={true}
+        hoverable={false}
+        closeOnClick={false}
+        openOnHandedBackFocus={true}
+      >
+        {tab}
+      </Tooltip>
+    );
+  },
+);
+const TabsPanel: ForwardComponent<HTMLDivElement, TabsPanelProps> = reactTabs.forwardRef(
+  (
+    { className: className, ...props }: TabsPanelProps,
+    forwardedRef: React.ForwardedRef<HTMLDivElement>,
+  ) => (
+    <baseTabs.Panel
+      ref={forwardedRef}
+      {...props}
+      className={cn(
+        "cds-reset outline-none focus-visible:outline-hidden",
+        className,
+      )}
+    />
+  ),
+);
+const TabsRoot: ForwardComponent<HTMLDivElement, TabsRootProps> = reactTabs.forwardRef(
+  (props: TabsRootProps, forwardedRef: React.ForwardedRef<HTMLDivElement>) => {
+    let {
+        value: value,
+        defaultValue: defaultValue,
+        onValueChange: onValueChange,
+      } = props,
+      [internalValue, setInternalValue] = reactTabs.useState<unknown>(
+        defaultValue === undefined ? 0 : defaultValue,
+      ),
+      selectedValue = value === undefined ? internalValue : value,
+      callback = reactTabs.useCallback(
+        (
+          nextValue: unknown,
+          changeDetails: import("@base-ui/react/tabs").Tabs.Root.ChangeEventDetails,
+        ) => {
+          onValueChange?.(nextValue, changeDetails);
+          if (!changeDetails.isCanceled) {
+            setInternalValue(nextValue);
+          }
+        },
+        [onValueChange],
+      ),
+      ref = reactTabs.useRef(new Map<unknown, HTMLElement>()),
+      registerTab = reactTabs.useCallback(
+        (
+          tabValue: unknown,
+          tabElement: HTMLElement | null,
+          previousElement: HTMLElement | null,
+        ) => {
+          if (tabElement === null) {
+            if (ref.current.get(tabValue) === previousElement) {
+              ref.current.delete(tabValue);
+            }
+            return;
+          }
+          ref.current.set(tabValue, tabElement);
+        },
+        [],
+      ),
+      getTabs = reactTabs.useCallback(() => ref.current, []),
+      activateTab = reactTabs.useCallback((tabValue: unknown) => {
+        ref.current.get(tabValue)?.click();
+      }, []),
+      [isCollapsed, setIsCollapsed] = reactTabs.useState(false),
+      memo = reactTabs.useMemo(
+        () => ({
+          value: selectedValue,
+          registerTab: registerTab,
+          tabs: getTabs,
+          activate: activateTab,
+          setCollapsed: setIsCollapsed,
+        }),
+        [selectedValue, registerTab, getTabs, activateTab],
+      ),
+      className = props.className;
+    return (
+      <tabsOverflowContext.Provider value={memo}>
+        <baseTabs.Root
+          ref={forwardedRef}
+          data-cds={"Tabs"}
+          data-collapsed={isCollapsed ? "" : undefined}
+          {...props}
+          className={
+            typeof className === "function"
+              ? (tabState: import("@base-ui/react/tabs").Tabs.Root.State) =>
+                  cn(
+                    isCollapsed && "min-w-0 max-w-full",
+                    className(tabState),
+                  )
+              : cn(isCollapsed && "min-w-0 max-w-full", className)
+          }
+          onValueChange={callback}
+        />
+      </tabsOverflowContext.Provider>
+    );
+  },
+);
+const Tabs: {
   Root: typeof TabsRoot;
   List: typeof TabsList;
   Tab: typeof TabsTab;
   Panel: typeof TabsPanel;
+} = {
+  Root: TabsRoot,
+  List: TabsList,
+  Tab: TabsTab,
+  Panel: TabsPanel,
 };
 function applyTabFlexCorrection(
   element: HTMLElement,
@@ -575,288 +818,16 @@ export {
 };
 export function installUiTabs(): () => void {
   return () => {
-    reactuP = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    tabsOverflowContext = reactuP.createContext<TabsOverflowState | null>(null);
-    TABS_STASHED_ATTRIBUTE = "data-cds-stashed";
-    TABS_MENU_TRIGGER_ID = "tabs-menu-trigger";
-    TABS_MENU_LABEL_ID = "tabs-menu-label";
     initializeSafeObservers();
     initializeIsomorphicLayoutEffect();
-    reactForUiTabs = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxForUiTabs = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    TAB_SELECTOR = '[role="tab"]';
-    TAB_TEXT_EXCLUDED_SELECTOR =
-      '[aria-hidden="true"], [hidden], [data-cds-disabled-reason], [role="img"], svg, .sr-only';
     (
       TabsListMenu as typeof TabsListMenu & {
         displayName?: string;
       }
     ).displayName = "Tabs.ListMenu";
-    reactTabs = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxrZ = toModuleNamespace(loadJsxNamespace(), 1);
-    tabsListBaseClasses = "flex items-center font-sans";
-    tabsFirstTabIndicatorClasses =
-      "data-[orientation=horizontal]:[&>[role=tab]:first-child]:before:start-0 data-[orientation=horizontal]:[&>:first-child>[data-orientation][role=tab]:first-child]:before:start-0 data-[orientation=horizontal]:[&>:first-child>:first-child>[data-orientation][role=tab]:first-child]:before:start-0";
-    tabsLastTabIndicatorClasses =
-      "data-[orientation=horizontal]:[&>[role=tab]:last-child]:before:end-0 data-[orientation=horizontal]:[&>:last-child>[data-orientation][role=tab]:last-child]:before:end-0 data-[orientation=horizontal]:[&>:last-child>:last-child>[data-orientation][role=tab]:last-child]:before:end-0";
-    tabsFlushClasses = "-ml-pad-md";
-    stashedTabsClasses =
-      "invisible absolute size-0 min-h-0 min-w-0 max-w-none overflow-hidden";
-    TABS_OVERFLOW_RECHECK_MS = 500;
-    TabsList = reactTabs.forwardRef(
-      (
-        {
-          className: className,
-          flush: flush,
-          size: size,
-          activateOnFocus = true,
-          ...props
-        }: TabsListProps,
-        forwardedRef: React.ForwardedRef<HTMLDivElement>,
-      ) => {
-        let ref = reactTabs.useRef<HTMLElement | null>(null),
-          value = useMergedRefs(forwardedRef, ref),
-          fitPolicy = useCompactableControl(),
-          showOverflowMenu = useTabsOverflowMenu(
-            ref,
-            props["aria-label"] ?? props["aria-labelledby"],
-            fitPolicy.compact,
-            fitPolicy.exactFit === true,
-          ),
-          setCollapsed = useTabsOverflow()?.setCollapsed;
-        useIsomorphicLayoutEffect(() => {
-          setCollapsed?.(showOverflowMenu);
-          return () => setCollapsed?.(false);
-        }, [showOverflowMenu, setCollapsed]);
-        let menuTriggerHadFocusRef = reactTabs.useRef(false);
-        useIsomorphicLayoutEffect(() => {
-          if (!showOverflowMenu && menuTriggerHadFocusRef.current) {
-            menuTriggerHadFocusRef.current = false;
-            ref.current
-              ?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
-              ?.focus();
-          }
-        }, [showOverflowMenu]);
-        return (
-          <jsxrZ.Fragment>
-            {[<baseTabs.List
-                ref={value}
-                activateOnFocus={activateOnFocus}
-                {...props}
-                {...getControlSizeAttributes(size)}
-                {...(getInertProps(showOverflowMenu) as React.HTMLAttributes<HTMLDivElement>)}
-                {...(showOverflowMenu
-                  ? {
-                      [TABS_STASHED_ATTRIBUTE]: "",
-                    }
-                  : null)}
-                className={cn(
-                  tabsListBaseClasses,
-                  tabsFirstTabIndicatorClasses,
-                  tabsLastTabIndicatorClasses,
-                  flush ? tabsFlushClasses : "",
-                  className,
-                  showOverflowMenu && stashedTabsClasses,
-                )}
-              />, showOverflowMenu ? (
-                <TabsListMenu
-                  size={size}
-                  aria-label={props["aria-label"]}
-                  aria-labelledby={props["aria-labelledby"]}
-                  listRef={ref}
-                  triggerHadFocusRef={menuTriggerHadFocusRef}
-                />
-              ) : null]}
-          </jsxrZ.Fragment>
-        );
-      },
-    );
     TabsList.displayName = "Tabs.List";
-    tabBaseClasses =
-      "relative isolate inline-flex shrink-0 items-center justify-center gap-1.5 rounded-none h-control px-md cds-reset whitespace-nowrap select-none outline-none focus-visible:outline-hidden bg-transparent text-body font-medium text-muted before:absolute before:inset-y-0 before:inset-x-px before:rounded before:-z-[1] before:transition-shadow before:duration-fast [&:not([data-active]):not([data-disabled])]:hover:text-secondary [&:not([data-active]):not([data-disabled])]:hover:before:bg-fill-ghost-hover data-[active]:text-primary data-[active]:before:bg-fill-ghost-hover focus-visible:before:shadow-focus data-[disabled]:opacity-disabled data-[disabled]:pointer-events-none";
-    disabledTabPointerClasses = "data-[disabled]:pointer-events-auto";
-    TabsTab = reactTabs.forwardRef(
-      (
-        {
-          className: className,
-          children: children,
-          disabledReason: disabledReason,
-          disabledReasonSide: disabledReasonSide,
-          "aria-describedby": ariaDescribedby,
-          ...props
-        }: TabsTabProps,
-        forwardedRef: React.ForwardedRef<HTMLButtonElement>,
-      ) => {
-        let value = reactTabs.useId(),
-          showDisabledReason =
-            !!props.disabled && hasDisabledReason(disabledReason),
-          registerTab = useTabsOverflow()?.registerTab,
-          { value: tabValue } = props,
-          ref = reactTabs.useRef<HTMLElement | null>(null),
-          callback = reactTabs.useCallback(
-            (tabElement: HTMLElement | null) => {
-              registerTab?.(tabValue, tabElement, ref.current);
-              ref.current = tabElement;
-            },
-            [registerTab, tabValue],
-          ),
-          mergedRef = useMergedRefs(forwardedRef, callback),
-          tab = (
-            <baseTabs.Tab
-              ref={mergedRef}
-              {...props}
-              aria-describedby={
-                showDisabledReason
-                  ? [ariaDescribedby, value].filter(Boolean).join(" ")
-                  : ariaDescribedby
-              }
-              className={cn(
-                tabBaseClasses,
-                showDisabledReason ? disabledTabPointerClasses : undefined,
-                className,
-              )}
-              onMouseDown={withRepeatedClickSelectionPrevention(
-                props.onMouseDown,
-              )}
-            >
-              {[children, disabledReason !== undefined && (
-                  <DisabledReasonAnnouncement
-                    id={value}
-                    reason={showDisabledReason ? disabledReason : undefined}
-                  />
-                )]}
-            </baseTabs.Tab>
-          );
-        if (disabledReason === undefined) {
-          return tab;
-        }
-        return (
-          <Tooltip
-            content={showDisabledReason ? disabledReason : undefined}
-            side={disabledReasonSide}
-            multiline={true}
-            hoverable={false}
-            closeOnClick={false}
-            openOnHandedBackFocus={true}
-          >
-            {tab}
-          </Tooltip>
-        );
-      },
-    );
     TabsTab.displayName = "Tabs.Tab";
-    TabsPanel = reactTabs.forwardRef(
-      (
-        { className: className, ...props }: TabsPanelProps,
-        forwardedRef: React.ForwardedRef<HTMLDivElement>,
-      ) => (
-        <baseTabs.Panel
-          ref={forwardedRef}
-          {...props}
-          className={cn(
-            "cds-reset outline-none focus-visible:outline-hidden",
-            className,
-          )}
-        />
-      ),
-    );
     TabsPanel.displayName = "Tabs.Panel";
-    TabsRoot = reactTabs.forwardRef(
-      (props: TabsRootProps, forwardedRef: React.ForwardedRef<HTMLDivElement>) => {
-        let {
-            value: value,
-            defaultValue: defaultValue,
-            onValueChange: onValueChange,
-          } = props,
-          [internalValue, setInternalValue] = reactTabs.useState<unknown>(
-            defaultValue === undefined ? 0 : defaultValue,
-          ),
-          selectedValue = value === undefined ? internalValue : value,
-          callback = reactTabs.useCallback(
-            (
-              nextValue: unknown,
-              changeDetails: import("@base-ui/react/tabs").Tabs.Root.ChangeEventDetails,
-            ) => {
-              onValueChange?.(nextValue, changeDetails);
-              if (!changeDetails.isCanceled) {
-                setInternalValue(nextValue);
-              }
-            },
-            [onValueChange],
-          ),
-          ref = reactTabs.useRef(new Map<unknown, HTMLElement>()),
-          registerTab = reactTabs.useCallback(
-            (
-              tabValue: unknown,
-              tabElement: HTMLElement | null,
-              previousElement: HTMLElement | null,
-            ) => {
-              if (tabElement === null) {
-                if (ref.current.get(tabValue) === previousElement) {
-                  ref.current.delete(tabValue);
-                }
-                return;
-              }
-              ref.current.set(tabValue, tabElement);
-            },
-            [],
-          ),
-          getTabs = reactTabs.useCallback(() => ref.current, []),
-          activateTab = reactTabs.useCallback((tabValue: unknown) => {
-            ref.current.get(tabValue)?.click();
-          }, []),
-          [isCollapsed, setIsCollapsed] = reactTabs.useState(false),
-          memo = reactTabs.useMemo(
-            () => ({
-              value: selectedValue,
-              registerTab: registerTab,
-              tabs: getTabs,
-              activate: activateTab,
-              setCollapsed: setIsCollapsed,
-            }),
-            [selectedValue, registerTab, getTabs, activateTab],
-          ),
-          className = props.className;
-        return (
-          <tabsOverflowContext.Provider value={memo}>
-            <baseTabs.Root
-              ref={forwardedRef}
-              data-cds={"Tabs"}
-              data-collapsed={isCollapsed ? "" : undefined}
-              {...props}
-              className={
-                typeof className === "function"
-                  ? (tabState: import("@base-ui/react/tabs").Tabs.Root.State) =>
-                      cn(
-                        isCollapsed && "min-w-0 max-w-full",
-                        className(tabState),
-                      )
-                  : cn(isCollapsed && "min-w-0 max-w-full", className)
-              }
-              onValueChange={callback}
-            />
-          </tabsOverflowContext.Provider>
-        );
-      },
-    );
     TabsRoot.displayName = "Tabs.Root";
-    Tabs = {
-      Root: TabsRoot,
-      List: TabsList,
-      Tab: TabsTab,
-      Panel: TabsPanel,
-    };
   };
 }

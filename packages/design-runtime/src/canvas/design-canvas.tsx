@@ -7,7 +7,7 @@ import {
   type Dynamic,
 } from "../runtime-types";
 import { initializeDesignKeyboardBindings } from "../application/document-root";
-import { CanvasImagePlacementError, imagePlacementRejectionReason, jsx_Gn, validateCanvasPlacedImage } from "../assets/image-placement";
+import { CanvasImagePlacementError, imagePlacementRejectionReason, jsx_Gn, validateCanvasPlacedImage } from "./image-placement";
 import { annotationColor, CanvasAnnotationShapeStyleLineArrowPenConfig } from "./annotation-shape-style";
 import { artboardTextSnapshotLimit } from "./content-snapshots";
 import { createDesignContextPublisher } from "./context-publisher";
@@ -41,7 +41,7 @@ import { useCanvasKeyboardFocus } from "./keyboard-focus";
 import { keyboardNavigationMode } from "./keyboard-navigation";
 import { applyCanvasManifestHistory, canvasHistoryAnnouncementMode, compatibleRestoredCanvasLaunch, filterSettingHistoryStep, repairCanvasLaunchAfterDeletion } from "./manifest-history";
 import { groupNavigableArtboards, initialFocusedArtboard, prototypeFileFromPlaceFragment } from "./navigation";
-import { assignImplicitFirstCanvasPage, isCanvasPageMatch, neighboringCanvasPageId, remainingCanvasPageObjects, restoreCanvasPageSpec, retargetCanvasPageHistory } from "./page-operations";
+import { assignImplicitFirstCanvasPage, neighboringCanvasPageId, remainingCanvasPageObjects, restoreCanvasPageSpec, retargetCanvasPageHistory } from "./page-operations";
 import { avoidPastedObjectCollisions, defaultPlacedImageSize, droppedImageLabel, droppedImageMarkup, droppedImagePlacement, insertBlankArtboardMarkup, pasteCascadeStep, pastedObjectsBounds, pastedObjectsOrigin, pointerCoordinates, safeDroppedImageAltText, visibleArtboardCenter } from "./paste-placement";
 import { getPhoneCanvasStorage, phoneCanvasStorageKey, usePhoneCanvasVisibility, wasPhoneCanvasKilled } from "./phone-visibility";
 import { classifyPlaceLink } from "./place-link";
@@ -139,7 +139,7 @@ import { createStoredZip } from "../export/stored-zip";
 import { collectExportUploadedAssets, fetchExportAsset } from "../export/uploaded-assets";
 import { clippedArtboardsMessage, emptyExportTailMessage, fontSubstitutionWarnings, formatArtboardNames, getArtboardCaptureMode, getArtboardCaptureOptions } from "../export/warnings";
 import { FindBar } from "../find/bar";
-import { annotationTransformSnapshot, artboardTransformSnapshot } from "../geometry/selection-transform";
+import { annotationTransformSnapshot, artboardTransformSnapshot } from "../editor/geometry/selection-transform";
 import { fetchBlobAsset, getCachedBlobObjectUrl } from "../platform/blob-cache";
 import { CdsIsland } from "../platform/cds-island";
 import { isLoadingArtboardHtml, shouldStoreArtboardByReference } from "../platform/design-document-adapter";
@@ -206,6 +206,8 @@ import { useCanvasLayerIndex } from "./design-canvas/layer-index";
 import { useCanvasPlaceNavigation } from "./design-canvas/place-navigation";
 import { canvasNeedsPageMessage, fitArtboardsLabel, pageHasNoArtboardsMessage } from "./design-canvas/messages";
 import { canvasSelectionsEqual, emptyCanvasFileSet, emptyCanvasSelectionFiles, installCanvasShared, noopCanvasSubscription, zeroCanvasRevision } from "./design-canvas/shared";
+import type { Artboard } from "../contracts/canvas";
+import type { CanvasAnnotation } from "../contracts/canvas";
 
 var MemoizedCanvasZoomControl: Dynamic;
 var MemoizedCanvasSaveIndicator: Dynamic;
@@ -368,7 +370,7 @@ function DesignCanvas({
   const pendingFrameSelectionStateRef: Dynamic = (0, React.useRef)(null);
   let framePointerRef: Dynamic = (0, React.useRef)(null),
     startFrameTransition: Dynamic = (0, React.useCallback)(
-      (fileKey?: Dynamic, transitionPromise?: Dynamic, source?: Dynamic): Dynamic => {
+      (fileKey?: string, transitionPromise?: Dynamic, source?: Dynamic): Dynamic => {
         let transitionComplete: Dynamic = Promise.all([
             transitionPromise.catch((): Dynamic => {}),
             source.ended,
@@ -399,7 +401,7 @@ function DesignCanvas({
       [],
     ),
     recordCoverPress: Dynamic = (0, React.useCallback)(
-      (fileKey?: Dynamic, point?: Dynamic): Dynamic => {
+      (fileKey?: string, point?: Dynamic): Dynamic => {
         framePointerRef.current = {
           file: fileKey,
           x: point.x,
@@ -684,7 +686,7 @@ function DesignCanvas({
       [applyCanvasSelection, abandonSelectionGesture],
     ),
     handleBoxEvent: Dynamic = (0, React.useCallback)(
-      (fileKey?: Dynamic, boxOptions?: Dynamic): Dynamic => {
+      (fileKey?: string, boxOptions?: Dynamic): Dynamic => {
         cancelSelectionSession({
           type: boxOptions.type,
           file: fileKey,
@@ -981,7 +983,7 @@ function DesignCanvas({
       let [artboards]: Dynamic = currentSelection.artboards;
       return (
         activePageContentsRef.current.artboards.find(
-          (artboard?: Dynamic): Dynamic =>
+          (artboard: Artboard): Dynamic =>
             artboard.file === artboards && !artboard.frameless,
         ) ?? null
       );
@@ -990,7 +992,7 @@ function DesignCanvas({
       (): Dynamic => {
         if (focusedArtboardState != null) return focusedArtboardState;
         if (phoneCanvas && editable) return null;
-        let isCurrentPageArtboard: Dynamic = (artboard?: Dynamic): Dynamic =>
+        let isCurrentPageArtboard: Dynamic = (artboard: Artboard): Dynamic =>
             designPageId(artboard, canvasDocumentState.pages) === activePageId,
           focusedArtboard: Dynamic = canvasDocumentState.artboards.find(
             (file?: Dynamic): Dynamic => file.file === filePath,
@@ -998,7 +1000,7 @@ function DesignCanvas({
         return focusedArtboard && isCurrentPageArtboard(focusedArtboard)
           ? filePath
           : (canvasDocumentState.artboards.find(
-              (artboard?: Dynamic): Dynamic =>
+              (artboard: Artboard): Dynamic =>
                 isCurrentPageArtboard(artboard) && !artboard.frameless,
             )?.file ?? null);
       },
@@ -1209,7 +1211,7 @@ function DesignCanvas({
   });
   let artboardLifecycleRef: Dynamic = (0, React.useRef)(null),
     handleArtboardReady: Dynamic = (0, React.useCallback)(
-      (fileKey?: Dynamic): Dynamic => {
+      (fileKey: string): Dynamic => {
         artboardLifecycleRef.current?.booted(fileKey);
         frameSelectionRef.current === fileKey && (frameSelectionRef.current = null);
         frameSelection.resetSequence(fileKey);
@@ -1343,7 +1345,7 @@ function DesignCanvas({
       0,
     ),
     handleArtboardLifecycle: Dynamic = (0, React.useCallback)(
-      (fileKey?: Dynamic, entry?: Dynamic, context?: Dynamic): Dynamic => {
+      (fileKey?: string, entry?: Dynamic, context?: Dynamic): Dynamic => {
         let historySession: Dynamic = sessionHistoryRef.current;
         entry == null
           ? (artboardEntriesRef.current.delete(fileKey),
@@ -1547,7 +1549,7 @@ function DesignCanvas({
     };
   }, [selectedFile, selectionChangeTick, modelChangeTick, historyDirty]);
   let markSelectionFile: Dynamic = (0, React.useCallback)(
-      (fileKey?: Dynamic): Dynamic => {
+      (fileKey: string): Dynamic => {
         pendingSelectionFilesRef.current.add(fileKey);
         setModelChangeTick((tick?: Dynamic): Dynamic => tick + 1);
       },
@@ -1991,12 +1993,12 @@ function DesignCanvas({
         let artboards: Dynamic = activePageContentsRef.current.artboards;
         return context != null
           ? artboards.find(
-              (artboard?: Dynamic): Dynamic => artboard.file === context,
+              (artboard: Artboard): Dynamic => artboard.file === context,
             )
           : [...artboards]
               .reverse()
               .find(
-                (artboard?: Dynamic): Dynamic =>
+                (artboard: Artboard): Dynamic =>
                   !(artboard.frameless && artboard.file !== activeArtboardRef.current) &&
                   input >= artboard.x &&
                   input <= artboard.x + artboard.w &&
@@ -2283,7 +2285,7 @@ function DesignCanvas({
     canvasContainerRef,
   });
   let expandArtboard: Dynamic = (0, React.useCallback)(
-      (fileKey?: Dynamic, cameraState?: Dynamic): Dynamic => {
+      (fileKey?: string, cameraState?: Dynamic): Dynamic => {
         let artboard: Dynamic = canvasDocumentState.artboards.find(
           (candidate?: Dynamic): Dynamic => candidate.file === fileKey,
         );
@@ -2302,7 +2304,7 @@ function DesignCanvas({
     expandArtboardRef: Dynamic = (0, React.useRef)(expandArtboard);
   expandArtboardRef.current = expandArtboard;
   let openCanvasFile: Dynamic = useLatestCallback(
-      (fileKey?: Dynamic): Dynamic => afterLeavingEdit((): Dynamic => navigateToFile(fileKey)),
+      (fileKey: string): Dynamic => afterLeavingEdit((): Dynamic => navigateToFile(fileKey)),
     ),
     duplicateArtboards: Dynamic = (0, React.useRef)(
       (): Dynamic => {},
@@ -2919,7 +2921,7 @@ function DesignCanvas({
             persistCanvasState({
               ...documentStateRef.current,
               annotations: annotations.filter(
-                (annotation?: Dynamic): Dynamic => !input.notes.has(annotation.id),
+                (annotation: CanvasAnnotation): Dynamic => !input.notes.has(annotation.id),
               ),
             }),
             announce(
@@ -3049,13 +3051,13 @@ function DesignCanvas({
     buildClipboardText: Dynamic = (0, React.useCallback)(
       (input?: Dynamic, options?: Dynamic): Dynamic => {
         let artboardLabels: Dynamic = activePageContentsRef.current.artboards
-            .filter((artboard?: Dynamic): Dynamic => input.has(artboard.file))
+            .filter((artboard: Artboard): Dynamic => input.has(artboard.file))
             .map(
-              (artboard?: Dynamic): Dynamic =>
+              (artboard: Artboard): Dynamic =>
                 artboard.title || artboard.file.replace(/\.dc\.html$/, ""),
             ),
           annotationLabels: Dynamic = (activePageContentsRef.current.annotations ?? [])
-            .filter((annotation?: Dynamic): Dynamic => options.has(annotation.id))
+            .filter((annotation: CanvasAnnotation): Dynamic => options.has(annotation.id))
             .map(
               (annotation?: Dynamic): Dynamic =>
                 isShapeAnnotation(annotation)
@@ -3245,7 +3247,7 @@ function DesignCanvas({
   let fitArtboardsInViewport: Dynamic = (0, React.useCallback)(
     (input?: Dynamic): Dynamic =>
       cameraController.glide(
-        (artboard?: Dynamic): Dynamic =>
+        (artboard: Artboard): Dynamic =>
           isArtboardInViewport(artboard, input, canvasViewport()),
       ),
     [cameraController, canvasViewport],
@@ -3342,7 +3344,7 @@ function DesignCanvas({
           matchingArtboard: Dynamic = findArtboardByName(
             manifest.artboards,
             input,
-            (artboard?: Dynamic): Dynamic =>
+            (artboard: Artboard): Dynamic =>
               designPageId(artboard, manifest.pages) ===
               activePageIdRef.current,
           );
@@ -3356,11 +3358,11 @@ function DesignCanvas({
               ...new Set(
                 manifest.artboards
                   .filter(
-                    (artboard?: Dynamic): Dynamic =>
+                    (artboard: Artboard): Dynamic =>
                       componentNameForFile(artboard.file) === componentNameForFile(input),
                   )
                   .map(
-                    (artboard?: Dynamic): Dynamic =>
+                    (artboard: Artboard): Dynamic =>
                       designPageId(artboard, manifest.pages),
                   ),
               ),
@@ -3469,7 +3471,7 @@ function DesignCanvas({
         if (
           !(input.size === 0
             ? options.size > 0
-            : [...input].some((file?: Dynamic): Dynamic => {
+            : [...input].some((file: string): Dynamic => {
                 let content: Dynamic = files[file];
                 return (
                   typeof content == "string" &&
@@ -3882,7 +3884,7 @@ function DesignCanvas({
                           exportActions={{
                             onExportArtboard: (file: string, scale: number) => exportFullscreenCapture(file, { kind: "png", scale }, false),
                             onExportArtboardPdf: (file: string) => exportFullscreenCapture(file, { kind: "pdf" }, false),
-                            onExportArtboardHtmlZip: (file: Dynamic) => { exportArtboardHtmlZip(file); },
+                            onExportArtboardHtmlZip: (file: string) => { exportArtboardHtmlZip(file); },
                             onExportAllArtboardsPdf: () => { exportPagePdf(); },
                           }}
                           onFitChange={(fit: boolean) => setFullscreenView(

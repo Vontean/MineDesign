@@ -15,6 +15,8 @@ import { type Dynamic } from "../../runtime-types";
 import { uiMessage } from "@minedesign/contracts/ui-messages";
 import { existingThumbnailMessage, fitArtboardsLabel, loosePiecePlaybackMessage, loosePieceRenameHint, oversizedThumbnailMessage, singleArtboardPngCopyMessage, singleArtboardSvgCopyMessage, staticArtboardPlaybackMessage } from "./messages";
 import { emptyCanvasSelectionFiles } from "./shared";
+import type { CanvasAnnotation } from "../../contracts/canvas";
+import type { Artboard } from "../../contracts/canvas";
 
 interface ArtboardMenuOptions {
   readonly doc: Dynamic;
@@ -256,7 +258,7 @@ function buildAnnotationContextMenu(deps: AnnotationMenuOptions, annotationId?: 
             : emptyCanvasSelectionFiles,
           objectCount: Dynamic = noteCount + targetFiles.size,
           targetAnnotations: Dynamic = (deps.manifest.current.annotations ?? []).filter(
-            (annotation?: Dynamic): Dynamic => targetSelection.notes.has(annotation.id),
+            (annotation: CanvasAnnotation): Dynamic => targetSelection.notes.has(annotation.id),
           ),
           flipRefusal: Dynamic = (axis?: Dynamic): Dynamic => {
             if (isInSelection && selection.elements.size > 0) return;
@@ -296,7 +298,7 @@ function buildAnnotationContextMenu(deps: AnnotationMenuOptions, annotationId?: 
           },
           ...(!(isInSelection && selection.elements.size > 0) &&
           targetAnnotations.every(
-            (annotation?: Dynamic): Dynamic => annotation.kind === undefined,
+            (annotation: CanvasAnnotation): Dynamic => annotation.kind === undefined,
           )
             ? []
             : ["horizontal", "vertical"]
@@ -372,11 +374,11 @@ export function useCanvasContextMenus(options: CanvasMenuOptions) {
     let subject: string;
     if (source.kind === "artboard") {
       items = artboardMenu(source.file, true);
-      subject = options.manifest.current.artboards.find((artboard: Dynamic) => artboard.file === source.file)?.title
+      subject = options.manifest.current.artboards.find((artboard: Artboard) => artboard.file === source.file)?.title
         ?? source.file.replace(/\.dc\.html$/, "");
     } else if (source.kind === "object") {
       items = annotationMenu(source.id);
-      subject = annotationRows.find((annotation: Dynamic) => annotation.id === source.id)?.label ?? "Object";
+      subject = annotationRows.find((annotation: CanvasAnnotation) => annotation.id === source.id)?.label ?? "Object";
     } else {
       options.focusCanvas();
       items = emptyMenu();

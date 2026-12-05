@@ -5,8 +5,12 @@ import type * as Files from "../contracts/file-browser";
 import type * as Application from "../contracts/application";
 /** Restored application module; prepare first, initialize in original order. */
 
-var COMMENT_TARGET_PROPS: { "data-comment-target": string };
-var UNCOMMENTABLE_PROPS: { "data-uncommentable": string };
+const COMMENT_TARGET_PROPS: { "data-comment-target": string } = {
+  "data-comment-target": "",
+};
+const UNCOMMENTABLE_PROPS: { "data-uncommentable": string } = {
+  "data-uncommentable": "",
+};
 function commentAnchorHash(text: string): string {
   let hash = 2166136261;
   for (let index: number = 0; index < text.length; index++) {
@@ -47,13 +51,3 @@ export {
   commentTargetProps,
   UNCOMMENTABLE_PROPS,
 };
-export function installEditorCommentAnchors(): () => void {
-  return () => {
-    COMMENT_TARGET_PROPS = {
-      "data-comment-target": "",
-    };
-    UNCOMMENTABLE_PROPS = {
-      "data-uncommentable": "",
-    };
-  };
-}

@@ -11,26 +11,69 @@ import { getResizeObserverConstructor, initializeIconSupport } from "./foundatio
 import { cn, Icon, initializeClassNames, initializeIcons, initializePointerDismissal, initializeTranslations, useTranslation } from "./interactions";
 import { getDensitySizeIndex, initializeCdsLink, initializeCdsRoot, initializeHrefWhitespace, initializeLinkTargets, useDensity } from "./overlays";
 
-var reactForUiIcons: typeof React;
-var REACT_MEMO_SYMBOL: symbol;
-var REACT_FORWARD_REF_SYMBOL: symbol;
-var pictogramCardRadiusClass: string;
-var leadingIconInsetClasses: Record<"glyph" | "text", string>;
-var leadingIconOutsetClasses: Record<"glyph" | "text", string>;
-var leadingGlyphOutsetClass: string;
-var trailingIconOutsetClasses: Record<"glyph" | "text", string>;
-var trailingGlyphOutsetClass: string;
-var leadingIconSpacingClasses: Record<"glyph" | "text", string>;
-var leadingGlyphSpacingClass: string;
-var reactZQ: typeof React;
-var jsxForUiIcons: typeof import("react/jsx-runtime");
-var calloutSizeByDensity: Record<C.Density, C.ControlSize>;
-var CALLOUT_PICTOGRAM_SIZE: number;
-var calloutVariantClasses: Record<"neutral" | "warning" | "danger", string>;
-var calloutTextClasses: Record<"neutral" | "warning" | "danger", string>;
-var calloutDefaultIcons: Record<"neutral" | "warning" | "danger", string>;
-var reactLinkElements: typeof React;
-var jsxGP: typeof import("react/jsx-runtime");
+const reactForUiIcons: typeof React = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const REACT_MEMO_SYMBOL: symbol = Symbol.for("react.memo");
+const REACT_FORWARD_REF_SYMBOL: symbol = Symbol.for("react.forward_ref");
+const pictogramCardRadiusClass: string = "rounded-composer";
+const leadingIconInsetClasses: Record<"glyph" | "text", string> = {
+  glyph: "ml-[6px] compact:ml-[6px] comfortable:ml-[4px]",
+  text: "ml-[4px] compact:ml-[4px] comfortable:ml-[2px]",
+};
+const leadingIconOutsetClasses: Record<"glyph" | "text", string> = {
+  glyph: "-ml-[6px] compact:-ml-[6px] comfortable:-ml-[4px]",
+  text: "-ml-[4px] compact:-ml-[4px] comfortable:-ml-[2px]",
+};
+const leadingGlyphOutsetClass: string = leadingIconInsetClasses.glyph;
+const trailingIconOutsetClasses: Record<"glyph" | "text", string> = {
+  glyph: "-mr-[4px]",
+  text: "-mr-[2px] compact:-mr-[2px] comfortable:-mr-[4px]",
+};
+const trailingGlyphOutsetClass: string = trailingIconOutsetClasses.glyph;
+const leadingIconSpacingClasses: Record<"glyph" | "text", string> = {
+  glyph:
+    "me-[calc(8px-var(--cds-pad-md))] compact:me-[calc(8px-var(--cds-pad-md))] comfortable:me-[calc(4px-var(--cds-pad-md))]",
+  text: "me-[calc(6px-var(--cds-pad-md))] compact:me-[calc(6px-var(--cds-pad-md))] comfortable:me-[calc(5px-var(--cds-pad-md))]",
+};
+const leadingGlyphSpacingClass: string = leadingIconSpacingClasses.glyph;
+const reactZQ: typeof React = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxForUiIcons: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const calloutSizeByDensity: Record<C.Density, C.ControlSize> = {
+  comfortable: "sm",
+  compact: "base",
+};
+const CALLOUT_PICTOGRAM_SIZE: number = 64;
+const calloutVariantClasses: Record<"neutral" | "warning" | "danger", string> = {
+  neutral:
+    "bg-surface-1 text-primary shadow-card-ring [--cds-prose-code-color:var(--cds-text-danger)] [--cds-prose-marker-color:var(--cds-text-secondary)]",
+  warning:
+    "bg-warning text-warning shadow-ring-warning [--cds-prose-code-color:currentColor] [--cds-prose-marker-color:currentColor]",
+  danger:
+    "bg-danger text-danger shadow-ring-danger [--cds-prose-code-color:currentColor] [--cds-prose-marker-color:currentColor]",
+};
+const calloutTextClasses: Record<"neutral" | "warning" | "danger", string> = {
+  neutral: "text-secondary",
+  warning: "",
+  danger: "",
+};
+const calloutDefaultIcons: Record<"neutral" | "warning" | "danger", string> = {
+  neutral: "Info",
+  warning: "Warning",
+  danger: "Warning",
+};
+const reactLinkElements: typeof React = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxGP: typeof import("react/jsx-runtime") = toModuleNamespace(loadJsxNamespace(), 1);
 function isPictogramElement(element: React.ReactNode): boolean {
   if (
     !reactForUiIcons.isValidElement(element) ||
@@ -340,64 +383,6 @@ export function installUiIcons(): () => void {
     initializeCdsRoot();
     initializeIconSupport();
     initializeIcons();
-    reactForUiIcons = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    REACT_MEMO_SYMBOL = Symbol.for("react.memo");
-    REACT_FORWARD_REF_SYMBOL = Symbol.for("react.forward_ref");
-    pictogramCardRadiusClass = "rounded-composer";
-    leadingIconInsetClasses = {
-      glyph: "ml-[6px] compact:ml-[6px] comfortable:ml-[4px]",
-      text: "ml-[4px] compact:ml-[4px] comfortable:ml-[2px]",
-    };
-    leadingIconOutsetClasses = {
-      glyph: "-ml-[6px] compact:-ml-[6px] comfortable:-ml-[4px]",
-      text: "-ml-[4px] compact:-ml-[4px] comfortable:-ml-[2px]",
-    };
-    leadingGlyphOutsetClass = leadingIconInsetClasses.glyph;
-    trailingIconOutsetClasses = {
-      glyph: "-mr-[4px]",
-      text: "-mr-[2px] compact:-mr-[2px] comfortable:-mr-[4px]",
-    };
-    trailingGlyphOutsetClass = trailingIconOutsetClasses.glyph;
-    leadingIconSpacingClasses = {
-      glyph:
-        "me-[calc(8px-var(--cds-pad-md))] compact:me-[calc(8px-var(--cds-pad-md))] comfortable:me-[calc(4px-var(--cds-pad-md))]",
-      text: "me-[calc(6px-var(--cds-pad-md))] compact:me-[calc(6px-var(--cds-pad-md))] comfortable:me-[calc(5px-var(--cds-pad-md))]",
-    };
-    leadingGlyphSpacingClass = leadingIconSpacingClasses.glyph;
-    reactZQ = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxForUiIcons = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    calloutSizeByDensity = {
-      comfortable: "sm",
-      compact: "base",
-    };
-    CALLOUT_PICTOGRAM_SIZE = 64;
-    calloutVariantClasses = {
-      neutral:
-        "bg-surface-1 text-primary shadow-card-ring [--cds-prose-code-color:var(--cds-text-danger)] [--cds-prose-marker-color:var(--cds-text-secondary)]",
-      warning:
-        "bg-warning text-warning shadow-ring-warning [--cds-prose-code-color:currentColor] [--cds-prose-marker-color:currentColor]",
-      danger:
-        "bg-danger text-danger shadow-ring-danger [--cds-prose-code-color:currentColor] [--cds-prose-marker-color:currentColor]",
-    };
-    calloutTextClasses = {
-      neutral: "text-secondary",
-      warning: "",
-      danger: "",
-    };
-    calloutDefaultIcons = {
-      neutral: "Info",
-      warning: "Warning",
-      danger: "Warning",
-    };
     initializeClassNames();
     initializeHrefWhitespace();
     initializeLinkTargets();
@@ -405,10 +390,5 @@ export function installUiIcons(): () => void {
     initializePointerDismissal();
     initializeIcons();
     initializeCdsLink();
-    reactLinkElements = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxGP = toModuleNamespace(loadJsxNamespace(), 1);
   };
 }

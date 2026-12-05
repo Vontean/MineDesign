@@ -15,7 +15,7 @@ var DRAFT_MAX_TOMBSTONES: Dynamic;
 var resolveDraftChannel: Dynamic;
 var DRAFT_MAX_ACTIVE_FILES: Dynamic;
 function createDraftEmitter(
-  path?: Dynamic,
+  path?: string,
   now: Dynamic = Date.now,
 ): Dynamic {
   let channel: Dynamic,

@@ -4,13 +4,25 @@ import type * as Color from "../contracts/color-controls";
 import { loadJsxNamespace, loadReactDomNamespace, loadReactNamespace } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
 
-var jsxColorModePrimitives: typeof import("react/jsx-runtime");
-var reactColorMode: typeof import("react");
-var reactDomColorMode: typeof import("react-dom");
-var jsxColorMode: typeof import("react/jsx-runtime");
-var APP_DENSITY: import("../contracts/controls").Density;
-var rootHtmlAttributes: string;
-var automaticColorModeScript: string;
+const jsxColorModePrimitives: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const reactColorMode: typeof import("react") = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const reactDomColorMode: typeof import("react-dom") = toModuleNamespace(
+  loadReactDomNamespace(),
+  1,
+);
+const jsxColorMode: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const APP_DENSITY: import("../contracts/controls").Density = "comfortable";
+const rootHtmlAttributes: string = 'class="cds-root" data-density="comfortable"';
+const automaticColorModeScript: string = "(function(){var h=document.documentElement;function s(){var t=h.getAttribute('data-theme');if(t==='light'||t==='dark'){h.setAttribute('data-mode',t)}else{h.removeAttribute('data-mode')}}s();if(typeof MutationObserver==='function'){new MutationObserver(s).observe(h,{attributes:true,attributeFilter:['data-theme']})}})();";
 function colorModeBootstrapScript(mode?: "light" | "dark"): string {
   if (mode === undefined) {
     return automaticColorModeScript;
@@ -67,27 +79,3 @@ export {
   reactDomColorMode,
   rootHtmlAttributes,
 };
-export function installUiColorMode(): () => void {
-  return () => {
-    jsxColorModePrimitives = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    reactColorMode = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    reactDomColorMode = toModuleNamespace(
-      loadReactDomNamespace(),
-      1,
-    );
-    jsxColorMode = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    APP_DENSITY = "comfortable";
-    rootHtmlAttributes = 'class="cds-root" data-density="comfortable"';
-    automaticColorModeScript =
-      "(function(){var h=document.documentElement;function s(){var t=h.getAttribute('data-theme');if(t==='light'||t==='dark'){h.setAttribute('data-mode',t)}else{h.removeAttribute('data-mode')}}s();if(typeof MutationObserver==='function'){new MutationObserver(s).observe(h,{attributes:true,attributeFilter:['data-theme']})}})();";
-  };
-}

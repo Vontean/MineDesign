@@ -151,7 +151,7 @@ function useSheetTextFocus(element?: Dynamic, sheetFrame?: Dynamic): Dynamic {
     };
   }, [element, setDetent, holdTextEntryFocus]);
 }
-function useCoveredSheetState(element?: Dynamic): Dynamic {
+function useCoveredSheetState(element: Element): Dynamic {
   (0, reactForUseSheetDismissal.useEffect)((): Dynamic => {
     if (element === null) return;
     let ownerDocument: Dynamic = element.ownerDocument,
@@ -201,7 +201,7 @@ function sheetMutationIsScrollOnly(
   }
   return addedCount > 0 && removedCount > 0 && removedCount <= addedCount;
 }
-function sheetNaturalHeight(element?: Dynamic): Dynamic {
+function sheetNaturalHeight(element: Element): Dynamic {
   let height: Dynamic = element.getBoundingClientRect().height,
     scrollAreas: Dynamic = Array.from(
       element.querySelectorAll(`[${sheetScrollAttribute}]`),

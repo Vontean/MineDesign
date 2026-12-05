@@ -2,7 +2,7 @@
 import {
   type Dynamic,
 } from "../runtime-types";
-import { isFrameCaptureDocument } from "./frame-environment";
+import { isFrameCaptureDocument } from "../platform/frame-environment";
 import { isArtboardFile } from "../platform/file-content";
 
 var resolveDesignFramesReady: Dynamic;

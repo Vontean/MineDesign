@@ -52,13 +52,18 @@ type Fields = Record<string, unknown>;
 export type CanvasHistoryStep =
   | { kind: "move"; moves: { file: string; from: Point; to: Point }[]; anns?: { id: string; from: Point; to: Point }[] }
   | { kind: "resize"; file: string; from: Box; to: Box }
-  | { kind: "transform"; boards: { file: string; from: Fields; to: Fields }[]; anns: { id: string; from: Fields; to: Fields }[] }
+  | {
+      kind: "transform";
+      boards: { file: string; from: Fields; to: Fields }[];
+      anns: { id: string; from: Fields; to: Fields }[];
+      label?: string;
+    }
   | { kind: "rename"; file: string; from?: string; to?: string }
   | { kind: "print"; file: string; from?: string; to?: string }
   | { kind: "paper"; file: string; from?: unknown; to?: unknown }
   | { kind: "guides"; file: string; from?: unknown; to?: unknown }
   | { kind: "cover"; from?: unknown; to?: unknown }
-  | { kind: "page-add"; page: DesignPage; first?: DesignPage }
+  | { kind: "page-add"; page: DesignPage; first?: DesignPage; launch?: CanvasLaunch }
   | { kind: "page-rename"; id: string; from: string; to: string; first?: DesignPage }
   | { kind: "ann-add" | "ann-delete"; spec: CanvasAnnotation; index: number }
   | { kind: "ann-move"; id: string; from: Point; to: Point }
@@ -70,7 +75,12 @@ export type CanvasHistoryStep =
   | { kind: "ann-color"; id: string; from: unknown; to: unknown; cssFrom?: Fields; cssTo?: Fields }
   | { kind: "ann-heads"; id: string; from: Fields; to: Fields }
   | { kind: "ann-css"; id: string; from: Fields; to: Fields; cropFrom?: unknown }
-  | { kind: "ann-src"; id: string; from: { crop?: unknown; [key: string]: unknown }; to: unknown }
+  | {
+      kind: "ann-src";
+      id: string;
+      from: { crop?: unknown; [key: string]: unknown };
+      to: { crop?: unknown; [key: string]: unknown };
+    }
   | {
       kind: "ann-crop";
       id: string;
@@ -83,6 +93,65 @@ export type CanvasHistoryStep =
     }
   | { kind: "radius"; file: string; from: unknown; to: unknown }
   | { kind: "order"; from: string[]; to: string[] };
+
+/** 画板文件与它在清单里的规格。 */
+export interface ArtboardHistoryEntry {
+  file: string;
+  src: string;
+  spec: CanvasArtboard;
+}
+
+/** 被删除的画板，index 是删除前在清单里的位置。 */
+export interface DeletedArtboardEntry extends ArtboardHistoryEntry {
+  index: number;
+}
+
+/** 被删除的批注及其删除前的位置。 */
+export interface AnnotationHistoryEntry {
+  spec: CanvasAnnotation;
+  index: number;
+}
+
+/** 随画板一起删除的页面；relisted 表示撤销时页面已重新出现在清单里。 */
+export interface DeletedPageRecord {
+  spec: DesignPage;
+  index: number;
+  relisted?: boolean;
+}
+
+/** 新增画板（新建、复制、粘贴）；撤销时删掉 entries，重做时写回。 */
+export interface ArtboardAddStep {
+  kind: "add";
+  entries: ArtboardHistoryEntry[];
+  files?: { path: string; src: string }[];
+  moves?: { file: string; from: Point; to: Point }[];
+  annMoves?: { id: string; from: Point; to: Point }[];
+  anns?: CanvasAnnotation[];
+  label?: string;
+  launch?: CanvasLaunch;
+  cover?: unknown;
+}
+
+/** 删除画板（可连带批注与整页）；撤销时写回 entries。 */
+export interface ArtboardDeleteStep {
+  kind: "delete";
+  entries: DeletedArtboardEntry[];
+  anns?: AnnotationHistoryEntry[];
+  page?: DeletedPageRecord;
+  launch?: CanvasLaunch;
+  cover?: unknown;
+}
+
+/** 画板内 Tweaks 的整体改动。 */
+export interface TweakStep {
+  kind: "tweak";
+  file: string;
+  from: Fields;
+  to: Fields;
+}
+
+/** 撤销栈里的一步：清单级步骤，加上需要写文件的增删与 Tweaks。 */
+export type CanvasHistoryOp = CanvasHistoryStep | ArtboardAddStep | ArtboardDeleteStep | TweakStep;
 
 /** 默认的第一页。 */
 export const defaultCanvasPage: Readonly<DesignPage> = Object.freeze({

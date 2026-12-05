@@ -1,5 +1,5 @@
 import { CanvasAnnotationShapeStyleLineArrowPenConfig } from "../annotation-shape-style";
-import { CanvasImagePlacementError } from "../../assets/image-placement";
+import { CanvasImagePlacementError } from "../image-placement";
 import { CanvasWorkingStateJoin } from "../working-state";
 import { CanvasWorkingStatePrint } from "../working-state";
 import { CanvasWorkingStateReplace } from "../working-state";
@@ -51,13 +51,16 @@ import { updateAnnotationTextStyle } from "../../platform/file-content";
 import { updateAnnotationVideo } from "../../platform/file-content";
 import { uploadDesignFile } from "../working-state";
 import { uploadDesignVideo } from "../working-state";
-import { validateCanvasPlacedImage } from "../../assets/image-placement";
+import { validateCanvasPlacedImage } from "../image-placement";
 import { videoFileTitle } from "../working-state";
 import { videoUploadFailureMessage } from "../../editor/media/video-upload";
 import { videoUploadRefusal } from "../../editor/media/video-upload";
 import { designPageId, normalizeAnnotationText } from "../../platform/file-content";
 import { isDesignNote, sortArtboardsByProximity, toggleDesignNoteBoard } from "../../platform/design-notes";
 import { sortArtboardsInReadingOrder } from "../navigation";
+import type { CanvasAnnotation } from "../../contracts/canvas";
+import type { CanvasDocument } from "../../contracts/canvas";
+import type { Artboard } from "../../contracts/canvas";
 
 /** 把画布说明或图片图形转成可插入画板的 HTML 片段（含旋转、翻转、裁剪与文字样式），无法转换的图形返回 null；拖入画板时使用。 */
 export function annotationToElementHtml(deps: Record<string, never>, source?: Dynamic): Dynamic {
@@ -212,7 +215,7 @@ export function flipAnnotationsWithHistory(deps: { readonly finishBoundOperation
           { flips: flips, refused: refused }: Dynamic = canFlip
             ? flipAnnotations(
                 (manifest.annotations ?? []).filter(
-                  (annotation?: Dynamic): Dynamic => annotationIds.has(annotation.id),
+                  (annotation: CanvasAnnotation): Dynamic => annotationIds.has(annotation.id),
                 ),
                 flipAxis,
               )
@@ -248,7 +251,7 @@ export function flipAnnotationsWithHistory(deps: { readonly finishBoundOperation
         deps.persistManifest({
           ...manifest,
           annotations: (manifest.annotations ?? []).map(
-            (annotation?: Dynamic): Dynamic => {
+            (annotation: CanvasAnnotation): Dynamic => {
               let flip: Dynamic = flipById.get(annotation.id);
               return flip
                 ? {
@@ -1089,7 +1092,7 @@ export function setAnnotationText(deps: { readonly recordHistory: Dynamic; reado
 }
 
 /** 设计说明在属性面板里可选的画板：说明所在页的画板（阅读顺序），加上已关联但在别的页上的画板。 */
-function designNoteBoardChoices(manifest: Dynamic, annotation: Dynamic): Dynamic[] {
+function designNoteBoardChoices(manifest: CanvasDocument, annotation: Dynamic): Dynamic[] {
   const pageId = designPageId(annotation, manifest.pages);
   const noteRect = {
     x: annotation.x ?? 0,
@@ -1100,11 +1103,11 @@ function designNoteBoardChoices(manifest: Dynamic, annotation: Dynamic): Dynamic
   const onPage = sortArtboardsByProximity(
     noteRect,
     sortArtboardsInReadingOrder(
-      manifest.artboards.filter((artboard: Dynamic) => !artboard.frameless && designPageId(artboard, manifest.pages) === pageId),
+      manifest.artboards.filter((artboard: Artboard) => !artboard.frameless && designPageId(artboard, manifest.pages) === pageId),
     ),
   );
   const linkedElsewhere = manifest.artboards.filter(
-    (artboard: Dynamic) => annotation.spec.boards.includes(artboard.file) && !onPage.includes(artboard),
+    (artboard: Artboard) => annotation.spec.boards.includes(artboard.file) && !onPage.includes(artboard),
   );
   return [...onPage, ...linkedElsewhere].map((artboard: Dynamic) => ({
     file: artboard.file,

@@ -4,7 +4,7 @@ import {
 } from "../../runtime-types";
 import { parseUtilityClasses } from "../css/rules";
 import { HtmlTagNormalizationFromEntriesValue, HtmlTagNormalizationSubscribers, kebabToCamelCase, ScCamelValue, toParserHtml } from "./tag-normalization";
-import { builtInUtilityCss } from "../typography/font-catalog";
+import { builtInUtilityCss } from "../../fonts/font-catalog";
 
 var parseUtilityClassesValue: Dynamic;
 var HtmlAuthoringSubscribers: Dynamic;
@@ -31,7 +31,7 @@ function stripLeadingCssAtRules(css?: Dynamic): Dynamic {
     strippedCss = strippedCss.slice(atRuleMatch[0].length);
   return !/@(import|charset|namespace)\b/i.test(strippedCss);
 }
-function fromParserHtml(html?: Dynamic): Dynamic {
+function fromParserHtml(html: string): Dynamic {
   html = html.replace(
     new RegExp("(\\s)" + ScCamelValue + "([a-z0-9-]+)(\\s*=)", "g"),
     (
@@ -52,12 +52,12 @@ function fromParserHtml(html?: Dynamic): Dynamic {
     );
   return html;
 }
-function normalizeAuthoredHtml(html?: Dynamic): Dynamic {
+function normalizeAuthoredHtml(html: string): Dynamic {
   let template: Dynamic = (document as Dynamic).createElement("template");
   template.innerHTML = toParserHtml(html);
   return fromParserHtml(template.innerHTML);
 }
-function isInlineTextContainer(element?: Dynamic): Dynamic {
+function isInlineTextContainer(element: Element): Dynamic {
   if ((element.textContent ?? "").trim() === "") return false;
   for (let descendant of element.querySelectorAll("*") as Dynamic)
     if (
@@ -68,7 +68,7 @@ function isInlineTextContainer(element?: Dynamic): Dynamic {
       return false;
   return true;
 }
-function isIconOnlyElement(element?: Dynamic): Dynamic {
+function isIconOnlyElement(element: Element): Dynamic {
   if (
     element.closest("pre, code") ||
     [...element.childNodes].some(

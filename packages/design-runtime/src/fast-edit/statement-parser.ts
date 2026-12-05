@@ -18,7 +18,7 @@ var READONLY_JQUERY_CHAIN_METHODS: Dynamic;
 var TARGET_JQUERY_INSERTION_METHODS: Dynamic;
 var HTML_INSERTION_METHODS: Dynamic;
 var isOutsideArtboardSelector: Dynamic;
-function parseScopedTemplate(html?: Dynamic): Dynamic {
+function parseScopedTemplate(html: string): Dynamic {
   let template: Dynamic = (document as Dynamic).createElement("template");
   template.innerHTML = toParserHtml(html);
   return template;
@@ -36,7 +36,7 @@ function mapFastEditCssChanges(
         camelToKebabCss(
           declaration.slice(0, Math.max(0, declaration.indexOf(":"))).trim(),
         ).toLowerCase(),
-      readStyleDeclarations: Dynamic = (element?: Dynamic): Dynamic =>
+      readStyleDeclarations: Dynamic = (element: Element): Dynamic =>
         splitStyleDeclarations(
           element?.getAttribute("style") ?? "",
         ),
@@ -177,7 +177,7 @@ function collectOwnedElementIds(htmls?: Dynamic): Dynamic {
     "g",
   );
   return new Set(
-    htmls.flatMap((html?: Dynamic): Dynamic => html.match(pattern) ?? []),
+    htmls.flatMap((html: string): Dynamic => html.match(pattern) ?? []),
   );
 }
 function nextHandleSequence(htmls?: Dynamic, prefix?: Dynamic): Dynamic {
@@ -273,7 +273,7 @@ function isIncompleteInsertionStatement(
       : text
   ).replace(
     /(\$\(\s*(?:'[^'<\n][^'\n]*'|"[^"<\n][^"\n]*"|`[^`<\n][^`\n]*`)\s*\))\.insert(After|Before)\((?=\s*[`'"]<)/g,
-    (name?: Dynamic, objectName?: Dynamic, methodName?: Dynamic): Dynamic =>
+    (name?: string, objectName?: Dynamic, methodName?: Dynamic): Dynamic =>
       objectName + "." + methodName.toLowerCase() + "(",
   );
 }
@@ -492,14 +492,14 @@ function resolveOwnedElementIdCollisions(
     ),
     templateElement: Dynamic = (document as Dynamic).createElement("template");
   templateElement.innerHTML = toParserHtml(value);
-  let callback: Dynamic = (id?: Dynamic): Dynamic =>
+  let callback: Dynamic = (id: string): Dynamic =>
       (
         value.match(new RegExp("(?<![\\w-])" + id + "(?![\\w-])", "g")) ??
         []
       ).length,
     entries: Dynamic = new Map(),
     ownedIdPattern: Dynamic = new RegExp("^" + OWNED_ELEMENT_ID_PATTERN + "$"),
-    scanElement: Dynamic = (element?: Dynamic): Dynamic => {
+    scanElement: Dynamic = (element: Element): Dynamic => {
       for (let elementNode of Array.from(element.querySelectorAll("*")) as Dynamic) {
         let elementId: Dynamic = elementNode.getAttribute("id") ?? "";
         ownedIdPattern.test(elementId) &&

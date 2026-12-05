@@ -26,7 +26,7 @@ function inspectCaptureLayout(
     scrollY: Dynamic = defaultView ? defaultView.scrollY : 0,
     startedAt: Dynamic = Date.now(),
     callback: Dynamic = (): Dynamic => Date.now() - startedAt > timeoutMs,
-    hasScrollableOverflow: Dynamic = (element?: Dynamic): Dynamic =>
+    hasScrollableOverflow: Dynamic = (element: Element): Dynamic =>
       getComputedStyle(element).overflowY,
     hasClippingOverflow: Dynamic = /hidden|clip/.test(
       hasScrollableOverflow(documentElement) + hasScrollableOverflow(body),
@@ -45,7 +45,7 @@ function inspectCaptureLayout(
       );
     },
     entries: Dynamic = new Map(),
-    inspectScrollableElement: Dynamic = (element?: Dynamic): Dynamic => {
+    inspectScrollableElement: Dynamic = (element: Element): Dynamic => {
       let entry: Dynamic = entries.get(element);
       if (entry !== undefined) return entry;
       let styles: Dynamic = getComputedStyle(element),
@@ -66,7 +66,7 @@ function inspectCaptureLayout(
       return entry;
     },
     ancestorEntries: Dynamic = new Map(),
-    findRelevantAncestor: Dynamic = (element?: Dynamic): Dynamic => {
+    findRelevantAncestor: Dynamic = (element: Element): Dynamic => {
       let items: Dynamic = [],
         relevantEntry: Dynamic = null;
       for (
@@ -113,19 +113,19 @@ function inspectCaptureLayout(
         bottom >= artboardHeight + 24 &&
         (clippingMode ? (state.sr += 1) : (state.ic += 1));
     },
-    isVisible: Dynamic = (element?: Dynamic): Dynamic => {
+    isVisible: Dynamic = (element: Element): Dynamic => {
       let checkVisibility: Dynamic = element.checkVisibility;
       return typeof checkVisibility == "function"
         ? checkVisibility.call(element)
         : getComputedStyle(element).display !== "none";
     },
-    isInsideClosedDetails: Dynamic = (element?: Dynamic): Dynamic => {
+    isInsideClosedDetails: Dynamic = (element: Element): Dynamic => {
       let ancestor: Dynamic = element.closest("details:not([open])");
       if (ancestor === null || ancestor === element) return false;
       let summary: Dynamic = element.closest("summary");
       return !(summary !== null && summary.parentElement === ancestor);
     },
-    hasVisibleContent: Dynamic = (element?: Dynamic): Dynamic => {
+    hasVisibleContent: Dynamic = (element: Element): Dynamic => {
       for (
         let firstChild: Dynamic = element.firstChild;
         firstChild !== null;
@@ -145,9 +145,9 @@ function inspectCaptureLayout(
       }
       return false;
     },
-    isNearlyTransparent: Dynamic = (element?: Dynamic): Dynamic =>
+    isNearlyTransparent: Dynamic = (element: Element): Dynamic =>
       parseFloat(getComputedStyle(element).opacity) <= 0.05,
-    isInsideClippedAncestor: Dynamic = (element?: Dynamic): Dynamic => {
+    isInsideClippedAncestor: Dynamic = (element: Element): Dynamic => {
       for (
         let parentElement: Dynamic = element.parentElement;
         parentElement !== null && parentElement !== body;
@@ -156,7 +156,7 @@ function inspectCaptureLayout(
         if (isNearlyTransparent(parentElement)) return true;
       return false;
     },
-    hasRunningAnimation: Dynamic = (element?: Dynamic): Dynamic => {
+    hasRunningAnimation: Dynamic = (element: Element): Dynamic => {
       try {
         let documentTimeline: Dynamic = defaultView && defaultView.DocumentTimeline;
         return element

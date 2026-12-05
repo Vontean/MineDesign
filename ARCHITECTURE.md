@@ -56,7 +56,7 @@ flowchart TB
 | --- | --- |
 | `src/backend/runtime.mjs` | 稳定 MCP 服务门面、构建模块加载、等待在途操作、原子替换后端、更新失败保留旧服务 |
 | `src/backend/service.mjs` | 创建编辑器文件服务、注入依赖、监听回环端口与关闭资源；不包含作品操作规则 |
-| `src/backend/documents.mjs` | 打开/识别作品、检查、素材导入、批注持久化、反馈版本检查、解决评论；不决定 HTTP 或 MCP 响应封装 |
+| `src/backend/documents.mjs` | 打开/识别作品、检查、素材导入（类型、上限与索引位置由两个 files 模块决定）、批注的读取 / 保存 / 恢复（`readAnnotations`、`saveAnnotations`、`restoreAnnotation`）、反馈版本检查、解决评论；不决定 HTTP 或 MCP 响应封装 |
 | `src/backend/projects.mjs` | 作品所属项目：向上查找列出它的 `project.json`，没有时按设计稿的 `designSystems` 引用自动归组；打开作品时随记录返回 `project` |
 | `src/backend/workspace.mjs` | 真实路径授权；工作区和符号链接边界 |
 | `src/backend/recent.mjs` | 最近打开的作品（本机数据目录的 `recent.json`，最多 20 条，只记目录、类型与时间；读取时按当前工作区重新解析标题与项目） |
@@ -67,6 +67,7 @@ flowchart TB
 | `src/interfaces/shell.mjs` | 读取构建后的外壳、注入配置并计算构建标识；HTTP 与 MCP 共用 |
 | `src/interfaces/http.mjs` | HTTP 方法、路径、Host/Origin、请求大小与错误状态；提供外壳 HTML，适配后端操作与编辑器文件路由 |
 | `src/interfaces/mcp.mjs` | MCP 工具 schema、可见性、UI resource、工具结果封装与品牌元数据 |
+| `src/interfaces/annotations-action.mjs` | HTTP 与 MCP 共用的 annotations 协议：按参数分派到读取、保存、恢复三个具名操作 |
 | `src/cli.mjs` | 启动工作区和端口、选择 MCP 模式、默认示例和信号退出 |
 | `src/paths.mjs` | 项目根、发行形态与本机位置：有 `.git` 为源码检出（开发版，数据在项目 `.local/`，作品即项目），否则为 npm 安装（生产版，数据在 `~/.minedesign`、可用 `MINEDESIGN_HOME` 改，作品默认 `~/MineDesign`）；不依赖服务 |
 | `src/brand.mjs` | 版本、稳定 App URI、主题和选中状态图标；不依赖服务启动 |
@@ -97,9 +98,9 @@ flowchart TB
 
 | 层 | 模块 | 归属目录（design-runtime 下，另注明的除外） |
 | --- | --- | --- |
-| 应用层 | 启动与组装：创建宿主连接、装配各领域、挂载界面；不含领域规则 | `application/`、`app-runtime.ts`；三个画布入口 `canvas/design-canvas.tsx`、`editor/session.tsx`、`canvas/interaction-layer.tsx` 收尾后只剩组装与跨领域编排；设计系统 `runtime.ts`、`files/ui/design-system-app.tsx` |
+| 应用层 | 启动与组装：创建宿主连接、装配各领域、挂载界面；不含领域规则 | `application/`、`app-runtime.ts`；三个画布入口 `canvas/design-canvas.tsx`、`editor/session.tsx`、`canvas/interaction-layer.tsx` 收尾后只剩组装与跨领域编排；设计系统 `runtime.ts`、`files/bootstrap.tsx`、`files/ui/design-system-app.tsx` |
 | 领域层 | 画布镜头：平移、缩放、适应页面与视口记忆 | `canvas/pan-zoom.tsx`、`canvas/viewport-*`、`canvas/design-canvas/viewport.tsx` |
-| | 选择与几何：选区、命中测试、选择框、测距、吸附与变形 | `editor/selection/`、`editor/geometry/`、`geometry/`、`canvas/frame-payloads.ts`、`canvas/spacing-edit.ts` |
+| | 选择与几何：选区、命中测试、选择框、测距、吸附与变形 | `editor/selection/`、`editor/geometry/`、`geometry/spacing-source.ts`、`canvas/frame-payloads.ts`、`canvas/spacing-edit.ts` |
 | | 拖放粘贴：拖动、跨画板投放、外部粘贴、文件上传 | `canvas/design-canvas/drag-*`、`drop.tsx`、`paste-boards.ts`、`external-paste*`、`canvas/file-uploads.ts`、`editor/clipboard/` |
 | | 属性与 Tweaks：属性面板、组件属性、Tweaks | `editor/properties/`、`editor/inspector/`、`editor/components/`（动效除外）、`properties/`、`canvas/artboard-tweak*` |
 | | 文字编辑：文字、链接与脚本字符串的编辑与写回 | `editor/text/`、`editor/session/text-edit*`、`link-edit.ts` |
@@ -113,8 +114,9 @@ flowchart TB
 | | 素材（设计系统） | design-system-runtime `editor/asset-*`、`model/asset-*`、`media/` |
 | | 规范文档（设计系统） | design-system-runtime `editor/markdown-*`、`model/documentation.ts` |
 | 共享底座 | 基础控件：菜单、下拉、弹层、对话框等 | 现为 `cds/` 与 design-system-runtime `ui/` 两份，E4 合并为一份 |
+| | 字体目录：可用字体与 Google Fonts 请求解析，预览与属性面板共用 | `fonts/` |
 | | 宿主访问：文件读写、发布、事件 | `platform/`、design-system-runtime `host/`、`platform/`；跨 runtime 的部分在 `editor-host` |
-| | 文件协议与核心类型：作品、页面、画板、元素、选区、批注锚点、文件清单 | `contracts/`、`types.ts`；跨 runtime 的部分在 `@minedesign/contracts` |
+| | 文件协议与核心类型：作品、页面、画板、元素、选区、批注锚点、文件清单 | `contracts/canvas.ts`（作品 `CanvasDocument`、页面、画板、选区 `SessionSelection`）、`contracts/comment-anchor.ts`（批注锚点）；元素用 DOM `Element` 与 tid；文件清单 `FileListing` 在 `@minedesign/contracts/file-protocol` |
 
 迁移期间的分层由 `tests/runtime-layers.test.mjs` 断言，反向 import 只能减少；质量数字（`Dynamic`、显式 `any`、tsc 错误、超过 800 行的文件、`installXxx` 导出）由 `tests/quality-metrics.test.mjs` 断言只降不升，当前值用 `node scripts/quality-metrics.mjs` 查看。
 

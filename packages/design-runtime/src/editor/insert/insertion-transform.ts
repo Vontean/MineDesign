@@ -3,12 +3,12 @@ import type {
   AffineTransform,
   ContainerPoint,
   PreviewHandle,
-} from "../contracts/geometry";
+} from "../../contracts/geometry";
 /** Restored application module; prepare first, initialize in original order. */
 import {
   type Dynamic,
-} from "../runtime-types";
-import { defaultInsertionPoint, insertHtmlIntoModel } from "../editor/insert/targets";
+} from "../../runtime-types";
+import { defaultInsertionPoint, insertHtmlIntoModel } from "./targets";
 
 function measureInsertionContainerTransform(
   componentName: string,

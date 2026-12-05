@@ -64,7 +64,7 @@ function getNoteFormattingState(
   if (editableRoot && selectedRange) {
     let matchesSelector: Dynamic = (selector?: Dynamic): Dynamic =>
       [...editableRoot.querySelectorAll(selector)].some(
-        (node?: Dynamic): Dynamic => selectedRange.intersectsNode(node),
+        (node: Node): Dynamic => selectedRange.intersectsNode(node),
       );
     state.bold ||= matchesSelector("b,strong");
     state.italic ||= matchesSelector("i,em");
@@ -127,7 +127,7 @@ function toggleNoteList(
 ): Dynamic {
   NotesFormattingGetSelection(ownerDocument);
   let selection: Dynamic = ownerDocument.getSelection(),
-    findBlock: Dynamic = (node?: Dynamic): Dynamic => {
+    findBlock: Dynamic = (node: Node): Dynamic => {
       let element: Dynamic =
         node?.nodeType === 1 ? node : (node?.parentElement ?? null);
       return (

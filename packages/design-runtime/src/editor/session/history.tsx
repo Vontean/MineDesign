@@ -95,7 +95,7 @@ export function stepSessionUndoRedo(deps: StepSessionUndoRedoDependencies, direc
         if (currentSelection?.name === artboardName) {
           let validTids: Dynamic = modelState.model.sameSkeleton(model)
             ? currentSelection.tids.filter(
-                (tid?: Dynamic): Dynamic =>
+                (tid: number): Dynamic =>
                   modelState.model.element(tid) != null,
               )
             : [];

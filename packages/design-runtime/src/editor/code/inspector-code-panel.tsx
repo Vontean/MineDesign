@@ -37,7 +37,7 @@ function InspectorCodePanel({
     reactInspectorAnnotation.useState)(null),
     textareaElementRef: Dynamic = (0, reactInspectorAnnotation.useRef)(null),
     setTextareaRef: Dynamic = (0, reactInspectorAnnotation.useCallback)(
-      (element?: Dynamic): Dynamic => {
+      (element: Element): Dynamic => {
         textareaElementRef.current = element;
         typeof textareaRef == "function"
           ? textareaRef(element)

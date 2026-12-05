@@ -2,10 +2,10 @@
 import {
   type Dynamic,
 } from "../runtime-types";
-import { interactivePreviewSelector } from "../canvas/preview-navigation";
+import { interactivePreviewSelector } from "./interactive-selector";
 import { injected_$7t, injected_K7t, injected_q7t, injected_X7t, injected_Y7t, injected_Z7t } from "../dependencies";
-import { TypographyFontCatalogFromEntriesValue } from "../editor/typography/font-catalog";
-import { parseGoogleFontsRequest } from "../editor/typography/google-fonts";
+import { TypographyFontCatalogFromEntriesValue } from "../fonts/font-catalog";
+import { parseGoogleFontsRequest } from "../fonts/google-fonts";
 
 var escapeInlineScript: Dynamic;
 var inlineScriptHtml: Dynamic;

@@ -80,6 +80,11 @@ export type CanvasAnnotation =
   | LineAnnotation
   | ImageAnnotation
   | PenAnnotation;
+/** 元素选区：画板模板名加所选元素的模板序号（tid）列表。 */
+export interface SessionSelection {
+  readonly name: string;
+  readonly tids: number[];
+}
 /** Validated editor model: annotations are an ordered list; artboards contain file names. */
 export interface CanvasDocument {
   title?: string;
@@ -98,4 +103,15 @@ export interface CanvasIndex extends VersionedIndex {
   cover?: string;
   launch?: unknown;
   pages?: unknown;
+}
+/**
+ * 画板合并所需的编辑器能力。合并与历史重定基实现在编辑器层，由应用层在创建文档时传入。
+ */
+export interface BoardMerge {
+  /** 三方合并画板 HTML（基准、本地、远端）。 */
+  merge(base: string, mine: string, theirs: string): unknown;
+  /** 外部改动落地后，让画板的编辑历史以新内容为基准。 */
+  rebaseHistory(relativePath: string): void;
+  /** 合并冲突中某个属性的可读名称。 */
+  describeField(detail: unknown): string;
 }

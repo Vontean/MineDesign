@@ -114,11 +114,11 @@ function inspectElementSelection(elements?: Dynamic): Dynamic {
     authoredPaintProps: Dynamic = new Set(
       InspectorStyleMetadataStrokeStrokeWidthFillValues.filter(
         (prop?: Dynamic): Dynamic =>
-          elements.some((element?: Dynamic): Dynamic => hasAuthoredProp(element, prop)),
+          elements.some((element: Element): Dynamic => hasAuthoredProp(element, prop)),
       ),
     ),
     perElementInspectors: Dynamic = elements.map(
-      (element?: Dynamic): Dynamic =>
+      (element: Element): Dynamic =>
         getElementInspector(element, {
           forMulti: true,
           cssPaint: authoredPaintProps,

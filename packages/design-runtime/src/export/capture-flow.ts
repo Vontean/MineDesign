@@ -29,7 +29,7 @@ function calculateFlowTail(
     !isUnsetTransform(value.scale)
   )
     return 0;
-  let findFirstFlowChild: Dynamic = (element?: Dynamic): Dynamic => {
+  let findFirstFlowChild: Dynamic = (element: Element): Dynamic => {
       for (
         let firstChild: Dynamic = element.firstChild;
         firstChild !== null;

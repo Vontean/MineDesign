@@ -11,7 +11,10 @@ import { toModuleNamespace } from "../module-helpers";
 import { Button } from "../ui/buttons";
 import { TooltipWrapper } from "../ui/color/gradient-stops";
 
-var jsxSectionHeaders: typeof import("react/jsx-runtime");
+const jsxSectionHeaders: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
 function SectionHeader({
   title: title,
   actions: actions,
@@ -140,11 +143,3 @@ export {
   SectionSheet,
   TokenTableSection,
 };
-export function installEditorSectionHeaders(): () => void {
-  return () => {
-    jsxSectionHeaders = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-  };
-}

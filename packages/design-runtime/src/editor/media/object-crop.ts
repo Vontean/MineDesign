@@ -20,7 +20,7 @@ var maxCropZoom: Dynamic;
 var exceedsMaxZoom: Dynamic;
 var clampCropToBounds: Dynamic;
 var formatPercent: Dynamic;
-function isEditableComponentName(name?: Dynamic): Dynamic {
+function isEditableComponentName(name: string): Dynamic {
   return (
     typeof name == "string" &&
     name.length > 0 &&
@@ -29,7 +29,7 @@ function isEditableComponentName(name?: Dynamic): Dynamic {
     isSafeProjectPath(name + ".dc.html")
   );
 }
-function parseObjectPosition(text?: Dynamic): Dynamic {
+function parseObjectPosition(text: string): Dynamic {
   let matches: Dynamic = text
     .trim()
     .split(/\s+/)
@@ -41,7 +41,7 @@ function parseObjectPosition(text?: Dynamic): Dynamic {
   });
   return [toCoordinate(matches[0]), toCoordinate(matches[1])];
 }
-function parseObjectClipPath(text?: Dynamic): Dynamic {
+function parseObjectClipPath(text: string): Dynamic {
   if (text === "" || text === "none") return null;
   let insetMatch: Dynamic = insetClipPathPattern.exec(text.trim());
   if (!insetMatch) return;

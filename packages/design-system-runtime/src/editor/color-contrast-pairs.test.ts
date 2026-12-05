@@ -1,10 +1,5 @@
-import { beforeAll, expect, it } from "vitest";
-import { installModelComponentInference } from "../model/component-inference";
+import { expect, it } from "vitest";
 import { colorTokenRole, contrastBackgroundsInUsage, contrastTokenMatchers, inferColorContrastPairs } from "./color-contrast-pairs";
-
-beforeAll(() => {
-  installModelComponentInference()();
-});
 
 const infer = (tokens: { name: string; usage?: string }[]) => Object.fromEntries(inferColorContrastPairs(tokens));
 

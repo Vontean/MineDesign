@@ -26,7 +26,7 @@ function toolbarScrollPosition(
   direction === -1 && nextPosition <= edgePadding && (nextPosition = 0);
   return Math.min(maxScroll, Math.max(0, nextPosition));
 }
-function isKeyboardFocused(element?: Dynamic): Dynamic {
+function isKeyboardFocused(element: Element): Dynamic {
   try {
     return element.matches(":focus-visible");
   } catch {

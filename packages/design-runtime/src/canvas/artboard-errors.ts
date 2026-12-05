@@ -98,7 +98,7 @@ function reuseEqualStringArray(previous?: Dynamic, next?: Dynamic): Dynamic {
 }
 function updateArtboardErrorMap(
   errorMap?: Dynamic,
-  file?: Dynamic,
+  file?: string,
   messages?: Dynamic,
 ): Dynamic {
   let entry: Dynamic = errorMap.get(file);
@@ -115,14 +115,14 @@ function updateArtboardErrorMap(
 }
 function errorMessagesMatch(
   dismissedMap?: Dynamic,
-  file?: Dynamic,
+  file?: string,
   messages?: Dynamic,
 ): Dynamic {
   return dismissedMap.get(file) === serializeErrorMessages(messages);
 }
 function setDismissedArtboardErrors(
   dismissedMap?: Dynamic,
-  file?: Dynamic,
+  file?: string,
   messages?: Dynamic,
 ): Dynamic {
   return errorMessagesMatch(dismissedMap, file, messages)

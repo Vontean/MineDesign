@@ -132,7 +132,7 @@ function serializeNoteDom(root?: Dynamic, serializeOptions?: Dynamic): Dynamic {
         )
         .join("");
     },
-    escapeLinkText: Dynamic = (text?: Dynamic): Dynamic =>
+    escapeLinkText: Dynamic = (text: string): Dynamic =>
       text.replace(/[\\[\]]/g, "\\$&"),
     separateAdjacentCode: Dynamic = (segments?: Dynamic): Dynamic => {
       let spacedSegments: Dynamic = [];
@@ -241,7 +241,7 @@ function serializeNoteDom(root?: Dynamic, serializeOptions?: Dynamic): Dynamic {
         previousElementSibling.tagName === "LI" && (itemNumber += 1);
       return String(Math.min(itemNumber, 999)) + ". ";
     },
-    walkNode: Dynamic = (node?: Dynamic): Dynamic => {
+    walkNode: Dynamic = (node: Node): Dynamic => {
       if (node.nodeType === 3) {
         appendText(node.nodeValue ?? "");
         return;
@@ -369,7 +369,7 @@ export function installEditorNotesDom(): () => void {
       }
       return null;
     };
-    NotesDomHandler = (text?: Dynamic): Dynamic =>
+    NotesDomHandler = (text: string): Dynamic =>
       NotesDomRepeat(text) !== null;
     NotesDomBSTRONGIConfig = {
       B: "bold",
@@ -381,7 +381,7 @@ export function installEditorNotesDom(): () => void {
     NotesDomBLOCKQUOTESECTIONPattern =
       /^(DIV|P|LI|UL|OL|H[1-6]|BLOCKQUOTE|PRE|SECTION|ARTICLE|TABLE|TR)$/;
     NotesDomHttpsPattern = /^https?:\/\/[^)\s]*$/;
-    NotesDomJoin = (text?: Dynamic): Dynamic =>
+    NotesDomJoin = (text: string): Dynamic =>
       text
         .split(
           `
@@ -394,7 +394,7 @@ export function installEditorNotesDom(): () => void {
             ),
         ).join(`
 `);
-    NotesDomReplace = (text?: Dynamic): Dynamic =>
+    NotesDomReplace = (text: string): Dynamic =>
       text
         .split(
           `
@@ -409,7 +409,7 @@ export function installEditorNotesDom(): () => void {
 `,
         )
         .replace(/\\([*\u0060[\]\\])/g, "$1");
-    unescapeNoteText = (text?: Dynamic): Dynamic => {
+    unescapeNoteText = (text: string): Dynamic => {
       let unescapedText: Dynamic = NotesDomReplace(text);
       return NotesDomJoin(unescapedText) === text ? unescapedText : text;
     };

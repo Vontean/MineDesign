@@ -16,10 +16,16 @@ import { Collapsible } from "../ui/disclosure";
 import { joinClassNames } from "../ui/property-icons";
 import { PropertySectionHeader } from "../ui/property-row";
 
-var reactSectionCollapse: typeof import("react");
-var jsxSectionCard: typeof import("react/jsx-runtime");
-var SECTION_CARD_CLASS_NAME: string;
-var SECTION_HEAD_INTERACTIVE_SELECTOR: string;
+const reactSectionCollapse: typeof import("react") = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxSectionCard: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const SECTION_CARD_CLASS_NAME: string = "ds-sec relative flex min-w-0 flex-col overflow-clip rounded-card bg-surface-1 shadow-card-ring";
+const SECTION_HEAD_INTERACTIVE_SELECTOR: string = 'button,input,textarea,select,label,a,[role="button"],[role="radio"],[role="switch"],[role="checkbox"],[role="slider"],[role="menuitem"],[contenteditable="true"]';
 function restoreFocusAfterRemoval(
   element: HTMLElement,
   force: boolean = false,
@@ -354,19 +360,3 @@ export {
   SectionCard,
   SectionCollapseButton,
 };
-export function installEditorSectionCard(): () => void {
-  return () => {
-    reactSectionCollapse = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxSectionCard = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    SECTION_CARD_CLASS_NAME =
-      "ds-sec relative flex min-w-0 flex-col overflow-clip rounded-card bg-surface-1 shadow-card-ring";
-    SECTION_HEAD_INTERACTIVE_SELECTOR =
-      'button,input,textarea,select,label,a,[role="button"],[role="radio"],[role="switch"],[role="checkbox"],[role="slider"],[role="menuitem"],[contenteditable="true"]';
-  };
-}

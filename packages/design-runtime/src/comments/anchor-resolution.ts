@@ -1,11 +1,13 @@
-import type { Dynamic } from "../runtime-types";
-import { isCanvasPageMatch } from "../canvas/page-operations";
+import type { Artboard } from "../contracts/canvas";
+import type { ParsedDesignCommentAnchor } from "../contracts/comment-anchor";
 import { designPageId, rotatedAnnotationBounds } from "../platform/file-content";
 import { parseDesignCommentAnchor, stableAnchorHash } from "./anchor-codec";
 import { createPreviewHandle } from "../preview/evaluation";
 import { pickerCommentRects } from "../editor/picker/bridge";
 import { commentAreaHandlePoint, type CommentPoint, type CommentRect, denormalizeCommentArea, unionCommentRects } from "./area-geometry";
 import { objectCommentAreaHandlePoint, objectCommentAreaRect, objectCommentPoint } from "./object-geometry";
+import type { CommentArtboardHandle, CommentHandlesRef, CommentManifest, CommentNote } from "./types";
+import type { CommentRevealTarget } from "./thread-placement";
 
 /**
  * 评论锚点解析：把线程里保存的锚点（画板 / 元素 / 区域 / 便签 / 画布）换算成画布坐标。
@@ -15,20 +17,28 @@ import { objectCommentAreaHandlePoint, objectCommentAreaRect, objectCommentPoint
 /** 便签区域带旋转角；其余矩形与点沿用区域几何模块的定义。 */
 export type CommentAreaRect = CommentRect & { deg?: number };
 
+/**
+ * 页面标识是否匹配：首页的锚点哈希按空页面标识保存，所以首页同时按 "" 和自身 id 比对。
+ * matches 判断一个页面标识是否是锚点所指的页面。
+ */
+export function isCanvasPageMatch(matches: (pageId: string) => boolean, pageId: string, firstPageId: string): boolean {
+  return matches(pageId === firstPageId ? "" : pageId) || (pageId !== "" && matches(pageId));
+}
+
 /** 评论图层在像素锚点上保留的最小边距。 */
 export const commentPlacementInsetPixels = 12;
 
 /** 元素评论的测量键：同一画板内按模板、指纹与路径区分。 */
 export function commentScopeKey(
-  path?: Dynamic,
-  templateId?: Dynamic,
-  fingerprint?: Dynamic,
+  path?: string | null,
+  templateId?: number | null,
+  fingerprint?: string | null,
 ): string {
   return String(templateId) + (fingerprint ?? "") + "\n" + path;
 }
 
 /** 两个矩形是否相同（同一个对象或四个数值一致）。 */
-export function commentRectsEqual(rectA?: Dynamic, rectB?: Dynamic): boolean {
+export function commentRectsEqual(rectA?: CommentRect | null, rectB?: CommentRect | null): boolean {
   return (
     rectA === rectB ||
     (!!rectA &&
@@ -42,47 +52,59 @@ export function commentRectsEqual(rectA?: Dynamic, rectB?: Dynamic): boolean {
 
 /** 按 manifest 与全屏状态查找画板、便签，并给出画板在画布上的外框。 */
 export interface CommentBoardLookup {
-  findArtboardByFile(file?: Dynamic): Dynamic;
-  findFileByHash(hash?: Dynamic): Dynamic;
-  findNoteByHash(hash?: Dynamic): Dynamic;
-  findNoteById(noteId?: Dynamic): Dynamic;
+  findArtboardByFile(file: string | null | undefined): Artboard | null;
+  findFileByHash(hash: string): string | null;
+  findNoteByHash(hash: string): CommentNote | null;
+  findNoteById(noteId: string): CommentNote | null;
   /** 全屏时只有全屏画板可见。 */
-  isFileVisible(file?: Dynamic): boolean;
+  isFileVisible(file: string): boolean;
   /** 全屏画板用全屏外框，其余用 manifest 里的位置与尺寸。 */
-  getArtboardFrame(artboard?: Dynamic): CommentRect;
+  getArtboardFrame(artboard: Artboard): CommentRect;
 }
 
 export interface CommentBoardLookupInput {
-  manifest: Dynamic;
-  fullscreenFile: Dynamic;
-  fullscreenFrame: Dynamic;
+  manifest: CommentManifest;
+  fullscreenFile: string | null;
+  fullscreenFrame: CommentRect | null;
 }
 
 export function createCommentBoardLookup(input: CommentBoardLookupInput): CommentBoardLookup {
   const { manifest, fullscreenFile, fullscreenFrame } = input;
   return {
-    findArtboardByFile: (file?: Dynamic): Dynamic =>
-      manifest.artboards.find((artboard?: Dynamic): Dynamic => artboard.file === file) ?? null,
-    findFileByHash: (hash?: Dynamic): Dynamic =>
-      manifest.artboards.find((artboard?: Dynamic): Dynamic => stableAnchorHash(artboard.file) === hash)?.file ??
-      null,
-    findNoteByHash: (hash?: Dynamic): Dynamic =>
-      (manifest.annotations ?? []).find((note?: Dynamic): Dynamic => stableAnchorHash(note.id) === hash) ?? null,
-    findNoteById: (noteId?: Dynamic): Dynamic =>
-      (manifest.annotations ?? []).find((note?: Dynamic): Dynamic => note.id === noteId) ?? null,
-    isFileVisible: (file?: Dynamic): boolean => fullscreenFile == null || fullscreenFile === file,
-    getArtboardFrame: (artboard?: Dynamic): CommentRect =>
+    findArtboardByFile: (file) => manifest.artboards.find((artboard) => artboard.file === file) ?? null,
+    findFileByHash: (hash) =>
+      manifest.artboards.find((artboard) => stableAnchorHash(artboard.file) === hash)?.file ?? null,
+    findNoteByHash: (hash) =>
+      (manifest.annotations ?? []).find((note) => stableAnchorHash(note.id) === hash) ?? null,
+    findNoteById: (noteId) => (manifest.annotations ?? []).find((note) => note.id === noteId) ?? null,
+    isFileVisible: (file) => fullscreenFile == null || fullscreenFile === file,
+    getArtboardFrame: (artboard) =>
       artboard.file === fullscreenFile && fullscreenFrame
         ? fullscreenFrame
         : { x: artboard.x, y: artboard.y, w: artboard.w, h: artboard.h },
   };
 }
 
-/** 恢复前核对锚点本身。画布上的定位回退不代表原目标仍存在。 */
+/** 核对锚点时读取的当前画布状态。 */
+export interface RestoredAnchorContext {
+  documentRef: { readonly current: CommentManifest };
+  fullscreenFile: string | null;
+  fullscreenFrame: CommentRect | null;
+  handlesRef: CommentHandlesRef;
+  /** 目标画板可能在另一页：请求画布先显示它；返回 false 表示无法显示。 */
+  onReveal?(target: CommentRevealTarget): boolean | void;
+}
+
+/**
+ * 恢复前核对锚点本身：画板、便签、页面是否还在，元素锚点是否仍能在预览里找到。
+ * 输入：序列化的锚点、保存时的版本与当前版本是否相同、读取当前画布状态的函数。
+ * 输出：目标仍存在为 true；锚点无法解析、目标已不存在或预览 5 秒内没有就绪为 false。
+ * 画布上的定位回退不代表原目标仍存在。
+ */
 export async function checkRestoredCommentAnchor(
   serialized: string,
   sameVersion: boolean,
-  current: () => Dynamic,
+  current: () => RestoredAnchorContext,
 ): Promise<boolean> {
   const anchor = parseDesignCommentAnchor(serialized);
   if (!anchor) return false;
@@ -93,7 +115,7 @@ export async function checkRestoredCommentAnchor(
   const matchesPage = (hash: string, page: string): boolean =>
     isCanvasPageMatch((id: string) => stableAnchorHash(id) === hash, page, firstPage);
   if (anchor.kind === "canvas") {
-    return (manifest.pages ?? []).some((page: Dynamic) => matchesPage(anchor.pageHash, page.id)) ||
+    return (manifest.pages ?? []).some((page) => matchesPage(anchor.pageHash, page.id)) ||
       matchesPage(anchor.pageHash, firstPage);
   }
   if (anchor.kind === "note" || anchor.kind === "notearea") return !!lookup.findNoteByHash(anchor.idHash);
@@ -106,7 +128,8 @@ export async function checkRestoredCommentAnchor(
   const file = lookup.findFileByHash(anchor.fileHash);
   if (file == null) return false;
   if (anchor.kind === "artboard") {
-    const board = lookup.findArtboardByFile(file);
+    // 文件由画板哈希查得，画板必然存在
+    const board = lookup.findArtboardByFile(file)!;
     return !("px" in anchor) || (anchor.px <= board.w && anchor.py <= board.h);
   }
   if (anchor.path === null) return true;
@@ -131,12 +154,12 @@ export async function checkRestoredCommentAnchor(
 
 /** 解析锚点所需的当前一帧事实。 */
 export interface CommentAnchorResolverContext {
-  manifest: Dynamic;
+  manifest: CommentManifest;
   pageKey: string;
-  fullscreenFile: Dynamic;
+  fullscreenFile: string | null;
   lookup: CommentBoardLookup;
   /** 便签在画布上的未旋转外框，来自宿主选项。 */
-  annBox(note: Dynamic): Dynamic;
+  annBox(note: CommentNote): CommentRect;
   /** 已测得的元素矩形：画板文件 -> 测量键 -> 画板内矩形（null 表示元素已不存在）。 */
   elementRects: Map<string, Map<string, CommentRect | null>>;
   /** 已测得的画板页面矩形（页面在画板内的偏移与尺寸）。 */
@@ -148,18 +171,18 @@ export interface CommentAnchorResolver {
    * 区域锚点的画布矩形。null 表示锚点已失效；
    * undefined 表示元素矩形尚未测得，调用方应退回画板中心。
    */
-  resolveAreaRect(source?: Dynamic): CommentAreaRect | null | undefined;
+  resolveAreaRect(source: ParsedDesignCommentAnchor): CommentAreaRect | null | undefined;
   /** 任意锚点的画布坐标；null 表示当前不可见或已失效。 */
-  resolveAnchorPoint(source?: Dynamic): CommentPoint | null;
+  resolveAnchorPoint(source: ParsedDesignCommentAnchor): CommentPoint | null;
   /** 把画板内矩形裁到画板范围后换成画布坐标；完全在画板外则为 null。 */
-  artboardRectToCanvas(file?: Dynamic, rect?: Dynamic): CommentRect | null;
+  artboardRectToCanvas(file: string, rect: CommentRect): CommentRect | null;
 }
 
 export function createCommentAnchorResolver(context: CommentAnchorResolverContext): CommentAnchorResolver {
   const { manifest, pageKey, fullscreenFile, lookup, elementRects, pageRects } = context;
   const { findArtboardByFile, findFileByHash, findNoteByHash, isFileVisible, getArtboardFrame } = lookup;
 
-  const artboardRectToCanvas = (file?: Dynamic, rect?: Dynamic): CommentRect | null => {
+  const artboardRectToCanvas = (file: string, rect: CommentRect): CommentRect | null => {
     const artboard = findArtboardByFile(file);
     if (!artboard) return null;
     const frame = getArtboardFrame(artboard);
@@ -172,7 +195,7 @@ export function createCommentAnchorResolver(context: CommentAnchorResolverContex
       : { x: frame.x + left, y: frame.y + top, w: right - left, h: bottom - top };
   };
 
-  const resolveAreaRect = (source?: Dynamic): CommentAreaRect | null | undefined => {
+  const resolveAreaRect = (source: ParsedDesignCommentAnchor): CommentAreaRect | null | undefined => {
     if (source.kind === "notearea") {
       const note = fullscreenFile == null ? findNoteByHash(source.idHash) : null;
       return note
@@ -181,7 +204,7 @@ export function createCommentAnchorResolver(context: CommentAnchorResolverContex
     }
     if (source.kind === "boards") {
       if (fullscreenFile != null) return null;
-      const boardRects = source.boards.flatMap((board?: Dynamic): Dynamic => {
+      const boardRects = source.boards.flatMap((board) => {
         const boardFile = findFileByHash(board.fileHash);
         const boardArtboard = boardFile == null ? null : findArtboardByFile(boardFile);
         return boardArtboard
@@ -204,11 +227,11 @@ export function createCommentAnchorResolver(context: CommentAnchorResolverContex
     return undefined;
   };
 
-  const resolveAnchorPoint = (source?: Dynamic): CommentPoint | null => {
+  const resolveAnchorPoint = (source: ParsedDesignCommentAnchor): CommentPoint | null => {
     if (source.kind === "canvas") {
       const firstPageId = manifest.pages?.[0]?.id ?? "";
       const isCurrentPage = isCanvasPageMatch(
-        (pageId?: Dynamic): Dynamic => source.pageHash === stableAnchorHash(pageId),
+        (pageId: string) => source.pageHash === stableAnchorHash(pageId),
         pageKey === "" ? firstPageId : pageKey,
         firstPageId,
       );
@@ -235,8 +258,8 @@ export function createCommentAnchorResolver(context: CommentAnchorResolverContex
       const boardHashes =
         source.kind === "area"
           ? [source.fileHash]
-          : source.boards.map((board?: Dynamic): Dynamic => board.fileHash);
-      for (const boardHash of boardHashes as Dynamic) {
+          : source.boards.map((board) => board.fileHash);
+      for (const boardHash of boardHashes) {
         const boardFile = findFileByHash(boardHash);
         const boardArtboard = boardFile == null ? null : findArtboardByFile(boardFile);
         if (!boardArtboard || !isFileVisible(boardArtboard.file)) continue;

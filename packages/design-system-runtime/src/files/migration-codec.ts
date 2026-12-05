@@ -14,9 +14,9 @@ import { storageCatalogFromManifest } from "../model/storage";
 import { composeStoredSystemFiles, hydrateStoredSystemText } from "../model/store-compose";
 import { ASSETS_COLLECTION, blobIdFromReference, COMPONENTS_COLLECTION, documentPathForFile, FILES_COLLECTION, FONTS_COLLECTION, META_DOCUMENT_ID, PREVIEWS_COLLECTION, RAW_TOKENS_DOCUMENT_PATH, SOURCE_DOCUMENT_ID, SYSTEM_COLLECTION, SYSTEM_SOURCE_DOCUMENT_PATH, SYSTEM_TOKENS_DOCUMENT_PATH, SYSTEM_UPGRADED_DOCUMENT_PATH, TOKENS_DOCUMENT_ID, UPGRADED_DOCUMENT_ID } from "../model/stored-file-codec";
 
-var FILES_MIGRATION_CAPABILITIES_JSON: string;
-var DESIGN_SYSTEM_MIGRATION_LOCK_PATH: string;
-var MAX_DESIGN_SYSTEM_INDEX_CHARS: number;
+const FILES_MIGRATION_CAPABILITIES_JSON: string = '{"artifact":{},"downloads":{},"user":{"scopes":["profile"]},"assets":{},"comments":{"composer_only":true,"customAnchors":true},"room":{},"db":{"rules":[{"path":"","write":"admin"}]}}';
+const DESIGN_SYSTEM_MIGRATION_LOCK_PATH: string = SYSTEM_COLLECTION + "/convert-lock";
+const MAX_DESIGN_SYSTEM_INDEX_CHARS: number = 2000000;
 const MIGRATION_GREW_TOO_LARGE_MESSAGE = (): string =>
   uiMessage("design-system.migrationCodec.grewTooLarge", {
     files: String(ARTIFACT_FILE_CAPACITY.files),
@@ -27,22 +27,93 @@ const MIGRATION_TOO_LARGE_MESSAGE = (): string =>
     files: String(ARTIFACT_FILE_CAPACITY.files),
     megabytes: String(ARTIFACT_FILE_CAPACITY.bytes / 1048576),
   });
-var DESIGN_SYSTEM_STORE_ALLOWLIST: Model.FilesMigrationAllowlistEntry[];
-var DesignSystemMigrationError: new (
+const DESIGN_SYSTEM_STORE_ALLOWLIST: Model.FilesMigrationAllowlistEntry[] = [
+  {
+    collection: SYSTEM_COLLECTION,
+    docId: META_DOCUMENT_ID,
+  },
+  {
+    collection: SYSTEM_COLLECTION,
+    docId: TOKENS_DOCUMENT_ID,
+  },
+  {
+    collection: SYSTEM_COLLECTION,
+    docId: SOURCE_DOCUMENT_ID,
+  },
+  {
+    collection: SYSTEM_COLLECTION,
+    docId: UPGRADED_DOCUMENT_ID,
+  },
+  {
+    collection: FONTS_COLLECTION,
+  },
+  {
+    collection: FILES_COLLECTION,
+  },
+  {
+    collection: ASSETS_COLLECTION,
+  },
+  {
+    collection: COMPONENTS_COLLECTION,
+  },
+  {
+    collection: PREVIEWS_COLLECTION,
+  },
+];
+const DesignSystemMigrationError: new (
   code: string,
-) => Error & { code: string };
-var storeDocumentDataMap: (
+) => Error & { code: string } = class DesignSystemMigrationError extends (
+  Error
+) {
+  code: string;
+  constructor(message: string) {
+    super(message);
+    this.code = message;
+  }
+};
+const storeDocumentDataMap: (
   snapshot: Migration.StoreSnapshot,
-) => Map<string, Record<string, unknown>>;
-var finalizeMigrationFiles: (
+) => Map<string, Record<string, unknown>> = (snapshot) =>
+  new Map([...snapshot].map(([filePath, fileEntry]) => [filePath, fileEntry.data]));
+const finalizeMigrationFiles: (
   files: Record<string, string>,
   title: string,
-) => Model.FileTable;
-var lastUnpublishableMigrationPaths: string[];
-var migrationFileSourceDocuments: (
+) => Model.FileTable = (files, migrationOptions) => {
+  files[DESIGN_SYSTEM_PATHS.manifest] = stringifyManifestWithinBudget(
+    buildDesignSystemManifest(
+      parsedDesignSystem({
+        v: 2,
+        files: {
+          ...files,
+        },
+      }),
+      migrationOptions,
+    ),
+  );
+  return Object.freeze(
+    Object.fromEntries(
+      Object.keys(files)
+        .sort()
+        .map((filePath) => [filePath, files[filePath]]),
+    ),
+  );
+};
+var lastUnpublishableMigrationPaths: string[] = [];
+const migrationFileSourceDocuments: (
   path: string,
   snapshot: Migration.StoreSnapshot,
-) => string[];
+) => string[] = (filePath, documentPaths) => {
+  let value =
+    filePath === DESIGN_SYSTEM_PATHS.tokens &&
+    !documentPaths.has(SYSTEM_TOKENS_DOCUMENT_PATH)
+      ? RAW_TOKENS_DOCUMENT_PATH
+      : documentPathForFile(filePath);
+  if (documentPaths.has(value)) {
+    return [value];
+  } else {
+    return [];
+  }
+};
 function designSystemMigrationNextAction(
   outcome: Migration.MigrationOutcome,
 ): Migration.MigrationNextAction {
@@ -365,89 +436,3 @@ export {
   takeUnpublishableMigrationPaths,
   trackMigrationDownloadFailures,
 };
-export function installFilesMigrationCodec(): () => void {
-  return () => {
-    FILES_MIGRATION_CAPABILITIES_JSON =
-      '{"artifact":{},"downloads":{},"user":{"scopes":["profile"]},"assets":{},"comments":{"composer_only":true,"customAnchors":true},"room":{},"db":{"rules":[{"path":"","write":"admin"}]}}';
-    DESIGN_SYSTEM_MIGRATION_LOCK_PATH =
-      SYSTEM_COLLECTION + "/convert-lock";
-    MAX_DESIGN_SYSTEM_INDEX_CHARS = 2000000;
-    DESIGN_SYSTEM_STORE_ALLOWLIST = [
-      {
-        collection: SYSTEM_COLLECTION,
-        docId: META_DOCUMENT_ID,
-      },
-      {
-        collection: SYSTEM_COLLECTION,
-        docId: TOKENS_DOCUMENT_ID,
-      },
-      {
-        collection: SYSTEM_COLLECTION,
-        docId: SOURCE_DOCUMENT_ID,
-      },
-      {
-        collection: SYSTEM_COLLECTION,
-        docId: UPGRADED_DOCUMENT_ID,
-      },
-      {
-        collection: FONTS_COLLECTION,
-      },
-      {
-        collection: FILES_COLLECTION,
-      },
-      {
-        collection: ASSETS_COLLECTION,
-      },
-      {
-        collection: COMPONENTS_COLLECTION,
-      },
-      {
-        collection: PREVIEWS_COLLECTION,
-      },
-    ];
-    DesignSystemMigrationError = class DesignSystemMigrationError extends (
-      Error
-    ) {
-      code: string;
-      constructor(message: string) {
-        super(message);
-        this.code = message;
-      }
-    };
-    storeDocumentDataMap = (snapshot) =>
-      new Map([...snapshot].map(([filePath, fileEntry]) => [filePath, fileEntry.data]));
-    finalizeMigrationFiles = (files, migrationOptions) => {
-      files[DESIGN_SYSTEM_PATHS.manifest] = stringifyManifestWithinBudget(
-        buildDesignSystemManifest(
-          parsedDesignSystem({
-            v: 2,
-            files: {
-              ...files,
-            },
-          }),
-          migrationOptions,
-        ),
-      );
-      return Object.freeze(
-        Object.fromEntries(
-          Object.keys(files)
-            .sort()
-            .map((filePath) => [filePath, files[filePath]]),
-        ),
-      );
-    };
-    lastUnpublishableMigrationPaths = [];
-    migrationFileSourceDocuments = (filePath, documentPaths) => {
-      let value =
-        filePath === DESIGN_SYSTEM_PATHS.tokens &&
-        !documentPaths.has(SYSTEM_TOKENS_DOCUMENT_PATH)
-          ? RAW_TOKENS_DOCUMENT_PATH
-          : documentPathForFile(filePath);
-      if (documentPaths.has(value)) {
-        return [value];
-      } else {
-        return [];
-      }
-    };
-  };
-}

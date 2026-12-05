@@ -375,7 +375,7 @@ function collectStaticRootCssVariables(
   }
   return entries;
 }
-function isGoogleFontsCssUrl(url?: Dynamic): Dynamic {
+function isGoogleFontsCssUrl(url: string): Dynamic {
   return /^https:\/\/fonts\.googleapis\.com\//i.test(url.trim());
 }
 function hasNonGoogleFontsCssImports(css?: Dynamic): Dynamic {
@@ -396,7 +396,7 @@ function hasUnresolvedExportDependencies(
         (value.getAttribute(attributeName) ?? "")
           .split(/\s+/)
           .some(
-            (url?: Dynamic): Dynamic =>
+            (url: string): Dynamic =>
               externalExportAssetPattern.test(url),
           )
       )
@@ -536,7 +536,7 @@ function collectStaticExportTweakValues(document?: Dynamic): Dynamic {
       (state[name] = entry.default);
   let values: Dynamic = new Set(
     Object.keys(state).filter(
-      (name?: Dynamic): Dynamic => state[name] === null,
+      (name: string): Dynamic => state[name] === null,
     ),
   );
   for (let name of mutatedRenderValueNames(
@@ -614,7 +614,7 @@ function mutatedRenderValueNames(
           knownNames.has(match[2])
             ? match[1]
                 .split(",")
-                .map((name?: Dynamic): Dynamic => name.trim())
+                .map((name: string): Dynamic => name.trim())
             : [],
       ),
     );
@@ -921,7 +921,7 @@ function interpolateStaticExportTemplate(
     resolved: index,
   };
 }
-function collectReferencedElementIds(element?: Dynamic): Dynamic {
+function collectReferencedElementIds(element: Element): Dynamic {
   let items: Dynamic = [
       element,
       ...Array.from(element.querySelectorAll("*")),
@@ -986,7 +986,7 @@ function hasImportantStaticVisibilityStyles(
   );
   if (
     value.some(
-      (element?: Dynamic): Dynamic =>
+      (element: Element): Dynamic =>
         importantVisibleCssPattern.test(element.getAttribute("style") ?? ""),
     )
   )
@@ -1003,7 +1003,7 @@ function hasImportantStaticVisibilityStyles(
       if (rule.body.includes("{")) return true;
       try {
         return value.some(
-          (element?: Dynamic): Dynamic => element.matches(rule.selector),
+          (element: Element): Dynamic => element.matches(rule.selector),
         );
       } catch {
         return true;
@@ -1028,7 +1028,7 @@ function buildStaticArtboardCopy(
   ) as Dynamic)
     child.remove();
   if (!stage.innerHTML.includes("{{")) return null;
-  let callback: Dynamic = (node?: Dynamic): Dynamic => (
+  let callback: Dynamic = (node: Node): Dynamic => (
       console.info(
         "[design/export] This export has no static copy of the board (tweak values filled in, for importers that run no script): " +
           node,
@@ -1046,14 +1046,14 @@ function buildStaticArtboardCopy(
     );
   if (value.resolved === 0) return null;
   let elements: Dynamic = value.nodes.filter(
-    (node?: Dynamic): Dynamic => node.nodeType === 1,
+    (node: Node): Dynamic => node.nodeType === 1,
   );
   if (elements.length === 0) return null;
   let container: Dynamic, fallbackNodes: Dynamic;
   if (
     elements.length === 1 &&
     value.nodes.every(
-      (node?: Dynamic): Dynamic =>
+      (node: Node): Dynamic =>
         node === elements[0] || (node.nodeValue ?? "").trim() === "",
     )
   ) {

@@ -119,12 +119,12 @@ function initializeFastEdit(
                   address: getFastEditWorkerUrl,
                   fetch: (url?: Dynamic, options?: Dynamic): Dynamic =>
                     fetch(url, options),
-                  wait: (delayMs?: Dynamic): Dynamic =>
+                  wait: (delayMs: number): Dynamic =>
                     new Promise(
                       (resolve?: Dynamic): Dynamic =>
                         setTimeout(resolve, delayMs),
                     ),
-                  timer: (delayMs?: Dynamic, options?: Dynamic): Dynamic => {
+                  timer: (delayMs?: number, options?: Dynamic): Dynamic => {
                     let value: Dynamic = setTimeout(options, delayMs);
                     return (): Dynamic => clearTimeout(value);
                   },

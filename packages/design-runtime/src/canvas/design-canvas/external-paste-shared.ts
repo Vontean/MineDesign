@@ -4,7 +4,7 @@ import { getKvClient } from "../../platform/file-content";
 import { type Dynamic } from "../../runtime-types";
 import { uiMessage } from "@minedesign/contracts/ui-messages";
 import { uploadDesignFile } from "../working-state";
-import { validateCanvasPlacedImage } from "../../assets/image-placement";
+import { validateCanvasPlacedImage } from "../image-placement";
 
 export interface PastePoint {
   x: number;

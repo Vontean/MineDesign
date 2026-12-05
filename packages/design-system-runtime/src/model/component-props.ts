@@ -1,4 +1,5 @@
 import type * as Core from "../contracts";
+import type { EditorComponent } from "../contracts/application";
 import type * as M from "../contracts/documentation";
 import {
   coerceControlOption,
@@ -390,6 +391,42 @@ function buildPlaygroundInitialValues(
     values.height = "16px";
   }
   return values;
+}
+
+/** 组件走查只需要设计系统打包产物里的这几项。 */
+export type ComponentInspectionBundle = Pick<Core.ParsedDesignSystem["bundle"], "dts" | "js" | "namespace" | "header">;
+
+/**
+ * 为一份打包产物建立组件走查器：同一组件的分析结果缓存起来，反复读取不重复解析类型声明。
+ * 打包产物或预览能否运行发生变化时，应重新建立走查器。
+ * @param bundle 设计系统的打包产物（类型声明、脚本、命名空间与组件清单）
+ * @param previewsRunnable 预览能否实时运行；不能时所有组件的试玩都标为静态
+ * @returns 传入组件，返回其属性表与试玩资格
+ */
+export function createComponentInspector(
+  bundle: ComponentInspectionBundle,
+  previewsRunnable: boolean,
+): (component: Pick<EditorComponent, "name" | "types" | "previewHtml">) => ComponentInspectionModel {
+  const cache = new Map<string, ComponentInspectionModel>();
+  const bundleDts = bundle.dts.map((bundleFile) => bundleFile.text);
+  const hasLiveBundle = bundle.js !== null && bundle.js !== "";
+  return (component) => {
+    const cached = cache.get(component.name);
+    if (cached !== undefined) {
+      return cached;
+    }
+    const model = inspectComponentForCatalog({
+      name: component.name,
+      dtsTexts: [component.types, ...bundleDts],
+      hasPreview: component.previewHtml !== undefined,
+      hasLiveBundle,
+      bundleNamespace: bundle.namespace,
+      isStatic: !previewsRunnable,
+      declaredComponents: bundle.header?.components,
+    });
+    cache.set(component.name, model);
+    return model;
+  };
 }
 
 /** 一次分析组件的文档属性表、交互试玩资格与默认初始参数（向后兼容无声明的老设计系统）。 */

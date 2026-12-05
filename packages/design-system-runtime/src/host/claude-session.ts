@@ -3,9 +3,9 @@ import type * as React from "react";
 /** Restored application module; prepare first, initialize in original order. */
 import { truncateUtf16Safely } from "../platform/compiled-page";
 
-var MAX_ARTIFACT_COMMENTS: number;
-var MAX_COMMENT_TEXT_LENGTH: number;
-var MAX_COMMENT_IMAGES: number;
+const MAX_ARTIFACT_COMMENTS: number = 200;
+const MAX_COMMENT_TEXT_LENGTH: number = 4000;
+const MAX_COMMENT_IMAGES: number = 4;
 function isValidCommentImage(source: string): boolean {
   if (/^\/?_blob\/[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(source)) {
     return true;
@@ -162,10 +162,3 @@ export {
   normalizeComments,
   objectProperty,
 };
-export function installHostClaudeSession(): () => void {
-  return () => {
-    MAX_ARTIFACT_COMMENTS = 200;
-    MAX_COMMENT_TEXT_LENGTH = 4000;
-    MAX_COMMENT_IMAGES = 4;
-  };
-}

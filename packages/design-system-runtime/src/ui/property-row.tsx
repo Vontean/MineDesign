@@ -13,26 +13,79 @@ import type {
 } from "../contracts/composition";
 import { loadJsxNamespace, loadReactNamespace } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
-import { OPEN_OVERLAY_SELECTOR } from "../platform/frame-chrome";
+import { OPEN_OVERLAY_SELECTOR } from "./frame-chrome";
 import { Button } from "./buttons";
 import { Menu } from "./menu";
 import { joinClassNames, KitIcon } from "./property-icons";
 import { get_MORE_ACTIONS_LABEL, RESET_LABEL } from "./property-labels";
 
-var reactPropertyRow: ReactNamespace;
-var PROPERTY_ROW_INTERACTIVE_SELECTOR: string;
-var reactPropertyRowHelpers: ReactNamespace;
-var jsxPropertyRowHelpers: JsxNamespace;
-var PropertyRowJsx: JsxNamespace;
-var FIELD_SURFACE_CLASS: string;
+const reactPropertyRow: ReactNamespace = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const PROPERTY_ROW_INTERACTIVE_SELECTOR: string = 'button,input,select,textarea,label,[role="slider"],[role="switch"],[role="radio"],[role="checkbox"],[role="menuitem"]';
+const reactPropertyRowHelpers: ReactNamespace = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxPropertyRowHelpers: JsxNamespace = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const PropertyRowJsx: JsxNamespace = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const FIELD_SURFACE_CLASS: string = "rounded bg-fill-field text-primary shadow-field-ring outline-none transition duration-fast placeholder:text-muted enabled:hover:shadow-field-hover focus-visible:outline-hidden focus-visible:shadow-focus aria-expanded:shadow-field-hover disabled:opacity-50";
 var TEXT_FIELD_BUTTON_CLASS: string;
 var CHIP_FIELD_BUTTON_CLASS: string;
-var COLOR_SWATCH_CLASS: string;
-var FieldButton: React.ForwardRefExoticComponent<
+const COLOR_SWATCH_CLASS: string = "relative inline-block h-4 w-4 shrink-0 overflow-hidden rounded-[4px] shadow-card-ring bg-[repeating-conic-gradient(var(--cds-alpha-2)_0_25%,transparent_0_50%)] bg-[length:8px_8px]";
+const FieldButton: React.ForwardRefExoticComponent<
   FieldButtonProps & React.RefAttributes<HTMLButtonElement>
->;
-var PROPERTY_SECTION_GUTTER_CLASS: string;
-var PROPERTY_ACTIONS_CLASS: string;
+> = reactPropertyRow.forwardRef(function (
+  {
+    chip: chip,
+    children: children,
+    caption: caption,
+    muted: muted,
+    trailing: trailing,
+    className: className,
+    type = "button",
+    ...props
+  }: FieldButtonProps,
+  forwardedRef: React.ForwardedRef<HTMLButtonElement>,
+) {
+  return (
+    <button
+      {...props}
+      ref={forwardedRef}
+      type={type}
+      className={joinClassNames(
+        chip != null
+          ? CHIP_FIELD_BUTTON_CLASS
+          : joinClassNames(
+              TEXT_FIELD_BUTTON_CLASS,
+              "flex items-center gap-sm text-left",
+            ),
+        "flex-1",
+        className,
+      )}
+    >
+      {[chip, <span
+          className={joinClassNames(
+            "min-w-0 flex-1 truncate",
+            muted && "text-muted",
+          )}
+        >
+          {children}
+        </span>, caption !== undefined && caption !== null ? (
+          <span className={"text-caption text-muted"}>{caption}</span>
+        ) : null, trailing]}
+    </button>
+  );
+});
+const PROPERTY_SECTION_GUTTER_CLASS: string = "pl-[var(--pp-gutter-l,var(--cds-pad-lg))] pr-[var(--pp-gutter-r,var(--cds-pad-md))]";
+const PROPERTY_ACTIONS_CLASS: string = "[&_[data-cds=Button][aria-label]:not([aria-pressed=true])]:text-secondary";
 function propertyRowPressShouldIgnore(row: HTMLElement, target: Element) {
   if (target.closest(PROPERTY_ROW_INTERACTIVE_SELECTOR)) {
     return true;
@@ -393,26 +446,6 @@ export {
 };
 export function installUiPropertyRow(): () => void {
   return () => {
-    reactPropertyRow = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    PROPERTY_ROW_INTERACTIVE_SELECTOR =
-      'button,input,select,textarea,label,[role="slider"],[role="switch"],[role="radio"],[role="checkbox"],[role="menuitem"]';
-    reactPropertyRowHelpers = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxPropertyRowHelpers = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    PropertyRowJsx = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    FIELD_SURFACE_CLASS =
-      "rounded bg-fill-field text-primary shadow-field-ring outline-none transition duration-fast placeholder:text-muted enabled:hover:shadow-field-hover focus-visible:outline-hidden focus-visible:shadow-focus aria-expanded:shadow-field-hover disabled:opacity-50";
     TEXT_FIELD_BUTTON_CLASS = joinClassNames(
       "h-control min-w-0 px-md text-body pointer-coarse:h-10",
       FIELD_SURFACE_CLASS,
@@ -421,53 +454,5 @@ export function installUiPropertyRow(): () => void {
       "flex h-control min-w-0 items-center gap-sm pr-md pl-1 text-left text-body pointer-coarse:h-10",
       FIELD_SURFACE_CLASS,
     );
-    COLOR_SWATCH_CLASS =
-      "relative inline-block h-4 w-4 shrink-0 overflow-hidden rounded-[4px] shadow-card-ring bg-[repeating-conic-gradient(var(--cds-alpha-2)_0_25%,transparent_0_50%)] bg-[length:8px_8px]";
-    FieldButton = reactPropertyRow.forwardRef(function (
-      {
-        chip: chip,
-        children: children,
-        caption: caption,
-        muted: muted,
-        trailing: trailing,
-        className: className,
-        type = "button",
-        ...props
-      }: FieldButtonProps,
-      forwardedRef: React.ForwardedRef<HTMLButtonElement>,
-    ) {
-      return (
-        <button
-          {...props}
-          ref={forwardedRef}
-          type={type}
-          className={joinClassNames(
-            chip != null
-              ? CHIP_FIELD_BUTTON_CLASS
-              : joinClassNames(
-                  TEXT_FIELD_BUTTON_CLASS,
-                  "flex items-center gap-sm text-left",
-                ),
-            "flex-1",
-            className,
-          )}
-        >
-          {[chip, <span
-              className={joinClassNames(
-                "min-w-0 flex-1 truncate",
-                muted && "text-muted",
-              )}
-            >
-              {children}
-            </span>, caption !== undefined && caption !== null ? (
-              <span className={"text-caption text-muted"}>{caption}</span>
-            ) : null, trailing]}
-        </button>
-      );
-    });
-    PROPERTY_SECTION_GUTTER_CLASS =
-      "pl-[var(--pp-gutter-l,var(--cds-pad-lg))] pr-[var(--pp-gutter-r,var(--cds-pad-md))]";
-    PROPERTY_ACTIONS_CLASS =
-      "[&_[data-cds=Button][aria-label]:not([aria-pressed=true])]:text-secondary";
   };
 }

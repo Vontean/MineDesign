@@ -17,7 +17,7 @@ function sameInsertionPoint(pointA?: Dynamic, pointB?: Dynamic): Dynamic {
   );
 }
 function sameArrowHtml(htmlA?: Dynamic, htmlB?: Dynamic): Dynamic {
-  let normalizeArrowHtml: Dynamic = (html?: Dynamic): Dynamic =>
+  let normalizeArrowHtml: Dynamic = (html: string): Dynamic =>
     html
       .trim()
       .replace(
@@ -42,7 +42,7 @@ function insertionPointForSelection(
   let promotedTids: Dynamic = [
       ...new Set(
         selectedTids.map(
-          (tid?: Dynamic): Dynamic =>
+          (tid: number): Dynamic =>
             promoteSvgShapeToRoot(model, tid),
         ),
       ),
@@ -83,7 +83,7 @@ function defaultInsertionPoint(model?: Dynamic, html?: Dynamic): Dynamic {
             ),
         ),
     rootTids: Dynamic = visibleChildTids(null),
-    inFlowTids: Dynamic = rootTids.filter((tid?: Dynamic): Dynamic => {
+    inFlowTids: Dynamic = rootTids.filter((tid: number): Dynamic => {
       let element: Dynamic = model.element(tid);
       return !(
         element && isUnconstrainedAbsoluteElement(element, true)
@@ -96,7 +96,7 @@ function defaultInsertionPoint(model?: Dynamic, html?: Dynamic): Dynamic {
     candidateTids = visibleChildTids(candidateTids[0]);
   }
   let isRepeatedHtml: Dynamic = importChain.some(
-      (tid?: Dynamic): Dynamic =>
+      (tid: number): Dynamic =>
         sameArrowHtml(html, model.subtreeHtml(tid)),
     ),
     nestedPoint: Dynamic =
@@ -129,10 +129,10 @@ function isDetachableImport(model?: Dynamic, tid?: Dynamic): Dynamic {
       ),
   );
   return (
-    meaningfulChildren.filter((node?: Dynamic): Dynamic => node.nodeType === 1)
+    meaningfulChildren.filter((node: Node): Dynamic => node.nodeType === 1)
       .length === 1 &&
     meaningfulChildren.every(
-      (node?: Dynamic): Dynamic =>
+      (node: Node): Dynamic =>
         node.nodeType === 1 ||
         node.nodeType === 8 ||
         (node.textContent ?? "").trim() === "",
@@ -149,7 +149,7 @@ function textToParagraphHtml(
 }
 function insertHtmlIntoModel(
   editor?: Dynamic,
-  html?: Dynamic,
+  html?: string,
   insertionPoint?: Dynamic,
 ): Dynamic {
   let insertedElements: Dynamic = editor.model.insertHtml(
@@ -162,23 +162,23 @@ function insertHtmlIntoModel(
     : (editor.model.restamp(),
       insertedElements
         .map(
-          (element?: Dynamic): Dynamic =>
+          (element: Element): Dynamic =>
             parseInt(element.getAttribute("data-dc-tpl") ?? "-1", 10),
         )
-        .filter((tid?: Dynamic): Dynamic => tid >= 0));
+        .filter((tid: number): Dynamic => tid >= 0));
 }
 function deleteModelElements(editor?: Dynamic, tids?: Dynamic): Dynamic {
   let existingTids: Dynamic = tids.filter(
-    (tid?: Dynamic): Dynamic => editor.model.element(tid) != null,
+    (tid: number): Dynamic => editor.model.element(tid) != null,
   );
   if (
     existingTids.some(
-      (tid?: Dynamic): Dynamic => editor.model.isLoopDriven(tid),
+      (tid: number): Dynamic => editor.model.isLoopDriven(tid),
     )
   )
     return 0;
   let editableTids: Dynamic = existingTids.filter(
-    (tid?: Dynamic): Dynamic => !editor.model.isUneditable(tid),
+    (tid: number): Dynamic => !editor.model.isUneditable(tid),
   );
   if (editableTids.length === 0) return 0;
   let removableElements: Dynamic = selectedSvgElements(editor.model, [

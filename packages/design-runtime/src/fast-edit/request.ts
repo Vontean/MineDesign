@@ -82,7 +82,7 @@ async function updateFastEditHistoryFromCanvas(
     idOf: Dynamic = createFastEditFileIds(files).idOf,
     values: Dynamic = new Set(),
     pageFonts: Dynamic = new Set(
-      files.flatMap((file?: Dynamic): Dynamic => {
+      files.flatMap((file: string): Dynamic => {
         try {
           return handles.get(file)?.pageFonts() ?? [];
         } catch {
@@ -147,11 +147,11 @@ async function captureFastEditCanvasState(
         .slice(0, MAX_FAST_EDIT_FILES),
     ),
     filesWithHandles: Dynamic = [...ids.idOf.keys()].filter(
-      (file?: Dynamic): Dynamic => handles.has(file),
+      (file: string): Dynamic => handles.has(file),
     ),
     pageFontFamilies: Dynamic = null,
     skippedCount: Dynamic = 0,
-    recordUncapturedFile: Dynamic = (file?: Dynamic, status?: Dynamic): Dynamic => {
+    recordUncapturedFile: Dynamic = (file?: string, status?: Dynamic): Dynamic => {
       session.unrecorded.has(file) || (skippedCount += 1);
       session.unrecorded.set(file, status);
     };
@@ -191,7 +191,7 @@ async function captureFastEditCanvasState(
         continue;
       }
       pageFontFamilies ??= new Set(
-        filesWithHandles.flatMap((file?: Dynamic): Dynamic => {
+        filesWithHandles.flatMap((file: string): Dynamic => {
           try {
             return handles.get(file)?.pageFonts() ?? [];
           } catch {
@@ -408,7 +408,7 @@ async function runFastEditSamplingRound(
 ): Promise<Dynamic> {
   let sleep: Dynamic =
       editContext.sleep ??
-      ((delayMs?: Dynamic): Dynamic =>
+      ((delayMs: number): Dynamic =>
         new Promise(
           (resolveDelay?: Dynamic): Dynamic => setTimeout(resolveDelay, delayMs),
         )),
@@ -600,7 +600,7 @@ async function runFastEditSamplingRound(
           ? orderedFiles
           : [
               ...orderedFiles
-                .filter((file?: Dynamic): Dynamic => file !== targetFile)
+                .filter((file: string): Dynamic => file !== targetFile)
                 .slice(0, MAX_FAST_EDIT_FILES - 1),
               targetFile,
             ].sort(
@@ -612,14 +612,14 @@ async function runFastEditSamplingRound(
     let entries: Dynamic = new Map(
         boards.map((board?: Dynamic): Dynamic => [board.file, board]),
       ),
-      getBoardEntry: Dynamic = (file?: Dynamic): Dynamic =>
+      getBoardEntry: Dynamic = (file: string): Dynamic =>
         distanceBetweenArtboards(
           entries.get(file),
           entries.get(targetFile) ?? targetRectangle ?? entries.get(file),
         ),
       promptChars: Dynamic = 0;
     for (let pendingFile of candidateFiles
-      .filter((file?: Dynamic): Dynamic => handles.has(file))
+      .filter((file: string): Dynamic => handles.has(file))
       .sort(
         (fileA?: Dynamic, fileB?: Dynamic): Dynamic =>
           getBoardEntry(fileA) - getBoardEntry(fileB),
@@ -651,7 +651,7 @@ async function runFastEditSamplingRound(
     }
     originalTemplatesByPath = new Map(
       candidateFiles.flatMap(
-        (file?: Dynamic): Dynamic =>
+        (file: string): Dynamic =>
           originalTemplatesByPath.has(file) ? [[file, originalTemplatesByPath.get(file)]] : [],
       ),
     );
@@ -659,7 +659,7 @@ async function runFastEditSamplingRound(
     if (targetTemplate === undefined) return fail("not_ready");
     let fileCandidates: Dynamic = [...originalTemplatesByPath.keys()],
       values: Dynamic = new Set(
-        candidateFiles.flatMap((file?: Dynamic): Dynamic => {
+        candidateFiles.flatMap((file: string): Dynamic => {
           try {
             return handles.get(file)?.pageFonts() ?? [];
           } catch {
@@ -669,7 +669,7 @@ async function runFastEditSamplingRound(
       ),
       pageStylesByFile: Dynamic = new Map(
         fileCandidates.map(
-          (file?: Dynamic): Dynamic => [
+          (file: string): Dynamic => [
             file,
             readPageStylesFromSheet(
               originalTemplatesByPath.get(file),
@@ -678,7 +678,7 @@ async function runFastEditSamplingRound(
           ],
         ),
       ),
-      getPromptTemplate: Dynamic = (file?: Dynamic): Dynamic =>
+      getPromptTemplate: Dynamic = (file: string): Dynamic =>
         serializeFastEditArtboard(
           fileIds.idOf.get(file),
           entries.get(file),
@@ -694,14 +694,14 @@ async function runFastEditSamplingRound(
         "</section>",
       templateSizes: Dynamic = new Map(
         fileCandidates.map(
-          (file?: Dynamic): Dynamic => [file, getPromptTemplate(file).length],
+          (file: string): Dynamic => [file, getPromptTemplate(file).length],
         ),
       );
     if ((templateSizes.get(targetFile) ?? 0) > MAX_FAST_EDIT_SECTION_CHARS)
       return fail("prompt_too_large");
     let totalTemplateChars: Dynamic = templateSizes.get(targetFile) ?? 0;
     for (let candidateFile of fileCandidates
-      .filter((file?: Dynamic): Dynamic => file !== targetFile)
+      .filter((file: string): Dynamic => file !== targetFile)
       .sort(
         (fileA?: Dynamic, fileB?: Dynamic): Dynamic =>
           getBoardEntry(fileA) - getBoardEntry(fileB),
@@ -721,7 +721,7 @@ async function runFastEditSamplingRound(
           ? target.by === "selected"
             ? undefined
             : [editContext.session.lastTouched, ...editContext.inView(availableFiles)].find(
-                (file?: Dynamic): Dynamic =>
+                (file: string): Dynamic =>
                   file !== targetFile && originalTemplatesByPath.has(file),
               )
           : editContext.second !== undefined &&
@@ -732,13 +732,13 @@ async function runFastEditSamplingRound(
     collectJournalChanges(
       editContext.session,
       availableFiles.map(
-        (file?: Dynamic): Dynamic => ({
+        (file: string): Dynamic => ({
           file: file,
           now: getPromptTemplate(file),
           other: editContext.session.othersChanged.has(file),
         }),
       ),
-      (file?: Dynamic): Dynamic =>
+      (file: string): Dynamic =>
         editContext.host().fileText(file) !== undefined,
     );
     let noOpCount: Dynamic = 0,
@@ -759,7 +759,7 @@ async function runFastEditSamplingRound(
       pendingChars: Dynamic = 0,
       rememberTemplate: Dynamic = (
         templateCache?: Dynamic,
-        file?: Dynamic,
+        file?: string,
         templateHtml?: Dynamic,
       ): Dynamic => {
         frameChars += templateHtml.length - (templateCache.get(file)?.length ?? 0);
@@ -776,7 +776,7 @@ async function runFastEditSamplingRound(
       fileEmitters: Dynamic = new Map(),
       fileWrites: Dynamic = new Map(),
       templateRequests: Dynamic = new Map(),
-      getDraftEmitter: Dynamic = (file?: Dynamic): Dynamic => {
+      getDraftEmitter: Dynamic = (file: string): Dynamic => {
         let draftEmitter: Dynamic = draftEmitters.get(file);
         draftEmitter === undefined &&
           ((draftEmitter = createDraftEmitter(file)),
@@ -838,7 +838,7 @@ async function runFastEditSamplingRound(
               parsedSection.y !== undefined &&
               Math.min(
                 ...neighborBoards.map(
-                  (file?: Dynamic): Dynamic =>
+                  (file: string): Dynamic =>
                     distanceBetweenArtboards(
                       {
                         x: parsedSection.x,
@@ -896,13 +896,13 @@ async function runFastEditSamplingRound(
         } catch {}
         return templateSource.length;
       },
-      scheduleRead: Dynamic = (file?: Dynamic): Dynamic => {
+      scheduleRead: Dynamic = (file: string): Dynamic => {
         !didRefuse &&
           !disposed &&
           writeScheduler.ask("n:" + file, (): Dynamic => readTemplate(file));
       },
       filePreviews: Dynamic = new Map(),
-      scheduleFileRead: Dynamic = (file?: Dynamic): Dynamic => {
+      scheduleFileRead: Dynamic = (file: string): Dynamic => {
         if (
           disposed ||
           request.signal.aborted ||
@@ -994,7 +994,7 @@ async function runFastEditSamplingRound(
         getDraftEmitter(file).frame(validatedPreview.template);
         return templateBoardSize;
       },
-      queueFileRead: Dynamic = (fileKey?: Dynamic): Dynamic => {
+      queueFileRead: Dynamic = (fileKey: string): Dynamic => {
         !didRefuse &&
           !disposed &&
           writeScheduler.ask("f:" + fileKey, (): Dynamic => scheduleFileRead(fileKey));
@@ -1012,7 +1012,7 @@ async function runFastEditSamplingRound(
     try {
       sandbox = editContext.sandbox.create({
         files: candidateFiles.map(
-          (fileKey?: Dynamic): Dynamic => ({
+          (fileKey: string): Dynamic => ({
             id: fileIds.idOf.get(fileKey),
             path: fileKey,
             title: safeArtboardTitle(entries.get(fileKey).title),
@@ -1357,7 +1357,7 @@ async function runFastEditSamplingRound(
           ];
         }),
       ),
-      inlineCostFor: Dynamic = (fileKey?: Dynamic): Dynamic =>
+      inlineCostFor: Dynamic = (fileKey: string): Dynamic =>
         inlineDataCosts.get(fileKey),
       remainingInlineBudget: Dynamic =
         MAX_DATA_URI_SCAN_CHARS -
@@ -1381,7 +1381,7 @@ async function runFastEditSamplingRound(
               ]),
             ]
       ).filter(
-        (fileKey?: Dynamic): Dynamic =>
+        (fileKey: string): Dynamic =>
           inlineDataCosts.has(fileKey) &&
           fileKey !== targetFile &&
           fileKey !== targetFileId &&
@@ -1391,7 +1391,7 @@ async function runFastEditSamplingRound(
       orderedCandidateFiles: Dynamic = (
         await Promise.all(
           candidateFileKeys.map(
-            (fileKey?: Dynamic): Dynamic =>
+            (fileKey: string): Dynamic =>
               withFastEditTimeout(
                 sandbox
                   .view(fileIds.idOf.get(fileKey))
@@ -1437,7 +1437,7 @@ async function runFastEditSamplingRound(
         );
         return {
           ids: shapeNodes.map(
-            (element?: Dynamic): Dynamic => element.getAttribute("id") ?? "",
+            (element: Element): Dynamic => element.getAttribute("id") ?? "",
           ),
           shape: shapeNodes
             .map(
@@ -1448,7 +1448,7 @@ async function runFastEditSamplingRound(
         };
       },
       templateShapeCache: Dynamic = new Map(),
-      getTemplateShape: Dynamic = (fileKey?: Dynamic): Dynamic => {
+      getTemplateShape: Dynamic = (fileKey: string): Dynamic => {
         let cachedShape: Dynamic = templateShapeCache.get(fileKey);
         if (cachedShape === undefined) {
           let fileSnapshot: Dynamic = fileSnapshots.get(fileKey),
@@ -1587,7 +1587,7 @@ async function runFastEditSamplingRound(
         file: targetFile,
         before: isCanvasTarget ? "" : getPromptTemplate(targetFile),
       });
-    let fileLabelFor: Dynamic = (fileKey?: Dynamic): Dynamic =>
+    let fileLabelFor: Dynamic = (fileKey: string): Dynamic =>
         fileIds.idOf.get(fileKey) ?? fileKey.replace(/\.dc\.html$/, ""),
       lastReadResult: Dynamic = recordFastEditReadResult(
         editContext.session.journal,
@@ -1795,12 +1795,12 @@ async function runFastEditSamplingRound(
         journal: lastReadResult.text,
         writing: availableFiles
           .filter(
-            (fileKey?: Dynamic): Dynamic =>
+            (fileKey: string): Dynamic =>
               fileKey !== targetFile && editContext.holds(fileKey),
           )
-          .map((fileKey?: Dynamic): Dynamic => fileIds.idOf.get(fileKey)),
+          .map((fileKey: string): Dynamic => fileIds.idOf.get(fileKey)),
         design: ((distanceMap?: Dynamic): Dynamic =>
-          candidateFiles.map((fileKey?: Dynamic): Dynamic => {
+          candidateFiles.map((fileKey: string): Dynamic => {
             let boardEntry: Dynamic = entries.get(fileKey),
               boardText: Dynamic = originalTemplatesByPath.has(fileKey)
                 ? summarizeArtboardText(getPromptTemplate(fileKey))
@@ -1835,7 +1835,7 @@ async function runFastEditSamplingRound(
                   getBoardEntry(leftFile) - getBoardEntry(rightFile),
               )
               .map(
-                (fileKey?: Dynamic, fileIndex?: Dynamic): Dynamic => [
+                (fileKey?: string, fileIndex?: Dynamic): Dynamic => [
                   fileKey,
                   fileIndex,
                 ],
@@ -1845,7 +1845,7 @@ async function runFastEditSamplingRound(
         inView: editContext
           .inView(availableFiles)
           .slice(0, 12)
-          .map((fileKey?: Dynamic): Dynamic => fileIds.idOf.get(fileKey)),
+          .map((fileKey: string): Dynamic => fileIds.idOf.get(fileKey)),
         ...(target.report !== undefined
           ? {
               note: target.report.split("{{PREFIX}}").join(targetReadResult.prefix),
@@ -1894,7 +1894,7 @@ async function runFastEditSamplingRound(
                 moreElements: resolvedHandleIds.length - visibleHandles.length,
                 othersChanged: [...editContext.session.othersChanged]
                   .map(
-                    (fileKey?: Dynamic): Dynamic =>
+                    (fileKey: string): Dynamic =>
                       fileIds.idOf.get(fileKey) ?? "",
                   )
                   .filter((fileId?: Dynamic): Dynamic => fileId !== "")
@@ -1903,7 +1903,7 @@ async function runFastEditSamplingRound(
                   target.by !== "selected"
                     ? describeFreeCanvasSpots(
                         candidateFiles.map(
-                          (fileKey?: Dynamic): Dynamic => ({
+                          (fileKey: string): Dynamic => ({
                             id: fileIds.idOf.get(fileKey),
                             ...artboardRectangle(
                               entries.get(fileKey),
@@ -1915,7 +1915,7 @@ async function runFastEditSamplingRound(
                           .inView(availableFiles)
                           .slice(0, 12)
                           .map(
-                            (fileKey?: Dynamic): Dynamic =>
+                            (fileKey: string): Dynamic =>
                               fileIds.idOf.get(fileKey),
                           ),
                       )
@@ -2559,10 +2559,10 @@ async function runFastEditSamplingRound(
       ...operationState.pages.keys(),
       ...appliedOperations
         .map((operation?: Dynamic): Dynamic => fileIds.pathOf.get(operation.id) ?? "")
-        .filter((fileKey?: Dynamic): Dynamic => fileKey !== ""),
+        .filter((fileKey: string): Dynamic => fileKey !== ""),
     ]);
     operationState.deletes = operationState.deletes.filter(
-      (fileKey?: Dynamic): Dynamic => !writtenFileKeys.has(fileKey),
+      (fileKey: string): Dynamic => !writtenFileKeys.has(fileKey),
     );
     let newArtboardLimitError: Dynamic = checkFastEditNewArtboardLimit(operationState);
     newArtboardLimitError !== null && refuseGate(newArtboardLimitError);
@@ -2607,7 +2607,7 @@ async function runFastEditSamplingRound(
       refuseGate(appliedOperations[0].code);
     editContext.target !== undefined &&
       [...operationState.templates.keys(), ...operationState.pages.keys()].some(
-        (fileKey?: Dynamic): Dynamic =>
+        (fileKey: string): Dynamic =>
           (fileKey !== editContext.target || editContext.contextOnly === true) &&
           fileKey !== targetHtmlSnapshot,
       ) &&
@@ -2685,7 +2685,7 @@ async function runFastEditSamplingRound(
     unsubscribe = await canvas.hold();
     let sandboxResults: Dynamic = await Promise.all(
       [...operationState.templates.keys()].map(
-        async (fileKey?: Dynamic): Promise<Dynamic> => [
+        async (fileKey: string): Promise<Dynamic> => [
           fileKey,
           await handles
             .get(fileKey)
@@ -2704,7 +2704,7 @@ async function runFastEditSamplingRound(
     if (committedFileKeys.length > 0) {
       errors.push(
         ...committedFileKeys.map(
-          (fileKey?: Dynamic): Dynamic => fileIds.idOf.get(fileKey) ?? "",
+          (fileKey: string): Dynamic => fileIds.idOf.get(fileKey) ?? "",
         ),
       );
       for (let fileKey of operationState.templates.keys() as Dynamic)
@@ -2740,7 +2740,7 @@ async function runFastEditSamplingRound(
       stopEventListener: Dynamic = (): Dynamic => {},
       initialFileTexts: Dynamic = new Map(
         [...operationState.templates.keys()].map(
-          (fileKey?: Dynamic): Dynamic => [
+          (fileKey: string): Dynamic => [
             fileKey,
             editContext.host().fileText(fileKey),
           ],
@@ -2750,7 +2750,7 @@ async function runFastEditSamplingRound(
       unsubscribeEvents: Dynamic = editContext.onDocEvent?.((event?: Dynamic): Dynamic => {
         if (event.type === "event") return;
         let eventPaths: Dynamic = event.paths.map(
-          (path?: Dynamic): Dynamic => path.replace(/^project\//, ""),
+          (path: string): Dynamic => path.replace(/^project\//, ""),
         );
         if (event.type === "started") {
           for (let path of eventPaths as Dynamic)
@@ -2787,7 +2787,7 @@ async function runFastEditSamplingRound(
       unsubscribeEvents?.();
       errors.push(
         ...commitResult.stale.map(
-          (fileKey?: Dynamic): Dynamic => fileIds.idOf.get(fileKey) ?? "",
+          (fileKey: string): Dynamic => fileIds.idOf.get(fileKey) ?? "",
         ),
       );
       for (let fileKey of operationState.templates.keys() as Dynamic)
@@ -2804,7 +2804,7 @@ async function runFastEditSamplingRound(
     let savePromise: Dynamic = withFastEditTimeout(
       Promise.all(
         commitResult.landed.map(
-          (fileKey?: Dynamic): Dynamic =>
+          (fileKey: string): Dynamic =>
             handles
               .get(fileKey)
               ?.flushPending()
@@ -2853,7 +2853,7 @@ async function runFastEditSamplingRound(
             .map((board?: Dynamic): Dynamic => board.file)
             .slice(0, MAX_FAST_EDIT_FILES),
         ).idOf,
-        readBoard: Dynamic = async (fileKey?: Dynamic): Promise<Dynamic> => {
+        readBoard: Dynamic = async (fileKey: string): Promise<Dynamic> => {
           let boardReadResult: Dynamic = await withFastEditTimeout(
               handles
                 .get(fileKey)
@@ -2951,11 +2951,11 @@ async function runFastEditSamplingRound(
               ...operationState.renames.keys(),
             ]
               .map(
-                (fileKey?: Dynamic): Dynamic => fileIds.idOf.get(fileKey) ?? "",
+                (fileKey: string): Dynamic => fileIds.idOf.get(fileKey) ?? "",
               )
               .concat(
                 commitResult.added.map(
-                  (fileKey?: Dynamic): Dynamic =>
+                  (fileKey: string): Dynamic =>
                     fileKey.replace(/\.dc\.html$/, ""),
                 ),
               ),
@@ -2968,7 +2968,7 @@ async function runFastEditSamplingRound(
           (failureMessages.length > 0
             ? ": " +
               failureMessages
-                .map((fileKey?: Dynamic): Dynamic => "#" + fileKey)
+                .map((fileKey: string): Dynamic => "#" + fileKey)
                 .join(", ")
             : "") +
           ". NOT in: " +
@@ -3015,14 +3015,14 @@ async function runFastEditSamplingRound(
     let failureCode: Dynamic = "";
     if (unsubscribeEvents !== undefined) {
       let landedFiles: Dynamic = commitResult.landed.filter(
-        (fileKey?: Dynamic): Dynamic => !operationState.deletes.includes(fileKey),
+        (fileKey: string): Dynamic => !operationState.deletes.includes(fileKey),
       );
       editContext.comment !== undefined && landedFiles.push(...commitResult.added);
       commitResult.canvasOps > 0 && landedFiles.push("canvas.json");
       let getSaveError: Dynamic = (): Dynamic =>
         receivedEvent
           ? "save_clash"
-          : landedFiles.every((fileKey?: Dynamic): Dynamic => seenEvents.has(fileKey))
+          : landedFiles.every((fileKey: string): Dynamic => seenEvents.has(fileKey))
             ? ""
             : null;
       await Promise.race([
@@ -3045,7 +3045,7 @@ async function runFastEditSamplingRound(
       unsubscribeEvents();
     }
     await commitPromise;
-    let extractIds: Dynamic = (html?: Dynamic): Dynamic =>
+    let extractIds: Dynamic = (html: string): Dynamic =>
         Array.from(
           html.matchAll(/\sid="([^"]*)"/g),
           (match?: Dynamic): Dynamic => match[1],
@@ -3060,11 +3060,11 @@ async function runFastEditSamplingRound(
     for (let [fileKey, html] of [...pendingHtmlByFile] as Dynamic) {
       let htmlIds: Dynamic = new Set(extractIds(html));
       [...htmlIds].some(
-        (id?: Dynamic): Dynamic =>
+        (id: string): Dynamic =>
           !existingHtmlIds.has(id) && (!generatedIdPattern.test(id) || pendingHtmlIds.has(id)),
       ) &&
         extractIds(fileSnapshots.get(fileKey) ?? "").some(
-          (id?: Dynamic): Dynamic => !htmlIds.has(id),
+          (id: string): Dynamic => !htmlIds.has(id),
         ) &&
         pendingHtmlByFile.delete(fileKey);
     }
@@ -3109,7 +3109,7 @@ async function runFastEditSamplingRound(
           : finish("saved");
     "done" in finishResult &&
       ((finishResult.done.changed = [...result.changed, ...result.added].map(
-        (fileKey?: Dynamic): Dynamic =>
+        (fileKey: string): Dynamic =>
           fileIds.idOf.get(fileKey) ?? fileKey.replace(/\.dc\.html$/, ""),
       )),
       (finishResult.done.steps = index),
@@ -3143,7 +3143,7 @@ async function runFastEditSamplingRound(
           operationState.adds.length === 0 &&
           operationState.duplicates.length === 0 &&
           [...operationState.templates.keys()].every(
-            (fileKey?: Dynamic): Dynamic => fileSnapshots.has(fileKey),
+            (fileKey: string): Dynamic => fileSnapshots.has(fileKey),
           );
       for (let [fileKey, snapshotHtml] of fileSnapshots as Dynamic) {
         let seenState: Dynamic = [
@@ -3234,7 +3234,7 @@ async function runFastEditSamplingRound(
         (pollElapsed < pollDelay ||
           stablePolls < 900 ||
           [...allowedFiles].some(
-            (fileKey?: Dynamic): Dynamic => editContext.holds(fileKey),
+            (fileKey: string): Dynamic => editContext.holds(fileKey),
           )) &&
         !request.signal.aborted;
 
@@ -3245,7 +3245,7 @@ async function runFastEditSamplingRound(
         let latestError: Dynamic = (
           await Promise.all(
             [...allowedFiles].map(
-              (fileKey?: Dynamic): Dynamic =>
+              (fileKey: string): Dynamic =>
                 handles
                   .get(fileKey)
                   ?.askTemplate()
@@ -3413,21 +3413,21 @@ export function installFastEditRequest(): () => void {
           (selectedFile?: Dynamic): Dynamic => selectedFile.file,
         ),
         ...selectionInput.selected,
-      ].find((fileKey?: Dynamic): Dynamic => selectedFiles.includes(fileKey));
+      ].find((fileKey: string): Dynamic => selectedFiles.includes(fileKey));
     summarizeFastEditAppliedChanges = (summary?: Dynamic): Dynamic => ({
       changed: [...summary.changed].filter(
-        (fileKey?: Dynamic): Dynamic =>
+        (fileKey: string): Dynamic =>
           !summary.added.has(fileKey) && !summary.removed.has(fileKey),
       ).length,
       added: [...summary.added].filter(
-        (fileKey?: Dynamic): Dynamic => !summary.removed.has(fileKey),
+        (fileKey: string): Dynamic => !summary.removed.has(fileKey),
       ).length,
       removed: [...summary.removed].filter(
-        (fileKey?: Dynamic): Dynamic => !summary.added.has(fileKey),
+        (fileKey: string): Dynamic => !summary.added.has(fileKey),
       ).length,
     });
     serializePromptArtboardWithPageStyle = (
-      html?: Dynamic,
+      html?: string,
       fallbackHtml?: Dynamic,
       documentContext?: Dynamic,
       styleValue?: Dynamic,
@@ -3445,9 +3445,9 @@ export function installFastEditRequest(): () => void {
         stripHelmetMarkup(documentContext),
       ) +
       "</section>";
-    stripReplyCodeFences = (text?: Dynamic): Dynamic =>
+    stripReplyCodeFences = (text: string): Dynamic =>
       text.replace(/^[ \t]*```[a-z]*[ \t]*(?:\n|$)/gim, "");
-    stripReplyInlineBackticks = (text?: Dynamic): Dynamic =>
+    stripReplyInlineBackticks = (text: string): Dynamic =>
       text.replace(
         /^`((?:\$\(|\.|askClaude\(|read\(|log\().*)`[ \t]*$/gm,
         "$1",

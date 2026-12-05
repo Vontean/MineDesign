@@ -335,7 +335,7 @@ function scaledContainerWidth(container?: Dynamic): Dynamic {
   };
 }
 function requestElementAnimationFrame(
-  element?: Dynamic,
+  element?: Element,
   frameCallback?: Dynamic,
 ): Dynamic {
   let ownerWindow: Dynamic = getConnectedOwnerWindow(element);
@@ -347,7 +347,7 @@ function requestElementAnimationFrame(
     } catch {}
   };
 }
-function elementBorderBoxWidth(element?: Dynamic): Dynamic {
+function elementBorderBoxWidth(element: Element): Dynamic {
   let style: Dynamic = (
       getOwnerWindow(element) ?? window
     ).getComputedStyle(element),

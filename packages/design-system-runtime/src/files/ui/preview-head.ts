@@ -15,9 +15,10 @@ import { DESIGN_SYSTEM_PATHS, estimateDataUriBytes, isHeldFilePointer, parseData
 import { REACT_LIBRARY_CATALOG, resolvePreviewLibraries } from "../../model/libraries";
 import { generateFontFacesCss, generateTokensCss, isColorLiteral } from "../../model/tokens";
 
-var preferLivePreviewUrls: boolean;
-var previewHeadCache: Preview.PreviewHeadCache;
-var supportsLivePreviewUrls: () => boolean;
+const preferLivePreviewUrls: boolean = true;
+const previewHeadCache: Preview.PreviewHeadCache = new WeakMap();
+const supportsLivePreviewUrls: () => boolean = () =>
+  isPreviewRunnerEnabled(globalThis);
 function blobRelativeUrl(id: string): string {
   return "/_blob/" + id;
 }
@@ -426,11 +427,3 @@ export {
   previewStaticStatus,
   supportsLivePreviewUrls,
 };
-export function installFilesUiPreviewHead(): () => void {
-  return () => {
-    preferLivePreviewUrls = true;
-    previewHeadCache = new WeakMap();
-    supportsLivePreviewUrls = () =>
-      isPreviewRunnerEnabled(globalThis);
-  };
-}

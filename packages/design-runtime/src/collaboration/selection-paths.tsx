@@ -22,7 +22,7 @@ var selectionRefreshDirtyDelayMs: Dynamic;
 var CollaborationSelectionPathsItems: Dynamic;
 var CollaborationSelectionPathsCache: Dynamic;
 var CanvasPeerSelectionRings: Dynamic;
-function parseSelectedElementPath(path?: Dynamic): Dynamic {
+function parseSelectedElementPath(path: string): Dynamic {
   if (!encodedElementPathPattern.test(path)) return null;
   let hashIndex: Dynamic = path.indexOf("#");
   return {
@@ -39,7 +39,7 @@ function normalizeSelectedArtboardPaths(paths?: Dynamic): Dynamic {
   }
   return items;
 }
-function encodeArtboardSelectionPath(path?: Dynamic): Dynamic {
+function encodeArtboardSelectionPath(path: string): Dynamic {
   if (!path.endsWith(".dc.html")) return null;
   let encoded: Dynamic;
   try {
@@ -230,7 +230,7 @@ function useCanvasPeerSelections({
       isRefreshQueued: Dynamic = false,
       lastRunAt: Dynamic = 0,
       refreshTimer: Dynamic,
-      scheduleMeasure: Dynamic = (delayMs?: Dynamic): Dynamic => {
+      scheduleMeasure: Dynamic = (delayMs: number): Dynamic => {
         clearTimeout(refreshTimer);
         refreshTimer = setTimeout((): Dynamic => {
           measureRects();

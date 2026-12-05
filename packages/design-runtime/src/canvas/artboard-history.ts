@@ -1,24 +1,46 @@
-import type { Dynamic } from "../runtime-types";
 import { emitEditorEvent } from "../editor/events/runtime";
-import { applyElementUndo } from "../editor/undo/elements";
+import { applyElementUndo, type ElementUndoState } from "../editor/undo/elements";
 import { trimUndoHistory } from "../editor/undo/history";
 import { reactCanvasShape } from "./shape";
 
 type HistoryDirection = "undo" | "redo";
 
+/** 画板组件的编辑会话状态：撤销历史加上写回与实时预览需要的字段。 */
+interface ComponentHistoryState extends ElementUndoState {
+  dirty: boolean;
+  path: string;
+  stampGen?: number;
+}
+
+/** 编辑会话里历史应用要用到的写回与实时预览操作。 */
+interface ComponentSession {
+  writeNow(name: string): Promise<unknown>;
+  pushLive(name: string): void;
+}
+
 interface ArtboardHistoryOptions {
   artboardComponentId: string;
   previewFile: string;
-  componentSessionRef: { current: Dynamic };
-  resolveComponentState(name: string): Dynamic;
-  tweakPropertiesRef: { current: Dynamic };
+  componentSessionRef: { current: ComponentSession };
+  resolveComponentState(name: string): ComponentHistoryState | null | undefined;
+  tweakPropertiesRef: { current: { values: Record<string, unknown>; setProp(prop: string, value: string | undefined): void } };
   panelMountedRef: { current: boolean };
-  frameHoldRef: { current: Dynamic };
+  frameHoldRef: { current: { onTemplateRestored?(name: string, previousModel: unknown): void } };
   onHistoryApply?(file: string, direction: HistoryDirection): void;
   onHistoryDrop?(file: string, direction: HistoryDirection): void;
 }
 
-/** Bridge canvas history operations to one artboard's edit session and live preview. */
+/**
+ * 把作品级历史的操作接到一块画板的编辑会话与实时预览上。
+ *
+ * - getUndoDepth / getRedoDepth / getUndoFloor：画板自己撤销栈、重做栈的长度与已被挤出的条数；会话不存在时为 null。
+ * - trimUndoHistoryForComponent(count)：从最旧一端裁掉 count 条撤销条目，并计入已被挤出的条数。
+ * - dropRedoHistory(historyIndex?)：按作品级历史的位置裁剪重做栈，只留靠近栈顶的那部分；
+ *   不给 historyIndex 时全部丢掉。返回撤回函数，仅在重做栈仍为空时恢复原样。
+ * - flushPendingWrites()：等待待写入的改动写回文件。
+ * - applyHistoryEntry(name, direction)：应用该画板一步撤销或重做，成功返回 true；
+ *   栈空、条目失效或写回失败返回 false。条目被丢弃时通过 onHistoryDrop 通知，成功时通过 onHistoryApply 通知。
+ */
 export function useArtboardHistory({
   artboardComponentId,
   previewFile,
@@ -48,8 +70,8 @@ export function useArtboardHistory({
   }, [resolveComponentState, artboardComponentId]);
   const dropRedoHistory = (0, reactCanvasShape.useCallback)((historyIndex?: number) => {
     const state = resolveComponentState(artboardComponentId);
-    const redo = state?.redo;
-    if (!redo?.length) return () => {};
+    if (!state?.redo.length) return () => {};
+    const redo = state.redo;
     const dropCount = historyIndex === undefined ? 0 : historyIndex - 1 - state.undo.length;
     if (dropCount < 0 || dropCount >= redo.length) return () => {};
     state.redo = redo.slice(redo.length - dropCount);

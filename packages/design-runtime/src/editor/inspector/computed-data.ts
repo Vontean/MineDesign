@@ -72,7 +72,7 @@ function normalizeInspectorComputedData(
       InspectorComputedDataRectCircleEllipseSet.has(tagName) ||
       InspectorComputedDataPathLinePolylineSet.has(tagName) ||
       tagName === "svg",
-    matchingString: Dynamic = (text?: Dynamic, pattern?: Dynamic): Dynamic =>
+    matchingString: Dynamic = (text?: string, pattern?: Dynamic): Dynamic =>
       typeof text == "string" && pattern.test(text) ? text : null,
     boxStyles: Dynamic = {};
   if (kind !== "line" && !isSvgShape) {

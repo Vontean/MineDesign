@@ -14,7 +14,7 @@ import { HtmlTagNormalizationSubscribers, kebabToCamelCase, safeJsonStringify, S
 import { containsTemplateText, directiveParent, directiveSiblingsAdjacent, editorAssert, elementTextPreview, hasOnlyDirectText, ModelDomTextButtonInputPattern, ModelDomTextH1H2H3Config, ModelDomTextSplitValue, fontInheritanceProperties, ModelDomTextSubscribers, siblingsSeparatedOnlyByWhitespace } from "./dom-text";
 import { detectContainerLayout, isImportedIcon, labelToElementKind, readableTagName, slideElementLabel, tagIcon } from "./labels";
 import { regenerateArrowHeadIds } from "../svg/arrows";
-import { buildGoogleFontsUrl } from "../typography/font-catalog";
+import { buildGoogleFontsUrl } from "../../fonts/font-catalog";
 
 var ModelDcEditorModelStyleScriptPattern: Dynamic;
 var ModelDcEditorModelAbbrCitePattern: Dynamic;
@@ -68,7 +68,7 @@ export function installEditorModelDcEditorModel(): () => void {
       rootText(): Dynamic {
         return [...this.tpl.content.childNodes]
           .map(
-            (node?: Dynamic): Dynamic =>
+            (node: Node): Dynamic =>
               node.nodeType === 3 ? (node.nodeValue ?? "") : "",
           )
           .join("");
@@ -97,7 +97,7 @@ export function installEditorModelDcEditorModel(): () => void {
         flushText();
         return runs;
       }
-      element(tid: Dynamic): Dynamic {
+      element(tid: number): Dynamic {
         return this.byTid.get(tid) ?? null;
       }
       elementsByAttr(attributeName: Dynamic, attributeValue: Dynamic): Dynamic {
@@ -106,14 +106,14 @@ export function installEditorModelDcEditorModel(): () => void {
           candidate.getAttribute(attributeName) === attributeValue && matches.push(candidate);
         return matches;
       }
-      isUneditable(tid: Dynamic): Dynamic {
+      isUneditable(tid: number): Dynamic {
         let element: Dynamic = this.element(tid);
         return element
           ? element.hasAttribute("data-uneditable") ||
               element.tagName.toLowerCase() === "deck-stage"
           : false;
       }
-      targetParentLocked(tid: Dynamic, position: Dynamic): Dynamic {
+      targetParentLocked(tid: number, position: Dynamic): Dynamic {
         if (tid == null) return false;
         let element: Dynamic = this.element(tid);
         if (!element) return false;
@@ -124,7 +124,7 @@ export function installEditorModelDcEditorModel(): () => void {
               targetParent.hasAttribute("data-uneditable")
           : false;
       }
-      isLoopDriven(tid: Dynamic): Dynamic {
+      isLoopDriven(tid: number): Dynamic {
         let current: Dynamic = this.element(tid);
         for (; current; ) {
           if (current.tagName.toLowerCase() === "sc-for") return true;
@@ -200,7 +200,7 @@ export function installEditorModelDcEditorModel(): () => void {
 `);
       }
       setStyleProperty(
-        tid: Dynamic,
+        tid: number,
         property: Dynamic,
         propertyValue: Dynamic,
       ): Dynamic {
@@ -220,7 +220,7 @@ export function installEditorModelDcEditorModel(): () => void {
           : element.setAttribute("style", nextStyle);
         return true;
       }
-      setInlineStyleAttr(tid: Dynamic, style: Dynamic): Dynamic {
+      setInlineStyleAttr(tid: number, style: Dynamic): Dynamic {
         let element: Dynamic = this.element(tid);
         return element
           ? (style === ""
@@ -229,7 +229,7 @@ export function installEditorModelDcEditorModel(): () => void {
             true)
           : false;
       }
-      setText(tid: Dynamic, text: Dynamic): Dynamic {
+      setText(tid: number, text: string): Dynamic {
         let element: Dynamic = this.element(tid);
         return !element ||
           (element.tagName !== "TEXTAREA" &&
@@ -240,8 +240,8 @@ export function installEditorModelDcEditorModel(): () => void {
             true);
       }
       setAttribute(
-        tid: Dynamic,
-        name: Dynamic,
+        tid: number,
+        name: string,
         attributeValue: Dynamic,
       ): Dynamic {
         let element: Dynamic = this.element(tid);
@@ -260,7 +260,7 @@ export function installEditorModelDcEditorModel(): () => void {
       }
       pageFillStageTid(): Dynamic {
         let firstTid: Dynamic = this.childTids(null).find(
-            (tid?: Dynamic): Dynamic =>
+            (tid: number): Dynamic =>
               !/^(helmet|sc-helmet|script|style|template)$/i.test(
                 this.tagName(tid) ?? "",
               ),
@@ -430,7 +430,7 @@ export function installEditorModelDcEditorModel(): () => void {
       helmetAssets(): Dynamic {
         let content: Dynamic = this.tpl.content,
           helmets: Dynamic = [...content.children].filter(
-            (element?: Dynamic): Dynamic =>
+            (element: Element): Dynamic =>
               element.tagName.toLowerCase() === "sc-helmet",
           ),
           assets: Dynamic = [],
@@ -493,7 +493,7 @@ export function installEditorModelDcEditorModel(): () => void {
         };
       }
       carryHelmet(assets: Dynamic): Dynamic {
-        let hasOnlyTemplateAttribute: Dynamic = (element?: Dynamic): Dynamic =>
+        let hasOnlyTemplateAttribute: Dynamic = (element: Element): Dynamic =>
             [...element.attributes].every(
               (attribute?: Dynamic): Dynamic =>
                 attribute.name === DcTplAttribute,
@@ -509,7 +509,7 @@ export function installEditorModelDcEditorModel(): () => void {
           existingLinks: Dynamic = new Set(
             [
               ...this.tpl.content.querySelectorAll('link[rel~="stylesheet" i]'),
-            ].map((element?: Dynamic): Dynamic => element.getAttribute("href")),
+            ].map((element: Element): Dynamic => element.getAttribute("href")),
           ),
           newAssets: Dynamic = [];
         for (let asset of assets as Dynamic) {
@@ -575,7 +575,7 @@ export function installEditorModelDcEditorModel(): () => void {
           return false;
         let helmet: Dynamic =
           [...this.tpl.content.children].find(
-            (element?: Dynamic): Dynamic =>
+            (element: Element): Dynamic =>
               element.tagName.toLowerCase() === "sc-helmet",
           ) ?? null;
         helmet ||
@@ -585,7 +585,7 @@ export function installEditorModelDcEditorModel(): () => void {
         return true;
       }
       findDeckStage(targetTid: Dynamic): Dynamic {
-        let isDeckStage: Dynamic = (element?: Dynamic): Dynamic => {
+        let isDeckStage: Dynamic = (element: Element): Dynamic => {
             let tagName: Dynamic = element.tagName.toLowerCase();
             return (
               (tagName === "x-import" &&
@@ -638,12 +638,12 @@ export function installEditorModelDcEditorModel(): () => void {
           return null;
         }
       }
-      speakerNotes(tid: Dynamic): Dynamic {
+      speakerNotes(tid: number): Dynamic {
         let deckStage: Dynamic = this.findDeckStage(tid),
           jsonNotes: Dynamic = this.speakerNotesJson();
         if (deckStage) {
           let attributeNotes: Dynamic = deckStage.slideEls.map(
-            (element?: Dynamic): Dynamic =>
+            (element: Element): Dynamic =>
               element.getAttribute("data-speaker-notes"),
           );
           if (attributeNotes.some((note?: Dynamic): Dynamic => note !== null))
@@ -654,7 +654,7 @@ export function installEditorModelDcEditorModel(): () => void {
         }
         return jsonNotes;
       }
-      syncSpeakerNotesJson(tid: Dynamic): Dynamic {
+      syncSpeakerNotesJson(tid: number): Dynamic {
         let element: Dynamic = this.tpl.content.querySelector(
           "script#speaker-notes",
         );
@@ -670,12 +670,12 @@ export function installEditorModelDcEditorModel(): () => void {
             `
 `);
       }
-      setSpeakerNote(element: Dynamic, note: Dynamic): Dynamic {
+      setSpeakerNote(element: Element, note: Dynamic): Dynamic {
         return element.getAttribute("data-speaker-notes") === note
           ? false
           : (element.setAttribute("data-speaker-notes", note), true);
       }
-      attributes(tid: Dynamic): Dynamic {
+      attributes(tid: number): Dynamic {
         let element: Dynamic = this.element(tid);
         if (!element) return {};
         let result: Dynamic = {};
@@ -692,7 +692,7 @@ export function installEditorModelDcEditorModel(): () => void {
         }
         return result;
       }
-      removeElement(tid: Dynamic): Dynamic {
+      removeElement(tid: number): Dynamic {
         let element: Dynamic = this.element(tid);
         return element
           ? (element.remove(),
@@ -707,7 +707,7 @@ export function installEditorModelDcEditorModel(): () => void {
         this.byTid.clear();
         this.classRuleCache = null;
         let index: Dynamic = 0,
-          stampNode: Dynamic = (node?: Dynamic): Dynamic => {
+          stampNode: Dynamic = (node: Node): Dynamic => {
             if (node.nodeType === Node.ELEMENT_NODE) {
               let element: Dynamic = node;
               element.setAttribute(DcTplAttribute, String(index));
@@ -719,7 +719,7 @@ export function installEditorModelDcEditorModel(): () => void {
           };
         stampNode(this.tpl.content);
       }
-      parentTid(tid: Dynamic): Dynamic {
+      parentTid(tid: number): Dynamic {
         let parentElement: Dynamic = this.element(tid)?.parentElement;
         if (!parentElement) return null;
         let attribute: Dynamic = parentElement.getAttribute(DcTplAttribute);
@@ -736,13 +736,13 @@ export function installEditorModelDcEditorModel(): () => void {
         }
         return tids;
       }
-      wrapElements(tids: Dynamic, wrapperHtml: Dynamic): Dynamic {
+      wrapElements(tids: number[], wrapperHtml: Dynamic): Dynamic {
         let elements: Dynamic = tids
-            .map((tid?: Dynamic): Dynamic => this.element(tid))
-            .filter((element?: Dynamic): Dynamic => element != null),
+            .map((tid: number): Dynamic => this.element(tid))
+            .filter((element: Element): Dynamic => element != null),
           topLevelElements: Dynamic = elements
             .filter(
-              (element?: Dynamic): Dynamic =>
+              (element: Element): Dynamic =>
                 !elements.some(
                   (other?: Dynamic): Dynamic =>
                     other !== element && other.contains(element),
@@ -761,7 +761,7 @@ export function installEditorModelDcEditorModel(): () => void {
           ;
           parentNode &&
           !topLevelElements.every(
-            (element?: Dynamic): Dynamic => parentNode.contains(element),
+            (element: Element): Dynamic => parentNode.contains(element),
           );
 
         )
@@ -787,7 +787,7 @@ export function installEditorModelDcEditorModel(): () => void {
           (parentNode.tagName.toLowerCase() === "deck-stage" ||
             parentNode.hasAttribute("data-uneditable")) &&
           !topLevelElements.every(
-            (element?: Dynamic): Dynamic => element.parentNode === parentNode,
+            (element: Element): Dynamic => element.parentNode === parentNode,
           )
         )
           return null;
@@ -830,7 +830,7 @@ export function installEditorModelDcEditorModel(): () => void {
           firstElementChild.appendChild(element);
         return firstElementChild;
       }
-      wrapTextRuns(tid: Dynamic, includeInlineElements: Dynamic): Dynamic {
+      wrapTextRuns(tid: number, includeInlineElements: Dynamic): Dynamic {
         let element: Dynamic = this.element(tid),
           tagName: Dynamic = this.tagName(tid) ?? "";
         if (
@@ -842,9 +842,9 @@ export function installEditorModelDcEditorModel(): () => void {
           tagName === "dc-import"
         )
           return [];
-        let hasText: Dynamic = (node?: Dynamic): Dynamic =>
+        let hasText: Dynamic = (node: Node): Dynamic =>
             node.nodeType === 3 && (node.nodeValue ?? "").trim() !== "",
-          isDroppableEdge: Dynamic = (node?: Dynamic): Dynamic =>
+          isDroppableEdge: Dynamic = (node: Node): Dynamic =>
             (node.nodeType === 3 && !hasText(node)) ||
             node.nodeType === 8,
           isInlineElement: Dynamic = (node?: Dynamic): Dynamic =>
@@ -904,7 +904,7 @@ export function installEditorModelDcEditorModel(): () => void {
         }
         return wrappers;
       }
-      unwrapElement(tid: Dynamic): Dynamic {
+      unwrapElement(tid: number): Dynamic {
         let element: Dynamic = this.element(tid),
           parent: Dynamic = element?.parentNode;
         if (!element || !parent) return null;
@@ -923,7 +923,7 @@ export function installEditorModelDcEditorModel(): () => void {
         }
         return false;
       }
-      duplicateElement(tid: Dynamic): Dynamic {
+      duplicateElement(tid: number): Dynamic {
         let element: Dynamic = this.element(tid);
         if (!element || !element.parentNode) return null;
         let copy: Dynamic = element.cloneNode(true);
@@ -931,7 +931,7 @@ export function installEditorModelDcEditorModel(): () => void {
         regenerateArrowHeadIds(this.tpl.content, [copy]);
         return copy;
       }
-      subtreeHtml(tid: Dynamic): Dynamic {
+      subtreeHtml(tid: number): Dynamic {
         let element: Dynamic = this.element(tid);
         if (!element) return null;
         let copy: Dynamic = element.cloneNode(true);
@@ -962,7 +962,7 @@ export function installEditorModelDcEditorModel(): () => void {
         if (!slides) return null;
         if (anchor.label != null) {
           let labelMatches: Dynamic = slides.filter(
-            (element?: Dynamic): Dynamic =>
+            (element: Element): Dynamic =>
               element.getAttribute("data-label") === anchor.label,
           );
           if (labelMatches.length === 1) return labelMatches[0];
@@ -971,7 +971,7 @@ export function installEditorModelDcEditorModel(): () => void {
           ? null
           : (slides[anchor.index] ?? null);
       }
-      topLevelTags(html: Dynamic): Dynamic {
+      topLevelTags(html: string): Dynamic {
         let template: Dynamic = (document as Dynamic).createElement("template");
         template.innerHTML = this.raw ? html : toParserHtml(html);
         return [...template.content.children].map(
@@ -979,7 +979,7 @@ export function installEditorModelDcEditorModel(): () => void {
             readableTagName(child.tagName.toLowerCase()),
         );
       }
-      insertHtml(html: Dynamic, targetTid: Dynamic, position: Dynamic): Dynamic {
+      insertHtml(html: string, targetTid: Dynamic, position: Dynamic): Dynamic {
         let template: Dynamic = (document as Dynamic).createElement("template");
         template.innerHTML = this.raw ? html : toParserHtml(html);
         let inserted: Dynamic = [...template.content.children];
@@ -1002,7 +1002,7 @@ export function installEditorModelDcEditorModel(): () => void {
         else return null;
         editorAssert(
           inserted.every(
-            (node?: Dynamic): Dynamic => this.tpl.content.contains(node),
+            (node: Node): Dynamic => this.tpl.content.contains(node),
           ),
           `insertHtml(${targetTid}, ${position}) did not land in the template`,
         );
@@ -1010,7 +1010,7 @@ export function installEditorModelDcEditorModel(): () => void {
         return inserted;
       }
       isRenderedInPlace(
-        tid: Dynamic,
+        tid: number,
         referenceTid: Dynamic,
         position: Dynamic,
       ): Dynamic {
@@ -1027,7 +1027,7 @@ export function installEditorModelDcEditorModel(): () => void {
                   directiveSiblingsAdjacent(element, null)
                 : false;
       }
-      isInPlace(tid: Dynamic, referenceTid: Dynamic, position: Dynamic): Dynamic {
+      isInPlace(tid: number, referenceTid: Dynamic, position: Dynamic): Dynamic {
         let element: Dynamic = this.element(tid),
           reference: Dynamic = referenceTid == null ? null : this.element(referenceTid);
         return !element || !reference || element === reference
@@ -1041,13 +1041,13 @@ export function installEditorModelDcEditorModel(): () => void {
                   siblingsSeparatedOnlyByWhitespace(element, null)
                 : false;
       }
-      blockEls(tids: Dynamic): Dynamic {
+      blockEls(tids: number[]): Dynamic {
         let elements: Dynamic = tids.map(
-          (tid?: Dynamic): Dynamic => this.element(tid),
+          (tid: number): Dynamic => this.element(tid),
         );
         if (
           elements.length === 0 ||
-          elements.some((element?: Dynamic): Dynamic => !element) ||
+          elements.some((element: Element): Dynamic => !element) ||
           new Set(elements).size !== elements.length
         )
           return null;
@@ -1088,7 +1088,7 @@ export function installEditorModelDcEditorModel(): () => void {
               : false;
       }
       isBlockInPlace(
-        tids: Dynamic,
+        tids: number[],
         referenceTid: Dynamic,
         position: Dynamic,
       ): Dynamic {
@@ -1099,7 +1099,7 @@ export function installEditorModelDcEditorModel(): () => void {
         );
       }
       moveBlockRelative(
-        tids: Dynamic,
+        tids: number[],
         referenceTid: Dynamic,
         position: Dynamic,
       ): Dynamic {
@@ -1130,7 +1130,7 @@ export function installEditorModelDcEditorModel(): () => void {
         return true;
       }
       canMoveBlockRelative(
-        tids: Dynamic,
+        tids: number[],
         referenceTid: Dynamic,
         position: Dynamic,
       ): Dynamic {
@@ -1162,7 +1162,7 @@ export function installEditorModelDcEditorModel(): () => void {
         );
       }
       canMoveRelative(
-        tid: Dynamic,
+        tid: number,
         referenceTid: Dynamic,
         position: Dynamic,
       ): Dynamic {
@@ -1180,7 +1180,7 @@ export function installEditorModelDcEditorModel(): () => void {
             : reference.parentNode != null;
       }
       moveRelative(
-        tid: Dynamic,
+        tid: number,
         referenceTid: Dynamic,
         position: Dynamic,
       ): Dynamic {
@@ -1226,7 +1226,7 @@ export function installEditorModelDcEditorModel(): () => void {
           : rules;
         return this.classRuleCache;
       }
-      ancestorClassesOf(element: Dynamic): Dynamic {
+      ancestorClassesOf(element: Element): Dynamic {
         let classNames: Dynamic = new Set(),
           parentElement: Dynamic = element.parentElement;
         for (; parentElement; ) {
@@ -1238,7 +1238,7 @@ export function installEditorModelDcEditorModel(): () => void {
         }
         return classNames;
       }
-      effectiveStyleFor(element: Dynamic): Dynamic {
+      effectiveStyleFor(element: Element): Dynamic {
         let inlineStyle: Dynamic = element.getAttribute("style") ?? "",
           classes: Dynamic = (element.getAttribute("class") ?? "").trim();
         return classes === ""
@@ -1248,7 +1248,7 @@ export function installEditorModelDcEditorModel(): () => void {
             );
       }
       effectiveDeclsFor(
-        element: Dynamic,
+        element: Element,
         classes: Dynamic,
         inlineStyle: Dynamic,
       ): Dynamic {
@@ -1259,18 +1259,18 @@ export function installEditorModelDcEditorModel(): () => void {
           this.ancestorClassesOf(element),
         );
       }
-      inlineStyleValue(tid: Dynamic, property: Dynamic): Dynamic {
+      inlineStyleValue(tid: number, property: Dynamic): Dynamic {
         let element: Dynamic = this.element(tid);
         return element
           ? getStyleProperty(element.getAttribute("style"), property)
           : "";
       }
-      inlineStyleAttr(tid: Dynamic): Dynamic {
+      inlineStyleAttr(tid: number): Dynamic {
         return this.element(tid)?.getAttribute("style") ?? "";
       }
-      anyHasInlineDecl(tids: Dynamic, property: Dynamic): Dynamic {
+      anyHasInlineDecl(tids: number[], property: Dynamic): Dynamic {
         let normalizedProperty: Dynamic = normalizeCssProperty(property);
-        return tids.some((tid?: Dynamic): Dynamic => {
+        return tids.some((tid: number): Dynamic => {
           let declarations: Dynamic = parseStyleDeclarations(
             this.inlineStyleAttr(tid),
           );
@@ -1284,23 +1284,23 @@ export function installEditorModelDcEditorModel(): () => void {
           );
         });
       }
-      hasAuthoredStyle(tid: Dynamic, property: Dynamic): Dynamic {
+      hasAuthoredStyle(tid: number, property: Dynamic): Dynamic {
         let normalizedProperty: Dynamic = normalizeCssProperty(property);
         return expandCssDeclarations(
           parseStyleDeclarations(this.effectiveStyleAttr(tid)),
         ).some((declaration?: Dynamic): Dynamic => declaration.prop === normalizedProperty);
       }
-      effectiveStyleAttr(tid: Dynamic): Dynamic {
+      effectiveStyleAttr(tid: number): Dynamic {
         let element: Dynamic = this.element(tid);
         return element ? this.effectiveStyleFor(element) : "";
       }
-      effectiveStyleValue(tid: Dynamic, property: Dynamic): Dynamic {
+      effectiveStyleValue(tid: number, property: Dynamic): Dynamic {
         return getStyleProperty(
           this.effectiveStyleAttr(tid),
           property,
         );
       }
-      classSources(tid: Dynamic): Dynamic {
+      classSources(tid: number): Dynamic {
         let element: Dynamic = this.element(tid);
         if (!element) return {};
         let classes: Dynamic = (element.getAttribute("class") ?? "").trim();
@@ -1314,7 +1314,7 @@ export function installEditorModelDcEditorModel(): () => void {
               ),
             );
       }
-      classOnlyStyleAttr(tid: Dynamic): Dynamic {
+      classOnlyStyleAttr(tid: number): Dynamic {
         let element: Dynamic = this.element(tid);
         if (!element) return "";
         let classes: Dynamic = (element.getAttribute("class") ?? "").trim();
@@ -1324,7 +1324,7 @@ export function installEditorModelDcEditorModel(): () => void {
               this.effectiveDeclsFor(element, classes, ""),
             );
       }
-      inferDisplayValue(tid: Dynamic): Dynamic {
+      inferDisplayValue(tid: number): Dynamic {
         let element: Dynamic = this.element(tid);
         if (!element) return null;
         let inlineProps: Dynamic = new Set(
@@ -1364,7 +1364,7 @@ export function installEditorModelDcEditorModel(): () => void {
               ? "inline"
               : null;
       }
-      attribute(tid: Dynamic, name: Dynamic): Dynamic {
+      attribute(tid: number, name: string): Dynamic {
         return this.element(tid)?.getAttribute(name) ?? null;
       }
       takeMarkerAttr(attributeName: Dynamic, scopeTid: Dynamic): Dynamic {
@@ -1377,7 +1377,7 @@ export function installEditorModelDcEditorModel(): () => void {
               element.removeAttribute(attributeName)));
         return firstTid;
       }
-      tagName(tid: Dynamic): Dynamic {
+      tagName(tid: number): Dynamic {
         let element: Dynamic = this.element(tid);
         if (!element) return null;
         let rawTag: Dynamic = element.tagName.toLowerCase();
@@ -1385,7 +1385,7 @@ export function installEditorModelDcEditorModel(): () => void {
           ? "helmet"
           : readableTagName(rawTag);
       }
-      text(tid: Dynamic): Dynamic {
+      text(tid: number): Dynamic {
         let element: Dynamic = this.element(tid);
         return element &&
           (element.tagName === "TEXTAREA" ||
@@ -1393,7 +1393,7 @@ export function installEditorModelDcEditorModel(): () => void {
           ? (element.textContent ?? "")
           : null;
       }
-      setInnerHtml(tid: Dynamic, html: Dynamic): Dynamic {
+      setInnerHtml(tid: number, html: string): Dynamic {
         let element: Dynamic = this.element(tid);
         if (!element) return false;
         this.classRuleCache = null;
@@ -1406,7 +1406,7 @@ export function installEditorModelDcEditorModel(): () => void {
         }
         return true;
       }
-      setTagName(tid: Dynamic, tagName: Dynamic): Dynamic {
+      setTagName(tid: number, tagName: Dynamic): Dynamic {
         let element: Dynamic = this.element(tid);
         if (!element || element.tagName.toLowerCase() === tagName) return false;
         let replacement: Dynamic = (document as Dynamic).createElement(tagName);
@@ -1417,7 +1417,7 @@ export function installEditorModelDcEditorModel(): () => void {
         this.byTid.set(tid, replacement);
         return true;
       }
-      innerTemplateHtml(tid: Dynamic): Dynamic {
+      innerTemplateHtml(tid: number): Dynamic {
         let element: Dynamic = this.element(tid);
         if (!element) return "";
         let copy: Dynamic = element.cloneNode(true);
@@ -1427,7 +1427,7 @@ export function installEditorModelDcEditorModel(): () => void {
           node.removeAttribute(DcTplAttribute);
         return fromParserHtml(copy.innerHTML);
       }
-      isTextEditable(tid: Dynamic): Dynamic {
+      isTextEditable(tid: number): Dynamic {
         let element: Dynamic = this.element(tid);
         if (!element) return false;
         let tagName: Dynamic = this.tagName(tid) ?? "";
@@ -1457,7 +1457,7 @@ export function installEditorModelDcEditorModel(): () => void {
             );
         return entries;
       }
-      isOutlineRow(tid: Dynamic): Dynamic {
+      isOutlineRow(tid: number): Dynamic {
         let tagName: Dynamic = this.tagName(tid);
         return tagName != null && this.outlineListsTag(tagName);
       }
@@ -1473,7 +1473,7 @@ export function installEditorModelDcEditorModel(): () => void {
                 tagName === "template")
             );
       }
-      importTextTargets(tid: Dynamic, importOptions: Dynamic): Dynamic {
+      importTextTargets(tid: number, importOptions: Dynamic): Dynamic {
         let element: Dynamic = this.element(tid);
         if (!element || this.isLoopDriven(tid)) return [];
         let ownTexts: Dynamic = [],
@@ -1489,7 +1489,7 @@ export function installEditorModelDcEditorModel(): () => void {
                   collectTexts(child, true);
           };
         collectTexts(element, false);
-        ownTexts.filter((text?: Dynamic): Dynamic => text.trim() !== "")
+        ownTexts.filter((text: string): Dynamic => text.trim() !== "")
           .length > 1 && deepTexts.push(...ownTexts);
         return componentTextOptions(
           {
@@ -1516,11 +1516,11 @@ export function installEditorModelDcEditorModel(): () => void {
         return entries;
       }
       outline(): Dynamic {
-        let shortenText: Dynamic = (text?: Dynamic): Dynamic => {
+        let shortenText: Dynamic = (text: string): Dynamic => {
             let collapsed: Dynamic = text.trim().replace(/\s+/g, " ");
             return collapsed.length > 26 ? `${collapsed.slice(0, 26)}\u2026` : collapsed;
           },
-          buildOutlineNode: Dynamic = (element?: Dynamic): Dynamic => {
+          buildOutlineNode: Dynamic = (element: Element): Dynamic => {
             let attribute: Dynamic = element.getAttribute(
               DcTplAttribute,
             );
@@ -1681,7 +1681,7 @@ export function installEditorModelDcEditorModel(): () => void {
         }
         return nodes;
       }
-      isTextual(tid: Dynamic): Dynamic {
+      isTextual(tid: number): Dynamic {
         let element: Dynamic = this.element(tid);
         if (!element) return false;
         if (ModelDomTextSubscribers.has(this.tagName(tid) ?? ""))
@@ -1694,13 +1694,13 @@ export function installEditorModelDcEditorModel(): () => void {
             return true;
         return false;
       }
-      handleOf(element: Dynamic): Dynamic {
+      handleOf(element: Element): Dynamic {
         let id: Dynamic = (element.getAttribute("id") ?? "").trim(),
           className: Dynamic = (element.getAttribute("class") ?? "")
             .replace(/\{\{[\s\S]*?\}\}/g, " ")
             .split(/\s+/)
             .find(
-              (name?: Dynamic): Dynamic =>
+              (name: string): Dynamic =>
                 /^[\w-]+$/.test(name) &&
                 !HtmlAuthoringSubscribers.has(name),
             ),
@@ -1727,7 +1727,7 @@ export function installEditorModelDcEditorModel(): () => void {
           this.pageTextCache.byTag.set(tagName, entry));
         return entry;
       }
-      inheritedTextStyle(tid: Dynamic): Dynamic {
+      inheritedTextStyle(tid: number): Dynamic {
         let element: Dynamic = this.element(tid);
         if (!element) return [];
         let { css: css }: Dynamic = this.pageSheets(),

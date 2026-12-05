@@ -35,20 +35,35 @@ import { artifactHealth } from "../telemetry/health";
 import { initializeDocumentColorMode } from "../ui/color-mode";
 
 import { set_singleFileMigrationBootHeld } from "./single-file-migration-boot";
-var jsxDesignSystemBootstrap: typeof import("react/jsx-runtime");
+const jsxDesignSystemBootstrap: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
 var isDesignSystemTypeHost: boolean;
 var designSystemBootStartedAt: number;
 var designSystemFilesDebugger: FilesCore.FilesDebugger | undefined;
-var perFileDesignSystemBooted: boolean;
-var resolveDesignSystemFirstPaint: () => void;
-var designSystemFirstPaint: Promise<void>;
-var hasIgnoredLegacyRootFile: boolean;
-var IGNORED_LEGACY_ROOT_FILE_MESSAGE: string;
-var UNREAD_LEGACY_STORE_CHANGES_MESSAGE: string;
-var unreadDesignSystemFileHomes: () => Boot.FileHomes;
+var perFileDesignSystemBooted: boolean = false;
+var resolveDesignSystemFirstPaint: () => void = (): void => {
+  return;
+};
+const designSystemFirstPaint: Promise<void> = new Promise<void>((resolve): void => {
+  resolveDesignSystemFirstPaint = resolve;
+});
+var hasIgnoredLegacyRootFile: boolean = false;
+const IGNORED_LEGACY_ROOT_FILE_MESSAGE: string = "This design system has an extra file named design-system.json that the page does not use. Nothing is wrong with what you see here; you can leave the file alone.";
+const UNREAD_LEGACY_STORE_CHANGES_MESSAGE: string = "Something was saved for this design system in a place this page no longer reads, after it was set up, so it is not shown here. If a change the agent made seems to be missing, ask the agent to make it again in this design system’s files.";
+const unreadDesignSystemFileHomes: () => Boot.FileHomes = () => ({
+  project: "unread",
+  root: "unread",
+});
 var designSystemFileHomeDecision: Boot.FileHomeDecision;
-var designSystemFileHomes: Boot.FileHomes;
-var designSystemStateLayout: (input: Boot.RawEnvelope) => "tree" | "envelope";
+var designSystemFileHomes: Boot.FileHomes = {
+  project: "unread",
+  root: "unread",
+};
+function designSystemStateLayout(envelope: Boot.RawEnvelope): "tree" | "envelope" {
+  return readTreeIndex(envelope) !== undefined ? "tree" : "envelope";
+}
 function configureLegacyDesignSystemBoot(
   outcome: Boot.LegacyInitialState,
   emptyWriteAccess: boolean | null = null,
@@ -501,42 +516,15 @@ export function set_perFileDesignSystemBooted(bootValue: any): any {
 }
 export function installFilesApplicationBoot(): () => void {
   return () => {
-    jsxDesignSystemBootstrap = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
     initializeDocumentColorMode(document);
     isDesignSystemTypeHost = isDesignSystemTypeHostModelBoot(
       location.hostname,
     );
     designSystemBootStartedAt =
       typeof performance !== "undefined" ? performance.now() : 0;
-    perFileDesignSystemBooted = false;
-    resolveDesignSystemFirstPaint = (): void => {
-      return;
-    };
-    designSystemFirstPaint = new Promise<void>((resolve): void => {
-      resolveDesignSystemFirstPaint = resolve;
-    });
-    hasIgnoredLegacyRootFile = false;
-    IGNORED_LEGACY_ROOT_FILE_MESSAGE =
-      "This design system has an extra file named design-system.json that the page does not use. Nothing is wrong with what you see here; you can leave the file alone.";
-    UNREAD_LEGACY_STORE_CHANGES_MESSAGE =
-      // MineDesign: user-facing copy calls the agent "the agent", not Claude.
-      "Something was saved for this design system in a place this page no longer reads, after it was set up, so it is not shown here. If a change the agent made seems to be missing, ask the agent to make it again in this design system’s files.";
-    unreadDesignSystemFileHomes = () => ({
-      project: "unread",
-      root: "unread",
-    });
     designSystemFileHomeDecision = chooseDesignSystemFileHome({
       project: "absent",
       root: "absent",
     });
-    designSystemFileHomes = {
-      project: "unread",
-      root: "unread",
-    };
-    designSystemStateLayout = (envelope: Boot.RawEnvelope): "tree" | "envelope" =>
-      readTreeIndex(envelope) !== undefined ? "tree" : "envelope";
   };
 }

@@ -101,7 +101,7 @@ function PropertyCornerRadius({
     );
   if (cornerRows.some((corner?: Dynamic): Dynamic => !corner)) return renderFlatRows();
   let commonUnit: Dynamic = null,
-    parseRadiusValue: Dynamic = (text?: Dynamic): Dynamic => {
+    parseRadiusValue: Dynamic = (text: string): Dynamic => {
       let trimmedText: Dynamic = (text ?? "").trim();
       if (!trimmedText) return;
       let parsed: Dynamic = parseCssNumber(trimmedText);
@@ -453,7 +453,7 @@ function PropertyBorderSection({
       onCommitMany([...edits, ...(styleField.alsoCommit ?? [])]);
     },
     widthUnit: Dynamic = null,
-    parseWidthValue: Dynamic = (text?: Dynamic): Dynamic => {
+    parseWidthValue: Dynamic = (text: string): Dynamic => {
       let trimmedText: Dynamic = (text ?? "").trim();
       if (!trimmedText) return;
       let parsed: Dynamic = parseCssNumber(trimmedText);

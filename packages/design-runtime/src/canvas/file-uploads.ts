@@ -14,7 +14,7 @@ const retryableVideoRefusals = new Set([
 ]);
 
 async function writeVersionedProjectFile(
-  path?: Dynamic,
+  path?: string,
   content?: Dynamic,
   writeOptions?: Dynamic,
 ): Promise<Dynamic> {

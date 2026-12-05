@@ -8,7 +8,7 @@ import {
 import { announce } from "../../editor/accessibility/announcer";
 import { reactChromeTheme as React } from "../../editor/chrome/theme";
 import { designPageId } from "../../platform/file-content";
-import type { Dynamic } from "../../runtime-types";
+import type { useCanvasManifestHistory } from "./manifest-history-session";
 import type { CanvasManifest, HistoryDirection } from "../manifest-history";
 import {
   CanvasWorkingStateHas as shouldAnnounceDroppedHistory,
@@ -24,17 +24,24 @@ import {
 type Ref<T> = { current: T };
 type DocumentFiles = { content(): { files: Record<string, unknown> } };
 type PanelUndoControls = { undo(): void; redo(): void };
-type Toast = (message: Dynamic, tone: "warning", options?: { description: Dynamic }) => unknown;
+type Toast = (message: unknown, tone: "warning", options?: { description: unknown }) => unknown;
+
+/** 编辑会话管理器里本模块用到的部分：栈顶两侧各属于哪个文件，以及忘掉某个文件的历史。 */
+interface EditSessionManager {
+  undoFile(): string | null | undefined;
+  redoFile(): string | null | undefined;
+  forget(file: string): void;
+}
 
 interface HistoryArtboard {
-  ensureModel(component: Dynamic): unknown;
+  ensureModel(component: unknown): unknown;
   undoDepth(): unknown;
   undoFloor(): unknown;
   redoDepth(): unknown;
-  cutUndo(options: Dynamic): unknown;
-  dropRedo(options: Dynamic): void;
+  cutUndo(options: unknown): unknown;
+  dropRedo(options: unknown): void;
   flushPending(): unknown;
-  applyHistory(component: Dynamic, direction: HistoryDirection): Promise<unknown>;
+  applyHistory(component: unknown, direction: HistoryDirection): Promise<unknown>;
 }
 
 interface SessionHistoryOptions {
@@ -48,14 +55,14 @@ interface SessionHistoryOptions {
   afterExitGuard(callback: () => void): unknown;
   switchPage(page: string, target?: string): void;
   artboardTitle(file: string): string;
-  componentName(file: string): Dynamic;
+  componentName(file: string): unknown;
   showToast: Toast;
-  say(message: Dynamic): void;
+  say(message: string): void;
   refreshHistory(file: string): void;
-  applyBoundStep(key: Dynamic, direction: HistoryDirection): void;
+  applyBoundStep(key: unknown, direction: HistoryDirection): void;
 }
 
-function createHistoryKeeper(options: SessionHistoryOptions, latest: Ref<SessionHistoryOptions>, manager: Ref<Dynamic>) {
+function createHistoryKeeper(options: SessionHistoryOptions, latest: Ref<SessionHistoryOptions>, manager: Ref<EditSessionManager | null>) {
   function inDocument(file: string) {
     return options.savedManifest.current?.artboards.some((artboard) => artboard.file === file) === true &&
       latest.current.doc.content().files[file] !== undefined;
@@ -161,8 +168,8 @@ export function useCanvasSessionHistory(options: SessionHistoryOptions) {
       () => options.frames.current.get(file)?.undoFloor() ?? null),
     redos: (file: string) => readHeldSessionState(keeper, host.inDocument, file, "redos",
       () => options.frames.current.get(file)?.redoDepth() ?? null),
-    cutUndo: (file: string, settings: Dynamic) => options.frames.current.get(file)?.cutUndo(settings),
-    dropRedo: (file: string, settings: Dynamic) => { options.frames.current.get(file)?.dropRedo(settings); },
+    cutUndo: (file: string, settings: unknown) => options.frames.current.get(file)?.cutUndo(settings),
+    dropRedo: (file: string, settings: unknown) => { options.frames.current.get(file)?.dropRedo(settings); },
     onAtomicRefused(file: string | undefined, reason: string, scope: string, otherFile?: string) {
       if (reason !== "failed" && file !== undefined) options.refreshHistory(file);
       if (reason === "capped") return;
@@ -212,13 +219,16 @@ function atomicRefusalMessage(options: SessionHistoryOptions, reason: string, sc
 }
 
 interface HistoryTransactionOptions {
-  manifestHistory: Dynamic;
-  inlineHistory: Ref<Dynamic>;
-  textEdit: Ref<Dynamic>;
-  focusedFile: Ref<Dynamic>;
+  manifestHistory: Pick<
+    ReturnType<typeof useCanvasManifestHistory>,
+    "rememberLocalPush" | "notify" | "adjustLocalDepth" | "revokeLocalPush" | "adjustForLocalEviction"
+  >;
+  inlineHistory: Ref<{ reportPush(file: string): void } | null>;
+  textEdit: Ref<unknown>;
+  focusedFile: Ref<string | null>;
   flushPending: Ref<boolean>;
-  recordArtboardActivity(file?: Dynamic): void;
-  markSelectionFile(file?: Dynamic): void;
+  recordArtboardActivity(file: string): void;
+  markSelectionFile(file: string): void;
   setSelectionChangeTick(update: (tick: number) => number): void;
 }
 
@@ -227,14 +237,14 @@ export function useCanvasHistoryTransactions(options: HistoryTransactionOptions)
   const { useCallback } = React;
   const { manifestHistory, inlineHistory, textEdit, focusedFile, flushPending } = options;
   const { recordArtboardActivity, markSelectionFile, setSelectionChangeTick } = options;
-  const updateTextHistory = useCallback((input?: Dynamic, mode?: Dynamic) => {
+  const updateTextHistory = useCallback((input: string, mode: string) => {
     const openTextEdit = textEdit.current;
     openTextEdit !== null &&
       input === focusedFile.current &&
       !flushPending.current &&
       updateTextEditHistoryCounts(openTextEdit, mode);
   }, []);
-  const handleHistoryPush = useCallback((input?: Dynamic) => {
+  const handleHistoryPush = useCallback((input: string) => {
     updateTextHistory(input, "push");
     manifestHistory.rememberLocalPush(input);
     inlineHistory.current?.reportPush(input);
@@ -243,23 +253,23 @@ export function useCanvasHistoryTransactions(options: HistoryTransactionOptions)
     markSelectionFile(input);
     setSelectionChangeTick((tick) => tick + 1);
   }, [recordArtboardActivity, markSelectionFile, manifestHistory.rememberLocalPush, manifestHistory.notify, updateTextHistory]);
-  const trackHistoryApply = useCallback((input?: Dynamic, direction?: Dynamic) => {
+  const trackHistoryApply = useCallback((input: string, direction: HistoryDirection) => {
     manifestHistory.adjustLocalDepth(input, direction === "undo" ? -1 : 1);
     recordArtboardActivity(input);
     markSelectionFile(input);
     setSelectionChangeTick((tick) => tick + 1);
   }, [recordArtboardActivity, markSelectionFile, manifestHistory.adjustLocalDepth]);
-  const handleHistoryRevoke = useCallback((input?: Dynamic) => {
+  const handleHistoryRevoke = useCallback((input: string) => {
     updateTextHistory(input, "revoke");
     trackHistoryApply(input, "undo");
     manifestHistory.revokeLocalPush(input);
   }, [trackHistoryApply, updateTextHistory, manifestHistory.revokeLocalPush]);
-  const handleHistoryApply = useCallback((input?: Dynamic, direction?: Dynamic) => {
+  const handleHistoryApply = useCallback((input: string, direction: HistoryDirection) => {
     updateTextHistory(input, direction);
     trackHistoryApply(input, direction);
-    announce(undoRedoPastTense[direction as keyof typeof undoRedoPastTense]);
+    announce(undoRedoPastTense[direction]);
   }, [trackHistoryApply, updateTextHistory]);
-  const handleHistoryDrop = useCallback((input?: Dynamic, direction?: Dynamic) => {
+  const handleHistoryDrop = useCallback((input: string, direction: HistoryDirection) => {
     updateTextHistory(input, direction === "undo" ? "drop-undo" : "drop-redo");
     manifestHistory.adjustForLocalEviction(input, direction);
     if (direction !== "redo") {

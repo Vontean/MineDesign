@@ -168,7 +168,7 @@ function flattenTemplateValues(
     return html;
   }
 }
-function getLoopTemplateVariables(html?: Dynamic): Dynamic {
+function getLoopTemplateVariables(html: string): Dynamic {
   let variables: Dynamic = new Set();
   if (!/<sc-for\b/i.test(html)) return variables;
   let templateElement: Dynamic = (document as Dynamic).createElement("template");
@@ -185,13 +185,13 @@ function flattenSelectionTemplates(
   html?: Dynamic,
 ): Dynamic {
   let selectedElements: Dynamic = selectedRootElementIds(editorApi, [
-      ...new Set(
+      ...new Set<number>(
         selectedIds.map(
-          (id?: Dynamic): Dynamic =>
+          (id: number): Dynamic =>
             promoteSvgShapeToRoot(editorApi, id),
         ),
       ),
-    ]).map((id?: Dynamic): Dynamic => editorApi.element(id)),
+    ]).map((id: number): Dynamic => editorApi.element(id)),
     wrappedHtml: Dynamic = html;
   for (
     let ancestor: Dynamic = selectedElements[0]?.parentElement ?? null;
@@ -202,7 +202,7 @@ function flattenSelectionTemplates(
       ancestor.tagName.toLowerCase() !== "x-import" ||
       ancestor.hasAttribute("data-uneditable") ||
       !selectedElements.every(
-        (element?: Dynamic): Dynamic =>
+        (element: Element): Dynamic =>
           element != null && element !== ancestor && ancestor.contains(element),
       )
     )
@@ -260,7 +260,7 @@ export function installEditorClipboardTemplateFlattening(): () => void {
       ClipboardHtmlSanitizationScriptDataDcScriptPattern.source,
       "gi",
     );
-    ClipboardTemplateFlatteningMatch = (html?: Dynamic): Dynamic =>
+    ClipboardTemplateFlatteningMatch = (html: string): Dynamic =>
       html.match(unsafeTemplateCodePattern)?.length ?? 0;
     ClipboardTemplateFlatteningSoleVariablePattern =
       /^\s*\{\{\s*[A-Za-z_$][\w$]*\s*\}\}\s*$/;

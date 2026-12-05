@@ -6,8 +6,8 @@ import type * as Application from "../contracts/application";
 import { useAssetDrag } from "./asset-drag";
 import { hasSelectionModifier, reactAssetInteractions, useAssetSelection } from "./asset-selection";
 
-var ASSET_LONG_PRESS_MS: number;
-var ASSET_LONG_PRESS_MOVE_TOLERANCE_PX: number;
+const ASSET_LONG_PRESS_MS: number = 500;
+const ASSET_LONG_PRESS_MOVE_TOLERANCE_PX: number = 10;
 function findAssetTile(
   root: HTMLElement | null,
   id: string,
@@ -427,9 +427,3 @@ export {
   findAssetTile,
   useAssetGridInteractions,
 };
-export function installEditorAssetInteractions(): () => void {
-  return () => {
-    ASSET_LONG_PRESS_MS = 500;
-    ASSET_LONG_PRESS_MOVE_TOLERANCE_PX = 10;
-  };
-}

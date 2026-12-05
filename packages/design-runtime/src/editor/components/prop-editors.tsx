@@ -494,7 +494,7 @@ function ComponentPropInput({
         <PropertyTextRow
           label={name}
           onReset={onReset}
-          onPress={(element?: Dynamic): Dynamic =>
+          onPress={(element: Element): Dynamic =>
             element.querySelector("input")?.focus()
           }
         >

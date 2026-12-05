@@ -10,7 +10,7 @@ import type { Dynamic } from "../../runtime-types";
 export const canvasNeedsPageMessage = (): string => uiMessage("canvas.designCanvas.aCanvasNeedsAtLeast");
 export const fitArtboardsLabel = (): string => uiMessage("canvas.designCanvas.fitArtboards");
 export const loosePieceRenameHint = (): string => uiMessage("canvas.designCanvas.aLoosePieceShowsNo");
-export const staleDeleteFailureMessage = (name?: Dynamic): string =>
+export const staleDeleteFailureMessage = (name: string): string =>
   uiMessage("canvas.designCanvas.nothingWasDeletedOnlyPage", { name: String(name) });
 export const singleArtboardPngCopyMessage = (): string => uiMessage("canvas.designCanvas.selectJustOneArtboardTo");
 export const singleArtboardSvgCopyMessage = (): string => uiMessage("canvas.designCanvas.selectJustOneArtboardTo2");

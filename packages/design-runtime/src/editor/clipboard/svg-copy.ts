@@ -15,7 +15,7 @@ function containsSvgExternalResource(cssValue?: Dynamic): Dynamic {
     )
   );
 }
-function sanitizeSvgClipboardDom(element?: Dynamic): Dynamic {
+function sanitizeSvgClipboardDom(element: Element): Dynamic {
   let blankImageCount: Dynamic = 0;
   (element.localName === "title" || element.localName === "desc") &&
     (element.textContent = element.textContent ?? "");

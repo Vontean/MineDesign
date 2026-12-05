@@ -96,11 +96,11 @@ export function installEditorLayoutFrozenStyle(): () => void {
         this.key = "";
         this.styles.clear();
       }
-      capture(key: Dynamic, tid: Dynamic, readStyle: Dynamic): Dynamic {
+      capture(key: Dynamic, tid: number, readStyle: Dynamic): Dynamic {
         key !== this.key && (this.clear(), (this.key = key));
         this.styles.has(tid) || this.styles.set(tid, readStyle());
       }
-      baselineFor(key: Dynamic, tid: Dynamic): Dynamic {
+      baselineFor(key: Dynamic, tid: number): Dynamic {
         return key === this.key ? this.styles.get(tid) : undefined;
       }
       tids(key: Dynamic): Dynamic {

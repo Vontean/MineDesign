@@ -46,7 +46,7 @@ function ElementPenEditor({
     },
     [tid],
   );
-  let callback: Dynamic = (path?: Dynamic): Dynamic => {
+  let callback: Dynamic = (path: string): Dynamic => {
       cancelAnimationFrame(animationFrameRef.current);
       animationFrameRef.current = requestAnimationFrame((): Dynamic => {
         onPreview(

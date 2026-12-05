@@ -10,7 +10,7 @@ import { PropertyCssTextRow } from "./css-value-row";
 import { inspectorFieldDisplay } from "./inherited-field";
 import { PropertyRow } from "./row";
 import { PropertySelect } from "./select";
-import { ensureWebFonts, TypographyFontCatalogMapValue, TypographyFontCatalogSerifSansSerifPattern } from "../typography/font-catalog";
+import { ensureWebFonts, TypographyFontCatalogMapValue, TypographyFontCatalogSerifSansSerifPattern } from "../../fonts/font-catalog";
 import { displayFontFamily } from "../typography/font-family";
 
 var PropertiesFontFamilyRowTest: Dynamic;

@@ -3,7 +3,8 @@ import {
   type Dynamic,
 } from "../runtime-types";
 import { SupportJsValue } from "../editor/html/dc-document";
-import { exportBabelStandaloneUrl, exportReactDomUmdUrl, exportReactUmdUrl, redactProjectServeAccessToken } from "./standalone-html";
+import { exportBabelStandaloneUrl } from "../preview/babel-standalone";
+import { exportReactDomUmdUrl, exportReactUmdUrl, redactProjectServeAccessToken } from "./standalone-html";
 import { getBabelFileUrl } from "../preview/runtime-loading";
 
 var exportUuidPattern: Dynamic;
@@ -16,13 +17,13 @@ function isDesignRuntimeSource(source?: Dynamic): Dynamic {
     source.includes("__dcUpdate")
   );
 }
-function exportMimeForPath(path?: Dynamic): Dynamic {
+function exportMimeForPath(path: string): Dynamic {
   let value: Dynamic = path.split("/").pop() ?? path,
     extensionIndex: Dynamic = value.lastIndexOf("."),
     extension: Dynamic = extensionIndex < 0 ? "" : value.slice(extensionIndex + 1).toLowerCase();
   return exportMimeByExtension[extension] ?? "application/octet-stream";
 }
-function normalizeLocalExportPath(path?: Dynamic): Dynamic {
+function normalizeLocalExportPath(path: string): Dynamic {
   if (path.startsWith("//") || exportUrlSchemePattern.test(path)) return null;
   let value: Dynamic = path.split("#")[0].split("?")[0];
   value.startsWith("/appifact/") && (value = value.slice(10));

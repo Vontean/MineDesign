@@ -6,7 +6,7 @@ import { recordArtifactEdit } from "../host/artifact-edit-count";
 import { MAX_ARTIFACT_COMMENTS, normalizeComments } from "../host/claude-session";
 import { truncateUtf16Safely } from "../platform/compiled-page";
 
-var RAIL_THUMB_RESIZE_SETTLE_MS: number;
+const RAIL_THUMB_RESIZE_SETTLE_MS: number = 200;
 var activeArtifactDocument: Host.ActiveArtifactRuntime | undefined;
 function normalizeArtifactTitle(title: unknown): string | undefined {
   if (typeof title === "string" && title.length > 0) {
@@ -322,8 +322,3 @@ export {
   RAIL_THUMB_RESIZE_SETTLE_MS,
   setAutoSavingArtifactRuntime,
 };
-export function installDocumentsArtifactDocument(): () => void {
-  return () => {
-    RAIL_THUMB_RESIZE_SETTLE_MS = 200;
-  };
-}

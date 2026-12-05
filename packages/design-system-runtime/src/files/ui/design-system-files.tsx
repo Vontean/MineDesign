@@ -32,24 +32,60 @@ import { toModuleNamespace } from "../../module-helpers";
 import { Button } from "../../ui/buttons";
 import { hasOpenOverlay } from "../../ui/property-focus";
 
-var DESIGN_SYSTEM_COVER_PREVIEW_PATH: string;
-var FILE_SECTION_BY_CONTENT_KIND: FileContentSections;
-var jsxDesignSystemFiles: typeof import("react/jsx-runtime");
-var FILES_SECTION_ID: string;
-var FILES_SECTION_LABEL: string;
-var FILES_LISTING_URL: string;
-var FILES_BROWSER_READ_RETRY_MS: number;
-var FILES_LISTING_LAZY_START_MS: number;
-var FILES_LISTING_CONTENT_REFRESH_MS: number;
-var FILES_LISTING_NARROWED_RETRY_DELAYS_MS: number[];
-var EMPTY_BROWSER_FILE_LIST: BrowserListingEntry[];
-var heldBrowserFileByteSize: (path: string, content: string) => number;
-var FILES_BROWSER_NOTE_CLASS: string;
-var FILES_LISTING_UNCERTAIN_MESSAGES: Record<ListingUncertainty, string>;
-var FILES_LISTING_EMPTY_MESSAGES: Record<"failed" | "narrowed", string>;
-var FILES_BROWSER_CONFLICT_REASON: string;
-var flaggedDesignSystemFiles: (doc: DesignFilesDocument) => Set<string>;
-var designSystemDocumentIsReadonly: (doc: DesignFilesDocument) => boolean;
+const DESIGN_SYSTEM_COVER_PREVIEW_PATH: string = DESIGN_SYSTEM_PATHS.componentsDir +
+  COVER_COMPONENT_NAME +
+  "/" +
+  COMPONENT_FILENAMES.preview;
+const FILE_SECTION_BY_CONTENT_KIND: FileContentSections = {
+  readme: "readme",
+  doc: "readme",
+  tokens: "colors",
+  font: "type",
+  asset: "assets",
+  bundleJs: "components",
+  bundleCss: "components",
+  dts: "components",
+  preview: "components",
+  componentReadme: "components",
+  componentLib: "components",
+};
+const jsxDesignSystemFiles: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const FILES_SECTION_ID: string = "files";
+const FILES_SECTION_LABEL: string = "Files";
+const FILES_LISTING_URL: string = "_files.json";
+const FILES_BROWSER_READ_RETRY_MS: number = 18000;
+const FILES_LISTING_LAZY_START_MS: number = 1500;
+const FILES_LISTING_CONTENT_REFRESH_MS: number = 600;
+const FILES_LISTING_NARROWED_RETRY_DELAYS_MS: number[] = [4000, 12000, 36000];
+const EMPTY_BROWSER_FILE_LIST: BrowserListingEntry[] = [];
+const heldBrowserFileByteSize: (path: string, content: string) => number = (filePath: string, items: string) => {
+  let value = isTextFilePath(filePath)
+    ? null
+    : /^data:[^,]*;base64,/i.exec(items);
+  if (value === null) {
+    return new TextEncoder().encode(items).length;
+  } else {
+    return Math.floor(((items.length - value[0].length) * 3) / 4);
+  }
+};
+const FILES_BROWSER_NOTE_CLASS: string = "m-0 text-left text-xs leading-[1.45] text-secondary";
+const FILES_LISTING_UNCERTAIN_MESSAGES: Record<ListingUncertainty, string> = {
+  get listing() { return uiMessage("design-system.designSystemFiles.listing"); },
+  get failed() { return uiMessage("design-system.designSystemFiles.listingFailed"); },
+  get narrowed() { return uiMessage("design-system.designSystemFiles.listingNarrowed"); },
+};
+const FILES_LISTING_EMPTY_MESSAGES: Record<"failed" | "narrowed", string> = {
+  get failed() { return uiMessage("design-system.designSystemFiles.emptyFailed"); },
+  get narrowed() { return uiMessage("design-system.designSystemFiles.emptyNarrowed"); },
+};
+const FILES_BROWSER_CONFLICT_REASON: string = "someone else saved a newer version, and this tab has changes of its own that are not saved";
+const flaggedDesignSystemFiles: (doc: DesignFilesDocument) => Set<string> = (document: DesignFilesDocument) =>
+  new Set(document.flagged?.() ?? []);
+const designSystemDocumentIsReadonly: (doc: DesignFilesDocument) => boolean = (document: DesignFilesDocument) =>
+  document.readOnly?.() === true;
 function designSystemFileHome(
   path: string,
   pageContext: FileHomeContext,
@@ -841,64 +877,3 @@ export {
   jsxDesignSystemFiles,
   useDesignSystemFilesBrowser,
 };
-export function installFilesUiDesignSystemFiles(): () => void {
-  return () => {
-    DESIGN_SYSTEM_COVER_PREVIEW_PATH =
-      DESIGN_SYSTEM_PATHS.componentsDir +
-      COVER_COMPONENT_NAME +
-      "/" +
-      COMPONENT_FILENAMES.preview;
-    FILE_SECTION_BY_CONTENT_KIND = {
-      readme: "readme",
-      doc: "readme",
-      tokens: "colors",
-      font: "type",
-      asset: "assets",
-      bundleJs: "components",
-      bundleCss: "components",
-      dts: "components",
-      preview: "components",
-      componentReadme: "components",
-      componentLib: "components",
-    };
-    jsxDesignSystemFiles = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    FILES_SECTION_ID = "files";
-    FILES_SECTION_LABEL = "Files";
-    FILES_LISTING_URL = "_files.json";
-    FILES_BROWSER_READ_RETRY_MS = 18000;
-    FILES_LISTING_LAZY_START_MS = 1500;
-    FILES_LISTING_CONTENT_REFRESH_MS = 600;
-    FILES_LISTING_NARROWED_RETRY_DELAYS_MS = [4000, 12000, 36000];
-    EMPTY_BROWSER_FILE_LIST = [];
-    heldBrowserFileByteSize = (filePath: string, items: string) => {
-      let value = isTextFilePath(filePath)
-        ? null
-        : /^data:[^,]*;base64,/i.exec(items);
-      if (value === null) {
-        return new TextEncoder().encode(items).length;
-      } else {
-        return Math.floor(((items.length - value[0].length) * 3) / 4);
-      }
-    };
-    FILES_BROWSER_NOTE_CLASS =
-      "m-0 text-left text-xs leading-[1.45] text-secondary";
-    FILES_LISTING_UNCERTAIN_MESSAGES = {
-      get listing() { return uiMessage("design-system.designSystemFiles.listing"); },
-      get failed() { return uiMessage("design-system.designSystemFiles.listingFailed"); },
-      get narrowed() { return uiMessage("design-system.designSystemFiles.listingNarrowed"); },
-    };
-    FILES_LISTING_EMPTY_MESSAGES = {
-      get failed() { return uiMessage("design-system.designSystemFiles.emptyFailed"); },
-      get narrowed() { return uiMessage("design-system.designSystemFiles.emptyNarrowed"); },
-    };
-    FILES_BROWSER_CONFLICT_REASON =
-      "someone else saved a newer version, and this tab has changes of its own that are not saved";
-    flaggedDesignSystemFiles = (document: DesignFilesDocument) =>
-      new Set(document.flagged?.() ?? []);
-    designSystemDocumentIsReadonly = (document: DesignFilesDocument) =>
-      document.readOnly?.() === true;
-  };
-}

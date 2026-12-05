@@ -1,12 +1,12 @@
 /** Restored application module; prepare first, initialize in original order. */
-import { detectAutoSavingArtifactRuntime } from "./documents/artifact-document";
-import { configureLegacyDesignSystemBoot, failedLegacyStateOutcome, perFileDesignSystemBooted } from "./files/application-boot";
-import { bootDesignSystemFilesMode, releaseEarlyHotUpdatesForLegacyMode } from "./files/per-file-boot";
-import { DesignSystemApp } from "./files/ui/design-system-app";
-import { normalizeSaveHome } from "./model/boot";
-import { hasConfiguredDocumentFactory } from "./model/system-store";
-import { detectCompiledPageStorageMode } from "./platform/compiled-page";
-import { reactDOMClientForUiDisclosure } from "./ui/disclosure";
+import { detectAutoSavingArtifactRuntime } from "../documents/artifact-document";
+import { configureLegacyDesignSystemBoot, failedLegacyStateOutcome, perFileDesignSystemBooted } from "./application-boot";
+import { bootDesignSystemFilesMode, releaseEarlyHotUpdatesForLegacyMode } from "./per-file-boot";
+import { DesignSystemApp } from "./ui/design-system-app";
+import { normalizeSaveHome } from "../model/boot";
+import { hasConfiguredDocumentFactory } from "../model/system-store";
+import { detectCompiledPageStorageMode } from "../platform/compiled-page";
+import { reactDOMClientForUiDisclosure } from "../ui/disclosure";
 
 export function installBootstrap(): () => void {
   return () => {

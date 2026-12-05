@@ -38,8 +38,11 @@ export default {
 
     const preview = editor.getByTestId('mdn-comment-preview');
     const number = editor.getByTestId('mdn-comment-marker').filter({ hasText: /^20$/ });
-    // 只看画布标记：先收起默认展开的右侧面板
-    await page.getByRole('button', { name: 'Hide side panel' }).click();
+    // 只看画布标记：右侧面板展开时先收起。重新打开作品后面板沿用上次的开合，可能已经收起
+    const panelToggle = page.getByRole('button', { name: /^(Hide|Show) side panel$/ });
+    await panelToggle.waitFor();
+    const hidePanel = page.getByRole('button', { name: 'Hide side panel' });
+    if (await hidePanel.count()) await hidePanel.click();
     await editor.getByTestId('mdn-right-panel').waitFor({ state: 'hidden' });
     await editor.getByTestId('dc-tool-comment').click();
     await number.waitFor();

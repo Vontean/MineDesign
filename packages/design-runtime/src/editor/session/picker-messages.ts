@@ -24,7 +24,8 @@ import { passiveEditorEvents, runtimeDesignTool } from "../tools";
 import { isPreviewMessage } from "../../platform/file-content";
 import { isImageFile } from "../../platform/image-processing";
 import { type Dynamic } from "../../runtime-types";
-import type { PreviewFrame, Ref, SessionSelection } from "./selection-state";
+import type { PreviewFrame, Ref } from "./selection-state";
+import type { SessionSelection } from "../../contracts/canvas";
 
 /** 预览帧发来的编辑器事件载荷；字段由事件类型决定，使用前逐项校验。 */
 type PickerPayload = { readonly type?: string } & Record<string, Dynamic>;
@@ -733,7 +734,7 @@ function routeFilePaste(deps: PickerMessageDependencies, pickerEvent: Dynamic): 
       (entry?: Dynamic): Dynamic => entry instanceof File,
     ),
     clipboardMedia: Dynamic = clipboardFiles.filter(
-      (file?: Dynamic): Dynamic =>
+      (file: string): Dynamic =>
         isImageFile(file) ||
         isVideoFile(file),
     ),

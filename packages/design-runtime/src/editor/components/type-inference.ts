@@ -33,7 +33,7 @@ function convertInferredEnumValue(
       ? text === "true"
       : text;
 }
-function isValidTypeDeclarationName(name?: Dynamic): Dynamic {
+function isValidTypeDeclarationName(name: string): Dynamic {
   return ComponentsTypeInferenceAZaZPattern.test(name) && name.length <= 80;
 }
 function skipBalancedTypeExpression(
@@ -627,7 +627,7 @@ export function installEditorComponentsTypeInference(): () => void {
         this.tick(1 + (entry.length >> 4));
         return entry;
       }
-      decl(name: Dynamic): Dynamic {
+      decl(name: string): Dynamic {
         let entry: Dynamic = this.decls.get(name);
         if (entry !== undefined) return entry;
         this.tick(25);
@@ -642,7 +642,7 @@ export function installEditorComponentsTypeInference(): () => void {
         this.arms(typeText, depth, state);
         return this.control(state, typeText);
       }
-      resolveName(name: Dynamic, depth: Dynamic): Dynamic {
+      resolveName(name: string, depth: Dynamic): Dynamic {
         let entry: Dynamic = this.named.get(name);
         if (entry !== undefined) return entry;
         if (this.busy.has(name) || depth > maxResolveDepth)
@@ -850,7 +850,7 @@ export function installEditorComponentsTypeInference(): () => void {
         filterState.str && (state.str = false);
         return this.control(state, sourceText);
       }
-      keysOf(name: Dynamic, isTypeof: Dynamic, depth: Dynamic): Dynamic {
+      keysOf(name: string, isTypeof: Dynamic, depth: Dynamic): Dynamic {
         if (depth > maxResolveDepth) return null;
         let declaration: Dynamic = this.decl(name);
         if (declaration === null) return null;
@@ -884,7 +884,7 @@ export function installEditorComponentsTypeInference(): () => void {
               (member?: Dynamic): Dynamic => member.name,
             );
       }
-      memberType(name: Dynamic, memberName: Dynamic, depth: Dynamic): Dynamic {
+      memberType(name: string, memberName: Dynamic, depth: Dynamic): Dynamic {
         if (depth > maxResolveDepth) return null;
         let declaration: Dynamic = this.decl(name);
         if (declaration === null || declaration.kind === "enum") return null;

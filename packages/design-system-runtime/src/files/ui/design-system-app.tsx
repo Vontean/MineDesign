@@ -3,50 +3,16 @@ import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
 import type * as React from "react";
 import type * as JsxRuntime from "react/jsx-runtime";
-import type {
-  ApplicationRuntime,
-  ApplicationStore,
-  ApplicationDocument,
-  ApplicationCommands,
-  FileEditHistory,
-  ApplicationView,
-  ArtifactDownloadOutcome,
-  SectionRow,
-  ConfirmationState,
-  TokenFlashTarget,
-  SectionScroller,
-  AssetRevealTarget,
-  EditorExtraScale,
-  SearchEntry,
-  NavigationSearch,
-  ApplicationSaveState,
-  EditorAsset,
-  EditorAssetGroup,
-  EditorTypeGroup,
-  ScalarScaleGroup,
-  AssetIntakeOptions,
-  ClaudeRequest,
-  ClaudeDeliveryResult,
-  RefusedUpload,
-  ScalarTokenKind,
-  EditorFont,
-  EditorComponent,
-  ComponentSidebarMode,
-} from "../../contracts/application";
-import type {
-  ColorTheme,
-  NormalizedTokens,
-  ParsedDesignSystem,
-  InferredPropControl,
-} from "../../contracts";
-import { loadJsxNamespace, loadReactNamespace } from "../../dependencies";
+import type { ApplicationStore, ApplicationDocument, ApplicationCommands, FileEditHistory, ApplicationView, SectionRow, ConfirmationState, TokenFlashTarget, SectionScroller, AssetRevealTarget, SearchEntry, NavigationSearch, ApplicationSaveState, EditorAsset, EditorAssetGroup, EditorTypeGroup, ScalarScaleGroup, AssetIntakeOptions, ClaudeRequest, RefusedUpload, ScalarTokenKind, EditorFont, EditorComponent, ComponentSidebarMode } from "../../contracts/application";
+import type { ColorTheme, ParsedDesignSystem, InferredPropControl } from "../../contracts";
+import { loadJsxNamespace } from "../../dependencies";
 import { AddTokenDialog, NEW_TOKEN_GROUP_SENTINEL } from "../../editor/add-token-dialog";
 import { AssetDetailsDialog, AssetDetailsPreview } from "../../editor/asset-details";
 import { useAssetGroupEditor } from "../../editor/asset-group-editor";
 import { AssetGroupsList, AssetTileThumbnail } from "../../editor/asset-groups";
 import { readAssetSvgSource } from "../../editor/asset-metadata";
 import { FONT_FILE_ACCEPT, useBlobDataUrls } from "../../editor/asset-resources";
-import { collectDownloadFiles, createStoredZip, downloadZipBaseName, extractDroppedFiles, MAX_DROPPED_FILES, readDownloadFileBytes, saveDownloadFile, unsupportedDownloadMessage } from "../../editor/asset-upload";
+import { extractDroppedFiles, MAX_DROPPED_FILES, readDownloadFileBytes, saveDownloadFile } from "../../editor/asset-upload";
 import { chooseClaudeDeliveryRoad, createClaudeDeliveryContextStore, deliverClaudeRequest } from "../../editor/claude-delivery";
 import { artifactPageAddress, claudeDeliveryStatusMessage, githubStarterPrompt, ownerEmptySystemPrompt, ownerHandoffFilesPrompt, viewerEmptySystemPrompt, viewerGitHubSyncPrompt, viewerHandoffFilesPrompt } from "../../editor/claude-prompts";
 import { ColorsSection, ColorsSectionHeader } from "../../editor/colors";
@@ -57,17 +23,15 @@ import { ConfirmRemoveDialog } from "../../editor/confirm-remove";
 import { SaveConflictBanners, useConflictedSections } from "../../editor/conflict-banners";
 import { CoverPreview } from "../../editor/cover-preview";
 import { DocumentDetailView, DocumentSections, firstMarkdownTitle, replaceMarkdownTitle } from "../../editor/document-sections";
-import { get_DOWNLOADS_UNAVAILABLE_MESSAGE } from "../../editor/download-permission";
 import { performDesignSystemEdit } from "../../editor/edit-dispatch";
 import { showEditorNotification, showEditorPromiseNotification } from "../../editor/editable-name";
 import { EMPTY_SECTION_HINTS, EmptyEditorList, EmptySectionHint, SectionUsageNote } from "../../editor/empty-states";
 import { createFileMutationBatch } from "../../editor/files-merge";
-import { googleFontStylesheetUrls, syncGoogleFontStylesheets } from "./google-font-stylesheets";
 import { useInlineFontFaces } from "../../editor/font-faces";
 import { flushMarkdownCommitQueues } from "../../editor/markdown-commit";
 import { MarkdownEditor } from "../../editor/markdown-editor";
-import { extractMarkdownHeadings, resolveRelativeDocPath, slugifyMarkdownHeading, summarizeMarkdownDocument } from "../../editor/markdown-parser";
-import { ClaudeRequestButton, get_MIGRATION_EMPTY_PAGE_TITLE, MigrationCleanupBanner, migrationOpenedAnalyticsEvents, reportMigrationAnalytics, reportMigrationCleanupPressed, reportMigrationCleanupResult, useMigrationCleanupEnabled } from "../../editor/migration-banners";
+import { resolveRelativeDocPath, summarizeMarkdownDocument } from "../../editor/markdown-parser";
+import { ClaudeRequestButton, get_MIGRATION_EMPTY_PAGE_TITLE, MigrationCleanupBanner, reportMigrationCleanupPressed, reportMigrationCleanupResult, useMigrationCleanupEnabled } from "../../editor/migration-banners";
 import { NewAssetGroupDialog } from "../../editor/new-asset-group";
 import { IndexRecoveryBanner, MigrationLeftOutBanner, PipelineChangeBanner, PipelineChangeSummary } from "../../editor/pipeline-banners";
 import { usePublishedPreviewGeneration } from "../../editor/published-preview";
@@ -90,17 +54,17 @@ import { useTokenEditors } from "./token-editing";
 import { notificationsFocusRegion, useFocusRegions } from "./focus-regions";
 import { claudeSendResultMessage } from "./handoff-runtime";
 import { buildSectionSearchIndex } from "./navigation-search";
-import { FloatingSectionNavigation, initialSectionFromHash, replaceSectionHash, SIDEBAR_MEDIA_QUERY, SidebarSectionNavigation } from "./navigation";
+import { FloatingSectionNavigation, replaceSectionHash, SIDEBAR_MEDIA_QUERY, SidebarSectionNavigation } from "./navigation";
 import { renderComponentPreview, useFileAvailability } from "./preview-availability";
 import { createPreviewHead, preferLivePreviewUrls, previewStaticStatus, supportsLivePreviewUrls } from "./preview-head";
 import { LazySection, useSectionScroller } from "./section-scroll";
-import { isDarkPreviewTheme, isDarkThemeName, previewThemeDisabledReason, PreviewThemeMenu, resolvePreviewTheme, useHostThemeMode } from "./theme";
+import { previewThemeDisabledReason, PreviewThemeMenu, resolvePreviewTheme, useHostThemeMode } from "./theme";
 import { BrandUploadPanel, EmptyDesignSystem, HandoffNotice, IntakeProgressStatus, readmeStarterText, welcomeOptions, WelcomeSheet } from "./welcome";
 import { hostDrawsReadOnly, subscribeHostSaveChrome } from "../../host/frame-bridge";
 import { deleteTypographyGroup, renameAssetFile, renameTypographyGroup, replaceInlineFileWithPointer } from "../../model/asset-commands";
 import { assessAssetReclamation, assetStorageUsageMessage, getAssetsCatalogState, inlineStorageFallbackMessage, missingAssetsMessage, refreshAssetsCatalog, resolveAssetsCapability, subscribeAssetsState } from "../../model/asset-store";
 import { inferComponentPropControls } from "../../model/component-inference";
-import { type ComponentInspectionModel, inspectComponentForCatalog } from "../../model/component-props";
+import { createComponentInspector } from "../../model/component-props";
 import { humanizeDocumentFilename } from "../../model/derive-system";
 import { deleteDesignSystemFiles, fileFitsInlineBudgets, renameDesignSystemFile, sanitizeUploadFileName, setAdditionalDocument, setDesignSystemFile, setDesignSystemReadme } from "../../model/file-commands";
 import type { AssetsDensity, AssetsSurfaceMode, AssetsViewMode, AssetPreviewSurface } from "../../contracts/editor-runtime";
@@ -112,13 +76,18 @@ import { DOWNLOAD_INTERNAL_FAILURE, downloadHealthOutcome } from "../../model/pu
 import { uniqueStoredBlobCount } from "../../model/storage";
 import { createDesignSystemCommands, DesignSystemStore } from "../../model/system-store";
 import { getStoredSystemStatus, subscribeStoredSystemStatus } from "../../model/system-sync";
-import { generateNamedTokensCss, isColorLiteral, resolveColorTokenValue, tokenNamesForFamily } from "../../model/tokens";
+import { tokenNamesForFamily } from "../../model/tokens";
 import { toModuleNamespace } from "../../module-helpers";
 import { artifactHealth } from "../../telemetry/health";
 import { createAnnouncedHistory } from "../../ui/announced-history";
 import { announceLiveMessage, LiveAnnouncer } from "../../ui/announcements";
-import { ArtifactShell } from "../../ui/artifact-shell";
-import { SaveStatusControl } from "../../ui/artifact-toolbar";
+import { useBootWarnings, useGoogleFontStylesheets } from "./app-effects";
+import { designSystemSections, initialDesignSystemSection, isDesignSystemSection, isExtraTokenSection, PENDING_DESIGN_SYSTEM_SECTIONS, REVEAL_SECTION_BY_KIND } from "./design-system-sections";
+import { previewThemeGroundColors } from "./preview-ground";
+import { type ActiveDesignSystemView, useViewNavigation } from "./view-navigation";
+import { artifactDownloadResultMessage, exportDesignSystem } from "./system-export";
+import { ArtifactShell } from "./artifact-shell";
+import { SaveStatusControl } from "./artifact-toolbar";
 import { Badge } from "../../ui/badges";
 import { Button } from "../../ui/buttons";
 import { TooltipWrapper } from "../../ui/color/gradient-stops";
@@ -131,104 +100,14 @@ import { CdsRoot } from "../../ui/overlays";
 import { useCoarsePointer, useMediaQuery } from "../../ui/select";
 import { closeToast } from "../../ui/toasts";
 
-var reactBootWarnings: typeof React;
-var jsxDesignSystemApp: typeof JsxRuntime;
-var CORE_DESIGN_SYSTEM_SECTIONS: SectionRow[];
-var CONTENT_DESIGN_SYSTEM_SECTIONS: SectionRow[];
-var BUILTIN_DESIGN_SYSTEM_SECTION_IDS: string[];
-var isExtraTokenSection: (section: string) => boolean;
-var isDesignSystemSection: (section: string) => boolean;
-var initialDesignSystemSection: () => string;
-var PENDING_DESIGN_SYSTEM_SECTIONS: SectionRow[];
-var designSystemSections: (extra: EditorExtraScale[]) => SectionRow[];
-var REVEAL_SECTION_BY_KIND: Record<AssetRevealTarget["kind"], string>;
-var CLAUDE_COMMENT_SENT_MESSAGE: string;
+const jsxDesignSystemApp: typeof JsxRuntime = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+// MineDesign: user-facing copy calls the agent "the agent", not Claude.
+const CLAUDE_COMMENT_SENT_MESSAGE: string = "Sent to the agent — it will reply in the comment thread";
 const README_SIZE_EXCEEDED_MESSAGE = (): string =>
   uiMessage("design-system.designSystemApp.readmeTooLong", { kb: String(DESIGN_SYSTEM_INLINE_LIMITS.readme / 1024) });
-var BACKGROUND_COLOR_TOKEN_PATTERNS: RegExp[];
-var SURFACE_COLOR_TOKEN_PATTERNS: RegExp[];
-function useBootWarnings(bootContext: unknown) {
-  let warnedRef = reactBootWarnings.useRef(false);
-  reactBootWarnings.useEffect(() => {
-    if (bootContext === null || warnedRef.current) {
-      return;
-    }
-    let value = migrationOpenedAnalyticsEvents(bootContext);
-    if (value.length === 0) {
-      return;
-    }
-    warnedRef.current = true;
-    for (let warning of value) {
-      reportMigrationAnalytics(warning);
-    }
-  });
-}
-function useGoogleFontStylesheets(
-  familyNames: Record<string, string>,
-  fonts: { family: string }[],
-  typeTokens: NormalizedTokens["type"],
-) {
-  const urls = googleFontStylesheetUrls(familyNames, fonts, typeTokens);
-  const fingerprint = urls.join("|");
-  (reactArtifactRoot as typeof React).useEffect(() => {
-    syncGoogleFontStylesheets(urls);
-  }, [fingerprint]);
-}
-function previewThemeGroundColors(
-  tokens: NormalizedTokens,
-  themes: ColorTheme[],
-) {
-  let findColor = (patterns: RegExp[], colorName: string) => {
-      for (let value of patterns) {
-        let token = tokens.color.tokens.find((candidate) =>
-            value.test(candidate.name),
-          ),
-          tokenValue =
-            token !== undefined
-              ? resolveColorTokenValue(token, colorName, tokens)
-              : undefined;
-        if (tokenValue !== undefined && isColorLiteral(tokenValue)) {
-          return tokenValue;
-        }
-      }
-      return;
-    },
-    grounds: Record<
-      string,
-      {
-        well: string;
-        card: string;
-      }
-    > = {};
-  for (let value of themes) {
-    let isDarkTheme = isDarkPreviewTheme(value);
-    grounds[value.id] = {
-      well:
-        findColor(BACKGROUND_COLOR_TOKEN_PATTERNS, value.id) ??
-        (isDarkTheme ? "#1f1e1d" : "#f0eee6"),
-      card:
-        findColor(SURFACE_COLOR_TOKEN_PATTERNS, value.id) ??
-        (isDarkTheme ? "#30302e" : "#ffffff"),
-    };
-  }
-  return grounds;
-}
-function artifactDownloadResultMessage(
-  name: string,
-  result: ArtifactDownloadOutcome,
-  suffix = "",
-): string {
-  if (result.outcome === "declined") {
-    return uiMessage("design-system.designSystemApp.downloadCancelled");
-  }
-  if (result.outcome === "withheld") {
-    return get_DOWNLOADS_UNAVAILABLE_MESSAGE();
-  }
-  if (result.outcome === "refused" || result.outcome === "failed") {
-    return unsupportedDownloadMessage(name, result.shell.code);
-  }
-  return uiMessage("design-system.designSystemApp.downloaded") + name + suffix;
-}
 function DesignSystemApp(): React.ReactElement {
   useUiLocale();
   let editHistory: FileEditHistory = reactArtifactRoot.useMemo(
@@ -557,283 +436,32 @@ function DesignSystemApp(): React.ReactElement {
       : "readme",
     currentSectionRef = reactArtifactRoot.useRef(currentSection);
   currentSectionRef.current = currentSection;
-  type ActiveDesignSystemView =
-    | { kind: "main" }
-    | {
-        kind: "doc";
-        path: string;
-        returnSection: string;
-        returnScrollTop: number;
-      }
-    | {
-        kind: "components";
-        selected: string | null;
-        returnSection: string;
-        returnScrollTop: number;
-      };
-  let [activeView, setActiveView] = (
-      reactArtifactRoot as typeof React
-    ).useState<ActiveDesignSystemView>({ kind: "main" }),
-    activeViewRef = reactArtifactRoot.useRef(activeView);
-  activeViewRef.current = activeView;
-  let [activeHeadingId, setActiveHeadingId] = (
-      reactArtifactRoot as typeof React
-    ).useState<string | null>(null),
-    pinnedHeadingIdRef = reactArtifactRoot.useRef<string | null>(null),
-    scrollSpyIgnoreUntilRef = reactArtifactRoot.useRef<number>(0),
-    pendingDocHashRef = reactArtifactRoot.useRef<string | null>(null),
-    pendingMainJumpRef = reactArtifactRoot.useRef<
-      | { type: "scrollTop"; top: number; section: string }
-      | { type: "section"; section: string; hash?: string }
-      | { type: "reveal"; entry: SearchEntry }
-      | null
-    >(null),
-    activeDoc = reactArtifactRoot.useMemo(
-      () =>
-        activeView.kind === "doc"
-          ? (view.docs.find((docItem) => docItem.path === activeView.path) ?? null)
-          : null,
-      [activeView, view.docs],
-    ),
-    activeDocHeadings = reactArtifactRoot.useMemo(
-      () =>
-        activeDoc !== null
-          ? extractMarkdownHeadings(activeDoc.markdown, "ds-doc-h")
-          : [],
-      [activeDoc],
-    ),
-    activeComponent = reactArtifactRoot.useMemo(
-      () =>
-        activeView.kind === "components" && activeView.selected !== null
-          ? (view.components.find((item) => item.name === activeView.selected) ?? null)
-          : null,
-      [activeView, view.components],
-    );
-  reactArtifactRoot.useEffect(() => {
-    if (activeView.kind === "doc" && activeDoc === null) {
-      setActiveView({ kind: "main" });
-      setActiveHeadingId(null);
-    }
-  }, [activeView.kind, activeDoc]);
-  reactArtifactRoot.useEffect(() => {
-    if (activeView.kind !== "components") {
-      return;
-    }
-    if (view.components.length === 0) {
-      setActiveView({ kind: "main" });
-      setActiveHeadingId(null);
-      return;
-    }
-    if (activeView.selected !== null && activeComponent === null) {
-      setActiveView((previous) =>
-        previous.kind === "components" ? { ...previous, selected: null } : previous,
-      );
-    }
-  }, [activeView.kind, activeView, activeComponent, view.components.length]);
-  type DesignSystemHistoryEntry =
-    | { kind: "main"; section: string; scrollTop: number }
-    | { kind: "doc"; path: string; scrollTop: number }
-    | { kind: "components"; selected: string | null; scrollTop: number }
-    | { kind: "files"; filePath?: string };
-  let navHistoryRef = reactArtifactRoot.useRef<DesignSystemHistoryEntry[]>([]),
-    showFilesRef = reactArtifactRoot.useRef<((path?: string) => void) | null>(
-      null,
-    ),
-    pushCurrentHistory = (origin?: DesignSystemHistoryEntry): void => {
-      if (origin !== undefined) {
-        navHistoryRef.current.push(origin);
-        return;
-      }
-      const current = activeViewRef.current;
-      const scrollTop = scrollerRef.current?.scrollTop ?? 0;
-      if (current.kind === "doc") {
-        navHistoryRef.current.push({
-          kind: "doc",
-          path: current.path,
-          scrollTop,
-        });
-      } else if (current.kind === "components") {
-        navHistoryRef.current.push({
-          kind: "components",
-          selected: current.selected,
-          scrollTop,
-        });
-      } else {
-        navHistoryRef.current.push({
-          kind: "main",
-          section: currentSectionRef.current,
-          scrollTop,
-        });
-      }
-    },
-    openDoc = (
-      path: string,
-      hash?: string,
-      origin?: DesignSystemHistoryEntry,
-    ): void => {
-      const current = activeViewRef.current;
-      if (origin === undefined && current.kind === "doc" && current.path === path) {
-        pendingDocHashRef.current = hash ?? null;
-        return;
-      }
-      if (origin !== undefined || current.kind !== "doc") {
-        pushCurrentHistory(origin);
-      }
-      pendingDocHashRef.current = hash ?? null;
-      setActiveView((previous: ActiveDesignSystemView) => {
-        if (previous.kind === "doc") {
-          return { ...previous, path };
-        }
-        return {
-          kind: "doc",
-          path,
-          returnSection:
-            previous.kind === "components" ? previous.returnSection : currentSectionRef.current,
-          returnScrollTop:
-            previous.kind === "components"
-              ? previous.returnScrollTop
-              : (scrollerRef.current?.scrollTop ?? 0),
-        };
-      });
-    },
-    goBack = (): void => {
-      const previous = navHistoryRef.current.pop();
-      if (previous !== undefined) {
-        setActiveHeadingId(null);
-        if (previous.kind === "files") {
-          setActiveView({ kind: "main" });
-          showFilesRef.current?.(previous.filePath);
-          return;
-        }
-        if (previous.kind === "doc") {
-          setActiveView((current: ActiveDesignSystemView) => ({
-            kind: "doc",
-            path: previous.path,
-            returnSection:
-              current.kind === "main" ? currentSectionRef.current : current.returnSection,
-            returnScrollTop:
-              current.kind === "main" ? (scrollerRef.current?.scrollTop ?? 0) : current.returnScrollTop,
-          }));
-          return;
-        }
-        if (previous.kind === "components") {
-          setActiveView((current: ActiveDesignSystemView) => ({
-            kind: "components",
-            selected: previous.selected,
-            returnSection:
-              current.kind === "main" ? currentSectionRef.current : current.returnSection,
-            returnScrollTop:
-              current.kind === "main" ? (scrollerRef.current?.scrollTop ?? 0) : current.returnScrollTop,
-          }));
-          return;
-        }
-        pendingMainJumpRef.current = {
-          type: "scrollTop",
-          top: previous.scrollTop,
-          section: previous.section,
-        };
-        setActiveView({ kind: "main" });
-        return;
-      }
-      const current = activeViewRef.current;
-      if (current.kind === "doc") {
-        pendingMainJumpRef.current = {
-          type: "scrollTop",
-          top: current.returnScrollTop,
-          section: current.returnSection,
-        };
-        setActiveView({ kind: "main" });
-        setActiveHeadingId(null);
-      } else if (current.kind === "components") {
-        pendingMainJumpRef.current =
-          current.returnScrollTop >= 0
-            ? {
-                type: "scrollTop",
-                top: current.returnScrollTop,
-                section: "components",
-              }
-            : {
-                type: "section",
-                section: "components",
-              };
-        setActiveView({ kind: "main" });
-        setActiveHeadingId(null);
-      }
-    },
-    backFromDoc = goBack,
-    openComponentsView = (
-      selected: string | null,
-      origin?: DesignSystemHistoryEntry,
-    ): void => {
-      const current = activeViewRef.current;
-      if (
-        origin === undefined &&
-        current.kind === "components" &&
-        current.selected === selected
-      ) {
-        return;
-      }
-      if (origin !== undefined || current.kind !== "components") {
-        pushCurrentHistory(origin);
-      }
-      setActiveHeadingId(null);
-      setActiveView((previous: ActiveDesignSystemView) => {
-        if (previous.kind === "components") {
-          return { ...previous, selected };
-        }
-        const fromComponents = currentSectionRef.current === "components";
-        return {
-          kind: "components",
-          selected,
-          returnSection: "components",
-          returnScrollTop:
-            previous.kind === "doc"
-              ? -1
-              : fromComponents
-                ? (scrollerRef.current?.scrollTop ?? 0)
-                : -1,
-        };
-      });
-    },
-    openComponentsOverview = (): void => openComponentsView(null),
-    openComponent = (
-      name: string,
-      origin?: DesignSystemHistoryEntry,
-    ): void => openComponentsView(name, origin),
-    backFromComponents = goBack,
-    focusDocHeadingElement = (target: HTMLElement): void => {
-      if (target.id !== "") {
-        pinnedHeadingIdRef.current = target.id;
-        scrollSpyIgnoreUntilRef.current = Date.now() + 800;
-        setActiveHeadingId(target.id);
-      }
-      target.scrollIntoView({ behavior: "smooth", block: "start" });
-    },
-    scrollHeadingInScroller = (hashOrId: string): boolean => {
-      const root = scrollerRef.current;
-      if (root === null) {
-        return false;
-      }
-      const clean = hashOrId.startsWith("#") ? hashOrId.slice(1) : hashOrId;
-      let decoded = clean;
-      try {
-        decoded = decodeURIComponent(clean);
-      } catch {}
-      const targetSlug = slugifyMarkdownHeading(decoded);
-      const target = Array.from<HTMLElement>(
-        root.querySelectorAll<HTMLElement>("h1, h2, h3, h4, h5, h6"),
-      ).find(
-        (el: HTMLElement) =>
-          el.id === decoded ||
-          el.getAttribute("data-md-slug") === decoded ||
-          el.getAttribute("data-md-slug") === targetSlug,
-      );
-      if (target === undefined) {
-        return false;
-      }
-      focusDocHeadingElement(target);
-      return true;
-    };
+  let {
+      activeView,
+      setActiveView,
+      activeViewRef,
+      activeHeadingId,
+      setActiveHeadingId,
+      pinnedHeadingIdRef,
+      scrollSpyIgnoreUntilRef,
+      pendingDocHashRef,
+      pendingMainJumpRef,
+      activeDoc,
+      activeDocHeadings,
+      activeComponent,
+      navHistoryRef,
+      showFilesRef,
+      pushCurrentHistory,
+      openDoc,
+      goBack,
+      backFromDoc,
+      openComponentsView,
+      openComponentsOverview,
+      openComponent,
+      backFromComponents,
+      focusDocHeadingElement,
+      scrollHeadingInScroller,
+    } = useViewNavigation(view, scrollerRef, currentSectionRef);
   let activeCompKey =
     activeView.kind === "components" ? (activeView.selected ?? "__overview__") : "";
   reactArtifactRoot.useLayoutEffect(() => {
@@ -1599,35 +1227,16 @@ function DesignSystemApp(): React.ReactElement {
         : undefined,
     staticStatusInfo = previewStaticStatus(snapshot),
     previewsRunnable = staticStatusInfo.staticReason === "",
-    inspectComponentForView = reactArtifactRoot.useMemo(() => {
-      const cache = new Map<string, ComponentInspectionModel>();
-      const bundleDts = snapshot.bundle.dts.map((bundleFile) => bundleFile.text);
-      const hasLiveBundle =
-        snapshot.bundle.js !== null && snapshot.bundle.js !== "";
-      return (component: EditorComponent): ComponentInspectionModel => {
-        const cached = cache.get(component.name);
-        if (cached !== undefined) {
-          return cached;
-        }
-        const model = inspectComponentForCatalog({
-          name: component.name,
-          dtsTexts: [component.types, ...bundleDts],
-          hasPreview: component.previewHtml !== undefined,
-          hasLiveBundle,
-          bundleNamespace: snapshot.bundle.namespace,
-          isStatic: !previewsRunnable,
-          declaredComponents: snapshot.bundle.header?.components,
-        });
-        cache.set(component.name, model);
-        return model;
-      };
-    }, [
-      snapshot.bundle.dts,
-      snapshot.bundle.js,
-      snapshot.bundle.namespace,
-      snapshot.bundle.header?.components,
-      previewsRunnable,
-    ]),
+    inspectComponentForView = reactArtifactRoot.useMemo(
+      () => createComponentInspector(snapshot.bundle, previewsRunnable),
+      [
+        snapshot.bundle.dts,
+        snapshot.bundle.js,
+        snapshot.bundle.namespace,
+        snapshot.bundle.header?.components,
+        previewsRunnable,
+      ],
+    ),
     announceDropLimit = (limit: number) =>
       showEditorNotification(
         String(limit) +
@@ -1662,79 +1271,8 @@ function DesignSystemApp(): React.ReactElement {
       },
     }),
     [exportBusy, setExportBusy] = reactArtifactRoot.useState(false),
-    exportSystem = (format: "tokens" | "css" | "readme" | "zip") => {
-      let value = system.getSnapshot();
-      if (format === "tokens") {
-        saveDownloadFile(
-          "tokens.json",
-          value.files[DESIGN_SYSTEM_PATHS.tokens] ??
-            `{}
-`,
-          "application/json",
-        ).then((result) =>
-          showEditorNotification(
-            artifactDownloadResultMessage("tokens.json", result),
-          ),
-        );
-        return;
-      }
-      if (format === "css") {
-        saveDownloadFile(
-          "tokens.css",
-          generateNamedTokensCss(value.tokens, value.title),
-          "text/css",
-        ).then((result) =>
-          showEditorNotification(
-            artifactDownloadResultMessage("tokens.css", result),
-          ),
-        );
-        return;
-      }
-      if (format === "readme") {
-        saveDownloadFile(
-          "README.md",
-          value.readme,
-          "text/markdown",
-        ).then((result) =>
-          showEditorNotification(
-            artifactDownloadResultMessage("README.md", result),
-          ),
-        );
-        return;
-      }
-      setExportBusy(true);
-      let archiveName = downloadZipBaseName(value.title) + ".zip";
-      collectDownloadFiles(
-        value.files,
-        value.tokens,
-        value.title,
-        value.storage,
-      )
-        .then(
-          async ({ entries: entries, skipped: skipped }): Promise<void> => {
-            let saveResult = await saveDownloadFile(
-              archiveName,
-              createStoredZip(entries),
-              "application/zip",
-            );
-            showEditorNotification(
-              artifactDownloadResultMessage(
-                archiveName,
-                saveResult,
-                " — " +
-                  String(entries.length) +
-                  " files" +
-                  (skipped.length > 0
-                    ? " (" +
-                      String(skipped.length) +
-                      " stored elsewhere are listed in manifest.json only)"
-                    : ""),
-              ),
-            );
-          },
-        )
-        .finally(() => setExportBusy(false));
-    },
+    exportSystem = (format: "tokens" | "css" | "readme" | "zip") =>
+      exportDesignSystem(system.getSnapshot(), format, setExportBusy),
     typeEditWithActions =
       typeEdit === undefined
         ? undefined
@@ -3507,116 +3045,4 @@ function DesignSystemApp(): React.ReactElement {
 function get_CLAUDE_COMMENT_SENT_MESSAGE() {
   return uiMessage("design-system.designSystemApp.sentToTheAgentIt");
 }
-export {
-  artifactDownloadResultMessage,
-  BACKGROUND_COLOR_TOKEN_PATTERNS,
-  BUILTIN_DESIGN_SYSTEM_SECTION_IDS,
-  get_CLAUDE_COMMENT_SENT_MESSAGE,
-  CONTENT_DESIGN_SYSTEM_SECTIONS,
-  CORE_DESIGN_SYSTEM_SECTIONS,
-  DesignSystemApp,
-  designSystemSections,
-  initialDesignSystemSection,
-  isDesignSystemSection,
-  isExtraTokenSection,
-  jsxDesignSystemApp,
-  PENDING_DESIGN_SYSTEM_SECTIONS,
-  previewThemeGroundColors,
-  reactBootWarnings,
-  README_SIZE_EXCEEDED_MESSAGE,
-  REVEAL_SECTION_BY_KIND,
-  SURFACE_COLOR_TOKEN_PATTERNS,
-  useBootWarnings,
-  useGoogleFontStylesheets,
-};
-export function installFilesUiDesignSystemApp(): () => void {
-  return () => {
-    reactBootWarnings = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxDesignSystemApp = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    CORE_DESIGN_SYSTEM_SECTIONS = [
-      {
-        id: "readme",
-        get label() { return uiMessage("design-system.designSystemApp.overview"); },
-      },
-      {
-        id: "colors",
-        get label() { return uiMessage("design-system.designSystemApp.colors"); },
-      },
-      {
-        id: "type",
-        get label() { return uiMessage("design-system.designSystemApp.typography"); },
-      },
-      {
-        id: "spacing",
-        get label() { return uiMessage("design-system.designSystemApp.spacing"); },
-      },
-      {
-        id: "corners",
-        get label() { return uiMessage("design-system.designSystemApp.cornerRadius"); },
-      },
-      {
-        id: "shadows",
-        get label() { return uiMessage("design-system.designSystemApp.shadows"); },
-      },
-    ];
-    CONTENT_DESIGN_SYSTEM_SECTIONS = [
-      {
-        id: "components",
-        get label() { return uiMessage("design-system.designSystemApp.components"); },
-      },
-      {
-        id: "assets",
-        get label() { return uiMessage("design-system.designSystemApp.assets"); },
-      },
-    ];
-    BUILTIN_DESIGN_SYSTEM_SECTION_IDS = [
-      ...CORE_DESIGN_SYSTEM_SECTIONS,
-      ...CONTENT_DESIGN_SYSTEM_SECTIONS,
-    ].map((sectionId) => sectionId.id);
-    isExtraTokenSection = (items) =>
-      items.startsWith("family-") && items.length > 7;
-    isDesignSystemSection = (sectionId) =>
-      BUILTIN_DESIGN_SYSTEM_SECTION_IDS.includes(sectionId) ||
-      isExtraTokenSection(sectionId);
-    initialDesignSystemSection = () =>
-      initialSectionFromHash(isDesignSystemSection, "readme");
-    PENDING_DESIGN_SYSTEM_SECTIONS = [
-      ...CORE_DESIGN_SYSTEM_SECTIONS,
-      ...CONTENT_DESIGN_SYSTEM_SECTIONS,
-    ].filter((section) => section.id !== "readme");
-    designSystemSections = (extraGroups) => [
-      ...CORE_DESIGN_SYSTEM_SECTIONS,
-      ...extraGroups.map((extraGroup) => ({
-        id: extraTokenFamilySectionId(extraGroup.key),
-        label: extraGroup.title,
-      })),
-      ...CONTENT_DESIGN_SYSTEM_SECTIONS,
-    ];
-    REVEAL_SECTION_BY_KIND = {
-      type: "type",
-      assets: "assets",
-      guidance: "readme",
-    };
-    // MineDesign: user-facing copy calls the agent "the agent", not Claude.
-    CLAUDE_COMMENT_SENT_MESSAGE =
-      "Sent to the agent — it will reply in the comment thread";
-    BACKGROUND_COLOR_TOKEN_PATTERNS = [
-      /^bg-?100$/,
-      /^(background|bg|page|canvas|paper)$/,
-      /^bg-?(base|page|default|primary)$/,
-      /^(surface|bg)-?(1|base)$/,
-    ];
-    SURFACE_COLOR_TOKEN_PATTERNS = [
-      /^bg-?0{1,3}$/,
-      /^(surface|card|panel)$/,
-      /^(surface|bg)-?(0|raised|card|elevated)$/,
-      /^bg-?(card|raised|surface)$/,
-    ];
-  };
-}
+export { DesignSystemApp, README_SIZE_EXCEEDED_MESSAGE };

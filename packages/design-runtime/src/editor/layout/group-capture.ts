@@ -13,14 +13,14 @@ function captureGroupLayout(
   metrics?: Dynamic,
 ): Dynamic {
   let transformProps: Dynamic = ["transform", "translate", "rotate", "scale"];
-  function scopeNameOf(element?: Dynamic): Dynamic {
+  function scopeNameOf(element: Element): Dynamic {
     let host: Dynamic = element.hasAttribute("data-sc-name")
         ? element.parentElement
         : element,
       scopeElement: Dynamic = host ? host.closest("[data-sc-name]") : null;
     return scopeElement ? scopeElement.getAttribute("data-sc-name") : null;
   }
-  function findElementByTid(tid?: Dynamic): Dynamic {
+  function findElementByTid(tid: number): Dynamic {
     let matches: Dynamic = (document as Dynamic).querySelectorAll(
       '[data-dc-tpl="' + String(tid) + '"]',
     );
@@ -34,7 +34,7 @@ function captureGroupLayout(
     }
     return null;
   }
-  let toNumber: Dynamic = function (text?: Dynamic): Dynamic {
+  let toNumber: Dynamic = function (text: string): Dynamic {
       let parsed: Dynamic = parseFloat(text);
       return isFinite(parsed) ? parsed : 0;
     },
@@ -61,7 +61,7 @@ function captureGroupLayout(
         (computedStyle.getPropertyValue(transformProps[i]) || "none");
     return text;
   }
-  function readTransformValues(element?: Dynamic): Dynamic {
+  function readTransformValues(element: Element): Dynamic {
     let values: Dynamic = [];
     for (let i: Dynamic = 0; i < transformProps.length; i++) {
       let entry: Dynamic = readStyleMapValue(element, transformProps[i]);

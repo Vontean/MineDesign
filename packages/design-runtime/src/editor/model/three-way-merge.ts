@@ -28,7 +28,7 @@ function sameModelStructure(baseModel?: Dynamic, otherModel?: Dynamic): Dynamic 
     if (baseModel.parentTid(index) !== otherModel.parentTid(index)) return false;
   return true;
 }
-function elementAttributeMap(element?: Dynamic): Dynamic {
+function elementAttributeMap(element: Element): Dynamic {
   let entries: Dynamic = new Map();
   for (let attribute of [...element.attributes] as Dynamic)
     attribute.name !== DcTplAttribute &&
@@ -36,7 +36,7 @@ function elementAttributeMap(element?: Dynamic): Dynamic {
       entries.set(attribute.name, attribute.value);
   return entries;
 }
-function elementStyleMap(element?: Dynamic): Dynamic {
+function elementStyleMap(element: Element): Dynamic {
   let entries: Dynamic = new Map();
   for (let declaration of parseStyleDeclarations(
     element.getAttribute("style"),
@@ -44,7 +44,7 @@ function elementStyleMap(element?: Dynamic): Dynamic {
     entries.set(declaration.prop, declaration.value);
   return entries;
 }
-function elementTextSlots(element?: Dynamic): Dynamic {
+function elementTextSlots(element: Element): Dynamic {
   let slots: Dynamic = [""];
   for (let childNode of [...element.childNodes] as Dynamic)
     childNode.nodeType === 1
@@ -264,7 +264,7 @@ function mergeDcTemplates(
     );
   }
 }
-function splitDcDocumentRegions(html?: Dynamic): Dynamic {
+function splitDcDocumentRegions(html: string): Dynamic {
   let parsedDocument: Dynamic = parseDcHtmlDocument(html);
   if (!parsedDocument) return null;
   let propsJson: Dynamic = getDcPropsJson(html),

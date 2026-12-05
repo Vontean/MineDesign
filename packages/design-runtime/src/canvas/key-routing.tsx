@@ -122,7 +122,7 @@ function useArtboardKeyRouting({
   (0, react_Eu.useEffect)((): Dynamic => {
     if (!findController.isOpen) return;
     let handleFocusIn: Dynamic = (event?: Dynamic): Dynamic => {
-      let isInsideFindBar: Dynamic = (element?: Dynamic): Dynamic =>
+      let isInsideFindBar: Dynamic = (element: Element): Dynamic =>
         element instanceof Element &&
         element.closest("[" + McFindAttribute + "]") !== null;
       isInsideFindBar(event.target) &&

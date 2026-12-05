@@ -10,95 +10,28 @@ import { initializeAdaptiveSheets, initializeAndroidCloseWatcher, initializeElem
 import { cn, initializeClassNames, initializeCloseOnActivityHide, initializeCollisionPadding, initializeElementNamespaces, initializeIcons, initializeLayers, initializeMergedRefs, initializePortalRoot, initializeSurfaces, useMergedRefs, useTranslation } from "./interactions";
 import { getControlSizeAttributes, initializeCdsLink, initializeCdsRoot, initializeClickToFocus, useClickToFocus } from "./overlays";
 
-var fieldRingClasses: string;
-var fieldHoverClasses: string;
-var inputContainerClasses: string;
-var inputElementClasses: string;
-var textAreaBaseClasses: string;
-var textAreaContainerClasses: string;
-var reactiK: typeof React;
-var textFieldStateContext: React.Context<C.FieldState | null>;
-var reactoK: typeof React;
-var jsxeJ: typeof import("react/jsx-runtime");
-var textInputContainerBaseClasses: string;
-var textInputElementBaseClasses: string;
-var textInputNestedControlClasses: string;
-var textInputTrailingControlPaddingClasses: string;
-var textInputTrailingPaddingClasses: string;
-var TextInput: C.ForwardComponent<HTMLInputElement, C.TextInputProps>;
-function useFieldInvalid() {
-  return reactiK.useContext(textFieldStateContext)?.invalid ?? false;
-}
-function useFieldDisabled() {
-  return reactiK.useContext(textFieldStateContext)?.disabled ?? false;
-}
-function useFieldLabelId() {
-  let {
-    labelId: labelId,
-    controlId: controlId,
-  }: {
-    labelId?: string;
-    controlId?: string | null;
-  } = baseUseLabelableContext();
-  return labelId ?? (controlId ? `${controlId}-label` : undefined);
-}
-function useHasFieldContext() {
-  return reactiK.useContext(textFieldStateContext) !== null;
-}
-export {
-  fieldHoverClasses,
-  fieldRingClasses,
-  inputContainerClasses,
-  inputElementClasses,
-  jsxeJ,
-  reactiK,
-  reactoK,
-  textAreaBaseClasses,
-  textAreaContainerClasses,
-  textFieldStateContext,
-  TextInput,
-  textInputContainerBaseClasses,
-  textInputElementBaseClasses,
-  textInputNestedControlClasses,
-  textInputTrailingControlPaddingClasses,
-  textInputTrailingPaddingClasses,
-  useFieldDisabled,
-  useFieldInvalid,
-  useFieldLabelId,
-  useHasFieldContext,
-};
-export function installUiTextInput(): () => void {
-  return () => {
-    initializeClickToFocus();
-    initializeMergedRefs();
-    fieldRingClasses =
-      "bg-fill-field shadow-field-ring data-[invalid]:shadow-field-invalid";
-    fieldHoverClasses =
-      "[&:hover:not(:focus-visible):not(:has(:focus-visible)):not([data-invalid]):not([data-disabled])]:shadow-field-hover";
-    inputContainerClasses = `h-control pl-md rounded ${fieldRingClasses} font-sans text-body font-normal text-primary transition duration-fast`;
-    inputElementClasses =
-      "cds-input cds-reset min-w-0 flex-1 h-full bg-transparent border-0 p-0 outline-none focus-visible:outline-hidden text-body font-normal text-primary focus-visible:shadow-none placeholder:text-muted disabled:opacity-disabled";
-    textAreaBaseClasses = `rounded ${fieldRingClasses} px-md py-sm transition duration-fast`;
-    textAreaContainerClasses = `${textAreaBaseClasses} [&:hover:not(:focus-within):not([data-invalid]):not([data-disabled])]:shadow-field-hover focus-within:shadow-focus data-[invalid]:focus-within:shadow-focus-danger font-sans text-body text-primary`;
-    reactiK = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    textFieldStateContext = reactiK.createContext<C.FieldState | null>(null);
-    reactoK = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxeJ = toModuleNamespace(loadJsxNamespace(), 1);
-    textInputContainerBaseClasses = inputContainerClasses;
-    textInputElementBaseClasses = inputElementClasses;
-    textInputNestedControlClasses =
-      "[&_[data-cds=Button]:not([data-cds-ghost])]:h-[var(--fhn)] [&_[data-cds=Button]:not([data-cds-ghost])]:rounded-[calc(var(--fr)-(var(--fh)-var(--fhn))/2)] [&_[data-cds=Button][data-cds-icon-only]:not([data-cds-ghost])]:w-[var(--fhn)]";
-    textInputTrailingControlPaddingClasses =
-      "has-[[data-cds-end-slot]_[data-cds=Button]:not([data-cds-ghost])]:pr-[calc((var(--cds-h-control)-var(--cds-h-control-nested))/2)]";
-    textInputTrailingPaddingClasses =
-      "pr-[calc((var(--cds-h-control)-var(--cds-h-control-nested))/2)]";
-    TextInput = reactoK.forwardRef(
+const fieldRingClasses: string = "bg-fill-field shadow-field-ring data-[invalid]:shadow-field-invalid";
+const fieldHoverClasses: string = "[&:hover:not(:focus-visible):not(:has(:focus-visible)):not([data-invalid]):not([data-disabled])]:shadow-field-hover";
+const inputContainerClasses: string = `h-control pl-md rounded ${fieldRingClasses} font-sans text-body font-normal text-primary transition duration-fast`;
+const inputElementClasses: string = "cds-input cds-reset min-w-0 flex-1 h-full bg-transparent border-0 p-0 outline-none focus-visible:outline-hidden text-body font-normal text-primary focus-visible:shadow-none placeholder:text-muted disabled:opacity-disabled";
+const textAreaBaseClasses: string = `rounded ${fieldRingClasses} px-md py-sm transition duration-fast`;
+const textAreaContainerClasses: string = `${textAreaBaseClasses} [&:hover:not(:focus-within):not([data-invalid]):not([data-disabled])]:shadow-field-hover focus-within:shadow-focus data-[invalid]:focus-within:shadow-focus-danger font-sans text-body text-primary`;
+const reactiK: typeof React = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const textFieldStateContext: React.Context<C.FieldState | null> = reactiK.createContext<C.FieldState | null>(null);
+const reactoK: typeof React = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxeJ: typeof import("react/jsx-runtime") = toModuleNamespace(loadJsxNamespace(), 1);
+const textInputContainerBaseClasses: string = inputContainerClasses;
+const textInputElementBaseClasses: string = inputElementClasses;
+const textInputNestedControlClasses: string = "[&_[data-cds=Button]:not([data-cds-ghost])]:h-[var(--fhn)] [&_[data-cds=Button]:not([data-cds-ghost])]:rounded-[calc(var(--fr)-(var(--fh)-var(--fhn))/2)] [&_[data-cds=Button][data-cds-icon-only]:not([data-cds-ghost])]:w-[var(--fhn)]";
+const textInputTrailingControlPaddingClasses: string = "has-[[data-cds-end-slot]_[data-cds=Button]:not([data-cds-ghost])]:pr-[calc((var(--cds-h-control)-var(--cds-h-control-nested))/2)]";
+const textInputTrailingPaddingClasses: string = "pr-[calc((var(--cds-h-control)-var(--cds-h-control-nested))/2)]";
+const TextInput: C.ForwardComponent<HTMLInputElement, C.TextInputProps> = reactoK.forwardRef(
       (
         {
           className: className,
@@ -321,6 +254,51 @@ export function installUiTextInput(): () => void {
         );
       },
     );
+function useFieldInvalid() {
+  return reactiK.useContext(textFieldStateContext)?.invalid ?? false;
+}
+function useFieldDisabled() {
+  return reactiK.useContext(textFieldStateContext)?.disabled ?? false;
+}
+function useFieldLabelId() {
+  let {
+    labelId: labelId,
+    controlId: controlId,
+  }: {
+    labelId?: string;
+    controlId?: string | null;
+  } = baseUseLabelableContext();
+  return labelId ?? (controlId ? `${controlId}-label` : undefined);
+}
+function useHasFieldContext() {
+  return reactiK.useContext(textFieldStateContext) !== null;
+}
+export {
+  fieldHoverClasses,
+  fieldRingClasses,
+  inputContainerClasses,
+  inputElementClasses,
+  jsxeJ,
+  reactiK,
+  reactoK,
+  textAreaBaseClasses,
+  textAreaContainerClasses,
+  textFieldStateContext,
+  TextInput,
+  textInputContainerBaseClasses,
+  textInputElementBaseClasses,
+  textInputNestedControlClasses,
+  textInputTrailingControlPaddingClasses,
+  textInputTrailingPaddingClasses,
+  useFieldDisabled,
+  useFieldInvalid,
+  useFieldLabelId,
+  useHasFieldContext,
+};
+export function installUiTextInput(): () => void {
+  return () => {
+    initializeClickToFocus();
+    initializeMergedRefs();
     TextInput.displayName = "TextInput";
     initializeMediaQueryStores();
     initializeIsomorphicLayoutEffect();

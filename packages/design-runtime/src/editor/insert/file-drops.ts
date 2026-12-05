@@ -49,7 +49,7 @@ async function insertUploadedFiles(dropRequest?: Dynamic): Promise<Dynamic> {
     failureCount: Dynamic = 0;
   await Promise.all(
     files.map(
-      async (file?: Dynamic, fileIndex?: Dynamic): Promise<Dynamic> => {
+      async (file?: string, fileIndex?: Dynamic): Promise<Dynamic> => {
         let target: Dynamic = targets[fileIndex];
         if (target == null) return;
         let previewSrc: Dynamic = preApplied?.[fileIndex]?.src ?? null,

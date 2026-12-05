@@ -216,7 +216,7 @@ export async function transferPastedAssets({
           notePaste.pictures,
           pictureAssets,
           signal,
-          makePictureOptions((file?: Dynamic): Dynamic => {
+          makePictureOptions((file: string): Dynamic => {
             storedPictureFiles.push(file);
             uploadedPaths.push(file);
             uploadedFiles.push(file);
@@ -268,7 +268,7 @@ export async function recordPastedReferences({
     ).filter(
       (
         [path]: Dynamic,
-        index?: Dynamic,
+        index?: number,
         allHeld?: Dynamic,
       ): Dynamic =>
         allHeld.findIndex(
@@ -280,9 +280,9 @@ export async function recordPastedReferences({
       [
         ...Object.keys(files),
         ...getAllFileReferencePaths(),
-      ].map((path?: Dynamic): Dynamic => path.toLowerCase()),
+      ].map((path: string): Dynamic => path.toLowerCase()),
     ),
-    isKnownFile: Dynamic = (path?: Dynamic): Dynamic =>
+    isKnownFile: Dynamic = (path: string): Dynamic =>
       !hasPendingFileOverlay() ||
       knownFilesLower.has(path.toLowerCase());
   isEditing() &&

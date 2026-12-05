@@ -1,7 +1,5 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it } from "vitest";
 import { setUiLocale } from "@minedesign/contracts/ui-locale";
-// 运行时常量由启动流程初始化，这里只需要字节单位
-vi.mock("./file-table", () => ({ KIBIBYTE: 1024, MEBIBYTE: 1024 * 1024, DESIGN_SYSTEM_INLINE_LIMITS: { total: 0 } }));
 import {
   assetStorageUsageMessage,
   reclaimAssetsButtonLabel,

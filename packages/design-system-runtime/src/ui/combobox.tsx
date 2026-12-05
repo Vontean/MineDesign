@@ -55,107 +55,804 @@ import { SkeletonPrimitive } from "./skeleton";
 import { concealedPopupStyle } from "./text-input-overlay";
 import { fieldHoverClasses, fieldRingClasses, useFieldDisabled, useFieldInvalid, useHasFieldContext } from "./text-input";
 
-var reactCombobox: typeof React;
-var ComboboxJsx: typeof import("react/jsx-runtime");
-var COMBOBOX_TRIGGER_CLASS: string;
-var COMBOBOX_VARIANT_CLASSES: {
+const reactCombobox: typeof React = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const ComboboxJsx: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const COMBOBOX_TRIGGER_CLASS: string = "cds-reset group/cbx inline-flex items-center gap-1.5 h-control rounded font-sans text-body font-normal text-primary outline-none focus-visible:outline-hidden transition duration-fast data-[disabled]:opacity-disabled data-[disabled]:pointer-events-none";
+const COMBOBOX_VARIANT_CLASSES: {
   outline: string;
   ghost: string;
-};
-var COMBOBOX_FOCUS_CLASS: string;
-var COMBOBOX_MODE_CLASSES: {
+} = {
+      outline: `${fieldRingClasses} ${fieldHoverClasses}`,
+      ghost:
+        "bg-transparent hover:bg-fill-ghost-hover has-[[aria-haspopup][aria-expanded=true]]:bg-fill-ghost-hover aria-expanded:bg-fill-ghost-hover",
+    };
+const COMBOBOX_FOCUS_CLASS: string = "has-[:focus-visible]:shadow-focus data-[invalid]:has-[:focus-visible]:shadow-focus-danger";
+const COMBOBOX_MODE_CLASSES: {
   select: string;
   input: string;
-};
-var COMBOBOX_CHIPS_INPUT_CLASS: string;
-var COMBOBOX_TRIGGER_BUTTON_CLASS: string;
-var COMBOBOX_INLINE_INPUT_CLASS: string;
-var COMBOBOX_SEARCH_INPUT_CLASS: string;
-var COMBOBOX_CHIP_CLASS: string;
-var COMBOBOX_CHIP_LIST_CLASS: string;
+} = {
+      select: `pl-0 ${COMBOBOX_FOCUS_CLASS} data-[disabled]:cursor-default`,
+      input: `pl-sm cursor-text ${COMBOBOX_FOCUS_CLASS} data-[disabled]:cursor-default`,
+    };
+const COMBOBOX_CHIPS_INPUT_CLASS: string = `cds-reset group/cbx flex min-w-0 items-center gap-1.5 h-control pr-sm rounded font-sans text-body font-normal text-primary ${fieldRingClasses} ${fieldHoverClasses} cursor-text transition duration-fast ${COMBOBOX_FOCUS_CLASS} data-[disabled]:opacity-disabled data-[disabled]:pointer-events-none`;
+const COMBOBOX_TRIGGER_BUTTON_CLASS: string = "cds-reset flex min-w-0 flex-1 items-center gap-1.5 self-stretch pl-sm text-left border-0 bg-transparent p-0 outline-none focus-visible:outline-hidden";
+const COMBOBOX_INLINE_INPUT_CLASS: string = "cds-reset min-w-0 flex-1 self-stretch bg-transparent border-0 outline-none focus-visible:outline-hidden p-0 text-body font-normal text-primary placeholder:text-muted";
+const COMBOBOX_SEARCH_INPUT_CLASS: string = "cds-reset min-w-0 flex-1 bg-transparent border-0 outline-none focus-visible:outline-hidden p-0 text-body font-normal text-primary placeholder:text-muted";
+const COMBOBOX_CHIP_CLASS: string = "relative max-w-full shrink-0 outline-none focus-visible:outline-hidden focus-visible:[box-shadow:inset_0_0_0_1px_var(--cds-fill-accent)]";
+const COMBOBOX_CHIP_LIST_CLASS: string = "flex min-w-0 flex-1 flex-nowrap items-center gap-1 overflow-hidden [&>*]:relative [mask-image:linear-gradient(to_right,#000_calc(100%-24px),transparent)]";
 var COMBOBOX_POPUP_CLASS: string;
-var COMBOBOX_POPUP_BODY_CLASS: string;
-var COMBOBOX_ANCHOR_HIDDEN_CLASS: string;
-var COMBOBOX_LIST_CLASS: string;
-var COMBOBOX_POPUP_SEARCH_CLASS: string;
-var COMBOBOX_ITEM_CLASS: string;
-var COMBOBOX_ROW_HEIGHT_CSS: string;
-var COMBOBOX_SEPARATOR_CLASS: string;
-var COMBOBOX_SEPARATOR_PART: string;
-var COMBOBOX_GROUP_LABEL_CLASS: string;
-var COMBOBOX_SELECTED_SEPARATOR_CLASS: string;
-var COMBOBOX_EMPTY_CLASS: string;
-var COMBOBOX_FOOTER_DIVIDER_CLASS: string;
-var COMBOBOX_FOOTER_CLASS: string;
-var COMBOBOX_NO_RESULTS_LABEL: string;
-var COMBOBOX_DEFAULT_ROW_HEIGHT: number;
-var COMBOBOX_DEFAULT_VISIBLE_ROWS: number;
-var COMBOBOX_CHIP_LABEL_MAX_LENGTH: number;
-var COMBOBOX_DEFAULT_CHIP_COUNT: number;
-var normalizeComboboxSearchText: (input: string) => string;
-var comboboxItemLabel: (input: ComboboxOption) => string;
-var comboboxItemValue: (input: ComboboxOption) => string;
-var ComboboxChip: ForwardComponent<HTMLDivElement, ComboboxChipProps>;
-var COMBOBOX_CHIP_REMOVE_CLASS: string;
-var ComboboxChipRemove: ForwardComponent<
+const COMBOBOX_POPUP_BODY_CLASS: string = "flex min-h-0 flex-1 flex-col overflow-hidden rounded-[inherit] p-1";
+const COMBOBOX_ANCHOR_HIDDEN_CLASS: string = "data-[anchor-hidden]:invisible";
+const COMBOBOX_LIST_CLASS: string = "cds-reset min-h-0 flex-1 overflow-y-auto overflow-x-hidden scroll-fade-y outline-none focus-visible:outline-hidden max-h-[var(--cds-popup-list-max-h,none)]";
+const COMBOBOX_POPUP_SEARCH_CLASS: string = "-mx-1 -mt-1 mb-1 block w-[calc(100%+8px)] shrink-0 cds-reset bg-transparent border-0 border-b border-b-[var(--cds-border)] outline-none focus-visible:outline-hidden px-[calc(var(--cds-pad-md)+4px)] py-2 text-body font-normal text-primary placeholder:text-muted";
+const COMBOBOX_ITEM_CLASS: string = "cds-reset group/cbx-item flex w-full items-center gap-2 min-h-control px-md py-1 rounded text-body font-normal text-primary select-none outline-none focus-visible:outline-hidden data-[highlighted]:bg-fill-ghost-hover data-[disabled]:opacity-disabled data-[disabled]:pointer-events-none transition-opacity duration-fast data-[disabled]:transition-none data-[stale]:not-data-[disabled]:opacity-50 data-[stale]:delay-[var(--cds-combobox-stale-after,500ms)] starting:data-[stale]:not-data-[disabled]:opacity-100";
+const COMBOBOX_ROW_HEIGHT_CSS: string = "max(var(--cds-h-control), var(--cds-leading-body) + 0.5rem)";
+const COMBOBOX_SEPARATOR_CLASS: string = "mx-pad-md my-1 h-px bg-border";
+const COMBOBOX_SEPARATOR_PART: string = "separator";
+const COMBOBOX_GROUP_LABEL_CLASS: string = "px-md pt-2 pb-1 text-footnote font-medium text-muted select-none";
+const COMBOBOX_SELECTED_SEPARATOR_CLASS: string = "[&>[data-selected]+[role=option]:not([data-selected])]:relative [&>[data-selected]+[role=option]:not([data-selected])]:mt-2 [&>[data-selected]+[role=option]:not([data-selected])]:before:absolute [&>[data-selected]+[role=option]:not([data-selected])]:before:-top-1 [&>[data-selected]+[role=option]:not([data-selected])]:before:inset-x-0 [&>[data-selected]+[role=option]:not([data-selected])]:before:border-t";
+const COMBOBOX_EMPTY_CLASS: string = `empty:hidden ${COMBOBOX_STATUS_CLASS}`;
+const COMBOBOX_FOOTER_DIVIDER_CLASS: string = "mx-pad-md mt-1 h-px shrink-0 bg-border";
+const COMBOBOX_FOOTER_CLASS: string = "shrink-0 pt-1";
+const COMBOBOX_NO_RESULTS_LABEL: string = "No results";
+const COMBOBOX_DEFAULT_ROW_HEIGHT: number = 32;
+const COMBOBOX_DEFAULT_VISIBLE_ROWS: number = 9;
+const COMBOBOX_CHIP_LABEL_MAX_LENGTH: number = 28;
+const COMBOBOX_DEFAULT_CHIP_COUNT: number = 3;
+const normalizeComboboxSearchText: (input: string) => string = (text: string) =>
+  text
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase();
+const comboboxItemLabel: (input: ComboboxOption) => string = (item: ComboboxOption) => item.label;
+const comboboxItemValue: (input: ComboboxOption) => string = (item: ComboboxOption) => item.value;
+const ComboboxChip: ForwardComponent<HTMLDivElement, ComboboxChipProps> = reactCombobox.forwardRef(
+  (
+    {
+      removable = true,
+      className: className,
+      render: render,
+      children: children,
+      ...props
+    }: ComboboxChipProps,
+    forwardedRef: React.ForwardedRef<HTMLDivElement>,
+  ): React.ReactElement => {
+    let value = forwardedRef;
+    return (
+      <baseCombobox.Chip
+        ref={value}
+        {...props}
+        className={cn(COMBOBOX_CHIP_CLASS, className)}
+        render={
+          render ?? (
+            <Badge
+              variant={"neutral"}
+              truncate={true}
+              removeRender={
+                removable ? <baseCombobox.ChipRemove /> : undefined
+              }
+            >
+              {children}
+            </Badge>
+          )
+        }
+      >
+        {children}
+      </baseCombobox.Chip>
+    );
+  },
+);
+const COMBOBOX_CHIP_REMOVE_CLASS: string = "cds-reset inline-flex size-[calc(var(--cds-h-control-nested)-4px)] shrink-0 items-center justify-center rounded-[calc(var(--cds-h-control-nested)/4-2px)] border-0 bg-transparent p-0 text-muted outline-none focus-visible:outline-hidden transition-colors hover:bg-neutral-hover hover:text-primary focus-visible:bg-neutral-hover focus-visible:text-primary";
+const ComboboxChipRemove: ForwardComponent<
   HTMLButtonElement,
   ComboboxPartProps<"ChipRemove">
->;
-var ComboboxOptionRow: GenericComboboxRow;
-var ComboboxTrigger: ForwardComponent<
+> = reactCombobox.forwardRef(
+  (
+    {
+      className: className,
+      children: children,
+      ...props
+    }: ComboboxPartProps<"ChipRemove">,
+    forwardedRef: React.ForwardedRef<HTMLButtonElement>,
+  ): React.ReactElement => {
+    let value = useTranslation("removeItem", uiMessage("design-system.combobox.removeItem", { item: uiMessage("design-system.badges.item") }), {
+      item: "item",
+    });
+    return (
+      <baseCombobox.ChipRemove
+        ref={forwardedRef}
+        aria-label={value}
+        {...props}
+        className={cn(COMBOBOX_CHIP_REMOVE_CLASS, className)}
+      >
+        {children ?? (<Icon name={"X"} size={"sm"} />)}
+      </baseCombobox.ChipRemove>
+    );
+  },
+);
+const ComboboxOptionRow: GenericComboboxRow = reactCombobox.memo(
+      <Value extends ComboboxKey>({
+        item: item,
+        index: index,
+        selected: selected,
+        stale: stale,
+        renderItem: renderItem,
+        searchQuery: searchQuery,
+        indicator: indicator,
+        leadsList = false,
+        separatorAbove = false,
+        groupCaption: groupCaption,
+        announcedGroupLabel: announcedGroupLabel,
+        wrapDescription = true,
+      }: ComboboxRowProps<Value>) => {
+        let value = indicator === "checkbox",
+          groupAnnouncement =
+            announcedGroupLabel !== undefined ? (
+              <span className={"sr-only"}>{`, ${announcedGroupLabel}`}</span>
+            ) : null;
+        return (
+          <ComboboxJsx.Fragment>
+            {[!leadsList && (item.separatorBefore || separatorAbove) && (
+                <baseCombobox.Separator
+                  className={COMBOBOX_SEPARATOR_CLASS}
+                  data-cds-part={COMBOBOX_SEPARATOR_PART}
+                />
+              ), groupCaption !== undefined && (
+                <div aria-hidden={true} className={COMBOBOX_GROUP_LABEL_CLASS}>
+                  {groupCaption}
+                </div>
+              ), <baseCombobox.Item
+                value={item}
+                index={index}
+                disabled={item.disabled}
+                data-stale={stale || undefined}
+                className={COMBOBOX_ITEM_CLASS}
+                title={renderItem ? (undefined) : (item.label)}
+              >
+                {[value && (
+                    <span
+                      data-size={"xs"}
+                      className={
+                        "flex shrink-0 -ml-[calc(var(--cds-pad-md)-(var(--cds-h-control)-var(--cds-checkbox))/2)]"
+                      }
+                    >
+                      <CheckboxVisual checked={selected} />
+                    </span>
+                  ), item.icon !== undefined && (
+                    <IconSlot icon={item.icon} />
+                  ), renderItem ? (
+                    <div className={"min-w-0 flex-1"}>
+                      {[renderItem(item, searchQuery), groupAnnouncement]}
+                    </div>
+                  ) : (
+                    <div className={"flex min-w-0 flex-1 flex-col gap-0.5"}>
+                      {[<span className={"truncate"}>
+                          {[item.label, groupAnnouncement]}
+                        </span>, item.description !== undefined && (
+                          <span
+                            className={`text-footnote leading-snug text-muted ${wrapDescription ? "whitespace-normal break-words" : "truncate"}`}
+                          >
+                            {item.description}
+                          </span>
+                        )]}
+                    </div>
+                  ), indicator === "check" && (
+                    <baseCombobox.ItemIndicator
+                      className={"shrink-0 text-accent"}
+                    >
+                      <Icon name={"Check"} size={"auto"} bold={true} />
+                    </baseCombobox.ItemIndicator>
+                  )]}
+              </baseCombobox.Item>]}
+          </ComboboxJsx.Fragment>
+        );
+      },
+    ) as GenericComboboxRow;
+const ComboboxTrigger: ForwardComponent<
   HTMLButtonElement,
   ComboboxTriggerProps
->;
-var ComboboxValue: ForwardComponent<HTMLSpanElement, ComboboxValueProps>;
-var COMBOBOX_AUTOCOMPLETE_INPUT_PROPS: {
+> = reactCombobox.forwardRef(
+  (
+    {
+      variant = "outline",
+      size: size,
+      className: className,
+      children: children,
+      ...props
+    }: ComboboxTriggerProps,
+    forwardedRef: React.ForwardedRef<HTMLButtonElement>,
+  ): React.ReactElement => {
+    let value = reactCombobox.useId(),
+      hasFieldContext = useHasFieldContext(),
+      hasExplicitIdentity =
+        props["aria-label"] !== undefined ||
+        props["aria-labelledby"] !== undefined ||
+        props.id !== undefined ||
+        props.render !== undefined ||
+        hasFieldContext,
+      triggerRef = useComboboxTriggerRef(forwardedRef);
+    return (
+      <baseCombobox.Trigger
+        ref={triggerRef}
+        {...(hasExplicitIdentity
+          ? {}
+          : {
+              "aria-labelledby": value,
+            })}
+        data-cds={"Combobox"}
+        {...props}
+        {...getControlSizeAttributes(size)}
+        className={cn(
+          COMBOBOX_TRIGGER_CLASS,
+          COMBOBOX_VARIANT_CLASSES[variant],
+          "px-sm focus-visible:shadow-focus data-[invalid]:focus-visible:shadow-focus-danger",
+          className,
+        )}
+      >
+        {hasExplicitIdentity ? (children) : (<span id={value} className={"contents"}>
+            {children}
+          </span>)}
+      </baseCombobox.Trigger>
+    );
+  },
+);
+const ComboboxValue: ForwardComponent<HTMLSpanElement, ComboboxValueProps> = reactCombobox.forwardRef(
+  (
+    {
+      className: className,
+      placeholder: placeholder,
+      children: children,
+    }: ComboboxValueProps,
+    forwardedRef: React.ForwardedRef<HTMLSpanElement>,
+  ): React.ReactElement => (
+    <span
+      ref={forwardedRef}
+      className={cn(
+        "min-w-0 flex-1 truncate text-left",
+        className,
+      )}
+    >
+      {children !== undefined ? (<baseCombobox.Value>{children}</baseCombobox.Value>) : (placeholder !== undefined ? (<baseCombobox.Value>
+          {(selection: React.ReactNode) =>
+            selection === null || selection === undefined || selection === "" ? (
+              <span className={"text-muted"}>{placeholder}</span>
+            ) : (
+              selection
+            )
+          }
+        </baseCombobox.Value>) : (<baseCombobox.Value />))}
+    </span>
+  ),
+);
+const COMBOBOX_AUTOCOMPLETE_INPUT_PROPS: {
   autoComplete: string;
   "data-1p-ignore": boolean;
   "data-lpignore": string;
+} = {
+  autoComplete: "off",
+  "data-1p-ignore": true,
+  "data-lpignore": "true",
 };
-var ComboboxInput: ForwardComponent<
+const ComboboxInput: ForwardComponent<
   HTMLInputElement,
   ComboboxPartProps<"Input">
->;
-var ComboboxPopupSearch: ForwardComponent<
+> = reactCombobox.forwardRef(
+  (
+    {
+      className: className,
+      "aria-label": ariaLabel,
+      "aria-labelledby": ariaLabelledby,
+      ...props
+    }: ComboboxPartProps<"Input">,
+    forwardedRef: React.ForwardedRef<HTMLInputElement>,
+  ): React.ReactElement => {
+    useComboboxOutsideInputRegistration();
+    let { ref: value, nameProps: accessibleNameProps } = useComboboxAccessibleName(
+      useComboboxPopupInputRef(useComboboxTriggerRef(forwardedRef)),
+      ariaLabel,
+      ariaLabelledby,
+    );
+    return (
+      <baseCombobox.Input
+        ref={value}
+        {...COMBOBOX_AUTOCOMPLETE_INPUT_PROPS}
+        {...accessibleNameProps}
+        {...props}
+        className={cn(COMBOBOX_INLINE_INPUT_CLASS, className)}
+      />
+    );
+  },
+);
+const ComboboxPopupSearch: ForwardComponent<
   HTMLInputElement,
   ComboboxPartProps<"Input">
->;
-var ComboboxClear: ForwardComponent<
+> = reactCombobox.forwardRef(
+  (
+    {
+      className: className,
+      "aria-label": ariaLabel,
+      "aria-labelledby": ariaLabelledby,
+      ...props
+    }: ComboboxPartProps<"Input">,
+    forwardedRef: React.ForwardedRef<HTMLInputElement>,
+  ): React.ReactElement => {
+    let { ref: value, nameProps: accessibleNameProps } = useComboboxAccessibleName(
+      useComboboxPopupInputRef(forwardedRef),
+      ariaLabel,
+      ariaLabelledby,
+    );
+    return (
+      <baseCombobox.Input
+        ref={value}
+        {...COMBOBOX_AUTOCOMPLETE_INPUT_PROPS}
+        {...accessibleNameProps}
+        {...props}
+        className={cn(COMBOBOX_POPUP_SEARCH_CLASS, className)}
+      />
+    );
+  },
+);
+const ComboboxClear: ForwardComponent<
   HTMLButtonElement,
   ComboboxPartProps<"Clear">
->;
-var ComboboxFooterAction: ForwardComponent<
+> = reactCombobox.forwardRef(
+  (
+    {
+      className: className,
+      children: children,
+      "aria-label": ariaLabel,
+      ...props
+    }: ComboboxPartProps<"Clear">,
+    forwardedRef: React.ForwardedRef<HTMLButtonElement>,
+  ): React.ReactElement => {
+    let value = useTranslation(
+      "clearSelection",
+      uiMessage("design-system.combobox.clearSelection"),
+    );
+    return (
+      <baseCombobox.Clear
+        ref={forwardedRef}
+        {...props}
+        render={
+          <Button
+            iconOnly={true}
+            variant={"ghost"}
+            size={"sm"}
+            icon={children || "X"}
+            aria-label={ariaLabel ?? (value)}
+            tooltip={false}
+            className={cn(
+              "data-[ending-style]:hidden",
+              className,
+            )}
+          />
+        }
+      />
+    );
+  },
+);
+const ComboboxFooterAction: ForwardComponent<
   HTMLButtonElement,
   ComboboxFooterActionProps
->;
-var ComboboxPopup: ForwardComponent<HTMLDivElement, ComboboxPopupProps>;
-var ComboboxSheetCapablePopup: ForwardComponent<
+> = reactCombobox.forwardRef(
+  (
+    {
+      icon: icon,
+      children: children,
+      className: className,
+      ...props
+    }: ComboboxFooterActionProps,
+    forwardedRef: React.ForwardedRef<HTMLButtonElement>,
+  ): React.ReactElement => (
+    <button
+      ref={forwardedRef}
+      type={"button"}
+      {...props}
+      className={cn(
+        "cds-reset flex w-full items-center gap-2 min-h-control px-md rounded",
+        "text-body font-normal text-primary select-none outline-none focus-visible:outline-hidden",
+        "hover:bg-fill-ghost-hover focus-visible:bg-fill-ghost-hover",
+        className,
+      )}
+    >
+      {[icon && (
+          <IconSlot
+            icon={
+              <Icon
+                name={icon}
+                size={"auto"}
+                className={"text-muted"}
+              />
+            }
+          />
+        ), children]}
+    </button>
+  ),
+);
+const ComboboxPopup: ForwardComponent<HTMLDivElement, ComboboxPopupProps> = reactCombobox.forwardRef(
+  (
+    {
+      side = "bottom",
+      align = "start",
+      sideOffset = 6,
+      "data-cds": dataCds = "Combobox",
+      ...props
+    }: ComboboxPopupProps,
+    forwardedRef: React.ForwardedRef<HTMLDivElement>,
+  ): React.ReactElement => {
+    let state = {
+      side: side,
+      align: align,
+      sideOffset: sideOffset,
+      "data-cds": dataCds,
+      ...props,
+    };
+    if (useHasSheetFrame()) {
+      return <ComboboxSheetCapablePopup {...state} ref={forwardedRef} />;
+    } else {
+      return (
+        <ComboboxPopupView
+          {...state}
+          ref={forwardedRef}
+          sheetPopup={defaultSheetHost}
+          sheetParts={null}
+        />
+      );
+    }
+  },
+);
+const ComboboxSheetCapablePopup: ForwardComponent<
   HTMLDivElement,
   ComboboxPopupProps
->;
-var ComboboxPopupView: ForwardComponent<
+> = reactCombobox.forwardRef(
+  (
+    popupProps: ComboboxPopupProps,
+    forwardedRef: React.ForwardedRef<HTMLDivElement>,
+  ): React.ReactElement => (
+    <AdaptiveSheetPopupHost kind={"combobox"}>
+      {(sheetPopup: SheetRenderState, sheetParts: MobileSheetParts | null) => (
+        <ComboboxPopupView
+          {...popupProps}
+          ref={forwardedRef}
+          sheetPopup={sheetPopup}
+          sheetParts={sheetParts}
+        />
+      )}
+    </AdaptiveSheetPopupHost>
+  ),
+);
+const ComboboxPopupView: ForwardComponent<
   HTMLDivElement,
   ComboboxPopupViewProps
->;
-var ComboboxList: ForwardComponent<HTMLDivElement, ComboboxPartProps<"List">>;
-var ComboboxEmpty: ForwardComponent<
+> = reactCombobox.forwardRef(function (
+  {
+    sheetPopup: sheetPopup,
+    sheetParts: sheetParts,
+    ...props
+  }: ComboboxPopupViewProps,
+  forwardedRef: React.ForwardedRef<HTMLDivElement>,
+): React.ReactElement {
+  let {
+      side: side = "bottom",
+      align: align = "start",
+      sideOffset: sideOffset = 6,
+      collisionPadding: value,
+      collisionAvoidance: collisionAvoidance,
+      initialFocus: initialFocus,
+      positionerClassName: positionerClassName,
+      layerOffset: layerOffset,
+      maxVisibleItems: maxVisibleItems,
+      closeLabel: closeLabel,
+      className: className,
+      style: style,
+      children: children,
+      "data-cds": dataCds = "Combobox",
+      "aria-label": ariaLabel,
+      "aria-labelledby": ariaLabelledBy,
+      ...popupProps
+    } = props,
+    overlayLayer = useOverlayLayer("combobox", layerOffset),
+    sheet = sheetPopup.sheet,
+    SheetChrome = sheetPopup.sheet ? sheetPopup.chrome : null,
+    ActiveSheetParts = sheetPopup.sheet && sheetParts !== null ? sheetParts : null,
+    ref = reactCombobox.useRef(null),
+    registration = reactCombobox.useContext(ComboboxRegistrationContext),
+    usesChips = reactCombobox.useContext(ComboboxChipsContext),
+    { ref: accessibleNameRef, nameProps: accessibleNameProps } = useMirroredAccessibleName(
+      forwardedRef,
+      useComboboxTriggerElement(),
+      {
+        ...(ariaLabel !== undefined && {
+          "aria-label": ariaLabel,
+        }),
+        ...(ariaLabelledBy !== undefined && {
+          "aria-labelledby": ariaLabelledBy,
+        }),
+      },
+    ),
+    mergedPopupRef = useMergedRefs(accessibleNameRef, ref, sheetPopup.ref),
+    callback = reactCombobox.useCallback(
+      (inputKind: PopupInputKind): HTMLElement | undefined =>
+        comboboxSheetLabel(
+          inputKind,
+          ref.current,
+          registration?.getPopupInput() ?? null,
+          registration?.getList() ?? null,
+        ),
+      [registration],
+    ),
+    resolvedInitialFocus = sheet
+      ? callback
+      : initialFocus !== undefined
+        ? initialFocus
+        : registration === null || usesChips
+          ? false
+          : callback,
+    listHeightStyle = sheet ? undefined : comboboxListHeightStyle(maxVisibleItems),
+    listStyle = listHeightStyle ?? {},
+    sheetStyle = sheetPopup.style ?? {},
+    popupStyle =
+      listHeightStyle === undefined && sheetPopup.style === undefined
+        ? style
+        : typeof style === "function"
+          ? (
+              popupState: import("@base-ui/react/combobox").Combobox.Popup.State,
+            ) => ({
+              ...listStyle,
+              ...(
+                style as (
+                  state: import("@base-ui/react/combobox").Combobox.Popup.State,
+                ) => React.CSSProperties
+              )(popupState),
+              ...sheetStyle,
+            })
+          : {
+              ...listStyle,
+              ...style,
+              ...sheetStyle,
+            };
+  return (
+    <baseCombobox.Portal
+      container={(usePortalContainer()) as import("../contracts/overlays").BaseUIPortalContainer}
+    >
+      <PortalRoot
+        {...overlayLayer.portalProps}
+        style={
+          sheetPopup.concealed
+            ? {
+                ...overlayLayer.portalProps.style,
+                ...concealedPopupStyle,
+              }
+            : overlayLayer.portalProps.style
+        }
+        surface={elevationSurfaceNames.popover}
+        density={sheet ? SHEET_DENSITY : undefined}
+      >
+        {[ActiveSheetParts !== null && sheetPopup.sheet && (
+            <ActiveSheetParts.ComboboxSheetBackdrop sheetPopup={sheetPopup} />
+          ), <layerBaseContext.Provider value={overlayLayer.base}>
+            <baseCombobox.Positioner
+              style={
+                sheetPopup.positionerStyle !== undefined
+                  ? {
+                      ...overlayLayer.style,
+                      ...sheetPopup.positionerStyle,
+                    }
+                  : overlayLayer.style
+              }
+              side={side}
+              align={align}
+              sideOffset={sideOffset}
+              collisionPadding={value}
+              collisionAvoidance={collisionAvoidance}
+              positionMethod={"fixed"}
+              {...(sheet ? (sheetPositioningOverrides as Partial<typeof sheetPositioningOverrides>) : {})}
+              className={cn(
+                positionerClassName ?? "w-[var(--anchor-width)] min-w-[12rem]",
+                !sheet && COMBOBOX_ANCHOR_HIDDEN_CLASS,
+                sheet &&
+                  sheetPopup.state.depth === 0 &&
+                  "after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-[100dvh] after:bg-surface-3",
+              )}
+            >
+              <baseCombobox.Popup
+                data-cds={dataCds}
+                ref={mergedPopupRef}
+                initialFocus={resolvedInitialFocus}
+                {...accessibleNameProps}
+                {...(sheetPopup.attrs as React.HTMLAttributes<HTMLDivElement>)}
+                {...popupProps}
+                style={popupStyle}
+                className={cn(
+                  COMBOBOX_POPUP_CLASS,
+                  sheet && sheetPopupClasses,
+                  sheet &&
+                    "data-[starting-style]:translate-y-[calc(100%+1.5rem)] data-[ending-style]:translate-y-[calc(100%+1.5rem)]",
+                  sheet &&
+                    "origin-top [&[data-cds-sheet-covered]:not([data-starting-style]):not([data-ending-style])]:-translate-y-3 data-[cds-sheet-covered]:scale-[0.94] after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:bg-backdrop after:opacity-0 after:transition-opacity after:duration-sheet motion-reduce:after:transition-none data-[cds-sheet-covered]:after:opacity-100",
+                  className,
+                )}
+              >
+                <ComboboxPopupInputContext.Provider value={true}>
+                  {SheetChrome !== null ? (<sheetParentContext.Provider
+                      value={sheetPopup.stack}
+                    >
+                      {[<SheetChrome.Handle />, <SheetChrome.Body>
+                          <div className={COMBOBOX_POPUP_BODY_CLASS}>
+                            {[children, <SheetChrome.DismissButton
+                                onDismiss={sheetPopup.frame?.dismiss}
+                                label={closeLabel}
+                              />]}
+                          </div>
+                        </SheetChrome.Body>]}
+                    </sheetParentContext.Provider>) : (<div className={COMBOBOX_POPUP_BODY_CLASS}>
+                      {children}
+                    </div>)}
+                </ComboboxPopupInputContext.Provider>
+              </baseCombobox.Popup>
+            </baseCombobox.Positioner>
+          </layerBaseContext.Provider>]}
+      </PortalRoot>
+    </baseCombobox.Portal>
+  );
+});
+const ComboboxList: ForwardComponent<HTMLDivElement, ComboboxPartProps<"List">> = reactCombobox.forwardRef(
+  (
+    {
+      className: className,
+      "aria-label": ariaLabel,
+      "aria-labelledby": ariaLabelledby,
+      ...props
+    }: ComboboxPartProps<"List">,
+    forwardedRef: React.ForwardedRef<HTMLDivElement>,
+  ): React.ReactElement => {
+    let { ref: value, nameProps: accessibleNameProps } = useMirroredAccessibleName(
+      useComboboxListRef(forwardedRef),
+      useComboboxTriggerElement(),
+      {
+        ...(ariaLabel !== undefined && {
+          "aria-label": ariaLabel,
+        }),
+        ...(ariaLabelledby !== undefined && {
+          "aria-labelledby": ariaLabelledby,
+        }),
+      },
+    );
+    return (
+      <baseCombobox.List
+        ref={value}
+        {...accessibleNameProps}
+        {...props}
+        className={cn(COMBOBOX_LIST_CLASS, className)}
+        {...{
+          [SHEET_SCROLL_ATTRIBUTE]: "",
+        }}
+      />
+    );
+  },
+);
+const ComboboxEmpty: ForwardComponent<
   HTMLDivElement,
   ComboboxPartProps<"Empty">
->;
-var ComboboxItem: ForwardComponent<HTMLDivElement, ComboboxItemPartProps>;
-var ComboboxItemIndicator: ForwardComponent<
+> = reactCombobox.forwardRef(
+  (
+    {
+      className: className,
+      children: children,
+      ...props
+    }: ComboboxPartProps<"Empty">,
+    forwardedRef: React.ForwardedRef<HTMLDivElement>,
+  ): React.ReactElement => {
+    let value = useTranslation(
+      "noResults",
+      uiMessage("design-system.combobox.noResults"),
+    );
+    return (
+      <baseCombobox.Empty
+        ref={forwardedRef}
+        {...props}
+        className={cn(COMBOBOX_EMPTY_CLASS, className)}
+      >
+        {children === undefined ? (value) : (children)}
+      </baseCombobox.Empty>
+    );
+  },
+);
+const ComboboxItem: ForwardComponent<HTMLDivElement, ComboboxItemPartProps> = reactCombobox.forwardRef(
+  (
+    {
+      description: description,
+      icon: icon,
+      stale = false,
+      className: className,
+      children: children,
+      ...props
+    }: ComboboxItemPartProps,
+    forwardedRef: React.ForwardedRef<HTMLDivElement>,
+  ) => (
+    <baseCombobox.Item
+      ref={forwardedRef}
+      data-stale={stale || undefined}
+      {...props}
+      className={cn(COMBOBOX_ITEM_CLASS, className)}
+    >
+      {[icon !== undefined && <IconSlot icon={icon} />, <div className={"flex min-w-0 flex-1 flex-col gap-0.5"}>
+          {[<span className={"truncate"}>{children}</span>, description !== undefined && (
+              <span
+                className={
+                  "whitespace-normal break-words text-footnote leading-snug text-muted"
+                }
+              >
+                {description}
+              </span>
+            )]}
+        </div>, <ComboboxItemIndicator />]}
+    </baseCombobox.Item>
+  ),
+);
+const ComboboxItemIndicator: ForwardComponent<
   HTMLSpanElement,
   ComboboxPartProps<"ItemIndicator">
->;
-var ComboboxGroupLabel: ForwardComponent<
+> = reactCombobox.forwardRef(
+  (
+    {
+      className: className,
+      children: children,
+      ...props
+    }: ComboboxPartProps<"ItemIndicator">,
+    forwardedRef: React.ForwardedRef<HTMLSpanElement>,
+  ): React.ReactElement => (
+    <baseCombobox.ItemIndicator
+      ref={forwardedRef}
+      {...props}
+      className={cn("shrink-0 text-accent", className)}
+    >
+      {children ?? (<Icon name={"Check"} size={"md"} bold={true} />)}
+    </baseCombobox.ItemIndicator>
+  ),
+);
+const ComboboxGroupLabel: ForwardComponent<
   HTMLDivElement,
   ComboboxPartProps<"GroupLabel">
->;
-var ComboboxChips: ForwardComponent<HTMLDivElement, ComboboxChipsProps>;
-var ComboboxRegistrationContext: React.Context<ComboboxRegistration | null>;
-var ComboboxChipsContext: React.Context<boolean>;
-var ComboboxPopupInputContext: React.Context<boolean>;
-var nullComboboxElement: () => null;
+> = reactCombobox.forwardRef(
+  (
+    { className: className, ...props }: ComboboxPartProps<"GroupLabel">,
+    forwardedRef: React.ForwardedRef<HTMLDivElement>,
+  ): React.ReactElement => (
+    <baseCombobox.GroupLabel
+      ref={forwardedRef}
+      {...props}
+      className={cn(COMBOBOX_GROUP_LABEL_CLASS, className)}
+    />
+  ),
+);
+const ComboboxChips: ForwardComponent<HTMLDivElement, ComboboxChipsProps> = reactCombobox.forwardRef(
+  (
+    { size: size, className: className, ...props }: ComboboxChipsProps,
+    forwardedRef: React.ForwardedRef<HTMLDivElement>,
+  ): React.ReactElement => (
+    <baseCombobox.Chips
+      ref={forwardedRef}
+      {...props}
+      {...getControlSizeAttributes(size)}
+      className={cn(
+        COMBOBOX_CHIPS_INPUT_CLASS,
+        "h-auto min-h-control flex-wrap py-1 pl-sm [&>*]:relative",
+        className,
+      )}
+    />
+  ),
+);
+const ComboboxRegistrationContext: React.Context<ComboboxRegistration | null> = reactCombobox.createContext<ComboboxRegistration | null>(null);
+const ComboboxChipsContext: React.Context<boolean> = reactCombobox.createContext(false);
+const ComboboxPopupInputContext: React.Context<boolean> = reactCombobox.createContext(false);
+const nullComboboxElement: () => null = () => null;
 var ComboboxComponents: typeof Combobox & {
   Root: typeof ComboboxRoot;
   Trigger: typeof ComboboxTrigger;
@@ -180,7 +877,10 @@ var ComboboxComponents: typeof Combobox & {
   FooterAction: typeof ComboboxFooterAction;
   Collection: typeof import("@base-ui/react/combobox").Combobox.Collection;
 };
-var comboboxVirtualJsx: typeof import("react/jsx-runtime");
+const comboboxVirtualJsx: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
 function VirtualizedComboboxRows({
   count: count,
   estimateItemSize: estimateItemSize,
@@ -2056,781 +2756,33 @@ export {
 };
 export function installUiCombobox(): () => void {
   return () => {
-    reactCombobox = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    ComboboxJsx = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    COMBOBOX_TRIGGER_CLASS =
-      "cds-reset group/cbx inline-flex items-center gap-1.5 h-control rounded font-sans text-body font-normal text-primary outline-none focus-visible:outline-hidden transition duration-fast data-[disabled]:opacity-disabled data-[disabled]:pointer-events-none";
-    COMBOBOX_VARIANT_CLASSES = {
-      outline: `${fieldRingClasses} ${fieldHoverClasses}`,
-      ghost:
-        "bg-transparent hover:bg-fill-ghost-hover has-[[aria-haspopup][aria-expanded=true]]:bg-fill-ghost-hover aria-expanded:bg-fill-ghost-hover",
-    };
-    COMBOBOX_FOCUS_CLASS =
-      "has-[:focus-visible]:shadow-focus data-[invalid]:has-[:focus-visible]:shadow-focus-danger";
-    COMBOBOX_MODE_CLASSES = {
-      select: `pl-0 ${COMBOBOX_FOCUS_CLASS} data-[disabled]:cursor-default`,
-      input: `pl-sm cursor-text ${COMBOBOX_FOCUS_CLASS} data-[disabled]:cursor-default`,
-    };
-    COMBOBOX_CHIPS_INPUT_CLASS = `cds-reset group/cbx flex min-w-0 items-center gap-1.5 h-control pr-sm rounded font-sans text-body font-normal text-primary ${fieldRingClasses} ${fieldHoverClasses} cursor-text transition duration-fast ${COMBOBOX_FOCUS_CLASS} data-[disabled]:opacity-disabled data-[disabled]:pointer-events-none`;
-    COMBOBOX_TRIGGER_BUTTON_CLASS =
-      "cds-reset flex min-w-0 flex-1 items-center gap-1.5 self-stretch pl-sm text-left border-0 bg-transparent p-0 outline-none focus-visible:outline-hidden";
-    COMBOBOX_INLINE_INPUT_CLASS =
-      "cds-reset min-w-0 flex-1 self-stretch bg-transparent border-0 outline-none focus-visible:outline-hidden p-0 text-body font-normal text-primary placeholder:text-muted";
-    COMBOBOX_SEARCH_INPUT_CLASS =
-      "cds-reset min-w-0 flex-1 bg-transparent border-0 outline-none focus-visible:outline-hidden p-0 text-body font-normal text-primary placeholder:text-muted";
-    COMBOBOX_CHIP_CLASS =
-      "relative max-w-full shrink-0 outline-none focus-visible:outline-hidden focus-visible:[box-shadow:inset_0_0_0_1px_var(--cds-fill-accent)]";
-    COMBOBOX_CHIP_LIST_CLASS =
-      "flex min-w-0 flex-1 flex-nowrap items-center gap-1 overflow-hidden [&>*]:relative [mask-image:linear-gradient(to_right,#000_calc(100%-24px),transparent)]";
     COMBOBOX_POPUP_CLASS = `draggable-none flex flex-col max-h-[min(var(--available-height,100dvh),var(--cds-popup-max-h,320px))] ${getSurfaceClasses("popover")} cds-reset text-body font-normal text-primary outline-none focus-visible:outline-hidden`;
-    COMBOBOX_POPUP_BODY_CLASS =
-      "flex min-h-0 flex-1 flex-col overflow-hidden rounded-[inherit] p-1";
-    COMBOBOX_ANCHOR_HIDDEN_CLASS = "data-[anchor-hidden]:invisible";
-    COMBOBOX_LIST_CLASS =
-      "cds-reset min-h-0 flex-1 overflow-y-auto overflow-x-hidden scroll-fade-y outline-none focus-visible:outline-hidden max-h-[var(--cds-popup-list-max-h,none)]";
-    COMBOBOX_POPUP_SEARCH_CLASS =
-      "-mx-1 -mt-1 mb-1 block w-[calc(100%+8px)] shrink-0 cds-reset bg-transparent border-0 border-b border-b-[var(--cds-border)] outline-none focus-visible:outline-hidden px-[calc(var(--cds-pad-md)+4px)] py-2 text-body font-normal text-primary placeholder:text-muted";
-    COMBOBOX_ITEM_CLASS =
-      "cds-reset group/cbx-item flex w-full items-center gap-2 min-h-control px-md py-1 rounded text-body font-normal text-primary select-none outline-none focus-visible:outline-hidden data-[highlighted]:bg-fill-ghost-hover data-[disabled]:opacity-disabled data-[disabled]:pointer-events-none transition-opacity duration-fast data-[disabled]:transition-none data-[stale]:not-data-[disabled]:opacity-50 data-[stale]:delay-[var(--cds-combobox-stale-after,500ms)] starting:data-[stale]:not-data-[disabled]:opacity-100";
-    COMBOBOX_ROW_HEIGHT_CSS =
-      "max(var(--cds-h-control), var(--cds-leading-body) + 0.5rem)";
-    COMBOBOX_SEPARATOR_CLASS = "mx-pad-md my-1 h-px bg-border";
-    COMBOBOX_SEPARATOR_PART = "separator";
-    COMBOBOX_GROUP_LABEL_CLASS =
-      "px-md pt-2 pb-1 text-footnote font-medium text-muted select-none";
-    COMBOBOX_SELECTED_SEPARATOR_CLASS =
-      "[&>[data-selected]+[role=option]:not([data-selected])]:relative [&>[data-selected]+[role=option]:not([data-selected])]:mt-2 [&>[data-selected]+[role=option]:not([data-selected])]:before:absolute [&>[data-selected]+[role=option]:not([data-selected])]:before:-top-1 [&>[data-selected]+[role=option]:not([data-selected])]:before:inset-x-0 [&>[data-selected]+[role=option]:not([data-selected])]:before:border-t";
-    COMBOBOX_EMPTY_CLASS = `empty:hidden ${COMBOBOX_STATUS_CLASS}`;
-    COMBOBOX_FOOTER_DIVIDER_CLASS = "mx-pad-md mt-1 h-px shrink-0 bg-border";
-    COMBOBOX_FOOTER_CLASS = "shrink-0 pt-1";
-    COMBOBOX_NO_RESULTS_LABEL = "No results";
-    COMBOBOX_DEFAULT_ROW_HEIGHT = 32;
-    COMBOBOX_DEFAULT_VISIBLE_ROWS = 9;
-    COMBOBOX_CHIP_LABEL_MAX_LENGTH = 28;
-    COMBOBOX_DEFAULT_CHIP_COUNT = 3;
-    normalizeComboboxSearchText = (text: string) =>
-      text
-        .normalize("NFD")
-        .replace(/\p{Diacritic}/gu, "")
-        .toLowerCase();
-    comboboxItemLabel = (item: ComboboxOption) => item.label;
-    comboboxItemValue = (item: ComboboxOption) => item.value;
-    ComboboxChip = reactCombobox.forwardRef(
-      (
-        {
-          removable = true,
-          className: className,
-          render: render,
-          children: children,
-          ...props
-        }: ComboboxChipProps,
-        forwardedRef: React.ForwardedRef<HTMLDivElement>,
-      ): React.ReactElement => {
-        let value = forwardedRef;
-        return (
-          <baseCombobox.Chip
-            ref={value}
-            {...props}
-            className={cn(COMBOBOX_CHIP_CLASS, className)}
-            render={
-              render ?? (
-                <Badge
-                  variant={"neutral"}
-                  truncate={true}
-                  removeRender={
-                    removable ? <baseCombobox.ChipRemove /> : undefined
-                  }
-                >
-                  {children}
-                </Badge>
-              )
-            }
-          >
-            {children}
-          </baseCombobox.Chip>
-        );
-      },
-    );
     ComboboxChip.displayName = "Combobox.Chip";
-    COMBOBOX_CHIP_REMOVE_CLASS =
-      "cds-reset inline-flex size-[calc(var(--cds-h-control-nested)-4px)] shrink-0 items-center justify-center rounded-[calc(var(--cds-h-control-nested)/4-2px)] border-0 bg-transparent p-0 text-muted outline-none focus-visible:outline-hidden transition-colors hover:bg-neutral-hover hover:text-primary focus-visible:bg-neutral-hover focus-visible:text-primary";
-    ComboboxChipRemove = reactCombobox.forwardRef(
-      (
-        {
-          className: className,
-          children: children,
-          ...props
-        }: ComboboxPartProps<"ChipRemove">,
-        forwardedRef: React.ForwardedRef<HTMLButtonElement>,
-      ): React.ReactElement => {
-        let value = useTranslation("removeItem", uiMessage("design-system.combobox.removeItem", { item: uiMessage("design-system.badges.item") }), {
-          item: "item",
-        });
-        return (
-          <baseCombobox.ChipRemove
-            ref={forwardedRef}
-            aria-label={value}
-            {...props}
-            className={cn(COMBOBOX_CHIP_REMOVE_CLASS, className)}
-          >
-            {children ?? (<Icon name={"X"} size={"sm"} />)}
-          </baseCombobox.ChipRemove>
-        );
-      },
-    );
     ComboboxChipRemove.displayName = "Combobox.ChipRemove";
     (
       Combobox as typeof Combobox & {
         displayName?: string;
       }
     ).displayName = "Combobox";
-    ComboboxOptionRow = reactCombobox.memo(
-      <Value extends ComboboxKey>({
-        item: item,
-        index: index,
-        selected: selected,
-        stale: stale,
-        renderItem: renderItem,
-        searchQuery: searchQuery,
-        indicator: indicator,
-        leadsList = false,
-        separatorAbove = false,
-        groupCaption: groupCaption,
-        announcedGroupLabel: announcedGroupLabel,
-        wrapDescription = true,
-      }: ComboboxRowProps<Value>) => {
-        let value = indicator === "checkbox",
-          groupAnnouncement =
-            announcedGroupLabel !== undefined ? (
-              <span className={"sr-only"}>{`, ${announcedGroupLabel}`}</span>
-            ) : null;
-        return (
-          <ComboboxJsx.Fragment>
-            {[!leadsList && (item.separatorBefore || separatorAbove) && (
-                <baseCombobox.Separator
-                  className={COMBOBOX_SEPARATOR_CLASS}
-                  data-cds-part={COMBOBOX_SEPARATOR_PART}
-                />
-              ), groupCaption !== undefined && (
-                <div aria-hidden={true} className={COMBOBOX_GROUP_LABEL_CLASS}>
-                  {groupCaption}
-                </div>
-              ), <baseCombobox.Item
-                value={item}
-                index={index}
-                disabled={item.disabled}
-                data-stale={stale || undefined}
-                className={COMBOBOX_ITEM_CLASS}
-                title={renderItem ? (undefined) : (item.label)}
-              >
-                {[value && (
-                    <span
-                      data-size={"xs"}
-                      className={
-                        "flex shrink-0 -ml-[calc(var(--cds-pad-md)-(var(--cds-h-control)-var(--cds-checkbox))/2)]"
-                      }
-                    >
-                      <CheckboxVisual checked={selected} />
-                    </span>
-                  ), item.icon !== undefined && (
-                    <IconSlot icon={item.icon} />
-                  ), renderItem ? (
-                    <div className={"min-w-0 flex-1"}>
-                      {[renderItem(item, searchQuery), groupAnnouncement]}
-                    </div>
-                  ) : (
-                    <div className={"flex min-w-0 flex-1 flex-col gap-0.5"}>
-                      {[<span className={"truncate"}>
-                          {[item.label, groupAnnouncement]}
-                        </span>, item.description !== undefined && (
-                          <span
-                            className={`text-footnote leading-snug text-muted ${wrapDescription ? "whitespace-normal break-words" : "truncate"}`}
-                          >
-                            {item.description}
-                          </span>
-                        )]}
-                    </div>
-                  ), indicator === "check" && (
-                    <baseCombobox.ItemIndicator
-                      className={"shrink-0 text-accent"}
-                    >
-                      <Icon name={"Check"} size={"auto"} bold={true} />
-                    </baseCombobox.ItemIndicator>
-                  )]}
-              </baseCombobox.Item>]}
-          </ComboboxJsx.Fragment>
-        );
-      },
-    ) as GenericComboboxRow;
     ComboboxOptionRow.displayName = "ComboboxItem";
-    ComboboxTrigger = reactCombobox.forwardRef(
-      (
-        {
-          variant = "outline",
-          size: size,
-          className: className,
-          children: children,
-          ...props
-        }: ComboboxTriggerProps,
-        forwardedRef: React.ForwardedRef<HTMLButtonElement>,
-      ): React.ReactElement => {
-        let value = reactCombobox.useId(),
-          hasFieldContext = useHasFieldContext(),
-          hasExplicitIdentity =
-            props["aria-label"] !== undefined ||
-            props["aria-labelledby"] !== undefined ||
-            props.id !== undefined ||
-            props.render !== undefined ||
-            hasFieldContext,
-          triggerRef = useComboboxTriggerRef(forwardedRef);
-        return (
-          <baseCombobox.Trigger
-            ref={triggerRef}
-            {...(hasExplicitIdentity
-              ? {}
-              : {
-                  "aria-labelledby": value,
-                })}
-            data-cds={"Combobox"}
-            {...props}
-            {...getControlSizeAttributes(size)}
-            className={cn(
-              COMBOBOX_TRIGGER_CLASS,
-              COMBOBOX_VARIANT_CLASSES[variant],
-              "px-sm focus-visible:shadow-focus data-[invalid]:focus-visible:shadow-focus-danger",
-              className,
-            )}
-          >
-            {hasExplicitIdentity ? (children) : (<span id={value} className={"contents"}>
-                {children}
-              </span>)}
-          </baseCombobox.Trigger>
-        );
-      },
-    );
     ComboboxTrigger.displayName = "Combobox.Trigger";
-    ComboboxValue = reactCombobox.forwardRef(
-      (
-        {
-          className: className,
-          placeholder: placeholder,
-          children: children,
-        }: ComboboxValueProps,
-        forwardedRef: React.ForwardedRef<HTMLSpanElement>,
-      ): React.ReactElement => (
-        <span
-          ref={forwardedRef}
-          className={cn(
-            "min-w-0 flex-1 truncate text-left",
-            className,
-          )}
-        >
-          {children !== undefined ? (<baseCombobox.Value>{children}</baseCombobox.Value>) : (placeholder !== undefined ? (<baseCombobox.Value>
-              {(selection: React.ReactNode) =>
-                selection === null || selection === undefined || selection === "" ? (
-                  <span className={"text-muted"}>{placeholder}</span>
-                ) : (
-                  selection
-                )
-              }
-            </baseCombobox.Value>) : (<baseCombobox.Value />))}
-        </span>
-      ),
-    );
     ComboboxValue.displayName = "Combobox.Value";
-    COMBOBOX_AUTOCOMPLETE_INPUT_PROPS = {
-      autoComplete: "off",
-      "data-1p-ignore": true,
-      "data-lpignore": "true",
-    };
-    ComboboxInput = reactCombobox.forwardRef(
-      (
-        {
-          className: className,
-          "aria-label": ariaLabel,
-          "aria-labelledby": ariaLabelledby,
-          ...props
-        }: ComboboxPartProps<"Input">,
-        forwardedRef: React.ForwardedRef<HTMLInputElement>,
-      ): React.ReactElement => {
-        useComboboxOutsideInputRegistration();
-        let { ref: value, nameProps: accessibleNameProps } = useComboboxAccessibleName(
-          useComboboxPopupInputRef(useComboboxTriggerRef(forwardedRef)),
-          ariaLabel,
-          ariaLabelledby,
-        );
-        return (
-          <baseCombobox.Input
-            ref={value}
-            {...COMBOBOX_AUTOCOMPLETE_INPUT_PROPS}
-            {...accessibleNameProps}
-            {...props}
-            className={cn(COMBOBOX_INLINE_INPUT_CLASS, className)}
-          />
-        );
-      },
-    );
     ComboboxInput.displayName = "Combobox.Input";
-    ComboboxPopupSearch = reactCombobox.forwardRef(
-      (
-        {
-          className: className,
-          "aria-label": ariaLabel,
-          "aria-labelledby": ariaLabelledby,
-          ...props
-        }: ComboboxPartProps<"Input">,
-        forwardedRef: React.ForwardedRef<HTMLInputElement>,
-      ): React.ReactElement => {
-        let { ref: value, nameProps: accessibleNameProps } = useComboboxAccessibleName(
-          useComboboxPopupInputRef(forwardedRef),
-          ariaLabel,
-          ariaLabelledby,
-        );
-        return (
-          <baseCombobox.Input
-            ref={value}
-            {...COMBOBOX_AUTOCOMPLETE_INPUT_PROPS}
-            {...accessibleNameProps}
-            {...props}
-            className={cn(COMBOBOX_POPUP_SEARCH_CLASS, className)}
-          />
-        );
-      },
-    );
     ComboboxPopupSearch.displayName = "Combobox.PopupSearch";
-    ComboboxClear = reactCombobox.forwardRef(
-      (
-        {
-          className: className,
-          children: children,
-          "aria-label": ariaLabel,
-          ...props
-        }: ComboboxPartProps<"Clear">,
-        forwardedRef: React.ForwardedRef<HTMLButtonElement>,
-      ): React.ReactElement => {
-        let value = useTranslation(
-          "clearSelection",
-          uiMessage("design-system.combobox.clearSelection"),
-        );
-        return (
-          <baseCombobox.Clear
-            ref={forwardedRef}
-            {...props}
-            render={
-              <Button
-                iconOnly={true}
-                variant={"ghost"}
-                size={"sm"}
-                icon={children || "X"}
-                aria-label={ariaLabel ?? (value)}
-                tooltip={false}
-                className={cn(
-                  "data-[ending-style]:hidden",
-                  className,
-                )}
-              />
-            }
-          />
-        );
-      },
-    );
     ComboboxClear.displayName = "Combobox.Clear";
     (
       ComboboxCaret as typeof ComboboxCaret & {
         displayName?: string;
       }
     ).displayName = "Combobox.Caret";
-    ComboboxFooterAction = reactCombobox.forwardRef(
-      (
-        {
-          icon: icon,
-          children: children,
-          className: className,
-          ...props
-        }: ComboboxFooterActionProps,
-        forwardedRef: React.ForwardedRef<HTMLButtonElement>,
-      ): React.ReactElement => (
-        <button
-          ref={forwardedRef}
-          type={"button"}
-          {...props}
-          className={cn(
-            "cds-reset flex w-full items-center gap-2 min-h-control px-md rounded",
-            "text-body font-normal text-primary select-none outline-none focus-visible:outline-hidden",
-            "hover:bg-fill-ghost-hover focus-visible:bg-fill-ghost-hover",
-            className,
-          )}
-        >
-          {[icon && (
-              <IconSlot
-                icon={
-                  <Icon
-                    name={icon}
-                    size={"auto"}
-                    className={"text-muted"}
-                  />
-                }
-              />
-            ), children]}
-        </button>
-      ),
-    );
     ComboboxFooterAction.displayName = "Combobox.FooterAction";
-    ComboboxPopup = reactCombobox.forwardRef(
-      (
-        {
-          side = "bottom",
-          align = "start",
-          sideOffset = 6,
-          "data-cds": dataCds = "Combobox",
-          ...props
-        }: ComboboxPopupProps,
-        forwardedRef: React.ForwardedRef<HTMLDivElement>,
-      ): React.ReactElement => {
-        let state = {
-          side: side,
-          align: align,
-          sideOffset: sideOffset,
-          "data-cds": dataCds,
-          ...props,
-        };
-        if (useHasSheetFrame()) {
-          return <ComboboxSheetCapablePopup {...state} ref={forwardedRef} />;
-        } else {
-          return (
-            <ComboboxPopupView
-              {...state}
-              ref={forwardedRef}
-              sheetPopup={defaultSheetHost}
-              sheetParts={null}
-            />
-          );
-        }
-      },
-    );
     ComboboxPopup.displayName = "Combobox.Popup";
-    ComboboxSheetCapablePopup = reactCombobox.forwardRef(
-      (
-        popupProps: ComboboxPopupProps,
-        forwardedRef: React.ForwardedRef<HTMLDivElement>,
-      ): React.ReactElement => (
-        <AdaptiveSheetPopupHost kind={"combobox"}>
-          {(sheetPopup: SheetRenderState, sheetParts: MobileSheetParts | null) => (
-            <ComboboxPopupView
-              {...popupProps}
-              ref={forwardedRef}
-              sheetPopup={sheetPopup}
-              sheetParts={sheetParts}
-            />
-          )}
-        </AdaptiveSheetPopupHost>
-      ),
-    );
     ComboboxSheetCapablePopup.displayName = "ComboboxSheetCapablePopup";
-    ComboboxPopupView = reactCombobox.forwardRef(function (
-      {
-        sheetPopup: sheetPopup,
-        sheetParts: sheetParts,
-        ...props
-      }: ComboboxPopupViewProps,
-      forwardedRef: React.ForwardedRef<HTMLDivElement>,
-    ): React.ReactElement {
-      let {
-          side: side = "bottom",
-          align: align = "start",
-          sideOffset: sideOffset = 6,
-          collisionPadding: value,
-          collisionAvoidance: collisionAvoidance,
-          initialFocus: initialFocus,
-          positionerClassName: positionerClassName,
-          layerOffset: layerOffset,
-          maxVisibleItems: maxVisibleItems,
-          closeLabel: closeLabel,
-          className: className,
-          style: style,
-          children: children,
-          "data-cds": dataCds = "Combobox",
-          "aria-label": ariaLabel,
-          "aria-labelledby": ariaLabelledBy,
-          ...popupProps
-        } = props,
-        overlayLayer = useOverlayLayer("combobox", layerOffset),
-        sheet = sheetPopup.sheet,
-        SheetChrome = sheetPopup.sheet ? sheetPopup.chrome : null,
-        ActiveSheetParts = sheetPopup.sheet && sheetParts !== null ? sheetParts : null,
-        ref = reactCombobox.useRef(null),
-        registration = reactCombobox.useContext(ComboboxRegistrationContext),
-        usesChips = reactCombobox.useContext(ComboboxChipsContext),
-        { ref: accessibleNameRef, nameProps: accessibleNameProps } = useMirroredAccessibleName(
-          forwardedRef,
-          useComboboxTriggerElement(),
-          {
-            ...(ariaLabel !== undefined && {
-              "aria-label": ariaLabel,
-            }),
-            ...(ariaLabelledBy !== undefined && {
-              "aria-labelledby": ariaLabelledBy,
-            }),
-          },
-        ),
-        mergedPopupRef = useMergedRefs(accessibleNameRef, ref, sheetPopup.ref),
-        callback = reactCombobox.useCallback(
-          (inputKind: PopupInputKind): HTMLElement | undefined =>
-            comboboxSheetLabel(
-              inputKind,
-              ref.current,
-              registration?.getPopupInput() ?? null,
-              registration?.getList() ?? null,
-            ),
-          [registration],
-        ),
-        resolvedInitialFocus = sheet
-          ? callback
-          : initialFocus !== undefined
-            ? initialFocus
-            : registration === null || usesChips
-              ? false
-              : callback,
-        listHeightStyle = sheet ? undefined : comboboxListHeightStyle(maxVisibleItems),
-        listStyle = listHeightStyle ?? {},
-        sheetStyle = sheetPopup.style ?? {},
-        popupStyle =
-          listHeightStyle === undefined && sheetPopup.style === undefined
-            ? style
-            : typeof style === "function"
-              ? (
-                  popupState: import("@base-ui/react/combobox").Combobox.Popup.State,
-                ) => ({
-                  ...listStyle,
-                  ...(
-                    style as (
-                      state: import("@base-ui/react/combobox").Combobox.Popup.State,
-                    ) => React.CSSProperties
-                  )(popupState),
-                  ...sheetStyle,
-                })
-              : {
-                  ...listStyle,
-                  ...style,
-                  ...sheetStyle,
-                };
-      return (
-        <baseCombobox.Portal
-          container={(usePortalContainer()) as import("../contracts/overlays").BaseUIPortalContainer}
-        >
-          <PortalRoot
-            {...overlayLayer.portalProps}
-            style={
-              sheetPopup.concealed
-                ? {
-                    ...overlayLayer.portalProps.style,
-                    ...concealedPopupStyle,
-                  }
-                : overlayLayer.portalProps.style
-            }
-            surface={elevationSurfaceNames.popover}
-            density={sheet ? SHEET_DENSITY : undefined}
-          >
-            {[ActiveSheetParts !== null && sheetPopup.sheet && (
-                <ActiveSheetParts.ComboboxSheetBackdrop sheetPopup={sheetPopup} />
-              ), <layerBaseContext.Provider value={overlayLayer.base}>
-                <baseCombobox.Positioner
-                  style={
-                    sheetPopup.positionerStyle !== undefined
-                      ? {
-                          ...overlayLayer.style,
-                          ...sheetPopup.positionerStyle,
-                        }
-                      : overlayLayer.style
-                  }
-                  side={side}
-                  align={align}
-                  sideOffset={sideOffset}
-                  collisionPadding={value}
-                  collisionAvoidance={collisionAvoidance}
-                  positionMethod={"fixed"}
-                  {...(sheet ? (sheetPositioningOverrides as Partial<typeof sheetPositioningOverrides>) : {})}
-                  className={cn(
-                    positionerClassName ?? "w-[var(--anchor-width)] min-w-[12rem]",
-                    !sheet && COMBOBOX_ANCHOR_HIDDEN_CLASS,
-                    sheet &&
-                      sheetPopup.state.depth === 0 &&
-                      "after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-[100dvh] after:bg-surface-3",
-                  )}
-                >
-                  <baseCombobox.Popup
-                    data-cds={dataCds}
-                    ref={mergedPopupRef}
-                    initialFocus={resolvedInitialFocus}
-                    {...accessibleNameProps}
-                    {...(sheetPopup.attrs as React.HTMLAttributes<HTMLDivElement>)}
-                    {...popupProps}
-                    style={popupStyle}
-                    className={cn(
-                      COMBOBOX_POPUP_CLASS,
-                      sheet && sheetPopupClasses,
-                      sheet &&
-                        "data-[starting-style]:translate-y-[calc(100%+1.5rem)] data-[ending-style]:translate-y-[calc(100%+1.5rem)]",
-                      sheet &&
-                        "origin-top [&[data-cds-sheet-covered]:not([data-starting-style]):not([data-ending-style])]:-translate-y-3 data-[cds-sheet-covered]:scale-[0.94] after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:bg-backdrop after:opacity-0 after:transition-opacity after:duration-sheet motion-reduce:after:transition-none data-[cds-sheet-covered]:after:opacity-100",
-                      className,
-                    )}
-                  >
-                    <ComboboxPopupInputContext.Provider value={true}>
-                      {SheetChrome !== null ? (<sheetParentContext.Provider
-                          value={sheetPopup.stack}
-                        >
-                          {[<SheetChrome.Handle />, <SheetChrome.Body>
-                              <div className={COMBOBOX_POPUP_BODY_CLASS}>
-                                {[children, <SheetChrome.DismissButton
-                                    onDismiss={sheetPopup.frame?.dismiss}
-                                    label={closeLabel}
-                                  />]}
-                              </div>
-                            </SheetChrome.Body>]}
-                        </sheetParentContext.Provider>) : (<div className={COMBOBOX_POPUP_BODY_CLASS}>
-                          {children}
-                        </div>)}
-                    </ComboboxPopupInputContext.Provider>
-                  </baseCombobox.Popup>
-                </baseCombobox.Positioner>
-              </layerBaseContext.Provider>]}
-          </PortalRoot>
-        </baseCombobox.Portal>
-      );
-    });
     ComboboxPopupView.displayName = "ComboboxPopupView";
-    ComboboxList = reactCombobox.forwardRef(
-      (
-        {
-          className: className,
-          "aria-label": ariaLabel,
-          "aria-labelledby": ariaLabelledby,
-          ...props
-        }: ComboboxPartProps<"List">,
-        forwardedRef: React.ForwardedRef<HTMLDivElement>,
-      ): React.ReactElement => {
-        let { ref: value, nameProps: accessibleNameProps } = useMirroredAccessibleName(
-          useComboboxListRef(forwardedRef),
-          useComboboxTriggerElement(),
-          {
-            ...(ariaLabel !== undefined && {
-              "aria-label": ariaLabel,
-            }),
-            ...(ariaLabelledby !== undefined && {
-              "aria-labelledby": ariaLabelledby,
-            }),
-          },
-        );
-        return (
-          <baseCombobox.List
-            ref={value}
-            {...accessibleNameProps}
-            {...props}
-            className={cn(COMBOBOX_LIST_CLASS, className)}
-            {...{
-              [SHEET_SCROLL_ATTRIBUTE]: "",
-            }}
-          />
-        );
-      },
-    );
     ComboboxList.displayName = "Combobox.List";
-    ComboboxEmpty = reactCombobox.forwardRef(
-      (
-        {
-          className: className,
-          children: children,
-          ...props
-        }: ComboboxPartProps<"Empty">,
-        forwardedRef: React.ForwardedRef<HTMLDivElement>,
-      ): React.ReactElement => {
-        let value = useTranslation(
-          "noResults",
-          uiMessage("design-system.combobox.noResults"),
-        );
-        return (
-          <baseCombobox.Empty
-            ref={forwardedRef}
-            {...props}
-            className={cn(COMBOBOX_EMPTY_CLASS, className)}
-          >
-            {children === undefined ? (value) : (children)}
-          </baseCombobox.Empty>
-        );
-      },
-    );
     ComboboxEmpty.displayName = "Combobox.Empty";
-    ComboboxItem = reactCombobox.forwardRef(
-      (
-        {
-          description: description,
-          icon: icon,
-          stale = false,
-          className: className,
-          children: children,
-          ...props
-        }: ComboboxItemPartProps,
-        forwardedRef: React.ForwardedRef<HTMLDivElement>,
-      ) => (
-        <baseCombobox.Item
-          ref={forwardedRef}
-          data-stale={stale || undefined}
-          {...props}
-          className={cn(COMBOBOX_ITEM_CLASS, className)}
-        >
-          {[icon !== undefined && <IconSlot icon={icon} />, <div className={"flex min-w-0 flex-1 flex-col gap-0.5"}>
-              {[<span className={"truncate"}>{children}</span>, description !== undefined && (
-                  <span
-                    className={
-                      "whitespace-normal break-words text-footnote leading-snug text-muted"
-                    }
-                  >
-                    {description}
-                  </span>
-                )]}
-            </div>, <ComboboxItemIndicator />]}
-        </baseCombobox.Item>
-      ),
-    );
     ComboboxItem.displayName = "Combobox.Item";
-    ComboboxItemIndicator = reactCombobox.forwardRef(
-      (
-        {
-          className: className,
-          children: children,
-          ...props
-        }: ComboboxPartProps<"ItemIndicator">,
-        forwardedRef: React.ForwardedRef<HTMLSpanElement>,
-      ): React.ReactElement => (
-        <baseCombobox.ItemIndicator
-          ref={forwardedRef}
-          {...props}
-          className={cn("shrink-0 text-accent", className)}
-        >
-          {children ?? (<Icon name={"Check"} size={"md"} bold={true} />)}
-        </baseCombobox.ItemIndicator>
-      ),
-    );
     ComboboxItemIndicator.displayName = "Combobox.ItemIndicator";
-    ComboboxGroupLabel = reactCombobox.forwardRef(
-      (
-        { className: className, ...props }: ComboboxPartProps<"GroupLabel">,
-        forwardedRef: React.ForwardedRef<HTMLDivElement>,
-      ): React.ReactElement => (
-        <baseCombobox.GroupLabel
-          ref={forwardedRef}
-          {...props}
-          className={cn(COMBOBOX_GROUP_LABEL_CLASS, className)}
-        />
-      ),
-    );
     ComboboxGroupLabel.displayName = "Combobox.GroupLabel";
     (
       ComboboxSeparator as typeof ComboboxSeparator & {
@@ -2842,29 +2794,7 @@ export function installUiCombobox(): () => void {
         displayName?: string;
       }
     ).displayName = "Combobox.Footer";
-    ComboboxChips = reactCombobox.forwardRef(
-      (
-        { size: size, className: className, ...props }: ComboboxChipsProps,
-        forwardedRef: React.ForwardedRef<HTMLDivElement>,
-      ): React.ReactElement => (
-        <baseCombobox.Chips
-          ref={forwardedRef}
-          {...props}
-          {...getControlSizeAttributes(size)}
-          className={cn(
-            COMBOBOX_CHIPS_INPUT_CLASS,
-            "h-auto min-h-control flex-wrap py-1 pl-sm [&>*]:relative",
-            className,
-          )}
-        />
-      ),
-    );
     ComboboxChips.displayName = "Combobox.Chips";
-    ComboboxRegistrationContext =
-      reactCombobox.createContext<ComboboxRegistration | null>(null);
-    ComboboxChipsContext = reactCombobox.createContext(false);
-    ComboboxPopupInputContext = reactCombobox.createContext(false);
-    nullComboboxElement = () => null;
     (
       ComboboxRoot as typeof ComboboxRoot & {
         displayName?: string;
@@ -2894,10 +2824,6 @@ export function installUiCombobox(): () => void {
       ChipRemove: ComboboxChipRemove,
       Collection: baseCombobox.Collection,
     });
-    comboboxVirtualJsx = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
     (
       FieldCombobox as typeof FieldCombobox & {
         displayName?: string;

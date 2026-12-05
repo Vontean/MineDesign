@@ -4,7 +4,7 @@ import {
   type Dynamic,
 } from "../../runtime-types";
 
-function getTextListKind(element?: Dynamic): Dynamic {
+function getTextListKind(element: Element): Dynamic {
   if (!element) return "none";
   let value: Dynamic = element.tagName.toLowerCase(),
     listElement: Dynamic =

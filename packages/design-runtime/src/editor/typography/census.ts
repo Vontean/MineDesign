@@ -69,7 +69,7 @@ function inspectSvgLine(svgElement?: Dynamic): Dynamic {
 }
 function selectedSvgElements(model?: Dynamic, elementIds?: Dynamic): Dynamic {
   let values: Dynamic = new Set(elementIds),
-    callback: Dynamic = (element?: Dynamic): Dynamic => {
+    callback: Dynamic = (element: Element): Dynamic => {
       let value: Dynamic = parseInt(
         element.getAttribute("data-dc-tpl") ?? "-1",
         10,
@@ -94,7 +94,7 @@ function selectedSvgElements(model?: Dynamic, elementIds?: Dynamic): Dynamic {
     ),
   ];
 }
-function collectFontFamilies(html?: Dynamic): Dynamic {
+function collectFontFamilies(html: string): Dynamic {
   let values: Dynamic = new Set(),
     callback: Dynamic = (familyText?: Dynamic): Dynamic => {
       let value: Dynamic = familyText.split(",")[0].trim().replace(/['"]/g, "");
@@ -114,7 +114,7 @@ function collectFontFamilies(html?: Dynamic): Dynamic {
       callback(familyMatch[1]);
   return [...values];
 }
-function collectGoogleFontFamilies(html?: Dynamic): Dynamic {
+function collectGoogleFontFamilies(html: string): Dynamic {
   let values: Dynamic = new Set();
   for (let value of html.matchAll(
     /fonts\.googleapis\.com\/css2\?([^"')\s<>]*)/g,
@@ -126,7 +126,7 @@ function collectGoogleFontFamilies(html?: Dynamic): Dynamic {
       values.add(familyMatch[1].replace(/\+/g, " ").slice(0, 60));
   return [...values].slice(0, 40);
 }
-function collectFontSizes(html?: Dynamic): Dynamic {
+function collectFontSizes(html: string): Dynamic {
   let values: Dynamic = new Set(),
     value: Dynamic = /font-size\s*:\s*([^;">}]+)/gi,
     fontSizeMatch: Dynamic;
@@ -136,7 +136,7 @@ function collectFontSizes(html?: Dynamic): Dynamic {
   }
   return [...values];
 }
-function collectFontSizeFamilyUsage(html?: Dynamic): Dynamic {
+function collectFontSizeFamilyUsage(html: string): Dynamic {
   let entries: Dynamic = new Map(),
     callback: Dynamic = (fontSize?: Dynamic, family?: Dynamic): Dynamic => {
       if (!family || !/^\d+(?:\.\d+)?(?:px|pt)$/.test(fontSize)) return;
@@ -206,7 +206,7 @@ function collectFontSizeFamilyUsage(html?: Dynamic): Dynamic {
   }
   return entries;
 }
-function collectTypographyRoles(html?: Dynamic): Dynamic {
+function collectTypographyRoles(html: string): Dynamic {
   let state: Dynamic = {
       serif: "serif",
       "ui-serif": "serif",
@@ -373,7 +373,7 @@ function summarizeFontSizeUsage(items?: Dynamic, fontSizeUsage?: Dynamic): Dynam
     );
   return roleByFontSize;
 }
-function collectColorTokens(html?: Dynamic, knownTokens?: Dynamic): Dynamic {
+function collectColorTokens(html?: string, knownTokens?: Dynamic): Dynamic {
   let entries: Dynamic = new Map(),
     value: Dynamic = /(--[\w-]+)\s*:\s*([^;"'>}]+)/g,
     colorMatch: Dynamic;

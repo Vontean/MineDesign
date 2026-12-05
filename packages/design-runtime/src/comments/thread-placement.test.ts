@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import type { ParsedDesignCommentAnchor } from '../contracts/comment-anchor';
 import { serializeDesignCommentAnchor, stableAnchorHash } from './anchor-codec';
 import { createCommentBoardLookup } from './anchor-resolution';
 import {
@@ -17,9 +18,12 @@ const bounds = { left: 20, top: 30, width: 600, height: 400 };
 // 解析函数只看锚点是否可解析，这里用画布锚点的序列化结果造线程
 const thread = (id: string, x: number, y: number) => ({
   id,
-  anchor: serializeDesignCommentAnchor({ kind: 'canvas', page: '', x, y }),
+  anchor: serializeDesignCommentAnchor({ kind: 'canvas', page: '', x, y }) ?? '',
 });
-const resolveCanvasPoint = (anchor: { x: number; y: number }) => ({ x: anchor.x, y: anchor.y });
+const resolveCanvasPoint = (anchor: ParsedDesignCommentAnchor) =>
+  anchor.kind === 'canvas' ? { x: anchor.x, y: anchor.y } : null;
+// 定位测试只关心哈希字段，其余字段省略
+const parsed = (anchor: object) => anchor as ParsedDesignCommentAnchor;
 
 it('画布坐标换成图层像素', () => {
   expect(canvasToLayerPoint({ x: 110, y: 60 }, viewport)).toEqual({ x: 20, y: 20 });
@@ -102,18 +106,18 @@ it('区域描边：拖拽中的框选优先，其次是已打开线程区域，�
 });
 
 it('定位目标：按锚点类型选择画板、便签或页面，并用哈希匹配', () => {
-  const el = commentRevealTarget({ kind: 'el', fileHash: stableAnchorHash('a.dc.html') });
+  const el = commentRevealTarget(parsed({ kind: 'el', fileHash: stableAnchorHash('a.dc.html') }));
   expect(el.kind).toBe('artboard');
   expect(el.match('a.dc.html')).toBe(true);
   expect(el.match('b.dc.html')).toBe(false);
-  const note = commentRevealTarget({ kind: 'notearea', idHash: stableAnchorHash('n1') });
+  const note = commentRevealTarget(parsed({ kind: 'notearea', idHash: stableAnchorHash('n1') }));
   expect(note.kind).toBe('note');
   expect(note.match('n1')).toBe(true);
-  const boards = commentRevealTarget({ kind: 'boards', boards: [{ fileHash: stableAnchorHash('b.dc.html') }] });
+  const boards = commentRevealTarget(parsed({ kind: 'boards', boards: [{ fileHash: stableAnchorHash('b.dc.html') }] }));
   expect(boards).toMatchObject({ kind: 'artboard', boards: true });
   expect(boards.match('b.dc.html')).toBe(true);
   expect(boards.match('a.dc.html')).toBe(false);
-  const page = commentRevealTarget({ kind: 'canvas', pageHash: stableAnchorHash('about') });
+  const page = commentRevealTarget(parsed({ kind: 'canvas', pageHash: stableAnchorHash('about') }));
   expect(page.kind).toBe('page');
   expect(page.match('about')).toBe(true);
 });
@@ -122,9 +126,9 @@ it('定位回退：元素类锚点退回画板中心，画布与便签锚点没�
   const manifest = { artboards: [{ file: 'a.dc.html', x: 100, y: 200, w: 400, h: 300 }] };
   const lookup = createCommentBoardLookup({ manifest, fullscreenFile: null, fullscreenFrame: null });
   const hash = stableAnchorHash('a.dc.html');
-  expect(revealFallbackPoint({ kind: 'el', fileHash: hash }, lookup)).toEqual({ x: 300, y: 350 });
-  expect(revealFallbackPoint({ kind: 'boards', boards: [{ fileHash: hash }] }, lookup)).toEqual({ x: 300, y: 350 });
-  expect(revealFallbackPoint({ kind: 'boards', boards: [] }, lookup)).toBeNull();
-  expect(revealFallbackPoint({ kind: 'canvas', pageHash: 'x' }, lookup)).toBeNull();
-  expect(revealFallbackPoint({ kind: 'note', idHash: 'x' }, lookup)).toBeNull();
+  expect(revealFallbackPoint(parsed({ kind: 'el', fileHash: hash }), lookup)).toEqual({ x: 300, y: 350 });
+  expect(revealFallbackPoint(parsed({ kind: 'boards', boards: [{ fileHash: hash }] }), lookup)).toEqual({ x: 300, y: 350 });
+  expect(revealFallbackPoint(parsed({ kind: 'boards', boards: [] }), lookup)).toBeNull();
+  expect(revealFallbackPoint(parsed({ kind: 'canvas', pageHash: 'x' }), lookup)).toBeNull();
+  expect(revealFallbackPoint(parsed({ kind: 'note', idHash: 'x' }), lookup)).toBeNull();
 });

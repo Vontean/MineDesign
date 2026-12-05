@@ -8,71 +8,295 @@ import { isPublishableFilePathModelFileTable, parseManifest } from "./file-table
 import { findPackagedLibrary, LIBRARY_NAME_PATTERN, LIBRARY_VERSION_PATTERN, PACKAGED_LIBRARY_PATH_PATTERN } from "./libraries";
 import { escapeTokenCssIdentifier, generatedTokensCssForFiles, parseTokens, resolveColorTokenValue } from "./tokens";
 
-var DEFAULT_TOKEN_CARD_MODE: string;
-var GENERATED_CONSUMPTION_HEADING: string;
-var GENERATED_INDEX_HEADING: string;
-var GENERATED_INLINE_TOKENS_HEADING: string;
-var GENERATED_README_SEPARATOR: string;
-var STANDALONE_MIGRATION_HEADING: string;
-var STANDALONE_MIGRATION_PREFIXES: [string, string];
-var STANDALONE_CONSUMPTION_GUIDANCE: string;
-var OMITTED_API_CARDS_NOTICE: string;
-var DOCS_GLOBAL_IDENTIFIER_PATTERN: RegExp;
-var sanitizeMarkdownLine: (text: string) => string;
-var sanitizeComponentGroupLabel: (text: string) => string;
-var MAX_DOCUMENTED_COMPONENTS: number;
-var unicodeCharacterCount: (text: string) => number;
-var truncateUnicodeText: (text: string, limit: number) => string;
-var countSubstring: (text: string, part: string) => number;
-var uniqueValues: <Value>(values: readonly Value[]) => Value[];
-var formatCardCharacterCount: (count: number) => string;
-var markdownCodeSpan: (text: string) => string;
-var markdownTableCell: (text: string) => string;
-var MARKDOWN_CODE_FENCE: string;
-var joinEnglishList: (items: readonly string[]) => string;
-var FONT_INSTALL_PATH_SEGMENT_PATTERN: string;
-var FONT_INSTALL_PATH_PATTERN: RegExp;
-var isInstallableFontPath: (path: string) => boolean;
-var OTHER_PAGE_FONT_GUIDANCE: string;
-var SLIDES_FONT_GUIDANCE: string;
-var fontConsumptionGuide: (
+const DEFAULT_TOKEN_CARD_MODE: string = "single";
+const GENERATED_CONSUMPTION_HEADING: string = "## Consuming this system (generated — do not edit)";
+const GENERATED_INDEX_HEADING: string = "## Index (generated — do not edit)";
+const GENERATED_INLINE_TOKENS_HEADING: string = "## Tokens (generated — do not edit)";
+const GENERATED_README_SEPARATOR: string = `
+
+---
+
+`;
+const STANDALONE_MIGRATION_HEADING: string = "## Migrated from the standalone version";
+const STANDALONE_MIGRATION_PREFIXES: [string, string] = [
+      "- **Design canvas:** copy `project/",
+      "- **Slides deck:** copy `project/",
+    ];
+const STANDALONE_CONSUMPTION_GUIDANCE: string = "To bring this system onto a Design canvas or into a Slides deck, follow the lines “Design canvas” and “Slides deck” under “Migrated from the standalone version” above.";
+const OMITTED_API_CARDS_NOTICE: string = "\n> The api/ cards indexed above are not beside this version: with them this system has more files than one version holds. Until it has fewer files, read `components/<Comp>/README.md` and `assets/<Group>/README.md` instead; token values are in `tokens.css`.\n";
+const DOCS_GLOBAL_IDENTIFIER_PATTERN: RegExp = /^[A-Za-z_$][A-Za-z0-9_$]{0,63}$/;
+const sanitizeMarkdownLine: (text: string) => string = (text) =>
+  text.replace(/[\r\n\u2028\u2029\uFFFD]+/g, " ");
+const sanitizeComponentGroupLabel: (text: string) => string = (label) =>
+      Array.from<string>(
+        sanitizeMarkdownLine(label)
+          .replace(/[*_`|<>[\]\\]+/g, " ")
+          .replace(/ {2,}/g, " ")
+          .trim(),
+      )
+        .slice(0, MAX_COMPONENT_GROUP_LABEL_LENGTH)
+        .join("");
+const MAX_DOCUMENTED_COMPONENTS: number = 1024;
+const unicodeCharacterCount: (text: string) => number = (text): number => {
+  let index: number = 0;
+  for (let value of text) {
+    index++;
+  }
+  return index;
+};
+const truncateUnicodeText: (text: string, limit: number) => string = (items, maxLength) =>
+  items.length <= maxLength
+    ? items
+    : Array.from<string>(items).slice(0, maxLength).join("");
+const countSubstring: (text: string, part: string) => number = (text, delimiter): number =>
+  text.split(delimiter).length - 1;
+const uniqueValues: <Value>(values: readonly Value[]) => Value[] = (values) => [...new Set(values)];
+const formatCardCharacterCount: (count: number) => string = (count): string =>
+  (count % 1000 === 250
+    ? (Math.floor(count / 100) / 10).toFixed(1)
+    : (count / 1000).toFixed(1)) + "k";
+const markdownCodeSpan: (text: string) => string = (text) => {
+      let value: number = Math.max(
+          0,
+          ...[...(text.match(/`+/g) ?? [])].map((items) => items.length),
+        ),
+        fence = "`".repeat(value + 1);
+      if (value === 0) {
+        return fence + text + fence;
+      } else {
+        return fence + " " + text + " " + fence;
+      }
+    };
+const markdownTableCell: (text: string) => string = (text) =>
+  sanitizeMarkdownLine(text).replace(/\|/g, "\\|");
+const MARKDOWN_CODE_FENCE: string = "```";
+const joinEnglishList: (items: readonly string[]) => string = (items) =>
+  items.length < 2
+    ? items.join("")
+    : items.slice(0, -1).join(", ") + " and " + items[items.length - 1];
+const FONT_INSTALL_PATH_SEGMENT_PATTERN: string = "[A-Za-z0-9_](?:(?:[A-Za-z0-9._-]| (?=[A-Za-z0-9_]))*[A-Za-z0-9_-])?";
+const FONT_INSTALL_PATH_PATTERN: RegExp = new RegExp(
+  "^" +
+    FONT_INSTALL_PATH_SEGMENT_PATTERN +
+    "(?:/" +
+    FONT_INSTALL_PATH_SEGMENT_PATTERN +
+    ")*$",
+);
+const isInstallableFontPath: (path: string) => boolean = (path) =>
+  FONT_INSTALL_PATH_PATTERN.test(path) &&
+  /\.(?:woff2?|ttf|otf)$/i.test(path) &&
+  !/(?:^|\/)node_modules\//i.test(path);
+const OTHER_PAGE_FONT_GUIDANCE: string = "one file per family is enough (below: the upright face nearest regular weight; bold and italic synthesize). Fetch it as the fetch column says (read the file: a path is in this system’s directory, an id is its " +
+  markdownCodeSpan("_blobs/<id>.<ext>") +
+  "), copy it beside your page or import it as an asset (" +
+  markdownCodeSpan("design_import_asset") +
+  ", where your tool lists that) and declare it with an " +
+  markdownCodeSpan(
+    '@font-face { font-family: "<family>"; src: url(<uploaded>) }',
+  ) +
+  " rule.";
+const SLIDES_FONT_GUIDANCE: string = "- **Slides deck:** for each family you use in the deck (" +
+  markdownCodeSpan("faces") +
+  " holds at most the number of typefaces Slides’ " +
+  markdownCodeSpan("deck-files.md") +
+  " gives), install its file with the system and name the path it lands on as that family’s " +
+  markdownCodeSpan("src") +
+  " in " +
+  markdownCodeSpan("project/deck.json") +
+  " " +
+  markdownCodeSpan("faces") +
+  ", under the key in the Slides column. A deck takes a font as a file only under the rule in Slides’ " +
+  markdownCodeSpan("fonts.md") +
+  " (no space or leading underscore in its path, for two): any other font, or one kept by id, is uploaded as " +
+  markdownCodeSpan("fonts.md") +
+  " says.";
+const fontConsumptionGuide: (
   canvas: boolean,
   slides: boolean,
   fontPaths: readonly string[],
-) => string[];
-var COLOR_DOCUMENTATION_GROUPS: M.ColorDocumentationGroup[];
-var COLOR_INTERACTION_SUFFIX_PATTERN: RegExp;
-var PALETTE_RAMP_TOKEN_PATTERN: RegExp;
-var makeApiDocumentationCard: (
+) => string[] = (fontGuidance, includeSlides, pathContext) => {
+  let value = pathContext[0] ?? "",
+    items = [
+      ...(fontGuidance
+        ? [
+            "- **Design canvas:** copy " +
+              joinEnglishList(
+                [GENERATED_TOKENS_CSS_PATH, ...pathContext].map(
+                  markdownCodeSpan,
+                ),
+              ) +
+              " to the same paths under the canvas’s " +
+              markdownCodeSpan("project/ds/<folder>/") +
+              " (" +
+              markdownCodeSpan("<folder>") +
+              " is the folder you install this system under; " +
+              markdownCodeSpan(value) +
+              " lands on " +
+              markdownCodeSpan("project/ds/<folder>/" + value) +
+              "), in the same call that installs this system. Link that copy of " +
+              markdownCodeSpan(GENERATED_TOKENS_CSS_PATH) +
+              " in the artboard’s " +
+              markdownCodeSpan("<head>") +
+              " as " +
+              markdownCodeSpan("ds/<folder>/tokens.css") +
+              ", or as Design’s instructions say for an artboard in a folder. If the install’s reply leaves a font out, bring that font in as for any other page.",
+          ]
+        : []),
+      ...(includeSlides ? [SLIDES_FONT_GUIDANCE] : []),
+    ];
+  if (!includeSlides) {
+    return [
+      "Fonts: on a Design canvas, bring the fonts the “Design canvas” line of this system’s README names; in a Slides deck, the fonts its “Slides deck” line names. Both lines are under “Migrated from the standalone version”. Bring any font that line does not name as for any other page.",
+      "",
+      "- **Any other page:** " + OTHER_PAGE_FONT_GUIDANCE,
+    ];
+  }
+  if (!fontGuidance) {
+    return ["Fonts: " + OTHER_PAGE_FONT_GUIDANCE, "", ...items];
+  }
+  return [
+    "Fonts: " +
+      markdownCodeSpan(GENERATED_TOKENS_CSS_PATH) +
+      " loads each font from its file, by path.",
+    "",
+    ...items,
+    "- **Any other page:** " + OTHER_PAGE_FONT_GUIDANCE,
+  ];
+};
+const COLOR_DOCUMENTATION_GROUPS: M.ColorDocumentationGroup[] = [
+  {
+    key: "surface",
+    get title() { return uiMessage("design-system.documentation.surfaces"); },
+    test: /^(?:surface|page|backdrop|background|canvas|paper|ground)/,
+  },
+  {
+    key: "text",
+    get title() { return uiMessage("design-system.documentation.text"); },
+    test: /^(?:text|oncolor|ink|fg|foreground)/,
+  },
+  {
+    key: "fill",
+    get title() { return uiMessage("design-system.documentation.fillsAndStatusBackgrounds"); },
+    test: /^(?:fill|on|bg|accent)-/,
+  },
+  {
+    key: "border",
+    get title() { return uiMessage("design-system.documentation.bordersAndRings"); },
+    test: /^(?:border|ring|alpha|shadow-color|divider|stroke|outline|hairline)/,
+  },
+  {
+    key: "chart",
+    get title() { return uiMessage("design-system.documentation.charts"); },
+    test: /^chart-/,
+  },
+  {
+    key: "palette",
+    get title() { return uiMessage("design-system.documentation.paletteRampsAndBrand"); },
+    test: /^/,
+  },
+];
+const COLOR_INTERACTION_SUFFIX_PATTERN: RegExp = /-(?:hover|hovered|active|pressed|disabled|focus)$/;
+const PALETTE_RAMP_TOKEN_PATTERN: RegExp = /^([a-z]+)-(\d+)$/;
+const makeApiDocumentationCard: (
   kind: string,
   name: string,
   purpose: string,
   path: string,
   lines: readonly string[],
-) => M.ApiDocumentationCard;
-var cachedComponentApiCards: M.CachedComponentApiCards | null;
-var tokenFamilySlug: (name: string) => string;
-var assetDocumentationSlug: (name: string) => string;
-var normalizeTextNewlines: (text: string) => string;
-var LEGACY_QUICK_START_HEADING: string;
-var LEGACY_README_INSTRUCTIONS: string;
-var escapeRegexPattern: (text: string) => string;
-var README_SEPARATOR_PATTERN_SOURCE: string;
-var LEGACY_MARKDOWN_FENCE: string;
-var GENERATED_README_HEADING_PATTERN_SOURCE: string;
-var GENERATED_README_START_PATTERN: RegExp;
-var LEGACY_MANIFEST_FENCE_PATTERN_SOURCE: string;
-var LEGACY_README_SECTION_PATTERN: RegExp;
-var LEGACY_MANIFEST_FENCE_PATTERN: RegExp;
-var LEGACY_GENERATED_SECTION_PATTERN: RegExp;
-var stringFileOrNull: (files: Core.FileTable, path: string) => string | null;
-var CSS_VAR_REFERENCE_PATTERN: RegExp;
-var CSS_VAR_DECLARATION_PATTERN: RegExp;
-var CSS_PROPERTY_DECLARATION_PATTERN: RegExp;
-var firstRegexCaptureValues: (text: string, pattern: RegExp) => string[];
-var registeredCssPropertyNames: (css: string) => string[];
-var cssReadsTokensCache: M.CssReadsTokensCache[];
-var consumptionDocumentationCache: M.ConsumptionDocumentationCache[];
+) => M.ApiDocumentationCard = (kind, name, purpose, path, details) => ({
+      kind: kind,
+      name: name,
+      purpose: purpose,
+      path: path,
+      text: details
+        .join(
+          `
+`,
+        )
+        .replace(/\uFFFD/g, ""),
+    });
+var cachedComponentApiCards: M.CachedComponentApiCards | null = null;
+const tokenFamilySlug: (name: string) => string = (familyName) =>
+  familyName
+    .replace(/([a-z0-9])([A-Z])/g, "$1-$2")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "") || "x";
+const assetDocumentationSlug: (name: string) => string = (assetName) =>
+  assetName.replace(/[^A-Za-z0-9_.]+/g, "-").replace(/^[-.]+|[-.]+$/g, "") ||
+  "group";
+const normalizeTextNewlines: (text: string) => string = (text) =>
+      text.replace(
+        /\r\n?/g,
+        `
+`,
+      );
+const LEGACY_QUICK_START_HEADING: string = "## Quick start (generated from tokens.json — do not edit)";
+const LEGACY_README_INSTRUCTIONS: string = "Read this README first; the manifest below lists the files to read and every asset — read tokens.css or components/bundle.js only if the page you build uses them, and read_asset an asset id only if you need that asset.";
+const escapeRegexPattern: (text: string) => string = (pattern) =>
+  pattern.replace(/[.*+?^$(){}|[\]\\]/g, "\\$&");
+const README_SEPARATOR_PATTERN_SOURCE: string = "\\r?\\n\\r?\\n---\\r?\\n\\r?\\n";
+const LEGACY_MARKDOWN_FENCE: string = "`".repeat(3);
+const GENERATED_README_HEADING_PATTERN_SOURCE: string = escapeRegexPattern(GENERATED_CONSUMPTION_HEADING) +
+  "|" +
+  escapeRegexPattern(LEGACY_QUICK_START_HEADING);
+const GENERATED_README_START_PATTERN: RegExp = new RegExp(
+  "(?:" +
+    README_SEPARATOR_PATTERN_SOURCE +
+    "|^)(?:" +
+    GENERATED_README_HEADING_PATTERN_SOURCE +
+    ")",
+);
+const LEGACY_MANIFEST_FENCE_PATTERN_SOURCE: string = LEGACY_MARKDOWN_FENCE + 'json\\r?\\n\\{\\s*"manifestVersion"';
+const LEGACY_README_SECTION_PATTERN: RegExp = new RegExp(
+  README_SEPARATOR_PATTERN_SOURCE +
+    "(?=" +
+    escapeRegexPattern(LEGACY_README_INSTRUCTIONS) +
+    "|" +
+    LEGACY_MANIFEST_FENCE_PATTERN_SOURCE +
+    ")",
+  "g",
+);
+const LEGACY_MANIFEST_FENCE_PATTERN: RegExp = new RegExp(
+  LEGACY_MANIFEST_FENCE_PATTERN_SOURCE,
+);
+const LEGACY_GENERATED_SECTION_PATTERN: RegExp = new RegExp(
+  README_SEPARATOR_PATTERN_SOURCE +
+    "(?:" +
+    GENERATED_README_HEADING_PATTERN_SOURCE +
+    "|" +
+    escapeRegexPattern(LEGACY_README_INSTRUCTIONS) +
+    "|" +
+    LEGACY_MANIFEST_FENCE_PATTERN_SOURCE +
+    ")",
+);
+const stringFileOrNull: (files: Core.FileTable, path: string) => string | null = (files: Core.FileTable, path: string) =>
+  typeof files[path] === "string" ? files[path] : null;
+const CSS_VAR_REFERENCE_PATTERN: RegExp = /var\(\s*(--[A-Za-z0-9_-]+)\s*[,)]/gi;
+const CSS_VAR_DECLARATION_PATTERN: RegExp = /(?:^|[;{\s])(--[A-Za-z0-9_-]+)\s*:/g;
+const CSS_PROPERTY_DECLARATION_PATTERN: RegExp = /@property\s+(--[A-Za-z0-9_-]+)\s*\{/gi;
+const firstRegexCaptureValues: (text: string, pattern: RegExp) => string[] = (text, pattern) =>
+  [...text.matchAll(pattern)].map((match) => match[1]);
+const registeredCssPropertyNames: (css: string) => string[] = (cssText) =>
+  [...cssText.matchAll(CSS_PROPERTY_DECLARATION_PATTERN)].flatMap(
+    (match) => {
+      let value = cssText.slice(
+          match.index + match[0].length,
+          match.index + match[0].length + 400,
+        ),
+        closingBraceIndex = value.indexOf("}");
+      if (
+        closingBraceIndex !== -1 &&
+        /\binitial-value\s*:/i.test(value.slice(0, closingBraceIndex))
+      ) {
+        return [match[1]];
+      } else {
+        return [];
+      }
+    },
+  );
+const cssReadsTokensCache: M.CssReadsTokensCache[] = [];
+const consumptionDocumentationCache: M.ConsumptionDocumentationCache[] = [];
 function parseMarkdownFence(line: string): [string, string] {
   let indent: number = 0;
   while (indent < 3 && line.charAt(indent) === " ") {
@@ -3685,299 +3909,3 @@ export {
   unicodeCharacterCount,
   uniqueValues,
 };
-export function installModelDocumentation(): () => void {
-  return () => {
-    DEFAULT_TOKEN_CARD_MODE = "single";
-    GENERATED_CONSUMPTION_HEADING =
-      "## Consuming this system (generated — do not edit)";
-    GENERATED_INDEX_HEADING = "## Index (generated — do not edit)";
-    GENERATED_INLINE_TOKENS_HEADING = "## Tokens (generated — do not edit)";
-    GENERATED_README_SEPARATOR = `
-
----
-
-`;
-    STANDALONE_MIGRATION_HEADING = "## Migrated from the standalone version";
-    STANDALONE_MIGRATION_PREFIXES = [
-      "- **Design canvas:** copy `project/",
-      "- **Slides deck:** copy `project/",
-    ];
-    STANDALONE_CONSUMPTION_GUIDANCE =
-      "To bring this system onto a Design canvas or into a Slides deck, follow the lines “Design canvas” and “Slides deck” under “Migrated from the standalone version” above.";
-    OMITTED_API_CARDS_NOTICE =
-      "\n> The api/ cards indexed above are not beside this version: with them this system has more files than one version holds. Until it has fewer files, read `components/<Comp>/README.md` and `assets/<Group>/README.md` instead; token values are in `tokens.css`.\n";
-    DOCS_GLOBAL_IDENTIFIER_PATTERN = /^[A-Za-z_$][A-Za-z0-9_$]{0,63}$/;
-    sanitizeMarkdownLine = (text) =>
-      text.replace(/[\r\n\u2028\u2029\uFFFD]+/g, " ");
-    sanitizeComponentGroupLabel = (label) =>
-      Array.from<string>(
-        sanitizeMarkdownLine(label)
-          .replace(/[*_`|<>[\]\\]+/g, " ")
-          .replace(/ {2,}/g, " ")
-          .trim(),
-      )
-        .slice(0, MAX_COMPONENT_GROUP_LABEL_LENGTH)
-        .join("");
-    MAX_DOCUMENTED_COMPONENTS = 1024;
-    unicodeCharacterCount = (text): number => {
-      let index: number = 0;
-      for (let value of text) {
-        index++;
-      }
-      return index;
-    };
-    truncateUnicodeText = (items, maxLength) =>
-      items.length <= maxLength
-        ? items
-        : Array.from<string>(items).slice(0, maxLength).join("");
-    countSubstring = (text, delimiter): number =>
-      text.split(delimiter).length - 1;
-    uniqueValues = (values) => [...new Set(values)];
-    formatCardCharacterCount = (count): string =>
-      (count % 1000 === 250
-        ? (Math.floor(count / 100) / 10).toFixed(1)
-        : (count / 1000).toFixed(1)) + "k";
-    markdownCodeSpan = (text) => {
-      let value: number = Math.max(
-          0,
-          ...[...(text.match(/`+/g) ?? [])].map((items) => items.length),
-        ),
-        fence = "`".repeat(value + 1);
-      if (value === 0) {
-        return fence + text + fence;
-      } else {
-        return fence + " " + text + " " + fence;
-      }
-    };
-    markdownTableCell = (text) =>
-      sanitizeMarkdownLine(text).replace(/\|/g, "\\|");
-    MARKDOWN_CODE_FENCE = "```";
-    joinEnglishList = (items) =>
-      items.length < 2
-        ? items.join("")
-        : items.slice(0, -1).join(", ") + " and " + items[items.length - 1];
-    FONT_INSTALL_PATH_SEGMENT_PATTERN =
-      "[A-Za-z0-9_](?:(?:[A-Za-z0-9._-]| (?=[A-Za-z0-9_]))*[A-Za-z0-9_-])?";
-    FONT_INSTALL_PATH_PATTERN = new RegExp(
-      "^" +
-        FONT_INSTALL_PATH_SEGMENT_PATTERN +
-        "(?:/" +
-        FONT_INSTALL_PATH_SEGMENT_PATTERN +
-        ")*$",
-    );
-    isInstallableFontPath = (path) =>
-      FONT_INSTALL_PATH_PATTERN.test(path) &&
-      /\.(?:woff2?|ttf|otf)$/i.test(path) &&
-      !/(?:^|\/)node_modules\//i.test(path);
-    OTHER_PAGE_FONT_GUIDANCE =
-      // MineDesign: a font is a file in the system's directory (an id is its _blobs/<id>.<ext>), copied or imported with
-      // the consumer's own tools, not the Artifact tool's read and publish.
-      "one file per family is enough (below: the upright face nearest regular weight; bold and italic synthesize). Fetch it as the fetch column says (read the file: a path is in this system’s directory, an id is its " +
-      markdownCodeSpan("_blobs/<id>.<ext>") +
-      "), copy it beside your page or import it as an asset (" +
-      markdownCodeSpan("design_import_asset") +
-      ", where your tool lists that) and declare it with an " +
-      markdownCodeSpan(
-        '@font-face { font-family: "<family>"; src: url(<uploaded>) }',
-      ) +
-      " rule.";
-    SLIDES_FONT_GUIDANCE =
-      "- **Slides deck:** for each family you use in the deck (" +
-      markdownCodeSpan("faces") +
-      " holds at most the number of typefaces Slides’ " +
-      markdownCodeSpan("deck-files.md") +
-      " gives), install its file with the system and name the path it lands on as that family’s " +
-      markdownCodeSpan("src") +
-      " in " +
-      markdownCodeSpan("project/deck.json") +
-      " " +
-      markdownCodeSpan("faces") +
-      ", under the key in the Slides column. A deck takes a font as a file only under the rule in Slides’ " +
-      markdownCodeSpan("fonts.md") +
-      " (no space or leading underscore in its path, for two): any other font, or one kept by id, is uploaded as " +
-      markdownCodeSpan("fonts.md") +
-      " says.";
-    fontConsumptionGuide = (fontGuidance, includeSlides, pathContext) => {
-      let value = pathContext[0] ?? "",
-        items = [
-          ...(fontGuidance
-            ? [
-                "- **Design canvas:** copy " +
-                  joinEnglishList(
-                    [GENERATED_TOKENS_CSS_PATH, ...pathContext].map(
-                      markdownCodeSpan,
-                    ),
-                  ) +
-                  " to the same paths under the canvas’s " +
-                  markdownCodeSpan("project/ds/<folder>/") +
-                  " (" +
-                  markdownCodeSpan("<folder>") +
-                  " is the folder you install this system under; " +
-                  markdownCodeSpan(value) +
-                  " lands on " +
-                  markdownCodeSpan("project/ds/<folder>/" + value) +
-                  "), in the same call that installs this system. Link that copy of " +
-                  markdownCodeSpan(GENERATED_TOKENS_CSS_PATH) +
-                  " in the artboard’s " +
-                  markdownCodeSpan("<head>") +
-                  " as " +
-                  markdownCodeSpan("ds/<folder>/tokens.css") +
-                  ", or as Design’s instructions say for an artboard in a folder. If the install’s reply leaves a font out, bring that font in as for any other page.",
-              ]
-            : []),
-          ...(includeSlides ? [SLIDES_FONT_GUIDANCE] : []),
-        ];
-      if (!includeSlides) {
-        return [
-          "Fonts: on a Design canvas, bring the fonts the “Design canvas” line of this system’s README names; in a Slides deck, the fonts its “Slides deck” line names. Both lines are under “Migrated from the standalone version”. Bring any font that line does not name as for any other page.",
-          "",
-          "- **Any other page:** " + OTHER_PAGE_FONT_GUIDANCE,
-        ];
-      }
-      if (!fontGuidance) {
-        return ["Fonts: " + OTHER_PAGE_FONT_GUIDANCE, "", ...items];
-      }
-      return [
-        "Fonts: " +
-          markdownCodeSpan(GENERATED_TOKENS_CSS_PATH) +
-          " loads each font from its file, by path.",
-        "",
-        ...items,
-        "- **Any other page:** " + OTHER_PAGE_FONT_GUIDANCE,
-      ];
-    };
-    COLOR_DOCUMENTATION_GROUPS = [
-      {
-        key: "surface",
-        get title() { return uiMessage("design-system.documentation.surfaces"); },
-        test: /^(?:surface|page|backdrop|background|canvas|paper|ground)/,
-      },
-      {
-        key: "text",
-        get title() { return uiMessage("design-system.documentation.text"); },
-        test: /^(?:text|oncolor|ink|fg|foreground)/,
-      },
-      {
-        key: "fill",
-        get title() { return uiMessage("design-system.documentation.fillsAndStatusBackgrounds"); },
-        test: /^(?:fill|on|bg|accent)-/,
-      },
-      {
-        key: "border",
-        get title() { return uiMessage("design-system.documentation.bordersAndRings"); },
-        test: /^(?:border|ring|alpha|shadow-color|divider|stroke|outline|hairline)/,
-      },
-      {
-        key: "chart",
-        get title() { return uiMessage("design-system.documentation.charts"); },
-        test: /^chart-/,
-      },
-      {
-        key: "palette",
-        get title() { return uiMessage("design-system.documentation.paletteRampsAndBrand"); },
-        test: /^/,
-      },
-    ];
-    COLOR_INTERACTION_SUFFIX_PATTERN =
-      /-(?:hover|hovered|active|pressed|disabled|focus)$/;
-    PALETTE_RAMP_TOKEN_PATTERN = /^([a-z]+)-(\d+)$/;
-    makeApiDocumentationCard = (kind, name, purpose, path, details) => ({
-      kind: kind,
-      name: name,
-      purpose: purpose,
-      path: path,
-      text: details
-        .join(
-          `
-`,
-        )
-        .replace(/\uFFFD/g, ""),
-    });
-    cachedComponentApiCards = null;
-    tokenFamilySlug = (familyName) =>
-      familyName
-        .replace(/([a-z0-9])([A-Z])/g, "$1-$2")
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-+|-+$/g, "") || "x";
-    assetDocumentationSlug = (assetName) =>
-      assetName.replace(/[^A-Za-z0-9_.]+/g, "-").replace(/^[-.]+|[-.]+$/g, "") ||
-      "group";
-    normalizeTextNewlines = (text) =>
-      text.replace(
-        /\r\n?/g,
-        `
-`,
-      );
-    LEGACY_QUICK_START_HEADING =
-      "## Quick start (generated from tokens.json — do not edit)";
-    LEGACY_README_INSTRUCTIONS =
-      "Read this README first; the manifest below lists the files to read and every asset — read tokens.css or components/bundle.js only if the page you build uses them, and read_asset an asset id only if you need that asset.";
-    escapeRegexPattern = (pattern) =>
-      pattern.replace(/[.*+?^$(){}|[\]\\]/g, "\\$&");
-    README_SEPARATOR_PATTERN_SOURCE = "\\r?\\n\\r?\\n---\\r?\\n\\r?\\n";
-    LEGACY_MARKDOWN_FENCE = "`".repeat(3);
-    GENERATED_README_HEADING_PATTERN_SOURCE =
-      escapeRegexPattern(GENERATED_CONSUMPTION_HEADING) +
-      "|" +
-      escapeRegexPattern(LEGACY_QUICK_START_HEADING);
-    GENERATED_README_START_PATTERN = new RegExp(
-      "(?:" +
-        README_SEPARATOR_PATTERN_SOURCE +
-        "|^)(?:" +
-        GENERATED_README_HEADING_PATTERN_SOURCE +
-        ")",
-    );
-    LEGACY_MANIFEST_FENCE_PATTERN_SOURCE =
-      LEGACY_MARKDOWN_FENCE + 'json\\r?\\n\\{\\s*"manifestVersion"';
-    LEGACY_README_SECTION_PATTERN = new RegExp(
-      README_SEPARATOR_PATTERN_SOURCE +
-        "(?=" +
-        escapeRegexPattern(LEGACY_README_INSTRUCTIONS) +
-        "|" +
-        LEGACY_MANIFEST_FENCE_PATTERN_SOURCE +
-        ")",
-      "g",
-    );
-    LEGACY_MANIFEST_FENCE_PATTERN = new RegExp(
-      LEGACY_MANIFEST_FENCE_PATTERN_SOURCE,
-    );
-    LEGACY_GENERATED_SECTION_PATTERN = new RegExp(
-      README_SEPARATOR_PATTERN_SOURCE +
-        "(?:" +
-        GENERATED_README_HEADING_PATTERN_SOURCE +
-        "|" +
-        escapeRegexPattern(LEGACY_README_INSTRUCTIONS) +
-        "|" +
-        LEGACY_MANIFEST_FENCE_PATTERN_SOURCE +
-        ")",
-    );
-    stringFileOrNull = (files: Core.FileTable, path: string) =>
-      typeof files[path] === "string" ? files[path] : null;
-    CSS_VAR_REFERENCE_PATTERN = /var\(\s*(--[A-Za-z0-9_-]+)\s*[,)]/gi;
-    CSS_VAR_DECLARATION_PATTERN = /(?:^|[;{\s])(--[A-Za-z0-9_-]+)\s*:/g;
-    CSS_PROPERTY_DECLARATION_PATTERN = /@property\s+(--[A-Za-z0-9_-]+)\s*\{/gi;
-    firstRegexCaptureValues = (text, pattern) =>
-      [...text.matchAll(pattern)].map((match) => match[1]);
-    registeredCssPropertyNames = (cssText) =>
-      [...cssText.matchAll(CSS_PROPERTY_DECLARATION_PATTERN)].flatMap(
-        (match) => {
-          let value = cssText.slice(
-              match.index + match[0].length,
-              match.index + match[0].length + 400,
-            ),
-            closingBraceIndex = value.indexOf("}");
-          if (
-            closingBraceIndex !== -1 &&
-            /\binitial-value\s*:/i.test(value.slice(0, closingBraceIndex))
-          ) {
-            return [match[1]];
-          } else {
-            return [];
-          }
-        },
-      );
-    cssReadsTokensCache = [];
-    consumptionDocumentationCache = [];
-  };
-}

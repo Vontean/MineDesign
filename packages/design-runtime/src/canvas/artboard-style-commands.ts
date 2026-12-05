@@ -7,7 +7,7 @@ import {
 import { DcTplAttribute } from "../editor/html/authoring";
 import { ModelModelStateLimit as undoMergeWindowMs } from "../editor/model/model-state";
 import { arrowSnapshotsForPropertyChange, restoreArrowSnapshots } from "../editor/svg/arrow-editing";
-import { knownWebFontFamily } from "../editor/typography/font-catalog";
+import { knownWebFontFamily } from "../fonts/font-catalog";
 import { firstFontFamily } from "../editor/typography/font-family";
 import { reactCanvasShape } from "./shape";
 

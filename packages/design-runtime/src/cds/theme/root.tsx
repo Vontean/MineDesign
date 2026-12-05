@@ -192,7 +192,7 @@ function createColorModeStore(modeSetting?: Dynamic): Dynamic {
     },
     stopListening: Dynamic;
   return {
-    setElement: (element?: Dynamic): Dynamic => {
+    setElement: (element: Element): Dynamic => {
       value = element;
       if (modeSetting === undefined && element !== null) {
         let previousInherited: Dynamic = inheritedMode;

@@ -18,10 +18,19 @@ import { FieldComponents } from "../ui/field";
 import { CdsRoot } from "../ui/overlays";
 import { TextInput } from "../ui/text-input";
 
-var jsxNewAssetGroupDialog: typeof import("react/jsx-runtime");
-var NEW_ASSET_GROUP_INPUT_PROPS: {
+const jsxNewAssetGroupDialog: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const NEW_ASSET_GROUP_INPUT_PROPS: {
   autoComplete: string;
   [attribute: `data-${string}`]: string;
+} = {
+  autoComplete: "off",
+  "data-1p-ignore": "true",
+  "data-lpignore": "true",
+  "data-bwignore": "true",
+  "data-form-type": "other",
 };
 function NewAssetGroupDialog({
   groups: groups,
@@ -164,18 +173,3 @@ export {
   NEW_ASSET_GROUP_INPUT_PROPS,
   NewAssetGroupDialog,
 };
-export function installEditorNewAssetGroup(): () => void {
-  return () => {
-    jsxNewAssetGroupDialog = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    NEW_ASSET_GROUP_INPUT_PROPS = {
-      autoComplete: "off",
-      "data-1p-ignore": "true",
-      "data-lpignore": "true",
-      "data-bwignore": "true",
-      "data-form-type": "other",
-    };
-  };
-}

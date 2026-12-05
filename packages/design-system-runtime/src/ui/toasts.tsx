@@ -12,13 +12,19 @@ import { loadJsxNamespace, loadReactNamespace } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
 import { useToastNotifications } from "./toast";
 
-var jsxToasts: JsxNamespace;
-var reactk_: ReactNamespace;
-var toastQueue: QueuedToast[];
-var pinnedToast: PinnedToast | null;
-var nextToastId: number;
-var toastSubscribers: Set<(toasts: QueuedToast[]) => void>;
-var pinnedToastSubscribers: Set<(toast: PinnedToast | null) => void>;
+const jsxToasts: JsxNamespace = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const reactk_: ReactNamespace = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+var toastQueue: QueuedToast[] = [];
+const pinnedToast: PinnedToast | null = null;
+var nextToastId: number = 1;
+const toastSubscribers: Set<(toasts: QueuedToast[]) => void> = new Set();
+const pinnedToastSubscribers: Set<(toast: PinnedToast | null) => void> = new Set();
 function notifyToastSubscribers() {
   for (let value of toastSubscribers) {
     value(toastQueue);
@@ -159,20 +165,3 @@ export {
   toastSubscribers,
   useToastBridge,
 };
-export function installUiToasts(): () => void {
-  return () => {
-    jsxToasts = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    reactk_ = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    toastQueue = [];
-    pinnedToast = null;
-    nextToastId = 1;
-    toastSubscribers = new Set();
-    pinnedToastSubscribers = new Set();
-  };
-}

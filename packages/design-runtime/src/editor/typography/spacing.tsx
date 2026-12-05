@@ -174,7 +174,7 @@ function PropertyTextSpacing({
               ])
           : undefined
       }
-      onPress={(element?: Dynamic): Dynamic =>
+      onPress={(element: Element): Dynamic =>
         element.querySelector("input")?.focus()
       }
     >

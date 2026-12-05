@@ -3,7 +3,7 @@ import {
   type Dynamic,
 } from "../runtime-types";
 import { injected_wZt } from "../dependencies";
-import { exportBabelStandaloneUrl } from "../export/standalone-html";
+import { exportBabelStandaloneUrl } from "./babel-standalone";
 import { scriptPathPattern, imagePathPattern } from "./asset-rewriting";
 import { getProjectFileDependencies } from "./component-imports";
 import { collectProjectDependencyFiles, resolveComponentFile } from "./dependency-graph";

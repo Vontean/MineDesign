@@ -259,7 +259,7 @@ function useFinalFocus(
       if (openerRef.current) {
         if (!openerRef.current.isConnected) {
           let connectedOpener: Dynamic = openerChainRef.current.find(
-            (element?: Dynamic): Dynamic => element.isConnected,
+            (element: Element): Dynamic => element.isConnected,
           );
           if (connectedOpener) return restoreElementFocus(connectedOpener, popupRef.current);
         }
@@ -286,7 +286,7 @@ function useFinalFocus(
     [finalFocus, popupRef],
   );
 }
-function restoreElementFocus(element?: Dynamic, popupElement?: Dynamic): Dynamic {
+function restoreElementFocus(element?: Element, popupElement?: Dynamic): Dynamic {
   if (!element?.isConnected) return false;
   let activeElement: Dynamic = element.ownerDocument.activeElement;
   if (
@@ -303,7 +303,7 @@ function restoreElementFocus(element?: Dynamic, popupElement?: Dynamic): Dynamic
       false)
     : value;
 }
-function isFocusableElement(element?: Dynamic): Dynamic {
+function isFocusableElement(element: Element): Dynamic {
   return element.matches(editableElementSelector);
 }
 function createInnerOverlayStack(): Dynamic {

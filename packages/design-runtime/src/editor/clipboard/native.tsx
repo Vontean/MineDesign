@@ -21,7 +21,7 @@ function setClipboardMirror(mirror?: Dynamic): Dynamic {
   (document as Dynamic).addEventListener("cut", clearMirror, true);
   (window as Dynamic).addEventListener("blur", clearMirror);
 }
-async function writeClipboardText(text?: Dynamic): Promise<Dynamic> {
+async function writeClipboardText(text: string): Promise<Dynamic> {
   try {
     await navigator.clipboard.writeText(text);
     setClipboardMirror(undefined);
@@ -59,7 +59,7 @@ function decodeClipboardUtf8(encoded?: Dynamic): Dynamic {
     return;
   }
 }
-function escapeClipboardHtml(html?: Dynamic): Dynamic {
+function escapeClipboardHtml(html: string): Dynamic {
   return html
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")

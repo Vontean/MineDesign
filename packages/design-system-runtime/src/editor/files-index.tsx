@@ -20,44 +20,233 @@ import { makeStoredSystemMetadata } from "../model/stored-file-codec";
 import { generatedTokensCssForFiles } from "../model/tokens";
 import { toModuleNamespace } from "../module-helpers";
 
-var reactFontFaces: typeof import("react");
-var FILES_INDEX_PROJECT_PATH: string;
-var FILES_INDEX_NAME: string;
-var FILES_INDEX_PATH: string;
-var RESERVED_MIGRATION_FILE_NAMES: string[];
-var PROJECT_FILE_PREFIXEditorFilesIndex: string;
-var FILES_INDEX_VERSION: number;
-var projectFilePath: (path: string) => string;
-var relativeProjectFilePath: (path: string) => string | undefined;
-var DEFAULT_FILE_STORAGE_POLICY: FileStoragePolicy;
-var fileIndexEncoder: TextEncoder;
-var fileIndexDecoder: TextDecoder;
-var FILE_INDEX_KEY_SAFE_CHARACTER: RegExp;
-var isSafeFileIndexKey: (key: string) => boolean;
-var CONVERTED_FROM_FIELD: string;
-var CREATED_ON_FILES_FIELD: string;
-var createEmptyFilesIndex: () => Files.FilesIndex;
-var FILES_INDEX_MERGE_SCHEMA: MergeSchema;
-var isFilesIndexObject: (value: unknown) => value is Record<string, unknown>;
-var TREE_INDEX_FIELD: string;
-var PUBLISHABLE_MIME_TYPES: Set<string>;
-var TEXT_MIME_TYPES: Set<string>;
-var isTextMimeType: (mime: string) => boolean;
-var SVG_XML_DECLARATION_PATTERN: RegExp;
-var SVG_DOCTYPE_PATTERN: RegExp;
-var SVG_ATTRIBUTE_PATTERN: RegExp;
-var RESERVED_XML_NAMESPACES: string[];
-var isXmlWhitespace: (character: string | undefined) => boolean;
-var asciiCharacterCodes: (text: string) => number[];
-var bytesMatchAt: (
+const reactFontFaces: typeof import("react") = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const FILES_INDEX_PROJECT_PATH: string = "project/design-system.json";
+const FILES_INDEX_NAME: string = "design-system.json";
+const FILES_INDEX_PATH: string = FILES_INDEX_PROJECT_PATH;
+const RESERVED_MIGRATION_FILE_NAMES: string[] = [
+  "migration.json",
+  "design-system.before-files.json",
+  "publish-progress.json",
+  "migration-map.json",
+];
+const PROJECT_FILE_PREFIXEditorFilesIndex: string = "project/";
+const FILES_INDEX_VERSION: number = 3;
+function projectFilePath(path: string): string {
+  return PROJECT_FILE_PREFIXEditorFilesIndex + path;
+}
+const relativeProjectFilePath: (path: string) => string | undefined = (path: string) => {
+  if (!path.startsWith(PROJECT_FILE_PREFIXEditorFilesIndex)) {
+    return;
+  }
+  let value = path.slice(PROJECT_FILE_PREFIXEditorFilesIndex.length);
+  if (
+    path === FILES_INDEX_PROJECT_PATH ||
+    RESERVED_MIGRATION_FILE_NAMES.includes(value)
+  ) {
+    return undefined;
+  } else {
+    return value;
+  }
+};
+const DEFAULT_FILE_STORAGE_POLICY: FileStoragePolicy = {
+  readme: "file",
+  doc: "file",
+  tokens: "file",
+  manifest: "file",
+  bundleJs: "file",
+  bundleCss: "file",
+  dts: "file",
+  preview: "file",
+  componentReadme: "file",
+  componentSource: "file",
+  componentLib: "file",
+  componentOther: "file",
+  other: "file",
+  font: "file",
+  asset: "blob",
+};
+const fileIndexEncoder: TextEncoder = new TextEncoder();
+const fileIndexDecoder: TextDecoder = new TextDecoder();
+const FILE_INDEX_KEY_SAFE_CHARACTER: RegExp = /[A-Za-z0-9_.\/-]/;
+const isSafeFileIndexKey: (key: string) => boolean = (key: string) =>
+  key !== "" && !RESERVED_PROTOTYPE_NAMES.has(key);
+const CONVERTED_FROM_FIELD: string = "convertedFrom";
+const CREATED_ON_FILES_FIELD: string = "createdOnFiles";
+const createEmptyFilesIndex: () => Files.FilesIndex = () => ({
+  v: FILES_INDEX_VERSION,
+  layout: "files",
+  title: "",
+  libraries: [],
+  sections: {},
+  groups: [],
+  assetGroups: {},
+  blobs: {},
+  docs: {
+    sections: [],
+  },
+});
+const FILES_INDEX_MERGE_SCHEMA: MergeSchema = {
+  kind: "map",
+  keys: {
+    libraries: {
+      kind: "leaf",
+    },
+    sections: {
+      kind: "map",
+      of: {
+        kind: "leaf",
+      },
+    },
+    groups: {
+      kind: "list",
+      membersOf: "assetGroups",
+    },
+    assetGroups: {
+      kind: "map",
+      of: {
+        kind: "map",
+        keys: {
+          order: {
+            kind: "list",
+          },
+          files: {
+            kind: "map",
+            of: {
+              kind: "map",
+              of: {
+                kind: "leaf",
+              },
+            },
+          },
+        },
+      },
+    },
+    blobs: {
+      kind: "map",
+      of: {
+        kind: "map",
+        of: {
+          kind: "leaf",
+        },
+      },
+    },
+    docs: {
+      kind: "map",
+      keys: {
+        sections: {
+          kind: "list",
+        },
+      },
+    },
+    source: {
+      kind: "leaf",
+    },
+    upgraded: {
+      kind: "leaf",
+    },
+    convertedFrom: {
+      kind: "leaf",
+    },
+    createdOnFiles: {
+      kind: "leaf",
+    },
+  },
+};
+function isFilesIndexObject(candidate: unknown): candidate is Record<string, unknown> {
+  return typeof candidate === "object" && candidate !== null && !Array.isArray(candidate);
+}
+const TREE_INDEX_FIELD: string = "treeIndex";
+const PUBLISHABLE_MIME_TYPES: Set<string> = new Set([
+  "text/html",
+  "text/css",
+  "text/plain",
+  "text/markdown",
+  "text/csv",
+  "text/javascript",
+  "application/javascript",
+  "application/json",
+  "application/manifest+json",
+  "application/xml",
+  "text/xml",
+  "application/wasm",
+  "image/svg+xml",
+  "image/png",
+  "image/jpeg",
+  "image/gif",
+  "image/webp",
+  "image/avif",
+  "image/x-icon",
+  "image/vnd.microsoft.icon",
+  "font/woff",
+  "font/woff2",
+  "font/ttf",
+  "font/otf",
+  "application/font-woff",
+  "application/font-woff2",
+  "audio/mpeg",
+  "audio/ogg",
+  "audio/wav",
+  "audio/webm",
+  "video/mp4",
+  "video/webm",
+  "video/ogg",
+  "application/pdf",
+  "application/zip+dotlottie",
+]);
+const TEXT_MIME_TYPES: Set<string> = new Set([
+  "text/html",
+  "text/css",
+  "text/plain",
+  "text/markdown",
+  "text/csv",
+  "text/javascript",
+  "application/javascript",
+  "application/json",
+  "application/manifest+json",
+  "application/xml",
+  "text/xml",
+  "image/svg+xml",
+]);
+const isTextMimeType: (mime: string) => boolean = (mimeType: string) => TEXT_MIME_TYPES.has(mimeType);
+const SVG_XML_DECLARATION_PATTERN: RegExp = /<\?xml[ \t\r\n]+version[ \t\r\n]*=[ \t\r\n]*(?:"1\.0"|'1\.0')(?:[ \t\r\n]+encoding[ \t\r\n]*=[ \t\r\n]*(?:"[Uu][Tt][Ff]-8"|'[Uu][Tt][Ff]-8'))?(?:[ \t\r\n]+standalone[ \t\r\n]*=[ \t\r\n]*(?:"yes"|'yes'|"no"|'no'))?[ \t\r\n]*\?>/y;
+const SVG_DOCTYPE_PATTERN: RegExp = /<!DOCTYPE[ \t\r\n]+svg(?:[ \t\r\n]+(?:SYSTEM[ \t\r\n]+(?:"[^"<>[]*"|'[^'<>[]*')|PUBLIC[ \t\r\n]+(?:"[ \r\na-zA-Z0-9'()+,./:=?;!*#@$_%-]*"|'[ \r\na-zA-Z0-9()+,./:=?;!*#@$_%-]*')[ \t\r\n]+(?:"[^"<>[]*"|'[^'<>[]*')))?[ \t\r\n]*>/y;
+const SVG_ATTRIBUTE_PATTERN: RegExp = /([A-Za-z_][-A-Za-z0-9_.]*)(?::([A-Za-z_][-A-Za-z0-9_.]*))?[ \t\r\n]*=[ \t\r\n]*(?:"([^"<&]*)"|'([^'<&]*)')/y;
+const RESERVED_XML_NAMESPACES: string[] = [
+  "http://www.w3.org/XML/1998/namespace",
+  "http://www.w3.org/2000/xmlns/",
+];
+const isXmlWhitespace: (character: string | undefined) => boolean = (character: string | undefined) =>
+      character === " " ||
+      character === "\t" ||
+      character === "\r" ||
+      character ===
+        `
+`;
+const asciiCharacterCodes: (text: string) => number[] = (text: string) =>
+  [...text].map((character) => character.charCodeAt(0));
+const bytesMatchAt: (
   bytes: Uint8Array<ArrayBufferLike>,
   offset: number,
   signature: readonly number[],
-) => boolean;
-var unpublishableFileReason: (
+) => boolean = (
+  bytes: Uint8Array<ArrayBufferLike>,
+  offset: number,
+  signature: readonly number[],
+) =>
+  offset >= 0 &&
+  offset + signature.length <= bytes.length &&
+  signature.every(
+    (expectedByte, byteOffset): boolean => bytes[offset + byteOffset] === expectedByte,
+  );
+const unpublishableFileReason: (
   path: string,
   contents: string | undefined,
-) => string | null;
+) => string | null = (path: string, contents: string | undefined) =>
+  explainUnpublishableFile(path, contents)?.why ?? null;
 function classifyFileStorage(
   path: string,
   contents: string,
@@ -1220,228 +1409,3 @@ export {
   unpublishableFileReason,
   validDerivedProjectFiles,
 };
-export function installEditorFilesIndex(): () => void {
-  return () => {
-    reactFontFaces = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    FILES_INDEX_PROJECT_PATH = "project/design-system.json";
-    FILES_INDEX_NAME = "design-system.json";
-    FILES_INDEX_PATH = FILES_INDEX_PROJECT_PATH;
-    RESERVED_MIGRATION_FILE_NAMES = [
-      "migration.json",
-      "design-system.before-files.json",
-      "publish-progress.json",
-      "migration-map.json",
-    ];
-    PROJECT_FILE_PREFIXEditorFilesIndex = "project/";
-    FILES_INDEX_VERSION = 3;
-    projectFilePath = (path: string): string =>
-      PROJECT_FILE_PREFIXEditorFilesIndex + path;
-    relativeProjectFilePath = (path: string) => {
-      if (!path.startsWith(PROJECT_FILE_PREFIXEditorFilesIndex)) {
-        return;
-      }
-      let value = path.slice(PROJECT_FILE_PREFIXEditorFilesIndex.length);
-      if (
-        path === FILES_INDEX_PROJECT_PATH ||
-        RESERVED_MIGRATION_FILE_NAMES.includes(value)
-      ) {
-        return undefined;
-      } else {
-        return value;
-      }
-    };
-    DEFAULT_FILE_STORAGE_POLICY = {
-      readme: "file",
-      doc: "file",
-      tokens: "file",
-      manifest: "file",
-      bundleJs: "file",
-      bundleCss: "file",
-      dts: "file",
-      preview: "file",
-      componentReadme: "file",
-      componentSource: "file",
-      componentLib: "file",
-      componentOther: "file",
-      other: "file",
-      font: "file",
-      asset: "blob",
-    };
-    fileIndexEncoder = new TextEncoder();
-    fileIndexDecoder = new TextDecoder();
-    FILE_INDEX_KEY_SAFE_CHARACTER = /[A-Za-z0-9_.\/-]/;
-    isSafeFileIndexKey = (key: string) =>
-      key !== "" && !RESERVED_PROTOTYPE_NAMES.has(key);
-    CONVERTED_FROM_FIELD = "convertedFrom";
-    CREATED_ON_FILES_FIELD = "createdOnFiles";
-    createEmptyFilesIndex = () => ({
-      v: FILES_INDEX_VERSION,
-      layout: "files",
-      title: "",
-      libraries: [],
-      sections: {},
-      groups: [],
-      assetGroups: {},
-      blobs: {},
-      docs: {
-        sections: [],
-      },
-    });
-    FILES_INDEX_MERGE_SCHEMA = {
-      kind: "map",
-      keys: {
-        libraries: {
-          kind: "leaf",
-        },
-        sections: {
-          kind: "map",
-          of: {
-            kind: "leaf",
-          },
-        },
-        groups: {
-          kind: "list",
-          membersOf: "assetGroups",
-        },
-        assetGroups: {
-          kind: "map",
-          of: {
-            kind: "map",
-            keys: {
-              order: {
-                kind: "list",
-              },
-              files: {
-                kind: "map",
-                of: {
-                  kind: "map",
-                  of: {
-                    kind: "leaf",
-                  },
-                },
-              },
-            },
-          },
-        },
-        blobs: {
-          kind: "map",
-          of: {
-            kind: "map",
-            of: {
-              kind: "leaf",
-            },
-          },
-        },
-        docs: {
-          kind: "map",
-          keys: {
-            sections: {
-              kind: "list",
-            },
-          },
-        },
-        source: {
-          kind: "leaf",
-        },
-        upgraded: {
-          kind: "leaf",
-        },
-        convertedFrom: {
-          kind: "leaf",
-        },
-        createdOnFiles: {
-          kind: "leaf",
-        },
-      },
-    };
-    isFilesIndexObject = (candidate: unknown): candidate is Record<string, unknown> =>
-      typeof candidate === "object" && candidate !== null && !Array.isArray(candidate);
-    TREE_INDEX_FIELD = "treeIndex";
-    PUBLISHABLE_MIME_TYPES = new Set([
-      "text/html",
-      "text/css",
-      "text/plain",
-      "text/markdown",
-      "text/csv",
-      "text/javascript",
-      "application/javascript",
-      "application/json",
-      "application/manifest+json",
-      "application/xml",
-      "text/xml",
-      "application/wasm",
-      "image/svg+xml",
-      "image/png",
-      "image/jpeg",
-      "image/gif",
-      "image/webp",
-      "image/avif",
-      "image/x-icon",
-      "image/vnd.microsoft.icon",
-      "font/woff",
-      "font/woff2",
-      "font/ttf",
-      "font/otf",
-      "application/font-woff",
-      "application/font-woff2",
-      "audio/mpeg",
-      "audio/ogg",
-      "audio/wav",
-      "audio/webm",
-      "video/mp4",
-      "video/webm",
-      "video/ogg",
-      "application/pdf",
-      "application/zip+dotlottie",
-    ]);
-    TEXT_MIME_TYPES = new Set([
-      "text/html",
-      "text/css",
-      "text/plain",
-      "text/markdown",
-      "text/csv",
-      "text/javascript",
-      "application/javascript",
-      "application/json",
-      "application/manifest+json",
-      "application/xml",
-      "text/xml",
-      "image/svg+xml",
-    ]);
-    isTextMimeType = (mimeType: string) => TEXT_MIME_TYPES.has(mimeType);
-    SVG_XML_DECLARATION_PATTERN =
-      /<\?xml[ \t\r\n]+version[ \t\r\n]*=[ \t\r\n]*(?:"1\.0"|'1\.0')(?:[ \t\r\n]+encoding[ \t\r\n]*=[ \t\r\n]*(?:"[Uu][Tt][Ff]-8"|'[Uu][Tt][Ff]-8'))?(?:[ \t\r\n]+standalone[ \t\r\n]*=[ \t\r\n]*(?:"yes"|'yes'|"no"|'no'))?[ \t\r\n]*\?>/y;
-    SVG_DOCTYPE_PATTERN =
-      /<!DOCTYPE[ \t\r\n]+svg(?:[ \t\r\n]+(?:SYSTEM[ \t\r\n]+(?:"[^"<>[]*"|'[^'<>[]*')|PUBLIC[ \t\r\n]+(?:"[ \r\na-zA-Z0-9'()+,./:=?;!*#@$_%-]*"|'[ \r\na-zA-Z0-9()+,./:=?;!*#@$_%-]*')[ \t\r\n]+(?:"[^"<>[]*"|'[^'<>[]*')))?[ \t\r\n]*>/y;
-    SVG_ATTRIBUTE_PATTERN =
-      /([A-Za-z_][-A-Za-z0-9_.]*)(?::([A-Za-z_][-A-Za-z0-9_.]*))?[ \t\r\n]*=[ \t\r\n]*(?:"([^"<&]*)"|'([^'<&]*)')/y;
-    RESERVED_XML_NAMESPACES = [
-      "http://www.w3.org/XML/1998/namespace",
-      "http://www.w3.org/2000/xmlns/",
-    ];
-    isXmlWhitespace = (character: string | undefined) =>
-      character === " " ||
-      character === "\t" ||
-      character === "\r" ||
-      character ===
-        `
-`;
-    asciiCharacterCodes = (text: string) =>
-      [...text].map((character) => character.charCodeAt(0));
-    bytesMatchAt = (
-      bytes: Uint8Array<ArrayBufferLike>,
-      offset: number,
-      signature: readonly number[],
-    ) =>
-      offset >= 0 &&
-      offset + signature.length <= bytes.length &&
-      signature.every(
-        (expectedByte, byteOffset): boolean => bytes[offset + byteOffset] === expectedByte,
-      );
-    unpublishableFileReason = (path: string, contents: string | undefined) =>
-      explainUnpublishableFile(path, contents)?.why ?? null;
-  };
-}

@@ -155,7 +155,7 @@ export function installFastEditSandboxAdapter(): () => void {
           },
         };
       },
-      roundTrip(html: Dynamic): Dynamic {
+      roundTrip(html: string): Dynamic {
         return new Promise((resolve?: Dynamic): Dynamic => {
           let value: Dynamic,
             callback: Dynamic = (sandboxResult?: Dynamic): Dynamic => {

@@ -26,7 +26,7 @@ function unicodeGlyphWidth(codePoint?: Dynamic): Dynamic {
 function pdfHexCodeUnit(codeUnit?: Dynamic): Dynamic {
   return codeUnit.toString(16).padStart(4, "0");
 }
-function encodePdfUnicode(text?: Dynamic, fontMap?: Dynamic): Dynamic {
+function encodePdfUnicode(text?: string, fontMap?: Dynamic): Dynamic {
   let items: Dynamic = [],
     flag: Dynamic = false;
   for (let value of text as Dynamic) {

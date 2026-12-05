@@ -41,7 +41,7 @@ export async function pasteNotesWithPictures(
           pictureInfo.assets,
           signal,
           makePictureOptions(
-            (file?: Dynamic): Dynamic => uploadedFiles.push(file),
+            (file: string): Dynamic => uploadedFiles.push(file),
             ClipboardAnnotationsLimit,
           ),
         ),
@@ -128,11 +128,11 @@ export async function pasteNotesWithPictures(
         get label() { return uiMessage("canvas.designCanvas.paste"); },
         files: uploadedFiles
           .filter(
-            (file?: Dynamic): Dynamic =>
+            (file: string): Dynamic =>
               typeof files[file] == "string",
           )
           .map(
-            (file?: Dynamic): Dynamic => ({
+            (file: string): Dynamic => ({
               path: file,
               src: files[file],
             }),

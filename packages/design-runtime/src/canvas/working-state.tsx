@@ -18,6 +18,8 @@ import { toModuleNamespace } from "../module-helpers";
 import { claudeActivityStore } from "../platform/claude-activity";
 import { truncateUtf16Safely } from "../platform/comments";
 import { moveAnnotation, maxCanvasCoordinate as coordinateLimit, updateAnnotationAlt, updateAnnotationVideo } from "../platform/file-content";
+import type { Artboard } from "../contracts/canvas";
+import type { CanvasAnnotation } from "../contracts/canvas";
 
 var internalKeyPrefix: Dynamic;
 var CanvasWorkingStateConstant: Dynamic;
@@ -207,13 +209,13 @@ function useCanvasWorkingState(props?: Dynamic): Dynamic {
   );
   stateRef.current ??= createCanvasWorkingState({
     words: {
-      ready: (count?: Dynamic): Dynamic => propsRef.current.words.ready(count),
-      updated: (count?: Dynamic): Dynamic =>
+      ready: (count: number): Dynamic => propsRef.current.words.ready(count),
+      updated: (count: number): Dynamic =>
         propsRef.current.words.updated(count),
-      changed: (count?: Dynamic): Dynamic =>
+      changed: (count: number): Dynamic =>
         propsRef.current.words.changed(count),
     },
-    after: (delayMs?: Dynamic, onElapsed?: Dynamic): Dynamic => {
+    after: (delayMs?: number, onElapsed?: Dynamic): Dynamic => {
       let timerId: Dynamic = setTimeout(
         onElapsed,
         delayMs === CanvasWorkingStateConstant
@@ -562,7 +564,7 @@ function createDropGhost({ washless: washless, ...props }: Dynamic): Dynamic {
     },
   };
 }
-function updateDropGhostDemand(file?: Dynamic, pendingCount?: Dynamic): Dynamic {
+function updateDropGhostDemand(file?: string, pendingCount?: Dynamic): Dynamic {
   let resolvedCount: Dynamic = Math.max(
     0,
     (CanvasWorkingStateCache.get(file) ?? 0) - pendingCount,
@@ -672,7 +674,7 @@ function runNextImagePreviewJob(): Dynamic {
   }
 }
 function previewImageInWorker(
-  file?: Dynamic,
+  file?: string,
   width?: Dynamic,
   edge?: Dynamic,
   maxChars?: Dynamic,
@@ -1069,7 +1071,7 @@ function createEditSessionManager(host?: Dynamic): Dynamic {
     notifyListeners: Dynamic = (): Dynamic => {
       for (let listener of listeners as Dynamic) listener();
     },
-    readFloor: Dynamic = (file?: Dynamic): Dynamic =>
+    readFloor: Dynamic = (file: string): Dynamic =>
       host.floor?.(file) ?? 0,
     effectiveDepth: Dynamic = (part?: Dynamic): Dynamic => {
       let floor: Dynamic = readFloor(part.file);
@@ -1338,7 +1340,7 @@ function createEditSessionManager(host?: Dynamic): Dynamic {
         });
     };
   return {
-    reportPush(file: Dynamic): Dynamic {
+    reportPush(file: string): Dynamic {
       let depth: Dynamic = host.depths(file);
       if (depth == null || depth <= 0) return;
       activeGroup &&
@@ -1468,16 +1470,16 @@ function createEditSessionManager(host?: Dynamic): Dynamic {
         end(): Dynamic {
           activeGroup === state && (activeGroup = null);
         },
-        admit(file: Dynamic): Dynamic {
+        admit(file: string): Dynamic {
           state.waiting.delete(file);
         },
-        settled(file: Dynamic): Dynamic {
+        settled(file: string): Dynamic {
           activeGroup !== state ||
             !state.files.has(file) ||
             (state.taken.add(file),
             state.taken.size === state.files.size && (activeGroup = null));
         },
-        discard(file: Dynamic): Dynamic {
+        discard(file: string): Dynamic {
           let entry: Dynamic = state.entry,
             entryPart: Dynamic =
               entry && undoStack.includes(entry)
@@ -1672,7 +1674,7 @@ function createEditSessionManager(host?: Dynamic): Dynamic {
       let stack: Dynamic = direction === "undo" ? undoStack : redoStack;
       return stack[stack.length - 1]?.bound ?? null;
     },
-    forget(file: Dynamic): Dynamic {
+    forget(file: string): Dynamic {
       let staleRedoParts: Dynamic = [],
         dropFile: Dynamic = (
           entries?: Dynamic,
@@ -1789,7 +1791,7 @@ function createSessionHistory(host?: Dynamic): Dynamic {
       return true;
     },
     compareKeptHistory: Dynamic = (
-      file?: Dynamic,
+      file?: string,
       kept?: Dynamic,
       currentSource?: Dynamic,
     ): Dynamic => {
@@ -1838,7 +1840,7 @@ function createSessionHistory(host?: Dynamic): Dynamic {
       epoch = newEpoch;
     },
     keep(
-      file: Dynamic,
+      file: string,
       historyState: Dynamic,
       loadPromise: Dynamic,
       keptEpoch: Dynamic,
@@ -1889,15 +1891,15 @@ function createSessionHistory(host?: Dynamic): Dynamic {
       }
       return true;
     },
-    decline(file: Dynamic): Dynamic {
+    decline(file: string): Dynamic {
       let entry: Dynamic = entries.get(file);
       if (!entry) return host.onDrop(file, "declined");
       entry.loadStarted = false;
       entry.waitingSince = undefined;
     },
-    holds: (file?: Dynamic): Dynamic => entries.has(file),
+    holds: (file: string): Dynamic => entries.has(file),
     heldFiles: (): Dynamic => [...entries.keys()],
-    read(file: Dynamic, field: Dynamic): Dynamic {
+    read(file: string, field: Dynamic): Dynamic {
       let keptState: Dynamic = entries.get(file)?.state;
       return keptState
         ? field === "depth"
@@ -1907,10 +1909,10 @@ function createSessionHistory(host?: Dynamic): Dynamic {
             : (keptState.undoFloor ?? 0)
         : null;
     },
-    peekEpoch: (file?: Dynamic): Dynamic => entries.get(file)?.epoch,
-    settledOf: (file?: Dynamic): Dynamic =>
+    peekEpoch: (file: string): Dynamic => entries.get(file)?.epoch,
+    settledOf: (file: string): Dynamic =>
       entries.get(file)?.settled ?? false,
-    whenSettled(file: Dynamic): Dynamic {
+    whenSettled(file: string): Dynamic {
       let entry: Dynamic = entries.get(file);
       return entry
         ? new Promise((resolve?: Dynamic): Dynamic => {
@@ -1926,11 +1928,11 @@ function createSessionHistory(host?: Dynamic): Dynamic {
           })
         : Promise.resolve(true);
     },
-    check(file: Dynamic, currentSource: Dynamic): Dynamic {
+    check(file: string, currentSource: Dynamic): Dynamic {
       let entry: Dynamic = entries.get(file);
       return entry ? compareKeptHistory(file, entry, currentSource) : "gone";
     },
-    take(file: Dynamic, currentSource: Dynamic, currentEpoch: Dynamic): Dynamic {
+    take(file: string, currentSource: Dynamic, currentEpoch: Dynamic): Dynamic {
       let entry: Dynamic = entries.get(file);
       if (!entry) return null;
       let comparison: Dynamic = compareKeptHistory(file, entry, currentSource),
@@ -1986,18 +1988,18 @@ function createSessionHistory(host?: Dynamic): Dynamic {
             setRedo(entry, savedRedo);
       };
     },
-    noteAbsorbed(file: Dynamic): Dynamic {
+    noteAbsorbed(file: string): Dynamic {
       let entry: Dynamic = entries.get(file);
       entry && (entry.waitingSince ??= host.now());
     },
-    noteLoadStart(file: Dynamic): Dynamic {
+    noteLoadStart(file: string): Dynamic {
       let entry: Dynamic = entries.get(file);
       entry &&
         ((entry.loadStarted = true), (entry.waitingSince ??= host.now()));
     },
-    loadStarted: (file?: Dynamic): Dynamic =>
+    loadStarted: (file: string): Dynamic =>
       entries.get(file)?.loadStarted ?? false,
-    waitedTooLong(file: Dynamic): Dynamic {
+    waitedTooLong(file: string): Dynamic {
       let waitingSince: Dynamic = entries.get(file)?.waitingSince;
       return (
         waitingSince !== undefined &&
@@ -2040,14 +2042,14 @@ function createInlineHistoryBridge(
     },
     peekFile: Dynamic = (direction?: Dynamic): Dynamic =>
       direction === "undo" ? canvasHistory.undoFile() : canvasHistory.redoFile(),
-    checkKept: Dynamic = (file?: Dynamic): Dynamic => {
+    checkKept: Dynamic = (file: string): Dynamic => {
       if (!page.inDocument(file)) return "gone";
       let verdict: Dynamic = keptHistory.check(file, page.currentSrc(file));
       return verdict === "same" ? null : verdict;
     },
     scheduleFirstPress: Dynamic = (
       direction?: Dynamic,
-      file?: Dynamic,
+      file?: string,
       openPage?: Dynamic,
     ): Dynamic => {
       isSwitching = true;
@@ -2123,7 +2125,7 @@ function createInlineHistoryBridge(
         keptHistory.taint(items);
       return canvasHistory.group(items, groupOptions);
     },
-    reportPush(file: Dynamic): Dynamic {
+    reportPush(file: string): Dynamic {
       keptHistory.holds(file) || canvasHistory.reportPush(file);
     },
     undo: (): Dynamic => stepHistory("undo"),
@@ -2132,7 +2134,7 @@ function createInlineHistoryBridge(
 }
 function recordSessionLoadStart(
   session?: Dynamic,
-  file?: Dynamic,
+  file?: string,
   startLoad?: Dynamic,
 ): Dynamic {
   !startLoad ||
@@ -2142,7 +2144,7 @@ function recordSessionLoadStart(
 function readHeldSessionState(
   session?: Dynamic,
   isReady?: Dynamic,
-  file?: Dynamic,
+  file?: string,
   field?: Dynamic,
   fallback?: Dynamic,
 ): Dynamic {
@@ -2306,7 +2308,7 @@ function selectionAfterElementEdits(
     let isSameTids: Dynamic =
       entry.length === element.tids.length &&
       entry.every(
-        (tid?: Dynamic, index?: Dynamic): Dynamic =>
+        (tid?: number, index?: Dynamic): Dynamic =>
           tid === element.tids[index],
       );
     entries.set(
@@ -2356,7 +2358,7 @@ function nudgeCanvasObjects(
         Math.min(coordinateLimit, Math.round(coordinate)),
       ),
     artboardMoves: Dynamic = [],
-    artboards: Dynamic = manifest.artboards.map((artboard?: Dynamic): Dynamic => {
+    artboards: Dynamic = manifest.artboards.map((artboard: Artboard): Dynamic => {
       if (!selection.files.has(artboard.file)) return artboard;
       let state: Dynamic = {
         x: clampCoordinate(artboard.x + dx),
@@ -2378,7 +2380,7 @@ function nudgeCanvasObjects(
           });
     }),
     noteMoves: Dynamic = [],
-    annotations: Dynamic = manifest.annotations?.map((annotation?: Dynamic): Dynamic => {
+    annotations: Dynamic = manifest.annotations?.map((annotation: CanvasAnnotation): Dynamic => {
       if (!selection.notes.has(annotation.id)) return annotation;
       let state: Dynamic = {
         x: clampCoordinate(annotation.x + dx),
@@ -2466,10 +2468,10 @@ function sameSelectedObjectFiles(
     nextFiles: Dynamic = collectObjectFiles(next);
   return (
     nextFiles.size === previousFiles.size &&
-    [...nextFiles].every((file?: Dynamic): Dynamic => previousFiles.has(file)) &&
+    [...nextFiles].every((file: string): Dynamic => previousFiles.has(file)) &&
     next.notes.size === previous.notes.size &&
     [...next.notes].every(
-      (file?: Dynamic): Dynamic => previous.notes.has(file),
+      (file: string): Dynamic => previous.notes.has(file),
     )
   );
 }
@@ -2519,10 +2521,10 @@ function activeDesignColorTokens(
   }
   return [...entries.values()];
 }
-function cssVariableValue(name?: Dynamic): Dynamic {
+function cssVariableValue(name: string): Dynamic {
   return `var(${name.startsWith("--") ? name : `--${name}`})`;
 }
-function cssVariableName(text?: Dynamic): Dynamic {
+function cssVariableName(text: string): Dynamic {
   return text?.match(/^var\(\s*(--[\w-]+)\s*\)$/)?.[1] ?? null;
 }
 export {

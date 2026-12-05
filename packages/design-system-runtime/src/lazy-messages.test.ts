@@ -1,13 +1,7 @@
-import { afterEach, beforeAll, expect, it } from 'vitest';
+import { afterEach, expect, it } from 'vitest';
 import { setUiLocale } from '@minedesign/contracts/ui-locale';
 
 afterEach(() => setUiLocale('en'));
-
-// 容量上限在模型层启动时赋值；文案读取时才引用它
-beforeAll(async () => {
-  const { installModelFileTable } = await import('./model/file-table');
-  installModelFileTable()();
-});
 
 // 每个文案都是读取时取值的函数：同一个导出在切换语言前后必须返回不同文字，
 // 不能停留在模块加载（或 installXxx）时的语言。

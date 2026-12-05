@@ -1,4 +1,4 @@
-import { useUiLocale } from '../ui-locale.ts';
+import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
 import type * as React from "react";
@@ -7,28 +7,70 @@ import type {
   ArtifactShellProps,
   ArtifactShellDocument,
   ArtifactShellUndo,
-} from "../contracts/composition";
-import { loadJsxNamespace } from "../dependencies";
-import { useHostSaveState } from "../host/frame-bridge";
-import { toModuleNamespace } from "../module-helpers";
-import { ArtifactLoadBoundary } from "./artifact-load-boundary";
+} from "../../contracts/composition";
+import { loadJsxNamespace, loadReactNamespace } from "../../dependencies";
+import { useHostSaveState } from "../../host/frame-bridge";
+import { toModuleNamespace } from "../../module-helpers";
+import { ArtifactLoadBoundary } from "../../ui/artifact-load-boundary";
 import { ArtifactToolbar } from "./artifact-toolbar";
-import { Button } from "./buttons";
-import { AppDesignProvider } from "./commit-text-input";
-import { reactForUiDisclosure } from "./disclosure";
-import { Callout } from "./icons";
-import { PanedLayout } from "./side-panels";
-import { useToastBridge as R_useToastBridge } from "./toasts";
-import { ToolbarTabs } from "./toolbar-tabs";
-import { useUndoKeys } from "./undo-keys";
+import { Button } from "../../ui/buttons";
+import { AppDesignProvider } from "../../ui/commit-text-input";
+import { reactForUiDisclosure } from "../../ui/disclosure";
+import { Callout } from "../../ui/icons";
+import { PanedLayout } from "../../ui/side-panels";
+import { useToastBridge as R_useToastBridge } from "../../ui/toasts";
+import { ToolbarTabs } from "../../ui/toolbar-tabs";
+import { useUndoKeys } from "../../ui/undo-keys";
 
-var jsxForUiArtifactShell: JsxNamespace;
-var ArtifactErrorBoundary: React.ComponentClass<
+const jsxForUiArtifactShell: JsxNamespace = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+class ArtifactErrorBoundary extends (
+  (loadReactNamespace().Component as typeof React.Component)
+)<
   React.PropsWithChildren,
   {
     error?: string;
   }
->;
+> {
+  declare props: React.PropsWithChildren;
+  state: {
+    error?: string;
+  } = {};
+  static getDerivedStateFromError(error: unknown) {
+    return {
+      error: error instanceof Error ? error.message : String(error),
+    };
+  }
+  componentDidCatch(error: unknown) {
+    try {
+      if (typeof reportError === "function") {
+        reportError(error);
+      }
+    } catch {}
+  }
+  render() {
+    if (this.state.error !== undefined) {
+      return (
+        <div
+          className={
+            "m-6 rounded-lg border border-border-line bg-panel p-4 text-sm"
+          }
+        >
+          {[<p className={"font-semibold"}>
+              {uiMessage("design-system.artifactShell.thisAppifactHitARenderingError")}
+            </p>, <p className={"mt-1 text-fg-muted"}>{this.state.error}</p>, <p className={"mt-2 text-fg-muted"}>
+              {
+                uiMessage("design-system.artifactShell.reloadToTryAgainIf")
+              }
+            </p>]}
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 function LocalStashRecoveryOffer<Seed>({
   doc: doc,
   undo: undo,
@@ -276,56 +318,3 @@ export {
   jsxForUiArtifactShell,
   LocalStashRecoveryOffer,
 };
-export function installUiArtifactShell(): () => void {
-  return () => {
-    jsxForUiArtifactShell = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    ArtifactErrorBoundary = class ArtifactErrorBoundary extends (
-      (reactForUiDisclosure.Component as typeof React.Component)
-    )<
-      React.PropsWithChildren,
-      {
-        error?: string;
-      }
-    > {
-      declare props: React.PropsWithChildren;
-      state: {
-        error?: string;
-      } = {};
-      static getDerivedStateFromError(error: unknown) {
-        return {
-          error: error instanceof Error ? error.message : String(error),
-        };
-      }
-      componentDidCatch(error: unknown) {
-        try {
-          if (typeof reportError === "function") {
-            reportError(error);
-          }
-        } catch {}
-      }
-      render() {
-        if (this.state.error !== undefined) {
-          return (
-            <div
-              className={
-                "m-6 rounded-lg border border-border-line bg-panel p-4 text-sm"
-              }
-            >
-              {[<p className={"font-semibold"}>
-                  {uiMessage("design-system.artifactShell.thisAppifactHitARenderingError")}
-                </p>, <p className={"mt-1 text-fg-muted"}>{this.state.error}</p>, <p className={"mt-2 text-fg-muted"}>
-                  {
-                    uiMessage("design-system.artifactShell.reloadToTryAgainIf")
-                  }
-                </p>]}
-            </div>
-          );
-        }
-        return this.props.children;
-      }
-    };
-  };
-}

@@ -138,7 +138,7 @@ function CanvasNote({
       });
     },
     setNoteElement: Dynamic = (0, reactCanvasPanZoom.useCallback)(
-      (element?: Dynamic): Dynamic => (
+      (element: Element): Dynamic => (
         (noteRef.current = element),
         isTitle ? viewportStore.stamp(element) : undefined
       ),

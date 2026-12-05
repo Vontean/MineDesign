@@ -1,4 +1,4 @@
-import { useUiLocale } from '../ui-locale.ts';
+import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
 import type * as React from "react";
@@ -13,36 +13,58 @@ import type {
   ToolbarSaveControlsProps,
   ToolbarSurfaceProps,
   ArtifactToolbarProps,
-} from "../contracts/composition";
-import { loadJsxNamespace, loadReactNamespace } from "../dependencies";
-import { hostDrawsReadOnly, hostDrawsSave, hostTakesRetry, subscribeHostSaveChrome } from "../host/frame-bridge";
-import { toModuleNamespace } from "../module-helpers";
-import { Tooltip, TooltipProvider } from "./avatars";
-import { Button } from "./buttons";
-import { Icon } from "./interactions";
-import { CdsRoot } from "./overlays";
-import { joinClassNames } from "./property-icons";
-import { collectFocusableDescendants, suppressEnterClicksUntilRelease } from "./property-popover";
-import { useCoarsePointer } from "./select";
-import { Surface } from "./surfaces";
-import { PANEL_ELEVATION, ToolbarButton, ToolbarFloatingContext, ToolbarQuietContext, useDeferredTooltipFocus, useDisabledButtonDescription } from "./toolbar-controls";
+} from "../../contracts/composition";
+import { loadJsxNamespace, loadReactNamespace } from "../../dependencies";
+import { hostDrawsReadOnly, hostDrawsSave, hostTakesRetry, subscribeHostSaveChrome } from "../../host/frame-bridge";
+import { toModuleNamespace } from "../../module-helpers";
+import { Tooltip, TooltipProvider } from "../../ui/avatars";
+import { Button } from "../../ui/buttons";
+import { Icon } from "../../ui/interactions";
+import { CdsRoot } from "../../ui/overlays";
+import { joinClassNames } from "../../ui/property-icons";
+import { collectFocusableDescendants, suppressEnterClicksUntilRelease } from "../../ui/property-popover";
+import { useCoarsePointer } from "../../ui/select";
+import { Surface } from "../../ui/surfaces";
+import { PANEL_ELEVATION, ToolbarButton, ToolbarFloatingContext, ToolbarQuietContext, useDeferredTooltipFocus, useDisabledButtonDescription } from "../../ui/toolbar-controls";
 
-var reactForUiArtifactToolbar: ReactNamespace;
-var jsxForUiArtifactToolbar: JsxNamespace;
-var TOOLBAR_WIDE_BREAKPOINT: number;
-var TOOLBAR_COMPACT_BREAKPOINT: number;
-var TOOLBAR_FULL_BREAKPOINT: number;
-var TOOLBAR_QUIET_SELECTOR: string;
-var TOOLBAR_CONTENT_SELECTOR: string;
-var TOOLBAR_LAYOUT_ROLES: Set<string>;
-var isToolbarSaveIndicator: (element: Element) => boolean;
-var toggleAttributeIfChanged: (
+const reactForUiArtifactToolbar: ReactNamespace = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxForUiArtifactToolbar: JsxNamespace = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const TOOLBAR_WIDE_BREAKPOINT: number = 1000;
+const TOOLBAR_COMPACT_BREAKPOINT: number = 896;
+const TOOLBAR_FULL_BREAKPOINT: number = 1072;
+const TOOLBAR_QUIET_SELECTOR: string = "[hidden], [aria-hidden='true'], [data-quiet], [data-tb-paddle], [data-tb-fade], .tb-divider";
+const TOOLBAR_CONTENT_SELECTOR: string = "button, input, select, textarea, a[href], img, svg, video, canvas, [data-cds]:not([data-cds='Surface']), [data-tb-status], [data-tb-shows]";
+const TOOLBAR_LAYOUT_ROLES: Set<string> = new Set([
+  "presentation",
+  "none",
+  "group",
+  "toolbar",
+  "separator",
+  "region",
+]);
+const isToolbarSaveIndicator: (element: Element) => boolean = (element: Element) =>
+  element.matches(".tb-sync-dot, [data-tb-save]");
+const toggleAttributeIfChanged: (
   element: Element,
   attribute: string,
   enabled: boolean,
-) => void;
-var TOOLBAR_SCROLL_FOCUS_MARGIN: number;
-var TOOLBAR_PADDLE_CLASS: string;
+) => void = (
+  element: Element,
+  attribute: string,
+  enabled: boolean,
+) => {
+  if (enabled !== element.hasAttribute(attribute)) {
+    element.toggleAttribute(attribute, enabled);
+  }
+};
+const TOOLBAR_SCROLL_FOCUS_MARGIN: number = 48;
+const TOOLBAR_PADDLE_CLASS: string = "absolute inset-y-0 z-10 flex w-6 items-center justify-center pointer-coarse:w-10";
 function hasVisibleToolbarContent(
   element: Element,
   visibilityOptions: ToolbarContentOptions = {},
@@ -166,7 +188,7 @@ function updateToolbarWordLock(toolbar: Element) {
   }
 }
 function effectiveToolbarDensity(
-  density: import("../contracts/controls").Density = "compact",
+  density: import("../../contracts/controls").Density = "compact",
 ) {
   if (useCoarsePointer()) {
     return "comfortable";
@@ -1016,44 +1038,3 @@ export {
   updateToolbarEmptyState,
   updateToolbarWordLock,
 };
-export function installUiArtifactToolbar(): () => void {
-  return () => {
-    reactForUiArtifactToolbar = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxForUiArtifactToolbar = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    TOOLBAR_WIDE_BREAKPOINT = 1000;
-    TOOLBAR_COMPACT_BREAKPOINT = 896;
-    TOOLBAR_FULL_BREAKPOINT = 1072;
-    TOOLBAR_QUIET_SELECTOR =
-      "[hidden], [aria-hidden='true'], [data-quiet], [data-tb-paddle], [data-tb-fade], .tb-divider";
-    TOOLBAR_CONTENT_SELECTOR =
-      "button, input, select, textarea, a[href], img, svg, video, canvas, [data-cds]:not([data-cds='Surface']), [data-tb-status], [data-tb-shows]";
-    TOOLBAR_LAYOUT_ROLES = new Set([
-      "presentation",
-      "none",
-      "group",
-      "toolbar",
-      "separator",
-      "region",
-    ]);
-    isToolbarSaveIndicator = (element: Element) =>
-      element.matches(".tb-sync-dot, [data-tb-save]");
-    toggleAttributeIfChanged = (
-      element: Element,
-      attribute: string,
-      enabled: boolean,
-    ) => {
-      if (enabled !== element.hasAttribute(attribute)) {
-        element.toggleAttribute(attribute, enabled);
-      }
-    };
-    TOOLBAR_SCROLL_FOCUS_MARGIN = 48;
-    TOOLBAR_PADDLE_CLASS =
-      "absolute inset-y-0 z-10 flex w-6 items-center justify-center pointer-coarse:w-10";
-  };
-}

@@ -15,7 +15,7 @@ var OpenValue: Dynamic;
 var SvgArrowsHandler: Dynamic;
 var SvgArrowsDcArrowHeadFilledPattern: Dynamic;
 var SvgArrowsExec: Dynamic;
-function inspectSvgArrow(element?: Dynamic): Dynamic {
+function inspectSvgArrow(element: Element): Dynamic {
   let state: Dynamic = {
       defs: 1,
       title: 1,
@@ -103,7 +103,7 @@ function inspectSvgArrow(element?: Dynamic): Dynamic {
     commands[9] === "L" &&
     commands[12] === "L" &&
     [1, 2, 4, 5, 7, 8, 10, 11, 13, 14].every(
-      (index?: Dynamic): Dynamic => isNumeric(commands[index]),
+      (index: number): Dynamic => isNumeric(commands[index]),
     )
   )
     return (element.getAttribute("preserveAspectRatio") ||
@@ -379,7 +379,7 @@ function regenerateArrowHeadIds(
         !headKind ||
         ((value ??= [...svgRoot.querySelectorAll("marker")]),
         !value.some(
-          (element?: Dynamic): Dynamic =>
+          (element: Element): Dynamic =>
             element !== marker && element.getAttribute("id") === markerId,
         ))
       )
@@ -398,7 +398,7 @@ function regenerateArrowHeadIds(
   }
   return flag;
 }
-function inheritedSvgPaint(element?: Dynamic, propertyName?: Dynamic): Dynamic {
+function inheritedSvgPaint(element?: Element, propertyName?: Dynamic): Dynamic {
   for (
     let value: Dynamic = element;
     value;
@@ -420,14 +420,14 @@ function inheritedSvgPaint(element?: Dynamic, propertyName?: Dynamic): Dynamic {
   }
   return propertyName === "fill";
 }
-function inspectArrowHeadElement(element?: Dynamic): Dynamic {
+function inspectArrowHeadElement(element: Element): Dynamic {
   return inheritedSvgPaint(element, "fill")
     ? recognizeArrowHeadPath(element.getAttribute("d") ?? "")
     : inheritedSvgPaint(element, "stroke")
       ? "open"
       : null;
 }
-function inspectSvgArrowHeads(element?: Dynamic): Dynamic {
+function inspectSvgArrowHeads(element: Element): Dynamic {
   let value: Dynamic =
     element.tagName.toLowerCase() === "svg" ? inspectSvgArrow(element) : null;
   if (!value) return null;
@@ -564,7 +564,7 @@ export function installEditorSvgArrows(): () => void {
     SvgArrowsHandler = (kind?: Dynamic): Dynamic => "dc-arrow-head-" + kind;
     SvgArrowsDcArrowHeadFilledPattern =
       /dc-arrow-head-(filled|open)(-[0-9a-z]+)?/g;
-    SvgArrowsExec = (url?: Dynamic): Dynamic =>
+    SvgArrowsExec = (url: string): Dynamic =>
       /^\s*url\(\s*["']?#([^"')\s]+)["']?\s*\)\s*$/.exec(url ?? "")?.[1] ??
       null;
   };

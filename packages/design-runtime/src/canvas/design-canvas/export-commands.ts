@@ -20,6 +20,7 @@ import { captureArtboardPngsForExport, exportArtboardAsPng, exportArtboardSource
 import type { Dynamic } from "../../runtime-types";
 import type { CanvasArtboard, CanvasManifest } from "../manifest-history";
 import type { ExportArtboard } from "../../contracts/export";
+import type { Artboard } from "../../contracts/canvas";
 
 type Ref<T> = { current: T };
 type Setter<T> = (value: T | ((previous: T) => T)) => void;
@@ -522,7 +523,7 @@ export function useCanvasExportCommands({
           stopped: false,
         };
       const blockedArtboard: Dynamic = candidates.find(
-        (artboard?: Dynamic): Dynamic =>
+        (artboard: Artboard): Dynamic =>
           artboardEntriesRef.current.get(artboard.file)?.isBlocked(),
       );
       return blockedArtboard

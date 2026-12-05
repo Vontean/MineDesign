@@ -7,27 +7,42 @@ import { loadReactNamespace } from "../dependencies";
 import { COMPONENT_FILENAMES, DESIGN_SYSTEM_PATHS } from "../model/file-policy";
 import { toModuleNamespace } from "../module-helpers";
 
-var reactPreviewComponents: typeof import("react");
-var PREVIEW_PROJECT_PREFIX: string;
-var CARD_PROJECT_REFERENCE_PATTERN: RegExp;
-var BUNDLE_PROJECT_REFERENCE_PATTERN: RegExp;
-var hasRawProjectReferences: (
+const reactPreviewComponents: typeof import("react") = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const PREVIEW_PROJECT_PREFIX: string = "project/";
+const CARD_PROJECT_REFERENCE_PATTERN: RegExp = /(?:^|["'`(=,;\s])(?:\.\\?\/)*(?:_blob|project)\\?\//;
+const BUNDLE_PROJECT_REFERENCE_PATTERN: RegExp = /(?:["'`=]|\(\s*)(?:\.\\?\/)*(?:_blob|project)\\?\//;
+const hasRawProjectReferences: (
   text: string,
   kind: "card" | "bundle",
-) => boolean;
-var EXECUTABLE_SCRIPT_TYPE_PATTERN: RegExp;
-var SCRIPT_TAG_ATTRIBUTE_PATTERN: RegExp;
-var RELATIVE_SCRIPT_IMPORT_PATTERN: RegExp;
-var RELATIVE_IMPORT_MAP_PATTERN: RegExp;
-var PREVIEW_VALIDATION_BASE_URL: string;
-var BLOCKED_SCRIPT_SOURCE_GUIDANCE: string;
-var BLOCKED_SCRIPT_IMPORT_GUIDANCE: string;
-var RAW_PROJECT_REFERENCE_GUIDANCE: string;
-var PREVIEW_RUNNER_GLOBAL: string;
-var PREVIEW_RUNNER_PATH: string;
-var PREVIEW_RUNNER_REGISTRY_OPTIONS: Editor.PreviewRegistryOptions;
-var PREVIEW_RUNNER_BACKOFF_MS: number[];
-var componentPreviewPath: (name: string) => string;
+) => boolean = (text: string, kind: "card" | "bundle") =>
+  (kind === "card"
+    ? CARD_PROJECT_REFERENCE_PATTERN
+    : BUNDLE_PROJECT_REFERENCE_PATTERN
+  ).test(text);
+const EXECUTABLE_SCRIPT_TYPE_PATTERN: RegExp = /^(?:module|text\/(?:javascript(?:1\.[0-5])?|ecmascript|jscript|livescript|x-javascript|x-ecmascript)|application\/(?:javascript|ecmascript|x-javascript|x-ecmascript))?$/;
+const SCRIPT_TAG_ATTRIBUTE_PATTERN: RegExp = /(=?[^ \t\n\f\r=/>]+)[ \t\n\f\r]*(?:=[ \t\n\f\r]*(?:"([^"]*)"|'([^']*)'|([^ \t\n\f\r>]+)))?/g;
+const RELATIVE_SCRIPT_IMPORT_PATTERN: RegExp = /\bimport\s*(?:\(\s*)?["'`]\.{1,2}\/|\bfrom\s*["'`]\.{1,2}\//;
+const RELATIVE_IMPORT_MAP_PATTERN: RegExp = /:\s*"\.{1,2}\//;
+const PREVIEW_VALIDATION_BASE_URL: string = "https://card.invalid/0/0/";
+const BLOCKED_SCRIPT_SOURCE_GUIDANCE: string = 'Remove the tag if it loads components/bundle.js or a library: those are already provided. A script of the card’s own does not hold the preview when a plain <script src> tag names it under project/, outside components/lib/ and _vendor/, not called bundle.js or _ds_bundle.js, with no "&" or "\\" in the path, no <base> tag in the card, and the tag not written from a script’s text.';
+const BLOCKED_SCRIPT_IMPORT_GUIDANCE: string = "Remove the import (one inside a comment or a string counts too), or load the file with a plain <script src> tag.";
+const RAW_PROJECT_REFERENCE_GUIDANCE: string = 'Write the reference as "/_blob/<id>" or relative to the card';
+const PREVIEW_RUNNER_GLOBAL: string = "__dsPreviewRunner";
+const PREVIEW_RUNNER_PATH: string = "artifact-type/run.html";
+const PREVIEW_RUNNER_REGISTRY_OPTIONS: Editor.PreviewRegistryOptions = {
+  global: PREVIEW_RUNNER_GLOBAL,
+  tokenPrefix: "r",
+};
+const PREVIEW_RUNNER_BACKOFF_MS: number[] = [150, 300, 600, 1000, 2000];
+function componentPreviewPath(componentName: string): string {
+  return DESIGN_SYSTEM_PATHS.componentsDir +
+  componentName +
+  "/" +
+  COMPONENT_FILENAMES.preview;
+}
 function getOrCreatePreviewDocumentRegistry<Doc, State extends object>(
   environment: object,
   registryOptions: Editor.PreviewRegistryOptions,
@@ -467,47 +482,3 @@ export {
   trimScriptAttributeWhitespace,
   wasPreviewRunnerRecentlyTaken,
 };
-export function installEditorPreviewRunner(): () => void {
-  return () => {
-    reactPreviewComponents = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    PREVIEW_PROJECT_PREFIX = "project/";
-    CARD_PROJECT_REFERENCE_PATTERN =
-      /(?:^|["'`(=,;\s])(?:\.\\?\/)*(?:_blob|project)\\?\//;
-    BUNDLE_PROJECT_REFERENCE_PATTERN =
-      /(?:["'`=]|\(\s*)(?:\.\\?\/)*(?:_blob|project)\\?\//;
-    hasRawProjectReferences = (text: string, kind: "card" | "bundle") =>
-      (kind === "card"
-        ? CARD_PROJECT_REFERENCE_PATTERN
-        : BUNDLE_PROJECT_REFERENCE_PATTERN
-      ).test(text);
-    EXECUTABLE_SCRIPT_TYPE_PATTERN =
-      /^(?:module|text\/(?:javascript(?:1\.[0-5])?|ecmascript|jscript|livescript|x-javascript|x-ecmascript)|application\/(?:javascript|ecmascript|x-javascript|x-ecmascript))?$/;
-    SCRIPT_TAG_ATTRIBUTE_PATTERN =
-      /(=?[^ \t\n\f\r=/>]+)[ \t\n\f\r]*(?:=[ \t\n\f\r]*(?:"([^"]*)"|'([^']*)'|([^ \t\n\f\r>]+)))?/g;
-    RELATIVE_SCRIPT_IMPORT_PATTERN =
-      /\bimport\s*(?:\(\s*)?["'`]\.{1,2}\/|\bfrom\s*["'`]\.{1,2}\//;
-    RELATIVE_IMPORT_MAP_PATTERN = /:\s*"\.{1,2}\//;
-    PREVIEW_VALIDATION_BASE_URL = "https://card.invalid/0/0/";
-    BLOCKED_SCRIPT_SOURCE_GUIDANCE =
-      'Remove the tag if it loads components/bundle.js or a library: those are already provided. A script of the card’s own does not hold the preview when a plain <script src> tag names it under project/, outside components/lib/ and _vendor/, not called bundle.js or _ds_bundle.js, with no "&" or "\\" in the path, no <base> tag in the card, and the tag not written from a script’s text.';
-    BLOCKED_SCRIPT_IMPORT_GUIDANCE =
-      "Remove the import (one inside a comment or a string counts too), or load the file with a plain <script src> tag.";
-    RAW_PROJECT_REFERENCE_GUIDANCE =
-      'Write the reference as "/_blob/<id>" or relative to the card';
-    PREVIEW_RUNNER_GLOBAL = "__dsPreviewRunner";
-    PREVIEW_RUNNER_PATH = "artifact-type/run.html";
-    PREVIEW_RUNNER_REGISTRY_OPTIONS = {
-      global: PREVIEW_RUNNER_GLOBAL,
-      tokenPrefix: "r",
-    };
-    PREVIEW_RUNNER_BACKOFF_MS = [150, 300, 600, 1000, 2000];
-    componentPreviewPath = (componentName: string): string =>
-      DESIGN_SYSTEM_PATHS.componentsDir +
-      componentName +
-      "/" +
-      COMPONENT_FILENAMES.preview;
-  };
-}

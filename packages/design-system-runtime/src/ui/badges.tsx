@@ -7,312 +7,266 @@ import { toModuleNamespace } from "../module-helpers";
 import { cn, Icon, initializeClassNames, initializeIcons, isIconName, useTranslation } from "./interactions";
 import { getControlSizeAttributes, getDensitySizeIndex, initializeCdsRoot, useDensity } from "./overlays";
 
-var reactzV: typeof React;
-var jsxs_: typeof import("react/jsx-runtime");
-var badgeVariantClasses: Record<C.BadgeVariant, string>;
-var solidBadgeVariantClasses: Record<C.BadgeVariant, string>;
-var solidBadgeColorClasses: Record<C.AccentColor, string>;
-var tintedBadgeColorClasses: Record<C.AccentColor, string>;
-var badgeIconSpacingClasses: Record<"xs" | "sm" | "md", string>;
-var badgeLineHeightClasses: string;
-var badgeSizeByDensity: Record<
+const reactzV: typeof React = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxs_: typeof import("react/jsx-runtime") = toModuleNamespace(loadJsxNamespace(), 1);
+const badgeVariantClasses: Record<C.BadgeVariant, string> = {
+  neutral: "bg-neutral text-secondary",
+  accent: "bg-tint-blue text-accent",
+  success: "bg-tint-green text-tint-green",
+  warning: "bg-tint-yellow text-warning",
+  danger: "bg-tint-red text-danger",
+  pro: "bg-tint-violet text-pro",
+};
+const solidBadgeVariantClasses: Record<C.BadgeVariant, string> = {
+  neutral: "bg-gray-700 dark:bg-gray-550 text-gray-0",
+  accent: "bg-blue-500 text-gray-0",
+  success: "bg-green-500 text-gray-0",
+  warning: "bg-yellow-500 text-gray-0",
+  danger: "bg-red-450 text-gray-0",
+  pro: "bg-violet-450 text-gray-0",
+};
+const solidBadgeColorClasses: Record<C.AccentColor, string> = {
+  red: "bg-red-450 text-gray-0",
+  orange: "bg-orange-450 text-gray-0",
+  yellow: "bg-yellow-500 text-gray-0",
+  green: "bg-green-500 text-gray-0",
+  aqua: "bg-aqua-500 text-gray-0",
+  blue: "bg-blue-500 text-gray-0",
+  violet: "bg-violet-450 text-gray-0",
+  magenta: "bg-magenta-450 text-gray-0",
+};
+const tintedBadgeColorClasses: Record<C.AccentColor, string> = {
+  red: "bg-tint-red text-tint-red",
+  orange: "bg-tint-orange text-tint-orange",
+  yellow: "bg-tint-yellow text-tint-yellow",
+  green: "bg-tint-green text-tint-green",
+  aqua: "bg-tint-aqua text-tint-aqua",
+  blue: "bg-tint-blue text-tint-blue",
+  violet: "bg-tint-violet text-tint-violet",
+  magenta: "bg-tint-magenta text-tint-magenta",
+};
+const badgeIconSpacingClasses: Record<"xs" | "sm" | "md", string> = {
+  xs: "ml-[calc((var(--cds-h-control-nested)-calc(0.75rem*var(--cds-rem-scale,1)))/2-var(--cds-pad-sm)+1px)] mr-[-0.8px] shrink-0",
+  sm: "ml-[calc((var(--cds-h-control-nested)-calc(1rem*var(--cds-rem-scale,1)))/2-var(--cds-pad-sm)+1px)] mr-[-0.8px] shrink-0",
+  md: "ml-[calc((var(--cds-h-control-nested)-calc(1.25rem*var(--cds-rem-scale,1)))/2-var(--cds-pad-sm)+1px)] mr-[-0.8px] shrink-0",
+};
+const badgeLineHeightClasses: string = "leading-[calc(0.75rem*var(--cds-rem-scale,1))] py-[0.125em] -my-[0.125em]";
+const badgeSizeByDensity: Record<
   C.Density,
   Record<C.ControlSize, "xs" | "sm" | "md">
->;
-var Badge: C.ForwardComponent<HTMLSpanElement, C.BadgeProps>;
-var reactForUiBadges: typeof React;
-var jsxMu: typeof import("react/jsx-runtime");
-var counterVariantClasses: Record<Exclude<C.BadgeVariant, "pro">, string>;
-var counterFillClasses: Record<Exclude<C.BadgeVariant, "pro">, string>;
-var Counter: C.ForwardComponent<HTMLSpanElement, C.CounterProps>;
-function isBadgeVariant(
-  variant: C.BadgeVariant | C.AccentColor,
-): variant is C.BadgeVariant {
-  return Object.hasOwn(badgeVariantClasses, variant);
-}
-export {
-  Badge,
-  badgeIconSpacingClasses,
-  badgeLineHeightClasses,
-  badgeSizeByDensity,
-  badgeVariantClasses,
-  Counter,
-  counterFillClasses,
-  counterVariantClasses,
-  isBadgeVariant,
-  jsxMu,
-  jsxs_,
-  reactForUiBadges,
-  reactzV,
-  solidBadgeColorClasses,
-  solidBadgeVariantClasses,
-  tintedBadgeColorClasses,
+> = {
+  comfortable: {
+    lg: "md",
+    base: "sm",
+    sm: "sm",
+    xs: "xs",
+    xxs: "xs",
+  },
+  compact: {
+    lg: "sm",
+    base: "xs",
+    sm: "xs",
+    xs: "xs",
+    xxs: "xs",
+  },
 };
-export function installUiBadges(): () => void {
-  return () => {
-    initializeCdsRoot();
-    initializeIcons();
-    reactzV = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxs_ = toModuleNamespace(loadJsxNamespace(), 1);
-    badgeVariantClasses = {
-      neutral: "bg-neutral text-secondary",
-      accent: "bg-tint-blue text-accent",
-      success: "bg-tint-green text-tint-green",
-      warning: "bg-tint-yellow text-warning",
-      danger: "bg-tint-red text-danger",
-      pro: "bg-tint-violet text-pro",
-    };
-    solidBadgeVariantClasses = {
-      neutral: "bg-gray-700 dark:bg-gray-550 text-gray-0",
-      accent: "bg-blue-500 text-gray-0",
-      success: "bg-green-500 text-gray-0",
-      warning: "bg-yellow-500 text-gray-0",
-      danger: "bg-red-450 text-gray-0",
-      pro: "bg-violet-450 text-gray-0",
-    };
-    solidBadgeColorClasses = {
-      red: "bg-red-450 text-gray-0",
-      orange: "bg-orange-450 text-gray-0",
-      yellow: "bg-yellow-500 text-gray-0",
-      green: "bg-green-500 text-gray-0",
-      aqua: "bg-aqua-500 text-gray-0",
-      blue: "bg-blue-500 text-gray-0",
-      violet: "bg-violet-450 text-gray-0",
-      magenta: "bg-magenta-450 text-gray-0",
-    };
-    tintedBadgeColorClasses = {
-      red: "bg-tint-red text-tint-red",
-      orange: "bg-tint-orange text-tint-orange",
-      yellow: "bg-tint-yellow text-tint-yellow",
-      green: "bg-tint-green text-tint-green",
-      aqua: "bg-tint-aqua text-tint-aqua",
-      blue: "bg-tint-blue text-tint-blue",
-      violet: "bg-tint-violet text-tint-violet",
-      magenta: "bg-tint-magenta text-tint-magenta",
-    };
-    badgeIconSpacingClasses = {
-      xs: "ml-[calc((var(--cds-h-control-nested)-calc(0.75rem*var(--cds-rem-scale,1)))/2-var(--cds-pad-sm)+1px)] mr-[-0.8px] shrink-0",
-      sm: "ml-[calc((var(--cds-h-control-nested)-calc(1rem*var(--cds-rem-scale,1)))/2-var(--cds-pad-sm)+1px)] mr-[-0.8px] shrink-0",
-      md: "ml-[calc((var(--cds-h-control-nested)-calc(1.25rem*var(--cds-rem-scale,1)))/2-var(--cds-pad-sm)+1px)] mr-[-0.8px] shrink-0",
-    };
-    badgeLineHeightClasses =
-      "leading-[calc(0.75rem*var(--cds-rem-scale,1))] py-[0.125em] -my-[0.125em]";
-    badgeSizeByDensity = {
-      comfortable: {
-        lg: "md",
-        base: "sm",
-        sm: "sm",
-        xs: "xs",
-        xxs: "xs",
-      },
-      compact: {
-        lg: "sm",
-        base: "xs",
-        sm: "xs",
-        xs: "xs",
-        xxs: "xs",
-      },
-    };
-    Badge = reactzV.forwardRef(
-      (
+const Badge: C.ForwardComponent<HTMLSpanElement, C.BadgeProps> = reactzV.forwardRef(
+  (
+    {
+      variant: variant,
+      icon: icon,
+      iconOnly = false,
+      onRemove: onRemove,
+      removeLabel: removeLabel,
+      removeRender: removeRender,
+      bold: bold,
+      size: size,
+      truncate: truncate,
+      className: className,
+      children: children,
+      ...props
+    }: C.BadgeProps,
+    ref: React.ForwardedRef<HTMLSpanElement>,
+  ) => {
+    let value = variant ?? "accent",
+      defaultRemoveLabel: string = useTranslation(
+        "removeItem",
+        uiMessage("design-system.badges.removeItem", { item: typeof children === "string" ? children : uiMessage("design-system.badges.item") }),
         {
-          variant: variant,
-          icon: icon,
-          iconOnly = false,
-          onRemove: onRemove,
-          removeLabel: removeLabel,
-          removeRender: removeRender,
-          bold: bold,
-          size: size,
-          truncate: truncate,
-          className: className,
-          children: children,
-          ...props
-        }: C.BadgeProps,
-        ref: React.ForwardedRef<HTMLSpanElement>,
-      ) => {
-        let value = variant ?? "accent",
-          defaultRemoveLabel: string = useTranslation(
-            "removeItem",
-            uiMessage("design-system.badges.removeItem", { item: typeof children === "string" ? children : uiMessage("design-system.badges.item") }),
-            {
-              item: typeof children === "string" ? children : "item",
-            },
-          ),
-          density: C.Density = useDensity(),
-          iconSize = badgeSizeByDensity[density][size ?? "base"],
-          length = reactzV.Children.toArray(children).length,
-          iconClasses =
-            !iconOnly &&
-            (length > 0 || onRemove !== undefined || removeRender !== undefined)
-              ? badgeIconSpacingClasses[iconSize]
-              : "shrink-0",
-          labelClasses =
-            (size === "xxs"
-              ? 1
-              : getDensitySizeIndex(density, size)) === 1
-              ? badgeLineHeightClasses
-              : "pb-[0.05em]",
-          removeButtonLabel = removeLabel || defaultRemoveLabel,
-          badgeClassName = clsx(
-            "cds-reset relative inline-flex shrink-0 items-center justify-center",
-            "before:absolute before:left-[-2px] before:top-1/2 before:-translate-y-1/2 before:content-['']",
-            "before:h-[max(24px,100%)] before:w-[max(24px,calc(100%+2px))]",
-            "size-[max(calc(var(--cds-h-control-nested)-calc(0.375rem*var(--cds-rem-scale,1))),calc(0.75rem*var(--cds-rem-scale,1)))]",
-            "rounded-[calc(var(--cds-h-control-nested)/4-min(calc(0.1875rem*var(--cds-rem-scale,1)),(var(--cds-h-control-nested)-calc(0.75rem*var(--cds-rem-scale,1)))/2))]",
-            "-ml-0.5 mr-[calc(min(calc(0.1875rem*var(--cds-rem-scale,1)),(var(--cds-h-control-nested)-calc(0.75rem*var(--cds-rem-scale,1)))/2)-var(--cds-pad-sm))]",
-            "text-current outline-none focus-visible:outline-hidden",
-            "[--cds-badge-x-wght:577.8] hover:[--cds-badge-x-wght:700]",
-            "transition-[color,background-color,box-shadow,--cds-badge-x-wght]",
-            bold === true
-              ? "hover:bg-[color-mix(in_srgb,currentColor_20%,transparent)]"
-              : "hover:bg-[color-mix(in_srgb,currentColor_10%,transparent)]",
-            "focus-visible:shadow-focus",
-          ),
-          {
-            className: customClassName,
-            ...slotProps
-          }: React.ComponentPropsWithoutRef<"button"> = Object.fromEntries(
-            Object.entries<unknown>(removeRender?.props ?? {}).filter(
-              ([, propertyValue]: [string, unknown]) => propertyValue !== undefined,
+          item: typeof children === "string" ? children : "item",
+        },
+      ),
+      density: C.Density = useDensity(),
+      iconSize = badgeSizeByDensity[density][size ?? "base"],
+      length = reactzV.Children.toArray(children).length,
+      iconClasses =
+        !iconOnly &&
+        (length > 0 || onRemove !== undefined || removeRender !== undefined)
+          ? badgeIconSpacingClasses[iconSize]
+          : "shrink-0",
+      labelClasses =
+        (size === "xxs"
+          ? 1
+          : getDensitySizeIndex(density, size)) === 1
+          ? badgeLineHeightClasses
+          : "pb-[0.05em]",
+      removeButtonLabel = removeLabel || defaultRemoveLabel,
+      badgeClassName = clsx(
+        "cds-reset relative inline-flex shrink-0 items-center justify-center",
+        "before:absolute before:left-[-2px] before:top-1/2 before:-translate-y-1/2 before:content-['']",
+        "before:h-[max(24px,100%)] before:w-[max(24px,calc(100%+2px))]",
+        "size-[max(calc(var(--cds-h-control-nested)-calc(0.375rem*var(--cds-rem-scale,1))),calc(0.75rem*var(--cds-rem-scale,1)))]",
+        "rounded-[calc(var(--cds-h-control-nested)/4-min(calc(0.1875rem*var(--cds-rem-scale,1)),(var(--cds-h-control-nested)-calc(0.75rem*var(--cds-rem-scale,1)))/2))]",
+        "-ml-0.5 mr-[calc(min(calc(0.1875rem*var(--cds-rem-scale,1)),(var(--cds-h-control-nested)-calc(0.75rem*var(--cds-rem-scale,1)))/2)-var(--cds-pad-sm))]",
+        "text-current outline-none focus-visible:outline-hidden",
+        "[--cds-badge-x-wght:577.8] hover:[--cds-badge-x-wght:700]",
+        "transition-[color,background-color,box-shadow,--cds-badge-x-wght]",
+        bold === true
+          ? "hover:bg-[color-mix(in_srgb,currentColor_20%,transparent)]"
+          : "hover:bg-[color-mix(in_srgb,currentColor_10%,transparent)]",
+        "focus-visible:shadow-focus",
+      ),
+      {
+        className: customClassName,
+        ...slotProps
+      }: React.ComponentPropsWithoutRef<"button"> = Object.fromEntries(
+        Object.entries<unknown>(removeRender?.props ?? {}).filter(
+          ([, propertyValue]: [string, unknown]) => propertyValue !== undefined,
+        ),
+      ),
+      badgeContent = (
+        <Icon
+          name={"X"}
+          size={"xs"}
+          style={{
+            fontVariationSettings:
+              "'opsz' 12, 'wght' var(--cds-badge-x-wght, 577.8)",
+          }}
+        />
+      ),
+      removeButton =
+        removeRender !== undefined
+          ? reactzV.cloneElement(
+              removeRender,
+              baseMergeProps(
+                {
+                  className: cn(badgeClassName, customClassName),
+                  "aria-label": removeButtonLabel,
+                  children: badgeContent,
+                },
+                slotProps,
+              ),
+            )
+          : onRemove !== undefined && (
+              <button
+                type={"button"}
+                aria-label={removeButtonLabel}
+                onClick={(event: React.MouseEvent<HTMLButtonElement>) => {
+                  event.stopPropagation();
+                  onRemove();
+                }}
+                onKeyDown={(
+                  event: React.KeyboardEvent<HTMLButtonElement>,
+                ) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.stopPropagation();
+                  }
+                }}
+                onKeyUp={(
+                  event: React.KeyboardEvent<HTMLButtonElement>,
+                ) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.stopPropagation();
+                  }
+                }}
+                className={badgeClassName}
+              >
+                {badgeContent}
+              </button>
             ),
-          ),
-          badgeContent = (
-            <Icon
-              name={"X"}
-              size={"xs"}
-              style={{
-                fontVariationSettings:
-                  "'opsz' 12, 'wght' var(--cds-badge-x-wght, 577.8)",
-              }}
-            />
-          ),
-          removeButton =
-            removeRender !== undefined
-              ? reactzV.cloneElement(
-                  removeRender,
-                  baseMergeProps(
-                    {
-                      className: cn(badgeClassName, customClassName),
-                      "aria-label": removeButtonLabel,
-                      children: badgeContent,
-                    },
-                    slotProps,
-                  ),
-                )
-              : onRemove !== undefined && (
-                  <button
-                    type={"button"}
-                    aria-label={removeButtonLabel}
-                    onClick={(event: React.MouseEvent<HTMLButtonElement>) => {
-                      event.stopPropagation();
-                      onRemove();
-                    }}
-                    onKeyDown={(
-                      event: React.KeyboardEvent<HTMLButtonElement>,
-                    ) => {
-                      if (event.key === "Enter" || event.key === " ") {
-                        event.stopPropagation();
-                      }
-                    }}
-                    onKeyUp={(
-                      event: React.KeyboardEvent<HTMLButtonElement>,
-                    ) => {
-                      if (event.key === "Enter" || event.key === " ") {
-                        event.stopPropagation();
-                      }
-                    }}
-                    className={badgeClassName}
-                  >
-                    {badgeContent}
-                  </button>
-                ),
-          usesNamedVariant = isBadgeVariant(value),
-          variantClassName =
-            bold === true
-              ? usesNamedVariant
-                ? solidBadgeVariantClasses[value as C.BadgeVariant]
-                : solidBadgeColorClasses[value as C.AccentColor]
-              : usesNamedVariant
-                ? badgeVariantClasses[value as C.BadgeVariant]
-                : tintedBadgeColorClasses[value as C.AccentColor];
-        return (
-          <span
-            ref={ref}
-            data-cds={"Badge"}
-            role={iconOnly ? "img" : undefined}
-            {...(size === "xxs"
-              ? {
-                  "data-step": "1",
-                }
-              : getControlSizeAttributes(size))}
-            {...props}
-            className={cn(
-              "inline-flex items-center gap-1 align-middle h-control-nested whitespace-nowrap rounded-chip",
-              iconOnly
-                ? "aspect-square w-control-nested justify-center px-0"
-                : "px-sm",
-              "font-sans text-caption font-medium leading-[round(1.25em,1px)]",
-              truncate ? "min-w-0" : "shrink-0",
-              variantClassName,
-              className,
-            )}
-          >
-            {[typeof icon !== "number" &&
-                icon &&
-                (isIconName(icon) ? (
-                  <Icon name={icon} size={iconSize} className={iconClasses} />
-                ) : (
-                  <span
-                    aria-hidden={true}
-                    className={cn("inline-flex", iconClasses)}
-                  >
-                    {icon}
-                  </span>
-                )), truncate ? (
-                <span
-                  className={cn(
-                    labelClasses,
-                    "min-w-0 overflow-x-clip text-ellipsis whitespace-nowrap",
-                  )}
-                >
-                  {children}
-                </span>
-              ) : length === 1 ? (
-                <span className={labelClasses}>{children}</span>
-              ) : (
-                children
-              ), removeButton]}
-          </span>
-        );
-      },
+      usesNamedVariant = isBadgeVariant(value),
+      variantClassName =
+        bold === true
+          ? usesNamedVariant
+            ? solidBadgeVariantClasses[value as C.BadgeVariant]
+            : solidBadgeColorClasses[value as C.AccentColor]
+          : usesNamedVariant
+            ? badgeVariantClasses[value as C.BadgeVariant]
+            : tintedBadgeColorClasses[value as C.AccentColor];
+    return (
+      <span
+        ref={ref}
+        data-cds={"Badge"}
+        role={iconOnly ? "img" : undefined}
+        {...(size === "xxs"
+          ? {
+              "data-step": "1",
+            }
+          : getControlSizeAttributes(size))}
+        {...props}
+        className={cn(
+          "inline-flex items-center gap-1 align-middle h-control-nested whitespace-nowrap rounded-chip",
+          iconOnly
+            ? "aspect-square w-control-nested justify-center px-0"
+            : "px-sm",
+          "font-sans text-caption font-medium leading-[round(1.25em,1px)]",
+          truncate ? "min-w-0" : "shrink-0",
+          variantClassName,
+          className,
+        )}
+      >
+        {[typeof icon !== "number" &&
+            icon &&
+            (isIconName(icon) ? (
+              <Icon name={icon} size={iconSize} className={iconClasses} />
+            ) : (
+              <span
+                aria-hidden={true}
+                className={cn("inline-flex", iconClasses)}
+              >
+                {icon}
+              </span>
+            )), truncate ? (
+            <span
+              className={cn(
+                labelClasses,
+                "min-w-0 overflow-x-clip text-ellipsis whitespace-nowrap",
+              )}
+            >
+              {children}
+            </span>
+          ) : length === 1 ? (
+            <span className={labelClasses}>{children}</span>
+          ) : (
+            children
+          ), removeButton]}
+      </span>
     );
-    Badge.displayName = "Badge";
-    initializeClassNames();
-    initializeCdsRoot();
-    reactForUiBadges = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxMu = toModuleNamespace(loadJsxNamespace(), 1);
-    counterVariantClasses = {
-      neutral: "bg-neutral text-secondary",
-      accent: "bg-fill-accent text-on-accent",
-      success: "bg-green-500 text-gray-0",
-      warning: "bg-fill-warning text-yellow-750",
-      danger: "bg-fill-danger text-on-danger",
-    };
-    counterFillClasses = {
-      neutral: "bg-fill-control",
-      accent: "bg-fill-accent",
-      success: "bg-fill-success",
-      warning: "bg-fill-warning",
-      danger: "bg-fill-danger",
-    };
-    Counter = reactForUiBadges.forwardRef(
+  },
+);
+const reactForUiBadges: typeof React = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxMu: typeof import("react/jsx-runtime") = toModuleNamespace(loadJsxNamespace(), 1);
+const counterVariantClasses: Record<Exclude<C.BadgeVariant, "pro">, string> = {
+  neutral: "bg-neutral text-secondary",
+  accent: "bg-fill-accent text-on-accent",
+  success: "bg-green-500 text-gray-0",
+  warning: "bg-fill-warning text-yellow-750",
+  danger: "bg-fill-danger text-on-danger",
+};
+const counterFillClasses: Record<Exclude<C.BadgeVariant, "pro">, string> = {
+  neutral: "bg-fill-control",
+  accent: "bg-fill-accent",
+  success: "bg-fill-success",
+  warning: "bg-fill-warning",
+  danger: "bg-fill-danger",
+};
+const Counter: C.ForwardComponent<HTMLSpanElement, C.CounterProps> = reactForUiBadges.forwardRef(
       (
         {
           value: count,
@@ -371,6 +325,36 @@ export function installUiBadges(): () => void {
         );
       },
     );
+function isBadgeVariant(
+  variant: C.BadgeVariant | C.AccentColor,
+): variant is C.BadgeVariant {
+  return Object.hasOwn(badgeVariantClasses, variant);
+}
+export {
+  Badge,
+  badgeIconSpacingClasses,
+  badgeLineHeightClasses,
+  badgeSizeByDensity,
+  badgeVariantClasses,
+  Counter,
+  counterFillClasses,
+  counterVariantClasses,
+  isBadgeVariant,
+  jsxMu,
+  jsxs_,
+  reactForUiBadges,
+  reactzV,
+  solidBadgeColorClasses,
+  solidBadgeVariantClasses,
+  tintedBadgeColorClasses,
+};
+export function installUiBadges(): () => void {
+  return () => {
+    initializeCdsRoot();
+    initializeIcons();
+    Badge.displayName = "Badge";
+    initializeClassNames();
+    initializeCdsRoot();
     Counter.displayName = "Counter";
   };
 }

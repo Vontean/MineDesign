@@ -10,7 +10,7 @@ import {
   navigationProbeAttemptsAfterEdit,
 } from "./compilation-cache";
 import { refreshDesktopRendering } from "./desktop-refresh";
-import { isFrameCaptureDocument } from "./frame-environment";
+import { isFrameCaptureDocument } from "../platform/frame-environment";
 import { markDesignFramesReady, unblockDesignFramesReady } from "./frame-readiness";
 
 type FrameRef = { current: HTMLIFrameElement | null };

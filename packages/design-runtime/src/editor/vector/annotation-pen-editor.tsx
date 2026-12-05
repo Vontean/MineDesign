@@ -67,7 +67,7 @@ function AnnotationPenEditor({
     }),
     commitPath: Dynamic = (
       bounds?: Dynamic,
-      path?: Dynamic,
+      path?: string,
       isFinal?: Dynamic,
     ): Dynamic => {
       setPathState({
@@ -91,7 +91,7 @@ function AnnotationPenEditor({
       onChange(currentBounds, false);
     },
     serializeCandidate: Dynamic = (
-      path?: Dynamic,
+      path?: string,
       includeCommands: Dynamic = false,
     ): Dynamic => {
       let serializedBounds: Dynamic = serializeVectorPathBounds(

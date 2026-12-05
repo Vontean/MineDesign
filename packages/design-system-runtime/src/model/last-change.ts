@@ -5,17 +5,17 @@ import type { UploadFontInput } from "../contracts/application";
 import type { LastChange } from "../contracts";
 import { parseManifest } from "./file-table";
 
-var MAX_CHANGE_AUTHOR_LENGTH: number;
-var MAX_CHANGE_VIA_LENGTH: number;
-var MAX_CHANGE_NOTE_LENGTH: number;
-var MAX_CHANGE_EXTRA_KEYS: number;
-var MAX_CHANGE_EXTRA_VALUE_LENGTH: number;
-var CHANGE_EXTRA_KEY_PATTERN: RegExp;
-var CHANGE_STANDARD_KEYS: Set<string>;
-var isChangeMetadataObject: (
-  input: unknown,
-) => input is Record<string, unknown>;
-var CHANGE_UNSAFE_CHARACTER_PATTERN: RegExp;
+const MAX_CHANGE_AUTHOR_LENGTH: number = 200;
+const MAX_CHANGE_VIA_LENGTH: number = 120;
+const MAX_CHANGE_NOTE_LENGTH: number = 280;
+const MAX_CHANGE_EXTRA_KEYS: number = 16;
+const MAX_CHANGE_EXTRA_VALUE_LENGTH: number = 500;
+const CHANGE_EXTRA_KEY_PATTERN: RegExp = /^[A-Za-z0-9_.-]{1,40}$/;
+const CHANGE_STANDARD_KEYS: Set<string> = new Set(["by", "via", "at", "note"]);
+function isChangeMetadataObject(candidate: unknown): candidate is Record<string, unknown> {
+  return typeof candidate === "object" && candidate !== null && !Array.isArray(candidate);
+}
+const CHANGE_UNSAFE_CHARACTER_PATTERN: RegExp = /[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069\u2028\u2029]+/g;
 function sanitizeChangeMetadataText(candidate: unknown): string {
   if (typeof candidate === "string") {
     return candidate
@@ -199,20 +199,3 @@ export {
   sanitizeChangeMetadataText,
   serializeLastChange,
 };
-export function installModelLastChange(): () => void {
-  return () => {
-    MAX_CHANGE_AUTHOR_LENGTH = 200;
-    MAX_CHANGE_VIA_LENGTH = 120;
-    MAX_CHANGE_NOTE_LENGTH = 280;
-    MAX_CHANGE_EXTRA_KEYS = 16;
-    MAX_CHANGE_EXTRA_VALUE_LENGTH = 500;
-    CHANGE_EXTRA_KEY_PATTERN = /^[A-Za-z0-9_.-]{1,40}$/;
-    CHANGE_STANDARD_KEYS = new Set(["by", "via", "at", "note"]);
-    isChangeMetadataObject = (
-      candidate: unknown,
-    ): candidate is Record<string, unknown> =>
-      typeof candidate === "object" && candidate !== null && !Array.isArray(candidate);
-    CHANGE_UNSAFE_CHARACTER_PATTERN =
-      /[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069\u2028\u2029]+/g;
-  };
-}

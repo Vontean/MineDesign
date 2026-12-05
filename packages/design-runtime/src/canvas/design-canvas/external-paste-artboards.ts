@@ -78,7 +78,7 @@ export async function pasteExternalArtboards(
       droppedSvgCount: Dynamic = includeCode
         ? 0
         : Object.keys(parsedClipboard.files).filter(
-            (path?: Dynamic): Dynamic => /\.svg$/i.test(path),
+            (path: string): Dynamic => /\.svg$/i.test(path),
           ).length +
           Object.values(parsedClipboard.assets).filter(
             (data?: Dynamic): Dynamic =>
@@ -91,7 +91,7 @@ export async function pasteExternalArtboards(
                 ...Object.keys(getDesignSystemFiles()),
                 ...getAllFileReferencePaths(),
               ].map(
-                (path?: Dynamic): Dynamic =>
+                (path: string): Dynamic =>
                   path.startsWith(ProjectValue)
                     ? path.slice(ProjectValue.length)
                     : path,
@@ -164,7 +164,7 @@ export async function pasteExternalArtboards(
           : imageUrls.set(path, url));
     let existingFileNamesLower: Dynamic = new Set(
       Object.keys(document.store.content().files).map(
-        (path?: Dynamic): Dynamic => path.toLowerCase(),
+        (path: string): Dynamic => path.toLowerCase(),
       ),
     );
     for (let path of skippedImages as Dynamic)

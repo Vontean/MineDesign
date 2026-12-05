@@ -10,8 +10,12 @@ const run = async (command, args, cwd) => (await exec(command, args, { cwd, maxB
 
 // 与 package.json 的 build 脚本同序；用当前 Node 运行，不依赖宿主的 PATH 里有 npm。
 async function buildAll(root) {
-  for (const script of ['scripts/build-brand-icons.mjs', 'apps/design-editor/build.mjs', 'apps/design-system-editor/build.mjs', 'scripts/build.mjs'])
-    await run(process.execPath, [script], root);
+  for (const script of [
+    'scripts/build-brand-icons.mjs',
+    'apps/design-editor/build.mjs',
+    'apps/design-system-editor/build.mjs',
+    'scripts/build.mjs',
+  ]) await run(process.execPath, [script], root);
 }
 async function installDependencies(root) {
   const npm = path.join(path.dirname(process.execPath), 'npm');
@@ -28,7 +32,9 @@ async function registryLatest(name) {
 }
 const newer = (a, b) => {
   const [x, y] = [a, b].map(v => v.split('.').map(Number));
-  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i];
+  for (let i = 0; i < 3; i++) {
+    if (x[i] !== y[i]) return x[i] > y[i];
+  }
   return false;
 };
 async function fileHash(file) {
@@ -44,7 +50,21 @@ async function fileHash(file) {
  * 为 npm（npm 安装，生产版）时查 npm 上的 latest，用全局安装换成新版本，再重新登记 Codex 插件。
  * 任务状态写在 statusFile，后端重新加载后仍可读到结果。build、install、reload 等可替换，测试用真实 git 仓库但不真正构建。
  */
-export function createUpdates({ root, statusFile, source = 'git', build = buildAll, install = installDependencies, latest: latestOf = registryLatest, installRelease = npmInstallGlobal, registerPlugin = () => run(process.execPath, [path.join(root, 'scripts/install-local.mjs')], root), reload = async () => {} }) {
+export function createUpdates({
+  root,
+  statusFile,
+  source = 'git',
+  build = buildAll,
+  install = installDependencies,
+  latest: latestOf = registryLatest,
+  installRelease = npmInstallGlobal,
+  registerPlugin = () => run(
+    process.execPath,
+    [path.join(root, 'scripts/install-local.mjs')],
+    root,
+  ),
+  reload = async () => {},
+}) {
   const git = (...args) => run('git', args, root);
   let running = null;
 
@@ -93,7 +113,11 @@ export function createUpdates({ root, statusFile, source = 'git', build = buildA
     }
     const job = await readJob();
     // 进程重启后遗留的 running 已经不会完成
-    return { version: await version(), status, job: job.state === 'running' && !running ? { state: 'failed', error: 'interrupted' } : job };
+    return {
+      version: await version(),
+      status,
+      job: job.state === 'running' && !running ? { state: 'failed', error: 'interrupted' } : job,
+    };
   }
 
   async function npmSteps() {

@@ -8,8 +8,17 @@ import { loadReactNamespace } from "../dependencies";
 import { showEditorNotification } from "./editable-name";
 import { toModuleNamespace } from "../module-helpers";
 
-var reactAssetGroupEditor: typeof import("react");
-var summarizeChangedFileNames: (names: string[]) => string;
+const reactAssetGroupEditor: typeof import("react") = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const summarizeChangedFileNames: (names: string[]) => string = (names: string[]) =>
+  names.length <= 3
+    ? names.join(", ")
+    : names.slice(0, 3).join(", ") +
+      " and " +
+      String(names.length - 3) +
+      " more";
 function performDesignSystemEdit(
   editDocument: Editor.DesignSystemEditPreparation,
   edit: Application.ContentMutation,
@@ -71,18 +80,3 @@ export {
   reactAssetGroupEditor,
   summarizeChangedFileNames,
 };
-export function installEditorEditDispatch(): () => void {
-  return () => {
-    reactAssetGroupEditor = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    summarizeChangedFileNames = (names: string[]) =>
-      names.length <= 3
-        ? names.join(", ")
-        : names.slice(0, 3).join(", ") +
-          " and " +
-          String(names.length - 3) +
-          " more";
-  };
-}

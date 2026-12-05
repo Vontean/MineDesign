@@ -124,7 +124,7 @@ Ticket #38（2026-11-23）把入口里的完整职责继续收进领域模块，
 
 | 运行位置 | 模块 | 职责 |
 | --- | --- | --- |
-| 画布编辑器 | `canvas/page-operations.ts` | 分配新页面的 ID 和名称，生成更新后的清单与撤销步骤。 |
+| 画布编辑器 | `canvas/page-operations.ts` | 分配新页面的 ID 和名称，生成更新后的清单与撤销步骤；记录删除页面前的对象快照，并在撤销时恢复页面。 |
 | 画布编辑器 | `canvas/design-canvas/page-menu.ts`、`page-navigation.ts` | 管理页面菜单的焦点和 Escape 关闭入口。切页、跨页聚焦、旧选区清除和落点选择由导航模块协调。新页就绪后放置首张画板并按需调整镜头。 |
 | 画布编辑器 | `canvas/design-canvas/pages.tsx` | 渲染页面菜单，处理创建、重命名和删除页面，确认删除范围并恢复菜单焦点。 |
 | 画布编辑器 | `canvas/empty-notice.tsx` | 根据页面内容和编辑状态显示空画布提示及创建状态播报。 |
@@ -191,7 +191,7 @@ Ticket #38（2026-11-23）把入口里的完整职责继续收进领域模块，
 | 画布编辑器 | `canvas/design-canvas/inspector-actions.ts` | 将属性改动和拖动手势转发给选中的画板，提供文字、链接、裁剪与素材替换入口。 |
 | 画布编辑器 | `canvas/design-canvas/inspector-media.ts` | 处理属性面板的图片与视频替换，校验文件和目标并上传素材。 |
 | 画布编辑器 | `canvas/design-canvas/annotation-commands.ts` | 创建、复制与删除画布注释和形状，处理页面归属、选择与撤销记录。 |
-| 画布编辑器 | `canvas/design-canvas/manifest-history-session.ts`、`history.tsx` | 维护作品级撤销栈，核对画板的编辑深度，合并连续操作，并应用页面、画板和批注的清单变更。 |
+| 画布编辑器 | `canvas/design-canvas/manifest-history-session.ts`、`history.tsx` | 由 `ManifestHistoryStacks` 保管作品级撤销栈，核对画板的编辑深度，合并连续操作，并应用页面、画板和批注的清单变更。 |
 | 画布编辑器 | `canvas/design-canvas/session-history.ts` | 协调属性面板和画板的撤销与重做，承接画板历史的推入、撤回、应用与挤出事务。保存离开画板时的编辑历史，跨页撤销时载入对应画板，合并过期历史提醒。 |
 | 画布编辑器 | `canvas/design-canvas/save.ts` | 登记待保存会话，协调保存与自动重试，处理退出时的写回和下次打开作品的视图。 |
 | 画布编辑器 | `canvas/design-canvas/external-paste.ts` 及同名前缀模块 | 外部剪贴板粘贴统一管理并发、退出取消和等待清理。分别处理说明与图片、画板信任确认、资源传输、文件和清单写入、历史及结果提示。 |

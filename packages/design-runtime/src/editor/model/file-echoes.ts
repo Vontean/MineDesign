@@ -10,7 +10,7 @@ var ModelFileEchoesRegistry: Dynamic;
 var expectedChangesByProject: Dynamic;
 var ModelFileEchoesResolvedValue: Dynamic;
 var landedChangesByProject: Dynamic;
-function normalizeSmartPunctuation(text?: Dynamic): Dynamic {
+function normalizeSmartPunctuation(text: string): Dynamic {
   return text
     .replace(/[\u2018\u2019\u201A\u201B\u2039\u203A]/g, "'")
     .replace(/[\u201C\u201D\u201E\u201F\u00AB\u00BB]/g, '"')
@@ -23,7 +23,7 @@ function normalizeSmartPunctuation(text?: Dynamic): Dynamic {
     )
     .replace(/#/g, "");
 }
-function normalizeProjectFilePath(filePath?: Dynamic): Dynamic {
+function normalizeProjectFilePath(filePath: string): Dynamic {
   let segments: Dynamic = [];
   for (let segment of filePath.split("/") as Dynamic)
     if (!(segment === "" || segment === ".")) {
@@ -38,7 +38,7 @@ function normalizeProjectFilePath(filePath?: Dynamic): Dynamic {
     ? ""
     : [...segments, normalizeSmartPunctuation(fileName)].join("/");
 }
-function expectLocalFileEcho(filePath?: Dynamic, count: Dynamic = 1): Dynamic {
+function expectLocalFileEcho(filePath?: string, count: Dynamic = 1): Dynamic {
   let now: Dynamic = Date.now(),
     entry: Dynamic = ModelFileEchoesCache.get(filePath),
     pendingCount: Dynamic = entry && entry.expires > now ? entry.n : 0;
@@ -47,11 +47,11 @@ function expectLocalFileEcho(filePath?: Dynamic, count: Dynamic = 1): Dynamic {
     expires: now + ModelFileEchoesConstant,
   });
 }
-function consumeLocalFileEcho(filePath?: Dynamic): Dynamic {
+function consumeLocalFileEcho(filePath: string): Dynamic {
   let entry: Dynamic = ModelFileEchoesCache.get(filePath);
   entry && (entry.n--, entry.n <= 0 && ModelFileEchoesCache.delete(filePath));
 }
-function normalizeEchoPath(path?: Dynamic): Dynamic {
+function normalizeEchoPath(path: string): Dynamic {
   return path
     .replace(/^(?:\.\/)+/, "")
     .replace(/\/(?:\.\/)+/g, "/")

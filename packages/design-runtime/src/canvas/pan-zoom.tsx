@@ -755,7 +755,7 @@ export function installCanvasPanZoom(): () => void {
         (event.preventDefault(),
         CanvasPanZoomCache.get(hitElement)?.[event.type](gestureEvent));
     };
-    CanvasPanZoomSet = (element?: Dynamic, handlers?: Dynamic): Dynamic => {
+    CanvasPanZoomSet = (element?: Element, handlers?: Dynamic): Dynamic => {
       CanvasPanZoomCache.set(element, handlers);
       (window as Dynamic).addEventListener("wheel", CanvasPanZoomCtrlKey, {
         passive: false,

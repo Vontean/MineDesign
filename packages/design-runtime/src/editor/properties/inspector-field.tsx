@@ -603,7 +603,7 @@ export function installEditorPropertiesInspectorField(): () => void {
         /-([a-z])/g,
         (match?: Dynamic, letter?: Dynamic): Dynamic => letter.toUpperCase(),
       );
-    PropertiesInspectorFieldTest = (name?: Dynamic): Dynamic =>
+    PropertiesInspectorFieldTest = (name: string): Dynamic =>
       /^(aria|data)-/.test(name)
         ? name
         : PropertiesInspectorFieldReplace(name);

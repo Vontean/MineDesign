@@ -5,7 +5,7 @@ import type * as Color from "../contracts/color-controls";
 /** Restored application module; prepare first, initialize in original order. */
 import { loadJsxNamespace, loadReactNamespace } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
-import { OPEN_OVERLAY_SELECTOR } from "../platform/frame-chrome";
+import { OPEN_OVERLAY_SELECTOR } from "./frame-chrome";
 import { shortcutToAriaKeyShortcuts, Tooltip, TooltipProvider, useAppleKeyboard } from "./avatars";
 import { Counter } from "./badges";
 import { Button } from "./buttons";
@@ -16,61 +16,407 @@ import { joinClassNames } from "./property-icons";
 import { COARSE_POINTER_QUERY, useCoarsePointer } from "./select";
 import { Surface } from "./surfaces";
 
-var jsxToolbarLabels: typeof import("react/jsx-runtime");
-var jsxToolbarSeparators: typeof import("react/jsx-runtime");
-var reactToolbarLayout: typeof import("react");
-var jsxToolbarLayout: typeof import("react/jsx-runtime");
-var reactToolbarButtons: typeof import("react");
-var jsxToolbarButtons: typeof import("react/jsx-runtime");
-var jsxToolbarIndicators: typeof import("react/jsx-runtime");
-var reactToolbarControls: typeof import("react");
-var reactForUiToolbarControls: typeof import("react");
-var PANEL_ELEVATION: "panel";
-var POPOVER_ELEVATION: "popover";
-var reactToolbarButton: typeof import("react");
-var jsxForUiToolbarControls: typeof import("react/jsx-runtime");
-var ToolbarFloatingContext: React.Context<boolean>;
-var ToolbarQuietContext: React.Context<boolean>;
-var SHORTCUT_MODIFIER_NAMES: Record<string, [string, string]>;
-var SHORTCUT_MODIFIER_LABELS: string[];
-var SHORTCUT_KEY_NAMES: Record<string, string | [string, string]>;
-var ownShortcutMapping: <T>(
+const jsxToolbarLabels: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const jsxToolbarSeparators: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const reactToolbarLayout: typeof import("react") = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxToolbarLayout: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const reactToolbarButtons: typeof import("react") = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxToolbarButtons: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const jsxToolbarIndicators: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const reactToolbarControls: typeof import("react") = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const reactForUiToolbarControls: typeof import("react") = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const PANEL_ELEVATION: "panel" = "panel";
+const POPOVER_ELEVATION: "popover" = "popover";
+const reactToolbarButton: typeof import("react") = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxForUiToolbarControls: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const ToolbarFloatingContext: React.Context<boolean> = reactToolbarButton.createContext(false);
+const ToolbarQuietContext: React.Context<boolean> = reactToolbarButton.createContext(false);
+const SHORTCUT_MODIFIER_NAMES: Record<string, [string, string]> = {
+  ctrl: ["Control", "Ctrl"],
+  control: ["Control", "Ctrl"],
+  alt: ["Option", "Alt"],
+  option: ["Option", "Alt"],
+  shift: ["Shift", "Shift"],
+  cmd: ["Command", "Ctrl"],
+  command: ["Command", "Ctrl"],
+  meta: ["Command", "Ctrl"],
+};
+const SHORTCUT_MODIFIER_LABELS: string[] = [
+  "Control",
+  "Ctrl",
+  "Option",
+  "Alt",
+  "Shift",
+  "Command",
+];
+const SHORTCUT_KEY_NAMES: Record<string, string | [string, string]> = {
+      esc: "Escape",
+      escape: "Escape",
+      enter: ["Return", "Enter"],
+      return: ["Return", "Enter"],
+      delete: ["Delete", "Backspace"],
+      backspace: ["Delete", "Backspace"],
+      space: "Space",
+      tab: "Tab",
+      up: "Up Arrow",
+      down: "Down Arrow",
+      left: "Left Arrow",
+      right: "Right Arrow",
+      pageup: "Page Up",
+      pagedown: "Page Down",
+      "\\": "Backslash",
+      "/": "Slash",
+      "-": "Minus",
+      "=": "Equals",
+      ",": "Comma",
+      ".": "Period",
+      ";": "Semicolon",
+      "'": "Apostrophe",
+      "`": "Backtick",
+      "[": "Left Bracket",
+      "]": "Right Bracket",
+    };
+const ownShortcutMapping: <T>(
   mapping: Record<string, T>,
   key: string,
-) => T | undefined;
-var SHORTCUT_SPOKEN_REPLACEMENTS: [RegExp, string, string][];
-var ToolbarButton: React.ForwardRefExoticComponent<
+) => T | undefined = <T,>(mapping: Record<string, T>, key: string) =>
+  Object.hasOwn(mapping, key) ? mapping[key] : undefined;
+const SHORTCUT_SPOKEN_REPLACEMENTS: [RegExp, string, string][] = [
+  [/⌘/g, "Command ", "Ctrl "],
+  [/⇧/g, "Shift ", "Shift "],
+  [/⌥/g, "Option ", "Alt "],
+  [/⌃/g, "Control ", "Ctrl "],
+  [/⏎/g, "Return", "Enter"],
+  [/⌫/g, "Delete", "Backspace"],
+];
+const ToolbarButton: React.ForwardRefExoticComponent<
   Color.ToolbarButtonProps & React.RefAttributes<HTMLButtonElement>
->;
-var toolbarButtonJsx: typeof import("react/jsx-runtime");
-var toolbarPointerSession: Color.ToolbarPointerSession | null;
-var installedToolbarPointerDocuments: WeakSet<Document>;
-var monotonicNow: () => number | null;
-var TOOLBAR_POINTER_TIME_TOLERANCE: number;
-var TOOLBAR_POINTER_COORDINATE_TOLERANCE: number;
-var TOOLBAR_TOUCH_HOLD_MS: number;
-var TOOLBAR_TOUCH_RECENCY_MS: number;
-var TOOLBAR_STRAY_HOLD_MS: number;
-var TOOLBAR_EARLY_HOLD_MS: number;
-var pointInsideElement: (element: Element, x: number, y: number) => boolean;
-var matchesToolbarPointerEvent: (
+> = reactToolbarButton.forwardRef(function (
+  {
+    icon: icon,
+    glyph: glyph,
+    label: label,
+    tip: tip,
+    disabledTip: disabledTip,
+    shortcut: shortcut,
+    descriptionSuffix: descriptionSuffix,
+    children: children,
+    pressed: pressed,
+    expanded: expanded,
+    count: count,
+    iconOnly: iconOnly,
+    caret: caret,
+    tipSide = "bottom",
+    className: className,
+    variant = "ghost",
+    "aria-expanded": ariaExpanded,
+    "aria-describedby": ariaDescribedby,
+    ...props
+  }: Color.ToolbarButtonProps,
+  forwardedRef: React.ForwardedRef<HTMLButtonElement>,
+) {
+  let value = reactToolbarButton.useContext(ToolbarFloatingContext),
+    isDisabled = props.disabled === true,
+    buttonLabel = count ? label + " (" + String(count) + ")" : label,
+    buttonIcon = icon ?? glyph,
+    tooltip = toolbarTooltipContent({
+      label: label,
+      tip: tip,
+      disabledTip: disabledTip,
+      shortcut: shortcut,
+      disabled: isDisabled,
+    }),
+    accessibility = useButtonAccessibility({
+      disabled: isDisabled,
+      name: buttonLabel,
+      tip: tooltip.content,
+      shortcut: tooltip.shortcut,
+      describedBy: ariaDescribedby,
+      descriptionSuffix: descriptionSuffix,
+    }),
+    disabledAccessibility = useDisabledButtonDescription({
+      disabled: isDisabled,
+      name: buttonLabel,
+      reason: disabledTip ?? tip,
+      pressed: pressed,
+      expanded: expanded ?? ariaExpanded,
+      hasPopup: props["aria-haspopup"],
+    }),
+    ref = reactToolbarButton.useRef<HTMLElement | null>(null);
+  useDeferredTooltipFocus(ref, isDisabled);
+  let state = {
+      ...props,
+      ref: forwardedRef,
+      variant: variant,
+      pressed: pressed,
+      "aria-expanded": expanded ?? ariaExpanded,
+      "aria-label": buttonLabel,
+      "aria-describedby": accessibility.describedBy,
+      "aria-keyshortcuts":
+        props["aria-keyshortcuts"] ?? accessibility.keyShortcuts,
+      ...disabledAccessibility.inner,
+    },
+    useIconOnlyLayout = iconOnly === true || (value && variant !== "primary"),
+    hideText = useIconOnlyLayout && caret !== true;
+  return (
+    <Tooltip
+      content={tooltip.content}
+      shortcut={tooltip.shortcut}
+      side={tipSide}
+      hoverable={false}
+    >
+      <span
+        ref={ref}
+        tabIndex={isDisabled ? 0 : -1}
+        {...disabledAccessibility.props}
+        data-tb-icon={hideText ? "" : undefined}
+        className={joinClassNames(
+          "relative inline-flex shrink-0 rounded align-top outline-none focus-visible:outline-hidden focus-visible:shadow-focus",
+          className,
+        )}
+      >
+        {[useIconOnlyLayout ? (
+            caret === true ? (
+              <Button {...state} icon={buttonIcon}>
+                <ToolbarCaret />
+              </Button>
+            ) : (
+              <Button
+                {...state}
+                iconOnly={true}
+                icon={buttonIcon}
+                tooltip={false}
+              />
+            )
+          ) : (
+            <Button {...state} icon={buttonIcon}>
+              {[label, children, caret === true ? (
+                  <ToolbarCaret inherit={variant === "primary"} />
+                ) : null]}
+            </Button>
+          ), count ? (
+            <span
+              aria-hidden={"true"}
+              className={
+                "pointer-events-none absolute -top-0.5 -right-0.5 flex"
+              }
+            >
+              <Counter
+                value={count}
+                variant={"accent"}
+                size={"xs"}
+              />
+            </span>
+          ) : null, accessibility.mirror, disabledAccessibility.mirror]}
+      </span>
+    </Tooltip>
+  );
+});
+const toolbarButtonJsx: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+var toolbarPointerSession: Color.ToolbarPointerSession | null = null;
+const installedToolbarPointerDocuments: WeakSet<Document> = new WeakSet();
+const monotonicNow: () => number | null = () =>
+  typeof performance === "undefined" ? null : performance.now();
+const TOOLBAR_POINTER_TIME_TOLERANCE: number = 500;
+const TOOLBAR_POINTER_COORDINATE_TOLERANCE: number = 8;
+const TOOLBAR_TOUCH_HOLD_MS: number = 1000;
+const TOOLBAR_TOUCH_RECENCY_MS: number = 5000;
+const TOOLBAR_STRAY_HOLD_MS: number = 3000;
+const TOOLBAR_EARLY_HOLD_MS: number = 8000;
+const pointInsideElement: (element: Element, x: number, y: number) => boolean = (element: Element, x: number, y: number) => {
+  let bounds = element.getBoundingClientRect();
+  return (
+    bounds.width > 0 &&
+    bounds.height > 0 &&
+    x >= bounds.left &&
+    x <= bounds.right &&
+    y >= bounds.top &&
+    y <= bounds.bottom
+  );
+};
+const matchesToolbarPointerEvent: (
   event: Pick<MouseEvent, "timeStamp" | "clientX" | "clientY">,
   timestamp: number,
   x: number,
   y: number,
-) => boolean;
-var toolbarStrips: Set<HTMLElement>;
-var toolbarClickThroughTimer: ReturnType<typeof setTimeout> | null;
-var lastToolbarTouchRelease: number | null;
-var afterTwoAnimationFramesUiToolbarControls: (
+) => boolean = (
+  event: Pick<MouseEvent, "timeStamp" | "clientX" | "clientY">,
+  timestamp: number,
+  x: number,
+  y: number,
+) =>
+  Math.abs(event.timeStamp - timestamp) <= TOOLBAR_POINTER_TIME_TOLERANCE &&
+  Math.abs(event.clientX - x) <= TOOLBAR_POINTER_COORDINATE_TOLERANCE &&
+  Math.abs(event.clientY - y) <= TOOLBAR_POINTER_COORDINATE_TOLERANCE;
+const toolbarStrips: Set<HTMLElement> = new Set();
+var toolbarClickThroughTimer: ReturnType<typeof setTimeout> | null = null;
+var lastToolbarTouchRelease: number | null = null;
+const afterTwoAnimationFramesUiToolbarControls: (
   callback: FrameRequestCallback,
-) => void;
-var TOOLBAR_POSITION_TOLERANCE: number;
-var toolbarTouchDeadlines: WeakMap<Element, Color.ToolbarTouchDeadline>;
-var ToolbarGroupWrapContext: React.Context<boolean>;
-var ToolbarStripButton: React.ForwardRefExoticComponent<
+) => void = (
+  callback: FrameRequestCallback,
+) => {
+  if (typeof requestAnimationFrame === "function") {
+    requestAnimationFrame(() => requestAnimationFrame(callback));
+  }
+};
+const TOOLBAR_POSITION_TOLERANCE: number = 4;
+const toolbarTouchDeadlines: WeakMap<Element, Color.ToolbarTouchDeadline> = new WeakMap();
+const ToolbarGroupWrapContext: React.Context<boolean> = reactForUiToolbarControls.createContext(true);
+const ToolbarStripButton: React.ForwardRefExoticComponent<
   Color.ToolbarStripButtonProps & React.RefAttributes<HTMLButtonElement>
->;
+> = reactForUiToolbarControls.forwardRef(function (
+  {
+    className: className,
+    type: type,
+    onMouseDown: onMouseDown,
+    chevron: chevron,
+    icon: icon,
+    children: children,
+    title: title,
+    disabled: disabled,
+    "aria-pressed": ariaPressed,
+    "aria-label": ariaLabel,
+    "aria-expanded": ariaExpanded,
+    "aria-describedby": ariaDescribedby,
+    ...props
+  }: Color.ToolbarStripButtonProps,
+  forwardedRef: React.ForwardedRef<HTMLButtonElement>,
+) {
+  let value =
+      ariaPressed === undefined
+        ? undefined
+        : ariaPressed === true || ariaPressed === "true",
+    callback = (event: React.MouseEvent<HTMLButtonElement>) => {
+      event.preventDefault();
+      onMouseDown?.(event);
+    },
+    isDisabled = disabled === true,
+    tooltipSide =
+      reactForUiToolbarControls.useContext(
+        ToolbarTooltipSideContext,
+      ) ?? "top",
+    accessibleLabel =
+      ariaLabel ?? (typeof children === "string" ? children : undefined),
+    disabledAccessibility = useDisabledButtonDescription({
+      disabled: isDisabled && title !== undefined,
+      name: accessibleLabel ?? title ?? "",
+      reason: title,
+      pressed: ariaPressed,
+      expanded: ariaExpanded,
+      hasPopup: props["aria-haspopup"],
+    }),
+    ref = reactForUiToolbarControls.useRef<HTMLElement | null>(null);
+  useDeferredTooltipFocus(ref, isDisabled && title !== undefined);
+  let descriptionId = reactForUiToolbarControls.useId(),
+    describeWithTitle = !isDisabled && !!title && accessibleLabel?.startsWith(title) !== true,
+    describedBy =
+      [ariaDescribedby, describeWithTitle ? descriptionId : undefined]
+        .filter(Boolean)
+        .join(" ") || undefined,
+    state = {
+      ref: forwardedRef,
+      variant: "ghost" as const,
+      type: type ?? "button",
+      pressed: value,
+      disabled: disabled,
+      "aria-expanded": ariaExpanded,
+      "aria-describedby": describedBy,
+      onMouseDown: callback,
+      className: joinClassNames("shrink-0", className),
+      ...props,
+      "data-mc-item": "",
+      ...disabledAccessibility.inner,
+    },
+    button =
+      icon !== undefined &&
+      (children === undefined || children === null) ? (
+        <Button
+          {...state}
+          iconOnly={true}
+          icon={icon}
+          aria-label={ariaLabel ?? ("")}
+          tooltip={false}
+        />
+      ) : (
+        <Button {...state} icon={icon} aria-label={ariaLabel}>
+          {[children, chevron === true ? (
+              <Icon
+                name={"CaretDown"}
+                size={"sm"}
+                className={"shrink-0 opacity-60"}
+              />
+            ) : null]}
+        </Button>
+      );
+  if (title === undefined) {
+    return button;
+  }
+  return (
+    <Tooltip
+      content={title}
+      side={tooltipSide}
+      hoverable={false}
+      open={
+        (ariaExpanded === true || ariaExpanded === "true") && !isDisabled
+          ? false
+          : undefined
+      }
+    >
+      <span
+        ref={ref}
+        tabIndex={isDisabled ? 0 : -1}
+        {...disabledAccessibility.props}
+        data-tip={title}
+        className={
+          "relative inline-flex shrink-0 rounded align-top outline-none focus-visible:outline-hidden focus-visible:shadow-focus"
+        }
+      >
+        {[button, describeWithTitle ? (
+            <span hidden={true} id={descriptionId}>
+              {title}
+            </span>
+          ) : null, disabledAccessibility.mirror]}
+      </span>
+    </Tooltip>
+  );
+});
 function ToolbarCaret({
   inherit = false,
 }: {
@@ -977,395 +1323,8 @@ export {
 };
 export function installUiToolbarControls(): () => void {
   return () => {
-    jsxToolbarLabels = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    jsxToolbarSeparators = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    reactToolbarLayout = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxToolbarLayout = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    reactToolbarButtons = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxToolbarButtons = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    jsxToolbarIndicators = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    reactToolbarControls = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    reactForUiToolbarControls = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    PANEL_ELEVATION = "panel";
-    POPOVER_ELEVATION = "popover";
-    reactToolbarButton = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxForUiToolbarControls = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    ToolbarFloatingContext = reactToolbarButton.createContext(false);
-    ToolbarQuietContext = reactToolbarButton.createContext(false);
-    SHORTCUT_MODIFIER_NAMES = {
-      ctrl: ["Control", "Ctrl"],
-      control: ["Control", "Ctrl"],
-      alt: ["Option", "Alt"],
-      option: ["Option", "Alt"],
-      shift: ["Shift", "Shift"],
-      cmd: ["Command", "Ctrl"],
-      command: ["Command", "Ctrl"],
-      meta: ["Command", "Ctrl"],
-    };
-    SHORTCUT_MODIFIER_LABELS = [
-      "Control",
-      "Ctrl",
-      "Option",
-      "Alt",
-      "Shift",
-      "Command",
-    ];
-    SHORTCUT_KEY_NAMES = {
-      esc: "Escape",
-      escape: "Escape",
-      enter: ["Return", "Enter"],
-      return: ["Return", "Enter"],
-      delete: ["Delete", "Backspace"],
-      backspace: ["Delete", "Backspace"],
-      space: "Space",
-      tab: "Tab",
-      up: "Up Arrow",
-      down: "Down Arrow",
-      left: "Left Arrow",
-      right: "Right Arrow",
-      pageup: "Page Up",
-      pagedown: "Page Down",
-      "\\": "Backslash",
-      "/": "Slash",
-      "-": "Minus",
-      "=": "Equals",
-      ",": "Comma",
-      ".": "Period",
-      ";": "Semicolon",
-      "'": "Apostrophe",
-      "`": "Backtick",
-      "[": "Left Bracket",
-      "]": "Right Bracket",
-    };
-    ownShortcutMapping = <T,>(mapping: Record<string, T>, key: string) =>
-      Object.hasOwn(mapping, key) ? mapping[key] : undefined;
-    SHORTCUT_SPOKEN_REPLACEMENTS = [
-      [/⌘/g, "Command ", "Ctrl "],
-      [/⇧/g, "Shift ", "Shift "],
-      [/⌥/g, "Option ", "Alt "],
-      [/⌃/g, "Control ", "Ctrl "],
-      [/⏎/g, "Return", "Enter"],
-      [/⌫/g, "Delete", "Backspace"],
-    ];
-    ToolbarButton = reactToolbarButton.forwardRef(function (
-      {
-        icon: icon,
-        glyph: glyph,
-        label: label,
-        tip: tip,
-        disabledTip: disabledTip,
-        shortcut: shortcut,
-        descriptionSuffix: descriptionSuffix,
-        children: children,
-        pressed: pressed,
-        expanded: expanded,
-        count: count,
-        iconOnly: iconOnly,
-        caret: caret,
-        tipSide = "bottom",
-        className: className,
-        variant = "ghost",
-        "aria-expanded": ariaExpanded,
-        "aria-describedby": ariaDescribedby,
-        ...props
-      }: Color.ToolbarButtonProps,
-      forwardedRef: React.ForwardedRef<HTMLButtonElement>,
-    ) {
-      let value = reactToolbarButton.useContext(ToolbarFloatingContext),
-        isDisabled = props.disabled === true,
-        buttonLabel = count ? label + " (" + String(count) + ")" : label,
-        buttonIcon = icon ?? glyph,
-        tooltip = toolbarTooltipContent({
-          label: label,
-          tip: tip,
-          disabledTip: disabledTip,
-          shortcut: shortcut,
-          disabled: isDisabled,
-        }),
-        accessibility = useButtonAccessibility({
-          disabled: isDisabled,
-          name: buttonLabel,
-          tip: tooltip.content,
-          shortcut: tooltip.shortcut,
-          describedBy: ariaDescribedby,
-          descriptionSuffix: descriptionSuffix,
-        }),
-        disabledAccessibility = useDisabledButtonDescription({
-          disabled: isDisabled,
-          name: buttonLabel,
-          reason: disabledTip ?? tip,
-          pressed: pressed,
-          expanded: expanded ?? ariaExpanded,
-          hasPopup: props["aria-haspopup"],
-        }),
-        ref = reactToolbarButton.useRef<HTMLElement | null>(null);
-      useDeferredTooltipFocus(ref, isDisabled);
-      let state = {
-          ...props,
-          ref: forwardedRef,
-          variant: variant,
-          pressed: pressed,
-          "aria-expanded": expanded ?? ariaExpanded,
-          "aria-label": buttonLabel,
-          "aria-describedby": accessibility.describedBy,
-          "aria-keyshortcuts":
-            props["aria-keyshortcuts"] ?? accessibility.keyShortcuts,
-          ...disabledAccessibility.inner,
-        },
-        useIconOnlyLayout = iconOnly === true || (value && variant !== "primary"),
-        hideText = useIconOnlyLayout && caret !== true;
-      return (
-        <Tooltip
-          content={tooltip.content}
-          shortcut={tooltip.shortcut}
-          side={tipSide}
-          hoverable={false}
-        >
-          <span
-            ref={ref}
-            tabIndex={isDisabled ? 0 : -1}
-            {...disabledAccessibility.props}
-            data-tb-icon={hideText ? "" : undefined}
-            className={joinClassNames(
-              "relative inline-flex shrink-0 rounded align-top outline-none focus-visible:outline-hidden focus-visible:shadow-focus",
-              className,
-            )}
-          >
-            {[useIconOnlyLayout ? (
-                caret === true ? (
-                  <Button {...state} icon={buttonIcon}>
-                    <ToolbarCaret />
-                  </Button>
-                ) : (
-                  <Button
-                    {...state}
-                    iconOnly={true}
-                    icon={buttonIcon}
-                    tooltip={false}
-                  />
-                )
-              ) : (
-                <Button {...state} icon={buttonIcon}>
-                  {[label, children, caret === true ? (
-                      <ToolbarCaret inherit={variant === "primary"} />
-                    ) : null]}
-                </Button>
-              ), count ? (
-                <span
-                  aria-hidden={"true"}
-                  className={
-                    "pointer-events-none absolute -top-0.5 -right-0.5 flex"
-                  }
-                >
-                  <Counter
-                    value={count}
-                    variant={"accent"}
-                    size={"xs"}
-                  />
-                </span>
-              ) : null, accessibility.mirror, disabledAccessibility.mirror]}
-          </span>
-        </Tooltip>
-      );
-    });
-    toolbarButtonJsx = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    toolbarPointerSession = null;
-    installedToolbarPointerDocuments = new WeakSet();
-    monotonicNow = () =>
-      typeof performance === "undefined" ? null : performance.now();
-    TOOLBAR_POINTER_TIME_TOLERANCE = 500;
-    TOOLBAR_POINTER_COORDINATE_TOLERANCE = 8;
-    TOOLBAR_TOUCH_HOLD_MS = 1000;
-    TOOLBAR_TOUCH_RECENCY_MS = 5000;
-    TOOLBAR_STRAY_HOLD_MS = 3000;
-    TOOLBAR_EARLY_HOLD_MS = 8000;
-    pointInsideElement = (element: Element, x: number, y: number) => {
-      let bounds = element.getBoundingClientRect();
-      return (
-        bounds.width > 0 &&
-        bounds.height > 0 &&
-        x >= bounds.left &&
-        x <= bounds.right &&
-        y >= bounds.top &&
-        y <= bounds.bottom
-      );
-    };
     if (typeof document !== "undefined") {
       installToolbarPointerTracking(document);
     }
-    matchesToolbarPointerEvent = (
-      event: Pick<MouseEvent, "timeStamp" | "clientX" | "clientY">,
-      timestamp: number,
-      x: number,
-      y: number,
-    ) =>
-      Math.abs(event.timeStamp - timestamp) <= TOOLBAR_POINTER_TIME_TOLERANCE &&
-      Math.abs(event.clientX - x) <= TOOLBAR_POINTER_COORDINATE_TOLERANCE &&
-      Math.abs(event.clientY - y) <= TOOLBAR_POINTER_COORDINATE_TOLERANCE;
-    toolbarStrips = new Set();
-    toolbarClickThroughTimer = null;
-    lastToolbarTouchRelease = null;
-    afterTwoAnimationFramesUiToolbarControls = (
-      callback: FrameRequestCallback,
-    ) => {
-      if (typeof requestAnimationFrame === "function") {
-        requestAnimationFrame(() => requestAnimationFrame(callback));
-      }
-    };
-    TOOLBAR_POSITION_TOLERANCE = 4;
-    toolbarTouchDeadlines = new WeakMap();
-    ToolbarGroupWrapContext = reactForUiToolbarControls.createContext(true);
-    ToolbarStripButton = reactForUiToolbarControls.forwardRef(function (
-      {
-        className: className,
-        type: type,
-        onMouseDown: onMouseDown,
-        chevron: chevron,
-        icon: icon,
-        children: children,
-        title: title,
-        disabled: disabled,
-        "aria-pressed": ariaPressed,
-        "aria-label": ariaLabel,
-        "aria-expanded": ariaExpanded,
-        "aria-describedby": ariaDescribedby,
-        ...props
-      }: Color.ToolbarStripButtonProps,
-      forwardedRef: React.ForwardedRef<HTMLButtonElement>,
-    ) {
-      let value =
-          ariaPressed === undefined
-            ? undefined
-            : ariaPressed === true || ariaPressed === "true",
-        callback = (event: React.MouseEvent<HTMLButtonElement>) => {
-          event.preventDefault();
-          onMouseDown?.(event);
-        },
-        isDisabled = disabled === true,
-        tooltipSide =
-          reactForUiToolbarControls.useContext(
-            ToolbarTooltipSideContext,
-          ) ?? "top",
-        accessibleLabel =
-          ariaLabel ?? (typeof children === "string" ? children : undefined),
-        disabledAccessibility = useDisabledButtonDescription({
-          disabled: isDisabled && title !== undefined,
-          name: accessibleLabel ?? title ?? "",
-          reason: title,
-          pressed: ariaPressed,
-          expanded: ariaExpanded,
-          hasPopup: props["aria-haspopup"],
-        }),
-        ref = reactForUiToolbarControls.useRef<HTMLElement | null>(null);
-      useDeferredTooltipFocus(ref, isDisabled && title !== undefined);
-      let descriptionId = reactForUiToolbarControls.useId(),
-        describeWithTitle = !isDisabled && !!title && accessibleLabel?.startsWith(title) !== true,
-        describedBy =
-          [ariaDescribedby, describeWithTitle ? descriptionId : undefined]
-            .filter(Boolean)
-            .join(" ") || undefined,
-        state = {
-          ref: forwardedRef,
-          variant: "ghost" as const,
-          type: type ?? "button",
-          pressed: value,
-          disabled: disabled,
-          "aria-expanded": ariaExpanded,
-          "aria-describedby": describedBy,
-          onMouseDown: callback,
-          className: joinClassNames("shrink-0", className),
-          ...props,
-          "data-mc-item": "",
-          ...disabledAccessibility.inner,
-        },
-        button =
-          icon !== undefined &&
-          (children === undefined || children === null) ? (
-            <Button
-              {...state}
-              iconOnly={true}
-              icon={icon}
-              aria-label={ariaLabel ?? ("")}
-              tooltip={false}
-            />
-          ) : (
-            <Button {...state} icon={icon} aria-label={ariaLabel}>
-              {[children, chevron === true ? (
-                  <Icon
-                    name={"CaretDown"}
-                    size={"sm"}
-                    className={"shrink-0 opacity-60"}
-                  />
-                ) : null]}
-            </Button>
-          );
-      if (title === undefined) {
-        return button;
-      }
-      return (
-        <Tooltip
-          content={title}
-          side={tooltipSide}
-          hoverable={false}
-          open={
-            (ariaExpanded === true || ariaExpanded === "true") && !isDisabled
-              ? false
-              : undefined
-          }
-        >
-          <span
-            ref={ref}
-            tabIndex={isDisabled ? 0 : -1}
-            {...disabledAccessibility.props}
-            data-tip={title}
-            className={
-              "relative inline-flex shrink-0 rounded align-top outline-none focus-visible:outline-hidden focus-visible:shadow-focus"
-            }
-          >
-            {[button, describeWithTitle ? (
-                <span hidden={true} id={descriptionId}>
-                  {title}
-                </span>
-              ) : null, disabledAccessibility.mirror]}
-          </span>
-        </Tooltip>
-      );
-    });
   };
 }

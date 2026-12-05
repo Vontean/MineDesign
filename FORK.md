@@ -879,7 +879,7 @@ npx vitest run tools/third-party-notices.test.ts apps/desktop/src/main/packaged-
 | `editor/` | 各章节的编辑器：色板与对比度、字体、间距与圆角、阴影、组件预览（`run.html` runner、swatch 运行时）、素材组与上传、Markdown 文档、向智能体发请求（`claude-delivery.tsx`、`claude-prompts.ts`）、迁移提示条 |
 | `model/` | 设计系统模型：tokens、文件策略与分类、组件推断、文档生成（`documentation.ts`、`remote-text.ts`）、预览用的库目录（`libraries.ts`）、发布 |
 | `documents/`、`media/` | 页面文档的存储、自动保存、自发布、写权限；素材上传能力 |
-| `host/`、`platform/` | 宿主能力的读取、用户、外部改动（hot reload）、frame 协议（`frame-bridge.tsx`、`frame-chrome.tsx`） |
+| `host/`、`platform/` | 宿主能力的读取、用户、外部改动（hot reload）、frame 协议（`host/frame-bridge.tsx`；浮层选择器 `frame-chrome.tsx` 现位于 `ui/`） |
 | `telemetry/` | 健康上报：页面不装 `__appifact_health`，读不到时不报 |
 | `ui/` | 原平台的组件库（主题、弹层、表单、菜单、提示、图标） |
 | `app.css` | 编辑器界面的样式（含内联的图标字体） |

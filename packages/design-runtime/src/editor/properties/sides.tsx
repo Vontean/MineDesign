@@ -85,7 +85,7 @@ function PropertySidesRow({
           sideValue !== undefined && sideValue === values[0],
       ),
     allTextsEqual: Dynamic = sideTexts.every(
-      (text?: Dynamic): Dynamic => text === sideTexts[0],
+      (text: string): Dynamic => text === sideTexts[0],
     ),
     hasDifferentSides: Dynamic = !mixed && !allTextsEqual && !allSidesEqual,
     [isExpanded, setIsExpanded]: Dynamic = (0, reactPropertiesSegments.useState)(
@@ -94,7 +94,7 @@ function PropertySidesRow({
   hasDifferentSides && !isExpanded && setIsExpanded(true);
   let sharedValue: Dynamic = mixed || !allSidesEqual ? undefined : values[0],
     sharedPlaceholder: Dynamic = mixed || hasDifferentSides ? undefined : sideTexts[0],
-    parsePlaceholder: Dynamic = (text?: Dynamic): Dynamic => {
+    parsePlaceholder: Dynamic = (text: string): Dynamic => {
       if (mixed) return null;
       let parsed: Dynamic =
         text === undefined || text.trim() === "" ? NaN : Number(text);
@@ -153,7 +153,7 @@ function PropertySidesRow({
         onReset={onReset}
         disabled={isDisabled}
         data-testid={dataTestid}
-        onPress={(element?: Dynamic): Dynamic =>
+        onPress={(element: Element): Dynamic =>
           element.querySelector("input")?.focus()
         }
         trailing={toggleButton}

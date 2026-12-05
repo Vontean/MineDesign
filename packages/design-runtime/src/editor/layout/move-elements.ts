@@ -10,7 +10,7 @@ var overriddenPositionProps: Dynamic;
 var readTemplateId: Dynamic;
 function freezeInheritedTextStyle(
   model?: Dynamic,
-  tid?: Dynamic,
+  tid?: number,
   sourceStyles?: Dynamic,
 ): Dynamic {
   let entries: Dynamic = new Map();
@@ -80,7 +80,7 @@ function displacedDropFollowers(
 }
 function sameParentDropGroup(
   model?: Dynamic,
-  tid?: Dynamic,
+  tid?: number,
   group?: Dynamic,
 ): Dynamic {
   let parentTid: Dynamic = model.parentTid(tid);
@@ -387,7 +387,7 @@ export function installEditorLayoutMoveElements(): () => void {
         "grid-column-end",
       ],
     };
-    readTemplateId = (element?: Dynamic): Dynamic =>
+    readTemplateId = (element: Element): Dynamic =>
       parseInt(element.getAttribute("data-dc-tpl") ?? "-1", 10);
   };
 }

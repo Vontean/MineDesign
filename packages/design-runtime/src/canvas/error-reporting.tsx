@@ -87,7 +87,7 @@ export function installCanvasErrorReporting(): () => void {
     react_MCt = toModuleNamespace(load_react(), 1);
     artboardErrorReportDelayMs = 5e3;
     scheduleArtboardErrorReport = (
-      delayMs?: Dynamic,
+      delayMs?: number,
       onTimeout?: Dynamic,
     ): Dynamic => {
       let timerId: Dynamic = setTimeout(onTimeout, delayMs);

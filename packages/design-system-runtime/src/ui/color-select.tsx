@@ -18,14 +18,22 @@ import { PropertyRow } from "./property-row";
 import { COMMENT_AREA_RESIZE_MIN_PX, createOptionListKeyHandler, OptionList, optionMatchesQuery, optionTypeaheadMatch } from "./property-search";
 import { SegmentedControl } from "./segmented-control";
 
-var jsxColorSelectPrimitives: typeof import("react/jsx-runtime");
-var ColorSelectJsx: typeof import("react/jsx-runtime");
-var symbolicColorPattern: RegExp;
-var unsafeColorPattern: RegExp;
-var swatchLabel: (swatch: Color.ColorSwatch) => string;
-var isEmptySwatch: (swatch: Color.ColorSwatch) => boolean;
-var swatchLabelIsColor: (swatch: Color.ColorSwatch) => boolean;
-var emptySwatchValue: string;
+const jsxColorSelectPrimitives: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const ColorSelectJsx: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const symbolicColorPattern: RegExp = /^\s*(var|color-mix)\(/i;
+const unsafeColorPattern: RegExp = /url\s*\(|image(-set)?\s*\(|src\s*\(|cross-fade\s*\(|element\s*\(|\\/i;
+const swatchLabel: (swatch: Color.ColorSwatch) => string = (swatch) =>
+  swatch.label ?? swatch.name[0].toUpperCase() + swatch.name.slice(1);
+const isEmptySwatch: (swatch: Color.ColorSwatch) => boolean = (swatch) => swatch.empty === true || swatch.name === "default";
+const swatchLabelIsColor: (swatch: Color.ColorSwatch) => boolean = (swatch) =>
+  /^(#|rgba?\(|hsla?\()/i.test((swatch.label ?? swatch.name).trim());
+const emptySwatchValue: string = ":none";
 function swatchPreviewStyle(
   cssColor: string | undefined,
 ): React.CSSProperties | undefined {
@@ -523,24 +531,3 @@ export {
   symbolicColorPattern,
   unsafeColorPattern,
 };
-export function installUiColorSelect(): () => void {
-  return () => {
-    jsxColorSelectPrimitives = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    ColorSelectJsx = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    symbolicColorPattern = /^\s*(var|color-mix)\(/i;
-    unsafeColorPattern =
-      /url\s*\(|image(-set)?\s*\(|src\s*\(|cross-fade\s*\(|element\s*\(|\\/i;
-    swatchLabel = (swatch) =>
-      swatch.label ?? swatch.name[0].toUpperCase() + swatch.name.slice(1);
-    isEmptySwatch = (swatch) => swatch.empty === true || swatch.name === "default";
-    swatchLabelIsColor = (swatch) =>
-      /^(#|rgba?\(|hsla?\()/i.test((swatch.label ?? swatch.name).trim());
-    emptySwatchValue = ":none";
-  };
-}
