@@ -4,9 +4,7 @@
  * 时间轴只读取并调用这些操作，修改走同一套草稿与写回，两边因此同步。
  */
 import type { MotionKind, MotionRepeat } from "@minedesign/contracts/motion";
-import type { Dynamic } from "../../runtime-types";
-import { load_react } from "../../dependencies";
-import { toModuleNamespace } from "../../module-helpers";
+import { useSyncExternalStore } from "react";
 
 export interface MotionTimelineTrack {
   id: string;
@@ -54,10 +52,7 @@ export function subscribeMotionTimeline(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-let reactNamespace: Dynamic;
-const react = (): Dynamic => (reactNamespace ??= toModuleNamespace(load_react(), 1));
-
 /** 组件里读取当前时间轴；没有选中的动效时为 null。 */
 export function useMotionTimeline(): MotionTimelineModel | null {
-  return react().useSyncExternalStore(subscribeMotionTimeline, readMotionTimeline, readMotionTimeline);
+  return useSyncExternalStore(subscribeMotionTimeline, readMotionTimeline, readMotionTimeline);
 }
