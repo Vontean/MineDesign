@@ -8,17 +8,36 @@ import { initializeRootFontScaleProbe, scaleCssPixels } from "../platform/root-f
 import { cn, initializeClassNames } from "../theme/class-names";
 import { initializeOnce } from "../../module-helpers";
 
-var ComponentsSpinnerSMLConfig: Partial<
+export const ComponentsSpinnerSMLConfig: Partial<
   Record<NonNullable<SpinnerProps["size"]>, "sm" | "md" | "lg">
->;
-var ComponentsSpinnerSmMdLgConfig: Record<
+> = {
+  s: "sm",
+  m: "md",
+  l: "lg",
+};
+export const ComponentsSpinnerSmMdLgConfig: Record<
   "sm" | "md" | "lg",
   {
     box: number;
     stroke: number;
   }
->;
-var initializeComponentsSpinner: () => void;
+> = {
+  sm: {
+    box: 12,
+    stroke: 1.5,
+  },
+  md: {
+    box: 16,
+    stroke: 1.75,
+  },
+  lg: {
+    box: 20,
+    stroke: 2,
+  },
+};
+
+/** 尺寸配置已提升为模块声明，保留空初始化供旧调用方使用。 */
+export function initializeComponentsSpinner(): void {}
 function Spinner({
   size = "sm",
   delay = 0,
@@ -101,40 +120,8 @@ function DelayedSpinner({
   return show && isDelayElapsed ? <span className={"sr-only"}>{children}</span> : null;
 }
 export {
-  ComponentsSpinnerSMLConfig,
-  ComponentsSpinnerSmMdLgConfig,
   DelayedSpinner,
-  initializeComponentsSpinner,
   jsxComponentsSpinner,
   reactComponentsSpinner,
   Spinner,
 };
-export function installCdsComponentsSpinner(): () => void {
-  return () => {
-    initializeComponentsSpinner = initializeOnce(() => {
-      "use client";
-
-      initializeClassNames();
-      initializeRootFontScaleProbe();
-      ComponentsSpinnerSMLConfig = {
-        s: "sm",
-        m: "md",
-        l: "lg",
-      };
-      ComponentsSpinnerSmMdLgConfig = {
-        sm: {
-          box: 12,
-          stroke: 1.5,
-        },
-        md: {
-          box: 16,
-          stroke: 1.75,
-        },
-        lg: {
-          box: 20,
-          stroke: 2,
-        },
-      };
-    });
-  };
-}

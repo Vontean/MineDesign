@@ -10,9 +10,9 @@ import { initializeMenuComponents, MenuMenuAssignValue } from "../menu/menu";
 import { initializeFlipIndicatorContext, TabsMenuLabelValue, TabsMenuTriggerValue, useFlipIndicatorContext } from "../switch/context";
 import { initializeOnce } from "../../module-helpers";
 
-var RoleTabValue: string;
-var TabsListMenuLabel: string;
-var initializeTabsListMenu: () => void;
+const RoleTabValue = '[role="tab"]';
+const TabsListMenuLabel =
+  '[aria-hidden="true"], [hidden], [data-cds-disabled-reason], [role="img"], svg, .sr-only';
 function collectAccessibleTabText(root: Element, excludeSelector: string): string {
   let text = "",
     collect = (node: Node): void => {
@@ -236,7 +236,6 @@ function TabsListMenu({
 export {
   accessibleTabText,
   collectAccessibleTabText,
-  initializeTabsListMenu,
   jsxTabsListMenu,
   reactTabsListMenu,
   readTabMenuItems,
@@ -248,19 +247,8 @@ export {
   TabsListMenu,
   TabsListMenuLabel,
 };
-export function installCdsComponentsNumberInput(): () => void {
-  return () => {
-    initializeTabsListMenu = initializeOnce(() => {
-      "use client";
 
-      initializeHooksLayoutEffect();
-      initializeMenuComponents();
-      initializeFlipIndicatorContext();
-      RoleTabValue = '[role="tab"]';
-      TabsListMenuLabel =
-        '[aria-hidden="true"], [hidden], [data-cds-disabled-reason], [role="img"], svg, .sr-only';
-      (TabsListMenu as React.FC<TabsListMenuProps>).displayName =
-        "Tabs.ListMenu";
-    });
-  };
-}
+(TabsListMenu as React.FC<TabsListMenuProps>).displayName = "Tabs.ListMenu";
+
+/** 列表菜单常量已提升为模块声明，保留空初始化供旧调用方使用。 */
+export function initializeTabsListMenu(): void {}

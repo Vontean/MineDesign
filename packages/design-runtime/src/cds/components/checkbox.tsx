@@ -11,8 +11,11 @@ import { Icon, initializeIconSizeMetrics } from "./icon";
 import { cn, initializeClassNames } from "../theme/class-names";
 import { initializeOnce } from "../../module-helpers";
 
-var ComponentsCheckboxClassNames: string;
-var initializeComponentsCheckbox: () => void;
+export const ComponentsCheckboxClassNames =
+  "flex shrink-0 size-[var(--cds-checkbox)] items-center justify-center rounded-[var(--cds-checkbox-radius)] border border-strong bg-transparent";
+
+/** 样式常量已提升为模块声明，保留空初始化供旧调用方使用。 */
+export function initializeComponentsCheckbox(): void {}
 function CheckboxGlyph({
   indeterminate = false,
 }: CheckboxGlyphProps): React.ReactElement {
@@ -55,17 +58,5 @@ function CheckboxVisual({
 export {
   CheckboxGlyph,
   CheckboxVisual,
-  ComponentsCheckboxClassNames,
-  initializeComponentsCheckbox,
   jsxComponentsCheckbox,
 };
-export function installCdsComponentsCheckbox(): () => void {
-  return () => {
-    initializeComponentsCheckbox = initializeOnce(() => {
-      initializeClassNames();
-      initializeIconSizeMetrics();
-      ComponentsCheckboxClassNames =
-        "flex shrink-0 size-[var(--cds-checkbox)] items-center justify-center rounded-[var(--cds-checkbox-radius)] border border-strong bg-transparent";
-    });
-  };
-}

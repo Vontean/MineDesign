@@ -19,17 +19,6 @@ import { getSizeAttribute, initializeCdsRoot } from "../theme/root";
 import { initializeNpm__base_ui_react_H5, initializeNpm__base_ui_react_jve, initializeNpm__base_ui_react_zve, initializeNpm_clsx_xh, npm_clsx_Ea, npm_LabelableProvider_NR as R_npm_LabelableProvider_NR, npm_Radio_iP, npm_RadioGroup_uF as R_npm_RadioGroup_uF } from "../../dependencies";
 import { initializeOnce } from "../../module-helpers";
 
-var radioGlyphClasses: string;
-var RadioGroupItem: ForwardComponent<HTMLButtonElement, RadioItemProps>;
-var radioItemClasses: string;
-var RadioGroupCard: ForwardComponent<HTMLButtonElement, RadioCardProps>;
-var RadioGroupRoot: ForwardComponent<HTMLDivElement, RadioRootProps>;
-var ComponentsRadioGroupAssignValue: typeof RadioGroup & {
-  Root: typeof RadioGroupRoot;
-  Item: typeof RadioGroupItem;
-  Card: typeof RadioGroupCard;
-};
-var initializeComponentsRadioGroup: () => void;
 function RadioGlyph({
   topAlign = false,
   focusRing = false,
@@ -93,9 +82,157 @@ var RadioGroup: React.FC<RadioGroupProps> = function (
     </R_npm_RadioGroup_uF>
   );
 };
+const radioGlyphClasses: string =
+  "flex shrink-0 size-[var(--cds-checkbox)] items-center justify-center rounded-full border border-strong bg-transparent group-hover/rd:border-stronger group-data-[checked]/rd:bg-fill-accent group-data-[checked]/rd:border-0 group-data-[checked]/rd:group-hover/rd:bg-fill-accent-hover group-data-[disabled]/rd:group-hover/rd:border-strong";
+const RadioGroupItem: ForwardComponent<HTMLButtonElement, RadioItemProps> = (0, reactComponentsRadioGroup.forwardRef)<
+  HTMLButtonElement,
+  RadioItemProps
+>(
+  (
+    {
+      value: radioValue,
+      label: label,
+      description: description,
+      disabled: isDisabled,
+      className: className,
+    }: RadioItemProps,
+    forwardedRef: React.ForwardedRef<HTMLButtonElement>,
+  ): React.ReactElement => {
+    let isInField = isInsideField(),
+      labelId = (0, reactComponentsRadioGroup.useId)(),
+      descriptionId = (0, reactComponentsRadioGroup.useId)(),
+      radioControl = (
+        <npm_Radio_iP.Root
+          ref={forwardedRef}
+          value={radioValue}
+          disabled={isDisabled}
+          aria-labelledby={labelId}
+          aria-describedby={description ? descriptionId : undefined}
+          onMouseDown={withSelectionPrevention(undefined)}
+          className={cn(
+            "cds-reset group/rd inline-flex",
+            description ? "items-start" : "items-center",
+            "gap-2 border-0 outline-none focus-visible:outline-hidden text-start text-body font-normal text-primary data-[disabled]:opacity-disabled",
+            className,
+          )}
+        >
+          <RadioGlyph focusRing={true} topAlign={!!description} />
+          <span className={"flex min-w-0 flex-col"}>
+            <span id={labelId}>{label}</span>
+            {description && (<span
+                id={descriptionId}
+                className={"text-footnote leading-snug text-muted"}
+              >
+                {description}
+              </span>)}
+          </span>
+        </npm_Radio_iP.Root>
+      );
+    return isInField ? (
+      <R_npm_LabelableProvider_NR>
+        {radioControl}
+      </R_npm_LabelableProvider_NR>
+    ) : (
+      radioControl
+    );
+  },
+);
+RadioGroupItem.displayName = "RadioGroup.Item";
+const radioItemClasses: string =
+  "cds-reset group/rd flex w-full items-start gap-md rounded-card border bg-surface-1 p-md text-start text-body font-normal text-primary outline-none focus-visible:outline-hidden hover:border-strong focus-visible:shadow-focus data-[checked]:border-accent data-[checked]:bg-[var(--cds-radio-group-card-selected)] data-[checked]:hover:border-accent data-[disabled]:pointer-events-none data-[disabled]:opacity-disabled";
+const RadioGroupCard: ForwardComponent<HTMLButtonElement, RadioCardProps> = (0, reactComponentsRadioGroup.forwardRef)<
+  HTMLButtonElement,
+  RadioCardProps
+>(
+  (
+    {
+      value: radioValue,
+      label: label,
+      description: description,
+      leading: leading,
+      trailing: trailing,
+      children: children,
+      disabled: isDisabled,
+      className: className,
+    }: RadioCardProps,
+    forwardedRef: React.ForwardedRef<HTMLButtonElement>,
+  ): React.ReactElement => {
+    let isInField = isInsideField(),
+      labelId = (0, reactComponentsRadioGroup.useId)(),
+      descriptionId = (0, reactComponentsRadioGroup.useId)(),
+      radioControl = (
+        <npm_Radio_iP.Root
+          ref={forwardedRef}
+          value={radioValue}
+          disabled={isDisabled}
+          aria-labelledby={labelId}
+          aria-describedby={description ? descriptionId : undefined}
+          onMouseDown={withSelectionPrevention(undefined)}
+          className={cn(radioItemClasses, className)}
+        >
+          <RadioGlyph topAlign={true} />
+          {leading ? (<span className={"shrink-0"}>{leading}</span>) : (null)}
+          <span className={"flex min-w-0 flex-1 flex-col gap-xs"}>
+            <span className={"flex min-w-0 flex-col"}>
+              <span className={"flex items-start justify-between gap-sm"}>
+                <span id={labelId} className={"min-w-0 font-medium"}>
+                  {label}
+                </span>
+                {trailing ? (<span className={"shrink-0"}>{trailing}</span>) : (null)}
+              </span>
+              {description && (<span
+                  id={descriptionId}
+                  className={"text-footnote leading-snug text-muted"}
+                >
+                  {description}
+                </span>)}
+            </span>
+            {children}
+          </span>
+        </npm_Radio_iP.Root>
+      );
+    return isInField ? (
+      <R_npm_LabelableProvider_NR>
+        {radioControl}
+      </R_npm_LabelableProvider_NR>
+    ) : (
+      radioControl
+    );
+  },
+);
+RadioGroupCard.displayName = "RadioGroup.Card";
+RadioGroup.displayName = "RadioGroup";
+const RadioGroupRoot: ForwardComponent<HTMLDivElement, RadioRootProps> = (0, reactComponentsRadioGroup.forwardRef)<
+  HTMLDivElement,
+  RadioRootProps
+>(
+  (
+    { className: className, size: size, ...props }: RadioRootProps,
+    forwardedRef: React.ForwardedRef<HTMLDivElement>,
+  ): React.ReactElement => (
+    <R_npm_RadioGroup_uF
+      data-cds={"RadioGroup"}
+      ref={forwardedRef}
+      {...props}
+      {...getSizeAttribute(size)}
+      className={cn(
+        "flex flex-col gap-2 font-sans",
+        className,
+      )}
+    />
+  ),
+);
+RadioGroupRoot.displayName = "RadioGroup.Root";
+const ComponentsRadioGroupAssignValue: typeof RadioGroup & { Root: typeof RadioGroupRoot; Item: typeof RadioGroupItem; Card: typeof RadioGroupCard; } = Object.assign(RadioGroup, {
+  Root: RadioGroupRoot,
+  Item: RadioGroupItem,
+  Card: RadioGroupCard,
+});
+/** 单选组件已提升为模块声明，保留空初始化供旧调用方使用。 */
+export function initializeComponentsRadioGroup(): void {}
+
 export {
   ComponentsRadioGroupAssignValue,
-  initializeComponentsRadioGroup,
   jsxComponentsRadioGroup,
   RadioGlyph,
   radioGlyphClasses,
@@ -108,163 +245,14 @@ export {
 };
 export function installCdsComponentsRadioGroup(): () => void {
   return () => {
-    initializeComponentsRadioGroup = initializeOnce(() => {
-      "use client";
-
-      initializeClassNames();
-      initializeCdsRoot();
-      initializeDomSelectionPrevention();
-      initializeFieldContext();
-      initializeNpm_clsx_xh();
-      initializeNpm__base_ui_react_H5();
-      initializeNpm__base_ui_react_zve();
-      initializeNpm__base_ui_react_jve();
-      radioGlyphClasses =
-        "flex shrink-0 size-[var(--cds-checkbox)] items-center justify-center rounded-full border border-strong bg-transparent group-hover/rd:border-stronger group-data-[checked]/rd:bg-fill-accent group-data-[checked]/rd:border-0 group-data-[checked]/rd:group-hover/rd:bg-fill-accent-hover group-data-[disabled]/rd:group-hover/rd:border-strong";
-      RadioGroupItem = (0, reactComponentsRadioGroup.forwardRef)<
-        HTMLButtonElement,
-        RadioItemProps
-      >(
-        (
-          {
-            value: radioValue,
-            label: label,
-            description: description,
-            disabled: isDisabled,
-            className: className,
-          }: RadioItemProps,
-          forwardedRef: React.ForwardedRef<HTMLButtonElement>,
-        ): React.ReactElement => {
-          let isInField = isInsideField(),
-            labelId = (0, reactComponentsRadioGroup.useId)(),
-            descriptionId = (0, reactComponentsRadioGroup.useId)(),
-            radioControl = (
-              <npm_Radio_iP.Root
-                ref={forwardedRef}
-                value={radioValue}
-                disabled={isDisabled}
-                aria-labelledby={labelId}
-                aria-describedby={description ? descriptionId : undefined}
-                onMouseDown={withSelectionPrevention(undefined)}
-                className={cn(
-                  "cds-reset group/rd inline-flex",
-                  description ? "items-start" : "items-center",
-                  "gap-2 border-0 outline-none focus-visible:outline-hidden text-start text-body font-normal text-primary data-[disabled]:opacity-disabled",
-                  className,
-                )}
-              >
-                <RadioGlyph focusRing={true} topAlign={!!description} />
-                <span className={"flex min-w-0 flex-col"}>
-                  <span id={labelId}>{label}</span>
-                  {description && (<span
-                      id={descriptionId}
-                      className={"text-footnote leading-snug text-muted"}
-                    >
-                      {description}
-                    </span>)}
-                </span>
-              </npm_Radio_iP.Root>
-            );
-          return isInField ? (
-            <R_npm_LabelableProvider_NR>
-              {radioControl}
-            </R_npm_LabelableProvider_NR>
-          ) : (
-            radioControl
-          );
-        },
-      );
-      RadioGroupItem.displayName = "RadioGroup.Item";
-      radioItemClasses =
-        "cds-reset group/rd flex w-full items-start gap-md rounded-card border bg-surface-1 p-md text-start text-body font-normal text-primary outline-none focus-visible:outline-hidden hover:border-strong focus-visible:shadow-focus data-[checked]:border-accent data-[checked]:bg-[var(--cds-radio-group-card-selected)] data-[checked]:hover:border-accent data-[disabled]:pointer-events-none data-[disabled]:opacity-disabled";
-      RadioGroupCard = (0, reactComponentsRadioGroup.forwardRef)<
-        HTMLButtonElement,
-        RadioCardProps
-      >(
-        (
-          {
-            value: radioValue,
-            label: label,
-            description: description,
-            leading: leading,
-            trailing: trailing,
-            children: children,
-            disabled: isDisabled,
-            className: className,
-          }: RadioCardProps,
-          forwardedRef: React.ForwardedRef<HTMLButtonElement>,
-        ): React.ReactElement => {
-          let isInField = isInsideField(),
-            labelId = (0, reactComponentsRadioGroup.useId)(),
-            descriptionId = (0, reactComponentsRadioGroup.useId)(),
-            radioControl = (
-              <npm_Radio_iP.Root
-                ref={forwardedRef}
-                value={radioValue}
-                disabled={isDisabled}
-                aria-labelledby={labelId}
-                aria-describedby={description ? descriptionId : undefined}
-                onMouseDown={withSelectionPrevention(undefined)}
-                className={cn(radioItemClasses, className)}
-              >
-                <RadioGlyph topAlign={true} />
-                {leading ? (<span className={"shrink-0"}>{leading}</span>) : (null)}
-                <span className={"flex min-w-0 flex-1 flex-col gap-xs"}>
-                  <span className={"flex min-w-0 flex-col"}>
-                    <span className={"flex items-start justify-between gap-sm"}>
-                      <span id={labelId} className={"min-w-0 font-medium"}>
-                        {label}
-                      </span>
-                      {trailing ? (<span className={"shrink-0"}>{trailing}</span>) : (null)}
-                    </span>
-                    {description && (<span
-                        id={descriptionId}
-                        className={"text-footnote leading-snug text-muted"}
-                      >
-                        {description}
-                      </span>)}
-                  </span>
-                  {children}
-                </span>
-              </npm_Radio_iP.Root>
-            );
-          return isInField ? (
-            <R_npm_LabelableProvider_NR>
-              {radioControl}
-            </R_npm_LabelableProvider_NR>
-          ) : (
-            radioControl
-          );
-        },
-      );
-      RadioGroupCard.displayName = "RadioGroup.Card";
-      RadioGroup.displayName = "RadioGroup";
-      RadioGroupRoot = (0, reactComponentsRadioGroup.forwardRef)<
-        HTMLDivElement,
-        RadioRootProps
-      >(
-        (
-          { className: className, size: size, ...props }: RadioRootProps,
-          forwardedRef: React.ForwardedRef<HTMLDivElement>,
-        ): React.ReactElement => (
-          <R_npm_RadioGroup_uF
-            data-cds={"RadioGroup"}
-            ref={forwardedRef}
-            {...props}
-            {...getSizeAttribute(size)}
-            className={cn(
-              "flex flex-col gap-2 font-sans",
-              className,
-            )}
-          />
-        ),
-      );
-      RadioGroupRoot.displayName = "RadioGroup.Root";
-      ComponentsRadioGroupAssignValue = Object.assign(RadioGroup, {
-        Root: RadioGroupRoot,
-        Item: RadioGroupItem,
-        Card: RadioGroupCard,
-      });
-    });
+    initializeDomSelectionPrevention();
+    initializeFieldContext();
+    initializeClassNames();
+    initializeCdsRoot();
+    initializeNpm_clsx_xh();
+    initializeNpm__base_ui_react_H5();
+    initializeNpm__base_ui_react_jve();
+    initializeNpm__base_ui_react_zve();
   };
 }
+

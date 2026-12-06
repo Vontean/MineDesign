@@ -25,29 +25,23 @@ import { installCdsTooltipDisabledReason } from "./cds/tooltip/disabled-reason";
 import { installCdsTooltipStyles } from "./cds/tooltip/styles";
 import { installCdsTooltipTooltip } from "./cds/tooltip/tooltip";
 import { installCdsComponentsCollapsible } from "./cds/components/collapsible";
-import { installCdsComponentsSpinner } from "./cds/components/spinner";
 import { installCdsTooltipDeferredProvider } from "./cds/tooltip/deferred-provider";
 import { installCdsButtonContext } from "./cds/button/context";
 import { installCdsButtonButton } from "./cds/button/button";
-import { installCdsComponentsSurface } from "./cds/components/surface";
-import { installCdsComponentsCheckbox } from "./cds/components/checkbox";
 import { installCdsFieldContext } from "./cds/field/context";
 import { installCdsComponentsTextInput } from "./cds/components/text-input";
 import { installCdsOverlaysBackdrop } from "./cds/overlays/backdrop";
 import { installCdsMenuMenu } from "./cds/menu/menu";
 import { installCdsPopoverPopover } from "./cds/popover/popover";
-import { installCdsComponentsTextArea } from "./cds/components/text-area";
 import { installCdsComponentsBadge } from "./cds/components/badge";
 import { installCdsComponentsCounter } from "./cds/components/counter";
 import { installCdsComponentsTextLink } from "./cds/components/text-link";
 import { installCdsDialogDialog } from "./cds/dialog/dialog";
 import { installCdsButtonGroup } from "./cds/button/group";
 import { installCdsComboboxCombobox } from "./cds/combobox/combobox";
-import { installCdsComponentsSwitch } from "./cds/components/switch";
 import { installCdsComponentsRadioGroup } from "./cds/components/radio-group";
 import { installCdsComponentsSelectionPoints } from "./cds/components/selection-points";
 import { installCdsComponentsSelectionRing } from "./cds/components/selection-ring";
-import { installCdsComponentsNumberInput } from "./cds/components/number-input";
 import { installCdsTabsTabs } from "./cds/tabs/tabs";
 import { installCdsToastToast } from "./cds/toast/toast";
 import { installCdsFieldField } from "./cds/field/field";
@@ -471,29 +465,23 @@ export function createDesignRuntime(
     installCdsTooltipStyles(),
     installCdsTooltipTooltip(),
     installCdsComponentsCollapsible(),
-    installCdsComponentsSpinner(),
     installCdsTooltipDeferredProvider(),
     installCdsButtonContext(),
     installCdsButtonButton(),
-    installCdsComponentsSurface(),
-    installCdsComponentsCheckbox(),
     installCdsFieldContext(),
     installCdsComponentsTextInput(),
     installCdsOverlaysBackdrop(),
     installCdsMenuMenu(),
     installCdsPopoverPopover(),
-    installCdsComponentsTextArea(),
     installCdsComponentsBadge(),
     installCdsComponentsCounter(),
     installCdsComponentsTextLink(),
     installCdsDialogDialog(),
     installCdsButtonGroup(),
     installCdsComboboxCombobox(),
-    installCdsComponentsSwitch(),
     installCdsComponentsRadioGroup(),
     installCdsComponentsSelectionPoints(),
     installCdsComponentsSelectionRing(),
-    installCdsComponentsNumberInput(),
     installCdsTabsTabs(),
     installCdsToastToast(),
     installCdsFieldField(),

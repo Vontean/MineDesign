@@ -13,8 +13,9 @@ import { initializeCdsRoot, PageBackgroundContext, pageBackgroundStyle, useResol
 import { dangerFocusShadowTokens, focusShadowTokens, initializeThemeSurfaces, surfaceBackgroundTokens } from "../theme/surfaces";
 import { initializeOnce } from "../../module-helpers";
 
-var Surface: ForwardComponent<HTMLDivElement, SurfaceProps>;
-var initializeComponentsSurface: () => void;
+/** 组件已提升为模块声明，保留空初始化供旧调用方使用。 */
+export function initializeComponentsSurface(): void {}
+
 function surfaceFocusStyle(background?: string): DesignStyle {
   let colorMode = useResolvedColorMode();
   return {
@@ -23,63 +24,50 @@ function surfaceFocusStyle(background?: string): DesignStyle {
     "--cds-focus-shadow-danger": dangerFocusShadowTokens[colorMode],
   };
 }
+  export const Surface = reactComponentsSurface.forwardRef<
+    HTMLDivElement,
+    SurfaceProps
+  >(
+    (
+      {
+        elevation: elevation,
+        className: className,
+        style: style,
+        children: children,
+        ...props
+      }: SurfaceProps,
+      forwardedRef: React.ForwardedRef<HTMLDivElement>,
+    ): React.ReactElement => {
+      let focusStyle = surfaceFocusStyle(
+        surfaceBackgroundTokens[elevation],
+      );
+      return (
+        <div
+          ref={forwardedRef}
+          data-cds={"Surface"}
+          data-surface={elevation}
+          {...props}
+          className={cn(
+            popupSurfaceClassName(elevation),
+            className,
+          )}
+          style={{
+            ...focusStyle,
+            ...style,
+          }}
+        >
+          <PageBackgroundContext.Provider
+            value={surfaceBackgroundTokens[elevation]}
+          >
+            {children}
+          </PageBackgroundContext.Provider>
+        </div>
+      );
+    },
+  );
+  Surface.displayName = "Surface";
 export {
-  initializeComponentsSurface,
   jsxComponentsSurface,
   reactComponentsSurface,
-  Surface,
   surfaceFocusStyle,
 };
-export function installCdsComponentsSurface(): () => void {
-  return () => {
-    initializeComponentsSurface = initializeOnce(() => {
-      "use client";
-
-      initializeClassNames();
-      initializeCdsRoot();
-      initializeThemeSurfaces();
-      Surface = (0, reactComponentsSurface.forwardRef)<
-        HTMLDivElement,
-        SurfaceProps
-      >(
-        (
-          {
-            elevation: elevation,
-            className: className,
-            style: style,
-            children: children,
-            ...props
-          }: SurfaceProps,
-          forwardedRef: React.ForwardedRef<HTMLDivElement>,
-        ): React.ReactElement => {
-          let focusStyle = surfaceFocusStyle(
-            surfaceBackgroundTokens[elevation],
-          );
-          return (
-            <div
-              ref={forwardedRef}
-              data-cds={"Surface"}
-              data-surface={elevation}
-              {...props}
-              className={cn(
-                popupSurfaceClassName(elevation),
-                className,
-              )}
-              style={{
-                ...focusStyle,
-                ...style,
-              }}
-            >
-              <PageBackgroundContext.Provider
-                value={surfaceBackgroundTokens[elevation]}
-              >
-                {children}
-              </PageBackgroundContext.Provider>
-            </div>
-          );
-        },
-      );
-      Surface.displayName = "Surface";
-    });
-  };
-}
