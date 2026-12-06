@@ -60,6 +60,3 @@ export {
   createFindNavigationOriginTracker,
   findReturnToScope,
 };
-export function installFindNavigationOrigin(): () => void {
-  return () => {};
-}

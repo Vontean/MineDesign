@@ -300,10 +300,8 @@ import { installCanvasZoom } from "./canvas/zoom";
 import { installExportPicker } from "./export/picker";
 import { installCanvasEmptyNotice } from "./canvas/empty-notice";
 import { installCanvasKeyboardFocus } from "./canvas/keyboard-focus";
-import { installFindScrollReveal } from "./find/scroll-reveal";
 import { installFindCanvasAdapter } from "./find/canvas-adapter";
 import { installCanvasKeyRouting } from "./canvas/key-routing";
-import { installFindNavigationOrigin } from "./find/navigation-origin";
 import { installCanvasKeyboardNavigation } from "./canvas/keyboard-navigation";
 import { installCanvasPhoneVisibility } from "./canvas/phone-visibility";
 import { installAssetsImagePlacement } from "./canvas/image-placement";
@@ -660,10 +658,8 @@ export function createDesignRuntime(
     installExportPicker(),
     installCanvasEmptyNotice(),
     installCanvasKeyboardFocus(),
-    installFindScrollReveal(),
     installFindCanvasAdapter(),
     installCanvasKeyRouting(),
-    installFindNavigationOrigin(),
     installCanvasKeyboardNavigation(),
     installCanvasPhoneVisibility(),
     installAssetsImagePlacement(),
