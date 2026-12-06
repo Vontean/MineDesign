@@ -4,7 +4,7 @@ import {
 } from "../runtime-types";
 import { parseDcHtmlDocument, replaceDcTemplate } from "./html/dc-document";
 
-var editorOwnsUndoProbe: Dynamic;
+let editorOwnsUndoProbe: Dynamic = (): Dynamic => false;
 var undoGestureObserver: Dynamic;
 function setEditorOwnsUndoProbe(probe?: Dynamic): Dynamic {
   editorOwnsUndoProbe = probe;
@@ -68,8 +68,3 @@ export {
   setUndoGestureObserver,
   undoGestureObserver,
 };
-export function installEditorHistoryOwnership(): () => void {
-  return () => {
-    editorOwnsUndoProbe = (): Dynamic => false;
-  };
-}

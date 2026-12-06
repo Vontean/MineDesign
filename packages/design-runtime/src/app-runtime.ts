@@ -256,7 +256,6 @@ import { installEditorPropertiesPanel } from "./editor/properties-panel";
 import { installCanvasSelectionChrome } from "./canvas/selection-chrome";
 import { installPropertiesQuickPanels } from "./properties/quick-panels";
 import { installAssetsImagePreviews } from "./assets/image-previews";
-import { installEditorHistoryOwnership } from "./editor/history-ownership";
 import { installEditorPrimaryModifier } from "./editor/primary-modifier";
 import { installCanvasFrameEnvironment } from "./platform/frame-environment";
 import { installGeometryInsertionTransform } from "./editor/insert/insertion-transform";
@@ -624,7 +623,6 @@ export function createDesignRuntime(
     installCanvasSelectionChrome(),
     installPropertiesQuickPanels(),
     installAssetsImagePreviews(),
-    installEditorHistoryOwnership(),
     installEditorPrimaryModifier(),
     installCanvasFrameEnvironment(),
     installGeometryInsertionTransform(),
