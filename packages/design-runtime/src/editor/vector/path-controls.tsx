@@ -5,8 +5,8 @@ import {
 } from "../../runtime-types";
 import { previousContourAnchor, showVectorControls, VectorPathEditingConstant } from "./path-editing";
 
-var VectorPathControlsLabel: Dynamic;
-var activeControlColor: Dynamic;
+const VectorPathControlsLabel: Dynamic = "var(--t-fg-muted, #73726c)";
+const activeControlColor: Dynamic = "var(--t-app-accent, #2a78d6)";
 function VectorPathControls({
   path: path,
   selected: selected,
@@ -161,9 +161,3 @@ export {
   VectorPathControlsLabel,
   activeControlColor,
 };
-export function installEditorVectorPathControls(): () => void {
-  return () => {
-    VectorPathControlsLabel = "var(--t-fg-muted, #73726c)";
-    activeControlColor = "var(--t-app-accent, #2a78d6)";
-  };
-}

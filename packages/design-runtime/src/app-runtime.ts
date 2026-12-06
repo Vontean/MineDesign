@@ -171,13 +171,8 @@ import { installEditorToolbarPrimitives } from "./editor/toolbar/primitives";
 import { installEditorToolbarLayout } from "./editor/toolbar/layout";
 import { installCanvasPendingArtboards } from "./canvas/pending-artboards";
 import { installEditorHooksLatestCallback } from "./editor/hooks/latest-callback";
-import { installEditorVectorPathEditing } from "./editor/vector/path-editing";
-import { installEditorVectorUseVectorEditor } from "./editor/vector/use-vector-editor";
-import { installEditorVectorPathControls } from "./editor/vector/path-controls";
 import { installEditorVectorPathParsing } from "./editor/vector/path-parsing";
 import { installEditorVectorPathEditor } from "./editor/vector/path-editor";
-import { installEditorVectorAnnotationPenEditor } from "./editor/vector/annotation-pen-editor";
-import { installEditorVectorElementPenEditor } from "./editor/vector/element-pen-editor";
 import { installEditorMediaVideoPlayback } from "./editor/media/video-playback";
 import { installEditorSvgLayout } from "./editor/svg/layout";
 import { installCanvasImageDecodeScheduler } from "./canvas/image-decode-scheduler";
@@ -523,13 +518,8 @@ export function createDesignRuntime(
     installEditorToolbarLayout(),
     installCanvasPendingArtboards(),
     installEditorHooksLatestCallback(),
-    installEditorVectorPathEditing(),
-    installEditorVectorUseVectorEditor(),
-    installEditorVectorPathControls(),
     installEditorVectorPathParsing(),
     installEditorVectorPathEditor(),
-    installEditorVectorAnnotationPenEditor(),
-    installEditorVectorElementPenEditor(),
     installEditorMediaVideoPlayback(),
     installEditorSvgLayout(),
     installCanvasImageDecodeScheduler(),
