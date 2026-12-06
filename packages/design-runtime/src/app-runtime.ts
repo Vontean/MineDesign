@@ -19,7 +19,6 @@ import { installCdsDomRefComposition } from "./cds/dom/ref-composition";
 import { installCdsPlatformRootFontSize } from "./cds/platform/root-font-size";
 import { installCdsComponentsIcon } from "./cds/components/icon";
 import { installCdsThemeSurfaces } from "./cds/theme/surfaces";
-import { installCdsSheetsMenuPopup } from "./cds/sheets/menu-popup";
 import { installCdsThemeRoot } from "./cds/theme/root";
 import { installCdsThemeTokens } from "./cds/theme/tokens";
 import { installCdsDomSelectionPrevention } from "./cds/dom/selection-prevention";
@@ -458,7 +457,6 @@ export function createDesignRuntime(
     installCdsPlatformRootFontSize(),
     installCdsComponentsIcon(),
     installCdsThemeSurfaces(),
-    installCdsSheetsMenuPopup(),
     installCdsThemeRoot(),
     installCdsThemeTokens(),
     installCdsDomSelectionPrevention(),
