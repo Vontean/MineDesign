@@ -10,7 +10,8 @@ import { assetDownloadBlockedReason } from "./asset-details";
 import { useDownloadsWithheld } from "./download-permission";
 import { assetGroupDisplayName } from "./view-model";
 import { toModuleNamespace } from "../module-helpers";
-import { ContextMenu } from "../ui/context-menu";
+import { ContextMenu } from "@minedesign/cds/menu/context-menu";
+import { PopupScrim } from "../ui/property-popover";
 import { MenuMenuAssignValue as Menu } from "@minedesign/cds/menu/menu";
 
 const jsxAssetActions: typeof import("react/jsx-runtime") = toModuleNamespace(
@@ -58,6 +59,7 @@ function AssetContextMenu({
       onClose={onClose}
       title={selectionTitle}
       className={"min-w-[12rem]"}
+      Scrim={PopupScrim}
     >
       {[<Menu.Item
           icon={"Expand"}

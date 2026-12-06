@@ -4,9 +4,6 @@ import type { DesignSystemRuntime } from "./types";
 import { installUiAvatars } from "./ui/avatars";
 import { installHostHotReload } from "./host/hot-reload";
 import { installUiDisclosure } from "./ui/disclosure";
-import { installUiButtons } from "./ui/buttons";
-import { installUiTextInput } from "./ui/text-input";
-import { installUiIcons } from "./ui/icons";
 import { initializeComponentsTextLink } from "@minedesign/cds/components/text-link";
 import { installUiPropertyFocus } from "./ui/property-focus";
 import { installUiPropertyRow } from "./ui/property-row";
@@ -31,9 +28,6 @@ export function createDesignSystemRuntime(
     installUiAvatars(),
     installHostHotReload(),
     installUiDisclosure(),
-    installUiButtons(),
-    installUiTextInput(),
-    installUiIcons(),
     initializeComponentsTextLink,
     installUiPropertyFocus(),
     installUiPropertyRow(),

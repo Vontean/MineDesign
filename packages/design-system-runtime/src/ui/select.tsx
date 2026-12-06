@@ -10,7 +10,8 @@ import { MenuMenuAssignValue as Menu } from "@minedesign/cds/menu/menu";
 import { joinClassNames, KitIcon } from "./property-icons";
 import { FIELD_SURFACE_CLASS } from "./property-row";
 import { optionTypeaheadMatch, SelectReact } from "./property-search";
-import { TextInput } from "./text-input";
+import { TextInput } from "@minedesign/cds/components/text-input";
+import { designSystemTextInputVariants } from "@minedesign/cds/editor-variants/text-input";
 
 const reactAC: typeof React = toModuleNamespace(
   loadReactNamespace(),
@@ -260,6 +261,7 @@ function Select<Value extends string | number>({
                 header: (
                   <div className={"m-1 mb-2"}>
                     <TextInput
+                      {...designSystemTextInputVariants}
                       ref={ref}
                       value={searchQuery}
                       onChange={(

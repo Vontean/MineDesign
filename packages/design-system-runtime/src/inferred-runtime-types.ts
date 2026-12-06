@@ -114,37 +114,19 @@ export interface InferredRuntimeBindings {
   ) => () => Value | undefined;
   dynamicRequire: ProducerModuleHelpers_RequireFunction;
   accentColorNames: string[];
-  repeatedClickSelectionProps: Readonly<{
-    onMouseDown: typeof import("./ui/disclosure").preventRepeatedClickSelection;
-  }>;
-  useHiddenUntilFoundRef: () => ProducerReact.RefCallback<HTMLElement>;
-  attachBeforeMatchStyleRecovery: (element: HTMLElement) => () => void;
-  disclosurePanelClasses: string;
-  isHeightTransition: (input: Animation) => boolean;
-  observeDisclosureAnimation: (element: HTMLElement) => () => void;
-  useDisclosureAnimationRef: () => ProducerReact.RefCallback<HTMLElement>;
-  useDisclosurePanelRef: (
-    ref: ProducerReact.Ref<HTMLElement> | undefined,
-  ) => ProducerReact.RefCallback<HTMLElement>;
-  CollapsibleRoot: ProducerOverlays_ForwardComponent<
-    HTMLDivElement,
-    ProducerOverlays_CollapsibleRootProps
-  >;
-  collapsibleTriggerClasses: string;
-  collapsibleIconClasses: string;
-  CollapsibleTrigger: ProducerOverlays_ForwardComponent<
-    HTMLButtonElement,
-    ProducerOverlays_CollapsibleTriggerProps
-  >;
-  collapsiblePanelClasses: string;
-  CollapsiblePanel: ProducerOverlays_ForwardComponent<
-    HTMLDivElement,
-    ProducerOverlays_CollapsiblePanelProps
-  >;
   Collapsible: {
-    Root: import("./runtime-types").RuntimeBindings["CollapsibleRoot"];
-    Trigger: import("./runtime-types").RuntimeBindings["CollapsibleTrigger"];
-    Panel: import("./runtime-types").RuntimeBindings["CollapsiblePanel"];
+    Root: ProducerOverlays_ForwardComponent<
+      HTMLDivElement,
+      ProducerOverlays_CollapsibleRootProps
+    >;
+    Trigger: ProducerOverlays_ForwardComponent<
+      HTMLButtonElement,
+      ProducerOverlays_CollapsibleTriggerProps
+    >;
+    Panel: ProducerOverlays_ForwardComponent<
+      HTMLDivElement,
+      ProducerOverlays_CollapsiblePanelProps
+    >;
   };
   loadedTooltipImplementation: ProducerOverlays_TooltipImplementation | null;
   tooltipImplementationPromise: Promise<ProducerOverlays_TooltipImplementation> | null;
