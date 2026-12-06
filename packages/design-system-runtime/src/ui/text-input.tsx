@@ -7,7 +7,7 @@ import { FieldStateContext as CdsFieldStateContext } from "@minedesign/cds/field
 import { baseUseLabelableContext, loadJsxNamespace, loadReactNamespace } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
 import { initializeDisabledReason, initializeShortcuts, initializeTooltip } from "./avatars";
-import { initializeAdaptiveSheets, initializeAndroidCloseWatcher, initializeElementAccess, initializeEventCallbacks, initializeIsomorphicLayoutEffect, initializeMediaQueryStores, initializeOverlayActions, initializePresentationMode, initializeSheetClassNames } from "./foundation";
+import { initializeAdaptiveSheets, initializeElementAccess, initializeEventCallbacks, initializeIsomorphicLayoutEffect, initializeMediaQueryStores, initializeOverlayActions } from "./foundation";
 import { initializeClassNames, initializeCloseOnActivityHide, initializeCollisionPadding, initializeElementNamespaces, initializeIcons, initializeLayers, initializeMergedRefs, initializePortalRoot, initializeSurfaces } from "./interactions";
 import { initializeCdsLink, initializeCdsRoot, initializeClickToFocus } from "./overlays";
 
@@ -117,13 +117,10 @@ export function installUiTextInput(): () => void {
     initializeTooltip();
     initializeSurfaces();
     initializeOverlayActions();
-    initializePresentationMode();
     initializeAdaptiveSheets();
     initializeCdsRoot();
     initializeLayers();
-    initializeAndroidCloseWatcher();
     initializePortalRoot();
     initializeAdaptiveSheets();
-    initializeSheetClassNames();
   };
 }

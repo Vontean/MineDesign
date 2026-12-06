@@ -21,7 +21,7 @@ import {
 } from "@minedesign/cds/components/lucide-icons";
 import { clsx, extendTailwindMerge, initializeNpmDependency, loadJsxNamespace, loadReactNamespace, validators } from "../dependencies";
 import { initializeOnce, toModuleNamespace } from "../module-helpers";
-import { asElement, createSafeMutationObserver, initializeDocumentFont, initializeElementAccess, initializeEventCallbacks, initializeFeatureFlags, initializeInputDismissalTracking, initializeIsomorphicLayoutEffect, initializePresentationMode, initializeSafeObservers, initializeThemeTokenManifest, SHEET_SCROLL_ATTRIBUTE, themeTokenManifest, trackInputForElement, useDocumentFont, useEventCallback, useFeatureFlagAttribute, useIsomorphicLayoutEffect } from "./foundation";
+import { asElement, createSafeMutationObserver, initializeDocumentFont, initializeElementAccess, initializeEventCallbacks, initializeFeatureFlags, initializeInputDismissalTracking, initializeIsomorphicLayoutEffect, initializeSafeObservers, initializeThemeTokenManifest, SHEET_SCROLL_ATTRIBUTE, themeTokenManifest, trackInputForElement, useDocumentFont, useEventCallback, useFeatureFlagAttribute, useIsomorphicLayoutEffect } from "./foundation";
 import { getControlSizeAttributes, getMonospaceOverrideStyle, getSurfaceBackgroundStyle, initializeCdsRoot, isPortalRootContext, MAX_OVERLAY_OWNER_DEPTH, overlayOwnerResolvers, portalDensityContext, surfaceBackgroundContext, useColorMode, useDensity, useFont, useMonospaceFont, usePageBackground, usePlatform, useRootElement, useRootWindow, useSurfaceBackground } from "./overlays";
 
 var classMergeThemeKeys: D.ThemeTokenManifest["themeKeys"];
@@ -1053,7 +1053,6 @@ const menuFooterClasses: string = "-mt-1 shrink-0 px-1 pb-1";
 const MENU_ITEM_HEIGHT_CSS: string = "max(var(--cds-h-control), var(--cds-leading-body))";
 const initializeMenuScrollContent: () => void = initializeOnce(() => {
   initializeClassNames();
-  initializePresentationMode();
   initializeNpmDependency();
   jsxMenuScrollContent = toModuleNamespace(
     loadJsxNamespace(),

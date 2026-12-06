@@ -6,7 +6,6 @@ import { installHostHotReload } from "./host/hot-reload";
 import { installUiDisclosure } from "./ui/disclosure";
 import { installUiButtons } from "./ui/buttons";
 import { installUiTextInput } from "./ui/text-input";
-import { installUiTextInputOverlay } from "./ui/text-input-overlay";
 import { installUiIcons } from "./ui/icons";
 import { initializeComponentsTextLink } from "@minedesign/cds/components/text-link";
 import { installUiTooltips } from "./ui/tooltips";
@@ -36,7 +35,6 @@ export function createDesignSystemRuntime(
     installUiDisclosure(),
     installUiButtons(),
     installUiTextInput(),
-    installUiTextInputOverlay(),
     installUiIcons(),
     initializeComponentsTextLink,
     installUiTooltips(),
