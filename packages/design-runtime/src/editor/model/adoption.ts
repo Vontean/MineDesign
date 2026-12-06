@@ -39,6 +39,3 @@ function adoptModelAndRelocateSelection(adoption?: Dynamic): Dynamic {
 export {
   adoptModelAndRelocateSelection,
 };
-export function installEditorModelAdoption(): () => void {
-  return () => {};
-}

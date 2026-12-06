@@ -6,8 +6,29 @@ import { parseDcHtmlDocument, replaceDcTemplate } from "../html/dc-document";
 import { getDcPropsJson, setDcScript } from "../html/dc-props";
 import { getPendingPropKeys, getSavedPendingProps } from "./pending-props";
 
-var ModelPublishingH1H2H3Config: Dynamic;
-var ModelPublishingHandler: Dynamic;
+const ModelPublishingH1H2H3Config: Dynamic = {
+  h1: "a heading",
+  h2: "a heading",
+  h3: "a heading",
+  h4: "a heading",
+  h5: "a heading",
+  h6: "a heading",
+  p: "a paragraph",
+  a: "a link",
+  button: "a button",
+  img: "an image",
+  li: "a list item",
+  label: "a label",
+  td: "a table cell",
+  th: "a table cell",
+  span: "a piece of text",
+  div: "a block",
+  section: "a section",
+};
+const ModelPublishingHandler: Dynamic = (tagName?: Dynamic): Dynamic =>
+  Object.hasOwn(ModelPublishingH1H2H3Config, tagName.toLowerCase())
+    ? ModelPublishingH1H2H3Config[tagName.toLowerCase()]
+    : "an element";
 async function publishModelChanges(
   doc?: Dynamic,
   projectRoot?: Dynamic,
@@ -293,30 +314,3 @@ export {
   ModelPublishingHandler,
   publishModelChanges,
 };
-export function installEditorModelPublishing(): () => void {
-  return () => {
-    ModelPublishingH1H2H3Config = {
-      h1: "a heading",
-      h2: "a heading",
-      h3: "a heading",
-      h4: "a heading",
-      h5: "a heading",
-      h6: "a heading",
-      p: "a paragraph",
-      a: "a link",
-      button: "a button",
-      img: "an image",
-      li: "a list item",
-      label: "a label",
-      td: "a table cell",
-      th: "a table cell",
-      span: "a piece of text",
-      div: "a block",
-      section: "a section",
-    };
-    ModelPublishingHandler = (tagName?: Dynamic): Dynamic =>
-      Object.hasOwn(ModelPublishingH1H2H3Config, tagName.toLowerCase())
-        ? ModelPublishingH1H2H3Config[tagName.toLowerCase()]
-        : "an element";
-  };
-}

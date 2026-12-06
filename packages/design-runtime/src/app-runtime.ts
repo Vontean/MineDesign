@@ -90,8 +90,6 @@ import { installEditorSvgArrows } from "./editor/svg/arrows";
 import { installEditorHtmlAuthoring } from "./editor/html/authoring";
 import { installEditorModelDomText } from "./editor/model/dom-text";
 import { installEditorModelLabels } from "./editor/model/labels";
-import { installEditorModelDcEditorModel } from "./editor/model/dc-editor-model";
-import { installEditorModelDirectives } from "./editor/model/directives";
 import { installEditorHtmlEscaping } from "./editor/html/escaping";
 import { installEditorTypographyFontVariants } from "./editor/typography/font-variants";
 import { installEditorSvgArrowProperties } from "./editor/svg/arrow-properties";
@@ -158,11 +156,8 @@ import { installEditorOutlineNativeMenu } from "./editor/outline/native-menu";
 import { installEditorOutlineAnnotations } from "./editor/outline/annotations";
 import { installEditorEventsRuntime } from "./editor/events/runtime";
 import { installEditorModelFileEchoes } from "./editor/model/file-echoes";
-import { installEditorModelPendingProps } from "./editor/model/pending-props";
-import { installEditorModelPublishing } from "./editor/model/publishing";
 import { installEditorModelThreeWayMerge } from "./editor/model/three-way-merge";
 import { installEditorModelModelState } from "./editor/model/model-state";
-import { installEditorModelUseDcModel } from "./editor/model/use-dc-model";
 import { installEditorTextDeferredInput } from "./editor/text/deferred-input";
 import { installEditorTextTypingTarget } from "./editor/text/typing-target";
 import { installEditorInsertFileDrops } from "./editor/insert/file-drops";
@@ -257,7 +252,6 @@ import { installEditorInspectorPopoverPosition } from "./editor/inspector/popove
 import { installEditorInspectorColorPick } from "./editor/inspector/color-pick";
 import { installEditorSessionTypingQuiet } from "./editor/session/typing-quiet";
 import { installEditorModelSelectionRelocation } from "./editor/model/selection-relocation";
-import { installEditorModelAdoption } from "./editor/model/adoption";
 import { installEditorLayoutGroupCapture } from "./editor/layout/group-capture";
 import { installEditorLayoutGrouping } from "./editor/layout/grouping";
 import { installEditorInsertImageTransfer } from "./editor/insert/image-transfer";
@@ -473,8 +467,6 @@ export function createDesignRuntime(
     installEditorHtmlAuthoring(),
     installEditorModelDomText(),
     installEditorModelLabels(),
-    installEditorModelDcEditorModel(),
-    installEditorModelDirectives(),
     installEditorHtmlEscaping(),
     installEditorTypographyFontVariants(),
     installEditorSvgArrowProperties(),
@@ -541,11 +533,8 @@ export function createDesignRuntime(
     installEditorOutlineAnnotations(),
     installEditorEventsRuntime(),
     installEditorModelFileEchoes(),
-    installEditorModelPendingProps(),
-    installEditorModelPublishing(),
     installEditorModelThreeWayMerge(),
     installEditorModelModelState(),
-    installEditorModelUseDcModel(),
     installEditorTextDeferredInput(),
     installEditorTextTypingTarget(),
     installEditorInsertFileDrops(),
@@ -640,7 +629,6 @@ export function createDesignRuntime(
     installEditorInspectorColorPick(),
     installEditorSessionTypingQuiet(),
     installEditorModelSelectionRelocation(),
-    installEditorModelAdoption(),
     installEditorLayoutGroupCapture(),
     installEditorLayoutGrouping(),
     installEditorInsertImageTransfer(),

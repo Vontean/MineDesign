@@ -80,6 +80,3 @@ export {
   getPendingPropKeys,
   getSavedPendingProps,
 };
-export function installEditorModelPendingProps(): () => void {
-  return () => {};
-}

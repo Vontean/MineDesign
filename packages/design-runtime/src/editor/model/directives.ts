@@ -38,6 +38,3 @@ function buildDirectiveMap(templateNodes?: Dynamic): Dynamic {
 export {
   buildDirectiveMap,
 };
-export function installEditorModelDirectives(): () => void {
-  return () => {};
-}

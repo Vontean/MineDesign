@@ -1252,6 +1252,3 @@ function useDcModel(
 export {
   useDcModel,
 };
-export function installEditorModelUseDcModel(): () => void {
-  return () => {};
-}
