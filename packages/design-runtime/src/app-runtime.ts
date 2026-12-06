@@ -314,7 +314,6 @@ import { installCanvasKeyboardNavigation } from "./canvas/keyboard-navigation";
 import { installCanvasPhoneVisibility } from "./canvas/phone-visibility";
 import { installAssetsImagePlacement } from "./canvas/image-placement";
 import { installCanvasDesignCanvas } from "./canvas/design-canvas";
-import { installApplicationDocumentRoot } from "./application/document-root";
 import { installApplicationDesignCover } from "./application/design-cover";
 import { installPlatformFilesFallback } from "./platform/files-fallback";
 import { installPlatformDesignMetrics } from "./platform/design-metrics";
@@ -691,7 +690,6 @@ export function createDesignRuntime(
     installCanvasPhoneVisibility(),
     installAssetsImagePlacement(),
     installCanvasDesignCanvas(),
-    installApplicationDocumentRoot(),
     installApplicationDesignCover(),
     installPlatformFilesFallback(),
     installPlatformDesignMetrics(),
