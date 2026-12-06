@@ -219,7 +219,6 @@ import { installEditorClipboardPastePlanning } from "./editor/clipboard/paste-pl
 import { installEditorClipboardFileTransfer } from "./editor/clipboard/file-transfer";
 import { installExportDeliveryUi } from "./export/delivery-ui";
 import { installEditorClipboardTrustDialog } from "./editor/clipboard/trust-dialog";
-import { installExportPdfOrchestration } from "./export/pdf/orchestration";
 import { installEditorKeyboardEditActions } from "./editor/keyboard/edit-actions";
 import { installEditorChromeScrollbar } from "./editor/chrome/scrollbar";
 import { installEditorChromeToolIcons } from "./editor/chrome/tool-icons";
@@ -681,7 +680,6 @@ export function createDesignRuntime(
     installEditorClipboardFileTransfer(),
     installExportDeliveryUi(),
     installEditorClipboardTrustDialog(),
-    installExportPdfOrchestration(),
     installEditorKeyboardEditActions(),
     installEditorChromeScrollbar(),
     installEditorChromeToolIcons(),
