@@ -290,7 +290,7 @@ const FieldTextArea = React.forwardRef<
 });
 FieldTextArea.displayName = "Field.TextArea";
 const FieldNumberInput = React.forwardRef<
-  HTMLDivElement,
+  HTMLInputElement,
   FieldNumberInputProps
 >(function (
   {
@@ -301,7 +301,7 @@ const FieldNumberInput = React.forwardRef<
     fieldClassName,
     ...props
   }: FieldNumberInputProps,
-  forwardedRef: React.ForwardedRef<HTMLDivElement>,
+  forwardedRef: React.ForwardedRef<HTMLInputElement>,
 ): React.ReactElement {
   return (
     <Field
