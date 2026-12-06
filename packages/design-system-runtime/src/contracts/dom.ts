@@ -342,63 +342,6 @@ export interface SheetFrameResult {
   actionsRef: React.RefObject<OverlayActions | null>;
   onOpenChangeComplete(open: boolean): void;
 }
-export interface ShrinkWrapMeasurement {
-  rects: DOMRect[];
-  left: number;
-  right: number;
-  clipped: number;
-  boundLeft: number;
-  boundRight: number;
-}
-export interface ShrinkWrapLayout {
-  height: number;
-  overflow: number;
-  client: number;
-  spill: number;
-  clipped: number;
-  widths: number[];
-}
-export interface ShrinkWrapJob {
-  el: HTMLElement;
-  done(width: number | null): void;
-  boxWidth: number;
-  borderBoxSizing: boolean;
-  natural: ShrinkWrapLayout | null;
-  candidate: number;
-  stage: "read" | "verify" | "nudge1" | "nudge2" | "bisect" | "settled";
-  lo: number;
-  hi: number;
-  probes: number;
-  resizeDue: boolean;
-}
-export interface ShrinkWrapQueue {
-  queue: Map<HTMLElement, ShrinkWrapJob>;
-  microtaskQueued: boolean;
-  frameQueued: number;
-}
-export interface ShrinkWrapResizeStore {
-  observer: ResizeObserver;
-  handlers: Map<Element, Set<(entry: ResizeObserverEntry) => void>>;
-  paused: Set<Element>;
-  resumeQueued: number;
-}
-export interface ShrinkWrapLoadingStore {
-  refits: Set<() => void>;
-  listener(): void;
-}
-export interface ShrinkWrapRecompute {
-  self: boolean;
-  inline: number;
-  block: number;
-  prevInline: number;
-  prevBlock: number;
-  applied: number | null;
-}
-export type ShrinkWrapSchedule = "microtask" | "frame" | "resize";
-export interface ShrinkWrapOptions {
-  enabled?: boolean;
-  immediate?: boolean;
-}
 export interface CancelableTimeout {
   start(delay: number, callback: () => void): void;
   cancel(): void;
