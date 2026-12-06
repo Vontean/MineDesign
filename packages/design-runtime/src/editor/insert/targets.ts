@@ -268,6 +268,3 @@ export {
   sameInsertionPoint,
   textToParagraphHtml,
 };
-export function installEditorInsertTargets(): () => void {
-  return () => {};
-}

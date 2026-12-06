@@ -94,7 +94,6 @@ import { installEditorClipboardHtmlSanitization } from "./editor/clipboard/html-
 import { installEditorClipboardLayoutSnapshots } from "./editor/clipboard/layout-snapshots";
 import { installEditorLayoutFrozenStyle } from "./editor/layout/frozen-style";
 import { installEditorClipboardTemplateFlattening } from "./editor/clipboard/template-flattening";
-import { installEditorInsertTargets } from "./editor/insert/targets";
 import { installEditorCssEditValidation } from "./editor/css/edit-validation";
 import { installEditorPickerHiddenTags } from "./editor/picker/hidden-tags";
 import { installEditorSvgDrawing } from "./editor/svg/drawing";
@@ -149,10 +148,8 @@ import { installEditorModelModelState } from "./editor/model/model-state";
 import { installEditorModelUseDcModel } from "./editor/model/use-dc-model";
 import { installEditorTextDeferredInput } from "./editor/text/deferred-input";
 import { installEditorTextTypingTarget } from "./editor/text/typing-target";
-import { installEditorInsertFileDrops } from "./editor/insert/file-drops";
 import { installEditorMediaCropGeometry } from "./editor/media/crop-geometry";
 import { installEditorInsertElementKinds } from "./editor/insert/element-kinds";
-import { installEditorInsertDropTargets } from "./editor/insert/drop-targets";
 import { installEditorMediaVideoUpload } from "./editor/media/video-upload";
 import { installCanvasWorkingLabelAnimation } from "./canvas/working-label-animation";
 import { installPlatformClaudeActivity } from "./platform/claude-activity";
@@ -241,7 +238,6 @@ import { installEditorModelSelectionRelocation } from "./editor/model/selection-
 import { installEditorModelAdoption } from "./editor/model/adoption";
 import { installEditorLayoutGroupCapture } from "./editor/layout/group-capture";
 import { installEditorLayoutGrouping } from "./editor/layout/grouping";
-import { installEditorInsertImageTransfer } from "./editor/insert/image-transfer";
 import { installEditorMediaImageReplacement } from "./editor/media/image-replacement";
 import { installEditorLayoutMoveElements } from "./editor/layout/move-elements";
 import { installEditorInspectorEditor } from "./editor/inspector/editor";
@@ -255,7 +251,6 @@ import { installPropertiesQuickPanels } from "./properties/quick-panels";
 import { installAssetsImagePreviews } from "./assets/image-previews";
 import { installEditorPrimaryModifier } from "./editor/primary-modifier";
 import { installCanvasFrameEnvironment } from "./platform/frame-environment";
-import { installGeometryInsertionTransform } from "./editor/insert/insertion-transform";
 import { installCanvasContextPublisher } from "./canvas/context-publisher";
 import { installCanvasArtboardErrors } from "./canvas/artboard-errors";
 import { installCanvasContentSnapshots } from "./canvas/content-snapshots";
@@ -458,7 +453,6 @@ export function createDesignRuntime(
     installEditorClipboardLayoutSnapshots(),
     installEditorLayoutFrozenStyle(),
     installEditorClipboardTemplateFlattening(),
-    installEditorInsertTargets(),
     installEditorCssEditValidation(),
     installEditorPickerHiddenTags(),
     installEditorSvgDrawing(),
@@ -513,10 +507,8 @@ export function createDesignRuntime(
     installEditorModelUseDcModel(),
     installEditorTextDeferredInput(),
     installEditorTextTypingTarget(),
-    installEditorInsertFileDrops(),
     installEditorMediaCropGeometry(),
     installEditorInsertElementKinds(),
-    installEditorInsertDropTargets(),
     installEditorMediaVideoUpload(),
     installCanvasWorkingLabelAnimation(),
     installPlatformClaudeActivity(),
@@ -605,7 +597,6 @@ export function createDesignRuntime(
     installEditorModelAdoption(),
     installEditorLayoutGroupCapture(),
     installEditorLayoutGrouping(),
-    installEditorInsertImageTransfer(),
     installEditorMediaImageReplacement(),
     installEditorLayoutMoveElements(),
     installEditorInspectorEditor(),
@@ -619,7 +610,6 @@ export function createDesignRuntime(
     installAssetsImagePreviews(),
     installEditorPrimaryModifier(),
     installCanvasFrameEnvironment(),
-    installGeometryInsertionTransform(),
     installCanvasContextPublisher(),
     installCanvasArtboardErrors(),
     installCanvasContentSnapshots(),

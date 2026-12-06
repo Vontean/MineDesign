@@ -8,7 +8,7 @@ import { createElementEditId } from "../geometry/snapping";
 import { DcTplAttribute } from "../html/authoring";
 import { StyleValue } from "./file-drops";
 
-var InsertImageTransferLimit: Dynamic;
+const InsertImageTransferLimit: Dynamic = 12;
 function receiveFileDrops(
   files?: Dynamic,
   ghostFile?: Dynamic,
@@ -129,8 +129,3 @@ export {
   receiveFileDrops,
   rememberImageInsert,
 };
-export function installEditorInsertImageTransfer(): () => void {
-  return () => {
-    InsertImageTransferLimit = 12;
-  };
-}
