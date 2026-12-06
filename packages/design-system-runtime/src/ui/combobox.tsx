@@ -51,7 +51,7 @@ import { FieldWrapper } from "./field";
 import { defaultSheetHost, FloatingPositionRenderProp, SHEET_DENSITY, SHEET_SCROLL_ATTRIBUTE, SheetContextProvider, sheetParentContext, sheetPopupClasses, sheetPositioningOverrides, useAdaptiveSheet, useControllableOpen, useHasSheetFrame, useIsomorphicLayoutEffect, useSheetCapablePresentation, useValueCapturedOnOpen } from "./foundation";
 import { CloseOnActivityHideProvider, cn, elevationSurfaceNames, getSurfaceClasses, Icon, IconSlot, layerBaseContext, PortalRoot, translateWithFallback, translationContext, useMergedRefs, useOverlayLayer, useRootRemSize, useTranslation } from "./interactions";
 import { getControlSizeAttributes, getDensitySizeIndex, useClickToFocus, useDensity, usePortalContainer } from "./overlays";
-import { SkeletonPrimitive } from "./skeleton";
+import { ComponentsSkeletonAssignValue as SkeletonPrimitive } from "@minedesign/cds/components/skeleton";
 import { concealedPopupStyle } from "./text-input-overlay";
 import { fieldHoverClasses, fieldRingClasses, useFieldDisabled, useFieldInvalid, useHasFieldContext } from "./text-input";
 

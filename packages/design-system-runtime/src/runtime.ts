@@ -1,3 +1,4 @@
+import { initializeCdsIndex } from "@minedesign/cds/index";
 import type { RuntimeBindings } from "./runtime-types";
 import type { DesignSystemRuntime } from "./types";
 import { installUiOverlays } from "./ui/overlays";
@@ -5,7 +6,6 @@ import { installUiAvatars } from "./ui/avatars";
 import { installHostHotReload } from "./host/hot-reload";
 import { installUiDisclosure } from "./ui/disclosure";
 import { installUiButtons } from "./ui/buttons";
-import { installUiSkeleton } from "./ui/skeleton";
 import { installUiSurfaces } from "./ui/surfaces";
 import { installUiTextInput } from "./ui/text-input";
 import { installUiTextInputOverlay } from "./ui/text-input-overlay";
@@ -44,13 +44,13 @@ import { installBootstrap } from "./files/bootstrap";
 export function createDesignSystemRuntime(
   runtimeOptions: { boot?: boolean } = {},
 ): void {
+  initializeCdsIndex();
   const initializers = [
     installUiOverlays(),
     installUiAvatars(),
     installHostHotReload(),
     installUiDisclosure(),
     installUiButtons(),
-    installUiSkeleton(),
     installUiSurfaces(),
     installUiTextInput(),
     installUiTextInputOverlay(),

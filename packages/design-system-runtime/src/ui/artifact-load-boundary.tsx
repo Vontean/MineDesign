@@ -14,7 +14,7 @@ import { ANNOUNCEMENT_CLEAR_MS } from "./announcements";
 import { Spinner } from "./disclosure";
 import { TextLink } from "./links";
 import { joinClassNames } from "./property-icons";
-import { SkeletonPrimitive } from "./skeleton";
+import { ComponentsSkeletonAssignValue as SkeletonPrimitive } from "@minedesign/cds/components/skeleton";
 
 const reactGQ: ReactNamespace = toModuleNamespace(
   loadReactNamespace(),
