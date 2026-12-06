@@ -331,34 +331,24 @@ import { installPlatformFilesDesignDocument } from "./platform/files-design-docu
 import { installPlatformDatabaseCodec } from "./platform/database-codec";
 import { installPlatformDatabaseConversion } from "./platform/database-conversion";
 import { installApplicationDesignBootstrap } from "./application/design-bootstrap";
-import { installFastEditSamplingCapability } from "./fast-edit/sampling-capability";
 import { installFastEditSandbox } from "./fast-edit/sandbox";
 import { installFastEditSandboxAdapter } from "./fast-edit/sandbox-adapter";
 import { installFastEditDraftPreviews } from "./fast-edit/draft-previews";
-import { installFastEditDraftChannel } from "./fast-edit/draft-channel";
 import { installFastEditDebugStore } from "./fast-edit/debug-store";
 import { installFastEditDebugPanel } from "./fast-edit/debug-panel";
 import { installFastEditTemplateValidation } from "./fast-edit/template-validation";
 import { installFastEditStaticPreview } from "./fast-edit/static-preview";
 import { installFastEditOutcomeMetrics } from "./fast-edit/outcome-metrics";
 import { installFastEditArtboardOperations } from "./fast-edit/artboard-operations";
-import { installFastEditUntrustedContent } from "./fast-edit/untrusted-content";
-import { installFastEditHistory } from "./fast-edit/history";
 import { installFastEditPromptContext } from "./fast-edit/prompt-context";
-import { installFastEditJournal } from "./fast-edit/journal";
-import { installFastEditWriteScheduler } from "./fast-edit/write-scheduler";
 import { installFastEditPageStyle } from "./fast-edit/page-style";
 import { installFastEditStatementParser } from "./fast-edit/statement-parser";
-import { installFastEditCanvasSpaces } from "./fast-edit/canvas-spaces";
-import { installFastEditDomProbes } from "./fast-edit/dom-probes";
 import { installFastEditSession } from "./fast-edit/session";
 import { installFastEditElementTargets } from "./fast-edit/element-targets";
 import { installFastEditRequest } from "./fast-edit/request";
-import { installFastEditApplication } from "./fast-edit/application";
 import { installFastEditController } from "./fast-edit/controller";
 import { installFastEditComposer } from "./fast-edit/composer";
 import { installFastEditSystemPrompts } from "./fast-edit/system-prompts";
-import { installFastEditBootstrap } from "./fast-edit/bootstrap";
 import { installApplicationMain } from "./application/main";
 import { installCdsTooltipTooltip } from "@minedesign/cds/tooltip/tooltip";
 
@@ -701,34 +691,24 @@ export function createDesignRuntime(
     installPlatformDatabaseCodec(),
     installPlatformDatabaseConversion(),
     installApplicationDesignBootstrap(),
-    installFastEditSamplingCapability(),
     installFastEditSandbox(),
     installFastEditSandboxAdapter(),
     installFastEditDraftPreviews(),
-    installFastEditDraftChannel(),
     installFastEditDebugStore(),
     installFastEditDebugPanel(),
     installFastEditTemplateValidation(),
     installFastEditStaticPreview(),
     installFastEditOutcomeMetrics(),
     installFastEditArtboardOperations(),
-    installFastEditUntrustedContent(),
-    installFastEditHistory(),
     installFastEditPromptContext(),
-    installFastEditJournal(),
-    installFastEditWriteScheduler(),
     installFastEditPageStyle(),
     installFastEditStatementParser(),
-    installFastEditCanvasSpaces(),
-    installFastEditDomProbes(),
     installFastEditSession(),
     installFastEditElementTargets(),
     installFastEditRequest(),
-    installFastEditApplication(),
     installFastEditController(),
     installFastEditComposer(),
     installFastEditSystemPrompts(),
-    installFastEditBootstrap(),
     installApplicationMain(),
   ];
   for (let index = 0; index < initializers.length; index++) {

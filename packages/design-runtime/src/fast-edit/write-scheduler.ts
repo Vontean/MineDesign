@@ -3,7 +3,11 @@ import {
   type Dynamic,
 } from "../runtime-types";
 
-var FAST_EDIT_WRITE_PACING: Dynamic;
+const FAST_EDIT_WRITE_PACING: Dynamic = {
+  minMs: 140,
+  charsPerMs: 100,
+  timesMeasured: 5,
+};
 function createFastEditWriteScheduler(schedulerOptions?: Dynamic): Dynamic {
   let pendingWrites: Dynamic = new Map(),
     measuredDelay: Dynamic = 0,
@@ -56,12 +60,3 @@ export {
   createFastEditWriteScheduler,
   FAST_EDIT_WRITE_PACING,
 };
-export function installFastEditWriteScheduler(): () => void {
-  return () => {
-    FAST_EDIT_WRITE_PACING = {
-      minMs: 140,
-      charsPerMs: 100,
-      timesMeasured: 5,
-    };
-  };
-}
