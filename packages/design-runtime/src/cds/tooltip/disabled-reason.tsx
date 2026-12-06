@@ -1,15 +1,17 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../../ui-locale.ts';
 import type * as React from "react";
-/** Restored application module; prepare first, initialize in original order. */
+import * as ReactRuntime from "react";
+import * as jsxRuntime from "react/jsx-runtime";
 import { cn, initializeClassNames } from "../theme/class-names";
-import { load_react, load_react_jsx_runtime } from "../../dependencies";
-import { initializeOnce, toModuleNamespace } from "../../module-helpers";
 
-var reactTooltipDisabledReason: typeof React;
-var jsxTooltipDisabledReason: typeof import("react/jsx-runtime");
-var CdsDisabledReasonAttribute: string;
-var initializeTooltipDisabledReason: () => void;
+const reactTooltipDisabledReason = ReactRuntime;
+const jsxTooltipDisabledReason = jsxRuntime;
+const CdsDisabledReasonAttribute = "data-cds-disabled-reason";
+/** 保留给 tabs 等调用方在各自初始化阶段调用。 */
+function initializeTooltipDisabledReason(): void {
+  initializeClassNames();
+}
 function disabledReasonWrapperProps(
   reason: React.ReactNode,
   descriptionId?: string,
@@ -37,10 +39,8 @@ function DisabledReasonDescription({
   reason?: React.ReactNode;
 }): React.ReactElement {
   useUiLocale();
-  let value = (0, reactTooltipDisabledReason.useRef)<HTMLSpanElement | null>(
-    null,
-  );
-  (0, reactTooltipDisabledReason.useEffect)(() => {}, [reason]);
+  let value = ReactRuntime.useRef<HTMLSpanElement | null>(null);
+  ReactRuntime.useEffect(() => {}, [reason]);
   return (
     <span
       ref={value}
@@ -63,19 +63,3 @@ export {
   jsxTooltipDisabledReason,
   reactTooltipDisabledReason,
 };
-export function installCdsTooltipDisabledReason(): () => void {
-  return () => {
-    initializeTooltipDisabledReason = initializeOnce(() => {
-      "use client";
-
-      initializeClassNames();
-      reactTooltipDisabledReason = toModuleNamespace(
-        load_react(),
-      );
-      jsxTooltipDisabledReason = toModuleNamespace(
-        load_react_jsx_runtime(),
-      );
-      CdsDisabledReasonAttribute = "data-cds-disabled-reason";
-    });
-  };
-}

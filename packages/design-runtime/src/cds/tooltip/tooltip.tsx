@@ -27,8 +27,8 @@ import { initializeRootFontSizeHooks, PopupSurface } from "../platform/root-font
 import { cn, initializeClassNames } from "../theme/class-names";
 import { initializeCdsRoot, useOverlayRoot } from "../theme/root";
 import { DisabledReasonDescription, disabledReasonWrapperProps, hasDisabledReason, initializeTooltipDisabledReason } from "./disabled-reason";
-import { DarkScope, initializeTooltipStyles, tooltipImplementationExports, tooltipPopupClasses, TooltipStylesCss, compactTooltipClassName, tooltipTextWrapClasses } from "./styles";
-import { initializeTooltipTrigger, initializeTooltipTriggerElementCache, initializeTooltipDelayReact, measureContentRect, TooltipImplementationContext, TooltipTriggerContext, useTooltipDelay, useTooltipTrigger } from "./trigger";
+import { DarkScope, tooltipImplementationExports, tooltipPopupClasses, TooltipStylesCss, compactTooltipClassName, tooltipTextWrapClasses } from "./styles";
+import { initializeTooltipTrigger, measureContentRect, TooltipImplementationContext, TooltipTriggerContext, useTooltipDelay, useTooltipTrigger } from "./trigger";
 import { initializeNpm__base_ui_react_V8e, load_react, load_react_jsx_runtime, npm_Tooltip_Ax } from "../../dependencies";
 import { defineLiveExports, initializeOnce, toModuleNamespace } from "../../module-helpers";
 
@@ -621,12 +621,9 @@ export function installCdsTooltipTooltip(): () => void {
       initializeDomRefComposition();
       initializeRootFontSizeHooks();
       initializeIconContext();
-      initializeTooltipTriggerElementCache();
-      initializeTooltipDelayReact();
       initializeComponentsShortcut();
       initializeShrinkWrapComponent();
       initializeTooltipDisabledReason();
-      initializeTooltipStyles();
       initializeTooltipTrigger();
       reactTooltipTooltip = toModuleNamespace(
         load_react(),
