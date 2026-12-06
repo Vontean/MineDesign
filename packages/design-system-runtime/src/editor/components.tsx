@@ -1,7 +1,8 @@
 import { COPY_MINEDESIGN_REF_HOTKEY, formatMineDesignRef, isCopyMineDesignRefShortcut } from "@minedesign/contracts/minedesign-ref";
 import { referenceDocumentPath, showShellToast } from "@minedesign/editor-host";
 import { copyTextToClipboard } from "./row-context-menu";
-import { ContextMenu } from "../ui/context-menu";
+import { ContextMenu } from "@minedesign/cds/menu/context-menu";
+import { PopupScrim } from "../ui/property-popover";
 import { MenuMenuAssignValue as Menu } from "@minedesign/cds/menu/menu";
 import { showToast } from "../ui/toasts";
 import { useUiLocale } from '../ui-locale.ts';
@@ -699,6 +700,7 @@ function ComponentCardGrid({
         title={context?.name}
         aria-label={copyLabel}
         focusFirstItem={context?.keyboard}
+        Scrim={PopupScrim}
       >
         <Menu.Item
           icon="Link"

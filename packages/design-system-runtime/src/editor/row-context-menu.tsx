@@ -11,7 +11,8 @@ import { showEditorNotification } from "./editable-name";
 import { restoreFocusAfterRemoval } from "./section-card";
 import { toModuleNamespace } from "../module-helpers";
 import { Button } from "../ui/buttons";
-import { ContextMenu } from "../ui/context-menu";
+import { ContextMenu } from "@minedesign/cds/menu/context-menu";
+import { PopupScrim } from "../ui/property-popover";
 import { MenuMenuAssignValue as Menu } from "@minedesign/cds/menu/menu";
 
 const reactRowContextMenu: typeof import("react") = toModuleNamespace(
@@ -243,6 +244,7 @@ function RowContextMenu({
           onClose={onClose}
           title={title}
           className={"min-w-[11rem]"}
+          Scrim={PopupScrim}
         >
           {[gotoAction !== undefined ? (
               <Menu.Item

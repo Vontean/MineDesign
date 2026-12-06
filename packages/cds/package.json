@@ -58,6 +58,7 @@
     "./lazy": "./src/lazy.ts",
     "./links": "./src/links.tsx",
     "./menu/configuration": "./src/menu/configuration.tsx",
+    "./menu/context-menu": "./src/menu/context-menu.tsx",
     "./menu/item-styles": "./src/menu/item-styles.tsx",
     "./menu/menu": "./src/menu/menu.tsx",
     "./menu/passive-open-gate": "./src/menu/passive-open-gate.tsx",
