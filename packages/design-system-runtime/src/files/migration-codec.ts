@@ -182,7 +182,7 @@ function designSystemMigrationDbRules() {
 }
 function migrationPublishInput(path: string, content: string) {
   let relative = relativeProjectFilePath(path),
-    mime = publishableFileMimeType(relative, content);
+    mime = publishableFileMimeType(relative!, content);
   if (mime === null) {
     throw new DesignSystemMigrationError("unpublishable_file");
   }
@@ -313,7 +313,7 @@ function designSystemFilesMigrationTree(
       content: derivedText,
       contentType:
         publishableFileMimeType(
-          relativeProjectFilePath(value),
+          relativeProjectFilePath(value)!,
         ) ?? "text/plain",
     });
   }

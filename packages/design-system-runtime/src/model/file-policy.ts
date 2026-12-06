@@ -1,6 +1,6 @@
 /** Restored application module; prepare first, initialize in original order. */
 import type * as Core from "../contracts/model-core";
-import type { StoragePointer } from "../contracts";
+import type { AssetKind, StoragePointer } from "../contracts";
 import { HELD_BINARY_MIME_TYPES, isPublishableFilePathModelFileTable, mirrorMimeTypeForPath } from "./file-table";
 import { isLottieJson } from "./lottie-detect";
 
@@ -338,7 +338,7 @@ function mimeTypeForPath(path: string): string {
 function assetKindForPath(
   path: string,
   content?: string,
-): Core.AssetKind {
+): AssetKind {
   let extension = fileExtension(path);
   if (extension === "svg") {
     return "svg";
