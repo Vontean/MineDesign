@@ -1,16 +1,16 @@
+import * as reactHooksMediaQuery from "react";
 import type { MediaQueryStore } from "../../contracts/ui";
-import type * as React from "react";
-/** Restored application module; prepare first, initialize in original order. */
-import { load_react } from "../../dependencies";
-import { initializeOnce, toModuleNamespace } from "../../module-helpers";
 
-var reactHooksMediaQuery: typeof React;
-var mobileSheetMediaQuery: string;
-var mediaQueryStores: WeakMap<Window, Map<string, MediaQueryStore>>;
-var HooksMediaQueryHandler: MediaQueryStore["subscribe"];
-var getMediaQueryFallbackSnapshot: () => boolean;
-var coarsePointerMediaQuery: string;
-var initializeHooksMediaQuery: () => void;
+export const mobileSheetMediaQuery =
+  "(pointer: coarse) and (max-width: 639.98px)";
+export const mediaQueryStores = new WeakMap<Window, Map<string, MediaQueryStore>>();
+export const HooksMediaQueryHandler: MediaQueryStore["subscribe"] = () => () => {};
+export const getMediaQueryFallbackSnapshot = (): boolean => false;
+export const coarsePointerMediaQuery = "(pointer: coarse)";
+
+/** 媒体查询状态已提升为模块声明，保留空初始化供旧调用方使用。 */
+export function initializeHooksMediaQuery(): void {}
+
 function getMediaQueryStore(
   view: Window,
   query: string,
@@ -33,6 +33,7 @@ function getMediaQueryStore(
   }
   return store;
 }
+
 function useWindowMediaQuery(
   view: Window | null | undefined,
   query: string,
@@ -44,28 +45,5 @@ function useWindowMediaQuery(
     getMediaQueryFallbackSnapshot,
   );
 }
-export {
-  coarsePointerMediaQuery,
-  getMediaQueryStore,
-  HooksMediaQueryHandler,
-  getMediaQueryFallbackSnapshot,
-  initializeHooksMediaQuery,
-  mediaQueryStores,
-  mobileSheetMediaQuery,
-  reactHooksMediaQuery,
-  useWindowMediaQuery,
-};
-export function installCdsHooksMediaQuery(): () => void {
-  return () => {
-    initializeHooksMediaQuery = initializeOnce(() => {
-      reactHooksMediaQuery = toModuleNamespace(
-        load_react(),
-      );
-      mobileSheetMediaQuery = "(pointer: coarse) and (max-width: 639.98px)";
-      mediaQueryStores = new WeakMap();
-      HooksMediaQueryHandler = () => () => {};
-      getMediaQueryFallbackSnapshot = () => false;
-      coarsePointerMediaQuery = "(pointer: coarse)";
-    });
-  };
-}
+
+export { getMediaQueryStore, useWindowMediaQuery };

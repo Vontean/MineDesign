@@ -1,18 +1,11 @@
 import { installDependencies } from "./dependencies";
 import { installModuleHelpers } from "./module-helpers";
-import { installCdsPlatformFeatureLoader } from "./cds/platform/feature-loader";
-import { installCdsHooksLayoutEffect } from "./cds/hooks/layout-effect";
 import { installCdsThemeExperimentalTheme } from "./cds/theme/experimental-theme";
 import { installCdsThemeClassNames } from "./cds/theme/class-names";
-import { installCdsPlatformRuntime } from "./cds/platform/runtime";
 import { installCdsLinks } from "./cds/links";
-import { installCdsDomOwnerWindow } from "./cds/dom/owner-window";
-import { installCdsDomInputObservation } from "./cds/dom/input-observation";
 import { installCdsOverlaysAndroidCloseWatcher } from "./cds/overlays/android-close-watcher";
 import { installCdsSheetsGesturePhysics } from "./cds/sheets/gesture-physics";
 import { installCdsSheetsLayout } from "./cds/sheets/layout";
-import { installCdsHooksMediaQuery } from "./cds/hooks/media-query";
-import { installCdsHooksStableCallback } from "./cds/hooks/stable-callback";
 import { installCdsSheetsKeyboardViewport } from "./cds/sheets/keyboard-viewport";
 import { installCdsSheetsPresentation } from "./cds/sheets/presentation";
 import { installCdsOverlaysImperativeHandle } from "./cds/overlays/imperative-handle";
@@ -33,7 +26,6 @@ import { installCdsMenuItemStyles } from "./cds/menu/item-styles";
 import { installCdsSheetsMenuPopup } from "./cds/sheets/menu-popup";
 import { installCdsSheetsLazyLoader } from "./cds/sheets/lazy-loader";
 import { installCdsThemeRoot } from "./cds/theme/root";
-import { installCdsDomSelectionPrevention } from "./cds/dom/selection-prevention";
 import { installCdsEditorSelectionGeometry } from "./cds/editor/selection-geometry";
 import { installCdsEditorAlignmentGuides } from "./cds/editor/alignment-guides";
 import { installCdsComponentsShortcut } from "./cds/components/shortcut";
@@ -466,19 +458,12 @@ export function createDesignRuntime(
   installDependencies();
   const initializers = [
     installModuleHelpers(),
-    installCdsPlatformFeatureLoader(),
-    installCdsHooksLayoutEffect(),
     installCdsThemeExperimentalTheme(),
     installCdsThemeClassNames(),
-    installCdsPlatformRuntime(),
     installCdsLinks(),
-    installCdsDomOwnerWindow(),
-    installCdsDomInputObservation(),
     installCdsOverlaysAndroidCloseWatcher(),
     installCdsSheetsGesturePhysics(),
     installCdsSheetsLayout(),
-    installCdsHooksMediaQuery(),
-    installCdsHooksStableCallback(),
     installCdsSheetsKeyboardViewport(),
     installCdsSheetsPresentation(),
     installCdsOverlaysImperativeHandle(),
@@ -499,7 +484,6 @@ export function createDesignRuntime(
     installCdsSheetsMenuPopup(),
     installCdsSheetsLazyLoader(),
     installCdsThemeRoot(),
-    installCdsDomSelectionPrevention(),
     installCdsEditorSelectionGeometry(),
     installCdsEditorAlignmentGuides(),
     installCdsComponentsShortcut(),

@@ -1,12 +1,14 @@
 import type { SelectionMouseEvent } from "../../contracts/ui";
 import type * as React from "react";
-/** Restored application module; prepare first, initialize in original order. */
-import { initializeOnce } from "../../module-helpers";
-
-var DomSelectionPreventionFreezeValue: Readonly<{
+/** 冻结的 mousedown 处理器，模块求值后即可用。 */
+export const DomSelectionPreventionFreezeValue: Readonly<{
   onMouseDown: (event: SelectionMouseEvent) => void;
-}>;
-var initializeDomSelectionPrevention: () => void;
+}> = Object.freeze({
+  onMouseDown: preventMultipleClickSelection,
+});
+
+/** 处理器已提升为模块声明，保留空初始化供旧调用方使用。 */
+export function initializeDomSelectionPrevention(): void {}
 function preventMultipleClickSelection(event: SelectionMouseEvent): void {
   event.detail <= 1 ||
     event.button !== 0 ||
@@ -26,19 +28,6 @@ function withSelectionPrevention<Event extends SelectionMouseEvent>(
     : preventMultipleClickSelection;
 }
 export {
-  DomSelectionPreventionFreezeValue,
-  initializeDomSelectionPrevention,
   preventMultipleClickSelection,
   withSelectionPrevention,
 };
-export function installCdsDomSelectionPrevention(): () => void {
-  return () => {
-    initializeDomSelectionPrevention = initializeOnce(() => {
-      "use client";
-
-      DomSelectionPreventionFreezeValue = Object.freeze({
-        onMouseDown: preventMultipleClickSelection,
-      });
-    });
-  };
-}

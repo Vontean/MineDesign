@@ -1,10 +1,18 @@
 import type * as React from "react";
-/** Restored application module; prepare first, initialize in original order. */
-import { initializeOnce } from "../../module-helpers";
+export const accentColorNames: string[] = [
+  "red",
+  "orange",
+  "yellow",
+  "green",
+  "aqua",
+  "blue",
+  "violet",
+  "magenta",
+];
 
-var initializeDomOwnerWindow: () => void;
-var accentColorNames: string[];
-var initializeAccentColorNames: () => void;
+/** 色板名单已提升为模块声明，保留空初始化供旧调用方使用。 */
+export function initializeDomOwnerWindow(): void {}
+export function initializeAccentColorNames(): void {}
 function getOwnerWindow(element?: Element | null): Window | undefined {
   return element?.ownerDocument.defaultView ?? globalThis.window;
 }
@@ -18,27 +26,7 @@ function getConnectedOwnerWindow(element?: Element): Window | undefined {
   if (!isDetachedElement(element)) return getOwnerWindow(element);
 }
 export {
-  accentColorNames,
   getConnectedOwnerWindow,
   getOwnerWindow,
-  initializeDomOwnerWindow,
-  initializeAccentColorNames,
   isDetachedElement,
 };
-export function installCdsDomOwnerWindow(): () => void {
-  return () => {
-    initializeDomOwnerWindow = initializeOnce(() => {});
-    initializeAccentColorNames = initializeOnce(() => {
-      accentColorNames = [
-        "red",
-        "orange",
-        "yellow",
-        "green",
-        "aqua",
-        "blue",
-        "violet",
-        "magenta",
-      ];
-    });
-  };
-}

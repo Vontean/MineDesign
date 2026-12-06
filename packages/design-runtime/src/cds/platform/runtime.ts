@@ -1,26 +1,13 @@
-import type * as React from "react";
-/** Restored application module; prepare first, initialize in original order. */
-import { initializeOnce } from "../../module-helpers";
+/** MineDesign: the desktop app is told apart by Electron alone. */
+export const PlatformRuntimeClaudeNestPattern = /\bElectron\//i;
 
-var PlatformRuntimeClaudeNestPattern: RegExp;
-var initializePlatformRuntime: () => void;
-function detectRuntimePlatform(): "web" | "desktop" {
+export function detectRuntimePlatform(): "web" | "desktop" {
   return typeof navigator === "undefined"
     ? "web"
     : PlatformRuntimeClaudeNestPattern.test(navigator.userAgent)
       ? "desktop"
       : "web";
 }
-export {
-  detectRuntimePlatform,
-  initializePlatformRuntime,
-  PlatformRuntimeClaudeNestPattern,
-};
-export function installCdsPlatformRuntime(): () => void {
-  return () => {
-    initializePlatformRuntime = initializeOnce(() => {
-      // MineDesign: the desktop app is told apart by Electron alone.
-      PlatformRuntimeClaudeNestPattern = /\bElectron\//i;
-    });
-  };
-}
+
+/** 平台检测常量已提升为模块声明，保留空初始化供旧调用方使用。 */
+export function initializePlatformRuntime(): void {}
