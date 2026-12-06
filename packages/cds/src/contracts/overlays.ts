@@ -313,7 +313,8 @@ export interface SheetRenderState {
   positionerStyle?: DesignStyle;
   ref?: React.RefCallback<HTMLDivElement>;
   state?: { depth: number };
-  stack?: { depth: number; parentFrameHeight?: number };
+  /** 当前弹层的栈信息；不是 sheet 时为 null。 */
+  stack: SheetStackState | null;
   frame?: { dismiss(): void };
 }
 export interface MobileSheetParts {

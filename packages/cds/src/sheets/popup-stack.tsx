@@ -263,9 +263,9 @@ function isSheetAnnouncementTarget(event?: Event): boolean {
     value instanceof Element && value.closest(SheetsPopupStackLabel) !== null
   );
 }
-function useSheetPopup(
-  popupOptions: SheetPopupOptions<OverlayChangeDetails>,
-): SheetPopupResult<OverlayChangeDetails> {
+function useSheetPopup<Details extends OverlayEventDetails>(
+  popupOptions: SheetPopupOptions<Details>,
+): SheetPopupResult<Details> {
   let {
       open: value,
       actionsRef: actionsRef,
@@ -397,14 +397,14 @@ function useSheetPopup(
       },
       [],
     ),
-    pendingCloseRequestRef = React.useRef<OverlayChangeDetails | null>(null),
+    pendingCloseRequestRef = React.useRef<OverlayEventDetails | null>(null),
     takeCloseRequest = React.useCallback((): OverlayEventDetails | null => {
       let current = pendingCloseRequestRef.current;
       pendingCloseRequestRef.current = null;
       return current?.isCanceled === true ? null : current;
     }, []),
     handleOpenChange = React.useCallback(
-      (nextOpen: boolean, eventDetails: OverlayChangeDetails): void => {
+      (nextOpen: boolean, eventDetails: Details): void => {
         let closeRequest = eventDetails;
         if (!nextOpen && refusesAmbientClose(closeRequest)) {
           closeRequest.cancel?.();
@@ -499,9 +499,9 @@ function ResetSheetContext({ children }: React.PropsWithChildren): React.ReactEl
     </SheetStateContext.Provider>
   );
 }
-function SheetPopupRender(
-  props: SheetPopupOptions<OverlayChangeDetails> & {
-    children: (popup: SheetPopupResult<OverlayChangeDetails>) => React.ReactNode;
+function SheetPopupRender<Details extends OverlayEventDetails>(
+  props: SheetPopupOptions<Details> & {
+    children: (popup: SheetPopupResult<Details>) => React.ReactNode;
   },
 ): React.ReactElement {
   useUiLocale();
@@ -511,11 +511,11 @@ function SheetPopupRender(
     <SheetPopupProvider value={popup}>{value(popup)}</SheetPopupProvider>
   );
 }
-function SheetPopupProvider({
+function SheetPopupProvider<Details extends OverlayEventDetails>({
   value: popup,
   children,
 }: {
-  value: SheetPopupResult<OverlayChangeDetails>;
+  value: SheetPopupResult<Details>;
   children: React.ReactNode;
 }): React.ReactElement {
   useUiLocale();
@@ -529,9 +529,9 @@ function SheetPopupProvider({
     </SheetStateContext.Provider>
   );
 }
-function useOverlayOpenState(
-  props: OverlayOpenProps<OverlayChangeDetails>,
-): { open: boolean; onOpenChange: (open: boolean, details: OverlayChangeDetails) => void } {
+function useOverlayOpenState<Details extends OverlayEventDetails>(
+  props: OverlayOpenProps<Details>,
+): { open: boolean; onOpenChange: (open: boolean, details: Details) => void } {
   let [value, setUncontrolledOpen] = React.useState(
       props.defaultOpen ?? false,
     ),
@@ -542,7 +542,7 @@ function useOverlayOpenState(
   return {
     open: isOpen,
     onOpenChange: React.useCallback(
-      (nextOpen: boolean, eventDetails: OverlayChangeDetails): void => {
+      (nextOpen: boolean, eventDetails: Details): void => {
         onOpenChangeStable?.(nextOpen, eventDetails);
         eventDetails.isCanceled || setUncontrolledOpen(nextOpen);
       },
