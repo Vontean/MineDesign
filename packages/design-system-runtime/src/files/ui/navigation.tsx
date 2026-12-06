@@ -55,7 +55,8 @@ const SECTION_ICON_NAMES: Record<string, string> = {
 const NAV_SEARCH_BROWSER_FIND_HINT = (): string =>
   uiMessage("design-system.navigation.findHint", { shortcut: isApplePlatform() ? "Command+F" : "Ctrl+F" });
 const NAV_SECTION_LIST_CLASS: string = "-mx-2 -my-0.5 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2 py-0.5";
-var handleNavigationRowKey: React.KeyboardEventHandler<HTMLElement>;
+const handleNavigationRowKey: React.KeyboardEventHandler<HTMLElement> =
+  createOptionListKeyHandler(".ds-navrow");
 const NAV_ESCAPE_COMPOSITION_GRACE_MS: number = 500;
 const NAV_PILL_ACTIVITY_MS: number = 1000;
 const NAV_PILL_INITIAL_ACTIVITY_MS: number = 2500;
@@ -1111,10 +1112,3 @@ export {
   useSearchEscapeToRow,
   useSectionNavigationSearch,
 };
-export function installFilesUiNavigation(): () => void {
-  return () => {
-    handleNavigationRowKey = createOptionListKeyHandler(
-      ".ds-navrow",
-    );
-  };
-}

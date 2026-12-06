@@ -9,8 +9,13 @@ import { isApplePlatform } from "../ui/platform-shortcuts";
 const EXTERNAL_LINK_CLASS_NAME: string = "text-blue-text underline underline-offset-2";
 const EXTERNAL_LINK_PATTERN: RegExp = /^https?:\/\/[^\s)\[]*$/;
 const STORED_EXTERNAL_LINK_PATTERN: RegExp = /^https?:\/\/\S*$/;
-var MODIFIER_KEY_LABEL: string;
-var EXTERNAL_LINK_OPEN_HINT: string;
+const MODIFIER_KEY_LABEL: string = isApplePlatform() ? "⌘" : "Ctrl";
+const EXTERNAL_LINK_OPEN_HINT: string =
+  " (" +
+  MODIFIER_KEY_LABEL +
+  "-click or " +
+  MODIFIER_KEY_LABEL +
+  "+Enter to open)";
 const createLinkEnterHandler: (
   requiresModifier: boolean,
 ) => React.KeyboardEventHandler<HTMLElement> = (requiresModifier: boolean) =>
@@ -167,14 +172,3 @@ export {
   safeLinkUrlFromElement,
   STORED_EXTERNAL_LINK_PATTERN,
 };
-export function installEditorExternalLinks(): () => void {
-  return () => {
-    MODIFIER_KEY_LABEL = isApplePlatform() ? "⌘" : "Ctrl";
-    EXTERNAL_LINK_OPEN_HINT =
-      " (" +
-      MODIFIER_KEY_LABEL +
-      "-click or " +
-      MODIFIER_KEY_LABEL +
-      "+Enter to open)";
-  };
-}

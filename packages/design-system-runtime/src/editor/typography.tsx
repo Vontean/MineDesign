@@ -18,7 +18,7 @@ import { RemoveSectionButton } from "./section-card";
 import { SectionAddButton, SectionHeader } from "./section-headers";
 import { UsageNoteEditor } from "./usage-notes";
 import { normalizeTypographyProperty } from "../model/tokens";
-import { clampTypographyNumber, initializeTypographyPreview, parseTypographyLength, typeStylePreviewStyle } from "./typography-preview";
+import { clampTypographyNumber, parseTypographyLength, typeStylePreviewStyle } from "./typography-preview";
 import { toModuleNamespace } from "../module-helpers";
 import { Button } from "../ui/buttons";
 import { TooltipWrapper } from "../ui/color/gradient-stops";
@@ -1213,8 +1213,3 @@ export {
   TypographySection,
   TypographySectionHeader,
 };
-export function installEditorTypography(): () => void {
-  return () => {
-    initializeTypographyPreview();
-  };
-}

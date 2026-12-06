@@ -1,4 +1,3 @@
-import { installDependencies } from "./dependencies";
 import type { RuntimeBindings } from "./runtime-types";
 import type { DesignSystemRuntime } from "./types";
 import { installUiOverlays } from "./ui/overlays";
@@ -32,17 +31,10 @@ import { installUiPropertyFocus } from "./ui/property-focus";
 import { installUiPropertyRow } from "./ui/property-row";
 import { installUiSelect } from "./ui/select";
 import { installUiToolbarControls } from "./ui/toolbar-controls";
-import { installModelSystemSync } from "./model/system-sync";
-import { installEditorExternalLinks } from "./editor/external-links";
 import { installEditorMarkdownCommit } from "./editor/markdown-commit";
-import { installEditorTypography } from "./editor/typography";
 import { installEditorAssetThumbnails } from "./editor/asset-thumbnails";
-import { installFilesMigrationEngine } from "./files/migration-engine";
-import { installFilesUiHandoffRuntime } from "./files/ui/handoff-runtime";
 import { installFilesUiNavigationSearch } from "./files/ui/navigation-search";
-import { installFilesUiNavigation } from "./files/ui/navigation";
 import { installFilesApplicationBoot } from "./files/application-boot";
-import { installFilesSingleFileMigrationBoot } from "./files/single-file-migration-boot";
 import { installFilesReopen } from "./files/reopen";
 import { installBootstrap } from "./files/bootstrap";
 
@@ -50,7 +42,6 @@ import { installBootstrap } from "./files/bootstrap";
 export function createDesignSystemRuntime(
   runtimeOptions: { boot?: boolean } = {},
 ): void {
-  installDependencies();
   const initializers = [
     installUiOverlays(),
     installUiAvatars(),
@@ -83,17 +74,10 @@ export function createDesignSystemRuntime(
     installUiPropertyRow(),
     installUiSelect(),
     installUiToolbarControls(),
-    installModelSystemSync(),
-    installEditorExternalLinks(),
     installEditorMarkdownCommit(),
-    installEditorTypography(),
     installEditorAssetThumbnails(),
-    installFilesMigrationEngine(),
-    installFilesUiHandoffRuntime(),
     installFilesUiNavigationSearch(),
-    installFilesUiNavigation(),
     installFilesApplicationBoot(),
-    installFilesSingleFileMigrationBoot(),
     installFilesReopen(),
     installBootstrap(),
   ];
