@@ -343,8 +343,10 @@ const MenuPopupElement: ForwardComponent<HTMLDivElement, MenuPopupElementProps> 
   },
 );
 MenuPopupElement.displayName = "MenuPopupElement";
-/** 保留给菜单调用方在各自初始化阶段调用；这里已无初始化工作。 */
-function initializeMenuItemStyles(): void {}
+/** 保留给菜单调用方在各自初始化阶段调用。 */
+function initializeMenuItemStyles(): void {
+  initializeNpm_class_variance_authority_Zhe();
+}
 /** 保留给菜单调用方在各自初始化阶段调用。 */
 function initializeParentMenuContext(): void {
   initializeHooksLayoutEffect();

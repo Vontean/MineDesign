@@ -2044,8 +2044,26 @@ export {
     PendingList: MenuPendingList,
   });
 
+/** 保留给调用方在各自初始化阶段调用；这里已无初始化工作。 */
+function initializeMenuMenu(): void {}
+
 /** 保留给调用方在各自初始化阶段调用。 */
-function initializeMenuMenu(): void {
+function initializeMenuJsxRuntime(): void {
+  initializeTooltipTooltip();
+  initializeMenuConfiguration();
+  initializeMenuPassiveOpenGate();
+  initializeParentMenuContext();
+}
+/** 保留给调用方在各自初始化阶段调用；这里已无初始化工作。 */
+function initializeMenuStableCallback(): void {
+  initializeHooksStableCallback();
+}
+/** 保留给调用方在各自初始化阶段调用。 */
+function initializeMenuReactNamespace(): void {
+  initializeHooksLayoutEffect();
+}
+/** 保留给调用方在各自初始化阶段调用。 */
+function initializeMenuComponents(): void {
   initializeHooksMediaQuery();
   initializeHooksLayoutEffect();
   initializeClassNames();
@@ -2071,6 +2089,7 @@ function initializeMenuMenu(): void {
   initializeSheetsPresentation();
   initializeSheetsPopupStack();
   initializeOverlaysBackdrop();
+  initializeMenuMenu();
   initializeComponentsCheckbox();
   initializeComponentsTextInput();
   initializeMenuConfiguration();
@@ -2080,30 +2099,13 @@ function initializeMenuMenu(): void {
   initializeMenuPassiveOpenGate();
   initializeMenuItemStyles();
   initializeParentMenuContext();
+  initializeMenuJsxRuntime();
   initializeMenuPopupElementComponent();
+  initializeMenuStableCallback();
   initializeSheetsMenuPopup();
+  initializeMenuReactNamespace();
   initializeNpm_clsx_xh();
   initializeNpm__base_ui_react_jhe();
   initializeNpm__base_ui_react_jj();
   initializeNpm__base_ui_react_BXe();
-}
-
-/** 保留给调用方在各自初始化阶段调用。 */
-function initializeMenuJsxRuntime(): void {
-  initializeTooltipTooltip();
-  initializeMenuConfiguration();
-  initializeMenuPassiveOpenGate();
-  initializeParentMenuContext();
-}
-/** 保留给调用方在各自初始化阶段调用；这里已无初始化工作。 */
-function initializeMenuStableCallback(): void {
-  initializeHooksStableCallback();
-}
-/** 保留给调用方在各自初始化阶段调用。 */
-function initializeMenuReactNamespace(): void {
-  initializeHooksLayoutEffect();
-}
-/** 保留给调用方在各自初始化阶段调用；这里已无初始化工作。 */
-function initializeMenuComponents(): void {
-  initializeMenuMenu();
 }

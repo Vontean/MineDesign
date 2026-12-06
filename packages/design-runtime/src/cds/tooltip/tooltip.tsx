@@ -29,7 +29,7 @@ import { initializeCdsRoot, useOverlayRoot } from "../theme/root";
 import { DisabledReasonDescription, disabledReasonWrapperProps, hasDisabledReason, initializeTooltipDisabledReason } from "./disabled-reason";
 import { DarkScope, tooltipImplementationExports, tooltipPopupClasses, TooltipStylesCss, compactTooltipClassName, tooltipTextWrapClasses } from "./styles";
 import { initializeTooltipTrigger, measureContentRect, TooltipImplementationContext, TooltipTriggerContext, useTooltipDelay, useTooltipTrigger } from "./trigger";
-import { npm_Tooltip_Ax } from "../../dependencies";
+import { initializeNpm__base_ui_react_V8e, npm_Tooltip_Ax } from "../../dependencies";
 import { defineLiveExports } from "../../module-helpers";
 
 const reactTooltipTooltip = React;
@@ -688,6 +688,7 @@ function initializeTooltipTooltip(): void {
   initializeShrinkWrapComponent();
   initializeTooltipDisabledReason();
   initializeTooltipTrigger();
+  initializeNpm__base_ui_react_V8e();
 }
 export {
   activateTooltip,
