@@ -36,6 +36,7 @@
     "./dom/owner-window": "./src/dom/owner-window.ts",
     "./dom/ref-composition": "./src/dom/ref-composition.tsx",
     "./dom/selection-prevention": "./src/dom/selection-prevention.ts",
+    "./editor-variants/overlays": "./src/editor-variants/overlays.ts",
     "./editor/alignment-guides": "./src/editor/alignment-guides.tsx",
     "./editor/selection-geometry": "./src/editor/selection-geometry.tsx",
     "./field/context": "./src/field/context.tsx",

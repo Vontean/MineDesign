@@ -15,7 +15,6 @@ import { installUiBadges } from "./ui/badges";
 import { installUiIcons } from "./ui/icons";
 import { installUiLinks } from "./ui/links";
 import { installUiTooltips } from "./ui/tooltips";
-import { installUiDialog } from "./ui/dialog";
 import { installUiSwitch } from "./ui/switch";
 import { installUiSegmentedControl } from "./ui/segmented-control";
 import { installUiNumberInput } from "./ui/number-input";
@@ -60,7 +59,6 @@ export function createDesignSystemRuntime(
     installUiIcons(),
     installUiLinks(),
     installUiTooltips(),
-    installUiDialog(),
     installUiSwitch(),
     installUiSegmentedControl(),
     installUiNumberInput(),

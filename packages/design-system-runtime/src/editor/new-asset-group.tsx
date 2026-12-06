@@ -13,7 +13,8 @@ import { BLOCK_FILE_DROP_HANDLERS } from "./shadows";
 import { toModuleNamespace } from "../module-helpers";
 import { DisabledReasonTooltip } from "../ui/avatars";
 import { Button } from "../ui/buttons";
-import { Dialog } from "../ui/dialog";
+import { DialogDialogRootTriggerPopupConfig as Dialog } from "@minedesign/cds/dialog/dialog";
+import { designSystemDialogBackdropBlur, designSystemDialogFooterDisabledReasonStack } from "@minedesign/cds/editor-variants/overlays";
 import { FieldComponents } from "../ui/field";
 import { CdsRoot } from "../ui/overlays";
 import { TextInput } from "../ui/text-input";
@@ -80,6 +81,7 @@ function NewAssetGroupDialog({
     <div className={"contents"} {...BLOCK_FILE_DROP_HANDLERS}>
       <CdsRoot density={"compact"} className={"contents"}>
         <Dialog.Root
+          dismissible={false}
           open={true}
           onOpenChange={(isOpen: boolean): void => {
             if (!isOpen) {
@@ -88,6 +90,7 @@ function NewAssetGroupDialog({
           }}
         >
           <Dialog.Popup
+            backdropBlur={designSystemDialogBackdropBlur}
             size={"sm"}
             className={"max-w-[22.5rem]"}
             aria-label={uiMessage("design-system.newAssetGroup.newSet")}
@@ -143,7 +146,7 @@ function NewAssetGroupDialog({
                       }
                       testid={dataTestid}
                     />
-                  ) : null, <Dialog.Footer align={"end"}>
+                  ) : null, <Dialog.Footer align={"end"} disabledReasonStack={designSystemDialogFooterDisabledReasonStack}>
                     {[<Button
                         variant={"ghost"}
                         onClick={onClose}
