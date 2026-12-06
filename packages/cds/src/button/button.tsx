@@ -3,11 +3,11 @@ import type { ButtonGroupState, ControlSize, DesignStyle, ForwardComponent, Tool
 import * as React from "react";
 import * as jsxButtonButton from "react/jsx-runtime";
 import { buttonBackgroundClassName, focusRingClassName, dangerFocusRingClassName, focusInsetOverlayClassName, pressedFieldShadowClassName, pressedAccentBackgroundClassName, secondaryFillClassName, CdsCompactableAttribute, initializeButtonContext, initializeButtonAnimationReact, useButtonAnimation, useButtonGroup } from "./context";
-import { Icon, iconSizeMetrics, initializeIconSizeMetrics, isIconName, useIconSize } from "../components/icon";
+import { Icon, iconSizeMetrics, initializeIconSizeMetrics, isIconName, useIconSize, type IconSize, type IconSizeInput } from "../components/icon";
 import { initializeComponentsShortcut, parseSingleShortcut, Shortcut, useAppleKeyboard } from "../components/shortcut";
 import { initializeComponentsSpinner, Spinner } from "../components/spinner";
 import { initializeDomSelectionPrevention, withSelectionPrevention } from "../dom/selection-prevention";
-import { initializeLinkRouter, pickRouterOptions, useLinkProps } from "../links";
+import { initializeLinkRouter, pickRouterOptions, useLinkProps, type RouterOptions } from "../links";
 import { initializeRootFontScaleProbe, scaleCssPixels } from "../platform/root-font-size";
 import { cn, initializeClassNames } from "../theme/class-names";
 import { getSizeAttribute, initializeCdsRoot } from "../theme/root";
@@ -45,11 +45,11 @@ interface ButtonProps extends Omit<React.ComponentPropsWithoutRef<"button">, "di
   disabledReason?: React.ReactNode;
   disabledReasonSide?: TooltipProps["side"];
   href?: string;
-  routerOptions?: unknown;
+  routerOptions?: RouterOptions;
   target?: string;
   rel?: string;
   download?: string | boolean;
-  render?: React.ReactElement;
+  render?: React.ReactElement | ((props: React.HTMLAttributes<HTMLElement>, state: never) => React.ReactElement);
   children?: React.ReactNode;
   className?: string;
   [attribute: `data-${string}`]: string | number | boolean | undefined;
@@ -122,8 +122,8 @@ const ButtonButtonStartEndBothConfig: Record<ButtonFlush, string> = {
 const ButtonButtonCdsOutsetXConfig: Record<"--cds-outset-x", string> = {
   "--cds-outset-x": "var(--cds-pad-md)",
 };
-const ButtonIconSizeContext: React.Context<string | undefined> =
-  React.createContext<string | undefined>(undefined);
+const ButtonIconSizeContext: React.Context<IconSize | undefined> =
+  React.createContext<IconSize | undefined>(undefined);
 const fieldSurfaceClassName: string =
   "bg-fill-field shadow-field-ring data-[invalid]:shadow-field-invalid";
 const fieldHoverShadowClassName: string =
@@ -168,9 +168,9 @@ function buttonSizeToIconSize(
       ? "md"
       : "auto";
 }
-function useButtonIconSize(size?: ControlSize): string {
+function useButtonIconSize(size?: ControlSize): IconSize {
   let groupOptions = useButtonGroupOptions(),
-    inheritedIconSize: string | undefined = React.useContext(
+    inheritedIconSize: IconSizeInput | undefined = React.useContext(
       ButtonIconSizeContext,
     );
   return useIconSize(
@@ -182,7 +182,7 @@ function useButtonIconSize(size?: ControlSize): string {
             : "auto")),
   );
 }
-function buttonIconPadding(iconSize: string): string {
+function buttonIconPadding(iconSize: IconSize): string {
   return `calc((var(--cds-h-control) - ${scaleCssPixels(iconSizeMetrics[iconSize].px)}) / 2)`;
 }
 const Button: ForwardComponent<HTMLButtonElement, ButtonProps> = React.forwardRef<
@@ -380,7 +380,8 @@ const Button: ForwardComponent<HTMLButtonElement, ButtonProps> = React.forwardRe
                       {resolvedIcon}
                     </span>))}
                 {shortcut && (<Shortcut
-                    keys={shortcut}
+                    // Shortcut 只实现空格分隔的字符串形式，仓库内调用方也只传字符串。
+                    keys={shortcut as string}
                     aria-hidden={true}
                     className={npm_clsx_Ea(
                       "pointer-coarse:hidden ms-1",
@@ -455,7 +456,7 @@ const Button: ForwardComponent<HTMLButtonElement, ButtonProps> = React.forwardRe
         "aria-disabled": isBusyBlocked || undefined,
         "aria-label": ariaLabel,
         "aria-keyshortcuts": shortcut
-          ? parseSingleShortcut(shortcut, isAppleKeyboard)
+          ? parseSingleShortcut(shortcut as string, isAppleKeyboard)
           : undefined,
         children: buttonContent,
         ...props,
