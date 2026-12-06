@@ -1,9 +1,6 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type * as React from "react";
 import { Button } from "../../cds/button/button";
 import { cn } from "../../cds/theme/class-names";
 import { formatCssNumber, getFineUnitStep, parseCssNumber, roundCssNumber } from "../css/values";
@@ -12,6 +9,8 @@ import { inheritedFieldForEdit, inheritedFieldsDescription, inheritedFieldsDisab
 import { useStyleCommitScrub } from "./live-scrub";
 import { NumericInput } from "./numeric-input";
 import { PropertyRow } from "./row";
+import type { InheritedField } from "./inherited-field";
+import type { SideValue } from "./sides";
 import { PropertySegments } from "./segments";
 import { PropertySidesRow } from "./sides";
 import { PropertiesSizingRowFlexStartStartCenterConfig as justifyGlyphs, alignItemsIcons as alignGlyphs } from "./sizing-row";
@@ -25,21 +24,39 @@ const PropertiesBoxLayoutStaticRelativeAbsoluteConfig = {
   sticky: "Sticky",
 };
 
+export interface BoxStyleRow extends InheritedField {
+  prop: string;
+  alsoCommit?: Array<{ prop: string; value: unknown }>;
+}
+
+interface BoxCommit {
+  prop: string;
+  value: unknown;
+}
+
+/** 上右下左四条边共用一个单位时返回统一值；否则 null。 */
 function unifiedBoxSideValues(
-  rows?: Dynamic,
-  sideName?: Dynamic,
-  defaultUnit?: Dynamic,
-) {
+  rows: readonly BoxStyleRow[],
+  sideName: string,
+  defaultUnit?: string,
+): {
+  rows: BoxStyleRow[];
+  values: Array<number | undefined>;
+  placeholders: string[];
+  unit: string;
+  mixed: boolean;
+  disabled: boolean;
+} | null {
   let sideRows = ["top", "right", "bottom", "left"].map(
     (sideSuffix) =>
       rows.find(
-        (row?: Dynamic): Dynamic => row.prop === `${sideName}-${sideSuffix}`,
+        (row) => row.prop === `${sideName}-${sideSuffix}`,
       ),
   );
   if (sideRows.some((row) => !row)) return null;
-  let orderedRows = sideRows,
-    sharedUnit = null,
-    items = [undefined, undefined, undefined, undefined];
+  let orderedRows = sideRows as BoxStyleRow[],
+    sharedUnit: string | null = null,
+    items: Array<number | undefined> = [undefined, undefined, undefined, undefined];
   for (let index = 0; index < 4; index++) {
     let rowText = (orderedRows[index].value ?? "").trim();
     if (!rowText || orderedRows[index].mixed) continue;
@@ -50,7 +67,7 @@ function unifiedBoxSideValues(
     sharedUnit = rowUnit;
     items[index] = parsedNumber.value;
   }
-  let fallbackPlaceholder = (row?: Dynamic): Dynamic => {
+  let fallbackPlaceholder = (row: BoxStyleRow): string => {
       let parsedFallback = parseCssNumber(
         row.fallback ?? "",
       );
@@ -76,19 +93,27 @@ function unifiedBoxSideValues(
     disabled: orderedRows.some((row) => row.disabled),
   };
 }
+interface PropertyBoxSidesProps {
+  label: string;
+  base: string;
+  rows: readonly BoxStyleRow[];
+  renderRows(rows: readonly BoxStyleRow[]): React.ReactNode;
+  onCommitMany(commits: BoxCommit[]): void;
+}
+
 function PropertyBoxSides({
   label: label,
   base: base,
   rows: rows,
   renderRows: renderRows,
   onCommitMany: onCommitMany,
-}: Dynamic) {
+}: PropertyBoxSidesProps) {
   useUiLocale();
   let disabledReason = inheritedFieldsDisabledReason(
       ...["top", "right", "bottom", "left"].map(
         (side) =>
           rows.find(
-            (row?: Dynamic): Dynamic => row.prop === `${base}-${side}`,
+            (row) => row.prop === `${base}-${side}`,
           ),
       ),
     ),
@@ -96,20 +121,20 @@ function PropertyBoxSides({
       ...["top", "right", "bottom", "left"].map(
         (side) =>
           rows.find(
-            (row?: Dynamic): Dynamic => row.prop === `${base}-${side}`,
+            (row) => row.prop === `${base}-${side}`,
           ),
       ),
     ),
     scrub = useStyleCommitScrub(
-      (commits?: Dynamic): Dynamic => onCommitMany(commits),
+      (commits: BoxCommit[]): void => onCommitMany(commits),
     ),
     unifiedSides = unifiedBoxSideValues(rows, base),
     unifiedForEdit =
       unifiedSides &&
       unifiedBoxSideValues(
         rows.map(
-          (row?: Dynamic): Dynamic =>
-            inheritedFieldForEdit(row),
+          (row) =>
+            inheritedFieldForEdit(row) as BoxStyleRow,
         ),
         base,
         unifiedSides.unit,
@@ -127,11 +152,11 @@ function PropertyBoxSides({
             .map(
               (side) =>
                 rows.find(
-                  (row?: Dynamic): Dynamic =>
+                  (row) =>
                     row.prop === `${base}-${side}`,
                 ),
             )
-            .filter((row) => !!row)
+            .filter((row): row is BoxStyleRow => !!row)
             .map(
               (row) => ({
                 ...row,
@@ -141,14 +166,14 @@ function PropertyBoxSides({
         )}
       </jsxMediaPlaybackControls.Fragment>
     );
-  let sidePropName = (sideIndex?: Dynamic): Dynamic =>
+  let sidePropName = (sideIndex: number): string =>
       `${base}-${["top", "right", "bottom", "left"][sideIndex]}`,
     hasMixedSide = unified.rows.some(
       PropertiesInheritedFieldMixedAlias,
     ),
-    toSideCommits = (sideEntries?: Dynamic): Dynamic =>
+    toSideCommits = (sideEntries: SideValue[]): BoxCommit[] =>
       sideEntries.map(
-        (sideEntry?: Dynamic): Dynamic => ({
+        (sideEntry): BoxCommit => ({
           prop: sidePropName(sideEntry.side),
           value:
             sideEntry.value === undefined
@@ -172,8 +197,8 @@ function PropertyBoxSides({
       smallStep={hasFineStep ? 0.01 : undefined}
       mixed={unified.mixed}
       disabled={unified.disabled}
-      onSides={(sideEntries?: Dynamic): Dynamic => onCommitMany(toSideCommits(sideEntries))}
-      onScrubSides={(sideEntries?: Dynamic): Dynamic =>
+      onSides={(sideEntries: SideValue[]): void => onCommitMany(toSideCommits(sideEntries))}
+      onScrubSides={(sideEntries: SideValue[]): void =>
         scrub.onScrub(toSideCommits(sideEntries))
       }
       onScrubEnd={() => scrub.onScrubEnd()}
@@ -197,14 +222,21 @@ function PropertyBoxSides({
     />
   );
 }
+interface PropertyPositionXYProps {
+  left: BoxStyleRow;
+  top: BoxStyleRow;
+  renderRows(rows: readonly BoxStyleRow[]): React.ReactNode;
+  onCommitMany(commits: BoxCommit[]): void;
+}
+
 function PropertyPositionXY({
   left: left,
   top: top,
   renderRows: renderRows,
   onCommitMany: onCommitMany,
-}: Dynamic) {
+}: PropertyPositionXYProps) {
   useUiLocale();
-  let isEditableOffset = (offsetRow?: Dynamic): Dynamic => {
+  let isEditableOffset = (offsetRow: BoxStyleRow): boolean => {
     let offsetText = (offsetRow.value ?? "").trim();
     return (
       offsetRow.mixed || !offsetText || parseCssNumber(offsetText) != null
@@ -227,13 +259,13 @@ function PropertyPositionXY({
     );
   let disabledReason = inheritedFieldsDisabledReason(left, top),
     description = inheritedFieldsDescription(left, top);
-  left = inheritedFieldForEdit(left);
-  top = inheritedFieldForEdit(top);
+  left = inheritedFieldForEdit(left) as BoxStyleRow;
+  top = inheritedFieldForEdit(top) as BoxStyleRow;
   let renderOffsetInput = (
-      offsetRow?: Dynamic,
-      prefix?: Dynamic,
-      inputLabel?: Dynamic,
-    ): Dynamic => {
+      offsetRow: BoxStyleRow,
+      prefix: React.ReactNode,
+      inputLabel: string,
+    ): React.ReactNode => {
       let parsedOffset = offsetRow.mixed
           ? null
           : parseCssNumber((offsetRow.value ?? "").trim()),
@@ -256,7 +288,7 @@ function PropertyPositionXY({
           ownUnit={offsetUnit}
           steppers={false}
           disabled={offsetRow.disabled}
-          onValue={(nextOffset?: Dynamic): Dynamic =>
+          onValue={(nextOffset?: number): void =>
             onCommitMany([
               {
                 prop: offsetRow.prop,
@@ -306,21 +338,29 @@ function PropertyPositionXY({
     </PropertyRow>
   );
 }
+interface PropertyFlexAlignmentProps {
+  justify: BoxStyleRow;
+  align: BoxStyleRow;
+  stack?: boolean;
+  vertical?: boolean;
+  onCommitMany(commits: BoxCommit[]): void;
+}
+
 function PropertyFlexAlignment({
   justify: justify,
   align: align,
   stack: stack,
   vertical: vertical,
   onCommitMany: onCommitMany,
-}: Dynamic) {
+}: PropertyFlexAlignmentProps) {
   useUiLocale();
   let disabledReason = inheritedFieldsDisabledReason(
       justify,
       align,
     ),
     description = inheritedFieldsDescription(justify, align);
-  justify = inheritedFieldForEdit(justify);
-  align = inheritedFieldForEdit(align);
+  justify = inheritedFieldForEdit(justify) as BoxStyleRow;
+  align = inheritedFieldForEdit(align) as BoxStyleRow;
   let justifyValue = (justify.mixed ? "" : (justify.value ?? ""))
       .trim()
       .toLowerCase(),
@@ -338,7 +378,7 @@ function PropertyFlexAlignment({
         ? ["start", "center", "end"]
         : ["flex-start", "center", "flex-end"],
     items = ["flex-start", "center", "flex-end"],
-    normalizeJustify = (justifyKeyword?: Dynamic): Dynamic =>
+    normalizeJustify = (justifyKeyword?: string): string | undefined =>
       justify.prop === "justify-items" &&
       (justifyKeyword === "normal" || justifyKeyword === "legacy")
         ? "stretch"
@@ -347,13 +387,13 @@ function PropertyFlexAlignment({
           : justifyKeyword === "end" || justifyKeyword === "right"
             ? justifyOptions[2]
             : justifyKeyword,
-    normalizeAlign = (alignKeyword?: Dynamic): Dynamic =>
+    normalizeAlign = (alignKeyword?: string): string | undefined =>
       alignKeyword === "start" || alignKeyword === "self-start"
         ? "flex-start"
         : alignKeyword === "end" || alignKeyword === "self-end"
           ? "flex-end"
           : alignKeyword,
-    normalizeAlignWithDefault = (alignKeyword?: Dynamic): Dynamic =>
+    normalizeAlignWithDefault = (alignKeyword?: string): string | undefined =>
       alignKeyword === "stretch" || alignKeyword === "normal" || alignKeyword === ""
         ? "flex-start"
         : normalizeAlign(alignKeyword),
@@ -367,7 +407,7 @@ function PropertyFlexAlignment({
     hasMixedValue =
       PropertiesInheritedFieldMixedAlias(justify) ||
       PropertiesInheritedFieldMixedAlias(align),
-    lookupGlyph = (glyphs?: Dynamic, optionKey?: Dynamic): Dynamic =>
+    lookupGlyph = (glyphs: Record<string, unknown>, optionKey: string): unknown =>
       glyphs[optionKey];
   return (
     <PropertyRow
@@ -446,7 +486,7 @@ function PropertyFlexAlignment({
               isDistributed || justify.mixed
                 ? undefined
                 : PropertiesInheritedFieldValueAlias(justify) &&
-                    justifyOptions.includes(normalizeJustify(justifyValue))
+                    justifyOptions.includes(normalizeJustify(justifyValue) as string)
                   ? normalizeJustify(justifyValue)
                   : undefined
             }
@@ -455,14 +495,14 @@ function PropertyFlexAlignment({
               justify.mixed ||
               PropertiesInheritedFieldValueAlias(justify)
                 ? undefined
-                : justifyOptions.includes(inheritedJustify)
+                : justifyOptions.includes(inheritedJustify as string)
                   ? inheritedJustify
                   : undefined
             }
             mixed={!!justify.mixed}
             disabled={isDisabled || isDistributed}
             vertical={vertical}
-            onChange={(nextJustify?: Dynamic): Dynamic =>
+            onChange={(nextJustify: string): void =>
               onCommitMany([
                 {
                   prop: justify.prop,
@@ -493,7 +533,7 @@ function PropertyFlexAlignment({
               align.mixed
                 ? undefined
                 : PropertiesInheritedFieldValueAlias(align) &&
-                    items.includes(normalizeAlign(alignValue))
+                    items.includes(normalizeAlign(alignValue) as string)
                   ? normalizeAlign(alignValue)
                   : undefined
             }
@@ -501,14 +541,14 @@ function PropertyFlexAlignment({
               align.mixed ||
               PropertiesInheritedFieldValueAlias(align)
                 ? undefined
-                : items.includes(inheritedAlign)
+                : items.includes(inheritedAlign as string)
                   ? inheritedAlign
                   : undefined
             }
             mixed={!!align.mixed}
             disabled={isDisabled}
             vertical={vertical}
-            onChange={(nextAlign?: Dynamic): Dynamic =>
+            onChange={(nextAlign: string): void =>
               onCommitMany([
                 {
                   prop: align.prop,

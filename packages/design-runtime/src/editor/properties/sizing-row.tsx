@@ -1,29 +1,37 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type * as React from "react";
 import { TextInput } from "../../cds/components/text-input";
 import { cn } from "../../cds/theme/class-names";
 import { formatCssNumber, getFineUnitStep, parseCssNumber, roundCssNumber, stepCssNumber } from "../css/values";
 import { normalizePropertyNumber } from "../inspector/property-schema";
 import { useLiveStyleScrub } from "./live-scrub";
-import { PropertyRow } from "./row";
+import { PropertyRow, type PropertyRowProps } from "./row";
 import { PropertySelect } from "./select";
 import * as reactForUseBackgroundEditor from "react";
 
+export interface SizingIconPath {
+  d?: string;
+  strokeWidth: number;
+}
+
+export interface SizingIconSpec {
+  name: string;
+  viewBox: number;
+  paths: SizingIconPath[];
+}
+
 const PropertiesSizingRowHandler = (
-  pathData?: Dynamic,
-  strokeWidth: Dynamic = 1,
-): Dynamic => ({
+  pathData?: string,
+  strokeWidth: number = 1,
+): SizingIconPath => ({
   d: pathData,
   strokeWidth: strokeWidth,
 });
 const sizingIconSpec = (
-  iconName?: Dynamic,
-  pathData?: Dynamic,
-): Dynamic => ({
+  iconName: string,
+  pathData?: string,
+): SizingIconSpec => ({
   name: iconName,
   viewBox: 16,
   paths: [PropertiesSizingRowHandler(pathData)],
@@ -36,6 +44,19 @@ const AlignCenterValue = "AlignCenter";
 const AlignEndValue = "AlignEnd";
 const JustifySpaceBetweenValue = "JustifySpaceBetween";
 
+export interface PropertySizingRowProps {
+  shell: Omit<PropertyRowProps, "label">;
+  label?: string;
+  prop: string;
+  value?: string | null;
+  fallback?: string | null;
+  disabled?: boolean;
+  mixed?: boolean;
+  noHug?: boolean;
+  fixedOnlyReason?: string;
+  onCommitMany(commits: Array<{ prop: string; value: unknown }>): void;
+}
+
 function PropertySizingRow({
   shell: shell,
   label: label,
@@ -47,55 +68,58 @@ function PropertySizingRow({
   noHug: noHug,
   fixedOnlyReason: fixedOnlyReason,
   onCommitMany: onCommitMany,
-}: Dynamic): Dynamic {
+}: PropertySizingRowProps): React.ReactNode {
   useUiLocale();
-  let [draftText, setDraftText]: Dynamic = (0,
-    reactForUseBackgroundEditor.useState)(sizeValue ?? ""),
-    isFocusedRef: Dynamic = (0, reactForUseBackgroundEditor.useRef)(false),
-    hasEditedRef: Dynamic = (0, reactForUseBackgroundEditor.useRef)(false),
-    isCancelingRef: Dynamic = (0, reactForUseBackgroundEditor.useRef)(false),
-    commitSize: Dynamic = (newSize?: Dynamic): Dynamic =>
+  let [draftText, setDraftText] = (0,
+    reactForUseBackgroundEditor.useState)(sizeValue ?? "") as [
+      string,
+      React.Dispatch<React.SetStateAction<string>>,
+    ],
+    isFocusedRef = (0, reactForUseBackgroundEditor.useRef)(false),
+    hasEditedRef = (0, reactForUseBackgroundEditor.useRef)(false),
+    isCancelingRef = (0, reactForUseBackgroundEditor.useRef)(false),
+    commitSize = (newSize?: string | null): void =>
       onCommitMany([
         {
           prop: prop,
           value: newSize,
         },
       ]),
-    { start: startScrub, live: liveSize }: Dynamic = useLiveStyleScrub(
+    { start: startScrub, live: liveSize } = useLiveStyleScrub(
       {
         value:
           parseCssNumber(sizeValue || fallback || "")?.value ?? 0,
         min: 0,
         disabled: isDisabled,
-        onScrub: (scrubbedPx?: Dynamic): Dynamic =>
+        onScrub: (scrubbedPx: number): void =>
           commitSize(`${Math.round(scrubbedPx)}px`),
       },
     ),
-    fallbackNumber: Dynamic = parseCssNumber(fallback || ""),
-    fallbackText: Dynamic = fallbackNumber
+    fallbackNumber = parseCssNumber(fallback || ""),
+    fallbackText: string = fallbackNumber
       ? formatCssNumber(
           roundCssNumber(fallbackNumber.value, fallbackNumber.unit),
           fallbackNumber.unit,
         )
       : fallback || "auto",
-    isShowingFallback: Dynamic = !mixed && !sizeValue && !!fallbackNumber,
-    committedText: Dynamic = isShowingFallback ? fallbackText : (sizeValue ?? ""),
-    displayText: Dynamic = liveSize != null ? `${Math.round(liveSize)}px` : committedText;
+    isShowingFallback: boolean = !mixed && !sizeValue && !!fallbackNumber,
+    committedText: string = isShowingFallback ? fallbackText : (sizeValue ?? ""),
+    displayText: string = liveSize != null ? `${Math.round(liveSize)}px` : committedText;
   (!isFocusedRef.current || !hasEditedRef.current) &&
     displayText !== draftText &&
     setDraftText(displayText);
-  let isAuto: Dynamic = sizeValue == null || sizeValue === "" || sizeValue === "auto",
-    isHug: Dynamic = !mixed && isAuto && !noHug,
-    isFill: Dynamic = !mixed && sizeValue === "100%",
-    currentPixelSize: Dynamic = (): Dynamic => {
-      let currentNumber: Dynamic = parseCssNumber(sizeValue || ""),
-        pixelNumber: Dynamic =
+  let isAuto: boolean = sizeValue == null || sizeValue === "" || sizeValue === "auto",
+    isHug: boolean = !mixed && isAuto && !noHug,
+    isFill: boolean = !mixed && sizeValue === "100%",
+    currentPixelSize = (): string | null => {
+      let currentNumber = parseCssNumber(sizeValue || ""),
+        pixelNumber =
           currentNumber && (currentNumber.unit === "px" || currentNumber.unit === "")
             ? currentNumber
             : parseCssNumber(fallback || "");
       return pixelNumber ? `${Math.round(pixelNumber.value)}px` : null;
     },
-    sizeMode: Dynamic = mixed
+    sizeMode: string | null = mixed
       ? null
       : isFill
         ? "fill"
@@ -126,25 +150,25 @@ function PropertySizingRow({
         className={cn(
           !mixed && !isShowingFallback && "placeholder:text-primary",
         )}
-        onFocus={(event?: Dynamic): Dynamic => {
+        onFocus={(event: React.FocusEvent<HTMLInputElement>): void => {
           isFocusedRef.current = true;
           hasEditedRef.current = false;
           event.currentTarget.select();
         }}
-        onChange={(event?: Dynamic): Dynamic => {
+        onChange={(event: React.ChangeEvent<HTMLInputElement>): void => {
           hasEditedRef.current = true;
           setDraftText(event.target.value);
         }}
-        onBlur={(): Dynamic => {
+        onBlur={(): void => {
           isFocusedRef.current = false;
-          let hadEdit: Dynamic = hasEditedRef.current;
+          let hadEdit: boolean = hasEditedRef.current;
           hasEditedRef.current = false;
           if (isCancelingRef.current) {
             isCancelingRef.current = false;
             setDraftText(committedText);
             return;
           }
-          let trimmedText: Dynamic = draftText.trim();
+          let trimmedText: string = draftText.trim();
           hadEdit &&
           trimmedText !== (sizeValue ?? "") &&
           !(isShowingFallback && trimmedText === committedText)
@@ -155,11 +179,11 @@ function PropertySizingRow({
               )
             : setDraftText(committedText);
         }}
-        onKeyDown={(event?: Dynamic): Dynamic => {
+        onKeyDown={(event: React.KeyboardEvent<HTMLInputElement>): void => {
           if (event.key === "Enter" || event.key === "Escape") {
             event.key === "Escape" &&
               ((isCancelingRef.current = true), setDraftText(committedText));
-            event.target.blur();
+            (event.target as HTMLInputElement).blur();
             return;
           }
           if (event.key === "ArrowUp" || event.key === "ArrowDown") {
@@ -170,22 +194,22 @@ function PropertySizingRow({
               mixed
             )
               return;
-            let typedText: Dynamic =
+            let typedText: string =
                 isShowingFallback && !hasEditedRef.current ? "" : draftText.trim(),
-              typedNumber: Dynamic = parseCssNumber(typedText);
+              typedNumber = parseCssNumber(typedText);
             if (typedText && !typedNumber) return;
-            let baseNumber: Dynamic = parseCssNumber(
+            let baseNumber = parseCssNumber(
                 sizeValue || fallback || "",
               ),
-              startNumber: Dynamic =
+              startNumber: number =
                 typedNumber?.value ?? (baseNumber ? Math.round(baseNumber.value) : 0),
-              unit: Dynamic = typedNumber?.unit || baseNumber?.unit || "px";
+              unit: string = typedNumber?.unit || baseNumber?.unit || "px";
             event.preventDefault();
-            let fineStep: Dynamic =
+            let fineStep: number =
                 getFineUnitStep(unit, undefined) != null
                   ? 0.1
                   : 1,
-              nextNumber: Dynamic = stepCssNumber(
+              nextNumber = stepCssNumber(
                 startNumber,
                 event.key === "ArrowUp" ? 1 : -1,
                 event,
@@ -195,15 +219,15 @@ function PropertySizingRow({
                   min: 0,
                 },
               ),
-              nextText: Dynamic = formatCssNumber(
+              nextText: string = formatCssNumber(
                 nextNumber,
                 unit,
               );
             setDraftText(nextText);
             nextText !== (sizeValue ?? "") &&
               commitSize(normalizePropertyNumber(prop, nextText));
-            let target: Dynamic = event.target;
-            requestAnimationFrame((): Dynamic => target.select());
+            let target = event.target as HTMLInputElement;
+            requestAnimationFrame((): void => target.select());
           }
         }}
       />
@@ -242,11 +266,11 @@ function PropertySizingRow({
         placeholder={uiMessage("inspector.sizingRow.mixed")}
         disabled={isDisabled || fixedOnlyReason !== undefined}
         title={fixedOnlyReason}
-        onChange={(mode?: Dynamic): Dynamic => {
+        onChange={(mode: string): void => {
           if (mode === "hug") commitSize(null);
           else if (mode === "fill") commitSize("100%");
           else {
-            let pixelSize: Dynamic = currentPixelSize();
+            let pixelSize = currentPixelSize();
             pixelSize != null && commitSize(pixelSize);
           }
         }}
