@@ -667,15 +667,6 @@ const TooltipTooltipTooltipDisabledReasonTooltipConfig: Pick<
 };
 /** 保留给延迟加载器与调用方在各自初始化阶段调用。 */
 function initializeTooltipTooltip(): void {
-  defineLiveExports(tooltipImplementationExports, {
-    DisabledReasonTooltip: () => DisabledReasonTooltip,
-    OverflowTooltip: () => OverflowTooltip,
-    Tooltip: () => Tooltip,
-    TooltipGroup: () => TooltipGroup,
-    TooltipImplProvider: () => TooltipImplProvider,
-    useTooltipGroup: () => useTooltipGroup,
-    useTooltipTrigger: () => useTooltipTrigger,
-  });
   initializeDomInputObservation();
   initializeClassNames();
   initializeCdsRoot();
@@ -723,3 +714,18 @@ export {
   TooltipTooltipTooltipDisabledReasonTooltipConfig,
   useTooltipGroup,
 };
+
+/** 启动时登记一次 Tooltip 实现的 live 导出（原 install 中立即执行的语句）。 */
+export function installCdsTooltipTooltip(): () => void {
+  return () => {
+    defineLiveExports(tooltipImplementationExports, {
+      DisabledReasonTooltip: () => DisabledReasonTooltip,
+      OverflowTooltip: () => OverflowTooltip,
+      Tooltip: () => Tooltip,
+      TooltipGroup: () => TooltipGroup,
+      TooltipImplProvider: () => TooltipImplProvider,
+      useTooltipGroup: () => useTooltipGroup,
+      useTooltipTrigger: () => useTooltipTrigger,
+    });
+  };
+}

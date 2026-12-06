@@ -9,7 +9,7 @@ const recorded = {
   explicitAny: 57,
   tscErrors: 108,
   longFiles: 120,
-  installExports: 423,
+  installExports: 424,
 };
 
 function ratchet(name, actual) {

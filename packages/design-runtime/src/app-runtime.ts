@@ -381,6 +381,7 @@ import { installFastEditComposer } from "./fast-edit/composer";
 import { installFastEditSystemPrompts } from "./fast-edit/system-prompts";
 import { installFastEditBootstrap } from "./fast-edit/bootstrap";
 import { installApplicationMain } from "./application/main";
+import { installCdsTooltipTooltip } from "./cds/tooltip/tooltip";
 
 /** Preserve hoisting, live bindings, and initialization order from the shipped IIFE. */
 export function createDesignRuntime(
@@ -390,6 +391,7 @@ export function createDesignRuntime(
   const initializers = [
     installModuleHelpers(),
     installCdsThemeClassNames(),
+    installCdsTooltipTooltip(),
     installCdsIndex(),
     installPlatformTheme(),
     installPlatformCdsIsland(),
