@@ -408,6 +408,11 @@ interface DesignEditorSessionProps {
   insertAtPoint?: unknown;
 }
 
+/**
+ * 画布为每个画板渲染的编辑会话入口。
+ * @param props 画布提供的预览帧、模型、组件属性、选区回调与放置请求。
+ * @returns 属性面板、大纲、菜单与浮层组成的 React 元素；只做组装与跨领域编排。
+ */
 function DesignEditorSession({
   previewFrameRef: previewFrameRef,
   projectPath: projectPath,
@@ -4069,7 +4074,7 @@ function DesignEditorSession({
             disabled={readOnly}
             propsMeta={templatePropsMetadata ?? {}}
             attrs={sharedComponentAttributes}
-            onCommit={(propName?, propValue?) =>
+            onCommit={(propName: string, propValue: string | null) =>
               editSelectionProperty(`@${propName}`, propValue)
             }
             onEditComponent={openSelectedComponent}
@@ -4090,7 +4095,7 @@ function DesignEditorSession({
                 : "No props set on this instance."
             }
             schemaless={true}
-            onCommit={(propName?, propValue?) =>
+            onCommit={(propName: string, propValue: string | null) =>
               editSelectionProperty(`@${propName}`, propValue)
             }
             onEditInCode={openCodeSection}

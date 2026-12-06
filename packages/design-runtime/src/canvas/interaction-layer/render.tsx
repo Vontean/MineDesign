@@ -10,6 +10,8 @@ import { NoteQuickActions } from "../../properties/annotation-quick-actions";
 import { PickerRuntimeScriptTAppAccentConfig } from "../../editor/picker/runtime-script";
 import { minImageDimension as minCropFrameSize } from "../../platform/file-content";
 import { PositionedSelectionQuickActions } from "../chrome";
+import { selectionQuickActionsProps, type CrossFileSelection, type QuickActionSelectionProps, type SelectionQuickActionSeed, type SelectionQuickActionsProps, type SelectionTextEdit } from "../../properties/selection-quick-actions";
+import type { ReactElement } from "react";
 import { SessionStrip } from "../../editor/session-strip/session-strip";
 import { ViewportScale } from "../viewport-store";
 import { canvasTouchDragThresholdPixels } from "../interaction-geometry";
@@ -25,7 +27,8 @@ import { uiMessage } from "@minedesign/contracts/ui-messages";
 import { updateAnnotationCrop } from "../../platform/file-content";
 import { updateAnnotationTextStyle } from "../../platform/file-content";
 import { updateShapeColor } from "../../platform/file-content";
-import type { CanvasAnnotation } from "../../contracts/canvas";
+import type { Artboard, CanvasAnnotation } from "../../contracts/canvas";
+import type { Rectangle } from "../../contracts/geometry";
 
 /** 渲染画布对象层时运行：为每个批注渲染形状或便签组件，接上选中、按下、裁剪、吸附参考线、矢量编辑与文字编辑等回调。 */
 export function renderCanvasObjects(deps: { readonly armedTool: Dynamic; readonly cropAnnotationFrame: Dynamic; readonly beginImageCrop: Dynamic; readonly trackPointerGesture: Dynamic; readonly updateAnnotation: Dynamic; readonly buildSnapReferenceLines: Dynamic; readonly registerTransformTarget: Dynamic; readonly buildObjectPressHandlersBound: Dynamic; readonly enterVectorEdit: Dynamic; readonly isAnnotationUnder: Dynamic; readonly camera: Dynamic; readonly entry: Dynamic; readonly manifest: Dynamic; readonly selectedNotes: Dynamic; readonly setMeasuredNoteSizes: Dynamic; readonly setQuickActionsState: Dynamic; readonly cropSession: Dynamic; readonly forceRender: Dynamic; readonly isCanvasInert: Dynamic; readonly trackGesture: Dynamic; readonly canEditCanvas: Dynamic; readonly resolvePreviewUrl: Dynamic; readonly isMultiSelection: Dynamic; readonly usesCameraPortal: Dynamic; readonly chromePortalHost: Dynamic; readonly objectsPortalHost: Dynamic; readonly singleSelectedNoteId: Dynamic; readonly setSnapGuides: Dynamic }): Dynamic {
@@ -353,7 +356,7 @@ export function renderAnnotationQuickActions(deps: { readonly findPictureElement
                 y={annotationBounds.y}
                 belowSheet={deps.inspectorPosture === "sheet"}
               >
-                {(anchorPosition?: Dynamic): Dynamic => (
+                {(anchorPosition?: unknown): ReactElement => (
                   <SessionStrip
                     data-testid={"mega-note-strip"}
                     data-mega-selection-strip={""}
@@ -491,14 +494,47 @@ export function renderAnnotationQuickActions(deps: { readonly findPictureElement
             );
           }
 
+/** 快捷操作条定位所需的画布选区。 */
+interface QuickActionElementSelection {
+  readonly file: string;
+  readonly rect: Rectangle;
+  readonly part?: string;
+  readonly identity: string;
+}
+
+/** 画布快捷操作条需要的数据与操作。 */
+interface SelectionQuickActionsRenderDeps {
+  crossFile?: CrossFileSelection | null;
+  elementSelection: QuickActionElementSelection;
+  manifest: { readonly artboards: Artboard[] };
+  quickProps?: QuickActionSelectionProps | null;
+  seed?: SelectionQuickActionSeed;
+  textEditState?: SelectionTextEdit | null;
+  inspectorPosture: string;
+  hasTouchToolbar?: boolean;
+  openPropsPanel(): void;
+  applyQuickProps: SelectionQuickActionsProps["onApply"];
+  handleQuickGesture: SelectionQuickActionsProps["onGesture"];
+  handleTextFormat(verb: string): void;
+  editQuickText(): void;
+  replaceQuickImage?(): void;
+  cropQuickImage?(): void;
+  replaceQuickVideo?(): void;
+  isInspectorSheet?: boolean;
+  findQuickVideo?(): Element | null;
+  linkQuickElement?(href: string | null): void;
+  composeElementCommentLatest(anchor: Element): void;
+  composeElementComment?: unknown;
+}
+
 /** 选中画板内元素且需要显示快捷操作时运行：在选中区域旁渲染快捷操作条（编辑文字、替换图片或视频、裁剪、链接、格式、评论、打开属性等）。 */
-export function renderSelectionQuickActions(deps: { readonly crossFile: Dynamic; readonly elementSelection: Dynamic; readonly manifest: Dynamic; readonly quickProps: Dynamic; readonly seed: Dynamic; readonly textEditState: Dynamic; readonly inspectorPosture: Dynamic; readonly hasTouchToolbar: Dynamic; readonly openPropsPanel: Dynamic; readonly applyQuickProps: Dynamic; readonly handleQuickGesture: Dynamic; readonly handleTextFormat: Dynamic; readonly editQuickText: Dynamic; readonly replaceQuickImage: Dynamic; readonly cropQuickImage: Dynamic; readonly replaceQuickVideo: Dynamic; readonly isInspectorSheet: Dynamic; readonly findQuickVideo: Dynamic; readonly linkQuickElement: Dynamic; readonly composeElementCommentLatest: Dynamic; readonly composeElementComment: Dynamic }): Dynamic {
-            let artboard: Dynamic = deps.manifest.artboards.find(
-              (candidate?: Dynamic): Dynamic =>
+export function renderSelectionQuickActions(deps: SelectionQuickActionsRenderDeps): ReactElement | null {
+            let artboard = deps.manifest.artboards.find(
+              (candidate) =>
                 candidate.file === deps.elementSelection.file,
             );
             if (!artboard) return null;
-            let rect: Dynamic = deps.elementSelection.rect,
+            let rect = deps.elementSelection.rect,
               anchorX: Dynamic = Math.max(
                 0,
                 Math.min(artboard.w, rect.x + rect.w / 2),
@@ -510,7 +546,7 @@ export function renderSelectionQuickActions(deps: { readonly crossFile: Dynamic;
                 y={artboard.y + anchorY}
                 belowSheet={deps.inspectorPosture === "sheet"}
               >
-                {(anchorPosition?: Dynamic): Dynamic => (
+                {(anchorPosition?: unknown): ReactElement => (
                   <SessionStrip
                     data-mega-selection-strip={""}
                     aria-label={uiMessage("canvas.interactionLayer.selectionActions")}
@@ -521,45 +557,28 @@ export function renderSelectionQuickActions(deps: { readonly crossFile: Dynamic;
                     {(() => {
                       const SelectionActionsView =
                         PositionedSelectionQuickActions;
-                      const selectionActionsProps = {
-                        at: anchorPosition,
-                        text: deps.quickProps?.text ?? 0,
-                        shape: deps.quickProps?.shape ?? 0,
-                        box: deps.quickProps?.box ?? 0,
-                        image: deps.quickProps?.image ?? 0,
-                        other: deps.quickProps?.other ?? 0,
-                        line: deps.quickProps?.line ?? 0,
-                        primaryTag: deps.quickProps?.primaryTag ?? "",
+                      const selectionActionsProps = selectionQuickActionsProps({
+                        anchorPosition,
+                        quickProps: deps.quickProps,
                         part: deps.elementSelection.part,
                         seed: deps.seed,
-                        onEditText: deps.quickProps?.onEditText ? deps.editQuickText : null,
-                        crossFile: deps.crossFile ?? null,
-                        sidebarVisible: false,
-                        onOpenProps: deps.openPropsPanel,
-                        onApply: deps.applyQuickProps,
-                        onGesture: deps.handleQuickGesture,
-                        textEdit: deps.textEditState,
-                        onReplaceImage: deps.quickProps?.onReplaceImage
-                          ? deps.replaceQuickImage
-                          : undefined,
-                        onCrop: deps.quickProps?.onCrop ? deps.cropQuickImage : undefined,
-                        cropping: deps.quickProps?.cropping,
-                        cropReason: deps.quickProps?.cropReason,
-                        onReplaceVideo: deps.quickProps?.onReplaceVideo
-                          ? deps.replaceQuickVideo
-                          : undefined,
-                        findVideo: deps.quickProps?.findVideo
-                          ? deps.findQuickVideo
-                          : undefined,
-                        onElementLink: deps.quickProps?.onElementLink
-                          ? deps.linkQuickElement
-                          : undefined,
-                        contrastRef: deps.quickProps?.contrastRef,
-                        coarse: deps.hasTouchToolbar,
-                        compact: deps.isInspectorSheet,
-                        onFormat: deps.handleTextFormat,
-                        onComment: deps.composeElementComment ? deps.composeElementCommentLatest : undefined,
-                      } as const;
+                        editQuickText: deps.editQuickText,
+                        crossFile: deps.crossFile,
+                        openPropsPanel: deps.openPropsPanel,
+                        applyQuickProps: deps.applyQuickProps,
+                        handleQuickGesture: deps.handleQuickGesture,
+                        textEditState: deps.textEditState,
+                        replaceQuickImage: deps.replaceQuickImage,
+                        cropQuickImage: deps.cropQuickImage,
+                        replaceQuickVideo: deps.replaceQuickVideo,
+                        findQuickVideo: deps.findQuickVideo,
+                        linkQuickElement: deps.linkQuickElement,
+                        hasTouchToolbar: deps.hasTouchToolbar,
+                        isInspectorSheet: deps.isInspectorSheet,
+                        handleTextFormat: deps.handleTextFormat,
+                        composeElementComment: deps.composeElementComment,
+                        composeElementCommentLatest: deps.composeElementCommentLatest,
+                      });
                       const selectionActionsKey = deps.elementSelection.identity;
                       return <SelectionActionsView key={selectionActionsKey} {...selectionActionsProps} />;
                     })()}
