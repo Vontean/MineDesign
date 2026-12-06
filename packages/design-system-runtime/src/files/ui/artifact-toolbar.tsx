@@ -17,7 +17,8 @@ import type {
 import { loadJsxNamespace, loadReactNamespace } from "../../dependencies";
 import { hostDrawsReadOnly, hostDrawsSave, hostTakesRetry, subscribeHostSaveChrome } from "../../host/frame-bridge";
 import { toModuleNamespace } from "../../module-helpers";
-import { Tooltip, TooltipProvider } from "../../ui/avatars";
+import { Tooltip, TooltipGroup } from "@minedesign/cds/tooltip/tooltip";
+import { designSystemTooltipVariants } from "@minedesign/cds/editor-variants/tooltip";
 import { Button } from "../../ui/buttons";
 import { Icon } from "../../ui/interactions";
 import { CdsRoot, surfaceBackgroundContext, useResolvedColorMode } from "../../ui/overlays";
@@ -272,6 +273,7 @@ function SaveStatusControl({
     canRetry = status === "error" || status === "dirty";
   return (
     <Tooltip
+      {...designSystemTooltipVariants}
       content={statusText}
       side={tipSide}
       align={"end"}
@@ -708,6 +710,7 @@ function ToolbarSaveControls({
           <SaveStatusControl state={saveState} onRetry={onSave} />
         ) : null, !isReadOnly && saveMode === "manual" && !syncDot ? (
           <Tooltip
+            {...designSystemTooltipVariants}
             content={saveDescription}
             shortcut={canSave ? "cmd+s" : undefined}
             side={"bottom"}
@@ -896,7 +899,7 @@ function ArtifactToolbar({
         />
       }
     >
-      <TooltipProvider>
+      <TooltipGroup>
         <ToolbarFloatingContext.Provider value={collapsed}>
           <ToolbarQuietContext.Provider value={isReadOnly}>
             {[<ToolbarSurface
@@ -1007,7 +1010,7 @@ function ArtifactToolbar({
               </ToolbarSurface>]}
           </ToolbarQuietContext.Provider>
         </ToolbarFloatingContext.Provider>
-      </TooltipProvider>
+      </TooltipGroup>
     </CdsRoot>
   );
 }

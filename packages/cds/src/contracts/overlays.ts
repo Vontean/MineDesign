@@ -215,6 +215,12 @@ export interface TooltipProps {
   triggerRef?: React.Ref<HTMLElement>;
   container?: HTMLElement | React.RefObject<HTMLElement | null> | null;
   autoFocus?: boolean;
+  /** 打印时隐藏提示气泡；设计系统编辑器需要。 */
+  printHidden?: boolean;
+  /** 覆盖提示内快捷键的屏幕阅读器朗读文案；默认按当前语言本地化。 */
+  shortcutSpokenLabels?: Readonly<Record<string, string>>;
+  /** 候选布局变好时回落自然宽度；设计系统编辑器需要。 */
+  shrinkWrapRejectImprovedLayout?: boolean;
 }
 export interface DisabledTooltipProps
   extends Omit<TooltipProps, "content" | "triggerRef"> {

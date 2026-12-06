@@ -5,14 +5,15 @@ import type * as C from "../contracts/controls";
 import { loadReactNamespace } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
 import { useTooltipsDisabled } from "./avatars";
-import { DeferredDisabledReasonTooltip, DeferredTooltip } from "./disclosure";
+import { DeferredDisabledReasonTooltip, DeferredTooltip } from "@minedesign/cds/tooltip/deferred-provider";
+import { designSystemDisabledReasonWrapperClassName, designSystemTooltipVariants } from "@minedesign/cds/editor-variants/tooltip";
 
 const reactForUiButtons: typeof React = toModuleNamespace(
   loadReactNamespace(),
   1,
 );
 /**
- * 共享 Button 只负责控件本体；提示气泡仍由设计系统的 DeferredTooltip 渲染。
+ * 共享 Button 只负责控件本体；提示气泡由 cds 延迟提示渲染，并带上设计系统的提示差异参数。
  * 设计系统的 tooltip 禁用上下文（提示气泡内嵌按钮）比 cds 的触发上下文更早生效，
  * 因此在调用方取出后传入，避免切换期间出现两层提示。
  */
@@ -49,6 +50,7 @@ const Button: C.ForwardComponent<C.ButtonElement, C.ButtonProps> = reactForUiBut
       ),
       buttonWithTooltip = showsTooltip ? (
         <DeferredTooltip
+          {...designSystemTooltipVariants}
           side={tooltipSide}
           hoverable={false}
           content={
@@ -66,6 +68,8 @@ const Button: C.ForwardComponent<C.ButtonElement, C.ButtonProps> = reactForUiBut
     }
     return (
       <DeferredDisabledReasonTooltip
+        {...designSystemTooltipVariants}
+        wrapperClassName={designSystemDisabledReasonWrapperClassName}
         side={disabledReasonSide}
         reason={hasDisabledReason ? disabledReason : undefined}
       >

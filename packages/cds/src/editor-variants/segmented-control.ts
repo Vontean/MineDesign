@@ -11,4 +11,6 @@ export const designSystemSegmentedControlVariants = {
    */
   disabledReasonWrapperClassName:
     "rounded outline-none focus-visible:outline-hidden [&[data-initial-focus]:focus]:outline-hidden transition-shadow duration-fast focus-visible:shadow-focus [&[data-initial-focus]:focus]:shadow-focus h-full relative z-[1] rounded-[calc(var(--cds-radius)-2px)]",
+  /** 分段的禁用原因提示与常规提示在打印时隐藏。 */
+  tooltipPrintHidden: true,
 } as const;

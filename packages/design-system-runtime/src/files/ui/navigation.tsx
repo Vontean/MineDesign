@@ -26,7 +26,7 @@ import { createNavigationPillActivity, isFindShortcut, reactSectionNavigation, s
 import { toModuleNamespace } from "../../module-helpers";
 import { OPEN_OVERLAY_SELECTOR } from "../../ui/frame-chrome";
 import { TOOLBAR_WIDE_BREAKPOINT } from "./artifact-toolbar";
-import { TooltipProvider } from "../../ui/avatars";
+import { TooltipGroup } from "@minedesign/cds/tooltip/tooltip";
 import { Button, Button as Button_r } from "../../ui/buttons";
 import { Icon } from "../../ui/interactions";
 import { TooltipWrapper } from "../../ui/color/gradient-stops";
@@ -251,7 +251,7 @@ function SectionNavigationRows({
                 hits === undefined &&
                 section === sections[sections.length - 1] &&
                 pending !== undefined ? (
-                  <TooltipProvider>
+                  <TooltipGroup>
                     {[<span id={descriptionId} hidden={true}>
                         {pending.tip}
                       </span>, pending.rows.map((pendingRow) =>
@@ -272,7 +272,7 @@ function SectionNavigationRows({
                           );
                         })(),
                       )]}
-                  </TooltipProvider>
+                  </TooltipGroup>
                 ) : null,
               ],
             };

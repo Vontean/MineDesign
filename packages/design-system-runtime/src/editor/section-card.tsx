@@ -10,7 +10,8 @@ import { COMMENT_TARGET_PROPS, UNCOMMENTABLE_PROPS } from "./comment-anchors";
 import { EMPTY_DOC_LINKS } from "./document-sections";
 import { EditableName } from "./editable-name";
 import { toModuleNamespace } from "../module-helpers";
-import { DisabledReasonTooltip } from "../ui/avatars";
+import { DisabledReasonTooltip } from "@minedesign/cds/tooltip/tooltip";
+import { designSystemDisabledReasonWrapperClassName, designSystemTooltipVariants } from "@minedesign/cds/editor-variants/tooltip";
 import { Button } from "../ui/buttons";
 import { Collapsible } from "../ui/disclosure";
 import { joinClassNames } from "../ui/property-icons";
@@ -192,6 +193,8 @@ function RemoveSectionButton({
   let value = why !== undefined || onRemove === undefined;
   return (
     <DisabledReasonTooltip
+      {...designSystemTooltipVariants}
+      wrapperClassName={designSystemDisabledReasonWrapperClassName}
       reason={value ? (why ?? uiMessage("design-system.sectionCard.readOnly")) : undefined}
     >
       <Button

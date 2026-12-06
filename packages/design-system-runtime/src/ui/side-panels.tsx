@@ -6,7 +6,8 @@ import type * as Color from "../contracts/color-controls";
 import { loadJsxNamespace, loadReactDomNamespace, loadReactNamespace } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
 import { OPEN_OVERLAY_SELECTOR } from "./frame-chrome";
-import { Tooltip } from "./avatars";
+import { Tooltip } from "@minedesign/cds/tooltip/tooltip";
+import { designSystemTooltipVariants } from "@minedesign/cds/editor-variants/tooltip";
 import { Button } from "./buttons";
 import { TooltipWrapper } from "./color/gradient-stops";
 import { Icon } from "./interactions";
@@ -716,6 +717,7 @@ function PanelResizeHandle({
             />
           </div>
         ), <Tooltip
+          {...designSystemTooltipVariants}
           content={disabledReason ?? ""}
           side={value ? "left" : "top"}
           open={showTooltip}

@@ -127,15 +127,18 @@ function resolveTooltipContent(
 }
 function TooltipShortcut({
   keys: keys,
+  spokenLabels: spokenLabels,
   className: className,
 }: {
   keys?: string | readonly string[];
+  spokenLabels?: Readonly<Record<string, string>>;
   className?: string;
 }): React.ReactElement {
   useUiLocale();
   return (
     <Shortcut
       keys={keys as string}
+      spokenLabels={spokenLabels}
       variant={"text"}
       className={cn(
         "text-[calc(0.75rem*var(--cds-rem-scale,1))] [--cds-shortcut-cap-ink:var(--cds-text-muted)]",
@@ -166,12 +169,16 @@ function Tooltip({
   triggerRef: triggerRef,
   container: container,
   className: className,
+  printHidden = false,
+  shortcutSpokenLabels: shortcutSpokenLabels,
+  shrinkWrapRejectImprovedLayout = false,
   children: children,
 }: TooltipProps): React.ReactElement {
   useUiLocale();
   let value = useOverlayRoot(),
     shrinkWrapRef = useShrinkWrap({
       immediate: true,
+      rejectImprovedLayout: shrinkWrapRejectImprovedLayout,
     }),
     triggerId = (0, reactTooltipTooltip.useId)(),
     actionsRef = (0, reactTooltipTooltip.useRef)<
@@ -430,6 +437,7 @@ function Tooltip({
                           ? TooltipTooltipCss
                           : tooltipBodyClassName,
                         !shortcut && TooltipTooltipClassNames,
+                        printHidden && "print:hidden",
                         className,
                       )}
                     >
@@ -443,7 +451,12 @@ function Tooltip({
                               <span className={tooltipTextWrapClasses}>
                                 {displayedBody}
                               </span>
-                              {shortcut && (<TooltipShortcut keys={shortcut} />)}
+                              {shortcut && (
+                                <TooltipShortcut
+                                  keys={shortcut}
+                                  spokenLabels={shortcutSpokenLabels}
+                                />
+                              )}
                             </span>
                             {secondaryHint && (<span
                                 className={
@@ -455,6 +468,7 @@ function Tooltip({
                                 </span>
                                 <TooltipShortcut
                                   keys={secondaryHint.shortcut}
+                                  spokenLabels={shortcutSpokenLabels}
                                 />
                               </span>)}
                             {detailText && (<span
@@ -470,6 +484,7 @@ function Tooltip({
                             </span>
                             {shortcut && (<TooltipShortcut
                                 keys={shortcut}
+                                spokenLabels={shortcutSpokenLabels}
                                 className={SelfStartValue}
                               />)}
                           </jsxTooltipTooltip.Fragment>)}

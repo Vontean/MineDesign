@@ -34,7 +34,8 @@ import { assetGroupDisplayName } from "./view-model";
 import { filePreviewUrl } from "../model/derive-system";
 import { isHeldFilePointer, parseDataUriHeader, storagePointerForFile } from "../model/file-policy";
 import { toModuleNamespace } from "../module-helpers";
-import { DisabledReasonTooltip } from "../ui/avatars";
+import { DisabledReasonTooltip } from "@minedesign/cds/tooltip/tooltip";
+import { designSystemDisabledReasonWrapperClassName, designSystemTooltipVariants } from "@minedesign/cds/editor-variants/tooltip";
 import { Button } from "../ui/buttons";
 import { DialogDialogRootTriggerPopupConfig as Dialog } from "@minedesign/cds/dialog/dialog";
 import { designSystemDialogBackdropBlur, designSystemDialogFooterDisabledReasonStack, designSystemDialogRole } from "@minedesign/cds/editor-variants/overlays";
@@ -773,7 +774,10 @@ function AssetDetailsDialog({
                         </Button>
                       ) : null,
                       onDownload !== undefined ? (
-                        <DisabledReasonTooltip key={"download"} reason={value}>
+                        <DisabledReasonTooltip
+                          {...designSystemTooltipVariants}
+                          wrapperClassName={designSystemDisabledReasonWrapperClassName}
+                          key={"download"} reason={value}>
                           <Button
                             icon={"Download"}
                             disabled={value !== undefined}
