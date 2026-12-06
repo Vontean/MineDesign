@@ -41,7 +41,6 @@ import { installCdsComponentsTextArea } from "./cds/components/text-area";
 import { installCdsComponentsBadge } from "./cds/components/badge";
 import { installCdsComponentsCounter } from "./cds/components/counter";
 import { installCdsComponentsTextLink } from "./cds/components/text-link";
-import { installCdsButtonGroup } from "./cds/button/group";
 import { installCdsSwitchContext } from "./cds/switch/context";
 import { installCdsComponentsSwitch } from "./cds/components/switch";
 import { installCdsComponentsRadioGroup } from "./cds/components/radio-group";
@@ -484,7 +483,6 @@ export function createDesignRuntime(
     installCdsComponentsBadge(),
     installCdsComponentsCounter(),
     installCdsComponentsTextLink(),
-    installCdsButtonGroup(),
     installCdsSwitchContext(),
     installCdsComponentsSwitch(),
     installCdsComponentsRadioGroup(),
