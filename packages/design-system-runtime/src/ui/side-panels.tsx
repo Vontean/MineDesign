@@ -16,7 +16,7 @@ import { joinClassNames } from "./property-icons";
 import { DEFAULT_CLOSE_LABEL } from "./property-labels";
 import { ResizeHandle } from "./segmented-control";
 import { COARSE_POINTER_QUERY } from "./select";
-import { Tabs } from "./tabs";
+import { TabsTabsRootListTabConfig as Tabs } from "@minedesign/cds/tabs/tabs";
 
 const reactForUiSidePanels: typeof import("react") = toModuleNamespace(
   loadReactNamespace(),

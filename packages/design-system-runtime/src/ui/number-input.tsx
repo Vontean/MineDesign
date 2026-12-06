@@ -9,7 +9,7 @@ import { initializeIconSupport, initializeInertProps, initializeIsomorphicLayout
 import { cn, initializeClassNames, initializeElementNamespaces, initializeMergedRefs, isHtmlElement, useMergedRefs } from "./interactions";
 import { getControlSizeAttributes, initializeCdsRoot, useCdsLocale, useClickToFocus } from "./overlays";
 import { currencyDisplayParts } from "./segmented-control";
-import { applyTabFlexCorrection, parsePixelCssValue } from "./tabs";
+import { parsePixelLength, restoreFlexInlineStyle } from "@minedesign/cds/button/group";
 import { inputContainerClasses, inputElementClasses, useFieldDisabled, useFieldInvalid } from "./text-input";
 
 const reactNumberInput: typeof React = toModuleNamespace(
@@ -228,13 +228,13 @@ function measureVisibleSiblingWidth(
       index += value.getBoundingClientRect().width + gap;
       continue;
     }
-    let flexBasis: number = parsePixelCssValue(childStyle.flexBasis),
+    let flexBasis: number = parsePixelLength(childStyle.flexBasis),
       attribute = value.getAttribute("style"),
       cssText = (value as HTMLElement).style.cssText;
     (value as HTMLElement).style.flex = "0 0 auto";
     (value as HTMLElement).style.width = "min-content";
     let width = value.getBoundingClientRect().width;
-    applyTabFlexCorrection(value, attribute, cssText);
+    restoreFlexInlineStyle(value, attribute, cssText);
     index += Math.max(width, flexBasis) + gap;
   }
   return index;
