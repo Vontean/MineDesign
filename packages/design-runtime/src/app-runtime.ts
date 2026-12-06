@@ -24,7 +24,6 @@ import { installCdsComponentsIcon } from "./cds/components/icon";
 import { installCdsThemeSurfaces } from "./cds/theme/surfaces";
 import { installCdsSheetsScrollArea } from "./cds/sheets/scroll-area";
 import { installCdsSheetsMenuPopup } from "./cds/sheets/menu-popup";
-import { installCdsSheetsLazyLoader } from "./cds/sheets/lazy-loader";
 import { installCdsThemeRoot } from "./cds/theme/root";
 import { installCdsThemeTokens } from "./cds/theme/tokens";
 import { installCdsDomSelectionPrevention } from "./cds/dom/selection-prevention";
@@ -473,7 +472,6 @@ export function createDesignRuntime(
     installCdsThemeSurfaces(),
     installCdsSheetsScrollArea(),
     installCdsSheetsMenuPopup(),
-    installCdsSheetsLazyLoader(),
     installCdsThemeRoot(),
     installCdsThemeTokens(),
     installCdsDomSelectionPrevention(),
