@@ -134,7 +134,7 @@ const initializeClassNames = initializeOnce(() => {
   ThemeClassNamesFlatMapValue = typographyScaleClassKeys.flatMap((scaleKey) =>
     typographyWeightClassKeys.map((weightKey) => `${scaleKey}-${weightKey}`),
   );
-  mergeCdsClasses = npm_extendTailwindMerge_Wze({
+  mergeCdsClasses = npm_extendTailwindMerge_Wze<"font-size-weight" | "grade">({
     extend: {
       conflictingClassGroups: {
         "font-size-weight": ["font-size", "font-weight", "leading"],

@@ -6,7 +6,7 @@ import { joinClassNames } from "../chrome/overlay-state";
 
 /** 工具提示里的自绘图标路径。 */
 export interface PropertiesTooltipPath {
-  d?: string;
+  d: string;
   strokeWidth: number;
 }
 /** 属性面板自绘图标：名称、viewBox 与路径。 */
@@ -17,7 +17,7 @@ export interface PropertiesTooltipIcon {
 }
 
 const PropertiesTooltipHandler = (
-  pathData?: string,
+  pathData: string,
   strokeWidth = 1,
 ): PropertiesTooltipPath => ({
   d: pathData,

@@ -1,5 +1,6 @@
 import type * as React from "react";
 import type { Menu } from "@base-ui/react/menu";
+import type { ContextMenu } from "@base-ui/react/context-menu";
 import type { Popover } from "@base-ui/react/popover";
 import type { Dialog } from "@base-ui/react/dialog";
 import type { AlertDialog } from "@base-ui/react/alert-dialog";
@@ -44,6 +45,7 @@ export interface PublicOverlayActions {
 }
 export type OverlayChangeDetails =
   | Menu.Root.ChangeEventDetails
+  | ContextMenu.Root.ChangeEventDetails
   | Popover.Root.ChangeEventDetails
   | Dialog.Root.ChangeEventDetails
   | Combobox.Root.ChangeEventDetails;
@@ -51,9 +53,13 @@ export type OverlayChange = (
   open: boolean,
   details: OverlayChangeDetails,
 ) => void;
+/** 菜单与右键菜单共用这份开合详情；两者只有 preventUnmountOnClose 一项差异。 */
+export type MenuChangeDetails =
+  | Menu.Root.ChangeEventDetails
+  | ContextMenu.Root.ChangeEventDetails;
 export type MenuChange = (
   open: boolean,
-  details: Menu.Root.ChangeEventDetails,
+  details: MenuChangeDetails,
 ) => void;
 export interface CloseWatcherHandle {
   onclose: (() => void) | null;
@@ -135,8 +141,8 @@ export interface PopupScrollAreaProps {
   children?: React.ReactNode;
 }
 export interface PopupPlacement {
-  side?: string;
-  align?: string;
+  side?: Menu.Positioner.Props["side"];
+  align?: Menu.Positioner.Props["align"];
 }
 export interface KeyboardInset {
   inset: number;
@@ -248,8 +254,12 @@ export interface MenuPopupProps
   stableWhileOpen?: boolean;
   "data-cds"?: string;
 }
-export type MenuRootProps = Omit<Menu.Root.Props<never>, "actionsRef"> &
-  MenuLabels & { actionsRef?: React.Ref<PublicOverlayActions> };
+export type MenuRootProps = Omit<Menu.Root.Props<never>, "actionsRef" | "onOpenChange"> &
+  MenuLabels & {
+    actionsRef?: React.Ref<PublicOverlayActions>;
+    /** 菜单与右键菜单根共用同一处理器，见 MenuChangeDetails。 */
+    onOpenChange?: MenuChange;
+  };
 export interface MenuRootState {
   triggerRef: React.RefObject<HTMLElement | null>;
   setTriggerNode(element: HTMLElement | null): void;
@@ -313,7 +323,8 @@ export interface SheetRenderState {
   positionerStyle?: DesignStyle;
   ref?: React.RefCallback<HTMLDivElement>;
   state?: { depth: number };
-  stack?: { depth: number; parentFrameHeight?: number };
+  /** 当前弹层的栈信息；不是 sheet 时为 null。 */
+  stack: SheetStackState | null;
   frame?: { dismiss(): void };
 }
 export interface MobileSheetParts {
@@ -742,8 +753,8 @@ export interface MenuPopupElementProps extends MenuPopupProps {
 }
 export interface PopupAnimationInput {
   enabled: boolean;
-  side?: string;
-  align?: string;
+  side?: Menu.Positioner.Props["side"];
+  align?: Menu.Positioner.Props["align"];
 }
 export interface PopupAnimationState extends PopupPlacement {
   positionerRef?: React.RefCallback<HTMLElement>;
@@ -789,7 +800,7 @@ export type AlertDialogRootProps<Payload = void> = Omit<
 > & { actionsRef?: React.Ref<PublicOverlayActions> };
 export type DialogPopupProps = Omit<Dialog.Popup.Props, "className"> & {
   className?: string;
-  size?: "sm" | "md" | "lg";
+  size?: "sm" | "md" | "lg" | "xl" | "2xl" | "3xl";
   fullHeight?: boolean;
   unstyled?: boolean;
   surface?: string;

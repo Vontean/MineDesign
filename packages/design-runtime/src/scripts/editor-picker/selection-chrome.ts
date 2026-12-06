@@ -220,7 +220,7 @@ export function createSelectionChrome(options: SelectionChromeOptions) {
     clip: ClipAxes,
     isHoverReference: boolean,
   ) {
-    let reference: Pick<DOMRect, "left" | "top" | "width" | "height"> | null = referenceElement
+    let reference: ElementBounds | null = referenceElement
       ? options.svgBounds(referenceElement)
       : null;
     if (reference && !validRect(reference)) {

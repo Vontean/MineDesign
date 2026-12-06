@@ -61,7 +61,7 @@ function toolSegmentOption(
 
 interface PropertyOptionIconProps {
   /** 图标名或自绘图标描述；非字符串时原样交给 Icon 的 customIcon。 */
-  icon: string | PropertiesTooltipIcon | unknown;
+  icon: string | PropertiesTooltipIcon;
   className?: string;
 }
 

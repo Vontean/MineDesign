@@ -9,7 +9,7 @@ import { EditorIcon } from "./primitives";
 import { PropertyRow } from "./row";
 import { PropertiesSegmentsItems, PropertiesSegmentsSideCornerConfig } from "./segments";
 import { PropertyOptionIcon } from "./tool-options";
-import { borderSidesIcon, cornerEachIcon } from "./tooltip";
+import { borderSidesIcon, cornerEachIcon, type PropertiesTooltipIcon } from "./tooltip";
 import * as reactPropertiesSides from "react";
 import * as reactPropertiesSegments from "react";
 import * as jsxPropertiesSegments from "react/jsx-runtime";
@@ -93,7 +93,7 @@ export interface PropertySidesRowProps {
   onReset?: () => void;
   title?: string;
   description?: string;
-  icon?: unknown;
+  icon?: string | PropertiesTooltipIcon;
   expandLabel?: string;
   partLabels?: readonly string[];
   "data-testid"?: string;

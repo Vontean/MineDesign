@@ -6,14 +6,15 @@ import { ChromePanelCloseClassNames, compactSegmentedControlClassName } from "..
 import { InheritedValue } from "../color/contrast-copy";
 import { PropertyRow } from "./row";
 import { PropertyOptionIcon } from "./tool-options";
+import type { PropertiesTooltipIcon } from "./tooltip";
 
 /** 分段控件的一个选项。 */
 export interface SegmentOption {
   value: string;
   label?: string;
   tooltip?: string;
-  icon?: unknown;
-  glyph?: unknown;
+  icon?: string;
+  glyph?: string | PropertiesTooltipIcon;
   whyDisabled?: string;
 }
 

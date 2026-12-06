@@ -314,7 +314,7 @@ function NumericInput({
       max !== undefined && (steppedValue = Math.min(max, steppedValue));
       (mixed || steppedValue !== effectiveValue) && onValue(steppedValue);
     },
-    inputProps = {
+    inputProps: React.ComponentPropsWithRef<typeof NumberInput> = {
       ref: setInputRef,
       value: mixed
         ? null

@@ -29,8 +29,9 @@ import type {
   LabelResolver,
   MobileSheetParts,
   OverlayChange,
+  OverlayChangeDetails,
   PopupInputKind,
-  SheetPopupState,
+  SheetPopupResult,
   SheetRenderState,
   VirtualComboboxActions,
   VirtualComboboxProps,
@@ -545,7 +546,7 @@ function Combobox<Value extends ComboboxKey>(
     handleOpenChange = (0, reactForCombobox.useCallback)(
       (
         nextOpen: boolean,
-        eventDetails?: import("@base-ui/react/combobox").Combobox.Root.ChangeEventDetails,
+        eventDetails?: OverlayChangeDetails,
       ): void => {
         if (isMultiple && !nextOpen && eventDetails?.reason === "item-press") {
           eventDetails.cancel?.();
@@ -1057,7 +1058,7 @@ function Combobox<Value extends ComboboxKey>(
             onOpenChange={handleOpenChange}
             structurallyAnchored={mode !== "select" || triggerMode === "chips"}
           >
-            {(sheetState: SheetPopupState) =>
+            {(sheetState: SheetPopupResult<OverlayChangeDetails>) =>
               (0, reactForCombobox.cloneElement)(
                 comboboxRoot as React.ReactElement<{
                   modal?: boolean;

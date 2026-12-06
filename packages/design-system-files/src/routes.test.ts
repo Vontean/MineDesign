@@ -11,9 +11,8 @@ import {
   DocumentServer,
   type DocumentLayout,
   type DocumentRouteOptions,
-  type FileListing,
-  type UploadResult,
 } from '@minedesign/document-store';
+import type { FileListing, UploadResult } from '@minedesign/contracts/file-protocol';
 import { BLOBS_DIR, DESIGN_SYSTEM_LAYOUT } from './layout.ts';
 
 const roots: string[] = [];

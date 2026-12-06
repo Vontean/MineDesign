@@ -11,7 +11,7 @@ import { PropertySelect } from "./select";
 import * as reactForUseBackgroundEditor from "react";
 
 export interface SizingIconPath {
-  d?: string;
+  d: string;
   strokeWidth: number;
 }
 
@@ -22,7 +22,7 @@ export interface SizingIconSpec {
 }
 
 const PropertiesSizingRowHandler = (
-  pathData?: string,
+  pathData: string,
   strokeWidth: number = 1,
 ): SizingIconPath => ({
   d: pathData,
@@ -30,7 +30,7 @@ const PropertiesSizingRowHandler = (
 });
 const sizingIconSpec = (
   iconName: string,
-  pathData?: string,
+  pathData: string,
 ): SizingIconSpec => ({
   name: iconName,
   viewBox: 16,
@@ -278,7 +278,7 @@ function PropertySizingRow({
     </PropertyRow>
   );
 }
-const PropertiesSizingRowFlexStartStartCenterConfig: Record<string, unknown> = {
+const PropertiesSizingRowFlexStartStartCenterConfig: Record<string, string | SizingIconSpec> = {
   "flex-start": JustifyStartValue,
   start: JustifyStartValue,
   center: JustifyCenterValue,
@@ -298,7 +298,7 @@ const PropertiesSizingRowFlexStartStartCenterConfig: Record<string, unknown> = {
     "M2.5 2.5V13.5M13.5 2.5V13.5M4.5 6H11.5M4.5 10H11.5",
   ),
 };
-const alignItemsIcons: Record<string, unknown> = {
+const alignItemsIcons: Record<string, string | SizingIconSpec> = {
   "flex-start": AlignStartValue,
   start: AlignStartValue,
   center: AlignCenterValue,

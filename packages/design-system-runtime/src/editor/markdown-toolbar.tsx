@@ -93,7 +93,7 @@ function ToolbarSelect({
           modal={false}
           onOpenChange={(
             open: boolean,
-            changeDetails: import("@base-ui/react/menu").Menu.Root.ChangeEventDetails,
+            changeDetails: import("@minedesign/cds/contracts/ui").MenuChangeDetails,
           ): void => {
             if (!open && changeDetails.reason === "outside-press") {
               let eventTarget = changeDetails.event?.target;

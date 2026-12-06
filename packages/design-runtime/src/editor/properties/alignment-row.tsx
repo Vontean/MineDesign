@@ -10,7 +10,7 @@ import { PropertyRow, type PropertyRowProps } from "./row";
 import type { InheritedField } from "./inherited-field";
 import { PropertySegments } from "./segments";
 import { PropertiesSizingRowFlexStartStartCenterConfig, alignItemsIcons as PropertiesSizingRowAlignIcons } from "./sizing-row";
-import { TextAlignCenterValue, TextAlignJustifyValue, TextAlignLeftValue, TextAlignRightValue } from "./tooltip";
+import { TextAlignCenterValue, TextAlignJustifyValue, TextAlignLeftValue, TextAlignRightValue, type PropertiesTooltipIcon } from "./tooltip";
 import { PropertiesTransformRowRowColumnRowReverseConfig } from "./transform-row";
 import { TypographyFontCatalogItems, GOOGLE_FONT_CATALOG as TypographyFontCatalogWebFonts } from "../../fonts/font-catalog";
 
@@ -34,7 +34,7 @@ export interface AlignmentRowState extends InheritedField {
 
 var PropertiesAlignmentRowCache: Map<string, { family: string; generic?: string }>;
 /** 属性值对应的对齐/文字装饰图标。 */
-function alignmentOptionIcon(propertyName: string, optionValue: string): unknown {
+function alignmentOptionIcon(propertyName: string, optionValue: string): string | PropertiesTooltipIcon | undefined {
   if (propertyName === "text-align")
     return (
       {
@@ -42,7 +42,7 @@ function alignmentOptionIcon(propertyName: string, optionValue: string): unknown
         center: TextAlignCenterValue,
         right: TextAlignRightValue,
         justify: TextAlignJustifyValue,
-      } as Record<string, unknown>
+      } as Record<string, string>
     )[optionValue];
   if (
     propertyName === "justify-content" ||
@@ -110,7 +110,7 @@ function PropertyAlignmentRow({
       isPressed: boolean,
       isMixed: boolean | undefined,
       label: string,
-      icon: unknown,
+      icon: React.ReactNode,
       handleClick: () => void,
       isExplicit: boolean = true,
     ): React.ReactNode => (

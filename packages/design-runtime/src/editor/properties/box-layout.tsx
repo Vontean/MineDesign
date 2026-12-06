@@ -15,6 +15,7 @@ import { PropertySegments } from "./segments";
 import { PropertySidesRow } from "./sides";
 import { PropertiesSizingRowFlexStartStartCenterConfig as justifyGlyphs, alignItemsIcons as alignGlyphs } from "./sizing-row";
 import { PropertyOptionIcon } from "./tool-options";
+import type { PropertiesTooltipIcon } from "./tooltip";
 
 const PropertiesBoxLayoutStaticRelativeAbsoluteConfig = {
   static: "Inline",
@@ -407,7 +408,7 @@ function PropertyFlexAlignment({
     hasMixedValue =
       PropertiesInheritedFieldMixedAlias(justify) ||
       PropertiesInheritedFieldMixedAlias(align),
-    lookupGlyph = (glyphs: Record<string, unknown>, optionKey: string): unknown =>
+    lookupGlyph = (glyphs: Record<string, string | PropertiesTooltipIcon>, optionKey: string): string | PropertiesTooltipIcon | undefined =>
       glyphs[optionKey];
   return (
     <PropertyRow

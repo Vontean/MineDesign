@@ -3,7 +3,7 @@ import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
 import type * as React from "react";
 import type * as JsxRuntime from "react/jsx-runtime";
-import type { ApplicationStore, ApplicationDocument, ApplicationCommands, FileEditHistory, ApplicationView, SectionRow, ConfirmationState, TokenFlashTarget, SectionScroller, AssetRevealTarget, SearchEntry, NavigationSearch, ApplicationSaveState, EditorAsset, EditorAssetGroup, EditorTypeGroup, ScalarScaleGroup, AssetIntakeOptions, ClaudeRequest, RefusedUpload, ScalarTokenKind, EditorFont, EditorComponent, ComponentSidebarMode } from "../../contracts/application";
+import type { FileEditHistory, ApplicationView, SectionRow, ConfirmationState, TokenFlashTarget, SectionScroller, AssetRevealTarget, SearchEntry, NavigationSearch, ApplicationSaveState, EditorAsset, EditorAssetGroup, EditorTypeGroup, ScalarScaleGroup, AssetIntakeOptions, ClaudeRequest, RefusedUpload, ScalarTokenKind, EditorFont, EditorComponent, ComponentSidebarMode } from "../../contracts/application";
 import type { ColorTheme, ParsedDesignSystem, InferredPropControl } from "../../contracts";
 import { loadJsxNamespace } from "../../dependencies";
 import { AddTokenDialog, NEW_TOKEN_GROUP_SENTINEL } from "../../editor/add-token-dialog";
@@ -121,12 +121,12 @@ function DesignSystemApp(): React.ReactElement {
       () => createAnnouncedHistory(editHistory),
       [editHistory],
     ),
-    system: ApplicationStore = reactArtifactRoot.useMemo(
+    system: import("../../contracts/model-storage").DesignSystemStore = reactArtifactRoot.useMemo(
       () => new DesignSystemStore(),
       [],
     ),
-    applicationDocument: ApplicationDocument = system.doc,
-    editor: ApplicationCommands = reactArtifactRoot.useMemo(
+    applicationDocument: import("../../contracts/model-storage").SystemDocument = system.doc,
+    editor: import("../../contracts/model-storage").SystemCommands = reactArtifactRoot.useMemo(
       () =>
         createDesignSystemCommands(
           applicationDocument,
@@ -310,7 +310,7 @@ function DesignSystemApp(): React.ReactElement {
       }),
       [system],
     ),
-    editable: ApplicationCommands | undefined = readOnly ? undefined : editor;
+    editable: import("../../contracts/model-storage").SystemCommands | undefined = readOnly ? undefined : editor;
   reactArtifactRoot.useEffect(() => {
     if (readOnly) {
       return;
@@ -1302,7 +1302,7 @@ function DesignSystemApp(): React.ReactElement {
     starterSectionNote = (sectionId: string): string | undefined =>
       editable !== undefined && sectionIsEmptyOrStarter(sectionId)
         ? EMPTY_SECTION_HINTS[
-            isExtraTokenSection(sectionId) ? "family" : sectionId
+            (isExtraTokenSection(sectionId) ? "family" : sectionId) as import("../../contracts/token-editors").EmptySectionKind
           ]
         : undefined,
     sectionHeaderActions = (sectionId: string): React.ReactNode => {

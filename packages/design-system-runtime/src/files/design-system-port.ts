@@ -142,7 +142,7 @@ function createDesignSystemFilesPort(
       if (value === "untyped") {
         return (
           explainUnpublishableFile(
-            relativeProjectFilePath(portInputB),
+            relativeProjectFilePath(portInputB)!,
             portOptionsB as string,
           ) ?? {
             why: "files of this kind cannot be saved here. Use another format",
@@ -209,7 +209,7 @@ function createDesignSystemFilesPort(
         let portValueC = await port.readBytes(portInputF),
           portStateA =
             publishableFileMimeType(
-              relativeProjectFilePath(portInputF),
+              relativeProjectFilePath(portInputF)!,
             ) ?? "application/octet-stream",
           portResult = bytesToFileDataUri(portValueC.bytes, portStateA);
         try {
