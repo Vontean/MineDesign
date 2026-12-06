@@ -8,7 +8,8 @@ import { buttonFillLayerClasses, buttonFocusClasses, buttonJoinedFillClasses, bu
 import { COMPACTABLE_ATTRIBUTE, DeferredDisabledReasonTooltip, DeferredTooltip, Spinner, useCompactableControl, useCompactableControlDebug, withRepeatedClickSelectionPrevention } from "./disclosure";
 import { initializeErrorReporting, initializeSafeObservers } from "./foundation";
 import { cn, Icon, iconSizeMetrics, isIconName, pixelsToScaledRem, useIconSize } from "./interactions";
-import { getControlSizeAttributes, pickLinkEventProps, useCdsLink } from "./overlays";
+import { pickRouterOptions, useLinkProps } from "@minedesign/cds/links";
+import { getControlSizeAttributes } from "./overlays";
 
 const reacttJ: typeof React = toModuleNamespace(
   loadReactNamespace(),
@@ -322,13 +323,13 @@ const Button: C.ForwardComponent<C.ButtonElement, C.ButtonProps> = reacttJ.forwa
                 )]}
             </jsxForUiButtons.Fragment>
           ),
-          anchorAttributes: React.AnchorHTMLAttributes<HTMLAnchorElement> = useCdsLink({
+          anchorAttributes: React.AnchorHTMLAttributes<HTMLAnchorElement> = useLinkProps({
             href: href,
-            routerOptions: routerOptions,
+            routerOptions: routerOptions as Record<string, unknown> | undefined,
             target: target,
             rel: rel,
             download: download,
-            ...pickLinkEventProps(props),
+            ...pickRouterOptions(props),
           }),
           renderedButton = baseUseRender({
             render:

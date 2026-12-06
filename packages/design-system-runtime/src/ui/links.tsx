@@ -7,7 +7,7 @@ import { baseButton as R_baseButton, baseUseRender, clsx, loadJsxNamespace, load
 import { toModuleNamespace } from "../module-helpers";
 import { reactLinkElements } from "./icons";
 import { cn, Icon, initializeTranslations, isIconName, pointerDismissalContext, useTranslation } from "./interactions";
-import { getAutomaticLinkRel, isSanitizedHrefFallback, linkEventPropNames, opensInSeparateBrowsingContext, pickLinkEventProps, sanitizeHref, useCdsLink } from "./overlays";
+import { getLinkRel, isBlockedHref, isNewBrowsingContext, pickRouterOptions, routerOptionKeys, sanitizeHref, useLinkProps } from "@minedesign/cds/links";
 
 const interactiveLinkReservedProps: (
   | "href"
@@ -64,7 +64,7 @@ const TextLink: C.ForwardComponent<HTMLElement, C.TextLinkProps> = reactyq.forwa
             !(
               value &&
               !reactyq.isValidElement(render) &&
-              isSanitizedHrefFallback(
+              isBlockedHref(
                 props.href,
                 sanitizeHref(props.href),
               )
@@ -78,8 +78,8 @@ const TextLink: C.ForwardComponent<HTMLElement, C.TextLinkProps> = reactyq.forwa
             ? (props.rel ??
               (resolvedExternal &&
               linkTarget !== undefined &&
-              !opensInSeparateBrowsingContext(linkTarget)
-                ? getAutomaticLinkRel(props.href, linkTarget)
+              !isNewBrowsingContext(linkTarget)
+                ? getLinkRel(props.href, linkTarget)
                 : undefined))
             : undefined,
           newTabAnnouncementId = reactyq.useId(),
@@ -120,7 +120,9 @@ const TextLink: C.ForwardComponent<HTMLElement, C.TextLinkProps> = reactyq.forwa
             forwardedRef={forwardedRef}
             linkInput={{
               href: value ? props.href : undefined,
-              routerOptions: value ? props.routerOptions : undefined,
+              routerOptions: (value ? props.routerOptions : undefined) as
+                | Record<string, unknown>
+                | undefined,
               target: linkTarget,
               rel: linkRel,
               download: value ? props.download : undefined,
@@ -174,9 +176,10 @@ function InteractiveLinkElement({
 }: C.InteractiveLinkElementProps) {
   useUiLocale();
   let value = reactLinkElements.isValidElement(render),
-    anchorAttributes: import("../contracts/overlays").LinkAttributes = useCdsLink({
+    anchorAttributes: import("../contracts/overlays").LinkAttributes = useLinkProps({
       ...linkInput,
-      ...pickLinkEventProps(rest),
+      ...pickRouterOptions({ ...rest }),
+      routerOptions: linkInput.routerOptions as Record<string, unknown> | undefined,
       href: value ? undefined : linkInput.href,
     }),
     customRenderProps = omitProps(rest, [...interactiveLinkReservedProps, "disabled"]),
@@ -197,7 +200,7 @@ function InteractiveLinkElement({
   if (linkInput.href !== undefined) {
     let anchorProps = omitProps(rest, [
       ...interactiveLinkReservedProps,
-      ...linkEventPropNames,
+      ...routerOptionKeys,
     ]);
     return (
       <a

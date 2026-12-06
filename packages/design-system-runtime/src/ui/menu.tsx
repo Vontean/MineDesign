@@ -39,9 +39,10 @@ import { toModuleNamespace } from "../module-helpers";
 import { DisabledReasonAnnouncement, DisabledReasonTooltip, hasDisabledReason, initializeTooltip, Shortcut, shortcutToAriaKeyShortcuts, Tooltip, TooltipImplementationProvider, useAppleKeyboard } from "./avatars";
 import { Button, useButtonGroup } from "./buttons";
 import { CheckboxVisual } from "./control-labels";
+import { omitRouterOptions, pickRouterOptions, useLinkProps } from "@minedesign/cds/links";
 import { asElement, COARSE_POINTER_QUERY_rG, initializeElementAccess, initializeIsomorphicLayoutEffect, initializeOverlayActions, initializeVisualKeyboard, SheetContextProvider, sheetFrameContext, useAdaptiveSheet, useControllableOpen, useEventCallback, useForwardedOverlayActions, useHasSheetFrame, useIsomorphicLayoutEffect, useIsSheet, useMediaQuery__U, useOptionalEventCallback, useSheetCapablePresentation, useSheetImplementation, useSheetState, useValueCapturedOnOpen } from "./foundation";
 import { CloseOnActivityHideProvider, cn, collisionPaddingContext, CollisionPaddingProvider, contextMenuContext, createMenuVirtualAnchor, defaultSubmenuState, elevationSurfaceNames, FOCUSES_NOTHING_ATTRIBUTE, Icon, IconSlot, initializeClassNames, initializeCloseOnActivityHide, initializeKeyboardContextMenuFocus, initializeLayers, initializeMenuContexts, initializeMenuScrollContent, initializeMergedRefs, initializePortalRoot, initializeSurfaces, isHtmlElement, layerBaseContext, menuBarContext, menuIsOpenContext, menuRootIdentityContext, MenuScrollContent, menuSheetLabelsContext, menuTriggerContext, PortalRoot, recordKeyboardContextMenuOpen, submenuStateContext, useMergedRefs, useOverlayLayer, useStableMergedRef, useStableObjectRef, warnNestedMenuInitialFocus, warnNestedMenuLayerOffset } from "./interactions";
-import { contextMenuPopupClasses, ContextMenuPopupFrame, getDensitySizeIndex, initializeCdsRoot, initializeContextMenuPopup, initializeMenuItemVariants, initializeMenuOpener, initializeMenuPopupElement, initializeOverlaySelector, initializePassiveOpen, initializeStablePopupPlacement, isScrollbarPointerPosition, menuItemDescriptionPaddingClass, menuItemVariants, MenuOpenerProvider, MenuPopupElement, omitLinkEventProps, PassiveOpenGate, passiveOpenStateContext, pickLinkEventProps, useCdsLink, useDensity, useMenuOwnerRef, useMenuPassiveFocusProps, usePassiveOpenContext, usePassiveOpenState, usePortalContainer, useRootWindow, useStablePopupPlacement, useTrackedMenuTrigger } from "./overlays";
+import { contextMenuPopupClasses, ContextMenuPopupFrame, getDensitySizeIndex, initializeCdsRoot, initializeContextMenuPopup, initializeMenuItemVariants, initializeMenuOpener, initializeMenuPopupElement, initializeOverlaySelector, initializePassiveOpen, initializeStablePopupPlacement, isScrollbarPointerPosition, menuItemDescriptionPaddingClass, menuItemVariants, MenuOpenerProvider, MenuPopupElement, PassiveOpenGate, passiveOpenStateContext, useDensity, useMenuOwnerRef, useMenuPassiveFocusProps, usePassiveOpenContext, usePassiveOpenState, usePortalContainer, useRootWindow, useStablePopupPlacement, useTrackedMenuTrigger } from "./overlays";
 import { SkeletonGroup, SkeletonPrimitive } from "./skeleton";
 import { concealedPopupStyle, PendingSheetBackdrop, recordCompositionEnd, resetCompositionSuppression, shouldSuppressCompositionEnter, suppressFollowupCompositionLineBreak, useRefocusAfterPendingSheet } from "./text-input-overlay";
 import { TextInput } from "./text-input";
@@ -203,13 +204,13 @@ const MenuItem: ForwardComponent<HTMLDivElement, MenuItemProps> = reactForUiMenu
                 </div>
               </Tooltip>
             ),
-          anchorAttributes = useCdsLink({
+          anchorAttributes = useLinkProps({
             href: href,
             routerOptions: routerOptions,
             target: target,
             rel: rel,
             download: download,
-            ...pickLinkEventProps(props),
+            ...pickRouterOptions(props),
           }),
           itemClassName = cn(
             menuItemVariants({
@@ -292,7 +293,7 @@ const MenuItem: ForwardComponent<HTMLDivElement, MenuItemProps> = reactForUiMenu
             </jsxForUiMenu.Fragment>
           );
         if (href !== undefined) {
-          let linkItemProps = omitLinkEventProps(state);
+          let linkItemProps = omitRouterOptions(state);
           return callback(
             <baseMenu.Item
               ref={mergedRef}
