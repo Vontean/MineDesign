@@ -95,63 +95,63 @@ function PropertySidesRow({
   expandLabel: expandLabel,
   partLabels: partLabels,
   "data-testid": dataTestid,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
-  let kindLabel: Dynamic =
+  let kindLabel =
       expandLabel ??
       (kind === "corner"
         ? perCornerLabel()
         : perSideLabel()),
-    partNames: Dynamic =
+    partNames =
       partLabels ??
       (kind === "corner"
         ? colorContrastCornerLabels()
         : ColorContrastCopyTopRightBottomValues),
-    toggleIcon: Dynamic =
+    toggleIcon =
       icon ??
       (kind === "corner"
         ? cornerEachIcon
         : borderSidesIcon),
-    sideTexts: Dynamic = values.map(
+    sideTexts = values.map(
       (sideValue?: Dynamic, sideIndex?: Dynamic): Dynamic =>
         sideValue !== undefined ? String(sideValue) : (placeholders?.[sideIndex] ?? ""),
     ),
-    allSidesEqual: Dynamic =
+    allSidesEqual =
       values.some((sideValue?: Dynamic): Dynamic => sideValue !== undefined) &&
       values.every(
         (sideValue?: Dynamic): Dynamic =>
           sideValue !== undefined && sideValue === values[0],
       ),
-    allTextsEqual: Dynamic = sideTexts.every(
-      (text: string): Dynamic => text === sideTexts[0],
+    allTextsEqual = sideTexts.every(
+      (text: string) => text === sideTexts[0],
     ),
-    hasDifferentSides: Dynamic = !mixed && !allTextsEqual && !allSidesEqual,
-    [isExpanded, setIsExpanded]: Dynamic = (0, reactPropertiesSegments.useState)(
+    hasDifferentSides = !mixed && !allTextsEqual && !allSidesEqual,
+    [isExpanded, setIsExpanded] = (0, reactPropertiesSegments.useState)(
       hasDifferentSides,
     );
   hasDifferentSides && !isExpanded && setIsExpanded(true);
-  let sharedValue: Dynamic = mixed || !allSidesEqual ? undefined : values[0],
-    sharedPlaceholder: Dynamic = mixed || hasDifferentSides ? undefined : sideTexts[0],
-    parsePlaceholder: Dynamic = (text: string): Dynamic => {
+  let sharedValue = mixed || !allSidesEqual ? undefined : values[0],
+    sharedPlaceholder = mixed || hasDifferentSides ? undefined : sideTexts[0],
+    parsePlaceholder = (text: string) => {
       if (mixed) return null;
-      let parsed: Dynamic =
+      let parsed =
         text === undefined || text.trim() === "" ? NaN : Number(text);
       return Number.isFinite(parsed) ? parsed : undefined;
     },
-    lowerLabel: Dynamic = label.toLowerCase(),
-    scrubbedSidesRef: Dynamic = (0, reactPropertiesSegments.useRef)([]),
-    handleScrubSides: Dynamic =
+    lowerLabel = label.toLowerCase(),
+    scrubbedSidesRef = (0, reactPropertiesSegments.useRef)([]),
+    handleScrubSides =
       onScrubSides &&
       ((sides?: Dynamic): Dynamic => {
         scrubbedSidesRef.current = sides;
         onScrubSides(sides);
       }),
-    handleScrubEnd: Dynamic = (): Dynamic => {
-      let scrubbedSides: Dynamic = scrubbedSidesRef.current;
+    handleScrubEnd = () => {
+      let scrubbedSides = scrubbedSidesRef.current;
       scrubbedSidesRef.current = [];
       onScrubEnd?.(scrubbedSides);
     },
-    toggleButton: Dynamic = (
+    toggleButton = (
       <DisabledReasonTooltip
         reason={
           toggleDisabledReason ??
@@ -175,8 +175,8 @@ function PropertySidesRow({
             toggleDisabledReason !== undefined
           }
           data-testid={dataTestid ? dataTestid + "-toggle" : undefined}
-          onClick={(): Dynamic =>
-            setIsExpanded((wasExpanded?: Dynamic): Dynamic => !wasExpanded)
+          onClick={() =>
+            setIsExpanded((wasExpanded) => !wasExpanded)
           }
           className={"shrink-0"}
         />
@@ -191,7 +191,7 @@ function PropertySidesRow({
         onReset={onReset}
         disabled={isDisabled}
         data-testid={dataTestid}
-        onPress={(element: Element): Dynamic =>
+        onPress={(element: Element) =>
           element.querySelector("input")?.focus()
         }
         trailing={toggleButton}
@@ -214,7 +214,7 @@ function PropertySidesRow({
           onValue={(enteredValue?: Dynamic): Dynamic =>
             onSides(
               PropertiesSegmentsItems.map(
-                (side?: Dynamic): Dynamic => ({
+                (side) => ({
                   side: side,
                   value: enteredValue,
                 }),
@@ -226,7 +226,7 @@ function PropertySidesRow({
             ((scrubbedValue?: Dynamic): Dynamic =>
               handleScrubSides(
                 PropertiesSegmentsItems.map(
-                  (side?: Dynamic): Dynamic => ({
+                  (side) => ({
                     side: side,
                     value: scrubbedValue,
                   }),
@@ -244,7 +244,7 @@ function PropertySidesRow({
         >
           <div className={"grid min-w-0 flex-1 grid-cols-2 gap-2"}>
             {PropertiesSegmentsSideCornerConfig[kind].map(
-              (part?: Dynamic): Dynamic => (
+              (part) => (
                 <NumericInput
                   key={part}
                   aria-label={((label) + (" ")) + (partNames[part].toLowerCase())}
@@ -292,11 +292,11 @@ function PropertySidesRow({
     </jsxPropertiesSegments.Fragment>
   );
 }
-function PropertyCornersRow(rowProps?: Dynamic): Dynamic {
+function PropertyCornersRow(rowProps?: Dynamic) {
   useUiLocale();
   return <PropertySidesRow {...rowProps} kind={"corner"} />;
 }
-function PropertySideGlyph({ kind: kind, index: index }: Dynamic): Dynamic {
+function PropertySideGlyph({ kind: kind, index: index }: Dynamic) {
   useUiLocale();
   return (
     <EditorIcon

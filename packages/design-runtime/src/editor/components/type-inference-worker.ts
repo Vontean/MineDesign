@@ -16,18 +16,18 @@ let ComponentsTypeInferenceWorkerConstant = 1;
 function componentDeclarationFiles(
   componentName?: Dynamic,
   declarationFiles?: Dynamic,
-): Dynamic {
-  let prefix: Dynamic = componentName.split(".")[0].toLowerCase(),
-    cacheByFiles: Dynamic =
+) {
+  let prefix = componentName.split(".")[0].toLowerCase(),
+    cacheByFiles =
       ComponentsDeclarationResolverElementCache.get(declarationFiles);
   cacheByFiles === undefined &&
     ComponentsDeclarationResolverElementCache.set(
       declarationFiles,
       (cacheByFiles = new Map()),
     );
-  let cachedTexts: Dynamic = cacheByFiles.get(prefix);
+  let cachedTexts = cacheByFiles.get(prefix);
   if (cachedTexts !== undefined) return cachedTexts;
-  let designSystemPrefix: Dynamic =
+  let designSystemPrefix =
       "ds/" +
       prefix
         .replace(/[^a-z0-9_-]+/g, "-")
@@ -35,32 +35,32 @@ function componentDeclarationFiles(
         .slice(0, 64)
         .replace(/-+$/, "") +
       "/",
-    pathRelevance: Dynamic = (filePath: string): Dynamic => {
-      let lowerPath: Dynamic = filePath.toLowerCase();
+    pathRelevance = (filePath: string) => {
+      let lowerPath = filePath.toLowerCase();
       return Number(
         lowerPath.startsWith("ds/")
           ? lowerPath.startsWith(designSystemPrefix)
           : lowerPath.startsWith(prefix),
       );
     },
-    sortedTexts: Dynamic = Object.entries(declarationFiles)
+    sortedTexts = Object.entries(declarationFiles)
       .filter(
-        ([, text]: Dynamic): Dynamic =>
+        ([, text]) =>
           !typeExpressionTooDeep(text),
       )
       .sort(
-        ([pathA]: Dynamic, [pathB]: Dynamic): Dynamic =>
+        ([pathA], [pathB]) =>
           pathRelevance(pathB) - pathRelevance(pathA) ||
           (pathA < pathB ? -1 : pathA > pathB ? 1 : 0),
       )
-      .map(([, text]: Dynamic): Dynamic => text);
+      .map(([, text]) => text);
   cacheByFiles.set(prefix, sortedTexts);
   return sortedTexts;
 }
-function supportsTypeInferenceWorker(): Dynamic {
+function supportsTypeInferenceWorker() {
   return typeof Worker !== "undefined" && typeof Blob !== "undefined";
 }
-function getTypeInferenceWorker(): Dynamic {
+function getTypeInferenceWorker() {
   if (ComponentsTypeInferenceWorkerCurrentState !== null)
     return ComponentsTypeInferenceWorkerCurrentState;
   ComponentsTypeInferenceWorkerCreateObjectURLValue ??= URL.createObjectURL(
@@ -68,11 +68,11 @@ function getTypeInferenceWorker(): Dynamic {
       type: "text/javascript",
     }),
   );
-  let worker: Dynamic = new Worker(
+  let worker = new Worker(
     ComponentsTypeInferenceWorkerCreateObjectURLValue,
   );
-  worker.onmessage = (message?: Dynamic): Dynamic => {
-    let entry: Dynamic = ComponentsTypeInferenceWorkerCache.get(
+  worker.onmessage = (message) => {
+    let entry = ComponentsTypeInferenceWorkerCache.get(
       message.data.id,
     );
     entry !== undefined &&
@@ -80,7 +80,7 @@ function getTypeInferenceWorker(): Dynamic {
       clearTimeout(entry.timer),
       entry.resolve(Array.isArray(message.data.specs) ? message.data.specs : []));
   };
-  worker.onerror = (): Dynamic => {
+  worker.onerror = () => {
     console.warn(
       "design (props panel): the type-declaration reader could not run here \u2014 showing values only",
     );
@@ -89,7 +89,7 @@ function getTypeInferenceWorker(): Dynamic {
   };
   return (ComponentsTypeInferenceWorkerCurrentState = worker);
 }
-function terminateTypeInferenceWorker(): Dynamic {
+function terminateTypeInferenceWorker() {
   ComponentsTypeInferenceWorkerCurrentState?.terminate();
   ComponentsTypeInferenceWorkerCurrentState = null;
   for (let pendingRequest of ComponentsTypeInferenceWorkerCache.values() as Dynamic) {
@@ -98,12 +98,12 @@ function terminateTypeInferenceWorker(): Dynamic {
   }
   ComponentsTypeInferenceWorkerCache.clear();
 }
-function inferPropsInWorker(candidateNames?: Dynamic, declarationTexts?: Dynamic): Dynamic {
+function inferPropsInWorker(candidateNames?: Dynamic, declarationTexts?: Dynamic) {
   return ComponentsTypeInferenceWorkerObservedElements.has(declarationTexts)
     ? Promise.resolve([])
-    : new Promise((resolve?: Dynamic): Dynamic => {
-        let requestId: Dynamic = ComponentsTypeInferenceWorkerConstant++,
-          timeoutTimer: Dynamic = setTimeout((): Dynamic => {
+    : new Promise((resolve) => {
+        let requestId = ComponentsTypeInferenceWorkerConstant++,
+          timeoutTimer = setTimeout(() => {
             ComponentsTypeInferenceWorkerCache.has(requestId) &&
               (ComponentsTypeInferenceWorkerObservedElements.add(declarationTexts),
               console.warn(
@@ -136,19 +136,19 @@ function inferPropsInWorker(candidateNames?: Dynamic, declarationTexts?: Dynamic
 function cachedInferredComponentProps(
   componentName?: Dynamic,
   declarationTexts?: Dynamic,
-): Dynamic {
+) {
   return ComponentsTypeInferenceWorkerElementCache.get(declarationTexts)?.get(componentName);
 }
 async function inferInstalledComponentProps(
   componentName?: Dynamic,
   declarationFiles?: Dynamic,
 ): Promise<Dynamic> {
-  let cachedProps: Dynamic = cachedInferredComponentProps(componentName, declarationFiles);
+  let cachedProps = cachedInferredComponentProps(componentName, declarationFiles);
   if (cachedProps !== undefined) return cachedProps;
-  let declarationTexts: Dynamic = componentDeclarationFiles(componentName, declarationFiles),
-    items: Dynamic = [];
+  let declarationTexts = componentDeclarationFiles(componentName, declarationFiles),
+    items = [];
   if (declarationTexts.length > 0) {
-    let candidateNames: Dynamic = componentTypeCandidates(componentName);
+    let candidateNames = componentTypeCandidates(componentName);
     items = supportsTypeInferenceWorker()
       ? await inferPropsInWorker(candidateNames, declarationTexts)
       : inferPropsFromDeclarations(
@@ -157,7 +157,7 @@ async function inferInstalledComponentProps(
           ComponentsDeclarationResolverNameTypeValueValues,
         );
   }
-  let entry: Dynamic = ComponentsTypeInferenceWorkerElementCache.get(declarationFiles);
+  let entry = ComponentsTypeInferenceWorkerElementCache.get(declarationFiles);
   entry === undefined &&
     ComponentsTypeInferenceWorkerElementCache.set(
       declarationFiles,

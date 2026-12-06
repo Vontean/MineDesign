@@ -15,12 +15,12 @@ const PropertiesPickerSearchMdLgConfig: Record<string, string> = {
 function pickerSearchMatches(
   query?: Dynamic,
   ...candidates: Dynamic[]
-): Dynamic {
-  let normalizedQuery: Dynamic = query.trim().toLowerCase();
+) {
+  let normalizedQuery = query.trim().toLowerCase();
   return (
     normalizedQuery === "" ||
     candidates.some(
-      (candidate?: Dynamic): Dynamic =>
+      (candidate) =>
         candidate !== undefined && candidate.toLowerCase().includes(normalizedQuery),
     )
   );
@@ -28,9 +28,9 @@ function pickerSearchMatches(
 function pickerSearchInitialIndex(
   query?: Dynamic,
   labels?: Dynamic,
-): Dynamic {
-  let normalizedQuery: Dynamic = query.trim().toLowerCase(),
-    findLabelIndex: Dynamic = (predicate?: Dynamic): Dynamic =>
+) {
+  let normalizedQuery = query.trim().toLowerCase(),
+    findLabelIndex = (predicate?: Dynamic): Dynamic =>
       labels.findIndex(
         (label?: Dynamic): Dynamic => predicate(label.toLowerCase()),
       );
@@ -38,7 +38,7 @@ function pickerSearchInitialIndex(
     [
       findLabelIndex((label?: Dynamic): Dynamic => label === normalizedQuery),
       findLabelIndex((label?: Dynamic): Dynamic => label.startsWith(normalizedQuery)),
-    ].find((index: number): Dynamic => index >= 0) ?? 0
+    ].find((index: number) => index >= 0) ?? 0
   );
 }
 function pickerSearchKeyHandler(
@@ -96,23 +96,23 @@ function PickerSearchInput({
   onEnterIndex: onEnterIndex,
   className: className,
   "data-testid": dataTestid,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
   return (
     <div className={className ?? "mt-0.5 mb-2 w-0 min-w-full"}>
       <TextInput
         value={searchText}
-        onChange={(event?: Dynamic): Dynamic => onChange(event.target.value)}
-        onKeyDown={(event?: Dynamic): Dynamic => {
+        onChange={(event) => onChange(event.target.value)}
+        onKeyDown={(event) => {
           if (event.nativeEvent.isComposing) return;
-          let rows: Dynamic = Array.from(
+          let rows = Array.from(
               event.currentTarget
                 .closest("[data-search-scope]")
                 ?.querySelectorAll(rowSelector) ?? [],
             ).filter(
-              (row?: Dynamic): Dynamic => !row.matches(":disabled"),
+              (row) => !row.matches(":disabled"),
             ),
-            edgeRow: Dynamic =
+            edgeRow =
               event.key === "ArrowDown"
                 ? rows[0]
                 : event.key === "ArrowUp"
@@ -148,7 +148,7 @@ function PickerSearchInput({
         placeholder={label}
         aria-label={label}
         clearable={true}
-        onClear={(): Dynamic => onChange("")}
+        onClear={() => onChange("")}
         autoComplete={"off"}
         spellCheck={false}
         data-testid={dataTestid}

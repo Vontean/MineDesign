@@ -51,7 +51,7 @@ const radiusCornerLabels: Record<string, string> = {
 
 var borderStyleGlyphs: Dynamic;
 
-function preserveQuickPanelInputFocus(event?: Dynamic): Dynamic {
+function preserveQuickPanelInputFocus(event?: Dynamic) {
   event.target.closest(editableElementSelector) ||
     event.preventDefault();
 }
@@ -62,7 +62,7 @@ function QuickPanelIconButton({
   disabledReason: disabledReason,
   hint: hint,
   onClick: onClick,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
   return (
     <SessionStripButton
@@ -85,25 +85,25 @@ function BorderQuickPanel({
   onLiveEnd: onLiveEnd,
   supports: supports,
   widths: widths,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
-  let nonzeroWidths: Dynamic =
+  let nonzeroWidths =
       widths !== undefined
         ? borderSides
-            .map((side?: Dynamic): Dynamic => widths.value[side] ?? 0)
-            .filter((sideWidth?: Dynamic): Dynamic => sideWidth > 0)
+            .map((side) => widths.value[side] ?? 0)
+            .filter((sideWidth) => sideWidth > 0)
         : [],
-    hasMixedWidths: Dynamic = new Set(nonzeroWidths).size > 1,
-    [isIndividualOpen, setIsIndividualOpen]: Dynamic = (0, react_mB.useState)(
+    hasMixedWidths = new Set(nonzeroWidths).size > 1,
+    [isIndividualOpen, setIsIndividualOpen] = (0, react_mB.useState)(
       sides !== undefined || hasMixedWidths,
     ),
-    isStyleNone: Dynamic = (style ?? "none") === "none",
-    drawnSides: Dynamic = sides ?? borderSides,
-    showsIndividualSides: Dynamic =
+    isStyleNone = (style ?? "none") === "none",
+    drawnSides = sides ?? borderSides,
+    showsIndividualSides =
       supports.sides === true && (isIndividualOpen || sides !== undefined || hasMixedWidths),
-    toggleSide: Dynamic = (toggledSide?: Dynamic): Dynamic => {
-      let nextSides: Dynamic = borderSides.filter(
-        (side?: Dynamic): Dynamic =>
+    toggleSide = (toggledSide?: Dynamic): Dynamic => {
+      let nextSides = borderSides.filter(
+        (side) =>
           side === toggledSide
             ? !drawnSides.includes(toggledSide)
             : drawnSides.includes(side),
@@ -112,7 +112,7 @@ function BorderQuickPanel({
         sides: nextSides.length === borderSides.length ? undefined : nextSides,
       });
     },
-    renderIndividualToggle: Dynamic = (): Dynamic => (
+    renderIndividualToggle = () => (
       <QuickPanelIconButton
         icon={borderSidesIcon}
         label={uiMessage("inspector.quickPanels.individualBorders")}
@@ -125,7 +125,7 @@ function BorderQuickPanel({
         disabledReason={
           supports.sides === true ? (isStyleNone ? (uiMessage("inspector.quickPanels.pickABorderStyleFirst")) : (undefined)) : (supports.sides)
         }
-        onClick={(): Dynamic => {
+        onClick={() => {
           showsIndividualSides
             ? (setIsIndividualOpen(false),
               (sides !== undefined || hasMixedWidths) &&
@@ -152,7 +152,7 @@ function BorderQuickPanel({
           })
         }
         segments={borderStyleOptions.map(
-          (styleOption?: Dynamic): Dynamic => ({
+          (styleOption) => ({
             value: styleOption,
             ...(styleOption === "none"
               ? {
@@ -192,7 +192,7 @@ function BorderQuickPanel({
           }
         >
           {showsIndividualSides && widths !== undefined ? (borderSideMenuOrder.map(
-              (side?: Dynamic, slotIndex?: Dynamic): Dynamic =>
+              (side, slotIndex) =>
                 side === null ? (
                   slotIndex === 2 ? (
                     <react_mB.Fragment key={"toggle"}>
@@ -275,9 +275,9 @@ function BorderQuickPanel({
             role={"group"}
             aria-label={uiMessage("inspector.quickPanels.sides")}
           >
-            {borderSides.map((side?: Dynamic): Dynamic => {
-              let isDrawn: Dynamic = drawnSides.includes(side),
-                isLastDrawnSide: Dynamic = isDrawn && drawnSides.length === 1;
+            {borderSides.map((side) => {
+              let isDrawn = drawnSides.includes(side),
+                isLastDrawnSide = isDrawn && drawnSides.length === 1;
               return (
                 <SessionStripButton
                   key={side}
@@ -288,7 +288,7 @@ function BorderQuickPanel({
                   title={
                     isLastDrawnSide ? (uiMessage("inspector.quickPanels.setTheStyleToNone")) : (uiMessage("inspector.quickPanels.border", { side: String(borderSideLabels[side]) }))
                   }
-                  onClick={(): Dynamic => toggleSide(side)}
+                  onClick={() => toggleSide(side)}
                 >
                   {borderSideInitials[side]}
                 </SessionStripButton>
@@ -304,7 +304,7 @@ function RadiusCornerInput(
   corner?: Dynamic,
   maxRadius?: Dynamic,
   fallbackRadius?: Dynamic,
-): Dynamic {
+) {
   useUiLocale();
   return (
     <NumericInput
@@ -342,16 +342,16 @@ function RadiusQuickPanel({
   onLiveEnd: onLiveEnd,
   individualReason: individualReason,
   corners: corners,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
-  let hasMixedCorners: Dynamic =
+  let hasMixedCorners =
       corners !== undefined &&
       new Set(
-        radiusCorners.map((corner?: Dynamic): Dynamic => corners.value[corner]),
+        radiusCorners.map((corner) => corners.value[corner]),
       ).size > 1,
-    [isIndividualOpen, setIsIndividualOpen]: Dynamic = (0, react_mB.useState)(hasMixedCorners),
-    showsIndividualCorners: Dynamic = corners !== undefined && isIndividualOpen,
-    individualToggle: Dynamic = (
+    [isIndividualOpen, setIsIndividualOpen] = (0, react_mB.useState)(hasMixedCorners),
+    showsIndividualCorners = corners !== undefined && isIndividualOpen,
+    individualToggle = (
       <QuickPanelIconButton
         icon={cornerEachIcon}
         label={uiMessage("inspector.quickPanels.individualCorners")}
@@ -360,14 +360,14 @@ function RadiusQuickPanel({
         disabledReason={
           corners === undefined ? (individualReason ?? (uiMessage("inspector.quickPanels.oneRadiusForEveryCorner"))) : (undefined)
         }
-        onClick={(): Dynamic => {
+        onClick={() => {
           showsIndividualCorners &&
             hasMixedCorners &&
             corners !== undefined &&
             onChange(
               Math.max(
                 ...radiusCorners.map(
-                  (corner?: Dynamic): Dynamic => corners.value[corner] ?? 0,
+                  (corner) => corners.value[corner] ?? 0,
                 ),
               ),
             );
@@ -417,7 +417,7 @@ function SpacingQuickPanel({
   onLive: onLive,
   onLiveEnd: onLiveEnd,
   margin: margin,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
   return (
     <div
@@ -447,29 +447,29 @@ function SpacingSidesEditor({
   title: title,
   max: max,
   binding: binding,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
   let {
       value: sideValues,
       onChange: onSidesChange,
       onLive: onSidesLive,
       onLiveEnd: onSidesLiveEnd,
-    }: Dynamic = binding,
-    [isIndividualOpen, setIsIndividualOpen]: Dynamic = (0, react_mB.useState)(
+    } = binding,
+    [isIndividualOpen, setIsIndividualOpen] = (0, react_mB.useState)(
       sideValues.left !== sideValues.right || sideValues.top !== sideValues.bottom,
     ),
-    renderSideInput: Dynamic = (
+    renderSideInput = (
       prefixLetter?: Dynamic,
       sideLabel?: Dynamic,
       sideKeys?: Dynamic,
     ): Dynamic => {
-      let currentValues: Dynamic = sideKeys.map(
+      let currentValues = sideKeys.map(
           (side?: Dynamic): Dynamic => sideValues[side],
         ),
-        isUniform: Dynamic = currentValues.every(
+        isUniform = currentValues.every(
           (sideValue?: Dynamic): Dynamic => sideValue === currentValues[0],
         ),
-        spreadToSides: Dynamic = (nextValue?: Dynamic): Dynamic =>
+        spreadToSides = (nextValue?: Dynamic): Dynamic =>
           Object.fromEntries(
             sideKeys.map((side?: Dynamic): Dynamic => [side, nextValue]),
           );
@@ -497,13 +497,13 @@ function SpacingSidesEditor({
         />
       );
     },
-    individualToggle: Dynamic = (
+    individualToggle = (
       <QuickPanelIconButton
         icon={borderSidesIcon}
         label={uiMessage("inspector.quickPanels.individual", { property: String(title.toLowerCase()) })}
         pressed={isIndividualOpen}
         hint={"Set each side"}
-        onClick={(): Dynamic => setIsIndividualOpen(!isIndividualOpen)}
+        onClick={() => setIsIndividualOpen(!isIndividualOpen)}
       />
     );
   return (

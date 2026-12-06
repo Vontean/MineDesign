@@ -24,9 +24,9 @@ const PropertiesAppearanceSectionFallback = (
   field?: Dynamic,
   defaultUnit: Dynamic = "px",
 ): Dynamic => {
-  let parsed: Dynamic = parseCssNumber(field.fallback ?? "");
+  let parsed = parseCssNumber(field.fallback ?? "");
   if (!parsed) return field.fallback ?? "";
-  let unit: Dynamic = parsed.unit || "px";
+  let unit = parsed.unit || "px";
   return formatCssNumber(
     roundCssNumber(parsed.value, parsed.unit),
     unit === defaultUnit ? "" : unit,
@@ -132,7 +132,7 @@ const PropertiesAppearanceSectionReplaceVideoMessage = (): string => uiMessage("
 function isLongTailPropertyVisible(
   row?: Dynamic,
   forceShown?: Dynamic,
-): Dynamic {
+) {
   return (
     !row.spec?.longTail ||
     (row.value != null &&
@@ -147,8 +147,8 @@ function isLongTailPropertyVisible(
 function filterLongTailProperties(
   rows?: Dynamic,
   forceShown?: Dynamic,
-  includeVisible: Dynamic = false,
-): Dynamic {
+  includeVisible = false,
+) {
   return rows.filter(
     (row?: Dynamic): Dynamic =>
       includeVisible || !isLongTailPropertyVisible(row, forceShown),
@@ -159,35 +159,35 @@ function PropertyCornerRadius({
   corners: corners,
   renderRows: renderRows,
   onCommitMany: onCommitMany,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
-  let scrub: Dynamic = useStyleCommitScrub(
+  let scrub = useStyleCommitScrub(
       (edits?: Dynamic): Dynamic => onCommitMany(edits),
     ),
-    cornerRows: Dynamic =
+    cornerRows =
       PropertiesAppearanceSectionBorderTopLeftRadiusBorderTopRightRadiusBorderBottomRightRadiusValues.map(
-        (cornerProp?: Dynamic): Dynamic =>
+        (cornerProp) =>
           corners.find((corner?: Dynamic): Dynamic => corner.prop === cornerProp),
       ),
-    renderFlatRows: Dynamic = (): Dynamic => (
+    renderFlatRows = () => (
       <jsxPropertiesAppearanceSection.Fragment>
         {renderRows([
           radius,
           ...cornerRows.filter(
-            (corner?: Dynamic): Dynamic =>
+            (corner) =>
               !!corner && hasInheritedFieldValue(corner),
           ),
         ])}
       </jsxPropertiesAppearanceSection.Fragment>
     );
-  if (cornerRows.some((corner?: Dynamic): Dynamic => !corner)) return renderFlatRows();
+  if (cornerRows.some((corner) => !corner)) return renderFlatRows();
   let commonUnit: Dynamic = null,
-    parseRadiusValue: Dynamic = (text: string): Dynamic => {
-      let trimmedText: Dynamic = (text ?? "").trim();
+    parseRadiusValue = (text: string): Dynamic => {
+      let trimmedText = (text ?? "").trim();
       if (!trimmedText) return;
-      let parsed: Dynamic = parseCssNumber(trimmedText);
+      let parsed = parseCssNumber(trimmedText);
       if (!parsed) return "bad";
-      let parsedUnit: Dynamic = parsed.unit || "px";
+      let parsedUnit = parsed.unit || "px";
       return commonUnit != null && commonUnit !== parsedUnit
         ? "bad"
         : ((commonUnit = parsedUnit), parsed.value);
@@ -195,62 +195,62 @@ function PropertyCornerRadius({
   for (let field of [radius, ...cornerRows] as Dynamic)
     if (!field.mixed && parseRadiusValue(field.value) === "bad")
       return renderFlatRows();
-  let allCornersAuthored: Dynamic = cornerRows.every(
-      (corner?: Dynamic): Dynamic =>
+  let allCornersAuthored = cornerRows.every(
+      (corner) =>
         hasInheritedFieldValue(corner) && !corner.inheritedFrom,
     ),
-    disabledReason: Dynamic = inheritedFieldsDisabledReason(
+    disabledReason = inheritedFieldsDisabledReason(
       ...(allCornersAuthored ? [] : [radius]),
       ...cornerRows,
     ),
-    description: Dynamic = inheritedFieldsDescription(
+    description = inheritedFieldsDescription(
       ...(allCornersAuthored ? [] : [radius]),
       ...cornerRows,
     ),
-    radiusField: Dynamic = inheritedFieldForEdit(radius),
-    cornerFields: Dynamic = cornerRows.map(
-      (corner?: Dynamic): Dynamic => inheritedFieldForEdit(corner),
+    radiusField = inheritedFieldForEdit(radius),
+    cornerFields = cornerRows.map(
+      (corner) => inheritedFieldForEdit(corner),
     ),
-    radiusValue: Dynamic = radiusField.mixed ? undefined : parseRadiusValue(radiusField.value);
+    radiusValue = radiusField.mixed ? undefined : parseRadiusValue(radiusField.value);
   if (radiusValue === "bad") return renderFlatRows();
-  let items: Dynamic = [undefined, undefined, undefined, undefined];
-  for (let index: Dynamic = 0; index < 4; index++) {
-    let cornerValue: Dynamic = cornerFields[index].mixed
+  let items = [undefined, undefined, undefined, undefined];
+  for (let index = 0; index < 4; index++) {
+    let cornerValue = cornerFields[index].mixed
       ? undefined
       : parseRadiusValue(cornerFields[index].value);
     if (cornerValue === "bad") return renderFlatRows();
     items[index] = cornerValue !== undefined ? cornerValue : radiusValue;
   }
-  let unit: Dynamic = commonUnit ?? "px",
-    placeholders: Dynamic = [
+  let unit = commonUnit ?? "px",
+    placeholders = [
       PropertiesAppearanceSectionFallback(cornerFields[0], unit),
       PropertiesAppearanceSectionFallback(cornerFields[1], unit),
       PropertiesAppearanceSectionFallback(cornerFields[2], unit),
       PropertiesAppearanceSectionFallback(cornerFields[3], unit),
     ],
-    isMixed: Dynamic =
+    isMixed =
       !!radiusField.mixed ||
-      cornerFields.some((field?: Dynamic): Dynamic => field.mixed),
-    hasResettableValue: Dynamic =
+      cornerFields.some((field) => field.mixed),
+    hasResettableValue =
       hasInheritedFieldMixed(radiusField) ||
       cornerFields.some(hasInheritedFieldMixed),
-    resetEdits: Dynamic =
+    resetEdits =
       PropertiesAppearanceSectionBorderTopLeftRadiusBorderTopRightRadiusBorderBottomRightRadiusValues.map(
-        (prop?: Dynamic): Dynamic => ({
+        (prop) => ({
           prop: prop,
           value: null,
         }),
       ),
-    supportsFineStep: Dynamic =
+    supportsFineStep =
       getFineUnitStep(unit, undefined) != null,
-    commitSides: Dynamic = (sides?: Dynamic, commit?: Dynamic): Dynamic => {
+    commitSides = (sides?: Dynamic, commit?: Dynamic): Dynamic => {
       if (
         sides.length === 4 &&
         sides.every(
           (side?: Dynamic): Dynamic => side.value === sides[0].value,
         )
       ) {
-        let commonValue: Dynamic = sides[0].value;
+        let commonValue = sides[0].value;
         commit([
           {
             prop: "border-radius",
@@ -265,7 +265,7 @@ function PropertyCornerRadius({
       }
       if (
         radiusField.mixed ||
-        cornerRows.some((side?: Dynamic): Dynamic => side.mixed)
+        cornerRows.some((side) => side.mixed)
       ) {
         commit(
           sides.map(
@@ -282,7 +282,7 @@ function PropertyCornerRadius({
         );
         return;
       }
-      let nextValues: Dynamic = [...items];
+      let nextValues = [...items];
       for (let sideEntry of sides as Dynamic)
         nextValues[sideEntry.side] = sideEntry.value;
       commit([
@@ -291,7 +291,7 @@ function PropertyCornerRadius({
           value: null,
         },
         ...PropertiesAppearanceSectionBorderTopLeftRadiusBorderTopRightRadiusBorderBottomRightRadiusValues.map(
-          (prop?: Dynamic, index?: Dynamic): Dynamic => ({
+          (prop, index) => ({
             prop: prop,
             value:
               nextValues[index] === undefined
@@ -316,16 +316,16 @@ function PropertyCornerRadius({
       mixed={isMixed}
       disabled={
         radius.disabled ||
-        cornerFields.some((field?: Dynamic): Dynamic => field.disabled)
+        cornerFields.some((field) => field.disabled)
       }
       onSides={(sides?: Dynamic): Dynamic => commitSides(sides, onCommitMany)}
       onScrubSides={(sides?: Dynamic): Dynamic =>
         commitSides(sides, scrub.onScrub)
       }
-      onScrubEnd={(): Dynamic => scrub.onScrubEnd()}
+      onScrubEnd={() => scrub.onScrubEnd()}
       onReset={
         hasResettableValue
-          ? (): Dynamic =>
+          ? () =>
               onCommitMany([
                 {
                   prop: "border-radius",
@@ -346,68 +346,68 @@ function PropertyBorderSection({
   hasInline: hasInline,
   classHasBorder: classHasBorder,
   uaBorder: uaBorder,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
-  let scrub: Dynamic = useStyleCommitScrub(
+  let scrub = useStyleCommitScrub(
       (edits?: Dynamic): Dynamic => onCommitMany(edits),
     ),
-    styleRow: Dynamic = rows.find(
+    styleRow = rows.find(
       (row?: Dynamic): Dynamic => row.prop === "border-style",
     ),
-    widthRow: Dynamic = rows.find(
+    widthRow = rows.find(
       (row?: Dynamic): Dynamic => row.prop === "border-width",
     ),
-    sideWidthRows: Dynamic =
+    sideWidthRows =
       PropertiesAppearanceSectionBorderTopWidthBorderRightWidthBorderBottomWidthValues.map(
-        (prop?: Dynamic): Dynamic =>
+        (prop) =>
           rows.find((row?: Dynamic): Dynamic => row.prop === prop),
       ),
-    styleField: Dynamic = inheritedFieldForEdit(styleRow),
-    widthField: Dynamic = inheritedFieldForEdit(widthRow),
-    colorRow: Dynamic = rows.find(
+    styleField = inheritedFieldForEdit(styleRow),
+    widthField = inheritedFieldForEdit(widthRow),
+    colorRow = rows.find(
       (row?: Dynamic): Dynamic => row.prop === "border-color",
     ),
-    rawSideFields: Dynamic = sideWidthRows.map(
-      (row?: Dynamic): Dynamic => inheritedFieldForEdit(row),
+    rawSideFields = sideWidthRows.map(
+      (row) => inheritedFieldForEdit(row),
     );
   if (
     !styleField ||
     !widthField ||
     !colorRow ||
-    rawSideFields.some((field?: Dynamic): Dynamic => !field)
+    rawSideFields.some((field) => !field)
   )
     return (
       <jsxPropertiesAppearanceSection.Fragment>
         {renderRows(rows.filter(hasInheritedFieldValue))}
       </jsxPropertiesAppearanceSection.Fragment>
     );
-  let sideWidthFields: Dynamic = rawSideFields,
-    styleTooltip: Dynamic = styleRow
+  let sideWidthFields = rawSideFields,
+    styleTooltip = styleRow
       ? inheritedFieldTooltip(styleRow)
       : undefined,
-    styleDescription: Dynamic = styleRow
+    styleDescription = styleRow
       ? inheritedFieldDescription(styleRow)
       : undefined,
-    widthDisabledReason: Dynamic = inheritedFieldsDisabledReason(
+    widthDisabledReason = inheritedFieldsDisabledReason(
       widthRow,
       ...sideWidthRows,
     ),
-    widthDescription: Dynamic = inheritedFieldsDescription(
+    widthDescription = inheritedFieldsDescription(
       widthRow,
       ...sideWidthRows,
     ),
-    isKnownBorderStyle: Dynamic = (style?: Dynamic): Dynamic =>
+    isKnownBorderStyle = (style?: Dynamic): Dynamic =>
       PropertiesAppearanceSectionItems.some(
         (option?: Dynamic): Dynamic => option.value === style,
       ),
-    currentStyle: Dynamic = (
+    currentStyle = (
       (styleField.mixed ? "" : styleField.value) ||
       styleField.fallback ||
       "none"
     )
       .trim()
       .toLowerCase(),
-    displayStyle: Dynamic =
+    displayStyle =
       currentStyle === "hidden"
         ? "none"
         : !hasInheritedFieldValue(styleRow) &&
@@ -415,26 +415,26 @@ function PropertyBorderSection({
             !isKnownBorderStyle(currentStyle)
           ? "solid"
           : currentStyle,
-    isKnownStyle: Dynamic = isKnownBorderStyle(displayStyle),
-    widthParsed: Dynamic = parseCssNumber(
+    isKnownStyle = isKnownBorderStyle(displayStyle),
+    widthParsed = parseCssNumber(
       ((widthField.value || widthField.fallback) ?? "").trim(),
     ),
-    sideWidthParsed: Dynamic = sideWidthFields.map(
-      (field?: Dynamic): Dynamic =>
+    sideWidthParsed = sideWidthFields.map(
+      (field) =>
         parseCssNumber(
           ((field.value || field.fallback) ?? "").trim(),
         ),
     ),
-    hasPositiveSideWidth: Dynamic = sideWidthParsed.some(
-      (parsed?: Dynamic): Dynamic => parsed != null && parsed.value > 0,
+    hasPositiveSideWidth = sideWidthParsed.some(
+      (parsed) => parsed != null && parsed.value > 0,
     ),
-    hasVisibleBorder: Dynamic =
+    hasVisibleBorder =
       isKnownStyle &&
       displayStyle !== "none" &&
       ((widthParsed?.value ?? 0) > 0 ||
         hasPositiveSideWidth ||
         (!widthParsed && !sideWidthParsed.some(Boolean))),
-    effectiveStyle: Dynamic = isKnownStyle ? (hasVisibleBorder ? displayStyle : "none") : "solid";
+    effectiveStyle = isKnownStyle ? (hasVisibleBorder ? displayStyle : "none") : "solid";
   if (!isKnownStyle && hasInheritedFieldValue(styleRow))
     return (
       <jsxPropertiesAppearanceSection.Fragment>
@@ -446,8 +446,8 @@ function PropertyBorderSection({
         ])}
       </jsxPropertiesAppearanceSection.Fragment>
     );
-  let hasStyleValue: Dynamic = hasInheritedFieldValue(styleField),
-    commitStyle: Dynamic = (style?: Dynamic): Dynamic => {
+  let hasStyleValue = hasInheritedFieldValue(styleField),
+    commitStyle = (style?: Dynamic): Dynamic => {
       if (style === "none") {
         if (
           !hasStyleValue &&
@@ -460,7 +460,7 @@ function PropertyBorderSection({
           )
         )
           return;
-        let hasInlineBorder: Dynamic = hasInline
+        let hasInlineBorder = hasInline
             ? [
                 "border",
                 "border-style",
@@ -472,9 +472,9 @@ function PropertyBorderSection({
                 "border-right-style",
                 "border-bottom-style",
                 "border-left-style",
-              ].some((property?: Dynamic): Dynamic => hasInline(property))
+              ].some((property) => hasInline(property))
             : hasStyleValue,
-          shouldWriteNone: Dynamic =
+          shouldWriteNone =
             !!classHasBorder ||
             !!uaBorder ||
             !!styleRow?.inheritedFrom ||
@@ -493,25 +493,25 @@ function PropertyBorderSection({
         );
         return;
       }
-      let edits: Dynamic = [
+      let edits = [
           {
             prop: "border-style",
             value: style,
           },
         ],
-        sideHasValue: Dynamic = sideWidthRows.map(
-          (hasValue?: Dynamic): Dynamic =>
+        sideHasValue = sideWidthRows.map(
+          (hasValue) =>
             hasInheritedFieldValue(hasValue),
         ),
-        canSeedWidth: Dynamic =
+        canSeedWidth =
           !widthField.mixed &&
-          !sideWidthFields.some((field?: Dynamic): Dynamic => field.mixed);
+          !sideWidthFields.some((field) => field.mixed);
       hasVisibleBorder ||
         (canSeedWidth &&
           (!widthParsed || widthParsed.value === 0) &&
           (sideHasValue.some(Boolean)
             ? sideHasValue.forEach(
-                (hasValue?: Dynamic, index?: Dynamic): Dynamic => {
+                (hasValue, index) => {
                   hasValue ||
                     edits.push({
                       prop: PropertiesAppearanceSectionBorderTopWidthBorderRightWidthBorderBottomWidthValues[
@@ -534,21 +534,21 @@ function PropertyBorderSection({
       onCommitMany([...edits, ...(styleField.alsoCommit ?? [])]);
     },
     widthUnit: Dynamic = null,
-    parseWidthValue: Dynamic = (text: string): Dynamic => {
-      let trimmedText: Dynamic = (text ?? "").trim();
+    parseWidthValue = (text: string): Dynamic => {
+      let trimmedText = (text ?? "").trim();
       if (!trimmedText) return;
-      let parsed: Dynamic = parseCssNumber(trimmedText);
+      let parsed = parseCssNumber(trimmedText);
       if (!parsed) return "bad";
-      let parsedUnit: Dynamic = parsed.unit || "px";
+      let parsedUnit = parsed.unit || "px";
       return widthUnit != null && widthUnit !== parsedUnit
         ? "bad"
         : ((widthUnit = parsedUnit), parsed.value);
     },
-    uniformWidth: Dynamic = widthField.mixed ? undefined : parseWidthValue(widthField.value),
-    items: Dynamic = [undefined, undefined, undefined, undefined],
-    hasInvalidWidth: Dynamic = uniformWidth === "bad";
-  for (let index: Dynamic = 0; index < 4 && !hasInvalidWidth; index++) {
-    let sideWidth: Dynamic = sideWidthFields[index].mixed
+    uniformWidth = widthField.mixed ? undefined : parseWidthValue(widthField.value),
+    items = [undefined, undefined, undefined, undefined],
+    hasInvalidWidth = uniformWidth === "bad";
+  for (let index = 0; index < 4 && !hasInvalidWidth; index++) {
+    let sideWidth = sideWidthFields[index].mixed
       ? undefined
       : parseWidthValue(sideWidthFields[index].value);
     sideWidth === "bad"
@@ -560,27 +560,27 @@ function PropertyBorderSection({
               ? undefined
               : uniformWidth);
   }
-  let unit: Dynamic = widthUnit ?? "px",
-    placeholders: Dynamic = [
+  let unit = widthUnit ?? "px",
+    placeholders = [
       PropertiesAppearanceSectionFallback(sideWidthFields[0], unit),
       PropertiesAppearanceSectionFallback(sideWidthFields[1], unit),
       PropertiesAppearanceSectionFallback(sideWidthFields[2], unit),
       PropertiesAppearanceSectionFallback(sideWidthFields[3], unit),
     ],
-    hasResettableValue: Dynamic =
+    hasResettableValue =
       hasInheritedFieldMixed(widthField) ||
       sideWidthFields.some(hasInheritedFieldMixed),
-    isUniform: Dynamic = (sides?: Dynamic): Dynamic =>
+    isUniform = (sides?: Dynamic): Dynamic =>
       sides.length === 4 &&
       sides.every(
         (side?: Dynamic): Dynamic => side.value === sides[0].value,
       ),
-    isMixed: Dynamic =
+    isMixed =
       !!widthField.mixed ||
-      sideWidthFields.some((field?: Dynamic): Dynamic => field.mixed),
-    resolveSideWidths: Dynamic = (sides?: Dynamic): Dynamic => {
-      let widths: Dynamic = items.map(
-        (width?: Dynamic, index?: Dynamic): Dynamic =>
+      sideWidthFields.some((field) => field.mixed),
+    resolveSideWidths = (sides?: Dynamic): Dynamic => {
+      let widths = items.map(
+        (width, index) =>
           width ??
           (/^-?[\d.]+$/.test(placeholders[index] ?? "")
             ? parseCssNumber(placeholders[index] ?? "")?.value
@@ -590,25 +590,25 @@ function PropertyBorderSection({
         widths[sideEntry.side] = sideEntry.value ?? 0;
       return widths;
     },
-    isAllZero: Dynamic = (sides?: Dynamic): Dynamic =>
+    isAllZero = (sides?: Dynamic): Dynamic =>
       isUniform(sides)
         ? (sides[0].value ?? 0) === 0
         : !isMixed &&
           resolveSideWidths(sides).every((width?: Dynamic): Dynamic => width === 0),
-    defaultStep: Dynamic =
+    defaultStep =
       getFineUnitStep(unit, undefined) != null ? 0.1 : 1,
-    restoreWidth: Dynamic = (side?: Dynamic): Dynamic => {
-      let current: Dynamic = resolveSideWidths([])[side];
+    restoreWidth = (side?: Dynamic): Dynamic => {
+      let current = resolveSideWidths([])[side];
       return current !== undefined && current > 0 && current < defaultStep
         ? current
         : defaultStep;
     },
-    commitWidths: Dynamic = (
+    commitWidths = (
       sides?: Dynamic,
       commit?: Dynamic,
       isScrubbing: Dynamic = false,
     ): Dynamic => {
-      let isZeroWidth: Dynamic = isAllZero(sides);
+      let isZeroWidth = isAllZero(sides);
       if (isZeroWidth && !isScrubbing) return commitStyle("none");
       if (isUniform(sides)) {
         commit([
@@ -620,7 +620,7 @@ function PropertyBorderSection({
             ),
           },
           ...PropertiesAppearanceSectionBorderTopWidthBorderRightWidthBorderBottomWidthValues.map(
-            (prop?: Dynamic): Dynamic => ({
+            (prop) => ({
               prop: prop,
               value: null,
             }),
@@ -643,7 +643,7 @@ function PropertyBorderSection({
         ]);
         return;
       }
-      let nextWidths: Dynamic = resolveSideWidths(sides);
+      let nextWidths = resolveSideWidths(sides);
       if (isZeroWidth)
         for (let sideEntry of sides as Dynamic)
           nextWidths[sideEntry.side] = restoreWidth(sideEntry.side);
@@ -653,7 +653,7 @@ function PropertyBorderSection({
           value: null,
         },
         ...PropertiesAppearanceSectionBorderTopWidthBorderRightWidthBorderBottomWidthValues.map(
-          (prop?: Dynamic, index?: Dynamic): Dynamic => ({
+          (prop, index) => ({
             prop: prop,
             value:
               nextWidths[index] === undefined
@@ -685,7 +685,7 @@ function PropertyBorderSection({
         onChange={commitStyle}
         onReset={
           hasInheritedFieldMixed(styleField)
-            ? (): Dynamic => onCommitMany(PropertiesAppearanceSectionMapValue)
+            ? () => onCommitMany(PropertiesAppearanceSectionMapValue)
             : undefined
         }
       />
@@ -713,7 +713,7 @@ function PropertyBorderSection({
               smallStep={defaultStep === 1 ? undefined : 0.01}
               mixed={
                 !!widthField.mixed ||
-                sideWidthFields.some((field?: Dynamic): Dynamic => field.mixed)
+                sideWidthFields.some((field) => field.mixed)
               }
               disabled={widthField.disabled}
               onSides={(sides?: Dynamic): Dynamic =>
@@ -723,20 +723,20 @@ function PropertyBorderSection({
                 commitWidths(sides, scrub.onScrub, true)
               }
               onScrubEnd={(sides?: Dynamic): Dynamic =>
-                scrub.onScrubEnd((): Dynamic => {
+                scrub.onScrubEnd(() => {
                   sides.length > 0 && isAllZero(sides) && commitStyle("none");
                 })
               }
               onReset={
                 hasResettableValue
-                  ? (): Dynamic =>
+                  ? () =>
                       onCommitMany([
                         {
                           prop: "border-width",
                           value: null,
                         },
                         ...PropertiesAppearanceSectionBorderTopWidthBorderRightWidthBorderBottomWidthValues.map(
-                          (prop?: Dynamic): Dynamic => ({
+                          (prop) => ({
                             prop: prop,
                             value: null,
                           }),
@@ -748,12 +748,12 @@ function PropertyBorderSection({
         </jsxPropertiesAppearanceSection.Fragment>) : (renderRows(
           [colorRow, widthField, ...sideWidthFields]
             .filter(
-              (field?: Dynamic): Dynamic =>
+              (field) =>
                 hasInheritedFieldValue(field) &&
                 !field.inheritedFrom,
             )
             .map(
-              (field?: Dynamic): Dynamic =>
+              (field) =>
                 field === colorRow
                   ? {
                       ...field,
@@ -868,38 +868,38 @@ function InspectorAppearanceSection({
   hasInline: hasInline,
   uaBorder: uaBorder,
   classHasBorder: classHasBorder,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
   let {
       isShown: isRowShown,
       addItemsFor: getAddItems,
       renderRow: renderRow,
       renderRows: renderRows,
-    }: Dynamic = rows,
-    isBorderRow: Dynamic = (row?: Dynamic): Dynamic =>
+    } = rows,
+    isBorderRow = (row?: Dynamic): Dynamic =>
       row.spec?.section === "border" ||
       row.spec?.section === "borderSides",
-    borderRows: Dynamic = sec.rows.filter(isBorderRow),
-    otherRows: Dynamic = sec.rows.filter(
+    borderRows = sec.rows.filter(isBorderRow),
+    otherRows = sec.rows.filter(
       (row?: Dynamic): Dynamic => !isBorderRow(row),
     ),
-    addItems: Dynamic = getAddItems(otherRows),
-    values: Dynamic = new Set([
+    addItems = getAddItems(otherRows),
+    values = new Set([
       "border-radius",
       "border-top-left-radius",
       "border-top-right-radius",
       "border-bottom-right-radius",
       "border-bottom-left-radius",
     ]),
-    radiusRow: Dynamic = otherRows.find(
+    radiusRow = otherRows.find(
       (row?: Dynamic): Dynamic => row.prop === "border-radius",
     ),
-    cornerRows: Dynamic = otherRows.filter(
+    cornerRows = otherRows.filter(
       (row?: Dynamic): Dynamic => row.spec?.section === "radius",
     ),
-    children: Dynamic = [],
+    children = [],
     pendingRows: Dynamic = [],
-    flushPendingRows: Dynamic = (key?: Dynamic): Dynamic => {
+    flushPendingRows = (key?: Dynamic): Dynamic => {
       pendingRows.length &&
         children.push(
           <reactPropertiesLayoutSection.Fragment key={key}>
@@ -911,7 +911,7 @@ function InspectorAppearanceSection({
   for (let row of otherRows as Dynamic) {
     if (row.prop === "background") {
       flushPendingRows("pre-fill");
-      let hasFillValue: Dynamic =
+      let hasFillValue =
         fillInline &&
         ((row.value != null && row.value !== "") ||
           (row.companionValue != null && row.companionValue !== "") ||
@@ -925,7 +925,7 @@ function InspectorAppearanceSection({
               hasFillValue && !row.disabled ? (
                 <RemovePropertyButton
                   label={uiMessage("inspector.appearanceSection.fill")}
-                  onClick={(): Dynamic =>
+                  onClick={() =>
                     onCommitMany([
                       {
                         prop: "background",

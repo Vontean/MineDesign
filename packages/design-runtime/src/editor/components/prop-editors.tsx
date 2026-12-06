@@ -22,20 +22,20 @@ const ComponentsPropEditors234Config: Record<number, number> = {
   4: 4,
 };
 
-function primitivePropText(value?: Dynamic): Dynamic {
+function primitivePropText(value?: Dynamic) {
   return value == null || typeof value == "object" ? "" : String(value);
 }
-function numericPropValue(value?: Dynamic): Dynamic {
+function numericPropValue(value?: Dynamic) {
   if (typeof value == "number")
     return Number.isFinite(value) ? value : undefined;
   if (typeof value == "string" && value.trim() !== "") {
-    let parsed: Dynamic = Number(value);
+    let parsed = Number(value);
     return Number.isFinite(parsed) ? parsed : undefined;
   }
 }
-function propStepDecimalPlaces(step?: Dynamic): Dynamic {
-  let stepText: Dynamic = String(step),
-    dotIndex: Dynamic = stepText.indexOf(".");
+function propStepDecimalPlaces(step?: Dynamic) {
+  let stepText = String(step),
+    dotIndex = stepText.indexOf(".");
   return dotIndex === -1 || stepText.includes("e") ? 0 : stepText.length - dotIndex - 1;
 }
 function clampPropStep(
@@ -43,20 +43,20 @@ function clampPropStep(
   min?: Dynamic,
   max?: Dynamic,
   step?: Dynamic,
-): Dynamic {
+) {
   if (!(step > 0)) return Math.min(max, Math.max(min, value));
-  let decimals: Dynamic = Math.max(
+  let decimals = Math.max(
       propStepDecimalPlaces(step),
       propStepDecimalPlaces(min),
     ),
-    snapped: Dynamic = Number(
+    snapped = Number(
       (Math.round((value - min) / step) * step + min).toFixed(
         decimals,
       ),
     );
   return Math.min(max, Math.max(min, snapped));
 }
-function propOptionItems(options?: Dynamic): Dynamic {
+function propOptionItems(options?: Dynamic) {
   return (options ?? []).map(
     (option?: Dynamic): Dynamic =>
       option != null && typeof option == "object" && "value" in option
@@ -70,17 +70,17 @@ function propOptionItems(options?: Dynamic): Dynamic {
           },
   );
 }
-function isLightHexColor(hex?: Dynamic): Dynamic {
-  let digits: Dynamic = hex.replace("#", ""),
-    fullHex: Dynamic =
+function isLightHexColor(hex?: Dynamic) {
+  let digits = hex.replace("#", ""),
+    fullHex =
       digits.length === 3
         ? digits.replace(/./g, (digit?: Dynamic): Dynamic => digit + digit)
         : digits.padEnd(6, "0"),
-    rgb: Dynamic = parseInt(fullHex.slice(0, 6), 16);
+    rgb = parseInt(fullHex.slice(0, 6), 16);
   if (Number.isNaN(rgb)) return true;
-  let red: Dynamic = (rgb >> 16) & 255,
-    green: Dynamic = (rgb >> 8) & 255,
-    blue: Dynamic = rgb & 255;
+  let red = (rgb >> 16) & 255,
+    green = (rgb >> 8) & 255,
+    blue = rgb & 255;
   return red * 299 + green * 587 + blue * 114 > 148e3;
 }
 function PropPaletteCards({
@@ -89,12 +89,12 @@ function PropPaletteCards({
   onChange: onChange,
   size = "card",
   "aria-label": ariaLabel,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
-  let toKey: Dynamic = (option?: Dynamic): Dynamic =>
+  let toKey = (option?: Dynamic): Dynamic =>
       String(JSON.stringify(option)).toLowerCase(),
-    selectedKey: Dynamic = toKey(value),
-    isRowSize: Dynamic = size === "row";
+    selectedKey = toKey(value),
+    isRowSize = size === "row";
   return (
     <div
       className={cn(
@@ -105,12 +105,12 @@ function PropPaletteCards({
       aria-label={ariaLabel}
     >
       {options.map((option?: Dynamic, index?: Dynamic): Dynamic => {
-        let colors: Dynamic = (Array.isArray(option) ? option : [option]).map(
+        let colors = (Array.isArray(option) ? option : [option]).map(
             String,
           ),
-          [mainColor = "#000", ...sideColors]: Dynamic = colors,
-          visibleSideColors: Dynamic = sideColors.slice(0, isRowSize ? 3 : 4),
-          isSelected: Dynamic = toKey(option) === selectedKey;
+          [mainColor = "#000", ...sideColors] = colors,
+          visibleSideColors = sideColors.slice(0, isRowSize ? 3 : 4),
+          isSelected = toKey(option) === selectedKey;
         return (
           <button
             key={index}
@@ -119,7 +119,7 @@ function PropPaletteCards({
             aria-checked={isSelected}
             aria-label={colors.join(", ")}
             title={colors.join(" \xB7 ")}
-            onClick={(): Dynamic => onChange(option)}
+            onClick={() => onChange(option)}
             className={cn(
               "relative min-w-0 cursor-default overflow-hidden border-0 p-0",
               isRowSize
@@ -143,7 +143,7 @@ function PropPaletteCards({
                 }
               >
                 {visibleSideColors.map(
-                  (sideColor?: Dynamic, sideIndex?: Dynamic): Dynamic => (
+                  (sideColor, sideIndex) => (
                     <i
                       key={sideIndex}
                       className={cn(
@@ -187,18 +187,18 @@ function PropPaletteCards({
     </div>
   );
 }
-function propColorEditorKind(items?: Dynamic): Dynamic {
+function propColorEditorKind(items?: Dynamic) {
   return items.length > 0 &&
     !items.every((option?: Dynamic): Dynamic => typeof option == "string")
     ? "palette-cards"
     : "color-well";
 }
-function canonicalPropHexColor(color?: Dynamic): Dynamic {
+function canonicalPropHexColor(color?: Dynamic) {
   return hsvaToRgbaHex(parseHsvaColor(color));
 }
-function propColorOptionKeys(colors?: Dynamic): Dynamic {
+function propColorOptionKeys(colors?: Dynamic) {
   return colors.map((color?: Dynamic, index?: Dynamic): Dynamic => {
-    let trimmed: Dynamic = color.trim();
+    let trimmed = color.trim();
     return ComponentsPropEditorsPattern.test(trimmed)
       ? canonicalPropHexColor(trimmed)
       : /\bvar\s*\(/i.test(trimmed)
@@ -218,17 +218,17 @@ function restorePropColorOption(
   swatches?: Dynamic,
   swatchKeys?: Dynamic,
   pickedColor?: Dynamic,
-): Dynamic {
-  let keyIndex: Dynamic = swatchKeys.indexOf(canonicalPropHexColor(pickedColor));
+) {
+  let keyIndex = swatchKeys.indexOf(canonicalPropHexColor(pickedColor));
   return keyIndex >= 0 ? swatches[keyIndex] : pickedColor.toLowerCase();
 }
 function designSystemPropColorOptions(
   swatches?: Dynamic,
   swatchKeys?: Dynamic,
   designSystems?: Dynamic,
-): Dynamic {
-  let systemOptions: Dynamic = designSystemColorOptions(designSystems),
-    entries: Dynamic = new Map();
+) {
+  let systemOptions = designSystemColorOptions(designSystems),
+    entries = new Map();
   for (let systemOption of systemOptions as Dynamic) {
     if (
       typeof systemOption == "string" ||
@@ -236,12 +236,12 @@ function designSystemPropColorOptions(
       parseHsvaColor(systemOption.value).a < 1
     )
       continue;
-    let hex: Dynamic = canonicalPropHexColor(systemOption.value);
+    let hex = canonicalPropHexColor(systemOption.value);
     entries.has(hex) || entries.set(hex, systemOption.label ?? systemOption.name);
   }
   return [
     ...swatches.map((swatch?: Dynamic, index?: Dynamic): Dynamic => {
-      let label: Dynamic = ComponentsPropEditorsPattern.test(swatch.trim())
+      let label = ComponentsPropEditorsPattern.test(swatch.trim())
         ? entries.get(swatchKeys[index])
         : undefined;
       return label === undefined
@@ -264,10 +264,10 @@ function PropRangeInput({
   unit: unit,
   onChange: onChange,
   onReset: onReset,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
-  let currentValue: Dynamic = numericPropValue(cur) ?? minValue,
-    lastValueRef: Dynamic = (0, reactForPropColorInput.useRef)(currentValue);
+  let currentValue = numericPropValue(cur) ?? minValue,
+    lastValueRef = (0, reactForPropColorInput.useRef)(currentValue);
   lastValueRef.current = currentValue;
   return (
     <PropertyRangeRow
@@ -278,7 +278,7 @@ function PropRangeInput({
       step={step}
       unit={unit}
       onValue={(nextValue?: Dynamic): Dynamic => {
-        let clamped: Dynamic = clampPropStep(nextValue, minValue, max, step);
+        let clamped = clampPropStep(nextValue, minValue, max, step);
         clamped !== lastValueRef.current &&
           ((lastValueRef.current = clamped), onChange(clamped));
       }}
@@ -293,24 +293,24 @@ function PropColorInput({
   onChange: onChange,
   onReset: onReset,
   tweak: tweak,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
-  let trimmed: Dynamic = typeof cur == "string" ? cur.trim() : "",
-    validColor: Dynamic =
+  let trimmed = typeof cur == "string" ? cur.trim() : "",
+    validColor =
       trimmed !== "" && sanitizeCssColor(trimmed) === trimmed
         ? trimmed
         : undefined,
-    stableSwatches: Dynamic = (0, reactForPropColorInput.useMemo)(
-      (): Dynamic => swatches,
+    stableSwatches = (0, reactForPropColorInput.useMemo)(
+      () => swatches,
       [swatches.join("\0"), swatches.length],
     ),
-    swatchKeys: Dynamic = (0, reactForPropColorInput.useMemo)(
-      (): Dynamic => propColorOptionKeys(stableSwatches),
+    swatchKeys = (0, reactForPropColorInput.useMemo)(
+      () => propColorOptionKeys(stableSwatches),
       [stableSwatches],
     ),
-    designSystems: Dynamic = useDesignSystems(),
-    allSwatches: Dynamic = (0, reactForPropColorInput.useMemo)(
-      (): Dynamic => designSystemPropColorOptions(stableSwatches, swatchKeys, designSystems),
+    designSystems = useDesignSystems(),
+    allSwatches = (0, reactForPropColorInput.useMemo)(
+      () => designSystemPropColorOptions(stableSwatches, swatchKeys, designSystems),
       [stableSwatches, swatchKeys, designSystems],
     );
   return (
@@ -329,7 +329,7 @@ function PropColorInput({
     />
   );
 }
-function propOptionsFitSegments(items?: Dynamic): Dynamic {
+function propOptionsFitSegments(items?: Dynamic) {
   return items.length < 2 || items.length > PropertiesRowsLimit
     ? false
     : items.reduce(
@@ -346,9 +346,9 @@ function ComponentPropInput({
   onReset: onReset,
   tweak = false,
   unsetHint: unsetHint,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
-  let currentValue: Dynamic =
+  let currentValue =
     value === undefined &&
     (unsetHint === undefined || meta.editor === "boolean")
       ? meta.default
@@ -365,8 +365,8 @@ function ComponentPropInput({
       );
     case "int":
     case "float": {
-      let isInt: Dynamic = meta.editor === "int",
-        step: Dynamic = isInt
+      let isInt = meta.editor === "int",
+        step = isInt
           ? Math.max(1, Math.trunc(meta.step ?? 1))
           : (meta.step ?? 1);
       return (
@@ -402,7 +402,7 @@ function ComponentPropInput({
         />
       );
     case "color": {
-      let colorOptions: Dynamic = (
+      let colorOptions = (
         Array.isArray(meta.options) ? meta.options : []
       ).slice(0, 64);
       return propColorEditorKind(colorOptions) === "palette-cards" ? (
@@ -427,16 +427,16 @@ function ComponentPropInput({
       );
     }
     case "enum": {
-      let optionItems: Dynamic = propOptionItems(meta.options),
-        selectItems: Dynamic = optionItems.map(
+      let optionItems = propOptionItems(meta.options),
+        selectItems = optionItems.map(
           (item?: Dynamic, index?: Dynamic): Dynamic => ({
             value: String(index),
             label: item.label,
           }),
         ),
-        selectedValue: Dynamic =
+        selectedValue =
           currentValue ?? (unsetHint === undefined ? optionItems[0]?.value : undefined),
-        selectedIndex: Dynamic = optionItems.findIndex(
+        selectedIndex = optionItems.findIndex(
           (item?: Dynamic): Dynamic => item.value === selectedValue,
         );
       selectedIndex < 0 &&
@@ -444,8 +444,8 @@ function ComponentPropInput({
           (item?: Dynamic): Dynamic =>
             String(item.value) === primitivePropText(selectedValue),
         ));
-      let handleSelect: Dynamic = (indexText?: Dynamic): Dynamic => {
-        let chosenItem: Dynamic = optionItems[Number(indexText)];
+      let handleSelect = (indexText?: Dynamic): Dynamic => {
+        let chosenItem = optionItems[Number(indexText)];
         chosenItem !== undefined && onChange(chosenItem.value);
       };
       if (
@@ -464,10 +464,10 @@ function ComponentPropInput({
             onReset={onReset}
           />
         );
-      let isToolList: Dynamic = isToolNameList(
+      let isToolList = isToolNameList(
           optionItems.map((item?: Dynamic): Dynamic => item.value),
         ),
-        selectItemsWithIcons: Dynamic = isToolList
+        selectItemsWithIcons = isToolList
           ? selectItems.map(
               (item?: Dynamic, index?: Dynamic): Dynamic => ({
                 ...item,
@@ -501,14 +501,14 @@ function ComponentPropInput({
         <PropertyTextRow
           label={name}
           onReset={onReset}
-          onPress={(element: Element): Dynamic =>
+          onPress={(element: Element) =>
             element.querySelector("input")?.focus()
           }
         >
           <TextInput
             aria-label={name}
             value={primitivePropText(currentValue)}
-            onChange={(event?: Dynamic): Dynamic =>
+            onChange={(event) =>
               onChange(event.target.value)
             }
           />

@@ -188,7 +188,7 @@ function ArtboardTweaksRow({
     </div>
   );
 }
-function describeTweakValue(meta?: Dynamic, currentValue?: Dynamic): Dynamic {
+function describeTweakValue(meta?: Dynamic, currentValue?: Dynamic) {
   switch (meta.editor) {
     case "color":
       return {
@@ -204,8 +204,8 @@ function describeTweakValue(meta?: Dynamic, currentValue?: Dynamic): Dynamic {
         text: currentValue ? "On" : "Off",
       };
     case "enum": {
-      let optionItems: Dynamic = propOptionItems(meta.options),
-        selectedValue: Dynamic = currentValue ?? optionItems[0]?.value;
+      let optionItems = propOptionItems(meta.options),
+        selectedValue = currentValue ?? optionItems[0]?.value;
       return {
         text:
           (typeof selectedValue == "object" && selectedValue !== null
@@ -220,11 +220,11 @@ function describeTweakValue(meta?: Dynamic, currentValue?: Dynamic): Dynamic {
     case "int":
     case "float":
     case "range": {
-      let parsedNumber: Dynamic =
+      let parsedNumber =
           typeof currentValue == "number"
             ? currentValue
             : parseFloat(primitivePropText(currentValue)),
-        unit: Dynamic = typeof meta.unit == "string" ? meta.unit : "";
+        unit = typeof meta.unit == "string" ? meta.unit : "";
       return {
         text:
           (Number.isFinite(parsedNumber) ? String(parsedNumber) : "\u2014") +
@@ -360,7 +360,7 @@ function TweakValuePopover({
     </PopoverPopoverRootTriggerPopupConfig.Root>
   );
 }
-function hasTweakValueEditor(meta?: Dynamic): Dynamic {
+function hasTweakValueEditor(meta?: Dynamic) {
   return (
     meta.editor !== "color" && meta.editor !== "text" && !!meta.editor
   );
@@ -370,17 +370,17 @@ function TweakOptionsEditor({
   meta: meta,
   cur: cur,
   onChange: onChange,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
-  let optionList: Dynamic = (0, react_Uu.useMemo)(
-      (): Dynamic =>
+  let optionList = (0, react_Uu.useMemo)(
+      () =>
         (Array.isArray(meta.options) ? meta.options : []).slice(0, 64),
       [meta.options],
     ),
-    isPaletteCards: Dynamic =
+    isPaletteCards =
       propColorEditorKind(optionList) === "palette-cards",
-    stringOptions: Dynamic = (0, react_Uu.useMemo)(
-      (): Dynamic =>
+    stringOptions = (0, react_Uu.useMemo)(
+      () =>
         isPaletteCards
           ? []
           : optionList.filter(
@@ -388,18 +388,18 @@ function TweakOptionsEditor({
             ),
       [optionList.join("\0"), optionList.length, isPaletteCards],
     ),
-    colorKeys: Dynamic = (0, react_Uu.useMemo)(
-      (): Dynamic => propColorOptionKeys(stringOptions),
+    colorKeys = (0, react_Uu.useMemo)(
+      () => propColorOptionKeys(stringOptions),
       [stringOptions],
     ),
-    designSystems: Dynamic = useDesignSystems(),
-    swatches: Dynamic = (0, react_Uu.useMemo)(
-      (): Dynamic =>
+    designSystems = useDesignSystems(),
+    swatches = (0, react_Uu.useMemo)(
+      () =>
         designSystemPropColorOptions(stringOptions, colorKeys, designSystems),
       [stringOptions, colorKeys, designSystems],
     );
   if (meta.editor === "text" || !meta.editor) {
-    let text: Dynamic = primitivePropText(cur);
+    let text = primitivePropText(cur);
     return (
       <label className={"flex flex-col gap-1.5"}>
         <span className={"text-caption font-medium text-secondary"}>
@@ -410,7 +410,7 @@ function TweakOptionsEditor({
           rows={Math.min(4, Math.max(2, Math.ceil(text.length / 40)))}
           value={text}
           aria-label={name}
-          onChange={(event?: Dynamic): Dynamic =>
+          onChange={(event) =>
             onChange(event.target.value)
           }
         />
@@ -440,7 +440,7 @@ function TweakOptionsEditor({
         />
       </div>
     );
-  let colorValue: Dynamic =
+  let colorValue =
     typeof cur == "string" && cur.trim() !== "" ? cur.trim() : null;
   return (
     <ColorPickerWithSwatches

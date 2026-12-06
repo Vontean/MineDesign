@@ -32,28 +32,28 @@ const PropertiesAssetPickerWebpAvifPattern = /\.(png|jpe?g|gif|webp|svg|avif)$/i
 const PropertiesAssetPickerPattern = /^-?[\d.]+(%|[a-z]+)?$/i;
 const PropertiesAssetPickerAZAZPattern = /^(#[0-9a-f]{3,8}|[a-z-]+|[a-z-]+\((?:[^()]|\([^()]*\))*\))$/i;
 
-function useAssetPickerContext(): Dynamic {
+function useAssetPickerContext() {
   return (0, reactForAssetPickerContext.useContext)(
     AssetPickerContext,
   );
 }
-function useProjectFiles(projectPath?: Dynamic, directory: Dynamic = ""): Dynamic {
-  let [value, setFiles]: Dynamic = (0, reactPropertiesAssetPicker.useState)([]),
-    [isLoading, setIsLoading]: Dynamic = (0, reactPropertiesAssetPicker.useState)(
+function useProjectFiles(projectPath?: Dynamic, directory = "") {
+  let [value, setFiles] = (0, reactPropertiesAssetPicker.useState)([]),
+    [isLoading, setIsLoading] = (0, reactPropertiesAssetPicker.useState)(
       true,
     );
-  (0, reactPropertiesAssetPicker.useEffect)((): Dynamic => {
-    let flag: Dynamic = true;
+  (0, reactPropertiesAssetPicker.useEffect)(() => {
+    let flag = true;
     projectFilesystem
       .readdir(directory)
       .then((entries?: Dynamic): Dynamic => {
         flag && setFiles(entries);
       })
-      .catch((): Dynamic => {})
-      .finally((): Dynamic => {
+      .catch(() => {})
+      .finally(() => {
         flag && setIsLoading(false);
       });
-    return (): Dynamic => {
+    return () => {
       flag = false;
     };
   }, [directory]);
@@ -264,7 +264,7 @@ function PropertyPopupField({
   className: className,
   children: children,
   ...props
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
   return (
     <div
@@ -281,8 +281,8 @@ function PropertyPopupField({
     </div>
   );
 }
-function resolveAssetPreviewUrl(projectPath?: Dynamic, source?: Dynamic): Dynamic {
-  let value: Dynamic = (source ?? "").trim();
+function resolveAssetPreviewUrl(projectPath?: Dynamic, source?: Dynamic) {
+  let value = (source ?? "").trim();
   return value
     ? /^(https?:|data:|blob:)/i.test(value) ||
       blobAssetPathPattern.test(value)
@@ -290,10 +290,10 @@ function resolveAssetPreviewUrl(projectPath?: Dynamic, source?: Dynamic): Dynami
       : resolveProjectAssetUrl(projectPath, value.replace(/^\.\//, ""))
     : null;
 }
-function escapeCssUrl(url: string): Dynamic {
+function escapeCssUrl(url: string) {
   return url.replace(
     /["'()\\\s]/g,
-    (character?: Dynamic): Dynamic =>
+    (character) =>
       "%" + character.charCodeAt(0).toString(16).padStart(2, "0"),
   );
 }
@@ -480,11 +480,11 @@ function PropertyImageRow({
   onCommit: onCommit,
   onPickFile: onPickFile,
   uploadOnlyReason: uploadOnlyReason,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
-  let [isOpen, setIsOpen]: Dynamic = (0,
+  let [isOpen, setIsOpen] = (0,
     reactPropertiesTokenColorPicker.useState)(false),
-    triggerText: Dynamic = mixed
+    triggerText = mixed
       ? "Mixed"
       : value?.startsWith("data:") && value.includes("#drop")
         ? "Uploading\u2026"
@@ -498,7 +498,7 @@ function PropertyImageRow({
       removeDisabled={
         disabled || (!value && !mixed) || uploadOnlyReason !== undefined
       }
-      onRemove={(): Dynamic => onCommit(null)}
+      onRemove={() => onCommit(null)}
       data-testid={"dc-image-popover"}
       trigger={
         <PropertyPickerButton
@@ -518,7 +518,7 @@ function PropertyImageRow({
         disabled={disabled}
         onPickFile={
           onPickFile &&
-          ((file: string): Dynamic => {
+          ((file: string) => {
             setIsOpen(false);
             onPickFile(file);
           })

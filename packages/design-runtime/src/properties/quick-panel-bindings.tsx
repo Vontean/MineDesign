@@ -36,7 +36,7 @@ const radiusCssProperties: Record<string, string> = {
 };
 const parseOptionalPixelValue = (cssValue?: Dynamic): Dynamic => {
   if (cssValue === undefined) return;
-  let pixelMatch: Dynamic = /^\s*(-?\d+(?:\.\d+)?)(?:px)?\s*$/.exec(cssValue);
+  let pixelMatch = /^\s*(-?\d+(?:\.\d+)?)(?:px)?\s*$/.exec(cssValue);
   return pixelMatch ? parseFloat(pixelMatch[1]) : undefined;
 };
 const serializeOptionalPixelValue = (pixels?: Dynamic): Dynamic =>
@@ -44,7 +44,7 @@ const serializeOptionalPixelValue = (pixels?: Dynamic): Dynamic =>
     ? undefined
     : String(Math.round(pixels * 10) / 10) + "px";
 const designSwatchCssVariable = (swatchName?: Dynamic): Dynamic => {
-  let variableSuffix: Dynamic = /^ds:\d+:(.+)$/.exec(swatchName)?.[1];
+  let variableSuffix = /^ds:\d+:(.+)$/.exec(swatchName)?.[1];
   return variableSuffix === undefined ? undefined : "--" + variableSuffix;
 };
 const editListToStylePairs = (edits?: Dynamic): Dynamic =>
@@ -65,15 +65,15 @@ const quickPanelStyleIo = (io?: Dynamic): Dynamic => ({
     areStyleEditsSupported(edits) &&
       io.set(editListToStylePairs(edits), true);
   },
-  settle: (): Dynamic => io.settle(),
+  settle: () => io.settle(),
 });
 const emptyQuickPanelStyleEdits: unknown[] = [];
 
 const unsupportedQuickPanelValueMessage = (): string => uiMessage("inspector.quickPanelBindings.thatValueCanTBe");
 
-function readBorderSideWidths(styleIo?: Dynamic): Dynamic {
-  let uniformWidth: Dynamic = parseOptionalPixelValue(styleIo.get("border-width")),
-    readSideWidth: Dynamic = (side?: Dynamic): Dynamic =>
+function readBorderSideWidths(styleIo?: Dynamic) {
+  let uniformWidth = parseOptionalPixelValue(styleIo.get("border-width")),
+    readSideWidth = (side?: Dynamic): Dynamic =>
       parseOptionalPixelValue(styleIo.get("border-" + side + "-width")) ??
       uniformWidth;
   return {
@@ -83,26 +83,26 @@ function readBorderSideWidths(styleIo?: Dynamic): Dynamic {
     left: readSideWidth("left"),
   };
 }
-function uniformNonzeroBorderWidth(widths?: Dynamic): Dynamic {
-  let nonzeroWidths: Dynamic = cssBoxSides
-    .map((side?: Dynamic): Dynamic => widths[side])
-    .filter((sideWidth?: Dynamic): Dynamic => sideWidth !== undefined && sideWidth > 0);
+function uniformNonzeroBorderWidth(widths?: Dynamic) {
+  let nonzeroWidths = cssBoxSides
+    .map((side) => widths[side])
+    .filter((sideWidth) => sideWidth !== undefined && sideWidth > 0);
   if (nonzeroWidths.length !== 0)
-    return nonzeroWidths.every((sideWidth?: Dynamic): Dynamic => sideWidth === nonzeroWidths[0])
+    return nonzeroWidths.every((sideWidth) => sideWidth === nonzeroWidths[0])
       ? nonzeroWidths[0]
       : undefined;
 }
-function activeBorderSides(widths?: Dynamic): Dynamic {
-  let activeSides: Dynamic = cssBoxSides.filter(
-    (side?: Dynamic): Dynamic => (widths[side] ?? 0) > 0,
+function activeBorderSides(widths?: Dynamic) {
+  let activeSides = cssBoxSides.filter(
+    (side) => (widths[side] ?? 0) > 0,
   );
   return activeSides.length === 0 || activeSides.length === 4 ? undefined : activeSides;
 }
-function sideStyleChanges(prefix?: Dynamic, sides?: Dynamic): Dynamic {
+function sideStyleChanges(prefix?: Dynamic, sides?: Dynamic) {
   return cssBoxSides
-    .filter((side?: Dynamic): Dynamic => side in sides)
+    .filter((side) => side in sides)
     .map(
-      (side?: Dynamic): Dynamic => [
+      (side) => [
         prefix + "-" + side,
         serializeOptionalPixelValue(sides[side]),
       ],
@@ -112,9 +112,9 @@ function matchingDesignSwatchName(
   swatches?: Dynamic,
   cssValue?: Dynamic,
   definedVariables?: Dynamic,
-): Dynamic {
+) {
   if (cssValue === undefined) return null;
-  let variableName: Dynamic = cssVariableName(cssValue.trim());
+  let variableName = cssVariableName(cssValue.trim());
   if (variableName !== null)
     return (
       swatches.find(
@@ -122,7 +122,7 @@ function matchingDesignSwatchName(
           designSwatchCssVariable(swatch.name) === variableName,
       )?.name ?? null
     );
-  let matchingSwatch: Dynamic = swatches.find(
+  let matchingSwatch = swatches.find(
     (swatch?: Dynamic): Dynamic =>
       !swatch.empty &&
       !(
@@ -138,12 +138,12 @@ function valueForDesignSwatch(
   swatches?: Dynamic,
   swatchName?: Dynamic,
   definedVariables?: Dynamic,
-): Dynamic {
-  let swatch: Dynamic = swatches.find(
+) {
+  let swatch = swatches.find(
     (candidate?: Dynamic): Dynamic => candidate.name === swatchName,
   );
   if (swatch === undefined) return;
-  let variableName: Dynamic = designSwatchCssVariable(swatch.name);
+  let variableName = designSwatchCssVariable(swatch.name);
   return variableName === undefined ||
     definedVariables?.has(variableName) !== true ||
     swatches.some(
@@ -162,11 +162,11 @@ function BackgroundQuickPanel({
   faces = true,
   testid = "mega-qp-bg",
   editsAreUndoSteps: editsAreUndoSteps,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
-  let backgroundColor: Dynamic = io.get("background-color"),
-    [isOpen, setIsOpen]: Dynamic = (0, react_mEt.useState)(false),
-    backgroundEditor: Dynamic = useBackgroundEditor({
+  let backgroundColor = io.get("background-color"),
+    [isOpen, setIsOpen] = (0, react_mEt.useState)(false),
+    backgroundEditor = useBackgroundEditor({
       value: io.get("background") ?? null,
       companionValue: backgroundColor ?? null,
       fallback: io.rendered?.background ?? undefined,
@@ -174,7 +174,7 @@ function BackgroundQuickPanel({
       open: isOpen,
       tokens: emptyQuickPanelStyleEdits,
     }),
-    previewPaint: Dynamic =
+    previewPaint =
       backgroundEditor.mode === "gradient"
         ? backgroundEditor.previewCss
         : (parseQuickPanelColor(backgroundColor) ??
@@ -203,7 +203,7 @@ function BackgroundQuickPanel({
             : matchingDesignSwatchName(swatches, backgroundColor, defined)
       }
       onSwatch={(swatchName?: Dynamic): Dynamic => {
-        let swatchValue: Dynamic =
+        let swatchValue =
           swatchName === "none"
             ? "transparent"
             : valueForDesignSwatch(swatches, swatchName, defined);
@@ -219,7 +219,7 @@ function BackgroundQuickPanel({
         unset: !backgroundEditor.solid,
         onChange: (pickedColor?: Dynamic): Dynamic =>
           io.set(editListToStylePairs(backgroundEditor.solidEdits(pickedColor)), true),
-        onPickEnd: (): Dynamic => io.settle(),
+        onPickEnd: () => io.settle(),
       }}
       {...(faces
         ? {
@@ -547,13 +547,13 @@ function SvgPaintQuickPanel({
   io: io,
   swatches: swatches,
   defined: defined,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
-  let fillValue: Dynamic = io.get("fill") ?? io.get("background-color"),
-    strokeValue: Dynamic = io.get("stroke"),
-    dashArray: Dynamic = io.get("stroke-dasharray"),
-    strokeWidth: Dynamic = parseOptionalPixelValue(io.get("stroke-width")),
-    strokeStyle: Dynamic =
+  let fillValue = io.get("fill") ?? io.get("background-color"),
+    strokeValue = io.get("stroke"),
+    dashArray = io.get("stroke-dasharray"),
+    strokeWidth = parseOptionalPixelValue(io.get("stroke-width")),
+    strokeStyle =
       strokeValue === undefined || strokeValue === "none"
         ? undefined
         : dashArray === undefined || dashArray === "none"
@@ -587,7 +587,7 @@ function SvgPaintQuickPanel({
               : matchingDesignSwatchName(swatches, fillValue, defined)
         }
         onSwatch={(swatchName?: Dynamic): Dynamic => {
-          let fillSwatchValue: Dynamic =
+          let fillSwatchValue =
             swatchName === "none"
               ? "none"
               : valueForDesignSwatch(swatches, swatchName, defined);
@@ -601,7 +601,7 @@ function SvgPaintQuickPanel({
           unset: fillValue === undefined,
           onChange: (pickedColor?: Dynamic): Dynamic =>
             io.set([["fill", pickedColor]], true),
-          onPickEnd: (): Dynamic => io.settle(),
+          onPickEnd: () => io.settle(),
         }}
       />
       <SessionPopup
@@ -643,7 +643,7 @@ function SvgPaintQuickPanel({
                     )
               }
               onSwatch={(swatchName?: Dynamic): Dynamic => {
-                let swatchValue: Dynamic = valueForDesignSwatch(
+                let swatchValue = valueForDesignSwatch(
                   swatches,
                   swatchName,
                   defined,
@@ -720,7 +720,7 @@ function ImageQuickPanel({
   cropping: cropping,
   cropReason: cropReason,
   noun = "image",
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
   return (
     <SessionStripGroup wrap={true}>
@@ -750,9 +750,9 @@ function LineStrokeQuickPanel({
   io: io,
   swatches: swatches,
   defined: defined,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
-  let strokeValue: Dynamic = io.get("stroke") ?? io.get("border-color");
+  let strokeValue = io.get("stroke") ?? io.get("border-color");
   return (
     <SessionStripGroup>
       <SessionActionsPopover
@@ -766,7 +766,7 @@ function LineStrokeQuickPanel({
         swatches={swatches}
         value={matchingDesignSwatchName(swatches, strokeValue, defined)}
         onSwatch={(swatchName?: Dynamic): Dynamic => {
-          let swatchValue: Dynamic = valueForDesignSwatch(
+          let swatchValue = valueForDesignSwatch(
             swatches,
             swatchName,
             defined,
@@ -790,7 +790,7 @@ function LineStrokeQuickPanel({
               ],
               true,
             ),
-          onPickEnd: (): Dynamic => io.settle(),
+          onPickEnd: () => io.settle(),
         }}
       />
     </SessionStripGroup>

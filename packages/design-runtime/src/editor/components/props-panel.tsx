@@ -26,14 +26,14 @@ const ComponentsPropsPanelMutedValues = [
   "muted",
 ];
 
-function groupComponentProps(propEntries?: Dynamic): Dynamic {
-  let items: Dynamic = [],
-    entries: Dynamic = new Map(),
-    looseRows: Dynamic = [];
+function groupComponentProps(propEntries?: Dynamic) {
+  let items = [],
+    entries = new Map(),
+    looseRows = [];
   for (let propEntry of propEntries as Dynamic) {
-    let section: Dynamic = propEntry[1].section;
+    let section = propEntry[1].section;
     if (typeof section == "string" && section !== "") {
-      let entry: Dynamic = entries.get(section);
+      let entry = entries.get(section);
       entry ||
         ((entry = []),
         entries.set(section, entry),
@@ -54,10 +54,10 @@ function groupComponentProps(propEntries?: Dynamic): Dynamic {
       ]
     : items;
 }
-function ComponentPropsPanel({ dcProps: dcProps, children: extra }: Dynamic): Dynamic {
+function ComponentPropsPanel({ dcProps: dcProps, children: extra }: Dynamic) {
   useUiLocale();
-  let editableEntries: Dynamic = Object.entries(dcProps.propsMeta).filter(
-    ([, meta]: Dynamic): Dynamic =>
+  let editableEntries = Object.entries(dcProps.propsMeta).filter(
+    ([, meta]) =>
       isEditablePropMetadata(meta),
   );
   if (editableEntries.length === 0 && !extra)
@@ -66,7 +66,7 @@ function ComponentPropsPanel({ dcProps: dcProps, children: extra }: Dynamic): Dy
         {uiMessage("inspector.propsPanel.thisComponentHasNoTweakableProps")}
       </div>
     );
-  let groups: Dynamic = groupComponentProps(editableEntries);
+  let groups = groupComponentProps(editableEntries);
   return (
     <jsxPropertiesRows.Fragment>
       <div
@@ -78,7 +78,7 @@ function ComponentPropsPanel({ dcProps: dcProps, children: extra }: Dynamic): Dy
         }
       >
         {groups.map(
-          (group?: Dynamic): Dynamic =>
+          (group) =>
             (() => {
               const _Component = PropertySection;
               const _props = {
@@ -103,7 +103,7 @@ function ComponentPropsPanel({ dcProps: dcProps, children: extra }: Dynamic): Dy
                           dcProps.values[propName],
                           meta.default,
                         )
-                          ? (): Dynamic => dcProps.setProp(propName, undefined)
+                          ? () => dcProps.setProp(propName, undefined)
                           : undefined
                       }
                     />
@@ -134,7 +134,7 @@ function ComponentPropsPanel({ dcProps: dcProps, children: extra }: Dynamic): Dy
             variant={"primary"}
             busy={dcProps.saving}
             busyLabel={"Saving\u2026"}
-            onClick={(): Dynamic => {
+            onClick={() => {
               dcProps.saveAsDefaults();
             }}
           >
