@@ -38,6 +38,26 @@ export async function readCanvasClipboardText(): Promise<Dynamic> {
   }
 }
 
+/**
+ * 每 30 毫秒检查一次条件，成立时执行 `onReady`；最多重试 `attempts` 次。
+ * 用于等待宿主或画板进入可提交状态。
+ */
+export function runWhenConditionReady(
+  condition: () => boolean,
+  onReady: () => void,
+  attempts: number = 100,
+): void {
+  if (condition()) {
+    onReady();
+    return;
+  }
+  attempts > 0 &&
+    setTimeout(
+      () => runWhenConditionReady(condition, onReady, attempts - 1),
+      30,
+    );
+}
+
 export function canvasSelectionsEqual(first?: Dynamic, second?: Dynamic): Dynamic {
   return first === second
     ? true

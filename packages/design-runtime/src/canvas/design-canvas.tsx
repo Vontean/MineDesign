@@ -204,7 +204,7 @@ import { useCanvasViewport, useCanvasViewportControls, useFrameViewportGestures 
 import { useCanvasLayerIndex } from "./design-canvas/layer-index";
 import { useCanvasPlaceNavigation } from "./design-canvas/place-navigation";
 import { canvasNeedsPageMessage, fitArtboardsLabel, pageHasNoArtboardsMessage } from "./design-canvas/messages";
-import { canvasSelectionsEqual, emptyCanvasFileSet, emptyCanvasSelectionFiles, installCanvasShared, noopCanvasSubscription, zeroCanvasRevision } from "./design-canvas/shared";
+import { canvasSelectionsEqual, emptyCanvasFileSet, emptyCanvasSelectionFiles, installCanvasShared, noopCanvasSubscription, runWhenConditionReady, zeroCanvasRevision } from "./design-canvas/shared";
 import type { Artboard } from "../contracts/canvas";
 import type { CanvasAnnotation } from "../contracts/canvas";
 
@@ -268,21 +268,6 @@ function useCanvasSaveState(
         : value,
     [localDirty, synced, value],
   );
-}
-function runWhenConditionReady(
-  condition: () => boolean,
-  onReady: () => void,
-  attempts: number = 100,
-): void {
-  if (condition()) {
-    onReady();
-    return;
-  }
-  attempts > 0 &&
-    setTimeout(
-      () => runWhenConditionReady(condition, onReady, attempts - 1),
-      30,
-    );
 }
 function DesignCanvas({
   filePath: filePath,
@@ -1498,7 +1483,6 @@ function DesignCanvas({
     history: {
       get inlineHistory() { return inlineHistoryRef; },
       get recordManifestHistory() { return recordManifestHistoryRef; },
-      get runWhenConditionReady() { return runWhenConditionReady; },
     },
     document: {
       get manifest() { return documentStateRef; },
