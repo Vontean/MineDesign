@@ -1,4 +1,5 @@
 import { initializeCdsIndex } from "@minedesign/cds/index";
+import { installCdsTooltipTooltip } from "@minedesign/cds/tooltip/tooltip";
 import type { RuntimeBindings } from "./runtime-types";
 import type { DesignSystemRuntime } from "./types";
 import { installUiOverlays } from "./ui/overlays";
@@ -33,6 +34,7 @@ export function createDesignSystemRuntime(
   // 共享控件包依赖自身的类名与常量初始化；设计系统启动时先完成一次。
   initializeCdsIndex();
   const initializers = [
+    installCdsTooltipTooltip(),
     installUiOverlays(),
     installUiAvatars(),
     installHostHotReload(),

@@ -19,12 +19,14 @@ function disabledReasonWrapperProps(
 ): {
   tabIndex: number;
   "aria-describedby": string | undefined;
+  "data-cds-disabled-reason-wrapper": string;
   className: string;
 } {
   let value = hasDisabledReason(reason);
   return {
     tabIndex: value ? 0 : -1,
     "aria-describedby": value ? descriptionId : undefined,
+    "data-cds-disabled-reason-wrapper": "",
     className: cn("inline-flex", extraClassName),
   };
 }

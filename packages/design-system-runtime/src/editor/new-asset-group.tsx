@@ -11,7 +11,8 @@ import { commentTargetProps } from "./comment-anchors";
 import { FileDropZone, PendingUploadFiles, reactAssetFileDrop } from "./file-drop";
 import { BLOCK_FILE_DROP_HANDLERS } from "./shadows";
 import { toModuleNamespace } from "../module-helpers";
-import { DisabledReasonTooltip } from "../ui/avatars";
+import { DisabledReasonTooltip } from "@minedesign/cds/tooltip/tooltip";
+import { designSystemDisabledReasonWrapperClassName, designSystemTooltipVariants } from "@minedesign/cds/editor-variants/tooltip";
 import { Button } from "../ui/buttons";
 import { DialogDialogRootTriggerPopupConfig as Dialog } from "@minedesign/cds/dialog/dialog";
 import { designSystemDialogBackdropBlur, designSystemDialogFooterDisabledReasonStack, designSystemDialogRole } from "@minedesign/cds/editor-variants/overlays";
@@ -155,7 +156,10 @@ function NewAssetGroupDialog({
                         data-testid={dataTestid + "-cancel"}
                       >
                         {uiMessage("design-system.newAssetGroup.cancel")}
-                      </Button>, <DisabledReasonTooltip reason={disabledReason}>
+                      </Button>, <DisabledReasonTooltip
+                                   {...designSystemTooltipVariants}
+                                   wrapperClassName={designSystemDisabledReasonWrapperClassName}
+                                   reason={disabledReason}>
                         <Button
                           variant={"primary"}
                           type={"submit"}

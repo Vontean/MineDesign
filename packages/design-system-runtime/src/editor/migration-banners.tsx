@@ -12,7 +12,8 @@ import { SectionSheet } from "./section-headers";
 import { getStoredSystemStatus, subscribeStoredSystemStatus } from "../model/system-sync";
 import { toModuleNamespace } from "../module-helpers";
 import { artifactHealth } from "../telemetry/health";
-import { DisabledReasonTooltip } from "../ui/avatars";
+import { DisabledReasonTooltip } from "@minedesign/cds/tooltip/tooltip";
+import { designSystemDisabledReasonWrapperClassName, designSystemTooltipVariants } from "@minedesign/cds/editor-variants/tooltip";
 import { Button } from "../ui/buttons";
 import { Alert } from "@minedesign/cds/components/counter";
 import { designSystemCalloutVariants } from "@minedesign/cds/editor-variants/callout";
@@ -428,6 +429,8 @@ function MigrationCleanupButton({
   useUiLocale();
   return (
     <DisabledReasonTooltip
+      {...designSystemTooltipVariants}
+      wrapperClassName={designSystemDisabledReasonWrapperClassName}
       reason={busy === true ? uiMessage("design-system.migrationBanners.aRequestToTheAgent") : undefined}
     >
       <Button

@@ -6,7 +6,8 @@ import type * as Color from "../contracts/color-controls";
 import { loadJsxNamespace } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
 import { announceLiveMessage } from "./announcements";
-import { DisabledReasonTooltip } from "./avatars";
+import { DisabledReasonTooltip } from "@minedesign/cds/tooltip/tooltip";
+import { designSystemDisabledReasonWrapperClassName, designSystemTooltipVariants } from "@minedesign/cds/editor-variants/tooltip";
 import { contrastDisplayInfo } from "./color/contrast-controls";
 import { colorContrastResults } from "./color/contrast";
 import { gradientStopKeyboardHandlers } from "./color/gradient-stops";
@@ -220,8 +221,9 @@ function SwatchPalette({
       } else {
         return (
           <DisabledReasonTooltip
+            {...designSystemTooltipVariants}
             reason={swatch.disabledReason}
-            wrapperClassName={"flex w-full shrink-0 cursor-not-allowed"}
+            wrapperClassName={`${designSystemDisabledReasonWrapperClassName} flex w-full shrink-0 cursor-not-allowed`}
           >
             {swatchRow}
           </DisabledReasonTooltip>

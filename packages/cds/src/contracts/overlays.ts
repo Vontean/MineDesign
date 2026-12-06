@@ -215,6 +215,8 @@ export interface TooltipProps {
   triggerRef?: React.Ref<HTMLElement>;
   container?: HTMLElement | React.RefObject<HTMLElement | null> | null;
   autoFocus?: boolean;
+  /** 打印时隐藏提示气泡；设计系统编辑器需要。 */
+  printHidden?: boolean;
 }
 export interface DisabledTooltipProps
   extends Omit<TooltipProps, "content" | "triggerRef"> {

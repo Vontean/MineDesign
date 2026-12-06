@@ -166,6 +166,7 @@ function Tooltip({
   triggerRef: triggerRef,
   container: container,
   className: className,
+  printHidden = false,
   children: children,
 }: TooltipProps): React.ReactElement {
   useUiLocale();
@@ -430,6 +431,7 @@ function Tooltip({
                           ? TooltipTooltipCss
                           : tooltipBodyClassName,
                         !shortcut && TooltipTooltipClassNames,
+                        printHidden && "print:hidden",
                         className,
                       )}
                     >

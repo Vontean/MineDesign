@@ -7,7 +7,8 @@ import type * as Model from "../../contracts";
 import { loadJsxNamespace, loadReactNamespace } from "../../dependencies";
 import { UNCOMMENTABLE_PROPS } from "../../editor/comment-anchors";
 import { toModuleNamespace } from "../../module-helpers";
-import { DisabledReasonTooltip } from "../../ui/avatars";
+import { DisabledReasonTooltip } from "@minedesign/cds/tooltip/tooltip";
+import { designSystemDisabledReasonWrapperClassName, designSystemTooltipVariants } from "@minedesign/cds/editor-variants/tooltip";
 import { Button } from "../../ui/buttons";
 import { Icon } from "../../ui/interactions";
 import { MenuMenuAssignValue as Menu } from "@minedesign/cds/menu/menu";
@@ -136,7 +137,10 @@ function PreviewThemeMenu({
         Number(isDarkPreviewTheme(left)) - Number(isDarkPreviewTheme(right)),
       );
       return (
-        <DisabledReasonTooltip reason={disabledWhy}>
+        <DisabledReasonTooltip
+          {...designSystemTooltipVariants}
+          wrapperClassName={designSystemDisabledReasonWrapperClassName}
+          reason={disabledWhy}>
           <div
             className={"ds-theme-seg"}
             role={"radiogroup"}
@@ -170,7 +174,10 @@ function PreviewThemeMenu({
   }
   return (
     <Menu.Root open={menuOpen} onOpenChange={setMenuOpen}>
-      {[<DisabledReasonTooltip reason={disabledWhy}>
+      {[<DisabledReasonTooltip
+          {...designSystemTooltipVariants}
+          wrapperClassName={designSystemDisabledReasonWrapperClassName}
+          reason={disabledWhy}>
           <Menu.Trigger
             disabled={disabledWhy !== undefined}
             render={

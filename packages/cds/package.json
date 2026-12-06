@@ -44,6 +44,7 @@
     "./editor-variants/text-area": "./src/editor-variants/text-area.ts",
     "./editor-variants/text-input": "./src/editor-variants/text-input.ts",
     "./editor-variants/toast": "./src/editor-variants/toast.ts",
+    "./editor-variants/tooltip": "./src/editor-variants/tooltip.ts",
     "./editor/alignment-guides": "./src/editor/alignment-guides.tsx",
     "./editor/selection-geometry": "./src/editor/selection-geometry.tsx",
     "./field/context": "./src/field/context.tsx",

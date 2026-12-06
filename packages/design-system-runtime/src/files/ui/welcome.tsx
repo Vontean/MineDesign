@@ -10,7 +10,8 @@ import { UNCOMMENTABLE_PROPS } from "../../editor/comment-anchors";
 import { FileDropZone } from "../../editor/file-drop";
 import { SectionSheet } from "../../editor/section-headers";
 import { toModuleNamespace } from "../../module-helpers";
-import { DisabledReasonTooltip } from "../../ui/avatars";
+import { DisabledReasonTooltip } from "@minedesign/cds/tooltip/tooltip";
+import { designSystemDisabledReasonWrapperClassName, designSystemTooltipVariants } from "@minedesign/cds/editor-variants/tooltip";
 import { Button } from "../../ui/buttons";
 import { Collapsible } from "../../ui/disclosure";
 import { Icon } from "../../ui/interactions";
@@ -260,7 +261,10 @@ function WelcomeSheet({
             uiMessage("design-system.welcome.aRequestToTheAgent")
           : undefined;
     return (
-      <DisabledReasonTooltip reason={disabledReason}>
+      <DisabledReasonTooltip
+        {...designSystemTooltipVariants}
+        wrapperClassName={designSystemDisabledReasonWrapperClassName}
+        reason={disabledReason}>
         <button
           type={"button"}
           className={"ds-welcome-opt"}
@@ -447,7 +451,10 @@ function BrandUploadGrid({
                 {file.name}
               </span>,
               <span className={"ds-upload-x"}>
-                <DisabledReasonTooltip reason={removeDisabledReason}>
+                <DisabledReasonTooltip
+                  {...designSystemTooltipVariants}
+                  wrapperClassName={designSystemDisabledReasonWrapperClassName}
+                  reason={removeDisabledReason}>
                   <Button
                     variant={"onContent"}
                     size={"sm"}
@@ -611,7 +618,10 @@ function BrandUploadPanel({
               data-testid={dataTestid + "-status"}
             >
               {[hasFiles && intake.busy ? <IntakeProgressDot /> : null, hasFiles ? brandUploadStatusText(intake) : ""]}
-            </p>, <DisabledReasonTooltip reason={pendingDrop}>
+            </p>, <DisabledReasonTooltip
+                    {...designSystemTooltipVariants}
+                    wrapperClassName={designSystemDisabledReasonWrapperClassName}
+                    reason={pendingDrop}>
               <Button
                 ref={dropButtonRef}
                 data-initial-focus={""}

@@ -18,7 +18,8 @@ import { UsageNoteEditor } from "./usage-notes";
 import { PALETTE_GROUP_NAME } from "../model/component-inference";
 import { isColorLiteral } from "../model/tokens";
 import { toModuleNamespace } from "../module-helpers";
-import { DisabledReasonTooltip } from "../ui/avatars";
+import { DisabledReasonTooltip } from "@minedesign/cds/tooltip/tooltip";
+import { designSystemDisabledReasonWrapperClassName, designSystemTooltipVariants } from "@minedesign/cds/editor-variants/tooltip";
 import { Button } from "../ui/buttons";
 import { ContrastCaption, ContrastMark } from "../ui/color/contrast-controls";
 import { colorContrastResults, contrastRatioReadout, parseContrastColor, worstContrastResult } from "../ui/color/contrast";
@@ -408,6 +409,8 @@ function ColorValueCell({
                   )}
                 />, edit !== undefined && askClaude !== undefined ? (
                   <DisabledReasonTooltip
+                    {...designSystemTooltipVariants}
+                    wrapperClassName={designSystemDisabledReasonWrapperClassName}
                     reason={
                       busy && !isEditing
                         ? uiMessage("design-system.colors.aRequestToTheAgent")

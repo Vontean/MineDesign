@@ -6,7 +6,9 @@ import type * as Color from "../contracts/color-controls";
 import { loadJsxNamespace, loadReactNamespace } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
 import { OPEN_OVERLAY_SELECTOR } from "./frame-chrome";
-import { shortcutToAriaKeyShortcuts, Tooltip, TooltipProvider, useAppleKeyboard } from "./avatars";
+import { Tooltip, TooltipGroup } from "@minedesign/cds/tooltip/tooltip";
+import { designSystemTooltipVariants } from "@minedesign/cds/editor-variants/tooltip";
+import { shortcutToAriaKeyShortcuts, useAppleKeyboard } from "./avatars";
 import { Counter } from "@minedesign/cds/components/counter";
 import { Button } from "./buttons";
 import { Icon } from "./interactions";
@@ -193,6 +195,7 @@ const ToolbarButton: React.ForwardRefExoticComponent<
     hideText = useIconOnlyLayout && caret !== true;
   return (
     <Tooltip
+      {...designSystemTooltipVariants}
       content={tooltip.content}
       shortcut={tooltip.shortcut}
       side={tipSide}
@@ -390,6 +393,7 @@ const ToolbarStripButton: React.ForwardRefExoticComponent<
   }
   return (
     <Tooltip
+      {...designSystemTooltipVariants}
       content={title}
       side={tooltipSide}
       hoverable={false}
@@ -1219,7 +1223,7 @@ function ToolbarStrip({
               value={placed === "below" ? "bottom" : "top"}
             >
               <ToolbarGroupWrapContext.Provider value={wrap}>
-                <TooltipProvider>{children}</TooltipProvider>
+                <TooltipGroup>{children}</TooltipGroup>
               </ToolbarGroupWrapContext.Provider>
             </ToolbarTooltipSideContext.Provider>
           </div>, <span

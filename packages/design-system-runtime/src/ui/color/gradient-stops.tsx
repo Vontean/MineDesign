@@ -5,7 +5,8 @@ import type * as Color from "../../contracts/color-controls";
 /** Restored application module; prepare first, initialize in original order. */
 import { loadJsxNamespace } from "../../dependencies";
 import { toModuleNamespace } from "../../module-helpers";
-import { Tooltip } from "../avatars";
+import { Tooltip } from "@minedesign/cds/tooltip/tooltip";
+import { designSystemTooltipVariants } from "@minedesign/cds/editor-variants/tooltip";
 import { joinClassNames } from "../property-icons";
 
 const jsxGradientStopKeyboardHandlers: typeof import("react/jsx-runtime") = toModuleNamespace(
@@ -65,6 +66,7 @@ function TooltipWrapper({
   useUiLocale();
   return (
     <Tooltip
+      {...designSystemTooltipVariants}
       content={tip}
       shortcut={shortcut}
       side={side}

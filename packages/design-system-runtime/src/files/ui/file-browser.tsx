@@ -33,7 +33,8 @@ import { fileMimeTypeFromPath, isRetryableFileReadAccessError, PROJECT_FILE_PREF
 import { downloadMimeTypeFromName, FILE_BROWSER_KIND_LABELS, fileBrowserFolder, fileBrowserFolderLabel, fileBrowserMetadataText, fileBrowserNoPreviewReason, fileBrowserPreviewKind, flattenFileBrowserTree, folderFileCount, formatFileBrowserBytes, MAX_FILE_BROWSER_TEXT_BYTES, reactDomFilesBrowser, reactFilesBrowser, sanitizedFileName, stackVirtualFileRows, virtualFileRowScrollTop, visibleFileName, visibleVirtualFileRows } from "./file-tree";
 import { isStoredBlobReference } from "../../media/assets";
 import { toModuleNamespace } from "../../module-helpers";
-import { Tooltip } from "../../ui/avatars";
+import { Tooltip } from "@minedesign/cds/tooltip/tooltip";
+import { designSystemTooltipVariants } from "@minedesign/cds/editor-variants/tooltip";
 import { Button } from "../../ui/buttons";
 import { Icon } from "../../ui/interactions";
 import { joinClassNames } from "../../ui/property-icons";
@@ -652,6 +653,7 @@ function FilesBrowser({
               />
             ), <span className={"flex-1"} />, showClose ? (
               <Tooltip
+                {...designSystemTooltipVariants}
                 content={"Close (Esc)"}
                 side={"bottom"}
                 hoverable={false}

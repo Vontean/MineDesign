@@ -10,7 +10,7 @@ import type {
 } from "../contracts/composition";
 import { loadJsxNamespace, loadReactNamespace } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
-import { TooltipImplementationProvider } from "./avatars";
+import { TooltipImplProvider } from "@minedesign/cds/tooltip/tooltip";
 import { APP_DENSITY } from "./color-mode";
 import { CdsRoot } from "./overlays";
 import { joinClassNames } from "./property-icons";
@@ -34,9 +34,9 @@ function AppDesignProvider({ children: children }: React.PropsWithChildren) {
       font={"anthropic"}
       className={"contents"}
     >
-      <TooltipImplementationProvider>
+      <TooltipImplProvider>
         <ToastProvider {...designSystemToastVariants}>{children}</ToastProvider>
-      </TooltipImplementationProvider>
+      </TooltipImplProvider>
     </CdsRoot>
   );
 }
