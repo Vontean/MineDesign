@@ -6,13 +6,20 @@ import type {
 } from "../contracts/storage";
 /** Restored application module; prepare first, initialize in original order. */
 
-var INDEX_PRESERVED_METADATA_KEYS: readonly string[];
-var isPlainMergeObject: (input: unknown) => input is DataRecord;
-var isStringList: (input: unknown) => input is string[];
-var getOwnMergeValue: (input: DataRecord | undefined, key: string) => unknown;
-var cloneIndexValue: (input: unknown) => unknown;
-var LEAF_MERGE_POLICY: MergePolicy;
-var MAX_MERGED_OBJECT_KEYS: number;
+const INDEX_PRESERVED_METADATA_KEYS: readonly string[] = ["convertedFrom", "createdOnFiles"];
+const isPlainMergeObject: (input: unknown) => input is DataRecord = (value: unknown): value is DataRecord =>
+  typeof value == "object" && value !== null && !Array.isArray(value);
+const isStringList: (input: unknown) => input is string[] = (value: unknown): value is string[] =>
+  Array.isArray(value) &&
+  value.every((item) => typeof item == "string");
+const getOwnMergeValue: (input: DataRecord | undefined, key: string) => unknown = (record: DataRecord | undefined, key: string): unknown =>
+  record !== undefined && Object.hasOwn(record, key) ? record[key] : undefined;
+const cloneIndexValue: (input: unknown) => unknown = (value: unknown): unknown =>
+  value === undefined ? value : JSON.parse(JSON.stringify(value));
+const LEAF_MERGE_POLICY: MergePolicy = {
+  kind: "leaf",
+};
+const MAX_MERGED_OBJECT_KEYS: number = 64;
 function preserveIndexProvenance<Value>(
   mergedIndex: Value,
   ...sources: unknown[]
@@ -365,21 +372,3 @@ export {
   setSafeObjectKey,
   uniqueMergeKeys,
 };
-export function installPlatformIndexMerge(): () => void {
-  return () => {
-    INDEX_PRESERVED_METADATA_KEYS = ["convertedFrom", "createdOnFiles"];
-    isPlainMergeObject = (value: unknown): value is DataRecord =>
-      typeof value == "object" && value !== null && !Array.isArray(value);
-    isStringList = (value: unknown): value is string[] =>
-      Array.isArray(value) &&
-      value.every((item) => typeof item == "string");
-    getOwnMergeValue = (record: DataRecord | undefined, key: string): unknown =>
-      record !== undefined && Object.hasOwn(record, key) ? record[key] : undefined;
-    cloneIndexValue = (value: unknown): unknown =>
-      value === undefined ? value : JSON.parse(JSON.stringify(value));
-    LEAF_MERGE_POLICY = {
-      kind: "leaf",
-    };
-    MAX_MERGED_OBJECT_KEYS = 64;
-  };
-}

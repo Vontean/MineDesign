@@ -8,18 +8,57 @@ import { getCachedHostCapability } from "./host-capabilities";
 import { getHotReloadController } from "./hot-reload";
 import { isApplicationCodeFile } from "./project-paths";
 
-var DEFAULT_FILE_READ_RETRY_DELAYS_MS: Dynamic;
-var MAX_FILE_READ_ATTEMPTS: Dynamic;
-var readWindowName: Dynamic;
-var RESTART_RATE_WINDOW_MS: Dynamic;
-var MAX_RESTARTS_PER_WINDOW: Dynamic;
-var MAX_RETAINED_HOT_EVENTS: Dynamic;
-var changedFileSha: Dynamic;
-var summarizeError: Dynamic;
-var readUpdateVersion: Dynamic;
-var describeChangedFiles: Dynamic;
-var describeUpdateMethods: Dynamic;
-var HOT_RESTART_READY_TIMEOUT_MS: Dynamic;
+const DEFAULT_FILE_READ_RETRY_DELAYS_MS: Dynamic = [
+  150, 300, 600, 1e3, 2e3, 2e3, 2e3, 2e3, 2e3, 2e3, 2e3, 2e3,
+];
+const MAX_FILE_READ_ATTEMPTS: Dynamic = 4;
+const readWindowName: Dynamic = (): Dynamic => {
+  try {
+    return typeof window === "undefined"
+      ? ""
+      : String((window as Dynamic).name ?? "");
+  } catch {
+    return "";
+  }
+};
+const RESTART_RATE_WINDOW_MS: Dynamic = 6e4;
+const MAX_RESTARTS_PER_WINDOW: Dynamic = 1;
+const MAX_RETAINED_HOT_EVENTS: Dynamic = 50;
+const changedFileSha: Dynamic = (source?: Dynamic): Dynamic =>
+  source.kind === "removed"
+    ? null
+    : typeof source.to == "string"
+      ? source.to
+      : null;
+const summarizeError: Dynamic = (error?: Dynamic): Dynamic =>
+  (error instanceof Error
+    ? error.message
+    : String(error?.message ?? error)
+  ).slice(0, 120);
+const readUpdateVersion: Dynamic = (updateVersion?: Dynamic): Dynamic => ({
+  version: updateVersion.ver,
+  ...(updateVersion.seq !== undefined
+    ? {
+        seq: updateVersion.seq,
+      }
+    : {}),
+});
+const describeChangedFiles: Dynamic = (
+  changes?: Dynamic,
+  isCodePath?: Dynamic,
+): Dynamic =>
+  changes === null
+    ? null
+    : changes.map(
+        (source?: Dynamic): Dynamic => ({
+          path: source.path,
+          kind: String(source.kind),
+          klass: isCodePath(source.path) ? "code" : "content",
+        }),
+      );
+const describeUpdateMethods: Dynamic = (update?: Dynamic): Dynamic =>
+  typeof update.adopt == "function" ? "calls" : "string";
+const HOT_RESTART_READY_TIMEOUT_MS: Dynamic = 4500;
 function getHotCapability(): Dynamic {
   let hotCapability: Dynamic = getCachedHostCapability("hot");
   return (typeof hotCapability == "object" || typeof hotCapability == "function") &&
@@ -751,58 +790,3 @@ export {
   summarizeError as PlatformFilesHotReloadSlice,
   readUpdateVersion as PlatformFilesHotReloadVer,
 };
-export function installPlatformFilesHotReload(): () => void {
-  return () => {
-    DEFAULT_FILE_READ_RETRY_DELAYS_MS = [
-      150, 300, 600, 1e3, 2e3, 2e3, 2e3, 2e3, 2e3, 2e3, 2e3, 2e3,
-    ];
-    MAX_FILE_READ_ATTEMPTS = 4;
-    readWindowName = (): Dynamic => {
-      try {
-        return typeof window === "undefined"
-          ? ""
-          : String((window as Dynamic).name ?? "");
-      } catch {
-        return "";
-      }
-    };
-    RESTART_RATE_WINDOW_MS = 6e4;
-    MAX_RESTARTS_PER_WINDOW = 1;
-    MAX_RETAINED_HOT_EVENTS = 50;
-    changedFileSha = (source?: Dynamic): Dynamic =>
-      source.kind === "removed"
-        ? null
-        : typeof source.to == "string"
-          ? source.to
-          : null;
-    summarizeError = (error?: Dynamic): Dynamic =>
-      (error instanceof Error
-        ? error.message
-        : String(error?.message ?? error)
-      ).slice(0, 120);
-    readUpdateVersion = (updateVersion?: Dynamic): Dynamic => ({
-      version: updateVersion.ver,
-      ...(updateVersion.seq !== undefined
-        ? {
-            seq: updateVersion.seq,
-          }
-        : {}),
-    });
-    describeChangedFiles = (
-      changes?: Dynamic,
-      isCodePath?: Dynamic,
-    ): Dynamic =>
-      changes === null
-        ? null
-        : changes.map(
-            (source?: Dynamic): Dynamic => ({
-              path: source.path,
-              kind: String(source.kind),
-              klass: isCodePath(source.path) ? "code" : "content",
-            }),
-          );
-    describeUpdateMethods = (update?: Dynamic): Dynamic =>
-      typeof update.adopt == "function" ? "calls" : "string";
-    HOT_RESTART_READY_TIMEOUT_MS = 4500;
-  };
-}

@@ -4,12 +4,29 @@ import {
 } from "../runtime-types";
 import { truncateUtf16Safely } from "./comments";
 
-var escapeErrorHtml: Dynamic;
-var CANVAS_LOAD_ERROR_TITLE: Dynamic;
-var SKIPPED_FILE_NAME_PATTERN: Dynamic;
-var EMPTY_FILES_FALLBACK_CONTENT: Dynamic;
-var unavailableFilesCache: Dynamic;
-var SHARED_RUNTIME_SAVE_REASON: Dynamic;
+const escapeErrorHtml: Dynamic = (text?: Dynamic): Dynamic =>
+  text.replace(
+    /[&<>"'{]/g,
+    (character?: Dynamic): Dynamic =>
+      "&#" + String(character.charCodeAt(0)) + ";",
+  );
+const CANVAS_LOAD_ERROR_TITLE: Dynamic = "Couldn\u2019t load this canvas";
+const SKIPPED_FILE_NAME_PATTERN: Dynamic = /^[A-Za-z0-9._-]{1,40}$/;
+const EMPTY_FILES_FALLBACK_CONTENT: Dynamic = {
+  title: "",
+  readme: "",
+  readmeMeta: "",
+  css: "",
+  js: "",
+  emulator: false,
+};
+const unavailableFilesCache: Dynamic = {
+  read: (): Dynamic => null,
+  write: (): Dynamic => false,
+  clear(): Dynamic {},
+};
+const SHARED_RUNTIME_SAVE_REASON: Dynamic =
+  "This canvas is served from the shared Design runtime. Saving from the page isn\u2019t available yet; it opens here for viewing only.";
 function createCanvasErrorState(
   failureReason?: Dynamic,
   messagePrefix: Dynamic = "The canvas could not be opened",
@@ -151,30 +168,3 @@ export {
   SKIPPED_FILE_NAME_PATTERN,
   unavailableFilesCache,
 };
-export function installPlatformFilesFallback(): () => void {
-  return () => {
-    escapeErrorHtml = (text?: Dynamic): Dynamic =>
-      text.replace(
-        /[&<>"'{]/g,
-        (character?: Dynamic): Dynamic =>
-          "&#" + String(character.charCodeAt(0)) + ";",
-      );
-    CANVAS_LOAD_ERROR_TITLE = "Couldn\u2019t load this canvas";
-    SKIPPED_FILE_NAME_PATTERN = /^[A-Za-z0-9._-]{1,40}$/;
-    EMPTY_FILES_FALLBACK_CONTENT = {
-      title: "",
-      readme: "",
-      readmeMeta: "",
-      css: "",
-      js: "",
-      emulator: false,
-    };
-    unavailableFilesCache = {
-      read: (): Dynamic => null,
-      write: (): Dynamic => false,
-      clear(): Dynamic {},
-    };
-    SHARED_RUNTIME_SAVE_REASON =
-      "This canvas is served from the shared Design runtime. Saving from the page isn\u2019t available yet; it opens here for viewing only.";
-  };
-}

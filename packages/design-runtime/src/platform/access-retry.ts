@@ -4,7 +4,7 @@ import {
 } from "../runtime-types";
 import { isNarrowedFileContext } from "./file-content";
 
-var PlatformAccessRetryItems: Dynamic;
+const PlatformAccessRetryItems: Dynamic = [50, 100, 200, 400, 800];
 function isRetryableAccessFailure(error?: Dynamic): Dynamic {
   let value: Dynamic = error?.status;
   return value === 401 || value === 403 || value === 404;
@@ -56,8 +56,3 @@ export {
   PlatformAccessRetryItems,
   retryAccessFailure,
 };
-export function installPlatformAccessRetry(): () => void {
-  return () => {
-    PlatformAccessRetryItems = [50, 100, 200, 400, 800];
-  };
-}

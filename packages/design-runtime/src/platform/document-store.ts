@@ -821,6 +821,3 @@ export {
   createDocumentStore,
   normalizeDocumentSnapshot,
 };
-export function installPlatformDocumentStore(): () => void {
-  return () => {};
-}

@@ -7,12 +7,26 @@ import { getAssetsCapability } from "./image-upload";
 import { canRequestPublishCapability } from "./publish";
 import { getCurrentUserCanEdit, getCurrentUserPermission } from "./user-capabilities";
 
-var SIGN_IN_REQUIRED_REASON: Dynamic;
-var EDITING_UNAVAILABLE_REASON: Dynamic;
-var LIVE_READONLY_REASON: Dynamic;
-var CANVAS_READ_ERROR_REASON: Dynamic;
-var unavailableEmbeddedCache: Dynamic;
-var EMPTY_EMBEDDED_CONTENT: Dynamic;
+const SIGN_IN_REQUIRED_REASON: Dynamic =
+  // MineDesign: user-facing copy calls the agent "the agent", not Claude.
+  "Sign in to see this content, then reload the page. If you\u2019re already signed in, you might not have access to it.";
+const EDITING_UNAVAILABLE_REASON: Dynamic = "Editing isn\u2019t available in this view.";
+const LIVE_READONLY_REASON: Dynamic = "Read-only. You can view live changes.";
+const CANVAS_READ_ERROR_REASON: Dynamic =
+  "Couldn\u2019t read the full file list. Reload to try again.";
+const unavailableEmbeddedCache: Dynamic = {
+  read: (): Dynamic => null,
+  write: (): Dynamic => false,
+  clear(): Dynamic {},
+};
+const EMPTY_EMBEDDED_CONTENT: Dynamic = {
+  title: "",
+  readme: "",
+  readmeMeta: "",
+  css: "",
+  js: "",
+  emulator: false,
+};
 async function resolveDesignWriteAccess(): Promise<Dynamic> {
   if (!canRequestPublishCapability())
     return {
@@ -86,27 +100,3 @@ export {
   SIGN_IN_REQUIRED_REASON,
   unavailableEmbeddedCache,
 };
-export function installPlatformWriteAccess(): () => void {
-  return () => {
-    SIGN_IN_REQUIRED_REASON =
-      // MineDesign: user-facing copy calls the agent "the agent", not Claude.
-      "Sign in to see this content, then reload the page. If you\u2019re already signed in, you might not have access to it.";
-    EDITING_UNAVAILABLE_REASON = "Editing isn\u2019t available in this view.";
-    LIVE_READONLY_REASON = "Read-only. You can view live changes.";
-    CANVAS_READ_ERROR_REASON =
-      "Couldn\u2019t read the full file list. Reload to try again.";
-    unavailableEmbeddedCache = {
-      read: (): Dynamic => null,
-      write: (): Dynamic => false,
-      clear(): Dynamic {},
-    };
-    EMPTY_EMBEDDED_CONTENT = {
-      title: "",
-      readme: "",
-      readmeMeta: "",
-      css: "",
-      js: "",
-      emulator: false,
-    };
-  };
-}

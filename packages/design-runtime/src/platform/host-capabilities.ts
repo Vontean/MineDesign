@@ -3,7 +3,7 @@ import {
   type Dynamic,
 } from "../runtime-types";
 
-var capabilityTimeoutMs: Dynamic;
+const capabilityTimeoutMs: Dynamic = 45e3;
 function getClaudeHost(): Dynamic {
   // MineDesign: the host is globalThis.designHost (packages/design/src/editor/design-host.ts), not globalThis.claude.
   return (globalThis as Dynamic).designHost;
@@ -68,8 +68,3 @@ export {
   requestHostCapability,
   resolveHostCapability,
 };
-export function installPlatformHostCapabilities(): () => void {
-  return () => {
-    capabilityTimeoutMs = 45e3;
-  };
-}

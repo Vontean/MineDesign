@@ -3,9 +3,9 @@ import {
   type Dynamic,
 } from "../runtime-types";
 
-var frameCaptureAttribute: Dynamic;
-var forceRefreshEventName: Dynamic;
-var remoteFilesEventName: Dynamic;
+const frameCaptureAttribute: Dynamic = "data-frame-capture";
+const forceRefreshEventName: Dynamic = "appifact:force-refresh";
+const remoteFilesEventName: Dynamic = "appifact:remote-files";
 function isFrameCaptureDocument(targetDocument: Dynamic = document): Dynamic {
   return targetDocument.documentElement.hasAttribute(frameCaptureAttribute);
 }
@@ -15,10 +15,3 @@ export {
   isFrameCaptureDocument,
   remoteFilesEventName,
 };
-export function installCanvasFrameEnvironment(): () => void {
-  return () => {
-    frameCaptureAttribute = "data-frame-capture";
-    forceRefreshEventName = "appifact:force-refresh";
-    remoteFilesEventName = "appifact:remote-files";
-  };
-}

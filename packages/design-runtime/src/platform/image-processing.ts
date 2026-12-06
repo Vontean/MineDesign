@@ -3,10 +3,10 @@ import {
   type Dynamic,
 } from "../runtime-types";
 
-var DATA_URL_ENCODING_QUALITIES: Dynamic;
-var IMAGE_RESIZE_STEP: Dynamic;
-var MIN_DOWNSAMPLE_EDGE: Dynamic;
-var BLOB_ENCODING_QUALITIES: Dynamic;
+const DATA_URL_ENCODING_QUALITIES: Dynamic = [0.8, 0.65, 0.5, 0.35, 0.25];
+const IMAGE_RESIZE_STEP: Dynamic = 0.7;
+const MIN_DOWNSAMPLE_EDGE: Dynamic = 64;
+const BLOB_ENCODING_QUALITIES: Dynamic = [0.85, 0.75, 0.65, 0.5];
 function isSvgMimeType(mimeType?: Dynamic): Dynamic {
   return (mimeType.split(";")[0] ?? "").trim().toLowerCase() === "image/svg+xml";
 }
@@ -195,11 +195,3 @@ export {
   MIN_DOWNSAMPLE_EDGE as PlatformImageProcessingLimit,
   rasterizeSvg,
 };
-export function installPlatformImageProcessing(): () => void {
-  return () => {
-    DATA_URL_ENCODING_QUALITIES = [0.8, 0.65, 0.5, 0.35, 0.25];
-    IMAGE_RESIZE_STEP = 0.7;
-    MIN_DOWNSAMPLE_EDGE = 64;
-    BLOB_ENCODING_QUALITIES = [0.85, 0.75, 0.65, 0.5];
-  };
-}

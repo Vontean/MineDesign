@@ -13,6 +13,3 @@ function getTombstoneAction(documentState?: Dynamic): Dynamic {
 export {
   getTombstoneAction,
 };
-export function installPlatformTombstoneActions(): () => void {
-  return () => {};
-}

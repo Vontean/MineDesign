@@ -4,9 +4,10 @@ import {
 } from "../runtime-types";
 import { normalizeArtifactPath } from "./edit-count";
 
-var readOnlyDocumentMessage: Dynamic;
-var documentStashStoragePrefix: Dynamic;
-var readOnlyStashStoragePrefix: Dynamic;
+const readOnlyDocumentMessage: Dynamic =
+  "You can view this artifact but not edit it. Saving needs write access from an owner.";
+const documentStashStoragePrefix: Dynamic = "appifact-stash/";
+const readOnlyStashStoragePrefix: Dynamic = "appifact-ro/";
 function getDocumentStashKey(artifactPath?: Dynamic): Dynamic {
   return (
     documentStashStoragePrefix + normalizeArtifactPath(artifactPath)
@@ -112,11 +113,3 @@ export {
   readOnlyStashStoragePrefix,
   readReadOnlyStash,
 };
-export function installPlatformDocumentStash(): () => void {
-  return () => {
-    readOnlyDocumentMessage =
-      "You can view this artifact but not edit it. Saving needs write access from an owner.";
-    documentStashStoragePrefix = "appifact-stash/";
-    readOnlyStashStoragePrefix = "appifact-ro/";
-  };
-}
