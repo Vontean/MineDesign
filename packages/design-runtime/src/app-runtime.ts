@@ -107,7 +107,6 @@ import { installEditorTypographyGoogleFonts } from "./fonts/google-fonts";
 import { installPlatformFeatureFlags } from "./platform/feature-flags";
 import { installEditorClipboardNative } from "./editor/clipboard/native";
 import { installEditorClipboardState } from "./editor/clipboard/state";
-import { installEditorKeyboardShortcuts } from "./editor/keyboard/shortcuts";
 import { installEditorLinksNavigation } from "./editor/links/navigation";
 import { installEditorNotesInlineMarkdown } from "./editor/notes/inline-markdown";
 import { installEditorNotesBlocks } from "./editor/notes/blocks";
@@ -462,7 +461,6 @@ export function createDesignRuntime(
     installPlatformFeatureFlags(),
     installEditorClipboardNative(),
     installEditorClipboardState(),
-    installEditorKeyboardShortcuts(),
     installEditorLinksNavigation(),
     installEditorNotesInlineMarkdown(),
     installEditorNotesBlocks(),
