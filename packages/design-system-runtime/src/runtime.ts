@@ -12,7 +12,7 @@ import { installUiMenu } from "./ui/menu";
 import { installUiAdaptiveSheets } from "./ui/adaptive-sheets";
 import { installUiPopover } from "./ui/popover";
 import { installUiIcons } from "./ui/icons";
-import { installUiLinks } from "./ui/links";
+import { initializeComponentsTextLink } from "@minedesign/cds/components/text-link";
 import { installUiTooltips } from "./ui/tooltips";
 import { installUiDialog } from "./ui/dialog";
 import { installUiSegmentedControl } from "./ui/segmented-control";
@@ -20,7 +20,6 @@ import { installUiNumberInput } from "./ui/number-input";
 import { installUiTabs } from "./ui/tabs";
 import { installUiComboboxPrimitives } from "./ui/combobox-primitives";
 import { installUiCombobox } from "./ui/combobox";
-import { installUiCheckbox } from "./ui/checkbox";
 import { installUiPropertyFocus } from "./ui/property-focus";
 import { installUiPropertyRow } from "./ui/property-row";
 import { installUiSelect } from "./ui/select";
@@ -51,7 +50,7 @@ export function createDesignSystemRuntime(
     installUiAdaptiveSheets(),
     installUiPopover(),
     installUiIcons(),
-    installUiLinks(),
+    initializeComponentsTextLink,
     installUiTooltips(),
     installUiDialog(),
     installUiSegmentedControl(),
@@ -59,7 +58,6 @@ export function createDesignSystemRuntime(
     installUiTabs(),
     installUiComboboxPrimitives(),
     installUiCombobox(),
-    installUiCheckbox(),
     installUiPropertyFocus(),
     installUiPropertyRow(),
     installUiSelect(),

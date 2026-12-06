@@ -44,6 +44,7 @@ import type {
 import { baseCombobox, baseContextMenu, baseMenu, basePopover, baseUseRender, cva, initializeNpmDependency, loadJsxNamespace, loadReactDomNamespace, loadReactNamespace } from "../dependencies";
 import { accentColorNames, defineLiveExports, initializeOnce, toModuleNamespace } from "../module-helpers";
 import { asElement, COARSE_POINTER_QUERY_rG, createSafeMutationObserver, featureFlagContext, getCoarsePointerSnapshot, getSheetAvailableHeight, getSheetFrameHeight, getSheetMinimumHeight, getSheetPopupStyle, getSheetPositionerStyle, hasEditableSheetContent, inertElementProps, initializeAccentColors, initializeAdaptiveSheets, initializeAndroidCloseWatcher, initializeCoarsePointerStores, initializeDocumentFont, initializeElementAccess, initializeEventCallbacks, initializeFeatureFlags, initializeInputDismissalTracking, initializeIsomorphicLayoutEffect, initializeMediaQueryStores, initializePresentationMode, initializeReducedMotion, initializeSafeObservers, initializeSheetClassNames, initializeSheetDrag, initializeSheetStyles, initializeTransitionRunner, initializeVisualKeyboard, isEditableElement, isReducedMotion, MAX_SHEET_HEIGHT_FRACTION, mergeFeatureFlagNames, MIN_SHEET_HEIGHT_CSS, MIN_SHEET_HEIGHT_FRACTION, registerInputDismissalTracking, ResetSheetContexts, resetSheetDragStyle, runWithTransition, SHEET_COVERED_ATTRIBUTE, SHEET_DENSITY, SHEET_DRILLED_ATTRIBUTE, SHEET_PEELING_ATTRIBUTE, SHEET_SCROLL_ATTRIBUTE, SHEET_TREE_CLOSING_ATTRIBUTE, sheetBackdropClasses, sheetClipClasses, sheetContentCanGrow, sheetCoverContext, sheetDrillBodyClasses, sheetFrameContext, sheetOverflowBackgroundClasses, sheetParentContext, sheetPopupClasses, sheetPositioningOverrides, sheetSeparatorClasses, subscribeCoarsePointer, transparentSheetBackdropClasses, useAndroidCloseWatcher, useDocumentFont, useEventCallback, useIsomorphicLayoutEffect, useIsSheet, useMediaQuery__U, useOptionalEventCallback, useSheetState } from "./foundation";
+import { LinkRouterContext, useLinkRouter } from "@minedesign/cds/links";
 import { blurWithSafeRelatedTarget, cn, collisionPaddingContext, CollisionPaddingProvider, contextMenuContext, createMenuVirtualAnchor, createSheetUncoverGate, elevationSurfaceNames, getOverlayOwnerAncestors, getSurfaceClasses, Icon, IconSlot, initializeClassNames, initializeCollisionPadding, initializeExperimentalTheme, initializeIcons, initializeKeyboardContextMenuFocus, initializeLayers, initializeMenuContexts, initializeMenuScrollContent, initializeMergedRefs, initializePortalRoot, initializeSafeBlur, initializeSheetChrome, initializeSheetMeasurement, initializeSheetPopupHost, initializeSurfaces, initializeTextEntrySelector, initializeTranslations, isScrollContentReplacement, layerBaseContext, measureNaturalSheetHeight, menuRootIdentityContext, MenuScrollContent, menuSheetLabelsContext, menuTriggerContext, PortalRoot, registerOverlayOwner, SheetHandle, SheetPopupHost, SheetTitleBar, submenuStateContext, TEXT_ENTRY_SELECTOR, themeStoreContext, translationContext, useDefaultOverlayLayer, useDismissSheetOnForeignFocus, useExperimentalThemeStore, useKeyboardContextMenuInitialFocus, useMergedRefs, useOverlayLayer, useSheetPressedState, useSheetTextEntryFocus, useStableMergedRef, useTranslation, warnNestedMenuInitialFocus, warnNestedMenuLayerOffset } from "./interactions";
 
 var overlayOwnerResolvers: WeakMap<Element, () => FocusableElement | null>;
@@ -1158,100 +1159,10 @@ const initializeCdsPlatform: () => void = initializeOnce(() => {
   // MineDesign: the desktop app is told apart by Electron alone.
   desktopPlatformUserAgentPattern = /\bElectron\//i;
 });
-const MAX_LINK_DEBUG_WARNINGS: number = 50;
-const MAX_LINK_DEBUG_LENGTH: number = 120;
-var reportedLinkWarnings: Set<string>;
-const linkWarningLimitReached: boolean = false;
-const initializeLinkWarnings: () => void = initializeOnce(() => {
-  reportedLinkWarnings = new Set();
-});
-var linkWhitespacePattern: RegExp;
-const initializeHrefWhitespace: () => void = initializeOnce(() => {
-  linkWhitespacePattern = /[\t\n\r]/g;
-});
-var existingBrowsingContextNames: Set<string>;
-var unsafeLinkRelTokenPattern: RegExp;
-const initializeLinkTargets: () => void = initializeOnce(() => {
-  existingBrowsingContextNames = new Set(["_self", "_parent", "_top"]);
-  unsafeLinkRelTokenPattern = /^no(?:opener|referrer)$/i;
-});
-var reactCdsLink: typeof React;
-var cdsRouterContext: React.Context<Overlays.LinkRouter | undefined>;
-var forbiddenHrefControlCharacterPattern: RegExp;
-var leadingHrefWhitespacePattern: RegExp;
-var networkPathHrefPattern: RegExp;
-var rootRelativeHrefPattern: RegExp;
-var unrootedHrefPattern: RegExp;
-var relativePathDotSegmentPattern: RegExp;
-var dotSegmentPattern: RegExp;
-var encodedOrBackslashPathPattern: RegExp;
-var allowedHrefSchemePattern: RegExp;
-var androidIntentHrefPattern: RegExp;
-var editorHrefSchemePattern: RegExp;
-var allowedEditorHrefPattern: RegExp;
-var allowedIntentPropertyNames: Set<string>;
-var absoluteHrefPattern: RegExp;
-var trustedAnthropicDomains: string[];
-var trustedAndroidIntentPackages: Set<string>;
-const HTTPS_RELATIVE_HREF_BASE: string = "https://cds-relative-href.invalid";
-const HTTP_RELATIVE_HREF_BASE: string = "http://cds-relative-href.invalid";
-var linkEventPropNames: Layers.LinkEventName[];
-var linkPrefetchEventKinds: Record<Layers.LinkIntentEventName, boolean>;
-var linkPrefetchEventNames: Layers.LinkIntentEventName[];
-const initializeCdsLink: () => void = initializeOnce(() => {
-  initializeLinkWarnings();
-  initializeHrefWhitespace();
-  initializeLinkTargets();
-  reactCdsLink = toModuleNamespace(
-    loadReactNamespace(),
-    1,
-  );
-  cdsRouterContext = reactCdsLink.createContext<
-    Overlays.LinkRouter | undefined
-  >(undefined);
-  forbiddenHrefControlCharacterPattern = /[\x00-\x1f\x7f-\x9f]/;
-  leadingHrefWhitespacePattern = /^\s/;
-  networkPathHrefPattern = /^[/\\]{2}/;
-  rootRelativeHrefPattern = /^[/\\](?![/\\])/;
-  unrootedHrefPattern = /^[^/\\]/;
-  relativePathDotSegmentPattern = /\/(?:\.|%2e){1,2}(?:\/|$)/i;
-  dotSegmentPattern = /^(?:\.|%2e){1,2}$/i;
-  encodedOrBackslashPathPattern = /\\|%2e/i;
-  // MineDesign: the Claude app schemes (claude, claude-cli, claude-nest) are not link targets here.
-  allowedHrefSchemePattern = /^(?:https?|mailto|tel|slack|blob):/i;
-  androidIntentHrefPattern = /^intent:/i;
-  editorHrefSchemePattern = /^(?:vscode|cursor):/i;
-  // MineDesign: no first-party editor extensions; only VS Code settings links are followed.
-  allowedEditorHrefPattern =
-    /^vscode:\/\/settings\/[A-Za-z0-9][A-Za-z0-9_.-]*$/;
-  allowedIntentPropertyNames = new Set([
-    "scheme",
-    "package",
-    "S.browser_fallback_url",
-  ]);
-  absoluteHrefPattern = /^(?:[a-z][a-z\d+.-]*:|\/\/)/i;
-  // MineDesign: no first-party web domains or Android apps; every external link is treated as "other".
-  trustedAnthropicDomains = [];
-  trustedAndroidIntentPackages = new Set();
-  linkEventPropNames = [
-    "onClick",
-    "onPointerEnter",
-    "onPointerLeave",
-    "onPointerDown",
-    "onFocus",
-    "onBlur",
-  ];
-  linkPrefetchEventKinds = {
-    onPointerEnter: true,
-    onPointerLeave: false,
-    onPointerDown: true,
-    onFocus: true,
-    onBlur: false,
-  };
-  linkPrefetchEventNames = Object.keys(
-    linkPrefetchEventKinds,
-  ) as Layers.LinkIntentEventName[];
-});
+// 链接净化与路由已移至共享 cds/links；保留空初始化供既有调用方沿用原调用时机。
+const initializeCdsLink: () => void = () => {};
+const initializeHrefWhitespace: () => void = () => {};
+const initializeLinkTargets: () => void = () => {};
 const initializeElementWindow: () => void = () => {};
 var reactCdsRoot: typeof React;
 var jsxCdsRoot: typeof import("react/jsx-runtime");
@@ -3025,505 +2936,6 @@ function detectCdsPlatform(): Layers.CdsPlatform {
     return "web";
   }
 }
-function reportLinkSanitizationDebug(
-  originalHref: string,
-  sanitizedHref: string,
-  reason: string,
-): void {
-  return;
-}
-function truncateLinkDebugValue(items: string): string {
-  if (items.length <= MAX_LINK_DEBUG_LENGTH) {
-    return items;
-  }
-  let value = items.charCodeAt(119),
-    cutoff = value >= 55296 && value <= 56319 ? 119 : MAX_LINK_DEBUG_LENGTH;
-  return `${items.slice(0, cutoff)}…`;
-}
-function normalizeHrefWhitespace(href: string): string {
-  let value = href.replace(linkWhitespacePattern, ""),
-    index = 0,
-    length = value.length;
-  while (index < length && value.charCodeAt(index) <= 32) {
-    index++;
-  }
-  while (length > index && value.charCodeAt(length - 1) <= 32) {
-    length--;
-  }
-  if (index === 0 && length === value.length) {
-    return value;
-  } else {
-    return value.slice(index, length);
-  }
-}
-function isSanitizedHrefFallback(
-  originalHref: string | undefined,
-  sanitizedHref: string | undefined,
-): boolean {
-  return (
-    sanitizedHref === "#" &&
-    originalHref !== undefined &&
-    normalizeHrefWhitespace(originalHref) !== "#"
-  );
-}
-function opensInSeparateBrowsingContext(
-  target: string | null | undefined,
-): boolean {
-  return !!target && !existingBrowsingContextNames.has(target.toLowerCase());
-}
-function normalizeLinkRel(
-  target: string | null | undefined,
-  rel: string | null | undefined,
-  getDefaultRel: () => string,
-): string | undefined {
-  if (!opensInSeparateBrowsingContext(target)) {
-    return rel ?? undefined;
-  }
-  if (rel === undefined || rel === null) {
-    return getDefaultRel();
-  }
-  let value = rel
-    .split(/\s+/)
-    .filter(
-      (token: string) => token !== "" && token.toLowerCase() !== "opener",
-    );
-  if (
-    !value.some((token: string) => unsafeLinkRelTokenPattern.test(token))
-  ) {
-    value.push("noopener");
-  }
-  return value.join(" ");
-}
-function useCdsRouter(): Overlays.LinkRouter | undefined {
-  return reactCdsLink.useContext(cdsRouterContext);
-}
-function sanitizeHref(href: string | undefined): string | undefined {
-  if (!href) {
-    return href;
-  }
-  let value = normalizeHrefWhitespace(href);
-  if (forbiddenHrefControlCharacterPattern.test(value)) {
-    return rejectUnsafeHref(value, uiMessage("design-system.overlays.itContainsAControlCharacter"));
-  }
-  if (leadingHrefWhitespacePattern.test(value)) {
-    return rejectUnsafeHref(
-      value,
-      uiMessage("design-system.overlays.itStartsWithWhitespaceThe"),
-    );
-  }
-  if (absoluteHrefPattern.test(value)) {
-    if (value.startsWith("//")) {
-      return value;
-    }
-    if (androidIntentHrefPattern.test(value)) {
-      if (isAllowedAndroidIntentHref(value)) {
-        return value;
-      } else {
-        return rejectUnsafeHref(
-          value,
-          uiMessage("design-system.overlays.onlyAnAnthropicAndroidApp"),
-        );
-      }
-    }
-    if (editorHrefSchemePattern.test(value)) {
-      if (isAllowedEditorHref(value)) {
-        return value;
-      } else {
-        return rejectUnsafeHref(
-          value,
-          uiMessage("design-system.overlays.onlyAnAnthropicExtensionS"),
-        );
-      }
-    }
-    if (!allowedHrefSchemePattern.test(value)) {
-      return rejectUnsafeHref(
-        value,
-        uiMessage("design-system.overlays.itsSchemeIsNotOne"),
-      );
-    }
-    return value;
-  }
-  return validateRelativeHref(value);
-}
-function rejectUnsafeHref(href: string, reason: string): string {
-  reportLinkSanitizationDebug(href, "#", reason);
-  return "#";
-}
-function validateRelativeHref(href: string): string {
-  let value = networkPathHrefPattern.test(href);
-  try {
-    let parsedUrl = new URL(href, HTTPS_RELATIVE_HREF_BASE),
-      resolvedPath =
-        parsedUrl.pathname.replace(/^\/{2,}/, "/") + parsedUrl.search + parsedUrl.hash;
-    if (
-      value ||
-      parsedUrl.origin !== HTTPS_RELATIVE_HREF_BASE ||
-      parsedUrl.pathname.startsWith("//")
-    ) {
-      reportLinkSanitizationDebug(
-        href,
-        resolvedPath,
-        value || parsedUrl.origin !== HTTPS_RELATIVE_HREF_BASE
-          ? "it reads as a path but names a host"
-          : "its dot segments resolve to a path that would re-read as protocol-relative",
-      );
-      return resolvedPath;
-    }
-    if (hasUnsafeRelativePath(href)) {
-      reportLinkSanitizationDebug(
-        href,
-        resolvedPath,
-        "its path has a backslash or dot segment, which the browser resolves before navigating",
-      );
-      return resolvedPath;
-    }
-    let originalPath = getHrefPathBeforeQuery(href);
-    if (
-      unrootedHrefPattern.test(href) &&
-      encodedOrBackslashPathPattern.test(originalPath) &&
-      !parsedUrl.pathname.startsWith("//")
-    ) {
-      let normalizedPath = originalPath
-        .replaceAll("\\", "/")
-        .split("/")
-        .map((segment: string) =>
-          dotSegmentPattern.test(segment)
-            ? segment.replace(/%2e/gi, ".")
-            : segment,
-        )
-        .join("/");
-      if (normalizedPath !== originalPath) {
-        let normalizedHref = normalizedPath + href.slice(originalPath.length);
-        reportLinkSanitizationDebug(
-          href,
-          normalizedHref,
-          "its path has a backslash or a %2e-spelled dot segment, which the browser reads as a plain slash or dot",
-        );
-        return normalizedHref;
-      }
-    }
-  } catch {
-    if (value) {
-      return rejectUnsafeHref(
-        href,
-        uiMessage("design-system.overlays.itNamesAHostThis"),
-      );
-    }
-  }
-  return href;
-}
-function hasUnsafeRelativePath(path: string): boolean {
-  if (!rootRelativeHrefPattern.test(path)) {
-    return false;
-  }
-  let value = getHrefPathBeforeQuery(path);
-  return value.includes("\\") || relativePathDotSegmentPattern.test(value);
-}
-function getHrefPathBeforeQuery(href: string): string {
-  let value = href.search(/[?#]/);
-  if (value < 0) {
-    return href;
-  } else {
-    return href.slice(0, value);
-  }
-}
-function isAllowedEditorHref(href: string): boolean {
-  return allowedEditorHrefPattern.test(
-    href.replace(editorHrefSchemePattern, (scheme: string) =>
-      scheme.toLowerCase(),
-    ),
-  );
-}
-function isAllowedAndroidIntentHref(href: string): boolean {
-  if (!androidIntentHrefPattern.test(href)) {
-    return false;
-  }
-  let value = href.indexOf("#");
-  if (value < 0 || href.indexOf("#", value + 1) >= 0) {
-    return false;
-  }
-  let intentFragment = href.slice(value + 1);
-  if (!intentFragment.startsWith("Intent;") || !intentFragment.endsWith(";end")) {
-    return false;
-  }
-  let properties = intentFragment.slice(7, -4),
-    entries = new Map<string, string>();
-  for (let property of properties.split(";")) {
-    let separatorIndex = property.indexOf("=");
-    if (separatorIndex <= 0) {
-      return false;
-    }
-    let propertyName = property.slice(0, separatorIndex);
-    if (entries.has(propertyName) || !allowedIntentPropertyNames.has(propertyName)) {
-      return false;
-    }
-    entries.set(propertyName, property.slice(separatorIndex + 1));
-  }
-  let entry = entries.get("package");
-  if (
-    entry === undefined ||
-    !trustedAndroidIntentPackages.has(entry) ||
-    entries.get("scheme") !== "https"
-  ) {
-    return false;
-  }
-  let fallbackUrl = entries.get("S.browser_fallback_url");
-  if (fallbackUrl === undefined) {
-    return true;
-  }
-  try {
-    return new URL(decodeURIComponent(fallbackUrl)).protocol === "https:";
-  } catch {
-    return false;
-  }
-}
-function classifyHrefOrigin(href: string, baseOrigin: string): HrefOrigin {
-  let value: URL;
-  try {
-    value = new URL(href, baseOrigin);
-  } catch {
-    return "other";
-  }
-  if (value.origin === baseOrigin) {
-    return "relative";
-  }
-  if (value.protocol !== "https:" && value.protocol !== "http:") {
-    return "other";
-  }
-  let hostname = value.hostname;
-  if (
-    trustedAnthropicDomains.some(
-      (trustedDomain: string) =>
-        hostname === trustedDomain || hostname.endsWith("." + trustedDomain),
-    )
-  ) {
-    return "first-party";
-  } else {
-    return "other";
-  }
-}
-function isOriginStableHref(href: string | undefined): boolean {
-  if (!href) {
-    return false;
-  }
-  let value = classifyHrefOrigin(href, HTTPS_RELATIVE_HREF_BASE);
-  return (
-    value !== "other" &&
-    value === classifyHrefOrigin(href, HTTP_RELATIVE_HREF_BASE)
-  );
-}
-function getSeparateContextRel(href: string | undefined): string {
-  if (isOriginStableHref(href)) {
-    return "noopener";
-  } else {
-    return "noopener noreferrer";
-  }
-}
-function getAutomaticLinkRel(
-  href: string | undefined,
-  target: string | null | undefined,
-): string | undefined {
-  let value = sanitizeHref(href);
-  if (opensInSeparateBrowsingContext(target)) {
-    return getSeparateContextRel(value);
-  }
-  if (isOriginStableHref(value)) {
-    return undefined;
-  } else {
-    return "noreferrer";
-  }
-}
-function isSameOriginHref(href: string): boolean {
-  if (typeof window === "undefined") {
-    return false;
-  }
-  try {
-    let value = new URL(href, window.location.href);
-    return (
-      value.origin !== "null" &&
-      value.protocol === window.location.protocol &&
-      value.origin === window.location.origin
-    );
-  } catch {
-    return false;
-  }
-}
-function shouldHandleLinkWithRouter(event: Layers.LinkCandidate): boolean {
-  if (!event.router || !event.href || event.href.startsWith("#")) {
-    return false;
-  }
-  if (event.target && event.target.toLowerCase() !== "_self") {
-    return false;
-  }
-  if (
-    event.download !== null &&
-    event.download !== undefined &&
-    event.download !== false
-  ) {
-    return false;
-  }
-  return isSameOriginHref(event.href);
-}
-function normalizeRouterHref(href: string): string {
-  if (!absoluteHrefPattern.test(href)) {
-    return href;
-  }
-  let value = new URL(href, window.location.href);
-  return value.pathname.replace(/^\/{2,}/, "/") + value.search + value.hash;
-}
-function isModifiedLinkClick(clickEvent: Layers.LinkClickEvent): boolean {
-  return (
-    clickEvent.defaultPrevented ||
-    clickEvent.button !== 0 ||
-    clickEvent.metaKey ||
-    clickEvent.ctrlKey ||
-    clickEvent.shiftKey ||
-    clickEvent.altKey
-  );
-}
-function pickLinkEventProps(
-  linkProps: Overlays.RouterEvents,
-): Overlays.RouterEvents {
-  let value = linkProps,
-    state: Layers.LinkEvents = {};
-  for (let eventName of linkEventPropNames) {
-    if (value[eventName] !== undefined) {
-      state[eventName] = value[eventName];
-    }
-  }
-  return state;
-}
-function omitLinkEventProps<Props extends Overlays.RouterEvents>(
-  props: Props,
-): Omit<Props, Layers.LinkEventName> {
-  let state = {
-    ...props,
-  };
-  for (let value of linkEventPropNames) {
-    delete state[value];
-  }
-  return state;
-}
-function composeLinkEventHandlers<
-  Event extends React.SyntheticEvent<HTMLElement>,
->(
-  userHandler: React.EventHandler<Event> | undefined,
-  routerHandler: React.EventHandler<Event> | undefined,
-  respectDefaultPrevented?: boolean,
-): ((event: Event) => void) | undefined {
-  if (!routerHandler) {
-    return userHandler;
-  }
-  return (event: Event) => {
-    userHandler?.(event);
-    if (!respectDefaultPrevented || !event.defaultPrevented) {
-      routerHandler(event);
-    }
-  };
-}
-function useCdsLink({
-  href: href,
-  routerOptions: routerOptions,
-  target: target,
-  rel: rel,
-  download: download,
-  onClick: onClick,
-  onPointerEnter: onPointerEnter,
-  onPointerLeave: onPointerLeave,
-  onPointerDown: onPointerDown,
-  onFocus: onFocus,
-  onBlur: onBlur,
-}: Overlays.LinkInput): Overlays.LinkAttributes {
-  let router = useCdsRouter(),
-    safeHref = sanitizeHref(href),
-    hrefRejected = isSanitizedHrefFallback(href, safeHref),
-    safeTarget = hrefRejected ? undefined : target,
-    safeDownload = hrefRejected ? undefined : download,
-    resolvedHref =
-      router?.resolveHref &&
-      safeHref &&
-      !safeHref.startsWith("#") &&
-      !absoluteHrefPattern.test(safeHref)
-        ? router.resolveHref(safeHref)
-        : safeHref,
-    hasRouter = router !== undefined,
-    routerHref = reactCdsLink.useMemo(() => {
-      let state = {
-        href: safeHref,
-        target: safeTarget,
-        download: safeDownload,
-        router: hasRouter,
-      };
-      if (shouldHandleLinkWithRouter(state)) {
-        return normalizeRouterHref(state.href!);
-      } else {
-        return undefined;
-      }
-    }, [safeHref, safeTarget, safeDownload, hasRouter]),
-    handleClick = reactCdsLink.useCallback(
-      (event: React.MouseEvent<HTMLElement>) => {
-        onClick?.(event);
-        if (
-          isModifiedLinkClick(event) ||
-          routerHref === undefined ||
-          !router
-        ) {
-          return;
-        }
-        event.preventDefault();
-        router.navigate(routerHref, routerOptions);
-      },
-      [onClick, routerHref, router, routerOptions],
-    ),
-    intentHandlers = router?.intentHandlers,
-    routerIntentHandlers = reactCdsLink.useMemo(
-      () =>
-        intentHandlers && routerHref !== undefined
-          ? intentHandlers(routerHref)
-          : undefined,
-      [intentHandlers, routerHref],
-    ),
-    combinedIntentHandlers = reactCdsLink.useMemo(() => {
-      let state = {
-          onPointerEnter: onPointerEnter,
-          onPointerLeave: onPointerLeave,
-          onPointerDown: onPointerDown,
-          onFocus: onFocus,
-          onBlur: onBlur,
-        },
-        prefetchHandlers: Layers.LinkEvents = {};
-      for (let value of linkPrefetchEventNames) {
-        let composedHandler = composeLinkEventHandlers<
-          React.SyntheticEvent<HTMLElement>
-        >(
-          state[value],
-          routerIntentHandlers?.[value],
-          linkPrefetchEventKinds[value],
-        );
-        if (composedHandler) {
-          prefetchHandlers[value] = composedHandler;
-        }
-      }
-      return prefetchHandlers;
-    }, [
-      routerIntentHandlers,
-      onPointerEnter,
-      onPointerLeave,
-      onPointerDown,
-      onFocus,
-      onBlur,
-    ]);
-  return {
-    href: resolvedHref,
-    target: safeTarget,
-    rel: normalizeLinkRel(safeTarget, rel, () =>
-      getSeparateContextRel(resolvedHref),
-    ),
-    download: safeDownload,
-    onClick: handleClick,
-    ...combinedIntentHandlers,
-  };
-}
 function getElementWindow(
   element: Element | null | undefined,
 ): Window | undefined {
@@ -3878,7 +3290,7 @@ function CdsRoot({
     parentPlatform = reactCdsRoot.useContext(platformContext),
     parentFont = reactCdsRoot.useContext(fontContext),
     parentPageBackground = reactCdsRoot.useContext(pageBackgroundContext),
-    parentRouter = useCdsRouter(),
+    parentRouter = useLinkRouter(),
     parentLabels = reactCdsRoot.useContext(translationContext),
     parentDensityOverride = reactCdsRoot.useContext(densityOverrideContext),
     densityOverride = experimental?.densityOverride ?? parentDensityOverride,
@@ -4054,7 +3466,7 @@ function CdsRoot({
                   value={resolvedSurfaceBackground}
                 >
                   <localeContext.Provider value={resolvedLocale}>
-                    <cdsRouterContext.Provider value={resolvedRouter}>
+                    <LinkRouterContext.Provider value={resolvedRouter}>
                       <translationContext.Provider
                         value={resolvedLabels}
                       >
@@ -4076,7 +3488,7 @@ function CdsRoot({
                           </densityOverrideContext.Provider>
                         </naturalImageTilesContext.Provider>
                       </translationContext.Provider>
-                    </cdsRouterContext.Provider>
+                    </LinkRouterContext.Provider>
                   </localeContext.Provider>
                 </surfaceBackgroundContext.Provider>
               </pageBackgroundContext.Provider>
@@ -4088,21 +3500,13 @@ function CdsRoot({
   );
 }
 export {
-  absoluteHrefPattern,
-  allowedEditorHrefPattern,
-  allowedHrefSchemePattern,
-  allowedIntentPropertyNames,
-  androidIntentHrefPattern,
   arePopupPlacementsEqual,
   calculateScrollbarThickness,
   canDelayModalInertRelease,
   CdsRoot,
-  cdsRouterContext,
-  classifyHrefOrigin,
   classifyOpenInputType,
   closestWithinElement,
   colorModeStoreContext,
-  composeLinkEventHandlers,
   contextMenuPopupClasses,
   ContextMenuPopupFrame,
   ContextMenuSheetBackdrop,
@@ -4121,19 +3525,13 @@ export {
   desktopPlatformUserAgentPattern,
   detectCdsPlatform,
   DOCUMENT_NODE_TYPE,
-  dotSegmentPattern,
   DRAGGABLE_ELEMENT_SELECTOR,
-  editorHrefSchemePattern,
   ELECTRON_USER_AGENT_TOKEN,
   elementHasUnavailableWindow,
   elementIsWithin,
-  encodedOrBackslashPathPattern,
-  existingBrowsingContextNames,
   findOverlayPortalContainer,
   fontContext,
-  forbiddenHrefControlCharacterPattern,
   FORM_POINTER_FOCUS_SELECTOR,
-  getAutomaticLinkRel,
   getCoarsePointerServerSnapshot,
   getConnectedElementWindow,
   getControlSizeAttributes,
@@ -4142,11 +3540,9 @@ export {
   getElementWindow,
   getFalseSheetImplementationSnapshot,
   getFocusedElement,
-  getHrefPathBeforeQuery,
   getMonospaceOverrideStyle,
   getNullSheetImplementationSnapshot,
   getPassiveOffSnapshot,
-  getSeparateContextRel,
   getSheetImplementationFailedSnapshot,
   getSheetImplementationLoadedSnapshot,
   getSheetImplementationSnapshot,
@@ -4155,11 +3551,8 @@ export {
   getWebPlatformSnapshot,
   hasCdsHtmlFontSizing,
   hasMigratedHtmlFontSizing,
-  hasUnsafeRelativePath,
   heldPopupClasses,
   heldPositionerClasses,
-  HTTP_RELATIVE_HREF_BASE,
-  HTTPS_RELATIVE_HREF_BASE,
   inertExcludedTags,
   initializeCdsLink,
   initializeCdsPlatform,
@@ -4170,7 +3563,6 @@ export {
   initializeElementWindow,
   initializeHrefWhitespace,
   initializeLinkTargets,
-  initializeLinkWarnings,
   initializeMenuItemVariants,
   initializeMenuOpener,
   initializeMenuOverlayRegistration,
@@ -4191,15 +3583,9 @@ export {
   initializeStablePopupPlacement,
   INTERACTIVE_CLICK_TARGET_SELECTOR,
   interceptEscapeForInnerOverlay,
-  isAllowedAndroidIntentHref,
-  isAllowedEditorHref,
   isCanceledOpenWithinTrigger,
   isDocumentCurrentTarget,
-  isModifiedLinkClick,
-  isOriginStableHref,
   isPortalRootContext,
-  isSameOriginHref,
-  isSanitizedHrefFallback,
   isScrollbarPointerPosition,
   isSheetImplementationLoaded,
   isSurfaceToken,
@@ -4212,19 +3598,11 @@ export {
   jsxMenuSheetPopup,
   jsxPassiveOpen,
   jsxPopoverSheetBody,
-  leadingHrefWhitespacePattern,
-  linkEventPropNames,
-  linkPrefetchEventKinds,
-  linkPrefetchEventNames,
-  linkWarningLimitReached,
-  linkWhitespacePattern,
   loadedSheetImplementation,
   loadSheetImplementation,
   localeContext,
   makeOutsidePortalInert,
   matchesWindowMediaQuery,
-  MAX_LINK_DEBUG_LENGTH,
-  MAX_LINK_DEBUG_WARNINGS,
   MAX_OVERLAY_OWNER_DEPTH,
   menuItemDescriptionPaddingClass,
   menuItemVariants,
@@ -4241,15 +3619,9 @@ export {
   modalInertRefCounts,
   monospaceFontContext,
   naturalImageTilesContext,
-  networkPathHrefPattern,
   normalizeColorMode,
-  normalizeHrefWhitespace,
-  normalizeLinkRel,
-  normalizeRouterHref,
-  omitLinkEventProps,
   opaqueTintOverrides,
   OPEN_OVERLAY_SELECTOR_VQ5,
-  opensInSeparateBrowsingContext,
   OVERLAY_ATTRIBUTE,
   overlayOwnerResolvers,
   overlayStackContext,
@@ -4264,7 +3636,6 @@ export {
   PassiveOpenKeyboardBridge,
   passiveOpenModifierKeys,
   passiveOpenStateContext,
-  pickLinkEventProps,
   placementNeedsBottomHold,
   platformContext,
   PopoverSheetBackdrop,
@@ -4273,7 +3644,6 @@ export {
   portalDensityContext,
   preloadSheetImplementation,
   preventModalTabNavigation,
-  reactCdsLink,
   reactCdsRoot,
   reactClickToFocus,
   reactContextMenuPopup,
@@ -4290,11 +3660,7 @@ export {
   reactSheetImplementation,
   reactStablePopupPlacement,
   readPopupPlacement,
-  rejectUnsafeHref,
-  relativePathDotSegmentPattern,
   releaseInertAfterPaint,
-  reportedLinkWarnings,
-  reportLinkSanitizationDebug,
   resolveConnectedRefElement,
   resolveFinalFocusTarget,
   resolvePassiveFinalFocus,
@@ -4302,9 +3668,7 @@ export {
   restorePassiveOverlayFocus,
   rootElementContext,
   rootPortalContainerContext,
-  rootRelativeHrefPattern,
   sanitizeCssBackground,
-  sanitizeHref,
   SELECT_ELEMENT_SELECTOR,
   sheetImplementationFailed,
   sheetImplementationGeneration,
@@ -4312,7 +3676,6 @@ export {
   sheetImplementationRequests,
   sheetImplementationSubscribers,
   shouldAllowPopupPointerFocus,
-  shouldHandleLinkWithRouter,
   subscribePassiveOpenNoop,
   subscribePlatformNoop,
   subscribeRootCoarsePointer,
@@ -4320,17 +3683,10 @@ export {
   surfaceBackgroundContext,
   surfaceTokenNames,
   TOUCH_DEVICE_QUERY,
-  truncateLinkDebugValue,
-  trustedAndroidIntentPackages,
-  trustedAnthropicDomains,
   unchangedPopupProps,
   uncoverParentMenuSheet,
-  unrootedHrefPattern,
-  unsafeLinkRelTokenPattern,
   useCaptureOverlayOpener,
-  useCdsLink,
   useCdsLocale,
-  useCdsRouter,
   useClickToFocus,
   useColorMode,
   useDensity,
@@ -4360,7 +3716,6 @@ export {
   useStablePopupPlacement,
   useSurfaceBackground,
   useTrackedMenuTrigger,
-  validateRelativeHref,
 };
 export function installUiOverlays(): () => void {
   return () => {

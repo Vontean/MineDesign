@@ -22,7 +22,7 @@ import { DisabledReasonTooltip } from "../ui/avatars";
 import { Button } from "../ui/buttons";
 import { ContrastCaption, ContrastMark } from "../ui/color/contrast-controls";
 import { colorContrastResults, contrastRatioReadout, parseContrastColor, worstContrastResult } from "../ui/color/contrast";
-import { TextLink } from "../ui/links";
+import { TextLink } from "@minedesign/cds/components/text-link";
 import { joinClassNames } from "../ui/property-icons";
 import { ColorChip, ColorTextPropertyRow } from "../ui/property-rows";
 
