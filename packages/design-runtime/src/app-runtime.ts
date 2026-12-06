@@ -302,7 +302,6 @@ import { installEditorToolbarScroller } from "./editor/toolbar/scroller";
 import { installEditorToolbarPublishControls } from "./editor/toolbar/publish-controls";
 import { installEditorToolbarToolbar } from "./editor/toolbar/toolbar";
 import { installCanvasPendingArtboards } from "./canvas/pending-artboards";
-import { installCanvasPictureDropGhost } from "./canvas/picture-drop-ghost";
 import { installEditorHooksLatestCallback } from "./editor/hooks/latest-callback";
 import { installEditorVectorPathEditing } from "./editor/vector/path-editing";
 import { installEditorVectorUseVectorEditor } from "./editor/vector/use-vector-editor";
@@ -849,7 +848,6 @@ export function createDesignRuntime(
     installEditorToolbarPublishControls(),
     installEditorToolbarToolbar(),
     installCanvasPendingArtboards(),
-    installCanvasPictureDropGhost(),
     installEditorHooksLatestCallback(),
     installEditorVectorPathEditing(),
     installEditorVectorUseVectorEditor(),
