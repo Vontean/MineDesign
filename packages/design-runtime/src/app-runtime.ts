@@ -83,15 +83,12 @@ import { installEditorModelDomText } from "./editor/model/dom-text";
 import { installEditorModelLabels } from "./editor/model/labels";
 import { installEditorModelDcEditorModel } from "./editor/model/dc-editor-model";
 import { installEditorModelDirectives } from "./editor/model/directives";
-import { installEditorHtmlEscaping } from "./editor/html/escaping";
 import { installEditorTypographyFontVariants } from "./editor/typography/font-variants";
 import { installEditorSvgArrowProperties } from "./editor/svg/arrow-properties";
 import { installEditorInspectorStyleMetadata } from "./editor/inspector/style-metadata";
 import { installEditorInspectorElement } from "./editor/inspector/element";
 import { installEditorInspectorSelection } from "./editor/inspector/selection";
 import { installEditorTypographyCensus } from "./editor/typography/census";
-import { installEditorHtmlDcDocument } from "./editor/html/dc-document";
-import { installEditorHtmlDcProps } from "./editor/html/dc-props";
 import { installEditorLayoutInsets } from "./editor/layout/insets";
 import { installEditorClipboardHtmlSanitization } from "./editor/clipboard/html-sanitization";
 import { installEditorClipboardLayoutSnapshots } from "./editor/clipboard/layout-snapshots";
@@ -450,15 +447,12 @@ export function createDesignRuntime(
     installEditorModelLabels(),
     installEditorModelDcEditorModel(),
     installEditorModelDirectives(),
-    installEditorHtmlEscaping(),
     installEditorTypographyFontVariants(),
     installEditorSvgArrowProperties(),
     installEditorInspectorStyleMetadata(),
     installEditorInspectorElement(),
     installEditorInspectorSelection(),
     installEditorTypographyCensus(),
-    installEditorHtmlDcDocument(),
-    installEditorHtmlDcProps(),
     installEditorLayoutInsets(),
     installEditorClipboardHtmlSanitization(),
     installEditorClipboardLayoutSnapshots(),
