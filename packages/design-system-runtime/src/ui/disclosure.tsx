@@ -11,7 +11,8 @@ import { designSystemCollapsibleVariants } from "@minedesign/cds/editor-variants
 import { toModuleNamespace } from "../module-helpers";
 import { initializeDisabledReason, initializeDisabledReasonDebug, initializeShortcuts, initializeTooltip, initializeTooltipContext } from "./avatars";
 import { initializeElementAccess } from "./foundation";
-import { initializeClassNames, initializeIcons, initializeLayers, initializeMergedRefs, initializeRemScale } from "./interactions";
+import { initializeClassNames } from "@minedesign/cds/theme/class-names";
+import { initializeIcons, initializeLayers, initializeMergedRefs, initializeRemScale } from "./interactions";
 import { initializeCdsLink, initializeCdsRoot } from "./overlays";
 
 const reactDOMClientForUiDisclosure: typeof import("react-dom/client") = toModuleNamespace(

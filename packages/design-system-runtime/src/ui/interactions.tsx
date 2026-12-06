@@ -19,15 +19,12 @@ import {
   lucideIcons,
   lucideRotations,
 } from "@minedesign/cds/components/lucide-icons";
-import { cn } from "@minedesign/cds/theme/class-names";
+import { cn, initializeClassNames } from "@minedesign/cds/theme/class-names";
 import { clsx, initializeNpmDependency, loadJsxNamespace, loadReactNamespace } from "../dependencies";
 import { initializeOnce, toModuleNamespace } from "../module-helpers";
-import { asElement, createSafeMutationObserver, initializeDocumentFont, initializeElementAccess, initializeEventCallbacks, initializeFeatureFlags, initializeInputDismissalTracking, initializeIsomorphicLayoutEffect, initializeSafeObservers, initializeThemeTokenManifest, SHEET_SCROLL_ATTRIBUTE, themeTokenManifest, trackInputForElement, useDocumentFont, useEventCallback, useFeatureFlagAttribute, useIsomorphicLayoutEffect } from "./foundation";
+import { asElement, createSafeMutationObserver, initializeDocumentFont, initializeElementAccess, initializeEventCallbacks, initializeFeatureFlags, initializeInputDismissalTracking, initializeIsomorphicLayoutEffect, initializeSafeObservers, SHEET_SCROLL_ATTRIBUTE, trackInputForElement, useDocumentFont, useEventCallback, useFeatureFlagAttribute, useIsomorphicLayoutEffect } from "./foundation";
 import { getControlSizeAttributes, getMonospaceOverrideStyle, getSurfaceBackgroundStyle, initializeCdsRoot, isPortalRootContext, MAX_OVERLAY_OWNER_DEPTH, overlayOwnerResolvers, portalDensityContext, surfaceBackgroundContext, useColorMode, useDensity, useFont, useMonospaceFont, usePageBackground, usePlatform, useRootElement, useRootWindow, useSurfaceBackground } from "./overlays";
 
-const initializeClassNames: () => void = initializeOnce(() => {
-  initializeThemeTokenManifest();
-});
 var reactTranslations: typeof React;
 var translationContext: React.Context<I.TranslationResolver | undefined>;
 const initializeTranslations: () => void = initializeOnce(() => {
@@ -2324,7 +2321,6 @@ export {
   iconSizes,
   IconSlot,
   iconWeightBounds,
-  initializeClassNames,
   initializeCloseOnActivityHide,
   initializeCollisionPadding,
   initializeElementNamespaces,
