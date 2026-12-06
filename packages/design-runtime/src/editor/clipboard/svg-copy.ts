@@ -226,6 +226,3 @@ export {
   svgCopyErrorMessage,
   writeClipboardSvg,
 };
-export function installEditorClipboardSvgCopy(): () => void {
-  return () => {};
-}

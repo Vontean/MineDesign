@@ -7,7 +7,11 @@ import { parseDcHtmlDocument } from "../html/dc-document";
 import { getDcPropsJson, setDcPropsJson } from "../html/dc-props";
 import { toParserHtml } from "../html/tag-normalization";
 
-var ClipboardHtmlPlacementHtml: Dynamic;
+const ClipboardHtmlPlacementHtml: Dynamic = `<!doctype html>
+<html>
+<head><meta charset="utf-8"><script src="./support.js"><\/script></head>
+<body>
+<x-dc>`;
 function positionPastedHtml(
   html?: string,
   placement?: Dynamic,
@@ -200,12 +204,3 @@ export {
   stripPrivateDcProps,
   unpositionPastedHtml,
 };
-export function installEditorClipboardHtmlPlacement(): () => void {
-  return () => {
-    ClipboardHtmlPlacementHtml = `<!doctype html>
-<html>
-<head><meta charset="utf-8"><script src="./support.js"><\/script></head>
-<body>
-<x-dc>`;
-  };
-}

@@ -3,8 +3,8 @@ import {
   type Dynamic,
 } from "../../runtime-types";
 
-var StyleValue: Dynamic;
-var InsertFileDropsConstant: Dynamic;
+const StyleValue: Dynamic = "style.";
+let InsertFileDropsConstant: Dynamic = 0;
 function createDropMarker(src?: Dynamic): Dynamic {
   return `${src}#drop${++InsertFileDropsConstant}`;
 }
@@ -154,9 +154,3 @@ export {
   insertUploadedFiles,
   StyleValue,
 };
-export function installEditorInsertFileDrops(): () => void {
-  return () => {
-    StyleValue = "style.";
-    InsertFileDropsConstant = 0;
-  };
-}

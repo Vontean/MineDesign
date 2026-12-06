@@ -1,5 +1,4 @@
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { installEditorCssTransforms } from "../css/transforms";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { selectionActionFailureMessage } from "./actions";
 import { containsUneditableSelection, copySelectedElementsHtml, promoteSvgShapeToRoot, selectedElementsInDocumentOrder, selectedRootElementIds } from "./element-order";
 import { ancestorTransformScale, canMovePositionedSelection, hasPositionedSelectionAxes, nudgeModelSelection } from "./nudge";
@@ -16,8 +15,6 @@ import {
 
 // 样式元数据的 install 依赖整个运行时，这里只需要 SVG 形状标签表
 vi.mock("../inspector/style-metadata", () => ({ svgShapeTags: new Set(["path", "rect", "circle"]) }));
-// 变换解析的常量由 install 赋值
-beforeAll(() => installEditorCssTransforms()());
 afterEach(() => vi.unstubAllGlobals());
 
 // 1 ─ 2 ─ 3、4（顶层）；5 是 1 的子元素；6 是 helmet

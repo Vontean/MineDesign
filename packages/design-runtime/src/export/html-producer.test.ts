@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { installEditorHtmlEscaping } from "../editor/html/escaping";
 import {
   explainSkippedGoogleFontAssets,
   exportedCanvasOverviewHtml,
@@ -7,8 +6,6 @@ import {
   selectHtmlExportArtboards,
   standaloneExportFilename,
 } from "./html-producer";
-
-installEditorHtmlEscaping()();
 
 const board = (file: string, extra: Record<string, unknown> = {}) => ({
   file,

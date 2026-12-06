@@ -12,7 +12,7 @@ import { joinClassNames } from "./overlay-state";
 import { jsxForDocumentLoadGate, reactForDocumentLoadGate } from "../session-strip/reveal";
 
 const ChromeLoadingLabel = (): string => uiMessage("inspector.loading.theLatestContentFailedTo");
-var ChromeLoadingDelayMs: Dynamic;
+const ChromeLoadingDelayMs: Dynamic = 100;
 function ChromeSkeleton({ className: className }: Dynamic): Dynamic {
   useUiLocale();
   return (
@@ -164,8 +164,3 @@ export {
   ChromeTextSkeleton,
   DocumentLoadGate,
 };
-export function installEditorChromeLoading(): () => void {
-  return () => {
-    ChromeLoadingDelayMs = 100;
-  };
-}

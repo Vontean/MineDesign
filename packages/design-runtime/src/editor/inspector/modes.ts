@@ -3,7 +3,7 @@ import {
   type Dynamic,
 } from "../../runtime-types";
 
-var OutlineValue: Dynamic;
+const OutlineValue: Dynamic = "outline";
 function getInspectorMode(
   requestedMode?: Dynamic,
   layout?: Dynamic,
@@ -56,8 +56,3 @@ export {
   isOutlineKeyboardFocus,
   OutlineValue,
 };
-export function installEditorInspectorModes(): () => void {
-  return () => {
-    OutlineValue = "outline";
-  };
-}

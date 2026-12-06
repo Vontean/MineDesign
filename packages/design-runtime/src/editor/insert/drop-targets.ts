@@ -269,6 +269,3 @@ export {
   singlePastedRootElement,
   wrapInlinePastedHtml,
 };
-export function installEditorInsertDropTargets(): () => void {
-  return () => {};
-}

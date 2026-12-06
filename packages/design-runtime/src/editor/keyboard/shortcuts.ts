@@ -29,6 +29,3 @@ export {
   isDuplicateShortcut,
   keyboardShortcutLabel,
 };
-export function installEditorKeyboardShortcuts(): () => void {
-  return () => {};
-}

@@ -5,10 +5,11 @@ import {
 import { reactChromePanelShell } from "./panel-shell";
 import { ToolbarPrimitivesMediaQuery } from "../toolbar/primitives";
 
-var McSideValue: Dynamic;
-var ChromePanelWidthHandler: Dynamic;
-var ChromePanelWidthConstant: Dynamic;
-var compactMinPanelWidth: Dynamic;
+const McSideValue: Dynamic = "mc-side/";
+const ChromePanelWidthHandler: Dynamic = (candidate?: Dynamic): Dynamic =>
+  typeof candidate == "number" && Number.isFinite(candidate);
+const ChromePanelWidthConstant: Dynamic = 285;
+const compactMinPanelWidth: Dynamic = 376;
 function readPanelPreference(key?: Dynamic, isValid?: Dynamic): Dynamic {
   try {
     let storedText: Dynamic = localStorage.getItem(McSideValue + key);
@@ -155,12 +156,3 @@ export {
   usePanelWidth,
   writePanelPreference,
 };
-export function installEditorChromePanelWidth(): () => void {
-  return () => {
-    McSideValue = "mc-side/";
-    ChromePanelWidthHandler = (candidate?: Dynamic): Dynamic =>
-      typeof candidate == "number" && Number.isFinite(candidate);
-    ChromePanelWidthConstant = 285;
-    compactMinPanelWidth = 376;
-  };
-}

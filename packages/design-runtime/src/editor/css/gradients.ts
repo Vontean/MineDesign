@@ -6,8 +6,31 @@ import { hsvaToRgbHex, parseHsvaColor } from "../color/picker-primitives";
 import { classifyStyleValue, parseCssNumber } from "./values";
 import { PropertiesAssetPickerAZAZPattern } from "../properties/asset-picker";
 
-var CssGradientsXYBlurConfig: Dynamic;
-var CssGradientsItems: Dynamic;
+const CssGradientsXYBlurConfig: Dynamic = {
+  x: 0,
+  y: 4,
+  blur: 12,
+  spread: 0,
+  color: "rgba(0, 0, 0, 0.15)",
+};
+const CssGradientsItems: Dynamic = [
+  {
+    prop: "background",
+    value: null,
+  },
+  {
+    prop: "background-clip",
+    value: "text",
+  },
+  {
+    prop: "-webkit-background-clip",
+    value: "text",
+  },
+  {
+    prop: "-webkit-text-fill-color",
+    value: "transparent",
+  },
+];
 function parseCssGradientStop(stopText?: Dynamic): Dynamic {
   let trimmed: Dynamic = stopText.trim(),
     positionMatch: Dynamic = /^(.*\S)\s+(-?\d*\.?\d+)%$/.exec(trimmed),
@@ -247,32 +270,3 @@ export {
   serializeCssGradientStop,
   splitGradientArguments,
 };
-export function installEditorCssGradients(): () => void {
-  return () => {
-    CssGradientsXYBlurConfig = {
-      x: 0,
-      y: 4,
-      blur: 12,
-      spread: 0,
-      color: "rgba(0, 0, 0, 0.15)",
-    };
-    CssGradientsItems = [
-      {
-        prop: "background",
-        value: null,
-      },
-      {
-        prop: "background-clip",
-        value: "text",
-      },
-      {
-        prop: "-webkit-background-clip",
-        value: "text",
-      },
-      {
-        prop: "-webkit-text-fill-color",
-        value: "transparent",
-      },
-    ];
-  };
-}

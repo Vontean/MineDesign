@@ -49,6 +49,3 @@ export {
   serializeEqualGridColumns,
   splitGridTracks,
 };
-export function installEditorCssGrid(): () => void {
-  return () => {};
-}

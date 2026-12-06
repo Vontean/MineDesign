@@ -236,6 +236,3 @@ export {
   placeElementAtMeasuredPoint,
   requestInsertionContainerTransform,
 };
-export function installGeometryInsertionTransform(): () => void {
-  return () => {};
-}

@@ -3,7 +3,13 @@ import {
   type Dynamic,
 } from "../../runtime-types";
 
-var HtmlEscapingConfig: Dynamic;
+const HtmlEscapingConfig: Dynamic = {
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  '"': "&quot;",
+  "'": "&#39;",
+};
 function escapeHtml(text: string): Dynamic {
   return text.replace(
     /[&<>"']/g,
@@ -22,14 +28,3 @@ export {
   escapeHtmlAttributeValue,
   HtmlEscapingConfig,
 };
-export function installEditorHtmlEscaping(): () => void {
-  return () => {
-    HtmlEscapingConfig = {
-      "&": "&amp;",
-      "<": "&lt;",
-      ">": "&gt;",
-      '"': "&quot;",
-      "'": "&#39;",
-    };
-  };
-}

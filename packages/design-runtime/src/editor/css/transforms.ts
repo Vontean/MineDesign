@@ -4,7 +4,15 @@ import {
 } from "../../runtime-types";
 import { classifyStyleValue, formatCssNumber, parseCssNumber } from "./values";
 
-var CssTransformsTranslateTranslatexTranslateyConfig: Dynamic;
+const CssTransformsTranslateTranslatexTranslateyConfig: Dynamic = {
+  translate: ["x", "y"],
+  translatex: ["x"],
+  translatey: ["y"],
+  rotate: ["r"],
+  scale: ["sx", "sy"],
+  scalex: ["sx"],
+  scaley: ["sy"],
+};
 function parseCssTransform(transform?: Dynamic): Dynamic {
   let trimmed: Dynamic = (transform ?? "").trim(),
     state: Dynamic = {
@@ -115,16 +123,3 @@ export {
   parseCssTransform,
   serializeCssTransform,
 };
-export function installEditorCssTransforms(): () => void {
-  return () => {
-    CssTransformsTranslateTranslatexTranslateyConfig = {
-      translate: ["x", "y"],
-      translatex: ["x"],
-      translatey: ["y"],
-      rotate: ["r"],
-      scale: ["sx", "sy"],
-      scalex: ["sx"],
-      scaley: ["sy"],
-    };
-  };
-}

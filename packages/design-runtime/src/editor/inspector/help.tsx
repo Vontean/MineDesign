@@ -33,6 +33,3 @@ export {
   InspectorCodePreview,
   InspectorHelpText,
 };
-export function installEditorInspectorHelp(): () => void {
-  return () => {};
-}

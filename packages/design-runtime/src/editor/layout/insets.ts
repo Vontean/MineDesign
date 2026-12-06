@@ -104,6 +104,3 @@ export {
   isUnconstrainedAbsoluteElement,
   parseAuthoredInsets,
 };
-export function installEditorLayoutInsets(): () => void {
-  return () => {};
-}

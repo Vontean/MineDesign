@@ -15,6 +15,3 @@ export {
   emitEditorEvent,
   getEditorEventRuntime,
 };
-export function installEditorEventsRuntime(): () => void {
-  return () => {};
-}

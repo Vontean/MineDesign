@@ -4,16 +4,55 @@ import {
 } from "../../runtime-types";
 import { HtmlTagNormalizationFromEntriesValue, HtmlTagNormalizationSelectTableTbodyConfig, toParserHtml } from "./tag-normalization";
 
-var SupportJsValue: Dynamic;
-var HtmlDcDocumentXImportDcImportPattern: Dynamic;
-var TextXDcValue: Dynamic;
-var HtmlDcDocumentScriptBdataDcScriptPattern: Dynamic;
-var HtmlDcDocumentScriptStyleTextareaValues: Dynamic;
-var HtmlDcDocumentJoin: Dynamic;
-var HtmlDcDocumentLocalName: Dynamic;
-var HtmlDcDocumentNextSibling: Dynamic;
-var HtmlDcDocumentClosest: Dynamic;
-var HtmlDcDocumentItems: Dynamic;
+const SupportJsValue: Dynamic = "support.js";
+const HtmlDcDocumentXImportDcImportPattern: Dynamic = /<(x-import|dc-import)((?:[^>"']|"[^"]*"|'[^']*')*)\/>/gi;
+const TextXDcValue: Dynamic = "text/x-dc";
+const HtmlDcDocumentScriptBdataDcScriptPattern: Dynamic = /<script[^>]*\bdata-dc-script\b[^>]*>([\s\S]*?)<\/script>/;
+const HtmlDcDocumentScriptStyleTextareaValues: Dynamic = [
+  "script",
+  "style",
+  "textarea",
+  "title",
+  "xmp",
+  "iframe",
+  "noembed",
+  "noframes",
+  "noscript",
+];
+const HtmlDcDocumentJoin: Dynamic = (elements: Element[]): Dynamic =>
+  [...elements]
+    .map(
+      (element: Element): Dynamic =>
+        HtmlTagNormalizationFromEntriesValue[element.localName] ??
+        (element.localName === "sc-helmet" ? "helmet" : element.localName),
+    )
+    .join(" ");
+const HtmlDcDocumentLocalName: Dynamic = (node?: Dynamic): Dynamic =>
+  node?.nodeType === 1 &&
+  node.localName === "script" &&
+  node.hasAttribute("data-dc-script");
+const HtmlDcDocumentNextSibling: Dynamic = (node: Node): Dynamic =>
+  HtmlDcDocumentLocalName(node.nextSibling);
+const HtmlDcDocumentClosest: Dynamic = (node?: Dynamic): Dynamic => {
+  let ancestor: Dynamic = node.closest("x-dc");
+  for (
+    let currentNode: Dynamic = node;
+    currentNode && currentNode !== ancestor;
+    currentNode = currentNode.parentNode
+  )
+    for (
+      let nextSibling: Dynamic = currentNode.nextSibling;
+      nextSibling;
+      nextSibling = nextSibling.nextSibling
+    )
+      if (
+        nextSibling.nodeType !== 3 ||
+        (nextSibling.textContent ?? "").trim() !== ""
+      )
+        return false;
+  return !!ancestor;
+};
+const HtmlDcDocumentItems: Dynamic = [];
 function isDcHtmlDocument(source?: Dynamic): Dynamic {
   return (
     /<script[^>]*\bsrc\s*=\s*["'](?:\.\/)?support\.js["']/i.test(source) &&
@@ -375,58 +414,3 @@ export {
   validateSourceOffset,
   verifyTemplateOffset,
 };
-export function installEditorHtmlDcDocument(): () => void {
-  return () => {
-    SupportJsValue = "support.js";
-    HtmlDcDocumentXImportDcImportPattern =
-      /<(x-import|dc-import)((?:[^>"']|"[^"]*"|'[^']*')*)\/>/gi;
-    TextXDcValue = "text/x-dc";
-    HtmlDcDocumentScriptBdataDcScriptPattern =
-      /<script[^>]*\bdata-dc-script\b[^>]*>([\s\S]*?)<\/script>/;
-    HtmlDcDocumentScriptStyleTextareaValues = [
-      "script",
-      "style",
-      "textarea",
-      "title",
-      "xmp",
-      "iframe",
-      "noembed",
-      "noframes",
-      "noscript",
-    ];
-    HtmlDcDocumentJoin = (elements: Element[]): Dynamic =>
-      [...elements]
-        .map(
-          (element: Element): Dynamic =>
-            HtmlTagNormalizationFromEntriesValue[element.localName] ??
-            (element.localName === "sc-helmet" ? "helmet" : element.localName),
-        )
-        .join(" ");
-    HtmlDcDocumentLocalName = (node?: Dynamic): Dynamic =>
-      node?.nodeType === 1 &&
-      node.localName === "script" &&
-      node.hasAttribute("data-dc-script");
-    HtmlDcDocumentNextSibling = (node: Node): Dynamic =>
-      HtmlDcDocumentLocalName(node.nextSibling);
-    HtmlDcDocumentClosest = (node?: Dynamic): Dynamic => {
-      let ancestor: Dynamic = node.closest("x-dc");
-      for (
-        let currentNode: Dynamic = node;
-        currentNode && currentNode !== ancestor;
-        currentNode = currentNode.parentNode
-      )
-        for (
-          let nextSibling: Dynamic = currentNode.nextSibling;
-          nextSibling;
-          nextSibling = nextSibling.nextSibling
-        )
-          if (
-            nextSibling.nodeType !== 3 ||
-            (nextSibling.textContent ?? "").trim() !== ""
-          )
-            return false;
-      return !!ancestor;
-    };
-    HtmlDcDocumentItems = [];
-  };
-}
