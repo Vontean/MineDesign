@@ -1012,7 +1012,6 @@ var submenuStateContext: React.Context<O.MenuItemState>;
 const FOCUSES_NOTHING_ATTRIBUTE: string = "data-cds-focuses-nothing";
 var contextMenuContext: React.Context<boolean>;
 var menuBarContext: React.Context<boolean>;
-var menuSheetLabelsContext: React.Context<O.MenuLabels>;
 const MENU_ANCHOR_SELECTOR: string = '[data-cds="Menu"], [data-cds="ContextMenu"], [data-cds="DropdownButton"], [data-cds="SplitDropdownButton"], [data-cds="ModelSelector"]';
 var menuRootIdentityContext: React.Context<React.RefObject<O.OverlayActions | null> | null>;
 var menuIsOpenContext: React.Context<React.RefObject<O.OverlayActions | null> | null>;
@@ -1031,11 +1030,6 @@ const initializeMenuContexts: () => void = initializeOnce(() => {
     reactMenuContexts.createContext(defaultSubmenuState);
   contextMenuContext = reactMenuContexts.createContext(false);
   menuBarContext = reactMenuContexts.createContext(false);
-  menuSheetLabelsContext = reactMenuContexts.createContext<O.MenuLabels>({
-    sheetTitle: undefined,
-    backLabel: undefined,
-    closeLabel: undefined,
-  });
   menuRootIdentityContext =
     reactMenuContexts.createContext<React.RefObject<O.OverlayActions | null> | null>(
       null,
