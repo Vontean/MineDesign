@@ -44,7 +44,7 @@
 | 预览桥 | origin/source 回归与真实 iframe 内容 | Codex 中的内容证据；本地预览不能代替宿主验收 |
 | 发布或安装包 | 打包名单、隔离安装、版本一致性 | 源码、包、注册、实际宿主分别报告 |
 
-修改两个编辑器 runtime 时：新增或改写的代码不得引入 `Dynamic` 或 `any`，用真实类型或 `unknown` 加收窄；`npm test` 中的 `tests/quality-metrics.test.mjs` 检查 `Dynamic`、显式 `any`、tsc 错误、超过 800 行的文件与 `installXxx` 导出只降不升。数字下降后在同一提交中下调记录值。
+修改两个编辑器 runtime 时：新增或改写的代码不得引入 `Dynamic` 或 `any`，用真实类型或 `unknown` 加收窄；`npm test` 中的 `tests/quality-metrics.test.mjs` 检查 `Dynamic`、显式 `any`、tsc 错误、超过 800 行的文件与 `installXxx` 导出必须等于记录值：上升即失败，下降时在同一提交中下调记录值。
 
 修改界面文案或语言桥先运行 `npm run check:i18n`，再按 [i18n 维护](i18n.md) 核对真实中英切换。
 

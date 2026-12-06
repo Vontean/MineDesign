@@ -119,7 +119,7 @@ flowchart TB
 | | 宿主访问：文件读写、发布、事件 | `platform/`、design-system-runtime `host/`、`platform/`；跨 runtime 的部分在 `editor-host` |
 | | 文件协议与核心类型：作品、页面、画板、元素、选区、批注锚点、文件清单 | `contracts/canvas.ts`（作品 `CanvasDocument`、页面、画板、选区 `SessionSelection`）、`contracts/comment-anchor.ts`（批注锚点）；元素用 DOM `Element` 与 tid；文件清单 `FileListing` 在 `@minedesign/contracts/file-protocol` |
 
-迁移期间的分层由 `tests/runtime-layers.test.mjs` 断言，反向 import 只能减少；质量数字（`Dynamic`、显式 `any`、tsc 错误、超过 800 行的文件、`installXxx` 导出）由 `tests/quality-metrics.test.mjs` 断言只降不升，当前值用 `node scripts/quality-metrics.mjs` 查看。
+迁移期间的分层由 `tests/runtime-layers.test.mjs` 断言，反向 import 只能减少；质量数字（`Dynamic`、显式 `any`、tsc 错误、超过 800 行的文件、`installXxx` 导出）由 `tests/quality-metrics.test.mjs` 断言必须等于记录值（下降时同一提交下调），当前值用 `node scripts/quality-metrics.mjs` 查看。
 
 `__deck/*` 路由、`slidesHost` 等既有宿主能力名属于兼容协议，保留其线上值；不代表新增幻灯片产品功能。未使用的幻灯片编译器、整个应用协议目录和重复技能副本已从源码树移除。源文件中的原始版权声明继续保留。
 
@@ -159,7 +159,7 @@ flowchart TB
 | `tests/preview-origin.test.mjs` | Codex/HTTP/opaque origin 与窗口来源 |
 | `tests/architecture.test.mjs` | 前后端依赖图和两种服务客户端适配结果 |
 | `tests/runtime-layers.test.mjs` | 两个 runtime 内部的分层：反向 import 的数量不得超过记录值 |
-| `tests/quality-metrics.test.mjs`、`scripts/quality-metrics.mjs` | 终局规范化的质量数字只降不升；脚本打印当前值 |
+| `tests/quality-metrics.test.mjs`、`scripts/quality-metrics.mjs` | 终局规范化的质量数字必须等于记录值；脚本打印当前值 |
 | `tests/runtime-deps.test.mjs`、`scripts/runtime-deps.mjs` | 依赖地图脚本的行为 / 按入口打印模块依赖地图 |
 | `tests/operator-precedence.test.mjs` | 源码中不得出现批量改写丢括号的两种写法 |
 | `packages/**/src/*.test.ts`、`packages/editor-host/src/**/*.test.ts` | 自行维护的文件模块与浏览器宿主协议回归；独立 test:modules 命令 |
