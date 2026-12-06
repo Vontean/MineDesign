@@ -81,6 +81,7 @@
 | 预览文档的构建材料（`preview/html-scanner.ts`、`css-rewriting.ts`、`asset-rewriting.ts`、`dependency-graph.ts`、`module-cache.ts`、`blob-paths.ts`、`project-root.ts`）与画板聚焦、预览导航（`canvas/focus.ts`、`canvas/preview-navigation.ts`） | 各文件导出的扫描结果、路径与依赖图类型 | HTML 标签扫描、CSS 与资源路径改写、组件依赖图、模块缓存。预览文档的组装与执行（`build-document.ts`、`evaluation.ts`、`dependency-injection.ts`、`runtime-loading.ts`）和画布导航（`canvas/navigation.ts`）尚未改写 |
 | 组件属性与 Tweaks 的数据（`editor/components/props.ts`、`prop-validation.ts`、`inferred-metadata.ts`、`imports.ts`、`text-edits.ts`、`detach.ts`） | `PropMetadata`、`PropMetadataMap`、`PropOption`、`ComponentImport`、`ComponentTextOption`、`DetachResult` 等 | data-props 的解析与校验、默认值与编辑结果的规整、组件导入的解析、可编辑文字的收集、实例分离的判断。Tweaks 面板的界面（`canvas/artboard-tweaks.tsx`）与预览传值（`use-dc-props.ts`）尚未改写 |
 | 撤销历史（`editor/undo/history.ts`、`editor/undo/elements.ts`、`canvas/manifest-history.ts`） | `UndoEntry`、`UndoHistoryState`、`CanvasManifest`、`CanvasHistoryStep`（25 种步骤） | 元素与属性编辑的撤销栈、画板与页面等清单级操作的撤销与重做。改写时用随机操作序列同时驱动新旧实现，逐步比较返回值与状态 |
+| 文字编辑的写回（`editor/session/text-edit.tsx`、`link-edit.ts`） | `commitFinishedTextEdit`、`writeElementText`、`writeComponentProp`、`writeScriptText`、`commitLinkEditResult` | 普通元素文字（含导入组件文字）、组件属性、脚本字符串三种写回各自成具名操作，由提交函数按原判断顺序调用；链接编辑与外部指针监听同批类型化 |
 | 导出的纯计算（`export/paper-and-scale.ts`、`stored-zip.ts`、`warnings.ts`、`outcomes.ts`，`export/pdf/` 下的 `winansi.ts`、`text-encoding.ts`、`jpeg.ts`、`outline.ts`、`link-annotations.ts`、`figure-operators.ts`） | `PrintableArtboard`、`ExportReport`、`JpegInfo`、`PdfOutline`、`PdfLinkAnnotations` 等 | 纸张与缩放、zip 打包、导出结果与警告、PDF 的文字编码、书签、链接与图形操作符。页面捕获、PDF 文档组装与独立 HTML 的生成尚未改写 |
 | 设计系统的 token、文档与合并（`design-system-runtime` 的 `model/tokens.ts`、`model/record-codec.ts`、`editor/markdown-parser.ts`、`editor/markdown-autoformat.ts`、`editor/color-contrast-pairs.ts`、`editor/css-length-input.ts`、`editor/files-merge.ts`、`files/token-merge.ts`、`files/data-uri.ts`） | 沿用 `contracts/` 中已有的类型 | token 的解析、序列化与 CSS 生成、说明文档的 Markdown 解析与自动格式、对比度配对推断、文件与 token 的三方合并。这个包原本已有类型，改写的是机器变量名与初始化方式，并补上测试 |
 
@@ -117,7 +118,6 @@ Ticket #38（2026-11-23）把入口里的完整职责继续收进领域模块，
 
 - `canvas/design-canvas/drop.tsx` 的图片和视频放置都要查找目标画板、检查播放状态，并在写入前计算落点。可提取共用步骤，保留图片密度与占位、视频上传与画板就绪检查的各自规则。
 - `editor/session/property-edits.ts` 的单个与批量属性编辑重复检查选区、校验属性并写入模型。单个编辑还有清空链接时解包的路径，整理时需保留这项行为。
-- `editor/session/text-edit.tsx` 的 `commitFinishedTextEdit` 仍负责普通元素文字、组件属性和脚本字符串三种写回。
 - 设计系统入口 `files/ui/design-system-app.tsx` 仍有约 2700 行，集中编排各章节、导入和界面操作。
 
 ## 画布、画板与 iframe 内编辑器
