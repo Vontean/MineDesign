@@ -212,6 +212,7 @@ function DialogRoot<Payload = void>({
   dismissible: dismissible,
   disablePointerDismissal: disablePointerDismissal,
   actionsRef: actionsRef,
+  role: role = "dialog",
   ...props
 }: DialogRootProps<Payload>): React.ReactElement {
   useUiLocale();
@@ -219,14 +220,18 @@ function DialogRoot<Payload = void>({
     actionsHandleRef = (0, reactDialogDialog.useRef)<OverlayActions | null>(null);
   useOverlayImperativeHandle(actionsHandleRef, actionsRef);
   let resolvedDisablePointerDismissal =
-    disablePointerDismissal ?? (dismissible === false ? true : undefined);
+      disablePointerDismissal ?? (dismissible === false ? true : undefined),
+    RootComponent: typeof npm_Dialog_Xg.Root =
+      role === "alertdialog"
+        ? (npm_AlertDialog_Dh.Root as unknown as typeof npm_Dialog_Xg.Root)
+        : npm_Dialog_Xg.Root;
   return (
     <alertDialogContext.Provider value={false}>
       <DialogDialogContext.Provider value={props.modal}>
         <dialogTriggerElementRefContext.Provider value={triggerRef}>
           <dialogPointerDismissalContext.Provider value={!resolvedDisablePointerDismissal}>
             <ActivityBoundary actionsRef={actionsHandleRef}>
-              <npm_Dialog_Xg.Root
+              <RootComponent
                 disablePointerDismissal={resolvedDisablePointerDismissal}
                 actionsRef={actionsHandleRef}
                 {...props}
@@ -276,6 +281,7 @@ function ConfirmationDialog({
   children: children,
   backdropBlur = true,
   dismissible: dismissible,
+  role: role = "alertdialog",
   footerDisabledReasonStack = false,
 }: ConfirmationDialogProps): React.ReactElement {
   useUiLocale();
@@ -425,9 +431,13 @@ function ConfirmationDialog({
         {confirmText}
       </Button>
     );
+  let ConfirmRoot: typeof npm_AlertDialog_Dh.Root =
+    role === "dialog"
+      ? (npm_Dialog_Xg.Root as unknown as typeof npm_AlertDialog_Dh.Root)
+      : npm_AlertDialog_Dh.Root;
   return (
     <ActivityBoundary actionsRef={confirmActionsRef}>
-      <npm_AlertDialog_Dh.Root
+      <ConfirmRoot
         open={open}
         onOpenChange={handleOpenChange}
         actionsRef={confirmActionsRef}
@@ -514,7 +524,7 @@ function ConfirmationDialog({
             </LayerBaseContext.Provider>
           </PopupSurface>
         </npm_AlertDialog_Dh.Portal>
-      </npm_AlertDialog_Dh.Root>
+      </ConfirmRoot>
     </ActivityBoundary>
   );
 }

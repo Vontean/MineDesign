@@ -771,7 +771,12 @@ export type MenuPopupFocusEvent = Parameters<
 export type DialogRootProps<Payload = void> = Omit<
   Dialog.Root.Props<Payload>,
   "actionsRef"
-> & { dismissible?: boolean; actionsRef?: React.Ref<PublicOverlayActions> };
+> & {
+  dismissible?: boolean;
+  actionsRef?: React.Ref<PublicOverlayActions>;
+  /** 对话框语义角色；默认 dialog，设计系统沿用 alertdialog。 */
+  role?: "dialog" | "alertdialog";
+};
 export type AlertDialogRootProps<Payload = void> = Omit<
   AlertDialog.Root.Props<Payload>,
   "actionsRef"
@@ -829,6 +834,8 @@ export interface ConfirmationDialogProps {
   backdropBlur?: boolean;
   /** 是否允许点击遮罩关闭；默认不允许（AlertDialog 语义）。 */
   dismissible?: boolean;
+  /** 对话框语义角色；默认 alertdialog，设计系统沿用 dialog。 */
+  role?: "dialog" | "alertdialog";
   /** 窄屏时把禁用原因包裹层改为纵向排列。 */
   footerDisabledReasonStack?: boolean;
 }

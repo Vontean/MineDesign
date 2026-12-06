@@ -14,7 +14,7 @@ import { toModuleNamespace } from "../module-helpers";
 import { DisabledReasonTooltip } from "../ui/avatars";
 import { Button } from "../ui/buttons";
 import { DialogDialogRootTriggerPopupConfig as Dialog } from "@minedesign/cds/dialog/dialog";
-import { designSystemDialogBackdropBlur, designSystemDialogFooterDisabledReasonStack } from "@minedesign/cds/editor-variants/overlays";
+import { designSystemDialogBackdropBlur, designSystemDialogFooterDisabledReasonStack, designSystemDialogRole } from "@minedesign/cds/editor-variants/overlays";
 import { FieldComponents } from "../ui/field";
 import { CdsRoot } from "../ui/overlays";
 import { TextInput } from "../ui/text-input";
@@ -82,6 +82,7 @@ function NewAssetGroupDialog({
       <CdsRoot density={"compact"} className={"contents"}>
         <Dialog.Root
           dismissible={false}
+          role={designSystemDialogRole}
           open={true}
           onOpenChange={(isOpen: boolean): void => {
             if (!isOpen) {

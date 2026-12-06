@@ -27,7 +27,7 @@ import { isColorLiteral, isSafeBoxShadow, MAX_TOKEN_LABEL_LENGTH, normalizeBoxSh
 import { toModuleNamespace } from "../module-helpers";
 import { Button } from "../ui/buttons";
 import { DialogDialogRootTriggerPopupConfig as Dialog } from "@minedesign/cds/dialog/dialog";
-import { designSystemDialogBackdropBlur, designSystemDialogFooterDisabledReasonStack } from "@minedesign/cds/editor-variants/overlays";
+import { designSystemDialogBackdropBlur, designSystemDialogFooterDisabledReasonStack, designSystemDialogRole } from "@minedesign/cds/editor-variants/overlays";
 import { FieldComponents } from "../ui/field";
 import { TextLink } from "../ui/links";
 import { PropertyNumberInput } from "../ui/number-controls";
@@ -1261,6 +1261,7 @@ function AddTokenDialog({
       <CdsRoot density={"compact"} className={"contents"}>
         <Dialog.Root
           dismissible={false}
+          role={designSystemDialogRole}
           open={true}
           onOpenChange={(isOpen: boolean) => {
             if (!isOpen) {
