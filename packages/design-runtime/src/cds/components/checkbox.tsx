@@ -7,9 +7,8 @@ import type {
 import type * as React from "react";
 import * as jsxComponentsCheckbox from "react/jsx-runtime";
 /** Restored application module; prepare first, initialize in original order. */
-import { Icon, initializeIconSizeMetrics } from "./icon";
-import { cn, initializeClassNames } from "../theme/class-names";
-import { initializeOnce } from "../../module-helpers";
+import { Icon } from "./icon";
+import { cn } from "../theme/class-names";
 
 export const ComponentsCheckboxClassNames =
   "flex shrink-0 size-[var(--cds-checkbox)] items-center justify-center rounded-[var(--cds-checkbox-radius)] border border-strong bg-transparent";

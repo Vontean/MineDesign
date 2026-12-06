@@ -17,7 +17,6 @@ import { initializeFieldContext, isInsideField } from "../field/context";
 import { cn, initializeClassNames } from "../theme/class-names";
 import { getSizeAttribute, initializeCdsRoot } from "../theme/root";
 import { initializeNpm__base_ui_react_H5, initializeNpm__base_ui_react_jve, initializeNpm__base_ui_react_zve, initializeNpm_clsx_xh, npm_clsx_Ea, npm_LabelableProvider_NR as R_npm_LabelableProvider_NR, npm_Radio_iP, npm_RadioGroup_uF as R_npm_RadioGroup_uF } from "../../dependencies";
-import { initializeOnce } from "../../module-helpers";
 
 function RadioGlyph({
   topAlign = false,

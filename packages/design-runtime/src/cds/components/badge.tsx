@@ -16,7 +16,6 @@ import { initializeLabelsProviderContext, useLabel } from "../sheets/styles";
 import { cn, initializeClassNames } from "../theme/class-names";
 import { getControlSizeRank, getSizeAttribute, initializeCdsRoot, useDensity } from "../theme/root";
 import { initializeNpm__base_ui_react_gx, initializeNpm_clsx_xh, npm_clsx_Ea, npm_mergeProps_Ac } from "../../dependencies";
-import { initializeOnce } from "../../module-helpers";
 
 function isBadgeVariant(
   variant: BadgeVariant | AccentColor,

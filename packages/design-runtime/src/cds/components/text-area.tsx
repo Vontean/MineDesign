@@ -3,12 +3,11 @@ import type * as React from "react";
 import * as reactComponentsTextArea from "react";
 import * as jsxComponentsTextArea from "react/jsx-runtime";
 /** Restored application module; prepare first, initialize in original order. */
-import { fieldBoxClassName, initializeFieldBoxClassNames } from "../button/button";
-import { initializeFieldContext, useFieldInvalid } from "../field/context";
-import { cn, initializeClassNames } from "../theme/class-names";
-import { getSizeAttribute, initializeCdsRoot } from "../theme/root";
-import { initializeNpm__base_ui_react_x7, npm_Field_qg } from "../../dependencies";
-import { initializeOnce } from "../../module-helpers";
+import { fieldBoxClassName } from "../button/button";
+import { useFieldInvalid } from "../field/context";
+import { cn } from "../theme/class-names";
+import { getSizeAttribute } from "../theme/root";
+import { npm_Field_qg } from "../../dependencies";
 
 const TextArea: ForwardComponent<HTMLTextAreaElement, TextAreaProps> = reactComponentsTextArea.forwardRef<
   HTMLTextAreaElement,

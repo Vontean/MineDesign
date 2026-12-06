@@ -20,7 +20,6 @@ import { initializeLabelsProviderContext, LabelsProviderContext } from "../sheet
 import { cn, initializeClassNames } from "./class-names";
 import { ExperimentalThemeContext, initializeExperimentalTheme, useExperimentalTheme, type ExperimentalThemeSettings } from "./experimental-theme";
 import { initializeNpm__base_ui_react_SY, npm_useRender_LL } from "../../dependencies";
-import { initializeOnce } from "../../module-helpers";
 
 export type RuntimePlatform = "web" | "desktop";
 export type ThemeModeSetting = ColorMode | "auto" | "system";

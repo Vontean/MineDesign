@@ -5,10 +5,9 @@ import type * as React from "react";
 import * as reactTabsListMenu from "react";
 import * as jsxTabsListMenu from "react/jsx-runtime";
 /** Restored application module; prepare first, initialize in original order. */
-import { initializeHooksLayoutEffect, useIsomorphicLayoutEffect } from "../hooks/layout-effect";
-import { initializeMenuComponents, MenuMenuAssignValue } from "../menu/menu";
-import { initializeFlipIndicatorContext, TabsMenuLabelValue, TabsMenuTriggerValue, useFlipIndicatorContext } from "../switch/context";
-import { initializeOnce } from "../../module-helpers";
+import { useIsomorphicLayoutEffect } from "../hooks/layout-effect";
+import { MenuMenuAssignValue } from "../menu/menu";
+import { TabsMenuLabelValue, TabsMenuTriggerValue, useFlipIndicatorContext } from "../switch/context";
 
 const RoleTabValue = '[role="tab"]';
 const TabsListMenuLabel =

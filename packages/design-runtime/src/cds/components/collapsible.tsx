@@ -13,7 +13,6 @@ import { Icon, initializeIconSizeMetrics } from "./icon";
 import { initializeDomSelectionPrevention, withSelectionPrevention } from "../dom/selection-prevention";
 import { cn, initializeClassNames } from "../theme/class-names";
 import { initializeNpm__base_ui_react_iqe, initializeNpm_clsx_xh, npm_clsx_Ea, npm_Collapsible_a1 } from "../../dependencies";
-import { initializeOnce } from "../../module-helpers";
 
 const CollapsibleRoot: ForwardComponent<HTMLDivElement, CollapsibleRootProps> = (0, reactComponentsCollapsible.forwardRef)<
   HTMLDivElement,

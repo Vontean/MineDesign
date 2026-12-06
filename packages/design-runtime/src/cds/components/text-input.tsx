@@ -12,7 +12,6 @@ import { initializeLabelsProviderContext, useLabel } from "../sheets/styles";
 import { cn, initializeClassNames } from "../theme/class-names";
 import { getSizeAttribute, initializeCdsRoot } from "../theme/root";
 import { initializeNpm__base_ui_react_x7, npm_Field_qg } from "../../dependencies";
-import { initializeOnce } from "../../module-helpers";
 
 var ButtonButtonCssAlias: string;
 var ButtonButtonClassNamesAlias: string;

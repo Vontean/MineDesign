@@ -4,9 +4,8 @@ import type * as React from "react";
 import * as reactComponentsSpinner from "react";
 import * as jsxComponentsSpinner from "react/jsx-runtime";
 /** Restored application module; prepare first, initialize in original order. */
-import { initializeRootFontScaleProbe, scaleCssPixels } from "../platform/root-font-size";
-import { cn, initializeClassNames } from "../theme/class-names";
-import { initializeOnce } from "../../module-helpers";
+import { scaleCssPixels } from "../platform/root-font-size";
+import { cn } from "../theme/class-names";
 
 export const ComponentsSpinnerSMLConfig: Partial<
   Record<NonNullable<SpinnerProps["size"]>, "sm" | "md" | "lg">

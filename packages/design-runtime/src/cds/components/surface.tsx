@@ -1,6 +1,5 @@
 import type {
   DesignStyle,
-  ForwardComponent,
   SurfaceProps,
 } from "../../contracts/ui";
 import type * as React from "react";
@@ -8,10 +7,9 @@ import * as reactComponentsSurface from "react";
 import * as jsxComponentsSurface from "react/jsx-runtime";
 /** Restored application module; prepare first, initialize in original order. */
 import { popupSurfaceClassName } from "./icon";
-import { cn, initializeClassNames } from "../theme/class-names";
-import { initializeCdsRoot, PageBackgroundContext, pageBackgroundStyle, useResolvedColorMode } from "../theme/root";
-import { dangerFocusShadowTokens, focusShadowTokens, initializeThemeSurfaces, surfaceBackgroundTokens } from "../theme/surfaces";
-import { initializeOnce } from "../../module-helpers";
+import { cn } from "../theme/class-names";
+import { PageBackgroundContext, pageBackgroundStyle, useResolvedColorMode } from "../theme/root";
+import { dangerFocusShadowTokens, focusShadowTokens, surfaceBackgroundTokens } from "../theme/surfaces";
 
 /** 组件已提升为模块声明，保留空初始化供旧调用方使用。 */
 export function initializeComponentsSurface(): void {}
