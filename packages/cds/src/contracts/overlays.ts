@@ -771,7 +771,12 @@ export type MenuPopupFocusEvent = Parameters<
 export type DialogRootProps<Payload = void> = Omit<
   Dialog.Root.Props<Payload>,
   "actionsRef"
-> & { dismissible?: boolean; actionsRef?: React.Ref<PublicOverlayActions> };
+> & {
+  dismissible?: boolean;
+  actionsRef?: React.Ref<PublicOverlayActions>;
+  /** 对话框语义角色；默认 dialog，设计系统沿用 alertdialog。 */
+  role?: "dialog" | "alertdialog";
+};
 export type AlertDialogRootProps<Payload = void> = Omit<
   AlertDialog.Root.Props<Payload>,
   "actionsRef"
@@ -786,6 +791,8 @@ export type DialogPopupProps = Omit<Dialog.Popup.Props, "className"> & {
   backdropStyle?: React.CSSProperties;
   portalClassName?: string;
   "data-cds"?: string;
+  /** 遮罩是否带 2px 背景模糊；默认 true。 */
+  backdropBlur?: boolean;
 };
 export type DialogPopupInnerProps = Dialog.Popup.Props & {
   fitVisualViewport?: boolean;
@@ -803,6 +810,8 @@ export interface DialogFooterProps {
   align?: "start" | "center" | "end" | "between";
   className?: string;
   children?: React.ReactNode;
+  /** 窄屏时把禁用原因包裹层改为纵向排列。 */
+  disabledReasonStack?: boolean;
 }
 export interface ConfirmationDialogProps {
   open: boolean;
@@ -821,6 +830,16 @@ export interface ConfirmationDialogProps {
   onConfirm(): void | Promise<void>;
   closeOnConfirm?: boolean;
   children?: React.ReactNode;
+  /** 遮罩是否带 2px 背景模糊；默认 true。 */
+  backdropBlur?: boolean;
+  /** 是否允许点击遮罩关闭；默认不允许（AlertDialog 语义）。 */
+  dismissible?: boolean;
+  /** 对话框语义角色；默认 alertdialog，设计系统沿用 dialog。 */
+  role?: "dialog" | "alertdialog";
+  /** 标题与描述允许在长单词内换行；设计系统沿用旧行为。 */
+  wordBreak?: boolean;
+  /** 窄屏时把禁用原因包裹层改为纵向排列。 */
+  footerDisabledReasonStack?: boolean;
 }
 export type ConfirmationFocus = "confirm" | "cancel" | "pending";
 export type DialogTitleProps = Omit<Dialog.Title.Props, "className"> & {

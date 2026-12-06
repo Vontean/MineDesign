@@ -8,14 +8,10 @@ import { installUiDisclosure } from "./ui/disclosure";
 import { installUiButtons } from "./ui/buttons";
 import { installUiTextInput } from "./ui/text-input";
 import { installUiTextInputOverlay } from "./ui/text-input-overlay";
-import { installUiMenu } from "./ui/menu";
 import { installUiAdaptiveSheets } from "./ui/adaptive-sheets";
-import { installUiPopover } from "./ui/popover";
 import { installUiIcons } from "./ui/icons";
 import { initializeComponentsTextLink } from "@minedesign/cds/components/text-link";
 import { installUiTooltips } from "./ui/tooltips";
-import { installUiDialog } from "./ui/dialog";
-import { installUiTabs } from "./ui/tabs";
 import { installUiComboboxPrimitives } from "./ui/combobox-primitives";
 import { installUiPropertyFocus } from "./ui/property-focus";
 import { installUiPropertyRow } from "./ui/property-row";
@@ -44,14 +40,10 @@ export function createDesignSystemRuntime(
     installUiButtons(),
     installUiTextInput(),
     installUiTextInputOverlay(),
-    installUiMenu(),
     installUiAdaptiveSheets(),
-    installUiPopover(),
     installUiIcons(),
     initializeComponentsTextLink,
     installUiTooltips(),
-    installUiDialog(),
-    installUiTabs(),
     installUiComboboxPrimitives(),
     installUiPropertyFocus(),
     installUiPropertyRow(),

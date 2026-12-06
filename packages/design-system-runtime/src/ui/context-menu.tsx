@@ -11,7 +11,7 @@ import type {
 } from "../contracts/composition";
 import { loadJsxNamespace, loadReactNamespace } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
-import { Menu } from "./menu";
+import { MenuMenuAssignValue as Menu } from "@minedesign/cds/menu/menu";
 import { PopupScrim } from "./property-popover";
 
 const reactContextMenu: ReactNamespace = toModuleNamespace(

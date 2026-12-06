@@ -26,7 +26,8 @@ import { validateNewFontFamily } from "../model/token-commands";
 import { isColorLiteral, isSafeBoxShadow, MAX_TOKEN_LABEL_LENGTH, normalizeBoxShadow, normalizeColorEditorInput } from "../model/tokens";
 import { toModuleNamespace } from "../module-helpers";
 import { Button } from "../ui/buttons";
-import { Dialog } from "../ui/dialog";
+import { DialogDialogRootTriggerPopupConfig as Dialog } from "@minedesign/cds/dialog/dialog";
+import { designSystemDialogBackdropBlur, designSystemDialogFooterDisabledReasonStack, designSystemDialogRole } from "@minedesign/cds/editor-variants/overlays";
 import { FieldExports as FieldComponents } from "@minedesign/cds/field/field";
 import { TextLink } from "@minedesign/cds/components/text-link";
 import { PropertyNumberInput } from "../ui/number-controls";
@@ -1262,6 +1263,8 @@ function AddTokenDialog({
     <div className={"contents"} {...BLOCK_FILE_DROP_HANDLERS}>
       <CdsRoot density={"compact"} className={"contents"}>
         <Dialog.Root
+          dismissible={false}
+          role={designSystemDialogRole}
           open={true}
           onOpenChange={(isOpen: boolean) => {
             if (!isOpen) {
@@ -1270,6 +1273,7 @@ function AddTokenDialog({
           }}
         >
           <Dialog.Popup
+            backdropBlur={designSystemDialogBackdropBlur}
             size={"sm"}
             className={"max-w-[22.5rem]"}
             aria-label={addTokenDialogTitle(req)}
@@ -1288,7 +1292,7 @@ function AddTokenDialog({
                 onSubmit={handleSubmit}
                 onKeyDown={handleColorKeyboard}
               >
-                {[dialogError, dialogFooter, <Dialog.Footer align={"end"}>
+                {[dialogError, dialogFooter, <Dialog.Footer align={"end"} disabledReasonStack={designSystemDialogFooterDisabledReasonStack}>
                     {[<Button
                         variant={"ghost"}
                         onClick={onClose}

@@ -8,7 +8,7 @@ import type {
 } from "../contracts/composition";
 import { loadJsxNamespace } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
-import { Tabs } from "./tabs";
+import { TabsTabsRootListTabConfig as Tabs } from "@minedesign/cds/tabs/tabs";
 
 const jsxT_: JsxNamespace = toModuleNamespace(loadJsxNamespace(), 1);
 function ToolbarTabs({

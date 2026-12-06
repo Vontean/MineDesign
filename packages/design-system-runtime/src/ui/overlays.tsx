@@ -1,5 +1,5 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-import { DensityContext as CdsDensityContext } from "@minedesign/cds/theme/root";
+import { CdsHostContexts } from "@minedesign/cds/theme/host-contexts";
 import { useUiLocale } from '../ui-locale.ts';
 import type * as Layers from "../contracts/layers";
 import type * as Dom from "../contracts/dom";
@@ -3448,11 +3448,7 @@ function CdsRoot({
           ...getSurfaceBackgroundStyle(resolvedSurfaceBackground),
           ...getMonospaceOverrideStyle(resolvedFontMono),
         },
-        children: (
-          <CdsDensityContext.Provider value={resolvedDensity}>
-            {children}
-          </CdsDensityContext.Provider>
-        ),
+        children: children,
       },
     });
   return (
@@ -3482,7 +3478,21 @@ function CdsRoot({
                               <featureFlagContext.Provider
                                 value={featureFlagNames}
                               >
-                                {rootElement}
+                                <CdsHostContexts
+                                  density={resolvedDensity}
+                                  densityOverride={densityOverride}
+                                  colorModeStore={colorModeStore}
+                                  platform={resolvedPlatform}
+                                  font={resolvedFont}
+                                  fontMono={resolvedFontMono}
+                                  pageBackground={resolvedPageBackground}
+                                  locale={resolvedLocale}
+                                  router={resolvedRouter}
+                                  labels={resolvedLabels}
+                                  naturalImageTiles={naturalImageTiles}
+                                >
+                                  {rootElement}
+                                </CdsHostContexts>
                               </featureFlagContext.Provider>
                             </themeStoreContext.Provider>
                           </densityOverrideContext.Provider>

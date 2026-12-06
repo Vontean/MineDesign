@@ -8,7 +8,8 @@ import type * as Color from "../contracts/color-controls";
 import { loadJsxNamespace } from "../dependencies";
 import { BLOCK_FILE_DROP_HANDLERS } from "./shadows";
 import { toModuleNamespace } from "../module-helpers";
-import { ConfirmationDialog } from "../ui/dialog";
+import { ConfirmationDialog } from "@minedesign/cds/dialog/dialog";
+import { designSystemConfirmationDialogRole, designSystemConfirmationDialogWordBreak, designSystemDialogBackdropBlur, designSystemDialogFooterDisabledReasonStack } from "@minedesign/cds/editor-variants/overlays";
 import { CdsRoot } from "../ui/overlays";
 
 const jsxConfirmDialog: typeof import("react/jsx-runtime") = toModuleNamespace(
@@ -27,6 +28,11 @@ function ConfirmRemoveDialog({
     <div className={"contents"} {...BLOCK_FILE_DROP_HANDLERS}>
       <CdsRoot density={"compact"} className={"contents"}>
         <ConfirmationDialog
+          backdropBlur={designSystemDialogBackdropBlur}
+          dismissible={true}
+          role={designSystemConfirmationDialogRole}
+          wordBreak={designSystemConfirmationDialogWordBreak}
+          footerDisabledReasonStack={designSystemDialogFooterDisabledReasonStack}
           open={true}
           cancelLabel={uiMessage("design-system.confirmRemove.cancel")}
           initialFocus={"cancel"}

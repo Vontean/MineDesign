@@ -6,7 +6,7 @@ import type * as C from "../contracts/controls";
 import { loadJsxNamespace, loadReactNamespace } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
 import { ColorPickerHeader } from "./color/picker";
-import { Menu } from "./menu";
+import { MenuMenuAssignValue as Menu } from "@minedesign/cds/menu/menu";
 import { joinClassNames, KitIcon } from "./property-icons";
 import { FIELD_SURFACE_CLASS } from "./property-row";
 import { optionTypeaheadMatch, SelectReact } from "./property-search";
@@ -80,7 +80,7 @@ function SelectOptionRow({
   return (
     <Menu.Item
       {...props}
-      className={rowClassName}
+      className={rowClassName as string}
       disabled={props.disabled === true || hasDisabledReason}
       disabledReason={hasDisabledReason ? (disabledReason) : (undefined)}
     >

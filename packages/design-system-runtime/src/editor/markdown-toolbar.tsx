@@ -12,7 +12,7 @@ import type {
 import { loadJsxNamespace, loadReactDomNamespace, loadReactNamespace } from "../dependencies";
 import { classifyExternalLink, linkUrlFromElement, prepareEditableLinks } from "./external-links";
 import { toModuleNamespace } from "../module-helpers";
-import { Menu } from "../ui/menu";
+import { MenuMenuAssignValue as Menu } from "@minedesign/cds/menu/menu";
 import { ToolbarTooltipSideContext } from "../ui/property-focus";
 import { PopupScrim } from "../ui/property-popover";
 import { ToolbarStripButton } from "../ui/toolbar-controls";

@@ -9,7 +9,7 @@ import { announceLiveMessage, reactForUiColorPicker } from "../announcements";
 import { ContrastColorDetails, contrastDisplayInfo } from "./contrast-controls";
 import { colorContrastResults, contrastColorFix } from "./contrast";
 import { Icon } from "../interactions";
-import { Tabs } from "../tabs";
+import { TabsTabsRootListTabConfig as Tabs } from "@minedesign/cds/tabs/tabs";
 
 const jsxForUiColorPicker: typeof import("react/jsx-runtime") = toModuleNamespace(
   loadJsxNamespace(),

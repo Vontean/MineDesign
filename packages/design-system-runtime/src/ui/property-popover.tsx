@@ -12,7 +12,7 @@ import type {
 import { loadJsxNamespace, loadReactDomNamespace, loadReactNamespace } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
 import { MENU_POPOVER_OPEN_SELECTORS } from "./frame-chrome";
-import { PopoverComponents } from "./popover";
+import { PopoverPopoverRootTriggerPopupConfig } from "@minedesign/cds/popover/popover";
 import { anyMenuOrPopoverOpen, choosePopoverSide, pendingPopupFocusReturn, popupFocusReturnTimer, TEXT_EDITABLE_SELECTOR, ToolbarTooltipSideContext } from "./property-focus";
 import { joinClassNames } from "./property-icons";
 
@@ -402,7 +402,7 @@ function PropertyPopup({
   }, [open]);
   return (
     <CanvasEditorJsx.Fragment>
-      {[<span ref={anchorMarkerRef} className={"hidden"} aria-hidden={"true"} />, open ? <PopupScrim onClose={() => closeCallbackRef.current()} /> : null, <PopoverComponents.Root
+      {[<span ref={anchorMarkerRef} className={"hidden"} aria-hidden={"true"} />, open ? <PopupScrim onClose={() => closeCallbackRef.current()} /> : null, <PopoverPopoverRootTriggerPopupConfig.Root
           open={open}
           onOpenChange={(
             nextOpen: boolean,
@@ -440,8 +440,8 @@ function PropertyPopup({
           }}
         >
           {[trigger !== undefined ? (
-              <PopoverComponents.Trigger render={trigger} />
-            ) : null, <PopoverComponents.Popup
+              <PopoverPopoverRootTriggerPopupConfig.Trigger render={trigger} />
+            ) : null, <PopoverPopoverRootTriggerPopupConfig.Popup
               ref={ref}
               aria-label={ariaLabel}
               anchor={() =>
@@ -521,8 +521,8 @@ function PropertyPopup({
                   {children}
                 </ToolbarTooltipSideContext.Provider>
               </div>
-            </PopoverComponents.Popup>]}
-        </PopoverComponents.Root>]}
+            </PopoverPopoverRootTriggerPopupConfig.Popup>]}
+        </PopoverPopoverRootTriggerPopupConfig.Root>]}
     </CanvasEditorJsx.Fragment>
   );
 }

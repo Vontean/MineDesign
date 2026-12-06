@@ -191,12 +191,15 @@ function DialogFooter({
   align = "end",
   className: className,
   children: children,
+  disabledReasonStack = false,
 }: DialogFooterProps): React.ReactElement {
   useUiLocale();
   return (
     <div
       className={cn(
         "mt-pad-lg flex flex-col-reverse gap-2 sm:flex-row",
+        disabledReasonStack &&
+          "max-sm:[&>[data-cds-disabled-reason-wrapper]]:flex-col",
         DialogDialogStartCenterEndConfig[align],
         className,
       )}
@@ -209,6 +212,7 @@ function DialogRoot<Payload = void>({
   dismissible: dismissible,
   disablePointerDismissal: disablePointerDismissal,
   actionsRef: actionsRef,
+  role: role = "dialog",
   ...props
 }: DialogRootProps<Payload>): React.ReactElement {
   useUiLocale();
@@ -216,14 +220,18 @@ function DialogRoot<Payload = void>({
     actionsHandleRef = (0, reactDialogDialog.useRef)<OverlayActions | null>(null);
   useOverlayImperativeHandle(actionsHandleRef, actionsRef);
   let resolvedDisablePointerDismissal =
-    disablePointerDismissal ?? (dismissible === false ? true : undefined);
+      disablePointerDismissal ?? (dismissible === false ? true : undefined),
+    RootComponent: typeof npm_Dialog_Xg.Root =
+      role === "alertdialog"
+        ? (npm_AlertDialog_Dh.Root as unknown as typeof npm_Dialog_Xg.Root)
+        : npm_Dialog_Xg.Root;
   return (
     <alertDialogContext.Provider value={false}>
       <DialogDialogContext.Provider value={props.modal}>
         <dialogTriggerElementRefContext.Provider value={triggerRef}>
           <dialogPointerDismissalContext.Provider value={!resolvedDisablePointerDismissal}>
             <ActivityBoundary actionsRef={actionsHandleRef}>
-              <npm_Dialog_Xg.Root
+              <RootComponent
                 disablePointerDismissal={resolvedDisablePointerDismissal}
                 actionsRef={actionsHandleRef}
                 {...props}
@@ -271,6 +279,11 @@ function ConfirmationDialog({
   onConfirm: onConfirm,
   closeOnConfirm = false,
   children: children,
+  backdropBlur = true,
+  dismissible: dismissible,
+  role: role = "alertdialog",
+  wordBreak = false,
+  footerDisabledReasonStack = false,
 }: ConfirmationDialogProps): React.ReactElement {
   useUiLocale();
   let defaultConfirmLabel = useLabel("confirm", "Confirm"),
@@ -419,12 +432,19 @@ function ConfirmationDialog({
         {confirmText}
       </Button>
     );
+  let ConfirmRoot: typeof npm_AlertDialog_Dh.Root =
+    role === "dialog"
+      ? (npm_Dialog_Xg.Root as unknown as typeof npm_AlertDialog_Dh.Root)
+      : npm_AlertDialog_Dh.Root;
   return (
     <ActivityBoundary actionsRef={confirmActionsRef}>
-      <npm_AlertDialog_Dh.Root
+      <ConfirmRoot
         open={open}
         onOpenChange={handleOpenChange}
         actionsRef={confirmActionsRef}
+        disablePointerDismissal={
+          dismissible === undefined ? undefined : !dismissible
+        }
       >
         <npm_AlertDialog_Dh.Portal container={overlayRoot}>
           <PopupSurface
@@ -438,7 +458,9 @@ function ConfirmationDialog({
                 forceRender={true}
                 onMouseDown={preventDialogMouseSelection}
                 className={npm_clsx_Ea(
-                  dialogBackdropClassName,
+                  backdropBlur
+                    ? dialogBackdropClassName
+                    : dialogBackdropFlatClassName,
                   StartingOpacity0Value,
                 )}
               />
@@ -466,17 +488,21 @@ function ConfirmationDialog({
                       Mt05Value,
                       dialogHeadingTextClassName,
                       "text-primary",
+                      wordBreak && "break-words",
                     )}
                   >
                     {title}
                   </npm_AlertDialog_Dh.Title>
                   {description && (<npm_AlertDialog_Dh.Description
-                      className={dialogDescriptionClassName}
+                      className={cn(
+                        dialogDescriptionClassName,
+                        wordBreak && "break-words",
+                      )}
                     >
                       {description}
                     </npm_AlertDialog_Dh.Description>)}
                   {children}
-                  <DialogFooter>
+                  <DialogFooter disabledReasonStack={footerDisabledReasonStack}>
                     <npm_AlertDialog_Dh.Close
                       render={
                         <Button
@@ -503,7 +529,7 @@ function ConfirmationDialog({
             </LayerBaseContext.Provider>
           </PopupSurface>
         </npm_AlertDialog_Dh.Portal>
-      </npm_AlertDialog_Dh.Root>
+      </ConfirmRoot>
     </ActivityBoundary>
   );
 }
@@ -518,6 +544,7 @@ export {
   DialogDialogClassNames,
   dialogBodyClassName,
   dialogBackdropClassName,
+  dialogBackdropFlatClassName,
   dialogNestedOverlayClassName,
   dialogHeadingTextClassName,
   dialogTitleTextClassName,
@@ -568,6 +595,8 @@ const dialogBackdropClasses =
   "transition-[opacity,scale,filter] duration-base ease-out motion-reduce:transition-none data-[starting-style]:opacity-0 data-[starting-style]:scale-[0.98] starting:opacity-0 starting:scale-[0.98] motion-reduce:data-[starting-style]:scale-100 data-[ending-style]:opacity-0 data-[ending-style]:scale-[0.98]";
 const dialogBackdropClassName =
   "draggable-none fixed inset-0 bg-backdrop backdrop-blur-[2px] transition-opacity duration-base ease-out motion-reduce:transition-none data-[starting-style]:opacity-0 data-[ending-style]:opacity-0 has-[~[data-nested]]:bg-transparent has-[~[data-nested]]:backdrop-blur-none";
+const dialogBackdropFlatClassName =
+  "draggable-none fixed inset-0 bg-backdrop transition-opacity duration-base ease-out motion-reduce:transition-none data-[starting-style]:opacity-0 data-[ending-style]:opacity-0 has-[~[data-nested]]:bg-transparent has-[~[data-nested]]:backdrop-blur-none";
 const StartingOpacity0Value = "starting:opacity-0";
 const DialogDialogHeightWebkitAppRegionConfig = {
   height: "var(--desktop-titlebar-inset, 0px)",
@@ -692,6 +721,7 @@ const DialogPopup = React.forwardRef<
       portalClassName: portalClassName,
       className: className,
       children: children,
+      backdropBlur = true,
       ...props
     }: DialogPopupProps,
     forwardedRef: React.ForwardedRef<HTMLDivElement>,
@@ -728,7 +758,9 @@ const DialogPopup = React.forwardRef<
                   : preventDialogMouseSelection
               }
               className={cn(
-                dialogBackdropClassName,
+                backdropBlur
+                  ? dialogBackdropClassName
+                  : dialogBackdropFlatClassName,
                 !unstyled && StartingOpacity0Value,
                 modalMode === false && "pointer-events-none opacity-0",
                 backdropClassName,

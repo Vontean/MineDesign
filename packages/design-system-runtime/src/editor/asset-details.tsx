@@ -36,7 +36,8 @@ import { isHeldFilePointer, parseDataUriHeader, storagePointerForFile } from "..
 import { toModuleNamespace } from "../module-helpers";
 import { DisabledReasonTooltip } from "../ui/avatars";
 import { Button } from "../ui/buttons";
-import { Dialog } from "../ui/dialog";
+import { DialogDialogRootTriggerPopupConfig as Dialog } from "@minedesign/cds/dialog/dialog";
+import { designSystemDialogBackdropBlur, designSystemDialogFooterDisabledReasonStack, designSystemDialogRole } from "@minedesign/cds/editor-variants/overlays";
 import { Field } from "@minedesign/cds/field/field";
 import { TextInput } from "@minedesign/cds/components/text-input";
 import { designSystemTextInputVariants } from "@minedesign/cds/editor-variants/text-input";
@@ -531,6 +532,8 @@ function AssetDetailsDialog({
     <div className={"contents"} {...BLOCK_FILE_DROP_HANDLERS}>
       <CdsRoot density={"compact"} className={"contents"}>
         <Dialog.Root
+          dismissible={false}
+          role={designSystemDialogRole}
           open={true}
           onOpenChange={(isOpen: boolean): void => {
             if (!isOpen) {
@@ -539,6 +542,7 @@ function AssetDetailsDialog({
           }}
         >
           <Dialog.Popup
+            backdropBlur={designSystemDialogBackdropBlur}
             size={"xl"}
             className={"ds-alb-popup"}
             data-testid={"ds-asset-lightbox"}
@@ -729,7 +733,7 @@ function AssetDetailsDialog({
                   </div>,
                 ]}
               </div>,
-              <Dialog.Footer align={"between"}>
+              <Dialog.Footer align={"between"} disabledReasonStack={designSystemDialogFooterDisabledReasonStack}>
                 {[
                   onRemove !== undefined ? (
                     <Button
