@@ -10,10 +10,7 @@ import { CollapsiblePanel as CdsCollapsiblePanel, CollapsibleRoot as CdsCollapsi
 import { designSystemCollapsibleVariants } from "@minedesign/cds/editor-variants/collapsible";
 import { toModuleNamespace } from "../module-helpers";
 import { initializeDisabledReason, initializeDisabledReasonDebug, initializeShortcuts, initializeTooltip, initializeTooltipContext } from "./avatars";
-import { initializeElementAccess } from "./foundation";
 import { initializeClassNames } from "@minedesign/cds/theme/class-names";
-import { initializeMergedRefs } from "./interactions";
-import { initializeCdsLink, initializeCdsRoot } from "./overlays";
 
 const reactDOMClientForUiDisclosure: typeof import("react-dom/client") = toModuleNamespace(
   loadReactDomClientNamespace(),
@@ -92,19 +89,14 @@ export {
 };
 export function installUiDisclosure(): () => void {
   return () => {
-    initializeCdsRoot();
     initializeShortcuts();
     initializeTooltip();
     initializeClassNames();
-    initializeMergedRefs();
     initializeClassNames();
     initializeClassNames();
-    initializeCdsLink();
-    initializeCdsRoot();
     initializeShortcuts();
     initializeDisabledReasonDebug();
     initializeTooltipContext();
-    initializeElementAccess();
     initializeDisabledReason();
     initializeTooltipContext();
   };
