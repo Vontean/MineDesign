@@ -1,5 +1,6 @@
 import * as React from "react";
 import type { LottieAnimationItem } from "lottie-web/build/player/lottie_light";
+type LottiePlayer = typeof import("lottie-web/build/player/lottie_light").default;
 import { uiMessage } from "@minedesign/contracts/ui-messages";
 import type * as Model from "../contracts";
 import type * as Editor from "../contracts/editor-runtime";
@@ -90,9 +91,8 @@ export function LottieAssetPreview({
       if (disposed) {
         return;
       }
-      const lottiePlayer =
-        (lottieModule as unknown as { default?: typeof lottieModule }).default ??
-        lottieModule;
+      // 模块命名空间带 default 播放器；回退值是同一对象。类型只描述命名空间的 default。
+      const lottiePlayer = ((lottieModule as { default?: LottiePlayer }).default ?? lottieModule) as LottiePlayer;
       const host = containerRef.current;
       if (parsed === null || host === null) {
         setFailed(true);

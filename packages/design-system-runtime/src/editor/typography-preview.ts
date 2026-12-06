@@ -23,7 +23,7 @@ export function parseTypographyLength(fontValue: string, fallback: number): numb
   }
 }
 export function typeStylePreviewStyle(
-  style: Token.TypographyPreviewStyle,
+  style: Token.TypographyPreviewStyle & { name?: string },
   fontFamily: string,
 ): React.CSSProperties {
   let fontSize = clampTypographyNumber(
