@@ -17,7 +17,17 @@ import { EditorToolbar } from "../editor/toolbar/toolbar";
 import { useFrameSaveState } from "../platform/frame-host-bridge";
 
 const canvasNotLoadedMessage = (): string => uiMessage("canvas.loadState.availableOnceTheCanvasHas");
-var unavailableCanvasHistory: Dynamic;
+const unavailableCanvasHistory: Dynamic = {
+  exec(): Dynamic {},
+  seed(): Dynamic {},
+  undo(): Dynamic {},
+  redo(): Dynamic {},
+  canUndo: (): Dynamic => false,
+  canRedo: (): Dynamic => false,
+  redoDepth: (): Dynamic => 0,
+  clear(): Dynamic {},
+  subscribe: (): Dynamic => (): Dynamic => {},
+};
 function useCanvasLoadState(canvasDocument?: Dynamic): Dynamic {
   let readLoadState: Dynamic = (): Dynamic => {
       let currentLoadState: Dynamic =
@@ -157,18 +167,3 @@ export {
   unavailableCanvasHistory,
   useCanvasLoadState,
 };
-export function installCanvasLoadState(): () => void {
-  return () => {
-    unavailableCanvasHistory = {
-      exec(): Dynamic {},
-      seed(): Dynamic {},
-      undo(): Dynamic {},
-      redo(): Dynamic {},
-      canUndo: (): Dynamic => false,
-      canRedo: (): Dynamic => false,
-      redoDepth: (): Dynamic => 0,
-      clear(): Dynamic {},
-      subscribe: (): Dynamic => (): Dynamic => {},
-    };
-  };
-}

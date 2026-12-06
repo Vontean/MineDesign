@@ -8,8 +8,8 @@ import { sanitizeDesignContextText } from "./context-publisher";
 import { encodeArtboardSelectionPath } from "../collaboration/selection-paths";
 import { truncateUtf16Safely } from "../platform/comments";
 
-var maxArtboardErrorPromptLength: Dynamic;
-var maxArtboardErrorFileLabelLength: Dynamic;
+const maxArtboardErrorPromptLength: Dynamic = 1800;
+const maxArtboardErrorFileLabelLength: Dynamic = 120;
 function artboardErrorsPromptText(problems?: Dynamic): Dynamic {
   return problems.flatMap(
     (problem?: Dynamic): Dynamic =>
@@ -99,9 +99,3 @@ export {
   maxArtboardErrorPromptLength,
   sendArtboardErrorsToClaude,
 };
-export function installCanvasErrorPrompt(): () => void {
-  return () => {
-    maxArtboardErrorPromptLength = 1800;
-    maxArtboardErrorFileLabelLength = 120;
-  };
-}

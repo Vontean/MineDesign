@@ -5,19 +5,22 @@ import {
 import { getEditCount, subscribeEditCount } from "../platform/edit-count";
 import { hasRoomCapability, publishRoomPresence } from "../platform/file-content";
 
-var maxDesignContextBytes: Dynamic;
-var maxDesignContextFields: Dynamic;
-var maxDesignContextSelectionItems: Dynamic;
-var defaultDesignContextLabelLength: Dynamic;
-var maxDesignContextValueBytes: Dynamic;
-var maxDesignContextIdLength: Dynamic;
-var designContextFieldNamePattern: Dynamic;
-var reservedDesignContextFields: Dynamic;
-var designContextIdPattern: Dynamic;
-var forbiddenDesignContextIdCodepoints: Dynamic;
-var forbiddenDesignContextLabelCharacters: Dynamic;
-var blankDesignContextLabelPattern: Dynamic;
-var extendedPictographicPattern: Dynamic;
+const maxDesignContextBytes: Dynamic = 3072;
+const maxDesignContextFields: Dynamic = 20;
+const maxDesignContextSelectionItems: Dynamic = 5;
+const defaultDesignContextLabelLength: Dynamic = 60;
+const maxDesignContextValueBytes: Dynamic = 400;
+const maxDesignContextIdLength: Dynamic = 256;
+const designContextFieldNamePattern: Dynamic = /^[A-Za-z_][A-Za-z0-9_-]{0,63}$/;
+const reservedDesignContextFields: Dynamic = ["edits"];
+const designContextIdPattern: Dynamic = /^(?:[A-Za-z0-9_./#:@+!~*'()-]|%[0-9A-Fa-f]{2})*$/;
+const forbiddenDesignContextIdCodepoints: Dynamic =
+  /[\p{Cc}\p{Co}\p{Cs}]|[^\P{Cf}\u200C\u200D]|["`<>\\\p{Zl}\p{Zp}]/u;
+const forbiddenDesignContextLabelCharacters: Dynamic =
+  /[<>"`\\]|[^\P{Cf}\u200C\u200D]|[\p{Co}\u034F\u115F\u1160\u17B4\u17B5\u2065\u2800\u3164\uFFA0\uFFFC\uFFFD\u{16FE4}\u{1D159}]/u;
+const blankDesignContextLabelPattern: Dynamic =
+  /^[ \u200C\u200D\p{Variation_Selector}]*$/u;
+const extendedPictographicPattern: Dynamic = /\p{Extended_Pictographic}/u;
 function isValidDesignContextId(contextId?: Dynamic): Dynamic {
   if (
     typeof contextId != "string" ||
@@ -303,23 +306,3 @@ export {
   sanitizeDesignContextSelection,
   sanitizeDesignContextText,
 };
-export function installCanvasContextPublisher(): () => void {
-  return () => {
-    maxDesignContextBytes = 3072;
-    maxDesignContextFields = 20;
-    maxDesignContextSelectionItems = 5;
-    defaultDesignContextLabelLength = 60;
-    maxDesignContextValueBytes = 400;
-    maxDesignContextIdLength = 256;
-    designContextFieldNamePattern = /^[A-Za-z_][A-Za-z0-9_-]{0,63}$/;
-    reservedDesignContextFields = ["edits"];
-    designContextIdPattern = /^(?:[A-Za-z0-9_./#:@+!~*'()-]|%[0-9A-Fa-f]{2})*$/;
-    forbiddenDesignContextIdCodepoints =
-      /[\p{Cc}\p{Co}\p{Cs}]|[^\P{Cf}\u200C\u200D]|["`<>\\\p{Zl}\p{Zp}]/u;
-    forbiddenDesignContextLabelCharacters =
-      /[<>"`\\]|[^\P{Cf}\u200C\u200D]|[\p{Co}\u034F\u115F\u1160\u17B4\u17B5\u2065\u2800\u3164\uFFA0\uFFFC\uFFFD\u{16FE4}\u{1D159}]/u;
-    blankDesignContextLabelPattern =
-      /^[ \u200C\u200D\p{Variation_Selector}]*$/u;
-    extendedPictographicPattern = /\p{Extended_Pictographic}/u;
-  };
-}

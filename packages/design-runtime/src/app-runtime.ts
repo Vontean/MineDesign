@@ -116,7 +116,6 @@ import { installEditorPickerInspection } from "./editor/picker/inspection";
 import { installCanvasViewportStore } from "./canvas/viewport-store";
 import { installCollaborationSelectionPaths } from "./collaboration/selection-paths";
 import { installEditorSessionErrors } from "./editor/session/errors";
-import { installCanvasDesktopRefresh } from "./canvas/desktop-refresh";
 import { installEditorTypographyGoogleFonts } from "./fonts/google-fonts";
 import { installPlatformFeatureFlags } from "./platform/feature-flags";
 import { installEditorClipboardNative } from "./editor/clipboard/native";
@@ -180,7 +179,6 @@ import { installEditorClipboardPngCopy } from "./editor/clipboard/png-copy";
 import { installEditorClipboardSvgCopy } from "./editor/clipboard/svg-copy";
 import { installEditorVectorToolState } from "./editor/vector/tool-state";
 import { installCanvasPanZoom } from "./canvas/pan-zoom";
-import { installCanvasArtboardResize } from "./canvas/artboard-resize";
 import { installEditorNotesAutoformat } from "./editor/notes/autoformat";
 import { installEditorNotesLinkEditing } from "./editor/notes/link-editing";
 import { installCanvasNote } from "./canvas/note";
@@ -280,20 +278,14 @@ import { installEditorHistoryOwnership } from "./editor/history-ownership";
 import { installEditorPrimaryModifier } from "./editor/primary-modifier";
 import { installCanvasFrameEnvironment } from "./platform/frame-environment";
 import { installGeometryInsertionTransform } from "./editor/insert/insertion-transform";
-import { installCanvasContextPublisher } from "./canvas/context-publisher";
-import { installCanvasArtboardErrors } from "./canvas/artboard-errors";
 import { installCanvasContentSnapshots } from "./canvas/content-snapshots";
 import { installCanvasArtboardFrame } from "./canvas/artboard-frame";
 import { installCanvasLayoutGuides } from "./canvas/layout-guides";
 import { installCanvasSpacePan } from "./canvas/space-pan";
 import { installCanvasKeyboardActivation } from "./canvas/keyboard-activation";
-import { installCanvasDeferredClick } from "./canvas/deferred-click";
 import { installPropertiesAnnotationQuickActions } from "./properties/annotation-quick-actions";
-import { installCanvasHeaderTheme } from "./canvas/header-theme";
-import { installCanvasQuickActionKeys } from "./canvas/quick-action-keys";
 import { installExportArtboardMenu } from "./export/artboard-menu";
 import { installCanvasInteractionGeometry } from "./canvas/interaction-geometry";
-import { installCanvasPlacementGhost } from "./canvas/placement-ghost";
 import { installCanvasHitTesting } from "./canvas/hit-testing";
 import { installCanvasInteractionLayer } from "./canvas/interaction-layer";
 import { installCanvasChrome } from "./canvas/chrome";
@@ -302,7 +294,6 @@ import { installCanvasCreationProgress } from "./canvas/creation-progress";
 import { installExportStaticArtboard } from "./export/static-artboard";
 import { installExportHtmlProducer } from "./export/html-producer";
 import { installCanvasClaudeHandoff } from "./canvas/claude-handoff";
-import { installCanvasErrorPrompt } from "./canvas/error-prompt";
 import { installCanvasErrorNotices } from "./canvas/error-notices";
 import { installCanvasErrorReporting } from "./canvas/error-reporting";
 import { installFindBar } from "./find/bar";
@@ -310,7 +301,6 @@ import { installFindController } from "./find/controller";
 import { installFindTextRanges } from "./find/text-ranges";
 import { installFindHighlights } from "./find/highlights";
 import { installCanvasPlaceLink } from "./canvas/place-link";
-import { installCanvasNavigation } from "./canvas/navigation";
 import { installCanvasDialogs } from "./canvas/dialogs";
 import { installCanvasZoom } from "./canvas/zoom";
 import { installExportPicker } from "./export/picker";
@@ -324,7 +314,6 @@ import { installCanvasKeyboardNavigation } from "./canvas/keyboard-navigation";
 import { installCanvasPhoneVisibility } from "./canvas/phone-visibility";
 import { installAssetsImagePlacement } from "./canvas/image-placement";
 import { installCanvasDesignCanvas } from "./canvas/design-canvas";
-import { installCanvasLoadState } from "./canvas/load-state";
 import { installApplicationDocumentRoot } from "./application/document-root";
 import { installApplicationDesignCover } from "./application/design-cover";
 import { installPlatformFilesFallback } from "./platform/files-fallback";
@@ -504,7 +493,6 @@ export function createDesignRuntime(
     installCanvasViewportStore(),
     installCollaborationSelectionPaths(),
     installEditorSessionErrors(),
-    installCanvasDesktopRefresh(),
     installEditorTypographyGoogleFonts(),
     installPlatformFeatureFlags(),
     installEditorClipboardNative(),
@@ -568,7 +556,6 @@ export function createDesignRuntime(
     installEditorClipboardSvgCopy(),
     installEditorVectorToolState(),
     installCanvasPanZoom(),
-    installCanvasArtboardResize(),
     installEditorNotesAutoformat(),
     installEditorNotesLinkEditing(),
     installCanvasNote(),
@@ -668,20 +655,14 @@ export function createDesignRuntime(
     installEditorPrimaryModifier(),
     installCanvasFrameEnvironment(),
     installGeometryInsertionTransform(),
-    installCanvasContextPublisher(),
-    installCanvasArtboardErrors(),
     installCanvasContentSnapshots(),
     installCanvasArtboardFrame(),
     installCanvasLayoutGuides(),
     installCanvasSpacePan(),
     installCanvasKeyboardActivation(),
-    installCanvasDeferredClick(),
     installPropertiesAnnotationQuickActions(),
-    installCanvasHeaderTheme(),
-    installCanvasQuickActionKeys(),
     installExportArtboardMenu(),
     installCanvasInteractionGeometry(),
-    installCanvasPlacementGhost(),
     installCanvasHitTesting(),
     installCanvasInteractionLayer(),
     installCanvasChrome(),
@@ -690,7 +671,6 @@ export function createDesignRuntime(
     installExportStaticArtboard(),
     installExportHtmlProducer(),
     installCanvasClaudeHandoff(),
-    installCanvasErrorPrompt(),
     installCanvasErrorNotices(),
     installCanvasErrorReporting(),
     installFindBar(),
@@ -698,7 +678,6 @@ export function createDesignRuntime(
     installFindTextRanges(),
     installFindHighlights(),
     installCanvasPlaceLink(),
-    installCanvasNavigation(),
     installCanvasDialogs(),
     installCanvasZoom(),
     installExportPicker(),
@@ -712,7 +691,6 @@ export function createDesignRuntime(
     installCanvasPhoneVisibility(),
     installAssetsImagePlacement(),
     installCanvasDesignCanvas(),
-    installCanvasLoadState(),
     installApplicationDocumentRoot(),
     installApplicationDesignCover(),
     installPlatformFilesFallback(),

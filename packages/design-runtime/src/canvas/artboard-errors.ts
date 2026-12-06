@@ -5,10 +5,11 @@ import {
 } from "../runtime-types";
 import { maxDesignContextBytes, sanitizeDesignContextText } from "./context-publisher";
 
-var emptyArtboardErrors: Dynamic;
-var maxArtboardErrorMessages: Dynamic;
-var maxArtboardErrorFields: Dynamic;
-var serializeErrorMessages: Dynamic;
+const emptyArtboardErrors: Dynamic = [];
+const maxArtboardErrorMessages: Dynamic = 10;
+const maxArtboardErrorFields: Dynamic = 32;
+const serializeErrorMessages: Dynamic = (messages?: Dynamic): Dynamic =>
+  JSON.stringify(messages);
 function sanitizeArtboardErrorContext(errorContext?: Dynamic): Dynamic {
   return Array.isArray(errorContext)
     ? errorContext.map(
@@ -166,12 +167,3 @@ export {
   setDismissedArtboardErrors,
   updateArtboardErrorMap,
 };
-export function installCanvasArtboardErrors(): () => void {
-  return () => {
-    emptyArtboardErrors = [];
-    maxArtboardErrorMessages = 10;
-    maxArtboardErrorFields = 32;
-    serializeErrorMessages = (messages?: Dynamic): Dynamic =>
-      JSON.stringify(messages);
-  };
-}

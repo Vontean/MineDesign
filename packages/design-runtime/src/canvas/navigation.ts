@@ -7,14 +7,24 @@ import { stableAnchorHash } from "../comments/anchor-codec";
 import { designPageId } from "../platform/file-content";
 import type { Artboard } from "../contracts/canvas";
 
-var artboardFragmentPrefix: Dynamic;
-var prototypeFragmentPrefix: Dynamic;
-var canvasPageFragmentPrefix: Dynamic;
-var artboardPlaceFragment: Dynamic;
-var prototypePlaceFragment: Dynamic;
-var canvasPagePlaceFragment: Dynamic;
-var artboardPlaybackPlaceFragment: Dynamic;
-var artboardNavigationGroupLabels: Dynamic;
+const artboardFragmentPrefix: Dynamic = "artboard-";
+const prototypeFragmentPrefix: Dynamic = "play-";
+const canvasPageFragmentPrefix: Dynamic = "page-";
+const artboardPlaceFragment: Dynamic = (file: string): Dynamic =>
+  artboardFragmentPrefix + stableAnchorHash(file);
+const prototypePlaceFragment: Dynamic = (file: string): Dynamic =>
+  prototypeFragmentPrefix + stableAnchorHash(file);
+const canvasPagePlaceFragment: Dynamic = (pageId: string): Dynamic =>
+  canvasPageFragmentPrefix + stableAnchorHash(pageId);
+const artboardPlaybackPlaceFragment: Dynamic = (
+  file?: string,
+  isPlaying?: Dynamic,
+): Dynamic =>
+  isPlaying ? prototypePlaceFragment(file) : artboardPlaceFragment(file);
+const artboardNavigationGroupLabels: Dynamic = {
+  prototypes: "Prototypes",
+  get others() { return uiMessage("canvas.navigation.staticArtboards"); },
+};
 function defaultPageArtboard(manifest?: Dynamic, pageId?: Dynamic): Dynamic {
   let pageArtboards: Dynamic = manifest.artboards.filter(
       (artboard: Artboard): Dynamic =>
@@ -319,25 +329,3 @@ export {
   resolveCanvasPlaceAction,
   sortArtboardsInReadingOrder,
 };
-export function installCanvasNavigation(): () => void {
-  return () => {
-    artboardFragmentPrefix = "artboard-";
-    prototypeFragmentPrefix = "play-";
-    canvasPageFragmentPrefix = "page-";
-    artboardPlaceFragment = (file: string): Dynamic =>
-      artboardFragmentPrefix + stableAnchorHash(file);
-    prototypePlaceFragment = (file: string): Dynamic =>
-      prototypeFragmentPrefix + stableAnchorHash(file);
-    canvasPagePlaceFragment = (pageId: string): Dynamic =>
-      canvasPageFragmentPrefix + stableAnchorHash(pageId);
-    artboardPlaybackPlaceFragment = (
-      file?: string,
-      isPlaying?: Dynamic,
-    ): Dynamic =>
-      isPlaying ? prototypePlaceFragment(file) : artboardPlaceFragment(file);
-    artboardNavigationGroupLabels = {
-      prototypes: "Prototypes",
-      get others() { return uiMessage("canvas.navigation.staticArtboards"); },
-    };
-  };
-}

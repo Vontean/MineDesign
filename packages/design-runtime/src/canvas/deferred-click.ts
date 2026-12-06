@@ -60,6 +60,3 @@ function createDeferredPointerClick(
 export {
   createDeferredPointerClick,
 };
-export function installCanvasDeferredClick(): () => void {
-  return () => {};
-}

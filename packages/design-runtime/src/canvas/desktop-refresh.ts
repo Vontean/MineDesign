@@ -37,6 +37,3 @@ export {
   refreshDesktopRendering,
   scheduleDesktopRenderingRefresh,
 };
-export function installCanvasDesktopRefresh(): () => void {
-  return () => {};
-}
