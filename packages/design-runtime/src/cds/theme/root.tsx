@@ -139,7 +139,7 @@ export function inspectCdsStylesheets(): void {
             let name = rule.constructor.name;
             if (name === "CSSLayerStatementRule") {
               let layeredRule = rule as CSSRule & { nameList?: string[] };
-              for (let nestedLayerName of layeredRule.nameList ?? [])
+              for (let nestedLayerName of layeredRule.nameList as string[])
                 callback(nestedLayerName);
             } else if (name === "CSSLayerBlockRule") {
               callback((rule as CSSRule & { name?: string }).name);
