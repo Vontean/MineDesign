@@ -3,15 +3,27 @@
  * Tooltip、Shortcut 与 ShrinkWrap 已迁入共享包 `@minedesign/cds`；
  * 下方转发仅服务尚未迁移的 `ui/buttons.tsx` 与旧调用点的初始化顺序。
  */
-export {
-  initializeComponentsShortcut as initializeShortcuts,
-  parseSingleShortcut as shortcutToAriaKeyShortcuts,
-  Shortcut,
-  useAppleKeyboard,
-} from "@minedesign/cds/components/shortcut";
+import type { ShortcutProps } from "@minedesign/cds/components/shortcut";
+import { parseSingleShortcut, Shortcut as CdsShortcut } from "@minedesign/cds/components/shortcut";
+import { designSystemShortcutVariants } from "@minedesign/cds/editor-variants/shortcut";
+export { initializeComponentsShortcut as initializeShortcuts } from "@minedesign/cds/components/shortcut";
+export { useAppleKeyboard } from "@minedesign/cds/components/shortcut";
 export { initializeTooltipDisabledReason as initializeDisabledReason } from "@minedesign/cds/tooltip/disabled-reason";
 export { useTooltipTrigger as useTooltipsDisabled } from "@minedesign/cds/tooltip/trigger";
 export { initializeTooltipTooltip as initializeTooltip } from "@minedesign/cds/tooltip/tooltip";
+
+/** 设计系统快捷键组件保持改造前的英文读屏文案。 */
+export function Shortcut(props: ShortcutProps) {
+  return <CdsShortcut spokenLabels={designSystemShortcutVariants.spokenLabels} {...props} />;
+}
+
+/** 设计系统 aria-keyshortcuts 保持改造前的英文名称。 */
+export function shortcutToAriaKeyShortcuts(
+  shortcut: string,
+  useAppleLabels: boolean,
+): string | undefined {
+  return parseSingleShortcut(shortcut, useAppleLabels, designSystemShortcutVariants.ariaLabels);
+}
 
 export const buttonBackgroundLayerClasses: string = "absolute -z-[1] rounded-[inherit]";
 export const buttonFocusClasses: string = "focus-visible:shadow-focus [&[data-initial-focus]:focus]:shadow-focus";

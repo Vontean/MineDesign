@@ -1,9 +1,12 @@
+import { designSystemShortcutSpokenLabels } from "./shortcut";
+
 /**
  * 设计系统编辑器使用的 Tooltip 差异参数；设计稿编辑器保持 cds 默认值。
- * 打印时隐藏气泡是设计系统原有样式。
+ * 打印时隐藏气泡、提示内快捷键使用固定英文读屏文案是设计系统原有行为。
  */
 export const designSystemTooltipVariants = {
   printHidden: true,
+  shortcutSpokenLabels: designSystemShortcutSpokenLabels,
 } as const;
 
 /**

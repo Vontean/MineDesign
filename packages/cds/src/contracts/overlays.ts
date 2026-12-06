@@ -217,6 +217,8 @@ export interface TooltipProps {
   autoFocus?: boolean;
   /** 打印时隐藏提示气泡；设计系统编辑器需要。 */
   printHidden?: boolean;
+  /** 覆盖提示内快捷键的屏幕阅读器朗读文案；默认按当前语言本地化。 */
+  shortcutSpokenLabels?: Readonly<Record<string, string>>;
 }
 export interface DisabledTooltipProps
   extends Omit<TooltipProps, "content" | "triggerRef"> {

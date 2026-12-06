@@ -9,6 +9,7 @@ import { OPEN_OVERLAY_SELECTOR } from "./frame-chrome";
 import { Tooltip, TooltipGroup } from "@minedesign/cds/tooltip/tooltip";
 import { designSystemTooltipVariants } from "@minedesign/cds/editor-variants/tooltip";
 import { parseSingleShortcut, useAppleKeyboard } from "@minedesign/cds/components/shortcut";
+import { designSystemShortcutVariants } from "@minedesign/cds/editor-variants/shortcut";
 import { Counter } from "@minedesign/cds/components/counter";
 import { Button } from "./buttons";
 import { Icon } from "./interactions";
@@ -658,7 +659,7 @@ function useButtonAccessibility(
         : undefined,
     ariaKeyShortcuts =
       isEnabled && props.shortcut !== undefined
-        ? parseSingleShortcut(props.shortcut, usesAppleKeyboard)
+        ? parseSingleShortcut(props.shortcut, usesAppleKeyboard, designSystemShortcutVariants.ariaLabels)
         : undefined,
     descriptionSuffix =
       isEnabled && props.descriptionSuffix ? props.descriptionSuffix : undefined,

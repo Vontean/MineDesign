@@ -10,6 +10,8 @@ export interface ShortcutProps extends React.ComponentPropsWithoutRef<"span"> {
   keys: string;
   variant?: ShortcutVariant;
   onFill?: boolean;
+  /** 覆盖屏幕阅读器朗读的按键名；默认使用按当前语言本地化的文案。 */
+  spokenLabels?: Readonly<Record<string, string>>;
 }
 export interface ShortcutKey {
   label: string;
@@ -163,13 +165,14 @@ export function Shortcut({
   keys,
   variant = "keycap",
   onFill = false,
+  spokenLabels,
   className,
   ...props
 }: ShortcutProps): React.ReactElement {
   useUiLocale();
   let isAppleKeyboard = useAppleKeyboard(),
     chords = splitShortcutChords(keys).map(
-      (chord) => formatShortcutChord(chord, isAppleKeyboard),
+      (chord) => formatShortcutChord(chord, isAppleKeyboard, spokenLabels),
     ),
     isPlainText = variant === "text" && !isAppleKeyboard;
   return (
@@ -296,7 +299,11 @@ export function parseShortcutChord(chord: string, isApple?: boolean): ParsedShor
   };
 }
 
-export function formatShortcutChord(chord: string, isApple?: boolean): ShortcutKey[] {
+export function formatShortcutChord(
+  chord: string,
+  isApple?: boolean,
+  spokenLabels?: Readonly<Record<string, string>>,
+): ShortcutKey[] {
   let { modifiers, keys } = parseShortcutChord(
       chord,
       isApple,
@@ -309,10 +316,9 @@ export function formatShortcutChord(chord: string, isApple?: boolean): ShortcutK
         return {
           label: label,
         };
-      let spoken = getOwnPropertyValue(
-        ComponentsShortcutCmdCommandMetaConfig,
-        token,
-      );
+      let spoken =
+        getOwnPropertyValue(spokenLabels ?? {}, token) ??
+        getOwnPropertyValue(ComponentsShortcutCmdCommandMetaConfig, token);
       return spoken === undefined
         ? {
             label: label,
@@ -333,7 +339,11 @@ export function formatShortcutChord(chord: string, isApple?: boolean): ShortcutK
   ];
 }
 
-export function parseSingleShortcut(shortcut: string, isApple?: boolean): string | undefined {
+export function parseSingleShortcut(
+  shortcut: string,
+  isApple?: boolean,
+  ariaLabels?: Readonly<Record<string, string>>,
+): string | undefined {
   let [firstChord, ...extraChords] = splitShortcutChords(shortcut);
   if (firstChord === undefined || extraChords.length > 0) return;
   let { modifiers, keys } = parseShortcutChord(
@@ -345,10 +355,8 @@ export function parseSingleShortcut(shortcut: string, isApple?: boolean): string
     toEventKey = (token: string): string =>
       token === "cmd" || token === "command" || token === "meta"
         ? commandKey
-        : (getOwnPropertyValue(
-            eventKeyNames,
-            token,
-          ) ??
+        : (getOwnPropertyValue(ariaLabels ?? {}, token) ??
+          getOwnPropertyValue(eventKeyNames, token) ??
           (/^f\d+$/.test(token)
             ? token.toUpperCase()
             : token.length === 1
