@@ -26,7 +26,7 @@ MineDesign 独立维护源码。此文件是唯一分叉记录，不在构建或
 - React 18 UMD 改从 MineDesign 独立 preview-react18 workspace 读取，替代 npm alias；编辑器与其依赖统一使用根 React 19。
 - 两个编辑器入口（apps/*-editor/src/main.ts）读取 `globalThis.__MDN_FRAME__.base` 作为路由根：Codex 沙箱禁止访问本地 HTTP，编辑器改为 srcdoc 装载，`location.href` 是 `about:srcdoc`，无法推算路由根。未设置时行为与上游相同。
 - design-runtime 的 `currentHttpOrigin()` 接受当前窗口的 `codex-sandbox://` 来源，避免把同源画板消息误判为 `null`；保留 source、完整 origin 与 MessagePort 存活检查。
-- CDS 图标组件（design-runtime `cds/components/icon.tsx` 与 design-system-runtime `ui/interactions.tsx`）在字形有 Lucide 对照时改画 SVG，对照表为新增的 `cds/components/lucide-icons.ts`；带动画的字形与未对照的字形仍走 Anthropicons 字体。线宽由外壳注入的 `--mdn-icon-stroke` 控制。
+- CDS 图标组件（`packages/cds/src/components/icon.tsx` 与 design-system-runtime `ui/interactions.tsx`）在字形有 Lucide 对照时改画 SVG，对照表为新增的 `packages/cds/src/components/lucide-icons.ts`；带动画的字形与未对照的字形仍走 Anthropicons 字体。线宽由外壳注入的 `--mdn-icon-stroke` 控制。
 
 ## 原始许可全文
 
@@ -799,7 +799,7 @@ DEALINGS IN THE SOFTWARE.
 | `comments/`、`collaboration/` | 标注锚点与区域；多人在线的光标与选择（单用户下不出现） |
 | `design-system/` | 设计稿引用的设计系统：已装列表、tokens 与字体解析 |
 | `export/`、`assets/`、`thumbnail/` | HTML / PDF / 图片 / 压缩包导出；图片放置；缩略图 |
-| `cds/` | 原平台的组件库（主题、弹层、表单、图标） |
+| `packages/cds/` | 原平台的组件库（主题、弹层、表单、图标）；现为共享包 `@minedesign/cds` |
 | `app.css` | 编辑器界面的样式（含内联的图标字体） |
 | `generated/` | 构建产物，不进 git：`apps/design-editor/build.mjs` 用 esbuild 打出的脚本文本，`dependencies.tsx` 以 `?raw` 导入 |
 | `tools/worker-browser-plugin.mjs` | 打 Worker 时把 Node 内置模块换成浏览器适配（原工程的同名插件） |
@@ -811,7 +811,7 @@ DEALINGS IN THE SOFTWARE.
 - **宿主接口**：运行时从 `globalThis.designHost` 读宿主能力，原运行时读 `globalThis.claude`，每个读取点与提到它的报错文案都改了。宿主对象由 `packages/design/src/editor` 的 `installDesignEditorHost()` 装上，复用 `@baocut/slides/editor` 的 `connectEditorHost`；提供哪些能力、缺的能力运行时怎么兜底，见 `packages/design/src/editor/design-host.ts`。
 - **功能开关固定**：页面模板装固定取值的 `__appifact_flags`，不向宿主要；快速编辑关（不提供 `sample`），跨画布粘贴前确认开，其余是运行时读开关时的默认值。不装健康上报 `__appifact_health`。
 - **能力声明**：页面的 `appifact-capabilities` 去掉 `room`、`sample`、`flags`；运行时只读其中的 `db` 与 `downloads`。
-- **不信任外部来源**：父窗口的 origin 白名单为空（`platform/design-source.tsx`、`platform/frame-host-bridge.tsx`）；frame 协议另认 `__FRAME_PREAMBLE.trustParent`，只信任 `window.parent` 本身、回消息用 `"*"`（桌面端父页面是 `file://`，origin 为 `null`），由 `packages/design` 的 shim 在 BaoCut 的 iframe 里声明，BaoCut 借此驱动整份导出（[产品设计 §3.3](../../docs/product/product-design.md#33-功能区ux-07)）；链接不放行原平台的应用 scheme、编辑器扩展与网域（`cds/links.tsx`），设计系统不从托管地址安装（`design-system/install-identifiers.ts`）；桌面端按 Electron 判断（`cds/platform/runtime.ts`）。
+- **不信任外部来源**：父窗口的 origin 白名单为空（`platform/design-source.tsx`、`platform/frame-host-bridge.tsx`）；frame 协议另认 `__FRAME_PREAMBLE.trustParent`，只信任 `window.parent` 本身、回消息用 `"*"`（桌面端父页面是 `file://`，origin 为 `null`），由 `packages/design` 的 shim 在 BaoCut 的 iframe 里声明，BaoCut 借此驱动整份导出（[产品设计 §3.3](../../docs/product/product-design.md#33-功能区ux-07)）；链接不放行原平台的应用 scheme、编辑器扩展与网域（`packages/cds/src/links.tsx`），设计系统不从托管地址安装（`design-system/install-identifiers.ts`）；桌面端按 Electron 判断（`packages/cds/src/platform/runtime.ts`）。
 - **不上报**：没有使用分析（`platform/health-and-analytics.ts`）。
 - **字体**：不内置品牌字体，Anthropic Sans 退回系统字体（`app.css`），页面不从 `/_runtime/` 预载字体。
 - **文案**：界面里称智能体为「the agent」。
