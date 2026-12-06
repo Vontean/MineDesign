@@ -105,6 +105,3 @@ export {
   TypographyStyleSelect,
   TypographyVariantSelect,
 };
-export function installEditorTypographyStyleSelect(): () => void {
-  return () => {};
-}

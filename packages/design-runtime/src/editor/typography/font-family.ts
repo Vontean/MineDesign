@@ -3,8 +3,8 @@ import {
   type Dynamic,
 } from "../../runtime-types";
 
-var TypographyFontFamilySerifSansSerifPattern: Dynamic;
-var TypographyFontFamilyEmojiSymbolPattern: Dynamic;
+const TypographyFontFamilySerifSansSerifPattern: Dynamic = /^(serif|sans-serif|monospace|cursive|fantasy|system-ui|ui-serif|ui-sans-serif|ui-monospace|ui-rounded|emoji|math|fangsong|-apple-system|BlinkMacSystemFont)$/i;
+const TypographyFontFamilyEmojiSymbolPattern: Dynamic = /emoji|symbol/i;
 function firstFontFamily(fontStack?: Dynamic): Dynamic {
   return fontStack
     .split(",")[0]
@@ -35,10 +35,3 @@ export {
   TypographyFontFamilyEmojiSymbolPattern,
   TypographyFontFamilySerifSansSerifPattern,
 };
-export function installEditorTypographyFontFamily(): () => void {
-  return () => {
-    TypographyFontFamilySerifSansSerifPattern =
-      /^(serif|sans-serif|monospace|cursive|fantasy|system-ui|ui-serif|ui-sans-serif|ui-monospace|ui-rounded|emoji|math|fangsong|-apple-system|BlinkMacSystemFont)$/i;
-    TypographyFontFamilyEmojiSymbolPattern = /emoji|symbol/i;
-  };
-}

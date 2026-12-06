@@ -80,7 +80,6 @@ import { installEditorCssDeclarations } from "./editor/css/declarations";
 import { installEditorCssRules } from "./editor/css/rules";
 import { installEditorCssInheritance } from "./editor/css/inheritance";
 import { installEditorCssValues } from "./editor/css/values";
-import { installEditorTypographyFontFamily } from "./editor/typography/font-family";
 import { installEditorCssTransforms } from "./editor/css/transforms";
 import { installEditorCssShorthand } from "./editor/css/shorthand";
 import { installEditorCssGrid } from "./editor/css/grid";
@@ -225,9 +224,6 @@ import { installEditorInspectorArtboardRadius } from "./editor/inspector/artboar
 import { installEditorSessionStripPopups } from "./editor/session-strip/popups";
 import { installEditorSessionStripText } from "./editor/session-strip/text";
 import { installEditorTypographySpacing } from "./editor/typography/spacing";
-import { installEditorTypographyStyleSelect } from "./editor/typography/style-select";
-import { installEditorTypographyMetrics } from "./editor/typography/metrics";
-import { installEditorTypographySessionModel } from "./editor/typography/session-model";
 import { installEditorSessionTouchAndHistory } from "./editor/session/touch-and-history";
 import { installEditorInspectorPopoverPosition } from "./editor/inspector/popover-position";
 import { installEditorInspectorColorPick } from "./editor/inspector/color-pick";
@@ -436,7 +432,6 @@ export function createDesignRuntime(
     installEditorCssRules(),
     installEditorCssInheritance(),
     installEditorCssValues(),
-    installEditorTypographyFontFamily(),
     installEditorCssTransforms(),
     installEditorCssShorthand(),
     installEditorCssGrid(),
@@ -581,9 +576,6 @@ export function createDesignRuntime(
     installEditorSessionStripPopups(),
     installEditorSessionStripText(),
     installEditorTypographySpacing(),
-    installEditorTypographyStyleSelect(),
-    installEditorTypographyMetrics(),
-    installEditorTypographySessionModel(),
     installEditorSessionTouchAndHistory(),
     installEditorInspectorPopoverPosition(),
     installEditorInspectorColorPick(),
