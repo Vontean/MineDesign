@@ -306,7 +306,7 @@ function MenuShortcut({
   useUiLocale();
   return (
     <Shortcut
-      keys={keys}
+      keys={keys as string}
       variant={"text"}
       aria-hidden={true}
       className={cn(
@@ -1804,7 +1804,7 @@ export function installCdsMenuMenu(): () => void {
               hasDisabledReason(disabledReason),
             state = {
               "aria-keyshortcuts": shortcut
-                ? parseSingleShortcut(shortcut, isAppleKeyboard)
+                ? parseSingleShortcut(shortcut as string, isAppleKeyboard)
                 : undefined,
               "data-cds-icon-row":
                 icon !== undefined &&
