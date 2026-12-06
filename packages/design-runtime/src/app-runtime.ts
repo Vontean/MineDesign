@@ -51,7 +51,6 @@ import { installCdsComponentsSelectionRing } from "./cds/components/selection-ri
 import { installCdsComponentsNumberInput } from "./cds/components/number-input";
 import { installCdsTabsTabs } from "./cds/tabs/tabs";
 import { installCdsToastToast } from "./cds/toast/toast";
-import { installCdsFieldField } from "./cds/field/field";
 import { installCdsIndex } from "./cds/index";
 import { installPlatformTheme } from "./platform/theme";
 import { installPlatformCdsIsland } from "./platform/cds-island";
@@ -498,7 +497,6 @@ export function createDesignRuntime(
     installCdsComponentsNumberInput(),
     installCdsTabsTabs(),
     installCdsToastToast(),
-    installCdsFieldField(),
     installCdsIndex(),
     installPlatformTheme(),
     installPlatformCdsIsland(),
