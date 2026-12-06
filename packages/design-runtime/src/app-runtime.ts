@@ -137,9 +137,6 @@ import { installEditorStyleSchemaCss } from "./editor/style-schema/css";
 import { installEditorClipboardImageValidation } from "./editor/clipboard/image-validation";
 import { installEditorClipboardArtboards } from "./editor/clipboard/artboards";
 import { installEditorClipboardAnnotations } from "./editor/clipboard/annotations";
-import { installEditorClipboardAssets } from "./editor/clipboard/assets";
-import { installEditorClipboardPictures } from "./editor/clipboard/pictures";
-import { installEditorClipboardPastePlanning } from "./editor/clipboard/paste-planning";
 import { installEditorClipboardFileTransfer } from "./editor/clipboard/file-transfer";
 import { installExportDeliveryUi } from "./export/delivery-ui";
 import { installEditorClipboardTrustDialog } from "./editor/clipboard/trust-dialog";
@@ -165,7 +162,6 @@ import { installEditorModelUseDcModel } from "./editor/model/use-dc-model";
 import { installEditorTextDeferredInput } from "./editor/text/deferred-input";
 import { installEditorTextTypingTarget } from "./editor/text/typing-target";
 import { installEditorInsertFileDrops } from "./editor/insert/file-drops";
-import { installEditorClipboardHtmlPlacement } from "./editor/clipboard/html-placement";
 import { installEditorMediaCropGeometry } from "./editor/media/crop-geometry";
 import { installEditorInsertElementKinds } from "./editor/insert/element-kinds";
 import { installEditorInsertDropTargets } from "./editor/insert/drop-targets";
@@ -176,7 +172,6 @@ import { installCanvasWorkingState } from "./canvas/working-state";
 import { installEditorAccessibilityAnnouncements } from "./editor/accessibility/announcements";
 import { installEditorClipboardWorkingFiles } from "./editor/clipboard/working-files";
 import { installEditorClipboardPngCopy } from "./editor/clipboard/png-copy";
-import { installEditorClipboardSvgCopy } from "./editor/clipboard/svg-copy";
 import { installEditorVectorToolState } from "./editor/vector/tool-state";
 import { installCanvasPanZoom } from "./canvas/pan-zoom";
 import { installCanvasArtboardResize } from "./canvas/artboard-resize";
@@ -521,9 +516,6 @@ export function createDesignRuntime(
     installEditorClipboardImageValidation(),
     installEditorClipboardArtboards(),
     installEditorClipboardAnnotations(),
-    installEditorClipboardAssets(),
-    installEditorClipboardPictures(),
-    installEditorClipboardPastePlanning(),
     installEditorClipboardFileTransfer(),
     installExportDeliveryUi(),
     installEditorClipboardTrustDialog(),
@@ -549,7 +541,6 @@ export function createDesignRuntime(
     installEditorTextDeferredInput(),
     installEditorTextTypingTarget(),
     installEditorInsertFileDrops(),
-    installEditorClipboardHtmlPlacement(),
     installEditorMediaCropGeometry(),
     installEditorInsertElementKinds(),
     installEditorInsertDropTargets(),
@@ -560,7 +551,6 @@ export function createDesignRuntime(
     installEditorAccessibilityAnnouncements(),
     installEditorClipboardWorkingFiles(),
     installEditorClipboardPngCopy(),
-    installEditorClipboardSvgCopy(),
     installEditorVectorToolState(),
     installCanvasPanZoom(),
     installCanvasArtboardResize(),
