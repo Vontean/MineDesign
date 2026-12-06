@@ -4,6 +4,7 @@ import {
   parseQuickActionNumber,
   propertySidebarActionState,
   quickActionPaintAndSeed,
+  selectionQuickActionsProps,
   toggleUnderlineDecoration,
 } from "./selection-quick-actions";
 
@@ -77,5 +78,116 @@ describe("小的文本工具", () => {
     expect(toggleUnderlineDecoration("none")).toBe("underline");
     expect(toggleUnderlineDecoration("underline line-through")).toBe("line-through");
     expect(toggleUnderlineDecoration("overline")).toBe("underline overline");
+  });
+});
+
+describe("快捷操作条属性组装", () => {
+  const noop = () => {};
+  const base = {
+    quickProps: null,
+    editQuickText: noop,
+    openPropsPanel: noop,
+    applyQuickProps: async () => true,
+    handleQuickGesture: noop,
+    handleTextFormat: noop,
+    composeElementCommentLatest: noop,
+  };
+
+  it("没有选区条件操作时使用计数默认值并隐藏条件按钮", () => {
+    const props = selectionQuickActionsProps(base);
+    expect(props.text).toBe(0);
+    expect(props.shape).toBe(0);
+    expect(props.box).toBe(0);
+    expect(props.image).toBe(0);
+    expect(props.other).toBe(0);
+    expect(props.line).toBe(0);
+    expect(props.primaryTag).toBe("");
+    expect(props.crossFile).toBeNull();
+    expect(props.onEditText).toBeNull();
+    expect(props.onCrop).toBeUndefined();
+    expect(props.onReplaceImage).toBeUndefined();
+    expect(props.onReplaceVideo).toBeUndefined();
+    expect(props.findVideo).toBeUndefined();
+    expect(props.onElementLink).toBeUndefined();
+    expect(props.onComment).toBeUndefined();
+    expect(props.sidebarVisible).toBe(false);
+  });
+
+  it("按选区快照转发计数、种子、文字状态与手势回调", () => {
+    const seed = { color: "#123456" };
+    const textEdit = { formats: { bold: true, italic: false, underline: false, link: false } };
+    const props = selectionQuickActionsProps({
+      ...base,
+      anchorPosition: { x: 1, y: 2 },
+      quickProps: { text: 1, shape: 2, box: 3, image: 4, other: 5, line: 6, primaryTag: "div" },
+      part: "title",
+      seed,
+      textEditState: textEdit,
+      crossFile: { elements: 1, artboards: 2, objects: 3, onDuplicate: noop, onDelete: noop },
+      hasTouchToolbar: true,
+      isInspectorSheet: true,
+    });
+    expect(props.at).toEqual({ x: 1, y: 2 });
+    expect(props.text).toBe(1);
+    expect(props.shape).toBe(2);
+    expect(props.box).toBe(3);
+    expect(props.image).toBe(4);
+    expect(props.other).toBe(5);
+    expect(props.line).toBe(6);
+    expect(props.primaryTag).toBe("div");
+    expect(props.part).toBe("title");
+    expect(props.seed).toBe(seed);
+    expect(props.textEdit).toBe(textEdit);
+    expect(props.crossFile).toEqual({ elements: 1, artboards: 2, objects: 3, onDuplicate: noop, onDelete: noop });
+    expect(props.coarse).toBe(true);
+    expect(props.compact).toBe(true);
+  });
+
+  it("只有选区提供对应条件时才接上替换、裁剪、视频与链接操作", () => {
+    const editQuickText = () => {};
+    const replaceQuickImage = () => {};
+    const cropQuickImage = () => {};
+    const replaceQuickVideo = () => {};
+    const findQuickVideo = () => null;
+    const linkQuickElement = () => {};
+    const props = selectionQuickActionsProps({
+      ...base,
+      editQuickText,
+      replaceQuickImage,
+      cropQuickImage,
+      replaceQuickVideo,
+      findQuickVideo,
+      linkQuickElement,
+      quickProps: {
+        onEditText: true,
+        onReplaceImage: true,
+        onCrop: true,
+        onReplaceVideo: true,
+        findVideo: true,
+        onElementLink: true,
+        cropping: true,
+        cropReason: "loading",
+      },
+    });
+    expect(props.onEditText).toBe(editQuickText);
+    expect(props.onReplaceImage).toBe(replaceQuickImage);
+    expect(props.onCrop).toBe(cropQuickImage);
+    expect(props.onReplaceVideo).toBe(replaceQuickVideo);
+    expect(props.findVideo).toBe(findQuickVideo);
+    expect(props.onElementLink).toBe(linkQuickElement);
+    expect(props.cropping).toBe(true);
+    expect(props.cropReason).toBe("loading");
+  });
+
+  it("有评论入口时才接上批注操作", () => {
+    const composeElementCommentLatest = () => {};
+    expect(selectionQuickActionsProps(base).onComment).toBeUndefined();
+    expect(
+      selectionQuickActionsProps({
+        ...base,
+        composeElementCommentLatest,
+        composeElementComment: true,
+      }).onComment,
+    ).toBe(composeElementCommentLatest);
   });
 });

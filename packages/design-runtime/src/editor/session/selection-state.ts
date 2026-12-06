@@ -17,6 +17,8 @@ export type PreviewFrame = HTMLIFrameElement;
 export interface PendingSelection {
   readonly seq: number;
   readonly done: Promise<unknown>;
+  readonly name?: string;
+  readonly tids?: number[];
 }
 
 /** 写入动作只按引用比较待定选区，不读取 done。 */

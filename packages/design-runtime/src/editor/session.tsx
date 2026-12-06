@@ -2,10 +2,15 @@ import { copyElementReference } from "./clipboard/copy-reference";
 import { uiOperation } from '@minedesign/contracts/ui-value';
 import { useUiLocale } from '../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
+import type { ReactElement } from "react";
+import type { Artboard, SessionSelection } from "../contracts/canvas";
+import type { Point } from "../contracts/geometry";
+import type { DcPropsState } from "./components/use-dc-props";
+import type { ImportAttributes } from "./components/imports";
+import type { FinishedTextEdit } from "./session/text-edit";
+import type { PropUndoEntry, ScriptUndoEntry, UndoEntry, UndoHistoryState } from "./undo/history";
+import type { ElementPasteTarget } from "../canvas/design-canvas/element-paste-target";
+import type { Ref } from "./session/selection-state";
 import { noopCanvasSubscription } from "../canvas/design-canvas/shared";
 import { canvasShapeReact as React, reactDomForAnchoredDesignProperties as ReactDOM } from "../canvas/shape";
 import { activeDesignColorTokens, CanvasWorkingStateHandler, imageHeaderDimensions, isSvgFile, markDropPerformance, previewImageFile, uploadDesignFile } from "../canvas/working-state";
@@ -170,7 +175,7 @@ import { renderInspectorSection } from "./session/properties";
 import { loadSelectionInspectorState } from "./session/selection-inspection";
 import { retargetedSelection } from "./session/selection-retarget";
 import { notePendingHighlightAtSequence, useSessionSelection } from "./session/selection-state";
-import { applySelectionPropertyEdit, applySelectionPropertyEdits } from "./session/property-edits";
+import { applySelectionPropertyEdit, applySelectionPropertyEdits, type PropertyEdit, type StylePatch } from "./session/property-edits";
 import { commitFinishedTextEdit } from "./session/text-edit";
 import { useTextEditOutsidePointer } from "./session/text-edit-outside-pointer";
 import { useSelectionImageExport, useSelectionImagePreview } from "./session/selection-image-export";
@@ -178,6 +183,236 @@ import { useInspectorFocus } from "./session/inspector-focus";
 import { useSessionSettlement } from "./session/settlement";
 import { commitLinkEditResult } from "./session/link-edit";
 
+/** 编辑会话读取的模型状态；只声明本入口用到的成员。 */
+interface SessionModel {
+  element(tid: number): Element | null;
+  attributes(tid: number): ImportAttributes;
+  tagName(tid: number): string | null;
+  text(tid: number): string | null;
+  serialize(): string;
+  rebuild(html: string): SessionModel;
+  sameSkeleton(other: SessionModel): boolean;
+  isTextEditable(tid: number): boolean;
+  isUneditable(tid: number): boolean;
+  isTextual(tid: number): boolean;
+  isLoopDriven(tid: number): boolean;
+  inlineStyleAttr(tid: number): string;
+  inlineStyleValue(tid: number, propertyName: string): string;
+  effectiveStyleAttr(tid: number, propertyName?: string): string;
+  effectiveStyleValue(tid: number, propertyName: string): unknown;
+  setStyleProperty(tid: number, propertyName: string, value: string | null | undefined): boolean;
+  setInlineStyleAttr(tid: number, attribute: string): void;
+  restamp(): void;
+  snapshot(): unknown;
+  outline(): unknown;
+  textEditables(...args: unknown[]): unknown;
+  importTexts(...args: unknown[]): unknown;
+  classSources(...args: unknown[]): unknown;
+  removeElement(tid: number): unknown;
+  setInnerHtml(tid: number, html: string): unknown;
+  takeMarkerAttr(attributeName: string, tid: number): number | null;
+  setTagName(tid: number, tag: string): unknown;
+  setText(tid: number, text: string): boolean;
+  setAttribute(tid: number, name: string, value: string | null | undefined): boolean;
+  importTextTargets(...args: unknown[]): unknown;
+}
+
+/** 一个画板的编辑状态；模型之外还有写回、撤销与基线字段。 */
+interface SessionTemplateState extends UndoHistoryState {
+  model: SessionModel;
+  readonly path: string;
+  dirty?: boolean;
+  previewBaseline?: string;
+  stampGen?: number;
+  liveStampsStale?: boolean;
+  originalTemplate?: string;
+  carriedEditCount?: number;
+}
+
+/** 位移手势开始时的模板基线，用于按序号还原。 */
+interface GestureBaseline {
+  readonly epoch: number;
+  readonly maps: Record<number, Record<number, number> | undefined>;
+  readonly currentToBaseline?: Record<number, number> | null;
+}
+
+/** 画布手势事件里本入口读取的字段。 */
+interface MoveGestureEvent {
+  name?: string;
+}
+
+interface StyleGestureEvent {
+  name?: string;
+  crop?: boolean;
+  tid: number;
+  gestureKey?: string;
+  keepUndo?: boolean;
+}
+
+interface RotationGestureEvent {
+  name?: string;
+  tid: number;
+  gestureKey?: string;
+  angle: number;
+}
+
+/** 已读取的系统剪贴板快照。 */
+interface ClipboardSnapshot {
+  text: string;
+  stamp?: unknown;
+  hasImage?: boolean;
+}
+
+/** 从剪贴板读取时附带的选项。 */
+interface PasteOptions {
+  seen?: ClipboardSnapshot;
+  inTabOnly?: boolean;
+  menu?: boolean;
+}
+
+/** 取色等选择操作需要的选区快照。 */
+interface SelectedElementsSnapshot {
+  name: string;
+  tids: number[];
+  tag: string;
+}
+
+/** 对比度预览：地面色与把任意颜色解析成可读结果的函数。 */
+type ContrastPreview = [ground: unknown, resolveColor?: (color: unknown) => unknown];
+
+/** 预览帧返回的字体条目。 */
+interface PickerFontFace {
+  readonly family: string;
+  readonly weight: string | number;
+  readonly style: string;
+}
+
+/** 画布传入的模型运行时里本入口直接读取的部分。 */
+interface SessionModelRuntime {
+  rootName: string;
+  ensureModel(templateName?: string): Promise<SessionTemplateState | null | undefined>;
+  flushAll(): Promise<void>;
+}
+
+/** 画板生命周期回调；画布按需要写入，未使用的保持 undefined。 */
+interface ModelEventHandlers {
+  onPushLive?(templateName?: string): void;
+  onExternalReparse?(templateName?: string, previousModel?: SessionModel): void;
+  holdFrame?(): boolean;
+  heldComponent?(): string | null;
+  onTemplateRestored?(templateName?: string, previousModel?: SessionModel): void;
+  onPendingPropsDropped?(templateName?: string, droppedPropNames?: string[]): void;
+  onPendingPropsSettled?(templateName?: string, savedDefaults?: Record<string, unknown>): void;
+  onSavedAdopted?(templateName?: string, savedHtml?: string): void;
+  onWriteError?(writeError?: { code?: number }): void;
+  onBeforeMutate?(
+    templateName?: string,
+    mutationKey?: string,
+    templateState?: SessionTemplateState,
+    shouldClearSelection?: boolean,
+  ): void;
+}
+
+/** 画布通过 actionsRef 调用的编辑会话操作。 */
+interface EditorSessionActions {
+  deleteSelection(): void;
+  duplicateSelection(): void;
+  copySelection(): void;
+  pasteFromClipboard(): void;
+  openProps(): void;
+  selectTid(tid?: number): void;
+  closeProps(): void;
+  setElementLink(tid?: number, href?: string | null): void;
+  setTool(tool?: string): void;
+}
+
+/** 画布请求插入工具元素时传入的落点。 */
+interface PlaceRequest {
+  tool: string;
+  x: number;
+  y: number;
+  w?: number;
+  h?: number;
+  dir?: string;
+  holdToken?: number;
+}
+
+/** 转发给预览帧的快捷键路由：返回真值表示预览帧已处理。 */
+interface ForwardedKeyRouter {
+  (action: "capture-element-paste-target"): ElementPasteTarget | undefined;
+  (
+    action: string,
+    payload?: { stamp: unknown; seen: unknown; elementTarget?: unknown },
+    didSelectionChange?: boolean,
+    nudge?: { dx: number; dy: number; repeat: boolean },
+  ): unknown;
+}
+
+/** 画板设置里本入口读取的字段。 */
+interface ArtboardSettings {
+  readonly frameless?: boolean;
+  readonly [key: string]: unknown;
+}
+
+interface DesignEditorSessionProps {
+  previewFrameRef: Ref<HTMLIFrameElement | null>;
+  projectPath: string;
+  onOpenFile?: (path: string) => void;
+  filePath: string;
+  active: boolean;
+  exportTitle: string;
+  readOnly?: boolean;
+  canvasTools?: boolean;
+  nonDcFile?: boolean;
+  embed?: boolean;
+  installGen: number;
+  iframeDefinedVars?: ReadonlySet<string>;
+  modeOverride?: string;
+  actionsRef?: Ref<EditorSessionActions | null>;
+  dcProps: DcPropsState;
+  tweaksProps?: DcPropsState;
+  dcModel: SessionModelRuntime;
+  modelEventHandlersRef: Ref<ModelEventHandlers>;
+  onSessionSettled?: (outcome: "saved") => void;
+  exitGuardRef?: Ref<(() => unknown) | null>;
+  textEditOpenRef: Ref<(() => boolean) | null>;
+  onFrameFree?: (releaseReason?: string) => void;
+  settleSessionRef?: Ref<(() => Promise<void>) | null>;
+  sessionDirtyRef?: Ref<boolean | null>;
+  commitOpenTextEditRef?: Ref<FinishedTextEdit | null>;
+  onSessionDirtyChange?: (dirty: boolean) => void;
+  onEditInput?: () => void;
+  onUndoStack?: (stack: unknown) => void;
+  onToolChange?: (tool: string) => void;
+  toolResetTick?: number;
+  onHistoryPush?: () => void;
+  onHistoryApply?: (direction: "undo" | "redo") => void;
+  onHistoryRevoke?: () => void;
+  onHistoryDrop?: (direction: "undo" | "redo") => void;
+  onPasteImages?: (files: File[], options: { selection: boolean }) => unknown;
+  onDropVideos?: (
+    files: File[],
+    options: { at: unknown; verb: string; after: number },
+  ) => unknown;
+  onPointerPresence?: (inside: boolean) => void;
+  onPointerAt?: (point: Point, screenPoint?: Point) => void;
+  onTextEditEnded?: () => void;
+  routeForwardedKey?: ForwardedKeyRouter;
+  artboardSettings?: ArtboardSettings | null;
+  canvasObject?: unknown;
+  outlineArtboards?: Record<string, unknown>;
+  presentPropsTick?: unknown;
+  onPresentPropsHandled?: () => void;
+  placeRequest?: PlaceRequest | null;
+  onPlaceHandled?: () => void;
+  insertAtPoint?: unknown;
+}
+
+/**
+ * 画布为每个画板渲染的编辑会话入口。
+ * @param props 画布提供的预览帧、模型、组件属性、选区回调与放置请求。
+ * @returns 属性面板、大纲、菜单与浮层组成的 React 元素；只做组装与跨领域编排。
+ */
 function DesignEditorSession({
   previewFrameRef: previewFrameRef,
   projectPath: projectPath,
@@ -227,44 +462,44 @@ function DesignEditorSession({
   placeRequest: placeRequest,
   onPlaceHandled: onPlaceHandled,
   insertAtPoint: insertAtPoint,
-}: Dynamic): Dynamic {
+}: DesignEditorSessionProps): ReactElement {
   const uiLocale = useUiLocale();
   const inspectorComments = React.useContext(InspectorCommentsContext) as import("react").ContextType<typeof InspectorCommentsContext>;
-  let { showToast: showToast, hideToast: hideToast }: Dynamic = useToast(),
-    layoutPosture: Dynamic = useInspectorPosture(),
-    [sessionEpoch, incrementSessionEpoch]: Dynamic = (0,
+  let { showToast: showToast, hideToast: hideToast } = useToast(),
+    layoutPosture = useInspectorPosture(),
+    [sessionEpoch, incrementSessionEpoch] = (0,
     React.useReducer)(
-      (previousEpoch?: Dynamic): Dynamic => previousEpoch + 1,
+      (previousEpoch: number) => previousEpoch + 1,
       0,
     ),
     {
       rootName: rootName,
       ensureModel: ensureModel,
       flushAll: flushAll,
-    }: Dynamic = dcModel,
-    modelRef: Dynamic = (0, React.useRef)(dcModel);
+    } = dcModel,
+    modelRef = (0, React.useRef)(dcModel);
   modelRef.current = dcModel;
-  let readOnlyRef: Dynamic = (0, React.useRef)(readOnly);
+  let readOnlyRef = (0, React.useRef)(readOnly);
   readOnlyRef.current = readOnly;
-  let onTextEditEndedRef: Dynamic = (0, React.useRef)(
+  let onTextEditEndedRef = (0, React.useRef)(
     onTextEditEnded,
   );
   onTextEditEndedRef.current = onTextEditEnded;
-  let dcPropsRef: Dynamic = (0, React.useRef)(dcProps);
+  let dcPropsRef = (0, React.useRef)(dcProps);
   dcPropsRef.current = dcProps;
-  let pendingPropSnapshotsRef: Dynamic = (0, React.useRef)({}),
-    markModelDirty: Dynamic = (0, React.useCallback)(
-      (templateName?: Dynamic, dirtyOptions?: Dynamic): Dynamic => {
+  let pendingPropSnapshotsRef = (0, React.useRef)({}),
+    markModelDirty = (0, React.useCallback)(
+      (templateName: string, dirtyOptions?: { now?: boolean }) => {
         readOnlyRef.current || modelRef.current.markDirty(templateName, dirtyOptions);
       },
       [],
     ),
-    pendingStampEditsRef: Dynamic = (0, React.useRef)(
+    pendingStampEditsRef = (0, React.useRef)(
       [],
     ),
-    pushLiveModel: Dynamic = (0, React.useCallback)(
-      (templateName?: Dynamic, suppliedTemplateState?: Dynamic): Dynamic => {
-        let templateState: Dynamic =
+    pushLiveModel = (0, React.useCallback)(
+      (templateName: string, suppliedTemplateState?: SessionTemplateState) => {
+        let templateState =
           suppliedTemplateState ?? modelRef.current.state(templateName) ?? undefined;
         templateState &&
           ((templateState.stampGen = (templateState.stampGen ?? -1) + 1),
@@ -279,30 +514,30 @@ function DesignEditorSession({
       },
       [],
     ),
-    fileDirectory: Dynamic = filePath.includes("/")
+    fileDirectory = filePath.includes("/")
       ? filePath.slice(0, filePath.lastIndexOf("/"))
       : "",
-    componentFilePath: Dynamic = (0, React.useCallback)(
-      (componentName?: Dynamic): Dynamic =>
+    componentFilePath = (0, React.useCallback)(
+      (componentName: string) =>
         fileDirectory
           ? `${fileDirectory}/${componentName}.dc.html`
           : `${componentName}.dc.html`,
       [fileDirectory],
     ),
-    toastDedupeRef: Dynamic = (0, React.useRef)({
+    toastDedupeRef = (0, React.useRef)({
       key: "",
       until: 0,
       id: null,
     }),
-    showDeduplicatedToast: Dynamic = (0,
+    showDeduplicatedToast = (0,
     React.useCallback)(
       (
-        toastMessage?: Dynamic,
-        dedupeKey: Dynamic = toastMessage,
-        renderToastAction?: Dynamic,
-      ): Dynamic => {
-        let now: Dynamic = Date.now(),
-          previousToast: Dynamic = toastDedupeRef.current;
+        toastMessage: string,
+        dedupeKey: string = toastMessage,
+        renderToastAction?: (dismissHint: () => void) => ReactElement,
+      ) => {
+        let now = Date.now(),
+          previousToast = toastDedupeRef.current;
         if (!renderToastAction && dedupeKey === previousToast.key && now < previousToast.until)
           return;
         previousToast.id != null && hideToast(previousToast.id);
@@ -315,9 +550,9 @@ function DesignEditorSession({
           };
           return;
         }
-        let toastId: Dynamic = showToast(toastMessage, "info", {
-          action: renderToastAction((): Dynamic => hideToast(toastId)),
-          onClose: (): Dynamic => {
+        let toastId = showToast(toastMessage, "info", {
+          action: renderToastAction(() => hideToast(toastId)),
+          onClose: () => {
             toastDedupeRef.current.id === toastId &&
               (toastDedupeRef.current = {
                 key: "",
@@ -335,23 +570,23 @@ function DesignEditorSession({
       [hideToast, showToast],
     );
   (0, React.useEffect)(
-    (): Dynamic => (): Dynamic => {
+    () => () => {
       toastDedupeRef.current.id != null &&
         hideToast(toastDedupeRef.current.id);
     },
     [],
   );
-  let resolveImportPath: Dynamic = (0,
+  let resolveImportPath = (0,
     React.useCallback)(
-      (importAttributes?: Dynamic, componentName?: Dynamic): Dynamic => {
-        let importSource: Dynamic = importAttributes.src ?? importAttributes.from;
+      (importAttributes: ImportAttributes, componentName: string) => {
+        let importSource = importAttributes.src ?? importAttributes.from;
         if (!importSource) return componentFilePath(componentName);
         if (importSource.startsWith("/")) return importSource.slice(1);
-        let normalizedSegments: Dynamic = [];
+        let normalizedSegments = [];
         for (let pathSegment of (fileDirectory
           ? `${fileDirectory}/${importSource}`
           : importSource
-        ).split("/") as Dynamic)
+        ).split("/"))
           pathSegment === "" ||
             pathSegment === "." ||
             (pathSegment === ".." ? normalizedSegments.pop() : normalizedSegments.push(pathSegment));
@@ -359,18 +594,18 @@ function DesignEditorSession({
       },
       [fileDirectory, componentFilePath],
     ),
-    sessionEpochRef: Dynamic = (0, React.useRef)(
+    sessionEpochRef = (0, React.useRef)(
       sessionEpoch,
     );
   sessionEpochRef.current = sessionEpoch;
-  let openInstanceTextProperties: Dynamic = (
-      instanceTid?: Dynamic,
-      componentName?: Dynamic,
-      expectedSessionEpoch?: Dynamic,
-    ): Dynamic => {
-      let previewFrame: Dynamic = sessionAliveRef.current ? getPreviewFrame() : null,
-        rootModel: Dynamic = modelRef.current.state(rootName)?.model,
-        importAttributes: Dynamic =
+  let openInstanceTextProperties = (
+      instanceTid: number,
+      componentName: string,
+      expectedSessionEpoch?: number,
+    ) => {
+      let previewFrame = sessionAliveRef.current ? getPreviewFrame() : null,
+        rootModel = modelRef.current.state(rootName)?.model,
+        importAttributes =
           rootModel?.tagName(instanceTid) === "dc-import"
             ? rootModel.attributes(instanceTid)
             : null;
@@ -391,18 +626,18 @@ function DesignEditorSession({
         changeInspectorOpen(true);
       }
     },
-    showInstanceTextHint: Dynamic = (
-      instanceTid?: Dynamic,
-      componentName?: Dynamic,
-    ): Dynamic => {
-      let hintSessionEpoch: Dynamic = sessionEpochRef.current;
+    showInstanceTextHint = (
+      instanceTid: number,
+      componentName: string,
+    ) => {
+      let hintSessionEpoch = sessionEpochRef.current;
       showDeduplicatedToast(
         uiMessage("inspector.session.thisTextIsSetPer", { component: String(componentName) }),
         `${componentName}#${instanceTid}`,
-        (dismissHint?: Dynamic): Dynamic => (
+        (dismissHint: () => void) => (
           <Button
             size={"sm"}
-            onClick={(): Dynamic => {
+            onClick={() => {
               dismissHint();
               openInstanceTextProperties(instanceTid, componentName, hintSessionEpoch);
             }}
@@ -414,65 +649,65 @@ function DesignEditorSession({
         ),
       );
     },
-    [selection, setSelection]: Dynamic = (0, React.useState)(
+    [selection, setSelection] = (0, React.useState)(
       null,
     ),
-    [textEditTargetTid, setTextEditTargetTid]: Dynamic = (0, React.useState)(
+    [textEditTargetTid, setTextEditTargetTid] = (0, React.useState)(
       null,
     ),
-    textEditRef: Dynamic = (0, React.useRef)(textEditTargetTid);
+    textEditRef = (0, React.useRef)(textEditTargetTid);
   textEditRef.current = textEditTargetTid;
-  let [foreignSelection, setForeignSelection]: Dynamic = (0, React.useState)(
+  let [foreignSelection, setForeignSelection] = (0, React.useState)(
       null,
     ),
-    delegatedFileRef: Dynamic = (0, React.useRef)(
+    delegatedFileRef = (0, React.useRef)(
       nonDcFile,
     );
   delegatedFileRef.current = nonDcFile;
-  let cacheFeedbackLabel: Dynamic = (0, React.useCallback)(
-      (label?: Dynamic, cacheKey?: Dynamic): Dynamic =>
+  let cacheFeedbackLabel = (0, React.useCallback)(
+      (label: string, cacheKey?: string) =>
         rememberFeedbackLabel(label, cacheKey, {
           delegated: delegatedFileRef.current,
         }),
       [],
     ),
-    filePathRef: Dynamic = (0, React.useRef)(filePath);
+    filePathRef = (0, React.useRef)(filePath);
   filePathRef.current = filePath;
-  let [computedSelectionStyle, setComputedSelectionStyle]: Dynamic = (0, React.useState)(
+  let [computedSelectionStyle, setComputedSelectionStyle] = (0, React.useState)(
       {},
     ),
-    designSystems: Dynamic = useDesignSystems(),
-    typographyCensus: Dynamic = useTypographyCensus(),
-    [detachedTextStyleSelectionKey, setDetachedTextStyleSelectionKey]: Dynamic = (0, React.useState)(
+    designSystems = useDesignSystems(),
+    typographyCensus = useTypographyCensus(),
+    [detachedTextStyleSelectionKey, setDetachedTextStyleSelectionKey] = (0, React.useState)(
       null,
     ),
-    [isSelectionRendered, setIsSelectionRendered]: Dynamic = (0, React.useState)(
+    [isSelectionRendered, setIsSelectionRendered] = (0, React.useState)(
       true,
     ),
-    [pickerFontFaces, setPickerFontFaces]: Dynamic = (0, React.useState)(),
-    pickerFontSignatureRef: Dynamic = (0, React.useRef)(""),
-    [selectionParentDisplay, setSelectionParentDisplay]: Dynamic = (0, React.useState)(),
-    [selectionBackgroundLayers, setSelectionBackgroundLayers]: Dynamic = (0, React.useState)(
+    [pickerFontFaces, setPickerFontFaces] = (0, React.useState)(),
+    pickerFontSignatureRef = (0, React.useRef)(""),
+    [selectionParentDisplay, setSelectionParentDisplay] = (0, React.useState)(),
+    [selectionBackgroundLayers, setSelectionBackgroundLayers] = (0, React.useState)(
       null,
     ),
-    contrastGroundRef: Dynamic = (0, React.useRef)(null),
-    resolvedContrastColorsRef: Dynamic = (0, React.useRef)([]),
-    gestureBaselineRef: Dynamic = (0, React.useRef)(null),
-    maxBaselineMaps: Dynamic = 8,
-    [frozenStyleCache]: Dynamic = (0, React.useState)(
-      (): Dynamic => new FrozenStyleCache(),
+    contrastGroundRef = (0, React.useRef)(null),
+    resolvedContrastColorsRef = (0, React.useRef)([]),
+    gestureBaselineRef = (0, React.useRef)(null),
+    maxBaselineMaps = 8,
+    [frozenStyleCache] = (0, React.useState)(
+      () => new FrozenStyleCache(),
     ),
-    pendingMovePreviewRef: Dynamic = (0, React.useRef)(null),
-    textLayoutTimeoutRef: Dynamic = (0, React.useRef)(null),
-    clearScheduledTextWork: Dynamic = (0,
-    React.useCallback)((): Dynamic => {
+    pendingMovePreviewRef = (0, React.useRef)(null),
+    textLayoutTimeoutRef = (0, React.useRef)(null),
+    clearScheduledTextWork = (0,
+    React.useCallback)(() => {
       textLayoutTimeoutRef.current !== null && clearTimeout(textLayoutTimeoutRef.current);
       textLayoutTimeoutRef.current = null;
     }, []),
-    epochBaselineMapping: Dynamic = (
-      baselineHistory?: Dynamic,
-      requestedEpoch?: Dynamic,
-    ): Dynamic =>
+    epochBaselineMapping = (
+      baselineHistory: GestureBaseline,
+      requestedEpoch?: number,
+    ) =>
       typeof requestedEpoch == "number" &&
       Number.isInteger(requestedEpoch) &&
       requestedEpoch >= 1 &&
@@ -480,69 +715,69 @@ function DesignEditorSession({
       baselineHistory.maps[requestedEpoch] !== undefined
         ? (baselineHistory.maps[requestedEpoch] ?? null)
         : (baselineHistory.currentToBaseline ?? null),
-    baselineTemplateId: Dynamic = (
-      templateId?: Dynamic,
-      requestedEpoch?: Dynamic,
-    ): Dynamic => {
-      let gestureBaseline: Dynamic = gestureBaselineRef.current,
-        baselineIdMap: Dynamic = gestureBaseline
+    baselineTemplateId = (
+      templateId?: number,
+      requestedEpoch?: number,
+    ) => {
+      let gestureBaseline = gestureBaselineRef.current,
+        baselineIdMap = gestureBaseline
           ? epochBaselineMapping(gestureBaseline, requestedEpoch)
           : null;
       return templateId == null || !baselineIdMap ? templateId : (baselineIdMap[templateId] ?? templateId);
     },
-    [isAdvancedSectionOpen, setIsAdvancedSectionOpen]: Dynamic = (0, React.useState)(
+    [isAdvancedSectionOpen, setIsAdvancedSectionOpen] = (0, React.useState)(
       false,
     ),
     // MineDesign：代码并入属性面板，与 Debug 一样可折叠、默认收起；「在代码中编辑」展开它并定位到对应行
-    [mdnCodeOpen, mdnSetCodeOpen]: Dynamic = (0,
+    [mdnCodeOpen, mdnSetCodeOpen] = (0,
     React.useState)(false),
-    [mdnCodeRequest, mdnSetCodeRequest]: Dynamic = (0,
+    [mdnCodeRequest, mdnSetCodeRequest] = (0,
     React.useState)(0),
-    [mdnDebugOpen, mdnSetDebugOpen]: Dynamic = (0,
+    [mdnDebugOpen, mdnSetDebugOpen] = (0,
     React.useState)(false),
-    mdnCodeSection: Dynamic = (0, React.useRef)(null),
-    [forceShownProperties, setForceShownProperties]: Dynamic = (0, React.useState)(
-      (): Dynamic => new Set(),
+    mdnCodeSection = (0, React.useRef)(null),
+    [forceShownProperties, setForceShownProperties] = (0, React.useState)(
+      () => new Set(),
     ),
-    [pendingTextState, setPendingTextState]: Dynamic = (0, React.useState)(
+    [pendingTextState, setPendingTextState] = (0, React.useState)(
       null,
     ),
-    pendingTextStateRef: Dynamic = (0, React.useRef)(
+    pendingTextStateRef = (0, React.useRef)(
       null,
     );
   pendingTextStateRef.current = pendingTextState;
-  let [pendingTextRequestCounter]: Dynamic = (0, React.useState)(
+  let [pendingTextRequestCounter] = (0, React.useState)(
       createPendingTextListCounter,
     ),
-    pendingTextCommitRef: Dynamic = (0, React.useRef)(null),
-    onFrameFreeRef: Dynamic = (0, React.useRef)(
+    pendingTextCommitRef = (0, React.useRef)(null),
+    onFrameFreeRef = (0, React.useRef)(
       onFrameFree,
     );
   onFrameFreeRef.current = onFrameFree;
-  let [typingQuietScheduler]: Dynamic = (0, React.useState)(
-      (): Dynamic =>
+  let [typingQuietScheduler] = (0, React.useState)(
+      () =>
         createTypingQuietScheduler({
           quietMs: SessionArtboardStateConstant,
-          theirsOnItsWay: (): Dynamic =>
+          theirsOnItsWay: () =>
             isArtboardWritable(filePathRef.current) ||
             modelRef.current.adopting(),
-          caretInFrame: (): Dynamic =>
-            (document as Dynamic).activeElement === previewFrameRef.current ||
+          caretInFrame: () =>
+            document.activeElement === previewFrameRef.current ||
             textEditOpenStateRef.current,
-          closeBox: async (): Promise<Dynamic> => (
-            ((document as Dynamic).activeElement === previewFrameRef.current ||
+          closeBox: async (): Promise<unknown> => (
+            (document.activeElement === previewFrameRef.current ||
               textEditOpenStateRef.current) &&
               clearSelection(),
             finishOpenTextEditRef.current()
           ),
-          give: (releaseReason?: Dynamic): Dynamic => {
-            let previewFrame: Dynamic = getPreviewFrame();
+          give: (releaseReason?: string) => {
+            let previewFrame = getPreviewFrame();
             previewFrame &&
               releaseReason === "push" &&
               dropPickerLeftCopy(previewFrame);
             onFrameFreeRef.current?.(releaseReason);
             setLinkEditor(null);
-            let latestSelection: Dynamic = getLatestSelection();
+            let latestSelection = getLatestSelection();
             latestSelection &&
               releaseReason === "push" &&
               selectElementsRef.current?.(
@@ -555,43 +790,43 @@ function DesignEditorSession({
           },
         }),
     ),
-    selectionScopeKey: Dynamic = selection
+    selectionScopeKey = selection
       ? `${selection.name}:${selection.tids.join(",")}`
       : "",
-    [storedEditorMode, setStoredEditorMode]: Dynamic = useLocalStorage(
+    [storedEditorMode, setStoredEditorMode] = useLocalStorage(
       DcEditorModeKey,
       null,
     );
-  (0, React.useEffect)((): Dynamic => {
+  (0, React.useEffect)(() => {
     setForceShownProperties(new Set());
     setDetachedTextStyleSelectionKey(null);
   }, [selectionScopeKey]);
-  let [tool, setTool]: Dynamic = (0, React.useState)(
+  let [tool, setTool] = (0, React.useState)(
     "select",
   );
-  (0, React.useEffect)((): Dynamic => {
+  (0, React.useEffect)(() => {
     onToolChange?.(tool);
   }, [tool, onToolChange]);
-  let toolResetTickRef: Dynamic = (0, React.useRef)(
+  let toolResetTickRef = (0, React.useRef)(
     toolResetTick,
   );
-  (0, React.useEffect)((): Dynamic => {
+  (0, React.useEffect)(() => {
     toolResetTick !== toolResetTickRef.current &&
       ((toolResetTickRef.current = toolResetTick), setTool("select"));
   }, [toolResetTick]);
-  let toolRef: Dynamic = (0, React.useRef)(tool);
+  let toolRef = (0, React.useRef)(tool);
   toolRef.current = tool;
-  let sessionAliveRef: Dynamic = (0, React.useRef)(true);
+  let sessionAliveRef = (0, React.useRef)(true);
   (0, React.useEffect)(
-    (): Dynamic => (): Dynamic => {
+    () => () => {
       sessionAliveRef.current = false;
     },
     [],
   );
-  let drawExitGraceUntilRef: Dynamic = (0, React.useRef)(
+  let drawExitGraceUntilRef = (0, React.useRef)(
       0,
     ),
-    previousToolWasDrawRef: Dynamic = (0, React.useRef)(
+    previousToolWasDrawRef = (0, React.useRef)(
       false,
     );
   previousToolWasDrawRef.current &&
@@ -599,24 +834,24 @@ function DesignEditorSession({
     (drawExitGraceUntilRef.current =
       Date.now() + drawToolExitGracePeriodMs);
   previousToolWasDrawRef.current = tool === "draw";
-  let lastContextMenuShortcutTimeRef: Dynamic = (0, React.useRef)(0),
-    [insertionMenuPosition, setInsertionMenuPosition]: Dynamic = (0, React.useState)(
+  let lastContextMenuShortcutTimeRef = (0, React.useRef)(0),
+    [insertionMenuPosition, setInsertionMenuPosition] = (0, React.useState)(
       null,
     ),
-    [linkEditor, setLinkEditor]: Dynamic = (0, React.useState)(
+    [linkEditor, setLinkEditor] = (0, React.useState)(
       null,
     ),
-    textEditOpenStateRef: Dynamic = (0, React.useRef)(
+    textEditOpenStateRef = (0, React.useRef)(
       false,
     );
   textEditOpenStateRef.current = linkEditor != null;
-  let deferredSelectionSyncRef: Dynamic = (0, React.useRef)(null),
-    [renameCloseVersion, setRenameCloseVersion]: Dynamic = (0, React.useState)(0);
-  (0, React.useEffect)((): Dynamic => {
+  let deferredSelectionSyncRef = (0, React.useRef)(null),
+    [renameCloseVersion, setRenameCloseVersion] = (0, React.useState)(0);
+  (0, React.useEffect)(() => {
     if (active) {
-      (document as Dynamic).body.dataset.dcEditing = "true";
-      return (): Dynamic => {
-        delete (document as Dynamic).body.dataset.dcEditing;
+      document.body.dataset.dcEditing = "true";
+      return () => {
+        delete document.body.dataset.dcEditing;
       };
     }
   }, [active]);
@@ -637,40 +872,40 @@ function DesignEditorSession({
     requestPickerSelectionSync,
     setPendingSelection,
     clearPendingSelection,
-  }: Dynamic = useSessionSelection(selection);
-  let foreignClipboardExpiryRef: Dynamic = (0, React.useRef)(0),
-    queuedPickerActionChainRef: Dynamic = (0, React.useRef)(
+  } = useSessionSelection(selection);
+  let foreignClipboardExpiryRef = (0, React.useRef)(0),
+    queuedPickerActionChainRef = (0, React.useRef)(
       Promise.resolve(),
     ),
-    queuedPickerActionsRef: Dynamic = (0, React.useRef)([]),
-    isEditorActiveRef: Dynamic = (0, React.useRef)(active);
+    queuedPickerActionsRef = (0, React.useRef)([]),
+    isEditorActiveRef = (0, React.useRef)(active);
   isEditorActiveRef.current = active;
-  let isEditorMountedRef: Dynamic = (0, React.useRef)(false);
+  let isEditorMountedRef = (0, React.useRef)(false);
   (0, React.useEffect)(
-    (): Dynamic => (
+    () => (
       (isEditorMountedRef.current = true),
-      (): Dynamic => {
+      () => {
         isEditorMountedRef.current = false;
       }
     ),
     [],
   );
-  let pendingHighlightSequenceRef: Dynamic = (0, React.useRef)(-1),
-    notePendingHighlight: Dynamic = (): Dynamic =>
+  let pendingHighlightSequenceRef = (0, React.useRef)(-1),
+    notePendingHighlight = () =>
       notePendingHighlightAtSequence(pendingHighlightSequenceRef, selectionSequenceRef),
-    hasPendingPickerHighlight: Dynamic = (0, React.useCallback)(
-      (): Dynamic =>
+    hasPendingPickerHighlight = (0, React.useCallback)(
+      () =>
         pendingHighlightSequenceRef.current === selectionSequenceRef.current && selectionRef.current != null,
       [],
     ),
-    refreshPickerFontFaces: Dynamic = (0, React.useCallback)(
-      (previewFrame?: Dynamic): Dynamic => {
-        let requestedSelectionSequence: Dynamic = selectionSequenceRef.current;
+    refreshPickerFontFaces = (0, React.useCallback)(
+      (previewFrame?: HTMLIFrameElement | null) => {
+        let requestedSelectionSequence = selectionSequenceRef.current;
         getPickerFontFaces(previewFrame).then(
-          (fontFaces?: Dynamic): Dynamic => {
+          (fontFaces?) => {
             if (!fontFaces || requestedSelectionSequence !== selectionSequenceRef.current) return;
-            let fontSignature: Dynamic = fontFaces.map(
-              (fontFace?: Dynamic): Dynamic =>
+            let fontSignature = fontFaces.map(
+              (fontFace: PickerFontFace) =>
                 fontFace.family + "|" + fontFace.weight + "|" + fontFace.style,
             ).join(`
 `);
@@ -681,23 +916,23 @@ function DesignEditorSession({
       },
       [],
     ),
-    undoEditGroupRef: Dynamic = (0, React.useRef)(null),
-    lastEditedTemplateRef: Dynamic = (0, React.useRef)(null),
-    getPreviewFrame: Dynamic = (0, React.useCallback)(
-      (): Dynamic => createPreviewHandle(previewFrameRef.current),
+    undoEditGroupRef = (0, React.useRef)(null),
+    lastEditedTemplateRef = (0, React.useRef)(null),
+    getPreviewFrame = (0, React.useCallback)(
+      () => createPreviewHandle(previewFrameRef.current),
       [previewFrameRef],
     ),
-    clearSelection: Dynamic = (0,
-    React.useCallback)((): Dynamic => {
-      let previewFrame: Dynamic = getPreviewFrame();
+    clearSelection = (0,
+    React.useCallback)(() => {
+      let previewFrame = getPreviewFrame();
       previewFrame && setPickerSelection(previewFrame, null, null);
       invalidateSelection();
       setSelection(null);
     }, [getPreviewFrame]),
-    restoreGestureBaseline: Dynamic = (0,
-    React.useCallback)((): Dynamic => {
-      let gestureBaseline: Dynamic = gestureBaselineRef.current,
-        templateState: Dynamic = gestureBaseline ? modelRef.current.state(rootName) : null;
+    restoreGestureBaseline = (0,
+    React.useCallback)(() => {
+      let gestureBaseline = gestureBaselineRef.current,
+        templateState = gestureBaseline ? modelRef.current.state(rootName) : null;
       gestureBaseline &&
         templateState &&
         templateState.previewBaseline === gestureBaseline.baseline &&
@@ -706,13 +941,13 @@ function DesignEditorSession({
         pushLiveModel(rootName, templateState));
       gestureBaselineRef.current = null;
     }, [rootName, pushLiveModel]);
-  (0, React.useEffect)((): Dynamic => {
+  (0, React.useEffect)(() => {
     setPendingTextState(null);
     pendingTextCommitRef.current = null;
     commitOpenTextEditRef && (commitOpenTextEditRef.current = null);
     restoreGestureBaseline();
     typingQuietScheduler.gone();
-    let previewFrame: Dynamic = getPreviewFrame();
+    let previewFrame = getPreviewFrame();
     previewFrame && repostPickerTextEditState(previewFrame);
   }, [installGen, getPreviewFrame, commitOpenTextEditRef, typingQuietScheduler, restoreGestureBaseline]);
   const {
@@ -722,9 +957,9 @@ function DesignEditorSession({
     exportImageScale, setExportImageScale, exportImagePreview, setExportImagePreview,
     exportPreviewRequestRef, exportSelectedImage,
   } = useSelectionImageExport(selection, selectionRef, filePathRef, getPreviewFrame, exportTitle);
-  let     liveDomCheckTimeoutRef: Dynamic = (0, React.useRef)(null),
-    scheduleDomSyncCheck: Dynamic = (0, React.useCallback)(
-      (templateName?: Dynamic): Dynamic => scheduleLiveDomSyncCheck({
+  let     liveDomCheckTimeoutRef = (0, React.useRef)(null),
+    scheduleDomSyncCheck = (0, React.useCallback)(
+      (templateName?: string) => scheduleLiveDomSyncCheck({
         get delegatedFileRef() { return delegatedFileRef; },
         get modelRef() { return modelRef; },
         get getPreviewFrame() { return getPreviewFrame; },
@@ -732,12 +967,12 @@ function DesignEditorSession({
       } , templateName),
       [getPreviewFrame, rootName, showToast],
     ),
-    selectElementsRef: Dynamic = (0, React.useRef)(null);
-  modelEventHandlersRef.current.onPushLive = (templateName?: Dynamic): Dynamic => {
+    selectElementsRef = (0, React.useRef)(null);
+  modelEventHandlersRef.current.onPushLive = (templateName?) => {
     scheduleDomSyncCheck(templateName);
     deferredSelectionSyncRef.current?.(templateName);
   };
-  let remapSelection: Dynamic = (templateName?: Dynamic, previousModel?: Dynamic, shouldDelayClear?: Dynamic): Dynamic => remapSelectionAfterModelSwap({
+  let remapSelection = (templateName?: string, previousModel?: SessionModel, shouldDelayClear?: boolean) => remapSelectionAfterModelSwap({
         get incrementSessionEpoch() { return incrementSessionEpoch; },
         get modelRef() { return modelRef; },
         get rootName() { return rootName; },
@@ -755,11 +990,11 @@ function DesignEditorSession({
         get getPreviewFrame() { return getPreviewFrame; },
         get selectElementsRef() { return selectElementsRef; },
       } , templateName, previousModel, shouldDelayClear),
-    handleModelReplacement: Dynamic = (
-      templateName?: Dynamic,
-      previousModel?: Dynamic,
-      shouldDelayClear?: Dynamic,
-    ): Dynamic => {
+    handleModelReplacement = (
+      templateName?: string,
+      previousModel?: SessionModel,
+      shouldDelayClear?: boolean,
+    ) => {
       templateName === rootName &&
         typingQuietScheduler.replaced(
           previousModel,
@@ -767,10 +1002,10 @@ function DesignEditorSession({
         );
       try {
         remapSelection(templateName, previousModel, shouldDelayClear && !typingQuietScheduler.shown());
-      } catch (remapError: Dynamic) {
+      } catch (remapError) {
         invalidateSelection();
         setSelection(null);
-        let previewFrame: Dynamic = getPreviewFrame();
+        let previewFrame = getPreviewFrame();
         throw (
           previewFrame &&
             setPickerSelection(
@@ -784,42 +1019,42 @@ function DesignEditorSession({
       }
     };
   modelEventHandlersRef.current.onExternalReparse = (
-    templateName?: Dynamic,
-    previousModel?: Dynamic,
-  ): Dynamic => {
+    templateName?,
+    previousModel?,
+  ) => {
     templateName === rootName && cancelDeferredTextSink();
     handleModelReplacement(templateName, previousModel, true);
   };
   modelEventHandlersRef.current.holdFrame = typingQuietScheduler.holds;
-  modelEventHandlersRef.current.heldComponent = (): Dynamic =>
+  modelEventHandlersRef.current.heldComponent = () =>
     selectionRef.current?.name ?? null;
   modelEventHandlersRef.current.onTemplateRestored = (
-    templateName?: Dynamic,
-    previousModel?: Dynamic,
-  ): Dynamic => {
-    let restoredModel: Dynamic = modelRef.current.state(templateName)?.model,
-      historyCompatibility: Dynamic = restoredModel
-        ? modelHistoryCompatibility(previousModel, restoredModel)
+    templateName?,
+    previousModel?,
+  ) => {
+    let restoredModel = modelRef.current.state(templateName)?.model,
+      historyCompatibility = restoredModel
+        ? modelHistoryCompatibility(previousModel!, restoredModel)
         : "same";
     if (!restoredModel || historyCompatibility === "same") return;
     incrementSessionEpoch();
     historyCompatibility === "clear" && advanceSelectionSequence();
-    let currentSelection: Dynamic = selectionRef.current;
-    if (currentSelection?.name !== templateName) return;
-    let survivingTids: Dynamic =
+    let currentSelection = selectionRef.current;
+    if (currentSelection == null || currentSelection.name !== templateName) return;
+    let survivingTids =
         historyCompatibility === "keep"
           ? currentSelection.tids.filter(
-              (selectedTid?: Dynamic): Dynamic => restoredModel.element(selectedTid) != null,
+              (selectedTid?) => restoredModel.element(selectedTid) != null,
             )
           : [],
-      previewFrame: Dynamic = getPreviewFrame();
+      previewFrame = getPreviewFrame();
     if (survivingTids.length > 0) {
       selectElementsRef.current?.(templateName, survivingTids, undefined, undefined, true);
-      let isRestoredSelectionCurrent: Dynamic = (): Dynamic =>
+      let isRestoredSelectionCurrent = () =>
         selectionRef.current?.name === templateName &&
-        selectionRef.current.tids.join() === survivingTids.join();
+        selectionRef.current!.tids.join() === survivingTids.join();
       previewFrame &&
-        setTimeout((): Dynamic => {
+        setTimeout(() => {
           isRestoredSelectionCurrent() &&
             setPickerSelection(previewFrame, survivingTids, templateName);
         }, 60);
@@ -829,40 +1064,40 @@ function DesignEditorSession({
     }
   };
   modelEventHandlersRef.current.onPendingPropsDropped = (
-    templateName?: Dynamic,
-    droppedPropNames?: Dynamic,
-  ): Dynamic => {
+    templateName?,
+    droppedPropNames?,
+  ) => {
     if (templateName !== rootName) return;
-    let currentProps: Dynamic = dcPropsRef.current;
-    for (let propName of droppedPropNames as Dynamic) {
-      let propSnapshot: Dynamic = pendingPropSnapshotsRef.current[propName];
+    let currentProps = dcPropsRef.current;
+    for (let propName of droppedPropNames!) {
+      let propSnapshot = pendingPropSnapshotsRef.current[propName];
       propSnapshot &&
         (currentProps.setProp(propName, propSnapshot.had ? propSnapshot.value : undefined),
         delete pendingPropSnapshotsRef.current[propName]);
     }
   };
   modelEventHandlersRef.current.onPendingPropsSettled = (
-    templateName?: Dynamic,
-    savedDefaults?: Dynamic,
-  ): Dynamic => {
+    templateName?,
+    savedDefaults?,
+  ) => {
     templateName === rootName && dcPropsRef.current.adoptSavedDefaults(savedDefaults);
   };
   modelEventHandlersRef.current.onSavedAdopted = (
-    templateName?: Dynamic,
-    savedHtml?: Dynamic,
-  ): Dynamic => {
-    let templateState: Dynamic = modelRef.current.state(templateName);
+    templateName?,
+    savedHtml?,
+  ) => {
+    let templateState = modelRef.current.state(templateName);
     if (!templateState || templateState.dirty) return;
-    let parsedDocument: Dynamic = parseDcHtmlDocument(savedHtml);
+    let parsedDocument = parseDcHtmlDocument(savedHtml);
     if (!parsedDocument || parsedDocument.template === templateState.model.serialize()) return;
-    let model: Dynamic = templateState.model;
+    let model = templateState.model;
     templateState.model = templateState.model.rebuild(parsedDocument.template);
     templateState.stampGen = (templateState.stampGen ?? -1) + 1;
     templateState.liveStampsStale = true;
     templateState.originalTemplate = templateState.model.serialize();
     handleModelReplacement(templateName, model, false);
   };
-  modelEventHandlersRef.current.onWriteError = (writeError?: Dynamic): Dynamic => {
+  modelEventHandlersRef.current.onWriteError = (writeError?) => {
     writeError?.code !== 10 &&
       showToast(
         fileCapFailureMessage(writeError) ??
@@ -871,14 +1106,14 @@ function DesignEditorSession({
       );
   };
   (0, React.useEffect)(
-    (): Dynamic => (): Dynamic => {
+    () => () => {
       modelEventHandlersRef.current = {};
       typingQuietScheduler.gone();
     },
     [modelEventHandlersRef, typingQuietScheduler],
   );
   (0, React.useEffect)(
-    (): Dynamic => (): Dynamic => {
+    () => () => {
       advanceSelectionSequence();
       setSelection(null);
       setComputedSelectionStyle({});
@@ -896,36 +1131,36 @@ function DesignEditorSession({
     },
     [projectPath, filePath, restoreGestureBaseline, frozenStyleCache, clearScheduledTextWork],
   );
-  let entryCheckPromiseRef: Dynamic = (0, React.useRef)(null),
-    entryCheckVersionRef: Dynamic = (0, React.useRef)(0),
-    resolveReloadDecisionRef: Dynamic = (0, React.useRef)(null),
-    [reloadConflict, setReloadConflict]: Dynamic = (0, React.useState)(
+  let entryCheckPromiseRef = (0, React.useRef)(null),
+    entryCheckVersionRef = (0, React.useRef)(0),
+    resolveReloadDecisionRef = (0, React.useRef)(null),
+    [reloadConflict, setReloadConflict] = (0, React.useState)(
       null,
     ),
-    isReloadSuppressedRef: Dynamic = (0, React.useRef)(false),
-    resolveReloadConflict: Dynamic = (0, React.useCallback)(
-      (reloadDecision?: Dynamic): Dynamic => {
-        let resolvePreviousDecision: Dynamic = resolveReloadDecisionRef.current;
+    isReloadSuppressedRef = (0, React.useRef)(false),
+    resolveReloadConflict = (0, React.useCallback)(
+      (reloadDecision?: "keep" | "reload") => {
+        let resolvePreviousDecision = resolveReloadDecisionRef.current;
         resolveReloadDecisionRef.current = null;
         setReloadConflict(null);
         resolvePreviousDecision?.(reloadDecision);
       },
       [],
     ),
-    checkForEntryConflict: Dynamic = (0,
-    React.useCallback)(async (): Promise<Dynamic> => {
-      let checkedVersion: Dynamic = entryCheckVersionRef.current,
-        entryCheck: Dynamic = await modelRef.current.entryCheck(rootName);
+    checkForEntryConflict = (0,
+    React.useCallback)(async (): Promise<unknown> => {
+      let checkedVersion = entryCheckVersionRef.current,
+        entryCheck = await modelRef.current.entryCheck(rootName);
       if (entryCheck.outcome === "non-dc" || checkedVersion !== entryCheckVersionRef.current)
         return;
-      let reloadRootFromDisk: Dynamic = async (): Promise<Dynamic> => {
+      let reloadRootFromDisk = async (): Promise<unknown> => {
         await modelRef.current.refreshFromDisk(rootName);
-        let reloadedTemplateState: Dynamic = modelRef.current.state(rootName);
+        let reloadedTemplateState = modelRef.current.state(rootName);
         if (reloadedTemplateState?.dirty) return false;
         reloadedTemplateState && resetUndoHistory(reloadedTemplateState);
         advanceSelectionSequence();
         setSelection(null);
-        let previewFrame: Dynamic = getPreviewFrame();
+        let previewFrame = getPreviewFrame();
         previewFrame && setPickerSelection(previewFrame, null, null);
         incrementSessionEpoch();
         return true;
@@ -934,12 +1169,12 @@ function DesignEditorSession({
         (isReloadSuppressedRef.current || (await reloadRootFromDisk()));
       if (entryCheck.outcome === "conflict" && !isReloadSuppressedRef.current) {
         resolveReloadConflict("keep");
-        let conflictedTemplateState: Dynamic = modelRef.current.state(rootName),
-          pendingEditCount: Dynamic =
+        let conflictedTemplateState = modelRef.current.state(rootName),
+          pendingEditCount =
             (conflictedTemplateState?.carriedEditCount ?? 0) +
             (conflictedTemplateState?.undo.length ?? 0) +
             (conflictedTemplateState ? countPendingUndoEntries(conflictedTemplateState) : 0);
-        (await new Promise((resolveDecision?: Dynamic): Dynamic => {
+        (await new Promise((resolveDecision?) => {
           resolveReloadDecisionRef.current = resolveDecision;
           setReloadConflict({
             editCount: pendingEditCount,
@@ -953,13 +1188,13 @@ function DesignEditorSession({
             ));
       }
     }, [getPreviewFrame, rootName, resolveReloadConflict, showToast]),
-    checkForEntryConflictRef: Dynamic = (0, React.useRef)(checkForEntryConflict);
+    checkForEntryConflictRef = (0, React.useRef)(checkForEntryConflict);
   checkForEntryConflictRef.current = checkForEntryConflict;
-  (0, React.useEffect)((): Dynamic => {
+  (0, React.useEffect)(() => {
     active || (entryCheckVersionRef.current++, (entryCheckPromiseRef.current = null), resolveReloadConflict("keep"));
   }, [active, resolveReloadConflict]);
   (0, React.useEffect)(
-    (): Dynamic => (): Dynamic => {
+    () => () => {
       entryCheckVersionRef.current++;
       entryCheckPromiseRef.current = null;
       resolveReloadConflict("keep");
@@ -967,40 +1202,40 @@ function DesignEditorSession({
     [projectPath, filePath, resolveReloadConflict],
   );
   (0, React.useEffect)(
-    (): Dynamic => (): Dynamic => {
+    () => () => {
       entryCheckVersionRef.current++;
       resolveReloadConflict("keep");
     },
     [resolveReloadConflict],
   );
-  (0, React.useEffect)((): Dynamic => {
+  (0, React.useEffect)(() => {
     if (!active || installGen === 0) return;
-    let previewFrame: Dynamic = getPreviewFrame();
+    let previewFrame = getPreviewFrame();
     if (!previewFrame) return;
     setPickerTool(
       previewFrame,
       runtimeDesignTool(toolRef.current),
     );
-    let didCleanup: Dynamic = false;
+    let didCleanup = false;
     if (delegatedFileRef.current) {
-      let delegatedTemplateState: Dynamic = modelRef.current.state(rootName);
+      let delegatedTemplateState = modelRef.current.state(rootName);
       return delegatedTemplateState && (delegatedTemplateState.undo.length > 0 || delegatedTemplateState.dirty)
         ? undefined
         : (modelRef.current.dropModel(rootName),
-          ensureModel(rootName).then((loadedTemplate?: Dynamic): Dynamic => {
+          ensureModel(rootName).then((loadedTemplate?: SessionTemplateState | null) => {
             didCleanup || !loadedTemplate || incrementSessionEpoch();
           }),
-          (): Dynamic => {
+          () => {
             didCleanup = true;
           });
     }
     entryCheckPromiseRef.current ||
-      (entryCheckPromiseRef.current = checkForEntryConflictRef.current().catch((): Dynamic => {}));
+      (entryCheckPromiseRef.current = checkForEntryConflictRef.current().catch(() => {}));
     entryCheckPromiseRef.current
-      .then((): Dynamic => {
+      .then(() => {
         if (!didCleanup) return ensureModel(rootName);
       })
-      .then((loadedTemplate?: Dynamic): Dynamic => {
+      .then((loadedTemplate?: SessionTemplateState | null) => {
         didCleanup ||
           !loadedTemplate ||
           (pushLiveModel(rootName, loadedTemplate),
@@ -1015,15 +1250,15 @@ function DesignEditorSession({
             }),
           incrementSessionEpoch());
       });
-    return (): Dynamic => {
+    return () => {
       didCleanup = true;
     };
   }, [active, installGen]);
-  let pushUndoEdit: Dynamic = (0, React.useCallback)(
-      (templateName?: Dynamic, editKey?: Dynamic, templateState?: Dynamic): Dynamic => {
+  let pushUndoEdit = (0, React.useCallback)(
+      (templateName: string, editKey: string, templateState: SessionTemplateState) => {
         if (readOnlyRef.current) return false;
-        let now: Dynamic = Date.now(),
-          lastUndoEdit: Dynamic = undoEditGroupRef.current;
+        let now = Date.now(),
+          lastUndoEdit = undoEditGroupRef.current;
         return canContinueUndoEdit(
           lastUndoEdit,
           templateName,
@@ -1049,8 +1284,8 @@ function DesignEditorSession({
       },
       [onHistoryPush],
     ),
-    revokeUndoEdit: Dynamic = (0, React.useCallback)(
-      (templateState?: Dynamic, didPushUndo?: Dynamic, previousRedoEntries?: Dynamic): Dynamic => {
+    revokeUndoEdit = (0, React.useCallback)(
+      (templateState: SessionTemplateState, didPushUndo: boolean, previousRedoEntries: UndoEntry[]) => {
         didPushUndo &&
           (templateState.undo.pop(),
           onHistoryRevoke ? onHistoryRevoke() : onHistoryApply?.("undo"),
@@ -1058,21 +1293,21 @@ function DesignEditorSession({
       },
       [onHistoryApply, onHistoryRevoke],
     ),
-    combineUndoEdit: Dynamic = (0, React.useCallback)(
+    combineUndoEdit = (0, React.useCallback)(
       (
-        templateName?: Dynamic,
-        editKey?: Dynamic,
-        templateState?: Dynamic,
-        undoSnapshot?: Dynamic,
-      ): Dynamic => {
-        let now: Dynamic = Date.now(),
-          lastUndoEdit: Dynamic = undoEditGroupRef.current,
-          isContinuingEdit: Dynamic =
+        templateName: string,
+        editKey: string,
+        templateState: SessionTemplateState,
+        undoSnapshot: PropUndoEntry | ScriptUndoEntry,
+      ) => {
+        let now = Date.now(),
+          lastUndoEdit = undoEditGroupRef.current,
+          isContinuingEdit =
             lastUndoEdit != null &&
             lastUndoEdit.name === templateName &&
             lastUndoEdit.key === editKey &&
             now - lastUndoEdit.at < ModelModelStateLimit,
-          undoOutcome: Dynamic = combineUndoEntry(
+          undoOutcome = combineUndoEntry(
             templateState,
             undoSnapshot,
             {
@@ -1091,11 +1326,11 @@ function DesignEditorSession({
     );
   modelEventHandlersRef.current.onBeforeMutate = active
     ? (
-        templateName?: Dynamic,
-        _mutationKey?: Dynamic,
-        _templateState?: Dynamic,
-        shouldClearSelection?: Dynamic,
-      ): Dynamic => {
+        templateName?,
+        _mutationKey?,
+        _templateState?,
+        shouldClearSelection?,
+      ) => {
         undoEditGroupRef.current = {
           name: templateName,
           key: "external-mutate",
@@ -1105,7 +1340,7 @@ function DesignEditorSession({
         incrementSessionEpoch();
         if (!shouldClearSelection) return;
         if (selectionRef.current?.name === templateName) {
-          let previewFrame: Dynamic = getPreviewFrame();
+          let previewFrame = getPreviewFrame();
           previewFrame && setPickerSelection(previewFrame, null, null);
           invalidateSelection();
           setSelection(null);
@@ -1113,28 +1348,34 @@ function DesignEditorSession({
         } else {
           if (pendingSelectionRef.current?.name === templateName) {
             advanceSelectionSequence();
-            let previewFrame: Dynamic = getPreviewFrame();
+            let previewFrame = getPreviewFrame();
             previewFrame && setPickerSelection(previewFrame, null, null);
           }
           templateName === rootName && markSelectionCleared();
         }
       }
     : undefined;
-  let loadInspectorForSelection: Dynamic = (0, React.useCallback)(
-      (...args: Dynamic[]): Dynamic => (loadSelectionInspectorState as Dynamic)({ get ensureModel() { return ensureModel; }, get setComputedSelectionStyle() { return setComputedSelectionStyle; }, get setIsSelectionRendered() { return setIsSelectionRendered; }, get setSelectionParentDisplay() { return setSelectionParentDisplay; }, get setSelectionBackgroundLayers() { return setSelectionBackgroundLayers; }, get setSelection() { return setSelection; }, get selectionSequenceRef() { return selectionSequenceRef; }, get advanceSelectionSequence() { return advanceSelectionSequence; }, get clearSelectionRef() { return clearSelectionRef; }, get storeSelection() { return storeSelection; }, get refreshPickerFontFaces() { return refreshPickerFontFaces; }, get getPreviewFrame() { return getPreviewFrame; } }, ...args),
+  let loadInspectorForSelection = (0, React.useCallback)(
+      (
+        templateName?: string,
+        tids?: number[],
+        tagOverride?: string,
+        instanceCountOverride?: number,
+        afterPaint?: boolean,
+      ) => loadSelectionInspectorState({ get ensureModel() { return ensureModel; }, get setComputedSelectionStyle() { return setComputedSelectionStyle; }, get setIsSelectionRendered() { return setIsSelectionRendered; }, get setSelectionParentDisplay() { return setSelectionParentDisplay; }, get setSelectionBackgroundLayers() { return setSelectionBackgroundLayers; }, get setSelection() { return setSelection; }, get selectionSequenceRef() { return selectionSequenceRef; }, get advanceSelectionSequence() { return advanceSelectionSequence; }, get clearSelectionRef() { return clearSelectionRef; }, get storeSelection() { return storeSelection; }, get refreshPickerFontFaces() { return refreshPickerFontFaces; }, get getPreviewFrame() { return getPreviewFrame; } }, templateName, tids, tagOverride, instanceCountOverride, afterPaint),
       [ensureModel, getPreviewFrame, refreshPickerFontFaces],
     ),
-    selectElements: Dynamic = (0, React.useCallback)(
-      (...selectionArgs: Dynamic[]): Dynamic => {
-        let loadSelectionPromise: Dynamic = loadInspectorForSelection(...selectionArgs),
-          pendingSelection: Dynamic = {
+    selectElements = (0, React.useCallback)(
+      (...selectionArgs: [string, number[]?, string?, number?, boolean?]) => {
+        let loadSelectionPromise = loadInspectorForSelection(...selectionArgs),
+          pendingSelection = {
             seq: selectionSequenceRef.current,
             name: selectionArgs[0],
             tids: selectionArgs[1],
             done: loadSelectionPromise,
           };
         setPendingSelection(pendingSelection);
-        let clearPendingSelectionIfCurrent: Dynamic = (): Dynamic => {
+        let clearPendingSelectionIfCurrent = () => {
           clearPendingSelection(pendingSelection);
         };
         loadSelectionPromise.then(clearPendingSelectionIfCurrent, clearPendingSelectionIfCurrent);
@@ -1143,13 +1384,13 @@ function DesignEditorSession({
       [loadInspectorForSelection],
     );
   selectElementsRef.current = selectElements;
-  let retargetSelection: Dynamic = (0, React.useCallback)(
-      (templateState?: Dynamic, relocatedTids?: Dynamic): Dynamic => {
-        let retargeted: Dynamic = retargetedSelection(
+  let retargetSelection = (0, React.useCallback)(
+      (templateState?: SessionTemplateState, relocatedTids?: number[]) => {
+        let retargeted = retargetedSelection(
           selectionRef.current,
           rootName,
           relocatedTids,
-          (tid: number): Dynamic => templateState.model.tagName(tid),
+          (tid: number) => templateState!.model.tagName(tid),
         );
         if (!retargeted) return false;
         storeSelection(retargeted.selection);
@@ -1158,10 +1399,10 @@ function DesignEditorSession({
       },
       [rootName],
     ),
-    pendingTextTargetTidRef: Dynamic = (0, React.useRef)(null),
-    didAdoptTextEditModelRef: Dynamic = (0, React.useRef)(false),
-    finishTextEdit: Dynamic = (0, React.useCallback)(
-      (...args: Dynamic[]): Dynamic => (commitFinishedTextEdit as Dynamic)({ model: { get dcPropsRef() { return dcPropsRef; }, get markModelDirty() { return markModelDirty; }, get modelRef() { return modelRef; }, get pushLiveModel() { return pushLiveModel; }, get readOnlyRef() { return readOnlyRef; }, get rootName() { return rootName; }, get lastEditedTemplateRef() { return lastEditedTemplateRef; } }, feedback: { get incrementSessionEpoch() { return incrementSessionEpoch; }, get showToast() { return showToast; } }, view: { get onTextEditEndedRef() { return onTextEditEndedRef; }, get pendingTextTargetTidRef() { return pendingTextTargetTidRef; }, get didAdoptTextEditModelRef() { return didAdoptTextEditModelRef; }, get typingQuietScheduler() { return typingQuietScheduler; }, get getPreviewFrame() { return getPreviewFrame; }, get previewFrameRef() { return previewFrameRef; } }, history: { get pendingPropSnapshotsRef() { return pendingPropSnapshotsRef; }, get pushUndoEdit() { return pushUndoEdit; }, get combineUndoEdit() { return combineUndoEdit; } }, selection: { get selectElements() { return selectElements; }, get setSelection() { return setSelection; }, get selectionRef() { return selectionRef; }, get advanceSelectionSequence() { return advanceSelectionSequence; }, get getLatestSelection() { return getLatestSelection; }, get isCurrentSelection() { return isCurrentSelection; }, get requestPickerSelectionSync() { return requestPickerSelectionSync; }, get clearSelection() { return clearSelection; } } }, ...args),
+    pendingTextTargetTidRef = (0, React.useRef)(null),
+    didAdoptTextEditModelRef = (0, React.useRef)(false),
+    finishTextEdit = (0, React.useCallback)(
+      (edit: FinishedTextEdit) => commitFinishedTextEdit({ model: { get dcPropsRef() { return dcPropsRef; }, get markModelDirty() { return markModelDirty; }, get modelRef() { return modelRef; }, get pushLiveModel() { return pushLiveModel; }, get readOnlyRef() { return readOnlyRef; }, get rootName() { return rootName; }, get lastEditedTemplateRef() { return lastEditedTemplateRef; } }, feedback: { get incrementSessionEpoch() { return incrementSessionEpoch; }, get showToast() { return showToast; } }, view: { get onTextEditEndedRef() { return onTextEditEndedRef; }, get pendingTextTargetTidRef() { return pendingTextTargetTidRef; }, get didAdoptTextEditModelRef() { return didAdoptTextEditModelRef; }, get typingQuietScheduler() { return typingQuietScheduler; }, get getPreviewFrame() { return getPreviewFrame; }, get previewFrameRef() { return previewFrameRef; } }, history: { get pendingPropSnapshotsRef() { return pendingPropSnapshotsRef; }, get pushUndoEdit() { return pushUndoEdit; }, get combineUndoEdit() { return combineUndoEdit; } }, selection: { get selectElements() { return selectElements; }, get setSelection() { return setSelection; }, get selectionRef() { return selectionRef; }, get advanceSelectionSequence() { return advanceSelectionSequence; }, get getLatestSelection() { return getLatestSelection; }, get isCurrentSelection() { return isCurrentSelection; }, get requestPickerSelectionSync() { return requestPickerSelectionSync; }, get clearSelection() { return clearSelection; } } }, edit),
       [
         clearSelection,
         typingQuietScheduler,
@@ -1178,8 +1419,13 @@ function DesignEditorSession({
         previewFrameRef,
       ],
     ),
-    applyLinkEdit: Dynamic = (0, React.useCallback)(
-      (...args: Dynamic[]): Dynamic => (commitLinkEditResult as Dynamic)({ feedback: { get incrementSessionEpoch() { return incrementSessionEpoch; }, get showToast() { return showToast; }, get cacheFeedbackLabel() { return cacheFeedbackLabel; } }, model: { get markModelDirty() { return markModelDirty; }, get modelRef() { return modelRef; }, get pushLiveModel() { return pushLiveModel; }, get rootName() { return rootName; }, get lastEditedTemplateRef() { return lastEditedTemplateRef; } }, view: { get onTextEditEndedRef() { return onTextEditEndedRef; }, get didAdoptTextEditModelRef() { return didAdoptTextEditModelRef; }, get finishOpenTextEditRef() { return finishOpenTextEditRef; }, get typingQuietScheduler() { return typingQuietScheduler; }, get getPreviewFrame() { return getPreviewFrame; }, get previewFrameRef() { return previewFrameRef; } }, history: { get pushUndoEdit() { return pushUndoEdit; }, get revokeUndoEdit() { return revokeUndoEdit; } }, selection: { get selectElements() { return selectElements; }, get setSelection() { return setSelection; }, get advanceSelectionSequence() { return advanceSelectionSequence; } } }, ...args),
+    applyLinkEdit = (0, React.useCallback)(
+      (
+        tid: number,
+        templateName?: string | null,
+        href?: string | null,
+        source?: string,
+      ) => commitLinkEditResult({ feedback: { get incrementSessionEpoch() { return incrementSessionEpoch; }, get showToast() { return showToast; }, get cacheFeedbackLabel() { return cacheFeedbackLabel; } }, model: { get markModelDirty() { return markModelDirty; }, get modelRef() { return modelRef; }, get pushLiveModel() { return pushLiveModel; }, get rootName() { return rootName; }, get lastEditedTemplateRef() { return lastEditedTemplateRef; } }, view: { get onTextEditEndedRef() { return onTextEditEndedRef; }, get didAdoptTextEditModelRef() { return didAdoptTextEditModelRef; }, get finishOpenTextEditRef() { return finishOpenTextEditRef; }, get typingQuietScheduler() { return typingQuietScheduler; }, get getPreviewFrame() { return getPreviewFrame; }, get previewFrameRef() { return previewFrameRef; } }, history: { get pushUndoEdit() { return pushUndoEdit; }, get revokeUndoEdit() { return revokeUndoEdit; } }, selection: { get selectElements() { return selectElements; }, get setSelection() { return setSelection; }, get advanceSelectionSequence() { return advanceSelectionSequence; } } }, tid, templateName, href, source),
       [
         typingQuietScheduler,
         getPreviewFrame,
@@ -1192,18 +1438,18 @@ function DesignEditorSession({
         previewFrameRef,
       ],
     ),
-    scheduleSelectionRepaint: Dynamic = (0,
-    React.useCallback)((): Dynamic => {
+    scheduleSelectionRepaint = (0,
+    React.useCallback)(() => {
       clearScheduledTextWork();
-      let previewFrame: Dynamic = getPreviewFrame();
+      let previewFrame = getPreviewFrame();
       previewFrame &&
-        (textLayoutTimeoutRef.current = setTimeout((): Dynamic => {
+        (textLayoutTimeoutRef.current = setTimeout(() => {
           textLayoutTimeoutRef.current = null;
           repaintPickerSelection(previewFrame);
         }, 60));
     }, [clearScheduledTextWork, getPreviewFrame]),
-    previewMoveGesture: Dynamic = (0, React.useCallback)(
-      (message?: Dynamic): Dynamic => previewElementMoveGesture({
+    previewMoveGesture = (0, React.useCallback)(
+      (message?: unknown) => previewElementMoveGesture({
         get baselineTemplateId() { return baselineTemplateId; },
         get clearScheduledTextWork() { return clearScheduledTextWork; },
         get maxBaselineMaps() { return maxBaselineMaps; },
@@ -1215,10 +1461,10 @@ function DesignEditorSession({
       }, message),
       [clearScheduledTextWork, pushLiveModel, rootName],
     ),
-    cancelMovePreview: Dynamic = (0, React.useCallback)(
-      (moveEvent?: Dynamic): Dynamic => {
+    cancelMovePreview = (0, React.useCallback)(
+      (moveEvent: MoveGestureEvent) => {
         if ((moveEvent.name || rootName) !== rootName) return;
-        let gestureBaseline: Dynamic = gestureBaselineRef.current;
+        let gestureBaseline = gestureBaselineRef.current;
         if (!gestureBaseline) return;
         gestureBaselineRef.current = null;
         pendingMovePreviewRef.current = {
@@ -1227,7 +1473,7 @@ function DesignEditorSession({
           maps: gestureBaseline.maps,
           positioned: gestureBaseline.positioned,
         };
-        let templateState: Dynamic = modelRef.current.state(rootName);
+        let templateState = modelRef.current.state(rootName);
         templateState &&
           ((templateState.model = templateState.model.rebuild(gestureBaseline.baseline)),
           (templateState.previewBaseline = undefined),
@@ -1236,19 +1482,19 @@ function DesignEditorSession({
       },
       [pushLiveModel, scheduleSelectionRepaint, rootName],
     ),
-    settleMoveInPicker: Dynamic = (0,
-    React.useCallback)((): Dynamic => {
-      let previewFrame: Dynamic = getPreviewFrame();
+    settleMoveInPicker = (0,
+    React.useCallback)(() => {
+      let previewFrame = getPreviewFrame();
       previewFrame && settlePickerMove(previewFrame);
     }, [getPreviewFrame]),
-    isRecoveringModelRef: Dynamic = (0, React.useRef)(false),
-    recoverMissingTemplate: Dynamic = (0,
-    React.useCallback)((): Dynamic => {
+    isRecoveringModelRef = (0, React.useRef)(false),
+    recoverMissingTemplate = (0,
+    React.useCallback)(() => {
       isRecoveringModelRef.current ||
         ((isRecoveringModelRef.current = true),
         ensureModel(rootName)
-          .catch((): Dynamic => null)
-          .then((recoveredTemplateState?: Dynamic): Dynamic => {
+          .catch(() => null)
+          .then((recoveredTemplateState?) => {
             isRecoveringModelRef.current = false;
             sessionAliveRef.current &&
               (recoveredTemplateState && incrementSessionEpoch(),
@@ -1259,13 +1505,13 @@ function DesignEditorSession({
               ));
           }));
     }, [showDeduplicatedToast, ensureModel, rootName]),
-    settleMoveAndRecoverTemplate: Dynamic = (0,
-    React.useCallback)((): Dynamic => {
+    settleMoveAndRecoverTemplate = (0,
+    React.useCallback)(() => {
       settleMoveInPicker();
       recoverMissingTemplate();
     }, [recoverMissingTemplate, settleMoveInPicker]),
-    commitMoveGesture: Dynamic = (0, React.useCallback)(
-      (message?: Dynamic): Dynamic => commitElementMoveGesture({
+    commitMoveGesture = (0, React.useCallback)(
+      (message?: unknown) => commitElementMoveGesture({
         get clearScheduledTextWork() { return clearScheduledTextWork; },
         get epochBaselineMapping() { return epochBaselineMapping; },
         get incrementSessionEpoch() { return incrementSessionEpoch; },
@@ -1297,8 +1543,8 @@ function DesignEditorSession({
         frozenStyleCache,
       ],
     ),
-    commitResizeGesture: Dynamic = (0, React.useCallback)(
-      (message?: Dynamic): Dynamic => commitElementResizeGesture({
+    commitResizeGesture = (0, React.useCallback)(
+      (message?: unknown) => commitElementResizeGesture({
         get incrementSessionEpoch() { return incrementSessionEpoch; },
         get markModelDirty() { return markModelDirty; },
         get modelRef() { return modelRef; },
@@ -1322,8 +1568,8 @@ function DesignEditorSession({
         frozenStyleCache,
       ],
     ),
-    moveStrokeEndpoint: Dynamic = (0, React.useCallback)(
-      (message?: Dynamic): Dynamic => moveStrokeEndpointInModel({
+    moveStrokeEndpoint = (0, React.useCallback)(
+      (message?: unknown) => moveStrokeEndpointInModel({
         get incrementSessionEpoch() { return incrementSessionEpoch; },
         get markModelDirty() { return markModelDirty; },
         get modelRef() { return modelRef; },
@@ -1346,9 +1592,9 @@ function DesignEditorSession({
         markModelDirty,
       ],
     ),
-    isStylePreviewPushScheduledRef: Dynamic = (0, React.useRef)(false),
-    previewLiveStyle: Dynamic = (0, React.useCallback)(
-      (message?: Dynamic): Dynamic => applyLiveStylePreview({
+    isStylePreviewPushScheduledRef = (0, React.useRef)(false),
+    previewLiveStyle = (0, React.useCallback)(
+      (message?: unknown) => applyLiveStylePreview({
         get delegatedFileRef() { return delegatedFileRef; },
         get modelRef() { return modelRef; },
         get pushLiveModel() { return pushLiveModel; },
@@ -1362,12 +1608,12 @@ function DesignEditorSession({
       }, message),
       [pushUndoEdit, pushLiveModel, rootName, frozenStyleCache],
     ),
-    cancelStylePreview: Dynamic = (0, React.useCallback)(
-      (gestureEvent?: Dynamic): Dynamic => {
+    cancelStylePreview = (0, React.useCallback)(
+      (gestureEvent: StyleGestureEvent) => {
         if ((gestureEvent.name || rootName) !== rootName) return;
-        let templateState: Dynamic = modelRef.current.state(rootName);
+        let templateState = modelRef.current.state(rootName);
         if (!templateState) return void settleMoveInPicker();
-        let targetTid: Dynamic =
+        let targetTid =
           gestureEvent.crop === true
             ? dispatchElementSessionGesture(
                 rootName,
@@ -1384,13 +1630,13 @@ function DesignEditorSession({
           pushLiveModel(rootName, templateState);
           return;
         }
-        let baselineInlineStyle: Dynamic = frozenStyleCache.baselineFor(
+        let baselineInlineStyle = frozenStyleCache.baselineFor(
           gestureEvent.gestureKey,
           gestureEvent.tid,
         );
         baselineInlineStyle !== undefined &&
           templateState.model.setInlineStyleAttr(targetTid, baselineInlineStyle);
-        let undoEdit: Dynamic = undoEditGroupRef.current;
+        let undoEdit = undoEditGroupRef.current;
         !gestureEvent.keepUndo &&
           undoEdit &&
           undoEdit.name === rootName &&
@@ -1403,13 +1649,13 @@ function DesignEditorSession({
       },
       [pushLiveModel, rootName, settleMoveInPicker, frozenStyleCache],
     ),
-    commitElementRotation: Dynamic = (0, React.useCallback)(
-      (rotationEvent?: Dynamic): Dynamic => {
+    commitElementRotation = (0, React.useCallback)(
+      (rotationEvent: RotationGestureEvent) => {
         if ((rotationEvent.name ?? rootName) !== rootName) return;
-        let templateState: Dynamic = modelRef.current.state(rootName);
+        let templateState = modelRef.current.state(rootName);
         if (!templateState) return void settleMoveAndRecoverTemplate();
         if (!templateState.model.element(rotationEvent.tid)) return;
-        let existingTransform: Dynamic = parseCssTransform(
+        let existingTransform = parseCssTransform(
           templateState.model.effectiveStyleValue(rotationEvent.tid, "transform"),
         );
         if (!existingTransform) {
@@ -1422,8 +1668,8 @@ function DesignEditorSession({
           });
           return;
         }
-        let undoEdit: Dynamic = undoEditGroupRef.current,
-          hasGestureUndo: Dynamic =
+        let undoEdit = undoEditGroupRef.current,
+          hasGestureUndo =
             !!undoEdit &&
             undoEdit.name === rootName &&
             undoEdit.key === rotationEvent.gestureKey;
@@ -1449,7 +1695,7 @@ function DesignEditorSession({
         pushLiveModel(rootName, templateState);
         markModelDirty(rootName);
         incrementSessionEpoch();
-        let selectionAfterRotation: Dynamic = selectionRef.current;
+        let selectionAfterRotation = selectionRef.current;
         selectionAfterRotation?.name === rootName && selectElements(rootName, selectionAfterRotation.tids);
       },
       [
@@ -1463,8 +1709,8 @@ function DesignEditorSession({
         frozenStyleCache,
       ],
     ),
-    commitGroupTransform: Dynamic = (0, React.useCallback)(
-      (groupId?: Dynamic, gestureKey?: Dynamic, artboardName?: Dynamic, members?: Dynamic): Dynamic => commitElementGroupTransform({
+    commitGroupTransform = (0, React.useCallback)(
+      (groupId: string, gestureKey: string | undefined, artboardName: string, members: unknown) => commitElementGroupTransform({
         get incrementSessionEpoch() { return incrementSessionEpoch; },
         get markModelDirty() { return markModelDirty; },
         get modelRef() { return modelRef; },
@@ -1490,35 +1736,35 @@ function DesignEditorSession({
         frozenStyleCache,
       ],
     ),
-    [streamingTemplateNames, setStreamingTemplateNames]: Dynamic = (0, React.useState)(
-      (): Dynamic => new Set(),
+    [streamingTemplateNames, setStreamingTemplateNames] = (0, React.useState)(
+      () => new Set(),
     );
   useEventListener(
     "dc-update",
-    (templateUpdateEvent?: Dynamic): Dynamic => {
-      let templateUpdate: Dynamic = templateUpdateEvent.detail,
-        isStreaming: Dynamic = !!templateUpdate.streaming;
-      setStreamingTemplateNames((previousStreamingNames?: Dynamic): Dynamic => {
-        if (previousStreamingNames.has(templateUpdate.name) === isStreaming) return previousStreamingNames;
-        let nextStreamingNames: Dynamic = new Set(previousStreamingNames);
-        isStreaming ? nextStreamingNames.add(templateUpdate.name) : nextStreamingNames.delete(templateUpdate.name);
+    (templateUpdateEvent?) => {
+      let templateUpdate = templateUpdateEvent!.detail,
+        isStreaming = !!templateUpdate.streaming;
+      setStreamingTemplateNames((previousStreamingNames: Set<string>) => {
+        if (previousStreamingNames.has(templateUpdate.name!) === isStreaming) return previousStreamingNames;
+        let nextStreamingNames = new Set(previousStreamingNames);
+        isStreaming ? nextStreamingNames.add(templateUpdate.name!) : nextStreamingNames.delete(templateUpdate.name!);
         return nextStreamingNames;
       });
     },
   );
-  let [directivesByElement, setDirectivesByElement]: Dynamic = (0,
+  let [directivesByElement, setDirectivesByElement] = (0,
     React.useState)({}),
-    codeTextareaRef: Dynamic = (0, React.useRef)(null),
-    shouldFocusCodeSectionRef: Dynamic = (0, React.useRef)(false),
-    lastCanvasFocusTimeRef: Dynamic = (0, React.useRef)(0),
-    isPickerDraggingRef: Dynamic = (0, React.useRef)(false),
-    isPickerBoxSelectingRef: Dynamic = (0, React.useRef)(false);
-  (0, React.useEffect)((): Dynamic => {
+    codeTextareaRef = (0, React.useRef)(null),
+    shouldFocusCodeSectionRef = (0, React.useRef)(false),
+    lastCanvasFocusTimeRef = (0, React.useRef)(0),
+    isPickerDraggingRef = (0, React.useRef)(false),
+    isPickerBoxSelectingRef = (0, React.useRef)(false);
+  (0, React.useEffect)(() => {
     isPickerBoxSelectingRef.current = false;
   }, [active, rootName]);
   useEventListener(
     "message",
-    (previewMessage?: Dynamic): Dynamic => routePickerMessage({
+    (previewMessage?) => routePickerMessage({
         frame: {
           get active() { return active; },
           get readOnly() { return readOnly; },
@@ -1604,31 +1850,31 @@ function DesignEditorSession({
         },
       }, previewMessage),
   );
-  (0, React.useEffect)((): Dynamic => {
+  (0, React.useEffect)(() => {
     if (!active || installGen === 0) return;
-    let previewFrame: Dynamic = getPreviewFrame(),
-      rootTemplateState: Dynamic = modelRef.current.state(rootName);
+    let previewFrame = getPreviewFrame(),
+      rootTemplateState = modelRef.current.state(rootName);
     if (!previewFrame || !rootTemplateState) return;
-    let isRootStreaming: Dynamic = streamingTemplateNames.has(rootName),
-      templateScript: Dynamic =
+    let isRootStreaming = streamingTemplateNames.has(rootName),
+      templateScript =
         rootTemplateState.pendingScript ??
         parseDcHtmlDocument(rootTemplateState.src)?.js ??
         "",
-      textPropValues: Dynamic = {};
+      textPropValues: Record<string, string> = {};
     if (!isRootStreaming)
       for (let [propName, propMetadata] of Object.entries(
         dcProps.propsMeta,
-      ) as Dynamic) {
+      )) {
         if (
           !propMetadata ||
           typeof propMetadata != "object" ||
           propMetadata.editor !== "text"
         )
           continue;
-        let propValue: Dynamic = dcProps.values[propName] ?? propMetadata.default;
+        let propValue = dcProps.values[propName] ?? propMetadata.default;
         typeof propValue == "string" && (textPropValues[propName] = propValue);
       }
-    let scriptLiterals: Dynamic = isRootStreaming
+    let scriptLiterals = isRootStreaming
       ? []
       : tokenizeScriptLiterals(templateScript);
     setPickerTextEditable(
@@ -1653,15 +1899,15 @@ function DesignEditorSession({
     dcProps.propsMeta,
     dcProps.values,
   ]);
-  (0, React.useEffect)((): Dynamic => {
+  (0, React.useEffect)(() => {
     if (!active) return;
-    let rootTemplateState: Dynamic = modelRef.current.state(rootName);
+    let rootTemplateState = modelRef.current.state(rootName);
     if (!rootTemplateState?.pendingProps) return;
-    let currentProps: Dynamic = dcPropsRef.current,
-      pendingPropReconciliation: Dynamic = parseComponentPropsMetadata(
+    let currentProps = dcPropsRef.current,
+      pendingPropReconciliation = parseComponentPropsMetadata(
         rootTemplateState.pendingProps,
         rootTemplateState.pendingPropsBase,
-        (propName?: Dynamic): Dynamic =>
+        (propName: string) =>
           Object.hasOwn(currentProps.values, propName)
             ? currentProps.values[propName]
             : currentProps.propsMeta[propName]?.default,
@@ -1670,23 +1916,23 @@ function DesignEditorSession({
         },
       );
     if (!pendingPropReconciliation.changed) return;
-    let overwrittenPropNames: Dynamic = Object.keys(rootTemplateState.pendingProps).filter(
-      (propName?: Dynamic): Dynamic => {
-        let next: Dynamic = pendingPropReconciliation.next;
+    let overwrittenPropNames = Object.keys(rootTemplateState.pendingProps).filter(
+      (propName: string) => {
+        let next = pendingPropReconciliation.next;
         return (
           next !== undefined &&
           Object.hasOwn(next, propName) &&
-          next[propName] !== rootTemplateState.pendingProps?.[propName]
+          next[propName] !== rootTemplateState.pendingProps![propName]
         );
       },
     );
     rootTemplateState.pendingProps = pendingPropReconciliation.next;
-    let isOverwrittenPropEdit: Dynamic = (historyEntry?: Dynamic): Dynamic =>
+    let isOverwrittenPropEdit = (historyEntry: UndoEntry) =>
         typeof historyEntry != "string" &&
         historyEntry.kind === "prop" &&
         overwrittenPropNames.includes(historyEntry.prop),
-      countTrailingOverwrittenEdits: Dynamic = (historyEntries?: Dynamic): Dynamic => {
-        let index: Dynamic = 0;
+      countTrailingOverwrittenEdits = (historyEntries: UndoEntry[]) => {
+        let index = 0;
         for (
           ;
           index < historyEntries.length &&
@@ -1696,12 +1942,12 @@ function DesignEditorSession({
           index++;
         return index;
       },
-      droppedUndoCount: Dynamic = countTrailingOverwrittenEdits(rootTemplateState.undo),
-      droppedRedoCount: Dynamic = countTrailingOverwrittenEdits(rootTemplateState.redo);
+      droppedUndoCount = countTrailingOverwrittenEdits(rootTemplateState.undo),
+      droppedRedoCount = countTrailingOverwrittenEdits(rootTemplateState.redo);
     if (removePropUndoEntries(rootTemplateState, overwrittenPropNames)) {
-      for (let index: Dynamic = 0; index < droppedUndoCount; index++)
+      for (let index = 0; index < droppedUndoCount; index++)
         onHistoryDrop?.("undo");
-      for (let index: Dynamic = 0; index < droppedRedoCount; index++)
+      for (let index = 0; index < droppedRedoCount; index++)
         onHistoryDrop?.("redo");
       incrementSessionEpoch();
     }
@@ -1716,65 +1962,65 @@ function DesignEditorSession({
     markModelDirty,
     onHistoryDrop,
   ]);
-  (0, React.useEffect)((): Dynamic => {
+  (0, React.useEffect)(() => {
     active &&
       Promise.resolve().then(
-        (): Dynamic => (
+        () => (
           initializeInspectorLinkPopover(),
           linkPopoverExports
         ),
       );
   }, [active]);
-  (0, React.useEffect)((): Dynamic => {
+  (0, React.useEffect)(() => {
     if (!active || installGen === 0) return;
-    let previewFrame: Dynamic = getPreviewFrame();
+    let previewFrame = getPreviewFrame();
     previewFrame &&
       setPickerTool(
         previewFrame,
         runtimeDesignTool(tool),
       );
   }, [active, installGen, tool, getPreviewFrame]);
-  let overlayHideCountRef: Dynamic = (0, React.useRef)(0),
-    setOverlayHidden: Dynamic = (0, React.useCallback)(
-      (shouldHide?: Dynamic): Dynamic => {
-        let previousHideCount: Dynamic = overlayHideCountRef.current;
+  let overlayHideCountRef = (0, React.useRef)(0),
+    setOverlayHidden = (0, React.useCallback)(
+      (shouldHide: boolean) => {
+        let previousHideCount = overlayHideCountRef.current;
         overlayHideCountRef.current = Math.max(0, previousHideCount + (shouldHide ? 1 : -1));
         if (previousHideCount > 0 == overlayHideCountRef.current > 0) return;
-        let previewFrame: Dynamic = getPreviewFrame();
+        let previewFrame = getPreviewFrame();
         previewFrame &&
           setPickerOverlayHidden(previewFrame, overlayHideCountRef.current > 0);
       },
       [getPreviewFrame],
     );
-  (0, React.useEffect)((): Dynamic => {
+  (0, React.useEffect)(() => {
     if (!active || installGen === 0 || overlayHideCountRef.current === 0) return;
-    let previewFrame: Dynamic = getPreviewFrame();
+    let previewFrame = getPreviewFrame();
     previewFrame && setPickerOverlayHidden(previewFrame, true);
   }, [active, installGen, getPreviewFrame]);
-  let scrubbingActiveCountRef: Dynamic = (0, React.useRef)(0),
-    finalizeScrubEditRef: Dynamic = (0, React.useRef)(null),
-    refreshAfterScrubRef: Dynamic = (0, React.useRef)(null),
-    setPickerScrubActive: Dynamic = (0, React.useCallback)(
-      (isScrubbing?: Dynamic): Dynamic => {
+  let scrubbingActiveCountRef = (0, React.useRef)(0),
+    finalizeScrubEditRef = (0, React.useRef)(null),
+    refreshAfterScrubRef = (0, React.useRef)(null),
+    setPickerScrubActive = (0, React.useCallback)(
+      (isScrubbing: boolean) => {
         scrubbingActiveCountRef.current = isScrubbing ? 1 : 0;
-        let previewFrame: Dynamic = getPreviewFrame();
+        let previewFrame = getPreviewFrame();
         previewFrame && setPickerScrubbing(previewFrame, isScrubbing);
         if (isScrubbing) {
           refreshAfterScrubRef.current = null;
           return;
         }
-        let finalizeScrub: Dynamic = finalizeScrubEditRef.current;
+        let finalizeScrub = finalizeScrubEditRef.current;
         finalizeScrubEditRef.current = null;
         finalizeScrub?.();
-        let refreshAfterScrub: Dynamic = refreshAfterScrubRef.current;
+        let refreshAfterScrub = refreshAfterScrubRef.current;
         refreshAfterScrubRef.current = null;
         refreshAfterScrub?.();
       },
       [getPreviewFrame],
     ),
-    projectColorTokens: Dynamic = useDesignColorTokens(projectPath),
-    activeColorTokens: Dynamic = (0, React.useMemo)(
-      (): Dynamic =>
+    projectColorTokens = useDesignColorTokens(projectPath),
+    activeColorTokens = (0, React.useMemo)(
+      () =>
         activeDesignColorTokens(
           projectColorTokens.tokens,
           projectColorTokens.themes,
@@ -1783,8 +2029,8 @@ function DesignEditorSession({
       [projectColorTokens],
     );
   resolvedContrastColorsRef.current = activeColorTokens;
-  let selectionContrastGround: Dynamic = (0, React.useMemo)(
-    (): Dynamic => textContrastGround(selectionBackgroundLayers, computedSelectionStyle),
+  let selectionContrastGround = (0, React.useMemo)(
+    () => textContrastGround(selectionBackgroundLayers, computedSelectionStyle),
     [
       selectionBackgroundLayers,
       computedSelectionStyle.fontSize,
@@ -1794,17 +2040,17 @@ function DesignEditorSession({
     ],
   );
   contrastGroundRef.current = selectionContrastGround;
-  let resolveContrastPreview: Dynamic = (liveContrastGround?: Dynamic, fallbackContrastGround?: Dynamic): Dynamic =>
+  let resolveContrastPreview = (liveContrastGround?: unknown, fallbackContrastGround?: unknown): ContrastPreview =>
       liveContrastGround !== undefined
-        ? [liveContrastGround ?? undefined, (): Dynamic => liveContrastGround?.ink]
+        ? [liveContrastGround ?? undefined, () => (liveContrastGround as { ink?: unknown } | null | undefined)?.ink]
         : [
             fallbackContrastGround ?? undefined,
-            (color?: Dynamic): Dynamic =>
+            (color?: unknown) =>
               resolvedContrastColor(color, resolvedContrastColorsRef.current),
           ],
-    editsAreUndoSteps: Dynamic = pendingTextState === null,
-    inspectorStyleContext: Dynamic = (0, React.useMemo)(
-      (): Dynamic => ({
+    editsAreUndoSteps = pendingTextState === null,
+    inspectorStyleContext = (0, React.useMemo)(
+      () => ({
         dsColorTokens: activeColorTokens,
         artboardColors: emptyArtboardColors,
         designColorTokens: noDesignColorTokens,
@@ -1816,26 +2062,26 @@ function DesignEditorSession({
       }),
       [activeColorTokens, iframeDefinedVars, setOverlayHidden, setPickerScrubActive, selectionContrastGround, editsAreUndoSteps],
     ),
-    refreshInspectorTimeoutRef: Dynamic = (0, React.useRef)(undefined),
-    onInspectorRefreshedRef: Dynamic = (0, React.useRef)(undefined),
-    scheduleInspectorRefresh: Dynamic = (0, React.useCallback)(
-      (onRefresh?: Dynamic): Dynamic => {
-        let scheduledSelection: Dynamic = selectionRef.current,
-          scheduledSelectionSequence: Dynamic = selectionSequenceRef.current;
+    refreshInspectorTimeoutRef = (0, React.useRef)(undefined),
+    onInspectorRefreshedRef = (0, React.useRef)(undefined),
+    scheduleInspectorRefresh = (0, React.useCallback)(
+      (onRefresh?: (inspection?: unknown) => void) => {
+        let scheduledSelection = selectionRef.current,
+          scheduledSelectionSequence = selectionSequenceRef.current;
         onRefresh && (onInspectorRefreshedRef.current = onRefresh);
-        let queueInspectorRefresh: Dynamic = (): Dynamic => {
+        let queueInspectorRefresh = () => {
           clearTimeout(refreshInspectorTimeoutRef.current);
-          refreshInspectorTimeoutRef.current = setTimeout((): Dynamic => {
-            let afterRefresh: Dynamic = onInspectorRefreshedRef.current;
+          refreshInspectorTimeoutRef.current = setTimeout(() => {
+            let afterRefresh = onInspectorRefreshedRef.current;
             onInspectorRefreshedRef.current = undefined;
-            let latestSelection: Dynamic = selectionRef.current;
+            let latestSelection = selectionRef.current;
             latestSelection &&
             latestSelection === scheduledSelection &&
             selectionSequenceRef.current === scheduledSelectionSequence &&
             selectElementsRef.current
               ? selectElementsRef
                   .current(latestSelection.name, latestSelection.tids)
-                  .then(afterRefresh, (): Dynamic => afterRefresh?.(undefined))
+                  .then(afterRefresh, () => afterRefresh?.(undefined))
               : afterRefresh?.(undefined);
           }, 160);
         };
@@ -1843,14 +2089,14 @@ function DesignEditorSession({
       },
       [],
     ),
-    applyModelStyleChanges: Dynamic = (0, React.useCallback)(
-      (editedSelection?: Dynamic, templateState?: Dynamic, stylePatch?: Dynamic): Dynamic => {
+    applyModelStyleChanges = (0, React.useCallback)(
+      (editedSelection: SessionSelection, templateState: SessionTemplateState, stylePatch?: StylePatch) => {
         lastEditedTemplateRef.current = editedSelection.name;
         if (scrubbingActiveCountRef.current > 0) {
-          let scrubPickerFrame: Dynamic = getPreviewFrame();
+          let scrubPickerFrame = getPreviewFrame();
           stylePatch &&
           Object.values(stylePatch).every(
-            (styleValue?: Dynamic): Dynamic => styleValue != null,
+            (styleValue?) => styleValue != null,
           ) &&
           scrubPickerFrame &&
           !delegatedFileRef.current
@@ -1861,14 +2107,14 @@ function DesignEditorSession({
                 stylePatch,
               )
             : pushLiveModel(editedSelection.name, templateState);
-          finalizeScrubEditRef.current = (): Dynamic => applyModelStyleChangesRef.current(editedSelection, templateState);
+          finalizeScrubEditRef.current = () => applyModelStyleChangesRef.current(editedSelection, templateState);
           return;
         }
         pushLiveModel(editedSelection.name, templateState);
         markModelDirty(editedSelection.name);
-        let previewFrame: Dynamic = getPreviewFrame();
+        let previewFrame = getPreviewFrame();
         previewFrame &&
-          setTimeout((): Dynamic => {
+          setTimeout(() => {
             selectionRef.current === editedSelection &&
               setPickerSelection(
                 previewFrame,
@@ -1880,10 +2126,10 @@ function DesignEditorSession({
       },
       [getPreviewFrame, pushLiveModel, markModelDirty],
     ),
-    applyModelStyleChangesRef: Dynamic = (0, React.useRef)(applyModelStyleChanges);
+    applyModelStyleChangesRef = (0, React.useRef)(applyModelStyleChanges);
   applyModelStyleChangesRef.current = applyModelStyleChanges;
-  let editSelectionProperty: Dynamic = (0, React.useCallback)(
-      (...args: Dynamic[]): Dynamic => (applySelectionPropertyEdit as Dynamic)({ inspector: { get resolveContrastPreview() { return resolveContrastPreview; }, get scheduleInspectorRefresh() { return scheduleInspectorRefresh; }, get contrastGroundRef() { return contrastGroundRef; }, get computedSelectionStyle() { return computedSelectionStyle; } }, feedback: { get incrementSessionEpoch() { return incrementSessionEpoch; }, get showToast() { return showToast; }, get cacheFeedbackLabel() { return cacheFeedbackLabel; } }, model: { get markModelDirty() { return markModelDirty; }, get modelRef() { return modelRef; }, get pushLiveModel() { return pushLiveModel; }, get readOnlyRef() { return readOnlyRef; }, get rootName() { return rootName; }, get applyModelStyleChanges() { return applyModelStyleChanges; }, get lastEditedTemplateRef() { return lastEditedTemplateRef; } }, history: { get pushUndoEdit() { return pushUndoEdit; }, get revokeUndoEdit() { return revokeUndoEdit; } }, selection: { get selectElements() { return selectElements; }, get retargetSelection() { return retargetSelection; }, get setSelection() { return setSelection; }, get selectionRef() { return selectionRef; }, get advanceSelectionSequence() { return advanceSelectionSequence; } }, view: { get getPreviewFrame() { return getPreviewFrame; } } }, ...args),
+  let editSelectionProperty = (0, React.useCallback)(
+      (prop: string, propValue?: string | null) => applySelectionPropertyEdit({ inspector: { get resolveContrastPreview() { return resolveContrastPreview; }, get scheduleInspectorRefresh() { return scheduleInspectorRefresh; }, get contrastGroundRef() { return contrastGroundRef; }, get computedSelectionStyle() { return computedSelectionStyle; } }, feedback: { get incrementSessionEpoch() { return incrementSessionEpoch; }, get showToast() { return showToast; }, get cacheFeedbackLabel() { return cacheFeedbackLabel; } }, model: { get markModelDirty() { return markModelDirty; }, get modelRef() { return modelRef; }, get pushLiveModel() { return pushLiveModel; }, get readOnlyRef() { return readOnlyRef; }, get rootName() { return rootName; }, get applyModelStyleChanges() { return applyModelStyleChanges; }, get lastEditedTemplateRef() { return lastEditedTemplateRef; } }, history: { get pushUndoEdit() { return pushUndoEdit; }, get revokeUndoEdit() { return revokeUndoEdit; } }, selection: { get selectElements() { return selectElements; }, get retargetSelection() { return retargetSelection; }, get setSelection() { return setSelection; }, get selectionRef() { return selectionRef; }, get advanceSelectionSequence() { return advanceSelectionSequence; } }, view: { get getPreviewFrame() { return getPreviewFrame; } } }, prop, propValue),
       [
         applyModelStyleChanges,
         retargetSelection,
@@ -1899,23 +2145,23 @@ function DesignEditorSession({
         showToast,
       ],
     ),
-    editSelectionProperties: Dynamic = (0, React.useCallback)(
-      (...args: Dynamic[]): Dynamic => (applySelectionPropertyEdits as Dynamic)({ inspector: { get resolveContrastPreview() { return resolveContrastPreview; }, get scheduleInspectorRefresh() { return scheduleInspectorRefresh; }, get contrastGroundRef() { return contrastGroundRef; } }, model: { get modelRef() { return modelRef; }, get readOnlyRef() { return readOnlyRef; }, get rootName() { return rootName; }, get applyModelStyleChanges() { return applyModelStyleChanges; } }, feedback: { get showToast() { return showToast; }, get cacheFeedbackLabel() { return cacheFeedbackLabel; } }, history: { get pushUndoEdit() { return pushUndoEdit; } }, selection: { get selectionRef() { return selectionRef; } } }, ...args),
+    editSelectionProperties = (0, React.useCallback)(
+      (edits: PropertyEdit[], editOptions?: { live?: boolean }) => applySelectionPropertyEdits({ inspector: { get resolveContrastPreview() { return resolveContrastPreview; }, get scheduleInspectorRefresh() { return scheduleInspectorRefresh; }, get contrastGroundRef() { return contrastGroundRef; } }, model: { get modelRef() { return modelRef; }, get readOnlyRef() { return readOnlyRef; }, get rootName() { return rootName; }, get applyModelStyleChanges() { return applyModelStyleChanges; } }, feedback: { get showToast() { return showToast; }, get cacheFeedbackLabel() { return cacheFeedbackLabel; } }, history: { get pushUndoEdit() { return pushUndoEdit; } }, selection: { get selectionRef() { return selectionRef; } } }, edits, editOptions),
       [applyModelStyleChanges, pushUndoEdit, scheduleInspectorRefresh, rootName, showToast],
     ),
-    deleteSelectionAndAnnounce: Dynamic = (0, React.useCallback)(
-      (announcement?: Dynamic): Dynamic => {
-        let selectedElements: Dynamic = selectionRef.current;
+    deleteSelectionAndAnnounce = (0, React.useCallback)(
+      (announcement: string) => {
+        let selectedElements = selectionRef.current;
         if (!selectedElements || readOnlyRef.current || selectedElements.name !== rootName)
           return;
-        let selectedTemplateState: Dynamic = modelRef.current.state(selectedElements.name);
+        let selectedTemplateState = modelRef.current.state(selectedElements.name);
         if (!selectedTemplateState) return;
-        let existingTids: Dynamic = selectedElements.tids.filter(
-            (selectedTid?: Dynamic): Dynamic =>
+        let existingTids = selectedElements.tids.filter(
+            (selectedTid?) =>
               selectedTemplateState.model.element(selectedTid) != null,
           ),
-          editableTids: Dynamic = existingTids.filter(
-            (existingTid?: Dynamic): Dynamic =>
+          editableTids = existingTids.filter(
+            (existingTid?) =>
               !selectedTemplateState.model.isUneditable(existingTid),
           );
         if (editableTids.length === 0) {
@@ -1925,7 +2171,7 @@ function DesignEditorSession({
             );
           return;
         }
-        let previousRedoEntries: Dynamic = selectedTemplateState.redo;
+        let previousRedoEntries = selectedTemplateState.redo;
         selectedTemplateState.undo.push(selectedTemplateState.model.serialize());
         selectedTemplateState.redo = [];
         undoEditGroupRef.current = null;
@@ -1933,7 +2179,7 @@ function DesignEditorSession({
         if (deleteModelElements(selectedTemplateState, editableTids) === 0) {
           revokeUndoEdit(selectedTemplateState, true, previousRedoEntries);
           editableTids.some(
-            (editableTid?: Dynamic): Dynamic =>
+            (editableTid?) =>
               selectedTemplateState.model.isLoopDriven(editableTid),
           ) &&
             showToast(
@@ -1944,7 +2190,7 @@ function DesignEditorSession({
         lastEditedTemplateRef.current = selectedElements.name;
         pushLiveModel(selectedElements.name, selectedTemplateState);
         markModelDirty(selectedElements.name);
-        let previewFrame: Dynamic = getPreviewFrame();
+        let previewFrame = getPreviewFrame();
         previewFrame && setPickerSelection(previewFrame, null, null);
         invalidateSelection();
         setSelection(null);
@@ -1960,42 +2206,42 @@ function DesignEditorSession({
         showToast,
       ],
     ),
-    deleteSelection: Dynamic = (0, React.useCallback)(
-      (): Dynamic => deleteSelectionAndAnnounce(DeletedValue),
+    deleteSelection = (0, React.useCallback)(
+      () => deleteSelectionAndAnnounce(DeletedValue),
       [deleteSelectionAndAnnounce],
     ),
-    runAfterSelectionLoaded: Dynamic = (0, React.useCallback)(
-      (action?: Dynamic): Dynamic => {
-        let pendingSelection: Dynamic = pendingSelectionRef.current;
+    runAfterSelectionLoaded = (0, React.useCallback)(
+      (action: () => unknown) => {
+        let pendingSelection = pendingSelectionRef.current;
         if (!pendingSelection || pendingSelection.seq !== selectionSequenceRef.current) return false;
-        let runIfSelectionStillCurrent: Dynamic = (): Dynamic => {
+        let runIfSelectionStillCurrent = () => {
           isEditorMountedRef.current &&
             isEditorActiveRef.current &&
             selectionSequenceRef.current === pendingSelection.seq &&
             selectionRef.current &&
             action();
         };
-        pendingSelection.done.then(runIfSelectionStillCurrent, (): Dynamic => {});
+        pendingSelection.done.then(runIfSelectionStillCurrent, () => {});
         return true;
       },
       [],
     ),
-    queueSelectionDeletion: Dynamic = (0, React.useCallback)(
-      (): Dynamic => runAfterSelectionLoaded(deleteSelection),
+    queueSelectionDeletion = (0, React.useCallback)(
+      () => runAfterSelectionLoaded(deleteSelection),
       [deleteSelection, runAfterSelectionLoaded],
     ),
-    queuePickerAction: Dynamic = (0, React.useCallback)(
-      (action?: Dynamic): Dynamic => {
-        let previewFrame: Dynamic = getPreviewFrame(),
-          queuedActionState: Dynamic = {
+    queuePickerAction = (0, React.useCallback)(
+      (action: (didSelectionChange?: boolean) => unknown) => {
+        let previewFrame = getPreviewFrame(),
+          queuedActionState = {
             act: action,
             seq: selectionSequenceRef.current,
             ran: false,
           };
         queuedPickerActionsRef.current.push(queuedActionState);
-        let runQueuedAction: Dynamic = (shouldAllowSelectionChange?: Dynamic): Dynamic => {
+        let runQueuedAction = (shouldAllowSelectionChange?: boolean) => {
             queuedPickerActionsRef.current = queuedPickerActionsRef.current.filter(
-              (queuedAction?: Dynamic): Dynamic => queuedAction !== queuedActionState,
+              (queuedAction: { ran?: boolean }) => queuedAction !== queuedActionState,
             );
             !queuedActionState.ran &&
               ((queuedActionState.ran = true),
@@ -2004,53 +2250,53 @@ function DesignEditorSession({
                 (shouldAllowSelectionChange || selectionSequenceRef.current === queuedActionState.seq) &&
                 action(selectionSequenceRef.current !== queuedActionState.seq));
           },
-          pickerReady: Dynamic = previewFrame
+          pickerReady = previewFrame
             ? previewFrame.executeJavaScript("0", 250).then(
-                (): Dynamic => true,
-                (executionError?: Dynamic): Dynamic =>
+                () => true,
+                (executionError?: unknown) =>
                   !/timed out/.test(String(executionError)),
               )
             : Promise.resolve(false);
         queuedPickerActionChainRef.current = queuedPickerActionChainRef.current
-          .then((): Dynamic => pickerReady)
+          .then(() => pickerReady)
           .then(runQueuedAction)
-          .catch((actionError?: Dynamic): Dynamic => {
-            setTimeout((): Dynamic => {
+          .catch((actionError?: unknown) => {
+            setTimeout(() => {
               throw actionError;
             });
           });
       },
       [getPreviewFrame],
     ),
-    flushQueuedPickerActions: Dynamic = (0,
-    React.useCallback)((): Dynamic => {
-      let pendingActions: Dynamic = queuedPickerActionsRef.current;
+    flushQueuedPickerActions = (0,
+    React.useCallback)(() => {
+      let pendingActions = queuedPickerActionsRef.current;
       queuedPickerActionsRef.current = [];
-      for (let queuedAction of pendingActions as Dynamic)
+      for (let queuedAction of pendingActions)
         if (!queuedAction.ran) {
           queuedAction.ran = true;
           try {
             isEditorMountedRef.current &&
               isEditorActiveRef.current &&
               queuedAction.act(selectionSequenceRef.current !== queuedAction.seq);
-          } catch (actionError: Dynamic) {
-            setTimeout((): Dynamic => {
+          } catch (actionError) {
+            setTimeout(() => {
               throw actionError;
             });
           }
         }
     }, []);
   (0, React.useEffect)(
-    (): Dynamic => (
+    () => (
       pickerInteractionListeners.add(flushQueuedPickerActions),
-      (): Dynamic => {
+      () => {
         pickerInteractionListeners.delete(flushQueuedPickerActions);
       }
     ),
     [flushQueuedPickerActions],
   );
-  let stepUndoRedo: Dynamic = (0, React.useCallback)(
-      (direction?: Dynamic): Dynamic => stepSessionUndoRedo({
+  let stepUndoRedo = (0, React.useCallback)(
+      (direction?: "undo" | "redo") => stepSessionUndoRedo({
         get dcPropsRef() { return dcPropsRef; },
         get incrementSessionEpoch() { return incrementSessionEpoch; },
         get markModelDirty() { return markModelDirty; },
@@ -2079,35 +2325,35 @@ function DesignEditorSession({
         markModelDirty,
       ],
     ),
-    stepUndoRedoRef: Dynamic = (0, React.useRef)(stepUndoRedo);
+    stepUndoRedoRef = (0, React.useRef)(stepUndoRedo);
   stepUndoRedoRef.current = stepUndoRedo;
-  let snapshotHistoryBridgeRef: Dynamic = (0, React.useRef)(null);
+  let snapshotHistoryBridgeRef = (0, React.useRef)(null);
   snapshotHistoryBridgeRef.current ??= createSnapshotHistoryBridge({
-    depths: (): Dynamic => {
-      let historyTemplateName: Dynamic =
+    depths: () => {
+      let historyTemplateName =
           lastEditedTemplateRef.current ??
           selectionRef.current?.name ??
           modelRef.current.rootName,
-        historyTemplateState: Dynamic = modelRef.current.state(historyTemplateName);
+        historyTemplateState = modelRef.current.state(historyTemplateName);
       return {
         undo: historyTemplateState?.undo.length ?? 0,
         redo: historyTemplateState?.redo.length ?? 0,
       };
     },
-    apply: (direction?: Dynamic): Dynamic => stepUndoRedoRef.current(direction),
+    apply: (direction?: "undo" | "redo") => stepUndoRedoRef.current(direction),
   });
-  (0, React.useEffect)((): Dynamic => {
+  (0, React.useEffect)(() => {
     if (onUndoStack) {
       onUndoStack(snapshotHistoryBridgeRef.current?.stack ?? null);
-      return (): Dynamic => onUndoStack(null);
+      return () => onUndoStack(null);
     }
   }, [onUndoStack]);
-  (0, React.useEffect)((): Dynamic => {
+  (0, React.useEffect)(() => {
     snapshotHistoryBridgeRef.current?.notify();
   }, [sessionEpoch, selection]);
-  let styleClipboardRef: Dynamic = (0, React.useRef)(""),
-    insertHtml: Dynamic = (0, React.useCallback)(
-      (html?: string, undoLabel?: Dynamic, placement?: Dynamic, shouldSelect?: Dynamic): Dynamic => insertHtmlAtTarget({
+  let styleClipboardRef = (0, React.useRef)(""),
+    insertHtml = (0, React.useCallback)(
+      (html?: string, undoLabel?: string, placement?: unknown, shouldSelect?: boolean) => insertHtmlAtTarget({
         get incrementSessionEpoch() { return incrementSessionEpoch; },
         get markModelDirty() { return markModelDirty; },
         get modelRef() { return modelRef; },
@@ -2136,23 +2382,23 @@ function DesignEditorSession({
         markModelDirty,
       ],
     ),
-    copySelectionHtml: Dynamic = (0, React.useCallback)(
-      (copyOptions?: Dynamic): Dynamic => {
-        let selectedElements: Dynamic = selectionRef.current;
+    copySelectionHtml = (0, React.useCallback)(
+      (copyOptions?: { inTabOnly?: boolean }) => {
+        let selectedElements = selectionRef.current;
         if (
           !selectedElements ||
           selectedElements.name !== rootName ||
           selectedElements.tids.length === 0
         )
           return null;
-        let templateState: Dynamic = modelRef.current.state(rootName);
+        let templateState = modelRef.current.state(rootName);
         if (!templateState) return null;
-        let selectionHtml: Dynamic = copySelectedElementsHtml(
+        let selectionHtml = copySelectedElementsHtml(
           templateState.model,
           selectedElements.tids,
         );
         if (selectionHtml == null) return null;
-        let canWriteSystemClipboard: Dynamic =
+        let canWriteSystemClipboard =
           !copyOptions?.inTabOnly && navigator.clipboard != null;
         setElementClipboard(selectionHtml, {
           inTabOnly: !canWriteSystemClipboard,
@@ -2161,20 +2407,20 @@ function DesignEditorSession({
           navigator.clipboard
             .writeText(selectionHtml)
             .catch(
-              (): Dynamic => markLocalElementClipboard(selectionHtml),
+              () => markLocalElementClipboard(selectionHtml),
             );
         return selectionHtml;
       },
       [rootName],
     ),
-    resolvePastePlacement: Dynamic = (0, React.useCallback)(
-      (pastedHtml?: Dynamic): Dynamic => {
-        let templateState: Dynamic = modelRef.current.state(rootName),
-          selectedElements: Dynamic = selectionRef.current,
-          liveSelectionTids: Dynamic =
+    resolvePastePlacement = (0, React.useCallback)(
+      (pastedHtml?: string) => {
+        let templateState = modelRef.current.state(rootName),
+          selectedElements = selectionRef.current,
+          liveSelectionTids =
             templateState && selectedElements && selectedElements.name === rootName
               ? selectedElements.tids.filter(
-                  (selectedTid?: Dynamic): Dynamic =>
+                  (selectedTid?) =>
                     templateState.model.element(selectedTid) != null,
                 )
               : [];
@@ -2191,16 +2437,16 @@ function DesignEditorSession({
       },
       [rootName],
     ),
-    readPastedText: Dynamic = (0, React.useCallback)(
-      async (pasteOptions?: Dynamic): Promise<Dynamic> => {
-        let pastedText: Dynamic = "",
-          isForeign: Dynamic = false,
-          clipboardSnapshot: Dynamic = pasteOptions?.seen;
+    readPastedText = (0, React.useCallback)(
+      async (pasteOptions?: PasteOptions): Promise<unknown> => {
+        let pastedText = "",
+          isForeign = false,
+          clipboardSnapshot = pasteOptions?.seen;
         if (!clipboardSnapshot && pasteOptions?.inTabOnly)
           pastedText = getElementClipboard() ?? "";
         else {
           if (!clipboardSnapshot) {
-            let systemClipboardText: Dynamic = "";
+            let systemClipboardText = "";
             try {
               systemClipboardText = (await navigator.clipboard?.readText()) ?? "";
             } catch {}
@@ -2210,7 +2456,7 @@ function DesignEditorSession({
               hasImage: false,
             };
           }
-          let clipboardSource: Dynamic = getActiveClipboardSource(
+          let clipboardSource = getActiveClipboardSource(
             clipboardSnapshot,
           );
           if (clipboardSource === "buffer")
@@ -2237,12 +2483,12 @@ function DesignEditorSession({
       },
       [showToast],
     ),
-    pasteClipboardElements: Dynamic = (0, React.useCallback)(
-      async (pasteOptions?: Dynamic): Promise<Dynamic> => {
+    pasteClipboardElements = (0, React.useCallback)(
+      async (pasteOptions?: PasteOptions): Promise<unknown> => {
         if (readOnlyRef.current) return;
-        let clipboardText: Dynamic = await readPastedText(pasteOptions);
+        let clipboardText = await readPastedText(pasteOptions);
         if (!clipboardText) return;
-        let { text: pastedText, foreign: isForeignClipboard }: Dynamic = clipboardText;
+        let { text: pastedText, foreign: isForeignClipboard } = clipboardText;
         if (!pastedText) {
           pasteOptions?.menu &&
             showToast(
@@ -2252,13 +2498,13 @@ function DesignEditorSession({
             );
           return;
         }
-        let pastedHtml: Dynamic = textToParagraphHtml(pastedText);
+        let pastedHtml = textToParagraphHtml(pastedText);
         isForeignClipboard &&
           pastedText.startsWith("<") &&
           (pastedHtml = sanitizePastedHtml(pastedHtml));
-        let pasteTarget: Dynamic = resolvePastePlacement(pastedHtml);
+        let pasteTarget = resolvePastePlacement(pastedHtml);
         if (pasteTarget.liveSel.length === 0) {
-          let wrappedHtml: Dynamic = wrapInlinePastedHtml(pastedHtml);
+          let wrappedHtml = wrapInlinePastedHtml(pastedHtml);
           wrappedHtml !== pastedHtml &&
             sameInsertionPoint(
               resolvePastePlacement(wrappedHtml).placement,
@@ -2270,10 +2516,10 @@ function DesignEditorSession({
       },
       [insertHtml, resolvePastePlacement, readPastedText, showToast],
     ),
-    pasteClipboardElementsRef: Dynamic = (0, React.useRef)(pasteClipboardElements);
+    pasteClipboardElementsRef = (0, React.useRef)(pasteClipboardElements);
   pasteClipboardElementsRef.current = pasteClipboardElements;
-  let pasteElementsAtPoint: Dynamic = (0, React.useCallback)(
-      (point?: Dynamic): Dynamic => pasteClipboardAtPoint({
+  let pasteElementsAtPoint = (0, React.useCallback)(
+      (point?: Point) => pasteClipboardAtPoint({
         get insertAtPoint() { return insertAtPoint; },
         get modelRef() { return modelRef; },
         get readOnlyRef() { return readOnlyRef; },
@@ -2297,8 +2543,8 @@ function DesignEditorSession({
         showToast,
       ],
     ),
-    copySelectionAsPng: Dynamic = (0, React.useCallback)(
-      (tids: number[]): Dynamic => copySelectionAsPngImage({
+    copySelectionAsPng = (0, React.useCallback)(
+      (tids: number[]) => copySelectionAsPngImage({
         get rootName() { return rootName; },
         get showToast() { return showToast; },
         get getPreviewFrame() { return getPreviewFrame; },
@@ -2308,8 +2554,8 @@ function DesignEditorSession({
       }, tids),
       [getPreviewFrame, rootName, pendingExportFormat, showToast],
     ),
-    copySelectionAsSvg: Dynamic = (0, React.useCallback)(
-      (tids: number[]): Dynamic => copySelectionAsSvgMarkup({
+    copySelectionAsSvg = (0, React.useCallback)(
+      (tids: number[]) => copySelectionAsSvgMarkup({
         get rootName() { return rootName; },
         get showToast() { return showToast; },
         get getPreviewFrame() { return getPreviewFrame; },
@@ -2319,10 +2565,10 @@ function DesignEditorSession({
       }, tids),
       [getPreviewFrame, rootName, pendingExportFormat, showToast],
     ),
-    pasteMediaFiles: Dynamic = (0, React.useCallback)(
-      (mediaFiles?: Dynamic): Dynamic => {
+    pasteMediaFiles = (0, React.useCallback)(
+      (mediaFiles: File[]) => {
         if (readOnlyRef.current) return;
-        let { liveSel: liveSelectionTids, placement: pastePlacement }: Dynamic =
+        let { liveSel: liveSelectionTids, placement: pastePlacement } =
           resolvePastePlacement("<img>");
         if (
           onPasteImages?.(mediaFiles, {
@@ -2334,7 +2580,7 @@ function DesignEditorSession({
           showToast(
             uiMessage("inspector.session.placingFirstImages", { count: String(6) }),
           );
-        let dropPlacement: Dynamic = pastePlacement ?? {
+        let dropPlacement = pastePlacement ?? {
           targetTid: null,
           position: "root-end",
         };
@@ -2351,10 +2597,10 @@ function DesignEditorSession({
       },
       [rootName, onPasteImages, resolvePastePlacement, showToast],
     ),
-    pasteMediaFilesRef: Dynamic = (0, React.useRef)(pasteMediaFiles);
+    pasteMediaFilesRef = (0, React.useRef)(pasteMediaFiles);
   pasteMediaFilesRef.current = pasteMediaFiles;
-  let duplicateSelection: Dynamic = (0,
-    React.useCallback)((): Dynamic => duplicateSelectedModelElements({
+  let duplicateSelection = (0,
+    React.useCallback)(() => duplicateSelectedModelElements({
         view: {
           get incrementSessionEpoch() { return incrementSessionEpoch; },
           get getPreviewFrame() { return getPreviewFrame; },
@@ -2386,14 +2632,14 @@ function DesignEditorSession({
       rootName,
       markModelDirty,
     ]),
-    copySelectionStyles: Dynamic = (0,
-    React.useCallback)((): Dynamic => {
-      let selectedElements: Dynamic = selectionRef.current;
+    copySelectionStyles = (0,
+    React.useCallback)(() => {
+      let selectedElements = selectionRef.current;
       if (!selectedElements || selectedElements.name !== rootName || selectedElements.tids.length === 0)
         return false;
-      let templateState: Dynamic = modelRef.current.state(rootName);
+      let templateState = modelRef.current.state(rootName);
       if (!templateState) return false;
-      let excludedStyleProperties: Dynamic = new Set([
+      let excludedStyleProperties = new Set([
           "position",
           "left",
           "top",
@@ -2404,7 +2650,7 @@ function DesignEditorSession({
           "height",
           "z-index",
         ]),
-        copiedDeclarations: Dynamic = parseStyleDeclarations(
+        copiedDeclarations = parseStyleDeclarations(
           templateState.model.effectiveStyleAttr(
             promoteSvgShapeToRoot(
               templateState.model,
@@ -2412,58 +2658,58 @@ function DesignEditorSession({
             ),
           ),
         ).filter(
-          (declaration?: Dynamic): Dynamic => !excludedStyleProperties.has(declaration.prop.toLowerCase()),
+          (declaration: PropertyEdit) => !excludedStyleProperties.has(declaration.prop.toLowerCase()),
         ),
-        serializedStyles: Dynamic = serializeStyleDeclarations(copiedDeclarations);
+        serializedStyles = serializeStyleDeclarations(copiedDeclarations);
       try {
         localStorage.setItem("dc-editor-style-clipboard", serializedStyles);
       } catch {}
       styleClipboardRef.current = serializedStyles;
       return true;
     }, [rootName]),
-    pasteSelectionStyles: Dynamic = (0,
-    React.useCallback)((): Dynamic => {
+    pasteSelectionStyles = (0,
+    React.useCallback)(() => {
       if (readOnlyRef.current) return;
-      let serializedStyles: Dynamic = styleClipboardRef.current;
+      let serializedStyles = styleClipboardRef.current;
       if (!serializedStyles)
         try {
           serializedStyles = localStorage.getItem("dc-editor-style-clipboard") ?? "";
         } catch {
           serializedStyles = "";
         }
-      let pastedDeclarations: Dynamic = parseStyleDeclarations(serializedStyles);
+      let pastedDeclarations = parseStyleDeclarations(serializedStyles);
       if (pastedDeclarations.length === 0) return false;
-      let selectedElements: Dynamic = selectionRef.current;
+      let selectedElements = selectionRef.current;
       if (
         !selectedElements ||
         selectedElements.name !== rootName ||
         selectedElements.tids.length === 0
       )
         return false;
-      let templateState: Dynamic = modelRef.current.state(rootName);
+      let templateState = modelRef.current.state(rootName);
       if (!templateState) return false;
-      let previousRedoEntries: Dynamic = templateState.redo,
-        didPushUndo: Dynamic = pushUndoEdit(
+      let previousRedoEntries = templateState.redo,
+        didPushUndo = pushUndoEdit(
           rootName,
           `paste-style-${Date.now()}`,
           templateState,
         ),
-        didApplyStyles: Dynamic = false,
-        targetTids: Dynamic = [
+        didApplyStyles = false,
+        targetTids = [
           ...new Set(
             selectedElements.tids.map(
-              (selectedTid?: Dynamic): Dynamic =>
+              (selectedTid: number) =>
                 promoteSvgShapeToRoot(templateState.model, selectedTid),
             ),
           ),
         ],
-        arrowSnapshots: Dynamic = arrowSnapshotsForPropertyChange(
+        arrowSnapshots = arrowSnapshotsForPropertyChange(
           templateState.model,
           targetTids,
-          pastedDeclarations.map((declaration?: Dynamic): Dynamic => declaration.prop),
+          pastedDeclarations.map((declaration: PropertyEdit) => declaration.prop),
         );
-      for (let targetTid of targetTids as Dynamic)
-        for (let declaration of pastedDeclarations as Dynamic)
+      for (let targetTid of targetTids)
+        for (let declaration of pastedDeclarations)
           didApplyStyles =
             templateState.model.setStyleProperty(
               targetTid,
@@ -2480,8 +2726,8 @@ function DesignEditorSession({
           true)
         : (revokeUndoEdit(templateState, didPushUndo, previousRedoEntries), false);
     }, [pushUndoEdit, pushLiveModel, selectElements, rootName, markModelDirty]),
-    placeToolElement: Dynamic = (0, React.useCallback)(
-      (placement?: Dynamic, toolOverride?: Dynamic, providedTextInput?: Dynamic): Dynamic => placeToolElementAtPoint({
+    placeToolElement = (0, React.useCallback)(
+      (placement?: unknown, toolOverride?: string, providedTextInput?: unknown) => placeToolElementAtPoint({
         get drawExitGraceUntilRef() { return drawExitGraceUntilRef; },
         get filePath() { return filePath; },
         get incrementSessionEpoch() { return incrementSessionEpoch; },
@@ -2499,10 +2745,10 @@ function DesignEditorSession({
       }, placement, toolOverride, providedTextInput),
       [getPreviewFrame, insertHtml, pushLiveModel, rootName, markModelDirty],
     ),
-    placeToolElementRef: Dynamic = (0, React.useRef)(placeToolElement);
+    placeToolElementRef = (0, React.useRef)(placeToolElement);
   placeToolElementRef.current = placeToolElement;
-  let insertImageFiles: Dynamic = (0, React.useCallback)(
-      (dataset?: Dynamic, files?: Dynamic, dropContext?: Dynamic): Dynamic => insertImageFilesIntoArtboard({
+  let insertImageFiles = (0, React.useCallback)(
+      (dataset?: unknown, files?: File[], dropContext?: unknown) => insertImageFilesIntoArtboard({
         get fileDirectory() { return fileDirectory; },
         get incrementSessionEpoch() { return incrementSessionEpoch; },
         get markModelDirty() { return markModelDirty; },
@@ -2527,9 +2773,9 @@ function DesignEditorSession({
         showToast,
       ],
     ),
-    pendingImageDropsRef: Dynamic = (0, React.useRef)(0),
-    routeMediaDrop: Dynamic = (0, React.useCallback)(
-      (dataset?: Dynamic): Dynamic => routeDroppedMediaFiles({
+    pendingImageDropsRef = (0, React.useRef)(0),
+    routeMediaDrop = (0, React.useCallback)(
+      (dataset?: unknown) => routeDroppedMediaFiles({
         get filePath() { return filePath; },
         get modelRef() { return modelRef; },
         get onDropVideos() { return onDropVideos; },
@@ -2541,14 +2787,14 @@ function DesignEditorSession({
       }, dataset),
       [filePath, insertImageFiles, onDropVideos, showToast],
     ),
-    routeMediaDropRef: Dynamic = (0, React.useRef)(routeMediaDrop);
-  routeMediaDropRef.current = (dropEvent?: Dynamic): Dynamic =>
+    routeMediaDropRef = (0, React.useRef)(routeMediaDrop);
+  routeMediaDropRef.current = (dropEvent?: unknown) =>
     trackEmbeddedWrite(routeMediaDrop(dropEvent));
-  let replacementImageUploadsRef: Dynamic = (0, React.useRef)(
+  let replacementImageUploadsRef = (0, React.useRef)(
       new WeakMap(),
     ),
-    uploadSelectedImageReplacement: Dynamic = (0, React.useCallback)(
-      (file: File): Dynamic => uploadReplacementImage({
+    uploadSelectedImageReplacement = (0, React.useCallback)(
+      (file: File) => uploadReplacementImage({
         get fileDirectory() { return fileDirectory; },
         get incrementSessionEpoch() { return incrementSessionEpoch; },
         get markModelDirty() { return markModelDirty; },
@@ -2581,29 +2827,29 @@ function DesignEditorSession({
         showToast,
       ],
     ),
-    pickColorForSelection: Dynamic = (0, React.useCallback)(
-      (selectedElements?: Dynamic): Dynamic => {
+    pickColorForSelection = (0, React.useCallback)(
+      (selectedElements: SelectedElementsSnapshot) => {
         if (!supportsInspectorEyeDropper()) {
           showToast(
             uiMessage("inspector.session.colorPickingNeedsTheEyeDropper"),
           );
           return;
         }
-        let templateState: Dynamic = modelRef.current.state(selectedElements.name);
+        let templateState = modelRef.current.state(selectedElements.name);
         if (!templateState) return;
-        let selectedTid: Dynamic = selectedElements.tids[0];
+        let selectedTid = selectedElements.tids[0];
         if (selectedTid == null || templateState.model.element(selectedTid) == null)
           return;
-        let selectedColor: Dynamic = inspectSelectedColor({
+        let selectedColor = inspectSelectedColor({
           tag: templateState.model.tagName(selectedTid) ?? selectedElements.tag,
           isTextEditable: templateState.model.isTextEditable(selectedTid),
           authoredStyle: templateState.model.effectiveStyleAttr(selectedTid),
           computed: computedSelectionStyle,
         });
         pickInspectorEyeDropper().then(
-          (pickedColor?: Dynamic): Dynamic => {
+          (pickedColor?) => {
             if (pickedColor == null) return;
-            let latestSelection: Dynamic = selectionRef.current;
+            let latestSelection = selectionRef.current;
             !latestSelection ||
               latestSelection.name !== selectedElements.name ||
               latestSelection.tids.join() !== selectedElements.tids.join() ||
@@ -2614,7 +2860,7 @@ function DesignEditorSession({
                       value: pickedColor,
                     },
                     ...selectedColor.unset.map(
-                      (conflictingProperty?: Dynamic): Dynamic => ({
+                      (conflictingProperty: string) => ({
                         prop: conflictingProperty,
                         value: null,
                       }),
@@ -2629,7 +2875,7 @@ function DesignEditorSession({
   const pendingElementPasteTarget = (0, React.useRef)(undefined);
   useEventListener(
     "message",
-    (message?: Dynamic): Dynamic => routeFrameKeyMessage({
+    (message?) => routeFrameKeyMessage({
         get active() { return active; },
         get readOnly() { return readOnly; },
         get routeForwardedKey() { return routeForwardedKey; },
@@ -2654,21 +2900,21 @@ function DesignEditorSession({
         get previewFrameRef() { return previewFrameRef; },
       }, message),
   );
-  let pendingPasteTimeoutRef: Dynamic = (0, React.useRef)(undefined);
+  let pendingPasteTimeoutRef = (0, React.useRef)(undefined);
   useEventListener(
     "paste",
-    (event?: Dynamic): Dynamic => {
+    (event?) => {
       clearTimeout(pendingPasteTimeoutRef.current);
-      if (!active || readOnly || event.defaultPrevented) return;
-      let clipboardFiles: Dynamic = [...(event.clipboardData?.files ?? [])],
-        clipboardMedia: Dynamic = clipboardFiles.filter(
-          (file: string): Dynamic =>
+      if (!active || readOnly || event!.defaultPrevented) return;
+      let clipboardFiles = [...(event!.clipboardData?.files ?? [])],
+        clipboardMedia = clipboardFiles.filter(
+          (file: File) =>
             isImageFile(file) ||
             isVideoFile(file),
         ),
-        clipboardText: Dynamic = event.clipboardData?.getData("text/plain") ?? "",
-        clipboardObject: Dynamic = readBoundedClipboardObject(event),
-        clipboardSnapshot: Dynamic = {
+        clipboardText = event!.clipboardData?.getData("text/plain") ?? "",
+        clipboardObject = readBoundedClipboardObject(event),
+        clipboardSnapshot = {
           text: clipboardText,
           stamp: clipboardObjectStamp(clipboardObject),
           hasImage:
@@ -2676,10 +2922,10 @@ function DesignEditorSession({
             clipboardContainsFileNames(clipboardFiles, clipboardText),
           artboards: readArtboardClipboard(clipboardObject),
         },
-        hasClipboardMediaSource: Dynamic =
+        hasClipboardMediaSource =
           getActiveClipboardSource(clipboardSnapshot) === "image",
-        pasteRoute: Dynamic = imagePasteRefusal(
-          event.target,
+        pasteRoute = imagePasteRefusal(
+          event!.target,
           hasClipboardMediaSource,
           clipboardText,
           clipboardMedia.length > 0 && clipboardMedia.every(isVideoFile)
@@ -2687,9 +2933,9 @@ function DesignEditorSession({
             : "image",
         );
       if (pasteRoute.to !== "chrome") {
-        event.preventDefault();
+        event!.preventDefault();
         if (pasteRoute.to === "nobody") return void showToast(pasteRoute.say);
-        afterClipboardSettled((): Dynamic => {
+        afterClipboardSettled(() => {
           isClipboardStampConsumed(event) ||
             !isEditorMountedRef.current ||
             !isEditorActiveRef.current ||
@@ -2703,11 +2949,11 @@ function DesignEditorSession({
     },
   );
   (0, React.useEffect)(
-    (): Dynamic => (): Dynamic => clearTimeout(pendingPasteTimeoutRef.current),
+    () => () => clearTimeout(pendingPasteTimeoutRef.current),
     [],
   );
   // 键盘分发的依赖：事件发生时才读取，声明靠后的函数此时已就绪
-  let editorKeyboard: Dynamic = {
+  let editorKeyboard = {
     get active() { return active; },
     get readOnly() { return readOnly; },
     get selectionRef() { return selectionRef; },
@@ -2760,33 +3006,33 @@ function DesignEditorSession({
     get ungroupSelection() { return ungroupSelection; },
     get groupSelection() { return groupSelection; },
   };
-  useEventListener("keyup", (keyEvent?: Dynamic): Dynamic => syncPickerModifierKeys(editorKeyboard, keyEvent));
-  useEventListener("keydown", (event?: Dynamic): Dynamic => routeEditorKeyDown(editorKeyboard, event));
-  let hasUnsavedChanges: Dynamic = (0, React.useCallback)(
-    (): Dynamic => hasUnsavedModelChanges(modelRef.current),
+  useEventListener("keyup", (keyEvent?) => syncPickerModifierKeys(editorKeyboard, keyEvent));
+  useEventListener("keydown", (event?) => routeEditorKeyDown(editorKeyboard, event));
+  let hasUnsavedChanges = (0, React.useCallback)(
+    () => hasUnsavedModelChanges(modelRef.current),
     [],
   );
-  useLiveDismissalGuard((): Dynamic => active && hasUnsavedChanges());
-  let sendEditsAsFeedback: Dynamic = (0, React.useCallback)(
-      async (feedbackOptions?: Dynamic): Promise<Dynamic> => {
-        let rootTemplateState: Dynamic = modelRef.current.state(rootName);
+  useLiveDismissalGuard(() => active && hasUnsavedChanges());
+  let sendEditsAsFeedback = (0, React.useCallback)(
+      async (feedbackOptions?: { queueOnly?: boolean }): Promise<unknown> => {
+        let rootTemplateState = modelRef.current.state(rootName);
         if (
           !rootTemplateState ||
           rootTemplateState.model.serialize() === rootTemplateState.originalTemplate
         )
           return;
-        let directEditCount: Dynamic = Math.max(rootTemplateState.undo.length, 1),
-          feedbackFileLabel: Dynamic = normalizeFeedbackText(
+        let directEditCount = Math.max(rootTemplateState.undo.length, 1),
+          feedbackFileLabel = normalizeFeedbackText(
             filePathRef.current,
           ),
-          originalModel: Dynamic = new DcEditorModel(
+          originalModel = new DcEditorModel(
             rootTemplateState.originalTemplate,
             {
               raw: true,
             },
           ).snapshot(),
-          currentSnapshot: Dynamic = rootTemplateState.model.snapshot(),
-          editDiff: Dynamic = formatUnifiedDiff(
+          currentSnapshot = rootTemplateState.model.snapshot(),
+          editDiff = formatUnifiedDiff(
             originalModel,
             currentSnapshot,
             3,
@@ -2794,7 +3040,7 @@ function DesignEditorSession({
             true,
           );
         if (!editDiff) return;
-        let feedbackSummaryLines: Dynamic = [
+        let feedbackSummaryLines = [
           uiMessage("inspector.session.applyDirectEdits", { count: String(directEditCount) }),
           `File: ${feedbackFileLabel}`,
           "",
@@ -2820,8 +3066,8 @@ function DesignEditorSession({
       },
       [rootName],
     ),
-    flushSessionEdits: Dynamic = (0, React.useCallback)(
-      async (settleOptions?: Dynamic): Promise<Dynamic> => {
+    flushSessionEdits = (0, React.useCallback)(
+      async (settleOptions?: { eject?: boolean }): Promise<void> => {
         delegatedFileRef.current
           ? (await sendEditsAsFeedback({
               queueOnly: settleOptions?.eject,
@@ -2851,102 +3097,102 @@ function DesignEditorSession({
   useTextEditOutsidePointer(
     active, readOnly, pendingTextState, finishOpenTextEdit, clearSelection, typingQuietScheduler,
   );
-  (0, React.useEffect)((): Dynamic => {
+  (0, React.useEffect)(() => {
     if (exitGuardRef) {
       exitGuardRef.current = active ? prepareSessionExit : null;
-      return (): Dynamic => {
+      return () => {
         exitGuardRef.current = null;
       };
     }
   }, [exitGuardRef, active, prepareSessionExit]);
   (0, React.useEffect)(
-    (): Dynamic => (
+    () => (
       (textEditOpenRef.current = active
-        ? (): Dynamic =>
+        ? () =>
             pendingTextStateRef.current !== null || pendingTextRequestCounter.pending()
         : null),
-      (): Dynamic => {
+      () => {
         textEditOpenRef.current = null;
       }
     ),
     [textEditOpenRef, active, pendingTextRequestCounter],
   );
-  (0, React.useEffect)((): Dynamic => {
+  (0, React.useEffect)(() => {
     if (sessionDirtyRef) {
       sessionDirtyRef.current = active ? hasUnsavedChanges : null;
-      return (): Dynamic => {
+      return () => {
         sessionDirtyRef.current = null;
       };
     }
   }, [sessionDirtyRef, active, hasUnsavedChanges]);
-  let finishOpenTextEditRef: Dynamic = (0, React.useRef)(finishOpenTextEdit);
+  let finishOpenTextEditRef = (0, React.useRef)(finishOpenTextEdit);
   finishOpenTextEditRef.current = finishOpenTextEdit;
-  (0, React.useEffect)((): Dynamic => {
+  (0, React.useEffect)(() => {
     (!active || readOnly) && typingQuietScheduler.gone();
   }, [active, readOnly, typingQuietScheduler]);
-  (0, React.useEffect)((): Dynamic => {
+  (0, React.useEffect)(() => {
     if (commitOpenTextEditRef) {
       if (!active || readOnly) {
         pendingTextCommitRef.current = null;
         return;
       }
       commitOpenTextEditRef.current = pendingTextCommitRef.current?.edit ?? null;
-      return (): Dynamic => {
+      return () => {
         commitOpenTextEditRef.current = null;
       };
     }
   }, [commitOpenTextEditRef, active, readOnly]);
-  let onSessionDirtyChangeRef: Dynamic = (0, React.useRef)(
+  let onSessionDirtyChangeRef = (0, React.useRef)(
     onSessionDirtyChange,
   );
   onSessionDirtyChangeRef.current = onSessionDirtyChange;
-  let wasSessionDirtyRef: Dynamic = (0, React.useRef)(false);
-  (0, React.useEffect)((): Dynamic => {
-    let isSessionDirty: Dynamic = active && hasUnsavedChanges();
+  let wasSessionDirtyRef = (0, React.useRef)(false);
+  (0, React.useEffect)(() => {
+    let isSessionDirty = active && hasUnsavedChanges();
     isSessionDirty !== wasSessionDirtyRef.current &&
       ((wasSessionDirtyRef.current = isSessionDirty), onSessionDirtyChangeRef.current?.(isSessionDirty));
   });
   (0, React.useEffect)(
-    (): Dynamic => (): Dynamic => {
+    () => () => {
       wasSessionDirtyRef.current &&
         ((wasSessionDirtyRef.current = false), onSessionDirtyChangeRef.current?.(false));
     },
     [],
   );
-  let inspectorTemplateState: Dynamic = selection
+  let inspectorTemplateState = selection
       ? modelRef.current.state(selection.name)
       : undefined,
-    existingSelectedTids: Dynamic =
+    existingSelectedTids =
       selection && inspectorTemplateState
         ? selection.tids.filter(
-            (selectedTid?: Dynamic): Dynamic =>
+            (selectedTid: number) =>
               inspectorTemplateState.model.element(selectedTid) != null,
           )
         : [],
-    isExternalTemplateSelection: Dynamic = !!selection && selection.name !== rootName,
-    isUneditableSelection: Dynamic =
+    isExternalTemplateSelection = !!selection && selection.name !== rootName,
+    isUneditableSelection =
       !!inspectorTemplateState &&
       existingSelectedTids.length > 0 &&
       existingSelectedTids.every(
-        (selectedTid?: Dynamic): Dynamic => inspectorTemplateState.model.isUneditable(selectedTid),
+        (selectedTid: number) => inspectorTemplateState.model.isUneditable(selectedTid),
       ),
-    isLoopDrivenSelection: Dynamic =
+    isLoopDrivenSelection =
       !!inspectorTemplateState &&
       existingSelectedTids.length > 0 &&
       existingSelectedTids.some(
-        (selectedTid?: Dynamic): Dynamic => inspectorTemplateState.model.isLoopDriven(selectedTid),
+        (selectedTid: number) => inspectorTemplateState.model.isLoopDriven(selectedTid),
       ),
-    inspectedSelection: Dynamic = (0,
-    React.useMemo)((): Dynamic => {
+    inspectedSelection = (0,
+    React.useMemo)(() => {
       if (!selection || !inspectorTemplateState || existingSelectedTids.length === 0) return null;
-      let cssVariableValues: Dynamic = Object.fromEntries(
+      let cssVariableValues = Object.fromEntries(
           Object.entries(computedSelectionStyle).filter(
-            ([cssProperty]: Dynamic): Dynamic => cssProperty.startsWith("--"),
+            ([cssProperty]) => cssProperty.startsWith("--"),
           ),
         ),
-        selectionInspector: Dynamic = inspectElementSelection(
+        selectionInspector = inspectElementSelection(
           existingSelectedTids.map(
-            (selectedTid?: Dynamic): Dynamic => ({
+            (selectedTid: number) => ({
               tag: inspectorTemplateState.model.tagName(selectedTid) ?? "div",
               authoredStyle: inspectorTemplateState.model.effectiveStyleAttr(selectedTid),
               classSources: inspectorTemplateState.model.classSources(selectedTid),
@@ -2979,10 +3225,10 @@ function DesignEditorSession({
       if (readOnly)
         for (let inspectorRow of [
           ...selectionInspector.sections.flatMap(
-            (inspectorSection?: Dynamic): Dynamic => inspectorSection.rows,
+            (inspectorSection: { rows: unknown[] }) => inspectorSection.rows,
           ),
           ...selectionInspector.advanced,
-        ] as Dynamic)
+        ])
           inspectorRow.whyDisabled ??= ViewOnlyYouCanInspectThisMessage();
       return selectionInspector;
     }, [
@@ -2998,21 +3244,21 @@ function DesignEditorSession({
       readOnly,
       sessionEpoch,
     ]),
-    cssVariableRefreshKeyRef: Dynamic = (0, React.useRef)("");
-  (0, React.useEffect)((): Dynamic => {
+    cssVariableRefreshKeyRef = (0, React.useRef)("");
+  (0, React.useEffect)(() => {
     if (!active || !selection || !inspectorTemplateState || existingSelectedTids.length === 0) return;
-    let missingCssVariables: Dynamic = [
+    let missingCssVariables = [
       ...new Set(
         existingSelectedTids.flatMap(
-          (selectedTid?: Dynamic): Dynamic =>
+          (selectedTid: number) =>
             getCssVariableNames(
               inspectorTemplateState.model.effectiveStyleAttr(selectedTid),
             ),
         ),
       ),
-    ].filter((cssVariable?: Dynamic): Dynamic => !(cssVariable in computedSelectionStyle));
+    ].filter((cssVariable) => !((cssVariable as string) in computedSelectionStyle));
     if (missingCssVariables.length === 0) return;
-    let refreshKey: Dynamic =
+    let refreshKey =
       selection.name + ":" + selection.tids.join(",") + "|" + missingCssVariables.join(",");
     cssVariableRefreshKeyRef.current !== refreshKey &&
       ((cssVariableRefreshKeyRef.current = refreshKey),
@@ -3026,15 +3272,15 @@ function DesignEditorSession({
     sessionEpoch,
     selectElements,
   ]);
-  let selectionTypography: Dynamic = (0,
-    React.useMemo)((): Dynamic => {
+  let selectionTypography = (0,
+    React.useMemo)(() => {
       if (!selection || !inspectorTemplateState || existingSelectedTids.length === 0) return null;
-      let textElementTids: Dynamic = existingSelectedTids.filter(
-        (selectedTid?: Dynamic): Dynamic => inspectorTemplateState.model.isTextual(selectedTid),
+      let textElementTids = existingSelectedTids.filter(
+        (selectedTid: number) => inspectorTemplateState.model.isTextual(selectedTid),
       );
       if (textElementTids.length === 0) return null;
-      let typographyElements: Dynamic = textElementTids.map(
-        (textElementTid?: Dynamic): Dynamic => ({
+      let typographyElements = textElementTids.map(
+        (textElementTid: number) => ({
           tag: inspectorTemplateState.model.tagName(textElementTid) ?? "div",
           authoredStyle: inspectorTemplateState.model.effectiveStyleAttr(textElementTid),
           inlineStyle: inspectorTemplateState.model.inlineStyleAttr(textElementTid),
@@ -3061,41 +3307,41 @@ function DesignEditorSession({
       computedSelectionStyle,
       sessionEpoch,
     ]),
-    serializedSelectedTemplate: Dynamic = (0, React.useMemo)(
-      (): Dynamic => (inspectorTemplateState ? inspectorTemplateState.model.serialize() : ""),
+    serializedSelectedTemplate = (0, React.useMemo)(
+      () => (inspectorTemplateState ? inspectorTemplateState.model.serialize() : ""),
       [inspectorTemplateState, inspectedSelection],
     ),
-    pageFontFamilies: Dynamic = (0, React.useMemo)(
-      (): Dynamic =>
+    pageFontFamilies = (0, React.useMemo)(
+      () =>
         serializedSelectedTemplate ? collectFontFamilies(serializedSelectedTemplate) : [],
       [serializedSelectedTemplate],
     ),
-    pageGoogleFonts: Dynamic = (0, React.useMemo)(
-      (): Dynamic =>
+    pageGoogleFonts = (0, React.useMemo)(
+      () =>
         serializedSelectedTemplate ? collectGoogleFontFamilies(serializedSelectedTemplate) : [],
       [serializedSelectedTemplate],
     ),
-    hasInstalledDesignSystem: Dynamic = hasDesignSystems(
+    hasInstalledDesignSystem = hasDesignSystems(
       useDesignSystems(),
     ),
-    activeColorTokenNames: Dynamic = (0, React.useMemo)(
-      (): Dynamic =>
-        new Set(activeColorTokens.map((colorToken?: Dynamic): Dynamic => colorToken.name)),
+    activeColorTokenNames = (0, React.useMemo)(
+      () =>
+        new Set(activeColorTokens.map((colorToken: { name: string }) => colorToken.name)),
       [activeColorTokens],
     ),
-    artboardColorsRef: Dynamic = (0, React.useRef)(
+    artboardColorsRef = (0, React.useRef)(
       emptyArtboardColors,
     ),
-    artboardColorTokens: Dynamic = (0,
-    React.useMemo)((): Dynamic => {
-      let rankedArtboardColors: Dynamic = serializedSelectedTemplate
+    artboardColorTokens = (0,
+    React.useMemo)(() => {
+      let rankedArtboardColors = serializedSelectedTemplate
         ? [...collectColorTokens(serializedSelectedTemplate, activeColorTokenNames)]
             .sort(
-              (earlierColorUsage?: Dynamic, laterColorUsage?: Dynamic): Dynamic =>
+              (earlierColorUsage?, laterColorUsage?) =>
                 laterColorUsage[1] - earlierColorUsage[1],
             )
             .slice(0, maxArtboardColorTokens)
-            .map(([colorTokenName]: Dynamic): Dynamic => colorTokenName)
+            .map(([colorTokenName]) => colorTokenName)
         : emptyArtboardColors;
       rankedArtboardColors.join(`
 `) !==
@@ -3103,20 +3349,20 @@ function DesignEditorSession({
 `) && (artboardColorsRef.current = rankedArtboardColors);
         return artboardColorsRef.current;
     }, [serializedSelectedTemplate, activeColorTokenNames]),
-    fallbackDesignColorTokens: Dynamic = (0, React.useMemo)(
-      (): Dynamic =>
+    fallbackDesignColorTokens = (0, React.useMemo)(
+      () =>
         hasInstalledDesignSystem
           ? noDesignColorTokens
           : artboardColorTokens.slice(0, maxFallbackColorTokens).map(
-              (artboardColor?: Dynamic): Dynamic => ({
+              (artboardColor: string) => ({
                 name: artboardColor,
                 value: artboardColor,
               }),
             ),
       [artboardColorTokens, hasInstalledDesignSystem],
     ),
-    inspectorContextValue: Dynamic = (0, React.useMemo)(
-      (): Dynamic =>
+    inspectorContextValue = (0, React.useMemo)(
+      () =>
         hasInstalledDesignSystem
           ? {
               ...inspectorStyleContext,
@@ -3129,13 +3375,13 @@ function DesignEditorSession({
             },
       [inspectorStyleContext, hasInstalledDesignSystem, artboardColorTokens, fallbackDesignColorTokens],
     ),
-    componentImportSelection: Dynamic = (0, React.useMemo)(
-      (): Dynamic =>
+    componentImportSelection = (0, React.useMemo)(
+      () =>
         !selection || !inspectorTemplateState || isExternalTemplateSelection
           ? null
           : sharedComponentImport(
               existingSelectedTids.map(
-                (selectedTid?: Dynamic): Dynamic =>
+                (selectedTid: number) =>
                   parseComponentImport(
                     inspectorTemplateState.model.tagName(selectedTid),
                     inspectorTemplateState.model.attributes(selectedTid),
@@ -3144,43 +3390,43 @@ function DesignEditorSession({
             ),
       [selection, inspectorTemplateState, existingSelectedTids.length, isExternalTemplateSelection, sessionEpoch],
     ),
-    sharedImport: Dynamic = componentImportSelection?.shared ?? null,
-    sharedComponentAttributes: Dynamic =
+    sharedImport = componentImportSelection?.shared ?? null,
+    sharedComponentAttributes =
       sharedImport && inspectorTemplateState
         ? mergeComponentAttributeValues(
             existingSelectedTids.map(
-              (selectedTid?: Dynamic): Dynamic => inspectorTemplateState.model.attributes(selectedTid),
+              (selectedTid: number) => inspectorTemplateState.model.attributes(selectedTid),
             ),
           )
         : null,
-    canvasComponentName: Dynamic = sharedImport?.kind === "canvas" ? sharedImport.ref : null,
-    installedComponentRef: Dynamic = sharedImport?.kind === "system" ? sharedImport.ref : null,
-    declarationFiles: Dynamic = (0, React.useSyncExternalStore)(
+    canvasComponentName = sharedImport?.kind === "canvas" ? sharedImport.ref : null,
+    installedComponentRef = sharedImport?.kind === "system" ? sharedImport.ref : null,
+    declarationFiles = (0, React.useSyncExternalStore)(
       subscribeDeclarationFiles,
       getDeclarationFiles,
     ),
-    [installedPropsInference, setInstalledPropsInference]: Dynamic = (0, React.useState)(
+    [installedPropsInference, setInstalledPropsInference] = (0, React.useState)(
       null,
     );
-  (0, React.useEffect)((): Dynamic => {
+  (0, React.useEffect)(() => {
     if (!installedComponentRef) return;
-    let shouldKeepInference: Dynamic = true;
+    let shouldKeepInference = true;
     inferInstalledComponentProps(installedComponentRef, declarationFiles).then(
-      (inferredProps?: Dynamic): Dynamic => {
+      (inferredProps?) => {
         shouldKeepInference &&
           setInstalledPropsInference({
             sel: installedComponentRef,
             types: declarationFiles,
-            meta: inferredPropsMetadata(inferredProps),
+            meta: inferredPropsMetadata(inferredProps as unknown as Parameters<typeof inferredPropsMetadata>[0]),
           });
       },
     );
-    return (): Dynamic => {
+    return () => {
       shouldKeepInference = false;
     };
   }, [installedComponentRef, declarationFiles]);
-  let installedPropsMetadata: Dynamic = (0,
-    React.useMemo)((): Dynamic => {
+  let installedPropsMetadata = (0,
+    React.useMemo)(() => {
       if (!installedComponentRef) return null;
       if (
         installedPropsInference !== null &&
@@ -3188,20 +3434,20 @@ function DesignEditorSession({
         installedPropsInference.types === declarationFiles
       )
         return installedPropsInference.meta;
-      let cachedInferredProps: Dynamic = cachedInferredComponentProps(
+      let cachedInferredProps = cachedInferredComponentProps(
         installedComponentRef,
         declarationFiles,
       );
       return cachedInferredProps === undefined
         ? null
-        : inferredPropsMetadata(cachedInferredProps);
+        : inferredPropsMetadata(cachedInferredProps as unknown as Parameters<typeof inferredPropsMetadata>[0]);
     }, [installedComponentRef, declarationFiles, installedPropsInference]),
-    undeclaredComponentAttributes: Dynamic =
+    undeclaredComponentAttributes =
       sharedComponentAttributes && canvasComponentName == null
         ? installedPropsMetadata
           ? Object.fromEntries(
               Object.entries(sharedComponentAttributes).filter(
-                ([attributeName]: Dynamic): Dynamic =>
+                ([attributeName]) =>
                   !Object.hasOwn(installedPropsMetadata, attributeName) &&
                   !Object.hasOwn(
                     installedPropsMetadata,
@@ -3211,12 +3457,12 @@ function DesignEditorSession({
             )
           : sharedComponentAttributes
         : {},
-    inferredInstancePropsMetadata: Dynamic = useInferredComponentMetadata(
+    inferredInstancePropsMetadata = useInferredComponentMetadata(
       sharedImport && canvasComponentName == null ? selectionScopeKey : "",
       undeclaredComponentAttributes,
     ),
-    canvasComponentPath: Dynamic = (0, React.useMemo)(
-      (): Dynamic =>
+    canvasComponentPath = (0, React.useMemo)(
+      () =>
         !canvasComponentName || !inspectorTemplateState || existingSelectedTids.length === 0
           ? null
           : resolveImportPath(
@@ -3225,41 +3471,41 @@ function DesignEditorSession({
             ),
       [canvasComponentName, inspectorTemplateState, existingSelectedTids.length, resolveImportPath, sessionEpoch],
     ),
-    openFileAfterFinishingEdits: Dynamic = (0,
-    React.useMemo)((): Dynamic => {
+    openFileAfterFinishingEdits = (0,
+    React.useMemo)(() => {
       if (onOpenFile)
-        return (componentPath?: Dynamic): Dynamic => {
-          (async (): Promise<Dynamic> => (
+        return (componentPath: string) => {
+          (async (): Promise<unknown> => (
             await finishOpenTextEdit(),
             flushAll(),
             onOpenFile(componentPath)
           ))();
         };
     }, [onOpenFile, flushAll, finishOpenTextEdit]),
-    openSelectedComponent: Dynamic = (0, React.useMemo)(
-      (): Dynamic =>
-        canvasComponentPath && openFileAfterFinishingEdits ? (): Dynamic => openFileAfterFinishingEdits(canvasComponentPath) : undefined,
+    openSelectedComponent = (0, React.useMemo)(
+      () =>
+        canvasComponentPath && openFileAfterFinishingEdits ? () => openFileAfterFinishingEdits(canvasComponentPath) : undefined,
       [canvasComponentPath, openFileAfterFinishingEdits],
     ),
-    [pickerPropsMetadata, setPickerPropsMetadata]: Dynamic = (0, React.useState)(
+    [pickerPropsMetadata, setPickerPropsMetadata] = (0, React.useState)(
       null,
     ),
-    propsMetadataTemplateName: Dynamic = canvasComponentName ?? (isExternalTemplateSelection && selection ? selection.name : null),
-    templatePropsMetadata: Dynamic =
+    propsMetadataTemplateName = canvasComponentName ?? (isExternalTemplateSelection && selection ? selection.name : null),
+    templatePropsMetadata =
       pickerPropsMetadata != null && pickerPropsMetadata.name === propsMetadataTemplateName ? pickerPropsMetadata.meta : null;
-  (0, React.useEffect)((): Dynamic => {
+  (0, React.useEffect)(() => {
     if (!propsMetadataTemplateName) {
       setPickerPropsMetadata(null);
       return;
     }
-    let previewFrame: Dynamic = getPreviewFrame();
+    let previewFrame = getPreviewFrame();
     if (!previewFrame) {
       setPickerPropsMetadata(null);
       return;
     }
-    let didCleanup: Dynamic = false;
+    let didCleanup = false;
     getPickerPropsMetadata(previewFrame, propsMetadataTemplateName).then(
-      (rawPropsMetadata?: Dynamic): Dynamic => {
+      (rawPropsMetadata?) => {
         didCleanup ||
           setPickerPropsMetadata({
             name: propsMetadataTemplateName,
@@ -3268,12 +3514,12 @@ function DesignEditorSession({
           });
       },
     );
-    return (): Dynamic => {
+    return () => {
       didCleanup = true;
     };
   }, [propsMetadataTemplateName, getPreviewFrame, installGen]);
-  let rootTemplateModel: Dynamic = modelRef.current.state(rootName)?.model,
-    canEditInstanceText: Dynamic =
+  let rootTemplateModel = modelRef.current.state(rootName)?.model,
+    canEditInstanceText =
       isExternalTemplateSelection &&
       textEditTargetTid != null &&
       !!inspectorTemplateState &&
@@ -3289,21 +3535,21 @@ function DesignEditorSession({
         ),
         collectEditablePropNames(templatePropsMetadata),
       ),
-    resolveInstanceComponentPath: Dynamic = (componentName?: Dynamic): Dynamic => {
-      let instanceAttributes: Dynamic =
+    resolveInstanceComponentPath = (componentName: string) => {
+      let instanceAttributes =
         rootTemplateModel && textEditTargetTid != null ? rootTemplateModel.attributes(textEditTargetTid) : null;
       return instanceAttributes && (instanceAttributes.name ?? instanceAttributes.component) === componentName
         ? resolveImportPath(instanceAttributes, componentName)
         : componentFilePath(componentName);
     },
-    outlineTemplateState: Dynamic = modelRef.current.state(rootName),
-    rootOutline: Dynamic = (0, React.useMemo)(
-      (): Dynamic => (outlineTemplateState ? outlineTemplateState.model.outline() : []),
+    outlineTemplateState = modelRef.current.state(rootName),
+    rootOutline = (0, React.useMemo)(
+      () => (outlineTemplateState ? outlineTemplateState.model.outline() : []),
       [outlineTemplateState, sessionEpoch],
     );
-  (0, React.useEffect)((): Dynamic => {
+  (0, React.useEffect)(() => {
     if (!active || installGen === 0) return;
-    let previewFrame: Dynamic = getPreviewFrame();
+    let previewFrame = getPreviewFrame();
     previewFrame &&
       setPickerDirectiveMap(
         previewFrame,
@@ -3311,32 +3557,32 @@ function DesignEditorSession({
         rootName,
       );
   }, [active, installGen, rootOutline, getPreviewFrame, rootName]);
-  let defaultEditorMode: Dynamic = "pro",
-    isDesignComponentFile: Dynamic = filePath.endsWith(".dc.html"),
-    canEditFile: Dynamic = !readOnly,
-    savedModePreference: Dynamic = storedEditorMode,
-    normalizedModePreference: Dynamic =
+  let defaultEditorMode = "pro",
+    isDesignComponentFile = filePath.endsWith(".dc.html"),
+    canEditFile = !readOnly,
+    savedModePreference = storedEditorMode,
+    normalizedModePreference =
       savedModePreference === "tweaks"
         ? "tweaks"
         : savedModePreference == null
             ? null
             : "pro",
-    editorMode: Dynamic =
+    editorMode =
       normalizedModePreference === "tweaks" && canEditFile
         ? "tweaks"
         : (modeOverride ?? normalizedModePreference ?? defaultEditorMode);
-  (0, React.useEffect)((): Dynamic => {
-    let focusCodeRequest: Dynamic = shouldFocusCodeSectionRef.current;
+  (0, React.useEffect)(() => {
+    let focusCodeRequest = shouldFocusCodeSectionRef.current;
     if (!mdnCodeOpen || !focusCodeRequest) return;
     shouldFocusCodeSectionRef.current = false;
     mdnCodeSection.current?.scrollIntoView({ block: "nearest" });
-    let codeTextarea: Dynamic = codeTextareaRef.current;
+    let codeTextarea = codeTextareaRef.current;
     codeTextarea?.focus({ preventScroll: true });
     codeTextarea &&
       typeof focusCodeRequest == "string" &&
       focusPropertyCodeLine(codeTextarea, "@" + focusCodeRequest);
   }, [mdnCodeOpen, mdnCodeRequest]);
-  (0, React.useEffect)((): Dynamic => {
+  (0, React.useEffect)(() => {
     if (
       editorMode === "tweaks" &&
       (toolRef.current !== "select" &&
@@ -3346,26 +3592,26 @@ function DesignEditorSession({
     ) {
       advanceSelectionSequence();
       setSelection(null);
-      let previewFrame: Dynamic = getPreviewFrame();
+      let previewFrame = getPreviewFrame();
       previewFrame && setPickerSelection(previewFrame, null, null);
     }
   }, [editorMode]);
   useSelectionImagePreview(
     isExportSectionOpen, selection, editorMode, getPreviewFrame, exportPreviewRequestRef, setExportImagePreview,
   );
-  let selectOutlineElement: Dynamic = (0, React.useCallback)(
-      (clickedTid?: Dynamic, isAdditiveSelection?: Dynamic, selectionSource?: Dynamic): Dynamic => {
+  let selectOutlineElement = (0, React.useCallback)(
+      (clickedTid: number, isAdditiveSelection: boolean, selectionSource: string) => {
         if (consumePickerSelectionSync()) return;
-        let previousSelection: Dynamic = selectionRef.current,
-          nextSelectedTids: Dynamic;
+        let previousSelection = selectionRef.current,
+          nextSelectedTids;
         isAdditiveSelection && previousSelection && previousSelection.name === rootName
           ? (nextSelectedTids = previousSelection.tids.includes(clickedTid)
               ? previousSelection.tids.filter(
-                  (selectedTid?: Dynamic): Dynamic => selectedTid !== clickedTid,
+                  (selectedTid?) => selectedTid !== clickedTid,
                 )
               : [...previousSelection.tids, clickedTid])
           : (nextSelectedTids = [clickedTid]);
-        let previewFrame: Dynamic = getPreviewFrame();
+        let previewFrame = getPreviewFrame();
         if (nextSelectedTids.length === 0) {
           advanceSelectionSequence();
           setSelection(null);
@@ -3380,7 +3626,7 @@ function DesignEditorSession({
             ":" +
             [...nextSelectedTids]
               .sort(
-                (earlierTid?: Dynamic, laterTid?: Dynamic): Dynamic =>
+                (earlierTid: number, laterTid: number) =>
                   earlierTid - laterTid,
               )
               .join(","));
@@ -3388,7 +3634,7 @@ function DesignEditorSession({
       },
       [getPreviewFrame, selectElements, rootName, consumePickerSelectionSync],
     ),
-    outlineActions: Dynamic = {
+    outlineActions = {
       get rootName() { return rootName; },
       get modelRef() { return modelRef; },
       get getPreviewFrame() { return getPreviewFrame; },
@@ -3403,29 +3649,29 @@ function DesignEditorSession({
       get selectElements() { return selectElements; },
       get displayBeforeHideRef() { return displayBeforeHideRef; },
     },
-    hoverOutlineElement: Dynamic = (0, React.useCallback)(
-      (hoveredTid?: Dynamic): Dynamic => hoverOutlineElementAction(outlineActions, hoveredTid),
+    hoverOutlineElement = (0, React.useCallback)(
+      (hoveredTid: number) => hoverOutlineElementAction(outlineActions, hoveredTid),
       [getPreviewFrame, rootName],
     ),
-    displayBeforeHideRef: Dynamic = (0, React.useRef)(new WeakMap()),
-    toggleOutlineElementHidden: Dynamic = (0, React.useCallback)(
-      (targetTid?: Dynamic, shouldHide?: Dynamic): Dynamic =>
+    displayBeforeHideRef = (0, React.useRef)(new WeakMap()),
+    toggleOutlineElementHidden = (0, React.useCallback)(
+      (targetTid: number, shouldHide: boolean) =>
         toggleOutlineElementHiddenAction(outlineActions, targetTid, shouldHide),
       [pushUndoEdit, pushLiveModel, rootName, markModelDirty, consumePickerSelectionSync],
     ),
-    renameOutlineElement: Dynamic = (0, React.useCallback)(
-      (targetTid?: Dynamic, outlineName?: Dynamic): Dynamic =>
+    renameOutlineElement = (0, React.useCallback)(
+      (targetTid: number, outlineName: string) =>
         renameOutlineElementAction(outlineActions, targetTid, outlineName),
       [pushUndoEdit, pushLiveModel, rootName, markModelDirty, consumePickerSelectionSync],
     ),
-    moveOutlineElement: Dynamic = (0, React.useCallback)(
-      (movedTid?: Dynamic, targetTid?: Dynamic, dropPosition?: Dynamic): Dynamic =>
+    moveOutlineElement = (0, React.useCallback)(
+      (movedTid: number, targetTid: number | null, dropPosition: string) =>
         moveOutlineElementAction(outlineActions, movedTid, targetTid, dropPosition),
       [pushUndoEdit, pushLiveModel, selectElements, rootName, markModelDirty, consumePickerSelectionSync],
     ),
-    selectRootElements: Dynamic = (0, React.useCallback)(
-      (rootElementTids?: Dynamic): Dynamic => {
-        let previewFrame: Dynamic = getPreviewFrame();
+    selectRootElements = (0, React.useCallback)(
+      (rootElementTids: number[]) => {
+        let previewFrame = getPreviewFrame();
         if (rootElementTids.length === 0) {
           invalidateSelection();
           setSelection(null);
@@ -3438,46 +3684,46 @@ function DesignEditorSession({
       },
       [getPreviewFrame, selectElements, rootName],
     ),
-    commitStructuralEdit: Dynamic = (0, React.useCallback)(
-      (templateState?: Dynamic, changedElements?: Dynamic, feedbackLabel?: Dynamic): Dynamic => {
+    commitStructuralEdit = (0, React.useCallback)(
+      (templateState: SessionTemplateState, changedElements: Element[], feedbackLabel: string) => {
         if (readOnlyRef.current) return;
         templateState.model.restamp();
-        let changedTids: Dynamic = changedElements
+        let changedTids = changedElements
           .map(
-            (element: Element): Dynamic =>
+            (element: Element) =>
               parseInt(element.getAttribute("data-dc-tpl") ?? "-1", 10),
           )
-          .filter((stampedTid?: Dynamic): Dynamic => stampedTid >= 0);
+          .filter((stampedTid: number) => stampedTid >= 0);
         lastEditedTemplateRef.current = rootName;
         pushLiveModel(rootName, templateState);
         markModelDirty(rootName);
         incrementSessionEpoch();
-        let didRetargetSelection: Dynamic = retargetSelection(templateState, changedTids);
+        let didRetargetSelection = retargetSelection(templateState, changedTids);
         selectRootElements(changedTids);
         didRetargetSelection && notePendingHighlight();
         feedbackLabel && cacheFeedbackLabel(`${templateState.path}: ${feedbackLabel}`);
       },
       [retargetSelection, pushLiveModel, rootName, markModelDirty, selectRootElements],
     ),
-    reorderSelection: Dynamic = (0, React.useCallback)(
-      (direction?: Dynamic, toEdge: Dynamic = false): Dynamic => {
-        let selectedElements: Dynamic = selectionRef.current;
+    reorderSelection = (0, React.useCallback)(
+      (direction: number, toEdge = false) => {
+        let selectedElements = selectionRef.current;
         if (!selectedElements || readOnlyRef.current || selectedElements.name !== rootName)
           return;
-        let templateState: Dynamic = modelRef.current.state(rootName);
+        let templateState = modelRef.current.state(rootName);
         if (!templateState) return;
-        let liveSelectedTids: Dynamic = selectedElements.tids.filter(
-          (selectedTid?: Dynamic): Dynamic =>
+        let liveSelectedTids = selectedElements.tids.filter(
+          (selectedTid?) =>
             templateState.model.element(selectedTid) != null,
         );
         if (liveSelectedTids.length === 0) return;
-        let previousRedoEntries: Dynamic = templateState.redo,
-          didPushUndo: Dynamic = pushUndoEdit(
+        let previousRedoEntries = templateState.redo,
+          didPushUndo = pushUndoEdit(
             rootName,
             `reorder-${Date.now()}`,
             templateState,
           ),
-          reorderedElements: Dynamic = reorderModelSelection(
+          reorderedElements = reorderModelSelection(
             templateState.model,
             liveSelectedTids,
             direction,
@@ -3503,9 +3749,9 @@ function DesignEditorSession({
       },
       [commitStructuralEdit, pushUndoEdit, rootName],
     ),
-    nudgeSelection: Dynamic = (0, React.useCallback)(
-      (deltaX?: Dynamic, deltaY?: Dynamic): Dynamic => {
-        let selectedElements: Dynamic = selectionRef.current;
+    nudgeSelection = (0, React.useCallback)(
+      (deltaX: number, deltaY: number) => {
+        let selectedElements = selectionRef.current;
         if (
           !selectedElements ||
           readOnlyRef.current ||
@@ -3513,11 +3759,11 @@ function DesignEditorSession({
           selectedElements.tids.length === 0
         )
           return false;
-        let templateState: Dynamic = modelRef.current.state(rootName);
+        let templateState = modelRef.current.state(rootName);
         if (!templateState) return false;
-        let { targets: nudgeTargets, promoted: didPromoteSvgTargets }: Dynamic = promotedSvgSelection(templateState.model, selectedElements.tids);
+        let { targets: nudgeTargets, promoted: didPromoteSvgTargets } = promotedSvgSelection(templateState.model, selectedElements.tids);
         if (nudgeTargets.length === 0) return false;
-        let isSingleDirectTarget: Dynamic = nudgeTargets.length === 1 && !didPromoteSvgTargets;
+        let isSingleDirectTarget = nudgeTargets.length === 1 && !didPromoteSvgTargets;
         return canMovePositionedSelection(
           templateState.model,
           nudgeTargets,
@@ -3550,8 +3796,8 @@ function DesignEditorSession({
       },
       [computedSelectionStyle, pushUndoEdit, pushLiveModel, rootName, markModelDirty],
     ),
-    groupModelSelection: Dynamic = (0,
-    React.useCallback)((): Dynamic => groupSelectedModelElements({
+    groupModelSelection = (0,
+    React.useCallback)(() => groupSelectedModelElements({
         get modelRef() { return modelRef; },
         get readOnlyRef() { return readOnlyRef; },
         get rootName() { return rootName; },
@@ -3562,8 +3808,8 @@ function DesignEditorSession({
         get selectionRef() { return selectionRef; },
         get getPreviewFrame() { return getPreviewFrame; },
       }), [commitStructuralEdit, getPreviewFrame, pushUndoEdit, rootName, showToast]),
-    detachModelSelection: Dynamic = (0,
-    React.useCallback)((): Dynamic => detachSelectedComponentInstances({
+    detachModelSelection = (0,
+    React.useCallback)(() => detachSelectedComponentInstances({
         get modelRef() { return modelRef; },
         get readOnlyRef() { return readOnlyRef; },
         get rootName() { return rootName; },
@@ -3574,8 +3820,8 @@ function DesignEditorSession({
         get selectionRef() { return selectionRef; },
         get getPreviewFrame() { return getPreviewFrame; },
       }), [commitStructuralEdit, getPreviewFrame, pushUndoEdit, revokeUndoEdit, rootName, showToast]),
-    ungroupModelSelection: Dynamic = (0,
-    React.useCallback)((): Dynamic => ungroupSelectedModelElements({
+    ungroupModelSelection = (0,
+    React.useCallback)(() => ungroupSelectedModelElements({
         get modelRef() { return modelRef; },
         get readOnlyRef() { return readOnlyRef; },
         get rootName() { return rootName; },
@@ -3586,13 +3832,13 @@ function DesignEditorSession({
         get selectionRef() { return selectionRef; },
         get getPreviewFrame() { return getPreviewFrame; },
       }), [commitStructuralEdit, getPreviewFrame, pushUndoEdit, rootName, showToast]),
-    isSelectionMutationRunningRef: Dynamic = (0, React.useRef)(false),
-    runSelectionMutation: Dynamic = (0, React.useCallback)(
-      async (mutateSelection?: Dynamic): Promise<Dynamic> => {
+    isSelectionMutationRunningRef = (0, React.useRef)(false),
+    runSelectionMutation = (0, React.useCallback)(
+      async (mutateSelection?: () => unknown): Promise<void> => {
         if (!isSelectionMutationRunningRef.current) {
           isSelectionMutationRunningRef.current = true;
           try {
-            await mutateSelection();
+            await mutateSelection!();
           } finally {
             isSelectionMutationRunningRef.current = false;
           }
@@ -3600,8 +3846,8 @@ function DesignEditorSession({
       },
       [],
     ),
-    flipModelSelectionElements: Dynamic = (0, React.useCallback)(
-      (axis?: Dynamic): Dynamic => flipSelectedModelElements({
+    flipModelSelectionElements = (0, React.useCallback)(
+      (axis: "horizontal" | "vertical") => flipSelectedModelElements({
         get modelRef() { return modelRef; },
         get readOnlyRef() { return readOnlyRef; },
         get rootName() { return rootName; },
@@ -3617,65 +3863,65 @@ function DesignEditorSession({
       } , axis),
       [applyModelStyleChanges, getPreviewFrame, pushUndoEdit, selectElements, revokeUndoEdit, rootName, showToast],
     ),
-    flipSelection: Dynamic = (0, React.useCallback)(
-      (axis?: Dynamic, didSelectionChange: Dynamic = false): Dynamic => {
+    flipSelection = (0, React.useCallback)(
+      (axis: "horizontal" | "vertical", didSelectionChange = false) => {
         (!hasPendingPickerHighlight() &&
           routeForwardedKey?.(
             axis === "horizontal" ? "flip-horizontal" : "flip-vertical",
             undefined,
             didSelectionChange,
           )) ||
-          runSelectionMutation((): Dynamic => flipModelSelectionElements(axis));
+          runSelectionMutation(() => flipModelSelectionElements(axis));
       },
       [hasPendingPickerHighlight, flipModelSelectionElements, runSelectionMutation, routeForwardedKey],
     ),
-    groupSelection: Dynamic = (0, React.useCallback)(
-      (): Dynamic => runSelectionMutation(groupModelSelection),
+    groupSelection = (0, React.useCallback)(
+      () => runSelectionMutation(groupModelSelection),
       [groupModelSelection, runSelectionMutation],
     ),
-    detachSelection: Dynamic = (0, React.useCallback)(
-      (): Dynamic => runSelectionMutation(detachModelSelection),
+    detachSelection = (0, React.useCallback)(
+      () => runSelectionMutation(detachModelSelection),
       [detachModelSelection, runSelectionMutation],
     ),
-    ungroupSelection: Dynamic = (0, React.useCallback)(
-      (): Dynamic => runSelectionMutation(ungroupModelSelection),
+    ungroupSelection = (0, React.useCallback)(
+      () => runSelectionMutation(ungroupModelSelection),
       [runSelectionMutation, ungroupModelSelection],
     ),
-    toggleSelectionBold: Dynamic = (0,
-    React.useCallback)((): Dynamic => {
-      let selectedElements: Dynamic = selectionRef.current;
+    toggleSelectionBold = (0,
+    React.useCallback)(() => {
+      let selectedElements = selectionRef.current;
       if (!selectedElements || selectedElements.name !== rootName) return;
-      let templateState: Dynamic = modelRef.current.state(rootName);
+      let templateState = modelRef.current.state(rootName);
       if (!templateState) return;
-      let firstExistingTid: Dynamic = selectedElements.tids.find(
-        (selectedTid?: Dynamic): Dynamic => templateState.model.element(selectedTid) != null,
+      let firstExistingTid = selectedElements.tids.find(
+        (selectedTid?) => templateState.model.element(selectedTid) != null,
       );
       if (firstExistingTid == null) return;
-      let authoredFontWeight: Dynamic = parseFloat(
+      let authoredFontWeight = parseFloat(
           templateState.model.effectiveStyleValue(firstExistingTid, "font-weight"),
         ),
-        effectiveFontWeight: Dynamic = Number.isFinite(authoredFontWeight)
+        effectiveFontWeight = Number.isFinite(authoredFontWeight)
           ? authoredFontWeight
           : parseFloat(computedSelectionStyle.fontWeight || "400") || 400;
       editSelectionProperty("font-weight", effectiveFontWeight >= 600 ? "400" : "700");
     }, [computedSelectionStyle, editSelectionProperty, rootName]),
-    selectChildren: Dynamic = (0,
-    React.useCallback)((): Dynamic => {
-      let selectedElements: Dynamic = selectionRef.current,
-        templateState: Dynamic = modelRef.current.state(rootName);
+    selectChildren = (0,
+    React.useCallback)(() => {
+      let selectedElements = selectionRef.current,
+        templateState = modelRef.current.state(rootName);
       if (!selectedElements || selectedElements.name !== rootName || !templateState) return;
-      let childTids: Dynamic = selectionChildren(
+      let childTids = selectionChildren(
         templateState.model,
         selectedElements.tids,
       );
       childTids.length > 0 && selectRootElements(childTids);
     }, [rootName, selectRootElements]),
-    selectParents: Dynamic = (0,
-    React.useCallback)((): Dynamic => {
-      let selectedElements: Dynamic = selectionRef.current,
-        templateState: Dynamic = modelRef.current.state(rootName);
+    selectParents = (0,
+    React.useCallback)(() => {
+      let selectedElements = selectionRef.current,
+        templateState = modelRef.current.state(rootName);
       if (!selectedElements || selectedElements.name !== rootName || !templateState) return;
-      let parentTids: Dynamic = selectionParents(
+      let parentTids = selectionParents(
         templateState.model,
         selectedElements.tids,
       );
@@ -3683,12 +3929,12 @@ function DesignEditorSession({
         ? selectRootElements(parentTids)
         : routeForwardedKey?.("artboard");
     }, [rootName, selectRootElements, routeForwardedKey]),
-    selectAdjacentSiblings: Dynamic = (0, React.useCallback)(
-      (direction?: Dynamic): Dynamic => {
-        let selectedElements: Dynamic = selectionRef.current,
-          templateState: Dynamic = modelRef.current.state(rootName);
+    selectAdjacentSiblings = (0, React.useCallback)(
+      (direction: "prev" | "next") => {
+        let selectedElements = selectionRef.current,
+          templateState = modelRef.current.state(rootName);
         if (!selectedElements || selectedElements.name !== rootName || !templateState) return;
-        let adjacentSiblingTids: Dynamic = selectionAdjacentSiblings(
+        let adjacentSiblingTids = selectionAdjacentSiblings(
           templateState.model,
           selectedElements.tids,
           direction,
@@ -3696,26 +3942,26 @@ function DesignEditorSession({
         adjacentSiblingTids.length > 0 &&
           (adjacentSiblingTids.length !== selectedElements.tids.length ||
             adjacentSiblingTids.some(
-              (siblingTid?: Dynamic, index?: Dynamic): Dynamic =>
+              (siblingTid: number, index: number) =>
                 siblingTid !== selectedElements.tids[index],
             )) &&
           selectRootElements(adjacentSiblingTids);
       },
       [rootName, selectRootElements],
     ),
-    selectSiblings: Dynamic = (0,
-    React.useCallback)((): Dynamic => {
-      let templateState: Dynamic = modelRef.current.state(rootName);
+    selectSiblings = (0,
+    React.useCallback)(() => {
+      let templateState = modelRef.current.state(rootName);
       if (!templateState) return;
-      let selectedElements: Dynamic = selectionRef.current,
-        siblingTids: Dynamic = selectionSiblingIds(
+      let selectedElements = selectionRef.current,
+        siblingTids = selectionSiblingIds(
           templateState.model,
           selectedElements && selectedElements.name === rootName ? selectedElements.tids : [],
         );
       siblingTids.length > 0 && selectRootElements(siblingTids);
     }, [rootName, selectRootElements]),
-    applyAutoLayoutToSelection: Dynamic = (0, React.useCallback)(
-      (layoutKind?: Dynamic): Dynamic => wrapSelectionInAutoLayout({
+    applyAutoLayoutToSelection = (0, React.useCallback)(
+      (layoutKind: string) => wrapSelectionInAutoLayout({
         get modelRef() { return modelRef; },
         get readOnlyRef() { return readOnlyRef; },
         get rootName() { return rootName; },
@@ -3728,8 +3974,8 @@ function DesignEditorSession({
       } , layoutKind),
       [commitStructuralEdit, getPreviewFrame, editSelectionProperties, pushUndoEdit, rootName, showToast],
     ),
-    getContextActions: Dynamic = (0, React.useCallback)(
-      (contextTid?: Dynamic, clickPoint?: Dynamic): Dynamic => buildElementContextActions({
+    getContextActions = (0, React.useCallback)(
+      (contextTid: number, clickPoint: Point) => buildElementContextActions({
         get canvasTools() { return canvasTools; },
         get insertAtPoint() { return insertAtPoint; },
         get modelRef() { return modelRef; },
@@ -3781,19 +4027,19 @@ function DesignEditorSession({
         applyAutoLayoutToSelection,
       ],
     ),
-    visibleInspectorProperties: Dynamic = useVisibleInspectorProperties({
+    visibleInspectorProperties = useVisibleInspectorProperties({
       selKey: selectionScopeKey,
       forceShown: forceShownProperties,
       setForceShown: setForceShownProperties,
       onCommit: editSelectionProperty,
       onCommitMany: editSelectionProperties,
-      onPickImageFile: (imageFile?: Dynamic): Dynamic => {
+      onPickImageFile: (imageFile?) => {
         trackEmbeddedWrite(uploadSelectedImageReplacement(imageFile));
       },
       pageFonts: pageFontFamilies,
       pageWebfonts: pageGoogleFonts,
-      onFacesOpen: (): Dynamic => {
-        let previewFrame: Dynamic = getPreviewFrame();
+      onFacesOpen: () => {
+        let previewFrame = getPreviewFrame();
         previewFrame && refreshPickerFontFaces(previewFrame);
       },
     }),
@@ -3802,25 +4048,25 @@ function DesignEditorSession({
       addItemsFor: getAddPropertyItems,
       renderRow: renderInspectorPropertyRow,
       renderRows: renderInspectorPropertyRows,
-    }: Dynamic = visibleInspectorProperties,
-    isComponentSelection: Dynamic = !isUneditableSelection && !!componentImportSelection,
-    openCodeSection: Dynamic =
+    } = visibleInspectorProperties,
+    isComponentSelection = !isUneditableSelection && !!componentImportSelection,
+    openCodeSection =
       readOnly || isExternalTemplateSelection
         ? undefined
-        : (shouldFocus?: Dynamic): Dynamic => {
+        : (shouldFocus?: unknown) => {
             shouldFocusCodeSectionRef.current = shouldFocus;
             mdnSetCodeOpen(true);
-            mdnSetCodeRequest((n?: Dynamic): Dynamic => n + 1);
+            mdnSetCodeRequest((n: number) => n + 1);
           },
-    mixedComponentAttributes: Dynamic =
+    mixedComponentAttributes =
       inspectorTemplateState && existingSelectedTids.length > 1
         ? mixedComponentAttributeKeys(
             existingSelectedTids.map(
-              (selectedTid?: Dynamic): Dynamic => inspectorTemplateState.model.attributes(selectedTid),
+              (selectedTid: number) => inspectorTemplateState.model.attributes(selectedTid),
             ),
           )
         : undefined,
-    componentPropsPanel: Dynamic =
+    componentPropsPanel =
       isComponentSelection && sharedImport && sharedComponentAttributes ? (
         canvasComponentName != null ? (
           <ComponentImportPropsPanel
@@ -3828,7 +4074,7 @@ function DesignEditorSession({
             disabled={readOnly}
             propsMeta={templatePropsMetadata ?? {}}
             attrs={sharedComponentAttributes}
-            onCommit={(propName?: Dynamic, propValue?: Dynamic): Dynamic =>
+            onCommit={(propName: string, propValue: string | null) =>
               editSelectionProperty(`@${propName}`, propValue)
             }
             onEditComponent={openSelectedComponent}
@@ -3849,7 +4095,7 @@ function DesignEditorSession({
                 : "No props set on this instance."
             }
             schemaless={true}
-            onCommit={(propName?: Dynamic, propValue?: Dynamic): Dynamic =>
+            onCommit={(propName: string, propValue: string | null) =>
               editSelectionProperty(`@${propName}`, propValue)
             }
             onEditInCode={openCodeSection}
@@ -3857,31 +4103,31 @@ function DesignEditorSession({
           />
         )
       ) : null,
-    filteredInspector: Dynamic =
+    filteredInspector =
       inspectedSelection && isComponentSelection
         ? filterLayoutInspectorRows(inspectedSelection)
         : inspectedSelection,
-    inspectorSections: Dynamic = filteredInspector ? filteredInspector.sections : [],
-    hasLeadingSizeSection: Dynamic =
+    inspectorSections = filteredInspector ? filteredInspector.sections : [],
+    hasLeadingSizeSection =
       inspectorSections[0]?.id === "size" || inspectorSections[0]?.id === "sizing",
-    chooseEditorTool: Dynamic = useLatestCallback(
-      (requestedTool?: Dynamic, shouldToggleTool: Dynamic = true): Dynamic => {
+    chooseEditorTool = useLatestCallback(
+      (requestedTool?: string, shouldToggleTool = true) => {
         readOnly ||
           (requestedTool !== "select" &&
             requestedTool !== "hand" &&
             editorMode === "tweaks" &&
             setStoredEditorMode(null),
           setTool(
-            (previousTool?: Dynamic): Dynamic =>
+            (previousTool?: string) =>
               shouldToggleTool && previousTool === requestedTool && requestedTool !== "select"
                 ? "select"
                 : requestedTool,
           ));
       },
     ),
-    toolbarHost: Dynamic = useElementById(editorToolbarId),
-    editorToolbarDensity: Dynamic = toolbarDensity(),
-    toolbarPortal: Dynamic =
+    toolbarHost = useElementById(editorToolbarId),
+    editorToolbarDensity = toolbarDensity(),
+    toolbarPortal =
       toolbarHost != null && !readOnly
         ? (0, ReactDOM.createPortal)(
             <CdsIsland density={editorToolbarDensity} className={"contents"}>
@@ -3897,22 +4143,22 @@ function DesignEditorSession({
             toolbarHost,
           )
         : null,
-    inspectorHost: Dynamic = useElementById(inspectorPanelId),
-    [isInspectorOpen, setInspectorOpen]: Dynamic = useInspectorOpen(),
-    hasInspectorProvider: Dynamic = hasInspectorOpenProvider(),
-    changeInspectorOpen: Dynamic = (0, React.useCallback)(
-      (shouldOpen?: Dynamic): Dynamic => setInspectorOpen(shouldOpen),
+    inspectorHost = useElementById(inspectorPanelId),
+    [isInspectorOpen, setInspectorOpen] = useInspectorOpen(),
+    hasInspectorProvider = hasInspectorOpenProvider(),
+    changeInspectorOpen = (0, React.useCallback)(
+      (shouldOpen: boolean) => setInspectorOpen(shouldOpen),
       [setInspectorOpen],
     ),
-    inspectorLongTouchHandlers: Dynamic = (0, React.useMemo)(
-      (): Dynamic =>
-        longTouchHandler((): Dynamic => changeInspectorOpen(false)),
+    inspectorLongTouchHandlers = (0, React.useMemo)(
+      () =>
+        longTouchHandler(() => changeInspectorOpen(false)),
       [changeInspectorOpen],
     ),
-    externalSelectionKey: Dynamic =
+    externalSelectionKey =
       isExternalTemplateSelection && selection ? `${selection.name}#${existingSelectedTids[0]}` : null,
-    lastExternalSelectionHintRef: Dynamic = (0, React.useRef)(null);
-  (0, React.useEffect)((): Dynamic => {
+    lastExternalSelectionHintRef = (0, React.useRef)(null);
+  (0, React.useEffect)(() => {
     if (!externalSelectionKey) return void (lastExternalSelectionHintRef.current = null);
     if (
       !selection ||
@@ -3921,17 +4167,17 @@ function DesignEditorSession({
       ((lastExternalSelectionHintRef.current = externalSelectionKey), isInspectorOpen)
     )
       return;
-    let selectedComponentName: Dynamic = selection.name;
+    let selectedComponentName = selection.name;
     canEditInstanceText && textEditTargetTid != null
       ? showInstanceTextHint(textEditTargetTid, selectedComponentName)
       : openFileAfterFinishingEdits &&
         showDeduplicatedToast(
           uiMessage("inspector.session.thisIsPartOfThe", { component: String(selectedComponentName) }),
           `file#${selectedComponentName}`,
-          (dismissHint?: Dynamic): Dynamic => (
+          (dismissHint: () => void) => (
             <Button
               size={"sm"}
-              onClick={(): Dynamic => {
+              onClick={() => {
                 dismissHint();
                 openFileAfterFinishingEdits(resolveInstanceComponentPath(selectedComponentName));
               }}
@@ -3943,20 +4189,20 @@ function DesignEditorSession({
           ),
         );
   }, [externalSelectionKey, pickerPropsMetadata, isInspectorOpen]);
-  let mdnFeedback: Dynamic =
+  let mdnFeedback =
       getCachedHostCapability("feedback") ?? null,
-    mdnText: Dynamic = useUiText(),
+    mdnText = useUiText(),
     showingComments = mdnFeedback != null && inspectorComments?.selected,
-    mdnFeedbackCount: Dynamic = (0,
+    mdnFeedbackCount = (0,
     React.useSyncExternalStore)(
       mdnFeedback?.subscribe ?? noopCanvasSubscription,
-      (): Dynamic => mdnFeedback?.read().items.length ?? 0,
-      (): Dynamic => 0,
+      () => mdnFeedback?.read().items.length ?? 0,
+      () => 0,
     );
   const { inspectorSheetTab, setInspectorSheetTab, lastInspectorSelectionKeyRef } = useInspectorFocus(
     layoutPosture, inspectorHost, isInspectorOpen, outlineArtboards, selection,
   );
-  (0, React.useEffect)((): Dynamic => {
+  (0, React.useEffect)(() => {
     if (!mdnFeedback && editorMode === "tweaks" && !isInspectorOpen) setStoredEditorMode(null);
   }, [mdnFeedback, editorMode, isInspectorOpen, setStoredEditorMode]);
   // 动效区：画板声明了 $motion 时显示；画布上选中元素（或其祖先）所带的 data-motion 用来选中对应动效
@@ -3970,8 +4216,8 @@ function DesignEditorSession({
     const owner = element?.closest?.("[data-motion]");
     return owner ? motionRefTokens(owner.getAttribute("data-motion") ?? "") : [];
   }, [existingSelectedTids[0], inspectorTemplateState]);
-  let artboardOutlineEntries: Dynamic = (0, React.useMemo)(
-      (): Dynamic =>
+  let artboardOutlineEntries = (0, React.useMemo)(
+      () =>
         outlineArtboards
           ? {
               ...outlineArtboards,
@@ -3980,17 +4226,17 @@ function DesignEditorSession({
           : undefined,
       [outlineArtboards, filePath],
     ),
-    editorOutline: Dynamic = (
+    editorOutline = (
       <DcOutline
         artboards={artboardOutlineEntries}
         nodes={rootOutline}
         directiveState={directivesByElement}
         selectedTids={selection?.name === rootName ? selection.tids : []}
         onSelect={(
-          clickedTid?: Dynamic,
-          isAdditiveSelection?: Dynamic,
-          selectionSource?: Dynamic,
-        ): Dynamic => selectOutlineElement(clickedTid, isAdditiveSelection, selectionSource)}
+          clickedTid: number,
+          isAdditiveSelection: boolean,
+          selectionSource: string,
+        ) => selectOutlineElement(clickedTid, isAdditiveSelection, selectionSource)}
         onHover={hoverOutlineElement}
         onToggleHidden={readOnly ? undefined : toggleOutlineElementHidden}
         onMove={readOnly ? undefined : moveOutlineElement}
@@ -3999,24 +4245,24 @@ function DesignEditorSession({
         contextActions={getContextActions}
       />
     ),
-    inspectorMode: Dynamic = getInspectorMode(
+    inspectorMode = getInspectorMode(
       editorMode,
       layoutPosture,
       inspectorSheetTab,
     ),
-    switchInspectorMode: Dynamic = (nextTab?: Dynamic): Dynamic => {
+    switchInspectorMode = (nextTab: string) => {
       inspectorComments?.setSelected(nextTab === "comments");
       if (nextTab === "comments") return;
-      let nextMode: Dynamic = inspectorModeState(nextTab);
+      let nextMode = inspectorModeState(nextTab);
       setStoredEditorMode(nextMode.mode);
       nextMode.sheetTab != null && setInspectorSheetTab(nextMode.sheetTab);
     },
-    inspectorTabs: Dynamic = [
+    inspectorTabs = [
       {
         value: "pro",
         label: mdnText.tabProperties,
         "data-testid": "dc-mode-pro",
-        onClick: (): Dynamic => setInspectorSheetTab("edit"),
+        onClick: () => setInspectorSheetTab("edit"),
       },
       ...(layoutPosture !== "wide"
         ? [
@@ -4046,13 +4292,13 @@ function DesignEditorSession({
           ]
         : []),
     ],
-    inspectorHeader: Dynamic = (
+    inspectorHeader = (
       <CdsIsland density={"compact"} className={"contents"}>
         <PanelShell
           data-testid={"dc-selection-header"}
           tabs={inspectorTabs}
           tab={showingComments ? "comments" : inspectorMode}
-          onTabChange={(nextTab?: Dynamic): Dynamic => switchInspectorMode(nextTab)}
+          onTabChange={(nextTab: string) => switchInspectorMode(nextTab)}
           activateOnFocus={false}
           tabsLabel={mdnText.panelTabs}
           trailing={
@@ -4072,14 +4318,14 @@ function DesignEditorSession({
               data-testid={"dc-panel-close"}
               className={"relative shrink-0"}
               {...inspectorLongTouchHandlers}
-              onClick={(): Dynamic => changeInspectorOpen(false)}
+              onClick={() => changeInspectorOpen(false)}
             />
             )
           }
         />
       </CdsIsland>
     ),
-    inspectorProperties: Dynamic = (
+    inspectorProperties = (
       <jsxInspectorEditor.Fragment>
         {nonDcFile && (<CdsIsland density={"compact"} className={"contents"}>
             <Alert className={"mx-3.5 mt-2.5"}>
@@ -4115,7 +4361,7 @@ function DesignEditorSession({
               </p>
               <R_reservedShapeRenderHook
                 filePath={filePath}
-                onSent={(): Dynamic => {}}
+                onSent={() => {}}
               />
             </div>) : (null)))}
         {editorMode !== "tweaks" && (<jsxInspectorEditor.Fragment>
@@ -4150,7 +4396,7 @@ function DesignEditorSession({
                       action={
                         canEditInstanceText ? (
                           <Button
-                            onClick={(): Dynamic =>
+                            onClick={() =>
                               textEditTargetTid != null &&
                               openInstanceTextProperties(textEditTargetTid, selection.name)
                             }
@@ -4162,7 +4408,7 @@ function DesignEditorSession({
                         ) : (
                           openFileAfterFinishingEdits && (
                             <Button
-                              onClick={(): Dynamic =>
+                              onClick={() =>
                                 openFileAfterFinishingEdits(resolveInstanceComponentPath(selection.name))
                               }
                             >
@@ -4194,7 +4440,7 @@ function DesignEditorSession({
                     </Alert>
                   </CdsIsland>)}
                 {!hasLeadingSizeSection && (componentPropsPanel)}
-                {!isUneditableSelection && (inspectorSections.map((section: Dynamic): Dynamic => renderInspectorSection({
+                {!isUneditableSelection && (inspectorSections.map((section: unknown) => renderInspectorSection({
         view: {
           get embed() { return embed; },
           get installGen() { return installGen; },
@@ -4239,7 +4485,7 @@ function DesignEditorSession({
                   <PropertySection_r
                     title={uiMessage("inspector.session.export")}
                     collapsed={!isExportSectionOpen}
-                    onToggle={(): Dynamic => {
+                    onToggle={() => {
                       setIsExportSectionOpen(!isExportSectionOpen);
                     }}
                   >
@@ -4306,7 +4552,7 @@ function DesignEditorSession({
                             },
                           ]}
                           value={String(exportImageScale)}
-                          onChange={(chosenScale?: Dynamic): Dynamic =>
+                          onChange={(chosenScale?) =>
                             setExportImageScale(Number(chosenScale))
                           }
                         />
@@ -4330,7 +4576,7 @@ function DesignEditorSession({
                             busy={pendingExportFormat != null}
                             busyLabel={"Exporting\u2026"}
                             data-testid={"dc-export-selection"}
-                            onClick={(): Dynamic => {
+                            onClick={() => {
                               exportSelectedImage(exportImageFormat, exportImageScale);
                             }}
                           >{uiMessage("inspector.session.exportFormat", { format: String(exportImageFormat === "png" ? "PNG" : "JPEG") })}</Button>
@@ -4342,8 +4588,8 @@ function DesignEditorSession({
                   !(isComponentSelection && (filteredInspector?.advanced.length ?? 0) === 0) && (<PropertySection_r
                       title={uiMessage("inspector.session.advanced")}
                       collapsed={!isAdvancedSectionOpen}
-                      onToggle={(): Dynamic =>
-                        setIsAdvancedSectionOpen((wasExpanded?: Dynamic): Dynamic => !wasExpanded)
+                      onToggle={() =>
+                        setIsAdvancedSectionOpen((wasExpanded: boolean) => !wasExpanded)
                       }
                     >
                       {renderInspectorPropertyRows(filteredInspector?.advanced ?? [])}
@@ -4351,8 +4597,8 @@ function DesignEditorSession({
                 {inspectorTemplateState && (<PropertySection_r
                       title={uiMessage("inspector.session.code")}
                       collapsed={!mdnCodeOpen}
-                      onToggle={(): Dynamic =>
-                        mdnSetCodeOpen((wasExpanded?: Dynamic): Dynamic => !wasExpanded)
+                      onToggle={() =>
+                        mdnSetCodeOpen((wasExpanded: boolean) => !wasExpanded)
                       }
                     >
                       {/* 代码短时按内容显示，长时在栏内滚动，不把整列属性撑长 */}
@@ -4367,7 +4613,7 @@ function DesignEditorSession({
                           ":" +
                           [...selection.tids]
                             .sort(
-                              (earlierTid?: Dynamic, laterTid?: Dynamic): Dynamic =>
+                              (earlierTid?, laterTid?) =>
                                 earlierTid - laterTid,
                             )
                             .join(",")
@@ -4376,7 +4622,7 @@ function DesignEditorSession({
                         model={inspectorTemplateState.model}
                         modelSig={existingSelectedTids
                           .map(
-                            (selectedTid?: Dynamic): Dynamic =>
+                            (selectedTid: number) =>
                               inspectorTemplateState.model.effectiveStyleAttr(selectedTid) +
                               JSON.stringify(inspectorTemplateState.model.attributes(selectedTid)),
                           )
@@ -4386,13 +4632,13 @@ function DesignEditorSession({
                         outline={selection.name === rootName ? rootOutline : undefined}
                         onSelectTid={
                           selection.name === rootName
-                            ? (clickedTid?: Dynamic): Dynamic => selectOutlineElement(clickedTid, false)
+                            ? (clickedTid: number) => selectOutlineElement(clickedTid, false)
                             : undefined
                         }
                         onHoverTid={
                           selection.name === rootName ? hoverOutlineElement : undefined
                         }
-                        onEdits={(propertyEdits?: Dynamic, commitOptions?: Dynamic): Dynamic =>
+                        onEdits={(propertyEdits: PropertyEdit[], commitOptions?: { live?: boolean }) =>
                           editSelectionProperties(propertyEdits, commitOptions)
                         }
                       />
@@ -4401,15 +4647,15 @@ function DesignEditorSession({
                 {inspectorTemplateState && (<PropertySection_r
                     title={uiMessage("inspector.session.debug")}
                     collapsed={!mdnDebugOpen}
-                    onToggle={(): Dynamic =>
-                      mdnSetDebugOpen((wasExpanded?: Dynamic): Dynamic => !wasExpanded)
+                    onToggle={() =>
+                      mdnSetDebugOpen((wasExpanded: boolean) => !wasExpanded)
                     }
                   >
                     <InspectorCodePreview
                       data-testid={"dc-debug-attrs"}
                     >
                       {existingSelectedTids.map(
-                        (selectedTid?: Dynamic): Dynamic =>
+                        (selectedTid: number) =>
                           JSON.stringify({
                             tid: selectedTid,
                             tag: inspectorTemplateState.model.tagName(selectedTid),
@@ -4431,61 +4677,61 @@ function DesignEditorSession({
           </jsxInspectorEditor.Fragment>)}
       </jsxInspectorEditor.Fragment>
     );
-  (0, React.useEffect)((): Dynamic => {
+  (0, React.useEffect)(() => {
     actionsRef &&
       (actionsRef.current = {
-        deleteSelection: (): Dynamic => deleteSelection(),
-        duplicateSelection: (): Dynamic => {
+        deleteSelection: () => deleteSelection(),
+        duplicateSelection: () => {
           duplicateSelection();
         },
-        copySelection: (): Dynamic => {
+        copySelection: () => {
           copySelectionHtml();
         },
-        pasteFromClipboard: (): Dynamic => {
+        pasteFromClipboard: () => {
           pasteClipboardElements();
         },
-        openProps: (): Dynamic => {
+        openProps: () => {
           switchInspectorMode("pro");
           changeInspectorOpen(true);
         },
-        selectTid: (targetTid?: Dynamic): Dynamic => {
+        selectTid: (targetTid?) => {
           if (rootName && Number.isSafeInteger(targetTid)) selectElements(rootName, [targetTid]);
         },
-        closeProps: (): Dynamic => changeInspectorOpen(false),
-        setElementLink: (targetTid?: Dynamic, href?: Dynamic): Dynamic => {
+        closeProps: () => changeInspectorOpen(false),
+        setElementLink: (targetTid?, href?) => {
           applyLinkEdit(targetTid, null, href, "model");
         },
-        setTool: (requestedTool?: Dynamic): Dynamic => chooseEditorTool(requestedTool, false),
+        setTool: (requestedTool?) => chooseEditorTool(requestedTool, false),
       });
   });
-  (0, React.useEffect)((): Dynamic => {
+  (0, React.useEffect)(() => {
     if (actionsRef)
-      return (): Dynamic => {
+      return () => {
         actionsRef.current = null;
       };
   }, []);
-  (0, React.useEffect)((): Dynamic => {
+  (0, React.useEffect)(() => {
     presentPropsTick &&
       (switchInspectorMode("pro"), changeInspectorOpen(true), onPresentPropsHandled?.());
   }, [presentPropsTick]);
-  (0, React.useEffect)((): Dynamic => {
+  (0, React.useEffect)(() => {
     if (!placeRequest || !active || installGen === 0) return;
-    let requestedPlacement: Dynamic = placeRequest;
+    let requestedPlacement = placeRequest;
     onPlaceHandled?.();
     (entryCheckPromiseRef.current ?? Promise.resolve())
       .then(
-        (): Dynamic =>
+        () =>
           sessionAliveRef.current ? ensureModel(rootName) : null,
       )
-      .then((loadedTemplate?: Dynamic): Dynamic => {
+      .then((loadedTemplate?: SessionTemplateState | null) => {
         if (!sessionAliveRef.current)
           return requestedPlacement.holdToken !== undefined
             ? finishDeferredTextInput("edit", requestedPlacement.holdToken)
             : undefined;
         if (!loadedTemplate) throw new Error("model unavailable");
-        let hasExplicitSize: Dynamic =
+        let hasExplicitSize =
             (requestedPlacement.w ?? 0) > 0 || (requestedPlacement.h ?? 0) > 0,
-          [placementWidth, placementHeight]: Dynamic = hasExplicitSize
+          [placementWidth, placementHeight] = hasExplicitSize
             ? [requestedPlacement.w ?? 0, requestedPlacement.h ?? 0]
             : defaultClickPlacementSizes[requestedPlacement.tool];
         return placeToolElementRef.current(
@@ -4510,20 +4756,20 @@ function DesignEditorSession({
           requestedPlacement.holdToken,
         );
       })
-      .catch((): Dynamic => {
+      .catch(() => {
         requestedPlacement.holdToken !== undefined &&
           finishDeferredTextInput("edit", requestedPlacement.holdToken);
         showToast(uiMessage("inspector.session.couldnTPlaceTheElement"), "error");
       });
   }, [placeRequest, active, installGen]);
-  let isInspectorEmpty: Dynamic =
+  let isInspectorEmpty =
       !selection &&
       !foreignSelection &&
       !nonDcFile &&
       artboardSettings == null &&
       canvasObject == null &&
       editorMode !== "tweaks",
-    emptyInspector: Dynamic = (
+    emptyInspector = (
       <div data-testid={"dc-panel-empty"} className={"mdn-panel-empty"}>
         <span className={"mdn-panel-empty-icon"} aria-hidden={"true"}>
           <Icon name={"Cursor"} size={"md"} />
@@ -4574,10 +4820,10 @@ function DesignEditorSession({
                       selection?.name === rootName ? selection.tids : []
                     }
                     onSelect={(
-                      clickedTid?: Dynamic,
-                      isAdditiveSelection?: Dynamic,
-                      selectionSource?: Dynamic,
-                    ): Dynamic => selectOutlineElement(clickedTid, isAdditiveSelection, selectionSource)}
+                      clickedTid: number,
+                      isAdditiveSelection: boolean,
+                      selectionSource: string,
+                    ) => selectOutlineElement(clickedTid, isAdditiveSelection, selectionSource)}
                     onHover={hoverOutlineElement}
                     onToggleHidden={readOnly ? undefined : toggleOutlineElementHidden}
                     onMove={readOnly ? undefined : moveOutlineElement}
@@ -4592,7 +4838,7 @@ function DesignEditorSession({
       <CdsIsland density={"compact"} className={"contents"}>
         <EditorMenu
           at={insertionMenuPosition}
-          onClose={(): Dynamic => setInsertionMenuPosition(null)}
+          onClose={() => setInsertionMenuPosition(null)}
           items={
             insertionMenuPosition
               ? getContextActions(undefined, insertionMenuPosition.at).map(
@@ -4622,7 +4868,7 @@ function DesignEditorSession({
             anchorTop={linkEditor.anchorTop}
             canvasTop={linkEditor.canvasTop}
             isElementLink={linkEditor.isElementLink ?? false}
-            onApply={(href?: Dynamic): Dynamic => {
+            onApply={(href?: string | null) => {
               if (linkEditor.hostTid != null)
                 applyLinkEdit(
                   linkEditor.hostTid,
@@ -4631,17 +4877,17 @@ function DesignEditorSession({
                   "frame",
                 );
               else {
-                let previewFrame: Dynamic = getPreviewFrame();
+                let previewFrame = getPreviewFrame();
                 previewFrame && applyPickerLink(previewFrame, href);
               }
               setLinkEditor(null);
             }}
-            onCancel={(): Dynamic => {
-              let previewFrame: Dynamic = getPreviewFrame();
+            onCancel={() => {
+              let previewFrame = getPreviewFrame();
               previewFrame && cancelPickerLinkEdit(previewFrame);
               setLinkEditor(null);
             }}
-            onActivity={(): Dynamic => {
+            onActivity={() => {
               typingQuietScheduler.beat();
               onEditInput?.();
             }}

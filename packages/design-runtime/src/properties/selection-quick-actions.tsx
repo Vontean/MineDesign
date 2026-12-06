@@ -113,6 +113,8 @@ export interface SelectionQuickActionSeed {
 }
 
 export interface SelectionQuickActionsProps {
+  /** 快捷条锚点，由定位包装组件使用。 */
+  at?: unknown;
   text: number;
   shape: number;
   box?: number;
@@ -125,7 +127,7 @@ export interface SelectionQuickActionsProps {
   crossFile?: CrossFileSelection | null;
   sidebarVisible: boolean;
   onOpenProps(): void;
-  onEditText?(): void;
+  onEditText?: (() => void) | null;
   onApply(edits: Array<[string, string | null]>, options: { live?: boolean }): Promise<boolean>;
   contrastRef?: { current: { check: unknown; resolve(cssColor: string): string } | undefined };
   onGesture(action: "start" | "end"): void;
@@ -1248,6 +1250,99 @@ function SelectionQuickActions({
     </jsx_Ki.Fragment>
   );
 }
+/** 画布快捷操作条读取的选区计数与条件操作。 */
+export interface QuickActionSelectionProps {
+  text?: number;
+  shape?: number;
+  box?: number;
+  image?: number;
+  other?: number;
+  line?: number;
+  primaryTag?: string;
+  onEditText?: unknown;
+  onReplaceImage?: unknown;
+  onCrop?: unknown;
+  cropping?: boolean;
+  cropReason?: string;
+  onReplaceVideo?: unknown;
+  findVideo?: unknown;
+  onElementLink?: unknown;
+  contrastRef?: SelectionQuickActionsProps["contrastRef"];
+}
+
+/** 组装快捷操作条需要的选区、操作与展示开关。 */
+export interface SelectionQuickActionsSource {
+  anchorPosition?: unknown;
+  quickProps?: QuickActionSelectionProps | null;
+  part?: string;
+  seed?: SelectionQuickActionSeed;
+  editQuickText(): void;
+  crossFile?: CrossFileSelection | null;
+  openPropsPanel(): void;
+  applyQuickProps: SelectionQuickActionsProps["onApply"];
+  handleQuickGesture: SelectionQuickActionsProps["onGesture"];
+  textEditState?: SelectionTextEdit | null;
+  replaceQuickImage?(): void;
+  cropQuickImage?(): void;
+  replaceQuickVideo?(): void;
+  findQuickVideo?(): Element | null;
+  linkQuickElement?(href: string | null): void;
+  hasTouchToolbar?: boolean;
+  isInspectorSheet?: boolean;
+  handleTextFormat(verb: string): void;
+  composeElementComment?: unknown;
+  composeElementCommentLatest(anchor: Element): void;
+}
+
+/**
+ * 从画布选区构造快捷操作条属性。
+ * @param source 选区计数、条件操作与展示开关；缺少某个条件操作时对应按钮不显示。
+ * @returns 直接交给 SelectionQuickActions（经定位包装）的属性；本函数不抛错。
+ */
+function selectionQuickActionsProps(
+  source: SelectionQuickActionsSource,
+): SelectionQuickActionsProps {
+  const quickProps = source.quickProps;
+  return {
+    at: source.anchorPosition,
+    text: quickProps?.text ?? 0,
+    shape: quickProps?.shape ?? 0,
+    box: quickProps?.box ?? 0,
+    image: quickProps?.image ?? 0,
+    other: quickProps?.other ?? 0,
+    line: quickProps?.line ?? 0,
+    primaryTag: quickProps?.primaryTag ?? "",
+    part: source.part,
+    seed: source.seed,
+    onEditText: quickProps?.onEditText ? source.editQuickText : null,
+    crossFile: source.crossFile ?? null,
+    sidebarVisible: false,
+    onOpenProps: source.openPropsPanel,
+    onApply: source.applyQuickProps,
+    onGesture: source.handleQuickGesture,
+    textEdit: source.textEditState,
+    onReplaceImage: quickProps?.onReplaceImage
+      ? source.replaceQuickImage
+      : undefined,
+    onCrop: quickProps?.onCrop ? source.cropQuickImage : undefined,
+    cropping: quickProps?.cropping,
+    cropReason: quickProps?.cropReason,
+    onReplaceVideo: quickProps?.onReplaceVideo
+      ? source.replaceQuickVideo
+      : undefined,
+    findVideo: quickProps?.findVideo ? source.findQuickVideo : undefined,
+    onElementLink: quickProps?.onElementLink
+      ? source.linkQuickElement
+      : undefined,
+    contrastRef: quickProps?.contrastRef,
+    coarse: source.hasTouchToolbar,
+    compact: source.isInspectorSheet,
+    onFormat: source.handleTextFormat,
+    onComment: source.composeElementComment
+      ? source.composeElementCommentLatest
+      : undefined,
+  };
+}
 export {
   buildQuickActionSwatches,
   defaultQuickActionInk,
@@ -1261,6 +1356,7 @@ export {
   react_Gw,
   selectionHasVisiblePaint,
   SelectionQuickActions,
+  selectionQuickActionsProps,
   textAlignmentValues,
   toggleUnderlineDecoration,
 };
