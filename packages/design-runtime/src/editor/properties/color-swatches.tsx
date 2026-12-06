@@ -86,9 +86,8 @@ function colorWellStyle(paint?: string) {
 }
 /** 生成用于比较两个绘制值是否同色的键。 */
 function normalizedPaintKey(paint?: string): string {
-  let source = String(paint);
-  return PropertiesGradientEditorColorMixPattern.test(source)
-    ? "sym:" + source.trim()
+  return PropertiesGradientEditorColorMixPattern.test(paint as string)
+    ? "sym:" + (paint as string).trim()
     : hsvaToRgbaCss(parseHsvaColor(paint));
 }
 /** 两个绘制值是否表示同一种颜色（忽略写法差异）。 */
@@ -297,8 +296,8 @@ function ColorSwatchPicker({
         foldedInto: foldedNames,
       };
     }, [swatchSignature, fold]),
-    currentName: string | null =
-      current != null ? (foldedInto.get(current) ?? current) : null,
+    currentName: string | null | undefined =
+      current !== null ? (foldedInto.get(current as string) ?? current) : null,
     visibleSwatches: ColorSwatch[] = shownSwatches.filter(
       (swatch) =>
         pickerSearchMatches(

@@ -36,7 +36,7 @@ function PropertyFontWeightRow({
         ? 700
         : weightText === "normal"
           ? 400
-          : /^\d+(\.\d+)?$/.test(weightText ?? "")
+          : /^\d+(\.\d+)?$/.test(weightText as string)
             ? Number(weightText)
             : undefined;
   if (value && (!isLiteral || parseWeight(value.trim()) === undefined))

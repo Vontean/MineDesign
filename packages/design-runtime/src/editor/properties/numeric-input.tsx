@@ -141,7 +141,7 @@ function NumericInput({
         currentValue === undefined &&
           max !== undefined &&
           (committedValue = Math.min(max, committedValue!));
-        (mixed || committedValue !== currentValue) && onValue(committedValue ?? undefined);
+        (mixed || committedValue !== currentValue) && onValue(committedValue);
       }
     },
     handleKeyDown = (event: NumericKeyEvent): void => {

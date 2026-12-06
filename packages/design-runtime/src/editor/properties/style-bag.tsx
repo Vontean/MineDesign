@@ -172,7 +172,7 @@ function clampStyleField(validator: StyleValidator, rawValue?: number): number {
   let validatorKind = styleValidatorKind(validator),
     lowest = styleFiniteField(validator, "lo", -1e9),
     highest = styleFiniteField(validator, "hi", 1e9),
-    clamped = Number.isFinite(rawValue ?? NaN) ? rawValue! : lowest;
+    clamped = Number.isFinite(rawValue as number) ? (rawValue as number) : lowest;
   if (validatorKind === "int") {
     let step = Math.max(1e-9, styleFiniteField(validator, "step", 1));
     clamped = Math.round(clamped / step) * step;

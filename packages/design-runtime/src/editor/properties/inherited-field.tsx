@@ -86,7 +86,7 @@ function inspectorFieldDisplay(field: InheritedField): { text: string; placehold
       };
 }
 function isInheritedInspectorField(field?: InheritedField): field is InheritedField {
-  return !!field && !!field.inheritedFrom && !field.mixed;
+  return !!field!.inheritedFrom && !field!.mixed;
 }
 function inheritedFieldForEdit(field?: InheritedField): InheritedField | undefined {
   if (!field || !isInheritedInspectorField(field)) return field;

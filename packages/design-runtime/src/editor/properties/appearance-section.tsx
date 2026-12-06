@@ -235,7 +235,7 @@ function PropertyCornerRadius({
         : ((commonUnit = parsedUnit), parsed.value);
     };
   for (let field of [radius, ...cornerRows] as AppearanceRow[])
-    if (!field.mixed && parseRadiusValue(field.value ?? "") === "bad")
+    if (!field.mixed && parseRadiusValue(field.value as string) === "bad")
       return renderFlatRows();
   let allCornersAuthored = cornerRows.every(
       (corner) =>
@@ -253,13 +253,13 @@ function PropertyCornerRadius({
     cornerFields: AppearanceRow[] = cornerRows.map(
       (corner) => inheritedFieldForEdit(corner!) as AppearanceRow,
     ),
-    radiusValue = radiusField.mixed ? undefined : parseRadiusValue(radiusField.value ?? "");
+    radiusValue = radiusField.mixed ? undefined : parseRadiusValue(radiusField.value as string);
   if (radiusValue === "bad") return renderFlatRows();
   let items: Array<number | undefined> = [undefined, undefined, undefined, undefined];
   for (let index = 0; index < 4; index++) {
     let cornerValue = cornerFields[index]!.mixed
       ? undefined
-      : parseRadiusValue(cornerFields[index]!.value ?? "");
+      : parseRadiusValue(cornerFields[index]!.value as string);
     if (cornerValue === "bad") return renderFlatRows();
     items[index] = cornerValue !== undefined ? cornerValue : radiusValue;
   }
@@ -596,13 +596,13 @@ function PropertyBorderSection({
         ? "bad"
         : ((widthUnit = parsedUnit), parsed.value);
     },
-    uniformWidth = widthField.mixed ? undefined : parseWidthValue(widthField.value ?? ""),
+    uniformWidth = widthField.mixed ? undefined : parseWidthValue(widthField.value as string),
     items: Array<number | undefined> = [undefined, undefined, undefined, undefined],
     hasInvalidWidth = uniformWidth === "bad";
   for (let index = 0; index < 4 && !hasInvalidWidth; index++) {
     let sideWidth = sideWidthFields[index].mixed
       ? undefined
-      : parseWidthValue(sideWidthFields[index].value ?? "");
+      : parseWidthValue(sideWidthFields[index].value as string);
     sideWidth === "bad"
       ? (hasInvalidWidth = true)
       : (items[index] =

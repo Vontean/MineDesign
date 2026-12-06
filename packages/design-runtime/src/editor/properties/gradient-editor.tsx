@@ -253,7 +253,7 @@ function GradientEditor({
       hasLocked ||
         order.sort(
           (indexA, indexB): number =>
-            (nextStops[indexA].pos ?? 0) - (nextStops[indexB].pos ?? 0) || indexA - indexB,
+            nextStops[indexA].pos! - nextStops[indexB].pos! || indexA - indexB,
         );
       let newIndex: number = Math.max(0, order.indexOf(movedIndex)),
         sortedStops: GradientEditorStop[] = order.map(
@@ -637,8 +637,8 @@ function GradientEditor({
       >
         {currentStops.map((stop, index) => {
           let isEditableColor: boolean =
-            !PropertiesGradientEditorAttrCalcPattern.test(stopColor(stop) ?? "") &&
-            !PropertiesGradientEditorPattern.test(stopColor(stop) ?? "");
+            !PropertiesGradientEditorAttrCalcPattern.test(stopColor(stop) as string) &&
+            !PropertiesGradientEditorPattern.test(stopColor(stop) as string);
           return (() => {
             const StopRowTag = "div";
             const stopRowProps = {
@@ -684,7 +684,7 @@ function GradientEditor({
                     trigger={
                       <PropertyPickerButton
                         aria-label={
-                          uiMessage("inspector.gradientEditor.stopColor", { index: String(String(index + 1)), color: String(PropertiesGradientEditorTest(stop.color ?? "")) })
+                          uiMessage("inspector.gradientEditor.stopColor", { index: String(String(index + 1)), color: String(PropertiesGradientEditorTest(stop.color as string)) })
                         }
                         data-selected={index === selectedIndex ? "" : undefined}
                         disabled={isDisabled}
@@ -704,7 +704,7 @@ function GradientEditor({
                           />
                         }
                       >
-                        {PropertiesGradientEditorTest(stop.color ?? "")}
+                        {PropertiesGradientEditorTest(stop.color as string)}
                       </PropertyPickerButton>
                     }
                     side={"left"}

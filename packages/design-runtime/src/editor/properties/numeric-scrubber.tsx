@@ -68,7 +68,7 @@ function snapNumericStep(
   step?: number,
   origin?: number,
 ): number {
-  if (!(step! > 0) || !Number.isFinite(step ?? NaN) || !Number.isFinite(rawValue ?? NaN))
+  if (!(step! > 0) || !Number.isFinite(step as number) || !Number.isFinite(rawValue as number))
     return rawValue! + 0;
   let effectiveStep =
       origin == null && Number.isInteger(step!) ? 1 : step!,

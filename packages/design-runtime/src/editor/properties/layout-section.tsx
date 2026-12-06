@@ -144,12 +144,11 @@ function LayoutSection({
       if (!isAbsolute && !force) return [];
       let transformEntry = entries.get("transform");
       if (
-        !transformEntry ||
         !PropertiesInheritedFieldValueAlias(transformEntry) ||
-        transformEntry.mixed
+        transformEntry!.mixed
       )
         return [];
-      let parsedTransform = parseCssTransform(transformEntry.value ?? "");
+      let parsedTransform = parseCssTransform(transformEntry!.value as string);
       if (!parsedTransform || parsedTransform[axis].value === 0) return [];
       let serializedTransform: string = serializeCssTransform({
         ...parsedTransform,
@@ -309,7 +308,7 @@ function LayoutSection({
     },
     isSameLength = (first?: string | null, second?: unknown): boolean => {
       if (first === second) return true;
-      let parsedFirst = parseCssNumber(first ?? ""),
+      let parsedFirst = parseCssNumber(first as string),
         parsedSecond = parseCssNumber(second as string);
       return (
         !!parsedFirst &&
@@ -494,7 +493,7 @@ function PropertyGridTracks({
   let isEqualGridField = (field: LayoutStyleRow): boolean =>
     !field.mixed &&
     (!(field.value ?? "").trim() ||
-      parseEqualGridColumns(field.value ?? "") != null);
+      parseEqualGridColumns(field.value as string) != null);
   if (!isEqualGridField(cols) || !isEqualGridField(rows))
     return (
       <jsxMediaPlaybackControls.Fragment>
