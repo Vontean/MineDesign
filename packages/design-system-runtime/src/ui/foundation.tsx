@@ -12,7 +12,6 @@ import type {
   InputFocusEvent,
   DocumentFont,
   BrowserWindow,
-  KeyboardInset,
   SheetState,
   SheetParentState,
   ThemeClassGroup,
@@ -136,19 +135,6 @@ const initializeEventCallbacks: () => void = initializeOnce(() => {
     1,
   );
 });
-var reactVisualKeyboard: typeof React;
-const EDITABLE_ELEMENT_SELECTOR: string = 'input:not([type=button],[type=checkbox],[type=radio],[type=range],[type=submit],[type=reset],[type=color],[type=file],[type=image],[type=hidden],[readonly]), textarea:not([readonly]), [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"]';
-const KEYBOARD_MINIMUM_HEIGHT: number = 120;
-const VIEWPORT_SCALE_TOLERANCE: number = 0.01;
-const initializeVisualKeyboard: () => void = initializeOnce(() => {
-  initializeCdsRoot();
-  initializeElementAccess();
-  initializeEventCallbacks();
-  reactVisualKeyboard = toModuleNamespace(
-    loadReactNamespace(),
-    1,
-  );
-});
 const SHEET_SCROLL_ATTRIBUTE: string = "data-cds-sheet-scroll";
 var reactOverlayActions: typeof React;
 const initializeOverlayActions: () => void = initializeOnce(() => {
@@ -168,7 +154,6 @@ const initializeAdaptiveSheets: () => void = initializeOnce(() => {
   initializeCdsRoot();
   initializeEventCallbacks();
   initializeOverlayActions();
-  initializeVisualKeyboard();
   reactAdaptiveSheets = toModuleNamespace(
     loadReactNamespace(),
     1,
@@ -748,99 +733,6 @@ function isEditableElement(element: Element | null | undefined): boolean {
     (asElement(element) as HTMLElement | null)?.isContentEditable === true
   );
 }
-function measureVisualKeyboard(
-  windowObject: Pick<Window, "visualViewport" | "document">,
-): KeyboardInset | null {
-  let viewport = windowObject.visualViewport;
-  if (viewport === undefined || viewport === null) {
-    return null;
-  }
-  if (Math.abs((viewport.scale ?? 1) - 1) > VIEWPORT_SCALE_TOLERANCE) {
-    return null;
-  }
-  let documentHeight = windowObject.document.documentElement.clientHeight;
-  return {
-    inset: Math.max(
-      0,
-      Math.round(documentHeight - (viewport.offsetTop + viewport.height)),
-    ),
-    visible: Math.round(viewport.height),
-    offset: Math.max(0, Math.round(viewport.offsetTop)),
-  };
-}
-function useVisualKeyboard(
-  enabled: boolean | undefined,
-  onKeyboardChange: (keyboard: KeyboardInset | null) => void,
-  {
-    unpan = false,
-  }: {
-    unpan?: boolean;
-  } = {},
-): void {
-  let windowObject: Window | undefined = useRootWindow(),
-    notifyKeyboardChange = useEventCallback(onKeyboardChange);
-  reactVisualKeyboard.useEffect(() => {
-    if (!enabled || windowObject === undefined) {
-      return;
-    }
-    let visualViewport = windowObject.visualViewport;
-    if (visualViewport === undefined || visualViewport === null) {
-      return;
-    }
-    let value: KeyboardInset | null = null,
-      flag = false,
-      index = 0,
-      callback = () => {
-        index = 0;
-        let measuredKeyboard = measureVisualKeyboard(windowObject),
-          clientHeight = windowObject.document.documentElement.clientHeight,
-          isKeyboardVisible =
-            measuredKeyboard !== null &&
-            measuredKeyboard.visible < clientHeight - KEYBOARD_MINIMUM_HEIGHT,
-          visibleKeyboard = isKeyboardVisible ? measuredKeyboard : null;
-        if (
-          visibleKeyboard?.inset !== value?.inset ||
-          visibleKeyboard?.visible !== value?.visible ||
-          visibleKeyboard?.offset !== value?.offset
-        ) {
-          value = visibleKeyboard;
-          notifyKeyboardChange(visibleKeyboard);
-        }
-        if (unpan && isKeyboardVisible && !flag && visualViewport.offsetTop > 0) {
-          flag = true;
-          windowObject.document.documentElement.scrollIntoView({
-            block: "start",
-            inline: "start",
-            behavior: "instant",
-          });
-          windowObject.scrollTo({
-            top: 0,
-            left: 0,
-            behavior: "instant",
-          });
-        }
-        if (!isKeyboardVisible) {
-          flag = false;
-        }
-      },
-      scheduleKeyboardMeasurement = () => {
-        if (index === 0) {
-          index = windowObject.requestAnimationFrame(callback);
-        }
-      };
-    callback();
-    visualViewport.addEventListener("resize", scheduleKeyboardMeasurement);
-    visualViewport.addEventListener("scroll", scheduleKeyboardMeasurement);
-    return () => {
-      visualViewport.removeEventListener("resize", scheduleKeyboardMeasurement);
-      visualViewport.removeEventListener("scroll", scheduleKeyboardMeasurement);
-      if (index !== 0) {
-        windowObject.cancelAnimationFrame(index);
-      }
-      notifyKeyboardChange(null);
-    };
-  }, [enabled, windowObject, notifyKeyboardChange, unpan]);
-}
 function ResetSheetContexts({
   children: children,
 }: React.PropsWithChildren): React.ReactElement {
@@ -889,7 +781,6 @@ export {
   defaultSheetState,
 
   dismissalKeys,
-  EDITABLE_ELEMENT_SELECTOR,
 
   featureFlagContext,
 
@@ -933,7 +824,7 @@ export {
 
   initializeThemeTokenManifest,
   initializeTransitionRunner,
-  initializeVisualKeyboard,
+
   inputDismissalStates,
 
   invokeAndReportError,
@@ -944,12 +835,12 @@ export {
   isReducedMotion,
   isSupportedFont,
 
-  KEYBOARD_MINIMUM_HEIGHT,
 
 
 
 
-  measureVisualKeyboard,
+
+
   mediaQueryStores,
   mergeFeatureFlagNames,
 
@@ -971,7 +862,7 @@ export {
 
   reactReducedMotion,
 
-  reactVisualKeyboard,
+
   readDocumentFont,
 
   REDUCED_MOTION_ATTRIBUTE,
@@ -1052,7 +943,7 @@ export {
 
 
 
-  useVisualKeyboard,
 
-  VIEWPORT_SCALE_TOLERANCE,
+
+
 };

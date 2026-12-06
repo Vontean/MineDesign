@@ -43,7 +43,7 @@ import type {
 /** Restored application module; prepare first, initialize in original order. */
 import { baseCombobox, baseContextMenu, baseMenu, basePopover, baseUseRender, cva, initializeNpmDependency, loadJsxNamespace, loadReactDomNamespace, loadReactNamespace } from "../dependencies";
 import { accentColorNames, initializeOnce, toModuleNamespace } from "../module-helpers";
-import { asElement, createSafeMutationObserver, featureFlagContext, getCoarsePointerSnapshot, initializeAccentColors, initializeAdaptiveSheets, initializeCoarsePointerStores, initializeDocumentFont, initializeElementAccess, initializeEventCallbacks, initializeFeatureFlags, initializeInputDismissalTracking, initializeIsomorphicLayoutEffect, initializeReducedMotion, initializeSafeObservers, initializeVisualKeyboard, isEditableElement, isReducedMotion, mergeFeatureFlagNames, registerInputDismissalTracking, ResetSheetContexts, sheetFrameContext, subscribeCoarsePointer, useDocumentFont, useEventCallback, useIsomorphicLayoutEffect, useOptionalEventCallback } from "./foundation";
+import { asElement, createSafeMutationObserver, featureFlagContext, getCoarsePointerSnapshot, initializeAccentColors, initializeAdaptiveSheets, initializeCoarsePointerStores, initializeDocumentFont, initializeElementAccess, initializeEventCallbacks, initializeFeatureFlags, initializeInputDismissalTracking, initializeIsomorphicLayoutEffect, initializeReducedMotion, initializeSafeObservers, isEditableElement, isReducedMotion, mergeFeatureFlagNames, registerInputDismissalTracking, ResetSheetContexts, sheetFrameContext, subscribeCoarsePointer, useDocumentFont, useEventCallback, useIsomorphicLayoutEffect, useOptionalEventCallback } from "./foundation";
 import { LinkRouterContext, useLinkRouter } from "@minedesign/cds/links";
 import { blurWithSafeRelatedTarget, cn, CollisionPaddingProvider, elevationSurfaceNames, getOverlayOwnerAncestors, getSurfaceClasses, initializeClassNames, initializeCollisionPadding, initializeExperimentalTheme, initializeKeyboardContextMenuFocus, initializeLayers, initializeMenuContexts, initializeMenuScrollContent, initializeMergedRefs, initializePortalRoot, initializeSafeBlur, initializeSurfaces, initializeTextEntrySelector, initializeTranslations, layerBaseContext, menuRootIdentityContext, MenuScrollContent, PortalRoot, registerOverlayOwner, TEXT_ENTRY_SELECTOR, themeStoreContext, translationContext, useDefaultOverlayLayer, useExperimentalThemeStore, useKeyboardContextMenuInitialFocus, useMergedRefs } from "./interactions";
 
@@ -215,7 +215,6 @@ const DRAGGABLE_ELEMENT_SELECTOR: string = '[draggable="true"]';
 const initializePopupPointerFocus: () => void = initializeOnce(() => {
   initializeElementAccess();
   initializeClickToFocus();
-  initializeVisualKeyboard();
 });
 var reactPassiveOpen: typeof React;
 var jsxPassiveOpen: typeof import("react/jsx-runtime");

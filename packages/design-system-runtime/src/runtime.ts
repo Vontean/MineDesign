@@ -8,7 +8,6 @@ import { installUiButtons } from "./ui/buttons";
 import { installUiTextInput } from "./ui/text-input";
 import { installUiIcons } from "./ui/icons";
 import { initializeComponentsTextLink } from "@minedesign/cds/components/text-link";
-import { installUiTooltips } from "./ui/tooltips";
 import { installUiComboboxPrimitives } from "./ui/combobox-primitives";
 import { installUiPropertyFocus } from "./ui/property-focus";
 import { installUiPropertyRow } from "./ui/property-row";
@@ -37,7 +36,6 @@ export function createDesignSystemRuntime(
     installUiTextInput(),
     installUiIcons(),
     initializeComponentsTextLink,
-    installUiTooltips(),
     installUiComboboxPrimitives(),
     installUiPropertyFocus(),
     installUiPropertyRow(),
