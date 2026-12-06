@@ -25,7 +25,6 @@ import { installCdsOverlaysLayers } from "./cds/overlays/layers";
 import { installCdsDomRefComposition } from "./cds/dom/ref-composition";
 import { installCdsPlatformRootFontSize } from "./cds/platform/root-font-size";
 import { installCdsComponentsIcon } from "./cds/components/icon";
-import { installCdsThemeSurfaces } from "./cds/theme/surfaces";
 import { installCdsMenuConfiguration } from "./cds/menu/configuration";
 import { installCdsSheetsScrollArea } from "./cds/sheets/scroll-area";
 import { installCdsMenuPopup } from "./cds/menu/popup";
@@ -34,7 +33,6 @@ import { installCdsMenuItemStyles } from "./cds/menu/item-styles";
 import { installCdsSheetsMenuPopup } from "./cds/sheets/menu-popup";
 import { installCdsSheetsLazyLoader } from "./cds/sheets/lazy-loader";
 import { installCdsThemeRoot } from "./cds/theme/root";
-import { installCdsThemeTokens } from "./cds/theme/tokens";
 import { installCdsDomSelectionPrevention } from "./cds/dom/selection-prevention";
 import { installCdsEditorSelectionGeometry } from "./cds/editor/selection-geometry";
 import { installCdsEditorAlignmentGuides } from "./cds/editor/alignment-guides";
@@ -493,7 +491,6 @@ export function createDesignRuntime(
     installCdsDomRefComposition(),
     installCdsPlatformRootFontSize(),
     installCdsComponentsIcon(),
-    installCdsThemeSurfaces(),
     installCdsMenuConfiguration(),
     installCdsSheetsScrollArea(),
     installCdsMenuPopup(),
@@ -502,7 +499,6 @@ export function createDesignRuntime(
     installCdsSheetsMenuPopup(),
     installCdsSheetsLazyLoader(),
     installCdsThemeRoot(),
-    installCdsThemeTokens(),
     installCdsDomSelectionPrevention(),
     installCdsEditorSelectionGeometry(),
     installCdsEditorAlignmentGuides(),

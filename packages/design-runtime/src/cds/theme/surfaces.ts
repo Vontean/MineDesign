@@ -5,16 +5,30 @@ import type {
   VirtualTriggerAnchor,
 } from "../../contracts/ui";
 import type * as React from "react";
-/** Restored application module; prepare first, initialize in original order. */
 import { MenuConfigurationLabel } from "../menu/configuration";
-import { initializeOnce } from "../../module-helpers";
 
-var surfaceBackgroundTokens: Record<Elevation, SurfaceBackground>;
-var ThemeSurfacesPanelPopoverConfig: Record<Elevation, string>;
-var ThemeSurfacesSurface2Surface3Config: Record<SurfaceBackground, string>;
-var focusShadowTokens: Record<ColorMode, string>;
-var dangerFocusShadowTokens: Record<ColorMode, string>;
-var initializeThemeSurfaces: () => void;
+export const surfaceBackgroundTokens: Record<Elevation, SurfaceBackground> = {
+  panel: "surface-2",
+  popover: "surface-3",
+};
+export const ThemeSurfacesPanelPopoverConfig: Record<Elevation, string> = {
+  panel: "shadow-panel-sm",
+  popover: "shadow-panel",
+};
+export const ThemeSurfacesSurface2Surface3Config: Record<SurfaceBackground, string> = {
+  "surface-2": "bg-surface-2",
+  "surface-3": "bg-surface-3",
+};
+export const focusShadowTokens: Record<ColorMode, string> = {
+  light:
+    "inset 0 0 0 1px var(--cds-page-bg), 0 0 0 1px var(--cds-fill-accent), 0 0 6px 1px var(--cds-bg-accent)",
+  dark: "inset 0 0 0 1px var(--cds-page-bg), 0 0 0 1px var(--cds-fill-accent), 0 0 6px 1px hsl(from var(--cds-role-accent-600) h s l / 60%)",
+};
+export const dangerFocusShadowTokens: Record<ColorMode, string> = {
+  light:
+    "inset 0 0 0 1px var(--cds-page-bg), 0 0 0 1px var(--cds-fill-danger), 0 0 6px 1px var(--cds-bg-danger)",
+  dark: "inset 0 0 0 1px var(--cds-page-bg), 0 0 0 1px var(--cds-fill-danger), 0 0 6px 1px hsl(from var(--cds-role-danger-600) h s l / 60%)",
+};
 function virtualTriggerAnchor(anchorOptions: {
   triggerRef: React.RefObject<Element | null>;
 }): VirtualTriggerAnchor {
@@ -44,40 +58,7 @@ function virtualTriggerAnchor(anchorOptions: {
     },
   };
 }
-export {
-  dangerFocusShadowTokens,
-  focusShadowTokens,
-  initializeThemeSurfaces,
-  surfaceBackgroundTokens,
-  ThemeSurfacesPanelPopoverConfig,
-  ThemeSurfacesSurface2Surface3Config,
-  virtualTriggerAnchor,
-};
-export function installCdsThemeSurfaces(): () => void {
-  return () => {
-    initializeThemeSurfaces = initializeOnce(() => {
-      surfaceBackgroundTokens = {
-        panel: "surface-2",
-        popover: "surface-3",
-      };
-      ThemeSurfacesPanelPopoverConfig = {
-        panel: "shadow-panel-sm",
-        popover: "shadow-panel",
-      };
-      ThemeSurfacesSurface2Surface3Config = {
-        "surface-2": "bg-surface-2",
-        "surface-3": "bg-surface-3",
-      };
-      focusShadowTokens = {
-        light:
-          "inset 0 0 0 1px var(--cds-page-bg), 0 0 0 1px var(--cds-fill-accent), 0 0 6px 1px var(--cds-bg-accent)",
-        dark: "inset 0 0 0 1px var(--cds-page-bg), 0 0 0 1px var(--cds-fill-accent), 0 0 6px 1px hsl(from var(--cds-role-accent-600) h s l / 60%)",
-      };
-      dangerFocusShadowTokens = {
-        light:
-          "inset 0 0 0 1px var(--cds-page-bg), 0 0 0 1px var(--cds-fill-danger), 0 0 6px 1px var(--cds-bg-danger)",
-        dark: "inset 0 0 0 1px var(--cds-page-bg), 0 0 0 1px var(--cds-fill-danger), 0 0 6px 1px hsl(from var(--cds-role-danger-600) h s l / 60%)",
-      };
-    });
-  };
-}
+/** 保留给旧调用方的空初始化；常量已在模块求值时可用。 */
+export function initializeThemeSurfaces(): void {}
+
+export { virtualTriggerAnchor };
