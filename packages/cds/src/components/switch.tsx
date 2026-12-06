@@ -28,6 +28,8 @@ const Switch: ForwardComponent<HTMLInputElement, SwitchProps> = reactComponentsS
       size: size,
       disabledReason: disabledReason,
       disabledReasonSide: disabledReasonSide,
+      onMouseDown: onMouseDown,
+      onKeyDown: onKeyDown,
       ...props
     }: SwitchProps,
     forwardedRef: React.ForwardedRef<HTMLInputElement>,
@@ -38,8 +40,11 @@ const Switch: ForwardComponent<HTMLInputElement, SwitchProps> = reactComponentsS
         data-cds={"Switch"}
         {...props}
         {...getSizeAttribute(size)}
-        onMouseDown={withSelectionPrevention(undefined)}
-        onKeyDown={preventRepeatedEnter}
+        onMouseDown={withSelectionPrevention(onMouseDown)}
+        onKeyDown={(event): void => {
+          preventRepeatedEnter(event);
+          onKeyDown?.(event);
+        }}
         className={cn(
           switchRootClasses,
           ComponentsSwitchLabel,

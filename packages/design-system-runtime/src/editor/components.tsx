@@ -31,7 +31,7 @@ import { PropertyNumberInput } from "../ui/number-controls";
 import { joinClassNames, KitIcon } from "../ui/property-icons";
 import { PropertyRow, PropertySectionHeader } from "../ui/property-row";
 import { Select } from "../ui/select";
-import { Switch } from "../ui/switch";
+import { Switch } from "@minedesign/cds/components/switch";
 import { TextInput } from "../ui/text-input";
 
 const reactComponentsSection: typeof import("react") = toModuleNamespace(
