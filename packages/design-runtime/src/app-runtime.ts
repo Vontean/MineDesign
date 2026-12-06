@@ -311,7 +311,6 @@ import { installEditorPropertiesCssEffects } from "./editor/properties/css-effec
 import { installEditorPropertiesTokenColorPicker } from "./editor/properties/token-color-picker";
 import { installEditorCssGradients } from "./editor/css/gradients";
 import { installEditorPropertiesAlignmentRow } from "./editor/properties/alignment-row";
-import { installEditorComponentsTypeInference } from "./editor/components/type-inference";
 import { installEditorMediaObjectCrop } from "./editor/media/object-crop";
 import { installEditorSessionElementState } from "./editor/session/element-state";
 import { installEditorSessionArtboardState } from "./editor/session/artboard-state";
@@ -773,7 +772,6 @@ export function createDesignRuntime(
     installEditorPropertiesTokenColorPicker(),
     installEditorCssGradients(),
     installEditorPropertiesAlignmentRow(),
-    installEditorComponentsTypeInference(),
     installEditorMediaObjectCrop(),
     installEditorSessionElementState(),
     installEditorSessionArtboardState(),

@@ -1,9 +1,7 @@
 import { useUiLocale } from '../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
+/** 选区快捷条里的边框、圆角与间距弹层。 */
+import type { ReactNode } from "react";
 import { SegmentedControl } from "../cds/components/selection-points";
 import { editableElementSelector } from "../editor/chrome/focus";
 import { joinClassNames } from "../editor/chrome/overlay-state";
@@ -38,7 +36,7 @@ const borderStyleLabels: Record<string, string> = {
 const quickPanelBodyClass = "flex w-[184px] flex-col gap-1.5";
 const quickPanelPopoverOptions = {
   side: "right",
-  anchor: (element?: Dynamic): Dynamic => element.closest("[data-quick-panel]"),
+  anchor: (element: Element): Element | null => element.closest("[data-quick-panel]"),
 };
 const quickPanelHintClass = "px-0.5 pt-0.5 text-footnote text-muted select-none";
 const radiusCorners = ["tl", "tr", "bl", "br"];
@@ -49,12 +47,73 @@ const radiusCornerLabels: Record<string, string> = {
   get br() { return uiMessage("inspector.quickPanels.bottomRight"); },
 };
 
-var borderStyleGlyphs: Dynamic;
+/** 三种边框样式对应的图标；在 install 阶段填入，避免模块求值时读其他模块的常量。 */
+var borderStyleGlyphs: Record<string, unknown>;
 
-function preserveQuickPanelInputFocus(event?: Dynamic) {
-  event.target.closest(editableElementSelector) ||
+export interface QuickPanelIconButtonProps {
+  icon: unknown;
+  label: string;
+  pressed?: boolean;
+  disabledReason?: string | boolean;
+  hint?: string;
+  onClick(): void;
+}
+
+export interface BorderQuickPanelChange {
+  style?: string;
+  width?: number;
+  sides?: string[];
+}
+
+interface SideWidthBinding {
+  value: Record<string, number | undefined>;
+  onChange(changed: Record<string, number | undefined>): void;
+  onLive?(changed: Record<string, number | undefined>): void;
+  onLiveEnd?(): void;
+}
+
+export interface BorderQuickPanelProps {
+  style?: string;
+  width?: number;
+  sides?: string[];
+  color: ReactNode;
+  onChange(change: BorderQuickPanelChange): void;
+  onLive?(change: BorderQuickPanelChange): void;
+  onLiveEnd?(): void;
+  supports: {
+    styles: string[];
+    sides: boolean | string;
+    widthMax: number;
+    styleReason?: string;
+  };
+  widths?: SideWidthBinding;
+}
+
+export interface RadiusQuickPanelProps {
+  radius?: number;
+  max: number;
+  onChange(radius: number): void;
+  onLive?(radius: number): void;
+  onLiveEnd?(): void;
+  individualReason?: string;
+  corners?: SideWidthBinding;
+}
+
+export interface SpacingQuickPanelProps {
+  padding: Record<string, number | undefined>;
+  max: number;
+  onChange(changed: Record<string, number | undefined>): void;
+  onLive?(changed: Record<string, number | undefined>): void;
+  onLiveEnd?(): void;
+  margin?: SideWidthBinding & { max?: number };
+}
+
+/** 阻止快捷面板里的普通点击抢走输入框焦点，但允许可编辑控件自己处理。 */
+function preserveQuickPanelInputFocus(event: React.MouseEvent<HTMLDivElement>): void {
+  (event.target as Element).closest(editableElementSelector) ||
     event.preventDefault();
 }
+/** 快捷面板里的图标按钮；disabledReason 同时作为禁用时的提示。 */
 function QuickPanelIconButton({
   icon: icon,
   label: label,
@@ -62,19 +121,20 @@ function QuickPanelIconButton({
   disabledReason: disabledReason,
   hint: hint,
   onClick: onClick,
-}: Dynamic) {
+}: QuickPanelIconButtonProps) {
   useUiLocale();
   return (
     <SessionStripButton
       icon={<PropertyOptionIcon icon={icon} />}
       aria-label={label}
       aria-pressed={pressed}
-      title={disabledReason ?? (hint)}
+      title={(disabledReason ?? hint) as string | undefined}
       disabled={disabledReason !== undefined}
       onClick={onClick}
     />
   );
 }
+/** 边框样式、颜色、宽度与各边开关的弹层。 */
 function BorderQuickPanel({
   style: style,
   width: width,
@@ -85,7 +145,7 @@ function BorderQuickPanel({
   onLiveEnd: onLiveEnd,
   supports: supports,
   widths: widths,
-}: Dynamic) {
+}: BorderQuickPanelProps) {
   useUiLocale();
   let nonzeroWidths =
       widths !== undefined
@@ -101,7 +161,7 @@ function BorderQuickPanel({
     drawnSides = sides ?? borderSides,
     showsIndividualSides =
       supports.sides === true && (isIndividualOpen || sides !== undefined || hasMixedWidths),
-    toggleSide = (toggledSide?: Dynamic): Dynamic => {
+    toggleSide = (toggledSide: string): void => {
       let nextSides = borderSides.filter(
         (side) =>
           side === toggledSide
@@ -146,7 +206,7 @@ function BorderQuickPanel({
         aria-label={uiMessage("inspector.quickPanels.borderStyle")}
         fullWidth={true}
         value={style ?? "none"}
-        onChange={(nextStyle?: Dynamic): Dynamic =>
+        onChange={(nextStyle: string): void =>
           onChange({
             style: nextStyle,
           })
@@ -214,15 +274,15 @@ function BorderQuickPanel({
                     max={supports.widthMax}
                     step={1}
                     disabled={isStyleNone}
-                    onValue={(sideWidth?: Dynamic): Dynamic =>
+                    onValue={(sideWidth: number | undefined): void =>
                       widths.onChange({
                         [side]: sideWidth ?? 0,
                       })
                     }
                     onScrub={
                       widths.onLive
-                        ? (sideWidth?: Dynamic): Dynamic =>
-                            widths.onLive({
+                        ? (sideWidth: number): void =>
+                            widths.onLive?.({
                               [side]: sideWidth,
                             })
                         : undefined
@@ -248,7 +308,7 @@ function BorderQuickPanel({
                   clearable={!hasMixedWidths}
                   placeholder={hasMixedWidths ? (uiMessage("inspector.quickPanels.mixed")) : ("0")}
                   disabled={isStyleNone}
-                  onValue={(nextWidth?: Dynamic): Dynamic => {
+                  onValue={(nextWidth: number | undefined): void => {
                     (nextWidth !== undefined || !hasMixedWidths) &&
                       onChange({
                         width: nextWidth,
@@ -256,8 +316,8 @@ function BorderQuickPanel({
                   }}
                   onScrub={
                     onLive
-                      ? (nextWidth?: Dynamic): Dynamic =>
-                          onLive({
+                      ? (nextWidth: number): void =>
+                          onLive?.({
                             width: nextWidth,
                           })
                       : undefined
@@ -299,11 +359,12 @@ function BorderQuickPanel({
     </div>
   );
 }
+/** 单个圆角的数值输入。 */
 function RadiusCornerInput(
-  cornersBinding?: Dynamic,
-  corner?: Dynamic,
-  maxRadius?: Dynamic,
-  fallbackRadius?: Dynamic,
+  cornersBinding: SideWidthBinding,
+  corner: string,
+  maxRadius: number,
+  fallbackRadius?: number,
 ) {
   useUiLocale();
   return (
@@ -317,14 +378,14 @@ function RadiusCornerInput(
       step={1}
       clearable={true}
       placeholder={String(fallbackRadius ?? 0)}
-      onValue={(cornerRadius?: Dynamic): Dynamic =>
+      onValue={(cornerRadius: number | undefined): void =>
         cornersBinding.onChange({
           [corner]: cornerRadius,
         })
       }
       onScrub={
         cornersBinding.onLive
-          ? (cornerRadius?: Dynamic): Dynamic =>
+          ? (cornerRadius: number): void =>
               cornersBinding.onLive?.({
                 [corner]: cornerRadius,
               })
@@ -334,6 +395,7 @@ function RadiusCornerInput(
     />
   );
 }
+/** 统一圆角或四角独立输入的弹层。 */
 function RadiusQuickPanel({
   radius: radius,
   max: max,
@@ -342,7 +404,7 @@ function RadiusQuickPanel({
   onLiveEnd: onLiveEnd,
   individualReason: individualReason,
   corners: corners,
-}: Dynamic) {
+}: RadiusQuickPanelProps) {
   useUiLocale();
   let hasMixedCorners =
       corners !== undefined &&
@@ -410,6 +472,7 @@ function RadiusQuickPanel({
     </div>
   );
 }
+/** 内边距与可选外边距的弹层。 */
 function SpacingQuickPanel({
   padding: padding,
   max: max,
@@ -417,7 +480,7 @@ function SpacingQuickPanel({
   onLive: onLive,
   onLiveEnd: onLiveEnd,
   margin: margin,
-}: Dynamic) {
+}: SpacingQuickPanelProps) {
   useUiLocale();
   return (
     <div
@@ -443,11 +506,16 @@ function SpacingQuickPanel({
     </div>
   );
 }
+/** 统一编辑四边或左右/上下两侧的数值。 */
 function SpacingSidesEditor({
   title: title,
   max: max,
   binding: binding,
-}: Dynamic) {
+}: {
+  title: string;
+  max: number;
+  binding: SideWidthBinding;
+}) {
   useUiLocale();
   let {
       value: sideValues,
@@ -459,19 +527,19 @@ function SpacingSidesEditor({
       sideValues.left !== sideValues.right || sideValues.top !== sideValues.bottom,
     ),
     renderSideInput = (
-      prefixLetter?: Dynamic,
-      sideLabel?: Dynamic,
-      sideKeys?: Dynamic,
-    ): Dynamic => {
+      prefixLetter: string,
+      sideLabel: string,
+      sideKeys: string[],
+    ): ReactNode => {
       let currentValues = sideKeys.map(
-          (side?: Dynamic): Dynamic => sideValues[side],
+          (side: string): number | undefined => sideValues[side],
         ),
         isUniform = currentValues.every(
-          (sideValue?: Dynamic): Dynamic => sideValue === currentValues[0],
+          (sideValue: number | undefined): boolean => sideValue === currentValues[0],
         ),
-        spreadToSides = (nextValue?: Dynamic): Dynamic =>
+        spreadToSides = (nextValue: number | undefined): Record<string, number | undefined> =>
           Object.fromEntries(
-            sideKeys.map((side?: Dynamic): Dynamic => [side, nextValue]),
+            sideKeys.map((side: string): [string, number | undefined] => [side, nextValue]),
           );
       return (
         <NumericInput
@@ -485,12 +553,12 @@ function SpacingSidesEditor({
           max={max}
           step={1}
           clearable={isUniform}
-          onValue={(nextValue?: Dynamic): Dynamic => {
+          onValue={(nextValue: number | undefined): void => {
             (nextValue !== undefined || isUniform) && onSidesChange(spreadToSides(nextValue));
           }}
           onScrub={
             onSidesLive
-              ? (nextValue?: Dynamic): Dynamic => onSidesLive(spreadToSides(nextValue))
+              ? (nextValue: number): void => onSidesLive?.(spreadToSides(nextValue))
               : undefined
           }
           onScrubEnd={onSidesLiveEnd}
@@ -553,26 +621,14 @@ export {
   SpacingQuickPanel,
   SpacingSidesEditor,
 };
+
+/** 等图标常量所在模块求值完成后填入边框样式图标；返回清理函数。 */
 export function installPropertiesQuickPanels(): () => void {
   return () => {
-    
-    
-    
-    
-    
-    
-    
-    
-    
     borderStyleGlyphs = {
       solid: strokeSolidIcon,
       dashed: strokeDashedIcon,
       dotted: strokeDottedIcon,
     };
-    
-    
-    
-    
-    
   };
 }

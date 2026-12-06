@@ -1,9 +1,5 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../../ui-locale.ts';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { TextInput } from "../../cds/components/text-input";
 import { cn } from "../../cds/theme/class-names";
 import { designSystemColorOptions, useDesignSystems } from "../../design-system/store";
@@ -11,6 +7,57 @@ import { hsvaToRgbaHex, parseHsvaColor } from "../color/picker-primitives";
 import { getSupportedTool, isToolNameList, reactForPropColorInput } from "../inspector/context-part-2";
 import { PropertiesRowsLimit, PropertyBooleanRow, PropertyEnumRow, PropertyHexRow, PropertyNumberRow, PropertyRangeRow, PropertySelectRow, PropertyTextRow } from "../properties/rows";
 import { sanitizeCssBackground, sanitizeCssColor } from "../../platform/css-sanitization";
+import type { PropMetadata } from "./props";
+
+/** 一个枚举或颜色选项在面板里的显示形态。 */
+export interface PropOptionItem {
+  value: unknown;
+  label: string;
+}
+
+interface PropColorOption {
+  name?: unknown;
+  value: string;
+  label?: unknown;
+}
+
+export interface PropPaletteCardsProps {
+  options: unknown[];
+  value: unknown;
+  onChange(value: unknown): void;
+  size?: "card" | "row";
+  "aria-label"?: string;
+}
+
+export interface PropRangeInputProps {
+  name: string;
+  cur: unknown;
+  min: number;
+  max: number;
+  step: number;
+  unit?: string;
+  onChange(value: number): void;
+  onReset?(): void;
+}
+
+export interface PropColorInputProps {
+  name: string;
+  cur: unknown;
+  swatches: string[];
+  onChange(value: unknown): void;
+  onReset?(): void;
+  tweak?: boolean;
+}
+
+export interface ComponentPropInputProps {
+  name: string;
+  meta: PropMetadata;
+  value: unknown;
+  onChange(value: unknown): void;
+  onReset?(): void;
+  tweak?: boolean;
+  unsetHint?: string;
+}
 
 const ComponentsPropEditorsDataTweakPopupConfig = {
   "data-tweak-popup": "",
@@ -22,10 +69,12 @@ const ComponentsPropEditors234Config: Record<number, number> = {
   4: 4,
 };
 
-function primitivePropText(value?: Dynamic) {
+/** 把基本类型属性值转成显示文本；对象与空值显示为空。 */
+function primitivePropText(value: unknown): string {
   return value == null || typeof value == "object" ? "" : String(value);
 }
-function numericPropValue(value?: Dynamic) {
+/** 把数字或数字文本读成有限数字；其他值返回 undefined。 */
+function numericPropValue(value: unknown): number | undefined {
   if (typeof value == "number")
     return Number.isFinite(value) ? value : undefined;
   if (typeof value == "string" && value.trim() !== "") {
@@ -33,17 +82,19 @@ function numericPropValue(value?: Dynamic) {
     return Number.isFinite(parsed) ? parsed : undefined;
   }
 }
-function propStepDecimalPlaces(step?: Dynamic) {
+/** 从步长文本读出小数位数；科学计数法按 0 位处理。 */
+function propStepDecimalPlaces(step: unknown): number {
   let stepText = String(step),
     dotIndex = stepText.indexOf(".");
   return dotIndex === -1 || stepText.includes("e") ? 0 : stepText.length - dotIndex - 1;
 }
+/** 把数值按步长对齐并限制在 min 与 max 之间；步长不为正时只限制范围。 */
 function clampPropStep(
-  value?: Dynamic,
-  min?: Dynamic,
-  max?: Dynamic,
-  step?: Dynamic,
-) {
+  value: number,
+  min: number,
+  max: number,
+  step: number,
+): number {
   if (!(step > 0)) return Math.min(max, Math.max(min, value));
   let decimals = Math.max(
       propStepDecimalPlaces(step),
@@ -56,13 +107,14 @@ function clampPropStep(
     );
   return Math.min(max, Math.max(min, snapped));
 }
-function propOptionItems(options?: Dynamic) {
-  return (options ?? []).map(
-    (option?: Dynamic): Dynamic =>
+/** 把枚举选项整理成统一的 value/label 显示项。 */
+function propOptionItems(options: unknown): PropOptionItem[] {
+  return ((options ?? []) as unknown[]).map(
+    (option: unknown): PropOptionItem =>
       option != null && typeof option == "object" && "value" in option
         ? {
-            value: option.value,
-            label: String(option.label ?? option.value),
+            value: (option as { value: unknown; label?: unknown }).value,
+            label: String((option as { value: unknown; label?: unknown }).label ?? (option as { value: unknown }).value),
           }
         : {
             value: option,
@@ -70,11 +122,12 @@ function propOptionItems(options?: Dynamic) {
           },
   );
 }
-function isLightHexColor(hex?: Dynamic) {
+/** 十六进制颜色是否偏亮，决定选中勾用黑还是白。 */
+function isLightHexColor(hex: string): boolean {
   let digits = hex.replace("#", ""),
     fullHex =
       digits.length === 3
-        ? digits.replace(/./g, (digit?: Dynamic): Dynamic => digit + digit)
+        ? digits.replace(/./g, (digit: string): string => digit + digit)
         : digits.padEnd(6, "0"),
     rgb = parseInt(fullHex.slice(0, 6), 16);
   if (Number.isNaN(rgb)) return true;
@@ -83,15 +136,16 @@ function isLightHexColor(hex?: Dynamic) {
     blue = rgb & 255;
   return red * 299 + green * 587 + blue * 114 > 148e3;
 }
+/** 多色块调色板；每个选项可以是单个颜色或一组颜色。 */
 function PropPaletteCards({
   options: options,
   value: value,
   onChange: onChange,
   size = "card",
   "aria-label": ariaLabel,
-}: Dynamic) {
+}: PropPaletteCardsProps) {
   useUiLocale();
-  let toKey = (option?: Dynamic): Dynamic =>
+  let toKey = (option: unknown): string =>
       String(JSON.stringify(option)).toLowerCase(),
     selectedKey = toKey(value),
     isRowSize = size === "row";
@@ -104,7 +158,7 @@ function PropPaletteCards({
       role={"radiogroup"}
       aria-label={ariaLabel}
     >
-      {options.map((option?: Dynamic, index?: Dynamic): Dynamic => {
+      {options.map((option: unknown, index: number) => {
         let colors = (Array.isArray(option) ? option : [option]).map(
             String,
           ),
@@ -187,17 +241,20 @@ function PropPaletteCards({
     </div>
   );
 }
-function propColorEditorKind(items?: Dynamic) {
+/** 选项里有多色数组时用调色板卡片，否则用单色输入。 */
+function propColorEditorKind(items: unknown[]): "palette-cards" | "color-well" {
   return items.length > 0 &&
-    !items.every((option?: Dynamic): Dynamic => typeof option == "string")
+    !items.every((option: unknown): boolean => typeof option == "string")
     ? "palette-cards"
     : "color-well";
 }
-function canonicalPropHexColor(color?: Dynamic) {
+/** 把颜色归一成 rgba 十六进制文本。 */
+function canonicalPropHexColor(color: string): string {
   return hsvaToRgbaHex(parseHsvaColor(color));
 }
-function propColorOptionKeys(colors?: Dynamic) {
-  return colors.map((color?: Dynamic, index?: Dynamic): Dynamic => {
+/** 为每个颜色生成可比较的键；无法唯一标识的颜色用占位键。 */
+function propColorOptionKeys(colors: string[]): string[] {
+  return colors.map((color: string, index: number): string => {
     let trimmed = color.trim();
     return ComponentsPropEditorsPattern.test(trimmed)
       ? canonicalPropHexColor(trimmed)
@@ -214,22 +271,28 @@ function propColorOptionKeys(colors?: Dynamic) {
             : `\0unkeyable-${index}`;
   });
 }
+/** 从归一颜色找回原始选项；找不到时返回小写颜色。 */
 function restorePropColorOption(
-  swatches?: Dynamic,
-  swatchKeys?: Dynamic,
-  pickedColor?: Dynamic,
-) {
+  swatches: string[],
+  swatchKeys: string[],
+  pickedColor: string,
+): string {
   let keyIndex = swatchKeys.indexOf(canonicalPropHexColor(pickedColor));
   return keyIndex >= 0 ? swatches[keyIndex] : pickedColor.toLowerCase();
 }
+/** 把设计系统颜色并入画板色板，并标注来源。 */
 function designSystemPropColorOptions(
-  swatches?: Dynamic,
-  swatchKeys?: Dynamic,
-  designSystems?: Dynamic,
-) {
-  let systemOptions = designSystemColorOptions(designSystems),
-    entries = new Map();
-  for (let systemOption of systemOptions as Dynamic) {
+  swatches: string[],
+  swatchKeys: string[],
+  designSystems: unknown,
+): Array<string | PropColorOption> {
+  let systemOptions = designSystemColorOptions(designSystems) as Array<{
+      name?: unknown;
+      value: string;
+      label?: unknown;
+    }>,
+    entries = new Map<string, unknown>();
+  for (let systemOption of systemOptions) {
     if (
       typeof systemOption == "string" ||
       !ComponentsPropEditorsPattern.test(systemOption.value) ||
@@ -240,7 +303,7 @@ function designSystemPropColorOptions(
     entries.has(hex) || entries.set(hex, systemOption.label ?? systemOption.name);
   }
   return [
-    ...swatches.map((swatch?: Dynamic, index?: Dynamic): Dynamic => {
+    ...swatches.map((swatch: string, index: number): string | PropColorOption => {
       let label = ComponentsPropEditorsPattern.test(swatch.trim())
         ? entries.get(swatchKeys[index])
         : undefined;
@@ -255,6 +318,7 @@ function designSystemPropColorOptions(
     ...systemOptions,
   ];
 }
+/** 带刻度对齐的 range 属性输入。 */
 function PropRangeInput({
   name: name,
   cur: cur,
@@ -264,10 +328,10 @@ function PropRangeInput({
   unit: unit,
   onChange: onChange,
   onReset: onReset,
-}: Dynamic) {
+}: PropRangeInputProps) {
   useUiLocale();
   let currentValue = numericPropValue(cur) ?? minValue,
-    lastValueRef = (0, reactForPropColorInput.useRef)(currentValue);
+    lastValueRef = reactForPropColorInput.useRef(currentValue);
   lastValueRef.current = currentValue;
   return (
     <PropertyRangeRow
@@ -277,7 +341,7 @@ function PropRangeInput({
       max={max}
       step={step}
       unit={unit}
-      onValue={(nextValue?: Dynamic): Dynamic => {
+      onValue={(nextValue: number): void => {
         let clamped = clampPropStep(nextValue, minValue, max, step);
         clamped !== lastValueRef.current &&
           ((lastValueRef.current = clamped), onChange(clamped));
@@ -286,6 +350,7 @@ function PropRangeInput({
     />
   );
 }
+/** 颜色属性输入：保留画板色板并合并设计系统色板。 */
 function PropColorInput({
   name: name,
   cur: cur,
@@ -293,23 +358,23 @@ function PropColorInput({
   onChange: onChange,
   onReset: onReset,
   tweak: tweak,
-}: Dynamic) {
+}: PropColorInputProps) {
   useUiLocale();
   let trimmed = typeof cur == "string" ? cur.trim() : "",
     validColor =
       trimmed !== "" && sanitizeCssColor(trimmed) === trimmed
         ? trimmed
         : undefined,
-    stableSwatches = (0, reactForPropColorInput.useMemo)(
+    stableSwatches = reactForPropColorInput.useMemo(
       () => swatches,
       [swatches.join("\0"), swatches.length],
     ),
-    swatchKeys = (0, reactForPropColorInput.useMemo)(
+    swatchKeys = reactForPropColorInput.useMemo(
       () => propColorOptionKeys(stableSwatches),
       [stableSwatches],
     ),
     designSystems = useDesignSystems(),
-    allSwatches = (0, reactForPropColorInput.useMemo)(
+    allSwatches = reactForPropColorInput.useMemo(
       () => designSystemPropColorOptions(stableSwatches, swatchKeys, designSystems),
       [stableSwatches, swatchKeys, designSystems],
     );
@@ -322,22 +387,24 @@ function PropColorInput({
       popupAttrs={
         tweak ? ComponentsPropEditorsDataTweakPopupConfig : undefined
       }
-      onChange={(pickedColor?: Dynamic): Dynamic => {
+      onChange={(pickedColor: string | undefined): void => {
         pickedColor !== undefined &&
           onChange(restorePropColorOption(stableSwatches, swatchKeys, pickedColor));
       }}
     />
   );
 }
-function propOptionsFitSegments(items?: Dynamic) {
+/** 选项数量与标签长度是否适合分段控件。 */
+function propOptionsFitSegments(items: PropOptionItem[]): boolean {
   return items.length < 2 || items.length > PropertiesRowsLimit
     ? false
     : items.reduce(
-        (maxLength?: Dynamic, item?: Dynamic): Dynamic =>
+        (maxLength: number, item: PropOptionItem): number =>
           Math.max(maxLength, item.label.length),
         0,
       ) <= (ComponentsPropEditors234Config[items.length] ?? 0);
 }
+/** 按属性元数据选择并渲染对应的属性编辑器。 */
 function ComponentPropInput({
   name: name,
   meta: meta,
@@ -346,7 +413,7 @@ function ComponentPropInput({
   onReset: onReset,
   tweak = false,
   unsetHint: unsetHint,
-}: Dynamic) {
+}: ComponentPropInputProps) {
   useUiLocale();
   let currentValue =
     value === undefined &&
@@ -367,8 +434,8 @@ function ComponentPropInput({
     case "float": {
       let isInt = meta.editor === "int",
         step = isInt
-          ? Math.max(1, Math.trunc(meta.step ?? 1))
-          : (meta.step ?? 1);
+          ? Math.max(1, Math.trunc((meta.step ?? 1) as number))
+          : ((meta.step ?? 1) as number);
       return (
         <PropertyNumberRow
           label={name}
@@ -380,7 +447,7 @@ function ComponentPropInput({
           unit={meta.unit}
           placeholder={unsetHint}
           clearable={true}
-          onValue={(nextValue?: Dynamic): Dynamic => {
+          onValue={(nextValue: number | undefined): void => {
             if (nextValue === undefined) return onChange(undefined);
             onChange(isInt ? Math.trunc(nextValue) : nextValue);
           }}
@@ -393,10 +460,10 @@ function ComponentPropInput({
         <PropRangeInput
           name={name}
           cur={currentValue}
-          min={meta.min ?? 0}
-          max={meta.max ?? 100}
-          step={meta.step ?? 1}
-          unit={meta.unit}
+          min={(meta.min ?? 0) as number}
+          max={(meta.max ?? 100) as number}
+          step={(meta.step ?? 1) as number}
+          unit={meta.unit as string | undefined}
           onChange={onChange}
           onReset={onReset}
         />
@@ -419,7 +486,7 @@ function ComponentPropInput({
         <PropColorInput
           name={name}
           cur={currentValue}
-          swatches={colorOptions}
+          swatches={colorOptions as string[]}
           onChange={onChange}
           onReset={onReset}
           tweak={tweak}
@@ -429,7 +496,7 @@ function ComponentPropInput({
     case "enum": {
       let optionItems = propOptionItems(meta.options),
         selectItems = optionItems.map(
-          (item?: Dynamic, index?: Dynamic): Dynamic => ({
+          (item: PropOptionItem, index: number): { value: string; label: string } => ({
             value: String(index),
             label: item.label,
           }),
@@ -437,14 +504,14 @@ function ComponentPropInput({
         selectedValue =
           currentValue ?? (unsetHint === undefined ? optionItems[0]?.value : undefined),
         selectedIndex = optionItems.findIndex(
-          (item?: Dynamic): Dynamic => item.value === selectedValue,
+          (item: PropOptionItem): boolean => item.value === selectedValue,
         );
       selectedIndex < 0 &&
         (selectedIndex = optionItems.findIndex(
-          (item?: Dynamic): Dynamic =>
+          (item: PropOptionItem): boolean =>
             String(item.value) === primitivePropText(selectedValue),
         ));
-      let handleSelect = (indexText?: Dynamic): Dynamic => {
+      let handleSelect = (indexText: string): void => {
         let chosenItem = optionItems[Number(indexText)];
         chosenItem !== undefined && onChange(chosenItem.value);
       };
@@ -465,11 +532,15 @@ function ComponentPropInput({
           />
         );
       let isToolList = isToolNameList(
-          optionItems.map((item?: Dynamic): Dynamic => item.value),
+          optionItems.map((item: PropOptionItem): unknown => item.value),
         ),
         selectItemsWithIcons = isToolList
           ? selectItems.map(
-              (item?: Dynamic, index?: Dynamic): Dynamic => ({
+              (item: { value: string; label: string }, index: number): {
+                value: string;
+                label: string;
+                icon: unknown;
+              } => ({
                 ...item,
                 icon:
                   getSupportedTool(optionItems[index].value) ??

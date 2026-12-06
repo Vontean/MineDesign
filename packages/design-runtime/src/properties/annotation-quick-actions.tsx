@@ -1,9 +1,6 @@
 import { useUiLocale } from '../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
+/** 画布批注（便签、标题、图形、图片与视频）的快捷操作条。 */
 import { annotationColor } from "../canvas/annotation-shape-style";
 import { SegmentedControl } from "../cds/components/selection-points";
 import { keyboardShortcutLabel } from "../editor/keyboard/shortcuts";
@@ -23,33 +20,112 @@ import * as react_RB from "react";
 import * as react_Nse from "react";
 import * as jsx_Eo from "react/jsx-runtime";
 
-var noteFontSizePresets: Dynamic;
+/** 批注文字样式。 */
+export interface AnnotationTextStyle {
+  size: number;
+  kind: "note" | "title1";
+  bold: boolean;
+  italic: boolean;
+  color: string;
+  fill: string;
+}
+
+/** 快捷操作需要读取的批注字段。 */
+export interface QuickActionAnnotation {
+  id: string;
+  kind: string;
+  x: number;
+  y: number;
+  w?: number;
+  h?: number;
+  size?: number;
+  bold?: boolean;
+  italic?: boolean;
+  color?: string;
+  fill?: string;
+  src?: string;
+  video?: unknown;
+  css?: Record<string, string | undefined>;
+  spec?: unknown;
+}
+
+/** 一次文字样式修改。 */
+export interface AnnotationRestyle {
+  kind?: "note" | "title1";
+  size?: number;
+  bold?: boolean;
+  italic?: boolean;
+  color?: string;
+  fill?: string;
+}
+
+export interface NoteFontSizePreset {
+  readonly label: string;
+  px: number;
+}
+
+interface NoteQuickActionsProps {
+  spec: QuickActionAnnotation;
+  onRestyle(style: AnnotationRestyle): void;
+  onDelete(): void;
+  onComment?(anchor: Element): void;
+}
+
+interface EditingNoteQuickActionsProps {
+  spec: QuickActionAnnotation;
+  onRestyle(style: AnnotationRestyle): void;
+  onComment?(anchor: Element): void;
+}
+
+interface CanvasObjectQuickActionsProps {
+  spec: QuickActionAnnotation;
+  onRecolor(color: string): void;
+  onDelete(): void;
+  onComment?(anchor: Element): void;
+  cropping?: boolean;
+  onCrop?(): void;
+  cropReason?: string;
+  clip?: {
+    src?: string;
+    onCss(edits: Array<{ prop: string; value: string | null }>, isLive?: boolean): void;
+    onReplace(file: File): void;
+    onOpenProps?(): void;
+  };
+}
+
+var noteFontSizePresets: NoteFontSizePreset[];
+/** 便签编辑时显示粗体与斜体按钮，并随选区刷新状态。 */
 function TextSelectionCount({
   base: base,
   words: words,
   chords = false,
   testid: testid,
-}: Dynamic) {
+}: {
+  base: AnnotationTextStyle;
+  words?: string;
+  chords?: boolean;
+  testid?: string;
+}) {
   useUiLocale();
   let [, setSelectionTick] = (0, react_Nse.useState)(0);
   (0, react_Nse.useEffect)(() => {
     let refreshSelection = () =>
       setSelectionTick((tick) => tick + 1);
-    (document as Dynamic).addEventListener("selectionchange", refreshSelection);
-    (document as Dynamic).addEventListener("keyup", refreshSelection);
+    document.addEventListener("selectionchange", refreshSelection);
+    document.addEventListener("keyup", refreshSelection);
     return () => {
-      (document as Dynamic).removeEventListener("selectionchange", refreshSelection);
-      (document as Dynamic).removeEventListener("keyup", refreshSelection);
+      document.removeEventListener("selectionchange", refreshSelection);
+      document.removeEventListener("keyup", refreshSelection);
     };
   }, []);
   let formattingState = getNoteFormattingState(document, base),
     renderFormatButton = (
-      format?: Dynamic,
-      label?: Dynamic,
-      iconName?: Dynamic,
-      shortcutKey?: Dynamic,
-      isActive?: Dynamic,
-    ): Dynamic => {
+      format: string,
+      label: string,
+      iconName: string,
+      shortcutKey: string,
+      isActive: boolean,
+    ) => {
       let formattingRefusal = noteFormattingRefusal(
         format,
         base,
@@ -68,7 +144,7 @@ function TextSelectionCount({
           aria-pressed={formattingRefusal === "" && isActive}
           disabled={formattingRefusal !== ""}
           icon={iconName}
-          onPointerDown={(event?: Dynamic): Dynamic => event.preventDefault()}
+          onPointerDown={(event: React.PointerEvent): void => event.preventDefault()}
           onClick={() => {
             toggleNoteFormatting(format, base);
             setSelectionTick((tick) => tick + 1);
@@ -83,13 +159,18 @@ function TextSelectionCount({
     </SessionStripGroup>
   );
 }
+/** 便签的样式、字号与墨色快捷操作。 */
 function NoteTypographyQuickActions({
   spec: spec,
   onRestyle: onRestyle,
   typing = false,
-}: Dynamic) {
+}: {
+  spec: QuickActionAnnotation;
+  onRestyle(style: AnnotationRestyle): void;
+  typing?: boolean;
+}) {
   useUiLocale();
-  let textStyle = annotationTextStyle(spec),
+  let textStyle: AnnotationTextStyle = annotationTextStyle(spec),
     inkSwatches = [
       "default",
       ...PlatformFileContentGrayRedOrangeValues,
@@ -101,7 +182,7 @@ function NoteTypographyQuickActions({
       }),
     ),
     sizePreset = noteFontSizePresets.find(
-      (preset?: Dynamic): Dynamic => preset.px === textStyle.size,
+      (preset: NoteFontSizePreset): boolean => preset.px === textStyle.size,
     );
   return (
     <SessionStripGroup wrap={true}>
@@ -115,9 +196,9 @@ function NoteTypographyQuickActions({
               aria-label={uiMessage("inspector.annotationQuickActions.noteStyle")}
               fullWidth={true}
               value={textStyle.kind}
-              onChange={(noteKind?: Dynamic): Dynamic =>
+              onChange={(noteKind: string): void =>
                 onRestyle({
-                  kind: noteKind,
+                  kind: noteKind as "note" | "title1",
                 })
               }
               segments={["note", "title1"].map(
@@ -132,7 +213,7 @@ function NoteTypographyQuickActions({
           </div>
         }
         options={noteFontSizePresets.map(
-          (preset?: Dynamic): Dynamic => ({
+          (preset: NoteFontSizePreset) => ({
             value: String(preset.px),
             text: preset.label,
             label: (
@@ -148,7 +229,7 @@ function NoteTypographyQuickActions({
             get hint() { return (String(preset.px)) + ("px"); },
           }),
         )}
-        onChange={(sizeText?: Dynamic): Dynamic =>
+        onChange={(sizeText: string): void =>
           onRestyle({
             size: Number(sizeText),
           })
@@ -165,7 +246,7 @@ function NoteTypographyQuickActions({
               value={textStyle.size}
               min={minNoteFontSize}
               max={maxNoteFontSize}
-              onValue={(customSize?: Dynamic): Dynamic => {
+              onValue={(customSize: number | undefined): void => {
                 customSize !== undefined &&
                   onRestyle({
                     size: customSize,
@@ -185,7 +266,7 @@ function NoteTypographyQuickActions({
           )}
           swatches={inkSwatches}
           value={textStyle.color}
-          onSwatch={(inkName?: Dynamic): Dynamic =>
+          onSwatch={(inkName: string): void =>
             onRestyle({
               color: inkName,
             })
@@ -196,13 +277,18 @@ function NoteTypographyQuickActions({
     </SessionStripGroup>
   );
 }
+/** 便签底色快捷操作；设计备注没有底色。 */
 function NoteFillQuickActions({
   spec: spec,
   onRestyle: onRestyle,
   typing = false,
-}: Dynamic) {
+}: {
+  spec: QuickActionAnnotation;
+  onRestyle(style: AnnotationRestyle): void;
+  typing?: boolean;
+}) {
   useUiLocale();
-  let textStyle = annotationTextStyle(spec);
+  let textStyle: AnnotationTextStyle = annotationTextStyle(spec);
   if (textStyle.kind !== "note" || spec.spec !== undefined) return null;
   let fillSwatches = [
     "default",
@@ -224,7 +310,7 @@ function NoteFillQuickActions({
           paint={NotesLinkEditingHandler(textStyle.fill)}
           swatches={fillSwatches}
           value={textStyle.fill}
-          onSwatch={(fillName?: Dynamic): Dynamic =>
+          onSwatch={(fillName: string): void =>
             onRestyle({
               fill: fillName,
             })
@@ -235,18 +321,19 @@ function NoteFillQuickActions({
     </jsx_Eo.Fragment>
   );
 }
+/** 选中便签或标题时显示的快捷操作条。 */
 function NoteQuickActions({
   spec: spec,
   onRestyle: onRestyle,
   onDelete: onDelete,
   onComment: onComment,
-}: Dynamic) {
+}: NoteQuickActionsProps) {
   useUiLocale();
-  let textStyle = annotationTextStyle(spec),
+  let textStyle: AnnotationTextStyle = annotationTextStyle(spec),
     isDesignNote = spec.spec !== undefined,
     isCoarsePointer =
       typeof window !== "undefined" &&
-      (window as Dynamic).matchMedia("(pointer: coarse)").matches;
+      window.matchMedia("(pointer: coarse)").matches;
   if (isDesignNote) {
     if (onComment == null && !isCoarsePointer) return null;
     return (
@@ -258,7 +345,7 @@ function NoteQuickActions({
               icon={"ChatAdd"}
               title={uiMessage("inspector.annotationQuickActions.commentOnThisNote")}
               aria-label={uiMessage("inspector.annotationQuickActions.comment")}
-              onClick={(event?: Dynamic): Dynamic =>
+              onClick={(event: React.MouseEvent<HTMLButtonElement>): void =>
                 onComment(event.currentTarget)
               }
             />
@@ -319,7 +406,7 @@ function NoteQuickActions({
               icon={"ChatAdd"}
               title={uiMessage("inspector.annotationQuickActions.commentOnThisNote")}
               aria-label={uiMessage("inspector.annotationQuickActions.comment")}
-              onClick={(event?: Dynamic): Dynamic =>
+              onClick={(event: React.MouseEvent<HTMLButtonElement>): void =>
                 onComment(event.currentTarget)
               }
             />
@@ -340,28 +427,29 @@ function NoteQuickActions({
     </jsx_Eo.Fragment>
   );
 }
+/** 正在编辑文字时显示的便签快捷操作条。 */
 function EditingNoteQuickActions({
   spec: spec,
   onRestyle: onRestyle,
   onComment: onComment,
-}: Dynamic) {
+}: EditingNoteQuickActionsProps) {
   useUiLocale();
   if (spec.spec !== undefined) return null;
-  let textStyle = annotationTextStyle(spec),
+  let textStyle: AnnotationTextStyle = annotationTextStyle(spec),
     [, setSelectionTick] = (0, react_RB.useState)(0);
   (0, react_RB.useEffect)(() => {
     let refreshSelection = () =>
       setSelectionTick((tick) => tick + 1);
-    (document as Dynamic).addEventListener("selectionchange", refreshSelection);
-    (document as Dynamic).addEventListener("keyup", refreshSelection);
+    document.addEventListener("selectionchange", refreshSelection);
+    document.addEventListener("keyup", refreshSelection);
     return () => {
-      (document as Dynamic).removeEventListener("selectionchange", refreshSelection);
-      (document as Dynamic).removeEventListener("keyup", refreshSelection);
+      document.removeEventListener("selectionchange", refreshSelection);
+      document.removeEventListener("keyup", refreshSelection);
     };
   }, []);
   let formattingState = getNoteFormattingState(document, textStyle),
     withRefresh =
-      (action?: Dynamic): Dynamic =>
+      (action: () => void): (() => void) =>
       () => {
         action();
         setSelectionTick((tick) => tick + 1);
@@ -411,7 +499,7 @@ function EditingNoteQuickActions({
               icon: "ListNumbered",
             },
           ]}
-          onChange={(listChoice?: Dynamic): Dynamic =>
+          onChange={(listChoice: string): void =>
             withRefresh(() => {
               listChoice === "none"
                 ? formattingState.ul
@@ -433,10 +521,10 @@ function EditingNoteQuickActions({
               icon={"ChatAdd"}
               title={uiMessage("inspector.annotationQuickActions.commentOnThisNote")}
               aria-label={uiMessage("inspector.annotationQuickActions.comment")}
-              onPointerDown={(event?: Dynamic): Dynamic =>
+              onPointerDown={(event: React.PointerEvent): void =>
                 event.preventDefault()
               }
-              onClick={(event?: Dynamic): Dynamic =>
+              onClick={(event: React.MouseEvent<HTMLButtonElement>): void =>
                 onComment(event.currentTarget)
               }
             />
@@ -445,6 +533,7 @@ function EditingNoteQuickActions({
     </span>
   );
 }
+/** 选中形状、图片或视频时显示的快捷操作条。 */
 function CanvasObjectQuickActions({
   spec: spec,
   onRecolor: onRecolor,
@@ -454,19 +543,19 @@ function CanvasObjectQuickActions({
   onCrop: onCrop,
   cropReason: cropReason,
   clip: clip,
-}: Dynamic) {
+}: CanvasObjectQuickActionsProps) {
   useUiLocale();
-  let clipCssRef = (0, react_RB.useRef)([]);
+  let clipCssRef = react_RB.useRef<Array<{ prop: string; value: string | null }>>([]);
   if (
     spec.kind === "image" &&
     spec.video !== undefined &&
     clip !== undefined
   ) {
     let clipCssIo = {
-        get: (prop?: Dynamic): Dynamic => spec.css?.[prop],
-        set: (cssEntries?: Dynamic, isLive?: Dynamic): Dynamic => {
+        get: (prop: string): string | undefined => spec.css?.[prop],
+        set: (cssEntries: Array<[string, string | null | undefined]>, isLive?: boolean): void => {
           clipCssRef.current = cssEntries.map(
-            ([propName, cssValue]: Dynamic): Dynamic => ({
+            ([propName, cssValue]: [string, string | null | undefined]) => ({
               prop: propName,
               value: cssValue ?? null,
             }),
@@ -475,13 +564,13 @@ function CanvasObjectQuickActions({
         },
         settle: () => clip.onCss(clipCssRef.current, false),
       },
-      pickReplacementFile = () => {
-        let fileInput = (document as Dynamic).createElement("input");
+      pickReplacementFile = (): void => {
+        let fileInput = document.createElement("input");
         fileInput.type = "file";
         fileInput.accept =
           VideoMp4VideoWebmVideoQuicktimeMovValue + ",image/*";
         fileInput.hidden = true;
-        (document as Dynamic).body.appendChild(fileInput);
+        document.body.appendChild(fileInput);
         fileInput.addEventListener("cancel", () => fileInput.remove());
         fileInput.onchange = () => {
           let pickedFile = fileInput.files?.[0];
@@ -495,7 +584,7 @@ function CanvasObjectQuickActions({
         <SessionStripGroup>
           <VideoPlayControl
             find={() =>
-              (document as Dynamic).querySelector(
+              document.querySelector(
                 SessionArtboardStateEscape(spec.id),
               )
             }
@@ -522,7 +611,7 @@ function CanvasObjectQuickActions({
               icon={"ChatAdd"}
               title={uiMessage("inspector.annotationQuickActions.commentOnThisVideo")}
               aria-label={uiMessage("inspector.annotationQuickActions.comment")}
-              onClick={(event?: Dynamic): Dynamic =>
+              onClick={(event: React.MouseEvent<HTMLButtonElement>): void =>
                 onComment(event.currentTarget)
               }
             />)}
@@ -535,7 +624,7 @@ function CanvasObjectQuickActions({
             />)}
         </SessionStripGroup>
         {typeof window !== "undefined" &&
-          (window as Dynamic).matchMedia("(pointer: coarse)").matches && (<jsx_Eo.Fragment>
+          window.matchMedia("(pointer: coarse)").matches && (<jsx_Eo.Fragment>
               <SessionStripDivider />
               <SessionStripGroup>
                 <SessionStripButton
@@ -568,7 +657,7 @@ function CanvasObjectQuickActions({
     ),
     isCoarsePointer =
       typeof window !== "undefined" &&
-      (window as Dynamic).matchMedia("(pointer: coarse)").matches;
+      window.matchMedia("(pointer: coarse)").matches;
   return (
     <jsx_Eo.Fragment>
       {!isImage && (<SessionStripGroup>
@@ -578,7 +667,7 @@ function CanvasObjectQuickActions({
             paint={customPaint ?? annotationColor(spec.kind, colorName)}
             swatches={colorSwatches}
             value={customPaint !== undefined ? null : colorName}
-            onSwatch={(swatchName?: Dynamic): Dynamic =>
+            onSwatch={(swatchName: string): void =>
               onRecolor(swatchName === "default" ? "default" : swatchName)
             }
             editsAreUndoSteps={true}
@@ -608,7 +697,7 @@ function CanvasObjectQuickActions({
                 isImage ? (uiMessage("inspector.annotationQuickActions.commentOnThis", { mediaKind: String(spec.kind === "image" && spec.video !== undefined ? (uiMessage("inspector.annotationQuickActions.video")) : (uiMessage("inspector.annotationQuickActions.picture"))) })) : (uiMessage("inspector.annotationQuickActions.commentOnThisShape"))
               }
               aria-label={uiMessage("inspector.annotationQuickActions.comment")}
-              onClick={(event?: Dynamic): Dynamic =>
+              onClick={(event: React.MouseEvent<HTMLButtonElement>): void =>
                 onComment(event.currentTarget)
               }
             />
@@ -643,6 +732,7 @@ export {
   react_RB,
   TextSelectionCount,
 };
+/** 等平台常量就绪后填入便签字号预设；返回清理函数。 */
 export function installPropertiesAnnotationQuickActions(): () => void {
   return () => {
     
