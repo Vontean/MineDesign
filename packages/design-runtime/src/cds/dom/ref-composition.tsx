@@ -1,30 +1,34 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import type { ActivityBoundaryProps } from "../../contracts/ui";
 import type * as React from "react";
-/** Restored application module; prepare first, initialize in original order. */
-import { asElement, initializeHooksStableCallback, initializeStableCallbackReact, useStableCallback } from "../hooks/stable-callback";
-import { load_react, load_react_jsx_runtime } from "../../dependencies";
-import { initializeOnce, toModuleNamespace } from "../../module-helpers";
+import * as reactDomRefComposition from "react";
+import * as reactForActivityBoundary from "react";
+import * as reactForDisabledContext from "react";
+import * as jsxDomRefComposition from "react/jsx-runtime";
+import * as jsxForDisabledContext from "react/jsx-runtime";
+import { asElement, useStableCallback } from "../hooks/stable-callback";
 
-var reactDomRefComposition: typeof React;
-var initializeDomRefComposition: () => void;
-var HttpWwwW3Org1999XhtmlValue: string;
-var HttpWwwW3Org2000SvgValue: string;
-var initializeXmlNamespaceUris: () => void;
-var reactForActivityBoundary: typeof React;
-var jsxDomRefComposition: typeof import("react/jsx-runtime");
-var ActivityVisibilityContext: React.Context<Set<Element> | null>;
-var initializeActivityVisibilityContext: () => void;
-var DomRefCompositionEventRestoreAllState: {
+export const HttpWwwW3Org1999XhtmlValue = "http://www.w3.org/1999/xhtml";
+export const HttpWwwW3Org2000SvgValue = "http://www.w3.org/2000/svg";
+export const ActivityVisibilityContext =
+  reactForActivityBoundary.createContext<Set<Element> | null>(null);
+export let DomRefCompositionEventRestoreAllState: {
   event: Event;
   restoreAll: () => void;
-} | null;
-var DomRefCompositionDragendDropPointerdownValues: string[];
-var initializeDomEventRestoreState: () => void;
-var reactForDisabledContext: typeof React;
-var jsxForDisabledContext: typeof import("react/jsx-runtime");
-var DisabledContext: React.Context<boolean>;
-var initializeDisabledContext: () => void;
+} | null = null;
+export const DomRefCompositionDragendDropPointerdownValues = [
+  "dragend",
+  "drop",
+  "pointerdown",
+];
+export const DisabledContext = reactForDisabledContext.createContext(false);
+
+/** 引用工具常量已提升为模块声明，保留空初始化供旧调用方使用。 */
+export function initializeDomRefComposition(): void {}
+export function initializeXmlNamespaceUris(): void {}
+export function initializeActivityVisibilityContext(): void {}
+export function initializeDomEventRestoreState(): void {}
+export function initializeDisabledContext(): void {}
 function assignRef<Element>(
   ref: React.Ref<Element> | undefined,
   node: Element | null,
@@ -224,82 +228,19 @@ function handleModalCatcherDismissal(
 }
 export {
   ActivityBoundary,
-  ActivityVisibilityContext,
   assignRef,
   companionModalCatcher,
-  DisabledContext,
-  DomRefCompositionDragendDropPointerdownValues,
-  DomRefCompositionEventRestoreAllState,
   elementNamespace,
   handleModalCatcherDismissal,
   hasDisplayNoneAncestor,
   hasOpenChildOverlay,
-  HttpWwwW3Org1999XhtmlValue,
-  HttpWwwW3Org2000SvgValue,
-  initializeDomRefComposition,
-  initializeXmlNamespaceUris,
-  initializeActivityVisibilityContext,
-  initializeDomEventRestoreState,
-  initializeDisabledContext,
   isHtmlElement,
   isSvgElement,
-  jsxDomRefComposition,
-  jsxForDisabledContext,
   mergeRefs,
   preventModalCatcherMouseFocus,
   preventModalCatcherPointerFocus,
-  reactDomRefComposition,
-  reactForActivityBoundary,
-  reactForDisabledContext,
   shouldPreventModalCatcherFocus,
   useCloseOnHiddenActivity,
   useEventRef,
   useMergedRefs,
 };
-export function installCdsDomRefComposition(): () => void {
-  return () => {
-    initializeDomRefComposition = initializeOnce(() => {
-      initializeStableCallbackReact();
-      reactDomRefComposition = toModuleNamespace(
-        load_react(),
-      );
-    });
-    initializeXmlNamespaceUris = initializeOnce(() => {
-      HttpWwwW3Org1999XhtmlValue = "http://www.w3.org/1999/xhtml";
-      HttpWwwW3Org2000SvgValue = "http://www.w3.org/2000/svg";
-    });
-    initializeActivityVisibilityContext = initializeOnce(() => {
-      "use client";
-
-      initializeXmlNamespaceUris();
-      reactForActivityBoundary = toModuleNamespace(
-        load_react(),
-      );
-      jsxDomRefComposition = toModuleNamespace(
-        load_react_jsx_runtime(),
-      );
-      ActivityVisibilityContext = (0,
-      reactForActivityBoundary.createContext)<Set<Element> | null>(null);
-    });
-    initializeDomEventRestoreState = initializeOnce(() => {
-      initializeHooksStableCallback();
-      DomRefCompositionEventRestoreAllState = null;
-      DomRefCompositionDragendDropPointerdownValues = [
-        "dragend",
-        "drop",
-        "pointerdown",
-      ];
-    });
-    initializeDisabledContext = initializeOnce(() => {
-      "use client";
-
-      reactForDisabledContext = toModuleNamespace(
-        load_react(),
-      );
-      jsxForDisabledContext = toModuleNamespace(
-        load_react_jsx_runtime(),
-      );
-      DisabledContext = (0, reactForDisabledContext.createContext)(false);
-    });
-  };
-}
