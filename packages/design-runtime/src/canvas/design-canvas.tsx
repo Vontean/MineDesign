@@ -269,6 +269,10 @@ function useCanvasSaveState(
     [localDirty, synced, value],
   );
 }
+/**
+ * 画布编辑器入口。输入当前作品文件路径、素材能力与文档；
+ * 输出整块画布界面，并在保存、导出、协作与预览失败时通过宿主现有通道反馈。
+ */
 function DesignCanvas({
   filePath: filePath,
   assets: assets,

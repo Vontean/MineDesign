@@ -332,6 +332,10 @@ interface CanvasInteractionLayerProps {
   artboardPicking: boolean;
 }
 
+/**
+ * 画布交互层：渲染画板槽位、选择框、拖放与评论覆盖层。
+ * 输入见 CanvasInteractionLayerProps；不抛错，失败通过画Toast/宿主通道反馈。
+ */
 function CanvasInteractionLayer(props: CanvasInteractionLayerProps) {
   useUiLocale();
   let {
