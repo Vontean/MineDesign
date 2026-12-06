@@ -62,11 +62,10 @@ function recordKeyboardContextMenu(
   isOpen?: boolean,
   eventDetails?: OverlayChangeDetails,
 ): void {
-  if (eventDetails === undefined || trigger === undefined) return;
-  eventDetails.isCanceled ||
-    (isOpen && isKeyboardContextMenu(eventDetails.event)
-      ? SheetsScrollAreaElementCache.set(trigger, true)
-      : SheetsScrollAreaElementCache.delete(trigger));
+  eventDetails!.isCanceled ||
+    (isOpen && isKeyboardContextMenu(eventDetails!.event)
+      ? SheetsScrollAreaElementCache.set(trigger!, true)
+      : SheetsScrollAreaElementCache.delete(trigger!));
 }
 function useKeyboardContextMenuFocus(
   popupRef?: React.RefObject<HTMLElement | null>,
@@ -127,10 +126,7 @@ function registerOpenerReturn(
   popupElement?: Element | null,
   resolveOpener?: () => HTMLElement | null,
 ): void {
-  popupElement !== null &&
-    popupElement !== undefined &&
-    resolveOpener !== undefined &&
-    openerResolverByPopup.set(popupElement, resolveOpener);
+  openerResolverByPopup.set(popupElement!, resolveOpener!);
 }
 function openerReturnChain(startElement?: Element | null): HTMLElement[] {
   let items: HTMLElement[] = [],
@@ -355,10 +351,10 @@ function useInnerOverlayRegistration(overlay?: InnerOverlay): void {
     overlayRef.current = overlay;
   }, [overlay]);
   React.useEffect((): (() => void) | void => {
-    if (value !== null && overlayRef.current)
+    if (value !== null)
       return value.register({
-        isOpen: (): boolean => overlayRef.current?.isOpen() ?? false,
-        close: (): void => overlayRef.current?.close(),
+        isOpen: (): boolean => overlayRef.current!.isOpen(),
+        close: (): void => overlayRef.current!.close(),
       });
   }, [value]);
 }

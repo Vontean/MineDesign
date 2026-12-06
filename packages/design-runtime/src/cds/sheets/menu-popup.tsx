@@ -388,34 +388,32 @@ function MobileSheetsPopoverSheetContent({
   children?: React.ReactNode;
 }): React.ReactElement {
   useUiLocale();
-  let { chrome: value } = sheetPopup;
+  let value = sheetPopup.chrome as import("../../contracts/ui").SheetChrome;
   return (
     <SheetStackContext.Provider value={sheetPopup.stack as unknown as SheetStackState | null}>
-      {value && <value.Handle />}
-      {value && (
-        <value.Body
-          className={cn(
-            className,
-            "h-auto max-h-none min-h-0 w-full min-w-0 max-w-none flex-auto",
-          )}
+      <value.Handle />
+      <value.Body
+        className={cn(
+          className,
+          "h-auto max-h-none min-h-0 w-full min-w-0 max-w-none flex-auto",
+        )}
+      >
+        <div
+          ref={bodyRef}
+          tabIndex={-1}
+          data-cds-popover-body={""}
+          {...{
+            [sheetScrollAttribute]: "",
+          }}
+          className={bodyClassName}
         >
-          <div
-            ref={bodyRef}
-            tabIndex={-1}
-            data-cds-popover-body={""}
-            {...{
-              [sheetScrollAttribute]: "",
-            }}
-            className={bodyClassName}
-          >
-            {children}
-          </div>
-          {React.createElement(value.DismissButton as React.ElementType, {
-            as: npm_Popover_$f.Close,
-            label: closeLabel,
-          })}
-        </value.Body>
-      )}
+          {children}
+        </div>
+        {React.createElement(value.DismissButton as React.ElementType, {
+          as: npm_Popover_$f.Close,
+          label: closeLabel,
+        })}
+      </value.Body>
     </SheetStackContext.Provider>
   );
 }

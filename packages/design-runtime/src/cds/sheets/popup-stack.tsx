@@ -59,7 +59,7 @@ const SheetStateContext: React.Context<SheetStateValue> =
   React.createContext<SheetStateValue>(SheetsPopupStackSheetPendingCoveredConfig);
 const SheetPopupBridgeContext: React.Context<((token: object) => () => void) | null> =
   React.createContext<((token: object) => () => void) | null>(null);
-const getInertPropsValue: ReturnType<typeof getInertProps> = getInertProps(true);
+let getInertPropsValue: ReturnType<typeof getInertProps>;
 const SheetsPopupStackDelayMs: number = 600;
 let sheetActivityListenersInstalled: boolean = false;
 const SheetsPopupStackSubscribers: Set<() => void> = new Set();
@@ -597,6 +597,7 @@ function initializeSheetsPopupStack(): void {
   initializeSheetsKeyboardViewport();
   initializeSheetsLayout();
   initializeSheetsPresentation();
+  getInertPropsValue = getInertProps(true);
 }
 export {
   getInertPropsValue,
