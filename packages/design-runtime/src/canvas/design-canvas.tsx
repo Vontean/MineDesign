@@ -186,6 +186,7 @@ import {
   defaultCanvasCamera,
   useFullscreenPlaybackState,
   useFullscreenViewport,
+  type Camera,
   useInlinePlaybackControls,
   useInlinePlaybackEscape,
   useInlinePlaybackState,
@@ -3248,8 +3249,8 @@ function DesignCanvas({
   let fitArtboardsInViewport: Dynamic = (0, React.useCallback)(
     (input?: Dynamic): Dynamic =>
       cameraController.glide(
-        (artboard: Artboard): Dynamic =>
-          isArtboardInViewport(artboard, input, canvasViewport()),
+        (camera: Camera): Dynamic =>
+          isArtboardInViewport(camera, input, canvasViewport()),
       ),
     [cameraController, canvasViewport],
   );
