@@ -43,6 +43,3 @@ function openPreviewExternalLink(
 export {
   openPreviewExternalLink,
 };
-export function installPlatformLinkNavigation(): () => void {
-  return () => {};
-}

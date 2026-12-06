@@ -24,6 +24,3 @@ export {
   isEmulator,
   PlatformEmulatorResolvedValue,
 };
-export function installPlatformEmulator(): () => void {
-  return () => {};
-}

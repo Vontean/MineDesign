@@ -18,21 +18,17 @@ import { installPlatformPublish } from "./platform/publish";
 import { installPlatformDocumentTheme } from "./platform/document-theme";
 import { installPlatformDocumentCompilation } from "./platform/document-compilation";
 import { installPlatformComments } from "./platform/comments";
-import { installPlatformEmulator } from "./platform/emulator";
 import { installPlatformImageProcessing } from "./platform/image-processing";
 import { installPlatformImageUpload } from "./platform/image-upload";
 import { installPlatformBlobCache } from "./platform/blob-cache";
 import { installPlatformEditCount } from "./platform/edit-count";
 import { installPlatformDatabaseDocumentStore } from "./platform/database-document-store";
-import { installPlatformDatabaseRuntime } from "./platform/database-runtime";
 import { installPlatformUserCapabilities } from "./platform/user-capabilities";
 import { installPlatformDocumentStash } from "./platform/document-stash";
-import { installPlatformDocumentStore } from "./platform/document-store";
 import { installPlatformProjectPaths } from "./platform/project-paths";
 import { installPlatformSha256 } from "./platform/sha256";
 import { installPlatformFileContent } from "./platform/file-content";
 import { installPlatformCssSanitization } from "./platform/css-sanitization";
-import { installPlatformLinkNavigation } from "./platform/link-navigation";
 import { installPlatformRateLimiter } from "./platform/rate-limiter";
 import { installEditorAccessibilityAnnouncer } from "./editor/accessibility/announcer";
 import { installEditorColorContrast } from "./editor/color/contrast";
@@ -66,7 +62,6 @@ import { installPlatformAccessRetry } from "./platform/access-retry";
 import { installPlatformFilesHotReload } from "./platform/files-hot-reload";
 import { installPlatformMigrationState } from "./platform/migration-state";
 import { installPlatformMigrationInput } from "./platform/migration-input";
-import { installPlatformTombstoneActions } from "./platform/tombstone-actions";
 import { installPlatformDesignDocumentAdapter } from "./platform/design-document-adapter";
 import { installPlatformIdleScheduler } from "./platform/idle-scheduler";
 import { installEditorChromeSaveStatus } from "./editor/chrome/save-status";
@@ -406,21 +401,17 @@ export function createDesignRuntime(
     installPlatformDocumentTheme(),
     installPlatformDocumentCompilation(),
     installPlatformComments(),
-    installPlatformEmulator(),
     installPlatformImageProcessing(),
     installPlatformImageUpload(),
     installPlatformBlobCache(),
     installPlatformEditCount(),
     installPlatformDatabaseDocumentStore(),
-    installPlatformDatabaseRuntime(),
     installPlatformUserCapabilities(),
     installPlatformDocumentStash(),
-    installPlatformDocumentStore(),
     installPlatformProjectPaths(),
     installPlatformSha256(),
     installPlatformFileContent(),
     installPlatformCssSanitization(),
-    installPlatformLinkNavigation(),
     installPlatformRateLimiter(),
     installEditorAccessibilityAnnouncer(),
     installEditorColorContrast(),
@@ -454,7 +445,6 @@ export function createDesignRuntime(
     installPlatformFilesHotReload(),
     installPlatformMigrationState(),
     installPlatformMigrationInput(),
-    installPlatformTombstoneActions(),
     installPlatformDesignDocumentAdapter(),
     installPlatformIdleScheduler(),
     installEditorChromeSaveStatus(),
