@@ -8,7 +8,7 @@ const recorded = {
   dynamic: 41826,
   explicitAny: 57,
   tscErrors: 104,
-  longFiles: 113,
+  longFiles: 112,
   installExports: 398,
 };
 
