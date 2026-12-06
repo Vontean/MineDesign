@@ -38,6 +38,8 @@ export interface AlertProps {
   role?: "status" | "alert" | "none";
   composerCalibration?: boolean | ComposerKeyline;
   className?: string;
+  /** 覆盖警告图标名；默认使用 cds 的本地化取法。 */
+  warningIconName?: string;
   "data-testid"?: string;
   children?: React.ReactNode;
 }
@@ -182,6 +184,7 @@ export function Alert({
   role,
   composerCalibration,
   className,
+  warningIconName,
   "data-testid": dataTestid,
   children,
 }: AlertProps): React.ReactElement {
@@ -308,7 +311,7 @@ export function Alert({
           )}
         >
           {hasCustomIcon ? (icon as React.ReactNode) : (<Icon
-              name={ComponentsCounterIconNames[resolvedVariant as "neutral" | "warning" | "danger"]}
+              name={resolvedVariant === "warning" && warningIconName !== undefined ? warningIconName : ComponentsCounterIconNames[resolvedVariant as "neutral" | "warning" | "danger"]}
               size={"auto"}
             />)}
         </span>)}

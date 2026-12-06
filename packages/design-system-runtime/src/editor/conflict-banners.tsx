@@ -12,6 +12,7 @@ import { isAdditionalMarkdownPath } from "../model/file-table";
 import { toModuleNamespace } from "../module-helpers";
 import { Button } from "../ui/buttons";
 import { Alert } from "@minedesign/cds/components/counter";
+import { designSystemCalloutVariants } from "@minedesign/cds/editor-variants/callout";
 
 const reactConflictBanners: typeof import("react") = toModuleNamespace(
   loadReactNamespace(),
@@ -278,7 +279,7 @@ function FileConflictBanner({
       className={"ds-flagged-file flex flex-col gap-xs"}
       data-testid={"ds-flagged-" + flag.path}
     >
-      {[<Alert
+      {[<Alert {...designSystemCalloutVariants}
           variant={"warning"}
           role={"status"}
           action={
@@ -338,7 +339,7 @@ function StuckSaveBanner({
   useUiLocale();
   return (
     <div className={"ds-stuck-save"} data-testid={"ds-stuck-save"}>
-      <Alert
+      <Alert {...designSystemCalloutVariants}
         variant={"warning"}
         role={"status"}
         action={

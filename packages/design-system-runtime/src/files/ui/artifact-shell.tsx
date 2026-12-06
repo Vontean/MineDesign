@@ -17,6 +17,7 @@ import { Button } from "../../ui/buttons";
 import { AppDesignProvider } from "../../ui/commit-text-input";
 import { reactForUiDisclosure } from "../../ui/disclosure";
 import { Alert } from "@minedesign/cds/components/counter";
+import { designSystemCalloutVariants } from "@minedesign/cds/editor-variants/callout";
 import { PanedLayout } from "../../ui/side-panels";
 import { useToastBridge as R_useToastBridge } from "../../ui/toasts";
 import { ToolbarTabs } from "../../ui/toolbar-tabs";
@@ -94,7 +95,7 @@ function LocalStashRecoveryOffer<Seed>({
   return (
     <div data-mc-chrome={""} role={"status"} className={"shrink-0"}>
       {value ? (<div className={"px-md pt-md"}>
-          <Alert
+          <Alert {...designSystemCalloutVariants}
             variant={"warning"}
             role={"none"}
             action={

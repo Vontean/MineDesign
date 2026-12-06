@@ -95,6 +95,7 @@ import { reactArtifactRoot } from "../../ui/disclosure";
 import { Spinner } from "@minedesign/cds/components/spinner";
 import { FileDropOverlay, useFileDrop } from "../../ui/file-drop";
 import { Alert } from "@minedesign/cds/components/counter";
+import { designSystemCalloutVariants } from "@minedesign/cds/editor-variants/callout";
 import { Icon } from "../../ui/interactions";
 import { TextLink } from "../../ui/links";
 import { CdsRoot } from "../../ui/overlays";
@@ -2656,7 +2657,7 @@ function DesignSystemApp(): React.ReactElement {
                     />
                   ) : null, liveBootNotice !== undefined ? (
                     <div {...UNCOMMENTABLE_PROPS}>
-                      <Alert
+                      <Alert {...designSystemCalloutVariants}
                         variant={"neutral"}
                         role={"status"}
                         data-testid={"ds-move-status"}

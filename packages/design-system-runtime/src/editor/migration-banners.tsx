@@ -15,6 +15,7 @@ import { artifactHealth } from "../telemetry/health";
 import { DisabledReasonTooltip } from "../ui/avatars";
 import { Button } from "../ui/buttons";
 import { Alert } from "@minedesign/cds/components/counter";
+import { designSystemCalloutVariants } from "@minedesign/cds/editor-variants/callout";
 import { CdsRoot } from "../ui/overlays";
 
 const reactMigrationBanners: typeof import("react") = toModuleNamespace(
@@ -395,7 +396,7 @@ function MigrationCleanupBanner({
   }
   return (
     <div {...UNCOMMENTABLE_PROPS}>
-      <Alert
+      <Alert {...designSystemCalloutVariants}
         variant={"neutral"}
         icon={null}
         {...(editingDisabled

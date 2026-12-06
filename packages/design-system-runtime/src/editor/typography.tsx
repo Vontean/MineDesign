@@ -23,6 +23,7 @@ import { toModuleNamespace } from "../module-helpers";
 import { Button } from "../ui/buttons";
 import { TooltipWrapper } from "../ui/color/gradient-stops";
 import { Alert } from "@minedesign/cds/components/counter";
+import { designSystemCalloutVariants } from "@minedesign/cds/editor-variants/callout";
 import { Icon } from "../ui/interactions";
 import { PropertyNumberInput } from "../ui/number-controls";
 import { CdsRoot } from "../ui/overlays";
@@ -80,7 +81,7 @@ function MissingFontNotice({
   let value: boolean = missing.length === 1;
   return (
     <div className={"contents"} {...UNCOMMENTABLE_PROPS}>
-      <Alert
+      <Alert {...designSystemCalloutVariants}
         variant={"warning"}
         className={"mx-[var(--pp-gutter-l)] my-sm"}
         data-testid={"ds-fonts-missing"}
