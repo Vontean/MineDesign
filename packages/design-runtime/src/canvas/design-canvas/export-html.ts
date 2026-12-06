@@ -4,7 +4,7 @@ import { reportExportEvent } from "../../editor/capture/analytics";
 import { maxExportFileBytes } from "../../platform/host-downloads";
 import { exportBaseFileName } from "../../editor/capture/file-names";
 import { collectArtboardFontDescriptors } from "../../export/font-usage";
-import { ExportHtmlError, produceStandaloneHtmlExport, selectHtmlExportArtboards } from "../../export/html-producer";
+import { ExportHtmlError, produceStandaloneHtmlExport, selectHtmlExportArtboards, type HtmlExportManifest } from "../../export/html-producer";
 import { classifyHtmlDelivery, type DeliveryResult } from "../../editor/capture/outcomes";
 import { designAnalyticsEvents, reportExportOutcome } from "../../platform/health-and-analytics";
 import { isLoadingArtboardHtml } from "../../platform/design-document-adapter";
@@ -60,7 +60,7 @@ async function buildCanvasHtml({
   }
 
   for (const entry of artboards.current.values()) await entry.flushPending();
-  const selection = selectHtmlExportArtboards(manifest.current, activePage.current, playPreview.current);
+  const selection = selectHtmlExportArtboards(manifest.current as unknown as HtmlExportManifest, activePage.current, playPreview.current);
   const fontLoads = importerReady
     ? await collectExportFonts(artboards.current, selection.artboards.map((artboard: { file: string }) => artboard.file))
     : undefined;
