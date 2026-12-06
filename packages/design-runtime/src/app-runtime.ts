@@ -108,9 +108,7 @@ import { installEditorInsertTargets } from "./editor/insert/targets";
 import { installEditorCssEditValidation } from "./editor/css/edit-validation";
 import { installEditorPickerHiddenTags } from "./editor/picker/hidden-tags";
 import { installEditorSvgDrawing } from "./editor/svg/drawing";
-import { installEditorPickerRuntimeScript } from "./editor/picker/runtime-script";
 import { installEditorPickerBridge } from "./editor/picker/bridge";
-import { installEditorPickerInspection } from "./editor/picker/inspection";
 import { installCanvasViewportStore } from "./canvas/viewport-store";
 import { installCollaborationSelectionPaths } from "./collaboration/selection-paths";
 import { installEditorSessionErrors } from "./editor/session/errors";
@@ -480,9 +478,7 @@ export function createDesignRuntime(
     installEditorCssEditValidation(),
     installEditorPickerHiddenTags(),
     installEditorSvgDrawing(),
-    installEditorPickerRuntimeScript(),
     installEditorPickerBridge(),
-    installEditorPickerInspection(),
     installCanvasViewportStore(),
     installCollaborationSelectionPaths(),
     installEditorSessionErrors(),
