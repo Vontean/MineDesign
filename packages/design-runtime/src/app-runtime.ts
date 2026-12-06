@@ -91,7 +91,6 @@ import { installEditorModelDomText } from "./editor/model/dom-text";
 import { installEditorModelLabels } from "./editor/model/labels";
 import { installEditorHtmlEscaping } from "./editor/html/escaping";
 import { installEditorTypographyFontVariants } from "./editor/typography/font-variants";
-import { installEditorSvgArrowProperties } from "./editor/svg/arrow-properties";
 import { installEditorInspectorStyleMetadata } from "./editor/inspector/style-metadata";
 import { installEditorInspectorElement } from "./editor/inspector/element";
 import { installEditorInspectorSelection } from "./editor/inspector/selection";
@@ -106,7 +105,6 @@ import { installEditorClipboardTemplateFlattening } from "./editor/clipboard/tem
 import { installEditorInsertTargets } from "./editor/insert/targets";
 import { installEditorCssEditValidation } from "./editor/css/edit-validation";
 import { installEditorPickerHiddenTags } from "./editor/picker/hidden-tags";
-import { installEditorSvgDrawing } from "./editor/svg/drawing";
 import { installEditorPickerBridge } from "./editor/picker/bridge";
 import { installCanvasViewportStore } from "./canvas/viewport-store";
 import { installCollaborationSelectionPaths } from "./collaboration/selection-paths";
@@ -192,7 +190,6 @@ import { installCanvasImageDecodeScheduler } from "./canvas/image-decode-schedul
 import { installCanvasAnnotationShapeStyle } from "./canvas/annotation-shape-style";
 import { installCanvasShape } from "./canvas/shape";
 import { installEditorHooksAlternateCursor } from "./editor/hooks/alternate-cursor";
-import { installEditorSvgArrowEditing } from "./editor/svg/arrow-editing";
 import { installEditorHooksElementAndDismissal } from "./editor/hooks/element-and-dismissal";
 import { installEditorCodeScriptLiterals } from "./editor/code/script-literals";
 import { installEditorCodeDesignColorTokens } from "./editor/code/design-color-tokens";
@@ -456,7 +453,6 @@ export function createDesignRuntime(
     installEditorModelLabels(),
     installEditorHtmlEscaping(),
     installEditorTypographyFontVariants(),
-    installEditorSvgArrowProperties(),
     installEditorInspectorStyleMetadata(),
     installEditorInspectorElement(),
     installEditorInspectorSelection(),
@@ -471,7 +467,6 @@ export function createDesignRuntime(
     installEditorInsertTargets(),
     installEditorCssEditValidation(),
     installEditorPickerHiddenTags(),
-    installEditorSvgDrawing(),
     installEditorPickerBridge(),
     installCanvasViewportStore(),
     installCollaborationSelectionPaths(),
@@ -557,7 +552,6 @@ export function createDesignRuntime(
     installCanvasAnnotationShapeStyle(),
     installCanvasShape(),
     installEditorHooksAlternateCursor(),
-    installEditorSvgArrowEditing(),
     installEditorHooksElementAndDismissal(),
     installEditorCodeScriptLiterals(),
     installEditorCodeDesignColorTokens(),
