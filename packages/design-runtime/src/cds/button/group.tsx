@@ -563,7 +563,7 @@ function restoreFlexInlineStyle(
   element.style.cssText = originalCssText;
 }
 function parsePixelLength(cssLength?: string): number {
-  return cssLength !== undefined && /^\d*\.?\d+px$/.test(cssLength) ? Number.parseFloat(cssLength) : 0;
+  return /^\d*\.?\d+px$/.test(cssLength as string) ? Number.parseFloat(cssLength as string) : 0;
 }
 function flexContentBounds(container: Element): number {
   let minLeft = Number.POSITIVE_INFINITY,
@@ -590,7 +590,7 @@ function flexContentBounds(container: Element): number {
     (Number.parseFloat(containerStyle.paddingRight) || 0)
   );
 }
-function ButtonGroup(groupProps: ButtonGroupLayoutProps = {}): React.ReactElement {
+function ButtonGroup(groupProps?: ButtonGroupLayoutProps): React.ReactElement {
   useUiLocale();
   let {
       variant = "spaced",
@@ -598,7 +598,7 @@ function ButtonGroup(groupProps: ButtonGroupLayoutProps = {}): React.ReactElemen
       children,
       size,
       buttonVariant = "secondary",
-    } = groupProps,
+    } = groupProps!,
     isSpacedHorizontal: boolean = variant === "spaced" && orientation === "horizontal",
     parsedChildren: ParsedButtonGroupChildren = React.useMemo(
       (): ParsedButtonGroupChildren => (isSpacedHorizontal ? parseButtonGroupChildren(children) : null),
@@ -654,22 +654,22 @@ function ButtonGroup(groupProps: ButtonGroupLayoutProps = {}): React.ReactElemen
       data-cds-collapsing={isCollapsible ? "" : undefined}
       data-collapsed={showsCollapsed ? "" : undefined}
     >
-      {showsCollapsed && parsedChildren !== null && parsedChildren !== "unrecognised" ? (<SplitButton
-          {...(parsedChildren.primary.iconOnly && parsedChildren.primary.icon !== undefined
+      {showsCollapsed ? (<SplitButton
+          {...((parsedChildren as ParsedButtonGroup).primary.iconOnly && (parsedChildren as ParsedButtonGroup).primary.icon !== undefined
             ? {
-                icon: parsedChildren.primary.icon,
-                "aria-label": parsedChildren.primary.label as string,
+                icon: (parsedChildren as ParsedButtonGroup).primary.icon,
+                "aria-label": (parsedChildren as ParsedButtonGroup).primary.label as string,
               }
             : {
-                label: parsedChildren.primary.label,
+                label: (parsedChildren as ParsedButtonGroup).primary.label,
               })}
-          variant={parsedChildren.primary.variant ?? buttonVariant}
+          variant={(parsedChildren as ParsedButtonGroup).primary.variant ?? buttonVariant}
           size={size}
-          pressed={parsedChildren.primary.pressed}
-          disabled={parsedChildren.primary.disabled}
-          onPrimaryClick={parsedChildren.primary.onClick}
-          items={parsedChildren.overflow}
-          className={groupProps.className}
+          pressed={(parsedChildren as ParsedButtonGroup).primary.pressed}
+          disabled={(parsedChildren as ParsedButtonGroup).primary.disabled}
+          onPrimaryClick={(parsedChildren as ParsedButtonGroup).primary.onClick}
+          items={(parsedChildren as ParsedButtonGroup).overflow}
+          className={groupProps!.className}
         />) : (<ButtonGroupLayout {...groupProps} />)}
     </span>
   );

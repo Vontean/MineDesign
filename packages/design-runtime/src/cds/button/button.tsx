@@ -132,8 +132,8 @@ const inlineInputClassName: string =
 const fieldBoxClassName: string = `rounded ${fieldSurfaceClassName} px-md py-sm transition duration-fast`;
 const fieldFocusWithinClassName: string = `${fieldBoxClassName} [&:hover:not(:focus-within):not([data-invalid]):not([data-disabled])]:shadow-field-hover focus-within:shadow-focus font-sans text-body text-primary`;
 function ButtonButtonPreventDefault(event?: React.SyntheticEvent): void {
-  event?.preventDefault();
-  event?.stopPropagation();
+  event!.preventDefault();
+  event!.stopPropagation();
 }
 function isButtonActivationKey(
   event: Pick<React.KeyboardEvent, "key">,
@@ -261,8 +261,8 @@ const Button: ForwardComponent<HTMLButtonElement, ButtonProps> = React.forwardRe
         )
       ) : null,
     tooltipTrigger = useTooltipTrigger(),
-    hasTooltip: boolean =
-      (isIconOnly && !!ariaLabel && tooltip !== false) ||
+    hasTooltip =
+      (isIconOnly && ariaLabel && tooltip !== false) ||
       groupIcon !== undefined,
     tooltipContent =
       groupIcon !== undefined

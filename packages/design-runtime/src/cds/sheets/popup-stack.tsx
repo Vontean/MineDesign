@@ -89,7 +89,7 @@ const SheetsPopupStackConcealedConfig: SheetRenderState = {
   concealed: true,
 };
 const SheetsPopupStackAt = (heightStack?: SheetStackEntry[]): boolean =>
-  heightStack?.at(-1)?.grows ?? true;
+  heightStack!.at(-1)?.grows ?? true;
 function useSheetStack(
   isOpen: boolean,
   actionsHandle?: React.Ref<PublicOverlayActions>,
@@ -177,7 +177,7 @@ function useSheetStack(
         return {
           set: (nextHeight?: number, nextGrows?: boolean): void => {
             callback() &&
-              ((state.height = Math.round(nextHeight ?? state.height)),
+              ((state.height = Math.round(nextHeight as number)),
               nextGrows !== undefined && (state.grows = nextGrows),
               setHeight(sheetStackMaxHeight(current)),
               setCanGrow(SheetsPopupStackAt(current)));

@@ -192,10 +192,9 @@ function useSheetSiblingsInert({
 }
 function canAnimateSheetUnmount(targetWindow?: Window): boolean {
   return (
-    !!targetWindow &&
-    !shouldSkipSheetAnimation(targetWindow) &&
+    !shouldSkipSheetAnimation(targetWindow!) &&
     !prefersReducedMotion() &&
-    targetWindow.document.visibilityState !== "hidden"
+    targetWindow!.document.visibilityState !== "hidden"
   );
 }
 function deferSheetInertRemoval(
@@ -363,9 +362,11 @@ function MobileSheetsPopoverSheetBackdrop({
   return (
     <npm_Popover_$f.Backdrop
       data-presentation={"sheet"}
-      data-sheet-scrim={sheetPopup.frame?.dismiss && "treeId" in sheetPopup.frame ? (sheetPopup.frame as { treeId?: string }).treeId : undefined}
+      data-sheet-scrim={
+        (sheetPopup.frame as { treeId?: string } | null | undefined)?.treeId
+      }
       className={
-        (sheetPopup.state?.depth ?? 0) > 0
+        sheetPopup.state!.depth > 0
           ? transparentBackdropClassName
           : sheetBackdropClassName
       }
@@ -426,9 +427,11 @@ function MobileSheetsComboboxSheetBackdrop({
   return (
     <npm_Combobox_Yi.Backdrop
       data-presentation={"sheet"}
-      data-sheet-scrim={sheetPopup.frame?.dismiss && "treeId" in sheetPopup.frame ? (sheetPopup.frame as { treeId?: string }).treeId : undefined}
+      data-sheet-scrim={
+        (sheetPopup.frame as { treeId?: string } | null | undefined)?.treeId
+      }
       className={
-        (sheetPopup.state?.depth ?? 0) > 0
+        sheetPopup.state!.depth > 0
           ? transparentBackdropClassName
           : sheetBackdropClassName
       }
@@ -678,7 +681,7 @@ const MenuSheetPopup = React.forwardRef<HTMLDivElement, MenuPopupProps>(function
       },
       animationFrameId: number | undefined = defaultView?.requestAnimationFrame(measureWhenIdle),
       mutationObserver: MutationObserver | null =
-        defaultView !== null && defaultView !== undefined &&
+        defaultView !== null &&
         typeof defaultView.MutationObserver !== "undefined"
           ? new defaultView.MutationObserver(
               (mutations: MutationRecord[]): void => {
@@ -726,7 +729,6 @@ const MenuSheetPopup = React.forwardRef<HTMLDivElement, MenuPopupProps>(function
     let defaultView = sheetElement.ownerDocument.defaultView;
     if (
       defaultView === null ||
-      defaultView === undefined ||
       typeof defaultView.MutationObserver === "undefined"
     )
       return;

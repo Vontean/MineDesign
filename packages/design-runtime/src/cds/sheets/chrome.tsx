@@ -220,7 +220,7 @@ function sheetMutationIsScrollOnly(
   let scrollSelector = `[${sheetScrollAttribute}]`,
     addedCount = 0,
     removedCount = 0;
-  for (let mutation of mutations ?? []) {
+  for (let mutation of mutations!) {
     let target = mutation.target,
       mutationElement: Element | null =
         target.nodeType === Node.ELEMENT_NODE ? (target as Element) : (target.parentElement);
@@ -295,9 +295,8 @@ function sheetFocusedElementBottom(
     return 0;
   let position = defaultView.getComputedStyle(focusedElement).position;
   if (position === "absolute" || position === "fixed") return 0;
-  let overflow = 0,
-    currentElement: Element | null = focusedElement;
-  while (currentElement !== null && currentElement !== element) {
+  let overflow = 0;
+  for (let currentElement: Element = focusedElement; currentElement !== element; ) {
     let parentElement: Element | null = currentElement.parentElement;
     if (parentElement === null) break;
     let style = defaultView.getComputedStyle(parentElement),

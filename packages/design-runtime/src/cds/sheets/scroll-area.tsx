@@ -76,11 +76,10 @@ function useKeyboardContextMenuFocus(
     let index = 0,
       count = 3,
       callback = (): void => {
-        let current = popupRef?.current,
+        let current = popupRef!.current,
           activeElement = current?.ownerDocument.activeElement ?? null;
         if (
           current !== null &&
-          current !== undefined &&
           activeElement !== null &&
           !current.contains(activeElement) &&
           count > 0
@@ -91,7 +90,6 @@ function useKeyboardContextMenuFocus(
         }
         SheetsScrollAreaElementCache.delete(value);
         current !== null &&
-          current !== undefined &&
           activeElement === current &&
           current
             .querySelector<HTMLElement>('[role^="menuitem"]:not([data-disabled])')
@@ -130,8 +128,8 @@ function registerOpenerReturn(
 }
 function openerReturnChain(startElement?: Element | null): HTMLElement[] {
   let items: HTMLElement[] = [],
-    value: Element | null | undefined = startElement;
-  for (; value !== null && value !== undefined && items.length < SheetsScrollAreaLimit; ) {
+    value: Element | null = startElement as Element | null;
+  for (; value !== null && items.length < SheetsScrollAreaLimit; ) {
     let entry = openerResolverByPopup.get(value);
     if (entry === undefined) {
       value = value.parentElement;
@@ -160,13 +158,13 @@ function useInitialFocusGuard(
     }
     if (hasCapturedRef.current) return;
     hasCapturedRef.current = true;
-    if (openerRef) openerRef.current = null;
-    if (rootRef) rootRef.current = rootElement ?? null;
+    openerRef!.current = null;
+    rootRef!.current = rootElement ?? null;
     let doc = rootElement?.ownerDocument ?? document,
       activeElement = doc.activeElement,
       previousFocus: HTMLElement | null =
         activeElement && activeElement !== doc.body ? (activeElement as HTMLElement) : null;
-    if (openerRef) openerRef.current = previousFocus;
+    openerRef!.current = previousFocus;
     openerChainRef && (openerChainRef.current = openerReturnChain(previousFocus));
     onCapture?.();
   }, [isOpen, rootElement, openerRef, rootRef, onCapture, openerChainRef]);
@@ -370,7 +368,7 @@ function closeInnerOverlayOnEscape(
   value.cancel?.();
   let event = value.event;
   (event?.currentTarget as Node | undefined)?.nodeType === SheetsScrollAreaConstant
-    ? ((event?.currentTarget as Node).ownerDocument?.defaultView ?? globalThis).setTimeout(
+    ? ((event?.currentTarget as Node & { defaultView?: Window | null })?.defaultView ?? globalThis).setTimeout(
         (): void => {
           topmost.isOpen() && topmost.close();
         },

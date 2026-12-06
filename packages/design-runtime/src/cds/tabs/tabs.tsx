@@ -45,8 +45,8 @@ function hasHorizontalScrollAncestor(
   boundary?: Element | null,
 ): boolean {
   for (
-    let value: Element | null | undefined = startElement;
-    value !== null && value !== undefined && value !== boundary;
+    let value: Element | null = startElement as Element | null;
+    value !== null && value !== boundary;
     value = value.parentElement
   ) {
     let { overflowX: overflowX } = getComputedStyle(value);
@@ -101,7 +101,7 @@ function useResponsiveTabList(
       callback = (
         shouldCollapse: boolean,
         availableWidth: number,
-        isForced: boolean,
+        isForced: boolean | undefined,
       ): void => {
         let now = Date.now(),
           widthCounts = widthCountsRef.current;
@@ -153,13 +153,13 @@ function useResponsiveTabList(
         if (isCollapsed) {
           !isCompact &&
             containerWidth >= requiredRowWidth + (isExactFit ? 0 : 64) &&
-            callback(false, containerWidth, !!isForced);
+            callback(false, containerWidth, isForced);
           return;
         }
         containerWidth + 0.5 < requiredRowWidth &&
           ((): void => {
             label === undefined && undefined;
-            return callback(true, containerWidth, !!isForced);
+            return callback(true, containerWidth, isForced);
           })();
       };
     measureTabList(hasConfigChanged);
