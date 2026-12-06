@@ -130,6 +130,3 @@ export {
   resolveTextListState,
   sameTextEditListState,
 };
-export function installEditorTextListState(): () => void {
-  return () => {};
-}

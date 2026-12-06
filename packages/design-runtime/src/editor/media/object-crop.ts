@@ -6,20 +6,63 @@ import {
 import { imageCropVisibleRect } from "./crop-geometry";
 import { isSafeProjectPath } from "../../platform/file-content";
 
-var supportsObjectViewBox: Dynamic;
+const supportsObjectViewBox: Dynamic = (): Dynamic =>
+  typeof CSS !== "undefined" &&
+  typeof CSS.supports == "function" &&
+  CSS.supports("object-view-box", "inset(0%)");
 const ThisBrowserCanTZoomAPictureMessage = (): string => uiMessage("inspector.objectCrop.thisBrowserCanTZoom");
 const YouCanTCropAnyFurtherAtMessage = (): string => uiMessage("inspector.objectCrop.youCanTCropAny");
 const ThePageLayoutPlacesTheTopMessage = (): string => uiMessage("inspector.objectCrop.thePageLayoutPlacesThe");
-var objectPositionPattern: Dynamic;
-var insetClipPathPattern: Dynamic;
-var clampUnit: Dynamic;
-var positionToFraction: Dynamic;
-var isObjectCropStyle: Dynamic;
-var minVisibleFraction: Dynamic;
-var maxCropZoom: Dynamic;
-var exceedsMaxZoom: Dynamic;
-var clampCropToBounds: Dynamic;
-var formatPercent: Dynamic;
+const objectPositionPattern: Dynamic = /^(-?\d+(?:\.\d+)?)(%|px)$/;
+const insetClipPathPattern: Dynamic = /^inset\(((?:\d+(?:\.\d+)?% ?){1,4})\)$/;
+const clampUnit: Dynamic = (rawFraction?: Dynamic): Dynamic =>
+  Math.min(1, Math.max(0, rawFraction));
+const positionToFraction: Dynamic = (position?: Dynamic, overflow?: Dynamic): Dynamic =>
+  position === undefined || Math.abs(overflow) < 1e-6
+    ? 0.5
+    : clampUnit(
+        position.unit === "%" ? position.v / 100 : position.v / overflow,
+      );
+const isObjectCropStyle: Dynamic = (readStyle?: Dynamic): Dynamic =>
+  readStyle("object-fit") === "cover" &&
+  (!!readStyle("object-view-box") ||
+    /^\d{1,3}(\.\d{1,4})?% \d{1,3}(\.\d{1,4})?%$/.test(
+      (readStyle("object-position") ?? "").trim(),
+    ));
+const minVisibleFraction: Dynamic = 0.01;
+const maxCropZoom: Dynamic = (frame?: Dynamic, naturalSize?: Dynamic): Dynamic => {
+  let coverScale: Dynamic = Math.max(frame.w / naturalSize.w, frame.h / naturalSize.h);
+  return Math.max(
+    1,
+    Math.min(frame.w / (naturalSize.w * coverScale), frame.h / (naturalSize.h * coverScale)) /
+      minVisibleFraction,
+  );
+};
+const exceedsMaxZoom: Dynamic = (
+  frame?: Dynamic,
+  naturalSize?: Dynamic,
+  crop?: Dynamic,
+): Dynamic =>
+  crop.zoom > maxCropZoom(frame, naturalSize) * (1 + 1e-9);
+const clampCropToBounds: Dynamic = (
+  frame?: Dynamic,
+  naturalSize?: Dynamic,
+  crop?: Dynamic,
+): Dynamic =>
+  [crop.zoom, crop.x, crop.y].every(Number.isFinite)
+    ? exceedsMaxZoom(frame, naturalSize, crop)
+      ? {
+          ...crop,
+          zoom: maxCropZoom(frame, naturalSize),
+        }
+      : crop
+    : {
+        zoom: 1,
+        x: 0.5,
+        y: 0.5,
+      };
+const formatPercent: Dynamic = (fraction?: Dynamic): Dynamic =>
+  String(Math.round(clampUnit(fraction) * 1e6) / 1e4) + "%";
 function isEditableComponentName(name: string): Dynamic {
   return (
     typeof name == "string" &&
@@ -155,61 +198,3 @@ export {
   ThisBrowserCanTZoomAPictureMessage,
   YouCanTCropAnyFurtherAtMessage,
 };
-export function installEditorMediaObjectCrop(): () => void {
-  return () => {
-    supportsObjectViewBox = (): Dynamic =>
-      typeof CSS !== "undefined" &&
-      typeof CSS.supports == "function" &&
-      CSS.supports("object-view-box", "inset(0%)");
-    objectPositionPattern = /^(-?\d+(?:\.\d+)?)(%|px)$/;
-    insetClipPathPattern = /^inset\(((?:\d+(?:\.\d+)?% ?){1,4})\)$/;
-    clampUnit = (rawFraction?: Dynamic): Dynamic =>
-      Math.min(1, Math.max(0, rawFraction));
-    positionToFraction = (position?: Dynamic, overflow?: Dynamic): Dynamic =>
-      position === undefined || Math.abs(overflow) < 1e-6
-        ? 0.5
-        : clampUnit(
-            position.unit === "%" ? position.v / 100 : position.v / overflow,
-          );
-    isObjectCropStyle = (readStyle?: Dynamic): Dynamic =>
-      readStyle("object-fit") === "cover" &&
-      (!!readStyle("object-view-box") ||
-        /^\d{1,3}(\.\d{1,4})?% \d{1,3}(\.\d{1,4})?%$/.test(
-          (readStyle("object-position") ?? "").trim(),
-        ));
-    minVisibleFraction = 0.01;
-    maxCropZoom = (frame?: Dynamic, naturalSize?: Dynamic): Dynamic => {
-      let coverScale: Dynamic = Math.max(frame.w / naturalSize.w, frame.h / naturalSize.h);
-      return Math.max(
-        1,
-        Math.min(frame.w / (naturalSize.w * coverScale), frame.h / (naturalSize.h * coverScale)) /
-          minVisibleFraction,
-      );
-    };
-    exceedsMaxZoom = (
-      frame?: Dynamic,
-      naturalSize?: Dynamic,
-      crop?: Dynamic,
-    ): Dynamic =>
-      crop.zoom > maxCropZoom(frame, naturalSize) * (1 + 1e-9);
-    clampCropToBounds = (
-      frame?: Dynamic,
-      naturalSize?: Dynamic,
-      crop?: Dynamic,
-    ): Dynamic =>
-      [crop.zoom, crop.x, crop.y].every(Number.isFinite)
-        ? exceedsMaxZoom(frame, naturalSize, crop)
-          ? {
-              ...crop,
-              zoom: maxCropZoom(frame, naturalSize),
-            }
-          : crop
-        : {
-            zoom: 1,
-            x: 0.5,
-            y: 0.5,
-          };
-    formatPercent = (fraction?: Dynamic): Dynamic =>
-      String(Math.round(clampUnit(fraction) * 1e6) / 1e4) + "%";
-  };
-}

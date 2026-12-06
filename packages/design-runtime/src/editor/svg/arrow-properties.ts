@@ -4,8 +4,15 @@ import {
   type Dynamic,
 } from "../../runtime-types";
 
-var SvgArrowPropertiesHeadStartHeadEndConfig: Dynamic;
-var SvgArrowPropertiesNoneOpenFilledConfig: Dynamic;
+const SvgArrowPropertiesHeadStartHeadEndConfig: Dynamic = {
+  __headStart: "Start",
+  __headEnd: "End",
+};
+const SvgArrowPropertiesNoneOpenFilledConfig: Dynamic = {
+  get none() { return uiMessage("inspector.arrowProperties.none"); },
+  get open() { return uiMessage("inspector.arrowProperties.open"); },
+  filled: "Filled",
+};
 const SvgArrowPropertiesLabel = (): string => uiMessage("inspector.arrowProperties.toChooseAnArrowheadFirst");
 const allArrowsNeedThicknessMessage = (): string => uiMessage("inspector.arrowProperties.toChooseAnArrowheadFirst2");
 function findSvgShaft(svgRoot?: Dynamic, isShaftNode?: Dynamic): Dynamic {
@@ -68,16 +75,3 @@ export {
   allArrowsNeedThicknessMessage,
   SvgArrowPropertiesNoneOpenFilledConfig,
 };
-export function installEditorSvgArrowProperties(): () => void {
-  return () => {
-    SvgArrowPropertiesHeadStartHeadEndConfig = {
-      __headStart: "Start",
-      __headEnd: "End",
-    };
-    SvgArrowPropertiesNoneOpenFilledConfig = {
-      get none() { return uiMessage("inspector.arrowProperties.none"); },
-      get open() { return uiMessage("inspector.arrowProperties.open"); },
-      filled: "Filled",
-    };
-  };
-}

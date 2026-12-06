@@ -3,12 +3,19 @@ import {
   type Dynamic,
 } from "../../runtime-types";
 
-var TextDeferredInputTokenTypedSinkConfig: Dynamic;
-var TextDeferredInputConstant: Dynamic;
-var TextDeferredInputHandler: Dynamic;
-var finishDeferredTextEdit: Dynamic;
-var TextDeferredInputNow: Dynamic;
-var isEditableHtmlElement: Dynamic;
+let TextDeferredInputTokenTypedSinkConfig: Dynamic = null;
+let TextDeferredInputConstant: Dynamic = 0;
+const TextDeferredInputHandler: Dynamic = (): Dynamic => finishDeferredTextInput("keys");
+const finishDeferredTextEdit: Dynamic = (): Dynamic => finishDeferredTextInput("edit");
+const TextDeferredInputNow: Dynamic = (event?: Dynamic): Dynamic => {
+  TextDeferredInputTokenTypedSinkConfig?.keys &&
+    (event?.timeStamp ?? performance.now()) -
+      TextDeferredInputTokenTypedSinkConfig.at >
+      500 &&
+    finishDeferredTextEdit();
+};
+const isEditableHtmlElement: Dynamic = (node: Node): Dynamic =>
+  node != null && "tagName" in node && "isContentEditable" in node;
 function eventTargetsInput(event?: Dynamic): Dynamic {
   let value: Dynamic = event.composedPath?.()[0] ?? event.target;
   return (
@@ -155,20 +162,3 @@ export {
   TextDeferredInputNow,
   TextDeferredInputTokenTypedSinkConfig,
 };
-export function installEditorTextDeferredInput(): () => void {
-  return () => {
-    TextDeferredInputTokenTypedSinkConfig = null;
-    TextDeferredInputConstant = 0;
-    TextDeferredInputHandler = (): Dynamic => finishDeferredTextInput("keys");
-    finishDeferredTextEdit = (): Dynamic => finishDeferredTextInput("edit");
-    TextDeferredInputNow = (event?: Dynamic): Dynamic => {
-      TextDeferredInputTokenTypedSinkConfig?.keys &&
-        (event?.timeStamp ?? performance.now()) -
-          TextDeferredInputTokenTypedSinkConfig.at >
-          500 &&
-        finishDeferredTextEdit();
-    };
-    isEditableHtmlElement = (node: Node): Dynamic =>
-      node != null && "tagName" in node && "isContentEditable" in node;
-  };
-}

@@ -270,6 +270,3 @@ function EditorToolbar({
 export {
   EditorToolbar,
 };
-export function installEditorToolbarToolbar(): () => void {
-  return () => {};
-}

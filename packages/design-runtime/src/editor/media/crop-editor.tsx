@@ -763,6 +763,3 @@ export {
   blurBeforeCrop,
   MediaCropEditor,
 };
-export function installEditorMediaCropEditor(): () => void {
-  return () => {};
-}

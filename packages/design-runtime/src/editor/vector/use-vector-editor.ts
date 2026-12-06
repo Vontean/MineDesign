@@ -561,6 +561,3 @@ function useVectorEditor(request?: Dynamic): Dynamic {
 export {
   useVectorEditor,
 };
-export function installEditorVectorUseVectorEditor(): () => void {
-  return () => {};
-}

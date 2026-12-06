@@ -167,6 +167,3 @@ export {
   observePickerCssVariables,
   sameStringSet,
 };
-export function installEditorPickerInspection(): () => void {
-  return () => {};
-}

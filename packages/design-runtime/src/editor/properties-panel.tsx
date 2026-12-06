@@ -97,6 +97,3 @@ export {
   AnchoredDesignProperties,
   DesignPropertiesSidebar,
 };
-export function installEditorPropertiesPanel(): () => void {
-  return () => {};
-}

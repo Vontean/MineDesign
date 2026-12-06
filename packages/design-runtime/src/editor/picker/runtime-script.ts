@@ -4,11 +4,13 @@ import {
 } from "../../runtime-types";
 import { injected_E7t } from "../../dependencies";
 
-var PickerRuntimeScriptTAppAccentConfig: Dynamic;
-var DcEditorEvtValue: Dynamic;
-var DcLinkNewAttribute: Dynamic;
-var pickerCursorCss: Dynamic;
-var buildPickerRuntimeScript: Dynamic;
+const PickerRuntimeScriptTAppAccentConfig: Dynamic = {
+  "--t-app-accent": "var(--cds-fill-accent, #2a78d6)",
+};
+const DcEditorEvtValue: Dynamic = "__dcEditorEvt";
+const DcLinkNewAttribute: Dynamic = "data-dc-link-new";
+const pickerCursorCss: Dynamic = "url('data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%2216%22%20height=%2216%22%20viewBox=%220%200%2016%2016%22%3E%3Cpath%20d=%22M2%2014l1-4%208-8a2.1%202.1%200%200%201%203%203l-8%208-4%201z%22%20fill=%22%23333%22%20stroke=%22%23fff%22%20stroke-width=%221%22/%3E%3C/svg%3E') 1 15, crosshair";
+const buildPickerRuntimeScript: Dynamic = (): Dynamic => injected_E7t;
 function parseDirectiveMap(rawMap?: Dynamic): Dynamic {
   if (typeof rawMap != "object" || rawMap == null) return null;
   let value: Dynamic = Object.entries(rawMap);
@@ -119,15 +121,3 @@ export {
   pickerElementSignature,
   PickerRuntimeScriptTAppAccentConfig,
 };
-export function installEditorPickerRuntimeScript(): () => void {
-  return () => {
-    PickerRuntimeScriptTAppAccentConfig = {
-      "--t-app-accent": "var(--cds-fill-accent, #2a78d6)",
-    };
-    DcEditorEvtValue = "__dcEditorEvt";
-    DcLinkNewAttribute = "data-dc-link-new";
-    pickerCursorCss =
-      "url('data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%2216%22%20height=%2216%22%20viewBox=%220%200%2016%2016%22%3E%3Cpath%20d=%22M2%2014l1-4%208-8a2.1%202.1%200%200%201%203%203l-8%208-4%201z%22%20fill=%22%23333%22%20stroke=%22%23fff%22%20stroke-width=%221%22/%3E%3C/svg%3E') 1 15, crosshair";
-    buildPickerRuntimeScript = (): Dynamic => injected_E7t;
-  };
-}

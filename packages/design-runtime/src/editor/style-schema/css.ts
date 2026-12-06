@@ -8,9 +8,24 @@ import { validateStyleValue } from "./structured-values";
 import { propertyAppliesToNode } from "./validation";
 import { StyleSchemaValuesItems, supportedStyleProperties as StyleProperties, StyleSchemaValuesSansSerifMonoConfig } from "./values";
 
-var pixelsCss: Dynamic;
-var StyleSchemaCssTransformOpacityColorConfig: Dynamic;
-var StyleSchemaCssPositionTopRightValues: Dynamic;
+const pixelsCss: Dynamic = (pixels?: Dynamic): Dynamic => `${pixels}px`;
+const StyleSchemaCssTransformOpacityColorConfig: Dynamic = {
+  transform: "transform",
+  opacity: "opacity",
+  color: "color",
+  backgroundColor: "background-color",
+  filter: "filter",
+  boxShadow: "box-shadow",
+};
+const StyleSchemaCssPositionTopRightValues: Dynamic = [
+  "position",
+  "top",
+  "right",
+  "bottom",
+  "left",
+  "zIndex",
+  "float",
+];
 var StyleSchemaCssSupportsValue: Dynamic;
 function serializeStyleShadows(shadows?: Dynamic, includeInset?: Dynamic): Dynamic {
   return shadows
@@ -267,25 +282,3 @@ export {
   StyleSchemaCssTransformOpacityColorConfig,
   supportsPaintContainment,
 };
-export function installEditorStyleSchemaCss(): () => void {
-  return () => {
-    pixelsCss = (pixels?: Dynamic): Dynamic => `${pixels}px`;
-    StyleSchemaCssTransformOpacityColorConfig = {
-      transform: "transform",
-      opacity: "opacity",
-      color: "color",
-      backgroundColor: "background-color",
-      filter: "filter",
-      boxShadow: "box-shadow",
-    };
-    StyleSchemaCssPositionTopRightValues = [
-      "position",
-      "top",
-      "right",
-      "bottom",
-      "left",
-      "zIndex",
-      "float",
-    ];
-  };
-}

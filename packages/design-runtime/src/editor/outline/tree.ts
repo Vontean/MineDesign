@@ -3,10 +3,13 @@ import {
   type Dynamic,
 } from "../../runtime-types";
 
-var OutlineTreeHandler: Dynamic;
-var outlineObjectRowKey: Dynamic;
-var outlineElementRowKey: Dynamic;
-var OutlineTreeMatches: Dynamic;
+const OutlineTreeHandler: Dynamic = (fileKey: string): Dynamic => `ab:${fileKey}`;
+const outlineObjectRowKey: Dynamic = (objectId?: Dynamic): Dynamic => `ob:${objectId}`;
+const outlineElementRowKey: Dynamic = (fileKey?: string, tid?: Dynamic): Dynamic =>
+  `el:${fileKey ?? ""}:${tid}`;
+const OutlineTreeMatches: Dynamic = (): Dynamic =>
+  typeof matchMedia == "function" &&
+  matchMedia("(prefers-reduced-motion: reduce)").matches;
 function flattenOutlineRows(
   focusedTree?: Dynamic,
   outlineState?: Dynamic,
@@ -120,14 +123,3 @@ export {
   OutlineTreeMatches,
   scrollOutlineRowIntoView,
 };
-export function installEditorOutlineTree(): () => void {
-  return () => {
-    OutlineTreeHandler = (fileKey: string): Dynamic => `ab:${fileKey}`;
-    outlineObjectRowKey = (objectId?: Dynamic): Dynamic => `ob:${objectId}`;
-    outlineElementRowKey = (fileKey?: string, tid?: Dynamic): Dynamic =>
-      `el:${fileKey ?? ""}:${tid}`;
-    OutlineTreeMatches = (): Dynamic =>
-      typeof matchMedia == "function" &&
-      matchMedia("(prefers-reduced-motion: reduce)").matches;
-  };
-}

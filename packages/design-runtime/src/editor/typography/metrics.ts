@@ -6,13 +6,30 @@ import { parseStyleDeclarations } from "../css/declarations";
 import { InspectorComputedDataPattern, normalizeInspectorComputedData } from "../inspector/computed-data";
 import { displayFontFamily } from "./font-family";
 
-var TypographyMetricsSansSerifMonoConfig: Dynamic;
-var TypographyMetricsMin: Dynamic;
-var TypographyMetricsHandler: Dynamic;
-var roundToHundredths: Dynamic;
-var TypographyMetricsFontSize: Dynamic;
-var TypographyMetricsLineHeight: Dynamic;
-var TypographyMetricsLetterSpacing: Dynamic;
+const TypographyMetricsSansSerifMonoConfig: Dynamic = {
+  sans: "sans-serif",
+  serif: "serif",
+  mono: "monospace",
+};
+const TypographyMetricsMin: Dynamic = (
+  numberValue?: Dynamic,
+  minimum?: Dynamic,
+  maximum?: Dynamic,
+): Dynamic => Math.min(maximum, Math.max(minimum, numberValue));
+const TypographyMetricsHandler: Dynamic = (metrics?: Dynamic): Dynamic =>
+  TypographyMetricsMin(Math.round(metrics / 100) * 100, 100, 900);
+const roundToHundredths: Dynamic = (numberValue?: Dynamic): Dynamic =>
+  Math.round(numberValue * 100) / 100;
+const TypographyMetricsFontSize: Dynamic = (metrics?: Dynamic): Dynamic =>
+  roundToHundredths(TypographyMetricsMin(metrics.fontSize, 1, 9999));
+const TypographyMetricsLineHeight: Dynamic = (metrics?: Dynamic): Dynamic =>
+  roundToHundredths(
+    TypographyMetricsMin(metrics.lineHeight, 0.1, 99),
+  );
+const TypographyMetricsLetterSpacing: Dynamic = (metrics?: Dynamic): Dynamic =>
+  roundToHundredths(
+    TypographyMetricsMin(metrics.letterSpacing, -999, 999),
+  );
 function typographyStyleEdits(style?: Dynamic): Dynamic {
   let items: Dynamic = [
       ["font-size", String(TypographyMetricsFontSize(style)) + "px"],
@@ -213,31 +230,3 @@ export {
   TypographyMetricsSansSerifMonoConfig,
   typographyStyleEdits,
 };
-export function installEditorTypographyMetrics(): () => void {
-  return () => {
-    TypographyMetricsSansSerifMonoConfig = {
-      sans: "sans-serif",
-      serif: "serif",
-      mono: "monospace",
-    };
-    TypographyMetricsMin = (
-      numberValue?: Dynamic,
-      minimum?: Dynamic,
-      maximum?: Dynamic,
-    ): Dynamic => Math.min(maximum, Math.max(minimum, numberValue));
-    TypographyMetricsHandler = (metrics?: Dynamic): Dynamic =>
-      TypographyMetricsMin(Math.round(metrics / 100) * 100, 100, 900);
-    roundToHundredths = (numberValue?: Dynamic): Dynamic =>
-      Math.round(numberValue * 100) / 100;
-    TypographyMetricsFontSize = (metrics?: Dynamic): Dynamic =>
-      roundToHundredths(TypographyMetricsMin(metrics.fontSize, 1, 9999));
-    TypographyMetricsLineHeight = (metrics?: Dynamic): Dynamic =>
-      roundToHundredths(
-        TypographyMetricsMin(metrics.lineHeight, 0.1, 99),
-      );
-    TypographyMetricsLetterSpacing = (metrics?: Dynamic): Dynamic =>
-      roundToHundredths(
-        TypographyMetricsMin(metrics.letterSpacing, -999, 999),
-      );
-  };
-}

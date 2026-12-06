@@ -3,14 +3,35 @@ import {
   type Dynamic,
 } from "../../runtime-types";
 
-var defaultImageCrop: Dynamic;
-var maxCropZoom: Dynamic;
-var clamp: Dynamic;
-var roundToDecimals: Dynamic;
-var overflowEpsilon: Dynamic;
-var sameImageCrop: Dynamic;
-var cropCoverScale: Dynamic;
-var imageCropZoomLimit: Dynamic;
+const defaultImageCrop: Dynamic = {
+  zoom: 1,
+  x: 0.5,
+  y: 0.5,
+};
+const maxCropZoom: Dynamic = 50;
+const clamp: Dynamic = (
+  unclamped?: Dynamic,
+  lower?: Dynamic,
+  upper?: Dynamic,
+): Dynamic => Math.min(upper, Math.max(lower, unclamped));
+const roundToDecimals: Dynamic = (unrounded?: Dynamic, digits?: Dynamic): Dynamic =>
+  Math.round(unrounded * 10 ** digits) / 10 ** digits;
+const overflowEpsilon: Dynamic = 1e-6;
+const sameImageCrop: Dynamic = (cropA?: Dynamic, cropB?: Dynamic): Dynamic => {
+  let [a, b]: Dynamic = [
+    cropA ?? defaultImageCrop,
+    cropB ?? defaultImageCrop,
+  ];
+  return (
+    a.zoom === b.zoom &&
+    a.x === b.x &&
+    a.y === b.y
+  );
+};
+const cropCoverScale: Dynamic = (frame?: Dynamic, natural?: Dynamic): Dynamic =>
+  Math.max(frame.w / natural.w, frame.h / natural.h);
+const imageCropZoomLimit: Dynamic = (crop?: Dynamic): Dynamic =>
+  Math.max(maxCropZoom, crop.zoom);
 function normalizeImageCrop(rawCrop?: Dynamic): Dynamic {
   if (rawCrop === null || typeof rawCrop != "object") return;
   let source: Dynamic = rawCrop,
@@ -338,36 +359,3 @@ export {
   translateImageCrop,
   zoomImageCrop,
 };
-export function installEditorMediaCropGeometry(): () => void {
-  return () => {
-    defaultImageCrop = {
-      zoom: 1,
-      x: 0.5,
-      y: 0.5,
-    };
-    maxCropZoom = 50;
-    clamp = (
-      unclamped?: Dynamic,
-      lower?: Dynamic,
-      upper?: Dynamic,
-    ): Dynamic => Math.min(upper, Math.max(lower, unclamped));
-    roundToDecimals = (unrounded?: Dynamic, digits?: Dynamic): Dynamic =>
-      Math.round(unrounded * 10 ** digits) / 10 ** digits;
-    overflowEpsilon = 1e-6;
-    sameImageCrop = (cropA?: Dynamic, cropB?: Dynamic): Dynamic => {
-      let [a, b]: Dynamic = [
-        cropA ?? defaultImageCrop,
-        cropB ?? defaultImageCrop,
-      ];
-      return (
-        a.zoom === b.zoom &&
-        a.x === b.x &&
-        a.y === b.y
-      );
-    };
-    cropCoverScale = (frame?: Dynamic, natural?: Dynamic): Dynamic =>
-      Math.max(frame.w / natural.w, frame.h / natural.h);
-    imageCropZoomLimit = (crop?: Dynamic): Dynamic =>
-      Math.max(maxCropZoom, crop.zoom);
-  };
-}
