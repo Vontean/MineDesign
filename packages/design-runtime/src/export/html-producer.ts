@@ -168,12 +168,12 @@ export function exportedCanvasOverviewHtml(
 /** 单文件导出的文件名：设计标题（或文件名），有画板标题时附在后面，最长 120 个字符。 */
 export function standaloneExportFilename(
   title: string,
-  file: string | undefined,
+  file: string,
   artboardTitle?: string,
 ): string {
   let value =
       sanitizeExportFileName(title) ||
-      exportBaseFileName(file ?? ""),
+      exportBaseFileName(file),
     sanitizedArtboardTitle =
       artboardTitle === undefined
         ? ""
@@ -258,10 +258,10 @@ export function createDesignDocumentAssetReader(
 
 /** 把"画板从未加载的 Google Fonts"警告去掉并汇总成一条说明。 */
 export function explainSkippedGoogleFontAssets(
-  warnings: readonly string[],
+  warnings: string[],
   skippedFonts: readonly string[],
 ): string[] {
-  if (skippedFonts.length === 0) return [...warnings];
+  if (skippedFonts.length === 0) return warnings;
   let value = skippedFonts.map(
       (warning: string) =>
         "asset not found: " +
