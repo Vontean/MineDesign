@@ -1,24 +1,28 @@
 import type { OverlayPresentation } from "../../contracts/ui";
-import type * as React from "react";
-/** Restored application module; prepare first, initialize in original order. */
+import * as React from "react";
 import { initializeHooksLayoutEffect, useIsomorphicLayoutEffect } from "../hooks/layout-effect";
 import { getMediaQueryStore, HooksMediaQueryHandler, getMediaQueryFallbackSnapshot, initializeHooksMediaQuery, mobileSheetMediaQuery, useWindowMediaQuery } from "../hooks/media-query";
 import { initializeSheetsKeyboardViewport, textInputSelector } from "./keyboard-viewport";
 import { initializeCdsRoot, useCdsWindow } from "../theme/root";
-import { load_react } from "../../dependencies";
-import { initializeOnce, toModuleNamespace } from "../../module-helpers";
 
-var reactSheetsPresentation: typeof React;
-var OverlayPresentationContext: React.Context<OverlayPresentation>;
-var drilledSheetAttribute: string;
-var coveredSheetAttribute: string;
-var CdsSheetPeelingAttribute: string;
-var CdsSheetTreeClosingAttribute: string;
-var sheetScrollAttribute: string;
-var CdsSheetPressedAttribute: string;
-var CdsSheetControlHeldAttribute: string;
-var SheetsPresentationDelayMs: number;
-var initializeSheetsPresentation: () => void;
+const reactSheetsPresentation = React;
+const OverlayPresentationContext: React.Context<OverlayPresentation> =
+  React.createContext<OverlayPresentation>("auto");
+const drilledSheetAttribute: string = "data-cds-sheet-drilled";
+const coveredSheetAttribute: string = "data-cds-sheet-covered";
+const CdsSheetPeelingAttribute: string = "data-cds-sheet-peeling";
+const CdsSheetTreeClosingAttribute: string = "data-cds-sheet-tree-closing";
+const sheetScrollAttribute: string = "data-cds-sheet-scroll";
+const CdsSheetPressedAttribute: string = "data-cds-sheet-pressed";
+const CdsSheetControlHeldAttribute: string = "data-cds-sheet-control-held";
+const SheetsPresentationDelayMs: number = 1e3;
+/** 保留给调用方在各自初始化阶段调用。 */
+function initializeSheetsPresentation(): void {
+  initializeHooksMediaQuery();
+  initializeHooksLayoutEffect();
+  initializeCdsRoot();
+  initializeSheetsKeyboardViewport();
+}
 function useMobileSheets(): boolean {
   return useWindowMediaQuery(
     useCdsWindow(),
@@ -26,14 +30,14 @@ function useMobileSheets(): boolean {
   );
 }
 function useOverlayPresentation(): OverlayPresentation {
-  return (0, reactSheetsPresentation.useContext)(OverlayPresentationContext);
+  return React.useContext(OverlayPresentationContext);
 }
 function useTouchOverlay(): boolean {
   "use no memo";
 
   let value = useOverlayPresentation(),
     cdsWindow = useCdsWindow(),
-    isCoarsePointer = (0, reactSheetsPresentation.useSyncExternalStore)(
+    isCoarsePointer = React.useSyncExternalStore(
       HooksMediaQueryHandler,
       () =>
         cdsWindow !== undefined &&
@@ -69,8 +73,8 @@ function useFrozenSheetMode(
   isOpen: boolean,
   isShowing: boolean,
 ): boolean {
-  let [value, setFrozenSheetMode] = (0, reactSheetsPresentation.useState)(wantsSheet),
-    [previousOpen, setPreviousOpen] = (0, reactSheetsPresentation.useState)(isOpen);
+  let [value, setFrozenSheetMode] = React.useState(wantsSheet),
+    [previousOpen, setPreviousOpen] = React.useState(isOpen);
   return isOpen !== previousOpen && (setPreviousOpen(isOpen), isOpen)
     ? (setFrozenSheetMode(wantsSheet), wantsSheet)
     : isShowing
@@ -81,15 +85,15 @@ function useSheetPendingUnmount(isOpen: boolean): {
   showing: boolean;
   onOpenChangeComplete: (open: boolean) => void;
 } {
-  let [value, setIsLingering] = (0, reactSheetsPresentation.useState)(isOpen);
+  let [value, setIsLingering] = React.useState(isOpen);
   isOpen && !value && setIsLingering(true);
-  let handleOpenChangeComplete = (0, reactSheetsPresentation.useCallback)(
+  let handleOpenChangeComplete = React.useCallback(
     (nextOpen: boolean): void => {
       nextOpen || setIsLingering(false);
     },
     [],
   );
-  (0, reactSheetsPresentation.useEffect)(() => {
+  React.useEffect(() => {
     if (isOpen || !value) return;
     let unmountTimerId = setTimeout(() => {
       setIsLingering(false);
@@ -108,11 +112,11 @@ function useOpenSnapshot<Value>(
   readValue: () => Value,
   initialValue: Value,
 ): Value {
-  let [value, setSnapshot] = (0, reactSheetsPresentation.useState)(() => ({
+  let [value, setSnapshot] = React.useState(() => ({
       wasOpen: isOpen,
       value: isOpen ? readValue() : initialValue,
     })),
-    readValueRef = (0, reactSheetsPresentation.useRef)(readValue);
+    readValueRef = React.useRef(readValue);
   useIsomorphicLayoutEffect(() => {
     readValueRef.current = readValue;
   });
@@ -160,28 +164,3 @@ export {
   useSheetPendingUnmount,
   useTouchOverlay,
 };
-export function installCdsSheetsPresentation(): () => void {
-  return () => {
-    initializeSheetsPresentation = initializeOnce(() => {
-      "use client";
-
-      initializeHooksMediaQuery();
-      initializeHooksLayoutEffect();
-      initializeCdsRoot();
-      initializeSheetsKeyboardViewport();
-      reactSheetsPresentation = toModuleNamespace(
-        load_react(),
-      );
-      OverlayPresentationContext = (0,
-      reactSheetsPresentation.createContext)<OverlayPresentation>("auto");
-      drilledSheetAttribute = "data-cds-sheet-drilled";
-      coveredSheetAttribute = "data-cds-sheet-covered";
-      CdsSheetPeelingAttribute = "data-cds-sheet-peeling";
-      CdsSheetTreeClosingAttribute = "data-cds-sheet-tree-closing";
-      sheetScrollAttribute = "data-cds-sheet-scroll";
-      CdsSheetPressedAttribute = "data-cds-sheet-pressed";
-      CdsSheetControlHeldAttribute = "data-cds-sheet-control-held";
-      SheetsPresentationDelayMs = 1e3;
-    });
-  };
-}

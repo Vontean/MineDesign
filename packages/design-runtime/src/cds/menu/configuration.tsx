@@ -7,26 +7,40 @@ import type {
   OverlayActions,
   PopupScrollAreaProps,
 } from "../../contracts/ui";
-import type * as React from "react";
-/** Restored application module; prepare first, initialize in original order. */
+import * as React from "react";
 import { sheetScrollAttribute } from "../sheets/presentation";
 import { SheetsScrollAreaClassNames, scrollAreaBodyClassName, scrollAreaHeaderClassName, scrollAreaFooterClassName, SheetsScrollAreaLabel } from "../sheets/scroll-area";
 import { cn } from "../theme/class-names";
-import { load_react, npm_clsx_Ea } from "../../dependencies";
-import { initializeOnce, toModuleNamespace } from "../../module-helpers";
+import { npm_clsx_Ea } from "../../dependencies";
 
-var reactMenuConfiguration: typeof React;
-var MenuRootContext: React.Context<MenuRootState | null>;
-var MenuConfigurationLabelOpenConfig: MenuItemState;
-var MenuItemContext: React.Context<MenuItemState>;
-var CdsFocusesNothingAttribute: string;
-var MenuConfigurationContext: React.Context<boolean>;
-var insideMenuConfigurationContext: React.Context<boolean>;
-var MenuSheetLabelsContext: React.Context<MenuLabels>;
-var MenuConfigurationLabel: string;
-var MenuTriggerContext: React.Context<React.RefObject<OverlayActions | null> | null>;
-var MenuSurfaceContext: React.Context<React.RefObject<OverlayActions | null> | null>;
-var initializeMenuConfiguration: () => void;
+const reactMenuConfiguration = React;
+const MenuRootContext: React.Context<MenuRootState | null> =
+  React.createContext<MenuRootState | null>(null);
+const MenuConfigurationLabelOpenConfig: MenuItemState = {
+  label: null,
+  open: false,
+};
+const MenuItemContext: React.Context<MenuItemState> =
+  React.createContext<MenuItemState>(MenuConfigurationLabelOpenConfig);
+const CdsFocusesNothingAttribute: string = "data-cds-focuses-nothing";
+const MenuConfigurationContext: React.Context<boolean> =
+  React.createContext(false);
+const insideMenuConfigurationContext: React.Context<boolean> =
+  React.createContext(false);
+const MenuSheetLabelsContext: React.Context<MenuLabels> =
+  React.createContext<MenuLabels>({
+    sheetTitle: undefined,
+    backLabel: undefined,
+    closeLabel: undefined,
+  });
+const MenuConfigurationLabel: string =
+  '[data-cds="Menu"], [data-cds="ContextMenu"], [data-cds="DropdownButton"], [data-cds="SplitDropdownButton"], [data-cds="ModelSelector"]';
+const MenuTriggerContext: React.Context<React.RefObject<OverlayActions | null> | null> =
+  React.createContext<React.RefObject<OverlayActions | null> | null>(null);
+const MenuSurfaceContext: React.Context<React.RefObject<OverlayActions | null> | null> =
+  React.createContext<React.RefObject<OverlayActions | null> | null>(null);
+/** 保留给调用方在各自初始化阶段调用；这里已无初始化工作。 */
+function initializeMenuConfiguration(): void {}
 function warnNestedMenuLayerOffset(): void {
   console.warn(
     "cds: layerOffset is ignored on nested `Menu.Popup` / `ContextMenu.SubmenuPopup` \u2014 a submenu's parent band is the root menu's own band, where the root's click shield sits; joining it would interleave the submenu with the root's own popup and shield \u2014 below them at low offsets. Set layerOffset on the root popup instead.",
@@ -40,7 +54,7 @@ function warnNestedMenuInitialFocus(): void {
 function useMutableMenuRef<
   Element = HTMLElement,
 >(): React.RefObject<Element | null> {
-  let [value] = (0, reactMenuConfiguration.useState)(() => ({
+  let [value] = React.useState(() => ({
     current: null,
   }));
   return value;
@@ -121,47 +135,3 @@ export {
   warnNestedMenuInitialFocus,
   warnNestedMenuLayerOffset,
 };
-export function installCdsMenuConfiguration(): () => void {
-  return () => {
-    initializeMenuConfiguration = initializeOnce(() => {
-      "use client";
-
-      reactMenuConfiguration = toModuleNamespace(
-        load_react(),
-      );
-      MenuRootContext = (0,
-      reactMenuConfiguration.createContext)<MenuRootState | null>(null);
-      MenuConfigurationLabelOpenConfig = {
-        label: null,
-        open: false,
-      };
-      MenuItemContext = (0,
-      reactMenuConfiguration.createContext)<MenuItemState>(
-        MenuConfigurationLabelOpenConfig,
-      );
-      CdsFocusesNothingAttribute = "data-cds-focuses-nothing";
-      MenuConfigurationContext = (0, reactMenuConfiguration.createContext)(
-        false,
-      );
-      insideMenuConfigurationContext = (0, reactMenuConfiguration.createContext)(
-        false,
-      );
-      MenuSheetLabelsContext = (0,
-      reactMenuConfiguration.createContext)<MenuLabels>({
-        sheetTitle: undefined,
-        backLabel: undefined,
-        closeLabel: undefined,
-      });
-      MenuConfigurationLabel =
-        '[data-cds="Menu"], [data-cds="ContextMenu"], [data-cds="DropdownButton"], [data-cds="SplitDropdownButton"], [data-cds="ModelSelector"]';
-      MenuTriggerContext = (0,
-      reactMenuConfiguration.createContext)<React.RefObject<OverlayActions | null> | null>(
-        null,
-      );
-      MenuSurfaceContext = (0,
-      reactMenuConfiguration.createContext)<React.RefObject<OverlayActions | null> | null>(
-        null,
-      );
-    });
-  };
-}

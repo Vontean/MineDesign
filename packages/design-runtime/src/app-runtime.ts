@@ -11,7 +11,6 @@ import { installCdsDomInputObservation } from "./cds/dom/input-observation";
 import { installCdsOverlaysAndroidCloseWatcher } from "./cds/overlays/android-close-watcher";
 import { installCdsHooksMediaQuery } from "./cds/hooks/media-query";
 import { installCdsHooksStableCallback } from "./cds/hooks/stable-callback";
-import { installCdsSheetsPresentation } from "./cds/sheets/presentation";
 import { installCdsOverlaysImperativeHandle } from "./cds/overlays/imperative-handle";
 import { installCdsDomInert } from "./cds/dom/inert";
 import { installCdsSheetsPopupStack } from "./cds/sheets/popup-stack";
@@ -23,10 +22,8 @@ import { installCdsDomRefComposition } from "./cds/dom/ref-composition";
 import { installCdsPlatformRootFontSize } from "./cds/platform/root-font-size";
 import { installCdsComponentsIcon } from "./cds/components/icon";
 import { installCdsThemeSurfaces } from "./cds/theme/surfaces";
-import { installCdsMenuConfiguration } from "./cds/menu/configuration";
 import { installCdsSheetsScrollArea } from "./cds/sheets/scroll-area";
 import { installCdsMenuPopup } from "./cds/menu/popup";
-import { installCdsMenuPassiveOpenGate } from "./cds/menu/passive-open-gate";
 import { installCdsMenuItemStyles } from "./cds/menu/item-styles";
 import { installCdsSheetsMenuPopup } from "./cds/sheets/menu-popup";
 import { installCdsSheetsLazyLoader } from "./cds/sheets/lazy-loader";
@@ -469,7 +466,6 @@ export function createDesignRuntime(
     installCdsOverlaysAndroidCloseWatcher(),
     installCdsHooksMediaQuery(),
     installCdsHooksStableCallback(),
-    installCdsSheetsPresentation(),
     installCdsOverlaysImperativeHandle(),
     installCdsDomInert(),
     installCdsSheetsPopupStack(),
@@ -481,10 +477,8 @@ export function createDesignRuntime(
     installCdsPlatformRootFontSize(),
     installCdsComponentsIcon(),
     installCdsThemeSurfaces(),
-    installCdsMenuConfiguration(),
     installCdsSheetsScrollArea(),
     installCdsMenuPopup(),
-    installCdsMenuPassiveOpenGate(),
     installCdsMenuItemStyles(),
     installCdsSheetsMenuPopup(),
     installCdsSheetsLazyLoader(),
