@@ -1,4 +1,4 @@
-import { readMotion } from "@minedesign/contracts/motion";
+import { readMotion, type MotionEdit } from "@minedesign/contracts/motion";
 import type { Dynamic } from "../runtime-types";
 import { equalPropValues, getPropCurrentValue, overridePropDefault } from "../editor/components/prop-validation";
 import { useDcProps } from "../editor/components/use-dc-props";
@@ -48,7 +48,7 @@ export function useArtboardTweakSession({
   }, [file, canEditPreview, tweaks.dirty, tweaks.values, saveDefaults, onDirty]);
   (0, reactCanvasShape.useEffect)(() => () => onDirty?.(file, null), [file, onDirty]);
 
-  const saveMotionEdit = (0, reactCanvasShape.useCallback)(async (motionId: string, edit: unknown) => {
+  const saveMotionEdit = (0, reactCanvasShape.useCallback)(async (motionId: string, edit: MotionEdit | null) => {
     const result = await tweaks.saveMotionEdit(motionId, edit);
     if (result === "saved") {
       try {
