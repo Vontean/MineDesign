@@ -172,4 +172,3 @@ export {
   safeLinkUrlFromElement,
   STORED_EXTERNAL_LINK_PATTERN,
 };
-
