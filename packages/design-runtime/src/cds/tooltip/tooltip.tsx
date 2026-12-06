@@ -14,8 +14,8 @@ import type {
   TooltipProps,
   TooltipTriggerProps,
 } from "../../contracts/ui";
-import type * as React from "react";
-/** Restored application module; prepare first, initialize in original order. */
+import * as React from "react";
+import * as jsxTooltipTooltip from "react/jsx-runtime";
 import { CollisionPaddingProvider, initializeIconContext } from "../components/icon";
 import { initializeComponentsShortcut, Shortcut } from "../components/shortcut";
 import { initializeShrinkWrapComponent, useShrinkWrap } from "../components/shrink-wrap";
@@ -29,33 +29,69 @@ import { initializeCdsRoot, useOverlayRoot } from "../theme/root";
 import { DisabledReasonDescription, disabledReasonWrapperProps, hasDisabledReason, initializeTooltipDisabledReason } from "./disabled-reason";
 import { DarkScope, tooltipImplementationExports, tooltipPopupClasses, TooltipStylesCss, compactTooltipClassName, tooltipTextWrapClasses } from "./styles";
 import { initializeTooltipTrigger, measureContentRect, TooltipImplementationContext, TooltipTriggerContext, useTooltipDelay, useTooltipTrigger } from "./trigger";
-import { initializeNpm__base_ui_react_V8e, load_react, load_react_jsx_runtime, npm_Tooltip_Ax } from "../../dependencies";
-import { defineLiveExports, initializeOnce, toModuleNamespace } from "../../module-helpers";
+import { npm_Tooltip_Ax } from "../../dependencies";
+import { defineLiveExports } from "../../module-helpers";
 
-var reactTooltipTooltip: typeof React;
-var jsxTooltipTooltip: typeof import("react/jsx-runtime");
-var TooltipTooltipCurrentState: React.RefObject<TooltipInstantActions> | null;
-var emptyTooltipContent: EmptyTooltipContent;
-var TooltipTooltipOpenBodyConfig: TooltipBodyState;
-var TooltipTooltipOpen: TooltipBodyUpdate;
-var closeTooltipBodyState: TooltipBodyUpdate;
-var TooltipTooltipBody: TooltipBodyUpdate;
-var openTooltipBodyUpdate: (input: React.ReactNode) => TooltipBodyUpdate;
-var TooltipTooltipIs: (input: React.ReactNode) => TooltipBodyUpdate;
-var clearTooltipBodyState: TooltipBodyUpdate;
-var TooltipStylesCssAlias: string;
-var TooltipTooltipClassNames: string;
-var TooltipTooltipAlias: string;
-var tooltipBodyClassName: string;
-var SelfStartValue: string;
-var TooltipTooltipCss: string;
-var OverflowTooltip: ForwardComponent<HTMLSpanElement, OverflowTooltipProps>;
-var TooltipTooltipTooltipDisabledReasonTooltipConfig: Pick<
-  TooltipImplementation,
-  "Tooltip" | "DisabledReasonTooltip"
->;
-var TooltipTooltipContext: React.Context<boolean>;
-var initializeTooltipTooltip: () => void;
+const reactTooltipTooltip = React;
+let TooltipTooltipCurrentState: React.RefObject<TooltipInstantActions> | null = null;
+const emptyTooltipContent: EmptyTooltipContent = Symbol("cds.Tooltip.noShow") as EmptyTooltipContent;
+const TooltipTooltipOpenBodyConfig: TooltipBodyState = {
+  open: false,
+  body: undefined,
+};
+const TooltipTooltipOpen: TooltipBodyUpdate = (state: TooltipBodyState): TooltipBodyState =>
+  state.open
+    ? state
+    : {
+        ...state,
+        open: true,
+      };
+const closeTooltipBodyState: TooltipBodyUpdate = (state: TooltipBodyState): TooltipBodyState =>
+  state.open
+    ? {
+        ...state,
+        open: false,
+      }
+    : state;
+const TooltipTooltipBody: TooltipBodyUpdate = (state: TooltipBodyState): TooltipBodyState =>
+  state.body === undefined
+    ? state
+    : {
+        ...state,
+        body: undefined,
+      };
+const openTooltipBodyUpdate =
+  (body: React.ReactNode): TooltipBodyUpdate =>
+  (state) =>
+    state.open && Object.is(state.body, body)
+      ? state
+      : {
+          open: true,
+          body: body,
+        };
+const TooltipTooltipIs =
+  (body: React.ReactNode): TooltipBodyUpdate =>
+  (state) =>
+    Object.is(state.body, body)
+      ? state
+      : {
+          ...state,
+          body: body,
+        };
+const clearTooltipBodyState: TooltipBodyUpdate = (state: TooltipBodyState): TooltipBodyState =>
+  state.open || state.body !== undefined
+    ? TooltipTooltipOpenBodyConfig
+    : state;
+const TooltipStylesCssAlias: string = TooltipStylesCss;
+const TooltipTooltipClassNames: string = "text-balance";
+const TooltipTooltipAlias: string = tooltipPopupClasses;
+const tooltipBodyClassName: string =
+  "inline-flex items-center gap-2 min-h-[calc(1.5rem*var(--cds-rem-scale,1))] max-w-[240px] py-[calc(0.1875rem*var(--cds-rem-scale,1))]";
+const SelfStartValue: string = "self-start";
+const TooltipTooltipCss: string = `flex flex-col gap-0.5 ${compactTooltipClassName}`;
+const TooltipTooltipContext: React.Context<boolean> = React.createContext<boolean>(
+  false,
+);
 function cancelRestoredTooltipFocus(
   isOpening: boolean,
   eventDetails: import("@base-ui/react/tooltip").Tooltip.Root.ChangeEventDetails,
@@ -566,6 +602,93 @@ function TooltipGroup({
     </TooltipTooltipContext.Provider>
   );
 }
+const OverflowTooltip: ForwardComponent<HTMLSpanElement, OverflowTooltipProps> =
+  React.forwardRef<HTMLSpanElement, OverflowTooltipProps>(function (
+    {
+      className: className,
+      side: side,
+      align: align,
+      sideOffset: sideOffset,
+      delay: delay,
+      collisionPadding: collisionPadding,
+      hoverable: hoverable,
+      lazy: lazy,
+      children: children,
+      ...props
+    }: OverflowTooltipProps,
+    forwardedRef: React.ForwardedRef<HTMLSpanElement>,
+  ): React.ReactElement {
+    let value = React.useRef<HTMLSpanElement | null>(null),
+      mergedRef = useMergedRefs(value, forwardedRef),
+      isInsideTooltipTrigger = useTooltipTrigger();
+    return (
+      <Tooltip
+        content={
+          isInsideTooltipTrigger
+            ? undefined
+            : () => {
+                let current = value.current;
+                if (current !== null)
+                  return current.scrollWidth > current.clientWidth ||
+                    measureContentRect(current)
+                    ? children
+                    : undefined;
+              }
+        }
+        side={side}
+        align={align}
+        sideOffset={sideOffset}
+        delay={delay}
+        collisionPadding={collisionPadding}
+        hoverable={hoverable}
+        lazy={lazy}
+      >
+        <span
+          {...props}
+          ref={mergedRef}
+          data-cds={"OverflowTooltip"}
+          className={cn(
+            "block min-w-0 overflow-x-clip text-ellipsis whitespace-nowrap",
+            className,
+          )}
+        >
+          {children}
+        </span>
+      </Tooltip>
+    );
+  });
+OverflowTooltip.displayName = "OverflowTooltip";
+const TooltipTooltipTooltipDisabledReasonTooltipConfig: Pick<
+  TooltipImplementation,
+  "Tooltip" | "DisabledReasonTooltip"
+> = {
+  Tooltip: Tooltip,
+  DisabledReasonTooltip: DisabledReasonTooltip,
+};
+/** 保留给延迟加载器与调用方在各自初始化阶段调用。 */
+function initializeTooltipTooltip(): void {
+  defineLiveExports(tooltipImplementationExports, {
+    DisabledReasonTooltip: () => DisabledReasonTooltip,
+    OverflowTooltip: () => OverflowTooltip,
+    Tooltip: () => Tooltip,
+    TooltipGroup: () => TooltipGroup,
+    TooltipImplProvider: () => TooltipImplProvider,
+    useTooltipGroup: () => useTooltipGroup,
+    useTooltipTrigger: () => useTooltipTrigger,
+  });
+  initializeDomInputObservation();
+  initializeClassNames();
+  initializeCdsRoot();
+  initializeOverlaysLayers();
+  initializeStableCallbackReact();
+  initializeDomRefComposition();
+  initializeRootFontSizeHooks();
+  initializeIconContext();
+  initializeComponentsShortcut();
+  initializeShrinkWrapComponent();
+  initializeTooltipDisabledReason();
+  initializeTooltipTrigger();
+}
 export {
   activateTooltip,
   cancelRestoredTooltipFocus,
@@ -599,162 +722,3 @@ export {
   TooltipTooltipTooltipDisabledReasonTooltipConfig,
   useTooltipGroup,
 };
-export function installCdsTooltipTooltip(): () => void {
-  return () => {
-    defineLiveExports(tooltipImplementationExports, {
-      DisabledReasonTooltip: () => DisabledReasonTooltip,
-      OverflowTooltip: () => OverflowTooltip,
-      Tooltip: () => Tooltip,
-      TooltipGroup: () => TooltipGroup,
-      TooltipImplProvider: () => TooltipImplProvider,
-      useTooltipGroup: () => useTooltipGroup,
-      useTooltipTrigger: () => useTooltipTrigger,
-    });
-    initializeTooltipTooltip = initializeOnce(() => {
-      "use client";
-
-      initializeDomInputObservation();
-      initializeClassNames();
-      initializeCdsRoot();
-      initializeOverlaysLayers();
-      initializeStableCallbackReact();
-      initializeDomRefComposition();
-      initializeRootFontSizeHooks();
-      initializeIconContext();
-      initializeComponentsShortcut();
-      initializeShrinkWrapComponent();
-      initializeTooltipDisabledReason();
-      initializeTooltipTrigger();
-      reactTooltipTooltip = toModuleNamespace(
-        load_react(),
-      );
-      jsxTooltipTooltip = toModuleNamespace(
-        load_react_jsx_runtime(),
-      );
-      initializeNpm__base_ui_react_V8e();
-      TooltipTooltipCurrentState = null;
-      emptyTooltipContent = Symbol("cds.Tooltip.noShow") as EmptyTooltipContent;
-      TooltipTooltipOpenBodyConfig = {
-        open: false,
-        body: undefined,
-      };
-      TooltipTooltipOpen = (state: TooltipBodyState): TooltipBodyState =>
-        state.open
-          ? state
-          : {
-              ...state,
-              open: true,
-            };
-      closeTooltipBodyState = (state: TooltipBodyState): TooltipBodyState =>
-        state.open
-          ? {
-              ...state,
-              open: false,
-            }
-          : state;
-      TooltipTooltipBody = (state: TooltipBodyState): TooltipBodyState =>
-        state.body === undefined
-          ? state
-          : {
-              ...state,
-              body: undefined,
-            };
-      openTooltipBodyUpdate =
-        (body: React.ReactNode): TooltipBodyUpdate =>
-        (state) =>
-          state.open && Object.is(state.body, body)
-            ? state
-            : {
-                open: true,
-                body: body,
-              };
-      TooltipTooltipIs =
-        (body: React.ReactNode): TooltipBodyUpdate =>
-        (state) =>
-          Object.is(state.body, body)
-            ? state
-            : {
-                ...state,
-                body: body,
-              };
-      clearTooltipBodyState = (state: TooltipBodyState): TooltipBodyState =>
-        state.open || state.body !== undefined
-          ? TooltipTooltipOpenBodyConfig
-          : state;
-      TooltipStylesCssAlias = TooltipStylesCss;
-      TooltipTooltipClassNames = "text-balance";
-      TooltipTooltipAlias = tooltipPopupClasses;
-      tooltipBodyClassName =
-        "inline-flex items-center gap-2 min-h-[calc(1.5rem*var(--cds-rem-scale,1))] max-w-[240px] py-[calc(0.1875rem*var(--cds-rem-scale,1))]";
-      SelfStartValue = "self-start";
-      TooltipTooltipCss = `flex flex-col gap-0.5 ${compactTooltipClassName}`;
-      OverflowTooltip = (0, reactTooltipTooltip.forwardRef)<
-        HTMLSpanElement,
-        OverflowTooltipProps
-      >(function (
-        {
-          className: className,
-          side: side,
-          align: align,
-          sideOffset: sideOffset,
-          delay: delay,
-          collisionPadding: collisionPadding,
-          hoverable: hoverable,
-          lazy: lazy,
-          children: children,
-          ...props
-        }: OverflowTooltipProps,
-        forwardedRef: React.ForwardedRef<HTMLSpanElement>,
-      ): React.ReactElement {
-        let value = (0, reactTooltipTooltip.useRef)<HTMLSpanElement | null>(
-            null,
-          ),
-          mergedRef = useMergedRefs(value, forwardedRef),
-          isInsideTooltipTrigger = useTooltipTrigger();
-        return (
-          <Tooltip
-            content={
-              isInsideTooltipTrigger
-                ? undefined
-                : () => {
-                    let current = value.current;
-                    if (current !== null)
-                      return current.scrollWidth > current.clientWidth ||
-                        measureContentRect(current)
-                        ? children
-                        : undefined;
-                  }
-            }
-            side={side}
-            align={align}
-            sideOffset={sideOffset}
-            delay={delay}
-            collisionPadding={collisionPadding}
-            hoverable={hoverable}
-            lazy={lazy}
-          >
-            <span
-              {...props}
-              ref={mergedRef}
-              data-cds={"OverflowTooltip"}
-              className={cn(
-                "block min-w-0 overflow-x-clip text-ellipsis whitespace-nowrap",
-                className,
-              )}
-            >
-              {children}
-            </span>
-          </Tooltip>
-        );
-      });
-      OverflowTooltip.displayName = "OverflowTooltip";
-      TooltipTooltipTooltipDisabledReasonTooltipConfig = {
-        Tooltip: Tooltip,
-        DisabledReasonTooltip: DisabledReasonTooltip,
-      };
-      TooltipTooltipContext = (0, reactTooltipTooltip.createContext)<boolean>(
-        false,
-      );
-    });
-  };
-}

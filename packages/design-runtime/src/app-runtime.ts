@@ -40,10 +40,8 @@ import { installCdsEditorSelectionGeometry } from "./cds/editor/selection-geomet
 import { installCdsEditorAlignmentGuides } from "./cds/editor/alignment-guides";
 import { installCdsComponentsShortcut } from "./cds/components/shortcut";
 import { installCdsComponentsShrinkWrap } from "./cds/components/shrink-wrap";
-import { installCdsTooltipTooltip } from "./cds/tooltip/tooltip";
 import { installCdsComponentsCollapsible } from "./cds/components/collapsible";
 import { installCdsComponentsSpinner } from "./cds/components/spinner";
-import { installCdsTooltipDeferredProvider } from "./cds/tooltip/deferred-provider";
 import { installCdsButtonContext } from "./cds/button/context";
 import { installCdsButtonButton } from "./cds/button/button";
 import { installCdsComponentsSkeleton } from "./cds/components/skeleton";
@@ -505,10 +503,8 @@ export function createDesignRuntime(
     installCdsEditorAlignmentGuides(),
     installCdsComponentsShortcut(),
     installCdsComponentsShrinkWrap(),
-    installCdsTooltipTooltip(),
     installCdsComponentsCollapsible(),
     installCdsComponentsSpinner(),
-    installCdsTooltipDeferredProvider(),
     installCdsButtonContext(),
     installCdsButtonButton(),
     installCdsComponentsSkeleton(),
