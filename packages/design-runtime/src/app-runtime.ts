@@ -170,10 +170,6 @@ import { installFrameHostValidation } from "./platform/frame-host-validation";
 import { installPlatformFrameHostBridge } from "./platform/frame-host-bridge";
 import { installEditorToolbarPrimitives } from "./editor/toolbar/primitives";
 import { installEditorToolbarLayout } from "./editor/toolbar/layout";
-import { installEditorToolbarSaveStatus } from "./editor/toolbar/save-status";
-import { installEditorToolbarScroller } from "./editor/toolbar/scroller";
-import { installEditorToolbarPublishControls } from "./editor/toolbar/publish-controls";
-import { installEditorToolbarToolbar } from "./editor/toolbar/toolbar";
 import { installCanvasPendingArtboards } from "./canvas/pending-artboards";
 import { installEditorHooksLatestCallback } from "./editor/hooks/latest-callback";
 import { installEditorVectorPathEditing } from "./editor/vector/path-editing";
@@ -530,10 +526,6 @@ export function createDesignRuntime(
     installPlatformFrameHostBridge(),
     installEditorToolbarPrimitives(),
     installEditorToolbarLayout(),
-    installEditorToolbarSaveStatus(),
-    installEditorToolbarScroller(),
-    installEditorToolbarPublishControls(),
-    installEditorToolbarToolbar(),
     installCanvasPendingArtboards(),
     installEditorHooksLatestCallback(),
     installEditorVectorPathEditing(),

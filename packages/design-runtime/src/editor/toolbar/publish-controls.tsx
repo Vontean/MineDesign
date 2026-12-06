@@ -94,6 +94,3 @@ export {
   ToolbarPublishControls,
   ToolbarSurface,
 };
-export function installEditorToolbarPublishControls(): () => void {
-  return () => {};
-}

@@ -11,7 +11,7 @@ import { joinClassNames } from "../chrome/overlay-state";
 import { clearEscapeReleaseSuppression } from "../chrome/popover";
 import { jsxToolbarLayout, updateToolbarPinnedWords, useTouchToolbar } from "./layout";
 
-var ToolbarScrollerClassNames: Dynamic;
+const ToolbarScrollerClassNames: Dynamic = "absolute inset-y-0 z-10 flex w-6 items-center justify-center pointer-coarse:w-10";
 function toolbarScrollPosition(
   direction?: Dynamic,
   scrollPosition?: Dynamic,
@@ -315,9 +315,3 @@ export {
   ToolbarScrollPaddle,
   toolbarScrollPosition,
 };
-export function installEditorToolbarScroller(): () => void {
-  return () => {
-    ToolbarScrollerClassNames =
-      "absolute inset-y-0 z-10 flex w-6 items-center justify-center pointer-coarse:w-10";
-  };
-}

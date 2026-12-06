@@ -162,6 +162,3 @@ export {
   ToolbarSaveStatus,
   ToolbarSyncStatus,
 };
-export function installEditorToolbarSaveStatus(): () => void {
-  return () => {};
-}
