@@ -254,7 +254,6 @@ import { installEditorInspectorArtboard } from "./editor/inspector/artboard";
 import { installEditorInspectorHelp } from "./editor/inspector/help";
 import { installEditorChromeToolSelector } from "./editor/chrome/tool-selector";
 import { installEditorTools } from "./editor/tools";
-import { installEditorPropertiesPanel } from "./editor/properties-panel";
 import { installCanvasSelectionChrome } from "./canvas/selection-chrome";
 import { installPropertiesQuickPanels } from "./properties/quick-panels";
 import { installAssetsImagePreviews } from "./assets/image-previews";
@@ -624,7 +623,6 @@ export function createDesignRuntime(
     installEditorInspectorHelp(),
     installEditorChromeToolSelector(),
     installEditorTools(),
-    installEditorPropertiesPanel(),
     installCanvasSelectionChrome(),
     installPropertiesQuickPanels(),
     installAssetsImagePreviews(),
