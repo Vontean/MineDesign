@@ -1170,6 +1170,3 @@ function getElementInspector(
 export {
   getElementInspector,
 };
-export function installEditorInspectorElement(): () => void {
-  return () => {};
-}

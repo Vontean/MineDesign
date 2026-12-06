@@ -248,6 +248,3 @@ function ArtboardInspector({
 export {
   ArtboardInspector,
 };
-export function installEditorInspectorArtboard(): () => void {
-  return () => {};
-}

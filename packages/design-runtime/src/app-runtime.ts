@@ -86,7 +86,6 @@ import { installEditorModelDirectives } from "./editor/model/directives";
 import { installEditorTypographyFontVariants } from "./editor/typography/font-variants";
 import { installEditorSvgArrowProperties } from "./editor/svg/arrow-properties";
 import { installEditorInspectorStyleMetadata } from "./editor/inspector/style-metadata";
-import { installEditorInspectorElement } from "./editor/inspector/element";
 import { installEditorInspectorSelection } from "./editor/inspector/selection";
 import { installEditorTypographyCensus } from "./editor/typography/census";
 import { installEditorLayoutInsets } from "./editor/layout/insets";
@@ -133,7 +132,6 @@ import { installEditorChromeScrollbar } from "./editor/chrome/scrollbar";
 import { installEditorChromeToolIcons } from "./editor/chrome/tool-icons";
 import { installEditorKeyboardFind } from "./editor/keyboard/find";
 import { installEditorKeyboardPaste } from "./editor/keyboard/paste";
-import { installEditorInspectorModes } from "./editor/inspector/modes";
 import { installEditorOutlineGlyphs } from "./editor/outline/glyphs";
 import { installEditorOutlineRename } from "./editor/outline/rename";
 import { installEditorOutlineTree } from "./editor/outline/tree";
@@ -241,8 +239,6 @@ import { installEditorLayoutGrouping } from "./editor/layout/grouping";
 import { installEditorMediaImageReplacement } from "./editor/media/image-replacement";
 import { installEditorLayoutMoveElements } from "./editor/layout/move-elements";
 import { installEditorInspectorEditor } from "./editor/inspector/editor";
-import { installEditorInspectorArtboard } from "./editor/inspector/artboard";
-import { installEditorInspectorHelp } from "./editor/inspector/help";
 import { installEditorChromeToolSelector } from "./editor/chrome/tool-selector";
 import { installEditorTools } from "./editor/tools";
 import { installEditorPropertiesPanel } from "./editor/properties-panel";
@@ -445,7 +441,6 @@ export function createDesignRuntime(
     installEditorTypographyFontVariants(),
     installEditorSvgArrowProperties(),
     installEditorInspectorStyleMetadata(),
-    installEditorInspectorElement(),
     installEditorInspectorSelection(),
     installEditorTypographyCensus(),
     installEditorLayoutInsets(),
@@ -492,7 +487,6 @@ export function createDesignRuntime(
     installEditorChromeToolIcons(),
     installEditorKeyboardFind(),
     installEditorKeyboardPaste(),
-    installEditorInspectorModes(),
     installEditorOutlineGlyphs(),
     installEditorOutlineRename(),
     installEditorOutlineTree(),
@@ -600,8 +594,6 @@ export function createDesignRuntime(
     installEditorMediaImageReplacement(),
     installEditorLayoutMoveElements(),
     installEditorInspectorEditor(),
-    installEditorInspectorArtboard(),
-    installEditorInspectorHelp(),
     installEditorChromeToolSelector(),
     installEditorTools(),
     installEditorPropertiesPanel(),
