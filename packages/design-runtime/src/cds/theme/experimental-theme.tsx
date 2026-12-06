@@ -1,21 +1,49 @@
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
-import { initializeHooksLayoutEffect, useIsomorphicLayoutEffect } from "../hooks/layout-effect";
-import { load_react } from "../../dependencies";
-import { initializeOnce, toModuleNamespace } from "../../module-helpers";
+import type * as React from "react";
+import * as reactThemeExperimentalTheme from "react";
+import { useIsomorphicLayoutEffect } from "../hooks/layout-effect";
 
-var reactThemeExperimentalTheme: Dynamic;
-var resolveThemeSnapshot: Dynamic;
-var ExperimentalThemeContext: Dynamic;
-var defaultThemeStore: Dynamic;
-var reportedCdsWarnings: Dynamic;
-var initializeExperimentalTheme: Dynamic;
-function resolveExperimentalTheme(settings?: Dynamic): Dynamic {
+/** 实验性主题的最小身份；其余字段由主题包自行解释。 */
+export interface ExperimentalTheme {
+  id: string;
+  [key: string]: unknown;
+}
+
+/** `<CdsRoot experimental.theme>` 接收的主题设置。 */
+export interface ExperimentalThemeSettings {
+  theme: ExperimentalTheme;
+  resolve?: (theme: ExperimentalTheme) => unknown;
+  apply?: (
+    theme: ExperimentalTheme,
+    options: { target: Element },
+  ) => (() => void) | undefined;
+}
+
+export interface ExperimentalThemeSnapshot {
+  theme: ExperimentalTheme;
+  resolved: unknown;
+}
+
+export interface ExperimentalThemeStore {
+  subscribe(listener: () => void): () => void;
+  getSnapshot(): ExperimentalThemeSnapshot | undefined;
+  getServerSnapshot(): ExperimentalThemeSnapshot | undefined;
+  getId(): string | undefined;
+  set(settings?: ExperimentalThemeSettings): void;
+}
+
+export const reportedCdsWarnings = new Set<string>();
+export const ExperimentalThemeContext =
+  reactThemeExperimentalTheme.createContext<ExperimentalThemeStore | undefined>(
+    undefined,
+  );
+
+/** 解析主题设置；解析器抛错时只提示一次并退回无主题值。 */
+export function resolveExperimentalTheme(
+  settings: ExperimentalThemeSettings,
+): unknown {
   try {
     return settings.resolve?.(settings.theme);
-  } catch (value: Dynamic) {
+  } catch (value) {
     warnCdsOnce(
       '<CdsRoot experimental.theme> could not resolve the theme "' +
         String(settings.theme.id) +
@@ -25,42 +53,70 @@ function resolveExperimentalTheme(settings?: Dynamic): Dynamic {
     return;
   }
 }
-function createThemeStore(settings?: Dynamic): Dynamic {
-  let listeners: Dynamic = new Set(),
-    snapshot: Dynamic = resolveThemeSnapshot(settings),
-    serverSnapshot: Dynamic = snapshot,
-    notify: Dynamic = (): Dynamic => {
-      for (let value of listeners as Dynamic) value();
+
+/** 只在主题对象或解析结果变化时生成新快照，保持引用稳定。 */
+function resolveThemeSnapshot(
+  settings?: ExperimentalThemeSettings,
+  previousSnapshot?: ExperimentalThemeSnapshot,
+): ExperimentalThemeSnapshot | undefined {
+  if (settings == null || settings.theme === undefined || settings.theme === null)
+    return;
+  let value = resolveExperimentalTheme(settings);
+  return previousSnapshot !== undefined &&
+    previousSnapshot.theme === settings.theme &&
+    previousSnapshot.resolved === value
+    ? previousSnapshot
+    : {
+        theme: settings.theme,
+        resolved: value,
+      };
+}
+
+export function createThemeStore(
+  settings?: ExperimentalThemeSettings,
+): ExperimentalThemeStore {
+  let listeners = new Set<() => void>(),
+    snapshot = resolveThemeSnapshot(settings),
+    serverSnapshot = snapshot,
+    notify = (): void => {
+      for (let value of listeners) value();
     };
   return {
-    subscribe: (listener?: Dynamic): Dynamic => (
+    subscribe: (listener) => (
       listeners.add(listener),
-      (): Dynamic => listeners.delete(listener)
+      (): void => {
+        listeners.delete(listener);
+      }
     ),
-    getSnapshot: (): Dynamic => snapshot,
-    getServerSnapshot: (): Dynamic => serverSnapshot,
-    getId: (): Dynamic => snapshot?.theme.id,
-    set: (nextSettings?: Dynamic): Dynamic => {
-      let value: Dynamic = resolveThemeSnapshot(nextSettings, snapshot);
+    getSnapshot: () => snapshot,
+    getServerSnapshot: () => serverSnapshot,
+    getId: () => snapshot?.theme.id,
+    set: (nextSettings) => {
+      let value = resolveThemeSnapshot(nextSettings, snapshot);
       value !== snapshot && ((snapshot = value), notify());
     },
   };
 }
-function useThemeId(): Dynamic {
-  let value: Dynamic =
+
+export const defaultThemeStore = createThemeStore(undefined);
+
+export function useThemeId(): string | undefined {
+  let value =
     (0, reactThemeExperimentalTheme.useContext)(ExperimentalThemeContext) ??
     defaultThemeStore;
   return (0, reactThemeExperimentalTheme.useSyncExternalStore)(
     value.subscribe,
     value.getId,
-    (): Dynamic => value.getServerSnapshot()?.theme.id,
+    (): string | undefined => value.getServerSnapshot()?.theme.id,
   );
 }
-function warnCdsOnce(message?: Dynamic): Dynamic {
-  reportedCdsWarnings.has(message) ||
-    (reportedCdsWarnings.add(message), console.error("cds: " + message));
+
+export function warnCdsOnce(message?: string): void {
+  reportedCdsWarnings.has(message as string) ||
+    (reportedCdsWarnings.add(message as string), console.error("cds: " + message));
 }
-function warnThemeApplyFailure(themeId?: Dynamic, error?: Dynamic): Dynamic {
+
+export function warnThemeApplyFailure(themeId?: string, error?: unknown): void {
   warnCdsOnce(
     '<CdsRoot experimental.theme> could not put the theme "' +
       themeId +
@@ -70,32 +126,41 @@ function warnThemeApplyFailure(themeId?: Dynamic, error?: Dynamic): Dynamic {
       (error instanceof Error ? error.message : String(error)),
   );
 }
-function cleanupAppliedTheme(cleanupRef?: Dynamic): Dynamic {
-  let cleanup: Dynamic = cleanupRef.current;
+
+export function cleanupAppliedTheme(
+  cleanupRef: React.MutableRefObject<(() => void) | undefined>,
+): void {
+  let cleanup = cleanupRef.current;
   cleanupRef.current = undefined;
   try {
     cleanup?.();
   } catch {}
 }
-function useExperimentalTheme(settings?: Dynamic, rootRef?: Dynamic): Dynamic {
-  let value: Dynamic = (0, reactThemeExperimentalTheme.useContext)(
+
+export function useExperimentalTheme(
+  settings?: ExperimentalThemeSettings,
+  rootRef?: React.RefObject<Element | null>,
+): ExperimentalThemeStore {
+  let value = (0, reactThemeExperimentalTheme.useContext)(
       ExperimentalThemeContext,
     ),
-    [themeStore]: Dynamic = (0, reactThemeExperimentalTheme.useState)(
-      (): Dynamic =>
+    [themeStore] = (0, reactThemeExperimentalTheme.useState)(
+      (): ExperimentalThemeStore =>
         value === undefined ? createThemeStore(settings) : defaultThemeStore,
     ),
-    ownsStore: Dynamic = value === undefined,
-    theme: Dynamic = settings?.theme ?? undefined,
-    resolve: Dynamic = settings?.resolve,
-    apply: Dynamic = settings?.apply,
-    applyRef: Dynamic = (0, reactThemeExperimentalTheme.useRef)(apply);
-  useIsomorphicLayoutEffect((): Dynamic => {
+    ownsStore = value === undefined,
+    theme = settings?.theme ?? undefined,
+    resolve = settings?.resolve,
+    apply = settings?.apply,
+    applyRef = (0, reactThemeExperimentalTheme.useRef)(apply);
+  useIsomorphicLayoutEffect((): void => {
     applyRef.current = apply;
   }, [apply]);
-  let hasApply: Dynamic = apply !== undefined,
-    cleanupRef: Dynamic = (0, reactThemeExperimentalTheme.useRef)(undefined);
-  useIsomorphicLayoutEffect((): Dynamic => {
+  let hasApply = apply !== undefined,
+    cleanupRef = (0, reactThemeExperimentalTheme.useRef)<(() => void) | undefined>(
+      undefined,
+    );
+  useIsomorphicLayoutEffect((): void => {
     ownsStore &&
       themeStore.set(
         theme === undefined
@@ -106,9 +171,9 @@ function useExperimentalTheme(settings?: Dynamic, rootRef?: Dynamic): Dynamic {
             },
       );
   }, [ownsStore, themeStore, theme, resolve]);
-  useIsomorphicLayoutEffect((): Dynamic => {
-    let current: Dynamic = rootRef.current,
-      applyTheme: Dynamic = applyRef.current;
+  useIsomorphicLayoutEffect((): void => {
+    let current = rootRef!.current,
+      applyTheme = applyRef.current;
     if (
       ownsStore &&
       theme !== undefined &&
@@ -119,16 +184,16 @@ function useExperimentalTheme(settings?: Dynamic, rootRef?: Dynamic): Dynamic {
         cleanupRef.current = applyTheme(theme, {
           target: current,
         });
-      } catch (error: Dynamic) {
+      } catch (error) {
         warnThemeApplyFailure(theme.id, error);
       }
     else cleanupAppliedTheme(cleanupRef);
   }, [ownsStore, theme, hasApply, rootRef]);
   useIsomorphicLayoutEffect(
-    (): Dynamic => (): Dynamic => cleanupAppliedTheme(cleanupRef),
+    (): (() => void) => (): void => cleanupAppliedTheme(cleanupRef),
     [],
   );
-  (0, reactThemeExperimentalTheme.useEffect)((): Dynamic => {}, [
+  (0, reactThemeExperimentalTheme.useEffect)((): void => {}, [
     settings === null,
     theme,
     hasApply,
@@ -137,48 +202,8 @@ function useExperimentalTheme(settings?: Dynamic, rootRef?: Dynamic): Dynamic {
   ]);
   return value ?? themeStore;
 }
-export {
-  cleanupAppliedTheme,
-  createThemeStore,
-  defaultThemeStore,
-  ExperimentalThemeContext,
-  initializeExperimentalTheme,
-  reactThemeExperimentalTheme,
-  reportedCdsWarnings,
-  resolveExperimentalTheme,
-  resolveThemeSnapshot,
-  useExperimentalTheme,
-  useThemeId,
-  warnCdsOnce,
-  warnThemeApplyFailure,
-};
-export function installCdsThemeExperimentalTheme(): () => void {
-  return () => {
-    initializeExperimentalTheme = initializeOnce((): Dynamic => {
-      "use client";
 
-      initializeHooksLayoutEffect();
-      reactThemeExperimentalTheme = toModuleNamespace(
-        load_react(),
-      );
-      resolveThemeSnapshot = (settings?: Dynamic, previousSnapshot?: Dynamic): Dynamic => {
-        if (settings == null || settings.theme === undefined || settings.theme === null)
-          return;
-        let value: Dynamic = resolveExperimentalTheme(settings);
-        return previousSnapshot !== undefined &&
-          previousSnapshot.theme === settings.theme &&
-          previousSnapshot.resolved === value
-          ? previousSnapshot
-          : {
-              theme: settings.theme,
-              resolved: value,
-            };
-      };
-      ExperimentalThemeContext = (0, reactThemeExperimentalTheme.createContext)(
-        undefined,
-      );
-      defaultThemeStore = createThemeStore(undefined);
-      reportedCdsWarnings = new Set();
-    });
-  };
-}
+/** 主题 store 已在模块求值时创建，保留空初始化供旧调用方使用。 */
+export function initializeExperimentalTheme(): void {}
+
+export { reactThemeExperimentalTheme };

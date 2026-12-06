@@ -2,18 +2,16 @@ import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../../ui-locale.ts';
 import type { TabMenuItem, TabsListMenuProps } from "../../contracts/ui";
 import type * as React from "react";
+import * as reactTabsListMenu from "react";
+import * as jsxTabsListMenu from "react/jsx-runtime";
 /** Restored application module; prepare first, initialize in original order. */
-import { initializeHooksLayoutEffect, useIsomorphicLayoutEffect } from "../hooks/layout-effect";
-import { initializeMenuComponents, MenuMenuAssignValue } from "../menu/menu";
-import { initializeFlipIndicatorContext, TabsMenuLabelValue, TabsMenuTriggerValue, useFlipIndicatorContext } from "../switch/context";
-import { load_react, load_react_jsx_runtime } from "../../dependencies";
-import { initializeOnce, toModuleNamespace } from "../../module-helpers";
+import { useIsomorphicLayoutEffect } from "../hooks/layout-effect";
+import { MenuMenuAssignValue } from "../menu/menu";
+import { TabsMenuLabelValue, TabsMenuTriggerValue, useFlipIndicatorContext } from "../switch/context";
 
-var reactTabsListMenu: typeof React;
-var jsxTabsListMenu: typeof import("react/jsx-runtime");
-var RoleTabValue: string;
-var TabsListMenuLabel: string;
-var initializeTabsListMenu: () => void;
+const RoleTabValue = '[role="tab"]';
+const TabsListMenuLabel =
+  '[aria-hidden="true"], [hidden], [data-cds-disabled-reason], [role="img"], svg, .sr-only';
 function collectAccessibleTabText(root: Element, excludeSelector: string): string {
   let text = "",
     collect = (node: Node): void => {
@@ -237,7 +235,6 @@ function TabsListMenu({
 export {
   accessibleTabText,
   collectAccessibleTabText,
-  initializeTabsListMenu,
   jsxTabsListMenu,
   reactTabsListMenu,
   readTabMenuItems,
@@ -249,25 +246,8 @@ export {
   TabsListMenu,
   TabsListMenuLabel,
 };
-export function installCdsComponentsNumberInput(): () => void {
-  return () => {
-    initializeTabsListMenu = initializeOnce(() => {
-      "use client";
 
-      initializeHooksLayoutEffect();
-      initializeMenuComponents();
-      initializeFlipIndicatorContext();
-      reactTabsListMenu = toModuleNamespace(
-        load_react(),
-      );
-      jsxTabsListMenu = toModuleNamespace(
-        load_react_jsx_runtime(),
-      );
-      RoleTabValue = '[role="tab"]';
-      TabsListMenuLabel =
-        '[aria-hidden="true"], [hidden], [data-cds-disabled-reason], [role="img"], svg, .sr-only';
-      (TabsListMenu as React.FC<TabsListMenuProps>).displayName =
-        "Tabs.ListMenu";
-    });
-  };
-}
+(TabsListMenu as React.FC<TabsListMenuProps>).displayName = "Tabs.ListMenu";
+
+/** 列表菜单常量已提升为模块声明，保留空初始化供旧调用方使用。 */
+export function initializeTabsListMenu(): void {}

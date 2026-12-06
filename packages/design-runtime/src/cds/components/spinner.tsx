@@ -1,25 +1,42 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import type { DelayedSpinnerProps, SpinnerProps } from "../../contracts/ui";
 import type * as React from "react";
+import * as reactComponentsSpinner from "react";
+import * as jsxComponentsSpinner from "react/jsx-runtime";
 /** Restored application module; prepare first, initialize in original order. */
-import { initializeRootFontScaleProbe, scaleCssPixels } from "../platform/root-font-size";
-import { cn, initializeClassNames } from "../theme/class-names";
-import { load_react, load_react_jsx_runtime } from "../../dependencies";
-import { initializeOnce, toModuleNamespace } from "../../module-helpers";
+import { scaleCssPixels } from "../platform/root-font-size";
+import { cn } from "../theme/class-names";
 
-var reactComponentsSpinner: typeof React;
-var jsxComponentsSpinner: typeof import("react/jsx-runtime");
-var ComponentsSpinnerSMLConfig: Partial<
+export const ComponentsSpinnerSMLConfig: Partial<
   Record<NonNullable<SpinnerProps["size"]>, "sm" | "md" | "lg">
->;
-var ComponentsSpinnerSmMdLgConfig: Record<
+> = {
+  s: "sm",
+  m: "md",
+  l: "lg",
+};
+export const ComponentsSpinnerSmMdLgConfig: Record<
   "sm" | "md" | "lg",
   {
     box: number;
     stroke: number;
   }
->;
-var initializeComponentsSpinner: () => void;
+> = {
+  sm: {
+    box: 12,
+    stroke: 1.5,
+  },
+  md: {
+    box: 16,
+    stroke: 1.75,
+  },
+  lg: {
+    box: 20,
+    stroke: 2,
+  },
+};
+
+/** 尺寸配置已提升为模块声明，保留空初始化供旧调用方使用。 */
+export function initializeComponentsSpinner(): void {}
 function Spinner({
   size = "sm",
   delay = 0,
@@ -102,46 +119,8 @@ function DelayedSpinner({
   return show && isDelayElapsed ? <span className={"sr-only"}>{children}</span> : null;
 }
 export {
-  ComponentsSpinnerSMLConfig,
-  ComponentsSpinnerSmMdLgConfig,
   DelayedSpinner,
-  initializeComponentsSpinner,
   jsxComponentsSpinner,
   reactComponentsSpinner,
   Spinner,
 };
-export function installCdsComponentsSpinner(): () => void {
-  return () => {
-    initializeComponentsSpinner = initializeOnce(() => {
-      "use client";
-
-      initializeClassNames();
-      initializeRootFontScaleProbe();
-      reactComponentsSpinner = toModuleNamespace(
-        load_react(),
-      );
-      jsxComponentsSpinner = toModuleNamespace(
-        load_react_jsx_runtime(),
-      );
-      ComponentsSpinnerSMLConfig = {
-        s: "sm",
-        m: "md",
-        l: "lg",
-      };
-      ComponentsSpinnerSmMdLgConfig = {
-        sm: {
-          box: 12,
-          stroke: 1.5,
-        },
-        md: {
-          box: 16,
-          stroke: 1.75,
-        },
-        lg: {
-          box: 20,
-          stroke: 2,
-        },
-      };
-    });
-  };
-}

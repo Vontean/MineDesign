@@ -1,61 +1,123 @@
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
-import { initializeDomRefComposition, useMergedRefs } from "../dom/ref-composition";
-import { load_react, load_react_jsx_runtime } from "../../dependencies";
-import { initializeOnce, toModuleNamespace } from "../../module-helpers";
+import type * as React from "react";
+import * as reactComponentsShrinkWrap from "react";
+import * as jsxComponentsShrinkWrap from "react/jsx-runtime";
+import { useMergedRefs } from "../dom/ref-composition";
 
-var MaxWidthValue: Dynamic;
-var ComponentsShrinkWrapElementCache: Dynamic;
-var appliedWidthByElement: Dynamic;
-var ComponentsShrinkWrapLimit: Dynamic;
-var ShrinkwrapAttribute: Dynamic;
-var ancestorDepthLimit: Dynamic;
-var ComponentsShrinkWrapSubscribers: Dynamic;
-var shrinkWrapQueueByView: Dynamic;
-var shrinkWrapResizeObserverByView: Dynamic;
-var initializeComponentsShrinkWrap: Dynamic;
-var reactComponentsShrinkWrap: Dynamic;
-var jsxComponentsShrinkWrap: Dynamic;
-var ShrinkWrap: Dynamic;
-var initializeShrinkWrapComponent: Dynamic;
-function applyShrinkWrapWidth(element?: Dynamic, width?: Dynamic): Dynamic {
-  element.style[MaxWidthValue] = width;
+export const MaxWidthValue = "maxWidth";
+export const ComponentsShrinkWrapLimit = 12;
+export const ShrinkwrapAttribute = "data-shrinkwrap";
+export const ancestorDepthLimit = 16;
+export const ComponentsShrinkWrapSubscribers = new Set([
+  "IMG",
+  "SVG",
+  "VIDEO",
+  "AUDIO",
+  "CANVAS",
+  "IFRAME",
+  "EMBED",
+  "OBJECT",
+  "PICTURE",
+  "INPUT",
+  "TEXTAREA",
+  "SELECT",
+  "PROGRESS",
+  "METER",
+]);
+export const ComponentsShrinkWrapElementCache = new WeakMap<Element, string>();
+export const appliedWidthByElement = new WeakMap<Element, string>();
+export const shrinkWrapQueueByView = new WeakMap<Window, ShrinkWrapQueueEntry>();
+export const shrinkWrapResizeObserverByView = new WeakMap<Window, ShrinkWrapResizeEntry>();
+
+interface InlineMeasurement {
+  rects: DOMRect[];
+  clipped: number;
+  boundLeft: number;
+  boundRight: number;
+}
+
+interface CandidateMeasurement {
+  height: number;
+  overflow: number;
+  client: number;
+  spill: number;
+  clipped: number;
+  widths: number[];
+}
+
+export interface ShrinkWrapJob {
+  el: Element;
+  done: (width: number | null) => void;
+  boxWidth: number;
+  borderBoxSizing: boolean;
+  natural: CandidateMeasurement | null;
+  candidate: number;
+  stage: "read" | "verify" | "nudge1" | "nudge2" | "bisect" | "settled";
+  lo: number;
+  hi: number;
+  probes: number;
+  resizeDue: boolean;
+}
+
+export interface ShrinkWrapQueueEntry {
+  queue: Map<Element, ShrinkWrapJob>;
+  microtaskQueued: boolean;
+  frameQueued: number;
+}
+
+export interface ShrinkWrapResizeEntry {
+  observer: ResizeObserver;
+  handlers: Map<Element, Set<(entry: ResizeObserverEntry) => void>>;
+  paused: Set<Element>;
+  resumeQueued: number;
+}
+
+export interface ShrinkWrapResizeChange {
+  self: boolean;
+  inline: number;
+  block: number;
+  prevInline: number;
+  prevBlock: number;
+  applied: number | null;
+}
+
+export function applyShrinkWrapWidth(element: Element, width: string): void {
+  (element as HTMLElement).style[MaxWidthValue] = width;
   appliedWidthByElement.set(element, width);
 }
-function rememberOriginalWidth(element?: Dynamic): Dynamic {
-  let inlineMaxWidth: Dynamic = element.style[MaxWidthValue];
+
+export function rememberOriginalWidth(element: Element): void {
+  let inlineMaxWidth = (element as HTMLElement).style[MaxWidthValue];
   (!ComponentsShrinkWrapElementCache.has(element) ||
     inlineMaxWidth !== appliedWidthByElement.get(element)) &&
     ComponentsShrinkWrapElementCache.set(element, inlineMaxWidth);
 }
-function measureInlineContent(element: Element): Dynamic {
-  let ownerDocument: Dynamic = element.ownerDocument,
-    defaultView: Dynamic = ownerDocument.defaultView,
-    rects: Dynamic = [],
-    clippedOverflow: Dynamic = 0,
-    minLeft: Dynamic = Number.POSITIVE_INFINITY,
-    maxRight: Dynamic = Number.NEGATIVE_INFINITY,
-    expandBounds: Dynamic = (rect?: Dynamic): Dynamic => {
+
+export function measureInlineContent(element: Element): InlineMeasurement {
+  let ownerDocument = element.ownerDocument,
+    defaultView = ownerDocument.defaultView,
+    rects: DOMRect[] = [],
+    clippedOverflow = 0,
+    minLeft = Number.POSITIVE_INFINITY,
+    maxRight = Number.NEGATIVE_INFINITY,
+    expandBounds = (rect: DOMRect): void => {
       rect.left < minLeft && (minLeft = rect.left);
       rect.right > maxRight && (maxRight = rect.right);
     },
-    isInsideFillElement: Dynamic = (node: Node): Dynamic => {
+    isInsideFillElement = (node: Node): boolean => {
       for (
-        let ancestor: Dynamic =
-          node.nodeType === 1 ? node : node.parentElement;
+        let ancestor: Element | null =
+          node.nodeType === 1 ? (node as Element) : node.parentElement;
         ancestor && ancestor !== element;
         ancestor = ancestor.parentElement
       )
         if (ancestor.getAttribute("data-shrinkwrap") === "fill") return true;
       return false;
     },
-    textRange: Dynamic = ownerDocument.createRange(),
-    treeWalker: Dynamic = ownerDocument.createTreeWalker(element, 5, {
-      acceptNode: (node: Node): Dynamic => {
+    textRange = ownerDocument.createRange(),
+    treeWalker = ownerDocument.createTreeWalker(element, 5, {
+      acceptNode: (node: Node): number => {
         if (node.nodeType === 1) {
-          let nodeStyle: Dynamic = defaultView?.getComputedStyle(node);
+          let nodeStyle = defaultView?.getComputedStyle(node as Element);
           return nodeStyle &&
             (nodeStyle.display === "none" ||
               nodeStyle.position === "absolute" ||
@@ -66,19 +128,19 @@ function measureInlineContent(element: Element): Dynamic {
         return isInsideFillElement(node) ? 2 : 1;
       },
     }),
-    currentNode: Dynamic = treeWalker.nextNode();
+    currentNode = treeWalker.nextNode();
   for (; currentNode; ) {
     if (currentNode.nodeType === 3) {
       textRange.selectNodeContents(currentNode);
-      for (let textRect of (textRange.getClientRects?.() ?? []) as Dynamic)
+      for (let textRect of textRange.getClientRects?.() ?? [])
         textRect.width > 0 && (rects.push(textRect), expandBounds(textRect));
     } else {
-      let currentElement: Dynamic = currentNode,
-        elementStyle: Dynamic = defaultView?.getComputedStyle(currentElement),
-        bounds: Dynamic = currentElement.getBoundingClientRect();
+      let currentElement = currentNode as Element,
+        elementStyle = defaultView?.getComputedStyle(currentElement),
+        bounds = currentElement.getBoundingClientRect();
       bounds.width > 0 && expandBounds(bounds);
       if (elementStyle && !isInsideFillElement(currentElement) && isInlineBox(currentElement, elementStyle))
-        for (let boxRect of currentElement.getClientRects() as Dynamic)
+        for (let boxRect of currentElement.getClientRects())
           boxRect.width > 0 && rects.push(boxRect);
       elementStyle &&
         (elementStyle.overflowX !== "visible" || elementStyle.overflowY !== "visible") &&
@@ -95,27 +157,32 @@ function measureInlineContent(element: Element): Dynamic {
     boundRight: maxRight,
   };
 }
-function isInlineBox(element?: Dynamic, computedStyle?: Dynamic): Dynamic {
+
+export function isInlineBox(
+  element: Element,
+  computedStyle: CSSStyleDeclaration,
+): boolean {
   return ComponentsShrinkWrapSubscribers.has(element.tagName.toUpperCase())
     ? true
     : computedStyle.display.startsWith("inline");
 }
-function measureShrinkWrapCandidate(
+
+export function measureShrinkWrapCandidate(
   element: Element,
   {
-    rects: rects,
-    clipped: clipped,
-    boundLeft: boundLeft,
-    boundRight: boundRight,
-  }: Dynamic,
-): Dynamic {
-  let computedStyle: Dynamic =
+    rects,
+    clipped,
+    boundLeft,
+    boundRight,
+  }: InlineMeasurement,
+): CandidateMeasurement {
+  let computedStyle =
       element.ownerDocument.defaultView?.getComputedStyle(element),
-    bounds: Dynamic = element.getBoundingClientRect(),
-    spill: Dynamic = 0;
+    bounds = element.getBoundingClientRect(),
+    spill = 0;
   if (computedStyle && Number.isFinite(boundLeft)) {
-    let contentWidth: Dynamic = parseFloat(computedStyle.width),
-      borderBoxWidth: Dynamic =
+    let contentWidth = parseFloat(computedStyle.width),
+      borderBoxWidth =
         computedStyle.boxSizing === "border-box"
           ? contentWidth
           : contentWidth +
@@ -123,12 +190,12 @@ function measureShrinkWrapCandidate(
             parseFloat(computedStyle.paddingRight) +
             parseFloat(computedStyle.borderLeftWidth) +
             parseFloat(computedStyle.borderRightWidth),
-      layoutScale: Dynamic = (borderBoxWidth > 0 && bounds.width / borderBoxWidth) || 1,
-      contentLeft: Dynamic =
+      layoutScale = (borderBoxWidth > 0 && bounds.width / borderBoxWidth) || 1,
+      contentLeft =
         bounds.left +
         (parseFloat(computedStyle.borderLeftWidth) + parseFloat(computedStyle.paddingLeft)) *
           layoutScale,
-      contentRight: Dynamic =
+      contentRight =
         bounds.right -
         (parseFloat(computedStyle.borderRightWidth) +
           parseFloat(computedStyle.paddingRight)) *
@@ -137,15 +204,19 @@ function measureShrinkWrapCandidate(
       Math.max(0, boundRight - contentRight) + Math.max(0, contentLeft - boundLeft);
   }
   return {
-    height: element.scrollHeight,
-    overflow: element.scrollWidth,
-    client: element.clientWidth,
+    height: (element as HTMLElement).scrollHeight,
+    overflow: (element as HTMLElement).scrollWidth,
+    client: (element as HTMLElement).clientWidth,
     spill: spill,
     clipped: clipped,
-    widths: rects.map((rect?: Dynamic): Dynamic => rect.width),
+    widths: rects.map((rect) => rect.width),
   };
 }
-function preservesContentLayout(natural?: Dynamic, candidate?: Dynamic): Dynamic {
+
+export function preservesContentLayout(
+  natural: CandidateMeasurement,
+  candidate: CandidateMeasurement,
+): boolean {
   return candidate.height > natural.height ||
     candidate.overflow > candidate.client + 0.5 ||
     candidate.spill > natural.spill + 0.5 ||
@@ -153,11 +224,12 @@ function preservesContentLayout(natural?: Dynamic, candidate?: Dynamic): Dynamic
     ? false
     : natural.widths.length === candidate.widths.length &&
         natural.widths.every(
-          (naturalWidth?: Dynamic, widthIndex?: Dynamic): Dynamic =>
+          (naturalWidth, widthIndex) =>
             Math.abs(naturalWidth - (candidate.widths[widthIndex] ?? NaN)) <= 0.5,
         );
 }
-function restoreShrinkWrapWidth(element: Element): Dynamic {
+
+export function restoreShrinkWrapWidth(element: Element): void {
   ComponentsShrinkWrapElementCache.has(element) &&
     (rememberOriginalWidth(element),
     applyShrinkWrapWidth(
@@ -165,7 +237,11 @@ function restoreShrinkWrapWidth(element: Element): Dynamic {
       ComponentsShrinkWrapElementCache.get(element) ?? "",
     ));
 }
-function createShrinkWrapJob(element?: Element, onDone?: Dynamic): Dynamic {
+
+export function createShrinkWrapJob(
+  element: Element,
+  onDone: (width: number | null) => void,
+): ShrinkWrapJob {
   return {
     el: element,
     done: onDone,
@@ -180,34 +256,39 @@ function createShrinkWrapJob(element?: Element, onDone?: Dynamic): Dynamic {
     resizeDue: false,
   };
 }
-function settleShrinkWrapJob(job?: Dynamic, width?: Dynamic): Dynamic {
+
+export function settleShrinkWrapJob(
+  job: ShrinkWrapJob,
+  width: number | null,
+): void {
   width === null
     ? restoreShrinkWrapWidth(job.el)
     : applyShrinkWrapWidth(job.el, `${width}px`);
   job.stage = "settled";
   job.done(width);
 }
-function measureShrinkWrapJob(job?: Dynamic): Dynamic {
-  let { el: element }: Dynamic = job,
-    defaultView: Dynamic = element.ownerDocument.defaultView;
+
+export function measureShrinkWrapJob(job: ShrinkWrapJob): void {
+  let { el: element } = job,
+    defaultView = element.ownerDocument.defaultView;
   if (!defaultView || typeof element.getBoundingClientRect != "function") {
     settleShrinkWrapJob(job, null);
     return;
   }
-  let style: Dynamic = defaultView.getComputedStyle(element),
-    computedWidth: Dynamic = parseFloat(style.width);
+  let style = defaultView.getComputedStyle(element),
+    computedWidth = parseFloat(style.width);
   if (!Number.isFinite(computedWidth) || computedWidth <= 0) {
     settleShrinkWrapJob(job, null);
     return;
   }
-  let isBorderBox: Dynamic = style.boxSizing === "border-box",
-    paddingAndBorder: Dynamic =
+  let isBorderBox = style.boxSizing === "border-box",
+    paddingAndBorder =
       parseFloat(style.paddingLeft) +
       parseFloat(style.paddingRight) +
       parseFloat(style.borderLeftWidth) +
       parseFloat(style.borderRightWidth),
-    measurement: Dynamic = measureInlineContent(element),
-    { rects: rects }: Dynamic = measurement;
+    measurement = measureInlineContent(element),
+    { rects } = measurement;
   if (rects.length === 0) {
     settleShrinkWrapJob(job, null);
     return;
@@ -215,17 +296,17 @@ function measureShrinkWrapJob(job?: Dynamic): Dynamic {
   job.natural = measureShrinkWrapCandidate(element, measurement);
   job.boxWidth = computedWidth;
   job.borderBoxSizing = isBorderBox;
-  let minLeft: Dynamic = Number.POSITIVE_INFINITY,
-    maxRight: Dynamic = Number.NEGATIVE_INFINITY;
-  for (let rect of rects as Dynamic) {
+  let minLeft = Number.POSITIVE_INFINITY,
+    maxRight = Number.NEGATIVE_INFINITY;
+  for (let rect of rects) {
     rect.left < minLeft && (minLeft = rect.left);
     rect.right > maxRight && (maxRight = rect.right);
   }
-  let borderBoxWidth: Dynamic = isBorderBox ? computedWidth : computedWidth + paddingAndBorder,
-    layoutScale: Dynamic = element.getBoundingClientRect().width / borderBoxWidth || 1,
-    contentWidth: Dynamic = (maxRight - minLeft) / layoutScale,
-    candidateWidth: Dynamic = isBorderBox ? contentWidth + paddingAndBorder : contentWidth,
-    roundedWidth: Dynamic = Math.ceil(candidateWidth - 0.001);
+  let borderBoxWidth = isBorderBox ? computedWidth : computedWidth + paddingAndBorder,
+    layoutScale = element.getBoundingClientRect().width / borderBoxWidth || 1,
+    contentWidth = (maxRight - minLeft) / layoutScale,
+    candidateWidth = isBorderBox ? contentWidth + paddingAndBorder : contentWidth,
+    roundedWidth = Math.ceil(candidateWidth - 0.001);
   if (roundedWidth >= computedWidth - 0.5) {
     settleShrinkWrapJob(job, null);
     return;
@@ -233,7 +314,8 @@ function measureShrinkWrapJob(job?: Dynamic): Dynamic {
   job.candidate = roundedWidth;
   job.stage = "verify";
 }
-function verifyShrinkWrapJob(job?: Dynamic): Dynamic {
+
+export function verifyShrinkWrapJob(job: ShrinkWrapJob): boolean {
   return (
     job.natural !== null &&
     preservesContentLayout(
@@ -242,11 +324,12 @@ function verifyShrinkWrapJob(job?: Dynamic): Dynamic {
     )
   );
 }
-function nextShrinkWrapCandidate(
-  job?: Dynamic,
-  preserved?: Dynamic,
-): Dynamic {
-  let { boxWidth: boxWidth }: Dynamic = job;
+
+export function nextShrinkWrapCandidate(
+  job: ShrinkWrapJob,
+  preserved: boolean,
+): number | null {
+  let { boxWidth: boxWidth } = job;
   if (job.stage === "verify") {
     if (preserved) {
       settleShrinkWrapJob(job, job.candidate);
@@ -271,7 +354,7 @@ function nextShrinkWrapCandidate(
     job.stage = "bisect";
   } else if (job.stage === "bisect") {
     job.probes += 1;
-    let midpoint: Dynamic =
+    let midpoint =
       job.lo > 0 ? Math.floor((job.lo + job.hi) / 2) : NaN;
     preserved ? (job.hi = midpoint) : (job.lo = midpoint);
   }
@@ -286,44 +369,47 @@ function nextShrinkWrapCandidate(
         : Math.floor((job.lo + job.hi) / 2))
     : null;
 }
-function runShrinkWrapBatch(jobs?: Dynamic): Dynamic {
-  for (let job of jobs as Dynamic) {
+
+export function runShrinkWrapBatch(jobs: ShrinkWrapJob[]): void {
+  for (let job of jobs) {
     rememberOriginalWidth(job.el);
     restoreShrinkWrapWidth(job.el);
   }
-  for (let job of jobs as Dynamic) measureShrinkWrapJob(job);
-  let verifying: Dynamic = jobs.filter(
-    (job?: Dynamic): Dynamic => job.stage === "verify",
+  for (let job of jobs) measureShrinkWrapJob(job);
+  let verifying = jobs.filter(
+    (job) => job.stage === "verify",
   );
-  for (let job of verifying as Dynamic)
+  for (let job of verifying)
     applyShrinkWrapWidth(job.el, `${job.candidate}px`);
-  for (let index: Dynamic = 0; verifying.length > 0 && index < 16; index++) {
-    let verifications: Dynamic = verifying.map(
-        (job?: Dynamic): Dynamic => [job, verifyShrinkWrapJob(job)],
+  for (let index = 0; verifying.length > 0 && index < 16; index++) {
+    let verifications = verifying.map(
+        (job) => [job, verifyShrinkWrapJob(job)] as const,
       ),
-      nextWidths: Dynamic = [];
-    for (let [job, preserved] of verifications as Dynamic) {
-      let nextWidth: Dynamic = nextShrinkWrapCandidate(job, preserved);
+      nextWidths: [ShrinkWrapJob, number][] = [];
+    for (let [job, preserved] of verifications) {
+      let nextWidth = nextShrinkWrapCandidate(job, preserved);
       nextWidth !== null && nextWidths.push([job, nextWidth]);
     }
-    for (let [job, width] of nextWidths as Dynamic)
+    for (let [job, width] of nextWidths)
       applyShrinkWrapWidth(job.el, `${width}px`);
-    verifying = nextWidths.map(([job]: Dynamic): Dynamic => job);
+    verifying = nextWidths.map(([job]) => job);
   }
-  for (let job of verifying as Dynamic)
+  for (let job of verifying)
     job.stage !== "settled" && settleShrinkWrapJob(job, null);
 }
-function shrinkWrapElement(element: Element): Dynamic {
-  let measuredWidth: Dynamic = null;
+
+export function shrinkWrapElement(element: Element): number | null {
+  let measuredWidth: number | null = null;
   runShrinkWrapBatch([
-    createShrinkWrapJob(element, (width?: Dynamic): Dynamic => {
+    createShrinkWrapJob(element, (width): void => {
       measuredWidth = width;
     }),
   ]);
   return measuredWidth;
 }
-function getShrinkWrapQueue(view?: Dynamic): Dynamic {
-  let entry: Dynamic = shrinkWrapQueueByView.get(view);
+
+export function getShrinkWrapQueue(view: Window): ShrinkWrapQueueEntry {
+  let entry = shrinkWrapQueueByView.get(view);
   entry ||
     ((entry = {
       queue: new Map(),
@@ -333,11 +419,12 @@ function getShrinkWrapQueue(view?: Dynamic): Dynamic {
     shrinkWrapQueueByView.set(view, entry));
   return entry;
 }
-function flushShrinkWrapJobs(
-  view?: Dynamic,
-  queueEntry?: Dynamic,
-  jobs?: Dynamic,
-): Dynamic {
+
+export function flushShrinkWrapJobs(
+  view: Window,
+  queueEntry: ShrinkWrapQueueEntry,
+  jobs: ShrinkWrapJob[],
+): void {
   jobs.length > 0 && runShrinkWrapBatch(jobs);
   !(queueEntry.queue.size > 0) &&
     (queueEntry.frameQueued &&
@@ -346,36 +433,39 @@ function flushShrinkWrapJobs(
     queueEntry.microtaskQueued ||
       shrinkWrapQueueByView.delete(view));
 }
-function flushShrinkWrapMicrotask(view?: Dynamic): Dynamic {
-  let entry: Dynamic = shrinkWrapQueueByView.get(view);
+
+export function flushShrinkWrapMicrotask(view: Window): void {
+  let entry = shrinkWrapQueueByView.get(view);
   if (!entry) return;
   entry.microtaskQueued = false;
   entry.frameQueued &&
     (view.cancelAnimationFrame(entry.frameQueued), (entry.frameQueued = 0));
-  let jobs: Dynamic = [...entry.queue.values()];
+  let jobs = [...entry.queue.values()];
   entry.queue.clear();
   flushShrinkWrapJobs(view, entry, jobs);
 }
-function flushShrinkWrapResizeJobs(view?: Dynamic): Dynamic {
-  let entry: Dynamic = shrinkWrapQueueByView.get(view);
+
+export function flushShrinkWrapResizeJobs(view: Window): void {
+  let entry = shrinkWrapQueueByView.get(view);
   if (!entry) return;
-  let jobs: Dynamic = [];
-  for (let [element, job] of entry.queue as Dynamic)
+  let jobs: ShrinkWrapJob[] = [];
+  for (let [element, job] of entry.queue)
     job.resizeDue && (entry.queue.delete(element), jobs.push(job));
   flushShrinkWrapJobs(view, entry, jobs);
 }
-function scheduleShrinkWrapJob(
-  element?: Dynamic,
-  onDone?: Dynamic,
-  reason?: Dynamic,
-): Dynamic {
-  let defaultView: Dynamic = element.ownerDocument.defaultView;
+
+export function scheduleShrinkWrapJob(
+  element: Element,
+  onDone: (width: number | null) => void,
+  reason?: "microtask" | "resize" | "frame",
+): void {
+  let defaultView = element.ownerDocument.defaultView;
   if (!defaultView) {
     onDone(shrinkWrapElement(element));
     return;
   }
-  let viewQueue: Dynamic = getShrinkWrapQueue(defaultView),
-    entry: Dynamic = viewQueue.queue.get(element);
+  let viewQueue = getShrinkWrapQueue(defaultView),
+    entry = viewQueue.queue.get(element);
   entry
     ? (entry.done = onDone)
     : ((entry = createShrinkWrapJob(element, onDone)),
@@ -383,7 +473,7 @@ function scheduleShrinkWrapJob(
   reason === "microtask"
     ? viewQueue.microtaskQueued ||
       ((viewQueue.microtaskQueued = true),
-      queueMicrotask((): Dynamic => {
+      queueMicrotask((): void => {
         flushShrinkWrapMicrotask(defaultView);
       }))
     : reason === "resize"
@@ -391,22 +481,26 @@ function scheduleShrinkWrapJob(
       : !viewQueue.frameQueued &&
         !viewQueue.microtaskQueued &&
         (viewQueue.frameQueued = defaultView.requestAnimationFrame(
-          (): Dynamic => {
+          (): void => {
             flushShrinkWrapMicrotask(defaultView);
           },
         ));
 }
-function cancelShrinkWrapJob(element: Element): Dynamic {
-  let defaultView: Dynamic = element.ownerDocument.defaultView;
+
+export function cancelShrinkWrapJob(element: Element): void {
+  let defaultView = element.ownerDocument.defaultView;
   if (!defaultView) return;
-  let entry: Dynamic = shrinkWrapQueueByView.get(defaultView);
+  let entry = shrinkWrapQueueByView.get(defaultView);
   entry &&
     (entry.queue.delete(element),
     flushShrinkWrapJobs(defaultView, entry, []));
 }
-function shrinkWrapNeedsResize(change?: Dynamic): Dynamic {
+
+export function shrinkWrapNeedsResize(
+  change: ShrinkWrapResizeChange,
+): boolean {
   if (change.self) {
-    let isAtAppliedWidth: Dynamic =
+    let isAtAppliedWidth =
       change.applied !== null && Math.abs(change.inline - change.applied) <= 1;
     return (
       Math.abs(change.block - change.prevBlock) > 1 ||
@@ -415,18 +509,19 @@ function shrinkWrapNeedsResize(change?: Dynamic): Dynamic {
   }
   return Math.abs(change.inline - change.prevInline) > 1;
 }
-function observeShrinkWrapResize(
-  view?: Dynamic,
-  element?: Element,
-  handler?: Dynamic,
-): Dynamic {
-  let entry: Dynamic = shrinkWrapResizeObserverByView.get(view);
+
+export function observeShrinkWrapResize(
+  view: Window,
+  element: Element,
+  handler: (entry: ResizeObserverEntry) => void,
+): void {
+  let entry = shrinkWrapResizeObserverByView.get(view);
   if (!entry) {
-    let entries: Dynamic = new Map();
+    let entries = new Map<Element, Set<(entry: ResizeObserverEntry) => void>>();
     entry = {
-      observer: new view.ResizeObserver((resizeEntries?: Dynamic): Dynamic => {
-        for (let resizeEntry of resizeEntries as Dynamic)
-          for (let listener of (entries.get(resizeEntry.target) ?? []) as Dynamic)
+      observer: new view.ResizeObserver((resizeEntries: ResizeObserverEntry[]): void => {
+        for (let resizeEntry of resizeEntries)
+          for (let listener of entries.get(resizeEntry.target) ?? [])
             listener(resizeEntry);
         flushShrinkWrapResizeJobs(view);
       }),
@@ -436,20 +531,21 @@ function observeShrinkWrapResize(
     };
     shrinkWrapResizeObserverByView.set(view, entry);
   }
-  let elementHandlers: Dynamic = entry.handlers.get(element);
+  let elementHandlers = entry.handlers.get(element);
   elementHandlers ||
     ((elementHandlers = new Set()),
     entry.handlers.set(element, elementHandlers),
     entry.observer.observe(element));
   elementHandlers.add(handler);
 }
-function unobserveShrinkWrapResize(
-  view?: Dynamic,
-  element?: Element,
-  handler?: Dynamic,
-): Dynamic {
-  let entry: Dynamic = shrinkWrapResizeObserverByView.get(view),
-    elementHandlers: Dynamic = entry?.handlers.get(element);
+
+export function unobserveShrinkWrapResize(
+  view: Window,
+  element: Element,
+  handler: (entry: ResizeObserverEntry) => void,
+): void {
+  let entry = shrinkWrapResizeObserverByView.get(view),
+    elementHandlers = entry?.handlers.get(element);
   !entry ||
     !elementHandlers ||
     (elementHandlers.delete(handler),
@@ -462,62 +558,64 @@ function unobserveShrinkWrapResize(
       entry.resumeQueued && view.cancelAnimationFrame(entry.resumeQueued),
       shrinkWrapResizeObserverByView.delete(view)));
 }
-function pauseShrinkWrapResize(view?: Dynamic, element?: Dynamic): Dynamic {
-  let entry: Dynamic = shrinkWrapResizeObserverByView.get(view);
+
+export function pauseShrinkWrapResize(view: Window, element: Element): void {
+  let entry = shrinkWrapResizeObserverByView.get(view);
   !entry ||
     !entry.handlers.has(element) ||
     entry.paused.has(element) ||
     (entry.observer.unobserve(element),
     entry.paused.add(element),
     entry.resumeQueued ||
-      (entry.resumeQueued = view.requestAnimationFrame((): Dynamic => {
+      (entry.resumeQueued = view.requestAnimationFrame((): void => {
         entry.resumeQueued = 0;
-        for (let pausedElement of entry.paused as Dynamic)
+        for (let pausedElement of entry.paused)
           entry.handlers.has(pausedElement) && entry.observer.observe(pausedElement);
         entry.paused.clear();
       })));
 }
-function observeShrinkWrap(
-  element?: Dynamic,
-  { immediate: isImmediate = false }: Dynamic = {},
-): Dynamic {
-  let isDisposed: Dynamic = false,
-    appliedWidth: Dynamic = null,
-    defaultView: Dynamic = element.ownerDocument.defaultView,
-    sizeByElement: Dynamic = new Map(),
-    observedElements: Dynamic = [],
-    recordSize: Dynamic = (target?: Dynamic): Dynamic => {
-      let targetElement: Dynamic = target;
+
+export function observeShrinkWrap(
+  element: Element,
+  { immediate: isImmediate = false }: { immediate?: boolean } = {},
+): () => void {
+  let isDisposed = false,
+    appliedWidth: number | null = null,
+    defaultView = element.ownerDocument.defaultView,
+    sizeByElement = new Map<Element, { inline: number; block: number }>(),
+    observedElements: Element[] = [],
+    recordSize = (target: Element): void => {
+      let targetElement = target as HTMLElement;
       sizeByElement.set(target, {
         inline: targetElement.offsetWidth ?? 0,
         block: targetElement.offsetHeight ?? 0,
       });
     },
-    resizeHost: Dynamic = defaultView?.ResizeObserver ? defaultView : null,
-    resizedAncestorIndex: Dynamic = 0,
-    applyWidth: Dynamic = (width?: Dynamic): Dynamic => {
+    resizeHost = defaultView?.ResizeObserver ? defaultView : null,
+    resizedAncestorIndex = 0,
+    applyWidth = (width: number | null): void => {
       if (!isDisposed) {
         appliedWidth = width;
-        for (let observed of observedElements as Dynamic) recordSize(observed);
+        for (let observed of observedElements) recordSize(observed);
         if (resizeHost && resizedAncestorIndex > 0)
-          for (let pausedElement of observedElements.slice(resizedAncestorIndex) as Dynamic)
+          for (let pausedElement of observedElements.slice(resizedAncestorIndex))
             pauseShrinkWrapResize(resizeHost, pausedElement);
         resizedAncestorIndex = 0;
       }
     },
-    schedule: Dynamic = (reason?: Dynamic): Dynamic => {
+    schedule = (reason?: "microtask" | "resize" | "frame"): void => {
       isDisposed || scheduleShrinkWrapJob(element, applyWidth, reason);
     };
   isImmediate ? (appliedWidth = shrinkWrapElement(element)) : schedule("microtask");
-  let handleResize: Dynamic = (event?: Dynamic): Dynamic => {
-      let borderBox: Dynamic = event.borderBoxSize?.[0],
-        inlineSize: Dynamic = borderBox
+  let handleResize = (event: ResizeObserverEntry): void => {
+      let borderBox = event.borderBoxSize?.[0],
+        inlineSize = borderBox
           ? borderBox.inlineSize
           : event.contentRect.width,
-        blockSize: Dynamic = borderBox
+        blockSize = borderBox
           ? borderBox.blockSize
           : event.contentRect.height,
-        previousSize: Dynamic = sizeByElement.get(event.target) ?? {
+        previousSize = sizeByElement.get(event.target) ?? {
           inline: inlineSize,
           block: blockSize,
         };
@@ -525,7 +623,7 @@ function observeShrinkWrap(
         inline: inlineSize,
         block: blockSize,
       });
-      let isSelf: Dynamic = event.target === element;
+      let isSelf = event.target === element;
       shrinkWrapNeedsResize({
         self: isSelf,
         inline: inlineSize,
@@ -537,20 +635,20 @@ function observeShrinkWrap(
         (isSelf || (resizedAncestorIndex = Math.max(resizedAncestorIndex, observedElements.indexOf(event.target))),
         schedule(isSelf ? "frame" : "resize"));
     },
-    observeElement: Dynamic = (target?: Dynamic): Dynamic => {
+    observeElement = (target: Element): void => {
       resizeHost && observeShrinkWrapResize(resizeHost, target, handleResize);
       observedElements.push(target);
       isImmediate && recordSize(target);
     };
   observeElement(element);
   for (
-    let parentElement: Dynamic = element.parentElement, depth: Dynamic = 0;
+    let parentElement = element.parentElement, depth = 0;
     parentElement && depth < ancestorDepthLimit;
     parentElement = parentElement.parentElement, depth++
   )
     observeElement(parentElement);
-  let mutationObserver: Dynamic = defaultView?.MutationObserver
-    ? new defaultView.MutationObserver((): Dynamic => {
+  let mutationObserver = defaultView?.MutationObserver
+    ? new defaultView.MutationObserver((): void => {
         schedule("microtask");
       })
     : null;
@@ -561,28 +659,29 @@ function observeShrinkWrap(
     attributes: true,
     attributeFilter: [ShrinkwrapAttribute],
   });
-  let fonts: Dynamic = element.ownerDocument.fonts,
-    scheduleAfterFonts: Dynamic = (): Dynamic => schedule("microtask");
-  fonts?.addEventListener?.("loadingdone", scheduleAfterFonts);
+  let fonts = element.ownerDocument.fonts,
+    scheduleAfterFonts = (): void => schedule("microtask");
+  fonts?.addEventListener("loadingdone", scheduleAfterFonts);
   fonts && fonts.status !== "loaded" && fonts.ready.then(scheduleAfterFonts);
-  return (): Dynamic => {
+  return (): void => {
     isDisposed = true;
     cancelShrinkWrapJob(element);
     if (resizeHost)
-      for (let observed of observedElements as Dynamic)
+      for (let observed of observedElements)
         unobserveShrinkWrapResize(resizeHost, observed, handleResize);
     mutationObserver?.disconnect();
-    fonts?.removeEventListener?.("loadingdone", scheduleAfterFonts);
+    fonts?.removeEventListener("loadingdone", scheduleAfterFonts);
     restoreShrinkWrapWidth(element);
   };
 }
-function useShrinkWrap({
-  enabled: enabled = true,
-  immediate: immediate = false,
-}: Dynamic = {}): Dynamic {
-  let disposeRef: Dynamic = (0, reactComponentsShrinkWrap.useRef)(null);
+
+export function useShrinkWrap({
+  enabled = true,
+  immediate = false,
+}: { enabled?: boolean; immediate?: boolean } = {}): (element: HTMLElement | null) => void {
+  let disposeRef = (0, reactComponentsShrinkWrap.useRef)<(() => void) | null>(null);
   return (0, reactComponentsShrinkWrap.useCallback)(
-    (element: Element): Dynamic => {
+    (element: HTMLElement | null): void => {
       disposeRef.current?.();
       disposeRef.current = null;
       if (!!element) {
@@ -598,113 +697,39 @@ function useShrinkWrap({
     [enabled, immediate],
   );
 }
-export {
-  applyShrinkWrapWidth,
-  cancelShrinkWrapJob,
-  ComponentsShrinkWrapElementCache,
-  appliedWidthByElement,
-  shrinkWrapQueueByView,
-  shrinkWrapResizeObserverByView,
-  ComponentsShrinkWrapLimit,
-  ComponentsShrinkWrapSubscribers,
-  createShrinkWrapJob,
-  flushShrinkWrapJobs,
-  flushShrinkWrapMicrotask,
-  flushShrinkWrapResizeJobs,
-  getShrinkWrapQueue,
-  initializeComponentsShrinkWrap,
-  initializeShrinkWrapComponent,
-  isInlineBox,
-  jsxComponentsShrinkWrap,
-  MaxWidthValue,
-  measureInlineContent,
-  measureShrinkWrapCandidate,
-  measureShrinkWrapJob,
-  nextShrinkWrapCandidate,
-  observeShrinkWrap,
-  observeShrinkWrapResize,
-  pauseShrinkWrapResize,
-  preservesContentLayout,
-  reactComponentsShrinkWrap,
-  rememberOriginalWidth,
-  restoreShrinkWrapWidth,
-  runShrinkWrapBatch,
-  scheduleShrinkWrapJob,
-  settleShrinkWrapJob,
-  ShrinkWrap,
-  ShrinkwrapAttribute,
-  shrinkWrapElement,
-  shrinkWrapNeedsResize,
-  unobserveShrinkWrapResize,
-  useShrinkWrap,
-  verifyShrinkWrapJob,
-};
-export function installCdsComponentsShrinkWrap(): () => void {
-  return () => {
-    initializeComponentsShrinkWrap = initializeOnce(
-      (): Dynamic => {
-        MaxWidthValue = "maxWidth";
-        ComponentsShrinkWrapElementCache = new WeakMap();
-        appliedWidthByElement = new WeakMap();
-        ComponentsShrinkWrapLimit = 12;
-        ShrinkwrapAttribute = "data-shrinkwrap";
-        ancestorDepthLimit = 16;
-        ComponentsShrinkWrapSubscribers = new Set([
-          "IMG",
-          "SVG",
-          "VIDEO",
-          "AUDIO",
-          "CANVAS",
-          "IFRAME",
-          "EMBED",
-          "OBJECT",
-          "PICTURE",
-          "INPUT",
-          "TEXTAREA",
-          "SELECT",
-          "PROGRESS",
-          "METER",
-        ]);
-        shrinkWrapQueueByView = new WeakMap();
-        shrinkWrapResizeObserverByView = new WeakMap();
-      },
-    );
-    initializeShrinkWrapComponent = initializeOnce(
-      (): Dynamic => {
-        "use client";
 
-        initializeDomRefComposition();
-        initializeComponentsShrinkWrap();
-        reactComponentsShrinkWrap = toModuleNamespace(
-          load_react(),
-        );
-        jsxComponentsShrinkWrap = toModuleNamespace(
-          load_react_jsx_runtime(),
-        );
-        ShrinkWrap = (0, reactComponentsShrinkWrap.forwardRef)(
-          (
-            {
-              enabled = true,
-              immediate = false,
-              children: children,
-              ...props
-            }: Dynamic,
-            forwardedRef?: Dynamic,
-          ): Dynamic => {
-            let shrinkWrapRef: Dynamic = useShrinkWrap({
-                enabled: enabled,
-                immediate: immediate,
-              }),
-              mergedRef: Dynamic = useMergedRefs(forwardedRef, shrinkWrapRef);
-            return (
-              <div ref={mergedRef} data-cds={"ShrinkWrap"} {...props}>
-                {children}
-              </div>
-            );
-          },
-        );
-        ShrinkWrap.displayName = "ShrinkWrap";
-      },
-    );
-  };
+export interface ShrinkWrapProps extends React.ComponentPropsWithoutRef<"div"> {
+  enabled?: boolean;
+  immediate?: boolean;
 }
+
+export const ShrinkWrap = reactComponentsShrinkWrap.forwardRef<
+  HTMLDivElement,
+  ShrinkWrapProps
+>(function ShrinkWrap(
+  {
+    enabled = true,
+    immediate = false,
+    children,
+    ...props
+  },
+  forwardedRef,
+): React.ReactElement {
+  let shrinkWrapRef = useShrinkWrap({
+      enabled: enabled,
+      immediate: immediate,
+    }),
+    mergedRef = useMergedRefs(forwardedRef, shrinkWrapRef);
+  return (
+    <div ref={mergedRef} data-cds={"ShrinkWrap"} {...props}>
+      {children}
+    </div>
+  );
+});
+ShrinkWrap.displayName = "ShrinkWrap";
+
+/** 收缩测量常量已提升为模块声明，保留空初始化供旧调用方使用。 */
+export function initializeComponentsShrinkWrap(): void {}
+export function initializeShrinkWrapComponent(): void {}
+
+export { reactComponentsShrinkWrap, jsxComponentsShrinkWrap };

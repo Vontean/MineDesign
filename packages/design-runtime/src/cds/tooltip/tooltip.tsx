@@ -100,7 +100,7 @@ function TooltipShortcut({
   useUiLocale();
   return (
     <Shortcut
-      keys={keys}
+      keys={keys as string}
       variant={"text"}
       className={cn(
         "text-[calc(0.75rem*var(--cds-rem-scale,1))] [--cds-shortcut-cap-ink:var(--cds-text-muted)]",

@@ -1,11 +1,9 @@
 import type * as React from "react";
-/** Restored application module; prepare first, initialize in original order. */
-import { load_react } from "../../dependencies";
-import { initializeOnce, toModuleNamespace } from "../../module-helpers";
+import * as reactHooksStableCallback from "react";
 
-var initializeHooksStableCallback: () => void;
-var reactHooksStableCallback: typeof React;
-var initializeStableCallbackReact: () => void;
+/** 回调引用工具已提升为模块声明，保留空初始化供旧调用方使用。 */
+export function initializeHooksStableCallback(): void {}
+export function initializeStableCallbackReact(): void {}
 function asElement(target: EventTarget | null | undefined): Element | null {
   return (
     (target as Node | null | undefined)?.nodeType === 1 ? target : null
@@ -55,19 +53,6 @@ export {
   asElement,
   createOptionalStableCallback,
   createStableCallback,
-  initializeHooksStableCallback,
-  initializeStableCallbackReact,
-  reactHooksStableCallback,
   useOptionalStableCallback,
   useStableCallback,
 };
-export function installCdsHooksStableCallback(): () => void {
-  return () => {
-    initializeHooksStableCallback = initializeOnce(() => {});
-    initializeStableCallbackReact = initializeOnce(() => {
-      reactHooksStableCallback = toModuleNamespace(
-        load_react(),
-      );
-    });
-  };
-}

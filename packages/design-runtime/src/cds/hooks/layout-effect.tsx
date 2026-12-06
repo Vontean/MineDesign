@@ -1,26 +1,11 @@
-import type * as React from "react";
-/** Restored application module; prepare first, initialize in original order. */
-import { load_react } from "../../dependencies";
-import { initializeOnce, toModuleNamespace } from "../../module-helpers";
+import * as reactHooksLayoutEffect from "react";
 
-var reactHooksLayoutEffect: typeof React;
-var useIsomorphicLayoutEffect: typeof React.useLayoutEffect;
-var initializeHooksLayoutEffect: () => void;
-export {
-  initializeHooksLayoutEffect,
-  reactHooksLayoutEffect,
-  useIsomorphicLayoutEffect,
-};
-export function installCdsHooksLayoutEffect(): () => void {
-  return () => {
-    initializeHooksLayoutEffect = initializeOnce(() => {
-      reactHooksLayoutEffect = toModuleNamespace(
-        load_react(),
-      );
-      useIsomorphicLayoutEffect =
-        typeof window !== "undefined"
-          ? reactHooksLayoutEffect.useLayoutEffect
-          : reactHooksLayoutEffect.useEffect;
-    });
-  };
-}
+export const useIsomorphicLayoutEffect =
+  typeof window !== "undefined"
+    ? reactHooksLayoutEffect.useLayoutEffect
+    : reactHooksLayoutEffect.useEffect;
+
+/** React 命名空间已改为直接 import，保留空初始化供旧调用方使用。 */
+export function initializeHooksLayoutEffect(): void {}
+
+export { reactHooksLayoutEffect };

@@ -1,12 +1,11 @@
 import type { BrowserWindow, CloseWatcherHandle } from "../../contracts/ui";
-import type * as React from "react";
-/** Restored application module; prepare first, initialize in original order. */
+import * as reactOverlaysAndroidCloseWatcher from "react";
 import { initializeCdsRoot, useCdsWindow } from "../theme/root";
-import { load_react } from "../../dependencies";
-import { initializeOnce, toModuleNamespace } from "../../module-helpers";
 
-var reactOverlaysAndroidCloseWatcher: typeof React;
-var initializeOverlaysAndroidCloseWatcher: () => void;
+/** 依赖初始化保持原调用方的第一次调用时机。 */
+export function initializeOverlaysAndroidCloseWatcher(): void {
+  initializeCdsRoot();
+}
 function isAndroidWindow(browserWindow: BrowserWindow): boolean {
   let windowNavigator = browserWindow.navigator,
     platformName = windowNavigator.userAgentData?.platform ?? "";
@@ -63,21 +62,6 @@ function useAndroidCloseWatcher(isEnabled: boolean, onClose?: () => void): void 
     };
   }, [isEnabled, cdsWindow, onClose]);
 }
-export {
-  initializeOverlaysAndroidCloseWatcher,
-  isAndroidWindow,
-  reactOverlaysAndroidCloseWatcher,
-  useAndroidCloseWatcher,
-};
-export function installCdsOverlaysAndroidCloseWatcher(): () => void {
-  return () => {
-    initializeOverlaysAndroidCloseWatcher = initializeOnce(() => {
-      "use client";
+export { isAndroidWindow, useAndroidCloseWatcher };
 
-      initializeCdsRoot();
-      reactOverlaysAndroidCloseWatcher = toModuleNamespace(
-        load_react(),
-      );
-    });
-  };
-}
+/** 保留启动调用，维持 root 初始化在原有顺序发生。 */

@@ -1,14 +1,15 @@
 import type { MutableCell, SheetFrame } from "../../contracts/ui";
-import type * as React from "react";
-/** Restored application module; prepare first, initialize in original order. */
+import * as reactDomInert from "react";
 import { SheetsLayoutConstant } from "../sheets/layout";
-import { load_react } from "../../dependencies";
-import { initializeOnce, toModuleNamespace } from "../../module-helpers";
 
-var reactDomInert: typeof React;
-var DomInertParseIntValue: number;
-var DomInertResolvedValue: boolean;
-var initializeDomInert: () => void;
+export const DomInertParseIntValue = Number.parseInt(reactDomInert.version, 10);
+export const DomInertResolvedValue =
+  !Number.isFinite(DomInertParseIntValue) ||
+  DomInertParseIntValue === 0 ||
+  DomInertParseIntValue >= 19;
+
+/** React 版本判断已提升为模块声明，保留空初始化供旧调用方使用。 */
+export function initializeDomInert(): void {}
 function getInertProps(isInert: boolean | undefined): {
   inert?: true | "";
 } {
@@ -47,23 +48,7 @@ function sheetStackMaxHeight(
 }
 export {
   createSheetMutableCell,
-  DomInertParseIntValue,
-  DomInertResolvedValue,
   getInertProps,
-  initializeDomInert,
-  reactDomInert,
   sheetFrameHeight,
   sheetStackMaxHeight,
 };
-export function installCdsDomInert(): () => void {
-  return () => {
-    initializeDomInert = initializeOnce(() => {
-      reactDomInert = toModuleNamespace(load_react());
-      DomInertParseIntValue = Number.parseInt(reactDomInert.version, 10);
-      DomInertResolvedValue =
-        !Number.isFinite(DomInertParseIntValue) ||
-        DomInertParseIntValue === 0 ||
-        DomInertParseIntValue >= 19;
-    });
-  };
-}

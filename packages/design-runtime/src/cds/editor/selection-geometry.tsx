@@ -1,29 +1,82 @@
 import { useUiLocale } from '../../ui-locale.ts';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
-import { cn, initializeClassNames } from "../theme/class-names";
-import { initializeTokens, tokens } from "../theme/tokens";
-import { load_react_jsx_runtime } from "../../dependencies";
-import { initializeOnce, toModuleNamespace } from "../../module-helpers";
+import type * as React from "react";
+import * as jsxEditorSelectionGeometry from "react/jsx-runtime";
+import { cn } from "../theme/class-names";
+import { tokens } from "../theme/tokens";
 
-var jsxEditorSelectionGeometry: Dynamic;
-var selectionMetrics: Dynamic;
-var allSelectionPoints: Dynamic;
-var cornerSelectionPoints: Dynamic;
-var EditorSelectionGeometryFilterValue: Dynamic;
-var OutlineFillAccentValue: Dynamic;
-var EditorSelectionGeometryLeftTopConfig: Dynamic;
-var initializeEditorSelectionGeometry: Dynamic;
-function sameSelectionPoint(pointA?: Dynamic, pointB?: Dynamic): Dynamic {
+export interface SelectionPointDefinition {
+  x: "left" | "right" | null;
+  y: "top" | "bottom" | null;
+}
+
+export interface SelectionFrame {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface SelectionMetrics {
+  ring: number;
+  ringHover: number;
+  ringMember: number;
+  ringCollaborator: number;
+  grip: number;
+  gripRadius: number;
+  guide: number;
+}
+
+export const selectionMetrics: SelectionMetrics = {
+  ring: 2,
+  ringHover: 1.5,
+  ringMember: 1,
+  ringCollaborator: 1.5,
+  grip: 12,
+  gripRadius: 1,
+  guide: 1,
+};
+
+export const allSelectionPoints: SelectionPointDefinition[] = [
+  { x: "left", y: "top" },
+  { x: null, y: "top" },
+  { x: "right", y: "top" },
+  { x: "right", y: null },
+  { x: "right", y: "bottom" },
+  { x: null, y: "bottom" },
+  { x: "left", y: "bottom" },
+  { x: "left", y: null },
+];
+export const cornerSelectionPoints = allSelectionPoints.filter(
+  (point) => point.x !== null && point.y !== null,
+);
+export const EditorSelectionGeometryFilterValue = allSelectionPoints.filter(
+  (point) => (point.x === null) != (point.y === null),
+);
+export const OutlineFillAccentValue = "outline-fill-accent";
+export const EditorSelectionGeometryLeftTopConfig = {
+  left: "50%",
+  top: "calc(100% + 20.5px)",
+};
+
+export function sameSelectionPoint(
+  pointA: SelectionPointDefinition,
+  pointB: SelectionPointDefinition,
+): boolean {
   return pointA.x === pointB.x && pointA.y === pointB.y;
 }
-function resolveSelectionPoints(
-  grips?: Dynamic,
-  state?: Dynamic,
-  collaboratorIndex?: Dynamic,
-): Dynamic {
+
+export type SelectionGrips =
+  | "corners"
+  | "all"
+  | "none"
+  | readonly SelectionPointDefinition[];
+export type SelectionState = "selected" | "hover" | "member";
+
+export function resolveSelectionPoints(
+  grips?: SelectionGrips,
+  state?: SelectionState,
+  collaboratorIndex?: number,
+): readonly SelectionPointDefinition[] {
   return collaboratorIndex !== undefined
     ? []
     : grips === undefined
@@ -37,26 +90,34 @@ function resolveSelectionPoints(
           : grips === "none"
             ? []
             : allSelectionPoints.filter(
-                (point?: Dynamic): Dynamic =>
+                (point) =>
                   grips.some(
-                    (grip?: Dynamic): Dynamic =>
-                      sameSelectionPoint(grip, point),
+                    (grip) => sameSelectionPoint(grip, point),
                   ),
               );
 }
-function normalizeSelectionScale(scale?: Dynamic): Dynamic {
-  return Number.isFinite(scale) && scale > 0 ? scale : 1;
+
+export function normalizeSelectionScale(scale?: number): number {
+  return Number.isFinite(scale!) && scale! > 0 ? scale! : 1;
 }
-function selectionPointPosition(point?: Dynamic): Dynamic {
+
+export function selectionPointPosition(
+  point: SelectionPointDefinition,
+): { left: string; top: string } {
   return {
     left: point.x === "left" ? "0%" : point.x === "right" ? "100%" : "50%",
     top: point.y === "top" ? "0%" : point.y === "bottom" ? "100%" : "50%",
   };
 }
-function normalizeSelectionRotation(rotation?: Dynamic): Dynamic {
+
+export function normalizeSelectionRotation(rotation?: number): number {
   return rotation !== undefined && Number.isFinite(rotation) ? rotation : 0;
 }
-function selectionRingStroke(state?: Dynamic, collaboratorIndex?: Dynamic): Dynamic {
+
+export function selectionRingStroke(
+  state?: SelectionState,
+  collaboratorIndex?: number,
+): number {
   return collaboratorIndex !== undefined
     ? selectionMetrics.ringCollaborator
     : state === "hover"
@@ -65,7 +126,10 @@ function selectionRingStroke(state?: Dynamic, collaboratorIndex?: Dynamic): Dyna
         ? selectionMetrics.ringMember
         : selectionMetrics.ring;
 }
-function normalizeCollaboratorIndex(collaborator?: Dynamic): Dynamic {
+
+export function normalizeCollaboratorIndex(
+  collaborator?: number,
+): number | undefined {
   return collaborator !== undefined &&
     Number.isInteger(collaborator) &&
     collaborator >= 1 &&
@@ -73,26 +137,37 @@ function normalizeCollaboratorIndex(collaborator?: Dynamic): Dynamic {
     ? collaborator
     : undefined;
 }
-function collaboratorColor(collaborator?: Dynamic): Dynamic {
-  let collaboratorIndex: Dynamic = normalizeCollaboratorIndex(collaborator);
+
+export function collaboratorColor(collaborator?: number): string | undefined {
+  let collaboratorIndex = normalizeCollaboratorIndex(collaborator);
   return collaboratorIndex === undefined
     ? undefined
     : tokens.editor.collaborator[collaboratorIndex].cssVar;
 }
-function SelectionRingSvg({
-  frame: frame,
-  scale: scale,
-  rotation: rotation,
-  stroke: stroke,
-  collaborator: collaborator,
-  variant: variant,
-}: Dynamic): Dynamic {
-  let rotationRad: Dynamic = normalizeSelectionRotation(rotation),
-    rotationTransform: Dynamic =
+
+interface SelectionRingSvgProps {
+  frame: SelectionFrame;
+  scale: number;
+  rotation?: number;
+  stroke: number;
+  collaborator?: number;
+  variant?: "component" | string;
+}
+
+export function SelectionRingSvg({
+  frame,
+  scale,
+  rotation,
+  stroke,
+  collaborator,
+  variant,
+}: SelectionRingSvgProps): React.CSSProperties {
+  let rotationRad = normalizeSelectionRotation(rotation),
+    rotationTransform =
       rotationRad === 0
         ? ""
         : `translate(${frame.w / 2}px, ${frame.h / 2}px) rotate(${rotationRad}rad) translate(${-frame.w / 2}px, ${-frame.h / 2}px) `,
-    ringStyle: Dynamic = {
+    ringStyle: React.CSSProperties & { outlineColor?: string } = {
       position: "absolute",
       left: 0,
       top: 0,
@@ -105,25 +180,32 @@ function SelectionRingSvg({
       outlineOffset: 0,
       pointerEvents: "none",
     },
-    collaboratorOutline: Dynamic = collaboratorColor(collaborator);
+    collaboratorOutline = collaboratorColor(collaborator);
   collaboratorOutline !== undefined
     ? (ringStyle.outlineColor = collaboratorOutline)
     : variant === "component" &&
       (ringStyle.outlineColor = tokens.fill.pro.cssVar);
   return ringStyle;
 }
-function SelectionGrip({
+
+interface SelectionGripProps {
+  stroke?: number;
+  disabled?: boolean;
+  variant?: "component" | string;
+}
+
+export function SelectionGrip({
   stroke = selectionMetrics.ring,
   disabled: disabledProp,
-  variant: variant,
-}: Dynamic): Dynamic {
+  variant,
+}: SelectionGripProps): React.ReactElement {
   useUiLocale();
-  let grip: Dynamic = selectionMetrics.grip,
-    isComponent: Dynamic = variant === "component",
-    gripBackground: Dynamic = isComponent
+  let grip = selectionMetrics.grip,
+    isComponent = variant === "component",
+    gripBackground = isComponent
       ? tokens.on.pro.cssVar
       : tokens.on.accent.cssVar,
-    gripOutline: Dynamic = isComponent
+    gripOutline = isComponent
       ? tokens.fill.pro.cssVar
       : tokens.fill.accent.cssVar;
   return (
@@ -152,20 +234,30 @@ function SelectionGrip({
     />
   );
 }
-function SelectionPoint({
-  scale: scale,
+
+interface SelectionPointProps extends React.ComponentPropsWithoutRef<"span"> {
+  scale: number;
+  rotation?: number;
+  at: { left: number | string; top: number | string };
+  anchor?: "center" | "start";
+  variant?: "component" | string;
+  children?: React.ReactNode;
+}
+
+export function SelectionPoint({
+  scale,
   rotation = 0,
-  at: at,
-  anchor: anchor,
-  variant: variant,
-  children: children,
+  at,
+  anchor,
+  variant,
+  children,
   ...props
-}: Dynamic): Dynamic {
+}: SelectionPointProps): React.ReactElement {
   useUiLocale();
-  let inverseScale: Dynamic = 1 / scale,
-    rotationRad: Dynamic = normalizeSelectionRotation(rotation),
-    isPixelPosition: Dynamic = typeof at.left == "number" && typeof at.top == "number",
-    translateTransform: Dynamic = isPixelPosition ? `translate(${at.left}px, ${at.top}px) ` : "";
+  let inverseScale = 1 / scale,
+    rotationRad = normalizeSelectionRotation(rotation),
+    isPixelPosition = typeof at.left == "number" && typeof at.top == "number",
+    translateTransform = isPixelPosition ? `translate(${at.left}px, ${at.top}px) ` : "";
   return (
     <span
       {...props}
@@ -192,92 +284,8 @@ function SelectionPoint({
     </span>
   );
 }
-export {
-  allSelectionPoints,
-  collaboratorColor,
-  cornerSelectionPoints,
-  EditorSelectionGeometryFilterValue,
-  EditorSelectionGeometryLeftTopConfig,
-  initializeEditorSelectionGeometry,
-  jsxEditorSelectionGeometry,
-  normalizeCollaboratorIndex,
-  normalizeSelectionRotation,
-  normalizeSelectionScale,
-  OutlineFillAccentValue,
-  resolveSelectionPoints,
-  sameSelectionPoint,
-  SelectionGrip,
-  selectionMetrics,
-  SelectionPoint,
-  selectionPointPosition,
-  selectionRingStroke,
-  SelectionRingSvg,
-};
-export function installCdsEditorSelectionGeometry(): () => void {
-  return () => {
-    initializeEditorSelectionGeometry = initializeOnce(
-      (): Dynamic => {
-        initializeClassNames();
-        initializeTokens();
-        jsxEditorSelectionGeometry = toModuleNamespace(
-          load_react_jsx_runtime(),
-        );
-        selectionMetrics = {
-          ring: 2,
-          ringHover: 1.5,
-          ringMember: 1,
-          ringCollaborator: 1.5,
-          grip: 12,
-          gripRadius: 1,
-          guide: 1,
-        };
-        allSelectionPoints = [
-          {
-            x: "left",
-            y: "top",
-          },
-          {
-            x: null,
-            y: "top",
-          },
-          {
-            x: "right",
-            y: "top",
-          },
-          {
-            x: "right",
-            y: null,
-          },
-          {
-            x: "right",
-            y: "bottom",
-          },
-          {
-            x: null,
-            y: "bottom",
-          },
-          {
-            x: "left",
-            y: "bottom",
-          },
-          {
-            x: "left",
-            y: null,
-          },
-        ];
-        cornerSelectionPoints = allSelectionPoints.filter(
-          (point?: Dynamic): Dynamic => point.x !== null && point.y !== null,
-        );
-        EditorSelectionGeometryFilterValue = allSelectionPoints.filter(
-          (point?: Dynamic): Dynamic =>
-            (point.x === null) != (point.y === null),
-        );
-        OutlineFillAccentValue = "outline-fill-accent";
-        EditorSelectionGeometryLeftTopConfig = {
-          left: "50%",
-          top: "calc(100% + 20.5px)",
-        };
-      },
-    );
-  };
-}
+
+/** 选区几何常量已提升为模块声明，保留空初始化供旧调用方使用。 */
+export function initializeEditorSelectionGeometry(): void {}
+
+export { jsxEditorSelectionGeometry };

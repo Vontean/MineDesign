@@ -1,14 +1,13 @@
 import type { DocumentInputState, InputFocusEvent } from "../../contracts/ui";
 import type * as React from "react";
-/** Restored application module; prepare first, initialize in original order. */
-import { initializeOnce } from "../../module-helpers";
+export const documentInputStates = new WeakMap<Document, DocumentInputState>();
+export const dismissalKeys = new Set(["Escape", "Enter", " "]);
 
-var documentInputStates: WeakMap<Document, DocumentInputState>;
-var dismissalKeys: Set<string>;
-var initializeDomInputObservation: () => void;
+/** 观察状态已提升为模块声明，保留空初始化供旧调用方使用。 */
+export function initializeDomInputObservation(): void {}
 function observeDocumentInput(doc?: Document): void {
   if (doc === undefined || documentInputStates.has(doc)) return;
-  let state = {
+  let state: DocumentInputState = {
     observedInput: false,
     lastInputDismissing: false,
   };
@@ -50,18 +49,7 @@ function isRestoredFocus(event: InputFocusEvent): boolean {
     : inputState.lastInputDismissing;
 }
 export {
-  dismissalKeys,
-  documentInputStates,
   ensureDocumentInputObserver,
-  initializeDomInputObservation,
   isRestoredFocus,
   observeDocumentInput,
 };
-export function installCdsDomInputObservation(): () => void {
-  return () => {
-    initializeDomInputObservation = initializeOnce(() => {
-      documentInputStates = new WeakMap();
-      dismissalKeys = new Set(["Escape", "Enter", " "]);
-    });
-  };
-}

@@ -1,21 +1,20 @@
 import type { FlipGeometry, FlipIndicatorState } from "../../contracts/ui";
 import type * as React from "react";
-/** Restored application module; prepare first, initialize in original order. */
-import { initializePlatformReducedMotion } from "../platform/reduced-motion";
+import * as reactSwitchContext from "react";
 import { prefersReducedMotion } from "../sheets/popup-stack";
-import { load_react } from "../../dependencies";
-import { initializeOnce, toModuleNamespace } from "../../module-helpers";
 
-var HeldValue: string;
-var SwitchContextConstant: number;
-var SwitchContextElementCache: WeakMap<HTMLElement, Animation>;
-var initializeSwitchContext: () => void;
-var reactSwitchContext: typeof React;
-var FlipIndicatorContext: React.Context<FlipIndicatorState | null>;
-var CdsStashedAttribute: string;
-var TabsMenuTriggerValue: string;
-var TabsMenuLabelValue: string;
-var initializeFlipIndicatorContext: () => void;
+export const HeldValue = "held";
+export const SwitchContextConstant = 1e3;
+export const SwitchContextElementCache = new WeakMap<HTMLElement, Animation>();
+export const FlipIndicatorContext =
+  reactSwitchContext.createContext<FlipIndicatorState | null>(null);
+export const CdsStashedAttribute = "data-cds-stashed";
+export const TabsMenuTriggerValue = "tabs-menu-trigger";
+export const TabsMenuLabelValue = "tabs-menu-label";
+
+/** 翻转指示器常量已提升为模块声明，保留空初始化供旧调用方使用。 */
+export function initializeSwitchContext(): void {}
+export function initializeFlipIndicatorContext(): void {}
 function animateFlipIndicator(
   indicator: HTMLElement,
   container: Element,
@@ -154,45 +153,13 @@ export {
   animateFlipIndicator,
   backgroundHasAlpha,
   cancelElementAnimations,
-  CdsStashedAttribute,
   cssTimeMilliseconds,
-  FlipIndicatorContext,
   hasFlipAnimation,
   hasRunningAnimations,
-  HeldValue,
-  initializeSwitchContext,
-  initializeFlipIndicatorContext,
   isFlipIndicatorEntering,
   preventRepeatedEnter,
-  reactSwitchContext,
   seekFlipAnimation,
   setTransformWillChange,
   supportsElementAnimations,
-  SwitchContextConstant,
-  SwitchContextElementCache,
-  TabsMenuLabelValue,
-  TabsMenuTriggerValue,
   useFlipIndicatorContext,
 };
-export function installCdsSwitchContext(): () => void {
-  return () => {
-    initializeSwitchContext = initializeOnce(() => {
-      initializePlatformReducedMotion();
-      HeldValue = "held";
-      SwitchContextConstant = 1e3;
-      SwitchContextElementCache = new WeakMap();
-    });
-    initializeFlipIndicatorContext = initializeOnce(() => {
-      "use client";
-
-      reactSwitchContext = toModuleNamespace(
-        load_react(),
-      );
-      FlipIndicatorContext = (0,
-      reactSwitchContext.createContext)<FlipIndicatorState | null>(null);
-      CdsStashedAttribute = "data-cds-stashed";
-      TabsMenuTriggerValue = "tabs-menu-trigger";
-      TabsMenuLabelValue = "tabs-menu-label";
-    });
-  };
-}

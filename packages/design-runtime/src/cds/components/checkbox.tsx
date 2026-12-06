@@ -5,15 +5,16 @@ import type {
   CheckboxVisualProps,
 } from "../../contracts/ui";
 import type * as React from "react";
+import * as jsxComponentsCheckbox from "react/jsx-runtime";
 /** Restored application module; prepare first, initialize in original order. */
-import { Icon, initializeIconSizeMetrics } from "./icon";
-import { cn, initializeClassNames } from "../theme/class-names";
-import { load_react_jsx_runtime } from "../../dependencies";
-import { initializeOnce, toModuleNamespace } from "../../module-helpers";
+import { Icon } from "./icon";
+import { cn } from "../theme/class-names";
 
-var jsxComponentsCheckbox: typeof import("react/jsx-runtime");
-var ComponentsCheckboxClassNames: string;
-var initializeComponentsCheckbox: () => void;
+export const ComponentsCheckboxClassNames =
+  "flex shrink-0 size-[var(--cds-checkbox)] items-center justify-center rounded-[var(--cds-checkbox-radius)] border border-strong bg-transparent";
+
+/** 样式常量已提升为模块声明，保留空初始化供旧调用方使用。 */
+export function initializeComponentsCheckbox(): void {}
 function CheckboxGlyph({
   indeterminate = false,
 }: CheckboxGlyphProps): React.ReactElement {
@@ -56,20 +57,5 @@ function CheckboxVisual({
 export {
   CheckboxGlyph,
   CheckboxVisual,
-  ComponentsCheckboxClassNames,
-  initializeComponentsCheckbox,
   jsxComponentsCheckbox,
 };
-export function installCdsComponentsCheckbox(): () => void {
-  return () => {
-    initializeComponentsCheckbox = initializeOnce(() => {
-      initializeClassNames();
-      initializeIconSizeMetrics();
-      jsxComponentsCheckbox = toModuleNamespace(
-        load_react_jsx_runtime(),
-      );
-      ComponentsCheckboxClassNames =
-        "flex shrink-0 size-[var(--cds-checkbox)] items-center justify-center rounded-[var(--cds-checkbox-radius)] border border-strong bg-transparent";
-    });
-  };
-}

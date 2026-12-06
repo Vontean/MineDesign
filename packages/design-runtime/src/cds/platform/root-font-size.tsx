@@ -1,317 +1,38 @@
 import { useUiLocale } from '../../ui-locale.ts';
+import type { Density, DesignStyle, SurfaceBackground } from "../../contracts/ui";
 import type * as React from "react";
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import * as reactPlatformRootFontSize from "react";
+import * as jsxPlatformRootFontSize from "react/jsx-runtime";
+import * as jsxForIconFontMetadata from "react/jsx-runtime";
+import * as reactForUseRootFontSize from "react";
 import { ensureDocumentInputObserver, initializeDomInputObservation } from "../dom/input-observation";
-import { DisabledContext, handleModalCatcherDismissal, initializeDomRefComposition, initializeActivityVisibilityContext, initializeDomEventRestoreState, initializeDisabledContext, preventModalCatcherMouseFocus, preventModalCatcherPointerFocus, useCloseOnHiddenActivity, useMergedRefs } from "../dom/ref-composition";
+import { DisabledContext, handleModalCatcherDismissal, initializeActivityVisibilityContext, initializeDisabledContext, initializeDomEventRestoreState, initializeDomRefComposition, preventModalCatcherMouseFocus, preventModalCatcherPointerFocus, useCloseOnHiddenActivity, useMergedRefs } from "../dom/ref-composition";
 import { cn, initializeClassNames } from "../theme/class-names";
 import { initializeExperimentalTheme, useThemeId } from "../theme/experimental-theme";
-import { DensityContextAlias, initializeCdsRoot, monoFontOverrideStyle, PageBackgroundContext, pageBackgroundStyle, RootPresenceContext, useCdsFont, useCdsLabels, useColorMode, useDensity, useLocale, usePageBackground, usePlatform } from "../theme/root";
-import { load_react, load_react_jsx_runtime } from "../../dependencies";
-import { initializeOnce, toModuleNamespace } from "../../module-helpers";
+import { DensityContextAlias, PageBackgroundContext, RootPresenceContext, initializeCdsRoot, monoFontOverrideStyle, pageBackgroundStyle, useCdsFont, useCdsLabels, useColorMode, useDensity, useLocale, usePageBackground, usePlatform } from "../theme/root";
 
-var reactPlatformRootFontSize: Dynamic;
-var jsxPlatformRootFontSize: Dynamic;
-var SkeletonDecorativeContext: Dynamic;
-var SkeletonElementContext: Dynamic;
-var PlatformRootFontSizeContext: Dynamic;
-var SkeletonMotionContext: Dynamic;
-var initializePlatformRootFontSize: Dynamic;
-var jsxForIconFontMetadata: Dynamic;
-var initializeRootFontSizeHooks: Dynamic;
-var reactForUseRootFontSize: Dynamic;
-var rootRemScaleProperty: Dynamic;
-var PlatformRootFontSizeConstant: Dynamic;
-var PlatformRootFontSizeCss: Dynamic;
-var rootFontSizeProbeStyle: Dynamic;
-var CdsRootFontSizeProbeAttribute: Dynamic;
-var scaleCssPixels: Dynamic;
-var PlatformRootFontSizeIsConnectedRemoveState: Dynamic;
-var rootFontSizeObserver: Dynamic;
-var rootFontSizeSnapshot: Dynamic;
-var rootFontSizeSubscribers: Dynamic;
-var initializeRootFontScaleProbe: Dynamic;
-var iconFontMetadata: Dynamic;
-var initializeIconFontMetadata: Dynamic;
-function ResetSkeletonContext({ children: children }: Dynamic): Dynamic {
-  useUiLocale();
-  return (
-    <SkeletonDecorativeContext.Provider value={false}>
-      <SkeletonElementContext.Provider value={"div"}>
-        <SkeletonMotionContext.Provider value={null}>
-          <PlatformRootFontSizeContext.Provider value={null}>
-            {children}
-          </PlatformRootFontSizeContext.Provider>
-        </SkeletonMotionContext.Provider>
-      </SkeletonElementContext.Provider>
-    </SkeletonDecorativeContext.Provider>
-  );
+/** 图标字体元数据：码位、字重区间与内置动画参数。 */
+export interface IconFontMetadata {
+  icons: Record<string, number>;
+  next?: number;
+  secondary?: Record<string, number>;
+  wght: Record<string, { lo: number; hi: number }>;
+  anim?: string[];
+  animLoop?: string[];
+  animDur?: Record<string, number>;
+  animDurOut?: Record<string, number>;
+  animEase?: Record<string, string>;
 }
-function PopupSurface({
-  children: children,
-  className: className,
-  style: style,
-  surface: surface,
-  density: density,
-  companionModalCatcher: isCompanionModalCatcher = false,
-  closeOnActivityHide = false,
-}: Dynamic): Dynamic {
-  useUiLocale();
-  let value: Dynamic = useCloseOnHiddenActivity(
-      closeOnActivityHide,
-    ),
-    mergedRef: Dynamic = useMergedRefs(
-      ensureDocumentInputObserver,
-      value,
-    ),
-    inheritedDensity: Dynamic = useDensity(),
-    effectiveDensity: Dynamic = density ?? inheritedDensity,
-    colorMode: Dynamic = useColorMode(),
-    themeId: Dynamic = useThemeId(),
-    platform: Dynamic = usePlatform(),
-    locale: Dynamic = useLocale(),
-    cdsFont: Dynamic = useCdsFont(),
-    cdsLabels: Dynamic = useCdsLabels(),
-    inheritedPageBackground: Dynamic = usePageBackground(),
-    effectivePageBackground: Dynamic = surface ?? inheritedPageBackground,
-    surfaceStyle: Dynamic =
-      effectivePageBackground || cdsFont !== undefined || style
-        ? {
-            ...pageBackgroundStyle(effectivePageBackground),
-            ...monoFontOverrideStyle(cdsFont),
-            ...style,
-          }
-        : undefined;
-  return (
-    <div
-      ref={mergedRef}
-      className={cn("cds-root pointer-events-auto", className)}
-      data-cds-portal={""}
-      data-density={effectiveDensity}
-      data-mode={colorMode}
-      data-cds-theme={themeId}
-      data-platform={platform}
-      data-font={locale}
-      data-page-bg={cdsLabels}
-      style={surfaceStyle}
-      onPointerDown={
-        isCompanionModalCatcher
-          ? preventModalCatcherPointerFocus
-          : undefined
-      }
-      onMouseDown={
-        isCompanionModalCatcher
-          ? preventModalCatcherMouseFocus
-          : undefined
-      }
-      onDragStart={
-        isCompanionModalCatcher
-          ? handleModalCatcherDismissal
-          : undefined
-      }
-    >
-      <DensityContextAlias.Provider value={effectiveDensity}>
-        <PageBackgroundContext.Provider value={effectivePageBackground}>
-          <RootPresenceContext.Provider value={true}>
-            <DisabledContext.Provider value={false}>
-              <ResetSkeletonContext>{children}</ResetSkeletonContext>
-            </DisabledContext.Provider>
-          </RootPresenceContext.Provider>
-        </PageBackgroundContext.Provider>
-      </DensityContextAlias.Provider>
-    </div>
-  );
-}
-function rootFontSizeProbe(): Dynamic {
-  (PlatformRootFontSizeIsConnectedRemoveState === null ||
-    !PlatformRootFontSizeIsConnectedRemoveState.isConnected) &&
-    (PlatformRootFontSizeIsConnectedRemoveState !== null &&
-      (rootFontSizeObserver?.unobserve(
-        PlatformRootFontSizeIsConnectedRemoveState,
-      ),
-      PlatformRootFontSizeIsConnectedRemoveState.remove()),
-    (PlatformRootFontSizeIsConnectedRemoveState =
-      (document as Dynamic).documentElement.querySelector(
-        `:scope > [${CdsRootFontSizeProbeAttribute}]`,
-      ) ?? (document as Dynamic).createElement("div")),
-    PlatformRootFontSizeIsConnectedRemoveState.setAttribute(
-      "aria-hidden",
-      "true",
-    ),
-    PlatformRootFontSizeIsConnectedRemoveState.setAttribute(
-      CdsRootFontSizeProbeAttribute,
-      "",
-    ),
-    (PlatformRootFontSizeIsConnectedRemoveState.style.cssText =
-      rootFontSizeProbeStyle),
-    PlatformRootFontSizeIsConnectedRemoveState.isConnected ||
-      (document as Dynamic).documentElement.appendChild(
-        PlatformRootFontSizeIsConnectedRemoveState,
-      ),
-    rootFontSizeObserver?.observe(
-      PlatformRootFontSizeIsConnectedRemoveState,
-    ));
-  return PlatformRootFontSizeIsConnectedRemoveState;
-}
-function measureRootRemScale(probe?: Dynamic): Dynamic {
-  let fontSizeMatch: Dynamic = /^([\d.]+)px$/.exec(
-      getComputedStyle(probe).fontSize,
-    ),
-    scale: Dynamic =
-      fontSizeMatch === null
-        ? NaN
-        : Number(fontSizeMatch[1]) / PlatformRootFontSizeConstant;
-  return scale > 0
-    ? scale
-    : parseFloat(
-        getComputedStyle((document as Dynamic).documentElement).fontSize,
-      ) || 16;
-}
-function readRootFontSize(): Dynamic {
-  return typeof document === "undefined"
-    ? 16
-    : measureRootRemScale(rootFontSizeProbe());
-}
-function getRootFontSizeSnapshot(): Dynamic {
-  rootFontSizeSnapshot ??= readRootFontSize();
-  return rootFontSizeSnapshot;
-}
-function getServerRootFontSize(): Dynamic {
-  return 16;
-}
-function subscribeRootFontSize(onRootFontSizeChange?: Dynamic): Dynamic {
-  rootFontSizeSubscribers.add(onRootFontSizeChange);
-  if (
-    rootFontSizeObserver === null &&
-    typeof document !== "undefined" &&
-    typeof ResizeObserver !== "undefined"
-  ) {
-    let value: Dynamic = rootFontSizeProbe();
-    rootFontSizeObserver = new ResizeObserver((): Dynamic => {
-      let currentRootFontSize: Dynamic = readRootFontSize();
-      if (currentRootFontSize !== rootFontSizeSnapshot) {
-        rootFontSizeSnapshot = currentRootFontSize;
-        for (let notifySubscriber of rootFontSizeSubscribers as Dynamic) notifySubscriber();
-      }
-    });
-    rootFontSizeObserver.observe(value);
-  }
-  return (): Dynamic => {
-    rootFontSizeSubscribers.delete(onRootFontSizeChange);
-    rootFontSizeSubscribers.size === 0 &&
-      (rootFontSizeObserver?.disconnect(),
-      (rootFontSizeObserver = null),
-      (rootFontSizeSnapshot = null));
-  };
-}
-function useRootFontSize(): Dynamic {
-  return (0, reactForUseRootFontSize.useSyncExternalStore)(
-    subscribeRootFontSize,
-    getRootFontSizeSnapshot,
-    getServerRootFontSize,
-  );
-}
-export {
-  CdsRootFontSizeProbeAttribute,
-  getRootFontSizeSnapshot,
-  getServerRootFontSize,
-  iconFontMetadata,
-  initializePlatformRootFontSize,
-  initializeRootFontSizeHooks,
-  initializeRootFontScaleProbe,
-  initializeIconFontMetadata,
-  jsxPlatformRootFontSize,
-  jsxForIconFontMetadata,
-  measureRootRemScale,
-  PlatformRootFontSizeConstant,
-  PlatformRootFontSizeContext,
-  PlatformRootFontSizeCss,
-  rootFontSizeProbeStyle,
-  PlatformRootFontSizeIsConnectedRemoveState,
-  PopupSurface,
-  reactPlatformRootFontSize,
-  reactForUseRootFontSize,
-  readRootFontSize,
-  ResetSkeletonContext,
-  rootFontSizeObserver,
-  rootFontSizeProbe,
-  rootFontSizeSnapshot,
-  rootFontSizeSubscribers,
-  rootRemScaleProperty,
-  scaleCssPixels,
-  SkeletonDecorativeContext,
-  SkeletonElementContext,
-  SkeletonMotionContext,
-  subscribeRootFontSize,
-  useRootFontSize,
-};
-export function installCdsPlatformRootFontSize(): () => void {
-  return () => {
-    initializePlatformRootFontSize = initializeOnce(
-      (): Dynamic => {
-        "use client";
 
-        reactPlatformRootFontSize = toModuleNamespace(
-          load_react(),
-        );
-        jsxPlatformRootFontSize = toModuleNamespace(
-          load_react_jsx_runtime(),
-        );
-        SkeletonDecorativeContext = (0,
-        reactPlatformRootFontSize.createContext)(false);
-        SkeletonElementContext = (0, reactPlatformRootFontSize.createContext)(
-          "div",
-        );
-        PlatformRootFontSizeContext = (0,
-        reactPlatformRootFontSize.createContext)(null);
-        SkeletonMotionContext = (0, reactPlatformRootFontSize.createContext)(
-          null,
-        );
-      },
-    );
-    initializeRootFontSizeHooks = initializeOnce(
-      (): Dynamic => {
-        "use client";
+/** 骨架屏共享的动作状态；由 Skeleton 组件创建并放进上下文。 */
+export interface SkeletonMotionStore {
+  getSnapshot(): { shown: boolean };
+  subscribe(listener: () => void): () => void;
+  markShown(): void;
+  reset(): void;
+}
 
-        initializeDomInputObservation();
-        initializeExperimentalTheme();
-        initializeClassNames();
-        initializeCdsRoot();
-        initializeActivityVisibilityContext();
-        initializeDomEventRestoreState();
-        initializeDisabledContext();
-        initializeDomRefComposition();
-        initializePlatformRootFontSize();
-        jsxForIconFontMetadata = toModuleNamespace(
-          load_react_jsx_runtime(),
-        );
-      },
-    );
-    initializeRootFontScaleProbe = initializeOnce(
-      (): Dynamic => {
-        "use client";
-
-        reactForUseRootFontSize = toModuleNamespace(
-          load_react(),
-        );
-        rootRemScaleProperty = "--cds-rem-scale";
-        PlatformRootFontSizeConstant = 16;
-        PlatformRootFontSizeCss = `calc(${PlatformRootFontSizeConstant}rem * var(${rootRemScaleProperty}, 1))`;
-        rootFontSizeProbeStyle = `position:fixed;top:0;left:0;width:${PlatformRootFontSizeCss};min-width:0;max-width:none;height:0;font-size:${PlatformRootFontSizeCss};-webkit-text-size-adjust:none;text-size-adjust:none;visibility:hidden;pointer-events:none;`;
-        CdsRootFontSizeProbeAttribute = "data-cds-root-font-size-probe";
-        scaleCssPixels = (pixels: number): string =>
-          `calc(${pixels / 16}rem * var(${rootRemScaleProperty}, 1))`;
-        PlatformRootFontSizeIsConnectedRemoveState = null;
-        rootFontSizeObserver = null;
-        rootFontSizeSnapshot = null;
-        rootFontSizeSubscribers = new Set();
-      },
-    );
-    initializeIconFontMetadata = initializeOnce(
-      (): Dynamic => {
-        iconFontMetadata = JSON.parse(`{
+export const iconFontMetadata: IconFontMetadata = JSON.parse(`{
  "icons": {
   "Activity": 57344,
   "Add": 57345,
@@ -737,7 +458,246 @@ export function installCdsPlatformRootFontSize(): () => void {
   "Palette": "ease-out"
  }
 }`);
-      },
-    );
+
+export const SkeletonDecorativeContext = reactPlatformRootFontSize.createContext(false);
+export const SkeletonElementContext = reactPlatformRootFontSize.createContext<"div" | "span">("div");
+export const PlatformRootFontSizeContext = reactPlatformRootFontSize.createContext<number | null>(null);
+export const SkeletonMotionContext = reactPlatformRootFontSize.createContext<SkeletonMotionStore | null>(null);
+
+export const rootRemScaleProperty = "--cds-rem-scale";
+export const PlatformRootFontSizeConstant = 16;
+export const PlatformRootFontSizeCss = `calc(${PlatformRootFontSizeConstant}rem * var(${rootRemScaleProperty}, 1))`;
+export const rootFontSizeProbeStyle = `position:fixed;top:0;left:0;width:${PlatformRootFontSizeCss};min-width:0;max-width:none;height:0;font-size:${PlatformRootFontSizeCss};-webkit-text-size-adjust:none;text-size-adjust:none;visibility:hidden;pointer-events:none;`;
+export const CdsRootFontSizeProbeAttribute = "data-cds-root-font-size-probe";
+export const scaleCssPixels = (pixels: number): string =>
+  `calc(${pixels / 16}rem * var(${rootRemScaleProperty}, 1))`;
+
+export let PlatformRootFontSizeIsConnectedRemoveState: HTMLElement | null = null;
+export let rootFontSizeObserver: ResizeObserver | null = null;
+export let rootFontSizeSnapshot: number | null = null;
+export const rootFontSizeSubscribers = new Set<() => void>();
+
+function ResetSkeletonContext({ children }: React.PropsWithChildren): React.ReactElement {
+  useUiLocale();
+  return (
+    <SkeletonDecorativeContext.Provider value={false}>
+      <SkeletonElementContext.Provider value={"div"}>
+        <SkeletonMotionContext.Provider value={null}>
+          <PlatformRootFontSizeContext.Provider value={null}>
+            {children}
+          </PlatformRootFontSizeContext.Provider>
+        </SkeletonMotionContext.Provider>
+      </SkeletonElementContext.Provider>
+    </SkeletonDecorativeContext.Provider>
+  );
+}
+
+interface PopupSurfaceProps extends React.PropsWithChildren {
+  className?: string;
+  style?: DesignStyle;
+  surface?: SurfaceBackground | (string & {});
+  density?: Density | (string & {});
+  companionModalCatcher?: boolean;
+  closeOnActivityHide?: boolean;
+}
+
+function PopupSurface({
+  children,
+  className,
+  style,
+  surface,
+  density,
+  companionModalCatcher: isCompanionModalCatcher = false,
+  closeOnActivityHide = false,
+}: PopupSurfaceProps): React.ReactElement {
+  useUiLocale();
+  let value = useCloseOnHiddenActivity(closeOnActivityHide),
+    mergedRef = useMergedRefs(ensureDocumentInputObserver, value),
+    inheritedDensity: Density = useDensity(),
+    effectiveDensity: Density | (string & {}) = density ?? inheritedDensity,
+    colorMode: string | undefined = useColorMode(),
+    themeId: string | undefined = useThemeId(),
+    platform: string = usePlatform(),
+    locale: string | undefined = useLocale(),
+    cdsFont: string | null | undefined = useCdsFont(),
+    cdsLabels = useCdsLabels(),
+    inheritedPageBackground: string | undefined = usePageBackground(),
+    effectivePageBackground: string | undefined = surface ?? inheritedPageBackground,
+    surfaceStyle: DesignStyle | undefined =
+      effectivePageBackground || cdsFont !== undefined || style
+        ? {
+            ...pageBackgroundStyle(effectivePageBackground),
+            ...monoFontOverrideStyle(cdsFont),
+            ...style,
+          }
+        : undefined;
+  return (
+    <div
+      ref={mergedRef}
+      className={cn("cds-root pointer-events-auto", className)}
+      data-cds-portal={""}
+      data-density={effectiveDensity}
+      data-mode={colorMode}
+      data-cds-theme={themeId}
+      data-platform={platform}
+      data-font={locale}
+      data-page-bg={cdsLabels}
+      style={surfaceStyle}
+      onPointerDown={
+        isCompanionModalCatcher
+          ? preventModalCatcherPointerFocus
+          : undefined
+      }
+      onMouseDown={
+        isCompanionModalCatcher
+          ? preventModalCatcherMouseFocus
+          : undefined
+      }
+      onDragStart={
+        isCompanionModalCatcher
+          ? handleModalCatcherDismissal
+          : undefined
+      }
+    >
+      <DensityContextAlias.Provider value={effectiveDensity as Density}>
+        <PageBackgroundContext.Provider value={effectivePageBackground}>
+          <RootPresenceContext.Provider value={true}>
+            <DisabledContext.Provider value={false}>
+              <ResetSkeletonContext>{children}</ResetSkeletonContext>
+            </DisabledContext.Provider>
+          </RootPresenceContext.Provider>
+        </PageBackgroundContext.Provider>
+      </DensityContextAlias.Provider>
+    </div>
+  );
+}
+
+function rootFontSizeProbe(): HTMLElement {
+  (PlatformRootFontSizeIsConnectedRemoveState === null ||
+    !PlatformRootFontSizeIsConnectedRemoveState.isConnected) &&
+    (PlatformRootFontSizeIsConnectedRemoveState !== null &&
+      (rootFontSizeObserver?.unobserve(
+        PlatformRootFontSizeIsConnectedRemoveState,
+      ),
+      PlatformRootFontSizeIsConnectedRemoveState.remove()),
+    (PlatformRootFontSizeIsConnectedRemoveState =
+      document.documentElement.querySelector<HTMLElement>(
+        `:scope > [${CdsRootFontSizeProbeAttribute}]`,
+      ) ?? document.createElement("div")),
+    PlatformRootFontSizeIsConnectedRemoveState.setAttribute(
+      "aria-hidden",
+      "true",
+    ),
+    PlatformRootFontSizeIsConnectedRemoveState.setAttribute(
+      CdsRootFontSizeProbeAttribute,
+      "",
+    ),
+    (PlatformRootFontSizeIsConnectedRemoveState.style.cssText =
+      rootFontSizeProbeStyle),
+    PlatformRootFontSizeIsConnectedRemoveState.isConnected ||
+      document.documentElement.appendChild(
+        PlatformRootFontSizeIsConnectedRemoveState,
+      ),
+    rootFontSizeObserver?.observe(
+      PlatformRootFontSizeIsConnectedRemoveState,
+    ));
+  return PlatformRootFontSizeIsConnectedRemoveState;
+}
+
+function measureRootRemScale(probe: HTMLElement): number {
+  let fontSizeMatch = /^([\d.]+)px$/.exec(
+      getComputedStyle(probe).fontSize,
+    ),
+    scale =
+      fontSizeMatch === null
+        ? NaN
+        : Number(fontSizeMatch[1]) / PlatformRootFontSizeConstant;
+  return scale > 0
+    ? scale
+    : parseFloat(
+        getComputedStyle(document.documentElement).fontSize,
+      ) || 16;
+}
+
+function readRootFontSize(): number {
+  return typeof document === "undefined"
+    ? 16
+    : measureRootRemScale(rootFontSizeProbe());
+}
+
+function getRootFontSizeSnapshot(): number {
+  rootFontSizeSnapshot ??= readRootFontSize();
+  return rootFontSizeSnapshot;
+}
+
+function getServerRootFontSize(): number {
+  return 16;
+}
+
+function subscribeRootFontSize(onRootFontSizeChange: () => void): () => void {
+  rootFontSizeSubscribers.add(onRootFontSizeChange);
+  if (
+    rootFontSizeObserver === null &&
+    typeof document !== "undefined" &&
+    typeof ResizeObserver !== "undefined"
+  ) {
+    let value = rootFontSizeProbe();
+    rootFontSizeObserver = new ResizeObserver(() => {
+      let currentRootFontSize = readRootFontSize();
+      if (currentRootFontSize !== rootFontSizeSnapshot) {
+        rootFontSizeSnapshot = currentRootFontSize;
+        for (let notifySubscriber of rootFontSizeSubscribers) notifySubscriber();
+      }
+    });
+    rootFontSizeObserver.observe(value);
+  }
+  return () => {
+    rootFontSizeSubscribers.delete(onRootFontSizeChange);
+    rootFontSizeSubscribers.size === 0 &&
+      (rootFontSizeObserver?.disconnect(),
+      (rootFontSizeObserver = null),
+      (rootFontSizeSnapshot = null));
   };
 }
+
+function useRootFontSize(): number {
+  return (0, reactForUseRootFontSize.useSyncExternalStore)(
+    subscribeRootFontSize,
+    getRootFontSizeSnapshot,
+    getServerRootFontSize,
+  );
+}
+
+/** 字体探针与图标元数据已提升；依赖初始化保持原调用方的第一次调用时机。 */
+export function initializePlatformRootFontSize(): void {}
+export function initializeRootFontSizeHooks(): void {
+  initializeDomInputObservation();
+  initializeExperimentalTheme();
+  initializeClassNames();
+  initializeCdsRoot();
+  initializeActivityVisibilityContext();
+  initializeDomEventRestoreState();
+  initializeDisabledContext();
+  initializeDomRefComposition();
+  initializePlatformRootFontSize();
+}
+export function initializeRootFontScaleProbe(): void {}
+export function initializeIconFontMetadata(): void {}
+
+export {
+  getRootFontSizeSnapshot,
+  getServerRootFontSize,
+  jsxPlatformRootFontSize,
+  jsxForIconFontMetadata,
+  measureRootRemScale,
+  PopupSurface,
+  reactPlatformRootFontSize,
+  reactForUseRootFontSize,
+  readRootFontSize,
+  ResetSkeletonContext,
+  rootFontSizeProbe,
+  subscribeRootFontSize,
+  useRootFontSize,
+};
+
+/** 保留启动调用，维持依赖模块初始化在原有顺序发生。 */
