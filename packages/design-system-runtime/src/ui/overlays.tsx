@@ -38,7 +38,8 @@ import { asElement, useOptionalStableCallback, useStableCallback } from "@minede
 import { useIsomorphicLayoutEffect } from "@minedesign/cds/hooks/layout-effect";
 import { initializeAdaptiveSheets, initializeElementAccess, initializeReducedMotion, isEditableElement, isReducedMotion, sheetFrameContext } from "./foundation";
 import { ColorModeContext as colorModeStoreContext, createColorModeStore, useCdsRootElement, useCdsWindow, type ColorModeStore } from "@minedesign/cds/theme/root";
-import { blurWithSafeRelatedTarget, cn, getOverlayOwnerAncestors, initializeClassNames, initializeExperimentalTheme, initializeKeyboardContextMenuFocus, initializeMenuContexts, initializeMenuScrollContent, initializeMergedRefs, initializeSafeBlur, initializeTextEntrySelector, initializeTranslations, menuRootIdentityContext, MenuScrollContent, registerOverlayOwner, TEXT_ENTRY_SELECTOR, themeStoreContext, translationContext, useExperimentalThemeStore, useKeyboardContextMenuInitialFocus, useMergedRefs } from "./interactions";
+import { initializeClassNames } from "@minedesign/cds/theme/class-names";
+import { blurWithSafeRelatedTarget, getOverlayOwnerAncestors, initializeExperimentalTheme, initializeKeyboardContextMenuFocus, initializeMenuContexts, initializeMenuScrollContent, initializeMergedRefs, initializeSafeBlur, initializeTextEntrySelector, initializeTranslations, menuRootIdentityContext, MenuScrollContent, registerOverlayOwner, TEXT_ENTRY_SELECTOR, themeStoreContext, translationContext, useExperimentalThemeStore, useKeyboardContextMenuInitialFocus, useMergedRefs } from "./interactions";
 
 var overlayOwnerResolvers: WeakMap<Element, () => FocusableElement | null>;
 const MAX_OVERLAY_OWNER_DEPTH: number = 8;

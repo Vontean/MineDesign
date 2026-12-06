@@ -14,7 +14,7 @@ import { DisabledReasonTooltip } from "@minedesign/cds/tooltip/tooltip";
 import { designSystemDisabledReasonWrapperClassName, designSystemTooltipVariants } from "@minedesign/cds/editor-variants/tooltip";
 import { Button } from "../../ui/buttons";
 import { Collapsible } from "../../ui/disclosure";
-import { Icon } from "../../ui/interactions";
+import { Icon } from "@minedesign/cds/components/icon";
 import { TextLink } from "@minedesign/cds/components/text-link";
 
 const reactBrandUpload: typeof import("react") = toModuleNamespace(

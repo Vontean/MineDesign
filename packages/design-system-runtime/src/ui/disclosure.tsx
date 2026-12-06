@@ -11,7 +11,8 @@ import { designSystemCollapsibleVariants } from "@minedesign/cds/editor-variants
 import { toModuleNamespace } from "../module-helpers";
 import { initializeDisabledReason, initializeDisabledReasonDebug, initializeShortcuts, initializeTooltip, initializeTooltipContext } from "./avatars";
 import { initializeElementAccess } from "./foundation";
-import { initializeClassNames, initializeIcons, initializeMergedRefs, initializeRemScale } from "./interactions";
+import { initializeClassNames } from "@minedesign/cds/theme/class-names";
+import { initializeMergedRefs } from "./interactions";
 import { initializeCdsLink, initializeCdsRoot } from "./overlays";
 
 const reactDOMClientForUiDisclosure: typeof import("react-dom/client") = toModuleNamespace(
@@ -92,19 +93,14 @@ export {
 export function installUiDisclosure(): () => void {
   return () => {
     initializeCdsRoot();
-    initializeIcons();
     initializeShortcuts();
     initializeTooltip();
     initializeClassNames();
     initializeMergedRefs();
-    initializeIcons();
     initializeClassNames();
-    initializeRemScale();
     initializeClassNames();
     initializeCdsLink();
     initializeCdsRoot();
-    initializeRemScale();
-    initializeIcons();
     initializeShortcuts();
     initializeDisabledReasonDebug();
     initializeTooltipContext();

@@ -7,7 +7,7 @@ import type * as Color from "../contracts/color-controls";
 /** Restored application module; prepare first, initialize in original order. */
 import { loadReactNamespace } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
-import { Icon } from "./interactions";
+import { Icon } from "@minedesign/cds/components/icon";
 
 const ColorSelectReact: typeof import("react") = toModuleNamespace(
   loadReactNamespace(),

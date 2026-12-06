@@ -12,7 +12,7 @@ import { flushMarkdownCommitQueues } from "./markdown-commit";
 import { MarkdownEditor } from "./markdown-editor";
 import { toModuleNamespace } from "../module-helpers";
 import { Button } from "../ui/buttons";
-import { Icon } from "../ui/interactions";
+import { Icon } from "@minedesign/cds/components/icon";
 import { joinClassNames } from "../ui/property-icons";
 import { PropertyPopup } from "../ui/property-popover";
 

@@ -1,4 +1,6 @@
 import { initializeCdsIndex } from "@minedesign/cds/index";
+import { registerCdsIconFontMetadata } from "@minedesign/cds/components/icon";
+import { designSystemIconFontMetadata } from "@minedesign/cds/editor-variants/icon-font";
 import { installCdsTooltipTooltip } from "@minedesign/cds/tooltip/tooltip";
 import type { RuntimeBindings } from "./runtime-types";
 import type { DesignSystemRuntime } from "./types";
@@ -25,6 +27,8 @@ export function createDesignSystemRuntime(
 ): void {
   // 共享控件包依赖自身的类名与常量初始化；设计系统启动时先完成一次。
   initializeCdsIndex();
+  // 设计系统字体快照比设计稿多出若干图标码位，作为宿主差异注册。
+  registerCdsIconFontMetadata(designSystemIconFontMetadata);
   const initializers = [
     installCdsTooltipTooltip(),
     installUiAvatars(),

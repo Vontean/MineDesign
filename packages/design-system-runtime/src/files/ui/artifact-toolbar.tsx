@@ -20,7 +20,7 @@ import { toModuleNamespace } from "../../module-helpers";
 import { Tooltip, TooltipGroup } from "@minedesign/cds/tooltip/tooltip";
 import { designSystemTooltipVariants } from "@minedesign/cds/editor-variants/tooltip";
 import { Button } from "../../ui/buttons";
-import { Icon } from "../../ui/interactions";
+import { Icon } from "@minedesign/cds/components/icon";
 import { CdsRoot, useResolvedColorMode } from "@minedesign/cds/theme/root";
 import { designSystemCdsRootVariants } from "@minedesign/cds/editor-variants/root";
 import { joinClassNames } from "../../ui/property-icons";

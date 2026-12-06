@@ -42,7 +42,7 @@ import { designSystemDialogBackdropBlur, designSystemDialogFooterDisabledReasonS
 import { Field } from "@minedesign/cds/field/field";
 import { TextInput } from "@minedesign/cds/components/text-input";
 import { designSystemTextInputVariants } from "@minedesign/cds/editor-variants/text-input";
-import { Icon } from "../ui/interactions";
+import { Icon } from "@minedesign/cds/components/icon";
 import { CdsRoot } from "@minedesign/cds/theme/root";
 import { designSystemCdsRootVariants } from "@minedesign/cds/editor-variants/root";
 import { KitIcon } from "../ui/property-icons";

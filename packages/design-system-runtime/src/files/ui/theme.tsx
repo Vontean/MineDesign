@@ -10,7 +10,7 @@ import { toModuleNamespace } from "../../module-helpers";
 import { DisabledReasonTooltip } from "@minedesign/cds/tooltip/tooltip";
 import { designSystemDisabledReasonWrapperClassName, designSystemTooltipVariants } from "@minedesign/cds/editor-variants/tooltip";
 import { Button } from "../../ui/buttons";
-import { Icon } from "../../ui/interactions";
+import { Icon } from "@minedesign/cds/components/icon";
 import { MenuMenuAssignValue as Menu } from "@minedesign/cds/menu/menu";
 
 const reactHostTheme: typeof import("react") = toModuleNamespace(

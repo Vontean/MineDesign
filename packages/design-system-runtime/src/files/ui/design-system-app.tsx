@@ -96,7 +96,7 @@ import { Spinner } from "@minedesign/cds/components/spinner";
 import { FileDropOverlay, useFileDrop } from "../../ui/file-drop";
 import { Alert } from "@minedesign/cds/components/counter";
 import { designSystemCalloutVariants } from "@minedesign/cds/editor-variants/callout";
-import { Icon } from "../../ui/interactions";
+import { Icon } from "@minedesign/cds/components/icon";
 import { TextLink } from "@minedesign/cds/components/text-link";
 import { CdsRoot } from "@minedesign/cds/theme/root";
 import { designSystemCdsRootVariants } from "@minedesign/cds/editor-variants/root";

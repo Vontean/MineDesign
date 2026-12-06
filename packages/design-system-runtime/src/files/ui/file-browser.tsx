@@ -36,7 +36,7 @@ import { toModuleNamespace } from "../../module-helpers";
 import { Tooltip } from "@minedesign/cds/tooltip/tooltip";
 import { designSystemTooltipVariants } from "@minedesign/cds/editor-variants/tooltip";
 import { Button } from "../../ui/buttons";
-import { Icon } from "../../ui/interactions";
+import { Icon } from "@minedesign/cds/components/icon";
 import { joinClassNames } from "../../ui/property-icons";
 import { useMediaQuery } from "../../ui/select";
 

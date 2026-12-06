@@ -13,7 +13,7 @@ import {
 } from "../model/file-policy";
 import { useUiLocale } from "../ui-locale";
 import { Button } from "../ui/buttons";
-import { Icon } from "../ui/interactions";
+import { Icon } from "@minedesign/cds/components/icon";
 import { resolvedAssetFileBytes, useAssetThumbnailSource } from "./asset-thumbnails";
 import { projectFilePath } from "./files-index";
 import { resolveRelativeDocPath } from "./markdown-parser";

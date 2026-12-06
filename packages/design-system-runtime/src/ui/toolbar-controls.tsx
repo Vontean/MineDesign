@@ -12,7 +12,7 @@ import { parseSingleShortcut, useAppleKeyboard } from "@minedesign/cds/component
 import { designSystemShortcutVariants } from "@minedesign/cds/editor-variants/shortcut";
 import { Counter } from "@minedesign/cds/components/counter";
 import { Button } from "./buttons";
-import { Icon } from "./interactions";
+import { Icon } from "@minedesign/cds/components/icon";
 import { CdsRoot, useResolvedColorMode } from "@minedesign/cds/theme/root";
 import { designSystemCdsRootVariants } from "@minedesign/cds/editor-variants/root";
 import { TEXT_EDITABLE_SELECTOR, ToolbarTooltipSideContext } from "./property-focus";

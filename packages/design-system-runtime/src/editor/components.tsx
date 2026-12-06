@@ -27,7 +27,7 @@ import {
 import { DESIGN_SYSTEM_PATHS } from "../model/file-policy";
 import { toModuleNamespace } from "../module-helpers";
 import { Button } from "../ui/buttons";
-import { Icon } from "../ui/interactions";
+import { Icon } from "@minedesign/cds/components/icon";
 import { PropertyNumberInput } from "../ui/number-controls";
 import { joinClassNames, KitIcon } from "../ui/property-icons";
 import { PropertyRow, PropertySectionHeader } from "../ui/property-row";
