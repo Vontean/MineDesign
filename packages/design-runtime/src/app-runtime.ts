@@ -21,8 +21,6 @@ import { installCdsMenuItemStyles } from "./cds/menu/item-styles";
 import { installCdsSheetsMenuPopup } from "./cds/sheets/menu-popup";
 import { installCdsSheetsLazyLoader } from "./cds/sheets/lazy-loader";
 import { installCdsThemeRoot } from "./cds/theme/root";
-import { installCdsComponentsShortcut } from "./cds/components/shortcut";
-import { installCdsComponentsShrinkWrap } from "./cds/components/shrink-wrap";
 import { installCdsTooltipTrigger } from "./cds/tooltip/trigger";
 import { installCdsTooltipDisabledReason } from "./cds/tooltip/disabled-reason";
 import { installCdsTooltipStyles } from "./cds/tooltip/styles";
@@ -32,7 +30,6 @@ import { installCdsComponentsSpinner } from "./cds/components/spinner";
 import { installCdsTooltipDeferredProvider } from "./cds/tooltip/deferred-provider";
 import { installCdsButtonContext } from "./cds/button/context";
 import { installCdsButtonButton } from "./cds/button/button";
-import { installCdsComponentsSkeleton } from "./cds/components/skeleton";
 import { installCdsComponentsSurface } from "./cds/components/surface";
 import { installCdsComponentsCheckbox } from "./cds/components/checkbox";
 import { installCdsFieldContext } from "./cds/field/context";
@@ -471,8 +468,6 @@ export function createDesignRuntime(
     installCdsSheetsMenuPopup(),
     installCdsSheetsLazyLoader(),
     installCdsThemeRoot(),
-    installCdsComponentsShortcut(),
-    installCdsComponentsShrinkWrap(),
     installCdsTooltipTrigger(),
     installCdsTooltipDisabledReason(),
     installCdsTooltipStyles(),
@@ -482,7 +477,6 @@ export function createDesignRuntime(
     installCdsTooltipDeferredProvider(),
     installCdsButtonContext(),
     installCdsButtonButton(),
-    installCdsComponentsSkeleton(),
     installCdsComponentsSurface(),
     installCdsComponentsCheckbox(),
     installCdsFieldContext(),

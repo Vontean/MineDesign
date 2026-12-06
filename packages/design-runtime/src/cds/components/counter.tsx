@@ -1,67 +1,165 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../../ui-locale.ts';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
-import { Button, initializeButtonButton } from "../button/button";
-import { ComponentsCollapsibleRootTriggerPanelConfig, initializeComponentsCollapsible } from "./collapsible";
-import { Icon, initializeIconSizeMetrics, isIconName } from "./icon";
-import { initializeLinkRouter, pickRouterOptions, routerOptionKeys, useLinkProps } from "../links";
-import { initializeLabelsProviderContext, useLabel } from "../sheets/styles";
-import { cn, initializeClassNames } from "../theme/class-names";
-import { getControlSizeRank, getSizeAttribute, initializeCdsRoot, useDensity } from "../theme/root";
-import { getResizeObserver, initializeTooltipTriggerPlaceholder } from "../tooltip/trigger";
-import { initializeNpm__base_ui_react_R9e, initializeNpm__base_ui_react_SY, load_react, load_react_jsx_runtime, npm_Button_Dye as R_npm_Button_Dye, npm_useRender_LL } from "../../dependencies";
-import { initializeOnce, toModuleNamespace } from "../../module-helpers";
+import type { ControlSize, Density } from "../../contracts/ui";
+import type * as React from "react";
+import * as reactComponentsCounter from "react";
+import * as reactForCounter from "react";
+import * as reactForAlert from "react";
+import * as reactForLinkElement from "react";
+import * as jsxComponentsCounter from "react/jsx-runtime";
+import * as jsxForCounter from "react/jsx-runtime";
+import * as jsxForLinkElement from "react/jsx-runtime";
+import { Button } from "../button/button";
+import { ComponentsCollapsibleRootTriggerPanelConfig } from "./collapsible";
+import { Icon, isIconName } from "./icon";
+import { pickRouterOptions, routerOptionKeys, useLinkProps } from "../links";
+import { useLabel } from "../sheets/styles";
+import { cn } from "../theme/class-names";
+import { getControlSizeRank, getSizeAttribute, useDensity } from "../theme/root";
+import { getResizeObserver } from "../tooltip/trigger";
+import { initializeNpm__base_ui_react_R9e, initializeNpm__base_ui_react_SY, npm_Button_Dye as R_npm_Button_Dye, npm_useRender_LL } from "../../dependencies";
 
-var reactComponentsCounter: Dynamic;
-var ComponentsCounterForValue: Dynamic;
-var ComponentsCounterForwardRefSymbol: Dynamic;
-var initializeComponentsCounter: Dynamic;
-var ComponentsCounterClassNames: Dynamic;
-var initializeCounterRadiusClassName: Dynamic;
-var reactForCounter: Dynamic;
-var jsxComponentsCounter: Dynamic;
-var ComponentsCounterNeutralAccentSuccessConfig: Dynamic;
-var ComponentsCounterDotVariantClassNames: Dynamic;
-var Counter: Dynamic;
-var initializeCounter: Dynamic;
-var ComponentsCounterGlyphTextConfig: Dynamic;
-var ComponentsCounterActionStartMarginClassNames: Dynamic;
-var ComponentsCounterGlyphValue: Dynamic;
-var ComponentsCounterDismissMarginClassNames: Dynamic;
-var ComponentsCounterDismissGlyphMarginClassName: Dynamic;
-var ComponentsCounterActionEndMarginClassNames: Dynamic;
-var ComponentsCounterActionEndGlyphMarginClassName: Dynamic;
-var initializeCounterMarginClassNames: Dynamic;
-var reactForAlert: Dynamic;
-var jsxForCounter: Dynamic;
-var ComponentsCounterComfortableCompactConfig: Dynamic;
-var ComponentsCounterConstant: Dynamic;
-var ComponentsCounterNeutralWarningDangerConfig: Dynamic;
-var ComponentsCounterIconClassNames: Dynamic;
-var ComponentsCounterIconNames: Dynamic;
-var initializeAlert: Dynamic;
-var reactForLinkElement: Dynamic;
-var jsxForLinkElement: Dynamic;
-var ComponentsCounterHrefRouterOptionsTargetValues: Dynamic;
-var initializeLinkElement: Dynamic;
-function isPictogramElement(element?: Dynamic): Dynamic {
+export type CounterVariant = "neutral" | "accent" | "success" | "warning" | "danger";
+export type ComposerKeyline = "glyph" | "text";
+type ElementProps = React.HTMLAttributes<HTMLElement> & Record<string, unknown>;
+
+export interface AlertProps {
+  variant?: CounterVariant;
+  icon?: React.ReactNode | boolean;
+  action?: React.ReactNode | boolean;
+  actionAlign?: "first-line" | "center";
+  details?: React.ReactNode | boolean;
+  defaultDetailsOpen?: boolean;
+  detailsOpen?: boolean;
+  onDetailsOpenChange?: (open: boolean) => void;
+  onDismiss?: () => void;
+  dismissLabel?: string;
+  role?: "status" | "alert" | "none";
+  composerCalibration?: boolean | ComposerKeyline;
+  className?: string;
+  "data-testid"?: string;
+  children?: React.ReactNode;
+}
+
+export interface CounterProps extends React.HTMLAttributes<HTMLSpanElement> {
+  value: number;
+  max?: number;
+  showZero?: boolean;
+  dot?: boolean;
+  variant?: CounterVariant;
+  size?: ControlSize;
+}
+
+export interface LinkInput {
+  href?: string;
+  routerOptions?: Record<string, unknown>;
+  target?: string;
+  rel?: string;
+  download?: string | boolean;
+}
+
+export interface LinkElementProps {
+  stamp: Record<string, string | number | boolean | undefined>;
+  forwardedRef?: React.Ref<HTMLElement>;
+  linkInput: LinkInput;
+  render?: React.ReactElement;
+  body: React.ReactNode;
+  className?: string;
+  actionClassName?: string;
+  actionDisabled?: boolean;
+  rest: ElementProps;
+}
+
+export const ComponentsCounterForValue = Symbol.for("react.memo");
+export const ComponentsCounterForwardRefSymbol = Symbol.for("react.forward_ref");
+export const ComponentsCounterClassNames = "rounded-composer";
+export const ComponentsCounterNeutralAccentSuccessConfig: Record<CounterVariant, string> = {
+  neutral: "bg-neutral text-secondary",
+  accent: "bg-fill-accent text-on-accent",
+  success: "bg-green-500 text-gray-0",
+  warning: "bg-fill-warning text-yellow-750",
+  danger: "bg-fill-danger text-on-danger",
+};
+export const ComponentsCounterDotVariantClassNames: Record<CounterVariant, string> = {
+  neutral: "bg-fill-control",
+  accent: "bg-fill-accent",
+  success: "bg-green-500",
+  warning: "bg-fill-warning",
+  danger: "bg-fill-danger",
+};
+export const ComponentsCounterGlyphTextConfig: Record<ComposerKeyline, string> = {
+  glyph: "ml-[6px] compact:ml-[6px] comfortable:ml-[4px]",
+  text: "ml-[4px] compact:ml-[4px] comfortable:ml-[2px]",
+};
+export const ComponentsCounterActionStartMarginClassNames: Record<ComposerKeyline, string> = {
+  glyph: "-ml-[6px] compact:-ml-[6px] comfortable:-ml-[4px]",
+  text: "-ml-[4px] compact:-ml-[4px] comfortable:-ml-[2px]",
+};
+export const ComponentsCounterGlyphValue = ComponentsCounterGlyphTextConfig.glyph;
+export const ComponentsCounterDismissMarginClassNames: Record<ComposerKeyline, string> = {
+  glyph: "-mr-[4px]",
+  text: "-mr-[2px] compact:-mr-[2px] comfortable:-mr-[4px]",
+};
+export const ComponentsCounterDismissGlyphMarginClassName = ComponentsCounterDismissMarginClassNames.glyph;
+export const ComponentsCounterActionEndMarginClassNames: Record<ComposerKeyline, string> = {
+  glyph:
+    "me-[calc(8px-var(--cds-pad-md))] compact:me-[calc(8px-var(--cds-pad-md))] comfortable:me-[calc(4px-var(--cds-pad-md))]",
+  text: "me-[calc(6px-var(--cds-pad-md))] compact:me-[calc(6px-var(--cds-pad-md))] comfortable:me-[calc(5px-var(--cds-pad-md))]",
+};
+export const ComponentsCounterActionEndGlyphMarginClassName = ComponentsCounterActionEndMarginClassNames.glyph;
+export const ComponentsCounterComfortableCompactConfig: Record<Density, ControlSize> = {
+  comfortable: "sm",
+  compact: "base",
+};
+export const ComponentsCounterConstant = 64;
+export const ComponentsCounterNeutralWarningDangerConfig: Record<"neutral" | "warning" | "danger", string> = {
+  neutral:
+    "bg-surface-1 text-primary shadow-card-ring [--cds-prose-code-color:var(--cds-text-danger)] [--cds-prose-marker-color:var(--cds-text-secondary)]",
+  warning:
+    "bg-warning text-warning shadow-ring-warning [--cds-prose-code-color:currentColor] [--cds-prose-marker-color:currentColor]",
+  danger:
+    "bg-danger text-danger shadow-ring-danger [--cds-prose-code-color:currentColor] [--cds-prose-marker-color:currentColor]",
+};
+export const ComponentsCounterIconClassNames: Record<"neutral" | "warning" | "danger", string> = {
+  neutral: "text-secondary",
+  warning: "",
+  danger: "",
+};
+export const ComponentsCounterIconNames: Record<"neutral" | "warning" | "danger", string> = {
+  neutral: "Info",
+  get warning() { return uiMessage("canvas.counter.warning"); },
+  get danger() { return uiMessage("canvas.counter.warning"); },
+};
+export const ComponentsCounterHrefRouterOptionsTargetValues = [
+  "href",
+  "routerOptions",
+  "target",
+  "rel",
+  "download",
+];
+
+export function isPictogramElement(element: React.ReactNode): boolean {
   return !(0, reactComponentsCounter.isValidElement)(element) ||
     typeof element.type == "string"
     ? false
     : isCdsPictogram(element.type);
 }
-function isCdsPictogram(component?: Dynamic): Dynamic {
-  let current: Dynamic = component;
+
+export function isCdsPictogram(component: unknown): boolean {
+  let current: unknown = component;
   for (
-    let index: Dynamic = 0;
+    let index = 0;
     index < 4 && current !== null && current !== undefined;
     index++
   ) {
-    if (current.isCdsPictogram === true) return true;
-    let wrapper: Dynamic = current;
+    if (typeof current !== "object") return false;
+    let wrapper = current as {
+      isCdsPictogram?: boolean;
+      $$typeof?: symbol;
+      type?: unknown;
+      render?: unknown;
+    };
+    if (wrapper.isCdsPictogram === true) return true;
     if (wrapper.$$typeof === ComponentsCounterForValue) current = wrapper.type;
     else if (wrapper.$$typeof === ComponentsCounterForwardRefSymbol)
       current = wrapper.render;
@@ -69,81 +167,82 @@ function isCdsPictogram(component?: Dynamic): Dynamic {
   }
   return false;
 }
-function Alert({
-  variant: variant,
-  icon: icon,
-  action: action,
+
+export function Alert({
+  variant,
+  icon,
+  action,
   actionAlign = "first-line",
-  details: details,
+  details,
   defaultDetailsOpen = false,
-  detailsOpen: detailsOpen,
-  onDetailsOpenChange: onDetailsOpenChange,
-  onDismiss: onDismiss,
-  dismissLabel: dismissLabel,
-  role: role,
-  composerCalibration: composerCalibration,
-  className: className,
+  detailsOpen,
+  onDetailsOpenChange,
+  onDismiss,
+  dismissLabel,
+  role,
+  composerCalibration,
+  className,
   "data-testid": dataTestid,
-  children: children,
-}: Dynamic): Dynamic {
+  children,
+}: AlertProps): React.ReactElement {
   useUiLocale();
-  let defaultDismissLabel: Dynamic = useLabel("dismiss", "Dismiss"),
-    resolvedDismissLabel: Dynamic = dismissLabel ?? defaultDismissLabel,
-    density: Dynamic = useDensity(),
-    state: Dynamic = {
+  let defaultDismissLabel = useLabel("dismiss", "Dismiss"),
+    resolvedDismissLabel = dismissLabel ?? defaultDismissLabel,
+    density: Density = useDensity(),
+    state = {
       "data-step": getControlSizeRank(
         density,
         ComponentsCounterComfortableCompactConfig[density],
       ),
     },
-    resolvedVariant: Dynamic = variant ?? "neutral",
-    composerKeyline: Dynamic =
+    resolvedVariant: CounterVariant = variant ?? "neutral",
+    composerKeyline: ComposerKeyline | undefined =
       composerCalibration === true
         ? "glyph"
         : composerCalibration === false
           ? undefined
           : composerCalibration,
-    hasComposerKeyline: Dynamic = composerKeyline !== undefined,
-    hasCustomIcon: Dynamic = icon != null && typeof icon != "boolean",
-    isPictogramIcon: Dynamic = isPictogramElement(icon),
-    hasDetails: Dynamic = details != null && typeof details != "boolean",
-    resolvedRole: Dynamic = role ?? (hasDetails ? "none" : "status"),
-    [uncontrolledDetailsOpen, setUncontrolledDetailsOpen]: Dynamic = (0, reactForAlert.useState)(
+    hasComposerKeyline = composerKeyline !== undefined,
+    hasCustomIcon = icon != null && typeof icon != "boolean",
+    isPictogramIcon = isPictogramElement(icon),
+    hasDetails = details != null && typeof details != "boolean",
+    resolvedRole = role ?? (hasDetails ? "none" : "status"),
+    [uncontrolledDetailsOpen, setUncontrolledDetailsOpen] = (0, reactForAlert.useState)(
       defaultDetailsOpen,
     ),
-    [isActionWrapped, setIsActionWrapped]: Dynamic = (0, reactForAlert.useState)(
+    [isActionWrapped, setIsActionWrapped] = (0, reactForAlert.useState)(
       false,
     ),
-    bannerRef: Dynamic = (0, reactForAlert.useRef)(null),
-    contentRef: Dynamic = (0, reactForAlert.useRef)(null),
-    actionRef: Dynamic = (0, reactForAlert.useRef)(null),
-    stackedWidthRef: Dynamic = (0, reactForAlert.useRef)(0),
-    hasAction: Dynamic = action != null && typeof action != "boolean",
-    isActionCentered: Dynamic =
+    bannerRef = (0, reactForAlert.useRef)<HTMLDivElement | null>(null),
+    contentRef = (0, reactForAlert.useRef)<HTMLDivElement | null>(null),
+    actionRef = (0, reactForAlert.useRef)<HTMLSpanElement | null>(null),
+    stackedWidthRef = (0, reactForAlert.useRef)(0),
+    hasAction = action != null && typeof action != "boolean",
+    isActionCentered =
       !hasDetails && (isPictogramIcon || (actionAlign === "center" && !hasComposerKeyline)),
-    canWrapAction: Dynamic = !hasDetails && !isActionCentered && hasAction,
-    isWrappedLayout: Dynamic = canWrapAction && isActionWrapped,
-    isStackedLayout: Dynamic = hasComposerKeyline && isWrappedLayout;
-  (0, reactForAlert.useLayoutEffect)((): Dynamic => {
+    canWrapAction = !hasDetails && !isActionCentered && hasAction,
+    isWrappedLayout = canWrapAction && isActionWrapped,
+    isStackedLayout = hasComposerKeyline && isWrappedLayout;
+  (0, reactForAlert.useLayoutEffect)((): (() => void) | undefined => {
     (!hasComposerKeyline || !canWrapAction) && (stackedWidthRef.current = 0);
     if (!canWrapAction) return;
-    let bannerNode: Dynamic = bannerRef.current,
-      ResizeObserverClass: Dynamic = getResizeObserver(bannerNode);
+    let bannerNode = bannerRef.current,
+      ResizeObserverClass = getResizeObserver(bannerNode);
     if (bannerNode === null || ResizeObserverClass === undefined) return;
-    let measureLayout: Dynamic = (): Dynamic => {
+    let measureLayout = (): void => {
       if (isStackedLayout) {
         bannerNode.offsetWidth > stackedWidthRef.current + ComponentsCounterConstant &&
           setIsActionWrapped(false);
         return;
       }
-      let contentNode: Dynamic = contentRef.current,
-        actionNode: Dynamic = actionRef.current;
+      let contentNode = contentRef.current,
+        actionNode = actionRef.current;
       if (contentNode === null || actionNode === null) return;
-      let lineHeight: Dynamic = Number.parseFloat(
+      let lineHeight = Number.parseFloat(
         getComputedStyle(contentNode).lineHeight,
       );
       if (!Number.isFinite(lineHeight) || lineHeight <= 0) return;
-      let isActionBelowFirstLine: Dynamic =
+      let isActionBelowFirstLine =
         actionNode.getBoundingClientRect().top -
           contentNode.getBoundingClientRect().top >
         lineHeight / 2;
@@ -151,17 +250,17 @@ function Alert({
       setIsActionWrapped(isActionBelowFirstLine);
     };
     measureLayout();
-    let observer: Dynamic = new ResizeObserverClass(measureLayout);
+    let observer = new ResizeObserverClass(measureLayout);
     observer.observe(bannerNode);
-    return (): Dynamic => observer.disconnect();
+    return (): void => observer.disconnect();
   }, [canWrapAction, hasComposerKeyline, isStackedLayout]);
-  let isDetailsOpen: Dynamic = detailsOpen ?? uncontrolledDetailsOpen,
-    handleDetailsOpenChange: Dynamic = (nextOpen?: Dynamic): Dynamic => {
+  let isDetailsOpen = detailsOpen ?? uncontrolledDetailsOpen,
+    handleDetailsOpenChange = (nextOpen: boolean): void => {
       setUncontrolledDetailsOpen(nextOpen);
       onDetailsOpenChange?.(nextOpen);
     },
-    isIconOnFirstLine: Dynamic = hasDetails || !isPictogramIcon,
-    actionSlot: Dynamic = action ? (
+    isIconOnFirstLine = hasDetails || !isPictogramIcon,
+    actionSlot = action ? (
       <span
         ref={actionRef}
         {...state}
@@ -197,19 +296,19 @@ function Alert({
         hasComposerKeyline ? "px-md" : "px-lg",
         isWrappedLayout && !isStackedLayout && "pb-lg",
         hasComposerKeyline ? ComponentsCounterClassNames : "rounded-card",
-        ComponentsCounterNeutralWarningDangerConfig[resolvedVariant],
+        ComponentsCounterNeutralWarningDangerConfig[resolvedVariant as "neutral" | "warning" | "danger"] ?? "",
         className,
       )}
     >
       {icon !== null && !isStackedLayout && (<span
           className={cn(
             isIconOnFirstLine ? "flex min-h-[1lh] shrink-0 items-center" : "shrink-0",
-            ComponentsCounterIconClassNames[resolvedVariant],
+            ComponentsCounterIconClassNames[resolvedVariant as "neutral" | "warning" | "danger"] ?? "",
             hasComposerKeyline && "ms-[4px] -me-[4px]",
           )}
         >
-          {hasCustomIcon ? (icon) : (<Icon
-              name={ComponentsCounterIconNames[resolvedVariant]}
+          {hasCustomIcon ? (icon as React.ReactNode) : (<Icon
+              name={ComponentsCounterIconNames[resolvedVariant as "neutral" | "warning" | "danger"]}
               size={"auto"}
             />)}
         </span>)}
@@ -291,36 +390,40 @@ function Alert({
     </div>
   );
 }
-function omitProperties(source?: Dynamic, omittedKeys?: Dynamic): Dynamic {
-  let sourceProps: Dynamic = source,
-    state: Dynamic = {};
-  for (let key of Object.keys(sourceProps) as Dynamic)
-    omittedKeys.includes(key) || (state[key] = sourceProps[key]);
+
+export function omitProperties(
+  source: ElementProps,
+  omittedKeys: readonly string[],
+): ElementProps {
+  let state: ElementProps = {};
+  for (let key of Object.keys(source))
+    omittedKeys.includes(key) || (state[key] = source[key]);
   return state;
 }
-function LinkElement({
-  stamp: stamp,
-  forwardedRef: forwardedRef,
-  linkInput: linkInput,
-  render: render,
-  body: body,
-  className: className,
-  actionClassName: actionClassName,
-  actionDisabled: actionDisabled,
-  rest: rest,
-}: Dynamic): Dynamic {
+
+export function LinkElement({
+  stamp,
+  forwardedRef,
+  linkInput,
+  render,
+  body,
+  className,
+  actionClassName,
+  actionDisabled,
+  rest,
+}: LinkElementProps): React.ReactElement | null {
   useUiLocale();
-  let isRenderElement: Dynamic = (0, reactForLinkElement.isValidElement)(render),
-    routerLinkProps: Dynamic = useLinkProps({
+  let isRenderElement = (0, reactForLinkElement.isValidElement)(render),
+    routerLinkProps = useLinkProps({
       ...linkInput,
       ...pickRouterOptions(rest),
       href: isRenderElement ? undefined : linkInput.href,
     }),
-    elementProps: Dynamic = omitProperties(rest, [
+    elementProps = omitProperties(rest, [
       ...ComponentsCounterHrefRouterOptionsTargetValues,
       "disabled",
     ]),
-    renderedElement: Dynamic = npm_useRender_LL({
+    renderedElement = npm_useRender_LL({
       enabled: isRenderElement,
       render: render,
       ref: forwardedRef,
@@ -330,16 +433,16 @@ function LinkElement({
         className: className,
         children: body,
       },
-    });
+    }) as React.ReactElement | null;
   if (isRenderElement) return renderedElement;
   if (linkInput.href !== undefined) {
-    let anchorProps: Dynamic = omitProperties(rest, [
+    let anchorProps = omitProperties(rest, [
       ...ComponentsCounterHrefRouterOptionsTargetValues,
       ...routerOptionKeys,
     ]);
     return (
       <a
-        ref={forwardedRef}
+        ref={forwardedRef as React.Ref<HTMLAnchorElement>}
         {...stamp}
         {...anchorProps}
         {...routerLinkProps}
@@ -349,7 +452,7 @@ function LinkElement({
       </a>
     );
   }
-  let buttonProps: Dynamic = omitProperties(rest, ["href", "disabled"]);
+  let buttonProps = omitProperties(rest, ["href", "disabled"]);
   return (
     <R_npm_Button_Dye
       render={<span {...stamp} />}
@@ -367,7 +470,8 @@ function LinkElement({
     </R_npm_Button_Dye>
   );
 }
-function TextLinkIcon(icon?: Dynamic): Dynamic {
+
+export function TextLinkIcon(icon?: React.ReactNode): React.ReactElement {
   useUiLocale();
   return isIconName(icon) ? (
     <Icon
@@ -382,214 +486,83 @@ function TextLinkIcon(icon?: Dynamic): Dynamic {
     <span className={"self-center"}>{icon}</span>
   );
 }
-export {
-  Alert,
-  ComponentsCounterClassNames,
-  ComponentsCounterComfortableCompactConfig,
-  ComponentsCounterConstant,
-  ComponentsCounterForValue,
-  ComponentsCounterGlyphTextConfig,
-  ComponentsCounterGlyphValue,
-  ComponentsCounterHrefRouterOptionsTargetValues,
-  ComponentsCounterNeutralAccentSuccessConfig,
-  ComponentsCounterNeutralWarningDangerConfig,
-  Counter,
-  initializeComponentsCounter,
-  initializeCounterRadiusClassName,
-  initializeCounter,
-  initializeCounterMarginClassNames,
-  initializeAlert,
-  initializeLinkElement,
-  isCdsPictogram,
-  isPictogramElement,
-  jsxComponentsCounter,
-  jsxForCounter,
-  jsxForLinkElement,
-  LinkElement,
-  omitProperties,
-  reactComponentsCounter,
-  reactForCounter,
-  reactForAlert,
-  reactForLinkElement,
-  TextLinkIcon,
-};
+
+export const Counter = reactForCounter.forwardRef<HTMLSpanElement, CounterProps>(
+  (
+    {
+      value: count,
+      max = 99,
+      showZero = false,
+      dot: isDot = false,
+      variant = "danger",
+      size,
+      className,
+      ...props
+    },
+    forwardedRef,
+  ): React.ReactElement | null => {
+    if (isDot)
+      return (
+        <span
+          ref={forwardedRef}
+          data-cds={"Counter"}
+          aria-hidden={"true"}
+          {...props}
+          className={cn(
+            "inline-block size-2 shrink-0 rounded-full align-middle",
+            ComponentsCounterDotVariantClassNames[variant],
+            className,
+          )}
+        />
+      );
+    if (!Number.isFinite(count)) return null;
+    let clampedCount = Math.max(0, Math.floor(count));
+    if (clampedCount === 0 && !showZero) return null;
+    let label = clampedCount > max ? `${max}+` : `${clampedCount}`;
+    return (
+      <span
+        ref={forwardedRef}
+        data-cds={"Counter"}
+        {...getSizeAttribute(size)}
+        {...props}
+        className={cn(
+          "inline-flex shrink-0 items-center justify-center align-middle",
+          "h-control-nested min-w-[var(--cds-h-control-nested)] rounded-full",
+          label.length === 1
+            ? "px-0"
+            : "px-[calc(var(--cds-h-control-nested)*0.3)]",
+          "font-sans text-caption font-medium proportional-nums",
+          ComponentsCounterNeutralAccentSuccessConfig[variant],
+          className,
+        )}
+      >
+        {label}
+      </span>
+    );
+  },
+);
+Counter.displayName = "Counter";
+
+/** Counter 的常量与组件已提升为模块声明，保留空初始化供旧调用方使用。 */
+export function initializeComponentsCounter(): void {}
+export function initializeCounterRadiusClassName(): void {}
+export function initializeCounter(): void {}
+export function initializeCounterMarginClassNames(): void {}
+export function initializeAlert(): void {}
+export function initializeLinkElement(): void {}
+
+export { reactComponentsCounter, reactForCounter, reactForAlert, reactForLinkElement, jsxComponentsCounter, jsxForCounter, jsxForLinkElement };
+
+/** 保留启动调用，维持依赖模块初始化在原有顺序发生。 */
 export function installCdsComponentsCounter(): () => void {
   return () => {
-    initializeComponentsCounter = initializeOnce((): Dynamic => {
-      reactComponentsCounter = toModuleNamespace(
-        load_react(),
-      );
-      ComponentsCounterForValue = Symbol.for("react.memo");
-      ComponentsCounterForwardRefSymbol = Symbol.for("react.forward_ref");
-    });
-    initializeCounterRadiusClassName = initializeOnce((): Dynamic => {
-      ComponentsCounterClassNames = "rounded-composer";
-    });
-    initializeCounter = initializeOnce((): Dynamic => {
-      "use client";
-
-      initializeClassNames();
-      initializeCdsRoot();
-      reactForCounter = toModuleNamespace(
-        load_react(),
-      );
-      jsxComponentsCounter = toModuleNamespace(
-        load_react_jsx_runtime(),
-      );
-      ComponentsCounterNeutralAccentSuccessConfig = {
-        neutral: "bg-neutral text-secondary",
-        accent: "bg-fill-accent text-on-accent",
-        success: "bg-green-500 text-gray-0",
-        warning: "bg-fill-warning text-yellow-750",
-        danger: "bg-fill-danger text-on-danger",
-      };
-      ComponentsCounterDotVariantClassNames = {
-        neutral: "bg-fill-control",
-        accent: "bg-fill-accent",
-        success: "bg-green-500",
-        warning: "bg-fill-warning",
-        danger: "bg-fill-danger",
-      };
-      Counter = (0, reactForCounter.forwardRef)(
-        (
-          {
-            value: count,
-            max = 99,
-            showZero = false,
-            dot: isDot = false,
-            variant = "danger",
-            size: size,
-            className: className,
-            ...props
-          }: Dynamic,
-          forwardedRef?: Dynamic,
-        ): Dynamic => {
-          if (isDot)
-            return (
-              <span
-                ref={forwardedRef}
-                data-cds={"Counter"}
-                aria-hidden={"true"}
-                {...props}
-                className={cn(
-                  "inline-block size-2 shrink-0 rounded-full align-middle",
-                  ComponentsCounterDotVariantClassNames[variant],
-                  className,
-                )}
-              />
-            );
-          if (!Number.isFinite(count)) return null;
-          let clampedCount: Dynamic = Math.max(0, Math.floor(count));
-          if (clampedCount === 0 && !showZero) return null;
-          let label: Dynamic = clampedCount > max ? `${max}+` : `${clampedCount}`;
-          return (
-            <span
-              ref={forwardedRef}
-              data-cds={"Counter"}
-              {...getSizeAttribute(size)}
-              {...props}
-              className={cn(
-                "inline-flex shrink-0 items-center justify-center align-middle",
-                "h-control-nested min-w-[var(--cds-h-control-nested)] rounded-full",
-                label.length === 1
-                  ? "px-0"
-                  : "px-[calc(var(--cds-h-control-nested)*0.3)]",
-                "font-sans text-caption font-medium proportional-nums",
-                ComponentsCounterNeutralAccentSuccessConfig[variant],
-                className,
-              )}
-            >
-              {label}
-            </span>
-          );
-        },
-      );
-      Counter.displayName = "Counter";
-    });
-    initializeCounterMarginClassNames = initializeOnce((): Dynamic => {
-      ComponentsCounterGlyphTextConfig = {
-        glyph: "ml-[6px] compact:ml-[6px] comfortable:ml-[4px]",
-        text: "ml-[4px] compact:ml-[4px] comfortable:ml-[2px]",
-      };
-      ComponentsCounterActionStartMarginClassNames = {
-        glyph: "-ml-[6px] compact:-ml-[6px] comfortable:-ml-[4px]",
-        text: "-ml-[4px] compact:-ml-[4px] comfortable:-ml-[2px]",
-      };
-      ComponentsCounterGlyphValue = ComponentsCounterGlyphTextConfig.glyph;
-      ComponentsCounterDismissMarginClassNames = {
-        glyph: "-mr-[4px]",
-        text: "-mr-[2px] compact:-mr-[2px] comfortable:-mr-[4px]",
-      };
-      ComponentsCounterDismissGlyphMarginClassName = ComponentsCounterDismissMarginClassNames.glyph;
-      ComponentsCounterActionEndMarginClassNames = {
-        glyph:
-          "me-[calc(8px-var(--cds-pad-md))] compact:me-[calc(8px-var(--cds-pad-md))] comfortable:me-[calc(4px-var(--cds-pad-md))]",
-        text: "me-[calc(6px-var(--cds-pad-md))] compact:me-[calc(6px-var(--cds-pad-md))] comfortable:me-[calc(5px-var(--cds-pad-md))]",
-      };
-      ComponentsCounterActionEndGlyphMarginClassName = ComponentsCounterActionEndMarginClassNames.glyph;
-    });
-    initializeAlert = initializeOnce((): Dynamic => {
-      "use client";
-
-      initializeClassNames();
-      initializeLabelsProviderContext();
-      initializeCdsRoot();
-      initializeIconSizeMetrics();
-      initializeTooltipTriggerPlaceholder();
-      initializeComponentsCollapsible();
-      initializeButtonButton();
-      initializeComponentsCounter();
-      initializeCounterRadiusClassName();
-      initializeCounterMarginClassNames();
-      reactForAlert = toModuleNamespace(
-        load_react(),
-      );
-      jsxForCounter = toModuleNamespace(
-        load_react_jsx_runtime(),
-      );
-      ComponentsCounterComfortableCompactConfig = {
-        comfortable: "sm",
-        compact: "base",
-      };
-      ComponentsCounterConstant = 64;
-      ComponentsCounterNeutralWarningDangerConfig = {
-        neutral:
-          "bg-surface-1 text-primary shadow-card-ring [--cds-prose-code-color:var(--cds-text-danger)] [--cds-prose-marker-color:var(--cds-text-secondary)]",
-        warning:
-          "bg-warning text-warning shadow-ring-warning [--cds-prose-code-color:currentColor] [--cds-prose-marker-color:currentColor]",
-        danger:
-          "bg-danger text-danger shadow-ring-danger [--cds-prose-code-color:currentColor] [--cds-prose-marker-color:currentColor]",
-      };
-      ComponentsCounterIconClassNames = {
-        neutral: "text-secondary",
-        warning: "",
-        danger: "",
-      };
-      ComponentsCounterIconNames = {
-        neutral: "Info",
-        get warning() { return uiMessage("canvas.counter.warning"); },
-        get danger() { return uiMessage("canvas.counter.warning"); },
-      };
-    });
-    initializeLinkElement = initializeOnce((): Dynamic => {
-      "use client";
-
-      initializeLinkRouter();
-      initializeNpm__base_ui_react_SY();
-      reactForLinkElement = toModuleNamespace(
-        load_react(),
-      );
-      jsxForLinkElement = toModuleNamespace(
-        load_react_jsx_runtime(),
-      );
-      initializeNpm__base_ui_react_R9e();
-      ComponentsCounterHrefRouterOptionsTargetValues = [
-        "href",
-        "routerOptions",
-        "target",
-        "rel",
-        "download",
-      ];
-    });
+    initializeComponentsCounter();
+    initializeCounterRadiusClassName();
+    initializeCounter();
+    initializeCounterMarginClassNames();
+    initializeAlert();
+    initializeLinkElement();
+    initializeNpm__base_ui_react_SY();
+    initializeNpm__base_ui_react_R9e();
   };
 }

@@ -1,79 +1,139 @@
-import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../../ui-locale.ts';
-import type { Elevation } from "../../contracts/ui";
+import type { CollisionPadding, DesignStyle, Elevation } from "../../contracts/ui";
 import type * as React from "react";
+import * as reactComponentsIcon from "react";
+import * as jsxComponentsIcon from "react/jsx-runtime";
+import * as jsxForIconContext from "react/jsx-runtime";
 import { lucideIcons, lucideRotations } from "./lucide-icons";
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
-import { initializeHooksLayoutEffect, useIsomorphicLayoutEffect } from "../hooks/layout-effect";
-import { iconFontMetadata, initializeRootFontScaleProbe, initializeIconFontMetadata, scaleCssPixels } from "../platform/root-font-size";
-import { initializeCdsRoot, useCdsRootElement, useDensity } from "../theme/root";
+import { useIsomorphicLayoutEffect } from "../hooks/layout-effect";
+import { iconFontMetadata, scaleCssPixels } from "../platform/root-font-size";
+import { useCdsRootElement, useDensity } from "../theme/root";
 import { surfaceBackgroundTokens, ThemeSurfacesPanelPopoverConfig, ThemeSurfacesSurface2Surface3Config } from "../theme/surfaces";
-import { load_react, load_react_jsx_runtime } from "../../dependencies";
-import { initializeOnce, toModuleNamespace } from "../../module-helpers";
 
-var initializeComponentsIcon: Dynamic;
-var jsxComponentsIcon: Dynamic;
-var iconSizeMetrics: Dynamic;
-var iconSizes: Dynamic;
-var MdValue: Dynamic;
-var ComponentsIconIconsValue: Dynamic;
-var ComponentsIconResolvedValue: Dynamic;
-var ComponentsIconSubscribers: Dynamic;
-var ComponentsIconLoopSubscribers: Dynamic;
-var ComponentsIconAnimationDurations: Dynamic;
-var ComponentsIconAnimationDurationsOut: Dynamic;
-var ComponentsIconAnimationEasings: Dynamic;
-var ComponentsIconWghtValue: Dynamic;
-var minIconFontWeight: Dynamic;
-var maxIconFontWeight: Dynamic;
-var ComponentsIconFlexShrinkConfig: Dynamic;
-var ComponentsIconFreezeValue: Dynamic;
-var initializeIconSizeMetrics: Dynamic;
-var reactComponentsIcon: Dynamic;
-var jsxForIconContext: Dynamic;
-var ComponentsIconConstant: Dynamic;
-var ComponentsIconElementCache: Dynamic;
-var ComponentsIconHandler: Dynamic;
-var subscribeNoopIconInset: Dynamic;
-var ComponentsIconContext: Dynamic;
-var initializeIconContext: Dynamic;
-function resolveIconSize(size?: Dynamic, defaultSize?: Dynamic): Dynamic {
+export type IconSize = "xs" | "sm" | "md" | "lg" | "xl" | "xxl";
+export type IconSizeInput = IconSize | "auto" | "auto-sm" | "auto-lg";
+export interface IconSizeMetric {
+  px: number;
+  master: "small" | "base";
+  stroke: { regular: number; strong?: number };
+}
+export interface CustomIconPath {
+  d: string;
+  strokeWidth: number;
+}
+export interface CustomIconData {
+  viewBox: number | string;
+  paths: readonly (string | CustomIconPath)[];
+}
+export interface IconProps
+  extends Omit<React.ComponentPropsWithoutRef<"svg">, "name"> {
+  name?: React.ReactNode;
+  icon?: { name: string };
+  customIcon?: CustomIconData;
+  size?: IconSizeInput;
+  customSize?: number;
+  alt?: string;
+  bold?: boolean;
+  animated?: boolean;
+  className?: string;
+  style?: React.CSSProperties;
+}
+
+export const iconSizeMetrics: Record<string, IconSizeMetric> = {
+  xs: { px: 12, master: "small", stroke: { regular: 0.8 } },
+  sm: { px: 16, master: "small", stroke: { regular: 1, strong: 1.25 } },
+  md: { px: 20, master: "base", stroke: { regular: 1.2, strong: 1.5 } },
+  lg: { px: 24, master: "base", stroke: { regular: 1.4 } },
+  xl: { px: 28, master: "base", stroke: { regular: 1.6 } },
+  xxl: { px: 32, master: "base", stroke: { regular: 1.8 } },
+};
+export const iconSizes: IconSize[] = ["xs", "sm", "md", "lg", "xl", "xxl"];
+export const MdValue: IconSize = "md";
+export const ComponentsIconIconsValue: Record<string, number> = iconFontMetadata.icons;
+export const ComponentsIconResolvedValue: Record<string, number> =
+  iconFontMetadata.secondary ?? {};
+export const ComponentsIconSubscribers = new Set(iconFontMetadata.anim ?? []);
+export const ComponentsIconLoopSubscribers = new Set(iconFontMetadata.animLoop ?? []);
+export const ComponentsIconAnimationDurations: Record<string, number> =
+  iconFontMetadata.animDur ?? {};
+export const ComponentsIconAnimationDurationsOut: Record<string, number> =
+  iconFontMetadata.animDurOut ?? {};
+export const ComponentsIconAnimationEasings: Record<string, string> =
+  iconFontMetadata.animEase ?? {};
+export const ComponentsIconWghtValue = iconFontMetadata.wght;
+export const minIconFontWeight = 400;
+export const maxIconFontWeight = 700;
+export const ComponentsIconFlexShrinkConfig: React.CSSProperties = {
+  flexShrink: 0,
+};
+export const ComponentsIconConstant = 5;
+
+function createIconSizeStyles(size: IconSize): {
+  regular: DesignStyle;
+  strong?: DesignStyle;
+} {
+  let { px: pixelSize, stroke: strokeWidths } = iconSizeMetrics[size];
+  return Object.freeze({
+    regular: Object.freeze(iconFontStyle(pixelSize, strokeWidths.regular)),
+    ...("strong" in strokeWidths && strokeWidths.strong !== undefined && {
+      strong: Object.freeze(iconFontStyle(pixelSize, strokeWidths.strong)),
+    }),
+  });
+}
+
+export const ComponentsIconFreezeValue: Record<
+  IconSize,
+  { regular: DesignStyle; strong?: DesignStyle }
+> = Object.freeze({
+  xs: createIconSizeStyles("xs"),
+  sm: createIconSizeStyles("sm"),
+  md: createIconSizeStyles("md"),
+  lg: createIconSizeStyles("lg"),
+  xl: createIconSizeStyles("xl"),
+  xxl: createIconSizeStyles("xxl"),
+});
+
+export function resolveIconSize(
+  size?: IconSizeInput,
+  defaultSize?: IconSize,
+): IconSize {
   return size === "auto"
-    ? defaultSize
+    ? defaultSize ?? MdValue
     : size === "auto-sm" || size === "auto-lg"
       ? (iconSizes[
-          iconSizes.indexOf(defaultSize) + (size === "auto-lg" ? 1 : -1)
-        ] ?? defaultSize)
-      : size;
+          iconSizes.indexOf(defaultSize ?? MdValue) + (size === "auto-lg" ? 1 : -1)
+        ] ?? defaultSize ?? MdValue)
+      : size ?? MdValue;
 }
-function useDefaultIconSize(): Dynamic {
+
+export function useDefaultIconSize(): IconSize {
   return useDensity() === "comfortable" ? "md" : "sm";
 }
-function useIconSize(size: Dynamic = MdValue): Dynamic {
+
+export function useIconSize(size: IconSizeInput = MdValue): IconSize {
   return resolveIconSize(size, useDefaultIconSize());
 }
-function nearestIconSize(targetPx?: Dynamic): Dynamic {
-  let nearestSize: Dynamic = iconSizes[0],
-    smallestDistance: Dynamic = 1 / 0;
-  for (let size of iconSizes as Dynamic) {
-    let distance: Dynamic = Math.abs(iconSizeMetrics[size].px - targetPx);
+
+export function nearestIconSize(targetPx: number): IconSize {
+  let nearestSize: IconSize = iconSizes[0],
+    smallestDistance = 1 / 0;
+  for (let size of iconSizes) {
+    let distance = Math.abs(iconSizeMetrics[size].px - targetPx);
     distance <= smallestDistance && ((smallestDistance = distance), (nearestSize = size));
   }
   return nearestSize;
 }
-function calculateIconWeight(
-  strokeWidth?: Dynamic,
-  opticalSize?: Dynamic,
-  pixelSize?: Dynamic,
-): Dynamic {
-  let scaledStroke: Dynamic = (strokeWidth * opticalSize) / pixelSize,
-    { lo: weightLow, hi: weightHigh }: Dynamic =
+
+export function calculateIconWeight(
+  strokeWidth: number,
+  opticalSize: number,
+  pixelSize: number,
+): number {
+  let scaledStroke = (strokeWidth * opticalSize) / pixelSize,
+    { lo: weightLow, hi: weightHigh } =
       ComponentsIconWghtValue[`${opticalSize}`],
-    ratio: Dynamic = (scaledStroke - weightLow) / (weightHigh - weightLow),
-    weight: Dynamic =
+    ratio = (scaledStroke - weightLow) / (weightHigh - weightLow),
+    weight =
       minIconFontWeight + (maxIconFontWeight - minIconFontWeight) * ratio;
   return (
     Math.round(
@@ -81,26 +141,21 @@ function calculateIconWeight(
     ) / 10
   );
 }
-function iconFontStyle(pixelSize?: Dynamic, strokeWidth?: Dynamic): Dynamic {
-  let opticalSize: Dynamic = pixelSize <= 18 ? 16 : 20;
+
+export function iconFontStyle(
+  pixelSize: number,
+  strokeWidth: number,
+): DesignStyle {
+  let opticalSize = pixelSize <= 18 ? 16 : 20;
   return {
     fontSize: scaleCssPixels(pixelSize),
     fontWeight: calculateIconWeight(strokeWidth, opticalSize, pixelSize),
   };
 }
-function createIconSizeStyles(size?: Dynamic): Dynamic {
-  let { px: pixelSize, stroke: strokeWidths }: Dynamic =
-    iconSizeMetrics[size];
-  return Object.freeze({
-    regular: Object.freeze(iconFontStyle(pixelSize, strokeWidths.regular)),
-    ...("strong" in strokeWidths && {
-      strong: Object.freeze(iconFontStyle(pixelSize, strokeWidths.strong)),
-    }),
-  });
-}
-function Icon(props?: Dynamic): Dynamic {
+
+export function Icon(props: IconProps): React.ReactElement {
   useUiLocale();
-  let defaultSize: Dynamic = useDefaultIconSize();
+  let defaultSize = useDefaultIconSize();
   if (props.customIcon) {
     let {
       customIcon: customIconData,
@@ -112,10 +167,10 @@ function Icon(props?: Dynamic): Dynamic {
       icon: unusedIcon,
       animated: unusedAnimated,
       ...svgProps
-    }: Dynamic = props;
-    let px2: Dynamic =
+    } = props;
+    let px2 =
         iconSizeMetrics[resolveIconSize(customIconSize, defaultSize)].px,
-      customFontSize: Dynamic = scaleCssPixels(px2);
+      customFontSize = scaleCssPixels(px2);
     return (
       <svg
         data-cds={"Icon"}
@@ -140,7 +195,7 @@ function Icon(props?: Dynamic): Dynamic {
         aria-label={svgProps["aria-label"] ?? (customAlt || (undefined))}
       >
         {customIconData.paths.map(
-          (path?: Dynamic, pathIndex?: Dynamic): Dynamic =>
+          (path, pathIndex) =>
             typeof path == "string" ? (
               <path key={pathIndex} d={path} />
             ) : (
@@ -161,52 +216,52 @@ function Icon(props?: Dynamic): Dynamic {
     bold: isBold = false,
     animated: isAnimated = false,
     alt: altText,
-    className: className,
-    style: style,
+    className,
+    style,
     name: nameProp,
     icon: iconProp,
     size: sizeProp,
     customSize: customSizePx,
     customIcon: unusedCustomIcon,
     ...restProps
-  }: Dynamic = props;
-  let iconName: Dynamic = props.name ?? props.icon.name,
-    pixelSize: Dynamic,
-    sizeToken: Dynamic;
+  } = props;
+  let iconName = (props.name ?? props.icon!.name) as string,
+    pixelSize: number,
+    sizeToken: IconSize;
   customSizePx !== undefined
     ? ((pixelSize = customSizePx), (sizeToken = nearestIconSize(pixelSize)))
     : ((sizeToken = resolveIconSize(sizeProp ?? MdValue, defaultSize)),
       (pixelSize = iconSizeMetrics[sizeToken].px));
-  let stroke: Dynamic = iconSizeMetrics[sizeToken].stroke,
-    isAutoSize: Dynamic =
+  let stroke = iconSizeMetrics[sizeToken].stroke,
+    isAutoSize =
       sizeProp === "auto" || sizeProp === "auto-sm" || sizeProp === "auto-lg",
-    needsSyntheticBold: Dynamic = isBold && !("strong" in stroke) && !isAutoSize,
-    glyphCodePoint: Dynamic = ComponentsIconIconsValue[iconName],
-    secondaryCodePoint: Dynamic =
+    needsSyntheticBold = isBold && !("strong" in stroke) && !isAutoSize,
+    glyphCodePoint: number | undefined = ComponentsIconIconsValue[iconName],
+    secondaryCodePoint: number | undefined =
       glyphCodePoint === undefined
         ? undefined
         : ComponentsIconResolvedValue[iconName],
-    sizeStyles: Dynamic = ComponentsIconFreezeValue[sizeToken],
-    fontStyle: Dynamic =
+    sizeStyles = ComponentsIconFreezeValue[sizeToken],
+    fontStyle: DesignStyle =
       customSizePx === undefined
         ? isBold && sizeStyles.strong !== undefined
           ? sizeStyles.strong
           : sizeStyles.regular
         : iconFontStyle(
             pixelSize,
-            isBold && "strong" in stroke ? stroke.strong : stroke.regular,
+            isBold && "strong" in stroke && stroke.strong !== undefined ? stroke.strong : stroke.regular,
           ),
-    isAnimating: Dynamic = isAnimated && ComponentsIconSubscribers.has(iconName),
-    animationDuration: Dynamic = isAnimating
+    isAnimating = isAnimated && ComponentsIconSubscribers.has(iconName),
+    animationDuration: number | undefined = isAnimating
       ? ComponentsIconAnimationDurations[iconName]
       : undefined,
-    animationDurationOut: Dynamic = isAnimating
+    animationDurationOut: number | undefined = isAnimating
       ? ComponentsIconAnimationDurationsOut[iconName]
       : undefined,
-    animationEasing: Dynamic = isAnimating
+    animationEasing: string | undefined = isAnimating
       ? ComponentsIconAnimationEasings[iconName]
       : undefined,
-    iconStyle: Dynamic = isAnimating
+    iconStyle: DesignStyle = isAnimating
       ? {
           ...fontStyle,
           "--cds-opsz": pixelSize,
@@ -223,9 +278,9 @@ function Icon(props?: Dynamic): Dynamic {
         }
       : fontStyle;
   // MineDesign：有 Lucide 对照的字形改画 SVG；动画图标保留字体的分层动画
-  let lucideNode: Dynamic = isAnimating ? undefined : lucideIcons[iconName];
+  let lucideNode = isAnimating ? undefined : lucideIcons[iconName];
   if (lucideNode) {
-    let rotation: Dynamic = lucideRotations[iconName];
+    let rotation = lucideRotations[iconName];
     return (
       <svg
         data-cds={"Icon"}
@@ -251,7 +306,7 @@ function Icon(props?: Dynamic): Dynamic {
         aria-hidden={restProps["aria-hidden"] ?? (altText ? undefined : true)}
         aria-label={restProps["aria-label"] ?? (altText || (undefined))}
       >
-        {lucideNode.map(([Tag, attrs]: Dynamic, index: number): Dynamic => (
+        {lucideNode.map(([Tag, attrs], index) => (
           <Tag key={index} {...attrs} />
         ))}
       </svg>
@@ -273,7 +328,7 @@ function Icon(props?: Dynamic): Dynamic {
           : iconStyle
       }
       className={className}
-      {...restProps}
+      {...(restProps as React.HTMLAttributes<HTMLSpanElement>)}
       role={restProps.role ?? (altText ? "img" : undefined)}
       aria-hidden={restProps["aria-hidden"] ?? (altText ? undefined : true)}
       aria-label={restProps["aria-label"] ?? (altText || (undefined))}
@@ -285,10 +340,12 @@ function Icon(props?: Dynamic): Dynamic {
     </span>
   );
 }
-function isIconName(icon?: Dynamic): Dynamic {
+
+export function isIconName(icon?: unknown): icon is string {
   return typeof icon == "string";
 }
-function IconRenderer({ icon: icon }: Dynamic): Dynamic {
+
+export function IconRenderer({ icon }: { icon: React.ReactNode }): React.ReactElement {
   useUiLocale();
   return (
     <span className={"flex size-icon shrink-0 items-center justify-center"}>
@@ -296,53 +353,61 @@ function IconRenderer({ icon: icon }: Dynamic): Dynamic {
     </span>
   );
 }
-function readDesktopTitlebarInset(doc?: Dynamic): Dynamic {
-  let documentElement: Dynamic = doc.documentElement,
-    rawInset: Dynamic =
+
+export function readDesktopTitlebarInset(doc: Document): number {
+  let documentElement = doc.documentElement,
+    rawInset =
       doc.defaultView
         ?.getComputedStyle(documentElement)
         .getPropertyValue("--desktop-titlebar-inset") ||
       documentElement.style.getPropertyValue("--desktop-titlebar-inset"),
-    inset: Dynamic = Number.parseFloat(rawInset);
+    inset = Number.parseFloat(rawInset);
   return Number.isFinite(inset) && inset > 0 ? inset : 0;
 }
-function desktopInsetStore(doc?: Dynamic): Dynamic {
-  let entry: Dynamic = ComponentsIconElementCache.get(doc);
+
+interface DesktopInsetStore {
+  subscribe(listener: () => void): () => void;
+  getSnapshot(): number;
+}
+export const ComponentsIconElementCache = new WeakMap<Document, DesktopInsetStore>();
+
+export function desktopInsetStore(doc: Document): DesktopInsetStore {
+  let entry = ComponentsIconElementCache.get(doc);
   if (entry === undefined) {
-    let listeners: Dynamic = new Set(),
-      observer: Dynamic = null,
-      cachedInset: Dynamic,
-      isStale: Dynamic = false,
-      refreshInset: Dynamic = (): Dynamic => (
+    let listeners = new Set<() => void>(),
+      observer: MutationObserver | null = null,
+      cachedInset = 0,
+      isStale = false,
+      refreshInset = (): number => (
         (isStale = false),
         (cachedInset = readDesktopTitlebarInset(doc)),
         cachedInset
       );
     entry = {
-      subscribe(listener: Dynamic): Dynamic {
+      subscribe(listener): () => void {
         listeners.add(listener);
         observer === null &&
           (refreshInset(),
-          (observer = new MutationObserver((): Dynamic => {
+          (observer = new MutationObserver((): void => {
             if (listeners.size === 0) {
               isStale = true;
               return;
             }
-            let previousInset: Dynamic = cachedInset;
+            let previousInset = cachedInset;
             if (refreshInset() !== previousInset)
-              for (let notify of listeners as Dynamic) notify();
+              for (let notify of listeners) notify();
           })),
           observer.observe(doc.documentElement, {
             attributes: true,
             attributeFilter: ["style"],
           }));
-        return (): Dynamic => {
+        return (): void => {
           listeners.delete(listener);
         };
       },
-      getSnapshot: (): Dynamic => {
+      getSnapshot: (): number => {
         if (observer === null) return readDesktopTitlebarInset(doc);
-        let hasPendingMutations: Dynamic =
+        let hasPendingMutations =
           listeners.size === 0 && observer.takeRecords().length > 0;
         (isStale || hasPendingMutations) && refreshInset();
         return cachedInset;
@@ -352,33 +417,46 @@ function desktopInsetStore(doc?: Dynamic): Dynamic {
   }
   return entry;
 }
-function resolvePortalContainer(container?: Dynamic): Dynamic {
-  let isDomNodeLike: Dynamic = (candidate?: Dynamic): Dynamic =>
+
+type PortalContainer = Element | DocumentFragment;
+export function resolvePortalContainer(
+  container?: PortalContainer | React.RefObject<PortalContainer | null> | null,
+): PortalContainer | null {
+  let isDomNodeLike = (candidate: unknown): candidate is PortalContainer =>
     typeof candidate == "object" &&
     candidate !== null &&
-    (candidate.nodeType === 1 || candidate.nodeType === 11) &&
+    "nodeType" in candidate &&
+    ((candidate as Node).nodeType === 1 || (candidate as Node).nodeType === 11) &&
     "ownerDocument" in candidate;
   if (isDomNodeLike(container)) return container;
   if (typeof container == "object" && container !== null && "current" in container) {
-    let current: Dynamic = container.current;
+    let current = container.current;
     return isDomNodeLike(current) ? current : null;
   }
   return null;
 }
-function useDesktopTitlebarInset(portalContainer?: Dynamic): Dynamic {
-  let rootElement: Dynamic = useCdsRootElement(),
-    resolveDocument: Dynamic = (0, reactComponentsIcon.useCallback)(
-      (): Dynamic =>
+
+export const ComponentsIconHandler = (): number => 0;
+export const subscribeNoopIconInset = (): (() => void) => () => {};
+export const ComponentsIconContext =
+  reactComponentsIcon.createContext<{ collisionPadding: CollisionPadding | undefined } | null>(null);
+
+export function useDesktopTitlebarInset(
+  portalContainer?: PortalContainer | React.RefObject<PortalContainer | null> | null,
+): number {
+  let rootElement = useCdsRootElement(),
+    resolveDocument = (0, reactComponentsIcon.useCallback)(
+      (): Document | null =>
         (resolvePortalContainer(portalContainer) ?? rootElement)?.ownerDocument ??
         (typeof document === "undefined" ? null : document),
       [portalContainer, rootElement],
     ),
-    [ownerDocument, setOwnerDocument]: Dynamic = (0, reactComponentsIcon.useState)(resolveDocument);
-  useIsomorphicLayoutEffect((): Dynamic => {
+    [ownerDocument, setOwnerDocument] = (0, reactComponentsIcon.useState)<Document | null>(resolveDocument);
+  useIsomorphicLayoutEffect((): void => {
     setOwnerDocument(resolveDocument());
   });
-  let insetStore: Dynamic = (0, reactComponentsIcon.useMemo)(
-    (): Dynamic => (ownerDocument === null ? null : desktopInsetStore(ownerDocument)),
+  let insetStore = (0, reactComponentsIcon.useMemo)(
+    () => (ownerDocument === null ? null : desktopInsetStore(ownerDocument)),
     [ownerDocument],
   );
   return (0, reactComponentsIcon.useSyncExternalStore)(
@@ -387,9 +465,13 @@ function useDesktopTitlebarInset(portalContainer?: Dynamic): Dynamic {
     ComponentsIconHandler,
   );
 }
-function useCollisionPadding(override?: Dynamic, container?: Dynamic): Dynamic {
-  let titlebarInset: Dynamic = useDesktopTitlebarInset(container);
-  return (0, reactComponentsIcon.useMemo)((): Dynamic => {
+
+export function useCollisionPadding(
+  override?: CollisionPadding,
+  container?: PortalContainer | React.RefObject<PortalContainer | null> | null,
+): CollisionPadding | undefined {
+  let titlebarInset = useDesktopTitlebarInset(container);
+  return (0, reactComponentsIcon.useMemo)(() => {
     if (override !== undefined) return override;
     if (!(titlebarInset <= 0))
       return {
@@ -400,21 +482,29 @@ function useCollisionPadding(override?: Dynamic, container?: Dynamic): Dynamic {
       };
   }, [override, titlebarInset]);
 }
-function CollisionPaddingProvider({
-  override: override,
-  container: container,
+
+interface CollisionPaddingProviderProps {
+  override?: CollisionPadding;
+  container?: PortalContainer | React.RefObject<PortalContainer | null> | null;
+  provideInherit?: boolean;
+  children: (padding: CollisionPadding) => React.ReactNode;
+}
+
+export function CollisionPaddingProvider({
+  override,
+  container,
   provideInherit = false,
-  children: children,
-}: Dynamic): Dynamic {
+  children,
+}: CollisionPaddingProviderProps): React.ReactNode {
   useUiLocale();
-  let collisionPadding: Dynamic = useCollisionPadding(override, container),
-    contextValue: Dynamic = (0, reactComponentsIcon.useMemo)(
-      (): Dynamic => ({
+  let collisionPadding = useCollisionPadding(override, container),
+    contextValue = (0, reactComponentsIcon.useMemo)(
+      () => ({
         collisionPadding: collisionPadding,
       }),
       [collisionPadding],
     ),
-    content: Dynamic = children(collisionPadding);
+    content = children(collisionPadding as CollisionPadding);
   return provideInherit ? (
     <ComponentsIconContext.Provider value={contextValue}>
       {content}
@@ -423,150 +513,27 @@ function CollisionPaddingProvider({
     content
   );
 }
-function popupSurfaceClassName(elevation: Elevation): string {
+
+export function popupSurfaceClassName(elevation: Elevation): string {
   return `rounded-card ${ThemeSurfacesSurface2Surface3Config[surfaceBackgroundTokens[elevation]]} ${ThemeSurfacesPanelPopoverConfig[elevation]}`;
 }
+
+/** 图标尺寸与字体元数据已提升为模块声明，保留空初始化供旧调用方使用。 */
+export function initializeComponentsIcon(): void {}
+export function initializeIconSizeMetrics(): void {}
+export function initializeIconContext(): void {}
+
 export {
-  calculateIconWeight,
-  CollisionPaddingProvider,
-  ComponentsIconConstant,
-  ComponentsIconContext,
-  ComponentsIconElementCache,
-  ComponentsIconFlexShrinkConfig,
-  ComponentsIconFreezeValue,
-  ComponentsIconHandler,
-  subscribeNoopIconInset,
-  ComponentsIconIconsValue,
-  ComponentsIconResolvedValue,
-  ComponentsIconSubscribers,
-  ComponentsIconWghtValue,
-  createIconSizeStyles,
-  desktopInsetStore,
-  Icon,
-  iconFontStyle,
-  IconRenderer,
-  iconSizeMetrics,
-  iconSizes,
-  initializeComponentsIcon,
-  initializeIconSizeMetrics,
-  initializeIconContext,
-  isIconName,
   jsxComponentsIcon,
   jsxForIconContext,
-  maxIconFontWeight,
-  MdValue,
-  minIconFontWeight,
-  nearestIconSize,
-  popupSurfaceClassName,
   reactComponentsIcon,
-  readDesktopTitlebarInset,
-  resolveIconSize,
-  resolvePortalContainer,
-  useCollisionPadding,
-  useDefaultIconSize,
-  useDesktopTitlebarInset,
-  useIconSize,
 };
+
+/** 保留启动调用，维持依赖模块初始化在原有顺序发生。 */
 export function installCdsComponentsIcon(): () => void {
   return () => {
-    initializeComponentsIcon = initializeOnce((): Dynamic => {});
-    initializeIconSizeMetrics = initializeOnce((): Dynamic => {
-      "use client";
-
-      initializeCdsRoot();
-      initializeRootFontScaleProbe();
-      jsxComponentsIcon = toModuleNamespace(
-        load_react_jsx_runtime(),
-      );
-      initializeIconFontMetadata();
-      initializeComponentsIcon();
-      iconSizeMetrics = {
-        xs: {
-          px: 12,
-          master: "small",
-          stroke: {
-            regular: 0.8,
-          },
-        },
-        sm: {
-          px: 16,
-          master: "small",
-          stroke: {
-            regular: 1,
-            strong: 1.25,
-          },
-        },
-        md: {
-          px: 20,
-          master: "base",
-          stroke: {
-            regular: 1.2,
-            strong: 1.5,
-          },
-        },
-        lg: {
-          px: 24,
-          master: "base",
-          stroke: {
-            regular: 1.4,
-          },
-        },
-        xl: {
-          px: 28,
-          master: "base",
-          stroke: {
-            regular: 1.6,
-          },
-        },
-        xxl: {
-          px: 32,
-          master: "base",
-          stroke: {
-            regular: 1.8,
-          },
-        },
-      };
-      iconSizes = ["xs", "sm", "md", "lg", "xl", "xxl"];
-      MdValue = "md";
-      ComponentsIconIconsValue = iconFontMetadata.icons;
-      ComponentsIconResolvedValue = iconFontMetadata.secondary ?? {};
-      ComponentsIconSubscribers = new Set(iconFontMetadata.anim ?? []);
-      ComponentsIconLoopSubscribers = new Set(
-        iconFontMetadata.animLoop ?? [],
-      );
-      ComponentsIconAnimationDurations = iconFontMetadata.animDur ?? {};
-      ComponentsIconAnimationDurationsOut = iconFontMetadata.animDurOut ?? {};
-      ComponentsIconAnimationEasings = iconFontMetadata.animEase ?? {};
-      ComponentsIconWghtValue = iconFontMetadata.wght;
-      [minIconFontWeight, maxIconFontWeight] = [400, 700];
-      ComponentsIconFlexShrinkConfig = {
-        flexShrink: 0,
-      };
-      ComponentsIconFreezeValue = Object.freeze({
-        xs: createIconSizeStyles("xs"),
-        sm: createIconSizeStyles("sm"),
-        md: createIconSizeStyles("md"),
-        lg: createIconSizeStyles("lg"),
-        xl: createIconSizeStyles("xl"),
-        xxl: createIconSizeStyles("xxl"),
-      });
-    });
-    initializeIconContext = initializeOnce((): Dynamic => {
-      "use client";
-
-      initializeHooksLayoutEffect();
-      initializeCdsRoot();
-      reactComponentsIcon = toModuleNamespace(
-        load_react(),
-      );
-      jsxForIconContext = toModuleNamespace(
-        load_react_jsx_runtime(),
-      );
-      ComponentsIconConstant = 5;
-      ComponentsIconElementCache = new WeakMap();
-      ComponentsIconHandler = (): Dynamic => 0;
-      subscribeNoopIconInset = (): Dynamic => (): Dynamic => {};
-      ComponentsIconContext = (0, reactComponentsIcon.createContext)(null);
-    });
+    initializeComponentsIcon();
+    initializeIconSizeMetrics();
+    initializeIconContext();
   };
 }

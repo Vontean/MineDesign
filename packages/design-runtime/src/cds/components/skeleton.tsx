@@ -1,163 +1,189 @@
-import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../../ui-locale.ts';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
-import { initializePlatformRootFontSize, PlatformRootFontSizeContext, SkeletonDecorativeContext, SkeletonElementContext, SkeletonMotionContext } from "../platform/root-font-size";
-import { initializeLabelsProviderContext, useLabel } from "../sheets/styles";
-import { cn, initializeClassNames } from "../theme/class-names";
-import { load_react, load_react_jsx_runtime } from "../../dependencies";
-import { initializeOnce, toModuleNamespace } from "../../module-helpers";
+import type * as React from "react";
+import * as reactComponentsSkeleton from "react";
+import * as jsxComponentsSkeleton from "react/jsx-runtime";
+import { PlatformRootFontSizeContext, SkeletonDecorativeContext, SkeletonElementContext, SkeletonMotionContext, type SkeletonMotionStore } from "../platform/root-font-size";
+import { useLabel } from "../sheets/styles";
+import { cn } from "../theme/class-names";
 
-var reactComponentsSkeleton: Dynamic;
-var jsxComponentsSkeleton: Dynamic;
-var ComponentsSkeletonDivSpanConfig: Dynamic;
-var ComponentsSkeletonSubscribers: Dynamic;
-var ComponentsSkeletonElementCache: Dynamic;
-var ComponentsSkeletonFreezeValue: Dynamic;
-var shownSnapshot: Dynamic;
-var CdsSkeletonBreatheValue: Dynamic;
-var CdsSkeletonSweepValue: Dynamic;
-var ComponentsSkeletonConstant: Dynamic;
-var WaveValue: Dynamic;
-var waveStepMs: Dynamic;
-var settledDurationMs: Dynamic;
-var ComponentsSkeletonLimit: Dynamic;
-var alignedStartByDocument: Dynamic;
-var ComponentsSkeletonItems: Dynamic;
-var rowWidthsWithoutIcon: Dynamic;
-var lineWidths: Dynamic;
-var ComponentsSkeletonAssignValue: Dynamic;
-var initializeComponentsSkeleton: Dynamic;
-function isShimmerAnimation(animation?: Dynamic): Dynamic {
-  return animation.animationName === "cds-shimmer";
+export interface SkeletonSnapshot {
+  shown: boolean;
 }
-function synchronizeDocumentShimmers(doc?: Dynamic): Dynamic {
-  let earliestStart: Dynamic,
-    runningShimmers: Dynamic = [];
-  for (let animation of doc.getAnimations() as Dynamic) {
+export interface SkeletonStore {
+  getSnapshot(): SkeletonSnapshot;
+  subscribe(listener: () => void): () => void;
+  markShown(): void;
+  reset(): void;
+}
+
+export type SkeletonTag = "div" | "span";
+export type SkeletonMotion = "wave" | "sweep" | "lockstep";
+
+export const ComponentsSkeletonDivSpanConfig: Record<SkeletonTag, SkeletonTag> = {
+  div: "div",
+  span: "span",
+};
+export const ComponentsSkeletonSubscribers = new Set<Element>();
+export const ComponentsSkeletonElementCache = new WeakMap<Document, number>();
+export const ComponentsSkeletonFreezeValue = Object.freeze({
+  shown: false,
+});
+export const shownSnapshot = Object.freeze({
+  shown: true,
+});
+export const CdsSkeletonBreatheValue = "cds-skeleton-breathe";
+export const CdsSkeletonSweepValue = "cds-skeleton-sweep";
+export const ComponentsSkeletonConstant = 2e3;
+export const WaveValue: SkeletonMotion = "wave";
+export const waveStepMs = 90;
+export const settledDurationMs = 1e5;
+export const ComponentsSkeletonLimit = 1;
+export const alignedStartByDocument = new WeakMap<Document, number>();
+export const ComponentsSkeletonItems = [160, 128, 144];
+export const rowWidthsWithoutIcon = [120, 88, 104];
+export const lineWidths = ["92%", "100%", "96%", "58%"];
+
+export function isShimmerAnimation(animation: Animation): boolean {
+  return (animation as CSSAnimation).animationName === "cds-shimmer";
+}
+
+export function synchronizeDocumentShimmers(doc: Document): void {
+  let earliestStart: number | undefined,
+    runningShimmers: Animation[] = [];
+  for (let animation of doc.getAnimations()) {
     if (!isShimmerAnimation(animation)) continue;
-    let { startTime: startTime }: Dynamic = animation;
+    let startTime = animation.startTime;
     typeof startTime == "number" &&
       (earliestStart === undefined || startTime < earliestStart) &&
       (earliestStart = startTime);
-    let target: Dynamic = animation.effect?.target;
+    let target = (animation.effect as KeyframeEffect | null)?.target;
     target != null &&
       ComponentsSkeletonSubscribers.has(target) &&
       animation.playState === "running" &&
       runningShimmers.push(animation);
   }
-  let syncStart: Dynamic =
+  let syncStart =
     earliestStart ?? ComponentsSkeletonElementCache.get(doc) ?? 0;
-  for (let animation of runningShimmers as Dynamic) animation.startTime = syncStart;
+  for (let animation of runningShimmers) animation.startTime = syncStart;
   ComponentsSkeletonElementCache.set(doc, syncStart);
 }
-function flushShimmerSynchronization(): Dynamic {
+
+export function flushShimmerSynchronization(): void {
   try {
-    let documents: Dynamic = new Set();
-    for (let element of ComponentsSkeletonSubscribers as Dynamic)
+    let documents = new Set<Document>();
+    for (let element of ComponentsSkeletonSubscribers)
       documents.add(element.ownerDocument);
-    for (let doc of documents as Dynamic) synchronizeDocumentShimmers(doc);
+    for (let doc of documents) synchronizeDocumentShimmers(doc);
   } finally {
     ComponentsSkeletonSubscribers.clear();
   }
 }
-function scheduleShimmerSynchronization(element: Element): Dynamic {
+
+export function scheduleShimmerSynchronization(element: Element | null): void {
   element === null ||
     typeof element.ownerDocument.getAnimations != "function" ||
     (ComponentsSkeletonSubscribers.size === 0 &&
       queueMicrotask(flushShimmerSynchronization),
     ComponentsSkeletonSubscribers.add(element));
 }
-function reportSkeletonError(error?: Dynamic): Dynamic {
+
+export function reportSkeletonError(error: unknown): void {
   if (typeof reportError == "function") {
     reportError(error);
     return;
   }
-  queueMicrotask((): Dynamic => {
+  queueMicrotask((): void => {
     throw error instanceof Error ? error : new Error(String(error));
   });
 }
-function createSkeletonStore(): Dynamic {
-  let snapshot: Dynamic = ComponentsSkeletonFreezeValue,
-    listeners: Dynamic = new Set(),
-    setSnapshot: Dynamic = (next?: Dynamic): Dynamic => {
+
+export function createSkeletonStore(): SkeletonStore {
+  let snapshot: SkeletonSnapshot = ComponentsSkeletonFreezeValue,
+    listeners = new Set<() => void>(),
+    setSnapshot = (next: SkeletonSnapshot): void => {
       if (snapshot !== next) {
         snapshot = next;
-        for (let listener of listeners as Dynamic)
+        for (let listener of listeners)
           try {
             listener();
-          } catch (error: Dynamic) {
+          } catch (error) {
             reportSkeletonError(error);
           }
       }
     };
   return {
-    getSnapshot: (): Dynamic => snapshot,
-    subscribe: (listener?: Dynamic): Dynamic => (
+    getSnapshot: (): SkeletonSnapshot => snapshot,
+    subscribe: (listener: () => void): (() => void) => (
       listeners.add(listener),
-      (): Dynamic => {
+      (): void => {
         listeners.delete(listener);
       }
     ),
-    markShown: (): Dynamic => setSnapshot(shownSnapshot),
-    reset: (): Dynamic => setSnapshot(ComponentsSkeletonFreezeValue),
+    markShown: (): void => setSnapshot(shownSnapshot),
+    reset: (): void => setSnapshot(ComponentsSkeletonFreezeValue),
   };
 }
-function notifySkeletonShown(onShown?: Dynamic, store?: Dynamic): Dynamic {
+
+export function notifySkeletonShown(
+  onShown: (() => void) | undefined,
+  store: SkeletonStore,
+): void {
   try {
     onShown?.();
   } finally {
     store.markShown();
   }
 }
-function clearSkeletonElapsed(element?: Dynamic): Dynamic {
+
+export function clearSkeletonElapsed(element: HTMLElement): void {
   element.style.removeProperty("--cds-skel-elapsed");
 }
-function setSkeletonMotion(element?: Dynamic, motion?: Dynamic): Dynamic {
+
+export function setSkeletonMotion(element: HTMLElement, motion: string): void {
   element.dataset.motion = motion;
 }
-function ensurePositionedElement(element?: Dynamic): Dynamic {
-  let position: Dynamic = getComputedStyle(element).position;
+
+export function ensurePositionedElement(element: HTMLElement): boolean {
+  let position = getComputedStyle(element).position;
   return position === "static" || position === ""
     ? ((element.style.position = "relative"), true)
     : false;
 }
-function synchronizeSkeletonAnimation(
-  element?: Dynamic,
-  animationName: Dynamic = CdsSkeletonBreatheValue,
-  phaseOffset: Dynamic = 0,
-): Dynamic {
+
+export function synchronizeSkeletonAnimation(
+  element: HTMLElement,
+  animationName = CdsSkeletonBreatheValue,
+  phaseOffset = 0,
+): void {
   if (typeof element.getAnimations != "function") return;
-  let animation: Dynamic = element
+  let animation = element
     .getAnimations()
-    .find((candidate?: Dynamic): Dynamic => candidate.animationName === animationName);
+    .find((candidate) => (candidate as CSSAnimation).animationName === animationName);
   if (animation === undefined || typeof animation.startTime != "number") return;
-  let timing: Dynamic = animation.effect?.getComputedTiming();
+  let timing = (animation.effect as KeyframeEffect | null)?.getComputedTiming();
   if (
     timing?.duration !== ComponentsSkeletonConstant ||
     timing.iterations !== 1 / 0
   )
     return;
-  let startWithDelay: Dynamic = animation.startTime + (timing.delay ?? 0),
-    alignedStart: Dynamic = startWithDelay - phaseOffset,
-    ownerDocument: Dynamic = element.ownerDocument,
-    entry: Dynamic = alignedStartByDocument.get(ownerDocument);
+  let startWithDelay = Number(animation.startTime) + (timing.delay ?? 0),
+    alignedStart = startWithDelay - phaseOffset,
+    ownerDocument = element.ownerDocument,
+    entry = alignedStartByDocument.get(ownerDocument);
   if (entry === undefined) {
     alignedStartByDocument.set(ownerDocument, alignedStart);
     return;
   }
-  let drift: Dynamic =
+  let drift =
     (((alignedStart - entry) % ComponentsSkeletonConstant) +
       ComponentsSkeletonConstant) %
     ComponentsSkeletonConstant;
   if (drift < ComponentsSkeletonLimit || drift > 1999) return;
-  let currentStart: Dynamic =
+  let currentStart =
       typeof animation.currentTime == "number"
-        ? animation.startTime + animation.currentTime
+        ? Number(animation.startTime) + Number(animation.currentTime)
         : startWithDelay,
-    cycleCount: Dynamic = Math.ceil(
+    cycleCount = Math.ceil(
       (Math.max(currentStart, startWithDelay) - (entry + phaseOffset)) /
         ComponentsSkeletonConstant,
     );
@@ -167,47 +193,59 @@ function synchronizeSkeletonAnimation(
     cycleCount * ComponentsSkeletonConstant -
     (timing.delay ?? 0);
 }
-function SkeletonGroup({
-  children: children,
+
+interface SkeletonGroupProps extends React.PropsWithChildren {
+  hold?: "delayed" | "none";
+  label?: React.ReactNode;
+  className?: string;
+  decorative?: boolean;
+  onShown?: () => void;
+  onHidden?: () => void;
+  as?: SkeletonTag;
+  motion?: SkeletonMotion;
+}
+
+export function SkeletonGroup({
+  children,
   hold = "delayed",
-  label: label,
-  className: className,
+  label,
+  className,
   decorative = false,
-  onShown: onShown,
-  onHidden: onHidden,
-  as: as,
+  onShown,
+  onHidden,
+  as,
   motion = WaveValue,
-}: Dynamic): Dynamic {
+}: SkeletonGroupProps): React.ReactElement {
   useUiLocale();
-  let isInsideDecorativeGroup: Dynamic = (0, reactComponentsSkeleton.useContext)(
+  let isInsideDecorativeGroup = (0, reactComponentsSkeleton.useContext)(
       SkeletonDecorativeContext,
     ),
-    inheritedElement: Dynamic = (0, reactComponentsSkeleton.useContext)(
+    inheritedElement = (0, reactComponentsSkeleton.useContext)(
       SkeletonElementContext,
     ),
-    [elementName]: Dynamic = (0, reactComponentsSkeleton.useState)(as ?? inheritedElement),
-    tagName: Dynamic = ComponentsSkeletonDivSpanConfig[elementName],
-    isSpan: Dynamic = elementName === "span",
-    rootStartTime: Dynamic = (0, reactComponentsSkeleton.useContext)(
+    [elementName] = (0, reactComponentsSkeleton.useState)(as ?? inheritedElement),
+    tagName = ComponentsSkeletonDivSpanConfig[elementName],
+    isSpan = elementName === "span",
+    rootStartTime = (0, reactComponentsSkeleton.useContext)(
       PlatformRootFontSizeContext,
     ),
-    parentStore: Dynamic = (0, reactComponentsSkeleton.useContext)(
+    parentStore = (0, reactComponentsSkeleton.useContext)(
       SkeletonMotionContext,
     ),
-    [store]: Dynamic = (0, reactComponentsSkeleton.useState)((): Dynamic => {
-      let newStore: Dynamic = createSkeletonStore();
+    [store] = (0, reactComponentsSkeleton.useState)((): SkeletonStore => {
+      let newStore = createSkeletonStore();
       (isInsideDecorativeGroup ? parentStore?.getSnapshot().shown === true : hold !== "delayed") &&
         newStore.markShown();
       return newStore;
     }),
-    [startTime]: Dynamic = (0, reactComponentsSkeleton.useState)(rootStartTime),
-    [isDetached, setIsDetached]: Dynamic = (0, reactComponentsSkeleton.useState)(
+    [startTime] = (0, reactComponentsSkeleton.useState)(rootStartTime),
+    [isDetached, setIsDetached] = (0, reactComponentsSkeleton.useState)(
       false,
     ),
-    detachedRef: Dynamic = (0, reactComponentsSkeleton.useRef)(false),
-    isNestedPlaceholder: Dynamic = isInsideDecorativeGroup && !isDetached,
-    nestedGroupRef: Dynamic = (0, reactComponentsSkeleton.useCallback)(
-      (element: Element): Dynamic => {
+    detachedRef = (0, reactComponentsSkeleton.useRef)(false),
+    isNestedPlaceholder = isInsideDecorativeGroup && !isDetached,
+    nestedGroupRef = (0, reactComponentsSkeleton.useCallback)(
+      (element: HTMLElement | null): void => {
         element !== null &&
           element.parentElement !== null &&
           element.parentElement.closest('[data-cds="SkeletonGroup"]') ===
@@ -216,48 +254,48 @@ function SkeletonGroup({
       },
       [store],
     ),
-    defaultLoadingLabel: Dynamic = useLabel("loading", "Loading"),
-    [initialHold]: Dynamic = (0, reactComponentsSkeleton.useState)(hold),
-    isDelayedHold: Dynamic = initialHold === "delayed",
-    labelText: Dynamic = label ?? defaultLoadingLabel,
-    groupElementRef: Dynamic = (0, reactComponentsSkeleton.useRef)(null),
-    setGroupElement: Dynamic = (0, reactComponentsSkeleton.useCallback)(
-      (element: Element): Dynamic => {
+    defaultLoadingLabel = useLabel("loading", "Loading"),
+    [initialHold] = (0, reactComponentsSkeleton.useState)(hold),
+    isDelayedHold = initialHold === "delayed",
+    labelText = label ?? defaultLoadingLabel,
+    groupElementRef = (0, reactComponentsSkeleton.useRef)<HTMLElement | null>(null),
+    setGroupElement = (0, reactComponentsSkeleton.useCallback)(
+      (element: HTMLElement | null): void => {
         groupElementRef.current = element;
       },
       [],
     ),
-    hasShownRef: Dynamic = (0, reactComponentsSkeleton.useRef)(false),
-    latestCallbacksRef: Dynamic = (0, reactComponentsSkeleton.useRef)({
+    hasShownRef = (0, reactComponentsSkeleton.useRef)(false),
+    latestCallbacksRef = (0, reactComponentsSkeleton.useRef)({
       onShown: onShown,
       onHidden: onHidden,
       labelText: labelText,
     });
-  (0, reactComponentsSkeleton.useEffect)((): Dynamic => {
+  (0, reactComponentsSkeleton.useEffect)((): void => {
     latestCallbacksRef.current = {
       onShown: onShown,
       onHidden: onHidden,
       labelText: labelText,
     };
     if (hasShownRef.current && groupElementRef.current !== null) {
-      let element: Dynamic = groupElementRef.current.querySelector(
+      let element = groupElementRef.current.querySelector(
         "[data-skeleton-label]",
       );
       element !== null &&
         element.textContent !== labelText &&
-        (element.textContent = labelText);
+        (element.textContent = String(labelText));
     }
   }, [onShown, onHidden, labelText, decorative]);
-  (0, reactComponentsSkeleton.useLayoutEffect)((): Dynamic => {
+  (0, reactComponentsSkeleton.useLayoutEffect)((): void => {
     !isNestedPlaceholder &&
       !isDelayedHold &&
       !hasShownRef.current &&
       ((hasShownRef.current = true),
       notifySkeletonShown(latestCallbacksRef.current.onShown, store));
   }, [isNestedPlaceholder, isDelayedHold, store]);
-  (0, reactComponentsSkeleton.useLayoutEffect)((): Dynamic => {
+  (0, reactComponentsSkeleton.useLayoutEffect)((): (() => void) | undefined => {
     if (!isNestedPlaceholder || detachedRef.current || parentStore === null) return;
-    let syncWithParent: Dynamic = (): Dynamic => {
+    let syncWithParent = (): void => {
       parentStore.getSnapshot().shown
         ? hasShownRef.current
           ? store.markShown()
@@ -269,32 +307,32 @@ function SkeletonGroup({
     return parentStore.subscribe(syncWithParent);
   }, [isNestedPlaceholder, parentStore, store]);
   (0, reactComponentsSkeleton.useEffect)(
-    (): Dynamic => (): Dynamic => {
+    (): (() => void) => (): void => {
       hasShownRef.current &&
         (latestCallbacksRef.current.onHidden?.(), (hasShownRef.current = false));
       store.reset();
     },
     [store],
   );
-  (0, reactComponentsSkeleton.useLayoutEffect)((): Dynamic => {
-    let groupElement: Dynamic = groupElementRef.current;
+  (0, reactComponentsSkeleton.useLayoutEffect)((): (() => void) | undefined => {
+    let groupElement = groupElementRef.current;
     if (groupElement === null || isNestedPlaceholder || !isDelayedHold || startTime === null) return;
-    let elapsedMs: Dynamic = performance.now() - startTime;
+    let elapsedMs = performance.now() - startTime;
     if (!(!Number.isFinite(elapsedMs) || elapsedMs <= 0)) {
       groupElement.style.setProperty("--cds-skel-elapsed", `${elapsedMs}ms`);
-      return (): Dynamic => clearSkeletonElapsed(groupElement);
+      return (): void => clearSkeletonElapsed(groupElement);
     }
   }, [isNestedPlaceholder, isDelayedHold, startTime]);
-  let sweepClipRef: Dynamic = (0, reactComponentsSkeleton.useRef)(null),
-    setSweepClip: Dynamic = (0, reactComponentsSkeleton.useCallback)(
-      (element: Element): Dynamic => {
+  let sweepClipRef = (0, reactComponentsSkeleton.useRef)<HTMLElement | null>(null),
+    setSweepClip = (0, reactComponentsSkeleton.useCallback)(
+      (element: HTMLElement | null): void => {
         sweepClipRef.current = element;
       },
       [],
     );
-  (0, reactComponentsSkeleton.useEffect)((): Dynamic => {
-    let clipElement: Dynamic = sweepClipRef.current,
-      groupElement: Dynamic = groupElementRef.current;
+  (0, reactComponentsSkeleton.useEffect)((): (() => void) | undefined => {
+    let clipElement = sweepClipRef.current,
+      groupElement = groupElementRef.current;
     if (
       motion !== "sweep" ||
       isNestedPlaceholder ||
@@ -302,24 +340,24 @@ function SkeletonGroup({
       groupElement === null
     )
       return;
-    let didSetPosition: Dynamic = ensurePositionedElement(groupElement),
-      updateClipPath: Dynamic = (): Dynamic => {
-        let clipPaths: Dynamic = [],
-          skeletonNodes: Dynamic = groupElement.querySelectorAll(
+    let didSetPosition = ensurePositionedElement(groupElement),
+      updateClipPath = (): void => {
+        let clipPaths: string[] = [],
+          skeletonNodes = groupElement.querySelectorAll<HTMLElement>(
             '[data-cds="Skeleton"]',
           );
         setSkeletonMotion(
           groupElement,
           skeletonNodes.length === 0 ? "lockstep" : "sweep",
         );
-        for (let skeleton of skeletonNodes as Dynamic) {
-          let offsetX: Dynamic = 0,
-            offsetY: Dynamic = 0,
-            node: Dynamic = skeleton;
+        for (let skeleton of skeletonNodes) {
+          let offsetX = 0,
+            offsetY = 0,
+            node: HTMLElement | null = skeleton;
           for (; node !== null && node !== groupElement; ) {
             offsetX += node.offsetLeft;
             offsetY += node.offsetTop;
-            node = node.offsetParent;
+            node = node.offsetParent as HTMLElement | null;
             node !== null &&
               node !== groupElement &&
               ((offsetX += node.clientLeft - node.scrollLeft),
@@ -336,41 +374,41 @@ function SkeletonGroup({
         clipElement.style.visibility = clipPaths.length ? "visible" : "hidden";
       };
     updateClipPath();
-    let observer: Dynamic = new ResizeObserver(updateClipPath);
+    let observer = new ResizeObserver(updateClipPath);
     observer.observe(groupElement);
-    return (): Dynamic => {
+    return (): void => {
       observer.disconnect();
       didSetPosition && groupElement.style.removeProperty("position");
     };
   }, [motion, isNestedPlaceholder]);
-  (0, reactComponentsSkeleton.useEffect)((): Dynamic => {
-    let groupElement: Dynamic = groupElementRef.current;
+  (0, reactComponentsSkeleton.useEffect)((): (() => void) | undefined => {
+    let groupElement = groupElementRef.current;
     if (motion !== "wave" || isNestedPlaceholder || groupElement === null) return;
-    let updateWaveIndexes: Dynamic = (): Dynamic => {
-      let skeletonNodes: Dynamic = groupElement.querySelectorAll(
+    let updateWaveIndexes = (): void => {
+      let skeletonNodes = groupElement.querySelectorAll<HTMLElement>(
           '[data-cds="Skeleton"]',
         ),
-        waveSlots: Dynamic = Math.floor(
+        waveSlots = Math.floor(
           ComponentsSkeletonConstant / waveStepMs,
         ),
-        nextIndex: Dynamic = 0;
-      for (let skeleton of skeletonNodes as Dynamic)
+        nextIndex = 0;
+      for (let skeleton of skeletonNodes)
         skeleton.style.getPropertyValue("--cds-skel-i") !== "" && (nextIndex += 1);
-      for (let skeleton of skeletonNodes as Dynamic)
+      for (let skeleton of skeletonNodes)
         skeleton.style.getPropertyValue("--cds-skel-i") === "" &&
           (skeleton.style.setProperty("--cds-skel-i", String(nextIndex % waveSlots)),
           (nextIndex += 1));
       setSkeletonMotion(groupElement, skeletonNodes.length === 0 ? "lockstep" : "wave");
     };
     updateWaveIndexes();
-    let observer: Dynamic = new MutationObserver(updateWaveIndexes);
+    let observer = new MutationObserver(updateWaveIndexes);
     observer.observe(groupElement, {
       childList: true,
       subtree: true,
     });
-    return (): Dynamic => observer.disconnect();
+    return (): void => observer.disconnect();
   }, [motion, isNestedPlaceholder]);
-  let groupClassName: Dynamic = isSpan
+  let groupClassName = isSpan
     ? cn("block", className)
     : className;
   return isNestedPlaceholder
@@ -398,13 +436,13 @@ function SkeletonGroup({
             data-cds={"SkeletonGroup"}
             data-motion={motion}
             data-hold={isDelayedHold ? "delayed" : "none"}
-            data-hold-reason={isDelayedHold ? undefined : initialHold.none}
+            data-hold-reason={isDelayedHold ? undefined : (initialHold as string & { none?: undefined }).none}
             data-shown={isDelayedHold ? undefined : ""}
             role={decorative ? undefined : "status"}
             aria-hidden={decorative ? true : undefined}
             className={groupClassName}
-            onAnimationEnd={(event?: Dynamic): Dynamic => {
-              event.animationName === "cds-placeholder-reveal" &&
+            onAnimationEnd={(event): void => {
+              (event as React.AnimationEvent<HTMLElement>).animationName === "cds-placeholder-reveal" &&
                 event.target === event.currentTarget &&
                 (event.currentTarget.style.setProperty(
                   "--cds-skel-settled",
@@ -412,37 +450,38 @@ function SkeletonGroup({
                 ),
                 event.currentTarget.setAttribute("data-settled", ""));
             }}
-            onAnimationStart={(event?: Dynamic): Dynamic => {
+            onAnimationStart={(event): void => {
+              let animationEvent = event as React.AnimationEvent<HTMLElement>;
               if (
-                event.animationName === "cds-placeholder-reveal" &&
+                animationEvent.animationName === "cds-placeholder-reveal" &&
                 event.target === event.currentTarget
               ) {
                 event.currentTarget.setAttribute("data-shown", "");
-                let element: Dynamic = event.currentTarget.querySelector(
+                let element = event.currentTarget.querySelector(
                   "[data-skeleton-label]",
                 );
                 element !== null &&
                   element.textContent === "" &&
-                  (element.textContent = latestCallbacksRef.current.labelText);
+                  (element.textContent = String(latestCallbacksRef.current.labelText));
                 hasShownRef.current ||
                   ((hasShownRef.current = true),
                   notifySkeletonShown(latestCallbacksRef.current.onShown, store));
               } else if (
-                (event.animationName === CdsSkeletonBreatheValue &&
+                (animationEvent.animationName === CdsSkeletonBreatheValue &&
                   event.target === event.currentTarget) ||
-                (event.animationName === CdsSkeletonSweepValue &&
-                  typeof event.target?.getAnimations == "function")
+                (animationEvent.animationName === CdsSkeletonSweepValue &&
+                  typeof (event.target as HTMLElement)?.getAnimations == "function")
               )
                 synchronizeSkeletonAnimation(
-                  event.target,
-                  event.animationName,
+                  event.target as HTMLElement,
+                  animationEvent.animationName,
                 );
               else if (
-                event.animationName === CdsSkeletonBreatheValue &&
+                animationEvent.animationName === CdsSkeletonBreatheValue &&
                 motion === "wave" &&
-                typeof event.target?.getAnimations == "function"
+                typeof (event.target as HTMLElement)?.getAnimations == "function"
               ) {
-                let target: Dynamic = event.target;
+                let target = event.target as HTMLElement;
                 synchronizeSkeletonAnimation(
                   target,
                   CdsSkeletonBreatheValue,
@@ -495,23 +534,32 @@ function SkeletonGroup({
         );
       })();
 }
-function Skeleton({
-  width: width,
-  height: height,
-  className: className,
+
+interface SkeletonProps {
+  width?: number | string;
+  height?: number | string;
+  className?: string;
+  decorative?: boolean;
+  as?: SkeletonTag;
+}
+
+export function Skeleton({
+  width,
+  height,
+  className,
   decorative = false,
-  as: as,
-}: Dynamic): Dynamic {
+  as,
+}: SkeletonProps): React.ReactElement {
   useUiLocale();
-  let isInsideDecorativeGroup: Dynamic = (0, reactComponentsSkeleton.useContext)(
+  let isInsideDecorativeGroup = (0, reactComponentsSkeleton.useContext)(
       SkeletonDecorativeContext,
     ),
-    inheritedElement: Dynamic = (0, reactComponentsSkeleton.useContext)(
+    inheritedElement = (0, reactComponentsSkeleton.useContext)(
       SkeletonElementContext,
     ),
-    tagName: Dynamic = ComponentsSkeletonDivSpanConfig[as ?? inheritedElement],
-    displayClass: Dynamic = tagName === "span" ? "block" : undefined,
-    loadingLabel: Dynamic = useLabel("loading", "Loading");
+    tagName = ComponentsSkeletonDivSpanConfig[as ?? inheritedElement],
+    displayClass = tagName === "span" ? "block" : undefined,
+    loadingLabel = useLabel("loading", "Loading");
   return isInsideDecorativeGroup
     ? (() => {
         const DecorativeSkeletonTag = tagName;
@@ -553,25 +601,31 @@ function Skeleton({
         );
       })();
 }
-function SkeletonRows({ rows = 3, icon = true }: Dynamic): Dynamic {
+
+interface SkeletonRowsProps {
+  rows?: number | readonly number[];
+  icon?: boolean;
+}
+
+export function SkeletonRows({ rows = 3, icon = true }: SkeletonRowsProps): React.ReactElement {
   useUiLocale();
-  let tagName: Dynamic =
+  let tagName =
       ComponentsSkeletonDivSpanConfig[
         (0, reactComponentsSkeleton.useContext)(
           SkeletonElementContext,
         )
       ],
-    displayClass: Dynamic = tagName === "span" ? "block" : undefined,
-    widths: Dynamic = icon
+    displayClass = tagName === "span" ? "block" : undefined,
+    widths = icon
       ? ComponentsSkeletonItems
       : rowWidthsWithoutIcon,
-    validRows: Dynamic = (typeof rows == "number" ? [rows] : rows).filter(
-      (count: number): Dynamic => count > 0,
+    validRows = (typeof rows == "number" ? [rows] : rows).filter(
+      (count): count is number => count > 0,
     ),
-    rowGroups: Dynamic = validRows.length > 0 ? validRows : [3],
-    rowElements: Dynamic = [],
-    rowIndex: Dynamic = 0;
-  for (let [groupIndex, rowCount] of rowGroups.entries() as Dynamic) {
+    rowGroups = validRows.length > 0 ? validRows : [3],
+    rowElements: React.ReactNode[] = [],
+    rowIndex = 0;
+  for (let [groupIndex, rowCount] of rowGroups.entries()) {
     groupIndex > 0 &&
       rowElements.push(
         (() => {
@@ -588,7 +642,7 @@ function SkeletonRows({ rows = 3, icon = true }: Dynamic): Dynamic {
           return <_Component8 key={_key} {..._props} />;
         })(),
       );
-    for (let endIndex: Dynamic = rowIndex + rowCount; rowIndex < endIndex; rowIndex++)
+    for (let endIndex = rowIndex + rowCount; rowIndex < endIndex; rowIndex++)
       rowElements.push(
         (() => {
           const RowTag = tagName;
@@ -621,7 +675,13 @@ function SkeletonRows({ rows = 3, icon = true }: Dynamic): Dynamic {
     return <ListTag className={displayClass}>{rowElements}</ListTag>;
   })();
 }
-function SkeletonChip({ width = 120, shape = "pill" }: Dynamic): Dynamic {
+
+interface SkeletonChipProps {
+  width?: number | string;
+  shape?: "pill" | "rounded";
+}
+
+export function SkeletonChip({ width = 120, shape = "pill" }: SkeletonChipProps): React.ReactElement {
   useUiLocale();
   return (
     <ComponentsSkeletonAssignValue
@@ -634,12 +694,18 @@ function SkeletonChip({ width = 120, shape = "pill" }: Dynamic): Dynamic {
     />
   );
 }
-function SkeletonLines({
+
+interface SkeletonLinesProps {
+  lines?: number;
+  className?: string;
+}
+
+export function SkeletonLines({
   lines = 8,
-  className: className,
-}: Dynamic): Dynamic {
+  className,
+}: SkeletonLinesProps): React.ReactElement {
   useUiLocale();
-  let tagName: Dynamic =
+  let tagName =
     ComponentsSkeletonDivSpanConfig[
       (0, reactComponentsSkeleton.useContext)(SkeletonElementContext)
     ];
@@ -653,7 +719,7 @@ function SkeletonLines({
           {
             length: lines,
           },
-          (_item?: Dynamic, lineIndex?: Dynamic): Dynamic => (
+          (_item, lineIndex) => (
             <span
               key={lineIndex}
               aria-hidden={lineIndex > 0 ? true : undefined}
@@ -674,10 +740,16 @@ function SkeletonLines({
     );
   })();
 }
-function SkeletonBlock({
-  height: height,
-  className: className,
-}: Dynamic): Dynamic {
+
+interface SkeletonBlockProps {
+  height?: number | string;
+  className?: string;
+}
+
+export function SkeletonBlock({
+  height,
+  className,
+}: SkeletonBlockProps): React.ReactElement {
   useUiLocale();
   return (
     <ComponentsSkeletonAssignValue
@@ -687,89 +759,21 @@ function SkeletonBlock({
     />
   );
 }
-export {
-  CdsSkeletonBreatheValue,
-  CdsSkeletonSweepValue,
-  clearSkeletonElapsed,
-  ComponentsSkeletonAssignValue,
-  ComponentsSkeletonConstant,
-  ComponentsSkeletonDivSpanConfig,
-  ComponentsSkeletonElementCache,
-  alignedStartByDocument,
-  ComponentsSkeletonFreezeValue,
-  ComponentsSkeletonItems,
-  ComponentsSkeletonLimit,
-  ComponentsSkeletonSubscribers,
-  createSkeletonStore,
-  ensurePositionedElement,
-  flushShimmerSynchronization,
-  initializeComponentsSkeleton,
-  isShimmerAnimation,
-  jsxComponentsSkeleton,
-  notifySkeletonShown,
-  reactComponentsSkeleton,
-  reportSkeletonError,
-  scheduleShimmerSynchronization,
-  setSkeletonMotion,
-  Skeleton,
-  SkeletonBlock,
-  SkeletonChip,
-  SkeletonGroup,
-  SkeletonLines,
-  SkeletonRows,
-  synchronizeDocumentShimmers,
-  synchronizeSkeletonAnimation,
-  WaveValue,
-};
-export function installCdsComponentsSkeleton(): () => void {
-  return () => {
-    initializeComponentsSkeleton = initializeOnce((): Dynamic => {
-      "use client";
 
-      initializeClassNames();
-      initializeLabelsProviderContext();
-      initializePlatformRootFontSize();
-      reactComponentsSkeleton = toModuleNamespace(
-        load_react(),
-      );
-      jsxComponentsSkeleton = toModuleNamespace(
-        load_react_jsx_runtime(),
-      );
-      ComponentsSkeletonDivSpanConfig = {
-        div: "div",
-        span: "span",
-      };
-      ComponentsSkeletonSubscribers = new Set();
-      ComponentsSkeletonElementCache = new WeakMap();
-      ComponentsSkeletonFreezeValue = Object.freeze({
-        shown: false,
-      });
-      shownSnapshot = Object.freeze({
-        shown: true,
-      });
-      CdsSkeletonBreatheValue = "cds-skeleton-breathe";
-      CdsSkeletonSweepValue = "cds-skeleton-sweep";
-      ComponentsSkeletonConstant = 2e3;
-      WaveValue = "wave";
-      waveStepMs = 90;
-      settledDurationMs = 1e5;
-      ComponentsSkeletonLimit = 1;
-      alignedStartByDocument = new WeakMap();
-      ComponentsSkeletonItems = [160, 128, 144];
-      rowWidthsWithoutIcon = [120, 88, 104];
-      (SkeletonRows as Dynamic).displayName = "Skeleton.Rows";
-      (SkeletonChip as Dynamic).displayName = "Skeleton.Chip";
-      lineWidths = ["92%", "100%", "96%", "58%"];
-      (SkeletonLines as Dynamic).displayName = "Skeleton.Lines";
-      (SkeletonBlock as Dynamic).displayName = "Skeleton.Block";
-      (Skeleton as Dynamic).displayName = "Skeleton";
-      (SkeletonGroup as Dynamic).displayName = "SkeletonGroup";
-      ComponentsSkeletonAssignValue = Object.assign(Skeleton, {
-        Rows: SkeletonRows,
-        Chip: SkeletonChip,
-        Lines: SkeletonLines,
-        Block: SkeletonBlock,
-      });
-    });
-  };
-}
+export const ComponentsSkeletonAssignValue = Object.assign(Skeleton, {
+  Rows: SkeletonRows,
+  Chip: SkeletonChip,
+  Lines: SkeletonLines,
+  Block: SkeletonBlock,
+});
+(ComponentsSkeletonAssignValue as React.FC<SkeletonProps>).displayName = "Skeleton";
+(ComponentsSkeletonAssignValue.Rows as React.FC<SkeletonRowsProps>).displayName = "Skeleton.Rows";
+(ComponentsSkeletonAssignValue.Chip as React.FC<SkeletonChipProps>).displayName = "Skeleton.Chip";
+(ComponentsSkeletonAssignValue.Lines as React.FC<SkeletonLinesProps>).displayName = "Skeleton.Lines";
+(ComponentsSkeletonAssignValue.Block as React.FC<SkeletonBlockProps>).displayName = "Skeleton.Block";
+(SkeletonGroup as React.FC<SkeletonGroupProps>).displayName = "SkeletonGroup";
+
+/** 骨架屏常量与组件已提升为模块声明，保留空初始化供旧调用方使用。 */
+export function initializeComponentsSkeleton(): void {}
+
+export { reactComponentsSkeleton, jsxComponentsSkeleton };

@@ -26,7 +26,7 @@ export interface IconFontMetadata {
 
 /** 骨架屏共享的动作状态；由 Skeleton 组件创建并放进上下文。 */
 export interface SkeletonMotionStore {
-  getSnapshot(): unknown;
+  getSnapshot(): { shown: boolean };
   subscribe(listener: () => void): () => void;
   markShown(): void;
   reset(): void;
@@ -495,8 +495,8 @@ function ResetSkeletonContext({ children }: React.PropsWithChildren): React.Reac
 interface PopupSurfaceProps extends React.PropsWithChildren {
   className?: string;
   style?: DesignStyle;
-  surface?: SurfaceBackground;
-  density?: Density;
+  surface?: SurfaceBackground | (string & {});
+  density?: Density | (string & {});
   companionModalCatcher?: boolean;
   closeOnActivityHide?: boolean;
 }
@@ -514,7 +514,7 @@ function PopupSurface({
   let value = useCloseOnHiddenActivity(closeOnActivityHide),
     mergedRef = useMergedRefs(ensureDocumentInputObserver, value),
     inheritedDensity: Density = useDensity(),
-    effectiveDensity: Density = density ?? inheritedDensity,
+    effectiveDensity: Density | (string & {}) = density ?? inheritedDensity,
     colorMode: string = useColorMode(),
     themeId: string | undefined = useThemeId(),
     platform: string = usePlatform(),
@@ -522,7 +522,7 @@ function PopupSurface({
     cdsFont: string | undefined = useCdsFont(),
     cdsLabels = useCdsLabels(),
     inheritedPageBackground: SurfaceBackground | undefined = usePageBackground(),
-    effectivePageBackground: SurfaceBackground | undefined = surface ?? inheritedPageBackground,
+    effectivePageBackground: SurfaceBackground | (string & {}) | undefined = surface ?? inheritedPageBackground,
     surfaceStyle: DesignStyle | undefined =
       effectivePageBackground || cdsFont !== undefined || style
         ? {
