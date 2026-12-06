@@ -4,7 +4,8 @@ import {
 } from "../runtime-types";
 import { awaitHostCapability, hasCapabilityMethod, resolveHostCapability } from "./host-capabilities";
 
-var PlatformUserCapabilitiesHandler: Dynamic;
+const PlatformUserCapabilitiesHandler: Dynamic = (items?: Dynamic): Dynamic =>
+  typeof items == "string" && items.length > 0;
 async function getUserCapabilityMethod(methodName?: Dynamic): Promise<Dynamic> {
   let value: Dynamic = await resolveHostCapability(
     "user",
@@ -128,9 +129,3 @@ export {
   PlatformUserCapabilitiesHandler,
   readUserCapability,
 };
-export function installPlatformUserCapabilities(): () => void {
-  return () => {
-    PlatformUserCapabilitiesHandler = (items?: Dynamic): Dynamic =>
-      typeof items == "string" && items.length > 0;
-  };
-}

@@ -5,8 +5,8 @@ import {
 import { isFrameCaptureDocument } from "./frame-environment";
 import { detectDocumentStorageMode } from "./document-compilation";
 
-var THUMBNAIL_READY_ATTRIBUTE: Dynamic;
-var THUMBNAIL_BLANK_ATTRIBUTE: Dynamic;
+const THUMBNAIL_READY_ATTRIBUTE: Dynamic = "data-thumb-ready";
+const THUMBNAIL_BLANK_ATTRIBUTE: Dynamic = "data-thumb-blank";
 function watchThumbnailDocumentReady(
   doc?: Dynamic,
   thumbnailOptions: Dynamic = {},
@@ -142,9 +142,3 @@ export {
   waitForThumbnailPaint,
   watchThumbnailDocumentReady,
 };
-export function installPlatformThumbnail(): () => void {
-  return () => {
-    THUMBNAIL_READY_ATTRIBUTE = "data-thumb-ready";
-    THUMBNAIL_BLANK_ATTRIBUTE = "data-thumb-blank";
-  };
-}

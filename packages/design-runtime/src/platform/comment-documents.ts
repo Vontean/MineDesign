@@ -5,7 +5,7 @@ import {
 import { parseDocumentComments } from "./comments";
 import { structurallyEqual } from "./document-values";
 
-var CommentsValue: Dynamic;
+const CommentsValue: Dynamic = "comments";
 function decomposeComments(
   comments?: Dynamic,
   existingStates?: Dynamic,
@@ -42,8 +42,3 @@ export {
   composeComments,
   decomposeComments,
 };
-export function installPlatformCommentDocuments(): () => void {
-  return () => {
-    CommentsValue = "comments";
-  };
-}

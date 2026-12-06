@@ -3,7 +3,7 @@ import {
   type Dynamic,
 } from "../runtime-types";
 
-var AppifactReopenedKey: Dynamic;
+const AppifactReopenedKey: Dynamic = "appifact-reopened";
 function scheduleTypingAwareAnnouncement(announcement?: Dynamic): Dynamic {
   let timers: Dynamic = announcement.timers,
     leadMs: Dynamic = announcement.leadMs ?? 2500,
@@ -117,8 +117,3 @@ export {
   consumeReopenMessage,
   scheduleTypingAwareAnnouncement,
 };
-export function installPlatformReopenAnnouncement(): () => void {
-  return () => {
-    AppifactReopenedKey = "appifact-reopened";
-  };
-}

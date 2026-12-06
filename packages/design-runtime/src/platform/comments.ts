@@ -3,9 +3,9 @@ import {
   type Dynamic,
 } from "../runtime-types";
 
-var maxDocumentComments: Dynamic;
-var maxCommentTextLength: Dynamic;
-var maxCommentAttachments: Dynamic;
+const maxDocumentComments: Dynamic = 200;
+const maxCommentTextLength: Dynamic = 4e3;
+const maxCommentAttachments: Dynamic = 4;
 function truncateUtf16Safely(text?: Dynamic, maxUnits?: Dynamic): Dynamic {
   if (text.length <= maxUnits) return text;
   let truncated: Dynamic = text.slice(0, maxUnits),
@@ -165,10 +165,3 @@ export {
   parseDocumentComments,
   truncateUtf16Safely,
 };
-export function installPlatformComments(): () => void {
-  return () => {
-    maxDocumentComments = 200;
-    maxCommentTextLength = 4e3;
-    maxCommentAttachments = 4;
-  };
-}

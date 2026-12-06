@@ -4,12 +4,12 @@ import {
 } from "../runtime-types";
 import { isFullProjectPath, isProjectTextFilePath } from "./file-content";
 
-var instanceScope: Dynamic;
-var maxProjectTextFiles: Dynamic;
-var maxReferencedFileBytes: Dynamic;
-var maxTotalReferencedBytes: Dynamic;
-var maxDeclarationFiles: Dynamic;
-var publishedFileIndexPath: Dynamic;
+const instanceScope: Dynamic = "instance";
+const maxProjectTextFiles: Dynamic = 1024;
+const maxReferencedFileBytes: Dynamic = 20 * 1024 * 1024;
+const maxTotalReferencedBytes: Dynamic = 256 * 1024 * 1024;
+const maxDeclarationFiles: Dynamic = 8;
+const publishedFileIndexPath: Dynamic = "_files.json";
 function parseFileReferences(indexDocument?: Dynamic): Dynamic {
   let indexFiles: Dynamic = indexDocument?.files;
   if (!Array.isArray(indexFiles)) return [];
@@ -150,13 +150,3 @@ export {
   maxDeclarationFiles,
   maxReferencedFileBytes as PlatformFileReferencesResolvedValue,
 };
-export function installPlatformFileReferences(): () => void {
-  return () => {
-    instanceScope = "instance";
-    maxProjectTextFiles = 1024;
-    maxReferencedFileBytes = 20 * 1024 * 1024;
-    maxTotalReferencedBytes = 256 * 1024 * 1024;
-    maxDeclarationFiles = 8;
-    publishedFileIndexPath = "_files.json";
-  };
-}

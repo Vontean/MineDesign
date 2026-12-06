@@ -13,22 +13,15 @@ import { installEditorChromeFocus } from "./editor/chrome/focus";
 import { installEditorChromePopover } from "./editor/chrome/popover";
 import { installEditorChromeMenuItem } from "./editor/chrome/menu-item";
 import { installEditorChromeToast } from "./editor/chrome/toast";
-import { installPlatformHostCapabilities } from "./platform/host-capabilities";
 import { installPlatformPublish } from "./platform/publish";
 import { installPlatformDocumentTheme } from "./platform/document-theme";
 import { installPlatformDocumentCompilation } from "./platform/document-compilation";
-import { installPlatformComments } from "./platform/comments";
-import { installPlatformImageProcessing } from "./platform/image-processing";
 import { installPlatformImageUpload } from "./platform/image-upload";
 import { installPlatformBlobCache } from "./platform/blob-cache";
 import { installPlatformEditCount } from "./platform/edit-count";
-import { installPlatformDatabaseDocumentStore } from "./platform/database-document-store";
-import { installPlatformUserCapabilities } from "./platform/user-capabilities";
-import { installPlatformDocumentStash } from "./platform/document-stash";
 import { installPlatformProjectPaths } from "./platform/project-paths";
 import { installPlatformSha256 } from "./platform/sha256";
 import { installPlatformFileContent } from "./platform/file-content";
-import { installPlatformCssSanitization } from "./platform/css-sanitization";
 import { installPlatformRateLimiter } from "./platform/rate-limiter";
 import { installEditorAccessibilityAnnouncer } from "./editor/accessibility/announcer";
 import { installEditorColorContrast } from "./editor/color/contrast";
@@ -43,10 +36,8 @@ import { installCanvasViewportMemory } from "./canvas/viewport-memory";
 import { installPlatformHealthAndAnalytics } from "./platform/health-and-analytics";
 import { installExportPdfTextEncoding } from "./export/pdf/text-encoding";
 import { installPlatformDocumentValues } from "./platform/document-values";
-import { installPlatformCommentDocuments } from "./platform/comment-documents";
 import { installDesignSystemPaths } from "./design-system/paths";
 import { installDesignSystemInstalledSystems } from "./design-system/installed-systems";
-import { installPlatformFileReferences } from "./platform/file-references";
 import { installDesignSystemPublishedFiles } from "./design-system/published-files";
 import { installDesignSystemFileOverlay } from "./design-system/file-overlay";
 import { installPlatformExternalFiles } from "./platform/external-files";
@@ -55,10 +46,7 @@ import { installDesignSystemTokenParsing } from "./design-system/token-parsing";
 import { installDesignSystemTypographyParsing } from "./design-system/typography-parsing";
 import { installDesignSystemStore } from "./design-system/store";
 import { installPlatformDesignSource } from "./platform/design-source";
-import { installPlatformStorageMigration } from "./platform/storage-migration";
 import { installEditorChromePendingToasts } from "./editor/chrome/pending-toasts";
-import { installPlatformReopenAnnouncement } from "./platform/reopen-announcement";
-import { installPlatformAccessRetry } from "./platform/access-retry";
 import { installPlatformFilesHotReload } from "./platform/files-hot-reload";
 import { installPlatformMigrationState } from "./platform/migration-state";
 import { installPlatformMigrationInput } from "./platform/migration-input";
@@ -273,7 +261,6 @@ import { installPropertiesQuickPanels } from "./properties/quick-panels";
 import { installAssetsImagePreviews } from "./assets/image-previews";
 import { installEditorHistoryOwnership } from "./editor/history-ownership";
 import { installEditorPrimaryModifier } from "./editor/primary-modifier";
-import { installCanvasFrameEnvironment } from "./platform/frame-environment";
 import { installGeometryInsertionTransform } from "./editor/insert/insertion-transform";
 import { installCanvasContextPublisher } from "./canvas/context-publisher";
 import { installCanvasArtboardErrors } from "./canvas/artboard-errors";
@@ -322,13 +309,9 @@ import { installCanvasDesignCanvas } from "./canvas/design-canvas";
 import { installCanvasLoadState } from "./canvas/load-state";
 import { installApplicationDocumentRoot } from "./application/document-root";
 import { installApplicationDesignCover } from "./application/design-cover";
-import { installPlatformFilesFallback } from "./platform/files-fallback";
 import { installPlatformDesignMetrics } from "./platform/design-metrics";
-import { installPlatformWriteAccess } from "./platform/write-access";
-import { installPlatformDatabaseAdapter } from "./platform/database-adapter";
 import { installPlatformSyncHealth } from "./platform/sync-health";
 import { installPlatformLiveDocument } from "./platform/live-document";
-import { installPlatformThumbnail } from "./platform/thumbnail";
 import { installApplicationBootstrap } from "./application/bootstrap";
 import { installPlatformIndexMerge } from "./platform/index-merge";
 import { installPlatformIndexState } from "./platform/index-state";
@@ -396,22 +379,15 @@ export function createDesignRuntime(
     installEditorChromePopover(),
     installEditorChromeMenuItem(),
     installEditorChromeToast(),
-    installPlatformHostCapabilities(),
     installPlatformPublish(),
     installPlatformDocumentTheme(),
     installPlatformDocumentCompilation(),
-    installPlatformComments(),
-    installPlatformImageProcessing(),
     installPlatformImageUpload(),
     installPlatformBlobCache(),
     installPlatformEditCount(),
-    installPlatformDatabaseDocumentStore(),
-    installPlatformUserCapabilities(),
-    installPlatformDocumentStash(),
     installPlatformProjectPaths(),
     installPlatformSha256(),
     installPlatformFileContent(),
-    installPlatformCssSanitization(),
     installPlatformRateLimiter(),
     installEditorAccessibilityAnnouncer(),
     installEditorColorContrast(),
@@ -426,10 +402,8 @@ export function createDesignRuntime(
     installPlatformHealthAndAnalytics(),
     installExportPdfTextEncoding(),
     installPlatformDocumentValues(),
-    installPlatformCommentDocuments(),
     installDesignSystemPaths(),
     installDesignSystemInstalledSystems(),
-    installPlatformFileReferences(),
     installDesignSystemPublishedFiles(),
     installDesignSystemFileOverlay(),
     installPlatformExternalFiles(),
@@ -438,10 +412,7 @@ export function createDesignRuntime(
     installDesignSystemTypographyParsing(),
     installDesignSystemStore(),
     installPlatformDesignSource(),
-    installPlatformStorageMigration(),
     installEditorChromePendingToasts(),
-    installPlatformReopenAnnouncement(),
-    installPlatformAccessRetry(),
     installPlatformFilesHotReload(),
     installPlatformMigrationState(),
     installPlatformMigrationInput(),
@@ -656,7 +627,6 @@ export function createDesignRuntime(
     installAssetsImagePreviews(),
     installEditorHistoryOwnership(),
     installEditorPrimaryModifier(),
-    installCanvasFrameEnvironment(),
     installGeometryInsertionTransform(),
     installCanvasContextPublisher(),
     installCanvasArtboardErrors(),
@@ -705,13 +675,9 @@ export function createDesignRuntime(
     installCanvasLoadState(),
     installApplicationDocumentRoot(),
     installApplicationDesignCover(),
-    installPlatformFilesFallback(),
     installPlatformDesignMetrics(),
-    installPlatformWriteAccess(),
-    installPlatformDatabaseAdapter(),
     installPlatformSyncHealth(),
     installPlatformLiveDocument(),
-    installPlatformThumbnail(),
     installApplicationBootstrap(),
     installPlatformIndexMerge(),
     installPlatformIndexState(),

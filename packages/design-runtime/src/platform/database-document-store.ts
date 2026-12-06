@@ -6,7 +6,7 @@ import {
 import { maxDocumentComments, parseDocumentComments, truncateUtf16Safely } from "./comments";
 import { recordEdit } from "./edit-count";
 
-var PlatformDatabaseDocumentStoreConstant: Dynamic;
+const PlatformDatabaseDocumentStoreConstant: Dynamic = 200;
 function normalizeDocumentTitle(items?: Dynamic): Dynamic {
   return typeof items == "string" && items.length > 0
     ? truncateUtf16Safely(
@@ -232,8 +232,3 @@ export {
   normalizeNewDocumentTitle,
   PlatformDatabaseDocumentStoreConstant,
 };
-export function installPlatformDatabaseDocumentStore(): () => void {
-  return () => {
-    PlatformDatabaseDocumentStoreConstant = 200;
-  };
-}

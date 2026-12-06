@@ -3,7 +3,8 @@ import {
   type Dynamic,
 } from "../runtime-types";
 
-var PlatformCssSanitizationExpressionImagePattern: Dynamic;
+const PlatformCssSanitizationExpressionImagePattern: Dynamic =
+  /[;{}\\@<>]|\/\*|url\s*\(|expression\s*\(|image(-set)?\s*\(|element\s*\(|cross-fade\s*\(|paint\s*\(|[\r\n]/i;
 function sanitizeCssDisplayValue(
   cssValue?: Dynamic,
   propertyName?: Dynamic,
@@ -31,9 +32,3 @@ export {
   sanitizeCssColor,
   sanitizeCssDisplayValue,
 };
-export function installPlatformCssSanitization(): () => void {
-  return () => {
-    PlatformCssSanitizationExpressionImagePattern =
-      /[;{}\\@<>]|\/\*|url\s*\(|expression\s*\(|image(-set)?\s*\(|element\s*\(|cross-fade\s*\(|paint\s*\(|[\r\n]/i;
-  };
-}
