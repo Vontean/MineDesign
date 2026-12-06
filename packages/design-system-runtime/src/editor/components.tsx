@@ -2,7 +2,7 @@ import { COPY_MINEDESIGN_REF_HOTKEY, formatMineDesignRef, isCopyMineDesignRefSho
 import { referenceDocumentPath, showShellToast } from "@minedesign/editor-host";
 import { copyTextToClipboard } from "./row-context-menu";
 import { ContextMenu } from "../ui/context-menu";
-import { Menu } from "../ui/menu";
+import { MenuMenuAssignValue as Menu } from "@minedesign/cds/menu/menu";
 import { showToast } from "../ui/toasts";
 import { useUiLocale } from '../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';

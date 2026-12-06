@@ -11,7 +11,7 @@ import { useDownloadsWithheld } from "./download-permission";
 import { assetGroupDisplayName } from "./view-model";
 import { toModuleNamespace } from "../module-helpers";
 import { ContextMenu } from "../ui/context-menu";
-import { Menu } from "../ui/menu";
+import { MenuMenuAssignValue as Menu } from "@minedesign/cds/menu/menu";
 
 const jsxAssetActions: typeof import("react/jsx-runtime") = toModuleNamespace(
   loadJsxNamespace(),

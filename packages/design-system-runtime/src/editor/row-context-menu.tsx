@@ -12,7 +12,7 @@ import { restoreFocusAfterRemoval } from "./section-card";
 import { toModuleNamespace } from "../module-helpers";
 import { Button } from "../ui/buttons";
 import { ContextMenu } from "../ui/context-menu";
-import { Menu } from "../ui/menu";
+import { MenuMenuAssignValue as Menu } from "@minedesign/cds/menu/menu";
 
 const reactRowContextMenu: typeof import("react") = toModuleNamespace(
   loadReactNamespace(),

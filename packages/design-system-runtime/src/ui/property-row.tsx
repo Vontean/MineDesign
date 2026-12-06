@@ -15,7 +15,7 @@ import { loadJsxNamespace, loadReactNamespace } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
 import { OPEN_OVERLAY_SELECTOR } from "./frame-chrome";
 import { Button } from "./buttons";
-import { Menu } from "./menu";
+import { MenuMenuAssignValue as Menu } from "@minedesign/cds/menu/menu";
 import { joinClassNames, KitIcon } from "./property-icons";
 import { get_MORE_ACTIONS_LABEL, RESET_LABEL } from "./property-labels";
 

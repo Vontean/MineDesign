@@ -19,7 +19,7 @@ import { DisabledReasonAnnouncement, hasDisabledReason, Tooltip } from "./avatar
 import { useCompactableControl, withRepeatedClickSelectionPrevention } from "./disclosure";
 import { createSafeMutationObserver, createSafeResizeObserver, getInertProps, getResizeObserverConstructor, initializeIsomorphicLayoutEffect, initializeSafeObservers, useIsomorphicLayoutEffect } from "./foundation";
 import { cn, isHtmlElement, isSvgElement, useMergedRefs } from "./interactions";
-import { Menu } from "./menu";
+import { MenuMenuAssignValue as Menu } from "@minedesign/cds/menu/menu";
 import { findBarListenerWindows, getInnerElementWidth, getTabOverflowWidth, isUnwrappedHorizontalFlex } from "./number-input";
 import { getControlSizeAttributes } from "./overlays";
 

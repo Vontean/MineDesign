@@ -9,7 +9,6 @@ import { installUiSkeleton } from "./ui/skeleton";
 import { installUiSurfaces } from "./ui/surfaces";
 import { installUiTextInput } from "./ui/text-input";
 import { installUiTextInputOverlay } from "./ui/text-input-overlay";
-import { installUiMenu } from "./ui/menu";
 import { installUiAdaptiveSheets } from "./ui/adaptive-sheets";
 import { installUiPopover } from "./ui/popover";
 import { installUiTextArea } from "./ui/text-area";
@@ -40,10 +39,12 @@ import { installFilesApplicationBoot } from "./files/application-boot";
 import { installFilesReopen } from "./files/reopen";
 import { installBootstrap } from "./files/bootstrap";
 
+import { initializeCdsIndex } from "@minedesign/cds/index";
 /** Preserve hoisting, live bindings, and initialization order from the shipped IIFE. */
 export function createDesignSystemRuntime(
   runtimeOptions: { boot?: boolean } = {},
 ): void {
+  initializeCdsIndex();
   const initializers = [
     installUiOverlays(),
     installUiAvatars(),
@@ -54,7 +55,6 @@ export function createDesignSystemRuntime(
     installUiSurfaces(),
     installUiTextInput(),
     installUiTextInputOverlay(),
-    installUiMenu(),
     installUiAdaptiveSheets(),
     installUiPopover(),
     installUiTextArea(),
