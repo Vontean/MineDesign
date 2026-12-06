@@ -57,6 +57,7 @@ const PropertiesColorSwatchesTest = (swatch: ColorSwatch): boolean =>
 const PropertiesColorSwatchesLimit = 12;
 const NoneValue = ":none";
 
+/** 把绘制值转成色块的内联样式；渐变与带透明度的纯色分别处理。 */
 function colorWellStyle(paint?: string) {
   if (paint === undefined) return;
   if (
@@ -83,15 +84,18 @@ function colorWellStyle(paint?: string) {
         backgroundColor: rgbaCss,
       };
 }
+/** 生成用于比较两个绘制值是否同色的键。 */
 function normalizedPaintKey(paint?: string): string {
   let source = String(paint);
   return PropertiesGradientEditorColorMixPattern.test(source)
     ? "sym:" + source.trim()
     : hsvaToRgbaCss(parseHsvaColor(paint));
 }
+/** 两个绘制值是否表示同一种颜色（忽略写法差异）。 */
 function samePaint(paintA?: string, paintB?: string): boolean {
   return normalizedPaintKey(paintA) === normalizedPaintKey(paintB);
 }
+/** 把设计系统里实际用到的颜色并入配色列表；没有匹配时保留原列表。 */
 function mergeDesignSystemSwatches(
   designSystemColors: DesignSystemSwatchSource | undefined,
   swatches: readonly ColorSwatch[],
@@ -500,6 +504,7 @@ function ColorSwatchPicker({
     </div>
   );
 }
+/** 把字符串、value 形式与标准配色统一成 ColorSwatch 列表，可前置「无」。 */
 function normalizeColorSwatches(
   swatches?: readonly (ColorSwatchSource | string)[],
   hasNone?: boolean,
