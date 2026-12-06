@@ -127,7 +127,6 @@ import { installEditorStyleSchemaColorAndFont } from "./editor/style-schema/colo
 import { installEditorStyleSchemaShadow } from "./editor/style-schema/shadow";
 import { installEditorStyleSchemaGradient } from "./editor/style-schema/gradient";
 import { installEditorStyleSchemaStructuredValues } from "./editor/style-schema/structured-values";
-import { installEditorStyleSchemaCss } from "./editor/style-schema/css";
 import { installEditorClipboardImageValidation } from "./editor/clipboard/image-validation";
 import { installEditorClipboardArtboards } from "./editor/clipboard/artboards";
 import { installEditorClipboardAnnotations } from "./editor/clipboard/annotations";
@@ -493,7 +492,6 @@ export function createDesignRuntime(
     installEditorStyleSchemaShadow(),
     installEditorStyleSchemaGradient(),
     installEditorStyleSchemaStructuredValues(),
-    installEditorStyleSchemaCss(),
     installEditorClipboardImageValidation(),
     installEditorClipboardArtboards(),
     installEditorClipboardAnnotations(),
