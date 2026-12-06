@@ -14,7 +14,7 @@ import { TooltipImplementationProvider } from "./avatars";
 import { APP_DENSITY } from "./color-mode";
 import { CdsRoot } from "./overlays";
 import { joinClassNames } from "./property-icons";
-import { ToastProvider } from "./toast";
+import { ToastProvider } from "@minedesign/cds/toast/toast";
 
 const jsxSC: JsxNamespace = toModuleNamespace(loadJsxNamespace(), 1);
 const reactJW: ReactNamespace = toModuleNamespace(
@@ -34,7 +34,7 @@ function AppDesignProvider({ children: children }: React.PropsWithChildren) {
       className={"contents"}
     >
       <TooltipImplementationProvider>
-        <ToastProvider>{children}</ToastProvider>
+        <ToastProvider emptyActionHidden={true}>{children}</ToastProvider>
       </TooltipImplementationProvider>
     </CdsRoot>
   );
