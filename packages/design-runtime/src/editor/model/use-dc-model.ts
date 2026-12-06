@@ -3,6 +3,18 @@ import {
   type Dynamic,
 } from "../../runtime-types";
 import { npm_useEventListener_bc } from "../../dependencies";
+
+/** `appifact:files-changed`（emitOmEvent 派发的窗口事件）的内容。 */
+interface FilesChangedDetail {
+  projectPath: string;
+  paths: string[];
+}
+
+declare global {
+  interface WindowEventMap {
+    "files-changed": CustomEvent<FilesChangedDetail>;
+  }
+}
 import { emitEditorEvent } from "../events/runtime";
 import { artboardComponentName, parseDcHtmlDocument, replaceDcTemplate, sameDcTemplate } from "../html/dc-document";
 import { getDcPropsJson, setDcScript } from "../html/dc-props";
