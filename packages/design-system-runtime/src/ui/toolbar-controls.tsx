@@ -7,7 +7,7 @@ import { loadJsxNamespace, loadReactNamespace } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
 import { OPEN_OVERLAY_SELECTOR } from "./frame-chrome";
 import { shortcutToAriaKeyShortcuts, Tooltip, TooltipProvider, useAppleKeyboard } from "./avatars";
-import { Counter } from "./badges";
+import { Counter } from "@minedesign/cds/components/counter";
 import { Button } from "./buttons";
 import { Icon } from "./interactions";
 import { CdsRoot, surfaceBackgroundContext, useResolvedColorMode } from "./overlays";

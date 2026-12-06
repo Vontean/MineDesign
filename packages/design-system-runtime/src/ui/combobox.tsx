@@ -43,7 +43,7 @@ import type * as React from "react";
 import { baseCombobox, loadJsxNamespace, loadReactNamespace, measureVirtualElement, useVirtualizer } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
 import { AdaptiveSheetPopupHost } from "./adaptive-sheets";
-import { Badge } from "./badges";
+import { Badge } from "@minedesign/cds/components/badge";
 import { Button } from "./buttons";
 import { COMBOBOX_SKELETON_ROW_COUNT, COMBOBOX_STATUS_CLASS, COMBOBOX_VIRTUAL_OVERSCAN, comboboxAccessibilityProps, ComboboxStatus, ComboboxStatus as ComboboxStatus_r, reactComboboxHandle, typographyThemeValues, useMirroredAccessibleName } from "./combobox-primitives";
 import { CheckboxVisual } from "./control-labels";

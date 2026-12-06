@@ -88,7 +88,7 @@ import { type ActiveDesignSystemView, useViewNavigation } from "./view-navigatio
 import { artifactDownloadResultMessage, exportDesignSystem } from "./system-export";
 import { ArtifactShell } from "./artifact-shell";
 import { SaveStatusControl } from "./artifact-toolbar";
-import { Badge } from "../../ui/badges";
+import { Badge } from "@minedesign/cds/components/badge";
 import { Button } from "../../ui/buttons";
 import { TooltipWrapper } from "../../ui/color/gradient-stops";
 import { reactArtifactRoot } from "../../ui/disclosure";

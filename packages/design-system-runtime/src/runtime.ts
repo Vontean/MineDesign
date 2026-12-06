@@ -12,7 +12,6 @@ import { installUiMenu } from "./ui/menu";
 import { installUiAdaptiveSheets } from "./ui/adaptive-sheets";
 import { installUiPopover } from "./ui/popover";
 import { installUiTextArea } from "./ui/text-area";
-import { installUiBadges } from "./ui/badges";
 import { installUiIcons } from "./ui/icons";
 import { installUiLinks } from "./ui/links";
 import { installUiTooltips } from "./ui/tooltips";
@@ -56,7 +55,6 @@ export function createDesignSystemRuntime(
     installUiAdaptiveSheets(),
     installUiPopover(),
     installUiTextArea(),
-    installUiBadges(),
     installUiIcons(),
     installUiLinks(),
     installUiTooltips(),
