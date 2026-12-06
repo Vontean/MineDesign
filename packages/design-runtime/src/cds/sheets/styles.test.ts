@@ -11,7 +11,7 @@ describe("表单标签", () => {
   });
 
   it("优先使用解析器结果，解析器缺失或返回空值时回退到文本", () => {
-    expect(resolveLabel(() => "本地化", "fallback", {})).toBe("本地化");
+    expect(resolveLabel(() => "本地化", "key", "fallback", {})).toBe("本地化");
     expect(resolveLabel(undefined, "items", "{name} items", { name: "3" })).toBe(
       "3 items",
     );

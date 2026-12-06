@@ -20,7 +20,7 @@ const SheetsLayoutDisableAnchorTrackingCollisionAvoidanceConfig: Pick<
   disableAnchorTracking: true,
   collisionAvoidance: {
     side: "none",
-    get align() { return uiMessage("canvas.layout.none"); },
+    get align() { return uiMessage("canvas.layout.none") as never; },
   },
 };
 const SheetsLayoutConstant: number = 0.9;
