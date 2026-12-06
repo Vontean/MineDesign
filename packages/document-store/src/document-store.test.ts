@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { assetExtensionOf, contentTypeOf, deckFileOf, DocumentStore, isDeckFile, isIgnoredWatchPath, sha256, versionOf, watchExternalEdits } from './document-store.ts';
-import { isProjectPath, type ConflictError, type DocumentChangeEvent, type GenericPublishError, type WireEntry } from '../../contracts/src/file-protocol.ts';
+import { isProjectPath, type ConflictError, type DeckChangeEvent, type GenericPublishError, type WireEntry } from '../../contracts/src/file-protocol.ts';
 
 const b64 = (s: string) => Buffer.from(s).toString('base64');
 const write = (content: string, ifMatch?: string): WireEntry => ({ base64: b64(content), contentType: 'text/html', ...(ifMatch ? { ifMatch } : {}) });
@@ -235,7 +235,7 @@ describe('DocumentStore', () => {
   });
 
   it('watchExternalEdits：外部改 slide 去抖后回调一次；编辑器自己保存的不回调', async () => {
-    const events: DocumentChangeEvent[] = [];
+    const events: DeckChangeEvent[] = [];
     const stop = watchExternalEdits(store, event => events.push(event));
     try {
       await store.publish({ 'project/slides/s01.html': write('mine') });
@@ -252,7 +252,7 @@ describe('DocumentStore', () => {
   });
 
   it('watchExternalEdits：原子替换 slide 后仍能收到下一次修改', async () => {
-    const events: DocumentChangeEvent[] = [];
+    const events: DeckChangeEvent[] = [];
     const stop = watchExternalEdits(store, event => events.push(event));
     try {
       // 先让监听的初始清单读完，再模拟智能体用临时文件替换页面。
@@ -271,7 +271,7 @@ describe('DocumentStore', () => {
   });
 
   it('watchExternalEdits：新建嵌套 ds 目录时不漏初次文件，之后的修改继续通知', async () => {
-    const events: DocumentChangeEvent[] = [];
+    const events: DeckChangeEvent[] = [];
     const stop = watchExternalEdits(store, event => events.push(event));
     try {
       await new Promise(resolve => setTimeout(resolve, 100));
@@ -290,7 +290,7 @@ describe('DocumentStore', () => {
   });
 
   it('watchExternalEdits：删除重建 slides 目录后继续监听，旧文件删除也通知', async () => {
-    const events: DocumentChangeEvent[] = [];
+    const events: DeckChangeEvent[] = [];
     const stop = watchExternalEdits(store, event => events.push(event));
     try {
       await new Promise(resolve => setTimeout(resolve, 100));

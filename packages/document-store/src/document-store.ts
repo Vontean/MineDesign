@@ -28,7 +28,7 @@ import {
   type BlobDeleteResult,
   type BlobListing,
   type ConflictPath,
-  type DocumentChangeEvent,
+  type DeckChangeEvent,
   type FileListing,
   type GenericPublishError,
   type ListingEntry,
@@ -536,7 +536,7 @@ export function isIgnoredWatchPath(rel: string): boolean {
  * 监听哪些目录按存储的布局（`DocumentLayout.roots` 与 `descendInto`）；设计稿是整棵目录树（不含 `assets/` 与隐藏目录），
  * 设计系统是整棵目录树（不含 `_blobs/` 与隐藏目录），目录数按 `maxFiles` 封顶。
  */
-export function watchExternalEdits(store: DocumentStore, onChange: (event: DocumentChangeEvent) => void, onError: (error: unknown) => void = () => {}): () => void {
+export function watchExternalEdits(store: DocumentStore, onChange: (event: DeckChangeEvent) => void, onError: (error: unknown) => void = () => {}): () => void {
   let timer: NodeJS.Timeout | undefined;
   let stopped = false;
   const watchers = new Map<string, { watcher: FSWatcher; identity: string }>();

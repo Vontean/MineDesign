@@ -4,7 +4,8 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { DocumentStore, designEditorCsp, sha256, DocumentServer, watchExternalEdits, type DocumentChangeEvent, type DocumentRouteOptions, type FileListing, type UploadResult } from '@minedesign/document-store';
+import { DocumentStore, designEditorCsp, sha256, DocumentServer, watchExternalEdits, type DocumentRouteOptions } from '@minedesign/document-store';
+import type { DeckChangeEvent, FileListing, UploadResult } from '@minedesign/contracts/file-protocol';
 import { CANVAS_LAYOUT, CANVAS_LIMITS } from './canvas-layout.ts';
 
 const roots: string[] = [];
@@ -88,7 +89,7 @@ describe('设计稿的文件布局（DocumentStore + CANVAS_LAYOUT）', () => {
   it('外部改动的监听覆盖新建的子目录', async () => {
     const dir = await tempDir({ 'canvas.json': CANVAS, 'Main.dc.html': 'v1' });
     const store = new DocumentStore(dir, CANVAS_LAYOUT);
-    const events: DocumentChangeEvent[] = [];
+    const events: DeckChangeEvent[] = [];
     const stop = watchExternalEdits(store, event => events.push(event));
     try {
       await new Promise(resolve => setTimeout(resolve, 100));
