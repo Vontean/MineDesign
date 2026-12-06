@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 // `"…" + (c ? x : y)` 变成 `("…" + c) ? x : y`。这两种写法在本项目里没有正当用途，出现即视为丢括号。
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const { parser } = createRequire(import.meta.url)('@babel/standalone').packages;
-const sourceRoots = ['packages/design-runtime/src', 'packages/design-system-runtime/src'];
+const sourceRoots = ['packages/cds/src', 'packages/design-runtime/src', 'packages/design-system-runtime/src'];
 
 function sourceFiles(dir) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
