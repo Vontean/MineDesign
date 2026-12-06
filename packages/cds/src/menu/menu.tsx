@@ -7,6 +7,7 @@ import type {
   Density,
   ForwardComponent,
   ImeKeyEvent,
+  MenuChangeDetails,
   MenuItemProps,
   MenuItems,
   MenuItemsContent,
@@ -177,7 +178,7 @@ function isNestedSheetTarget(
     sheetElement !== null && sheetElement.getAttribute("data-sheet-tree") === treeId
   );
 }
-function isFocusOutEvent(event: Event | undefined): input is FocusEvent {
+function isFocusOutEvent(event: Event | undefined): event is FocusEvent {
   return (
     event !== undefined &&
     "relatedTarget" in event &&
@@ -186,7 +187,7 @@ function isFocusOutEvent(event: Event | undefined): input is FocusEvent {
 }
 function shouldKeepNestedMenuOpen(
   isOpen: boolean,
-  changeDetails: import("@base-ui/react/menu").Menu.Root.ChangeEventDetails,
+  changeDetails: MenuChangeDetails,
   treeId?: string,
 ): boolean {
   if (isOpen) return false;
@@ -208,7 +209,7 @@ function shouldKeepNestedMenuOpen(
 }
 function cancelNestedMenuClose(
   isOpen: boolean,
-  changeDetails: import("@base-ui/react/menu").Menu.Root.ChangeEventDetails,
+  changeDetails: MenuChangeDetails,
   treeId?: string,
 ): boolean {
   return shouldKeepNestedMenuOpen(isOpen, changeDetails, treeId)
@@ -606,7 +607,7 @@ function MenuGroupLabel({
     </npm_Menu_La.GroupLabel>
   );
 }
-function isMenuItemsArray(items: MenuItemsContent): input is MenuItems {
+function isMenuItemsArray(items: MenuItemsContent): items is MenuItems {
   return Array.isArray(items);
 }
 function renderMenuItems(items: MenuItemsContent): React.ReactNode {
@@ -865,7 +866,8 @@ function ContextMenu(
       <npm_Menu_La.Trigger
         disabled={disabled}
         className={className}
-        style={style}
+        // style 的公开类型来自 MenuPopup；同一函数也直接交给 trigger，Base UI 以 MenuTriggerState 调用（既有行为）。
+        style={style as React.CSSProperties | ((state: import("@base-ui/react/menu").Menu.Trigger.State) => React.CSSProperties | undefined)}
         render={menuProps.renderTrigger}
       />
     );
@@ -963,7 +965,7 @@ function ContextMenu(
   );
 }
 function menuCloseTargetsNestedPopup(
-  changeDetails: import("@base-ui/react/menu").Menu.Root.ChangeEventDetails,
+  changeDetails: MenuChangeDetails,
   treeId?: string,
 ): boolean {
   return shouldKeepNestedMenuOpen(false, changeDetails, treeId);
@@ -998,7 +1000,7 @@ function MenuRoot(rootProps: MenuRootProps): React.ReactElement {
           actionsRef={actionsRef}
           onOpenChange={passiveOpenGate.onOpenChange}
         >
-          {typeof children == "function" ? ((renderState: never) =>
+          {typeof children == "function" ? ((renderState: { payload: undefined }) =>
                 MenuContextProviders(children(renderState), passiveOpenGate.cell, actionsRef)) : (MenuContextProviders(children, passiveOpenGate.cell, actionsRef))}
         </npm_Menu_La.Root>
       </ActivityBoundary>
@@ -1058,7 +1060,7 @@ function MenuRootWithSheetLabels(rootProps: MenuRootProps): React.ReactElement {
             onOpenChange={sheetPopup.onOpenChange}
             onOpenChangeComplete={sheetPopup.onOpenChangeComplete}
           >
-            {typeof children == "function" ? ((renderState: never) =>
+            {typeof children == "function" ? ((renderState: { payload: undefined }) =>
                   MenuContextProviders(
                     children(renderState),
                     passiveOpenGate.cell,

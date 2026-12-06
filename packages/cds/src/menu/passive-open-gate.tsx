@@ -1,4 +1,5 @@
 import type {
+  PassiveGateProps,
   PassiveOpenCell,
   PassivePopupProps,
   PassivePopupTransform,
@@ -54,7 +55,8 @@ function initializeMenuPassiveOpenGate(): void {
   initializeHooksStableCallback();
   initializeScrollAreaStableCallback();
   initializeMenuPopupInputSelectors();
-  PassiveOpenGate.displayName = "PassiveOpenGate";
+  // 普通函数组件也是可调用对象，FunctionComponent 只额外声明了 displayName 等元数据。
+  (PassiveOpenGate as React.FunctionComponent<PassiveGateProps>).displayName = "PassiveOpenGate";
 }
 export {
   FocusOutValue,

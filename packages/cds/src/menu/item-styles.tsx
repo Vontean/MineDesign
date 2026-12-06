@@ -1,6 +1,7 @@
 import type {
   ForwardComponent,
   MenuChange,
+  MenuChangeDetails,
   MenuPopupElementProps,
   PopupAnimationInput,
   PopupAnimationState,
@@ -48,7 +49,7 @@ const MenuItemStylesProviderValue: React.Provider<
 > = ParentMenuContext.Provider;
 const reactForMenuPopupElement = React;
 function wasTriggerOpenCanceled(
-  details: import("@base-ui/react/menu").Menu.Root.ChangeEventDetails,
+  details: MenuChangeDetails,
 ): boolean {
   if (details.reason !== "cancel-open") return false;
   let trigger = details.trigger ?? null,
@@ -78,7 +79,7 @@ function useMenuTriggerRef(
     onOpenChange: useStableCallback(
       (
         isOpen: boolean,
-        details: import("@base-ui/react/menu").Menu.Root.ChangeEventDetails,
+        details: MenuChangeDetails,
       ) => {
         if (!isOpen && suppressTriggerCancel && wasTriggerOpenCanceled(details)) {
           details.cancel?.();
@@ -129,8 +130,9 @@ function useMenuPopupFocus(
 }
 function popupPlacementAttributes(element: Element): PopupPlacement {
   return {
-    side: element.getAttribute("data-side") || undefined,
-    align: element.getAttribute("data-align") || undefined,
+    // data-side/data-align 由 Base UI Positioner 写入，取值就是 Positioner 的 Side/Align。
+    side: (element.getAttribute("data-side") || undefined) as PopupPlacement["side"],
+    align: (element.getAttribute("data-align") || undefined) as PopupPlacement["align"],
   };
 }
 function samePopupPlacement(
