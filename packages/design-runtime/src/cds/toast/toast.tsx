@@ -1,9 +1,8 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../../ui-locale.ts';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import * as React from "react";
+import * as jsxToastToast from "react/jsx-runtime";
+import type { ToastObject } from "@base-ui/react/toast";
 import { Icon, initializeIconSizeMetrics, popupSurfaceClassName } from "../components/icon";
 import { initializeHooksLayoutEffect, useIsomorphicLayoutEffect } from "../hooks/layout-effect";
 import { CdsLayer, GLOBAL_LAYER_BASE, initializeOverlaysLayers } from "../overlays/layers";
@@ -11,27 +10,96 @@ import { initializeRootFontSizeHooks, PopupSurface } from "../platform/root-font
 import { initializeLabelsProviderContext, useLabel } from "../sheets/styles";
 import { cn, initializeClassNames } from "../theme/class-names";
 import { initializeThemeSurfaces, surfaceBackgroundTokens } from "../theme/surfaces";
-import { initializeNpm__base_ui_react_oet, load_react, load_react_jsx_runtime, npm_Toast_Ty } from "../../dependencies";
-import { initializeOnce, toModuleNamespace } from "../../module-helpers";
+import { initializeNpm__base_ui_react_oet, npm_Toast_Ty } from "../../dependencies";
 
-var reactToastToast: Dynamic;
-var jsxToastToast: Dynamic;
-var ToastToastConstant: Dynamic;
-var ToastToastLimit: Dynamic;
-var popupSurfaceClassNameValue: Dynamic;
-var ToastToastNeutralWarningDangerConfig: Dynamic;
-var toastVariantTextClasses: Dynamic;
-var toastVariantIconNames: Dynamic;
-var toastVariantIconClasses: Dynamic;
-var toastViewportClasses: Dynamic;
-var ToastToastClassNames: Dynamic;
-var toastMessageClassName: Dynamic;
-var toastCloseButtonClassName: Dynamic;
-var ToastToastItems: Dynamic;
-var ToastContext: Dynamic;
-var ToastToastHandler: Dynamic;
-var initializeToastToast: Dynamic;
-function normalizeToastTimeout(timeoutMs?: Dynamic): Dynamic {
+type ToastVariant = "neutral" | "warning" | "danger";
+interface ToastData {
+  variant?: ToastVariant;
+  icon?: React.ReactNode;
+  action?: React.ReactNode;
+  titleNode?: React.ReactNode;
+  baseTitle?: React.ReactNode;
+  count?: number;
+  dedupeKey?: string;
+  expiresAt?: number;
+}
+interface PinnedToastState {
+  variant?: ToastVariant;
+  title: React.ReactNode;
+  description?: React.ReactNode;
+  action?: React.ReactNode;
+  dismissible?: boolean;
+  dismissLabel?: string;
+  onClose?: () => void;
+}
+interface ToastMoveState {
+  allocId(): string;
+  movingIds: Set<string>;
+  userDismissAt: Map<string, number>;
+}
+interface ToastContextValue extends ToastMoveState {
+  pinned: PinnedToastState | null;
+  setPinned(pinned: PinnedToastState | null): void;
+  slotRef: React.RefObject<HTMLDivElement | null>;
+  focusWasInsideRef: React.RefObject<boolean>;
+  liveToasts: React.RefObject<ToastObject<ToastData>[]>;
+  syncLiveToasts(toasts: ToastObject<ToastData>[]): void;
+  defaultTimeout?: number;
+}
+interface AddToastOptions {
+  title?: React.ReactNode;
+  description?: React.ReactNode;
+  variant?: ToastVariant;
+  icon?: React.ReactNode;
+  action?: React.ReactNode;
+  timeout?: number;
+  onClose?: (details: { byUser: boolean }) => void;
+  dedupe?: boolean;
+  dedupeKey?: string;
+}
+interface ToastManagerApi {
+  add(options: AddToastOptions): string;
+  close(toastId?: string): void;
+  setPinned(pinned: PinnedToastState | null): void;
+}
+const reactToastToast = React;
+const ToastToastConstant: number = 6e3;
+const ToastToastLimit: number = 1e3;
+let popupSurfaceClassNameValue: string;
+const ToastToastNeutralWarningDangerConfig: Record<ToastVariant, string> = {
+  neutral: "shadow-panel-md",
+  warning:
+    "shadow-ring-warning [background-image:linear-gradient(0deg,var(--cds-bg-warning),var(--cds-bg-warning))]",
+  danger:
+    "shadow-ring-danger [background-image:linear-gradient(0deg,var(--cds-bg-danger),var(--cds-bg-danger))]",
+};
+const toastVariantTextClasses: Record<ToastVariant, string> = {
+  neutral: "text-primary",
+  warning: "text-warning",
+  danger: "text-danger",
+};
+const toastVariantIconNames: Record<ToastVariant, string> = {
+  neutral: "Info",
+  get warning() { return uiMessage("canvas.toast.warning"); },
+  danger: "WarningCircle",
+};
+const toastVariantIconClasses: Record<ToastVariant, string> = {
+  neutral: "text-secondary",
+  warning: "",
+  danger: "",
+};
+const toastViewportClasses: string =
+  "absolute w-full bottom-0 right-0 origin-bottom [--ty:calc(var(--toast-index)_*_-14px)] [--ts:calc(1_-_var(--toast-index)_*_0.04)] [transform:translateY(var(--ty))_scale(var(--ts))] transition-[transform,opacity] duration-base ease-out motion-reduce:transition-none data-[starting-style]:opacity-0 data-[starting-style]:[--ty:100%] data-[ending-style]:opacity-0 data-[ending-style]:[--ts:0.85] data-[limited]:opacity-0";
+const ToastToastClassNames: string =
+  "flex items-start gap-sm px-lg py-md overflow-hidden rounded-[inherit] text-body font-normal transition-[opacity,visibility] duration-base ease-out motion-reduce:transition-none data-[behind]:invisible data-[behind]:opacity-0";
+const toastMessageClassName: string = "min-w-0 flex-1 text-pretty break-words";
+const toastCloseButtonClassName: string =
+  "cds-reset -mx-1 -mb-1 -mt-0.5 shrink-0 rounded p-1 outline-none focus-visible:outline-hidden transition duration-fast hover:bg-fill-ghost-hover focus-visible:shadow-focus";
+const ToastToastItems: string[] = [];
+const ToastContext: React.Context<ToastContextValue | null> =
+  React.createContext<ToastContextValue | null>(null);
+const ToastToastHandler = (): void => {};
+function normalizeToastTimeout(timeoutMs?: number): number | undefined {
   return timeoutMs === undefined || timeoutMs <= 0
     ? timeoutMs
     : Number.isFinite(timeoutMs)
@@ -41,37 +109,42 @@ function normalizeToastTimeout(timeoutMs?: Dynamic): Dynamic {
       : 0;
 }
 function ToastCard({
-  toast: toast,
-  front: front,
-  frontHeight: frontHeight,
-  zIndex: zIndex,
-}: Dynamic): Dynamic {
+  toast,
+  front,
+  frontHeight,
+  zIndex,
+}: {
+  toast: ToastObject<ToastData>;
+  front: boolean;
+  frontHeight?: number;
+  zIndex: number;
+}): React.ReactElement {
   useUiLocale();
-  let value: Dynamic = toast.data?.variant ?? toast.type ?? "neutral",
-    icon: Dynamic = toast.data?.icon,
-    hasCustomIcon: Dynamic = icon != null && typeof icon != "boolean",
-    isBehind: Dynamic = !front,
-    lockedHeightFromFront: Dynamic = isBehind && frontHeight ? frontHeight : undefined,
-    dismissLabel: Dynamic = useLabel("dismiss", "Dismiss"),
-    { update: updateToast }: Dynamic = npm_Toast_Ty.useToastManager(),
-    toastContext: Dynamic = (0, reactToastToast.useContext)(ToastContext),
-    titleRef: Dynamic = (0, reactToastToast.useRef)(null),
-    lastTitleRef: Dynamic = (0, reactToastToast.useRef)(""),
-    titleNode: Dynamic = toast.data?.titleNode,
-    count: Dynamic = toast.data?.count ?? 1,
-    id: Dynamic = toast.id,
-    callback: Dynamic = (): Dynamic => {
-      let userDismissAt: Dynamic = toastContext?.userDismissAt,
-        now: Dynamic = Date.now();
-      for (let [dismissedId, dismissedAt] of (userDismissAt ?? []) as Dynamic)
+  let value: ToastVariant = (toast.data?.variant ?? toast.type ?? "neutral") as ToastVariant,
+    icon = toast.data?.icon,
+    hasCustomIcon: boolean = icon != null && typeof icon != "boolean",
+    isBehind: boolean = !front,
+    lockedHeightFromFront = isBehind && frontHeight ? frontHeight : undefined,
+    dismissLabel = useLabel("dismiss", "Dismiss"),
+    { update: updateToast } = npm_Toast_Ty.useToastManager(),
+    toastContext = React.useContext(ToastContext),
+    titleRef = React.useRef<HTMLSpanElement | null>(null),
+    lastTitleRef = React.useRef<string>(""),
+    titleNode = toast.data?.titleNode,
+    count = toast.data?.count ?? 1,
+    id = toast.id,
+    callback = (): void => {
+      let userDismissAt = toastContext?.userDismissAt,
+        now = Date.now();
+      for (let [dismissedId, dismissedAt] of userDismissAt ?? [])
         now - dismissedAt > ToastToastLimit && userDismissAt?.delete(dismissedId);
       userDismissAt?.set(id, now);
     };
-  (0, reactToastToast.useLayoutEffect)((): Dynamic => {
-    let current: Dynamic = titleRef.current;
+  React.useLayoutEffect((): (() => void) | undefined => {
+    let current = titleRef.current;
     if (titleNode === undefined || !current) return;
-    let syncTitle: Dynamic = (): Dynamic => {
-      let titleText: Dynamic = current.textContent ?? "";
+    let syncTitle = (): void => {
+      let titleText = current.textContent ?? "";
       titleText !== lastTitleRef.current &&
         ((lastTitleRef.current = titleText),
         updateToast(id, {
@@ -79,16 +152,19 @@ function ToastCard({
         }));
     };
     syncTitle();
-    let observer: Dynamic = new MutationObserver(syncTitle);
+    let observer = new MutationObserver(syncTitle);
     observer.observe(current, {
       characterData: true,
       childList: true,
       subtree: true,
     });
-    return (): Dynamic => observer.disconnect();
+    return (): void => observer.disconnect();
   }, [titleNode, id, updateToast]);
-  let isEnding: Dynamic = toast.transitionStatus === "ending",
-    [frozenState, setFrozenState]: Dynamic = (0, reactToastToast.useState)({
+  let isEnding: boolean = toast.transitionStatus === "ending",
+    [frozenState, setFrozenState] = React.useState<{
+      behind: boolean;
+      lockedHeight?: number;
+    }>({
       behind: isBehind,
       lockedHeight: lockedHeightFromFront,
     });
@@ -98,17 +174,17 @@ function ToastCard({
       behind: isBehind,
       lockedHeight: lockedHeightFromFront,
     });
-  let effectiveBehind: Dynamic = isEnding ? frozenState.behind : isBehind,
-    effectiveHeight: Dynamic = isEnding ? frozenState.lockedHeight : lockedHeightFromFront;
+  let effectiveBehind: boolean = isEnding ? frozenState.behind : isBehind,
+    effectiveHeight = isEnding ? frozenState.lockedHeight : lockedHeightFromFront;
   return (
     <npm_Toast_Ty.Root
       toast={toast}
-      swipeDirection={ToastToastItems}
+      swipeDirection={ToastToastItems as never}
       className={toastViewportClasses}
       style={{
         zIndex: zIndex,
       }}
-      onKeyDown={(event?: Dynamic): Dynamic => {
+      onKeyDown={(event): void => {
         event.key === "Escape" &&
           event.currentTarget.contains(
             event.currentTarget.ownerDocument.activeElement,
@@ -165,12 +241,15 @@ function ToastCard({
   );
 }
 function PinnedToastCard({
-  pinned: pinned,
-  onDismiss: onDismiss,
-}: Dynamic): Dynamic {
+  pinned,
+  onDismiss,
+}: {
+  pinned: PinnedToastState;
+  onDismiss: () => void;
+}): React.ReactElement {
   useUiLocale();
-  let value: Dynamic = pinned.variant ?? "neutral",
-    dismissLabel: Dynamic = useLabel("dismiss", "Dismiss");
+  let value: ToastVariant = pinned.variant ?? "neutral",
+    dismissLabel = useLabel("dismiss", "Dismiss");
   return (
     <div
       data-pinned={""}
@@ -202,8 +281,8 @@ function PinnedToastCard({
     </div>
   );
 }
-function isToastKeyboardFocused(slotElement?: Dynamic): Dynamic {
-  let value: Dynamic = slotElement?.ownerDocument.activeElement;
+function isToastKeyboardFocused(slotElement?: HTMLElement | null): boolean {
+  let value = slotElement?.ownerDocument.activeElement;
   if (!slotElement || !value || !slotElement.contains(value)) return false;
   try {
     return value.matches(":focus-visible");
@@ -211,32 +290,32 @@ function isToastKeyboardFocused(slotElement?: Dynamic): Dynamic {
     return true;
   }
 }
-function PinnedToastFocusManager({ ctx: ctx }: Dynamic): Dynamic {
+function PinnedToastFocusManager({ ctx }: { ctx: ToastContextValue }): React.ReactElement {
   useUiLocale();
   let {
       pinned: value,
-      setPinned: setPinned,
-      slotRef: slotRef,
-      focusWasInsideRef: focusWasInsideRef,
-    }: Dynamic = ctx,
-    lastExternalFocusRef: Dynamic = (0, reactToastToast.useRef)(null);
-  (0, reactToastToast.useEffect)((): Dynamic => {
-    let current: Dynamic = slotRef.current;
+      setPinned,
+      slotRef,
+      focusWasInsideRef,
+    } = ctx,
+    lastExternalFocusRef = React.useRef<HTMLElement | null>(null);
+  React.useEffect((): (() => void) | undefined => {
+    let current = slotRef.current;
     if (!current) return;
-    let ownerDocument: Dynamic = current.ownerDocument,
-      callback: Dynamic = (event?: Dynamic): Dynamic => {
-        let target: Dynamic = event.target;
+    let ownerDocument = current.ownerDocument,
+      callback = (event: FocusEvent): void => {
+        let target = event.target as HTMLElement | null;
         target &&
           typeof target.focus == "function" &&
           !current.contains(target) &&
           (lastExternalFocusRef.current = target);
       };
     ownerDocument.addEventListener("focusin", callback);
-    return (): Dynamic =>
+    return (): void =>
       ownerDocument.removeEventListener("focusin", callback);
   }, [slotRef]);
-  (0, reactToastToast.useLayoutEffect)((): Dynamic => {
-    let current: Dynamic = slotRef.current;
+  React.useLayoutEffect((): void => {
+    let current = slotRef.current;
     if (
       !current ||
       !focusWasInsideRef.current ||
@@ -244,7 +323,7 @@ function PinnedToastFocusManager({ ctx: ctx }: Dynamic): Dynamic {
       current.contains(current.ownerDocument.activeElement))
     )
       return;
-    let previousFocus: Dynamic = lastExternalFocusRef.current;
+    let previousFocus = lastExternalFocusRef.current;
     previousFocus?.isConnected &&
       previousFocus.focus({
         preventScroll: true,
@@ -252,12 +331,12 @@ function PinnedToastFocusManager({ ctx: ctx }: Dynamic): Dynamic {
   }, [value, slotRef, focusWasInsideRef]);
   return (
     <div
-      ref={(element?: Dynamic): Dynamic => {
+      ref={(element): void => {
         slotRef.current = element;
       }}
       role={"status"}
       className={value ? "w-full" : "sr-only"}
-      onKeyDown={(event?: Dynamic): Dynamic => {
+      onKeyDown={(event): void => {
         event.key === "Escape" &&
           !event.defaultPrevented &&
           !event.nativeEvent.isComposing &&
@@ -270,20 +349,20 @@ function PinnedToastFocusManager({ ctx: ctx }: Dynamic): Dynamic {
     >
       {value && (<PinnedToastCard
           pinned={value}
-          onDismiss={(): Dynamic => setPinned(null)}
+          onDismiss={(): void => setPinned(null)}
         />)}
     </div>
   );
 }
-function ToastViewport({ className: className }: Dynamic): Dynamic {
+function ToastViewport({ className }: { className?: string }): React.ReactElement {
   useUiLocale();
-  let { toasts: value }: Dynamic = npm_Toast_Ty.useToastManager(),
-    toastContext: Dynamic = (0, reactToastToast.useContext)(ToastContext);
-  useIsomorphicLayoutEffect((): Dynamic => {
+  let { toasts: value } = npm_Toast_Ty.useToastManager<ToastData>(),
+    toastContext = React.useContext(ToastContext);
+  useIsomorphicLayoutEffect((): void => {
     toastContext?.syncLiveToasts(value);
   }, [value, toastContext]);
-  let frontToast: Dynamic = value.find(
-    (toast?: Dynamic): Dynamic => toast.transitionStatus !== "ending",
+  let frontToast = value.find(
+    (toast) => toast.transitionStatus !== "ending",
   );
   return (
     <npm_Toast_Ty.Portal>
@@ -310,7 +389,7 @@ function ToastViewport({ className: className }: Dynamic): Dynamic {
             }}
           >
             {value.map(
-              (toast?: Dynamic, index?: Dynamic): Dynamic =>
+              (toast, index) =>
                 (() => {
                   const _Component = ToastCard;
                   const _props = {
@@ -329,28 +408,33 @@ function ToastViewport({ className: className }: Dynamic): Dynamic {
     </npm_Toast_Ty.Portal>
   );
 }
-function createToastMoveState(): Dynamic {
-  let index: Dynamic = 0;
+function createToastMoveState(): ToastMoveState {
+  let index = 0;
   return {
-    allocId: (): Dynamic => `cds-toast-${++index}`,
+    allocId: (): string => `cds-toast-${++index}`,
     movingIds: new Set(),
     userDismissAt: new Map(),
   };
 }
 function ToastProvider({
-  children: children,
+  children,
   timeout = ToastToastConstant,
-  limit: limit,
-  viewportClassName: viewportClassName,
-}: Dynamic): Dynamic {
+  limit,
+  viewportClassName,
+}: {
+  children: React.ReactNode;
+  timeout?: number;
+  limit?: number;
+  viewportClassName?: string;
+}): React.ReactElement {
   useUiLocale();
-  let [value, setPinnedState]: Dynamic = (0, reactToastToast.useState)(null),
-    pinnedRef: Dynamic = (0, reactToastToast.useRef)(value),
-    slotRef: Dynamic = (0, reactToastToast.useRef)(null),
-    focusWasInsideRef: Dynamic = (0, reactToastToast.useRef)(false),
-    setPinned: Dynamic = (0, reactToastToast.useCallback)(
-      (nextPinned?: Dynamic): Dynamic => {
-        let current: Dynamic = pinnedRef.current;
+  let [value, setPinnedState] = React.useState<PinnedToastState | null>(null),
+    pinnedRef = React.useRef(value),
+    slotRef = React.useRef<HTMLDivElement | null>(null),
+    focusWasInsideRef = React.useRef(false),
+    setPinned = React.useCallback(
+      (nextPinned: PinnedToastState | null): void => {
+        let current = pinnedRef.current;
         pinnedRef.current = nextPinned;
         current !== nextPinned &&
           !focusWasInsideRef.current &&
@@ -360,20 +444,20 @@ function ToastProvider({
       },
       [],
     ),
-    liveToastsRef: Dynamic = (0, reactToastToast.useRef)([]),
-    syncLiveToasts: Dynamic = (0, reactToastToast.useCallback)(
-      (toasts?: Dynamic): Dynamic => {
+    liveToastsRef = React.useRef<ToastObject<ToastData>[]>([]),
+    syncLiveToasts = React.useCallback(
+      (toasts: ToastObject<ToastData>[]): void => {
         liveToastsRef.current = toasts;
       },
       [],
     ),
-    [moveState]: Dynamic = (0, reactToastToast.useState)(createToastMoveState),
-    defaultTimeout: Dynamic = (0, reactToastToast.useMemo)(
-      (): Dynamic => normalizeToastTimeout(timeout),
+    [moveState] = React.useState(createToastMoveState),
+    defaultTimeout = React.useMemo(
+      (): number | undefined => normalizeToastTimeout(timeout),
       [timeout],
     ),
-    contextValue: Dynamic = (0, reactToastToast.useMemo)(
-      (): Dynamic => ({
+    contextValue: ToastContextValue = React.useMemo(
+      (): ToastContextValue => ({
         pinned: value,
         setPinned: setPinned,
         slotRef: slotRef,
@@ -394,55 +478,55 @@ function ToastProvider({
     </npm_Toast_Ty.Provider>
   );
 }
-function useToastManager(): Dynamic {
-  let value: Dynamic = npm_Toast_Ty.useToastManager(),
-    toastContext: Dynamic = (0, reactToastToast.useContext)(ToastContext);
+function useToastManager(): ToastManagerApi {
+  let value = npm_Toast_Ty.useToastManager<ToastData>(),
+    toastContext = React.useContext(ToastContext);
   return {
-    add: (0, reactToastToast.useCallback)(
+    add: React.useCallback(
       ({
-        title: title,
-        description: description,
-        variant: variant,
-        icon: icon,
-        action: action,
-        timeout: timeout,
-        onClose: onClose,
+        title,
+        description,
+        variant,
+        icon,
+        action,
+        timeout,
+        onClose,
         dedupe = false,
-        dedupeKey: dedupeKey,
-      }: Dynamic): Dynamic => {
-        let toastVariant: Dynamic = variant ?? "neutral",
-          hasStringTitle: Dynamic = typeof title == "string",
-          dedupeId: Dynamic = dedupeKey ?? (hasStringTitle ? title : undefined),
-          state: Dynamic = {
+        dedupeKey,
+      }: AddToastOptions): string => {
+        let toastVariant: ToastVariant = variant ?? "neutral",
+          hasStringTitle: boolean = typeof title == "string",
+          dedupeId = dedupeKey ?? (hasStringTitle ? (title as string) : undefined),
+          state = {
             titleNode: hasStringTitle ? undefined : title,
             baseTitle: hasStringTitle ? title : undefined,
           },
-          createdAt: Dynamic = Date.now(),
-          callback: Dynamic = (timeoutMs?: Dynamic): Dynamic => {
-            let effectiveTimeout: Dynamic = timeoutMs ?? toastContext?.defaultTimeout;
+          createdAt = Date.now(),
+          callback = (timeoutMs?: number): number | undefined => {
+            let effectiveTimeout = timeoutMs ?? toastContext?.defaultTimeout;
             return effectiveTimeout !== undefined && effectiveTimeout > 0
               ? createdAt + effectiveTimeout
               : undefined;
           };
         if (dedupe && dedupeId !== undefined) {
-          let liveToasts: Dynamic = toastContext?.liveToasts.current ?? value.toasts,
-            existingToast: Dynamic = liveToasts.find(
-              (toast?: Dynamic): Dynamic =>
+          let liveToasts = toastContext?.liveToasts.current ?? value.toasts,
+            existingToast = liveToasts.find(
+              (toast) =>
                 toast.data?.dedupeKey === dedupeId &&
                 toast.transitionStatus !== "ending",
             );
           if (existingToast) {
-            let nextCount: Dynamic = (existingToast.data?.count ?? 1) + 1,
-              nextAction: Dynamic = action ?? existingToast.data?.action,
-              isPersistent: Dynamic =
+            let nextCount = (existingToast.data?.count ?? 1) + 1,
+              nextAction = action ?? existingToast.data?.action,
+              isPersistent: boolean =
                 !!existingToast.data?.action ||
                 (existingToast.timeout ?? toastContext?.defaultTimeout) === 0,
-              normalizedTimeout: Dynamic =
+              normalizedTimeout =
                 timeout === undefined
                   ? undefined
                   : normalizeToastTimeout(timeout),
-              nextTimeout: Dynamic = nextAction ? 0 : isPersistent ? undefined : normalizedTimeout,
-              updatedData: Dynamic = {
+              nextTimeout = nextAction ? 0 : isPersistent ? undefined : normalizedTimeout,
+              updatedData: ToastData = {
                 ...existingToast.data,
                 ...state,
                 variant: variant ?? existingToast.data?.variant,
@@ -455,22 +539,21 @@ function useToastManager(): Dynamic {
                   expiresAt: callback(nextTimeout),
                 }),
               },
-              baseTitle: Dynamic = hasStringTitle ? title : existingToast.title,
-              nextTitle: Dynamic =
+              baseTitle = hasStringTitle ? title : existingToast.title,
+              nextTitle =
                 nextCount === 2 && typeof baseTitle == "string"
                   ? `${baseTitle} (\xD72)`
                   : hasStringTitle && title !== existingToast.data?.baseTitle
                     ? title
                     : undefined,
-              frontToast: Dynamic = liveToasts.find(
-                (toast?: Dynamic): Dynamic =>
-                  toast.transitionStatus !== "ending",
+              frontToast = liveToasts.find(
+                (toast) => toast.transitionStatus !== "ending",
               ),
-              isFocusInsideToast: Dynamic =
+              isFocusInsideToast: boolean =
                 typeof document !== "undefined" &&
-                !!(document as Dynamic).activeElement?.closest(
+                !!(document.activeElement?.closest(
                   '[data-cds="Toast"]',
-                );
+                ));
             if (
               !toastContext ||
               isFocusInsideToast ||
@@ -488,7 +571,7 @@ function useToastManager(): Dynamic {
               });
               toastContext?.syncLiveToasts(
                 liveToasts.map(
-                  (toast?: Dynamic): Dynamic =>
+                  (toast) =>
                     toast.id === existingToast.id
                       ? {
                           ...toast,
@@ -500,13 +583,13 @@ function useToastManager(): Dynamic {
               );
               return existingToast.id;
             }
-            let remainingMs: Dynamic =
+            let remainingMs =
                 updatedData.expiresAt === undefined
                   ? 0
                   : Math.max(updatedData.expiresAt - createdAt, 1),
-              restartTimeout: Dynamic =
+              restartTimeout =
                 nextTimeout ?? (isPersistent ? 0 : Math.max(remainingMs, 6e3)),
-              restartedToast: Dynamic = {
+              restartedToast = {
                 ...existingToast,
                 title: nextTitle ?? existingToast.title,
                 description: description,
@@ -533,16 +616,16 @@ function useToastManager(): Dynamic {
             toastContext.syncLiveToasts([
               restartedToast,
               ...toastContext.liveToasts.current.filter(
-                (toast?: Dynamic): Dynamic => toast.id !== existingToast.id,
+                (toast) => toast.id !== existingToast.id,
               ),
             ]);
             return existingToast.id;
           }
         }
-        let hasAction: Dynamic = !!action,
-          toastId: Dynamic = toastContext?.allocId(),
-          toastTimeout: Dynamic = hasAction ? 0 : normalizeToastTimeout(timeout),
-          toastData: Dynamic = {
+        let hasAction = !!action,
+          toastId = toastContext?.allocId(),
+          toastTimeout = hasAction ? 0 : normalizeToastTimeout(timeout),
+          toastData: ToastData = {
             variant: toastVariant,
             icon: icon,
             action: action,
@@ -551,13 +634,13 @@ function useToastManager(): Dynamic {
             count: 1,
             expiresAt: callback(toastTimeout),
           },
-          toastOptions: Dynamic = {
+          toastOptions = {
             id: toastId,
             title: hasStringTitle ? title : undefined,
             description: description,
             type: toastVariant,
             timeout: toastTimeout,
-            onClose: (): Dynamic => {
+            onClose: (): void => {
               if (toastId === undefined || !toastContext) {
                 onClose?.({
                   byUser: false,
@@ -567,26 +650,26 @@ function useToastManager(): Dynamic {
               if (toastContext.movingIds.has(toastId)) return;
               toastContext.syncLiveToasts(
                 toastContext.liveToasts.current.map(
-                  (toast?: Dynamic): Dynamic =>
+                  (toast) =>
                     toast.id === toastId
                       ? {
                           ...toast,
-                          transitionStatus: "ending",
+                          transitionStatus: "ending" as const,
                         }
                       : toast,
                 ),
               );
-              let entry: Dynamic = toastContext.userDismissAt.get(toastId);
+              let entry = toastContext.userDismissAt.get(toastId);
               toastContext.userDismissAt.delete(toastId);
               onClose?.({
                 byUser:
                   entry !== undefined && Date.now() - entry < ToastToastLimit,
               });
             },
-            priority: toastVariant === "danger" ? "high" : "low",
+            priority: toastVariant === "danger" ? ("high" as const) : ("low" as const),
             data: toastData,
           },
-          addedId: Dynamic = value.add(toastOptions);
+          addedId = value.add(toastOptions);
         toastContext?.syncLiveToasts([
           {
             ...toastOptions,
@@ -601,6 +684,18 @@ function useToastManager(): Dynamic {
     close: value.close,
     setPinned: toastContext?.setPinned ?? ToastToastHandler,
   };
+}
+/** 保留给调用方在各自初始化阶段调用。 */
+function initializeToastToast(): void {
+  initializeHooksLayoutEffect();
+  initializeClassNames();
+  initializeLabelsProviderContext();
+  initializeOverlaysLayers();
+  initializeRootFontSizeHooks();
+  initializeIconSizeMetrics();
+  initializeThemeSurfaces();
+  initializeNpm__base_ui_react_oet();
+  popupSurfaceClassNameValue = popupSurfaceClassName("popover");
 }
 export {
   createToastMoveState,
@@ -627,62 +722,3 @@ export {
   toastViewportClasses,
   useToastManager,
 };
-export function installCdsToastToast(): () => void {
-  return () => {
-    initializeToastToast = initializeOnce((): Dynamic => {
-      "use client";
-
-      initializeHooksLayoutEffect();
-      initializeClassNames();
-      initializeLabelsProviderContext();
-      initializeOverlaysLayers();
-      initializeRootFontSizeHooks();
-      initializeIconSizeMetrics();
-      initializeThemeSurfaces();
-      reactToastToast = toModuleNamespace(
-        load_react(),
-      );
-      jsxToastToast = toModuleNamespace(
-        load_react_jsx_runtime(),
-      );
-      initializeNpm__base_ui_react_oet();
-      ToastToastConstant = 6e3;
-      ToastToastLimit = 1e3;
-      popupSurfaceClassNameValue = popupSurfaceClassName(
-        "popover",
-      );
-      ToastToastNeutralWarningDangerConfig = {
-        neutral: "shadow-panel-md",
-        warning:
-          "shadow-ring-warning [background-image:linear-gradient(0deg,var(--cds-bg-warning),var(--cds-bg-warning))]",
-        danger:
-          "shadow-ring-danger [background-image:linear-gradient(0deg,var(--cds-bg-danger),var(--cds-bg-danger))]",
-      };
-      toastVariantTextClasses = {
-        neutral: "text-primary",
-        warning: "text-warning",
-        danger: "text-danger",
-      };
-      toastVariantIconNames = {
-        neutral: "Info",
-        get warning() { return uiMessage("canvas.toast.warning"); },
-        danger: "WarningCircle",
-      };
-      toastVariantIconClasses = {
-        neutral: "text-secondary",
-        warning: "",
-        danger: "",
-      };
-      toastViewportClasses =
-        "absolute w-full bottom-0 right-0 origin-bottom [--ty:calc(var(--toast-index)_*_-14px)] [--ts:calc(1_-_var(--toast-index)_*_0.04)] [transform:translateY(var(--ty))_scale(var(--ts))] transition-[transform,opacity] duration-base ease-out motion-reduce:transition-none data-[starting-style]:opacity-0 data-[starting-style]:[--ty:100%] data-[ending-style]:opacity-0 data-[ending-style]:[--ts:0.85] data-[limited]:opacity-0";
-      ToastToastClassNames =
-        "flex items-start gap-sm px-lg py-md overflow-hidden rounded-[inherit] text-body font-normal transition-[opacity,visibility] duration-base ease-out motion-reduce:transition-none data-[behind]:invisible data-[behind]:opacity-0";
-      toastMessageClassName = "min-w-0 flex-1 text-pretty break-words";
-      toastCloseButtonClassName =
-        "cds-reset -mx-1 -mb-1 -mt-0.5 shrink-0 rounded p-1 outline-none focus-visible:outline-hidden transition duration-fast hover:bg-fill-ghost-hover focus-visible:shadow-focus";
-      ToastToastItems = [];
-      ToastContext = (0, reactToastToast.createContext)(null);
-      ToastToastHandler = (): Dynamic => {};
-    });
-  };
-}
