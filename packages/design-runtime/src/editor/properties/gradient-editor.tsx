@@ -110,7 +110,7 @@ function GradientEditor({
               : PropertiesGradientEditorHandler(color),
           );
       return (color?: string): string =>
-        entries.get(color ?? "") ?? "transparent";
+        entries.get(color as string) ?? "transparent";
     }, [colorSignature]),
     selectedIndex: number = PropertiesSelectMin(
       selected!,

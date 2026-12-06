@@ -59,7 +59,7 @@ function PropertySegments({
     ),
     displayValue: string = mixed ? "" : (selectedValue ?? inherited ?? ""),
     optionTooltip = (option: SegmentOption): string =>
-      (option.tooltip ?? option.label ?? "") +
+      ((option.tooltip ?? option.label) as string) +
       (isShowingInherited && option.value === inherited ? " (" + inheritedHint + ")" : "");
   return (
     <span
