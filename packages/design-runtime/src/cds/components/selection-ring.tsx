@@ -10,7 +10,7 @@ import * as jsxForSelectionPoints from "react/jsx-runtime";
 import * as jsxForSelectionRing from "react/jsx-runtime";
 import * as jsxForNumberInput from "react/jsx-runtime";
 import { ButtonButtonCss, inlineInputClassName } from "../button/button";
-import { resolveSelectionPoints, SelectionGrip, SelectionPoint, selectionPointPosition, selectionRingStroke, SelectionRingSvg, type SelectionFrame, type SelectionGrips, type SelectionPointDefinition, type SelectionState } from "../editor/selection-geometry";
+import { normalizeCollaboratorIndex, normalizeSelectionRotation, normalizeSelectionScale, resolveSelectionPoints, SelectionGrip, SelectionPoint, selectionPointPosition, selectionRingStroke, SelectionRingSvg, type SelectionFrame, type SelectionGrips, type SelectionPointDefinition, type SelectionState } from "../editor/selection-geometry";
 import { useFieldDisabled, useFieldInvalid } from "../field/context";
 import { useClickToFocus } from "../menu/popup";
 import { subscribeSheetMedia, usesCoarsePointer } from "../sheets/menu-popup";
@@ -184,7 +184,7 @@ export function selectionRotationCursor(
   rotation = 0,
 ): string {
   let angleDegrees = Math.round(
-    (ComponentsSelectionRingNeSeSwConfig[corner ?? "ne"] ?? 0) + (rotation * 180) / Math.PI,
+    ComponentsSelectionRingNeSeSwConfig[corner as string] + (rotation * 180) / Math.PI,
   );
   return `url("data:${ImageSvgXmlValue},${rotationCursorSvgHead}${String(angleDegrees)}${ComponentsSelectionRingResolvedValue}") 12 12, grab`;
 }
@@ -332,10 +332,7 @@ export const SelectionPoints = reactForSelectionPoints.forwardRef<
       usesCoarsePointer,
       (): boolean => false,
     ),
-    pointScale = (() => {
-      const normalized = scale;
-      return Number.isFinite(normalized) && normalized > 0 ? normalized : 1;
-    })(),
+    pointScale = normalizeSelectionScale(scale),
     maxPointSpan = 0;
   for (let pointA of points)
     for (let pointB of points)
@@ -474,18 +471,8 @@ export const SelectionRing = reactForSelectionRing.forwardRef<
       usesCoarsePointer,
       (): boolean => false,
     ),
-    frameScale = (() => {
-      const normalized = scale;
-      return Number.isFinite(normalized) && normalized > 0 ? normalized : 1;
-    })(),
-    collaboratorIndex = (() => {
-      return collaborator !== undefined &&
-        Number.isInteger(collaborator) &&
-        collaborator >= 1 &&
-        collaborator <= 6
-        ? collaborator
-        : undefined;
-    })();
+    frameScale = normalizeSelectionScale(scale),
+    collaboratorIndex = normalizeCollaboratorIndex(collaborator);
   if (collaborator !== undefined && collaboratorIndex === undefined) return null;
   let ringStroke = selectionRingStroke(
       state,
@@ -496,7 +483,7 @@ export const SelectionRing = reactForSelectionRing.forwardRef<
       state,
       collaboratorIndex,
     ),
-    rotationRad = rotation !== undefined && Number.isFinite(rotation) ? rotation : 0,
+    rotationRad = normalizeSelectionRotation(rotation),
     isResizeDisabled = hasDisabledReason(
       resizeDisabledReason,
     ),

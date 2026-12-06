@@ -112,9 +112,8 @@ export function useThemeId(): string | undefined {
 }
 
 export function warnCdsOnce(message?: string): void {
-  message !== undefined &&
-    !reportedCdsWarnings.has(message) &&
-    (reportedCdsWarnings.add(message), console.error("cds: " + message));
+  reportedCdsWarnings.has(message as string) ||
+    (reportedCdsWarnings.add(message as string), console.error("cds: " + message));
 }
 
 export function warnThemeApplyFailure(themeId?: string, error?: unknown): void {
@@ -173,14 +172,13 @@ export function useExperimentalTheme(
       );
   }, [ownsStore, themeStore, theme, resolve]);
   useIsomorphicLayoutEffect((): void => {
-    let current = rootRef?.current,
+    let current = rootRef!.current,
       applyTheme = applyRef.current;
     if (
       ownsStore &&
       theme !== undefined &&
       applyTheme !== undefined &&
-      current !== null &&
-      current !== undefined
+      current !== null
     )
       try {
         cleanupRef.current = applyTheme(theme, {

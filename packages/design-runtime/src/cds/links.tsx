@@ -330,9 +330,9 @@ export function getLinkRel(href?: string, target?: string): string | undefined {
 }
 
 export function isSameOriginHref(href?: string): boolean {
-  if (typeof window === "undefined" || href === undefined) return false;
+  if (typeof window === "undefined") return false;
   try {
-    let url = new URL(href, window.location.href);
+    let url = new URL(href as string, window.location.href);
     return (
       url.origin !== "null" &&
       url.protocol === window.location.protocol &&
@@ -447,7 +447,7 @@ export function useLinkProps({
         router: hasRouter,
       };
       return shouldHandleLinkWithRouter(navigationState)
-        ? toRouterPath(navigationState.href ?? "")
+        ? toRouterPath(navigationState.href as string)
         : undefined;
     }, [safeHref, safeTarget, safeDownload, hasRouter]),
     handleClick = (0, reactCdsLinks.useCallback)(

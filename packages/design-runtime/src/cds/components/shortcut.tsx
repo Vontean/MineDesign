@@ -324,7 +324,7 @@ export function formatShortcutChord(chord: string, isApple?: boolean): ShortcutK
     };
   return [
     ...modifiers.map(
-      (token) => toKeycap(token, modifierLabels[token] ?? token),
+      (token) => toKeycap(token, modifierLabels[token] as string),
     ),
     ...keys.map(
       (token) =>

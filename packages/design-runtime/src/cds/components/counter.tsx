@@ -152,7 +152,6 @@ export function isCdsPictogram(component: unknown): boolean {
     index < 4 && current !== null && current !== undefined;
     index++
   ) {
-    if (typeof current !== "object") return false;
     let wrapper = current as {
       isCdsPictogram?: boolean;
       $$typeof?: symbol;
@@ -296,14 +295,14 @@ export function Alert({
         hasComposerKeyline ? "px-md" : "px-lg",
         isWrappedLayout && !isStackedLayout && "pb-lg",
         hasComposerKeyline ? ComponentsCounterClassNames : "rounded-card",
-        ComponentsCounterNeutralWarningDangerConfig[resolvedVariant as "neutral" | "warning" | "danger"] ?? "",
+        ComponentsCounterNeutralWarningDangerConfig[resolvedVariant as "neutral" | "warning" | "danger"],
         className,
       )}
     >
       {icon !== null && !isStackedLayout && (<span
           className={cn(
             isIconOnFirstLine ? "flex min-h-[1lh] shrink-0 items-center" : "shrink-0",
-            ComponentsCounterIconClassNames[resolvedVariant as "neutral" | "warning" | "danger"] ?? "",
+            ComponentsCounterIconClassNames[resolvedVariant as "neutral" | "warning" | "danger"],
             hasComposerKeyline && "ms-[4px] -me-[4px]",
           )}
         >

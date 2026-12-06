@@ -67,12 +67,12 @@ export const ThemeRootCompactComfortableConfig: Record<Density, number> = {
   compact: 2,
   comfortable: 4,
 };
-export const ThemeRootXsSmBaseConfig: Record<Exclude<ControlSize, "xxs">, number> = {
+export const ThemeRootXsSmBaseConfig = {
   xs: -2,
   sm: -1,
   base: 0,
   lg: 1,
-};
+} as Record<ControlSize, number>;
 export const ThemeRootHandler = (): (() => void) => () => {};
 export const ThemeRootDefaultText = (): RuntimePlatform => "web";
 export const ThemeRootSurface0Surface1Surface2Set = new Set([
@@ -123,7 +123,7 @@ export function inspectCdsStylesheets(): void {
     try {
       let items: string[] = [],
         values = new Set<string>(),
-        callback = (layerName?: string): void => {
+        callback = (layerName?: string | null): void => {
           if (!layerName) return;
           let rootLayerName = layerName.split(".")[0] ?? layerName;
           values.has(rootLayerName) || (values.add(rootLayerName), items.push(rootLayerName));
@@ -145,7 +145,7 @@ export function inspectCdsStylesheets(): void {
               callback((rule as CSSRule & { name?: string }).name);
             } else if (name === "CSSImportRule") {
               let importRule = rule as CSSImportRule;
-              callback(importRule.layerName ?? undefined);
+              callback(importRule.layerName);
               importRule.styleSheet && collectLayers(importRule.styleSheet);
             }
           }
@@ -178,12 +178,12 @@ export function getSizeAttribute(size?: ControlSize): {
 export function getControlSizeRank(density: Density, size?: ControlSize): number {
   let value =
     ThemeRootCompactComfortableConfig[density] +
-    (size === "xxs" ? NaN : ThemeRootXsSmBaseConfig[size ?? "base"]);
+    ThemeRootXsSmBaseConfig[size ?? "base"];
   return value < 1 ? 1 : value > 5 ? 5 : value;
 }
 
 export function normalizeThemeModeSetting(
-  setting?: string,
+  setting?: string | null,
 ): ThemeModeSetting | undefined {
   return setting === "dark" || setting === "light"
     ? setting
@@ -200,7 +200,7 @@ export function createColorModeStore(
       modeSetting === undefined && typeof document !== "undefined"
         ? document.documentElement.getAttribute("data-mode")
         : null,
-    callback = (): ThemeModeSetting | undefined => modeSetting ?? normalizeThemeModeSetting(inheritedMode ?? undefined),
+    callback = (): ThemeModeSetting | undefined => modeSetting ?? normalizeThemeModeSetting(inheritedMode),
     toMode = (isDark: boolean): ColorMode =>
       isDark ? "dark" : "light",
     mediaQuery: MediaQueryList | undefined,

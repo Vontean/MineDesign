@@ -182,10 +182,8 @@ export function SegmentedControl<Value extends string = string>({
       syncIndicator();
     let resizeObserver: ResizeObserver | null = null;
     canObserve &&
-      rootNode !== null &&
-      ResizeObserverClass !== undefined &&
-      ((resizeObserver = new ResizeObserverClass((): void => syncIndicator())),
-      resizeObserver.observe(rootNode));
+      ((resizeObserver = new (ResizeObserverClass as typeof ResizeObserver)((): void => syncIndicator())),
+      resizeObserver.observe(rootNode!));
     return (): void => {
       resizeObserver?.disconnect();
       flipState.live = false;
@@ -400,7 +398,7 @@ export function requestElementAnimationFrame(
 ): (() => void) | null {
   let ownerWindow = getConnectedOwnerWindow(element);
   if (!ownerWindow || typeof ownerWindow.requestAnimationFrame != "function") return null;
-  let frameId = ownerWindow.requestAnimationFrame(frameCallback ?? (() => {}));
+  let frameId = ownerWindow.requestAnimationFrame(frameCallback!);
   return (): void => {
     try {
       ownerWindow.cancelAnimationFrame(frameId);

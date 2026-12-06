@@ -101,9 +101,9 @@ export function restoreOwnedDialogStyles(owned: DialogOwnedStyles): void {
 }
 
 export function dialogKeyboardFrame(
-  viewport?: KeyboardInset | null,
+  viewport: KeyboardInset | null,
 ): { top: string; maxHeight: string } | undefined {
-  if (!(viewport === null || viewport === undefined || viewport.visible < ComponentsTextLinkLimit))
+  if (!(viewport === null || viewport.visible < ComponentsTextLinkLimit))
     return {
       top: `calc(${viewport.offset + (viewport.visible + ComponentsTextLinkConstant) / 2}px - ${dialogBottomInsetCss} / 2)`,
       maxHeight: `calc(${viewport.visible - ComponentsTextLinkConstant}px - ${dialogBottomInsetCss})`,
@@ -186,9 +186,8 @@ export function preserveDialogFocus(
       abortController.abort();
       mouseUpEvent.target !== currentTarget &&
         ownerDocument.activeElement === ownerDocument.body &&
-        focusedElement instanceof ownerDocument.defaultView!.HTMLElement &&
         focusedElement.isConnected &&
-        focusedElement.focus({
+        (focusedElement as HTMLElement).focus({
           preventScroll: true,
         });
     },
@@ -234,7 +233,7 @@ export function useDialogKeyboardViewport(
       (): boolean => false,
     );
   useKeyboardViewport(
-    isEnabled === true && (isInputFocused || viewport !== null),
+    (isEnabled as boolean) && (isInputFocused || viewport !== null),
     setViewport,
   );
   let keyboardFrame = (0, reactForUseDialogKeyboardViewport.useMemo)(

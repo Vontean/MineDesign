@@ -75,8 +75,8 @@ function createIconSizeStyles(size: IconSize): {
   let { px: pixelSize, stroke: strokeWidths } = iconSizeMetrics[size];
   return Object.freeze({
     regular: Object.freeze(iconFontStyle(pixelSize, strokeWidths.regular)),
-    ...("strong" in strokeWidths && strokeWidths.strong !== undefined && {
-      strong: Object.freeze(iconFontStyle(pixelSize, strokeWidths.strong)),
+    ...("strong" in strokeWidths && {
+      strong: Object.freeze(iconFontStyle(pixelSize, strokeWidths.strong!)),
     }),
   });
 }
@@ -98,12 +98,12 @@ export function resolveIconSize(
   defaultSize?: IconSize,
 ): IconSize {
   return size === "auto"
-    ? defaultSize ?? MdValue
+    ? defaultSize!
     : size === "auto-sm" || size === "auto-lg"
       ? (iconSizes[
-          iconSizes.indexOf(defaultSize ?? MdValue) + (size === "auto-lg" ? 1 : -1)
-        ] ?? defaultSize ?? MdValue)
-      : size ?? MdValue;
+          iconSizes.indexOf(defaultSize!) + (size === "auto-lg" ? 1 : -1)
+        ] ?? defaultSize!)
+      : size!;
 }
 
 export function useDefaultIconSize(): IconSize {
@@ -249,7 +249,7 @@ export function Icon(props: IconProps): React.ReactElement {
           : sizeStyles.regular
         : iconFontStyle(
             pixelSize,
-            isBold && "strong" in stroke && stroke.strong !== undefined ? stroke.strong : stroke.regular,
+            isBold && "strong" in stroke ? stroke.strong! : stroke.regular,
           ),
     isAnimating = isAnimated && ComponentsIconSubscribers.has(iconName),
     animationDuration: number | undefined = isAnimating

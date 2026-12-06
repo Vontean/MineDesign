@@ -98,7 +98,7 @@ export function resolveSelectionPoints(
 }
 
 export function normalizeSelectionScale(scale?: number): number {
-  return Number.isFinite(scale) && scale !== undefined && scale > 0 ? scale : 1;
+  return Number.isFinite(scale!) && scale! > 0 ? scale! : 1;
 }
 
 export function selectionPointPosition(

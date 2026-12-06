@@ -166,7 +166,7 @@ export function synchronizeSkeletonAnimation(
     timing.iterations !== 1 / 0
   )
     return;
-  let startWithDelay = Number(animation.startTime) + (timing.delay ?? 0),
+  let startWithDelay = (animation.startTime as number) + (timing.delay ?? 0),
     alignedStart = startWithDelay - phaseOffset,
     ownerDocument = element.ownerDocument,
     entry = alignedStartByDocument.get(ownerDocument);
@@ -181,7 +181,7 @@ export function synchronizeSkeletonAnimation(
   if (drift < ComponentsSkeletonLimit || drift > 1999) return;
   let currentStart =
       typeof animation.currentTime == "number"
-        ? Number(animation.startTime) + Number(animation.currentTime)
+        ? (animation.startTime as number) + (animation.currentTime as number)
         : startWithDelay,
     cycleCount = Math.ceil(
       (Math.max(currentStart, startWithDelay) - (entry + phaseOffset)) /
@@ -283,7 +283,7 @@ export function SkeletonGroup({
       );
       element !== null &&
         element.textContent !== labelText &&
-        (element.textContent = String(labelText));
+        (element.textContent = labelText as string);
     }
   }, [onShown, onHidden, labelText, decorative]);
   (0, reactComponentsSkeleton.useLayoutEffect)((): void => {
@@ -462,7 +462,7 @@ export function SkeletonGroup({
                 );
                 element !== null &&
                   element.textContent === "" &&
-                  (element.textContent = String(latestCallbacksRef.current.labelText));
+                  (element.textContent = latestCallbacksRef.current.labelText as string);
                 hasShownRef.current ||
                   ((hasShownRef.current = true),
                   notifySkeletonShown(latestCallbacksRef.current.onShown, store));
