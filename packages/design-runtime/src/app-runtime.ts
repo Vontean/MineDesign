@@ -241,7 +241,6 @@ import { installEditorTypographySessionModel } from "./editor/typography/session
 import { installEditorSessionTouchAndHistory } from "./editor/session/touch-and-history";
 import { installEditorInspectorPopoverPosition } from "./editor/inspector/popover-position";
 import { installEditorInspectorColorPick } from "./editor/inspector/color-pick";
-import { installEditorSessionTypingQuiet } from "./editor/session/typing-quiet";
 import { installEditorModelSelectionRelocation } from "./editor/model/selection-relocation";
 import { installEditorLayoutGroupCapture } from "./editor/layout/group-capture";
 import { installEditorLayoutGrouping } from "./editor/layout/grouping";
@@ -608,7 +607,6 @@ export function createDesignRuntime(
     installEditorSessionTouchAndHistory(),
     installEditorInspectorPopoverPosition(),
     installEditorInspectorColorPick(),
-    installEditorSessionTypingQuiet(),
     installEditorModelSelectionRelocation(),
     installEditorLayoutGroupCapture(),
     installEditorLayoutGrouping(),
