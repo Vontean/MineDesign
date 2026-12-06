@@ -40,7 +40,6 @@ import { installCdsComponentsSurface } from "./cds/components/surface";
 import { installCdsComponentsCheckbox } from "./cds/components/checkbox";
 import { installCdsComponentsTextInput } from "./cds/components/text-input";
 import { installCdsOverlaysBackdrop } from "./cds/overlays/backdrop";
-import { installCdsMenuMenu } from "./cds/menu/menu";
 import { installCdsPopoverPopover } from "./cds/popover/popover";
 import { installCdsComponentsTextArea } from "./cds/components/text-area";
 import { installCdsComponentsBadge } from "./cds/components/badge";
@@ -493,7 +492,6 @@ export function createDesignRuntime(
     installCdsComponentsCheckbox(),
     installCdsComponentsTextInput(),
     installCdsOverlaysBackdrop(),
-    installCdsMenuMenu(),
     installCdsPopoverPopover(),
     installCdsComponentsTextArea(),
     installCdsComponentsBadge(),
