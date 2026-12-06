@@ -5,13 +5,12 @@ import type {
   CheckboxVisualProps,
 } from "../../contracts/ui";
 import type * as React from "react";
+import * as jsxComponentsCheckbox from "react/jsx-runtime";
 /** Restored application module; prepare first, initialize in original order. */
 import { Icon, initializeIconSizeMetrics } from "./icon";
 import { cn, initializeClassNames } from "../theme/class-names";
-import { load_react_jsx_runtime } from "../../dependencies";
-import { initializeOnce, toModuleNamespace } from "../../module-helpers";
+import { initializeOnce } from "../../module-helpers";
 
-var jsxComponentsCheckbox: typeof import("react/jsx-runtime");
 var ComponentsCheckboxClassNames: string;
 var initializeComponentsCheckbox: () => void;
 function CheckboxGlyph({
@@ -65,9 +64,6 @@ export function installCdsComponentsCheckbox(): () => void {
     initializeComponentsCheckbox = initializeOnce(() => {
       initializeClassNames();
       initializeIconSizeMetrics();
-      jsxComponentsCheckbox = toModuleNamespace(
-        load_react_jsx_runtime(),
-      );
       ComponentsCheckboxClassNames =
         "flex shrink-0 size-[var(--cds-checkbox)] items-center justify-center rounded-[var(--cds-checkbox-radius)] border border-strong bg-transparent";
     });

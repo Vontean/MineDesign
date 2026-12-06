@@ -1,6 +1,8 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import type { ForwardComponent, TextInputProps } from "../../contracts/ui";
 import type * as React from "react";
+import * as reactComponentsTextInput from "react";
+import * as jsxComponentsTextInput from "react/jsx-runtime";
 /** Restored application module; prepare first, initialize in original order. */
 import { Button, fieldHoverShadowClassName, inlineInputClassName, ButtonButtonCss, initializeButtonButton, initializeFieldBoxClassNames } from "../button/button";
 import { initializeDomRefComposition, useMergedRefs } from "../dom/ref-composition";
@@ -9,11 +11,9 @@ import { initializeMenuPopupInteractiveSelector, useClickToFocus } from "../menu
 import { initializeLabelsProviderContext, useLabel } from "../sheets/styles";
 import { cn, initializeClassNames } from "../theme/class-names";
 import { getSizeAttribute, initializeCdsRoot } from "../theme/root";
-import { initializeNpm__base_ui_react_x7, load_react, load_react_jsx_runtime, npm_Field_qg } from "../../dependencies";
-import { initializeOnce, toModuleNamespace } from "../../module-helpers";
+import { initializeNpm__base_ui_react_x7, npm_Field_qg } from "../../dependencies";
+import { initializeOnce } from "../../module-helpers";
 
-var reactComponentsTextInput: typeof React;
-var jsxComponentsTextInput: typeof import("react/jsx-runtime");
 var ButtonButtonCssAlias: string;
 var ButtonButtonClassNamesAlias: string;
 var ComponentsTextInputClassNames: string;
@@ -43,12 +43,6 @@ export function installCdsComponentsTextInput(): () => void {
       initializeButtonButton();
       initializeFieldBoxClassNames();
       initializeFieldContext();
-      reactComponentsTextInput = toModuleNamespace(
-        load_react(),
-      );
-      jsxComponentsTextInput = toModuleNamespace(
-        load_react_jsx_runtime(),
-      );
       initializeNpm__base_ui_react_x7();
       ButtonButtonCssAlias = ButtonButtonCss;
       ButtonButtonClassNamesAlias = inlineInputClassName;

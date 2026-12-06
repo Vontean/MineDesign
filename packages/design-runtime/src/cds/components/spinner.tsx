@@ -1,14 +1,13 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import type { DelayedSpinnerProps, SpinnerProps } from "../../contracts/ui";
 import type * as React from "react";
+import * as reactComponentsSpinner from "react";
+import * as jsxComponentsSpinner from "react/jsx-runtime";
 /** Restored application module; prepare first, initialize in original order. */
 import { initializeRootFontScaleProbe, scaleCssPixels } from "../platform/root-font-size";
 import { cn, initializeClassNames } from "../theme/class-names";
-import { load_react, load_react_jsx_runtime } from "../../dependencies";
-import { initializeOnce, toModuleNamespace } from "../../module-helpers";
+import { initializeOnce } from "../../module-helpers";
 
-var reactComponentsSpinner: typeof React;
-var jsxComponentsSpinner: typeof import("react/jsx-runtime");
 var ComponentsSpinnerSMLConfig: Partial<
   Record<NonNullable<SpinnerProps["size"]>, "sm" | "md" | "lg">
 >;
@@ -117,12 +116,6 @@ export function installCdsComponentsSpinner(): () => void {
 
       initializeClassNames();
       initializeRootFontScaleProbe();
-      reactComponentsSpinner = toModuleNamespace(
-        load_react(),
-      );
-      jsxComponentsSpinner = toModuleNamespace(
-        load_react_jsx_runtime(),
-      );
       ComponentsSpinnerSMLConfig = {
         s: "sm",
         m: "md",

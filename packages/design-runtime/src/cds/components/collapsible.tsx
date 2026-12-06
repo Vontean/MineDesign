@@ -6,15 +6,15 @@ import type {
   ForwardComponent,
 } from "../../contracts/ui";
 import type * as React from "react";
+import * as reactComponentsCollapsible from "react";
+import * as jsxComponentsCollapsible from "react/jsx-runtime";
 /** Restored application module; prepare first, initialize in original order. */
 import { Icon, initializeIconSizeMetrics } from "./icon";
 import { initializeDomSelectionPrevention, withSelectionPrevention } from "../dom/selection-prevention";
 import { cn, initializeClassNames } from "../theme/class-names";
-import { initializeNpm__base_ui_react_iqe, initializeNpm_clsx_xh, load_react, load_react_jsx_runtime, npm_clsx_Ea, npm_Collapsible_a1 } from "../../dependencies";
-import { initializeOnce, toModuleNamespace } from "../../module-helpers";
+import { initializeNpm__base_ui_react_iqe, initializeNpm_clsx_xh, npm_clsx_Ea, npm_Collapsible_a1 } from "../../dependencies";
+import { initializeOnce } from "../../module-helpers";
 
-var reactComponentsCollapsible: typeof React;
-var jsxComponentsCollapsible: typeof import("react/jsx-runtime");
 var CollapsibleRoot: ForwardComponent<HTMLDivElement, CollapsibleRootProps>;
 var collapsibleTriggerClasses: string;
 var ComponentsCollapsibleLabel: string;
@@ -50,13 +50,7 @@ export function installCdsComponentsCollapsible(): () => void {
       initializeClassNames();
       initializeDomSelectionPrevention();
       initializeIconSizeMetrics();
-      reactComponentsCollapsible = toModuleNamespace(
-        load_react(),
-      );
       initializeNpm_clsx_xh();
-      jsxComponentsCollapsible = toModuleNamespace(
-        load_react_jsx_runtime(),
-      );
       initializeNpm__base_ui_react_iqe();
       CollapsibleRoot = (0, reactComponentsCollapsible.forwardRef)<
         HTMLDivElement,

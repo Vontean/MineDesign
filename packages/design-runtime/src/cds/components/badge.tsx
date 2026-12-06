@@ -8,16 +8,16 @@ import type {
   ForwardComponent,
 } from "../../contracts/ui";
 import type * as React from "react";
+import * as reactComponentsBadge from "react";
+import * as jsxComponentsBadge from "react/jsx-runtime";
 /** Restored application module; prepare first, initialize in original order. */
 import { Icon, initializeIconSizeMetrics, isIconName } from "./icon";
 import { initializeLabelsProviderContext, useLabel } from "../sheets/styles";
 import { cn, initializeClassNames } from "../theme/class-names";
 import { getControlSizeRank, getSizeAttribute, initializeCdsRoot, useDensity } from "../theme/root";
-import { initializeNpm__base_ui_react_gx, initializeNpm_clsx_xh, load_react, load_react_jsx_runtime, npm_clsx_Ea, npm_mergeProps_Ac } from "../../dependencies";
-import { initializeOnce, toModuleNamespace } from "../../module-helpers";
+import { initializeNpm__base_ui_react_gx, initializeNpm_clsx_xh, npm_clsx_Ea, npm_mergeProps_Ac } from "../../dependencies";
+import { initializeOnce } from "../../module-helpers";
 
-var reactComponentsBadge: typeof React;
-var jsxComponentsBadge: typeof import("react/jsx-runtime");
 var ComponentsBadgeNeutralAccentSuccessConfig: Record<BadgeVariant, string>;
 var ComponentsBadgeSolidVariantClassNames: Record<BadgeVariant, string>;
 var ComponentsBadgeRedOrangeYellowConfig: Record<AccentColor, string>;
@@ -56,13 +56,7 @@ export function installCdsComponentsBadge(): () => void {
       initializeLabelsProviderContext();
       initializeCdsRoot();
       initializeIconSizeMetrics();
-      reactComponentsBadge = toModuleNamespace(
-        load_react(),
-      );
       initializeNpm_clsx_xh();
-      jsxComponentsBadge = toModuleNamespace(
-        load_react_jsx_runtime(),
-      );
       initializeNpm__base_ui_react_gx();
       ComponentsBadgeNeutralAccentSuccessConfig = {
         neutral: "bg-neutral text-secondary",

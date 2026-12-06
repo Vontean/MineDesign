@@ -1,7 +1,3 @@
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 import { initializeButtonButton } from "./button/button";
 import { initializeButtonGroupComponent } from "./button/group";
 import { initializeComponentsBadge } from "./components/badge";
@@ -34,13 +30,13 @@ import { initializeTooltipDeferredProvider } from "./tooltip/deferred-provider";
 import { initializeTooltipTooltip } from "./tooltip/tooltip";
 import { initializeOnce } from "../module-helpers";
 
-var initializeCdsIndex: Dynamic;
+var initializeCdsIndex: () => void;
 export {
   initializeCdsIndex,
 };
 export function installCdsIndex(): () => void {
   return () => {
-    initializeCdsIndex = initializeOnce((): Dynamic => {
+    initializeCdsIndex = initializeOnce((): void => {
       initializeClassNames();
       initializeCdsRoot();
       initializeTokens();

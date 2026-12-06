@@ -1,95 +1,161 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import type {
+  BrowserWindow,
   ColorMode,
   ControlSize,
   Density,
   DesignStyle,
+  LabelResolver,
 } from "../../contracts/ui";
 import type * as React from "react";
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import * as reactThemeRoot from "react";
+import * as jsxThemeRoot from "react/jsx-runtime";
 import { initializeDomInputObservation, observeDocumentInput } from "../dom/input-observation";
-import { accentColorNames, getOwnerWindow, initializeDomOwnerWindow, initializeAccentColorNames } from "../dom/owner-window";
+import { accentColorNames, getOwnerWindow, initializeAccentColorNames, initializeDomOwnerWindow } from "../dom/owner-window";
 import { initializeHooksLayoutEffect, useIsomorphicLayoutEffect } from "../hooks/layout-effect";
-import { initializeLinkRouter, LinkRouterContext, useLinkRouter } from "../links";
+import { initializeLinkRouter, LinkRouterContext, useLinkRouter, type LinkRouter } from "../links";
 import { detectRuntimePlatform, initializePlatformRuntime } from "../platform/runtime";
 import { initializeMobileSheetPreload, useMobileSheetPreload } from "../sheets/lazy-loader";
 import { initializeLabelsProviderContext, LabelsProviderContext } from "../sheets/styles";
 import { cn, initializeClassNames } from "./class-names";
-import { ExperimentalThemeContext, initializeExperimentalTheme, useExperimentalTheme } from "./experimental-theme";
-import { initializeNpm__base_ui_react_SY, load_react, load_react_jsx_runtime, npm_useRender_LL } from "../../dependencies";
-import { initializeOnce, toModuleNamespace } from "../../module-helpers";
+import { ExperimentalThemeContext, initializeExperimentalTheme, useExperimentalTheme, type ExperimentalThemeSettings } from "./experimental-theme";
+import { initializeNpm__base_ui_react_SY, npm_useRender_LL } from "../../dependencies";
+import { initializeOnce } from "../../module-helpers";
 
-var reactThemeRoot: Dynamic;
-var jsxThemeRoot: Dynamic;
-var ThemeRootHandler: Dynamic;
-var ThemeRootDefaultText: Dynamic;
-var stylesheetsInspected: Dynamic;
-var ThemeRootCompactComfortableConfig: Dynamic;
-var ThemeRootXsSmBaseConfig: Dynamic;
-var DensityContext: Dynamic;
-var DensityContextAlias: Dynamic;
-var ColorModeContext: Dynamic;
-var defaultColorModeStore: Dynamic;
-var ThemeRootMediaQuery: Dynamic;
-var normalizeThemeModeSetting: Dynamic;
-var PlatformContext: Dynamic;
-var LocaleContext: Dynamic;
-var FontContext: Dynamic;
-var LabelsContext: Dynamic;
-var ThemeRootContext: Dynamic;
-var themeDensityOverrideContext: Dynamic;
-var PageBackgroundContext: Dynamic;
-var ExperimentalSettingsContext: Dynamic;
-var RootElementContext: Dynamic;
-var OverlayRootContext: Dynamic;
-var RootPresenceContext: Dynamic;
-var ThemeRootFromEntriesValue: Dynamic;
-var ThemeRootSurface0Surface1Surface2Set: Dynamic;
-var initializeCdsRoot: Dynamic;
-function rootUsesCdsFont(element?: Dynamic): Dynamic {
+export type RuntimePlatform = "web" | "desktop";
+export type ThemeModeSetting = ColorMode | "auto" | "system";
+
+export interface ColorModeStore {
+  setElement(element: Element | null): void;
+  subscribe(listener: () => void): () => void;
+  getSnapshot(): ColorMode | undefined;
+  getServerSnapshot(): ColorMode | undefined;
+  getAttrSnapshot(): string | undefined;
+  getServerAttrSnapshot(): string | undefined;
+  getSettingSnapshot(): string | undefined;
+  getServerSettingSnapshot(): string | undefined;
+}
+
+interface ColorModeState {
+  mode: ThemeModeSetting | undefined;
+  scope: ColorModeStore;
+}
+
+export interface CdsExperimentalSettings {
+  densityOverride?: Density;
+  naturalImageTiles?: boolean;
+  theme?: ExperimentalThemeSettings;
+}
+
+export interface CdsRootProps extends React.PropsWithChildren {
+  density?: Density;
+  mode?: ThemeModeSetting;
+  platform?: RuntimePlatform;
+  font?: string;
+  fontMono?: string | null;
+  pageBackground?: string;
+  locale?: string;
+  router?: LinkRouter;
+  labels?: LabelResolver;
+  experimental?: CdsExperimentalSettings;
+  render?: React.ReactNode;
+  className?: string;
+}
+
+export let stylesheetsInspected = false;
+export const ThemeRootMediaQuery = "(prefers-color-scheme: dark)";
+export const ThemeRootCompactComfortableConfig: Record<Density, number> = {
+  compact: 2,
+  comfortable: 4,
+};
+export const ThemeRootXsSmBaseConfig: Record<Exclude<ControlSize, "xxs">, number> = {
+  xs: -2,
+  sm: -1,
+  base: 0,
+  lg: 1,
+};
+export const ThemeRootHandler = (): (() => void) => () => {};
+export const ThemeRootDefaultText = (): RuntimePlatform => "web";
+export const ThemeRootSurface0Surface1Surface2Set = new Set([
+  "surface-0",
+  "surface-1",
+  "surface-2",
+  "surface-3",
+  "fill-accent",
+]);
+export let ThemeRootFromEntriesValue: DesignStyle = {};
+
+export const DensityContext = reactThemeRoot.createContext<Density>("comfortable");
+export const DensityContextAlias = DensityContext;
+export const ColorModeContext = reactThemeRoot.createContext<ColorModeStore | undefined>(undefined);
+export const PlatformContext = reactThemeRoot.createContext<RuntimePlatform | undefined>(undefined);
+export const LocaleContext = reactThemeRoot.createContext<string | undefined>(undefined);
+export const FontContext = reactThemeRoot.createContext<string | null | undefined>(undefined);
+export const LabelsContext = reactThemeRoot.createContext<string | undefined>(undefined);
+export const ThemeRootContext = reactThemeRoot.createContext<boolean | undefined>(undefined);
+export const themeDensityOverrideContext = reactThemeRoot.createContext<Density | undefined>(undefined);
+export const PageBackgroundContext = reactThemeRoot.createContext<string | undefined>(undefined);
+export const ExperimentalSettingsContext = reactThemeRoot.createContext<string | undefined>(undefined);
+export const RootElementContext = reactThemeRoot.createContext<HTMLElement | undefined>(undefined);
+export const OverlayRootContext = reactThemeRoot.createContext<HTMLElement | undefined>(undefined);
+export const RootPresenceContext = reactThemeRoot.createContext(false);
+
+export const defaultColorModeStore: ColorModeStore = {
+  setElement: (): void => {},
+  subscribe: (): (() => void) => () => {},
+  getSnapshot: (): undefined => undefined,
+  getServerSnapshot: (): undefined => undefined,
+  getAttrSnapshot: (): undefined => undefined,
+  getServerAttrSnapshot: (): undefined => undefined,
+  getSettingSnapshot: (): undefined => undefined,
+  getServerSettingSnapshot: (): undefined => undefined,
+};
+
+export function rootUsesCdsFont(element: Element): boolean {
   return (
     element === element.ownerDocument.documentElement &&
-    element.style.fontSize.includes("--cds-font-size-body")
+    (element as HTMLElement).style.fontSize.includes("--cds-font-size-body")
   );
 }
-function inspectCdsStylesheets(): Dynamic {
+
+export function inspectCdsStylesheets(): void {
   if (!(stylesheetsInspected || typeof document === "undefined")) {
     stylesheetsInspected = true;
     try {
-      let items: Dynamic = [],
-        values: Dynamic = new Set(),
-        callback: Dynamic = (layerName?: Dynamic): Dynamic => {
+      let items: string[] = [],
+        values = new Set<string>(),
+        callback = (layerName?: string): void => {
           if (!layerName) return;
-          let rootLayerName: Dynamic = layerName.split(".")[0] ?? layerName;
+          let rootLayerName = layerName.split(".")[0] ?? layerName;
           values.has(rootLayerName) || (values.add(rootLayerName), items.push(rootLayerName));
         },
-        collectLayers: Dynamic = (styleSheet?: Dynamic): Dynamic => {
-          let cssRules: Dynamic;
+        collectLayers = (styleSheet?: CSSStyleSheet): void => {
+          let cssRules: CSSRuleList;
           try {
-            cssRules = styleSheet.cssRules;
+            cssRules = styleSheet!.cssRules;
           } catch {
             return;
           }
-          for (let rule of cssRules as Dynamic) {
-            let name: Dynamic = rule.constructor.name;
-            if (name === "CSSLayerStatementRule")
-              for (let nestedLayerName of rule.nameList as Dynamic) callback(nestedLayerName);
-            else if (name === "CSSLayerBlockRule") callback(rule.name);
-            else if (name === "CSSImportRule") {
-              let importRule: Dynamic = rule;
-              callback(importRule.layerName);
+          for (let rule of cssRules) {
+            let name = rule.constructor.name;
+            if (name === "CSSLayerStatementRule") {
+              let layeredRule = rule as CSSRule & { nameList?: string[] };
+              for (let nestedLayerName of layeredRule.nameList ?? [])
+                callback(nestedLayerName);
+            } else if (name === "CSSLayerBlockRule") {
+              callback((rule as CSSRule & { name?: string }).name);
+            } else if (name === "CSSImportRule") {
+              let importRule = rule as CSSImportRule;
+              callback(importRule.layerName ?? undefined);
               importRule.styleSheet && collectLayers(importRule.styleSheet);
             }
           }
         };
-      for (let styleSheet of (document as Dynamic).styleSheets as Dynamic)
+      for (let styleSheet of document.styleSheets)
         collectLayers(styleSheet);
-      let value: Dynamic = items.indexOf("utilities");
+      let value = items.indexOf("utilities");
       if (value === -1) return;
-      let cardIndex: Dynamic = items.indexOf("cds-card");
+      let cardIndex = items.indexOf("cds-card");
       (cardIndex === -1 || cardIndex > value) &&
         console.error(
           "cds: the `cds-card` cascade layer is " +
@@ -99,7 +165,8 @@ function inspectCdsStylesheets(): Dynamic {
     } catch {}
   }
 }
-function getSizeAttribute(size?: ControlSize): {
+
+export function getSizeAttribute(size?: ControlSize): {
   "data-size"?: Exclude<ControlSize, "base">;
 } {
   return size && size !== "base"
@@ -108,132 +175,150 @@ function getSizeAttribute(size?: ControlSize): {
       }
     : {};
 }
-function getControlSizeRank(density: Density, size?: ControlSize): number {
+
+export function getControlSizeRank(density: Density, size?: ControlSize): number {
   let value =
     ThemeRootCompactComfortableConfig[density] +
-    ThemeRootXsSmBaseConfig[size ?? "base"];
+    (size === "xxs" ? NaN : ThemeRootXsSmBaseConfig[size ?? "base"]);
   return value < 1 ? 1 : value > 5 ? 5 : value;
 }
-function createColorModeStore(modeSetting?: Dynamic): Dynamic {
-  let value: Dynamic = null,
-    inheritedMode: Dynamic =
+
+export function normalizeThemeModeSetting(
+  setting?: string,
+): ThemeModeSetting | undefined {
+  return setting === "dark" || setting === "light"
+    ? setting
+    : setting === "auto" || setting === "system"
+      ? "system"
+      : undefined;
+}
+
+export function createColorModeStore(
+  modeSetting?: ThemeModeSetting,
+): ColorModeStore {
+  let value: Element | null = null,
+    inheritedMode: string | null =
       modeSetting === undefined && typeof document !== "undefined"
-        ? (document as Dynamic).documentElement.getAttribute("data-mode")
+        ? document.documentElement.getAttribute("data-mode")
         : null,
-    callback: Dynamic = (): Dynamic => modeSetting ?? normalizeThemeModeSetting(inheritedMode),
-    toMode: Dynamic = (isDark?: Dynamic): Dynamic =>
+    callback = (): ThemeModeSetting | undefined => modeSetting ?? normalizeThemeModeSetting(inheritedMode ?? undefined),
+    toMode = (isDark: boolean): ColorMode =>
       isDark ? "dark" : "light",
-    mediaQuery: Dynamic,
-    systemMode: Dynamic,
-    flag: Dynamic = false,
-    initMediaQuery: Dynamic = (): Dynamic => {
+    mediaQuery: MediaQueryList | undefined,
+    systemMode: ColorMode | undefined,
+    flag = false,
+    initMediaQuery = (): void => {
       flag ||
         ((flag = true),
         (mediaQuery =
           modeSetting !== "light" &&
           modeSetting !== "dark" &&
           typeof window !== "undefined" &&
-          typeof (window as Dynamic).matchMedia == "function"
-            ? (window as Dynamic).matchMedia(ThemeRootMediaQuery)
+          typeof window.matchMedia == "function"
+            ? window.matchMedia(ThemeRootMediaQuery)
             : undefined),
         (systemMode = mediaQuery ? toMode(mediaQuery.matches) : undefined));
     },
-    readInheritedMode: Dynamic = (): Dynamic => {
+    readInheritedMode = (): void => {
       value &&
         (inheritedMode =
           value.closest("[data-mode]")?.getAttribute("data-mode") ??
           (value.isConnected
             ? null
-            : (document as Dynamic).documentElement.getAttribute(
+            : document.documentElement.getAttribute(
                 "data-mode",
               )));
     },
-    toExplicitMode: Dynamic = (mode?: Dynamic): Dynamic =>
+    toExplicitMode = (mode?: string): ColorMode | undefined =>
       mode === "light" || mode === "dark" ? mode : undefined,
-    values: Dynamic = new Set(),
-    notifyListeners: Dynamic = (): Dynamic =>
-      values.forEach((listener?: Dynamic): Dynamic => listener()),
-    hasPendingNotify: Dynamic = false,
-    startListening: Dynamic = (): Dynamic => {
-      let items: Dynamic = [];
+    values = new Set<() => void>(),
+    notifyListeners = (): void =>
+      values.forEach((listener) => listener()),
+    hasPendingNotify = false,
+    startListening = (): (() => void) => {
+      let items: (() => void)[] = [];
       initMediaQuery();
-      let mediaQueryList: Dynamic = mediaQuery;
+      let mediaQueryList = mediaQuery;
       if (mediaQueryList) {
-        let handleMediaChange: Dynamic = (): Dynamic => {
+        let handleMediaChange = (): void => {
           systemMode = toMode(mediaQueryList.matches);
           notifyListeners();
         };
         mediaQueryList.addEventListener("change", handleMediaChange);
         items.push(
-          (): Dynamic => mediaQueryList.removeEventListener("change", handleMediaChange),
+          (): void => mediaQueryList.removeEventListener("change", handleMediaChange),
         );
-        let nextSystemMode: Dynamic = toMode(mediaQueryList.matches);
+        let nextSystemMode = toMode(mediaQueryList.matches);
         nextSystemMode !== systemMode && ((systemMode = nextSystemMode), (hasPendingNotify = true));
       }
       if (modeSetting === undefined && typeof MutationObserver !== "undefined") {
-        let previousInherited: Dynamic = inheritedMode;
+        let previousInherited = inheritedMode;
         readInheritedMode();
         inheritedMode !== previousInherited && (hasPendingNotify = true);
-        let observer: Dynamic = new MutationObserver((): Dynamic => {
-          let observedPrevious: Dynamic = inheritedMode;
+        let observer = new MutationObserver((): void => {
+          let observedPrevious = inheritedMode;
           readInheritedMode();
           inheritedMode !== observedPrevious && notifyListeners();
         });
-        observer.observe((document as Dynamic).documentElement, {
+        observer.observe(document.documentElement, {
           attributes: true,
           attributeFilter: ["data-mode"],
           subtree: true,
         });
-        items.push((): Dynamic => observer.disconnect());
+        items.push((): void => observer.disconnect());
       }
       hasPendingNotify && ((hasPendingNotify = false), queueMicrotask(notifyListeners));
-      return (): Dynamic =>
-        items.forEach((cleanup?: Dynamic): Dynamic => cleanup());
+      return (): void =>
+        items.forEach((cleanup) => cleanup());
     },
-    stopListening: Dynamic;
+    stopListening: (() => void) | undefined;
   return {
-    setElement: (element: Element): Dynamic => {
+    setElement: (element: Element | null): void => {
       value = element;
       if (modeSetting === undefined && element !== null) {
-        let previousInherited: Dynamic = inheritedMode;
+        let previousInherited = inheritedMode;
         readInheritedMode();
         inheritedMode !== previousInherited && values.size === 0 && (hasPendingNotify = true);
         notifyListeners();
       }
     },
-    subscribe: (listener?: Dynamic): Dynamic => (
+    subscribe: (listener: () => void): (() => void) => (
       values.size === 0 && (stopListening = startListening()),
       values.add(listener),
-      (): Dynamic => {
+      (): void => {
         values.delete(listener);
         values.size === 0 && (stopListening?.(), (stopListening = undefined));
       }
     ),
-    getSnapshot: (): Dynamic => (
+    getSnapshot: (): ColorMode | undefined => (
       initMediaQuery(),
       toExplicitMode(callback()) ?? systemMode
     ),
-    getServerSnapshot: (): Dynamic => toExplicitMode(modeSetting),
-    getAttrSnapshot: (): Dynamic => (
+    getServerSnapshot: (): ColorMode | undefined => toExplicitMode(modeSetting),
+    getAttrSnapshot: (): string | undefined => (
       initMediaQuery(),
       modeSetting !== undefined ? (toExplicitMode(modeSetting) ?? systemMode ?? modeSetting) : undefined
     ),
-    getServerAttrSnapshot: (): Dynamic => modeSetting,
-    getSettingSnapshot: (): Dynamic => callback(),
-    getServerSettingSnapshot: (): Dynamic => modeSetting,
+    getServerAttrSnapshot: (): string | undefined => modeSetting,
+    getSettingSnapshot: (): string | undefined => callback(),
+    getServerSettingSnapshot: (): string | undefined => modeSetting,
   };
 }
-function useCdsLabels(): Dynamic {
+
+export function useCdsLabels(): string | undefined {
   return (0, reactThemeRoot.useContext)(LabelsContext);
 }
-function useDensity(): Density {
+
+export function useDensity(): Density {
   return (0, reactThemeRoot.useContext)(DensityContext);
 }
-function useResolvedColorMode(): ColorMode {
+
+export function useResolvedColorMode(): ColorMode {
   return useColorMode() ?? "light";
 }
-function useColorMode(): Dynamic {
-  let value: Dynamic =
+
+export function useColorMode(): ColorMode | undefined {
+  let value =
     (0, reactThemeRoot.useContext)(ColorModeContext) ?? defaultColorModeStore;
   return (0, reactThemeRoot.useSyncExternalStore)(
     value.subscribe,
@@ -241,16 +326,20 @@ function useColorMode(): Dynamic {
     value.getServerSnapshot,
   );
 }
-function usePlatform(): Dynamic {
+
+export function usePlatform(): RuntimePlatform {
   return (0, reactThemeRoot.useContext)(PlatformContext) ?? "web";
 }
-function useLocale(): Dynamic {
+
+export function useLocale(): string | undefined {
   return (0, reactThemeRoot.useContext)(LocaleContext);
 }
-function useCdsFont(): Dynamic {
+
+export function useCdsFont(): string | null | undefined {
   return (0, reactThemeRoot.useContext)(FontContext);
 }
-function monoFontOverrideStyle(fontMono?: string | null): DesignStyle {
+
+export function monoFontOverrideStyle(fontMono?: string | null): DesignStyle {
   if (fontMono === null)
     return {
       "--cds-font-mono-override": "initial",
@@ -265,10 +354,12 @@ function monoFontOverrideStyle(fontMono?: string | null): DesignStyle {
       }
     : {};
 }
-function usePageBackground(): Dynamic {
+
+export function usePageBackground(): string | undefined {
   return (0, reactThemeRoot.useContext)(PageBackgroundContext);
 }
-function pageBackgroundStyle(pageBackground?: string): DesignStyle {
+
+export function pageBackgroundStyle(pageBackground?: string): DesignStyle {
   return pageBackground
     ? {
         "--cds-page-bg": isBackgroundToken(pageBackground)
@@ -278,101 +369,109 @@ function pageBackgroundStyle(pageBackground?: string): DesignStyle {
       }
     : {};
 }
-function isFillBackgroundToken(token: string): boolean {
+
+export function isFillBackgroundToken(token: string): boolean {
   return isBackgroundToken(token) && token.startsWith("fill-");
 }
-function sanitizeBackgroundValue(cssValue: string): string {
+
+export function sanitizeBackgroundValue(cssValue: string): string {
   return cssValue.replaceAll(/[\u0000-\u001f\u007f;{}*]/g, "");
 }
-function isBackgroundToken(token: string): boolean {
+
+export function isBackgroundToken(token: string): boolean {
   return ThemeRootSurface0Surface1Surface2Set.has(token);
 }
-function useExperimentalSettings(): Dynamic {
+
+export function useExperimentalSettings(): string | undefined {
   return (0, reactThemeRoot.useContext)(ExperimentalSettingsContext);
 }
-function useCdsRootElement(): Dynamic {
+
+export function useCdsRootElement(): HTMLElement | undefined {
   return (0, reactThemeRoot.useContext)(RootElementContext);
 }
-function useOverlayRoot(): Dynamic {
-  let value: Dynamic = (0, reactThemeRoot.useContext)(RootElementContext),
-    overlayRoot: Dynamic = (0, reactThemeRoot.useContext)(OverlayRootContext),
-    hasRootPresence: Dynamic = (0, reactThemeRoot.useContext)(RootPresenceContext);
+
+export function useOverlayRoot(): HTMLElement | undefined {
+  let value = (0, reactThemeRoot.useContext)(RootElementContext),
+    overlayRoot = (0, reactThemeRoot.useContext)(OverlayRootContext),
+    hasRootPresence = (0, reactThemeRoot.useContext)(RootPresenceContext);
   return value ?? (hasRootPresence ? undefined : overlayRoot);
 }
-function useCdsWindow(): Dynamic {
+
+export function useCdsWindow(): BrowserWindow | undefined {
   return getOwnerWindow(
     (0, reactThemeRoot.useContext)(RootElementContext),
-  );
+  ) as BrowserWindow | undefined;
 }
-function CdsRoot({
-  density: density,
-  mode: mode,
-  platform: platform,
-  font: font,
-  fontMono: fontMono,
-  pageBackground: pageBackground,
-  locale: locale,
-  router: router,
-  labels: labels,
-  experimental: experimental,
-  render: render,
-  className: className,
-  children: children,
-}: Dynamic): Dynamic {
+
+export function CdsRoot({
+  density,
+  mode,
+  platform,
+  font,
+  fontMono,
+  pageBackground,
+  locale,
+  router,
+  labels,
+  experimental,
+  render,
+  className,
+  children,
+}: CdsRootProps): React.ReactElement {
   useUiLocale();
-  let value: Dynamic = (0, reactThemeRoot.useContext)(DensityContext),
-    inheritedPlatform: Dynamic = (0, reactThemeRoot.useContext)(PlatformContext),
-    inheritedLocale: Dynamic = (0, reactThemeRoot.useContext)(LocaleContext),
-    inheritedPageBackground: Dynamic = (0, reactThemeRoot.useContext)(LabelsContext),
-    inheritedRouter: Dynamic = useLinkRouter(),
-    inheritedLabelResolver: Dynamic = (0, reactThemeRoot.useContext)(
+  let value = (0, reactThemeRoot.useContext)(DensityContext),
+    inheritedPlatform = (0, reactThemeRoot.useContext)(PlatformContext),
+    inheritedLocale = (0, reactThemeRoot.useContext)(LocaleContext),
+    inheritedPageBackground = (0, reactThemeRoot.useContext)(LabelsContext),
+    inheritedRouter = useLinkRouter(),
+    inheritedLabelResolver = (0, reactThemeRoot.useContext)(
       LabelsProviderContext,
     ),
-    inheritedDensityOverride: Dynamic = (0, reactThemeRoot.useContext)(themeDensityOverrideContext),
-    densityOverride: Dynamic = experimental?.densityOverride ?? inheritedDensityOverride,
-    resolvedDensity: Dynamic = densityOverride ?? density ?? value,
-    resolvedRouter: Dynamic = router ?? inheritedRouter,
-    mergedLabels: Dynamic = (0, reactThemeRoot.useMemo)(
-      (): Dynamic =>
+    inheritedDensityOverride = (0, reactThemeRoot.useContext)(themeDensityOverrideContext),
+    densityOverride = experimental?.densityOverride ?? inheritedDensityOverride,
+    resolvedDensity: Density = densityOverride ?? density ?? value,
+    resolvedRouter = router ?? inheritedRouter,
+    mergedLabels = (0, reactThemeRoot.useMemo)(
+      (): LabelResolver | undefined =>
         labels && inheritedLabelResolver
           ? (
-              key?: Dynamic,
-              fallback?: Dynamic,
-              values?: Dynamic,
-            ): Dynamic =>
+              key: string,
+              fallback: string,
+              values?: Record<string, string | number>,
+            ): string | undefined =>
               labels(key, fallback, values) ||
               inheritedLabelResolver(key, fallback, values)
           : (labels ?? inheritedLabelResolver),
       [labels, inheritedLabelResolver],
     ),
-    inheritedNaturalImageTiles: Dynamic = (0, reactThemeRoot.useContext)(ThemeRootContext),
-    naturalImageTiles: Dynamic = experimental?.naturalImageTiles ?? inheritedNaturalImageTiles;
+    inheritedNaturalImageTiles = (0, reactThemeRoot.useContext)(ThemeRootContext),
+    naturalImageTiles = experimental?.naturalImageTiles ?? inheritedNaturalImageTiles;
   useMobileSheetPreload(inheritedLocale === undefined, useCdsWindow());
-  let resolvedFont: Dynamic = font ?? inheritedLocale ?? "anthropic",
-    inheritedFontMono: Dynamic = (0, reactThemeRoot.useContext)(FontContext),
-    resolvedFontMono: Dynamic =
+  let resolvedFont: string = font ?? inheritedLocale ?? "anthropic",
+    inheritedFontMono = (0, reactThemeRoot.useContext)(FontContext),
+    resolvedFontMono: string | null | undefined =
       fontMono === null
         ? null
         : ((fontMono?.trim() ? fontMono.trim() : undefined) ?? inheritedFontMono),
-    pageBackgroundAttribute: Dynamic = pageBackground ?? inheritedPageBackground,
-    inheritedPageBackgroundContext: Dynamic = (0, reactThemeRoot.useContext)(PageBackgroundContext),
-    styledPageBackground: Dynamic = pageBackground ?? inheritedPageBackgroundContext,
-    inheritedExperimentalSettings: Dynamic = (0, reactThemeRoot.useContext)(
+    pageBackgroundAttribute: string | undefined = pageBackground ?? inheritedPageBackground,
+    inheritedPageBackgroundContext = (0, reactThemeRoot.useContext)(PageBackgroundContext),
+    styledPageBackground: string | undefined = pageBackground ?? inheritedPageBackgroundContext,
+    inheritedExperimentalSettings = (0, reactThemeRoot.useContext)(
       ExperimentalSettingsContext,
     ),
-    trimmedLocale: Dynamic = locale?.trim() ? locale.trim() : undefined,
-    resolvedExperimentalSettings: Dynamic = trimmedLocale ?? inheritedExperimentalSettings,
-    detectedPlatform: Dynamic = (0, reactThemeRoot.useSyncExternalStore)(
+    trimmedLocale = locale?.trim() ? locale.trim() : undefined,
+    resolvedExperimentalSettings = trimmedLocale ?? inheritedExperimentalSettings,
+    detectedPlatform = (0, reactThemeRoot.useSyncExternalStore)(
       ThemeRootHandler,
       detectRuntimePlatform,
       ThemeRootDefaultText,
     ),
-    resolvedPlatform: Dynamic = platform ?? inheritedPlatform ?? detectedPlatform,
-    rootRef: Dynamic = (0, reactThemeRoot.useRef)(null),
-    inheritedColorModeStore: Dynamic = (0, reactThemeRoot.useContext)(ColorModeContext),
-    ownsColorMode: Dynamic = mode !== undefined || inheritedColorModeStore === undefined,
-    [colorModeState, setColorModeState]: Dynamic = (0, reactThemeRoot.useState)(
-      (): Dynamic =>
+    resolvedPlatform: RuntimePlatform = platform ?? inheritedPlatform ?? detectedPlatform,
+    rootRef = (0, reactThemeRoot.useRef)<HTMLElement | null>(null),
+    inheritedColorModeStore = (0, reactThemeRoot.useContext)(ColorModeContext),
+    ownsColorMode = mode !== undefined || inheritedColorModeStore === undefined,
+    [colorModeState, setColorModeState] = (0, reactThemeRoot.useState)(
+      (): ColorModeState | null =>
         ownsColorMode
           ? {
               mode: mode,
@@ -380,8 +479,8 @@ function CdsRoot({
             }
           : null,
     ),
-    reusedColorModeStore: Dynamic = ownsColorMode ? undefined : inheritedColorModeStore,
-    colorModeStore: Dynamic;
+    reusedColorModeStore = ownsColorMode ? undefined : inheritedColorModeStore,
+    colorModeStore: ColorModeStore;
   reusedColorModeStore !== undefined
     ? (colorModeStore = reusedColorModeStore)
     : colorModeState !== null && colorModeState.mode === mode
@@ -391,37 +490,37 @@ function CdsRoot({
           mode: mode,
           scope: colorModeStore,
         }));
-  useIsomorphicLayoutEffect((): Dynamic => {
+  useIsomorphicLayoutEffect((): void => {
     observeDocumentInput(rootRef.current?.ownerDocument);
   }, []);
-  useIsomorphicLayoutEffect((): Dynamic => {
+  useIsomorphicLayoutEffect((): (() => void) | undefined => {
     if (ownsColorMode) {
       colorModeStore.setElement(rootRef.current);
-      return (): Dynamic => colorModeStore.setElement(null);
+      return (): void => colorModeStore.setElement(null);
     }
   }, [ownsColorMode, colorModeStore]);
-  let experimentalTheme: Dynamic = useExperimentalTheme(
+  let experimentalTheme = useExperimentalTheme(
       experimental?.theme,
       rootRef,
     ),
-    colorModeAttribute: Dynamic = (0, reactThemeRoot.useSyncExternalStore)(
+    colorModeAttribute: string | undefined = (0, reactThemeRoot.useSyncExternalStore)(
       colorModeStore.subscribe,
       ownsColorMode ? colorModeStore.getAttrSnapshot : colorModeStore.getSnapshot,
       ownsColorMode ? colorModeStore.getServerAttrSnapshot : colorModeStore.getServerSnapshot,
     );
-  (0, reactThemeRoot.useEffect)((): Dynamic => {}, [trimmedLocale]);
-  let flag: Dynamic = false;
-  (0, reactThemeRoot.useEffect)((): Dynamic => {}, [flag]);
-  (0, reactThemeRoot.useEffect)((): Dynamic => {}, []);
-  let renderProp: Dynamic = render;
+  (0, reactThemeRoot.useEffect)((): void => {}, [trimmedLocale]);
+  let flag = false;
+  (0, reactThemeRoot.useEffect)((): void => {}, [flag]);
+  (0, reactThemeRoot.useEffect)((): void => {}, []);
+  let renderProp: React.ReactNode = render;
   typeof renderProp == "object" &&
     renderProp !== null &&
-    renderProp.$$typeof === Symbol.for("react.lazy") &&
+    (renderProp as { $$typeof?: symbol }).$$typeof === Symbol.for("react.lazy") &&
     (renderProp = reactThemeRoot.Children.toArray(renderProp)[0]);
-  let isHtmlRender: Dynamic =
+  let isHtmlRender =
       (0, reactThemeRoot.isValidElement)(renderProp) && renderProp.type === "html",
-    renderedRoot: Dynamic = npm_useRender_LL({
-      render: renderProp,
+    renderedRoot = npm_useRender_LL({
+      render: renderProp as React.ReactElement | undefined,
       defaultTagName: "div",
       ref: rootRef,
       props: {
@@ -473,141 +572,34 @@ function CdsRoot({
     </DensityContext.Provider>
   );
 }
-export {
-  CdsRoot,
-  ColorModeContext,
-  createColorModeStore,
-  defaultColorModeStore,
-  DensityContext,
-  DensityContextAlias,
-  ExperimentalSettingsContext,
-  FontContext,
-  getControlSizeRank,
-  getSizeAttribute,
-  initializeCdsRoot,
-  inspectCdsStylesheets,
-  isBackgroundToken,
-  isFillBackgroundToken,
-  jsxThemeRoot,
-  LabelsContext,
-  LocaleContext,
-  monoFontOverrideStyle,
-  OverlayRootContext,
-  PageBackgroundContext,
-  pageBackgroundStyle,
-  PlatformContext,
-  reactThemeRoot,
-  RootElementContext,
-  RootPresenceContext,
-  rootUsesCdsFont,
-  sanitizeBackgroundValue,
-  stylesheetsInspected,
-  ThemeRootCompactComfortableConfig,
-  ThemeRootContext,
-  themeDensityOverrideContext,
-  ThemeRootDefaultText,
-  ThemeRootFromEntriesValue,
-  ThemeRootHandler,
-  normalizeThemeModeSetting,
-  ThemeRootMediaQuery,
-  ThemeRootSurface0Surface1Surface2Set,
-  ThemeRootXsSmBaseConfig,
-  useCdsFont,
-  useCdsLabels,
-  useCdsRootElement,
-  useCdsWindow,
-  useColorMode,
-  useDensity,
-  useExperimentalSettings,
-  useLocale,
-  useOverlayRoot,
-  usePageBackground,
-  usePlatform,
-  useResolvedColorMode,
-};
+
+/** 根上下文与颜色模式 store 已提升为模块声明；保留初始化以计算色板映射并维持旧调用顺序。 */
+export function initializeCdsRoot(): void {
+  initializeAccentColorNames();
+  initializeDomInputObservation();
+  initializeMobileSheetPreload();
+  initializeHooksLayoutEffect();
+  initializeExperimentalTheme();
+  initializeClassNames();
+  initializeLabelsProviderContext();
+  initializePlatformRuntime();
+  initializeLinkRouter();
+  initializeDomOwnerWindow();
+  initializeNpm__base_ui_react_SY();
+  ThemeRootFromEntriesValue = Object.fromEntries(
+    accentColorNames.map(
+      (colorName) => [
+        `--cds-bg-tint-${colorName}`,
+        `var(--cds-bg-tint-${colorName}-opaque)`,
+      ],
+    ),
+  );
+}
+
 export function installCdsThemeRoot(): () => void {
   return () => {
-    initializeCdsRoot = initializeOnce((): Dynamic => {
-      "use client";
-
-      initializeAccentColorNames();
-      initializeDomInputObservation();
-      initializeMobileSheetPreload();
-      initializeHooksLayoutEffect();
-      initializeExperimentalTheme();
-      initializeClassNames();
-      initializeLabelsProviderContext();
-      initializePlatformRuntime();
-      initializeLinkRouter();
-      initializeDomOwnerWindow();
-      initializeNpm__base_ui_react_SY();
-      reactThemeRoot = toModuleNamespace(
-        load_react(),
-      );
-      jsxThemeRoot = toModuleNamespace(
-        load_react_jsx_runtime(),
-      );
-      ThemeRootHandler = (): Dynamic => (): Dynamic => {};
-      ThemeRootDefaultText = (): Dynamic => "web";
-      stylesheetsInspected = false;
-      ThemeRootCompactComfortableConfig = {
-        compact: 2,
-        comfortable: 4,
-      };
-      ThemeRootXsSmBaseConfig = {
-        xs: -2,
-        sm: -1,
-        base: 0,
-        lg: 1,
-      };
-      DensityContext = (0, reactThemeRoot.createContext)("comfortable");
-      DensityContextAlias = DensityContext;
-      ColorModeContext = (0, reactThemeRoot.createContext)(undefined);
-      defaultColorModeStore = {
-        setElement: (): Dynamic => {},
-        subscribe: (): Dynamic => (): Dynamic => {},
-        getSnapshot: (): Dynamic => {},
-        getServerSnapshot: (): Dynamic => {},
-        getAttrSnapshot: (): Dynamic => {},
-        getServerAttrSnapshot: (): Dynamic => {},
-        getSettingSnapshot: (): Dynamic => {},
-        getServerSettingSnapshot: (): Dynamic => {},
-      };
-      ThemeRootMediaQuery = "(prefers-color-scheme: dark)";
-      normalizeThemeModeSetting = (setting?: Dynamic): Dynamic =>
-        setting === "dark" || setting === "light"
-          ? setting
-          : setting === "auto" || setting === "system"
-            ? "system"
-            : undefined;
-      PlatformContext = (0, reactThemeRoot.createContext)(undefined);
-      LocaleContext = (0, reactThemeRoot.createContext)(undefined);
-      FontContext = (0, reactThemeRoot.createContext)(undefined);
-      LabelsContext = (0, reactThemeRoot.createContext)(undefined);
-      ThemeRootContext = (0, reactThemeRoot.createContext)(undefined);
-      themeDensityOverrideContext = (0, reactThemeRoot.createContext)(undefined);
-      PageBackgroundContext = (0, reactThemeRoot.createContext)(undefined);
-      ExperimentalSettingsContext = (0, reactThemeRoot.createContext)(
-        undefined,
-      );
-      RootElementContext = (0, reactThemeRoot.createContext)(undefined);
-      OverlayRootContext = (0, reactThemeRoot.createContext)(undefined);
-      RootPresenceContext = (0, reactThemeRoot.createContext)(false);
-      ThemeRootFromEntriesValue = Object.fromEntries(
-        accentColorNames.map(
-          (colorName?: Dynamic): Dynamic => [
-            `--cds-bg-tint-${colorName}`,
-            `var(--cds-bg-tint-${colorName}-opaque)`,
-          ],
-        ),
-      );
-      ThemeRootSurface0Surface1Surface2Set = new Set([
-        "surface-0",
-        "surface-1",
-        "surface-2",
-        "surface-3",
-        "fill-accent",
-      ]);
-    });
+    initializeCdsRoot();
   };
 }
+
+export { jsxThemeRoot, reactThemeRoot };

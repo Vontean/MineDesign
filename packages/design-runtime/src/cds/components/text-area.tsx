@@ -1,15 +1,15 @@
 import type { ForwardComponent, TextAreaProps } from "../../contracts/ui";
 import type * as React from "react";
+import * as reactComponentsTextArea from "react";
+import * as jsxComponentsTextArea from "react/jsx-runtime";
 /** Restored application module; prepare first, initialize in original order. */
 import { fieldBoxClassName, initializeFieldBoxClassNames } from "../button/button";
 import { initializeFieldContext, useFieldInvalid } from "../field/context";
 import { cn, initializeClassNames } from "../theme/class-names";
 import { getSizeAttribute, initializeCdsRoot } from "../theme/root";
-import { initializeNpm__base_ui_react_x7, load_react, load_react_jsx_runtime, npm_Field_qg } from "../../dependencies";
-import { initializeOnce, toModuleNamespace } from "../../module-helpers";
+import { initializeNpm__base_ui_react_x7, npm_Field_qg } from "../../dependencies";
+import { initializeOnce } from "../../module-helpers";
 
-var reactComponentsTextArea: typeof React;
-var jsxComponentsTextArea: typeof import("react/jsx-runtime");
 var TextArea: ForwardComponent<HTMLTextAreaElement, TextAreaProps>;
 var initializeComponentsTextArea: () => void;
 export {
@@ -27,12 +27,6 @@ export function installCdsComponentsTextArea(): () => void {
       initializeCdsRoot();
       initializeFieldBoxClassNames();
       initializeFieldContext();
-      reactComponentsTextArea = toModuleNamespace(
-        load_react(),
-      );
-      jsxComponentsTextArea = toModuleNamespace(
-        load_react_jsx_runtime(),
-      );
       initializeNpm__base_ui_react_x7();
       TextArea = (0, reactComponentsTextArea.forwardRef)<
         HTMLTextAreaElement,

@@ -9,16 +9,16 @@ import type {
   RadioRootProps,
 } from "../../contracts/ui";
 import type * as React from "react";
+import * as reactComponentsRadioGroup from "react";
+import * as jsxComponentsRadioGroup from "react/jsx-runtime";
 /** Restored application module; prepare first, initialize in original order. */
 import { initializeDomSelectionPrevention, withSelectionPrevention } from "../dom/selection-prevention";
 import { initializeFieldContext, isInsideField } from "../field/context";
 import { cn, initializeClassNames } from "../theme/class-names";
 import { getSizeAttribute, initializeCdsRoot } from "../theme/root";
-import { initializeNpm__base_ui_react_H5, initializeNpm__base_ui_react_jve, initializeNpm__base_ui_react_zve, initializeNpm_clsx_xh, load_react, load_react_jsx_runtime, npm_clsx_Ea, npm_LabelableProvider_NR as R_npm_LabelableProvider_NR, npm_Radio_iP, npm_RadioGroup_uF as R_npm_RadioGroup_uF } from "../../dependencies";
-import { initializeOnce, toModuleNamespace } from "../../module-helpers";
+import { initializeNpm__base_ui_react_H5, initializeNpm__base_ui_react_jve, initializeNpm__base_ui_react_zve, initializeNpm_clsx_xh, npm_clsx_Ea, npm_LabelableProvider_NR as R_npm_LabelableProvider_NR, npm_Radio_iP, npm_RadioGroup_uF as R_npm_RadioGroup_uF } from "../../dependencies";
+import { initializeOnce } from "../../module-helpers";
 
-var reactComponentsRadioGroup: typeof React;
-var jsxComponentsRadioGroup: typeof import("react/jsx-runtime");
 var radioGlyphClasses: string;
 var RadioGroupItem: ForwardComponent<HTMLButtonElement, RadioItemProps>;
 var radioItemClasses: string;
@@ -115,13 +115,7 @@ export function installCdsComponentsRadioGroup(): () => void {
       initializeCdsRoot();
       initializeDomSelectionPrevention();
       initializeFieldContext();
-      reactComponentsRadioGroup = toModuleNamespace(
-        load_react(),
-      );
       initializeNpm_clsx_xh();
-      jsxComponentsRadioGroup = toModuleNamespace(
-        load_react_jsx_runtime(),
-      );
       initializeNpm__base_ui_react_H5();
       initializeNpm__base_ui_react_zve();
       initializeNpm__base_ui_react_jve();

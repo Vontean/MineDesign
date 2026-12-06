@@ -4,16 +4,15 @@ import type {
   SurfaceProps,
 } from "../../contracts/ui";
 import type * as React from "react";
+import * as reactComponentsSurface from "react";
+import * as jsxComponentsSurface from "react/jsx-runtime";
 /** Restored application module; prepare first, initialize in original order. */
 import { popupSurfaceClassName } from "./icon";
 import { cn, initializeClassNames } from "../theme/class-names";
 import { initializeCdsRoot, PageBackgroundContext, pageBackgroundStyle, useResolvedColorMode } from "../theme/root";
 import { dangerFocusShadowTokens, focusShadowTokens, initializeThemeSurfaces, surfaceBackgroundTokens } from "../theme/surfaces";
-import { load_react, load_react_jsx_runtime } from "../../dependencies";
-import { initializeOnce, toModuleNamespace } from "../../module-helpers";
+import { initializeOnce } from "../../module-helpers";
 
-var reactComponentsSurface: typeof React;
-var jsxComponentsSurface: typeof import("react/jsx-runtime");
 var Surface: ForwardComponent<HTMLDivElement, SurfaceProps>;
 var initializeComponentsSurface: () => void;
 function surfaceFocusStyle(background?: string): DesignStyle {
@@ -39,12 +38,6 @@ export function installCdsComponentsSurface(): () => void {
       initializeClassNames();
       initializeCdsRoot();
       initializeThemeSurfaces();
-      reactComponentsSurface = toModuleNamespace(
-        load_react(),
-      );
-      jsxComponentsSurface = toModuleNamespace(
-        load_react_jsx_runtime(),
-      );
       Surface = (0, reactComponentsSurface.forwardRef)<
         HTMLDivElement,
         SurfaceProps

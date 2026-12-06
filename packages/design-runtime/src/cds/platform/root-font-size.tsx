@@ -515,14 +515,14 @@ function PopupSurface({
     mergedRef = useMergedRefs(ensureDocumentInputObserver, value),
     inheritedDensity: Density = useDensity(),
     effectiveDensity: Density | (string & {}) = density ?? inheritedDensity,
-    colorMode: string = useColorMode(),
+    colorMode: string | undefined = useColorMode(),
     themeId: string | undefined = useThemeId(),
     platform: string = usePlatform(),
-    locale: string = useLocale(),
-    cdsFont: string | undefined = useCdsFont(),
+    locale: string | undefined = useLocale(),
+    cdsFont: string | null | undefined = useCdsFont(),
     cdsLabels = useCdsLabels(),
-    inheritedPageBackground: SurfaceBackground | undefined = usePageBackground(),
-    effectivePageBackground: SurfaceBackground | (string & {}) | undefined = surface ?? inheritedPageBackground,
+    inheritedPageBackground: string | undefined = usePageBackground(),
+    effectivePageBackground: string | undefined = surface ?? inheritedPageBackground,
     surfaceStyle: DesignStyle | undefined =
       effectivePageBackground || cdsFont !== undefined || style
         ? {
@@ -559,7 +559,7 @@ function PopupSurface({
           : undefined
       }
     >
-      <DensityContextAlias.Provider value={effectiveDensity}>
+      <DensityContextAlias.Provider value={effectiveDensity as Density}>
         <PageBackgroundContext.Provider value={effectivePageBackground}>
           <RootPresenceContext.Provider value={true}>
             <DisabledContext.Provider value={false}>

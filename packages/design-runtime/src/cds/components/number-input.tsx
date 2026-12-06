@@ -2,15 +2,14 @@ import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../../ui-locale.ts';
 import type { TabMenuItem, TabsListMenuProps } from "../../contracts/ui";
 import type * as React from "react";
+import * as reactTabsListMenu from "react";
+import * as jsxTabsListMenu from "react/jsx-runtime";
 /** Restored application module; prepare first, initialize in original order. */
 import { initializeHooksLayoutEffect, useIsomorphicLayoutEffect } from "../hooks/layout-effect";
 import { initializeMenuComponents, MenuMenuAssignValue } from "../menu/menu";
 import { initializeFlipIndicatorContext, TabsMenuLabelValue, TabsMenuTriggerValue, useFlipIndicatorContext } from "../switch/context";
-import { load_react, load_react_jsx_runtime } from "../../dependencies";
-import { initializeOnce, toModuleNamespace } from "../../module-helpers";
+import { initializeOnce } from "../../module-helpers";
 
-var reactTabsListMenu: typeof React;
-var jsxTabsListMenu: typeof import("react/jsx-runtime");
 var RoleTabValue: string;
 var TabsListMenuLabel: string;
 var initializeTabsListMenu: () => void;
@@ -257,12 +256,6 @@ export function installCdsComponentsNumberInput(): () => void {
       initializeHooksLayoutEffect();
       initializeMenuComponents();
       initializeFlipIndicatorContext();
-      reactTabsListMenu = toModuleNamespace(
-        load_react(),
-      );
-      jsxTabsListMenu = toModuleNamespace(
-        load_react_jsx_runtime(),
-      );
       RoleTabValue = '[role="tab"]';
       TabsListMenuLabel =
         '[aria-hidden="true"], [hidden], [data-cds-disabled-reason], [role="img"], svg, .sr-only';
