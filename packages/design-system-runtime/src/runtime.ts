@@ -10,7 +10,6 @@ import { installUiSurfaces } from "./ui/surfaces";
 import { installUiTextInput } from "./ui/text-input";
 import { installUiTextInputOverlay } from "./ui/text-input-overlay";
 import { installUiAdaptiveSheets } from "./ui/adaptive-sheets";
-import { installUiPopover } from "./ui/popover";
 import { installUiTextArea } from "./ui/text-area";
 import { installUiBadges } from "./ui/badges";
 import { installUiIcons } from "./ui/icons";
@@ -56,7 +55,6 @@ export function createDesignSystemRuntime(
     installUiTextInput(),
     installUiTextInputOverlay(),
     installUiAdaptiveSheets(),
-    installUiPopover(),
     installUiTextArea(),
     installUiBadges(),
     installUiIcons(),
