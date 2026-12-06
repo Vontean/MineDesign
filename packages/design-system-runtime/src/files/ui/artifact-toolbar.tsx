@@ -21,8 +21,8 @@ import { Tooltip, TooltipGroup } from "@minedesign/cds/tooltip/tooltip";
 import { designSystemTooltipVariants } from "@minedesign/cds/editor-variants/tooltip";
 import { Button } from "../../ui/buttons";
 import { Icon } from "../../ui/interactions";
-import { CdsRoot, surfaceBackgroundContext } from "../../ui/overlays";
-import { useResolvedColorMode } from "@minedesign/cds/theme/root";
+import { CdsRoot, useResolvedColorMode } from "@minedesign/cds/theme/root";
+import { designSystemCdsRootVariants } from "@minedesign/cds/editor-variants/root";
 import { joinClassNames } from "../../ui/property-icons";
 import { collectFocusableDescendants, suppressEnterClicksUntilRelease } from "../../ui/property-popover";
 import { useCoarsePointer } from "../../ui/select";
@@ -752,7 +752,6 @@ function ToolbarSurface({
       <Surface
         elevation={PANEL_ELEVATION}
         colorMode={useResolvedColorMode()}
-        backgroundContext={surfaceBackgroundContext}
         {...remainingProps}
       />
     );
@@ -883,6 +882,7 @@ function ArtifactToolbar({
   }, []);
   return (
     <CdsRoot
+      {...designSystemCdsRootVariants}
       density={toolbarDensity}
       render={
         <header

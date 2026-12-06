@@ -10,7 +10,8 @@ import { BLOCK_FILE_DROP_HANDLERS } from "./shadows";
 import { toModuleNamespace } from "../module-helpers";
 import { ConfirmationDialog } from "@minedesign/cds/dialog/dialog";
 import { designSystemConfirmationDialogRole, designSystemConfirmationDialogWordBreak, designSystemDialogBackdropBlur, designSystemDialogFooterDisabledReasonStack } from "@minedesign/cds/editor-variants/overlays";
-import { CdsRoot } from "../ui/overlays";
+import { CdsRoot } from "@minedesign/cds/theme/root";
+import { designSystemCdsRootVariants } from "@minedesign/cds/editor-variants/root";
 
 const jsxConfirmDialog: typeof import("react/jsx-runtime") = toModuleNamespace(
   loadJsxNamespace(),
@@ -26,7 +27,7 @@ function ConfirmRemoveDialog({
   useUiLocale();
   return (
     <div className={"contents"} {...BLOCK_FILE_DROP_HANDLERS}>
-      <CdsRoot density={"compact"} className={"contents"}>
+      <CdsRoot {...designSystemCdsRootVariants} density={"compact"} className={"contents"}>
         <ConfirmationDialog
           backdropBlur={designSystemDialogBackdropBlur}
           dismissible={true}

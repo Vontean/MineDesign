@@ -24,8 +24,9 @@ import { initializeOnce, toModuleNamespace } from "../module-helpers";
 import { asElement, useStableCallback } from "@minedesign/cds/hooks/stable-callback";
 import { ensureDocumentInputObserver } from "@minedesign/cds/dom/input-observation";
 import { useIsomorphicLayoutEffect } from "@minedesign/cds/hooks/layout-effect";
-import { createSafeMutationObserver, initializeDocumentFont, initializeElementAccess, initializeFeatureFlags, initializeSafeObservers, initializeThemeTokenManifest, SHEET_SCROLL_ATTRIBUTE, themeTokenManifest, useDocumentFont, useFeatureFlagAttribute } from "./foundation";
-import { initializeCdsRoot, MAX_OVERLAY_OWNER_DEPTH, overlayOwnerResolvers, useDensity } from "./overlays";
+import { createSafeMutationObserver, initializeElementAccess, initializeThemeTokenManifest, SHEET_SCROLL_ATTRIBUTE, themeTokenManifest } from "./foundation";
+import { initializeCdsRoot, MAX_OVERLAY_OWNER_DEPTH, overlayOwnerResolvers } from "./overlays";
+import { useDensity } from "@minedesign/cds/theme/root";
 
 var classMergeThemeKeys: D.ThemeTokenManifest["themeKeys"];
 var classMergeTypographyScale: string[];

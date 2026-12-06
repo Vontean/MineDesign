@@ -2,14 +2,9 @@ import { useUiLocale } from '../ui-locale.ts';
 import type * as Overlays from "../contracts/overlays";
 import type * as React from "react";
 import type {
-  MediaQueryWindow,
-  ExternalStore,
-  CoarsePointerStore,
   SafeObserver,
   SafeResizeObserver,
   SafeMutationObserver,
-  DocumentFont,
-  BrowserWindow,
   SheetState,
   SheetParentState,
   ThemeClassGroup,
@@ -19,74 +14,12 @@ import type {
 /** Restored application module; prepare first, initialize in original order. */
 import { loadJsxNamespace, loadReactNamespace } from "../dependencies";
 import { initializeOnce, toModuleNamespace } from "../module-helpers";
-import { initializeCdsRoot, useRootWindow } from "./overlays";
+import { initializeCdsRoot } from "./overlays";
 import { asElement } from "@minedesign/cds/hooks/stable-callback";
 
-import { set_accentColorNames } from "../module-helpers";
-const initializeAccentColors: () => void = initializeOnce(() => {
-  set_accentColorNames([
-    "red",
-    "orange",
-    "yellow",
-    "green",
-    "aqua",
-    "blue",
-    "violet",
-    "magenta",
-  ]);
-});
-const COARSE_POINTER_QUERY_rG: string = "(pointer: coarse)";
-var coarsePointerStores: WeakMap<MediaQueryWindow, CoarsePointerStore>;
-const initializeCoarsePointerStores: () => void = initializeOnce(() => {
-  coarsePointerStores = new WeakMap();
-});
 const initializeErrorReporting: () => void = () => {};
 const initializeSafeObservers: () => void = initializeOnce(() => {
   initializeErrorReporting();
-});
-var reactDocumentFont: typeof React;
-var supportedFonts: Record<DocumentFont, boolean>;
-function isSupportedFont(font: string): font is DocumentFont {
-  return Object.hasOwn(supportedFonts, font);
-}
-function readDocumentFont(): DocumentFont | undefined {
-  if (typeof document === "undefined") {
-    return;
-  }
-  let attribute = document.documentElement.getAttribute("data-font");
-  if (attribute !== null && isSupportedFont(attribute)) {
-    return attribute;
-  } else {
-    return undefined;
-  }
-}
-const subscribeFontNoop: ExternalStore<DocumentFont | undefined>["subscribe"] = () => () => {
-  return;
-};
-const getUndefinedFontSnapshot: () => undefined = () => {
-  return;
-};
-const initializeDocumentFont: () => void = initializeOnce(() => {
-  initializeSafeObservers();
-  reactDocumentFont = toModuleNamespace(
-    loadReactNamespace(),
-    1,
-  );
-  supportedFonts = {
-    anthropic: true,
-    system: true,
-  };
-});
-var reactFeatureFlags: typeof React;
-var featureFlagContext: React.Context<string | undefined>;
-const initializeFeatureFlags: () => void = initializeOnce(() => {
-  reactFeatureFlags = toModuleNamespace(
-    loadReactNamespace(),
-    1,
-  );
-  featureFlagContext = reactFeatureFlags.createContext<
-    string | undefined
-  >(undefined);
 });
 var transitionRunner: TransitionRunner | undefined;
 const initializeTransitionRunner: () => void = () => {};
@@ -228,133 +161,6 @@ const initializeThemeTokenManifest: () => void = initializeOnce(() => {
     themeKeys: themeTokenKeys,
   };
 });
-function resolveWindow(
-  windowOverride?: MediaQueryWindow,
-): MediaQueryWindow | undefined {
-  return (
-    windowOverride ?? (typeof window === "undefined" ? undefined : window)
-  );
-}
-function addMediaQueryListener(
-  mediaQuery: MediaQueryList,
-  listener: () => void,
-): void {
-  mediaQuery.addEventListener?.("change", listener);
-}
-function removeMediaQueryListener(
-  mediaQuery: MediaQueryList,
-  listener: () => void,
-): void {
-  mediaQuery.removeEventListener?.("change", listener);
-}
-function notifySubscribers(subscribers: Set<() => void>): void {
-  let errors: unknown[] = [];
-  for (let value of Array.from(subscribers)) {
-    try {
-      if (subscribers.has(value)) {
-        value();
-      }
-    } catch (error: unknown) {
-      errors.push(error);
-    }
-  }
-  if (errors.length > 0) {
-    throw errors[0];
-  }
-}
-function createCoarsePointerStore(
-  windowObject: MediaQueryWindow,
-  previousStore: CoarsePointerStore | undefined,
-): CoarsePointerStore {
-  let subscribers = previousStore?.subscribers ?? new Set(),
-    mediaQuery = windowObject.matchMedia(COARSE_POINTER_QUERY_rG),
-    store: CoarsePointerStore = {
-      source: windowObject.matchMedia,
-      list: mediaQuery,
-      coarse: mediaQuery.matches,
-      subscribers: subscribers,
-      onListChange: () => {
-        store.coarse = mediaQuery.matches;
-        notifySubscribers(subscribers);
-      },
-    };
-  if (subscribers.size > 0) {
-    if (previousStore !== undefined) {
-      removeMediaQueryListener(
-        previousStore.list,
-        previousStore.onListChange,
-      );
-    }
-    addMediaQueryListener(mediaQuery, store.onListChange);
-    if (
-      previousStore !== undefined &&
-      previousStore.coarse !== store.coarse
-    ) {
-      queueMicrotask(() => notifySubscribers(subscribers));
-    }
-  } else {
-    queueMicrotask(() => {
-      if (
-        subscribers.size === 0 &&
-        coarsePointerStores.get(windowObject) === store
-      ) {
-        coarsePointerStores.delete(windowObject);
-      }
-    });
-  }
-  coarsePointerStores.set(windowObject, store);
-  return store;
-}
-function getCoarsePointerSnapshot(
-  windowOverride?: MediaQueryWindow,
-): boolean {
-  let windowObject = resolveWindow(windowOverride);
-  if (typeof windowObject?.matchMedia !== "function") {
-    return false;
-  }
-  let store = coarsePointerStores.get(windowObject);
-  if (store === undefined || store.source !== windowObject.matchMedia) {
-    return createCoarsePointerStore(windowObject, store).coarse;
-  }
-  if (store.subscribers.size === 0) {
-    store.coarse = store.list.matches;
-  }
-  return store.coarse;
-}
-function subscribeCoarsePointer(
-  listener: () => void,
-  windowOverride?: MediaQueryWindow,
-): () => void {
-  let windowObject = resolveWindow(windowOverride);
-  if (typeof windowObject?.matchMedia !== "function") {
-    return () => {
-      return;
-    };
-  }
-  let previousStore = coarsePointerStores.get(windowObject),
-    store =
-      previousStore !== undefined &&
-      previousStore.source === windowObject.matchMedia
-        ? previousStore
-        : createCoarsePointerStore(windowObject, previousStore),
-    { subscribers: subscribers } = store;
-  if (subscribers.size === 0) {
-    addMediaQueryListener(store.list, store.onListChange);
-    store.coarse = store.list.matches;
-  }
-  let notify = () => listener();
-  subscribers.add(notify);
-  return () => {
-    if (!subscribers.delete(notify) || subscribers.size > 0) {
-      return;
-    }
-    let entry = coarsePointerStores.get(windowObject);
-    if (entry?.subscribers === subscribers) {
-      removeMediaQueryListener(entry.list, entry.onListChange);
-      coarsePointerStores.delete(windowObject);
-    }
-  };
-}
 function reportAsyncError(error: unknown): void {
   if (typeof reportError === "function") {
     reportError(error);
@@ -435,71 +241,6 @@ function createSafeMutationObserver(
     takeRecords: () => safeObserver.observer?.takeRecords() ?? [],
   };
 }
-function createFontAttributeStore(): ExternalStore<DocumentFont | undefined> {
-  let value: DocumentFont | undefined,
-    flag = false,
-    callback = () => {
-      let previousFont = value;
-      value = readDocumentFont();
-      flag = true;
-      return value !== previousFont;
-    };
-  return {
-    subscribe: (listener: () => void) => {
-      if (typeof MutationObserver === "undefined") {
-        return () => {
-          return;
-        };
-      }
-      let fontObserver = createSafeMutationObserver(MutationObserver, () => {
-        if (callback()) {
-          listener();
-        }
-      });
-      fontObserver.observe(document.documentElement, {
-        attributes: true,
-        attributeFilter: ["data-font"],
-      });
-      if (callback()) {
-        queueMicrotask(listener);
-      }
-      return () => {
-        fontObserver.disconnect();
-        flag = false;
-      };
-    },
-    getSnapshot: () => {
-      if (!flag) {
-        callback();
-      }
-      return value;
-    },
-  };
-}
-function useDocumentFont(enabled?: boolean): DocumentFont | undefined {
-  let [store] = reactDocumentFont.useState(createFontAttributeStore);
-  return reactDocumentFont.useSyncExternalStore(
-    enabled ? store.subscribe : subscribeFontNoop,
-    enabled ? store.getSnapshot : getUndefinedFontSnapshot,
-    getUndefinedFontSnapshot,
-  );
-}
-function useFeatureFlagAttribute(): string | undefined {
-  return reactFeatureFlags.useContext(featureFlagContext);
-}
-function mergeFeatureFlagNames(
-  existingNames: string | undefined,
-  additionalNames: readonly string[] | undefined,
-): string | undefined {
-  if (!additionalNames?.length) {
-    return existingNames;
-  }
-  let names = new Set(existingNames?.split(" "));
-  for (let value of additionalNames) {
-    names.add(value);
-  }
-  return [...names].sort().join(" ");
-}
 function runWithTransition<Value>(
   transitionName: string,
   operation: () => Promise<Value>,
@@ -515,13 +256,6 @@ function runWithTransition<Value>(
       value instanceof Error ? value : Error(String(value)),
     );
   }
-}
-function getResizeObserverConstructor(
-  element?: Element | null,
-): typeof ResizeObserver | undefined {
-  return (
-    element?.ownerDocument.defaultView as BrowserWindow | null | undefined
-  )?.ResizeObserver;
 }
 function isEditableElement(element: Element | null | undefined): boolean {
   if (element === null || element === undefined) {
@@ -565,26 +299,12 @@ function isReducedMotion(): boolean {
   );
 }
 export {
-  addMediaQueryListener,
-  COARSE_POINTER_QUERY_rG,
-  coarsePointerStores,
-  createCoarsePointerStore,
-  createFontAttributeStore,
   createSafeMutationObserver,
   createSafeObserver,
   createSafeResizeObserver,
   defaultSheetState,
-  featureFlagContext,
-  getCoarsePointerSnapshot,
-  getResizeObserverConstructor,
-  getUndefinedFontSnapshot,
-  initializeAccentColors,
   initializeAdaptiveSheets,
-  initializeCoarsePointerStores,
-  initializeDocumentFont,
   initializeElementAccess,
-  initializeErrorReporting,
-  initializeFeatureFlags,
   initializeIconSupport,
   initializeOverlayActions,
   initializeReducedMotion,
@@ -594,36 +314,20 @@ export {
   invokeAndReportError,
   isEditableElement,
   isReducedMotion,
-  isSupportedFont,
-  mergeFeatureFlagNames,
-  notifySubscribers,
-  reactFeatureFlags,
   reactAdaptiveSheets,
-  reactDocumentFont,
   reactOverlayActions,
   reactReducedMotion,
-  readDocumentFont,
   REDUCED_MOTION_ATTRIBUTE,
   REDUCED_MOTION_QUERY,
-  removeMediaQueryListener,
-  reportAsyncError,
   ResetSheetContexts,
-  resolveWindow,
-  runWithTransition,
   SHEET_SCROLL_ATTRIBUTE,
   sheetCoverContext,
   sheetFrameContext,
   sheetParentContext,
   sheetStateContext,
-  subscribeCoarsePointer,
-  subscribeFontNoop,
-  supportedFonts,
   THEME_TOKEN_SCHEMA_DESCRIPTION,
   themeTokenKeys,
   themeTokenManifest,
-  transitionRunner,
   typographyScaleNames,
   typographyWeightNames,
-  useDocumentFont,
-  useFeatureFlagAttribute,
 };

@@ -13,8 +13,8 @@ import { designSystemShortcutVariants } from "@minedesign/cds/editor-variants/sh
 import { Counter } from "@minedesign/cds/components/counter";
 import { Button } from "./buttons";
 import { Icon } from "./interactions";
-import { CdsRoot, surfaceBackgroundContext } from "./overlays";
-import { useResolvedColorMode } from "@minedesign/cds/theme/root";
+import { CdsRoot, useResolvedColorMode } from "@minedesign/cds/theme/root";
+import { designSystemCdsRootVariants } from "@minedesign/cds/editor-variants/root";
 import { TEXT_EDITABLE_SELECTOR, ToolbarTooltipSideContext } from "./property-focus";
 import { joinClassNames } from "./property-icons";
 import { COARSE_POINTER_QUERY, useCoarsePointer } from "./select";
@@ -1137,12 +1137,12 @@ function ToolbarStrip({
   }, [surface]);
   return (
     <CdsRoot
+      {...designSystemCdsRootVariants}
       density={surface === "popover" && value ? "comfortable" : "compact"}
       render={
         <Surface
           elevation={POPOVER_ELEVATION}
           colorMode={useResolvedColorMode()}
-          backgroundContext={surfaceBackgroundContext}
           role={"toolbar"}
           data-mc-strip={""}
           data-mc-surface={surface}

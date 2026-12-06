@@ -26,7 +26,8 @@ import { Alert } from "@minedesign/cds/components/counter";
 import { designSystemCalloutVariants } from "@minedesign/cds/editor-variants/callout";
 import { Icon } from "../ui/interactions";
 import { PropertyNumberInput } from "../ui/number-controls";
-import { CdsRoot } from "../ui/overlays";
+import { CdsRoot } from "@minedesign/cds/theme/root";
+import { designSystemCdsRootVariants } from "@minedesign/cds/editor-variants/root";
 import { PropertyPopover, PropertyPopoverPanel, PropertyPopoverTrigger } from "../ui/property-popover-controls";
 import { Select } from "../ui/select";
 import { TextInput } from "@minedesign/cds/components/text-input";
@@ -774,7 +775,7 @@ function TypeStyleSpecimen({
         focusOnOpen={ref.current}
         className={"w-[17rem]"}
       >
-        {value ? (<CdsRoot density={"compact"} className={"contents"}>
+        {value ? (<CdsRoot {...designSystemCdsRootVariants} density={"compact"} className={"contents"}>
             <div
               role={"group"}
               aria-label={uiMessage("design-system.typography.textStyle", { subject: String(s.name) })}

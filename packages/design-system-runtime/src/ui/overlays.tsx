@@ -1,5 +1,4 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-import { CdsHostContexts } from "@minedesign/cds/theme/host-contexts";
 import { useUiLocale } from '../ui-locale.ts';
 import type * as Layers from "../contracts/layers";
 import type * as Dom from "../contracts/dom";
@@ -46,9 +45,9 @@ import { accentColorNames, initializeOnce, toModuleNamespace } from "../module-h
 import { asElement, useOptionalStableCallback, useStableCallback } from "@minedesign/cds/hooks/stable-callback";
 import { observeDocumentInput } from "@minedesign/cds/dom/input-observation";
 import { useIsomorphicLayoutEffect } from "@minedesign/cds/hooks/layout-effect";
-import { featureFlagContext, getCoarsePointerSnapshot, initializeAccentColors, initializeAdaptiveSheets, initializeCoarsePointerStores, initializeDocumentFont, initializeElementAccess, initializeFeatureFlags, initializeReducedMotion, initializeSafeObservers, isEditableElement, isReducedMotion, mergeFeatureFlagNames, sheetFrameContext, subscribeCoarsePointer, useDocumentFont, useFeatureFlagAttribute } from "./foundation";
+import { initializeAdaptiveSheets, initializeElementAccess, initializeReducedMotion, isEditableElement, isReducedMotion, sheetFrameContext } from "./foundation";
 import { LinkRouterContext, useLinkRouter } from "@minedesign/cds/links";
-import { ColorModeContext as colorModeStoreContext, createColorModeStore, useColorMode, type ColorModeStore } from "@minedesign/cds/theme/root";
+import { ColorModeContext as colorModeStoreContext, createColorModeStore, useCdsRootElement, useCdsWindow, useColorMode, type ColorModeStore } from "@minedesign/cds/theme/root";
 import { blurWithSafeRelatedTarget, cn, getOverlayOwnerAncestors, initializeClassNames, initializeExperimentalTheme, initializeKeyboardContextMenuFocus, initializeMenuContexts, initializeMenuScrollContent, initializeMergedRefs, initializeSafeBlur, initializeTextEntrySelector, initializeTranslations, menuRootIdentityContext, MenuScrollContent, registerOverlayOwner, TEXT_ENTRY_SELECTOR, themeStoreContext, translationContext, useExperimentalThemeStore, useKeyboardContextMenuInitialFocus, useMergedRefs } from "./interactions";
 
 var overlayOwnerResolvers: WeakMap<Element, () => FocusableElement | null>;
@@ -332,40 +331,7 @@ const initializeCdsLink: () => void = () => {};
 const initializeHrefWhitespace: () => void = () => {};
 const initializeLinkTargets: () => void = () => {};
 const initializeElementWindow: () => void = () => {};
-var reactCdsRoot: typeof React;
-var jsxCdsRoot: typeof import("react/jsx-runtime");
-const subscribePlatformNoop: (listener: () => void) => () => void = () => () => {};
-const getWebPlatformSnapshot: () => "web" = () => "web";
-const getCoarsePointerServerSnapshot: () => boolean = () => false;
-const subscribeRootCoarsePointer: (listener: () => void) => () => void = (listener: () => void) => {
-  let value = subscribeCoarsePointer(listener);
-  queueMicrotask(listener);
-  return value;
-};
-var hasMigratedHtmlFontSizing: boolean = false;
-var densitySizeIndices: Record<Density, number>;
-var controlSizeOffsets: Partial<Record<ControlSize, number>>;
-var densityContext: React.Context<Density>;
-var portalDensityContext: React.Context<Density>;
-var platformContext: React.Context<Layers.CdsPlatform | undefined>;
-var fontContext: React.Context<Layers.CdsFont | undefined>;
-var monospaceFontContext: React.Context<string | null | undefined>;
-var pageBackgroundContext: React.Context<string | undefined>;
-var naturalImageTilesContext: React.Context<boolean | undefined>;
-var densityOverrideContext: React.Context<Density | undefined>;
-var surfaceBackgroundContext: React.Context<string | undefined>;
-var localeContext: React.Context<string | undefined>;
-var rootElementContext: React.Context<HTMLElement | undefined>;
-var rootPortalContainerContext: React.Context<Layers.PortalContainer>;
-var isPortalRootContext: React.Context<boolean>;
-var opaqueTintOverrides: DesignStyle;
-var surfaceTokenNames: Set<string>;
 const initializeCdsRoot: () => void = initializeOnce(() => {
-      initializeAccentColors();
-      initializeCoarsePointerStores();
-      initializeSafeObservers();
-      initializeDocumentFont();
-      initializeFeatureFlags();
       initializeExperimentalTheme();
       initializeClassNames();
       initializeTranslations();
@@ -373,67 +339,6 @@ const initializeCdsRoot: () => void = initializeOnce(() => {
       initializeCdsLink();
       initializeElementWindow();
       initializeNpmDependency();
-      reactCdsRoot = toModuleNamespace(
-        loadReactNamespace(),
-        1,
-      );
-      jsxCdsRoot = toModuleNamespace(
-        loadJsxNamespace(),
-        1,
-      );
-      densitySizeIndices = {
-        compact: 2,
-        comfortable: 4,
-      };
-      controlSizeOffsets = {
-        xs: -2,
-        sm: -1,
-        base: 0,
-        lg: 1,
-      };
-      densityContext = reactCdsRoot.createContext<Density>("comfortable");
-      portalDensityContext = densityContext;
-      platformContext = reactCdsRoot.createContext<
-        Layers.CdsPlatform | undefined
-      >(undefined);
-      fontContext = reactCdsRoot.createContext<Layers.CdsFont | undefined>(
-        undefined,
-      );
-      monospaceFontContext = reactCdsRoot.createContext<
-        string | null | undefined
-      >(undefined);
-      pageBackgroundContext = reactCdsRoot.createContext<string | undefined>(
-        undefined,
-      );
-      naturalImageTilesContext = reactCdsRoot.createContext<
-        boolean | undefined
-      >(undefined);
-      densityOverrideContext = reactCdsRoot.createContext<Density | undefined>(
-        undefined,
-      );
-      surfaceBackgroundContext = reactCdsRoot.createContext<string | undefined>(
-        undefined,
-      );
-      localeContext = reactCdsRoot.createContext<string | undefined>(undefined);
-      rootElementContext = reactCdsRoot.createContext<HTMLElement | undefined>(
-        undefined,
-      );
-      rootPortalContainerContext =
-        reactCdsRoot.createContext<Layers.PortalContainer>(undefined);
-      isPortalRootContext = reactCdsRoot.createContext<boolean>(false);
-      opaqueTintOverrides = Object.fromEntries(
-        accentColorNames.map((accentColor: string) => [
-          `--cds-bg-tint-${accentColor}`,
-          `var(--cds-bg-tint-${accentColor}-opaque)`,
-        ]),
-      );
-      surfaceTokenNames = new Set([
-        "surface-0",
-        "surface-1",
-        "surface-2",
-        "surface-3",
-        "fill-accent",
-      ]);
     });
 function useCaptureOverlayOpener(
   open: boolean | undefined,
@@ -442,7 +347,7 @@ function useCaptureOverlayOpener(
   onCaptured?: () => void,
   ownerAncestorsRef?: React.RefObject<FocusableElement[]>,
 ): void {
-  let rootElement: HTMLElement | undefined = useRootElement(),
+  let rootElement: HTMLElement | undefined = useCdsRootElement(),
     capturedRef = reactOverlayFocus.useRef(false);
   reactOverlayFocus.useInsertionEffect(() => {
     if (!open) {
@@ -535,7 +440,7 @@ function useOverlayFinalFocus(
   takeFocus: boolean = true,
   fallbackTriggerRef?: React.RefObject<HTMLElement | null> | null,
 ): OverlayFocusReturn {
-  let rootElement: HTMLElement | undefined = useRootElement(),
+  let rootElement: HTMLElement | undefined = useCdsRootElement(),
     fallbackOpenerRef = reactOverlayFocus.useRef<HTMLElement | null>(null),
     needsFocusCheckRef = reactOverlayFocus.useRef(false),
     onCaptured = reactOverlayFocus.useCallback(() => {
@@ -1654,7 +1559,7 @@ function useModalPortalInert({
   open: open,
   liftOnClose: liftOnClose,
 }: Layers.ModalPortalInertOptions): () => void {
-  let value = useRootWindow(),
+  let value = useCdsWindow(),
     getReleaseTiming = useOptionalStableCallback(liftOnClose),
     ref = reactModalPortalInert.useRef<(() => void) | null>(null),
     finishDeferredReleaseRef = reactModalPortalInert.useRef<(() => void) | null>(null);
@@ -1761,469 +1666,25 @@ function preventModalTabNavigation(
     event.stopPropagation();
   }
 }
-function detectCdsPlatform(): Layers.CdsPlatform {
-  if (typeof navigator === "undefined") {
-    return "web";
-  }
-  if (desktopPlatformUserAgentPattern.test(navigator.userAgent)) {
-    return "desktop";
-  } else {
-    return "web";
-  }
-}
-function getElementWindow(
-  element: Element | null | undefined,
-): Window | undefined {
-  return element?.ownerDocument.defaultView ?? globalThis.window;
-}
-function elementHasUnavailableWindow(element: Element | undefined): boolean {
-  return (
-    element !== undefined &&
-    (!element.isConnected || element.ownerDocument.defaultView === null)
-  );
-}
-function getConnectedElementWindow(
-  element: Element | undefined,
-): Window | undefined {
-  if (elementHasUnavailableWindow(element)) {
-    return;
-  }
-  return getElementWindow(element);
-}
-function hasCdsHtmlFontSizing(element: HTMLElement): boolean {
-  return (
-    element === element.ownerDocument.documentElement &&
-    element.style.fontSize.includes("--cds-font-size-body")
-  );
-}
-function migrateCdsHtmlFontSizing(): void {
-  if (hasMigratedHtmlFontSizing || typeof document === "undefined") {
-    return;
-  }
-  hasMigratedHtmlFontSizing = true;
-  try {
-    let items: string[] = [],
-      values = new Set<string>(),
-      callback = (layerName: string | null | undefined) => {
-        if (!layerName) {
-          return;
-        }
-        let rootLayerName = layerName.split(".")[0] ?? layerName;
-        if (!values.has(rootLayerName)) {
-          values.add(rootLayerName);
-          items.push(rootLayerName);
-        }
-      },
-      collectSheetLayers = (stylesheet: CSSStyleSheet) => {
-        let rules: CSSRuleList;
-        try {
-          rules = stylesheet.cssRules;
-        } catch {
-          return;
-        }
-        for (let rule of rules) {
-          let name = rule.constructor.name;
-          if (name === "CSSLayerStatementRule") {
-            for (let layerName of (rule as CSSLayerStatementRule).nameList) {
-              callback(layerName);
-            }
-          } else if (name === "CSSLayerBlockRule") {
-            callback((rule as CSSLayerBlockRule).name);
-          } else if (name === "CSSImportRule") {
-            let importRule = rule as CSSImportRule;
-            callback(importRule.layerName);
-            if (importRule.styleSheet) {
-              collectSheetLayers(importRule.styleSheet);
-            }
-          }
-        }
-      };
-    for (let stylesheet of document.styleSheets) {
-      collectSheetLayers(stylesheet);
-    }
-    let value = items.indexOf("utilities");
-    if (value === -1) {
-      return;
-    }
-    let cardLayerIndex = items.indexOf("cds-card");
-    if (cardLayerIndex === -1 || cardLayerIndex > value) {
-      console.error(
-        "cds: the `cds-card` cascade layer is " +
-          (cardLayerIndex === -1 ? "not declared" : "declared after `utilities`") +
-          " in this document, so Card's stretched-link lift rules outrank consumer positioning utilities — `absolute`/`z-*` on interactive children inside <Card> will silently lose, and a `backgroundClassName` surface override stops applying, since the fill layer's resting color and hover step sit in the same layer and must rank below consumer utilities to be overridable. Fix: add `@layer cds-card;` before the `@import \"tailwindcss\"` line in this app's Tailwind entry CSS (see packages/cds/src/component-base.css § cds-card).",
-      );
-    }
-  } catch {}
-}
-function getControlSizeAttributes(size?: ControlSize): {
-  "data-size"?: Exclude<ControlSize, "base">;
-} {
-  if (size && size !== "base") {
-    return {
-      "data-size": size,
-    };
-  } else {
-    return {};
-  }
-}
-function getDensitySizeIndex(density: Density, size?: ControlSize): number {
-  let value =
-    densitySizeIndices[density] + controlSizeOffsets[size ?? "base"]!;
-  if (value < 1) {
-    return 1;
-  } else {
-    if (value > 5) {
-      return 5;
-    } else {
-      return value;
-    }
-  }
-}
-function usePageBackground(): string | undefined {
-  return reactCdsRoot.useContext(pageBackgroundContext);
-}
-function useDensity(): Density {
-  return reactCdsRoot.useContext(densityContext);
-}
-function usePlatform(): Layers.CdsPlatform | undefined {
-  return reactCdsRoot.useContext(platformContext) ?? "web";
-}
-function useFont(): Layers.CdsFont | undefined {
-  return reactCdsRoot.useContext(fontContext);
-}
-function useMonospaceFont(): string | null | undefined {
-  return reactCdsRoot.useContext(monospaceFontContext);
-}
-function getMonospaceOverrideStyle(font?: string | null): DesignStyle {
-  if (font === null) {
-    return {
-      "--cds-font-mono-override": "initial",
-    };
-  }
-  let value = font?.trim();
-  if (!value) {
-    return {};
-  }
-  return {
-    "--cds-font-mono-override": `"${value
-        .replaceAll(/[\u0000-\u001f\u007f]/g, "")
-        .replaceAll("\\", "\\\\")
-        .replaceAll('"', '\\"')}",`,
-  };
-}
-function useSurfaceBackground(): string | undefined {
-  return reactCdsRoot.useContext(surfaceBackgroundContext);
-}
-function getSurfaceBackgroundStyle(background?: string): DesignStyle {
-  if (!background) {
-    return {};
-  }
-  return {
-    "--cds-page-bg": isSurfaceToken(background)
-      ? `var(--cds-${background})`
-      : sanitizeCssBackground(background),
-    ...(isTintedFillSurface(background) ? opaqueTintOverrides : {}),
-  };
-}
-function isTintedFillSurface(background: string): boolean {
-  return isSurfaceToken(background) && background.startsWith("fill-");
-}
-function sanitizeCssBackground(background: string): string {
-  return background.replaceAll(/[\u0000-\u001f\u007f;{}*]/g, "");
-}
-function isSurfaceToken(background: string): boolean {
-  return surfaceTokenNames.has(background);
-}
-function useCdsLocale(): string | undefined {
-  return reactCdsRoot.useContext(localeContext);
-}
-function useRootElement(): HTMLElement | undefined {
-  return reactCdsRoot.useContext(rootElementContext);
-}
-function usePortalContainer(): Layers.PortalContainer {
-  let value = reactCdsRoot.useContext(rootElementContext),
-    rootPortalContainer = reactCdsRoot.useContext(rootPortalContainerContext),
-    insidePortalRoot = reactCdsRoot.useContext(isPortalRootContext);
-  return value ?? (insidePortalRoot ? undefined : rootPortalContainer);
-}
-function useRootWindow(): Window | undefined {
-  return getElementWindow(reactCdsRoot.useContext(rootElementContext));
-}
-function CdsRoot({
-  density: density,
-  mode: mode,
-  platform: platform,
-  font: font,
-  fontMono: fontMono,
-  pageBackground: pageBackground,
-  locale: locale,
-  router: router,
-  labels: labels,
-  experimental: experimental,
-  render: render,
-  className: className,
-  children: children,
-}: Layers.CdsRootProps): React.ReactElement {
-  useUiLocale();
-  let parentDensity = reactCdsRoot.useContext(densityContext),
-    parentPlatform = reactCdsRoot.useContext(platformContext),
-    parentFont = reactCdsRoot.useContext(fontContext),
-    parentPageBackground = reactCdsRoot.useContext(pageBackgroundContext),
-    parentRouter = useLinkRouter(),
-    parentLabels = reactCdsRoot.useContext(translationContext),
-    parentDensityOverride = reactCdsRoot.useContext(densityOverrideContext),
-    densityOverride = experimental?.densityOverride ?? parentDensityOverride,
-    coarsePointer = reactCdsRoot.useSyncExternalStore(
-      subscribeRootCoarsePointer,
-      getCoarsePointerSnapshot,
-      getCoarsePointerServerSnapshot,
-    ),
-    resolvedDensity =
-      densityOverride ??
-      (coarsePointer ? "comfortable" : (density ?? parentDensity)),
-    resolvedRouter = router ?? parentRouter,
-    resolvedLabels = reactCdsRoot.useMemo(
-      () =>
-        labels && parentLabels
-          ? (
-              messageKey: string,
-              fallback: string,
-              values?: Overlays.LabelValues,
-            ) =>
-              labels(messageKey, fallback, values) ||
-              parentLabels(messageKey, fallback, values)
-          : (labels ?? parentLabels),
-      [labels, parentLabels],
-    ),
-    parentNaturalImageTiles = reactCdsRoot.useContext(
-      naturalImageTilesContext,
-    ),
-    naturalImageTiles =
-      experimental?.naturalImageTiles ?? parentNaturalImageTiles,
-    featureFlagNames = mergeFeatureFlagNames(
-      reactCdsRoot.useContext(featureFlagContext),
-      experimental?.fizzyLake?.parts,
-    );
-  let parentFontMono = reactCdsRoot.useContext(monospaceFontContext),
-    resolvedFontMono =
-      fontMono === null
-        ? null
-        : ((fontMono?.trim() ? fontMono.trim() : undefined) ??
-          parentFontMono),
-    resolvedPageBackground = pageBackground ?? parentPageBackground,
-    parentSurfaceBackground = reactCdsRoot.useContext(
-      surfaceBackgroundContext,
-    ),
-    resolvedSurfaceBackground = pageBackground ?? parentSurfaceBackground,
-    parentLocale = reactCdsRoot.useContext(localeContext),
-    normalizedLocale = locale?.trim() ? locale.trim() : undefined,
-    resolvedLocale = normalizedLocale ?? parentLocale,
-    detectedPlatform = reactCdsRoot.useSyncExternalStore(
-      subscribePlatformNoop,
-      detectCdsPlatform,
-      getWebPlatformSnapshot,
-    ),
-    resolvedPlatform = platform ?? parentPlatform ?? detectedPlatform,
-    elementRef = reactCdsRoot.useRef<HTMLElement | null>(null),
-    parentColorModeStore = reactCdsRoot.useContext(colorModeStoreContext),
-    ownsColorModeStore =
-      mode !== undefined || parentColorModeStore === undefined,
-    [colorModeState, setColorModeState] = reactCdsRoot.useState(() =>
-      ownsColorModeStore
-        ? {
-            mode: mode,
-            scope: createColorModeStore(mode),
-          }
-        : null,
-    ),
-    inheritedColorModeStore = ownsColorModeStore
-      ? undefined
-      : parentColorModeStore,
-    colorModeStore: ColorModeStore;
-  if (inheritedColorModeStore !== undefined) {
-    colorModeStore = inheritedColorModeStore;
-  } else if (colorModeState !== null && colorModeState.mode === mode) {
-    colorModeStore = colorModeState.scope;
-  } else {
-    colorModeStore = createColorModeStore(mode);
-    setColorModeState({
-      mode: mode,
-      scope: colorModeStore,
-    });
-  }
-  useIsomorphicLayoutEffect(() => {
-    observeDocumentInput(
-      elementRef.current?.ownerDocument,
-    );
-  }, []);
-  useIsomorphicLayoutEffect(() => {
-    if (!ownsColorModeStore) {
-      return;
-    }
-    colorModeStore.setElement(elementRef.current);
-    return () => colorModeStore.setElement(null);
-  }, [ownsColorModeStore, colorModeStore]);
-  let themeStore = useExperimentalThemeStore(
-      experimental?.theme,
-      elementRef,
-    ),
-    colorModeAttribute = reactCdsRoot.useSyncExternalStore(
-      colorModeStore.subscribe,
-      ownsColorModeStore
-        ? colorModeStore.getAttrSnapshot
-        : colorModeStore.getSnapshot,
-      ownsColorModeStore
-        ? colorModeStore.getServerAttrSnapshot
-        : colorModeStore.getServerSnapshot,
-    );
-  reactCdsRoot.useEffect(() => {
-    return;
-  }, [normalizedLocale]);
-  let debugWarningsEnabled = false;
-  reactCdsRoot.useEffect(() => {
-    return;
-  }, [debugWarningsEnabled]);
-  reactCdsRoot.useEffect(() => {
-    return;
-  }, []);
-  let renderElement = render;
-  if (
-    typeof renderElement === "object" &&
-    renderElement !== null &&
-    (
-      renderElement as {
-        $$typeof?: symbol;
-      }
-    ).$$typeof === Symbol.for("react.lazy")
-  ) {
-    renderElement = reactCdsRoot.Children.toArray(
-      renderElement,
-    )[0] as React.ReactElement<Layers.RootRenderProps>;
-  }
-  let isHtmlRoot =
-      reactCdsRoot.isValidElement(renderElement) &&
-      renderElement.type === "html",
-    documentFont = useDocumentFont(
-      font === undefined && parentFont === undefined && !isHtmlRoot,
-    ),
-    resolvedFont = font ?? parentFont ?? documentFont ?? "anthropic",
-    rootElement = baseUseRender({
-      render: renderElement,
-      defaultTagName: "div",
-      ref: elementRef,
-      props: {
-        className: cn("cds-root text-primary", className),
-        "data-density": resolvedDensity,
-        "data-mode": colorModeAttribute,
-        "data-platform": resolvedPlatform,
-        "data-font": resolvedFont,
-        "data-cds-fizzy-lake": featureFlagNames,
-        "data-page-bg": resolvedPageBackground,
-        style: {
-          ...(!isHtmlRoot && {
-            fontSize: "var(--cds-font-size-body)",
-          }),
-          ...getSurfaceBackgroundStyle(resolvedSurfaceBackground),
-          ...getMonospaceOverrideStyle(resolvedFontMono),
-        },
-        children: children,
-      },
-    });
-  return (
-    <densityContext.Provider value={resolvedDensity}>
-      <colorModeStoreContext.Provider value={colorModeStore}>
-        <platformContext.Provider value={resolvedPlatform}>
-          <fontContext.Provider value={resolvedFont}>
-            <monospaceFontContext.Provider value={resolvedFontMono}>
-              <pageBackgroundContext.Provider value={resolvedPageBackground}>
-                <surfaceBackgroundContext.Provider
-                  value={resolvedSurfaceBackground}
-                >
-                  <localeContext.Provider value={resolvedLocale}>
-                    <LinkRouterContext.Provider value={resolvedRouter}>
-                      <translationContext.Provider
-                        value={resolvedLabels}
-                      >
-                        <naturalImageTilesContext.Provider
-                          value={naturalImageTiles}
-                        >
-                          <densityOverrideContext.Provider
-                            value={densityOverride}
-                          >
-                            <themeStoreContext.Provider
-                              value={themeStore}
-                            >
-                              <featureFlagContext.Provider
-                                value={featureFlagNames}
-                              >
-                                <CdsHostContexts
-                                  density={resolvedDensity}
-                                  densityOverride={densityOverride}
-                                  colorModeStore={colorModeStore}
-                                  platform={resolvedPlatform}
-                                  font={resolvedFont}
-                                  fontMono={resolvedFontMono}
-                                  pageBackground={resolvedPageBackground}
-                                  locale={resolvedLocale}
-                                  router={resolvedRouter}
-                                  labels={resolvedLabels}
-                                  naturalImageTiles={naturalImageTiles}
-                                >
-                                  {rootElement}
-                                </CdsHostContexts>
-                              </featureFlagContext.Provider>
-                            </themeStoreContext.Provider>
-                          </densityOverrideContext.Provider>
-                        </naturalImageTilesContext.Provider>
-                      </translationContext.Provider>
-                    </LinkRouterContext.Provider>
-                  </localeContext.Provider>
-                </surfaceBackgroundContext.Provider>
-              </pageBackgroundContext.Provider>
-            </monospaceFontContext.Provider>
-          </fontContext.Provider>
-        </platformContext.Provider>
-      </colorModeStoreContext.Provider>
-    </densityContext.Provider>
-  );
-}
 export {
   arePopupPlacementsEqual,
   calculateScrollbarThickness,
   canDelayModalInertRelease,
-  CdsRoot,
   classifyOpenInputType,
   closestWithinElement,
-  controlSizeOffsets,
   createOverlayStack,
   createPassiveOpenState,
   declinesInitialFocus,
-  densityContext,
-  densityOverrideContext,
-  densitySizeIndices,
   desktopPlatformUserAgentPattern,
-  detectCdsPlatform,
   DOCUMENT_NODE_TYPE,
   DRAGGABLE_ELEMENT_SELECTOR,
   ELECTRON_USER_AGENT_TOKEN,
-  elementHasUnavailableWindow,
   elementIsWithin,
   findOverlayPortalContainer,
-  fontContext,
   FORM_POINTER_FOCUS_SELECTOR,
-  getCoarsePointerServerSnapshot,
-  getConnectedElementWindow,
-  getControlSizeAttributes,
-  getDensitySizeIndex,
   getDocumentIfAvailable,
-  getElementWindow,
   getFocusedElement,
-  getMonospaceOverrideStyle,
   getPassiveOffSnapshot,
-  getSurfaceBackgroundStyle,
-  getWebPlatformSnapshot,
-  hasCdsHtmlFontSizing,
-  hasMigratedHtmlFontSizing,
   heldPopupClasses,
   heldPositionerClasses,
   inertExcludedTags,
@@ -2251,15 +1712,10 @@ export {
   interceptEscapeForInnerOverlay,
   isCanceledOpenWithinTrigger,
   isDocumentCurrentTarget,
-  isPortalRootContext,
   isScrollbarPointerPosition,
-  isSurfaceToken,
   isTextEntryTarget,
-  isTintedFillSurface,
-  jsxCdsRoot,
   jsxMenuPopupElement,
   jsxPassiveOpen,
-  localeContext,
   makeOutsidePortalInert,
   matchesWindowMediaQuery,
   MAX_OVERLAY_OWNER_DEPTH,
@@ -2269,17 +1725,12 @@ export {
   menuOpenerRefContext,
   menuOverlayAttributes,
   MenuPopupElement,
-  migrateCdsHtmlFontSizing,
   MODAL_INERT_LIVE_REGION_SELECTOR,
   modalInertRefCounts,
-  monospaceFontContext,
-  naturalImageTilesContext,
-  opaqueTintOverrides,
   OPEN_OVERLAY_SELECTOR_VQ5,
   OVERLAY_ATTRIBUTE,
   overlayOwnerResolvers,
   overlayStackContext,
-  pageBackgroundContext,
   PASSIVE_FOCUS_OUT_REASON,
   PASSIVE_HOVER_OPEN_REASON,
   passiveDeclinedFocusProps,
@@ -2291,11 +1742,8 @@ export {
   passiveOpenModifierKeys,
   passiveOpenStateContext,
   placementNeedsBottomHold,
-  platformContext,
   POPUP_PLACEMENT_SETTLE_FRAMES,
-  portalDensityContext,
   preventModalTabNavigation,
-  reactCdsRoot,
   reactClickToFocus,
   reactDomPassiveOpen,
   reactMenuOpener,
@@ -2313,41 +1761,24 @@ export {
   resolvePassiveFinalFocus,
   resolvePlatformWindow,
   restorePassiveOverlayFocus,
-  rootElementContext,
-  rootPortalContainerContext,
-  sanitizeCssBackground,
   SELECT_ELEMENT_SELECTOR,
   shouldAllowPopupPointerFocus,
   subscribePassiveOpenNoop,
-  subscribePlatformNoop,
-  subscribeRootCoarsePointer,
-  surfaceBackgroundContext,
-  surfaceTokenNames,
   TOUCH_DEVICE_QUERY,
   unchangedPopupProps,
   useCaptureOverlayOpener,
-  useCdsLocale,
   useClickToFocus,
-  useDensity,
-  useFont,
   useMenuOpenerRef,
   useMenuOverlayRegistration,
   useMenuOwnerRef,
   useMenuPassiveFocusProps,
   useModalPortalInert,
-  useMonospaceFont,
   useOverlayFinalFocus,
   useOverlayFocusReturn,
-  usePageBackground,
   usePassiveOpenContext,
   usePassiveOpenState,
-  usePlatform,
-  usePortalContainer,
   useRegisterInnerOverlay,
-  useRootElement,
-  useRootWindow,
   usesImmediateModalRelease,
   useStablePopupPlacement,
-  useSurfaceBackground,
   useTrackedMenuTrigger,
 };

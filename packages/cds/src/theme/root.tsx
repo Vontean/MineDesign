@@ -13,6 +13,7 @@ import * as jsxThemeRoot from "react/jsx-runtime";
 import { initializeDomInputObservation, observeDocumentInput } from "../dom/input-observation";
 import { accentColorNames, getOwnerWindow, initializeAccentColorNames, initializeDomOwnerWindow } from "../dom/owner-window";
 import { initializeHooksLayoutEffect, useIsomorphicLayoutEffect } from "../hooks/layout-effect";
+import { coarsePointerMediaQuery, useWindowMediaQuery } from "../hooks/media-query";
 import { initializeLinkRouter, LinkRouterContext, useLinkRouter, type LinkRouter } from "../links";
 import { detectRuntimePlatform, initializePlatformRuntime } from "../platform/runtime";
 import { initializeMobileSheetPreload, useMobileSheetPreload } from "../sheets/lazy-loader";
@@ -59,6 +60,10 @@ export interface CdsRootProps extends React.PropsWithChildren {
   experimental?: CdsExperimentalSettings;
   render?: React.ReactNode;
   className?: string;
+  /** 触屏（pointer: coarse）时改用 comfortable 密度。 */
+  densityFromCoarsePointer?: boolean;
+  /** 是否在触屏设备预载移动端 Sheet 组件。 */
+  preloadMobileSheets?: boolean;
 }
 
 export let stylesheetsInspected = false;
@@ -415,6 +420,8 @@ export function CdsRoot({
   experimental,
   render,
   className,
+  densityFromCoarsePointer = false,
+  preloadMobileSheets = true,
   children,
 }: CdsRootProps): React.ReactElement {
   useUiLocale();
@@ -427,8 +434,12 @@ export function CdsRoot({
       LabelsProviderContext,
     ),
     inheritedDensityOverride = (0, reactThemeRoot.useContext)(themeDensityOverrideContext),
+    coarsePointer = useWindowMediaQuery(
+      densityFromCoarsePointer && typeof window !== "undefined" ? window : undefined,
+      coarsePointerMediaQuery,
+    ),
     densityOverride = experimental?.densityOverride ?? inheritedDensityOverride,
-    resolvedDensity: Density = densityOverride ?? density ?? value,
+    resolvedDensity: Density = densityOverride ?? (coarsePointer ? "comfortable" : (density ?? value)),
     resolvedRouter = router ?? inheritedRouter,
     mergedLabels = (0, reactThemeRoot.useMemo)(
       (): LabelResolver | undefined =>
@@ -445,7 +456,7 @@ export function CdsRoot({
     ),
     inheritedNaturalImageTiles = (0, reactThemeRoot.useContext)(ThemeRootContext),
     naturalImageTiles = experimental?.naturalImageTiles ?? inheritedNaturalImageTiles;
-  useMobileSheetPreload(inheritedLocale === undefined, useCdsWindow());
+  useMobileSheetPreload(preloadMobileSheets && inheritedLocale === undefined, useCdsWindow());
   let resolvedFont: string = font ?? inheritedLocale ?? "anthropic",
     inheritedFontMono = (0, reactThemeRoot.useContext)(FontContext),
     resolvedFontMono: string | null | undefined =
