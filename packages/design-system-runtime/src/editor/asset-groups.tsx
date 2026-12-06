@@ -26,7 +26,7 @@ import { formatInlineBudgetBytes } from "../model/file-table";
 import { toModuleNamespace } from "../module-helpers";
 import { Button } from "../ui/buttons";
 import { FILE_DROP_RING_CLASS, useFileDrop } from "../ui/file-drop";
-import { Icon } from "../ui/interactions";
+import { Icon } from "@minedesign/cds/components/icon";
 import { TextLink } from "@minedesign/cds/components/text-link";
 import { joinClassNames, KitIcon } from "../ui/property-icons";
 

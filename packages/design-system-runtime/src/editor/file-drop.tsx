@@ -10,7 +10,7 @@ import { extractDroppedFiles, MAX_DROPPED_FILES } from "./asset-upload";
 import { pickUploadFiles } from "./upload-pipeline";
 import { toModuleNamespace } from "../module-helpers";
 import { Button } from "../ui/buttons";
-import { Icon } from "../ui/interactions";
+import { Icon } from "@minedesign/cds/components/icon";
 
 const reactAssetFileDrop: typeof import("react") = toModuleNamespace(
   loadReactNamespace(),

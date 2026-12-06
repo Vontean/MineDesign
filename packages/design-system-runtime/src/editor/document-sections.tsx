@@ -6,7 +6,7 @@ import { loadJsxNamespace } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
 import { useUiLocale } from "../ui-locale";
 import { Button } from "../ui/buttons";
-import { Icon } from "../ui/interactions";
+import { Icon } from "@minedesign/cds/components/icon";
 import { COMMENT_TARGET_PROPS, commentTargetId, UNCOMMENTABLE_PROPS } from "./comment-anchors";
 import { EditableName } from "./editable-name";
 import { MarkdownEditor } from "./markdown-editor";

@@ -10,7 +10,7 @@ import { Tooltip } from "@minedesign/cds/tooltip/tooltip";
 import { designSystemTooltipVariants } from "@minedesign/cds/editor-variants/tooltip";
 import { Button } from "./buttons";
 import { TooltipWrapper } from "./color/gradient-stops";
-import { Icon } from "./interactions";
+import { Icon } from "@minedesign/cds/components/icon";
 import { CdsRoot } from "./overlays";
 import { hasOpenOverlay } from "./property-focus";
 import { joinClassNames } from "./property-icons";
