@@ -1,9 +1,6 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../../ui-locale.ts';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type * as React from "react";
 import { Button } from "../../cds/button/button";
 import { DisabledReasonTooltip } from "../../cds/tooltip/tooltip";
 import { colorContrastCornerLabels, ColorContrastCopyPerSideLabel as perSideLabel, ColorContrastCopyPerCornerLabel as perCornerLabel, ColorContrastCopyValuesDifferLabel as valuesDifferLabel, ColorContrastCopyTopRightBottomValues, EditValue, HideValue } from "../color/contrast-copy";
@@ -72,6 +69,36 @@ const RESIZE_HANDLE_LENGTH_PX = 12;
 const RESIZE_HANDLE_THICKNESS_PX = 3;
 const RESIZE_EDGE_MIN_LENGTH_PX = 44;
 
+export interface SideValue {
+  side: number;
+  value?: number;
+}
+
+export interface PropertySidesRowProps {
+  label: string;
+  kind?: "side" | "corner";
+  values: readonly (number | undefined)[];
+  placeholders?: readonly (string | undefined)[];
+  unit?: string;
+  min?: number;
+  max?: number;
+  step?: number;
+  smallStep?: number;
+  mixed?: boolean;
+  disabled?: boolean;
+  toggleDisabledReason?: string;
+  onSides(sides: SideValue[]): void;
+  onScrubSides?(sides: SideValue[]): void;
+  onScrubEnd?(sides: SideValue[]): void;
+  onReset?: () => void;
+  title?: string;
+  description?: string;
+  icon?: unknown;
+  expandLabel?: string;
+  partLabels?: readonly string[];
+  "data-testid"?: string;
+}
+
 function PropertySidesRow({
   label: label,
   kind = "side",
@@ -95,14 +122,14 @@ function PropertySidesRow({
   expandLabel: expandLabel,
   partLabels: partLabels,
   "data-testid": dataTestid,
-}: Dynamic) {
+}: PropertySidesRowProps) {
   useUiLocale();
-  let kindLabel =
+  let kindLabel: string =
       expandLabel ??
       (kind === "corner"
         ? perCornerLabel()
         : perSideLabel()),
-    partNames =
+    partNames: readonly string[] =
       partLabels ??
       (kind === "corner"
         ? colorContrastCornerLabels()
@@ -112,14 +139,14 @@ function PropertySidesRow({
       (kind === "corner"
         ? cornerEachIcon
         : borderSidesIcon),
-    sideTexts = values.map(
-      (sideValue?: Dynamic, sideIndex?: Dynamic): Dynamic =>
+    sideTexts: string[] = values.map(
+      (sideValue, sideIndex): string =>
         sideValue !== undefined ? String(sideValue) : (placeholders?.[sideIndex] ?? ""),
     ),
-    allSidesEqual =
-      values.some((sideValue?: Dynamic): Dynamic => sideValue !== undefined) &&
+    allSidesEqual: boolean =
+      values.some((sideValue) => sideValue !== undefined) &&
       values.every(
-        (sideValue?: Dynamic): Dynamic =>
+        (sideValue) =>
           sideValue !== undefined && sideValue === values[0],
       ),
     allTextsEqual = sideTexts.every(
@@ -128,26 +155,26 @@ function PropertySidesRow({
     hasDifferentSides = !mixed && !allTextsEqual && !allSidesEqual,
     [isExpanded, setIsExpanded] = (0, reactPropertiesSegments.useState)(
       hasDifferentSides,
-    );
+    ) as [boolean, React.Dispatch<React.SetStateAction<boolean>>];
   hasDifferentSides && !isExpanded && setIsExpanded(true);
   let sharedValue = mixed || !allSidesEqual ? undefined : values[0],
     sharedPlaceholder = mixed || hasDifferentSides ? undefined : sideTexts[0],
-    parsePlaceholder = (text: string) => {
+    parsePlaceholder = (text: string | undefined): number | null | undefined => {
       if (mixed) return null;
       let parsed =
         text === undefined || text.trim() === "" ? NaN : Number(text);
       return Number.isFinite(parsed) ? parsed : undefined;
     },
     lowerLabel = label.toLowerCase(),
-    scrubbedSidesRef = (0, reactPropertiesSegments.useRef)([]),
+    scrubbedSidesRef = (0, reactPropertiesSegments.useRef)([] as SideValue[]),
     handleScrubSides =
       onScrubSides &&
-      ((sides?: Dynamic): Dynamic => {
+      ((sides: SideValue[]): void => {
         scrubbedSidesRef.current = sides;
         onScrubSides(sides);
       }),
     handleScrubEnd = () => {
-      let scrubbedSides = scrubbedSidesRef.current;
+      let scrubbedSides: SideValue[] = scrubbedSidesRef.current;
       scrubbedSidesRef.current = [];
       onScrubEnd?.(scrubbedSides);
     },
@@ -211,7 +238,7 @@ function PropertySidesRow({
           refuseLetters={true}
           disabled={isDisabled}
           emptyStepFrom={hasDifferentSides ? null : parsePlaceholder(sideTexts[0])}
-          onValue={(enteredValue?: Dynamic): Dynamic =>
+          onValue={(enteredValue?: number): void =>
             onSides(
               PropertiesSegmentsItems.map(
                 (side) => ({
@@ -223,7 +250,7 @@ function PropertySidesRow({
           }
           onScrub={
             handleScrubSides &&
-            ((scrubbedValue?: Dynamic): Dynamic =>
+            ((scrubbedValue?: number): void =>
               handleScrubSides(
                 PropertiesSegmentsItems.map(
                   (side) => ({
@@ -265,7 +292,7 @@ function PropertySidesRow({
                   ownUnit={unit}
                   steppers={false}
                   disabled={isDisabled}
-                  onValue={(partValue?: Dynamic): Dynamic =>
+                  onValue={(partValue?: number): void =>
                     onSides([
                       {
                         side: part,
@@ -275,7 +302,7 @@ function PropertySidesRow({
                   }
                   onScrub={
                     handleScrubSides &&
-                    ((scrubbedPartValue?: Dynamic): Dynamic =>
+                    ((scrubbedPartValue?: number): void =>
                       handleScrubSides([
                         {
                           side: part,
@@ -292,11 +319,11 @@ function PropertySidesRow({
     </jsxPropertiesSegments.Fragment>
   );
 }
-function PropertyCornersRow(rowProps?: Dynamic) {
+function PropertyCornersRow(rowProps: Omit<PropertySidesRowProps, "kind">) {
   useUiLocale();
   return <PropertySidesRow {...rowProps} kind={"corner"} />;
 }
-function PropertySideGlyph({ kind: kind, index: index }: Dynamic) {
+function PropertySideGlyph({ kind: kind, index: index }: { kind: string; index: number }) {
   useUiLocale();
   return (
     <EditorIcon
