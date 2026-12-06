@@ -3,8 +3,8 @@ import {
   type Dynamic,
 } from "../runtime-types";
 
-var EditorTemplateExpressionsAZaZAZaZPattern: Dynamic;
-var EditorTemplateExpressionsPattern: Dynamic;
+const EditorTemplateExpressionsAZaZAZaZPattern: Dynamic = /^[A-Za-z_$][A-Za-z0-9_$]*/;
+const EditorTemplateExpressionsPattern: Dynamic = /^-?\d+(\.\d+)?$/;
 function evaluateTemplateExpression(
   scope?: Dynamic,
   expression?: Dynamic,
@@ -127,9 +127,3 @@ export {
   hasOuterExpressionParentheses,
   resolveExpressionPath,
 };
-export function installEditorTemplateExpressions(): () => void {
-  return () => {
-    EditorTemplateExpressionsAZaZAZaZPattern = /^[A-Za-z_$][A-Za-z0-9_$]*/;
-    EditorTemplateExpressionsPattern = /^-?\d+(\.\d+)?$/;
-  };
-}

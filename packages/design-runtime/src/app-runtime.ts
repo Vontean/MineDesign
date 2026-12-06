@@ -74,7 +74,6 @@ import { installPlatformSaveEvents } from "./platform/save-events";
 import { installCollaborationPeerCursors } from "./collaboration/peer-cursors";
 import { installCollaborationPresenceComposer } from "./collaboration/presence-composer";
 import { installCollaborationPeerSelections } from "./collaboration/peer-selections";
-import { installEditorTemplateExpressions } from "./editor/template-expressions";
 import { installEditorHtmlTagNormalization } from "./editor/html/tag-normalization";
 import { installEditorTypographyFontCatalog } from "./fonts/font-catalog";
 import { installEditorCssDeclarations } from "./editor/css/declarations";
@@ -443,7 +442,6 @@ export function createDesignRuntime(
     installCollaborationPeerCursors(),
     installCollaborationPresenceComposer(),
     installCollaborationPeerSelections(),
-    installEditorTemplateExpressions(),
     installEditorHtmlTagNormalization(),
     installEditorTypographyFontCatalog(),
     installEditorCssDeclarations(),
