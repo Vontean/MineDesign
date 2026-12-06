@@ -1,25 +1,30 @@
 import { useUiLocale } from '../../ui-locale.ts';
-import type { OverlayKind } from "../../contracts/ui";
 import type * as React from "react";
-/** Restored application module; prepare first, initialize in original order. */
+import * as reactOverlaysBackdrop from "react";
+import * as jsxOverlaysBackdrop from "react/jsx-runtime";
+import * as reactDomOverlaysBackdrop from "react-dom";
+import type { OverlayKind } from "../../contracts/ui";
 import { initializeOverlaysAndroidCloseWatcher, useAndroidCloseWatcher } from "./android-close-watcher";
 import { initializeOverlaysLayers, useDefaultLayer } from "./layers";
 import { initializeSheetMotionClassNames, sheetBackdropClassName } from "../platform/reduced-motion";
 import { initializeRootFontSizeHooks, PopupSurface } from "../platform/root-font-size";
 import { initializeSheetsPopupStack, SheetPopupContext } from "../sheets/popup-stack";
 import { initializeCdsRoot, useCdsWindow, useOverlayRoot } from "../theme/root";
-import { initializeNpm_clsx_xh, load_react, load_react_dom, load_react_jsx_runtime, npm_clsx_Ea } from "../../dependencies";
-import { initializeOnce, toModuleNamespace } from "../../module-helpers";
+import { initializeNpm_clsx_xh, npm_clsx_Ea } from "../../dependencies";
 
-var reactOverlaysBackdrop: typeof React;
-var jsxOverlaysBackdrop: typeof import("react/jsx-runtime");
-var reactDomOverlaysBackdrop: typeof import("react-dom");
-var CdsSheetPendingAttribute: string;
-var OverlaysBackdropVisibilityOpacityConfig: React.CSSProperties;
-var OverlaysBackdropPreventDefault: (
+export const CdsSheetPendingAttribute = "data-cds-sheet-pending";
+export const OverlaysBackdropVisibilityOpacityConfig: React.CSSProperties = {
+  visibility: "hidden",
+  opacity: 0,
+};
+export const OverlaysBackdropPreventDefault = (
   event: Pick<React.SyntheticEvent, "preventDefault">,
-) => void;
-var initializeOverlaysBackdrop: typeof import("react-dom");
+): void => {
+  event.preventDefault();
+};
+
+/** 背景层常量已提升为模块声明，保留空初始化供旧调用方使用。 */
+export function initializeOverlaysBackdrop(): void {}
 function useRestoreFocusOnClose(
   isOpen: boolean,
 ): React.RefCallback<HTMLElement> {
@@ -96,48 +101,17 @@ function OverlayBackdrop({
         portalContainer,
       );
 }
-export {
-  CdsSheetPendingAttribute,
-  initializeOverlaysBackdrop,
-  jsxOverlaysBackdrop,
-  OverlayBackdrop,
-  OverlaysBackdropPreventDefault,
-  OverlaysBackdropVisibilityOpacityConfig,
-  reactDomOverlaysBackdrop,
-  reactOverlaysBackdrop,
-  useRestoreFocusOnClose,
-};
+export { OverlayBackdrop, useRestoreFocusOnClose };
+
+/** 保留启动调用，维持依赖模块初始化在原有顺序发生。 */
 export function installCdsOverlaysBackdrop(): () => void {
   return () => {
-    initializeOverlaysBackdrop = initializeOnce(() => {
-      "use client";
-
-      initializeCdsRoot();
-      initializeOverlaysLayers();
-      initializeOverlaysAndroidCloseWatcher();
-      initializeRootFontSizeHooks();
-      initializeSheetsPopupStack();
-      initializeSheetMotionClassNames();
-      reactOverlaysBackdrop = toModuleNamespace(
-        load_react(),
-      );
-      initializeNpm_clsx_xh();
-      jsxOverlaysBackdrop = toModuleNamespace(
-        load_react_jsx_runtime(),
-      );
-      reactDomOverlaysBackdrop = toModuleNamespace(
-        load_react_dom(),
-      );
-      CdsSheetPendingAttribute = "data-cds-sheet-pending";
-      OverlaysBackdropVisibilityOpacityConfig = {
-        visibility: "hidden",
-        opacity: 0,
-      };
-      OverlaysBackdropPreventDefault = (
-        event: Pick<React.SyntheticEvent, "preventDefault">,
-      ): void => {
-        event.preventDefault();
-      };
-    });
+    initializeCdsRoot();
+    initializeOverlaysLayers();
+    initializeOverlaysAndroidCloseWatcher();
+    initializeRootFontSizeHooks();
+    initializeSheetsPopupStack();
+    initializeSheetMotionClassNames();
+    initializeNpm_clsx_xh();
   };
 }

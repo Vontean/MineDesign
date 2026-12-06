@@ -1,20 +1,27 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../../ui-locale.ts';
 import type { LayerProps, LayerValue, OverlayKind } from "../../contracts/ui";
-import type * as React from "react";
-/** Restored application module; prepare first, initialize in original order. */
+import * as React from "react";
+import * as reactOverlaysLayers from "react";
+import * as jsxOverlaysLayers from "react/jsx-runtime";
 import { cn, initializeClassNames } from "../theme/class-names";
-import { load_react, load_react_jsx_runtime } from "../../dependencies";
-import { initializeOnce, toModuleNamespace } from "../../module-helpers";
 
-var reactOverlaysLayers: typeof React;
-var jsxOverlaysLayers: typeof import("react/jsx-runtime");
-var LAYER_BAND_SIZE: number;
-var GLOBAL_LAYER_BASE: number;
-var LayerBaseContext: React.Context<number>;
-var overlayLayerOffsets: Record<OverlayKind, number>;
-var portalLayerClassName: string;
-var initializeOverlaysLayers: () => void;
+export const LAYER_BAND_SIZE = 100;
+export const GLOBAL_LAYER_BASE = 9e3;
+export const LayerBaseContext = reactOverlaysLayers.createContext(0);
+export const overlayLayerOffsets: Record<OverlayKind, number> = {
+  modal: 40,
+  tooltip: 30,
+  contextmenu: 30,
+  popover: 20,
+  menu: 20,
+  combobox: 20,
+  coachmark: 10,
+};
+export const portalLayerClassName = "[&>*]:z-[var(--cds-portal-z)]";
+
+/** 层叠常量已提升为模块声明，保留空初始化供旧调用方使用。 */
+export function initializeOverlaysLayers(): void {}
 function CdsLayer({
   children: children,
   base: base,
@@ -117,51 +124,23 @@ function CdsLayerVarBridge({
 export {
   CdsLayer,
   CdsLayerVarBridge,
-  GLOBAL_LAYER_BASE,
-  initializeOverlaysLayers,
-  jsxOverlaysLayers,
-  LAYER_BAND_SIZE,
-  LayerBaseContext,
-  overlayLayerOffsets,
-  portalLayerClassName,
-  reactOverlaysLayers,
   useDefaultLayer,
   useLayer,
   validateLayerOffset,
 };
+
+(CdsLayer as React.FC<LayerProps>).displayName = "CdsLayer";
+(
+  CdsLayerVarBridge as React.FC<
+    React.PropsWithChildren<{
+      className?: string;
+    }>
+  >
+).displayName = "CdsLayerVarBridge";
+
+/** 保留启动调用，维持样式工具初始化在原有顺序发生。 */
 export function installCdsOverlaysLayers(): () => void {
   return () => {
-    initializeOverlaysLayers = initializeOnce(() => {
-      "use client";
-
-      initializeClassNames();
-      reactOverlaysLayers = toModuleNamespace(
-        load_react(),
-      );
-      jsxOverlaysLayers = toModuleNamespace(
-        load_react_jsx_runtime(),
-      );
-      LAYER_BAND_SIZE = 100;
-      GLOBAL_LAYER_BASE = 9e3;
-      LayerBaseContext = (0, reactOverlaysLayers.createContext)(0);
-      (CdsLayer as React.FC<LayerProps>).displayName = "CdsLayer";
-      overlayLayerOffsets = {
-        modal: 40,
-        tooltip: 30,
-        contextmenu: 30,
-        popover: 20,
-        menu: 20,
-        combobox: 20,
-        coachmark: 10,
-      };
-      portalLayerClassName = "[&>*]:z-[var(--cds-portal-z)]";
-      (
-        CdsLayerVarBridge as React.FC<
-          React.PropsWithChildren<{
-            className?: string;
-          }>
-        >
-      ).displayName = "CdsLayerVarBridge";
-    });
+    initializeClassNames();
   };
 }

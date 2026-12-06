@@ -8,10 +8,8 @@ import { installCdsSheetsGesturePhysics } from "./cds/sheets/gesture-physics";
 import { installCdsSheetsLayout } from "./cds/sheets/layout";
 import { installCdsSheetsKeyboardViewport } from "./cds/sheets/keyboard-viewport";
 import { installCdsSheetsPresentation } from "./cds/sheets/presentation";
-import { installCdsOverlaysImperativeHandle } from "./cds/overlays/imperative-handle";
 import { installCdsDomInert } from "./cds/dom/inert";
 import { installCdsSheetsPopupStack } from "./cds/sheets/popup-stack";
-import { installCdsPlatformReducedMotion } from "./cds/platform/reduced-motion";
 import { installCdsSheetsStyles } from "./cds/sheets/styles";
 import { installCdsSheetsChrome } from "./cds/sheets/chrome";
 import { installCdsOverlaysLayers } from "./cds/overlays/layers";
@@ -466,10 +464,8 @@ export function createDesignRuntime(
     installCdsSheetsLayout(),
     installCdsSheetsKeyboardViewport(),
     installCdsSheetsPresentation(),
-    installCdsOverlaysImperativeHandle(),
     installCdsDomInert(),
     installCdsSheetsPopupStack(),
-    installCdsPlatformReducedMotion(),
     installCdsSheetsStyles(),
     installCdsSheetsChrome(),
     installCdsOverlaysLayers(),
