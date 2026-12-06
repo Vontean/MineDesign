@@ -45,7 +45,6 @@ import { installCdsComponentsTextArea } from "./cds/components/text-area";
 import { installCdsComponentsBadge } from "./cds/components/badge";
 import { installCdsComponentsCounter } from "./cds/components/counter";
 import { installCdsComponentsTextLink } from "./cds/components/text-link";
-import { installCdsDialogDialog } from "./cds/dialog/dialog";
 import { installCdsButtonGroup } from "./cds/button/group";
 import { installCdsComboboxCombobox } from "./cds/combobox/combobox";
 import { installCdsSwitchContext } from "./cds/switch/context";
@@ -497,7 +496,6 @@ export function createDesignRuntime(
     installCdsComponentsBadge(),
     installCdsComponentsCounter(),
     installCdsComponentsTextLink(),
-    installCdsDialogDialog(),
     installCdsButtonGroup(),
     installCdsComboboxCombobox(),
     installCdsSwitchContext(),

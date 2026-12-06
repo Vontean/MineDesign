@@ -16,8 +16,8 @@ import type {
   ForwardComponent,
   OverlayActions,
 } from "../../contracts/ui";
-import type * as React from "react";
-/** Restored application module; prepare first, initialize in original order. */
+import * as React from "react";
+import * as jsxDialogDialog from "react/jsx-runtime";
 import { Button, initializeButtonButton } from "../button/button";
 import { popupSurfaceClassName } from "../components/icon";
 import { initializeDialogKeyboardViewport, preserveDialogFocus, preventDialogMouseSelection, useDialogKeyboardViewport } from "../components/text-link";
@@ -33,94 +33,12 @@ import { cn, initializeClassNames } from "../theme/class-names";
 import { initializeCdsRoot, useOverlayRoot } from "../theme/root";
 import { initializeThemeSurfaces, surfaceBackgroundTokens } from "../theme/surfaces";
 import { DeferredDisabledReasonTooltip, initializeTooltipDeferredProvider } from "../tooltip/deferred-provider";
-import { initializeNpm__base_ui_react_sYe, initializeNpm__base_ui_react_uYe, initializeNpm_clsx_xh, load_react, load_react_jsx_runtime, npm_AlertDialog_Dh, npm_clsx_Ea, npm_Dialog_Xg } from "../../dependencies";
-import { initializeOnce, toModuleNamespace } from "../../module-helpers";
+import { initializeNpm__base_ui_react_sYe, initializeNpm__base_ui_react_uYe, initializeNpm_clsx_xh, npm_AlertDialog_Dh, npm_clsx_Ea, npm_Dialog_Xg } from "../../dependencies";
 
-var reactDialogDialog: typeof React;
-var jsxDialogDialog: typeof import("react/jsx-runtime");
-var DialogDialogCss: string;
-var DialogDialogClassNames: string;
-var dialogPopupClassName: string;
-var dialogBodyClassName: string;
-var dialogBackdropClasses: string;
-var dialogBackdropClassName: string;
-var StartingOpacity0Value: string;
-var DialogDialogCurrentState: AbortController | null;
-var DialogDialogHeightWebkitAppRegionConfig: React.CSSProperties & {
-  WebkitAppRegion: string;
-};
-var dialogNestedOverlayClassName: string;
-var DataNestedDialogOpenBlur2pxValue: string;
-var DialogDialogSmMdLgConfig: {
-  sm: string;
-  md: string;
-  lg: string;
-  xl: string;
-  "2xl": string;
-  "3xl": string;
-};
-var DialogDialogPattern: RegExp;
-var DialogDialogContext: React.Context<boolean | "trap-focus" | undefined>;
-var alertDialogContext: React.Context<boolean>;
-var dialogHeadingTextClassName: string;
-var dialogTitleTextClassName: string;
-var Mt05Value: string;
-var Mt1Value: string;
-var dialogDescriptionClassName: string;
-var dialogTriggerElementRefContext: React.Context<
-  React.RefObject<HTMLButtonElement | null> | undefined
->;
-var dialogPointerDismissalContext: React.Context<boolean>;
-var DialogTrigger: ForwardComponent<
-  HTMLButtonElement,
-  import("@base-ui/react/dialog").Dialog.Trigger.Props<void>
->;
-var DialogDialogDelayMs: number;
-var DialogDialogLabel: string;
-var DialogPopupInner: ForwardComponent<HTMLDivElement, DialogPopupInnerProps>;
-var ConfirmationDialogPopupInner: ForwardComponent<
-  HTMLDivElement,
-  import("@base-ui/react/alert-dialog").AlertDialog.Popup.Props
->;
-var DialogPopup: ForwardComponent<HTMLDivElement, DialogPopupProps>;
-var DialogTitle: ForwardComponent<HTMLHeadingElement, DialogTitleProps>;
-var closeButtonFlushClasses: string;
-var DialogDescription: ForwardComponent<
-  HTMLParagraphElement,
-  DialogDescriptionProps
->;
-var DialogDialogStartCenterEndConfig: {
-  start: string;
-  center: string;
-  end: string;
-  between: string;
-};
-var DialogDialogRootTriggerPopupConfig: {
-  Root: typeof DialogRoot;
-  Trigger: typeof DialogTrigger;
-  Popup: typeof DialogPopup;
-  Backdrop: typeof import("@base-ui/react/dialog").Dialog.Backdrop;
-  Header: typeof DialogHeader;
-  Title: typeof DialogTitle;
-  Description: typeof DialogDescription;
-  Footer: typeof DialogFooter;
-  Close: typeof import("@base-ui/react/dialog").Dialog.Close;
-  CloseButton: typeof DialogCloseButton;
-};
-var alertDialogParts: {
-  Root: typeof AlertDialogRoot;
-  Trigger: typeof import("@base-ui/react/alert-dialog").AlertDialog.Trigger;
-  Popup: typeof DialogPopup;
-  Backdrop: typeof import("@base-ui/react/alert-dialog").AlertDialog.Backdrop;
-  Header: typeof DialogHeader;
-  Title: typeof DialogTitle;
-  Description: typeof DialogDescription;
-  Footer: typeof DialogFooter;
-  Close: typeof import("@base-ui/react/alert-dialog").AlertDialog.Close;
-  CloseButton: typeof DialogCloseButton;
-  createHandle: typeof import("@base-ui/react/alert-dialog").AlertDialog.createHandle;
-};
-var initializeDialogDialog: () => void;
+const reactDialogDialog = React;
+let DialogDialogCss: string;
+let dialogPopupClassName: string;
+let DialogDialogCurrentState: AbortController | null = null;
 function WindowDragStrip(): React.ReactElement {
   useUiLocale();
   return (
@@ -635,325 +553,316 @@ export {
   useDialogPresence,
   WindowDragStrip,
 };
-export function set_DialogDialogCurrentState(nextState: any): any {
+export function set_DialogDialogCurrentState(
+  nextState: AbortController | null,
+): AbortController | null {
   DialogDialogCurrentState = nextState;
   return nextState;
 }
-export function installCdsDialogDialog(): () => void {
-  return () => {
-    initializeDialogDialog = initializeOnce(() => {
-      "use client";
-
-      initializeHooksLayoutEffect();
-      initializeClassNames();
-      initializeLabelsProviderContext();
-      initializeCdsRoot();
-      initializeHooksStableCallback();
-      initializeOverlaysLayers();
-      initializeOverlayAttributes();
-      initializeActivityVisibilityContext();
-      initializeDomRefComposition();
-      initializeRootFontSizeHooks();
-      initializeTooltipDeferredProvider();
-      initializeButtonButton();
-      initializeThemeSurfaces();
-      initializeOverlaysImperativeHandle();
-      initializeFocusHooks();
-      initializeDialogKeyboardViewport();
-      reactDialogDialog = toModuleNamespace(
-        load_react(),
-      );
-      initializeNpm_clsx_xh();
-      jsxDialogDialog = toModuleNamespace(
-        load_react_jsx_runtime(),
-      );
-      initializeNpm__base_ui_react_sYe();
-      initializeNpm__base_ui_react_uYe();
-      DialogDialogCss = `${popupSurfaceClassName("popover")} shadow-panel-lg`;
-      DialogDialogClassNames =
-        "max-h-[calc(100dvh_-_max(2rem,2*var(--desktop-titlebar-inset,0px))_-_2*max(env(safe-area-inset-top,0px),env(safe-area-inset-bottom,0px)))]";
-      dialogPopupClassName = `fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col w-[calc(100vw-2rem)] ${DialogDialogClassNames} ${DialogDialogCss} cds-reset text-body font-normal text-primary outline-none focus-visible:outline-hidden`;
-      dialogBodyClassName =
-        "isolate flex min-h-0 flex-1 flex-col overflow-y-auto scroll-fade-y rounded-[inherit] p-xl";
-      dialogBackdropClasses =
-        "transition-[opacity,scale,filter] duration-base ease-out motion-reduce:transition-none data-[starting-style]:opacity-0 data-[starting-style]:scale-[0.98] starting:opacity-0 starting:scale-[0.98] motion-reduce:data-[starting-style]:scale-100 data-[ending-style]:opacity-0 data-[ending-style]:scale-[0.98]";
-      dialogBackdropClassName =
-        "draggable-none fixed inset-0 bg-backdrop backdrop-blur-[2px] transition-opacity duration-base ease-out motion-reduce:transition-none data-[starting-style]:opacity-0 data-[ending-style]:opacity-0 has-[~[data-nested]]:bg-transparent has-[~[data-nested]]:backdrop-blur-none";
-      StartingOpacity0Value = "starting:opacity-0";
-      DialogDialogCurrentState = null;
-      DialogDialogHeightWebkitAppRegionConfig = {
-        height: "var(--desktop-titlebar-inset, 0px)",
-        WebkitAppRegion: "drag",
-      };
-      dialogNestedOverlayClassName =
-        "after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:bg-backdrop after:opacity-0 after:z-50 after:transition-opacity after:duration-base after:ease-out data-[nested-dialog-open]:after:opacity-100";
-      DataNestedDialogOpenBlur2pxValue = "data-[nested-dialog-open]:blur-[2px]";
-      DialogDialogSmMdLgConfig = {
-        sm: "max-w-[400px]",
-        md: "max-w-[520px]",
-        lg: "max-w-[720px]",
-        xl: "max-w-[880px]",
-        "2xl": "max-w-[1024px]",
-        "3xl": "max-w-[1152px]",
-      };
-      DialogDialogPattern = /(^|\s)!?-?z-/;
-      DialogDialogContext = (0, reactDialogDialog.createContext)<
-        boolean | "trap-focus" | undefined
-      >(undefined);
-      alertDialogContext = (0, reactDialogDialog.createContext)(false);
-      dialogHeadingTextClassName = "text-heading font-medium";
-      dialogTitleTextClassName = "text-title font-semibold";
-      Mt05Value = "-mt-0.5";
-      Mt1Value = "-mt-1";
-      dialogDescriptionClassName = "mt-1 text-body font-normal text-secondary";
-      dialogTriggerElementRefContext = (0, reactDialogDialog.createContext)<
-        React.RefObject<HTMLButtonElement | null> | undefined
-      >(undefined);
-      dialogPointerDismissalContext = (0, reactDialogDialog.createContext)(false);
-      DialogTrigger = (0, reactDialogDialog.forwardRef)<
-        HTMLButtonElement,
-        import("@base-ui/react/dialog").Dialog.Trigger.Props<void>
-      >(
-        (
-          props: import("@base-ui/react/dialog").Dialog.Trigger.Props<void>,
-          forwardedRef: React.ForwardedRef<HTMLButtonElement>,
-        ): React.ReactElement => {
-          let defaultTriggerRef = (0, reactDialogDialog.useContext)(dialogTriggerElementRefContext),
-            triggerRef = props.handle ? null : (defaultTriggerRef ?? null),
-            mergedRef = useMergedRefs(forwardedRef, triggerRef);
-          return <npm_Dialog_Xg.Trigger ref={mergedRef} {...props} />;
-        },
-      );
-      DialogTrigger.displayName = "Dialog.Trigger";
-      DialogDialogDelayMs = 250;
-      DialogDialogLabel = '[aria-hidden="true"], [inert]';
-      DialogPopupInner = (0, reactDialogDialog.forwardRef)<
-        HTMLDivElement,
-        DialogPopupInnerProps
-      >(
-        (
-          {
-            finalFocus: finalFocus,
-            fitVisualViewport: fitVisualViewport,
-            children: children,
-            ...props
-          }: DialogPopupInnerProps,
-          forwardedRef: React.ForwardedRef<HTMLDivElement>,
-        ): React.ReactElement => {
-          let modalMode = (0, reactDialogDialog.useContext)(DialogDialogContext),
-            triggerRef = (0, reactDialogDialog.useContext)(dialogTriggerElementRefContext),
-            { finalFocus: defaultFinalFocus, popupRef: popupRef } = useFinalFocus(true, modalMode !== false, triggerRef),
-            keyboardViewportRef = useDialogKeyboardViewport(fitVisualViewport),
-            mergedRef = useMergedRefs(forwardedRef, popupRef, keyboardViewportRef);
-          return (
-            <npm_Dialog_Xg.Popup
-              {...{
-                [overlayAttribute]: "",
-              }}
-              ref={mergedRef}
-              finalFocus={finalFocus ?? defaultFinalFocus}
-              aria-modal={modalMode === false ? "false" : undefined}
-              {...props}
-            >
-              {children}
-            </npm_Dialog_Xg.Popup>
-          );
-        },
-      );
-      DialogPopupInner.displayName = "Dialog.PopupInner";
-      ConfirmationDialogPopupInner = (0, reactDialogDialog.forwardRef)<
-        HTMLDivElement,
-        import("@base-ui/react/alert-dialog").AlertDialog.Popup.Props
-      >(
-        (
-          {
-            children: children,
-            ...props
-          }: import("@base-ui/react/alert-dialog").AlertDialog.Popup.Props,
-          forwardedRef: React.ForwardedRef<HTMLDivElement>,
-        ): React.ReactElement => {
-          let keyboardViewportRef = useDialogKeyboardViewport(true),
-            mergedRef = useMergedRefs(forwardedRef, keyboardViewportRef);
-          return (
-            <npm_AlertDialog_Dh.Popup
-              {...{
-                [overlayAttribute]: "",
-              }}
-              ref={mergedRef}
-              {...props}
-            >
-              {children}
-            </npm_AlertDialog_Dh.Popup>
-          );
-        },
-      );
-      ConfirmationDialogPopupInner.displayName =
-        "ConfirmationDialog.PopupInner";
-      DialogPopup = (0, reactDialogDialog.forwardRef)<
-        HTMLDivElement,
-        DialogPopupProps
-      >(
-        (
-          {
-            size = "md",
-            fullHeight = false,
-            unstyled = false,
-            surface: surface,
-            backdropClassName: backdropClassName,
-            backdropStyle: backdropStyle,
-            portalClassName: portalClassName,
-            className: className,
-            children: children,
-            ...props
-          }: DialogPopupProps,
-          forwardedRef: React.ForwardedRef<HTMLDivElement>,
-        ): React.ReactElement => {
-          let popupClassName = unstyled
-              ? ""
-              : `${dialogPopupClassName} ${dialogBackdropClasses} ${DataNestedDialogOpenBlur2pxValue} ${DialogDialogSmMdLgConfig[size]} ${fullHeight ? "h-dvh" : ""}`,
-            layer = useDefaultLayer("modal");
-          useDialogPresence(portalClassName);
-          let modalMode = (0, reactDialogDialog.useContext)(DialogDialogContext),
-            isDismissible = (0, reactDialogDialog.useContext)(dialogPointerDismissalContext),
-            shouldForceRenderBackdrop = modalMode === undefined || modalMode === true;
-          return (
-            <npm_Dialog_Xg.Portal
-              container={useOverlayRoot()}
-            >
-              <PopupSurface
-                className={cn("relative", portalClassName)}
-                style={layer.style}
-                surface={
-                  surface ??
-                  (unstyled
-                    ? undefined
-                    : surfaceBackgroundTokens.popover)
-                }
-                closeOnActivityHide={true}
-              >
-                <LayerBaseContext.Provider value={layer.base}>
-                  <npm_Dialog_Xg.Backdrop
-                    forceRender={shouldForceRenderBackdrop}
-                    onMouseDown={
-                      isDismissible
-                        ? preserveDialogFocus
-                        : preventDialogMouseSelection
-                    }
-                    className={cn(
-                      dialogBackdropClassName,
-                      !unstyled && StartingOpacity0Value,
-                      modalMode === false && "pointer-events-none opacity-0",
-                      backdropClassName,
-                    )}
-                    style={backdropStyle}
-                  />
-                  <WindowDragStrip />
-                  <DialogPopupInner
-                    data-cds={"Dialog"}
-                    ref={forwardedRef}
-                    {...props}
-                    fitVisualViewport={!unstyled}
-                    className={cn(
-                      "draggable-none",
-                      dialogNestedOverlayClassName,
-                      popupClassName,
-                      className,
-                    )}
-                  >
-                    {unstyled ? (children) : (<div className={dialogBodyClassName}>{children}</div>)}
-                  </DialogPopupInner>
-                </LayerBaseContext.Provider>
-              </PopupSurface>
-            </npm_Dialog_Xg.Portal>
-          );
-        },
-      );
-      DialogPopup.displayName = "Dialog.Popup";
-      DialogTitle = (0, reactDialogDialog.forwardRef)<
-        HTMLHeadingElement,
-        DialogTitleProps
-      >(
-        (
-          { className: className, ...props }: DialogTitleProps,
-          forwardedRef: React.ForwardedRef<HTMLHeadingElement>,
-        ): React.ReactElement => {
-          let isAlertDialog = (0, reactDialogDialog.useContext)(alertDialogContext);
-          return (
-            <npm_Dialog_Xg.Title
+const DialogDialogClassNames =
+  "max-h-[calc(100dvh_-_max(2rem,2*var(--desktop-titlebar-inset,0px))_-_2*max(env(safe-area-inset-top,0px),env(safe-area-inset-bottom,0px)))]";
+const dialogBodyClassName =
+  "isolate flex min-h-0 flex-1 flex-col overflow-y-auto scroll-fade-y rounded-[inherit] p-xl";
+const dialogBackdropClasses =
+  "transition-[opacity,scale,filter] duration-base ease-out motion-reduce:transition-none data-[starting-style]:opacity-0 data-[starting-style]:scale-[0.98] starting:opacity-0 starting:scale-[0.98] motion-reduce:data-[starting-style]:scale-100 data-[ending-style]:opacity-0 data-[ending-style]:scale-[0.98]";
+const dialogBackdropClassName =
+  "draggable-none fixed inset-0 bg-backdrop backdrop-blur-[2px] transition-opacity duration-base ease-out motion-reduce:transition-none data-[starting-style]:opacity-0 data-[ending-style]:opacity-0 has-[~[data-nested]]:bg-transparent has-[~[data-nested]]:backdrop-blur-none";
+const StartingOpacity0Value = "starting:opacity-0";
+const DialogDialogHeightWebkitAppRegionConfig = {
+  height: "var(--desktop-titlebar-inset, 0px)",
+  WebkitAppRegion: "drag",
+};
+const dialogNestedOverlayClassName =
+  "after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:bg-backdrop after:opacity-0 after:z-50 after:transition-opacity after:duration-base after:ease-out data-[nested-dialog-open]:after:opacity-100";
+const DataNestedDialogOpenBlur2pxValue = "data-[nested-dialog-open]:blur-[2px]";
+const DialogDialogSmMdLgConfig = {
+  sm: "max-w-[400px]",
+  md: "max-w-[520px]",
+  lg: "max-w-[720px]",
+  xl: "max-w-[880px]",
+  "2xl": "max-w-[1024px]",
+  "3xl": "max-w-[1152px]",
+};
+const DialogDialogPattern = /(^|\s)!?-?z-/;
+const DialogDialogContext = React.createContext<
+  boolean | "trap-focus" | undefined
+>(undefined);
+const alertDialogContext = React.createContext(false);
+const dialogHeadingTextClassName = "text-heading font-medium";
+const dialogTitleTextClassName = "text-title font-semibold";
+const Mt05Value = "-mt-0.5";
+const Mt1Value = "-mt-1";
+const dialogDescriptionClassName = "mt-1 text-body font-normal text-secondary";
+const dialogTriggerElementRefContext = React.createContext<
+  React.RefObject<HTMLButtonElement | null> | undefined
+>(undefined);
+const dialogPointerDismissalContext = React.createContext(false);
+const DialogTrigger = React.forwardRef<
+  HTMLButtonElement,
+  import("@base-ui/react/dialog").Dialog.Trigger.Props<void>
+>(
+  (
+    props: import("@base-ui/react/dialog").Dialog.Trigger.Props<void>,
+    forwardedRef: React.ForwardedRef<HTMLButtonElement>,
+  ): React.ReactElement => {
+    let defaultTriggerRef = React.useContext(dialogTriggerElementRefContext),
+      triggerRef = props.handle ? null : (defaultTriggerRef ?? null),
+      mergedRef = useMergedRefs(forwardedRef, triggerRef);
+    return <npm_Dialog_Xg.Trigger ref={mergedRef} {...props} />;
+  },
+);
+DialogTrigger.displayName = "Dialog.Trigger";
+const DialogDialogDelayMs = 250;
+const DialogDialogLabel = '[aria-hidden="true"], [inert]';
+const DialogPopupInner = React.forwardRef<
+  HTMLDivElement,
+  DialogPopupInnerProps
+>(
+  (
+    {
+      finalFocus: finalFocus,
+      fitVisualViewport: fitVisualViewport,
+      children: children,
+      ...props
+    }: DialogPopupInnerProps,
+    forwardedRef: React.ForwardedRef<HTMLDivElement>,
+  ): React.ReactElement => {
+    let modalMode = React.useContext(DialogDialogContext),
+      triggerRef = React.useContext(dialogTriggerElementRefContext),
+      { finalFocus: defaultFinalFocus, popupRef: popupRef } = useFinalFocus(true, modalMode !== false, triggerRef),
+      keyboardViewportRef = useDialogKeyboardViewport(fitVisualViewport),
+      mergedRef = useMergedRefs(forwardedRef, popupRef, keyboardViewportRef);
+    return (
+      <npm_Dialog_Xg.Popup
+        {...{
+          [overlayAttribute]: "",
+        }}
+        ref={mergedRef}
+        finalFocus={finalFocus ?? defaultFinalFocus}
+        aria-modal={modalMode === false ? "false" : undefined}
+        {...props}
+      >
+        {children}
+      </npm_Dialog_Xg.Popup>
+    );
+  },
+);
+DialogPopupInner.displayName = "Dialog.PopupInner";
+const ConfirmationDialogPopupInner = React.forwardRef<
+  HTMLDivElement,
+  import("@base-ui/react/alert-dialog").AlertDialog.Popup.Props
+>(
+  (
+    {
+      children: children,
+      ...props
+    }: import("@base-ui/react/alert-dialog").AlertDialog.Popup.Props,
+    forwardedRef: React.ForwardedRef<HTMLDivElement>,
+  ): React.ReactElement => {
+    let keyboardViewportRef = useDialogKeyboardViewport(true),
+      mergedRef = useMergedRefs(forwardedRef, keyboardViewportRef);
+    return (
+      <npm_AlertDialog_Dh.Popup
+        {...{
+          [overlayAttribute]: "",
+        }}
+        ref={mergedRef}
+        {...props}
+      >
+        {children}
+      </npm_AlertDialog_Dh.Popup>
+    );
+  },
+);
+ConfirmationDialogPopupInner.displayName =
+  "ConfirmationDialog.PopupInner";
+const DialogPopup = React.forwardRef<
+  HTMLDivElement,
+  DialogPopupProps
+>(
+  (
+    {
+      size = "md",
+      fullHeight = false,
+      unstyled = false,
+      surface: surface,
+      backdropClassName: backdropClassName,
+      backdropStyle: backdropStyle,
+      portalClassName: portalClassName,
+      className: className,
+      children: children,
+      ...props
+    }: DialogPopupProps,
+    forwardedRef: React.ForwardedRef<HTMLDivElement>,
+  ): React.ReactElement => {
+    let popupClassName = unstyled
+        ? ""
+        : `${dialogPopupClassName} ${dialogBackdropClasses} ${DataNestedDialogOpenBlur2pxValue} ${DialogDialogSmMdLgConfig[size]} ${fullHeight ? "h-dvh" : ""}`,
+      layer = useDefaultLayer("modal");
+    useDialogPresence(portalClassName);
+    let modalMode = React.useContext(DialogDialogContext),
+      isDismissible = React.useContext(dialogPointerDismissalContext),
+      shouldForceRenderBackdrop = modalMode === undefined || modalMode === true;
+    return (
+      <npm_Dialog_Xg.Portal
+        container={useOverlayRoot()}
+      >
+        <PopupSurface
+          className={cn("relative", portalClassName)}
+          style={layer.style}
+          surface={
+            surface ??
+            (unstyled
+              ? undefined
+              : surfaceBackgroundTokens.popover)
+          }
+          closeOnActivityHide={true}
+        >
+          <LayerBaseContext.Provider value={layer.base}>
+            <npm_Dialog_Xg.Backdrop
+              forceRender={shouldForceRenderBackdrop}
+              onMouseDown={
+                isDismissible
+                  ? preserveDialogFocus
+                  : preventDialogMouseSelection
+              }
+              className={cn(
+                dialogBackdropClassName,
+                !unstyled && StartingOpacity0Value,
+                modalMode === false && "pointer-events-none opacity-0",
+                backdropClassName,
+              )}
+              style={backdropStyle}
+            />
+            <WindowDragStrip />
+            <DialogPopupInner
+              data-cds={"Dialog"}
               ref={forwardedRef}
               {...props}
+              fitVisualViewport={!unstyled}
               className={cn(
-                "text-primary",
-                isAlertDialog ? dialogHeadingTextClassName : dialogTitleTextClassName,
+                "draggable-none",
+                dialogNestedOverlayClassName,
+                popupClassName,
                 className,
               )}
-            />
-          );
-        },
-      );
-      DialogTitle.displayName = "Dialog.Title";
-      closeButtonFlushClasses = "-me-pad-sm -mt-pad-sm";
-      (
-        DialogCloseButton as React.FC<{
-          "aria-label"?: string;
-          className?: string;
-          flush?: boolean;
-        }>
-      ).displayName = "Dialog.CloseButton";
-      (DialogHeader as React.FC<DialogHeaderProps>).displayName =
-        "Dialog.Header";
-      DialogDescription = (0, reactDialogDialog.forwardRef)<
-        HTMLParagraphElement,
-        DialogDescriptionProps
-      >(
-        (
-          { className: className, ...props }: DialogDescriptionProps,
-          forwardedRef: React.ForwardedRef<HTMLParagraphElement>,
-        ): React.ReactElement => (
-          <npm_Dialog_Xg.Description
-            ref={forwardedRef}
-            {...props}
-            className={cn(dialogDescriptionClassName, className)}
-          />
-        ),
-      );
-      DialogDescription.displayName = "Dialog.Description";
-      DialogDialogStartCenterEndConfig = {
-        start: "sm:justify-start",
-        center: "sm:justify-center",
-        end: "sm:justify-end",
-        between: "sm:justify-between",
-      };
-      (DialogFooter as React.FC<DialogFooterProps>).displayName =
-        "Dialog.Footer";
-      (DialogRoot as React.FC<DialogRootProps>).displayName = "Dialog.Root";
-      DialogDialogRootTriggerPopupConfig = {
-        Root: DialogRoot,
-        Trigger: DialogTrigger,
-        Popup: DialogPopup,
-        Backdrop: npm_Dialog_Xg.Backdrop,
-        Header: DialogHeader,
-        Title: DialogTitle,
-        Description: DialogDescription,
-        Footer: DialogFooter,
-        Close: npm_Dialog_Xg.Close,
-        CloseButton: DialogCloseButton,
-      };
-      (AlertDialogRoot as React.FC<AlertDialogRootProps>).displayName =
-        "AlertDialog.Root";
-      alertDialogParts = {
-        Root: AlertDialogRoot,
-        Trigger: npm_AlertDialog_Dh.Trigger,
-        Popup: DialogPopup,
-        Backdrop: npm_AlertDialog_Dh.Backdrop,
-        Header: DialogHeader,
-        Title: DialogTitle,
-        Description: DialogDescription,
-        Footer: DialogFooter,
-        Close: npm_AlertDialog_Dh.Close,
-        CloseButton: DialogCloseButton,
-        createHandle: npm_AlertDialog_Dh.createHandle,
-      };
-    });
-  };
+            >
+              {unstyled ? (children) : (<div className={dialogBodyClassName}>{children}</div>)}
+            </DialogPopupInner>
+          </LayerBaseContext.Provider>
+        </PopupSurface>
+      </npm_Dialog_Xg.Portal>
+    );
+  },
+);
+DialogPopup.displayName = "Dialog.Popup";
+const DialogTitle = React.forwardRef<
+  HTMLHeadingElement,
+  DialogTitleProps
+>(
+  (
+    { className: className, ...props }: DialogTitleProps,
+    forwardedRef: React.ForwardedRef<HTMLHeadingElement>,
+  ): React.ReactElement => {
+    let isAlertDialog = React.useContext(alertDialogContext);
+    return (
+      <npm_Dialog_Xg.Title
+        ref={forwardedRef}
+        {...props}
+        className={cn(
+          "text-primary",
+          isAlertDialog ? dialogHeadingTextClassName : dialogTitleTextClassName,
+          className,
+        )}
+      />
+    );
+  },
+);
+DialogTitle.displayName = "Dialog.Title";
+const closeButtonFlushClasses = "-me-pad-sm -mt-pad-sm";
+(
+  DialogCloseButton as React.FC<{
+    "aria-label"?: string;
+    className?: string;
+    flush?: boolean;
+  }>
+).displayName = "Dialog.CloseButton";
+(DialogHeader as React.FC<DialogHeaderProps>).displayName =
+  "Dialog.Header";
+const DialogDescription = React.forwardRef<
+  HTMLParagraphElement,
+  DialogDescriptionProps
+>(
+  (
+    { className: className, ...props }: DialogDescriptionProps,
+    forwardedRef: React.ForwardedRef<HTMLParagraphElement>,
+  ): React.ReactElement => (
+    <npm_Dialog_Xg.Description
+      ref={forwardedRef}
+      {...props}
+      className={cn(dialogDescriptionClassName, className)}
+    />
+  ),
+);
+DialogDescription.displayName = "Dialog.Description";
+const DialogDialogStartCenterEndConfig = {
+  start: "sm:justify-start",
+  center: "sm:justify-center",
+  end: "sm:justify-end",
+  between: "sm:justify-between",
+};
+(DialogFooter as React.FC<DialogFooterProps>).displayName =
+  "Dialog.Footer";
+(DialogRoot as React.FC<DialogRootProps>).displayName = "Dialog.Root";
+const DialogDialogRootTriggerPopupConfig = {
+  Root: DialogRoot,
+  Trigger: DialogTrigger,
+  Popup: DialogPopup,
+  Backdrop: npm_Dialog_Xg.Backdrop,
+  Header: DialogHeader,
+  Title: DialogTitle,
+  Description: DialogDescription,
+  Footer: DialogFooter,
+  Close: npm_Dialog_Xg.Close,
+  CloseButton: DialogCloseButton,
+};
+(AlertDialogRoot as React.FC<AlertDialogRootProps>).displayName =
+  "AlertDialog.Root";
+const alertDialogParts = {
+  Root: AlertDialogRoot,
+  Trigger: npm_AlertDialog_Dh.Trigger,
+  Popup: DialogPopup,
+  Backdrop: npm_AlertDialog_Dh.Backdrop,
+  Header: DialogHeader,
+  Title: DialogTitle,
+  Description: DialogDescription,
+  Footer: DialogFooter,
+  Close: npm_AlertDialog_Dh.Close,
+  CloseButton: DialogCloseButton,
+  createHandle: npm_AlertDialog_Dh.createHandle,
+};
+
+/** 保留给对话框调用方在各自初始化阶段调用。 */
+function initializeDialogDialog(): void {
+  initializeHooksLayoutEffect();
+  initializeClassNames();
+  initializeLabelsProviderContext();
+  initializeCdsRoot();
+  initializeHooksStableCallback();
+  initializeOverlaysLayers();
+  initializeOverlayAttributes();
+  initializeActivityVisibilityContext();
+  initializeDomRefComposition();
+  initializeRootFontSizeHooks();
+  initializeTooltipDeferredProvider();
+  initializeButtonButton();
+  initializeThemeSurfaces();
+  initializeOverlaysImperativeHandle();
+  initializeFocusHooks();
+  initializeDialogKeyboardViewport();
+  initializeNpm_clsx_xh();
+  initializeNpm__base_ui_react_sYe();
+  initializeNpm__base_ui_react_uYe();
+  DialogDialogCss = `${popupSurfaceClassName("popover")} shadow-panel-lg`;
+  dialogPopupClassName = `fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col w-[calc(100vw-2rem)] ${DialogDialogClassNames} ${DialogDialogCss} cds-reset text-body font-normal text-primary outline-none focus-visible:outline-hidden`;
 }
