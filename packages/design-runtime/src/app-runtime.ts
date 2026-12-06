@@ -11,7 +11,6 @@ import { installEditorChromeTheme } from "./editor/chrome/theme";
 import { installEditorChromeOverlayState } from "./editor/chrome/overlay-state";
 import { installEditorChromeFocus } from "./editor/chrome/focus";
 import { installEditorChromePopover } from "./editor/chrome/popover";
-import { installEditorChromeMenuItem } from "./editor/chrome/menu-item";
 import { installEditorChromeToast } from "./editor/chrome/toast";
 import { installPlatformHostCapabilities } from "./platform/host-capabilities";
 import { installPlatformPublish } from "./platform/publish";
@@ -212,21 +211,18 @@ import { installEditorSvgArrowEditing } from "./editor/svg/arrow-editing";
 import { installEditorHooksElementAndDismissal } from "./editor/hooks/element-and-dismissal";
 import { installEditorCodeScriptLiterals } from "./editor/code/script-literals";
 import { installEditorCodeDesignColorTokens } from "./editor/code/design-color-tokens";
-import { installEditorChromeUnsavedEditsDialog } from "./editor/chrome/unsaved-edits-dialog";
 import { installEditorFeedbackAttachments } from "./editor/feedback/attachments";
 import { installEditorCodeUnifiedDiff } from "./editor/code/unified-diff";
 import { installEditorInspectorContextPart2 } from "./editor/inspector/context-part-2";
 import { installEditorPropertiesPrimitives } from "./editor/properties/primitives";
 import { installEditorChromeRoot } from "./editor/chrome/root";
 import { installEditorChromePanelShell } from "./editor/chrome/panel-shell";
-import { installEditorChromePanelWidth } from "./editor/chrome/panel-width";
 import { installEditorChromeResizeGrip } from "./editor/chrome/resize-grip";
 import { installEditorChromePanelClose } from "./editor/chrome/panel-close";
 import { installEditorMediaCropEditor } from "./editor/media/crop-editor";
 import { installEditorSessionStripPointerState } from "./editor/session-strip/pointer-state";
 import { installEditorSessionStripSessionStrip } from "./editor/session-strip/session-strip";
 import { installEditorSessionStripReveal } from "./editor/session-strip/reveal";
-import { installEditorChromeLoading } from "./editor/chrome/loading";
 import { installCollaborationPeerBadge } from "./collaboration/peer-badge";
 import { installEditorSessionStripPopover } from "./editor/session-strip/popover";
 import { installEditorPropertiesEffectPopup } from "./editor/properties/effect-popup";
@@ -399,7 +395,6 @@ export function createDesignRuntime(
     installEditorChromeOverlayState(),
     installEditorChromeFocus(),
     installEditorChromePopover(),
-    installEditorChromeMenuItem(),
     installEditorChromeToast(),
     installPlatformHostCapabilities(),
     installPlatformPublish(),
@@ -600,21 +595,18 @@ export function createDesignRuntime(
     installEditorHooksElementAndDismissal(),
     installEditorCodeScriptLiterals(),
     installEditorCodeDesignColorTokens(),
-    installEditorChromeUnsavedEditsDialog(),
     installEditorFeedbackAttachments(),
     installEditorCodeUnifiedDiff(),
     installEditorInspectorContextPart2(),
     installEditorPropertiesPrimitives(),
     installEditorChromeRoot(),
     installEditorChromePanelShell(),
-    installEditorChromePanelWidth(),
     installEditorChromeResizeGrip(),
     installEditorChromePanelClose(),
     installEditorMediaCropEditor(),
     installEditorSessionStripPointerState(),
     installEditorSessionStripSessionStrip(),
     installEditorSessionStripReveal(),
-    installEditorChromeLoading(),
     installCollaborationPeerBadge(),
     installEditorSessionStripPopover(),
     installEditorPropertiesEffectPopup(),

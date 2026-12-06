@@ -74,6 +74,3 @@ function UnsavedEditsDialog({
 export {
   UnsavedEditsDialog,
 };
-export function installEditorChromeUnsavedEditsDialog(): () => void {
-  return () => {};
-}

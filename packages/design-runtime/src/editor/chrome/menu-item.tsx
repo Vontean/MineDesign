@@ -9,8 +9,13 @@ import { menuItemVariants } from "@minedesign/cds/menu/item-styles";
 import { editableElementSelector } from "./focus";
 import { joinClassNames } from "./overlay-state";
 
-var ChromeMenuItemPreventDefault: Dynamic;
-var ChromeMenuItemTarget: Dynamic;
+const ChromeMenuItemPreventDefault: Dynamic = (event?: Dynamic): Dynamic =>
+  event.preventDefault();
+const ChromeMenuItemTarget: Dynamic = (event?: Dynamic): Dynamic => {
+  (!(event.target instanceof Element) ||
+    event.target.closest(editableElementSelector) === null) &&
+    event.preventDefault();
+};
 function EditorMenuItem({
   onClick: onClick,
   children: children,
@@ -99,14 +104,3 @@ export {
   getFocusableElements,
   isBaseUiFocusGuard,
 };
-export function installEditorChromeMenuItem(): () => void {
-  return () => {
-    ChromeMenuItemPreventDefault = (event?: Dynamic): Dynamic =>
-      event.preventDefault();
-    ChromeMenuItemTarget = (event?: Dynamic): Dynamic => {
-      (!(event.target instanceof Element) ||
-        event.target.closest(editableElementSelector) === null) &&
-        event.preventDefault();
-    };
-  };
-}
