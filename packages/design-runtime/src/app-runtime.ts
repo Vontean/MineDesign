@@ -120,7 +120,6 @@ import { installEditorInspectorComputedData } from "./editor/inspector/computed-
 import { installEditorTypographyCensusStore } from "./editor/typography/census-store";
 import { installCanvasViewportMemory } from "./canvas/viewport-memory";
 import { installPlatformHealthAndAnalytics } from "./platform/health-and-analytics";
-import { installExportPdfUnicodeFont } from "./export/pdf/unicode-font";
 import { installExportPdfTextEncoding } from "./export/pdf/text-encoding";
 import { installExportPdfTextOperators } from "./export/pdf/text-operators";
 import { installExportPdfDocument } from "./export/pdf/document";
@@ -586,7 +585,6 @@ export function createDesignRuntime(
     installEditorTypographyCensusStore(),
     installCanvasViewportMemory(),
     installPlatformHealthAndAnalytics(),
-    installExportPdfUnicodeFont(),
     installExportPdfTextEncoding(),
     installExportPdfTextOperators(),
     installExportPdfDocument(),

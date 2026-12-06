@@ -6,11 +6,9 @@ import {
   reverseMixedRtlText,
   spaceOperands,
 } from "./text-encoding";
-import { installExportPdfUnicodeFont } from "./unicode-font";
 
-// 字宽表与空格操作数由各自的初始化函数提供
+// 空格操作数由初始化函数提供
 beforeAll(() => {
-  installExportPdfUnicodeFont()();
   installExportPdfTextEncoding()();
 });
 
