@@ -114,9 +114,10 @@ interface CanvasLayerManifest {
 interface CanvasElementSelection {
   file: string;
   count: number;
-  rect: unknown;
+  rect: { x: number; y: number; w: number; h: number };
   tids: number[];
   identity: string;
+  part?: string;
 }
 
 /** 画布上下文菜单的触发点。 */
@@ -205,7 +206,7 @@ interface CanvasInteractionLayerProps {
   dragToast: string | null;
   quickProps: CanvasQuickProps | null;
   onTextFormat: (...args: unknown[]) => unknown;
-  crossFile: unknown;
+  crossFile: import("../properties/selection-quick-actions").CrossFileSelection | null | undefined;
   onArtboardReady: (...args: unknown[]) => unknown;
   dsVarNames: string[] | undefined;
   onDefinedVars: (...args: unknown[]) => unknown;

@@ -73,6 +73,8 @@ interface ArtboardSelectionChromeProps {
 }
 
 /** 一块画板的预览、编辑会话与选择框；由交互层按画板槽位渲染。 */
+type EditorSessionProps = Parameters<typeof DesignEditorSession>[0];
+
 interface ArtboardFrameProps {
   file: string;
   focused?: boolean;
@@ -1006,23 +1008,23 @@ export function installCanvasArtboardFrame(): () => void {
           previewFrameRef={iframeRef}
           projectPath={"appifact"}
           filePath={previewFile}
-          exportTitle={title}
+          exportTitle={title as string}
           active={true}
           readOnly={readOnly}
           canvasTools={!showInlineTweakControls}
           installGen={installGeneration}
-          iframeDefinedVars={definedVariables}
+          iframeDefinedVars={definedVariables as unknown as ReadonlySet<string>}
           modeOverride={"pro"}
-          actionsRef={actionsRef}
+          actionsRef={actionsRef as unknown as EditorSessionProps["actionsRef"]}
           dcProps={tweakProperties}
           tweaksProps={tweaksBridge}
           dcModel={modelRuntime}
           modelEventHandlersRef={frameHoldRef}
-          exitGuardRef={exitGuardRef}
-          textEditOpenRef={textEditOpenRef}
+          exitGuardRef={exitGuardRef as unknown as EditorSessionProps["exitGuardRef"]}
+          textEditOpenRef={textEditOpenRef as unknown as EditorSessionProps["textEditOpenRef"]}
           onFrameFree={releaseFrame}
-          settleSessionRef={settleSessionRef}
-          commitOpenTextEditRef={commitOpenTextEditRef}
+          settleSessionRef={settleSessionRef as unknown as EditorSessionProps["settleSessionRef"]}
+          commitOpenTextEditRef={commitOpenTextEditRef as unknown as EditorSessionProps["commitOpenTextEditRef"]}
           onSessionDirtyChange={onSessionDirtyChange}
           onEditInput={onEditInput ? () => onEditInput(previewFile) : undefined}
           onUndoStack={onUndoStack}
@@ -1054,13 +1056,13 @@ export function installCanvasArtboardFrame(): () => void {
             onPointerAt && ((point: { x: number; y: number }, screenPoint?: unknown) => onPointerAt(previewFile, point, screenPoint))
           }
           onTextEditEnded={onTextEditEnded && (() => onTextEditEnded(previewFile))}
-          routeForwardedKey={routeForwardedKey}
-          artboardSettings={artboardSettings}
+          routeForwardedKey={routeForwardedKey as EditorSessionProps["routeForwardedKey"]}
+          artboardSettings={artboardSettings as EditorSessionProps["artboardSettings"]}
           canvasObject={canvasObject}
-          outlineArtboards={outlineArtboards}
+          outlineArtboards={outlineArtboards as EditorSessionProps["outlineArtboards"]}
           presentPropsTick={presentPropsTick}
           onPresentPropsHandled={onPresentPropsHandled}
-          placeRequest={placeRequest}
+          placeRequest={placeRequest as unknown as EditorSessionProps["placeRequest"]}
           onPlaceHandled={onPlaceHandled}
           insertAtPoint={insertAtPoint}
         />
