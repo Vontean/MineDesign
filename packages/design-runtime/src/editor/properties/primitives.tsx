@@ -22,11 +22,12 @@ export interface PropertyPickerButtonProps
   trailing?: React.ReactNode;
 }
 
-/** 属性面板里用于打开选择器的按钮；初始化时绑定到 React。 */
-const PropertyPickerButton = reactPropertiesPrimitives.forwardRef<
-  HTMLButtonElement,
-  PropertyPickerButtonProps
->(function (
+var PropertyPickerButton: React.ForwardRefExoticComponent<
+  PropertyPickerButtonProps & React.RefAttributes<HTMLButtonElement>
+>;
+
+/** 属性面板里用于打开选择器的按钮；初始化为 React forwardRef。 */
+function propertyPickerButtonRender(
   {
     chip: chip,
     children: children,
@@ -36,8 +37,8 @@ const PropertyPickerButton = reactPropertiesPrimitives.forwardRef<
     className: className,
     type = "button",
     ...props
-  },
-  forwardedRef,
+  }: PropertyPickerButtonProps,
+  forwardedRef: React.ForwardedRef<HTMLButtonElement>,
 ) {
   return (
     <button
@@ -68,7 +69,7 @@ const PropertyPickerButton = reactPropertiesPrimitives.forwardRef<
       {trailing}
     </button>
   );
-});
+}
 
 interface EditorIconProps {
   name: string;
@@ -250,3 +251,9 @@ export {
   PropertyPickerButton,
   ZoomToolIcon,
 };
+
+export function installEditorPropertiesPrimitives(): () => void {
+  return () => {
+    PropertyPickerButton = (0, reactForPropertyRow.forwardRef)(propertyPickerButtonRender);
+  };
+}

@@ -145,8 +145,8 @@ const PropertiesAppearanceSectionImageRectOvalConfig: Record<string, string> = {
   title1: "h1",
 };
 
-const hasInheritedFieldValue = PropertiesInheritedFieldValue;
-const hasInheritedFieldMixed = PropertiesInheritedFieldMixed;
+var hasInheritedFieldValue: (field?: AppearanceRow) => boolean;
+var hasInheritedFieldMixed: (field?: AppearanceRow) => boolean;
 
 var PropertiesAppearanceSectionItems: Array<{ value: string; label: string; icon?: string; glyph?: unknown }>;
 var PropertiesAppearanceSectionMapValue: AppearanceEdit[];
