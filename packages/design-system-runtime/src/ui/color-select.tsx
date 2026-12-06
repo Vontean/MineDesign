@@ -311,6 +311,7 @@ function SwatchPalette({
                 fullWidth={true}
                 containedTextClassName={designSystemSegmentedControlVariants.containedTextClassName}
                 disabledReasonWrapperClassName={designSystemSegmentedControlVariants.disabledReasonWrapperClassName}
+                tooltipPrintHidden={designSystemSegmentedControlVariants.tooltipPrintHidden}
                 segments={fillKind.options.map((option) => ({
                   ...fillModeOption(
                     option.value,

@@ -60,6 +60,8 @@ export interface SegmentedControlProps<Value extends string = string> {
   containedTextClassName?: string;
   /** 禁用原因提示包裹层基础类名；设计系统编辑器需要额外的定位与焦点样式。 */
   disabledReasonWrapperClassName?: string;
+  /** 段控件内部提示在打印时隐藏；设计系统编辑器需要。 */
+  tooltipPrintHidden?: boolean;
 }
 
 interface FlipPoll {
@@ -104,6 +106,7 @@ export function SegmentedControl<Value extends string = string>({
   className,
   containedTextClassName = mutedTextClassName,
   disabledReasonWrapperClassName = HFullValue,
+  tooltipPrintHidden = false,
 }: SegmentedControlProps<Value>): React.ReactElement {
   useUiLocale();
   let usesAppleKeyboard = useAppleKeyboard();
@@ -320,6 +323,7 @@ export function SegmentedControl<Value extends string = string>({
                   reason={segment.disabledReason}
                   side={tooltipSide}
                   hoverable={false}
+                  printHidden={tooltipPrintHidden}
                   wrapperClassName={
                     fullWidth
                       ? `${disabledReasonWrapperClassName} ${isIconOnly ? flexGrowClassName : ComponentsSelectionRingLabel}`
@@ -335,6 +339,7 @@ export function SegmentedControl<Value extends string = string>({
                   shortcut={segment.shortcut}
                   side={tooltipSide}
                   hoverable={segment.tooltipHoverable ?? false}
+                  printHidden={tooltipPrintHidden}
                   className={tooltipClassName}
                 >
                   {radioItem}
