@@ -34,7 +34,6 @@ import { installUiSelect } from "./ui/select";
 import { installUiToolbarControls } from "./ui/toolbar-controls";
 import { installModelSystemSync } from "./model/system-sync";
 import { installEditorMarkdownCommit } from "./editor/markdown-commit";
-import { installEditorTypography } from "./editor/typography";
 import { installEditorAssetThumbnails } from "./editor/asset-thumbnails";
 import { installFilesMigrationEngine } from "./files/migration-engine";
 import { installFilesUiHandoffRuntime } from "./files/ui/handoff-runtime";
@@ -84,7 +83,6 @@ export function createDesignSystemRuntime(
     installUiToolbarControls(),
     installModelSystemSync(),
     installEditorMarkdownCommit(),
-    installEditorTypography(),
     installEditorAssetThumbnails(),
     installFilesMigrationEngine(),
     installFilesUiHandoffRuntime(),

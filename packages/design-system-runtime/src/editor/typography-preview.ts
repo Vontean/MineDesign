@@ -1,11 +1,14 @@
 import type * as React from "react";
 import type * as Token from "../contracts/token-editors";
 
-export let clampTypographyNumber: (
-  value: number,
+export const clampTypographyNumber: (
+  numericValue: number,
   minimum: number,
   maximum: number,
-) => number;
+) => number = (numericValue: number, minimum: number, maximum: number) =>
+  Number.isFinite(numericValue)
+    ? Math.min(maximum, Math.max(minimum, numericValue))
+    : minimum;
 
 export function parseTypographyLength(fontValue: string, fallback: number): number {
   let lengthMatch = /^(\d{1,4}(?:\.\d{1,6})?)(px|rem|em|%)?$/.exec(fontValue.trim());
@@ -61,13 +64,4 @@ export function typeStylePreviewStyle(
   }
   return previewStyle;
 }
-export function initializeTypographyPreview(): void {
-    clampTypographyNumber = (
-      numericValue: number,
-      minimum: number,
-      maximum: number,
-    ) =>
-      Number.isFinite(numericValue)
-        ? Math.min(maximum, Math.max(minimum, numericValue))
-        : minimum;
-}
+
