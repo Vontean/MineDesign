@@ -12,7 +12,6 @@ import { installEditorChromeOverlayState } from "./editor/chrome/overlay-state";
 import { installEditorChromeFocus } from "./editor/chrome/focus";
 import { installEditorChromePopover } from "./editor/chrome/popover";
 import { installEditorChromeMenuItem } from "./editor/chrome/menu-item";
-import { installEditorChromeContextMenu } from "./editor/chrome/context-menu";
 import { installEditorChromeToast } from "./editor/chrome/toast";
 import { installPlatformHostCapabilities } from "./platform/host-capabilities";
 import { installPlatformPublish } from "./platform/publish";
@@ -401,7 +400,6 @@ export function createDesignRuntime(
     installEditorChromeFocus(),
     installEditorChromePopover(),
     installEditorChromeMenuItem(),
-    installEditorChromeContextMenu(),
     installEditorChromeToast(),
     installPlatformHostCapabilities(),
     installPlatformPublish(),

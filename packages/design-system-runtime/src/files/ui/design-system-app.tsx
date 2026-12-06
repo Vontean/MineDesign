@@ -98,7 +98,8 @@ import { Alert } from "@minedesign/cds/components/counter";
 import { designSystemCalloutVariants } from "@minedesign/cds/editor-variants/callout";
 import { Icon } from "@minedesign/cds/components/icon";
 import { TextLink } from "@minedesign/cds/components/text-link";
-import { CdsRoot } from "../../ui/overlays";
+import { CdsRoot } from "@minedesign/cds/theme/root";
+import { designSystemCdsRootVariants } from "@minedesign/cds/editor-variants/root";
 import { useCoarsePointer, useMediaQuery } from "../../ui/select";
 import { closeToast } from "../../ui/toasts";
 
@@ -2618,7 +2619,7 @@ function DesignSystemApp(): React.ReactElement {
         )
       }
     >
-      <CdsRoot density={"compact"} className={"contents"}>
+      <CdsRoot {...designSystemCdsRootVariants} density={"compact"} className={"contents"}>
         {[<div
             className={"relative h-full min-h-0"}
             data-testid={"ds-drop-target"}

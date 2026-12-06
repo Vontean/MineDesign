@@ -17,7 +17,8 @@ import { toModuleNamespace } from "../module-helpers";
 import { Button } from "../ui/buttons";
 import { TooltipWrapper } from "../ui/color/gradient-stops";
 import { TextLink } from "@minedesign/cds/components/text-link";
-import { CdsRoot } from "../ui/overlays";
+import { CdsRoot } from "@minedesign/cds/theme/root";
+import { designSystemCdsRootVariants } from "@minedesign/cds/editor-variants/root";
 import { PropertyPopover, PropertyPopoverPanel, PropertyPopoverTrigger, RemovePropertyButton, ShadowPropertyEditor } from "../ui/property-popover-controls";
 
 function stopFileDropEvent(event: React.DragEvent<HTMLElement>): void {
@@ -422,7 +423,7 @@ function ShadowValueEditor({
         focusOnOpen={shadowRef.current}
         className={shadowParsedB ? undefined : "w-[17rem]"}
       >
-        <CdsRoot density={"compact"} className={"contents"}>
+        <CdsRoot {...designSystemCdsRootVariants} density={"compact"} className={"contents"}>
           <div
             {...(anchorKey !== undefined
               ? {
@@ -498,7 +499,7 @@ function ShadowValueEditor({
                                 side={shadowHandlerF()}
                                 focusOnOpen={shadowRefA.current}
                               >
-                                <CdsRoot
+                                <CdsRoot {...designSystemCdsRootVariants}
                                   density={"compact"}
                                   className={"contents"}
                                 >

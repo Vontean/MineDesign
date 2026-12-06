@@ -12,7 +12,8 @@ import { loadJsxNamespace, loadReactNamespace } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
 import { TooltipImplProvider } from "@minedesign/cds/tooltip/tooltip";
 import { APP_DENSITY } from "./color-mode";
-import { CdsRoot } from "./overlays";
+import { CdsRoot } from "@minedesign/cds/theme/root";
+import { designSystemCdsRootVariants } from "@minedesign/cds/editor-variants/root";
 import { joinClassNames } from "./property-icons";
 import { designSystemToastVariants } from "@minedesign/cds/editor-variants/toast";
 import { ToastProvider } from "@minedesign/cds/toast/toast";
@@ -29,7 +30,7 @@ const jsxForUiCommitTextInput: JsxNamespace = toModuleNamespace(
 function AppDesignProvider({ children: children }: React.PropsWithChildren) {
   useUiLocale();
   return (
-    <CdsRoot
+    <CdsRoot {...designSystemCdsRootVariants}
       density={APP_DENSITY}
       font={"anthropic"}
       className={"contents"}

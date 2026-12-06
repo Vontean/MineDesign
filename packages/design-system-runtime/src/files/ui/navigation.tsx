@@ -30,7 +30,8 @@ import { TooltipGroup } from "@minedesign/cds/tooltip/tooltip";
 import { Button, Button as Button_r } from "../../ui/buttons";
 import { Icon } from "@minedesign/cds/components/icon";
 import { TooltipWrapper } from "../../ui/color/gradient-stops";
-import { CdsRoot } from "../../ui/overlays";
+import { CdsRoot } from "@minedesign/cds/theme/root";
+import { designSystemCdsRootVariants } from "@minedesign/cds/editor-variants/root";
 import { isApplePlatform } from "../../ui/platform-shortcuts";
 import { hasOpenOverlay, isOverlayClosed } from "../../ui/property-focus";
 import { PropertyPopup } from "../../ui/property-popover";
@@ -404,7 +405,7 @@ function SectionSearchField({
     return () => searchInput?.removeAttribute("aria-describedby");
   }, [box, descriptionId]);
   return (
-    <CdsRoot
+    <CdsRoot {...designSystemCdsRootVariants}
       density={"compact"}
       className={"contents"}
       render={escapeToRow ? <div {...value} /> : undefined}
@@ -599,7 +600,7 @@ function DrilldownComponentsNavigation({
           componentsMode.onBack();
         }}
       />
-      <CdsRoot density={"compact"} className={"contents"}>
+      <CdsRoot {...designSystemCdsRootVariants} density={"compact"} className={"contents"}>
         <OptionList
           value={query}
           onChange={setQuery}

@@ -1,20 +1,6 @@
 import type * as React from "react";
 
 /** The minimum observable media-query surface used by pointer and layout stores. */
-export interface MediaQueryWindow {
-  matchMedia(query: string): MediaQueryList;
-}
-export interface ExternalStore<Value> {
-  subscribe(listener: () => void): () => void;
-  getSnapshot(): Value;
-}
-export interface CoarsePointerStore {
-  source: MediaQueryWindow["matchMedia"];
-  list: MediaQueryList;
-  coarse: boolean;
-  subscribers: Set<() => void>;
-  onListChange(): void;
-}
 export interface SafeObserver<Observer> {
   observer: Observer | null;
   attempt(operation: (observer: Observer) => void): boolean;
@@ -37,7 +23,6 @@ export interface InputFocusEvent {
   target: (EventTarget & { ownerDocument?: Document | null }) | null;
   relatedTarget: EventTarget | null;
 }
-export type DocumentFont = "anthropic" | "system";
 export type CustomStyle =
   | React.CSSProperties
   | (React.CSSProperties & {
@@ -129,32 +114,6 @@ export interface ShortcutProps extends React.HTMLAttributes<HTMLSpanElement> {
 }
 /** Types of hooks and pure helpers exported through the mutable module registry. */
 export interface DomRuntimeBindings {
-  getMediaQueryStore(
-    windowObject: MediaQueryWindow,
-    query: string,
-  ): ExternalStore<boolean> | null;
-  useMediaQuery__U(
-    windowObject: MediaQueryWindow | null | undefined,
-    query: string,
-  ): boolean;
-  resolveWindow(
-    windowOverride?: MediaQueryWindow,
-  ): MediaQueryWindow | undefined;
-  getCoarsePointerSnapshot(windowOverride?: MediaQueryWindow): boolean;
-  subscribeCoarsePointer(
-    listener: () => void,
-    windowOverride?: MediaQueryWindow,
-  ): () => void;
-  createRequiredRefCallback<Args extends unknown[], Result>(
-    ref: React.RefObject<(...args: Args) => Result>,
-  ): (...args: Args) => Result;
-  createOptionalRefCallback<Args extends unknown[], Result>(
-    ref: React.RefObject<((...args: Args) => Result) | undefined>,
-  ): (...args: Args) => Result | undefined;
-  useEventCallback<Args extends unknown[], Result>(
-    callback: (...args: Args) => Result,
-  ): (...args: Args) => Result;
-  useOptionalEventCallback: OptionalEventCallback;
   setReactRef<Value>(
     ref: CallbackRef<Value>,
     value: Value | null,
@@ -177,7 +136,6 @@ export interface DomRuntimeBindings {
     ObserverConstructor: typeof MutationObserver,
     callback: MutationCallback,
   ): SafeMutationObserver;
-  isInputTriggeredBlur(event: InputFocusEvent): boolean;
   rubberBandDistance(distance: number, overshootRoom: number): number;
   inverseRubberBandDistance(distance: number, overshootRoom: number): number;
   calculateSheetBounds(
@@ -215,12 +173,6 @@ export interface DomRuntimeBindings {
   measureVisualKeyboard(
     windowObject: Pick<Window, "visualViewport" | "document">,
   ): KeyboardInset | null;
-  useDocumentFont(enabled?: boolean): DocumentFont | undefined;
-  useFeatureFlagAttribute(): string | undefined;
-  mergeFeatureFlagNames(
-    existingNames: string | undefined,
-    additionalNames: readonly string[] | undefined,
-  ): string | undefined;
   parseShortcutSequence(shortcut: string): string[];
   parseShortcutChord(
     shortcut: string,

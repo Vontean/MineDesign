@@ -21,6 +21,12 @@ export interface ContextMenuProps {
   "aria-label"?: string;
   anchor?: "point" | "tap";
   className?: string;
+  /** 弹层最小宽度，设计稿编辑器的菜单按内容给固定宽度。 */
+  minWidth?: number;
+  /** 追加到弹层根节点的属性（例如宿主菜单归属标记）。 */
+  popupAttrs?: Record<string, string>;
+  /** 关闭时恢复焦点的策略；省略时直接聚焦先前元素。 */
+  returnFocus?: (target: HTMLElement | null) => void;
   focusFirstItem?: boolean;
   /** 覆盖在菜单下方、由宿主提供的遮罩；宿主用它承接点击关闭与滚轮转发。 */
   Scrim?: React.ComponentType<{ onClose(): void }>;
@@ -38,6 +44,9 @@ function ContextMenu({
   "aria-label": ariaLabel,
   anchor: anchor,
   className: className,
+  minWidth: minWidth,
+  popupAttrs: popupAttrs,
+  returnFocus: returnFocus,
   focusFirstItem = false,
   Scrim: Scrim,
 }: ContextMenuProps): React.ReactElement {
@@ -177,6 +186,7 @@ function ContextMenu({
           align={value ? "center" : "start"}
           sideOffset={value ? ChromeContextMenuConstant : 0}
           aria-label={content?.name}
+          {...popupAttrs}
           data-mc-chrome={""}
           data-mc-menu={""}
           finalFocus={() => {
@@ -189,8 +199,12 @@ function ContextMenu({
               return false;
             }
             let current = ref.current;
-            if (current !== null && current.isConnected) {
-              current.focus({
+            let focusTarget =
+              current !== null && current.isConnected ? current : null;
+            if (returnFocus !== undefined) {
+              returnFocus(focusTarget);
+            } else {
+              focusTarget?.focus({
                 preventScroll: true,
               });
             }
@@ -206,6 +220,13 @@ function ContextMenu({
             }
           }}
           className={className}
+          style={
+            minWidth !== undefined
+              ? {
+                  minWidth: minWidth,
+                }
+              : undefined
+          }
         >
           {content?.title !== undefined && (
             <Menu.Header className={"truncate"}>{content.title}</Menu.Header>

@@ -43,7 +43,8 @@ import { Field } from "@minedesign/cds/field/field";
 import { TextInput } from "@minedesign/cds/components/text-input";
 import { designSystemTextInputVariants } from "@minedesign/cds/editor-variants/text-input";
 import { Icon } from "@minedesign/cds/components/icon";
-import { CdsRoot } from "../ui/overlays";
+import { CdsRoot } from "@minedesign/cds/theme/root";
+import { designSystemCdsRootVariants } from "@minedesign/cds/editor-variants/root";
 import { KitIcon } from "../ui/property-icons";
 
 const jsxAssetDetails: typeof import("react/jsx-runtime") = toModuleNamespace(
@@ -531,7 +532,7 @@ function AssetDetailsDialog({
 
   return (
     <div className={"contents"} {...BLOCK_FILE_DROP_HANDLERS}>
-      <CdsRoot density={"compact"} className={"contents"}>
+      <CdsRoot {...designSystemCdsRootVariants} density={"compact"} className={"contents"}>
         <Dialog.Root
           dismissible={false}
           role={designSystemDialogRole}

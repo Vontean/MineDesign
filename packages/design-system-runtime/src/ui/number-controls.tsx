@@ -8,7 +8,7 @@ import { toModuleNamespace } from "../module-helpers";
 import { NumberInput } from "@minedesign/cds/components/number-field";
 import { designSystemNumberInputVariants } from "@minedesign/cds/editor-variants/number-input";
 import { announceLiveMessage } from "./announcements";
-import { useCdsLocale } from "./overlays";
+import { useExperimentalSettings } from "@minedesign/cds/theme/root";
 import { joinClassNames, KitIcon } from "./property-icons";
 import { DECREASE_LABEL, INCREASE_LABEL, MIXED_LABEL, numberChangeRefusalMessage } from "./property-labels";
 
@@ -250,7 +250,7 @@ function PropertyNumberInput({
   className: className,
 }: Color.PropertyNumberInputProps): React.ReactElement {
   useUiLocale();
-  let contextLocale = useCdsLocale();
+  let contextLocale = useExperimentalSettings();
   let ref = reactPropertyNumberInput.useRef<HTMLInputElement | null>(null),
     callback = reactPropertyNumberInput.useCallback(
       (element: HTMLInputElement | null) => {

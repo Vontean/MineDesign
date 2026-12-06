@@ -17,7 +17,8 @@ import { designSystemDisabledReasonWrapperClassName, designSystemTooltipVariants
 import { Button } from "../ui/buttons";
 import { Alert } from "@minedesign/cds/components/counter";
 import { designSystemCalloutVariants } from "@minedesign/cds/editor-variants/callout";
-import { CdsRoot } from "../ui/overlays";
+import { CdsRoot } from "@minedesign/cds/theme/root";
+import { designSystemCdsRootVariants } from "@minedesign/cds/editor-variants/root";
 
 const reactMigrationBanners: typeof import("react") = toModuleNamespace(
   loadReactNamespace(),
@@ -454,7 +455,7 @@ function ClaudeRequestButton({
 }: Editor.ClaudeRequestButtonProps): React.ReactElement {
   useUiLocale();
   return (
-    <CdsRoot density={"compact"} className={"contents"}>
+    <CdsRoot {...designSystemCdsRootVariants} density={"compact"} className={"contents"}>
       <div
         className={"flex w-56 flex-col items-start gap-sm p-sm"}
         data-testid={"ds-pending-panel"}

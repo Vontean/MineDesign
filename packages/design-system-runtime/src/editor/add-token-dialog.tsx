@@ -31,7 +31,8 @@ import { designSystemDialogBackdropBlur, designSystemDialogFooterDisabledReasonS
 import { FieldExports as FieldComponents } from "@minedesign/cds/field/field";
 import { TextLink } from "@minedesign/cds/components/text-link";
 import { PropertyNumberInput } from "../ui/number-controls";
-import { CdsRoot } from "../ui/overlays";
+import { CdsRoot } from "@minedesign/cds/theme/root";
+import { designSystemCdsRootVariants } from "@minedesign/cds/editor-variants/root";
 import { ColorTextPropertyRow } from "../ui/property-rows";
 import { Select } from "../ui/select";
 import { TextArea } from "@minedesign/cds/components/text-area";
@@ -1261,7 +1262,7 @@ function AddTokenDialog({
   }
   return (
     <div className={"contents"} {...BLOCK_FILE_DROP_HANDLERS}>
-      <CdsRoot density={"compact"} className={"contents"}>
+      <CdsRoot {...designSystemCdsRootVariants} density={"compact"} className={"contents"}>
         <Dialog.Root
           dismissible={false}
           role={designSystemDialogRole}

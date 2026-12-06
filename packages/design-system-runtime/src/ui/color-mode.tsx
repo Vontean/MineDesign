@@ -1,25 +1,3 @@
-import type * as React from "react";
-import type * as Color from "../contracts/color-controls";
-/** Restored application module; prepare first, initialize in original order. */
-import { loadJsxNamespace, loadReactDomNamespace, loadReactNamespace } from "../dependencies";
-import { toModuleNamespace } from "../module-helpers";
-
-const jsxColorModePrimitives: typeof import("react/jsx-runtime") = toModuleNamespace(
-  loadJsxNamespace(),
-  1,
-);
-const reactColorMode: typeof import("react") = toModuleNamespace(
-  loadReactNamespace(),
-  1,
-);
-const reactDomColorMode: typeof import("react-dom") = toModuleNamespace(
-  loadReactDomNamespace(),
-  1,
-);
-const jsxColorMode: typeof import("react/jsx-runtime") = toModuleNamespace(
-  loadJsxNamespace(),
-  1,
-);
 const APP_DENSITY: import("../contracts/controls").Density = "comfortable";
 const rootHtmlAttributes: string = 'class="cds-root" data-density="comfortable"';
 const automaticColorModeScript: string = "(function(){var h=document.documentElement;function s(){var t=h.getAttribute('data-theme');if(t==='light'||t==='dark'){h.setAttribute('data-mode',t)}else{h.removeAttribute('data-mode')}}s();if(typeof MutationObserver==='function'){new MutationObserver(s).observe(h,{attributes:true,attributeFilter:['data-theme']})}})();";
@@ -73,9 +51,5 @@ export {
   automaticColorModeScript,
   colorModeBootstrapScript,
   initializeDocumentColorMode,
-  jsxColorMode,
-  jsxColorModePrimitives,
-  reactColorMode,
-  reactDomColorMode,
   rootHtmlAttributes,
 };

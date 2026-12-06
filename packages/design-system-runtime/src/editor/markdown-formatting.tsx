@@ -11,7 +11,7 @@ import { UNCOMMENTABLE_PROPS } from "./comment-anchors";
 import { externalLinkProps, safeLinkUrlFromElement } from "./external-links";
 import { applyMarkdownFormat, applyMarkdownLink, EMPTY_MARKDOWN_FORMAT_STATE, isComposingEvent, normalizeExternalLinkInput, reactDomMarkdownToolbar, reactMarkdownToolbar, readMarkdownSelectionFormat, selectedMarkdownBlockKinds, ToolbarSelect } from "./markdown-toolbar";
 import { toModuleNamespace } from "../module-helpers";
-import { useCdsLayerAwareZIndex } from "../ui/interactions";
+import { useCdsLayerAwareZIndex } from "@minedesign/cds/overlays/layers";
 import { anyMenuOrPopoverOpen } from "../ui/property-focus";
 import { joinClassNames, KitIcon } from "../ui/property-icons";
 import { useSelectionToolbar } from "../ui/selection-toolbar";

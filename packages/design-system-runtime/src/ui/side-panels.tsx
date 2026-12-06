@@ -11,7 +11,8 @@ import { designSystemTooltipVariants } from "@minedesign/cds/editor-variants/too
 import { Button } from "./buttons";
 import { TooltipWrapper } from "./color/gradient-stops";
 import { Icon } from "@minedesign/cds/components/icon";
-import { CdsRoot } from "./overlays";
+import { CdsRoot } from "@minedesign/cds/theme/root";
+import { designSystemCdsRootVariants } from "@minedesign/cds/editor-variants/root";
 import { hasOpenOverlay } from "./property-focus";
 import { joinClassNames } from "./property-icons";
 import { DEFAULT_CLOSE_LABEL } from "./property-labels";
@@ -1142,7 +1143,7 @@ function SidePanelHost(): React.ReactElement | null {
             canDetach && (isMoving ? "cursor-grabbing" : "cursor-grab"),
           )}
         >
-          <CdsRoot density={"compact"} className={"contents"}>
+          <CdsRoot {...designSystemCdsRootVariants} density={"compact"} className={"contents"}>
             {(() => {
               const Header = PanelHeader;
               const headerProps = {

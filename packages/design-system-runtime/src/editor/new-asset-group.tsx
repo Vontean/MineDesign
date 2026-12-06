@@ -17,7 +17,8 @@ import { Button } from "../ui/buttons";
 import { DialogDialogRootTriggerPopupConfig as Dialog } from "@minedesign/cds/dialog/dialog";
 import { designSystemDialogBackdropBlur, designSystemDialogFooterDisabledReasonStack, designSystemDialogRole } from "@minedesign/cds/editor-variants/overlays";
 import { FieldExports as FieldComponents } from "@minedesign/cds/field/field";
-import { CdsRoot } from "../ui/overlays";
+import { CdsRoot } from "@minedesign/cds/theme/root";
+import { designSystemCdsRootVariants } from "@minedesign/cds/editor-variants/root";
 import { TextInput } from "@minedesign/cds/components/text-input";
 import { designSystemTextInputVariants } from "@minedesign/cds/editor-variants/text-input";
 
@@ -81,7 +82,7 @@ function NewAssetGroupDialog({
     };
   return (
     <div className={"contents"} {...BLOCK_FILE_DROP_HANDLERS}>
-      <CdsRoot density={"compact"} className={"contents"}>
+      <CdsRoot {...designSystemCdsRootVariants} density={"compact"} className={"contents"}>
         <Dialog.Root
           dismissible={false}
           role={designSystemDialogRole}
