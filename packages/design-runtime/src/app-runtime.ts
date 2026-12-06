@@ -233,7 +233,6 @@ import { installEditorInspectorArtboardGuides } from "./editor/inspector/artboar
 import { installEditorInspectorArtboardRadius } from "./editor/inspector/artboard-radius";
 import { installEditorSessionStripPopups } from "./editor/session-strip/popups";
 import { installEditorSessionStripText } from "./editor/session-strip/text";
-import { installEditorSessionStripSelectionActions } from "./editor/session-strip/selection-actions";
 import { installEditorTypographySpacing } from "./editor/typography/spacing";
 import { installEditorTypographyStyleSelect } from "./editor/typography/style-select";
 import { installEditorTextListState } from "./editor/text/list-state";
@@ -601,7 +600,6 @@ export function createDesignRuntime(
     installEditorInspectorArtboardRadius(),
     installEditorSessionStripPopups(),
     installEditorSessionStripText(),
-    installEditorSessionStripSelectionActions(),
     installEditorTypographySpacing(),
     installEditorTypographyStyleSelect(),
     installEditorTextListState(),
