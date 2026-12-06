@@ -11,6 +11,7 @@ import * as jsxComponentsCollapsible from "react/jsx-runtime";
 /** Restored application module; prepare first, initialize in original order. */
 import { Icon, initializeIconSizeMetrics } from "./icon";
 import { initializeDomSelectionPrevention, withSelectionPrevention } from "../dom/selection-prevention";
+import { useMergedRefs } from "../dom/ref-composition";
 import { cn, initializeClassNames } from "../theme/class-names";
 import { clsx as npm_clsx_Ea } from "clsx";
 import { Collapsible as npm_Collapsible_a1 } from "@base-ui/react";
@@ -45,6 +46,7 @@ const CollapsibleTrigger: ForwardComponent<HTMLButtonElement, CollapsibleTrigger
       children: children,
       caretPosition: caretPosition,
       hideCaret: hideCaret,
+      caretClassName: caretClassName,
       render: render,
       ...props
     }: CollapsibleTriggerProps,
@@ -55,8 +57,9 @@ const CollapsibleTrigger: ForwardComponent<HTMLButtonElement, CollapsibleTrigger
         <Icon
           name={"CaretRight"}
           size={"sm"}
-          className={npm_clsx_Ea(
+          className={cn(
             ComponentsCollapsibleLabel,
+            caretClassName,
             caretPosition === "end" && "ms-auto",
           )}
         />
@@ -86,20 +89,171 @@ const CollapsibleTrigger: ForwardComponent<HTMLButtonElement, CollapsibleTrigger
 CollapsibleTrigger.displayName = "Collapsible.Trigger";
 const collapsiblePanelClasses: string =
   "overflow-hidden h-[var(--collapsible-panel-height)] transition-[height] duration-base ease-out motion-reduce:transition-none data-[starting-style]:h-0 data-[ending-style]:h-0";
+const collapsiblePanelClipClasses: string =
+  "break-words data-[starting-style]:[clip-path:inset(-8px_-100vw_0_-100vw)] data-[ending-style]:[clip-path:inset(-8px_-100vw_0_-100vw)] data-[animating]:[clip-path:inset(-8px_-100vw_0_-100vw)] data-[starting-style]:contain-layout data-[ending-style]:contain-layout data-[animating]:contain-layout";
+function isHeightTransition(animation: Animation): boolean {
+  return "transitionProperty" in animation && animation.transitionProperty === "height";
+}
+function observeCollapsiblePanelAnimation(element: HTMLElement): () => void {
+  let callback = (): void => {
+      let isAnimating =
+        element.hasAttribute("data-starting-style") ||
+        element.hasAttribute("data-ending-style") ||
+        (element.getAnimations?.().some(isHeightTransition) ?? false);
+      element.toggleAttribute("data-animating", isAnimating);
+    },
+    observer = new (element.ownerDocument.defaultView?.MutationObserver ??
+      MutationObserver)(callback);
+  observer.observe(element, {
+    attributeFilter: ["data-starting-style", "data-ending-style"],
+  });
+  callback();
+  let handleTransitionStart = (event: TransitionEvent): void => {
+      if (event.target === element && event.propertyName === "height") {
+        element.setAttribute("data-animating", "");
+      }
+    },
+    handleTransitionFinish = (event: TransitionEvent): void => {
+      if (event.target === element && event.propertyName === "height") {
+        callback();
+      }
+    };
+  element.addEventListener("transitionrun", handleTransitionStart);
+  element.addEventListener("transitionend", handleTransitionFinish);
+  element.addEventListener("transitioncancel", handleTransitionFinish);
+  return () => {
+    observer.disconnect();
+    element.removeEventListener("transitionrun", handleTransitionStart);
+    element.removeEventListener("transitionend", handleTransitionFinish);
+    element.removeEventListener("transitioncancel", handleTransitionFinish);
+    element.removeAttribute("data-animating");
+  };
+}
+function usePanelAnimationRef(enabled: boolean): React.RefCallback<HTMLElement> {
+  let ref = reactComponentsCollapsible.useRef<(() => void) | null>(null);
+  return reactComponentsCollapsible.useCallback(
+    (element: HTMLElement | null) => {
+      ref.current?.();
+      ref.current =
+        enabled && element !== null
+          ? observeCollapsiblePanelAnimation(element)
+          : null;
+    },
+    [enabled],
+  );
+}
+function overrideInlineStyles(
+  element: HTMLElement,
+  styles: Readonly<Record<string, string>>,
+): () => void {
+  let previousStyles = Object.keys(styles).map(
+    (property: string): [string, string, string] => [
+      property,
+      element.style.getPropertyValue(property),
+      element.style.getPropertyPriority(property),
+    ],
+  );
+  for (let [property, cssValue] of Object.entries(styles)) {
+    element.style.setProperty(property, cssValue);
+  }
+  return () => {
+    for (let [property, previousValue, previousPriority] of previousStyles) {
+      if (previousValue) {
+        element.style.setProperty(property, previousValue, previousPriority);
+      } else {
+        element.style.removeProperty(property);
+      }
+    }
+  };
+}
+function attachBeforeMatchStyleRecovery(element: HTMLElement): () => void {
+  let restoreStyles: (() => void) | undefined,
+    openAttributeObserver: MutationObserver | undefined,
+    settle = (): void => {
+      openAttributeObserver?.disconnect();
+      openAttributeObserver = undefined;
+      restoreStyles?.();
+      restoreStyles = undefined;
+    },
+    handleBeforeMatch = (event: Event): void => {
+      if (event.target !== element || restoreStyles) {
+        return;
+      }
+      restoreStyles = overrideInlineStyles(element, {
+        height: "auto",
+        "transition-property": "none",
+      });
+      openAttributeObserver = new (element.ownerDocument.defaultView
+        ?.MutationObserver ?? MutationObserver)(() => {
+        if (element.hasAttribute("data-open")) {
+          settle();
+        }
+      });
+      openAttributeObserver.observe(element, {
+        attributes: true,
+        attributeFilter: ["data-open"],
+      });
+    };
+  element.addEventListener("beforematch", handleBeforeMatch);
+  return () => {
+    element.removeEventListener("beforematch", handleBeforeMatch);
+    settle();
+  };
+}
+function useHiddenUntilFoundRef(
+  enabled: boolean,
+): React.RefCallback<HTMLElement> {
+  let ref = reactComponentsCollapsible.useRef<{
+    node: HTMLElement;
+    detach(): void;
+  } | null>(null);
+  return reactComponentsCollapsible.useCallback(
+    (element: HTMLElement | null) => {
+      if (!enabled) {
+        ref.current?.detach();
+        ref.current = null;
+        return;
+      }
+      if (!element || element === ref.current?.node) {
+        return;
+      }
+      ref.current?.detach();
+      ref.current = {
+        node: element,
+        detach: attachBeforeMatchStyleRecovery(element),
+      };
+    },
+    [enabled],
+  );
+}
 const CollapsiblePanel: ForwardComponent<HTMLDivElement, CollapsiblePanelProps> = (0, reactComponentsCollapsible.forwardRef)<
   HTMLDivElement,
   CollapsiblePanelProps
 >(
   (
-    { className: className, ...props }: CollapsiblePanelProps,
+    {
+      className: className,
+      clipDuringTransition = false,
+      recoverHiddenUntilFound = false,
+      ...props
+    }: CollapsiblePanelProps,
     forwardedRef: React.ForwardedRef<HTMLDivElement>,
-  ): React.ReactElement => (
-    <npm_Collapsible_a1.Panel
-      ref={forwardedRef}
-      {...props}
-      className={cn(collapsiblePanelClasses, className)}
-    />
-  ),
+  ): React.ReactElement => {
+    let animationRef = usePanelAnimationRef(clipDuringTransition),
+      hiddenUntilFoundRef = useHiddenUntilFoundRef(recoverHiddenUntilFound),
+      ref = useMergedRefs(forwardedRef, animationRef, hiddenUntilFoundRef);
+    return (
+      <npm_Collapsible_a1.Panel
+        ref={ref}
+        {...props}
+        className={cn(
+          collapsiblePanelClasses,
+          clipDuringTransition && collapsiblePanelClipClasses,
+          className,
+        )}
+      />
+    );
+  },
 );
 CollapsiblePanel.displayName = "Collapsible.Panel";
 const ComponentsCollapsibleRootTriggerPanelConfig: { Root: typeof CollapsibleRoot; Trigger: typeof CollapsibleTrigger; Panel: typeof CollapsiblePanel; } = {
@@ -117,6 +271,7 @@ export function initializeComponentsCollapsible(): void {
 export {
   CollapsiblePanel,
   collapsiblePanelClasses,
+  collapsiblePanelClipClasses,
   CollapsibleRoot,
   CollapsibleTrigger,
   collapsibleTriggerClasses,

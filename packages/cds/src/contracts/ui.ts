@@ -148,11 +148,19 @@ export type CollapsibleTriggerProps = Omit<
   className?: string;
   caretPosition?: "start" | "end";
   hideCaret?: boolean;
+  /** 调用方追加的折叠箭头类名（例如 RTL 方向）。 */
+  caretClassName?: string;
 };
 export type CollapsiblePanelProps = Omit<
   Collapsible.Panel.Props,
   "className"
-> & { className?: string };
+> & {
+  className?: string;
+  /** 高度过渡时裁切溢出内容并标记 data-animating；cds 默认不做。 */
+  clipDuringTransition?: boolean;
+  /** 对 hidden="until-found" 的面板在找回前恢复内联样式；cds 默认不做。 */
+  recoverHiddenUntilFound?: boolean;
+};
 export interface RadioGlyphProps {
   topAlign?: boolean;
   focusRing?: boolean;
