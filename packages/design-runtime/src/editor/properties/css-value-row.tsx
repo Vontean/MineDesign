@@ -1,21 +1,32 @@
 import { uiCssLabel } from '@minedesign/contracts/ui-value';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../../ui-locale.ts';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { normalizePropertyNumber } from "../inspector/property-schema";
 import { PropertyTextInput } from "./css-number-row";
-import { inspectorFieldDisplay, emDashPlaceholder } from "./inherited-field";
-import { PropertyRow } from "./row";
+import { inspectorFieldDisplay, emDashPlaceholder, type InheritedField } from "./inherited-field";
+import { PropertyRow, type PropertyRowProps } from "./row";
 import { PropertySelect } from "./select";
+
+export interface CssValueRowState extends InheritedField {
+  prop: string;
+  hint?: string;
+  spec?: {
+    options?: string[];
+    optionLabels?: Record<string, string>;
+  };
+}
+
+export interface CssValueRowProps {
+  state: CssValueRowState;
+  onCommit(prop: string, value: unknown): void;
+  shell: Omit<PropertyRowProps, "label">;
+}
 
 function PropertyCssTextRow({
   state: state,
   onCommit: onCommit,
   shell: shell,
-}: Dynamic) {
+}: CssValueRowProps) {
   useUiLocale();
   let { text: value, placeholder: placeholder } = inspectorFieldDisplay(state);
   return (
@@ -38,7 +49,7 @@ function PropertyCssTextRow({
     </PropertyRow>
   );
 }
-function propertyOptionLabel(spec?: Dynamic, optionName?: Dynamic) {
+function propertyOptionLabel(spec: CssValueRowState["spec"] | undefined, optionName: string): string {
   let value = spec?.optionLabels?.[optionName];
   if (value) return uiCssLabel(optionName, value);
   let spacedName = optionName.replace(/-/g, " ");
@@ -48,7 +59,7 @@ function PropertyCssEnumRow({
   state: state,
   onCommit: onCommit,
   shell: shell,
-}: Dynamic) {
+}: CssValueRowProps) {
   useUiLocale();
   let { text: value, isLiteral: isLiteral } = inspectorFieldDisplay(state);
   if (!isLiteral && value)
@@ -61,7 +72,7 @@ function PropertyCssEnumRow({
     isInherited = currentValue === "" && !state.mixed,
     isCustomValue = currentValue !== "" && !specOptions.includes(currentValue),
     items = [...(isCustomValue ? [currentValue] : []), ...specOptions],
-    toItemLabel = (optionValue?: Dynamic): Dynamic =>
+    toItemLabel = (optionValue: string): string =>
       isCustomValue && optionValue === currentValue
         ? optionValue
         : propertyOptionLabel(state.spec, optionValue),
@@ -73,7 +84,7 @@ function PropertyCssEnumRow({
       <PropertySelect
         aria-label={state.label}
         items={items.map(
-          (optionValue?) => ({
+          (optionValue: string) => ({
             value: optionValue,
             label: toItemLabel(optionValue),
           }),
@@ -85,7 +96,7 @@ function PropertyCssEnumRow({
           isInherited && !state.inheritedFrom ? (uiMessage("inspector.cssValueRow.inheritedRightClickToKeep")) : (undefined)
         }
         disabled={state.disabled}
-        onChange={(nextValue?: Dynamic): Dynamic => {
+        onChange={(nextValue: string): void => {
           (nextValue || null) !== (currentValue || null) &&
             onCommit(state.prop, nextValue || null);
         }}
