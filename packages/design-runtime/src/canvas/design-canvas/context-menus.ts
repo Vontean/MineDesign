@@ -2,7 +2,7 @@ import { COPY_MINEDESIGN_REF_HOTKEY } from "@minedesign/contracts/minedesign-ref
 import { reactChromeTheme as React } from "../../editor/chrome/theme";
 import { OutlineGlyphsLabel } from "../../editor/outline/glyphs";
 import { reconcileAnnotationOutline } from "../../editor/outline/annotations";
-import { DownloadsArenTAvailableToYouForMessage } from "../../export/downloads";
+import { downloadsWithheldMessage } from "../../platform/host-downloads";
 import { KeyboardEditActionsCutCopyPasteConfig } from "../../editor/keyboard/edit-actions";
 import { ViewOnlyYouCanInspectThisMessage } from "../../editor/outline/annotations";
 import { emptyBoardSelection } from "../../editor/selection/canvas-selection";
@@ -109,7 +109,7 @@ function buildArtboardContextMenu(deps: ArtboardMenuOptions, artboardFile?: Dyna
                 {
                   get label() { return uiMessage("canvas.designCanvas.copyAsPNG"); },
                   disabledReason: deps.downloadsWithheld
-                    ? DownloadsArenTAvailableToYouForMessage
+                    ? downloadsWithheldMessage
                     : targetCount > 1
                       ? singleArtboardPngCopyMessage()
                       : undefined,
@@ -118,7 +118,7 @@ function buildArtboardContextMenu(deps: ArtboardMenuOptions, artboardFile?: Dyna
                 {
                   get label() { return uiMessage("canvas.designCanvas.copyAsSVG"); },
                   disabledReason: deps.downloadsWithheld
-                    ? DownloadsArenTAvailableToYouForMessage
+                    ? downloadsWithheldMessage
                     : targetCount > 1
                       ? singleArtboardSvgCopyMessage()
                       : undefined,

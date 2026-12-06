@@ -424,6 +424,3 @@ export {
   buildPdfStructureTree,
   collectPdfStructureRoles,
 };
-export function installExportPdfStructure(): () => void {
-  return () => {};
-}

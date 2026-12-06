@@ -1,10 +1,10 @@
 import { DcTplAttribute } from "../html/authoring";
 import { LayoutMoveElementsLeftRightTopConfig } from "../layout/move-elements";
 import { ModelModelStateDataDcDraggingDataDcDragParentDataDcDragFollowerValues } from "../model/model-state";
-import { claimLateGesture } from "../session/element-state";
+import { claimLateGesture } from "./element-state";
 import { containsUneditableSelection } from "../selection/element-order";
 import { copySvgStrokeProperties } from "../svg/layout";
-import { dispatchElementSessionGesture } from "../session/element-state";
+import { dispatchElementSessionGesture } from "./element-state";
 import { displacedDropFollowers } from "../layout/move-elements";
 import { elementMoveRefusal } from "../layout/move-elements";
 import { freezeInheritedTextStyle } from "../layout/move-elements";

@@ -1,14 +1,21 @@
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
+/** 导出里没能带上的上传文件：引用、用到它的文件和原因。 */
+export interface MissingExportAsset {
+  ref: string;
+  usedIn: string[];
+  why: string;
+}
 
-function designExportReadme(
-  title?: Dynamic,
-  files?: Dynamic,
-  scripts?: Dynamic,
-  assets?: Dynamic,
-): Dynamic {
+/** README 里说明上传文件所需的信息。 */
+export interface ReadmeAssets {
+  /** `assets/` 下导出的文件 */
+  entries: readonly unknown[];
+  /** 设计里引用了上传文件 */
+  mentionsUploads: boolean;
+  missing: readonly MissingExportAsset[];
+}
+
+/** 导出 zip 里的 README.md：说明这是参考稿、包含哪些文件、怎么查看。`files` 是画板文件名。 */
+export function designExportReadme(title: string, files: string, scripts: readonly string[], assets: ReadmeAssets): string {
   return [
     "# " + title + " \u2014 design reference",
     "",
@@ -25,7 +32,7 @@ function designExportReadme(
     "  template + a small logic class). The values to replicate live in its",
     '  inline `style="\u2026"` attributes and the `<helmet><style>` block.',
     ...scripts.map(
-      (reference?: Dynamic): Dynamic =>
+      (reference) =>
         "- `" + reference + "` \u2014 referenced resource",
     ),
     ...(assets.entries.length > 0
@@ -47,9 +54,10 @@ function designExportReadme(
   ].join(`
 `);
 }
-function uploadedAssetsReadmeSection(assets?: Dynamic): Dynamic {
+/** README 里"上传文件"一节；设计没引用上传文件时为空。 */
+export function uploadedAssetsReadmeSection(assets: ReadmeAssets): string[] {
   if (!assets.mentionsUploads) return [];
-  let items: Dynamic = [
+  const items: string[] = [
     "## Uploaded files",
     "",
     "Images, fonts and media uploaded to the design are written once each under",
@@ -68,12 +76,12 @@ function uploadedAssetsReadmeSection(assets?: Dynamic): Dynamic {
       "them they do not load. Exporting again may pick them up.",
       "",
       ...assets.missing.map(
-        (finding?: Dynamic): Dynamic =>
+        (finding) =>
           "- `" +
           finding.ref +
           "` (used in " +
           finding.usedIn
-            .map((name: string): Dynamic => "`" + name + "`")
+            .map((name) => "`" + name + "`")
             .join(", ") +
           ") \u2014 " +
           finding.why,
@@ -82,19 +90,12 @@ function uploadedAssetsReadmeSection(assets?: Dynamic): Dynamic {
     );
   return items;
 }
-function missingExportAssetSuffix(missingAssets?: Dynamic): Dynamic {
+/** 导出完成提示里的补充句：有上传文件没带上时说明数量；都带上时为 undefined。 */
+export function missingExportAssetSuffix(missingAssets: readonly unknown[]): string | undefined {
   if (missingAssets.length !== 0)
     return missingAssets.length === 1
       ? "but one uploaded file could not be included. README.md in the zip names it and says why."
       : "but " +
           String(missingAssets.length) +
           " uploaded files could not be included. README.md in the zip lists them and says why.";
-}
-export {
-  designExportReadme,
-  missingExportAssetSuffix,
-  uploadedAssetsReadmeSection,
-};
-export function installExportReadme(): () => void {
-  return () => {};
 }

@@ -1,24 +1,22 @@
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
-
+/**
+ * 流式文档（body 为根）首个流内块的上外边距"尾巴"：让截图从与浏览器一致的位置起算。
+ * 不是 body、或布局不满足条件时返回 0。函数体会经 `toString()` 注入预览页，必须自包含。
+ */
 function calculateFlowTail(
-  doc?: Dynamic,
-  getComputedStyle?: Dynamic,
-  flowRoot?: Dynamic,
-): Dynamic {
+  doc: Document,
+  getComputedStyle: (element: Element) => CSSStyleDeclaration,
+  flowRoot: HTMLElement,
+): number {
   if (flowRoot !== doc.body) return 0;
-  let callback: Dynamic = (cssValue?: Dynamic): Dynamic =>
-      parseFloat(cssValue) || 0,
-    value: Dynamic = getComputedStyle(flowRoot),
-    isFlowBlock: Dynamic = (styles?: Dynamic): Dynamic =>
+  let callback = (cssValue: string): number => parseFloat(cssValue) || 0,
+    value = getComputedStyle(flowRoot),
+    isFlowBlock = (styles: CSSStyleDeclaration): boolean =>
       /^(block|list-item)$/.test(styles.display) &&
       callback(styles.paddingTop) === 0 &&
       callback(styles.borderTopWidth) === 0;
   if (!isFlowBlock(value) || getComputedStyle(doc.documentElement).display !== "block")
     return 0;
-  let isUnsetTransform: Dynamic = (propertyValue?: Dynamic): Dynamic =>
+  let isUnsetTransform = (propertyValue: string | undefined): boolean =>
     propertyValue === undefined || propertyValue === "" || propertyValue === "none";
   if (
     value.position !== "static" ||
@@ -29,16 +27,16 @@ function calculateFlowTail(
     !isUnsetTransform(value.scale)
   )
     return 0;
-  let findFirstFlowChild: Dynamic = (element: Element): Dynamic => {
+  let findFirstFlowChild = (element: Element): Element | null => {
       for (
-        let firstChild: Dynamic = element.firstChild;
+        let firstChild = element.firstChild;
         firstChild !== null;
         firstChild = firstChild.nextSibling
       ) {
-        if (firstChild.nodeType === 3 && firstChild.data.trim() !== "")
+        if (firstChild.nodeType === 3 && (firstChild as Text).data.trim() !== "")
           return null;
         if (firstChild.nodeType !== 1) continue;
-        let childStyles: Dynamic = getComputedStyle(firstChild);
+        let childStyles = getComputedStyle(firstChild as Element);
         if (
           !(
             childStyles.display === "none" ||
@@ -49,41 +47,41 @@ function calculateFlowTail(
         )
           return /^(inline|contents|ruby)/.test(childStyles.display)
             ? null
-            : firstChild;
+            : (firstChild as Element);
       }
       return null;
     },
-    firstFlowChild: Dynamic = findFirstFlowChild(flowRoot);
+    firstFlowChild = findFirstFlowChild(flowRoot);
   if (firstFlowChild === null) return 0;
-  let bounds: Dynamic = flowRoot.getBoundingClientRect(),
-    layoutScale: Dynamic = flowRoot.offsetWidth || 0,
-    documentScale: Dynamic =
+  let bounds = flowRoot.getBoundingClientRect(),
+    layoutScale = flowRoot.offsetWidth || 0,
+    documentScale =
       layoutScale > 0 && bounds.width > 0 ? bounds.width / layoutScale : 1;
   if (firstFlowChild.getBoundingClientRect().top - bounds.top > 0.5) return 0;
-  let documentElement: Dynamic = doc.documentElement,
-    rootStyles: Dynamic = getComputedStyle(documentElement),
-    flowOffset: Dynamic =
+  let documentElement = doc.documentElement,
+    rootStyles = getComputedStyle(documentElement),
+    flowOffset =
       (bounds.top -
         (documentElement.getBoundingClientRect().top +
           callback(rootStyles.borderTopWidth) +
           callback(rootStyles.paddingTop))) /
       documentScale,
-    marginTop: Dynamic = callback(value.marginTop);
+    marginTop = callback(value.marginTop);
   if (
     doc.compatMode !== "BackCompat" &&
     (marginTop <= 0 || flowOffset > marginTop + 0.5)
   )
     return Math.max(0, flowOffset);
-  let index: Dynamic = 0,
-    currentChild: Dynamic = firstFlowChild;
+  let index = 0,
+    currentChild: Element | null = firstFlowChild;
   for (
-    let depth: Dynamic = 0;
+    let depth = 0;
     currentChild !== null &&
     depth < 32 &&
     !(currentChild.getBoundingClientRect().top - bounds.top > 0.5);
     depth++
   ) {
-    let currentStyles: Dynamic = getComputedStyle(currentChild);
+    let currentStyles = getComputedStyle(currentChild);
     if (callback(currentStyles.marginTop) < 0) return 0;
     index = Math.max(index, callback(currentStyles.marginTop));
     if (!isFlowBlock(currentStyles) || currentStyles.overflowY !== "visible") break;
@@ -96,6 +94,3 @@ function calculateFlowTail(
 export {
   calculateFlowTail,
 };
-export function installExportCaptureFlow(): () => void {
-  return () => {};
-}

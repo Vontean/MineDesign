@@ -5,8 +5,8 @@ import {
 import { normalizeDcScriptType } from "../editor/html/dc-document";
 import { escapeHtml, escapeHtmlAttributeValue } from "../editor/html/escaping";
 import { createExportAssetResolver, exportMimeForPath } from "./asset-resolver";
-import { ExportDownloadsResolvedValue } from "./downloads";
-import { exportBaseFileName, sanitizeExportFileName } from "./file-names";
+import { maxExportFileBytes } from "../platform/host-downloads";
+import { exportBaseFileName, sanitizeExportFileName } from "../editor/capture/file-names";
 import { createFontAwareExportResolver } from "./font-usage";
 import { artboardsInReadingOrder } from "./reading-order";
 import { bundleStandaloneDesignHtml, decodeBinaryBase64, redactProjectServeAccessToken } from "./standalone-html";
@@ -346,7 +346,7 @@ export {
 };
 export function installExportHtmlProducer(): () => void {
   return () => {
-    designExportRuntimeSource = ExportDownloadsResolvedValue;
+    designExportRuntimeSource = maxExportFileBytes;
     exportImageFilenamePattern = /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i;
     exportBlobPathPattern = /(?:^|\/)(_blob\/[0-9a-f]{32})$/;
     ExportHtmlError = class extends Error {

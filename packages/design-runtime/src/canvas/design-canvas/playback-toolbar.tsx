@@ -4,9 +4,10 @@ import { MenuMenuAssignValue as Menu, renderMenuItems } from "../../cds/menu/men
 import { SessionStripPopover } from "../../editor/session-strip/popover";
 import { ToolbarPrimitivesComponent } from "../../editor/toolbar/primitives";
 import { artboardExportMenuItems } from "../../export/artboard-menu";
-import { DownloadsArenTAvailableToYouForMessage } from "../../export/downloads";
+import { downloadsWithheldMessage } from "../../platform/host-downloads";
 import { Fragment, useState } from "react";
 import type { Artboard } from "../../contracts/canvas";
+import type { FlowExportOptions } from "../../editor/capture/paper-and-scale";
 import { useUiLocale } from "../../ui-locale";
 import { type usePresentationDeviceChrome } from "./device-chrome-controls";
 import type { DeviceExportFormat } from "./device-chrome-export";
@@ -133,7 +134,7 @@ export function FullscreenPlaybackControls({
   file: string;
   fit: boolean;
   artboards: readonly Artboard[];
-  exportRules: unknown;
+  exportRules: FlowExportOptions;
   downloadsWithheld: boolean;
   exportActions: ArtboardExportActions;
   device: ReturnType<typeof usePresentationDeviceChrome>;
@@ -176,7 +177,7 @@ export function FullscreenPlaybackControls({
         iconOnly={true}
         tip={uiMessage("canvas.designCanvas.exportThisArtboard")}
         disabled={downloadsWithheld}
-        disabledTip={DownloadsArenTAvailableToYouForMessage}
+        disabledTip={downloadsWithheldMessage}
         align="end"
         data-testid="mega-export"
       >

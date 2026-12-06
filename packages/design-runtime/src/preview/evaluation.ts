@@ -46,6 +46,9 @@ function installPreviewMessageListener(): void {
  * 为 iframe 创建控制句柄；iframe 为空时返回 null。
  * 脚本经 postMessage 发送，回复要求来自该 iframe 且 origin 与编辑器一致。
  */
+// 传入确定存在的 iframe 时一定返回句柄
+export function createPreviewHandle(iframe: HTMLIFrameElement): PreviewHandle;
+export function createPreviewHandle(iframe: HTMLIFrameElement | null | undefined): PreviewHandle | null;
 export function createPreviewHandle(iframe: HTMLIFrameElement | null | undefined): PreviewHandle | null {
   if (!iframe) return null;
   const frame = iframe;

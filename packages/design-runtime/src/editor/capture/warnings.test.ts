@@ -1,4 +1,4 @@
-import { beforeAll, expect, it } from "vitest";
+import { expect, it } from "vitest";
 import {
   clippedArtboardsMessage,
   emptyExportTailMessage,
@@ -9,10 +9,6 @@ import {
   normalizeExportWarnings,
   selectionExportFileName,
 } from "./warnings";
-import { installExportPaperAndScale } from "./paper-and-scale";
-
-// 判断流式导出需要纸张尺寸表
-beforeAll(() => installExportPaperAndScale()());
 
 it('截取方式：无边框取盒子，已迁移取整页，流式取全长，其余取画板框', () => {
   const a = { w: 800, h: 600 };

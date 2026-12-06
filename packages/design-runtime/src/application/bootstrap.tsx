@@ -12,7 +12,7 @@ import { clearPendingFileOverlay, setHtmlReferenceStore, setPublishedFileReferen
 import { showEditorActionToast, showEditorToast } from "../editor/chrome/pending-toasts";
 import { announce } from "../editor/accessibility/announcer";
 import { currentEditingArtboard, currentEditingArtboardPath } from "../editor/session/artboard-state";
-import { renderFailureReport } from "../export/outcomes";
+import { renderFailureReport } from "../editor/capture/outcomes";
 import { toModuleNamespace } from "../module-helpers";
 import { getRealtimeDatabaseAdapter } from "../platform/database-adapter";
 import { initializeDatabaseRuntime } from "../platform/database-runtime";

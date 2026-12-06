@@ -1,58 +1,58 @@
-import { DownloadsArenTAvailableToYouForMessage } from "../../export/downloads";
+import { downloadsWithheldMessage } from "../../platform/host-downloads";
 import { ExportCancelled } from "../../export/host-registry";
-import { ExportCaptureViewportLimit } from "../../export/capture-viewport";
-import { ExportDownloadsResolvedValue } from "../../export/downloads";
+import { captureSettleLimit } from "../../editor/capture/capture-viewport";
+import { maxExportFileBytes } from "../../platform/host-downloads";
 import { projectFileKey } from "../../platform/file-content";
-import { artboardNeedsScaledDownExport } from "../../export/picker";
+import { artboardNeedsScaledDownExport } from "../../export/picker-selection";
 import { canvasMetadataFile } from "../../platform/file-content";
-import { captureArtboardImage } from "../../export/image";
+import { captureArtboardImage } from "../../editor/capture/image";
 import { captureExportArtboards } from "../../export/capture";
-import { classifyExportAbort } from "../../export/outcomes";
-import { classifyExportFailure } from "../../export/outcomes";
-import { classifyExportSaveOutcome } from "../../export/outcomes";
-import { clippedArtboardsMessage } from "../../export/warnings";
+import { classifyExportAbort } from "../../editor/capture/outcomes";
+import { classifyExportFailure } from "../../editor/capture/outcomes";
+import { classifyExportSaveOutcome } from "../../editor/capture/outcomes";
+import { clippedArtboardsMessage } from "../../editor/capture/warnings";
 import { collectExportUploadedAssets } from "../../export/uploaded-assets";
 import { collectPdfExportPages } from "../../export/pdf/orchestration";
 import { createPreviewHandle } from "../../preview/evaluation";
 import { createStoredZip } from "../../export/stored-zip";
-import { dataUrlToBytes } from "../../export/capture-warnings";
+import { dataUrlToBytes } from "../../editor/capture/capture-warnings";
 import { describeExportCaptureWarnings } from "../../export/capture";
 import { designAnalyticsEvents } from "../../platform/health-and-analytics";
 import { designExportReadme } from "../../export/readme";
-import { downloadsWithheld } from "../../export/downloads";
+import { downloadsWithheld } from "../../platform/host-downloads";
 import { drainArtboardExportCaptures } from "../../export/capture";
-import { emptyExportTailMessage } from "../../export/warnings";
+import { emptyExportTailMessage } from "../../editor/capture/warnings";
 import { errorMessage } from "../../platform/rate-limiter";
-import { exportArtboardImage } from "../../export/image";
-import { exportBaseFileName } from "../../export/file-names";
-import { exportDeliveryEventName } from "../../export/delivery";
-import { exportFileName } from "../../export/file-names";
+import { exportArtboardImage } from "../../editor/capture/image";
+import { exportBaseFileName } from "../../editor/capture/file-names";
+import { exportDeliveryEventName } from "../../editor/capture/delivery";
+import { exportFileName } from "../../editor/capture/file-names";
 import { fetchExportAsset } from "../../export/uploaded-assets";
-import { fontSubstitutionWarnings } from "../../export/warnings";
-import { getArtboardCaptureMode } from "../../export/warnings";
-import { getArtboardCaptureOptions } from "../../export/warnings";
+import { fontSubstitutionWarnings } from "../../editor/capture/warnings";
+import { getArtboardCaptureMode } from "../../editor/capture/warnings";
+import { getArtboardCaptureOptions } from "../../editor/capture/warnings";
 import { getKvClient } from "../../platform/file-content";
 import { healthReporter } from "../../platform/health-and-analytics";
-import { imageCaptureScaleOptions } from "../../export/paper-and-scale";
-import { initialExportPickedFiles } from "../../export/picker";
-import { initialExportScale } from "../../export/picker";
-import { interactiveExportDeadline } from "../../export/picker";
+import { imageCaptureScaleOptions } from "../../editor/capture/paper-and-scale";
+import { initialExportPickedFiles } from "../../export/picker-selection";
+import { initialExportScale } from "../../export/picker-selection";
+import { interactiveExportDeadline } from "../../export/picker-selection";
 import { isEmulator } from "../../platform/emulator";
-import { isFillPagedExport } from "../../export/paper-and-scale";
+import { isFillPagedExport } from "../../editor/capture/paper-and-scale";
 import { isLoadingArtboardHtml } from "../../platform/design-document-adapter";
 import { isProjectSourcePath } from "../../preview/component-imports";
-import { measureEmptyExportTail } from "../../export/capture-viewport";
-import { minEmptyExportTail } from "../../export/paper-and-scale";
+import { measureEmptyExportTail } from "../../editor/capture/capture-viewport";
+import { minEmptyExportTail } from "../../editor/capture/paper-and-scale";
 import { missingExportAssetSuffix } from "../../export/readme";
 import { noExportableArtboardsMessage } from "../../export/artboard-menu";
 import { pdfExportMessage } from "../../export/pdf/orchestration";
 import { pdfExportWarnings } from "../../export/pdf/orchestration";
 import { prepareExportDcDocument } from "../../preview/build-document";
-import { reportExportBuilt } from "../../export/analytics";
-import { reportExportEvent } from "../../export/analytics";
+import { reportExportBuilt } from "../../editor/capture/analytics";
+import { reportExportEvent } from "../../editor/capture/analytics";
 import { reportExportOutcome } from "../../platform/health-and-analytics";
-import { sanitizeExportFileName } from "../../export/file-names";
-import { saveThroughHost } from "../../export/downloads";
+import { sanitizeExportFileName } from "../../editor/capture/file-names";
+import { saveThroughHost } from "../../platform/host-downloads";
 import { selectExportCaptureArtboard } from "../../export/capture";
 import { type Dynamic } from "../../runtime-types";
 import type { ExportArtboard } from "../../contracts/export";
@@ -256,7 +256,7 @@ interface ArtboardPngExportContext {
 export async function exportArtboardAsPng(deps: ArtboardPngExportContext, file?: Dynamic, scale?: Dynamic): Promise<Dynamic> {
         if (!deps.execution.exportBusy) {
           if (deps.execution.downloadsWithheld) {
-            deps.feedback.showToast(DownloadsArenTAvailableToYouForMessage);
+            deps.feedback.showToast(downloadsWithheldMessage);
             return;
           }
           deps.execution.setExportBusy(true);
@@ -323,7 +323,7 @@ export async function exportArtboardAsPng(deps: ArtboardPngExportContext, file?:
                 "error",
               );
             else if (capture.saveOutcome === "withheld")
-              deps.feedback.showToast(DownloadsArenTAvailableToYouForMessage);
+              deps.feedback.showToast(downloadsWithheldMessage);
             else if (
               capture.clipped &&
               capture.saveOutcome !== "declined"
@@ -423,13 +423,13 @@ interface ArtboardSourceExportContext {
 export async function exportArtboardSourceZip(deps: ArtboardSourceExportContext, file: string): Promise<Dynamic> {
         if (!deps.execution.exportBusy) {
           if (deps.execution.downloadsWithheld) {
-            deps.feedback.showToast(DownloadsArenTAvailableToYouForMessage);
+            deps.feedback.showToast(downloadsWithheldMessage);
             return;
           }
           deps.execution.setExportBusy(true);
           try {
             if (await downloadsWithheld()) {
-              deps.feedback.showToast(DownloadsArenTAvailableToYouForMessage);
+              deps.feedback.showToast(downloadsWithheldMessage);
               healthReporter.report(
                 ...classifyExportAbort("zip"),
               );
@@ -581,7 +581,7 @@ export async function exportArtboardSourceZip(deps: ArtboardSourceExportContext,
                 "error",
               );
             saveResult.outcome === "withheld" &&
-              deps.feedback.showToast(DownloadsArenTAvailableToYouForMessage);
+              deps.feedback.showToast(downloadsWithheldMessage);
             if (saveResult.outcome === "unsupported") {
               try {
                 let downloadLink: Dynamic = (document as Dynamic).createElement(
@@ -894,7 +894,7 @@ export async function captureArtboardPngsForExport(deps: PngBatchCaptureContext,
                     ...deps.capture.rules,
                     settle:
                       deps.capture.rules.settle &&
-                      index < ExportCaptureViewportLimit,
+                      index < captureSettleLimit,
                   }),
                 );
               } catch (captureError: Dynamic) {
@@ -1200,7 +1200,7 @@ export async function producePngExport(deps: PngExportContext, request?: Dynamic
                   : null;
               },
               scaleAttempts,
-              pickedExport ? 1 / 0 : ExportDownloadsResolvedValue,
+              pickedExport ? 1 / 0 : maxExportFileBytes,
               deadline,
             );
           if (pickedExport?.signal.aborted) throw new ExportCancelled();
@@ -1219,11 +1219,11 @@ export async function producePngExport(deps: PngExportContext, request?: Dynamic
                 : captureOutcome.reason === "no_time"
                   ? artboardLabel +
                     (captureOutcome.after === "too_large"
-                      ? ` is over the ${String(ExportDownloadsResolvedValue >> 20)} MB export limit at 2\xD7`
+                      ? ` is over the ${String(maxExportFileBytes >> 20)} MB export limit at 2\xD7`
                       : " could not be captured at 2\xD7") +
                     ", and there wasn\u2019t time to try a smaller size. Try again to export it at 1\xD7."
                   : artboardLabel +
-                    ` is over the ${String(ExportDownloadsResolvedValue >> 20)} MB export limit` +
+                    ` is over the ${String(maxExportFileBytes >> 20)} MB export limit` +
                     (scaleAttempts.length > 1 ? " even at 1\xD7" : "") +
                     ". Export the PDF, or use the artboard\u2019s own Export menu.",
               "error",
@@ -1238,7 +1238,7 @@ export async function producePngExport(deps: PngExportContext, request?: Dynamic
           let sizeNote: Dynamic =
               captureOutcome.steppedDown !== null
                 ? captureOutcome.steppedDown === "too_large"
-                  ? ` at 1\xD7 to fit the ${String(ExportDownloadsResolvedValue >> 20)} MB export limit`
+                  ? ` at 1\xD7 to fit the ${String(maxExportFileBytes >> 20)} MB export limit`
                   : " at 1\xD7: the browser could not capture it at 2\xD7"
                 : fittingScales.length === 0
                   ? " at a reduced size: it is larger than the capture limit"

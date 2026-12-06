@@ -109,22 +109,6 @@ import { installPlatformFileContent } from "./platform/file-content";
 import { installPlatformCssSanitization } from "./platform/css-sanitization";
 import { installPlatformLinkNavigation } from "./platform/link-navigation";
 import { installPlatformRateLimiter } from "./platform/rate-limiter";
-import { installExportDomSnapshot } from "./export/dom-snapshot";
-import { installExportDownloads } from "./export/downloads";
-import { installExportFileNames } from "./export/file-names";
-import { installExportReadingOrder } from "./export/reading-order";
-import { installExportCaptureStyle } from "./export/capture-style";
-import { installExportAnimationSnapshot } from "./export/animation-snapshot";
-import { installExportCaptureTextMetrics } from "./export/capture-text-metrics";
-import { installExportCaptureSelection } from "./export/capture-selection";
-import { installExportCaptureText } from "./export/capture-text";
-import { installExportCaptureLayout } from "./export/capture-layout";
-import { installExportCaptureFlow } from "./export/capture-flow";
-import { installExportCapturePagination } from "./export/capture-pagination";
-import { installExportCaptureFonts } from "./export/capture-fonts";
-import { installExportCaptureAssets } from "./export/capture-assets";
-import { installExportCaptureRuntime } from "./export/capture-runtime";
-import { installExportCaptureScript } from "./export/capture-script";
 import { installEditorAccessibilityAnnouncer } from "./editor/accessibility/announcer";
 import { installEditorColorContrast } from "./editor/color/contrast";
 import { installEditorColorOklch } from "./editor/color/oklch";
@@ -136,19 +120,10 @@ import { installEditorInspectorComputedData } from "./editor/inspector/computed-
 import { installEditorTypographyCensusStore } from "./editor/typography/census-store";
 import { installCanvasViewportMemory } from "./canvas/viewport-memory";
 import { installPlatformHealthAndAnalytics } from "./platform/health-and-analytics";
-import { installExportPdfLossless } from "./export/pdf/lossless";
 import { installExportPdfUnicodeFont } from "./export/pdf/unicode-font";
 import { installExportPdfTextEncoding } from "./export/pdf/text-encoding";
 import { installExportPdfTextOperators } from "./export/pdf/text-operators";
-import { installExportPdfLanguage } from "./export/pdf/language";
-import { installExportPdfStructure } from "./export/pdf/structure";
 import { installExportPdfDocument } from "./export/pdf/document";
-import { installExportAnalytics } from "./export/analytics";
-import { installExportPaperAndScale } from "./export/paper-and-scale";
-import { installExportDelivery } from "./export/delivery";
-import { installExportCaptureViewport } from "./export/capture-viewport";
-import { installExportCaptureWarnings } from "./export/capture-warnings";
-import { installExportImage } from "./export/image";
 import { installExportPdfCapture } from "./export/pdf/capture";
 import { installPlatformDocumentValues } from "./platform/document-values";
 import { installPlatformCommentDocuments } from "./platform/comment-documents";
@@ -408,13 +383,6 @@ import { installCanvasChrome } from "./canvas/chrome";
 import { installCanvasCreationPrompt } from "./canvas/creation-prompt";
 import { installCanvasCreationProgress } from "./canvas/creation-progress";
 import { installExportUploadedAssets } from "./export/uploaded-assets";
-import { installExportReadme } from "./export/readme";
-import { installExportStandaloneBootstrap } from "./export/standalone-bootstrap";
-import { installExportStandaloneHtml } from "./export/standalone-html";
-import { installExportCssAssets } from "./export/css-assets";
-import { installExportCompressionIntegrity } from "./export/compression-integrity";
-import { installExportAssetResolver } from "./export/asset-resolver";
-import { installExportFontUsage } from "./export/font-usage";
 import { installExportStaticArtboard } from "./export/static-artboard";
 import { installExportHtmlProducer } from "./export/html-producer";
 import { installCanvasClaudeHandoff } from "./canvas/claude-handoff";
@@ -429,8 +397,6 @@ import { installCanvasPlaceLink } from "./canvas/place-link";
 import { installCanvasNavigation } from "./canvas/navigation";
 import { installCanvasDialogs } from "./canvas/dialogs";
 import { installCanvasZoom } from "./canvas/zoom";
-import { installExportCapture } from "./export/capture";
-import { installExportHostRegistry } from "./export/host-registry";
 import { installExportPicker } from "./export/picker";
 import { installCanvasEmptyNotice } from "./canvas/empty-notice";
 import { installCanvasKeyboardFocus } from "./canvas/keyboard-focus";
@@ -613,22 +579,6 @@ export function createDesignRuntime(
     installPlatformCssSanitization(),
     installPlatformLinkNavigation(),
     installPlatformRateLimiter(),
-    installExportDomSnapshot(),
-    installExportDownloads(),
-    installExportFileNames(),
-    installExportReadingOrder(),
-    installExportCaptureStyle(),
-    installExportAnimationSnapshot(),
-    installExportCaptureTextMetrics(),
-    installExportCaptureSelection(),
-    installExportCaptureText(),
-    installExportCaptureLayout(),
-    installExportCaptureFlow(),
-    installExportCapturePagination(),
-    installExportCaptureFonts(),
-    installExportCaptureAssets(),
-    installExportCaptureRuntime(),
-    installExportCaptureScript(),
     installEditorAccessibilityAnnouncer(),
     installEditorColorContrast(),
     installEditorColorOklch(),
@@ -640,19 +590,10 @@ export function createDesignRuntime(
     installEditorTypographyCensusStore(),
     installCanvasViewportMemory(),
     installPlatformHealthAndAnalytics(),
-    installExportPdfLossless(),
     installExportPdfUnicodeFont(),
     installExportPdfTextEncoding(),
     installExportPdfTextOperators(),
-    installExportPdfLanguage(),
-    installExportPdfStructure(),
     installExportPdfDocument(),
-    installExportAnalytics(),
-    installExportPaperAndScale(),
-    installExportDelivery(),
-    installExportCaptureViewport(),
-    installExportCaptureWarnings(),
-    installExportImage(),
     installExportPdfCapture(),
     installPlatformDocumentValues(),
     installPlatformCommentDocuments(),
@@ -912,13 +853,6 @@ export function createDesignRuntime(
     installCanvasCreationPrompt(),
     installCanvasCreationProgress(),
     installExportUploadedAssets(),
-    installExportReadme(),
-    installExportStandaloneBootstrap(),
-    installExportStandaloneHtml(),
-    installExportCssAssets(),
-    installExportCompressionIntegrity(),
-    installExportAssetResolver(),
-    installExportFontUsage(),
     installExportStaticArtboard(),
     installExportHtmlProducer(),
     installCanvasClaudeHandoff(),
@@ -933,8 +867,6 @@ export function createDesignRuntime(
     installCanvasNavigation(),
     installCanvasDialogs(),
     installCanvasZoom(),
-    installExportCapture(),
-    installExportHostRegistry(),
     installExportPicker(),
     installCanvasEmptyNotice(),
     installCanvasKeyboardFocus(),

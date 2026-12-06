@@ -2,8 +2,8 @@
 import {
   type Dynamic,
 } from "../../runtime-types";
-import { dataUrlToBytes } from "../../export/capture-warnings";
-import { downloadsCapabilityDeclared } from "../../export/downloads";
+import { dataUrlToBytes } from "../capture/capture-warnings";
+import { downloadsCapabilityDeclared } from "../../platform/host-downloads";
 import { capabilityTimeoutMs, hasCapabilityLoader, requestHostCapability } from "../../platform/host-capabilities";
 
 var svgNamespaceUriForCopy: Dynamic;

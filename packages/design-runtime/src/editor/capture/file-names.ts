@@ -1,9 +1,9 @@
 import type {
   ExportNameOptions,
   ExportNameAllocator,
-} from "../contracts/export";
+} from "../../contracts/export";
 /** Restored application module; prepare first, initialize in original order. */
-import { ExportDownloadsDefaultIgnorablePattern } from "./downloads";
+import { ignorableFileNameChars } from "../../platform/host-downloads";
 
 function exportBaseFileName(
   path: string,
@@ -23,7 +23,7 @@ function sanitizeExportFileName(
 ): string {
   return [
     ...name
-      .replace(ExportDownloadsDefaultIgnorablePattern, "")
+      .replace(ignorableFileNameChars, "")
       .replace(/[/\\:*?"<>|%]+/g, " ")
       .replace(/\s+/g, " ")
       .replace(/^[\s.]+|[\s.]+$/g, ""),
@@ -55,6 +55,3 @@ export {
   sanitizeExportFileName,
   uniqueExportFileNames,
 };
-export function installExportFileNames(): () => void {
-  return () => {};
-}

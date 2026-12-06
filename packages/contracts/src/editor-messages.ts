@@ -181,7 +181,7 @@ export const FEEDBACK_MESSAGE_MAX = 20_000;
 export const SAVE_FILE_MAX_BYTES = 512 * 1024 * 1024;
 
 /**
- * 父窗口肯保存的扩展名与对应的文件类型：设计稿运行时允许交给宿主保存的那些（packages/design-runtime/src/export/downloads.tsx）。
+ * 父窗口肯保存的扩展名与对应的文件类型：设计稿运行时允许交给宿主保存的那些（packages/design-runtime/src/platform/host-downloads.ts）。
  * 文件名的其余部分由父窗口清理（`saveFileName`）；浏览器下载时按扩展名给类型，运行时交来的类型不一定对。
  */
 export const SAVE_FILE_TYPES: Readonly<Record<string, string>> = {

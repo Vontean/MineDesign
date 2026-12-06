@@ -108,7 +108,7 @@ flowchart TB
 | | 动效：`$motion` 声明、时间线与动效面板 | `editor/components/motion-*`、`canvas/motion-timeline-dock.ts`、`runtime/motion.ts`；规则在 `contracts/motion.ts` |
 | | 预览播放：画板预览文档、iframe 生命周期、聚焦、画布与全屏播放 | `preview/`、`runtime/`、`canvas/preview-*`、`canvas/focus.ts`、`canvas/design-canvas/playback*` |
 | | 撤销历史：元素与清单级撤销栈 | `editor/undo/`、`canvas/manifest-history.ts`、`canvas/design-canvas/*history*` |
-| | 导出：图片、PDF、独立 HTML | `export/`、`canvas/design-canvas/export*` |
+| | 导出：图片、PDF、独立 HTML | `export/`（PDF、独立 HTML、导出选择）、`editor/capture/`（画板捕获与图片导出，编辑器复制图片也用）、`platform/host-downloads.ts`（宿主保存）、`canvas/design-canvas/export*` |
 | | Token（设计系统） | design-system-runtime `model/tokens.ts`、`editor/colors.tsx` 等 token 章节、`files/token-merge.ts` |
 | | 组件走查（设计系统） | design-system-runtime `editor/component*`、`preview-*` |
 | | 素材（设计系统） | design-system-runtime `editor/asset-*`、`model/asset-*`、`media/` |

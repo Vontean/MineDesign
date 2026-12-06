@@ -34,3 +34,9 @@ export interface CssImageUrl {
 export interface EmbeddedCssImageUrl extends CssImageUrl {
   d: string;
 }
+/** 导出包里收录的资源：`uuid` 是它在页面里的引用 ID。 */
+export interface EmbeddedExportAsset {
+  uuid: string;
+  data: OwnedBytes;
+  mime: string;
+}

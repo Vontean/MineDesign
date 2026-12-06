@@ -1,8 +1,8 @@
 import { backgroundEditAnnouncement, propertyEditAnnouncement, stackingAnnouncement } from "../../editor/accessibility/announcements";
 import { announce } from "../../editor/accessibility/announcer";
 import { reactChromeTheme as React } from "../../editor/chrome/theme";
-import { getArtboardPaperSize, isFlowExport } from "../../export/paper-and-scale";
-import type { FlowExportOptions, PrintableArtboard } from "../../export/paper-and-scale";
+import { getArtboardPaperSize, isFlowExport } from "../../editor/capture/paper-and-scale";
+import type { FlowExportOptions, PrintableArtboard } from "../../editor/capture/paper-and-scale";
 import type { Dynamic } from "../../runtime-types";
 import type { BackgroundEdit } from "../artboard-style-commands";
 import { artboardOrderHistoryStep, updateArtboardGuides } from "../manifest-history";

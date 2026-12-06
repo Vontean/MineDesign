@@ -4,20 +4,16 @@ import {
   imageCaptureScaleOptions,
   inferArtboardPaperSize,
   inferLocalePaperSize,
-  installExportPaperAndScale,
   isFlowExport,
   needsPagedExport,
   paperHeightForWidth,
   resolveMeasuredExportHeight,
 } from "./paper-and-scale";
-import { installExportCaptureRuntime } from "./capture-runtime";
-import { installPlatformFileContent } from "../platform/file-content";
+import { installPlatformFileContent } from "../../platform/file-content";
 
-// 纸张尺寸、截图上限与高度上限由各自的初始化函数提供
+// 高度上限来自文件内容模块的初始化
 beforeAll(() => {
   installPlatformFileContent()();
-  installExportCaptureRuntime()();
-  installExportPaperAndScale()();
 });
 
 it('按宽度识别纸张：A4 与 Letter 的像素宽度允许 0.5% 误差', () => {

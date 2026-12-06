@@ -1,4 +1,4 @@
-import type { ExportArtboard } from "../contracts/export";
+import type { ExportArtboard } from "../../contracts/export";
 import { exportFileName } from "./file-names";
 import { isFlowExport } from "./paper-and-scale";
 import type { FlowExportOptions } from "./paper-and-scale";

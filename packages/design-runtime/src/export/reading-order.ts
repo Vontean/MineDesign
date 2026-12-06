@@ -42,6 +42,3 @@ function artboardsInReadingOrder<
 export {
   artboardsInReadingOrder,
 };
-export function installExportReadingOrder(): () => void {
-  return () => {};
-}

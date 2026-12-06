@@ -1,4 +1,4 @@
-import type { VerticalInterval } from "../contracts/geometry";
+import type { VerticalInterval } from "../../contracts/geometry";
 /** Restored application module; prepare first, initialize in original order. */
 
 function computePaginationCuts(
@@ -42,6 +42,3 @@ function computePaginationCuts(
 export {
   computePaginationCuts,
 };
-export function installExportCapturePagination(): () => void {
-  return () => {};
-}
