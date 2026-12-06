@@ -1039,8 +1039,8 @@ function DesignEditorSession({
     if (!restoredModel || historyCompatibility === "same") return;
     incrementSessionEpoch();
     historyCompatibility === "clear" && advanceSelectionSequence();
-    let currentSelection = selectionRef.current;
-    if (currentSelection == null || currentSelection.name !== templateName) return;
+    let currentSelection = selectionRef.current!;
+    if (currentSelection?.name !== templateName) return;
     let survivingTids =
         historyCompatibility === "keep"
           ? currentSelection.tids.filter(
