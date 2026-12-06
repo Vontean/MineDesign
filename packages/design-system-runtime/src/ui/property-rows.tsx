@@ -17,7 +17,7 @@ import { ColorSelect } from "./color-select";
 import { contrastDisplayInfo, ContrastMark } from "./color/contrast-controls";
 import { colorContrastResults } from "./color/contrast";
 import { COLOR_PICKER_POPOVER_CLASS, COLOR_PICKER_POPOVER_HEIGHT, hsvaToHexColor, parseCssColorToHsva } from "./color/picker";
-import { Icon } from "./interactions";
+import { Icon } from "@minedesign/cds/components/icon";
 import { captureNumberScrubPointer, PropertyNumberInput, useNumberScrubGesture } from "./number-controls";
 import { popupPointerEvent } from "./property-focus";
 import { joinClassNames } from "./property-icons";

@@ -4,7 +4,7 @@ import type * as Color from "../contracts/color-controls";
 /** Restored application module; prepare first, initialize in original order. */
 import { loadJsxNamespace } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
-import { Icon } from "./interactions";
+import { Icon } from "@minedesign/cds/components/icon";
 
 const jsxForUiPropertyIcons: typeof import("react/jsx-runtime") = toModuleNamespace(
   loadJsxNamespace(),

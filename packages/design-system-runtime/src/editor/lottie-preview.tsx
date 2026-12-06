@@ -6,7 +6,7 @@ import type * as Editor from "../contracts/editor-runtime";
 import type { LottieMetadata } from "../model/lottie-detect";
 import { useUiLocale } from "../ui-locale";
 import { filePreviewUrl } from "../model/derive-system";
-import { Icon } from "../ui/interactions";
+import { Icon } from "@minedesign/cds/components/icon";
 import { KitIcon } from "../ui/property-icons";
 import { assetFileFingerprint, assetTypeBadgeLabel, formatDurationSeconds } from "./asset-metadata";
 import { useAssetThumbnailSources } from "./asset-thumbnails";

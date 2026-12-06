@@ -8,7 +8,7 @@ import { toModuleNamespace } from "../../module-helpers";
 import { MAX_ANNOUNCEMENT_LENGTH } from "../announcements";
 import { Button } from "../buttons";
 import { contrastRatioReadout, contrastRatioSpoken, parseContrastColor, worstContrastResult } from "./contrast";
-import { Icon } from "../interactions";
+import { Icon } from "@minedesign/cds/components/icon";
 import { joinClassNames } from "../property-icons";
 import { CONTRAST_GROUND_PREPOSITION, contrastFixDescription, contrastResultCountSummary, contrastResultDetails, get_COLOR_FIX_LABEL, get_CONTRAST_FAILS_LABEL, get_CONTRAST_PASSES_LABEL, get_CONTRAST_POOR_GROUND_PREPOSITION, reactForUiContrastControls } from "../property-labels";
 

@@ -15,23 +15,6 @@ import type {
   CustomStyle,
 } from "../contracts/dom";
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  lucideIcons,
-  lucideRotations,
-} from "@minedesign/cds/components/lucide-icons";
-import {
-  ComponentsIconAnimationDurations,
-  ComponentsIconAnimationDurationsOut,
-  ComponentsIconAnimationEasings,
-  ComponentsIconIconsValue,
-  ComponentsIconLoopSubscribers,
-  ComponentsIconResolvedValue,
-  ComponentsIconSubscribers,
-  ComponentsIconWghtValue,
-  maxIconFontWeight,
-  minIconFontWeight,
-} from "@minedesign/cds/components/icon";
-import { scaleCssPixels } from "@minedesign/cds/platform/root-font-size";
 import { cn, initializeClassNames } from "@minedesign/cds/theme/class-names";
 import { clsx, initializeNpmDependency, loadJsxNamespace, loadReactNamespace } from "../dependencies";
 import { initializeOnce, toModuleNamespace } from "../module-helpers";
@@ -219,96 +202,6 @@ const initializePortalRoot: () => void = initializeOnce(() => {
     loadJsxNamespace(),
     1,
   );
-});
-var jsxIcons: typeof import("react/jsx-runtime");
-var iconSizeMetrics: Record<C.ResolvedIconSize, I.IconSizeMetric>;
-var iconSizes: C.ResolvedIconSize[];
-const DEFAULT_ICON_SIZE: C.IconSize = "md";
-var primaryIconGlyphs: Readonly<Record<string, number>>;
-var secondaryIconGlyphs: Readonly<Record<string, number>>;
-var animatedIcons: Set<string>;
-var loopingIcons: Set<string>;
-var animationDurations: Readonly<Record<string, number>>;
-var animationExitDurations: Readonly<Record<string, number>>;
-var animationEasings: Readonly<Record<string, string>>;
-var iconWeightBounds: Record<string, I.IconWeightBounds>;
-var MIN_ICON_FONT_WEIGHT: number;
-var MAX_ICON_FONT_WEIGHT: number;
-var customIconBaseStyle: React.CSSProperties;
-var iconFontStyles: Readonly<Record<C.ResolvedIconSize, I.IconSizeStyles>>;
-const initializeIcons: () => void = initializeOnce(() => {
-  initializeCdsRoot();
-  jsxIcons = toModuleNamespace(
-    loadJsxNamespace(),
-    1,
-  );
-  iconSizeMetrics = {
-    xs: {
-      px: 12,
-      master: "small",
-      stroke: {
-        regular: 0.8,
-      },
-    },
-    sm: {
-      px: 16,
-      master: "small",
-      stroke: {
-        regular: 1,
-        strong: 1.25,
-      },
-    },
-    md: {
-      px: 20,
-      master: "base",
-      stroke: {
-        regular: 1.2,
-        strong: 1.5,
-      },
-    },
-    lg: {
-      px: 24,
-      master: "base",
-      stroke: {
-        regular: 1.4,
-      },
-    },
-    xl: {
-      px: 28,
-      master: "base",
-      stroke: {
-        regular: 1.6,
-      },
-    },
-    xxl: {
-      px: 32,
-      master: "base",
-      stroke: {
-        regular: 1.8,
-      },
-    },
-  };
-  iconSizes = ["xs", "sm", "md", "lg", "xl", "xxl"];
-  primaryIconGlyphs = ComponentsIconIconsValue;
-  secondaryIconGlyphs = ComponentsIconResolvedValue;
-  animatedIcons = ComponentsIconSubscribers;
-  loopingIcons = ComponentsIconLoopSubscribers;
-  animationDurations = ComponentsIconAnimationDurations;
-  animationExitDurations = ComponentsIconAnimationDurationsOut;
-  animationEasings = ComponentsIconAnimationEasings;
-  iconWeightBounds = ComponentsIconWghtValue;
-  [MIN_ICON_FONT_WEIGHT, MAX_ICON_FONT_WEIGHT] = [minIconFontWeight, maxIconFontWeight];
-  customIconBaseStyle = {
-    flexShrink: 0,
-  };
-  iconFontStyles = Object.freeze({
-    xs: createIconSizeStyles("xs"),
-    sm: createIconSizeStyles("sm"),
-    md: createIconSizeStyles("md"),
-    lg: createIconSizeStyles("lg"),
-    xl: createIconSizeStyles("xl"),
-    xxl: createIconSizeStyles("xxl"),
-  });
 });
 var reactCollisionPadding: typeof React;
 var jsxCollisionPadding: typeof import("react/jsx-runtime");
@@ -1040,291 +933,6 @@ function PortalRoot({
     </div>
   );
 }
-function resolveIconSize(
-  size: C.IconSize,
-  densitySize: C.ResolvedIconSize,
-): C.ResolvedIconSize {
-  if (size === "auto") {
-    return densitySize;
-  }
-  if (size === "auto-sm" || size === "auto-lg") {
-    return (
-      iconSizes[
-        iconSizes.indexOf(densitySize) + (size === "auto-lg" ? 1 : -1)
-      ] ?? densitySize
-    );
-  }
-  return size;
-}
-function useDensityIconSize(): C.ResolvedIconSize {
-  if (useDensity() === "comfortable") {
-    return "md";
-  } else {
-    return "sm";
-  }
-}
-function useIconSize(size: C.IconSize = DEFAULT_ICON_SIZE) {
-  return resolveIconSize(size, useDensityIconSize());
-}
-function getClosestIconSize(pixels: number): C.ResolvedIconSize {
-  let closestSize = iconSizes[0],
-    minimumDistance = 1 / 0;
-  for (let value of iconSizes) {
-    let distance = Math.abs(iconSizeMetrics[value].px - pixels);
-    if (distance <= minimumDistance) {
-      minimumDistance = distance;
-      closestSize = value;
-    }
-  }
-  return closestSize;
-}
-function calculateIconFontWeight(
-  strokeWidth: number,
-  masterSize: I.IconMasterSize,
-  pixels: number,
-) {
-  let normalizedWeight = (strokeWidth * masterSize) / pixels,
-    { lo: minimumMasterWeight, hi: maximumMasterWeight } =
-      iconWeightBounds[`${masterSize}`],
-    weightFraction =
-      (normalizedWeight - minimumMasterWeight) /
-      (maximumMasterWeight - minimumMasterWeight),
-    fontWeight =
-      MIN_ICON_FONT_WEIGHT +
-      (MAX_ICON_FONT_WEIGHT - MIN_ICON_FONT_WEIGHT) * weightFraction;
-  return (
-    Math.round(
-      Math.max(
-        MIN_ICON_FONT_WEIGHT,
-        Math.min(MAX_ICON_FONT_WEIGHT, fontWeight),
-      ) * 10,
-    ) / 10
-  );
-}
-function validateIconAccessibility(
-  alt: string | undefined,
-  ariaProps: React.AriaAttributes,
-): void {}
-function getCustomIconFontStyle(pixels: number, strokeWidth: number) {
-  let masterSize: I.IconMasterSize = pixels <= 18 ? 16 : 20;
-  return {
-    fontSize: scaleCssPixels(pixels),
-    fontWeight: calculateIconFontWeight(strokeWidth, masterSize, pixels),
-  };
-}
-function createIconSizeStyles(size: C.ResolvedIconSize): I.IconSizeStyles {
-  let { px: pixels, stroke: stroke } = iconSizeMetrics[size];
-  return Object.freeze({
-    regular: Object.freeze(getCustomIconFontStyle(pixels, stroke.regular)),
-    ...("strong" in stroke && {
-      strong: Object.freeze(getCustomIconFontStyle(pixels, stroke.strong)),
-    }),
-  });
-}
-function Icon(props: I.IconProps): React.ReactElement {
-  useUiLocale();
-  let value = useDensityIconSize();
-  if (props.customIcon) {
-    let {
-      customIcon: customSvg,
-      size: customSvgSize = DEFAULT_ICON_SIZE,
-      alt: customSvgAlt,
-      className: customSvgClassName,
-      style: customSvgStyle,
-      name: unusedIconName,
-      icon: unusedIcon,
-      animated: unusedAnimated,
-      ...svgProps
-    } = props;
-    validateIconAccessibility(customSvgAlt, svgProps);
-    let px2 = iconSizeMetrics[resolveIconSize(customSvgSize, value)].px,
-      fontSize = scaleCssPixels(px2);
-    return (
-      <svg
-        data-cds={"Icon"}
-        width={"1em"}
-        height={"1em"}
-        viewBox={`0 0 ${customSvg.viewBox} ${customSvg.viewBox}`}
-        fill={"currentColor"}
-        fillRule={"evenodd"}
-        stroke={"none"}
-        strokeLinecap={"round"}
-        strokeLinejoin={"round"}
-        xmlns={"http://www.w3.org/2000/svg"}
-        style={{
-          ...customIconBaseStyle,
-          fontSize: fontSize,
-          ...customSvgStyle,
-        }}
-        className={customSvgClassName}
-        {...svgProps}
-        role={svgProps.role ?? (customSvgAlt ? "img" : undefined)}
-        aria-hidden={svgProps["aria-hidden"] ?? (customSvgAlt ? undefined : true)}
-        aria-label={svgProps["aria-label"] ?? (customSvgAlt || (undefined))}
-      >
-        {customSvg.paths.map(
-          (path: string | I.CustomIconStrokePath, pathIndex: number) =>
-            typeof path === "string"
-              ? (() => {
-                  const _Element = "path";
-                  const _elementProps = {
-                    d: path,
-                  };
-                  const _elementKey = pathIndex;
-                  return <_Element key={_elementKey} {..._elementProps} />;
-                })()
-              : (() => {
-                  const StrokePath = "path";
-                  const strokePathProps = {
-                    d: path.d,
-                    fill: "none",
-                    stroke: "currentColor",
-                    strokeWidth: path.strokeWidth,
-                    vectorEffect: "non-scaling-stroke",
-                  };
-                  const strokePathKey = pathIndex;
-                  return <StrokePath key={strokePathKey} {...strokePathProps} />;
-                })(),
-        )}
-      </svg>
-    );
-  }
-  let {
-    bold: bold = false,
-    animated: animated = false,
-    alt: alt,
-    className: className,
-    style: style,
-    name: name,
-    icon: icon,
-    size: size,
-    customSize: customSize,
-    customIcon: customIcon,
-    ...ariaProps
-  } = props;
-  validateIconAccessibility(alt, ariaProps);
-  let iconName = props.name ?? props.icon.name,
-    iconPixels: number,
-    resolvedSize: C.ResolvedIconSize;
-  if (customSize !== undefined) {
-    iconPixels = customSize;
-    resolvedSize = getClosestIconSize(iconPixels);
-  } else {
-    resolvedSize = resolveIconSize(size ?? DEFAULT_ICON_SIZE, value);
-    iconPixels = iconSizeMetrics[resolvedSize].px;
-  }
-  let stroke = iconSizeMetrics[resolvedSize].stroke,
-    usesAutomaticSize =
-      size === "auto" || size === "auto-sm" || size === "auto-lg",
-    needsSyntheticBold = bold && !("strong" in stroke) && !usesAutomaticSize,
-    primaryGlyph = primaryIconGlyphs[iconName],
-    secondaryGlyph =
-      primaryGlyph === undefined ? undefined : secondaryIconGlyphs[iconName],
-    sizeFontStyles = iconFontStyles[resolvedSize],
-    fontStyle =
-      customSize === undefined
-        ? bold && sizeFontStyles.strong !== undefined
-          ? sizeFontStyles.strong
-          : sizeFontStyles.regular
-        : getCustomIconFontStyle(
-            iconPixels,
-            bold && "strong" in stroke ? stroke.strong : stroke.regular,
-          ),
-    shouldAnimate = animated && animatedIcons.has(iconName),
-    enterDuration = shouldAnimate ? animationDurations[iconName] : undefined,
-    exitDuration = shouldAnimate ? animationExitDurations[iconName] : undefined,
-    animationEasing = shouldAnimate ? animationEasings[iconName] : undefined,
-    renderedFontStyle = shouldAnimate
-      ? {
-          ...fontStyle,
-          "--cds-opsz": iconPixels,
-          "--cds-wght": fontStyle.fontWeight,
-          ...(enterDuration !== undefined && {
-            "--cds-anim-dur": `${enterDuration}ms`,
-          }),
-          ...(exitDuration !== undefined && {
-            "--cds-anim-dur-out": `${exitDuration}ms`,
-          }),
-          ...(animationEasing !== undefined && {
-            "--cds-anim-ease": animationEasing,
-          }),
-        }
-      : fontStyle;
-  // MineDesign：有 Lucide 对照的字形改画 SVG；动画图标保留字体的分层动画
-  let lucideNode = shouldAnimate ? undefined : lucideIcons[iconName];
-  if (lucideNode) {
-    let rotation = lucideRotations[iconName];
-    return (
-      <svg
-        data-cds={"Icon"}
-        data-mdn-icon={""}
-        data-mdn-bold={bold ? "" : undefined}
-        width={"1em"}
-        height={"1em"}
-        viewBox={"0 0 24 24"}
-        fill={"none"}
-        stroke={"currentColor"}
-        strokeLinecap={"round"}
-        strokeLinejoin={"round"}
-        xmlns={"http://www.w3.org/2000/svg"}
-        style={{
-          ...customIconBaseStyle,
-          fontSize: fontStyle.fontSize,
-          ...(rotation ? { transform: `rotate(${rotation}deg)` } : null),
-          ...style,
-        }}
-        className={className}
-        {...ariaProps}
-        role={ariaProps.role ?? (alt ? "img" : undefined)}
-        aria-hidden={ariaProps["aria-hidden"] ?? (alt ? undefined : true)}
-        aria-label={ariaProps["aria-label"] ?? (alt || (undefined))}
-      >
-        {lucideNode.map(([Tag, attrs], index) => (
-          <Tag key={index} {...attrs} />
-        ))}
-      </svg>
-    );
-  }
-  return (
-    <span
-      data-cds={"Icon"}
-      data-cds-anim={shouldAnimate ? "" : undefined}
-      data-cds-anim-loop={
-        shouldAnimate && loopingIcons.has(iconName) ? "" : undefined
-      }
-      style={
-        style
-          ? {
-              ...renderedFontStyle,
-              ...style,
-            }
-          : renderedFontStyle
-      }
-      className={className}
-      {...ariaProps}
-      role={ariaProps.role ?? (alt ? "img" : undefined)}
-      aria-hidden={ariaProps["aria-hidden"] ?? (alt ? undefined : true)}
-      aria-label={ariaProps["aria-label"] ?? (alt || (undefined))}
-    >
-      {[secondaryGlyph !== undefined && (
-          <span data-cds-icon-layer={"secondary"} aria-hidden={"true"}>
-            {String.fromCodePoint(secondaryGlyph)}
-          </span>
-        ), primaryGlyph !== undefined ? String.fromCodePoint(primaryGlyph) : null]}
-    </span>
-  );
-}
-function isIconName(icon: unknown): icon is string {
-  return typeof icon === "string";
-}
-function IconSlot({ icon: icon }: { icon?: React.ReactNode }) {
-  useUiLocale();
-  return (
-    <span className={"flex size-icon shrink-0 items-center justify-center"}>
-      {isIconName(icon) ? (<Icon name={icon} size={"auto"} />) : (icon)}
-    </span>
-  );
-}
 function readDesktopTitlebarInset(doc: Document): number {
   let documentElement = doc.documentElement,
     value =
@@ -1713,12 +1321,7 @@ function getOverlayOwnerAncestors(
 }
 export {
   activityHideElementsContext,
-  animatedIcons,
-  animationDurations,
-  animationEasings,
-  animationExitDurations,
   blurWithSafeRelatedTarget,
-  calculateIconFontWeight,
   CdsLayer,
   CdsLayerVarBridge,
   checkLayerBase,
@@ -1726,14 +1329,11 @@ export {
   collisionPaddingContext,
   CollisionPaddingProvider,
   contextMenuContext,
-  createIconSizeStyles,
   createMenuVirtualAnchor,
   createResolvedThemeSnapshot,
   createThemeStore,
-  customIconBaseStyle,
   dangerFocusShadowByMode,
   DEFAULT_COLLISION_PADDING,
-  DEFAULT_ICON_SIZE,
   defaultSubmenuState,
   defaultThemeStore,
   desktopTitlebarStores,
@@ -1742,9 +1342,7 @@ export {
   elevationSurfaceNames,
   FOCUSES_NOTHING_ATTRIBUTE,
   focusShadowByMode,
-  getClosestIconSize,
   getCompanionModalCatcher,
-  getCustomIconFontStyle,
   getDesktopTitlebarStore,
   getElementNamespace,
   getOverlayOwnerAncestors,
@@ -1755,17 +1353,10 @@ export {
   handleModalCatcherPointerDown,
   hasOpenChild,
   HTML_NAMESPACE,
-  Icon,
-  iconFontStyles,
-  iconSizeMetrics,
-  iconSizes,
-  IconSlot,
-  iconWeightBounds,
   initializeCloseOnActivityHide,
   initializeCollisionPadding,
   initializeElementNamespaces,
   initializeExperimentalTheme,
-  initializeIcons,
   initializeKeyboardContextMenuFocus,
   initializeLayers,
   initializeMenuContexts,
@@ -1782,12 +1373,10 @@ export {
   interpolateTranslation,
   isHiddenByInlineDisplay,
   isHtmlElement,
-  isIconName,
   isKeyboardContextMenuEvent,
   isSvgElement,
   jsxActivityHide,
   jsxCollisionPadding,
-  jsxIcons,
   jsxLayers,
   jsxMenuScrollContent,
   jsxPointerDismissal,
@@ -1796,8 +1385,6 @@ export {
   keyboardContextMenuRoots,
   LAYER_BAND_SIZE,
   layerBaseContext,
-  loopingIcons,
-  MAX_ICON_FONT_WEIGHT,
   MENU_ANCHOR_SELECTOR,
   MENU_ITEM_HEIGHT_CSS,
   menuBarContext,
@@ -1810,14 +1397,12 @@ export {
   MenuScrollContent,
   menuTriggerContext,
   mergeRefs,
-  MIN_ICON_FONT_WEIGHT,
   modalCatcherDragEndEvents,
   modalCatcherDragSession,
   overlayLayerOffsets,
   pointerDismissalContext,
   portalLayerClasses,
   PortalRoot,
-  primaryIconGlyphs,
   reactActivityHide,
   reactCollisionPadding,
   reactExperimentalTheme,
@@ -1837,8 +1422,6 @@ export {
   ResetSkeletonContexts,
   resolveContainerElement,
   resolveExperimentalTheme,
-  resolveIconSize,
-  secondaryIconGlyphs,
   setReactRef,
   shouldSuppressModalCatcherFocus,
   skeletonActiveContext,
@@ -1859,17 +1442,14 @@ export {
   useCloseOnActivityHideRef,
   useCollisionPadding,
   useDefaultOverlayLayer,
-  useDensityIconSize,
   useDesktopTitlebarInset,
   useExperimentalThemeStore,
-  useIconSize,
   useKeyboardContextMenuInitialFocus,
   useMergedRefs,
   useOverlayLayer,
   useStableMergedRef,
   useStableObjectRef,
   useTranslation,
-  validateIconAccessibility,
   warnInvalidLayerOffset,
   warnNestedMenuInitialFocus,
   warnNestedMenuLayerOffset,

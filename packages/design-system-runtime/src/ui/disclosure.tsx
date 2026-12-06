@@ -12,7 +12,7 @@ import { toModuleNamespace } from "../module-helpers";
 import { initializeDisabledReason, initializeDisabledReasonDebug, initializeShortcuts, initializeTooltip, initializeTooltipContext } from "./avatars";
 import { initializeElementAccess } from "./foundation";
 import { initializeClassNames } from "@minedesign/cds/theme/class-names";
-import { initializeIcons, initializeLayers, initializeMergedRefs } from "./interactions";
+import { initializeLayers, initializeMergedRefs } from "./interactions";
 import { initializeCdsLink, initializeCdsRoot } from "./overlays";
 
 const reactDOMClientForUiDisclosure: typeof import("react-dom/client") = toModuleNamespace(
@@ -94,17 +94,14 @@ export function installUiDisclosure(): () => void {
   return () => {
     initializeCdsRoot();
     initializeLayers();
-    initializeIcons();
     initializeShortcuts();
     initializeTooltip();
     initializeClassNames();
     initializeMergedRefs();
-    initializeIcons();
     initializeClassNames();
     initializeClassNames();
     initializeCdsLink();
     initializeCdsRoot();
-    initializeIcons();
     initializeShortcuts();
     initializeDisabledReasonDebug();
     initializeTooltipContext();

@@ -28,7 +28,7 @@ import { OPEN_OVERLAY_SELECTOR } from "../../ui/frame-chrome";
 import { TOOLBAR_WIDE_BREAKPOINT } from "./artifact-toolbar";
 import { TooltipGroup } from "@minedesign/cds/tooltip/tooltip";
 import { Button, Button as Button_r } from "../../ui/buttons";
-import { Icon } from "../../ui/interactions";
+import { Icon } from "@minedesign/cds/components/icon";
 import { TooltipWrapper } from "../../ui/color/gradient-stops";
 import { CdsRoot } from "../../ui/overlays";
 import { isApplePlatform } from "../../ui/platform-shortcuts";
