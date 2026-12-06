@@ -95,7 +95,7 @@ export function renameOutlineElement(deps: OutlineActionDependencies, targetTid?
 }
 
 /** 在大纲里拖动元素到目标旁或内部；移动失败时撤回刚记录的撤销项。 */
-export function moveOutlineElement(deps: OutlineActionDependencies, movedTid?: number, targetTid?: number, dropPosition?: string): Dynamic {
+export function moveOutlineElement(deps: OutlineActionDependencies, movedTid?: number, targetTid?: number | null, dropPosition?: string): Dynamic {
   const { rootName, modelRef } = deps;
   if (deps.consumePickerSelectionSync()) return;
   let templateState: Dynamic = modelRef.current.state(rootName);
