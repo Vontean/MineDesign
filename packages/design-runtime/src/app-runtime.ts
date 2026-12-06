@@ -14,7 +14,6 @@ import { installCdsHooksStableCallback } from "./cds/hooks/stable-callback";
 import { installCdsOverlaysImperativeHandle } from "./cds/overlays/imperative-handle";
 import { installCdsDomInert } from "./cds/dom/inert";
 import { installCdsPlatformReducedMotion } from "./cds/platform/reduced-motion";
-import { installCdsSheetsChrome } from "./cds/sheets/chrome";
 import { installCdsOverlaysLayers } from "./cds/overlays/layers";
 import { installCdsDomRefComposition } from "./cds/dom/ref-composition";
 import { installCdsPlatformRootFontSize } from "./cds/platform/root-font-size";
@@ -454,7 +453,6 @@ export function createDesignRuntime(
     installCdsOverlaysImperativeHandle(),
     installCdsDomInert(),
     installCdsPlatformReducedMotion(),
-    installCdsSheetsChrome(),
     installCdsOverlaysLayers(),
     installCdsDomRefComposition(),
     installCdsPlatformRootFontSize(),
