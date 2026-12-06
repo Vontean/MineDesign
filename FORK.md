@@ -26,7 +26,7 @@ MineDesign 独立维护源码。此文件是唯一分叉记录，不在构建或
 - React 18 UMD 改从 MineDesign 独立 preview-react18 workspace 读取，替代 npm alias；编辑器与其依赖统一使用根 React 19。
 - 两个编辑器入口（apps/*-editor/src/main.ts）读取 `globalThis.__MDN_FRAME__.base` 作为路由根：Codex 沙箱禁止访问本地 HTTP，编辑器改为 srcdoc 装载，`location.href` 是 `about:srcdoc`，无法推算路由根。未设置时行为与上游相同。
 - design-runtime 的 `currentHttpOrigin()` 接受当前窗口的 `codex-sandbox://` 来源，避免把同源画板消息误判为 `null`；保留 source、完整 origin 与 MessagePort 存活检查。
-- CDS 图标组件（`packages/cds/src/components/icon.tsx` 与 design-system-runtime `ui/interactions.tsx`）在字形有 Lucide 对照时改画 SVG，对照表为新增的 `packages/cds/src/components/lucide-icons.ts`；带动画的字形与未对照的字形仍走 Anthropicons 字体。线宽由外壳注入的 `--mdn-icon-stroke` 控制。
+- CDS 图标组件（`packages/cds/src/components/icon.tsx`，两个编辑器共用）在字形有 Lucide 对照时改画 SVG，对照表为新增的 `packages/cds/src/components/lucide-icons.ts`；带动画的字形与未对照的字形仍走 Anthropicons 字体。线宽由外壳注入的 `--mdn-icon-stroke` 控制。
 
 ## 原始许可全文
 
@@ -906,7 +906,7 @@ shim（`packages/design-system/src/editor`）不用 `declare global` 声明 `des
 - **送达状态**：BaoCut 不提供 `room` 与 `comments.sendToClaude`，「Ask Claude」类请求一律走 `chat.suggestPrompt` 放进会话的输入框，所以 `suggested` 的状态文案改成 “The request is in your chat box — send it to the agent.”（原文是没找到会话的兜底说法）；不在会话里时退回复制，文案不变（`editor/claude-prompts.ts` 的 `claudeDeliveryStatusMessage`）。
 - **文案**：界面里称智能体为「the agent」，不称 Claude（欢迎页、空状态、上传、色板、阴影、组件、素材组、保存与启动提示、写权限、迁移等，各处单独标注）。
 - **预览用的 React**：组件预览的 React 18.3.1 UMD 不从 jsDelivr 加载，取页面自带的 `artifact-type/vendor/react*.production.min.js`（`model/libraries.ts` 的 `pageVendorUrl`，根相对地址；文件与 jsDelivr 上的同字节，integrity 不变）；`editor/swatch-runtime.tsx` 的 `SWATCH_RUNTIME_TAG_URL_PATTERN` 相应只认这个路径。
-- **链接**：不放行原平台的应用 scheme（claude、claude-cli、claude-nest）、编辑器扩展与网域，只跟随 VS Code 设置链接；桌面端按 Electron 判断（`ui/overlays.tsx`）。
+- **链接**：不放行原平台的应用 scheme（claude、claude-cli、claude-nest）、编辑器扩展与网域，只跟随 VS Code 设置链接；桌面端按 Electron 判断（`packages/cds/src/platform/runtime.ts`）。
 - **字体**：不内置 Anthropic Sans，`anthropic` 字体退回系统 UI 字体（`app.css`）。
 - **页面模板**：不带写给托管平台的 README 注释与 meta；样式与脚本由 Vite 打进 `assets/`，`artifact-type/` 下只有原样的 `run.html` 与 `vendor/`。
 
@@ -914,8 +914,8 @@ shim（`packages/design-system/src/editor`）不用 `declare global` 声明 `des
 
 - `editor/swatch-runtime.tsx` 的 `ADMITTED_PREVIEW_CDN_PREFIXES` 仍允许预览引用 jsDelivr 的脚本，但 BaoCut 的 CSP 不放行外部地址，这类预览载不出来。
 - `run.html` 里的 `delete window.claude` 原样保留，无害。
-- `ui/overlays.tsx` 里拒绝链接时的控制台说明仍提到原平台的应用与扩展；`trustedAnthropicDomains` 为空。
-- 字体 token 名 `anthropic`（`contracts/dom.ts`、`contracts/layers.ts`、`ui/foundation.tsx`）与 `app.css` 里的 `--font-anthropic-*` 变量名照旧。
+- `packages/cds/src/links.tsx` 拒绝链接时记录的原因仍提到原平台的应用与扩展（只作为 `blockUnsafeHref` 的参数，不输出）；可信 Android 包名为空。
+- 字体 token 名 `anthropic`（design-system-runtime `contracts/layers.ts`、`packages/cds/src/theme/root.tsx`）与 `app.css` 里的 `--font-anthropic-*` 变量名照旧。
 - 迁移（旧版单页存储转成 `layout: "files"`）的代码整套保留，BaoCut 不测试这条路。
 
 ## 随包的第三方代码与资源

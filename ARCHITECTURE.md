@@ -82,7 +82,7 @@ flowchart TB
 | `apps/design-editor/` | 设计稿编辑器浏览器入口；先安装 host，再启动 runtime。含 Vite 配置、构建和第三方许可收集 |
 | `apps/design-system-editor/` | 设计系统编辑器浏览器入口；同时提供组件预览 runner 与 React 18 静态资源 |
 | `packages/design-runtime/` | 设计稿浏览器实现：画布、属性、预览、DCLogic、导出、worker；`src/generated/` 由构建生成。文件之间用 import 表达依赖，领域归属与分层见下文领域地图，画布、画板与 iframe 内编辑器的模块职责见 [runtime 模块职责](docs/runtime-modules.md)。画布评论标记与悬停预览由 `comments/canvas-controller.tsx` 挂载 `comments/comment-markers.tsx`。设计说明：`src/platform/design-notes.ts`（`spec.boards` 的读入、按画板筛选、去掉已删除画板）是唯一的数据规则，`parseAnnotation`、写出 canvas.json 前的 `serializeCanvasMetadata` 与 files 模式索引（`design-index.ts` 的 `INDEX_ANNOTATION_PROPERTIES`）都经它；画布连线 `canvas/design-note-links.tsx`，属性面板 `editor/inspector/design-note-links.tsx`，全屏底部面板 `canvas/design-canvas/design-notes-panel.tsx`（直接编辑文字，经 `setAnnotationText` 写回；本地有未保存输入时遇到外部修改在卡片内三选一，其余沿用 canvas.json 的三方合并）；评论落在说明上时 `comments/labels.ts` 在描述里带 `canvas.json notes["<id>"]`；便签工具的类型（便签 / 设计说明）在 `editor/note-variant.ts`，画布与聚焦画板的两处工具栏共用 |
-| `packages/cds/` | 两个编辑器共用的基础控件库：菜单、下拉、弹层、对话框、表单控件与图标；`src/contracts/ui.ts` 存放共用界面类型。设计稿运行时经 `@minedesign/cds/*` 子路径引用；`src/` 不反向依赖任一编辑器 runtime |
+| `packages/cds/` | 两个编辑器共用的唯一一套基础控件：菜单、下拉、弹层、对话框、提示、表单控件、图标、Sheet 与根节点 `CdsRoot`；`src/contracts/ui.ts` 存放共用界面类型。两个编辑器 runtime 都经 `@minedesign/cds/*` 子路径引用。默认值即设计稿编辑器的行为，设计系统编辑器的有意差异作为控件参数传入，取值集中在 `src/editor-variants/`；`src/` 不反向依赖任一编辑器 runtime |
 | `packages/design-system-runtime/` | 设计系统浏览器实现：章节、token、排版、组件、素材、预览与文档 |
 | `packages/editor-host/src/shared/` | 浏览器 HTTP 文件客户端、发布/上传/flush、SSE、批注、chat 桥、语言标签、宿主能力类型，以及评论 @ 引用输入（`mention-input.ts`：可放 @chip 的评论框与引用面板，外壳与设计稿评论面板共用） |
 | `packages/editor-host/src/design/` | 设计稿宿主安装、下载桥与 MineDesign 反馈桥（feedback-bridge：评论草稿、面板开关、视图状态与操作）；不包含 Node 文件服务 |
@@ -114,7 +114,7 @@ flowchart TB
 | | 组件走查（设计系统） | design-system-runtime `editor/component*`、`preview-*` |
 | | 素材（设计系统） | design-system-runtime `editor/asset-*`、`model/asset-*`、`media/` |
 | | 规范文档（设计系统） | design-system-runtime `editor/markdown-*`、`model/documentation.ts` |
-| 共享底座 | 基础控件：菜单、下拉、弹层、对话框等 | 设计稿侧在 `packages/cds/`，设计系统侧暂为 design-system-runtime `ui/`，E4 合并为一份 |
+| 共享底座 | 基础控件：菜单、下拉、弹层、对话框、提示、图标、根节点等 | `packages/cds/`（两个编辑器共用一份）；design-system-runtime `ui/` 只保留设计系统专用组件与少量适配 |
 | | 字体目录：可用字体与 Google Fonts 请求解析，预览与属性面板共用 | `fonts/` |
 | | 宿主访问：文件读写、发布、事件 | `platform/`、design-system-runtime `host/`、`platform/`；跨 runtime 的部分在 `editor-host` |
 | | 文件协议与核心类型：作品、页面、画板、元素、选区、批注锚点、文件清单 | `contracts/canvas.ts`（作品 `CanvasDocument`、页面、画板、选区 `SessionSelection`）、`contracts/comment-anchor.ts`（批注锚点）；元素用 DOM `Element` 与 tid；文件清单 `FileListing` 在 `@minedesign/contracts/file-protocol` |
