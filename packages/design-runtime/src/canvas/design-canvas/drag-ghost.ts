@@ -27,7 +27,7 @@ interface DragStart {
   box: DragBox | null;
 }
 
-interface DragGhost {
+export interface DragGhost {
   srcdoc: string;
   boot: { doc: string; parts: Record<string, Blob>; urls: Record<string, string> } | null;
 }

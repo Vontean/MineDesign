@@ -3,6 +3,8 @@ import type { CanvasHistoryOp, CanvasManifest } from "../manifest-history";
 import type { ProjectFiles } from "../../preview/asset-rewriting";
 import type { RuntimeAssets } from "../../preview/runtime-loading";
 import type { CanvasManifest as HistoryManifest } from "../manifest-history";
+import type { DragGhost } from "./drag-ghost";
+export type { DragGhost };
 
 /** 入口持有的可变引用；拖动会话只在事件触发时读取。 */
 export interface Ref<T> {
@@ -54,7 +56,7 @@ export interface DragArtboardEntry {
   moveSettle(): void;
   hostDrag(action: "cancel" | "finish" | "exit", key: string, alt?: boolean): void;
   renderDefaults(): Promise<unknown>;
-  serializeSelection(tids: number[], options: { bakeProps?: boolean; lift?: DragBox; vals?: unknown }): string | null;
+  serializeSelection(tids: number[], options: { bakeProps?: boolean; lift?: Partial<DragBox>; vals?: unknown }): string | null;
   pieceContent(): Promise<string | null> | string | null;
   travellerHtml(tid: number): Promise<string | null>;
   flushPending(): Promise<unknown>;
@@ -64,7 +66,7 @@ export interface DragArtboardEntry {
   insertHtml(html: string, position: "page" | "root-end", offset?: { ew?: number; ox: number; oy: number }): Promise<number[]>;
   swapImageAttrs(src: string, attrs: Record<string, string | null>): Promise<boolean>;
   describeTids(tids: number[]): { tag: string; kind: string }[];
-  landTravellers(items: { key: number; html: string; landing: DropPlanLanding }[], plans: DropPlanLanding[], ownTids: number[]): Promise<ElementLandResult>;
+  landTravellers(items: { key: number; html: string; landing: DropPlanLanding }[], plans: DropPlanLanding[], ownTids: number[]): Promise<ElementLandResult | "failed">;
   removeTravelled(tids: number[], remainingTids: number[]): Promise<{ kept: number[] } | string>;
   moveElements(plans: DropPlanLanding[]): Promise<{ newTids: number[] } | string>;
   removeSelection(tids: number[]): Promise<boolean>;
@@ -146,7 +148,7 @@ export interface DragTraveller {
 export interface DragTravel {
   target: string;
   pureTarget?: boolean;
-  copy: boolean;
+  copy?: boolean;
   plan: DropPlan;
   travellers: DragTraveller[];
   pieces?: DragPiece[];
@@ -174,9 +176,20 @@ export interface DragPreviewState {
   x: number;
   y: number;
   label: string;
-  alt?: string;
+  alt?: boolean;
   box?: DragBox | null;
-  ghost: unknown;
+  ghost: DragGhost | null;
+  [key: string]: unknown;
+}
+
+/** 元素拖动的来源信息：画板 iframe 与外壳侧上报的同一组字段。 */
+export interface ElementDragSource {
+  key: string;
+  file: string;
+  tids: number[];
+  box: DragBox | null;
+  label: string;
+  ctrl?: boolean;
 }
 
 /** 元素拖动松手时提交的数据。 */
@@ -194,7 +207,24 @@ export interface ElementDrag {
   copy: boolean;
   canvasMoved: boolean;
   canvasDropped: boolean;
-  canvas(): boolean;
+  canvas(): unknown;
+}
+
+export interface CommitResult {
+  written: string[];
+  refused: string[];
+  selection: CanvasSelection;
+}
+
+/** 画布对象落进画板时传给元素提交的拖动数据（没有来源画板与元素列表）。 */
+export interface CanvasObjectDropDrag {
+  token: string;
+  plans: Map<string, DropPlanLanding[]>;
+  unanswered: string[];
+  canvasMoved: boolean;
+  copy: boolean;
+  canvas(): unknown;
+  travel: DragTravel;
 }
 
 /** 跨画板携带 pieces 的拖动。 */

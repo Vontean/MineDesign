@@ -2,15 +2,7 @@ import { pastedElementGeometry } from '../../editor/insert/drop-targets';
 import { randomSessionToken } from '../working-state';
 import type { Point } from "../../contracts/geometry";
 
-type PlacementMode = "keep" | "flow" | null;
-
-interface DropPlanLanding {
-  tid: number;
-}
-
-interface DropPlan {
-  landing: DropPlanLanding[];
-}
+import type { DragHoverSession, DropPlan, HoverTarget, PlacementMode } from "./drag-types";
 
 interface HoverArtboardEntry {
   isFreeCanvas(html: string): Promise<boolean>;
@@ -19,36 +11,19 @@ interface HoverArtboardEntry {
   moveHost(token: string, mode: "open" | "close"): Promise<boolean>;
 }
 
-interface HoverTarget {
-  file: string;
-  opened: Promise<boolean>;
-}
-
-interface HoverSession {
-  gestureKey: string;
-  token: string;
-  html: string | null;
-  member: unknown;
-  laidOut: Map<string, Promise<boolean>>;
-  target: HoverTarget | null;
-  closing: Map<string, Promise<boolean>>;
-  inFlight: Promise<void> | null;
-  pending: { cx: number; cy: number; mode: PlacementMode } | null;
-}
-
 interface DropPreviewDependencies {
   readonly artboardEntries: { current: ReadonlyMap<string, HoverArtboardEntry> };
-  readonly hoverSession: { current: HoverSession | null };
-  readonly requestPreview: (event: HoverSession, target: HoverTarget, x: number, y: number, mode: PlacementMode) => void;
+  readonly hoverSession: { current: DragHoverSession | null };
+  readonly requestPreview: (event: DragHoverSession, target: HoverTarget, x: number, y: number, mode: PlacementMode) => void;
   readonly pageContents: { current: { artboards: { file: string; x: number; y: number }[] } };
 }
 
 interface ObjectHoverDependencies {
   readonly artboardEntries: { current: ReadonlyMap<string, HoverArtboardEntry> };
   readonly dropInProgress: { current: boolean };
-  readonly hoverSession: { current: HoverSession | null };
+  readonly hoverSession: { current: DragHoverSession | null };
   readonly closeHoverTarget: (keepFile?: string) => void;
-  readonly requestPreview: (event: HoverSession, target: HoverTarget, x: number, y: number, mode: PlacementMode) => void;
+  readonly requestPreview: (event: DragHoverSession, target: HoverTarget, x: number, y: number, mode: PlacementMode) => void;
   readonly readObjectHtml: (object: HoveredObject) => Promise<string | null>;
   readonly playingFile: { current: string | null };
   readonly fullscreenActive: { current: boolean };
@@ -71,7 +46,7 @@ interface ObjectHoverEvent {
 /** 画布对象悬停在目标画板上时运行：在目标画板中计算落点计划（dropPlanAt）并显示插入预览，请求进行中时只保留最新坐标排队。 */
 export function requestDropPlanPreview(
   deps: DropPreviewDependencies,
-  event: HoverSession,
+  event: DragHoverSession,
   target: HoverTarget,
   pointX: number,
   pointY: number,
@@ -163,7 +138,7 @@ export function trackObjectHoverOverArtboard(
         gx: event.point.x - event.at.x,
         gy: event.point.y - event.at.y,
       };
-    const newSession: HoverSession = {
+    const newSession: DragHoverSession = {
         gestureKey: event.key,
         token: randomSessionToken(),
         html: null,
