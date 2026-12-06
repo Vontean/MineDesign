@@ -1,62 +1,130 @@
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+/** PDF 结构树：为标签 PDF 建立文档、页、块、列表与表格的父子关系。 */
 import { formatPdfNumber, pdfStringOperand, truncatePdfText } from "./document";
-import { clipPdfBlockBox, maxFigureAltLength } from "./figure-operators";
-import type { CanvasAnnotation } from "../../contracts/canvas";
+import { clipPdfBlockBox, maxFigureAltLength, type PdfFigureBlock } from "./figure-operators";
+import type { PdfTextBlock } from "./text-operators";
 
-function collectPdfStructureRoles(
-  pages?: Dynamic,
-  pageIndices?: Dynamic,
-): Dynamic {
-  let items: Dynamic = [];
-  return pageIndices.map((pageMarks?: Dynamic, pageIndex?: Dynamic): Dynamic => {
-    let value: Dynamic = (pages[pageIndex].blocks ?? []).map(
-        (mark?: Dynamic): Dynamic => mark.role,
-      ),
-      values: Dynamic = new Set(
-        pageMarks.map((mark?: Dynamic): Dynamic => mark.block),
-      );
-    value.forEach((role?: Dynamic, blockIndex?: Dynamic): Dynamic => {
-      let headingMatch: Dynamic = values.has(blockIndex)
-        ? /^H([1-6])$/.exec(role)
-        : null;
-      if (headingMatch === null) return;
-      let headingLevel: Dynamic = Number(headingMatch[1]);
-      for (; items.length > 0 && items[items.length - 1] >= headingLevel; )
-        items.pop();
-      items.push(headingLevel);
-      value[blockIndex] = "H" + String(items.length);
-    });
-    return value;
-  });
+/** 结构树里一个块；图片块带位置与替代文字。 */
+export interface PdfStructureBlock extends PdfTextBlock {
+  alt?: string;
+  link?: number;
+  box?: { xPt: number; yPt: number; widthPt: number; heightPt: number };
 }
-function buildPdfStructureTree(
-  firstObjectNumber?: Dynamic,
-  items?: Dynamic,
-  textPages?: Dynamic,
-  structurePages?: Dynamic,
-  blockRoles?: Dynamic,
-  annotationsByPage?: Dynamic,
-  linkTargets?: Dynamic,
-  markLinks?: Dynamic,
-  pageObjectFor?: Dynamic,
-): Dynamic {
-  let nextObjectNumber: Dynamic = firstObjectNumber,
-    callback: Dynamic = (): Dynamic => nextObjectNumber++,
-    rootObject: Dynamic = callback(),
-    parentTreeObject: Dynamic = callback(),
-    catalogObject: Dynamic = callback(),
-    formatObjectReference: Dynamic = (objectNumber?: Dynamic): Dynamic =>
+
+/** 页内一个标记内容；`block` 为空表示不在任何块里的段落。 */
+export interface PdfStructureMark {
+  mcid: number;
+  block: number | undefined;
+  item?: number;
+  link?: number;
+}
+
+/** 带标记内容的一页。 */
+export interface PdfMarkedContentPage {
+  marks: readonly PdfStructureMark[];
+}
+
+/** 结构树用到的页：块与页面尺寸。 */
+export interface PdfStructurePage {
+  blocks?: readonly PdfStructureBlock[];
+  widthPt: number;
+  heightPt: number;
+}
+
+/** 结构树：根对象号、下一个可用对象号与各对象正文。 */
+export interface PdfStructureTree {
+  rootObj: number;
+  nextObj: number;
+  bodies: string[];
+}
+
+/** 一个块在结构树里的对象与已收集的标记内容。 */
+interface StructureBlockEntry {
+  obj: number;
+  mcids: number[];
+  items: Map<number, StructureListItem>;
+  table?: StructureTable;
+}
+
+interface StructureListItem {
+  li: number;
+  body: number;
+  mcids: number[];
+}
+
+interface StructureTable {
+  rows: number[];
+  cells: number[];
+  mcids: number[][];
+}
+
+interface StructureLinkNode {
+  obj: number;
+  kids: (number | string)[];
+  parent: number;
+}
+
+/**
+ * 把每页的标题角色规整成连续层级：只保留有标记内容的块，H1–H6 按出现顺序降级为 H1、H2……
+ * 返回每页各块的角色（未参与编号的块角色不变）。
+ */
+export function collectPdfStructureRoles(
+  pages: readonly { blocks?: readonly PdfTextBlock[] }[],
+  pageIndices: readonly (readonly { block?: number }[])[],
+): (string | undefined)[][] {
+  let items: number[] = [];
+  return pageIndices.map(
+    (pageMarks: readonly { block?: number }[], pageIndex: number): (string | undefined)[] => {
+      let value = (pages[pageIndex].blocks ?? []).map(
+          (mark: PdfTextBlock): string | undefined => mark.role,
+        ),
+        values = new Set(
+          pageMarks.map((mark: { block?: number }): number | undefined => mark.block),
+        );
+      value.forEach((role: string | undefined, blockIndex: number) => {
+        let headingMatch = values.has(blockIndex)
+          ? /^H([1-6])$/.exec(role!)
+          : null;
+        if (headingMatch === null) return;
+        let headingLevel = Number(headingMatch[1]);
+        for (; items.length > 0 && items[items.length - 1]! >= headingLevel; )
+          items.pop();
+        items.push(headingLevel);
+        value[blockIndex] = "H" + String(items.length);
+      });
+      return value;
+    },
+  );
+}
+
+/**
+ * 建立整份文档的结构树。文本页与图片页的标记内容按块归组，图注与链接挂到对应结构元素；
+ * 返回根对象号、下一个可用对象号与每个对象的正文。
+ */
+export function buildPdfStructureTree(
+  firstObjectNumber: number,
+  items: readonly PdfStructurePage[],
+  textPages: readonly PdfMarkedContentPage[],
+  structurePages: readonly PdfMarkedContentPage[],
+  blockRoles: readonly (readonly (string | undefined)[])[],
+  annotationsByPage: readonly (readonly number[])[],
+  linkTargets: readonly (readonly (number | undefined)[])[],
+  markLinks: readonly ReadonlyMap<unknown, number>[],
+  pageObjectFor: (page: number) => number,
+): PdfStructureTree {
+  let nextObjectNumber = firstObjectNumber,
+    callback = (): number => nextObjectNumber++,
+    rootObject = callback(),
+    parentTreeObject = callback(),
+    catalogObject = callback(),
+    formatObjectReference = (objectNumber: number): string =>
       String(objectNumber) + " 0 R",
-    formatStructureElement: Dynamic = (
-      structureType?: Dynamic,
-      parentObject?: Dynamic,
-      pageContext?: Dynamic,
-      parentTree?: Dynamic,
-      extraAttributes: Dynamic = "",
-    ): Dynamic =>
+    formatStructureElement = (
+      structureType: string,
+      parentObject: number,
+      pageContext: number,
+      parentTree: string,
+      extraAttributes = "",
+    ): string =>
       "<< /Type /StructElem /S /" +
       structureType +
       " /P " +
@@ -67,60 +135,61 @@ function buildPdfStructureTree(
       " /K " +
       parentTree +
       " >>",
-    formatChildren: Dynamic = (children?: Dynamic): Dynamic =>
+    formatChildren = (children: readonly (number | string)[]): string =>
       children.length === 1 ? String(children[0]) : "[" + children.join(" ") + "]",
-    entries: Dynamic = new Map(),
-    pageParents: Dynamic = [],
-    numberTreeEntries: Dynamic = [],
-    objectReferences: Dynamic = [];
-  items.forEach((page?: Dynamic, pageIndex?: Dynamic): Dynamic => {
-    let pageParentObject: Dynamic = callback();
+    entries = new Map<number, string>(),
+    pageParents: number[] = [],
+    numberTreeEntries: string[] = [],
+    objectReferences: string[] = [];
+  items.forEach((page: PdfStructurePage, pageIndex: number) => {
+    let pageParentObject = callback();
     pageParents.push(pageParentObject);
-    let pageChildren: Dynamic = [],
-      mcidObjects: Dynamic = [],
-      blockEntries: Dynamic = new Map(),
-      linkNodes: Dynamic = [],
-      linkEntries: Dynamic = new Map(),
-      values: Dynamic = new Set(
-        [...textPages[pageIndex].marks, ...structurePages[pageIndex].marks].map(
-          (mark?: Dynamic): Dynamic => mark.block,
+    let pageChildren: number[] = [],
+      mcidObjects: number[] = [],
+      blockEntries = new Map<number, StructureBlockEntry>(),
+      linkNodes: StructureLinkNode[] = [],
+      linkEntries = new Map<number, StructureLinkNode>(),
+      values = new Set(
+        [...textPages[pageIndex]!.marks, ...structurePages[pageIndex]!.marks].map(
+          (mark: PdfStructureMark): number | undefined => mark.block,
         ),
       ),
-      definedMcids: Dynamic = new Set(
-        linkTargets[pageIndex].filter(
-          (definedValue?: Dynamic): Dynamic => definedValue !== undefined,
+      definedMcids = new Set(
+        linkTargets[pageIndex]!.filter(
+          (definedValue: number | undefined): definedValue is number =>
+            definedValue !== undefined,
         ),
       ),
-      linkMcidMap: Dynamic = new Map();
-    for (let [mcid, linkIndex] of markLinks[pageIndex] as Dynamic)
-      definedMcids.has(mcid) && linkMcidMap.set(linkIndex, mcid);
-    let blockParentObjects: Dynamic = new Map(),
-      index: Dynamic = 0,
-      visitBlocksThrough: Dynamic = (lastBlockIndex?: Dynamic): Dynamic => {
+      linkMcidMap = new Map<number, number>();
+    for (let [mcid, linkIndex] of markLinks[pageIndex]!)
+      definedMcids.has(mcid as number) && linkMcidMap.set(linkIndex, mcid as number);
+    let blockParentObjects = new Map<number, number>(),
+      index = 0,
+      visitBlocksThrough = (lastBlockIndex: number): void => {
         for (; index <= lastBlockIndex; index++) {
           if (!values.has(index)) continue;
-          let blockObject: Dynamic = callback(),
-            block: Dynamic = page.blocks[index],
-            tableData: Dynamic =
+          let blockObject = callback(),
+            block = page.blocks![index],
+            tableData: StructureTable | undefined =
               block.role === "Table"
                 ? {
                     rows: Array.from(
                       {
-                        length: block.rows,
+                        length: block.rows!,
                       },
                       callback,
                     ),
                     cells: Array.from(
                       {
-                        length: block.rows * block.cols,
+                        length: block.rows! * block.cols!,
                       },
                       callback,
                     ),
                     mcids: Array.from(
                       {
-                        length: block.rows * block.cols,
+                        length: block.rows! * block.cols!,
                       },
-                      (): Dynamic => [],
+                      (): number[] => [],
                     ),
                   }
                 : undefined;
@@ -130,12 +199,12 @@ function buildPdfStructureTree(
             items: new Map(),
             table: tableData,
           });
-          let entry: Dynamic = linkMcidMap.get(index);
+          let entry = linkMcidMap.get(index);
           if (entry === undefined) {
             pageChildren.push(blockObject);
             continue;
           }
-          let state: Dynamic = {
+          let state: StructureLinkNode = {
             obj: callback(),
             kids: [formatObjectReference(blockObject)],
             parent: pageParentObject,
@@ -146,17 +215,17 @@ function buildPdfStructureTree(
           pageChildren.push(state.obj);
         }
       },
-      appendMark: Dynamic = (
-        mark?: Dynamic,
-        parentObject?: Dynamic,
-        mcids?: Dynamic,
-      ): Dynamic => {
+      appendMark = (
+        mark: PdfStructureMark,
+        parentObject: number,
+        mcids: (number | string)[],
+      ): void => {
         if (mark.link === undefined) {
           mcids.push(mark.mcid);
           mcidObjects[mark.mcid] = parentObject;
           return;
         }
-        let state: Dynamic = {
+        let state: StructureLinkNode = {
           obj: callback(),
           kids: [mark.mcid],
           parent: parentObject,
@@ -166,11 +235,11 @@ function buildPdfStructureTree(
         mcids.push(formatObjectReference(state.obj));
         mcidObjects[mark.mcid] = state.obj;
       };
-    for (let mark of textPages[pageIndex].marks as Dynamic) {
+    for (let mark of textPages[pageIndex]!.marks) {
       if (mark.block === undefined) {
-        let paragraphObject: Dynamic = callback();
+        let paragraphObject = callback();
         pageChildren.push(paragraphObject);
-        let paragraphMcids: Dynamic = [];
+        let paragraphMcids: number[] = [];
         appendMark(mark, paragraphObject, paragraphMcids);
         entries.set(
           paragraphObject,
@@ -179,17 +248,17 @@ function buildPdfStructureTree(
         continue;
       }
       visitBlocksThrough(mark.block);
-      let entry: Dynamic = blockEntries.get(mark.block);
+      let entry = blockEntries.get(mark.block)!;
       if (entry.table !== undefined)
         appendMark(
           mark,
-          entry.table.cells[mark.item],
-          entry.table.mcids[mark.item],
+          entry.table.cells[mark.item!]!,
+          entry.table.mcids[mark.item!]!,
         );
       else if (mark.item === undefined)
         appendMark(mark, entry.obj, entry.mcids);
       else {
-        let listItem: Dynamic = entry.items.get(mark.item);
+        let listItem = entry.items.get(mark.item);
         listItem === undefined &&
           ((listItem = {
             li: callback(),
@@ -201,27 +270,27 @@ function buildPdfStructureTree(
       }
     }
     visitBlocksThrough((page.blocks?.length ?? 0) - 1);
-    for (let mark of structurePages[pageIndex].marks as Dynamic) {
-      blockEntries.get(mark.block).mcids.push(mark.mcid);
-      mcidObjects[mark.mcid] = blockEntries.get(mark.block).obj;
+    for (let mark of structurePages[pageIndex]!.marks) {
+      blockEntries.get(mark.block!)!.mcids.push(mark.mcid);
+      mcidObjects[mark.mcid] = blockEntries.get(mark.block!)!.obj;
     }
-    for (let [blockIndex, blockEntry] of blockEntries as Dynamic) {
-      let blockRole: Dynamic = blockRoles[pageIndex][blockIndex];
+    for (let [blockIndex, blockEntry] of blockEntries) {
+      let blockRole = blockRoles[pageIndex]![blockIndex];
       if (blockRole === "Figure") {
-        let block: Dynamic = page.blocks[blockIndex],
-          blockBox: Dynamic = clipPdfBlockBox(
-            block,
+        let block = page.blocks![blockIndex]!,
+          blockBox = clipPdfBlockBox(
+            block as unknown as PdfFigureBlock,
             page.widthPt,
             page.heightPt,
-          ),
-          altText: Dynamic =
+          )!,
+          altText =
             typeof block.alt == "string"
               ? truncatePdfText(
                   block.alt,
                   maxFigureAltLength,
                 ).trim()
               : "",
-          altAttribute: Dynamic =
+          altAttribute =
             altText !== ""
               ? " /Alt " + pdfStringOperand(altText)
               : "";
@@ -243,9 +312,9 @@ function buildPdfStructureTree(
         continue;
       }
       if (blockRole === "Table") {
-        let { cols: columnCount }: Dynamic = page.blocks[blockIndex],
-          headerRowCount: Dynamic = page.blocks[blockIndex].headerRows ?? 0,
-          table: Dynamic = blockEntry.table;
+        let { cols: columnCount } = page.blocks![blockIndex]!,
+          headerRowCount = page.blocks![blockIndex]!.headerRows ?? 0,
+          table = blockEntry.table!;
         entries.set(
           blockEntry.obj,
           formatStructureElement(
@@ -256,7 +325,7 @@ function buildPdfStructureTree(
           ),
         );
         table.rows.forEach(
-          (row?: Dynamic, rowIndex?: Dynamic): Dynamic => {
+          (row: number, rowIndex: number) => {
             entries.set(
               row,
               formatStructureElement(
@@ -265,21 +334,21 @@ function buildPdfStructureTree(
                 pageIndex,
                 "[" +
                   table.cells
-                    .slice(rowIndex * columnCount, (rowIndex + 1) * columnCount)
+                    .slice(rowIndex * columnCount!, (rowIndex + 1) * columnCount!)
                     .map(formatObjectReference)
                     .join(" ") +
                   "]",
               ),
             );
-            for (let columnIndex: Dynamic = 0; columnIndex < columnCount; columnIndex++) {
-              let cellIndex: Dynamic = rowIndex * columnCount + columnIndex,
-                cellAttribute: Dynamic =
+            for (let columnIndex = 0; columnIndex < columnCount!; columnIndex++) {
+              let cellIndex = rowIndex * columnCount! + columnIndex,
+                cellAttribute =
                   rowIndex < headerRowCount
                     ? " /A << /O /Table /Scope /Column >>"
                     : "",
-                cellMcids: Dynamic = table.mcids[cellIndex];
+                cellMcids = table.mcids[cellIndex]!;
               entries.set(
-                table.cells[cellIndex],
+                table.cells[cellIndex]!,
                 cellMcids.length === 0
                   ? "<< /Type /StructElem /S /" +
                       (rowIndex < headerRowCount ? "TH" : "TD") +
@@ -305,12 +374,12 @@ function buildPdfStructureTree(
       if (blockRole !== "L") {
         entries.set(
           blockEntry.obj,
-          formatStructureElement(blockRole, pageParentObject, pageIndex, formatChildren(blockEntry.mcids)),
+          formatStructureElement(blockRole!, pageParentObject, pageIndex, formatChildren(blockEntry.mcids)),
         );
         continue;
       }
-      let numbering: Dynamic = page.blocks[blockIndex].numbering,
-        listNumberingAttribute: Dynamic =
+      let numbering = page.blocks![blockIndex]!.numbering,
+        listNumberingAttribute =
           numbering == null
             ? ""
             : " /A << /O /List /ListNumbering /" + numbering + " >>";
@@ -322,13 +391,13 @@ function buildPdfStructureTree(
           pageIndex,
           "[" +
             [...blockEntry.items.values()]
-              .map((listItem?: Dynamic): Dynamic => formatObjectReference(listItem.li))
+              .map((listItem: StructureListItem): string => formatObjectReference(listItem.li))
               .join(" ") +
             "]",
           listNumberingAttribute,
         ),
       );
-      for (let listItemEntry of blockEntry.items.values() as Dynamic) {
+      for (let listItemEntry of blockEntry.items.values()) {
         entries.set(
           listItemEntry.li,
           formatStructureElement(
@@ -344,17 +413,17 @@ function buildPdfStructureTree(
         );
       }
     }
-    let annotationObjects: Dynamic = new Map();
-    annotationsByPage[pageIndex].forEach(
-      (annotation?: CanvasAnnotation, annotationIndex?: Dynamic): Dynamic => {
-        let annotationObject: Dynamic =
+    let annotationObjects = new Map<number, string[]>();
+    annotationsByPage[pageIndex]!.forEach(
+      (annotation: number, annotationIndex: number) => {
+        let annotationObject =
             "<< /Type /OBJR /Obj " +
             formatObjectReference(annotation) +
             " /Pg " +
             formatObjectReference(pageObjectFor(pageIndex)) +
             " >>",
-          linkTarget: Dynamic = linkTargets[pageIndex][annotationIndex],
-          linkObject: Dynamic =
+          linkTarget = linkTargets[pageIndex]![annotationIndex],
+          linkObject =
             linkTarget === undefined ? undefined : linkEntries.get(linkTarget)?.obj;
         linkObject !== undefined
           ? annotationObjects.set(linkObject, [...(annotationObjects.get(linkObject) ?? []), annotationObject])
@@ -362,11 +431,11 @@ function buildPdfStructureTree(
             pageChildren.push(linkObject),
             entries.set(linkObject, formatStructureElement("Link", pageParentObject, pageIndex, annotationObject)));
         objectReferences.push(
-          String(items.length + objectReferences.length) + " " + formatObjectReference(linkObject),
+          String(items.length + objectReferences.length) + " " + formatObjectReference(linkObject!),
         );
       },
     );
-    for (let linkNode of linkNodes as Dynamic)
+    for (let linkNode of linkNodes)
       entries.set(
         linkNode.obj,
         formatStructureElement(
@@ -395,7 +464,7 @@ function buildPdfStructureTree(
       String(pageIndex) + " [" + mcidObjects.map(formatObjectReference).join(" ") + "]",
     );
   });
-  let objectArray: Dynamic = [];
+  let objectArray: string[] = [];
   objectArray[rootObject - firstObjectNumber] =
     "<< /Type /StructTreeRoot /K " +
     formatObjectReference(catalogObject) +
@@ -412,7 +481,7 @@ function buildPdfStructureTree(
     " /K [" +
     pageParents.map(formatObjectReference).join(" ") +
     "] >>";
-  for (let [objectNumber, objectValue] of entries as Dynamic)
+  for (let [objectNumber, objectValue] of entries)
     objectArray[objectNumber - firstObjectNumber] = objectValue;
   return {
     rootObj: rootObject,
@@ -420,7 +489,3 @@ function buildPdfStructureTree(
     bodies: objectArray,
   };
 }
-export {
-  buildPdfStructureTree,
-  collectPdfStructureRoles,
-};
