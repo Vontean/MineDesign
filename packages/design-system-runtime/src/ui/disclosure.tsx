@@ -19,8 +19,6 @@ import type {
   CollapsibleRootProps,
   CollapsibleTriggerProps,
   ForwardComponent,
-  DelayedSpinnerProps,
-  SpinnerProps,
   SelectionMouseEvent,
 } from "../contracts/overlays";
 /** Restored application module; prepare first, initialize in original order. */
@@ -211,40 +209,6 @@ const reactcK: typeof React = toModuleNamespace(
   1,
 );
 const jsxEq: typeof import("react/jsx-runtime") = toModuleNamespace(loadJsxNamespace(), 1);
-const spinnerSizeAliases: Partial<
-  Record<NonNullable<SpinnerProps["size"]>, "sm" | "md" | "lg">
-> = {
-  s: "sm",
-  m: "md",
-  l: "lg",
-};
-const spinnerSizeMetrics: {
-  sm: {
-    box: number;
-    stroke: number;
-  };
-  md: {
-    box: number;
-    stroke: number;
-  };
-  lg: {
-    box: number;
-    stroke: number;
-  };
-} = {
-  sm: {
-    box: 12,
-    stroke: 1.5,
-  },
-  md: {
-    box: 16,
-    stroke: 1.75,
-  },
-  lg: {
-    box: 20,
-    stroke: 2,
-  },
-};
 const reactfk: typeof React = toModuleNamespace(
   loadReactNamespace(),
   1,
@@ -376,99 +340,6 @@ function overrideInlineStyles(
       }
     }
   };
-}
-function Spinner({
-  size = "sm",
-  delay = 0,
-  inheritColor = false,
-  label: label,
-  className: className,
-}: SpinnerProps): React.ReactElement | null {
-  useUiLocale();
-  let [value, setDelayElapsed] = reactcK.useState(delay <= 0),
-    [previousDelay, setPreviousDelay] = reactcK.useState(delay);
-  if (delay !== previousDelay) {
-    setPreviousDelay(delay);
-    if (delay > 0 && value) {
-      setDelayElapsed(false);
-    }
-  }
-  let shouldShowSpinner = delay <= 0 || value;
-  reactcK.useEffect(() => {
-    if (delay <= 0) {
-      return;
-    }
-    let delayTimeout = window.setTimeout(() => setDelayElapsed(true), delay);
-    return () => window.clearTimeout(delayTimeout);
-  }, [delay]);
-  let sizeMetrics =
-      spinnerSizeMetrics[
-        (spinnerSizeAliases[size] ?? size) as "sm" | "md" | "lg"
-      ],
-    spinnerColor = inheritColor ? "currentColor" : "var(--cds-text-muted)",
-    trackColor = inheritColor
-      ? "color-mix(in srgb, currentColor 25%, transparent)"
-      : "var(--cds-border)",
-    boxSize = pixelsToScaledRem(sizeMetrics.box),
-    strokeWidth = pixelsToScaledRem(sizeMetrics.stroke),
-    maskInnerEdge = `calc(100% - ${strokeWidth})`,
-    strokeMask = `radial-gradient(farthest-side, transparent ${maskInnerEdge}, #000 calc(${maskInnerEdge} + 0.5px))`,
-    spinner = !shouldShowSpinner ? null : (
-      <span
-        data-cds={"Spinner"}
-        className={cn(
-          "relative inline-block shrink-0 align-middle",
-          className,
-        )}
-        style={{
-          width: boxSize,
-          height: boxSize,
-        }}
-        aria-hidden={true}
-      >
-        {[<span
-            className={"absolute inset-0 rounded-full"}
-            style={{
-              border: `${strokeWidth} solid ${trackColor}`,
-            }}
-          />, <span
-            className={
-              "absolute inset-0 rounded-full animate-[spin_1s_linear_infinite] motion-reduce:animate-none"
-            }
-            style={{
-              background: `conic-gradient(transparent 40%, ${spinnerColor})`,
-              WebkitMask: strokeMask,
-              mask: strokeMask,
-            }}
-          />]}
-      </span>
-    );
-  if (!label) {
-    return spinner;
-  }
-  return (
-    <span role={"status"} className={"leading-[0]"}>
-      {[spinner, <DelayedScreenReaderLabel show={shouldShowSpinner}>
-          {label}
-        </DelayedScreenReaderLabel>]}
-    </span>
-  );
-}
-function DelayedScreenReaderLabel({
-  show: show,
-  children: children,
-}: DelayedSpinnerProps): React.ReactElement | null {
-  useUiLocale();
-  let [value, setLabelReady] = reactcK.useState(false);
-  reactcK.useEffect(() => {
-    let labelTimeout = window.setTimeout(() => setLabelReady(true), 100);
-    return () => window.clearTimeout(labelTimeout);
-  }, []);
-  if (show && value) {
-    return <span className={"sr-only"}>{children}</span>;
-  } else {
-    return null;
-  }
 }
 function useCompactableControl(): CompactableControlState {
   return reactfk.useContext(compactableControlContext);
@@ -958,7 +829,6 @@ export {
   DeferredDisabledReasonTooltip,
   DeferredTooltip,
   deferredTooltipImplementationContext,
-  DelayedScreenReaderLabel,
   disableElementAutofocus,
   disclosurePanelClasses,
   hasNonVisibleFocus,
@@ -989,9 +859,6 @@ export {
   resolveTooltipImplementation,
   restoreDeferredTooltipFocus,
   scheduleTooltipUpdate,
-  Spinner,
-  spinnerSizeAliases,
-  spinnerSizeMetrics,
   tooltipBatchCallbacks,
   tooltipBatchTimer,
   tooltipImplementationListeners,
