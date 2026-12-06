@@ -14,7 +14,7 @@ import { toModuleNamespace } from "../module-helpers";
 import { DisabledReasonTooltip } from "../ui/avatars";
 import { Button } from "../ui/buttons";
 import { Dialog } from "../ui/dialog";
-import { FieldComponents } from "../ui/field";
+import { FieldExports as FieldComponents } from "@minedesign/cds/field/field";
 import { CdsRoot } from "../ui/overlays";
 import { TextInput } from "../ui/text-input";
 

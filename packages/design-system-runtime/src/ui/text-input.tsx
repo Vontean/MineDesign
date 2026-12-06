@@ -2,6 +2,7 @@ import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
 import type * as React from "react";
 import type * as C from "../contracts/controls";
+import { FieldStateContext as CdsFieldStateContext } from "@minedesign/cds/field/context";
 import { baseField, baseUseLabelableContext, loadJsxNamespace, loadReactNamespace } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
 import { initializeDisabledReason, initializeShortcuts, initializeTooltip } from "./avatars";
@@ -255,10 +256,14 @@ const TextInput: C.ForwardComponent<HTMLInputElement, C.TextInputProps> = reacto
       },
     );
 function useFieldInvalid() {
-  return reactiK.useContext(textFieldStateContext)?.invalid ?? false;
+  let localState = reactiK.useContext(textFieldStateContext),
+    cdsState = reactiK.useContext(CdsFieldStateContext);
+  return localState?.invalid ?? cdsState?.invalid ?? false;
 }
 function useFieldDisabled() {
-  return reactiK.useContext(textFieldStateContext)?.disabled ?? false;
+  let localState = reactiK.useContext(textFieldStateContext),
+    cdsState = reactiK.useContext(CdsFieldStateContext);
+  return localState?.disabled ?? cdsState?.disabled ?? false;
 }
 function useFieldLabelId() {
   let {
@@ -271,7 +276,9 @@ function useFieldLabelId() {
   return labelId ?? (controlId ? `${controlId}-label` : undefined);
 }
 function useHasFieldContext() {
-  return reactiK.useContext(textFieldStateContext) !== null;
+  let localState = reactiK.useContext(textFieldStateContext),
+    cdsState = reactiK.useContext(CdsFieldStateContext);
+  return localState !== null || cdsState !== null;
 }
 export {
   fieldHoverClasses,

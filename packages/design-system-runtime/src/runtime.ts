@@ -21,7 +21,6 @@ import { installUiSegmentedControl } from "./ui/segmented-control";
 import { installUiNumberInput } from "./ui/number-input";
 import { installUiTabs } from "./ui/tabs";
 import { installUiToast } from "./ui/toast";
-import { installUiField } from "./ui/field";
 import { installUiComboboxPrimitives } from "./ui/combobox-primitives";
 import { installUiCombobox } from "./ui/combobox";
 import { installUiCheckbox } from "./ui/checkbox";
@@ -64,7 +63,6 @@ export function createDesignSystemRuntime(
     installUiNumberInput(),
     installUiTabs(),
     installUiToast(),
-    installUiField(),
     installUiComboboxPrimitives(),
     installUiCombobox(),
     installUiCheckbox(),

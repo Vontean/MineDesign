@@ -15,6 +15,7 @@ import { initializeComponentsTextInput, TextInput } from "../components/text-inp
 import { FieldStateContext, initializeFieldContext } from "./context";
 import { cn, initializeClassNames } from "../theme/class-names";
 import { Field as npm_Field_qg } from "@base-ui/react";
+import { useLabelableContext } from "@base-ui/react/internals/labelable-provider";
 
 interface FieldWrapProps {
   label?: React.ReactNode;
@@ -144,16 +145,23 @@ const FieldRoot = React.forwardRef<
   );
 });
 FieldRoot.displayName = "Field.Root";
+function useFieldLabelId(): string | undefined {
+  let { labelId, controlId }: { labelId?: string; controlId?: string | null } =
+    useLabelableContext();
+  return labelId ?? (controlId ? `${controlId}-label` : undefined);
+}
 const FieldLabel = React.forwardRef<
   HTMLLabelElement,
   React.ComponentPropsWithoutRef<"label">
 >(function (
-  { className, ...props }: React.ComponentPropsWithoutRef<"label">,
+  { className, id, ...props }: React.ComponentPropsWithoutRef<"label">,
   forwardedRef: React.ForwardedRef<HTMLLabelElement>,
 ): React.ReactElement {
+  let fieldLabelId = useFieldLabelId();
   return (
     <npm_Field_qg.Label
       ref={forwardedRef}
+      id={id ?? fieldLabelId}
       {...props}
       className={cn(
         "text-body font-medium leading-none text-primary",

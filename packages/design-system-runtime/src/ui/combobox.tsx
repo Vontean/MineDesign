@@ -47,7 +47,7 @@ import { Badge } from "@minedesign/cds/components/badge";
 import { Button } from "./buttons";
 import { COMBOBOX_SKELETON_ROW_COUNT, COMBOBOX_STATUS_CLASS, COMBOBOX_VIRTUAL_OVERSCAN, comboboxAccessibilityProps, ComboboxStatus, ComboboxStatus as ComboboxStatus_r, reactComboboxHandle, typographyThemeValues, useMirroredAccessibleName } from "./combobox-primitives";
 import { CheckboxVisual } from "./control-labels";
-import { FieldWrapper } from "./field";
+import { Field } from "@minedesign/cds/field/field";
 import { defaultSheetHost, FloatingPositionRenderProp, SHEET_DENSITY, SHEET_SCROLL_ATTRIBUTE, SheetContextProvider, sheetParentContext, sheetPopupClasses, sheetPositioningOverrides, useAdaptiveSheet, useControllableOpen, useHasSheetFrame, useIsomorphicLayoutEffect, useSheetCapablePresentation, useValueCapturedOnOpen } from "./foundation";
 import { CloseOnActivityHideProvider, cn, elevationSurfaceNames, getSurfaceClasses, Icon, IconSlot, layerBaseContext, PortalRoot, translateWithFallback, translationContext, useMergedRefs, useOverlayLayer, useRootRemSize, useTranslation } from "./interactions";
 import { getControlSizeAttributes, getDensitySizeIndex, useClickToFocus, useDensity, usePortalContainer } from "./overlays";
@@ -2655,14 +2655,14 @@ function FieldCombobox({
     return <ComboboxComponents required={label} {...remainingProps} />;
   }
   return (
-    <FieldWrapper
+    <Field
       label={error}
       hint={hint}
       error={required}
       fieldClassName={fieldClassName}
     >
       <ComboboxComponents required={label} {...remainingProps} />
-    </FieldWrapper>
+    </Field>
   );
 }
 function get_COMBOBOX_NO_RESULTS_LABEL() {

@@ -15,7 +15,7 @@ import { UsageNoteEditor } from "./usage-notes";
 import { groupTokensByName } from "../model/component-inference";
 import { normalizeScalarTokenValue } from "../model/tokens";
 import { toModuleNamespace } from "../module-helpers";
-import { FieldComponents } from "../ui/field";
+import { FieldExports as FieldComponents } from "@minedesign/cds/field/field";
 import { PropertyNumberInput } from "../ui/number-controls";
 import { useTextCommit } from "../ui/text-commit";
 import { TextInput } from "../ui/text-input";

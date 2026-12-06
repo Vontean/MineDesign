@@ -27,7 +27,7 @@ import { isColorLiteral, isSafeBoxShadow, MAX_TOKEN_LABEL_LENGTH, normalizeBoxSh
 import { toModuleNamespace } from "../module-helpers";
 import { Button } from "../ui/buttons";
 import { Dialog } from "../ui/dialog";
-import { FieldComponents } from "../ui/field";
+import { FieldExports as FieldComponents } from "@minedesign/cds/field/field";
 import { TextLink } from "../ui/links";
 import { PropertyNumberInput } from "../ui/number-controls";
 import { CdsRoot } from "../ui/overlays";

@@ -7,7 +7,7 @@ import { toModuleNamespace } from "../module-helpers";
 import { DisabledReasonTooltip, initializeTooltip } from "./avatars";
 import { CHECKBOX_LABEL_ALIGNMENT_CLASS, CheckboxGlyph, checkboxVisualClasses, CONTROL_LABEL_CLASS } from "./control-labels";
 import { preventRepeatedClickSelection, withRepeatedClickSelectionPrevention } from "./disclosure";
-import { FieldWrapper } from "./field";
+import { Field } from "@minedesign/cds/field/field";
 import { asElement, initializeElementAccess } from "./foundation";
 import { cn, initializeClassNames } from "./interactions";
 import { getControlSizeAttributes, initializeCdsRoot } from "./overlays";
@@ -148,7 +148,7 @@ const FieldCheckbox: C.ForwardComponent<HTMLElement, C.FieldCheckboxProps> = rea
     let value = reactFieldCheckbox.useId(),
       descriptionId = reactFieldCheckbox.useId();
     return (
-      <FieldWrapper error={error} fieldClassName={fieldClassName}>
+      <Field error={error} fieldClassName={fieldClassName}>
         <label
           {...getControlSizeAttributes(props.size)}
           onMouseDown={preventRepeatedClickSelection}
@@ -195,7 +195,7 @@ const FieldCheckbox: C.ForwardComponent<HTMLElement, C.FieldCheckboxProps> = rea
                 )]}
             </span>]}
         </label>
-      </FieldWrapper>
+      </Field>
     );
   },
 );
