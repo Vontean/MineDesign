@@ -6,3 +6,4 @@ export const designSystemDialogBackdropBlur = false;
 export const designSystemDialogFooterDisabledReasonStack = true;
 export const designSystemDialogRole = "alertdialog" as const;
 export const designSystemConfirmationDialogRole = "dialog" as const;
+export const designSystemConfirmationDialogWordBreak = true;

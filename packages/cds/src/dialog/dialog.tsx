@@ -282,6 +282,7 @@ function ConfirmationDialog({
   backdropBlur = true,
   dismissible: dismissible,
   role: role = "alertdialog",
+  wordBreak = false,
   footerDisabledReasonStack = false,
 }: ConfirmationDialogProps): React.ReactElement {
   useUiLocale();
@@ -487,12 +488,16 @@ function ConfirmationDialog({
                       Mt05Value,
                       dialogHeadingTextClassName,
                       "text-primary",
+                      wordBreak && "break-words",
                     )}
                   >
                     {title}
                   </npm_AlertDialog_Dh.Title>
                   {description && (<npm_AlertDialog_Dh.Description
-                      className={dialogDescriptionClassName}
+                      className={cn(
+                        dialogDescriptionClassName,
+                        wordBreak && "break-words",
+                      )}
                     >
                       {description}
                     </npm_AlertDialog_Dh.Description>)}

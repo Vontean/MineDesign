@@ -836,6 +836,8 @@ export interface ConfirmationDialogProps {
   dismissible?: boolean;
   /** 对话框语义角色；默认 alertdialog，设计系统沿用 dialog。 */
   role?: "dialog" | "alertdialog";
+  /** 标题与描述允许在长单词内换行；设计系统沿用旧行为。 */
+  wordBreak?: boolean;
   /** 窄屏时把禁用原因包裹层改为纵向排列。 */
   footerDisabledReasonStack?: boolean;
 }
