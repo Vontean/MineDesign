@@ -33,7 +33,6 @@ import { installUiSelect } from "./ui/select";
 import { installUiToolbarControls } from "./ui/toolbar-controls";
 import { installEditorMarkdownCommit } from "./editor/markdown-commit";
 import { installEditorAssetThumbnails } from "./editor/asset-thumbnails";
-import { installFilesUiHandoffRuntime } from "./files/ui/handoff-runtime";
 import { installFilesUiNavigationSearch } from "./files/ui/navigation-search";
 import { installFilesApplicationBoot } from "./files/application-boot";
 import { installFilesSingleFileMigrationBoot } from "./files/single-file-migration-boot";
@@ -78,7 +77,6 @@ export function createDesignSystemRuntime(
     installUiToolbarControls(),
     installEditorMarkdownCommit(),
     installEditorAssetThumbnails(),
-    installFilesUiHandoffRuntime(),
     installFilesUiNavigationSearch(),
     installFilesApplicationBoot(),
     installFilesSingleFileMigrationBoot(),

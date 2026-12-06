@@ -27,7 +27,16 @@ const jsxHandoffTargets: typeof import("react/jsx-runtime") = toModuleNamespace(
 );
 const HANDOFF_TARGETS: Host.HandoffTarget[] = ["cowork", "code", "coworker"];
 const HANDOFF_TARGET_STORAGE_KEY: string = "appifact.handOff.target";
-var preferredHandoffTarget: Host.HandoffTarget | null = null;
+function readPreferredHandoffTarget(): Host.HandoffTarget | null {
+  try {
+    const value = localStorage.getItem(HANDOFF_TARGET_STORAGE_KEY);
+    return HANDOFF_TARGETS.find((target) => target === value) ?? null;
+  } catch {
+    return null;
+  }
+}
+const preferredHandoffTarget: Host.HandoffTarget | null =
+  readPreferredHandoffTarget();
 const reactArtifactClipboard: typeof React = toModuleNamespace(
   loadReactNamespace(),
   1,
@@ -92,14 +101,4 @@ export {
   reactHandoff,
   reactHandoffTargets,
 };
-export function installFilesUiHandoffRuntime(): () => void {
-  return () => {
-    try {
-      let value = localStorage.getItem(HANDOFF_TARGET_STORAGE_KEY);
-      preferredHandoffTarget =
-        HANDOFF_TARGETS.find((target) => target === value) ?? null;
-    } catch {
-      preferredHandoffTarget = null;
-    }
-  };
-}
+
