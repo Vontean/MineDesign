@@ -24,7 +24,6 @@ import { installUiTabs } from "./ui/tabs";
 import { installUiToast } from "./ui/toast";
 import { installUiField } from "./ui/field";
 import { installUiComboboxPrimitives } from "./ui/combobox-primitives";
-import { installUiCombobox } from "./ui/combobox";
 import { installUiCheckbox } from "./ui/checkbox";
 import { installUiPropertyFocus } from "./ui/property-focus";
 import { installUiPropertyRow } from "./ui/property-row";
@@ -69,7 +68,6 @@ export function createDesignSystemRuntime(
     installUiToast(),
     installUiField(),
     installUiComboboxPrimitives(),
-    installUiCombobox(),
     installUiCheckbox(),
     installUiPropertyFocus(),
     installUiPropertyRow(),
