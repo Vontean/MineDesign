@@ -10,7 +10,7 @@ import * as jsxForSelectionPoints from "react/jsx-runtime";
 import * as jsxForSelectionRing from "react/jsx-runtime";
 import * as jsxForNumberInput from "react/jsx-runtime";
 import { ButtonButtonCss, inlineInputClassName } from "../button/button";
-import { resolveSelectionPoints, SelectionGrip, selectionMetrics, SelectionPoint, selectionPointPosition, selectionRingStroke, SelectionRingSvg, type SelectionFrame, type SelectionGrips, type SelectionPointDefinition, type SelectionState } from "../editor/selection-geometry";
+import { resolveSelectionPoints, SelectionGrip, SelectionPoint, selectionPointPosition, selectionRingStroke, SelectionRingSvg, type SelectionFrame, type SelectionGrips, type SelectionPointDefinition, type SelectionState } from "../editor/selection-geometry";
 import { useFieldDisabled, useFieldInvalid } from "../field/context";
 import { useClickToFocus } from "../menu/popup";
 import { subscribeSheetMedia, usesCoarsePointer } from "../sheets/menu-popup";
@@ -64,7 +64,13 @@ export const ComponentsSelectionRingConstant = 30;
 export const unscaledStillFrames = 2;
 export const ComponentsSelectionRingLimit = 600;
 export const ComponentsSelectionRingPointPointStrokeGripHitConfig: SelectionMetricConfig = {
-  ...selectionMetrics,
+  ring: 2,
+  ringHover: 1.5,
+  ringMember: 1,
+  ringCollaborator: 1.5,
+  grip: 12,
+  gripRadius: 1,
+  guide: 1,
   point: 10,
   pointStroke: 1.5,
   gripHit: 24,
