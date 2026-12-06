@@ -1,16 +1,19 @@
 import type { KeyboardInset } from "../../contracts/ui";
-import type * as React from "react";
-/** Restored application module; prepare first, initialize in original order. */
+import * as React from "react";
 import { asElement, initializeHooksStableCallback, initializeStableCallbackReact, useStableCallback } from "../hooks/stable-callback";
 import { initializeCdsRoot, useCdsWindow } from "../theme/root";
-import { load_react } from "../../dependencies";
-import { initializeOnce, toModuleNamespace } from "../../module-helpers";
 
-var reactSheetsKeyboardViewport: typeof React;
-var textInputSelector: string;
-var SheetsKeyboardViewportConstant: number;
-var SheetsKeyboardViewportLimit: number;
-var initializeSheetsKeyboardViewport: () => void;
+const reactSheetsKeyboardViewport = React;
+const textInputSelector: string =
+  'input:not([type=button],[type=checkbox],[type=radio],[type=range],[type=submit],[type=reset],[type=color],[type=file],[type=image],[type=hidden],[readonly]), textarea:not([readonly]), [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"]';
+const SheetsKeyboardViewportConstant: number = 120;
+const SheetsKeyboardViewportLimit: number = 0.01;
+/** 保留给调用方在各自初始化阶段调用。 */
+function initializeSheetsKeyboardViewport(): void {
+  initializeCdsRoot();
+  initializeHooksStableCallback();
+  initializeStableCallbackReact();
+}
 function isTextInputElement(element: Element | null | undefined): boolean {
   return element == null
     ? false
@@ -51,7 +54,7 @@ function useKeyboardViewport(
 ): void {
   let cdsWindow = useCdsWindow(),
     notifyInsetChange = useStableCallback(onInsetChange);
-  (0, reactSheetsKeyboardViewport.useEffect)(() => {
+  React.useEffect(() => {
     if (!isActive || cdsWindow === undefined) return;
     let visualViewport = cdsWindow.visualViewport;
     if (visualViewport == null) return;
@@ -111,21 +114,3 @@ export {
   textInputSelector,
   useKeyboardViewport,
 };
-export function installCdsSheetsKeyboardViewport(): () => void {
-  return () => {
-    initializeSheetsKeyboardViewport = initializeOnce(() => {
-      "use client";
-
-      initializeCdsRoot();
-      initializeHooksStableCallback();
-      initializeStableCallbackReact();
-      reactSheetsKeyboardViewport = toModuleNamespace(
-        load_react(),
-      );
-      textInputSelector =
-        'input:not([type=button],[type=checkbox],[type=radio],[type=range],[type=submit],[type=reset],[type=color],[type=file],[type=image],[type=hidden],[readonly]), textarea:not([readonly]), [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"]';
-      SheetsKeyboardViewportConstant = 120;
-      SheetsKeyboardViewportLimit = 0.01;
-    });
-  };
-}

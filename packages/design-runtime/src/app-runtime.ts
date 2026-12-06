@@ -9,11 +9,8 @@ import { installCdsLinks } from "./cds/links";
 import { installCdsDomOwnerWindow } from "./cds/dom/owner-window";
 import { installCdsDomInputObservation } from "./cds/dom/input-observation";
 import { installCdsOverlaysAndroidCloseWatcher } from "./cds/overlays/android-close-watcher";
-import { installCdsSheetsGesturePhysics } from "./cds/sheets/gesture-physics";
-import { installCdsSheetsLayout } from "./cds/sheets/layout";
 import { installCdsHooksMediaQuery } from "./cds/hooks/media-query";
 import { installCdsHooksStableCallback } from "./cds/hooks/stable-callback";
-import { installCdsSheetsKeyboardViewport } from "./cds/sheets/keyboard-viewport";
 import { installCdsSheetsPresentation } from "./cds/sheets/presentation";
 import { installCdsOverlaysImperativeHandle } from "./cds/overlays/imperative-handle";
 import { installCdsDomInert } from "./cds/dom/inert";
@@ -470,11 +467,8 @@ export function createDesignRuntime(
     installCdsDomOwnerWindow(),
     installCdsDomInputObservation(),
     installCdsOverlaysAndroidCloseWatcher(),
-    installCdsSheetsGesturePhysics(),
-    installCdsSheetsLayout(),
     installCdsHooksMediaQuery(),
     installCdsHooksStableCallback(),
-    installCdsSheetsKeyboardViewport(),
     installCdsSheetsPresentation(),
     installCdsOverlaysImperativeHandle(),
     installCdsDomInert(),

@@ -1,22 +1,38 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import type { DesignStyle, SheetFrameState } from "../../contracts/ui";
-import type * as React from "react";
-/** Restored application module; prepare first, initialize in original order. */
 import { initializeSheetsGesturePhysics, sheetGestureConstants } from "./gesture-physics";
-import { initializeOnce } from "../../module-helpers";
 
-var SheetsLayoutPositionTopRightConfig: DesignStyle;
-var SheetsLayoutDisableAnchorTrackingCollisionAvoidanceConfig: Pick<
+const SheetsLayoutPositionTopRightConfig: DesignStyle = {
+  position: "fixed",
+  get top() { return uiMessage("canvas.layout.auto"); },
+  right: 0,
+  bottom: 0,
+  left: 0,
+  width: "auto",
+  minWidth: 0,
+  maxWidth: "none",
+  get transform() { return uiMessage("canvas.layout.none"); },
+};
+const SheetsLayoutDisableAnchorTrackingCollisionAvoidanceConfig: Pick<
   import("@base-ui/react/combobox").Combobox.Positioner.Props,
   "disableAnchorTracking" | "collisionAvoidance"
->;
-var SheetsLayoutConstant: number;
-var SheetsLayoutCss: string;
-var overshootHeightViewportCss: string;
-var ComfortableValue: string;
-var halfHeightFraction: number;
-var halfHeightViewportCss: string;
-var initializeSheetsLayout: () => void;
+> = {
+  disableAnchorTracking: true,
+  collisionAvoidance: {
+    side: "none",
+    get align() { return uiMessage("canvas.layout.none"); },
+  },
+};
+const SheetsLayoutConstant: number = 0.9;
+const SheetsLayoutCss: string = `${SheetsLayoutConstant * 100}dvh`;
+const overshootHeightViewportCss: string = `${(SheetsLayoutConstant + 0.09999999999999998 * sheetGestureConstants.overshootRoom) * 100}dvh`;
+const ComfortableValue: string = "comfortable";
+const halfHeightFraction: number = 0.5;
+const halfHeightViewportCss: string = `${halfHeightFraction * 100}dvh`;
+/** 保留给调用方在各自初始化阶段调用。 */
+function initializeSheetsLayout(): void {
+  initializeSheetsGesturePhysics();
+}
 function getSheetFixedPosition(frameState?: SheetFrameState | null): DesignStyle {
   let value = frameState?.keyboard?.inset ?? 0;
   return value > 0
@@ -86,34 +102,3 @@ export {
   SheetsLayoutDisableAnchorTrackingCollisionAvoidanceConfig,
   SheetsLayoutPositionTopRightConfig,
 };
-export function installCdsSheetsLayout(): () => void {
-  return () => {
-    initializeSheetsLayout = initializeOnce(() => {
-      initializeSheetsGesturePhysics();
-      SheetsLayoutPositionTopRightConfig = {
-        position: "fixed",
-        get top() { return uiMessage("canvas.layout.auto"); },
-        right: 0,
-        bottom: 0,
-        left: 0,
-        width: "auto",
-        minWidth: 0,
-        maxWidth: "none",
-        get transform() { return uiMessage("canvas.layout.none"); },
-      };
-      SheetsLayoutDisableAnchorTrackingCollisionAvoidanceConfig = {
-        disableAnchorTracking: true,
-        collisionAvoidance: {
-          side: "none",
-          get align() { return uiMessage("canvas.layout.none"); },
-        },
-      };
-      SheetsLayoutConstant = 0.9;
-      SheetsLayoutCss = `${SheetsLayoutConstant * 100}dvh`;
-      overshootHeightViewportCss = `${(SheetsLayoutConstant + 0.09999999999999998 * sheetGestureConstants.overshootRoom) * 100}dvh`;
-      ComfortableValue = "comfortable";
-      halfHeightFraction = 0.5;
-      halfHeightViewportCss = `${halfHeightFraction * 100}dvh`;
-    });
-  };
-}
