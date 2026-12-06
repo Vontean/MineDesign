@@ -39,6 +39,7 @@
     "./dom/selection-prevention": "./src/dom/selection-prevention.ts",
     "./editor-variants/callout": "./src/editor-variants/callout.ts",
     "./editor-variants/collapsible": "./src/editor-variants/collapsible.ts",
+    "./editor-variants/icon-font": "./src/editor-variants/icon-font.ts",
     "./editor-variants/number-input": "./src/editor-variants/number-input.ts",
     "./editor-variants/overlays": "./src/editor-variants/overlays.ts",
     "./editor-variants/segmented-control": "./src/editor-variants/segmented-control.ts",

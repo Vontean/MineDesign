@@ -51,9 +51,12 @@ export const iconSizeMetrics: Record<string, IconSizeMetric> = {
 };
 export const iconSizes: IconSize[] = ["xs", "sm", "md", "lg", "xl", "xxl"];
 export const MdValue: IconSize = "md";
-export const ComponentsIconIconsValue: Record<string, number> = iconFontMetadata.icons;
-export const ComponentsIconResolvedValue: Record<string, number> =
-  iconFontMetadata.secondary ?? {};
+export const ComponentsIconIconsValue: Record<string, number> = {
+  ...iconFontMetadata.icons,
+};
+export const ComponentsIconResolvedValue: Record<string, number> = {
+  ...(iconFontMetadata.secondary ?? {}),
+};
 export const ComponentsIconSubscribers = new Set(iconFontMetadata.anim ?? []);
 export const ComponentsIconLoopSubscribers = new Set(iconFontMetadata.animLoop ?? []);
 export const ComponentsIconAnimationDurations: Record<string, number> =
@@ -69,6 +72,22 @@ export const ComponentsIconFlexShrinkConfig: React.CSSProperties = {
   flexShrink: 0,
 };
 export const ComponentsIconConstant = 5;
+
+export interface IconFontMetadataExtension {
+  icons: Readonly<Record<string, number>>;
+  secondary: Readonly<Record<string, number>>;
+}
+
+/**
+ * 补充宿主编辑器字体快照独有的图标码位。
+ * 设计稿编辑器不调用，保持 cds 默认表；设计系统启动时注册一次。
+ */
+export function registerCdsIconFontMetadata(
+  extension: IconFontMetadataExtension,
+): void {
+  Object.assign(ComponentsIconIconsValue, extension.icons);
+  Object.assign(ComponentsIconResolvedValue, extension.secondary);
+}
 
 function createIconSizeStyles(size: IconSize): {
   regular: DesignStyle;
