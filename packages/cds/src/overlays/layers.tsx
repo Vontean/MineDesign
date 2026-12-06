@@ -123,9 +123,16 @@ function CdsLayerVarBridge({
     </div>
   );
 }
+/** 在继承的层叠基线上叠加偏移，供固定定位的编辑工具复用。 */
+function useCdsLayerAwareZIndex(offset: number): number {
+  let parentBase = (0, reactOverlaysLayers.useContext)(LayerBaseContext);
+  validateLayerOffset(`useCdsLayerAwareZIndex(${offset})`, offset);
+  return parentBase + offset;
+}
 export {
   CdsLayer,
   CdsLayerVarBridge,
+  useCdsLayerAwareZIndex,
   useDefaultLayer,
   useLayer,
   validateLayerOffset,

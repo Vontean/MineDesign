@@ -46,9 +46,9 @@ import { accentColorNames, initializeOnce, toModuleNamespace } from "../module-h
 import { asElement, useOptionalStableCallback, useStableCallback } from "@minedesign/cds/hooks/stable-callback";
 import { observeDocumentInput } from "@minedesign/cds/dom/input-observation";
 import { useIsomorphicLayoutEffect } from "@minedesign/cds/hooks/layout-effect";
-import { createSafeMutationObserver, featureFlagContext, getCoarsePointerSnapshot, initializeAccentColors, initializeAdaptiveSheets, initializeCoarsePointerStores, initializeDocumentFont, initializeElementAccess, initializeFeatureFlags, initializeReducedMotion, initializeSafeObservers, isEditableElement, isReducedMotion, mergeFeatureFlagNames, ResetSheetContexts, sheetFrameContext, subscribeCoarsePointer, useDocumentFont, useFeatureFlagAttribute } from "./foundation";
+import { createSafeMutationObserver, featureFlagContext, getCoarsePointerSnapshot, initializeAccentColors, initializeAdaptiveSheets, initializeCoarsePointerStores, initializeDocumentFont, initializeElementAccess, initializeFeatureFlags, initializeReducedMotion, initializeSafeObservers, isEditableElement, isReducedMotion, mergeFeatureFlagNames, sheetFrameContext, subscribeCoarsePointer, useDocumentFont, useFeatureFlagAttribute } from "./foundation";
 import { LinkRouterContext, useLinkRouter } from "@minedesign/cds/links";
-import { blurWithSafeRelatedTarget, cn, CollisionPaddingProvider, elevationSurfaceNames, getOverlayOwnerAncestors, getSurfaceClasses, initializeClassNames, initializeCollisionPadding, initializeExperimentalTheme, initializeKeyboardContextMenuFocus, initializeLayers, initializeMenuContexts, initializeMenuScrollContent, initializeMergedRefs, initializePortalRoot, initializeSafeBlur, initializeSurfaces, initializeTextEntrySelector, initializeTranslations, layerBaseContext, menuRootIdentityContext, MenuScrollContent, PortalRoot, registerOverlayOwner, TEXT_ENTRY_SELECTOR, themeStoreContext, translationContext, useDefaultOverlayLayer, useExperimentalThemeStore, useKeyboardContextMenuInitialFocus, useMergedRefs } from "./interactions";
+import { blurWithSafeRelatedTarget, cn, getOverlayOwnerAncestors, initializeClassNames, initializeExperimentalTheme, initializeKeyboardContextMenuFocus, initializeMenuContexts, initializeMenuScrollContent, initializeMergedRefs, initializeSafeBlur, initializeTextEntrySelector, initializeTranslations, menuRootIdentityContext, MenuScrollContent, registerOverlayOwner, TEXT_ENTRY_SELECTOR, themeStoreContext, translationContext, useExperimentalThemeStore, useKeyboardContextMenuInitialFocus, useMergedRefs } from "./interactions";
 
 var overlayOwnerResolvers: WeakMap<Element, () => FocusableElement | null>;
 const MAX_OVERLAY_OWNER_DEPTH: number = 8;
@@ -99,108 +99,6 @@ const initializeMenuOverlayRegistration: () => void = initializeOnce(() => {
     [OVERLAY_ATTRIBUTE]: "",
   };
 });
-var reactContextMenuPopup: typeof React;
-var jsxContextMenuPopup: typeof import("react/jsx-runtime");
-var contextMenuPopupClasses: string;
-var ContextMenuPopupFrame: ForwardComponent<
-  HTMLDivElement,
-  MenuPopupElementProps
->;
-const initializeContextMenuPopup: () => void = initializeOnce(() => {
-      initializeClassNames();
-      initializeLayers();
-      initializeMergedRefs();
-      initializePortalRoot();
-      initializeCollisionPadding();
-      initializeSurfaces();
-      initializeAdaptiveSheets();
-      initializeKeyboardContextMenuFocus();
-      initializeOverlayFocus();
-      initializeMenuOverlayRegistration();
-      initializeMenuScrollContent();
-      initializeNpmDependency();
-      reactContextMenuPopup = toModuleNamespace(
-        loadReactNamespace(),
-        1,
-      );
-      jsxContextMenuPopup = toModuleNamespace(
-        loadJsxNamespace(),
-        1,
-      );
-      contextMenuPopupClasses = `cds-reset draggable-none group/menu-popup relative flex flex-col min-w-[128px] max-w-[320px] max-h-[var(--available-height)] ${getSurfaceClasses("popover")} text-body font-normal text-primary outline-none focus-visible:outline-hidden`;
-      ContextMenuPopupFrame = reactContextMenuPopup.forwardRef(
-        (
-          {
-            anchor: anchor,
-            side: side,
-            align: align,
-            sideOffset: sideOffset,
-            collisionPadding: collisionPadding,
-            finalFocus: finalFocus,
-            className: className,
-            children: children,
-            "data-cds": dataCds,
-            ...props
-          }: MenuPopupProps,
-          forwardedRef: React.ForwardedRef<HTMLDivElement>,
-        ): React.ReactElement => {
-          let { finalFocus: value, popupRef: focusPopupRef } = useOverlayFocusReturn({
-            registerOpenerReturn:
-              finalFocus === undefined || finalFocus === null,
-          });
-          useKeyboardContextMenuInitialFocus(focusPopupRef);
-          let overlayLayer = useDefaultOverlayLayer("contextmenu"),
-            { elementRef: overlayElementRef, overlayAttrs: overlayAttributes } =
-              useMenuOverlayRegistration(),
-            mergedRef = useMergedRefs(forwardedRef, focusPopupRef, overlayElementRef);
-          return (
-            <ResetSheetContexts>
-              <PortalRoot
-                {...overlayLayer.portalProps}
-                surface={elevationSurfaceNames.popover}
-                companionModalCatcher={true}
-                closeOnActivityHide={true}
-              >
-                <CollisionPaddingProvider
-                  override={collisionPadding}
-                  provideInherit={true}
-                >
-                  {(resolvedCollisionPadding: CollisionPadding) => (
-                    <layerBaseContext.Provider value={overlayLayer.base}>
-                      <baseContextMenu.Positioner
-                        style={overlayLayer.style}
-                        anchor={anchor}
-                        side={side}
-                        align={align}
-                        sideOffset={sideOffset}
-                        collisionPadding={resolvedCollisionPadding}
-                      >
-                        <baseContextMenu.Popup
-                          data-cds={dataCds}
-                          {...overlayAttributes}
-                          ref={mergedRef}
-                          finalFocus={(finalFocus ?? value) as import("../contracts/overlays").BaseUIPopupFocus}
-                          {...props}
-                          className={cn(
-                            contextMenuPopupClasses,
-                            className,
-                          )}
-                        >
-                          <MenuScrollContent>
-                            {children}
-                          </MenuScrollContent>
-                        </baseContextMenu.Popup>
-                      </baseContextMenu.Positioner>
-                    </layerBaseContext.Provider>
-                  )}
-                </CollisionPaddingProvider>
-              </PortalRoot>
-            </ResetSheetContexts>
-          );
-        },
-      );
-      ContextMenuPopupFrame.displayName = "ContextMenuPopupFrame";
-    });
 var reactClickToFocus: typeof React;
 var INTERACTIVE_CLICK_TARGET_SELECTOR: string;
 const initializeClickToFocus: () => void = initializeOnce(() => {
@@ -2492,8 +2390,6 @@ export {
   classifyOpenInputType,
   closestWithinElement,
   colorModeStoreContext,
-  contextMenuPopupClasses,
-  ContextMenuPopupFrame,
   controlSizeOffsets,
   createColorModeStore,
   createOverlayStack,
@@ -2534,7 +2430,6 @@ export {
   initializeCdsPlatform,
   initializeCdsRoot,
   initializeClickToFocus,
-  initializeContextMenuPopup,
   initializeElementWindow,
   initializeHrefWhitespace,
   initializeLinkTargets,
@@ -2561,7 +2456,6 @@ export {
   isTextEntryTarget,
   isTintedFillSurface,
   jsxCdsRoot,
-  jsxContextMenuPopup,
   jsxMenuPopupElement,
   jsxPassiveOpen,
   localeContext,
@@ -2603,7 +2497,6 @@ export {
   preventModalTabNavigation,
   reactCdsRoot,
   reactClickToFocus,
-  reactContextMenuPopup,
   reactDomPassiveOpen,
   reactMenuOpener,
   reactMenuOverlayRegistration,

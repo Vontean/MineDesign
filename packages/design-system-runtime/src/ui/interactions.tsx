@@ -25,7 +25,7 @@ import { asElement, useStableCallback } from "@minedesign/cds/hooks/stable-callb
 import { ensureDocumentInputObserver } from "@minedesign/cds/dom/input-observation";
 import { useIsomorphicLayoutEffect } from "@minedesign/cds/hooks/layout-effect";
 import { createSafeMutationObserver, initializeDocumentFont, initializeElementAccess, initializeFeatureFlags, initializeSafeObservers, initializeThemeTokenManifest, SHEET_SCROLL_ATTRIBUTE, themeTokenManifest, useDocumentFont, useFeatureFlagAttribute } from "./foundation";
-import { getControlSizeAttributes, getMonospaceOverrideStyle, getSurfaceBackgroundStyle, initializeCdsRoot, isPortalRootContext, MAX_OVERLAY_OWNER_DEPTH, overlayOwnerResolvers, portalDensityContext, surfaceBackgroundContext, useColorMode, useDensity, useFont, useMonospaceFont, usePageBackground, usePlatform, useRootElement, useRootWindow, useSurfaceBackground } from "./overlays";
+import { initializeCdsRoot, MAX_OVERLAY_OWNER_DEPTH, overlayOwnerResolvers, useDensity } from "./overlays";
 
 var classMergeThemeKeys: D.ThemeTokenManifest["themeKeys"];
 var classMergeTypographyScale: string[];
@@ -203,43 +203,6 @@ const initializeTranslations: () => void = initializeOnce(() => {
     I.TranslationResolver | undefined
   >(undefined);
 });
-var reactLayers: typeof React;
-var jsxLayers: typeof import("react/jsx-runtime");
-const LAYER_BAND_SIZE: number = 100;
-const TOAST_LAYER_BASE: number = 9000;
-var layerBaseContext: React.Context<number>;
-var overlayLayerOffsets: Record<OverlayKind, number>;
-const portalLayerClasses: string = "[&>*]:z-[var(--cds-portal-z)]";
-const initializeLayers: () => void = initializeOnce(() => {
-  initializeClassNames();
-  reactLayers = toModuleNamespace(
-    loadReactNamespace(),
-    1,
-  );
-  jsxLayers = toModuleNamespace(
-    loadJsxNamespace(),
-    1,
-  );
-  layerBaseContext = reactLayers.createContext(0);
-  (CdsLayer as React.FunctionComponent<LayerProps>).displayName =
-    "CdsLayer";
-  overlayLayerOffsets = {
-    modal: 40,
-    tooltip: 30,
-    contextmenu: 30,
-    popover: 20,
-    menu: 20,
-    combobox: 20,
-    coachmark: 10,
-  };
-  (
-    CdsLayerVarBridge as React.FunctionComponent<
-      React.PropsWithChildren<{
-        className?: string;
-      }>
-    >
-  ).displayName = "CdsLayerVarBridge";
-});
 var reactMergedRefs: typeof React;
 const initializeMergedRefs: () => void = initializeOnce(() => {
   reactMergedRefs = toModuleNamespace(
@@ -294,83 +257,6 @@ const initializeExperimentalTheme: () => void = initializeOnce(() => {
 const HTML_NAMESPACE: string = "http://www.w3.org/1999/xhtml";
 const SVG_NAMESPACE_GE0: string = "http://www.w3.org/2000/svg";
 const initializeElementNamespaces: () => void = () => {};
-var reactActivityHide: typeof React;
-var jsxActivityHide: typeof import("react/jsx-runtime");
-var activityHideElementsContext: React.Context<Set<Element> | null>;
-const initializeCloseOnActivityHide: () => void = initializeOnce(() => {
-  initializeElementNamespaces();
-  reactActivityHide = toModuleNamespace(
-    loadReactNamespace(),
-    1,
-  );
-  jsxActivityHide = toModuleNamespace(
-    loadJsxNamespace(),
-    1,
-  );
-  activityHideElementsContext =
-    reactActivityHide.createContext<Set<Element> | null>(null);
-});
-var modalCatcherDragSession: I.ModalCatcherDragSession | null = null;
-var modalCatcherDragEndEvents: string[];
-const initializeModalCatcher: () => void = initializeOnce(() => {
-  initializeElementAccess();
-  modalCatcherDragEndEvents = ["dragend", "drop", "pointerdown"];
-});
-var reactPointerDismissal: typeof React;
-var jsxPointerDismissal: typeof import("react/jsx-runtime");
-var pointerDismissalContext: React.Context<boolean>;
-const initializePointerDismissal: () => void = initializeOnce(() => {
-  reactPointerDismissal = toModuleNamespace(
-    loadReactNamespace(),
-    1,
-  );
-  jsxPointerDismissal = toModuleNamespace(
-    loadJsxNamespace(),
-    1,
-  );
-  pointerDismissalContext = reactPointerDismissal.createContext(false);
-});
-var reactSkeletonContexts: typeof React;
-var jsxSkeletonContexts: typeof import("react/jsx-runtime");
-var skeletonActiveContext: React.Context<boolean>;
-var skeletonElementContext: React.Context<C.SkeletonTag>;
-var skeletonGroupContext: React.Context<number | null>;
-var skeletonShownStoreContext: React.Context<C.SkeletonShownStore | null>;
-const initializeSkeletonContexts: () => void = initializeOnce(() => {
-  reactSkeletonContexts = toModuleNamespace(
-    loadReactNamespace(),
-    1,
-  );
-  jsxSkeletonContexts = toModuleNamespace(
-    loadJsxNamespace(),
-    1,
-  );
-  skeletonActiveContext = reactSkeletonContexts.createContext(false);
-  skeletonElementContext =
-    reactSkeletonContexts.createContext<C.SkeletonTag>("div");
-  skeletonGroupContext = reactSkeletonContexts.createContext<number | null>(
-    null,
-  );
-  skeletonShownStoreContext =
-    reactSkeletonContexts.createContext<C.SkeletonShownStore | null>(null);
-});
-var jsxPortalRoot: typeof import("react/jsx-runtime");
-const initializePortalRoot: () => void = initializeOnce(() => {
-  initializeDocumentFont();
-  initializeFeatureFlags();
-  initializeExperimentalTheme();
-  initializeClassNames();
-  initializeCdsRoot();
-  initializeCloseOnActivityHide();
-  initializeModalCatcher();
-  initializePointerDismissal();
-  initializeMergedRefs();
-  initializeSkeletonContexts();
-  jsxPortalRoot = toModuleNamespace(
-    loadJsxNamespace(),
-    1,
-  );
-});
 var reactForUiInteractions: typeof React;
 const REM_SCALE_VARIABLE: string = "--cds-rem-scale";
 const DEFAULT_ROOT_FONT_SIZE: number = 16;
@@ -946,64 +832,6 @@ const initializeIcons: () => void = initializeOnce(() => {
     xxl: createIconSizeStyles("xxl"),
   });
 });
-var reactCollisionPadding: typeof React;
-var jsxCollisionPadding: typeof import("react/jsx-runtime");
-const DEFAULT_COLLISION_PADDING: number = 5;
-var desktopTitlebarStores: WeakMap<Document, D.ExternalStore<number>>;
-const getZeroInsetSnapshot: () => number = () => 0;
-const subscribeInsetNoop: (listener: () => void) => () => void = () => () => {
-  return;
-};
-var collisionPaddingContext: React.Context<I.CollisionPaddingContext | null>;
-const initializeCollisionPadding: () => void = initializeOnce(() => {
-  initializeSafeObservers();
-  initializeCdsRoot();
-  reactCollisionPadding = toModuleNamespace(
-    loadReactNamespace(),
-    1,
-  );
-  jsxCollisionPadding = toModuleNamespace(
-    loadJsxNamespace(),
-    1,
-  );
-  desktopTitlebarStores = new WeakMap();
-  collisionPaddingContext =
-    reactCollisionPadding.createContext<I.CollisionPaddingContext | null>(
-      null,
-    );
-});
-var elevationSurfaceNames: Record<
-  C.SurfaceProps["elevation"],
-  C.SurfaceBackground
->;
-var elevationShadowClasses: Record<C.SurfaceProps["elevation"], string>;
-var surfaceBackgroundClasses: Record<C.SurfaceBackground, string>;
-var focusShadowByMode: Record<"light" | "dark", string>;
-var dangerFocusShadowByMode: Record<"light" | "dark", string>;
-const initializeSurfaces: () => void = initializeOnce(() => {
-  elevationSurfaceNames = {
-    panel: "surface-2",
-    popover: "surface-3",
-  };
-  elevationShadowClasses = {
-    panel: "shadow-panel-sm",
-    popover: "shadow-panel",
-  };
-  surfaceBackgroundClasses = {
-    "surface-2": "bg-surface-2",
-    "surface-3": "bg-surface-3",
-  };
-  focusShadowByMode = {
-    light:
-      "inset 0 0 0 1px var(--cds-page-bg), 0 0 0 1px var(--cds-fill-accent), 0 0 6px 1px var(--cds-bg-accent)",
-    dark: "inset 0 0 0 1px var(--cds-page-bg), 0 0 0 1px var(--cds-fill-accent), 0 0 6px 1px hsl(from var(--cds-role-accent-600) h s l / 60%)",
-  };
-  dangerFocusShadowByMode = {
-    light:
-      "inset 0 0 0 1px var(--cds-page-bg), 0 0 0 1px var(--cds-fill-danger), 0 0 6px 1px var(--cds-bg-danger)",
-    dark: "inset 0 0 0 1px var(--cds-page-bg), 0 0 0 1px var(--cds-fill-danger), 0 0 6px 1px hsl(from var(--cds-role-danger-600) h s l / 60%)",
-  };
-});
 var reactMenuContexts: typeof React;
 var menuTriggerContext: React.Context<O.MenuRootState | null>;
 var defaultSubmenuState: O.MenuItemState;
@@ -1102,127 +930,6 @@ function useTranslation(
     key,
     fallback,
     values,
-  );
-}
-function checkLayerBase(nextLayerBase: number, parentLayerBase: number): void {
-  return;
-}
-function CdsLayer({
-  children: children,
-  base: base,
-  render: render,
-}: LayerProps): React.ReactElement {
-  useUiLocale();
-  let value = reactLayers.useContext(layerBaseContext),
-    layerBase = base ?? value + LAYER_BAND_SIZE;
-  if (base === undefined) {
-    checkLayerBase(layerBase, value);
-  }
-  let renderedLayer =
-    render === undefined
-      ? null
-      : reactLayers.cloneElement(
-          render,
-          {
-            "data-cds": render.props["data-cds"] ?? "CdsLayer",
-            style: {
-              ...render.props.style,
-              zIndex: layerBase,
-              "--cds-layer-base": layerBase,
-            },
-          },
-          children,
-        );
-  return (
-    <layerBaseContext.Provider value={layerBase}>
-      {renderedLayer ?? (children)}
-    </layerBaseContext.Provider>
-  );
-}
-function warnInvalidLayerOffset(source: string, layerOffset: number): void {
-  if (
-    Number.isInteger(layerOffset) &&
-    layerOffset >= 0 &&
-    layerOffset < LAYER_BAND_SIZE
-  ) {
-    return;
-  }
-  let warning = `cds: ${source} — value must be an integer in [0, ${LAYER_BAND_SIZE}). A non-integer is silently invalid as a z-index (the declaration is dropped and the element falls to z-auto); anything outside the range escapes its band and stacks unpredictably against other overlays.`;
-  console.warn(warning);
-}
-function useDefaultOverlayLayer(overlayKind: OverlayKind): LayerValue {
-  return useOverlayLayer(overlayKind);
-}
-function useOverlayLayer(
-  parentBase: OverlayKind,
-  layerOffset?: number,
-): LayerValue {
-  let zIndex = reactLayers.useContext(layerBaseContext);
-  if (layerOffset === undefined) {
-    let layerBase = zIndex + LAYER_BAND_SIZE;
-    checkLayerBase(layerBase, zIndex);
-    let overlayZIndex = layerBase + overlayLayerOffsets[parentBase];
-    return {
-      base: layerBase,
-      style: {
-        zIndex: overlayZIndex,
-        "--cds-layer-base": layerBase,
-      },
-      portalProps: {
-        className: portalLayerClasses,
-        style: {
-          "--cds-portal-z": overlayZIndex,
-          "--cds-layer-base": layerBase,
-        },
-      },
-    };
-  }
-  warnInvalidLayerOffset(`layerOffset=${layerOffset}`, layerOffset);
-  let value = zIndex + layerOffset;
-  return {
-    base: zIndex,
-    style: {
-      zIndex: value,
-      "--cds-layer-base": zIndex,
-    },
-    portalProps: {
-      className: portalLayerClasses,
-      style: {
-        "--cds-portal-z": value,
-        "--cds-layer-base": zIndex,
-      },
-    },
-  };
-}
-function useCdsLayerAwareZIndex(layerOffset: number): number {
-  let inheritedLayer = reactLayers.useContext(layerBaseContext);
-  warnInvalidLayerOffset(
-    `useCdsLayerAwareZIndex(${layerOffset})`,
-    layerOffset,
-  );
-  return inheritedLayer + layerOffset;
-}
-function CdsLayerVarBridge({
-  children: children,
-  className: className,
-}: React.PropsWithChildren<{
-  className?: string;
-}>): React.ReactElement {
-  useUiLocale();
-  let value = reactLayers.useContext(layerBaseContext);
-  return (
-    <div
-      className={cn("contents", className)}
-      data-cds={"CdsLayerVarBridge"}
-      data-cds-layer-var-bridge={""}
-      style={
-        {
-          "--cds-layer-base": value,
-        } as CustomStyle
-      }
-    >
-      {children}
-    </div>
   );
 }
 function setReactRef<Value>(
@@ -1433,250 +1140,6 @@ function isHtmlElement(node?: unknown): node is HTMLElement {
 }
 function isSvgElement(node?: unknown): node is SVGElement {
   return getElementNamespace(node) === SVG_NAMESPACE_GE0;
-}
-function isHiddenByInlineDisplay(element: Element): boolean {
-  if (!element.isConnected) {
-    return false;
-  }
-  for (
-    let value: Element | null = element;
-    value !== null;
-    value = value.parentElement
-  ) {
-    if (isHtmlElement(value) && value.style.display === "none") {
-      return true;
-    }
-  }
-  return false;
-}
-function hasOpenChild(element: Element): boolean {
-  for (let value of element.children) {
-    if (value.hasAttribute("data-open")) {
-      return true;
-    }
-  }
-  return false;
-}
-function CloseOnActivityHideProvider({
-  actionsRef: actionsRef,
-  children: children,
-}: I.ActivityHideProviderProps) {
-  useUiLocale();
-  let [value] = reactActivityHide.useState(() => new Set<Element>()),
-    ref = reactActivityHide.useRef(false);
-  reactActivityHide.useEffect(() => {
-    if (ref.current) {
-      ref.current = false;
-      actionsRef.current?.close?.();
-    }
-    return () => {
-      ref.current = false;
-      for (let element of value) {
-        if (isHiddenByInlineDisplay(element) && hasOpenChild(element)) {
-          ref.current = true;
-        }
-      }
-    };
-  }, [actionsRef, value]);
-  return (
-    <activityHideElementsContext.Provider value={value}>
-      {children}
-    </activityHideElementsContext.Provider>
-  );
-}
-function useCloseOnActivityHideRef(
-  enabled: boolean,
-): React.RefObject<HTMLElement | null> {
-  let value = reactActivityHide.useContext(activityHideElementsContext),
-    ref = reactActivityHide.useRef<HTMLElement>(null);
-  reactActivityHide.useEffect(() => {
-    let current = ref.current;
-    if (!enabled || value === null || current === null) {
-      return;
-    }
-    value.add(current);
-    return () => {
-      value.delete(current);
-    };
-  }, [value, enabled]);
-  return ref;
-}
-function getCompanionModalCatcher(
-  overlayElement: HTMLElement,
-  target: EventTarget | null,
-): HTMLElement | null {
-  let value = asElement(target) as HTMLElement | null;
-  if (value === null || value.parentElement !== overlayElement) {
-    return null;
-  }
-  if (value.childElementCount === 0 && value.style.position === "fixed") {
-    return value;
-  } else {
-    return null;
-  }
-}
-function shouldSuppressModalCatcherFocus(
-  overlayElement: HTMLElement,
-  target: EventTarget | null,
-) {
-  let value = getCompanionModalCatcher(overlayElement, target);
-  if (value === null) {
-    return false;
-  }
-  let activeElement = asElement(value.ownerDocument.activeElement),
-    focusBoundary = overlayElement.parentElement ?? overlayElement;
-  return activeElement === null || !focusBoundary.contains(activeElement);
-}
-function handleModalCatcherPointerDown(
-  event: React.PointerEvent<HTMLElement>,
-): void {
-  if (
-    event.pointerType !== "touch" &&
-    shouldSuppressModalCatcherFocus(event.currentTarget, event.target)
-  ) {
-    event.preventDefault();
-  }
-}
-function handleModalCatcherMouseDown(
-  event: React.MouseEvent<HTMLElement>,
-): void {
-  if (shouldSuppressModalCatcherFocus(event.currentTarget, event.target)) {
-    event.preventDefault();
-  }
-}
-function handleModalCatcherDragStart(
-  event: React.DragEvent<HTMLElement>,
-): void {
-  let currentTarget = event.currentTarget,
-    value: HTMLElement | null = null;
-  for (let child of currentTarget.children) {
-    if (
-      ((value = getCompanionModalCatcher(currentTarget, child)),
-      value !== null)
-    ) {
-      break;
-    }
-  }
-  if (value === null) {
-    return;
-  }
-  let modalCatcher = value;
-  if (
-    modalCatcherDragSession !== null &&
-    modalCatcherDragSession.event === event.nativeEvent
-  ) {
-    modalCatcher.style.pointerEvents = "none";
-    let restoreAll = modalCatcherDragSession.restoreAll;
-    modalCatcherDragSession.restoreAll = () => {
-      modalCatcher.style.pointerEvents = "";
-      restoreAll();
-    };
-    return;
-  }
-  modalCatcherDragSession?.restoreAll();
-  modalCatcher.style.pointerEvents = "none";
-  let ownerDocument = modalCatcher.ownerDocument,
-    state = {
-      event: event.nativeEvent,
-      restoreAll: () => {
-        modalCatcher.style.pointerEvents = "";
-        for (let eventName of modalCatcherDragEndEvents) {
-          ownerDocument.removeEventListener(eventName, callback, true);
-        }
-        if (modalCatcherDragSession === state) {
-          modalCatcherDragSession = null;
-        }
-      },
-    },
-    callback = () => state.restoreAll();
-  modalCatcherDragSession = state;
-  for (let eventName of modalCatcherDragEndEvents) {
-    ownerDocument.addEventListener(eventName, callback, true);
-  }
-}
-function ResetSkeletonContexts({
-  children: children,
-}: React.PropsWithChildren) {
-  useUiLocale();
-  return (
-    <skeletonActiveContext.Provider value={false}>
-      <skeletonElementContext.Provider value={"div"}>
-        <skeletonShownStoreContext.Provider value={null}>
-          <skeletonGroupContext.Provider value={null}>
-            {children}
-          </skeletonGroupContext.Provider>
-        </skeletonShownStoreContext.Provider>
-      </skeletonElementContext.Provider>
-    </skeletonActiveContext.Provider>
-  );
-}
-function PortalRoot({
-  children: children,
-  className: className,
-  style: style,
-  surface: surface,
-  density: density,
-  companionModalCatcher = false,
-  closeOnActivityHide = false,
-}: I.PortalRootProps) {
-  useUiLocale();
-  let value = useCloseOnActivityHideRef(closeOnActivityHide),
-    portalRef = useMergedRefs(ensureDocumentInputObserver, value),
-    inheritedDensity = useDensity(),
-    resolvedDensity = density ?? inheritedDensity,
-    colorMode: "light" | "dark" | undefined = useColorMode(),
-    themeId = useCdsThemeId(),
-    platform: string | undefined = usePlatform(),
-    inheritedFont: string | undefined = useFont(),
-    resolvedFont: string | undefined =
-      useDocumentFont(inheritedFont === undefined) ?? inheritedFont,
-    monospaceFont: string | null | undefined = useMonospaceFont(),
-    featureFlagAttribute: string | undefined = useFeatureFlagAttribute(),
-    pageBackground: string | undefined = usePageBackground(),
-    inheritedSurface: string | undefined = useSurfaceBackground(),
-    resolvedSurface = surface ?? inheritedSurface,
-    portalStyle: C.DesignStyle | undefined =
-      resolvedSurface || monospaceFont !== undefined || style
-        ? {
-            ...getSurfaceBackgroundStyle(resolvedSurface),
-            ...getMonospaceOverrideStyle(monospaceFont),
-            ...style,
-          }
-        : undefined;
-  return (
-    <div
-      ref={portalRef}
-      className={cn("cds-root pointer-events-auto", className)}
-      data-cds-portal={""}
-      data-density={resolvedDensity}
-      data-mode={colorMode}
-      data-cds-theme={themeId}
-      data-platform={platform}
-      data-font={resolvedFont}
-      data-cds-fizzy-lake={featureFlagAttribute}
-      data-page-bg={pageBackground}
-      style={portalStyle}
-      onPointerDown={
-        companionModalCatcher ? handleModalCatcherPointerDown : undefined
-      }
-      onMouseDown={
-        companionModalCatcher ? handleModalCatcherMouseDown : undefined
-      }
-      onDragStart={
-        companionModalCatcher ? handleModalCatcherDragStart : undefined
-      }
-    >
-      <portalDensityContext.Provider value={resolvedDensity}>
-        <surfaceBackgroundContext.Provider value={resolvedSurface}>
-          <isPortalRootContext.Provider value={true}>
-            <pointerDismissalContext.Provider value={false}>
-              <ResetSkeletonContexts>{children}</ResetSkeletonContexts>
-            </pointerDismissalContext.Provider>
-          </isPortalRootContext.Provider>
-        </surfaceBackgroundContext.Provider>
-      </portalDensityContext.Provider>
-    </div>
-  );
 }
 function rootFontSizeProbe(): HTMLDivElement {
   if (rootRemProbeElement === null || !rootRemProbeElement.isConnected) {
@@ -2041,174 +1504,6 @@ function IconSlot({ icon: icon }: { icon?: React.ReactNode }) {
     </span>
   );
 }
-function readDesktopTitlebarInset(doc: Document): number {
-  let documentElement = doc.documentElement,
-    value =
-      doc.defaultView
-        ?.getComputedStyle(documentElement)
-        .getPropertyValue("--desktop-titlebar-inset") ||
-      documentElement.style.getPropertyValue("--desktop-titlebar-inset"),
-    insetPixels = Number.parseFloat(value);
-  if (Number.isFinite(insetPixels) && insetPixels > 0) {
-    return insetPixels;
-  } else {
-    return 0;
-  }
-}
-function getDesktopTitlebarStore(doc: Document): D.ExternalStore<number> {
-  let entry = desktopTitlebarStores.get(doc);
-  if (entry === undefined) {
-    let values = new Set<() => void>(),
-      value: D.SafeMutationObserver | null = null,
-      flag = false,
-      cachedInset: number,
-      needsRefresh = false,
-      callback = () => {
-        needsRefresh = false;
-        cachedInset = readDesktopTitlebarInset(doc);
-        return cachedInset;
-      };
-    entry = {
-      subscribe(subscriber: () => void) {
-        values.add(subscriber);
-        if (value === null && !flag) {
-          let styleObserver = createSafeMutationObserver(
-            MutationObserver,
-            () => {
-              if (values.size === 0) {
-                needsRefresh = true;
-                return;
-              }
-              let previousInset = cachedInset;
-              if (callback() !== previousInset) {
-                for (let listener of values) {
-                  listener();
-                }
-              }
-            },
-          );
-          if (
-            styleObserver.observe(doc.documentElement, {
-              attributes: true,
-              attributeFilter: ["style"],
-            })
-          ) {
-            callback();
-            value = styleObserver;
-          } else {
-            flag = true;
-          }
-        }
-        return () => {
-          values.delete(subscriber);
-        };
-      },
-      getSnapshot: () => {
-        if (value === null) {
-          return readDesktopTitlebarInset(doc);
-        }
-        let hasPendingStyleChanges = values.size === 0 && value.takeRecords().length > 0;
-        if (needsRefresh || hasPendingStyleChanges) {
-          callback();
-        }
-        return cachedInset;
-      },
-    };
-    desktopTitlebarStores.set(doc, entry);
-  }
-  return entry;
-}
-function resolveContainerElement(
-  container?: I.ContainerInput,
-): I.ContainerElement | null {
-  let callback = (candidate: I.ContainerInput): candidate is I.ContainerElement =>
-    typeof candidate === "object" &&
-    candidate !== null &&
-    ((candidate as Node).nodeType === 1 || (candidate as Node).nodeType === 11) &&
-    "ownerDocument" in candidate;
-  if (callback(container)) {
-    return container;
-  }
-  if (typeof container === "object" && container !== null && "current" in container) {
-    let current = container.current;
-    if (callback(current)) {
-      return current;
-    } else {
-      return null;
-    }
-  }
-  return null;
-}
-function useDesktopTitlebarInset(container?: I.ContainerInput): number {
-  let value: HTMLElement | undefined = useRootElement(),
-    callback = reactCollisionPadding.useCallback(
-      () =>
-        (resolveContainerElement(container) ?? value)?.ownerDocument ??
-        (typeof document === "undefined" ? null : document),
-      [container, value],
-    ),
-    [ownerDocument, setOwnerDocument] = reactCollisionPadding.useState(callback);
-  useIsomorphicLayoutEffect(() => {
-    setOwnerDocument(callback());
-  });
-  let memo = reactCollisionPadding.useMemo(
-    () => (ownerDocument === null ? null : getDesktopTitlebarStore(ownerDocument)),
-    [ownerDocument],
-  );
-  return reactCollisionPadding.useSyncExternalStore(
-    memo === null ? subscribeInsetNoop : memo.subscribe,
-    memo === null ? getZeroInsetSnapshot : memo.getSnapshot,
-    getZeroInsetSnapshot,
-  );
-}
-function useCollisionPadding(
-  override?: O.CollisionPadding,
-  container?: I.ContainerInput,
-): O.CollisionPadding | undefined {
-  let value = useDesktopTitlebarInset(container);
-  return reactCollisionPadding.useMemo(() => {
-    if (override !== undefined) {
-      return override;
-    }
-    if (value <= 0) {
-      return;
-    }
-    return {
-      top: DEFAULT_COLLISION_PADDING + value,
-      right: DEFAULT_COLLISION_PADDING,
-      bottom: DEFAULT_COLLISION_PADDING,
-      left: DEFAULT_COLLISION_PADDING,
-    };
-  }, [override, value]);
-}
-function CollisionPaddingProvider({
-  override: override,
-  container: container,
-  provideInherit = false,
-  children: children,
-}: I.CollisionPaddingProviderProps) {
-  useUiLocale();
-  let value = useCollisionPadding(override, container),
-    memo = reactCollisionPadding.useMemo(
-      () => ({
-        collisionPadding: value,
-      }),
-      [value],
-    ),
-    content = children(value);
-  if (provideInherit) {
-    return (
-      <collisionPaddingContext.Provider value={memo}>
-        {content}
-      </collisionPaddingContext.Provider>
-    );
-  } else {
-    return content;
-  }
-}
-function getSurfaceClasses(elevation: C.SurfaceProps["elevation"]): string {
-  return `rounded-card ${surfaceBackgroundClasses[elevationSurfaceNames[elevation]]} ${elevationShadowClasses[elevation]}`;
-}
 function createMenuVirtualAnchor(
   menuState: Pick<O.MenuRootState, "triggerRef">,
 ): {
@@ -2428,7 +1723,6 @@ function getOverlayOwnerAncestors(
   return items;
 }
 export {
-  activityHideElementsContext,
   animatedIconNames,
   animatedIcons,
   animationDurations,
@@ -2437,16 +1731,10 @@ export {
   blurWithSafeRelatedTarget,
   cachedRootRemSize,
   calculateIconFontWeight,
-  CdsLayer,
-  CdsLayerVarBridge,
-  checkLayerBase,
   classMergeThemeKeys,
   classMergeTypographyScale,
   classMergeTypographyWeights,
-  CloseOnActivityHideProvider,
   cn,
-  collisionPaddingContext,
-  CollisionPaddingProvider,
   contextMenuContext,
   createDirectionalClassGroups,
   createIconSizeStyles,
@@ -2454,32 +1742,18 @@ export {
   createResolvedThemeSnapshot,
   createThemeStore,
   customIconBaseStyle,
-  dangerFocusShadowByMode,
-  DEFAULT_COLLISION_PADDING,
   DEFAULT_ICON_SIZE,
   DEFAULT_ROOT_FONT_SIZE,
   defaultSubmenuState,
   defaultThemeStore,
-  desktopTitlebarStores,
   disposeThemeApplication,
-  elevationShadowClasses,
-  elevationSurfaceNames,
   FOCUSES_NOTHING_ATTRIBUTE,
-  focusShadowByMode,
   gapTokenNames,
   getClassMergeThemeValues,
   getClosestIconSize,
-  getCompanionModalCatcher,
   getCustomIconFontStyle,
-  getDesktopTitlebarStore,
   getElementNamespace,
   getOverlayOwnerAncestors,
-  getSurfaceClasses,
-  getZeroInsetSnapshot,
-  handleModalCatcherDragStart,
-  handleModalCatcherMouseDown,
-  handleModalCatcherPointerDown,
-  hasOpenChild,
   HTML_NAMESPACE,
   Icon,
   iconAnimationDurations,
@@ -2495,44 +1769,27 @@ export {
   IconSlot,
   iconWeightBounds,
   initializeClassNames,
-  initializeCloseOnActivityHide,
-  initializeCollisionPadding,
   initializeElementNamespaces,
   initializeExperimentalTheme,
   initializeIconAccessibility,
   initializeIconManifest,
   initializeIcons,
   initializeKeyboardContextMenuFocus,
-  initializeLayers,
   initializeMenuContexts,
   initializeMenuScrollContent,
   initializeMergedRefs,
-  initializeModalCatcher,
-  initializePointerDismissal,
-  initializePortalRoot,
   initializeRemScale,
   initializeSafeBlur,
-  initializeSkeletonContexts,
-  initializeSurfaces,
   initializeTextEntrySelector,
   initializeTranslations,
   interpolateTranslation,
-  isHiddenByInlineDisplay,
   isHtmlElement,
   isIconName,
   isKeyboardContextMenuEvent,
   isSvgElement,
-  jsxActivityHide,
-  jsxCollisionPadding,
   jsxIcons,
-  jsxLayers,
   jsxMenuScrollContent,
-  jsxPointerDismissal,
-  jsxPortalRoot,
-  jsxSkeletonContexts,
   keyboardContextMenuRoots,
-  LAYER_BAND_SIZE,
-  layerBaseContext,
   loopingIconNames,
   loopingIcons,
   marginTokenNames,
@@ -2552,28 +1809,16 @@ export {
   mergeRefs,
   mergeTailwindClasses,
   MIN_ICON_FONT_WEIGHT,
-  modalCatcherDragEndEvents,
-  modalCatcherDragSession,
   nextIconCodepoint,
-  overlayLayerOffsets,
   paddingTokenNames,
   pixelsToScaledRem,
-  pointerDismissalContext,
-  portalLayerClasses,
-  PortalRoot,
   primaryIconGlyphs,
-  reactActivityHide,
-  reactCollisionPadding,
   reactExperimentalTheme,
   reactForUiInteractions,
   reactKeyboardContextMenuFocus,
-  reactLayers,
   reactMenuContexts,
   reactMergedRefs,
-  reactPointerDismissal,
-  reactSkeletonContexts,
   reactTranslations,
-  readDesktopTitlebarInset,
   readRootRemSize,
   recordKeyboardContextMenuOpen,
   registerOverlayOwner,
@@ -2581,8 +1826,6 @@ export {
   reportedThemeErrors,
   reportThemeApplicationError,
   reportThemeErrorOnce,
-  ResetSkeletonContexts,
-  resolveContainerElement,
   resolveExperimentalTheme,
   resolveIconSize,
   ROOT_FONT_PROBE_ATTRIBUTE,
@@ -2597,41 +1840,26 @@ export {
   secondaryIconGlyphs,
   serverRootRemSnapshot,
   setReactRef,
-  shouldSuppressModalCatcherFocus,
-  skeletonActiveContext,
-  skeletonElementContext,
-  skeletonGroupContext,
-  skeletonShownStoreContext,
   submenuStateContext,
-  subscribeInsetNoop,
   subscribeRootRemSize,
-  surfaceBackgroundClasses,
   SVG_NAMESPACE_GE0,
   TEXT_ENTRY_SELECTOR,
   themeStoreContext,
-  TOAST_LAYER_BASE,
   translateWithFallback,
   translationContext,
   typographyClassNames,
   typographyWeightClassNames,
-  useCdsLayerAwareZIndex,
   useCdsThemeId,
-  useCloseOnActivityHideRef,
-  useCollisionPadding,
-  useDefaultOverlayLayer,
   useDensityIconSize,
-  useDesktopTitlebarInset,
   useExperimentalThemeStore,
   useIconSize,
   useKeyboardContextMenuInitialFocus,
   useMergedRefs,
-  useOverlayLayer,
   useRootRemSize,
   useStableMergedRef,
   useStableObjectRef,
   useTranslation,
   validateIconAccessibility,
-  warnInvalidLayerOffset,
   warnNestedMenuInitialFocus,
   warnNestedMenuLayerOffset,
 };
