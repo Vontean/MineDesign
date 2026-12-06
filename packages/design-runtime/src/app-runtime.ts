@@ -13,7 +13,6 @@ import { installCdsHooksMediaQuery } from "./cds/hooks/media-query";
 import { installCdsHooksStableCallback } from "./cds/hooks/stable-callback";
 import { installCdsOverlaysImperativeHandle } from "./cds/overlays/imperative-handle";
 import { installCdsDomInert } from "./cds/dom/inert";
-import { installCdsSheetsPopupStack } from "./cds/sheets/popup-stack";
 import { installCdsPlatformReducedMotion } from "./cds/platform/reduced-motion";
 import { installCdsSheetsChrome } from "./cds/sheets/chrome";
 import { installCdsOverlaysLayers } from "./cds/overlays/layers";
@@ -454,7 +453,6 @@ export function createDesignRuntime(
     installCdsHooksStableCallback(),
     installCdsOverlaysImperativeHandle(),
     installCdsDomInert(),
-    installCdsSheetsPopupStack(),
     installCdsPlatformReducedMotion(),
     installCdsSheetsChrome(),
     installCdsOverlaysLayers(),

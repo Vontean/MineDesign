@@ -1,8 +1,20 @@
 import { useUiLocale } from '../../ui-locale.ts';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type {
+  MobileSheetParts,
+  OverlayActions,
+  OverlayChangeDetails,
+  OverlayEventDetails,
+  OverlayOpenProps,
+  PublicOverlayActions,
+  SheetFrameContext,
+  SheetPopupOptions,
+  SheetPopupResult,
+  SheetRenderState,
+  SheetStackState,
+} from "../../contracts/ui";
+import * as React from "react";
+import * as jsxSheetsPopupStack from "react/jsx-runtime";
+import type { KeyboardInset } from "../../contracts/ui";
 import { createSheetMutableCell, getInertProps, initializeDomInert, sheetFrameHeight, sheetStackMaxHeight } from "../dom/inert";
 import { initializeHooksLayoutEffect, useIsomorphicLayoutEffect } from "../hooks/layout-effect";
 import { initializeStableCallbackReact, useOptionalStableCallback } from "../hooks/stable-callback";
@@ -14,73 +26,115 @@ import { initializeSheetsLayout } from "./layout";
 import { areMobileSheetsLoaded, initializeMobileSheetLoader, preloadMobileSheets, useMobileSheetComponents, useMobileSheetsLoaded, useMobileSheetsUnavailable } from "./lazy-loader";
 import { initializeSheetsPresentation, shouldUseSheet, useFrozenSheetMode, useMobileSheets, useOverlayPresentation, useSheetPendingUnmount, useTouchOverlay } from "./presentation";
 import { initializeCdsRoot, useCdsWindow } from "../theme/root";
-import { load_react, load_react_jsx_runtime } from "../../dependencies";
-import { initializeOnce, toModuleNamespace } from "../../module-helpers";
 
-var reactSheetsPopupStack: Dynamic;
-var jsxSheetsPopupStack: Dynamic;
-var SheetPopupContext: Dynamic;
-var SheetsPopupStackAt: Dynamic;
-var SheetStackContext: Dynamic;
-var SheetStateContext: Dynamic;
-var getInertPropsValue: Dynamic;
-var SheetsPopupStackDelayMs: Dynamic;
-var sheetActivityListenersInstalled: Dynamic;
-var SheetsPopupStackSubscribers: Dynamic;
-var SheetsPopupStackOutsidePressFocusOutEscapeKeySet: Dynamic;
-var SheetsPopupStackLimit: Dynamic;
-var SheetsPopupStackLabel: Dynamic;
-var SheetsPopupStackSheetPendingCoveredConfig: Dynamic;
-var SheetsPopupStackHandler: Dynamic;
-var SheetsPopupStackSheetConcealedChromeConfig: Dynamic;
-var SheetsPopupStackConcealedConfig: Dynamic;
-var SheetPopupBridgeContext: Dynamic;
-var initializeSheetsPopupStack: Dynamic;
+interface SheetStackEntry {
+  height: number;
+  grows: boolean;
+}
+type SheetStateValue = SheetPopupResult<OverlayChangeDetails>["state"];
+type SheetStackFrame = Omit<
+  SheetFrameContext,
+  "refusesAmbientClose" | "takeCloseRequest"
+>;
+interface SheetStackHookResult {
+  showing: boolean;
+  frame: SheetStackFrame;
+  actionsRef: React.RefObject<OverlayActions | null>;
+  onOpenChangeComplete: (open: boolean) => void;
+}
+type OmitChangeDetails<T> = T extends unknown ? Omit<T, "reason" | "event"> : never;
+const reactSheetsPopupStack = React;
+const SheetPopupContext: React.Context<SheetFrameContext | null> =
+  React.createContext<SheetFrameContext | null>(null);
+const SheetStackContext: React.Context<SheetStackState | null> =
+  React.createContext<SheetStackState | null>(null);
+const SheetsPopupStackSheetPendingCoveredConfig: SheetStateValue = {
+  sheet: false,
+  pending: false,
+  covered: false,
+  inert: false,
+  depth: 0,
+};
+const SheetStateContext: React.Context<SheetStateValue> =
+  React.createContext<SheetStateValue>(SheetsPopupStackSheetPendingCoveredConfig);
+const SheetPopupBridgeContext: React.Context<((token: object) => () => void) | null> =
+  React.createContext<((token: object) => () => void) | null>(null);
+const getInertPropsValue: ReturnType<typeof getInertProps> = getInertProps(true);
+const SheetsPopupStackDelayMs: number = 600;
+let sheetActivityListenersInstalled: boolean = false;
+const SheetsPopupStackSubscribers: Set<() => void> = new Set();
+const SheetsPopupStackOutsidePressFocusOutEscapeKeySet: Set<string> = new Set([
+  "outside-press",
+  "focus-out",
+  "escape-key",
+]);
+const SheetsPopupStackLimit: number = 120;
+const SheetsPopupStackLabel: string =
+  '[data-cds="Toast"], [aria-live]:not([aria-live="off"]), [role="status"], [role="alert"], [role="log"]';
+const SheetsPopupStackHandler = (): void => {};
+const SheetsPopupStackSheetConcealedChromeConfig: SheetRenderState = {
+  sheet: false,
+  concealed: false,
+  chrome: null,
+  ref: SheetsPopupStackHandler,
+  style: undefined,
+  positionerStyle: undefined,
+  attrs: {},
+  frame: null as unknown as SheetRenderState["frame"],
+  state: SheetsPopupStackSheetPendingCoveredConfig,
+  stack: null as unknown as SheetRenderState["stack"],
+};
+const SheetsPopupStackConcealedConfig: SheetRenderState = {
+  ...SheetsPopupStackSheetConcealedChromeConfig,
+  concealed: true,
+};
+const SheetsPopupStackAt = (heightStack?: SheetStackEntry[]): boolean =>
+  heightStack?.at(-1)?.grows ?? true;
 function useSheetStack(
-  isOpen?: Dynamic,
-  actionsHandle?: Dynamic,
-  onOpenChangeComplete?: Dynamic,
-  close?: Dynamic,
-): Dynamic {
-  let actionsRef: Dynamic = (0, reactSheetsPopupStack.useRef)(null);
+  isOpen: boolean,
+  actionsHandle?: React.Ref<PublicOverlayActions>,
+  onOpenChangeComplete?: (open: boolean) => void,
+  close?: () => void,
+): SheetStackHookResult {
+  let actionsRef = React.useRef<OverlayActions | null>(null);
   useOverlayImperativeHandle(actionsRef, actionsHandle);
-  let treeId: Dynamic = (0, reactSheetsPopupStack.useId)(),
-    [height, setHeight]: Dynamic = (0, reactSheetsPopupStack.useState)(),
-    [canGrow, setCanGrow]: Dynamic = (0, reactSheetsPopupStack.useState)(true),
-    heightStackRef: Dynamic = (0, reactSheetsPopupStack.useRef)([]),
-    [detent, setDetent]: Dynamic = (0, reactSheetsPopupStack.useState)(
+  let treeId = React.useId(),
+    [height, setHeight] = React.useState<number | undefined>(),
+    [canGrow, setCanGrow] = React.useState(true),
+    heightStackRef = React.useRef<SheetStackEntry[]>([]),
+    [detent, setDetent] = React.useState<"default" | "tall">(
       "default",
     ),
-    textEntryHoldersRef: Dynamic = (0, reactSheetsPopupStack.useRef)(new Set()),
-    [hasTextEntryFocus, setHasTextEntryFocus]: Dynamic = (0, reactSheetsPopupStack.useState)(false),
-    [keyboard, setKeyboard]: Dynamic = (0, reactSheetsPopupStack.useState)(null),
-    [previousOpen, setPreviousOpen]: Dynamic = (0, reactSheetsPopupStack.useState)(isOpen);
+    textEntryHoldersRef = React.useRef(new Set<object>()),
+    [hasTextEntryFocus, setHasTextEntryFocus] = React.useState(false),
+    [keyboard, setKeyboard] = React.useState<KeyboardInset | null>(null),
+    [previousOpen, setPreviousOpen] = React.useState(isOpen);
   isOpen !== previousOpen &&
     (setPreviousOpen(isOpen),
     isOpen &&
       (setHeight(undefined), setCanGrow(true), setDetent("default"), setHasTextEntryFocus(false)));
-  useIsomorphicLayoutEffect((): Dynamic => {
+  useIsomorphicLayoutEffect((): void => {
     isOpen || ((heightStackRef.current = []), (textEntryHoldersRef.current = new Set()));
   }, [isOpen]);
   useKeyboardViewport(isOpen && hasTextEntryFocus, setKeyboard, {
     unpan: true,
   });
-  let { showing: showing, onOpenChangeComplete: completePendingUnmount }: Dynamic = useSheetPendingUnmount(isOpen),
-    onOpenChangeCompleteStable: Dynamic = useOptionalStableCallback(onOpenChangeComplete),
-    lastCompletedOpenRef: Dynamic = (0, reactSheetsPopupStack.useRef)(null);
-  (0, reactSheetsPopupStack.useEffect)((): Dynamic => {
+  let { showing: showing, onOpenChangeComplete: completePendingUnmount } = useSheetPendingUnmount(isOpen),
+    onOpenChangeCompleteStable = useOptionalStableCallback(onOpenChangeComplete),
+    lastCompletedOpenRef = React.useRef<boolean | null>(null);
+  React.useEffect((): void => {
     lastCompletedOpenRef.current = null;
   }, [isOpen]);
-  let handleOpenChangeComplete: Dynamic = (0, reactSheetsPopupStack.useCallback)(
-      (nextOpen?: Dynamic): Dynamic => {
+  let handleOpenChangeComplete = React.useCallback(
+      (nextOpen: boolean): void => {
         completePendingUnmount(nextOpen);
         lastCompletedOpenRef.current !== nextOpen &&
           ((lastCompletedOpenRef.current = nextOpen), onOpenChangeCompleteStable?.(nextOpen));
       },
       [completePendingUnmount, onOpenChangeCompleteStable],
     ),
-    pinHeight: Dynamic = (0, reactSheetsPopupStack.useCallback)(
-      (measuredHeight?: Dynamic, grows: Dynamic = true): Dynamic => {
+    pinHeight = React.useCallback(
+      (measuredHeight: number, grows: boolean = true): void => {
         heightStackRef.current.length > 0 ||
           !(measuredHeight > 0) ||
           ((heightStackRef.current = [
@@ -94,10 +148,10 @@ function useSheetStack(
       },
       [],
     ),
-    repinHeight: Dynamic = (0, reactSheetsPopupStack.useCallback)(
-      (measuredHeight?: Dynamic, grows?: Dynamic): Dynamic => {
-        let current: Dynamic = heightStackRef.current,
-          firstEntry: Dynamic = current[0];
+    repinHeight = React.useCallback(
+      (measuredHeight: number, grows?: boolean): void => {
+        let current = heightStackRef.current,
+          firstEntry = current[0];
         firstEntry === undefined ||
           !(measuredHeight > 0) ||
           ((firstEntry.height = Math.round(measuredHeight)),
@@ -107,30 +161,30 @@ function useSheetStack(
       },
       [],
     ),
-    pushLevelHeight: Dynamic = (0, reactSheetsPopupStack.useCallback)(
-      (measuredHeight?: Dynamic, grows: Dynamic = true): Dynamic => {
-        let state: Dynamic = {
+    pushLevelHeight = React.useCallback(
+      (measuredHeight: number, grows: boolean = true): { set(height?: number, grows?: boolean): void; release(): void } => {
+        let state: SheetStackEntry = {
             height: Math.round(measuredHeight),
             grows: grows,
           },
-          current: Dynamic = heightStackRef.current;
+          current = heightStackRef.current;
         current.push(state);
         setHeight(sheetStackMaxHeight(current));
         setCanGrow(SheetsPopupStackAt(current));
-        let flag: Dynamic = false,
-          callback: Dynamic = (): Dynamic =>
+        let flag = false,
+          callback = (): boolean =>
             !flag && current === heightStackRef.current;
         return {
-          set: (nextHeight?: Dynamic, nextGrows?: Dynamic): Dynamic => {
+          set: (nextHeight?: number, nextGrows?: boolean): void => {
             callback() &&
-              ((state.height = Math.round(nextHeight)),
+              ((state.height = Math.round(nextHeight ?? state.height)),
               nextGrows !== undefined && (state.grows = nextGrows),
               setHeight(sheetStackMaxHeight(current)),
               setCanGrow(SheetsPopupStackAt(current)));
           },
-          release: (): Dynamic => {
+          release: (): void => {
             if (flag) return;
-            let entryIndex: Dynamic = current.indexOf(state);
+            let entryIndex = current.indexOf(state);
             flag = true;
             entryIndex >= 0 && current.splice(entryIndex, 1);
             current === heightStackRef.current &&
@@ -141,41 +195,41 @@ function useSheetStack(
       },
       [],
     ),
-    holdTextEntryFocus: Dynamic = (0, reactSheetsPopupStack.useCallback)((): Dynamic => {
-      let state: Dynamic = {},
-        current: Dynamic = textEntryHoldersRef.current;
+    holdTextEntryFocus = React.useCallback((): (() => void) => {
+      let state: object = {},
+        current = textEntryHoldersRef.current;
       current.add(state);
       setHasTextEntryFocus(true);
-      return (): Dynamic => {
+      return (): void => {
         current.delete(state);
         current === textEntryHoldersRef.current && setHasTextEntryFocus(current.size > 0);
       };
     }, []),
-    closeStable: Dynamic = useOptionalStableCallback(close),
-    dismiss: Dynamic = (0, reactSheetsPopupStack.useCallback)((): Dynamic => {
+    closeStable = useOptionalStableCallback(close),
+    dismiss = React.useCallback((): void => {
       closeStable !== undefined ? closeStable() : actionsRef.current?.close?.();
     }, [closeStable]),
-    [dragCell]: Dynamic = (0, reactSheetsPopupStack.useState)(
+    [dragCell] = React.useState(
       createSheetMutableCell,
     );
   return {
     showing: showing,
-    frame: (0, reactSheetsPopupStack.useMemo)(
-      (): Dynamic => ({
+    frame: React.useMemo(
+      (): SheetStackFrame => ({
         treeId: treeId,
         open: isOpen,
         showing: showing,
         height: height,
         pinHeight: pinHeight,
         repinHeight: repinHeight,
-        pushLevelHeight: pushLevelHeight,
+        pushLevelHeight: pushLevelHeight as unknown as SheetFrameContext["pushLevelHeight"],
         canGrow: canGrow,
         detent: detent,
         setDetent: setDetent,
         holdTextEntryFocus: holdTextEntryFocus,
         keyboard: keyboard,
         dismiss: dismiss,
-        drag: dragCell,
+        drag: dragCell as unknown as SheetFrameContext["drag"],
       }),
       [
         treeId,
@@ -197,19 +251,21 @@ function useSheetStack(
     onOpenChangeComplete: handleOpenChangeComplete,
   };
 }
-function useIsSheet(): Dynamic {
-  return (0, reactSheetsPopupStack.useContext)(SheetStateContext).sheet;
+function useIsSheet(): boolean {
+  return React.useContext(SheetStateContext).sheet;
 }
-function useSheetState(): Dynamic {
-  return (0, reactSheetsPopupStack.useContext)(SheetStateContext);
+function useSheetState(): SheetStateValue {
+  return React.useContext(SheetStateContext);
 }
-function isSheetAnnouncementTarget(event?: Dynamic): Dynamic {
-  let value: Dynamic = event?.target;
+function isSheetAnnouncementTarget(event?: Event): boolean {
+  let value = event?.target;
   return (
     value instanceof Element && value.closest(SheetsPopupStackLabel) !== null
   );
 }
-function useSheetPopup(popupOptions?: Dynamic): Dynamic {
+function useSheetPopup(
+  popupOptions: SheetPopupOptions<OverlayChangeDetails>,
+): SheetPopupResult<OverlayChangeDetails> {
   let {
       open: value,
       actionsRef: actionsRef,
@@ -219,65 +275,65 @@ function useSheetPopup(popupOptions?: Dynamic): Dynamic {
       structurallyAnchored: structurallyAnchored = false,
       closable: closable = true,
       refuseClose: refuseClose,
-    }: Dynamic = popupOptions,
-    parentStack: Dynamic = (0, reactSheetsPopupStack.useContext)(
+    } = popupOptions,
+    parentStack = React.useContext(
       SheetStackContext,
     ),
-    overlayPresentation: Dynamic = useOverlayPresentation(),
-    mobileSheetsEnabled: Dynamic = useMobileSheets(),
-    sheetStack: Dynamic = useSheetStack(value, actionsRef, onOpenChangeComplete, close),
-    mobileSheetsLoaded: Dynamic = useMobileSheetsLoaded(),
-    mobileSheetsUnavailable: Dynamic = useMobileSheetsUnavailable(),
-    isTouchOverlay: Dynamic = useTouchOverlay();
-  (0, reactSheetsPopupStack.useEffect)((): Dynamic => {
+    overlayPresentation = useOverlayPresentation(),
+    mobileSheetsEnabled = useMobileSheets(),
+    sheetStack = useSheetStack(value, actionsRef, onOpenChangeComplete, close),
+    mobileSheetsLoaded = useMobileSheetsLoaded(),
+    mobileSheetsUnavailable = useMobileSheetsUnavailable(),
+    isTouchOverlay = useTouchOverlay();
+  React.useEffect((): void => {
     isTouchOverlay && !mobileSheetsLoaded && !mobileSheetsUnavailable && preloadMobileSheets();
   }, [isTouchOverlay, mobileSheetsLoaded, mobileSheetsUnavailable, value]);
-  let usesSheetMode: Dynamic = useFrozenSheetMode(
+  let usesSheetMode: boolean = useFrozenSheetMode(
       shouldUseSheet(overlayPresentation, false, mobileSheetsEnabled) &&
         (closable || overlayPresentation === "sheet"),
       value,
       sheetStack.showing,
     ),
-    [loadRequested, setLoadRequested]: Dynamic = (0, reactSheetsPopupStack.useState)(
-      (): Dynamic => (sheetActivityListenersInstalled || mobileSheetsUnavailable) && !mobileSheetsLoaded,
+    [loadRequested, setLoadRequested] = React.useState(
+      (): boolean => (sheetActivityListenersInstalled || mobileSheetsUnavailable) && !mobileSheetsLoaded,
     ),
-    [previousOpen, setPreviousOpen]: Dynamic = (0, reactSheetsPopupStack.useState)(value);
+    [previousOpen, setPreviousOpen] = React.useState(value);
   if (value !== previousOpen) {
     setPreviousOpen(value);
-    let loadRequestedNow: Dynamic =
+    let loadRequestedNow: boolean =
       (sheetActivityListenersInstalled || mobileSheetsUnavailable) && !mobileSheetsLoaded;
     value && loadRequested !== loadRequestedNow && setLoadRequested(loadRequestedNow);
   }
   value && mobileSheetsUnavailable && !mobileSheetsLoaded && !loadRequested && setLoadRequested(true);
-  let shouldDeferLoad: Dynamic = usesSheetMode && !structurallyAnchored && !mobileSheetsLoaded && !loadRequested;
-  (0, reactSheetsPopupStack.useEffect)((): Dynamic => {
+  let shouldDeferLoad: boolean = usesSheetMode && !structurallyAnchored && !mobileSheetsLoaded && !loadRequested;
+  React.useEffect((): (() => void) | void => {
     if (!shouldDeferLoad || !value) return;
-    let callback: Dynamic = (): Dynamic => {
+    let callback = (): void => {
       areMobileSheetsLoaded() ||
         ((sheetActivityListenersInstalled = true), setLoadRequested(true));
     };
     SheetsPopupStackSubscribers.add(callback);
-    let loadTimerId: Dynamic = setTimeout(callback, SheetsPopupStackDelayMs);
-    return (): Dynamic => {
+    let loadTimerId = setTimeout(callback, SheetsPopupStackDelayMs);
+    return (): void => {
       SheetsPopupStackSubscribers.delete(callback);
       clearTimeout(loadTimerId);
     };
   }, [shouldDeferLoad, value]);
-  let isSheet: Dynamic = usesSheetMode && !structurallyAnchored && !loadRequested;
+  let isSheet: boolean = usesSheetMode && !structurallyAnchored && !loadRequested;
   useAndroidCloseWatcher(
     value && usesSheetMode && !structurallyAnchored && loadRequested,
     sheetStack.frame.dismiss,
   );
-  let isPending: Dynamic = isSheet && sheetStack.showing && (!mobileSheetsLoaded || !value),
-    depth: Dynamic = isSheet && parentStack !== null ? parentStack.depth + 1 : 0,
-    coverHoldersRef: Dynamic = (0, reactSheetsPopupStack.useRef)(new Set()),
-    lastCoverReleaseRef: Dynamic = (0, reactSheetsPopupStack.useRef)(0),
-    [isCovered, setIsCovered]: Dynamic = (0, reactSheetsPopupStack.useState)(false),
-    registerCover: Dynamic = (0, reactSheetsPopupStack.useCallback)(
-      (coverKey?: Dynamic): Dynamic => (
+  let isPending: boolean = isSheet && sheetStack.showing && (!mobileSheetsLoaded || !value),
+    depth: number = isSheet && parentStack !== null ? parentStack.depth + 1 : 0,
+    coverHoldersRef = React.useRef(new Set<object>()),
+    lastCoverReleaseRef = React.useRef(0),
+    [isCovered, setIsCovered] = React.useState(false),
+    registerCover = React.useCallback(
+      (coverKey: object): (() => void) => (
         coverHoldersRef.current.add(coverKey),
         setIsCovered(true),
-        (): Dynamic => {
+        (): void => {
           coverHoldersRef.current.delete(coverKey);
           lastCoverReleaseRef.current = Date.now();
           setIsCovered(coverHoldersRef.current.size > 0);
@@ -285,21 +341,21 @@ function useSheetPopup(popupOptions?: Dynamic): Dynamic {
       ),
       [],
     ),
-    [coverToken]: Dynamic = (0, reactSheetsPopupStack.useState)(
-      (): Dynamic => ({}),
+    [coverToken] = React.useState(
+      (): object => ({}),
     );
-  useIsomorphicLayoutEffect((): Dynamic => {
+  useIsomorphicLayoutEffect((): (() => void) | void => {
     if (!(!isSheet || !value || parentStack === null))
       return parentStack.cover(coverToken);
   }, [isSheet, value, parentStack, coverToken]);
-  let cdsWindow: Dynamic = useCdsWindow(),
-    treeId: Dynamic = sheetStack.frame.treeId,
-    [coverSettled, setCoverSettled]: Dynamic = (0, reactSheetsPopupStack.useState)(false);
-  useIsomorphicLayoutEffect((): Dynamic => {
+  let cdsWindow = useCdsWindow(),
+    treeId = sheetStack.frame.treeId,
+    [coverSettled, setCoverSettled] = React.useState(false);
+  useIsomorphicLayoutEffect((): (() => void) | void => {
     if (!isCovered || cdsWindow === undefined) return;
-    let index: Dynamic = 0,
-      callback: Dynamic = (): Dynamic => {
-        let activeElement: Dynamic = cdsWindow.document.activeElement;
+    let index = 0,
+      callback = (): void => {
+        let activeElement = cdsWindow.document.activeElement;
         if (
           activeElement !== null &&
           activeElement.closest(
@@ -312,42 +368,44 @@ function useSheetPopup(popupOptions?: Dynamic): Dynamic {
         setCoverSettled(true);
       };
     index = cdsWindow.requestAnimationFrame(callback);
-    return (): Dynamic => {
+    return (): void => {
       cdsWindow.cancelAnimationFrame(index);
       setCoverSettled(false);
     };
   }, [isCovered, treeId, cdsWindow]);
-  let isInert: Dynamic = isCovered && coverSettled,
-    onOpenChangeStable: Dynamic = useOptionalStableCallback(onOpenChange),
-    refuseCloseStable: Dynamic = useOptionalStableCallback(refuseClose),
-    isSheetRef: Dynamic = (0, reactSheetsPopupStack.useRef)(isSheet);
-  useIsomorphicLayoutEffect((): Dynamic => {
+  let isInert: boolean = isCovered && coverSettled,
+    onOpenChangeStable = useOptionalStableCallback(onOpenChange),
+    refuseCloseStable = useOptionalStableCallback(refuseClose),
+    isSheetRef = React.useRef(isSheet);
+  useIsomorphicLayoutEffect((): void => {
     isSheetRef.current = isSheet;
   }, [isSheet]);
-  let refusesAmbientClose: Dynamic = (0, reactSheetsPopupStack.useCallback)(
-      (closeDetails?: Dynamic): Dynamic =>
-        closeDetails.reason === undefined
+  let refusesAmbientClose = React.useCallback(
+      (closeDetails: OverlayEventDetails): boolean => {
+        let reason = closeDetails.reason;
+        return reason === undefined
           ? false
           : (coverHoldersRef.current.size > 0 ||
                 Date.now() - lastCoverReleaseRef.current < SheetsPopupStackLimit) &&
               SheetsPopupStackOutsidePressFocusOutEscapeKeySet.has(
-                closeDetails.reason,
+                reason,
               )
             ? true
             : isSheetRef.current &&
-              closeDetails.reason === "outside-press" &&
-              isSheetAnnouncementTarget(closeDetails.event),
+              reason === "outside-press" &&
+              isSheetAnnouncementTarget(closeDetails.event);
+      },
       [],
     ),
-    pendingCloseRequestRef: Dynamic = (0, reactSheetsPopupStack.useRef)(null),
-    takeCloseRequest: Dynamic = (0, reactSheetsPopupStack.useCallback)((): Dynamic => {
-      let current: Dynamic = pendingCloseRequestRef.current;
+    pendingCloseRequestRef = React.useRef<OverlayChangeDetails | null>(null),
+    takeCloseRequest = React.useCallback((): OverlayEventDetails | null => {
+      let current = pendingCloseRequestRef.current;
       pendingCloseRequestRef.current = null;
       return current?.isCanceled === true ? null : current;
     }, []),
-    handleOpenChange: Dynamic = (0, reactSheetsPopupStack.useCallback)(
-      (nextOpen?: Dynamic, eventDetails?: Dynamic): Dynamic => {
-        let closeRequest: Dynamic = eventDetails;
+    handleOpenChange = React.useCallback(
+      (nextOpen: boolean, eventDetails: OverlayChangeDetails): void => {
+        let closeRequest = eventDetails;
         if (!nextOpen && refusesAmbientClose(closeRequest)) {
           closeRequest.cancel?.();
           return;
@@ -362,7 +420,7 @@ function useSheetPopup(popupOptions?: Dynamic): Dynamic {
         }
         pendingCloseRequestRef.current = nextOpen ? null : closeRequest;
         nextOpen ||
-          cdsWindow?.requestAnimationFrame((): Dynamic => {
+          cdsWindow?.requestAnimationFrame((): void => {
             pendingCloseRequestRef.current === closeRequest && (pendingCloseRequestRef.current = null);
           });
         nextOpen && isTouchOverlay && preloadMobileSheets();
@@ -370,8 +428,8 @@ function useSheetPopup(popupOptions?: Dynamic): Dynamic {
       },
       [onOpenChangeStable, refuseCloseStable, refusesAmbientClose, treeId, isTouchOverlay, cdsWindow],
     ),
-    sheetState: Dynamic = (0, reactSheetsPopupStack.useMemo)(
-      (): Dynamic => ({
+    sheetState: SheetStateValue = React.useMemo(
+      (): SheetStateValue => ({
         sheet: isSheet,
         pending: isPending,
         covered: isCovered,
@@ -380,9 +438,9 @@ function useSheetPopup(popupOptions?: Dynamic): Dynamic {
       }),
       [isSheet, isPending, isCovered, isInert, depth],
     ),
-    parentFrameHeight: Dynamic = parentStack?.frameHeight,
-    mergedFrame: Dynamic = (0, reactSheetsPopupStack.useMemo)((): Dynamic => {
-      let mergedHeight: Dynamic =
+    parentFrameHeight = parentStack?.frameHeight,
+    mergedFrame = React.useMemo((): SheetStackFrame => {
+      let mergedHeight: number | undefined =
         sheetStack.frame.height !== undefined && parentFrameHeight !== undefined
           ? Math.max(sheetStack.frame.height, parentFrameHeight)
           : sheetStack.frame.height;
@@ -393,17 +451,20 @@ function useSheetPopup(popupOptions?: Dynamic): Dynamic {
           }
         : sheetStack.frame;
     }, [sheetStack.frame, parentFrameHeight]),
-    frameWithClose: Dynamic = (0, reactSheetsPopupStack.useMemo)(
-      (): Dynamic => ({
+    frameWithClose: SheetFrameContext = React.useMemo(
+      (): SheetFrameContext => ({
         ...mergedFrame,
         refusesAmbientClose: refusesAmbientClose,
         takeCloseRequest: takeCloseRequest,
       }),
       [mergedFrame, refusesAmbientClose, takeCloseRequest],
     ),
-    ownFrameHeight: Dynamic = sheetFrameHeight(mergedFrame, cdsWindow),
-    stackValue: Dynamic = (0, reactSheetsPopupStack.useMemo)(
-      (): Dynamic => ({
+    ownFrameHeight = sheetFrameHeight(
+      mergedFrame as unknown as { detent?: "tall" | "default"; height: number },
+      cdsWindow,
+    ),
+    stackValue: SheetStackState = React.useMemo(
+      (): SheetStackState => ({
         depth: depth,
         frameHeight: ownFrameHeight,
         cover: registerCover,
@@ -422,7 +483,7 @@ function useSheetPopup(popupOptions?: Dynamic): Dynamic {
     stack: stackValue,
   };
 }
-function ResetSheetContext({ children: children }: Dynamic): Dynamic {
+function ResetSheetContext({ children }: React.PropsWithChildren): React.ReactElement {
   useUiLocale();
   return (
     <SheetStateContext.Provider
@@ -438,18 +499,25 @@ function ResetSheetContext({ children: children }: Dynamic): Dynamic {
     </SheetStateContext.Provider>
   );
 }
-function SheetPopupRender(props?: Dynamic): Dynamic {
+function SheetPopupRender(
+  props: SheetPopupOptions<OverlayChangeDetails> & {
+    children: (popup: SheetPopupResult<OverlayChangeDetails>) => React.ReactNode;
+  },
+): React.ReactElement {
   useUiLocale();
-  let { children: value, ...popupOptions }: Dynamic = props,
-    popup: Dynamic = useSheetPopup(popupOptions);
+  let { children: value, ...popupOptions } = props,
+    popup = useSheetPopup(popupOptions);
   return (
     <SheetPopupProvider value={popup}>{value(popup)}</SheetPopupProvider>
   );
 }
 function SheetPopupProvider({
   value: popup,
-  children: children,
-}: Dynamic): Dynamic {
+  children,
+}: {
+  value: SheetPopupResult<OverlayChangeDetails>;
+  children: React.ReactNode;
+}): React.ReactElement {
   useUiLocale();
   return (
     <SheetStateContext.Provider value={popup.state}>
@@ -461,18 +529,20 @@ function SheetPopupProvider({
     </SheetStateContext.Provider>
   );
 }
-function useOverlayOpenState(props?: Dynamic): Dynamic {
-  let [value, setUncontrolledOpen]: Dynamic = (0, reactSheetsPopupStack.useState)(
+function useOverlayOpenState(
+  props: OverlayOpenProps<OverlayChangeDetails>,
+): { open: boolean; onOpenChange: (open: boolean, details: OverlayChangeDetails) => void } {
+  let [value, setUncontrolledOpen] = React.useState(
       props.defaultOpen ?? false,
     ),
-    isOpen: Dynamic = props.open ?? value,
-    onOpenChangeStable: Dynamic = useOptionalStableCallback(
+    isOpen: boolean = props.open ?? value,
+    onOpenChangeStable = useOptionalStableCallback(
       props.onOpenChange,
     );
   return {
     open: isOpen,
-    onOpenChange: (0, reactSheetsPopupStack.useCallback)(
-      (nextOpen?: Dynamic, eventDetails?: Dynamic): Dynamic => {
+    onOpenChange: React.useCallback(
+      (nextOpen: boolean, eventDetails: OverlayChangeDetails): void => {
         onOpenChangeStable?.(nextOpen, eventDetails);
         eventDetails.isCanceled || setUncontrolledOpen(nextOpen);
       },
@@ -480,40 +550,53 @@ function useOverlayOpenState(props?: Dynamic): Dynamic {
     ),
   };
 }
-function isInsideSheetPopup(): Dynamic {
-  return (0, reactSheetsPopupStack.useContext)(SheetPopupContext) !== null;
+function isInsideSheetPopup(): boolean {
+  return React.useContext(SheetPopupContext) !== null;
 }
-function useSheetInteractionMode(): Dynamic {
-  let value: Dynamic = useTouchOverlay(),
-    isInsideSheet: Dynamic =
-      (0, reactSheetsPopupStack.useContext)(SheetPopupContext) !== null;
+function useSheetInteractionMode(): boolean {
+  let value = useTouchOverlay(),
+    isInsideSheet: boolean =
+      React.useContext(SheetPopupContext) !== null;
   return value || isInsideSheet;
 }
-function useAvailableSheetParts(): Dynamic {
-  let value: Dynamic = useMobileSheetComponents(),
-    sheetPopup: Dynamic = (0, reactSheetsPopupStack.useContext)(
+function useAvailableSheetParts(): MobileSheetParts | null {
+  let value = useMobileSheetComponents(),
+    sheetPopup = React.useContext(
       SheetPopupContext,
     ),
-    isShowing: Dynamic = sheetPopup?.showing ?? false,
-    isOpen: Dynamic = sheetPopup?.open ?? false,
-    { sheet: isSheet }: Dynamic = useSheetState(),
-    canUseParts: Dynamic = !isShowing || (isSheet && isOpen),
-    [availableParts, setAvailableParts]: Dynamic = (0, reactSheetsPopupStack.useState)(
-      (): Dynamic => (value !== null && canUseParts ? value : null),
+    isShowing: boolean = sheetPopup?.showing ?? false,
+    isOpen: boolean = sheetPopup?.open ?? false,
+    { sheet: isSheet } = useSheetState(),
+    canUseParts: boolean = !isShowing || (isSheet && isOpen),
+    [availableParts, setAvailableParts] = React.useState<MobileSheetParts | null>(
+      (): MobileSheetParts | null => (value !== null && canUseParts ? value : null),
     );
   return availableParts === null && value !== null && canUseParts
     ? (setAvailableParts(value), value)
     : availableParts;
 }
-function prefersReducedMotion(): Dynamic {
+function prefersReducedMotion(): boolean {
   return typeof window === "undefined" || typeof document === "undefined"
     ? false
-    : (typeof (window as Dynamic).matchMedia == "function" &&
-        (window as Dynamic).matchMedia(reducedMotionMediaQuery)
+    : (typeof window.matchMedia == "function" &&
+        window.matchMedia(reducedMotionMediaQuery)
           .matches) ||
-        (document as Dynamic).documentElement.getAttribute(
+        document.documentElement.getAttribute(
           reducedMotionAttribute,
         ) === "true";
+}
+/** 保留给调用方在各自初始化阶段调用。 */
+function initializeSheetsPopupStack(): void {
+  initializeMobileSheetLoader();
+  initializeHooksLayoutEffect();
+  initializeCdsRoot();
+  initializeOverlaysAndroidCloseWatcher();
+  initializeStableCallbackReact();
+  initializeOverlaysImperativeHandle();
+  initializeDomInert();
+  initializeSheetsKeyboardViewport();
+  initializeSheetsLayout();
+  initializeSheetsPresentation();
 }
 export {
   getInertPropsValue,
@@ -549,75 +632,3 @@ export {
   useSheetStack,
   useSheetState,
 };
-export function installCdsSheetsPopupStack(): () => void {
-  return () => {
-    initializeSheetsPopupStack = initializeOnce((): Dynamic => {
-      "use client";
-
-      initializeMobileSheetLoader();
-      initializeHooksLayoutEffect();
-      initializeCdsRoot();
-      initializeOverlaysAndroidCloseWatcher();
-      initializeStableCallbackReact();
-      initializeOverlaysImperativeHandle();
-      initializeDomInert();
-      initializeSheetsKeyboardViewport();
-      initializeSheetsLayout();
-      initializeSheetsPresentation();
-      reactSheetsPopupStack = toModuleNamespace(
-        load_react(),
-      );
-      jsxSheetsPopupStack = toModuleNamespace(
-        load_react_jsx_runtime(),
-      );
-      SheetPopupContext = (0, reactSheetsPopupStack.createContext)(null);
-      SheetsPopupStackAt = (heightStack?: Dynamic): Dynamic =>
-        heightStack.at(-1)?.grows ?? true;
-      SheetStackContext = (0, reactSheetsPopupStack.createContext)(null);
-      SheetStateContext = (0, reactSheetsPopupStack.createContext)({
-        sheet: false,
-        pending: false,
-        covered: false,
-        inert: false,
-        depth: 0,
-      });
-      getInertPropsValue = getInertProps(true);
-      SheetsPopupStackDelayMs = 600;
-      sheetActivityListenersInstalled = false;
-      SheetsPopupStackSubscribers = new Set();
-      SheetsPopupStackOutsidePressFocusOutEscapeKeySet = new Set([
-        "outside-press",
-        "focus-out",
-        "escape-key",
-      ]);
-      SheetsPopupStackLimit = 120;
-      SheetsPopupStackLabel =
-        '[data-cds="Toast"], [aria-live]:not([aria-live="off"]), [role="status"], [role="alert"], [role="log"]';
-      SheetsPopupStackSheetPendingCoveredConfig = {
-        sheet: false,
-        pending: false,
-        covered: false,
-        inert: false,
-        depth: 0,
-      };
-      SheetsPopupStackHandler = (): Dynamic => {};
-      SheetsPopupStackSheetConcealedChromeConfig = {
-        sheet: false,
-        concealed: false,
-        chrome: null,
-        ref: SheetsPopupStackHandler,
-        style: undefined,
-        positionerStyle: undefined,
-        attrs: {},
-        frame: null,
-        state: SheetsPopupStackSheetPendingCoveredConfig,
-        stack: null,
-      };
-      SheetsPopupStackConcealedConfig = {
-        ...SheetsPopupStackSheetConcealedChromeConfig,
-        concealed: true,
-      };
-      SheetPopupBridgeContext = (0, reactSheetsPopupStack.createContext)(null);
-    });
-  };
-}
