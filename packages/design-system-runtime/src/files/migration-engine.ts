@@ -20,7 +20,7 @@ const MIGRATION_RETRY_MAX_MS: number = 30000;
 const MIGRATION_PUBLISH_RETRY_WINDOW_MS: number = 300000;
 const MIGRATION_UPSTREAM_RETRY_WINDOW_MS: number = 30000;
 const LEGACY_DATABASE_LIST_LIMIT: number = 1000;
-const MIGRATION_SENTINEL_PATH: string = MIGRATION_MANIFEST_PATH;
+var MIGRATION_SENTINEL_PATH: string;
 const MigrationConfigError: new (message: string) => Error = class MigrationConfigError extends Error {};
 const PUBLIC_STORE_READ_LEVELS: string[] = ["view", "interact", "admin", "owner"];
 const storePathParts: (path: string) => string[] = (path) =>
@@ -1223,3 +1223,8 @@ export {
   validateMigrationAllowlist,
   validateMigrationTreePaths,
 };
+export function installFilesMigrationEngine(): () => void {
+  return () => {
+    MIGRATION_SENTINEL_PATH = MIGRATION_MANIFEST_PATH;
+  };
+}
