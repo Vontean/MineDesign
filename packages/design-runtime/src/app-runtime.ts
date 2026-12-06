@@ -49,14 +49,10 @@ import { installExportPdfTextEncoding } from "./export/pdf/text-encoding";
 import { installPlatformDocumentValues } from "./platform/document-values";
 import { installPlatformCommentDocuments } from "./platform/comment-documents";
 import { installDesignSystemPaths } from "./design-system/paths";
-import { installDesignSystemInstalledSystems } from "./design-system/installed-systems";
 import { installPlatformFileReferences } from "./platform/file-references";
 import { installDesignSystemPublishedFiles } from "./design-system/published-files";
-import { installDesignSystemFileOverlay } from "./design-system/file-overlay";
 import { installPlatformExternalFiles } from "./platform/external-files";
 import { installDesignSystemTypeDeclarations } from "./design-system/type-declarations";
-import { installDesignSystemTokenParsing } from "./design-system/token-parsing";
-import { installDesignSystemTypographyParsing } from "./design-system/typography-parsing";
 import { installDesignSystemStore } from "./design-system/store";
 import { installPlatformDesignSource } from "./platform/design-source";
 import { installPlatformStorageMigration } from "./platform/storage-migration";
@@ -424,14 +420,10 @@ export function createDesignRuntime(
     installPlatformDocumentValues(),
     installPlatformCommentDocuments(),
     installDesignSystemPaths(),
-    installDesignSystemInstalledSystems(),
     installPlatformFileReferences(),
     installDesignSystemPublishedFiles(),
-    installDesignSystemFileOverlay(),
     installPlatformExternalFiles(),
     installDesignSystemTypeDeclarations(),
-    installDesignSystemTokenParsing(),
-    installDesignSystemTypographyParsing(),
     installDesignSystemStore(),
     installPlatformDesignSource(),
     installPlatformStorageMigration(),

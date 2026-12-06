@@ -147,6 +147,3 @@ export {
   parseColorDesignSystem,
   parseCompleteDesignSystem,
 };
-export function installDesignSystemTokenParsing(): () => void {
-  return () => {};
-}

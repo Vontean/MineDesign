@@ -84,6 +84,3 @@ export {
   refreshDesignSystemFileOverlay,
   subscribeDesignSystemFiles,
 };
-export function installDesignSystemFileOverlay(): () => void {
-  return () => {};
-}

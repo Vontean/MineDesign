@@ -4,15 +4,27 @@ import {
 } from "../runtime-types";
 import { DesignSystemTypeDeclarationsAZaZAZaZPattern } from "./type-declarations";
 
-var DesignSystemTypographyParsingLimit: Dynamic;
-var maxTypographyGroups: Dynamic;
-var maxFontFamilies: Dynamic;
-var DesignSystemTypographyParsingConstant: Dynamic;
-var DesignSystemTypographyParsingPattern: Dynamic;
-var safeFontFamilyPattern: Dynamic;
-var DesignSystemTypographyParsingHandler: Dynamic;
-var typographyLengthToPixels: Dynamic;
-var DesignSystemTypographyParsing300330400Config: Dynamic;
+const DesignSystemTypographyParsingLimit: Dynamic = 80;
+const maxTypographyGroups: Dynamic = 12;
+const maxFontFamilies: Dynamic = 12;
+const DesignSystemTypographyParsingConstant: Dynamic = 120;
+const DesignSystemTypographyParsingPattern: Dynamic =
+  /^(-?\d{1,4}(?:\.\d{1,6})?)(px|rem|em|%)$/;
+const safeFontFamilyPattern: Dynamic = /^[^;{}<>()\\\r\n\f]{1,200}$/;
+const DesignSystemTypographyParsingHandler: Dynamic = (numericValue?: Dynamic): Dynamic =>
+  Math.round(numericValue * 1e3) / 1e3;
+const typographyLengthToPixels: Dynamic = (length?: Dynamic): Dynamic =>
+  length.unit === "rem" || length.unit === "em" ? length.n * 16 : length.n;
+const DesignSystemTypographyParsing300330400Config: Dynamic = {
+  300: "Light",
+  330: "Book",
+  400: "Regular",
+  430: "Text",
+  500: "Medium",
+  600: "Semibold",
+  700: "Bold",
+  800: "Heavy",
+};
 function isSafeFontFamily(fontFamily?: Dynamic): Dynamic {
   if (
     !safeFontFamilyPattern.test(fontFamily) ||
@@ -236,28 +248,3 @@ export {
   typographyLengthToPixels,
   typographyStyleSubtitle,
 };
-export function installDesignSystemTypographyParsing(): () => void {
-  return () => {
-    DesignSystemTypographyParsingLimit = 80;
-    maxTypographyGroups = 12;
-    maxFontFamilies = 12;
-    DesignSystemTypographyParsingConstant = 120;
-    DesignSystemTypographyParsingPattern =
-      /^(-?\d{1,4}(?:\.\d{1,6})?)(px|rem|em|%)$/;
-    safeFontFamilyPattern = /^[^;{}<>()\\\r\n\f]{1,200}$/;
-    DesignSystemTypographyParsingHandler = (numericValue?: Dynamic): Dynamic =>
-      Math.round(numericValue * 1e3) / 1e3;
-    typographyLengthToPixels = (length?: Dynamic): Dynamic =>
-      length.unit === "rem" || length.unit === "em" ? length.n * 16 : length.n;
-    DesignSystemTypographyParsing300330400Config = {
-      300: "Light",
-      330: "Book",
-      400: "Regular",
-      430: "Text",
-      500: "Medium",
-      600: "Semibold",
-      700: "Bold",
-      800: "Heavy",
-    };
-  };
-}
