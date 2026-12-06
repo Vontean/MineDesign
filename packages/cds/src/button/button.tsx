@@ -38,7 +38,7 @@ interface ButtonProps extends Omit<React.ComponentPropsWithoutRef<"button">, "di
   shortcut?: string | readonly string[];
   busy?: boolean;
   busyLabel?: React.ReactNode;
-  pressed?: boolean;
+  pressed?: boolean | "mixed";
   flush?: boolean | ButtonFlush;
   style?: React.CSSProperties | ((state: never) => React.CSSProperties | undefined);
   disabled?: boolean;

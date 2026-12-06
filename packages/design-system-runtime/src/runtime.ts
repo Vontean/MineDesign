@@ -5,7 +5,6 @@ import { installUiOverlays } from "./ui/overlays";
 import { installUiAvatars } from "./ui/avatars";
 import { installHostHotReload } from "./host/hot-reload";
 import { installUiDisclosure } from "./ui/disclosure";
-import { installUiButtons } from "./ui/buttons";
 import { installUiTextInput } from "./ui/text-input";
 import { installUiTextInputOverlay } from "./ui/text-input-overlay";
 import { installUiAdaptiveSheets } from "./ui/adaptive-sheets";
@@ -37,7 +36,6 @@ export function createDesignSystemRuntime(
     installUiAvatars(),
     installHostHotReload(),
     installUiDisclosure(),
-    installUiButtons(),
     installUiTextInput(),
     installUiTextInputOverlay(),
     installUiAdaptiveSheets(),
