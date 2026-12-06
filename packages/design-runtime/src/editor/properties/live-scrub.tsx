@@ -20,8 +20,8 @@ export interface LiveStyleScrub {
 }
 
 /** 拖动提交的钩子：拖拽开始时隐藏覆盖层，结束后恢复。 */
-export interface StyleCommitScrub {
-  onScrub(value: number): void;
+export interface StyleCommitScrub<Value = unknown> {
+  onScrub(value: Value): void;
   onScrubEnd(afterEnd?: () => void): void;
 }
 
@@ -154,12 +154,12 @@ function useLiveStyleScrub(latestOptions: LiveStyleScrubOptions): LiveStyleScrub
     live: liveValue,
   };
 }
-function useStyleCommitScrub(latestCommit: (value: number) => void): StyleCommitScrub {
+function useStyleCommitScrub<Value>(latestCommit: (value: Value) => void): StyleCommitScrub<Value> {
   let { setOverlayHidden: setOverlayHidden, setScrubbing: setScrubbing } =
       useInspectorContext() as InspectorScrubContext,
     isScrubbingRef = (0, reactPropertiesShadowEffects.useRef)(false),
     isMountedRef = (0, reactPropertiesShadowEffects.useRef)(true),
-    commitRef = (0, reactPropertiesShadowEffects.useRef)(latestCommit);
+    commitRef = (0, reactPropertiesShadowEffects.useRef)(latestCommit) as React.MutableRefObject<(value: Value) => void>;
   commitRef.current = latestCommit;
   (0, reactPropertiesShadowEffects.useEffect)(
     () => (
@@ -173,7 +173,7 @@ function useStyleCommitScrub(latestCommit: (value: number) => void): StyleCommit
     [setOverlayHidden, setScrubbing],
   );
   return {
-    onScrub: (scrubValue: number): void => {
+    onScrub: (scrubValue: Value): void => {
       isMountedRef.current &&
         (isScrubbingRef.current ||
           ((isScrubbingRef.current = true), setOverlayHidden(true), setScrubbing(true)),

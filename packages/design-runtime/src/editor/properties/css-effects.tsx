@@ -1,9 +1,6 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type * as React from "react";
 import { classifyStyleValue, parseCssNumber } from "../css/values";
 import { useInspectorContext } from "../inspector/context-part-2";
 import { DropShadowEditor } from "./drop-shadow-editor";
@@ -14,11 +11,14 @@ import { validateStyleColor } from "../style-schema/color-and-font";
 import { styleObjectToCss } from "../style-schema/css";
 import { styleFieldBoundsValue, StyleSchemaShadowXYBlurConfig } from "../style-schema/shadow";
 import { StyleSchemaValuesLimit } from "../style-schema/values";
+import type { PropertyActionItem } from "./primitives";
 import * as reactComponentsPropsPanel from "react";
 import * as jsxPropertiesLiveScrub from "react/jsx-runtime";
 
 const ParagraphValue = "paragraph";
-const PropertiesCssEffectsMin = (candidate?: Dynamic, bounds?: Dynamic): Dynamic =>
+
+/** 阴影或滤镜数值必须落在 schema 范围内，且最多一位小数。 */
+const PropertiesCssEffectsMin = (candidate: number, bounds: { min: number; max: number }): boolean =>
   candidate >= bounds.min &&
   candidate <= bounds.max &&
   Math.round(candidate * 10) / 10 === candidate;
@@ -50,13 +50,62 @@ const PropertiesCssEffectsXYBlurConfig = {
 const ThisTextAlreadyHasAShadowMessage = (): string => uiMessage("inspector.cssEffects.thisTextAlreadyHasA");
 const NotOnShapesInsideAGraphicMessage = (): string => uiMessage("inspector.cssEffects.notOnShapesInsideA");
 
-var shadowControlRanges: Dynamic;
-function useEditorColorSwatches() {
-  let { designColorTokens: designColorTokens } = useInspectorContext();
+/** 解析后的一条阴影。 */
+export interface ParsedCssShadow {
+  x: number;
+  y: number;
+  blur: number;
+  spread?: number;
+  inset?: boolean;
+  color: string;
+}
+
+/** 一条待提交的样式属性。 */
+export interface CssEffectCommit {
+  prop: string;
+  value: string | null;
+}
+
+/** 属性面板里的一行样式属性。 */
+export interface CssEffectRow {
+  prop: string;
+  value?: string;
+  mixed?: boolean;
+  varSource?: string;
+  disabled?: boolean;
+  whyDisabled?: string;
+}
+
+/** 一组阴影 / 滤镜效果，键为样式属性名。 */
+export interface CssEffectBag {
+  boxShadow?: ParsedCssShadow[];
+  textShadow?: ParsedCssShadow[];
+  filter?: { blur?: number };
+  backdropFilter?: { blur?: number };
+  [key: string]: unknown;
+}
+
+interface ShadowControlRange {
+  min: number;
+  max: number;
+  step?: number;
+}
+
+interface ShadowControlRanges {
+  x: ShadowControlRange;
+  y: ShadowControlRange;
+  blur: ShadowControlRange;
+}
+
+var shadowControlRanges: ShadowControlRanges;
+function useEditorColorSwatches(): Array<{ name: string; value: string; label: string }> {
+  let { designColorTokens } = useInspectorContext() as {
+    designColorTokens: Array<{ name: string; value: string }>;
+  };
   return (0, reactComponentsPropsPanel.useMemo)(
     () =>
       designColorTokens.map(
-        (token?: Dynamic): Dynamic => ({
+        (token) => ({
           name: token.name,
           value: token.value,
           label: token.name.startsWith("#")
@@ -67,15 +116,16 @@ function useEditorColorSwatches() {
     [designColorTokens],
   );
 }
+/** 按分隔符切分效果值，括号内的分隔符不切。 */
 function splitEffectTokens(
-  source?: Dynamic,
-  separatorPattern?: Dynamic,
+  source: string,
+  separatorPattern: RegExp,
   keepEmpty = false,
-) {
-  let items = [],
+): string[] {
+  let items: string[] = [],
     index = 0,
     text = "";
-  for (let char of source as Dynamic) {
+  for (let char of source) {
     char === "("
       ? index++
       : char === ")" && (index = Math.max(0, index - 1));
@@ -89,13 +139,14 @@ function splitEffectTokens(
   (text.trim() || keepEmpty) && items.push(text.trim());
   return items;
 }
-function parseCssShadow(shadowText?: Dynamic, allowSpreadAndInset?: Dynamic): Dynamic {
+/** 解析单条 CSS 阴影；无法解析时返回 null。 */
+function parseCssShadow(shadowText: string, allowSpreadAndInset: boolean): ParsedCssShadow | null {
   let hasInset = false,
     lengthsEnded = false,
-    lengths = [],
-    colorTokensBefore: Dynamic = [],
-    colorTokensAfter: Dynamic = [];
-  for (let token of splitEffectTokens(shadowText, /\s/) as Dynamic) {
+    lengths: number[] = [],
+    colorTokensBefore: string[] = [],
+    colorTokensAfter: string[] = [];
+  for (let token of splitEffectTokens(shadowText, /\s/)) {
     let parsedLength = parseCssNumber(token);
     if (
       !!parsedLength &&
@@ -120,7 +171,7 @@ function parseCssShadow(shadowText?: Dynamic, allowSpreadAndInset?: Dynamic): Dy
     (!allowSpreadAndInset && (hasInset || lengths.length > 3))
   )
     return null;
-  let colorText: Dynamic = [...colorTokensBefore, ...colorTokensAfter].join(" "),
+  let colorText: string = [...colorTokensBefore, ...colorTokensAfter].join(" "),
     color = validateStyleColor(
       colorText || "currentcolor",
     );
@@ -151,31 +202,32 @@ function parseCssShadow(shadowText?: Dynamic, allowSpreadAndInset?: Dynamic): Dy
             blur: blurRadius,
             spread: spreadRadius,
             inset: true,
-            color: color,
+            color: color as string,
           }
         : {
             x: offsetX,
             y: offsetY,
             blur: blurRadius,
             spread: spreadRadius,
-            color: color,
+            color: color as string,
           }
       : {
           x: offsetX,
           y: offsetY,
           blur: blurRadius,
-          color: color,
+          color: color as string,
         };
 }
-function parseCssShadows(shadowText?: Dynamic, allowSpreadAndInset?: Dynamic) {
+/** 解析逗号分隔的多条阴影；空值与 none 得到空数组，无法解析时返回 null。 */
+function parseCssShadows(shadowText: string | undefined, allowSpreadAndInset: boolean): ParsedCssShadow[] | null {
   let trimmedText = (shadowText ?? "").trim();
   if (!trimmedText || trimmedText === "none") return [];
   if (classifyStyleValue(trimmedText).kind !== "literal") return null;
   let shadowTokens = splitEffectTokens(trimmedText, /,/, true);
   if (shadowTokens.length === 0 || shadowTokens.length > StyleSchemaValuesLimit)
     return null;
-  let items = [];
-  for (let shadowToken of shadowTokens as Dynamic) {
+  let items: ParsedCssShadow[] = [];
+  for (let shadowToken of shadowTokens) {
     let parsedShadow =
       shadowToken === "" ? null : parseCssShadow(shadowToken, allowSpreadAndInset);
     if (!parsedShadow) return null;
@@ -183,7 +235,8 @@ function parseCssShadows(shadowText?: Dynamic, allowSpreadAndInset?: Dynamic) {
   }
   return items;
 }
-function parseCssBlur(blurText?: Dynamic) {
+/** 解析 blur() 滤镜；空值与 none 得到空对象，无法解析时返回 null。 */
+function parseCssBlur(blurText?: string): { blur?: number } | null {
   let trimmedText = (blurText ?? "").trim();
   if (!trimmedText || trimmedText === "none") return {};
   if (classifyStyleValue(trimmedText).kind !== "literal") return null;
@@ -198,7 +251,8 @@ function parseCssBlur(blurText?: Dynamic) {
         blur: blurValue.value,
       };
 }
-function parseCssFilters(filterText?: Dynamic) {
+/** 解析滤镜链：drop-shadow 列表加末尾 blur。 */
+function parseCssFilters(filterText?: string): { shadows: ParsedCssShadow[]; filter: { blur?: number } } | null {
   if (/[^\S \t\n\r\f]/.test(filterText ?? "")) return null;
   let trimmedText = (filterText ?? "").trim();
   if (!trimmedText || trimmedText === "none")
@@ -207,9 +261,9 @@ function parseCssFilters(filterText?: Dynamic) {
       filter: {},
     };
   if (classifyStyleValue(trimmedText).kind !== "literal") return null;
-  let items = [],
+  let items: ParsedCssShadow[] = [],
     filterTokens = splitEffectTokens(trimmedText, /\s/);
-  for (let [tokenIndex, token] of filterTokens.entries() as Dynamic) {
+  for (let [tokenIndex, token] of filterTokens.entries()) {
     let dropShadowMatch = /^drop-shadow\(([\s\S]*)\)$/i.exec(token);
     if (!dropShadowMatch) {
       let trailingBlur =
@@ -221,7 +275,7 @@ function parseCssFilters(filterText?: Dynamic) {
             filter: trailingBlur,
           };
     }
-    let parsedShadow: Dynamic =
+    let parsedShadow =
       items.length < StyleSchemaValuesLimit
         ? parseCssShadow(dropShadowMatch[1], false)
         : null;
@@ -233,7 +287,8 @@ function parseCssFilters(filterText?: Dynamic) {
     filter: {},
   };
 }
-function serializeEffectValue(propName?: Dynamic, effectValue?: Dynamic) {
+/** 把单条效果序列化为 CSS 文本；空值或 none 返回 null。 */
+function serializeEffectValue(propName: string, effectValue: unknown): string | null {
   if (effectValue === undefined) return null;
   let cssValue = styleObjectToCss(
     {
@@ -243,18 +298,19 @@ function serializeEffectValue(propName?: Dynamic, effectValue?: Dynamic) {
   )[propName];
   return cssValue === undefined || cssValue === "none" ? null : String(cssValue);
 }
+/** 把阴影列表与 blur 序列化为一条 filter 提交。 */
 function serializeDropShadowFilters(
-  shadows?: Dynamic,
-  blurFilter?: Dynamic,
-) {
+  shadows: unknown,
+  blurFilter: unknown,
+): CssEffectCommit[] {
   let serializedShadows = (Array.isArray(shadows) ? shadows : []).map(
-    (shadow?) =>
+    (shadow: unknown) =>
       serializeEffectValue("textShadow", [shadow]),
   );
-  if (serializedShadows.some((serialized?) => serialized === null)) return [];
+  if (serializedShadows.some((serialized) => serialized === null)) return [];
   let serializedBlur = serializeEffectValue("filter", blurFilter),
     items = [
-      ...serializedShadows.map((serialized?) => `drop-shadow(${serialized})`),
+      ...serializedShadows.map((serialized) => `drop-shadow(${serialized})`),
       ...(serializedBlur !== null ? [serializedBlur] : []),
     ];
   return [
@@ -264,6 +320,17 @@ function serializeDropShadowFilters(
     },
   ];
 }
+
+export interface CssEffectsSectionProps {
+  rows: readonly CssEffectRow[];
+  shadowTarget?: "box" | "text" | "shape";
+  dropShadowReason?: string;
+  onCommitMany(commits: CssEffectCommit[]): void;
+  renderRows(rows: readonly CssEffectRow[]): React.ReactNode;
+  addItemsFor(rows: readonly CssEffectRow[]): PropertyActionItem[];
+  fallback?: React.ReactNode;
+}
+
 function CssEffectsSection({
   rows: rows,
   shadowTarget = "box",
@@ -272,23 +339,28 @@ function CssEffectsSection({
   renderRows: renderRows,
   addItemsFor: addItemsFor,
   fallback: fallback,
-}: Dynamic): Dynamic {
+}: CssEffectsSectionProps) {
   useUiLocale();
-  let colorSwatches: Dynamic = useEditorColorSwatches(),
-    rowsByProp: Dynamic = new Map(
-      rows.map((row?: Dynamic): Dynamic => [row.prop, row]),
+  let colorSwatches = useEditorColorSwatches(),
+    rowsByProp: Map<string, CssEffectRow> = new Map(
+      rows.map((row) => [row.prop, row]),
     ),
-    isTextTarget: Dynamic = shadowTarget === "text",
-    isShapeTarget: Dynamic = shadowTarget === "shape",
-    boxShadowRow: Dynamic = rowsByProp.get("box-shadow"),
-    textShadowRow: Dynamic = rowsByProp.get("text-shadow"),
-    isUnparsableRow: Dynamic = (row?: Dynamic): Dynamic =>
+    isTextTarget: boolean = shadowTarget === "text",
+    isShapeTarget: boolean = shadowTarget === "shape",
+    boxShadowRow = rowsByProp.get("box-shadow"),
+    textShadowRow = rowsByProp.get("text-shadow"),
+    isUnparsableRow = (row?: CssEffectRow): boolean =>
       !!row && (row.mixed === true || row.varSource !== undefined),
-    shapeFilters: Dynamic =
+    shapeFilters =
       isShapeTarget && !isUnparsableRow(rowsByProp.get("filter"))
         ? parseCssFilters(rowsByProp.get("filter")?.value)
         : null,
-    parsedEffects: Dynamic = {
+    parsedEffects: {
+      boxShadow: ParsedCssShadow[] | null;
+      filter: { blur?: number } | null;
+      backdropFilter: { blur?: number } | null;
+      textShadow: ParsedCssShadow[] | null;
+    } = {
       boxShadow: isShapeTarget
         ? []
         : isUnparsableRow(boxShadowRow)
@@ -310,21 +382,24 @@ function CssEffectsSection({
           ? null
           : parseCssShadows(textShadowRow?.value, false),
     },
-    isTextShadowUnparsable: Dynamic = parsedEffects.textShadow === null,
-    usesTextShadowProp: Dynamic = (isTextTarget || isShapeTarget) && !isTextShadowUnparsable,
-    effectKeys: Dynamic = usesTextShadowProp
+    isTextShadowUnparsable: boolean = parsedEffects.textShadow === null,
+    usesTextShadowProp: boolean = (isTextTarget || isShapeTarget) && !isTextShadowUnparsable,
+    effectKeys: readonly string[] = usesTextShadowProp
       ? PropertiesCssEffectsBoxShadowTextShadowFilterValues
       : PropertiesCssEffectsBoxShadowFilterBackdropFilterValues,
-    scrub: Dynamic = useStyleCommitScrub(
-      (commits?: Dynamic): Dynamic => onCommitMany(commits),
+    scrub = useStyleCommitScrub(
+      (commits: CssEffectCommit[]): void => onCommitMany(commits),
     ),
-    liveValuesRef: Dynamic = (0, reactComponentsPropsPanel.useRef)({}),
-    [openEditor, setOpenEditor]: Dynamic = (0,
-    reactComponentsPropsPanel.useState)(undefined),
-    isTextEditorOpen: Dynamic = openEditor?.key === "textShadow",
-    setTextEditorOpen: Dynamic = (isOpen?: Dynamic): Dynamic =>
+    liveValuesRef = (0, reactComponentsPropsPanel.useRef)({} as Record<string, unknown>),
+    [openEditor, setOpenEditor] = (0,
+    reactComponentsPropsPanel.useState)(undefined) as [
+    { key: string; index: number } | undefined,
+    React.Dispatch<React.SetStateAction<{ key: string; index: number } | undefined>>,
+  ],
+    isTextEditorOpen: boolean = openEditor?.key === "textShadow",
+    setTextEditorOpen = (isOpen?: boolean): void =>
       setOpenEditor(
-        (current?: Dynamic): Dynamic =>
+        (current) =>
           isOpen
             ? {
                 key: "textShadow",
@@ -344,9 +419,9 @@ function CssEffectsSection({
         {fallback}
       </jsxPropertiesLiveScrub.Fragment>
     );
-  let cannotEditTextShadow: Dynamic =
+  let cannotEditTextShadow: boolean =
       !usesTextShadowProp && (parsedEffects.textShadow === null || parsedEffects.textShadow.length > 1),
-    effectBag: Dynamic = {
+    effectBag: CssEffectBag = {
       ...(parsedEffects.boxShadow.length > 0
         ? {
             boxShadow: parsedEffects.boxShadow,
@@ -368,24 +443,24 @@ function CssEffectsSection({
           }
         : {}),
     },
-    toCommits: Dynamic = (nextBagInput?: Dynamic): Dynamic => {
-      let commits: Dynamic = [],
-        currentBag: Dynamic = effectBag,
-        nextBag: Dynamic = nextBagInput ?? {},
-        hasChanged: Dynamic = (effectKey?: Dynamic): Dynamic =>
+    toCommits = (nextBagInput?: CssEffectBag): CssEffectCommit[] => {
+      let commits: CssEffectCommit[] = [],
+        currentBag: CssEffectBag = effectBag,
+        nextBag: CssEffectBag = nextBagInput ?? {},
+        hasChanged = (effectKey: string): boolean =>
           !equalStyleBags(
             nextBag[effectKey],
             effectKey in liveValuesRef.current
               ? liveValuesRef.current[effectKey]
               : currentBag[effectKey],
           );
-      for (let effectKey of effectKeys as Dynamic) {
+      for (let effectKey of effectKeys) {
         if (
           !hasChanged(effectKey) ||
           (isShapeTarget && (effectKey === "textShadow" || effectKey === "filter"))
         )
           continue;
-        let serialized: Dynamic = serializeEffectValue(
+        let serialized = serializeEffectValue(
           effectKey,
           nextBag[effectKey],
         );
@@ -406,13 +481,13 @@ function CssEffectsSection({
         );
       return commits;
     },
-    isNoneRow: Dynamic = (row?: Dynamic): Dynamic =>
+    isNoneRow = (row: CssEffectRow): boolean =>
       (row.value ?? "").trim().toLowerCase() === "none",
-    isShapeOwnedRow: Dynamic = (row?: Dynamic): Dynamic =>
+    isShapeOwnedRow = (row: CssEffectRow): boolean =>
       isShapeTarget &&
       ["box-shadow", "backdrop-filter", "text-shadow"].includes(row.prop),
-    visibleRows: Dynamic = rows.filter(
-      (row?: Dynamic): Dynamic =>
+    visibleRows: CssEffectRow[] = rows.filter(
+      (row) =>
         isShapeOwnedRow(row)
           ? !!row.value || row.mixed === true
           : ["box-shadow", "filter", "backdrop-filter"].includes(row.prop)
@@ -421,9 +496,9 @@ function CssEffectsSection({
               ? cannotEditTextShadow || isNoneRow(row)
               : true,
     ),
-    singleTextShadow: Dynamic = usesTextShadowProp || cannotEditTextShadow ? undefined : parsedEffects.textShadow?.[0],
-    commitTextShadow: Dynamic = (shadow?: Dynamic): Dynamic => {
-      let serialized: Dynamic = shadow
+    singleTextShadow: ParsedCssShadow | undefined = usesTextShadowProp || cannotEditTextShadow ? undefined : parsedEffects.textShadow?.[0],
+    commitTextShadow = (shadow?: ParsedCssShadow): void => {
+      let serialized = shadow
         ? serializeEffectValue("textShadow", [shadow])
         : null;
       (shadow && serialized === null) ||
@@ -434,7 +509,7 @@ function CssEffectsSection({
           },
         ]);
     },
-    items: Dynamic = [
+    items: PropertyActionItem[] = [
       ...(textShadowRow && !isTextTarget && !isShapeTarget && !cannotEditTextShadow && !singleTextShadow
         ? [
             {
@@ -443,7 +518,7 @@ function CssEffectsSection({
               disabledReason: textShadowRow.disabled
                 ? textShadowRow.whyDisabled
                 : undefined,
-              onSelect: (): Dynamic => {
+              onSelect: (): void => {
                 setTextEditorOpen(true);
                 commitTextShadow(PropertiesCssEffectsXYBlurConfig);
               },
@@ -467,18 +542,18 @@ function CssEffectsSection({
       setOpenEditor={setOpenEditor}
       unifiedColorPopover={true}
       swatches={colorSwatches}
-      onCommit={(nextBag?: Dynamic): Dynamic => {
-        let commits: Dynamic = toCommits(nextBag);
+      onCommit={(nextBag?: CssEffectBag): void => {
+        let commits = toCommits(nextBag);
         liveValuesRef.current = {};
         commits.length > 0 && onCommitMany(commits);
       }}
-      onLive={(liveBag?: Dynamic): Dynamic => {
-        let commits: Dynamic = toCommits(liveBag);
-        for (let effectKey of effectKeys as Dynamic)
+      onLive={(liveBag?: CssEffectBag): void => {
+        let commits = toCommits(liveBag);
+        for (let effectKey of effectKeys)
           liveValuesRef.current[effectKey] = liveBag?.[effectKey];
         commits.length > 0 && scrub.onScrub(commits);
       }}
-      onLiveEnd={(): Dynamic => {
+      onLiveEnd={(): void => {
         liveValuesRef.current = {};
         scrub.onScrubEnd();
       }}
@@ -490,11 +565,11 @@ function CssEffectsSection({
           onOpenChange={setTextEditorOpen}
           disabled={textShadowRow.disabled}
           onChange={commitTextShadow}
-          onLive={(liveShadow?: Dynamic): Dynamic => {
-            let serialized: Dynamic = serializeEffectValue("textShadow", [
+          onLive={(liveShadow: ParsedCssShadow): void => {
+            let serialized = serializeEffectValue("textShadow", [
                 liveShadow,
               ]),
-              previousSerialized: Dynamic =
+              previousSerialized =
                 "textShadow" in liveValuesRef.current
                   ? liveValuesRef.current.textShadow
                   : (textShadowRow.value ?? null);
@@ -508,7 +583,7 @@ function CssEffectsSection({
                 },
               ]);
           }}
-          onLiveEnd={(): Dynamic => {
+          onLiveEnd={(): void => {
             liveValuesRef.current = {};
             scrub.onScrubEnd();
           }}
