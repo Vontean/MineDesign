@@ -8,8 +8,8 @@ const recorded = {
   dynamic: 41826,
   explicitAny: 57,
   tscErrors: 104,
-  longFiles: 120,
-  installExports: 422,
+  longFiles: 119,
+  installExports: 415,
 };
 
 function ratchet(name, actual) {
