@@ -20,11 +20,11 @@ import { toModuleNamespace } from "../../module-helpers";
 import { Tooltip, TooltipProvider } from "../../ui/avatars";
 import { Button } from "../../ui/buttons";
 import { Icon } from "../../ui/interactions";
-import { CdsRoot } from "../../ui/overlays";
+import { CdsRoot, surfaceBackgroundContext, useResolvedColorMode } from "../../ui/overlays";
 import { joinClassNames } from "../../ui/property-icons";
 import { collectFocusableDescendants, suppressEnterClicksUntilRelease } from "../../ui/property-popover";
 import { useCoarsePointer } from "../../ui/select";
-import { Surface } from "../../ui/surfaces";
+import { Surface } from "@minedesign/cds/components/surface";
 import { PANEL_ELEVATION, ToolbarButton, ToolbarFloatingContext, ToolbarQuietContext, useDeferredTooltipFocus, useDisabledButtonDescription } from "../../ui/toolbar-controls";
 
 const reactForUiArtifactToolbar: ReactNamespace = toModuleNamespace(
@@ -747,6 +747,8 @@ function ToolbarSurface({
     return (
       <Surface
         elevation={PANEL_ELEVATION}
+        colorMode={useResolvedColorMode()}
+        backgroundContext={surfaceBackgroundContext}
         {...remainingProps}
       />
     );

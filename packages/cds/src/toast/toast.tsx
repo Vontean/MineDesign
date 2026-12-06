@@ -45,6 +45,7 @@ interface ToastContextValue extends ToastMoveState {
   liveToasts: React.RefObject<ToastObject<ToastData>[]>;
   syncLiveToasts(toasts: ToastObject<ToastData>[]): void;
   defaultTimeout?: number;
+  emptyActionHidden?: boolean;
 }
 interface AddToastOptions {
   title?: React.ReactNode;
@@ -226,7 +227,7 @@ function ToastCard({
                 >{` (\xD7${count})`}</span>)}
             </npm_Toast_Ty.Title>
             <npm_Toast_Ty.Description />
-            {toast.data?.action && (<div className={"mt-pad-md"}>{toast.data.action}</div>)}
+            {toast.data?.action && (<div className={cn("mt-pad-md", toastContext?.emptyActionHidden && "empty:hidden")}>{toast.data.action}</div>)}
           </div>
           <npm_Toast_Ty.Close
             aria-label={dismissLabel}
@@ -249,7 +250,8 @@ function PinnedToastCard({
 }): React.ReactElement {
   useUiLocale();
   let value: ToastVariant = pinned.variant ?? "neutral",
-    dismissLabel = useLabel("dismiss", "Dismiss");
+    dismissLabel = useLabel("dismiss", "Dismiss"),
+    toastContext = React.useContext(ToastContext);
   return (
     <div
       data-pinned={""}
@@ -267,7 +269,7 @@ function PinnedToastCard({
         <div className={toastMessageClassName}>
           <div className={"font-medium"}>{pinned.title}</div>
           {pinned.description && (<div>{pinned.description}</div>)}
-          {pinned.action && (<div className={"mt-pad-md"}>{pinned.action}</div>)}
+          {pinned.action && (<div className={cn("mt-pad-md", toastContext?.emptyActionHidden && "empty:hidden")}>{pinned.action}</div>)}
         </div>
         {pinned.dismissible && (<button
             type={"button"}
@@ -421,11 +423,14 @@ function ToastProvider({
   timeout = ToastToastConstant,
   limit,
   viewportClassName,
+  emptyActionHidden = false,
 }: {
   children: React.ReactNode;
   timeout?: number;
   limit?: number;
   viewportClassName?: string;
+  /** 操作区为空时收起外边距；默认关闭。 */
+  emptyActionHidden?: boolean;
 }): React.ReactElement {
   useUiLocale();
   let [value, setPinnedState] = React.useState<PinnedToastState | null>(null),
@@ -465,9 +470,10 @@ function ToastProvider({
         liveToasts: liveToastsRef,
         syncLiveToasts: syncLiveToasts,
         defaultTimeout: defaultTimeout,
+        emptyActionHidden: emptyActionHidden,
         ...moveState,
       }),
-      [value, setPinned, syncLiveToasts, defaultTimeout, moveState],
+      [value, setPinned, syncLiveToasts, defaultTimeout, moveState, emptyActionHidden],
     );
   return (
     <npm_Toast_Ty.Provider timeout={defaultTimeout} limit={limit}>

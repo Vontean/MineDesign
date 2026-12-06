@@ -37,7 +37,9 @@ import { toModuleNamespace } from "../module-helpers";
 import { DisabledReasonTooltip } from "../ui/avatars";
 import { Button } from "../ui/buttons";
 import { Dialog } from "../ui/dialog";
-import { FieldComponents } from "../ui/field";
+import { Field } from "@minedesign/cds/field/field";
+import { TextInput } from "@minedesign/cds/components/text-input";
+import { designSystemTextInputVariants } from "@minedesign/cds/editor-variants/text-input";
 import { Icon } from "../ui/interactions";
 import { CdsRoot } from "../ui/overlays";
 import { KitIcon } from "../ui/property-icons";
@@ -611,19 +613,21 @@ function AssetDetailsDialog({
                     ]}
                   </div>,
                   onRename !== undefined ? (
-                    <FieldComponents.TextInput
-                      ref={ref}
+                    <Field
                       label={uiMessage("design-system.assetDetails.fileName")}
-                      onFocus={
-                        focusName
-                          ? (event: React.FocusEvent<HTMLInputElement>) =>
-                              event.currentTarget.select()
-                          : undefined
-                      }
                       error={renameError ?? undefined}
                       hint={
                         renameError === null
                           ? fileSizeLabel || undefined
+                          : undefined
+                      }
+                    >
+                      <TextInput {...designSystemTextInputVariants}
+                      ref={ref}
+                      onFocus={
+                        focusName
+                          ? (event: React.FocusEvent<HTMLInputElement>) =>
+                              event.currentTarget.select()
                           : undefined
                       }
                       className={"font-mono"}
@@ -653,6 +657,7 @@ function AssetDetailsDialog({
                         }
                       }}
                     />
+                    </Field>
                   ) : (
                     <p className={"flex items-baseline gap-sm text-body"}>
                       {[

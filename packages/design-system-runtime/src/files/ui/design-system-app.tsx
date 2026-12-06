@@ -88,12 +88,14 @@ import { type ActiveDesignSystemView, useViewNavigation } from "./view-navigatio
 import { artifactDownloadResultMessage, exportDesignSystem } from "./system-export";
 import { ArtifactShell } from "./artifact-shell";
 import { SaveStatusControl } from "./artifact-toolbar";
-import { Badge } from "../../ui/badges";
+import { Badge } from "@minedesign/cds/components/badge";
 import { Button } from "../../ui/buttons";
 import { TooltipWrapper } from "../../ui/color/gradient-stops";
-import { reactArtifactRoot, Spinner } from "../../ui/disclosure";
+import { reactArtifactRoot } from "../../ui/disclosure";
+import { Spinner } from "@minedesign/cds/components/spinner";
 import { FileDropOverlay, useFileDrop } from "../../ui/file-drop";
-import { Callout } from "../../ui/icons";
+import { Alert } from "@minedesign/cds/components/counter";
+import { designSystemCalloutVariants } from "@minedesign/cds/editor-variants/callout";
 import { Icon } from "../../ui/interactions";
 import { TextLink } from "../../ui/links";
 import { CdsRoot } from "../../ui/overlays";
@@ -2655,13 +2657,13 @@ function DesignSystemApp(): React.ReactElement {
                     />
                   ) : null, liveBootNotice !== undefined ? (
                     <div {...UNCOMMENTABLE_PROPS}>
-                      <Callout
+                      <Alert {...designSystemCalloutVariants}
                         variant={"neutral"}
                         role={"status"}
                         data-testid={"ds-move-status"}
                       >
                         {liveBootNotice}
-                      </Callout>
+                      </Alert>
                     </div>
                   ) : null, <SaveConflictBanners doc={applicationDocument} />, <MigrationCleanupBanner
                     ask={

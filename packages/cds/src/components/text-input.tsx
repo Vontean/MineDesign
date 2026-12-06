@@ -34,6 +34,10 @@ const TextInput: ForwardComponent<HTMLInputElement, TextInputProps> = reactCompo
       onClear: onClear,
       clearLabel: clearLabel,
       onChange: onChange,
+      onKeyDown: onKeyDown,
+      clearOnEscape = false,
+      paddedClearSlot = false,
+      minWidthWhenFullWidth = false,
       ...props
     }: TextInputProps,
     forwardedRef: React.ForwardedRef<HTMLInputElement>,
@@ -80,48 +84,108 @@ const TextInput: ForwardComponent<HTMLInputElement, TextInputProps> = reactCompo
         clearable && !isControlled && setHasUncontrolledText(event.target.value.length > 0);
         onChange?.(event);
       },
-      clearButton =
-        (clearable === "always" || (clearable && hasText)) && !isDisabled ? (
-          <Button
-            iconOnly={true}
-            variant={"ghost"}
-            size={size === "sm" || size === "xs" ? "xs" : "sm"}
-            className={
-              "!size-[var(--fhn)] !rounded-[calc(var(--fr)-(var(--fh)-var(--fhn))/2)]"
-            }
-            icon={"X"}
-            aria-label={clearAriaLabel}
-            tooltip={false}
-            onMouseDown={(event: React.MouseEvent<HTMLElement>) =>
-              event.preventDefault()
-            }
-            onClick={() => {
-              let current = inputRef.current;
-              !isControlled &&
-                current &&
-                (Object.getOwnPropertyDescriptor(
-                  window.HTMLInputElement.prototype,
-                  "value",
-                )?.set?.call(current, ""),
-                current.dispatchEvent(
-                  new Event("input", {
-                    bubbles: true,
-                  }),
-                ),
-                setHasUncontrolledText(false));
-              onClear?.();
-              current?.focus();
-            }}
-          />
-        ) : null;
+      clearInput = (): void => {
+        let current = inputRef.current;
+        !isControlled &&
+          current &&
+          (Object.getOwnPropertyDescriptor(
+            window.HTMLInputElement.prototype,
+            "value",
+          )?.set?.call(current, ""),
+          current.dispatchEvent(
+            new Event("input", {
+              bubbles: true,
+            }),
+          ),
+          setHasUncontrolledText(false));
+        onClear?.();
+        current?.focus();
+      },
+      showClearButton =
+        (clearable === "always" || (clearable && hasText)) && !isDisabled,
+      canClearText =
+        clearOnEscape &&
+        showClearButton &&
+        hasText &&
+        (!isControlled || onClear !== undefined) &&
+        !inputProps.readOnly,
+      handledEscapeRef = (0, reactComponentsTextInput.useRef)(false),
+      suppressEscape = (event: React.KeyboardEvent<HTMLInputElement>): void => {
+        event.preventDefault();
+        event.stopPropagation();
+        event.nativeEvent.stopImmediatePropagation();
+      },
+      handleInputKeyDown = (event: React.KeyboardEvent<HTMLInputElement>): void => {
+        onKeyDown?.(event);
+        if (!clearOnEscape) {
+          return;
+        }
+        if (event.key === "Escape" && !event.repeat) {
+          handledEscapeRef.current = false;
+        }
+        if (
+          !(
+            event.key === "Escape" &&
+            !(
+              event.metaKey ||
+              event.ctrlKey ||
+              event.altKey ||
+              event.shiftKey
+            ) &&
+            !event.nativeEvent.isComposing &&
+            event.nativeEvent.keyCode !== 229 &&
+            !event.defaultPrevented &&
+            !event.isPropagationStopped()
+          )
+        ) {
+          return;
+        }
+        if (event.repeat) {
+          if (handledEscapeRef.current) {
+            suppressEscape(event);
+          }
+          return;
+        }
+        handledEscapeRef.current = canClearText && event.currentTarget.value !== "";
+        if (handledEscapeRef.current) {
+          suppressEscape(event);
+          clearInput();
+        }
+      },
+      clearButton = showClearButton ? (
+        <Button
+          iconOnly={true}
+          variant={"ghost"}
+          size={size === "sm" || size === "xs" ? "xs" : "sm"}
+          className={
+            "!size-[var(--fhn)] !rounded-[calc(var(--fr)-(var(--fh)-var(--fhn))/2)]"
+          }
+          icon={"X"}
+          aria-label={clearAriaLabel}
+          tooltip={false}
+          tabIndex={canClearText ? -1 : undefined}
+          onMouseDown={(event: React.MouseEvent<HTMLElement>) =>
+            event.preventDefault()
+          }
+          onClick={clearInput}
+        />
+      ) : null;
     if (slotStart || slotEnd || clearable) {
       let isClearOnly = clearButton && !slotEnd,
-        paddingRightClass = isClearOnly ? "pr-0" : "pr-md",
+        paddingRightClass = paddedClearSlot
+          ? clearButton
+            ? "pr-[calc((var(--cds-h-control)-var(--cds-h-control-nested))/2)]"
+            : "pr-md"
+          : isClearOnly
+            ? "pr-0"
+            : "pr-md",
         cssVarsClass =
           "[--fh:var(--cds-h-control)] [--fr:var(--cds-radius)] [--fhn:var(--cds-h-control-nested)]",
-        endSlotClass = isClearOnly
-          ? `flex aspect-square h-control shrink-0 items-center justify-center ${cssVarsClass}`
-          : `flex shrink-0 items-center gap-[var(--cds-pad-sm,6px)] text-muted ${cssVarsClass} ${ComponentsTextInputClassNames}`;
+        endSlotClass = paddedClearSlot
+          ? `flex shrink-0 items-center gap-[var(--cds-pad-sm,6px)] text-muted ${cssVarsClass} ${ComponentsTextInputClassNames}`
+          : isClearOnly
+            ? `flex aspect-square h-control shrink-0 items-center justify-center ${cssVarsClass}`
+            : `flex shrink-0 items-center gap-[var(--cds-pad-sm,6px)] text-muted ${cssVarsClass} ${ComponentsTextInputClassNames}`;
       return (
         <div
           data-cds={"TextInput"}
@@ -133,7 +197,7 @@ const TextInput: ForwardComponent<HTMLInputElement, TextInputProps> = reactCompo
             paddingRightClass,
             endSlotButtonPaddingClassName,
             "inline-flex",
-            widthClass,
+            minWidthWhenFullWidth ? (fullWidth ? "w-full min-w-0" : "") : widthClass,
             isDisabled ? "cursor-default" : "cursor-text",
             "items-center gap-[var(--cds-pad-sm,6px)] has-[:focus-visible]:shadow-focus",
             "has-[input:disabled]:opacity-disabled",
@@ -152,6 +216,7 @@ const TextInput: ForwardComponent<HTMLInputElement, TextInputProps> = reactCompo
                 aria-invalid={isInvalid}
                 {...inputProps}
                 onChange={handleChange}
+                onKeyDown={handleInputKeyDown}
                 className={cn(
                   ButtonButtonClassNamesAlias,
                   "disabled:opacity-100",
@@ -160,8 +225,7 @@ const TextInput: ForwardComponent<HTMLInputElement, TextInputProps> = reactCompo
             }
           />
           {clearButton || slotEnd ? (<span data-cds-end-slot={""} className={endSlotClass}>
-              {clearButton}
-              {slotEnd}
+              {paddedClearSlot ? [slotEnd, clearButton] : [clearButton, slotEnd]}
             </span>) : (null)}
         </div>
       );
@@ -178,6 +242,7 @@ const TextInput: ForwardComponent<HTMLInputElement, TextInputProps> = reactCompo
             aria-invalid={isInvalid}
             {...inputProps}
             onChange={handleChange}
+            onKeyDown={handleInputKeyDown}
             className={cn(
               "cds-input cds-reset",
               ButtonButtonCssAlias,

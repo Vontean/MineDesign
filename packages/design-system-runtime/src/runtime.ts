@@ -1,3 +1,4 @@
+import { initializeCdsIndex } from "@minedesign/cds/index";
 import type { RuntimeBindings } from "./runtime-types";
 import type { DesignSystemRuntime } from "./types";
 import { installUiOverlays } from "./ui/overlays";
@@ -5,25 +6,18 @@ import { installUiAvatars } from "./ui/avatars";
 import { installHostHotReload } from "./host/hot-reload";
 import { installUiDisclosure } from "./ui/disclosure";
 import { installUiButtons } from "./ui/buttons";
-import { installUiSkeleton } from "./ui/skeleton";
-import { installUiSurfaces } from "./ui/surfaces";
 import { installUiTextInput } from "./ui/text-input";
 import { installUiTextInputOverlay } from "./ui/text-input-overlay";
 import { installUiMenu } from "./ui/menu";
 import { installUiAdaptiveSheets } from "./ui/adaptive-sheets";
 import { installUiPopover } from "./ui/popover";
-import { installUiTextArea } from "./ui/text-area";
-import { installUiBadges } from "./ui/badges";
 import { installUiIcons } from "./ui/icons";
 import { installUiLinks } from "./ui/links";
 import { installUiTooltips } from "./ui/tooltips";
 import { installUiDialog } from "./ui/dialog";
-import { installUiSwitch } from "./ui/switch";
 import { installUiSegmentedControl } from "./ui/segmented-control";
 import { installUiNumberInput } from "./ui/number-input";
 import { installUiTabs } from "./ui/tabs";
-import { installUiToast } from "./ui/toast";
-import { installUiField } from "./ui/field";
 import { installUiComboboxPrimitives } from "./ui/combobox-primitives";
 import { installUiCombobox } from "./ui/combobox";
 import { installUiCheckbox } from "./ui/checkbox";
@@ -44,31 +38,25 @@ import { installBootstrap } from "./files/bootstrap";
 export function createDesignSystemRuntime(
   runtimeOptions: { boot?: boolean } = {},
 ): void {
+  initializeCdsIndex();
   const initializers = [
     installUiOverlays(),
     installUiAvatars(),
     installHostHotReload(),
     installUiDisclosure(),
     installUiButtons(),
-    installUiSkeleton(),
-    installUiSurfaces(),
     installUiTextInput(),
     installUiTextInputOverlay(),
     installUiMenu(),
     installUiAdaptiveSheets(),
     installUiPopover(),
-    installUiTextArea(),
-    installUiBadges(),
     installUiIcons(),
     installUiLinks(),
     installUiTooltips(),
     installUiDialog(),
-    installUiSwitch(),
     installUiSegmentedControl(),
     installUiNumberInput(),
     installUiTabs(),
-    installUiToast(),
-    installUiField(),
     installUiComboboxPrimitives(),
     installUiCombobox(),
     installUiCheckbox(),

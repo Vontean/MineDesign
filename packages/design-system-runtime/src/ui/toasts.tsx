@@ -10,7 +10,7 @@ import type {
 } from "../contracts/composition";
 import { loadJsxNamespace, loadReactNamespace } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
-import { useToastNotifications } from "./toast";
+import { useToastManager as useCdsToastManager } from "@minedesign/cds/toast/toast";
 
 const jsxToasts: JsxNamespace = toModuleNamespace(
   loadJsxNamespace(),
@@ -104,7 +104,7 @@ function useToastBridge() {
       add: add,
       close: close,
       setPinned: setPinned,
-    }: ToastNotificationBridge = useToastNotifications(),
+    }: ToastNotificationBridge = useCdsToastManager(),
     ref = reactk_.useRef(new Map<number, string>());
   reactk_.useEffect(() => {
     let callback = (nextPinnedToast: PinnedToast | null) => setPinned(nextPinnedToast);

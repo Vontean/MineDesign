@@ -22,13 +22,15 @@ import { clampTypographyNumber, parseTypographyLength, typeStylePreviewStyle } f
 import { toModuleNamespace } from "../module-helpers";
 import { Button } from "../ui/buttons";
 import { TooltipWrapper } from "../ui/color/gradient-stops";
-import { Callout } from "../ui/icons";
+import { Alert } from "@minedesign/cds/components/counter";
+import { designSystemCalloutVariants } from "@minedesign/cds/editor-variants/callout";
 import { Icon } from "../ui/interactions";
 import { PropertyNumberInput } from "../ui/number-controls";
 import { CdsRoot } from "../ui/overlays";
 import { PropertyPopover, PropertyPopoverPanel, PropertyPopoverTrigger } from "../ui/property-popover-controls";
 import { Select } from "../ui/select";
-import { TextInput } from "../ui/text-input";
+import { TextInput } from "@minedesign/cds/components/text-input";
+import { designSystemTextInputVariants } from "@minedesign/cds/editor-variants/text-input";
 
 const jsxTypographyEditors: typeof import("react/jsx-runtime") = toModuleNamespace(
   loadJsxNamespace(),
@@ -79,7 +81,7 @@ function MissingFontNotice({
   let value: boolean = missing.length === 1;
   return (
     <div className={"contents"} {...UNCOMMENTABLE_PROPS}>
-      <Callout
+      <Alert {...designSystemCalloutVariants}
         variant={"warning"}
         className={"mx-[var(--pp-gutter-l)] my-sm"}
         data-testid={"ds-fonts-missing"}
@@ -99,7 +101,7 @@ function MissingFontNotice({
               .map((fontInput) => fontFileDisplayPath(fontInput.path))
               .join(", ")}
           </span>, edit !== undefined ? (uiMessage("design-system.typography.addWithUploadFont", { subject: String(value ? (uiMessage("design-system.typography.it")) : (uiMessage("design-system.typography.them"))) })) : (uiMessage("design-system.typography.anEditorCanUpload", { subject: String(value ? (uiMessage("design-system.typography.it")) : (uiMessage("design-system.typography.them"))) }))]}
-      </Callout>
+      </Alert>
     </div>
   );
 }
@@ -382,7 +384,7 @@ function FontFamilyPicker({
           data-testid={testid + "-menu"}
         />, fontWeightA ? (
           <span className={"mt-1 block"}>
-            <TextInput
+            <TextInput {...designSystemTextInputVariants}
               autoFocus={true}
               placeholder={uiMessage("design-system.typography.fontNameEGSHne")}
               aria-label={uiMessage("design-system.typography.customFontName")}

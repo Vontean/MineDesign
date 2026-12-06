@@ -13,7 +13,8 @@ import { getRemoteTextProblems, subscribeRemoteTextProblems } from "../model/rem
 import { getStoredSystemStatus, subscribeStoredSystemStatus } from "../model/system-sync";
 import { toModuleNamespace } from "../module-helpers";
 import { TooltipWrapper } from "../ui/color/gradient-stops";
-import { Callout } from "../ui/icons";
+import { Alert } from "@minedesign/cds/components/counter";
+import { designSystemCalloutVariants } from "@minedesign/cds/editor-variants/callout";
 
 const reactPipelineBanners: typeof import("react") = toModuleNamespace(
   loadReactNamespace(),
@@ -94,7 +95,7 @@ function PipelineChangeBanner({
   let relativeTime = relativeChangeTime(change.at, now);
   return (
     <div {...UNCOMMENTABLE_PROPS}>
-      <Callout
+      <Alert {...designSystemCalloutVariants}
         variant={"warning"}
         onDismiss={(): void => {
           try {
@@ -111,7 +112,7 @@ function PipelineChangeBanner({
         <span className={"ds-pipeline-banner-text"}>
           {[uiMessage("design-system.pipelineBanners.writtenByAPipeline"), <span className={"font-mono"}>{change.via ?? ("")}</span>, ")", relativeTime !== "" ? ((" ") + (relativeTime)) : (""), ". Edits here may be overwritten on its next run."]}
         </span>
-      </Callout>
+      </Alert>
     </div>
   );
 }
@@ -144,7 +145,7 @@ function MigrationLeftOutBanner(): React.ReactElement | null {
     visibleFiles = carriedFiles.slice(0, 3);
   return (
     <div {...UNCOMMENTABLE_PROPS}>
-      <Callout
+      <Alert {...designSystemCalloutVariants}
         variant={"warning"}
         onDismiss={callback}
         data-testid={"ds-left-out-banner"}
@@ -168,7 +169,7 @@ function MigrationLeftOutBanner(): React.ReactElement | null {
               })(),
             ), carriedFiles.length > visibleFiles.length ? (uiMessage("design-system.pipelineBanners.andMore", { subject: String(String(carriedCount - visibleFiles.length)) })) : ("."), uiMessage("design-system.pipelineBanners.theyRemainInThisArtifact"), "’", uiMessage("design-system.pipelineBanners.sEarlierVersions")]}
         </span>
-      </Callout>
+      </Alert>
     </div>
   );
 }
@@ -193,7 +194,7 @@ function IndexRecoveryBanner(): React.ReactElement | null {
   let recentChanges = [...value].slice(0, 3);
   return (
     <div {...UNCOMMENTABLE_PROPS}>
-      <Callout
+      <Alert {...designSystemCalloutVariants}
         variant={"warning"}
         onDismiss={() => setDismissed(true)}
         data-testid={"ds-refused-code-banner"}
@@ -217,7 +218,7 @@ function IndexRecoveryBanner(): React.ReactElement | null {
               })(),
             ), value.size > recentChanges.length ? (uiMessage("design-system.pipelineBanners.andMore", { subject: String(String(value.size - recentChanges.length)) })) : (".")]}
         </span>
-      </Callout>
+      </Alert>
     </div>
   );
 }

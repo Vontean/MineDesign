@@ -73,6 +73,10 @@ export interface TextAreaProps
   size?: ControlSize;
   resize?: "none" | "y";
   autosize?: boolean;
+  /** 浏览器不支持 field-sizing 时用 JS 测量高度；默认关闭，调用方按需开启。 */
+  autosizeFallback?: boolean;
+  /** 无效态聚焦时使用危险色描边；默认关闭。 */
+  invalidFocusRing?: boolean;
   bare?: boolean;
   fullWidth?: boolean;
   style?: DesignStyle;
@@ -86,11 +90,21 @@ export interface TextInputProps
   clearable?: boolean | "always";
   clearLabel?: string;
   onClear?: () => void;
+  /** 无修饰键的 Escape 清空内容并阻止冒泡；默认关闭。 */
+  clearOnEscape?: boolean;
+  /** 清除按钮使用带尾随内边距的嵌套槽布局；默认使用 cds 的紧凑布局。 */
+  paddedClearSlot?: boolean;
+  /** 容器在 fullWidth 时同时加 min-w-0；默认只加 w-full。 */
+  minWidthWhenFullWidth?: boolean;
 }
 export interface SurfaceProps
   extends Omit<React.ComponentPropsWithoutRef<"div">, "style"> {
   elevation: Elevation;
-  style?: DesignStyle;
+  style?: React.CSSProperties | DesignStyle;
+  /** 覆盖色板解析；默认读取 cds 根上下文。 */
+  colorMode?: ColorMode;
+  /** 背景上下文由宿主运行时提供；默认使用 cds 自己的 PageBackgroundContext。 */
+  backgroundContext?: React.Context<string | undefined>;
 }
 export interface BadgeProps extends React.ComponentPropsWithoutRef<"span"> {
   variant?: BadgeVariant | AccentColor;

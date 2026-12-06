@@ -7,14 +7,14 @@ import { loadJsxNamespace, loadReactNamespace } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
 import { OPEN_OVERLAY_SELECTOR } from "./frame-chrome";
 import { shortcutToAriaKeyShortcuts, Tooltip, TooltipProvider, useAppleKeyboard } from "./avatars";
-import { Counter } from "./badges";
+import { Counter } from "@minedesign/cds/components/counter";
 import { Button } from "./buttons";
 import { Icon } from "./interactions";
-import { CdsRoot } from "./overlays";
+import { CdsRoot, surfaceBackgroundContext, useResolvedColorMode } from "./overlays";
 import { TEXT_EDITABLE_SELECTOR, ToolbarTooltipSideContext } from "./property-focus";
 import { joinClassNames } from "./property-icons";
 import { COARSE_POINTER_QUERY, useCoarsePointer } from "./select";
-import { Surface } from "./surfaces";
+import { Surface } from "@minedesign/cds/components/surface";
 
 const jsxToolbarLabels: typeof import("react/jsx-runtime") = toModuleNamespace(
   loadJsxNamespace(),
@@ -1135,6 +1135,8 @@ function ToolbarStrip({
       render={
         <Surface
           elevation={POPOVER_ELEVATION}
+          colorMode={useResolvedColorMode()}
+          backgroundContext={surfaceBackgroundContext}
           role={"toolbar"}
           data-mc-strip={""}
           data-mc-surface={surface}

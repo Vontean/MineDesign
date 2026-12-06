@@ -6,7 +6,9 @@ import * as jsxComponentsIcon from "react/jsx-runtime";
 import * as jsxForIconContext from "react/jsx-runtime";
 import { lucideIcons, lucideRotations } from "./lucide-icons";
 import { initializeHooksLayoutEffect, useIsomorphicLayoutEffect } from "../hooks/layout-effect";
-import { iconFontMetadata, initializeIconFontMetadata, initializeRootFontScaleProbe, scaleCssPixels } from "../platform/root-font-size";
+import { iconFontMetadata } from "../platform/icon-font-metadata";
+import { initializeIconFontMetadata, initializeRootFontScaleProbe } from "../platform/root-font-size";
+import { scaleCssPixels } from "../platform/scale-css-pixels";
 import { initializeCdsRoot, useCdsRootElement, useDensity } from "../theme/root";
 import { surfaceBackgroundTokens, ThemeSurfacesPanelPopoverConfig, ThemeSurfacesSurface2Surface3Config } from "../theme/surfaces";
 

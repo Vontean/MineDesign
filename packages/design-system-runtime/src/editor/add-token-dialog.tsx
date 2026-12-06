@@ -27,14 +27,16 @@ import { isColorLiteral, isSafeBoxShadow, MAX_TOKEN_LABEL_LENGTH, normalizeBoxSh
 import { toModuleNamespace } from "../module-helpers";
 import { Button } from "../ui/buttons";
 import { Dialog } from "../ui/dialog";
-import { FieldComponents } from "../ui/field";
+import { FieldExports as FieldComponents } from "@minedesign/cds/field/field";
 import { TextLink } from "../ui/links";
 import { PropertyNumberInput } from "../ui/number-controls";
 import { CdsRoot } from "../ui/overlays";
 import { ColorTextPropertyRow } from "../ui/property-rows";
 import { Select } from "../ui/select";
-import { TextArea } from "../ui/text-area";
-import { TextInput } from "../ui/text-input";
+import { TextArea } from "@minedesign/cds/components/text-area";
+import { designSystemTextAreaVariants } from "@minedesign/cds/editor-variants/text-area";
+import { TextInput } from "@minedesign/cds/components/text-input";
+import { designSystemTextInputVariants } from "@minedesign/cds/editor-variants/text-input";
 
 const jsxAddTokenDialog: typeof JsxRuntime = toModuleNamespace(
   loadJsxNamespace(),
@@ -756,7 +758,7 @@ function AddTokenDialog({
         }
         hint={nameError}
       >
-        <TextInput
+        <TextInput {...designSystemTextInputVariants}
           {...PASSWORD_MANAGER_IGNORE_PROPS}
           ref={nameInputRef}
           className={"font-mono"}
@@ -809,7 +811,7 @@ function AddTokenDialog({
             />
           </AddDialogFieldGroup>, isNewGroup ? (
             <AddDialogField label={uiMessage("design-system.addTokenDialog.fieldName", { subject: String(fieldName) })} hint={groupNameValidation}>
-              <TextInput
+              <TextInput {...designSystemTextInputVariants}
                 {...PASSWORD_MANAGER_IGNORE_PROPS}
                 data-field={"fresh"}
                 value={themeId}
@@ -840,6 +842,7 @@ function AddTokenDialog({
           {...PASSWORD_MANAGER_IGNORE_PROPS}
           rows={2}
           autosize={true}
+          {...designSystemTextAreaVariants}
           resize={"none"}
           value={description}
           placeholder={
@@ -1222,7 +1225,7 @@ function AddTokenDialog({
       } else {
         typeFields = (
           <AddDialogField label={uiMessage("design-system.addTokenDialog.value")} hint={colorValidationError}>
-            <TextInput
+            <TextInput {...designSystemTextInputVariants}
               {...PASSWORD_MANAGER_IGNORE_PROPS}
               className={"font-mono"}
               value={tokenValue}

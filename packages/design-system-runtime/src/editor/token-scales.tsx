@@ -15,10 +15,11 @@ import { UsageNoteEditor } from "./usage-notes";
 import { groupTokensByName } from "../model/component-inference";
 import { normalizeScalarTokenValue } from "../model/tokens";
 import { toModuleNamespace } from "../module-helpers";
-import { FieldComponents } from "../ui/field";
+import { FieldExports as FieldComponents } from "@minedesign/cds/field/field";
 import { PropertyNumberInput } from "../ui/number-controls";
 import { useTextCommit } from "../ui/text-commit";
-import { TextInput } from "../ui/text-input";
+import { TextInput } from "@minedesign/cds/components/text-input";
+import { designSystemTextInputVariants } from "@minedesign/cds/editor-variants/text-input";
 
 const jsxTokenScales: typeof import("react/jsx-runtime") = toModuleNamespace(
   loadJsxNamespace(),
@@ -83,7 +84,7 @@ function PlainTokenValueEditor({
       className={"min-w-0 flex-1"}
       data-testid={"ds-strip-value"}
     >
-      {[<TextInput
+      {[<TextInput {...designSystemTextInputVariants}
           {...value.props}
           className={"font-mono"}
           aria-label={uiMessage("design-system.tokenScales.tokenValue", { subject: String(t.name) })}

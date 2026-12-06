@@ -6,7 +6,6 @@ import type { CollapsibleRootProps as ProducerOverlays_CollapsibleRootProps } fr
 import type { ForwardComponent as ProducerOverlays_ForwardComponent } from "./contracts/overlays";
 import type { CollapsibleTriggerProps as ProducerOverlays_CollapsibleTriggerProps } from "./contracts/overlays";
 import type { CollapsiblePanelProps as ProducerOverlays_CollapsiblePanelProps } from "./contracts/overlays";
-import type { SpinnerProps as ProducerOverlays_SpinnerProps } from "./contracts/overlays";
 import type { TooltipImplementation as ProducerOverlays_TooltipImplementation } from "./contracts/overlays";
 import type { DeferredTooltipNode as ProducerOverlays_DeferredTooltipNode } from "./contracts/overlays";
 import type { TooltipPointerEvent as ProducerOverlays_TooltipPointerEvent } from "./contracts/overlays";
@@ -146,26 +145,6 @@ export interface InferredRuntimeBindings {
     Root: import("./runtime-types").RuntimeBindings["CollapsibleRoot"];
     Trigger: import("./runtime-types").RuntimeBindings["CollapsibleTrigger"];
     Panel: import("./runtime-types").RuntimeBindings["CollapsiblePanel"];
-  };
-  spinnerSizeAliases: Partial<
-    Record<
-      NonNullable<ProducerOverlays_SpinnerProps["size"]>,
-      "sm" | "md" | "lg"
-    >
-  >;
-  spinnerSizeMetrics: {
-    sm: {
-      box: number;
-      stroke: number;
-    };
-    md: {
-      box: number;
-      stroke: number;
-    };
-    lg: {
-      box: number;
-      stroke: number;
-    };
   };
   loadedTooltipImplementation: ProducerOverlays_TooltipImplementation | null;
   tooltipImplementationPromise: Promise<ProducerOverlays_TooltipImplementation> | null;

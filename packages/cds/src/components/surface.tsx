@@ -1,4 +1,5 @@
 import type {
+  ColorMode,
   DesignStyle,
   SurfaceProps,
 } from "../contracts/ui";
@@ -14,8 +15,7 @@ import { dangerFocusShadowTokens, focusShadowTokens, surfaceBackgroundTokens } f
 /** 组件已提升为模块声明，保留空初始化供旧调用方使用。 */
 export function initializeComponentsSurface(): void {}
 
-function surfaceFocusStyle(background?: string): DesignStyle {
-  let colorMode = useResolvedColorMode();
+function surfaceFocusStyle(background: string | undefined, colorMode: ColorMode): DesignStyle {
   return {
     ...pageBackgroundStyle(background),
     "--cds-focus-shadow": focusShadowTokens[colorMode],
@@ -32,13 +32,18 @@ function surfaceFocusStyle(background?: string): DesignStyle {
         className: className,
         style: style,
         children: children,
+        colorMode: colorMode,
+        backgroundContext: backgroundContext,
         ...props
       }: SurfaceProps,
       forwardedRef: React.ForwardedRef<HTMLDivElement>,
     ): React.ReactElement => {
-      let focusStyle = surfaceFocusStyle(
-        surfaceBackgroundTokens[elevation],
-      );
+      let resolvedColorMode = colorMode ?? useResolvedColorMode(),
+        BackgroundContext = backgroundContext ?? PageBackgroundContext,
+        focusStyle = surfaceFocusStyle(
+          surfaceBackgroundTokens[elevation],
+          resolvedColorMode,
+        );
       return (
         <div
           ref={forwardedRef}
@@ -54,11 +59,11 @@ function surfaceFocusStyle(background?: string): DesignStyle {
             ...style,
           }}
         >
-          <PageBackgroundContext.Provider
+          <BackgroundContext.Provider
             value={surfaceBackgroundTokens[elevation]}
           >
             {children}
-          </PageBackgroundContext.Provider>
+          </BackgroundContext.Provider>
         </div>
       );
     },

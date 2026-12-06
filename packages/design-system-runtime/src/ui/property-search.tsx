@@ -9,7 +9,8 @@ import type {
 import { loadJsxNamespace, loadReactNamespace } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
 import { KitIcon } from "./property-icons";
-import { TextInput } from "./text-input";
+import { TextInput } from "@minedesign/cds/components/text-input";
+import { designSystemTextInputVariants } from "@minedesign/cds/editor-variants/text-input";
 
 const SelectReact: ReactNamespace = toModuleNamespace(
   loadReactNamespace(),
@@ -119,7 +120,7 @@ function OptionList({
   useUiLocale();
   return (
     <div className={className ?? "mt-0.5 mb-2 w-0 min-w-full"}>
-      <TextInput
+      <TextInput {...designSystemTextInputVariants}
         value={query}
         onChange={(event: React.ChangeEvent<HTMLInputElement>) =>
           onChange(event.target.value)
