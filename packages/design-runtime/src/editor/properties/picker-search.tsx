@@ -1,8 +1,5 @@
 import { useUiLocale } from '../../ui-locale.ts';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type * as React from "react";
 import { TextInput } from "../../cds/components/text-input";
 import { joinClassNames } from "../chrome/overlay-state";
 import { EditorIcon, PropertiesPrimitivesClassNames } from "./primitives";
@@ -12,10 +9,11 @@ const PropertiesPickerSearchMdLgConfig: Record<string, string> = {
   lg: "min-h-7",
 };
 
+/** 搜索词是否为空，或任一候选（忽略大小写）包含搜索词。 */
 function pickerSearchMatches(
-  query?: Dynamic,
-  ...candidates: Dynamic[]
-) {
+  query: string,
+  ...candidates: ReadonlyArray<string | undefined>
+): boolean {
   let normalizedQuery = query.trim().toLowerCase();
   return (
     normalizedQuery === "" ||
@@ -25,27 +23,29 @@ function pickerSearchMatches(
     )
   );
 }
+/** 找到第一个完全匹配的标签，其次前缀匹配，都没有时取第一项。 */
 function pickerSearchInitialIndex(
-  query?: Dynamic,
-  labels?: Dynamic,
-) {
+  query: string,
+  labels: readonly string[],
+): number {
   let normalizedQuery = query.trim().toLowerCase(),
-    findLabelIndex = (predicate?: Dynamic): Dynamic =>
+    findLabelIndex = (predicate: (label: string) => boolean): number =>
       labels.findIndex(
-        (label?: Dynamic): Dynamic => predicate(label.toLowerCase()),
+        (label) => predicate(label.toLowerCase()),
       );
   return (
     [
-      findLabelIndex((label?: Dynamic): Dynamic => label === normalizedQuery),
-      findLabelIndex((label?: Dynamic): Dynamic => label.startsWith(normalizedQuery)),
+      findLabelIndex((label) => label === normalizedQuery),
+      findLabelIndex((label) => label.startsWith(normalizedQuery)),
     ].find((index: number) => index >= 0) ?? 0
   );
 }
+/** 方向键 / Home / End 在列表项之间移动焦点；返回可绑定的键盘处理器。 */
 function pickerSearchKeyHandler(
-  itemSelector?: Dynamic,
-  { across: acrossColumns = false }: Dynamic = {},
-): Dynamic {
-  return (event?: Dynamic): Dynamic => {
+  itemSelector: string,
+  { across: acrossColumns = false }: { across?: boolean } = {},
+): (event: React.KeyboardEvent<HTMLElement>) => void {
+  return (event: React.KeyboardEvent<HTMLElement>): void => {
     if (
       event.defaultPrevented ||
       event.altKey ||
@@ -55,19 +55,19 @@ function pickerSearchKeyHandler(
       event.nativeEvent.isComposing
     )
       return;
-    let isPrevious: Dynamic =
+    let isPrevious: boolean =
         event.key === "ArrowUp" || (acrossColumns && event.key === "ArrowLeft"),
-      isNext: Dynamic =
+      isNext: boolean =
         event.key === "ArrowDown" || (acrossColumns && event.key === "ArrowRight");
     if (!isPrevious && !isNext && event.key !== "Home" && event.key !== "End")
       return;
-    let target: Dynamic = event.target;
+    let target: EventTarget | null = event.target;
     if (!(target instanceof HTMLElement)) return;
-    let focusableItems: Dynamic = Array.from(
+    let focusableItems: HTMLElement[] = Array.from(
         event.currentTarget.querySelectorAll(itemSelector),
-      ).flatMap((item?: Dynamic): Dynamic => {
-        if (!item.matches(":disabled")) return [item];
-        let parentElement: Dynamic = item.parentElement;
+      ).flatMap((item): HTMLElement[] => {
+        if (!item.matches(":disabled")) return [item as HTMLElement];
+        let parentElement = item.parentElement;
         return parentElement !== null &&
           parentElement !== event.currentTarget &&
           parentElement.tabIndex >= 0 &&
@@ -76,9 +76,9 @@ function pickerSearchKeyHandler(
           ? [parentElement]
           : [];
       }),
-      currentIndex: Dynamic = focusableItems.indexOf(target);
+      currentIndex: number = focusableItems.indexOf(target);
     if (currentIndex === -1) return;
-    let nextIndex: Dynamic =
+    let nextIndex: number =
       event.key === "Home"
         ? 0
         : event.key === "End"
@@ -88,6 +88,17 @@ function pickerSearchKeyHandler(
     focusableItems[nextIndex].focus();
   };
 }
+
+interface PickerSearchInputProps {
+  value: string;
+  onChange: (value: string) => void;
+  label: string;
+  rowSelector: string;
+  onEnterIndex?: () => number;
+  className?: string;
+  "data-testid"?: string;
+}
+
 function PickerSearchInput({
   value: searchText,
   onChange: onChange,
@@ -96,22 +107,22 @@ function PickerSearchInput({
   onEnterIndex: onEnterIndex,
   className: className,
   "data-testid": dataTestid,
-}: Dynamic) {
+}: PickerSearchInputProps) {
   useUiLocale();
   return (
     <div className={className ?? "mt-0.5 mb-2 w-0 min-w-full"}>
       <TextInput
         value={searchText}
-        onChange={(event) => onChange(event.target.value)}
-        onKeyDown={(event) => {
+        onChange={(event: React.ChangeEvent<HTMLInputElement>) => onChange(event.target.value)}
+        onKeyDown={(event: React.KeyboardEvent<HTMLInputElement>) => {
           if (event.nativeEvent.isComposing) return;
-          let rows = Array.from(
+          let rows: HTMLElement[] = Array.from(
               event.currentTarget
                 .closest("[data-search-scope]")
                 ?.querySelectorAll(rowSelector) ?? [],
             ).filter(
               (row) => !row.matches(":disabled"),
-            ),
+            ) as HTMLElement[],
             edgeRow =
               event.key === "ArrowDown"
                 ? rows[0]

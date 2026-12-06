@@ -1,17 +1,23 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../../ui-locale.ts';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type * as React from "react";
 import { ComponentsCollapsibleRootTriggerPanelConfig } from "../../cds/components/collapsible";
 import { joinClassNames } from "../chrome/overlay-state";
 import { reactForPropertyRow } from "../inspector/context-part-2";
-import { EditorIcon, isNestedPropertyControl, propertyGutterClassName, secondaryIconButtonClassName, PropertyActions } from "./primitives";
+import { EditorIcon, isNestedPropertyControl, propertyGutterClassName, secondaryIconButtonClassName, PropertyActions, type PropertyActionItem } from "./primitives";
 import * as jsxForPropertySection from "react/jsx-runtime";
 
 let sectionControlWarningShown = false;
 let sectionTitleWarningShown = false;
+
+interface PropertySectionHeaderProps {
+  title?: React.ReactNode;
+  actions?: React.ReactNode;
+  collapsed?: boolean;
+  onToggle?: () => void;
+  subsection?: boolean;
+  className?: string;
+}
 
 function PropertySectionHeader({
   title: title,
@@ -20,7 +26,7 @@ function PropertySectionHeader({
   onToggle: onToggle,
   subsection: subsection,
   className: className,
-}: Dynamic) {
+}: PropertySectionHeaderProps) {
   useUiLocale();
   let isToggleable = onToggle !== undefined,
     headerClassName = joinClassNames(
@@ -70,8 +76,8 @@ function PropertySectionHeader({
           ? (event) => {
               isNestedPropertyControl(
                 event.currentTarget,
-                event.target,
-              ) || onToggle();
+                event.target as Element,
+              ) || onToggle!();
             }
           : undefined
       }
@@ -86,7 +92,7 @@ function PropertySectionHeader({
             aria-expanded={!collapsed}
             onClick={(event) => {
               event.stopPropagation();
-              onToggle();
+              onToggle!();
             }}
             className={
               "-my-1 min-w-0 flex-1 cursor-default truncate rounded-sm py-1 text-left text-inherit outline-none focus-visible:outline-hidden focus-visible:shadow-focus"
@@ -126,6 +132,24 @@ function warnMissingSectionTitle() {
       "PropertySection: collapsible needs a title (the header is the toggle) \u2014 ignored on a title-less section.",
     ));
 }
+export interface PropertySectionProps {
+  title?: React.ReactNode;
+  addItems?: PropertyActionItem[];
+  addLabel?: string;
+  defaultAddOpen?: boolean;
+  actions?: React.ReactNode | false;
+  action?: React.ReactNode | false;
+  collapsed?: boolean;
+  onToggle?: () => void;
+  collapsible?: boolean;
+  defaultOpen?: boolean;
+  subsection?: boolean;
+  iconColumn?: boolean;
+  children?: React.ReactNode;
+  className?: string;
+  "data-testid"?: string;
+}
+
 function PropertySection({
   title: title,
   addItems: addItems,
@@ -142,7 +166,7 @@ function PropertySection({
   children: children,
   className: className,
   "data-testid": dataTestid,
-}: Dynamic) {
+}: PropertySectionProps) {
   useUiLocale();
   let hasChildren =
       reactForPropertyRow.Children.toArray(children).length > 0,
@@ -156,7 +180,7 @@ function PropertySection({
     isCollapsed = isControlled ? collapsed : isSelfControlled ? !isOpen : undefined,
     handleToggle = isSelfControlled
       ? () => {
-          setIsOpen((wasOpen?: Dynamic): Dynamic => !wasOpen);
+          setIsOpen((wasOpen: boolean) => !wasOpen);
           onToggle?.();
         }
       : onToggle,

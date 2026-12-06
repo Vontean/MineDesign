@@ -1,14 +1,26 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../../ui-locale.ts';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { PropertyCssTextRow } from "./css-value-row";
-import { inspectorFieldDisplay, emDashPlaceholder } from "./inherited-field";
-import { PropertyRow } from "./row";
+import { inspectorFieldDisplay, emDashPlaceholder, type InheritedField } from "./inherited-field";
+import { PropertyRow, type PropertyRowProps } from "./row";
 import { PropertySelect } from "./select";
 import { fontVariantKey, fontVariantLabel, includeCurrentFontVariant, parseFontVariantKey, TypographyFontVariantsFlatMapValue } from "../typography/font-variants";
+
+export interface FontWeightRowState extends InheritedField {
+  prop: string;
+  companionValue?: string | null;
+  companionFallback?: string | null;
+  companionMixed?: boolean;
+  faces?: unknown;
+}
+
+interface FontWeightRowProps {
+  state: FontWeightRowState;
+  onCommit(prop: string, value: unknown): void;
+  onCommitMany?(commits: Array<{ prop: string; value: unknown }>): void;
+  onFacesOpen?(): void;
+  shell: Omit<PropertyRowProps, "label">;
+}
 
 function PropertyFontWeightRow({
   state: state,
@@ -16,15 +28,15 @@ function PropertyFontWeightRow({
   onCommitMany: onCommitMany,
   onFacesOpen: onFacesOpen,
   shell: shell,
-}: Dynamic) {
+}: FontWeightRowProps) {
   useUiLocale();
   let { text: value, isLiteral: isLiteral } = inspectorFieldDisplay(state),
-    parseWeight = (weightText?: Dynamic): Dynamic =>
+    parseWeight = (weightText?: string): number | undefined =>
       weightText === "bold"
         ? 700
         : weightText === "normal"
           ? 400
-          : /^\d+(\.\d+)?$/.test(weightText)
+          : /^\d+(\.\d+)?$/.test(weightText as string)
             ? Number(weightText)
             : undefined;
   if (value && (!isLiteral || parseWeight(value.trim()) === undefined))
@@ -69,8 +81,10 @@ function PropertyFontWeightRow({
           !hasExplicitValue && !isMixed && !state.inheritedFrom ? (uiMessage("inspector.fontWeightRow.inheritedRightClickToKeep")) : (undefined)
         }
         disabled={state.disabled}
-        onOpenChange={(isOpen?: Dynamic): Dynamic => isOpen && onFacesOpen?.()}
-        onChange={(variantKey?: Dynamic): Dynamic => {
+        onOpenChange={(isOpen: boolean): void => {
+          isOpen && onFacesOpen?.();
+        }}
+        onChange={(variantKey: string): void => {
           let pickedVariant = parseFontVariantKey(variantKey);
           if (
             pickedVariant === undefined ||
@@ -85,7 +99,7 @@ function PropertyFontWeightRow({
               : isItalic
                 ? "normal"
                 : companionStyle || null,
-            items = [
+            items: Array<{ prop: string; value: unknown }> = [
               {
                 prop: state.prop,
                 value: String(pickedVariant.weight),
@@ -97,7 +111,7 @@ function PropertyFontWeightRow({
             ];
           if (onCommitMany) onCommitMany(items);
           else
-            for (let commit of items as Dynamic)
+            for (let commit of items)
               onCommit(commit.prop, commit.value);
         }}
       />

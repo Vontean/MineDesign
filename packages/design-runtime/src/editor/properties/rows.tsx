@@ -1,9 +1,6 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type * as React from "react";
 import { Button } from "../../cds/button/button";
 import { Icon } from "../../cds/components/icon";
 import { SegmentedControl } from "../../cds/components/selection-points";
@@ -18,24 +15,42 @@ import { evaluateColorContrast } from "../color/contrast";
 import { hsvaToRgbHex, parseHsvaColor } from "../color/picker-primitives";
 import { ColorPickerConstant, ColorPickerLabel } from "../color/picker";
 import { ColorPickerWithSwatches } from "./color-picker";
+import type { ColorKindConfig, ColorSwatchSource } from "./color-swatches";
 import { NumericInput } from "./numeric-input";
 import { captureNumericPointer, stepNumericValue, useNumericScrub } from "./numeric-scrubber";
 import { isNestedPropertyControl, colorSwatchClassName, PropertyColorWell, PropertyPickerButton } from "./primitives";
 import { PropertyRow } from "./row";
+import type { PropertySelectOption } from "./select";
 import { PropertySelect } from "./select";
 import * as jsxPropertiesColorPicker from "react/jsx-runtime";
 import * as reactPropertiesSection from "react";
 
+/** 枚举行使用分段控件时最多容纳的选项数；超过则改用下拉。 */
 const PropertiesRowsLimit = 4;
+/** 识别十六进制或 rgba() 颜色文本；输入非字符串时由 test 按原语义处理。 */
 const PropertiesRowsRgbaPattern = /^(?:#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})|rgba?\(\s*[\d.]+[\s,]+[\d.]+[\s,]+[\d.]+(?:[\s,/]+[\d.]+)?\s*\))$/i;
-const PropertiesRowsPreventDefault = (event?: Dynamic): Dynamic =>
-  event.preventDefault();
 
+/** 只读事件接口：用于需要阻止默认行为的处理函数。 */
+interface PreventDefaultEvent {
+  preventDefault(): void;
+}
+
+/** 阻止事件的默认行为，返回无；事件对象必须提供 preventDefault。 */
+const PropertiesRowsPreventDefault = (event: PreventDefaultEvent): void => {
+  event.preventDefault();
+};
+
+/** 通用属性面板根节点 props：接受普通 div 属性，交给内部容器渲染。 */
+interface PropertyPanelRootProps extends React.HTMLAttributes<HTMLDivElement> {
+  className?: string;
+}
+
+/** 渲染属性面板的根容器，返回套用紧凑密度主题的 React 节点。 */
 function PropertyPanelRoot({
   className: className,
   children: children,
   ...props
-}: Dynamic) {
+}: PropertyPanelRootProps) {
   useUiLocale();
   return (
     <CdsRoot
@@ -55,6 +70,19 @@ function PropertyPanelRoot({
     </CdsRoot>
   );
 }
+/** 文本属性行 props：标签、重置与按压缩放回调以及行尾内容。 */
+interface PropertyTextRowProps {
+  label?: React.ReactNode;
+  onReset?(): void;
+  title?: string;
+  description?: React.ReactNode;
+  onPress?(element: HTMLElement): void;
+  disabled?: boolean;
+  trailing?: React.ReactNode;
+  children?: React.ReactNode;
+}
+
+/** 渲染文本属性行，返回带标签与可选行尾的 React 节点。 */
 function PropertyTextRow({
   label: label,
   onReset: onReset,
@@ -64,7 +92,7 @@ function PropertyTextRow({
   disabled: isDisabled,
   trailing: trailing,
   children: children,
-}: Dynamic) {
+}: PropertyTextRowProps) {
   useUiLocale();
   return (
     <PropertyRow
@@ -80,6 +108,36 @@ function PropertyTextRow({
     </PropertyRow>
   );
 }
+/** 数字属性行 props：数值、步进、单位选择与拖拽回调。 */
+interface PropertyNumberRowProps {
+  key?: React.Key;
+  label?: string;
+  value?: number;
+  onValue(value?: number): void;
+  onScrub?(value?: number): void;
+  onScrubEnd?(): void;
+  min?: number;
+  max?: number;
+  step?: number;
+  smallStep?: number;
+  placeholder?: string;
+  hint?: string;
+  emptyStepFrom?: number | null;
+  clearable?: boolean;
+  prefix?: React.ReactNode;
+  unit?: React.ReactNode;
+  units?: readonly string[];
+  onUnit?(unit: string): void;
+  mixed?: boolean;
+  adornment?: React.ReactNode;
+  trailing?: React.ReactNode;
+  onReset?(): void;
+  disabled?: boolean;
+  title?: string;
+  description?: React.ReactNode;
+}
+
+/** 渲染数字属性行，返回数字输入与可选的单位选择器。 */
 function PropertyNumberRow({
   label: label,
   value: currentValue,
@@ -105,7 +163,7 @@ function PropertyNumberRow({
   disabled: isDisabled,
   title: title,
   description: description,
-}: Dynamic) {
+}: PropertyNumberRowProps) {
   useUiLocale();
   let justScrubbedRef = (0, reactPropertiesSection.useRef)(false),
     handleScrubEnd = () => {
@@ -134,7 +192,7 @@ function PropertyNumberRow({
       min: minValue,
       max: max,
       disabled: !canScrub,
-      onScrub: (scrubbedValue?: Dynamic): Dynamic => (onScrub ?? onValue)(scrubbedValue),
+      onScrub: (scrubbedValue?: number): void => (onScrub ?? onValue)(scrubbedValue),
       onScrubEnd: handleScrubEnd,
     }),
     hasUnitSelect = units !== undefined && onUnit !== undefined;
@@ -178,14 +236,14 @@ function PropertyNumberRow({
           compact={true}
           aria-label={uiMessage("inspector.rows.unitForProperty", { label: String(label) })}
           title={uiMessage("inspector.rows.unit")}
-          items={units.map(
-            (unitOption?: Dynamic): Dynamic => ({
+          items={units!.map(
+            (unitOption: string): { value: string; label: string } => ({
               value: unitOption,
               label: unitOption,
             }),
           )}
-          value={unit ?? units[0] ?? null}
-          onChange={onUnit}
+          value={(unit as string) ?? units![0] ?? null}
+          onChange={onUnit!}
           disabled={isDisabled}
           align={"end"}
         />) : (null)}
@@ -193,35 +251,65 @@ function PropertyNumberRow({
     </PropertyRow>
   );
 }
+/**
+ * 把数值映射到 0–1 的区间比例。
+ * 输入为当前值、最小值、最大值；max ≤ min 时返回 0。
+ * 缺少数值参与运算时返回 NaN，不抛错。
+ */
 function rangeFraction(
-  currentValue?: Dynamic,
-  minValue?: Dynamic,
-  maxValue?: Dynamic,
-) {
-  return maxValue <= minValue
+  currentValue?: number,
+  minValue?: number,
+  maxValue?: number,
+): number {
+  return maxValue! <= minValue!
     ? 0
-    : Math.max(0, Math.min(1, (currentValue - minValue) / (maxValue - minValue)));
+    : Math.max(0, Math.min(1, (currentValue! - minValue!) / (maxValue! - minValue!)));
 }
+/**
+ * 把 0–1 的比例换算成区间内的数值，并按步长与小数精度取整。
+ * fraction 会被夹到 0–1；step 为 0 或未给出时直接返回未取整结果。
+ * 结果再被 min/max 夹住；缺少数值时返回 NaN，不抛错。
+ */
 function rangeValue(
-  fraction?: Dynamic,
-  minValue?: Dynamic,
-  maxValue?: Dynamic,
-  step?: Dynamic,
-) {
+  fraction?: number,
+  minValue?: number,
+  maxValue?: number,
+  step?: number,
+): number {
   let rawValue =
-    minValue + Math.max(0, Math.min(1, fraction)) * (maxValue - minValue);
+    minValue! + Math.max(0, Math.min(1, fraction!)) * (maxValue! - minValue!);
   if (!step || step <= 0) return rawValue;
   let snapped =
-      Math.round((rawValue - minValue) / step) * step + minValue,
-    countDecimals = (numericValue?: Dynamic): Dynamic => {
+      Math.round((rawValue - minValue!) / step) * step + minValue!,
+    countDecimals = (numericValue?: number): number => {
       let text = String(numericValue),
         dotIndex = text.indexOf(".");
       return dotIndex === -1 ? 0 : text.length - dotIndex - 1;
     },
     precision = Math.max(countDecimals(step), countDecimals(minValue)),
     rounded = precision === 0 ? snapped : Number(snapped.toFixed(precision));
-  return Math.max(minValue, Math.min(maxValue, rounded));
+  return Math.max(minValue!, Math.min(maxValue!, rounded));
 }
+/** 范围属性行 props：最小/最大/步长、实时拖动回调与混选状态。 */
+interface PropertyRangeRowProps {
+  label?: string;
+  value?: number;
+  onValue(value: number): void;
+  onLive?(value: number): void;
+  onLiveEnd?(value?: number): void;
+  min?: number;
+  max?: number;
+  step?: number;
+  unit?: React.ReactNode;
+  adornment?: React.ReactNode;
+  mixed?: boolean;
+  onReset?(): void;
+  disabled?: boolean;
+  title?: string;
+  description?: React.ReactNode;
+}
+
+/** 渲染带滑块的数字范围行，返回数字输入与可拖拽轨道。 */
 function PropertyRangeRow({
   label: label,
   value: currentValue,
@@ -238,20 +326,20 @@ function PropertyRangeRow({
   disabled: isDisabled,
   title: title,
   description: description,
-}: Dynamic) {
+}: PropertyRangeRowProps) {
   useUiLocale();
-  let cleanupCallbacksRef = (0, reactPropertiesSection.useRef)(new Set()),
+  let cleanupCallbacksRef = (0, reactPropertiesSection.useRef)(new Set<() => void>()),
     latestLiveEndRef = (0, reactPropertiesSection.useRef)(onLiveEnd);
   latestLiveEndRef.current = onLiveEnd;
   let latestValueRef = (0, reactPropertiesSection.useRef)(currentValue);
   (0, reactPropertiesSection.useEffect)(
     () => () => {
-      for (let cleanup of cleanupCallbacksRef.current as Dynamic) cleanup();
+      for (let cleanup of cleanupCallbacksRef.current) cleanup();
       cleanupCallbacksRef.current.clear();
     },
     [],
   );
-  let handlePointerDown = (event?: Dynamic): Dynamic => {
+  let handlePointerDown = (event: React.PointerEvent<HTMLDivElement>): void => {
       if (isDisabled || event.button !== 0) return;
       let currentTarget = event.currentTarget,
         bounds = currentTarget.getBoundingClientRect(),
@@ -262,9 +350,9 @@ function PropertyRangeRow({
       currentTarget.focus();
       let lastValue = currentValue,
         hasChanged = false,
-        applyPosition = (clientX?: Dynamic): Dynamic => {
+        applyPosition = (clientX?: number): void => {
           let newValue = rangeValue(
-            (clientX - bounds.left - 6) / (bounds.width - 12),
+            (clientX! - bounds.left - 6) / (bounds.width - 12),
             minValue,
             max,
             step,
@@ -273,38 +361,38 @@ function PropertyRangeRow({
             ((lastValue = newValue), (hasChanged = true), (onLive ?? onValue)(newValue));
         };
       applyPosition(event.clientX);
-      let handlePointerMove = (moveEvent?: Dynamic): Dynamic => {
+      let handlePointerMove = (moveEvent: PointerEvent): void => {
           moveEvent.pointerId === pointerId && applyPosition(moveEvent.clientX);
         },
-        removeWindowListeners = () => {
-          (window as Dynamic).removeEventListener("pointermove", handlePointerMove);
-          (window as Dynamic).removeEventListener("pointerup", handlePointerEnd);
-          (window as Dynamic).removeEventListener("pointercancel", handlePointerEnd);
+        removeWindowListeners = (): void => {
+          window.removeEventListener("pointermove", handlePointerMove);
+          window.removeEventListener("pointerup", handlePointerEnd);
+          window.removeEventListener("pointercancel", handlePointerEnd);
         },
-        finishDrag = () => {
+        finishDrag = (): void => {
           cleanupCallbacksRef.current.delete(finishDrag);
           removeWindowListeners();
           hasChanged && ((hasChanged = false), latestLiveEndRef.current?.(lastValue));
         },
-        handlePointerEnd = (endEvent?: Dynamic): Dynamic => {
+        handlePointerEnd = (endEvent: PointerEvent): void => {
           endEvent.pointerId === pointerId && finishDrag();
         };
-      (window as Dynamic).addEventListener("pointermove", handlePointerMove);
-      (window as Dynamic).addEventListener("pointerup", handlePointerEnd);
-      (window as Dynamic).addEventListener("pointercancel", handlePointerEnd);
+      window.addEventListener("pointermove", handlePointerMove);
+      window.addEventListener("pointerup", handlePointerEnd);
+      window.addEventListener("pointercancel", handlePointerEnd);
       cleanupCallbacksRef.current.add(finishDrag);
     },
-    handleKeyDown = (event?: Dynamic): Dynamic => {
+    handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void => {
       if (isDisabled) return;
-      let nextValue: Dynamic;
+      let nextValue: number | undefined;
       if (event.key === "ArrowRight" || event.key === "ArrowUp")
-        nextValue = stepNumericValue(currentValue, 1, event, {
+        nextValue = stepNumericValue(currentValue!, 1, event, {
           step: step,
           min: minValue,
           max: max,
         });
       else if (event.key === "ArrowLeft" || event.key === "ArrowDown")
-        nextValue = stepNumericValue(currentValue, -1, event, {
+        nextValue = stepNumericValue(currentValue!, -1, event, {
           step: step,
           min: minValue,
           max: max,
@@ -333,12 +421,12 @@ function PropertyRangeRow({
           value={mixed ? undefined : currentValue}
           mixed={mixed}
           emptyStepFrom={mixed ? null : undefined}
-          onValue={(enteredValue?: Dynamic): Dynamic => {
+          onValue={(enteredValue?: number): void => {
             enteredValue !== undefined && onValue(enteredValue);
           }}
-          onScrub={(scrubbedValue?: Dynamic): Dynamic => {
+          onScrub={(scrubbedValue?: number): void => {
             latestValueRef.current = scrubbedValue;
-            (onLive ?? onValue)(scrubbedValue);
+            (onLive ?? onValue)(scrubbedValue as number);
           }}
           onScrubEnd={() => latestLiveEndRef.current?.(latestValueRef.current)}
           min={minValue}
@@ -388,6 +476,18 @@ function PropertyRangeRow({
     </PropertyRow>
   );
 }
+/** 布尔属性行 props：开关状态与切换回调。 */
+interface PropertyBooleanRowProps {
+  label?: string;
+  checked: boolean;
+  onChange(checked: boolean): void;
+  onReset?(): void;
+  disabled?: boolean;
+  title?: string;
+  description?: React.ReactNode;
+}
+
+/** 渲染布尔开关行，返回带标签与重置按钮的开关行。 */
 function PropertyBooleanRow({
   label: label,
   checked: checked,
@@ -396,7 +496,7 @@ function PropertyBooleanRow({
   disabled: isDisabled,
   title: title,
   description: description,
-}: Dynamic) {
+}: PropertyBooleanRowProps) {
   useUiLocale();
   return (
     <PropertyRow
@@ -409,13 +509,36 @@ function PropertyBooleanRow({
     >
       <Switch
         checked={checked}
-        onCheckedChange={(isChecked?) => onChange(isChecked)}
+        onCheckedChange={(isChecked?: boolean) => onChange(isChecked as boolean)}
         aria-label={label}
         disabled={isDisabled}
       />
     </PropertyRow>
   );
 }
+/** 枚举选项：显示文案、可选图标与禁用原因。 */
+interface PropertyEnumChoice {
+  value: string;
+  label: string;
+  icon?: React.ReactNode;
+  title?: string;
+  whyDisabled?: string;
+}
+
+/** 枚举属性行 props：选项、当前值与变更回调。 */
+interface PropertyEnumRowProps {
+  label?: string;
+  options: readonly PropertyEnumChoice[];
+  value?: string;
+  onChange(value: string): void;
+  popupAttrs?: Record<string, unknown>;
+  onReset?(): void;
+  disabled?: boolean;
+  title?: string;
+  description?: React.ReactNode;
+}
+
+/** 渲染枚举属性行：选项多于 4 个用下拉，否则用分段控件。 */
 function PropertyEnumRow({
   label: label,
   options: choices,
@@ -426,7 +549,7 @@ function PropertyEnumRow({
   disabled: isDisabled,
   title: title,
   description: description,
-}: Dynamic) {
+}: PropertyEnumRowProps) {
   useUiLocale();
   let usesDropdown = choices.length > PropertiesRowsLimit;
   return (
@@ -438,15 +561,15 @@ function PropertyEnumRow({
       onReset={onReset}
       onPress={
         usesDropdown
-          ? (element?: Dynamic): Dynamic =>
-              element.querySelector('[data-kit="PropertySelect"]')?.click()
+          ? (element: HTMLElement): void =>
+              element.querySelector<HTMLElement>('[data-kit="PropertySelect"]')?.click()
           : undefined
       }
     >
       {usesDropdown ? (<PropertySelect
           aria-label={label}
           items={choices.map(
-            (option?: Dynamic): Dynamic => ({
+            (option: PropertyEnumChoice): { value: string; label: string } => ({
               value: option.value,
               label: option.label,
             }),
@@ -459,10 +582,17 @@ function PropertyEnumRow({
           aria-label={label}
           fullWidth={
             !choices.every(
-              (option?: Dynamic): Dynamic => option.icon !== undefined,
+              (option: PropertyEnumChoice): boolean => option.icon !== undefined,
             )
           }
-          segments={choices.map((option?: Dynamic): Dynamic => {
+          segments={choices.map((option: PropertyEnumChoice): {
+            value: string;
+            icon?: React.ReactNode;
+            label?: string;
+            tooltip?: string;
+            disabled: boolean;
+            disabledReason?: string;
+          } => {
             let disabledState = {
               disabled: isDisabled || option.whyDisabled !== undefined,
               disabledReason: option.whyDisabled,
@@ -487,6 +617,27 @@ function PropertyEnumRow({
     </PropertyRow>
   );
 }
+/** 选择器属性行 props：选项列表、当前值与可搜索配置。 */
+interface PropertySelectRowProps {
+  label?: string;
+  icon?: React.ReactNode;
+  hint?: string;
+  options: readonly PropertySelectOption[];
+  value?: string | null;
+  onChange(value: string): void;
+  placeholder?: string;
+  popupAttrs?: Record<string, unknown>;
+  searchable?: boolean;
+  searchLabel?: string;
+  onOpenChange?(open: boolean): void;
+  trailing?: React.ReactNode;
+  onReset?(): void;
+  disabled?: boolean;
+  title?: string;
+  description?: React.ReactNode;
+}
+
+/** 渲染下拉选择属性行，返回带标签与选择器的行。 */
 function PropertySelectRow({
   label: label,
   icon: icon,
@@ -504,7 +655,7 @@ function PropertySelectRow({
   disabled: isDisabled,
   title: title,
   description: description,
-}: Dynamic) {
+}: PropertySelectRowProps) {
   useUiLocale();
   return (
     <PropertyRow
@@ -514,8 +665,8 @@ function PropertySelectRow({
       disabled={isDisabled}
       onReset={onReset}
       trailing={trailing}
-      onPress={(element?: Dynamic): Dynamic =>
-        element.querySelector('[data-kit="PropertySelect"]')?.click()
+      onPress={(element: HTMLElement): void =>
+        element.querySelector<HTMLElement>('[data-kit="PropertySelect"]')?.click()
       }
     >
       <PropertySelect
@@ -535,11 +686,19 @@ function PropertySelectRow({
     </PropertyRow>
   );
 }
+/** 色块预览 props：十六进制颜色、透明度百分比与附加类名。 */
+interface ColorWellFaceProps {
+  hex: string | null;
+  alpha?: number;
+  className?: string;
+}
+
+/** 渲染左右两半的色块预览；hex 为 null 时返回空色块。 */
 function ColorWellFace({
   hex: hex,
   alpha = 100,
   className: className,
-}: Dynamic) {
+}: ColorWellFaceProps) {
   useUiLocale();
   return (
     <span
@@ -567,7 +726,12 @@ function ColorWellFace({
     </span>
   );
 }
-function useColorContrast(contrast?: Dynamic, colorText?: Dynamic) {
+/**
+ * 计算前景色与背景清单的对比度结果。
+ * 输入为对比度设置与颜色文本；任一缺失时返回 undefined。
+ * 对比度评估失败时由底层评估函数返回 undefined，不抛错。
+ */
+function useColorContrast(contrast?: unknown, colorText?: string): unknown {
   let contrastKey =
     contrast === undefined ? undefined : JSON.stringify(contrast);
   return (0, reactPropertiesSection.useMemo)(
@@ -578,13 +742,66 @@ function useColorContrast(contrast?: Dynamic, colorText?: Dynamic) {
     [contrastKey, colorText],
   );
 }
+/** 色板来源：作品变量或设计系统色板；string 表示直接色值。 */
+type PropertyColorSwatch = ColorSwatchSource | string;
+
+/** 颜色属性行 props：取色值、色板、对比度与弹层配置。 */
+interface PropertyColorRowProps {
+  label?: string;
+  value?: string;
+  onChange(value?: string): void;
+  onLive?(value: string): void;
+  onLiveEnd?(value?: string): void;
+  swatches?: readonly unknown[];
+  current?: string | null;
+  onSwatch?(swatchName: string): void;
+  fold?: boolean;
+  opaque?: boolean;
+  description?: string;
+  contrast?: unknown;
+  contrastMark?: boolean;
+  placeholder?: string;
+  clearLabel?: string;
+  popupAttrs?: Record<string, unknown>;
+  mixed?: boolean;
+  unset?: boolean;
+  valueName?: string | null;
+  chip?: {
+    text: string;
+    css?: string;
+  };
+  headerTabs?: ColorKindConfig & {
+    colorTab?: string;
+  };
+  panel?: React.ReactNode;
+  closeLabel?: string;
+  popoverTitle?: string;
+  allowNone?: boolean;
+  onNone?(): void;
+  isNone?: boolean;
+  noneDisabledReason?: string;
+  disabled?: boolean;
+  disabledReason?: string;
+  keepFocus?: boolean;
+  editsAreUndoSteps?: boolean;
+  popover?: {
+    anchor?(element: HTMLElement): Element | null | undefined;
+    side?: string;
+  };
+  open?: boolean;
+  onOpenChange?(open: boolean): void;
+  title?: string;
+  testid?: string;
+}
+
+/** 渲染带取色弹层的颜色属性行，返回取色按钮与说明文本。 */
 function PropertyColorRow({
   label: label,
   value: colorValue,
   onChange: onChange,
   onLive: onLive,
   onLiveEnd: onLiveEnd,
-  swatches: swatches,
+  swatches: swatchesInput,
   current: current,
   onSwatch: onSwatch,
   fold: fold,
@@ -616,12 +833,13 @@ function PropertyColorRow({
   onOpenChange: onOpenChange,
   title: title,
   testid: testid,
-}: Dynamic) {
+}: PropertyColorRowProps) {
   useUiLocale();
+  let swatches = swatchesInput as readonly PropertyColorSwatch[] | undefined;
   let [isOpenInternal, setIsOpenInternal] = (0,
     reactPropertiesSection.useState)(false),
     isOpen = open ?? isOpenInternal,
-    setOpen = (nextOpen?: Dynamic): Dynamic => {
+    setOpen = (nextOpen: boolean): void => {
       setIsOpenInternal(nextOpen);
       onOpenChange?.(nextOpen);
     },
@@ -629,7 +847,7 @@ function PropertyColorRow({
       false,
     ),
     openedByKeyboardRef = (0, reactPropertiesSection.useRef)(false),
-    triggerRef = (0, reactPropertiesSection.useRef)(null),
+    triggerRef = (0, reactPropertiesSection.useRef)<HTMLSpanElement | null>(null),
     anchorOf = popover?.anchor,
     getAnchor =
       anchorOf === undefined
@@ -656,7 +874,7 @@ function PropertyColorRow({
       if (current !== undefined) {
         if (current === null) return;
         let matchedSwatch = swatches.find(
-          (swatch?: Dynamic): Dynamic =>
+          (swatch: PropertyColorSwatch): boolean =>
             typeof swatch != "string" &&
             (swatch.name === current ||
               ("picks" in swatch && swatch.picks === current)),
@@ -669,14 +887,14 @@ function PropertyColorRow({
           : undefined;
       }
       let solidHex = parsedColor.solid.toLowerCase();
-      for (let swatch of swatches as Dynamic) {
+      for (let swatch of swatches) {
         let swatchValue =
           typeof swatch == "string"
             ? swatch
             : "value" in swatch
               ? swatch.value
               : swatch.color;
-        if (!PropertiesRowsRgbaPattern.test(swatchValue)) continue;
+        if (!PropertiesRowsRgbaPattern.test(swatchValue as string)) continue;
         let swatchHsva = parseHsvaColor(swatchValue);
         if (
           !(swatchHsva.a < 1) &&
@@ -737,7 +955,7 @@ function PropertyColorRow({
       testid={testid !== undefined ? testid + "-menu" : undefined}
       title={popoverTitle ?? (label)}
       swatches={swatches}
-      current={current}
+      current={current as string | undefined}
       onSwatch={onSwatch}
       fold={fold}
       value={colorValue ?? placeholder ?? "#000000"}
@@ -823,7 +1041,7 @@ function PropertyColorRow({
             }
             aria-describedby={fullDescription !== undefined ? descriptionId : undefined}
             disabled={isDisabled}
-            onClick={(event?: Dynamic): Dynamic => {
+            onClick={(event: React.MouseEvent<HTMLButtonElement>): void => {
               isOpen || (openedByKeyboardRef.current = event.detail === 0);
             }}
             onMouseDown={keepFocus ? PropertiesRowsPreventDefault : undefined}
@@ -899,6 +1117,17 @@ function PropertyColorRow({
     </span>
   );
 }
+/** 十六进制颜色行 props：颜色值、清空回调与透传给颜色行的配置。 */
+interface PropertyHexRowProps
+  extends Omit<PropertyColorRowProps, "value" | "onChange" | "open" | "onOpenChange"> {
+  value?: string;
+  onChange(value?: string): void;
+  adornment?: React.ReactNode;
+  trailing?: React.ReactNode;
+  onReset?(): void;
+}
+
+/** 渲染十六进制颜色行，返回带内联取色弹层的颜色行。 */
 function PropertyHexRow({
   label: label,
   value: hexValue,
@@ -915,7 +1144,7 @@ function PropertyHexRow({
   title: title,
   description: description,
   ...props
-}: Dynamic) {
+}: PropertyHexRowProps) {
   useUiLocale();
   let [isOpen, setIsOpen] = (0,
   reactPropertiesSection.useState)(false);
@@ -934,11 +1163,11 @@ function PropertyHexRow({
       onPress={() => {
         isDisabled || setIsOpen(!isOpen);
       }}
-      onPointerDown={(event?: Dynamic): Dynamic => {
+      onPointerDown={(event: React.PointerEvent<HTMLDivElement>): void => {
         isOpen &&
           !isNestedPropertyControl(
             event.currentTarget,
-            event.target,
+            event.target as Element,
           ) &&
           event.stopPropagation();
       }}

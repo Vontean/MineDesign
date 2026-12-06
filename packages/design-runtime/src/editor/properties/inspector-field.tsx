@@ -1,9 +1,6 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type * as React from "react";
 import { cn } from "../../cds/theme/class-names";
 import { EditorMenu } from "../chrome/context-menu";
 import { ContrastLockup, summarizeContrastResults } from "../color/contrast-ui";
@@ -15,7 +12,7 @@ import { InspectorPropertySchemaBackdropFilterConfig, InspectorPropertySchemaBac
 import { PropertyAlignmentRow, PropertyCssSegmentsRow } from "./alignment-row";
 import { PropertyImageRow } from "./asset-picker";
 import { PropertyBackgroundRow } from "./background-editor";
-import { PropertiesColorRowSizeFillShadowSet, PropertyCssColorRow } from "./color-row";
+import { PropertiesColorRowSizeFillShadowSet, PropertyCssColorRow, type PropertyCssColorRowProps } from "./color-row";
 import { useFieldNumericArrowStep as R_useFieldNumericArrowStep } from "./css-number-row";
 import { PropertyCssEnumRow, PropertyCssTextRow, propertyOptionLabel } from "./css-value-row";
 import { PropertyFontFamilyRow } from "./font-family-row";
@@ -26,16 +23,17 @@ import { PropertyRow } from "./row";
 import { PropertyShadowRow } from "./shadow-row";
 import { PropertySizingRow } from "./sizing-row";
 import { PropertyTransformRow } from "./transform-row";
+import type { PropertyActionItem } from "./primitives";
 import * as jsxPropertiesSizingRow from "react/jsx-runtime";
 import * as reactForPropertyInspectorField from "react";
 
 const PropertiesInspectorFieldPattern = /^\s*\{\{([\s\S]+?)\}\}\s*$/;
 const numericValuePattern = /^-?\d+(\.\d+)?$/;
 const eventPropertyPattern = /^on(-|[A-Z])/;
-const PropertiesInspectorFieldReplace = (cssName?: Dynamic): Dynamic =>
+const PropertiesInspectorFieldReplace = (cssName: string): string =>
   cssName.replace(
     /-([a-z])/g,
-    (match?: Dynamic, letter?: Dynamic): Dynamic => letter.toUpperCase(),
+    (match: string, letter: string): string => letter.toUpperCase(),
   );
 const PropertiesInspectorFieldTest = (name: string) =>
   /^(aria|data)-/.test(name)
@@ -47,15 +45,101 @@ const PropertiesInspectorFieldNameComponentFromSet = new Set([
   "from",
 ]);
 
-function PropertyInspectorField(props?: Dynamic): Dynamic {
+/** 一条属性提交；value 为 null 表示取消该属性。 */
+export interface InspectorFieldCommit {
+  prop: string;
+  value: unknown;
+}
+
+/** 一个属性字段在面板里的当前状态。 */
+export interface InspectorFieldState {
+  prop: string;
+  label?: string;
+  value?: string | null;
+  companionValue?: string | null;
+  fallback?: string | null;
+  varSource?: string;
+  companionVarSource?: string;
+  varPartial?: string;
+  companionVarPartial?: string;
+  disabled?: boolean;
+  mixed?: boolean;
+  companionMixed?: boolean;
+  stale?: boolean;
+  whyDisabled?: string;
+  inheritedFrom?: string;
+  spec?: {
+    editor?: string;
+    options?: string[];
+    optionLabels?: Record<string, string>;
+    boolOnValue?: string;
+    label?: string;
+  };
+  textFill?: {
+    clipped?: boolean;
+    transparentInk?: unknown;
+  };
+  noHug?: boolean;
+  fixedSizeReason?: string;
+  fillNoImageReason?: string;
+  imageUploadOnlyReason?: string;
+  alsoCommit?: InspectorFieldCommit[];
+  alsoCommitOnClear?: InspectorFieldCommit[];
+}
+
+/** 属性字段编排器接收的回调与行级覆盖。 */
+export interface PropertyInspectorFieldProps {
+  state: InspectorFieldState;
+  onCommit(prop: string, value: unknown): void;
+  onCommitMany?(commits: InspectorFieldCommit[]): void;
+  onRemoveRow?(): void;
+  extraMenuItems?: PropertyActionItem[];
+  trailing?: React.ReactNode;
+  onPickImageFile?: (file: File) => void;
+  [key: string]: unknown;
+}
+
+interface TextContrastState {
+  ink: string;
+  against: unknown;
+  role: unknown;
+}
+
+interface InspectorMenuEntry {
+  label: React.ReactNode;
+  onSelect?: () => void;
+  disabled?: boolean;
+  variant?: "default" | "danger";
+}
+
+interface RowShell {
+  label?: string;
+  "data-testid"?: string;
+  title?: string;
+  description?: string;
+  onReset?: () => void;
+  trailing?: React.ReactNode;
+  resetLabel?: string;
+  onContextMenu?: (event: React.MouseEvent<HTMLElement>) => void;
+}
+
+function PropertyInspectorField(props: PropertyInspectorFieldProps): React.ReactNode {
   useUiLocale();
-  let [menuPosition, setMenuPosition]: Dynamic = (0,
-    reactForPropertyInspectorField.useState)(null),
-    { textContrast: textContrast = null }: Dynamic = useInspectorContext(),
-    [isEditingAsText, setIsEditingAsText]: Dynamic = (0,
-    reactForPropertyInspectorField.useState)(false),
-    isInherited: Dynamic = isInheritedInspectorField(props.state),
-    effectiveProps: Dynamic =
+  let [menuPosition, setMenuPosition] = (0,
+    reactForPropertyInspectorField.useState)(null) as [
+    { x: number; y: number } | null,
+    React.Dispatch<React.SetStateAction<{ x: number; y: number } | null>>,
+  ],
+    { textContrast: textContrast = null } = useInspectorContext() as {
+      textContrast?: TextContrastState | null;
+    },
+    [isEditingAsText, setIsEditingAsText] = (0,
+    reactForPropertyInspectorField.useState)(false) as [
+    boolean,
+    React.Dispatch<React.SetStateAction<boolean>>,
+  ],
+    isInherited: boolean = isInheritedInspectorField(props.state),
+    effectiveProps: PropertyInspectorFieldProps =
       isInherited &&
       !props.state.stale &&
       (isEditingAsText ||
@@ -64,45 +148,45 @@ function PropertyInspectorField(props?: Dynamic): Dynamic {
         ))
         ? {
             ...props,
-            state: inheritedFieldForEdit(props.state),
+            state: inheritedFieldForEdit(props.state) as InspectorFieldState,
           }
         : props,
-    { state: fieldState }: Dynamic = effectiveProps,
-    shouldRefocusRef: Dynamic = (0, reactForPropertyInspectorField.useRef)(
+    { state: fieldState } = effectiveProps,
+    shouldRefocusRef = (0, reactForPropertyInspectorField.useRef)(
       false,
     );
-  (0, reactForPropertyInspectorField.useEffect)((): Dynamic => {
+  (0, reactForPropertyInspectorField.useEffect)((): (() => void) | void => {
     if (!isEditingAsText && !shouldRefocusRef.current) return;
-    let shouldRefocus: Dynamic = shouldRefocusRef.current;
+    let shouldRefocus: boolean = shouldRefocusRef.current;
     shouldRefocusRef.current = false;
-    let focusInput: Dynamic = (): Dynamic => {
-      let fieldElement: Dynamic = (document as Dynamic).querySelector(
+    let focusInput = (): void => {
+      let fieldElement = document.querySelector(
           `[data-testid="dc-prop-${fieldState.prop.replace(/["\\]/g, "\\$&")}"]`,
         ),
-        activeElement: Dynamic = (document as Dynamic).activeElement;
+        activeElement = document.activeElement;
       if (
         shouldRefocus &&
         activeElement &&
-        activeElement !== (document as Dynamic).body &&
+        activeElement !== document.body &&
         !fieldElement?.contains(activeElement)
       )
         return;
-      let inputElement: Dynamic = fieldElement?.querySelector(
+      let inputElement = fieldElement?.querySelector(
         'input:not([aria-hidden="true"])',
-      );
+      ) as HTMLInputElement | null;
       inputElement?.focus();
       inputElement?.select();
     };
     if (!shouldRefocus) return focusInput();
-    let focusTimer: Dynamic = setTimeout(focusInput, 0);
-    return (): Dynamic => clearTimeout(focusTimer);
+    let focusTimer = setTimeout(focusInput, 0);
+    return (): void => clearTimeout(focusTimer);
   }, [isEditingAsText, fieldState.prop]);
-  let { alsoCommit: alsoCommit, alsoCommitOnClear: alsoCommitOnClear }: Dynamic = fieldState,
-    { onCommit: onCommit, onCommitMany: onCommitMany }: Dynamic = effectiveProps,
-    commitProp: Dynamic = (0,
+  let { alsoCommit: alsoCommit, alsoCommitOnClear: alsoCommitOnClear } = fieldState,
+    { onCommit: onCommit, onCommitMany: onCommitMany } = effectiveProps,
+    commitProp = (0,
     reactForPropertyInspectorField.useCallback)(
-      (prop?: Dynamic, nextValue?: Dynamic): Dynamic => {
-        let prefixedProp: Dynamic =
+      (prop: string, nextValue: unknown): void => {
+        let prefixedProp: string | undefined =
             prop === fieldState.prop &&
             Object.hasOwn(
               InspectorPropertySchemaBackdropFilterConfig,
@@ -110,7 +194,7 @@ function PropertyInspectorField(props?: Dynamic): Dynamic {
             )
               ? InspectorPropertySchemaBackdropFilterConfig[prop]
               : undefined,
-          extraCommits: Dynamic = [
+          extraCommits: InspectorFieldCommit[] = [
             ...(prefixedProp
               ? [
                   {
@@ -137,22 +221,22 @@ function PropertyInspectorField(props?: Dynamic): Dynamic {
                 value: nextValue,
               },
               ...extraCommits,
-            ] as Dynamic)
+            ])
               onCommit(commit.prop, commit.value);
         } else onCommit(prop, nextValue);
       },
       [alsoCommit, alsoCommitOnClear, onCommit, onCommitMany, fieldState.prop],
     ),
-    copyDeclaration: Dynamic = (0,
-    reactForPropertyInspectorField.useCallback)((): Dynamic => {
-      let declarationValue: Dynamic = fieldState.mixed
+    copyDeclaration = (0,
+    reactForPropertyInspectorField.useCallback)((): void => {
+      let declarationValue: string = fieldState.mixed
         ? ""
         : (fieldState.varSource ?? fieldState.value ?? fieldState.fallback ?? "");
       navigator.clipboard
         ?.writeText(`${fieldState.prop}: ${declarationValue};`)
-        .catch((): Dynamic => {});
+        .catch((): void => {});
     }, [fieldState]),
-    companionProp: Dynamic = Object.hasOwn(
+    companionProp: string | null = Object.hasOwn(
       InspectorPropertySchemaBackgroundFontWeightFontStyleConfig,
       fieldState.prop,
     )
@@ -160,7 +244,7 @@ function PropertyInspectorField(props?: Dynamic): Dynamic {
           fieldState.prop
         ]
       : null,
-    unsetProperty: Dynamic = (): Dynamic => {
+    unsetProperty = (): void => {
       setIsEditingAsText(false);
       companionProp
         ? commitMany([
@@ -175,7 +259,7 @@ function PropertyInspectorField(props?: Dynamic): Dynamic {
           ])
         : commitProp(fieldState.prop, null);
     },
-    hasValue: Dynamic =
+    hasValue: boolean =
       (((fieldState.value != null && fieldState.value !== "") ||
         (companionProp != null &&
           fieldState.companionValue != null &&
@@ -183,9 +267,9 @@ function PropertyInspectorField(props?: Dynamic): Dynamic {
         !isInherited) ||
       (!!fieldState.mixed && !fieldState.inheritedFrom) ||
       !!fieldState.companionMixed,
-    isHeadProp: Dynamic =
+    isHeadProp: boolean =
       fieldState.prop === "__headStart" || fieldState.prop === "__headEnd",
-    menuItems: Dynamic = isHeadProp
+    menuItems: Array<InspectorMenuEntry | "separator"> = isHeadProp
       ? []
       : [
           {
@@ -195,7 +279,7 @@ function PropertyInspectorField(props?: Dynamic): Dynamic {
           },
           {
             get label() { return uiMessage("inspector.inspectorField.editAsText"); },
-            onSelect: (): Dynamic => setIsEditingAsText(true),
+            onSelect: (): void => setIsEditingAsText(true),
             disabled: !!fieldState.disabled,
           },
           {
@@ -204,14 +288,14 @@ function PropertyInspectorField(props?: Dynamic): Dynamic {
           },
           ...((effectiveProps.onRemoveRow && !isInherited && !fieldState.disabled) ||
           effectiveProps.extraMenuItems?.length
-            ? ["separator"]
+            ? (["separator"] as const)
             : []),
           ...(effectiveProps.onRemoveRow && !isInherited && !fieldState.disabled
             ? [
                 {
                   get label() { return uiMessage("inspector.inspectorField.removeRow"); },
-                  variant: "danger",
-                  onSelect: (): Dynamic => {
+                  variant: "danger" as const,
+                  onSelect: (): void => {
                     hasValue && unsetProperty();
                     effectiveProps.onRemoveRow?.();
                   },
@@ -220,36 +304,36 @@ function PropertyInspectorField(props?: Dynamic): Dynamic {
             : []),
           ...(effectiveProps.extraMenuItems ?? []),
         ],
-    commitMany: Dynamic = (0,
+    commitMany = (0,
     reactForPropertyInspectorField.useCallback)(
-      (commits?: Dynamic): Dynamic => {
-        let leftoverCommits: Dynamic = (
-            commits.some((commit?: Dynamic): Dynamic => commit.value != null)
+      (commits: InspectorFieldCommit[]): void => {
+        let leftoverCommits: InspectorFieldCommit[] = (
+            commits.some((commit) => commit.value != null)
               ? (alsoCommit ?? [])
               : []
           ).filter(
-            (leftover?: Dynamic): Dynamic =>
+            (leftover) =>
               !commits.some(
-                (commit?: Dynamic): Dynamic => commit.prop === leftover.prop,
+                (commit) => commit.prop === leftover.prop,
               ),
           ),
-          allCommits: Dynamic = [...commits, ...leftoverCommits];
+          allCommits: InspectorFieldCommit[] = [...commits, ...leftoverCommits];
         if (onCommitMany) onCommitMany(allCommits);
         else
-          for (let commit of allCommits as Dynamic)
+          for (let commit of allCommits)
             onCommit(commit.prop, commit.value);
       },
       [alsoCommit, onCommitMany, onCommit],
     ),
-    resetHandler: Dynamic =
+    resetHandler: (() => void) | undefined =
       (hasValue && !fieldState.disabled && fieldState.prop !== "__text" && !isHeadProp) ||
       (effectiveProps.onRemoveRow && !fieldState.disabled && !isInherited)
-        ? (): Dynamic => {
+        ? (): void => {
             hasValue && unsetProperty();
             effectiveProps.onRemoveRow?.();
           }
         : undefined,
-    rowShell: Dynamic = {
+    rowShell: RowShell = {
       label: fieldState.label || undefined,
       "data-testid": `dc-prop-${fieldState.prop}`,
       title:
@@ -268,7 +352,7 @@ function PropertyInspectorField(props?: Dynamic): Dynamic {
         : uiMessage("inspector.inspectorField.unsetUseInherited", { label: String(fieldState.label) }),
       onContextMenu: isHeadProp
         ? undefined
-        : (event?: Dynamic): Dynamic => {
+        : (event: React.MouseEvent<HTMLElement>): void => {
             event.preventDefault();
             setMenuPosition({
               x: event.clientX,
@@ -276,16 +360,16 @@ function PropertyInspectorField(props?: Dynamic): Dynamic {
             });
           },
     },
-    rowProps: Dynamic = {
+    rowProps: PropertyCssColorRowProps & Record<string, unknown> = {
       ...effectiveProps,
       onCommit:
         isEditingAsText && fieldState.spec?.editor === "number"
-          ? (prop?: Dynamic, nextValue?: Dynamic): Dynamic => {
+          ? (prop: string, nextValue: unknown): void => {
               commitProp(prop, nextValue);
               prop === fieldState.prop &&
                 (nextValue == null ||
                   parseCssNumber(nextValue) != null) &&
-                setTimeout((): Dynamic => {
+                setTimeout((): void => {
                   shouldRefocusRef.current = true;
                   setIsEditingAsText(false);
                 }, 0);
@@ -294,20 +378,20 @@ function PropertyInspectorField(props?: Dynamic): Dynamic {
       onCommitMany: commitMany,
       shell: rowShell,
     },
-    { isLiteral: isLiteral }: Dynamic = inspectorFieldDisplay(
+    { isLiteral: isLiteral } = inspectorFieldDisplay(
       props.state,
     ),
-    currentValue: Dynamic = props.state.value,
-    editorKind: Dynamic = isEditingAsText ? "string" : (fieldState.spec?.editor ?? "string"),
-    row: Dynamic;
+    currentValue = props.state.value,
+    editorKind: string = isEditingAsText ? "string" : (fieldState.spec?.editor ?? "string"),
+    row: React.ReactNode;
   if (fieldState.stale && !isEditingAsText) {
-    let displayValue: Dynamic =
+    let displayValue: string =
         fieldState.varSource ?? (fieldState.value || fieldState.companionValue || ""),
-      isKnownOption: Dynamic =
+      isKnownOption: boolean =
         !!fieldState.spec?.options?.includes(displayValue) ||
         (fieldState.spec?.optionLabels != null &&
           Object.hasOwn(fieldState.spec.optionLabels, displayValue)),
-      staleLabel: Dynamic = fieldState.mixed
+      staleLabel: string = fieldState.mixed
         ? "Mixed"
         : isKnownOption
           ? propertyOptionLabel(fieldState.spec, displayValue)
@@ -332,7 +416,7 @@ function PropertyInspectorField(props?: Dynamic): Dynamic {
         </PropertyRow>
         <EditorMenu
           at={menuPosition}
-          onClose={(): Dynamic => setMenuPosition(null)}
+          onClose={(): void => setMenuPosition(null)}
           items={menuItems}
           minWidth={170}
           label={uiMessage("inspector.inspectorField.actions", { label: String(fieldState.label || (fieldState.prop)) })}
@@ -342,10 +426,10 @@ function PropertyInspectorField(props?: Dynamic): Dynamic {
   }
   switch (editorKind) {
     case "bool": {
-      let boolText: Dynamic = fieldState.mixed ? "" : (fieldState.value ?? "").trim(),
-        boolOnValue: Dynamic = fieldState.spec?.boolOnValue;
+      let boolText: string = fieldState.mixed ? "" : (fieldState.value ?? "").trim(),
+        boolOnValue: string | undefined = fieldState.spec?.boolOnValue;
       if (boolOnValue) {
-        let effectiveText: Dynamic =
+        let effectiveText: string =
           boolText || (fieldState.mixed ? "" : (fieldState.fallback ?? "").trim());
         row = (
           <PropertyToggleRow
@@ -353,20 +437,20 @@ function PropertyInspectorField(props?: Dynamic): Dynamic {
             label={fieldState.label}
             on={effectiveText.toLowerCase() === boolOnValue.toLowerCase()}
             disabled={fieldState.disabled}
-            onToggle={(isOn?: Dynamic): Dynamic =>
+            onToggle={(isOn: boolean): void =>
               commitProp(fieldState.prop, isOn ? boolOnValue : null)
             }
           />
         );
       } else {
-        let offValue: Dynamic = fieldState.spec?.options?.[0] ?? "none";
+        let offValue: string = fieldState.spec?.options?.[0] ?? "none";
         row = (
           <PropertyToggleRow
             shell={rowShell}
             label={fieldState.label}
             on={boolText !== offValue}
             disabled={fieldState.disabled}
-            onToggle={(isOn?: Dynamic): Dynamic =>
+            onToggle={(isOn: boolean): void =>
               commitProp(fieldState.prop, isOn ? null : offValue)
             }
           />
@@ -390,7 +474,7 @@ function PropertyInspectorField(props?: Dynamic): Dynamic {
         row = <PropertyCssColorRow {...rowProps} />;
         break;
       }
-      let contrastSpec: Dynamic =
+      let contrastSpec: { against: unknown; role: unknown } | undefined =
           textContrast &&
           !fieldState.mixed &&
           !fieldState.disabled &&
@@ -401,15 +485,15 @@ function PropertyInspectorField(props?: Dynamic): Dynamic {
                 role: textContrast.role,
               }
             : undefined,
-        contrastResults: Dynamic =
+        contrastResults: unknown =
           textContrast && contrastSpec !== undefined
             ? evaluateColorContrast(textContrast.ink, contrastSpec)
             : undefined,
-        contrastSentence: Dynamic =
+        contrastSentence: string | undefined =
           contrastResults === undefined
             ? undefined
             : summarizeContrastResults(contrastResults).sentence,
-        colorRow: Dynamic = (
+        colorRow: React.ReactNode = (
           <PropertyRow
             {...rowShell}
             description={
@@ -532,7 +616,7 @@ function PropertyInspectorField(props?: Dynamic): Dynamic {
             value={fieldState.mixed ? null : fieldState.value}
             mixed={fieldState.mixed}
             disabled={fieldState.disabled}
-            onCommit={(nextValue?: Dynamic): Dynamic =>
+            onCommit={(nextValue?: unknown): void =>
               commitProp(fieldState.prop, nextValue)
             }
             onPickFile={effectiveProps.onPickImageFile}
@@ -555,10 +639,10 @@ function PropertyInspectorField(props?: Dynamic): Dynamic {
           fixedOnlyReason={fieldState.fixedSizeReason}
           onCommitMany={
             fieldState.inheritedFrom
-              ? (commits?: Dynamic): Dynamic =>
+              ? (commits: InspectorFieldCommit[]): void =>
                   commitMany(
                     commits.map(
-                      (commit?: Dynamic): Dynamic =>
+                      (commit) =>
                         commit.prop === fieldState.prop && commit.value == null
                           ? {
                               ...commit,
@@ -581,7 +665,7 @@ function PropertyInspectorField(props?: Dynamic): Dynamic {
       {row}
       <EditorMenu
         at={menuPosition}
-        onClose={(): Dynamic => setMenuPosition(null)}
+        onClose={(): void => setMenuPosition(null)}
         items={menuItems}
         minWidth={170}
         label={uiMessage("inspector.inspectorField.actions", { label: String(fieldState.label || (fieldState.prop)) })}

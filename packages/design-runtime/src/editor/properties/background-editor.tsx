@@ -1,9 +1,6 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type * as React from "react";
 import { cn } from "../../cds/theme/class-names";
 import { resolveColorTokenValue } from "../accessibility/announcements";
 import { ColorValue } from "../color/contrast-copy";
@@ -20,17 +17,60 @@ import { NumericInput } from "./numeric-input";
 import { PropertyColorWell, PropertyPickerButton } from "./primitives";
 import { PropertyRow } from "./row";
 import { PropertySelect } from "./select";
-import { artboardColorSwatchGroup, matchArtboardColorToken, TokenColorPicker } from "./token-color-picker";
+import { artboardColorSwatchGroup, matchArtboardColorToken, TokenColorPicker, type ColorToken } from "./token-color-picker";
 import { sanitizeCssBackground } from "../../platform/css-sanitization";
 import * as reactForUseBackgroundEditor from "react";
 import * as jsxForUseBackgroundEditor from "react/jsx-runtime";
 
-const PropertiesBackgroundEditorItems: unknown[] = [];
+const PropertiesBackgroundEditorItems: readonly ColorToken[] = [];
+
+/** 背景 / 文字填充写回的一条样式属性。 */
+export interface BackgroundEdit {
+  prop: string;
+  value: unknown;
+}
+
+interface GradientStop {
+  color?: string;
+  swatch?: string;
+  pos?: number;
+  raw?: string;
+  opaque?: boolean;
+  locked?: boolean;
+  hint?: boolean;
+  [key: string]: unknown;
+}
+
+interface GradientValue {
+  angle: number;
+  radial?: boolean;
+  shape?: string;
+  stops: string[];
+  [key: string]: unknown;
+}
+
+interface TextFillValue {
+  clipped?: boolean;
+  layer?: string | null;
+  computedLayer?: string | null;
+  size?: string;
+  inlineClip?: boolean;
+  transparentInk?: unknown;
+  [key: string]: unknown;
+}
+
+interface BackgroundWriter {
+  commit(edits: BackgroundEdit[]): void;
+  live?(edits: BackgroundEdit[]): void;
+  settle?(): void;
+}
+
+type PropertySelectTriggerProps = React.ComponentProps<typeof PropertyPickerButton>;
 
 function PropertySelectTrigger({
   className: className,
   ...props
-}: Dynamic) {
+}: PropertySelectTriggerProps) {
   useUiLocale();
   return (
     <PropertyPickerButton
@@ -39,7 +79,7 @@ function PropertySelectTrigger({
     />
   );
 }
-function CssColorWell({ css: css }: Dynamic) {
+function CssColorWell({ css: css }: { css?: string }) {
   useUiLocale();
   return (
     <PropertyColorWell
@@ -47,6 +87,16 @@ function CssColorWell({ css: css }: Dynamic) {
     />
   );
 }
+interface AuthoredColorPickerProps {
+  value?: string;
+  authoredValue?: string;
+  seed?: string;
+  onChange(color?: string): void;
+  disabled?: boolean;
+  plain?: boolean;
+  [key: string]: unknown;
+}
+
 function AuthoredColorPicker({
   value: value,
   authoredValue: authoredValue,
@@ -55,13 +105,17 @@ function AuthoredColorPicker({
   disabled: disabled,
   plain = false,
   ...props
-}: Dynamic) {
+}: AuthoredColorPickerProps) {
   useUiLocale();
   let {
       dsColorTokens: dsColorTokens,
       artboardColors: artboardColors,
       iframeDefinedVars: iframeDefinedVars,
-    } = useInspectorContext(),
+    } = useInspectorContext() as {
+      dsColorTokens: ColorToken[];
+      artboardColors: readonly string[];
+      iframeDefinedVars: ReadonlySet<string>;
+    },
     [swatchGroup] = (0, reactForUseBackgroundEditor.useState)(
       () =>
         plain ? undefined : artboardColorSwatchGroup(artboardColors),
@@ -73,13 +127,27 @@ function AuthoredColorPicker({
       authoredValue={authoredValue}
       unset={!value}
       onChange={onChange}
-      tokens={plain ? PropertiesBackgroundEditorItems : dsColorTokens}
+      tokens={(plain ? PropertiesBackgroundEditorItems : dsColorTokens) as readonly ColorToken[]}
       context={swatchGroup}
       iframeDefinedVars={plain ? undefined : iframeDefinedVars}
       title={ColorValue}
     />
   );
 }
+interface CssNumericPopupInputProps {
+  name: string;
+  prefix?: React.ReactNode;
+  unit?: string;
+  ownUnit?: string;
+  value: number;
+  shown?: number | null;
+  min?: number;
+  max?: number;
+  steppers?: boolean;
+  disabled?: boolean;
+  onChange(value: number): void;
+}
+
 function CssNumericPopupInput({
   name: name,
   prefix: prefix,
@@ -92,17 +160,20 @@ function CssNumericPopupInput({
   steppers = true,
   disabled: disabled,
   onChange: onChange,
-}: Dynamic) {
+}: CssNumericPopupInputProps) {
   useUiLocale();
   let [draftValue, setDraftValue] = (0,
-    reactForUseBackgroundEditor.useState)(null),
+    reactForUseBackgroundEditor.useState)(null) as [
+      number | null,
+      React.Dispatch<React.SetStateAction<number | null>>,
+    ],
     scrub = useStyleCommitScrub(
-      (nextValue?: Dynamic): Dynamic => {
+      (nextValue: number): void => {
         setDraftValue(nextValue);
         onChange(nextValue);
       },
     ),
-    currentValue = Number.isFinite(value) ? value : 0;
+    currentValue: number = Number.isFinite(value) ? value : 0;
   return (
     <NumericInput
       value={draftValue ?? shown ?? currentValue}
@@ -115,7 +186,7 @@ function CssNumericPopupInput({
       steppers={steppers}
       disabled={disabled}
       aria-label={name}
-      onValue={(nextValue?: Dynamic): Dynamic => {
+      onValue={(nextValue?: number): void => {
         nextValue === undefined || nextValue === currentValue || onChange(nextValue);
       }}
       onScrub={scrub.onScrub}
@@ -126,6 +197,18 @@ function CssNumericPopupInput({
     />
   );
 }
+interface CssNumericPopupRowProps {
+  label: string;
+  value: number;
+  unit?: string;
+  ownUnit?: string;
+  min?: number;
+  max?: number;
+  steppers?: boolean;
+  disabled?: boolean;
+  onChange(value: number): void;
+}
+
 function CssNumericPopupRow({
   label: label,
   value: value,
@@ -136,14 +219,14 @@ function CssNumericPopupRow({
   steppers: steppers,
   disabled: disabled,
   onChange: onChange,
-}: Dynamic) {
+}: CssNumericPopupRowProps) {
   useUiLocale();
   let { start: startScrub, live: liveValue } = useLiveStyleScrub({
     value: Number.isFinite(value) ? value : 0,
     min: min,
     max: max,
     disabled: disabled,
-    onScrub: (rawValue?: Dynamic): Dynamic => onChange(Math.round(rawValue)),
+    onScrub: (rawValue: number): void => onChange(Math.round(rawValue)),
   });
   return (
     <PropertyRow
@@ -172,6 +255,50 @@ function CssNumericPopupRow({
     </PropertyRow>
   );
 }
+export interface BackgroundEditorOptions {
+  value?: string | null;
+  companionValue?: string | null;
+  companionAuthored?: string;
+  valueAuthored?: string;
+  varPartial?: boolean | string;
+  companionVarPartial?: boolean | string;
+  fallback?: string | null;
+  disabled?: boolean;
+  mixed?: boolean;
+  inherited?: boolean;
+  noImageReason?: string;
+  textFill?: TextFillValue;
+  varSource?: string;
+  writer: BackgroundWriter;
+  open: boolean;
+  tokens: readonly unknown[];
+  definedVars?: ReadonlySet<string>;
+}
+
+export interface BackgroundEditorState {
+  mode: string;
+  tab: string;
+  kind: {
+    value: string;
+    options: Array<{ value: string; label?: string; disabledReason?: string }>;
+    onChange(nextMode: string): void;
+    disabled?: boolean;
+  };
+  face: React.ReactNode;
+  solid: string;
+  solidCss: string | undefined;
+  solidAuthored: string | undefined;
+  fallbackColor: string | undefined;
+  setSolid(color?: string, shouldClearPendingMode?: boolean): void;
+  solidEdits(color?: string): BackgroundEdit[];
+  imageUrl: string | null;
+  previewCss: string | undefined;
+  summary: string;
+  summaryMain: string;
+  summaryAlpha: number | undefined;
+  endSession(): void;
+}
+
 function useBackgroundEditor({
   value: value,
   companionValue: companionValue,
@@ -190,64 +317,67 @@ function useBackgroundEditor({
   open: open,
   tokens: tokens,
   definedVars: definedVars,
-}: Dynamic): Dynamic {
-  let commit: Dynamic = writer.commit,
-    [selectedStopIndex, setSelectedStopIndex]: Dynamic = (0,
+}: BackgroundEditorOptions): BackgroundEditorState {
+  let commit = writer.commit,
+    [selectedStopIndex, setSelectedStopIndex] = (0,
     reactForUseBackgroundEditor.useState)(0),
-    [pendingMode, setPendingMode]: Dynamic = (0,
-    reactForUseBackgroundEditor.useState)(null),
-    isTextFill: Dynamic = textFill !== undefined,
-    layerCss: Dynamic = isTextFill
-      ? textFill.clipped
-        ? (textFill.layer ?? textFill.computedLayer ?? "")
+    [pendingMode, setPendingMode] = (0,
+    reactForUseBackgroundEditor.useState)(null) as [
+      string | null,
+      React.Dispatch<React.SetStateAction<string | null>>,
+    ],
+    isTextFill: boolean = textFill !== undefined,
+    layerCss: string = isTextFill
+      ? textFill!.clipped
+        ? (textFill!.layer ?? textFill!.computedLayer ?? "")
         : ""
       : (value ?? ""),
-    solidColorValue: Dynamic = isTextFill ? (value ?? "") : (companionValue ?? ""),
-    gradient: Dynamic = parseCssGradient(layerCss),
-    imageUrl: Dynamic =
+    solidColorValue: string = isTextFill ? (value ?? "") : (companionValue ?? ""),
+    gradient = parseCssGradient(layerCss) as GradientValue | null,
+    imageUrl: string | null =
       /url\("((?:[^"\\]|\\.)*)"\)/
         .exec(layerCss)?.[1]
         ?.replace(/\\(.)/g, "$1") ??
       /url\((['"]?)([^'")]+)\1\)/.exec(layerCss)?.[2] ??
       null,
-    strippedLayerCss: Dynamic = layerCss;
+    strippedLayerCss: string = layerCss;
   for (
-    let index: Dynamic = 0;
+    let index = 0;
     index < 8 && /\([^()]*\)/.test(strippedLayerCss);
     index++
   )
     strippedLayerCss = strippedLayerCss.replace(/[\w-]*\([^()]*\)/g, "");
-  let layerSize: Dynamic =
+  let layerSize: string | undefined =
       /\/\s*([^;,]+?)(?:\s+(?:no-repeat|repeat|repeat-[xy]|space|round)\b)?\s*(?:,|$)/i
         .exec(strippedLayerCss)?.[1]
         ?.trim(),
-    imageSize: Dynamic =
-      (isTextFill ? textFill.size?.trim().toLowerCase() : undefined) ??
+    imageSize: string =
+      (isTextFill ? textFill!.size?.trim().toLowerCase() : undefined) ??
       layerSize?.toLowerCase() ??
       (isTextFill ? "cover" : "auto"),
-    presetImageSize: Dynamic = /^(cover|contain|auto)$/i.test(imageSize)
+    presetImageSize: string | null = /^(cover|contain|auto)$/i.test(imageSize)
       ? imageSize
       : null,
-    detectedMode: Dynamic = imageUrl
+    detectedMode: string = imageUrl
       ? "image"
       : gradient
         ? "gradient"
         : layerCss || solidColorValue
           ? "color"
           : "none",
-    [previousDetectedMode, setPreviousDetectedMode]: Dynamic = (0,
+    [previousDetectedMode, setPreviousDetectedMode] = (0,
     reactForUseBackgroundEditor.useState)(detectedMode);
   previousDetectedMode !== detectedMode &&
     (setPreviousDetectedMode(detectedMode), pendingMode !== null && pendingMode !== "image" && setPendingMode(null));
-  let mode: Dynamic = pendingMode ?? detectedMode,
-    solid: Dynamic = isTextFill
+  let mode: string = pendingMode ?? detectedMode,
+    solid: string = isTextFill
       ? solidColorValue
       : solidColorValue || (gradient ? "" : layerCss) || "",
-    lastGradientRef: Dynamic = (0, reactForUseBackgroundEditor.useRef)(null);
+    lastGradientRef = (0, reactForUseBackgroundEditor.useRef)(null) as React.MutableRefObject<GradientValue | null>;
   open && gradient && (lastGradientRef.current = gradient);
-  let radialMemoryRef: Dynamic = (0, reactForUseBackgroundEditor.useRef)({}),
-    angleScrub: Dynamic = useStyleCommitScrub(
-      (angle?: Dynamic): Dynamic => {
+  let radialMemoryRef = (0, reactForUseBackgroundEditor.useRef)({} as { angle?: number; shape?: string }),
+    angleScrub = useStyleCommitScrub(
+      (angle: number): void => {
         gradient &&
           commitGradient({
             ...gradient,
@@ -255,19 +385,19 @@ function useBackgroundEditor({
           });
       },
     ),
-    fallbackColor: Dynamic =
+    fallbackColor: string | undefined =
       fallback &&
       fallback !== "rgba(0, 0, 0, 0)" &&
       fallback !== "transparent" &&
       classifyStyleValue(fallback).kind === "literal"
         ? fallback
         : undefined,
-    kind: Dynamic = classifyStyleValue(solid).kind,
-    solidCss: Dynamic =
+    kind: string = classifyStyleValue(solid).kind,
+    solidCss: string | undefined =
       kind === "literal"
         ? solid
         : resolveColorTokenValue(solid, tokens),
-    previewCss: Dynamic = mixed
+    previewCss: string | undefined = mixed
       ? undefined
       : gradient
         ? serializeCssGradient(gradient)
@@ -277,7 +407,7 @@ function useBackgroundEditor({
             (mode === "none" || (mode === "color" && kind !== "literal")
               ? fallbackColor
               : undefined)),
-    summaryLabel: Dynamic = mixed
+    summaryLabel: string = mixed
       ? "Mixed"
       : mode === "none"
         ? fallbackColor
@@ -290,12 +420,12 @@ function useBackgroundEditor({
           : mode === "image"
             ? "Image"
             : describeColorValue(solid),
-    solidAuthoredSource: Dynamic = isTextFill
+    solidAuthoredSource: string | undefined = isTextFill
       ? (varSource ?? valueAuthored)
       : solidColorValue
         ? companionAuthored
         : valueAuthored,
-    tokenSourceValue: Dynamic = mixed
+    tokenSourceValue: string | undefined = mixed
       ? undefined
       : mode === "color"
         ? (((isTextFill || !solidColorValue ? varPartial : companionVarPartial) === true
@@ -304,48 +434,51 @@ function useBackgroundEditor({
         : mode === "none"
           ? ((varPartial === true ? undefined : varSource) ?? fallbackColor)
           : undefined,
-    matchedToken: Dynamic = (0, reactForUseBackgroundEditor.useMemo)(
-      (): Dynamic =>
-        matchArtboardColorToken(tokenSourceValue, tokens, definedVars),
+    matchedToken = (0, reactForUseBackgroundEditor.useMemo)(
+      (): string | undefined =>
+        matchArtboardColorToken(tokenSourceValue, tokens as readonly ColorToken[], definedVars),
       [tokenSourceValue, tokens, definedVars],
     ),
-    { main: summaryMain, alphaPct: summaryAlpha }: Dynamic = splitColorAlpha(matchedToken ?? summaryLabel),
-    inkResetEdits: Dynamic =
-      isTextFill && textFill.transparentInk !== undefined
+    { main: summaryMain, alphaPct: summaryAlpha } = splitColorAlpha(matchedToken ?? summaryLabel) as {
+      main: string;
+      alphaPct: number | undefined;
+    },
+    inkResetEdits: BackgroundEdit[] =
+      isTextFill && textFill!.transparentInk !== undefined
         ? [
             {
               prop: "color",
-              value: textFill.transparentInk === "inline" ? null : "inherit",
+              value: textFill!.transparentInk === "inline" ? null : "inherit",
             },
           ]
         : [],
-    clearTextFillEdits: Dynamic =
-      !isTextFill || !textFill.clipped
+    clearTextFillEdits: BackgroundEdit[] =
+      !isTextFill || !textFill!.clipped
         ? []
         : [
             {
               prop: "background",
               value:
-                textFill.inlineClip && textFill.layer !== null
+                textFill!.inlineClip && textFill!.layer !== null
                   ? null
                   : "none",
             },
             ...InspectorPropertySchemaItems.map(
-              (propName?: Dynamic): Dynamic => ({
+              (propName: string): BackgroundEdit => ({
                 prop: propName,
                 value:
-                  propName === "-webkit-text-fill-color" && !textFill.inlineClip
+                  propName === "-webkit-text-fill-color" && !textFill!.inlineClip
                     ? "currentcolor"
                     : null,
               }),
             ),
             ...inkResetEdits,
           ],
-    buildSolidEdits: Dynamic = (color?: Dynamic): Dynamic =>
+    buildSolidEdits = (color?: string): BackgroundEdit[] =>
       isTextFill
         ? [
             ...clearTextFillEdits.filter(
-              (edit?: Dynamic): Dynamic => edit.prop !== "color",
+              (edit) => edit.prop !== "color",
             ),
             {
               prop: "color",
@@ -362,9 +495,9 @@ function useBackgroundEditor({
               value: null,
             },
           ],
-    commitSolid: Dynamic = (color?: Dynamic): Dynamic =>
+    commitSolid = (color?: string): void =>
       commit(buildSolidEdits(color)),
-    buildGradientEdits: Dynamic = (nextGradient?: Dynamic): Dynamic =>
+    buildGradientEdits = (nextGradient: GradientValue): BackgroundEdit[] =>
       isTextFill
         ? [
             {
@@ -395,13 +528,13 @@ function useBackgroundEditor({
               value: null,
             },
           ],
-    commitGradient: Dynamic = (nextGradient?: Dynamic): Dynamic =>
+    commitGradient = (nextGradient: GradientValue): void =>
       commit(buildGradientEdits(nextGradient)),
-    toCssUrl: Dynamic = (url: string): Dynamic =>
+    toCssUrl = (url: string): string =>
       /^https?:/i.test(url)
         ? `url("${escapeCssUrl(url)}")`
         : `url("${url.replace(/["\\]/g, "\\$&")}")`,
-    commitImage: Dynamic = (url?: string, size?: Dynamic): Dynamic =>
+    commitImage = (url?: string | null, size?: string): void =>
       commit(
         isTextFill
           ? url
@@ -438,15 +571,15 @@ function useBackgroundEditor({
               },
             ],
       ),
-    switchMode: Dynamic = (nextMode?: Dynamic): Dynamic => {
+    switchMode = (nextMode: string): void => {
       if (nextMode === mode) return;
       setPendingMode(nextMode);
-      let isUsableLiteralColor: Dynamic = (color?: Dynamic): Dynamic =>
+      let isUsableLiteralColor = (color?: string): boolean =>
         !!color &&
         classifyStyleValue(color).kind === "literal" &&
         !/url\(/i.test(color);
       if (nextMode === "color" && isTextFill) {
-        textFill.clipped && commit(clearTextFillEdits);
+        textFill!.clipped && commit(clearTextFillEdits);
         return;
       }
       if (nextMode === "color") {
@@ -460,10 +593,10 @@ function useBackgroundEditor({
             ]);
           return;
         }
-        let firstStopColor: Dynamic = gradient?.stops[0]
+        let firstStopColor: string | undefined = gradient?.stops[0]
             ?.replace(/(\s+-?[\d.]+[a-z%]*)+$/i, "")
             .trim(),
-          seedColor: Dynamic =
+          seedColor: string | undefined =
             firstStopColor &&
             (!/\s/.test(firstStopColor) || /^[a-z-]+\([^)]*\)$/i.test(firstStopColor))
               ? firstStopColor
@@ -471,18 +604,18 @@ function useBackgroundEditor({
         commitSolid(isUsableLiteralColor(seedColor) ? seedColor : "#cccccc");
       } else if (nextMode === "image") setSelectedStopIndex(0);
       else {
-        let current: Dynamic = lastGradientRef.current,
-          isVisibleColor: Dynamic = (color?: Dynamic): Dynamic =>
+        let current = lastGradientRef.current,
+          isVisibleColor = (color?: string): boolean =>
             isUsableLiteralColor(color) && parseHsvaColor(color).a > 0,
-          gradientStartColor: Dynamic = isVisibleColor(solidCss)
+          gradientStartColor: string = isVisibleColor(solidCss)
             ? solidCss
             : isTextFill && isVisibleColor(fallbackColor)
               ? describeColorValue(fallbackColor).toLowerCase()
               : "#c1672a",
-          gradientEndColor: Dynamic = isTextFill
+          gradientEndColor: string = isTextFill
             ? contrastingGradientSeed(gradientStartColor)
             : "#28211a",
-          initialGradient: Dynamic = current ?? {
+          initialGradient: GradientValue = current ?? {
             angle: 180,
             stops: [gradientStartColor, gradientEndColor],
           };
@@ -497,21 +630,21 @@ function useBackgroundEditor({
         commitGradient(initialGradient);
       }
     },
-    selectedStop: Dynamic = gradient ? Math.min(selectedStopIndex, gradient.stops.length - 1) : 0,
-    activeTab: Dynamic = mode === "none" ? "color" : mode,
-    endSession: Dynamic = (): Dynamic => {
+    selectedStop: number = gradient ? Math.min(selectedStopIndex, gradient.stops.length - 1) : 0,
+    activeTab: string = mode === "none" ? "color" : mode,
+    endSession = (): void => {
       setPendingMode(null);
       lastGradientRef.current = null;
       radialMemoryRef.current = {};
     },
-    face: Dynamic =
+    face: React.ReactNode =
       activeTab === "image" ? (
         <jsxForUseBackgroundEditor.Fragment>
           <ImageAssetPicker
             value={imageUrl}
             disabled={disabled}
             previewSize={presetImageSize ?? "cover"}
-            onChange={(nextImageUrl?: Dynamic): Dynamic =>
+            onChange={(nextImageUrl: string | null): void =>
               commitImage(nextImageUrl, imageUrl ? imageSize : "cover")
             }
           />
@@ -539,23 +672,23 @@ function useBackgroundEditor({
               value={imageUrl ? presetImageSize : null}
               placeholder={imageUrl ? (imageSize) : (uiMessage("inspector.backgroundEditor.cover"))}
               disabled={disabled || !imageUrl}
-              onChange={(nextSize?: Dynamic): Dynamic => {
+              onChange={(nextSize: string): void => {
                 !imageUrl || nextSize === presetImageSize || commitImage(imageUrl, nextSize);
               }}
             />
           </PropertyRow>
         </jsxForUseBackgroundEditor.Fragment>
       ) : activeTab === "gradient" && gradient ? (
-        ((): Dynamic => {
-          let resolveStopColor: Dynamic = (color?: Dynamic): Dynamic =>
+        ((): React.ReactNode => {
+          let resolveStopColor = (color?: string): string | undefined =>
               color && /^var\(/i.test(color)
                 ? resolveColorTokenValue(color, tokens)
                 : color,
-            stops: Dynamic = gradient.stops
+            stops: GradientStop[] = gradient.stops
               .map(parseCssGradientStop)
-              .map((stop?: Dynamic): Dynamic => {
-                let resolvedSwatch: Dynamic = resolveStopColor(stop.swatch ?? stop.color),
-                  displayStop: Dynamic =
+              .map((stop: GradientStop): GradientStop => {
+                let resolvedSwatch = resolveStopColor(stop.swatch ?? stop.color),
+                  displayStop: GradientStop =
                     resolvedSwatch !== undefined && resolvedSwatch !== stop.color
                       ? {
                           ...stop,
@@ -576,19 +709,19 @@ function useBackgroundEditor({
                     }
                   : displayStop;
               }),
-            buildGradientFromStops: Dynamic = (stopList?: Dynamic): Dynamic => ({
+            buildGradientFromStops = (stopList: GradientStop[]): GradientValue => ({
               ...gradient,
               stops: stopList.map(serializeCssGradientStop),
             }),
-            commitStops: Dynamic = (stopList?: Dynamic): Dynamic =>
+            commitStops = (stopList: GradientStop[]): void =>
               commitGradient(buildGradientFromStops(stopList)),
-            live: Dynamic = writer.live,
-            replaceStopColor: Dynamic = (
-              stopIndex?: Dynamic,
-              color?: Dynamic,
-            ): Dynamic =>
+            live = writer.live,
+            replaceStopColor = (
+              stopIndex: number,
+              color?: string,
+            ): GradientStop[] =>
               stops.map(
-                (stop?: Dynamic, index?: Dynamic): Dynamic =>
+                (stop, index): GradientStop =>
                   index !== stopIndex
                     ? stop
                     : stop.opaque
@@ -610,8 +743,8 @@ function useBackgroundEditor({
             <GradientEditor
               testid={"dc-fill-gradient"}
               radial={gradient.radial === true}
-              onRadial={(isRadial?: Dynamic): Dynamic => {
-                let current: Dynamic = radialMemoryRef.current;
+              onRadial={(isRadial: boolean): void => {
+                let current = radialMemoryRef.current;
                 if (isRadial) {
                   current.angle = gradient.angle;
                   commitGradient({
@@ -626,7 +759,7 @@ function useBackgroundEditor({
                 } else {
                   gradient.shape !== undefined &&
                     (current.shape = gradient.shape);
-                  let { shape: unusedShape, ...gradientWithoutShape }: Dynamic = gradient;
+                  let { shape: unusedShape, ...gradientWithoutShape } = gradient;
                   commitGradient({
                     ...gradientWithoutShape,
                     radial: false,
@@ -635,7 +768,7 @@ function useBackgroundEditor({
                 }
               }}
               angle={gradient.angle}
-              onAngle={(nextAngle?: Dynamic): Dynamic =>
+              onAngle={(nextAngle: number): void =>
                 commitGradient({
                   ...gradient,
                   angle: nextAngle ?? 180,
@@ -643,7 +776,7 @@ function useBackgroundEditor({
               }
               onAngleScrub={
                 live
-                  ? (nextAngle?: Dynamic): Dynamic =>
+                  ? (nextAngle: number): void =>
                       live(
                         buildGradientEdits({
                           ...gradient,
@@ -653,36 +786,36 @@ function useBackgroundEditor({
                   : angleScrub.onScrub
               }
               onAngleScrubEnd={
-                live ? (): Dynamic => writer.settle?.() : angleScrub.onScrubEnd
+                live ? (): void => writer.settle?.() : angleScrub.onScrubEnd
               }
               stops={stops}
               selected={selectedStop}
               onSelect={setSelectedStopIndex}
-              onStops={(stopList?: Dynamic): Dynamic => commitStops(stopList)}
+              onStops={(stopList: GradientStop[]): void => commitStops(stopList)}
               {...(live
                 ? {
-                    onStopsLive: (stopList?: Dynamic): Dynamic =>
+                    onStopsLive: (stopList: GradientStop[]): void =>
                       live(buildGradientEdits(buildGradientFromStops(stopList))),
-                    onLiveEnd: (): Dynamic => writer.settle?.(),
+                    onLiveEnd: (): void => writer.settle?.(),
                   }
                 : {})}
               maxStops={8}
               disabled={disabled}
-              renderStopPicker={(stopIndex?: Dynamic): Dynamic => (
+              renderStopPicker={(stopIndex: number): React.ReactNode => (
                 <AuthoredColorPicker
                   value={
                     stops[stopIndex]?.swatch ?? stops[stopIndex]?.color ?? ""
                   }
                   disabled={disabled}
                   plain={true}
-                  onChange={(color?: Dynamic): Dynamic =>
+                  onChange={(color?: string): void =>
                     live
                       ? live(buildGradientEdits(buildGradientFromStops(replaceStopColor(stopIndex, color))))
                       : commitStops(replaceStopColor(stopIndex, color))
                   }
                   {...(live
                     ? {
-                        onPickEnd: (color?: Dynamic): Dynamic => {
+                        onPickEnd: (color?: string): void => {
                           writer.settle?.();
                           commitStops(replaceStopColor(stopIndex, color));
                         },
@@ -718,7 +851,7 @@ function useBackgroundEditor({
             : {}),
         },
       ],
-      onChange: (nextMode?: Dynamic): Dynamic => switchMode(nextMode),
+      onChange: (nextMode: string): void => switchMode(nextMode),
       disabled: disabled,
     },
     face: face,
@@ -727,7 +860,7 @@ function useBackgroundEditor({
     solidAuthored:
       solidAuthoredSource ?? (mode === "none" || kind === "var" ? tokenSourceValue : undefined),
     fallbackColor: fallbackColor,
-    setSolid: (color?: Dynamic, shouldClearPendingMode: Dynamic = false): Dynamic => {
+    setSolid: (color?: string, shouldClearPendingMode: boolean = false): void => {
       shouldClearPendingMode && setPendingMode(null);
       commitSolid(color);
     },
@@ -740,13 +873,21 @@ function useBackgroundEditor({
     endSession: endSession,
   };
 }
+export interface PropertyBackgroundRowProps
+  extends Omit<BackgroundEditorOptions, "writer" | "open" | "tokens" | "definedVars"> {
+  label?: string;
+  onCommitMany(edits: BackgroundEdit[]): void;
+  testId?: string;
+  contrast?: unknown;
+}
+
 function PropertyBackgroundRow({
   label: label,
   onCommitMany: onCommitMany,
   testId: testId,
   contrast: contrast,
   ...props
-}: Dynamic) {
+}: PropertyBackgroundRowProps) {
   useUiLocale();
   let [isOpen, setIsOpen] = (0,
     reactForUseBackgroundEditor.useState)(false),
@@ -754,7 +895,11 @@ function PropertyBackgroundRow({
       dsColorTokens: dsColorTokens,
       iframeDefinedVars: iframeDefinedVars,
       editsAreUndoSteps: editsAreUndoSteps,
-    } = useInspectorContext(),
+    } = useInspectorContext() as {
+      dsColorTokens: ColorToken[];
+      iframeDefinedVars: ReadonlySet<string>;
+      editsAreUndoSteps?: boolean;
+    },
     editor = useBackgroundEditor({
       ...props,
       writer: {
@@ -765,14 +910,14 @@ function PropertyBackgroundRow({
       definedVars: iframeDefinedVars,
     }),
     { disabled: disabled, mixed: mixed } = props,
-    hasDsTokens = dsColorTokens.length > 0,
+    hasDsTokens: boolean = dsColorTokens.length > 0,
     [activeTab, setActiveTab] = (0,
     reactForUseBackgroundEditor.useState)("system"),
-    isSystemTab = hasDsTokens && activeTab === "system";
+    isSystemTab: boolean = hasDsTokens && activeTab === "system";
   return (
     <PropertyAssetPopup
       open={isOpen}
-      onOpenChange={(nextOpen?: Dynamic): Dynamic => {
+      onOpenChange={(nextOpen: boolean): void => {
         setIsOpen(nextOpen);
         nextOpen
           ? setActiveTab(
@@ -830,7 +975,7 @@ function PropertyBackgroundRow({
               : editor.solidAuthored
           }
           seed={editor.fallbackColor}
-          onChange={(color?: Dynamic): Dynamic =>
+          onChange={(color?: string): void =>
             editor.setSolid(color, isSystemTab)
           }
           disabled={disabled}

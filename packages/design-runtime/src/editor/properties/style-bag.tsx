@@ -1,10 +1,62 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { styleFieldBoundsValue, transformFieldBounds, StyleSchemaShadowXYBlurConfig } from "../style-schema/shadow";
 import { styleSchema } from "../style-schema/validation";
+
+/** 一组可写回画板的样式属性。 */
+export type StyleBag = Record<string, unknown>;
+
+/** style-schema 里的字段校验器；字段按类型使用。 */
+export interface StyleValidator {
+  kind?: string;
+  lo?: unknown;
+  hi?: unknown;
+  step?: unknown;
+  values?: unknown;
+  shapeValue?: StyleValidator;
+  slidesValue?: StyleValidator;
+  value?: StyleValidator;
+  [key: string]: unknown;
+}
+
+/** 属性面板里一个可拖动 / 输入的范围字段。 */
+export interface StyleRangeField {
+  field: string;
+  readonly label: string;
+  min: number;
+  max: number;
+  step: number;
+  kind: string;
+  unit?: string;
+}
+
+export interface StyleBagEditorOptions {
+  kind: string;
+  bag: StyleBag;
+  onCommit(bag: StyleBag | undefined, patch: Record<string, unknown>): void;
+  onLive?: (bag: StyleBag | undefined, patch: Record<string, unknown>) => void;
+  onLiveEnd?: () => void;
+  disabled?: boolean;
+  disabledKeys?: Set<string>;
+  swatches?: readonly unknown[];
+  clearKeys?: Set<string>;
+  mixedKeys?: Set<string>;
+  unifiedColorPopover?: boolean;
+}
+
+export interface StyleBagEditor {
+  kind: string;
+  bag: StyleBag;
+  disabled: boolean;
+  disabledKeys?: Set<string>;
+  swatches?: readonly unknown[];
+  clearKeys?: Set<string>;
+  mixedKeys?: Set<string>;
+  unifiedColorPopover: boolean;
+  clear(keys: readonly string[]): void;
+  commit(key: string, newValue: unknown): void;
+  live?: (key: string, newValue: unknown) => void;
+  liveEnd?: () => void;
+}
 
 const PropertiesStyleBagBorderWidthBorderRadiusConfig: Record<string, string[]> = {
   borderWidth: [
@@ -38,87 +90,89 @@ const PropertiesStyleBagFilterBackdropFilterConfig: Record<string, string> = {
 };
 const PropertiesStyleBagConstant = 4;
 
-var PropertiesStyleBagItems: Dynamic;
-var styleRangeFieldValue: Dynamic;
-var filterRangeFields: Dynamic;
-var transformRangeFields: Dynamic;
+var PropertiesStyleBagItems: StyleRangeField[] | undefined;
+var styleRangeFieldValue: StyleRangeField | undefined;
+var filterRangeFields: StyleRangeField[] | undefined;
+var transformRangeFields: StyleRangeField[] | undefined;
 
 const InnerShadowNeedsAFillOrMessage = (): string => uiMessage("inspector.styleBag.innerShadowNeedsAFill");
 const NotOnDiamondOrArrowShapesMessage = (): string => uiMessage("inspector.styleBag.notOnDiamondOrArrow");
-function styleValidatorKind(source?: Dynamic) {
+function styleValidatorKind(source: StyleValidator): string {
   let kind = source.kind;
   return typeof kind == "string" ? kind : "";
 }
 function styleFiniteField(
-  bag?: Dynamic,
-  field?: Dynamic,
-  fallback?: Dynamic,
-) {
-  let fieldValue = bag[field];
+  bag: StyleValidator | StyleBag | undefined,
+  field: string,
+  fallback: number,
+): number {
+  let fieldValue = bag?.[field];
   return typeof fieldValue == "number" && Number.isFinite(fieldValue) ? fieldValue : fallback;
 }
-function styleStringListField(bag?: Dynamic, field?: Dynamic) {
-  let fieldValue = bag[field];
+function styleStringListField(bag: StyleValidator | StyleBag | undefined, field: string): string[] {
+  let fieldValue = bag?.[field];
   return Array.isArray(fieldValue)
     ? fieldValue.filter((entry) => typeof entry == "string")
     : [];
 }
+/** 按节点类型取属性对应的校验器；形状与幻灯片可覆盖默认校验。 */
 function propertyValidatorForNode(
-  propKey?: Dynamic,
-  nodeKind?: Dynamic,
-) {
-  let schemaEntry = styleSchema[propKey];
+  propKey: string,
+  nodeKind: string,
+): StyleValidator {
+  let schemaEntry = styleSchema[propKey] as StyleValidator;
   return nodeKind === "slides-shape" && schemaEntry.shapeValue !== undefined
     ? schemaEntry.shapeValue
     : nodeKind.startsWith("slides-") && schemaEntry.slidesValue !== undefined
       ? schemaEntry.slidesValue
-      : schemaEntry.value;
+      : schemaEntry.value!;
 }
 function setStyleBagValue(
-  bag?: Dynamic,
-  key?: Dynamic,
-  newValue?: Dynamic,
-) {
+  bag: StyleBag | undefined,
+  key: string,
+  newValue: unknown,
+): StyleBag {
   return {
     ...bag,
     [key]: newValue,
   };
 }
-function removeStyleBagValue(bag?: Dynamic, key?: Dynamic) {
+function removeStyleBagValue(bag: StyleBag | undefined, key: string): StyleBag | undefined {
   if (bag === undefined) return;
   let { [key]: removedValue, ...remainingBag } = bag;
   return Object.keys(remainingBag).length === 0 ? undefined : remainingBag;
 }
 function replaceStyleBagValue(
-  bag?: Dynamic,
-  key?: Dynamic,
-  newValue?: Dynamic,
-) {
+  bag: StyleBag | undefined,
+  key: string,
+  newValue: unknown,
+): StyleBag | undefined {
   let updatedBag = bag;
-  for (let relatedKey of (PropertiesStyleBagBorderWidthBorderRadiusConfig[
+  for (let relatedKey of PropertiesStyleBagBorderWidthBorderRadiusConfig[
     key
-  ] ?? []) as Dynamic)
+  ] ?? [])
     updatedBag = removeStyleBagValue(updatedBag, relatedKey);
   return newValue === undefined
     ? removeStyleBagValue(updatedBag, key)
     : setStyleBagValue(updatedBag, key, newValue);
 }
-function propertyResetPatch(propKey?: Dynamic, newValue?: Dynamic): Dynamic {
-  let patch: Dynamic = {};
-  for (let relatedKey of (PropertiesStyleBagBorderWidthBorderRadiusConfig[propKey] ??
-    []) as Dynamic)
+function propertyResetPatch(propKey: string, newValue: unknown): Record<string, unknown> {
+  let patch: Record<string, unknown> = {};
+  for (let relatedKey of PropertiesStyleBagBorderWidthBorderRadiusConfig[propKey] ??
+    [])
     patch[relatedKey] = undefined;
   patch[propKey] = newValue;
   return patch;
 }
-function normalizeNegativeZero(numericValue?: Dynamic) {
+function normalizeNegativeZero(numericValue: number): number {
   return numericValue === 0 ? 0 : numericValue;
 }
-function clampStyleField(validator?: Dynamic, rawValue?: Dynamic) {
+/** 把原始数值夹到校验器范围并按类型取整。 */
+function clampStyleField(validator: StyleValidator, rawValue?: number): number {
   let validatorKind = styleValidatorKind(validator),
     lowest = styleFiniteField(validator, "lo", -1e9),
     highest = styleFiniteField(validator, "hi", 1e9),
-    clamped = Number.isFinite(rawValue) ? rawValue : lowest;
+    clamped = Number.isFinite(rawValue as number) ? (rawValue as number) : lowest;
   if (validatorKind === "int") {
     let step = Math.max(1e-9, styleFiniteField(validator, "step", 1));
     clamped = Math.round(clamped / step) * step;
@@ -130,10 +184,10 @@ function clampStyleField(validator?: Dynamic, rawValue?: Dynamic) {
   return normalizeNegativeZero(clamped);
 }
 function numericStyleValidator(
-  kind?: Dynamic,
-  lo?: Dynamic,
-  hi?: Dynamic,
-) {
+  kind: string,
+  lo: number,
+  hi: number,
+): StyleValidator {
   return {
     kind: kind,
     lo: lo,
@@ -141,20 +195,20 @@ function numericStyleValidator(
   };
 }
 function styleRangeField(
-  validators?: Dynamic,
-  field?: Dynamic,
-  label?: Dynamic,
-  kind?: Dynamic,
-  step?: Dynamic,
-  unit?: Dynamic,
-) {
+  validators: Record<string, { min: number; max: number }>,
+  field: string,
+  label: string | (() => string),
+  kind: string,
+  step: number,
+  unit?: string,
+): StyleRangeField {
   let range = validators[field];
   if (range === undefined)
     throw new Error(`style panel: no validator range for field ${field}`);
   return unit === undefined
     ? {
         field: field,
-        get label() { return typeof label === "function" ? label() : label; },
+        get label() { return typeof label == "function" ? label() : label; },
         min: range.min,
         max: range.max,
         step: step,
@@ -162,7 +216,7 @@ function styleRangeField(
       }
     : {
         field: field,
-        get label() { return typeof label === "function" ? label() : label; },
+        get label() { return typeof label == "function" ? label() : label; },
         min: range.min,
         max: range.max,
         step: step,
@@ -170,16 +224,20 @@ function styleRangeField(
         kind: kind,
       };
 }
-function clampStyleRangeField(source?: Dynamic, rawValue?: Dynamic) {
+function clampStyleRangeField(
+  source: StyleRangeField,
+  rawValue?: number,
+): number {
   return clampStyleField(
     numericStyleValidator(source.kind, source.min, source.max),
     rawValue,
   );
 }
+/** 属性没有作者值时，按校验类型给出一个可编辑的默认值。 */
 function propertyDefaultEditorValue(
-  propKey?: Dynamic,
-  nodeKind?: Dynamic,
-) {
+  propKey: string,
+  nodeKind: string,
+): unknown {
   let validator = propertyValidatorForNode(propKey, nodeKind);
   switch (styleValidatorKind(validator)) {
     case "len":
@@ -229,7 +287,7 @@ function propertyDefaultEditorValue(
       return;
   }
 }
-function defaultShadowValue(propKey?: Dynamic, isInset?: Dynamic) {
+function defaultShadowValue(propKey?: string, isInset?: boolean): StyleBag {
   return propKey !== "boxShadow"
     ? {
         x: 0,
@@ -254,38 +312,38 @@ function defaultShadowValue(propKey?: Dynamic, isInset?: Dynamic) {
           color: "#00000033",
         };
 }
-function ownStyleBagValue(bag?: Dynamic, key?: Dynamic) {
+function ownStyleBagValue(bag: StyleBag | undefined, key: string): unknown {
   return bag !== undefined && Object.hasOwn(bag, key)
     ? bag[key]
     : undefined;
 }
-function asFiniteStyleNumber(candidate?: Dynamic) {
+function asFiniteStyleNumber(candidate: unknown): number | undefined {
   return typeof candidate == "number" && Number.isFinite(candidate)
     ? candidate
     : undefined;
 }
-function asStyleString(candidate?: Dynamic) {
+function asStyleString(candidate: unknown): string | undefined {
   return typeof candidate == "string" ? candidate : undefined;
 }
-function asStyleRecord(candidate?: Dynamic) {
+function asStyleRecord(candidate: unknown): StyleBag | undefined {
   return candidate !== null && typeof candidate == "object" && !Array.isArray(candidate)
-    ? candidate
+    ? candidate as StyleBag
     : undefined;
 }
-function styleRecordList(items?: Dynamic) {
+function styleRecordList(items: unknown): StyleBag[] {
   return (
     Array.isArray(items) ? items : items === undefined ? [] : [items]
   ).flatMap(
     (item) =>
-      asStyleRecord(item) !== undefined ? [item] : [],
+      asStyleRecord(item) !== undefined ? [item as StyleBag] : [],
   );
 }
-function shadowEffectLabel(propKey?: Dynamic, effect?: Dynamic) {
+function shadowEffectLabel(propKey: string, effect: unknown): string {
   return propKey === "boxShadow" && asStyleRecord(effect)?.inset === true
     ? uiMessage("inspector.styleBag.innerShadow")
     : propertyEffectLabel(propKey);
 }
-function propertyEffectLabel(propKey?: Dynamic) {
+function propertyEffectLabel(propKey: string): string {
   let knownLabel = Object.hasOwn(
     PropertiesStyleBagTextAlignTextDecorationLineTextDecorationStyleConfig,
     propKey,
@@ -300,7 +358,8 @@ function propertyEffectLabel(propKey?: Dynamic) {
     .toLowerCase();
   return spacedName.charAt(0).toUpperCase() + spacedName.slice(1);
 }
-function equalStyleBags(left?: Dynamic, right?: Dynamic): Dynamic {
+/** 递归比较两组样式值，数组按顺序逐项比较。 */
+function equalStyleBags(left: unknown, right: unknown): boolean {
   if (left === right) return true;
   if (
     left === null ||
@@ -312,18 +371,18 @@ function equalStyleBags(left?: Dynamic, right?: Dynamic): Dynamic {
   let isArray = Array.isArray(left);
   if (isArray !== Array.isArray(right)) return false;
   if (isArray) {
-    let leftList = left,
-      rightList = right;
+    let leftList = left as unknown[],
+      rightList = right as unknown[];
     return (
       leftList.length === rightList.length &&
       leftList.every(
-        (leftItem?: Dynamic, index?: Dynamic): Dynamic =>
+        (leftItem: unknown, index: number): boolean =>
           equalStyleBags(leftItem, rightList[index]),
       )
     );
   }
-  let leftRecord = left,
-    rightRecord = right,
+  let leftRecord = left as Record<string, unknown>,
+    rightRecord = right as Record<string, unknown>,
     leftKeys = Object.keys(leftRecord);
   return (
     leftKeys.length === Object.keys(rightRecord).length &&
@@ -335,10 +394,10 @@ function equalStyleBags(left?: Dynamic, right?: Dynamic): Dynamic {
   );
 }
 function changedStyleBag(
-  bag?: Dynamic,
-  key?: Dynamic,
-  newValue?: Dynamic,
-) {
+  bag: StyleBag | undefined,
+  key: string,
+  newValue: unknown,
+): { next: StyleBag | undefined } | undefined {
   let updatedBag = replaceStyleBagValue(bag, key, newValue);
   return equalStyleBags(updatedBag, bag)
     ? undefined
@@ -346,6 +405,7 @@ function changedStyleBag(
         next: updatedBag,
       };
 }
+/** 创建绑定到一组样式值的编辑器：清除、提交与实时预览都只改这一组值。 */
 function createStyleBagEditor({
   kind: kind,
   bag: bag,
@@ -358,7 +418,7 @@ function createStyleBagEditor({
   clearKeys: clearKeys,
   mixedKeys: mixedKeys,
   unifiedColorPopover = false,
-}: Dynamic) {
+}: StyleBagEditorOptions): StyleBagEditor {
   return {
     kind: kind,
     bag: bag,
@@ -368,10 +428,10 @@ function createStyleBagEditor({
     clearKeys: clearKeys,
     mixedKeys: mixedKeys,
     unifiedColorPopover: unifiedColorPopover,
-    clear: (keys?: Dynamic): Dynamic => {
-      let updatedBag = bag,
-        resetPatch = {};
-      for (let key of keys as Dynamic) {
+    clear: (keys: readonly string[]): void => {
+      let updatedBag: StyleBag | undefined = bag,
+        resetPatch: Record<string, unknown> = {};
+      for (let key of keys) {
         updatedBag = replaceStyleBagValue(updatedBag, key, undefined);
         resetPatch = {
           ...resetPatch,
@@ -379,10 +439,10 @@ function createStyleBagEditor({
         };
       }
       (!equalStyleBags(updatedBag, bag) ||
-        keys.some((key?: Dynamic): Dynamic => mixedKeys?.has(key))) &&
+        keys.some((key: string): boolean => mixedKeys?.has(key) ?? false)) &&
         onCommit(updatedBag, resetPatch);
     },
-    commit: (key?: Dynamic, newValue?: Dynamic): Dynamic => {
+    commit: (key: string, newValue: unknown): void => {
       let change = changedStyleBag(bag, key, newValue);
       change
         ? onCommit(change.next, propertyResetPatch(key, newValue))
@@ -390,7 +450,7 @@ function createStyleBagEditor({
           onCommit(bag, propertyResetPatch(key, newValue));
     },
     live: onLive
-      ? (key?: Dynamic, newValue?: Dynamic): Dynamic =>
+      ? (key: string, newValue: unknown): void =>
           onLive(
             replaceStyleBagValue(bag, key, newValue),
             propertyResetPatch(key, newValue),
@@ -438,6 +498,7 @@ export {
 };
 export function installEditorPropertiesStyleBag(): () => void {
   return () => {
+    
     
     
     

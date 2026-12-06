@@ -1,49 +1,79 @@
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type * as React from "react";
 import { useInspectorContext } from "../inspector/context-part-2";
 import { snapNumericStep } from "./numeric-scrubber";
 import * as reactPropertiesShadowEffects from "react";
 
-function useLiveStyleScrub(latestOptions?: Dynamic): Dynamic {
-  let optionsRef: Dynamic = (0, reactPropertiesShadowEffects.useRef)(
+/** 实时拖拽期间读取的选项。 */
+export interface LiveStyleScrubOptions {
+  value: number;
+  step?: number;
+  min?: number;
+  max?: number;
+  disabled?: boolean;
+  onScrub: (value: number) => void;
+}
+
+/** 属性面板拖动几何时用来临时隐藏覆盖层与显示实时值。 */
+export interface LiveStyleScrub {
+  start(event: React.PointerEvent<HTMLElement>): void;
+  live: number | null;
+}
+
+/** 拖动提交的钩子：拖拽开始时隐藏覆盖层，结束后恢复。 */
+export interface StyleCommitScrub<Value = unknown> {
+  onScrub(value: Value): void;
+  onScrubEnd(afterEnd?: () => void): void;
+}
+
+interface InspectorScrubContext {
+  setOverlayHidden(hidden: boolean): void;
+  setScrubbing(scrubbing: boolean): void;
+}
+
+function useLiveStyleScrub(latestOptions: LiveStyleScrubOptions): LiveStyleScrub {
+  let optionsRef = (0, reactPropertiesShadowEffects.useRef)(
     latestOptions,
-  );
+  ) as React.MutableRefObject<LiveStyleScrubOptions>;
   optionsRef.current = latestOptions;
-  let [liveValue, setLiveValue]: Dynamic = (0,
-    reactPropertiesShadowEffects.useState)(null),
-    { setOverlayHidden: setOverlayHidden, setScrubbing: setScrubbing }: Dynamic = useInspectorContext(),
-    cancelActiveScrubRef: Dynamic = (0, reactPropertiesShadowEffects.useRef)(null);
+  let [liveValue, setLiveValue] = (0,
+    reactPropertiesShadowEffects.useState)(null) as [
+    number | null,
+    React.Dispatch<React.SetStateAction<number | null>>,
+  ],
+    { setOverlayHidden: setOverlayHidden, setScrubbing: setScrubbing } =
+      useInspectorContext() as InspectorScrubContext,
+    cancelActiveScrubRef = (0, reactPropertiesShadowEffects.useRef)(
+      null,
+    ) as React.MutableRefObject<((event?: Event) => void) | null>;
   (0, reactPropertiesShadowEffects.useEffect)(
-    (): Dynamic => (): Dynamic => cancelActiveScrubRef.current?.(),
+    () => (): void => cancelActiveScrubRef.current?.(),
     [],
   );
   return {
-    start: (event?: Dynamic): Dynamic => {
+    start: (event: React.PointerEvent<HTMLElement>): void => {
       if (optionsRef.current.disabled) return;
       event.preventDefault();
-      let currentTarget: Dynamic = event.currentTarget,
-        pointerId: Dynamic = event.pointerId;
+      let currentTarget = event.currentTarget,
+        pointerId = event.pointerId;
       currentTarget.setPointerCapture(pointerId);
-      let activeElement: Dynamic = (document as Dynamic).activeElement;
+      let activeElement = document.activeElement;
       activeElement instanceof HTMLElement &&
         activeElement !== event.currentTarget &&
         (activeElement.tagName === "INPUT" ||
           activeElement.tagName === "TEXTAREA") &&
         activeElement.blur();
-      let clientX: Dynamic = event.clientX,
-        lastClientX: Dynamic = clientX,
-        scrubValue: Dynamic = null,
-        startValue: Dynamic = NaN,
-        hasPassedThreshold: Dynamic = false,
-        hasChangedValue: Dynamic = false,
-        isOverlayHidden: Dynamic = false,
-        frameRequestId: Dynamic = 0,
-        snapToLimits: Dynamic = (rawValue?: Dynamic): Dynamic => {
-          let scrubOptions: Dynamic = optionsRef.current;
+      let clientX = event.clientX,
+        lastClientX = clientX,
+        scrubValue: number | null = null,
+        startValue = NaN,
+        hasPassedThreshold = false,
+        hasChangedValue = false,
+        isOverlayHidden = false,
+        frameRequestId = 0,
+        snapToLimits = (rawValue: number): number => {
+          let scrubOptions = optionsRef.current;
           if (rawValue === scrubOptions.min || rawValue === scrubOptions.max) return rawValue;
-          let snappedValue: Dynamic = snapNumericStep(
+          let snappedValue = snapNumericStep(
             rawValue,
             scrubOptions.step ?? 1,
           );
@@ -51,17 +81,17 @@ function useLiveStyleScrub(latestOptions?: Dynamic): Dynamic {
           scrubOptions.max != null && (snappedValue = Math.min(scrubOptions.max, snappedValue));
           return snappedValue;
         },
-        flushScrubFrame: Dynamic = (): Dynamic => {
+        flushScrubFrame = (): void => {
           frameRequestId = 0;
           if (scrubValue == null || !hasChangedValue) return;
-          let nextValue: Dynamic = snapToLimits(scrubValue);
+          let nextValue = snapToLimits(scrubValue);
           isOverlayHidden && setLiveValue(nextValue);
           optionsRef.current.onScrub(nextValue);
         },
-        handlePointerMove: Dynamic = (moveEvent?: Dynamic): Dynamic => {
+        handlePointerMove = (moveEvent: PointerEvent): void => {
           if (moveEvent.buttons === 0) return endScrub();
-          let scrubOptions: Dynamic = optionsRef.current,
-            deltaX: Dynamic = moveEvent.clientX - lastClientX;
+          let scrubOptions = optionsRef.current,
+            deltaX = moveEvent.clientX - lastClientX;
           deltaX !== 0 &&
             (scrubValue == null &&
               (startValue = scrubValue =
@@ -76,8 +106,8 @@ function useLiveStyleScrub(latestOptions?: Dynamic): Dynamic {
             hasPassedThreshold && snapToLimits(scrubValue) !== startValue && (hasChangedValue = true),
             frameRequestId || (frameRequestId = requestAnimationFrame(flushScrubFrame)));
         },
-        hasEnded: Dynamic = false,
-        endScrub: Dynamic = (endEvent?: Dynamic): Dynamic => {
+        hasEnded = false,
+        endScrub = (endEvent?: Event): void => {
           (endEvent instanceof PointerEvent &&
             endEvent.pointerId !== pointerId) ||
             hasEnded ||
@@ -90,17 +120,17 @@ function useLiveStyleScrub(latestOptions?: Dynamic): Dynamic {
               "lostpointercapture",
               endScrub,
             ),
-            (window as Dynamic).removeEventListener(
+            window.removeEventListener(
               "pointerup",
               endScrub,
               true,
             ),
-            (window as Dynamic).removeEventListener(
+            window.removeEventListener(
               "pointercancel",
               endScrub,
               true,
             ),
-            (window as Dynamic).removeEventListener(
+            window.removeEventListener(
               "keydown",
               handleEscapeKey,
               true,
@@ -112,23 +142,24 @@ function useLiveStyleScrub(latestOptions?: Dynamic): Dynamic {
       currentTarget.addEventListener("pointerup", endScrub);
       currentTarget.addEventListener("pointercancel", endScrub);
       currentTarget.addEventListener("lostpointercapture", endScrub);
-      let handleEscapeKey: Dynamic = (keyEvent?: Dynamic): Dynamic => {
+      let handleEscapeKey = (keyEvent: KeyboardEvent): void => {
         keyEvent.key === "Escape" &&
           (isOverlayHidden && keyEvent.preventDefault(), endScrub());
       };
-      (window as Dynamic).addEventListener("pointerup", endScrub, true);
-      (window as Dynamic).addEventListener("pointercancel", endScrub, true);
-      (window as Dynamic).addEventListener("keydown", handleEscapeKey, true);
+      window.addEventListener("pointerup", endScrub, true);
+      window.addEventListener("pointercancel", endScrub, true);
+      window.addEventListener("keydown", handleEscapeKey, true);
       cancelActiveScrubRef.current = endScrub;
     },
     live: liveValue,
   };
 }
-function useStyleCommitScrub(latestCommit?: Dynamic) {
-  let { setOverlayHidden: setOverlayHidden, setScrubbing: setScrubbing } = useInspectorContext(),
+function useStyleCommitScrub<Value>(latestCommit: (value: Value) => void): StyleCommitScrub<Value> {
+  let { setOverlayHidden: setOverlayHidden, setScrubbing: setScrubbing } =
+      useInspectorContext() as InspectorScrubContext,
     isScrubbingRef = (0, reactPropertiesShadowEffects.useRef)(false),
     isMountedRef = (0, reactPropertiesShadowEffects.useRef)(true),
-    commitRef = (0, reactPropertiesShadowEffects.useRef)(latestCommit);
+    commitRef = (0, reactPropertiesShadowEffects.useRef)(latestCommit) as React.MutableRefObject<(value: Value) => void>;
   commitRef.current = latestCommit;
   (0, reactPropertiesShadowEffects.useEffect)(
     () => (
@@ -142,13 +173,13 @@ function useStyleCommitScrub(latestCommit?: Dynamic) {
     [setOverlayHidden, setScrubbing],
   );
   return {
-    onScrub: (scrubValue?: Dynamic): Dynamic => {
+    onScrub: (scrubValue: Value): void => {
       isMountedRef.current &&
         (isScrubbingRef.current ||
           ((isScrubbingRef.current = true), setOverlayHidden(true), setScrubbing(true)),
         commitRef.current(scrubValue));
     },
-    onScrubEnd: (afterEnd?: Dynamic): Dynamic => {
+    onScrubEnd: (afterEnd?: () => void): void => {
       isScrubbingRef.current &&
         (typeof afterEnd == "function" && afterEnd(),
         (isScrubbingRef.current = false),

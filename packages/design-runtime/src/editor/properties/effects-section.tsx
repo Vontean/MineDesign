@@ -1,15 +1,13 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
-import { PropertyActions } from "./primitives";
+import type * as React from "react";
+import { PropertyActions, type PropertyActionItem } from "./primitives";
 import { PropertySection } from "./section";
 import { BlurEffectRow, setOptionalEffectField, ShadowEffectRow } from "./shadow-effects";
 import { asStyleRecord, createStyleBagEditor, defaultShadowValue, InnerShadowNeedsAFillOrMessage, NotOnDiamondOrArrowShapesMessage, ownStyleBagValue, PropertiesStyleBagConstant, PropertiesStyleBagFilterBackdropFilterConfig, propertyEffectLabel, shadowEffectLabel, styleRecordList } from "./style-bag";
 import { propertyAppliesToNode } from "../style-schema/validation";
 import { StyleSchemaValuesLimit } from "../style-schema/values";
+import type { StyleBag, StyleBagEditor, StyleBagEditorOptions } from "./style-bag";
 import * as reactPropertiesStyleBag from "react";
 
 const PropertiesEffectsSectionBoxShadowFilterBackdropFilterValues = [
@@ -19,15 +17,15 @@ const PropertiesEffectsSectionBoxShadowFilterBackdropFilterValues = [
 ];
 
 function propertyEffectAddItems(
-  nodeKind?: Dynamic,
-  styleBag?: Dynamic,
-  commitProperty?: Dynamic,
-  shadowTarget = "box",
-  dropShadowDisabledReason?: Dynamic,
-  hasSilhouette = false,
-  silhouetteReason = NotOnDiamondOrArrowShapesMessage(),
-) {
-  let items = [],
+  nodeKind: string,
+  styleBag: StyleBag | undefined,
+  commitProperty: (prop: string, value: unknown) => void,
+  shadowTarget: string = "box",
+  dropShadowDisabledReason?: string,
+  hasSilhouette: boolean = false,
+  silhouetteReason: string = NotOnDiamondOrArrowShapesMessage(),
+): PropertyActionItem[] {
+  let items: PropertyActionItem[] = [],
     shadowProperty = getShadowProperty(nodeKind, shadowTarget);
   if (propertyAppliesToNode(shadowProperty, nodeKind)) {
     let shadowList = styleRecordList(
@@ -40,7 +38,7 @@ function propertyEffectAddItems(
             }
           : {},
       createAddShadow =
-        (isInset?: Dynamic): Dynamic =>
+        (isInset: boolean): (() => void) =>
         () =>
           commitProperty(shadowProperty, [
             ...shadowList,
@@ -84,7 +82,7 @@ function propertyEffectAddItems(
           },
     );
   }
-  for (let filterKey of ["filter", "backdropFilter"] as Dynamic) {
+  for (let filterKey of ["filter", "backdropFilter"]) {
     let filterRecord = asStyleRecord(
       ownStyleBagValue(styleBag, filterKey),
     );
@@ -112,13 +110,32 @@ function propertyEffectAddItems(
   }
   return items;
 }
-function getShadowProperty(nodeKind?: Dynamic, shadowTarget?: Dynamic) {
+function getShadowProperty(nodeKind: string, shadowTarget?: string): "textShadow" | "boxShadow" {
   return shadowTarget === "text" &&
     propertyAppliesToNode("textShadow", nodeKind)
     ? "textShadow"
     : "boxShadow";
 }
-function EffectsSection(props?: Dynamic) {
+interface EditorTarget {
+  key: string;
+  index: number;
+}
+
+export interface EffectsSectionProps extends Omit<StyleBagEditorOptions, "bag"> {
+  bag?: StyleBag;
+  subsection?: boolean;
+  blurRows?: boolean;
+  children?: React.ReactNode;
+  shadowTarget?: "box" | "text" | "shape";
+  dropShadowDisabledReason?: string;
+  silhouette?: boolean;
+  silhouetteReason?: string;
+  openEditor?: EditorTarget;
+  setOpenEditor?: React.Dispatch<React.SetStateAction<EditorTarget | undefined>>;
+  addItems?: PropertyActionItem[];
+}
+
+function EffectsSection(props: EffectsSectionProps) {
   useUiLocale();
   let {
       kind: nodeKind,
@@ -131,13 +148,13 @@ function EffectsSection(props?: Dynamic) {
     } = props,
     localOpenEditor = (0, reactPropertiesStyleBag.useState)(
       undefined,
-    ),
+    ) as [EditorTarget | undefined, React.Dispatch<React.SetStateAction<EditorTarget | undefined>>],
     [openEditor, setOpenEditor] =
       props.setOpenEditor !== undefined
         ? [props.openEditor, props.setOpenEditor]
         : localOpenEditor,
-    state = {
-      ...createStyleBagEditor(props),
+    state: StyleBagEditor & { openEditor?: EditorTarget; setOpenEditor?: React.Dispatch<React.SetStateAction<EditorTarget | undefined>> } = {
+      ...createStyleBagEditor(props as StyleBagEditorOptions),
       openEditor: openEditor,
       setOpenEditor: setOpenEditor,
     },
@@ -145,7 +162,7 @@ function EffectsSection(props?: Dynamic) {
       ...propertyEffectAddItems(
         nodeKind,
         styleBag,
-        (propKey?: Dynamic, records?: Dynamic): Dynamic => {
+        (propKey: string, records: unknown): void => {
           Array.isArray(records) &&
             setOpenEditor({
               key: propKey,
@@ -174,7 +191,7 @@ function EffectsSection(props?: Dynamic) {
       getShadowProperty(nodeKind, shadowTarget) === "textShadow"
         ? ["boxShadow", "textShadow"]
         : ["boxShadow"],
-    shadowLabel = (propKey?: Dynamic, record?: Dynamic): Dynamic =>
+    shadowLabel = (propKey: string, record: StyleBag): string =>
       shadowTarget !== "text"
         ? shadowEffectLabel(propKey, record)
         : propKey === "textShadow"

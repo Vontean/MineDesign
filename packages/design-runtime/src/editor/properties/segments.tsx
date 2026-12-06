@@ -1,14 +1,35 @@
 import { useUiLocale } from '../../ui-locale.ts';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type * as React from "react";
 import { SegmentedControl } from "../../cds/components/selection-points";
 import { joinClassNames } from "../chrome/overlay-state";
 import { ChromePanelCloseClassNames, compactSegmentedControlClassName } from "../chrome/panel-close";
 import { InheritedValue } from "../color/contrast-copy";
 import { PropertyRow } from "./row";
 import { PropertyOptionIcon } from "./tool-options";
+
+/** 分段控件的一个选项。 */
+export interface SegmentOption {
+  value: string;
+  label?: string;
+  tooltip?: string;
+  icon?: unknown;
+  glyph?: unknown;
+  whyDisabled?: string;
+}
+
+export interface PropertySegmentsProps {
+  label?: string;
+  options: readonly SegmentOption[];
+  value?: string;
+  inherited?: string;
+  inheritedHint?: string;
+  onChange(value: string): void;
+  disabled?: boolean;
+  mixed?: boolean;
+  vertical?: boolean;
+  compact?: boolean;
+  "data-testid"?: string;
+}
 
 const PropertiesSegmentsSideCornerConfig: Record<string, number[]> = {
   side: [0, 1, 2, 3],
@@ -28,17 +49,17 @@ function PropertySegments({
   vertical: vertical,
   compact: compact,
   "data-testid": dataTestid,
-}: Dynamic): Dynamic {
+}: PropertySegmentsProps): React.ReactNode {
   useUiLocale();
-  let isShowingInherited: Dynamic =
+  let isShowingInherited: boolean =
       selectedValue === undefined && !mixed && inherited !== undefined,
-    allHaveVisuals: Dynamic = segmentOptions.every(
-      (option?: Dynamic): Dynamic =>
+    allHaveVisuals: boolean = segmentOptions.every(
+      (option) =>
         option.glyph !== undefined || option.icon !== undefined,
     ),
-    displayValue: Dynamic = mixed ? "" : (selectedValue ?? inherited ?? ""),
-    optionTooltip: Dynamic = (option?: Dynamic): Dynamic =>
-      (option.tooltip ?? option.label) +
+    displayValue: string = mixed ? "" : (selectedValue ?? inherited ?? ""),
+    optionTooltip = (option: SegmentOption): string =>
+      ((option.tooltip ?? option.label) as string) +
       (isShowingInherited && option.value === inherited ? " (" + inheritedHint + ")" : "");
   return (
     <span
@@ -52,12 +73,12 @@ function PropertySegments({
       data-inherited={isShowingInherited ? "" : undefined}
       onClickCapture={
         isShowingInherited && !isDisabled
-          ? (event?: Dynamic): Dynamic => {
-              let ancestor: Dynamic = event.target.closest('[role="radio"]');
+          ? (event: React.MouseEvent<HTMLSpanElement>): void => {
+              let ancestor = (event.target as Element).closest('[role="radio"]');
               ancestor !== null &&
                 ancestor.hasAttribute("data-checked") &&
                 !ancestor.hasAttribute("data-disabled") &&
-                onChange(inherited);
+                onChange(inherited!);
             }
           : undefined
       }
@@ -66,7 +87,7 @@ function PropertySegments({
         aria-label={label}
         fullWidth={true}
         segments={segmentOptions.map(
-          (option?: Dynamic): Dynamic =>
+          (option) =>
             option.icon !== undefined
               ? {
                   value: option.value,
@@ -98,10 +119,10 @@ function PropertySegments({
                 },
         )}
         value={displayValue}
-        onChange={(nextValue?: Dynamic): Dynamic => {
+        onChange={(nextValue: string): void => {
           isDisabled ||
             segmentOptions.find(
-              (option?: Dynamic): Dynamic => option.value === nextValue,
+              (option) => option.value === nextValue,
             )?.whyDisabled !== undefined ||
             ((mixed || nextValue !== selectedValue) && onChange(nextValue));
         }}
@@ -109,7 +130,18 @@ function PropertySegments({
     </span>
   );
 }
-function PropertySegmentsRow(rowProps?: Dynamic) {
+interface PropertySegmentsRowProps extends Omit<PropertySegmentsProps, "options" | "label" | "disabled" | "data-testid"> {
+  label?: string;
+  onReset?: () => void;
+  title?: string;
+  description?: React.ReactNode;
+  trailing?: React.ReactNode;
+  options: readonly SegmentOption[];
+  disabled?: boolean;
+  "data-testid"?: string;
+}
+
+function PropertySegmentsRow(rowProps: PropertySegmentsRowProps) {
   useUiLocale();
   let {
       label: label,

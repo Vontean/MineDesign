@@ -1,9 +1,6 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../../ui-locale.ts';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type * as React from "react";
 import { TextInput } from "../../cds/components/text-input";
 import { cn } from "../../cds/theme/class-names";
 import { classifyStyleValue, formatCssNumber, getFineUnitStep, parseCssNumber, roundCssNumber } from "../css/values";
@@ -11,10 +8,35 @@ import { PropertyCssTextRow } from "./css-value-row";
 import { inspectorFieldDisplay, emDashPlaceholder } from "./inherited-field";
 import { useLiveStyleScrub } from "./live-scrub";
 import { NumericInput } from "./numeric-input";
-import { PropertyRow } from "./row";
+import { PropertyRow, type PropertyRowProps } from "./row";
+import type { InheritedField } from "./inherited-field";
 import * as reactForPropertyInspectorField from "react";
 
-function fieldUnitBounds(currentUnit?: Dynamic, spec?: Dynamic) {
+export interface NumericFieldSpec {
+  unit?: string;
+  min?: number;
+  max?: number;
+  step?: number;
+  scrubFrom?: number;
+  defaultValue?: string;
+  scrub?: number;
+  hint?: string;
+  options?: string[];
+  optionLabels?: Record<string, string>;
+}
+
+export interface CssNumberRowState extends InheritedField {
+  prop: string;
+  spec?: NumericFieldSpec;
+}
+
+export interface PropertyCssNumberRowProps {
+  state: CssNumberRowState;
+  onCommit(prop: string, value: unknown): void;
+  shell: Omit<PropertyRowProps, "label">;
+}
+
+function fieldUnitBounds(currentUnit: string | undefined, spec?: NumericFieldSpec): { min?: number; max?: number } {
   let isDefaultUnit = currentUnit === (spec?.unit ?? "");
   return {
     min: isDefaultUnit
@@ -25,6 +47,19 @@ function fieldUnitBounds(currentUnit?: Dynamic, spec?: Dynamic) {
     max: isDefaultUnit ? spec?.max : spec?.max === 0 ? 0 : undefined,
   };
 }
+export interface PropertyTextInputProps {
+  display: string;
+  placeholder?: string;
+  hint?: string;
+  title?: string;
+  disabled?: boolean;
+  fullWidth?: boolean;
+  className?: string;
+  "aria-label"?: string;
+  onCommitText(text: string): void;
+  onArrowStep?(text: string, step: number, event: React.KeyboardEvent<HTMLInputElement>): string | null | undefined;
+}
+
 function PropertyTextInput({
   display: display,
   placeholder: placeholder,
@@ -36,26 +71,29 @@ function PropertyTextInput({
   "aria-label": ariaLabel,
   onCommitText: onCommitText,
   onArrowStep: onArrowStep,
-}: Dynamic): Dynamic {
+}: PropertyTextInputProps) {
   useUiLocale();
-  let [text, setText]: Dynamic = (0,
-    reactForPropertyInspectorField.useState)(display),
-    isFocusedRef: Dynamic = (0, reactForPropertyInspectorField.useRef)(
+  let [text, setText] = (0,
+    reactForPropertyInspectorField.useState)(display) as [
+      string,
+      React.Dispatch<React.SetStateAction<string>>,
+    ],
+    isFocusedRef = (0, reactForPropertyInspectorField.useRef)(
       false,
     ),
-    isCancelledRef: Dynamic = (0, reactForPropertyInspectorField.useRef)(
+    isCancelledRef = (0, reactForPropertyInspectorField.useRef)(
       false,
     ),
-    arrowCommittedTextRef: Dynamic = (0, reactForPropertyInspectorField.useRef)(
+    arrowCommittedTextRef = (0, reactForPropertyInspectorField.useRef)(
       null,
-    ),
-    isEditedRef: Dynamic = (0, reactForPropertyInspectorField.useRef)(
+    ) as React.MutableRefObject<string | null>,
+    isEditedRef = (0, reactForPropertyInspectorField.useRef)(
       false,
     );
-  (0, reactForPropertyInspectorField.useEffect)((): Dynamic => {
+  (0, reactForPropertyInspectorField.useEffect)((): void => {
     (!isFocusedRef.current || !isEditedRef.current) && setText(display);
   }, [display]);
-  let hasEmptyPlaceholder: Dynamic = placeholder === emDashPlaceholder || placeholder === "";
+  let hasEmptyPlaceholder: boolean = placeholder === emDashPlaceholder || placeholder === "";
   return (
     <TextInput
       type={"text"}
@@ -71,23 +109,23 @@ function PropertyTextInput({
           "placeholder:text-primary [&_input]:placeholder:text-primary",
         className,
       )}
-      onFocus={(event?: Dynamic): Dynamic => {
+      onFocus={(event: React.FocusEvent<HTMLInputElement>): void => {
         isFocusedRef.current = true;
         isEditedRef.current = false;
         event.target.select();
       }}
-      onChange={(event?: Dynamic): Dynamic => {
+      onChange={(event: React.ChangeEvent<HTMLInputElement>): void => {
         arrowCommittedTextRef.current = null;
         isEditedRef.current = true;
         setText(event.target.value);
       }}
-      onBlur={(): Dynamic => {
+      onBlur={(): void => {
         isFocusedRef.current = false;
-        let wasCancelled: Dynamic = isCancelledRef.current;
+        let wasCancelled: boolean = isCancelledRef.current;
         isCancelledRef.current = false;
-        let wasEdited: Dynamic = isEditedRef.current;
+        let wasEdited: boolean = isEditedRef.current;
         isEditedRef.current = false;
-        let wasArrowCommitted: Dynamic = arrowCommittedTextRef.current === text;
+        let wasArrowCommitted: boolean = arrowCommittedTextRef.current === text;
         arrowCommittedTextRef.current = null;
         wasEdited &&
           !wasCancelled &&
@@ -96,11 +134,11 @@ function PropertyTextInput({
           onCommitText(text);
         setText(display);
       }}
-      onKeyDown={(event?: Dynamic): Dynamic => {
+      onKeyDown={(event: React.KeyboardEvent<HTMLInputElement>): void => {
         if (event.key === "Enter" || event.key === "Escape") {
           event.key === "Escape" &&
             ((isCancelledRef.current = true), setText(display));
-          event.target.blur();
+          (event.target as HTMLInputElement).blur();
           return;
         }
         if (
@@ -109,7 +147,7 @@ function PropertyTextInput({
         ) {
           if (event.metaKey || event.ctrlKey || event.nativeEvent.isComposing)
             return;
-          let steppedText: Dynamic = onArrowStep(
+          let steppedText = onArrowStep(
             text,
             event.key === "ArrowUp" ? 1 : -1,
             event,
@@ -120,39 +158,39 @@ function PropertyTextInput({
           isEditedRef.current = true;
           setText(steppedText);
           onCommitText(steppedText);
-          let target: Dynamic = event.target;
-          requestAnimationFrame((): Dynamic => target.select());
+          let target = event.target as HTMLInputElement;
+          requestAnimationFrame((): void => target.select());
         }
       }}
     />
   );
 }
-function useFieldNumericArrowStep(props?: Dynamic): Dynamic {
-  let { text: text, isLiteral: isLiteral }: Dynamic = inspectorFieldDisplay(props.state),
-    isNumeric: Dynamic =
+function useFieldNumericArrowStep(props: PropertyCssNumberRowProps): React.ReactNode {
+  let { text: text, isLiteral: isLiteral } = inspectorFieldDisplay(props.state),
+    isNumeric: boolean =
       !text ||
       (isLiteral && parseCssNumber(text) != null) ||
       (classifyStyleValue(text).kind === "var" &&
         parseCssNumber(props.state.fallback) != null),
-    containerRef: Dynamic = (0, reactForPropertyInspectorField.useRef)(
+    containerRef = (0, reactForPropertyInspectorField.useRef)(
       null,
-    ),
-    hasFocusRef: Dynamic = (0, reactForPropertyInspectorField.useRef)(
+    ) as React.MutableRefObject<HTMLDivElement | null>,
+    hasFocusRef = (0, reactForPropertyInspectorField.useRef)(
       false,
     ),
-    wasNumericRef: Dynamic = (0, reactForPropertyInspectorField.useRef)(
+    wasNumericRef = (0, reactForPropertyInspectorField.useRef)(
       isNumeric,
     );
   (0,
-  reactForPropertyInspectorField.useLayoutEffect)((): Dynamic => {
+  reactForPropertyInspectorField.useLayoutEffect)((): void => {
     if (
       wasNumericRef.current === isNumeric ||
       ((wasNumericRef.current = isNumeric), !hasFocusRef.current)
     )
       return;
-    let inputElement: Dynamic = containerRef.current?.querySelector(
+    let inputElement = containerRef.current?.querySelector(
       'input:not([aria-hidden="true"])',
-    );
+    ) as HTMLInputElement | null;
     inputElement?.focus();
     inputElement?.select();
   }, [isNumeric]);
@@ -160,10 +198,11 @@ function useFieldNumericArrowStep(props?: Dynamic): Dynamic {
     <div
       ref={containerRef}
       className={"contents"}
-      onFocusCapture={(): Dynamic => (hasFocusRef.current = true)}
-      onBlurCapture={(blurEvent?: Dynamic): Dynamic => {
-        containerRef.current?.contains(blurEvent.relatedTarget) ||
+      onFocusCapture={(): boolean => (hasFocusRef.current = true)}
+      onBlurCapture={(blurEvent: React.FocusEvent<HTMLDivElement>): boolean => {
+        containerRef.current?.contains(blurEvent.relatedTarget as Node | null) ||
           (hasFocusRef.current = false);
+        return false;
       }}
     >
       {isNumeric ? (<PropertyCssNumberRow {...props} />) : (<PropertyCssTextRow {...props} />)}
@@ -174,7 +213,7 @@ function PropertyCssNumberRow({
   state: state,
   onCommit: onCommit,
   shell: shell,
-}: Dynamic) {
+}: PropertyCssNumberRowProps) {
   useUiLocale();
   let { text: text, placeholder: placeholderText } = inspectorFieldDisplay(state),
     spec = state.spec,
@@ -222,9 +261,9 @@ function PropertyCssNumberRow({
         : state.varSource
           ? roundCssNumber(parsedValue.value, unit)
           : parsedValue.value,
-    commitScrubbed = (scrubbedNumber?: Dynamic): Dynamic =>
+    commitScrubbed = (scrubbedNumber?: number): void =>
       onCommit(state.prop, formatCssNumber(scrubbedNumber, unit)),
-    commitNumber = (nextNumber?: Dynamic): Dynamic => {
+    commitNumber = (nextNumber?: number): void => {
       let formattedValue = formatCssNumber(nextNumber, unit);
       formattedValue !== (state.varSource ?? state.value ?? "") &&
         onCommit(state.prop, formattedValue);
@@ -248,7 +287,7 @@ function PropertyCssNumberRow({
       state.disabled || state.mixed
         ? undefined
         : {
-            onPointerDown: (pointerEvent?: Dynamic): Dynamic => {
+            onPointerDown: (pointerEvent: React.PointerEvent<HTMLElement>): void => {
               isPointerDownRef.current = true;
               try {
                 startScrub(pointerEvent);
@@ -284,7 +323,7 @@ function PropertyCssNumberRow({
         title={spec?.hint}
         aria-label={state.label}
         disabled={state.disabled}
-        onValue={(nextNumber?: Dynamic): Dynamic => {
+        onValue={(nextNumber?: number): void => {
           if (nextNumber === undefined) {
             if (isPointerDownRef.current) return;
             onCommit(state.prop, null);
