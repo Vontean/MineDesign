@@ -4,7 +4,6 @@ import { designSystemIconFontMetadata } from "@minedesign/cds/editor-variants/ic
 import { installCdsTooltipTooltip } from "@minedesign/cds/tooltip/tooltip";
 import type { RuntimeBindings } from "./runtime-types";
 import type { DesignSystemRuntime } from "./types";
-import { installUiAvatars } from "./ui/avatars";
 import { installHostHotReload } from "./host/hot-reload";
 import { installUiDisclosure } from "./ui/disclosure";
 import { initializeComponentsTextLink } from "@minedesign/cds/components/text-link";
@@ -31,7 +30,6 @@ export function createDesignSystemRuntime(
   registerCdsIconFontMetadata(designSystemIconFontMetadata);
   const initializers = [
     installCdsTooltipTooltip(),
-    installUiAvatars(),
     installHostHotReload(),
     installUiDisclosure(),
     initializeComponentsTextLink,

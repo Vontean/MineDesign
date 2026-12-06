@@ -47,8 +47,3 @@ export function initializeTooltipContext(): void {}
 
 /** 无运行时工作，保留给旧调用点的初始化顺序。 */
 export function initializeDisabledReasonDebug(): void {}
-
-/** Tooltip 实现已迁入 cds，启动时无需再登记设计系统侧的 live 导出。 */
-export function installUiAvatars(): () => void {
-  return () => {};
-}
