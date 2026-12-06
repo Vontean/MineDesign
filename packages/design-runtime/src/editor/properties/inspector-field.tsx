@@ -1,7 +1,7 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import type * as React from "react";
-import { cn } from "../../cds/theme/class-names";
+import { cn } from "@minedesign/cds/theme/class-names";
 import { EditorMenu } from "../chrome/context-menu";
 import { ContrastLockup, summarizeContrastResults } from "../color/contrast-ui";
 import { evaluateColorContrast } from "../color/contrast";

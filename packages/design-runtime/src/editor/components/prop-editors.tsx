@@ -1,7 +1,7 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../../ui-locale.ts';
-import { TextInput } from "../../cds/components/text-input";
-import { cn } from "../../cds/theme/class-names";
+import { TextInput } from "@minedesign/cds/components/text-input";
+import { cn } from "@minedesign/cds/theme/class-names";
 import { designSystemColorOptions, useDesignSystems } from "../../design-system/store";
 import { hsvaToRgbaHex, parseHsvaColor } from "../color/picker-primitives";
 import { getSupportedTool, isToolNameList, reactForPropColorInput } from "../inspector/context-part-2";

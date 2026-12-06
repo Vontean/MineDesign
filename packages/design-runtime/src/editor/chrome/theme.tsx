@@ -2,7 +2,7 @@
 import {
   type Dynamic,
 } from "../../runtime-types";
-import { initializeCdsIndex } from "../../cds/index";
+import { initializeCdsIndex } from "@minedesign/cds/index";
 import { load_react } from "../../dependencies";
 import { toModuleNamespace } from "../../module-helpers";
 

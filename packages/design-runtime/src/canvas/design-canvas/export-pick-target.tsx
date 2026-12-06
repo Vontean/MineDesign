@@ -1,6 +1,6 @@
 import { uiMessage } from "@minedesign/contracts/ui-messages";
-import { Icon } from "../../cds/components/icon";
-import { SelectionRing } from "../../cds/components/selection-ring";
+import { Icon } from "@minedesign/cds/components/icon";
+import { SelectionRing } from "@minedesign/cds/components/selection-ring";
 import { PickerRuntimeScriptTAppAccentConfig } from "../../editor/picker/runtime-script";
 import type { ExportPicker } from "../../export/picker";
 import { exportArtboardTitle, exportSupportsMultipleArtboards, type PickableArtboard } from "../../export/picker-selection";

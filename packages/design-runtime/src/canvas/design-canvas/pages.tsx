@@ -1,11 +1,11 @@
 import { uiMessage } from "@minedesign/contracts/ui-messages";
-import { Counter } from "../../cds/components/counter";
-import { MenuMenuAssignValue } from "../../cds/menu/menu";
+import { Counter } from "@minedesign/cds/components/counter";
+import { MenuMenuAssignValue } from "@minedesign/cds/menu/menu";
 import { EditorMenuItem } from "../../editor/chrome/menu-item";
 import { clearEscapeReleaseSuppression, EditorPopover } from "../../editor/chrome/popover";
 import { reactChromeTheme as React } from "../../editor/chrome/theme";
-import { Tooltip } from "../../cds/tooltip/tooltip";
-import { Button } from "../../cds/button/button";
+import { Tooltip } from "@minedesign/cds/tooltip/tooltip";
+import { Button } from "@minedesign/cds/button/button";
 import { keyboardShortcutLabel } from "../../editor/keyboard/shortcuts";
 import { ToolbarCaret, useToolbarItemAccessibility } from "../../editor/toolbar/primitives";
 import { designPageId, PlatformFileContentSlice } from "../../platform/file-content";

@@ -1,8 +1,8 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import type * as React from "react";
-import { SegmentedControl } from "../../cds/components/selection-points";
-import { DisabledReasonTooltip } from "../../cds/tooltip/tooltip";
+import { SegmentedControl } from "@minedesign/cds/components/selection-points";
+import { DisabledReasonTooltip } from "@minedesign/cds/tooltip/tooltip";
 import { joinClassNames } from "../chrome/overlay-state";
 import { ColorContrastCopySearchColorsLabel as searchLabel, ColorContrastCopyNoMatchesLabel as noMatchesMessage, TypeValue } from "../color/contrast-copy";
 import { alphaCheckerboardBackground, ColorSwatchRow, hsvaToRgbaCss, parseHsvaColor, PickerListGroup, PickerListHeader } from "../color/picker-primitives";

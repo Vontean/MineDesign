@@ -1,8 +1,8 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../../ui-locale.ts';
 import type * as React from "react";
-import { TextInput } from "../../cds/components/text-input";
-import { cn } from "../../cds/theme/class-names";
+import { TextInput } from "@minedesign/cds/components/text-input";
+import { cn } from "@minedesign/cds/theme/class-names";
 import { classifyStyleValue, formatCssNumber, getFineUnitStep, parseCssNumber, roundCssNumber } from "../css/values";
 import { PropertyCssTextRow } from "./css-value-row";
 import { inspectorFieldDisplay, emDashPlaceholder } from "./inherited-field";

@@ -7,9 +7,9 @@ import {
 import type { ArtboardBox, SelectionChrome } from "./frame-payloads";
 import { MeasurementOverlay } from "./measurements";
 import { UploadingOverlay } from "./picture-drop-ghost";
-import { SelectionPoints, SelectionRing, SelectionRing as SelectionRing_r } from "../cds/components/selection-ring";
-import { AlignmentGuides } from "../cds/editor/alignment-guides";
-import { initializeCdsIndex } from "../cds/index";
+import { SelectionPoints, SelectionRing, SelectionRing as SelectionRing_r } from "@minedesign/cds/components/selection-ring";
+import { AlignmentGuides } from "@minedesign/cds/editor/alignment-guides";
+import { initializeCdsIndex } from "@minedesign/cds/index";
 import { load_react_jsx_runtime } from "../dependencies";
 import { MediaCropEditor } from "../editor/media/crop-editor";
 import { ThePageLayoutPlacesTheTopMessage } from "../editor/media/object-crop";

@@ -2,7 +2,7 @@ import { useUiLocale } from '../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** 画布批注（便签、标题、图形、图片与视频）的快捷操作条。 */
 import { annotationColor } from "../canvas/annotation-shape-style";
-import { SegmentedControl } from "../cds/components/selection-points";
+import { SegmentedControl } from "@minedesign/cds/components/selection-points";
 import { keyboardShortcutLabel } from "../editor/keyboard/shortcuts";
 import { MediaPlaybackControlsQuerySelector, VideoPlayControl } from "../editor/media/playback-controls";
 import { VideoMp4VideoWebmVideoQuicktimeMovValue } from "../editor/media/video-upload";

@@ -5,7 +5,7 @@ import {
   type Dynamic,
 } from "../../runtime-types";
 import { canvasShapeReact as React } from "../../canvas/shape";
-import { SegmentedControl } from "../../cds/components/selection-points";
+import { SegmentedControl } from "@minedesign/cds/components/selection-points";
 import { ArtboardRadiusRow } from "./artboard-radius";
 import { InspectorContext, useInspectorContext } from "./context-part-2";
 import { emptyArtboardColors, contentSizedReason, InspectorEditorPropLabelSpecConfig, emptyDefinedVars, inspectorSingleSelectionMessage } from "./editor";

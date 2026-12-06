@@ -2,8 +2,8 @@
 import {
   type Dynamic,
 } from "../../runtime-types";
-import { Icon } from "../../cds/components/icon";
-import { initializeCdsIndex } from "../../cds/index";
+import { Icon } from "@minedesign/cds/components/icon";
+import { initializeCdsIndex } from "@minedesign/cds/index";
 import { load_react_jsx_runtime } from "../../dependencies";
 import { initializeInspectorContext } from "../inspector/context";
 import { toModuleNamespace } from "../../module-helpers";

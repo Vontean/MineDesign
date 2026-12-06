@@ -1,6 +1,6 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-import { Button } from "../../cds/button/button";
+import { Button } from "@minedesign/cds/button/button";
 import { CssGradientsXYBlurConfig, parseCssBoxShadow, serializeCssBoxShadow } from "../css/gradients";
 import { classifyStyleValue } from "../css/values";
 import { useInspectorContext } from "../inspector/context-part-2";

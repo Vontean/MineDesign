@@ -5,9 +5,9 @@ import {
   type Dynamic,
 } from "../../runtime-types";
 import { isImageDecodeQueued } from "../../canvas/image-decode-scheduler";
-import { Button } from "../../cds/button/button";
-import { Icon } from "../../cds/components/icon";
-import { initializeCdsIndex } from "../../cds/index";
+import { Button } from "@minedesign/cds/button/button";
+import { Icon } from "@minedesign/cds/components/icon";
+import { initializeCdsIndex } from "@minedesign/cds/index";
 import { load_react, load_react_jsx_runtime } from "../../dependencies";
 import { createVideoPlaybackStore, formatVideoTime, MediaVideoPlaybackPlayPauseConfig, MediaVideoPlaybackPlayPauseSeekConfig } from "./video-playback";
 import { PropertiesInheritedFieldMixed, PropertiesInheritedFieldValue } from "../properties/inherited-field";

@@ -1,8 +1,8 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** dc-import 实例的属性面板：已声明属性与未声明的绑定属性。 */
-import { Button } from "../../cds/button/button";
-import { Icon } from "../../cds/components/icon";
+import { Button } from "@minedesign/cds/button/button";
+import { Icon } from "@minedesign/cds/components/icon";
 import { reservedImportAttributePattern } from "./imports";
 import { ComponentPropInput } from "./prop-editors";
 import { isEditablePropMetadata } from "./prop-validation";

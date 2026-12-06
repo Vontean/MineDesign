@@ -4,8 +4,8 @@ import {
   type Dynamic,
 } from "../../runtime-types";
 import { canvasShapeReact as React } from "../../canvas/shape";
-import { MenuMenuAssignValue } from "../../cds/menu/menu";
-import { TooltipGroup } from "../../cds/tooltip/tooltip";
+import { MenuMenuAssignValue } from "@minedesign/cds/menu/menu";
+import { TooltipGroup } from "@minedesign/cds/tooltip/tooltip";
 import { useUiText } from "../../comments/feedback-panel";
 import { ChromeToolIconsRectOvalConfig } from "./tool-icons";
 import { jsxInspectorEditor } from "../inspector/editor";

@@ -4,7 +4,7 @@ import { useUiLocale } from '../../ui-locale.ts';
 import {
   type Dynamic,
 } from "../../runtime-types";
-import { MenuMenuAssignValue, renderMenuItems } from "../../cds/menu/menu";
+import { MenuMenuAssignValue, renderMenuItems } from "@minedesign/cds/menu/menu";
 import { load_react_jsx_runtime } from "../../dependencies";
 import { useEscapeReleaseSuppression, usePopoverDismissal as R_usePopoverDismissal } from "./popover";
 import { reactForEditorContextMenu } from "./theme";

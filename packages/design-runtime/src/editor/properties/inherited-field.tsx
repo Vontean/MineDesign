@@ -1,6 +1,6 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-import { Switch } from "../../cds/components/switch";
+import { Switch } from "@minedesign/cds/components/switch";
 import { classifyStyleValue } from "../css/values";
 import { PropertyRow, type PropertyRowProps } from "./row";
 

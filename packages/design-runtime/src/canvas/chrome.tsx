@@ -7,11 +7,11 @@ import {
 import { MeasurementOverlay } from "./measurements";
 import { distanceBetweenRects } from "./preview-mounting";
 import { useViewport, useViewportStore } from "./viewport-store";
-import { Button } from "../cds/button/button";
-import { Icon } from "../cds/components/icon";
-import { AlignmentGuides } from "../cds/editor/alignment-guides";
-import { MenuMenuAssignValue, renderMenuItems } from "../cds/menu/menu";
-import { DisabledReasonTooltip, Tooltip } from "../cds/tooltip/tooltip";
+import { Button } from "@minedesign/cds/button/button";
+import { Icon } from "@minedesign/cds/components/icon";
+import { AlignmentGuides } from "@minedesign/cds/editor/alignment-guides";
+import { MenuMenuAssignValue, renderMenuItems } from "@minedesign/cds/menu/menu";
+import { DisabledReasonTooltip, Tooltip } from "@minedesign/cds/tooltip/tooltip";
 import { joinClassNames } from "../editor/chrome/overlay-state";
 import { ViewOnlyYouCanInspectThisMessage } from "../editor/outline/annotations";
 import { toolbarOverlayHeight } from "../editor/toolbar/layout";

@@ -6,8 +6,8 @@ import {
 import { selectDesignCover } from "./design-cover";
 import { isFrameCaptureDocument } from "../platform/frame-environment";
 import { waitForActiveDesignFramesReady, waitForDesignFramesReady } from "../canvas/frame-readiness";
-import { Button } from "../cds/button/button";
-import { initializeCdsIndex } from "../cds/index";
+import { Button } from "@minedesign/cds/button/button";
+import { initializeCdsIndex } from "@minedesign/cds/index";
 import { load_react_jsx_runtime } from "../dependencies";
 import { recordPublishedVersion, removePublishedFiles, resetPublishedFileIndex, updatePublishedFileIndex } from "../design-system/published-files";
 import { clearPendingFileOverlay, setPublishedFileReferences } from "../design-system/type-declarations";

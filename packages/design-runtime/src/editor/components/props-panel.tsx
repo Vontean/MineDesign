@@ -1,7 +1,7 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** 组件属性面板：把可编辑的 data-props 按 section 分组显示。 */
-import { Button } from "../../cds/button/button";
+import { Button } from "@minedesign/cds/button/button";
 import { ChromeScrollbarLabel, FloatingScrollbar } from "../chrome/scrollbar";
 import { ComponentPropInput } from "./prop-editors";
 import { equalPropValues, isEditablePropMetadata } from "./prop-validation";

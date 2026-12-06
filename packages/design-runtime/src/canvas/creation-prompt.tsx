@@ -5,8 +5,8 @@ import {
   type Dynamic,
 } from "../runtime-types";
 import { CanvasWorkingLabelAnimationLabel, ClaudeWorkingLabel } from "./working-label-animation";
-import { Button } from "../cds/button/button";
-import { initializeCdsIndex } from "../cds/index";
+import { Button } from "@minedesign/cds/button/button";
+import { initializeCdsIndex } from "@minedesign/cds/index";
 import { PeerBadge } from "../collaboration/peer-badge";
 import { load_react_jsx_runtime } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";

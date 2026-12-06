@@ -4,8 +4,8 @@ import { useUiLocale } from '../../ui-locale.ts';
 import {
   type Dynamic,
 } from "../../runtime-types";
-import { Icon } from "../../cds/components/icon";
-import { cn } from "../../cds/theme/class-names";
+import { Icon } from "@minedesign/cds/components/icon";
+import { cn } from "@minedesign/cds/theme/class-names";
 import { load_react_jsx_runtime } from "../../dependencies";
 import { blockingOverlaySelector } from "../chrome/overlay-state";
 import { editorThemeTokens } from "../chrome/theme";

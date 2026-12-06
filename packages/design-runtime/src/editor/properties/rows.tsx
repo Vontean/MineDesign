@@ -1,11 +1,11 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import type * as React from "react";
-import { Button } from "../../cds/button/button";
-import { Icon } from "../../cds/components/icon";
-import { SegmentedControl } from "../../cds/components/selection-points";
-import { Switch } from "../../cds/components/switch";
-import { CdsRoot } from "../../cds/theme/root";
+import { Button } from "@minedesign/cds/button/button";
+import { Icon } from "@minedesign/cds/components/icon";
+import { SegmentedControl } from "@minedesign/cds/components/selection-points";
+import { Switch } from "@minedesign/cds/components/switch";
+import { CdsRoot } from "@minedesign/cds/theme/root";
 import { preventInputEnterSubmit } from "../chrome/focus";
 import { joinClassNames } from "../chrome/overlay-state";
 import { EditorPopover } from "../chrome/popover";

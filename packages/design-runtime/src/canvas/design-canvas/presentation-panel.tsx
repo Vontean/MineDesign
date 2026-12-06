@@ -1,5 +1,5 @@
 import { uiMessage } from "@minedesign/contracts/ui-messages";
-import { cn } from "../../cds/theme/class-names";
+import { cn } from "@minedesign/cds/theme/class-names";
 import { PanelShell } from "../../editor/chrome/panel-shell";
 import { ChromeScrollbarLabel, FloatingScrollbar } from "../../editor/chrome/scrollbar";
 import { reactChromeTheme as React } from "../../editor/chrome/theme";

@@ -1,9 +1,9 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../ui-locale.ts';
 /** 画板标题栏下方的 Tweaks 快捷芯片与弹出编辑。 */
-import { TextArea } from "../cds/components/text-area";
-import { PopoverPopoverRootTriggerPopupConfig } from "../cds/popover/popover";
-import { cn } from "../cds/theme/class-names";
+import { TextArea } from "@minedesign/cds/components/text-area";
+import { PopoverPopoverRootTriggerPopupConfig } from "@minedesign/cds/popover/popover";
+import { cn } from "@minedesign/cds/theme/class-names";
 import { useDesignSystems } from "../design-system/store";
 import { choosePopoverPlacement } from "../editor/chrome/focus";
 import { ColorPickerConstant, ColorPickerLabel } from "../editor/color/picker";

@@ -1,6 +1,6 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import type * as React from "react";
-import { SegmentedControl } from "../../cds/components/selection-points";
+import { SegmentedControl } from "@minedesign/cds/components/selection-points";
 import { joinClassNames } from "../chrome/overlay-state";
 import { ChromePanelCloseClassNames, compactSegmentedControlClassName } from "../chrome/panel-close";
 import { InheritedValue } from "../color/contrast-copy";

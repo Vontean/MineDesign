@@ -3,7 +3,7 @@
  * 完成编辑（✓ / Esc / 点击画布空白处）后变回工具栏。两者共用一张卡片，所以不会同时出现。
  */
 import { createElement as h, useEffect, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
-import { Surface } from "../cds/components/surface";
+import { Surface } from "@minedesign/cds/components/surface";
 import { MotionTimeline } from "../editor/components/motion-timeline";
 import { useMotionTimeline } from "../editor/components/motion-timeline-store";
 import { PanelValue } from "../platform/frame-host-bridge";

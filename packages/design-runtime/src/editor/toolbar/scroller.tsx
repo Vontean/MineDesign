@@ -5,7 +5,7 @@ import {
   type Dynamic,
 } from "../../runtime-types";
 import { reactCanvasMeasurements } from "../../canvas/measurements";
-import { Button } from "../../cds/button/button";
+import { Button } from "@minedesign/cds/button/button";
 import { getFocusableElements } from "../chrome/menu-item";
 import { joinClassNames } from "../chrome/overlay-state";
 import { clearEscapeReleaseSuppression } from "../chrome/popover";

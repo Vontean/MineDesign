@@ -2,8 +2,8 @@
 import {
   type Dynamic,
 } from "../../runtime-types";
-import { initializeCdsIndex } from "../../cds/index";
-import { iconFontMetadata, initializeIconFontMetadata } from "../../cds/platform/root-font-size";
+import { initializeCdsIndex } from "@minedesign/cds/index";
+import { iconFontMetadata, initializeIconFontMetadata } from "@minedesign/cds/platform/root-font-size";
 import { load_react, load_react_jsx_runtime } from "../../dependencies";
 import { toModuleNamespace } from "../../module-helpers";
 

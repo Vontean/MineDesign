@@ -379,7 +379,7 @@ import { installFastEditComposer } from "./fast-edit/composer";
 import { installFastEditSystemPrompts } from "./fast-edit/system-prompts";
 import { installFastEditBootstrap } from "./fast-edit/bootstrap";
 import { installApplicationMain } from "./application/main";
-import { installCdsTooltipTooltip } from "./cds/tooltip/tooltip";
+import { installCdsTooltipTooltip } from "@minedesign/cds/tooltip/tooltip";
 
 /** Preserve hoisting, live bindings, and initialization order from the shipped IIFE. */
 export function createDesignRuntime(

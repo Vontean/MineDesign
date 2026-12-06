@@ -1,6 +1,6 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import type * as React from "react";
-import { TextInput } from "../../cds/components/text-input";
+import { TextInput } from "@minedesign/cds/components/text-input";
 import { joinClassNames } from "../chrome/overlay-state";
 import { EditorIcon, PropertiesPrimitivesClassNames } from "./primitives";
 

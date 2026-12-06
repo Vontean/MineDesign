@@ -47,9 +47,9 @@ import { isInteractivePreviewTarget, withClosedPreview } from "./preview-navigat
 import { isArtboardInViewport, sameViewport, ViewportContext, ViewportScale } from "./viewport-store";
 import { afterNextPaint, boardSelectionKey, canApplyTextEditHistory, canNavigateSelection, travelCommitTimeoutMs, CanvasWorkingStateContext, CanvasWorkingStateHandler, isTextEditHistoryKind, CanvasWorkingStateJoin, releaseGuardMs, CanvasWorkingStatePrint, CanvasWorkingStateReplace, CanvasWorkingStateWidth, createDropGhost, handleInlineUndoKey, imageHeaderDimensions, isSessionCancelMessage, isSvgFile, keyboardNudgeDelta, markDropPerformance, nudgeCanvasObjects, pngPhysicalDimensions, positionedVideoHtml, previewImageFile, rasterImageDimensions, reduceSessionCancellation, sameSelectedObjectFiles, sameSelectionStructure, selectionAfterElementEdits, selectionNavigationScope, sessionAllowsMutation, stepInlineHistory, updateTextEditHistoryCounts, uploadDesignFile, uploadDesignVideo, useCanvasWorkingState as R_useCanvasWorkingState, videoFileTitle } from "./working-state";
 import { CanvasZoomControl } from "./zoom";
-import { Button } from "../cds/button/button";
-import { Icon } from "../cds/components/icon";
-import { MenuMenuAssignValue } from "../cds/menu/menu";
+import { Button } from "@minedesign/cds/button/button";
+import { Icon } from "@minedesign/cds/components/icon";
+import { MenuMenuAssignValue } from "@minedesign/cds/menu/menu";
 import { createPresenceReporter, PeerCursors } from "../collaboration/peer-cursors";
 import { usePresenceComposer as R_usePresenceComposer } from "../collaboration/presence-composer";
 import { ArtboardPeerSelectionRings, CanvasPeerSelectionRings, createPeerSelectionStore, encodeArtboardSelectionPath, encodedElementPathPattern, normalizeSelectedArtboardPaths, useCanvasPeerSelections as R_useCanvasPeerSelections } from "../collaboration/selection-paths";

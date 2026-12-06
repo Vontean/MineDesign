@@ -4,11 +4,11 @@ import { uiMessage } from '@minedesign/contracts/ui-messages';
 import {
   type Dynamic,
 } from "../../runtime-types";
-import { Button } from "../../cds/button/button";
-import { TextInput } from "../../cds/components/text-input";
-import { FieldExports } from "../../cds/field/field";
-import { initializeCdsIndex } from "../../cds/index";
-import { PopoverPopoverRootTriggerPopupConfig } from "../../cds/popover/popover";
+import { Button } from "@minedesign/cds/button/button";
+import { TextInput } from "@minedesign/cds/components/text-input";
+import { FieldExports } from "@minedesign/cds/field/field";
+import { initializeCdsIndex } from "@minedesign/cds/index";
+import { PopoverPopoverRootTriggerPopupConfig } from "@minedesign/cds/popover/popover";
 import { load_react, load_react_jsx_runtime } from "../../dependencies";
 import { initializeEditorAttributeValidation, normalizeLinkInput, sanitizeEditableLink } from "../attribute-validation";
 import { initializeInspectorContext, linkPopoverAttribute } from "./context";

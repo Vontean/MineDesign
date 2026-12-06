@@ -1,8 +1,8 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../../ui-locale.ts';
 import type * as React from "react";
-import { Icon } from "../../cds/components/icon";
-import { MenuMenuAssignValue } from "../../cds/menu/menu";
+import { Icon } from "@minedesign/cds/components/icon";
+import { MenuMenuAssignValue } from "@minedesign/cds/menu/menu";
 import { blockingOverlaySelector, joinClassNames } from "../chrome/overlay-state";
 import { ColorContrastCopyHandler } from "../color/contrast-copy";
 import { reactForPropertyRow } from "../inspector/context-part-2";

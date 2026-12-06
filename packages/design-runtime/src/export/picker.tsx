@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { uiMessage } from "@minedesign/contracts/ui-messages";
-import { initializeButtonButton, Button } from "../cds/button/button";
-import { initializeIconSizeMetrics } from "../cds/components/icon";
-import { initializeSelectionRingComponent } from "../cds/components/selection-ring";
+import { initializeButtonButton, Button } from "@minedesign/cds/button/button";
+import { initializeIconSizeMetrics } from "@minedesign/cds/components/icon";
+import { initializeSelectionRingComponent } from "@minedesign/cds/components/selection-ring";
 import { announce } from "../editor/accessibility/announcer";
 import type { FlowExportOptions } from "../editor/capture/paper-and-scale";
 import { SessionStrip, SessionStripButton, SessionStripDivider, SessionStripGroup } from "../editor/session-strip/session-strip";
