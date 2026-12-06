@@ -1133,6 +1133,8 @@ export {
 };
 export function installEditorPropertiesAppearanceSection(): () => void {
   return () => {
+    hasInheritedFieldValue = PropertiesInheritedFieldValue;
+    hasInheritedFieldMixed = PropertiesInheritedFieldMixed;
     
     
     
