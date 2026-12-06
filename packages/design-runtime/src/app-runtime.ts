@@ -88,10 +88,8 @@ import { installEditorSvgArrowProperties } from "./editor/svg/arrow-properties";
 import { installEditorInspectorStyleMetadata } from "./editor/inspector/style-metadata";
 import { installEditorInspectorSelection } from "./editor/inspector/selection";
 import { installEditorTypographyCensus } from "./editor/typography/census";
-import { installEditorLayoutInsets } from "./editor/layout/insets";
 import { installEditorClipboardHtmlSanitization } from "./editor/clipboard/html-sanitization";
 import { installEditorClipboardLayoutSnapshots } from "./editor/clipboard/layout-snapshots";
-import { installEditorLayoutFrozenStyle } from "./editor/layout/frozen-style";
 import { installEditorClipboardTemplateFlattening } from "./editor/clipboard/template-flattening";
 import { installEditorCssEditValidation } from "./editor/css/edit-validation";
 import { installEditorPickerHiddenTags } from "./editor/picker/hidden-tags";
@@ -233,10 +231,7 @@ import { installEditorInspectorColorPick } from "./editor/inspector/color-pick";
 import { installEditorSessionTypingQuiet } from "./editor/session/typing-quiet";
 import { installEditorModelSelectionRelocation } from "./editor/model/selection-relocation";
 import { installEditorModelAdoption } from "./editor/model/adoption";
-import { installEditorLayoutGroupCapture } from "./editor/layout/group-capture";
-import { installEditorLayoutGrouping } from "./editor/layout/grouping";
 import { installEditorMediaImageReplacement } from "./editor/media/image-replacement";
-import { installEditorLayoutMoveElements } from "./editor/layout/move-elements";
 import { installEditorInspectorEditor } from "./editor/inspector/editor";
 import { installEditorChromeToolSelector } from "./editor/chrome/tool-selector";
 import { installEditorTools } from "./editor/tools";
@@ -442,10 +437,8 @@ export function createDesignRuntime(
     installEditorInspectorStyleMetadata(),
     installEditorInspectorSelection(),
     installEditorTypographyCensus(),
-    installEditorLayoutInsets(),
     installEditorClipboardHtmlSanitization(),
     installEditorClipboardLayoutSnapshots(),
-    installEditorLayoutFrozenStyle(),
     installEditorClipboardTemplateFlattening(),
     installEditorCssEditValidation(),
     installEditorPickerHiddenTags(),
@@ -587,10 +580,7 @@ export function createDesignRuntime(
     installEditorSessionTypingQuiet(),
     installEditorModelSelectionRelocation(),
     installEditorModelAdoption(),
-    installEditorLayoutGroupCapture(),
-    installEditorLayoutGrouping(),
     installEditorMediaImageReplacement(),
-    installEditorLayoutMoveElements(),
     installEditorInspectorEditor(),
     installEditorChromeToolSelector(),
     installEditorTools(),

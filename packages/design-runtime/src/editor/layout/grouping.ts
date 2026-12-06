@@ -6,10 +6,34 @@ import { CssEditValidationFontSizeFontFamilyFontWeightValues, normalizeStyleEdit
 import { captureGroupLayout, LayoutGroupCaptureBackgroundColorBorderStyleBorderColorValues } from "./group-capture";
 import { computedTextMetrics, computedWidth, emptyElementHeight } from "../picker/runtime-script";
 
-var finiteOrNull: Dynamic;
-var toPx: Dynamic;
-var marginProperties: Dynamic;
-var insetShorthandProperties: Dynamic;
+const finiteOrNull: Dynamic = (candidate?: Dynamic): Dynamic =>
+  typeof candidate == "number" &&
+  Number.isFinite(candidate) &&
+  Math.abs(candidate) < 1e6
+    ? candidate
+    : null;
+const toPx: Dynamic = (pixels?: Dynamic): Dynamic =>
+  String(Math.round(pixels)) + "px";
+const marginProperties: Dynamic = [
+  "margin-top",
+  "margin-right",
+  "margin-bottom",
+  "margin-left",
+  "margin-inline",
+  "margin-block",
+  "margin-inline-start",
+  "margin-inline-end",
+  "margin-block-start",
+  "margin-block-end",
+];
+const insetShorthandProperties: Dynamic = [
+  "inset-inline",
+  "inset-block",
+  "inset-inline-start",
+  "inset-inline-end",
+  "inset-block-start",
+  "inset-block-end",
+];
 function normalizeGroupedLayoutConstraints(rawConstraints?: Dynamic): Dynamic {
   if (rawConstraints === null || typeof rawConstraints != "object") return null;
   let source: Dynamic = rawConstraints,
@@ -490,35 +514,3 @@ export {
   restoreUngroupedLayout,
   ungroupedElementRect,
 };
-export function installEditorLayoutGrouping(): () => void {
-  return () => {
-    finiteOrNull = (candidate?: Dynamic): Dynamic =>
-      typeof candidate == "number" &&
-      Number.isFinite(candidate) &&
-      Math.abs(candidate) < 1e6
-        ? candidate
-        : null;
-    toPx = (pixels?: Dynamic): Dynamic =>
-      String(Math.round(pixels)) + "px";
-    marginProperties = [
-      "margin-top",
-      "margin-right",
-      "margin-bottom",
-      "margin-left",
-      "margin-inline",
-      "margin-block",
-      "margin-inline-start",
-      "margin-inline-end",
-      "margin-block-start",
-      "margin-block-end",
-    ];
-    insetShorthandProperties = [
-      "inset-inline",
-      "inset-block",
-      "inset-inline-start",
-      "inset-inline-end",
-      "inset-block-start",
-      "inset-block-end",
-    ];
-  };
-}

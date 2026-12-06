@@ -3,7 +3,23 @@ import {
   type Dynamic,
 } from "../../runtime-types";
 
-var LayoutGroupCaptureBackgroundColorBorderStyleBorderColorValues: Dynamic;
+const LayoutGroupCaptureBackgroundColorBorderStyleBorderColorValues: Dynamic = [
+  "background-color",
+  "border-style",
+  "border-color",
+  "border-top-width",
+  "border-right-width",
+  "border-bottom-width",
+  "border-left-width",
+  "border-top-left-radius",
+  "border-top-right-radius",
+  "border-bottom-right-radius",
+  "border-bottom-left-radius",
+  "padding-top",
+  "padding-right",
+  "padding-bottom",
+  "padding-left",
+];
 function captureGroupLayout(
   scopeName?: Dynamic,
   tids?: Dynamic,
@@ -718,24 +734,3 @@ export {
   captureGroupLayout,
   LayoutGroupCaptureBackgroundColorBorderStyleBorderColorValues,
 };
-export function installEditorLayoutGroupCapture(): () => void {
-  return () => {
-    LayoutGroupCaptureBackgroundColorBorderStyleBorderColorValues = [
-      "background-color",
-      "border-style",
-      "border-color",
-      "border-top-width",
-      "border-right-width",
-      "border-bottom-width",
-      "border-left-width",
-      "border-top-left-radius",
-      "border-top-right-radius",
-      "border-bottom-right-radius",
-      "border-bottom-left-radius",
-      "padding-top",
-      "padding-right",
-      "padding-bottom",
-      "padding-left",
-    ];
-  };
-}
