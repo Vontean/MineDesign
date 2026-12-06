@@ -354,7 +354,6 @@ import { installEditorChromeToolSelector } from "./editor/chrome/tool-selector";
 import { installEditorTools } from "./editor/tools";
 import { installEditorPropertiesPanel } from "./editor/properties-panel";
 import { installCanvasSelectionChrome } from "./canvas/selection-chrome";
-import { installPropertiesQuickPanels } from "./properties/quick-panels";
 import { installAssetsImagePreviews } from "./assets/image-previews";
 import { installEditorHistoryOwnership } from "./editor/history-ownership";
 import { installEditorPrimaryModifier } from "./editor/primary-modifier";
@@ -821,7 +820,6 @@ export function createDesignRuntime(
     installEditorTools(),
     installEditorPropertiesPanel(),
     installCanvasSelectionChrome(),
-    installPropertiesQuickPanels(),
     installAssetsImagePreviews(),
     installEditorHistoryOwnership(),
     installEditorPrimaryModifier(),
