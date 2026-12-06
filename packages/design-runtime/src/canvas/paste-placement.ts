@@ -155,7 +155,7 @@ function insertBlankArtboardMarkup(
 /** 画板可见部分的中心；画板在镜头外时退回画板中心。 */
 function visibleArtboardCenter(
   artboard: Rectangle,
-  camera?: { x: number; y: number; width: number; height: number; scale: number },
+  camera?: { x: number; y: number; width: number; height: number; scale: number } | null,
 ): Point {
   if (camera) {
     const overlapLeft = Math.max(artboard.x, camera.x);

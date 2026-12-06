@@ -31,7 +31,7 @@ export interface ViewportStore {
   halt(): void;
   subscribe(listener: ViewportListener): () => void;
   attach(element: HTMLElement | null): void;
-  stamp(element: HTMLElement): (() => void) | undefined;
+  stamp(element: HTMLElement | null): (() => void) | undefined;
   paint(): void;
 }
 
@@ -285,7 +285,7 @@ function createViewportStore(
       frameHandle && cancelAnimationFrame(frameHandle);
       frameHandle = 0;
     },
-    stamp(element: HTMLElement): (() => void) | undefined {
+    stamp(element: HTMLElement | null): (() => void) | undefined {
       if (element) {
         scaleElements.add(element);
         applyScaleVars(element);

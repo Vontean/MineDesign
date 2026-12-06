@@ -1,9 +1,6 @@
 import { useUiLocale } from '../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 import { resolveImagePreviewUrl } from "../assets/image-previews";
 import { artboardTweaksRowHeight } from "./artboard-tweaks";
 import { artboardBootScheduler } from "./boot-scheduler";
@@ -26,14 +23,16 @@ import { handleQuickActionsArrowKeys } from "./quick-action-keys";
 import { CanvasShape, CanvasShape as CanvasShape_r } from "./shape";
 import { useSpacePanKeyboard } from "./space-pan";
 import { viewportScaleLimits } from "./viewport-memory";
-import { ViewportContext, ViewportScale, viewportTransformCss } from "./viewport-store";
+import { ViewportContext, ViewportScale, viewportTransformCss, type Viewport, type ViewportStore } from "./viewport-store";
 import { createElementMoveSessions, hasMultipleEditingGroups } from "./working-state";
 import { SelectionRing } from "../cds/components/selection-ring";
 import { Icon } from "../cds/components/icon";
 import { useNoteVariant } from "../editor/note-variant";
 import { serializeDesignCommentAnchor } from "../comments/anchor-codec";
-import { CanvasComments } from "../comments/canvas-controller";
+import { CanvasComments, type CanvasCommentsProps } from "../comments/canvas-controller";
 import { commentAnchorShortLabel, commentArtboardElementDetail, describeCommentElement } from "../comments/labels";
+import type { CommentManifest, CommentNote } from "../comments/types";
+import type { CommentsController } from "../comments/host-controller";
 import { PressReturnToGoIntoThisMessage } from "../editor/accessibility/announcements";
 import { useInspectorPosture } from "../editor/chrome/inspector-sheet";
 import { joinClassNames } from "../editor/chrome/overlay-state";
@@ -47,7 +46,7 @@ import { OutlineDcOutlineHandler } from "../editor/outline/dc-outline";
 import { pickerCommentFor } from "../editor/picker/bridge";
 import { pickerCursorCss, PickerRuntimeScriptTAppAccentConfig } from "../editor/picker/runtime-script";
 import { SelectionActionsReplace } from "../editor/selection/actions";
-import { boardSelectionItems, emptyBoardSelection } from "../editor/selection/canvas-selection";
+import { boardSelectionItems, emptyBoardSelection, type BoardSelection } from "../editor/selection/canvas-selection";
 import { getSessionStripScrollRow } from "../editor/session-strip/reveal";
 import { SessionStrip } from "../editor/session-strip/session-strip";
 import { useActiveCropElement } from "../editor/session/element-state";
@@ -62,8 +61,10 @@ import { annotationBounds, annotationRotation, annotationVisibleBounds, artboard
 import { CanvasObjectQuickActions, EditingNoteQuickActions, NoteQuickActions } from "../properties/annotation-quick-actions";
 import { hasSelectionQuickActions } from "../properties/selection-quick-actions";
 import { openCanvasContextMenu, pressCanvasBackground } from "./interaction-layer/canvas-events";
+import type { FramePanZoom } from "./frame-gesture-events";
+import type { dropCanvasObjectIntoArtboard, handleFrameElementDragEvent } from "./design-canvas/drag";
 import { deriveArtboardSlot } from "./interaction-layer/artboard-slot";
-import { ArtboardSlotView } from "./interaction-layer/artboard-slot-view";
+import { ArtboardSlotView, type ArtboardSlotViewProps } from "./interaction-layer/artboard-slot-view";
 import { composeSelectedElementComment } from "./interaction-layer/comments";
 import { beginBoardDrag, beginHandedOffBoardDrag, canvasDragSequence, resetCanvasDragSequence, subscribeHostDragPointer, updateBoardDrag } from "./interaction-layer/drag";
 import { useImageCropLifecycle, useImageCropState } from "./interaction-layer/image-crop";
@@ -78,9 +79,260 @@ import { usePreviewMountLifecycle } from "./interaction-layer/preview-lifecycle"
 import { renderAnnotationQuickActions, renderCanvasObjects, renderImageCropEditor, renderSelectionQuickActions } from "./interaction-layer/render";
 import { beginSelectionGroupResize, runSelectionTransformGesture, trackHandleDragGesture } from "./interaction-layer/resize";
 import type { CanvasAnnotation } from "../contracts/canvas";
+
+/** 画面里实际出现的批注：恢复产物可能带有契约之外的字段（如旧版 title1）。 */
+type CanvasLayerAnnotation = Omit<CanvasAnnotation, "kind"> & {
+  kind?: string;
+  w?: number;
+  h?: number;
+  css?: Record<string, unknown>;
+  video?: unknown;
+  [key: string]: unknown;
+};
+import type { RuntimeAssets } from "../preview/runtime-loading";
+import type { ProjectFiles } from "../preview/asset-rewriting";
+import type { DeviceChromeLayout } from "./device-chrome-layout";
+import type { ReactNode } from "react";
 import type { Artboard } from "../contracts/canvas";
 
-function CanvasInteractionLayer(props?: Dynamic): Dynamic {
+
+type SlotProps = ArtboardSlotViewProps;
+type SlotSelection = SlotProps["selection"];
+type SlotGestures = SlotProps["gestures"];
+type SlotHeader = SlotProps["header"];
+type SlotExports = SlotProps["exports"];
+type CommentProps = CanvasCommentsProps;
+
+/** 交互层读取的作品清单：画板与批注；其余字段原样透传。 */
+interface CanvasLayerManifest {
+  artboards: Artboard[];
+  annotations?: CanvasLayerAnnotation[];
+  [key: string]: unknown;
+}
+
+/** 当前元素选中的摘要（快捷操作面板使用）。 */
+interface CanvasElementSelection {
+  file: string;
+  count: number;
+  rect: unknown;
+  tids: number[];
+  identity: string;
+}
+
+/** 画布上下文菜单的触发点。 */
+type MenuPoint = { keyboard?: boolean; x: number; y: number };
+
+/** 画布入口暴露给交互层的操作。 */
+interface CanvasActionsRef {
+  current: {
+    openProps(): void;
+    selectTid(tid: number): void;
+    setTool(tool: string): void;
+  } | null;
+}
+
+/** 拖动中的幽灵预览。 */
+interface CanvasDragGhost {
+  x: number;
+  y: number;
+  key: string;
+  label: string;
+  alt?: boolean;
+  ghost?: unknown;
+  box?: { w: number; h: number; gx: number; gy: number } | null;
+}
+
+/** 元素快捷属性面板的回调集合。 */
+interface CanvasQuickProps {
+  seed?: unknown;
+  text?: number;
+  shape?: number;
+  box?: number;
+  image?: number;
+  other?: number;
+  line?: number;
+  onApply(changes: unknown, options: unknown): Promise<boolean> | boolean;
+  onGesture(gesture: unknown): void;
+  onEditText?: ((...args: unknown[]) => unknown) | null;
+  onReplaceImage?: ((...args: unknown[]) => unknown) | null;
+  onCrop?: (() => unknown) | null;
+  onReplaceVideo?: (() => unknown) | null;
+  findVideo?: (() => unknown) | null;
+  onElementLink?: ((...args: unknown[]) => unknown) | null;
+}
+
+interface CanvasInteractionLayerProps {
+  manifest: CanvasLayerManifest;
+  onManifestChange: (manifest: CanvasLayerManifest, pushHistory: boolean) => void;
+  camera: ViewportStore;
+  canvasScaleRef: { current: number };
+  assets: RuntimeAssets;
+  doc: { content(): { files: ProjectFiles } };
+  editing: boolean;
+  editable: boolean;
+  frameArmed: boolean;
+  focusedFile: string | null;
+  onFocus: (file: string) => void;
+  onEnterPiece: SlotSelection["onEnterPiece"];
+  onFaceDoubleClick: SlotGestures["onFaceDoubleClick"];
+  emptyPieces: unknown;
+  onContentHull: (...args: unknown[]) => unknown;
+  selectedArtboards: ReadonlySet<string>;
+  selectedNotes: ReadonlySet<string>;
+  onSelectObjects: (selection: BoardSelection, mode: "replace" | "toggle") => void;
+  onClearSelection: () => void;
+  onAddAnnotation: (...args: unknown[]) => unknown;
+  onDeleteAnnotation: (...args: unknown[]) => unknown;
+  onAnnotationCss: (...args: unknown[]) => unknown;
+  onReplaceAnnotationMedia: (...args: unknown[]) => unknown;
+  onOpenPropsPanel: (...args: unknown[]) => unknown;
+  onMarqueeBegin: (...args: unknown[]) => unknown;
+  onElementPress: (...args: unknown[]) => unknown;
+  onCoverPress: (...args: unknown[]) => unknown;
+  onCoverPick: (...args: unknown[]) => unknown;
+  onArmArtboard: (...args: unknown[]) => unknown;
+  onSetMoveCommit: SlotSelection["onSetMoveCommit"];
+  armedEmpty: unknown;
+  onSetMoveSay: (message: string) => void;
+  onPressIntent: (...args: unknown[]) => unknown;
+  pressIntentIs: unknown;
+  routeForwardedKey: ((...args: unknown[]) => unknown) | undefined;
+  onDragEvent: (file: string, dragEvent: Parameters<typeof handleFrameElementDragEvent>[2]) => void;
+  onBoxEvent: (...args: unknown[]) => unknown;
+  dragGhost: CanvasDragGhost | null;
+  onHostDrag: (eventType: "stale" | "move" | "exit" | "cancel" | "finish", x: number, y: number, isAlt?: boolean, isCtrl?: boolean) => void;
+  onHostGesturing: (...args: unknown[]) => unknown;
+  dragToast: string | null;
+  quickProps: CanvasQuickProps | null;
+  onTextFormat: (...args: unknown[]) => unknown;
+  crossFile: unknown;
+  onArtboardReady: (...args: unknown[]) => unknown;
+  dsVarNames: string[] | undefined;
+  onDefinedVars: (...args: unknown[]) => unknown;
+  onArtboardProblems: (...args: unknown[]) => unknown;
+  artboardProblems: SlotHeader["artboardProblems"];
+  onShowProblems: (...args: unknown[]) => unknown;
+  artboardNotice: ((file: string) => string | null) | null;
+  onHandle: (...args: unknown[]) => unknown;
+  onPreviewDropNotice: (file: string, video: boolean) => void;
+  onDuplicateObjects: SlotGestures["onDuplicateObjects"];
+  onDropObjectInto: (objectDrop: Parameters<typeof dropCanvasObjectIntoArtboard>[1]) => boolean;
+  onObjectHover: (event: { key: string; target: string | null; at: { x: number; y: number; w: number; h: number }; point: { x: number; y: number }; object: { file?: string; note?: string }; ctrl: boolean }) => void;
+  setMovePieces: unknown;
+  onPlayArtboard: SlotHeader["onPlayArtboard"];
+  onExpandArtboard: SlotHeader["onExpandArtboard"];
+  onExportArtboard: SlotExports["onExportArtboard"];
+  onExportArtboardPdf: SlotExports["onExportArtboardPdf"];
+  onExportAllArtboardsPdf: SlotExports["onExportAllArtboardsPdf"];
+  onExportSelectedArtboardsPdf: SlotExports["onExportSelectedArtboardsPdf"];
+  onExportArtboardHtmlZip: SlotExports["onExportArtboardHtmlZip"];
+  exportDisabledReason: SlotExports["exportDisabledReason"];
+  exportRules: SlotExports["exportRules"];
+  onArtboardSettings: (...args: unknown[]) => unknown;
+  onOpenTweaks: (...args: unknown[]) => unknown;
+  onToggleTweaks: SlotHeader["onToggleTweaks"];
+  tweaksOpenFile: SlotHeader["tweaksOpenFile"];
+  tweakRows: SlotHeader["tweakRows"];
+  onTweaksRow: (...args: unknown[]) => unknown;
+  onTweaksDirty: (...args: unknown[]) => unknown;
+  artboardSettings: unknown;
+  canvasObject: unknown;
+  outlineArtboards: unknown;
+  presentPropsTick: number;
+  onPresentPropsHandled: (...args: unknown[]) => unknown;
+  fullscreenFile: string | null;
+  fullscreenBox: { w: number; h: number } | null;
+  livePins: ReadonlySet<string> | null;
+  inUseFiles: unknown;
+  onRenameArtboard: SlotHeader["onRenameArtboard"];
+  onCanvasMenu: (...args: unknown[]) => unknown;
+  renameRef: { current: unknown } | null;
+  onPanZoom: (...args: unknown[]) => unknown;
+  streamDragFile: string | null | undefined;
+  onRepeatRefused: (...args: unknown[]) => unknown;
+  onHistoryPush: (...args: unknown[]) => unknown;
+  onModelReparsed: (...args: unknown[]) => unknown;
+  onHistoryApply: (...args: unknown[]) => unknown;
+  onHistoryRevoke: (...args: unknown[]) => unknown;
+  onHistoryDrop: (...args: unknown[]) => unknown;
+  onTweakEdit: (...args: unknown[]) => unknown;
+  sessionEpoch: number;
+  actionsRef: CanvasActionsRef;
+  elementSelection: CanvasElementSelection | null;
+  selectedTidsByFile: Readonly<Record<string, readonly number[]>> | null | undefined;
+  selectedRectsByFile: Readonly<Record<string, { x: number; y: number; w: number; h: number }>> | null | undefined;
+  onSelectionEvent: (...args: unknown[]) => unknown;
+  onSelectionSeq: (...args: unknown[]) => unknown;
+  exitGuardRef: { current: unknown };
+  textEditOpenRef: { current: unknown };
+  settleSessionRef: { current: unknown };
+  commitOpenTextEditRef: { current: unknown };
+  onSessionDirtyChange: (...args: unknown[]) => unknown;
+  onEditInput: (...args: unknown[]) => unknown;
+  onLocalEdit: (...args: unknown[]) => unknown;
+  onUndoStack: (...args: unknown[]) => unknown;
+  onToolChange: (...args: unknown[]) => unknown;
+  toolResetTick: number;
+  armedTool: string | null | undefined;
+  keyboard: SlotHeader["keyboardController"] & { inside: string | null };
+  onDrawArtboard: (...args: unknown[]) => unknown;
+  onImageDrop: (items: File[], x: number, y: number, operation?: string, file?: string, detail?: unknown, argument?: unknown) => void;
+  onPlaceTool: (...args: unknown[]) => unknown;
+  onAddShape: (...args: unknown[]) => unknown;
+  onAddPen: (...args: unknown[]) => unknown;
+  onPlaceBlocked: (...args: unknown[]) => unknown;
+  placeRequest: { file: string } | null;
+  onPlaceHandled: (...args: unknown[]) => unknown;
+  onOpenFile: (...args: unknown[]) => unknown;
+  onRevealComment: CommentProps["onReveal"];
+  onCommentsController: ((controller: CommentsController | null) => void) | undefined;
+  onCommenting: ((commenting: boolean) => void) | undefined;
+  artboardLandingRef?: { current: unknown } | null;
+  artboards?: unknown;
+  artboardOverlay?: (...args: unknown[]) => unknown;
+  boards?: unknown;
+  box?: unknown;
+  commentDocumentRef: { readonly current: CommentManifest };
+  coverFiles?: unknown;
+  cursor?: unknown;
+  elementPasteSnapshotRef?: { current: unknown } | null;
+  file?: unknown;
+  fullFile?: unknown;
+  ghostPage?: string;
+  glyphScale?: unknown;
+  handlesRef?: unknown;
+  hidden?: unknown;
+  onWorldPointer?: ((x: number, y: number) => void) | undefined;
+  onPagePointer?: ((file: string, x: number, y: number) => void) | undefined;
+  onPageScroll?: ((file: string, x: number, y: number) => void) | undefined;
+  pageId?: unknown;
+  pastePointRef?: { current: unknown } | null;
+  pendingBoards?: unknown[] | null;
+  pendingPictures?: { x: number; y: number; w: number; h: number; url: string; key: string }[] | null;
+  phoneCanvasRunsNothing?: boolean;
+  scale?: unknown;
+  scroll?: unknown;
+  selectedNoteIds?: unknown;
+  store?: unknown;
+  surface?: unknown;
+  toLocal?: unknown;
+  turnBusy?: boolean;
+  viewSettled?: unknown;
+  worldOverlay?: ReactNode;
+  guidesVisible?: boolean;
+  inspect: boolean;
+  enteredFile: string | null;
+  playingFile: string | null;
+  phone: boolean;
+  deviceChrome: DeviceChromeLayout | null;
+  elementMenuHidden: boolean;
+  showComments: boolean;
+  onEditComment: ((threadId: string) => void) | undefined;
+  pageKey: string;
+  artboardPicking: boolean;
+}
+
+function CanvasInteractionLayer(props: CanvasInteractionLayerProps) {
   useUiLocale();
   let {
       manifest: manifest,
@@ -218,47 +470,47 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
       onEditComment,
       pageKey = "",
       artboardPicking = false,
-    }: Dynamic = props,
-    isNotArtboardPicking: Dynamic = !artboardPicking,
-    entry: Dynamic = camera.get(),
-    artboardHandlesRef: Dynamic = (0, React.useRef)(new Map()),
-    registerArtboardHandle: Dynamic = useLatestCallback(
-      (file?: string, handle?: Dynamic, handleMeta?: Dynamic): Dynamic => {
+    } = props,
+    isNotArtboardPicking = !artboardPicking,
+    entry = camera.get(),
+    artboardHandlesRef = (0, React.useRef)(new Map()),
+    registerArtboardHandle = useLatestCallback(
+      (file: string, handle: unknown, handleMeta: unknown) => {
         handle
           ? artboardHandlesRef.current.set(file, handle)
           : artboardHandlesRef.current.delete(file);
         onHandle(file, handle, handleMeta);
       },
     ),
-    [commentsController, setCommentsController]: Dynamic = (0, React.useState)(
+    [commentsController, setCommentsController] = (0, React.useState)(
       null,
     ),
-    commentsControllerRef: Dynamic = (0, React.useRef)(commentsController);
+    commentsControllerRef = (0, React.useRef)(commentsController);
   commentsControllerRef.current = commentsController;
-  let composeElementComment: Dynamic =
+  let composeElementComment =
       commentsController && !crossFile && elementSelection?.tids?.length
-        ? (...args: Dynamic[]): Dynamic => (composeSelectedElementComment as Dynamic)({ get clientToCanvasPoint() { return clientToCanvasPoint; }, get camera() { return camera; }, get elementSelection() { return elementSelection; }, get manifest() { return manifest; }, get artboardHandlesRef() { return artboardHandlesRef; }, get focusedContentRect() { return focusedContentRect; }, get commentsController() { return commentsController; }, get canvasRootRef() { return canvasRootRef; } }, ...args)
+        ? (...args: unknown[]) => ((composeSelectedElementComment) as (...args: unknown[]) => unknown)({ get clientToCanvasPoint() { return clientToCanvasPoint; }, get camera() { return camera; }, get elementSelection() { return elementSelection; }, get manifest() { return manifest as CommentManifest; }, get artboardHandlesRef() { return artboardHandlesRef; }, get focusedContentRect() { return focusedContentRect; }, get commentsController() { return commentsController; }, get canvasRootRef() { return canvasRootRef; } }, ...args)
         : null,
-    composeNoteComment: Dynamic = commentsController
-      ? (noteId?: Dynamic, noteElement?: Dynamic): Dynamic => {
+    composeNoteComment = commentsController
+      ? (noteId: string, noteElement: HTMLElement) => {
           noteElement.focus({
             preventScroll: true,
           });
-          let noteAnchor: Dynamic = serializeDesignCommentAnchor({
+          let noteAnchor = serializeDesignCommentAnchor({
               kind: "note",
               id: noteId,
             }),
-            note: Dynamic = (manifest.annotations ?? []).find(
-              (annotation: CanvasAnnotation): Dynamic => annotation.id === noteId,
+            note = (manifest.annotations ?? []).find(
+              (annotation: CanvasLayerAnnotation) => annotation.id === noteId,
             ),
-            bounds: Dynamic = noteElement.getBoundingClientRect();
+            bounds = noteElement.getBoundingClientRect();
           noteAnchor &&
             commentsController
               .compose(
                 noteAnchor,
                 {
-                  x: bounds.left + (window as Dynamic).scrollX,
-                  y: bounds.bottom + 48 + (window as Dynamic).scrollY,
+                  x: bounds.left + (window).scrollX,
+                  y: bounds.bottom + 48 + (window).scrollY,
                 },
                 {
                   label: commentAnchorShortLabel({
@@ -269,14 +521,14 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
                   }),
                 },
               )
-              .catch((): Dynamic => {});
+              .catch(() => {});
         }
       : null,
-    canvasRootRef: Dynamic = (0, React.useRef)(null),
-    [measuredNoteSizes, setMeasuredNoteSizes]: Dynamic = (0,
+    canvasRootRef = (0, React.useRef)(null),
+    [measuredNoteSizes, setMeasuredNoteSizes] = (0,
     React.useState)({}),
-    getAnnotationWidth: Dynamic = (0, React.useCallback)(
-      (source?: Dynamic): Dynamic =>
+    getAnnotationWidth = (0, React.useCallback)(
+      (source: CanvasLayerAnnotation) =>
         isShapeAnnotation(source)
           ? annotationBounds(source).w
           : source.kind === "title1"
@@ -285,58 +537,58 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
             : source.w,
       [measuredNoteSizes],
     ),
-    artboardOrderRef: Dynamic = (0, React.useRef)([]),
-    stackedArtboards: Dynamic = artboardStackOrder(
+    artboardOrderRef = (0, React.useRef)([]),
+    stackedArtboards = artboardStackOrder(
       artboardOrderRef.current,
       manifest.artboards,
     );
-  (0, React.useLayoutEffect)((): Dynamic => {
+  (0, React.useLayoutEffect)(() => {
     artboardOrderRef.current = stackedArtboards.map(
-      (item?: Dynamic): Dynamic => item.spec.file,
+      (item: { spec: { file: string } }) => item.spec.file,
     );
   });
-  let entries: Dynamic = new Map(
+  let entries = new Map<string, number>(
       stackedArtboards
-        .filter((item?: Dynamic): Dynamic => item.spec.frameless !== true)
+        .filter((item: { spec: { file: string; frameless?: boolean } }) => item.spec.frameless !== true)
         .map(
-          (item?: Dynamic, index?: Dynamic): Dynamic => [
+          (item: { spec: { file: string } }, index: number) => [
             item.spec.file,
             index,
-          ],
+          ] as const,
         ),
     ),
-    inspectorPosture: Dynamic = useInspectorPosture(),
-    hasTouchToolbar: Dynamic = useTouchToolbar(),
-    isInspectorSheet: Dynamic = inspectorPosture === "sheet" && !hasTouchToolbar,
-    canEditCanvas: Dynamic = editing && fullscreenFile == null,
-    canEditCanvasRef: Dynamic = (0, React.useRef)(canEditCanvas);
+    inspectorPosture = useInspectorPosture(),
+    hasTouchToolbar = useTouchToolbar(),
+    isInspectorSheet = inspectorPosture === "sheet" && !hasTouchToolbar,
+    canEditCanvas = editing && fullscreenFile == null,
+    canEditCanvasRef = (0, React.useRef)(canEditCanvas);
   canEditCanvasRef.current = canEditCanvas;
-  let focusedContentRect: Dynamic = focusedArtboardContentRect(
+  let focusedContentRect = focusedArtboardContentRect(
       manifest.artboards,
       fullscreenFile,
       fullscreenBox,
     ),
-    isPhoneCanvas: Dynamic = phone && fullscreenFile == null,
-    isCanvasInteractive: Dynamic =
+    isPhoneCanvas = phone && fullscreenFile == null,
+    isCanvasInteractive =
       canEditCanvas || (!isPhoneCanvas && inspect && fullscreenFile == null),
-    isCanvasInteractiveRef: Dynamic = (0, React.useRef)(isCanvasInteractive);
+    isCanvasInteractiveRef = (0, React.useRef)(isCanvasInteractive);
   isCanvasInteractiveRef.current = isCanvasInteractive;
-  let shouldDelayArtboardMount: Dynamic = (artboard: Artboard): Dynamic =>
+  let shouldDelayArtboardMount = (artboard: Artboard) =>
       isPhoneCanvas &&
       shouldDelayPreviewMount(artboard, {
         editing: canEditCanvas,
         runsNothing: props.phoneCanvasRunsNothing === true,
       }),
-    shouldDelayMountForFile: Dynamic = (file: string): Dynamic => {
-      let artboard: Dynamic =
+    shouldDelayMountForFile = (file: string) => {
+      let artboard =
         file == null
           ? undefined
           : manifest.artboards.find(
-              (item?: Dynamic): Dynamic => item.file === file,
+              (item: { file: string }) => item.file === file,
             );
       return artboard != null && shouldDelayArtboardMount(artboard);
     },
-    overBudgetPreviewFile: Dynamic =
+    overBudgetPreviewFile =
       isPhoneCanvas
         ? (limitMountedPreviewPixels(
             [...(livePins ?? [])],
@@ -344,36 +596,36 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
             manifest.artboards,
             props.phoneCanvasRunsNothing === true ? 0 : 15e5,
           ).find(
-            (file: string): Dynamic => livePins?.has(file) !== true,
+            (file: string) => livePins?.has(file) !== true,
           ) ?? null)
         : null,
-    selectedTidsByFileRef: Dynamic = (0, React.useRef)(
+    selectedTidsByFileRef = (0, React.useRef)(
       selectedTidsByFile,
     );
   selectedTidsByFileRef.current = selectedTidsByFile;
-  let [isTouchPointer, setIsTouchPointer]: Dynamic = (0,
+  let [isTouchPointer, setIsTouchPointer] = (0,
     React.useState)(false),
-    coverPressRef: Dynamic = (0, React.useRef)(null),
-    [hasPressedSinceSelection, setHasPressedSinceSelection]: Dynamic = (0,
+    coverPressRef = (0, React.useRef)(null),
+    [hasPressedSinceSelection, setHasPressedSinceSelection] = (0,
     React.useState)(false);
-  (0, React.useEffect)((): Dynamic => {
+  (0, React.useEffect)(() => {
     setHasPressedSinceSelection(false);
   }, [selectedArtboards, selectedNotes, selectedTidsByFile]);
   const { cancelHoverCurtain, scheduleHoverCurtain } = useArtboardHoverCurtain({
     artboardHandlesRef, selectedTidsByFileRef, canEditCanvas, armedTool,
     focusedFile, fullscreenFile, playingFile, isTouchPointer, selectedArtboards,
   });
-  let cameraRef: Dynamic = (0, React.useRef)(camera);
+  let cameraRef = (0, React.useRef)(camera);
   cameraRef.current = camera;
   (0, React.useLayoutEffect)(
-    (): Dynamic => camera.paint(),
+    () => camera.paint(),
   );
-  let usesCameraPortal: Dynamic = phone,
-    [artboardsPortalHost, setArtboardsPortalHost]: Dynamic = (0,
+  let usesCameraPortal = phone,
+    [artboardsPortalHost, setArtboardsPortalHost] = (0,
     React.useState)(null),
-    portalPlacementsRef: Dynamic = (0, React.useRef)(new Map()),
-    applyPortalTransform: Dynamic = (placement?: Dynamic): Dynamic => {
-      let cameraState: Dynamic = camera.get();
+    portalPlacementsRef = (0, React.useRef)(new Map()),
+    applyPortalTransform = (placement: { el: HTMLElement; x: number; y: number }) => {
+      let cameraState = camera.get();
       placement.el.style.transform =
         "translate(" +
         String((placement.x - cameraState.x) * cameraState.scale) +
@@ -383,105 +635,105 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
         String(cameraState.scale) +
         ")";
     },
-    [artboardHeaderThemes, setArtboardHeaderThemes]: Dynamic = (0,
-    React.useState)((): Dynamic => new Map()),
-    headerThemeRequestedRef: Dynamic = (0, React.useRef)(new Set()),
-    loadHeaderTheme: Dynamic = useLatestCallback(
-      (file: string): Dynamic => {
-        let handle: Dynamic = artboardHandlesRef.current.get(file),
-          fileContent: Dynamic = doc.content().files[file];
+    [artboardHeaderThemes, setArtboardHeaderThemes] = (0,
+    React.useState)(() => new Map()),
+    headerThemeRequestedRef = (0, React.useRef)(new Set()),
+    loadHeaderTheme = useLatestCallback(
+      (file: string) => {
+        let handle = artboardHandlesRef.current.get(file),
+          fileContent = doc.content().files[file];
         !handle ||
           headerThemeRequestedRef.current.has(file) ||
           (typeof fileContent == "string" &&
             fileContent.length > quickActionImagePreviewMaxBytes) ||
           (headerThemeRequestedRef.current.add(file),
           handle.pageFill().then(
-            (pageFillColor?: Dynamic): Dynamic => {
-              let headerTheme: Dynamic = artboardHeaderTheme(
+            (pageFillColor: unknown) => {
+              let headerTheme = artboardHeaderTheme(
                 pageFillColor,
               );
               setArtboardHeaderThemes(
-                (themes?: Dynamic): Dynamic =>
+                (themes: Map<string, { bg?: string }>) =>
                   themes.has(file) && themes.get(file)?.bg === headerTheme?.bg
                     ? themes
                     : new Map(themes).set(file, headerTheme),
               );
             },
-            (): Dynamic => {},
+            () => {},
           ));
       },
     ),
-    [expandingFile, setExpandingFile]: Dynamic = (0,
+    [expandingFile, setExpandingFile] = (0,
     React.useState)(null),
-    expandingSeenFullscreenRef: Dynamic = (0, React.useRef)(false);
-  (0, React.useEffect)((): Dynamic => {
+    expandingSeenFullscreenRef = (0, React.useRef)(false);
+  (0, React.useEffect)(() => {
     if (expandingFile == null) return void (expandingSeenFullscreenRef.current = false);
-    let clearExpandingFile: Dynamic = (): Dynamic =>
+    let clearExpandingFile = () =>
         setExpandingFile(
-          (file: string): Dynamic => (file === expandingFile ? null : file),
+          (file: string) => (file === expandingFile ? null : file),
         ),
-      isFullscreenTarget: Dynamic = fullscreenFile === expandingFile;
+      isFullscreenTarget = fullscreenFile === expandingFile;
     if (!isFullscreenTarget && expandingSeenFullscreenRef.current) return clearExpandingFile();
     isFullscreenTarget && (expandingSeenFullscreenRef.current = true);
-    let clearTimer: Dynamic = (window as Dynamic).setTimeout(
+    let clearTimer = (window).setTimeout(
         clearExpandingFile,
         isFullscreenTarget ? 400 : 2e3,
       ),
-      clearFrame: Dynamic = isFullscreenTarget
-        ? requestAnimationFrame((): Dynamic => {
-            (window as Dynamic).clearTimeout(clearTimer);
-            clearTimer = (window as Dynamic).setTimeout(clearExpandingFile, 400);
+      clearFrame = isFullscreenTarget
+        ? requestAnimationFrame(() => {
+            (window).clearTimeout(clearTimer);
+            clearTimer = (window).setTimeout(clearExpandingFile, 400);
           })
         : 0;
-    return (): Dynamic => {
-      (window as Dynamic).clearTimeout(clearTimer);
+    return () => {
+      (window).clearTimeout(clearTimer);
       clearFrame && cancelAnimationFrame(clearFrame);
     };
   }, [expandingFile, fullscreenFile]);
   (0, React.useEffect)(
-    (): Dynamic =>
+    () =>
       expandingFile == null
         ? undefined
         : preventTouchScroll(canvasRootRef.current),
     [expandingFile],
   );
-  let [chromePortalHost, setChromePortalHost]: Dynamic = (0,
+  let [chromePortalHost, setChromePortalHost] = (0,
     React.useState)(null),
-    transformTargetsRef: Dynamic = (0, React.useRef)(new Set()),
-    registerTransformTarget: Dynamic = (element?: Dynamic): Dynamic => {
+    transformTargetsRef = (0, React.useRef)(new Set()),
+    registerTransformTarget = (element: HTMLElement | null) => {
       if (element) {
         transformTargetsRef.current.add(element);
         element.style.transform = viewportTransformCss(
           camera.get(),
         );
-        return (): Dynamic => {
+        return () => {
           transformTargetsRef.current.delete(element);
         };
       }
     },
-    syncTransforms: Dynamic = useLatestCallback((): Dynamic => {
+    syncTransforms = useLatestCallback(() => {
       portalPlacementsRef.current.forEach(applyPortalTransform);
-      let transformCss: Dynamic = viewportTransformCss(camera.get());
-      transformTargetsRef.current.forEach((element?: Dynamic): Dynamic => {
+      let transformCss = viewportTransformCss(camera.get());
+      transformTargetsRef.current.forEach((element: HTMLElement) => {
         element.style.transform = transformCss;
       });
     }),
-    [objectsPortalHost, setObjectsPortalHost]: Dynamic = (0,
+    [objectsPortalHost, setObjectsPortalHost] = (0,
     React.useState)(null),
-    annotationUnderCacheRef: Dynamic = (0, React.useRef)(new Map()),
-    isAnnotationUnder: Dynamic = (source?: Dynamic): Dynamic => {
+    annotationUnderCacheRef = (0, React.useRef)(new Map()),
+    isAnnotationUnder = (source: CanvasLayerAnnotation) => {
       if (!usesCameraPortal || !isShapeAnnotation(source)) return false;
-      let cachedUnder: Dynamic =
+      let cachedUnder =
           activeGesturesRef.current.size > 0
             ? annotationUnderCacheRef.current.get(source.id)
             : undefined,
-        hasFilter: Dynamic =
+        hasFilter =
           (source.kind === "image" && source.video !== undefined) ||
           ("css" in source &&
             (source.css?.filter !== undefined ||
               source.css?.["backdrop-filter"] !== undefined)),
-        annotationRect: Dynamic = annotationBounds(source),
-        isUnder: Dynamic =
+        annotationRect = annotationBounds(source),
+        isUnder =
           cachedUnder ??
           (!hasFilter &&
             !selectedNotes.has(source.id) &&
@@ -489,9 +741,9 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
       annotationUnderCacheRef.current.set(source.id, isUnder);
       return isUnder;
     },
-    [notesPortalHost, setNotesPortalHost]: Dynamic = (0,
+    [notesPortalHost, setNotesPortalHost] = (0,
     React.useState)(null),
-    wrapInCameraPortal: Dynamic = (portalKey?: Dynamic, children?: Dynamic): Dynamic =>
+    wrapInCameraPortal = (portalKey: string, children: ReactNode) =>
       usesCameraPortal ? (
         <ConditionalPortal key={portalKey} on={true} to={notesPortalHost}>
           <div
@@ -507,37 +759,37 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
       ) : (
         children
       ),
-    registerPortalPlacement: Dynamic =
-      (file?: string, x?: Dynamic, y?: Dynamic): Dynamic =>
-      (element: Element): Dynamic => {
+    registerPortalPlacement =
+      (file: string, x: number, y: number) =>
+      (element: HTMLDivElement | null) => {
         if (!element) return;
-        let state: Dynamic = {
+        let state = {
           el: element,
           x: x,
           y: y,
         };
         portalPlacementsRef.current.set(file, state);
         applyPortalTransform(state);
-        return (): Dynamic => {
+        return () => {
           portalPlacementsRef.current.delete(file);
         };
       };
-  (0, React.useLayoutEffect)((): Dynamic => {
+  (0, React.useLayoutEffect)(() => {
     usesCameraPortal && syncTransforms();
   });
   (0, React.useEffect)(
-    (): Dynamic => (usesCameraPortal ? camera.subscribe(syncTransforms) : undefined),
+    () => (usesCameraPortal ? camera.subscribe(syncTransforms) : undefined),
     [camera, usesCameraPortal, syncTransforms],
   );
-  let fullscreenFileRef: Dynamic = (0, React.useRef)(
+  let fullscreenFileRef = (0, React.useRef)(
     fullscreenFile,
   );
   fullscreenFileRef.current = fullscreenFile;
-  let playingFileRef: Dynamic = (0, React.useRef)(
+  let playingFileRef = (0, React.useRef)(
     playingFile,
   );
   playingFileRef.current = playingFile;
-  let selectionRef: Dynamic = (0, React.useRef)({
+  let selectionRef = (0, React.useRef)({
     files: selectedArtboards,
     notes: selectedNotes,
   });
@@ -545,15 +797,15 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
     files: selectedArtboards,
     notes: selectedNotes,
   };
-  let mountedPreviewsRef: Dynamic = (0, React.useRef)(
+  let mountedPreviewsRef = (0, React.useRef)(
       new Set(),
     ),
-    singleSelectedNoteId: Dynamic =
+    singleSelectedNoteId =
       selectedNotes.size === 1 && selectedArtboards.size === 0
         ? [...selectedNotes][0]
         : null,
-    selectArtboard: Dynamic = useLatestCallback(
-      (file: string, isToggle?: Dynamic): Dynamic =>
+    selectArtboard = useLatestCallback(
+      (file: string, isToggle: boolean) =>
         onSelectObjects(
           boardSelectionItems({
             file: file,
@@ -561,14 +813,14 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
           isToggle ? "toggle" : "replace",
         ),
     ),
-    onSelectObjectsRef: Dynamic = (0, React.useRef)(
+    onSelectObjectsRef = (0, React.useRef)(
       onSelectObjects,
     );
   onSelectObjectsRef.current = onSelectObjects;
-  let isTouchSelectionTarget: Dynamic = (event?: Dynamic): Dynamic => {
+  let isTouchSelectionTarget = (event: PointerEvent) => {
       if (event.pointerType !== "touch" || !(event.target instanceof Element))
         return false;
-      let ancestor: Dynamic = event.target.closest("[data-mega-chrome]");
+      let ancestor = event.target.closest("[data-mega-chrome]");
       switch (ancestor?.getAttribute("data-mega-chrome")) {
         case "set-box-pad":
           return true;
@@ -581,7 +833,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
             !ancestor.hasAttribute("data-mega-piece")
           )
             return true;
-          let artboardFile: Dynamic = ancestor
+          let artboardFile = ancestor
             .closest("[data-mega-artboard]")
             ?.getAttribute("data-mega-artboard");
           return isTouchSelectionStart(
@@ -600,9 +852,9 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
           return false;
       }
     },
-    shouldPanFromTarget: Dynamic = (event?: Dynamic): Dynamic => {
+    shouldPanFromTarget = (event: PointerEvent) => {
       if (!(event.target instanceof Element)) return true;
-      let ancestor: Dynamic = event.target.closest("[data-mega-chrome]");
+      let ancestor = event.target.closest("[data-mega-chrome]");
       return ancestor == null
         ? true
         : ancestor.getAttribute("data-mega-chrome") === "comments"
@@ -612,9 +864,9 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
             ? true
             : isTouchSelectionTarget(event);
     },
-    isHandToolActive: Dynamic = (): Dynamic =>
+    isHandToolActive = () =>
       armedToolRef.current === "hand" && !isCanvasInertRef.current,
-    isContextMenuPointerEvent: Dynamic = (event?: Dynamic): Dynamic =>
+    isContextMenuPointerEvent = (event: PointerEvent) =>
       isCanvasContextMenuPointer({
         pointerType: event.pointerType,
         button: event.button,
@@ -625,14 +877,14 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
                 ?.getAttribute("data-mega-chrome")
             : null,
       }),
-    isPanPointerEvent: Dynamic = (event?: Dynamic): Dynamic =>
+    isPanPointerEvent = (event: PointerEvent) =>
       event.button === 1 ||
       isContextMenuPointerEvent(event) ||
       (event.button === 0 &&
         isHandToolActive() &&
         event.target instanceof Element &&
         event.target.hasAttribute("data-mega-pan-blanket")),
-    shouldStartMarquee: Dynamic = (event?: Dynamic): Dynamic =>
+    shouldStartMarquee = (event: PointerEvent) =>
       shouldBeginCanvasMarquee({
         pointerType: event.pointerType,
         button: event.button,
@@ -642,7 +894,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
           (event.target instanceof Element &&
             event.target.getAttribute("data-mega-chrome") === "set-box-pad"),
       }),
-    isPlacementPointerEvent: Dynamic = (event?: Dynamic): Dynamic =>
+    isPlacementPointerEvent = (event: PointerEvent) =>
       ((armedToolRef.current === "frame" ||
         armedToolRef.current === "note" ||
         supportsClickPlacement(armedToolRef.current)) &&
@@ -653,26 +905,26 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
         event.target instanceof Element &&
         event.target.closest("[data-mega-chrome], [data-mega-artboard]") ==
           null);
-  (0, React.useEffect)((): Dynamic => {
-    let current: Dynamic = canvasRootRef.current;
+  (0, React.useEffect)(() => {
+    let current = canvasRootRef.current;
     if (!current) return;
-    let panZoomBinding: Dynamic = installCanvasPanZoom_binding({
+    let panZoomBinding = installCanvasPanZoom_binding({
       element: current,
-      getView: (): Dynamic => cameraRef.current.get(),
-      setView: (view?: Dynamic): Dynamic => {
+      getView: () => cameraRef.current.get(),
+      setView: (view: Viewport) => {
         fullscreenFileRef.current || cameraRef.current.set(view);
       },
       limits: viewportScaleLimits,
       panSecondaryButton: true,
-      shouldPan: (event?: Dynamic): Dynamic =>
+      shouldPan: (event: PointerEvent) =>
         fullscreenFileRef.current == null &&
         !activeGesturesRef.current.has("marquee") &&
         (event.button !== 2 || isContextMenuPointerEvent(event)) &&
         (claimSpacePan() ||
           isPanPointerEvent(event) ||
           (!isPlacementPointerEvent(event) && !shouldStartMarquee(event) && shouldPanFromTarget(event))),
-      allowNativeScroll: (event?: Dynamic): Dynamic => {
-        let scrollElement: Dynamic =
+      allowNativeScroll: (event: WheelEvent) => {
+        let scrollElement =
           event.target instanceof Element
             ? event.target.closest("[data-note-scroll]")
             : null;
@@ -686,22 +938,22 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
               scrollElement.scrollHeight - 1;
       },
     });
-    return (): Dynamic => panZoomBinding.destroy();
+    return () => panZoomBinding.destroy();
   }, []);
-  let isWheelingRef: Dynamic = (0, React.useRef)(false),
-    wheelStartRef: Dynamic = (0, React.useRef)(null),
-    markWheelingRef: Dynamic = (0, React.useRef)(
-      (): Dynamic => {},
+  let isWheelingRef = (0, React.useRef)(false),
+    wheelStartRef = (0, React.useRef)(null),
+    markWheelingRef = (0, React.useRef)(
+      () => {},
     );
-  (0, React.useEffect)((): Dynamic => {
-    let current: Dynamic = canvasRootRef.current;
+  (0, React.useEffect)(() => {
+    let current = canvasRootRef.current;
     if (!current) return;
-    let wheelTimer: Dynamic = null,
-      markWheeling: Dynamic = (): Dynamic => {
+    let wheelTimer: ReturnType<typeof setTimeout> | null = null,
+      markWheeling = () => {
         isWheelingRef.current || (wheelStartRef.current = performance.now());
         isWheelingRef.current = true;
         wheelTimer != null && clearTimeout(wheelTimer);
-        wheelTimer = setTimeout((): Dynamic => {
+        wheelTimer = setTimeout(() => {
           wheelTimer = null;
           isWheelingRef.current = false;
           wheelStartRef.current = null;
@@ -712,18 +964,18 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
       capture: true,
       passive: true,
     });
-    return (): Dynamic => {
+    return () => {
       wheelTimer != null && clearTimeout(wheelTimer);
       current.removeEventListener("wheel", markWheeling, true);
     };
   }, []);
-  let onPanZoomRef: Dynamic = (0, React.useRef)(
+  let onPanZoomRef = (0, React.useRef)(
     onPanZoom,
   );
   onPanZoomRef.current = onPanZoom;
-  let handlePanZoom: Dynamic = (0, React.useCallback)(
-      (view?: Dynamic, change?: Dynamic): Dynamic => {
-        let isHandled: Dynamic = onPanZoomRef.current?.(view, change) === true;
+  let handlePanZoom = (0, React.useCallback)(
+      (view: string, change: FramePanZoom) => {
+        let isHandled = onPanZoomRef.current?.(view, change) === true;
         isHandled &&
           (change.dx !== 0 ||
             change.dy !== 0 ||
@@ -733,76 +985,76 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
       },
       [],
     ),
-    dragSessionRef: Dynamic = (0, React.useRef)(null),
-    dragReleaseRef: Dynamic = (0, React.useRef)(null),
-    [snapGuides, setSnapGuides]: Dynamic = (0,
+    dragSessionRef = (0, React.useRef)(null),
+    dragReleaseRef = (0, React.useRef)(null),
+    [snapGuides, setSnapGuides] = (0,
     React.useState)(null),
-    [gapGuides, setGapGuides]: Dynamic = (0,
+    [gapGuides, setGapGuides] = (0,
     React.useState)(null),
-    [dragPreviewItems, setDragPreviewItems]: Dynamic = (0,
+    [dragPreviewItems, setDragPreviewItems] = (0,
     React.useState)(null),
-    [notePlacement, setNotePlacement]: Dynamic = (0,
+    [notePlacement, setNotePlacement] = (0,
     React.useState)(null),
-    noteVariant: Dynamic = useNoteVariant();
-  (0, React.useEffect)((): Dynamic => {
+    noteVariant = useNoteVariant();
+  (0, React.useEffect)(() => {
     armedTool !== "note" && setNotePlacement(null);
   }, [armedTool]);
-  let [pointerGhost, setPointerGhost]: Dynamic = (0,
+  let [pointerGhost, setPointerGhost] = (0,
     React.useState)(null),
-    backgroundPressRef: Dynamic = (0, React.useRef)(false),
-    [shapeDraft, setShapeDraft]: Dynamic = (0,
+    backgroundPressRef = (0, React.useRef)(false),
+    [shapeDraft, setShapeDraft] = (0,
     React.useState)(null),
-    [frameDraft, setFrameDraft]: Dynamic = (0,
+    [frameDraft, setFrameDraft] = (0,
     React.useState)(null),
-    onAddPenRef: Dynamic = (0, React.useRef)(onAddPen);
+    onAddPenRef = (0, React.useRef)(onAddPen);
   onAddPenRef.current = onAddPen;
-  let armedToolRef: Dynamic = (0, React.useRef)(
+  let armedToolRef = (0, React.useRef)(
     armedTool,
   );
   armedToolRef.current = armedTool;
-  let [isMarqueeActive, setIsMarqueeActive]: Dynamic = (0,
+  let [isMarqueeActive, setIsMarqueeActive] = (0,
     React.useState)(false),
-    marqueeRectRef: Dynamic = (0, React.useRef)(null),
-    marqueeElementRef: Dynamic = (0, React.useRef)(null),
-    setMarqueeElement: Dynamic = (0, React.useCallback)(
-      (element: Element): Dynamic => {
+    marqueeRectRef = (0, React.useRef)(null),
+    marqueeElementRef = (0, React.useRef)(null),
+    setMarqueeElement = (0, React.useCallback)(
+      (element: Element) => {
         marqueeElementRef.current = element;
         applyElementRectStyle(element, marqueeRectRef.current);
       },
       [],
     ),
-    marqueeStateRef: Dynamic = (0, React.useRef)(null),
-    clientToCanvasPoint: Dynamic = (
-      clientX?: Dynamic,
-      clientY?: Dynamic,
-      rect?: Dynamic,
-    ): Dynamic => {
-      let cameraState: Dynamic = camera.get();
+    marqueeStateRef = (0, React.useRef)(null),
+    clientToCanvasPoint = (
+      clientX: number,
+      clientY: number,
+      rect: DOMRect,
+    ) => {
+      let cameraState = camera.get();
       return {
         x: cameraState.x + (clientX - rect.left) / cameraState.scale,
         y: cameraState.y + (clientY - rect.top) / cameraState.scale,
       };
     },
-    waitPointerRelease: Dynamic = (...args: Dynamic[]): Dynamic => (waitPointerReleaseTravel as Dynamic)({ get canvasRootRef() { return canvasRootRef; } }, ...args),
-    pressArtboardCoverBound: Dynamic = (...args: Dynamic[]): Dynamic => (pressArtboardCover as Dynamic)({ get waitPointerRelease() { return waitPointerRelease; }, get beginMarquee() { return beginMarquee; }, get beginBoardDragBound() { return beginBoardDragBound; }, get beginElementMove() { return beginElementMove; }, get onArmArtboard() { return onArmArtboard; }, get onCoverPick() { return onCoverPick; }, get onCoverPress() { return onCoverPress; }, get onElementPress() { return onElementPress; }, get onFocus() { return onFocus; }, get onPressIntent() { return onPressIntent; }, get onSelectObjects() { return onSelectObjects; }, get onSetMoveCommit() { return onSetMoveCommit; }, get pressIntentIs() { return pressIntentIs; }, get artboardHandlesRef() { return artboardHandlesRef; }, get setHeldCover() { return setHeldCover; }, get selectedTidsByFileRef() { return selectedTidsByFileRef; }, get coverPressRef() { return coverPressRef; }, get selectionRef() { return selectionRef; }, get selectArtboard() { return selectArtboard; }, get onMarqueeBeginRef() { return onMarqueeBeginRef; } }, ...args),
-    onMarqueeBeginRef: Dynamic = (0, React.useRef)(
+    waitPointerRelease = (...args: Parameters<typeof waitPointerReleaseTravel> extends [unknown, ...infer Rest] ? Rest : never) => (waitPointerReleaseTravel)({ get canvasRootRef() { return canvasRootRef; } }, ...args),
+    pressArtboardCoverBound = (...args: Parameters<typeof pressArtboardCover> extends [unknown, ...infer Rest] ? Rest : never) => (pressArtboardCover)({ get waitPointerRelease() { return waitPointerRelease; }, get beginMarquee() { return beginMarquee; }, get beginBoardDragBound() { return beginBoardDragBound; }, get beginElementMove() { return beginElementMove; }, get onArmArtboard() { return onArmArtboard; }, get onCoverPick() { return onCoverPick; }, get onCoverPress() { return onCoverPress; }, get onElementPress() { return onElementPress; }, get onFocus() { return onFocus; }, get onPressIntent() { return onPressIntent; }, get onSelectObjects() { return onSelectObjects; }, get onSetMoveCommit() { return onSetMoveCommit; }, get pressIntentIs() { return pressIntentIs; }, get artboardHandlesRef() { return artboardHandlesRef; }, get setHeldCover() { return setHeldCover; }, get selectedTidsByFileRef() { return selectedTidsByFileRef; }, get coverPressRef() { return coverPressRef; }, get selectionRef() { return selectionRef; }, get selectArtboard() { return selectArtboard; }, get onMarqueeBeginRef() { return onMarqueeBeginRef; } }, ...args),
+    onMarqueeBeginRef = (0, React.useRef)(
       onMarqueeBegin,
     );
   onMarqueeBeginRef.current = onMarqueeBegin;
-  let beginMarquee: Dynamic = (...args: Dynamic[]): Dynamic => (beginCanvasMarquee as Dynamic)({ get clientToCanvasPoint() { return clientToCanvasPoint; }, get trackGesture() { return trackGesture; }, get manifestRef() { return manifestRef; }, get canEditCanvasRef() { return canEditCanvasRef; }, get artboardHandlesRef() { return artboardHandlesRef; }, get annotationBoxRef() { return annotationBoxRef; }, get cameraRef() { return cameraRef; }, get selectionRef() { return selectionRef; }, get onSelectObjectsRef() { return onSelectObjectsRef; }, get setIsMarqueeActive() { return setIsMarqueeActive; }, get marqueeRectRef() { return marqueeRectRef; }, get marqueeElementRef() { return marqueeElementRef; }, get canvasRootRef() { return canvasRootRef; }, get marqueeStateRef() { return marqueeStateRef; }, get onMarqueeBeginRef() { return onMarqueeBeginRef; } }, ...args),
-    handleDragEvent: Dynamic = (0, React.useCallback)(
-      (file?: string, dragEvent?: Dynamic): Dynamic => {
+  let beginMarquee = (...args: Parameters<typeof beginCanvasMarquee> extends [unknown, ...infer Rest] ? Rest : never) => (beginCanvasMarquee)({ get clientToCanvasPoint() { return clientToCanvasPoint; }, get trackGesture() { return trackGesture; }, get manifestRef() { return manifestRef; }, get canEditCanvasRef() { return canEditCanvasRef; }, get artboardHandlesRef() { return artboardHandlesRef; }, get annotationBoxRef() { return annotationBoxRef; }, get cameraRef() { return cameraRef; }, get selectionRef() { return selectionRef; }, get onSelectObjectsRef() { return onSelectObjectsRef; }, get setIsMarqueeActive() { return setIsMarqueeActive; }, get marqueeRectRef() { return marqueeRectRef; }, get marqueeElementRef() { return marqueeElementRef; }, get canvasRootRef() { return canvasRootRef; }, get marqueeStateRef() { return marqueeStateRef; }, get onMarqueeBeginRef() { return onMarqueeBeginRef; } }, ...args),
+    handleDragEvent = (0, React.useCallback)(
+      (file: string, dragEvent: Omit<Parameters<CanvasInteractionLayerProps["onDragEvent"]>[1], "type"> & { type: "arm" | "disarm" | "exit" | "move" | "finish" | "cancel" | "drop" }) => {
         if (dragEvent.type === "drop") {
-          let artboard: Dynamic = manifestRef.current.artboards.find(
-              (item?: Dynamic): Dynamic => item.file === file,
+          let artboard = manifestRef.current.artboards.find(
+              (item: { file: string }) => item.file === file,
             ),
-            surfaceRect: Dynamic = canvasRootRef.current?.getBoundingClientRect();
+            surfaceRect = canvasRootRef.current?.getBoundingClientRect();
           if (artboard && surfaceRect) {
-            let cameraState: Dynamic = camera.get(),
-              screenX: Dynamic =
+            let cameraState = camera.get(),
+              screenX =
                 (artboard.x + dragEvent.x - cameraState.x) * cameraState.scale +
                 surfaceRect.left,
-              screenY: Dynamic =
+              screenY =
                 (artboard.y + dragEvent.y - cameraState.y) * cameraState.scale +
                 surfaceRect.top;
             if (
@@ -811,57 +1063,62 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
               screenY < surfaceRect.top ||
               screenY > surfaceRect.bottom
             ) {
-              onDragEvent?.(file, {
-                type: "cancel",
-                key: dragEvent.key,
-              });
+              onDragEvent?.(
+                file,
+                { type: "cancel", key: dragEvent.key } as Parameters<
+                  CanvasInteractionLayerProps["onDragEvent"]
+                >[1],
+              );
               return;
             }
           }
         }
-        onDragEvent?.(file, dragEvent);
+        onDragEvent?.(
+          file,
+          dragEvent as Parameters<CanvasInteractionLayerProps["onDragEvent"]>[1],
+        );
       },
       [onDragEvent, camera],
     ),
-    onHostDragRef: Dynamic = (0, React.useRef)(onHostDrag);
+    onHostDragRef = (0, React.useRef)(onHostDrag);
   onHostDragRef.current = onHostDrag;
-  (0, React.useEffect)((...args: Dynamic[]): Dynamic => (subscribeHostDragPointer as Dynamic)({ get clientToCanvasPoint() { return clientToCanvasPoint; }, get streamDragFile() { return streamDragFile; }, get canvasRootRef() { return canvasRootRef; }, get onHostDragRef() { return onHostDragRef; } }, ...args), [streamDragFile]);
-  let isEventInsideTarget: Dynamic = (event?: Dynamic): Dynamic =>
+  (0, React.useEffect)((...args: Parameters<typeof subscribeHostDragPointer> extends [unknown, ...infer Rest] ? Rest : never) => (subscribeHostDragPointer)({ get clientToCanvasPoint() { return clientToCanvasPoint; }, get streamDragFile() { return streamDragFile; }, get canvasRootRef() { return canvasRootRef; }, get onHostDragRef() { return onHostDragRef; } }, ...args), [streamDragFile]);
+  let isEventInsideTarget = (event: { target: EventTarget | null; currentTarget: Element }) =>
       event.target instanceof Node &&
       event.currentTarget.contains(event.target),
     {
       held: spaceHeld,
       heldRef: spaceHeldRef,
       claimPan: claimSpacePan,
-    }: Dynamic = useSpacePanKeyboard(),
+    } = useSpacePanKeyboard(),
     titleHover = useArtboardTitleHover(),
     { hoveredFile, setHoveredFile, titleHoverRef, trackTitleHover, isPointerAboveOtherTitle } = titleHover,
-    [chromeSlots, setChromeSlots]: Dynamic = (0,
+    [chromeSlots, setChromeSlots] = (0,
     React.useState)(new Map()),
-    chromeSlotRefs: Dynamic = (0, React.useRef)(new Map()),
-    getChromeSlotRef: Dynamic = (file: string): Dynamic => {
-      let slotRef: Dynamic = chromeSlotRefs.current.get(file);
+    chromeSlotRefs = (0, React.useRef)(new Map()),
+    getChromeSlotRef = (file: string) => {
+      let slotRef = chromeSlotRefs.current.get(file);
       slotRef ||
-        ((slotRef = (slot?: Dynamic): Dynamic =>
-          setChromeSlots((slots?: Dynamic): Dynamic => {
+        ((slotRef = (slot: HTMLElement | null) =>
+          setChromeSlots((slots: Map<string, HTMLElement>) => {
             if ((slots.get(file) ?? null) === slot) return slots;
-            let nextSlots: Dynamic = new Map(slots);
+            let nextSlots = new Map(slots);
             slot ? nextSlots.set(file, slot) : nextSlots.delete(file);
             return nextSlots;
           })),
         chromeSlotRefs.current.set(file, slotRef));
       return slotRef;
     },
-    [renamingFile, setRenamingFile]: Dynamic = (0,
+    [renamingFile, setRenamingFile] = (0,
     React.useState)(null),
-    renameCancelledRef: Dynamic = (0, React.useRef)(false),
-    startRename: Dynamic = (file: string): Dynamic => {
+    renameCancelledRef = (0, React.useRef)(false),
+    startRename = (file: string) => {
       renameCancelledRef.current = false;
       setRenamingFile(file);
     };
   renameRef && (renameRef.current = startRename);
-  let handleCanvasMenu: Dynamic = useLatestCallback(
-      (menuTarget?: Dynamic, menuPoint?: Dynamic): Dynamic => {
+  let handleCanvasMenu = useLatestCallback(
+      (menuTarget: unknown, menuPoint: MenuPoint) => {
         menuPoint.keyboard !== true &&
           (lastPointerRef.current = {
             x: menuPoint.x,
@@ -871,16 +1128,16 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
         onCanvasMenu?.(menuTarget, menuPoint);
       },
     ),
-    [deferredContextClick]: Dynamic = (0, React.useState)(
-      (): Dynamic =>
+    [deferredContextClick] = (0, React.useState)(
+      () =>
         createDeferredPointerClick(
-          (menuPoint?: Dynamic, menuTarget?: Dynamic): Dynamic =>
+          (menuPoint: MenuPoint, menuTarget: unknown) =>
             handleCanvasMenu(menuTarget, menuPoint),
         ),
     ),
-    scrimRightClickRef: Dynamic = (0, React.useRef)(null);
-  (0, React.useEffect)((): Dynamic => {
-    let recordScrimPointerDown: Dynamic = (event?: Dynamic): Dynamic => {
+    scrimRightClickRef = (0, React.useRef)(null);
+  (0, React.useEffect)(() => {
+    let recordScrimPointerDown = (event: PointerEvent) => {
       scrimRightClickRef.current =
         event.button === 2 &&
         event.target instanceof Element &&
@@ -891,127 +1148,127 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
             }
           : null;
     };
-    (window as Dynamic).addEventListener("pointerdown", recordScrimPointerDown, true);
-    return (): Dynamic =>
-      (window as Dynamic).removeEventListener(
+    (window).addEventListener("pointerdown", recordScrimPointerDown, true);
+    return () =>
+      (window).removeEventListener(
         "pointerdown",
         recordScrimPointerDown,
         true,
       );
   }, []);
-  let [artboardPanel, setArtboardPanel]: Dynamic = (0,
+  let [artboardPanel, setArtboardPanel] = (0,
   React.useState)(null);
   artboardPanel &&
     !manifest.artboards.some(
-      (artboard: Artboard): Dynamic => artboard.file === artboardPanel.file,
+      (artboard: Artboard) => artboard.file === artboardPanel.file,
     ) &&
     setArtboardPanel(null);
-  let [quickActionsState, setQuickActionsState]: Dynamic = (0,
+  let [quickActionsState, setQuickActionsState] = (0,
     React.useState)(null);
   let cropState = useImageCropState(),
     { cropSession, setCropSession } = cropState;
-  let activeCropElement: Dynamic = useActiveCropElement(),
-    [, setRenderTick]: Dynamic = (0, React.useState)(0),
-    forceRender: Dynamic = (0, React.useCallback)(
-      (): Dynamic => setRenderTick((count: number): Dynamic => count + 1),
+  let activeCropElement = useActiveCropElement(),
+    [, setRenderTick] = (0, React.useState)(0),
+    forceRender = (0, React.useCallback)(
+      () => setRenderTick((count: number) => count + 1),
       [],
     );
   let { findPictureElements, cropAnnotationFrame, beginImageCrop, finishImageCrop, cropAnnotation } =
     useImageCropLifecycle({
       cropState, canvasRootRef, manifest,
-      getCurrentManifest: (): Dynamic => manifestRef.current,
-      updateAnnotation: (...args: Dynamic[]): Dynamic => updateAnnotation(...args),
+      getCurrentManifest: () => manifestRef.current,
+      updateAnnotation: (...args: Parameters<typeof updateAnnotation>) => updateAnnotation(...args),
       onSetMoveSay, canEditCanvas, singleSelectedNoteId, armedTool, fullscreenFile,
     });
   let {
     isGestureActive, isCanvasInert, setIsCanvasInert, isCanvasInertRef,
     activeGesturesRef, gestureStartRef, trackGesture, handleModifierKey,
     trackPointerGesture,
-  }: Dynamic = useCanvasGestures({
+  } = useCanvasGestures({
     canvasRootRef, onHostGesturing, deferredContextClick,
-    endBoardDrag: (pointerId?: Dynamic): Dynamic => endBoardDragRef.current(pointerId),
+    endBoardDrag: (pointerId) => endBoardDragRef.current(pointerId),
   });
-  let isPanBlanketActive: Dynamic = spaceHeld || (armedTool === "hand" && !isCanvasInert);
-  let [isGestureStreaming, setIsGestureStreaming]: Dynamic = (0,
+  let isPanBlanketActive = spaceHeld || (armedTool === "hand" && !isCanvasInert);
+  let [isGestureStreaming, setIsGestureStreaming] = (0,
     React.useState)(false),
-    streamTimerRef: Dynamic = (0, React.useRef)(null),
-    handleGestureStream: Dynamic = useLatestCallback(
-      (file?: string, isStreaming?: Dynamic): Dynamic => {
+    streamTimerRef = (0, React.useRef)(null),
+    handleGestureStream = useLatestCallback(
+      (file: string, isStreaming: boolean) => {
         file === focusedFile &&
           (streamTimerRef.current != null && clearTimeout(streamTimerRef.current),
           (streamTimerRef.current = isStreaming
-            ? setTimeout((): Dynamic => setIsGestureStreaming(false), 1e4)
+            ? setTimeout(() => setIsGestureStreaming(false), 1e4)
             : null),
           setIsGestureStreaming(isStreaming));
       },
     );
-  (0, React.useEffect)((): Dynamic => {
+  (0, React.useEffect)(() => {
     setIsGestureStreaming(false);
     streamTimerRef.current != null &&
       (clearTimeout(streamTimerRef.current), (streamTimerRef.current = null));
   }, [focusedFile]);
-  let [textEditState, setTextEditState]: Dynamic = (0,
+  let [textEditState, setTextEditState] = (0,
     React.useState)(null),
-    handleTextEditState: Dynamic = useLatestCallback(
-      (file?: string, editState?: Dynamic): Dynamic => {
+    handleTextEditState = useLatestCallback(
+      (file: string, editState: unknown) => {
         file === focusedFile && setTextEditState(editState);
       },
     );
-  (0, React.useEffect)((): Dynamic => {
+  (0, React.useEffect)(() => {
     setTextEditState(null);
   }, [focusedFile]);
-  (0, React.useLayoutEffect)((): Dynamic => {
+  (0, React.useLayoutEffect)(() => {
     for (let stripElement of (canvasRootRef.current?.querySelectorAll(
       "[data-mega-selection-strip]",
-    ) ?? []) as Dynamic)
+    ) ?? []))
       getSessionStripScrollRow(stripElement).scrollLeft = 0;
   }, [elementSelection?.identity, singleSelectedNoteId, textEditState != null, quickActionsState]);
-  let hintId: Dynamic = (0, React.useId)(),
-    keyboardInsideFile: Dynamic = keyboardController?.inside ?? null,
-    shouldYieldEscape: Dynamic = useLatestCallback(
-      (): Dynamic =>
+  let hintId = (0, React.useId)(),
+    keyboardInsideFile = keyboardController?.inside ?? null,
+    shouldYieldEscape = useLatestCallback(
+      () =>
         (armedTool != null && armedTool !== "select") || isGestureStreaming,
     );
-  (0, React.useEffect)((): Dynamic => {
-    let suppressEscapeRepeat: Dynamic = (event?: Dynamic): Dynamic => {
+  (0, React.useEffect)(() => {
+    let suppressEscapeRepeat = (event: KeyboardEvent) => {
       event.key !== "Escape" ||
         !event.repeat ||
         (event.target instanceof Element &&
           event.target.hasAttribute("data-mega-title-text") &&
           event.preventDefault());
     };
-    (window as Dynamic).addEventListener("keydown", suppressEscapeRepeat, true);
-    return (): Dynamic =>
-      (window as Dynamic).removeEventListener("keydown", suppressEscapeRepeat, true);
+    (window).addEventListener("keydown", suppressEscapeRepeat, true);
+    return () =>
+      (window).removeEventListener("keydown", suppressEscapeRepeat, true);
   }, []);
-  let manifestRef: Dynamic = (0, React.useRef)(
+  let manifestRef = (0, React.useRef)(
     manifest,
   );
   manifestRef.current = manifest;
-  let frameSizesRef: Dynamic = (0, React.useRef)(
+  let frameSizesRef = (0, React.useRef)(
       new Map(),
     ),
-    stableFrameSize: Dynamic = (spec?: Dynamic): Dynamic => {
-      let cachedSize: Dynamic = frameSizesRef.current.get(spec.file);
+    stableFrameSize = (spec: Artboard) => {
+      let cachedSize = frameSizesRef.current.get(spec.file);
       if (cachedSize && cachedSize.w === spec.w && cachedSize.h === spec.h)
         return cachedSize;
-      let state: Dynamic = {
+      let state = {
         w: spec.w,
         h: spec.h,
       };
       frameSizesRef.current.set(spec.file, state);
       return state;
     },
-    lastPointerRef: Dynamic = (0, React.useRef)(null),
-    pendingInsertRef: Dynamic = (0, React.useRef)(null),
+    lastPointerRef = (0, React.useRef)(null),
+    pendingInsertRef = (0, React.useRef)(null),
     pointerScreenOffsetRef: { current: { x: number; y: number } | null } = (0, React.useRef)(null),
-    trackPointerOver: Dynamic = (event?: Dynamic): Dynamic => {
-      let isFrameTarget: Dynamic =
+    trackPointerOver = (event: { target: EventTarget | null; currentTarget: Element; clientX: number; clientY: number; pointerType: string; screenX: number; screenY: number }) => {
+      let isFrameTarget =
           event.target instanceof Element &&
           event.target.tagName === "IFRAME",
-        frameFile: Dynamic = isFrameTarget
-          ? (event.target.closest("[data-mega-artboard]")?.dataset
-              .megaArtboard ?? null)
+        frameFile = isFrameTarget
+          ? ((event.target as HTMLElement).closest("[data-mega-artboard]") as HTMLElement | null)?.dataset
+              .megaArtboard ?? null
           : null;
       pendingInsertRef.current = null;
       const hasPointer = event.pointerType !== "touch" && isEventInsideTarget(event);
@@ -1028,8 +1285,8 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
             }
           : null;
     },
-    markPointerInFrame: Dynamic = (): Dynamic => {
-      let current: Dynamic = lastPointerRef.current;
+    markPointerInFrame = () => {
+      let current = lastPointerRef.current;
       current &&
         !current.inFrame &&
         (lastPointerRef.current = {
@@ -1039,36 +1296,36 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
         });
       cancelHoverCurtain();
     },
-    openTweaks: Dynamic = useLatestCallback(
-      (file: string): Dynamic => onOpenTweaks?.(file),
+    openTweaks = useLatestCallback(
+      (file: string) => onOpenTweaks?.(file),
     ),
-    toggleTweaks: Dynamic = useLatestCallback(
-      (file: string): Dynamic => onToggleTweaks?.(file),
+    toggleTweaks = useLatestCallback(
+      (file: string) => onToggleTweaks?.(file),
     ),
-    openFile: Dynamic = useLatestCallback(
-      (file: string): Dynamic => onOpenFile?.(file),
+    openFile = useLatestCallback(
+      (file: string) => onOpenFile?.(file),
     ),
-    notifyPreviewDropNotice: Dynamic = useLatestCallback(
-      (file?: string, notice?: Dynamic): Dynamic =>
+    notifyPreviewDropNotice = useLatestCallback(
+      (file: string, notice: boolean) =>
         onPreviewDropNotice(file, notice),
     ),
-    expandArtboard: Dynamic = useLatestCallback(
-      (file: string): Dynamic => onExpandArtboard?.(file),
+    expandArtboard = useLatestCallback(
+      (file: string) => onExpandArtboard?.(file),
     ),
-    showProblems: Dynamic = useLatestCallback(
-      (file: string): Dynamic => onShowProblems?.(file),
+    showProblems = useLatestCallback(
+      (file: string) => onShowProblems?.(file),
     ),
-    expandArtboardBlurred: Dynamic = useLatestCallback(
-      (file: string): Dynamic => {
+    expandArtboardBlurred = useLatestCallback(
+      (file: string) => {
         isPhoneCanvas &&
-          ((document as Dynamic).activeElement instanceof HTMLElement &&
-            (document as Dynamic).activeElement.blur(),
+          ((document).activeElement instanceof HTMLElement &&
+            (document).activeElement.blur(),
           setExpandingFile(file));
         expandArtboard(file);
       },
     ),
-    togglePlayArtboard: Dynamic = useLatestCallback(
-      (file: string): Dynamic => {
+    togglePlayArtboard = useLatestCallback(
+      (file: string) => {
         playingFileRef.current !== file
           ? onPlayArtboard?.(file)
           : isCanvasInteractive
@@ -1076,8 +1333,8 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
             : onPlayArtboard?.(null);
       },
     ),
-    handleArtboardActivate: Dynamic = useLatestCallback(
-      (file?: string, isToggle?: Dynamic): Dynamic => {
+    handleArtboardActivate = useLatestCallback(
+      (file: string, isToggle?: boolean) => {
         selectArtboard(file, isToggle);
         isCanvasInteractive &&
           !shouldDelayMountForFile(file) &&
@@ -1087,10 +1344,10 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
           onFocus(file);
       },
     ),
-    quickPropsSeed: Dynamic = quickProps?.seed ?? null,
-    quickPropsSeedKey: Dynamic = JSON.stringify(
+    quickPropsSeed = quickProps?.seed ?? null,
+    quickPropsSeedKey = JSON.stringify(
       quickPropsSeed,
-      (key?: Dynamic, replacerValue?: Dynamic): Dynamic =>
+      (key, replacerValue) =>
         typeof replacerValue == "function"
           ? undefined
           : replacerValue instanceof Set
@@ -1099,7 +1356,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
               ? [...replacerValue.entries()]
               : replacerValue,
     ),
-    stableSeedRef: Dynamic = (0, React.useRef)({
+    stableSeedRef = (0, React.useRef)({
       key: quickPropsSeedKey,
       seed: quickPropsSeed,
     });
@@ -1108,63 +1365,63 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
       key: quickPropsSeedKey,
       seed: quickPropsSeed,
     });
-  let seed: Dynamic = stableSeedRef.current.seed,
-    openPropsPanel: Dynamic = useLatestCallback(
-      (): Dynamic => actionsRef.current?.openProps(),
+  let seed = stableSeedRef.current.seed,
+    openPropsPanel = useLatestCallback(
+      () => actionsRef.current?.openProps(),
     ),
-    applyQuickProps: Dynamic = useLatestCallback(
-      (changes?: Dynamic, applyOptions?: Dynamic): Dynamic =>
+    applyQuickProps = useLatestCallback(
+      (changes: unknown, applyOptions: unknown) =>
         quickProps?.onApply(changes, applyOptions) ?? Promise.resolve(false),
     ),
-    handleQuickGesture: Dynamic = useLatestCallback(
-      (gesture?: Dynamic): Dynamic => quickProps?.onGesture(gesture),
+    handleQuickGesture = useLatestCallback(
+      (gesture: unknown) => quickProps?.onGesture(gesture),
     ),
-    handleTextFormat: Dynamic = useLatestCallback(
-      (format?: Dynamic): Dynamic => onTextFormat?.(format),
+    handleTextFormat = useLatestCallback(
+      (format: unknown) => onTextFormat?.(format),
     ),
-    editQuickText: Dynamic = useLatestCallback(
-      (...args: Dynamic[]): Dynamic => quickProps?.onEditText?.(...args),
+    editQuickText = useLatestCallback(
+      (...args: unknown[]) => quickProps?.onEditText?.(...args),
     ),
-    replaceQuickImage: Dynamic = useLatestCallback(
-      (...args: Dynamic[]): Dynamic =>
+    replaceQuickImage = useLatestCallback(
+      (...args: unknown[]) =>
         quickProps?.onReplaceImage?.(...args),
     ),
-    cropQuickImage: Dynamic = useLatestCallback(
-      (): Dynamic => quickProps?.onCrop?.(),
+    cropQuickImage = useLatestCallback(
+      () => quickProps?.onCrop?.(),
     ),
-    replaceQuickVideo: Dynamic = useLatestCallback(
-      (): Dynamic => quickProps?.onReplaceVideo?.(),
+    replaceQuickVideo = useLatestCallback(
+      () => quickProps?.onReplaceVideo?.(),
     ),
-    findQuickVideo: Dynamic = useLatestCallback(
-      (): Dynamic => quickProps?.findVideo?.() ?? null,
+    findQuickVideo = useLatestCallback(
+      () => quickProps?.findVideo?.() ?? null,
     ),
-    linkQuickElement: Dynamic = useLatestCallback(
-      (...args: Dynamic[]): Dynamic => quickProps?.onElementLink?.(...args),
+    linkQuickElement = useLatestCallback(
+      (...args: unknown[]) => quickProps?.onElementLink?.(...args),
     ),
-    composeElementCommentLatest: Dynamic = useLatestCallback(
-      (...args: Dynamic[]): Dynamic => composeElementComment?.(...args),
+    composeElementCommentLatest = useLatestCallback(
+      (...args: unknown[]) => composeElementComment?.(...args),
     ),
-    handleExportOpenChange: Dynamic = useLatestCallback(
-      (file?: string, isOpen?: Dynamic): Dynamic =>
+    handleExportOpenChange = useLatestCallback(
+      (file: string, isOpen: boolean) =>
         setArtboardPanel(
           isOpen
             ? {
                 file: file,
                 open: true,
               }
-            : (panel?: Dynamic): Dynamic =>
+            : (panel: { file: string; open: boolean } | null) =>
                 panel && {
                   ...panel,
                   open: false,
                 },
         ),
     ),
-    handlePointerPresence: Dynamic = useLatestCallback(
-      (file?: string, isPresent?: Dynamic): Dynamic => {
+    handlePointerPresence = useLatestCallback(
+      (file: string, isPresent: boolean) => {
         isPresent && focusedFileRef.current === file && markPointerInFrame();
       },
     ),
-    handlePointerAt: Dynamic = useLatestCallback(
+    handlePointerAt = useLatestCallback(
       (file: string, point: { x: number; y: number }, screenPoint?: { x: number; y: number }) => {
         if (focusedFileRef.current !== file) return;
         const offset = pointerScreenOffsetRef.current;
@@ -1178,19 +1435,19 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
         };
       },
     ),
-    resolveInsertionPoint: Dynamic = (0, React.useCallback)(
-      (...args: Dynamic[]): Dynamic => (resolvePointerInsertionPoint as Dynamic)({ get isHandToolActive() { return isHandToolActive; }, get clientToCanvasPoint() { return clientToCanvasPoint; }, get manifestRef() { return manifestRef; }, get lastPointerRef() { return lastPointerRef; }, get pendingInsertRef() { return pendingInsertRef; }, get focusedFileRef() { return focusedFileRef; }, get enteredFileRef() { return enteredFileRef; }, get fullscreenFileRef() { return fullscreenFileRef; }, get playingFileRef() { return playingFileRef; }, get canvasRootRef() { return canvasRootRef; }, get spaceHeldRef() { return spaceHeldRef; } }, ...args),
+    resolveInsertionPoint = (0, React.useCallback)(
+      (...args: Parameters<typeof resolvePointerInsertionPoint> extends [unknown, ...infer Rest] ? Rest : never) => (resolvePointerInsertionPoint)({ get isHandToolActive() { return isHandToolActive; }, get clientToCanvasPoint() { return clientToCanvasPoint; }, get manifestRef() { return manifestRef; }, get lastPointerRef() { return lastPointerRef; }, get pendingInsertRef() { return pendingInsertRef; }, get focusedFileRef() { return focusedFileRef; }, get enteredFileRef() { return enteredFileRef; }, get fullscreenFileRef() { return fullscreenFileRef; }, get playingFileRef() { return playingFileRef; }, get canvasRootRef() { return canvasRootRef; }, get spaceHeldRef() { return spaceHeldRef; } }, ...args),
       [],
     ),
-    getPastePoint: Dynamic = (0, React.useCallback)(
-      (kind: "content" | "element" = "content"): Dynamic => resolveInsertionPoint(kind),
+    getPastePoint = (0, React.useCallback)(
+      (kind: "content" | "element" = "content") => resolveInsertionPoint(kind),
       [resolveInsertionPoint],
     ),
-    getArtboardLandingPoint: Dynamic = (0,
-    React.useCallback)((): Dynamic => {
-      let current: Dynamic = lastPointerRef.current,
-        canvasRoot: Dynamic = canvasRootRef.current,
-        focusedArtboardFile: Dynamic = focusedFileRef.current;
+    getArtboardLandingPoint = (0,
+    React.useCallback)(() => {
+      let current = lastPointerRef.current,
+        canvasRoot = canvasRootRef.current,
+        focusedArtboardFile = focusedFileRef.current;
       if (
         !current ||
         !canvasRoot ||
@@ -1200,32 +1457,32 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
         isHandToolActive()
       )
         return pointerCoordinates(resolveInsertionPoint("artboards"));
-      let hitElement: Dynamic = current.inFrame
+      let hitElement = current.inFrame
           ? null
-          : (document as Dynamic).elementFromPoint(current.x, current.y),
-        insertionPointer: Dynamic = resolveInsertionPointer(
+          : (document).elementFromPoint(current.x, current.y),
+        insertionPointer = resolveInsertionPointer(
           current,
           pendingInsertRef.current,
           focusedArtboardFile,
           hitElement?.tagName === "IFRAME" &&
-            hitElement.closest("[data-mega-artboard]")?.dataset.megaArtboard ===
+            (hitElement.closest("[data-mega-artboard]") as HTMLElement | null)?.dataset.megaArtboard ===
               focusedArtboardFile,
         ),
-        targetArtboard: Dynamic =
+        targetArtboard =
           insertionPointer &&
           manifestRef.current.artboards.find(
-            (item?: Dynamic): Dynamic => item.file === focusedArtboardFile,
+            (item: { file: string }) => item.file === focusedArtboardFile,
           );
       if (!insertionPointer || !targetArtboard)
         return pointerCoordinates(resolveInsertionPoint("artboards"));
-      let bounds: Dynamic = canvasRoot.getBoundingClientRect(),
-        cameraState: Dynamic = camera.get(),
-        clampToViewport: Dynamic = (pointer?: Dynamic): Dynamic => {
-          let clampedPoint: Dynamic = clampPointToRect(
+      let bounds = canvasRoot.getBoundingClientRect(),
+        cameraState = camera.get(),
+        clampToViewport = (pointer: { x: number; y: number }) => {
+          let clampedPoint = clampPointToRect(
               clientToCanvasPoint(pointer.x, pointer.y, bounds),
               targetArtboard,
             ),
-            [items, screenY]: Dynamic = [
+            [items, screenY] = [
               bounds.left + (clampedPoint.x - cameraState.x) * cameraState.scale,
               bounds.top + (clampedPoint.y - cameraState.y) * cameraState.scale,
             ];
@@ -1253,18 +1510,18 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
   }
   props.artboardLandingRef &&
     (props.artboardLandingRef.current = getArtboardLandingPoint);
-  let pasteImages: Dynamic = (0, React.useCallback)(
-      (...args: Dynamic[]): Dynamic => (placePastedImagesOnCanvas as Dynamic)({ get camera() { return camera; }, get onImageDrop() { return onImageDrop; }, get manifestRef() { return manifestRef; }, get getPastePoint() { return getPastePoint; }, get fullscreenFileRef() { return fullscreenFileRef; }, get selectionRef() { return selectionRef; }, get canvasRootRef() { return canvasRootRef; } }, ...args),
+  let pasteImages = (0, React.useCallback)(
+      (...args: Parameters<typeof placePastedImagesOnCanvas> extends [unknown, ...infer Rest] ? Rest : never) => (placePastedImagesOnCanvas)({ get camera() { return camera; }, get onImageDrop() { return onImageDrop; }, get manifestRef() { return manifestRef; }, get getPastePoint() { return getPastePoint; }, get fullscreenFileRef() { return fullscreenFileRef; }, get selectionRef() { return selectionRef; }, get canvasRootRef() { return canvasRootRef; } }, ...args),
       [onImageDrop, getPastePoint, camera],
     ),
-    dropVideos: Dynamic = (0, React.useCallback)(
-      (file?: string, videos?: Dynamic, dropContext?: Dynamic): Dynamic => {
-        let artboard: Dynamic = manifestRef.current.artboards.find(
-          (item?: Dynamic): Dynamic => item.file === file,
+    dropVideos = (0, React.useCallback)(
+      (file: string, videos: File[], dropContext: { verb: string; at?: { x: number; y: number }; after: unknown }) => {
+        let artboard = manifestRef.current.artboards.find(
+          (item: { file: string }) => item.file === file,
         );
         if (!onImageDrop || !artboard) return;
-        let surfaceRect: Dynamic = canvasRootRef.current?.getBoundingClientRect(),
-          dropPoint: Dynamic = dropContext.at
+        let surfaceRect = canvasRootRef.current?.getBoundingClientRect(),
+          dropPoint = dropContext.at
             ? {
                 x: artboard.x + dropContext.at.x,
                 y: artboard.y + dropContext.at.y,
@@ -1291,54 +1548,54 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
       },
       [onImageDrop, camera],
     ),
-    resolvePreviewUrl: Dynamic = (0, React.useCallback)(
-      (source?: Dynamic): Dynamic =>
+    resolvePreviewUrl = (0, React.useCallback)(
+      (source: unknown) =>
         resolveImagePreviewUrl(source, doc.content().files),
       [doc],
     ),
-    updateAnnotation: Dynamic = (
-      annotationId?: Dynamic,
-      updater?: Dynamic,
-      updateMeta?: Dynamic,
-    ): Dynamic => {
-      let current: Dynamic = manifestRef.current;
+    updateAnnotation = (
+      annotationId: string,
+      updater: (annotation: CanvasLayerAnnotation) => CanvasLayerAnnotation,
+      updateMeta: boolean,
+    ) => {
+      let current = manifestRef.current;
       onManifestChange(
         {
           ...current,
           annotations: (current.annotations ?? []).map(
-            (annotation: CanvasAnnotation): Dynamic =>
+            (annotation: CanvasLayerAnnotation) =>
               annotation.id === annotationId ? updater(annotation) : annotation,
           ),
         },
         updateMeta,
       );
     },
-    focusedFileRef: Dynamic = (0, React.useRef)(
+    focusedFileRef = (0, React.useRef)(
       focusedFile,
     );
   focusedFileRef.current = focusedFile;
-  let enteredFileRef: Dynamic = (0, React.useRef)(
+  let enteredFileRef = (0, React.useRef)(
     enteredFile,
   );
   enteredFileRef.current = enteredFile;
-  let livePinsRef: Dynamic = (0, React.useRef)(
+  let livePinsRef = (0, React.useRef)(
     livePins,
   );
   livePinsRef.current = livePins;
-  let inUseFilesRef: Dynamic = (0, React.useRef)(
+  let inUseFilesRef = (0, React.useRef)(
     inUseFiles,
   );
   inUseFilesRef.current = inUseFiles;
-  let recentPreviewsRef: Dynamic = (0, React.useRef)([]),
-    [maxInteractivePreviewCount]: Dynamic = (0, React.useState)(
+  let recentPreviewsRef = (0, React.useRef)([]),
+    [maxInteractivePreviewCount] = (0, React.useState)(
       maxInteractivePreviews,
     ),
-    [maxMountedPreviewCount]: Dynamic = (0, React.useState)(
+    [maxMountedPreviewCount] = (0, React.useState)(
       maxMountedPreviews,
     );
   let linkedArtboards = useLinkedArtboards(doc, headerThemeRequestedRef);
-  let outlineWithComponents: Dynamic = (0, React.useMemo)(
-      (): Dynamic =>
+  let outlineWithComponents = (0, React.useMemo)(
+      () =>
         outlineArtboards
           ? {
               ...outlineArtboards,
@@ -1354,30 +1611,30 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
     interaction: { canEditCanvas, canEditCanvasRef, activeGesturesRef, isWheelingRef, wheelStartRef, gestureStartRef },
     limits: { maxInteractivePreviewCount, maxMountedPreviewCount },
   });
-  let [blockedFiles, setBlockedFiles]: Dynamic = (0,
-    React.useState)((): Dynamic => new Set()),
-    handleBlockedChange: Dynamic = useLatestCallback(
-      (file?: string, isBlocked?: Dynamic): Dynamic => {
-        setBlockedFiles((files?: Dynamic): Dynamic => {
+  let [blockedFiles, setBlockedFiles] = (0,
+    React.useState)(() => new Set()),
+    handleBlockedChange = useLatestCallback(
+      (file: string, isBlocked: boolean) => {
+        setBlockedFiles((files: Set<string>) => {
           if (files.has(file) === isBlocked) return files;
-          let values: Dynamic = new Set(files);
+          let values = new Set(files);
           isBlocked ? values.add(file) : values.delete(file);
           return values;
         });
       },
     ),
-    activateArtboardPreview: Dynamic = (file?: string, isToggle?: Dynamic): Dynamic => {
+    activateArtboardPreview = (file: string, isToggle?: boolean) => {
       if (shouldDelayMountForFile(file)) return expandArtboardBlurred(file);
       touchRecentPreview(file);
       refreshMountedPreviews();
       artboardBootScheduler.expedite(file);
       canEditCanvas || selectArtboard(file, isToggle);
     },
-    manifestWithDragPositions: Dynamic = (artboardPositions?: Dynamic, notePositions?: Dynamic): Dynamic => ({
+    manifestWithDragPositions = (artboardPositions: Map<string, Artboard>, notePositions: Map<string, CanvasLayerAnnotation>) => ({
       ...replaceDesignArtboards(
         manifest,
-        manifest.artboards.map((artboard: Artboard): Dynamic => {
-          let position: Dynamic = artboardPositions.get(artboard.file);
+        manifest.artboards.map((artboard: Artboard) => {
+          let position = artboardPositions.get(artboard.file);
           return position
             ? {
                 ...artboard,
@@ -1390,8 +1647,8 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
       ...(notePositions.size > 0
         ? {
             annotations: (manifest.annotations ?? []).map(
-              (annotation: CanvasAnnotation): Dynamic => {
-                let position: Dynamic = notePositions.get(annotation.id);
+              (annotation: CanvasLayerAnnotation) => {
+                let position = notePositions.get(annotation.id);
                 return position
                   ? moveAnnotation(annotation, position.x, position.y)
                   : annotation;
@@ -1400,7 +1657,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
           }
         : {}),
     }),
-    getAnnotationBox: Dynamic = (annotation: CanvasAnnotation): Dynamic =>
+    getAnnotationBox = (annotation: CanvasLayerAnnotation | CommentNote) =>
       isShapeAnnotation(annotation)
         ? annotationBounds(annotation)
         : {
@@ -1411,15 +1668,15 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
               measuredNoteSizes[annotation.id]?.h ??
               annotationVisibleBounds(annotation).h,
           },
-    annotationBoxRef: Dynamic = (0, React.useRef)(
+    annotationBoxRef = (0, React.useRef)(
       getAnnotationBox,
     );
   annotationBoxRef.current = getAnnotationBox;
-  let buildSnapReferenceLines: Dynamic = (selection?: Dynamic): Dynamic =>
+  let buildSnapReferenceLines = (selection: { files: ReadonlySet<string>; notes: ReadonlySet<string> }) =>
       canvasSnapReferenceLines(
         manifest.artboards,
         (manifest.annotations ?? []).map(
-          (annotation: CanvasAnnotation): Dynamic => ({
+          (annotation: CanvasLayerAnnotation) => ({
             id: annotation.id,
             ...rotatedAnnotationBounds(
               annotation,
@@ -1433,9 +1690,9 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
         },
         false,
       ),
-    beginBoardDragBound: Dynamic = (...args: Dynamic[]): Dynamic => (beginBoardDrag as Dynamic)({ get trackPointerGesture() { return trackPointerGesture; }, get endBoardDrag() { return endBoardDrag; }, get manifest() { return manifest; }, get onDuplicateObjects() { return onDuplicateObjects; }, get trackGesture() { return trackGesture; }, get annotationBoxRef() { return annotationBoxRef; }, get endBoardDragRef() { return endBoardDragRef; }, get updateBoardDragRef() { return updateBoardDragRef; }, get dragSessionRef() { return dragSessionRef; } }, ...args),
-    endBoardDrag: Dynamic = (pointerId?: Dynamic): Dynamic => {
-      let current: Dynamic = dragSessionRef.current;
+    beginBoardDragBound = (...args: Parameters<typeof beginBoardDrag> extends [unknown, ...infer Rest] ? Rest : never) => (beginBoardDrag)({ get trackPointerGesture() { return trackPointerGesture; }, get endBoardDrag() { return endBoardDrag; }, get manifest() { return manifest; }, get onDuplicateObjects() { return onDuplicateObjects; }, get trackGesture() { return trackGesture; }, get annotationBoxRef() { return annotationBoxRef; }, get endBoardDragRef() { return endBoardDragRef; }, get updateBoardDragRef() { return updateBoardDragRef; }, get dragSessionRef() { return dragSessionRef; } }, ...args),
+    endBoardDrag = (pointerId: number) => {
+      let current = dragSessionRef.current;
       !current ||
         pointerId !== current.pointerId ||
         ((dragSessionRef.current = null),
@@ -1471,50 +1728,50 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
             ctrl: false,
           }));
     },
-    onObjectHoverRef: Dynamic = (0, React.useRef)(
+    onObjectHoverRef = (0, React.useRef)(
       onObjectHover,
     );
   onObjectHoverRef.current = onObjectHover;
-  let applyDragPositions: Dynamic = (
-      filePositions?: Dynamic,
-      notePositionList?: Dynamic,
-    ): Dynamic => {
-      let artboardPositions: Dynamic = new Map(
-          filePositions.map((item?: Dynamic): Dynamic => [item.file, item]),
+  let applyDragPositions = (
+      filePositions: Artboard[],
+      notePositionList: CanvasLayerAnnotation[],
+    ) => {
+      let artboardPositions = new Map(
+          filePositions.map((item: Artboard) => [item.file, item]),
         ),
-        notePositions: Dynamic = new Map(
-          notePositionList.map((item?: Dynamic): Dynamic => [item.id, item]),
+        notePositions = new Map(
+          notePositionList.map((item: CanvasLayerAnnotation) => [item.id, item]),
         );
       onManifestChange(manifestWithDragPositions(artboardPositions, notePositions), false);
     },
-    endBoardDragRef: Dynamic = (0, React.useRef)(
+    endBoardDragRef = (0, React.useRef)(
       endBoardDrag,
     );
   endBoardDragRef.current = endBoardDrag;
-  let endBoardDragForEvent: Dynamic = (event?: Dynamic): Dynamic =>
+  let endBoardDragForEvent = (event: { pointerId: number }) =>
     endBoardDrag(event.pointerId);
-  (0, React.useEffect)((): Dynamic => {
+  (0, React.useEffect)(() => {
     !canEditCanvas &&
       dragSessionRef.current &&
       endBoardDragRef.current(dragSessionRef.current.pointerId);
   }, [canEditCanvas]);
-  let updateBoardDragBound: Dynamic = (...args: Dynamic[]): Dynamic => (updateBoardDrag as Dynamic)({ get clientToCanvasPoint() { return clientToCanvasPoint; }, get manifestWithDragPositions() { return manifestWithDragPositions; }, get getAnnotationBox() { return getAnnotationBox; }, get applyDragPositions() { return applyDragPositions; }, get camera() { return camera; }, get manifest() { return manifest; }, get onDropObjectInto() { return onDropObjectInto; }, get onDuplicateObjects() { return onDuplicateObjects; }, get onFocus() { return onFocus; }, get onManifestChange() { return onManifestChange; }, get onObjectHover() { return onObjectHover; }, get onSelectObjects() { return onSelectObjects; }, get trackGesture() { return trackGesture; }, get canEditCanvas() { return canEditCanvas; }, get dragSessionRef() { return dragSessionRef; }, get setSnapGuides() { return setSnapGuides; }, get setGapGuides() { return setGapGuides; }, get setDragPreviewItems() { return setDragPreviewItems; }, get canvasRootRef() { return canvasRootRef; } }, ...args),
-    updateBoardDragRef: Dynamic = (0, React.useRef)(
+  let updateBoardDragBound = (...args: Parameters<typeof updateBoardDrag> extends [unknown, ...infer Rest] ? Rest : never) => (updateBoardDrag)({ get clientToCanvasPoint() { return clientToCanvasPoint; }, get manifestWithDragPositions() { return manifestWithDragPositions; }, get getAnnotationBox() { return getAnnotationBox; }, get applyDragPositions() { return applyDragPositions; }, get camera() { return camera; }, get manifest() { return manifest; }, get onDropObjectInto() { return onDropObjectInto; }, get onDuplicateObjects() { return onDuplicateObjects; }, get onFocus() { return onFocus; }, get onManifestChange() { return onManifestChange; }, get onObjectHover() { return onObjectHover; }, get onSelectObjects() { return onSelectObjects; }, get trackGesture() { return trackGesture; }, get canEditCanvas() { return canEditCanvas; }, get dragSessionRef() { return dragSessionRef; }, get setSnapGuides() { return setSnapGuides; }, get setGapGuides() { return setGapGuides; }, get setDragPreviewItems() { return setDragPreviewItems; }, get canvasRootRef() { return canvasRootRef; } }, ...args),
+    updateBoardDragRef = (0, React.useRef)(
       updateBoardDragBound,
     );
   updateBoardDragRef.current = updateBoardDragBound;
-  let beginHandedOffBoardDragBound: Dynamic = (...args: Dynamic[]): Dynamic => (beginHandedOffBoardDrag as Dynamic)({ get manifestRef() { return manifestRef; }, get endBoardDragRef() { return endBoardDragRef; }, get dragSessionRef() { return dragSessionRef; } }, ...args),
-    updateSetMoveDrag: Dynamic = (
-      setMove?: Dynamic,
-      pointerId?: Dynamic,
-      clientX?: Dynamic,
-      clientY?: Dynamic,
-      metaKey?: Dynamic,
-      moveDetail?: Dynamic,
-      bound?: Dynamic,
-      altKey: Dynamic = false,
-    ): Dynamic => {
-      let current: Dynamic = dragSessionRef.current;
+  let beginHandedOffBoardDragBound = (...args: Parameters<typeof beginHandedOffBoardDrag> extends [unknown, ...infer Rest] ? Rest : never) => (beginHandedOffBoardDrag)({ get manifestRef() { return manifestRef; }, get endBoardDragRef() { return endBoardDragRef; }, get dragSessionRef() { return dragSessionRef; } }, ...args),
+    updateSetMoveDrag = (
+      setMove: unknown,
+      pointerId: number,
+      clientX: number,
+      clientY: number,
+      metaKey: boolean,
+      moveDetail: unknown,
+      bound: unknown,
+      altKey = false,
+    ) => {
+      let current = dragSessionRef.current;
       return !current ||
         current.pointerId !== pointerId ||
         current.setMove !== setMove
@@ -1535,37 +1792,37 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
           ),
           true);
     },
-    onSetMoveCommitRef: Dynamic = (0, React.useRef)(
+    onSetMoveCommitRef = (0, React.useRef)(
       onSetMoveCommit,
     );
   onSetMoveCommitRef.current = onSetMoveCommit;
-  let [heldCover, setHeldCover]: Dynamic = (0,
+  let [heldCover, setHeldCover] = (0,
     React.useState)(null),
-    onSetMoveSayRef: Dynamic = (0, React.useRef)(
+    onSetMoveSayRef = (0, React.useRef)(
       onSetMoveSay,
     );
   onSetMoveSayRef.current = onSetMoveSay;
-  let [setMoveGhost, setSetMoveGhost]: Dynamic = (0,
+  let [setMoveGhost, setSetMoveGhost] = (0,
     React.useState)(null),
-    elementMoveSessionsRef: Dynamic = (0, React.useRef)(null),
-    setMovePiecesRef: Dynamic = (0, React.useRef)(
+    elementMoveSessionsRef = (0, React.useRef)(null),
+    setMovePiecesRef = (0, React.useRef)(
       setMovePieces,
     );
   setMovePiecesRef.current = setMovePieces;
   elementMoveSessionsRef.current ??= createElementMoveSessions({
-    handle: (file: string): Dynamic => artboardHandlesRef.current.get(file),
-    targetAt: (clientX?: Dynamic, clientY?: Dynamic): Dynamic => {
-      let rootRect: Dynamic = canvasRootRef.current?.getBoundingClientRect();
+    handle: (file: string) => artboardHandlesRef.current.get(file),
+    targetAt: (clientX: number, clientY: number) => {
+      let rootRect = canvasRootRef.current?.getBoundingClientRect();
       if (!rootRect || fullscreenFileRef.current != null) return null;
-      let canvasPoint: Dynamic = clientToCanvasPoint(clientX, clientY, rootRect),
-        files: Dynamic = selectionRef.current.files,
-        artboards: Dynamic = manifestRef.current.artboards;
+      let canvasPoint = clientToCanvasPoint(clientX, clientY, rootRect),
+        files = selectionRef.current.files,
+        artboards = manifestRef.current.artboards;
       for (
-        let index: Dynamic = artboards.length - 1;
+        let index = artboards.length - 1;
         index >= 0;
         index--
       ) {
-        let artboard: Dynamic = artboards[index];
+        let artboard = artboards[index];
         if (
           canvasPoint.x < artboard.x ||
           canvasPoint.y < artboard.y ||
@@ -1576,7 +1833,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
         if (files.has(artboard.file)) return null;
         if (artboard.frameless && enteredFileRef.current !== artboard.file)
           continue;
-        let state: Dynamic = {
+        let state = {
           x: canvasPoint.x - artboard.x,
           y: canvasPoint.y - artboard.y,
         };
@@ -1593,15 +1850,15 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
       }
       return null;
     },
-    showGhost: (ghost?: Dynamic): Dynamic =>
+    showGhost: (ghost: unknown) =>
       setSetMoveGhost(
-        (previousGhost?: Dynamic): Dynamic =>
+        (previousGhost: unknown) =>
           previousGhost === null && ghost === null ? previousGhost : ghost,
       ),
-    say: (message?: Dynamic): Dynamic => onSetMoveSayRef.current?.(message),
-    origin: (file: string): Dynamic => {
-      let artboard: Dynamic = manifestRef.current.artboards.find(
-        (item?: Dynamic): Dynamic => item.file === file,
+    say: (message: string) => onSetMoveSayRef.current?.(message),
+    origin: (file: string) => {
+      let artboard = manifestRef.current.artboards.find(
+        (item: { file: string }) => item.file === file,
       );
       return artboard
         ? {
@@ -1610,8 +1867,8 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
           }
         : undefined;
     },
-    canvasPoint: (clientX?: Dynamic, clientY?: Dynamic): Dynamic => {
-      let rootRect: Dynamic = canvasRootRef.current?.getBoundingClientRect();
+    canvasPoint: (clientX: number, clientY: number) => {
+      let rootRect = canvasRootRef.current?.getBoundingClientRect();
       return rootRect
         ? clientToCanvasPoint(clientX, clientY, rootRect)
         : {
@@ -1623,21 +1880,21 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
     canvas: {
       start: beginHandedOffBoardDragBound,
       update: updateSetMoveDrag,
-      cancel: (setMoveKey?: Dynamic, pointerId?: Dynamic): Dynamic => {
+      cancel: (setMoveKey: unknown, pointerId: number) => {
         dragSessionRef.current?.setMove === setMoveKey && endBoardDragRef.current(pointerId);
       },
     },
-    setGestureSource: (gestureKind?: Dynamic, isActive?: Dynamic): Dynamic =>
+    setGestureSource: (gestureKind: string, isActive: boolean) =>
       trackGesture(gestureKind, isActive),
     claimKeyboard: focusCanvasDocument,
     setHeldCover: setHeldCover,
-    commit: (moveRequest?: Dynamic): Dynamic =>
+    commit: (moveRequest: unknown) =>
       onSetMoveCommitRef.current?.(moveRequest) ?? Promise.resolve(),
-    readOnly: (): Dynamic => !canEditCanvasRef.current,
-    piecesAllowed: (): Dynamic => setMovePiecesRef.current === true,
-    bounds: (file: string): Dynamic => {
-      let artboard: Dynamic = manifestRef.current.artboards.find(
-        (item?: Dynamic): Dynamic => item.file === file,
+    readOnly: () => !canEditCanvasRef.current,
+    piecesAllowed: () => setMovePiecesRef.current === true,
+    bounds: (file: string) => {
+      let artboard = manifestRef.current.artboards.find(
+        (item: { file: string }) => item.file === file,
       );
       return artboard
         ? {
@@ -1649,23 +1906,36 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
         : undefined;
     },
   });
-  let hasMultiGroupSelection: Dynamic =
+  let hasMultiGroupSelection =
       onSetMoveCommit != null &&
       hasMultipleEditingGroups(
         selectedTidsByFile,
         selectedArtboards.size + selectedNotes.size,
       ),
-    hasMultiGroupSelectionRef: Dynamic = (0, React.useRef)(hasMultiGroupSelection);
+    hasMultiGroupSelectionRef = (0, React.useRef)(hasMultiGroupSelection);
   hasMultiGroupSelectionRef.current = hasMultiGroupSelection;
-  let beginElementMove: Dynamic = (moveRequest?: Dynamic): Dynamic => {
-      let tidsByFile: Dynamic =
+  let beginElementMove = (moveRequest: {
+      pointerId?: number;
+      captureEl?: HTMLElement;
+      clientX?: number;
+      clientY?: number;
+      leader?: unknown;
+      stillAction?: () => void;
+      armWait?: null;
+      heldCover?: null;
+      files?: Map<string, number[]>;
+      canvas?: { files: ReadonlySet<string>; notes: ReadonlySet<string> };
+    }) => {
+      let tidsByFile =
           moveRequest.files ??
           new Map(
-            Object.entries(selectedTidsByFileRef.current ?? {}).filter(
-              ([, items]: Dynamic): Dynamic => items.length > 0,
+            Object.entries(
+              (selectedTidsByFileRef.current ?? {}) as Readonly<Record<string, readonly number[]>>,
+            ).filter(
+              ([, items]: [string, readonly number[]]) => items.length > 0,
             ),
           ),
-        canvasSelection: Dynamic = moveRequest.canvas ?? {
+        canvasSelection = moveRequest.canvas ?? {
           files: selectionRef.current.files,
           notes: selectionRef.current.notes,
         };
@@ -1677,13 +1947,13 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
         }) ?? false
       );
     },
-    hasSelectedElements: Dynamic = (): Dynamic =>
+    hasSelectedElements = () =>
       Object.values(selectedTidsByFileRef.current ?? {}).some(
-        (items?: Dynamic): Dynamic => items.length > 0,
+        (items: unknown) => (items as readonly number[]).length > 0,
       ),
-    buildObjectPressHandlersBound: Dynamic = (...args: Dynamic[]): Dynamic => (buildObjectPressHandlers as Dynamic)({ get beginBoardDragBound() { return beginBoardDragBound; }, get endBoardDragForEvent() { return endBoardDragForEvent; }, get updateBoardDragBound() { return updateBoardDragBound; }, get beginElementMove() { return beginElementMove; }, get hasSelectedElements() { return hasSelectedElements; }, get onSelectObjects() { return onSelectObjects; }, get onSetMoveCommit() { return onSetMoveCommit; }, get selectionRef() { return selectionRef; } }, ...args),
-    enterVectorEdit: Dynamic = (noteId?: Dynamic): Dynamic => {
-      let current: Dynamic = selectionRef.current;
+    buildObjectPressHandlersBound = (...args: Parameters<typeof buildObjectPressHandlers> extends [unknown, ...infer Rest] ? Rest : never) => (buildObjectPressHandlers)({ get beginBoardDragBound() { return beginBoardDragBound; }, get endBoardDragForEvent() { return endBoardDragForEvent; }, get updateBoardDragBound() { return updateBoardDragBound; }, get beginElementMove() { return beginElementMove; }, get hasSelectedElements() { return hasSelectedElements; }, get onSelectObjects() { return onSelectObjects; }, get onSetMoveCommit() { return onSetMoveCommit; }, get selectionRef() { return selectionRef; } }, ...args),
+    enterVectorEdit = (noteId: string) => {
+      let current = selectionRef.current;
       (current.notes.size === 1 &&
         current.notes.has(noteId) &&
         current.files.size === 0) ||
@@ -1695,33 +1965,33 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
         );
       actionsRef.current?.setTool("vector");
     },
-    trackHandleDragGestureBound: Dynamic = (...args: Dynamic[]): Dynamic => (trackHandleDragGesture as Dynamic)({ get trackPointerGesture() { return trackPointerGesture; }, get activeGesturesRef() { return activeGesturesRef; }, get trackGesture() { return trackGesture; }, get canEditCanvas() { return canEditCanvas; }, get canEditCanvasRef() { return canEditCanvasRef; } }, ...args),
-    selectedArtboardSpecs: Dynamic = manifest.artboards.filter(
-      (artboard: Artboard): Dynamic => selectedArtboards.has(artboard.file),
+    trackHandleDragGestureBound = (...args: Parameters<typeof trackHandleDragGesture> extends [unknown, ...infer Rest] ? Rest : never) => (trackHandleDragGesture)({ get trackPointerGesture() { return trackPointerGesture; }, get activeGesturesRef() { return activeGesturesRef; }, get trackGesture() { return trackGesture; }, get canEditCanvas() { return canEditCanvas; }, get canEditCanvasRef() { return canEditCanvasRef; } }, ...args),
+    selectedArtboardSpecs = manifest.artboards.filter(
+      (artboard: Artboard) => selectedArtboards.has(artboard.file),
     ),
-    selectedNoteEntries: Dynamic = (manifest.annotations ?? [])
-      .filter((annotation: CanvasAnnotation): Dynamic => selectedNotes.has(annotation.id))
-      .map((annotation: CanvasAnnotation): Dynamic => {
-        let noteBox: Dynamic = getAnnotationBox(annotation);
+    selectedNoteEntries = (manifest.annotations ?? [])
+      .filter((annotation: CanvasLayerAnnotation) => selectedNotes.has(annotation.id))
+      .map((annotation: CanvasLayerAnnotation) => {
+        let noteBox = getAnnotationBox(annotation);
         return {
           spec: annotation,
           box: noteBox,
           bounds: rotatedAnnotationBounds(annotation, noteBox),
         };
       }),
-    isMultiSelection: Dynamic = selectedArtboardSpecs.length + selectedNoteEntries.length > 1,
-    [groupTransformPreview, setGroupTransformPreview]: Dynamic = (0,
+    isMultiSelection = selectedArtboardSpecs.length + selectedNoteEntries.length > 1,
+    [groupTransformPreview, setGroupTransformPreview] = (0,
     React.useState)(null),
-    [groupSnapTransforms, setGroupSnapTransforms]: Dynamic = (0,
+    [groupSnapTransforms, setGroupSnapTransforms] = (0,
     React.useState)([]),
-    translatedTransform: Dynamic = ((): Dynamic => {
+    translatedTransform = (() => {
       if (!isMultiSelection || groupSnapTransforms.length === 0) return null;
-      let transformMembers: Dynamic = selectionTransformMembers(
+      let transformMembers = selectionTransformMembers(
         selectedArtboardSpecs,
-        selectedNoteEntries.map((noteEntry?: Dynamic): Dynamic => noteEntry.spec),
+        selectedNoteEntries.map((noteEntry) => noteEntry.spec as CanvasAnnotation),
       );
-      for (let snapTransform of groupSnapTransforms as Dynamic) {
-        let translated: Dynamic = translatedSelectionTransform(
+      for (let snapTransform of groupSnapTransforms) {
+        let translated = translatedSelectionTransform(
           snapTransform,
           transformMembers,
         );
@@ -1729,32 +1999,32 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
       }
       return null;
     })(),
-    selectionKey: Dynamic =
+    selectionKey =
       [...selectedArtboards].join(`
 `) +
       "	" +
       [...selectedNotes].join(`
 `),
-    selectionKeyRef: Dynamic = (0, React.useRef)(selectionKey);
-  (0, React.useEffect)((): Dynamic => {
+    selectionKeyRef = (0, React.useRef)(selectionKey);
+  (0, React.useEffect)(() => {
     selectionKeyRef.current !== selectionKey &&
       ((selectionKeyRef.current = selectionKey),
       setGroupSnapTransforms(
-        (items?: Dynamic): Dynamic => (items.length > 0 ? [] : items),
+        (items: readonly unknown[]) => (items.length > 0 ? [] : items),
       ));
   }, [selectionKey]);
-  let elementGroupBox: Dynamic = hasMultiGroupSelection
+  let elementGroupBox = hasMultiGroupSelection
       ? unionRects([
           ...selectedArtboardSpecs,
-          ...selectedNoteEntries.map((noteEntry?: Dynamic): Dynamic => noteEntry.bounds),
-          ...manifest.artboards.flatMap((artboard: Artboard): Dynamic => {
-            let elementRect: Dynamic = selectedRectsByFile?.[artboard.file];
+          ...selectedNoteEntries.map((noteEntry) => noteEntry.bounds),
+          ...manifest.artboards.flatMap((artboard: Artboard) => {
+            let elementRect = selectedRectsByFile?.[artboard.file];
             if (
               !elementRect ||
               (selectedTidsByFile?.[artboard.file]?.length ?? 0) === 0
             )
               return [];
-            let clampX: Dynamic = (coordinate?: Dynamic): Dynamic =>
+            let clampX = (coordinate: number) =>
                 Math.max(
                   -selectionChromeCoordinateOverscan,
                   Math.min(
@@ -1762,7 +2032,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
                     coordinate,
                   ),
                 ),
-              clampY: Dynamic = (coordinate?: Dynamic): Dynamic =>
+              clampY = (coordinate: number) =>
                 Math.max(
                   -selectionChromeCoordinateOverscan,
                   Math.min(
@@ -1770,7 +2040,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
                     coordinate,
                   ),
                 ),
-              [items, clippedTop, clippedRight, clippedBottom]: Dynamic = [
+              [items, clippedTop, clippedRight, clippedBottom] = [
                 clampX(elementRect.x),
                 clampY(elementRect.y),
                 clampX(elementRect.x + elementRect.w),
@@ -1789,69 +2059,69 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
           }),
         ])
       : null,
-    selectionBox: Dynamic =
+    selectionBox =
       elementGroupBox ??
       (isMultiSelection
         ? (groupTransformPreview?.box ??
           translatedTransform?.box ??
           unionRects([
             ...selectedArtboardSpecs,
-            ...selectedNoteEntries.map((noteEntry?: Dynamic): Dynamic => noteEntry.bounds),
+            ...selectedNoteEntries.map((noteEntry) => noteEntry.bounds),
           ]))
         : null),
-    selectionRotation: Dynamic = groupTransformPreview ? groupTransformPreview.deg : (translatedTransform?.deg ?? 0),
-    isRotatedSelection: Dynamic =
+    selectionRotation = groupTransformPreview ? groupTransformPreview.deg : (translatedTransform?.deg ?? 0),
+    isRotatedSelection =
       isMultiSelection &&
       (!!groupTransformPreview?.deg ||
         translatedTransform !== null ||
         selectedNoteEntries.some(
-          (noteEntry?: Dynamic): Dynamic =>
+          (noteEntry) =>
             noteEntry.spec.kind === "image" ||
             (isShapeAnnotation(noteEntry.spec) &&
               annotationRotation(noteEntry.spec) !== 0),
         )),
-    isNotesOnlySelection: Dynamic = isMultiSelection && selectedArtboardSpecs.length === 0,
-    resizeDisabledReason: Dynamic =
+    isNotesOnlySelection = isMultiSelection && selectedArtboardSpecs.length === 0,
+    resizeDisabledReason =
       isMultiSelection && selectedNoteEntries.length > 0 && selectedArtboardSpecs.length > 0
         ? uiMessage("canvas.interactionLayer.thisSelectionCanTBe")
         : undefined,
-    isResizeDisabled: Dynamic =
+    isResizeDisabled =
       !canEditCanvas ||
       supportsClickPlacement(armedTool) ||
       armedTool === "draw" ||
       elementGroupBox != null,
-    runSelectionTransform: Dynamic = (...args: Dynamic[]): Dynamic => (runSelectionTransformGesture as Dynamic)({ get trackHandleDragGestureBound() { return trackHandleDragGestureBound; }, get onManifestChange() { return onManifestChange; }, get manifestRef() { return manifestRef; }, get selectedArtboardSpecs() { return selectedArtboardSpecs; }, get selectedNoteEntries() { return selectedNoteEntries; }, get setGroupTransformPreview() { return setGroupTransformPreview; }, get setGroupSnapTransforms() { return setGroupSnapTransforms; }, get selectionBox() { return selectionBox; }, get selectionRotation() { return selectionRotation; }, get setSnapGuides() { return setSnapGuides; } }, ...args),
-    beginGroupResize: Dynamic = (...args: Dynamic[]): Dynamic => (beginSelectionGroupResize as Dynamic)({ get buildSnapReferenceLines() { return buildSnapReferenceLines; }, get runSelectionTransform() { return runSelectionTransform; }, get camera() { return camera; }, get selectedArtboards() { return selectedArtboards; }, get selectedNotes() { return selectedNotes; }, get selectedArtboardSpecs() { return selectedArtboardSpecs; }, get selectedNoteEntries() { return selectedNoteEntries; }, get selectionBox() { return selectionBox; }, get selectionRotation() { return selectionRotation; }, get isRotatedSelection() { return isRotatedSelection; }, get setSnapGuides() { return setSnapGuides; } }, ...args),
-    beginGroupRotate: Dynamic = (handleEvent?: Dynamic, pointerEvent?: Dynamic): Dynamic => {
+    runSelectionTransform = (...args: Parameters<typeof runSelectionTransformGesture> extends [unknown, ...infer Rest] ? Rest : never) => (runSelectionTransformGesture)({ get trackHandleDragGestureBound() { return trackHandleDragGestureBound; }, get onManifestChange() { return onManifestChange; }, get manifestRef() { return manifestRef; }, get selectedArtboardSpecs() { return selectedArtboardSpecs; }, get selectedNoteEntries() { return selectedNoteEntries; }, get setGroupTransformPreview() { return setGroupTransformPreview; }, get setGroupSnapTransforms() { return setGroupSnapTransforms; }, get selectionBox() { return selectionBox; }, get selectionRotation() { return selectionRotation; }, get setSnapGuides() { return setSnapGuides; } }, ...args),
+    beginGroupResize = (...args: Parameters<typeof beginSelectionGroupResize> extends [unknown, ...infer Rest] ? Rest : never) => (beginSelectionGroupResize)({ get buildSnapReferenceLines() { return buildSnapReferenceLines; }, get runSelectionTransform() { return runSelectionTransform; }, get camera() { return camera; }, get selectedArtboards() { return selectedArtboards; }, get selectedNotes() { return selectedNotes; }, get selectedArtboardSpecs() { return selectedArtboardSpecs; }, get selectedNoteEntries() { return selectedNoteEntries; }, get selectionBox() { return selectionBox; }, get selectionRotation() { return selectionRotation; }, get isRotatedSelection() { return isRotatedSelection; }, get setSnapGuides() { return setSnapGuides; } }, ...args),
+    beginGroupRotate = (handleEvent: unknown, pointerEvent: { currentTarget: Element; clientX: number; clientY: number }) => {
       if (!selectionBox) return;
-      let box: Dynamic = selectionBox,
-        center: Dynamic = {
+      let box = selectionBox,
+        center = {
           x: box.x + box.w / 2,
           y: box.y + box.h / 2,
         },
-        bounds: Dynamic = (
+        bounds = (
           pointerEvent.currentTarget.closest(
             '[data-mega-chrome="group-resize"]',
           ) ?? pointerEvent.currentTarget
         ).getBoundingClientRect(),
-        [items, centerY]: Dynamic = [
+        [items, centerY] = [
           bounds.left + bounds.width / 2,
           bounds.top + bounds.height / 2,
         ],
-        startAngle: Dynamic = angleBetweenPoints(
+        startAngle = angleBetweenPoints(
           items,
           centerY,
           pointerEvent.clientX,
           pointerEvent.clientY,
         ),
-        startDegrees: Dynamic = selectionRotation,
-        touchedProperties: Dynamic = transformTouchedProperties("rotate");
+        startDegrees = selectionRotation,
+        touchedProperties = transformTouchedProperties("rotate");
       runSelectionTransform(
         pointerEvent,
         "Rotate",
         touchedProperties,
-        (moveEvent?: Dynamic): Dynamic => {
-          let nextDegrees: Dynamic = snapRotation(
+        (moveEvent: { clientX: number; clientY: number; shiftKey: boolean }) => {
+          let nextDegrees = snapRotation(
             startDegrees +
               angleBetweenPoints(
                 items,
@@ -1868,10 +2138,10 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
                 box: box,
                 deg: nextDegrees,
                 keys: touchedProperties,
-                board: (): Dynamic => ({}),
-                ann: (item?: Dynamic): Dynamic =>
+                board: () => ({}),
+                ann: (item: { spec: CanvasLayerAnnotation; box: { x: number; y: number; w: number; h: number } }) =>
                   rotateAnnotationAboutPoint(
-                    item.spec,
+                    item.spec as CanvasAnnotation,
                     item.box,
                     center,
                     nextDegrees - startDegrees,
@@ -1880,14 +2150,14 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
         },
       );
     },
-    isLineDraft: Dynamic = shapeDraft?.tool === "arrow" || shapeDraft?.tool === "line",
-    lineDraftEndpoints: Dynamic = ((): Dynamic => {
+    isLineDraft = shapeDraft?.tool === "arrow" || shapeDraft?.tool === "line",
+    lineDraftEndpoints = (() => {
       if (!shapeDraft || !isLineDraft) return null;
-      let startX: Dynamic = shapeDraft.dirX === 1 ? 0 : shapeDraft.w,
-        startY: Dynamic = shapeDraft.dirY === 1 ? 0 : shapeDraft.h,
-        endX: Dynamic = shapeDraft.dirX === 1 ? shapeDraft.w : 0,
-        endY: Dynamic = shapeDraft.dirY === 1 ? shapeDraft.h : 0,
-        shortenedEnd: Dynamic =
+      let startX = shapeDraft.dirX === 1 ? 0 : shapeDraft.w,
+        startY = shapeDraft.dirY === 1 ? 0 : shapeDraft.h,
+        endX = shapeDraft.dirX === 1 ? shapeDraft.w : 0,
+        endY = shapeDraft.dirY === 1 ? shapeDraft.h : 0,
+        shortenedEnd =
           shapeDraft.tool === "arrow"
             ? shortenLineEnd(
                 startX,
@@ -1908,19 +2178,19 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
         y2: shortenedEnd.y,
       };
     })(),
-    dragGhostLayout: Dynamic = ((): Dynamic => {
-      let ghostBox: Dynamic = dragGhost?.box;
+    dragGhostLayout = (() => {
+      let ghostBox = dragGhost?.box;
       if (!dragGhost || !ghostBox) return null;
-      let viewWidth: Dynamic =
+      let viewWidth =
           (canvasRootRef.current?.clientWidth || 1200) / entry.scale,
-        viewHeight: Dynamic =
+        viewHeight =
           (canvasRootRef.current?.clientHeight || 800) / entry.scale,
-        fitScale: Dynamic = Math.min(
+        fitScale = Math.min(
           1,
           (0.4 * viewWidth) / ghostBox.w,
           (0.4 * viewHeight) / ghostBox.h,
         ),
-        ghostScale: Dynamic = entry.scale * fitScale;
+        ghostScale = entry.scale * fitScale;
       return {
         box: ghostBox,
         s: ghostScale,
@@ -1936,7 +2206,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
         ref={canvasRootRef}
         data-testid={"mega-canvas"}
         data-hover-file={hoveredFile ?? undefined}
-        onPointerDownCapture={(event?: Dynamic): Dynamic => {
+        onPointerDownCapture={(event) => {
           setIsTouchPointer(event.pointerType === "touch");
           !(
             onCanvasMenu == null ||
@@ -1956,7 +2226,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
               y: event.clientY,
             }));
         }}
-        onPointerMoveCapture={(): Dynamic => {
+        onPointerMoveCapture={() => {
           hasPressedSinceSelection && setHasPressedSinceSelection(false);
         }}
         className={joinClassNames(
@@ -1969,7 +2239,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
           canEditCanvas &&
             fullscreenFile == null &&
             supportsClickPlacement(armedTool) &&
-            (onAddShape
+            (Boolean(onAddShape)
               ? armedTool === "text"
                 ? "cursor-text"
                 : "cursor-crosshair"
@@ -1986,12 +2256,12 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
             : undefined
         }
         onPointerOver={trackPointerOver}
-        onPointerMove={(event?: Dynamic): Dynamic => {
+        onPointerMove={(event) => {
           trackPointerOver(event);
           if (props.onWorldPointer && fullscreenFileRef.current == null) {
-            let surfaceBounds: Dynamic =
+            let surfaceBounds =
                 event.currentTarget.getBoundingClientRect(),
-              cameraState: Dynamic = camera.get();
+              cameraState = camera.get();
             props.onWorldPointer(
               cameraState.x + (event.clientX - surfaceBounds.left) / cameraState.scale,
               cameraState.y + (event.clientY - surfaceBounds.top) / cameraState.scale,
@@ -2013,7 +2283,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
             notePlacement && setNotePlacement(null);
             return;
           }
-          let bounds: Dynamic = event.currentTarget.getBoundingClientRect();
+          let bounds = event.currentTarget.getBoundingClientRect();
           setNotePlacement({
             x:
               camera.get().x +
@@ -2023,19 +2293,19 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
               (event.clientY - bounds.top) / camera.get().scale,
           });
         }}
-        onPointerLeave={(): Dynamic => {
+        onPointerLeave={() => {
           lastPointerRef.current = null;
           pendingInsertRef.current = null;
           pointerScreenOffsetRef.current = null;
           notePlacement && setNotePlacement(null);
         }}
-        onDragEnter={(event?: Dynamic): Dynamic => {
-          onImageDrop &&
+        onDragEnter={(event) => {
+          Boolean(onImageDrop) &&
             event.dataTransfer?.types.includes("Files") &&
             (hasPressedSinceSelection || setHasPressedSinceSelection(true));
         }}
-        onDragOver={(event?: Dynamic): Dynamic => {
-          onImageDrop &&
+        onDragOver={(event) => {
+          Boolean(onImageDrop) &&
             event.dataTransfer?.types.includes("Files") &&
             (hasPressedSinceSelection || setHasPressedSinceSelection(true),
             event.preventDefault(),
@@ -2043,10 +2313,10 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
               ? "copy"
               : "none"));
         }}
-        onDrop={(event?: Dynamic): Dynamic => {
+        onDrop={(event) => {
           setHasPressedSinceSelection(false);
           if (!onImageDrop) return;
-          let items: Dynamic = [...(event.dataTransfer?.files ?? [])];
+          let items = [...(event.dataTransfer?.files ?? [])];
           if (
             items.length === 0 ||
             (event.preventDefault(),
@@ -2054,7 +2324,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
             !isEventInsideTarget(event))
           )
             return;
-          let bounds: Dynamic = event.currentTarget.getBoundingClientRect();
+          let bounds = event.currentTarget.getBoundingClientRect();
           onImageDrop(
             items,
             camera.get().x +
@@ -2063,8 +2333,8 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
               (event.clientY - bounds.top) / camera.get().scale,
           );
         }}
-        onContextMenu={(...args: Dynamic[]): Dynamic => (openCanvasContextMenu as Dynamic)({ get isContextMenuPointerEvent() { return isContextMenuPointerEvent; }, get isEventInsideTarget() { return isEventInsideTarget; }, get onCanvasMenu() { return onCanvasMenu; }, get handleCanvasMenu() { return handleCanvasMenu; }, get deferredContextClick() { return deferredContextClick; }, get scrimRightClickRef() { return scrimRightClickRef; }, get isCanvasInertRef() { return isCanvasInertRef; }, get activeGesturesRef() { return activeGesturesRef; }, get fullscreenFileRef() { return fullscreenFileRef; } }, ...args)}
-        onPointerDown={(...args: Dynamic[]): Dynamic => (pressCanvasBackground as Dynamic)({ get shouldPanFromTarget() { return shouldPanFromTarget; }, get isPanPointerEvent() { return isPanPointerEvent; }, get shouldStartMarquee() { return shouldStartMarquee; }, get clientToCanvasPoint() { return clientToCanvasPoint; }, get beginMarquee() { return beginMarquee; }, get isEventInsideTarget() { return isEventInsideTarget; }, get trackPointerGesture() { return trackPointerGesture; }, get camera() { return camera; }, get manifest() { return manifest; }, get onAddAnnotation() { return onAddAnnotation; }, get onAddPen() { return onAddPen; }, get onAddShape() { return onAddShape; }, get onClearSelection() { return onClearSelection; }, get onDrawArtboard() { return onDrawArtboard; }, get onPlaceBlocked() { return onPlaceBlocked; }, get onPlaceTool() { return onPlaceTool; }, get deferredContextClick() { return deferredContextClick; }, get isCanvasInertRef() { return isCanvasInertRef; }, get activeGesturesRef() { return activeGesturesRef; }, get trackGesture() { return trackGesture; }, get enteredFileRef() { return enteredFileRef; }, get canEditCanvasRef() { return canEditCanvasRef; }, get blockedFiles() { return blockedFiles; }, get fullscreenFileRef() { return fullscreenFileRef; }, get setPointerGhost() { return setPointerGhost; }, get backgroundPressRef() { return backgroundPressRef; }, get setShapeDraft() { return setShapeDraft; }, get setFrameDraft() { return setFrameDraft; }, get armedToolRef() { return armedToolRef; }, get spaceHeldRef() { return spaceHeldRef; } }, ...args)}
+        onContextMenu={(...args: Parameters<typeof openCanvasContextMenu> extends [unknown, ...infer Rest] ? Rest : never) => (openCanvasContextMenu)({ get isContextMenuPointerEvent() { return isContextMenuPointerEvent; }, get isEventInsideTarget() { return isEventInsideTarget; }, get onCanvasMenu() { return onCanvasMenu; }, get handleCanvasMenu() { return handleCanvasMenu; }, get deferredContextClick() { return deferredContextClick; }, get scrimRightClickRef() { return scrimRightClickRef; }, get isCanvasInertRef() { return isCanvasInertRef; }, get activeGesturesRef() { return activeGesturesRef; }, get fullscreenFileRef() { return fullscreenFileRef; } }, ...args)}
+        onPointerDown={(...args: Parameters<typeof pressCanvasBackground> extends [unknown, ...infer Rest] ? Rest : never) => (pressCanvasBackground)({ get shouldPanFromTarget() { return shouldPanFromTarget; }, get isPanPointerEvent() { return isPanPointerEvent; }, get shouldStartMarquee() { return shouldStartMarquee; }, get clientToCanvasPoint() { return clientToCanvasPoint; }, get beginMarquee() { return beginMarquee; }, get isEventInsideTarget() { return isEventInsideTarget; }, get trackPointerGesture() { return trackPointerGesture; }, get camera() { return camera; }, get manifest() { return manifest; }, get onAddAnnotation() { return onAddAnnotation; }, get onAddPen() { return onAddPen; }, get onAddShape() { return onAddShape; }, get onClearSelection() { return onClearSelection; }, get onDrawArtboard() { return onDrawArtboard; }, get onPlaceBlocked() { return onPlaceBlocked; }, get onPlaceTool() { return onPlaceTool; }, get deferredContextClick() { return deferredContextClick; }, get isCanvasInertRef() { return isCanvasInertRef; }, get activeGesturesRef() { return activeGesturesRef; }, get trackGesture() { return trackGesture; }, get enteredFileRef() { return enteredFileRef; }, get canEditCanvasRef() { return canEditCanvasRef; }, get blockedFiles() { return blockedFiles; }, get fullscreenFileRef() { return fullscreenFileRef; }, get setPointerGhost() { return setPointerGhost; }, get backgroundPressRef() { return backgroundPressRef; }, get setShapeDraft() { return setShapeDraft; }, get setFrameDraft() { return setFrameDraft; }, get armedToolRef() { return armedToolRef; }, get spaceHeldRef() { return spaceHeldRef; } }, ...args)}
       >
         <span id={hintId} hidden={true}>
           {PressReturnToGoIntoThisMessage()}
@@ -2091,7 +2361,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
                   width: elementGroupBox.w,
                   height: elementGroupBox.h,
                 }}
-                onPointerDown={(event?: Dynamic): Dynamic => {
+                onPointerDown={(event) => {
                   event.button !== 0 ||
                     event.pointerType === "touch" ||
                     event.shiftKey ||
@@ -2107,7 +2377,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
                       leader: {
                         box: true,
                       },
-                      stillAction: (): Dynamic =>
+                      stillAction: () =>
                         onSelectObjects(
                           emptyBoardSelection,
                           "replace",
@@ -2130,7 +2400,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
                 }}
               >
                 {setMoveGhost.map(
-                  (ghostRect?: Dynamic, index?: Dynamic): Dynamic => (
+                  (ghostRect: { x: number; y: number; w: number; h: number }, index: number) => (
                     <div
                       key={index}
                       className={"absolute rounded-[2px]"}
@@ -2173,7 +2443,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
                 isolation: "isolate",
               }}
             >
-              {stackedArtboards.map(({ spec, z }: Dynamic) => {
+              {stackedArtboards.map(({ spec, z }: { spec: Artboard & { radius?: number | readonly [number, number, number, number] }; z: number }) => {
                 const slot = deriveArtboardSlot({
                   spec, focusedFile, selectedArtboards, enteredFile, emptyPieces, keyboardInsideFile,
                   linkedArtboards, fullscreenFile,
@@ -2181,7 +2451,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
                   hasSetMoveCommit: onSetMoveCommit != null, hasMultiGroupSelection, heldCover,
                   isCanvasInteractive, shouldDelayArtboardMount,
                   manifestArtboardCount: manifest.artboards.length,
-                  getAboveDistance: (file: string): Dynamic =>
+                  getAboveDistance: (file: string) =>
                     artboardAboveDistances(manifest.artboards).get(file),
                   isPhoneCanvas, phone, renamingFile,
                   tweaksOpenFile, hoveredFile, livePins, usesCameraPortal,
@@ -2203,14 +2473,14 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
                   },
                   gestures: {
                     titleHoverRef, setHoveredFile, isPointerAboveOtherTitle, trackTitleHover,
-                    cancelHoverCurtain, hasSelectedElements, beginElementMove, beginBoardDragBound,
-                    onDuplicateObjects, pressArtboardCoverBound, dragSessionRef, dragReleaseRef,
-                    updateBoardDragBound, manifestRef, onManifestChange, buildSnapReferenceLines,
+                    cancelHoverCurtain, hasSelectedElements, beginElementMove: beginElementMove as unknown as SlotGestures["beginElementMove"], beginBoardDragBound: beginBoardDragBound as unknown as SlotGestures["beginBoardDragBound"],
+                    onDuplicateObjects, pressArtboardCoverBound: pressArtboardCoverBound as unknown as SlotGestures["pressArtboardCoverBound"], dragSessionRef, dragReleaseRef,
+                    updateBoardDragBound, manifestRef, onManifestChange, buildSnapReferenceLines: buildSnapReferenceLines as unknown as SlotGestures["buildSnapReferenceLines"],
                     trackHandleDragGestureBound, setSnapGuides, onFaceDoubleClick, coverPressRef,
                     armedToolRef, activateArtboardPreview, endBoardDragForEvent, scheduleHoverCurtain,
                   },
                   header: {
-                    isEventInsideTarget, onRenameArtboard, renameCancelledRef, setRenamingFile,
+                    isEventInsideTarget: isEventInsideTarget as unknown as SlotHeader["isEventInsideTarget"], onRenameArtboard, renameCancelledRef, setRenamingFile,
                     renamingFile, entries, hintId, keyboardController, handleArtboardActivate,
                     shouldYieldEscape, tweakRows, tweaksOpenFile, onToggleTweaks, onPlayArtboard,
                     onExpandArtboard, artboardProblems, showProblems, toggleTweaks, togglePlayArtboard,
@@ -2241,10 +2511,10 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
               })}
             </div>
           </ConditionalPortal>
-          {fullscreenFile == null && (((...args: Dynamic[]): Dynamic => (renderCanvasObjects as Dynamic)({ get armedTool() { return armedTool; }, get cropAnnotationFrame() { return cropAnnotationFrame; }, get beginImageCrop() { return beginImageCrop; }, get trackPointerGesture() { return trackPointerGesture; }, get updateAnnotation() { return updateAnnotation; }, get buildSnapReferenceLines() { return buildSnapReferenceLines; }, get registerTransformTarget() { return registerTransformTarget; }, get buildObjectPressHandlersBound() { return buildObjectPressHandlersBound; }, get enterVectorEdit() { return enterVectorEdit; }, get isAnnotationUnder() { return isAnnotationUnder; }, get camera() { return camera; }, get entry() { return entry; }, get manifest() { return manifest; }, get selectedNotes() { return selectedNotes; }, get setMeasuredNoteSizes() { return setMeasuredNoteSizes; }, get setQuickActionsState() { return setQuickActionsState; }, get cropSession() { return cropSession; }, get forceRender() { return forceRender; }, get isCanvasInert() { return isCanvasInert; }, get trackGesture() { return trackGesture; }, get canEditCanvas() { return canEditCanvas; }, get resolvePreviewUrl() { return resolvePreviewUrl; }, get isMultiSelection() { return isMultiSelection; }, get usesCameraPortal() { return usesCameraPortal; }, get chromePortalHost() { return chromePortalHost; }, get objectsPortalHost() { return objectsPortalHost; }, get singleSelectedNoteId() { return singleSelectedNoteId; }, get setSnapGuides() { return setSnapGuides; } }, ...args))())}
+          {fullscreenFile == null && (((...args: Parameters<typeof renderCanvasObjects> extends [unknown, ...infer Rest] ? Rest : never) => (renderCanvasObjects)({ get armedTool() { return armedTool; }, get cropAnnotationFrame() { return cropAnnotationFrame; }, get beginImageCrop() { return beginImageCrop; }, get trackPointerGesture() { return trackPointerGesture; }, get updateAnnotation() { return updateAnnotation; }, get buildSnapReferenceLines() { return buildSnapReferenceLines; }, get registerTransformTarget() { return registerTransformTarget; }, get buildObjectPressHandlersBound() { return buildObjectPressHandlersBound; }, get enterVectorEdit() { return enterVectorEdit; }, get isAnnotationUnder() { return isAnnotationUnder; }, get camera() { return camera; }, get entry() { return entry; }, get manifest() { return manifest; }, get selectedNotes() { return selectedNotes; }, get setMeasuredNoteSizes() { return setMeasuredNoteSizes; }, get setQuickActionsState() { return setQuickActionsState; }, get cropSession() { return cropSession; }, get forceRender() { return forceRender; }, get isCanvasInert() { return isCanvasInert; }, get trackGesture() { return trackGesture; }, get canEditCanvas() { return canEditCanvas; }, get resolvePreviewUrl() { return resolvePreviewUrl; }, get isMultiSelection() { return isMultiSelection; }, get usesCameraPortal() { return usesCameraPortal; }, get chromePortalHost() { return chromePortalHost; }, get objectsPortalHost() { return objectsPortalHost; }, get singleSelectedNoteId() { return singleSelectedNoteId; }, get setSnapGuides() { return setSnapGuides; } }, ...args))())}
           {artboardNotice &&
-            fullscreenFile == null && (manifest.artboards.map((artboard: Artboard): Dynamic => {
-              let notice: Dynamic = artboardNotice(artboard.file);
+            fullscreenFile == null && (manifest.artboards.map((artboard: Artboard) => {
+              let notice = artboardNotice(artboard.file);
               return (
                 notice != null &&
                 wrapInCameraPortal(
@@ -2280,7 +2550,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
                 }}
               >
                 <ViewportScale>
-                  {(viewportScale?: Dynamic): Dynamic => (
+                  {(viewportScale) => (
                     <SelectionRing
                       frame={{
                         x: 0,
@@ -2310,7 +2580,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
               </div>,
             ))}
           {cropSession &&
-            cropAnnotation?.kind === "image" && (((...args: Dynamic[]): Dynamic => (renderImageCropEditor as Dynamic)({ get cropAnnotationFrame() { return cropAnnotationFrame; }, get trackPointerGesture() { return trackPointerGesture; }, get wrapInCameraPortal() { return wrapInCameraPortal; }, get cropSession() { return cropSession; }, get setCropSession() { return setCropSession; }, get finishImageCrop() { return finishImageCrop; }, get cropAnnotation() { return cropAnnotation; }, get trackGesture() { return trackGesture; }, get resolvePreviewUrl() { return resolvePreviewUrl; } }, ...args))())}
+            cropAnnotation?.kind === "image" && (((...args: Parameters<typeof renderImageCropEditor> extends [unknown, ...infer Rest] ? Rest : never) => (renderImageCropEditor)({ get cropAnnotationFrame() { return cropAnnotationFrame; }, get trackPointerGesture() { return trackPointerGesture; }, get wrapInCameraPortal() { return wrapInCameraPortal; }, get cropSession() { return cropSession; }, get setCropSession() { return setCropSession; }, get finishImageCrop() { return finishImageCrop; }, get cropAnnotation() { return cropAnnotation; }, get trackGesture() { return trackGesture; }, get resolvePreviewUrl() { return resolvePreviewUrl; } }, ...args))())}
           {notePlacement && armedTool === "note" && (
             noteVariant === "spec" ? (
               <div
@@ -2373,9 +2643,9 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
                 editing={false}
                 selected={false}
                 objectPress={{}}
-                onChange={(): Dynamic => {}}
-                onGesture={(): Dynamic => {}}
-                armWindowGestureEnd={(): Dynamic => {}}
+                onChange={() => {}}
+                onGesture={() => {}}
+                armWindowGestureEnd={() => {}}
               />
             </div>)}
           {shapeDraft && shapeDraft.onCanvas && shapeDraft.tool !== "text" && (<div
@@ -2388,9 +2658,9 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
                 editing={false}
                 selected={false}
                 objectPress={{}}
-                onChange={(): Dynamic => {}}
-                onGesture={(): Dynamic => {}}
-                armWindowGestureEnd={(): Dynamic => {}}
+                onChange={() => {}}
+                onGesture={() => {}}
+                armWindowGestureEnd={() => {}}
               />
             </div>)}
           {shapeDraft && !(shapeDraft.onCanvas && shapeDraft.tool !== "text") && (<div
@@ -2480,7 +2750,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
             artboards={
               focusedContentRect
                 ? manifest.artboards.map(
-                    (artboard: Artboard): Dynamic =>
+                    (artboard: Artboard) =>
                       artboard.file === focusedContentRect.file ? focusedContentRect : artboard,
                   )
                 : manifest.artboards
@@ -2490,7 +2760,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
             props.pendingPictures.length > 0 && (wrapInCameraPortal(
               "pending",
               props.pendingPictures.map(
-                (picture?: Dynamic): Dynamic =>
+                (picture) =>
                   (() => {
                     const PendingPictureComponent = "div";
                     const pendingPictureProps = {
@@ -2526,7 +2796,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
             dragPreviewItems.length > 0 && (wrapInCameraPortal(
               "dup-ghosts",
               dragPreviewItems.map(
-                (previewItem?: Dynamic, index?: Dynamic): Dynamic => (
+                (previewItem: { x: number; y: number; w: number; h: number; url: string; key: string }, index: number) => (
                   <div
                     key={index}
                     data-testid={"mega-dup-ghost"}
@@ -2658,12 +2928,12 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
           fullscreenFile == null &&
           singleSelectedNoteId != null &&
           !supportsClickPlacement(armedTool) &&
-          armedTool !== "draw" && (((...args: Dynamic[]): Dynamic => (renderAnnotationQuickActions as Dynamic)({ get findPictureElements() { return findPictureElements; }, get beginImageCrop() { return beginImageCrop; }, get updateAnnotation() { return updateAnnotation; }, get getAnnotationBox() { return getAnnotationBox; }, get manifest() { return manifest; }, get onAnnotationCss() { return onAnnotationCss; }, get onDeleteAnnotation() { return onDeleteAnnotation; }, get onOpenPropsPanel() { return onOpenPropsPanel; }, get onReplaceAnnotationMedia() { return onReplaceAnnotationMedia; }, get quickActionsState() { return quickActionsState; }, get cropSession() { return cropSession; }, get finishImageCrop() { return finishImageCrop; }, get inspectorPosture() { return inspectorPosture; }, get openPropsPanel() { return openPropsPanel; }, get isInspectorSheet() { return isInspectorSheet; }, get canEditCanvas() { return canEditCanvas; }, get resolvePreviewUrl() { return resolvePreviewUrl; }, get isPhoneCanvas() { return isPhoneCanvas; }, get singleSelectedNoteId() { return singleSelectedNoteId; }, get composeNoteComment() { return composeNoteComment; } }, ...args))())}
+          armedTool !== "draw" && (((...args: Parameters<typeof renderAnnotationQuickActions> extends [unknown, ...infer Rest] ? Rest : never) => (renderAnnotationQuickActions)({ get findPictureElements() { return findPictureElements; }, get beginImageCrop() { return beginImageCrop; }, get updateAnnotation() { return updateAnnotation; }, get getAnnotationBox() { return getAnnotationBox; }, get manifest() { return manifest; }, get onAnnotationCss() { return onAnnotationCss; }, get onDeleteAnnotation() { return onDeleteAnnotation; }, get onOpenPropsPanel() { return onOpenPropsPanel; }, get onReplaceAnnotationMedia() { return onReplaceAnnotationMedia; }, get quickActionsState() { return quickActionsState; }, get cropSession() { return cropSession; }, get finishImageCrop() { return finishImageCrop; }, get inspectorPosture() { return inspectorPosture; }, get openPropsPanel() { return openPropsPanel; }, get isInspectorSheet() { return isInspectorSheet; }, get canEditCanvas() { return canEditCanvas; }, get resolvePreviewUrl() { return resolvePreviewUrl; }, get isPhoneCanvas() { return isPhoneCanvas; }, get singleSelectedNoteId() { return singleSelectedNoteId; }, get composeNoteComment() { return composeNoteComment; } }, ...args))())}
         <CanvasComments
-          manifest={manifest}
+          manifest={manifest as CommentManifest}
           documentRef={props.commentDocumentRef}
           annBox={getAnnotationBox}
-          annUnder={isAnnotationUnder}
+          annUnder={isAnnotationUnder as unknown as (note: CommentNote) => boolean}
           pageKey={pageKey}
           camera={camera}
           surfaceRef={canvasRootRef}
@@ -2674,11 +2944,11 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
           showComments={showComments}
           onEditComment={onEditComment}
           onReveal={onRevealComment}
-          onController={(controller?: Dynamic): Dynamic => {
+          onController={(controller) => {
             setCommentsController(controller);
             onCommentsController?.(controller);
           }}
-          onModeChange={(isCommenting?: Dynamic): Dynamic => {
+          onModeChange={(isCommenting) => {
             setIsCanvasInert(isCommenting);
             onCommenting?.(isCommenting);
             isCommenting && onClearSelection();
@@ -2709,7 +2979,7 @@ function CanvasInteractionLayer(props?: Dynamic): Dynamic {
             textEdit: textEditState,
             editDoor: quickProps?.onEditText != null,
             commentDoor: composeElementComment != null,
-          }) && (((...args: Dynamic[]): Dynamic => (renderSelectionQuickActions as Dynamic)({ get crossFile() { return crossFile; }, get elementSelection() { return elementSelection; }, get manifest() { return manifest; }, get quickProps() { return quickProps; }, get seed() { return seed; }, get textEditState() { return textEditState; }, get inspectorPosture() { return inspectorPosture; }, get hasTouchToolbar() { return hasTouchToolbar; }, get openPropsPanel() { return openPropsPanel; }, get applyQuickProps() { return applyQuickProps; }, get handleQuickGesture() { return handleQuickGesture; }, get handleTextFormat() { return handleTextFormat; }, get editQuickText() { return editQuickText; }, get replaceQuickImage() { return replaceQuickImage; }, get cropQuickImage() { return cropQuickImage; }, get replaceQuickVideo() { return replaceQuickVideo; }, get isInspectorSheet() { return isInspectorSheet; }, get findQuickVideo() { return findQuickVideo; }, get linkQuickElement() { return linkQuickElement; }, get composeElementCommentLatest() { return composeElementCommentLatest; }, get composeElementComment() { return composeElementComment; } }, ...args))())}
+          }) && (((...args: Parameters<typeof renderSelectionQuickActions> extends [unknown, ...infer Rest] ? Rest : never) => (renderSelectionQuickActions)({ get crossFile() { return crossFile; }, get elementSelection() { return elementSelection; }, get manifest() { return manifest; }, get quickProps() { return quickProps; }, get seed() { return seed; }, get textEditState() { return textEditState; }, get inspectorPosture() { return inspectorPosture; }, get hasTouchToolbar() { return hasTouchToolbar; }, get openPropsPanel() { return openPropsPanel; }, get applyQuickProps() { return applyQuickProps; }, get handleQuickGesture() { return handleQuickGesture; }, get handleTextFormat() { return handleTextFormat; }, get editQuickText() { return editQuickText; }, get replaceQuickImage() { return replaceQuickImage; }, get cropQuickImage() { return cropQuickImage; }, get replaceQuickVideo() { return replaceQuickVideo; }, get isInspectorSheet() { return isInspectorSheet; }, get findQuickVideo() { return findQuickVideo; }, get linkQuickElement() { return linkQuickElement; }, get composeElementCommentLatest() { return composeElementCommentLatest; }, get composeElementComment() { return composeElementComment; } }, ...args))())}
       </div>
     </ViewportContext.Provider>
   );
