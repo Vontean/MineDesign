@@ -5,10 +5,8 @@ import { installUiOverlays } from "./ui/overlays";
 import { installUiAvatars } from "./ui/avatars";
 import { installHostHotReload } from "./host/hot-reload";
 import { installUiDisclosure } from "./ui/disclosure";
-import { installUiTextInput } from "./ui/text-input";
 import { installUiTextInputOverlay } from "./ui/text-input-overlay";
 import { installUiAdaptiveSheets } from "./ui/adaptive-sheets";
-import { installUiIcons } from "./ui/icons";
 import { initializeComponentsTextLink } from "@minedesign/cds/components/text-link";
 import { installUiTooltips } from "./ui/tooltips";
 import { installUiComboboxPrimitives } from "./ui/combobox-primitives";
@@ -36,10 +34,8 @@ export function createDesignSystemRuntime(
     installUiAvatars(),
     installHostHotReload(),
     installUiDisclosure(),
-    installUiTextInput(),
     installUiTextInputOverlay(),
     installUiAdaptiveSheets(),
-    installUiIcons(),
     initializeComponentsTextLink,
     installUiTooltips(),
     installUiComboboxPrimitives(),
