@@ -94,7 +94,7 @@ import { TooltipWrapper } from "../../ui/color/gradient-stops";
 import { reactArtifactRoot } from "../../ui/disclosure";
 import { Spinner } from "@minedesign/cds/components/spinner";
 import { FileDropOverlay, useFileDrop } from "../../ui/file-drop";
-import { Callout } from "../../ui/icons";
+import { Alert } from "@minedesign/cds/components/counter";
 import { Icon } from "../../ui/interactions";
 import { TextLink } from "../../ui/links";
 import { CdsRoot } from "../../ui/overlays";
@@ -2656,13 +2656,13 @@ function DesignSystemApp(): React.ReactElement {
                     />
                   ) : null, liveBootNotice !== undefined ? (
                     <div {...UNCOMMENTABLE_PROPS}>
-                      <Callout
+                      <Alert
                         variant={"neutral"}
                         role={"status"}
                         data-testid={"ds-move-status"}
                       >
                         {liveBootNotice}
-                      </Callout>
+                      </Alert>
                     </div>
                   ) : null, <SaveConflictBanners doc={applicationDocument} />, <MigrationCleanupBanner
                     ask={

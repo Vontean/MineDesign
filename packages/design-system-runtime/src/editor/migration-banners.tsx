@@ -14,7 +14,7 @@ import { toModuleNamespace } from "../module-helpers";
 import { artifactHealth } from "../telemetry/health";
 import { DisabledReasonTooltip } from "../ui/avatars";
 import { Button } from "../ui/buttons";
-import { Callout } from "../ui/icons";
+import { Alert } from "@minedesign/cds/components/counter";
 import { CdsRoot } from "../ui/overlays";
 
 const reactMigrationBanners: typeof import("react") = toModuleNamespace(
@@ -395,7 +395,7 @@ function MigrationCleanupBanner({
   }
   return (
     <div {...UNCOMMENTABLE_PROPS}>
-      <Callout
+      <Alert
         variant={"neutral"}
         icon={null}
         {...(editingDisabled
@@ -415,7 +415,7 @@ function MigrationCleanupBanner({
           </div>, cleanupAvailable ? (
             <div className={"ds-migrated-banner-action mt-sm"}>{migrationNotice}</div>
           ) : null]}
-      </Callout>
+      </Alert>
     </div>
   );
 }

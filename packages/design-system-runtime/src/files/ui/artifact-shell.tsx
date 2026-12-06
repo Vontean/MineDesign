@@ -16,7 +16,7 @@ import { ArtifactToolbar } from "./artifact-toolbar";
 import { Button } from "../../ui/buttons";
 import { AppDesignProvider } from "../../ui/commit-text-input";
 import { reactForUiDisclosure } from "../../ui/disclosure";
-import { Callout } from "../../ui/icons";
+import { Alert } from "@minedesign/cds/components/counter";
 import { PanedLayout } from "../../ui/side-panels";
 import { useToastBridge as R_useToastBridge } from "../../ui/toasts";
 import { ToolbarTabs } from "../../ui/toolbar-tabs";
@@ -94,7 +94,7 @@ function LocalStashRecoveryOffer<Seed>({
   return (
     <div data-mc-chrome={""} role={"status"} className={"shrink-0"}>
       {value ? (<div className={"px-md pt-md"}>
-          <Callout
+          <Alert
             variant={"warning"}
             role={"none"}
             action={
@@ -125,7 +125,7 @@ function LocalStashRecoveryOffer<Seed>({
             }
           >
             {[uiMessage(unsavedMinutes === 1 ? "design-system.artifactShell.unsavedMinute" : "design-system.artifactShell.unsavedMinutes", { minutes: unsavedMinutes }), " ", doc.readOnly() ? (uiMessage("design-system.artifactShell.restoreThemHereToKeep")) : (doc.saveMode() === "auto" ? (uiMessage("design-system.artifactShell.restorePutsThemBackOver")) : (uiMessage("design-system.artifactShell.restoreThemHereThenSave")))]}
-          </Callout>
+          </Alert>
         </div>) : (null)}
     </div>
   );

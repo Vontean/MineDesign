@@ -1,4 +1,5 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
+import { DensityContext as CdsDensityContext } from "@minedesign/cds/theme/root";
 import { useUiLocale } from '../ui-locale.ts';
 import type * as Layers from "../contracts/layers";
 import type * as Dom from "../contracts/dom";
@@ -4035,7 +4036,11 @@ function CdsRoot({
           ...getSurfaceBackgroundStyle(resolvedSurfaceBackground),
           ...getMonospaceOverrideStyle(resolvedFontMono),
         },
-        children: children,
+        children: (
+          <CdsDensityContext.Provider value={resolvedDensity}>
+            {children}
+          </CdsDensityContext.Provider>
+        ),
       },
     });
   return (

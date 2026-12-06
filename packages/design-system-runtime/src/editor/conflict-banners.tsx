@@ -11,7 +11,7 @@ import { DESIGN_SYSTEM_PATHS, isHeldFilePointer } from "../model/file-policy";
 import { isAdditionalMarkdownPath } from "../model/file-table";
 import { toModuleNamespace } from "../module-helpers";
 import { Button } from "../ui/buttons";
-import { Callout } from "../ui/icons";
+import { Alert } from "@minedesign/cds/components/counter";
 
 const reactConflictBanners: typeof import("react") = toModuleNamespace(
   loadReactNamespace(),
@@ -278,7 +278,7 @@ function FileConflictBanner({
       className={"ds-flagged-file flex flex-col gap-xs"}
       data-testid={"ds-flagged-" + flag.path}
     >
-      {[<Callout
+      {[<Alert
           variant={"warning"}
           role={"status"}
           action={
@@ -315,7 +315,7 @@ function FileConflictBanner({
           <span>
             {[<span className={"font-mono"}>{flag.path}</span>, <span className={"text-muted"}>{[uiMessage("design-system.conflictBanners.in"), sectionName, ")"]}</span>, ": ", conflictBannerDescription(flag)]}
           </span>
-        </Callout>, value ? (
+        </Alert>, value ? (
           <div
             className={
               "ds-flagged-diff-panel rounded-md border border-border-line bg-surface-1 p-sm"
@@ -338,7 +338,7 @@ function StuckSaveBanner({
   useUiLocale();
   return (
     <div className={"ds-stuck-save"} data-testid={"ds-stuck-save"}>
-      <Callout
+      <Alert
         variant={"warning"}
         role={"status"}
         action={
@@ -354,7 +354,7 @@ function StuckSaveBanner({
         }
       >
         <span>{stuck.message}</span>
-      </Callout>
+      </Alert>
     </div>
   );
 }

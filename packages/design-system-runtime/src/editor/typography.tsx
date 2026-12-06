@@ -22,7 +22,7 @@ import { clampTypographyNumber, parseTypographyLength, typeStylePreviewStyle } f
 import { toModuleNamespace } from "../module-helpers";
 import { Button } from "../ui/buttons";
 import { TooltipWrapper } from "../ui/color/gradient-stops";
-import { Callout } from "../ui/icons";
+import { Alert } from "@minedesign/cds/components/counter";
 import { Icon } from "../ui/interactions";
 import { PropertyNumberInput } from "../ui/number-controls";
 import { CdsRoot } from "../ui/overlays";
@@ -79,7 +79,7 @@ function MissingFontNotice({
   let value: boolean = missing.length === 1;
   return (
     <div className={"contents"} {...UNCOMMENTABLE_PROPS}>
-      <Callout
+      <Alert
         variant={"warning"}
         className={"mx-[var(--pp-gutter-l)] my-sm"}
         data-testid={"ds-fonts-missing"}
@@ -99,7 +99,7 @@ function MissingFontNotice({
               .map((fontInput) => fontFileDisplayPath(fontInput.path))
               .join(", ")}
           </span>, edit !== undefined ? (uiMessage("design-system.typography.addWithUploadFont", { subject: String(value ? (uiMessage("design-system.typography.it")) : (uiMessage("design-system.typography.them"))) })) : (uiMessage("design-system.typography.anEditorCanUpload", { subject: String(value ? (uiMessage("design-system.typography.it")) : (uiMessage("design-system.typography.them"))) }))]}
-      </Callout>
+      </Alert>
     </div>
   );
 }
