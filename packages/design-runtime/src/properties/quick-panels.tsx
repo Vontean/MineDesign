@@ -47,12 +47,8 @@ const radiusCornerLabels: Record<string, string> = {
   get br() { return uiMessage("inspector.quickPanels.bottomRight"); },
 };
 
-/** 三种边框样式对应的图标。 */
-const borderStyleGlyphs: Record<string, unknown> = {
-  solid: strokeSolidIcon,
-  dashed: strokeDashedIcon,
-  dotted: strokeDottedIcon,
-};
+/** 三种边框样式对应的图标；在 install 阶段填入，避免模块求值时读其他模块的常量。 */
+var borderStyleGlyphs: Record<string, unknown>;
 
 export interface QuickPanelIconButtonProps {
   icon: unknown;
@@ -625,3 +621,14 @@ export {
   SpacingQuickPanel,
   SpacingSidesEditor,
 };
+
+/** 等图标常量所在模块求值完成后填入边框样式图标；返回清理函数。 */
+export function installPropertiesQuickPanels(): () => void {
+  return () => {
+    borderStyleGlyphs = {
+      solid: strokeSolidIcon,
+      dashed: strokeDashedIcon,
+      dotted: strokeDottedIcon,
+    };
+  };
+}
