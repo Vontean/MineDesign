@@ -56,6 +56,7 @@ export interface ShrinkWrapJob {
   hi: number;
   probes: number;
   resizeDue: boolean;
+  rejectImprovedLayout: boolean;
 }
 
 export interface ShrinkWrapQueueEntry {
@@ -241,6 +242,7 @@ export function restoreShrinkWrapWidth(element: Element): void {
 export function createShrinkWrapJob(
   element: Element,
   onDone: (width: number | null) => void,
+  rejectImprovedLayout = false,
 ): ShrinkWrapJob {
   return {
     el: element,
@@ -254,6 +256,7 @@ export function createShrinkWrapJob(
     hi: 0,
     probes: 0,
     resizeDue: false,
+    rejectImprovedLayout: rejectImprovedLayout,
   };
 }
 
@@ -315,14 +318,33 @@ export function measureShrinkWrapJob(job: ShrinkWrapJob): void {
   job.stage = "verify";
 }
 
-export function verifyShrinkWrapJob(job: ShrinkWrapJob): boolean {
+/** 候选布局比自然布局更矮或裁剪更少，且行矩形完全一致。 */
+export function isShrinkWrapLayoutImproved(
+  natural: CandidateMeasurement,
+  candidate: CandidateMeasurement,
+): boolean {
   return (
-    job.natural !== null &&
-    preservesContentLayout(
-      job.natural,
-      measureShrinkWrapCandidate(job.el, measureInlineContent(job.el)),
+    (candidate.height < natural.height ||
+      candidate.clipped < natural.clipped - 0.5) &&
+    natural.widths.length === candidate.widths.length &&
+    natural.widths.every(
+      (width, index) =>
+        Math.abs(width - (candidate.widths[index] ?? NaN)) <= 0.5,
     )
   );
+}
+
+export function verifyShrinkWrapJob(
+  job: ShrinkWrapJob,
+): boolean | "shrank" {
+  if (job.natural === null) return false;
+  let candidate = measureShrinkWrapCandidate(
+    job.el,
+    measureInlineContent(job.el),
+  );
+  if (job.rejectImprovedLayout && isShrinkWrapLayoutImproved(job.natural, candidate))
+    return "shrank";
+  return preservesContentLayout(job.natural, candidate);
 }
 
 export function nextShrinkWrapCandidate(
@@ -387,6 +409,10 @@ export function runShrinkWrapBatch(jobs: ShrinkWrapJob[]): void {
       ),
       nextWidths: [ShrinkWrapJob, number][] = [];
     for (let [job, preserved] of verifications) {
+      if (preserved === "shrank") {
+        settleShrinkWrapJob(job, null);
+        continue;
+      }
       let nextWidth = nextShrinkWrapCandidate(job, preserved);
       nextWidth !== null && nextWidths.push([job, nextWidth]);
     }
@@ -398,12 +424,19 @@ export function runShrinkWrapBatch(jobs: ShrinkWrapJob[]): void {
     job.stage !== "settled" && settleShrinkWrapJob(job, null);
 }
 
-export function shrinkWrapElement(element: Element): number | null {
+export function shrinkWrapElement(
+  element: Element,
+  rejectImprovedLayout = false,
+): number | null {
   let measuredWidth: number | null = null;
   runShrinkWrapBatch([
-    createShrinkWrapJob(element, (width): void => {
-      measuredWidth = width;
-    }),
+    createShrinkWrapJob(
+      element,
+      (width): void => {
+        measuredWidth = width;
+      },
+      rejectImprovedLayout,
+    ),
   ]);
   return measuredWidth;
 }
@@ -458,17 +491,22 @@ export function scheduleShrinkWrapJob(
   element: Element,
   onDone: (width: number | null) => void,
   reason?: "microtask" | "resize" | "frame",
+  rejectImprovedLayout = false,
 ): void {
   let defaultView = element.ownerDocument.defaultView;
   if (!defaultView) {
-    onDone(shrinkWrapElement(element));
+    onDone(shrinkWrapElement(element, rejectImprovedLayout));
     return;
   }
   let viewQueue = getShrinkWrapQueue(defaultView),
     entry = viewQueue.queue.get(element);
   entry
     ? (entry.done = onDone)
-    : ((entry = createShrinkWrapJob(element, onDone)),
+    : ((entry = createShrinkWrapJob(
+        element,
+        onDone,
+        rejectImprovedLayout,
+      )),
       viewQueue.queue.set(element, entry));
   reason === "microtask"
     ? viewQueue.microtaskQueued ||
@@ -577,7 +615,10 @@ export function pauseShrinkWrapResize(view: Window, element: Element): void {
 
 export function observeShrinkWrap(
   element: Element,
-  { immediate: isImmediate = false }: { immediate?: boolean } = {},
+  {
+    immediate: isImmediate = false,
+    rejectImprovedLayout = false,
+  }: { immediate?: boolean; rejectImprovedLayout?: boolean } = {},
 ): () => void {
   let isDisposed = false,
     appliedWidth: number | null = null,
@@ -604,9 +645,17 @@ export function observeShrinkWrap(
       }
     },
     schedule = (reason?: "microtask" | "resize" | "frame"): void => {
-      isDisposed || scheduleShrinkWrapJob(element, applyWidth, reason);
+      isDisposed ||
+        scheduleShrinkWrapJob(
+          element,
+          applyWidth,
+          reason,
+          rejectImprovedLayout,
+        );
     };
-  isImmediate ? (appliedWidth = shrinkWrapElement(element)) : schedule("microtask");
+  isImmediate
+    ? (appliedWidth = shrinkWrapElement(element, rejectImprovedLayout))
+    : schedule("microtask");
   let handleResize = (event: ResizeObserverEntry): void => {
       let borderBox = event.borderBoxSize?.[0],
         inlineSize = borderBox
@@ -678,7 +727,12 @@ export function observeShrinkWrap(
 export function useShrinkWrap({
   enabled = true,
   immediate = false,
-}: { enabled?: boolean; immediate?: boolean } = {}): (element: HTMLElement | null) => void {
+  rejectImprovedLayout = false,
+}: {
+  enabled?: boolean;
+  immediate?: boolean;
+  rejectImprovedLayout?: boolean;
+} = {}): (element: HTMLElement | null) => void {
   let disposeRef = (0, reactComponentsShrinkWrap.useRef)<(() => void) | null>(null);
   return (0, reactComponentsShrinkWrap.useCallback)(
     (element: HTMLElement | null): void => {
@@ -691,16 +745,19 @@ export function useShrinkWrap({
         }
         disposeRef.current = observeShrinkWrap(element, {
           immediate: immediate,
+          rejectImprovedLayout: rejectImprovedLayout,
         });
       }
     },
-    [enabled, immediate],
+    [enabled, immediate, rejectImprovedLayout],
   );
 }
 
 export interface ShrinkWrapProps extends React.ComponentPropsWithoutRef<"div"> {
   enabled?: boolean;
   immediate?: boolean;
+  /** 候选布局变好时回落自然宽度；设计系统编辑器需要。 */
+  rejectImprovedLayout?: boolean;
 }
 
 export const ShrinkWrap = reactComponentsShrinkWrap.forwardRef<
@@ -710,6 +767,7 @@ export const ShrinkWrap = reactComponentsShrinkWrap.forwardRef<
   {
     enabled = true,
     immediate = false,
+    rejectImprovedLayout = false,
     children,
     ...props
   },
@@ -718,6 +776,7 @@ export const ShrinkWrap = reactComponentsShrinkWrap.forwardRef<
   let shrinkWrapRef = useShrinkWrap({
       enabled: enabled,
       immediate: immediate,
+      rejectImprovedLayout: rejectImprovedLayout,
     }),
     mergedRef = useMergedRefs(forwardedRef, shrinkWrapRef);
   return (

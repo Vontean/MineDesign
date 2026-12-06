@@ -171,12 +171,14 @@ function Tooltip({
   className: className,
   printHidden = false,
   shortcutSpokenLabels: shortcutSpokenLabels,
+  shrinkWrapRejectImprovedLayout = false,
   children: children,
 }: TooltipProps): React.ReactElement {
   useUiLocale();
   let value = useOverlayRoot(),
     shrinkWrapRef = useShrinkWrap({
       immediate: true,
+      rejectImprovedLayout: shrinkWrapRejectImprovedLayout,
     }),
     triggerId = (0, reactTooltipTooltip.useId)(),
     actionsRef = (0, reactTooltipTooltip.useRef)<

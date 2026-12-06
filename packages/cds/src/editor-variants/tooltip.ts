@@ -7,6 +7,7 @@ import { designSystemShortcutSpokenLabels } from "./shortcut";
 export const designSystemTooltipVariants = {
   printHidden: true,
   shortcutSpokenLabels: designSystemShortcutSpokenLabels,
+  shrinkWrapRejectImprovedLayout: true,
 } as const;
 
 /**
