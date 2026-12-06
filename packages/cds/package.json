@@ -76,6 +76,7 @@
     "./tabs/tabs": "./src/tabs/tabs.tsx",
     "./theme/class-names": "./src/theme/class-names.ts",
     "./theme/experimental-theme": "./src/theme/experimental-theme.tsx",
+    "./theme/host-contexts": "./src/theme/host-contexts.tsx",
     "./theme/root": "./src/theme/root.tsx",
     "./theme/surfaces": "./src/theme/surfaces.ts",
     "./theme/tokens": "./src/theme/tokens.ts",
