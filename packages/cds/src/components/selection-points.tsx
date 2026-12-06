@@ -6,6 +6,7 @@ import * as reactComponentsSelectionRing from "react";
 import * as jsxComponentsSelectionPoints from "react/jsx-runtime";
 import { useButtonAnimation } from "../button/context";
 import { Icon } from "./icon";
+import { parseSingleShortcut, useAppleKeyboard } from "./shortcut";
 import { AspectSquareValue, ComponentsSelectionRingClassNames, flexGrowClassName, mutedTextClassName, segmentIdleHoverClassName, segmentedThumbClassName, segmentedOutlineClassName, ComponentsSelectionRingConstant, unscaledStillFrames as ComponentsSelectionRingUnscaledStillFrames, ComponentsSelectionRingLabel, thumbShadowClasses, ComponentsSelectionRingLimit, HFullValue, selectionRingClasses } from "./selection-ring";
 import { getConnectedOwnerWindow, getOwnerWindow } from "../dom/owner-window";
 import { withSelectionPrevention } from "../dom/selection-prevention";
@@ -55,6 +56,10 @@ export interface SegmentedControlProps<Value extends string = string> {
   "aria-describedby"?: string;
   thumbPosition?: ThumbPosition;
   className?: string;
+  /** 包含式分段未选中文字颜色；设计系统编辑器取值不同。 */
+  containedTextClassName?: string;
+  /** 禁用原因提示包裹层基础类名；设计系统编辑器需要额外的定位与焦点样式。 */
+  disabledReasonWrapperClassName?: string;
 }
 
 interface FlipPoll {
@@ -97,8 +102,11 @@ export function SegmentedControl<Value extends string = string>({
   "aria-describedby": ariaDescribedby,
   thumbPosition,
   className,
+  containedTextClassName = mutedTextClassName,
+  disabledReasonWrapperClassName = HFullValue,
 }: SegmentedControlProps<Value>): React.ReactElement {
   useUiLocale();
+  let usesAppleKeyboard = useAppleKeyboard();
   let rootRef = (0, reactComponentsSelectionRing.useRef)<HTMLDivElement | null>(
     null,
   );
@@ -277,8 +285,13 @@ export function SegmentedControl<Value extends string = string>({
                 value={segment.value}
                 disabled={segment.disabled}
                 aria-label={isIconOnly ? (ariaLabelText) : (undefined)}
+                aria-keyshortcuts={
+                  segment.shortcut
+                    ? parseSingleShortcut(segment.shortcut, usesAppleKeyboard)
+                    : undefined
+                }
                 onMouseDown={withSelectionPrevention(undefined)}
-                className={`${selectionRingClasses} ${isContained ? mutedTextClassName : segmentIdleHoverClassName} ${isIconOnly ? AspectSquareValue : ComponentsSelectionRingClassNames}${fullWidth ? " flex-1" : ""}`}
+                className={`${selectionRingClasses} ${isContained ? containedTextClassName : segmentIdleHoverClassName} ${isIconOnly ? AspectSquareValue : ComponentsSelectionRingClassNames}${fullWidth ? " flex-1" : ""}`}
               >
                 {iconNode && segment.indicator ? (<span className={"grid"}>
                     <span
@@ -309,8 +322,8 @@ export function SegmentedControl<Value extends string = string>({
                   hoverable={false}
                   wrapperClassName={
                     fullWidth
-                      ? `${HFullValue} ${isIconOnly ? flexGrowClassName : ComponentsSelectionRingLabel}`
-                      : HFullValue
+                      ? `${disabledReasonWrapperClassName} ${isIconOnly ? flexGrowClassName : ComponentsSelectionRingLabel}`
+                      : disabledReasonWrapperClassName
                   }
                 >
                   {radioItem}

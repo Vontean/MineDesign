@@ -9,7 +9,7 @@ import * as jsxForFieldNumberInput from "react/jsx-runtime";
 import * as jsxForFieldCombobox from "react/jsx-runtime";
 import { ComboboxComboboxAssignValue, initializeComboboxFieldClassNames } from "../combobox/combobox";
 import { Icon, initializeIconSizeMetrics } from "../components/icon";
-import { initializeNumberInput, NumberInput } from "../components/selection-ring";
+import { initializeNumberInput, NumberInput } from "../components/number-field";
 import { initializeComponentsTextArea, TextArea } from "../components/text-area";
 import { initializeComponentsTextInput, TextInput } from "../components/text-input";
 import { FieldStateContext, initializeFieldContext } from "./context";

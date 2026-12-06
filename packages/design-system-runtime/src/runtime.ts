@@ -15,11 +15,8 @@ import { installUiIcons } from "./ui/icons";
 import { initializeComponentsTextLink } from "@minedesign/cds/components/text-link";
 import { installUiTooltips } from "./ui/tooltips";
 import { installUiDialog } from "./ui/dialog";
-import { installUiSegmentedControl } from "./ui/segmented-control";
-import { installUiNumberInput } from "./ui/number-input";
 import { installUiTabs } from "./ui/tabs";
 import { installUiComboboxPrimitives } from "./ui/combobox-primitives";
-import { installUiCombobox } from "./ui/combobox";
 import { installUiPropertyFocus } from "./ui/property-focus";
 import { installUiPropertyRow } from "./ui/property-row";
 import { installUiSelect } from "./ui/select";
@@ -37,6 +34,7 @@ import { installBootstrap } from "./files/bootstrap";
 export function createDesignSystemRuntime(
   runtimeOptions: { boot?: boolean } = {},
 ): void {
+  // 共享控件包依赖自身的类名与常量初始化；设计系统启动时先完成一次。
   initializeCdsIndex();
   const initializers = [
     installUiOverlays(),
@@ -53,11 +51,8 @@ export function createDesignSystemRuntime(
     initializeComponentsTextLink,
     installUiTooltips(),
     installUiDialog(),
-    installUiSegmentedControl(),
-    installUiNumberInput(),
     installUiTabs(),
     installUiComboboxPrimitives(),
-    installUiCombobox(),
     installUiPropertyFocus(),
     installUiPropertyRow(),
     installUiSelect(),

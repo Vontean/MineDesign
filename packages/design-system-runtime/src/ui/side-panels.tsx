@@ -14,7 +14,7 @@ import { CdsRoot } from "./overlays";
 import { hasOpenOverlay } from "./property-focus";
 import { joinClassNames } from "./property-icons";
 import { DEFAULT_CLOSE_LABEL } from "./property-labels";
-import { ResizeHandle } from "./segmented-control";
+import { ComponentsSelectionPointsComponent } from "@minedesign/cds/components/selection-points";
 import { COARSE_POINTER_QUERY } from "./select";
 import { Tabs } from "./tabs";
 
@@ -630,7 +630,7 @@ function PanelResizeHandle({
   }, [disabled]);
   let showTooltip = disabledReason !== undefined && isFocused && !dismissedTooltip,
     resizeHandle = (
-      <ResizeHandle
+      <ComponentsSelectionPointsComponent
         side={side}
         aria-label={label}
         aria-valuenow={now}
