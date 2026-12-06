@@ -503,8 +503,8 @@ function PropertyGridTracks({
     );
   let disabledReason = inheritedFieldsDisabledReason(cols, rows),
     description = inheritedFieldsDescription(cols, rows);
-  cols = inheritedFieldForEdit(cols);
-  rows = inheritedFieldForEdit(rows);
+  cols = inheritedFieldForEdit(cols) as LayoutStyleRow;
+  rows = inheritedFieldForEdit(rows) as LayoutStyleRow;
   let renderCountInput = (
       trackField: LayoutStyleRow,
       icon: unknown,

@@ -250,8 +250,8 @@ function PropertyCornerRadius({
       ...cornerRows,
     ),
     radiusField = inheritedFieldForEdit(radius) as AppearanceRow,
-    cornerFields = cornerRows.map(
-      (corner) => inheritedFieldForEdit(corner),
+    cornerFields: AppearanceRow[] = cornerRows.map(
+      (corner) => inheritedFieldForEdit(corner!) as AppearanceRow,
     ),
     radiusValue = radiusField.mixed ? undefined : parseRadiusValue(radiusField.value ?? "");
   if (radiusValue === "bad") return renderFlatRows();

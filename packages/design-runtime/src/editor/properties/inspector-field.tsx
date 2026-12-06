@@ -12,7 +12,7 @@ import { InspectorPropertySchemaBackdropFilterConfig, InspectorPropertySchemaBac
 import { PropertyAlignmentRow, PropertyCssSegmentsRow } from "./alignment-row";
 import { PropertyImageRow } from "./asset-picker";
 import { PropertyBackgroundRow } from "./background-editor";
-import { PropertiesColorRowSizeFillShadowSet, PropertyCssColorRow } from "./color-row";
+import { PropertiesColorRowSizeFillShadowSet, PropertyCssColorRow, type PropertyCssColorRowProps } from "./color-row";
 import { useFieldNumericArrowStep as R_useFieldNumericArrowStep } from "./css-number-row";
 import { PropertyCssEnumRow, PropertyCssTextRow, propertyOptionLabel } from "./css-value-row";
 import { PropertyFontFamilyRow } from "./font-family-row";
@@ -148,7 +148,7 @@ function PropertyInspectorField(props: PropertyInspectorFieldProps): React.React
         ))
         ? {
             ...props,
-            state: inheritedFieldForEdit(props.state),
+            state: inheritedFieldForEdit(props.state) as InspectorFieldState,
           }
         : props,
     { state: fieldState } = effectiveProps,
@@ -360,7 +360,7 @@ function PropertyInspectorField(props: PropertyInspectorFieldProps): React.React
             });
           },
     },
-    rowProps: Record<string, unknown> = {
+    rowProps: PropertyCssColorRowProps & Record<string, unknown> = {
       ...effectiveProps,
       onCommit:
         isEditingAsText && fieldState.spec?.editor === "number"
