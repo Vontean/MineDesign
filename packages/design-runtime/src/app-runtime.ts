@@ -34,12 +34,9 @@ import { installPlatformCssSanitization } from "./platform/css-sanitization";
 import { installPlatformLinkNavigation } from "./platform/link-navigation";
 import { installPlatformRateLimiter } from "./platform/rate-limiter";
 import { installEditorAccessibilityAnnouncer } from "./editor/accessibility/announcer";
-import { installEditorColorContrast } from "./editor/color/contrast";
-import { installEditorColorOklch } from "./editor/color/oklch";
 import { installEditorColorContrastCopy } from "./editor/color/contrast-copy";
 import { installEditorColorContrastUi } from "./editor/color/contrast-ui";
 import { installEditorColorPickerPrimitives } from "./editor/color/picker-primitives";
-import { installEditorColorPicker } from "./editor/color/picker";
 import { installEditorInspectorComputedData } from "./editor/inspector/computed-data";
 import { installEditorTypographyCensusStore } from "./editor/typography/census-store";
 import { installCanvasViewportMemory } from "./canvas/viewport-memory";
@@ -412,12 +409,9 @@ export function createDesignRuntime(
     installPlatformLinkNavigation(),
     installPlatformRateLimiter(),
     installEditorAccessibilityAnnouncer(),
-    installEditorColorContrast(),
-    installEditorColorOklch(),
     installEditorColorContrastCopy(),
     installEditorColorContrastUi(),
     installEditorColorPickerPrimitives(),
-    installEditorColorPicker(),
     installEditorInspectorComputedData(),
     installEditorTypographyCensusStore(),
     installCanvasViewportMemory(),

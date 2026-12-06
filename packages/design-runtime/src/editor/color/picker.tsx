@@ -12,8 +12,8 @@ import { evaluateColorContrast } from "./contrast";
 import { findReadableShade } from "./oklch";
 import { alphaCheckerboardBackground, colorSliderPosition, hsvaToRgbaCss, hsvaToRgbaHex, hsvaToRgbHex, jsxColorPickerPrimitives, parseHsvaColor, pickEyeDropperColor, supportsEyeDropper, trackColorPickerDrag } from "./picker-primitives";
 
-var ColorPickerConstant: Dynamic;
-var ColorPickerLabel: Dynamic;
+const ColorPickerConstant: Dynamic = 440;
+const ColorPickerLabel: Dynamic = "w-64 p-4";
 function ColorHexInput({
   value: source,
   onChange: onChange,
@@ -541,9 +541,3 @@ export {
   ColorPickerConstant,
   ColorPickerLabel,
 };
-export function installEditorColorPicker(): () => void {
-  return () => {
-    ColorPickerConstant = 440;
-    ColorPickerLabel = "w-64 p-4";
-  };
-}

@@ -4,10 +4,19 @@ import {
 } from "../../runtime-types";
 import { clampColorChannel, evaluateColorContrast, parseRgbaColor, rgbaToHex, worstContrastResult } from "./contrast";
 
-var srgbToLinear: Dynamic;
-var linearToSrgb: Dynamic;
-var ColorOklchResolvedValue: Dynamic;
-var isInRgbGamut: Dynamic;
+const srgbToLinear: Dynamic = (channel?: Dynamic): Dynamic =>
+  channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+const linearToSrgb: Dynamic = (channel?: Dynamic): Dynamic =>
+  channel <= 0.0031308
+    ? 12.92 * channel
+    : 1.055 * channel ** (1 / 2.4) - 0.055;
+const ColorOklchResolvedValue: Dynamic = 1 / 512;
+const isInRgbGamut: Dynamic = (rgb?: Dynamic): Dynamic =>
+  rgb.every(
+    (channel?: Dynamic): Dynamic =>
+      channel >= -ColorOklchResolvedValue &&
+      channel <= 1 + ColorOklchResolvedValue,
+  );
 function rgbToOklch(color?: Dynamic): Dynamic {
   let linearRed: Dynamic = srgbToLinear(color.r),
     linearGreen: Dynamic = srgbToLinear(color.g),
@@ -191,20 +200,3 @@ export {
   rgbToOklch,
   srgbToLinear,
 };
-export function installEditorColorOklch(): () => void {
-  return () => {
-    srgbToLinear = (channel?: Dynamic): Dynamic =>
-      channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
-    linearToSrgb = (channel?: Dynamic): Dynamic =>
-      channel <= 0.0031308
-        ? 12.92 * channel
-        : 1.055 * channel ** (1 / 2.4) - 0.055;
-    ColorOklchResolvedValue = 1 / 512;
-    isInRgbGamut = (rgb?: Dynamic): Dynamic =>
-      rgb.every(
-        (channel?: Dynamic): Dynamic =>
-          channel >= -ColorOklchResolvedValue &&
-          channel <= 1 + ColorOklchResolvedValue,
-      );
-  };
-}
