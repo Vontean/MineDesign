@@ -31,6 +31,7 @@ import { installUiPropertyFocus } from "./ui/property-focus";
 import { installUiPropertyRow } from "./ui/property-row";
 import { installUiSelect } from "./ui/select";
 import { installUiToolbarControls } from "./ui/toolbar-controls";
+import { installModelSystemSync } from "./model/system-sync";
 import { installEditorMarkdownCommit } from "./editor/markdown-commit";
 import { installEditorAssetThumbnails } from "./editor/asset-thumbnails";
 import { installFilesMigrationEngine } from "./files/migration-engine";
@@ -75,6 +76,7 @@ export function createDesignSystemRuntime(
     installUiPropertyRow(),
     installUiSelect(),
     installUiToolbarControls(),
+    installModelSystemSync(),
     installEditorMarkdownCommit(),
     installEditorAssetThumbnails(),
     installFilesMigrationEngine(),

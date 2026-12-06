@@ -30,9 +30,7 @@ var retainedDerivedSystemDocuments: Storage.RetainedDerivedSystem = {
   readmeTail: "",
   meta: {},
 };
-const README_DOCUMENT_PATH: string = documentPathForFile(
-  DESIGN_SYSTEM_PATHS.readme,
-);
+var README_DOCUMENT_PATH: string;
 const isDerivedSystemDocument: (path: string) => boolean = (path: string) =>
   documentCollectionPath(path) === API_COLLECTION ||
   path ===
@@ -642,3 +640,10 @@ export {
   updateStoredSystemMigrationFlags,
   updateStoredSystemStatus,
 };
+export function installModelSystemSync(): () => void {
+  return () => {
+    README_DOCUMENT_PATH = documentPathForFile(
+      DESIGN_SYSTEM_PATHS.readme,
+    );
+  };
+}
