@@ -19,176 +19,15 @@ import {
   lucideIcons,
   lucideRotations,
 } from "@minedesign/cds/components/lucide-icons";
-import { clsx, extendTailwindMerge, initializeNpmDependency, loadJsxNamespace, loadReactNamespace, validators } from "../dependencies";
+import { cn } from "@minedesign/cds/theme/class-names";
+import { clsx, initializeNpmDependency, loadJsxNamespace, loadReactNamespace } from "../dependencies";
 import { initializeOnce, toModuleNamespace } from "../module-helpers";
 import { asElement, createSafeMutationObserver, initializeDocumentFont, initializeElementAccess, initializeEventCallbacks, initializeFeatureFlags, initializeInputDismissalTracking, initializeIsomorphicLayoutEffect, initializeSafeObservers, initializeThemeTokenManifest, SHEET_SCROLL_ATTRIBUTE, themeTokenManifest, trackInputForElement, useDocumentFont, useEventCallback, useFeatureFlagAttribute, useIsomorphicLayoutEffect } from "./foundation";
 import { getControlSizeAttributes, getMonospaceOverrideStyle, getSurfaceBackgroundStyle, initializeCdsRoot, isPortalRootContext, MAX_OVERLAY_OWNER_DEPTH, overlayOwnerResolvers, portalDensityContext, surfaceBackgroundContext, useColorMode, useDensity, useFont, useMonospaceFont, usePageBackground, usePlatform, useRootElement, useRootWindow, useSurfaceBackground } from "./overlays";
 
-var classMergeThemeKeys: D.ThemeTokenManifest["themeKeys"];
-var classMergeTypographyScale: string[];
-var classMergeTypographyWeights: string[];
-const getClassMergeThemeValues: (name: D.ThemeClassGroup) => string[] = (group: D.ThemeClassGroup) =>
-  classMergeThemeKeys[group];
-var paddingTokenNames: string[];
-var marginTokenNames: string[];
-var gapTokenNames: string[];
-const createDirectionalClassGroups: (
-  prefix: string,
-  tokens: string[],
-) => Record<string, Record<string, string[]>[]> = (classPrefix: string, tokens: string[]) =>
-      Object.fromEntries(
-        ["", "x", "y", "s", "e", "t", "r", "b", "l"].map((direction: string) => [
-          `${classPrefix}${direction}`,
-          [
-            {
-              [`${classPrefix}${direction}`]: tokens,
-            },
-          ],
-        ]),
-      );
-var typographyClassNames: string[];
-var typographyWeightClassNames: string[];
-var mergeTailwindClasses: (classes: string) => string;
 const initializeClassNames: () => void = initializeOnce(() => {
-      initializeThemeTokenManifest();
-      initializeNpmDependency();
-      initializeNpmDependency();
-      ({
-        themeKeys: classMergeThemeKeys,
-        TYPE_SCALE: classMergeTypographyScale,
-        TYPE_WEIGHT_NAMES: classMergeTypographyWeights,
-      } = themeTokenManifest);
-      paddingTokenNames = getClassMergeThemeValues("padding");
-      marginTokenNames = getClassMergeThemeValues("margin");
-      gapTokenNames = getClassMergeThemeValues("gap");
-      typographyClassNames = classMergeTypographyScale;
-      typographyWeightClassNames = classMergeTypographyScale.flatMap(
-        (scale: string) =>
-          classMergeTypographyWeights.map(
-            (weight: string) => `${scale}-${weight}`,
-          ),
-      );
-      mergeTailwindClasses = extendTailwindMerge<
-        "font-size-weight" | "grade"
-      >({
-        extend: {
-          conflictingClassGroups: {
-            "font-size-weight": ["font-size", "font-weight", "leading"],
-            "font-size": ["font-size-weight"],
-          },
-          theme: {
-            radius: getClassMergeThemeValues("borderRadius"),
-          },
-          classGroups: {
-            "font-size": [
-              {
-                text: typographyClassNames,
-              },
-            ],
-            "font-size-weight": [
-              {
-                text: typographyWeightClassNames,
-              },
-            ],
-            "font-family": [
-              {
-                font: [...getClassMergeThemeValues("fontFamily"), "inherit"],
-              },
-            ],
-            "font-weight": [
-              {
-                font: getClassMergeThemeValues("fontWeight"),
-              },
-            ],
-            grade: [
-              {
-                grad: [
-                  "semibold",
-                  "bold",
-                  validators.isInteger,
-                  validators.isArbitraryValue,
-                ],
-              },
-            ],
-            h: [
-              {
-                h: getClassMergeThemeValues("height"),
-              },
-            ],
-            w: [
-              {
-                w: [...getClassMergeThemeValues("width"), "stretch"],
-              },
-            ],
-            size: [
-              {
-                size: getClassMergeThemeValues("size"),
-              },
-            ],
-            "min-h": [
-              {
-                "min-h": getClassMergeThemeValues("minHeight"),
-              },
-            ],
-            "max-h": [
-              {
-                "max-h": ["none"],
-              },
-            ],
-            shadow: [
-              {
-                shadow: getClassMergeThemeValues("boxShadow"),
-              },
-            ],
-            duration: [
-              {
-                duration: getClassMergeThemeValues("transitionDuration"),
-              },
-            ],
-            ease: [
-              {
-                ease: getClassMergeThemeValues("transitionTimingFunction"),
-              },
-            ],
-            cursor: [
-              {
-                cursor: getClassMergeThemeValues("cursor"),
-              },
-            ],
-            z: [
-              {
-                z: getClassMergeThemeValues("zIndex"),
-              },
-            ],
-            opacity: [
-              {
-                opacity: getClassMergeThemeValues("opacity"),
-              },
-            ],
-            ...createDirectionalClassGroups("p", paddingTokenNames),
-            ...createDirectionalClassGroups("m", [
-              ...marginTokenNames,
-              "outset",
-            ]),
-            gap: [
-              {
-                gap: gapTokenNames,
-              },
-            ],
-            "gap-x": [
-              {
-                "gap-x": gapTokenNames,
-              },
-            ],
-            "gap-y": [
-              {
-                "gap-y": gapTokenNames,
-              },
-            ],
-          },
-        },
-      });
-    });
+  initializeThemeTokenManifest();
+});
 var reactTranslations: typeof React;
 var translationContext: React.Context<I.TranslationResolver | undefined>;
 const initializeTranslations: () => void = initializeOnce(() => {
@@ -1068,9 +907,6 @@ const initializeTextEntrySelector: () => void = () => {};
 const initializeSafeBlur: () => void = initializeOnce(() => {
   initializeElementAccess();
 });
-function cn(...classValues: import("clsx").ClassValue[]) {
-  return mergeTailwindClasses(clsx(classValues));
-}
 function interpolateTranslation(
   template: string,
   values?: I.TranslationValues,
@@ -2441,15 +2277,10 @@ export {
   CdsLayer,
   CdsLayerVarBridge,
   checkLayerBase,
-  classMergeThemeKeys,
-  classMergeTypographyScale,
-  classMergeTypographyWeights,
   CloseOnActivityHideProvider,
-  cn,
   collisionPaddingContext,
   CollisionPaddingProvider,
   contextMenuContext,
-  createDirectionalClassGroups,
   createIconSizeStyles,
   createMenuVirtualAnchor,
   createResolvedThemeSnapshot,
@@ -2467,8 +2298,6 @@ export {
   elevationSurfaceNames,
   FOCUSES_NOTHING_ATTRIBUTE,
   focusShadowByMode,
-  gapTokenNames,
-  getClassMergeThemeValues,
   getClosestIconSize,
   getCompanionModalCatcher,
   getCustomIconFontStyle,
@@ -2536,7 +2365,6 @@ export {
   layerBaseContext,
   loopingIconNames,
   loopingIcons,
-  marginTokenNames,
   MAX_ICON_FONT_WEIGHT,
   measureRootRemScale,
   MENU_ANCHOR_SELECTOR,
@@ -2551,13 +2379,11 @@ export {
   MenuScrollContent,
   menuTriggerContext,
   mergeRefs,
-  mergeTailwindClasses,
   MIN_ICON_FONT_WEIGHT,
   modalCatcherDragEndEvents,
   modalCatcherDragSession,
   nextIconCodepoint,
   overlayLayerOffsets,
-  paddingTokenNames,
   pixelsToScaledRem,
   pointerDismissalContext,
   portalLayerClasses,
@@ -2613,8 +2439,6 @@ export {
   TOAST_LAYER_BASE,
   translateWithFallback,
   translationContext,
-  typographyClassNames,
-  typographyWeightClassNames,
   useCdsLayerAwareZIndex,
   useCdsThemeId,
   useCloseOnActivityHideRef,
