@@ -16,7 +16,7 @@ import { getSizeAttribute, initializeCdsRoot } from "../theme/root";
 import { DisabledReasonDescription, hasDisabledReason, initializeTooltipDisabledReason } from "../tooltip/disabled-reason";
 import { initializeTooltipTooltip, Tooltip } from "../tooltip/tooltip";
 import { getResizeObserver, initializeTooltipTriggerPlaceholder } from "../tooltip/trigger";
-import { initializeNpm__base_ui_react_oQe, npm_Tabs_C1 } from "../../dependencies";
+import { Tabs as npm_Tabs_C1 } from "@base-ui/react";
 
 interface TabsListProps extends BaseTabs.TabsListProps {
   flush?: boolean;
@@ -448,7 +448,6 @@ function initializeTabsTabs(): void {
   initializeButtonGroupObserver();
   initializeFlipIndicatorContext();
   initializeTabsListMenu();
-  initializeNpm__base_ui_react_oQe();
 }
 export {
   DataDisabledPointerEventsAutoValue,

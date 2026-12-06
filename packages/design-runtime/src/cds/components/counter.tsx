@@ -1,5 +1,5 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-import { useUiLocale } from '../../ui-locale.ts';
+import { useUiLocale } from "../hooks/use-ui-locale";
 import type { ControlSize, Density } from "@minedesign/cds/contracts/ui";
 import type * as React from "react";
 import * as reactComponentsCounter from "react";
@@ -17,7 +17,8 @@ import { initializeLabelsProviderContext, useLabel } from "../sheets/styles";
 import { cn, initializeClassNames } from "../theme/class-names";
 import { getControlSizeRank, getSizeAttribute, initializeCdsRoot, useDensity } from "../theme/root";
 import { getResizeObserver, initializeTooltipTriggerPlaceholder } from "../tooltip/trigger";
-import { initializeNpm__base_ui_react_R9e, initializeNpm__base_ui_react_SY, npm_Button_Dye as R_npm_Button_Dye, npm_useRender_LL } from "../../dependencies";
+import { Button as R_npm_Button_Dye } from "@base-ui/react";
+import { useRender as npm_useRender_LL } from "@base-ui/react/use-render";
 
 export type CounterVariant = "neutral" | "accent" | "success" | "warning" | "danger";
 export type ComposerKeyline = "glyph" | "text";
@@ -564,8 +565,6 @@ export function initializeAlert(): void {
 }
 export function initializeLinkElement(): void {
   initializeLinkRouter();
-  initializeNpm__base_ui_react_SY();
-  initializeNpm__base_ui_react_R9e();
 }
 
 export { reactComponentsCounter, reactForCounter, reactForAlert, reactForLinkElement, jsxComponentsCounter, jsxForCounter, jsxForLinkElement };

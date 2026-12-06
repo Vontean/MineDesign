@@ -7,7 +7,7 @@ import { fieldBoxClassName } from "../button/button";
 import { useFieldInvalid } from "../field/context";
 import { cn } from "../theme/class-names";
 import { getSizeAttribute } from "../theme/root";
-import { npm_Field_qg } from "../../dependencies";
+import { Field as npm_Field_qg } from "@base-ui/react";
 
 const TextArea: ForwardComponent<HTMLTextAreaElement, TextAreaProps> = reactComponentsTextArea.forwardRef<
   HTMLTextAreaElement,

@@ -1,5 +1,5 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-import { useUiLocale } from '../../ui-locale.ts';
+import { useUiLocale } from "../hooks/use-ui-locale";
 import type { ControlSize, DesignStyle, MenuEntry, MenuItems, MenuItemsContent, TooltipProps } from "@minedesign/cds/contracts/ui";
 import * as React from "react";
 import * as jsxButtonGroup from "react/jsx-runtime";
@@ -15,7 +15,7 @@ import { cn, initializeClassNames } from "../theme/class-names";
 import { getSizeAttribute, initializeCdsRoot, useDensity } from "../theme/root";
 import { initializeTooltipTooltip, TooltipGroup } from "../tooltip/tooltip";
 import { getResizeObserver, initializeTooltipTriggerPlaceholder } from "../tooltip/trigger";
-import { initializeNpm_clsx_xh, npm_clsx_Ea } from "../../dependencies";
+import { clsx as npm_clsx_Ea } from "clsx";
 
 type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "brand";
 type GroupOption = NonNullable<React.ContextType<typeof ButtonGroupOptionsContext>>;
@@ -786,7 +786,6 @@ function initializeSplitButton(): void {
   initializeButtonButton();
   initializeMenuComponents();
   initializeButtonGroup();
-  initializeNpm_clsx_xh();
 }
 /** 保留给调用方在各自初始化阶段调用。 */
 function initializeButtonGroupObserver(): void {

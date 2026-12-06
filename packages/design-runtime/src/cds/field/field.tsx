@@ -1,5 +1,5 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-import { useUiLocale } from '../../ui-locale.ts';
+import { useUiLocale } from "../hooks/use-ui-locale";
 import type { ComboboxKey, ComboboxProps, FieldState, TextAreaProps, TextInputProps } from "@minedesign/cds/contracts/ui";
 import * as React from "react";
 import * as jsxFieldField from "react/jsx-runtime";
@@ -14,7 +14,7 @@ import { initializeComponentsTextArea, TextArea } from "../components/text-area"
 import { initializeComponentsTextInput, TextInput } from "../components/text-input";
 import { FieldStateContext, initializeFieldContext } from "./context";
 import { cn, initializeClassNames } from "../theme/class-names";
-import { initializeNpm__base_ui_react_x7, npm_Field_qg } from "../../dependencies";
+import { Field as npm_Field_qg } from "@base-ui/react";
 
 interface FieldWrapProps {
   label?: React.ReactNode;
@@ -345,7 +345,6 @@ function initializeFieldField(): void {
   initializeClassNames();
   initializeIconSizeMetrics();
   initializeFieldContext();
-  initializeNpm__base_ui_react_x7();
 }
 /** 保留给调用方在各自初始化阶段调用。 */
 function initializeFieldTextInput(): void {

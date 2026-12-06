@@ -1,5 +1,5 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-import { useUiLocale } from '../../ui-locale.ts';
+import { useUiLocale } from "../hooks/use-ui-locale";
 import type {
   OverlayChangeDetails,
   SheetChrome,
@@ -20,7 +20,7 @@ import { CdsSheetControlHeldAttribute, CdsSheetPressedAttribute, coveredSheetAtt
 import { clearSheetTransition, initializeSheetsStyles, initializeLabelsProviderContext, useLabel, useSheetPartProps } from "./styles";
 import { cn, initializeClassNames } from "../theme/class-names";
 import { getSizeAttribute, initializeCdsRoot, useCdsWindow } from "../theme/root";
-import { initializeNpm_clsx_xh, npm_clsx_Ea } from "../../dependencies";
+import { clsx as npm_clsx_Ea } from "clsx";
 
 interface MeasuredFrame {
   contentHeight: number;
@@ -660,7 +660,6 @@ function initializeSheetsChrome(): void {
   initializeClassNames();
   initializeLabelsProviderContext();
   initializeSheetsStyles();
-  initializeNpm_clsx_xh();
 }
 /** 保留给调用方在各自初始化阶段调用。 */
 function initializeSheetDismissalReact(): void {

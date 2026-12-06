@@ -1,4 +1,4 @@
-import { useUiLocale } from '../../ui-locale.ts';
+import { useUiLocale } from "../hooks/use-ui-locale";
 import type * as React from "react";
 import * as reactOverlaysBackdrop from "react";
 import * as jsxOverlaysBackdrop from "react/jsx-runtime";
@@ -10,7 +10,7 @@ import { initializeSheetMotionClassNames, sheetBackdropClassName } from "../plat
 import { initializeRootFontSizeHooks, PopupSurface } from "../platform/root-font-size";
 import { initializeSheetsPopupStack, SheetPopupContext } from "../sheets/popup-stack";
 import { initializeCdsRoot, useCdsWindow, useOverlayRoot } from "../theme/root";
-import { initializeNpm_clsx_xh, npm_clsx_Ea } from "../../dependencies";
+import { clsx as npm_clsx_Ea } from "clsx";
 
 export const CdsSheetPendingAttribute = "data-cds-sheet-pending";
 export const OverlaysBackdropVisibilityOpacityConfig: React.CSSProperties = {
@@ -31,7 +31,6 @@ export function initializeOverlaysBackdrop(): void {
   initializeRootFontSizeHooks();
   initializeSheetsPopupStack();
   initializeSheetMotionClassNames();
-  initializeNpm_clsx_xh();
 }
 function useRestoreFocusOnClose(
   isOpen: boolean,

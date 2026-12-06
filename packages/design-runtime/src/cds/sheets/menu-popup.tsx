@@ -1,5 +1,5 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-import { useUiLocale } from '../../ui-locale.ts';
+import { useUiLocale } from "../hooks/use-ui-locale";
 import type {
   DesignStyle,
   CollisionPadding,
@@ -38,7 +38,7 @@ import { clearSheetTransition, initializeSheetsStyles, initializeLabelsProviderC
 import { cn, initializeClassNames } from "../theme/class-names";
 import { getSizeAttribute, initializeCdsRoot, useCdsWindow, useOverlayRoot } from "../theme/root";
 import { initializeThemeSurfaces, surfaceBackgroundTokens, virtualTriggerAnchor } from "../theme/surfaces";
-import { initializeNpm__base_ui_react_jj, initializeNpm__base_ui_react_pge, initializeNpm__base_ui_react_wY, npm_Combobox_Yi, npm_Menu_La, npm_Popover_$f } from "../../dependencies";
+import { Combobox as npm_Combobox_Yi, Menu as npm_Menu_La, Popover as npm_Popover_$f } from "@base-ui/react";
 
 const reactSheetsMenuPopup = React;
 const reactForUseSheetSiblingsInert = React;
@@ -1058,7 +1058,6 @@ function initializeMenuSheetPopupComponent(): void {
   initializeSheetsChrome();
   initializeSheetDismissalReact();
   initializeSheetSiblingsInert();
-  initializeNpm__base_ui_react_jj();
 }
 /** 保留给调用方在各自初始化阶段调用。 */
 function initializeSheetPopupPresentationJsx(): void {
@@ -1066,12 +1065,10 @@ function initializeSheetPopupPresentationJsx(): void {
   initializeSheetsPresentation();
   initializeSheetsPopupStack();
   initializeSheetMotionClassNames();
-  initializeNpm__base_ui_react_pge();
 }
 /** 保留给调用方在各自初始化阶段调用。 */
 function initializeSheetPopupMotionJsx(): void {
   initializeSheetMotionClassNames();
-  initializeNpm__base_ui_react_wY();
 }
 export {
   browserWindow,

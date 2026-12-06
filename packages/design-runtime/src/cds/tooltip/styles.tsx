@@ -1,4 +1,4 @@
-import { useUiLocale } from '../../ui-locale.ts';
+import { useUiLocale } from "../hooks/use-ui-locale";
 import type { TooltipImplementation } from "@minedesign/cds/contracts/ui";
 import type * as React from "react";
 import * as jsxTooltipStyles from "react/jsx-runtime";

@@ -1,5 +1,5 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-import { useUiLocale } from '../../ui-locale.ts';
+import { useUiLocale } from "../hooks/use-ui-locale";
 import type {
   ForwardComponent,
   InnerOverlayStack,
@@ -35,7 +35,7 @@ import { closeInnerOverlayOnEscape, createInnerOverlayStack, initializeOverlayAt
 import { cn, initializeClassNames } from "../theme/class-names";
 import { initializeCdsRoot, useOverlayRoot } from "../theme/root";
 import { initializeThemeSurfaces, surfaceBackgroundTokens } from "../theme/surfaces";
-import { initializeNpm__base_ui_react_pge, npm_Popover_$f } from "../../dependencies";
+import { Popover as npm_Popover_$f } from "@base-ui/react";
 
 const reactPopoverPopover = React;
 let PopoverPopoverCss: string;
@@ -704,6 +704,5 @@ function initializePopoverPopupInner(): void {
   initializeFocusHooks();
   initializeInnerOverlaysContext();
   initializeMenuPopupInputSelectors();
-  initializeNpm__base_ui_react_pge();
   PopoverPopoverCss = `draggable-none max-w-[320px] max-h-[var(--available-height)] ${popupSurfaceClassName("popover")} cds-reset text-body font-normal text-primary outline-none focus-visible:outline-hidden`;
 }

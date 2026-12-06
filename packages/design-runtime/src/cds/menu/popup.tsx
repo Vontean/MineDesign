@@ -1,5 +1,5 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-import { useUiLocale } from '../../ui-locale.ts';
+import { useUiLocale } from "../hooks/use-ui-locale";
 import type {
   ClickToFocusOptions,
   CollisionPadding,
@@ -30,7 +30,7 @@ import { initializeSheetsPopupStack, ResetSheetContext } from "../sheets/popup-s
 import { initializeSheetsScrollArea, initializeScrollAreaElementCache, initializeEditableElementSelector, initializeFocusHooks, initializeMenuInnerOverlay, normalizeFocusRelatedTarget, editableElementSelector as scrollAreaSelector, useKeyboardContextMenuFocus, useMenuInnerOverlay, useOpenerReturn } from "../sheets/scroll-area";
 import { cn, initializeClassNames } from "../theme/class-names";
 import { initializeThemeSurfaces, surfaceBackgroundTokens } from "../theme/surfaces";
-import { initializeNpm__base_ui_react_jhe, npm_ContextMenu_Ex } from "../../dependencies";
+import { ContextMenu as npm_ContextMenu_Ex } from "@base-ui/react";
 
 const reactMenuPopup = React;
 const reactForUseClickToFocus = React;
@@ -641,7 +641,6 @@ function initializeMenuPopup(): void {
   initializeFocusHooks();
   initializeMenuInnerOverlay();
   initializeSheetsScrollArea();
-  initializeNpm__base_ui_react_jhe();
   MenuPopupCss = `cds-reset draggable-none group/menu-popup relative flex flex-col min-w-[128px] max-w-[320px] max-h-[var(--available-height)] ${popupSurfaceClassName("popover")} text-body font-normal text-primary outline-none focus-visible:outline-hidden`;
 }
 /** 保留给菜单与组合框调用方在各自初始化阶段调用。 */

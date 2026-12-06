@@ -28,50 +28,42 @@ import { initializeTokens } from "./theme/tokens";
 import { initializeToastToast } from "./toast/toast";
 import { initializeTooltipDeferredProvider } from "./tooltip/deferred-provider";
 import { initializeTooltipTooltip } from "./tooltip/tooltip";
-import { initializeOnce } from "../module-helpers";
+import { initializeOnce } from "./lazy";
 
-var initializeCdsIndex: () => void;
-export {
-  initializeCdsIndex,
-};
-export function installCdsIndex(): () => void {
-  return () => {
-    initializeCdsIndex = initializeOnce((): void => {
-      initializeClassNames();
-      initializeCdsRoot();
-      initializeTokens();
-      initializeIconSizeMetrics();
-      initializeEditorAlignmentGuides();
-      initializeComponentsShortcut();
-      initializeTooltipTooltip();
-      initializeComponentsCollapsible();
-      initializeComponentsSpinner();
-      initializeTooltipDeferredProvider();
-      initializeButtonButton();
-      initializeComponentsSkeleton();
-      initializeComponentsSurface();
-      initializeComponentsTextInput();
-      initializeMenuItemStyles();
-      initializeMenuComponents();
-      initializePopoverPopupInner();
-      initializeComponentsTextArea();
-      initializeComponentsBadge();
-      initializeCounter();
-      initializeAlert();
-      initializeComponentsTextLink();
-      initializeDialogDialog();
-      initializeButtonGroupComponent();
-      initializeComponentsSwitch();
-      initializeComponentsRadioGroup();
-      initializeComponentsSelectionPoints();
-      initializeComponentsSelectionRing();
-      initializeSelectionPointMetrics();
-      initializeSelectionPoints();
-      initializeSelectionRingComponent();
-      initializeNumberInput();
-      initializeTabsTabs();
-      initializeToastToast();
-      initializeFieldComponents();
-    });
-  };
-}
+export const initializeCdsIndex = initializeOnce((): void => {
+  initializeClassNames();
+  initializeCdsRoot();
+  initializeTokens();
+  initializeIconSizeMetrics();
+  initializeEditorAlignmentGuides();
+  initializeComponentsShortcut();
+  initializeTooltipTooltip();
+  initializeComponentsCollapsible();
+  initializeComponentsSpinner();
+  initializeTooltipDeferredProvider();
+  initializeButtonButton();
+  initializeComponentsSkeleton();
+  initializeComponentsSurface();
+  initializeComponentsTextInput();
+  initializeMenuItemStyles();
+  initializeMenuComponents();
+  initializePopoverPopupInner();
+  initializeComponentsTextArea();
+  initializeComponentsBadge();
+  initializeCounter();
+  initializeAlert();
+  initializeComponentsTextLink();
+  initializeDialogDialog();
+  initializeButtonGroupComponent();
+  initializeComponentsSwitch();
+  initializeComponentsRadioGroup();
+  initializeComponentsSelectionPoints();
+  initializeComponentsSelectionRing();
+  initializeSelectionPointMetrics();
+  initializeSelectionPoints();
+  initializeSelectionRingComponent();
+  initializeNumberInput();
+  initializeTabsTabs();
+  initializeToastToast();
+  initializeFieldComponents();
+});

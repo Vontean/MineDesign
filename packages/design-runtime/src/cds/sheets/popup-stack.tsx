@@ -1,4 +1,4 @@
-import { useUiLocale } from '../../ui-locale.ts';
+import { useUiLocale } from "../hooks/use-ui-locale";
 import type {
   MobileSheetParts,
   OverlayActions,

@@ -8,7 +8,7 @@ import { preventRepeatedEnter } from "../switch/context";
 import { cn } from "../theme/class-names";
 import { getSizeAttribute } from "../theme/root";
 import { DisabledReasonTooltip } from "../tooltip/tooltip";
-import { npm_Switch_sU } from "../../dependencies";
+import { Switch as npm_Switch_sU } from "@base-ui/react";
 
 const switchRootClasses: string =
   "cds-reset relative inline-flex shrink-0 rounded-full border-0 outline-none focus-visible:outline-hidden bg-[var(--cds-switch-track)] hover:bg-[var(--cds-switch-track-hover)] data-[checked]:bg-fill-accent data-[checked]:hover:bg-fill-accent-hover data-[disabled]:opacity-disabled data-[disabled]:hover:bg-[var(--cds-switch-track)] data-[checked]:data-[disabled]:hover:bg-fill-accent focus-visible:shadow-focus";

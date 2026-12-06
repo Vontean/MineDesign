@@ -1,4 +1,4 @@
-import { useUiLocale } from '../../ui-locale.ts';
+import { useUiLocale } from "../hooks/use-ui-locale";
 import type {
   BrowserWindow,
   ColorMode,
@@ -19,7 +19,7 @@ import { initializeMobileSheetPreload, useMobileSheetPreload } from "../sheets/l
 import { initializeLabelsProviderContext, LabelsProviderContext } from "../sheets/styles";
 import { cn, initializeClassNames } from "./class-names";
 import { ExperimentalThemeContext, initializeExperimentalTheme, useExperimentalTheme, type ExperimentalThemeSettings } from "./experimental-theme";
-import { initializeNpm__base_ui_react_SY, npm_useRender_LL } from "../../dependencies";
+import { useRender as npm_useRender_LL } from "@base-ui/react/use-render";
 
 export type RuntimePlatform = "web" | "desktop";
 export type ThemeModeSetting = ColorMode | "auto" | "system";
@@ -584,7 +584,6 @@ export function initializeCdsRoot(): void {
   initializePlatformRuntime();
   initializeLinkRouter();
   initializeDomOwnerWindow();
-  initializeNpm__base_ui_react_SY();
   ThemeRootFromEntriesValue = Object.fromEntries(
     accentColorNames.map(
       (colorName) => [

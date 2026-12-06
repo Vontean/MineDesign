@@ -1,4 +1,4 @@
-import { useUiLocale } from '../../ui-locale.ts';
+import { useUiLocale } from "../hooks/use-ui-locale";
 import type { ControlSize, FlipGeometry } from "@minedesign/cds/contracts/ui";
 import type * as React from "react";
 import * as reactComponentsSelectionPoints from "react";
@@ -16,7 +16,9 @@ import { cn, initializeClassNames } from "../theme/class-names";
 import { getSizeAttribute } from "../theme/root";
 import { DisabledReasonTooltip, Tooltip, TooltipGroup, useTooltipGroup } from "../tooltip/tooltip";
 import { getResizeObserver } from "../tooltip/trigger";
-import { initializeNpm_clsx_xh, npm_clsx_Ea, npm_LabelableProvider_NR, npm_Radio_iP, npm_RadioGroup_uF as R_npm_RadioGroup_uF } from "../../dependencies";
+import { clsx as npm_clsx_Ea } from "clsx";
+import { LabelableProvider as npm_LabelableProvider_NR } from "@base-ui/react/internals/labelable-provider";
+import { Radio as npm_Radio_iP, RadioGroup as R_npm_RadioGroup_uF } from "@base-ui/react";
 
 export type SegmentedControlSide = "inline-start" | "inline-end" | "top" | "bottom";
 export interface SegmentedControlSegment<Value extends string = string> {
@@ -605,7 +607,6 @@ export const ComponentsSelectionPointsComponent = reactComponentsSelectionPoints
 export function initializeComponentsSelectionPoints(): void {
   initializeHooksLayoutEffect();
   initializeClassNames();
-  initializeNpm_clsx_xh();
 }
 
 export { reactComponentsSelectionPoints, jsxComponentsSelectionPoints };

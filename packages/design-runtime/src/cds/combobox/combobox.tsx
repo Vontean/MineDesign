@@ -1,5 +1,5 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-import { useUiLocale } from '../../ui-locale.ts';
+import { useUiLocale } from "../hooks/use-ui-locale";
 import type {
   AccessibleNameProps,
   ComboboxBridgeProps,
@@ -62,7 +62,9 @@ import { initializeLabelsProviderContext, LabelsProviderContext, resolveLabel, u
 import { cn, initializeClassNames } from "../theme/class-names";
 import { getControlSizeRank, getSizeAttribute, initializeCdsRoot, useDensity, useOverlayRoot } from "../theme/root";
 import { initializeThemeSurfaces, surfaceBackgroundTokens } from "../theme/surfaces";
-import { initializeNpm__base_ui_react_wY, initializeNpm__tanstack_react_virtual_h7e, npm_Combobox_Yi, npm_measureElement_mve, npm_useVirtualizer_m7e } from "../../dependencies";
+import { Combobox as npm_Combobox_Yi } from "@base-ui/react";
+import { measureElement as npm_measureElement_mve } from "@tanstack/virtual-core";
+import { useVirtualizer as npm_useVirtualizer_m7e } from "@tanstack/react-virtual";
 
 const reactComboboxCombobox = React;
 const reactForUseDelayElapsed = React;
@@ -2949,13 +2951,11 @@ function initializeComboboxBaseReact(): void {
 function initializeComboboxStatus(): void {
   initializeLabelsProviderContext();
   initializeComponentsSpinner();
-  initializeNpm__base_ui_react_wY();
 }
 /** 保留给组合框调用方在各自初始化阶段调用。 */
 function initializeComboboxVirtualRows(): void {
   initializeHooksLayoutEffect();
   initializeComponentsSkeleton();
-  initializeNpm__tanstack_react_virtual_h7e();
 }
 /** 保留给组合框调用方在各自初始化阶段调用。 */
 function initializeComboboxFieldClassNames(): void {
@@ -2987,7 +2987,6 @@ function initializeComboboxFieldClassNames(): void {
   initializeComboboxBaseReact();
   initializeComboboxStatus();
   initializeComboboxVirtualRows();
-  initializeNpm__base_ui_react_wY();
   ComboboxComboboxOutlineGhostConfig = {
     outline: `${fieldSurfaceClassName} ${fieldHoverShadowClassName}`,
     ghost:

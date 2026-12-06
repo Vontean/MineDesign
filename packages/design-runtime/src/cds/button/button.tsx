@@ -13,7 +13,9 @@ import { cn, initializeClassNames } from "../theme/class-names";
 import { getSizeAttribute, initializeCdsRoot } from "../theme/root";
 import { DeferredDisabledReasonTooltip, DeferredTooltip, initializeTooltipDeferredProvider } from "../tooltip/deferred-provider";
 import { initializeTooltipTrigger, useTooltipTrigger } from "../tooltip/trigger";
-import { initializeNpm__base_ui_react_SY, initializeNpm_class_variance_authority_Zhe, initializeNpm_clsx_xh, npm_clsx_Ea, npm_cva_Kj, npm_useRender_LL } from "../../dependencies";
+import { clsx as npm_clsx_Ea } from "clsx";
+import { cva as npm_cva_Kj } from "class-variance-authority";
+import { useRender as npm_useRender_LL } from "@base-ui/react/use-render";
 
 const reactButtonButton = React;
 type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "brand" | "onContent" | "onAccent";
@@ -504,9 +506,6 @@ function initializeButtonButton(): void {
   initializeButtonAnimationReact();
   initializeComponentsSpinner();
   initializeTooltipDeferredProvider();
-  initializeNpm__base_ui_react_SY();
-  initializeNpm_class_variance_authority_Zhe();
-  initializeNpm_clsx_xh();
 }
 /** 保留给调用方在各自初始化阶段调用；这里已无初始化工作。 */
 function initializeFieldBoxClassNames(): void {}

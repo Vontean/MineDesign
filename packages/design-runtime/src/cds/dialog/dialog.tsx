@@ -1,5 +1,5 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-import { useUiLocale } from '../../ui-locale.ts';
+import { useUiLocale } from "../hooks/use-ui-locale";
 import type {
   AlertDialogRootProps,
   BrowserWindow,
@@ -33,7 +33,8 @@ import { cn, initializeClassNames } from "../theme/class-names";
 import { initializeCdsRoot, useOverlayRoot } from "../theme/root";
 import { initializeThemeSurfaces, surfaceBackgroundTokens } from "../theme/surfaces";
 import { DeferredDisabledReasonTooltip, initializeTooltipDeferredProvider } from "../tooltip/deferred-provider";
-import { initializeNpm__base_ui_react_sYe, initializeNpm__base_ui_react_uYe, initializeNpm_clsx_xh, npm_AlertDialog_Dh, npm_clsx_Ea, npm_Dialog_Xg } from "../../dependencies";
+import { AlertDialog as npm_AlertDialog_Dh, Dialog as npm_Dialog_Xg } from "@base-ui/react";
+import { clsx as npm_clsx_Ea } from "clsx";
 
 const reactDialogDialog = React;
 let DialogDialogCss: string;
@@ -860,9 +861,6 @@ function initializeDialogDialog(): void {
   initializeOverlaysImperativeHandle();
   initializeFocusHooks();
   initializeDialogKeyboardViewport();
-  initializeNpm_clsx_xh();
-  initializeNpm__base_ui_react_sYe();
-  initializeNpm__base_ui_react_uYe();
   DialogDialogCss = `${popupSurfaceClassName("popover")} shadow-panel-lg`;
   dialogPopupClassName = `fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col w-[calc(100vw-2rem)] ${DialogDialogClassNames} ${DialogDialogCss} cds-reset text-body font-normal text-primary outline-none focus-visible:outline-hidden`;
 }

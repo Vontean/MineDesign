@@ -13,7 +13,7 @@ import { getLinkRel, initializeCdsLinks, initializeLinkRouter, initializeLinkTar
 import { initializeSheetsKeyboardViewport, isTextInputElement, useKeyboardViewport } from "../sheets/keyboard-viewport";
 import { initializeLabelsProviderContext, useLabel } from "../sheets/styles";
 import { cn, initializeClassNames } from "../theme/class-names";
-import { initializeNpm_clsx_xh, npm_clsx_Ea } from "../../dependencies";
+import { clsx as npm_clsx_Ea } from "clsx";
 import { initializeIconSizeMetrics } from "./icon";
 import { initializeLinkElement } from "./counter";
 
@@ -453,7 +453,6 @@ export function initializeComponentsTextLink(): void {
   initializeDisabledContext();
   initializeIconSizeMetrics();
   initializeLinkElement();
-  initializeNpm_clsx_xh();
 }
 export function initializeDialogKeyboardViewport(): void {
   initializeHooksLayoutEffect();

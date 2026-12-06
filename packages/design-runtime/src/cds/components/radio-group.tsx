@@ -1,5 +1,5 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-import { useUiLocale } from '../../ui-locale.ts';
+import { useUiLocale } from "../hooks/use-ui-locale";
 import type {
   ForwardComponent,
   RadioCardProps,
@@ -16,7 +16,9 @@ import { initializeDomSelectionPrevention, withSelectionPrevention } from "../do
 import { initializeFieldContext, isInsideField } from "../field/context";
 import { cn, initializeClassNames } from "../theme/class-names";
 import { getSizeAttribute, initializeCdsRoot } from "../theme/root";
-import { initializeNpm__base_ui_react_H5, initializeNpm__base_ui_react_jve, initializeNpm__base_ui_react_zve, initializeNpm_clsx_xh, npm_clsx_Ea, npm_LabelableProvider_NR as R_npm_LabelableProvider_NR, npm_Radio_iP, npm_RadioGroup_uF as R_npm_RadioGroup_uF } from "../../dependencies";
+import { clsx as npm_clsx_Ea } from "clsx";
+import { LabelableProvider as R_npm_LabelableProvider_NR } from "@base-ui/react/internals/labelable-provider";
+import { Radio as npm_Radio_iP, RadioGroup as R_npm_RadioGroup_uF } from "@base-ui/react";
 
 function RadioGlyph({
   topAlign = false,
@@ -233,10 +235,6 @@ export function initializeComponentsRadioGroup(): void {
   initializeCdsRoot();
   initializeDomSelectionPrevention();
   initializeFieldContext();
-  initializeNpm_clsx_xh();
-  initializeNpm__base_ui_react_H5();
-  initializeNpm__base_ui_react_zve();
-  initializeNpm__base_ui_react_jve();
 }
 
 export {

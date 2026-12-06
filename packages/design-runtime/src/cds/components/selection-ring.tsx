@@ -1,4 +1,4 @@
-import { useUiLocale } from '../../ui-locale.ts';
+import { useUiLocale } from "../hooks/use-ui-locale";
 import type { ControlSize } from "@minedesign/cds/contracts/ui";
 import type * as React from "react";
 import * as reactComponentsSelectionRing from "react";
@@ -26,7 +26,7 @@ import { initializeTokens, tokens } from "../theme/tokens";
 import { hasDisabledReason, initializeTooltipDisabledReason } from "../tooltip/disabled-reason";
 import { initializeTooltipTooltip, Tooltip, TooltipGroup } from "../tooltip/tooltip";
 import { initializeTooltipTriggerPlaceholder } from "../tooltip/trigger";
-import { initializeNpm__base_ui_react_H5, initializeNpm__base_ui_react_jve, initializeNpm__base_ui_react_VJe, initializeNpm__base_ui_react_zve, npm_NumberField_mU } from "../../dependencies";
+import { NumberField as npm_NumberField_mU } from "@base-ui/react";
 import { EditorSelectionGeometryFilterValue, EditorSelectionGeometryLeftTopConfig, OutlineFillAccentValue } from "../editor/selection-geometry";
 
 export interface PointXY {
@@ -950,9 +950,6 @@ export function initializeComponentsSelectionRing(): void {
   initializeButtonAnimationReact();
   initializeFieldContext();
   initializeSwitchContext();
-  initializeNpm__base_ui_react_H5();
-  initializeNpm__base_ui_react_zve();
-  initializeNpm__base_ui_react_jve();
 }
 export function initializeSelectionPointMetrics(): void {
   initializeEditorSelectionGeometry();
@@ -983,7 +980,6 @@ export function initializeNumberInput(): void {
   initializeFieldBoxClassNames();
   initializeFieldContext();
   initializeNumberFormatParts();
-  initializeNpm__base_ui_react_VJe();
 }
 
 export { reactComponentsSelectionRing, reactForSelectionPoints, reactForSelectionRing, reactForNumberInput, jsxComponentsSelectionRing, jsxForSelectionPoints, jsxForSelectionRing, jsxForNumberInput };

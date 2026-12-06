@@ -1,5 +1,5 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-import { useUiLocale } from '../../ui-locale.ts';
+import { useUiLocale } from "../hooks/use-ui-locale";
 import type {
   CollisionPadding,
   ContextMenuState,
@@ -58,7 +58,8 @@ import { getControlSizeRank, initializeCdsRoot, useCdsWindow, useDensity, useOve
 import { initializeThemeSurfaces, surfaceBackgroundTokens, virtualTriggerAnchor } from "../theme/surfaces";
 import { DisabledReasonDescription, hasDisabledReason, initializeTooltipDisabledReason } from "../tooltip/disabled-reason";
 import { DisabledReasonTooltip, initializeTooltipTooltip, Tooltip, TooltipImplProvider } from "../tooltip/tooltip";
-import { initializeNpm__base_ui_react_BXe, initializeNpm__base_ui_react_jhe, initializeNpm__base_ui_react_jj, initializeNpm_clsx_xh, npm_clsx_Ea, npm_ContextMenu_Ex, npm_Menu_La, npm_Menubar_yye as R_npm_Menubar_yye } from "../../dependencies";
+import { clsx as npm_clsx_Ea } from "clsx";
+import { ContextMenu as npm_ContextMenu_Ex, Menu as npm_Menu_La, Menubar as R_npm_Menubar_yye } from "@base-ui/react";
 
 let noImeTimestamp: number = -1e8;
 let MenuMenuAlias: number = noImeTimestamp;
@@ -2104,8 +2105,4 @@ function initializeMenuComponents(): void {
   initializeMenuStableCallback();
   initializeSheetsMenuPopup();
   initializeMenuReactNamespace();
-  initializeNpm_clsx_xh();
-  initializeNpm__base_ui_react_jhe();
-  initializeNpm__base_ui_react_jj();
-  initializeNpm__base_ui_react_BXe();
 }

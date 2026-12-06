@@ -11,7 +11,7 @@ import { initializeMenuPopupInteractiveSelector, useClickToFocus } from "../menu
 import { initializeLabelsProviderContext, useLabel } from "../sheets/styles";
 import { cn, initializeClassNames } from "../theme/class-names";
 import { getSizeAttribute, initializeCdsRoot } from "../theme/root";
-import { initializeNpm__base_ui_react_x7, npm_Field_qg } from "../../dependencies";
+import { Field as npm_Field_qg } from "@base-ui/react";
 
 var ButtonButtonCssAlias: string;
 var ButtonButtonClassNamesAlias: string;
@@ -203,7 +203,6 @@ export function initializeComponentsTextInput(): void {
   initializeButtonButton();
   initializeFieldBoxClassNames();
   initializeFieldContext();
-  initializeNpm__base_ui_react_x7();
   ButtonButtonCssAlias = ButtonButtonCss;
   ButtonButtonClassNamesAlias = inlineInputClassName;
 }

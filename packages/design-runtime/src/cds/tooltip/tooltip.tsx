@@ -1,5 +1,5 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-import { useUiLocale } from '../../ui-locale.ts';
+import { useUiLocale } from "../hooks/use-ui-locale";
 import type {
   CollisionPadding,
   DisabledTooltipProps,
@@ -29,8 +29,7 @@ import { initializeCdsRoot, useOverlayRoot } from "../theme/root";
 import { DisabledReasonDescription, disabledReasonWrapperProps, hasDisabledReason, initializeTooltipDisabledReason } from "./disabled-reason";
 import { DarkScope, tooltipImplementationExports, tooltipPopupClasses, TooltipStylesCss, compactTooltipClassName, tooltipTextWrapClasses } from "./styles";
 import { initializeTooltipTrigger, measureContentRect, TooltipImplementationContext, TooltipTriggerContext, useTooltipDelay, useTooltipTrigger } from "./trigger";
-import { initializeNpm__base_ui_react_V8e, npm_Tooltip_Ax } from "../../dependencies";
-import { defineLiveExports } from "../../module-helpers";
+import { Tooltip as npm_Tooltip_Ax } from "@base-ui/react";
 
 const reactTooltipTooltip = React;
 let TooltipTooltipCurrentState: React.RefObject<TooltipInstantActions> | null = null;
@@ -679,7 +678,6 @@ function initializeTooltipTooltip(): void {
   initializeShrinkWrapComponent();
   initializeTooltipDisabledReason();
   initializeTooltipTrigger();
-  initializeNpm__base_ui_react_V8e();
 }
 export {
   activateTooltip,
@@ -718,7 +716,7 @@ export {
 /** 启动时登记一次 Tooltip 实现的 live 导出（原 install 中立即执行的语句）。 */
 export function installCdsTooltipTooltip(): () => void {
   return () => {
-    defineLiveExports(tooltipImplementationExports, {
+    for (const [name, get] of Object.entries({
       DisabledReasonTooltip: () => DisabledReasonTooltip,
       OverflowTooltip: () => OverflowTooltip,
       Tooltip: () => Tooltip,
@@ -726,6 +724,8 @@ export function installCdsTooltipTooltip(): () => void {
       TooltipImplProvider: () => TooltipImplProvider,
       useTooltipGroup: () => useTooltipGroup,
       useTooltipTrigger: () => useTooltipTrigger,
-    });
+    })) {
+      Object.defineProperty(tooltipImplementationExports, name, { get, enumerable: true });
+    }
   };
 }

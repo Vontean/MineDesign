@@ -1,4 +1,4 @@
-import { useUiLocale } from '../../ui-locale.ts';
+import { useUiLocale } from "../hooks/use-ui-locale";
 import type * as React from "react";
 import * as jsxEditorSelectionGeometry from "react/jsx-runtime";
 import { cn } from "../theme/class-names";

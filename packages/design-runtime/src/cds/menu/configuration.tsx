@@ -1,5 +1,5 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-import { useUiLocale } from '../../ui-locale.ts';
+import { useUiLocale } from "../hooks/use-ui-locale";
 import type {
   MenuItemState,
   MenuLabels,
@@ -11,7 +11,7 @@ import * as React from "react";
 import { sheetScrollAttribute } from "../sheets/presentation";
 import { SheetsScrollAreaClassNames, scrollAreaBodyClassName, scrollAreaHeaderClassName, scrollAreaFooterClassName, SheetsScrollAreaLabel } from "../sheets/scroll-area";
 import { cn } from "../theme/class-names";
-import { npm_clsx_Ea } from "../../dependencies";
+import { clsx as npm_clsx_Ea } from "clsx";
 
 const reactMenuConfiguration = React;
 const MenuRootContext: React.Context<MenuRootState | null> =

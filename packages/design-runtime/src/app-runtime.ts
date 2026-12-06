@@ -1,7 +1,5 @@
 import { installDependencies } from "./dependencies";
 import { installModuleHelpers } from "./module-helpers";
-import { installCdsThemeClassNames } from "./cds/theme/class-names";
-import { installCdsIndex } from "./cds/index";
 import { installPlatformTheme } from "./platform/theme";
 import { installPlatformCdsIsland } from "./platform/cds-island";
 import { installEditorAttributeValidation } from "./editor/attribute-validation";
@@ -390,9 +388,7 @@ export function createDesignRuntime(
   installDependencies();
   const initializers = [
     installModuleHelpers(),
-    installCdsThemeClassNames(),
     installCdsTooltipTooltip(),
-    installCdsIndex(),
     installPlatformTheme(),
     installPlatformCdsIsland(),
     installEditorAttributeValidation(),

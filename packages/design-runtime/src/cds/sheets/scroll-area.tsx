@@ -6,7 +6,6 @@ import { initializeMenuConfiguration, MenuTriggerContext } from "../menu/configu
 import { initializeSheetsPresentation } from "./presentation";
 import { initializeClassNames } from "../theme/class-names";
 import { initializeCdsRoot, useCdsRootElement } from "../theme/root";
-import { initializeNpm_clsx_xh } from "../../dependencies";
 
 interface OpenerReturn {
   finalFocus: () => boolean | HTMLElement | null;
@@ -397,7 +396,6 @@ function useMenuInnerOverlay(): {
 function initializeSheetsScrollArea(): void {
   initializeClassNames();
   initializeSheetsPresentation();
-  initializeNpm_clsx_xh();
 }
 /** 保留给调用方在各自初始化阶段调用。 */
 function initializeScrollAreaElementCache(): void {

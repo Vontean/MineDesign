@@ -15,7 +15,8 @@ import { initializeStableCallbackReact, useStableCallback } from "../hooks/stabl
 import { PointerEventsNoneValue, reactSheetsMenuPopup, SheetsMenuPopupLimit } from "../sheets/menu-popup";
 import { initializeSheetsPopupStack, SheetPopupContext } from "../sheets/popup-stack";
 import { initializeOpenerResolverCache, initializeFocusHooks, initializeMenuInnerOverlay, registerOpenerReturn, useMenuInnerOverlay, useOpenerReturn } from "../sheets/scroll-area";
-import { initializeNpm__base_ui_react_jj, initializeNpm_class_variance_authority_Zhe, npm_cva_Kj, npm_Menu_La } from "../../dependencies";
+import { cva as npm_cva_Kj } from "class-variance-authority";
+import { Menu as npm_Menu_La } from "@base-ui/react";
 
 const menuItemVariants: (options?: {
   variant?: "default" | "danger";
@@ -345,7 +346,6 @@ const MenuPopupElement: ForwardComponent<HTMLDivElement, MenuPopupElementProps> 
 MenuPopupElement.displayName = "MenuPopupElement";
 /** 保留给菜单调用方在各自初始化阶段调用。 */
 function initializeMenuItemStyles(): void {
-  initializeNpm_class_variance_authority_Zhe();
 }
 /** 保留给菜单调用方在各自初始化阶段调用。 */
 function initializeParentMenuContext(): void {
@@ -360,5 +360,4 @@ function initializeMenuPopupElementComponent(): void {
   initializeFocusHooks();
   initializeMenuInnerOverlay();
   initializeParentMenuContext();
-  initializeNpm__base_ui_react_jj();
 }

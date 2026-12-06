@@ -15,7 +15,8 @@ import { Icon, initializeIconSizeMetrics, isIconName } from "./icon";
 import { initializeLabelsProviderContext, useLabel } from "../sheets/styles";
 import { cn, initializeClassNames } from "../theme/class-names";
 import { getControlSizeRank, getSizeAttribute, initializeCdsRoot, useDensity } from "../theme/root";
-import { initializeNpm__base_ui_react_gx, initializeNpm_clsx_xh, npm_clsx_Ea, npm_mergeProps_Ac } from "../../dependencies";
+import { clsx as npm_clsx_Ea } from "clsx";
+import { mergeProps as npm_mergeProps_Ac } from "@base-ui/react/merge-props";
 
 function isBadgeVariant(
   variant: BadgeVariant | AccentColor,
@@ -256,8 +257,6 @@ export function initializeComponentsBadge(): void {
   initializeLabelsProviderContext();
   initializeCdsRoot();
   initializeIconSizeMetrics();
-  initializeNpm_clsx_xh();
-  initializeNpm__base_ui_react_gx();
 }
 
 export {

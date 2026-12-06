@@ -1,5 +1,5 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-import { useUiLocale } from '../../ui-locale.ts';
+import { useUiLocale } from "../hooks/use-ui-locale";
 import * as React from "react";
 import * as jsxToastToast from "react/jsx-runtime";
 import type { ToastObject } from "@base-ui/react/toast";
@@ -10,7 +10,7 @@ import { initializeRootFontSizeHooks, PopupSurface } from "../platform/root-font
 import { initializeLabelsProviderContext, useLabel } from "../sheets/styles";
 import { cn, initializeClassNames } from "../theme/class-names";
 import { initializeThemeSurfaces, surfaceBackgroundTokens } from "../theme/surfaces";
-import { initializeNpm__base_ui_react_oet, npm_Toast_Ty } from "../../dependencies";
+import { Toast as npm_Toast_Ty } from "@base-ui/react";
 
 type ToastVariant = "neutral" | "warning" | "danger";
 interface ToastData {
@@ -694,7 +694,6 @@ function initializeToastToast(): void {
   initializeRootFontSizeHooks();
   initializeIconSizeMetrics();
   initializeThemeSurfaces();
-  initializeNpm__base_ui_react_oet();
   popupSurfaceClassNameValue = popupSurfaceClassName("popover");
 }
 export {
