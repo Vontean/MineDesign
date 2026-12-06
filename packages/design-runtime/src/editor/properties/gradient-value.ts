@@ -18,14 +18,17 @@ export interface GradientEditorStopLabel {
   label?: string;
 }
 
+/** 把色标颜色转成 CSS 颜色；变量等非纯色会落到透明。 */
 export const PropertiesGradientEditorHandler = (color?: string): string =>
   hsvaToRgbaCss(parseHsvaColor(color));
+/** 十六进制颜色转大写，其余文本原样返回。 */
 export const PropertiesGradientEditorTest = (color: string): string =>
   /^#[0-9a-f]{3,8}$/i.test(color.trim())
     ? color.trim().toUpperCase()
     : color.trim();
 export const PropertiesGradientEditorAttrCalcPattern = /\b(var|env|attr|calc|color-mix)\(|^\s*(currentcolor|inherit|initial|unset)\s*$/i;
 export const PropertiesGradientEditorPattern = /^\s*-?[\d.]+[a-z%]*\s*$/i;
+/** 线性/径向两个选项；不支持径向时禁用径向。 */
 export const gradientTypeOptions = (canChooseRadial: boolean): Array<{ value: string; label: string; disabled?: boolean; title?: string }> => [
   {
     value: "linear",
@@ -40,6 +43,7 @@ export const gradientTypeOptions = (canChooseRadial: boolean): Array<{ value: st
 ];
 export const PropertiesGradientEditorColorMixPattern = /^\s*(var|color-mix)\(/i;
 export const PropertiesGradientEditorImageCrossFadePattern = /url\s*\(|image(-set)?\s*\(|src\s*\(|cross-fade\s*\(|element\s*\(|\\/i;
+/** 色标显示名：优先 label，否则名称首字母大写。 */
 export const PropertiesGradientEditorLabel = (stopEntry: GradientEditorStopLabel): string =>
   stopEntry.label ?? stopEntry.name[0].toUpperCase() + stopEntry.name.slice(1);
 
