@@ -1,32 +1,25 @@
 import { useUiLocale } from "../hooks/use-ui-locale";
-import type { ControlSize } from "../contracts/ui";
 import type * as React from "react";
 import * as reactComponentsSelectionRing from "react";
 import * as reactForSelectionPoints from "react";
 import * as reactForSelectionRing from "react";
-import * as reactForNumberInput from "react";
 import * as jsxComponentsSelectionRing from "react/jsx-runtime";
 import * as jsxForSelectionPoints from "react/jsx-runtime";
 import * as jsxForSelectionRing from "react/jsx-runtime";
-import * as jsxForNumberInput from "react/jsx-runtime";
-import { ButtonButtonCss, initializeFieldBoxClassNames, inlineInputClassName } from "../button/button";
 import { initializeEditorSelectionGeometry, normalizeCollaboratorIndex, normalizeSelectionRotation, normalizeSelectionScale, resolveSelectionPoints, SelectionGrip, SelectionPoint, selectionPointPosition, selectionRingStroke, SelectionRingSvg, type SelectionFrame, type SelectionGrips, type SelectionPointDefinition, type SelectionState } from "../editor/selection-geometry";
 import { initializeButtonAnimationReact } from "../button/context";
 import { initializeDomOwnerWindow } from "../dom/owner-window";
-import { initializeDomRefComposition, useMergedRefs } from "../dom/ref-composition";
 import { initializeDomSelectionPrevention } from "../dom/selection-prevention";
 import { initializeIconSizeMetrics } from "./icon";
-import { initializeFieldContext, useFieldDisabled, useFieldInvalid } from "../field/context";
-import { initializeMenuPopupInteractiveSelector, useClickToFocus } from "../menu/popup";
+import { initializeFieldContext } from "../field/context";
 import { initializeSheetMediaQueries, subscribeSheetMedia, usesCoarsePointer } from "../sheets/menu-popup";
 import { initializeSwitchContext } from "../switch/context";
 import { cn, initializeClassNames } from "../theme/class-names";
-import { getSizeAttribute, initializeCdsRoot, useExperimentalSettings } from "../theme/root";
+import { initializeCdsRoot } from "../theme/root";
 import { initializeTokens, tokens } from "../theme/tokens";
 import { hasDisabledReason, initializeTooltipDisabledReason } from "../tooltip/disabled-reason";
 import { initializeTooltipTooltip, Tooltip, TooltipGroup } from "../tooltip/tooltip";
 import { initializeTooltipTriggerPlaceholder } from "../tooltip/trigger";
-import { NumberField as npm_NumberField_mU } from "@base-ui/react";
 import { EditorSelectionGeometryFilterValue, EditorSelectionGeometryLeftTopConfig, OutlineFillAccentValue } from "../editor/selection-geometry";
 
 export interface PointXY {
@@ -111,19 +104,6 @@ export const ComponentsSelectionRingResolvedValue =
     rotationCursorBodySvg +
     "%20stroke=%27black%27%20stroke-width=%271.5%27/%3E") +
   "%3C/g%3E%3C/svg%3E";
-export const ComponentsSelectionRingSGDAUDNZDSet = new Set(["SGD", "AUD", "NZD"]);
-export const ComponentsSelectionRingIntegerGroupDecimalSet = new Set([
-  "integer",
-  "group",
-  "decimal",
-  "fraction",
-  "minusSign",
-  "plusSign",
-  "nan",
-  "infinity",
-]);
-export const ComponentsSelectionRingHandler = (): void => {};
-export const subscribeNoopNumberHydration = (): (() => void) => ComponentsSelectionRingHandler;
 export const subscribeNoopIconInset = (): (() => void) => () => {};
 
 export function selectionGripHitSize(
@@ -250,61 +230,6 @@ export function isOutsideSelectionGrip(
 
 export function selectionPointKey(point: SelectionPointDefinition): string {
   return `${point.x ?? "mid"}-${point.y ?? "mid"}`;
-}
-
-export interface CurrencyAffix {
-  symbol: string;
-  side: "start" | "end";
-}
-
-export function currencySymbol(
-  currencyCode: string,
-  locale?: string,
-): CurrencyAffix {
-  let upperCode = currencyCode.toUpperCase();
-  try {
-    let parts = new Intl.NumberFormat(locale, {
-        style: "currency",
-        currency: upperCode,
-        currencyDisplay: ComponentsSelectionRingSGDAUDNZDSet.has(upperCode)
-          ? "code"
-          : "symbol",
-      }).formatToParts(1),
-      currencyIndex = parts.findIndex(
-        (part) => part.type === "currency",
-      ),
-      currencyPart = parts[currencyIndex];
-    if (currencyPart === undefined)
-      return {
-        symbol: upperCode,
-        side: "start",
-      };
-    let side: "start" | "end" = parts
-      .slice(0, currencyIndex)
-      .some(
-        (part) =>
-          ComponentsSelectionRingIntegerGroupDecimalSet.has(part.type),
-      )
-      ? "end"
-      : "start";
-    return {
-      symbol: currencyPart.value,
-      side: side,
-    };
-  } catch {
-    return {
-      symbol: upperCode,
-      side: "start",
-    };
-  }
-}
-
-export function useHydratedNumberInput(): boolean {
-  return (0, reactForNumberInput.useSyncExternalStore)(
-    subscribeNoopNumberHydration,
-    (): boolean => true,
-    (): boolean => false,
-  );
 }
 
 export interface SelectionPointsProps extends Omit<React.ComponentPropsWithoutRef<"div">, "children"> {
@@ -762,182 +687,6 @@ export const SelectionRing = reactForSelectionRing.forwardRef<
 });
 SelectionRing.displayName = "SelectionRing";
 
-export interface NumberInputProps
-  extends Omit<
-    React.InputHTMLAttributes<HTMLInputElement>,
-    "size" | "value" | "defaultValue" | "min" | "max" | "step" | "name" | "form" | "required" | "disabled" | "readOnly"
-  > {
-  size?: ControlSize;
-  fullWidth?: boolean;
-  currency?: string;
-  slotStart?: React.ReactNode;
-  slotEnd?: React.ReactNode;
-  value?: number | null;
-  defaultValue?: number;
-  onValueChange?: (value: number | null, event: unknown) => void;
-  onValueCommitted?: (value: number | null, event: unknown) => void;
-  format?: Intl.NumberFormatOptions;
-  locale?: string;
-  min?: number;
-  max?: number;
-  step?: number;
-  smallStep?: number;
-  largeStep?: number;
-  snapOnStep?: boolean;
-  allowOutOfRange?: boolean;
-  required?: boolean;
-  disabled?: boolean;
-  readOnly?: boolean;
-  name?: string;
-  form?: string;
-  id?: string;
-  "aria-invalid"?: boolean | "true" | "false";
-  onBlur?: React.FocusEventHandler<HTMLInputElement>;
-}
-
-export const NumberInput = reactForNumberInput.forwardRef<
-  HTMLInputElement,
-  NumberInputProps
->(function NumberInput(
-  {
-    className,
-    size,
-    fullWidth = true,
-    currency,
-    slotStart,
-    slotEnd,
-    value,
-    defaultValue,
-    onValueChange,
-    onValueCommitted,
-    format,
-    locale,
-    min: minValue,
-    max,
-    step,
-    smallStep,
-    largeStep,
-    snapOnStep,
-    allowOutOfRange,
-    required,
-    disabled: disabledProp,
-    readOnly,
-    name,
-    form,
-    ...props
-  },
-  forwardedRef,
-): React.ReactElement {
-  "use no memo";
-
-  let { id: inputId, ...inputProps } = props,
-    contextLocale: string | undefined = useExperimentalSettings(),
-    preferredLocale = locale ?? contextLocale,
-    isHydrated = useHydratedNumberInput(),
-    formatLocale = preferredLocale ?? (isHydrated ? undefined : "en-US"),
-    currencyAffix = (0, reactForNumberInput.useMemo)(
-      (): CurrencyAffix | null =>
-        currency !== undefined &&
-        slotStart === undefined &&
-        slotEnd === undefined
-          ? currencySymbol(currency, formatLocale)
-          : null,
-      [currency, formatLocale, slotStart, slotEnd],
-    ),
-    startContent: React.ReactNode =
-      slotStart ?? (currencyAffix?.side === "start" ? currencyAffix.symbol : null),
-    endContent: React.ReactNode =
-      slotEnd ?? (currencyAffix?.side === "end" ? currencyAffix.symbol : null),
-    affixAriaHidden = currencyAffix !== null || undefined,
-    isFieldInvalid = useFieldInvalid(),
-    isFieldDisabled = useFieldDisabled(),
-    widthClass = fullWidth ? "w-full" : "",
-    inputRef = (0, reactForNumberInput.useRef)<HTMLInputElement | null>(
-      null,
-    ),
-    { clickToFocusProps: clickToFocusHandlers } = useClickToFocus(
-      (): void => inputRef.current?.focus(),
-      {
-        disabled: disabledProp || isFieldDisabled,
-        readOnly: readOnly,
-      },
-    ),
-    [, forceRerender] = (0,
-    reactForNumberInput.useReducer)(
-      (renderCount: number): number => renderCount + 1,
-      0,
-    ),
-    handleBlur = (event: React.FocusEvent<HTMLInputElement>): void => {
-      inputProps.onBlur?.(event);
-      forceRerender();
-    },
-    mergedInputRef = useMergedRefs(inputRef, forwardedRef);
-  return (
-    <npm_NumberField_mU.Root
-      data-cds={"NumberInput"}
-      {...getSizeAttribute(size)}
-      data-invalid={isFieldInvalid || undefined}
-      id={inputId}
-      value={value}
-      defaultValue={defaultValue}
-      onValueChange={onValueChange}
-      onValueCommitted={onValueCommitted}
-      format={format}
-      locale={preferredLocale}
-      min={minValue}
-      max={max}
-      step={step}
-      smallStep={smallStep}
-      largeStep={largeStep}
-      snapOnStep={snapOnStep}
-      allowOutOfRange={allowOutOfRange}
-      required={required}
-      disabled={disabledProp}
-      readOnly={readOnly}
-      name={name}
-      form={form}
-      onMouseDown={clickToFocusHandlers.onMouseDown}
-      className={cn(
-        ButtonButtonCss,
-        "pr-md",
-        "inline-flex",
-        widthClass,
-        "cursor-text items-center gap-[var(--cds-pad-sm,6px)] has-[:focus-visible]:shadow-focus",
-        "data-[disabled]:opacity-disabled",
-        !disabledProp &&
-          "[&:hover:not(:focus-visible):not(:has(:focus-visible)):not([data-invalid]):not([data-disabled])]:shadow-field-hover",
-        className,
-      )}
-    >
-      {startContent ? (<span
-          aria-hidden={affixAriaHidden}
-          className={"flex shrink-0 items-center text-muted"}
-        >
-          {startContent}
-        </span>) : (null)}
-      <npm_NumberField_mU.Input
-        ref={mergedInputRef}
-        aria-invalid={
-          inputProps["aria-invalid"] ?? (isFieldInvalid || undefined)
-        }
-        {...inputProps}
-        onBlur={handleBlur}
-        className={cn(
-          inlineInputClassName,
-          "disabled:opacity-100",
-        )}
-      />
-      {endContent ? (<span
-          aria-hidden={affixAriaHidden}
-          className={"flex shrink-0 items-center text-muted"}
-        >
-          {endContent}
-        </span>) : (null)}
-    </npm_NumberField_mU.Root>
-  );
-});
-NumberInput.displayName = "NumberInput";
-
 /** 选区环、点位与数字输入常量已提升为模块声明，保留空初始化供旧调用方使用。 */
 export function initializeComponentsSelectionRing(): void {
   initializeClassNames();
@@ -971,17 +720,6 @@ export function initializeSelectionRingComponent(): void {
   initializeSelectionPointMetrics();
   initializeRotationCursor();
 }
-export function initializeNumberFormatParts(): void {}
-export function initializeNumberInput(): void {
-  initializeClassNames();
-  initializeCdsRoot();
-  initializeMenuPopupInteractiveSelector();
-  initializeDomRefComposition();
-  initializeFieldBoxClassNames();
-  initializeFieldContext();
-  initializeNumberFormatParts();
-}
-
-export { reactComponentsSelectionRing, reactForSelectionPoints, reactForSelectionRing, reactForNumberInput, jsxComponentsSelectionRing, jsxForSelectionPoints, jsxForSelectionRing, jsxForNumberInput };
+export { reactComponentsSelectionRing, reactForSelectionPoints, reactForSelectionRing, jsxComponentsSelectionRing, jsxForSelectionPoints, jsxForSelectionRing };
 
 /** 保留启动调用，维持依赖模块初始化在原有顺序发生。 */

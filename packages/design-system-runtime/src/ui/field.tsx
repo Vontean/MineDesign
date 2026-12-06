@@ -6,8 +6,10 @@ import { baseField, loadJsxNamespace, loadReactNamespace } from "../dependencies
 import { defineLiveExports, toModuleNamespace } from "../module-helpers";
 import { FieldCheckbox } from "./checkbox";
 import { FieldCombobox } from "./combobox";
+import { NumberInput } from "@minedesign/cds/components/number-field";
+import { designSystemNumberInputVariants } from "@minedesign/cds/editor-variants/number-input";
 import { cn, Icon, initializeClassNames, initializeIcons } from "./interactions";
-import { NumberInput } from "./number-input";
+import { useCdsLocale } from "./overlays";
 import { TextArea } from "./text-area";
 import { textFieldStateContext, TextInput, useFieldLabelId } from "./text-input";
 
@@ -253,16 +255,25 @@ const FieldNumberInput: C.ForwardComponent<
       ...props
     }: C.FieldNumberInputProps,
     forwardedRef: React.ForwardedRef<HTMLInputElement>,
-  ) => (
-    <FieldWrapper
-      label={label}
-      hint={hint}
-      error={error}
-      fieldClassName={fieldClassName}
-    >
-      <NumberInput ref={forwardedRef} required={required} {...props} />
-    </FieldWrapper>
-  ),
+  ) => {
+    let contextLocale = useCdsLocale();
+    return (
+      <FieldWrapper
+        label={label}
+        hint={hint}
+        error={error}
+        fieldClassName={fieldClassName}
+      >
+        <NumberInput
+          ref={forwardedRef}
+          required={required}
+          fullWidthClassName={designSystemNumberInputVariants.fullWidthClassName}
+          contextLocale={contextLocale}
+          {...props}
+        />
+      </FieldWrapper>
+    );
+  },
 );
 export {
   FIELD_DISABLED_INVALID_STATES,

@@ -1,3 +1,4 @@
+import { initializeCdsIndex } from "@minedesign/cds/index";
 import type { RuntimeBindings } from "./runtime-types";
 import type { DesignSystemRuntime } from "./types";
 import { installUiOverlays } from "./ui/overlays";
@@ -19,7 +20,6 @@ import { installUiLinks } from "./ui/links";
 import { installUiTooltips } from "./ui/tooltips";
 import { installUiDialog } from "./ui/dialog";
 import { installUiSwitch } from "./ui/switch";
-import { installUiNumberInput } from "./ui/number-input";
 import { installUiTabs } from "./ui/tabs";
 import { installUiToast } from "./ui/toast";
 import { installUiField } from "./ui/field";
@@ -43,6 +43,8 @@ import { installBootstrap } from "./files/bootstrap";
 export function createDesignSystemRuntime(
   runtimeOptions: { boot?: boolean } = {},
 ): void {
+  // 共享控件包依赖自身的类名与常量初始化；设计系统启动时先完成一次。
+  initializeCdsIndex();
   const initializers = [
     installUiOverlays(),
     installUiAvatars(),
@@ -63,7 +65,6 @@ export function createDesignSystemRuntime(
     installUiTooltips(),
     installUiDialog(),
     installUiSwitch(),
-    installUiNumberInput(),
     installUiTabs(),
     installUiToast(),
     installUiField(),
