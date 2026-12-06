@@ -520,7 +520,7 @@ function PropertyBooleanRow({
 interface PropertyEnumChoice {
   value: string;
   label: string;
-  icon?: React.ReactNode;
+  icon?: string;
   title?: string;
   whyDisabled?: string;
 }
@@ -587,7 +587,7 @@ function PropertyEnumRow({
           }
           segments={choices.map((option: PropertyEnumChoice): {
             value: string;
-            icon?: React.ReactNode;
+            icon?: string;
             label?: string;
             tooltip?: string;
             disabled: boolean;

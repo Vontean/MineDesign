@@ -10,7 +10,7 @@ import { PropertyActions, type PropertyActionItem } from "./primitives";
 import { PropertySection } from "./section";
 import { PropertySegmentsRow } from "./segments";
 import { PropertyCornersRow, PropertySidesRow } from "./sides";
-import { strokeSolidIcon as PropertiesTooltipSolidBorderGlyph, strokeDashedIcon as PropertiesTooltipDashedBorderGlyph, strokeDottedIcon as PropertiesTooltipDottedBorderGlyph } from "./tooltip";
+import { strokeSolidIcon as PropertiesTooltipSolidBorderGlyph, strokeDashedIcon as PropertiesTooltipDashedBorderGlyph, strokeDottedIcon as PropertiesTooltipDottedBorderGlyph, type PropertiesTooltipIcon } from "./tooltip";
 import { TypographyCensusBorderBorderWidthBorderStyleValues } from "../typography/census";
 import { PlatformFileContentBackgroundBackgroundColorOpacityValues } from "../../platform/file-content";
 import * as jsxPropertiesAppearanceSection from "react/jsx-runtime";
@@ -148,7 +148,7 @@ const PropertiesAppearanceSectionImageRectOvalConfig: Record<string, string> = {
 var hasInheritedFieldValue: (field?: AppearanceRow) => boolean;
 var hasInheritedFieldMixed: (field?: AppearanceRow) => boolean;
 
-var PropertiesAppearanceSectionItems: Array<{ value: string; label: string; icon?: string; glyph?: unknown }>;
+var PropertiesAppearanceSectionItems: Array<{ value: string; label: string; icon?: string; glyph?: string | PropertiesTooltipIcon }>;
 var PropertiesAppearanceSectionMapValue: AppearanceEdit[];
 
 var PropertiesAppearanceSectionFillProperties: Set<string>;

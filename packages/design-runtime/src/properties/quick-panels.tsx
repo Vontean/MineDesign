@@ -7,7 +7,7 @@ import { editableElementSelector } from "../editor/chrome/focus";
 import { joinClassNames } from "../editor/chrome/overlay-state";
 import { NumericInput } from "../editor/properties/numeric-input";
 import { PropertyOptionIcon } from "../editor/properties/tool-options";
-import { PropertiesTooltipNameViewBoxPathsConfig as borderWeightIcon, borderSidesIcon as borderSidesIcon, cornerEachIcon as cornerEachIcon, strokeSolidIcon as strokeSolidIcon, strokeDashedIcon as strokeDashedIcon, strokeDottedIcon as strokeDottedIcon } from "../editor/properties/tooltip";
+import { PropertiesTooltipNameViewBoxPathsConfig as borderWeightIcon, borderSidesIcon as borderSidesIcon, cornerEachIcon as cornerEachIcon, strokeSolidIcon as strokeSolidIcon, strokeDashedIcon as strokeDashedIcon, strokeDottedIcon as strokeDottedIcon, type PropertiesTooltipIcon } from "../editor/properties/tooltip";
 import { SessionStripButton } from "../editor/session-strip/session-strip";
 import * as react_mB from "react";
 import * as jsx_os from "react/jsx-runtime";
@@ -48,10 +48,10 @@ const radiusCornerLabels: Record<string, string> = {
 };
 
 /** 三种边框样式对应的图标；在 install 阶段填入，避免模块求值时读其他模块的常量。 */
-var borderStyleGlyphs: Record<string, unknown>;
+var borderStyleGlyphs: Record<string, PropertiesTooltipIcon>;
 
 export interface QuickPanelIconButtonProps {
-  icon: unknown;
+  icon: string | PropertiesTooltipIcon;
   label: string;
   pressed?: boolean;
   disabledReason?: string | boolean;

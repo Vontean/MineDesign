@@ -15,7 +15,7 @@ import { PropertyRow } from "./row";
 import { PropertySection } from "./section";
 import { PropertiesSizingRowLeftHcenterRightConfig } from "./sizing-row";
 import { PropertyOptionIcon } from "./tool-options";
-import { tableColumnsIcon, tableRowsIcon } from "./tooltip";
+import { tableColumnsIcon, tableRowsIcon, type PropertiesTooltipIcon } from "./tooltip";
 import type { PropertyActionItem } from "./primitives";
 
 /** 布局面板读取的一行样式属性。 */
@@ -506,7 +506,7 @@ function PropertyGridTracks({
   rows = inheritedFieldForEdit(rows) as LayoutStyleRow;
   let renderCountInput = (
       trackField: LayoutStyleRow,
-      icon: unknown,
+      icon: string | PropertiesTooltipIcon,
       ariaLabel: string,
       autoPlaceholder: string,
     ): React.ReactNode => (
