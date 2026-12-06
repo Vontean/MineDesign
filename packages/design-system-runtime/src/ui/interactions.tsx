@@ -21,7 +21,7 @@ import {
 } from "@minedesign/cds/components/lucide-icons";
 import { clsx, extendTailwindMerge, initializeNpmDependency, loadJsxNamespace, loadReactNamespace, validators } from "../dependencies";
 import { initializeOnce, toModuleNamespace } from "../module-helpers";
-import { asElement, createSafeMutationObserver, getResizeObserverConstructor, getSheetAvailableHeight, getSheetFrameHeight, getSheetMinimumHeight, getSheetPopupStyle, getSheetPositionerStyle, hasEditableSheetContent, inertElementProps, initializeAdaptiveSheets, initializeAndroidCloseWatcher, initializeDocumentFont, initializeElementAccess, initializeEventCallbacks, initializeFeatureFlags, initializeIconSupport, initializeInputDismissalTracking, initializeIsomorphicLayoutEffect, initializePresentationMode, initializeSafeObservers, initializeSheetDrag, initializeSheetStyles, initializeThemeTokenManifest, initializeVisualKeyboard, isEditableElement, MAX_SHEET_HEIGHT_CSS, MAX_SHEET_HEIGHT_FRACTION, MIN_SHEET_HEIGHT_CSS, MIN_SHEET_HEIGHT_FRACTION, resetSheetDragStyle, SHEET_CONTROL_HELD_ATTRIBUTE, SHEET_COVERED_ATTRIBUTE, SHEET_PRESSED_ATTRIBUTE, SHEET_SCROLL_ATTRIBUTE, sheetContentCanGrow, sheetCoverContext, sheetFrameContext, sheetParentContext, themeTokenManifest, trackInputForElement, useAndroidCloseWatcher, useDocumentFont, useEventCallback, useFeatureFlagAttribute, useIsomorphicLayoutEffect, useSheetDrag, useSheetState } from "./foundation";
+import { asElement, createSafeMutationObserver, initializeDocumentFont, initializeElementAccess, initializeEventCallbacks, initializeFeatureFlags, initializeInputDismissalTracking, initializeIsomorphicLayoutEffect, initializeSafeObservers, initializeThemeTokenManifest, SHEET_SCROLL_ATTRIBUTE, themeTokenManifest, trackInputForElement, useDocumentFont, useEventCallback, useFeatureFlagAttribute, useIsomorphicLayoutEffect } from "./foundation";
 import { getControlSizeAttributes, getMonospaceOverrideStyle, getSurfaceBackgroundStyle, initializeCdsRoot, isPortalRootContext, MAX_OVERLAY_OWNER_DEPTH, overlayOwnerResolvers, portalDensityContext, surfaceBackgroundContext, useColorMode, useDensity, useFont, useMonospaceFont, usePageBackground, usePlatform, useRootElement, useRootWindow, useSurfaceBackground } from "./overlays";
 
 var classMergeThemeKeys: D.ThemeTokenManifest["themeKeys"];
@@ -199,91 +199,6 @@ const initializeTranslations: () => void = initializeOnce(() => {
   translationContext = reactTranslations.createContext<
     I.TranslationResolver | undefined
   >(undefined);
-});
-var reactSheetChrome: typeof React;
-var jsxSheetChrome: typeof import("react/jsx-runtime");
-var SheetDismissButton: C.ForwardComponent<
-  HTMLElement,
-  I.SheetDismissButtonProps
->;
-var SheetChrome: I.SheetChrome;
-const initializeSheetChrome: () => void = initializeOnce(() => {
-  initializeClassNames();
-  initializeTranslations();
-  initializeSheetDrag();
-  initializeNpmDependency();
-  reactSheetChrome = toModuleNamespace(
-    loadReactNamespace(),
-    1,
-  );
-  jsxSheetChrome = toModuleNamespace(
-    loadJsxNamespace(),
-    1,
-  );
-  SheetDismissButton = reactSheetChrome.forwardRef(function (
-    {
-      as: as2 = "button",
-      onDismiss: onDismiss,
-      label: label,
-      className: className,
-      ...props
-    }: I.SheetDismissButtonProps,
-    forwardedRef: React.ForwardedRef<HTMLElement>,
-  ) {
-    let value = useTranslation("close", "Close"),
-      buttonLabel = label ?? value;
-    return (() => {
-      const DismissElement = as2;
-      const dismissElementProps = {
-        ref: forwardedRef,
-        type: "button",
-        "data-cds-sheet-control": "",
-        onClick: onDismiss,
-        ...props,
-        className: cn(
-          "cds-reset mx-1 mb-1 block shrink-0 rounded px-2 text-start text-body font-normal text-primary outline-none select-none focus-visible:bg-fill-ghost-hover focus-visible:outline-hidden [&:not(:focus-visible):not([data-cds-sheet-control-held])]:sr-only",
-          "min-h-control",
-          className,
-        ),
-        children: buttonLabel,
-      };
-      return <DismissElement {...dismissElementProps} />;
-    })();
-  });
-  SheetChrome = {
-    Handle: SheetHandle,
-    TitleBar: SheetTitleBar,
-    DismissButton: SheetDismissButton,
-    Body: SheetBody,
-  };
-});
-const initializeSheetFocusSupport: () => void = () => {};
-var reactSheetMeasurement: typeof React;
-const initializeSheetMeasurement: () => void = initializeOnce(() => {
-  initializeVisualKeyboard();
-  initializePresentationMode();
-  initializeSheetFocusSupport();
-  reactSheetMeasurement = toModuleNamespace(
-    loadReactNamespace(),
-    1,
-  );
-});
-var reactSheetPopupHost: typeof React;
-const initializeSheetPopupHost: () => void = initializeOnce(() => {
-  initializeIsomorphicLayoutEffect();
-  initializeCdsRoot();
-  initializeIconSupport();
-  initializeAndroidCloseWatcher();
-  initializeSheetStyles();
-  initializePresentationMode();
-  initializeAdaptiveSheets();
-  initializeSheetDrag();
-  initializeSheetChrome();
-  initializeSheetMeasurement();
-  reactSheetPopupHost = toModuleNamespace(
-    loadReactNamespace(),
-    1,
-  );
 });
 var reactLayers: typeof React;
 var jsxLayers: typeof import("react/jsx-runtime");
@@ -1097,7 +1012,6 @@ var submenuStateContext: React.Context<O.MenuItemState>;
 const FOCUSES_NOTHING_ATTRIBUTE: string = "data-cds-focuses-nothing";
 var contextMenuContext: React.Context<boolean>;
 var menuBarContext: React.Context<boolean>;
-var menuSheetLabelsContext: React.Context<O.MenuLabels>;
 const MENU_ANCHOR_SELECTOR: string = '[data-cds="Menu"], [data-cds="ContextMenu"], [data-cds="DropdownButton"], [data-cds="SplitDropdownButton"], [data-cds="ModelSelector"]';
 var menuRootIdentityContext: React.Context<React.RefObject<O.OverlayActions | null> | null>;
 var menuIsOpenContext: React.Context<React.RefObject<O.OverlayActions | null> | null>;
@@ -1116,11 +1030,6 @@ const initializeMenuContexts: () => void = initializeOnce(() => {
     reactMenuContexts.createContext(defaultSubmenuState);
   contextMenuContext = reactMenuContexts.createContext(false);
   menuBarContext = reactMenuContexts.createContext(false);
-  menuSheetLabelsContext = reactMenuContexts.createContext<O.MenuLabels>({
-    sheetTitle: undefined,
-    backLabel: undefined,
-    closeLabel: undefined,
-  });
   menuRootIdentityContext =
     reactMenuContexts.createContext<React.RefObject<O.OverlayActions | null> | null>(
       null,
@@ -1138,7 +1047,6 @@ const menuFooterClasses: string = "-mt-1 shrink-0 px-1 pb-1";
 const MENU_ITEM_HEIGHT_CSS: string = "max(var(--cds-h-control), var(--cds-leading-body))";
 const initializeMenuScrollContent: () => void = initializeOnce(() => {
   initializeClassNames();
-  initializePresentationMode();
   initializeNpmDependency();
   jsxMenuScrollContent = toModuleNamespace(
     loadJsxNamespace(),
@@ -1196,856 +1104,6 @@ function useTranslation(
     fallback,
     values,
   );
-}
-function SheetHandle({ drawPill = true }: I.SheetHandleProps) {
-  useUiLocale();
-  let dragHandlers: Pick<
-    React.DOMAttributes<HTMLElement>,
-    | "onPointerDown"
-    | "onPointerMove"
-    | "onPointerUp"
-    | "onPointerCancel"
-    | "onLostPointerCapture"
-  > = useSheetDrag();
-  return (
-    <div
-      aria-hidden={true}
-      data-cds-sheet-handle={""}
-      {...dragHandlers}
-      className={
-        "flex min-h-8 shrink-0 touch-none items-center justify-center select-none"
-      }
-    >
-      <div
-        className={clsx(
-          "h-1 w-9 rounded-full bg-border",
-          !drawPill && "opacity-0",
-        )}
-      />
-    </div>
-  );
-}
-function SheetTitleBar({
-  leading: leading,
-  title: title,
-}: I.SheetTitleBarProps) {
-  useUiLocale();
-  let dragHandlers: Pick<
-      React.DOMAttributes<HTMLElement>,
-      | "onPointerDown"
-      | "onPointerMove"
-      | "onPointerUp"
-      | "onPointerCancel"
-      | "onLostPointerCapture"
-    > = useSheetDrag(),
-    hasLeading =
-      leading !== undefined && leading !== null && leading !== false;
-  if (
-    !hasLeading &&
-    !(
-      title !== undefined &&
-      title !== null &&
-      title !== false &&
-      title !== ""
-    )
-  ) {
-    return null;
-  }
-  return (
-    <div
-      {...dragHandlers}
-      className={
-        "order-first flex min-h-control shrink-0 touch-none items-center gap-xs px-1 pb-1 select-none"
-      }
-    >
-      {[hasLeading && <span className={"-me-2.5 shrink-0"}>{leading}</span>, <span
-          aria-hidden={true}
-          className={clsx(
-            "min-w-0 flex-1 truncate text-start text-heading font-semibold text-primary",
-            !hasLeading && "ps-2.5",
-          )}
-        >
-          {title}
-        </span>]}
-    </div>
-  );
-}
-function SheetBody({
-  className: className,
-  children: children,
-}: I.SheetBodyProps) {
-  useUiLocale();
-  return (
-    <div className={cn("flex min-h-0 flex-auto flex-col", className)}>
-      {children}
-    </div>
-  );
-}
-function getFiniteRunningAnimations(element: Element): Animation[] {
-  if (typeof element.getAnimations !== "function") {
-    return [];
-  }
-  return element.getAnimations().filter(isFiniteRunningAnimation);
-}
-function isFiniteRunningAnimation(animation: Animation): boolean {
-  if (
-    animation.playState !== "running" ||
-    animation.effect?.getTiming().iterations === 1 / 0
-  ) {
-    return false;
-  }
-  let timeline = animation.timeline;
-  return !(
-    typeof timeline === "object" &&
-    timeline !== null &&
-    "source" in timeline
-  );
-}
-function afterElementAnimations(
-  element: Element,
-  onComplete: () => void,
-): () => void {
-  let active = true,
-    animationFrame = requestAnimationFrame(() => {
-      animationFrame = requestAnimationFrame(() => {
-        let value = getFiniteRunningAnimations(element);
-        if (value.length === 0) {
-          onComplete();
-          return;
-        }
-        Promise.allSettled(value.map((animation) => animation.finished)).then(() => {
-          if (active) {
-            onComplete();
-          }
-        });
-      });
-    });
-  return () => {
-    active = false;
-    cancelAnimationFrame(animationFrame);
-  };
-}
-function useSheetTextEntryFocus(
-  element: HTMLElement | null,
-  frame: O.SheetFrameContext | null,
-) {
-  let value = frame?.setDetent,
-    holdTextEntryFocus = frame?.holdTextEntryFocus;
-  reactSheetMeasurement.useEffect(() => {
-    if (element === null || value === undefined || holdTextEntryFocus === undefined) {
-      return;
-    }
-    let releaseFocusHold: (() => void) | null = null,
-      callback = () => {
-        if (releaseFocusHold === null) {
-          releaseFocusHold = holdTextEntryFocus();
-        }
-      },
-      releaseTextEntryFocus = () => {
-        releaseFocusHold?.();
-        releaseFocusHold = null;
-      },
-      index = 0,
-      isEditableTarget = (target: EventTarget | null) => {
-        if (!(target instanceof Element)) {
-          return false;
-        }
-        if (isEditableElement(target)) {
-          return true;
-        }
-        let ancestor = target.closest('[data-cds="TextInput"], label');
-        if (ancestor === null) {
-          return false;
-        }
-        let labelControl =
-          ancestor instanceof HTMLLabelElement ? ancestor.control : null;
-        return (
-          isEditableElement(labelControl) ||
-          ancestor.querySelector(
-            'input:not([type=button],[type=checkbox],[type=radio],[type=range],[type=submit],[type=reset],[type=color],[type=file],[type=image],[type=hidden],[readonly]), textarea:not([readonly]), [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"]',
-          ) !== null
-        );
-      },
-      recordEditablePress = (event: Event) => {
-        if (isEditableTarget(event.target)) {
-          index = event.timeStamp || Date.now();
-        }
-      },
-      handleFocusIn = (event: Event) => {
-        if (isEditableElement(event.target as Element | null)) {
-          callback();
-          if (index > 0 && (event.timeStamp || Date.now()) - index < 1000) {
-            index = 0;
-            value("tall");
-          }
-        }
-      },
-      handleEditableClick = (event: Event) => {
-        if (index > 0 && isEditableTarget(event.target)) {
-          index = 0;
-          value("tall");
-        }
-      },
-      handleFocusOut = (event: Event) => {
-        if (isEditableElement(event.target as Element | null)) {
-          releaseTextEntryFocus();
-        }
-      };
-    element.addEventListener("pointerdown", recordEditablePress);
-    element.addEventListener("focusin", handleFocusIn);
-    element.addEventListener("focusout", handleFocusOut);
-    element.addEventListener("click", handleEditableClick);
-    if (
-      element.contains(element.ownerDocument.activeElement) &&
-      isEditableElement(element.ownerDocument.activeElement)
-    ) {
-      callback();
-    }
-    return () => {
-      element.removeEventListener("pointerdown", recordEditablePress);
-      element.removeEventListener("focusin", handleFocusIn);
-      element.removeEventListener("focusout", handleFocusOut);
-      element.removeEventListener("click", handleEditableClick);
-      releaseTextEntryFocus();
-    };
-  }, [element, value, holdTextEntryFocus]);
-}
-function useSheetPressedState(element: HTMLElement | null): void {
-  reactSheetMeasurement.useEffect(() => {
-    if (element === null) {
-      return;
-    }
-    let ownerDocument = element.ownerDocument,
-      value: Element | null = null,
-      callback = () => {
-        element.removeAttribute(SHEET_PRESSED_ATTRIBUTE);
-        value?.removeAttribute(SHEET_CONTROL_HELD_ATTRIBUTE);
-        value = null;
-        ownerDocument.removeEventListener("click", callback, true);
-        ownerDocument.removeEventListener("pointercancel", callback, true);
-        ownerDocument.removeEventListener("keydown", callback, true);
-      },
-      handleSheetPointerDown = () => {
-        ownerDocument.addEventListener("click", callback, true);
-        ownerDocument.addEventListener("pointercancel", callback, true);
-        ownerDocument.addEventListener("keydown", callback, true);
-        element.setAttribute(SHEET_PRESSED_ATTRIBUTE, "");
-        let sheetControl = element.querySelector("[data-cds-sheet-control]");
-        if (sheetControl?.matches(":focus-visible, [data-highlighted]")) {
-          value = sheetControl;
-          sheetControl.setAttribute(SHEET_CONTROL_HELD_ATTRIBUTE, "");
-        }
-      };
-    element.addEventListener("pointerdown", handleSheetPointerDown, true);
-    return () => {
-      element.removeEventListener("pointerdown", handleSheetPointerDown, true);
-      callback();
-    };
-  }, [element]);
-}
-function isScrollContentReplacement(
-  records: readonly MutationRecord[],
-  hadOverflow: boolean,
-) {
-  if (!hadOverflow) {
-    return false;
-  }
-  let scrollSelector = `[${SHEET_SCROLL_ATTRIBUTE}]`,
-    addedCount = 0,
-    removedCount = 0;
-  for (let value of records) {
-    let target = value.target,
-      targetElement =
-        target.nodeType === Node.ELEMENT_NODE
-          ? (target as Element)
-          : target.parentElement;
-    if (targetElement === null || targetElement.closest(scrollSelector) === null) {
-      return false;
-    }
-    addedCount += value.addedNodes.length;
-    removedCount += value.removedNodes.length;
-  }
-  return addedCount > 0 && removedCount > 0 && removedCount <= addedCount;
-}
-function measureNaturalSheetHeight(element: HTMLElement): number {
-  let renderedHeight = element.getBoundingClientRect().height,
-    scrollElements = Array.from<HTMLElement>(
-      element.querySelectorAll<HTMLElement>(
-        `[${SHEET_SCROLL_ATTRIBUTE}]`,
-      ),
-    );
-  if (scrollElements.length === 0) {
-    return renderedHeight;
-  }
-  let naturalHeight = renderedHeight;
-  for (let value of scrollElements) {
-    let firstElementChild = value.firstElementChild;
-    while (
-      firstElementChild !== null &&
-      firstElementChild.getClientRects().length === 0
-    ) {
-      firstElementChild = firstElementChild.nextElementSibling;
-    }
-    let lastElementChild = value.lastElementChild;
-    while (
-      lastElementChild !== null &&
-      lastElementChild.getClientRects().length === 0
-    ) {
-      lastElementChild = lastElementChild.previousElementSibling;
-    }
-    let computedStyle = element.ownerDocument.defaultView?.getComputedStyle(value),
-      verticalPadding =
-        parseFloat(computedStyle?.paddingTop ?? "0") +
-        parseFloat(computedStyle?.paddingBottom ?? "0"),
-      naturalChildHeight =
-        firstElementChild !== null && lastElementChild !== null
-          ? lastElementChild.getBoundingClientRect().bottom -
-            firstElementChild.getBoundingClientRect().top +
-            verticalPadding
-          : verticalPadding;
-    naturalHeight += naturalChildHeight - value.clientHeight;
-  }
-  return Math.max(0, naturalHeight);
-}
-function createSheetUncoverGate(element: HTMLElement, onReady: () => void) {
-  let windowObject = element.ownerDocument.defaultView;
-  if (
-    windowObject === null ||
-    typeof windowObject.MutationObserver === "undefined"
-  ) {
-    return {
-      ready: () => true,
-      dispose: () => {
-        return;
-      },
-    };
-  }
-  let pending = false,
-    cancelWait: (() => void) | null = null,
-    flush = () => {
-      cancelWait = null;
-      if (pending) {
-        pending = false;
-        onReady();
-      }
-    },
-    observer = new windowObject.MutationObserver(() => {
-      cancelWait?.();
-      if (element.hasAttribute("data-cds-sheet-covered")) {
-        cancelWait = null;
-        return;
-      }
-      cancelWait =
-        typeof element.getAnimations === "function"
-          ? afterElementAnimations(element, flush)
-          : afterCssTransitions(element, windowObject, flush);
-    });
-  observer.observe(element, {
-    attributes: true,
-    attributeFilter: [SHEET_COVERED_ATTRIBUTE],
-  });
-  return {
-    ready: () => {
-      if (
-        element.hasAttribute("data-cds-sheet-covered") ||
-        cancelWait !== null
-      ) {
-        pending = true;
-        return false;
-      }
-      return true;
-    },
-    dispose: () => {
-      observer.disconnect();
-      cancelWait?.();
-      cancelWait = null;
-    },
-  };
-}
-function afterCssTransitions(
-  element: HTMLElement,
-  windowObject: Window,
-  onComplete: () => void,
-) {
-  let style = windowObject.getComputedStyle(element),
-    callback = (durationList: string) =>
-      durationList.split(",").map((cssDuration: string) => {
-        let numericDuration = parseFloat(cssDuration);
-        if (!Number.isFinite(numericDuration)) {
-          return 0;
-        }
-        if (cssDuration.trim().endsWith("ms")) {
-          return numericDuration;
-        } else {
-          return numericDuration * 1000;
-        }
-      }),
-    value = callback(style.transitionDelay ?? ""),
-    longestTransition = Math.max(
-      ...callback(style.transitionDuration ?? "").map(
-        (duration: number, transitionIndex: number) =>
-          duration + (value[transitionIndex % value.length] ?? 0),
-      ),
-    ),
-    transitionTimeout = windowObject.setTimeout(onComplete, longestTransition + 34);
-  return () => windowObject.clearTimeout(transitionTimeout);
-}
-function measureSheetScrollContent(element: HTMLElement): {
-  visible: number;
-  overflowContent: number;
-} {
-  let visible = 0,
-    overflowContent = 0;
-  for (let value of Array.from<HTMLElement>(
-    element.querySelectorAll<HTMLElement>(
-      `[${SHEET_SCROLL_ATTRIBUTE}]`,
-    ),
-  )) {
-    if (
-      ((visible += value.clientHeight),
-      value.scrollHeight > value.clientHeight + 1)
-    ) {
-      overflowContent += value.scrollHeight;
-    }
-  }
-  return {
-    visible: visible,
-    overflowContent: overflowContent,
-  };
-}
-function measureSheetControlOverflow(
-  sheetElement: HTMLElement,
-  controlElement: Element | null,
-) {
-  let windowObject = sheetElement.ownerDocument.defaultView;
-  if (
-    windowObject === null ||
-    controlElement === null ||
-    !sheetElement.contains(controlElement)
-  ) {
-    return 0;
-  }
-  let position = windowObject.getComputedStyle(controlElement).position;
-  if (position === "absolute" || position === "fixed") {
-    return 0;
-  }
-  let overflow = 0;
-  for (let value = controlElement; value !== sheetElement; ) {
-    let parentElement = value.parentElement;
-    if (parentElement === null) {
-      break;
-    }
-    let style = windowObject.getComputedStyle(parentElement),
-      parentContentBottom =
-        parentElement.getBoundingClientRect().bottom -
-        parseFloat(style.paddingBottom) -
-        parseFloat(style.borderBottomWidth),
-      bottomMargin = parseFloat(windowObject.getComputedStyle(value).marginBottom);
-    overflow += Math.max(
-      0,
-      value.getBoundingClientRect().bottom +
-        Math.max(0, bottomMargin) -
-        parentContentBottom +
-        parentElement.scrollTop,
-    );
-    value = parentElement;
-  }
-  return overflow;
-}
-function useDismissSheetOnForeignFocus(
-  element: HTMLElement | null,
-  frame: O.SheetFrameContext | null,
-  hasFocusHold: boolean,
-) {
-  let ref = reactSheetMeasurement.useRef(hasFocusHold);
-  reactSheetMeasurement.useEffect(() => {
-    ref.current = hasFocusHold;
-  }, [hasFocusHold]);
-  let value = frame?.open ?? false,
-    dismissSheet = frame?.dismiss,
-    sheetTreeId = frame?.treeId;
-  reactSheetMeasurement.useEffect(() => {
-    if (
-      element === null ||
-      !value ||
-      dismissSheet === undefined ||
-      sheetTreeId === undefined
-    ) {
-      return;
-    }
-    let ownerDocument = element.ownerDocument,
-      defaultView = ownerDocument.defaultView,
-      index = 0,
-      callback = () => {
-        if (index !== 0 || defaultView === null) {
-          return;
-        }
-        index = defaultView.requestAnimationFrame(() => {
-          index = 0;
-          let activeElement = ownerDocument.activeElement;
-          if (
-            ref.current ||
-            activeElement === null ||
-            activeElement === ownerDocument.body ||
-            element.contains(activeElement) ||
-            activeElement.closest(
-              `[data-sheet-tree="${CSS.escape(sheetTreeId)}"]`,
-            ) !== null ||
-            activeElement.closest(
-              '[aria-modal="true"], [data-cds="Dialog"]',
-            ) === null
-          ) {
-            return;
-          }
-          dismissSheet();
-        });
-      };
-    element.addEventListener("focusout", callback);
-    return () => {
-      element.removeEventListener("focusout", callback);
-      if (index !== 0) {
-        defaultView?.cancelAnimationFrame(index);
-      }
-    };
-  }, [element, value, dismissSheet, sheetTreeId]);
-}
-function createPinnedSheetMeasurement(
-  element: HTMLElement,
-  height: number,
-  canGrow: boolean,
-) {
-  let roundedHeight = Math.round(height),
-    chromeHeight = height - measureSheetScrollContent(element).visible;
-  return {
-    contentHeight: roundedHeight,
-    written: roundedHeight,
-    chromeAtPin: chromeHeight,
-    chromeSettled: chromeHeight,
-    grows: canGrow,
-  };
-}
-function useSheetHeightUntilVisible(
-  element: HTMLElement | null,
-  onMeasure: (element: HTMLElement, height: number) => void,
-) {
-  reactSheetPopupHost.useEffect(() => {
-    let value = getResizeObserverConstructor(element);
-    if (element === null || value === undefined) {
-      return;
-    }
-    let visibilityObserver = new value(() => {
-      let height = element.getBoundingClientRect().height;
-      if (height > 0) {
-        visibilityObserver.disconnect();
-        onMeasure(element, height);
-      }
-    });
-    visibilityObserver.observe(element);
-    return () => visibilityObserver.disconnect();
-  }, [element, onMeasure]);
-}
-function useSheetPopupHost(): I.SheetPopupHostState {
-  let sheetState: D.SheetState = useSheetState(),
-    [halfHeightFloor, setHalfHeightFloor] =
-      reactSheetPopupHost.useState(false),
-    halfHeightFloorRef = reactSheetPopupHost.useRef(false),
-    measurementRef =
-      reactSheetPopupHost.useRef<I.PinnedSheetMeasurement>(null),
-    pinnedElementRef = reactSheetPopupHost.useRef<HTMLElement>(null),
-    detachedElementRef =
-      reactSheetPopupHost.useRef<I.DetachedSheetElement>(null),
-    updateHalfHeightFloor = reactSheetPopupHost.useCallback(
-      (shouldUseHalfHeightFloor: boolean) => {
-        halfHeightFloorRef.current = shouldUseHalfHeightFloor;
-        setHalfHeightFloor(shouldUseHalfHeightFloor);
-      },
-      [],
-    ),
-    [element, setElement] = reactSheetPopupHost.useState<HTMLElement | null>(
-      null,
-    ),
-    { sheet: sheet } = sheetState,
-    frame = reactSheetPopupHost.useContext(sheetFrameContext),
-    parentSheet = reactSheetPopupHost.useContext<D.SheetParentState | null>(
-      sheetParentContext,
-    ),
-    elementRef = reactSheetPopupHost.useRef<HTMLElement>(null),
-    pinHeight = frame?.pinHeight,
-    measureAndPin = reactSheetPopupHost.useCallback(
-      (sheetElement: HTMLElement, measuredHeight: number) => {
-        let value: boolean = sheetContentCanGrow(sheetElement);
-        pinHeight?.(measuredHeight, value);
-        pinnedElementRef.current = sheetElement;
-        measurementRef.current = createPinnedSheetMeasurement(
-          sheetElement,
-          measuredHeight,
-          value,
-        );
-      },
-      [pinHeight],
-    ),
-    attachElement = reactSheetPopupHost.useCallback(
-      (sheetElement: HTMLElement | null) => {
-        let current = detachedElementRef.current;
-        detachedElementRef.current =
-          sheetElement === null && elementRef.current !== null
-            ? {
-                node: elementRef.current,
-                half: halfHeightFloorRef.current,
-              }
-            : null;
-        elementRef.current = sheet ? sheetElement : null;
-        setElement(sheet ? sheetElement : null);
-        if (sheet && sheetElement !== null && current?.node === sheetElement) {
-          updateHalfHeightFloor(current.half);
-          if (pinnedElementRef.current !== sheetElement) {
-            pinnedElementRef.current = sheetElement;
-            measurementRef.current = createPinnedSheetMeasurement(
-              sheetElement,
-              sheetElement.getBoundingClientRect().height,
-              sheetContentCanGrow(sheetElement),
-            );
-          }
-          return;
-        }
-        if (sheetElement === null || !sheet) {
-          updateHalfHeightFloor(false);
-        }
-        if (sheetElement !== null && sheet) {
-          let value: boolean = hasEditableSheetContent(sheetElement);
-          if (value) {
-            let defaultSheetHeight = `min(${MIN_SHEET_HEIGHT_CSS}, ${MAX_SHEET_HEIGHT_CSS})`;
-            sheetElement.style.minHeight = defaultSheetHeight;
-            sheetElement.style.maxHeight = defaultSheetHeight;
-          }
-          updateHalfHeightFloor(value);
-          measureAndPin(sheetElement, sheetElement.getBoundingClientRect().height);
-        }
-      },
-      [sheet, measureAndPin, updateHalfHeightFloor],
-    ),
-    height = frame?.height;
-  useIsomorphicLayoutEffect(() => {
-    let current = elementRef.current;
-    if (!sheet || height !== undefined || current === null) {
-      return;
-    }
-    resetSheetDragStyle(current);
-    measureAndPin(current, current.getBoundingClientRect().height);
-  }, [sheet, height, measureAndPin]);
-  let open = frame?.open ?? false;
-  useSheetHeightUntilVisible(
-    sheet && open && height === undefined ? element : null,
-    measureAndPin,
-  );
-  let repinHeight = frame?.repinHeight,
-    dragState = frame?.drag;
-  reactSheetPopupHost.useEffect(() => {
-    if (!sheet || !open || element === null || repinHeight === undefined) {
-      return;
-    }
-    let defaultView = element.ownerDocument.defaultView;
-    if (
-      defaultView === null ||
-      typeof defaultView.MutationObserver === "undefined"
-    ) {
-      return;
-    }
-    let index = 0,
-      flag = false,
-      needsContentRemeasurement = false,
-      value: Element | null = null,
-      controlResizeObserver =
-        typeof defaultView.ResizeObserver === "undefined"
-          ? null
-          : new defaultView.ResizeObserver(() => {
-              scheduleRemeasurement();
-            }),
-      callback = () => {
-        let sheetControl = element.querySelector("[data-cds-sheet-control]");
-        if (sheetControl === value || controlResizeObserver === null) {
-          return;
-        }
-        if (value !== null) {
-          controlResizeObserver.unobserve(value);
-        }
-        value = sheetControl;
-        if (sheetControl !== null) {
-          controlResizeObserver.observe(sheetControl);
-        }
-      },
-      repinWithMinimumHeight = (nextHeight: number, canGrow: boolean) => {
-        let minimumHeight: number = getSheetMinimumHeight(
-          defaultView.innerHeight,
-          halfHeightFloorRef.current,
-        );
-        repinHeight(Math.max(nextHeight, minimumHeight), canGrow);
-      },
-      remeasureSheet = () => {
-        index = 0;
-        if (dragState !== undefined && dragState.get() !== null) {
-          index = defaultView.requestAnimationFrame(remeasureSheet);
-          return;
-        }
-        if (!uncoverGate.ready()) {
-          return;
-        }
-        callback();
-        if (hasEditableSheetContent(element)) {
-          if (!halfHeightFloorRef.current) {
-            updateHalfHeightFloor(true);
-            repinHeight(
-              defaultView.innerHeight * MIN_SHEET_HEIGHT_FRACTION,
-              true,
-            );
-          }
-          needsContentRemeasurement = false;
-          return;
-        }
-        let controlOverflow = measureSheetControlOverflow(element, value),
-          scrollContent = measureSheetScrollContent(element),
-          chromeHeight =
-            element.getBoundingClientRect().height + controlOverflow - scrollContent.visible,
-          maximumHeight =
-            getSheetAvailableHeight(defaultView, element) *
-            MAX_SHEET_HEIGHT_FRACTION;
-        if (needsContentRemeasurement) {
-          needsContentRemeasurement = false;
-          let contentHeight = Math.round(
-            Math.max(
-              measureNaturalSheetHeight(element) + controlOverflow,
-              scrollContent.overflowContent > 0
-                ? chromeHeight + scrollContent.overflowContent
-                : 0,
-            ),
-          );
-          flag = contentHeight > maximumHeight;
-          measurementRef.current = {
-            contentHeight: contentHeight,
-            written: Math.min(contentHeight, maximumHeight),
-            chromeAtPin: chromeHeight,
-            chromeSettled: chromeHeight,
-            grows: flag,
-          };
-          repinWithMinimumHeight(Math.min(contentHeight, maximumHeight), flag);
-          return;
-        }
-        let current = measurementRef.current;
-        if (
-          current === null ||
-          Math.abs(chromeHeight - current.chromeSettled) < 1
-        ) {
-          return;
-        }
-        current.chromeSettled = chromeHeight;
-        if (Math.abs(chromeHeight - current.chromeAtPin) < 1) {
-          repinWithMinimumHeight(current.written, current.grows);
-          return;
-        }
-        let adjustedHeight = current.contentHeight + chromeHeight - current.chromeAtPin;
-        repinWithMinimumHeight(Math.min(adjustedHeight, maximumHeight), adjustedHeight > maximumHeight || current.grows);
-      },
-      scheduleRemeasurement = () => {
-        if (index === 0) {
-          index = defaultView.requestAnimationFrame(remeasureSheet);
-        }
-      },
-      uncoverGate = createSheetUncoverGate(element, scheduleRemeasurement);
-    callback();
-    let contentObserver = new defaultView.MutationObserver(
-      (mutations: MutationRecord[]) => {
-        if (
-          (index !== 0 && needsContentRemeasurement) ||
-          isScrollContentReplacement(mutations, flag)
-        ) {
-          return;
-        }
-        needsContentRemeasurement = true;
-        scheduleRemeasurement();
-      },
-    );
-    contentObserver.observe(element, {
-      childList: true,
-      subtree: true,
-    });
-    return () => {
-      contentObserver.disconnect();
-      uncoverGate.dispose();
-      controlResizeObserver?.disconnect();
-      if (index !== 0) {
-        defaultView.cancelAnimationFrame(index);
-      }
-      if (pinnedElementRef.current === element) {
-        measurementRef.current = null;
-        pinnedElementRef.current = null;
-      }
-    };
-  }, [sheet, open, element, repinHeight, dragState, updateHalfHeightFloor]);
-  useSheetTextEntryFocus(element, frame);
-  useSheetPressedState(element);
-  useDismissSheetOnForeignFocus(element, frame, sheetState.covered);
-  useAndroidCloseWatcher(
-    sheet && (frame?.open ?? false),
-    frame?.dismiss,
-  );
-  let coverParent = reactSheetPopupHost.useContext<
-      ((token: object) => () => void) | null
-    >(sheetCoverContext),
-    windowObject = useRootWindow(),
-    frameHeight: number | undefined = getSheetFrameHeight(
-      frame,
-      windowObject,
-      element,
-    ),
-    stack = reactSheetPopupHost.useMemo(
-      () =>
-        sheet && coverParent !== null
-          ? {
-              depth: sheetState.depth,
-              frameHeight: frameHeight,
-              cover: coverParent,
-            }
-          : null,
-      [sheet, coverParent, sheetState.depth, frameHeight],
-    ),
-    covered = sheet && sheetState.covered,
-    inert = sheet && sheetState.inert,
-    style: C.DesignStyle | undefined = sheet
-      ? getSheetPopupStyle(frame, {
-          floor: halfHeightFloor ? "half" : "content",
-          parentFrameHeight: parentSheet?.frameHeight,
-        })
-      : undefined;
-  return {
-    sheet: sheet,
-    concealed: false,
-    chrome: SheetChrome,
-    ref: attachElement,
-    style: style,
-    positionerStyle: sheet
-      ? getSheetPositionerStyle(frame)
-      : undefined,
-    attrs: {
-      ...(sheet ? getControlSizeAttributes("lg") : {}),
-      "data-presentation": sheet ? "sheet" : undefined,
-      "data-sheet-tree": sheet ? frame?.treeId : undefined,
-      [SHEET_COVERED_ATTRIBUTE]: covered ? "" : undefined,
-      "data-cds-sheet-depth": sheet ? String(sheetState.depth) : undefined,
-      "data-cds-sheet-detent": sheet ? frame?.detent : undefined,
-      "aria-hidden": inert ? "true" : undefined,
-      ...(inert ? inertElementProps : {}),
-    },
-    frame: frame,
-    state: sheetState,
-    stack: stack,
-  };
-}
-function SheetPopupHost({
-  children: children,
-}: {
-  children(state: I.SheetPopupHostState): React.ReactNode;
-}) {
-  return children(useSheetPopupHost());
 }
 function checkLayerBase(nextLayerBase: number, parentLayerBase: number): void {
   return;
@@ -3372,8 +2430,6 @@ function getOverlayOwnerAncestors(
 }
 export {
   activityHideElementsContext,
-  afterCssTransitions,
-  afterElementAnimations,
   animatedIconNames,
   animatedIcons,
   animationDurations,
@@ -3396,9 +2452,7 @@ export {
   createDirectionalClassGroups,
   createIconSizeStyles,
   createMenuVirtualAnchor,
-  createPinnedSheetMeasurement,
   createResolvedThemeSnapshot,
-  createSheetUncoverGate,
   createThemeStore,
   customIconBaseStyle,
   dangerFocusShadowByMode,
@@ -3420,7 +2474,6 @@ export {
   getCustomIconFontStyle,
   getDesktopTitlebarStore,
   getElementNamespace,
-  getFiniteRunningAnimations,
   getOverlayOwnerAncestors,
   getSurfaceClasses,
   getZeroInsetSnapshot,
@@ -3460,21 +2513,15 @@ export {
   initializePortalRoot,
   initializeRemScale,
   initializeSafeBlur,
-  initializeSheetChrome,
-  initializeSheetFocusSupport,
-  initializeSheetMeasurement,
-  initializeSheetPopupHost,
   initializeSkeletonContexts,
   initializeSurfaces,
   initializeTextEntrySelector,
   initializeTranslations,
   interpolateTranslation,
-  isFiniteRunningAnimation,
   isHiddenByInlineDisplay,
   isHtmlElement,
   isIconName,
   isKeyboardContextMenuEvent,
-  isScrollContentReplacement,
   isSvgElement,
   jsxActivityHide,
   jsxCollisionPadding,
@@ -3483,7 +2530,6 @@ export {
   jsxMenuScrollContent,
   jsxPointerDismissal,
   jsxPortalRoot,
-  jsxSheetChrome,
   jsxSkeletonContexts,
   keyboardContextMenuRoots,
   LAYER_BAND_SIZE,
@@ -3492,10 +2538,7 @@ export {
   loopingIcons,
   marginTokenNames,
   MAX_ICON_FONT_WEIGHT,
-  measureNaturalSheetHeight,
   measureRootRemScale,
-  measureSheetControlOverflow,
-  measureSheetScrollContent,
   MENU_ANCHOR_SELECTOR,
   MENU_ITEM_HEIGHT_CSS,
   menuBarContext,
@@ -3506,7 +2549,6 @@ export {
   menuRootIdentityContext,
   menuScrollClasses,
   MenuScrollContent,
-  menuSheetLabelsContext,
   menuTriggerContext,
   mergeRefs,
   mergeTailwindClasses,
@@ -3530,9 +2572,6 @@ export {
   reactMenuContexts,
   reactMergedRefs,
   reactPointerDismissal,
-  reactSheetChrome,
-  reactSheetMeasurement,
-  reactSheetPopupHost,
   reactSkeletonContexts,
   reactTranslations,
   readDesktopTitlebarInset,
@@ -3559,12 +2598,6 @@ export {
   secondaryIconGlyphs,
   serverRootRemSnapshot,
   setReactRef,
-  SheetBody,
-  SheetChrome,
-  SheetDismissButton,
-  SheetHandle,
-  SheetPopupHost,
-  SheetTitleBar,
   shouldSuppressModalCatcherFocus,
   skeletonActiveContext,
   skeletonElementContext,
@@ -3589,17 +2622,12 @@ export {
   useDefaultOverlayLayer,
   useDensityIconSize,
   useDesktopTitlebarInset,
-  useDismissSheetOnForeignFocus,
   useExperimentalThemeStore,
   useIconSize,
   useKeyboardContextMenuInitialFocus,
   useMergedRefs,
   useOverlayLayer,
   useRootRemSize,
-  useSheetHeightUntilVisible,
-  useSheetPopupHost,
-  useSheetPressedState,
-  useSheetTextEntryFocus,
   useStableMergedRef,
   useStableObjectRef,
   useTranslation,
