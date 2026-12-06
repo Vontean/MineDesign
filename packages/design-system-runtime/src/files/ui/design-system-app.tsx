@@ -95,7 +95,7 @@ import { reactArtifactRoot, Spinner } from "../../ui/disclosure";
 import { FileDropOverlay, useFileDrop } from "../../ui/file-drop";
 import { Callout } from "../../ui/icons";
 import { Icon } from "../../ui/interactions";
-import { TextLink } from "../../ui/links";
+import { TextLink } from "@minedesign/cds/components/text-link";
 import { CdsRoot } from "../../ui/overlays";
 import { useCoarsePointer, useMediaQuery } from "../../ui/select";
 import { closeToast } from "../../ui/toasts";

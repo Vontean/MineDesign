@@ -16,7 +16,7 @@ import { isSafeBoxShadow } from "../model/tokens";
 import { toModuleNamespace } from "../module-helpers";
 import { Button } from "../ui/buttons";
 import { TooltipWrapper } from "../ui/color/gradient-stops";
-import { TextLink } from "../ui/links";
+import { TextLink } from "@minedesign/cds/components/text-link";
 import { CdsRoot } from "../ui/overlays";
 import { PropertyPopover, PropertyPopoverPanel, PropertyPopoverTrigger, RemovePropertyButton, ShadowPropertyEditor } from "../ui/property-popover-controls";
 

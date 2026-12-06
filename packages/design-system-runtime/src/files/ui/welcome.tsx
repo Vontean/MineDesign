@@ -14,7 +14,7 @@ import { DisabledReasonTooltip } from "../../ui/avatars";
 import { Button } from "../../ui/buttons";
 import { Collapsible } from "../../ui/disclosure";
 import { Icon } from "../../ui/interactions";
-import { TextLink } from "../../ui/links";
+import { TextLink } from "@minedesign/cds/components/text-link";
 
 const reactBrandUpload: typeof import("react") = toModuleNamespace(
   loadReactNamespace(),

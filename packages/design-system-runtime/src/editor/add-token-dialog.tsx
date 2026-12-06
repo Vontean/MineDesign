@@ -28,7 +28,7 @@ import { toModuleNamespace } from "../module-helpers";
 import { Button } from "../ui/buttons";
 import { Dialog } from "../ui/dialog";
 import { FieldComponents } from "../ui/field";
-import { TextLink } from "../ui/links";
+import { TextLink } from "@minedesign/cds/components/text-link";
 import { PropertyNumberInput } from "../ui/number-controls";
 import { CdsRoot } from "../ui/overlays";
 import { ColorTextPropertyRow } from "../ui/property-rows";

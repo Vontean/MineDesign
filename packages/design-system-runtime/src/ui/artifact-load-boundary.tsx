@@ -12,7 +12,7 @@ import { loadJsxNamespace, loadReactNamespace } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
 import { ANNOUNCEMENT_CLEAR_MS } from "./announcements";
 import { Spinner } from "./disclosure";
-import { TextLink } from "./links";
+import { TextLink } from "@minedesign/cds/components/text-link";
 import { joinClassNames } from "./property-icons";
 import { SkeletonPrimitive } from "./skeleton";
 
@@ -66,7 +66,7 @@ function ArtifactLoadBoundary({
     },
     [loadState, setLoadState] = reactGQ.useState(readLoadState),
     [announcement, setAnnouncement] = reactGQ.useState(""),
-    retryButtonRef = reactGQ.useRef<HTMLElement | null>(null),
+    retryButtonRef = reactGQ.useRef<HTMLAnchorElement | null>(null),
     wasRetryButtonFocusedRef = reactGQ.useRef(false),
     shouldAnnounceFailureRef = reactGQ.useRef(true);
   reactGQ.useEffect(() => {

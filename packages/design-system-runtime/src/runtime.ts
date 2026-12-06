@@ -15,7 +15,7 @@ import { installUiPopover } from "./ui/popover";
 import { installUiTextArea } from "./ui/text-area";
 import { installUiBadges } from "./ui/badges";
 import { installUiIcons } from "./ui/icons";
-import { installUiLinks } from "./ui/links";
+import { initializeComponentsTextLink } from "@minedesign/cds/components/text-link";
 import { installUiTooltips } from "./ui/tooltips";
 import { installUiDialog } from "./ui/dialog";
 import { installUiSwitch } from "./ui/switch";
@@ -60,7 +60,7 @@ export function createDesignSystemRuntime(
     installUiTextArea(),
     installUiBadges(),
     installUiIcons(),
-    installUiLinks(),
+    initializeComponentsTextLink,
     installUiTooltips(),
     installUiDialog(),
     installUiSwitch(),
