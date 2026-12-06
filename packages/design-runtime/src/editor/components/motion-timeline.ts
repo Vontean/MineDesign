@@ -1,8 +1,8 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../../ui-locale.ts';
 import { createElement as h, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactElement } from "react";
-import { Button } from "../../cds/button/button";
-import { Tooltip } from "../../cds/tooltip/tooltip";
+import { Button } from "@minedesign/cds/button/button";
+import { Tooltip } from "@minedesign/cds/tooltip/tooltip";
 import { EditorIcon } from "../properties/primitives";
 import {
   dragSegment,

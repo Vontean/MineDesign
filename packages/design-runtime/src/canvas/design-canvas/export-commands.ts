@@ -1,6 +1,6 @@
 import { uiMessage } from "@minedesign/contracts/ui-messages";
 import { useCanvasHtmlExport } from "./export-html";
-import { Button } from "../../cds/button/button";
+import { Button } from "@minedesign/cds/button/button";
 import { reactChromeTheme as React } from "../../editor/chrome/theme";
 import { emptyBoardSelection } from "../../editor/selection/canvas-selection";
 import { describeExportScope, reportExportDeliveryEvent } from "../../editor/capture/analytics";

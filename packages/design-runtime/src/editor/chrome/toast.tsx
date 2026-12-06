@@ -3,8 +3,8 @@ import { useUiLocale } from '../../ui-locale.ts';
 import {
   type Dynamic,
 } from "../../runtime-types";
-import { initializeCdsIndex } from "../../cds/index";
-import { useToastManager } from "../../cds/toast/toast";
+import { initializeCdsIndex } from "@minedesign/cds/index";
+import { useToastManager } from "@minedesign/cds/toast/toast";
 import { load_react, load_react_jsx_runtime } from "../../dependencies";
 import { toModuleNamespace } from "../../module-helpers";
 

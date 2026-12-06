@@ -24,8 +24,8 @@ import {
 } from '@minedesign/contracts/motion';
 import { useUiLocale } from '../../ui-locale.ts';
 import { createElement as h, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactElement } from "react";
-import { Button } from "../../cds/button/button";
-import { Tooltip } from "../../cds/tooltip/tooltip";
+import { Button } from "@minedesign/cds/button/button";
+import { Tooltip } from "@minedesign/cds/tooltip/tooltip";
 import { createPreviewHandle } from "../../preview/evaluation";
 import { EditorIcon } from "../properties/primitives";
 import { PropertyNumberRow, PropertySelectRow } from "../properties/rows";

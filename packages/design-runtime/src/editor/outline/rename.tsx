@@ -4,7 +4,7 @@ import { uiMessage } from '@minedesign/contracts/ui-messages';
 import {
   type Dynamic,
 } from "../../runtime-types";
-import { TextInput } from "../../cds/components/text-input";
+import { TextInput } from "@minedesign/cds/components/text-input";
 import { reactKeyboardEditActions } from "../keyboard/edit-actions";
 
 var OutlineRenameLimit: Dynamic;

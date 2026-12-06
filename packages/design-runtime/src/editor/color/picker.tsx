@@ -4,8 +4,8 @@ import { uiMessage } from '@minedesign/contracts/ui-messages';
 import {
   type Dynamic,
 } from "../../runtime-types";
-import { Icon } from "../../cds/components/icon";
-import { TabsTabsRootListTabConfig } from "../../cds/tabs/tabs";
+import { Icon } from "@minedesign/cds/components/icon";
+import { TabsTabsRootListTabConfig } from "@minedesign/cds/tabs/tabs";
 import { announce, reactAccessibilityAnnouncer } from "../accessibility/announcer";
 import { ContrastAdvice, summarizeContrastResults } from "./contrast-ui";
 import { evaluateColorContrast } from "./contrast";

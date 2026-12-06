@@ -3,7 +3,7 @@ import { useUiLocale } from '../ui-locale.ts';
 import {
   type Dynamic,
 } from "../runtime-types";
-import { SelectionRing } from "../cds/components/selection-ring";
+import { SelectionRing } from "@minedesign/cds/components/selection-ring";
 import { peerCollaboratorIndex, reactForUsePeerSelectionGroups } from "./peer-cursors";
 import { load_react_jsx_runtime } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";

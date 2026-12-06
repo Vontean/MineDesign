@@ -1,8 +1,8 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import type * as React from "react";
-import { TextInput } from "../../cds/components/text-input";
-import { cn } from "../../cds/theme/class-names";
+import { TextInput } from "@minedesign/cds/components/text-input";
+import { cn } from "@minedesign/cds/theme/class-names";
 import { formatCssNumber, getFineUnitStep, parseCssNumber, roundCssNumber, stepCssNumber } from "../css/values";
 import { normalizePropertyNumber } from "../inspector/property-schema";
 import { useLiveStyleScrub } from "./live-scrub";

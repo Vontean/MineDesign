@@ -4,10 +4,10 @@ import { useUiLocale } from '../../ui-locale.ts';
 import {
   type Dynamic,
 } from "../../runtime-types";
-import { Button } from "../../cds/button/button";
-import { initializeCdsIndex } from "../../cds/index";
-import { MenuMenuAssignValue } from "../../cds/menu/menu";
-import { Tooltip } from "../../cds/tooltip/tooltip";
+import { Button } from "@minedesign/cds/button/button";
+import { initializeCdsIndex } from "@minedesign/cds/index";
+import { MenuMenuAssignValue } from "@minedesign/cds/menu/menu";
+import { Tooltip } from "@minedesign/cds/tooltip/tooltip";
 import { reactForSessionStripPopover } from "../../collaboration/peer-badge";
 import { load_react, load_react_jsx_runtime } from "../../dependencies";
 import { joinClassNames } from "../chrome/overlay-state";

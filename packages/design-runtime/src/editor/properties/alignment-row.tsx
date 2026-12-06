@@ -1,8 +1,8 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../../ui-locale.ts';
-import { Button } from "../../cds/button/button";
-import { ButtonGroup } from "../../cds/button/group";
-import { cn } from "../../cds/theme/class-names";
+import { Button } from "@minedesign/cds/button/button";
+import { ButtonGroup } from "@minedesign/cds/button/group";
+import { cn } from "@minedesign/cds/theme/class-names";
 import { classifyStyleValue } from "../css/values";
 import { PropertyCssEnumRow, PropertyCssTextRow, propertyOptionLabel } from "./css-value-row";
 import { inspectorFieldDisplay } from "./inherited-field";

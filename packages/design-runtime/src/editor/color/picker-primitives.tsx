@@ -4,7 +4,7 @@ import { useUiLocale } from '../../ui-locale.ts';
 import {
   type Dynamic,
 } from "../../runtime-types";
-import { Icon } from "../../cds/components/icon";
+import { Icon } from "@minedesign/cds/components/icon";
 import { load_react_jsx_runtime } from "../../dependencies";
 import { toModuleNamespace } from "../../module-helpers";
 

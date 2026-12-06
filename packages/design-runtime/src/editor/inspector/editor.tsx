@@ -5,7 +5,7 @@ import {
   type Dynamic,
 } from "../../runtime-types";
 import { canvasShapeReact as React } from "../../canvas/shape";
-import { cn } from "../../cds/theme/class-names";
+import { cn } from "@minedesign/cds/theme/class-names";
 import { load_react_jsx_runtime } from "../../dependencies";
 import { textContrastContext } from "../accessibility/announcements";
 import { utf16SafeSlice } from "../code/unified-diff";

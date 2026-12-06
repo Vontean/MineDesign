@@ -1,7 +1,7 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import type * as React from "react";
-import { Button } from "../../cds/button/button";
+import { Button } from "@minedesign/cds/button/button";
 import { joinClassNames } from "../chrome/overlay-state";
 import { EditorPopover } from "../chrome/popover";
 import { ColorPickerLabel } from "../color/picker";

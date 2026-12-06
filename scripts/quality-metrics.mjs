@@ -23,7 +23,7 @@ function walk(dir, out = []) {
 
 const rel = file => path.relative(root, file).split(path.sep).join('/');
 const codeFile = /\.(ts|tsx|mjs|js)$/;
-const runtimePackages = ['packages/design-runtime/src', 'packages/design-system-runtime/src'];
+const runtimePackages = ['packages/design-runtime/src', 'packages/design-system-runtime/src', 'packages/cds/src'];
 
 // 自行维护的源码：apps、packages、src。scripts、bin 是工具与入口，不计入类型数字。
 function sourceFiles() {

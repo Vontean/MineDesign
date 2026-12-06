@@ -3,7 +3,7 @@ import { uiMessage } from '@minedesign/contracts/ui-messages';
 import {
   type Dynamic,
 } from "../../runtime-types";
-import { initializeCdsIndex } from "../../cds/index";
+import { initializeCdsIndex } from "@minedesign/cds/index";
 
 var B6b0a7Value: Dynamic;
 var defaultAnnotationStrokeColor: Dynamic;

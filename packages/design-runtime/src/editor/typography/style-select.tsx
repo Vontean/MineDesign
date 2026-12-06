@@ -4,7 +4,7 @@ import { uiMessage } from '@minedesign/contracts/ui-messages';
 import {
   type Dynamic,
 } from "../../runtime-types";
-import { Button } from "../../cds/button/button";
+import { Button } from "@minedesign/cds/button/button";
 import { PropertySelectRow } from "../properties/rows";
 import { PropertySegmentsRow } from "../properties/segments";
 import { SessionStripTextItems } from "../session-strip/text";

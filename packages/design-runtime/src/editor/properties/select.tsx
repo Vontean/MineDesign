@@ -1,8 +1,8 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import type * as React from "react";
-import { TextInput } from "../../cds/components/text-input";
-import { MenuMenuAssignValue } from "../../cds/menu/menu";
+import { TextInput } from "@minedesign/cds/components/text-input";
+import { MenuMenuAssignValue } from "@minedesign/cds/menu/menu";
 import { joinClassNames } from "../chrome/overlay-state";
 import { PickerListHeader } from "../color/picker-primitives";
 import { pickerSelectRowClassName, pickerSearchInitialIndex, PickerSearchInput, PropertiesPickerSearchMdLgConfig } from "./picker-search";

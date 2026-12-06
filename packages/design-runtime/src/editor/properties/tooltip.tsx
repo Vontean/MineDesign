@@ -1,7 +1,7 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../../ui-locale.ts';
 import type * as React from "react";
-import { Tooltip } from "../../cds/tooltip/tooltip";
+import { Tooltip } from "@minedesign/cds/tooltip/tooltip";
 import { joinClassNames } from "../chrome/overlay-state";
 
 /** 工具提示里的自绘图标路径。 */

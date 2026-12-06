@@ -1,5 +1,5 @@
 import { uiMessage } from "@minedesign/contracts/ui-messages";
-import { initializeCdsIndex } from "../cds/index";
+import { initializeCdsIndex } from "@minedesign/cds/index";
 import type { ExportArtboard } from "../contracts/export";
 import { getArtboardPaperSize, imageCaptureScaleOptions, isFlowExport, paperHeightForWidth, paperSizes } from "../editor/capture/paper-and-scale";
 import type { FlowExportOptions } from "../editor/capture/paper-and-scale";

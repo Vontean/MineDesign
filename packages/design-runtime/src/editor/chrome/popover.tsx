@@ -4,7 +4,7 @@ import { useUiLocale } from '../../ui-locale.ts';
 import {
   type Dynamic,
 } from "../../runtime-types";
-import { PopoverPopoverRootTriggerPopupConfig } from "../../cds/popover/popover";
+import { PopoverPopoverRootTriggerPopupConfig } from "@minedesign/cds/popover/popover";
 import { load_react_jsx_runtime } from "../../dependencies";
 import { blurPopoverTextInput, choosePopoverPlacement, ChromeFocusConstant, ChromeFocusContext, reactChromeFocus, reactDomChromeFocus } from "./focus";
 import { ChromeMenuItemTarget, getFocusableElements, isBaseUiFocusGuard } from "./menu-item";

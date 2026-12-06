@@ -1,7 +1,5 @@
 import { installDependencies } from "./dependencies";
 import { installModuleHelpers } from "./module-helpers";
-import { installCdsThemeClassNames } from "./cds/theme/class-names";
-import { installCdsIndex } from "./cds/index";
 import { installPlatformTheme } from "./platform/theme";
 import { installPlatformCdsIsland } from "./platform/cds-island";
 import { installEditorAttributeValidation } from "./editor/attribute-validation";
@@ -381,7 +379,7 @@ import { installFastEditComposer } from "./fast-edit/composer";
 import { installFastEditSystemPrompts } from "./fast-edit/system-prompts";
 import { installFastEditBootstrap } from "./fast-edit/bootstrap";
 import { installApplicationMain } from "./application/main";
-import { installCdsTooltipTooltip } from "./cds/tooltip/tooltip";
+import { installCdsTooltipTooltip } from "@minedesign/cds/tooltip/tooltip";
 
 /** Preserve hoisting, live bindings, and initialization order from the shipped IIFE. */
 export function createDesignRuntime(
@@ -390,9 +388,7 @@ export function createDesignRuntime(
   installDependencies();
   const initializers = [
     installModuleHelpers(),
-    installCdsThemeClassNames(),
     installCdsTooltipTooltip(),
-    installCdsIndex(),
     installPlatformTheme(),
     installPlatformCdsIsland(),
     installEditorAttributeValidation(),

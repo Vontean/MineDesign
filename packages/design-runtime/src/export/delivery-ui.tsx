@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState, type DragEvent } from "react";
 import { uiMessage } from "@minedesign/contracts/ui-messages";
-import { Button } from "../cds/button/button";
-import { Icon } from "../cds/components/icon";
-import { DialogDialogRootTriggerPopupConfig } from "../cds/dialog/dialog";
-import { initializeCdsIndex } from "../cds/index";
-import { DisabledReasonTooltip } from "../cds/tooltip/tooltip";
+import { Button } from "@minedesign/cds/button/button";
+import { Icon } from "@minedesign/cds/components/icon";
+import { DialogDialogRootTriggerPopupConfig } from "@minedesign/cds/dialog/dialog";
+import { initializeCdsIndex } from "@minedesign/cds/index";
+import { DisabledReasonTooltip } from "@minedesign/cds/tooltip/tooltip";
 import { npm_useEventListener_bc } from "../dependencies";
 import { exportDeliveryEventName, type ExportDelivery } from "../editor/capture/delivery";
 import { useToast } from "../editor/chrome/toast";

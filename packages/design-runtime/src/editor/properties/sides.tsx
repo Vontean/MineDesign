@@ -1,8 +1,8 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../../ui-locale.ts';
 import type * as React from "react";
-import { Button } from "../../cds/button/button";
-import { DisabledReasonTooltip } from "../../cds/tooltip/tooltip";
+import { Button } from "@minedesign/cds/button/button";
+import { DisabledReasonTooltip } from "@minedesign/cds/tooltip/tooltip";
 import { colorContrastCornerLabels, ColorContrastCopyPerSideLabel as perSideLabel, ColorContrastCopyPerCornerLabel as perCornerLabel, ColorContrastCopyValuesDifferLabel as valuesDifferLabel, ColorContrastCopyTopRightBottomValues, EditValue, HideValue } from "../color/contrast-copy";
 import { NumericInput } from "./numeric-input";
 import { EditorIcon } from "./primitives";

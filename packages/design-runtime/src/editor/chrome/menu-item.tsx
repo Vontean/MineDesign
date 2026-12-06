@@ -4,8 +4,8 @@ import { useUiLocale } from '../../ui-locale.ts';
 import {
   type Dynamic,
 } from "../../runtime-types";
-import { Icon } from "../../cds/components/icon";
-import { menuItemVariants } from "../../cds/menu/item-styles";
+import { Icon } from "@minedesign/cds/components/icon";
+import { menuItemVariants } from "@minedesign/cds/menu/item-styles";
 import { editableElementSelector } from "./focus";
 import { joinClassNames } from "./overlay-state";
 

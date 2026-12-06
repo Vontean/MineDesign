@@ -2,7 +2,7 @@ import { useUiLocale } from '../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** 选区快捷条里的边框、圆角与间距弹层。 */
 import type { ReactNode } from "react";
-import { SegmentedControl } from "../cds/components/selection-points";
+import { SegmentedControl } from "@minedesign/cds/components/selection-points";
 import { editableElementSelector } from "../editor/chrome/focus";
 import { joinClassNames } from "../editor/chrome/overlay-state";
 import { NumericInput } from "../editor/properties/numeric-input";

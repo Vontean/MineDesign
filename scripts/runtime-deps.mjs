@@ -281,6 +281,7 @@ function collect(dir, base = dir, out = {}) {
 const ROOTS = {
   'design-runtime': ['application/main.ts'],
   'design-system-runtime': ['bootstrap.tsx'],
+  cds: ['index.ts'],
 };
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

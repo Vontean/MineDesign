@@ -3,8 +3,8 @@ import { useUiLocale } from '../ui-locale.ts';
 import {
   type Dynamic,
 } from "../runtime-types";
-import { initializeCdsIndex } from "../cds/index";
-import { CdsRoot } from "../cds/theme/root";
+import { initializeCdsIndex } from "@minedesign/cds/index";
+import { CdsRoot } from "@minedesign/cds/theme/root";
 import { load_react_jsx_runtime } from "../dependencies";
 import { initializeOnce, toModuleNamespace } from "../module-helpers";
 import { initializePlatformTheme, useDocumentTheme } from "./theme";

@@ -5,13 +5,13 @@ import { uiMessage } from '@minedesign/contracts/ui-messages';
 import {
   type Dynamic,
 } from "../../runtime-types";
-import { Button } from "../../cds/button/button";
-import { Badge } from "../../cds/components/badge";
-import { Icon } from "../../cds/components/icon";
-import { ComponentsSelectionPointsComponent } from "../../cds/components/selection-points";
-import { TextInput } from "../../cds/components/text-input";
-import { cn } from "../../cds/theme/class-names";
-import { DeferredTooltipProvider } from "../../cds/tooltip/deferred-provider";
+import { Button } from "@minedesign/cds/button/button";
+import { Badge } from "@minedesign/cds/components/badge";
+import { Icon } from "@minedesign/cds/components/icon";
+import { ComponentsSelectionPointsComponent } from "@minedesign/cds/components/selection-points";
+import { TextInput } from "@minedesign/cds/components/text-input";
+import { cn } from "@minedesign/cds/theme/class-names";
+import { DeferredTooltipProvider } from "@minedesign/cds/tooltip/deferred-provider";
 import { EditorMenu } from "../chrome/context-menu";
 import { hasBlockingOverlay } from "../chrome/overlay-state";
 import { ChromeScrollbarLabel, FloatingScrollbar } from "../chrome/scrollbar";

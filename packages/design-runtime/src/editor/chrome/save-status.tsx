@@ -4,8 +4,8 @@ import { uiMessage } from '@minedesign/contracts/ui-messages';
 import {
   type Dynamic,
 } from "../../runtime-types";
-import { Button } from "../../cds/button/button";
-import { initializeCdsIndex } from "../../cds/index";
+import { Button } from "@minedesign/cds/button/button";
+import { initializeCdsIndex } from "@minedesign/cds/index";
 import { load_react, load_react_jsx_runtime } from "../../dependencies";
 import { toModuleNamespace } from "../../module-helpers";
 import { CdsIsland, initializePlatformCdsIsland } from "../../platform/cds-island";

@@ -1,6 +1,6 @@
 import { uiMessage } from "@minedesign/contracts/ui-messages";
-import { SegmentedControl } from "../../cds/components/selection-points";
-import { MenuMenuAssignValue as Menu, renderMenuItems } from "../../cds/menu/menu";
+import { SegmentedControl } from "@minedesign/cds/components/selection-points";
+import { MenuMenuAssignValue as Menu, renderMenuItems } from "@minedesign/cds/menu/menu";
 import { SessionStripPopover } from "../../editor/session-strip/popover";
 import { ToolbarPrimitivesComponent } from "../../editor/toolbar/primitives";
 import { artboardExportMenuItems } from "../../export/artboard-menu";
@@ -11,7 +11,7 @@ import type { FlowExportOptions } from "../../editor/capture/paper-and-scale";
 import { useUiLocale } from "../../ui-locale";
 import { type usePresentationDeviceChrome } from "./device-chrome-controls";
 import type { DeviceExportFormat } from "./device-chrome-export";
-import { Icon } from "../../cds/components/icon";
+import { Icon } from "@minedesign/cds/components/icon";
 import { artboardNavigationGroupLabels } from "../navigation";
 
 /** 全屏查看工具栏左侧：返回画布按钮与画板标题（工具栏折叠时不显示标题）。 */

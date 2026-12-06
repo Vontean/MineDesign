@@ -5,9 +5,9 @@ import {
   type Dynamic,
 } from "../../runtime-types";
 import { reactCanvasMeasurements } from "../../canvas/measurements";
-import { Button } from "../../cds/button/button";
-import { Surface } from "../../cds/components/surface";
-import { Tooltip } from "../../cds/tooltip/tooltip";
+import { Button } from "@minedesign/cds/button/button";
+import { Surface } from "@minedesign/cds/components/surface";
+import { Tooltip } from "@minedesign/cds/tooltip/tooltip";
 import { jsxToolbarLayout } from "./layout";
 import { ToolbarPrimitivesComponent, useDisabledToolbarItem, useToolbarPress } from "./primitives";
 import { ToolbarSyncStatus } from "./save-status";

@@ -4,8 +4,8 @@ import { useUiLocale } from '../../ui-locale.ts';
 import {
   type Dynamic,
 } from "../../runtime-types";
-import { Button } from "../../cds/button/button";
-import { Icon } from "../../cds/components/icon";
+import { Button } from "@minedesign/cds/button/button";
+import { Icon } from "@minedesign/cds/components/icon";
 import { load_react_jsx_runtime } from "../../dependencies";
 import { AccessibilityAnnouncerLimit } from "../accessibility/announcer";
 import { joinClassNames } from "../chrome/overlay-state";

@@ -1,8 +1,8 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import type * as React from "react";
-import { Button } from "../../cds/button/button";
-import { cn } from "../../cds/theme/class-names";
+import { Button } from "@minedesign/cds/button/button";
+import { cn } from "@minedesign/cds/theme/class-names";
 import { formatCssNumber, getFineUnitStep, parseCssNumber, roundCssNumber } from "../css/values";
 import { jsxMediaPlaybackControls, PropertiesInheritedFieldMixedAlias, PropertiesInheritedFieldValueAlias } from "../media/playback-controls";
 import { inheritedFieldForEdit, inheritedFieldsDescription, inheritedFieldsDisabledReason } from "./inherited-field";

@@ -1,7 +1,7 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../../ui-locale.ts';
 import type * as React from "react";
-import { ComponentsCollapsibleRootTriggerPanelConfig } from "../../cds/components/collapsible";
+import { ComponentsCollapsibleRootTriggerPanelConfig } from "@minedesign/cds/components/collapsible";
 import { joinClassNames } from "../chrome/overlay-state";
 import { reactForPropertyRow } from "../inspector/context-part-2";
 import { EditorIcon, isNestedPropertyControl, propertyGutterClassName, secondaryIconButtonClassName, PropertyActions, type PropertyActionItem } from "./primitives";

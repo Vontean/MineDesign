@@ -4,9 +4,9 @@ import { uiMessage } from '@minedesign/contracts/ui-messages';
 import {
   type Dynamic,
 } from "../../runtime-types";
-import { Button } from "../../cds/button/button";
-import { ComponentsRadioGroupAssignValue } from "../../cds/components/radio-group";
-import { DialogDialogRootTriggerPopupConfig } from "../../cds/dialog/dialog";
+import { Button } from "@minedesign/cds/button/button";
+import { ComponentsRadioGroupAssignValue } from "@minedesign/cds/components/radio-group";
+import { DialogDialogRootTriggerPopupConfig } from "@minedesign/cds/dialog/dialog";
 import { reactCodeDesignColorTokens } from "../code/design-color-tokens";
 import { CdsIsland } from "../../platform/cds-island";
 

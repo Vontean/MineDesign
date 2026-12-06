@@ -6,7 +6,7 @@ import {
 } from "../runtime-types";
 import { fitArtboardsLabel } from "./design-canvas/messages";
 import { CanvasZoomControl } from "./zoom";
-import { Icon } from "../cds/components/icon";
+import { Icon } from "@minedesign/cds/components/icon";
 import { ChromeSkeleton, ChromeTextSkeleton, DocumentLoadGate } from "../editor/chrome/loading";
 import { reactChromeTheme as React } from "../editor/chrome/theme";
 import { SessionStripPopover } from "../editor/session-strip/popover";

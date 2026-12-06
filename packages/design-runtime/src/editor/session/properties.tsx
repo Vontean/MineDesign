@@ -13,7 +13,7 @@ import { TypographyStyleSelect } from "../typography/style-select";
 import { TypographyVariantSelect } from "../typography/style-select";
 import { VideoSeekControl } from "../media/playback-controls";
 import { ViewOnlyYouCanInspectThisMessage } from "../outline/annotations";
-import { cn } from "../../cds/theme/class-names";
+import { cn } from "@minedesign/cds/theme/class-names";
 import { expandCssDeclarations } from "../css/shorthand";
 import { findPreviewMediaElement } from "../media/playback-controls";
 import { formatPickerText } from "../picker/bridge";

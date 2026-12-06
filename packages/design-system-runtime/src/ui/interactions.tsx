@@ -18,7 +18,7 @@ import type {
 import {
   lucideIcons,
   lucideRotations,
-} from "../../../design-runtime/src/cds/components/lucide-icons";
+} from "@minedesign/cds/components/lucide-icons";
 import { clsx, extendTailwindMerge, initializeNpmDependency, loadJsxNamespace, loadReactNamespace, validators } from "../dependencies";
 import { initializeOnce, toModuleNamespace } from "../module-helpers";
 import { asElement, createSafeMutationObserver, getResizeObserverConstructor, getSheetAvailableHeight, getSheetFrameHeight, getSheetMinimumHeight, getSheetPopupStyle, getSheetPositionerStyle, hasEditableSheetContent, inertElementProps, initializeAdaptiveSheets, initializeAndroidCloseWatcher, initializeDocumentFont, initializeElementAccess, initializeEventCallbacks, initializeFeatureFlags, initializeIconSupport, initializeInputDismissalTracking, initializeIsomorphicLayoutEffect, initializePresentationMode, initializeSafeObservers, initializeSheetDrag, initializeSheetStyles, initializeThemeTokenManifest, initializeVisualKeyboard, isEditableElement, MAX_SHEET_HEIGHT_CSS, MAX_SHEET_HEIGHT_FRACTION, MIN_SHEET_HEIGHT_CSS, MIN_SHEET_HEIGHT_FRACTION, resetSheetDragStyle, SHEET_CONTROL_HELD_ATTRIBUTE, SHEET_COVERED_ATTRIBUTE, SHEET_PRESSED_ATTRIBUTE, SHEET_SCROLL_ATTRIBUTE, sheetContentCanGrow, sheetCoverContext, sheetFrameContext, sheetParentContext, themeTokenManifest, trackInputForElement, useAndroidCloseWatcher, useDocumentFont, useEventCallback, useFeatureFlagAttribute, useIsomorphicLayoutEffect, useSheetDrag, useSheetState } from "./foundation";

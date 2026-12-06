@@ -4,9 +4,9 @@ import { uiMessage } from '@minedesign/contracts/ui-messages';
 import {
   type Dynamic,
 } from "../../runtime-types";
-import { ComponentsSkeletonAssignValue } from "../../cds/components/skeleton";
-import { Spinner } from "../../cds/components/spinner";
-import { TextLink } from "../../cds/components/text-link";
+import { ComponentsSkeletonAssignValue } from "@minedesign/cds/components/skeleton";
+import { Spinner } from "@minedesign/cds/components/spinner";
+import { TextLink } from "@minedesign/cds/components/text-link";
 import { defaultClearMs as announcerClearMs } from "../accessibility/announcer";
 import { joinClassNames } from "./overlay-state";
 import { jsxForDocumentLoadGate, reactForDocumentLoadGate } from "../session-strip/reveal";

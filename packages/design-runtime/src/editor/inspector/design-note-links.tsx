@@ -1,8 +1,8 @@
 import { uiMessage } from "@minedesign/contracts/ui-messages";
 import { useUiLocale } from "../../ui-locale.ts";
-import { Button } from "../../cds/button/button";
-import { Icon } from "../../cds/components/icon";
-import { PopoverPopup, PopoverRoot, PopoverTrigger } from "../../cds/popover/popover";
+import { Button } from "@minedesign/cds/button/button";
+import { Icon } from "@minedesign/cds/components/icon";
+import { PopoverPopup, PopoverRoot, PopoverTrigger } from "@minedesign/cds/popover/popover";
 import { setDesignNoteLinkPreview } from "../../platform/design-notes";
 import { reactChromeTheme as React } from "../chrome/theme";
 import { PropertySection } from "../properties/section";

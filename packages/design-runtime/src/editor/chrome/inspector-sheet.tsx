@@ -4,8 +4,8 @@ import { useUiLocale } from '../../ui-locale.ts';
 import {
   type Dynamic,
 } from "../../runtime-types";
-import { initializeCdsIndex } from "../../cds/index";
-import { cn } from "../../cds/theme/class-names";
+import { initializeCdsIndex } from "@minedesign/cds/index";
+import { cn } from "@minedesign/cds/theme/class-names";
 import { load_react, load_react_jsx_runtime, npm_useMediaQuery_Wpt } from "../../dependencies";
 import { ChromeScrollbarLabel, FloatingScrollbar } from "./scrollbar";
 import { reactCodeInspectorCodePanel } from "../code/inspector-code-panel";

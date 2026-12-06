@@ -4,11 +4,11 @@ import { useUiLocale } from '../ui-locale.ts';
 import {
   type Dynamic,
 } from "../runtime-types";
-import { Surface } from "../cds/components/surface";
-import { TextInput } from "../cds/components/text-input";
-import { initializeCdsIndex } from "../cds/index";
-import { CdsRoot } from "../cds/theme/root";
-import { TooltipGroup } from "../cds/tooltip/tooltip";
+import { Surface } from "@minedesign/cds/components/surface";
+import { TextInput } from "@minedesign/cds/components/text-input";
+import { initializeCdsIndex } from "@minedesign/cds/index";
+import { CdsRoot } from "@minedesign/cds/theme/root";
+import { TooltipGroup } from "@minedesign/cds/tooltip/tooltip";
 import { load_react, load_react_jsx_runtime } from "../dependencies";
 import { editableElementSelector } from "../editor/chrome/focus";
 import { findDirectionShortcut, isFindShortcut, McFindAttribute, registerFindOwner } from "../editor/keyboard/find";

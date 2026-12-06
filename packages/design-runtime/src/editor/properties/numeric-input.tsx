@@ -1,7 +1,7 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../../ui-locale.ts';
 import type * as React from "react";
-import { NumberInput } from "../../cds/components/selection-ring";
+import { NumberInput } from "@minedesign/cds/components/selection-ring";
 import { announce } from "../accessibility/announcer";
 import { joinClassNames } from "../chrome/overlay-state";
 import { DecreaseValue, IncreaseValue, invalidNumericValueMessage, MixedValue } from "../color/contrast-copy";

@@ -1,5 +1,5 @@
 import type * as React from "react";
-import { Icon } from "../../cds/components/icon";
+import { Icon } from "@minedesign/cds/components/icon";
 import { PropertiesTooltipColorGradientConfig, type PropertiesTooltipIcon } from "./tooltip";
 import * as reactForToolSegmentOption from "react";
 

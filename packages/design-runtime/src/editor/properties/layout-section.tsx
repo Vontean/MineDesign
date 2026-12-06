@@ -1,8 +1,8 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import type * as React from "react";
-import { Button, Button as Button_r } from "../../cds/button/button";
-import { cn } from "../../cds/theme/class-names";
+import { Button, Button as Button_r } from "@minedesign/cds/button/button";
+import { cn } from "@minedesign/cds/theme/class-names";
 import { parseEqualGridColumns, serializeEqualGridColumns } from "../css/grid";
 import { parseCssTransform, serializeCssTransform } from "../css/transforms";
 import { parseCssNumber } from "../css/values";

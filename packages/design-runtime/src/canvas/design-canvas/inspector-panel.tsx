@@ -12,7 +12,7 @@ import {
 import { selectionFromArtboards } from "../../editor/selection/canvas-selection";
 import { hasBlockingEditorOverlay } from "../../editor/text/typing-target";
 import { ToolbarPrimitivesComponent } from "../../editor/toolbar/primitives";
-import { Icon } from "../../cds/components/icon";
+import { Icon } from "@minedesign/cds/components/icon";
 import type { Dynamic } from "../../runtime-types";
 
 type Ref<T> = { current: T };
