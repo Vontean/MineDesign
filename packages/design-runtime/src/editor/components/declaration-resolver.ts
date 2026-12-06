@@ -1,10 +1,30 @@
-/** Restored application module; prepare first, initialize in original order. */
+/** 通过类型声明推断组件属性，并把组件名映射到候选类型名。 */
 import {
-  type Dynamic,
-} from "../../runtime-types";
-import { ComponentsTypeInferenceLimit, maxReferenceDepth as typeInferenceMaxDepth, reservedPropNames, ComponentsTypeInferenceTextsRsConfig, inferJSDocDefault, isValidTypeDeclarationName, TYPE_INFERENCE_OVER_BUDGET, TypeDeclarationResolver, typeExpressionReferences } from "./type-inference";
+  ComponentsTypeInferenceLimit,
+  maxReferenceDepth as typeInferenceMaxDepth,
+  reservedPropNames,
+  ComponentsTypeInferenceTextsRsConfig,
+  inferJSDocDefault,
+  isValidTypeDeclarationName,
+  TYPE_INFERENCE_OVER_BUDGET,
+  TypeDeclarationResolver,
+  typeExpressionReferences,
+} from "./type-inference";
+import type { InferredType, TypeMember } from "./type-inference";
 
 import { set_ComponentsTypeInferenceTextsRsConfig, set_typeInferenceIncomplete } from "./type-inference";
+
+/** 一个可编辑的推断属性。 */
+export interface InferredProp {
+  name: string;
+  kind: InferredType["kind"];
+  options?: string[];
+  numeric?: boolean;
+  withBool?: boolean;
+  typeName?: string;
+  default?: unknown;
+  required?: boolean;
+}
 
 const ComponentsDeclarationResolverNameTypeValueValues = [
   "name",
@@ -14,42 +34,44 @@ const ComponentsDeclarationResolverNameTypeValueValues = [
 ];
 const ComponentsDeclarationResolverDelayMs = 2e3;
 const ComponentsDeclarationResolverLimit = 256;
-const ComponentsDeclarationResolverElementCache = new WeakMap();
+const ComponentsDeclarationResolverElementCache = new WeakMap<Record<string, string>, Map<string, string[]>>();
 
-function getTypeDeclarationResolver(items?: Dynamic): Dynamic {
+/** 同一批源码再次推断时复用上次的解析器；否则新建并记为最近一次。 */
+function getTypeDeclarationResolver(items: string[]): TypeDeclarationResolver {
   if (
     ComponentsTypeInferenceTextsRsConfig !== null &&
     ComponentsTypeInferenceTextsRsConfig.texts.length ===
       items.length &&
     ComponentsTypeInferenceTextsRsConfig.texts.every(
-      (text?: string, index?: Dynamic): Dynamic =>
+      (text: string, index: number): boolean =>
         text === items[index],
     )
   )
     return ComponentsTypeInferenceTextsRsConfig.rs.reuse();
-  let resolver: Dynamic = new TypeDeclarationResolver(items);
+  let resolver = new TypeDeclarationResolver(items);
   set_ComponentsTypeInferenceTextsRsConfig({
     texts: items,
     rs: resolver,
   });
   return resolver;
 }
+/** 从源码里推断某个组件的可编辑属性；工作量超预算时返回空并标记 incomplete。 */
 function inferComponentProps(
-  componentName?: Dynamic,
-  sourceTexts?: Dynamic,
-  inferOptions?: Dynamic,
-): Dynamic {
+  componentName: string,
+  sourceTexts: string[],
+  inferOptions?: { keep: readonly string[] },
+): InferredProp[] {
   set_typeInferenceIncomplete(false);
-  let nonEmptyTexts: Dynamic = sourceTexts.filter(
-    (text: string): Dynamic => typeof text == "string" && text !== "",
+  let nonEmptyTexts = sourceTexts.filter(
+    (text: string): boolean => typeof text == "string" && text !== "",
   );
   if (!isValidTypeDeclarationName(componentName) || nonEmptyTexts.length === 0)
     return [];
-  let keptNames: Dynamic = new Set(inferOptions?.keep),
-    entries: Dynamic = new Map(),
-    visitedTypes: Dynamic = new Set(),
-    resolver: Dynamic = getTypeDeclarationResolver(nonEmptyTexts),
-    collectTypeProps: Dynamic = (typeName?: Dynamic, depth?: Dynamic): Dynamic => {
+  let keptNames = new Set(inferOptions?.keep),
+    entries = new Map<string, InferredProp>(),
+    visitedTypes = new Set<string>(),
+    resolver = getTypeDeclarationResolver(nonEmptyTexts),
+    collectTypeProps = (typeName: string, depth: number): void => {
       if (
         depth > typeInferenceMaxDepth ||
         visitedTypes.has(typeName) ||
@@ -57,19 +79,19 @@ function inferComponentProps(
       )
         return;
       visitedTypes.add(typeName);
-      let declaration: Dynamic = resolver.decl(typeName);
+      let declaration = resolver.decl(typeName);
       if (
         declaration === null ||
         declaration.kind === "const" ||
         declaration.kind === "enum"
       )
         return;
-      let bodies: Dynamic =
+      let bodies =
         declaration.kind === "interface"
           ? [declaration.body]
           : resolver.heads(declaration.head);
-      for (let body of bodies as Dynamic)
-        for (let member of resolver.members(body) as Dynamic) {
+      for (let body of bodies as string[])
+        for (let member of resolver.members(body) as TypeMember[]) {
           resolver.tick();
           if (entries.size >= ComponentsTypeInferenceLimit) break;
           if (
@@ -80,9 +102,9 @@ function inferComponentProps(
             /^\s*never\s*$/.test(member.type)
           )
             continue;
-          let resolvedType: Dynamic = resolver.resolve(member.type, 0);
+          let resolvedType = resolver.resolve(member.type, 0);
           if (resolvedType === null) continue;
-          let entry: Dynamic = entries.get(member.name);
+          let entry = entries.get(member.name);
           if (
             entry !== undefined &&
             !(
@@ -92,7 +114,7 @@ function inferComponentProps(
             )
           )
             continue;
-          let state: Dynamic = {
+          let state: InferredProp = {
             name: member.name,
             kind: resolvedType.kind,
           };
@@ -100,7 +122,7 @@ function inferComponentProps(
           resolvedType.numeric === true && (state.numeric = true);
           resolvedType.withBool === true && (state.withBool = true);
           resolvedType.typeName !== undefined && (state.typeName = resolvedType.typeName);
-          let defaultValue: Dynamic = inferJSDocDefault(
+          let defaultValue = inferJSDocDefault(
             member.doc,
             resolvedType,
           );
@@ -111,39 +133,41 @@ function inferComponentProps(
       resolver.charge(declaration.head.length);
       for (let referencedType of typeExpressionReferences(
         declaration.head,
-      ) as Dynamic)
+      ) as string[])
         collectTypeProps(referencedType, depth + 1);
     };
   try {
     collectTypeProps(componentName + "Props", 0);
-  } catch (error: Dynamic) {
+  } catch (error) {
     set_ComponentsTypeInferenceTextsRsConfig(null);
     if (error !== TYPE_INFERENCE_OVER_BUDGET) throw error;
     set_typeInferenceIncomplete(true);
     return [];
   }
-  let items: Dynamic = [...entries.values()];
+  let items = [...entries.values()];
   items.sort(
-    (first?: Dynamic, second?: Dynamic): Dynamic =>
+    (first: InferredProp, second: InferredProp): number =>
       first.name === "children" ? -1 : second.name === "children" ? 1 : 0,
   );
   return items;
 }
-function filterEditableInferredProps(props?: Dynamic) {
+/** 去掉 children、非法属性名与会撞上 Object.prototype 的属性。 */
+function filterEditableInferredProps(props: InferredProp[]): InferredProp[] {
   return props.filter(
-    (prop?: Dynamic): Dynamic =>
+    (prop: InferredProp): boolean =>
       prop.name !== "children" &&
       /^[a-z_][\w.-]*$/.test(prop.name) &&
       !(prop.name in Object.prototype),
   );
 }
+/** 依次尝试候选类型名，返回第一个推断出可编辑属性的结果。 */
 function inferPropsFromDeclarations(
-  componentNames?: Dynamic,
-  sourceTexts?: Dynamic,
-  keptNames?: Dynamic,
-) {
+  componentNames: readonly string[],
+  sourceTexts: string[],
+  keptNames: readonly string[],
+): InferredProp[] {
   try {
-    for (let componentName of componentNames as Dynamic) {
+    for (let componentName of componentNames) {
       let props = filterEditableInferredProps(
         inferComponentProps(componentName, sourceTexts, {
           keep: keptNames,
@@ -154,13 +178,15 @@ function inferPropsFromDeclarations(
   } catch {}
   return [];
 }
-function componentTypeCandidates(componentName?: Dynamic) {
+/** 从点分组件名生成要尝试的 Props 类型名；没有点分路径时返回空。 */
+function componentTypeCandidates(componentName: string): string[] {
   let nameParts = componentName.split(".").slice(1);
   if (nameParts.length === 0) return [];
   let lastPart = nameParts[nameParts.length - 1];
   return [...new Set([nameParts.join(""), lastPart, lastPart + "Root"])];
 }
-function typeExpressionTooDeep(items?: Dynamic) {
+/** 类型源码的括号嵌套是否超过预算。 */
+function typeExpressionTooDeep(items: string): boolean {
   let nestingDepth = 0;
   for (let position = 0; position < items.length; position++) {
     let charCode = items.charCodeAt(position);
