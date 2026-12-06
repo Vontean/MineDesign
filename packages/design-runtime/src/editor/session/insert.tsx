@@ -720,7 +720,7 @@ export async function insertImageFilesIntoArtboard(deps: InsertImageFilesIntoArt
         let failedCount: Dynamic = await insertUploadedFiles({
           files: files,
           targets: insertedElements,
-          upload: (file: string): Dynamic =>
+          upload: (file: File): Dynamic =>
             uploadDesignFile(deps.projectPath, deps.fileDirectory, file),
           preview: (file: string): Dynamic =>
             previewPromises[files.indexOf(file)] ??
@@ -945,7 +945,7 @@ interface UploadReplacementImageDependencies {
 }
 
 /** 替换选中图片时运行：把用户选择的文件上传到作品目录，多选时统一改 src，单选时替换图片并记录撤销、推送实时模型；上传失败时提示。 */
-export async function uploadReplacementImage(deps: UploadReplacementImageDependencies, file: string): Promise<Dynamic> {
+export async function uploadReplacementImage(deps: UploadReplacementImageDependencies, file: File): Promise<Dynamic> {
         let current: Dynamic = deps.selectionRef.current;
         if (!current || deps.readOnlyRef.current || current.name !== deps.rootName)
           return;

@@ -2548,7 +2548,7 @@ function DesignEditorSession({
       new WeakMap(),
     ),
     uploadSelectedImageReplacement: Dynamic = (0, React.useCallback)(
-      (file: string): Dynamic => uploadReplacementImage({
+      (file: File): Dynamic => uploadReplacementImage({
         get fileDirectory() { return fileDirectory; },
         get incrementSessionEpoch() { return incrementSessionEpoch; },
         get markModelDirty() { return markModelDirty; },
