@@ -123,8 +123,6 @@ import { installEditorKeyboardShortcuts } from "./editor/keyboard/shortcuts";
 import { installEditorLinksNavigation } from "./editor/links/navigation";
 import { installEditorNotesInlineMarkdown } from "./editor/notes/inline-markdown";
 import { installEditorNotesBlocks } from "./editor/notes/blocks";
-import { installEditorNotesDom } from "./editor/notes/dom";
-import { installEditorNotesFormatting } from "./editor/notes/formatting";
 import { installEditorStyleSchemaNodeTypes } from "./editor/style-schema/node-types";
 import { installEditorStyleSchemaValues } from "./editor/style-schema/values";
 import { installEditorStyleSchemaValidation } from "./editor/style-schema/validation";
@@ -500,8 +498,6 @@ export function createDesignRuntime(
     installEditorLinksNavigation(),
     installEditorNotesInlineMarkdown(),
     installEditorNotesBlocks(),
-    installEditorNotesDom(),
-    installEditorNotesFormatting(),
     installEditorStyleSchemaNodeTypes(),
     installEditorStyleSchemaValues(),
     installEditorStyleSchemaValidation(),
