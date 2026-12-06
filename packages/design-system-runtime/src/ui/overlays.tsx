@@ -46,8 +46,9 @@ import { accentColorNames, initializeOnce, toModuleNamespace } from "../module-h
 import { asElement, useOptionalStableCallback, useStableCallback } from "@minedesign/cds/hooks/stable-callback";
 import { observeDocumentInput } from "@minedesign/cds/dom/input-observation";
 import { useIsomorphicLayoutEffect } from "@minedesign/cds/hooks/layout-effect";
-import { createSafeMutationObserver, featureFlagContext, getCoarsePointerSnapshot, initializeAccentColors, initializeAdaptiveSheets, initializeCoarsePointerStores, initializeDocumentFont, initializeElementAccess, initializeFeatureFlags, initializeReducedMotion, initializeSafeObservers, isEditableElement, isReducedMotion, mergeFeatureFlagNames, sheetFrameContext, subscribeCoarsePointer, useDocumentFont, useFeatureFlagAttribute } from "./foundation";
+import { featureFlagContext, getCoarsePointerSnapshot, initializeAccentColors, initializeAdaptiveSheets, initializeCoarsePointerStores, initializeDocumentFont, initializeElementAccess, initializeFeatureFlags, initializeReducedMotion, initializeSafeObservers, isEditableElement, isReducedMotion, mergeFeatureFlagNames, sheetFrameContext, subscribeCoarsePointer, useDocumentFont, useFeatureFlagAttribute } from "./foundation";
 import { LinkRouterContext, useLinkRouter } from "@minedesign/cds/links";
+import { ColorModeContext as colorModeStoreContext, createColorModeStore, useColorMode, type ColorModeStore } from "@minedesign/cds/theme/root";
 import { blurWithSafeRelatedTarget, cn, getOverlayOwnerAncestors, initializeClassNames, initializeExperimentalTheme, initializeKeyboardContextMenuFocus, initializeMenuContexts, initializeMenuScrollContent, initializeMergedRefs, initializeSafeBlur, initializeTextEntrySelector, initializeTranslations, menuRootIdentityContext, MenuScrollContent, registerOverlayOwner, TEXT_ENTRY_SELECTOR, themeStoreContext, translationContext, useExperimentalThemeStore, useKeyboardContextMenuInitialFocus, useMergedRefs } from "./interactions";
 
 var overlayOwnerResolvers: WeakMap<Element, () => FocusableElement | null>;
@@ -346,17 +347,6 @@ var densitySizeIndices: Record<Density, number>;
 var controlSizeOffsets: Partial<Record<ControlSize, number>>;
 var densityContext: React.Context<Density>;
 var portalDensityContext: React.Context<Density>;
-var colorModeStoreContext: React.Context<Layers.ColorModeStore | undefined>;
-var defaultColorModeStore: Layers.ColorModeStore;
-const DARK_COLOR_SCHEME_QUERY: string = "(prefers-color-scheme: dark)";
-const normalizeColorMode: (
-  mode: string | null | undefined,
-) => Layers.ConfiguredColorMode | undefined = (mode: string | null | undefined) =>
-  mode === "dark" || mode === "light"
-    ? mode
-    : mode === "auto" || mode === "system"
-      ? "system"
-      : undefined;
 var platformContext: React.Context<Layers.CdsPlatform | undefined>;
 var fontContext: React.Context<Layers.CdsFont | undefined>;
 var monospaceFontContext: React.Context<string | null | undefined>;
@@ -403,35 +393,6 @@ const initializeCdsRoot: () => void = initializeOnce(() => {
       };
       densityContext = reactCdsRoot.createContext<Density>("comfortable");
       portalDensityContext = densityContext;
-      colorModeStoreContext = reactCdsRoot.createContext<
-        Layers.ColorModeStore | undefined
-      >(undefined);
-      defaultColorModeStore = {
-        setElement: () => {
-          return;
-        },
-        subscribe: () => () => {
-          return;
-        },
-        getSnapshot: (): undefined => {
-          return;
-        },
-        getServerSnapshot: (): undefined => {
-          return;
-        },
-        getAttrSnapshot: (): undefined => {
-          return;
-        },
-        getServerAttrSnapshot: (): undefined => {
-          return;
-        },
-        getSettingSnapshot: (): undefined => {
-          return;
-        },
-        getServerSettingSnapshot: (): undefined => {
-          return;
-        },
-      };
       platformContext = reactCdsRoot.createContext<
         Layers.CdsPlatform | undefined
       >(undefined);
@@ -1918,167 +1879,11 @@ function getDensitySizeIndex(density: Density, size?: ControlSize): number {
     }
   }
 }
-function createColorModeStore(
-  configuredMode: Layers.ConfiguredColorMode | undefined,
-): Layers.ColorModeStore {
-  let element: HTMLElement | null = null,
-    inheritedModeAttribute =
-      configuredMode === undefined && typeof document !== "undefined"
-        ? document.documentElement.getAttribute("data-mode")
-        : null,
-    getSetting = () =>
-      configuredMode ?? normalizeColorMode(inheritedModeAttribute),
-    modeFromDarkPreference = (prefersDark: boolean): ColorMode =>
-      prefersDark ? "dark" : "light",
-    colorSchemeMedia: MediaQueryList | undefined,
-    systemColorMode: ColorMode | undefined,
-    initialized = false,
-    initialize = () => {
-      if (initialized) {
-        return;
-      }
-      initialized = true;
-      colorSchemeMedia =
-        configuredMode !== "light" &&
-        configuredMode !== "dark" &&
-        typeof window !== "undefined" &&
-        typeof window.matchMedia === "function"
-          ? window.matchMedia(DARK_COLOR_SCHEME_QUERY)
-          : undefined;
-      systemColorMode = colorSchemeMedia
-        ? modeFromDarkPreference(colorSchemeMedia.matches)
-        : undefined;
-    },
-    readInheritedMode = () => {
-      if (element) {
-        inheritedModeAttribute =
-          element.closest("[data-mode]")?.getAttribute("data-mode") ??
-          (element.isConnected
-            ? null
-            : document.documentElement.getAttribute("data-mode"));
-      }
-    },
-    explicitColorMode = (
-      mode: Layers.ConfiguredColorMode | undefined,
-    ): ColorMode | undefined =>
-      mode === "light" || mode === "dark" ? mode : undefined,
-    listeners = new Set<() => void>(),
-    notify = () => listeners.forEach((listener: () => void) => listener()),
-    changedBeforeSubscription = false,
-    startObserving = () => {
-      let items: (() => void)[] = [];
-      initialize();
-      let value = colorSchemeMedia;
-      if (value) {
-        let callback = () => {
-          systemColorMode = modeFromDarkPreference(value.matches);
-          notify();
-        };
-        value.addEventListener("change", callback);
-        items.push(() => value.removeEventListener("change", callback));
-        let currentSystemMode = modeFromDarkPreference(value.matches);
-        if (currentSystemMode !== systemColorMode) {
-          systemColorMode = currentSystemMode;
-          changedBeforeSubscription = true;
-        }
-      }
-      if (
-        configuredMode === undefined &&
-        typeof MutationObserver !== "undefined"
-      ) {
-        let initialInheritedMode = inheritedModeAttribute;
-        readInheritedMode();
-        if (inheritedModeAttribute !== initialInheritedMode) {
-          changedBeforeSubscription = true;
-        }
-        let modeObserver = createSafeMutationObserver(
-          MutationObserver,
-          () => {
-            let previousInheritedMode = inheritedModeAttribute;
-            readInheritedMode();
-            if (inheritedModeAttribute !== previousInheritedMode) {
-              notify();
-            }
-          },
-        );
-        modeObserver.observe(document.documentElement, {
-          attributes: true,
-          attributeFilter: ["data-mode"],
-          subtree: true,
-        });
-        items.push(() => modeObserver.disconnect());
-      }
-      if (changedBeforeSubscription) {
-        changedBeforeSubscription = false;
-        queueMicrotask(notify);
-      }
-      return () => items.forEach((unsubscribe: () => void) => unsubscribe());
-    },
-    stopObserving: (() => void) | undefined;
-  return {
-    setElement: (nextElement: HTMLElement | null) => {
-      element = nextElement;
-      if (configuredMode === undefined && nextElement !== null) {
-        let value = inheritedModeAttribute;
-        readInheritedMode();
-        if (inheritedModeAttribute !== value && listeners.size === 0) {
-          changedBeforeSubscription = true;
-        }
-        notify();
-      }
-    },
-    subscribe: (listener: () => void) => {
-      if (listeners.size === 0) {
-        stopObserving = startObserving();
-      }
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-        if (listeners.size === 0) {
-          stopObserving?.();
-          stopObserving = undefined;
-        }
-      };
-    },
-    getSnapshot: () => {
-      initialize();
-      return explicitColorMode(getSetting()) ?? systemColorMode;
-    },
-    getServerSnapshot: () => explicitColorMode(configuredMode),
-    getAttrSnapshot: () => {
-      initialize();
-      if (configuredMode !== undefined) {
-        return (
-          explicitColorMode(configuredMode) ??
-          systemColorMode ??
-          configuredMode
-        );
-      } else {
-        return undefined;
-      }
-    },
-    getServerAttrSnapshot: () => configuredMode,
-    getSettingSnapshot: () => getSetting(),
-    getServerSettingSnapshot: () => configuredMode,
-  };
-}
 function usePageBackground(): string | undefined {
   return reactCdsRoot.useContext(pageBackgroundContext);
 }
 function useDensity(): Density {
   return reactCdsRoot.useContext(densityContext);
-}
-function useResolvedColorMode(): ColorMode {
-  return useColorMode() ?? "light";
-}
-function useColorMode(): ColorMode | undefined {
-  let value =
-    reactCdsRoot.useContext(colorModeStoreContext) ?? defaultColorModeStore;
-  return reactCdsRoot.useSyncExternalStore(
-    value.subscribe,
-    value.getSnapshot,
-    value.getServerSnapshot,
-  );
 }
 function usePlatform(): Layers.CdsPlatform | undefined {
   return reactCdsRoot.useContext(platformContext) ?? "web";
@@ -2234,7 +2039,7 @@ function CdsRoot({
     inheritedColorModeStore = ownsColorModeStore
       ? undefined
       : parentColorModeStore,
-    colorModeStore: Layers.ColorModeStore;
+    colorModeStore: ColorModeStore;
   if (inheritedColorModeStore !== undefined) {
     colorModeStore = inheritedColorModeStore;
   } else if (colorModeState !== null && colorModeState.mode === mode) {
@@ -2389,14 +2194,10 @@ export {
   CdsRoot,
   classifyOpenInputType,
   closestWithinElement,
-  colorModeStoreContext,
   controlSizeOffsets,
-  createColorModeStore,
   createOverlayStack,
   createPassiveOpenState,
-  DARK_COLOR_SCHEME_QUERY,
   declinesInitialFocus,
-  defaultColorModeStore,
   densityContext,
   densityOverrideContext,
   densitySizeIndices,
@@ -2473,7 +2274,6 @@ export {
   modalInertRefCounts,
   monospaceFontContext,
   naturalImageTilesContext,
-  normalizeColorMode,
   opaqueTintOverrides,
   OPEN_OVERLAY_SELECTOR_VQ5,
   OVERLAY_ATTRIBUTE,
@@ -2528,7 +2328,6 @@ export {
   useCaptureOverlayOpener,
   useCdsLocale,
   useClickToFocus,
-  useColorMode,
   useDensity,
   useFont,
   useMenuOpenerRef,
@@ -2545,7 +2344,6 @@ export {
   usePlatform,
   usePortalContainer,
   useRegisterInnerOverlay,
-  useResolvedColorMode,
   useRootElement,
   useRootWindow,
   usesImmediateModalRelease,

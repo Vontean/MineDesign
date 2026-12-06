@@ -13,7 +13,8 @@ import { designSystemShortcutVariants } from "@minedesign/cds/editor-variants/sh
 import { Counter } from "@minedesign/cds/components/counter";
 import { Button } from "./buttons";
 import { Icon } from "./interactions";
-import { CdsRoot, surfaceBackgroundContext, useResolvedColorMode } from "./overlays";
+import { CdsRoot, surfaceBackgroundContext } from "./overlays";
+import { useResolvedColorMode } from "@minedesign/cds/theme/root";
 import { TEXT_EDITABLE_SELECTOR, ToolbarTooltipSideContext } from "./property-focus";
 import { joinClassNames } from "./property-icons";
 import { COARSE_POINTER_QUERY, useCoarsePointer } from "./select";
