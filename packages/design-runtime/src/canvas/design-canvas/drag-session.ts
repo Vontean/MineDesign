@@ -1,11 +1,11 @@
 import { uiMessage } from "@minedesign/contracts/ui-messages";
-import { reactChromeTheme as React } from "../../editor/chrome/theme";
+import { useCallback, useRef, useState } from "react";
 import { canFreezeSinglePaste, pastedElementGeometry } from "../../editor/insert/drop-targets";
-import type { Dynamic } from "../../runtime-types";
 import { randomSessionToken } from "../working-state";
 import type { ProjectFiles } from "../../preview/asset-rewriting";
 import type { RuntimeAssets } from "../../preview/runtime-loading";
-import type { CanvasManifest } from "../manifest-history";
+import type { BoardSelection, CanvasSelection } from "../../editor/selection/canvas-selection";
+import type { CanvasAnnotation as ManifestAnnotation, CanvasManifest } from "../manifest-history";
 import { annotationToElementHtml } from "./annotations";
 import {
   dropCanvasObjectIntoArtboard,
@@ -16,86 +16,73 @@ import {
 import { buildDragGhostPreview } from "./drag-ghost";
 import { requestDropPlanPreview, trackObjectHoverOverArtboard } from "./drag-hover";
 import type { Artboard } from "../../contracts/canvas";
+import type {
+  CanvasObjectDropDrag,
+  CommitResult,
+  DragArtboardEntry,
+  DragGhost,
+  DragHoverSession,
+  DragPreviewState,
+  DragStart,
+  ElementDragSource,
+  FrameDrag,
+  HoverableArtboard,
+  InlineHistoryKeeper,
+  RecordManifestHistory,
+  Ref,
+} from "./drag-types";
+
+/** 一个画布对象（说明或无框画板）的拖动数据。 */
+type DraggedObject = { file?: string; note?: string };
+
+/** 从元素拖动进入画板拖动时，画板元素的操作与序列化入口。 */
+interface CanvasDragEntry extends DragArtboardEntry {}
 
 /**
  * 画板与画布对象的拖动会话：拖动状态、悬停落点、落点历史（含 3.5 秒撤销超时）与清理。
  *
  * deps 按 project / target / session / history / document / selection / feedback 分组；
  * 每项都是 getter，保证惰性读取（入口里声明靠后的函数和 ref 在事件触发时才取值）。
- * hostGesturingRef 属于更广的宿主手势状态，由入口持有并经 session.hostGesturing 传入。
  */
-type Ref<T> = { current: T };
-
-/** 画板槽位对外暴露的拖动与序列化能力（只列出本会话用到的）。 */
-interface ArtboardDragEntry {
-  dropPlanClear(token: string): void;
-  moveHost(token: string, mode: "open" | "close"): Promise<boolean>;
-  renderDefaults(): Promise<unknown>;
-  serializeSelection(tids: number[], options: { bakeProps: boolean; vals: unknown }): string | null;
-  hostDrag(action: string, gestureKey: string): void;
-  pieceContent(): unknown;
-  describeTids(tids: number[]): { kind: string }[];
-}
-
-/** 悬停命中的画板：frameless 画板只有在激活时才接收悬停。 */
-interface HoverableArtboard {
-  file: string;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  frameless?: boolean;
-}
-
-/** 可撤销历史的读写口：落点撤销需要读取栈顶并执行 undo。 */
-interface InlineHistoryKeeper {
-  headBound(direction: "undo" | "redo"): unknown;
-  busy(): boolean;
-  undo(): string;
-  clearRedo(): void;
-}
-
-/** useCanvasDragSession 的依赖：每个字段都是 getter，由入口按需读取。 */
 export interface CanvasDragSessionDependencies {
-  /** assets 只透传给拖动预览；doc 供预览读取项目文件，也透传给落点提交。 */
   project: { assets: RuntimeAssets; doc: { content(): { files: ProjectFiles } } };
   target: {
-    artboardEntries: Ref<Map<string, ArtboardDragEntry>>;
+    artboardEntries: Ref<ReadonlyMap<string, CanvasDragEntry>>;
     pageContents: Ref<{ artboards: HoverableArtboard[] }>;
     activeArtboard: Ref<string | null>;
     playingFile: Ref<string | null>;
     fullscreenActive: Ref<boolean>;
     focusedFile: Ref<string | null>;
     getArtboardTitle: (fileKey: string) => string;
-    componentName: (file: string) => unknown;
-    recordDropTarget: (...args: unknown[]) => unknown;
+    componentName: (file: string) => string | null;
+    recordDropTarget: (file: string) => void;
   };
   session: {
     pendingSelectionCommands: Ref<number>;
     waitForBoundOperation: (key: unknown) => Promise<unknown>;
-    runSelectionCommand: (timeoutMs: number) => unknown;
+    runSelectionCommand: (timeoutMs: number) => () => void;
     hostGesturing: Ref<boolean>;
   };
   history: {
     inlineHistory: Ref<InlineHistoryKeeper | null>;
-    recordManifestHistory: Ref<(...args: unknown[]) => unknown>;
+    recordManifestHistory: Ref<RecordManifestHistory>;
     runWhenConditionReady: (condition: () => boolean, onReady: () => void, attempts?: number) => void;
   };
   document: {
     manifest: Ref<CanvasManifest>;
     manifestState: CanvasManifest;
-    dropCanvasObject: (travelState: unknown) => Promise<unknown>;
-    deleteCanvasObjects: Ref<(...args: unknown[]) => unknown>;
-    savePageSelection: (pageId?: string) => unknown;
+    dropCanvasObject: (drag: CanvasObjectDropDrag) => Promise<CommitResult>;
+    deleteCanvasObjects: Ref<(selection: BoardSelection, token: string) => boolean>;
+    savePageSelection: (pageId?: string) => { page?: string };
     supportsLoadState: boolean;
     persistManifest: (nextState: CanvasManifest, baseState?: CanvasManifest) => void;
     markArtboardDropped: (file: string) => unknown;
   };
   selection: {
-    current: Ref<{ elements: Map<string, { tids: number[] }> }>;
-    setSelection: (selection: unknown) => void;
-    setShownFrameSelection: (selection: unknown) => void;
-    abandonGesture: (...args: unknown[]) => unknown;
+    current: Ref<CanvasSelection>;
+    setSelection: (selection: CanvasSelection) => void;
+    setShownFrameSelection: (file: string, tids: number[] | null) => void;
+    abandonGesture: () => void;
     clearFramePick: () => void;
   };
   feedback: {
@@ -108,14 +95,14 @@ export interface CanvasDragSessionDependencies {
 
 export function useCanvasDragSession(deps: CanvasDragSessionDependencies) {
   const { project, target, session, history, document: documentDeps, selection, feedback } = deps;
-  const frameDragRef: Dynamic = React.useRef(null);
-  const [dragPreview, setDragPreview]: Dynamic = React.useState(null);
-  const dragGhostRef: Dynamic = React.useRef(null);
-  const describeDragPreview: Dynamic = React.useCallback(
-    (input?: Dynamic, options?: Dynamic, context?: Dynamic, altText?: Dynamic): Dynamic => ({
+  const frameDragRef = useRef<FrameDrag | null>(null);
+  const [dragPreview, setDragPreview] = useState<DragPreviewState | null>(null);
+  const dragGhostRef = useRef<{ key: string; ghost: DragGhost | null } | null>(null);
+  const describeDragPreview = useCallback(
+    (input: DragStart | FrameDrag, x: number, y: number, altText?: boolean): DragPreviewState => ({
       key: input.key,
-      x: options,
-      y: context,
+      x,
+      y,
       label: input.label,
       alt: altText,
       box: input.box,
@@ -123,40 +110,40 @@ export function useCanvasDragSession(deps: CanvasDragSessionDependencies) {
     }),
     [],
   );
-  const prepareDragGhost: Dynamic = React.useCallback(
-    (dragStart: Dynamic) =>
+  const prepareDragGhost = useCallback(
+    (dragStart: DragStart) =>
       buildDragGhostPreview(
-        { assets: project.assets, doc: project.doc, artboardEntriesRef: target.artboardEntries, setDragPreview, dragGhostRef },
+        { assets: project.assets, doc: project.doc, artboardEntriesRef: target.artboardEntries, setDragPreview: (update) => setDragPreview(update as unknown as DragPreviewState | null), dragGhostRef },
         dragStart,
       ),
     [project.doc, project.assets],
   );
-  const [streamDragFile, setStreamDragFile]: Dynamic = React.useState(null);
-  const dragTimerRef: Dynamic = React.useRef(null);
-  const dropInProgressRef: Dynamic = React.useRef(false);
-  const dragHoverSessionRef: Dynamic = React.useRef(null);
-  const closeDragHoverTarget: Dynamic = React.useCallback((input?: Dynamic): Dynamic => {
-    const hoverSession: Dynamic = dragHoverSessionRef.current;
+  const [streamDragFile, setStreamDragFile] = useState<string | null>(null);
+  const dragTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const dropInProgressRef = useRef(false);
+  const dragHoverSessionRef = useRef<DragHoverSession | null>(null);
+  const closeDragHoverTarget = useCallback((keepFile?: string): void => {
+    const hoverSession = dragHoverSessionRef.current;
     if (!hoverSession) return;
-    const hoverTarget: Dynamic = hoverSession.target;
-    if (hoverTarget && hoverTarget.file !== input) {
-      const entry: Dynamic = target.artboardEntries.current.get(hoverTarget.file);
+    const hoverTarget = hoverSession.target;
+    if (hoverTarget && hoverTarget.file !== keepFile) {
+      const entry = target.artboardEntries.current.get(hoverTarget.file);
       entry?.dropPlanClear(hoverSession.token);
       hoverSession.closing.set(
         hoverTarget.file,
         hoverTarget.opened
-          .then((): Dynamic => entry?.moveHost(hoverSession.token, "close"))
-          .catch((): Dynamic => false),
+          .then((): Promise<boolean> => entry?.moveHost(hoverSession.token, "close") ?? Promise.resolve(false))
+          .catch((): false => false),
       );
       hoverSession.target = null;
     }
     hoverSession.pending = null;
   }, []);
-  const startDragHoverSession: Dynamic = React.useCallback(
-    (input?: Dynamic): Dynamic => {
+  const startDragHoverSession = useCallback(
+    (input: DragStart): void => {
       if (dragHoverSessionRef.current?.gestureKey === input.key) return;
       closeDragHoverTarget();
-      const state: Dynamic = {
+      const state: DragHoverSession = {
         gestureKey: input.key,
         token: randomSessionToken(),
         html: null,
@@ -168,14 +155,14 @@ export function useCanvasDragSession(deps: CanvasDragSessionDependencies) {
         pending: null,
       };
       dragHoverSessionRef.current = state;
-      const entry: Dynamic = target.artboardEntries.current.get(input.file);
+      const entry = target.artboardEntries.current.get(input.file);
       if (!entry || !input.box || input.tids.length !== 1) return;
-      const box: Dynamic = input.box;
+      const box = input.box;
       entry
         .renderDefaults()
-        .then((defaults?: Dynamic): Dynamic => {
+        .then((defaults): void => {
           if (dragHoverSessionRef.current !== state) return;
-          const selectionHtml: Dynamic = entry.serializeSelection(input.tids, {
+          const selectionHtml = entry.serializeSelection(input.tids, {
             bakeProps: true,
             vals: defaults,
           });
@@ -185,41 +172,45 @@ export function useCanvasDragSession(deps: CanvasDragSessionDependencies) {
               ? pastedElementGeometry(selectionHtml, box)
               : null;
         })
-        .catch((): Dynamic => {});
+        .catch((): void => {});
     },
     [closeDragHoverTarget],
   );
-  const requestDragDropPreview: Dynamic = React.useCallback(
-    (...args: Dynamic[]): Dynamic =>
-      (requestDropPlanPreview as Dynamic)(
+  const requestDragDropPreview = useCallback(
+    (event: DragHoverSession, hoverTarget: { file: string; opened: Promise<boolean> }, x: number, y: number, mode: "keep" | "flow"): void =>
+      requestDropPlanPreview(
         {
-          get artboardEntries() { return target.artboardEntries; },
-          get hoverSession() { return dragHoverSessionRef; },
-          get requestPreview() { return requestDragDropPreview; },
-          get pageContents() { return target.pageContents; },
+          artboardEntries: target.artboardEntries,
+          hoverSession: dragHoverSessionRef,
+          requestPreview: requestDragDropPreview,
+          pageContents: target.pageContents,
         },
-        ...args,
+        event,
+        hoverTarget,
+        x,
+        y,
+        mode,
       ),
     [],
   );
-  const updateDragHoverTarget: Dynamic = React.useCallback(
-    (input?: Dynamic, options?: Dynamic, context?: Dynamic, suppressTarget?: Dynamic): Dynamic => {
-      const hoverSession: Dynamic = dragHoverSessionRef.current;
+  const updateDragHoverTarget = useCallback(
+    (input: FrameDrag, x: number, y: number, suppressTarget?: boolean): void => {
+      const hoverSession = dragHoverSessionRef.current;
       if (!hoverSession || hoverSession.gestureKey !== input.key) return;
-      const candidateArtboard: Dynamic =
+      const candidateArtboard: Artboard | undefined =
         suppressTarget || input.tids.length !== 1 || target.fullscreenActive.current
-          ? null
+          ? undefined
           : [...target.pageContents.current.artboards]
               .reverse()
               .find(
-                (artboard: Artboard): Dynamic =>
+                (artboard) =>
                   !(artboard.frameless && artboard.file !== target.activeArtboard.current) &&
-                  options >= artboard.x &&
-                  options <= artboard.x + artboard.w &&
-                  context >= artboard.y &&
-                  context <= artboard.y + artboard.h,
+                  x >= artboard.x &&
+                  x <= artboard.x + artboard.w &&
+                  y >= artboard.y &&
+                  y <= artboard.y + artboard.h,
               );
-      const targetFile: Dynamic =
+      const targetFile =
         candidateArtboard &&
         candidateArtboard.file !== input.file &&
         candidateArtboard.file !== target.playingFile.current
@@ -228,31 +219,31 @@ export function useCanvasDragSession(deps: CanvasDragSessionDependencies) {
       hoverSession.target && hoverSession.target.file !== targetFile && closeDragHoverTarget();
       if (!!targetFile) {
         if (!hoverSession.target) {
-          const entry: Dynamic = target.artboardEntries.current.get(targetFile);
+          const entry = target.artboardEntries.current.get(targetFile);
           hoverSession.target = {
             file: targetFile,
             opened: (hoverSession.closing.get(targetFile) ?? Promise.resolve())
-              .then((): Dynamic => entry?.moveHost(hoverSession.token, "open") ?? false)
-              .catch((): Dynamic => false),
+              .then((): Promise<boolean> => entry?.moveHost(hoverSession.token, "open") ?? Promise.resolve(false))
+              .catch((): false => false),
           };
         }
-        requestDragDropPreview(hoverSession, hoverSession.target, options, context, input.ctrl ? "keep" : "flow");
+        requestDragDropPreview(hoverSession, hoverSession.target, x, y, input.ctrl ? "keep" : "flow");
       }
     },
     [closeDragHoverTarget, requestDragDropPreview],
   );
-  const draggedArtboardRef: Dynamic = React.useRef(null);
-  const clearFrameDrag: Dynamic = React.useCallback(
-    (input: Dynamic = false): Dynamic => {
+  const draggedArtboardRef = useRef<DragStart | null>(null);
+  const clearFrameDrag = useCallback(
+    (keepHoverSession: boolean = false): void => {
       frameDragRef.current = null;
       dragTimerRef.current && clearTimeout(dragTimerRef.current);
       setDragPreview(null);
       setStreamDragFile(draggedArtboardRef.current?.file ?? null);
-      input || (closeDragHoverTarget(), (dragHoverSessionRef.current = null));
+      keepHoverSession || (closeDragHoverTarget(), (dragHoverSessionRef.current = null));
     },
     [closeDragHoverTarget],
   );
-  const finishDragSession: Dynamic = React.useCallback((): Dynamic => {
+  const finishDragSession = useCallback((): void => {
     draggedArtboardRef.current = null;
     frameDragRef.current ||
       (dragTimerRef.current && clearTimeout(dragTimerRef.current),
@@ -260,62 +251,63 @@ export function useCanvasDragSession(deps: CanvasDragSessionDependencies) {
       (dragGhostRef.current = null),
       (dragHoverSessionRef.current = null));
   }, []);
-  const cancelFrameDrag: Dynamic = React.useCallback((): Dynamic => {
-    const activeDrag: Dynamic = frameDragRef.current ?? draggedArtboardRef.current;
+  const cancelFrameDrag = useCallback((): void => {
+    const activeDrag = frameDragRef.current ?? draggedArtboardRef.current;
     activeDrag && target.artboardEntries.current.get(activeDrag.file)?.hostDrag("cancel", activeDrag.key);
     draggedArtboardRef.current = null;
     clearFrameDrag();
   }, [clearFrameDrag]);
-  const annotationToHtml: Dynamic = (...args: Dynamic[]): Dynamic => (annotationToElementHtml as Dynamic)({}, ...args);
-  const readDraggedObjectHtml: Dynamic = React.useCallback(async (input?: Dynamic): Promise<Dynamic> => {
-    if ("note" in input) {
-      const draggedAnnotation: Dynamic = (documentDeps.manifest.current.annotations ?? []).find(
-        (annotation?: Dynamic): Dynamic => annotation.id === input.note,
+  const annotationToHtml = (annotation: ManifestAnnotation): string | null =>
+    annotationToElementHtml({}, annotation);
+  const readDraggedObjectHtml = useCallback(async (input: DraggedObject): Promise<string | null> => {
+    if ("note" in input && input.note !== undefined) {
+      const draggedAnnotation = (documentDeps.manifest.current.annotations ?? []).find(
+        (annotation) => annotation.id === input.note,
       );
-      return draggedAnnotation ? annotationToHtml(draggedAnnotation) : null;
+      return draggedAnnotation ? annotationToElementHtml({}, draggedAnnotation) : null;
     }
-    const entry: Dynamic = target.artboardEntries.current.get(input.file);
+    const entry = input.file ? target.artboardEntries.current.get(input.file) : undefined;
     return entry &&
-      documentDeps.manifest.current.artboards.find((artboard?: Dynamic): Dynamic => artboard.file === input.file)?.frameless
-      ? entry.pieceContent()
+      documentDeps.manifest.current.artboards.find((artboard) => artboard.file === input.file)?.frameless
+      ? await entry.pieceContent()
       : null;
   }, []);
-  const handleCanvasObjectHover: Dynamic = React.useCallback(
-    (...args: Dynamic[]): Dynamic =>
-      (trackObjectHoverOverArtboard as Dynamic)(
+  const handleCanvasObjectHover = useCallback(
+    (event: { key: string; target: string | null; at: { x: number; y: number; w: number; h: number }; point: { x: number; y: number }; object: DraggedObject; ctrl: boolean }): void =>
+      trackObjectHoverOverArtboard(
         {
-          get artboardEntries() { return target.artboardEntries; },
-          get dropInProgress() { return dropInProgressRef; },
-          get hoverSession() { return dragHoverSessionRef; },
-          get closeHoverTarget() { return closeDragHoverTarget; },
-          get requestPreview() { return requestDragDropPreview; },
-          get readObjectHtml() { return readDraggedObjectHtml; },
-          get playingFile() { return target.playingFile; },
-          get fullscreenActive() { return target.fullscreenActive; },
+          artboardEntries: target.artboardEntries,
+          dropInProgress: dropInProgressRef,
+          hoverSession: dragHoverSessionRef,
+          closeHoverTarget: closeDragHoverTarget,
+          requestPreview: requestDragDropPreview,
+          readObjectHtml: readDraggedObjectHtml,
+          playingFile: target.playingFile,
+          fullscreenActive: target.fullscreenActive,
         },
-        ...args,
+        event,
       ),
     [closeDragHoverTarget, requestDragDropPreview, readDraggedObjectHtml],
   );
-  const waitForDropHistory: Dynamic = React.useCallback(
-    async (command?: Dynamic, historyEntry?: Dynamic, commandContext?: Dynamic): Promise<Dynamic> => {
-      const historyKeeper: Dynamic = history.inlineHistory.current;
-      (await new Promise((resolve?: Dynamic): Dynamic => {
-        let resolved: Dynamic = false;
-        const finishUndo: Dynamic = (didApply?: Dynamic): Dynamic => {
+  const waitForDropHistory = useCallback(
+    async (command: string, historyEntry: unknown, commandContext: string): Promise<void> => {
+      const historyKeeper = history.inlineHistory.current;
+      (await new Promise<boolean>((resolve) => {
+        let resolved = false;
+        const finishUndo = (didApply: boolean): void => {
           resolved || ((resolved = true), resolve(didApply));
         };
         if (!historyKeeper || historyKeeper.headBound("undo") !== historyEntry) return finishUndo(false);
         history.runWhenConditionReady(
-          (): Dynamic => resolved || !historyKeeper.busy(),
-          (): Dynamic => {
+          (): boolean => resolved || !historyKeeper.busy(),
+          (): void => {
             if (resolved || historyKeeper.headBound("undo") !== historyEntry) return finishUndo(false);
-            const undoResult: Dynamic = historyKeeper.undo();
+            const undoResult = historyKeeper.undo();
             undoResult === "applied" && historyKeeper.clearRedo();
             finishUndo(undoResult === "applied");
           },
         );
-        setTimeout((): Dynamic => finishUndo(false), 3500);
+        setTimeout((): void => finishUndo(false), 3500);
       })) ||
         feedback.showDragToastRef.current(
           uiMessage("canvas.designCanvas.couldnTUndoTheMove") +
@@ -327,37 +319,37 @@ export function useCanvasDragSession(deps: CanvasDragSessionDependencies) {
     },
     [],
   );
-  const dropCanvasObjectInto: Dynamic = React.useCallback(
-    (...args: Dynamic[]): Dynamic =>
-      (dropCanvasObjectIntoArtboard as Dynamic)(
+  const dropCanvasObjectInto = useCallback(
+    (objectDrop: Parameters<typeof dropCanvasObjectIntoArtboard>[1]): boolean =>
+      dropCanvasObjectIntoArtboard(
         {
           target,
           session: {
-            get dropInProgress() { return dropInProgressRef; },
-            get hoverSession() { return dragHoverSessionRef; },
-            get closeHoverTarget() { return closeDragHoverTarget; },
-            get pendingSelectionCommands() { return session.pendingSelectionCommands; },
-            get waitForBoundOperation() { return session.waitForBoundOperation; },
+            dropInProgress: dropInProgressRef,
+            hoverSession: dragHoverSessionRef,
+            closeHoverTarget: closeDragHoverTarget,
+            pendingSelectionCommands: session.pendingSelectionCommands,
+            waitForBoundOperation: session.waitForBoundOperation,
           },
           history: {
-            get waitForDropHistory() { return waitForDropHistory; },
-            get inlineHistory() { return history.inlineHistory; },
+            waitForDropHistory,
+            inlineHistory: history.inlineHistory,
           },
           document: {
-            get annotationToHtml() { return annotationToHtml; },
-            get dropCanvasObject() { return documentDeps.dropCanvasObject; },
-            get deleteCanvasObjects() { return documentDeps.deleteCanvasObjects; },
-            get manifest() { return documentDeps.manifest; },
+            annotationToHtml: annotationToHtml,
+            dropCanvasObject: documentDeps.dropCanvasObject,
+            deleteCanvasObjects: documentDeps.deleteCanvasObjects,
+            manifest: documentDeps.manifest,
           },
           selection: {
-            get focusedFile() { return target.focusedFile; },
-            get current() { return selection.current; },
-            get setSelection() { return selection.setSelection; },
-            get setShownFrameSelection() { return selection.setShownFrameSelection; },
+            focusedFile: target.focusedFile,
+            current: selection.current,
+            setSelection: selection.setSelection,
+            setShownFrameSelection: selection.setShownFrameSelection,
           },
           feedback,
         },
-        ...args,
+        objectDrop,
       ),
     [
       feedback.showDragToast,
@@ -369,38 +361,41 @@ export function useCanvasDragSession(deps: CanvasDragSessionDependencies) {
       selection.setShownFrameSelection,
     ],
   );
-  const handleElementDrag: Dynamic = React.useCallback(
-    (...args: Dynamic[]): Dynamic =>
-      (dropElementDragAtCanvasPoint as Dynamic)(
+  const handleElementDrag = useCallback(
+    (elementDrag: ElementDragSource, dropX: number, dropY: number, isCopy: boolean): void =>
+      dropElementDragAtCanvasPoint(
         {
           target,
           session: {
-            get dropInProgress() { return dropInProgressRef; },
-            get hoverSession() { return dragHoverSessionRef; },
-            get pendingSelectionCommands() { return session.pendingSelectionCommands; },
-            get runSelectionCommand() { return session.runSelectionCommand; },
+            dropInProgress: dropInProgressRef,
+            hoverSession: dragHoverSessionRef,
+            pendingSelectionCommands: session.pendingSelectionCommands,
+            runSelectionCommand: session.runSelectionCommand,
           },
           history: {
-            get recordManifestHistory() { return history.recordManifestHistory; },
-            get inlineHistory() { return history.inlineHistory; },
+            recordManifestHistory: history.recordManifestHistory,
+            inlineHistory: history.inlineHistory,
           },
           document: {
-            get savePageSelection() { return documentDeps.savePageSelection; },
-            get doc() { return project.doc; },
-            get supportsLoadState() { return documentDeps.supportsLoadState; },
-            get manifest() { return documentDeps.manifest; },
-            get persistManifest() { return documentDeps.persistManifest; },
-            get markArtboardDropped() { return documentDeps.markArtboardDropped; },
-            get dropCanvasObject() { return documentDeps.dropCanvasObject; },
+            savePageSelection: documentDeps.savePageSelection,
+            doc: project.doc,
+            supportsLoadState: documentDeps.supportsLoadState,
+            manifest: documentDeps.manifest,
+            persistManifest: documentDeps.persistManifest,
+            markArtboardDropped: documentDeps.markArtboardDropped,
+            dropCanvasObject: documentDeps.dropCanvasObject,
           },
           selection: {
-            get abandonGesture() { return selection.abandonGesture; },
-            get setSelection() { return selection.setSelection; },
-            get clearFramePick() { return selection.clearFramePick; },
+            abandonGesture: selection.abandonGesture,
+            setSelection: selection.setSelection,
+            clearFramePick: selection.clearFramePick,
           },
           feedback,
         },
-        ...args,
+        elementDrag,
+        dropX,
+        dropY,
+        isCopy,
       ),
     [
       documentDeps.manifestState,
@@ -414,14 +409,14 @@ export function useCanvasDragSession(deps: CanvasDragSessionDependencies) {
       session.runSelectionCommand,
     ],
   );
-  const describeSelection: Dynamic = React.useCallback((fileKey?: Dynamic, selectedIds?: Dynamic): Dynamic => {
-    const entry: Dynamic = selection.current.current.elements.get(fileKey);
+  const describeSelection = useCallback((fileKey: string, selectedIds: number[]): { tids: number[]; label: string } | null => {
+    const entry = selection.current.current.elements.get(fileKey);
     if (!entry) return null;
-    const values: Dynamic = new Set(entry.tids);
-    const selectedTids: Dynamic = selectedIds.filter((id: string): Dynamic => values.has(id));
+    const values = new Set(entry.tids);
+    const selectedTids = selectedIds.filter((id) => values.has(id));
     if (selectedTids.length === 0) return null;
-    const selectedKinds: Dynamic = target.artboardEntries.current.get(fileKey)?.describeTids(selectedTids) ?? [];
-    const selectionLabel: Dynamic =
+    const selectedKinds = target.artboardEntries.current.get(fileKey)?.describeTids(selectedTids) ?? [];
+    const selectionLabel: string =
       selectedKinds.length === 1
         ? selectedKinds[0].kind === "other"
           ? "element"
@@ -429,37 +424,38 @@ export function useCanvasDragSession(deps: CanvasDragSessionDependencies) {
         : selectedKinds.length + " elements";
     return { tids: selectedTids, label: selectionLabel };
   }, []);
-  const handleCanvasDrag: Dynamic = React.useCallback(
-    (...args: Dynamic[]): Dynamic =>
-      (handleFrameElementDragEvent as Dynamic)(
+  const handleCanvasDrag = useCallback(
+    (file: string, dragEvent: Parameters<typeof handleFrameElementDragEvent>[2]): void =>
+      handleFrameElementDragEvent(
         {
           target: {
-            get focusedFile() { return target.focusedFile; },
-            get artboardEntries() { return target.artboardEntries; },
+            focusedFile: target.focusedFile,
+            artboardEntries: target.artboardEntries,
           },
           session: {
-            get frameDrag() { return frameDragRef; },
-            get setStreamDragFile() { return setStreamDragFile; },
-            get dragTimer() { return dragTimerRef; },
-            get startHoverSession() { return startDragHoverSession; },
-            get updateHoverTarget() { return updateDragHoverTarget; },
-            get clearFrameDrag() { return clearFrameDrag; },
-            get finishDragSession() { return finishDragSession; },
-            get cancelFrameDrag() { return cancelFrameDrag; },
-            get handleElementDrag() { return handleElementDrag; },
-            get draggedArtboard() { return draggedArtboardRef; },
-            get hostGesturing() { return session.hostGesturing; },
+            frameDrag: frameDragRef,
+            setStreamDragFile,
+            dragTimer: dragTimerRef,
+            startHoverSession: startDragHoverSession,
+            updateHoverTarget: updateDragHoverTarget,
+            clearFrameDrag: clearFrameDrag,
+            finishDragSession: finishDragSession,
+            cancelFrameDrag: cancelFrameDrag,
+            handleElementDrag,
+            draggedArtboard: draggedArtboardRef,
+            hostGesturing: session.hostGesturing,
           },
           preview: {
-            get setDragPreview() { return setDragPreview; },
-            get describeDragPreview() { return describeDragPreview; },
-            get prepareDragGhost() { return prepareDragGhost; },
+            setDragPreview,
+            describeDragPreview,
+            prepareDragGhost,
           },
-          selection: { get describeSelection() { return describeSelection; } },
-          document: { get manifest() { return documentDeps.manifestState; } },
-          feedback: { get showDragToast() { return feedback.showDragToast; } },
+          selection: { describeSelection },
+          document: { manifest: documentDeps.manifestState },
+          feedback: { showDragToast: feedback.showDragToast },
         },
-        ...args,
+        file,
+        dragEvent,
       ),
     [
       documentDeps.manifestState,
@@ -475,31 +471,35 @@ export function useCanvasDragSession(deps: CanvasDragSessionDependencies) {
       feedback.showDragToast,
     ],
   );
-  const handleHostDrag: Dynamic = React.useCallback(
-    (...args: Dynamic[]): Dynamic =>
-      (handleHostElementDragEvent as Dynamic)(
+  const handleHostDrag = useCallback(
+    (eventType: "stale" | "move" | "exit" | "cancel" | "finish", pointX: number, pointY: number, isAlt?: boolean, isCtrl: boolean = false): void =>
+      handleHostElementDragEvent(
         {
           target: {
-            get focusedFile() { return target.focusedFile; },
-            get artboardEntries() { return target.artboardEntries; },
+            focusedFile: target.focusedFile,
+            artboardEntries: target.artboardEntries,
           },
           session: {
-            get frameDrag() { return frameDragRef; },
-            get dragTimer() { return dragTimerRef; },
-            get updateHoverTarget() { return updateDragHoverTarget; },
-            get clearFrameDrag() { return clearFrameDrag; },
-            get finishDragSession() { return finishDragSession; },
-            get cancelFrameDrag() { return cancelFrameDrag; },
-            get handleElementDrag() { return handleElementDrag; },
-            get draggedArtboard() { return draggedArtboardRef; },
+            frameDrag: frameDragRef,
+            dragTimer: dragTimerRef,
+            updateHoverTarget: updateDragHoverTarget,
+            clearFrameDrag: clearFrameDrag,
+            finishDragSession: finishDragSession,
+            cancelFrameDrag: cancelFrameDrag,
+            handleElementDrag,
+            draggedArtboard: draggedArtboardRef,
           },
           preview: {
-            get setDragPreview() { return setDragPreview; },
-            get describeDragPreview() { return describeDragPreview; },
+            setDragPreview,
+            describeDragPreview,
           },
-          feedback: { get showDragToast() { return feedback.showDragToast; } },
+          feedback: { showDragToast: feedback.showDragToast },
         },
-        ...args,
+        eventType,
+        pointX,
+        pointY,
+        isAlt,
+        isCtrl,
       ),
     [clearFrameDrag, finishDragSession, cancelFrameDrag, handleElementDrag, describeDragPreview, updateDragHoverTarget, feedback.showDragToast],
   );

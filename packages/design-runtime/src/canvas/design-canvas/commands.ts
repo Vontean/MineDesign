@@ -53,7 +53,7 @@ interface CanvasCommandOptions {
   };
   clipboard: {
     copyElements(mark?: Dynamic): boolean;
-    pointer(): { overAnnotation?: boolean } | null;
+    pointer(): { x: number; y: number; overAnnotation?: boolean } | null;
     elementTarget(): ElementPasteTarget;
     pasteBoards(boards: Dynamic, annotations: Dynamic, point: Dynamic): void;
     pasteAtPointer(pointer: Dynamic): void;

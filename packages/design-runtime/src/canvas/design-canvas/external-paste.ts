@@ -8,17 +8,28 @@ import { normalizeAnnotationPasteOrigin } from "../../editor/clipboard/paste-pla
 import { parseAnnotationPaste } from "../../editor/clipboard/paste-planning";
 import { parseArtboardClipboard } from "../../editor/clipboard/artboards";
 import { pasteCascadeStep } from "../paste-placement";
-import { type Dynamic } from "../../runtime-types";
 import { uiMessage } from "@minedesign/contracts/ui-messages";
+import type { CanvasAnnotation } from "../../contracts/canvas";
 import { pasteExternalArtboards } from "./external-paste-artboards";
 import { pasteNotesWithPictures } from "./external-paste-notes";
-import type { ExternalPasteOptions, PastePoint } from "./external-paste-shared";
+import type {
+  ExternalPasteOptions,
+  ParsedAnnotationPaste,
+  ParsedArtboardClipboard,
+  PasteNoteClip,
+  PastePictureInfo,
+  PastePoint,
+} from "./external-paste-shared";
+
 interface PasteTask {
   controller: AbortController;
   done: Promise<void>;
 }
 
-/** Own the in-flight paste for one canvas, including cancellation during embed teardown. */
+/**
+ * 一个画布的外部剪贴板粘贴：同一时刻只运行一个任务，嵌入拆除时取消。
+ * 对外只有 paste（剪贴板载荷 + 可选粘贴点）与 cancel（等待任务结束）。
+ */
 export function createExternalPasteController() {
   let active: PasteTask | null = null;
 
@@ -33,13 +44,13 @@ export function createExternalPasteController() {
     });
   }
 
-  function cancel() {
+  function cancel(): Promise<void> | undefined {
     const task = active;
     task?.controller.abort();
     return task?.done;
   }
 
-  function startPicturePaste(options: ExternalPasteOptions, notes: Dynamic[], pictures: Dynamic) {
+  function startPicturePaste(options: ExternalPasteOptions, notes: PasteNoteClip[], pictures: PastePictureInfo): void {
     const { document, view, feedback } = options;
     const pasteAnchor = view.getClipboardAnchor();
     if ((document.readManifest().annotations ?? []).length + notes.length + pictures.carried.length > maxAnnotations) {
@@ -51,7 +62,7 @@ export function createExternalPasteController() {
     run((signal) => pasteNotesWithPictures(options, notes, pictures, pasteAnchor, pageId, viewport, signal));
   }
 
-  function paste(options: ExternalPasteOptions, clipboardPayload: unknown, pasteAnchor?: PastePoint | null) {
+  function paste(options: ExternalPasteOptions, clipboardPayload: unknown, pasteAnchor?: PastePoint | null): void {
     const { document, view, feedback } = options;
     if (!view.isEditing()) return;
     if (active) {
@@ -59,13 +70,13 @@ export function createExternalPasteController() {
       return;
     }
     if (!ClipboardStateIsArray(clipboardPayload)) {
-      let parsedNotes: Dynamic = parseAnnotationPaste(
+      const parsedNotes: ParsedAnnotationPaste = parseAnnotationPaste(
         clipboardPayload,
-        (notes?: Dynamic): Dynamic =>
+        (notes: CanvasAnnotation[]): CanvasAnnotation[] =>
           ClipboardPastePlanningAnnotations(
             document.readManifest(),
             notes.map(
-              (note?: Dynamic): Dynamic => ({
+              (note): CanvasAnnotation => ({
                 ...note,
                 ...document.pageMetadata(),
               }),
@@ -80,7 +91,7 @@ export function createExternalPasteController() {
       else if (parsedNotes.pictures !== undefined)
         startPicturePaste(options, parsedNotes.land, parsedNotes.pictures);
       else {
-        let manifestBefore: Dynamic = document.readManifest();
+        const manifestBefore = document.readManifest();
         document.pasteNotes(
           [],
           normalizeAnnotationPasteOrigin(parsedNotes.land)
@@ -90,19 +101,19 @@ export function createExternalPasteController() {
         if (document.readManifest() === manifestBefore) return;
         ClipboardFileTransferPasted(
           parsedNotes.say,
-          parsedNotes.land.map((note?: Dynamic): Dynamic => note.spec),
+          parsedNotes.land.map((note): CanvasAnnotation => note.spec),
         )
           ? feedback.announceSuccess(parsedNotes.say)
           : feedback.announce(parsedNotes.say);
       }
       return;
     }
-    let notEitherHint: Dynamic = ClipboardPastePlanningIsArray(
+    const notEitherHint: string = ClipboardPastePlanningIsArray(
         clipboardPayload,
       )
         ? ClipboardFileTransferRegistry.notEither
-        : "",
-      parsedClipboard: Dynamic = parseArtboardClipboard(clipboardPayload);
+        : "";
+    const parsedClipboard: ParsedArtboardClipboard | null = parseArtboardClipboard(clipboardPayload);
     if (!parsedClipboard) {
       feedback.announce(
         uiMessage("canvas.designCanvas.nothingToPasteTheCopied") +

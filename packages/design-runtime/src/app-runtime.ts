@@ -274,7 +274,6 @@ import { installEditorToolbarScroller } from "./editor/toolbar/scroller";
 import { installEditorToolbarPublishControls } from "./editor/toolbar/publish-controls";
 import { installEditorToolbarToolbar } from "./editor/toolbar/toolbar";
 import { installCanvasPendingArtboards } from "./canvas/pending-artboards";
-import { installCanvasPictureDropGhost } from "./canvas/picture-drop-ghost";
 import { installEditorHooksLatestCallback } from "./editor/hooks/latest-callback";
 import { installEditorVectorPathEditing } from "./editor/vector/path-editing";
 import { installEditorVectorUseVectorEditor } from "./editor/vector/use-vector-editor";
@@ -372,7 +371,6 @@ import { installCanvasKeyboardActivation } from "./canvas/keyboard-activation";
 import { installCanvasDeferredClick } from "./canvas/deferred-click";
 import { installPropertiesAnnotationQuickActions } from "./properties/annotation-quick-actions";
 import { installCanvasHeaderTheme } from "./canvas/header-theme";
-import { installCanvasPastePlacement } from "./canvas/paste-placement";
 import { installCanvasQuickActionKeys } from "./canvas/quick-action-keys";
 import { installExportArtboardMenu } from "./export/artboard-menu";
 import { installCanvasInteractionGeometry } from "./canvas/interaction-geometry";
@@ -744,7 +742,6 @@ export function createDesignRuntime(
     installEditorToolbarPublishControls(),
     installEditorToolbarToolbar(),
     installCanvasPendingArtboards(),
-    installCanvasPictureDropGhost(),
     installEditorHooksLatestCallback(),
     installEditorVectorPathEditing(),
     installEditorVectorUseVectorEditor(),
@@ -842,7 +839,6 @@ export function createDesignRuntime(
     installCanvasDeferredClick(),
     installPropertiesAnnotationQuickActions(),
     installCanvasHeaderTheme(),
-    installCanvasPastePlacement(),
     installCanvasQuickActionKeys(),
     installExportArtboardMenu(),
     installCanvasInteractionGeometry(),
