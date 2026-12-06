@@ -73,6 +73,10 @@ export interface TextAreaProps
   size?: ControlSize;
   resize?: "none" | "y";
   autosize?: boolean;
+  /** 浏览器不支持 field-sizing 时用 JS 测量高度；默认关闭，调用方按需开启。 */
+  autosizeFallback?: boolean;
+  /** 无效态聚焦时使用危险色描边；默认关闭。 */
+  invalidFocusRing?: boolean;
   bare?: boolean;
   fullWidth?: boolean;
   style?: DesignStyle;

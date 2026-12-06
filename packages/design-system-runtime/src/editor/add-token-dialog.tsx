@@ -33,7 +33,7 @@ import { PropertyNumberInput } from "../ui/number-controls";
 import { CdsRoot } from "../ui/overlays";
 import { ColorTextPropertyRow } from "../ui/property-rows";
 import { Select } from "../ui/select";
-import { TextArea } from "../ui/text-area";
+import { TextArea } from "@minedesign/cds/components/text-area";
 import { TextInput } from "../ui/text-input";
 
 const jsxAddTokenDialog: typeof JsxRuntime = toModuleNamespace(
@@ -840,6 +840,8 @@ function AddTokenDialog({
           {...PASSWORD_MANAGER_IGNORE_PROPS}
           rows={2}
           autosize={true}
+          autosizeFallback={true}
+          invalidFocusRing={true}
           resize={"none"}
           value={description}
           placeholder={

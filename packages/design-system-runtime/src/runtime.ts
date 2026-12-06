@@ -11,7 +11,6 @@ import { installUiTextInputOverlay } from "./ui/text-input-overlay";
 import { installUiMenu } from "./ui/menu";
 import { installUiAdaptiveSheets } from "./ui/adaptive-sheets";
 import { installUiPopover } from "./ui/popover";
-import { installUiTextArea } from "./ui/text-area";
 import { installUiIcons } from "./ui/icons";
 import { installUiLinks } from "./ui/links";
 import { installUiTooltips } from "./ui/tooltips";
@@ -52,7 +51,6 @@ export function createDesignSystemRuntime(
     installUiMenu(),
     installUiAdaptiveSheets(),
     installUiPopover(),
-    installUiTextArea(),
     installUiIcons(),
     installUiLinks(),
     installUiTooltips(),
