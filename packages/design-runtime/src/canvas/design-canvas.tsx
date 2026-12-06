@@ -3,9 +3,6 @@ import { uiOperation } from '@minedesign/contracts/ui-value';
 import { useUiLocale } from '../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 import { initializeDesignKeyboardBindings } from "../application/document-root";
 import { CanvasImagePlacementError, imagePlacementRejectionReason, jsx_Gn, validateCanvasPlacedImage } from "./image-placement";
 import { annotationColor, CanvasAnnotationShapeStyleLineArrowPenConfig } from "./annotation-shape-style";
@@ -186,6 +183,7 @@ import {
   defaultCanvasCamera,
   useFullscreenPlaybackState,
   useFullscreenViewport,
+  type Camera,
   useInlinePlaybackControls,
   useInlinePlaybackEscape,
   useInlinePlaybackState,
@@ -206,35 +204,58 @@ import { useCanvasViewport, useCanvasViewportControls, useFrameViewportGestures 
 import { useCanvasLayerIndex } from "./design-canvas/layer-index";
 import { useCanvasPlaceNavigation } from "./design-canvas/place-navigation";
 import { canvasNeedsPageMessage, fitArtboardsLabel, pageHasNoArtboardsMessage } from "./design-canvas/messages";
-import { canvasSelectionsEqual, emptyCanvasFileSet, emptyCanvasSelectionFiles, installCanvasShared, noopCanvasSubscription, zeroCanvasRevision } from "./design-canvas/shared";
+import { canvasSelectionsEqual, emptyCanvasFileSet, emptyCanvasSelectionFiles, installCanvasShared, noopCanvasSubscription, runWhenConditionReady, zeroCanvasRevision } from "./design-canvas/shared";
 import type { Artboard } from "../contracts/canvas";
 import type { CanvasAnnotation } from "../contracts/canvas";
 
-var MemoizedCanvasZoomControl: Dynamic;
-var MemoizedCanvasSaveIndicator: Dynamic;
-var CanvasSaveStatus: Dynamic;
-var CanvasSaveKeyboardShortcut: Dynamic;
-var artboardFrameReadyTimeoutMs: Dynamic;
-var previewDropNoticeDurationMs: Dynamic;
-var canvasExportSettleTimeoutMs: Dynamic;
-var canvasExitExportWaitTimeoutMs: Dynamic;
-var emptyCanvasOptions: Dynamic;
-var emptyCanvasNoteSet: Dynamic;
-var canvasPastePositionStep: Dynamic;
+import type { ComponentType, MemoExoticComponent } from "react";
+import type { RuntimeAssets } from "../preview/runtime-loading";
+
+/** 画布入口读取的作品文档。 */
+interface DesignCanvasDocument {
+  content(): { files: Record<string, string> };
+  dirty(): boolean;
+  flushNow?(): unknown;
+  save(): Promise<unknown>;
+  saveMode(): string;
+  saveState(): { status: string; message?: string };
+  subscribe(listener: (event?: { remote?: boolean }) => void): () => void;
+  subscribeSave(listener: (state: { status: string; message?: string }) => void): () => void;
+}
+
+/** 保存状态指示与快捷键组件共用的输入。 */
+interface CanvasSaveProps {
+  doc: DesignCanvasDocument;
+  synced: boolean;
+  localDirty: boolean;
+  onSave: () => void;
+}
+
+var MemoizedCanvasZoomControl: typeof CanvasZoomControl;
+var MemoizedCanvasSaveIndicator: typeof ToolbarPublishControls;
+var CanvasSaveStatus: ComponentType<CanvasSaveProps>;
+var CanvasSaveKeyboardShortcut: ComponentType<CanvasSaveProps>;
+const artboardFrameReadyTimeoutMs = 12e3;
+const previewDropNoticeDurationMs = 8e3;
+const canvasExportSettleTimeoutMs = 2e4;
+const canvasExitExportWaitTimeoutMs = 1e4;
+const emptyCanvasOptions = {};
+const emptyCanvasNoteSet = new Set<string>();
+const canvasPastePositionStep = 24;
 function useCanvasSaveState(
-  document?: Dynamic,
-  synced?: Dynamic,
-  localDirty?: Dynamic,
-): Dynamic {
-  let [value, subscribeSave]: Dynamic = (0, React.useState)(
+  document: DesignCanvasDocument,
+  synced: boolean,
+  localDirty: boolean,
+): { status: string; message?: string } {
+  let [value, subscribeSave] = (0, React.useState)(
     document.saveState(),
   );
   (0, React.useEffect)(
-    (): Dynamic => document.subscribeSave(subscribeSave),
+    () => document.subscribeSave(subscribeSave),
     [document],
   );
   return (0, React.useMemo)(
-    (): Dynamic =>
+    () =>
       localDirty && value.status === "ready"
         ? {
             status: "dirty",
@@ -248,33 +269,26 @@ function useCanvasSaveState(
     [localDirty, synced, value],
   );
 }
-function runWhenConditionReady(
-  condition?: Dynamic,
-  onReady?: Dynamic,
-  attempts: Dynamic = 100,
-): Dynamic {
-  if (condition()) {
-    onReady();
-    return;
-  }
-  attempts > 0 &&
-    setTimeout(
-      (): Dynamic => runWhenConditionReady(condition, onReady, attempts - 1),
-      30,
-    );
-}
+/**
+ * 画布编辑器入口。输入当前作品文件路径、素材能力与文档；
+ * 输出整块画布界面，并在保存、导出、协作与预览失败时通过宿主现有通道反馈。
+ */
 function DesignCanvas({
   filePath: filePath,
   assets: assets,
   doc: doc,
-}: Dynamic): Dynamic {
+}: {
+  filePath: string;
+  assets: RuntimeAssets;
+  doc: DesignCanvasDocument;
+}) {
   useUiLocale();
-  let { showToast: showToast, hideToast: hideToast }: Dynamic = useToast(),
-    phoneViewRef: Dynamic = (0, React.useRef)(null),
-    textEditOpenRef: Dynamic = (0, React.useRef)(null),
-    settleSessionRef: Dynamic = (0, React.useRef)(null),
-    commitOpenTextEditRef: Dynamic = (0, React.useRef)(null),
-    sessionFlushPendingRef: Dynamic = (0, React.useRef)(false);
+  let { showToast: showToast, hideToast: hideToast } = useToast(),
+    phoneViewRef = (0, React.useRef)(null),
+    textEditOpenRef = (0, React.useRef)(null),
+    settleSessionRef = (0, React.useRef)(null),
+    commitOpenTextEditRef = (0, React.useRef)(null),
+    sessionFlushPendingRef = (0, React.useRef)(false);
   const {
     editable,
     supportsLoadState,
@@ -289,10 +303,10 @@ function DesignCanvas({
   } = useCanvasSave({ doc, showToast, settleSessionRef });
   let editableRef = (0, React.useRef)(editable);
   editableRef.current = editable;
-  let [mode, setMode]: Dynamic = (0, React.useState)(
-    (): Dynamic => (editable ? "edit" : "preview"),
+  let [mode, setMode] = (0, React.useState)(
+    () => (editable ? "edit" : "preview"),
   );
-  (0, React.useEffect)((): Dynamic => {
+  (0, React.useEffect)(() => {
     editable && setMode("edit");
   }, [editable]);
   const {
@@ -301,26 +315,29 @@ function DesignCanvas({
     toggle: toggleInspector,
   } = useCanvasInspectorPanel();
   const [commentsTabSelected, setCommentsTabSelected] = React.useState(false);
-  const [commentEditRequest, setCommentEditRequest] = React.useState<{ id: string } | null>(null);
-  const commentArtboards = React.useRef<string[]>([]);
-  const [guidesVisible, setGuidesVisible]: Dynamic = npm_useLocalStorage_QP(DcEditorGuidesVisibleKey, true);
-  let lastToolResetAtRef: Dynamic = (0, React.useRef)(0),
-    editing: Dynamic = editable && mode === "edit",
-    readOnly: Dynamic = !editable,
-    [toolResetTick, setToolResetTick]: Dynamic = (0,
+  const [commentEditRequest, setCommentEditRequest] = React.useState(null) as [
+    { id: string } | null,
+    (value: { id: string } | null | ((previous: { id: string } | null) => { id: string } | null)) => void,
+  ];
+  const commentArtboards = React.useRef([]) as { current: string[] };
+  const [guidesVisible, setGuidesVisible] = npm_useLocalStorage_QP(DcEditorGuidesVisibleKey, true);
+  let lastToolResetAtRef = (0, React.useRef)(0),
+    editing = editable && mode === "edit",
+    readOnly = !editable,
+    [toolResetTick, setToolResetTick] = (0,
     React.useState)(0),
-    previousEditingRef: Dynamic = (0, React.useRef)(false);
-  (0, React.useEffect)((): Dynamic => {
+    previousEditingRef = (0, React.useRef)(false);
+  (0, React.useEffect)(() => {
     editing &&
       !previousEditingRef.current &&
-      setToolResetTick((input?: Dynamic): Dynamic => input + 1);
+      setToolResetTick((input: number) => input + 1);
     previousEditingRef.current = editing;
   }, [editing]);
-  let [canvasReady, setCanvasReady]: Dynamic = (0, React.useState)(
+  let [canvasReady, setCanvasReady] = (0, React.useState)(
       false,
     ),
-    canvasActionsRef: Dynamic = (0, React.useRef)(null),
-    componentNameForFile: Dynamic = SelectionActionsReplace;
+    canvasActionsRef = (0, React.useRef)(null),
+    componentNameForFile = SelectionActionsReplace;
 
   const {
     selection,
@@ -337,10 +354,10 @@ function DesignCanvas({
     abandonSelectionGesture,
     isSelectionEpochCurrent,
   } = useCanvasSelectionState();
-  const focusedFileRef: Dynamic = (0, React.useRef)(null);
-  const selectionOverlayRef: Dynamic = (0, React.useRef)(null);
-  const nothingSelectedMessageRef: Dynamic = (0, React.useRef)(
-    (): Dynamic => NothingSelectedMessage(),
+  const focusedFileRef = (0, React.useRef)(null);
+  const selectionOverlayRef = (0, React.useRef)(null);
+  const nothingSelectedMessageRef = (0, React.useRef)(
+    () => NothingSelectedMessage(),
   );
   const selectFrameBoardRef: { current: (file: string, additive: boolean) => void } =
     React.useRef(() => {});
@@ -366,19 +383,19 @@ function DesignCanvas({
     setShown: setShownFrameSelection,
     clearShown: clearShownSelection,
   } = frameSelection;
-  const applySelectionRef: Dynamic = (0, React.useRef)(applyCanvasSelection);
+  const applySelectionRef = (0, React.useRef)(applyCanvasSelection);
   applySelectionRef.current = applyCanvasSelection;
-  const pendingFrameSelectionStateRef: Dynamic = (0, React.useRef)(null);
-  let framePointerRef: Dynamic = (0, React.useRef)(null),
-    startFrameTransition: Dynamic = (0, React.useCallback)(
-      (fileKey?: string, transitionPromise?: Dynamic, source?: Dynamic): Dynamic => {
-        let transitionComplete: Dynamic = Promise.all([
-            transitionPromise.catch((): Dynamic => {}),
+  const pendingFrameSelectionStateRef = (0, React.useRef)(null);
+  let framePointerRef = (0, React.useRef)(null),
+    startFrameTransition = (0, React.useCallback)(
+      (fileKey: string, transitionPromise: Promise<unknown>, source: { gen: number; kind: string; ended: Promise<{ travelled: boolean }> }) => {
+        let transitionComplete = Promise.all([
+            transitionPromise.catch(() => {}),
             source.ended,
-          ]).then(([, travelState]: Dynamic): Dynamic => {
+          ]).then(([, travelState]: [unknown, { travelled: boolean }]) => {
             state.travelled = travelState.travelled;
           }),
-          state: Dynamic = {
+          state = {
             file: fileKey,
             over: transitionComplete,
             gen: source.gen,
@@ -389,11 +406,11 @@ function DesignCanvas({
             expired: false,
           };
         pendingFrameSelectionStateRef.current = state;
-        let clearTransition: Dynamic = (): Dynamic => {
-            (window as Dynamic).clearTimeout(expirationTimer);
+        let clearTransition = () => {
+            (window).clearTimeout(expirationTimer);
             pendingFrameSelectionStateRef.current === state && (pendingFrameSelectionStateRef.current = null);
           },
-          expirationTimer: Dynamic = (window as Dynamic).setTimeout((): Dynamic => {
+          expirationTimer = (window).setTimeout(() => {
             state.expired = true;
             clearTransition();
           }, 6000);
@@ -401,8 +418,8 @@ function DesignCanvas({
       },
       [],
     ),
-    recordCoverPress: Dynamic = (0, React.useCallback)(
-      (fileKey?: string, point?: Dynamic): Dynamic => {
+    recordCoverPress = (0, React.useCallback)(
+      (fileKey: string, point: { x: number; y: number }) => {
         framePointerRef.current = {
           file: fileKey,
           x: point.x,
@@ -412,21 +429,21 @@ function DesignCanvas({
       },
       [],
     ),
-    handleElementPress: Dynamic = (0, React.useCallback)(
+    handleElementPress = (0, React.useCallback)(
       (
-        input?: Dynamic,
-        options?: Dynamic,
-        context?: Dynamic,
-        selectionMode?: Dynamic,
-        extra?: Dynamic,
-      ): Dynamic => {
-        let componentName: Dynamic = componentNameForFile(input);
+        input: string,
+        options: number,
+        context: { x: number; y: number; w: number; h: number },
+        selectionMode: string,
+        extra: boolean,
+      ) => {
+        let componentName = componentNameForFile(input);
         abandonSelectionGesture();
-        let pendingSelection: Dynamic =
+        let pendingSelection =
           pendingFrameSelectionStateRef.current?.file === input ? pendingFrameSelectionStateRef.current : null;
         pendingSelection && (pendingSelection.answered = true);
         if (extra && (selectionMode === "replace" || selectionMode === "narrow")) {
-          let recentCoverPress: Dynamic = framePointerRef.current;
+          let recentCoverPress = framePointerRef.current;
           recentCoverPress &&
             recentCoverPress.file === input &&
             Date.now() - recentCoverPress.at < 2e3 &&
@@ -445,8 +462,8 @@ function DesignCanvas({
             ),
           );
         else {
-          let previousSelection: Dynamic = selectionRef.current,
-            alreadySelected: Dynamic =
+          let previousSelection = selectionRef.current,
+            alreadySelected =
               previousSelection.elements.size === 1 &&
               previousSelection.artboards.size === 0 &&
               previousSelection.notes.size === 0 &&
@@ -464,15 +481,15 @@ function DesignCanvas({
             );
         }
         pendingSelection && (pendingSelection.after = selectionRef.current);
-        let replayResult: Dynamic = extra ? focusArtboardAndReplay(input) : undefined;
+        let replayResult = extra ? focusArtboardAndReplay(input) : undefined;
         pendingSelection && (pendingSelection.gen = selectionEpochRef.current);
         return replayResult;
       },
       [focusArtboardAndReplay, applyCanvasSelection, abandonSelectionGesture],
     ),
-    unreadableToastRef: Dynamic = (0, React.useRef)(null),
-    showUnreadableArtboard: Dynamic = (0, React.useCallback)(
-      (input?: Dynamic): Dynamic => {
+    unreadableToastRef = (0, React.useRef)(null),
+    showUnreadableArtboard = (0, React.useCallback)(
+      (input: string) => {
         OutlineGlyphsTest(doc.content().files[input] ?? "") &&
           (unreadableToastRef.current != null && hideToast(unreadableToastRef.current),
           (unreadableToastRef.current = showToast(
@@ -481,23 +498,23 @@ function DesignCanvas({
       },
       [doc, hideToast, showToast],
     ),
-    selectAllArtboardElements: Dynamic = (0, React.useCallback)(
-      (input?: Dynamic): Dynamic => {
-        let entry: Dynamic = artboardEntriesRef.current.get(input);
+    selectAllArtboardElements = (0, React.useCallback)(
+      (input: string) => {
+        let entry = artboardEntriesRef.current.get(input);
         if (!entry) return;
-        let selectionEpoch: Dynamic = abandonSelectionGesture();
-        entry.ensureOutline().then((items?: Dynamic): Dynamic => {
+        let selectionEpoch = abandonSelectionGesture();
+        entry.ensureOutline().then((items: readonly { tag: string; tid: number }[] | null) => {
           if (selectionEpochRef.current !== selectionEpoch) return;
           if (items === null) return showUnreadableArtboard(input);
           if (items.length === 0) return;
-          let selectableTids: Dynamic = items
+          let selectableTids = items
             .filter(
-              (element?: Dynamic): Dynamic =>
+              (element: { tag: string; tid: number }) =>
                 !SelectionActionsHelmetScHelmetPattern.test(
                   element.tag,
                 ),
             )
-            .map((element?: Dynamic): Dynamic => element.tid);
+            .map((element: { tid: number }) => element.tid);
           selectableTids.length !== 0 &&
             (applyCanvasSelection(
               selectionFromElements(input, {
@@ -512,30 +529,30 @@ function DesignCanvas({
       },
       [focusArtboardAndReplay, applyCanvasSelection, showUnreadableArtboard, abandonSelectionGesture],
     ),
-    selectAllArtboardElementsRef: Dynamic = (0, React.useRef)(selectAllArtboardElements);
+    selectAllArtboardElementsRef = (0, React.useRef)(selectAllArtboardElements);
   selectAllArtboardElementsRef.current = selectAllArtboardElements;
-  let handleArtboardDoubleClick: Dynamic = (0, React.useCallback)(
-      (input?: Dynamic, options?: Dynamic): Dynamic => {
-        let currentSelection: Dynamic = selectionRef.current;
+  let handleArtboardDoubleClick = (0, React.useCallback)(
+      (input: string, options: { x: number; y: number }) => {
+        let currentSelection = selectionRef.current;
         if (currentSelection.artboards.has(input) && !currentSelection.elements.has(input)) {
           selectAllArtboardElements(input);
           return;
         }
-        let entry: Dynamic = currentSelection.elements.get(input),
-          frameEntry: Dynamic = artboardEntriesRef.current.get(input);
+        let entry = currentSelection.elements.get(input),
+          frameEntry = artboardEntriesRef.current.get(input);
         if (!entry || entry.tids.length !== 1 || !frameEntry || !frameEntry.isReady())
           return;
-        let [tids]: Dynamic = entry.tids;
+        let [tids] = entry.tids;
         if (tids == null) return;
         if (frameEntry.describeTids([tids])[0]?.editable) {
           frameEntry.startTextEdit(componentNameForFile(input), tids);
           return;
         }
-        let gestureEpoch: Dynamic = selectionGestureEpochRef.current;
+        let gestureEpoch = selectionGestureEpochRef.current;
         frameEntry
           .pickAt(options.x, options.y, "deeper", [tids])
-          .then((pickedElement?: Dynamic): Dynamic => {
-            let currentElementSelection: Dynamic = selectionRef.current.elements.get(input);
+          .then((pickedElement: { tid: number; rect: { x: number; y: number; w: number; h: number }; [key: string]: unknown } | null) => {
+            let currentElementSelection = selectionRef.current.elements.get(input);
             selectionGestureEpochRef.current !== gestureEpoch ||
               (currentElementSelection != null &&
                 !(currentElementSelection.tids.length === 1 && currentElementSelection.tids[0] === tids)) ||
@@ -547,42 +564,42 @@ function DesignCanvas({
       },
       [handleElementPress, selectAllArtboardElements],
     ),
-    nudgeBoardsWithHistoryRef: Dynamic = (0, React.useRef)(
-      (): Dynamic => false,
+    nudgeBoardsWithHistoryRef = (0, React.useRef)(
+      () => false,
     ),
-    flipAnnotationsWithHistoryRef: Dynamic = (0, React.useRef)(
-      (): Dynamic => ({
+    flipAnnotationsWithHistoryRef = (0, React.useRef)(
+      () => ({
         flipped: false,
       }),
     ),
-    flipSelectedAnnotationsRef: Dynamic = (0, React.useRef)(
-      (): Dynamic => false,
+    flipSelectedAnnotationsRef = (0, React.useRef)(
+      () => false,
     ),
-    selectionCompletionQueueRef: Dynamic = (0, React.useRef)(
+    selectionCompletionQueueRef = (0, React.useRef)(
       Promise.resolve(),
     ),
-    pendingSelectionOperationsRef: Dynamic = (0, React.useRef)(0),
-    enqueueSelectionCompletion: Dynamic = (0, React.useCallback)(
-      (input?: Dynamic, completionOptions?: Dynamic): Dynamic => {
-        let completionPromise: Dynamic = selectionCompletionQueueRef.current
+    pendingSelectionOperationsRef = (0, React.useRef)(0),
+    enqueueSelectionCompletion = (0, React.useCallback)(
+      (input: () => void, completionOptions: (() => void) | undefined) => {
+        let completionPromise = selectionCompletionQueueRef.current
           .then(input, input)
-          .finally((): Dynamic => completionOptions?.());
-        selectionCompletionQueueRef.current = completionPromise.catch((): Dynamic => {});
+          .finally(() => completionOptions?.());
+        selectionCompletionQueueRef.current = completionPromise.catch(() => {});
       },
       [],
     ),
-    selectionEpochAtLastNavigationRef: Dynamic = (0, React.useRef)(0),
-    afterSelectionEdits: Dynamic = (0, React.useCallback)(
-      (cleanup?: Dynamic, cleanupOptions?: Dynamic): Dynamic => {
+    selectionEpochAtLastNavigationRef = (0, React.useRef)(0),
+    afterSelectionEdits = (0, React.useCallback)(
+      (cleanup: () => void, cleanupOptions: (() => void) | undefined) => {
         if (pendingSelectionOperationsRef.current === 0) {
           cleanup();
           return;
         }
-        let currentSelection: Dynamic = selectionRef.current,
-          selectionSnapshot: Dynamic = (): Dynamic =>
+        let currentSelection = selectionRef.current,
+          selectionSnapshot = () =>
             selectionEpochRef.current - selectionEpochAtLastNavigationRef.current,
-          selectionEpoch: Dynamic = selectionSnapshot();
-        enqueueSelectionCompletion((): Dynamic => {
+          selectionEpoch = selectionSnapshot();
+        enqueueSelectionCompletion(() => {
           sameSelectedObjectFiles(
             currentSelection,
             selectionRef.current,
@@ -593,25 +610,25 @@ function DesignCanvas({
       },
       [enqueueSelectionCompletion],
     ),
-    abandonSelectionGestureRef: Dynamic = (0, React.useRef)(afterSelectionEdits);
+    abandonSelectionGestureRef = (0, React.useRef)(afterSelectionEdits);
   abandonSelectionGestureRef.current = afterSelectionEdits;
-  let selectionAnchorStateRef: Dynamic = (0, React.useRef)({
+  let selectionAnchorStateRef = (0, React.useRef)({
       at: 0,
       seq: new Map(),
       dead: new Set(),
     }),
-    selectionHistoryLimit: Dynamic = 400,
-    selectionSnapshotFromState: Dynamic = (selectionState?: Dynamic): Dynamic =>
+    selectionHistoryLimit = 400,
+    selectionSnapshotFromState = (selectionState: { elements: ReadonlyMap<string, { name: string; tids: number[] }> }) =>
       [...selectionState.elements]
         .filter(
-          ([elementId, element]: Dynamic): Dynamic =>
+          ([elementId, element]) =>
             element.name === componentNameForFile(elementId),
         )
         .map(
-          ([elementId, element]: Dynamic): Dynamic => [elementId, [...element.tids]],
+          ([elementId, element]) => [elementId, [...element.tids]],
         ),
-    navigateSelection: Dynamic = (0, React.useCallback)(
-      (...args: Parameters<typeof navigateSelectionByKind> extends [unknown, ...infer Rest] ? Rest : never): Dynamic => navigateSelectionByKind({
+    navigateSelection = (0, React.useCallback)(
+      (...args: Parameters<typeof navigateSelectionByKind> extends [unknown, ...infer Rest] ? Rest : never) => navigateSelectionByKind({
         selection: { get abandonGesture() { return abandonSelectionGesture; }, get apply() { return applyCanvasSelection; }, get snapshotFromState() { return selectionSnapshotFromState; }, get focusedFile() { return focusedFileRef; }, get epoch() { return selectionEpochRef; }, get current() { return selectionRef; }, get epochAtLastNavigation() { return selectionEpochAtLastNavigationRef; }, get anchorState() { return selectionAnchorStateRef; }, get clearShown() { return clearShownSelection; } },
         session: { get pendingCommands() { return selectionCommandEpochRef; }, get hostGesturing() { return hostGesturingRef; }, get pendingOperations() { return pendingSelectionOperationsRef; }, get enqueueCompletion() { return enqueueSelectionCompletion; } },
         artboards: { get entries() { return artboardEntriesRef; }, get componentName() { return componentNameForFile; }, get focusAndReplay() { return focusArtboardAndReplay; }, get markFrameCommandPending() { return frameSelection.markCommandPending; }, get nudgeWithHistory() { return nudgeBoardsWithHistoryRef; } },
@@ -626,14 +643,14 @@ function DesignCanvas({
         abandonSelectionGesture,
       ],
     ),
-    navigateSelectionRef: Dynamic = (0, React.useRef)(navigateSelection);
+    navigateSelectionRef = (0, React.useRef)(navigateSelection);
   navigateSelectionRef.current = navigateSelection;
-  let mergeSelection: Dynamic = (0, React.useCallback)(
-      (selectionToMerge?: Dynamic): Dynamic => {
-        let currentSelection: Dynamic = selectionRef.current,
-          selectionEpoch: Dynamic = null;
+  let mergeSelection = (0, React.useCallback)(
+      (selectionToMerge: Parameters<typeof mergeCanvasSelection>[2]) => {
+        let currentSelection = selectionRef.current,
+          selectionEpoch: number | null = null;
         return {
-          sweep: (sweepSelection?: Dynamic): Dynamic => {
+          sweep: (sweepSelection: Parameters<typeof mergeCanvasSelection>[1]) => {
             if (selectionEpoch == null) {
               selectionEpoch = abandonSelectionGesture();
               leaveArtboardRef.current();
@@ -642,7 +659,7 @@ function DesignCanvas({
               mergeCanvasSelection(currentSelection, sweepSelection, selectionToMerge),
             );
           },
-          cancel: (): Dynamic => {
+          cancel: () => {
             (selectionEpoch == null || selectionEpochRef.current === selectionEpoch) &&
               (applyCanvasSelection(currentSelection), abandonSelectionGesture());
           },
@@ -650,11 +667,11 @@ function DesignCanvas({
       },
       [applyCanvasSelection, abandonSelectionGesture],
     ),
-    cancelSelectionSession: Dynamic = (0, React.useCallback)(
-      (selectionToCancel?: Dynamic): Dynamic => {
-        let selectionAnchor: Dynamic = selectionAnchorRef.current,
-          activeElement: Dynamic = (document as Dynamic).activeElement,
-          cancellationResult: Dynamic = reduceSessionCancellation(
+    cancelSelectionSession = (0, React.useCallback)(
+      (selectionToCancel: unknown) => {
+        let selectionAnchor = selectionAnchorRef.current,
+          activeElement = (document).activeElement,
+          cancellationResult = reduceSessionCancellation(
             selectionAnchor,
             selectionToCancel,
             {
@@ -686,8 +703,8 @@ function DesignCanvas({
       },
       [applyCanvasSelection, abandonSelectionGesture],
     ),
-    handleBoxEvent: Dynamic = (0, React.useCallback)(
-      (fileKey?: string, boxOptions?: Dynamic): Dynamic => {
+    handleBoxEvent = (0, React.useCallback)(
+      (fileKey: string, boxOptions: { type: string; key: string }) => {
         cancelSelectionSession({
           type: boxOptions.type,
           file: fileKey,
@@ -696,30 +713,30 @@ function DesignCanvas({
       },
       [cancelSelectionSession],
     ),
-    routeFrameEvent: Dynamic = (0, React.useCallback)(
-      (): Dynamic =>
+    routeFrameEvent = (0, React.useCallback)(
+      () =>
         cancelSelectionSession({
           type: "escape",
         }),
       [cancelSelectionSession],
     ),
-    routeFrameEventRef: Dynamic = (0, React.useRef)(routeFrameEvent);
+    routeFrameEventRef = (0, React.useRef)(routeFrameEvent);
   routeFrameEventRef.current = routeFrameEvent;
-  let handleFramePick: Dynamic = (0,
-    React.useCallback)((): Dynamic => {
-      let focusedFile: Dynamic = focusedFileRef.current;
+  let handleFramePick = (0,
+    React.useCallback)(() => {
+      let focusedFile = focusedFileRef.current;
       if (focusedFile == null || !selectionRef.current.elements.has(focusedFile))
         return;
-      let entry: Dynamic = artboardEntriesRef.current.get(focusedFile);
+      let entry = artboardEntriesRef.current.get(focusedFile);
       entry &&
         ((frameSelectionRef.current = focusedFile),
         entry.setShownSelection(null, null) || (frameSelectionRef.current = null));
     }, []),
-    framePickState: Dynamic = (0, React.useMemo)(
-      (): Dynamic =>
+    framePickState = (0, React.useMemo)(
+      () =>
         selection.primary != null
-          ? ((): Dynamic => {
-              let entry: Dynamic = selection.elements.get(selection.primary);
+          ? (() => {
+              let entry = selection.elements.get(selection.primary);
               return entry
                 ? {
                     file: selection.primary,
@@ -741,13 +758,13 @@ function DesignCanvas({
           : null,
       [selection],
     ),
-    framePickStateRef: Dynamic = (0, React.useRef)(framePickState);
+    framePickStateRef = (0, React.useRef)(framePickState);
   framePickStateRef.current = framePickState;
-  (0, React.useEffect)((): Dynamic => {
-    let handleTextKeyDown: Dynamic = (event?: Dynamic): Dynamic => {
-      let frameSelection: Dynamic = framePickStateRef.current,
-        target: Dynamic = event.target,
-        shouldClearLabel: Dynamic =
+  (0, React.useEffect)(() => {
+    let handleTextKeyDown = (event: KeyboardEvent) => {
+      let frameSelection = framePickStateRef.current,
+        target = event.target as HTMLElement | null,
+        shouldClearLabel =
           !!target &&
           (target.tagName === "INPUT" ||
             target.tagName === "TEXTAREA" ||
@@ -765,15 +782,15 @@ function DesignCanvas({
         event.stopPropagation(),
         artboardEntriesRef.current.get(frameSelection.file)?.clearLabelPart());
     };
-    (window as Dynamic).addEventListener("keydown", handleTextKeyDown, true);
-    return (): Dynamic =>
-      (window as Dynamic).removeEventListener("keydown", handleTextKeyDown, true);
+    (window).addEventListener("keydown", handleTextKeyDown, true);
+    return () =>
+      (window).removeEventListener("keydown", handleTextKeyDown, true);
   }, []);
-  let supportsCanvasLoadState: Dynamic = supportsLoadState
+  let supportsCanvasLoadState = supportsLoadState
       ? sessionsDirty
       : canvasReady || localDirty || sessionsDirty,
-    initialSaveState: Dynamic = (0, React.useMemo)(
-      (): Dynamic =>
+    initialSaveState = (0, React.useMemo)(
+      () =>
         supportsCanvasLoadState && saveState.status === "ready"
           ? {
               status: "dirty",
@@ -790,9 +807,9 @@ function DesignCanvas({
     canvasDocumentState, setCanvasDocumentState, documentStateRef, previousDocumentStateRef,
     serializeDocumentState, persistCanvasState, getArtboardTitle,
   } = useCanvasManifest({ doc, markLocalWrite, showToast });
-  let [focusedFilePath]: Dynamic = (0, React.useState)(
-      (): Dynamic => {
-        let placeLink: Dynamic =
+  let [focusedFilePath] = (0, React.useState)(
+      () => {
+        let placeLink =
           embedMemoryPrefix() !== ""
             ? null
             : classifyPlaceLink();
@@ -804,14 +821,14 @@ function DesignCanvas({
             );
       },
     ),
-    [focusedArtboardId, setFocusedArtboardId]: Dynamic = (0, React.useState)(
-      (): Dynamic => {
-        let linkedArtboard: Dynamic = canvasDocumentState.artboards.find(
-          (input?: Dynamic): Dynamic => input.file === focusedFilePath,
+    [focusedArtboardId, setFocusedArtboardId] = (0, React.useState)(
+      () => {
+        let linkedArtboard = canvasDocumentState.artboards.find(
+          (input: { file: string }) => input.file === focusedFilePath,
         );
         if (linkedArtboard)
           return designPageId(linkedArtboard, canvasDocumentState.pages);
-        let hasSavedMetadata: Dynamic =
+        let hasSavedMetadata =
           doc.content().files[canvasMetadataFile] != null;
         if (
           hasSavedMetadata &&
@@ -819,55 +836,55 @@ function DesignCanvas({
           canvasDocumentState.launch.page !== undefined
         )
           return canvasDocumentState.launch.page;
-        let initialFile: Dynamic =
+        let initialFile =
             hasSavedMetadata && canvasDocumentState.launch?.view === "focused"
               ? canvasDocumentState.launch.file
               : filePath,
-          initialArtboard: Dynamic =
+          initialArtboard =
             canvasDocumentState.artboards.find(
-              (input?: Dynamic): Dynamic => input.file === initialFile,
+              (input: { file: string }) => input.file === initialFile,
             ) ??
             canvasDocumentState.artboards.find(
-              (input?: Dynamic): Dynamic => input.file === filePath,
+              (input: { file: string }) => input.file === filePath,
             );
         return initialArtboard
           ? designPageId(initialArtboard, canvasDocumentState.pages)
           : (canvasDocumentState.pages?.[0]?.id ?? "");
       },
     ),
-    pages: Dynamic = canvasDocumentState.pages ?? [],
-    firstPageId: Dynamic = pages[0]?.id ?? "",
-    activePageId: Dynamic = pages.some(
-      (input?: Dynamic): Dynamic => input.id === focusedArtboardId,
+    pages = canvasDocumentState.pages ?? [],
+    firstPageId = pages[0]?.id ?? "",
+    activePageId = pages.some(
+      (input: { id: string }) => input.id === focusedArtboardId,
     )
       ? focusedArtboardId
       : firstPageId,
-    activePageIdRef: Dynamic = (0, React.useRef)(activePageId);
+    activePageIdRef = (0, React.useRef)(activePageId);
   activePageIdRef.current = activePageId;
-  let activePageTitle: Dynamic =
-      pages.find((input?: Dynamic): Dynamic => input.id === activePageId)
+  let activePageTitle =
+      pages.find((input: { id: string }) => input.id === activePageId)
         ?.name ?? uiMessage("canvas.designCanvas.page1"),
-    canvasRevision: Dynamic = (0, React.useSyncExternalStore)(
+    canvasRevision = (0, React.useSyncExternalStore)(
       noopCanvasSubscription,
       zeroCanvasRevision,
     ),
-    canvasPages: Dynamic = (0, React.useMemo)(
-      (): Dynamic => pages,
+    canvasPages = (0, React.useMemo)(
+      () => pages,
       [pages, canvasDocumentState, canvasRevision],
     ),
-    canvasPagesRef: Dynamic = (0, React.useRef)(canvasPages);
+    canvasPagesRef = (0, React.useRef)(canvasPages);
   canvasPagesRef.current = canvasPages;
-  let compactPageControl: Dynamic = useInspectorPosture() === "sheet",
-    activePageContents: Dynamic = (0, React.useMemo)(
-      (): Dynamic => designPageContents(canvasDocumentState, activePageId),
+  let compactPageControl = useInspectorPosture() === "sheet",
+    activePageContents = (0, React.useMemo)(
+      () => designPageContents(canvasDocumentState, activePageId),
       [canvasDocumentState, activePageId],
     ),
-    activePageContentsRef: Dynamic = (0, React.useRef)(activePageContents);
+    activePageContentsRef = (0, React.useRef)(activePageContents);
   activePageContentsRef.current = activePageContents;
-  let [creationSequenceEnabledAtMount]: Dynamic = (0, React.useState)(
+  let [creationSequenceEnabledAtMount] = (0, React.useState)(
       creationSequenceEnabled,
     ),
-    creationProgress: Dynamic = useDesignCreationProgress({
+    creationProgress = useDesignCreationProgress({
       doc: doc,
       creationSequenceEnabled: creationSequenceEnabledAtMount,
       artboards: canvasDocumentState.artboards,
@@ -879,43 +896,43 @@ function DesignCanvas({
         activePageContents.artboards.length === 0 &&
         (activePageContents.annotations ?? []).length === 0,
     }),
-    placementObstaclesRef: Dynamic = (0, React.useRef)([]);
+    placementObstaclesRef = (0, React.useRef)([]);
   placementObstaclesRef.current =
     creationProgress.boxesHere.length === 0
       ? activePageContents.artboards
       : [...activePageContents.artboards, ...creationProgress.boxesHere];
-  let creationBoxesRef: Dynamic = (0, React.useRef)(
+  let creationBoxesRef = (0, React.useRef)(
     creationProgress.boxesHere,
   );
   creationBoxesRef.current = creationProgress.boxesHere;
-  let clipboardFeatureEnabled: Dynamic = useClipboardFeatureFlag(),
-    exportRules: Dynamic = (0, React.useMemo)(
-      (): Dynamic => ({
+  let clipboardFeatureEnabled = useClipboardFeatureFlag(),
+    exportRules = (0, React.useMemo)(
+      () => ({
         migrated: false,
         fillFlows: clipboardFeatureEnabled,
         settle: clipboardFeatureEnabled,
       }),
       [clipboardFeatureEnabled],
     );
-  let savePageSelection: Dynamic = (pageId: Dynamic = activePageIdRef.current): Dynamic =>
+  let savePageSelection = (pageId = activePageIdRef.current) =>
       pageId === "" || pageId === (documentStateRef.current.pages?.[0]?.id ?? "")
         ? {}
         : {
             page: pageId,
           },
-    [phoneCanvas]: Dynamic = (0, React.useState)(
+    [phoneCanvas] = (0, React.useState)(
       isSmallTouchDevice,
     ),
-    [phoneCanvasKilledEarlier]: Dynamic = (0, React.useState)(
-      (): Dynamic =>
+    [phoneCanvasKilledEarlier] = (0, React.useState)(
+      () =>
         phoneCanvas &&
         wasPhoneCanvasKilled(
           getPhoneCanvasStorage(),
           phoneCanvasStorageKey(),
         ),
     ),
-    [focusedArtboardState]: Dynamic = (0, React.useState)(
-      (): Dynamic =>
+    [focusedArtboardState] = (0, React.useState)(
+      () =>
         focusedFilePath ??
         initialFocusedArtboard({
           manifest: canvasDocumentState,
@@ -939,12 +956,12 @@ function DesignCanvas({
     toolbarInset,
     toolbarInsetReadyRef,
   } = useCanvasViewport(canvasDocumentState, activePageId, focusedArtboardState);
-  let toolbarRootRef: Dynamic = (0, React.useRef)(null),
-    pastePointRef: Dynamic = (0, React.useRef)(null),
-    elementPasteSnapshotRef: Dynamic = (0, React.useRef)(null),
-    clipboardAdapterRef: Dynamic = (0,
-    React.useCallback)((): Dynamic => {
-      let pasteTarget: Dynamic = pastePointRef.current?.() ?? null;
+  let toolbarRootRef = (0, React.useRef)(null),
+    pastePointRef = (0, React.useRef)(null),
+    elementPasteSnapshotRef = (0, React.useRef)(null),
+    clipboardAdapterRef = (0,
+    React.useCallback)(() => {
+      let pasteTarget = pastePointRef.current?.() ?? null;
       pasteTarget != null && pasteTarget.file == null;
       return pasteTarget;
     }, []),
@@ -953,18 +970,18 @@ function DesignCanvas({
       return resolveElementPasteTarget(selectionRef.current, activePageContentsRef.current.artboards,
         snapshot?.pointer ?? null, cameraController.get(), snapshot?.viewport ?? canvasViewport());
     },
-    artboardLandingRef: Dynamic = (0, React.useRef)(null),
-    copySelection: Dynamic = (0, React.useCallback)(
-      (): Dynamic => artboardLandingRef.current?.() ?? null,
+    artboardLandingRef = (0, React.useRef)(null),
+    copySelection = (0, React.useCallback)(
+      () => artboardLandingRef.current?.() ?? null,
       [],
     ),
-    pasteSelection: Dynamic = (0, React.useCallback)(
+    pasteSelection = (0, React.useCallback)(
       (
-        items?: Dynamic,
-        clipboardItems?: Dynamic,
-        pasteContext?: Dynamic,
-        fallbackContext?: Dynamic,
-      ): Dynamic =>
+        items: File[],
+        clipboardItems: unknown[],
+        pasteContext: Parameters<typeof pointerCoordinates>[0],
+        fallbackContext: Parameters<typeof pointerCoordinates>[0],
+      ) =>
         items.length > 0
           ? copySelection()
           : pointerCoordinates(
@@ -972,57 +989,57 @@ function DesignCanvas({
             ),
       [copySelection],
     ),
-    clipboardSubscription: Dynamic = (0,
-    React.useCallback)((): Dynamic => {
-      let currentSelection: Dynamic = selectionRef.current;
+    clipboardSubscription = (0,
+    React.useCallback)(() => {
+      let currentSelection = selectionRef.current;
       if (
         currentSelection.notes.size > 0 ||
         currentSelection.elements.size > 0 ||
         currentSelection.artboards.size !== 1
       )
         return null;
-      let [artboards]: Dynamic = currentSelection.artboards;
+      let [artboards] = currentSelection.artboards;
       return (
         activePageContentsRef.current.artboards.find(
-          (artboard: Artboard): Dynamic =>
+          (artboard: Artboard) =>
             artboard.file === artboards && !artboard.frameless,
         ) ?? null
       );
     }, []);
-  let [selectedFile, setSelectedFile]: Dynamic = (0, React.useState)(
-      (): Dynamic => {
+  let [selectedFile, setSelectedFile] = (0, React.useState)(
+      () => {
         if (focusedArtboardState != null) return focusedArtboardState;
         if (phoneCanvas && editable) return null;
-        let isCurrentPageArtboard: Dynamic = (artboard: Artboard): Dynamic =>
+        let isCurrentPageArtboard = (artboard: Artboard) =>
             designPageId(artboard, canvasDocumentState.pages) === activePageId,
-          focusedArtboard: Dynamic = canvasDocumentState.artboards.find(
-            (file?: Dynamic): Dynamic => file.file === filePath,
+          focusedArtboard = canvasDocumentState.artboards.find(
+            (file: { file: string }) => file.file === filePath,
           );
         return focusedArtboard && isCurrentPageArtboard(focusedArtboard)
           ? filePath
           : (canvasDocumentState.artboards.find(
-              (artboard: Artboard): Dynamic =>
+              (artboard: Artboard) =>
                 isCurrentPageArtboard(artboard) && !artboard.frameless,
             )?.file ?? null);
       },
     ),
-    [activeArtboard, setActiveArtboard]: Dynamic = (0, React.useState)(
+    [activeArtboard, setActiveArtboard] = (0, React.useState)(
       null,
     ),
-    activeArtboardRef: Dynamic = (0, React.useRef)(null);
+    activeArtboardRef = (0, React.useRef)(null);
   activeArtboardRef.current = activeArtboard;
   const { recordArtboardActivity: recordArtboardActivity, refreshArtboardActivity: refreshArtboardActivity } = useCanvasDocumentActivity({
     doc, supportsLoadState, editing, selectedFile, documentStateRef, focusedFileRef,
     markArtboardDropped: (file: string) => markArtboardDropped(file), showToast,
   });
-  let hasCombinedSelection: Dynamic =
+  let hasCombinedSelection =
       selection.elements.size > 1 ||
       (selection.elements.size > 0 &&
         selection.artboards.size + selection.notes.size > 0),
-    snapshotSelectedElements: Dynamic = (0, React.useCallback)(
-      (): Dynamic =>
+    snapshotSelectedElements = (0, React.useCallback)(
+      () =>
         [...selectionRef.current.elements].map(
-          ([input, elementSelection]: Dynamic): Dynamic => [
+          ([input, elementSelection]) => [
             input,
             {
               tids: [...elementSelection.tids],
@@ -1031,17 +1048,17 @@ function DesignCanvas({
         ),
       [],
     ),
-    copySelectedElements: Dynamic = (0, React.useCallback)(
-      (input?: Dynamic): Dynamic => {
-        let items: Dynamic = [];
+    copySelectedElements = (0, React.useCallback)(
+      (input: { drop(): void; write(text: string): void } | null) => {
+        let items = [];
         try {
-          for (let [file, selectedElements] of snapshotSelectedElements() as Dynamic) {
-            let markup: Dynamic = artboardEntriesRef.current
+          for (let [file, selectedElements] of snapshotSelectedElements()) {
+            let markup = artboardEntriesRef.current
               .get(file)
               ?.serializeSelection(selectedElements.tids);
             markup && items.push(markup);
           }
-        } catch (error: Dynamic) {
+        } catch (error) {
           throw (input?.drop(), error);
         }
         return items.length === 0
@@ -1062,25 +1079,25 @@ function DesignCanvas({
       },
       [snapshotSelectedElements],
     ),
-    finishBoundOperationRef: Dynamic = (0, React.useRef)(new Map()),
-    boundRecordMergersRef: Dynamic = (0, React.useRef)(new Map()),
-    boundSelectionsRef: Dynamic = (0, React.useRef)(new Map()),
-    boundMoveRecordsRef: Dynamic = (0, React.useRef)(new Map()),
-    waitForBoundOperation: Dynamic = (0, React.useCallback)(
-      (input?: Dynamic): Dynamic =>
-        new Promise((resolve?: Dynamic): Dynamic => {
-          let finish: Dynamic = (): Dynamic => {
+    finishBoundOperationRef = (0, React.useRef)(new Map()),
+    boundRecordMergersRef = (0, React.useRef)(new Map()),
+    boundSelectionsRef = (0, React.useRef)(new Map()),
+    boundMoveRecordsRef = (0, React.useRef)(new Map()),
+    waitForBoundOperation = (0, React.useCallback)(
+      (input: { file: string }) =>
+        new Promise<void>((resolve) => {
+          let finish = () => {
               clearTimeout(timeout);
               finishBoundOperationRef.current.delete(input);
               resolve();
             },
-            timeout: Dynamic = setTimeout(finish, 3e3);
+            timeout = setTimeout(finish, 3e3);
           finishBoundOperationRef.current.set(input, finish);
         }),
       [],
     ),
-    deleteSelectedElementsAction: Dynamic = (0, React.useCallback)(
-      (...args: Parameters<typeof deleteSelectedElements> extends [unknown, ...infer Rest] ? Rest : never): Dynamic => deleteSelectedElements({
+    deleteSelectedElementsAction = (0, React.useCallback)(
+      (...args: Parameters<typeof deleteSelectedElements> extends [unknown, ...infer Rest] ? Rest : never) => deleteSelectedElements({
         selection: { get abandonGesture() { return abandonSelectionGesture; }, get apply() { return applyCanvasSelection; }, get current() { return selectionRef; }, get counts() { return selectionCountsRef; } },
         session: { get waitForBoundOperation() { return waitForBoundOperation; }, get pendingCommands() { return selectionCommandEpochRef; }, get hostGesturing() { return hostGesturingRef; } },
         artboards: { get entries() { return artboardEntriesRef; }, get deleteObjects() { return deleteCanvasObjectsRef; } },
@@ -1089,14 +1106,14 @@ function DesignCanvas({
       }, ...args),
       [abandonSelectionGesture, applyCanvasSelection, waitForBoundOperation],
     ),
-    deleteSelectedElementsWithAnnouncement: Dynamic = (0, React.useCallback)(
-      (): Dynamic => deleteSelectedElementsAction(DeletedValue),
+    deleteSelectedElementsWithAnnouncement = (0, React.useCallback)(
+      () => deleteSelectedElementsAction(DeletedValue),
       [deleteSelectedElementsAction],
     ),
-    deleteSelectedElementsRef: Dynamic = (0, React.useRef)(deleteSelectedElementsAction);
+    deleteSelectedElementsRef = (0, React.useRef)(deleteSelectedElementsAction);
   deleteSelectedElementsRef.current = deleteSelectedElementsAction;
-  let duplicateSelectedElementsAction: Dynamic = (0, React.useCallback)(
-      (...args: Parameters<typeof duplicateSelectedElements> extends [unknown, ...infer Rest] ? Rest : never): Dynamic => duplicateSelectedElements({
+  let duplicateSelectedElementsAction = (0, React.useCallback)(
+      (...args: Parameters<typeof duplicateSelectedElements> extends [unknown, ...infer Rest] ? Rest : never) => duplicateSelectedElements({
         selection: { get abandonGesture() { return abandonSelectionGesture; }, get current() { return selectionRef; }, get snapshotElements() { return snapshotSelectedElements; }, get counts() { return selectionCountsRef; }, get clearFrameCommand() { return frameSelection.clearCommand; } },
         session: { get waitForBoundOperation() { return waitForBoundOperation; }, get pendingCommands() { return selectionCommandEpochRef; }, get hostGesturing() { return hostGesturingRef; }, get pendingOperations() { return pendingSelectionOperationsRef; } },
         artboards: { get entries() { return artboardEntriesRef; }, get duplicateBoards() { return duplicateSelectedBoardsRef; } },
@@ -1105,20 +1122,20 @@ function DesignCanvas({
       }, ...args),
       [snapshotSelectedElements, abandonSelectionGesture, waitForBoundOperation],
     ),
-    flipInProgressRef: Dynamic = (0, React.useRef)(false),
-    runFlipSelectedObjects: Dynamic = (0, React.useCallback)(
-      (): Dynamic =>
+    flipInProgressRef = (0, React.useRef)(false),
+    runFlipSelectedObjects = (0, React.useCallback)(
+      () =>
         canvasToolRef.current === "vector"
           ? FinishEditingThisDrawingSPointsToMessage()
           : activeCropElement() !== null ||
-              (document as Dynamic).querySelector("[data-media-crop]") !==
+              (document).querySelector("[data-media-crop]") !==
                 null
             ? finishCroppingBeforeFlipMessage()
             : undefined,
       [],
     ),
-    commitSelectionTransform: Dynamic = (0, React.useCallback)(
-      (...args: Parameters<typeof flipSelectedObjects> extends [unknown, ...infer Rest] ? Rest : never): Dynamic => flipSelectedObjects({
+    commitSelectionTransform = (0, React.useCallback)(
+      (...args: Parameters<typeof flipSelectedObjects> extends [unknown, ...infer Rest] ? Rest : never) => flipSelectedObjects({
         selection: { get apply() { return applyCanvasSelection; }, get current() { return selectionRef; } },
         session: { get waitForBoundOperation() { return waitForBoundOperation; }, get flipInProgress() { return flipInProgressRef; }, get runFlip() { return runFlipSelectedObjects; }, get pendingCommands() { return selectionCommandEpochRef; }, get hostGesturing() { return hostGesturingRef; }, get editing() { return editingRef; } },
         artboards: { get entries() { return artboardEntriesRef; }, get componentName() { return componentNameForFile; } },
@@ -1127,10 +1144,10 @@ function DesignCanvas({
       }, ...args),
       [waitForBoundOperation, applyCanvasSelection, runFlipSelectedObjects],
     ),
-    commitSelectionTransformRef: Dynamic = (0, React.useRef)(commitSelectionTransform);
+    commitSelectionTransformRef = (0, React.useRef)(commitSelectionTransform);
   commitSelectionTransformRef.current = commitSelectionTransform;
-  let dragSessionMapRef: Dynamic = (0, React.useRef)(new Map()),
-    commitPieceDrag: Dynamic = (...args: Dynamic[]): Dynamic => (commitPieceDragOntoCanvas as Dynamic)({
+  let dragSessionMapRef = (0, React.useRef)(new Map()),
+    commitPieceDrag = (...args: Parameters<typeof commitPieceDragOntoCanvas> extends [unknown, ...infer Rest] ? Rest : never) => (commitPieceDragOntoCanvas)({
         target: { get getArtboardTitle() { return getArtboardTitle; }, get artboardEntries() { return artboardEntriesRef; }, get componentName() { return componentNameForFile; } },
         session: { get dragSessions() { return dragSessionMapRef; }, get editing() { return editingRef; }, get waitForBoundOperation() { return waitForBoundOperation; } },
         history: { get boundRecordMergers() { return boundRecordMergersRef; }, get boundSelections() { return boundSelectionsRef; }, get boundMoveRecords() { return boundMoveRecordsRef; }, get recordManifestHistory() { return recordManifestHistoryRef; }, get inlineHistory() { return inlineHistoryRef; } },
@@ -1138,19 +1155,19 @@ function DesignCanvas({
         selection: { get abandonGesture() { return abandonSelectionGesture; }, get focusedFile() { return focusedFileRef; }, get current() { return selectionRef; }, get setSelection() { return setSelection; }, get setShownFrameSelection() { return setShownFrameSelection; }, get clearFramePick() { return handleFramePick; } },
         feedback: { get clearToast() { return clearDragToast; }, get showToast() { return showDragToastRef; } },
       }, ...args),
-    moveAcrossArtboards: Dynamic = (...args: Dynamic[]): Dynamic => (commitElementMoveAcrossArtboards as Dynamic)({
+    moveAcrossArtboards = (...args: Parameters<typeof commitElementMoveAcrossArtboards> extends [unknown, ...infer Rest] ? Rest : never) => (commitElementMoveAcrossArtboards)({
         target: { get getArtboardTitle() { return getArtboardTitle; }, get artboardEntries() { return artboardEntriesRef; }, get componentName() { return componentNameForFile; } },
         session: { get commitPieceDrag() { return commitPieceDrag; }, get dragSessions() { return dragSessionMapRef; }, get waitForBoundOperation() { return waitForBoundOperation; } },
         history: { get boundSelections() { return boundSelectionsRef; }, get inlineHistory() { return inlineHistoryRef; } },
         selection: { get apply() { return applyCanvasSelection; }, get focusedFile() { return focusedFileRef; }, get current() { return selectionRef; }, get setShownFrameSelection() { return setShownFrameSelection; }, get ignoreClearFromFile() { return frameSelectionRef; } },
         feedback: { get showToast() { return showDragToastRef; } },
       }, ...args),
-    moveAcrossArtboardsRef: Dynamic = (0, React.useRef)(moveAcrossArtboards);
+    moveAcrossArtboardsRef = (0, React.useRef)(moveAcrossArtboards);
   moveAcrossArtboardsRef.current = moveAcrossArtboards;
   const { pending: selectionCommandEpochRef, hold: runSelectionCommand } = useCanvasCommandHolds();
-  let dropCanvasObject: Dynamic = (0, React.useCallback)(
-      async (travelState?: Dynamic): Promise<Dynamic> => {
-        let commandResult: Dynamic = runSelectionCommand(
+  let dropCanvasObject = (0, React.useCallback)(
+      async (travelState: { travel: boolean; releasedAt?: number }): Promise<unknown> => {
+        let commandResult = runSelectionCommand(
           travelState.travel
             ? travelCommitTimeoutMs
             : Math.max(
@@ -1167,11 +1184,11 @@ function DesignCanvas({
       },
       [runSelectionCommand],
     ),
-    selectionApplyRef: Dynamic = (0, React.useRef)(duplicateSelectedElementsAction);
+    selectionApplyRef = (0, React.useRef)(duplicateSelectedElementsAction);
   selectionApplyRef.current = duplicateSelectedElementsAction;
-  let copySelectionRef: Dynamic = (0, React.useRef)(hasCombinedSelection);
+  let copySelectionRef = (0, React.useRef)(hasCombinedSelection);
   copySelectionRef.current = hasCombinedSelection;
-  let pasteSelectionRef: Dynamic = (0, React.useRef)(copySelectedElements);
+  let pasteSelectionRef = (0, React.useRef)(copySelectedElements);
   pasteSelectionRef.current = copySelectedElements;
   const routeCanvasFrameKey = useCanvasCommandRouting({
     focusedFile: focusedFileRef,
@@ -1210,9 +1227,9 @@ function DesignCanvas({
     report: (message) => showDragToast(message),
     say: (message) => showDragToastRef.current?.(message),
   });
-  let artboardLifecycleRef: Dynamic = (0, React.useRef)(null),
-    handleArtboardReady: Dynamic = (0, React.useCallback)(
-      (fileKey: string): Dynamic => {
+  let artboardLifecycleRef = (0, React.useRef)(null),
+    handleArtboardReady = (0, React.useCallback)(
+      (fileKey: string) => {
         artboardLifecycleRef.current?.booted(fileKey);
         frameSelectionRef.current === fileKey && (frameSelectionRef.current = null);
         frameSelection.resetSequence(fileKey);
@@ -1221,103 +1238,103 @@ function DesignCanvas({
           selectionRef.current.elements.has(fileKey) &&
           (selectionGestureActiveRef.current = true);
         setSelection(
-          (nextArtboard?: Dynamic): Dynamic =>
+          (nextArtboard: Parameters<typeof filterSelectedElements>[0]) =>
             filterSelectedElements(
               nextArtboard,
-              (candidateFile?: Dynamic): Dynamic => candidateFile !== fileKey,
+              (candidateFile) => candidateFile !== fileKey,
             ),
         );
         creationProgress.onArtboardReady(fileKey);
       },
       [creationProgress.onArtboardReady],
     ),
-    shownFilesRef: Dynamic = (0, React.useRef)(new Set());
-  (0, React.useEffect)((): Dynamic => {
-    let values: Dynamic = new Set();
-    for (let [fileKey, selectionInfo] of selection.elements as Dynamic)
+    shownFilesRef = (0, React.useRef)(new Set());
+  (0, React.useEffect)(() => {
+    let values = new Set();
+    for (let [fileKey, selectionInfo] of selection.elements)
       fileKey !== selectedFile &&
         (artboardEntriesRef.current
           .get(fileKey)
           ?.setShownSelection(selectionInfo.tids, componentNameForFile(fileKey)),
         values.add(fileKey));
-    for (let fileKey of shownFilesRef.current as Dynamic)
+    for (let fileKey of shownFilesRef.current)
       !values.has(fileKey) &&
         fileKey !== selectedFile &&
         artboardEntriesRef.current.get(fileKey)?.setShownSelection(null, null);
     shownFilesRef.current = values;
   }, [selection, selectedFile]);
-  let selectedFileIds: Dynamic = (0, React.useMemo)(
-      (): Dynamic =>
+  let selectedFileIds = (0, React.useMemo)(
+      () =>
         selection.artboards.size > 0
           ? selection.artboards
           : emptyCanvasFileSet,
       [selection],
     ),
-    selectedNoteIds: Dynamic = (0, React.useMemo)(
-      (): Dynamic =>
+    selectedNoteIds = (0, React.useMemo)(
+      () =>
         selection.notes.size > 0
           ? selection.notes
           : emptyCanvasSelectionFiles,
       [selection],
     ),
-    selectedTidsByFile: Dynamic = (0, React.useMemo)((): Dynamic => {
+    selectedTidsByFile = (0, React.useMemo)(() => {
       if (selection.elements.size === 0) return emptyCanvasOptions;
-      let state: Dynamic = {};
-      for (let [file, elements] of selection.elements as Dynamic)
+      let state: Record<string, number[]> = {};
+      for (let [file, elements] of selection.elements)
         state[file] = elements.tids;
       return state;
     }, [selection]),
-    selectedRectsByFile: Dynamic = (0, React.useMemo)((): Dynamic => {
+    selectedRectsByFile = (0, React.useMemo)(() => {
       if (selection.elements.size === 0) return;
-      let state: Dynamic = {};
-      for (let [file, elements] of selection.elements as Dynamic)
+      let state: Record<string, { x: number; y: number; w: number; h: number }> = {};
+      for (let [file, elements] of selection.elements)
         state[file] = elements.rect;
       return state;
     }, [selection]),
-    inUseFiles: Dynamic = (0, React.useMemo)(
-      (): Dynamic =>
+    inUseFiles = (0, React.useMemo)(
+      () =>
         selection.elements.size > 0
           ? new Set(selection.elements.keys())
           : emptyCanvasNoteSet,
       [selection],
     ),
-    [presentPropsTick, setPresentPropsTick]: Dynamic = (0, React.useState)(0),
-    markPresentPropsHandled: Dynamic = (0, React.useCallback)(
-      (): Dynamic => setPresentPropsTick(0),
+    [presentPropsTick, setPresentPropsTick] = (0, React.useState)(0),
+    markPresentPropsHandled = (0, React.useCallback)(
+      () => setPresentPropsTick(0),
       [],
     ),
-    artboardEntriesRef: Dynamic = (0, React.useRef)(new Map()),
-    designContextStore: Dynamic = (0, React.useMemo)(
+    artboardEntriesRef = (0, React.useRef)(new Map()),
+    designContextStore = (0, React.useMemo)(
       createPeerSelectionStore,
       [],
     ),
-    pageScrollStore: Dynamic = (0, React.useMemo)(
+    pageScrollStore = (0, React.useMemo)(
       createPageScrollStore,
       [],
     ),
-    canvasScaleRef: Dynamic = (0, React.useRef)(canvasScale.scale);
-  (0, React.useEffect)((): Dynamic => {
-    let previousScale: Dynamic = 1,
-      lastReportedScale: Dynamic = 1,
-      scaleTimer: Dynamic,
-      updateCanvasScale: Dynamic = (scale?: Dynamic, sourceScale?: Dynamic): Dynamic => {
+    canvasScaleRef = (0, React.useRef)(canvasScale.scale);
+  (0, React.useEffect)(() => {
+    let previousScale = 1,
+      lastReportedScale = 1,
+      scaleTimer: ReturnType<typeof setTimeout> | undefined,
+      updateCanvasScale = (scale: number, sourceScale?: number) => {
         previousScale = scale;
         sourceScale === undefined && (lastReportedScale = scale);
-        for (let [fileKey, entry] of artboardEntriesRef.current as Dynamic) {
+        for (let [fileKey, entry] of artboardEntriesRef.current) {
           if (sourceScale !== undefined && fileKey !== sourceScale) continue;
-          let previewHandle: Dynamic = createPreviewHandle(
+          let previewHandle = createPreviewHandle(
             entry.previewFrameRef.current,
           );
           previewHandle && setPickerHostScale(previewHandle, scale);
         }
       },
-      shouldRefreshSelection: Dynamic = (): Dynamic => {
-        let focusedFile: Dynamic = focusedFileRef.current;
+      shouldRefreshSelection = () => {
+        let focusedFile = focusedFileRef.current;
         return (
           focusedFile != null && selectionRef.current.elements.has(focusedFile)
         );
       },
-      recordScale: Dynamic = (nextScale?: Dynamic): Dynamic => {
+      recordScale = (nextScale: number) => {
         canvasScaleRef.current = nextScale;
         Math.abs(nextScale - previousScale) / previousScale > 0.02 &&
           (artboardEntriesRef.current.size <= 1 || shouldRefreshSelection()) &&
@@ -1326,28 +1343,28 @@ function DesignCanvas({
             artboardEntriesRef.current.size > 1 ? focusedFileRef.current : undefined,
           );
         clearTimeout(scaleTimer);
-        scaleTimer = setTimeout((): Dynamic => {
-          let scale: Dynamic = cameraController.get().scale;
+        scaleTimer = setTimeout(() => {
+          let scale = cameraController.get().scale;
           (scale !== lastReportedScale || scale !== previousScale) && updateCanvasScale(scale);
         }, 150);
       };
     recordScale(cameraController.get().scale);
-    let unsubscribeScale: Dynamic = cameraController.subscribe(
-      (cameraState?: Dynamic, previousCameraState?: Dynamic): Dynamic => {
+    let unsubscribeScale = cameraController.subscribe(
+      (cameraState: { scale: number }, previousCameraState: { scale: number }) => {
         cameraState.scale !== previousCameraState.scale && recordScale(cameraState.scale);
       },
     );
-    return (): Dynamic => {
+    return () => {
       unsubscribeScale();
       clearTimeout(scaleTimer);
     };
   }, [cameraController]);
-  let [historyDirty, setHistoryDirty]: Dynamic = (0, React.useState)(
+  let [historyDirty, setHistoryDirty] = (0, React.useState)(
       0,
     ),
-    handleArtboardLifecycle: Dynamic = (0, React.useCallback)(
-      (fileKey?: string, entry?: Dynamic, context?: Dynamic): Dynamic => {
-        let historySession: Dynamic = sessionHistoryRef.current;
+    handleArtboardLifecycle = (0, React.useCallback)(
+      (fileKey: string, entry?: unknown, context?: unknown) => {
+        let historySession = sessionHistoryRef.current;
         entry == null
           ? (artboardEntriesRef.current.delete(fileKey),
             artboardLifecycleRef.current?.gone(fileKey),
@@ -1356,64 +1373,64 @@ function DesignCanvas({
               inlineHistoryRef.current?.forget(fileKey))
           : (artboardEntriesRef.current.set(fileKey, entry),
             artboardLifecycleRef.current?.seen(fileKey),
-            setHistoryDirty((revision?: Dynamic): Dynamic => revision + 1),
+            setHistoryDirty((revision: number) => revision + 1),
             historySession?.keeper.holds(fileKey) && historySession.host.startLoad(fileKey));
       },
       [],
     ),
-    [dragToast, setDragToast]: Dynamic = (0, React.useState)(
+    [dragToast, setDragToast] = (0, React.useState)(
       null,
     ),
-    dragToastTimerRef: Dynamic = (0, React.useRef)(null),
-    showDragToast: Dynamic = (0, React.useCallback)(
-      (input?: Dynamic): Dynamic => {
+    dragToastTimerRef = (0, React.useRef)(null),
+    showDragToast = (0, React.useCallback)(
+      (input: string) => {
         setDragToast(input);
         announce(input);
         dragToastTimerRef.current && clearTimeout(dragToastTimerRef.current);
-        dragToastTimerRef.current = setTimeout((): Dynamic => setDragToast(null), 6e3);
+        dragToastTimerRef.current = setTimeout(() => setDragToast(null), 6e3);
       },
       [],
     ),
-    clearDragToast: Dynamic = (0, React.useCallback)(
-      (input?: Dynamic): Dynamic => {
+    clearDragToast = (0, React.useCallback)(
+      (input?: string) => {
         setDragToast(null);
         dragToastTimerRef.current && clearTimeout(dragToastTimerRef.current);
         announce(input);
       },
       [],
     ),
-    reachableManifestStepRef: Dynamic = (0, React.useRef)(
-      (): Dynamic => null,
+    reachableManifestStepRef = (0, React.useRef)(
+      () => null,
     ),
-    discardBoundHistoryRef: Dynamic = (0, React.useRef)(
-      (): Dynamic => {},
+    discardBoundHistoryRef = (0, React.useRef)(
+      () => {},
     ),
-    prepareHistoryRef: Dynamic = (0, React.useRef)(
-      (): Dynamic => {},
+    prepareHistoryRef = (0, React.useRef)(
+      () => {},
     ),
-    readLiveUndoDepth: Dynamic = (): Dynamic => {
-      let focusedFile: Dynamic = focusedFileRef.current;
+    readLiveUndoDepth = () => {
+      let focusedFile = focusedFileRef.current;
       return focusedFile === null
         ? null
         : (artboardEntriesRef.current.get(focusedFile)?.undoDepth() ?? null);
     };
-  (0, React.useEffect)((): Dynamic => {
-    let handleInlineHistoryKey: Dynamic = (event?: Dynamic): Dynamic => {
+  (0, React.useEffect)(() => {
+    let handleInlineHistoryKey = (event: KeyboardEvent) => {
       if (
         !(event.metaKey || event.ctrlKey) ||
         typeof event.key != "string" ||
         event.key.toLowerCase() !== "z"
       )
         return;
-      let openTextEdit: Dynamic = commitOpenTextEditRef.current,
-        historyAction: Dynamic = handleInlineUndoKey(event, {
+      let openTextEdit = commitOpenTextEditRef.current,
+        historyAction = handleInlineUndoKey(event, {
           editing: editingRef.current,
           filesOpen: filesOpenRef.current,
           textEditOpen: openTextEdit !== null,
           pending: sessionFlushPendingRef.current,
-          targetOwnsKey: (): Dynamic =>
+          targetOwnsKey: () =>
             isCanvasTypingTarget(event.target),
-          stepMadeDuringEdit: (input?: Dynamic): Dynamic =>
+          stepMadeDuringEdit: (input: string) =>
             openTextEdit !== null &&
             canApplyTextEditHistory(
               openTextEdit,
@@ -1421,7 +1438,7 @@ function DesignCanvas({
               readLiveUndoDepth(),
               manifestHistoryRef.current.reachable(input),
             ),
-          canvasStepOnTop: (input?: Dynamic): Dynamic =>
+          canvasStepOnTop: (input: string) =>
             manifestHistoryRef.current.reachable(input) !== null,
         });
       historyAction !== "ignore" &&
@@ -1431,9 +1448,9 @@ function DesignCanvas({
           ? canvasUndoRef.current?.undo()
           : historyAction === "redo" && canvasUndoRef.current?.redo());
     };
-    (document as Dynamic).addEventListener("keydown", handleInlineHistoryKey, true);
-    return (): Dynamic =>
-      (document as Dynamic).removeEventListener("keydown", handleInlineHistoryKey, true);
+    (document).addEventListener("keydown", handleInlineHistoryKey, true);
+    return () =>
+      (document).removeEventListener("keydown", handleInlineHistoryKey, true);
   }, []);
   // 拖动会话：全部取值惰性（getter），hostGesturingRef 属于宿主手势状态，留在入口
   const {
@@ -1470,7 +1487,6 @@ function DesignCanvas({
     history: {
       get inlineHistory() { return inlineHistoryRef; },
       get recordManifestHistory() { return recordManifestHistoryRef; },
-      get runWhenConditionReady() { return runWhenConditionReady; },
     },
     document: {
       get manifest() { return documentStateRef; },
@@ -1497,19 +1513,19 @@ function DesignCanvas({
     },
   });
   selectionOverlayRef.current = clearFrameDrag;
-  let hostGesturingRef: Dynamic = (0, React.useRef)(false),
-    setHostGesturing: Dynamic = (0, React.useCallback)(
-      (gesturing?: Dynamic): Dynamic => {
+  let hostGesturingRef = (0, React.useRef)(false),
+    setHostGesturing = (0, React.useCallback)(
+      (gesturing: boolean) => {
         hostGesturingRef.current = gesturing;
       },
       [],
     ),
-    [commenting, setCommenting]: Dynamic = (0, React.useState)(
+    [commenting, setCommenting] = (0, React.useState)(
       false,
     ),
-    editingRef: Dynamic = (0, React.useRef)(editing);
+    editingRef = (0, React.useRef)(editing);
   editingRef.current = editing;
-  let readOnlyRef: Dynamic = (0, React.useRef)(readOnly);
+  let readOnlyRef = (0, React.useRef)(readOnly);
   readOnlyRef.current = readOnly;
   const handlePanZoom = useFrameViewportGestures({
     manifest: canvasDocumentState,
@@ -1520,48 +1536,52 @@ function DesignCanvas({
     get playingFile() { return playingFileRef; },
     get fullscreen() { return fullscreenActiveRef; },
   });
-  let formatText: Dynamic = (0, React.useCallback)(
-      (formatCommand?: Dynamic): Dynamic => {
-        let focusedFile: Dynamic = focusedFileRef.current;
+  let formatText = (0, React.useCallback)(
+      (formatCommand: unknown) => {
+        let focusedFile = focusedFileRef.current;
         focusedFile && artboardEntriesRef.current.get(focusedFile)?.formatCommand(formatCommand);
       },
       [],
     ),
-    [selectionChangeTick, setSelectionChangeTick]: Dynamic = (0, React.useState)(0),
-    pendingSelectionFilesRef: Dynamic = (0, React.useRef)(new Set()),
-    [modelChangeTick, setModelChangeTick]: Dynamic = (0, React.useState)(0),
-    [armedEmpty, setArmedEmpty]: Dynamic = (0, React.useState)(
+    [selectionChangeTick, setSelectionChangeTick] = (0, React.useState)(0),
+    pendingSelectionFilesRef = (0, React.useRef)(new Set()),
+    [modelChangeTick, setModelChangeTick] = (0, React.useState)(0),
+    [armedEmpty, setArmedEmpty] = (0, React.useState)(
       false,
     );
-  (0, React.useEffect)((): Dynamic => {
-    let activeSelectedFile: Dynamic = selectedFile,
-      selectedEntry: Dynamic =
+  (0, React.useEffect)(() => {
+    let activeSelectedFile = selectedFile,
+      selectedEntry =
         activeSelectedFile == null ? undefined : artboardEntriesRef.current.get(activeSelectedFile);
     if (!selectedEntry) {
       setArmedEmpty(false);
       return;
     }
-    let resolvedEmpty: Dynamic = false;
-    selectedEntry.stageIsEmpty().then((isEmpty?: Dynamic): Dynamic => {
+    let resolvedEmpty = false;
+    selectedEntry.stageIsEmpty().then((isEmpty: boolean) => {
       resolvedEmpty || setArmedEmpty(isEmpty);
     });
-    return (): Dynamic => {
+    return () => {
       resolvedEmpty = true;
     };
   }, [selectedFile, selectionChangeTick, modelChangeTick, historyDirty]);
-  let markSelectionFile: Dynamic = (0, React.useCallback)(
-      (fileKey: string): Dynamic => {
+  let markSelectionFile = (0, React.useCallback)(
+      (fileKey: string) => {
         pendingSelectionFilesRef.current.add(fileKey);
-        setModelChangeTick((tick?: Dynamic): Dynamic => tick + 1);
+        setModelChangeTick((tick: number) => tick + 1);
       },
       [],
     ),
-    handleModelReparsed: Dynamic = (0, React.useCallback)(
-      (selectionInput?: Dynamic, selectionOptions?: Dynamic, selectionContext?: Dynamic): Dynamic => {
+    handleModelReparsed = (0, React.useCallback)(
+      (
+        selectionInput: string,
+        selectionOptions: ((tids: number[]) => readonly (number | null | undefined)[]) | null | undefined,
+        selectionContext: ((announcement: unknown, announce: (ready: () => unknown) => void) => void) | undefined,
+      ) => {
         markSelectionFile(selectionInput);
         selectionCountsRef.current.set(selectionInput, (selectionCountsRef.current.get(selectionInput) ?? 0) + 1);
-        let currentSelection: Dynamic = selectionRef.current,
-          { next: nextSelection, tell: announcement }: Dynamic = reconcileSelectedElementIds(
+        let currentSelection = selectionRef.current,
+          { next: nextSelection, tell: announcement } = reconcileSelectedElementIds(
             currentSelection,
             selectionInput,
             selectionOptions,
@@ -1576,8 +1596,8 @@ function DesignCanvas({
         announcement != null &&
           selectionContext?.(
             announcement,
-            (announceMessage?: Dynamic): Dynamic =>
-              (window as Dynamic).setTimeout((): Dynamic => {
+            (announceMessage: () => unknown) =>
+              (window).setTimeout(() => {
                 selectionRef.current.elements.get(selectionInput)?.tids === announcement &&
                   announceMessage() &&
                   applyCanvasSelection(selectionRef.current, {
@@ -1658,25 +1678,25 @@ function DesignCanvas({
     filesOpenRef: filesOpenRef,
     triggerRef: pageMenuTriggerRef,
   } = pageMenu;
-  let resetCanvasViewRef: Dynamic = (0, React.useRef)(
-      (): Dynamic => false,
+  let resetCanvasViewRef = (0, React.useRef)(
+      () => false,
     ),
-    renameInCanvasRef: Dynamic = (0, React.useRef)(null),
-    exportPickingRef: Dynamic = (0, React.useRef)(false),
-    canvasMenuRef: Dynamic = (0, React.useRef)(
-      (): Dynamic => {},
+    renameInCanvasRef = (0, React.useRef)(null),
+    exportPickingRef = (0, React.useRef)(false),
+    canvasMenuRef = (0, React.useRef)(
+      () => {},
     ),
-    exportChromeHeightRef: Dynamic = (0, React.useRef)(0),
-    restoreCameraRef: Dynamic = (0, React.useRef)(
-      (): Dynamic => {},
+    exportChromeHeightRef = (0, React.useRef)(0),
+    restoreCameraRef = (0, React.useRef)(
+      () => {},
     ),
-    pageTabPlaceholder: Dynamic = (0,
-    React.useCallback)((): Dynamic => {
+    pageTabPlaceholder = (0,
+    React.useCallback)(() => {
       abandonSelectionGesture();
       handleFramePick();
       setSelection(emptyCanvasSelection);
       setActiveArtboard(null);
-      afterLeavingEdit((): Dynamic => setFilesOpen(true));
+      afterLeavingEdit(() => setFilesOpen(true));
     }, [afterLeavingEdit, handleFramePick, abandonSelectionGesture]);
   const {
     switchPage: resolvePageArtboard,
@@ -1749,37 +1769,37 @@ function DesignCanvas({
       return updated;
     },
   });
-  let [placeRequest, setPlaceRequest]: Dynamic = (0, React.useState)(
+  let [placeRequest, setPlaceRequest] = (0, React.useState)(
       null,
     ),
-    handlePlaceHandled: Dynamic = (0, React.useCallback)(
-      (): Dynamic => setPlaceRequest(null),
+    handlePlaceHandled = (0, React.useCallback)(
+      () => setPlaceRequest(null),
       [],
     ),
-    placeActiveRef: Dynamic = (0, React.useRef)(false),
-    [viewSettled, setViewSettled]: Dynamic = (0, React.useState)(
+    placeActiveRef = (0, React.useRef)(false),
+    [viewSettled, setViewSettled] = (0, React.useState)(
       false,
     ),
-    settleView: Dynamic = (): Dynamic => {
+    settleView = () => {
       phoneCanvas && setViewSettled(true);
     },
-    pasteHtmlContent: Dynamic = (0, React.useCallback)(
-      (...args: Parameters<typeof addBlankArtboard> extends [unknown, ...infer Rest] ? Rest : never): Dynamic => addBlankArtboard({ get savePageSelection() { return savePageSelection; }, get doc() { return doc; }, get showToast() { return showToast; }, get supportsLoadState() { return supportsLoadState; }, get clearDragToast() { return clearDragToast; }, get focusArtboard() { return focusCanvasArtboard; }, get placeActive() { return placeActiveRef; }, get setTool() { return setCanvasTool; }, get resetTool() { return setCanvasToolResetTick; }, get recordHistory() { return recordManifestHistoryRef; }, get manifest() { return documentStateRef; }, get placementObstacles() { return placementObstaclesRef; }, get persistManifest() { return persistCanvasState; } }, ...args),
+    pasteHtmlContent = (0, React.useCallback)(
+      (...args: Parameters<typeof addBlankArtboard> extends [unknown, ...infer Rest] ? Rest : never) => addBlankArtboard({ get savePageSelection() { return savePageSelection; }, get doc() { return doc; }, get showToast() { return showToast; }, get supportsLoadState() { return supportsLoadState; }, get clearDragToast() { return clearDragToast; }, get focusArtboard() { return focusCanvasArtboard; }, get placeActive() { return placeActiveRef; }, get setTool() { return setCanvasTool; }, get resetTool() { return setCanvasToolResetTick; }, get recordHistory() { return recordManifestHistoryRef; }, get manifest() { return documentStateRef; }, get placementObstacles() { return placementObstaclesRef; }, get persistManifest() { return persistCanvasState; } }, ...args),
       [doc, persistCanvasState, focusCanvasArtboard, showToast, clearDragToast],
     );
   registerFirstArtboardCreator(pasteHtmlContent);
-  let setBoardSelection: Dynamic = (0, React.useCallback)(
-      (boardIds?: Dynamic, selectionMode?: Dynamic): Dynamic => {
+  let setBoardSelection = (0, React.useCallback)(
+      (boardIds: { files: ReadonlySet<string>; notes: ReadonlySet<string> }, selectionMode: string) => {
         abandonSelectionGesture();
         leaveArtboardRef.current();
-        let nextSelection: Dynamic =
+        let nextSelection =
             selectionMode === "toggle"
               ? toggleCanvasSelection(
                   selectionRef.current,
                   boardIds,
                 )
               : selectionFromBoards(boardIds),
-          focusedFile: Dynamic = focusedFileRef.current;
+          focusedFile = focusedFileRef.current;
         focusedFile != null &&
           selectionRef.current.elements.has(focusedFile) &&
           !nextSelection.elements.has(focusedFile) &&
@@ -1801,7 +1821,7 @@ function DesignCanvas({
     persistCanvasState,
     supportsLoadState,
     savePageSelection,
-    recordHistory: (entry: Dynamic, boundId: Dynamic) =>
+    recordHistory: (entry: unknown, boundId: unknown) =>
       recordManifestHistoryRef.current(entry, new Set(), undefined, boundId),
     finishBoundOperationRef: finishBoundOperationRef,
     boundSelectionsRef: boundSelectionsRef,
@@ -1867,8 +1887,8 @@ function DesignCanvas({
     cancelFrameGesture: routeFrameEventRef,
     manifest: documentStateRef,
   });
-  (0, React.useEffect)((): Dynamic => {
-    let handleDuplicateShortcut: Dynamic = (event?: Dynamic): Dynamic => {
+  (0, React.useEffect)(() => {
+    let handleDuplicateShortcut = (event: KeyboardEvent) => {
       if (
         event.defaultPrevented ||
         !(event.metaKey || event.ctrlKey) ||
@@ -1879,8 +1899,8 @@ function DesignCanvas({
         fullscreenActiveRef.current
       )
         return;
-      let selectionAtShortcut: Dynamic = selectionRef.current,
-        editingTargetBlocked: Dynamic =
+      let selectionAtShortcut = selectionRef.current,
+        editingTargetBlocked =
           isEditingInputTarget(event.target) ||
           hasBlockingEditorOverlay();
       if (
@@ -1903,8 +1923,8 @@ function DesignCanvas({
           (event.stopPropagation(),
           selectionAtShortcut.elements.size > 0
             ? selectionApplyRef.current()
-            : abandonSelectionGestureRef.current((): Dynamic => {
-                let currentSelection: Dynamic = selectionRef.current;
+            : abandonSelectionGestureRef.current(() => {
+                let currentSelection = selectionRef.current;
                 !editingRef.current ||
                   hostGesturingRef.current ||
                   hasBlockingEditorOverlay() ||
@@ -1917,42 +1937,42 @@ function DesignCanvas({
               }));
       }
     };
-    (document as Dynamic).addEventListener("keydown", handleDuplicateShortcut, true);
-    return (): Dynamic =>
-      (document as Dynamic).removeEventListener("keydown", handleDuplicateShortcut, true);
+    (document).addEventListener("keydown", handleDuplicateShortcut, true);
+    return () =>
+      (document).removeEventListener("keydown", handleDuplicateShortcut, true);
   }, []);
-  let duplicateSelectedBoardsAction: Dynamic = (0, React.useCallback)(
-      (...args: Dynamic[]): Dynamic => (duplicateSelectedBoards as Dynamic)({ get duplicateObjects() { return duplicateCanvasObjectsRef; }, get revealBounds() { return duplicateArtboards; }, get pageContents() { return activePageContentsRef; }, get placementObstacles() { return placementObstaclesRef; } }, ...args),
+  let duplicateSelectedBoardsAction = (0, React.useCallback)(
+      (...args: Parameters<typeof duplicateSelectedBoards> extends [unknown, ...infer Rest] ? Rest : never) => (duplicateSelectedBoards)({ get duplicateObjects() { return duplicateCanvasObjectsRef; }, get revealBounds() { return duplicateArtboards; }, get pageContents() { return activePageContentsRef; }, get placementObstacles() { return placementObstaclesRef; } }, ...args),
       [],
     ),
-    duplicateSelectedBoardsRef: Dynamic = (0, React.useRef)(duplicateSelectedBoardsAction);
+    duplicateSelectedBoardsRef = (0, React.useRef)(duplicateSelectedBoardsAction);
   duplicateSelectedBoardsRef.current = duplicateSelectedBoardsAction;
-  let placeDroppedImagesRef: Dynamic = (0, React.useRef)(
-      (): Dynamic => {},
+  let placeDroppedImagesRef = (0, React.useRef)(
+      () => {},
     ),
-    placeDroppedVideosRef: Dynamic = (0, React.useRef)(
-      (): Dynamic => {},
+    placeDroppedVideosRef = (0, React.useRef)(
+      () => {},
     ),
-    handleImageDrop: Dynamic = (0, React.useCallback)(
+    handleImageDrop = (0, React.useCallback)(
       (
-        items?: Dynamic,
-        options?: Dynamic,
-        context?: Dynamic,
-        operation: Dynamic = "dropped",
-        extra?: Dynamic,
-        detail?: Dynamic,
-        argument: Dynamic = 0,
-      ): Dynamic => {
-        let images: Dynamic = items.filter(
-            (input?: Dynamic): Dynamic =>
+        items: File[],
+        options: unknown,
+        context: unknown,
+        operation = "dropped",
+        extra: string,
+        detail: unknown,
+        argument = 0,
+      ) => {
+        let images = items.filter(
+            (input: File) =>
               input instanceof File && input.type.startsWith("image/"),
           ),
-          acceptedImages: Dynamic = images.slice(0, 6),
-          videos: Dynamic = items.filter(
-            (input?: Dynamic): Dynamic =>
+          acceptedImages = images.slice(0, 6),
+          videos = items.filter(
+            (input: File) =>
               input instanceof File && isVideoFile(input),
           ),
-          mediaKind: Dynamic = acceptedImages.length > 0 ? "images" : "videos";
+          mediaKind = acceptedImages.length > 0 ? "images" : "videos";
         if (acceptedImages.length === 0 && videos.length === 0) {
           items.length > 0 &&
             showDragToast(
@@ -1967,7 +1987,7 @@ function DesignCanvas({
           return;
         }
         if (!editingRef.current) return;
-        let placementOptions: Dynamic = extra;
+        let placementOptions = extra;
         images.length > acceptedImages.length &&
           showDragToast(
             uiMessage("canvas.designCanvas.placingFirstImages", { count: String(6) }),
@@ -1989,17 +2009,17 @@ function DesignCanvas({
     ),
     { pendingPictures, setPendingPictures, pendingPicturesRef, pendingPictureSequenceRef, pagePendingPictures } =
       usePendingPictures(activePageId),
-    findDropArtboardAtPoint: Dynamic = (0, React.useCallback)(
-      (input?: Dynamic, options?: Dynamic, context?: Dynamic): Dynamic => {
-        let artboards: Dynamic = activePageContentsRef.current.artboards;
+    findDropArtboardAtPoint = (0, React.useCallback)(
+      (input: number, options: number, context: string | null) => {
+        let artboards = activePageContentsRef.current.artboards;
         return context != null
           ? artboards.find(
-              (artboard: Artboard): Dynamic => artboard.file === context,
+              (artboard: Artboard) => artboard.file === context,
             )
           : [...artboards]
               .reverse()
               .find(
-                (artboard: Artboard): Dynamic =>
+                (artboard: Artboard) =>
                   !(artboard.frameless && artboard.file !== activeArtboardRef.current) &&
                   input >= artboard.x &&
                   input <= artboard.x + artboard.w &&
@@ -2009,31 +2029,31 @@ function DesignCanvas({
       },
       [],
     ),
-    placeDroppedImagesAction: Dynamic = (0, React.useCallback)(
-      (...args: Parameters<typeof placeDroppedImages> extends [unknown, ...infer Rest] ? Rest : never): Dynamic => placeDroppedImages({ get focusedFile() { return focusedFileRef; }, get selection() { return selectionRef; }, get setSelection() { return setSelection; }, get artboardEntries() { return artboardEntriesRef; }, get showDragToast() { return showDragToast; }, get playingFile() { return playingFileRef; }, get addAnnotation() { return addAnnotationRef; }, get setPendingPictures() { return setPendingPictures; }, get pendingPictures() { return pendingPicturesRef; }, get pictureSequence() { return pendingPictureSequenceRef; }, get findDropArtboard() { return findDropArtboardAtPoint; }, get canvasTool() { return canvasToolRef; }, get clearFramePick() { return handleFramePick; }, get manifest() { return documentStateRef; }, get activePage() { return activePageIdRef; } }, ...args),
+    placeDroppedImagesAction = (0, React.useCallback)(
+      (...args: Parameters<typeof placeDroppedImages> extends [unknown, ...infer Rest] ? Rest : never) => placeDroppedImages({ get focusedFile() { return focusedFileRef; }, get selection() { return selectionRef; }, get setSelection() { return setSelection; }, get artboardEntries() { return artboardEntriesRef; }, get showDragToast() { return showDragToast; }, get playingFile() { return playingFileRef; }, get addAnnotation() { return addAnnotationRef; }, get setPendingPictures() { return setPendingPictures; }, get pendingPictures() { return pendingPicturesRef; }, get pictureSequence() { return pendingPictureSequenceRef; }, get findDropArtboard() { return findDropArtboardAtPoint; }, get canvasTool() { return canvasToolRef; }, get clearFramePick() { return handleFramePick; }, get manifest() { return documentStateRef; }, get activePage() { return activePageIdRef; } }, ...args),
       [showDragToast, handleFramePick, findDropArtboardAtPoint],
     );
   placeDroppedImagesRef.current = placeDroppedImagesAction;
-  let placeDroppedVideosAction: Dynamic = (0, React.useCallback)(
-    (...args: Parameters<typeof placeDroppedVideos> extends [unknown, ...infer Rest] ? Rest : never): Dynamic => placeDroppedVideos({ get focusedFile() { return focusedFileRef; }, get selection() { return selectionRef; }, get setSelection() { return setSelection; }, get artboardEntries() { return artboardEntriesRef; }, get showDragToast() { return showDragToast; }, get playingFile() { return playingFileRef; }, get addAnnotation() { return addAnnotationRef; }, get pendingPictures() { return pendingPicturesRef; }, get findDropArtboard() { return findDropArtboardAtPoint; }, get canvasTool() { return canvasToolRef; }, get clearFramePick() { return handleFramePick; }, get manifest() { return documentStateRef; }, get activePage() { return activePageIdRef; } }, ...args),
+  let placeDroppedVideosAction = (0, React.useCallback)(
+    (...args: Parameters<typeof placeDroppedVideos> extends [unknown, ...infer Rest] ? Rest : never) => placeDroppedVideos({ get focusedFile() { return focusedFileRef; }, get selection() { return selectionRef; }, get setSelection() { return setSelection; }, get artboardEntries() { return artboardEntriesRef; }, get showDragToast() { return showDragToast; }, get playingFile() { return playingFileRef; }, get addAnnotation() { return addAnnotationRef; }, get pendingPictures() { return pendingPicturesRef; }, get findDropArtboard() { return findDropArtboardAtPoint; }, get canvasTool() { return canvasToolRef; }, get clearFramePick() { return handleFramePick; }, get manifest() { return documentStateRef; }, get activePage() { return activePageIdRef; } }, ...args),
     [showDragToast, findDropArtboardAtPoint],
   );
   placeDroppedVideosRef.current = placeDroppedVideosAction;
-  let placeTool: Dynamic = (0, React.useCallback)(
+  let placeTool = (0, React.useCallback)(
       (
-        input?: Dynamic,
-        options?: Dynamic,
-        context?: Dynamic,
-        direction?: Dynamic,
-      ): Dynamic => {
-        let holdToken: Dynamic;
+        input: string,
+        options: string,
+        context: Record<string, unknown>,
+        direction: string,
+      ) => {
+        let holdToken: unknown;
         if (input === "text") {
-          let newHoldToken: Dynamic = beginDeferredTextInput();
+          let newHoldToken = beginDeferredTextInput();
           if (newHoldToken === null) return;
           holdToken = newHoldToken;
           artboardEntriesRef.current.get(options)?.textPlacing();
         }
-        focusCanvasArtboard(options).then((focused?: Dynamic): Dynamic => {
+        focusCanvasArtboard(options).then((focused: unknown) => {
           focused && editingRef.current
             ? setPlaceRequest({
                 file: options,
@@ -2048,16 +2068,16 @@ function DesignCanvas({
       },
       [focusCanvasArtboard],
     ),
-    handlePlaceBlocked: Dynamic = (0, React.useCallback)(
-      (input?: Dynamic, options?: Dynamic): Dynamic => {
-        let toolDescription: Dynamic = (
+    handlePlaceBlocked = (0, React.useCallback)(
+      (input: string, options: unknown) => {
+        let toolDescription = (
           {
             text: "text",
             rect: "a rectangle",
             oval: "an oval",
             arrow: "an arrow",
             line: "a line",
-          } as Dynamic
+          }
         )[input];
         showDragToast(
           options === "blocked"
@@ -2069,29 +2089,29 @@ function DesignCanvas({
       },
       [showDragToast],
     ),
-    [canvasTool, setCanvasTool]: Dynamic = (0, React.useState)(
+    [canvasTool, setCanvasTool] = (0, React.useState)(
       "select",
     ),
-    canvasToolRef: Dynamic = (0, React.useRef)(canvasTool);
+    canvasToolRef = (0, React.useRef)(canvasTool);
   canvasToolRef.current = canvasTool;
-  let [canvasToolResetTick, setCanvasToolResetTick]: Dynamic = (0, React.useState)(
+  let [canvasToolResetTick, setCanvasToolResetTick] = (0, React.useState)(
     0,
   );
-  (0, React.useEffect)((): Dynamic => {
+  (0, React.useEffect)(() => {
     editing || (setCanvasTool("select"), setPlaceRequest(null));
   }, [editing]);
-  (0, React.useEffect)((): Dynamic => {
+  (0, React.useEffect)(() => {
     setCanvasTool("select");
     setPlaceRequest(
-      (input?: Dynamic): Dynamic =>
+      (input: { file: string }) =>
         input && input.file !== selectedFile ? null : input,
     );
   }, [selectedFile]);
-  let createPastedNotes: Dynamic = (input?: Dynamic): Dynamic => {
-      let existingAnnotations: Dynamic = documentStateRef.current.annotations ?? [],
-        items: Dynamic = [];
-      for (let note of input as Dynamic) {
-        let annotationId: Dynamic = createAnnotationId(
+  let createPastedNotes = (input: Array<{ src: CanvasAnnotation; x: number; y: number }>) => {
+      let existingAnnotations = documentStateRef.current.annotations ?? [],
+        items = [];
+      for (let note of input) {
+        let annotationId = createAnnotationId(
           [...existingAnnotations, ...items],
           supportsLoadState,
           annotationKindCategory(note.src),
@@ -2109,15 +2129,15 @@ function DesignCanvas({
       }
       return items;
     },
-    duplicateArtboardFilesAction: Dynamic = (0, React.useCallback)(
-      (...args: Parameters<typeof duplicateArtboardFiles> extends [unknown, ...infer Rest] ? Rest : never): Dynamic => duplicateArtboardFiles({ get createNotes() { return createPastedNotes; }, get doc() { return doc; }, get setSelection() { return setSelection; }, get showToast() { return showToast; }, get supportsLoadState() { return supportsLoadState; }, get finishBoundOperation() { return finishBoundOperationRef; }, get boundSelections() { return boundSelectionsRef; }, get artboardEntries() { return artboardEntriesRef; }, get recordHistory() { return recordManifestHistory; }, get manifest() { return documentStateRef; }, get pageContents() { return activePageContentsRef; }, get persistManifest() { return persistCanvasState; } }, ...args),
+    duplicateArtboardFilesAction = (0, React.useCallback)(
+      (...args: Parameters<typeof duplicateArtboardFiles> extends [unknown, ...infer Rest] ? Rest : never) => duplicateArtboardFiles({ get createNotes() { return createPastedNotes; }, get doc() { return doc; }, get setSelection() { return setSelection; }, get showToast() { return showToast; }, get supportsLoadState() { return supportsLoadState; }, get finishBoundOperation() { return finishBoundOperationRef; }, get boundSelections() { return boundSelectionsRef; }, get artboardEntries() { return artboardEntriesRef; }, get recordHistory() { return recordManifestHistory; }, get manifest() { return documentStateRef; }, get pageContents() { return activePageContentsRef; }, get persistManifest() { return persistCanvasState; } }, ...args),
       [doc, canvasDocumentState, persistCanvasState, showToast],
     ),
-    duplicateCanvasObjects: Dynamic = (0, React.useCallback)(
-      (...args: Parameters<typeof duplicateBoardsAndNotes> extends [unknown, ...infer Rest] ? Rest : never): Dynamic => duplicateBoardsAndNotes({ get createNotes() { return createPastedNotes; }, get setSelection() { return setSelection; }, get finishBoundOperation() { return finishBoundOperationRef; }, get boundSelections() { return boundSelectionsRef; }, get showDragToast() { return showDragToast; }, get duplicateAnnotation() { return duplicateAnnotation; }, get duplicateArtboardFiles() { return duplicateArtboardFilesAction; }, get recordHistory() { return recordManifestHistoryRef; }, get clearFramePick() { return handleFramePick; }, get manifest() { return documentStateRef; }, get persistManifest() { return persistCanvasState; } }, ...args),
+    duplicateCanvasObjects = (0, React.useCallback)(
+      (...args: Parameters<typeof duplicateBoardsAndNotes> extends [unknown, ...infer Rest] ? Rest : never) => duplicateBoardsAndNotes({ get createNotes() { return createPastedNotes; }, get setSelection() { return setSelection; }, get finishBoundOperation() { return finishBoundOperationRef; }, get boundSelections() { return boundSelectionsRef; }, get showDragToast() { return showDragToast; }, get duplicateAnnotation() { return duplicateAnnotation; }, get duplicateArtboardFiles() { return duplicateArtboardFilesAction; }, get recordHistory() { return recordManifestHistoryRef; }, get clearFramePick() { return handleFramePick; }, get manifest() { return documentStateRef; }, get persistManifest() { return persistCanvasState; } }, ...args),
       [duplicateArtboardFilesAction, duplicateAnnotation, persistCanvasState, handleFramePick, showDragToast],
     ),
-    duplicateCanvasObjectsRef: Dynamic = (0, React.useRef)(duplicateCanvasObjects);
+    duplicateCanvasObjectsRef = (0, React.useRef)(duplicateCanvasObjects);
   duplicateCanvasObjectsRef.current = duplicateCanvasObjects;
   const {
     fullscreenActiveRef,
@@ -2145,7 +2165,7 @@ function DesignCanvas({
     visiblePageRef: activePageContentsRef,
     artboardEntriesRef,
     selectionRef,
-    restoreSelection(saved: Dynamic) {
+    restoreSelection(saved) {
       const restored = selectionStillInManifest(saved, documentStateRef.current);
       applyCanvasSelection(restored);
       const elementFile = restored.primary;
@@ -2153,15 +2173,15 @@ function DesignCanvas({
     },
   });
   restoreCameraRef.current = restoreCamera;
-  let phoneCanvasWithoutFullscreen: Dynamic = phoneCanvas && fullscreenView == null;
+  let phoneCanvasWithoutFullscreen = phoneCanvas && fullscreenView == null;
   usePhoneCanvasVisibility(phoneCanvasWithoutFullscreen && !phoneCanvasKilledEarlier);
-  let phoneSelectedArtboard: Dynamic =
+  let phoneSelectedArtboard =
       phoneCanvasWithoutFullscreen && editing && selectedFile != null
         ? (previousDocumentStateRef.current ?? canvasDocumentState).artboards.find(
-            (input?: Dynamic): Dynamic => input.file === selectedFile,
+            (input: { file: string }) => input.file === selectedFile,
           )
         : undefined,
-    canvasFocusedFile: Dynamic =
+    canvasFocusedFile =
       phoneSelectedArtboard &&
       shouldDelayPreviewMount(phoneSelectedArtboard, {
         editing: editing,
@@ -2169,25 +2189,25 @@ function DesignCanvas({
       })
         ? null
         : selectedFile,
-    showCanvasTools: Dynamic =
+    showCanvasTools =
       editing &&
       fullscreenView == null &&
       canvasFocusedFile == null &&
       playingFile == null &&
       true;
-  (0, React.useEffect)((): Dynamic => {
+  (0, React.useEffect)(() => {
     showCanvasTools || setCanvasTool("select");
   }, [showCanvasTools]);
-  let editingSelectionVisibleRef: Dynamic = (0, React.useRef)(editing);
+  let editingSelectionVisibleRef = (0, React.useRef)(editing);
   editingSelectionVisibleRef.current = editing;
-  let inspectSelectionVisible: Dynamic = readOnly,
-    [tweakValues, setTweakValues]: Dynamic = (0, React.useState)(
+  let inspectSelectionVisible = readOnly,
+    [tweakValues, setTweakValues] = (0, React.useState)(
       {},
     ),
-    updateTweakValue: Dynamic = (0, React.useCallback)(
-      (key?: Dynamic, enabled?: Dynamic): Dynamic => {
+    updateTweakValue = (0, React.useCallback)(
+      (key: string, enabled: boolean) => {
         setTweakValues(
-          (currentValues?: Dynamic): Dynamic =>
+          (currentValues: Record<string, unknown>) =>
             !!currentValues[key] === enabled
               ? currentValues
               : {
@@ -2198,26 +2218,26 @@ function DesignCanvas({
       },
       [],
     ),
-    designContextPublisherRef: Dynamic = (0, React.useRef)(null),
-    presenceReporterRef: Dynamic = (0, React.useRef)(null),
-    [presenceColor, setPresenceColor]: Dynamic = (0, React.useState)(
+    designContextPublisherRef = (0, React.useRef)(null),
+    presenceReporterRef = (0, React.useRef)(null),
+    [presenceColor, setPresenceColor] = (0, React.useState)(
       "",
     );
   const [externalPaste]: [ReturnType<typeof createExternalPasteController>] =
     (0, React.useState)(createExternalPasteController);
-  (0, React.useEffect)((): Dynamic => {
-    let publisher: Dynamic = createDesignContextPublisher();
+  (0, React.useEffect)(() => {
+    let publisher = createDesignContextPublisher();
     designContextPublisherRef.current = publisher;
-    let presenceReporter: Dynamic = createPresenceReporter({
+    let presenceReporter = createPresenceReporter({
       minDelta: 2,
     });
     presenceReporterRef.current = presenceReporter;
-    getCurrentUserProfile().then((profile?: Dynamic): Dynamic => {
+    getCurrentUserProfile().then((profile) => {
       presenceReporter.setWho(profile?.name ?? "", profile?.color ?? "");
       setPresenceColor(profile?.color ?? "");
     });
-    let disposed: Dynamic = false,
-      disposePresence: Dynamic = (): Dynamic => {
+    let disposed = false,
+      disposePresence = () => {
         externalPaste.cancel();
         !disposed &&
           ((disposed = true),
@@ -2227,15 +2247,15 @@ function DesignCanvas({
           (presenceReporterRef.current = null));
       };
     setEmbedSilencer(disposePresence);
-    return (): Dynamic => {
+    return () => {
       setEmbedSilencer(null);
       disposePresence();
     };
   }, []);
-  let worldPointerHandlers: Dynamic =
+  let worldPointerHandlers =
       embedMemoryPrefix() + "canvas:" + activePageId,
-    worldPointerActiveRef: Dynamic = (0, React.useRef)(false),
-    handleWorldPointer: Dynamic = (x?: Dynamic, y?: Dynamic): Dynamic => {
+    worldPointerActiveRef = (0, React.useRef)(false),
+    handleWorldPointer = (x: number, y: number) => {
       worldPointerActiveRef.current = true;
       presenceReporterRef.current?.move(
         worldPointerHandlers,
@@ -2243,8 +2263,8 @@ function DesignCanvas({
         Math.round(y),
       );
     },
-    handlePagePointer: Dynamic = (0, React.useCallback)(
-      (x?: Dynamic, y?: Dynamic, pageKey?: Dynamic): Dynamic => {
+    handlePagePointer = (0, React.useCallback)(
+      (x: string, y: number, pageKey: number) => {
         filesOpenRef.current ||
           ((worldPointerActiveRef.current = false),
           presenceReporterRef.current?.move(
@@ -2255,29 +2275,29 @@ function DesignCanvas({
       },
       [],
     ),
-    fullscreenViewFile: Dynamic = fullscreenView?.file ?? null;
+    fullscreenViewFile = fullscreenView?.file ?? null;
   (0, React.useEffect)(
-    (): Dynamic => (): Dynamic => {
+    () => () => {
       worldPointerActiveRef.current = false;
       presenceReporterRef.current?.say("");
       presenceReporterRef.current?.clear();
     },
     [fullscreenViewFile, fullscreenView?.fit, filesOpen, activePageId],
   );
-  let canOpenCanvas: Dynamic = (0, React.useCallback)(
-      (event?: Dynamic): Dynamic =>
+  let canOpenCanvas = (0, React.useCallback)(
+      (event: PointerEvent) =>
         !isEditingInputTarget(event.target) &&
         !hasBlockingEditorOverlay() &&
         !fullscreenActiveRef.current &&
         worldPointerActiveRef.current,
       [],
     ),
-    designContextSnapshot: Dynamic =
+    designContextSnapshot =
       canvasReady ||
       (!supportsLoadState && localDirty) ||
       sessionsDirty ||
       doc.dirty();
-  useLiveDismissalGuard((): Dynamic => false);
+  useLiveDismissalGuard(() => false);
   useDesignContextReporting({
     canvasScale, canvasViewport, page: activePageContents, activePageId, activePageTitle,
     selectionChangeTick, modelChangeTick, fullscreenView, editing,
@@ -2285,14 +2305,14 @@ function DesignCanvas({
     problems: artboardProblems.problems, getProblems: () => artboardProblems.problems, artboardEntriesRef, designContextPublisherRef,
     canvasContainerRef,
   });
-  let expandArtboard: Dynamic = (0, React.useCallback)(
-      (fileKey?: string, cameraState?: Dynamic): Dynamic => {
-        let artboard: Dynamic = canvasDocumentState.artboards.find(
-          (candidate?: Dynamic): Dynamic => candidate.file === fileKey,
+  let expandArtboard = (0, React.useCallback)(
+      (fileKey: string, cameraState: { x: number; y: number; scale: number }) => {
+        let artboard = canvasDocumentState.artboards.find(
+          (candidate: { file: string }) => candidate.file === fileKey,
         );
         artboard &&
           afterLeavingEdit(
-            (): Dynamic =>
+            () =>
               setFullscreenView({
                 file: artboard.file,
                 prev: cameraState ?? cameraController.get(),
@@ -2302,13 +2322,13 @@ function DesignCanvas({
       },
       [canvasDocumentState, afterLeavingEdit, cameraController],
     ),
-    expandArtboardRef: Dynamic = (0, React.useRef)(expandArtboard);
+    expandArtboardRef = (0, React.useRef)(expandArtboard);
   expandArtboardRef.current = expandArtboard;
-  let openCanvasFile: Dynamic = useLatestCallback(
-      (fileKey: string): Dynamic => afterLeavingEdit((): Dynamic => navigateToFile(fileKey)),
+  let openCanvasFile = useLatestCallback(
+      (fileKey: string) => afterLeavingEdit(() => navigateToFile(fileKey)),
     ),
-    duplicateArtboards: Dynamic = (0, React.useRef)(
-      (): Dynamic => {},
+    duplicateArtboards = (0, React.useRef)(
+      () => {},
     );
   const handlePreviewOpen = useInlinePlaybackControls({
     playingFile,
@@ -2360,36 +2380,36 @@ function DesignCanvas({
     fullscreen: fullscreenActiveRef,
     filesOpen: filesOpenRef,
   });
-  let findHomeFocusElement: Dynamic = (input?: Dynamic): Dynamic =>
+  let findHomeFocusElement = (input: string | null): HTMLElement | null =>
       input == null
         ? null
-        : (canvasContainerRef.current?.querySelector(
+        : ((canvasContainerRef.current?.querySelector(
             `[data-mega-artboard="${CSS.escape(input)}"] [data-mega-title-text]`,
-          ) ?? null),
-    canvasKeyboardFocus: Dynamic = useCanvasKeyboardFocus(
+          ) as HTMLElement | null) ?? null),
+    canvasKeyboardFocus = useCanvasKeyboardFocus(
       [
         {
-          el: (): Dynamic =>
+          el: () =>
             toolbarRootRef.current?.querySelector("header.tb-root") ?? null,
         },
         {
-          el: (): Dynamic => canvasContainerRef.current,
+          el: () => canvasContainerRef.current,
           home: true,
-          clipTo: (): Dynamic => canvasContainerRef.current,
-          anchor: (): Dynamic =>
+          clipTo: () => canvasContainerRef.current,
+          anchor: () =>
             findHomeFocusElement(selectionGestureRef.current?.insideRef.current ?? null),
-          fallback: (): Dynamic => findHomeFocusElement(focusedFileRef.current),
+          fallback: () => findHomeFocusElement(focusedFileRef.current),
         },
         {
-          el: (): Dynamic =>
+          el: () =>
             canvasContainerRef.current?.querySelector("[data-mega-selection-strip]") ??
             null,
-          clipTo: (): Dynamic => canvasContainerRef.current,
+          clipTo: () => canvasContainerRef.current,
           escapeHome: true,
         },
         inspectorFocusRegion,
       ],
-      (): Dynamic => filesOpenRef.current,
+      () => filesOpenRef.current,
     );
   installBeforeSave(() => saveCanvasLaunchView({
     manifest: documentStateRef,
@@ -2462,7 +2482,7 @@ function DesignCanvas({
   const deviceChrome = presentationDevice.layout;
   // 冲突时「保留我的版本为副本」：在原说明右下方放一条同样关联的新说明，写入本地的文字
   const saveDesignNoteCopy = (annotationId: string, text: string) => {
-    const source = (documentStateRef.current.annotations ?? []).find((item: Dynamic) => item.id === annotationId);
+    const source = (documentStateRef.current.annotations ?? []).find((item: { id: string }) => item.id === annotationId);
     if (!source) return;
     const { id: _sourceId, ...rest } = source;
     addAnnotationRef.current({ ...rest, text, x: source.x + 24, y: source.y + 24 }, { quiet: true });
@@ -2485,7 +2505,7 @@ function DesignCanvas({
     dockedPadding: canvasPastePositionStep,
     deviceChrome,
   });
-  const recordManifestHistoryRef: Dynamic = React.useRef(() => {});
+  const recordManifestHistoryRef = React.useRef(() => {});
   const {
     rename: renameArtboard,
     setPrint: setArtboardPrintMode,
@@ -2531,18 +2551,18 @@ function DesignCanvas({
     revision: manifestHistoryRevision,
   } = manifestHistory;
   recordManifestHistoryRef.current = recordManifestHistory;
-  let nudgeBoardsAction: Dynamic = (0, React.useCallback)(
-      (...args: Dynamic[]): Dynamic => (nudgeBoardsWithHistory as Dynamic)({ history: manifestHistory, get manifest() { return documentStateRef; }, get persistManifest() { return persistCanvasState; } }, ...args),
+  let nudgeBoardsAction = (0, React.useCallback)(
+      (...args: Parameters<typeof nudgeBoardsWithHistory> extends [unknown, ...infer Rest] ? Rest : never) => (nudgeBoardsWithHistory)({ history: manifestHistory, get manifest() { return documentStateRef; }, get persistManifest() { return persistCanvasState; } }, ...args),
       [reachableManifestStep, recordManifestHistory, manifestHistory.invalidateRedo, persistCanvasState],
     );
   nudgeBoardsWithHistoryRef.current = nudgeBoardsAction;
-  let flipAnnotationsAction: Dynamic = (0, React.useCallback)(
-      (...args: Parameters<typeof flipAnnotationsWithHistory> extends [unknown, ...infer Rest] ? Rest : never): Dynamic => flipAnnotationsWithHistory({ get finishBoundOperation() { return finishBoundOperationRef; }, get editing() { return editingRef; }, get recordHistory() { return recordManifestHistory; }, get manifest() { return documentStateRef; }, get persistManifest() { return persistCanvasState; } }, ...args),
+  let flipAnnotationsAction = (0, React.useCallback)(
+      (...args: Parameters<typeof flipAnnotationsWithHistory> extends [unknown, ...infer Rest] ? Rest : never) => flipAnnotationsWithHistory({ get finishBoundOperation() { return finishBoundOperationRef; }, get editing() { return editingRef; }, get recordHistory() { return recordManifestHistory; }, get manifest() { return documentStateRef; }, get persistManifest() { return persistCanvasState; } }, ...args),
       [recordManifestHistory, persistCanvasState],
     ),
-    flipSelectedAnnotations: Dynamic = (0, React.useCallback)(
-      (input?: Dynamic, options?: Dynamic): Dynamic => {
-        let refusalMessage: Dynamic = flipInProgressRef.current
+    flipSelectedAnnotations = (0, React.useCallback)(
+      (input: string, options: unknown) => {
+        let refusalMessage = flipInProgressRef.current
           ? flipStillInProgressMessage()
           : runFlipSelectedObjects();
         if (refusalMessage !== undefined) {
@@ -2556,7 +2576,7 @@ function DesignCanvas({
           })
         )
           return false;
-        let { flipped: flipped, refused: refused }: Dynamic = flipAnnotationsAction(
+        let { flipped: flipped, refused: refused } = flipAnnotationsAction(
           input,
           options,
         );
@@ -2578,28 +2598,28 @@ function DesignCanvas({
     );
   flipSelectedAnnotationsRef.current = flipSelectedAnnotations;
   flipAnnotationsWithHistoryRef.current = flipAnnotationsAction;
-  let updateAnnotationBoxAction: Dynamic = (0, React.useCallback)(
-      (...args: Parameters<typeof setAnnotationBox> extends [unknown, ...infer Rest] ? Rest : never): Dynamic => setAnnotationBox({ get recordHistory() { return recordManifestHistoryRef; }, get setManifestState() { return setCanvasDocumentState; }, get previousManifest() { return previousDocumentStateRef; }, get manifest() { return documentStateRef; }, get persistManifest() { return persistCanvasState; } }, ...args),
+  let updateAnnotationBoxAction = (0, React.useCallback)(
+      (...args: Parameters<typeof setAnnotationBox> extends [unknown, ...infer Rest] ? Rest : never) => setAnnotationBox({ get recordHistory() { return recordManifestHistoryRef; }, get setManifestState() { return setCanvasDocumentState; }, get previousManifest() { return previousDocumentStateRef; }, get manifest() { return documentStateRef; }, get persistManifest() { return persistCanvasState; } }, ...args),
       [persistCanvasState],
     ),
-    updateAnnotationCssAction: Dynamic = (0, React.useCallback)(
-      (...args: Dynamic[]): Dynamic => (setAnnotationCss as Dynamic)({ get showDragToast() { return showDragToast; }, get recordHistory() { return recordManifestHistoryRef; }, history: manifestHistory, get setManifestState() { return setCanvasDocumentState; }, get previousManifest() { return previousDocumentStateRef; }, get manifest() { return documentStateRef; }, get persistManifest() { return persistCanvasState; } }, ...args),
+    updateAnnotationCssAction = (0, React.useCallback)(
+      (...args: Parameters<typeof setAnnotationCss> extends [unknown, ...infer Rest] ? Rest : never) => (setAnnotationCss)({ get showDragToast() { return showDragToast; }, get recordHistory() { return recordManifestHistoryRef; }, history: manifestHistory, get setManifestState() { return setCanvasDocumentState; }, get previousManifest() { return previousDocumentStateRef; }, get manifest() { return documentStateRef; }, get persistManifest() { return persistCanvasState; } }, ...args),
       [persistCanvasState, showDragToast, reachableManifestStep, manifestHistory.invalidateRedo],
     ),
-    setAnnotationArrowHeadsAction: Dynamic = (0, React.useCallback)(
-      (input?: Dynamic, options?: Dynamic, context?: Dynamic): Dynamic => {
-        let annotations: Dynamic = documentStateRef.current.annotations ?? [],
-          annotation: Dynamic = annotations.find(
-            (candidate?: Dynamic): Dynamic => candidate.id === input,
+    setAnnotationArrowHeadsAction = (0, React.useCallback)(
+      (input: string, options: number, context: string) => {
+        let annotations = documentStateRef.current.annotations ?? [],
+          annotation = annotations.find(
+            (candidate: { id: string }) => candidate.id === input,
           );
         if (
           !annotation ||
           (annotation.kind !== "line" && annotation.kind !== "arrow")
         )
           return;
-        let previousArrowHeads: Dynamic = annotationArrowHeads(annotation);
+        let previousArrowHeads = annotationArrowHeads(annotation);
         if (previousArrowHeads[options] === context) return;
-        let state: Dynamic = {
+        let state = {
           ...previousArrowHeads,
           [options]: context,
         };
@@ -2615,7 +2635,7 @@ function DesignCanvas({
         persistCanvasState({
           ...documentStateRef.current,
           annotations: annotations.map(
-            (candidate?: Dynamic): Dynamic =>
+            (candidate: CanvasAnnotation) =>
               candidate.id === input
                 ? updateAnnotationArrowHeads(annotation, state)
                 : candidate,
@@ -2624,36 +2644,36 @@ function DesignCanvas({
       },
       [persistCanvasState],
     ),
-    updateAnnotationTextStyleAction: Dynamic = (0, React.useCallback)(
-      (...args: Parameters<typeof setAnnotationTextStyle> extends [unknown, ...infer Rest] ? Rest : never): Dynamic => setAnnotationTextStyle({ get recordHistory() { return recordManifestHistoryRef; }, get setManifestState() { return setCanvasDocumentState; }, get previousManifest() { return previousDocumentStateRef; }, get manifest() { return documentStateRef; }, get persistManifest() { return persistCanvasState; } }, ...args),
+    updateAnnotationTextStyleAction = (0, React.useCallback)(
+      (...args: Parameters<typeof setAnnotationTextStyle> extends [unknown, ...infer Rest] ? Rest : never) => setAnnotationTextStyle({ get recordHistory() { return recordManifestHistoryRef; }, get setManifestState() { return setCanvasDocumentState; }, get previousManifest() { return previousDocumentStateRef; }, get manifest() { return documentStateRef; }, get persistManifest() { return persistCanvasState; } }, ...args),
       [persistCanvasState],
     ),
-    setAnnotationTextAction: Dynamic = (0, React.useCallback)(
-      (annotationId: string, text: string): Dynamic => setAnnotationText({ get recordHistory() { return recordManifestHistoryRef; }, get manifest() { return documentStateRef; }, get persistManifest() { return persistCanvasState; } }, annotationId, text),
+    setAnnotationTextAction = (0, React.useCallback)(
+      (annotationId: string, text: string) => setAnnotationText({ get recordHistory() { return recordManifestHistoryRef; }, get manifest() { return documentStateRef; }, get persistManifest() { return persistCanvasState; } }, annotationId, text),
       [persistCanvasState],
     ),
-    setAnnotationSpecAction: Dynamic = (0, React.useCallback)(
-      (annotationId: string, spec: Dynamic): Dynamic => setAnnotationSpec({ get recordHistory() { return recordManifestHistoryRef; }, get manifest() { return documentStateRef; }, get persistManifest() { return persistCanvasState; } }, annotationId, spec),
+    setAnnotationSpecAction = (0, React.useCallback)(
+      (annotationId: string, spec: unknown) => setAnnotationSpec({ get recordHistory() { return recordManifestHistoryRef; }, get manifest() { return documentStateRef; }, get persistManifest() { return persistCanvasState; } }, annotationId, spec),
       [persistCanvasState],
     ),
-    replaceAnnotationPictureAction: Dynamic = (0, React.useCallback)(
-      (...args: Parameters<typeof replaceAnnotationPicture> extends [unknown, ...infer Rest] ? Rest : never): Dynamic => replaceAnnotationPicture({ get showDragToast() { return showDragToast; }, get recordHistory() { return recordManifestHistoryRef; }, get manifest() { return documentStateRef; }, get persistManifest() { return persistCanvasState; } }, ...args),
+    replaceAnnotationPictureAction = (0, React.useCallback)(
+      (...args: Parameters<typeof replaceAnnotationPicture> extends [unknown, ...infer Rest] ? Rest : never) => replaceAnnotationPicture({ get showDragToast() { return showDragToast; }, get recordHistory() { return recordManifestHistoryRef; }, get manifest() { return documentStateRef; }, get persistManifest() { return persistCanvasState; } }, ...args),
       [persistCanvasState, showDragToast],
     ),
-    annotationMediaOperationsRef: Dynamic = (0, React.useRef)(new Map()),
-    replaceAnnotationMediaAction: Dynamic = (0, React.useCallback)(
-      (...args: Parameters<typeof replaceAnnotationMedia> extends [unknown, ...infer Rest] ? Rest : never): Dynamic => replaceAnnotationMedia({ get showDragToast() { return showDragToast; }, get recordHistory() { return recordManifestHistoryRef; }, get mediaOperations() { return annotationMediaOperationsRef; }, get manifest() { return documentStateRef; }, get persistManifest() { return persistCanvasState; } }, ...args),
+    annotationMediaOperationsRef = (0, React.useRef)(new Map()),
+    replaceAnnotationMediaAction = (0, React.useCallback)(
+      (...args: Parameters<typeof replaceAnnotationMedia> extends [unknown, ...infer Rest] ? Rest : never) => replaceAnnotationMedia({ get showDragToast() { return showDragToast; }, get recordHistory() { return recordManifestHistoryRef; }, get mediaOperations() { return annotationMediaOperationsRef; }, get manifest() { return documentStateRef; }, get persistManifest() { return persistCanvasState; } }, ...args),
       [persistCanvasState, showDragToast],
     );
   discardBoundHistoryRef.current = manifestHistory.discardBound;
-  prepareHistoryRef.current = (input?: Dynamic): Dynamic => {
-    let history: Dynamic = inlineHistoryRef.current;
+  prepareHistoryRef.current = (input: string) => {
+    let history = inlineHistoryRef.current;
     if (!history) return;
     history.settle();
-    let staleBound: Dynamic = history.staleBound(input);
+    let staleBound = history.staleBound(input);
     staleBound != null && discardBoundHistoryRef.current(staleBound);
   };
-  const manifestHistoryRef: Dynamic = React.useRef({
+  const manifestHistoryRef = React.useRef({
     reachable: reachableManifestStep,
     apply: applyManifestStep,
   });
@@ -2662,8 +2682,8 @@ function DesignCanvas({
     apply: applyManifestStep,
   };
   reachableManifestStepRef.current = reachableManifestStep;
-  (0, React.useEffect)((): Dynamic => {
-    let handleManifestHistoryKey: Dynamic = (event?: Dynamic): Dynamic => {
+  (0, React.useEffect)(() => {
+    let handleManifestHistoryKey = (event: KeyboardEvent) => {
       if (
         event.defaultPrevented ||
         !(
@@ -2682,13 +2702,13 @@ function DesignCanvas({
         event.stopPropagation();
         return;
       }
-      let direction: Dynamic = event.shiftKey ? "redo" : "undo";
+      let direction = event.shiftKey ? "redo" : "undo";
       reachableManifestStep(direction) &&
         (event.preventDefault(), event.stopPropagation(), applyManifestStep(direction));
     };
-    (document as Dynamic).addEventListener("keydown", handleManifestHistoryKey, true);
-    return (): Dynamic =>
-      (document as Dynamic).removeEventListener("keydown", handleManifestHistoryKey, true);
+    (document).addEventListener("keydown", handleManifestHistoryKey, true);
+    return () =>
+      (document).removeEventListener("keydown", handleManifestHistoryKey, true);
   }, [reachableManifestStep, applyManifestStep]);
   const {
     sessionHistory: sessionHistoryRef,
@@ -2729,8 +2749,8 @@ function DesignCanvas({
     markSelectionFile,
     setSelectionChangeTick,
   });
-  (0, React.useEffect)((): Dynamic => {
-    let handleCanvasHistoryKey: Dynamic = (event?: Dynamic): Dynamic => {
+  (0, React.useEffect)(() => {
+    let handleCanvasHistoryKey = (event: KeyboardEvent) => {
       if (
         event.defaultPrevented ||
         !(
@@ -2742,14 +2762,14 @@ function DesignCanvas({
         isCanvasTypingTarget(event.target)
       )
         return;
-      let history: Dynamic = inlineHistoryRef.current;
+      let history = inlineHistoryRef.current;
       if (!history) return;
       if (history.busy() || selectionCommandEpochRef.current > 0) {
         event.preventDefault();
         event.stopPropagation();
         return;
       }
-      let direction: Dynamic = event.shiftKey ? "redo" : "undo";
+      let direction = event.shiftKey ? "redo" : "undo";
       prepareHistoryRef.current(direction);
       if (manifestHistoryRef.current.reachable(direction)) return;
       if (direction === "undo" ? !history.canUndo() : !history.canRedo()) {
@@ -2768,18 +2788,18 @@ function DesignCanvas({
             " \u2014 that artboard's history changed.",
         );
     };
-    (document as Dynamic).addEventListener("keydown", handleCanvasHistoryKey, true);
-    return (): Dynamic =>
-      (document as Dynamic).removeEventListener("keydown", handleCanvasHistoryKey, true);
+    (document).addEventListener("keydown", handleCanvasHistoryKey, true);
+    return () =>
+      (document).removeEventListener("keydown", handleCanvasHistoryKey, true);
   }, [showDragToast]);
-  let canvasUndoRef: Dynamic = (0, React.useRef)(null),
-    runCanvasHistoryAction: Dynamic = (input?: Dynamic, options?: Dynamic): Dynamic => {
+  let canvasUndoRef = (0, React.useRef)(null),
+    runCanvasHistoryAction = (input: string, options: unknown) => {
       stepInlineHistory({
-        blocked: (): Dynamic =>
+        blocked: () =>
           (inlineHistoryRef.current?.busy() ?? false) || selectionCommandEpochRef.current > 0,
-        stillOk: (): Dynamic => editingRef.current && !filesOpenRef.current,
+        stillOk: () => editingRef.current && !filesOpenRef.current,
         liveUndoDepth: readLiveUndoDepth,
-        canvasStep: (direction?: Dynamic): Dynamic =>
+        canvasStep: (direction: string) =>
           manifestHistoryRef.current.reachable(direction),
         textEdit: commitOpenTextEditRef.current,
         pending: sessionFlushPendingRef,
@@ -2788,24 +2808,24 @@ function DesignCanvas({
       });
     };
   canvasUndoRef.current ??= {
-    exec(): Dynamic {
+    exec() {
       throw new Error(
         "mega-editor history is snapshot-based \u2014 record via the edit paths, not UndoStack.exec",
       );
     },
-    seed(): Dynamic {
+    seed() {
       throw new Error(
         "mega-editor history is snapshot-based \u2014 record via the edit paths, not UndoStack.seed",
       );
     },
-    undo: (): Dynamic =>
-      runCanvasHistoryAction("undo", (): Dynamic => {
+    undo: () =>
+      runCanvasHistoryAction("undo", () => {
         prepareHistoryRef.current("undo");
         if (manifestHistoryRef.current.reachable("undo")) {
           manifestHistoryRef.current.apply("undo");
           return;
         }
-        let result: Dynamic = inlineHistoryRef.current?.undo();
+        let result = inlineHistoryRef.current?.undo();
         result === "skipped-all"
           ? showDragToastRef.current?.(
               uiMessage("canvas.designCanvas.nothingLeftToUndoThat"),
@@ -2815,14 +2835,14 @@ function DesignCanvas({
               AccessibilityAnnouncementsUndoRedoConfig.undo,
             );
       }),
-    redo: (): Dynamic =>
-      runCanvasHistoryAction("redo", (): Dynamic => {
+    redo: () =>
+      runCanvasHistoryAction("redo", () => {
         prepareHistoryRef.current("redo");
         if (manifestHistoryRef.current.reachable("redo")) {
           manifestHistoryRef.current.apply("redo");
           return;
         }
-        let result: Dynamic = inlineHistoryRef.current?.redo();
+        let result = inlineHistoryRef.current?.redo();
         result === "skipped-all"
           ? showDragToastRef.current?.(
               uiMessage("canvas.designCanvas.nothingLeftToRedoThat"),
@@ -2832,44 +2852,44 @@ function DesignCanvas({
               AccessibilityAnnouncementsUndoRedoConfig.redo,
             );
       }),
-    canUndo: (): Dynamic =>
+    canUndo: () =>
       manifestHistoryRef.current.reachable("undo") != null ||
       (inlineHistoryRef.current?.canUndo() ?? false),
-    canRedo: (): Dynamic =>
+    canRedo: () =>
       manifestHistoryRef.current.reachable("redo") != null ||
       (inlineHistoryRef.current?.canRedo() ?? false),
-    redoDepth: (): Dynamic =>
+    redoDepth: () =>
       manifestHistoryRef.current.reachable("redo") != null ||
       (inlineHistoryRef.current?.canRedo() ?? false)
         ? 1
         : 0,
-    clear(): Dynamic {},
-    subscribe: (input?: Dynamic): Dynamic =>
-      inlineHistoryRef.current?.subscribe(input) ?? ((): Dynamic => {}),
+    clear() {},
+    subscribe: (input: () => void) =>
+      inlineHistoryRef.current?.subscribe(input) ?? (() => {}),
   };
-  let showDragToastRef: Dynamic = (0, React.useRef)(showDragToast);
+  let showDragToastRef = (0, React.useRef)(showDragToast);
   showDragToastRef.current = showDragToast;
-  let deleteCanvasBoards: Dynamic = (0, React.useCallback)(
-      (...args: Parameters<typeof deleteBoardsAndNotes> extends [unknown, ...infer Rest] ? Rest : never): Dynamic => deleteBoardsAndNotes({ get doc() { return doc; }, get setSelection() { return setSelection; }, get showToast() { return showToast; }, get finishBoundOperation() { return finishBoundOperationRef; }, get artboardEntries() { return artboardEntriesRef; }, get resolvePageArtboard() { return resolvePageArtboard; }, get recordHistory() { return recordManifestHistory; }, get manifest() { return documentStateRef; }, get activePage() { return activePageIdRef; }, get persistManifest() { return persistCanvasState; } }, ...args),
+  let deleteCanvasBoards = (0, React.useCallback)(
+      (...args: Parameters<typeof deleteBoardsAndNotes> extends [unknown, ...infer Rest] ? Rest : never) => deleteBoardsAndNotes({ get doc() { return doc; }, get setSelection() { return setSelection; }, get showToast() { return showToast; }, get finishBoundOperation() { return finishBoundOperationRef; }, get artboardEntries() { return artboardEntriesRef; }, get resolvePageArtboard() { return resolvePageArtboard; }, get recordHistory() { return recordManifestHistory; }, get manifest() { return documentStateRef; }, get activePage() { return activePageIdRef; }, get persistManifest() { return persistCanvasState; } }, ...args),
       [canvasDocumentState, persistCanvasState, recordManifestHistory, doc, showToast, showDragToast, resolvePageArtboard],
     ),
-    deleteCanvasBoardsRef: Dynamic = (0, React.useRef)(deleteCanvasBoards);
+    deleteCanvasBoardsRef = (0, React.useRef)(deleteCanvasBoards);
   deleteCanvasBoardsRef.current = deleteCanvasBoards;
-  let duplicateArtboardFilesRef: Dynamic = (0, React.useRef)(duplicateArtboardFilesAction);
+  let duplicateArtboardFilesRef = (0, React.useRef)(duplicateArtboardFilesAction);
   duplicateArtboardFilesRef.current = duplicateArtboardFilesAction;
-  let savePageSelectionRef: Dynamic = (0, React.useRef)(savePageSelection);
+  let savePageSelectionRef = (0, React.useRef)(savePageSelection);
   savePageSelectionRef.current = savePageSelection;
-  let hostedCanvasApi: Dynamic = (0, React.useMemo)((): Dynamic => buildHostedEditorCanvasApi({
+  let hostedCanvasApi = (0, React.useMemo)(() => buildHostedEditorCanvasApi({
         document: { get doc() { return doc; }, get supportsLoadState() { return supportsLoadState; }, get manifest() { return documentStateRef; }, get activePage() { return activePageIdRef; }, get persistManifest() { return persistCanvasState; }, get savePageSelection() { return savePageSelectionRef; } },
         session: { get pendingCommands() { return selectionCommandEpochRef; }, get holdCommand() { return runSelectionCommand; }, get dropInProgress() { return dropInProgressRef; } },
         artboards: { get focus() { return focusCanvasArtboardRef; }, get revealBounds() { return duplicateArtboards; }, get deleteBoards() { return deleteCanvasBoardsRef; }, get duplicateFiles() { return duplicateArtboardFilesRef; } },
         history: { get recordManifest() { return recordManifestHistoryRef; }, get inlineHistory() { return inlineHistoryRef; }, get canvasUndo() { return canvasUndoRef; }, get mark() { return manifestHistory.mark; }, get depth() { return manifestHistory.depth; } },
       }), [doc, persistCanvasState, supportsLoadState, runSelectionCommand]);
-  let lastRepeatRefusedAtRef: Dynamic = (0, React.useRef)(0),
-    handleRepeatRefused: Dynamic = (0, React.useCallback)(
-      (input?: Dynamic, options?: Dynamic, context?: Dynamic): Dynamic => {
+  let lastRepeatRefusedAtRef = (0, React.useRef)(0),
+    handleRepeatRefused = (0, React.useCallback)(
+      (input: string, options: number, context: string) => {
         if (input !== focusedFileRef.current) return;
-        let now: Dynamic = Date.now();
+        let now = Date.now();
         now - lastRepeatRefusedAtRef.current < 1500 ||
           ((lastRepeatRefusedAtRef.current = now),
           showDragToast(
@@ -2884,8 +2904,8 @@ function DesignCanvas({
       },
       [showDragToast],
     ),
-    deleteCanvasObjects: Dynamic = (0, React.useCallback)(
-      (input?: Dynamic, options?: Dynamic): Dynamic => {
+    deleteCanvasObjects = (0, React.useCallback)(
+      (input: { files: ReadonlySet<string>; notes: ReadonlySet<string> }, options: boolean) => {
         abandonSelectionGesture();
         if (
           input.files.size > 0 &&
@@ -2895,9 +2915,9 @@ function DesignCanvas({
         if (input.notes.size === 0) return false;
         if (input.notes.size === 1)
           return deleteAnnotation([...input.notes][0], options);
-        let annotations: Dynamic = documentStateRef.current.annotations ?? [],
-          removedAnnotations: Dynamic = annotations.flatMap(
-            (annotation?: Dynamic, index?: Dynamic): Dynamic =>
+        let annotations = documentStateRef.current.annotations ?? [],
+          removedAnnotations = annotations.flatMap(
+            (annotation: CanvasAnnotation, index: number) =>
               input.notes.has(annotation.id)
                 ? [
                     {
@@ -2922,7 +2942,7 @@ function DesignCanvas({
             persistCanvasState({
               ...documentStateRef.current,
               annotations: annotations.filter(
-                (annotation: CanvasAnnotation): Dynamic => !input.notes.has(annotation.id),
+                (annotation: CanvasAnnotation) => !input.notes.has(annotation.id),
               ),
             }),
             announce(
@@ -2932,15 +2952,15 @@ function DesignCanvas({
       },
       [deleteCanvasBoards, deleteAnnotation, persistCanvasState, recordManifestHistory, abandonSelectionGesture],
     ),
-    deleteCanvasObjectsRef: Dynamic = (0, React.useRef)(deleteCanvasObjects);
+    deleteCanvasObjectsRef = (0, React.useRef)(deleteCanvasObjects);
   deleteCanvasObjectsRef.current = deleteCanvasObjects;
-  let copyCanvasBoards: Dynamic = (0, React.useCallback)(
-      (...args: Parameters<typeof copyBoardsToClipboard> extends [unknown, ...infer Rest] ? Rest : never): Dynamic => copyBoardsToClipboard({ get doc() { return doc; }, get artboardEntries() { return artboardEntriesRef; }, get manifest() { return canvasDocumentState; } }, ...args),
+  let copyCanvasBoards = (0, React.useCallback)(
+      (...args: Parameters<typeof copyBoardsToClipboard> extends [unknown, ...infer Rest] ? Rest : never) => copyBoardsToClipboard({ get doc() { return doc; }, get artboardEntries() { return artboardEntriesRef; }, get manifest() { return canvasDocumentState; } }, ...args),
       [canvasDocumentState, doc],
     ),
-    pendingPastedFilesRef: Dynamic = (0, React.useRef)(new Set()),
-    pasteCanvasBoards: Dynamic = (0, React.useCallback)(
-      (...args: Dynamic[]): Dynamic => (pasteBoardsFromClipboard as Dynamic)({
+    pendingPastedFilesRef = (0, React.useRef)(new Set()),
+    pasteCanvasBoards = (0, React.useCallback)(
+      (...args: Parameters<typeof pasteBoardsFromClipboard> extends [unknown, ...infer Rest] ? Rest : never) => (pasteBoardsFromClipboard)({
         document: {
           get doc() { return doc; }, get supportsLoadState() { return supportsLoadState; },
           get manifest() { return documentStateRef; }, get activePage() { return activePageIdRef; },
@@ -2958,32 +2978,32 @@ function DesignCanvas({
       }, ...args),
       [doc, persistCanvasState, recordManifestHistory, showToast, handleFramePick, cameraController],
     ),
-    copyCanvasBoardsRef: Dynamic = (0, React.useRef)(copyCanvasBoards);
+    copyCanvasBoardsRef = (0, React.useRef)(copyCanvasBoards);
   copyCanvasBoardsRef.current = copyCanvasBoards;
-  let pasteCanvasBoardsRef: Dynamic = (0, React.useRef)(pasteCanvasBoards);
+  let pasteCanvasBoardsRef = (0, React.useRef)(pasteCanvasBoards);
   pasteCanvasBoardsRef.current = pasteCanvasBoards;
-  let buildClipboardPayload: Dynamic = (0, React.useCallback)(
-      (...args: Parameters<typeof buildSystemClipboardPayload> extends [unknown, ...infer Rest] ? Rest : never): Dynamic => buildSystemClipboardPayload({ get doc() { return doc; }, get artboardEntries() { return artboardEntriesRef; }, get showDragToast() { return showDragToast; }, get manifest() { return documentStateRef; } }, ...args),
+  let buildClipboardPayload = (0, React.useCallback)(
+      (...args: Parameters<typeof buildSystemClipboardPayload> extends [unknown, ...infer Rest] ? Rest : never) => buildSystemClipboardPayload({ get doc() { return doc; }, get artboardEntries() { return artboardEntriesRef; }, get showDragToast() { return showDragToast; }, get manifest() { return documentStateRef; } }, ...args),
       [doc, showDragToast],
     ),
-    buildClipboardPayloadRef: Dynamic = (0, React.useRef)(buildClipboardPayload);
+    buildClipboardPayloadRef = (0, React.useRef)(buildClipboardPayload);
   buildClipboardPayloadRef.current = buildClipboardPayload;
-  (0, React.useEffect)((): Dynamic => {
+  (0, React.useEffect)(() => {
     if (!canvasElementSelectionCount(selection)) return;
-    let artboards: Dynamic = selection.artboards,
-      notes: Dynamic = selection.notes,
-      preloadClipboardAssets: Dynamic = (): Dynamic => {
-        let manifestArtboards: Dynamic = documentStateRef.current.artboards,
-          annotationImages: Dynamic = annotationImageReferences(
+    let artboards = selection.artboards,
+      notes = selection.notes,
+      preloadClipboardAssets = () => {
+        let manifestArtboards = documentStateRef.current.artboards,
+          annotationImages = annotationImageReferences(
             (documentStateRef.current.annotations ?? []).filter(
-              (input?: Dynamic): Dynamic => notes.has(input.id),
+              (input: { id: string }) => notes.has(input.id),
             ),
           );
         for (let assetUrl of [
           ...(artboards.size > 0
             ? clipboardBlobAssets(
                 manifestArtboards.filter(
-                  (input?: Dynamic): Dynamic => artboards.has(input.file),
+                  (input: { file: string }) => artboards.has(input.file),
                 ),
                 manifestArtboards,
                 doc.content().files,
@@ -2991,13 +3011,13 @@ function DesignCanvas({
               )
             : []),
           ...annotationImages,
-        ] as Dynamic)
+        ])
           getCachedBlobObjectUrl(assetUrl) === undefined &&
-            fetchBlobAsset(assetUrl).catch((): Dynamic => {});
+            fetchBlobAsset(assetUrl).catch(() => {});
       };
     if (artboards.size === 0 && notes.size === 1) return preloadClipboardAssets();
-    let timer: Dynamic = setTimeout(preloadClipboardAssets, 150);
-    return (): Dynamic => clearTimeout(timer);
+    let timer = setTimeout(preloadClipboardAssets, 150);
+    return () => clearTimeout(timer);
   }, [selection, doc]);
   const pasteExternalClipboard = (0, React.useCallback)(
     (payload: unknown, anchor?: PastePoint | null) => externalPaste.paste({
@@ -3040,46 +3060,46 @@ function DesignCanvas({
   );
   const pasteExternalClipboardRef = (0, React.useRef)(pasteExternalClipboard);
   pasteExternalClipboardRef.current = pasteExternalClipboard;
-  let pasteHtmlAtPoint: Dynamic = (0, React.useCallback)(
-      (...args: Parameters<typeof pasteHtmlIntoArtboard> extends [unknown, ...infer Rest] ? Rest : never): Dynamic => pasteHtmlIntoArtboard({ get abandonSelectionGesture() { return abandonSelectionGesture; }, get applySelection() { return applyCanvasSelection; }, get artboardEntries() { return artboardEntriesRef; }, get showDragToast() { return showDragToast; }, get clearDragToast() { return clearDragToast; }, get componentName() { return componentNameForFile; }, get editing() { return editingRef; }, get pasteHtmlContent() { return pasteHtmlContent; }, get pageContents() { return activePageContentsRef; } }, ...args),
+  let pasteHtmlAtPoint = (0, React.useCallback)(
+      (...args: Parameters<typeof pasteHtmlIntoArtboard> extends [unknown, ...infer Rest] ? Rest : never) => pasteHtmlIntoArtboard({ get abandonSelectionGesture() { return abandonSelectionGesture; }, get applySelection() { return applyCanvasSelection; }, get artboardEntries() { return artboardEntriesRef; }, get showDragToast() { return showDragToast; }, get clearDragToast() { return clearDragToast; }, get componentName() { return componentNameForFile; }, get editing() { return editingRef; }, get pasteHtmlContent() { return pasteHtmlContent; }, get pageContents() { return activePageContentsRef; } }, ...args),
       [pasteHtmlContent, showDragToast, clearDragToast, applyCanvasSelection, abandonSelectionGesture],
     ),
-    pasteHtmlAtPointRef: Dynamic = (0, React.useRef)(pasteHtmlAtPoint);
+    pasteHtmlAtPointRef = (0, React.useRef)(pasteHtmlAtPoint);
   pasteHtmlAtPointRef.current = pasteHtmlAtPoint;
-  let handleImageDropRef: Dynamic = (0, React.useRef)(handleImageDrop);
+  let handleImageDropRef = (0, React.useRef)(handleImageDrop);
   handleImageDropRef.current = handleImageDrop;
-  let pendingClipboardCopyRef: Dynamic = (0, React.useRef)(null),
-    buildClipboardText: Dynamic = (0, React.useCallback)(
-      (input?: Dynamic, options?: Dynamic): Dynamic => {
-        let artboardLabels: Dynamic = activePageContentsRef.current.artboards
-            .filter((artboard: Artboard): Dynamic => input.has(artboard.file))
+  let pendingClipboardCopyRef = (0, React.useRef)(null),
+    buildClipboardText = (0, React.useCallback)(
+      (input: ReadonlySet<string>, options: ReadonlySet<string>) => {
+        let artboardLabels = activePageContentsRef.current.artboards
+            .filter((artboard: Artboard) => input.has(artboard.file))
             .map(
-              (artboard: Artboard): Dynamic =>
+              (artboard: Artboard) =>
                 artboard.title || artboard.file.replace(/\.dc\.html$/, ""),
             ),
-          annotationLabels: Dynamic = (activePageContentsRef.current.annotations ?? [])
-            .filter((annotation: CanvasAnnotation): Dynamic => options.has(annotation.id))
+          annotationLabels = (activePageContentsRef.current.annotations ?? [])
+            .filter((annotation: CanvasAnnotation) => options.has(annotation.id))
             .map(
-              (annotation?: Dynamic): Dynamic =>
+              (annotation: CanvasAnnotation) =>
                 isShapeAnnotation(annotation)
                   ? ""
-                  : annotation.text.trim(),
+                  : (annotation as CanvasAnnotation & { text: string }).text.trim(),
             );
         return {
           stamp:
             Math.random().toString(36).slice(2, 10) + Date.now().toString(36),
           rendition:
             [...artboardLabels, ...annotationLabels].filter(
-              (label?: Dynamic): Dynamic => label !== "",
+              (label) => label !== "",
             ).join(`
 `) || (input.size > 0 ? "artboard" : ""),
         };
       },
       [],
     ),
-    clipboardPasteTimerRef: Dynamic = (0, React.useRef)(undefined),
-    lastPasteKeyTimeRef: Dynamic = (0, React.useRef)(-1 / 0);
-  (0, React.useEffect)((): Dynamic => subscribeClipboardEvents({ get doc() { return doc; }, get focusedFile() { return focusedFileRef; }, get selection() { return selectionRef; }, get camera() { return cameraController; }, get clipboardAdapter() { return clipboardAdapterRef; }, elementPasteTarget, get copySelection() { return copySelection; }, get pasteSelection() { return pasteSelection; }, get clipboardSubscription() { return clipboardSubscription; }, get measureViewport() { return canvasViewport; }, get copySelectionRef() { return copySelectionRef; }, get pasteSelectionRef() { return pasteSelectionRef; }, get editing() { return editingRef; }, get showDragToast() { return showDragToastRef; }, get copyBoards() { return copyCanvasBoardsRef; }, get pasteBoards() { return pasteCanvasBoardsRef; }, get buildClipboardPayload() { return buildClipboardPayloadRef; }, get pasteExternal() { return pasteExternalClipboardRef; }, get pasteHtml() { return pasteHtmlAtPointRef; }, get handleImageDrop() { return handleImageDropRef; }, get pendingCopy() { return pendingClipboardCopyRef; }, get buildClipboardText() { return buildClipboardText; }, get pasteTimer() { return clipboardPasteTimerRef; }, get lastPasteKeyTime() { return lastPasteKeyTimeRef; }, get pendingSelectionOperations() { return pendingSelectionOperationsRef; }, get abandonSelectionGesture() { return abandonSelectionGestureRef; } }), [
+    clipboardPasteTimerRef = (0, React.useRef)(undefined),
+    lastPasteKeyTimeRef = (0, React.useRef)(-1 / 0);
+  (0, React.useEffect)(() => subscribeClipboardEvents({ get doc() { return doc; }, get focusedFile() { return focusedFileRef; }, get selection() { return selectionRef; }, get camera() { return cameraController; }, get clipboardAdapter() { return clipboardAdapterRef; }, elementPasteTarget, get copySelection() { return copySelection; }, get pasteSelection() { return pasteSelection; }, get clipboardSubscription() { return clipboardSubscription; }, get measureViewport() { return canvasViewport; }, get copySelectionRef() { return copySelectionRef; }, get pasteSelectionRef() { return pasteSelectionRef; }, get editing() { return editingRef; }, get showDragToast() { return showDragToastRef; }, get copyBoards() { return copyCanvasBoardsRef; }, get pasteBoards() { return pasteCanvasBoardsRef; }, get buildClipboardPayload() { return buildClipboardPayloadRef; }, get pasteExternal() { return pasteExternalClipboardRef; }, get pasteHtml() { return pasteHtmlAtPointRef; }, get handleImageDrop() { return handleImageDropRef; }, get pendingCopy() { return pendingClipboardCopyRef; }, get buildClipboardText() { return buildClipboardText; }, get pasteTimer() { return clipboardPasteTimerRef; }, get lastPasteKeyTime() { return lastPasteKeyTimeRef; }, get pendingSelectionOperations() { return pendingSelectionOperationsRef; }, get abandonSelectionGesture() { return abandonSelectionGestureRef; } }), [
     clipboardAdapterRef,
     copySelection,
     pasteSelection,
@@ -3212,7 +3232,7 @@ function DesignCanvas({
     canFit: canFitArtboard,
     fitHeight: fitArtboardsToContent,
   });
-  let annotationSettings: Dynamic = (0, React.useMemo)((...args: Dynamic[]): Dynamic => (deriveAnnotationSettings as Dynamic)({ get selectedFiles() { return selectedFileIds; }, get selectedNotes() { return selectedNoteIds; }, get setBox() { return updateAnnotationBoxAction; }, get setCss() { return updateAnnotationCssAction; }, get setArrowHeads() { return setAnnotationArrowHeadsAction; }, get setTextStyle() { return updateAnnotationTextStyleAction; }, get replacePicture() { return replaceAnnotationPictureAction; }, get setSpec() { return setAnnotationSpecAction; }, get manifestState() { return canvasDocumentState; } }, ...args), [
+  let annotationSettings = (0, React.useMemo)((...args: Parameters<typeof deriveAnnotationSettings> extends [unknown, ...infer Rest] ? Rest : never) => (deriveAnnotationSettings)({ get selectedFiles() { return selectedFileIds; }, get selectedNotes() { return selectedNoteIds; }, get setBox() { return updateAnnotationBoxAction; }, get setCss() { return updateAnnotationCssAction; }, get setArrowHeads() { return setAnnotationArrowHeadsAction; }, get setTextStyle() { return updateAnnotationTextStyleAction; }, get replacePicture() { return replaceAnnotationPictureAction; }, get setSpec() { return setAnnotationSpecAction; }, get manifestState() { return canvasDocumentState; } }, ...args), [
       setAnnotationSpecAction,
       selectedNoteIds,
       selectedFileIds,
@@ -3245,25 +3265,25 @@ function DesignCanvas({
     historyDirty,
     modelRevision: modelChangeTick,
   });
-  let fitArtboardsInViewport: Dynamic = (0, React.useCallback)(
-    (input?: Dynamic): Dynamic =>
+  let fitArtboardsInViewport = (0, React.useCallback)(
+    (input: { x: number; y: number; w: number; h: number }) =>
       cameraController.glide(
-        (artboard: Artboard): Dynamic =>
-          isArtboardInViewport(artboard, input, canvasViewport()),
+        (camera: Camera) =>
+          isArtboardInViewport(camera, input, canvasViewport()),
       ),
     [cameraController, canvasViewport],
   );
   duplicateArtboards.current = fitArtboardsInViewport;
-  let showArtboardInViewport: Dynamic = (0, React.useCallback)(
-    (input?: Dynamic): Dynamic => {
-      let artboard: Dynamic = activePageContentsRef.current.artboards.find(
-        (candidate?: Dynamic): Dynamic => candidate.file === input,
+  let showArtboardInViewport = (0, React.useCallback)(
+    (input: string) => {
+      let artboard = activePageContentsRef.current.artboards.find(
+        (candidate: { file: string }) => candidate.file === input,
       );
       if (artboard) {
         if (fullscreenActiveRef.current) {
           artboard.file !== fullscreenFileRef.current &&
             setFullscreenView(
-              (previousView?: Dynamic): Dynamic =>
+              (previousView) =>
                 previousView && {
                   file: artboard.file,
                   prev: previousView.prev,
@@ -3339,38 +3359,38 @@ function DesignCanvas({
     modelRevision: modelChangeTick,
     handleFramePick,
   });
-  let openArtboardByName: Dynamic = (0, React.useCallback)(
-      (input?: Dynamic): Dynamic => {
-        let manifest: Dynamic = documentStateRef.current,
-          matchingArtboard: Dynamic = findArtboardByName(
+  let openArtboardByName = (0, React.useCallback)(
+      (input: string) => {
+        let manifest = documentStateRef.current,
+          matchingArtboard = findArtboardByName(
             manifest.artboards,
             input,
-            (artboard: Artboard): Dynamic =>
+            (artboard: Artboard) =>
               designPageId(artboard, manifest.pages) ===
               activePageIdRef.current,
           );
         if (matchingArtboard === null || matchingArtboard === "ambiguous") {
-          let componentLabel: Dynamic = isEditableComponentName(
+          let componentLabel = isEditableComponentName(
               componentNameForFile(input),
             )
               ? componentNameForFile(input)
               : uiMessage("canvas.designCanvas.thatComponent"),
-            matchingPageNames: Dynamic = [
+            matchingPageNames = [
               ...new Set(
                 manifest.artboards
                   .filter(
-                    (artboard: Artboard): Dynamic =>
+                    (artboard: Artboard) =>
                       componentNameForFile(artboard.file) === componentNameForFile(input),
                   )
                   .map(
-                    (artboard: Artboard): Dynamic =>
+                    (artboard: Artboard) =>
                       designPageId(artboard, manifest.pages),
                   ),
               ),
             ].map(
-              (pageId?: Dynamic): Dynamic =>
+              (pageId) =>
                 manifest.pages?.find(
-                  (page?: Dynamic): Dynamic => page.id === pageId,
+                  (page: { id: string }) => page.id === pageId,
                 )?.name ?? uiMessage("canvas.designCanvas.thisPage2"),
             );
           showToast(
@@ -3383,7 +3403,7 @@ function DesignCanvas({
         fullscreenActiveRef.current && restoreCameraRef.current();
         abandonSelectionGesture();
         handleFramePick();
-        let targetPageId: Dynamic = designPageId(
+        let targetPageId = designPageId(
           matchingArtboard,
           manifest.pages,
         );
@@ -3403,8 +3423,8 @@ function DesignCanvas({
         abandonSelectionGesture,
       ],
     ),
-    selectFrameBoard: Dynamic = (0, React.useCallback)(
-      (input?: Dynamic, options?: Dynamic): Dynamic =>
+    selectFrameBoard = (0, React.useCallback)(
+      (input: string, options: unknown) =>
         setBoardSelection(
           boardSelectionItems({
             file: input,
@@ -3429,24 +3449,24 @@ function DesignCanvas({
     gestureAnnounced: selectionGestureActiveRef,
     selectionGesture: selectionGestureRef,
   });
-  let selectArtboardElement: Dynamic = (0, React.useCallback)(
-      (...args: Parameters<typeof selectElementInArtboard> extends [unknown, ...infer Rest] ? Rest : never): Dynamic => selectElementInArtboard({
+  let selectArtboardElement = (0, React.useCallback)(
+      (...args: Parameters<typeof selectElementInArtboard> extends [unknown, ...infer Rest] ? Rest : never) => selectElementInArtboard({
         selection: { get abandonGesture() { return abandonSelectionGesture; }, get epoch() { return selectionEpochRef; }, get current() { return selectionRef; }, get setSelection() { return setSelection; }, get gestureActive() { return selectionGestureActiveRef; }, get ignoreFrameClear() { return frameSelectionRef; }, get clearFramePick() { return handleFramePick; } },
         artboards: { get focusedFile() { return focusedFileRef; }, get setActiveFile() { return setActiveArtboard; }, get entries() { return artboardEntriesRef; }, get componentName() { return componentNameForFile; }, get focus() { return focusCanvasArtboard; } },
         document: { get manifest() { return documentStateRef; } },
       }, ...args),
       [handleFramePick, focusCanvasArtboard, abandonSelectionGesture],
     ),
-    enterCanvasPiece: Dynamic = (0, React.useCallback)(
-      (input?: Dynamic, options?: Dynamic, context?: Dynamic): Dynamic => {
-        let entry: Dynamic = artboardEntriesRef.current.get(input);
+    enterCanvasPiece = (0, React.useCallback)(
+      (input: string, options: unknown, context: unknown) => {
+        let entry = artboardEntriesRef.current.get(input);
         if (!entry) return;
-        let selectionEpoch: Dynamic = abandonSelectionGesture();
+        let selectionEpoch = abandonSelectionGesture();
         handleFramePick();
         setSelection(emptyCanvasSelection);
-        let selectWholeArtboard: Dynamic = (): Dynamic => {
+        let selectWholeArtboard = () => {
           selectionEpochRef.current === selectionEpoch &&
-            focusCanvasArtboard(input).then((): Dynamic => {
+            focusCanvasArtboard(input).then(() => {
               selectionEpochRef.current === selectionEpoch && setActiveArtboard(input);
             });
         };
@@ -3454,7 +3474,7 @@ function DesignCanvas({
           selectWholeArtboard();
           return;
         }
-        entry.pickAt(options, context).then((pickedElement?: Dynamic): Dynamic => {
+        entry.pickAt(options, context).then((pickedElement: { tid: number; rect: { x: number; y: number; w: number; h: number }; [key: string]: unknown } | null) => {
           selectionEpochRef.current === selectionEpoch &&
             (pickedElement && "tid" in pickedElement
               ? selectArtboardElement(input, pickedElement.tid)
@@ -3463,17 +3483,17 @@ function DesignCanvas({
       },
       [handleFramePick, focusCanvasArtboard, selectArtboardElement, abandonSelectionGesture],
     );
-  let [outlineRenameRequest, setOutlineRenameRequest]: Dynamic = (0, React.useState)(
+  let [outlineRenameRequest, setOutlineRenameRequest] = (0, React.useState)(
       null,
     ),
-    copyBoardsAndNotes: Dynamic = (0, React.useCallback)(
-      (input?: Dynamic, options?: Dynamic): Dynamic => {
-        let files: Dynamic = doc.content().files;
+    copyBoardsAndNotes = (0, React.useCallback)(
+      (input: ReadonlySet<string>, options: ReadonlySet<string>) => {
+        let files = doc.content().files;
         if (
           !(input.size === 0
             ? options.size > 0
-            : [...input].some((file: string): Dynamic => {
-                let content: Dynamic = files[file];
+            : [...input].some((file: string) => {
+                let content = files[file];
                 return (
                   typeof content == "string" &&
                   !isLoadingArtboardHtml(content)
@@ -3481,8 +3501,8 @@ function DesignCanvas({
               }))
         )
           return;
-        let clipboardText: Dynamic = buildClipboardText(input, options),
-          copiedToSystem: Dynamic = copyClipboardObject(
+        let clipboardText = buildClipboardText(input, options),
+          copiedToSystem = copyClipboardObject(
             DesignArtboardsKey,
             {
               data: {
@@ -3495,16 +3515,16 @@ function DesignCanvas({
         copyCanvasBoardsRef.current(
           input,
           options,
-          (): Dynamic => (copiedToSystem ? clipboardText : undefined),
+          () => (copiedToSystem ? clipboardText : undefined),
         );
       },
       [doc, buildClipboardText],
     ),
-    setCoverArtboard: Dynamic = (0, React.useCallback)(
-      (input?: Dynamic): Dynamic => {
-        let manifest: Dynamic = documentStateRef.current,
-          artboard: Dynamic = manifest.artboards.find(
-            (candidate?: Dynamic): Dynamic => candidate.file === input,
+    setCoverArtboard = (0, React.useCallback)(
+      (input: string) => {
+        let manifest = documentStateRef.current,
+          artboard = manifest.artboards.find(
+            (candidate: { file: string }) => candidate.file === input,
           );
         !artboard ||
           manifest.cover === input ||
@@ -3531,12 +3551,12 @@ function DesignCanvas({
       },
       [persistCanvasState],
     ),
-    createPasteMenuItem: Dynamic = (0,
-    React.useCallback)((): Dynamic => {
-      let copiedArtboards: Dynamic = getArtboardClipboard(),
-        copiedNotes: Dynamic = getAnnotationClipboard(),
-        clipboardAnchor: Dynamic = clipboardAdapterRef(),
-        pasteAnchor: Dynamic = copiedArtboards
+    createPasteMenuItem = (0,
+    React.useCallback)(() => {
+      let copiedArtboards = getArtboardClipboard(),
+        copiedNotes = getAnnotationClipboard(),
+        clipboardAnchor = clipboardAdapterRef(),
+        pasteAnchor = copiedArtboards
           ? pasteSelection(
               copiedArtboards,
               copiedNotes,
@@ -3554,7 +3574,7 @@ function DesignCanvas({
             shortcut: keyboardShortcutLabel("V"),
           });
         },
-        onClick: (): Dynamic => {
+        onClick: () => {
           editingRef.current &&
             copiedArtboards &&
             pasteCanvasBoardsRef.current(copiedArtboards, copiedNotes, pasteAnchor);
@@ -3602,16 +3622,16 @@ function DesignCanvas({
     fitArtboards: () => resetCanvasViewRef.current(),
   });
   canvasMenuRef.current = openCanvasMenu;
-  let [outlineRowFocus]: Dynamic = (0, React.useState)(
-    (): Dynamic => ({
+  let [outlineRowFocus] = (0, React.useState)(
+    () => ({
       path: "",
       row: "",
     }),
   );
-  (0, React.useEffect)((): Dynamic => {
+  (0, React.useEffect)(() => {
     selection.elements.size === 0 && (outlineRowFocus.path = outlineRowFocus.row = "");
   }, [selection, outlineRowFocus]);
-  let coverArtboard: Dynamic = validCoverArtboard(
+  let coverArtboard = validCoverArtboard(
       canvasDocumentState.cover,
       canvasDocumentState.artboards,
     );
@@ -3622,8 +3642,8 @@ function DesignCanvas({
     bringArtboardIntoView: showArtboardInViewport, stopOf: findHomeFocusElement, sayUnreadable: showUnreadableArtboard, layerTrees,
     selectedFile, selection, canEditSelection: editing, canInspectSelection: inspectSelectionVisible, fullscreenView,
   });
-  let outlineArtboardRows: Dynamic = (0, React.useMemo)(
-      (): Dynamic => buildOutlineArtboardRows({
+  let outlineArtboardRows = (0, React.useMemo)(
+      () => buildOutlineArtboardRows({
         selection: { get abandonGesture() { return abandonSelectionGesture; }, get setSelection() { return setSelection; }, get files() { return selectedFileIds; }, get notes() { return selectedNoteIds; }, get tidsByFile() { return selectedTidsByFile; }, get setBoards() { return setBoardSelection; }, get selectFrameBoard() { return selectFrameBoard; }, get selectElement() { return selectArtboardElement; }, get clearFramePick() { return handleFramePick; } },
         artboards: { get editing() { return editingRef; }, get focus() { return focusCanvasArtboard; }, get rename() { return renameArtboard; }, get showUnreadable() { return showUnreadableArtboard; }, get reveal() { return showArtboardInViewport; }, get cover() { return coverArtboard; }, get pageContents() { return activePageContents; } },
         layers: { get openFiles() { return openLayerFiles; }, get setOpenFiles() { return setOpenLayerFiles; }, get expanded() { return expandedLayers; }, get setExpanded() { return setExpandedLayers; }, get trees() { return layerTrees; }, get treesRef() { return layerTreesRef; }, get sidebarScroll() { return layerSidebarScroll; }, get keyboardCursor() { return layerKeyboardCursor; }, get rowFocus() { return outlineRowFocus; } },
@@ -3655,41 +3675,41 @@ function DesignCanvas({
         showUnreadableArtboard,
       ],
     ),
-    [frameArmed, setFrameArmed]: Dynamic = (0, React.useState)(
+    [frameArmed, setFrameArmed] = (0, React.useState)(
       false,
     );
-  (0, React.useEffect)((): Dynamic => {
-    let armTimer: Dynamic = (window as Dynamic).setTimeout(
-      (): Dynamic => setFrameArmed(true),
+  (0, React.useEffect)(() => {
+    let armTimer = (window).setTimeout(
+      () => setFrameArmed(true),
       900,
     );
-    return (): Dynamic => (window as Dynamic).clearTimeout(armTimer);
+    return () => (window).clearTimeout(armTimer);
   }, []);
-  (0, React.useEffect)((): Dynamic => {
-    let refreshTimers: Dynamic = [60, 450].map(
-      (input?: Dynamic): Dynamic =>
-        (window as Dynamic).setTimeout(
-          (): Dynamic =>
+  (0, React.useEffect)(() => {
+    let refreshTimers = [60, 450].map(
+      (input: number) =>
+        (window).setTimeout(
+          () =>
             refreshDesktopRendering(
-              (document as Dynamic).querySelector("header"),
+              (document).querySelector("header"),
             ),
           input,
         ),
     );
-    return (): Dynamic =>
+    return () =>
       refreshTimers.forEach(
-        (input?: Dynamic): Dynamic => (window as Dynamic).clearTimeout(input),
+        (input) => (window).clearTimeout(input),
       );
   }, [editing]);
-  let showPreviewDropNotice: Dynamic = (0, React.useCallback)(
-      (input?: Dynamic, options?: Dynamic): Dynamic => {
-        let now: Dynamic = Date.now();
+  let showPreviewDropNotice = (0, React.useCallback)(
+      (input: string, options: unknown) => {
+        let now = Date.now();
         if (now - lastToolResetAtRef.current <= 5e3) return;
-        let mediaKind: Dynamic = options ? "Video" : "Image";
+        let mediaKind = options ? "Video" : "Image";
         lastToolResetAtRef.current = now;
-        let openProperties: Dynamic = false,
-          droppedOnPlayingFile: Dynamic = input === playingFileRef.current,
-          toastId: Dynamic = showToast(
+        let openProperties = false,
+          droppedOnPlayingFile = input === playingFileRef.current,
+          toastId = showToast(
             <span data-testid={"dc-preview-drop-toast"}>
               {openProperties ? (uiMessage("canvas.designCanvas.droppedOpenThePropertiesPanel", { mediaKind: String(mediaKind) })) : (droppedOnPlayingFile ? (uiMessage("canvas.designCanvas.droppedPressEditOnThat", { mediaKind: String(mediaKind) })) : (uiMessage("canvas.designCanvas.droppedSwitchToEditTo", { mediaKind: String(mediaKind) })))}
             </span>,
@@ -3700,7 +3720,7 @@ function DesignCanvas({
                 <Button
                   size={"sm"}
                   data-testid={"dc-preview-drop-edit"}
-                  onClick={(): Dynamic => {
+                  onClick={() => {
                     hideToast(toastId);
                     focusCanvasArtboard(openProperties ? (fullscreenFileRef.current ?? input) : input);
                     setMode("edit");
@@ -3712,19 +3732,19 @@ function DesignCanvas({
               ),
             },
           );
-        (window as Dynamic).setTimeout(
-          (): Dynamic => hideToast(toastId),
+        (window).setTimeout(
+          () => hideToast(toastId),
           previewDropNoticeDurationMs,
         );
       },
       [focusCanvasArtboard, hideToast, showToast, setInspectorOpen],
     ),
-    [panelUndoTarget, setPanelUndoTargetState]: Dynamic = (0, React.useState)(
+    [panelUndoTarget, setPanelUndoTargetState] = (0, React.useState)(
       null,
     );
   setPanelUndoTarget(selectedFile, panelUndoTarget);
   const subscribeScale = useCanvasScaleSubscription(cameraController);
-  let [commentsController, setCommentsController]: Dynamic = (0, React.useState)(null);
+  let [commentsController, setCommentsController] = (0, React.useState)(null);
   const emptyCanvas = canvasDocumentState.artboards.length === 0 && (canvasDocumentState.annotations ?? []).length === 0;
   const showEmptyCanvasPrompt = (emptyCanvas && pendingPictures.length === 0) || phoneCanvasWithoutFullscreen;
   const showCreationTips = showEmptyCanvasPrompt && !phoneCanvasWithoutFullscreen && canvasTool === "select" && creationProgress.cursor.at === "tips";
@@ -3767,20 +3787,20 @@ function DesignCanvas({
   });
   useDesignSource();
   const pageHasNoAnnotations = (activePageContents.annotations ?? []).length === 0;
-  let [turnBusy, setTurnBusy]: Dynamic = (0, React.useState)(
+  let [turnBusy, setTurnBusy] = (0, React.useState)(
       false,
     );
   const inspectorToggle = editing || (readOnly && !phoneCanvasWithoutFullscreen)
     ? <InspectorPanelToggle open={inspectorOpen} toggle={toggleInspector} />
     : null;
-  let playableGroups: Dynamic = (0, React.useMemo)(
-      (): Dynamic => groupNavigableArtboards(activePageContents.artboards),
+  let playableGroups = (0, React.useMemo)(
+      () => groupNavigableArtboards(activePageContents.artboards),
       [activePageContents.artboards],
     ),
-    saveCanvasNow: Dynamic = useLatestCallback((): Dynamic => {
+    saveCanvasNow = useLatestCallback(() => {
       saveCanvas();
     }),
-    canvasSaveStatus: Dynamic = (
+    canvasSaveStatus = (
       <CanvasSaveStatus
         doc={doc}
         synced={supportsLoadState}
@@ -3805,7 +3825,7 @@ function DesignCanvas({
     exitAdding: () => commentsController?.exitMode?.(),
     artboards: commenting ? commentArtboards.current : [...selectedFileIds] as string[],
     editRequest: commentEditRequest,
-    consumeEditRequest: (request: { id: string }) => setCommentEditRequest(current => current === request ? null : current),
+    consumeEditRequest: (request: { id: string }) => setCommentEditRequest((current: { id: string } | null) => current === request ? null : current),
   };
   const viewToolbar = useCanvasViewToolbar({
     camera: cameraController, subscribeScale, zoomTo: zoomCanvasTo, fit: fitCanvasPage,
@@ -3816,8 +3836,8 @@ function DesignCanvas({
   });
   const mdnZoom = <CanvasInlineViewToolbar control={MemoizedCanvasZoomControl} toolbar={viewToolbar} fitLabel={fitArtboardsLabel()} />;
   // toolbarDensity 内部调用 hook，必须在顶层无条件调用，不能放进按展开状态渲染的分支
-  let mdnDockDensity: Dynamic = toolbarDensity(),
-    mdnText: Dynamic = useUiText();
+  let mdnDockDensity = toolbarDensity(),
+    mdnText = useUiText();
   return (
     <ViewportContext.Provider value={cameraController}>
       <CanvasWorkingStateContext.Provider value={keptEditHistory}>
@@ -3837,11 +3857,11 @@ function DesignCanvas({
             />
             <div className={"relative flex min-h-0 min-w-0 flex-1 flex-col"}>
               <EditorToolbar
-                title={(document as Dynamic).title || (filePath)}
+                title={(document).title || (filePath)}
                 saveState={initialSaveState}
                 saveMode={doc.saveMode()}
                 syncDot={supportsLoadState}
-                onSave={(): Dynamic => {
+                onSave={() => {
                   saveCanvas();
                 }}
                 undo={canvasUndoRef.current ?? undefined}
@@ -3889,7 +3909,7 @@ function DesignCanvas({
                             onExportAllArtboardsPdf: () => { exportPagePdf(); },
                           }}
                           onFitChange={(fit: boolean) => setFullscreenView(
-                            (previous: Dynamic) => previous && { ...previous, fit },
+                            (previous) => previous && { ...previous, fit },
                           )}
                           onRestart={() => { artboardEntriesRef.current.get(fullscreenView.file)?.rebuild(); }}
                           panelOpen={presentationPanelOpen}
@@ -3964,7 +3984,7 @@ function DesignCanvas({
                           shortcut={"c"}
                           pressed={commenting}
                           data-testid={"dc-tool-comment"}
-                          onClick={(): Dynamic =>
+                          onClick={() =>
                             window.dispatchEvent(new Event("canvas-comment-key"))
                           }
                         />
@@ -3982,13 +4002,13 @@ function DesignCanvas({
                   ref={setCanvasContainer}
                 >
                   {hostedCanvasApi !== null && (<HostedEditor
-                      host={(): Dynamic => ({
+                      host={() => ({
                         selected:
                           selectedNoteIds.size === 0
                             ? activePageContents.artboards
-                                .map((input?: Dynamic): Dynamic => input.file)
+                                .map((input: { file: string }) => input.file)
                                 .filter(
-                                  (input?: Dynamic): Dynamic =>
+                                  (input: { file: string }) =>
                                     selectedFileIds.has(input),
                                 )
                             : [],
@@ -3996,7 +4016,7 @@ function DesignCanvas({
                           selectedNoteIds.size === 0
                             ? selectedElementLocations(
                                 activePageContents.artboards.map(
-                                  (input?: Dynamic): Dynamic => input.file,
+                                  (input: { file: string }) => input.file,
                                 ),
                                 selection.elements,
                                 componentNameForFile,
@@ -4006,8 +4026,8 @@ function DesignCanvas({
                         canvasTitle:
                           typeof document === "undefined"
                             ? ""
-                            : (document as Dynamic).title,
-                        fileText: (input?: Dynamic): Dynamic =>
+                            : (document).title,
+                        fileText: (input: string) =>
                           doc.content().files[input],
                         readOnly: !editable,
                         hidden:
@@ -4017,10 +4037,10 @@ function DesignCanvas({
                           playingFile != null ||
                           phoneCanvasWithoutFullscreen,
                         tell: showDragToast,
-                        say: (input?: Dynamic, options?: Dynamic): Dynamic =>
+                        say: (input: unknown, options: unknown) =>
                           announce(input, options),
-                        focusCanvas: (): Dynamic => canvasKeyboardFocus.goHome(),
-                        saveNow: (): Dynamic => doc.flushNow?.(),
+                        focusCanvas: () => canvasKeyboardFocus.goHome(),
+                        saveNow: () => doc.flushNow?.(),
                         canvas: hostedCanvasApi,
                       })}
                     />)}
@@ -4036,9 +4056,9 @@ function DesignCanvas({
                     onPageScroll={pageScrollStore.set}
                     artboardPicking={picking}
                     artboardOverlay={(
-                      input?: Dynamic,
-                      options?: Dynamic,
-                    ): Dynamic =>
+                      input: string,
+                      options: { w: number; h: number } | null,
+                    ) =>
                       options ? (
                         <jsx_Gn.Fragment>
                           <ArtboardPeerSelectionRings
@@ -4079,14 +4099,14 @@ function DesignCanvas({
                             hidden={fullscreenView != null || picking || commenting}
                           />
                           {!fullscreenView && (<ViewportScale>
-                              {(input?: Dynamic): Dynamic => (
+                              {(input) => (
                                 <jsx_Gn.Fragment>
                                   <PeerCursors
                                     surface={worldPointerHandlers}
                                     toLocal={(
-                                      left?: Dynamic,
-                                      options?: Dynamic,
-                                    ): Dynamic => ({
+                                      left: number,
+                                      options: number,
+                                    ) => ({
                                       left: left,
                                       top: options,
                                     })}
@@ -4110,7 +4130,7 @@ function DesignCanvas({
                     artboardLandingRef={artboardLandingRef}
                     pendingBoards={creationProgress.pendingBoards}
                     coverFiles={creationProgress.coverFiles}
-                    onManifestChange={(...args: Parameters<typeof commitInteractionLayerChange> extends [unknown, ...infer Rest] ? Rest : never): Dynamic => commitInteractionLayerChange({ get boundMoveRecords() { return boundMoveRecordsRef; }, get selectedNoteIds() { return selectedNoteIds; }, get recordHistory() { return recordManifestHistory; }, get manifestState() { return canvasDocumentState; }, get setManifestState() { return setCanvasDocumentState; }, get previousManifest() { return previousDocumentStateRef; }, get serializeManifest() { return serializeDocumentState; }, get manifest() { return documentStateRef; }, get activePage() { return activePageIdRef; }, get persistManifest() { return persistCanvasState; } }, ...args)}
+                    onManifestChange={(...args: Parameters<typeof commitInteractionLayerChange> extends [unknown, ...infer Rest] ? Rest : never) => commitInteractionLayerChange({ get boundMoveRecords() { return boundMoveRecordsRef; }, get selectedNoteIds() { return selectedNoteIds; }, get recordHistory() { return recordManifestHistory; }, get manifestState() { return canvasDocumentState; }, get setManifestState() { return setCanvasDocumentState; }, get previousManifest() { return previousDocumentStateRef; }, get serializeManifest() { return serializeDocumentState; }, get manifest() { return documentStateRef; }, get activePage() { return activePageIdRef; }, get persistManifest() { return persistCanvasState; } }, ...args)}
                     camera={cameraController}
                     assets={assets}
                     doc={doc}
@@ -4130,7 +4150,7 @@ function DesignCanvas({
                     onDeleteAnnotation={deleteAnnotation}
                     onAnnotationCss={updateAnnotationCssAction}
                     onReplaceAnnotationMedia={replaceAnnotationMediaAction}
-                    onOpenPropsPanel={(): Dynamic => setPresentPropsTick((tick: number) => tick + 1)}
+                    onOpenPropsPanel={() => setPresentPropsTick((tick: number) => tick + 1)}
                     selectedArtboards={selectedFileIds}
                     selectedNotes={selectedNoteIds}
                     onSelectObjects={picking ? selectExportTargets : setBoardSelection}
@@ -4178,7 +4198,7 @@ function DesignCanvas({
                       hasCombinedSelection
                         ? {
                             elements: [...selection.elements.values()].reduce(
-                              (input?: Dynamic, options?: Dynamic): Dynamic =>
+                              (input: number, options: { count: number }) =>
                                 input + options.count,
                               0,
                             ),
@@ -4186,7 +4206,7 @@ function DesignCanvas({
                             objects:
                               selection.artboards.size + selection.notes.size,
                             onDuplicate: duplicateSelectedElementsAction,
-                            onDelete: (): Dynamic => afterSelectionEdits(deleteSelectedElementsWithAnnouncement),
+                            onDelete: () => afterSelectionEdits(deleteSelectedElementsWithAnnouncement),
                           }
                         : null
                     }
@@ -4195,12 +4215,12 @@ function DesignCanvas({
                     onElementPress={handleElementPress}
                     onCoverPress={recordCoverPress}
                     onCoverPick={startFrameTransition}
-                    onArmArtboard={(input?: Dynamic): Dynamic => {
+                    onArmArtboard={(input) => {
                       focusArtboardAndReplay(input);
                     }}
                     onSetMoveCommit={dropCanvasObject}
                     armedEmpty={armedEmpty}
-                    onSetMoveSay={(input?: Dynamic): Dynamic =>
+                    onSetMoveSay={(input) =>
                       showDragToastRef.current?.(input)
                     }
                     onPressIntent={abandonSelectionGesture}
@@ -4223,9 +4243,9 @@ function DesignCanvas({
                     onCanvasMenu={openCanvasMenu}
                     renameRef={renameInCanvasRef}
                     onExportArtboard={(
-                      input?: Dynamic,
-                      options?: Dynamic,
-                    ): Dynamic => {
+                      input: string,
+                      options?: unknown,
+                    ) => {
                       exportArtboardPng(input, options);
                     }}
                     exportDisabledReason={
@@ -4233,17 +4253,17 @@ function DesignCanvas({
                         ? downloadsWithheldMessage
                         : undefined
                     }
-                    onExportArtboardPdf={(input?: Dynamic): Dynamic => {
+                    onExportArtboardPdf={(input) => {
                       exportArtboardPdf(input);
                     }}
                     exportRules={exportRules}
-                    onExportAllArtboardsPdf={(): Dynamic => {
+                    onExportAllArtboardsPdf={() => {
                       exportPagePdf();
                     }}
-                    onExportSelectedArtboardsPdf={(): Dynamic => {
+                    onExportSelectedArtboardsPdf={() => {
                       exportPagePdf(selectionRef.current.artboards);
                     }}
-                    onExportArtboardHtmlZip={(input?: Dynamic): Dynamic => {
+                    onExportArtboardHtmlZip={(input) => {
                       exportArtboardHtmlZip(input);
                     }}
                     onArtboardSettings={showArtboardSettings}
@@ -4303,7 +4323,7 @@ function DesignCanvas({
                     onSelectionEvent={handleFrameSelection}
                     pageKey={activePageId === firstPageId ? "" : activePageId}
                     onCommentsController={setCommentsController}
-                    onRevealComment={(...args: Parameters<typeof revealCommentTarget> extends [unknown, ...infer Rest] ? Rest : never): Dynamic => revealCommentTarget({
+                    onRevealComment={(...args: Parameters<typeof revealCommentTarget> extends [unknown, ...infer Rest] ? Rest : never) => revealCommentTarget({
         view: { get editing() { return editing; }, get readOnly() { return readOnly; }, get camera() { return cameraController; }, get needsPageFit() { return needsPageFitRef; }, get restoreCamera() { return restoreCameraRef; }, get fullscreenActive() { return fullscreenActiveRef; }, get fullscreenFile() { return fullscreenFileRef; }, get setFullscreenView() { return setFullscreenView; }, get phoneCanvas() { return phoneCanvas; } },
         navigation: { get focusArtboard() { return focusCanvasArtboard; }, get resolvePageArtboard() { return resolvePageArtboard; } },
         document: { get manifest() { return documentStateRef; }, get activePage() { return activePageIdRef; } },
@@ -4331,7 +4351,7 @@ function DesignCanvas({
                     />
                   </CdsIsland>
                   <R_usePresenceComposer
-                    reporter={(): Dynamic =>
+                    reporter={() =>
                       worldPointerActiveRef.current ? presenceReporterRef.current : null
                     }
                     color={presenceColor}
@@ -4374,7 +4394,7 @@ function DesignCanvas({
                     empty={
                       editing && activePageContents.artboards.length === 0 && pageHasNoAnnotations
                     }
-                    items={(): Dynamic =>
+                    items={() =>
                       createWorkingFileMap(doc.content().files)
                     }
                     words={
@@ -4432,8 +4452,8 @@ export function installCanvasDesignCanvas(): () => void {
       synced: synced,
       localDirty: localDirty,
       onSave: onSave,
-    }: Dynamic): Dynamic {
-      let value: Dynamic = useCanvasSaveState(doc, synced, localDirty);
+    }: CanvasSaveProps) {
+      let value = useCanvasSaveState(doc, synced, localDirty);
       return (
         <MemoizedCanvasSaveIndicator
           saveState={value}
@@ -4448,20 +4468,13 @@ export function installCanvasDesignCanvas(): () => void {
       synced: synced,
       localDirty: localDirty,
       onSave: onSave,
-    }: Dynamic): Dynamic {
-      let value: Dynamic = useCanvasSaveState(doc, synced, localDirty);
+    }: CanvasSaveProps) {
+      let value = useCanvasSaveState(doc, synced, localDirty);
       useFrameSaveState(
         synced || value.status === "readonly" ? value.status : null,
         onSave,
       );
       return null;
     });
-    artboardFrameReadyTimeoutMs = 12e3;
-    previewDropNoticeDurationMs = 8e3;
-    canvasExportSettleTimeoutMs = 2e4;
-    canvasExitExportWaitTimeoutMs = 1e4;
-    emptyCanvasOptions = {};
-    emptyCanvasNoteSet = new Set();
-    canvasPastePositionStep = 24;
   };
 }

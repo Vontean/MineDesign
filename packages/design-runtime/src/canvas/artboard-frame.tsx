@@ -1,15 +1,11 @@
-import { setDeviceSafeArea } from "./device-chrome-layout";
+import { setDeviceSafeArea, type DeviceChromeLayout } from "./device-chrome-layout";
 import { useUiLocale } from '../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 import { artboardLoadErrorMessage, artboardLoadErrorMessages, emptyArtboardErrors } from "./artboard-errors";
 import { useArtboardRuntimeInstallation } from "./artboard-focus";
 import { ArtboardTweaksRow } from "./artboard-tweaks";
-import { Fragment } from "react";
-import { artboardContentSizeDescriptor, selectionChromeMinimumScale } from "./frame-payloads";
+import { Fragment, type FunctionComponent, type MemoExoticComponent } from "react";
+import { artboardContentSizeDescriptor, selectionChromeMinimumScale, type ArtboardBox, type ChromeMeasure, type SelectionChrome } from "./frame-payloads";
 import { useArtboardPointerGestures } from "./artboard-pointer-gestures";
 import { useArtboardMediaCommands } from "./artboard-media-commands";
 import { useArtboardTweakSession } from "./artboard-tweak-session";
@@ -29,7 +25,7 @@ import { useArtboardCrop } from "./artboard-crop";
 import { useArtboardFrameMessages } from "./frame-messages";
 import { usePreviewHotUpdates } from "./preview-hot-updates";
 import { SelectionChromeOverlay } from "./selection-chrome";
-import { SpacingMeasureLayer } from "./spacing-edit";
+import { SpacingMeasureLayer, type SpacingCommit, type SpacingRemeasure } from "./spacing-edit";
 import { reactCanvasShape, reactDomCanvasShape } from "./shape";
 import { useViewportMinScale, useViewportScale, ViewportScaleThreshold } from "./viewport-store";
 import { updateDropGhostDemand } from "./working-state";
@@ -46,7 +42,127 @@ import { getTextListKind } from "../editor/text/list-state";
 import { ElementPenEditor } from "../editor/vector/element-pen-editor";
 import { createPreviewHandle } from "../preview/evaluation";
 
-var ArtboardFrame: Dynamic;
+type ForwardedCallback = (...args: unknown[]) => unknown;
+type FrameMessageOptions = Parameters<typeof useArtboardFrameMessages>[0];
+type PreviewOptions = Parameters<typeof useArtboardPreviewLifecycle>[0];
+type TweakSessionOptions = Parameters<typeof useArtboardTweakSession>[0];
+type EditSessionOptions = Parameters<typeof useArtboardEditSession>[0];
+type ArtboardHistoryOptions = Parameters<typeof useArtboardHistory>[0];
+
+/** 画板选择框绘制的可见状态；由画板预览消息驱动，在画布根节点上绘制。 */
+interface ArtboardSelectionCrop {
+  onDone(commit: boolean): void;
+}
+
+interface ArtboardSelectionChromeProps {
+  slot: HTMLElement | null;
+  live: boolean;
+  interactive: boolean;
+  onGripDown?: (...args: never[]) => unknown;
+  onContextMenu?: (event: { preventDefault(): void; stopPropagation(): void; clientX: number; clientY: number }) => void;
+  sinkRef: { current: ((chrome: SelectionChrome | null) => void) | null };
+  crop?: ArtboardSelectionCrop | null;
+  onPenPreview?: ForwardedCallback;
+  onPenCommit?: ForwardedCallback;
+  onPenGesture?: ForwardedCallback;
+  vectorEdit: boolean;
+  board?: (ArtboardBox & { component?: unknown }) | null;
+  onSpacingCommit?: SpacingCommit;
+  onSpacingFocusTarget?: (tid: number) => void;
+  onSpacingRemeasure?: SpacingRemeasure;
+}
+
+/** 一块画板的预览、编辑会话与选择框；由交互层按画板槽位渲染。 */
+type EditorSessionProps = Parameters<typeof DesignEditorSession>[0];
+
+interface ArtboardFrameProps {
+  file: string;
+  focused?: boolean;
+  vectorEdit?: boolean;
+  displayTitle?: string;
+  title?: string;
+  live: boolean;
+  expanded: boolean;
+  deviceSafeArea?: Pick<DeviceChromeLayout, "safeTop" | "safeBottom"> | null;
+  onPagePointer?(file: string, x: number, y: number): void;
+  onPageScroll?(file: string, x: number, y: number): void;
+  playing: boolean;
+  migrated?: boolean;
+  frameless: boolean;
+  onContentHull?(file: string, bounds: ArtboardBox | null): void;
+  box?: ArtboardBox | null;
+  boxRowH?: number;
+  component: boolean;
+  chromeSlot?: HTMLElement | null;
+  onHostGesture?(type: string, value: unknown): void;
+  onTweaksRow?(file: string, hasProps: boolean): void;
+  onTweaksDirty?(file: string, saveDefaults: (() => Promise<void>) | null): void;
+  onOpenTweaks?(file: string): void;
+  canvasScaleRef?: { current: number };
+  assets: PreviewOptions["assets"];
+  doc: PreviewOptions["doc"];
+  editing: boolean;
+  routeForwardedKey?: unknown;
+  onDragEvent?(file: string, event: Parameters<NonNullable<FrameMessageOptions["onDragEvent"]>>[1]): void;
+  onModifierKey?(file: string, key: "deep", on: boolean, blur: boolean): void;
+  onBoxEvent?(file: string, event: { type: "press" | "live" | "end" | "cancel"; key: string }): void;
+  onPanZoom?(file: string, event: import("./frame-gesture-events").FramePanZoom): void;
+  onRepeatRefused?(file: string, count: number, reason: "self" | "siblings"): void;
+  pointerInert: boolean;
+  keyboardInert: boolean;
+  inertFrame: boolean;
+  onPreviewClick?(file: string, additive: boolean): void;
+  panelMounted: boolean;
+  gripless: boolean;
+  readOnly: boolean;
+  frameArmed: boolean;
+  editable: boolean;
+  onHandle(file: string, handle: unknown, handleMeta?: unknown): void;
+  onPreviewDropNotice(file: string, video: boolean): void;
+  onReadyGen?(file: string, generation: number): void;
+  dsVarNames?: unknown;
+  onDefinedVars?(file: string, variables: string[] | undefined): void;
+  onBlockedChange?(file: string, blocked: boolean): void;
+  onProblemsChange?(file: string, problems: string[]): void;
+  exitGuardRef: { current: unknown };
+  textEditOpenRef: { current: unknown };
+  settleSessionRef: { current: unknown };
+  commitOpenTextEditRef: { current: unknown };
+  onSessionDirtyChange?(...args: unknown[]): unknown;
+  onEditInput?(...args: unknown[]): unknown;
+  onLocalEdit?(file: string): void;
+  onUndoStack?(...args: unknown[]): unknown;
+  onToolChange?(...args: unknown[]): unknown;
+  toolResetTick?: number;
+  onOpenFile?(file: string): void;
+  onPasteImages?(...args: unknown[]): unknown;
+  onDropVideos?(...args: unknown[]): unknown;
+  onPointerPresence?(file: string, present: boolean): void;
+  onPointerAt?(file: string, point: { x: number; y: number }, screenPoint?: unknown): void;
+  onHistoryPush?(file: string): void;
+  onModelReparsed?(file: string, model: unknown, diagnostics: unknown): void;
+  onHistoryApply?(file: string, direction: Parameters<NonNullable<ArtboardHistoryOptions["onHistoryApply"]>>[1]): void;
+  onHistoryRevoke?(file: string): void;
+  onHistoryDrop?(file: string, direction: Parameters<NonNullable<ArtboardHistoryOptions["onHistoryDrop"]>>[1]): void;
+  onTweakEdit?(file: string, previous: Record<string, unknown>, next: Record<string, unknown>, addHistory?: boolean): void;
+  sessionEpoch?: number;
+  actionsRef: { current: unknown };
+  onSelection?(file: string, selection: Parameters<NonNullable<FrameMessageOptions["onSelection"]>>[1]): void;
+  onSelectionSeq?(file: string, sequence: number): void;
+  onGestureStream?(file: string, live: boolean): void;
+  onTextEditState?(file: string, state: Parameters<NonNullable<FrameMessageOptions["onTextEditState"]>>[1]): void;
+  onTextEditEnded?(...args: unknown[]): unknown;
+  keyboardSkipsContent: boolean;
+  artboardSettings?: unknown;
+  canvasObject?: unknown;
+  outlineArtboards?: unknown;
+  presentPropsTick?: number;
+  onPresentPropsHandled?(...args: unknown[]): unknown;
+  placeRequest?: { file: string } | null;
+  onPlaceHandled?(...args: unknown[]): unknown;
+}
+
+var ArtboardFrame: MemoExoticComponent<FunctionComponent<ArtboardFrameProps>>;
 function ArtboardSelectionChrome({
   slot: slot,
   live: live,
@@ -63,21 +179,24 @@ function ArtboardSelectionChrome({
   onSpacingCommit: onSpacingCommit,
   onSpacingFocusTarget: onSpacingFocusTarget,
   onSpacingRemeasure: onSpacingRemeasure,
-}: Dynamic): Dynamic {
+}: ArtboardSelectionChromeProps) {
   useUiLocale();
-  let [selectionChrome, setSelectionChrome]: Dynamic = (0, reactCanvasShape.useState)(null);
+  let [selectionChrome, setSelectionChrome] = (0, reactCanvasShape.useState)(null) as [
+    SelectionChrome | null,
+    (next: SelectionChrome | null) => void,
+  ];
   sinkRef.current = setSelectionChrome;
-  let scale: Dynamic = useViewportScale(live && selectionChrome !== null),
-    canShowInteractiveChrome: Dynamic = useViewportMinScale(
+  let scale = useViewportScale(live && selectionChrome !== null),
+    canShowInteractiveChrome = useViewportMinScale(
       selectionChromeMinimumScale,
     ),
-    shouldCancelCrop: Dynamic = crop !== null && !(interactive && canShowInteractiveChrome),
+    shouldCancelCrop = crop !== null && !(interactive && canShowInteractiveChrome),
     // 可编辑时测距由间距编辑层绘制，鼠标停在标注上时保留标注
     spacingEditable: boolean = Boolean(interactive && canShowInteractiveChrome && onSpacingCommit);
-  (0, reactCanvasShape.useEffect)((): Dynamic => {
+  (0, reactCanvasShape.useEffect)(() => {
     shouldCancelCrop && crop?.onDone(true);
   }, [shouldCancelCrop, crop]);
-  (0, reactCanvasShape.useEffect)((): Dynamic => {
+  (0, reactCanvasShape.useEffect)(() => {
     live || setSelectionChrome(null);
   }, [live]);
   return !slot ||
@@ -140,9 +259,9 @@ export {
 export function installCanvasArtboardFrame(): () => void {
   return () => {
     ArtboardFrame = (0, reactCanvasShape.memo)(function (
-      props?: Dynamic,
-    ): Dynamic {
-      let { showToast: showToast }: Dynamic = useToast(),
+      props: ArtboardFrameProps,
+    ) {
+      let { showToast: showToast } = useToast(),
         {
           vectorEdit: vectorEdit = false,
           file: previewFile,
@@ -227,8 +346,8 @@ export function installCanvasArtboardFrame(): () => void {
           onPresentPropsHandled: onPresentPropsHandled,
           placeRequest: placeRequest,
           onPlaceHandled: onPlaceHandled,
-        }: Dynamic = props,
-        showInlineTweakControls: Dynamic = false;
+        } = props,
+        showInlineTweakControls = false;
       const mediaSinkRef = (0, reactCanvasShape.useRef)(null);
       const activeMediaRef = (0, reactCanvasShape.useRef)(null);
       const {
@@ -255,12 +374,12 @@ export function installCanvasArtboardFrame(): () => void {
         readEditingSession: () => componentSessionRef.current, onRow: onTweaksRow,
         onDirty: onTweaksDirty, onEdit: onTweakEdit,
       });
-      let textEditStateCallbackRef: Dynamic = (0, reactCanvasShape.useRef)(onTextEditState);
+      let textEditStateCallbackRef = (0, reactCanvasShape.useRef)(onTextEditState);
       textEditStateCallbackRef.current = onTextEditState;
-      (0, reactCanvasShape.useEffect)((): Dynamic => {
+      (0, reactCanvasShape.useEffect)(() => {
         panelMounted || textEditStateCallbackRef.current?.(previewFile, null);
       }, [panelMounted, previewFile]);
-      (0, reactCanvasShape.useEffect)((): Dynamic => {
+      (0, reactCanvasShape.useEffect)(() => {
         textEditStateCallbackRef.current?.(previewFile, null);
       }, [displayedGeneration, previewFile]);
       useArtboardFrameMessages({
@@ -294,7 +413,7 @@ export function installCanvasArtboardFrame(): () => void {
         onSelection,
         onSelectionSeq,
       });
-      const [sessionEpochState, setSessionEpoch]: Dynamic = (0, reactCanvasShape.useState)(0);
+      const [sessionEpochState, setSessionEpoch] = (0, reactCanvasShape.useState)(0);
       usePreviewHotUpdates({
         file: previewFile,
         iframe: iframeRef,
@@ -308,7 +427,7 @@ export function installCanvasArtboardFrame(): () => void {
         file: previewFile, hasLoadState, panelMounted, canEditPreview, editing, sessionEpoch,
         onLocalEdit, onHistoryPush, onModelReparsed, showToast,
       });
-      let { installGen: installGeneration }: Dynamic = useArtboardRuntimeInstallation(
+      let { installGen: installGeneration } = useArtboardRuntimeInstallation(
         iframeRef,
         readyGeneration,
         panelMounted,
@@ -317,9 +436,9 @@ export function installCanvasArtboardFrame(): () => void {
         false,
         readOnly,
       );
-      (0, reactCanvasShape.useEffect)((): Dynamic => {
+      (0, reactCanvasShape.useEffect)(() => {
         if (installGeneration === 0) return;
-        let previewHandle: Dynamic = createPreviewHandle(
+        let previewHandle = createPreviewHandle(
           iframeRef.current,
         );
         if (previewHandle) {
@@ -327,90 +446,90 @@ export function installCanvasArtboardFrame(): () => void {
             previewHandle,
             expanded ? "scroll" : playing ? "play" : true,
           );
-          let canvasScale: Dynamic = canvasScaleRef?.current;
+          let canvasScale = canvasScaleRef?.current;
           canvasScale !== undefined &&
             canvasScale !== 1 &&
             setPickerHostScale(previewHandle, canvasScale);
         }
       }, [installGeneration, canvasScaleRef, expanded, playing]);
-      (0, reactCanvasShape.useEffect)((): Dynamic => {
+      (0, reactCanvasShape.useEffect)(() => {
         if (!expanded || readyGeneration === 0 || (!onPagePointer && !onPageScroll)) return;
-        let contentWindow: Dynamic = iframeRef.current?.contentWindow;
+        let contentWindow = iframeRef.current?.contentWindow;
         if (contentWindow)
           return (
             observePageScrollAndPointer(
               contentWindow,
-              (event?: Dynamic, pointerOptions?: Dynamic): Dynamic =>
+              (event: number, pointerOptions: number) =>
                 onPagePointer?.(previewFile, event, pointerOptions),
-              (event?: Dynamic, scrollOptions?: Dynamic): Dynamic =>
+              (event: number, scrollOptions: number) =>
                 onPageScroll?.(previewFile, event, scrollOptions),
             ) ?? undefined
           );
       }, [expanded, readyGeneration, previewFile, onPagePointer, onPageScroll]);
-      let historyDropRef: Dynamic = (0, reactCanvasShape.useRef)(onHistoryDrop);
+      let historyDropRef = (0, reactCanvasShape.useRef)(onHistoryDrop);
       historyDropRef.current = onHistoryDrop;
-      let handleHistoryDrop: Dynamic = (0, reactCanvasShape.useCallback)(
-          (historyState?: Dynamic): Dynamic => historyDropRef.current?.(previewFile, historyState),
+      let handleHistoryDrop = (0, reactCanvasShape.useCallback)(
+          (historyState: Parameters<NonNullable<ArtboardFrameProps["onHistoryDrop"]>>[1]) => historyDropRef.current?.(previewFile, historyState),
           [previewFile],
         ),
-        panelMountedRef: Dynamic = (0, reactCanvasShape.useRef)(panelMounted),
-        griplessRef: Dynamic = (0, reactCanvasShape.useRef)(gripless);
+        panelMountedRef = (0, reactCanvasShape.useRef)(panelMounted),
+        griplessRef = (0, reactCanvasShape.useRef)(gripless);
       griplessRef.current = gripless;
       panelMountedRef.current = panelMounted;
-      let artboardComponentId: Dynamic = (0, reactCanvasShape.useMemo)(
-          (): Dynamic => artboardComponentName(previewFile),
+      let artboardComponentId = (0, reactCanvasShape.useMemo)(
+          () => artboardComponentName(previewFile),
           [previewFile],
         ),
-        resolveComponentState: Dynamic = (0, reactCanvasShape.useCallback)(
-          (componentName?: Dynamic): Dynamic => {
+        resolveComponentState = (0, reactCanvasShape.useCallback)(
+          (componentName: string) => {
             if (componentName !== artboardComponentId) return null;
-            let componentState: Dynamic = componentSessionRef.current.state(componentName);
+            let componentState = componentSessionRef.current.state(componentName);
             return componentState && componentState.path === previewFile ? componentState : null;
           },
           [artboardComponentId, previewFile],
         ),
-        readAttributes: Dynamic = (0, reactCanvasShape.useCallback)(
-          (componentName?: Dynamic, attributeOptions?: Dynamic): Dynamic => {
-            let componentState: Dynamic = resolveComponentState(componentName);
+        readAttributes = (0, reactCanvasShape.useCallback)(
+          (componentName: string, attributeOptions: unknown) => {
+            let componentState = resolveComponentState(componentName);
             return !componentState || !componentState.model.element(attributeOptions)
               ? null
               : componentState.model.attributes(attributeOptions);
           },
           [resolveComponentState],
         ),
-        listKindOf: Dynamic = (0, reactCanvasShape.useCallback)(
-          (componentName?: Dynamic): Dynamic =>
+        listKindOf = (0, reactCanvasShape.useCallback)(
+          (componentName: string) =>
             getTextListKind(
               resolveComponentState(artboardComponentId)?.model.element(componentName),
             ),
           [resolveComponentState, artboardComponentId],
         ),
-        ensureModel: Dynamic = (0, reactCanvasShape.useCallback)(
-          (componentName?: Dynamic): Dynamic => {
+        ensureModel = (0, reactCanvasShape.useCallback)(
+          (componentName: string) => {
             componentName === artboardComponentId && componentSessionRef.current.ensureModel(componentName);
           },
           [artboardComponentId],
         ),
-        outlineRef: Dynamic = (0, reactCanvasShape.useRef)(null),
-        ensureOutline: Dynamic = (0,
-        reactCanvasShape.useCallback)((): Dynamic => {
-          let activeOutline: Dynamic = outlineRef.current;
+        outlineRef = (0, reactCanvasShape.useRef)(null),
+        ensureOutline = (0,
+        reactCanvasShape.useCallback)(() => {
+          let activeOutline = outlineRef.current;
           if (activeOutline) return activeOutline;
-          let componentState: Dynamic = componentSessionRef.current
+          let componentState = componentSessionRef.current
             .ensureModel(artboardComponentId)
             .then(
-              (componentModelState?: Dynamic): Dynamic =>
+              (componentModelState: { model: { outline(): unknown } } | null) =>
                 componentModelState ? componentModelState.model.outline() : null,
             )
-            .finally((): Dynamic => {
+            .finally(() => {
               outlineRef.current === componentState && (outlineRef.current = null);
             });
           outlineRef.current = componentState;
           return componentState;
         }, [artboardComponentId]),
-        readInlineStyle: Dynamic = (0, reactCanvasShape.useCallback)(
-          (componentName?: Dynamic, styleName?: Dynamic, styleContext?: Dynamic): Dynamic => {
-            let componentState: Dynamic = resolveComponentState(componentName);
+        readInlineStyle = (0, reactCanvasShape.useCallback)(
+          (componentName: string, styleName: string, styleContext: unknown) => {
+            let componentState = resolveComponentState(componentName);
             return !componentState || !componentState.model.element(styleName)
               ? null
               : (componentState.model.inlineStyleValue(styleName, styleContext) ?? null);
@@ -487,7 +606,7 @@ export function installCanvasArtboardFrame(): () => void {
         artboardComponentId, previewFile, componentSessionRef,
       });
       (0, reactCanvasShape.useEffect)(
-        (): Dynamic => (
+        () => (
           onHandle(previewFile, {
             file: previewFile,
             askTemplate: serializeCurrentModel,
@@ -508,7 +627,7 @@ export function installCanvasArtboardFrame(): () => void {
             cutUndo: trimUndoHistoryForComponent,
             dropRedo: dropRedoHistory,
             flushPending: flushPendingWrites,
-            hasPendingEdits: (): Dynamic =>
+            hasPendingEdits: () =>
               componentSessionRef.current.anyDirty() ||
               componentSessionRef.current.anyWriteInFlight(),
             setTweaks: setTweaks,
@@ -568,7 +687,7 @@ export function installCanvasArtboardFrame(): () => void {
             holdsDeck: holdsDeck,
             pageCensus: pageCensus,
           }),
-          (): Dynamic => onHandle(previewFile, null)
+          () => onHandle(previewFile, null)
         ),
         [
           previewFile,
@@ -643,86 +762,87 @@ export function installCanvasArtboardFrame(): () => void {
           commitModelSerialization,
         ],
       );
-      let onHandleRef: Dynamic = (0, reactCanvasShape.useRef)(onHandle);
+      let onHandleRef = (0, reactCanvasShape.useRef)(onHandle);
       onHandleRef.current = onHandle;
       (0, reactCanvasShape.useEffect)(
-        (): Dynamic => (): Dynamic => onHandleRef.current(previewFile, null, true),
+        () => () => onHandleRef.current(previewFile, null, true),
         [previewFile],
       );
-      (0, reactCanvasShape.useEffect)((): Dynamic => {
+      (0, reactCanvasShape.useEffect)(() => {
         readyGeneration > 0 && onReadyGen?.(previewFile, readyGeneration);
       }, [readyGeneration]);
-      let [definedVariables, setDefinedVariables]: Dynamic = (0,
-      reactCanvasShape.useState)(undefined);
-      (0, reactCanvasShape.useEffect)((): Dynamic => {
-        panelMounted && setSessionEpoch((observedVariables?: Dynamic): Dynamic => observedVariables + 1);
+      let [definedVariables, setDefinedVariables] = (0,
+      reactCanvasShape.useState)(undefined) as [string[] | undefined, (next: string[] | undefined | ((previous: string[] | undefined) => string[] | undefined)) => void];
+      (0, reactCanvasShape.useEffect)(() => {
+        panelMounted && setSessionEpoch((observedVariables: number) => observedVariables + 1);
       }, [panelMounted]);
-      (0, reactCanvasShape.useEffect)((): Dynamic => {
-        if (!dsVarNames || dsVarNames.length === 0) {
+      (0, reactCanvasShape.useEffect)(() => {
+        const variableNames = dsVarNames as string[] | undefined;
+        if (!variableNames || variableNames.length === 0) {
           setDefinedVariables(undefined);
           return;
         }
         if (readyGeneration === 0) return;
-        let previewHandle: Dynamic = createPreviewHandle(
+        let previewHandle = createPreviewHandle(
           iframeRef.current,
         );
         if (previewHandle)
           return observePickerCssVariables(
             previewHandle,
-            dsVarNames,
-            (nextVariables?: Dynamic): Dynamic =>
+            variableNames,
+            (nextVariables: string[]) =>
               setDefinedVariables(
-                (previousVariables?: Dynamic): Dynamic =>
+                (previousVariables?: string[]) =>
                   sameStringSet(previousVariables, nextVariables) ? previousVariables : nextVariables,
               ),
           );
       }, [readyGeneration, dsVarNames, sessionEpochState]);
       (0, reactCanvasShape.useEffect)(
-        (): Dynamic => (
+        () => (
           onDefinedVars?.(previewFile, definedVariables),
-          (): Dynamic => onDefinedVars?.(previewFile, undefined)
+          () => onDefinedVars?.(previewFile, undefined)
         ),
         [previewFile, definedVariables, onDefinedVars],
       );
-      let previewBlocked: Dynamic = previewLoadError != null || previewBlockedReason != null;
-      (0, reactCanvasShape.useEffect)((): Dynamic => {
+      let previewBlocked = previewLoadError != null || previewBlockedReason != null;
+      (0, reactCanvasShape.useEffect)(() => {
         onBlockedChange?.(previewFile, previewBlocked);
       }, [previewBlocked]);
-      let problemsChangeRef: Dynamic = (0, reactCanvasShape.useRef)(onProblemsChange);
+      let problemsChangeRef = (0, reactCanvasShape.useRef)(onProblemsChange);
       problemsChangeRef.current = onProblemsChange;
-      (0, reactCanvasShape.useEffect)((): Dynamic => {
+      (0, reactCanvasShape.useEffect)(() => {
         problemsChangeRef.current?.(
           previewFile,
           artboardLoadErrorMessages(previewBlockedReason, previewLoadError, artboardErrors),
         );
       }, [previewFile, previewBlockedReason, previewLoadError, artboardErrors]);
       (0, reactCanvasShape.useEffect)(
-        (): Dynamic => (): Dynamic =>
+        () => () =>
           problemsChangeRef.current?.(previewFile, emptyArtboardErrors),
         [previewFile],
       );
-      let previewEditEnabled: Dynamic = canEditPreview && !panelMounted && editing,
-        interactiveFrame: Dynamic = (panelMounted === true || previewEditEnabled === true) && frameReady;
-      (0, reactCanvasShape.useEffect)((): Dynamic => {
+      let previewEditEnabled = canEditPreview && !panelMounted && editing,
+        interactiveFrame = (panelMounted === true || previewEditEnabled === true) && frameReady;
+      (0, reactCanvasShape.useEffect)(() => {
         mediaSinkRef.current?.(null);
       }, [displayedGeneration]);
-      (0, reactCanvasShape.useEffect)((): Dynamic => {
+      (0, reactCanvasShape.useEffect)(() => {
         if (!interactiveFrame) return;
-        let previewHandle: Dynamic = createPreviewHandle(
+        let previewHandle = createPreviewHandle(
           iframeRef.current,
         );
         previewHandle && repostPickerChrome(previewHandle);
       }, [interactiveFrame, gripless]);
-      let handleChromeContextMenu: Dynamic = (event?: Dynamic): Dynamic => {
+      let handleChromeContextMenu = (event: { preventDefault(): void; stopPropagation(): void; clientX: number; clientY: number }) => {
           if (!chromeSlot || !box) return;
-          let previewHandle: Dynamic = createPreviewHandle(
+          let previewHandle = createPreviewHandle(
             iframeRef.current,
           );
           if (!previewHandle) return;
           event.preventDefault();
           event.stopPropagation();
-          let bounds: Dynamic = chromeSlot.getBoundingClientRect(),
-            scale: Dynamic = bounds.width > 0 ? bounds.width / box.w : 1;
+          let bounds = chromeSlot.getBoundingClientRect(),
+            scale = bounds.width > 0 ? bounds.width / box.w : 1;
           pickerContextMenuAt(
             previewHandle,
             (event.clientX - bounds.left) / scale,
@@ -741,9 +861,9 @@ export function installCanvasArtboardFrame(): () => void {
       });
       const cropGestureRef = (0, reactCanvasShape.useRef)(handleCropPointerDown);
       cropGestureRef.current = handleCropPointerDown;
-      let handlePenPreview: Dynamic = (0, reactCanvasShape.useCallback)(
-          (point?: Dynamic, penOptions?: Dynamic): Dynamic => {
-            let previewHandle: Dynamic = createPreviewHandle(
+      let handlePenPreview = (0, reactCanvasShape.useCallback)(
+          (point: unknown, penOptions: unknown) => {
+            let previewHandle = createPreviewHandle(
               iframeRef.current,
             );
             previewHandle &&
@@ -751,9 +871,9 @@ export function installCanvasArtboardFrame(): () => void {
           },
           [],
         ),
-        handlePenCommit: Dynamic = (0, reactCanvasShape.useCallback)(
-          (point?: Dynamic, penOptions?: Dynamic, gestureContext?: Dynamic): Dynamic => {
-            let previewHandle: Dynamic = createPreviewHandle(
+        handlePenCommit = (0, reactCanvasShape.useCallback)(
+          (point: unknown, penOptions: unknown, gestureContext: unknown) => {
+            let previewHandle = createPreviewHandle(
               iframeRef.current,
             );
             previewHandle &&
@@ -766,19 +886,19 @@ export function installCanvasArtboardFrame(): () => void {
           },
           [],
         ),
-        handleGripGesture: Dynamic = (0, reactCanvasShape.useCallback)(
-          (gestureEvent?: Dynamic): Dynamic => onHostGesture?.("element-grip", gestureEvent),
+        handleGripGesture = (0, reactCanvasShape.useCallback)(
+          (gestureEvent: unknown) => onHostGesture?.("element-grip", gestureEvent),
           [onHostGesture],
         );
-      (0, reactCanvasShape.useEffect)((): Dynamic => {
+      (0, reactCanvasShape.useEffect)(() => {
         if (installGeneration === 0) return;
-        let ringsPreviewHandle: Dynamic = createPreviewHandle(
+        let ringsPreviewHandle = createPreviewHandle(
           iframeRef.current,
         );
         if (ringsPreviewHandle) {
           setPickerRingsOnly(ringsPreviewHandle, previewEditEnabled);
-          return (): Dynamic => {
-            let previewHandle: Dynamic = createPreviewHandle(
+          return () => {
+            let previewHandle = createPreviewHandle(
               iframeRef.current,
             );
             previewHandle && setPickerRingsOnly(previewHandle, false);
@@ -786,14 +906,14 @@ export function installCanvasArtboardFrame(): () => void {
         }
       }, [previewEditEnabled, installGeneration, readyGeneration]);
       (0, reactCanvasShape.useEffect)(
-        (): Dynamic => (): Dynamic =>
+        () => () =>
           updateDropGhostDemand(previewFile, 0),
         [previewFile],
       );
-      (0, reactCanvasShape.useEffect)((): Dynamic => {
+      (0, reactCanvasShape.useEffect)(() => {
         if (installGeneration === 0 || !canEditPreview) return;
-        let refreshHiddenPickerTags: Dynamic = (): Dynamic => {
-          let previewHandle: Dynamic = createPreviewHandle(
+        let refreshHiddenPickerTags = () => {
+          let previewHandle = createPreviewHandle(
             iframeRef.current,
           );
           previewHandle &&
@@ -805,61 +925,65 @@ export function installCanvasArtboardFrame(): () => void {
         refreshHiddenPickerTags();
         return subscribeHiddenPickerTags(refreshHiddenPickerTags);
       }, [canEditPreview, installGeneration, readyGeneration]);
-      (0, reactCanvasShape.useEffect)((): Dynamic => {
+      (0, reactCanvasShape.useEffect)(() => {
         if (!panelMounted || installGeneration === 0) return;
-        let setMeasureMode: Dynamic = (measureEvent?: Dynamic): Dynamic => {
-            let previewHandle: Dynamic = createPreviewHandle(
+        let setMeasureMode = (measureEvent: boolean) => {
+            let previewHandle = createPreviewHandle(
               iframeRef.current,
             );
             previewHandle && setPickerMeasure(previewHandle, measureEvent);
           },
-          setDeepSelection: Dynamic = (enabled?: Dynamic): Dynamic => {
-            let previewHandle: Dynamic = createPreviewHandle(
+          setDeepSelection = (enabled: boolean) => {
+            let previewHandle = createPreviewHandle(
               iframeRef.current,
             );
             previewHandle && setPickerDeepSelection(previewHandle, enabled);
           },
-          handleModifierKey: Dynamic = (keyboardEvent?: Dynamic): Dynamic => {
+          handleModifierKey = (keyboardEvent: KeyboardEvent) => {
             keyboardEvent.key === "Alt" &&
               !keyboardEvent.repeat &&
               setMeasureMode(keyboardEvent.type === "keydown");
           },
-          handleWindowBlur: Dynamic = (): Dynamic => {
-            (document as Dynamic).hasFocus() || setMeasureMode(false);
+          handleWindowBlur = () => {
+            document.hasFocus() || setMeasureMode(false);
           };
-        (window as Dynamic).addEventListener("keydown", handleModifierKey, true);
-        (window as Dynamic).addEventListener("keyup", handleModifierKey, true);
-        (window as Dynamic).addEventListener("blur", handleWindowBlur);
-        let unsubscribeModifierHeld: Dynamic = subscribePrimaryModifierHeld(
+        window.addEventListener("keydown", handleModifierKey, true);
+        window.addEventListener("keyup", handleModifierKey, true);
+        window.addEventListener("blur", handleWindowBlur);
+        let unsubscribeModifierHeld = subscribePrimaryModifierHeld(
           setDeepSelection,
         );
         getPrimaryModifierHeld() && setDeepSelection(true);
-        return (): Dynamic => {
-          (window as Dynamic).removeEventListener("keydown", handleModifierKey, true);
-          (window as Dynamic).removeEventListener("keyup", handleModifierKey, true);
-          (window as Dynamic).removeEventListener("blur", handleWindowBlur);
+        return () => {
+          window.removeEventListener("keydown", handleModifierKey, true);
+          window.removeEventListener("keyup", handleModifierKey, true);
+          window.removeEventListener("blur", handleWindowBlur);
           unsubscribeModifierHeld();
           setMeasureMode(false);
           setDeepSelection(false);
         };
       }, [panelMounted, installGeneration, readyGeneration]);
       const focusSpacingTarget = (0, reactCanvasShape.useCallback)((tid: number) => {
-        actionsRef.current?.openProps();
-        actionsRef.current?.selectTid(tid);
+        const actions = actionsRef.current as {
+          openProps(): void;
+          selectTid(tid: number): void;
+        } | null;
+        actions?.openProps();
+        actions?.selectTid(tid);
       }, []);
-      const measureKey = (value: Dynamic) => value && Array.isArray(value.lines) && Array.isArray(value.labels)
+      const measureKey = (value: ChromeMeasure) => value && Array.isArray(value.lines) && Array.isArray(value.labels)
         ? JSON.stringify([
-          value.lines.map((line: Dynamic) => [Math.round(line.x1), Math.round(line.y1), Math.round(line.x2), Math.round(line.y2)]),
-          value.labels.map((label: Dynamic) => label.text),
+          value.lines.map((line) => [Math.round(line.x1), Math.round(line.y1), Math.round(line.x2), Math.round(line.y2)]),
+          value.labels.map((label) => label.text),
         ])
         : "";
-      const remeasureSpacing = (0, reactCanvasShape.useCallback)(async (pair: [number, number | null], beforeMeasure?: Dynamic) => {
+      const remeasureSpacing = (0, reactCanvasShape.useCallback)(async (pair: [number, number | null], beforeMeasure?: ChromeMeasure) => {
         const frame = iframeRef.current;
         if (!frame) return null;
         const preview = createPreviewHandle(frame);
         const beforeKey = beforeMeasure ? measureKey(beforeMeasure) : "";
         const deadline = performance.now() + 600;
-        let latest: Dynamic = null;
+        let latest = null;
         while (performance.now() < deadline) {
           await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
           latest = await remeasurePickerSpacing(preview, pair);
@@ -879,66 +1003,66 @@ export function installCanvasArtboardFrame(): () => void {
         updateSafeArea(iframeRef.current);
       }, [expanded, deviceSafeArea, readyGeneration]);
 
-      let editorSessionElement: Dynamic = panelMounted ? (
+      let editorSessionElement = panelMounted ? (
         <DesignEditorSession
           previewFrameRef={iframeRef}
           projectPath={"appifact"}
           filePath={previewFile}
-          exportTitle={title}
+          exportTitle={title as string}
           active={true}
           readOnly={readOnly}
           canvasTools={!showInlineTweakControls}
           installGen={installGeneration}
-          iframeDefinedVars={definedVariables}
+          iframeDefinedVars={definedVariables as unknown as ReadonlySet<string>}
           modeOverride={"pro"}
-          actionsRef={actionsRef}
+          actionsRef={actionsRef as unknown as EditorSessionProps["actionsRef"]}
           dcProps={tweakProperties}
           tweaksProps={tweaksBridge}
           dcModel={modelRuntime}
           modelEventHandlersRef={frameHoldRef}
-          exitGuardRef={exitGuardRef}
-          textEditOpenRef={textEditOpenRef}
+          exitGuardRef={exitGuardRef as unknown as EditorSessionProps["exitGuardRef"]}
+          textEditOpenRef={textEditOpenRef as unknown as EditorSessionProps["textEditOpenRef"]}
           onFrameFree={releaseFrame}
-          settleSessionRef={settleSessionRef}
-          commitOpenTextEditRef={commitOpenTextEditRef}
+          settleSessionRef={settleSessionRef as unknown as EditorSessionProps["settleSessionRef"]}
+          commitOpenTextEditRef={commitOpenTextEditRef as unknown as EditorSessionProps["commitOpenTextEditRef"]}
           onSessionDirtyChange={onSessionDirtyChange}
-          onEditInput={onEditInput ? (): Dynamic => onEditInput(previewFile) : undefined}
+          onEditInput={onEditInput ? () => onEditInput(previewFile) : undefined}
           onUndoStack={onUndoStack}
           onToolChange={onToolChange}
           toolResetTick={toolResetTick}
-          onHistoryPush={onHistoryPush ? (): Dynamic => onHistoryPush(previewFile) : undefined}
+          onHistoryPush={onHistoryPush ? () => onHistoryPush(previewFile) : undefined}
           onHistoryApply={
             onHistoryApply
-              ? (historyDirection?: Dynamic): Dynamic => onHistoryApply(previewFile, historyDirection)
+              ? (historyDirection: Parameters<NonNullable<ArtboardFrameProps["onHistoryApply"]>>[1]) => onHistoryApply(previewFile, historyDirection)
               : undefined
           }
-          onHistoryRevoke={onHistoryRevoke ? (): Dynamic => onHistoryRevoke(previewFile) : undefined}
+          onHistoryRevoke={onHistoryRevoke ? () => onHistoryRevoke(previewFile) : undefined}
           onHistoryDrop={handleHistoryDrop}
           onOpenFile={onOpenFile}
           onPasteImages={
             onPasteImages &&
-            ((imageItems?: Dynamic, pasteOptions?: Dynamic): Dynamic =>
+            ((imageItems: unknown, pasteOptions: unknown) =>
               onPasteImages(previewFile, imageItems, pasteOptions))
           }
           onDropVideos={
             onDropVideos &&
-            ((videoItems?: Dynamic, dropOptions?: Dynamic): Dynamic =>
+            ((videoItems: unknown, dropOptions: unknown) =>
               onDropVideos(previewFile, videoItems, dropOptions))
           }
           onPointerPresence={
-            onPointerPresence && ((pointerEvent?: Dynamic): Dynamic => onPointerPresence(previewFile, pointerEvent))
+            onPointerPresence && ((pointerEvent: boolean) => onPointerPresence(previewFile, pointerEvent))
           }
           onPointerAt={
-            onPointerAt && ((point?: Dynamic, screenPoint?: Dynamic): Dynamic => onPointerAt(previewFile, point, screenPoint))
+            onPointerAt && ((point: { x: number; y: number }, screenPoint?: unknown) => onPointerAt(previewFile, point, screenPoint))
           }
-          onTextEditEnded={onTextEditEnded && ((): Dynamic => onTextEditEnded(previewFile))}
-          routeForwardedKey={routeForwardedKey}
-          artboardSettings={artboardSettings}
+          onTextEditEnded={onTextEditEnded && (() => onTextEditEnded(previewFile))}
+          routeForwardedKey={routeForwardedKey as EditorSessionProps["routeForwardedKey"]}
+          artboardSettings={artboardSettings as EditorSessionProps["artboardSettings"]}
           canvasObject={canvasObject}
-          outlineArtboards={outlineArtboards}
+          outlineArtboards={outlineArtboards as EditorSessionProps["outlineArtboards"]}
           presentPropsTick={presentPropsTick}
           onPresentPropsHandled={onPresentPropsHandled}
-          placeRequest={placeRequest}
+          placeRequest={placeRequest as unknown as EditorSessionProps["placeRequest"]}
           onPlaceHandled={onPlaceHandled}
           insertAtPoint={insertAtPoint}
         />
@@ -959,7 +1083,7 @@ export function installCanvasArtboardFrame(): () => void {
           {box && tweakProperties.hasProps && expanded && showInlineTweakControls && (<ViewportScaleThreshold
               min={selectionChromeMinimumScale}
             >
-              {(isInteractive?: Dynamic): Dynamic => (
+              {(isInteractive: boolean) => (
                 <ArtboardTweaksRow
                   file={previewFile}
                   dcProps={tweaksBridge}

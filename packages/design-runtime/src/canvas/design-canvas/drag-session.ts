@@ -1,6 +1,7 @@
 import { uiMessage } from "@minedesign/contracts/ui-messages";
 import { useCallback, useRef, useState } from "react";
 import { canFreezeSinglePaste, pastedElementGeometry } from "../../editor/insert/drop-targets";
+import { runWhenConditionReady } from "./shared";
 import { randomSessionToken } from "../working-state";
 import type { ProjectFiles } from "../../preview/asset-rewriting";
 import type { RuntimeAssets } from "../../preview/runtime-loading";
@@ -66,7 +67,6 @@ export interface CanvasDragSessionDependencies {
   history: {
     inlineHistory: Ref<InlineHistoryKeeper | null>;
     recordManifestHistory: Ref<RecordManifestHistory>;
-    runWhenConditionReady: (condition: () => boolean, onReady: () => void, attempts?: number) => void;
   };
   document: {
     manifest: Ref<CanvasManifest>;
@@ -298,7 +298,7 @@ export function useCanvasDragSession(deps: CanvasDragSessionDependencies) {
           resolved || ((resolved = true), resolve(didApply));
         };
         if (!historyKeeper || historyKeeper.headBound("undo") !== historyEntry) return finishUndo(false);
-        history.runWhenConditionReady(
+        runWhenConditionReady(
           (): boolean => resolved || !historyKeeper.busy(),
           (): void => {
             if (resolved || historyKeeper.headBound("undo") !== historyEntry) return finishUndo(false);

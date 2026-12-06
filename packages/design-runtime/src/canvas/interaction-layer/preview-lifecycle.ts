@@ -10,7 +10,7 @@ import { pickMountedArtboardPreviews } from "./preview";
 type Ref<T> = { current: T };
 type PreviewMountOptions = {
   view: { camera: Dynamic; canvasRootRef: Ref<HTMLElement | null>; cameraRef: Ref<Dynamic>; usesCameraPortal: boolean; isPhoneCanvas: boolean; phone: boolean; options: Dynamic };
-  selection: { selectedArtboards: Set<string>; selectionRef: Ref<Dynamic>; mountedPreviewsRef: Ref<Dynamic>; isMarqueeActive: boolean; marqueeStateRef: Ref<Dynamic> };
+  selection: { selectedArtboards: ReadonlySet<string>; selectionRef: Ref<Dynamic>; mountedPreviewsRef: Ref<Dynamic>; isMarqueeActive: boolean; marqueeStateRef: Ref<Dynamic> };
   files: { manifest: Dynamic; manifestRef: Ref<Dynamic>; focusedFile: Dynamic; focusedFileRef: Ref<Dynamic>; fullscreenFile: Dynamic; fullscreenFileRef: Ref<Dynamic>; playingFile: Dynamic; playingFileRef: Ref<Dynamic>; livePins: Dynamic; livePinsRef: Ref<Dynamic>; inUseFiles: Dynamic; inUseFilesRef: Ref<Dynamic>; recentPreviewsRef: Ref<Dynamic> };
   interaction: { canEditCanvas: boolean; canEditCanvasRef: Ref<boolean>; activeGesturesRef: Ref<Set<string>>; isWheelingRef: Ref<boolean>; wheelStartRef: Ref<Dynamic>; gestureStartRef: Ref<Dynamic> };
   limits: { maxInteractivePreviewCount: number; maxMountedPreviewCount: number };

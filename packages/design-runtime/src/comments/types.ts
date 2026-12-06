@@ -49,6 +49,7 @@ export interface CommentCamera {
   get(): CommentViewport;
   set(update: CommentViewport | ((viewport: CommentViewport) => CommentViewport), instant?: boolean): void;
   glide(update: (viewport: CommentViewport) => CommentViewport): void;
+  subscribe(listener: (viewport: CommentViewport) => void): () => void;
 }
 
 /** 画板预览里按位置取到的元素（已由 picker 规整）：path 为 null 表示只命中画板页面。 */
