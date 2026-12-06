@@ -39,7 +39,7 @@ import type * as React from "react";
 import { baseCombobox, loadJsxNamespace, loadReactNamespace } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
 import { Spinner } from "@minedesign/cds/components/spinner";
-import { initializeAdaptiveSheets, initializeIsomorphicLayoutEffect, initializePresentationMode, initializeSheetClassNames, initializeSheetStyles, initializeVisualKeyboard, isEditableElement } from "./foundation";
+import { initializeAdaptiveSheets, initializeIsomorphicLayoutEffect, initializePresentationMode, initializeSheetClassNames, initializeVisualKeyboard, isEditableElement } from "./foundation";
 import { initializeClassNames, initializeCloseOnActivityHide, initializeIcons, initializeLayers, initializeMergedRefs, initializePortalRoot, initializeRemScale, initializeSurfaces, initializeTranslations, useMergedRefs, useTranslation } from "./interactions";
 import { initializeCdsRoot, initializeClickToFocus } from "./overlays";
 
@@ -490,7 +490,6 @@ export function installUiComboboxPrimitives(): () => void {
     initializeRemScale();
     initializeIcons();
     initializeSurfaces();
-    initializeSheetStyles();
     initializePresentationMode();
     initializeAdaptiveSheets();
     initializeSheetClassNames();

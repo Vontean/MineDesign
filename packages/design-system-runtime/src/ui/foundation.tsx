@@ -40,7 +40,7 @@ import type {
 /** Restored application module; prepare first, initialize in original order. */
 import { loadJsxNamespace, loadReactNamespace } from "../dependencies";
 import { initializeOnce, toModuleNamespace } from "../module-helpers";
-import { initializeCdsRoot, initializeSheetImplementation, isSheetImplementationLoaded, preloadSheetImplementation, useLoadedSheetImplementation, useRootWindow, useSheetImplementationFailed, useSheetImplementationLoaded } from "./overlays";
+import { initializeCdsRoot, useRootWindow } from "./overlays";
 
 import { set_accentColorNames } from "../module-helpers";
 const initializeAccentColors: () => void = initializeOnce(() => {
@@ -56,7 +56,6 @@ const initializeAccentColors: () => void = initializeOnce(() => {
   ]);
 });
 var reactMediaQuery: typeof React;
-const MOBILE_COARSE_POINTER_QUERY: string = "(pointer: coarse) and (max-width: 639.98px)";
 var mediaQueryStores: WeakMap<
   MediaQueryWindow,
   Map<string, ExternalStore<boolean>>
@@ -155,58 +154,6 @@ const initializeAndroidCloseWatcher: () => void = initializeOnce(() => {
     1,
   );
 });
-var sheetDragSettings: SheetDragSettings;
-const initializeSheetDragSettings: () => void = initializeOnce(() => {
-  sheetDragSettings = {
-    detentThreshold: 40,
-    dismissFraction: 0.25,
-    flingVelocity: 0.8,
-    rubberBand: 0.55,
-    overshootRoom: 0.5,
-  };
-});
-const SAFE_AREA_TOP_CSS: string = "env(safe-area-inset-top, 0px)";
-var VIEWPORT_HEIGHT_EXCLUDING_SAFE_AREA_CSS: string;
-var baseSheetPositionerStyle: CustomStyle;
-var sheetPositioningOverrides: {
-  disableAnchorTracking: boolean;
-  collisionAvoidance: {
-    side: "none";
-    align: "none";
-  };
-};
-const MAX_SHEET_HEIGHT_FRACTION: number = 0.9;
-var MAX_SHEET_HEIGHT_CSS: string;
-var MAX_SHEET_OVERSHOOT_HEIGHT_CSS: string;
-const SHEET_DENSITY: Overlays.Density = "comfortable";
-const MIN_SHEET_HEIGHT_FRACTION: number = 0.5;
-var MIN_SHEET_HEIGHT_CSS: string;
-const initializeSheetStyles: () => void = initializeOnce(() => {
-      initializeSheetDragSettings();
-      VIEWPORT_HEIGHT_EXCLUDING_SAFE_AREA_CSS = `(100dvh - ${SAFE_AREA_TOP_CSS})`;
-      baseSheetPositionerStyle = {
-        position: "fixed",
-        top: "auto",
-        right: 0,
-        bottom: 0,
-        left: 0,
-        width: "auto",
-        minWidth: 0,
-        maxWidth: "none",
-        transform: "none",
-        scrollMarginTop: SAFE_AREA_TOP_CSS,
-      };
-      sheetPositioningOverrides = {
-        disableAnchorTracking: true,
-        collisionAvoidance: {
-          side: "none",
-          align: "none",
-        },
-      };
-      MAX_SHEET_HEIGHT_CSS = `calc(${VIEWPORT_HEIGHT_EXCLUDING_SAFE_AREA_CSS} * ${MAX_SHEET_HEIGHT_FRACTION})`;
-      MAX_SHEET_OVERSHOOT_HEIGHT_CSS = `calc(${VIEWPORT_HEIGHT_EXCLUDING_SAFE_AREA_CSS} * ${MAX_SHEET_HEIGHT_FRACTION + 0.09999999999999998 * sheetDragSettings.overshootRoom})`;
-      MIN_SHEET_HEIGHT_CSS = `${MIN_SHEET_HEIGHT_FRACTION * 100}dvh`;
-    });
 const initializeElementAccess: () => void = () => {};
 var reactEventCallbacks: typeof React;
 const initializeEventCallbacks: () => void = initializeOnce(() => {
@@ -230,14 +177,7 @@ const initializeVisualKeyboard: () => void = initializeOnce(() => {
 });
 var reactPresentationMode: typeof React;
 var presentationModeContext: React.Context<OverlayPresentation>;
-const SHEET_DRILLED_ATTRIBUTE: string = "data-cds-sheet-drilled";
-const SHEET_COVERED_ATTRIBUTE: string = "data-cds-sheet-covered";
-const SHEET_PEELING_ATTRIBUTE: string = "data-cds-sheet-peeling";
-const SHEET_TREE_CLOSING_ATTRIBUTE: string = "data-cds-sheet-tree-closing";
 const SHEET_SCROLL_ATTRIBUTE: string = "data-cds-sheet-scroll";
-const SHEET_PRESSED_ATTRIBUTE: string = "data-cds-sheet-pressed";
-const SHEET_CONTROL_HELD_ATTRIBUTE: string = "data-cds-sheet-control-held";
-const OVERLAY_CLOSE_FALLBACK_MS: number = 1000;
 const initializePresentationMode: () => void = initializeOnce(() => {
   initializeMediaQueryStores();
   initializeIsomorphicLayoutEffect();
@@ -250,20 +190,6 @@ const initializePresentationMode: () => void = initializeOnce(() => {
   presentationModeContext =
     reactPresentationMode.createContext<OverlayPresentation>("auto");
 });
-var reactInertProps: typeof React;
-var reactMajorVersion: number;
-var supportsBooleanInert: boolean;
-const initializeInertProps: () => void = initializeOnce(() => {
-  reactInertProps = toModuleNamespace(
-    loadReactNamespace(),
-    1,
-  );
-  reactMajorVersion = Number.parseInt(reactInertProps.version, 10);
-  supportsBooleanInert =
-    !Number.isFinite(reactMajorVersion) ||
-    reactMajorVersion === 0 ||
-    reactMajorVersion >= 19;
-});
 var reactOverlayActions: typeof React;
 const initializeOverlayActions: () => void = initializeOnce(() => {
   reactOverlayActions = toModuleNamespace(
@@ -272,46 +198,21 @@ const initializeOverlayActions: () => void = initializeOnce(() => {
   );
 });
 var reactAdaptiveSheets: typeof React;
-var jsxAdaptiveSheets: typeof import("react/jsx-runtime");
 var sheetFrameContext: React.Context<Overlays.SheetFrameContext | null>;
-function getStackedSheetCanGrow(levels: readonly SheetLevel[]): boolean {
-  return levels.at(-1)?.grows ?? true;
-}
 var sheetParentContext: React.Context<SheetParentState | null>;
 var sheetStateContext: React.Context<SheetState>;
-var inertElementProps: {
-  inert?: boolean | "";
-};
-const SHEET_IMPLEMENTATION_WAIT_MS: number = 600;
-var sheetImplementationUnavailable: boolean = false;
-var sheetImplementationWaiters: Set<() => void>;
-var ambientCloseReasons: Set<string>;
-const SHEET_UNCOVER_CLOSE_GRACE_MS: number = 120;
-const LIVE_REGION_SELECTOR: string = '[data-cds="Toast"], [aria-live]:not([aria-live="off"]), [role="status"], [role="alert"], [role="log"]';
 var defaultSheetState: SheetState;
-const emptySheetRef: React.RefCallback<HTMLDivElement> = () => {
-  return;
-};
-var defaultSheetHost: Overlays.SheetRenderState;
-var concealedSheetHost: Overlays.SheetRenderState;
 var sheetCoverContext: React.Context<((token: object) => () => void) | null>;
 const initializeAdaptiveSheets: () => void = initializeOnce(() => {
-  initializeSheetImplementation();
   initializeIsomorphicLayoutEffect();
   initializeCdsRoot();
   initializeAndroidCloseWatcher();
   initializeEventCallbacks();
-  initializeInertProps();
   initializeOverlayActions();
   initializeVisualKeyboard();
-  initializeSheetStyles();
   initializePresentationMode();
   reactAdaptiveSheets = toModuleNamespace(
     loadReactNamespace(),
-    1,
-  );
-  jsxAdaptiveSheets = toModuleNamespace(
-    loadJsxNamespace(),
     1,
   );
   sheetFrameContext =
@@ -327,35 +228,12 @@ const initializeAdaptiveSheets: () => void = initializeOnce(() => {
     inert: false,
     depth: 0,
   });
-  inertElementProps = getInertProps(true);
-  sheetImplementationWaiters = new Set();
-  ambientCloseReasons = new Set([
-    "outside-press",
-    "focus-out",
-    "escape-key",
-  ]);
   defaultSheetState = {
     sheet: false,
     pending: false,
     covered: false,
     inert: false,
     depth: 0,
-  };
-  defaultSheetHost = {
-    sheet: false,
-    concealed: false,
-    chrome: null,
-    ref: emptySheetRef,
-    style: undefined,
-    positionerStyle: undefined,
-    attrs: {},
-    frame: null,
-    state: defaultSheetState,
-    stack: null,
-  };
-  concealedSheetHost = {
-    ...defaultSheetHost,
-    concealed: true,
   };
   sheetCoverContext = reactAdaptiveSheets.createContext<
     ((token: object) => () => void) | null
@@ -372,34 +250,11 @@ const initializeReducedMotion: () => void = initializeOnce(() => {
 });
 const SHEET_DURATION_CLASS: string = "duration-sheet";
 var sheetTransitionClasses: string;
-const sheetRadiusClasses: string = "rounded-t-card rounded-b-none";
-var sheetPopupClasses: string;
-const SHEET_DISMISS_TRANSLATE_CSS: string = "calc(100% + 1.5rem)";
-var sheetDrillBodyClasses: string;
 var sheetBackdropClasses: string;
-const transparentSheetBackdropClasses: string = "draggable-none fixed inset-0 bg-transparent";
-const sheetOverflowBackgroundClasses: string = "after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-[100dvh] after:bg-surface-3";
-const sheetClipClasses: string = "[clip-path:inset(0_0_-200vh_0)]";
-const sheetSeparatorClasses: string = "[&_[role=separator]]:-mx-1 [&_[role=separator]]:mt-0";
 const initializeSheetClassNames: () => void = initializeOnce(() => {
       sheetTransitionClasses = `${SHEET_DURATION_CLASS} ease-out motion-reduce:transition-none`;
-      sheetPopupClasses = `group/sheet relative w-full min-w-0 max-w-none overflow-hidden ${sheetRadiusClasses} pb-[max(env(safe-area-inset-bottom),0.5rem)] transition-[translate,height,scale] ${sheetTransitionClasses} [&_[data-cds-sheet-scroll]]:overscroll-contain [&[data-cds-sheet-pressed]_[data-cds-sheet-scroll]]:[scroll-padding-block:0px]`;
-      sheetDrillBodyClasses = `flex min-h-0 flex-1 flex-col transition-[translate] ${sheetTransitionClasses} group-data-[cds-sheet-drilled]/sheet:-translate-x-full rtl:group-data-[cds-sheet-drilled]/sheet:translate-x-full`;
       sheetBackdropClasses = `draggable-none fixed inset-0 bg-backdrop transition-opacity ${sheetTransitionClasses} data-[starting-style]:opacity-0 data-[ending-style]:opacity-0`;
     });
-var reactSheetDrag: typeof React;
-const initializeSheetDrag: () => void = initializeOnce(() => {
-  initializeIsomorphicLayoutEffect();
-  initializeReducedMotion();
-  initializeSheetDragSettings();
-  initializeSheetStyles();
-  initializeAdaptiveSheets();
-  initializeSheetClassNames();
-  reactSheetDrag = toModuleNamespace(
-    loadReactNamespace(),
-    1,
-  );
-});
 const THEME_TOKEN_SCHEMA_DESCRIPTION: string = "GENERATED by `yarn gen:tokens` from tokens/theme.ts (key names of theme-extend.json sections, for src/utils/cn.ts)";
 var typographyScaleNames: string[];
 var typographyWeightNames: string[];
@@ -944,250 +799,6 @@ function useAndroidCloseWatcher(
     };
   }, [enabled, windowObject, onClose]);
 }
-function rubberBandDistance(distance: number, overshootRoom: number): number {
-  if (distance <= 0 || overshootRoom <= 0) {
-    return 0;
-  }
-  return (
-    (1 -
-      1 / ((distance * sheetDragSettings.rubberBand) / overshootRoom + 1)) *
-    overshootRoom
-  );
-}
-function inverseRubberBandDistance(
-  distance: number,
-  overshootRoom: number,
-): number {
-  if (distance <= 0 || overshootRoom <= 0) {
-    return 0;
-  }
-  return (
-    ((1 / (1 - Math.min(distance, overshootRoom * 0.9) / overshootRoom) - 1) *
-      overshootRoom) /
-    sheetDragSettings.rubberBand
-  );
-}
-function calculateSheetBounds(
-  restHeight: number,
-  availableHeight: number,
-  maximumHeightFraction: number,
-  canGrow: boolean = true,
-): SheetBounds {
-  let maximumHeight = Math.max(
-      availableHeight * maximumHeightFraction,
-      restHeight,
-    ),
-    tallHeight =
-      !canGrow ||
-      maximumHeight - restHeight < sheetDragSettings.detentThreshold
-        ? restHeight
-        : maximumHeight;
-  return {
-    rest: restHeight,
-    tall: tallHeight,
-    room: Math.max(
-      0,
-      (availableHeight - tallHeight) * sheetDragSettings.overshootRoom,
-    ),
-  };
-}
-function hasTallSheetDetent(bounds: SheetBounds): boolean {
-  return bounds.tall > bounds.rest;
-}
-function calculateSheetDragGeometry(
-  bounds: SheetBounds,
-  rawHeight: number,
-): SheetDragGeometry {
-  if (rawHeight > bounds.tall) {
-    return {
-      height:
-        bounds.tall +
-        rubberBandDistance(rawHeight - bounds.tall, bounds.room),
-      slide: 0,
-      shown: 1,
-    };
-  }
-  if (rawHeight >= bounds.rest) {
-    return {
-      height: rawHeight,
-      slide: 0,
-      shown: 1,
-    };
-  }
-  let slide = bounds.rest - rawHeight;
-  return {
-    height: bounds.rest,
-    slide: slide,
-    shown: 1 - Math.min(1, slide / Math.max(1, bounds.rest)),
-  };
-}
-function recoverRawSheetHeight(
-  bounds: SheetBounds,
-  height: number,
-  slide: number,
-): number {
-  if (height > bounds.tall) {
-    return (
-      bounds.tall +
-      inverseRubberBandDistance(height - bounds.tall, bounds.room)
-    );
-  }
-  return Math.min(height, bounds.tall) - Math.max(0, slide);
-}
-function determineSheetRelease(
-  bounds: SheetBounds,
-  release: SheetDragRelease,
-): SheetRelease {
-  let { slide: slide } = calculateSheetDragGeometry(
-      bounds,
-      release.rawAtRelease,
-    ),
-    dismiss =
-      release.commit &&
-      slide > 0 &&
-      (slide - release.caughtSlide >
-        bounds.rest * sheetDragSettings.dismissFraction ||
-        (release.detent === "default" &&
-          release.velocity > sheetDragSettings.flingVelocity));
-  if (!release.commit || dismiss) {
-    return {
-      dismiss: dismiss,
-      detent: release.detent,
-    };
-  }
-  if (release.rawAtGrab > bounds.rest && release.rawAtGrab < bounds.tall) {
-    let value = release.rawAtRelease - release.rawAtGrab;
-    if (
-      value > sheetDragSettings.detentThreshold &&
-      hasTallSheetDetent(bounds)
-    ) {
-      return {
-        dismiss: false,
-        detent: "tall",
-      };
-    }
-    if (value < -sheetDragSettings.detentThreshold) {
-      return {
-        dismiss: false,
-        detent: "default",
-      };
-    }
-    return {
-      dismiss: false,
-      detent: release.detent,
-    };
-  }
-  if (
-    release.detent === "default" &&
-    hasTallSheetDetent(bounds) &&
-    release.rawAtRelease > bounds.rest + sheetDragSettings.detentThreshold
-  ) {
-    return {
-      dismiss: false,
-      detent: "tall",
-    };
-  }
-  if (
-    release.detent === "tall" &&
-    release.rawAtRelease < bounds.tall - sheetDragSettings.detentThreshold
-  ) {
-    return {
-      dismiss: false,
-      detent: "default",
-    };
-  }
-  return {
-    dismiss: false,
-    detent: release.detent,
-  };
-}
-function getSheetPositionerStyle(
-  frame?: SheetFrame | null | undefined,
-): CustomStyle {
-  let keyboardInset = frame?.keyboard?.inset ?? 0;
-  if (keyboardInset > 0) {
-    return {
-      ...baseSheetPositionerStyle,
-      bottom: keyboardInset,
-    };
-  } else {
-    return baseSheetPositionerStyle;
-  }
-}
-function getSheetAvailableHeight(
-  windowObject: Pick<Window, "innerHeight" | "getComputedStyle">,
-  sheetElement: Element | null | undefined,
-): number {
-  let positioner = sheetElement?.parentElement;
-  if (positioner === null || positioner === undefined) {
-    return windowObject.innerHeight;
-  }
-  let topMargin = Number.parseFloat(
-    windowObject.getComputedStyle(positioner)?.scrollMarginTop ?? "",
-  );
-  if (topMargin > 0) {
-    return Math.max(0, windowObject.innerHeight - topMargin);
-  } else {
-    return windowObject.innerHeight;
-  }
-}
-function getSheetMinimumHeight(
-  viewportHeight: number,
-  hasHalfHeightFloor: boolean,
-): number {
-  if (hasHalfHeightFloor) {
-    return viewportHeight * MIN_SHEET_HEIGHT_FRACTION;
-  } else {
-    return 0;
-  }
-}
-function getSheetPopupStyle(
-  frame: SheetFrame | null,
-  {
-    floor: floor,
-    parentFrameHeight: parentFrameHeight,
-  }: {
-    floor?: "half" | "content";
-    parentFrameHeight?: number;
-  },
-): CustomStyle {
-  let keyboard = frame?.keyboard ?? null,
-    minimumHeightCss =
-      floor === "half"
-        ? `min(${MIN_SHEET_HEIGHT_CSS}, ${MAX_SHEET_HEIGHT_CSS})`
-        : "0px";
-  return {
-    ["--available-height"]: MAX_SHEET_HEIGHT_CSS,
-    width: "100%",
-    maxWidth: "none",
-    minWidth: 0,
-    borderBottomLeftRadius: 0,
-    borderBottomRightRadius: 0,
-    paddingBottom: keyboard !== null ? "0.5rem" : undefined,
-    minHeight:
-      keyboard !== null
-        ? undefined
-        : parentFrameHeight !== undefined
-          ? `max(${minimumHeightCss}, ${parentFrameHeight}px)`
-          : floor === "half"
-            ? minimumHeightCss
-            : undefined,
-    maxHeight:
-      keyboard !== null
-        ? `calc(${keyboard.visible}px - ${SAFE_AREA_TOP_CSS} - 8px)`
-        : frame?.height !== undefined
-          ? MAX_SHEET_OVERSHOOT_HEIGHT_CSS
-          : floor === "half"
-            ? minimumHeightCss
-            : MAX_SHEET_HEIGHT_CSS,
-    height:
-      frame?.detent === "tall"
-        ? MAX_SHEET_HEIGHT_CSS
-        : frame?.height !== undefined
-          ? `${frame.height}px`
-          : undefined,
-  };
-}
 function asElement(node: EventTarget | null | undefined): Element | null {
   if ((node as Node | null | undefined)?.nodeType === 1) {
     return node as Element;
@@ -1347,691 +958,6 @@ function useVisualKeyboard(
     };
   }, [enabled, windowObject, notifyKeyboardChange, unpan]);
 }
-function useMobileSheetMediaQuery(): boolean {
-  return useMediaQuery__U(
-    useRootWindow(),
-    MOBILE_COARSE_POINTER_QUERY,
-  );
-}
-function usePresentationMode(): OverlayPresentation {
-  return reactPresentationMode.useContext(presentationModeContext);
-}
-function useCoarsePresentation(): boolean {
-  let fullscreenPresentationEnabled = usePresentationMode(),
-    windowObject = useRootWindow(),
-    coarsePointer = reactPresentationMode.useSyncExternalStore(
-      subscribeNoop,
-      () =>
-        windowObject !== undefined &&
-        (getMediaQueryStore(
-          windowObject,
-          "(pointer: coarse)",
-        )?.getSnapshot() ??
-          false),
-      getFalseSnapshot,
-    );
-  return fullscreenPresentationEnabled === "sheet" || coarsePointer;
-}
-function sheetContentCanGrow(element: Element): boolean {
-  if (hasEditableSheetContent(element)) {
-    return true;
-  }
-  for (let value of Array.from(
-    element.querySelectorAll(`[${SHEET_SCROLL_ATTRIBUTE}]`),
-  )) {
-    if (value.scrollHeight > value.clientHeight + 1) {
-      return true;
-    }
-  }
-  return false;
-}
-function hasEditableSheetContent(element: Element): boolean {
-  return element.querySelector(EDITABLE_ELEMENT_SELECTOR) !== null;
-}
-function shouldUseSheetPresentation(
-  mode: OverlayPresentation,
-  anchored: boolean,
-  mobileCoarsePointer: boolean,
-): boolean {
-  if (anchored) {
-    return false;
-  }
-  if (mode !== "auto") {
-    return mode === "sheet";
-  }
-  return mobileCoarsePointer;
-}
-function usePresentationWhileShowing(
-  presentation: boolean,
-  open: boolean,
-  showing: boolean,
-): boolean {
-  let [capturedPresentation, setCapturedPresentation] =
-      reactPresentationMode.useState(presentation),
-    [previousOpen, setPreviousOpen] = reactPresentationMode.useState(open);
-  if (open !== previousOpen) {
-    setPreviousOpen(open);
-    if (open) {
-      setCapturedPresentation(presentation);
-      return presentation;
-    }
-  }
-  if (showing) {
-    return capturedPresentation;
-  } else {
-    return presentation;
-  }
-}
-function useOverlayShowing(open: boolean): {
-  showing: boolean;
-  onOpenChangeComplete(open: boolean): void;
-} {
-  let [wasShowing, setWasShowing] = reactPresentationMode.useState(open);
-  if (open && !wasShowing) {
-    setWasShowing(true);
-  }
-  let onOpenChangeComplete = reactPresentationMode.useCallback(
-    (nextOpen: boolean) => {
-      if (!nextOpen) {
-        setWasShowing(false);
-      }
-    },
-    [],
-  );
-  reactPresentationMode.useEffect(() => {
-    if (open || !wasShowing) {
-      return;
-    }
-    let value = setTimeout(() => {
-      setWasShowing(false);
-    }, OVERLAY_CLOSE_FALLBACK_MS);
-    return () => {
-      clearTimeout(value);
-    };
-  }, [open, wasShowing]);
-  return {
-    showing: open || wasShowing,
-    onOpenChangeComplete: onOpenChangeComplete,
-  };
-}
-function useValueCapturedOnOpen<Value>(
-  open: boolean,
-  readValue: () => Value,
-  defaultValue: Value,
-): Value {
-  let [capturedState, setCapturedState] = reactPresentationMode.useState(
-      () => ({
-        wasOpen: open,
-        value: open ? readValue() : defaultValue,
-      }),
-    ),
-    readValueRef = reactPresentationMode.useRef(readValue);
-  useIsomorphicLayoutEffect(() => {
-    readValueRef.current = readValue;
-  });
-  useIsomorphicLayoutEffect(() => {
-    if (!open) {
-      return;
-    }
-    let value = readValueRef.current();
-    setCapturedState((previousCapture) =>
-      previousCapture.wasOpen && Object.is(previousCapture.value, value)
-        ? previousCapture
-        : {
-            wasOpen: true,
-            value: value,
-          },
-    );
-  }, [open]);
-  if (open !== capturedState.wasOpen) {
-    let value = open ? readValue() : capturedState.value;
-    setCapturedState({
-      wasOpen: open,
-      value: value,
-    });
-    return value;
-  }
-  return capturedState.value;
-}
-function getInertProps(inert: boolean): {
-  inert?: boolean | "";
-} {
-  if (!inert) {
-    return {};
-  }
-  return {
-    inert: supportsBooleanInert ? true : "",
-  };
-}
-function useForwardedOverlayActions(
-  internalActionsRef: React.RefObject<OverlayActions | null>,
-  forwardedActionsRef: React.Ref<PublicOverlayActions> | undefined,
-): void {
-  reactOverlayActions.useImperativeHandle(
-    forwardedActionsRef,
-    () => ({
-      close: () => internalActionsRef.current?.close?.(),
-      unmount: () => internalActionsRef.current?.unmount(),
-    }),
-    [internalActionsRef],
-  );
-}
-function createMutableValue<Value>(): MutableCell<Value> {
-  let value: Value | null = null;
-  return {
-    get: () => value,
-    set: (nextValue: Value | null) => {
-      value = nextValue;
-    },
-  };
-}
-function getSheetFrameHeight(
-  frame: SheetFrame | null,
-  windowObject: Pick<Window, "innerHeight" | "getComputedStyle"> | undefined,
-  element: Element | null | undefined,
-): number | undefined {
-  if (frame === null) {
-    return;
-  }
-  if (frame.detent === "tall" && windowObject !== undefined) {
-    return Math.round(
-      getSheetAvailableHeight(windowObject, element) *
-        MAX_SHEET_HEIGHT_FRACTION,
-    );
-  } else {
-    return frame.height;
-  }
-}
-function getStackedSheetHeight(
-  levels: readonly SheetLevel[],
-): number | undefined {
-  let firstLevel = levels[0],
-    lastLevel = levels.at(-1);
-  if (firstLevel === undefined || lastLevel === undefined) {
-    return undefined;
-  } else {
-    return Math.max(lastLevel.height, firstLevel.height);
-  }
-}
-function useSheetFrame(
-  open: boolean,
-  forwardedActionsRef: React.Ref<PublicOverlayActions> | undefined,
-  onOpenChangeComplete: ((open: boolean) => void) | undefined,
-  close: (() => void) | undefined,
-): SheetFrameResult {
-  let actionsRef = reactAdaptiveSheets.useRef<OverlayActions | null>(null);
-  useForwardedOverlayActions(actionsRef, forwardedActionsRef);
-  let treeId = reactAdaptiveSheets.useId(),
-    [height, setHeight] = reactAdaptiveSheets.useState<number>(),
-    [canGrow, setCanGrow] = reactAdaptiveSheets.useState(true),
-    levelsRef = reactAdaptiveSheets.useRef<SheetLevel[]>([]),
-    [detent, setDetent] =
-      reactAdaptiveSheets.useState<SheetDetent>("default"),
-    focusHoldsRef = reactAdaptiveSheets.useRef(new Set<object>()),
-    [hasFocusHold, setHasFocusHold] = reactAdaptiveSheets.useState(false),
-    [keyboard, setKeyboard] =
-      reactAdaptiveSheets.useState<KeyboardInset | null>(null),
-    [previousOpen, setPreviousOpen] = reactAdaptiveSheets.useState(open);
-  if (open !== previousOpen) {
-    setPreviousOpen(open);
-    if (open) {
-      setHeight(undefined);
-      setCanGrow(true);
-      setDetent("default");
-      setHasFocusHold(false);
-    }
-  }
-  useIsomorphicLayoutEffect(() => {
-    if (!open) {
-      levelsRef.current = [];
-      focusHoldsRef.current = new Set();
-    }
-  }, [open]);
-  useVisualKeyboard(open && hasFocusHold, setKeyboard, {
-    unpan: true,
-  });
-  let { showing: showing, onOpenChangeComplete: completeShowingTransition } =
-      useOverlayShowing(open),
-    notifyOpenChangeComplete = useOptionalEventCallback(onOpenChangeComplete),
-    lastCompletedOpenRef = reactAdaptiveSheets.useRef<boolean | null>(null);
-  reactAdaptiveSheets.useEffect(() => {
-    lastCompletedOpenRef.current = null;
-  }, [open]);
-  let handleOpenChangeComplete = reactAdaptiveSheets.useCallback(
-      (nextOpen: boolean) => {
-        completeShowingTransition(nextOpen);
-        if (lastCompletedOpenRef.current === nextOpen) {
-          return;
-        }
-        lastCompletedOpenRef.current = nextOpen;
-        notifyOpenChangeComplete?.(nextOpen);
-      },
-      [completeShowingTransition, notifyOpenChangeComplete],
-    ),
-    pinHeight = reactAdaptiveSheets.useCallback(
-      (measuredHeight: number, grows: boolean = true) => {
-        if (levelsRef.current.length > 0 || !(measuredHeight > 0)) {
-          return;
-        }
-        levelsRef.current = [
-          {
-            height: Math.round(measuredHeight),
-            grows: grows,
-          },
-        ];
-        setHeight(Math.round(measuredHeight));
-        setCanGrow(grows);
-      },
-      [],
-    ),
-    repinHeight = reactAdaptiveSheets.useCallback(
-      (measuredHeight: number, grows?: boolean) => {
-        let current = levelsRef.current,
-          value = current[0];
-        if (value === undefined || !(measuredHeight > 0)) {
-          return;
-        }
-        value.height = Math.round(measuredHeight);
-        if (grows !== undefined) {
-          value.grows = grows;
-        }
-        setHeight(getStackedSheetHeight(current));
-        setCanGrow(getStackedSheetCanGrow(current));
-      },
-      [],
-    ),
-    pushLevelHeight = reactAdaptiveSheets.useCallback(
-      (measuredHeight: number, grows: boolean = true) => {
-        let state = {
-            height: Math.round(measuredHeight),
-            grows: grows,
-          },
-          current = levelsRef.current;
-        current.push(state);
-        setHeight(getStackedSheetHeight(current));
-        setCanGrow(getStackedSheetCanGrow(current));
-        let flag = false,
-          callback = () => !flag && current === levelsRef.current;
-        return {
-          set: (nextHeight: number, nextGrows?: boolean) => {
-            if (!callback()) {
-              return;
-            }
-            state.height = Math.round(nextHeight);
-            if (nextGrows !== undefined) {
-              state.grows = nextGrows;
-            }
-            setHeight(getStackedSheetHeight(current));
-            setCanGrow(getStackedSheetCanGrow(current));
-          },
-          release: () => {
-            if (flag) {
-              return;
-            }
-            let value = current.indexOf(state);
-            flag = true;
-            if (value >= 0) {
-              current.splice(value, 1);
-            }
-            if (current === levelsRef.current) {
-              setHeight(getStackedSheetHeight(current));
-              setCanGrow(getStackedSheetCanGrow(current));
-            }
-          },
-        };
-      },
-      [],
-    ),
-    holdTextEntryFocus = reactAdaptiveSheets.useCallback(() => {
-      let state = {},
-        current = focusHoldsRef.current;
-      current.add(state);
-      setHasFocusHold(true);
-      return () => {
-        current.delete(state);
-        if (current === focusHoldsRef.current) {
-          setHasFocusHold(current.size > 0);
-        }
-      };
-    }, []),
-    closeCallback = useOptionalEventCallback(close),
-    dismiss = reactAdaptiveSheets.useCallback(() => {
-      if (closeCallback !== undefined) {
-        closeCallback();
-      } else {
-        actionsRef.current?.close?.();
-      }
-    }, [closeCallback]),
-    [dragState] = reactAdaptiveSheets.useState(
-      createMutableValue<SheetGestureSession>,
-    );
-  return {
-    showing: showing,
-    frame: reactAdaptiveSheets.useMemo(
-      () => ({
-        treeId: treeId,
-        open: open,
-        showing: showing,
-        height: height,
-        pinHeight: pinHeight,
-        repinHeight: repinHeight,
-        pushLevelHeight: pushLevelHeight,
-        canGrow: canGrow,
-        detent: detent,
-        setDetent: setDetent,
-        holdTextEntryFocus: holdTextEntryFocus,
-        keyboard: keyboard,
-        dismiss: dismiss,
-        drag: dragState,
-      }),
-      [
-        treeId,
-        open,
-        showing,
-        height,
-        canGrow,
-        pinHeight,
-        repinHeight,
-        pushLevelHeight,
-        detent,
-        holdTextEntryFocus,
-        keyboard,
-        dismiss,
-        dragState,
-      ],
-    ),
-    actionsRef: actionsRef,
-    onOpenChangeComplete: handleOpenChangeComplete,
-  };
-}
-function useIsSheet(): boolean {
-  return reactAdaptiveSheets.useContext(sheetStateContext).sheet;
-}
-function useSheetState(): SheetState {
-  return reactAdaptiveSheets.useContext(sheetStateContext);
-}
-function isLiveRegionEvent(event: Event | undefined): boolean {
-  let target = event?.target;
-  return (
-    target instanceof Element && target.closest(LIVE_REGION_SELECTOR) !== null
-  );
-}
-function useAdaptiveSheet<Details extends Overlays.OverlayEventDetails>(
-  props: Overlays.SheetPopupOptions<Details>,
-): Overlays.SheetPopupResult<Details> {
-  let {
-      open: open,
-      actionsRef: forwardedActionsRef,
-      close: close,
-      onOpenChange: onOpenChange,
-      onOpenChangeComplete: onOpenChangeComplete,
-      structurallyAnchored = false,
-      closable = true,
-      refuseClose: refuseClose,
-    } = props,
-    parentSheet = reactAdaptiveSheets.useContext(sheetParentContext),
-    fullscreenPresentationEnabled = usePresentationMode(),
-    mobileCoarsePointer = useMobileSheetMediaQuery(),
-    sheetFrame = useSheetFrame(
-      open,
-      forwardedActionsRef,
-      onOpenChangeComplete,
-      close,
-    ),
-    sheetImplementationAvailable = useSheetImplementationLoaded(),
-    sheetImplementationRejected = useSheetImplementationFailed(),
-    coarsePresentation = useCoarsePresentation();
-  reactAdaptiveSheets.useEffect(() => {
-    if (
-      coarsePresentation &&
-      !sheetImplementationAvailable &&
-      !sheetImplementationRejected
-    ) {
-      preloadSheetImplementation();
-    }
-  }, [
-    coarsePresentation,
-    sheetImplementationAvailable,
-    sheetImplementationRejected,
-    open,
-  ]);
-  let prefersSheet = usePresentationWhileShowing(
-      shouldUseSheetPresentation(
-        fullscreenPresentationEnabled,
-        false,
-        mobileCoarsePointer,
-      ) &&
-        (closable || fullscreenPresentationEnabled === "sheet"),
-      open,
-      sheetFrame.showing,
-    ),
-    [usesFallback, setUsesFallback] = reactAdaptiveSheets.useState(
-      () =>
-        (sheetImplementationUnavailable || sheetImplementationRejected) &&
-        !sheetImplementationAvailable,
-    ),
-    [previousOpen, setPreviousOpen] = reactAdaptiveSheets.useState(open);
-  if (open !== previousOpen) {
-    setPreviousOpen(open);
-    let value =
-      (sheetImplementationUnavailable || sheetImplementationRejected) &&
-      !sheetImplementationAvailable;
-    if (open && usesFallback !== value) {
-      setUsesFallback(value);
-    }
-  }
-  if (
-    open &&
-    sheetImplementationRejected &&
-    !sheetImplementationAvailable &&
-    !usesFallback
-  ) {
-    setUsesFallback(true);
-  }
-  let waitingForImplementation =
-    prefersSheet &&
-    !structurallyAnchored &&
-    !sheetImplementationAvailable &&
-    !usesFallback;
-  reactAdaptiveSheets.useEffect(() => {
-    if (!waitingForImplementation || !open) {
-      return;
-    }
-    let callback = () => {
-      if (!isSheetImplementationLoaded()) {
-        sheetImplementationUnavailable = true;
-        setUsesFallback(true);
-      }
-    };
-    sheetImplementationWaiters.add(callback);
-    let value = setTimeout(callback, SHEET_IMPLEMENTATION_WAIT_MS);
-    return () => {
-      sheetImplementationWaiters.delete(callback);
-      clearTimeout(value);
-    };
-  }, [waitingForImplementation, open]);
-  let sheet = prefersSheet && !structurallyAnchored && !usesFallback;
-  useAndroidCloseWatcher(
-    open && prefersSheet && !structurallyAnchored && usesFallback,
-    sheetFrame.frame.dismiss,
-  );
-  let pending =
-      sheet && sheetFrame.showing && (!sheetImplementationAvailable || !open),
-    depth = sheet && parentSheet !== null ? parentSheet.depth + 1 : 0,
-    coveringChildrenRef = reactAdaptiveSheets.useRef(new Set<object>()),
-    lastUncoveredAtRef = reactAdaptiveSheets.useRef(0),
-    [covered, setCovered] = reactAdaptiveSheets.useState(false),
-    cover = reactAdaptiveSheets.useCallback((childSheet: object) => {
-      coveringChildrenRef.current.add(childSheet);
-      setCovered(true);
-      return () => {
-        coveringChildrenRef.current.delete(childSheet);
-        lastUncoveredAtRef.current = Date.now();
-        setCovered(coveringChildrenRef.current.size > 0);
-      };
-    }, []),
-    [coverToken] = reactAdaptiveSheets.useState(() => ({}));
-  useIsomorphicLayoutEffect(() => {
-    if (!sheet || !open || parentSheet === null) {
-      return;
-    }
-    return parentSheet.cover(coverToken);
-  }, [sheet, open, parentSheet, coverToken]);
-  let windowObject: Window | undefined = useRootWindow(),
-    treeId = sheetFrame.frame.treeId,
-    [focusOutsideCoveredSheet, setFocusOutsideCoveredSheet] =
-      reactAdaptiveSheets.useState(false);
-  useIsomorphicLayoutEffect(() => {
-    if (!covered || windowObject === undefined) {
-      return;
-    }
-    let index = 0,
-      callback = () => {
-        let activeElement = windowObject.document.activeElement;
-        if (
-          activeElement !== null &&
-          activeElement.closest(
-            `[data-sheet-tree="${CSS.escape(treeId)}"]`,
-          ) !== null
-        ) {
-          index = windowObject.requestAnimationFrame(callback);
-          return;
-        }
-        setFocusOutsideCoveredSheet(true);
-      };
-    index = windowObject.requestAnimationFrame(callback);
-    return () => {
-      windowObject.cancelAnimationFrame(index);
-      setFocusOutsideCoveredSheet(false);
-    };
-  }, [covered, treeId, windowObject]);
-  let inert = covered && focusOutsideCoveredSheet,
-    notifyOpenChange = useOptionalEventCallback(onOpenChange),
-    refuseCloseCallback = useOptionalEventCallback(refuseClose),
-    sheetRef = reactAdaptiveSheets.useRef(sheet);
-  useIsomorphicLayoutEffect(() => {
-    sheetRef.current = sheet;
-  }, [sheet]);
-  let refusesAmbientClose = reactAdaptiveSheets.useCallback(
-      (details: Overlays.OverlayEventDetails) => {
-        if (details.reason === undefined) {
-          return false;
-        }
-        if (
-          (coveringChildrenRef.current.size > 0 ||
-            Date.now() - lastUncoveredAtRef.current <
-              SHEET_UNCOVER_CLOSE_GRACE_MS) &&
-          ambientCloseReasons.has(details.reason)
-        ) {
-          return true;
-        }
-        return (
-          sheetRef.current &&
-          details.reason === "outside-press" &&
-          isLiveRegionEvent(details.event)
-        );
-      },
-      [],
-    ),
-    closeRequestRef = reactAdaptiveSheets.useRef<Details | null>(null),
-    takeCloseRequest = reactAdaptiveSheets.useCallback(() => {
-      let current = closeRequestRef.current;
-      closeRequestRef.current = null;
-      if (current?.isCanceled === true) {
-        return null;
-      } else {
-        return current;
-      }
-    }, []),
-    handleOpenChange = reactAdaptiveSheets.useCallback(
-      (nextOpen: boolean, details: Details) => {
-        let value = details;
-        if (!nextOpen && refusesAmbientClose(value)) {
-          value.cancel?.();
-          return;
-        }
-        if (
-          !nextOpen &&
-          sheetRef.current &&
-          refuseCloseCallback?.(details, treeId) === true
-        ) {
-          value.cancel?.();
-          return;
-        }
-        closeRequestRef.current = nextOpen ? null : value;
-        if (!nextOpen) {
-          windowObject?.requestAnimationFrame(() => {
-            if (closeRequestRef.current === value) {
-              closeRequestRef.current = null;
-            }
-          });
-        }
-        if (nextOpen && coarsePresentation) {
-          preloadSheetImplementation();
-        }
-        notifyOpenChange?.(nextOpen, details);
-      },
-      [
-        notifyOpenChange,
-        refuseCloseCallback,
-        refusesAmbientClose,
-        treeId,
-        coarsePresentation,
-        windowObject,
-      ],
-    ),
-    state = reactAdaptiveSheets.useMemo(
-      () => ({
-        sheet: sheet,
-        pending: pending,
-        covered: covered,
-        inert: inert,
-        depth: depth,
-      }),
-      [sheet, pending, covered, inert, depth],
-    ),
-    parentFrameHeight = parentSheet?.frameHeight,
-    effectiveFrame = reactAdaptiveSheets.useMemo(() => {
-      let value =
-        sheetFrame.frame.height !== undefined &&
-        parentFrameHeight !== undefined
-          ? Math.max(sheetFrame.frame.height, parentFrameHeight)
-          : sheetFrame.frame.height;
-      if (value !== sheetFrame.frame.height) {
-        return {
-          ...sheetFrame.frame,
-          height: value,
-        };
-      } else {
-        return sheetFrame.frame;
-      }
-    }, [sheetFrame.frame, parentFrameHeight]),
-    frame = reactAdaptiveSheets.useMemo(
-      () => ({
-        ...effectiveFrame,
-        refusesAmbientClose: refusesAmbientClose,
-        takeCloseRequest: takeCloseRequest,
-      }),
-      [effectiveFrame, refusesAmbientClose, takeCloseRequest],
-    ),
-    stack = reactAdaptiveSheets.useMemo(
-      () => ({
-        cover: cover,
-      }),
-      [cover],
-    );
-  return {
-    sheet: sheet,
-    showing: sheetFrame.showing,
-    frame: frame,
-    actionsRef: sheetFrame.actionsRef,
-    onOpenChange: handleOpenChange,
-    onOpenChangeComplete: sheetFrame.onOpenChangeComplete,
-    modal: sheet ? true : undefined,
-    state: state,
-    stack: stack,
-  };
-}
 function ResetSheetContexts({
   children: children,
 }: React.PropsWithChildren): React.ReactElement {
@@ -2048,95 +974,6 @@ function ResetSheetContexts({
     </sheetStateContext.Provider>
   );
 }
-function FloatingPositionRenderProp<
-  Details extends Overlays.OverlayEventDetails,
->(
-  props: Overlays.SheetPopupOptions<Details> & {
-    children(value: Overlays.SheetPopupResult<Details>): React.ReactNode;
-  },
-): React.ReactElement {
-  useUiLocale();
-  let { children: children, ...remainingProps } = props,
-    value = useAdaptiveSheet(remainingProps);
-  return (
-    <SheetContextProvider value={value}>
-      {children(value)}
-    </SheetContextProvider>
-  );
-}
-function SheetContextProvider({
-  value: sheetResult,
-  children: children,
-}: {
-  value: Overlays.SheetPopupResult<Overlays.OverlayEventDetails>;
-  children?: React.ReactNode;
-}): React.ReactElement {
-  useUiLocale();
-  return (
-    <sheetStateContext.Provider value={sheetResult.state}>
-      <sheetCoverContext.Provider value={sheetResult.stack.cover}>
-        <sheetFrameContext.Provider value={sheetResult.frame}>
-          {children}
-        </sheetFrameContext.Provider>
-      </sheetCoverContext.Provider>
-    </sheetStateContext.Provider>
-  );
-}
-function useControllableOpen<Details extends Overlays.OverlayEventDetails>(
-  props: Overlays.OverlayOpenProps<Details>,
-): {
-  open: boolean;
-  onOpenChange(open: boolean, details: Details): void;
-} {
-  let [uncontrolledOpen, setUncontrolledOpen] = reactAdaptiveSheets.useState(
-      props.defaultOpen ?? false,
-    ),
-    open = props.open ?? uncontrolledOpen,
-    onOpenChange = useOptionalEventCallback(props.onOpenChange);
-  return {
-    open: open,
-    onOpenChange: reactAdaptiveSheets.useCallback(
-      (nextOpen: boolean, details: Details) => {
-        onOpenChange?.(nextOpen, details);
-        if (!details.isCanceled) {
-          setUncontrolledOpen(nextOpen);
-        }
-      },
-      [onOpenChange],
-    ),
-  };
-}
-function useHasSheetFrame(): boolean {
-  return reactAdaptiveSheets.useContext(sheetFrameContext) !== null;
-}
-function useSheetCapablePresentation(): boolean {
-  let value = useCoarsePresentation(),
-    hasSheetFrame = reactAdaptiveSheets.useContext(sheetFrameContext) !== null;
-  return value || hasSheetFrame;
-}
-function useSheetImplementation(): Overlays.MobileSheetParts | null {
-  let implementation = useLoadedSheetImplementation(),
-    frame = reactAdaptiveSheets.useContext(sheetFrameContext),
-    showing = frame?.showing ?? false,
-    open = frame?.open ?? false,
-    { sheet: sheet } = useSheetState(),
-    canCaptureImplementation = !showing || (sheet && open),
-    [capturedImplementation, setCapturedImplementation] =
-      reactAdaptiveSheets.useState(() =>
-        implementation !== null && canCaptureImplementation
-          ? implementation
-          : null,
-      );
-  if (
-    capturedImplementation === null &&
-    implementation !== null &&
-    canCaptureImplementation
-  ) {
-    setCapturedImplementation(implementation);
-    return implementation;
-  }
-  return capturedImplementation;
-}
 function isReducedMotion(): boolean {
   if (typeof window === "undefined" || typeof document === "undefined") {
     return false;
@@ -2147,306 +984,48 @@ function isReducedMotion(): boolean {
     document.documentElement.getAttribute(REDUCED_MOTION_ATTRIBUTE) === "true"
   );
 }
-function resetSheetDragStyle(sheetElement: HTMLElement): void {
-  sheetElement.style.transition = "";
-  sheetElement.style.translate = "";
-}
-function useSheetDrag(): Pick<
-  React.DOMAttributes<HTMLElement>,
-  | "onPointerDown"
-  | "onPointerMove"
-  | "onPointerUp"
-  | "onPointerCancel"
-  | "onLostPointerCapture"
-> {
-  let frame = reactSheetDrag.useContext(sheetFrameContext),
-    [dragOwner] = reactSheetDrag.useState(() => ({})),
-    [fallbackDragState] = reactSheetDrag.useState(
-      createMutableValue<SheetGestureSession>,
-    ),
-    dragState = frame?.drag ?? fallbackDragState,
-    findTreeSheets = (element: HTMLElement) =>
-      frame === null
-        ? []
-        : Array.from(
-            element.ownerDocument.querySelectorAll<HTMLElement>(
-              `[data-presentation="sheet"][data-sheet-tree="${CSS.escape(frame.treeId)}"]:not([data-ending-style])`,
-            ),
-          ),
-    applyDragGeometry = (session: SheetGestureSession, deltaY: number) => {
-      let {
-        height: value,
-        slide: slideOffset,
-        shown: visibleFraction,
-      } = calculateSheetDragGeometry(session, session.raw - deltaY);
-      for (let { el: sheetElement } of session.sheets) {
-        sheetElement.style.height = `${value}px`;
-        sheetElement.style.translate = slideOffset > 0 ? `0 ${slideOffset}px` : "";
-      }
-      let scrimOpacity = visibleFraction < 1 ? visibleFraction.toFixed(3) : "";
-      for (let scrim of session.scrims) {
-        if (scrim.style.opacity !== scrimOpacity) {
-          scrim.style.opacity = scrimOpacity;
-        }
-      }
-    },
-    onPointerDown = (event: React.PointerEvent<HTMLElement>) => {
-      if (
-        frame === null ||
-        !frame.open ||
-        event.button !== 0 ||
-        dragState.get() !== null ||
-        frame.keyboard !== null
-      ) {
-        return;
-      }
-      if (
-        event.target instanceof Element &&
-        event.target.closest(
-          'button, a, input, textarea, [role="menuitem"], [role="option"], [data-cds-sheet-control]',
-        ) !== null
-      ) {
-        return;
-      }
-      if (event.currentTarget.closest("[data-cds-sheet-covered]") !== null) {
-        return;
-      }
-      let ancestor = event.currentTarget.closest<HTMLElement>(
-        '[data-presentation="sheet"]',
-      );
-      if (ancestor === null) {
-        return;
-      }
-      let bounds = ancestor.getBoundingClientRect(),
-        height = bounds.height,
-        value = ancestor.parentElement?.getBoundingClientRect().bottom,
-        caughtSlide = Math.max(0, bounds.bottom - (value ?? bounds.bottom)),
-        defaultView = ancestor.ownerDocument.defaultView,
-        availableHeight =
-          defaultView === null
-            ? height
-            : getSheetAvailableHeight(defaultView, ancestor);
-      event.currentTarget.setPointerCapture(event.pointerId);
-      let sheets = findTreeSheets(ancestor).map((sheetElement: HTMLElement) => {
-          let initialInlineHeight = sheetElement.style.height;
-          sheetElement.style.transition = "none";
-          sheetElement.style.height = `${height}px`;
-          return {
-            el: sheetElement,
-            height: initialInlineHeight,
-          };
-        }),
-        canGrow = frame.canGrow || frame.detent === "tall",
-        sheetBounds = calculateSheetBounds(
-          Math.min(frame.height ?? height, height),
-          availableHeight,
-          MAX_SHEET_HEIGHT_FRACTION,
-          canGrow,
-        ),
-        dragBounds =
-          isReducedMotion() || !canGrow
-            ? {
-                ...sheetBounds,
-                room: 0,
-              }
-            : sheetBounds,
-        scrims = Array.from(
-          ancestor.ownerDocument.querySelectorAll<HTMLElement>(
-            `[data-presentation="sheet"][data-sheet-scrim="${CSS.escape(frame.treeId)}"]`,
-          ),
-        );
-      for (let scrim of scrims) {
-        scrim.style.transition = "none";
-      }
-      let state = {
-        owner: dragOwner,
-        pointerId: event.pointerId,
-        startY: event.clientY,
-        lastY: event.clientY,
-        lastT: event.timeStamp,
-        velocity: 0,
-        detent: frame.detent,
-        raw: recoverRawSheetHeight(dragBounds, height, caughtSlide),
-        caughtSlide: caughtSlide,
-        ...dragBounds,
-        sheets: sheets,
-        doc: ancestor.ownerDocument,
-        scrims: scrims,
-      };
-      dragState.set(state);
-      applyDragGeometry(state, 0);
-    },
-    onPointerMove = (pointerEvent: React.PointerEvent<HTMLElement>) => {
-      let entry = dragState.get();
-      if (
-        entry === null ||
-        entry.owner !== dragOwner ||
-        pointerEvent.pointerId !== entry.pointerId
-      ) {
-        return;
-      }
-      let value = pointerEvent.timeStamp - entry.lastT;
-      if (value > 0) {
-        entry.velocity = (pointerEvent.clientY - entry.lastY) / value;
-      }
-      entry.lastY = pointerEvent.clientY;
-      entry.lastT = pointerEvent.timeStamp;
-      applyDragGeometry(entry, pointerEvent.clientY - entry.startY);
-    },
-    restoreDragStyles = (session: SheetGestureSession, dismiss: boolean) => {
-      for (let { el: value, height: initialInlineHeight } of session.sheets) {
-        if (((value.style.transition = ""), dismiss)) {
-          value.style.translate = `0 ${SHEET_DISMISS_TRANSLATE_CSS}`;
-        } else {
-          value.style.height = initialInlineHeight;
-          value.style.translate = "";
-        }
-      }
-      for (let value of session.scrims) {
-        value.style.transition = "";
-        value.style.opacity = "";
-      }
-    },
-    open = frame?.open ?? false;
-  useIsomorphicLayoutEffect(() => {
-    let entry = dragState.get();
-    if (!open && entry !== null && entry.owner === dragOwner) {
-      dragState.set(null);
-      restoreDragStyles(entry, false);
-    }
-  }, [open, dragState, dragOwner]);
-  let latestFrameRef = reactSheetDrag.useRef<{
-    open: boolean;
-    height: number | undefined;
-    detent: SheetDetent;
-  }>({
-    open: false,
-    height: undefined,
-    detent: "default",
-  });
-  useIsomorphicLayoutEffect(() => {
-    latestFrameRef.current = {
-      open: frame?.open ?? false,
-      height: frame?.height,
-      detent: frame?.detent ?? "default",
-    };
-  }, [frame]);
-  reactSheetDrag.useEffect(
-    () => () => {
-      let entry = dragState.get();
-      if (entry !== null && entry.owner === dragOwner) {
-        dragState.set(null);
-        restoreDragStyles(entry, false);
-      }
-    },
-    [dragState, dragOwner],
-  );
-  let finishDrag = (
-    pointerEvent: React.PointerEvent<HTMLElement>,
-    commit: boolean,
-  ) => {
-    let entry = dragState.get();
-    if (
-      entry === null ||
-      entry.owner !== dragOwner ||
-      frame === null ||
-      pointerEvent.pointerId !== entry.pointerId
-    ) {
-      return;
-    }
-    dragState.set(null);
-    if (pointerEvent.currentTarget.hasPointerCapture(pointerEvent.pointerId)) {
-      pointerEvent.currentTarget.releasePointerCapture(pointerEvent.pointerId);
-    }
-    let value = entry.lastY - entry.startY,
-      releaseVelocity = pointerEvent.timeStamp - entry.lastT > 100 ? 0 : entry.velocity,
-      { dismiss: shouldDismiss, detent: nextDetent } = determineSheetRelease(entry, {
-        detent: entry.detent,
-        rawAtGrab: entry.raw,
-        rawAtRelease: entry.raw - value,
-        caughtSlide: entry.caughtSlide,
-        velocity: releaseVelocity,
-        commit: commit,
-      });
-    restoreDragStyles(entry, shouldDismiss);
-    if (shouldDismiss) {
-      frame.dismiss();
-      let { doc: ownerDocument } = entry;
-      ownerDocument.defaultView?.requestAnimationFrame(() => {
-        let current = latestFrameRef.current;
-        if (!current.open) {
-          return;
-        }
-        let restoredHeight =
-          current.detent === "tall"
-            ? MAX_SHEET_HEIGHT_CSS
-            : current.height !== undefined
-              ? `${current.height}px`
-              : "";
-        for (let sheetElement of ownerDocument.querySelectorAll<HTMLElement>(
-          `[data-sheet-tree="${CSS.escape(frame.treeId)}"][data-presentation="sheet"]`,
-        )) {
-          resetSheetDragStyle(sheetElement);
-          sheetElement.style.height = restoredHeight;
-        }
-      });
-    } else if (nextDetent !== entry.detent) {
-      frame.setDetent(nextDetent);
-    }
-  };
-  return {
-    onPointerDown: onPointerDown,
-    onPointerMove: onPointerMove,
-    onPointerUp: (pointerEvent: React.PointerEvent<HTMLElement>) =>
-      finishDrag(pointerEvent, true),
-    onPointerCancel: (pointerEvent: React.PointerEvent<HTMLElement>) =>
-      finishDrag(pointerEvent, false),
-    onLostPointerCapture: (pointerEvent: React.PointerEvent<HTMLElement>) =>
-      finishDrag(pointerEvent, false),
-  };
-}
 export {
   addMediaQueryListener,
-  ambientCloseReasons,
+
   asElement,
-  baseSheetPositionerStyle,
-  calculateSheetBounds,
-  calculateSheetDragGeometry,
+
+
+
   COARSE_POINTER_QUERY_rG,
   coarsePointerStores,
-  concealedSheetHost,
+
   createCoarsePointerStore,
   createFontAttributeStore,
-  createMutableValue,
+
   createOptionalRefCallback,
   createRequiredRefCallback,
   createSafeMutationObserver,
   createSafeObserver,
   createSafeResizeObserver,
-  defaultSheetHost,
+
   defaultSheetState,
-  determineSheetRelease,
+
   dismissalKeys,
   EDITABLE_ELEMENT_SELECTOR,
-  emptySheetRef,
+
   featureFlagContext,
-  FloatingPositionRenderProp,
+
   getCoarsePointerSnapshot,
   getFalseSnapshot,
-  getInertProps,
+
   getMediaQueryStore,
   getResizeObserverConstructor,
-  getSheetAvailableHeight,
-  getSheetFrameHeight,
-  getSheetMinimumHeight,
-  getSheetPopupStyle,
-  getSheetPositionerStyle,
-  getStackedSheetCanGrow,
-  getStackedSheetHeight,
+
+
+
+
+
+
+
   getUndefinedFontSnapshot,
-  hasEditableSheetContent,
-  hasTallSheetDetent,
-  inertElementProps,
+
+
+
   initializeAccentColors,
   initializeAdaptiveSheets,
   initializeAndroidCloseWatcher,
@@ -2457,7 +1036,7 @@ export {
   initializeEventCallbacks,
   initializeFeatureFlags,
   initializeIconSupport,
-  initializeInertProps,
+
   initializeInputDismissalTracking,
   initializeIsomorphicLayoutEffect,
   initializeMediaQueryStores,
@@ -2466,131 +1045,131 @@ export {
   initializeReducedMotion,
   initializeSafeObservers,
   initializeSheetClassNames,
-  initializeSheetDrag,
-  initializeSheetDragSettings,
-  initializeSheetStyles,
+
+
+
   initializeThemeTokenManifest,
   initializeTransitionRunner,
   initializeVisualKeyboard,
   inputDismissalStates,
-  inverseRubberBandDistance,
+
   invokeAndReportError,
   isAndroidWindow,
   isEditableElement,
   isInputTriggeredBlur,
-  isLiveRegionEvent,
+
   isReducedMotion,
   isSupportedFont,
-  jsxAdaptiveSheets,
+
   KEYBOARD_MINIMUM_HEIGHT,
-  LIVE_REGION_SELECTOR,
-  MAX_SHEET_HEIGHT_CSS,
-  MAX_SHEET_HEIGHT_FRACTION,
-  MAX_SHEET_OVERSHOOT_HEIGHT_CSS,
+
+
+
+
   measureVisualKeyboard,
   mediaQueryStores,
   mergeFeatureFlagNames,
-  MIN_SHEET_HEIGHT_CSS,
-  MIN_SHEET_HEIGHT_FRACTION,
-  MOBILE_COARSE_POINTER_QUERY,
+
+
+
   notifySubscribers,
-  OVERLAY_CLOSE_FALLBACK_MS,
+
   reactFeatureFlags,
   presentationModeContext,
   reactAdaptiveSheets,
   reactAndroidCloseWatcher,
   reactDocumentFont,
   reactEventCallbacks,
-  reactInertProps,
+
   reactIsomorphicLayoutEffect,
-  reactMajorVersion,
+
   reactMediaQuery,
   reactOverlayActions,
   reactPresentationMode,
   reactReducedMotion,
-  reactSheetDrag,
+
   reactVisualKeyboard,
   readDocumentFont,
-  recoverRawSheetHeight,
+
   REDUCED_MOTION_ATTRIBUTE,
   REDUCED_MOTION_QUERY,
   registerInputDismissalTracking,
   removeMediaQueryListener,
   reportAsyncError,
   ResetSheetContexts,
-  resetSheetDragStyle,
+
   resolveWindow,
-  rubberBandDistance,
+
   runWithTransition,
-  SAFE_AREA_TOP_CSS,
-  SHEET_CONTROL_HELD_ATTRIBUTE,
-  SHEET_COVERED_ATTRIBUTE,
-  SHEET_DENSITY,
-  SHEET_DISMISS_TRANSLATE_CSS,
-  SHEET_DRILLED_ATTRIBUTE,
+
+
+
+
+
+
   SHEET_DURATION_CLASS,
-  SHEET_IMPLEMENTATION_WAIT_MS,
-  SHEET_PEELING_ATTRIBUTE,
-  SHEET_PRESSED_ATTRIBUTE,
+
+
+
   SHEET_SCROLL_ATTRIBUTE,
-  SHEET_TREE_CLOSING_ATTRIBUTE,
-  SHEET_UNCOVER_CLOSE_GRACE_MS,
+
+
   sheetBackdropClasses,
-  sheetClipClasses,
-  sheetContentCanGrow,
-  SheetContextProvider,
+
+
+
   sheetCoverContext,
-  sheetDragSettings,
-  sheetDrillBodyClasses,
+
+
   sheetFrameContext,
-  sheetImplementationUnavailable,
-  sheetImplementationWaiters,
-  sheetOverflowBackgroundClasses,
+
+
+
   sheetParentContext,
-  sheetPopupClasses,
-  sheetPositioningOverrides,
-  sheetRadiusClasses,
-  sheetSeparatorClasses,
+
+
+
+
   sheetStateContext,
   sheetTransitionClasses,
-  shouldUseSheetPresentation,
+
   subscribeCoarsePointer,
   subscribeFontNoop,
   subscribeNoop,
   supportedFonts,
-  supportsBooleanInert,
+
   THEME_TOKEN_SCHEMA_DESCRIPTION,
   themeTokenKeys,
   themeTokenManifest,
   trackInputForElement,
   transitionRunner,
-  transparentSheetBackdropClasses,
+
   typographyScaleNames,
   typographyWeightNames,
-  useAdaptiveSheet,
+
   useAndroidCloseWatcher,
-  useCoarsePresentation,
-  useControllableOpen,
+
+
   useDocumentFont,
   useEventCallback,
   useFeatureFlagAttribute,
-  useForwardedOverlayActions,
-  useHasSheetFrame,
+
+
   useIsomorphicLayoutEffect,
-  useIsSheet,
+
   useMediaQuery__U,
-  useMobileSheetMediaQuery,
+
   useOptionalEventCallback,
-  useOverlayShowing,
-  usePresentationMode,
-  usePresentationWhileShowing,
-  useSheetCapablePresentation,
-  useSheetDrag,
-  useSheetFrame,
-  useSheetImplementation,
-  useSheetState,
-  useValueCapturedOnOpen,
+
+
+
+
+
+
+
+
+
   useVisualKeyboard,
-  VIEWPORT_HEIGHT_EXCLUDING_SAFE_AREA_CSS,
+
   VIEWPORT_SCALE_TOLERANCE,
 };

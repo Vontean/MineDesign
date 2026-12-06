@@ -1,14 +1,12 @@
 import { initializeCdsIndex } from "@minedesign/cds/index";
 import type { RuntimeBindings } from "./runtime-types";
 import type { DesignSystemRuntime } from "./types";
-import { installUiOverlays } from "./ui/overlays";
 import { installUiAvatars } from "./ui/avatars";
 import { installHostHotReload } from "./host/hot-reload";
 import { installUiDisclosure } from "./ui/disclosure";
 import { installUiButtons } from "./ui/buttons";
 import { installUiTextInput } from "./ui/text-input";
 import { installUiTextInputOverlay } from "./ui/text-input-overlay";
-import { installUiAdaptiveSheets } from "./ui/adaptive-sheets";
 import { installUiIcons } from "./ui/icons";
 import { initializeComponentsTextLink } from "@minedesign/cds/components/text-link";
 import { installUiTooltips } from "./ui/tooltips";
@@ -33,14 +31,12 @@ export function createDesignSystemRuntime(
   // 共享控件包依赖自身的类名与常量初始化；设计系统启动时先完成一次。
   initializeCdsIndex();
   const initializers = [
-    installUiOverlays(),
     installUiAvatars(),
     installHostHotReload(),
     installUiDisclosure(),
     installUiButtons(),
     installUiTextInput(),
     installUiTextInputOverlay(),
-    installUiAdaptiveSheets(),
     installUiIcons(),
     initializeComponentsTextLink,
     installUiTooltips(),
