@@ -17,12 +17,12 @@ import { NumericInput } from "./numeric-input";
 import { PropertyColorWell, PropertyPickerButton } from "./primitives";
 import { PropertyRow } from "./row";
 import { PropertySelect } from "./select";
-import { artboardColorSwatchGroup, matchArtboardColorToken, TokenColorPicker } from "./token-color-picker";
+import { artboardColorSwatchGroup, matchArtboardColorToken, TokenColorPicker, type ColorToken } from "./token-color-picker";
 import { sanitizeCssBackground } from "../../platform/css-sanitization";
 import * as reactForUseBackgroundEditor from "react";
 import * as jsxForUseBackgroundEditor from "react/jsx-runtime";
 
-const PropertiesBackgroundEditorItems: unknown[] = [];
+const PropertiesBackgroundEditorItems: readonly ColorToken[] = [];
 
 /** 背景 / 文字填充写回的一条样式属性。 */
 export interface BackgroundEdit {
@@ -89,7 +89,7 @@ function CssColorWell({ css: css }: { css?: string }) {
 }
 interface AuthoredColorPickerProps {
   value?: string;
-  authoredValue?: unknown;
+  authoredValue?: string;
   seed?: string;
   onChange(color?: string): void;
   disabled?: boolean;
@@ -112,9 +112,9 @@ function AuthoredColorPicker({
       artboardColors: artboardColors,
       iframeDefinedVars: iframeDefinedVars,
     } = useInspectorContext() as {
-      dsColorTokens: unknown[];
-      artboardColors: unknown;
-      iframeDefinedVars: unknown;
+      dsColorTokens: ColorToken[];
+      artboardColors: readonly string[];
+      iframeDefinedVars: ReadonlySet<string>;
     },
     [swatchGroup] = (0, reactForUseBackgroundEditor.useState)(
       () =>
@@ -127,7 +127,7 @@ function AuthoredColorPicker({
       authoredValue={authoredValue}
       unset={!value}
       onChange={onChange}
-      tokens={plain ? PropertiesBackgroundEditorItems : dsColorTokens}
+      tokens={(plain ? PropertiesBackgroundEditorItems : dsColorTokens) as readonly ColorToken[]}
       context={swatchGroup}
       iframeDefinedVars={plain ? undefined : iframeDefinedVars}
       title={ColorValue}
@@ -272,7 +272,7 @@ export interface BackgroundEditorOptions {
   writer: BackgroundWriter;
   open: boolean;
   tokens: readonly unknown[];
-  definedVars?: unknown;
+  definedVars?: ReadonlySet<string>;
 }
 
 export interface BackgroundEditorState {
@@ -287,7 +287,7 @@ export interface BackgroundEditorState {
   face: React.ReactNode;
   solid: string;
   solidCss: string | undefined;
-  solidAuthored: unknown;
+  solidAuthored: string | undefined;
   fallbackColor: string | undefined;
   setSolid(color?: string, shouldClearPendingMode?: boolean): void;
   solidEdits(color?: string): BackgroundEdit[];
@@ -420,12 +420,12 @@ function useBackgroundEditor({
           : mode === "image"
             ? "Image"
             : describeColorValue(solid),
-    solidAuthoredSource: unknown = isTextFill
+    solidAuthoredSource: string | undefined = isTextFill
       ? (varSource ?? valueAuthored)
       : solidColorValue
         ? companionAuthored
         : valueAuthored,
-    tokenSourceValue: unknown = mixed
+    tokenSourceValue: string | undefined = mixed
       ? undefined
       : mode === "color"
         ? (((isTextFill || !solidColorValue ? varPartial : companionVarPartial) === true
@@ -436,7 +436,7 @@ function useBackgroundEditor({
           : undefined,
     matchedToken = (0, reactForUseBackgroundEditor.useMemo)(
       (): string | undefined =>
-        matchArtboardColorToken(tokenSourceValue, tokens, definedVars),
+        matchArtboardColorToken(tokenSourceValue, tokens as readonly ColorToken[], definedVars),
       [tokenSourceValue, tokens, definedVars],
     ),
     { main: summaryMain, alphaPct: summaryAlpha } = splitColorAlpha(matchedToken ?? summaryLabel) as {
@@ -896,8 +896,8 @@ function PropertyBackgroundRow({
       iframeDefinedVars: iframeDefinedVars,
       editsAreUndoSteps: editsAreUndoSteps,
     } = useInspectorContext() as {
-      dsColorTokens: unknown[];
-      iframeDefinedVars: unknown;
+      dsColorTokens: ColorToken[];
+      iframeDefinedVars: ReadonlySet<string>;
       editsAreUndoSteps?: boolean;
     },
     editor = useBackgroundEditor({

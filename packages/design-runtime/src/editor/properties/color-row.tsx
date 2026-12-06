@@ -10,7 +10,7 @@ import { PropertiesDropShadowEditorTest } from "./drop-shadow-editor";
 import { inspectorFieldDisplay, emDashPlaceholder, type InheritedField } from "./inherited-field";
 import { PropertyRow, type PropertyRowProps } from "./row";
 import { PropertyColorRow } from "./rows";
-import { artboardColorSwatchGroup, editorColorSwatches, matchArtboardColorToken, matchAuthoredColorToken, resolveColorSwatchValue } from "./token-color-picker";
+import { artboardColorSwatchGroup, editorColorSwatches, matchArtboardColorToken, matchAuthoredColorToken, resolveColorSwatchValue, type ColorToken } from "./token-color-picker";
 import * as reactForPropertyInspectorField from "react";
 
 const PropertiesColorRowSizeFillShadowSet = new Set([
@@ -74,9 +74,9 @@ function PropertyCssColorRow({
       iframeDefinedVars: iframeDefinedVars,
       editsAreUndoSteps: editsAreUndoSteps,
     } = useInspectorContext() as {
-      dsColorTokens: unknown[];
-      artboardColors: unknown;
-      iframeDefinedVars: unknown;
+      dsColorTokens: ColorToken[];
+      artboardColors: readonly string[];
+      iframeDefinedVars: ReadonlySet<string>;
       editsAreUndoSteps?: boolean;
     },
     { text: displayText, placeholder: displayPlaceholder } = inspectorFieldDisplay(state),
@@ -91,7 +91,7 @@ function PropertyCssColorRow({
       : (state.varSource ?? (displayText || displayPlaceholder)) || undefined,
     tokenLookupValue: string | undefined = state.varPartial ? displayText || displayPlaceholder : authoredValue,
     artboardTokenName = (0, reactForPropertyInspectorField.useMemo)(
-      (): string | null =>
+      (): string | undefined =>
         matchArtboardColorToken(tokenLookupValue, dsColorTokens, iframeDefinedVars),
       [tokenLookupValue, dsColorTokens, iframeDefinedVars],
     ),
