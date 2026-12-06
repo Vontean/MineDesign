@@ -3,77 +3,79 @@ import { ClipboardPastePlanningHandler } from "../../editor/clipboard/paste-plan
 import { ClipboardTrustDialogTitleMessageKeepCodeConfig } from "../../editor/clipboard/trust-dialog";
 import { getLinkedProjectFiles } from "../../preview/component-imports";
 import { mergeDesignSystemFileOverlay } from "../../design-system/file-overlay";
-import { type Dynamic } from "../../runtime-types";
 import { uiMessage } from "@minedesign/contracts/ui-messages";
+import type { CanvasAnnotation } from "../../contracts/canvas";
+import type { NotePastePlan, ParsedNoteClipboard, PasteNoteClip, PreparedPasteFiles } from "./external-paste-shared";
 
 interface PasteReportOptions {
-  files: Record<string, Dynamic>;
-  preparedFiles: Dynamic;
-  pasteableBoards: Dynamic[];
+  files: Record<string, string>;
+  preparedFiles: PreparedPasteFiles;
+  pasteableBoards: { path: string; entry: { src: string } }[];
   artboardCount: number;
-  acceptedNotes: Dynamic[];
+  acceptedNotes: CanvasAnnotation[];
   includeCode: boolean;
-  notesClipboard: Dynamic;
-  pictureResult: Dynamic;
-  notePaste: Dynamic;
+  notesClipboard: ParsedNoteClipboard | null;
+  pictureResult: { landed: PasteNoteClip[]; failed: number };
+  notePaste: NotePastePlan;
   oversizedBoardCount: number;
   droppedSvgCount: number;
   fontsLeftOutCount: number;
   canAddNotes: boolean;
-  noteInputs: Dynamic[];
+  noteInputs: unknown[];
   notEitherHint: string;
   clipboardPayload: unknown;
 }
 
-function shortenText(text: string) {
+function shortenText(text: string): string {
   return text.length > 60 ? text.slice(0, 57) + "…" : text;
 }
 
+/** 画板粘贴完成后的统一文案：落下的画板、说明与图片数，以及所有被略过的原因。 */
 export function describeArtboardPaste({
   files, preparedFiles, pasteableBoards, artboardCount, acceptedNotes, includeCode, notesClipboard,
   pictureResult, notePaste, oversizedBoardCount, droppedSvgCount, fontsLeftOutCount, canAddNotes,
   noteInputs, notEitherHint, clipboardPayload,
-}: PasteReportOptions) {
-  let projectFiles: Dynamic = [
+}: PasteReportOptions): { message: string; hasCaveats: boolean } {
+  const projectFiles = [
       ...Object.keys(
         mergeDesignSystemFileOverlay(
           files,
         ),
       ),
       "support.js",
-    ],
-    missingLinkedFiles: Dynamic = [
+    ];
+  const missingLinkedFiles = [
       ...new Set(
         pasteableBoards.flatMap(
-          (board?: Dynamic): Dynamic =>
+          (board) =>
             getLinkedProjectFiles(
               board.entry.src,
               projectFiles,
             ),
         ),
       ),
-    ].map(shortenText),
-    length: number = artboardCount,
-    fileName: Dynamic = (dropped?: Dynamic): Dynamic =>
-      dropped.path.split("/").pop() ?? dropped.path,
-    droppedSummary: Dynamic =
+    ].map(shortenText);
+  const length: number = artboardCount;
+  const fileName = (dropped: { path: string }): string =>
+      dropped.path.split("/").pop() ?? dropped.path;
+  const droppedSummary =
       preparedFiles.dropped.length === 0
         ? ""
         : preparedFiles.dropped.every(
-              (item?: Dynamic): Dynamic =>
+              (item) =>
                 item.why === preparedFiles.dropped[0].why,
             )
           ? `; ${shortenText(preparedFiles.dropped.map(fileName).join(", "))} left out (${preparedFiles.dropped[0].why})`
           : `; left out: ${preparedFiles.dropped
                 .slice(0, 3)
                 .map(
-                  (item?: Dynamic): Dynamic =>
+                  (item) =>
                     `${shortenText(fileName(item))} (${item.why})`,
                 )
                 .join(
                   ", ",
-                )}${preparedFiles.dropped.length > 3 ? "\u2026" : ""}`,
-    baseMessage: Dynamic =
+                )}${preparedFiles.dropped.length > 3 ? "\u2026" : ""}`;
+  const baseMessage =
       (length === 1
         ? uiMessage("canvas.designCanvas.pastedAnArtboard")
         : uiMessage("canvas.designCanvas.pastedArtboards", { count: String(String(length)) })) +
@@ -87,18 +89,18 @@ export function describeArtboardPaste({
         ? ""
         : ClipboardTrustDialogTitleMessageKeepCodeConfig.dropped(
             length,
-          )),
-    leftOutCount: Dynamic = notesClipboard?.leftOut ?? 0,
-    notBroughtCount: Dynamic =
-      pictureResult.failed + (notesClipboard?.unreadPictures ?? 0),
-    plainPictureCount: Dynamic = pictureResult.landed.filter(
-      (note?: Dynamic): Dynamic =>
+          ));
+  const leftOutCount = notesClipboard?.leftOut ?? 0;
+  const notBroughtCount =
+      pictureResult.failed + (notesClipboard?.unreadPictures ?? 0);
+  const plainPictureCount = pictureResult.landed.filter(
+      (note) =>
         notePaste.plainPictures.has(note.spec.id),
-    ).length,
-    pictureCount: Dynamic =
+    ).length;
+  const pictureCount =
       (notesClipboard?.pictures.length ?? 0) +
-      (notesClipboard?.unreadPictures ?? 0),
-    caveats: Dynamic =
+      (notesClipboard?.unreadPictures ?? 0);
+  const caveats =
       (oversizedBoardCount > 0
         ? `; ${String(oversizedBoardCount)} left out (over 2 MiB with images inlined)`
         : "") +
