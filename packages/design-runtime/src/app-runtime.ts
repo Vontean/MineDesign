@@ -1,7 +1,6 @@
 import { installDependencies } from "./dependencies";
 import { installModuleHelpers } from "./module-helpers";
 import { installCdsThemeClassNames } from "./cds/theme/class-names";
-import { installCdsLinks } from "./cds/links";
 import { installCdsOverlaysAndroidCloseWatcher } from "./cds/overlays/android-close-watcher";
 import { installCdsSheetsGesturePhysics } from "./cds/sheets/gesture-physics";
 import { installCdsSheetsLayout } from "./cds/sheets/layout";
@@ -448,7 +447,6 @@ export function createDesignRuntime(
   const initializers = [
     installModuleHelpers(),
     installCdsThemeClassNames(),
-    installCdsLinks(),
     installCdsOverlaysAndroidCloseWatcher(),
     installCdsSheetsGesturePhysics(),
     installCdsSheetsLayout(),
