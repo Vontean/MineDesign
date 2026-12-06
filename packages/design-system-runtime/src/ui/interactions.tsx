@@ -2430,8 +2430,6 @@ function getOverlayOwnerAncestors(
 }
 export {
   activityHideElementsContext,
-
-
   animatedIconNames,
   animatedIcons,
   animationDurations,
@@ -2454,9 +2452,7 @@ export {
   createDirectionalClassGroups,
   createIconSizeStyles,
   createMenuVirtualAnchor,
-
   createResolvedThemeSnapshot,
-
   createThemeStore,
   customIconBaseStyle,
   dangerFocusShadowByMode,
@@ -2478,7 +2474,6 @@ export {
   getCustomIconFontStyle,
   getDesktopTitlebarStore,
   getElementNamespace,
-
   getOverlayOwnerAncestors,
   getSurfaceClasses,
   getZeroInsetSnapshot,
@@ -2518,21 +2513,15 @@ export {
   initializePortalRoot,
   initializeRemScale,
   initializeSafeBlur,
-
-
-
-
   initializeSkeletonContexts,
   initializeSurfaces,
   initializeTextEntrySelector,
   initializeTranslations,
   interpolateTranslation,
-
   isHiddenByInlineDisplay,
   isHtmlElement,
   isIconName,
   isKeyboardContextMenuEvent,
-
   isSvgElement,
   jsxActivityHide,
   jsxCollisionPadding,
@@ -2541,7 +2530,6 @@ export {
   jsxMenuScrollContent,
   jsxPointerDismissal,
   jsxPortalRoot,
-
   jsxSkeletonContexts,
   keyboardContextMenuRoots,
   LAYER_BAND_SIZE,
@@ -2550,10 +2538,7 @@ export {
   loopingIcons,
   marginTokenNames,
   MAX_ICON_FONT_WEIGHT,
-
   measureRootRemScale,
-
-
   MENU_ANCHOR_SELECTOR,
   MENU_ITEM_HEIGHT_CSS,
   menuBarContext,
@@ -2564,7 +2549,6 @@ export {
   menuRootIdentityContext,
   menuScrollClasses,
   MenuScrollContent,
-
   menuTriggerContext,
   mergeRefs,
   mergeTailwindClasses,
@@ -2588,9 +2572,6 @@ export {
   reactMenuContexts,
   reactMergedRefs,
   reactPointerDismissal,
-
-
-
   reactSkeletonContexts,
   reactTranslations,
   readDesktopTitlebarInset,
@@ -2617,12 +2598,6 @@ export {
   secondaryIconGlyphs,
   serverRootRemSnapshot,
   setReactRef,
-
-
-
-
-
-
   shouldSuppressModalCatcherFocus,
   skeletonActiveContext,
   skeletonElementContext,
@@ -2647,17 +2622,12 @@ export {
   useDefaultOverlayLayer,
   useDensityIconSize,
   useDesktopTitlebarInset,
-
   useExperimentalThemeStore,
   useIconSize,
   useKeyboardContextMenuInitialFocus,
   useMergedRefs,
   useOverlayLayer,
   useRootRemSize,
-
-
-
-
   useStableMergedRef,
   useStableObjectRef,
   useTranslation,
