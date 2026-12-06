@@ -50,5 +50,3 @@ export interface Disposable {
   dispose(): void;
 }
 export type Unsubscribe = () => void;
-/** Untyped UI/host bindings remain unknown; reviewed operations have concrete signatures. */
-export * from "@minedesign/cds/contracts/ui";
