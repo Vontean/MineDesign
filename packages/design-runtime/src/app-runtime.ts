@@ -48,7 +48,6 @@ import { installCdsComponentsRadioGroup } from "./cds/components/radio-group";
 import { installCdsComponentsSelectionPoints } from "./cds/components/selection-points";
 import { installCdsComponentsSelectionRing } from "./cds/components/selection-ring";
 import { installCdsComponentsNumberInput } from "./cds/components/number-input";
-import { installCdsTabsTabs } from "./cds/tabs/tabs";
 import { installCdsIndex } from "./cds/index";
 import { installPlatformTheme } from "./platform/theme";
 import { installPlatformCdsIsland } from "./platform/cds-island";
@@ -492,7 +491,6 @@ export function createDesignRuntime(
     installCdsComponentsSelectionPoints(),
     installCdsComponentsSelectionRing(),
     installCdsComponentsNumberInput(),
-    installCdsTabsTabs(),
     installCdsIndex(),
     installPlatformTheme(),
     installPlatformCdsIsland(),
