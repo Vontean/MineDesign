@@ -1,9 +1,6 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../../ui-locale.ts';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type * as React from "react";
 import { Icon } from "../../cds/components/icon";
 import { MenuMenuAssignValue } from "../../cds/menu/menu";
 import { blockingOverlaySelector, joinClassNames } from "../chrome/overlay-state";
@@ -17,14 +14,75 @@ const colorSwatchClassName = "relative inline-block h-4 w-4 shrink-0 overflow-hi
 const propertyGutterClassName = "pl-[var(--pp-gutter-l,var(--cds-pad-lg))] pr-[var(--pp-gutter-r,var(--cds-pad-md))]";
 const secondaryIconButtonClassName = "[&_[data-cds=Button][aria-label]:not([aria-pressed=true])]:text-secondary";
 
-var PropertyPickerButton: Dynamic;
+export interface PropertyPickerButtonProps
+  extends React.ComponentPropsWithoutRef<"button"> {
+  chip?: React.ReactNode;
+  caption?: React.ReactNode;
+  muted?: boolean;
+  trailing?: React.ReactNode;
+}
+
+/** 属性面板里用于打开选择器的按钮；初始化时绑定到 React。 */
+const PropertyPickerButton = reactPropertiesPrimitives.forwardRef<
+  HTMLButtonElement,
+  PropertyPickerButtonProps
+>(function (
+  {
+    chip: chip,
+    children: children,
+    caption: caption,
+    muted: muted,
+    trailing: trailing,
+    className: className,
+    type = "button",
+    ...props
+  },
+  forwardedRef,
+) {
+  return (
+    <button
+      {...props}
+      ref={forwardedRef}
+      type={type}
+      className={joinClassNames(
+        chip != null
+          ? propertyPickerButtonClassName
+          : joinClassNames(
+              joinClassNamesValue,
+              "flex items-center gap-sm text-left",
+            ),
+        "flex-1",
+        className,
+      )}
+    >
+      {chip}
+      <span
+        className={joinClassNames(
+          "min-w-0 flex-1 truncate",
+          muted && "text-muted",
+        )}
+      >
+        {children}
+      </span>
+      {caption != null ? (<span className={"text-caption text-muted"}>{caption}</span>) : (null)}
+      {trailing}
+    </button>
+  );
+});
+
+interface EditorIconProps {
+  name: string;
+  size?: number;
+  className?: string;
+  style?: React.CSSProperties;
+}
 
 function EditorIcon({
   name: name,
   size = 14,
   className: className,
   style: style,
-}: Dynamic) {
+}: EditorIconProps) {
   useUiLocale();
   return (
     <Icon
@@ -45,9 +103,9 @@ function ZoomToolIcon() {
   );
 }
 function isNestedPropertyControl(
-  rowElement?: Dynamic,
-  targetElement?: Dynamic,
-) {
+  rowElement: Element,
+  targetElement: Element,
+): boolean {
   if (
     targetElement.closest(PropertiesPrimitivesLabel) ||
     targetElement.closest('[data-kit="row-trailing"]') ||
@@ -57,6 +115,28 @@ function isNestedPropertyControl(
   let blockingOverlay = targetElement.closest(blockingOverlaySelector);
   return blockingOverlay !== null && !blockingOverlay.contains(rowElement);
 }
+export interface PropertyActionItem {
+  label: string;
+  onSelect?: () => void;
+  disabled?: boolean;
+  disabledReason?: string;
+  description?: React.ReactNode;
+  variant?: "default" | "danger";
+  separatorBefore?: boolean;
+}
+
+interface PropertyActionsProps {
+  section?: string;
+  "aria-label"?: string;
+  items: PropertyActionItem[];
+  align?: "start" | "center" | "end";
+  disabled?: boolean;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  defaultOpen?: boolean;
+  "data-testid"?: string;
+}
+
 function PropertyActions({
   section: section,
   "aria-label": ariaLabel,
@@ -67,7 +147,7 @@ function PropertyActions({
   onOpenChange: onOpenChange,
   defaultOpen = false,
   "data-testid": dataTestid,
-}: Dynamic) {
+}: PropertyActionsProps) {
   useUiLocale();
   let [isOpenInternal, setIsOpenInternal] = (0, reactPropertiesPrimitives.useState)(
       defaultOpen,
@@ -92,11 +172,11 @@ function PropertyActions({
         disabled={isDisabled}
         align={align}
         open={isControlled ? open : isOpenInternal}
-        onOpenChange={(nextOpen?) => {
+        onOpenChange={(nextOpen: boolean) => {
           isControlled || setIsOpenInternal(nextOpen);
           onOpenChange?.(nextOpen);
         }}
-        items={items.map((action?: Dynamic): Dynamic => {
+        items={items.map((action) => {
           let hasDisabledReason =
             action.disabledReason !== undefined && action.disabledReason !== "";
           return {
@@ -117,12 +197,16 @@ function PropertyActions({
     </span>
   );
 }
+interface PropertyColorWellProps extends React.ComponentPropsWithoutRef<"span"> {
+  background?: string;
+}
+
 function PropertyColorWell({
   background: background,
   className: className,
   children: children,
   ...props
-}: Dynamic) {
+}: PropertyColorWellProps) {
   useUiLocale();
   return (
     <span
@@ -166,63 +250,3 @@ export {
   PropertyPickerButton,
   ZoomToolIcon,
 };
-export function installEditorPropertiesPrimitives(): () => void {
-  return () => {
-    
-    
-    
-    
-    
-    
-    
-    
-    
-    PropertyPickerButton = (0, reactForPropertyRow.forwardRef)(
-      function (
-        {
-          chip: chip,
-          children: children,
-          caption: caption,
-          muted: muted,
-          trailing: trailing,
-          className: className,
-          type = "button",
-          ...props
-        }: Dynamic,
-        forwardedRef?: Dynamic,
-      ): Dynamic {
-        return (
-          <button
-            {...props}
-            ref={forwardedRef}
-            type={type}
-            className={joinClassNames(
-              chip != null
-                ? propertyPickerButtonClassName
-                : joinClassNames(
-                    joinClassNamesValue,
-                    "flex items-center gap-sm text-left",
-                  ),
-              "flex-1",
-              className,
-            )}
-          >
-            {chip}
-            <span
-              className={joinClassNames(
-                "min-w-0 flex-1 truncate",
-                muted && "text-muted",
-              )}
-            >
-              {children}
-            </span>
-            {caption != null ? (<span className={"text-caption text-muted"}>{caption}</span>) : (null)}
-            {trailing}
-          </button>
-        );
-      },
-    );
-    
-    
-  };
-}

@@ -296,7 +296,6 @@ import { installEditorChromeUnsavedEditsDialog } from "./editor/chrome/unsaved-e
 import { installEditorFeedbackAttachments } from "./editor/feedback/attachments";
 import { installEditorCodeUnifiedDiff } from "./editor/code/unified-diff";
 import { installEditorInspectorContextPart2 } from "./editor/inspector/context-part-2";
-import { installEditorPropertiesPrimitives } from "./editor/properties/primitives";
 import { installEditorChromeRoot } from "./editor/chrome/root";
 import { installEditorChromePanelShell } from "./editor/chrome/panel-shell";
 import { installEditorChromePanelWidth } from "./editor/chrome/panel-width";
@@ -764,7 +763,6 @@ export function createDesignRuntime(
     installEditorFeedbackAttachments(),
     installEditorCodeUnifiedDiff(),
     installEditorInspectorContextPart2(),
-    installEditorPropertiesPrimitives(),
     installEditorChromeRoot(),
     installEditorChromePanelShell(),
     installEditorChromePanelWidth(),

@@ -1,16 +1,25 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../../ui-locale.ts';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type * as React from "react";
 import { Tooltip } from "../../cds/tooltip/tooltip";
 import { joinClassNames } from "../chrome/overlay-state";
 
+/** 工具提示里的自绘图标路径。 */
+export interface PropertiesTooltipPath {
+  d?: string;
+  strokeWidth: number;
+}
+/** 属性面板自绘图标：名称、viewBox 与路径。 */
+export interface PropertiesTooltipIcon {
+  name: string;
+  viewBox: number;
+  readonly paths: ReadonlyArray<string | PropertiesTooltipPath>;
+}
+
 const PropertiesTooltipHandler = (
-  pathData?: Dynamic,
-  strokeWidth: Dynamic = 1,
-): Dynamic => ({
+  pathData?: string,
+  strokeWidth = 1,
+): PropertiesTooltipPath => ({
   d: pathData,
   strokeWidth: strokeWidth,
 });
@@ -94,10 +103,21 @@ const angleIcon = {
       "M3.5 8A4.5 4.5 0 0 1 12.5 8A4.5 4.5 0 0 1 3.5 8ZM8 8L11.2 4.8",
     )]; },
 };
-const PropertiesTooltipColorGradientConfig: Record<string, unknown> = {
+const PropertiesTooltipColorGradientConfig: Record<string, PropertiesTooltipIcon | undefined> = {
   color: fillSolidIcon,
   gradient: fillGradientIcon,
 };
+
+export interface EditorTooltipProps {
+  tip?: React.ReactNode;
+  shortcut?: string | readonly string[];
+  side?: "top" | "right" | "bottom" | "left";
+  align?: "left" | "center" | "right";
+  wrap?: boolean;
+  delay?: number;
+  className?: string;
+  children?: React.ReactNode;
+}
 
 function EditorTooltip({
   tip: tip,
@@ -108,7 +128,7 @@ function EditorTooltip({
   delay: delay,
   className: className,
   children: children,
-}: Dynamic) {
+}: EditorTooltipProps) {
   useUiLocale();
   return (
     <Tooltip

@@ -1,15 +1,28 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../../ui-locale.ts';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type * as React from "react";
 import { Button } from "../../cds/button/button";
 import { MenuMenuAssignValue } from "../../cds/menu/menu";
 import { joinClassNames } from "../chrome/overlay-state";
 import { ColorContrastCopyLabel, ResetValue } from "../color/contrast-copy";
 import { reactForPropertyRow } from "../inspector/context-part-2";
-import { isNestedPropertyControl, propertyGutterClassName, secondaryIconButtonClassName } from "./primitives";
+import { isNestedPropertyControl, propertyGutterClassName, secondaryIconButtonClassName, type PropertyActionItem } from "./primitives";
+
+export interface PropertyRowProps
+  extends Omit<React.HTMLAttributes<HTMLDivElement>, "title"> {
+  label?: React.ReactNode;
+  onReset?: () => void;
+  resetLabel?: string;
+  description?: React.ReactNode;
+  onPress?: (element: HTMLElement) => void;
+  disabled?: boolean;
+  title?: string;
+  labelProps?: React.HTMLAttributes<HTMLSpanElement>;
+  actions?: PropertyActionItem[];
+  actionsLabel?: string;
+  defaultActionsOpen?: boolean;
+  trailing?: React.ReactNode;
+}
 
 function PropertyRow({
   label: label,
@@ -27,10 +40,10 @@ function PropertyRow({
   trailing: trailing,
   className: className,
   ...props
-}: Dynamic) {
+}: PropertyRowProps) {
   useUiLocale();
   let labelText = typeof label == "string" ? label : undefined,
-    contentRef = (0, reactForPropertyRow.useRef)(null),
+    contentRef = (0, reactForPropertyRow.useRef)(null) as React.MutableRefObject<HTMLDivElement | null>,
     descriptionId = (0, reactForPropertyRow.useId)(),
     hadDescriptionRef = (0, reactForPropertyRow.useRef)(false);
   (0, reactForPropertyRow.useLayoutEffect)(() => {
@@ -40,7 +53,7 @@ function PropertyRow({
     let focusableControls = rowElement.querySelectorAll(
       'input:not([type="hidden"]), textarea, select, [role="combobox"], [role="radiogroup"], [role="switch"], button[aria-haspopup], button[aria-expanded]',
     );
-    for (let control of focusableControls as Dynamic) {
+    for (let control of focusableControls) {
       let describedByIds = (control.getAttribute("aria-describedby") ?? "")
         .split(/\s+/)
         .filter((id: string) => id && id !== descriptionId);
@@ -67,7 +80,7 @@ function PropertyRow({
           ? (event) => {
               isNestedPropertyControl(
                 event.currentTarget,
-                event.target,
+                event.target as Element,
               ) || onPress(event.currentTarget);
             }
           : undefined
@@ -117,15 +130,15 @@ function PropertyRow({
                 }
                 tooltipSide={"left"}
                 disabled={isDisabled}
-                onPointerDown={(event?: Dynamic): Dynamic => {
+                onPointerDown={(event: React.PointerEvent<HTMLButtonElement>) => {
                   isTouchPressRef.current = event.pointerType === "touch";
                 }}
-                onClick={(event?: Dynamic): Dynamic => {
+                onClick={(event: React.MouseEvent<HTMLButtonElement>) => {
                   let firstControl = event.currentTarget
                       .closest("[data-property-row]")
                       ?.querySelector(
                         'input, button:not([data-kit="row-reset"]), [tabindex="0"]',
-                      ),
+                      ) as HTMLElement | null,
                     wasTouchPress = isTouchPressRef.current;
                   isTouchPressRef.current = false;
                   let isTextEntry =
@@ -162,7 +175,7 @@ function PropertyRow({
             open={isActionsOpen}
             onOpenChange={setIsActionsOpen}
             items={menuActions.map(
-              (action?: Dynamic): Dynamic => ({
+              (action) => ({
                 label: action.label,
                 onSelect: action.onSelect,
                 variant: action.variant,
