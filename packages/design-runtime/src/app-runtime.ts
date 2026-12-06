@@ -147,10 +147,7 @@ import { installEditorKeyboardFind } from "./editor/keyboard/find";
 import { installEditorKeyboardPaste } from "./editor/keyboard/paste";
 import { installEditorInspectorModes } from "./editor/inspector/modes";
 import { installEditorOutlineGlyphs } from "./editor/outline/glyphs";
-import { installEditorOutlineRename } from "./editor/outline/rename";
-import { installEditorOutlineTree } from "./editor/outline/tree";
 import { installEditorOutlineDcOutline } from "./editor/outline/dc-outline";
-import { installEditorOutlineNativeMenu } from "./editor/outline/native-menu";
 import { installEditorOutlineAnnotations } from "./editor/outline/annotations";
 import { installEditorEventsRuntime } from "./editor/events/runtime";
 import { installEditorModelFileEchoes } from "./editor/model/file-echoes";
@@ -522,10 +519,7 @@ export function createDesignRuntime(
     installEditorKeyboardPaste(),
     installEditorInspectorModes(),
     installEditorOutlineGlyphs(),
-    installEditorOutlineRename(),
-    installEditorOutlineTree(),
     installEditorOutlineDcOutline(),
-    installEditorOutlineNativeMenu(),
     installEditorOutlineAnnotations(),
     installEditorEventsRuntime(),
     installEditorModelFileEchoes(),
