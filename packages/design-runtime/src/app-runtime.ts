@@ -72,7 +72,6 @@ import { installPlatformIdleScheduler } from "./platform/idle-scheduler";
 import { installEditorChromeSaveStatus } from "./editor/chrome/save-status";
 import { installPlatformSaveEvents } from "./platform/save-events";
 import { installCollaborationPeerCursors } from "./collaboration/peer-cursors";
-import { installCollaborationPresenceComposer } from "./collaboration/presence-composer";
 import { installCollaborationPeerSelections } from "./collaboration/peer-selections";
 import { installEditorTemplateExpressions } from "./editor/template-expressions";
 import { installEditorHtmlTagNormalization } from "./editor/html/tag-normalization";
@@ -448,7 +447,6 @@ export function createDesignRuntime(
     installEditorChromeSaveStatus(),
     installPlatformSaveEvents(),
     installCollaborationPeerCursors(),
-    installCollaborationPresenceComposer(),
     installCollaborationPeerSelections(),
     installEditorTemplateExpressions(),
     installEditorHtmlTagNormalization(),
