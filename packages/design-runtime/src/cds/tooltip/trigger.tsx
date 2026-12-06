@@ -3,22 +3,17 @@ import type {
   TooltipDelay,
   TooltipImplementation,
 } from "../../contracts/ui";
-import type * as React from "react";
-/** Restored application module; prepare first, initialize in original order. */
-import { load_react } from "../../dependencies";
-import { initializeOnce, toModuleNamespace } from "../../module-helpers";
+import * as React from "react";
 
-var reactTooltipTrigger: typeof React;
-var TooltipTriggerContext: React.Context<boolean>;
-var TooltipImplementationContext: React.Context<TooltipImplementation | null>;
-var initializeTooltipTrigger: () => void;
-var initializeTooltipTriggerPlaceholder: () => void;
-var TooltipTriggerElementCache: WeakMap<Document, Range>;
-var initializeTooltipTriggerElementCache: () => void;
-var reactForUseTooltipDelay: typeof React;
-var initializeTooltipDelayReact: () => void;
+const reactTooltipTrigger = React;
+const reactForUseTooltipDelay = React;
+const TooltipTriggerContext = React.createContext(false);
+const TooltipImplementationContext =
+  React.createContext<TooltipImplementation | null>(null);
+const TooltipTriggerElementCache = new WeakMap<Document, Range>();
+
 function useTooltipTrigger(): boolean {
-  return (0, reactTooltipTrigger.useContext)(TooltipTriggerContext);
+  return React.useContext(TooltipTriggerContext);
 }
 function getResizeObserver(
   element?: Element | null,
@@ -42,21 +37,20 @@ function measureContentRect(element: Element): boolean {
   return value.right - bounds.right > 0.1 || bounds.left - value.left > 0.1;
 }
 function useTooltipDelay(): TooltipDelay {
-  let value: React.RefObject<number | undefined> = (0,
-    reactForUseTooltipDelay.useRef)(undefined),
-    cancelDelay = (0, reactForUseTooltipDelay.useCallback)(() => {
+  let value: React.RefObject<number | undefined> = React.useRef(undefined),
+    cancelDelay = React.useCallback(() => {
       window.clearTimeout(value.current);
       value.current = undefined;
     }, []),
-    startDelay = (0, reactForUseTooltipDelay.useCallback)(
+    startDelay = React.useCallback(
       (delayMs: number, onElapsed: () => void): void => {
         cancelDelay();
         value.current = window.setTimeout(onElapsed, delayMs);
       },
       [cancelDelay],
     );
-  (0, reactForUseTooltipDelay.useEffect)(() => cancelDelay, [cancelDelay]);
-  return (0, reactForUseTooltipDelay.useMemo)(
+  React.useEffect(() => cancelDelay, [cancelDelay]);
+  return React.useMemo(
     () => ({
       start: startDelay,
       cancel: cancelDelay,
@@ -64,44 +58,20 @@ function useTooltipDelay(): TooltipDelay {
     [startDelay, cancelDelay],
   );
 }
+/** 调用方在自身初始化阶段调用；这里已无初始化工作。 */
+function initializeTooltipTriggerPlaceholder(): void {}
+/** 保留给按钮等调用方在各自初始化阶段调用；这里已无初始化工作。 */
+function initializeTooltipTrigger(): void {}
 export {
   getResizeObserver,
   initializeTooltipTrigger,
   initializeTooltipTriggerPlaceholder,
-  initializeTooltipTriggerElementCache,
-  initializeTooltipDelayReact,
   measureContentRect,
-  reactTooltipTrigger,
   reactForUseTooltipDelay,
+  reactTooltipTrigger,
   TooltipImplementationContext,
   TooltipTriggerContext,
   TooltipTriggerElementCache,
   useTooltipDelay,
   useTooltipTrigger,
 };
-export function installCdsTooltipTrigger(): () => void {
-  return () => {
-    initializeTooltipTrigger = initializeOnce(() => {
-      "use client";
-
-      reactTooltipTrigger = toModuleNamespace(
-        load_react(),
-      );
-      TooltipTriggerContext = (0, reactTooltipTrigger.createContext)(false);
-      TooltipImplementationContext = (0,
-      reactTooltipTrigger.createContext)<TooltipImplementation | null>(null);
-    });
-    initializeTooltipTriggerPlaceholder = initializeOnce(() => {});
-    initializeTooltipTriggerElementCache = initializeOnce(() => {
-      "use client";
-
-      load_react();
-      TooltipTriggerElementCache = new WeakMap();
-    });
-    initializeTooltipDelayReact = initializeOnce(() => {
-      reactForUseTooltipDelay = toModuleNamespace(
-        load_react(),
-      );
-    });
-  };
-}

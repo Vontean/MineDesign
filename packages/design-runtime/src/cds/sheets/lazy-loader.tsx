@@ -1,102 +1,149 @@
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import * as React from "react";
 import { coarsePointerMediaQuery, initializeHooksMediaQuery, useWindowMediaQuery } from "../hooks/media-query";
 import { initializePlatformFeatureLoader, loadApplicationFeature } from "../platform/feature-loader";
 import { initializeSheetPopupHostHook, MobileSheetsSheetPopupHost } from "./chrome";
 import { initializeMenuSheetPopupComponent, initializeSheetPopupPresentationJsx, initializeSheetPopupMotionJsx, MenuSheetPopup, MobileSheetsComboboxSheetBackdrop, MobileSheetsPopoverSheetBackdrop, MobileSheetsPopoverSheetContent } from "./menu-popup";
-import { load_react } from "../../dependencies";
-import { defineLiveExports, initializeOnce, toModuleNamespace } from "../../module-helpers";
 
-var MobileSheetsExports: Dynamic;
-var initializeSheetsLazyLoader: Dynamic;
-var reactSheetsLazyLoader: Dynamic;
-var SheetsLazyLoaderCurrentState: Dynamic;
-var mobileSheetsFailed: Dynamic;
-var SheetsLazyLoaderConstant: Dynamic;
-var loadGeneration: Dynamic;
-var mobileSheetsLoadPromise: Dynamic;
-var SheetsLazyLoaderSubscribers: Dynamic;
-var SheetsLazyLoaderHandler: Dynamic;
-var getMobileSheetsLoadedSnapshot: Dynamic;
-var getMobileSheetsFailedSnapshot: Dynamic;
-var getMobileSheetComponentsServerSnapshot: Dynamic;
-var getMobileSheetsFlagServerSnapshot: Dynamic;
-var initializeMobileSheetLoader: Dynamic;
-var reactForUseMobileSheetPreload: Dynamic;
-var initializeMobileSheetPreload: Dynamic;
-function subscribeMobileSheets(listener?: Dynamic): Dynamic {
+interface MobileSheetsExportsValue {
+  SheetPopupHost: typeof MobileSheetsSheetPopupHost;
+  MenuSheetPopup: typeof MenuSheetPopup;
+  PopoverSheetContent: typeof MobileSheetsPopoverSheetContent;
+  PopoverSheetBackdrop: typeof MobileSheetsPopoverSheetBackdrop;
+  ComboboxSheetBackdrop: typeof MobileSheetsComboboxSheetBackdrop;
+}
+
+const MobileSheetsExports: MobileSheetsExportsValue = {
+  get SheetPopupHost() {
+    return MobileSheetsSheetPopupHost;
+  },
+  get MenuSheetPopup() {
+    return MenuSheetPopup;
+  },
+  get PopoverSheetContent() {
+    return MobileSheetsPopoverSheetContent;
+  },
+  get PopoverSheetBackdrop() {
+    return MobileSheetsPopoverSheetBackdrop;
+  },
+  get ComboboxSheetBackdrop() {
+    return MobileSheetsComboboxSheetBackdrop;
+  },
+};
+const reactSheetsLazyLoader = React;
+const reactForUseMobileSheetPreload = React;
+let SheetsLazyLoaderCurrentState: MobileSheetsExportsValue | null = null;
+let mobileSheetsFailed: boolean = false;
+let SheetsLazyLoaderConstant: number = 0;
+let loadGeneration: number = 0;
+let mobileSheetsLoadPromise: Promise<MobileSheetsExportsValue | null> | null =
+  null;
+const SheetsLazyLoaderSubscribers: Set<() => void> = new Set();
+const SheetsLazyLoaderHandler = (): MobileSheetsExportsValue | null =>
+  SheetsLazyLoaderCurrentState;
+const getMobileSheetsLoadedSnapshot = (): boolean =>
+  SheetsLazyLoaderCurrentState !== null;
+const getMobileSheetsFailedSnapshot = (): boolean => mobileSheetsFailed;
+const getMobileSheetComponentsServerSnapshot =
+  (): MobileSheetsExportsValue | null => null;
+const getMobileSheetsFlagServerSnapshot = (): boolean => false;
+function isMobileSheetsExportsValue(
+  loadedModule: unknown,
+): loadedModule is MobileSheetsExportsValue {
+  return (
+    typeof loadedModule == "object" &&
+    loadedModule !== null &&
+    "SheetPopupHost" in loadedModule
+  );
+}
+function subscribeMobileSheets(listener: () => void): () => void {
   SheetsLazyLoaderSubscribers.add(listener);
-  return (): Dynamic => {
+  return (): void => {
     SheetsLazyLoaderSubscribers.delete(listener);
   };
 }
-function loadMobileSheets(): Dynamic {
-  let startedGeneration: Dynamic = loadGeneration;
-  mobileSheetsLoadPromise ??= loadApplicationFeature(
+function loadMobileSheets(): Promise<MobileSheetsExportsValue | null> {
+  let startedGeneration = loadGeneration;
+  mobileSheetsLoadPromise ??= (loadApplicationFeature(
     "cds_mobile_sheets",
-    (): Dynamic =>
+    (): Promise<MobileSheetsExportsValue> =>
       Promise.resolve().then(
-        (): Dynamic => (initializeSheetsLazyLoader(), MobileSheetsExports),
+        (): MobileSheetsExportsValue => (
+          initializeSheetsLazyLoader(), MobileSheetsExports
+        ),
       ),
   )
     .then(
-      (loadedModule?: Dynamic): Dynamic =>
-        typeof loadedModule == "object" &&
-        loadedModule !== null &&
-        "SheetPopupHost" in loadedModule
-          ? loadedModule
-          : null,
-      (): Dynamic => null,
+      (loadedModule?: unknown): MobileSheetsExportsValue | null =>
+        isMobileSheetsExportsValue(loadedModule) ? loadedModule : null,
+      (): MobileSheetsExportsValue | null => null,
     )
-    .then((resolvedModule?: Dynamic): Dynamic => {
+    .then((resolvedModule: MobileSheetsExportsValue | null) => {
       if (startedGeneration !== loadGeneration) return resolvedModule;
       resolvedModule === null
         ? (mobileSheetsFailed = true)
         : (SheetsLazyLoaderCurrentState = resolvedModule);
-      for (let notifySubscriber of SheetsLazyLoaderSubscribers as Dynamic) notifySubscriber();
+      for (let notifySubscriber of SheetsLazyLoaderSubscribers)
+        notifySubscriber();
       return resolvedModule;
-    });
+    })) as Promise<MobileSheetsExportsValue | null>;
   return mobileSheetsLoadPromise;
 }
-function preloadMobileSheets(): Dynamic {
+function preloadMobileSheets(): void {
   SheetsLazyLoaderCurrentState !== null ||
     mobileSheetsFailed ||
     ((SheetsLazyLoaderConstant += 1), loadMobileSheets());
 }
-function areMobileSheetsLoaded(): Dynamic {
+function areMobileSheetsLoaded(): boolean {
   return SheetsLazyLoaderCurrentState !== null;
 }
-function useMobileSheetsLoaded(): Dynamic {
-  return (0, reactSheetsLazyLoader.useSyncExternalStore)(
+function useMobileSheetsLoaded(): boolean {
+  return React.useSyncExternalStore(
     subscribeMobileSheets,
     getMobileSheetsLoadedSnapshot,
     getMobileSheetsFlagServerSnapshot,
   );
 }
-function useMobileSheetsUnavailable(): Dynamic {
-  return (0, reactSheetsLazyLoader.useSyncExternalStore)(
+function useMobileSheetsUnavailable(): boolean {
+  return React.useSyncExternalStore(
     subscribeMobileSheets,
     getMobileSheetsFailedSnapshot,
     getMobileSheetsFlagServerSnapshot,
   );
 }
-function useMobileSheetComponents(): Dynamic {
-  return (0, reactSheetsLazyLoader.useSyncExternalStore)(
+function useMobileSheetComponents(): MobileSheetsExportsValue | null {
+  return React.useSyncExternalStore(
     subscribeMobileSheets,
     SheetsLazyLoaderHandler,
     getMobileSheetComponentsServerSnapshot,
   );
 }
-function useMobileSheetPreload(shouldPreload?: Dynamic, preloadWindow?: Dynamic): Dynamic {
-  let isCoarsePointer: Dynamic = useWindowMediaQuery(
+function useMobileSheetPreload(
+  shouldPreload?: boolean,
+  preloadWindow?: Window | null,
+): void {
+  let isCoarsePointer: boolean = useWindowMediaQuery(
     shouldPreload ? preloadWindow : undefined,
     coarsePointerMediaQuery,
   );
-  (0, reactForUseMobileSheetPreload.useEffect)((): Dynamic => {
+  React.useEffect((): void => {
     shouldPreload && isCoarsePointer && preloadMobileSheets();
   }, [shouldPreload, isCoarsePointer]);
+}
+/** 保留给调用方在各自初始化阶段调用。 */
+function initializeSheetsLazyLoader(): void {
+  initializeSheetPopupHostHook();
+  initializeMenuSheetPopupComponent();
+  initializeSheetPopupPresentationJsx();
+  initializeSheetPopupMotionJsx();
+}
+/** 保留给调用方在各自初始化阶段调用。 */
+function initializeMobileSheetLoader(): void {
+  initializePlatformFeatureLoader();
+}
+/** 保留给调用方在各自初始化阶段调用。 */
+function initializeMobileSheetPreload(): void {
+  initializeMobileSheetLoader();
+  initializeHooksMediaQuery();
 }
 export {
   areMobileSheetsLoaded,
@@ -123,55 +170,3 @@ export {
   useMobileSheetsLoaded,
   useMobileSheetsUnavailable,
 };
-export function installCdsSheetsLazyLoader(): () => void {
-  return () => {
-    MobileSheetsExports = {};
-    defineLiveExports(MobileSheetsExports, {
-      ComboboxSheetBackdrop: (): Dynamic =>
-        MobileSheetsComboboxSheetBackdrop,
-      MenuSheetPopup: (): Dynamic => MenuSheetPopup,
-      PopoverSheetBackdrop: (): Dynamic =>
-        MobileSheetsPopoverSheetBackdrop,
-      PopoverSheetContent: (): Dynamic =>
-        MobileSheetsPopoverSheetContent,
-      SheetPopupHost: (): Dynamic => MobileSheetsSheetPopupHost,
-    });
-    initializeSheetsLazyLoader = initializeOnce((): Dynamic => {
-      "use client";
-
-      initializeSheetPopupHostHook();
-      initializeMenuSheetPopupComponent();
-      initializeSheetPopupPresentationJsx();
-      initializeSheetPopupMotionJsx();
-    });
-    initializeMobileSheetLoader = initializeOnce((): Dynamic => {
-      "use client";
-
-      initializePlatformFeatureLoader();
-      reactSheetsLazyLoader = toModuleNamespace(
-        load_react(),
-      );
-      SheetsLazyLoaderCurrentState = null;
-      mobileSheetsFailed = false;
-      SheetsLazyLoaderConstant = 0;
-      loadGeneration = 0;
-      mobileSheetsLoadPromise = null;
-      SheetsLazyLoaderSubscribers = new Set();
-      SheetsLazyLoaderHandler = (): Dynamic => SheetsLazyLoaderCurrentState;
-      getMobileSheetsLoadedSnapshot = (): Dynamic =>
-        SheetsLazyLoaderCurrentState !== null;
-      getMobileSheetsFailedSnapshot = (): Dynamic => mobileSheetsFailed;
-      getMobileSheetComponentsServerSnapshot = (): Dynamic => null;
-      getMobileSheetsFlagServerSnapshot = (): Dynamic => false;
-    });
-    initializeMobileSheetPreload = initializeOnce((): Dynamic => {
-      "use client";
-
-      initializeMobileSheetLoader();
-      initializeHooksMediaQuery();
-      reactForUseMobileSheetPreload = toModuleNamespace(
-        load_react(),
-      );
-    });
-  };
-}

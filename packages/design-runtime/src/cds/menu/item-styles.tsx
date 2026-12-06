@@ -7,34 +7,45 @@ import type {
   PopupFocus,
   PopupPlacement,
 } from "../../contracts/ui";
-import type * as React from "react";
-/** Restored application module; prepare first, initialize in original order. */
+import * as React from "react";
+import * as jsxMenuItemStyles from "react/jsx-runtime";
 import { initializeDomRefComposition, useMergedRefs } from "../dom/ref-composition";
 import { initializeHooksLayoutEffect, useIsomorphicLayoutEffect } from "../hooks/layout-effect";
 import { initializeStableCallbackReact, useStableCallback } from "../hooks/stable-callback";
 import { PointerEventsNoneValue, reactSheetsMenuPopup, SheetsMenuPopupLimit } from "../sheets/menu-popup";
 import { initializeSheetsPopupStack, SheetPopupContext } from "../sheets/popup-stack";
 import { initializeOpenerResolverCache, initializeFocusHooks, initializeMenuInnerOverlay, registerOpenerReturn, useMenuInnerOverlay, useOpenerReturn } from "../sheets/scroll-area";
-import { initializeNpm__base_ui_react_jj, initializeNpm_class_variance_authority_Zhe, load_react, load_react_jsx_runtime, npm_cva_Kj, npm_Menu_La } from "../../dependencies";
-import { initializeOnce, toModuleNamespace } from "../../module-helpers";
+import { initializeNpm__base_ui_react_jj, initializeNpm_class_variance_authority_Zhe, npm_cva_Kj, npm_Menu_La } from "../../dependencies";
 
-var menuItemVariants: (options?: {
+const menuItemVariants: (options?: {
   variant?: "default" | "danger";
-}) => string;
-var MenuItemStylesClassNames: string;
-var initializeMenuItemStyles: () => void;
-var reactMenuItemStyles: typeof React;
-var ParentMenuContext: React.Context<
+}) => string = npm_cva_Kj(
+  "cds-reset flex w-full items-center gap-xs compact:px-2 comfortable:px-2.5 py-[calc((var(--cds-h-control)-var(--cds-leading-body))/2)] rounded text-body font-normal [--cds-shortcut-cap-ink:var(--cds-text-muted)] select-none outline-none focus-visible:outline-hidden data-[disabled]:opacity-disabled data-[disabled]:pointer-events-none",
+  {
+    variants: {
+      variant: {
+        default: "text-primary data-[highlighted]:bg-fill-ghost-hover",
+        danger:
+          "group/menu-danger text-danger data-[highlighted]:bg-fill-danger data-[highlighted]:text-on-danger data-[highlighted]:[--cds-shortcut-cap-ink:currentColor]",
+      },
+    },
+    defaultVariants: {
+      variant: "default",
+    },
+  },
+);
+const MenuItemStylesClassNames: string =
+  "pb-[calc((var(--cds-h-control)-var(--cds-font-size-body)-var(--cds-leading-footnote)+var(--cds-font-size-footnote))/2)]";
+const reactMenuItemStyles = React;
+const ParentMenuContext: React.Context<
   React.RefObject<HTMLElement | null> | undefined
->;
-var MenuItemStylesProviderValue: React.Provider<
+> = React.createContext<React.RefObject<HTMLElement | null> | undefined>(
+  undefined,
+);
+const MenuItemStylesProviderValue: React.Provider<
   React.RefObject<HTMLElement | null> | undefined
->;
-var initializeParentMenuContext: () => void;
-var reactForMenuPopupElement: typeof React;
-var jsxMenuItemStyles: typeof import("react/jsx-runtime");
-var MenuPopupElement: ForwardComponent<HTMLDivElement, MenuPopupElementProps>;
-var initializeMenuPopupElementComponent: () => void;
+> = ParentMenuContext.Provider;
+const reactForMenuPopupElement = React;
 function wasTriggerOpenCanceled(
   details: import("@base-ui/react/menu").Menu.Root.ChangeEventDetails,
 ): boolean {
@@ -107,7 +118,10 @@ function useMenuPopupFocus(
   }, [triggerRef, parentMenuRef]);
   return (0, reactMenuItemStyles.useCallback)(
     (popup: HTMLElement | null) => {
-      popup !== null && registerOpenerReturn(popup, getFocusTarget);
+      popup !== null && registerOpenerReturn(
+        popup,
+        getFocusTarget as () => HTMLElement | null,
+      );
     },
     [getFocusTarget],
   );
@@ -283,102 +297,68 @@ export {
   usePopupEntryAnimation,
   wasTriggerOpenCanceled,
 };
-export function installCdsMenuItemStyles(): () => void {
-  return () => {
-    initializeMenuItemStyles = initializeOnce(() => {
-      initializeNpm_class_variance_authority_Zhe();
-      menuItemVariants = npm_cva_Kj(
-        "cds-reset flex w-full items-center gap-xs compact:px-2 comfortable:px-2.5 py-[calc((var(--cds-h-control)-var(--cds-leading-body))/2)] rounded text-body font-normal [--cds-shortcut-cap-ink:var(--cds-text-muted)] select-none outline-none focus-visible:outline-hidden data-[disabled]:opacity-disabled data-[disabled]:pointer-events-none",
-        {
-          variants: {
-            variant: {
-              default: "text-primary data-[highlighted]:bg-fill-ghost-hover",
-              danger:
-                "group/menu-danger text-danger data-[highlighted]:bg-fill-danger data-[highlighted]:text-on-danger data-[highlighted]:[--cds-shortcut-cap-ink:currentColor]",
-            },
-          },
-          defaultVariants: {
-            variant: "default",
-          },
-        },
+const MenuPopupElement: ForwardComponent<HTMLDivElement, MenuPopupElementProps> =
+  React.forwardRef<
+  HTMLDivElement,
+  MenuPopupElementProps
+>(
+  (
+    {
+      anchoredWithoutFinalFocus: anchoredWithoutFinalFocus,
+      cursorAnchored = false,
+      finalFocus: finalFocus,
+      ...props
+    }: MenuPopupElementProps,
+    forwardedRef: React.ForwardedRef<HTMLDivElement>,
+  ): React.ReactElement => {
+    let isOpen =
+        (0, reactForMenuPopupElement.useContext)(SheetPopupContext)
+          ?.open ?? true,
+      { elementRef: overlayElementRef, overlayAttrs: overlayAttrs } = useMenuInnerOverlay(),
+      openerReturn = useOpenerReturn({
+        open: isOpen,
+        skipRestoreOnOutsideFocus: !cursorAnchored,
+        registerOpenerReturn: anchoredWithoutFinalFocus,
+        triggerRef: useParentMenu(),
+      }),
+      mergedRef = useMergedRefs(
+        forwardedRef,
+        overlayElementRef,
+        anchoredWithoutFinalFocus ? openerReturn.popupRef : undefined,
       );
-      MenuItemStylesClassNames =
-        "pb-[calc((var(--cds-h-control)-var(--cds-font-size-body)-var(--cds-leading-footnote)+var(--cds-font-size-footnote))/2)]";
-    });
-    initializeParentMenuContext = initializeOnce(() => {
-      "use client";
-
-      initializeHooksLayoutEffect();
-      initializeStableCallbackReact();
-      initializeOpenerResolverCache();
-      reactMenuItemStyles = toModuleNamespace(
-        load_react(),
-      );
-      ParentMenuContext = (0, reactMenuItemStyles.createContext)<
-        React.RefObject<HTMLElement | null> | undefined
-      >(undefined);
-      MenuItemStylesProviderValue = ParentMenuContext.Provider;
-    });
-    initializeMenuPopupElementComponent = initializeOnce(() => {
-      "use client";
-
-      initializeDomRefComposition();
-      initializeSheetsPopupStack();
-      initializeFocusHooks();
-      initializeMenuInnerOverlay();
-      initializeParentMenuContext();
-      reactForMenuPopupElement = toModuleNamespace(
-        load_react(),
-      );
-      jsxMenuItemStyles = toModuleNamespace(
-        load_react_jsx_runtime(),
-      );
-      initializeNpm__base_ui_react_jj();
-      MenuPopupElement = (0, reactForMenuPopupElement.forwardRef)<
-        HTMLDivElement,
-        MenuPopupElementProps
-      >(
-        (
-          {
-            anchoredWithoutFinalFocus: anchoredWithoutFinalFocus,
-            cursorAnchored = false,
-            finalFocus: finalFocus,
-            ...props
-          }: MenuPopupElementProps,
-          forwardedRef: React.ForwardedRef<HTMLDivElement>,
-        ): React.ReactElement => {
-          let isOpen =
-              (0, reactForMenuPopupElement.useContext)(SheetPopupContext)
-                ?.open ?? true,
-            { elementRef: overlayElementRef, overlayAttrs: overlayAttrs } = useMenuInnerOverlay(),
-            openerReturn = useOpenerReturn({
-              open: isOpen,
-              skipRestoreOnOutsideFocus: !cursorAnchored,
-              registerOpenerReturn: anchoredWithoutFinalFocus,
-              triggerRef: useParentMenu(),
-            }),
-            mergedRef = useMergedRefs(
-              forwardedRef,
-              overlayElementRef,
-              anchoredWithoutFinalFocus ? openerReturn.popupRef : undefined,
-            );
-          return (
-            <npm_Menu_La.Popup
-              {...overlayAttrs}
-              ref={mergedRef}
-              finalFocus={
-                (finalFocus === undefined ||
-                  (cursorAnchored && finalFocus === null)) &&
-                anchoredWithoutFinalFocus
-                  ? openerReturn.finalFocus
-                  : finalFocus
-              }
-              {...props}
-            />
-          );
-        },
-      );
-      MenuPopupElement.displayName = "MenuPopupElement";
-    });
-  };
+    return (
+      <npm_Menu_La.Popup
+        {...overlayAttrs}
+        ref={mergedRef}
+        finalFocus={
+          (finalFocus === undefined ||
+            (cursorAnchored && finalFocus === null)) &&
+          anchoredWithoutFinalFocus
+            ? (openerReturn.finalFocus as React.ComponentProps<typeof npm_Menu_La.Popup>["finalFocus"])
+            : (finalFocus as React.ComponentProps<typeof npm_Menu_La.Popup>["finalFocus"])
+        }
+        {...props}
+      />
+    );
+  },
+);
+MenuPopupElement.displayName = "MenuPopupElement";
+/** 保留给菜单调用方在各自初始化阶段调用。 */
+function initializeMenuItemStyles(): void {
+  initializeNpm_class_variance_authority_Zhe();
+}
+/** 保留给菜单调用方在各自初始化阶段调用。 */
+function initializeParentMenuContext(): void {
+  initializeHooksLayoutEffect();
+  initializeStableCallbackReact();
+  initializeOpenerResolverCache();
+}
+/** 保留给菜单调用方在各自初始化阶段调用。 */
+function initializeMenuPopupElementComponent(): void {
+  initializeDomRefComposition();
+  initializeSheetsPopupStack();
+  initializeFocusHooks();
+  initializeMenuInnerOverlay();
+  initializeParentMenuContext();
+  initializeNpm__base_ui_react_jj();
 }

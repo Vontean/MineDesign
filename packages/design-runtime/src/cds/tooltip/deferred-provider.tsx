@@ -11,33 +11,34 @@ import type {
   TooltipProps,
   TooltipTriggerProps,
 } from "../../contracts/ui";
-import type * as React from "react";
-/** Restored application module; prepare first, initialize in original order. */
+import * as React from "react";
+import * as jsxTooltipDeferredProvider from "react/jsx-runtime";
 import { asElement, initializeHooksStableCallback } from "../hooks/stable-callback";
 import { DisabledReasonDescription, disabledReasonWrapperProps, initializeTooltipDisabledReason } from "./disabled-reason";
 import { tooltipImplementationExports } from "./styles";
 import { initializeTooltipTooltip } from "./tooltip";
 import { initializeTooltipTrigger, TooltipImplementationContext } from "./trigger";
-import { load_react, load_react_jsx_runtime } from "../../dependencies";
-import { initializeOnce, toModuleNamespace } from "../../module-helpers";
 
-var reactTooltipDeferredProvider: typeof React;
-var jsxTooltipDeferredProvider: typeof import("react/jsx-runtime");
-var TooltipDeferredProviderCurrentState: TooltipImplementation | null;
-var tooltipImplementationPromise: Promise<TooltipImplementation> | null;
-var TooltipDeferredProviderSubscribers: Set<() => void>;
-var tooltipHandoffTimer: ReturnType<
-  typeof setTimeout
-> | null;
-var tooltipHandoffCallbacks: Set<() => void>;
-var TooltipDeferredProviderPointermoveKeydownTouchstartValues: string[];
-var tooltipPreloadArmed: boolean;
-var TooltipDeferredProviderDataCdsTooltipPendingConfig: {
+const reactTooltipDeferredProvider = React;
+let TooltipDeferredProviderCurrentState: TooltipImplementation | null = null;
+let tooltipImplementationPromise: Promise<TooltipImplementation> | null = null;
+const TooltipDeferredProviderSubscribers: Set<() => void> = new Set();
+let tooltipHandoffTimer: ReturnType<typeof setTimeout> | null = null;
+const tooltipHandoffCallbacks: Set<() => void> = new Set();
+const TooltipDeferredProviderPointermoveKeydownTouchstartValues: string[] = [
+  "pointermove",
+  "keydown",
+  "touchstart",
+];
+let tooltipPreloadArmed: boolean = false;
+const TooltipDeferredProviderDataCdsTooltipPendingConfig: {
   "data-cds-tooltip-pending": string;
+} = {
+  "data-cds-tooltip-pending": "",
 };
-var TooltipDeferredProviderDelayMs: number;
-var TooltipDeferredProviderContext: React.Context<DeferredTooltipScope | null>;
-var initializeTooltipDeferredProvider: () => void;
+const TooltipDeferredProviderDelayMs: number = 700;
+const TooltipDeferredProviderContext: React.Context<DeferredTooltipScope | null> =
+  React.createContext<DeferredTooltipScope | null>(null);
 function scheduleTooltipHandoff(handoffCallback: () => void): void {
   tooltipHandoffCallbacks.add(handoffCallback);
   tooltipHandoffTimer ??= setTimeout(() => {
@@ -514,39 +515,9 @@ export {
   trackDeferredTooltipNode,
   useDeferredTooltipImplementation,
 };
-export function installCdsTooltipDeferredProvider(): () => void {
-  return () => {
-    initializeTooltipDeferredProvider = initializeOnce(() => {
-      "use client";
-
-      initializeHooksStableCallback();
-      initializeTooltipDisabledReason();
-      initializeTooltipTrigger();
-      reactTooltipDeferredProvider = toModuleNamespace(
-        load_react(),
-      );
-      jsxTooltipDeferredProvider = toModuleNamespace(
-        load_react_jsx_runtime(),
-      );
-      TooltipDeferredProviderCurrentState = null;
-      tooltipImplementationPromise = null;
-      TooltipDeferredProviderSubscribers = new Set();
-      tooltipHandoffTimer = null;
-      tooltipHandoffCallbacks = new Set();
-      TooltipDeferredProviderPointermoveKeydownTouchstartValues = [
-        "pointermove",
-        "keydown",
-        "touchstart",
-      ];
-      tooltipPreloadArmed = false;
-      TooltipDeferredProviderDataCdsTooltipPendingConfig = {
-        "data-cds-tooltip-pending": "",
-      };
-      TooltipDeferredProviderDelayMs = 700;
-      TooltipDeferredProviderContext = (0,
-      reactTooltipDeferredProvider.createContext)<DeferredTooltipScope | null>(
-        null,
-      );
-    });
-  };
+/** 保留给按钮、对话框等调用方在各自初始化阶段调用。 */
+function initializeTooltipDeferredProvider(): void {
+  initializeHooksStableCallback();
+  initializeTooltipDisabledReason();
+  initializeTooltipTrigger();
 }

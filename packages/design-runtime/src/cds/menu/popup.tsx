@@ -16,8 +16,8 @@ import type {
   PopupFocus,
   PopupInputKind,
 } from "../../contracts/ui";
-import type * as React from "react";
-/** Restored application module; prepare first, initialize in original order. */
+import * as React from "react";
+import * as jsxMenuPopup from "react/jsx-runtime";
 import { CollisionPaddingProvider, initializeIconContext, popupSurfaceClassName } from "../components/icon";
 import { initializeDomRefComposition, useMergedRefs } from "../dom/ref-composition";
 import { asElement, initializeHooksStableCallback, initializeStableCallbackReact, useOptionalStableCallback } from "../hooks/stable-callback";
@@ -30,21 +30,16 @@ import { initializeSheetsPopupStack, ResetSheetContext } from "../sheets/popup-s
 import { initializeSheetsScrollArea, initializeScrollAreaElementCache, initializeEditableElementSelector, initializeFocusHooks, initializeMenuInnerOverlay, normalizeFocusRelatedTarget, editableElementSelector as scrollAreaSelector, useKeyboardContextMenuFocus, useMenuInnerOverlay, useOpenerReturn } from "../sheets/scroll-area";
 import { cn, initializeClassNames } from "../theme/class-names";
 import { initializeThemeSurfaces, surfaceBackgroundTokens } from "../theme/surfaces";
-import { initializeNpm__base_ui_react_jhe, load_react, load_react_jsx_runtime, npm_ContextMenu_Ex } from "../../dependencies";
-import { initializeOnce, toModuleNamespace } from "../../module-helpers";
+import { initializeNpm__base_ui_react_jhe, npm_ContextMenu_Ex } from "../../dependencies";
 
-var reactMenuPopup: typeof React;
-var jsxMenuPopup: typeof import("react/jsx-runtime");
-var MenuPopupCss: string;
-var ContextMenuPopupFrame: ForwardComponent<HTMLDivElement, MenuPopupProps>;
-var initializeMenuPopup: () => void;
-var reactForUseClickToFocus: typeof React;
-var interactiveElementSelector: string;
-var initializeMenuPopupInteractiveSelector: () => void;
-var MenuPopupLabel: string;
-var SelectValue: string;
-var DraggableTrueValue: string;
-var initializeMenuPopupInputSelectors: () => void;
+const reactMenuPopup = React;
+const reactForUseClickToFocus = React;
+let MenuPopupCss: string;
+let interactiveElementSelector: string;
+const MenuPopupLabel: string =
+  'input[type="range"], select, input[readonly], textarea[readonly]';
+const SelectValue: string = "select";
+const DraggableTrueValue: string = '[draggable="true"]';
 function scrollbarWidth(
   outerSize: number,
   innerSize: number,
@@ -402,7 +397,7 @@ function focusPopupAfterMicrotask(
     ) {
       let relatedTarget =
         shouldNormalizeRelatedTarget && isActiveInsidePopup ? asElement(activeElement) : null;
-      relatedTarget !== null && normalizeFocusRelatedTarget(relatedTarget);
+      relatedTarget !== null && normalizeFocusRelatedTarget(relatedTarget as HTMLElement);
       focusTarget.focus({
         preventScroll: true,
       });
@@ -562,119 +557,102 @@ export {
   usePassiveOpenGate,
   usePassiveOpenHandlers,
 };
-export function installCdsMenuPopup(): () => void {
-  return () => {
-    initializeMenuPopup = initializeOnce(() => {
-      "use client";
-
-      initializeClassNames();
-      initializeOverlaysLayers();
-      initializeDomRefComposition();
-      initializeRootFontSizeHooks();
-      initializeIconContext();
-      initializeThemeSurfaces();
-      initializeSheetsPopupStack();
-      initializeScrollAreaElementCache();
-      initializeFocusHooks();
-      initializeMenuInnerOverlay();
-      initializeSheetsScrollArea();
-      reactMenuPopup = toModuleNamespace(
-        load_react(),
-      );
-      jsxMenuPopup = toModuleNamespace(
-        load_react_jsx_runtime(),
-      );
-      initializeNpm__base_ui_react_jhe();
-      MenuPopupCss = `cds-reset draggable-none group/menu-popup relative flex flex-col min-w-[128px] max-w-[320px] max-h-[var(--available-height)] ${popupSurfaceClassName("popover")} text-body font-normal text-primary outline-none focus-visible:outline-hidden`;
-      ContextMenuPopupFrame = (0, reactMenuPopup.forwardRef)<
-        HTMLDivElement,
-        MenuPopupProps
-      >(
-        (
-          {
-            anchor: anchor,
-            side: side,
-            align: align,
-            sideOffset: sideOffset,
-            collisionPadding: collisionPadding,
-            finalFocus: finalFocus,
-            className: className,
-            children: children,
-            "data-cds": dataCds,
-            ...props
-          }: MenuPopupProps,
-          forwardedRef: React.ForwardedRef<HTMLDivElement>,
-        ): React.ReactElement => {
-          let { finalFocus: value, popupRef: popupRef } = useOpenerReturn({
-            registerOpenerReturn: finalFocus == null,
-          });
-          useKeyboardContextMenuFocus(popupRef);
-          let layer = useDefaultLayer("contextmenu"),
-            { elementRef: innerOverlayRef, overlayAttrs: overlayAttrs } = useMenuInnerOverlay(),
-            mergedRef = useMergedRefs(forwardedRef, popupRef, innerOverlayRef);
-          return (
-            <ResetSheetContext>
-              <PopupSurface
-                {...layer.portalProps}
-                surface={surfaceBackgroundTokens.popover}
-                companionModalCatcher={true}
-                closeOnActivityHide={true}
-              >
-                <CollisionPaddingProvider
-                  override={collisionPadding}
-                  provideInherit={true}
+const ContextMenuPopupFrame: ForwardComponent<HTMLDivElement, MenuPopupProps> =
+  React.forwardRef<
+  HTMLDivElement,
+  MenuPopupProps
+>(
+  (
+    {
+      anchor: anchor,
+      side: side,
+      align: align,
+      sideOffset: sideOffset,
+      collisionPadding: collisionPadding,
+      finalFocus: finalFocus,
+      className: className,
+      children: children,
+      "data-cds": dataCds,
+      ...props
+    }: MenuPopupProps,
+    forwardedRef: React.ForwardedRef<HTMLDivElement>,
+  ): React.ReactElement => {
+    let { finalFocus: value, popupRef: popupRef } = useOpenerReturn({
+      registerOpenerReturn: finalFocus == null,
+    });
+    useKeyboardContextMenuFocus(popupRef);
+    let layer = useDefaultLayer("contextmenu"),
+      { elementRef: innerOverlayRef, overlayAttrs: overlayAttrs } = useMenuInnerOverlay(),
+      mergedRef = useMergedRefs(forwardedRef, popupRef, innerOverlayRef);
+    return (
+      <ResetSheetContext>
+        <PopupSurface
+          {...layer.portalProps}
+          surface={surfaceBackgroundTokens.popover}
+          companionModalCatcher={true}
+          closeOnActivityHide={true}
+        >
+          <CollisionPaddingProvider
+            override={collisionPadding}
+            provideInherit={true}
+          >
+            {(resolvedCollisionPadding: CollisionPadding) => (
+              <LayerBaseContext.Provider value={layer.base}>
+                <npm_ContextMenu_Ex.Positioner
+                  style={layer.style}
+                  anchor={anchor}
+                  side={side}
+                  align={align}
+                  sideOffset={sideOffset}
+                  collisionPadding={resolvedCollisionPadding}
                 >
-                  {(resolvedCollisionPadding: CollisionPadding) => (
-                    <LayerBaseContext.Provider value={layer.base}>
-                      <npm_ContextMenu_Ex.Positioner
-                        style={layer.style}
-                        anchor={anchor}
-                        side={side}
-                        align={align}
-                        sideOffset={sideOffset}
-                        collisionPadding={resolvedCollisionPadding}
-                      >
-                        <npm_ContextMenu_Ex.Popup
-                          data-cds={dataCds}
-                          {...overlayAttrs}
-                          ref={mergedRef}
-                          finalFocus={finalFocus ?? value}
-                          {...props}
-                          className={cn(MenuPopupCss, className)}
-                        >
-                          <PopupScrollArea>
-                            {children}
-                          </PopupScrollArea>
-                        </npm_ContextMenu_Ex.Popup>
-                      </npm_ContextMenu_Ex.Positioner>
-                    </LayerBaseContext.Provider>
-                  )}
-                </CollisionPaddingProvider>
-              </PopupSurface>
-            </ResetSheetContext>
-          );
-        },
-      );
-      ContextMenuPopupFrame.displayName = "ContextMenuPopupFrame";
-    });
-    initializeMenuPopupInteractiveSelector = initializeOnce(() => {
-      "use client";
-
-      initializeEditableElementSelector();
-      initializeStableCallbackReact();
-      reactForUseClickToFocus = toModuleNamespace(
-        load_react(),
-      );
-      interactiveElementSelector = `button,a[href],label,[role="button"],select,[tabindex]:not([tabindex="-1"]),${scrollAreaSelector}`;
-    });
-    initializeMenuPopupInputSelectors = initializeOnce(() => {
-      initializeHooksStableCallback();
-      initializeMenuPopupInteractiveSelector();
-      initializeSheetsKeyboardViewport();
-      MenuPopupLabel =
-        'input[type="range"], select, input[readonly], textarea[readonly]';
-      SelectValue = "select";
-      DraggableTrueValue = '[draggable="true"]';
-    });
-  };
+                  <npm_ContextMenu_Ex.Popup
+                    data-cds={dataCds}
+                    {...overlayAttrs}
+                    ref={mergedRef}
+                    finalFocus={(finalFocus ?? value) as React.ComponentProps<typeof npm_ContextMenu_Ex.Popup>["finalFocus"]}
+                    {...props}
+                    className={cn(MenuPopupCss, className)}
+                  >
+                    <PopupScrollArea>
+                      {children}
+                    </PopupScrollArea>
+                  </npm_ContextMenu_Ex.Popup>
+                </npm_ContextMenu_Ex.Positioner>
+              </LayerBaseContext.Provider>
+            )}
+          </CollisionPaddingProvider>
+        </PopupSurface>
+      </ResetSheetContext>
+    );
+  },
+);
+ContextMenuPopupFrame.displayName = "ContextMenuPopupFrame";
+/** 保留给菜单调用方在各自初始化阶段调用。 */
+function initializeMenuPopup(): void {
+  initializeClassNames();
+  initializeOverlaysLayers();
+  initializeDomRefComposition();
+  initializeRootFontSizeHooks();
+  initializeIconContext();
+  initializeThemeSurfaces();
+  initializeSheetsPopupStack();
+  initializeScrollAreaElementCache();
+  initializeFocusHooks();
+  initializeMenuInnerOverlay();
+  initializeSheetsScrollArea();
+  initializeNpm__base_ui_react_jhe();
+  MenuPopupCss = `cds-reset draggable-none group/menu-popup relative flex flex-col min-w-[128px] max-w-[320px] max-h-[var(--available-height)] ${popupSurfaceClassName("popover")} text-body font-normal text-primary outline-none focus-visible:outline-hidden`;
+}
+/** 保留给菜单与组合框调用方在各自初始化阶段调用。 */
+function initializeMenuPopupInteractiveSelector(): void {
+  initializeEditableElementSelector();
+  initializeStableCallbackReact();
+  interactiveElementSelector = `button,a[href],label,[role="button"],select,[tabindex]:not([tabindex="-1"]),${scrollAreaSelector}`;
+}
+/** 保留给被动打开门在各自初始化阶段调用。 */
+function initializeMenuPopupInputSelectors(): void {
+  initializeHooksStableCallback();
+  initializeMenuPopupInteractiveSelector();
+  initializeSheetsKeyboardViewport();
 }

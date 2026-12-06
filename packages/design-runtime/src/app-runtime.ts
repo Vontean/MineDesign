@@ -1,36 +1,6 @@
 import { installDependencies } from "./dependencies";
 import { installModuleHelpers } from "./module-helpers";
 import { installCdsThemeClassNames } from "./cds/theme/class-names";
-import { installCdsSheetsGesturePhysics } from "./cds/sheets/gesture-physics";
-import { installCdsSheetsLayout } from "./cds/sheets/layout";
-import { installCdsSheetsKeyboardViewport } from "./cds/sheets/keyboard-viewport";
-import { installCdsSheetsPresentation } from "./cds/sheets/presentation";
-import { installCdsSheetsPopupStack } from "./cds/sheets/popup-stack";
-import { installCdsSheetsStyles } from "./cds/sheets/styles";
-import { installCdsSheetsChrome } from "./cds/sheets/chrome";
-import { installCdsMenuConfiguration } from "./cds/menu/configuration";
-import { installCdsSheetsScrollArea } from "./cds/sheets/scroll-area";
-import { installCdsMenuPopup } from "./cds/menu/popup";
-import { installCdsMenuPassiveOpenGate } from "./cds/menu/passive-open-gate";
-import { installCdsMenuItemStyles } from "./cds/menu/item-styles";
-import { installCdsSheetsMenuPopup } from "./cds/sheets/menu-popup";
-import { installCdsSheetsLazyLoader } from "./cds/sheets/lazy-loader";
-import { installCdsTooltipTrigger } from "./cds/tooltip/trigger";
-import { installCdsTooltipDisabledReason } from "./cds/tooltip/disabled-reason";
-import { installCdsTooltipStyles } from "./cds/tooltip/styles";
-import { installCdsTooltipTooltip } from "./cds/tooltip/tooltip";
-import { installCdsTooltipDeferredProvider } from "./cds/tooltip/deferred-provider";
-import { installCdsButtonContext } from "./cds/button/context";
-import { installCdsButtonButton } from "./cds/button/button";
-import { installCdsFieldContext } from "./cds/field/context";
-import { installCdsMenuMenu } from "./cds/menu/menu";
-import { installCdsPopoverPopover } from "./cds/popover/popover";
-import { installCdsDialogDialog } from "./cds/dialog/dialog";
-import { installCdsButtonGroup } from "./cds/button/group";
-import { installCdsComboboxCombobox } from "./cds/combobox/combobox";
-import { installCdsTabsTabs } from "./cds/tabs/tabs";
-import { installCdsToastToast } from "./cds/toast/toast";
-import { installCdsFieldField } from "./cds/field/field";
 import { installCdsIndex } from "./cds/index";
 import { installPlatformTheme } from "./platform/theme";
 import { installPlatformCdsIsland } from "./platform/cds-island";
@@ -420,36 +390,6 @@ export function createDesignRuntime(
   const initializers = [
     installModuleHelpers(),
     installCdsThemeClassNames(),
-    installCdsSheetsGesturePhysics(),
-    installCdsSheetsLayout(),
-    installCdsSheetsKeyboardViewport(),
-    installCdsSheetsPresentation(),
-    installCdsSheetsPopupStack(),
-    installCdsSheetsStyles(),
-    installCdsSheetsChrome(),
-    installCdsMenuConfiguration(),
-    installCdsSheetsScrollArea(),
-    installCdsMenuPopup(),
-    installCdsMenuPassiveOpenGate(),
-    installCdsMenuItemStyles(),
-    installCdsSheetsMenuPopup(),
-    installCdsSheetsLazyLoader(),
-    installCdsTooltipTrigger(),
-    installCdsTooltipDisabledReason(),
-    installCdsTooltipStyles(),
-    installCdsTooltipTooltip(),
-    installCdsTooltipDeferredProvider(),
-    installCdsButtonContext(),
-    installCdsButtonButton(),
-    installCdsFieldContext(),
-    installCdsMenuMenu(),
-    installCdsPopoverPopover(),
-    installCdsDialogDialog(),
-    installCdsButtonGroup(),
-    installCdsComboboxCombobox(),
-    installCdsTabsTabs(),
-    installCdsToastToast(),
-    installCdsFieldField(),
     installCdsIndex(),
     installPlatformTheme(),
     installPlatformCdsIsland(),

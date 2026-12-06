@@ -1,9 +1,10 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../../ui-locale.ts';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type { ControlSize, DesignStyle, MenuEntry, MenuItems, MenuItemsContent, TooltipProps } from "../../contracts/ui";
+import * as React from "react";
+import * as jsxButtonGroup from "react/jsx-runtime";
+import * as jsxForSplitButton from "react/jsx-runtime";
+import * as jsxForButtonGroup from "react/jsx-runtime";
 import { Button, Button as Button_r, ButtonGroupOptionsContext, buttonIconPadding, initializeButtonButton, useButtonIconSize } from "./button";
 import { Icon, initializeIconSizeMetrics } from "../components/icon";
 import { initializeXmlNamespaceUris, isHtmlElement, isSvgElement } from "../dom/ref-composition";
@@ -14,48 +15,165 @@ import { cn, initializeClassNames } from "../theme/class-names";
 import { getSizeAttribute, initializeCdsRoot, useDensity } from "../theme/root";
 import { initializeTooltipTooltip, TooltipGroup } from "../tooltip/tooltip";
 import { getResizeObserver, initializeTooltipTriggerPlaceholder } from "../tooltip/trigger";
-import { initializeNpm_clsx_xh, load_react, load_react_jsx_runtime, npm_clsx_Ea } from "../../dependencies";
-import { initializeOnce, toModuleNamespace } from "../../module-helpers";
+import { initializeNpm_clsx_xh, npm_clsx_Ea } from "../../dependencies";
 
-var reactButtonGroup: Dynamic;
-var jsxButtonGroup: Dynamic;
-var ButtonGroupClassNames: Dynamic;
-var ButtonGroupSecondaryPrimaryDangerConfig: Dynamic;
-var buttonGroupJoinClasses: Dynamic;
-var ButtonGroupLabel: Dynamic;
-var initializeButtonGroup: Dynamic;
-var reactForSplitButton: Dynamic;
-var jsxForSplitButton: Dynamic;
-var ButtonGroupAspectRatioPaddingInlineMinWidthConfig: Dynamic;
-var ButtonGroupWidthConfig: Dynamic;
-var ButtonGroupPaddingInlineEndConfig: Dynamic;
-var splitLabelShrinkClassName: Dynamic;
-var splitStatusPaddingStyle: Dynamic;
-var ButtonGroupPrimarySecondaryGhostConfig: Dynamic;
-var splitStatusTransitionClassName: Dynamic;
-var PeerDisabledNotAriaBusySlotOpacityDisabledValue: Dynamic;
-var ButtonGroupPaddingInlineStartConfig: Dynamic;
-var splitSeparatorHitAreaClassName: Dynamic;
-var splitCaretGhostHitAreaClassName: Dynamic;
-var GroupDataPopupOpenSplitPointerEventsNoneValue: Dynamic;
-var squareEndRadiusClassName: Dynamic;
-var roundedEndClassName: Dynamic;
-var ButtonGroupJoinValue: Dynamic;
-var splitJoinedSegmentPaddingClassName: Dynamic;
-var initializeSplitButton: Dynamic;
-var ButtonGroupObservedElements: Dynamic;
-var initializeButtonGroupObserver: Dynamic;
-var reactForButtonGroup: Dynamic;
-var jsxForButtonGroup: Dynamic;
-var initializeButtonGroupComponent: Dynamic;
-function ButtonGroupDivider({ variant: variant }: Dynamic): Dynamic {
+type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "brand";
+type GroupOption = NonNullable<React.ContextType<typeof ButtonGroupOptionsContext>>;
+interface ButtonGroupLayoutProps extends Omit<React.ComponentPropsWithoutRef<"div">, "children"> {
+  variant?: "spaced" | "joined";
+  orientation?: "horizontal" | "vertical";
+  size?: ControlSize;
+  buttonVariant?: ButtonVariant;
+  className?: string;
+  children?: React.ReactNode;
+}
+interface SplitButtonProps {
+  variant?: ButtonVariant;
+  size?: ControlSize;
+  label?: React.ReactNode;
+  icon?: React.ReactNode;
+  shortcut?: string | readonly string[];
+  tooltip?: React.ReactNode | false;
+  tooltipSide?: TooltipProps["side"];
+  "aria-label"?: string;
+  "aria-expanded"?: boolean;
+  "aria-haspopup"?: React.AriaAttributes["aria-haspopup"];
+  "aria-controls"?: string;
+  "aria-keyshortcuts"?: string;
+  onPrimaryClick?: React.MouseEventHandler<HTMLButtonElement>;
+  onPrimaryPointerDown?: React.PointerEventHandler<HTMLButtonElement>;
+  onPrimaryMouseDown?: React.MouseEventHandler<HTMLButtonElement>;
+  pressed?: boolean;
+  menuLabel?: string;
+  items: MenuItemsContent;
+  disabled?: boolean;
+  busy?: boolean;
+  status?: React.ReactNode;
+  caretSize?: "sm" | "md";
+  side?: import("@base-ui/react/menu").Menu.Positioner.Props["side"];
+  align?: import("@base-ui/react/menu").Menu.Positioner.Props["align"];
+  collisionPadding?: import("@base-ui/react/menu").Menu.Positioner.Props["collisionPadding"];
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  className?: string;
+}
+interface ParsedButtonProps {
+  href?: string;
+  icon?: React.ReactNode;
+  iconOnly?: boolean;
+  "aria-label"?: string;
+  children?: React.ReactNode;
+  onClick?: React.MouseEventHandler<HTMLButtonElement>;
+  type?: string;
+  render?: unknown;
+  pressed?: boolean;
+  disabled?: boolean;
+  variant?: ButtonVariant;
+  shortcut?: string | readonly string[];
+  items?: MenuItemsContent;
+  trigger?: "label" | "icon";
+  label?: React.ReactNode;
+}
+interface ParsedPrimaryButton {
+  label: React.ReactNode;
+  icon?: string;
+  iconOnly: boolean;
+  onClick: React.MouseEventHandler<HTMLButtonElement>;
+  pressed?: boolean;
+  disabled?: boolean;
+  variant?: ButtonVariant;
+}
+interface ParsedButtonGroup {
+  primary: ParsedPrimaryButton;
+  overflow: MenuItems;
+}
+type ParsedButtonGroupChildren = ParsedButtonGroup | "unrecognised" | null;
+const reactButtonGroup = React;
+const reactForSplitButton = React;
+const reactForButtonGroup = React;
+const ButtonGroupClassNames: string =
+  "after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:[box-shadow:inset_0_0_0_1px_var(--cds-fill-secondary-ring)]";
+const ButtonGroupSecondaryPrimaryDangerConfig: Partial<Record<
+  ButtonVariant,
+  { seam: string; line: string }
+>> = {
+  secondary: {
+    seam: "bg-fill-secondary",
+    line: "bg-border",
+  },
+  primary: {
+    seam: "bg-fill-primary",
+    line: "bg-[var(--cds-on-primary)] opacity-25",
+  },
+  danger: {
+    seam: "bg-fill-danger",
+    line: "bg-[var(--cds-on-danger)] opacity-25",
+  },
+  brand: {
+    seam: "bg-fill-brand",
+    line: "bg-[var(--cds-on-brand)] opacity-25",
+  },
+};
+const buttonGroupJoinClasses: string =
+  "[[data-cds-segment]:hover+&>[data-cds-seam-line]]:opacity-0 [&:has(+[data-cds-segment]:hover)>[data-cds-seam-line]]:opacity-0 [[data-cds-segment]:has([aria-haspopup][aria-expanded=true])+&>[data-cds-seam-line]]:opacity-0 [&:has(+[data-cds-segment]_[aria-haspopup][aria-expanded=true])>[data-cds-seam-line]]:opacity-0 [[data-cds-segment]:has([aria-pressed=true])+&>[data-cds-seam-line]]:opacity-0 [&:has(+[data-cds-segment]_[aria-pressed=true])>[data-cds-seam-line]]:opacity-0";
+const ButtonGroupLabel: string =
+  "[[data-cds-segment]:has(:disabled:not([aria-busy]))+&:has(+[data-cds-segment]_:disabled:not([aria-busy]))]:opacity-disabled";
+const ButtonGroupAspectRatioPaddingInlineMinWidthConfig: DesignStyle = {
+  get aspectRatio() { return uiMessage("canvas.group.auto"); },
+  paddingInline: 4,
+  minWidth: 0,
+};
+const ButtonGroupWidthConfig: DesignStyle = {
+  ...ButtonGroupAspectRatioPaddingInlineMinWidthConfig,
+  width: "auto",
+};
+const ButtonGroupPaddingInlineEndConfig: DesignStyle = {
+  paddingInlineEnd: 5,
+};
+const splitLabelShrinkClassName: string = "min-w-0 shrink";
+const splitStatusPaddingStyle: DesignStyle = {
+  paddingInlineEnd: 4,
+};
+const ButtonGroupPrimarySecondaryGhostConfig: Record<ButtonVariant, string> = {
+  primary: "peer-hover/slot:bg-fill-primary-hover",
+  secondary: "peer-hover/slot:bg-fill-secondary-hover",
+  ghost: "peer-hover/slot:bg-fill-ghost-hover",
+  danger: "peer-hover/slot:bg-fill-danger-hover",
+  brand: "peer-hover/slot:bg-fill-brand-hover",
+};
+const splitStatusTransitionClassName: string = "transition-colors duration-fast ease-out";
+const PeerDisabledNotAriaBusySlotOpacityDisabledValue: string =
+  "peer-[:disabled:not([aria-busy])]/slot:opacity-disabled";
+const ButtonGroupPaddingInlineStartConfig: DesignStyle = {
+  ...ButtonGroupWidthConfig,
+  paddingInlineStart: 0,
+};
+const splitSeparatorHitAreaClassName: string =
+  "after:absolute after:inset-y-0 after:start-0 after:-end-2 after:content-['']";
+const splitCaretGhostHitAreaClassName: string =
+  "pointer-events-none after:pointer-events-auto after:start-[calc(var(--cds-split-caret-tuck)-1px)] after:-end-[calc(3px+var(--cds-split-caret-tuck))]";
+const GroupDataPopupOpenSplitPointerEventsNoneValue: string =
+  "group-data-[popup-open]/split:pointer-events-none";
+const squareEndRadiusClassName: string = "rounded-e-none";
+const roundedEndClassName: string = "rounded-e";
+const ButtonGroupJoinValue: string = [
+  "shadow-[inset_0_0_0_1px_var(--cds-split-ring,transparent)] transition-[box-shadow] duration-fast ease-out",
+  "[&:not([data-disabled])]:hover:[--cds-split-ring:var(--cds-border)]",
+  "data-[popup-open]:[--cds-split-ring:var(--cds-border)]",
+  "[&:not([data-disabled])]:has-[[aria-pressed=true]]:[--cds-split-ring:var(--cds-border)]",
+  "[&_[data-cds-part=paint]]:p-(--cds-split-inset) [&_[data-cds-part=paint]]:bg-clip-content",
+].join(" ");
+const splitJoinedSegmentPaddingClassName: string =
+  "[&>[data-cds-segment]:first-child_[data-cds-part=paint]]:pe-0 [&>[data-cds-segment]:last-child_[data-cds-part=paint]]:ps-0";
+const ButtonGroupObservedElements: WeakSet<Document> = new WeakSet();
+function ButtonGroupDivider({ variant }: { variant: ButtonVariant }): React.ReactElement {
   useUiLocale();
-  let seamStyle: Dynamic = ButtonGroupSecondaryPrimaryDangerConfig[variant];
+  let seamStyle = ButtonGroupSecondaryPrimaryDangerConfig[variant];
   if (!seamStyle)
     return (
       <span aria-hidden={true} className={"w-px shrink-0 self-stretch"} />
     );
-  let seamOpacityClassName: Dynamic = variant === "secondary" ? "" : ButtonGroupLabel;
+  let seamOpacityClassName = variant === "secondary" ? "" : ButtonGroupLabel;
   return (
     <span
       aria-hidden={true}
@@ -72,19 +190,35 @@ function ButtonGroupLayout({
   "aria-label": ariaLabel,
   variant = "spaced",
   orientation = "horizontal",
-  size: size,
+  size,
   buttonVariant = "secondary",
-  className: className,
-  children: children,
+  className,
+  children,
   ...props
-}: Dynamic): Dynamic {
+}: ButtonGroupLayoutProps): React.ReactElement {
   useUiLocale();
-  let isJoined: Dynamic = variant === "joined",
-    childArray: Dynamic = reactButtonGroup.Children.toArray(children),
-    lastChildIndex: Dynamic = childArray.length - 1,
-    hasJoinedSeams: Dynamic = isJoined && lastChildIndex > 0,
-    optionsByPosition: Dynamic = (0, reactButtonGroup.useMemo)((): Dynamic => {
-      let state: Dynamic = {
+  let isJoined: boolean = variant === "joined",
+    childArray = React.Children.toArray(children),
+    lastChildIndex = childArray.length - 1,
+    hasJoinedSeams: boolean = isJoined && lastChildIndex > 0,
+    optionsByPosition: Record<
+      "start" | "middle" | "end",
+      {
+        size?: ControlSize;
+        buttonVariant?: ButtonVariant;
+        enforceVariant?: boolean;
+        joined?: "start" | "middle" | "end";
+      }
+    > = React.useMemo((): Record<
+      "start" | "middle" | "end",
+      {
+        size?: ControlSize;
+        buttonVariant?: ButtonVariant;
+        enforceVariant?: boolean;
+        joined?: "start" | "middle" | "end";
+      }
+    > => {
+      let state = {
         size: size,
         buttonVariant: buttonVariant,
         enforceVariant: isJoined,
@@ -125,18 +259,18 @@ function ButtonGroupLayout({
       )}
     >
       <TooltipGroup>
-        {childArray.map((childElement?: Dynamic, childIndex?: Dynamic): Dynamic => {
-          let segmentPosition: Dynamic =
+        {childArray.map((childElement, childIndex) => {
+          let segmentPosition: "start" | "middle" | "end" =
             childIndex === 0 ? "start" : childIndex === lastChildIndex ? "end" : "middle";
           return (() => {
-            const _Component = reactButtonGroup.Fragment;
+            const _Component = React.Fragment;
             const _props = {
               children: [
                 hasJoinedSeams && childIndex > 0 && (
                   <ButtonGroupDivider variant={buttonVariant} />
                 ),
                 <ButtonGroupOptionsContext.Provider
-                  value={optionsByPosition[segmentPosition]}
+                  value={optionsByPosition[segmentPosition] as unknown as GroupOption}
                 >
                   <div data-cds-segment={""} className={"contents"}>
                     {childElement}
@@ -144,7 +278,7 @@ function ButtonGroupLayout({
                 </ButtonGroupOptionsContext.Provider>,
               ],
             } as const;
-            const _key = (0, reactButtonGroup.isValidElement)(childElement)
+            const _key = React.isValidElement(childElement)
               ? childElement.key
               : childIndex;
             return <_Component key={_key} {..._props} />;
@@ -156,12 +290,12 @@ function ButtonGroupLayout({
 }
 function SplitButton({
   variant = "secondary",
-  size: size,
-  label: label,
-  icon: icon,
-  shortcut: shortcut,
+  size,
+  label,
+  icon,
+  shortcut,
   tooltip = false,
-  tooltipSide: tooltipSide,
+  tooltipSide,
   "aria-label": ariaLabel,
   "aria-expanded": ariaExpanded,
   "aria-haspopup": ariaHaspopup,
@@ -170,42 +304,42 @@ function SplitButton({
   onPrimaryClick: onPrimaryClick,
   onPrimaryPointerDown: onPrimaryPointerDown,
   onPrimaryMouseDown: onPrimaryMouseDown,
-  pressed: pressed,
-  menuLabel: menuLabel,
-  items: items,
+  pressed,
+  menuLabel,
+  items,
   disabled: isDisabled,
-  busy: busy,
-  status: status,
-  caretSize: caretSize,
-  side: side,
+  busy,
+  status,
+  caretSize,
+  side,
   align = "end",
-  collisionPadding: collisionPadding,
-  open: open,
-  onOpenChange: onOpenChange,
-  className: className,
-}: Dynamic): Dynamic {
+  collisionPadding,
+  open,
+  onOpenChange,
+  className,
+}: SplitButtonProps): React.ReactElement {
   useUiLocale();
-  let defaultMenuLabel: Dynamic = useLabel("moreOptions", "More options"),
-    resolvedMenuLabel: Dynamic = menuLabel ?? defaultMenuLabel,
-    density: Dynamic = useDensity(),
-    resolvedCaretSize: Dynamic = caretSize ?? menuCaretSize(density, size),
-    isCaretMuted: Dynamic =
+  let defaultMenuLabel = useLabel("moreOptions", "More options"),
+    resolvedMenuLabel = menuLabel ?? defaultMenuLabel,
+    density = useDensity(),
+    resolvedCaretSize = caretSize ?? menuCaretSize(density, size),
+    isCaretMuted: boolean =
       !isDisabled && (variant === "secondary" || variant === "ghost"),
-    [internalOpen, setInternalOpen]: Dynamic = (0, reactForSplitButton.useState)(false),
-    isOpen: Dynamic = open ?? internalOpen,
-    handleOpenChange: Dynamic = (nextOpen?: Dynamic): Dynamic => {
+    [internalOpen, setInternalOpen] = React.useState(false),
+    isOpen: boolean = open ?? internalOpen,
+    handleOpenChange = (nextOpen: boolean): void => {
       setInternalOpen(nextOpen);
       onOpenChange?.(nextOpen);
     },
-    hasStatus: Dynamic = status != null && status !== false,
-    isGhostWithLabel: Dynamic = variant === "ghost" && label !== undefined && !hasStatus,
-    isGhostIconOnly: Dynamic = variant === "ghost" && label === undefined && !hasStatus,
-    isGhostWithStatus: Dynamic = variant === "ghost" && hasStatus,
-    isGhostCompact: Dynamic = isGhostWithLabel || isGhostIconOnly,
-    iconPadding: Dynamic = buttonIconPadding(
+    hasStatus: boolean = status != null && status !== false,
+    isGhostWithLabel: boolean = variant === "ghost" && label !== undefined && !hasStatus,
+    isGhostIconOnly: boolean = variant === "ghost" && label === undefined && !hasStatus,
+    isGhostWithStatus: boolean = variant === "ghost" && hasStatus,
+    isGhostCompact: boolean = isGhostWithLabel || isGhostIconOnly,
+    iconPadding = buttonIconPadding(
       useButtonIconSize(size),
     ),
-    caretButtonStyle: Dynamic =
+    caretButtonStyle: DesignStyle | undefined =
       variant !== "ghost"
         ? ButtonGroupAspectRatioPaddingInlineMinWidthConfig
         : isGhostWithLabel
@@ -217,7 +351,7 @@ function SplitButton({
                 marginInlineStart: `calc(-1 * ${iconPadding})`,
               }
             : ButtonGroupWidthConfig,
-    primarySegment: Dynamic = (
+    primarySegment = (
       <div className={"contents"}>
         {label === undefined ? (<Button
             busy={busy}
@@ -309,7 +443,7 @@ function SplitButton({
         isGhostCompact
           ? {
               "--cds-split-inset": `min(calc(${iconPadding} / 2), calc(0.1875rem * var(--cds-rem-scale, 1)))`,
-            }
+            } as DesignStyle
           : undefined
       }
     >
@@ -345,16 +479,16 @@ function SplitButton({
     </ButtonGroupLayout>
   );
 }
-function isSingleRowFlex(element: Element): Dynamic {
-  let computedStyle: Dynamic = getComputedStyle(element);
+function isSingleRowFlex(element: Element): boolean {
+  let computedStyle = getComputedStyle(element);
   return (
     computedStyle.display.endsWith("flex") &&
     !computedStyle.flexDirection.startsWith("column") &&
     !computedStyle.flexWrap.startsWith("wrap")
   );
 }
-function elementInnerWidth(element: Element): Dynamic {
-  let computedStyle: Dynamic = getComputedStyle(element);
+function elementInnerWidth(element: Element): number {
+  let computedStyle = getComputedStyle(element);
   return (
     element.getBoundingClientRect().width -
     (Number.parseFloat(computedStyle.paddingLeft) || 0) -
@@ -364,10 +498,10 @@ function elementInnerWidth(element: Element): Dynamic {
   );
 }
 function flexRowWidth(
-  container?: Dynamic,
-  excludedElement?: Dynamic,
-  firstChildWidth?: Dynamic,
-): Dynamic {
+  container: Element,
+  excludedElement: Element,
+  firstChildWidth: number,
+): number {
   return (
     firstChildWidth +
     flexSiblingWidth(
@@ -378,14 +512,14 @@ function flexRowWidth(
   );
 }
 function flexSiblingWidth(
-  container?: Dynamic,
-  excludedElement?: Dynamic,
-  gap?: Dynamic,
-): Dynamic {
-  let index: Dynamic = 0;
-  for (let child of Array.from(container.children) as Dynamic) {
+  container: Element,
+  excludedElement: Element,
+  gap: number,
+): number {
+  let index = 0;
+  for (let child of Array.from(container.children)) {
     if (child === excludedElement || !isHtmlElement(child)) continue;
-    let childStyle: Dynamic = getComputedStyle(child);
+    let childStyle = getComputedStyle(child);
     if (
       childStyle.position === "absolute" ||
       childStyle.position === "fixed" ||
@@ -400,27 +534,27 @@ function flexSiblingWidth(
       index += child.getBoundingClientRect().width + gap;
       continue;
     }
-    let flexBasisWidth: Dynamic = parsePixelLength(childStyle.flexBasis),
-      attribute: Dynamic = child.getAttribute("style"),
-      cssText: Dynamic = child.style.cssText;
+    let flexBasisWidth = parsePixelLength(childStyle.flexBasis),
+      attribute = child.getAttribute("style"),
+      cssText = child.style.cssText;
     child.style.flex = "0 0 auto";
     child.style.width = "min-content";
-    let width: Dynamic = child.getBoundingClientRect().width;
+    let width = child.getBoundingClientRect().width;
     restoreFlexInlineStyle(child, attribute, cssText);
     index += Math.max(width, flexBasisWidth) + gap;
   }
   return index;
 }
 function restoreFlexInlineStyle(
-  element?: Dynamic,
-  originalStyleAttribute?: Dynamic,
-  originalCssText?: Dynamic,
-): Dynamic {
+  element: HTMLElement,
+  originalStyleAttribute: string | null,
+  originalCssText: string,
+): void {
   if (originalStyleAttribute === null) {
     element.removeAttribute("style");
     return;
   }
-  let cssText: Dynamic = element.style.cssText;
+  let cssText = element.style.cssText;
   if (!ButtonGroupObservedElements.has(element.ownerDocument)) {
     element.setAttribute("style", originalStyleAttribute);
     if (!(cssText !== originalCssText && element.style.cssText === cssText)) return;
@@ -428,27 +562,27 @@ function restoreFlexInlineStyle(
   }
   element.style.cssText = originalCssText;
 }
-function parsePixelLength(cssLength?: Dynamic): Dynamic {
-  return /^\d*\.?\d+px$/.test(cssLength) ? Number.parseFloat(cssLength) : 0;
+function parsePixelLength(cssLength?: string): number {
+  return /^\d*\.?\d+px$/.test(cssLength as string) ? Number.parseFloat(cssLength as string) : 0;
 }
-function flexContentBounds(container?: Dynamic): Dynamic {
-  let minLeft: Dynamic = Number.POSITIVE_INFINITY,
-    maxRight: Dynamic = Number.NEGATIVE_INFINITY;
-  for (let child of Array.from(container.children) as Dynamic) {
+function flexContentBounds(container: Element): number {
+  let minLeft = Number.POSITIVE_INFINITY,
+    maxRight = Number.NEGATIVE_INFINITY;
+  for (let child of Array.from(container.children)) {
     if (
       !isHtmlElement(child) &&
       !isSvgElement(child)
     )
       continue;
-    let position: Dynamic = getComputedStyle(child).position;
+    let position = getComputedStyle(child).position;
     if (position === "absolute" || position === "fixed") continue;
-    let bounds: Dynamic = child.getBoundingClientRect();
+    let bounds = child.getBoundingClientRect();
     (bounds.width <= 0 && bounds.height <= 0) ||
       ((minLeft = Math.min(minLeft, bounds.left)),
       (maxRight = Math.max(maxRight, bounds.right)));
   }
   if (maxRight < minLeft) return 0;
-  let containerStyle: Dynamic = getComputedStyle(container);
+  let containerStyle = getComputedStyle(container);
   return (
     maxRight -
     minLeft +
@@ -456,34 +590,34 @@ function flexContentBounds(container?: Dynamic): Dynamic {
     (Number.parseFloat(containerStyle.paddingRight) || 0)
   );
 }
-function ButtonGroup(groupProps?: Dynamic): Dynamic {
+function ButtonGroup(groupProps?: ButtonGroupLayoutProps): React.ReactElement {
   useUiLocale();
   let {
-      variant: variant = "spaced",
-      orientation: orientation = "horizontal",
-      children: children,
-      size: size,
-      buttonVariant: buttonVariant = "secondary",
-    }: Dynamic = groupProps,
-    isSpacedHorizontal: Dynamic = variant === "spaced" && orientation === "horizontal",
-    parsedChildren: Dynamic = (0, reactForButtonGroup.useMemo)(
-      (): Dynamic => (isSpacedHorizontal ? parseButtonGroupChildren(children) : null),
+      variant = "spaced",
+      orientation = "horizontal",
+      children,
+      size,
+      buttonVariant = "secondary",
+    } = groupProps!,
+    isSpacedHorizontal: boolean = variant === "spaced" && orientation === "horizontal",
+    parsedChildren: ParsedButtonGroupChildren = React.useMemo(
+      (): ParsedButtonGroupChildren => (isSpacedHorizontal ? parseButtonGroupChildren(children) : null),
       [isSpacedHorizontal, children],
     ),
-    isCollapsible: Dynamic = parsedChildren !== null && parsedChildren !== "unrecognised";
+    isCollapsible: boolean = parsedChildren !== null && parsedChildren !== "unrecognised";
   parsedChildren === "unrecognised" && undefined;
-  let containerRef: Dynamic = (0, reactForButtonGroup.useRef)(null),
-    [isCollapsed, setIsCollapsed]: Dynamic = (0, reactForButtonGroup.useState)(false),
-    expandedWidthRef: Dynamic = (0, reactForButtonGroup.useRef)(0);
-  useIsomorphicLayoutEffect((): Dynamic => {
+  let containerRef = React.useRef<HTMLSpanElement | null>(null),
+    [isCollapsed, setIsCollapsed] = React.useState(false),
+    expandedWidthRef = React.useRef(0);
+  useIsomorphicLayoutEffect((): (() => void) | void => {
     if (!isCollapsible) return;
-    let current: Dynamic = containerRef.current,
-      parentElement: Dynamic = current?.parentElement ?? null;
+    let current = containerRef.current,
+      parentElement = current?.parentElement ?? null;
     if (current === null || parentElement === null) return;
-    let ResizeObserverClass: Dynamic = getResizeObserver(parentElement);
+    let ResizeObserverClass = getResizeObserver(parentElement);
     if (ResizeObserverClass === undefined) return;
-    let checkOverflow: Dynamic = (): Dynamic => {
-      let availableWidth: Dynamic = elementInnerWidth(parentElement);
+    let checkOverflow = (): void => {
+      let availableWidth = elementInnerWidth(parentElement);
       if (availableWidth <= 0) return;
       if (!isSingleRowFlex(parentElement)) {
         isCollapsed && setIsCollapsed(false);
@@ -493,9 +627,9 @@ function ButtonGroup(groupProps?: Dynamic): Dynamic {
         availableWidth >= expandedWidthRef.current + 64 && setIsCollapsed(false);
         return;
       }
-      let firstSegment: Dynamic = current.firstElementChild;
+      let firstSegment = current.firstElementChild;
       if (!isHtmlElement(firstSegment)) return;
-      let requiredWidth: Dynamic = flexRowWidth(
+      let requiredWidth = flexRowWidth(
         parentElement,
         current,
         firstSegment.getBoundingClientRect().width,
@@ -504,15 +638,15 @@ function ButtonGroup(groupProps?: Dynamic): Dynamic {
       availableWidth < requiredWidth && setIsCollapsed(true);
     };
     checkOverflow();
-    let observer: Dynamic = new ResizeObserverClass(checkOverflow);
+    let observer = new ResizeObserverClass(checkOverflow);
     observer.observe(parentElement);
-    let firstElementChild: Dynamic = current.firstElementChild;
+    let firstElementChild = current.firstElementChild;
     isHtmlElement(firstElementChild) &&
       observer.observe(firstElementChild);
-    return (): Dynamic => observer.disconnect();
+    return (): void => observer.disconnect();
   }, [isCollapsible, isCollapsed]);
   if (!isSpacedHorizontal) return <ButtonGroupLayout {...groupProps} />;
-  let showsCollapsed: Dynamic = isCollapsible && isCollapsed;
+  let showsCollapsed: boolean = isCollapsible && isCollapsed;
   return (
     <span
       ref={containerRef}
@@ -521,65 +655,65 @@ function ButtonGroup(groupProps?: Dynamic): Dynamic {
       data-collapsed={showsCollapsed ? "" : undefined}
     >
       {showsCollapsed ? (<SplitButton
-          {...(parsedChildren.primary.iconOnly && parsedChildren.primary.icon !== undefined
+          {...((parsedChildren as ParsedButtonGroup).primary.iconOnly && (parsedChildren as ParsedButtonGroup).primary.icon !== undefined
             ? {
-                icon: parsedChildren.primary.icon,
-                "aria-label": parsedChildren.primary.label,
+                icon: (parsedChildren as ParsedButtonGroup).primary.icon,
+                "aria-label": (parsedChildren as ParsedButtonGroup).primary.label as string,
               }
             : {
-                label: parsedChildren.primary.label,
+                label: (parsedChildren as ParsedButtonGroup).primary.label,
               })}
-          variant={parsedChildren.primary.variant ?? buttonVariant}
+          variant={(parsedChildren as ParsedButtonGroup).primary.variant ?? buttonVariant}
           size={size}
-          pressed={parsedChildren.primary.pressed}
-          disabled={parsedChildren.primary.disabled}
-          onPrimaryClick={parsedChildren.primary.onClick}
-          items={parsedChildren.overflow}
-          className={groupProps.className}
+          pressed={(parsedChildren as ParsedButtonGroup).primary.pressed}
+          disabled={(parsedChildren as ParsedButtonGroup).primary.disabled}
+          onPrimaryClick={(parsedChildren as ParsedButtonGroup).primary.onClick}
+          items={(parsedChildren as ParsedButtonGroup).overflow}
+          className={groupProps!.className}
         />) : (<ButtonGroupLayout {...groupProps} />)}
     </span>
   );
 }
 function componentHasDisplayName(
-  element?: Dynamic,
-  displayName?: Dynamic,
-): Dynamic {
-  return element.type?.displayName === displayName;
+  element: React.ReactElement<unknown>,
+  displayName: string,
+): boolean {
+  return (element.type as { displayName?: string } | undefined)?.displayName === displayName;
 }
-function sameComponentType(element?: Dynamic, componentType?: Dynamic): Dynamic {
-  let displayName: Dynamic = element.type?.displayName;
+function sameComponentType(element: React.ReactElement<unknown>, componentType: { displayName?: string }): boolean {
+  let displayName = (element.type as { displayName?: string } | undefined)?.displayName;
   return element.type === componentType || (!!displayName && displayName === componentType.displayName);
 }
-function flattenReactFragments(children?: Dynamic): Dynamic {
-  return reactForButtonGroup.Children.toArray(children).flatMap(
-    (child?: Dynamic): Dynamic =>
-      (0, reactForButtonGroup.isValidElement)(child) &&
-      child.type === reactForButtonGroup.Fragment
-        ? reactForButtonGroup.Children.toArray(child.props.children)
+function flattenReactFragments(children?: React.ReactNode): React.ReactNode[] {
+  return React.Children.toArray(children).flatMap(
+    (child): React.ReactNode[] =>
+      React.isValidElement(child) &&
+      child.type === React.Fragment
+        ? React.Children.toArray((child.props as { children?: React.ReactNode }).children)
         : [child],
   );
 }
-function parseButtonGroupChildren(children?: Dynamic): Dynamic {
-  let flatChildren: Dynamic = flattenReactFragments(children);
+function parseButtonGroupChildren(children?: React.ReactNode): ParsedButtonGroupChildren {
+  let flatChildren = flattenReactFragments(children);
   if (flatChildren.length < 2) return null;
-  let items: Dynamic = [],
-    primaryButton: Dynamic = null;
-  for (let child of flatChildren as Dynamic) {
-    if (!(0, reactForButtonGroup.isValidElement)(child))
+  let items: MenuEntry[] = [],
+    primaryButton: ParsedPrimaryButton | null = null;
+  for (let child of flatChildren) {
+    if (!React.isValidElement(child))
       return "unrecognised";
     if (sameComponentType(child, Button_r)) {
-      let props: Dynamic = child.props;
+      let props = child.props as ParsedButtonProps;
       if ("href" in props && props.href !== undefined) return "unrecognised";
-      let iconName: Dynamic =
+      let iconName: string | undefined =
           typeof props.icon == "string" ? props.icon : undefined,
-        buttonLabel: Dynamic =
+        buttonLabel: React.ReactNode =
           props.iconOnly === true
             ? props["aria-label"]
             : typeof props.children == "string"
               ? props.children
               : null;
       if (buttonLabel === null) return "unrecognised";
-      let onClick: Dynamic = props.onClick;
+      let onClick = props.onClick;
       if (
         onClick === undefined ||
         props.type === "submit" ||
@@ -601,7 +735,7 @@ function parseButtonGroupChildren(children?: Dynamic): Dynamic {
             icon: iconName,
             label: buttonLabel,
             disabled: props.disabled,
-            onSelect: onClick,
+            onSelect: onClick as unknown as MenuEntry["onSelect"],
             shortcut: "shortcut" in props ? props.shortcut : undefined,
             ...(props.pressed !== undefined && {
               checked: props.pressed,
@@ -610,9 +744,9 @@ function parseButtonGroupChildren(children?: Dynamic): Dynamic {
             }),
           });
     } else if (componentHasDisplayName(child, "DropdownButton")) {
-      let props: Dynamic = child.props;
+      let props = child.props as ParsedButtonProps;
       if (!Array.isArray(props.items)) return "unrecognised";
-      let dropdownLabel: Dynamic =
+      let dropdownLabel: React.ReactNode =
         props.trigger === "label" || props.trigger === undefined
           ? typeof props.label == "string"
             ? props.label
@@ -629,12 +763,45 @@ function parseButtonGroupChildren(children?: Dynamic): Dynamic {
   }
   return primaryButton === null ||
     (primaryButton.disabled === true &&
-      items.some((item?: Dynamic): Dynamic => item.disabled !== true))
+      items.some((item) => item.disabled !== true))
     ? null
     : {
         primary: primaryButton,
         overflow: items,
       };
+}
+/** 保留给调用方在各自初始化阶段调用。 */
+function initializeButtonGroup(): void {
+  initializeClassNames();
+  initializeCdsRoot();
+  initializeTooltipTooltip();
+  initializeButtonButton();
+}
+/** 保留给调用方在各自初始化阶段调用。 */
+function initializeSplitButton(): void {
+  initializeClassNames();
+  initializeLabelsProviderContext();
+  initializeCdsRoot();
+  initializeIconSizeMetrics();
+  initializeButtonButton();
+  initializeMenuComponents();
+  initializeButtonGroup();
+  initializeNpm_clsx_xh();
+}
+/** 保留给调用方在各自初始化阶段调用。 */
+function initializeButtonGroupObserver(): void {
+  initializeXmlNamespaceUris();
+}
+/** 保留给调用方在各自初始化阶段调用。 */
+function initializeButtonGroupComponent(): void {
+  initializeHooksLayoutEffect();
+  initializeXmlNamespaceUris();
+  initializeTooltipTriggerPlaceholder();
+  initializeButtonButton();
+  initializeButtonGroupObserver();
+  initializeButtonGroup();
+  initializeSplitButton();
+  (ButtonGroup as React.FC<ButtonGroupLayoutProps>).displayName = "ButtonGroup";
 }
 export {
   ButtonGroup,
@@ -679,132 +846,3 @@ export {
   sameComponentType,
   SplitButton,
 };
-export function installCdsButtonGroup(): () => void {
-  return () => {
-    initializeButtonGroup = initializeOnce((): Dynamic => {
-      "use client";
-
-      initializeClassNames();
-      initializeCdsRoot();
-      initializeTooltipTooltip();
-      initializeButtonButton();
-      reactButtonGroup = toModuleNamespace(
-        load_react(),
-      );
-      jsxButtonGroup = toModuleNamespace(
-        load_react_jsx_runtime(),
-      );
-      ButtonGroupClassNames =
-        "after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:[box-shadow:inset_0_0_0_1px_var(--cds-fill-secondary-ring)]";
-      ButtonGroupSecondaryPrimaryDangerConfig = {
-        secondary: {
-          seam: "bg-fill-secondary",
-          line: "bg-border",
-        },
-        primary: {
-          seam: "bg-fill-primary",
-          line: "bg-[var(--cds-on-primary)] opacity-25",
-        },
-        danger: {
-          seam: "bg-fill-danger",
-          line: "bg-[var(--cds-on-danger)] opacity-25",
-        },
-        brand: {
-          seam: "bg-fill-brand",
-          line: "bg-[var(--cds-on-brand)] opacity-25",
-        },
-      };
-      buttonGroupJoinClasses =
-        "[[data-cds-segment]:hover+&>[data-cds-seam-line]]:opacity-0 [&:has(+[data-cds-segment]:hover)>[data-cds-seam-line]]:opacity-0 [[data-cds-segment]:has([aria-haspopup][aria-expanded=true])+&>[data-cds-seam-line]]:opacity-0 [&:has(+[data-cds-segment]_[aria-haspopup][aria-expanded=true])>[data-cds-seam-line]]:opacity-0 [[data-cds-segment]:has([aria-pressed=true])+&>[data-cds-seam-line]]:opacity-0 [&:has(+[data-cds-segment]_[aria-pressed=true])>[data-cds-seam-line]]:opacity-0";
-      ButtonGroupLabel =
-        "[[data-cds-segment]:has(:disabled:not([aria-busy]))+&:has(+[data-cds-segment]_:disabled:not([aria-busy]))]:opacity-disabled";
-    });
-    initializeSplitButton = initializeOnce((): Dynamic => {
-      "use client";
-
-      initializeClassNames();
-      initializeLabelsProviderContext();
-      initializeCdsRoot();
-      initializeIconSizeMetrics();
-      initializeButtonButton();
-      initializeMenuComponents();
-      initializeButtonGroup();
-      reactForSplitButton = toModuleNamespace(
-        load_react(),
-      );
-      initializeNpm_clsx_xh();
-      jsxForSplitButton = toModuleNamespace(
-        load_react_jsx_runtime(),
-      );
-      ButtonGroupAspectRatioPaddingInlineMinWidthConfig = {
-        get aspectRatio() { return uiMessage("canvas.group.auto"); },
-        paddingInline: 4,
-        minWidth: 0,
-      };
-      ButtonGroupWidthConfig = {
-        ...ButtonGroupAspectRatioPaddingInlineMinWidthConfig,
-        width: "auto",
-      };
-      ButtonGroupPaddingInlineEndConfig = {
-        paddingInlineEnd: 5,
-      };
-      splitLabelShrinkClassName = "min-w-0 shrink";
-      splitStatusPaddingStyle = {
-        paddingInlineEnd: 4,
-      };
-      ButtonGroupPrimarySecondaryGhostConfig = {
-        primary: "peer-hover/slot:bg-fill-primary-hover",
-        secondary: "peer-hover/slot:bg-fill-secondary-hover",
-        ghost: "peer-hover/slot:bg-fill-ghost-hover",
-        danger: "peer-hover/slot:bg-fill-danger-hover",
-        brand: "peer-hover/slot:bg-fill-brand-hover",
-      };
-      splitStatusTransitionClassName = "transition-colors duration-fast ease-out";
-      PeerDisabledNotAriaBusySlotOpacityDisabledValue =
-        "peer-[:disabled:not([aria-busy])]/slot:opacity-disabled";
-      ButtonGroupPaddingInlineStartConfig = {
-        ...ButtonGroupWidthConfig,
-        paddingInlineStart: 0,
-      };
-      splitSeparatorHitAreaClassName =
-        "after:absolute after:inset-y-0 after:start-0 after:-end-2 after:content-['']";
-      splitCaretGhostHitAreaClassName =
-        "pointer-events-none after:pointer-events-auto after:start-[calc(var(--cds-split-caret-tuck)-1px)] after:-end-[calc(3px+var(--cds-split-caret-tuck))]";
-      GroupDataPopupOpenSplitPointerEventsNoneValue =
-        "group-data-[popup-open]/split:pointer-events-none";
-      squareEndRadiusClassName = "rounded-e-none";
-      roundedEndClassName = "rounded-e";
-      ButtonGroupJoinValue = [
-        "shadow-[inset_0_0_0_1px_var(--cds-split-ring,transparent)] transition-[box-shadow] duration-fast ease-out",
-        "[&:not([data-disabled])]:hover:[--cds-split-ring:var(--cds-border)]",
-        "data-[popup-open]:[--cds-split-ring:var(--cds-border)]",
-        "[&:not([data-disabled])]:has-[[aria-pressed=true]]:[--cds-split-ring:var(--cds-border)]",
-        "[&_[data-cds-part=paint]]:p-(--cds-split-inset) [&_[data-cds-part=paint]]:bg-clip-content",
-      ].join(" ");
-      splitJoinedSegmentPaddingClassName =
-        "[&>[data-cds-segment]:first-child_[data-cds-part=paint]]:pe-0 [&>[data-cds-segment]:last-child_[data-cds-part=paint]]:ps-0";
-    });
-    initializeButtonGroupObserver = initializeOnce((): Dynamic => {
-      initializeXmlNamespaceUris();
-      ButtonGroupObservedElements = new WeakSet();
-    });
-    initializeButtonGroupComponent = initializeOnce((): Dynamic => {
-      "use client";
-
-      initializeHooksLayoutEffect();
-      initializeXmlNamespaceUris();
-      initializeTooltipTriggerPlaceholder();
-      initializeButtonButton();
-      initializeButtonGroupObserver();
-      initializeButtonGroup();
-      initializeSplitButton();
-      reactForButtonGroup = toModuleNamespace(
-        load_react(),
-      );
-      jsxForButtonGroup = toModuleNamespace(
-        load_react_jsx_runtime(),
-      );
-      (ButtonGroup as Dynamic).displayName = "ButtonGroup";
-    });
-  };
-}

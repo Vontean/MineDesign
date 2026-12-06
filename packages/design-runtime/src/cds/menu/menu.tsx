@@ -27,8 +27,9 @@ import type {
   PassivePopupTransform,
   SearchKeyEvent,
 } from "../../contracts/ui";
-import type * as React from "react";
-/** Restored application module; prepare first, initialize in original order. */
+import * as React from "react";
+import * as jsxMenuMenu from "react/jsx-runtime";
+import * as jsxForContextMenu from "react/jsx-runtime";
 import { Button, initializeButtonButton, useButtonGroupOptions } from "../button/button";
 import { CheckboxVisual, initializeComponentsCheckbox } from "../components/checkbox";
 import { CollisionPaddingProvider, ComponentsIconContext, Icon, IconRenderer, initializeIconSizeMetrics, initializeIconContext } from "../components/icon";
@@ -57,62 +58,24 @@ import { getControlSizeRank, initializeCdsRoot, useCdsWindow, useDensity, useOve
 import { initializeThemeSurfaces, surfaceBackgroundTokens, virtualTriggerAnchor } from "../theme/surfaces";
 import { DisabledReasonDescription, hasDisabledReason, initializeTooltipDisabledReason } from "../tooltip/disabled-reason";
 import { DisabledReasonTooltip, initializeTooltipTooltip, Tooltip, TooltipImplProvider } from "../tooltip/tooltip";
-import { initializeNpm__base_ui_react_BXe, initializeNpm__base_ui_react_jhe, initializeNpm__base_ui_react_jj, initializeNpm_clsx_xh, load_react, load_react_jsx_runtime, npm_clsx_Ea, npm_ContextMenu_Ex, npm_Menu_La, npm_Menubar_yye as R_npm_Menubar_yye } from "../../dependencies";
-import { initializeOnce, toModuleNamespace } from "../../module-helpers";
+import { initializeNpm__base_ui_react_BXe, initializeNpm__base_ui_react_jhe, initializeNpm__base_ui_react_jj, initializeNpm_clsx_xh, npm_clsx_Ea, npm_ContextMenu_Ex, npm_Menu_La, npm_Menubar_yye as R_npm_Menubar_yye } from "../../dependencies";
 
-var noImeTimestamp: number;
-var MenuMenuAlias: number;
-var MenuMenuObservedElements: WeakSet<Event>;
-var MenuMenuInsertParagraphInsertLineBreakSet: Set<string>;
-var MenuMenuBeforeinputKeydownKeyupValues: string[];
-var initializeMenuMenu: () => void;
-var jsxMenuMenu: typeof import("react/jsx-runtime");
-var initializeMenuJsxRuntime: () => void;
-var initializeMenuStableCallback: () => void;
-var reactMenuMenu: typeof React;
-var initializeMenuReactNamespace: () => void;
-var reactForMenuSubmenu: typeof React;
-var jsxForContextMenu: typeof import("react/jsx-runtime");
-var MenuMenuPattern: RegExp;
-var MenuPopup: ForwardComponent<HTMLDivElement, MenuPopupProps>;
-var MenuSheetCapablePopup: ForwardComponent<HTMLDivElement, MenuPopupProps>;
-var MenuItem: ForwardComponent<HTMLDivElement, MenuItemProps>;
-var MenuSubmenuTrigger: ForwardComponent<
-  HTMLDivElement,
-  MenuSubmenuTriggerProps
->;
-var MenuMenuClassNames: string;
-var MenuTriggerButton: ForwardComponent<
-  HTMLButtonElement,
-  MenuTriggerButtonProps
->;
-var MenuMenuConstant: number;
-var MenuMenuWidthHeightConfig: {
-  width: number;
-  height: number;
-};
-var DataHighlightedTabindex0Value: string;
-var MenuBar: ForwardComponent<
-  HTMLDivElement,
-  import("@base-ui/react/menubar").Menubar.Props
->;
-var MenuMenuAssignValue: typeof Menu & {
-  Root: typeof MenuRoot;
-  Bar: typeof MenuBar;
-  Trigger: typeof import("@base-ui/react/menu").Menu.Trigger;
-  TriggerButton: typeof MenuTriggerButton;
-  Popup: typeof MenuPopup;
-  Item: typeof MenuItem;
-  Separator: typeof MenuSeparator;
-  Group: typeof import("@base-ui/react/menu").Menu.Group;
-  GroupLabel: typeof MenuGroupLabel;
-  Header: typeof MenuHeader;
-  Submenu: typeof MenuSubmenu;
-  SubmenuTrigger: typeof MenuSubmenuTrigger;
-  SearchablePopup: typeof MenuSearchablePopup;
-  PendingList: typeof MenuPendingList;
-};
-var initializeMenuComponents: () => void;
+let noImeTimestamp: number = -1e8;
+let MenuMenuAlias: number = noImeTimestamp;
+const MenuMenuObservedElements: WeakSet<Event> = new WeakSet();
+const MenuMenuInsertParagraphInsertLineBreakSet: Set<string> = new Set([
+  "insertParagraph",
+  "insertLineBreak",
+]);
+const MenuMenuBeforeinputKeydownKeyupValues: string[] = [
+  "beforeinput",
+  "keydown",
+  "keyup",
+  "compositionstart",
+  "focusout",
+];
+const reactMenuMenu = React;
+const reactForMenuSubmenu = React;
 function isAppleWebKit(): boolean {
   return typeof window === "undefined"
     ? false
@@ -1599,563 +1562,550 @@ export {
   useMenuItemText,
   useSearchMenuFocus,
 };
-export function installCdsMenuMenu(): () => void {
-  return () => {
-    initializeMenuMenu = initializeOnce(() => {
-      noImeTimestamp = -1e8;
-      MenuMenuAlias = noImeTimestamp;
-      MenuMenuObservedElements = new WeakSet();
-      MenuMenuInsertParagraphInsertLineBreakSet = new Set([
-        "insertParagraph",
-        "insertLineBreak",
-      ]);
-      MenuMenuBeforeinputKeydownKeyupValues = [
-        "beforeinput",
-        "keydown",
-        "keyup",
-        "compositionstart",
-        "focusout",
-      ];
-    });
-    initializeMenuJsxRuntime = initializeOnce(() => {
-      "use client";
-
-      initializeTooltipTooltip();
-      initializeMenuConfiguration();
-      initializeMenuPassiveOpenGate();
-      initializeParentMenuContext();
-      jsxMenuMenu = toModuleNamespace(
-        load_react_jsx_runtime(),
-      );
-    });
-    initializeMenuStableCallback = initializeOnce(() => {
-      initializeHooksStableCallback();
-    });
-    initializeMenuReactNamespace = initializeOnce(() => {
-      "use client";
-
-      initializeHooksLayoutEffect();
-      reactMenuMenu = toModuleNamespace(load_react());
-    });
-    initializeMenuComponents = initializeOnce(() => {
-      "use client";
-
-      initializeHooksMediaQuery();
-      initializeHooksLayoutEffect();
-      initializeClassNames();
-      initializeLinkRouter();
-      initializeCdsRoot();
-      initializeHooksStableCallback();
-      initializeOverlaysLayers();
-      initializeStableCallbackReact();
-      initializeMenuPopupInteractiveSelector();
-      initializeXmlNamespaceUris();
-      initializeActivityVisibilityContext();
-      initializeDomRefComposition();
-      initializeRootFontSizeHooks();
-      initializeIconSizeMetrics();
-      initializeIconContext();
-      initializeComponentsShortcut();
-      initializeTooltipDisabledReason();
-      initializeTooltipTooltip();
-      initializeButtonButton();
-      initializeComponentsSkeleton();
-      initializeThemeSurfaces();
-      initializeOverlaysImperativeHandle();
-      initializeSheetsPresentation();
-      initializeSheetsPopupStack();
-      initializeOverlaysBackdrop();
-      initializeMenuMenu();
-      initializeComponentsCheckbox();
-      initializeComponentsTextInput();
-      initializeMenuConfiguration();
-      initializeScrollAreaElementCache();
-      initializeSheetsScrollArea();
-      initializeMenuPopup();
-      initializeMenuPassiveOpenGate();
-      initializeMenuItemStyles();
-      initializeParentMenuContext();
-      initializeMenuJsxRuntime();
-      initializeMenuPopupElementComponent();
-      initializeMenuStableCallback();
-      initializeSheetsMenuPopup();
-      initializeMenuReactNamespace();
-      reactForMenuSubmenu = toModuleNamespace(
-        load_react(),
-      );
-      initializeNpm_clsx_xh();
-      jsxForContextMenu = toModuleNamespace(
-        load_react_jsx_runtime(),
-      );
-      initializeNpm__base_ui_react_jhe();
-      initializeNpm__base_ui_react_jj();
-      initializeNpm__base_ui_react_BXe();
-      MenuMenuPattern = /^\d+$/;
-      MenuPopup = (0, reactForMenuSubmenu.forwardRef)<
-        HTMLDivElement,
-        MenuPopupProps
-      >(
-        (
-          {
-            align = "start",
-            stableWhileOpen = false,
-            "data-cds": dataCds = "Menu",
-            ...props
-          }: MenuPopupProps,
-          forwardedRef: React.ForwardedRef<HTMLDivElement>,
-        ): React.ReactElement => {
-          let state = {
-              align: align,
-              stableWhileOpen: stableWhileOpen,
-              "data-cds": dataCds,
-              ...props,
-            },
-            isInsideSheet = isInsideSheetPopup(),
-            inlinePopup = MenuPopupContent(state, forwardedRef, !isInsideSheet, false);
-          return isInsideSheet ? (
-            <MenuSheetCapablePopup {...state} ref={forwardedRef} />
-          ) : (
-            inlinePopup
-          );
+  const MenuMenuPattern = /^\d+$/;
+  const MenuPopup = React.forwardRef<
+    HTMLDivElement,
+    MenuPopupProps
+  >(
+    (
+      {
+        align = "start",
+        stableWhileOpen = false,
+        "data-cds": dataCds = "Menu",
+        ...props
+      }: MenuPopupProps,
+      forwardedRef: React.ForwardedRef<HTMLDivElement>,
+    ): React.ReactElement => {
+      let state = {
+          align: align,
+          stableWhileOpen: stableWhileOpen,
+          "data-cds": dataCds,
+          ...props,
         },
+        isInsideSheet = isInsideSheetPopup(),
+        inlinePopup = MenuPopupContent(state, forwardedRef, !isInsideSheet, false);
+      return isInsideSheet ? (
+        <MenuSheetCapablePopup {...state} ref={forwardedRef} />
+      ) : (
+        inlinePopup
       );
-      MenuPopup.displayName = "Menu.Popup";
-      MenuSheetCapablePopup = (0, reactForMenuSubmenu.forwardRef)<
-        HTMLDivElement,
-        MenuPopupProps
-      >(
-        (
-          menuProps: MenuPopupProps,
-          forwardedRef: React.ForwardedRef<HTMLDivElement>,
-        ): React.ReactElement => {
-          let SheetParts = useAvailableSheetParts(),
-            { pending: isSheetPending } = useSheetState(),
-            menuRoot = (0, reactForMenuSubmenu.useContext)(MenuRootContext),
-            overlayKind: OverlayKind =
-              (0, reactForMenuSubmenu.useContext)(
-                MenuConfigurationContext,
-              ) && menuRoot === null
-                ? "contextmenu"
-                : "menu",
-            inlinePopup = MenuPopupContent(
-              menuProps,
-              forwardedRef,
-              SheetParts === null,
-              SheetParts === null && isSheetPending,
-            );
-          return SheetParts !== null ? (
-            <SheetParts.MenuSheetPopup {...menuProps} ref={forwardedRef} />
-          ) : (
-            <jsxForContextMenu.Fragment>
-              {inlinePopup}
-              {isSheetPending && menuRoot === null ? (<OverlayBackdrop kind={overlayKind} />) : (null)}
-            </jsxForContextMenu.Fragment>
-          );
-        },
-      );
-      MenuSheetCapablePopup.displayName = "MenuSheetCapablePopup";
-      MenuItem = (0, reactForMenuSubmenu.forwardRef)<HTMLDivElement, MenuItemProps>(
-        (
-          {
-            variant: variant,
-            icon: icon,
-            shortcut: shortcut,
-            checked: checked,
-            checkedRole: checkedRole,
-            checkPosition: checkPosition,
-            indicator = "check",
-            indeterminate: indeterminate,
-            hint: hint,
-            description: description,
-            disabledReason: disabledReason,
-            href: href,
-            routerOptions: routerOptions,
-            target: target,
-            rel: rel,
-            download: download,
-            keepOpen: keepOpen,
-            focusesNothing: focusesNothing,
-            leading: leading,
-            trailing: trailing,
-            className: className,
-            children: children,
-            ...props
-          }: MenuItemProps,
-          forwardedRef: React.ForwardedRef<HTMLDivElement>,
-        ): React.ReactElement => {
-          let isCheckboxIndicator = indicator === "checkbox",
-            checkedState = isCheckboxIndicator
-              ? href !== undefined
-                ? undefined
-                : (checked ?? false)
-              : checked,
-            effectiveCheckedRole = isCheckboxIndicator ? "checkbox" : (checkedRole ?? "checkbox"),
-            effectiveCheckPosition = checkPosition ?? (isCheckboxIndicator ? "leading" : "trailing"),
-            isAppleKeyboard = useAppleKeyboard(),
-            descriptionId = (0, reactForMenuSubmenu.useId)(),
-            {
-              label: label,
-              labelSpanRef: labelSpanRef,
-              rowRef: rowRef,
-            } = useMenuItemText(children, props.label),
-            mergedRef = useMergedRefs(forwardedRef, rowRef),
-            isDisabledWithReason =
-              props.disabled === true &&
-              hasDisabledReason(disabledReason),
-            state = {
-              "aria-keyshortcuts": shortcut
-                ? parseSingleShortcut(shortcut as string, isAppleKeyboard)
-                : undefined,
-              "data-cds-icon-row":
-                icon !== undefined &&
-                !(checkedState !== undefined && effectiveCheckPosition === "leading")
-                  ? ""
-                  : undefined,
-              [CdsFocusesNothingAttribute]: focusesNothing
-                ? ""
-                : undefined,
-              ...props,
-              label: label,
-              "aria-describedby":
-                [isDisabledWithReason ? descriptionId : undefined, props["aria-describedby"]]
-                  .filter(Boolean)
-                  .join(" ") || undefined,
-            },
-            passiveOpenHandlers = usePassiveOpenHandlers(),
-            wrapWithDisabledReason = (element: React.ReactElement): React.ReactElement =>
-              disabledReason === undefined ? (
-                element
-              ) : (
-                <Tooltip
-                  content={isDisabledWithReason ? disabledReason : undefined}
-                  side={"right"}
-                  multiline={true}
-                  closeOnClick={false}
-                >
-                  <div role={"none"}>
-                    {element}
-                    <DisabledReasonDescription
-                      id={descriptionId}
-                      reason={isDisabledWithReason ? disabledReason : undefined}
-                    />
-                  </div>
-                </Tooltip>
-              ),
-            linkProps = useLinkProps({
-              href: href,
-              routerOptions: routerOptions,
-              target: target,
-              rel: rel,
-              download: download,
-              ...pickRouterOptions(props),
-            }),
-            itemClassName = cn(
-              menuItemVariants({
-                variant: variant,
-              }),
-              description ? `${MenuItemStylesClassNames} ` : "",
-              className,
-            ),
-            checkIndicator = checkedState !== undefined && (
-              <span
-                className={npm_clsx_Ea(
-                  "flex size-icon shrink-0 items-center justify-center",
-                  effectiveCheckPosition === "trailing" && !hint && !shortcut && "-mr-1",
-                  !!(effectiveCheckPosition === "trailing" && shortcut && !hint) &&
-                    "pointer-coarse:-mr-1",
-                  isCheckboxIndicator &&
-                    effectiveCheckPosition === "leading" &&
-                    "-ml-1 group-has-[[data-cds-icon-row]]/menu-popup:ml-0",
-                )}
-                style={
-                  isCheckboxIndicator
-                    ? undefined
-                    : {
-                        color: "var(--cds-fill-accent)",
-                      }
-                }
-              >
-                {isCheckboxIndicator ? (<span data-size={"xs"} className={"flex shrink-0"}>
-                    <CheckboxVisual
-                      checked={checkedState}
-                      indeterminate={indeterminate}
-                    />
-                  </span>) : (checkedState && (<Icon name={"Check"} size={"auto"} bold={true} />))}
-              </span>
-            ),
-            itemContent = (
-              <jsxForContextMenu.Fragment>
-                {leading}
-                {effectiveCheckPosition === "leading" && (checkIndicator)}
-                {icon !== undefined && (<IconRenderer icon={icon} />)}
-                {description ? (<span className={"flex min-w-0 flex-1 flex-col"}>
-                    <span ref={labelSpanRef} className={"truncate"}>
-                      {children}
-                    </span>
-                    <span
-                      className={
-                        "truncate py-[0.125em] -my-[0.125em] text-footnote text-muted group-data-[highlighted]/menu-danger:text-on-danger"
-                      }
-                    >
-                      {description}
-                    </span>
-                  </span>) : (<span ref={labelSpanRef} className={"min-w-0 flex-1 truncate"}>
-                    {children}
-                  </span>)}
-                {!!(
-                  trailing ||
-                  (checkedState !== undefined && effectiveCheckPosition === "trailing") ||
-                  hint ||
-                  shortcut
-                ) && (<span
-                    className={npm_clsx_Ea(
-                      "ml-md flex shrink-0 items-center gap-xs",
-                      !!(
-                        shortcut &&
-                        !trailing &&
-                        !(checkedState !== undefined && effectiveCheckPosition === "trailing") &&
-                        !hint
-                      ) && "pointer-coarse:hidden",
-                    )}
-                  >
-                    {trailing}
-                    {effectiveCheckPosition === "trailing" && (checkIndicator)}
-                    {hint && (<span
-                        className={`max-w-[160px] shrink-0 truncate py-[0.125em] -my-[0.125em] text-footnote text-muted group-data-[highlighted]/menu-danger:text-on-danger ${menuShortcutClassName(hint)}`}
-                      >
-                        {hint}
-                      </span>)}
-                    {shortcut && (<MenuShortcut keys={shortcut} />)}
-                  </span>)}
-              </jsxForContextMenu.Fragment>
-            );
-          if (href !== undefined) {
-            let anchorItemProps = omitRouterOptions(state);
-            return wrapWithDisabledReason(
-              <npm_Menu_La.Item
-                ref={mergedRef}
-                {...anchorItemProps}
-                {...passiveOpenHandlers}
-                closeOnClick={keepOpen ? false : undefined}
-                className={itemClassName}
-                render={<a {...linkProps} />}
-              >
-                {itemContent}
-              </npm_Menu_La.Item>,
-            );
-          }
-          return wrapWithDisabledReason(
-            checkedState !== undefined ? (
-              effectiveCheckedRole === "radio" ? (
-                <npm_Menu_La.Item
-                  ref={mergedRef}
-                  {...state}
-                  {...passiveOpenHandlers}
-                  role={"menuitemradio"}
-                  aria-checked={checkedState}
-                  closeOnClick={keepOpen ? false : undefined}
-                  className={itemClassName}
-                >
-                  {itemContent}
-                </npm_Menu_La.Item>
-              ) : (
-                <npm_Menu_La.CheckboxItem
-                  ref={mergedRef}
-                  {...state}
-                  {...(isCheckboxIndicator && indeterminate
-                    ? {
-                        "aria-checked": "mixed",
-                      }
-                    : {})}
-                  {...passiveOpenHandlers}
-                  checked={checkedState}
-                  closeOnClick={isCheckboxIndicator ? false : !keepOpen}
-                  className={itemClassName}
-                >
-                  {itemContent}
-                </npm_Menu_La.CheckboxItem>
-              )
-            ) : (
-              <npm_Menu_La.Item
-                ref={mergedRef}
-                {...state}
-                {...passiveOpenHandlers}
-                closeOnClick={keepOpen ? false : undefined}
-                className={itemClassName}
-              >
-                {itemContent}
-              </npm_Menu_La.Item>
-            ),
-          );
-        },
-      );
-      MenuItem.displayName = "Menu.Item";
-      MenuSubmenuTrigger = (0, reactForMenuSubmenu.forwardRef)<
-        HTMLDivElement,
-        MenuSubmenuTriggerProps
-      >(
-        (
-          {
-            icon: icon,
-            leading: leading,
-            hint: hint,
-            trailing: trailing,
-            className: className,
-            children: children,
-            openOnHover: openOnHover,
-            ...props
-          }: MenuSubmenuTriggerProps,
-          forwardedRef: React.ForwardedRef<HTMLDivElement>,
-        ): React.ReactElement => {
-          let menuRoot = (0, reactForMenuSubmenu.useContext)(MenuRootContext),
-            isSheet = useIsSheet(),
-            passiveOpenHandlers = usePassiveOpenHandlers(),
-            {
-              label: label,
-              labelSpanRef: labelSpanRef,
-              rowRef: rowRef,
-            } = useMenuItemText(children, props.label),
-            mergedRef = useMergedRefs(
-              menuRoot?.setTriggerNode,
-              forwardedRef,
-              rowRef,
-            ),
-            stashLabel = menuRoot?.stashLabel;
-          useIsomorphicLayoutEffect(() => {
-            isSheet && stashLabel?.(children);
-          }, [isSheet, stashLabel, children]);
-          return (
-            <npm_Menu_La.SubmenuTrigger
-              ref={mergedRef}
-              data-cds-icon-row={icon !== undefined ? "" : undefined}
-              {...props}
-              label={label}
-              {...passiveOpenHandlers}
-              openOnHover={isSheet ? false : openOnHover}
-              className={cn(
-                menuItemVariants({
-                  variant: "default",
-                }),
-                "justify-between data-[popup-open]:bg-fill-ghost-hover",
-                className,
-              )}
-            >
-              {leading}
-              {icon !== undefined && (<IconRenderer icon={icon} />)}
-              <span ref={labelSpanRef} className={"min-w-0 flex-1 truncate"}>
-                {children}
-              </span>
-              {trailing || hint ? (<span className={"ml-md flex shrink-0 items-center gap-xs"}>
-                  {trailing}
-                  {hint && (<span
-                      className={`max-w-[160px] shrink-0 truncate py-[0.125em] -my-[0.125em] text-footnote text-muted ${menuShortcutClassName(hint)}`}
-                    >
-                      {hint}
-                    </span>)}
-                  <Icon
-                    name={"CaretRight"}
-                    size={"sm"}
-                    className={"-mr-1 shrink-0 text-muted"}
-                  />
-                </span>) : (<Icon
-                  name={"CaretRight"}
-                  size={"sm"}
-                  className={"-mr-1 shrink-0 text-muted"}
-                />)}
-            </npm_Menu_La.SubmenuTrigger>
-          );
-        },
-      );
-      MenuSubmenuTrigger.displayName = "Menu.SubmenuTrigger";
-      (MenuSubmenu as React.FC<MenuSubmenuProps>).displayName = "Menu.Submenu";
-      (MenuSeparator as React.FC<{}>).displayName = "Menu.Separator";
-      MenuMenuClassNames =
-        "compact:px-2 comfortable:px-2.5 py-1 text-footnote font-medium text-muted";
-      (
-        MenuHeader as React.FC<
-          React.PropsWithChildren<{
-            className?: string;
-          }>
-        >
-      ).displayName = "Menu.Header";
-      (
-        MenuGroupLabel as React.FC<
-          React.PropsWithChildren<{
-            className?: string;
-          }>
-        >
-      ).displayName = "Menu.GroupLabel";
-      (Menu as React.FC<MenuProps>).displayName = "Menu";
-      (MenuRoot as React.FC<MenuRootProps>).displayName = "Menu.Root";
-      MenuTriggerButton = (0, reactForMenuSubmenu.forwardRef)<
-        HTMLButtonElement,
-        MenuTriggerButtonProps
-      >(function (
-        { children: children, id: id, ...props }: MenuTriggerButtonProps,
-        forwardedRef: React.ForwardedRef<HTMLButtonElement>,
-      ): React.ReactElement {
-        return (
-          <npm_Menu_La.Trigger
-            id={id}
-            disabled={props.disabled || props.busy}
-            render={
-              <Button ref={forwardedRef} {...props}>
-                {children}
-                <MenuCaret size={props.size} />
-              </Button>
-            }
-          />
+    },
+  );
+  MenuPopup.displayName = "Menu.Popup";
+  const MenuSheetCapablePopup = React.forwardRef<
+    HTMLDivElement,
+    MenuPopupProps
+  >(
+    (
+      menuProps: MenuPopupProps,
+      forwardedRef: React.ForwardedRef<HTMLDivElement>,
+    ): React.ReactElement => {
+      let SheetParts = useAvailableSheetParts(),
+        { pending: isSheetPending } = useSheetState(),
+        menuRoot = React.useContext(MenuRootContext),
+        overlayKind: OverlayKind =
+          React.useContext(
+            MenuConfigurationContext,
+          ) && menuRoot === null
+            ? "contextmenu"
+            : "menu",
+        inlinePopup = MenuPopupContent(
+          menuProps,
+          forwardedRef,
+          SheetParts === null,
+          SheetParts === null && isSheetPending,
         );
-      });
-      MenuTriggerButton.displayName = "Menu.TriggerButton";
-      (MenuSearchablePopup as React.FC<MenuSearchProps>).displayName =
-        "Menu.SearchablePopup";
-      MenuMenuConstant = 20;
-      MenuMenuWidthHeightConfig = {
-        width: 0,
-        height: 0,
-      };
-      DataHighlightedTabindex0Value = '[data-highlighted][tabindex="0"]';
-      (MenuPendingList as React.FC<MenuPendingProps>).displayName =
-        "Menu.PendingList";
-      MenuBar = (0, reactForMenuSubmenu.forwardRef)<
-        HTMLDivElement,
-        import("@base-ui/react/menubar").Menubar.Props
-      >(function (
+      return SheetParts !== null ? (
+        <SheetParts.MenuSheetPopup {...menuProps} ref={forwardedRef} />
+      ) : (
+        <jsxForContextMenu.Fragment>
+          {inlinePopup}
+          {isSheetPending && menuRoot === null ? (<OverlayBackdrop kind={overlayKind} />) : (null)}
+        </jsxForContextMenu.Fragment>
+      );
+    },
+  );
+  MenuSheetCapablePopup.displayName = "MenuSheetCapablePopup";
+  const MenuItem = React.forwardRef<HTMLDivElement, MenuItemProps>(
+    (
+      {
+        variant: variant,
+        icon: icon,
+        shortcut: shortcut,
+        checked: checked,
+        checkedRole: checkedRole,
+        checkPosition: checkPosition,
+        indicator = "check",
+        indeterminate: indeterminate,
+        hint: hint,
+        description: description,
+        disabledReason: disabledReason,
+        href: href,
+        routerOptions: routerOptions,
+        target: target,
+        rel: rel,
+        download: download,
+        keepOpen: keepOpen,
+        focusesNothing: focusesNothing,
+        leading: leading,
+        trailing: trailing,
+        className: className,
+        children: children,
+        ...props
+      }: MenuItemProps,
+      forwardedRef: React.ForwardedRef<HTMLDivElement>,
+    ): React.ReactElement => {
+      let isCheckboxIndicator = indicator === "checkbox",
+        checkedState = isCheckboxIndicator
+          ? href !== undefined
+            ? undefined
+            : (checked ?? false)
+          : checked,
+        effectiveCheckedRole = isCheckboxIndicator ? "checkbox" : (checkedRole ?? "checkbox"),
+        effectiveCheckPosition = checkPosition ?? (isCheckboxIndicator ? "leading" : "trailing"),
+        isAppleKeyboard = useAppleKeyboard(),
+        descriptionId = React.useId(),
         {
-          className: className,
-          ...props
-        }: import("@base-ui/react/menubar").Menubar.Props,
-        forwardedRef: React.ForwardedRef<HTMLDivElement>,
-      ): React.ReactElement {
-        return (
-          <insideMenuConfigurationContext.Provider value={true}>
-            <R_npm_Menubar_yye
-              ref={forwardedRef}
-              data-cds={"MenuBar"}
-              {...props}
-              className={cn("flex items-center gap-xs", className)}
-            />
-          </insideMenuConfigurationContext.Provider>
+          label: label,
+          labelSpanRef: labelSpanRef,
+          rowRef: rowRef,
+        } = useMenuItemText(children, props.label),
+        mergedRef = useMergedRefs(forwardedRef, rowRef),
+        isDisabledWithReason =
+          props.disabled === true &&
+          hasDisabledReason(disabledReason),
+        state = {
+          "aria-keyshortcuts": shortcut
+            ? parseSingleShortcut(shortcut as string, isAppleKeyboard)
+            : undefined,
+          "data-cds-icon-row":
+            icon !== undefined &&
+            !(checkedState !== undefined && effectiveCheckPosition === "leading")
+              ? ""
+              : undefined,
+          [CdsFocusesNothingAttribute]: focusesNothing
+            ? ""
+            : undefined,
+          ...props,
+          label: label,
+          "aria-describedby":
+            [isDisabledWithReason ? descriptionId : undefined, props["aria-describedby"]]
+              .filter(Boolean)
+              .join(" ") || undefined,
+        },
+        passiveOpenHandlers = usePassiveOpenHandlers(),
+        wrapWithDisabledReason = (element: React.ReactElement): React.ReactElement =>
+          disabledReason === undefined ? (
+            element
+          ) : (
+            <Tooltip
+              content={isDisabledWithReason ? disabledReason : undefined}
+              side={"right"}
+              multiline={true}
+              closeOnClick={false}
+            >
+              <div role={"none"}>
+                {element}
+                <DisabledReasonDescription
+                  id={descriptionId}
+                  reason={isDisabledWithReason ? disabledReason : undefined}
+                />
+              </div>
+            </Tooltip>
+          ),
+        linkProps = useLinkProps({
+          href: href,
+          routerOptions: routerOptions,
+          target: target,
+          rel: rel,
+          download: download,
+          ...pickRouterOptions(props),
+        }),
+        itemClassName = cn(
+          menuItemVariants({
+            variant: variant,
+          }),
+          description ? `${MenuItemStylesClassNames} ` : "",
+          className,
+        ),
+        checkIndicator = checkedState !== undefined && (
+          <span
+            className={npm_clsx_Ea(
+              "flex size-icon shrink-0 items-center justify-center",
+              effectiveCheckPosition === "trailing" && !hint && !shortcut && "-mr-1",
+              !!(effectiveCheckPosition === "trailing" && shortcut && !hint) &&
+                "pointer-coarse:-mr-1",
+              isCheckboxIndicator &&
+                effectiveCheckPosition === "leading" &&
+                "-ml-1 group-has-[[data-cds-icon-row]]/menu-popup:ml-0",
+            )}
+            style={
+              isCheckboxIndicator
+                ? undefined
+                : {
+                    color: "var(--cds-fill-accent)",
+                  }
+            }
+          >
+            {isCheckboxIndicator ? (<span data-size={"xs"} className={"flex shrink-0"}>
+                <CheckboxVisual
+                  checked={checkedState}
+                  indeterminate={indeterminate}
+                />
+              </span>) : (checkedState && (<Icon name={"Check"} size={"auto"} bold={true} />))}
+          </span>
+        ),
+        itemContent = (
+          <jsxForContextMenu.Fragment>
+            {leading}
+            {effectiveCheckPosition === "leading" && (checkIndicator)}
+            {icon !== undefined && (<IconRenderer icon={icon} />)}
+            {description ? (<span className={"flex min-w-0 flex-1 flex-col"}>
+                <span ref={labelSpanRef} className={"truncate"}>
+                  {children}
+                </span>
+                <span
+                  className={
+                    "truncate py-[0.125em] -my-[0.125em] text-footnote text-muted group-data-[highlighted]/menu-danger:text-on-danger"
+                  }
+                >
+                  {description}
+                </span>
+              </span>) : (<span ref={labelSpanRef} className={"min-w-0 flex-1 truncate"}>
+                {children}
+              </span>)}
+            {!!(
+              trailing ||
+              (checkedState !== undefined && effectiveCheckPosition === "trailing") ||
+              hint ||
+              shortcut
+            ) && (<span
+                className={npm_clsx_Ea(
+                  "ml-md flex shrink-0 items-center gap-xs",
+                  !!(
+                    shortcut &&
+                    !trailing &&
+                    !(checkedState !== undefined && effectiveCheckPosition === "trailing") &&
+                    !hint
+                  ) && "pointer-coarse:hidden",
+                )}
+              >
+                {trailing}
+                {effectiveCheckPosition === "trailing" && (checkIndicator)}
+                {hint && (<span
+                    className={`max-w-[160px] shrink-0 truncate py-[0.125em] -my-[0.125em] text-footnote text-muted group-data-[highlighted]/menu-danger:text-on-danger ${menuShortcutClassName(hint)}`}
+                  >
+                    {hint}
+                  </span>)}
+                {shortcut && (<MenuShortcut keys={shortcut} />)}
+              </span>)}
+          </jsxForContextMenu.Fragment>
         );
-      });
-      MenuBar.displayName = "Menu.Bar";
-      MenuMenuAssignValue = Object.assign(Menu, {
-        Root: MenuRoot,
-        Bar: MenuBar,
-        Trigger: npm_Menu_La.Trigger,
-        TriggerButton: MenuTriggerButton,
-        Popup: MenuPopup,
-        Item: MenuItem,
-        Separator: MenuSeparator,
-        Group: npm_Menu_La.Group,
-        GroupLabel: MenuGroupLabel,
-        Header: MenuHeader,
-        Submenu: MenuSubmenu,
-        SubmenuTrigger: MenuSubmenuTrigger,
-        SearchablePopup: MenuSearchablePopup,
-        PendingList: MenuPendingList,
-      });
-    });
+      if (href !== undefined) {
+        let anchorItemProps = omitRouterOptions(state);
+        return wrapWithDisabledReason(
+          <npm_Menu_La.Item
+            ref={mergedRef}
+            {...anchorItemProps}
+            {...passiveOpenHandlers}
+            closeOnClick={keepOpen ? false : undefined}
+            className={itemClassName}
+            render={<a {...linkProps} />}
+          >
+            {itemContent}
+          </npm_Menu_La.Item>,
+        );
+      }
+      return wrapWithDisabledReason(
+        checkedState !== undefined ? (
+          effectiveCheckedRole === "radio" ? (
+            <npm_Menu_La.Item
+              ref={mergedRef}
+              {...state}
+              {...passiveOpenHandlers}
+              role={"menuitemradio"}
+              aria-checked={checkedState}
+              closeOnClick={keepOpen ? false : undefined}
+              className={itemClassName}
+            >
+              {itemContent}
+            </npm_Menu_La.Item>
+          ) : (
+            <npm_Menu_La.CheckboxItem
+              ref={mergedRef}
+              {...state}
+              {...(isCheckboxIndicator && indeterminate
+                ? {
+                    "aria-checked": "mixed",
+                  }
+                : {})}
+              {...passiveOpenHandlers}
+              checked={checkedState}
+              closeOnClick={isCheckboxIndicator ? false : !keepOpen}
+              className={itemClassName}
+            >
+              {itemContent}
+            </npm_Menu_La.CheckboxItem>
+          )
+        ) : (
+          <npm_Menu_La.Item
+            ref={mergedRef}
+            {...state}
+            {...passiveOpenHandlers}
+            closeOnClick={keepOpen ? false : undefined}
+            className={itemClassName}
+          >
+            {itemContent}
+          </npm_Menu_La.Item>
+        ),
+      );
+    },
+  );
+  MenuItem.displayName = "Menu.Item";
+  const MenuSubmenuTrigger = React.forwardRef<
+    HTMLDivElement,
+    MenuSubmenuTriggerProps
+  >(
+    (
+      {
+        icon: icon,
+        leading: leading,
+        hint: hint,
+        trailing: trailing,
+        className: className,
+        children: children,
+        openOnHover: openOnHover,
+        ...props
+      }: MenuSubmenuTriggerProps,
+      forwardedRef: React.ForwardedRef<HTMLDivElement>,
+    ): React.ReactElement => {
+      let menuRoot = React.useContext(MenuRootContext),
+        isSheet = useIsSheet(),
+        passiveOpenHandlers = usePassiveOpenHandlers(),
+        {
+          label: label,
+          labelSpanRef: labelSpanRef,
+          rowRef: rowRef,
+        } = useMenuItemText(children, props.label),
+        mergedRef = useMergedRefs(
+          menuRoot?.setTriggerNode,
+          forwardedRef,
+          rowRef,
+        ),
+        stashLabel = menuRoot?.stashLabel;
+      useIsomorphicLayoutEffect(() => {
+        isSheet && stashLabel?.(children);
+      }, [isSheet, stashLabel, children]);
+      return (
+        <npm_Menu_La.SubmenuTrigger
+          ref={mergedRef}
+          data-cds-icon-row={icon !== undefined ? "" : undefined}
+          {...props}
+          label={label}
+          {...passiveOpenHandlers}
+          openOnHover={isSheet ? false : openOnHover}
+          className={cn(
+            menuItemVariants({
+              variant: "default",
+            }),
+            "justify-between data-[popup-open]:bg-fill-ghost-hover",
+            className,
+          )}
+        >
+          {leading}
+          {icon !== undefined && (<IconRenderer icon={icon} />)}
+          <span ref={labelSpanRef} className={"min-w-0 flex-1 truncate"}>
+            {children}
+          </span>
+          {trailing || hint ? (<span className={"ml-md flex shrink-0 items-center gap-xs"}>
+              {trailing}
+              {hint && (<span
+                  className={`max-w-[160px] shrink-0 truncate py-[0.125em] -my-[0.125em] text-footnote text-muted ${menuShortcutClassName(hint)}`}
+                >
+                  {hint}
+                </span>)}
+              <Icon
+                name={"CaretRight"}
+                size={"sm"}
+                className={"-mr-1 shrink-0 text-muted"}
+              />
+            </span>) : (<Icon
+              name={"CaretRight"}
+              size={"sm"}
+              className={"-mr-1 shrink-0 text-muted"}
+            />)}
+        </npm_Menu_La.SubmenuTrigger>
+      );
+    },
+  );
+  MenuSubmenuTrigger.displayName = "Menu.SubmenuTrigger";
+  (MenuSubmenu as React.FC<MenuSubmenuProps>).displayName = "Menu.Submenu";
+  (MenuSeparator as React.FC<{}>).displayName = "Menu.Separator";
+  const MenuMenuClassNames: string =
+    "compact:px-2 comfortable:px-2.5 py-1 text-footnote font-medium text-muted";
+  (
+    MenuHeader as React.FC<
+      React.PropsWithChildren<{
+        className?: string;
+      }>
+    >
+  ).displayName = "Menu.Header";
+  (
+    MenuGroupLabel as React.FC<
+      React.PropsWithChildren<{
+        className?: string;
+      }>
+    >
+  ).displayName = "Menu.GroupLabel";
+  (Menu as React.FC<MenuProps>).displayName = "Menu";
+  (MenuRoot as React.FC<MenuRootProps>).displayName = "Menu.Root";
+  const MenuTriggerButton = React.forwardRef<
+    HTMLButtonElement,
+    MenuTriggerButtonProps
+  >(function (
+    { children: children, id: id, ...props }: MenuTriggerButtonProps,
+    forwardedRef: React.ForwardedRef<HTMLButtonElement>,
+  ): React.ReactElement {
+    return (
+      <npm_Menu_La.Trigger
+        id={id}
+        disabled={props.disabled || props.busy}
+        render={
+          <Button ref={forwardedRef} {...props}>
+            {children}
+            <MenuCaret size={props.size} />
+          </Button>
+        }
+      />
+    );
+  });
+  MenuTriggerButton.displayName = "Menu.TriggerButton";
+  (MenuSearchablePopup as React.FC<MenuSearchProps>).displayName =
+    "Menu.SearchablePopup";
+  const MenuMenuConstant = 20;
+  const MenuMenuWidthHeightConfig = {
+    width: 0,
+    height: 0,
   };
+  const DataHighlightedTabindex0Value = '[data-highlighted][tabindex="0"]';
+  (MenuPendingList as React.FC<MenuPendingProps>).displayName =
+    "Menu.PendingList";
+  const MenuBar = React.forwardRef<
+    HTMLDivElement,
+    import("@base-ui/react/menubar").Menubar.Props
+  >(function (
+    {
+      className: className,
+      ...props
+    }: import("@base-ui/react/menubar").Menubar.Props,
+    forwardedRef: React.ForwardedRef<HTMLDivElement>,
+  ): React.ReactElement {
+    return (
+      <insideMenuConfigurationContext.Provider value={true}>
+        <R_npm_Menubar_yye
+          ref={forwardedRef}
+          data-cds={"MenuBar"}
+          {...props}
+          className={cn("flex items-center gap-xs", className)}
+        />
+      </insideMenuConfigurationContext.Provider>
+    );
+  });
+  MenuBar.displayName = "Menu.Bar";
+  const MenuMenuAssignValue: typeof Menu & {
+    Root: typeof MenuRoot;
+    Bar: typeof MenuBar;
+    Trigger: typeof import("@base-ui/react/menu").Menu.Trigger;
+    TriggerButton: typeof MenuTriggerButton;
+    Popup: typeof MenuPopup;
+    Item: typeof MenuItem;
+    Separator: typeof MenuSeparator;
+    Group: typeof import("@base-ui/react/menu").Menu.Group;
+    GroupLabel: typeof MenuGroupLabel;
+    Header: typeof MenuHeader;
+    Submenu: typeof MenuSubmenu;
+    SubmenuTrigger: typeof MenuSubmenuTrigger;
+    SearchablePopup: typeof MenuSearchablePopup;
+    PendingList: typeof MenuPendingList;
+  } = Object.assign(Menu, {
+    Root: MenuRoot,
+    Bar: MenuBar,
+    Trigger: npm_Menu_La.Trigger,
+    TriggerButton: MenuTriggerButton,
+    Popup: MenuPopup,
+    Item: MenuItem,
+    Separator: MenuSeparator,
+    Group: npm_Menu_La.Group,
+    GroupLabel: MenuGroupLabel,
+    Header: MenuHeader,
+    Submenu: MenuSubmenu,
+    SubmenuTrigger: MenuSubmenuTrigger,
+    SearchablePopup: MenuSearchablePopup,
+    PendingList: MenuPendingList,
+  });
+
+/** 保留给调用方在各自初始化阶段调用；这里已无初始化工作。 */
+function initializeMenuMenu(): void {}
+
+/** 保留给调用方在各自初始化阶段调用。 */
+function initializeMenuJsxRuntime(): void {
+  initializeTooltipTooltip();
+  initializeMenuConfiguration();
+  initializeMenuPassiveOpenGate();
+  initializeParentMenuContext();
+}
+/** 保留给调用方在各自初始化阶段调用；这里已无初始化工作。 */
+function initializeMenuStableCallback(): void {
+  initializeHooksStableCallback();
+}
+/** 保留给调用方在各自初始化阶段调用。 */
+function initializeMenuReactNamespace(): void {
+  initializeHooksLayoutEffect();
+}
+/** 保留给调用方在各自初始化阶段调用。 */
+function initializeMenuComponents(): void {
+  initializeHooksMediaQuery();
+  initializeHooksLayoutEffect();
+  initializeClassNames();
+  initializeLinkRouter();
+  initializeCdsRoot();
+  initializeHooksStableCallback();
+  initializeOverlaysLayers();
+  initializeStableCallbackReact();
+  initializeMenuPopupInteractiveSelector();
+  initializeXmlNamespaceUris();
+  initializeActivityVisibilityContext();
+  initializeDomRefComposition();
+  initializeRootFontSizeHooks();
+  initializeIconSizeMetrics();
+  initializeIconContext();
+  initializeComponentsShortcut();
+  initializeTooltipDisabledReason();
+  initializeTooltipTooltip();
+  initializeButtonButton();
+  initializeComponentsSkeleton();
+  initializeThemeSurfaces();
+  initializeOverlaysImperativeHandle();
+  initializeSheetsPresentation();
+  initializeSheetsPopupStack();
+  initializeOverlaysBackdrop();
+  initializeMenuMenu();
+  initializeComponentsCheckbox();
+  initializeComponentsTextInput();
+  initializeMenuConfiguration();
+  initializeScrollAreaElementCache();
+  initializeSheetsScrollArea();
+  initializeMenuPopup();
+  initializeMenuPassiveOpenGate();
+  initializeMenuItemStyles();
+  initializeParentMenuContext();
+  initializeMenuJsxRuntime();
+  initializeMenuPopupElementComponent();
+  initializeMenuStableCallback();
+  initializeSheetsMenuPopup();
+  initializeMenuReactNamespace();
+  initializeNpm_clsx_xh();
+  initializeNpm__base_ui_react_jhe();
+  initializeNpm__base_ui_react_jj();
+  initializeNpm__base_ui_react_BXe();
 }

@@ -1,63 +1,78 @@
-import type { LabelResolver, LabelValues } from "../../contracts/ui";
-import type * as React from "react";
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type { LabelResolver, LabelValues, MutableCell, SheetDetent, SheetDetents, SheetFrameContext, SheetPosition } from "../../contracts/ui";
+import * as React from "react";
 import { createSheetMutableCell } from "../dom/inert";
 import { initializeHooksLayoutEffect, useIsomorphicLayoutEffect } from "../hooks/layout-effect";
 import { initializePlatformReducedMotion, initializeSheetMotionClassNames, PlatformReducedMotionLabel } from "../platform/reduced-motion";
 import { calculateSheetDetents, calculateSheetPosition, initializeSheetsGesturePhysics, settleSheetGesture, sheetPositionToRawHeight } from "./gesture-physics";
 import { initializeSheetsLayout, SheetsLayoutConstant, SheetsLayoutCss } from "./layout";
 import { initializeSheetsPopupStack, prefersReducedMotion, SheetPopupContext } from "./popup-stack";
-import { load_react } from "../../dependencies";
-import { initializeOnce, toModuleNamespace } from "../../module-helpers";
 
-var reactSheetsStyles: Dynamic;
-var initializeSheetsStyles: Dynamic;
-var reactForUseLabel: typeof React;
-var LabelsProviderContext: React.Context<LabelResolver | undefined>;
-var initializeLabelsProviderContext: Dynamic;
-function clearSheetTransition(sheetElement?: Dynamic): Dynamic {
+interface SheetDragSnapshot {
+  el: HTMLElement;
+  height: string;
+}
+interface SheetDragState extends SheetDetents {
+  owner: object;
+  pointerId: number;
+  startY: number;
+  lastY: number;
+  lastT: number;
+  velocity: number;
+  detent: SheetDetent;
+  raw: number;
+  caughtSlide: number;
+  sheets: SheetDragSnapshot[];
+  doc: Document;
+  scrims: HTMLElement[];
+}
+type SheetDragCell = MutableCell<SheetDragState>;
+interface SheetPartProps {
+  onPointerDown: React.PointerEventHandler<HTMLElement>;
+  onPointerMove: React.PointerEventHandler<HTMLElement>;
+  onPointerUp: React.PointerEventHandler<HTMLElement>;
+  onPointerCancel: React.PointerEventHandler<HTMLElement>;
+  onLostPointerCapture: React.PointerEventHandler<HTMLElement>;
+}
+const reactSheetsStyles = React;
+const reactForUseLabel = React;
+const LabelsProviderContext: React.Context<LabelResolver | undefined> =
+  React.createContext<LabelResolver | undefined>(undefined);
+function clearSheetTransition(sheetElement: HTMLElement): void {
   sheetElement.style.transition = "";
   sheetElement.style.translate = "";
 }
-function useSheetPartProps(): Dynamic {
-  let value: Dynamic = (0, reactSheetsStyles.useContext)(
-      SheetPopupContext,
-    ),
-    [ownerToken]: Dynamic = (0, reactSheetsStyles.useState)((): Dynamic => ({})),
-    [fallbackDragCell]: Dynamic = (0, reactSheetsStyles.useState)(
-      createSheetMutableCell,
-    ),
-    dragCell: Dynamic = value?.drag ?? fallbackDragCell,
-    callback: Dynamic = (element: Element): Dynamic =>
+function useSheetPartProps(): SheetPartProps {
+  let value = React.useContext(SheetPopupContext) as SheetFrameContext | null,
+    [ownerToken] = React.useState((): object => ({})),
+    [fallbackDragCell] = React.useState(createSheetMutableCell<SheetDragState>),
+    dragCell: SheetDragCell = (value?.drag ?? fallbackDragCell) as SheetDragCell,
+    callback = (element: Element): HTMLElement[] =>
       value === null
         ? []
-        : Array.from(
+        : (Array.from(
             element.ownerDocument.querySelectorAll(
               `[data-presentation="sheet"][data-sheet-tree="${CSS.escape(value.treeId)}"]:not([data-ending-style])`,
             ),
-          ),
-    applyDragFrame: Dynamic = (dragState?: Dynamic, dragDelta?: Dynamic): Dynamic => {
+          ) as HTMLElement[]),
+    applyDragFrame = (dragState: SheetDragState, dragDelta: number): void => {
       let {
         height: sheetHeight,
         slide: slideOffset,
         shown: shownRatio,
-      }: Dynamic = calculateSheetPosition(
+      }: SheetPosition = calculateSheetPosition(
         dragState,
         dragState.raw - dragDelta,
       );
-      for (let { el: sheetElement } of dragState.sheets as Dynamic) {
+      for (let { el: sheetElement } of dragState.sheets) {
         sheetElement.style.height = `${sheetHeight}px`;
         sheetElement.style.translate = slideOffset > 0 ? `0 ${slideOffset}px` : "";
       }
-      let scrimOpacity: Dynamic = shownRatio < 1 ? shownRatio.toFixed(3) : "";
-      for (let scrim of dragState.scrims as Dynamic)
+      let scrimOpacity: string = shownRatio < 1 ? shownRatio.toFixed(3) : "";
+      for (let scrim of dragState.scrims)
         scrim.style.opacity !== scrimOpacity &&
           (scrim.style.opacity = scrimOpacity);
     },
-    handlePointerDown: Dynamic = (event?: Dynamic): Dynamic => {
+    handlePointerDown: React.PointerEventHandler<HTMLElement> = (event) => {
       if (
         value === null ||
         !value.open ||
@@ -71,24 +86,22 @@ function useSheetPartProps(): Dynamic {
         event.currentTarget.closest("[data-cds-sheet-covered]") !== null
       )
         return;
-      let ancestor: Dynamic = event.currentTarget.closest(
+      let ancestor = event.currentTarget.closest<HTMLElement>(
         '[data-presentation="sheet"]',
       );
       if (ancestor === null) return;
-      let bounds: Dynamic = ancestor.getBoundingClientRect(),
-        height: Dynamic = bounds.height,
-        parentBottom: Dynamic =
-          ancestor.parentElement?.getBoundingClientRect().bottom,
-        bottomInset: Dynamic = Math.max(
+      let bounds = ancestor.getBoundingClientRect(),
+        height = bounds.height,
+        parentBottom = ancestor.parentElement?.getBoundingClientRect().bottom,
+        bottomInset = Math.max(
           0,
           bounds.bottom - (parentBottom ?? bounds.bottom),
         ),
-        viewportHeight: Dynamic =
-          ancestor.ownerDocument.defaultView?.innerHeight ?? height;
+        viewportHeight = ancestor.ownerDocument.defaultView?.innerHeight ?? height;
       event.currentTarget.setPointerCapture(event.pointerId);
-      let sheetSnapshots: Dynamic = callback(ancestor).map(
-          (sheetElement?: Dynamic): Dynamic => {
-            let originalHeight: Dynamic = sheetElement.style.height;
+      let sheetSnapshots = callback(ancestor).map(
+          (sheetElement): SheetDragSnapshot => {
+            let originalHeight = sheetElement.style.height;
             sheetElement.style.transition = "none";
             sheetElement.style.height = `${height}px`;
             return {
@@ -97,28 +110,27 @@ function useSheetPartProps(): Dynamic {
             };
           },
         ),
-        canGrow: Dynamic = value.canGrow || value.detent === "tall",
-        detents: Dynamic = calculateSheetDetents(
+        canGrow = value.canGrow || value.detent === "tall",
+        detents = calculateSheetDetents(
           Math.min(value.height ?? height, height),
           viewportHeight,
           SheetsLayoutConstant,
           canGrow,
         ),
-        effectiveDetents: Dynamic =
+        effectiveDetents =
           prefersReducedMotion() || !canGrow
             ? {
                 ...detents,
                 room: 0,
               }
             : detents,
-        scrims: Dynamic = Array.from(
+        scrims = Array.from(
           ancestor.ownerDocument.querySelectorAll(
             `[data-presentation="sheet"][data-sheet-scrim="${CSS.escape(value.treeId)}"]`,
           ),
-        );
-      for (let scrim of scrims as Dynamic)
-        scrim.style.transition = "none";
-      let state: Dynamic = {
+        ) as HTMLElement[];
+      for (let scrim of scrims) scrim.style.transition = "none";
+      let state: SheetDragState = {
         owner: ownerToken,
         pointerId: event.pointerId,
         startY: event.clientY,
@@ -136,63 +148,73 @@ function useSheetPartProps(): Dynamic {
       dragCell.set(state);
       applyDragFrame(state, 0);
     },
-    handlePointerMove: Dynamic = (event?: Dynamic): Dynamic => {
-      let entry: Dynamic = dragCell.get();
+    handlePointerMove: React.PointerEventHandler<HTMLElement> = (event) => {
+      let entry = dragCell.get();
       if (
         entry === null ||
         entry.owner !== ownerToken ||
         event.pointerId !== entry.pointerId
       )
         return;
-      let elapsed: Dynamic = event.timeStamp - entry.lastT;
+      let elapsed = event.timeStamp - entry.lastT;
       elapsed > 0 && (entry.velocity = (event.clientY - entry.lastY) / elapsed);
       entry.lastY = event.clientY;
       entry.lastT = event.timeStamp;
       applyDragFrame(entry, event.clientY - entry.startY);
     },
-    restoreDragStyles: Dynamic = (dragState?: Dynamic, isDismissing?: Dynamic): Dynamic => {
-      for (let { el: sheetElement, height: originalHeight } of dragState.sheets as Dynamic) {
+    restoreDragStyles = (
+      dragState: SheetDragState,
+      isDismissing: boolean,
+    ): void => {
+      for (let { el: sheetElement, height: originalHeight } of dragState.sheets) {
         sheetElement.style.transition = "";
         isDismissing
           ? (sheetElement.style.translate = `0 ${PlatformReducedMotionLabel}`)
           : ((sheetElement.style.height = originalHeight), (sheetElement.style.translate = ""));
       }
-      for (let scrim of dragState.scrims as Dynamic) {
+      for (let scrim of dragState.scrims) {
         scrim.style.transition = "";
         scrim.style.opacity = "";
       }
     },
-    isOpen: Dynamic = value?.open ?? false;
-  useIsomorphicLayoutEffect((): Dynamic => {
-    let entry: Dynamic = dragCell.get();
+    isOpen = value?.open ?? false;
+  useIsomorphicLayoutEffect((): void => {
+    let entry = dragCell.get();
     !isOpen &&
       entry !== null &&
       entry.owner === ownerToken &&
       (dragCell.set(null), restoreDragStyles(entry, false));
   }, [isOpen, dragCell, ownerToken]);
-  let latestStateRef: Dynamic = (0, reactSheetsStyles.useRef)({
+  let latestStateRef = React.useRef<{
+    open: boolean;
+    height?: number;
+    detent: SheetDetent;
+  }>({
     open: false,
     height: undefined,
     detent: "default",
   });
-  useIsomorphicLayoutEffect((): Dynamic => {
+  useIsomorphicLayoutEffect((): void => {
     latestStateRef.current = {
       open: value?.open ?? false,
       height: value?.height,
       detent: value?.detent ?? "default",
     };
   }, [value]);
-  (0, reactSheetsStyles.useEffect)(
-    (): Dynamic => (): Dynamic => {
-      let entry: Dynamic = dragCell.get();
+  React.useEffect(
+    (): (() => void) => (): void => {
+      let entry = dragCell.get();
       entry !== null &&
         entry.owner === ownerToken &&
         (dragCell.set(null), restoreDragStyles(entry, false));
     },
     [dragCell, ownerToken],
   );
-  let finishDrag: Dynamic = (event?: Dynamic, shouldCommit?: Dynamic): Dynamic => {
-    let entry: Dynamic = dragCell.get();
+  let finishDrag = (
+    event: React.PointerEvent<HTMLElement>,
+    shouldCommit: boolean,
+  ): void => {
+    let entry = dragCell.get();
     if (
       entry === null ||
       entry.owner !== ownerToken ||
@@ -203,10 +225,10 @@ function useSheetPartProps(): Dynamic {
     dragCell.set(null);
     event.currentTarget.hasPointerCapture(event.pointerId) &&
       event.currentTarget.releasePointerCapture(event.pointerId);
-    let totalDrag: Dynamic = entry.lastY - entry.startY,
-      releaseVelocity: Dynamic =
+    let totalDrag = entry.lastY - entry.startY,
+      releaseVelocity =
         event.timeStamp - entry.lastT > 100 ? 0 : entry.velocity,
-      { dismiss: dismissed, detent: nextDetent }: Dynamic = settleSheetGesture(entry, {
+      { dismiss: dismissed, detent: nextDetent } = settleSheetGesture(entry, {
         detent: entry.detent,
         rawAtGrab: entry.raw,
         rawAtRelease: entry.raw - totalDrag,
@@ -217,11 +239,11 @@ function useSheetPartProps(): Dynamic {
     restoreDragStyles(entry, dismissed);
     if (dismissed) {
       value.dismiss();
-      let { doc: doc }: Dynamic = entry;
-      doc.defaultView?.requestAnimationFrame((): Dynamic => {
-        let current: Dynamic = latestStateRef.current;
+      let { doc: doc } = entry;
+      doc.defaultView?.requestAnimationFrame((): void => {
+        let current = latestStateRef.current;
         if (!current.open) return;
-        let restoredHeight: Dynamic =
+        let restoredHeight =
           current.detent === "tall"
             ? SheetsLayoutCss
             : current.height !== undefined
@@ -229,7 +251,7 @@ function useSheetPartProps(): Dynamic {
               : "";
         for (let sheetElement of doc.querySelectorAll(
           `[data-sheet-tree="${CSS.escape(value.treeId)}"][data-presentation="sheet"]`,
-        ) as Dynamic) {
+        ) as NodeListOf<HTMLElement>) {
           clearSheetTransition(sheetElement);
           sheetElement.style.height = restoredHeight;
         }
@@ -239,10 +261,9 @@ function useSheetPartProps(): Dynamic {
   return {
     onPointerDown: handlePointerDown,
     onPointerMove: handlePointerMove,
-    onPointerUp: (event?: Dynamic): Dynamic => finishDrag(event, true),
-    onPointerCancel: (event?: Dynamic): Dynamic => finishDrag(event, false),
-    onLostPointerCapture: (event?: Dynamic): Dynamic =>
-      finishDrag(event, false),
+    onPointerUp: (event): void => finishDrag(event, true),
+    onPointerCancel: (event): void => finishDrag(event, false),
+    onLostPointerCapture: (event): void => finishDrag(event, false),
   };
 }
 function interpolateLabel(template: string, values?: LabelValues): string {
@@ -266,12 +287,23 @@ function useLabel(
   values?: LabelValues,
 ): string {
   return resolveLabel(
-    (0, reactForUseLabel.useContext)(LabelsProviderContext),
+    React.useContext(LabelsProviderContext),
     key,
     fallback,
     values,
   );
 }
+/** 保留给调用方在各自初始化阶段调用。 */
+function initializeSheetsStyles(): void {
+  initializeHooksLayoutEffect();
+  initializePlatformReducedMotion();
+  initializeSheetsGesturePhysics();
+  initializeSheetsLayout();
+  initializeSheetsPopupStack();
+  initializeSheetMotionClassNames();
+}
+/** 保留给调用方在各自初始化阶段调用；这里已无初始化工作。 */
+function initializeLabelsProviderContext(): void {}
 export {
   clearSheetTransition,
   initializeSheetsStyles,
@@ -284,28 +316,3 @@ export {
   useLabel,
   useSheetPartProps,
 };
-export function installCdsSheetsStyles(): () => void {
-  return () => {
-    initializeSheetsStyles = initializeOnce((): Dynamic => {
-      "use client";
-
-      initializeHooksLayoutEffect();
-      initializePlatformReducedMotion();
-      initializeSheetsGesturePhysics();
-      initializeSheetsLayout();
-      initializeSheetsPopupStack();
-      initializeSheetMotionClassNames();
-      reactSheetsStyles = toModuleNamespace(
-        load_react(),
-      );
-    });
-    initializeLabelsProviderContext = initializeOnce((): Dynamic => {
-      reactForUseLabel = toModuleNamespace(
-        load_react(),
-      );
-      LabelsProviderContext = (0, reactForUseLabel.createContext)<
-        LabelResolver | undefined
-      >(undefined);
-    });
-  };
-}

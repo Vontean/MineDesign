@@ -1,24 +1,19 @@
 import type { FieldState } from "../../contracts/ui";
-import type * as React from "react";
-/** Restored application module; prepare first, initialize in original order. */
-import { load_react } from "../../dependencies";
-import { initializeOnce, toModuleNamespace } from "../../module-helpers";
+import * as React from "react";
 
-var reactFieldContext: typeof React;
-var FieldStateContext: React.Context<FieldState | null>;
-var initializeFieldContext: () => void;
+const reactFieldContext = React;
+const FieldStateContext: React.Context<FieldState | null> =
+  React.createContext<FieldState | null>(null);
+/** 保留给字段与输入控件在各自初始化阶段调用；这里已无初始化工作。 */
+function initializeFieldContext(): void {}
 function useFieldInvalid(): boolean {
-  return (
-    (0, reactFieldContext.useContext)(FieldStateContext)?.invalid ?? false
-  );
+  return React.useContext(FieldStateContext)?.invalid ?? false;
 }
 function useFieldDisabled(): boolean {
-  return (
-    (0, reactFieldContext.useContext)(FieldStateContext)?.disabled ?? false
-  );
+  return React.useContext(FieldStateContext)?.disabled ?? false;
 }
 function isInsideField(): boolean {
-  return (0, reactFieldContext.useContext)(FieldStateContext) !== null;
+  return React.useContext(FieldStateContext) !== null;
 }
 export {
   FieldStateContext,
@@ -28,16 +23,3 @@ export {
   useFieldDisabled,
   useFieldInvalid,
 };
-export function installCdsFieldContext(): () => void {
-  return () => {
-    initializeFieldContext = initializeOnce(() => {
-      "use client";
-
-      reactFieldContext = toModuleNamespace(
-        load_react(),
-      );
-      FieldStateContext = (0,
-      reactFieldContext.createContext)<FieldState | null>(null);
-    });
-  };
-}

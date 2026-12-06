@@ -4,18 +4,21 @@ import type {
   SheetGestureResult,
   SheetPosition,
 } from "../../contracts/ui";
-import type * as React from "react";
-/** Restored application module; prepare first, initialize in original order. */
-import { initializeOnce } from "../../module-helpers";
-
-var sheetGestureConstants: {
+const sheetGestureConstants: {
   detentThreshold: number;
   dismissFraction: number;
   flingVelocity: number;
   rubberBand: number;
   overshootRoom: number;
+} = {
+  detentThreshold: 40,
+  dismissFraction: 0.25,
+  flingVelocity: 0.8,
+  rubberBand: 0.55,
+  overshootRoom: 0.5,
 };
-var initializeSheetsGesturePhysics: () => void;
+/** 保留给布局与样式模块在各自初始化阶段调用；这里已无初始化工作。 */
+function initializeSheetsGesturePhysics(): void {}
 function rubberBandDistance(distance: number, room: number): number {
   return distance <= 0 || room <= 0
     ? 0
@@ -155,16 +158,3 @@ export {
   sheetHasTallDetent,
   sheetPositionToRawHeight,
 };
-export function installCdsSheetsGesturePhysics(): () => void {
-  return () => {
-    initializeSheetsGesturePhysics = initializeOnce(() => {
-      sheetGestureConstants = {
-        detentThreshold: 40,
-        dismissFraction: 0.25,
-        flingVelocity: 0.8,
-        rubberBand: 0.55,
-        overshootRoom: 0.5,
-      };
-    });
-  };
-}
