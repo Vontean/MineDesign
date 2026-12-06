@@ -1,21 +1,35 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { shadowControlRanges as shadowBounds, useEditorColorSwatches } from "./css-effects";
 import { ColorEffectButton, PropertyEditorPopover, RemovePropertyButton, ShadowEditor } from "./effect-popup";
 import { PropertyRow } from "./row";
 import * as reactComponentsPropsPanel from "react";
 
-const PropertiesDropShadowEditorTest = (colorValue?: Dynamic): Dynamic =>
+interface ShadowFields {
+  x: number;
+  y: number;
+  blur: number;
+  color: string;
+}
+
+/** 判断颜色是否可直接写进 text-shadow；变量与系统颜色返回 false。 */
+const PropertiesDropShadowEditorTest = (colorValue?: string): boolean =>
   !/\b(var|env|attr|calc|color-mix)\(|^\s*(currentcolor|inherit|initial|unset|revert|revert-layer)\s*$/i.test(
-    colorValue,
+    colorValue as string,
   ) &&
   (typeof CSS === "undefined" ||
     typeof CSS.supports != "function" ||
-    CSS.supports("color", colorValue));
+    CSS.supports("color", colorValue as string));
+
+interface DropShadowEditorProps {
+  value: ShadowFields;
+  open: boolean;
+  onOpenChange(open: boolean): void;
+  disabled?: boolean;
+  onChange(value: ShadowFields | null): void;
+  onLive(value: ShadowFields): void;
+  onLiveEnd?(): void;
+}
 
 function DropShadowEditor({
   value: shadow,
@@ -25,19 +39,22 @@ function DropShadowEditor({
   onChange: onChange,
   onLive: onLive,
   onLiveEnd: onLiveEnd,
-}: Dynamic): Dynamic {
+}: DropShadowEditorProps): React.ReactNode {
   useUiLocale();
-  let colorSwatches: Dynamic = useEditorColorSwatches(),
-    [shouldFocusOnOpen, setShouldFocusOnOpen]: Dynamic = (0,
-    reactComponentsPropsPanel.useState)(false),
-    rowRef: Dynamic = (0, reactComponentsPropsPanel.useRef)(null),
-    shadowState: Dynamic = {
+  let colorSwatches = useEditorColorSwatches(),
+    [shouldFocusOnOpen, setShouldFocusOnOpen] = (0,
+    reactComponentsPropsPanel.useState)(false) as [
+      boolean,
+      React.Dispatch<React.SetStateAction<boolean>>,
+    ],
+    rowRef = (0, reactComponentsPropsPanel.useRef)(null) as React.MutableRefObject<HTMLSpanElement | null>,
+    shadowState: ShadowFields = {
       x: shadow.x,
       y: shadow.y,
       blur: shadow.blur,
       color: shadow.color,
     },
-    toShadowFields: Dynamic = (shadowFields?: Dynamic): Dynamic => ({
+    toShadowFields = (shadowFields: ShadowFields): ShadowFields => ({
       x: shadowFields.x,
       y: shadowFields.y,
       blur: shadowFields.blur,
@@ -52,7 +69,7 @@ function DropShadowEditor({
         <RemovePropertyButton
           label={uiMessage("inspector.dropShadowEditor.textShadow")}
           disabled={isDisabled}
-          onClick={(): Dynamic => {
+          onClick={(): void => {
             onOpenChange(false);
             onChange(null);
           }}
@@ -69,12 +86,12 @@ function DropShadowEditor({
               color={shadow.color}
               text={`${shadow.x}, ${shadow.y} \xB7 ${shadow.blur}px`}
               disabled={isDisabled}
-              onClick={(clickEvent?: Dynamic): Dynamic =>
+              onClick={(clickEvent: React.MouseEvent<HTMLElement>): void =>
                 setShouldFocusOnOpen(clickEvent.detail === 0)
               }
             />
           }
-          anchor={(): Dynamic =>
+          anchor={(): Element | null =>
             rowRef.current?.closest("[data-property-row]") ?? null
           }
           focusOnOpen={shouldFocusOnOpen}
@@ -87,10 +104,10 @@ function DropShadowEditor({
             disabled={isDisabled}
             unifiedPopover={true}
             swatches={colorSwatches}
-            onChange={(nextShadow?: Dynamic): Dynamic => onChange(toShadowFields(nextShadow))}
-            onLive={(liveShadow?: Dynamic): Dynamic => onLive(toShadowFields(liveShadow))}
+            onChange={(nextShadow: ShadowFields): void => onChange(toShadowFields(nextShadow))}
+            onLive={(liveShadow: ShadowFields): void => onLive(toShadowFields(liveShadow))}
             onLiveEnd={onLiveEnd}
-            onClose={(): Dynamic => onOpenChange(false)}
+            onClose={(): void => onOpenChange(false)}
           />
         </PropertyEditorPopover>
       </span>

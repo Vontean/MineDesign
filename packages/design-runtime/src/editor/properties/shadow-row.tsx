@@ -1,9 +1,5 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { Button } from "../../cds/button/button";
 import { CssGradientsXYBlurConfig, parseCssBoxShadow, serializeCssBoxShadow } from "../css/gradients";
 import { classifyStyleValue } from "../css/values";
@@ -14,6 +10,26 @@ import { PropertyRow } from "./row";
 import * as reactForUseBackgroundEditor from "react";
 import * as jsxForUseBackgroundEditor from "react/jsx-runtime";
 
+interface ShadowValue {
+  x: number;
+  y: number;
+  blur: number;
+  spread?: number;
+  color: string;
+  [key: string]: unknown;
+}
+
+export interface PropertyShadowRowProps {
+  label?: string;
+  prop?: string;
+  value?: string | null;
+  fallback?: string | null;
+  disabled?: boolean;
+  mixed?: boolean;
+  inherited?: boolean;
+  onCommitMany(commits: Array<{ prop: string; value: unknown }>): void;
+}
+
 function PropertyShadowRow({
   label: label,
   prop = "box-shadow",
@@ -22,19 +38,21 @@ function PropertyShadowRow({
   mixed: mixed,
   inherited: inherited,
   onCommitMany: onCommitMany,
-}: Dynamic) {
+}: PropertyShadowRowProps) {
   useUiLocale();
   let isTextShadow = prop === "text-shadow",
     [isOpen, setIsOpen] = (0,
     reactForUseBackgroundEditor.useState)(false),
-    { setOverlayHidden: setOverlayHidden } = useInspectorContext();
+    { setOverlayHidden: setOverlayHidden } = useInspectorContext() as {
+      setOverlayHidden(hidden: boolean): void;
+    };
   (0, reactForUseBackgroundEditor.useEffect)(() => {
     if (isOpen) {
       setOverlayHidden(true);
       return () => setOverlayHidden(false);
     }
   }, [isOpen, setOverlayHidden]);
-  let parsedShadow = parseCssBoxShadow(shadowValue),
+  let parsedShadow = parseCssBoxShadow(shadowValue) as ShadowValue | null | undefined,
     summaryText = mixed
       ? "Mixed"
       : parsedShadow
@@ -42,7 +60,7 @@ function PropertyShadowRow({
         : shadowValue && classifyStyleValue(shadowValue).kind !== "literal"
           ? shadowValue
           : "None",
-    commitShadow = (shadow?: Dynamic): Dynamic =>
+    commitShadow = (shadow?: ShadowValue | null): void =>
       onCommitMany([
         {
           prop: prop,
@@ -57,7 +75,7 @@ function PropertyShadowRow({
   return (
     <PropertyAssetPopup
       open={isOpen}
-      onOpenChange={(nextOpen?: Dynamic): Dynamic => {
+      onOpenChange={(nextOpen: boolean): void => {
         nextOpen &&
           !shadowValue &&
           !mixed &&
@@ -110,7 +128,7 @@ function PropertyShadowRow({
                 value={editableShadow.x}
                 steppers={false}
                 disabled={isDisabled}
-                onChange={(nextX?: Dynamic): Dynamic =>
+                onChange={(nextX: number): void =>
                   commitShadow({
                     ...editableShadow,
                     x: nextX,
@@ -124,7 +142,7 @@ function PropertyShadowRow({
                 value={editableShadow.y}
                 steppers={false}
                 disabled={isDisabled}
-                onChange={(nextY?: Dynamic): Dynamic =>
+                onChange={(nextY: number): void =>
                   commitShadow({
                     ...editableShadow,
                     y: nextY,
@@ -138,7 +156,7 @@ function PropertyShadowRow({
             value={editableShadow.blur}
             disabled={isDisabled}
             min={0}
-            onChange={(nextBlur?: Dynamic): Dynamic =>
+            onChange={(nextBlur: number): void =>
               commitShadow({
                 ...editableShadow,
                 blur: nextBlur,
@@ -147,9 +165,9 @@ function PropertyShadowRow({
           />
           {!isTextShadow && (<CssNumericPopupRow
               label={uiMessage("inspector.shadowRow.spread")}
-              value={editableShadow.spread}
+              value={editableShadow.spread!}
               disabled={isDisabled}
-              onChange={(nextSpread?: Dynamic): Dynamic =>
+              onChange={(nextSpread: number): void =>
                 commitShadow({
                   ...editableShadow,
                   spread: nextSpread,
@@ -161,7 +179,7 @@ function PropertyShadowRow({
               value={editableShadow.color}
               disabled={isDisabled}
               plain={true}
-              onChange={(nextColor?: Dynamic): Dynamic =>
+              onChange={(nextColor: string): void =>
                 commitShadow({
                   ...editableShadow,
                   color: nextColor,

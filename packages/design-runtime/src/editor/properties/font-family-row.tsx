@@ -1,43 +1,41 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../../ui-locale.ts';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type * as React from "react";
 import { normalizeFontFamilyList } from "../css/values";
 import { PropertiesAlignmentRowCache } from "./alignment-row";
 import { PropertyCssTextRow } from "./css-value-row";
 import { inspectorFieldDisplay } from "./inherited-field";
-import { PropertyRow } from "./row";
+import { PropertyRow, type PropertyRowProps } from "./row";
 import { PropertySelect } from "./select";
+import type { InheritedField } from "./inherited-field";
 import { ensureWebFonts, TypographyFontCatalogMapValue, TypographyFontCatalogSerifSansSerifPattern } from "../../fonts/font-catalog";
 import { displayFontFamily } from "../typography/font-family";
 
-const PropertiesFontFamilyRowTest = (familyName?: Dynamic): Dynamic =>
-  TypographyFontCatalogSerifSansSerifPattern.test(familyName)
+const PropertiesFontFamilyRowTest = (familyName?: string): { fontFamily: string } | undefined =>
+  TypographyFontCatalogSerifSansSerifPattern.test(familyName as string)
     ? {
-        fontFamily: familyName,
+        fontFamily: familyName as string,
       }
-    : /^[\w .-]+$/.test(familyName)
+    : /^[\w .-]+$/.test(familyName as string)
       ? {
-          fontFamily: `'${familyName}', sans-serif`,
+          fontFamily: `'${familyName as string}', sans-serif`,
         }
       : undefined;
 
-function normalizedFontFamilyOption(familyName?: Dynamic) {
+function normalizedFontFamilyOption(familyName?: string): string {
   let entry = PropertiesAlignmentRowCache.get(
-    familyName.toLowerCase(),
+    (familyName as string).toLowerCase(),
   );
-  return entry ? entry.family + ", " + entry.generic : familyName;
+  return entry ? entry.family + ", " + entry.generic : (familyName as string);
 }
-function fontFamilyPickerOptions(pageFontFamilies?: Dynamic) {
-  let seenFamilies = new Set(),
+function fontFamilyPickerOptions(pageFontFamilies: readonly string[]): Array<{ value: string; label: string; labelStyle: { fontFamily: string } | undefined }> {
+  let seenFamilies = new Set<string>(),
     catalogFamilies = [...PropertiesAlignmentRowCache.values()]
       .map((entry) => entry.family)
       .sort();
   return [
     ...pageFontFamilies.map(
-      (family?: Dynamic): Dynamic =>
+      (family): string =>
         PropertiesAlignmentRowCache.get(family.toLowerCase())
           ?.family ?? family,
     ),
@@ -56,13 +54,25 @@ function fontFamilyPickerOptions(pageFontFamilies?: Dynamic) {
           ]),
   );
 }
+export interface FontFamilyRowState extends InheritedField {
+  prop: string;
+}
+
+interface PropertyFontFamilyRowProps {
+  state: FontFamilyRowState;
+  onCommit(prop: string, value: unknown): void;
+  pageFonts?: readonly string[];
+  pageWebfonts?: readonly string[];
+  shell: Omit<PropertyRowProps, "label">;
+}
+
 function PropertyFontFamilyRow({
   state: state,
   onCommit: onCommit,
   pageFonts = [],
   pageWebfonts = [],
   shell: shell,
-}: Dynamic) {
+}: PropertyFontFamilyRowProps) {
   useUiLocale();
   let display = inspectorFieldDisplay(state);
   if (!display.isLiteral && display.text)
@@ -111,14 +121,14 @@ function PropertyFontFamilyRow({
         disabled={state.disabled}
         searchable={true}
         searchLabel={"Search fonts"}
-        onOpenChange={(isOpen?: Dynamic): Dynamic => {
+        onOpenChange={(isOpen: boolean): void => {
           isOpen &&
             ensureWebFonts([
               ...TypographyFontCatalogMapValue,
               ...pageWebfonts,
             ]);
         }}
-        onChange={(nextFamily?: Dynamic): Dynamic => {
+        onChange={(nextFamily: string): void => {
           nextFamily !== selectedValue &&
             onCommit(
               state.prop,

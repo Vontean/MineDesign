@@ -497,7 +497,7 @@ function CssEffectsSection({
               : true,
     ),
     singleTextShadow: ParsedCssShadow | undefined = usesTextShadowProp || cannotEditTextShadow ? undefined : parsedEffects.textShadow?.[0],
-    commitTextShadow = (shadow?: ParsedCssShadow): void => {
+    commitTextShadow = (shadow?: ParsedCssShadow | null): void => {
       let serialized = shadow
         ? serializeEffectValue("textShadow", [shadow])
         : null;
