@@ -6,7 +6,7 @@ export const maxOutlineTitleLength = 200;
 
 /** 页内一段已排版的文字，block 是它所属块的序号。 */
 export interface OutlineTextItem {
-  block: number;
+  block: number | undefined;
   run: { text: string };
 }
 
@@ -24,13 +24,13 @@ export interface PdfOutline {
 export function buildPdfOutline(
   rootObj: number,
   pageItems: readonly (readonly OutlineTextItem[])[],
-  blockTagsByPage: readonly (readonly string[])[],
+  blockTagsByPage: readonly (readonly (string | undefined)[])[],
   pageObjectOf: (page: number) => number,
 ): PdfOutline | undefined {
   const entries: { page: number; title: string }[] = [];
   pageItems.forEach((items, page) => {
     blockTagsByPage[page]!.some((tag, block) => {
-      if (!/^H[1-6]$/.test(tag)) return false;
+      if (!/^H[1-6]$/.test(tag!)) return false;
       let text = "";
       let previousRun: OutlineTextItem["run"] | undefined;
       for (const item of items)

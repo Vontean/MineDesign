@@ -1,235 +1,210 @@
-/** Restored application module; prepare first, initialize in original order. */
+/** PDF 导出编排：逐画板捕获、生成文档、保存并通过提示与用户沟通结果。 */
+import { reportExportBuilt, reportExportEvent, type ExportSummary } from "../../editor/capture/analytics";
 import {
-  type Dynamic,
-} from "../../runtime-types";
-import { reportExportBuilt, reportExportEvent } from "../../editor/capture/analytics";
-import { captureSettleLimit, measureEmptyExportTail } from "../../editor/capture/capture-viewport";
+  captureSettleLimit,
+  measureEmptyExportTail,
+} from "../../editor/capture/capture-viewport";
 import { exportDeliveryEventName } from "../../editor/capture/delivery";
-import { downloadsWithheldMessage, downloadsWithheld, saveThroughHost } from "../../platform/host-downloads";
+import {
+  downloadsWithheldMessage,
+  downloadsWithheld,
+  saveThroughHost,
+} from "../../platform/host-downloads";
 import { exportFileName, sanitizeExportFileName } from "../../editor/capture/file-names";
 import { classifyExportFailure, classifyExportSaveOutcome } from "../../editor/capture/outcomes";
-import { minEmptyExportTail, getArtboardPaperSize, isFillPagedExport, isFlowExport, paperHeightForWidth, paperSizes } from "../../editor/capture/paper-and-scale";
-import { captureArtboardPdfPages, getPdfRasterScale, maxFlowPages as pdfCapturePageLimit } from "./capture";
-import { buildPdfDocument } from "./document";
+import {
+  minEmptyExportTail,
+  getArtboardPaperSize,
+  isFillPagedExport,
+  isFlowExport,
+  paperHeightForWidth,
+  paperSizes,
+  type FlowExportOptions,
+} from "../../editor/capture/paper-and-scale";
+import {
+  captureArtboardPdfPages,
+  getPdfRasterScale,
+  maxFlowPages as pdfCapturePageLimit,
+  type PdfCaptureContext,
+  type PdfCaptureResult,
+  type PdfCapturedPage,
+} from "./capture";
+import {
+  buildPdfDocument,
+  type PdfDocumentOptions,
+  type PdfDocumentPage,
+} from "./document";
 import { decodeJpegDataUrl, pixelsToPoints, readJpegDimensions } from "./jpeg";
-import { inferPdfLanguage } from "./language";
 import { artboardsInReadingOrder } from "../reading-order";
-import { emptyExportTailMessage, fontSubstitutionWarnings, formatArtboardNames } from "../../editor/capture/warnings";
+import {
+  emptyExportTailMessage,
+  fontSubstitutionWarnings,
+  formatArtboardNames,
+  type ExportWarningCounts,
+} from "../../editor/capture/warnings";
 import { designAnalyticsEvents, healthReporter, reportExportOutcome } from "../../platform/health-and-analytics";
-import { createPreviewHandle } from "../../preview/evaluation";
+import { createPreviewHandle, type PreviewHandle } from "../../preview/evaluation";
+import {
+  capturedBlocksToPdfPoints,
+  capturedLinksToPdfPoints,
+  capturedTextToPdfPoints,
+  sharedExportLanguage,
+} from "./points";
 
-var PdfOrchestrationLimit: Dynamic;
-var ApplicationPdfValue: Dynamic;
-var maxPdfContentDimensionPt: Dynamic;
-function capturedTextToPdfPoints(
-  textRuns?: Dynamic,
-  sourceWidth?: Dynamic,
-  sourceHeight?: Dynamic,
-  targetWidth?: Dynamic,
-  targetHeight?: Dynamic,
-): Dynamic {
-  let widthScale: Dynamic = targetWidth / sourceWidth,
-    heightScale: Dynamic = targetHeight / sourceHeight;
-  return textRuns.map(
-    (run?: Dynamic): Dynamic => ({
-      text: run.t,
-      xPt: Math.min(targetWidth, run.x * widthScale),
-      yPt: Math.max(0, targetHeight - run.y * heightScale),
-      sizePt: Math.min(targetHeight, run.s * heightScale),
-      widthPt: run.w * widthScale,
-      ...(run.b !== undefined
-        ? {
-            block: run.b,
-          }
-        : {}),
-      ...(run.i !== undefined
-        ? {
-            item: run.i,
-          }
-        : {}),
-      ...(run.sp !== undefined
-        ? {
-            spaceBefore: run.sp,
-          }
-        : {}),
-      ...(run.a !== undefined
-        ? {
-            link: run.a,
-          }
-        : {}),
-    }),
-  );
+export {
+  capturedBlocksToPdfPoints,
+  capturedLinksToPdfPoints,
+  capturedTextToPdfPoints,
+  sharedExportLanguage,
+} from "./points";
+
+/** 组内最多连续等待页面的毫秒数。 */
+export const PdfOrchestrationLimit = 6e3;
+/** PDF 的 MIME 类型。 */
+export const ApplicationPdfValue = "application/pdf";
+/** 内容边长上限（pt）。 */
+const maxPdfContentDimensionPt = 14400;
+
+/** 可导出的画板：文件名、标题与尺寸，可选流式/填充语义。 */
+export interface PdfExportArtboard {
+  file: string;
+  title?: string;
+  w: number;
+  h: number;
+  x?: number;
+  y?: number;
+  expand?: "fill";
+  print?: "flow";
 }
-function capturedBlocksToPdfPoints(
-  blocks?: Dynamic,
-  sourceWidth?: Dynamic,
-  sourceHeight?: Dynamic,
-  targetWidth?: Dynamic,
-  targetHeight?: Dynamic,
-): Dynamic {
-  let widthScale: Dynamic = targetWidth / sourceWidth,
-    heightScale: Dynamic = targetHeight / sourceHeight;
-  return blocks.map(
-    (block?: Dynamic): Dynamic =>
-      block.role !== "Figure"
-        ? {
-            role: block.role,
-          }
-        : {
-            role: "Figure",
-            ...(block.alt !== undefined
-              ? {
-                  alt: block.alt,
-                }
-              : {}),
-            ...(block.link !== undefined
-              ? {
-                  link: block.link,
-                }
-              : {}),
-            box: {
-              xPt: block.x * widthScale,
-              yPt: targetHeight - (block.y + block.h) * heightScale,
-              widthPt: block.w * widthScale,
-              heightPt: block.h * heightScale,
-            },
-          },
-  );
+
+/** 捕获规则；`settle` 为真时等待页面安定。 */
+export interface PdfExportRules extends FlowExportOptions {
+  settle?: boolean;
 }
-function sharedExportLanguage(
-  languages?: Dynamic,
-  fallbackLanguage?: Dynamic,
-  items?: Dynamic,
-): Dynamic {
-  let callback: Dynamic = (languageTag?: Dynamic): Dynamic =>
-      languageTag.split("-")[0].toLowerCase(),
-    value: Dynamic = languages.filter(
-      (languageTag?: Dynamic): Dynamic => languageTag !== undefined,
-    ),
-    commonLanguage: Dynamic =
-      value.length > 0 &&
-      value.every(
-        (languageTag?: Dynamic): Dynamic =>
-          callback(languageTag) === callback(value[0]),
-      )
-        ? value[0]
-        : undefined,
-    languageText: Dynamic =
-      fallbackLanguage +
-      `
-` +
-      items.flatMap(
-        (block?: Dynamic): Dynamic =>
-          (block.textRuns ?? []).map(
-            (run?: Dynamic): Dynamic => run.text,
-          ),
-      ).join(`
-`),
-    inferredLanguage: Dynamic =
-      value.length === 0
-        ? inferPdfLanguage(languageText)
-        : inferPdfLanguage(languageText, commonLanguage ?? "und");
-  return commonLanguage === undefined
-    ? inferredLanguage
-    : callback(inferredLanguage) === callback(commonLanguage) ||
-        (callback(commonLanguage) !== "en" &&
-          callback(
-            inferPdfLanguage(
-              languageText.replace(/[^\p{L}]+/gu, ""),
-              commonLanguage,
-            ),
-          ) === callback(commonLanguage))
-      ? commonLanguage
-      : inferredLanguage;
+
+/** `collectPdfExportPages` 的选项。 */
+export interface PdfExportOptions {
+  capture?: typeof captureArtboardPdfPages;
+  resolveHandle?: (iframe: HTMLIFrameElement) => PreviewHandle | null;
+  measureTail?: typeof measureEmptyExportTail;
+  signal?: AbortSignal;
+  rules?: PdfExportRules;
+  textEncoding?: string;
+  tagged?: boolean;
 }
-function capturedLinksToPdfPoints(
-  links?: Dynamic,
-  sourceWidth?: Dynamic,
-  sourceHeight?: Dynamic,
-  targetWidth?: Dynamic,
-  targetHeight?: Dynamic,
-): Dynamic {
-  let widthScale: Dynamic = targetWidth / sourceWidth,
-    heightScale: Dynamic = targetHeight / sourceHeight;
-  return links.map(
-    (link?: Dynamic): Dynamic => ({
-      uri: link.u,
-      xPt: link.x * widthScale,
-      yPt: targetHeight - (link.y + link.h) * heightScale,
-      widthPt: link.w * widthScale,
-      heightPt: link.h * heightScale,
-      ...(link.a !== undefined
-        ? {
-            anchor: link.a,
-          }
-        : {}),
-    }),
-  );
+
+/** 一份 PDF 导出结果，含字节。 */
+export interface PdfExportResult {
+  blob: Blob;
+  exported: number;
+  pages: number;
+  clipped: string[];
+  clippedFiles: string[];
+  capped: string[];
+  emptyTail: string[];
+  emptyTailFiles: string[];
+  emptyTailPx: number;
+  boxed: string[];
+  hidden: number;
+  filename: string;
+  embedWarningCount: number;
+  fontWarningCount: number;
+  scaledDown: number;
+  textPartial: string[];
+  hiddenContent: ExportWarningCounts;
 }
-function pdfExportFileName(fileNameInput?: Dynamic): Dynamic {
+
+/** 一份 PDF 导出的汇总（不含字节）。 */
+export type PdfExportSummary = Omit<PdfExportResult, "blob">;
+
+/** 提示函数；可接收文案、类型与附加说明/操作。 */
+export type PdfExportNotify = (
+  message: string,
+  kind?: string,
+  options?: { description?: string; action?: unknown; pinned?: boolean },
+) => unknown;
+
+/** 导出后可对裁切/空白尾部文件提供的"适应"操作。 */
+export interface PdfFeedbackDetail {
+  eligible: (file: string) => boolean;
+  action: (files: string[], hasIneligibleFiles: boolean, unsupported: boolean) => unknown;
+}
+
+/** 保存后的提示选项。 */
+export interface PdfExportFeedbackOptions extends PdfExportOptions {
+  scope?: ExportSummary;
+}
+
+/** 导出文件名：清理后的标题（或 `design`）加 `.pdf`。 */
+export function pdfExportFileName(fileNameInput: string): string {
   return (sanitizeExportFileName(fileNameInput) || "design") + ".pdf";
 }
-async function collectPdfExportPages(
-  designFile?: Dynamic,
-  resolveFile?: Dynamic,
-  documentTitle?: Dynamic,
-  exportOptions: Dynamic = {},
-): Promise<Dynamic> {
-  let capturePages: Dynamic = exportOptions.capture ?? captureArtboardPdfPages,
-    resolveHandle: Dynamic = exportOptions.resolveHandle ?? createPreviewHandle,
-    measureTail: Dynamic = exportOptions.measureTail ?? measureEmptyExportTail,
-    index: Dynamic = 0,
-    captureCount: Dynamic = 0,
-    items: Dynamic = [],
-    exportedPages: Dynamic = [],
-    clippedPages: Dynamic = [],
-    clippedFiles: Dynamic = [],
-    cappedPages: Dynamic = [],
-    boxedPages: Dynamic = [],
-    emptyTailPages: Dynamic = [],
-    emptyTailFiles: Dynamic = [],
-    emptyTailPixels: Dynamic = 0,
-    hiddenCount: Dynamic = 0,
-    embedWarningCount: Dynamic = 0,
-    fontWarningCount: Dynamic = 0,
-    scaledDownCount: Dynamic = 0,
-    textPartialPages: Dynamic = [],
-    state: Dynamic = {
+
+/**
+ * 逐块画板捕获并生成 PDF。画板加载中、捕获失败、内容过小或尺寸越界时抛错；
+ * 失败时会汇总被裁切、空白尾部、隐藏画板等提示。
+ */
+export async function collectPdfExportPages(
+  designFile: readonly PdfExportArtboard[],
+  resolveFile: (file: string) => Promise<HTMLIFrameElement | null>,
+  documentTitle: string,
+  exportOptions: PdfExportOptions = {},
+): Promise<PdfExportResult> {
+  let capturePages = exportOptions.capture ?? captureArtboardPdfPages,
+    resolveHandle = exportOptions.resolveHandle ?? createPreviewHandle,
+    measureTail = exportOptions.measureTail ?? measureEmptyExportTail,
+    index = 0,
+    captureCount = 0,
+    items: PdfDocumentPage[] = [],
+    exportedPages: string[] = [],
+    clippedPages: string[] = [],
+    clippedFiles: string[] = [],
+    cappedPages: string[] = [],
+    boxedPages: string[] = [],
+    emptyTailPages: string[] = [],
+    emptyTailFiles: string[] = [],
+    emptyTailPixels = 0,
+    hiddenCount = 0,
+    embedWarningCount = 0,
+    fontWarningCount = 0,
+    scaledDownCount = 0,
+    textPartialPages: string[] = [],
+    state: Required<ExportWarningCounts> = {
       innerClipped: 0,
       scrollRegion: 0,
       collapsed: 0,
       unrevealed: 0,
     },
-    languages: Dynamic = [];
-  for (let artboard of artboardsInReadingOrder(designFile) as Dynamic) {
+    languages: (string | undefined)[] = [];
+  for (let artboard of artboardsInReadingOrder(designFile)) {
     exportOptions.signal?.throwIfAborted();
-    let fileName: Dynamic = exportFileName(
+    let fileName = exportFileName(
         artboard.file,
         artboard.title,
       ),
-      fileHandle: Dynamic = await resolveFile(artboard.file);
+      fileHandle = await resolveFile(artboard.file);
     exportOptions.signal?.throwIfAborted();
     if (fileHandle && fileHandle.getBoundingClientRect().width === 0) {
       hiddenCount += 1;
       continue;
     }
-    let previewHandle: Dynamic = fileHandle ? resolveHandle(fileHandle) : null;
+    let previewHandle = fileHandle ? resolveHandle(fileHandle) : null;
     if (!previewHandle)
       throw new Error(
         '"' + fileName + '" is still loading \u2014 try again in a moment',
       );
-    let isFlow: Dynamic = isFlowExport(
+    let isFlow = isFlowExport(
         {
           expand: artboard.expand,
         },
         exportOptions.rules,
       ),
-      flowScale: Dynamic = isFlowExport(artboard, exportOptions.rules)
+      flowScale = isFlowExport(artboard, exportOptions.rules)
         ? getArtboardPaperSize(artboard)
         : null,
-      captureResult: Dynamic;
+      captureResult: PdfCaptureResult;
     try {
-      let pageHeight: Dynamic = flowScale
+      let pageHeight = flowScale
         ? paperHeightForWidth(artboard.w, flowScale)
         : 0;
       captureResult = await capturePages(
@@ -238,7 +213,7 @@ async function collectPdfExportPages(
           w: artboard.w,
           h: artboard.h,
         },
-        flowScale
+        (flowScale
           ? {
               flow: true,
               pageH: pageHeight,
@@ -251,11 +226,11 @@ async function collectPdfExportPages(
             }
           : {
               flow: false,
-            },
+            }) as PdfCaptureContext,
         exportOptions.rules?.settle === true &&
           captureCount < captureSettleLimit,
       );
-    } catch (captureError: Dynamic) {
+    } catch (captureError) {
       throw new Error(
         '"' +
           fileName +
@@ -271,12 +246,12 @@ async function collectPdfExportPages(
       throw new Error('"' + fileName + '" could not be captured');
     }
     captureResult.atFrame && (flowScale = null);
-    let jpegImages: Dynamic = captureResult.pages.map((page?: Dynamic): Dynamic => {
-        let jpegBytes: Dynamic = decodeJpegDataUrl(page.uri);
+    let jpegImages = captureResult.pages.map((page: PdfCapturedPage): Uint8Array => {
+        let jpegBytes = decodeJpegDataUrl(page.uri);
         try {
           if (jpegBytes === undefined) throw new Error("not a JPEG data URI");
           readJpegDimensions(jpegBytes);
-        } catch (decodeError: Dynamic) {
+        } catch (decodeError) {
           throw new Error(
             '"' +
               fileName +
@@ -286,13 +261,13 @@ async function collectPdfExportPages(
         }
         return jpegBytes;
       }),
-      contentWidth: Dynamic = flowScale
+      contentWidth = flowScale
         ? paperSizes[flowScale].wPt
         : pixelsToPoints(captureResult.cssW),
-      contentHeight: Dynamic = flowScale
+      contentHeight = flowScale
         ? paperSizes[flowScale].hPt
         : pixelsToPoints(captureResult.cssH),
-      maxContentSize: Dynamic = Math.max(contentWidth, contentHeight);
+      maxContentSize = Math.max(contentWidth, contentHeight);
     maxContentSize > maxPdfContentDimensionPt &&
       (contentWidth >= contentHeight
         ? ((contentHeight = Math.min(
@@ -319,7 +294,7 @@ async function collectPdfExportPages(
       "scrollRegion",
       "collapsed",
       "unrevealed",
-    ] as Dynamic)
+    ] as const)
       (captureResult.hiddenContent?.[hiddenCategory] ?? 0) > 0 && (state[hiddenCategory] += 1);
     captureResult.linksPartial &&
       console.warn(
@@ -343,11 +318,11 @@ async function collectPdfExportPages(
       isFillPagedExport(artboard) &&
       index < PdfOrchestrationLimit
     ) {
-      let tailMeasurementStartedAt: Dynamic = Date.now(),
-        emptyTailPx: Dynamic = await measureTail(previewHandle, {
+      let tailMeasurementStartedAt = Date.now(),
+        emptyTailPx = await measureTail(previewHandle, {
           w: artboard.w,
           h: artboard.h,
-        }).catch((): Dynamic => null);
+        }).catch((): null => null);
       index += Date.now() - tailMeasurementStartedAt;
       exportOptions.signal?.throwIfAborted();
       emptyTailPx !== null &&
@@ -358,9 +333,9 @@ async function collectPdfExportPages(
     }
     exportedPages.push(fileName);
     languages.push(captureResult.lang);
-    captureResult.pages.forEach((page?: Dynamic, pageIndex?: Dynamic): Dynamic => {
+    captureResult.pages.forEach((page: PdfCapturedPage, pageIndex: number) => {
       items.push({
-        jpeg: jpegImages[pageIndex],
+        jpeg: jpegImages[pageIndex]!,
         widthPt: contentWidth,
         heightPt: contentHeight,
         textRuns: capturedTextToPdfPoints(
@@ -397,12 +372,12 @@ async function collectPdfExportPages(
         ? "every artboard is hidden while one is expanded \u2014 collapse it to export"
         : "there are no artboards to export",
     );
-  let outputFileName: Dynamic = pdfExportFileName(documentTitle),
-    documentState: Dynamic = {
+  let outputFileName = pdfExportFileName(documentTitle),
+    documentState: PdfDocumentOptions = {
       title: documentTitle,
       textEncoding: exportOptions.textEncoding,
     },
-    documentOptions: Dynamic =
+    documentOptions: PdfDocumentOptions =
       exportOptions.tagged === true
         ? {
             ...documentState,
@@ -410,10 +385,10 @@ async function collectPdfExportPages(
             lang: sharedExportLanguage(languages, documentTitle, items),
           }
         : documentState,
-    pdfBytes: Dynamic;
+    pdfBytes: Uint8Array<ArrayBuffer>;
   try {
     pdfBytes = buildPdfDocument(items, documentOptions);
-  } catch (buildError: Dynamic) {
+  } catch (buildError) {
     try {
       if (documentOptions === documentState) throw buildError;
       pdfBytes = buildPdfDocument(items, documentState);
@@ -421,17 +396,17 @@ async function collectPdfExportPages(
         "[pdf-export] the PDF writer rejected the accessibility tags; the file was written without them:",
         buildError,
       );
-    } catch (saveError: Dynamic) {
+    } catch (saveError) {
       if (
         !items.some(
-          (page?: Dynamic): Dynamic =>
+          (page: PdfDocumentPage): boolean =>
             page.textRuns !== undefined && page.textRuns.length > 0,
         )
       )
         throw saveError;
       pdfBytes = buildPdfDocument(
         items.map(
-          (page?: Dynamic): Dynamic => ({
+          (page: PdfDocumentPage): PdfDocumentPage => ({
             jpeg: page.jpeg,
             widthPt: page.widthPt,
             heightPt: page.heightPt,
@@ -465,7 +440,9 @@ async function collectPdfExportPages(
     hiddenContent: state,
   };
 }
-function pdfExportWarnings(result?: Dynamic): Dynamic {
+
+/** 把导出汇总转成上报事件。 */
+export function pdfExportWarnings(result: PdfExportSummary): ExportSummary {
   return {
     blankImages: result.embedWarningCount,
     clipped: result.clipped.length > 0,
@@ -476,12 +453,14 @@ function pdfExportWarnings(result?: Dynamic): Dynamic {
     ...result.hiddenContent,
   };
 }
-async function exportPdf(
-  items?: Dynamic,
-  exportOptions?: Dynamic,
-  documentTitle?: Dynamic,
-  extraOptions: Dynamic = {},
-): Promise<Dynamic> {
+
+/** 生成并保存 PDF；用户不能下载时返回 `withheld`，其余结果附带保存结果。 */
+export async function exportPdf(
+  items: readonly PdfExportArtboard[],
+  resolveFile: (file: string) => Promise<HTMLIFrameElement | null>,
+  documentTitle: string,
+  extraOptions: PdfExportFeedbackOptions = {},
+): Promise<PdfExportSummary & { saveOutcome: string }> {
   if (await downloadsWithheld())
     return {
       exported: 0,
@@ -507,9 +486,9 @@ async function exportPdf(
       },
       saveOutcome: "withheld",
     };
-  let { blob: pdfBlob, ...exportSummary }: Dynamic = await collectPdfExportPages(
+  let { blob: pdfBlob, ...exportSummary } = await collectPdfExportPages(
     items,
-    exportOptions,
+    resolveFile,
     documentTitle,
     extraOptions,
   );
@@ -517,23 +496,23 @@ async function exportPdf(
     ...pdfExportWarnings(exportSummary),
     ...extraOptions.scope,
   });
-  let { filename: fileName, embedWarningCount: embedWarningCount }: Dynamic = exportSummary,
-    saveResult: Dynamic =
+  let { filename: fileName, embedWarningCount: embedWarningCount } = exportSummary,
+    saveResult =
       embedWarningCount > 0 ? null : await saveThroughHost(pdfBlob, fileName),
-    saveOutcome: Dynamic = saveResult?.outcome ?? "unsupported";
+    saveOutcome = saveResult?.outcome ?? "unsupported";
   if (saveOutcome === "unsupported") {
     try {
-      let downloadLink: Dynamic = (document as Dynamic).createElement("a");
+      let downloadLink = document.createElement("a");
       downloadLink.href = URL.createObjectURL(pdfBlob);
       downloadLink.download = fileName;
       downloadLink.rel = "noopener";
       downloadLink.style.display = "none";
-      (document as Dynamic).body.appendChild(downloadLink);
+      document.body.appendChild(downloadLink);
       downloadLink.click();
       downloadLink.remove();
-      setTimeout((): Dynamic => URL.revokeObjectURL(downloadLink.href), 6e4);
+      setTimeout((): void => URL.revokeObjectURL(downloadLink.href), 6e4);
     } catch {}
-    (window as Dynamic).dispatchEvent(
+    window.dispatchEvent(
       new CustomEvent(exportDeliveryEventName, {
         detail: {
           url: "",
@@ -553,17 +532,24 @@ async function exportPdf(
     saveOutcome: saveOutcome,
   };
 }
-function pdfExportMessage(
-  summary?: Dynamic,
-  errorDetail?: Dynamic,
+
+/** 生成用户可读的 PDF 导出提示：隐藏画板、嵌入失败、文字不可选、裁切与空白尾部等。 */
+export function pdfExportMessage(
+  summary: PdfExportSummary,
+  errorDetail: number,
   {
     embeds: embeds = false,
     fitOffered: fitOffered = false,
     fitAdvice: fitAdvice = false,
     fonts: fonts = true,
-  }: Dynamic = {},
-): Dynamic {
-  let items: Dynamic = [];
+  }: {
+    embeds?: boolean;
+    fitOffered?: boolean;
+    fitAdvice?: boolean;
+    fonts?: boolean;
+  } = {},
+): string[] {
+  let items: string[] = [];
   summary.hidden > 0 &&
     items.push(
       "Exported " +
@@ -583,7 +569,7 @@ function pdfExportMessage(
         : String(summary.embedWarningCount) +
             " images could not be embedded and render blank in the PDF.",
     );
-  let value: Dynamic = formatArtboardNames;
+  let value = formatArtboardNames;
   summary.textPartial.length > 0 &&
     items.push(
       "Some text on " +
@@ -591,7 +577,7 @@ function pdfExportMessage(
         " can't be selected in the PDF (it still shows on the page).",
     );
   if (summary.clipped.length > 0) {
-    let hasSingleClippedFile: Dynamic = summary.clipped.length === 1;
+    let hasSingleClippedFile = summary.clipped.length === 1;
     items.push(
       value(summary.clipped) +
         (hasSingleClippedFile
@@ -627,16 +613,21 @@ function pdfExportMessage(
     );
   return items;
 }
-async function exportPdfWithFeedback(
-  items?: Dynamic,
-  exportOptions?: Dynamic,
-  documentTitle?: Dynamic,
-  notify?: Dynamic,
-  feedbackOptions: Dynamic = {},
-  feedbackDetail?: Dynamic,
-): Promise<Dynamic> {
+
+/**
+ * 导出 PDF 并反馈结果：成功时提示保存文件名或第一条警告，失败时上报并提示错误；
+ * 可给裁切/空白尾部的文件提供"适应"操作。
+ */
+export async function exportPdfWithFeedback(
+  items: readonly PdfExportArtboard[],
+  resolveFile: (file: string) => Promise<HTMLIFrameElement | null>,
+  documentTitle: string,
+  notify: PdfExportNotify,
+  feedbackOptions: PdfExportFeedbackOptions = {},
+  feedbackDetail?: PdfFeedbackDetail,
+): Promise<void> {
   try {
-    let exportResult: Dynamic = await exportPdf(items, exportOptions, documentTitle, feedbackOptions);
+    let exportResult = await exportPdf(items, resolveFile, documentTitle, feedbackOptions);
     reportExportOutcome(
       classifyExportSaveOutcome("pdf", exportResult.saveOutcome),
       designAnalyticsEvents.exported.pdf,
@@ -645,10 +636,10 @@ async function exportPdfWithFeedback(
       notify(downloadsWithheldMessage);
       return;
     }
-    let problemFiles: Dynamic = [...exportResult.clippedFiles, ...exportResult.emptyTailFiles],
-      eligibleFiles: Dynamic = feedbackDetail ? problemFiles.filter(feedbackDetail.eligible) : [],
-      hasIneligibleFiles: Dynamic = eligibleFiles.length < problemFiles.length,
-      feedbackAction: Dynamic =
+    let problemFiles = [...exportResult.clippedFiles, ...exportResult.emptyTailFiles],
+      eligibleFiles = feedbackDetail ? problemFiles.filter(feedbackDetail.eligible) : [],
+      hasIneligibleFiles = eligibleFiles.length < problemFiles.length,
+      feedbackAction =
         feedbackDetail && eligibleFiles.length > 0
           ? feedbackDetail.action(
               eligibleFiles,
@@ -656,11 +647,11 @@ async function exportPdfWithFeedback(
               exportResult.saveOutcome === "unsupported",
             )
           : undefined,
-      messages: Dynamic = pdfExportMessage(exportResult, items.length, {
+      messages = pdfExportMessage(exportResult, items.length, {
         fitOffered: eligibleFiles.length > 0 && !hasIneligibleFiles,
         fonts: exportResult.saveOutcome !== "declined",
       }),
-      message: Dynamic =
+      message: string | undefined =
         exportResult.saveOutcome === "saved"
           ? "Saved " + exportResult.filename + "."
           : messages.shift();
@@ -684,7 +675,7 @@ async function exportPdfWithFeedback(
           }
         : undefined,
     );
-  } catch (exportError: Dynamic) {
+  } catch (exportError) {
     healthReporter.report(
       ...classifyExportFailure("pdf"),
     );
@@ -696,25 +687,4 @@ async function exportPdfWithFeedback(
       "error",
     );
   }
-}
-export {
-  ApplicationPdfValue,
-  capturedBlocksToPdfPoints,
-  capturedLinksToPdfPoints,
-  capturedTextToPdfPoints,
-  collectPdfExportPages,
-  exportPdf,
-  exportPdfWithFeedback,
-  pdfExportFileName,
-  pdfExportMessage,
-  pdfExportWarnings,
-  PdfOrchestrationLimit,
-  sharedExportLanguage,
-};
-export function installExportPdfOrchestration(): () => void {
-  return () => {
-    PdfOrchestrationLimit = 6e3;
-    ApplicationPdfValue = "application/pdf";
-    maxPdfContentDimensionPt = 14400;
-  };
 }

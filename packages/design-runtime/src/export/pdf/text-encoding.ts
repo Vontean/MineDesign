@@ -1,4 +1,4 @@
-import { encodePdfUnicode, pdfHexCodeUnit, unicodeGlyphWidth } from "./unicode-font";
+import { encodePdfUnicode, pdfHexCodeUnit, unicodeGlyphWidth, type PdfUnicodeFontState } from "./unicode-font";
 import { encodeWinAnsiText, escapePdfLiteralBytes, winAnsiGlyphWidth } from "./winansi";
 
 /** 一段文本编码后的 PDF 操作数与宽度（em）。 */
@@ -39,7 +39,7 @@ export function reverseMixedRtlText(text: string): string | undefined {
 }
 
 /** 创建 Unicode 编码器；state 是文档的 Unicode 字体状态（astral 映射与高字节集合）。 */
-export function createPdfUnicodeEncoder(state: unknown): (text: string) => PdfUnicodeTextOperand | undefined {
+export function createPdfUnicodeEncoder(state: PdfUnicodeFontState): (text: string) => PdfUnicodeTextOperand | undefined {
   return (text) => {
     const reversed = reverseMixedRtlText(text);
     const units = encodePdfUnicode(reversed ?? text, state);

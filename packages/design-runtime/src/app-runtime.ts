@@ -120,11 +120,7 @@ import { installEditorInspectorComputedData } from "./editor/inspector/computed-
 import { installEditorTypographyCensusStore } from "./editor/typography/census-store";
 import { installCanvasViewportMemory } from "./canvas/viewport-memory";
 import { installPlatformHealthAndAnalytics } from "./platform/health-and-analytics";
-import { installExportPdfUnicodeFont } from "./export/pdf/unicode-font";
 import { installExportPdfTextEncoding } from "./export/pdf/text-encoding";
-import { installExportPdfTextOperators } from "./export/pdf/text-operators";
-import { installExportPdfDocument } from "./export/pdf/document";
-import { installExportPdfCapture } from "./export/pdf/capture";
 import { installPlatformDocumentValues } from "./platform/document-values";
 import { installPlatformCommentDocuments } from "./platform/comment-documents";
 import { installDesignSystemPaths } from "./design-system/paths";
@@ -223,7 +219,6 @@ import { installEditorClipboardPastePlanning } from "./editor/clipboard/paste-pl
 import { installEditorClipboardFileTransfer } from "./editor/clipboard/file-transfer";
 import { installExportDeliveryUi } from "./export/delivery-ui";
 import { installEditorClipboardTrustDialog } from "./editor/clipboard/trust-dialog";
-import { installExportPdfOrchestration } from "./export/pdf/orchestration";
 import { installEditorKeyboardEditActions } from "./editor/keyboard/edit-actions";
 import { installEditorChromeScrollbar } from "./editor/chrome/scrollbar";
 import { installEditorChromeToolIcons } from "./editor/chrome/tool-icons";
@@ -380,7 +375,6 @@ import { installCanvasInteractionLayer } from "./canvas/interaction-layer";
 import { installCanvasChrome } from "./canvas/chrome";
 import { installCanvasCreationPrompt } from "./canvas/creation-prompt";
 import { installCanvasCreationProgress } from "./canvas/creation-progress";
-import { installExportUploadedAssets } from "./export/uploaded-assets";
 import { installExportStaticArtboard } from "./export/static-artboard";
 import { installExportHtmlProducer } from "./export/html-producer";
 import { installCanvasClaudeHandoff } from "./canvas/claude-handoff";
@@ -588,11 +582,7 @@ export function createDesignRuntime(
     installEditorTypographyCensusStore(),
     installCanvasViewportMemory(),
     installPlatformHealthAndAnalytics(),
-    installExportPdfUnicodeFont(),
     installExportPdfTextEncoding(),
-    installExportPdfTextOperators(),
-    installExportPdfDocument(),
-    installExportPdfCapture(),
     installPlatformDocumentValues(),
     installPlatformCommentDocuments(),
     installDesignSystemPaths(),
@@ -691,7 +681,6 @@ export function createDesignRuntime(
     installEditorClipboardFileTransfer(),
     installExportDeliveryUi(),
     installEditorClipboardTrustDialog(),
-    installExportPdfOrchestration(),
     installEditorKeyboardEditActions(),
     installEditorChromeScrollbar(),
     installEditorChromeToolIcons(),
@@ -848,7 +837,6 @@ export function createDesignRuntime(
     installCanvasChrome(),
     installCanvasCreationPrompt(),
     installCanvasCreationProgress(),
-    installExportUploadedAssets(),
     installExportStaticArtboard(),
     installExportHtmlProducer(),
     installCanvasClaudeHandoff(),
