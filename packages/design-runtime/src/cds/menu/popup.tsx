@@ -15,7 +15,7 @@ import type {
   PassivePopupProps,
   PopupFocus,
   PopupInputKind,
-} from "../../contracts/ui";
+} from "@minedesign/cds/contracts/ui";
 import * as React from "react";
 import * as jsxMenuPopup from "react/jsx-runtime";
 import { CollisionPaddingProvider, initializeIconContext, popupSurfaceClassName } from "../components/icon";

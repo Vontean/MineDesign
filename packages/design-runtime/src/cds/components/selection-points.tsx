@@ -1,5 +1,5 @@
 import { useUiLocale } from '../../ui-locale.ts';
-import type { ControlSize, FlipGeometry } from "../../contracts/ui";
+import type { ControlSize, FlipGeometry } from "@minedesign/cds/contracts/ui";
 import type * as React from "react";
 import * as reactComponentsSelectionPoints from "react";
 import * as reactComponentsSelectionRing from "react";

@@ -1,4 +1,4 @@
-import type { OverlayActions, PublicOverlayActions } from "../../contracts/ui";
+import type { OverlayActions, PublicOverlayActions } from "@minedesign/cds/contracts/ui";
 import * as reactOverlaysImperativeHandle from "react";
 
 /** 保留空初始化供旧调用方使用。 */

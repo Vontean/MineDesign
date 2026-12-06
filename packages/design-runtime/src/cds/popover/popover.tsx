@@ -13,7 +13,7 @@ import type {
   PopoverPopupViewProps,
   PopoverRootProps,
   SheetRenderState,
-} from "../../contracts/ui";
+} from "@minedesign/cds/contracts/ui";
 import * as React from "react";
 import * as jsxPopoverPopover from "react/jsx-runtime";
 import * as jsxForPopoverPopupView from "react/jsx-runtime";

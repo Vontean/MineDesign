@@ -1,4 +1,4 @@
-import type { OverlayPresentation } from "../../contracts/ui";
+import type { OverlayPresentation } from "@minedesign/cds/contracts/ui";
 import * as React from "react";
 import { initializeHooksLayoutEffect, useIsomorphicLayoutEffect } from "../hooks/layout-effect";
 import { getMediaQueryStore, HooksMediaQueryHandler, getMediaQueryFallbackSnapshot, initializeHooksMediaQuery, mobileSheetMediaQuery, useWindowMediaQuery } from "../hooks/media-query";

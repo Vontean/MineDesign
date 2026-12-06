@@ -3,7 +3,7 @@ import type {
   ClassValue,
   ThemeClassGroup,
   ThemeClassKeys,
-} from "../../contracts/ui";
+} from "@minedesign/cds/contracts/ui";
 import type * as React from "react";
 /** Restored application module; prepare first, initialize in original order. */
 import { initializeNpm_clsx_xh, initializeNpm_tailwind_merge_Kze, npm_clsx_Ea, npm_extendTailwindMerge_Wze, npm_validators_Efe } from "../../dependencies";

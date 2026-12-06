@@ -1,4 +1,4 @@
-import type { SelectionMouseEvent } from "../../contracts/ui";
+import type { SelectionMouseEvent } from "@minedesign/cds/contracts/ui";
 import type * as React from "react";
 /** 冻结的 mousedown 处理器，模块求值后即可用。 */
 export const DomSelectionPreventionFreezeValue: Readonly<{

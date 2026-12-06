@@ -1,6 +1,6 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../../ui-locale.ts';
-import type { ControlSize, Density } from "../../contracts/ui";
+import type { ControlSize, Density } from "@minedesign/cds/contracts/ui";
 import type * as React from "react";
 import * as reactComponentsCounter from "react";
 import * as reactForCounter from "react";

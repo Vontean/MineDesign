@@ -1,4 +1,4 @@
-import type { BrowserWindow, CloseWatcherHandle } from "../../contracts/ui";
+import type { BrowserWindow, CloseWatcherHandle } from "@minedesign/cds/contracts/ui";
 import * as reactOverlaysAndroidCloseWatcher from "react";
 import { initializeCdsRoot, useCdsWindow } from "../theme/root";
 

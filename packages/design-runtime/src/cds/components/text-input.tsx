@@ -1,5 +1,5 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-import type { ForwardComponent, TextInputProps } from "../../contracts/ui";
+import type { ForwardComponent, TextInputProps } from "@minedesign/cds/contracts/ui";
 import type * as React from "react";
 import * as reactComponentsTextInput from "react";
 import * as jsxComponentsTextInput from "react/jsx-runtime";

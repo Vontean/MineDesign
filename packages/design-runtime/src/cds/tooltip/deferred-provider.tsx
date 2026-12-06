@@ -10,7 +10,7 @@ import type {
   TooltipPointerEvent,
   TooltipProps,
   TooltipTriggerProps,
-} from "../../contracts/ui";
+} from "@minedesign/cds/contracts/ui";
 import * as React from "react";
 import * as jsxTooltipDeferredProvider from "react/jsx-runtime";
 import { asElement, initializeHooksStableCallback } from "../hooks/stable-callback";

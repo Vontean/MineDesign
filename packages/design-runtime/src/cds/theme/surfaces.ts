@@ -3,7 +3,7 @@ import type {
   Elevation,
   SurfaceBackground,
   VirtualTriggerAnchor,
-} from "../../contracts/ui";
+} from "@minedesign/cds/contracts/ui";
 import type * as React from "react";
 import { MenuConfigurationLabel } from "../menu/configuration";
 

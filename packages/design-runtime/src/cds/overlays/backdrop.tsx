@@ -3,7 +3,7 @@ import type * as React from "react";
 import * as reactOverlaysBackdrop from "react";
 import * as jsxOverlaysBackdrop from "react/jsx-runtime";
 import * as reactDomOverlaysBackdrop from "react-dom";
-import type { OverlayKind } from "../../contracts/ui";
+import type { OverlayKind } from "@minedesign/cds/contracts/ui";
 import { initializeOverlaysAndroidCloseWatcher, useAndroidCloseWatcher } from "./android-close-watcher";
 import { initializeOverlaysLayers, useDefaultLayer } from "./layers";
 import { initializeSheetMotionClassNames, sheetBackdropClassName } from "../platform/reduced-motion";

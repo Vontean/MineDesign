@@ -4,7 +4,7 @@ import type {
   CollapsibleRootProps,
   CollapsibleTriggerProps,
   ForwardComponent,
-} from "../../contracts/ui";
+} from "@minedesign/cds/contracts/ui";
 import type * as React from "react";
 import * as reactComponentsCollapsible from "react";
 import * as jsxComponentsCollapsible from "react/jsx-runtime";

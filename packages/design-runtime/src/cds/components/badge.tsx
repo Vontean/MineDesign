@@ -6,7 +6,7 @@ import type {
   ControlSize,
   Density,
   ForwardComponent,
-} from "../../contracts/ui";
+} from "@minedesign/cds/contracts/ui";
 import type * as React from "react";
 import * as reactComponentsBadge from "react";
 import * as jsxComponentsBadge from "react/jsx-runtime";

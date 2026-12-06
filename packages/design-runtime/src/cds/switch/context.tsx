@@ -1,4 +1,4 @@
-import type { FlipGeometry, FlipIndicatorState } from "../../contracts/ui";
+import type { FlipGeometry, FlipIndicatorState } from "@minedesign/cds/contracts/ui";
 import type * as React from "react";
 import * as reactSwitchContext from "react";
 import { prefersReducedMotion } from "../sheets/popup-stack";

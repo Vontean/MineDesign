@@ -1,4 +1,4 @@
-import type { MutableCell, SheetFrame } from "../../contracts/ui";
+import type { MutableCell, SheetFrame } from "@minedesign/cds/contracts/ui";
 import * as reactDomInert from "react";
 import { SheetsLayoutConstant } from "../sheets/layout";
 

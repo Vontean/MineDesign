@@ -7,7 +7,7 @@ import type {
   RadioGroupProps,
   RadioItemProps,
   RadioRootProps,
-} from "../../contracts/ui";
+} from "@minedesign/cds/contracts/ui";
 import type * as React from "react";
 import * as reactComponentsRadioGroup from "react";
 import * as jsxComponentsRadioGroup from "react/jsx-runtime";

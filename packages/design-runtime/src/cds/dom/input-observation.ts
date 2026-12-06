@@ -1,4 +1,4 @@
-import type { DocumentInputState, InputFocusEvent } from "../../contracts/ui";
+import type { DocumentInputState, InputFocusEvent } from "@minedesign/cds/contracts/ui";
 import type * as React from "react";
 export const documentInputStates = new WeakMap<Document, DocumentInputState>();
 export const dismissalKeys = new Set(["Escape", "Enter", " "]);

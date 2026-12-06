@@ -11,7 +11,7 @@ import type {
   PopupFocus,
   SheetRenderState,
   SheetStackState,
-} from "../../contracts/ui";
+} from "@minedesign/cds/contracts/ui";
 import * as React from "react";
 import * as jsxSheetsMenuPopup from "react/jsx-runtime";
 import * as jsxForSheetPopupPresentation from "react/jsx-runtime";
@@ -389,7 +389,7 @@ function MobileSheetsPopoverSheetContent({
   children?: React.ReactNode;
 }): React.ReactElement {
   useUiLocale();
-  let value = sheetPopup.chrome as import("../../contracts/ui").SheetChrome;
+  let value = sheetPopup.chrome as import("@minedesign/cds/contracts/ui").SheetChrome;
   return (
     <SheetStackContext.Provider value={sheetPopup.stack as unknown as SheetStackState | null}>
       <value.Handle />

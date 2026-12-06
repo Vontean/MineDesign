@@ -1,4 +1,4 @@
-import type { ForwardComponent, TextAreaProps } from "../../contracts/ui";
+import type { ForwardComponent, TextAreaProps } from "@minedesign/cds/contracts/ui";
 import type * as React from "react";
 import * as reactComponentsTextArea from "react";
 import * as jsxComponentsTextArea from "react/jsx-runtime";

@@ -1,4 +1,4 @@
-import type { InnerOverlay, InnerOverlayStack, OverlayActions, OverlayChangeDetails } from "../../contracts/ui";
+import type { InnerOverlay, InnerOverlayStack, OverlayActions, OverlayChangeDetails } from "@minedesign/cds/contracts/ui";
 import * as React from "react";
 import * as jsxSheetsScrollArea from "react/jsx-runtime";
 import { asElement, initializeHooksStableCallback } from "../hooks/stable-callback";

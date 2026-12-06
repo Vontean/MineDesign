@@ -1,6 +1,6 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../../ui-locale.ts';
-import type { TabMenuItem, TabsListMenuProps } from "../../contracts/ui";
+import type { TabMenuItem, TabsListMenuProps } from "@minedesign/cds/contracts/ui";
 import type * as React from "react";
 import * as reactTabsListMenu from "react";
 import * as jsxTabsListMenu from "react/jsx-runtime";

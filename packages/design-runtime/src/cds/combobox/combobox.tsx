@@ -34,7 +34,7 @@ import type {
   SheetRenderState,
   VirtualComboboxActions,
   VirtualComboboxProps,
-} from "../../contracts/ui";
+} from "@minedesign/cds/contracts/ui";
 import * as React from "react";
 import * as jsxComboboxCombobox from "react/jsx-runtime";
 import * as jsxForVirtualComboboxRows from "react/jsx-runtime";

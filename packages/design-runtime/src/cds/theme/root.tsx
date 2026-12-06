@@ -6,7 +6,7 @@ import type {
   Density,
   DesignStyle,
   LabelResolver,
-} from "../../contracts/ui";
+} from "@minedesign/cds/contracts/ui";
 import type * as React from "react";
 import * as reactThemeRoot from "react";
 import * as jsxThemeRoot from "react/jsx-runtime";

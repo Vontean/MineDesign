@@ -1,5 +1,5 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-import type { DesignStyle, SheetFrameState } from "../../contracts/ui";
+import type { DesignStyle, SheetFrameState } from "@minedesign/cds/contracts/ui";
 import { initializeSheetsGesturePhysics, sheetGestureConstants } from "./gesture-physics";
 
 const SheetsLayoutPositionTopRightConfig: DesignStyle = {

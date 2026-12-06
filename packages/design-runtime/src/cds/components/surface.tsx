@@ -1,7 +1,7 @@
 import type {
   DesignStyle,
   SurfaceProps,
-} from "../../contracts/ui";
+} from "@minedesign/cds/contracts/ui";
 import type * as React from "react";
 import * as reactComponentsSurface from "react";
 import * as jsxComponentsSurface from "react/jsx-runtime";

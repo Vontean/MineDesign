@@ -1,5 +1,5 @@
 import * as reactHooksMediaQuery from "react";
-import type { MediaQueryStore } from "../../contracts/ui";
+import type { MediaQueryStore } from "@minedesign/cds/contracts/ui";
 
 export const mobileSheetMediaQuery =
   "(pointer: coarse) and (max-width: 639.98px)";

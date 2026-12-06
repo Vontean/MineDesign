@@ -15,7 +15,7 @@ import type {
   FocusOptionsWithVisibility,
   ForwardComponent,
   OverlayActions,
-} from "../../contracts/ui";
+} from "@minedesign/cds/contracts/ui";
 import * as React from "react";
 import * as jsxDialogDialog from "react/jsx-runtime";
 import { Button, initializeButtonButton } from "../button/button";

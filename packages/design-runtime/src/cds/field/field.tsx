@@ -1,6 +1,6 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../../ui-locale.ts';
-import type { ComboboxKey, ComboboxProps, FieldState, TextAreaProps, TextInputProps } from "../../contracts/ui";
+import type { ComboboxKey, ComboboxProps, FieldState, TextAreaProps, TextInputProps } from "@minedesign/cds/contracts/ui";
 import * as React from "react";
 import * as jsxFieldField from "react/jsx-runtime";
 import * as jsxForFieldTextInput from "react/jsx-runtime";

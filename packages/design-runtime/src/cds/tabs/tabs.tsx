@@ -1,5 +1,5 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-import type { ControlSize, FlipIndicatorState, TabsListMenuProps, TooltipProps } from "../../contracts/ui";
+import type { ControlSize, FlipIndicatorState, TabsListMenuProps, TooltipProps } from "@minedesign/cds/contracts/ui";
 import * as React from "react";
 import * as jsxTabsTabs from "react/jsx-runtime";
 import type * as BaseTabs from "@base-ui/react/tabs";

@@ -3,7 +3,7 @@ import type {
   SheetGestureRelease,
   SheetGestureResult,
   SheetPosition,
-} from "../../contracts/ui";
+} from "@minedesign/cds/contracts/ui";
 const sheetGestureConstants: {
   detentThreshold: number;
   dismissFraction: number;

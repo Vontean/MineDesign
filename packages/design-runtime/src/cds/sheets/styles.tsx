@@ -1,4 +1,4 @@
-import type { LabelResolver, LabelValues, MutableCell, SheetDetent, SheetDetents, SheetFrameContext, SheetPosition } from "../../contracts/ui";
+import type { LabelResolver, LabelValues, MutableCell, SheetDetent, SheetDetents, SheetFrameContext, SheetPosition } from "@minedesign/cds/contracts/ui";
 import * as React from "react";
 import { createSheetMutableCell } from "../dom/inert";
 import { initializeHooksLayoutEffect, useIsomorphicLayoutEffect } from "../hooks/layout-effect";

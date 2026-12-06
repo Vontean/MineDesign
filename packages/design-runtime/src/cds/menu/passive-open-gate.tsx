@@ -2,7 +2,7 @@ import type {
   PassiveOpenCell,
   PassivePopupProps,
   PassivePopupTransform,
-} from "../../contracts/ui";
+} from "@minedesign/cds/contracts/ui";
 import * as React from "react";
 import * as jsxMenuPassiveOpenGate from "react/jsx-runtime";
 import * as reactDomMenuPassiveOpenGate from "react-dom";

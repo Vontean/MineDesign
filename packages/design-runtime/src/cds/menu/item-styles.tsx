@@ -6,7 +6,7 @@ import type {
   PopupAnimationState,
   PopupFocus,
   PopupPlacement,
-} from "../../contracts/ui";
+} from "@minedesign/cds/contracts/ui";
 import * as React from "react";
 import * as jsxMenuItemStyles from "react/jsx-runtime";
 import { initializeDomRefComposition, useMergedRefs } from "../dom/ref-composition";

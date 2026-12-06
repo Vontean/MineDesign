@@ -1,5 +1,5 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-import type { ButtonGroupState, ControlSize, DesignStyle, ForwardComponent, TooltipProps } from "../../contracts/ui";
+import type { ButtonGroupState, ControlSize, DesignStyle, ForwardComponent, TooltipProps } from "@minedesign/cds/contracts/ui";
 import * as React from "react";
 import * as jsxButtonButton from "react/jsx-runtime";
 import { buttonBackgroundClassName, focusRingClassName, dangerFocusRingClassName, focusInsetOverlayClassName, pressedFieldShadowClassName, pressedAccentBackgroundClassName, secondaryFillClassName, CdsCompactableAttribute, initializeButtonContext, initializeButtonAnimationReact, useButtonAnimation, useButtonGroup } from "./context";

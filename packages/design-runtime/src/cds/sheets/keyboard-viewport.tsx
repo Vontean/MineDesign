@@ -1,4 +1,4 @@
-import type { KeyboardInset } from "../../contracts/ui";
+import type { KeyboardInset } from "@minedesign/cds/contracts/ui";
 import * as React from "react";
 import { asElement, initializeHooksStableCallback, initializeStableCallbackReact, useStableCallback } from "../hooks/stable-callback";
 import { initializeCdsRoot, useCdsWindow } from "../theme/root";

@@ -1,5 +1,5 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-import type { KeyboardInset } from "../../contracts/ui";
+import type { KeyboardInset } from "@minedesign/cds/contracts/ui";
 import type * as React from "react";
 import * as reactComponentsTextLink from "react";
 import * as reactForUseDialogKeyboardViewport from "react";

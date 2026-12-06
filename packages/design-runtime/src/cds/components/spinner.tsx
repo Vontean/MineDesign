@@ -1,5 +1,5 @@
 import { useUiLocale } from '../../ui-locale.ts';
-import type { DelayedSpinnerProps, SpinnerProps } from "../../contracts/ui";
+import type { DelayedSpinnerProps, SpinnerProps } from "@minedesign/cds/contracts/ui";
 import type * as React from "react";
 import * as reactComponentsSpinner from "react";
 import * as jsxComponentsSpinner from "react/jsx-runtime";

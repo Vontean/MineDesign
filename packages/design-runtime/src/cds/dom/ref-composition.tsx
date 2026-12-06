@@ -1,5 +1,5 @@
 import { useUiLocale } from '../../ui-locale.ts';
-import type { ActivityBoundaryProps } from "../../contracts/ui";
+import type { ActivityBoundaryProps } from "@minedesign/cds/contracts/ui";
 import type * as React from "react";
 import * as reactDomRefComposition from "react";
 import * as reactForActivityBoundary from "react";

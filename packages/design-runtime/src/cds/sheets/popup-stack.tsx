@@ -11,10 +11,10 @@ import type {
   SheetPopupResult,
   SheetRenderState,
   SheetStackState,
-} from "../../contracts/ui";
+} from "@minedesign/cds/contracts/ui";
 import * as React from "react";
 import * as jsxSheetsPopupStack from "react/jsx-runtime";
-import type { KeyboardInset } from "../../contracts/ui";
+import type { KeyboardInset } from "@minedesign/cds/contracts/ui";
 import { createSheetMutableCell, getInertProps, initializeDomInert, sheetFrameHeight, sheetStackMaxHeight } from "../dom/inert";
 import { initializeHooksLayoutEffect, useIsomorphicLayoutEffect } from "../hooks/layout-effect";
 import { initializeStableCallbackReact, useOptionalStableCallback } from "../hooks/stable-callback";

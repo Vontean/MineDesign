@@ -7,7 +7,7 @@ import type {
   SheetPopupResult,
   SheetRenderState,
   SheetStackState,
-} from "../../contracts/ui";
+} from "@minedesign/cds/contracts/ui";
 import * as React from "react";
 import * as jsxSheetsChrome from "react/jsx-runtime";
 import { sheetFrameHeight } from "../dom/inert";

@@ -1,4 +1,4 @@
-import type { ButtonGroupState } from "../../contracts/ui";
+import type { ButtonGroupState } from "@minedesign/cds/contracts/ui";
 import * as React from "react";
 
 const reactButtonContext = React;

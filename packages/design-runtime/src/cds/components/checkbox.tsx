@@ -3,7 +3,7 @@ import { useUiLocale } from '../../ui-locale.ts';
 import type {
   CheckboxGlyphProps,
   CheckboxVisualProps,
-} from "../../contracts/ui";
+} from "@minedesign/cds/contracts/ui";
 import type * as React from "react";
 import * as jsxComponentsCheckbox from "react/jsx-runtime";
 /** Restored application module; prepare first, initialize in original order. */

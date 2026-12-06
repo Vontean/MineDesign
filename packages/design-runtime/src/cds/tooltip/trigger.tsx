@@ -2,7 +2,7 @@ import type {
   BrowserWindow,
   TooltipDelay,
   TooltipImplementation,
-} from "../../contracts/ui";
+} from "@minedesign/cds/contracts/ui";
 import * as React from "react";
 
 const reactTooltipTrigger = React;

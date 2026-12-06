@@ -6,7 +6,7 @@ import type {
   MenuRootState,
   OverlayActions,
   PopupScrollAreaProps,
-} from "../../contracts/ui";
+} from "@minedesign/cds/contracts/ui";
 import * as React from "react";
 import { sheetScrollAttribute } from "../sheets/presentation";
 import { SheetsScrollAreaClassNames, scrollAreaBodyClassName, scrollAreaHeaderClassName, scrollAreaFooterClassName, SheetsScrollAreaLabel } from "../sheets/scroll-area";

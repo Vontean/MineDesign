@@ -26,7 +26,7 @@ import type {
   PassiveOpenCell,
   PassivePopupTransform,
   SearchKeyEvent,
-} from "../../contracts/ui";
+} from "@minedesign/cds/contracts/ui";
 import * as React from "react";
 import * as jsxMenuMenu from "react/jsx-runtime";
 import * as jsxForContextMenu from "react/jsx-runtime";

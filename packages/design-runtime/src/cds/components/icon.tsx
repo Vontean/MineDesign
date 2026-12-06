@@ -1,5 +1,5 @@
 import { useUiLocale } from '../../ui-locale.ts';
-import type { CollisionPadding, DesignStyle, Elevation } from "../../contracts/ui";
+import type { CollisionPadding, DesignStyle, Elevation } from "@minedesign/cds/contracts/ui";
 import type * as React from "react";
 import * as reactComponentsIcon from "react";
 import * as jsxComponentsIcon from "react/jsx-runtime";

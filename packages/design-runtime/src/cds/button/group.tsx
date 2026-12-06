@@ -1,6 +1,6 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../../ui-locale.ts';
-import type { ControlSize, DesignStyle, MenuEntry, MenuItems, MenuItemsContent, TooltipProps } from "../../contracts/ui";
+import type { ControlSize, DesignStyle, MenuEntry, MenuItems, MenuItemsContent, TooltipProps } from "@minedesign/cds/contracts/ui";
 import * as React from "react";
 import * as jsxButtonGroup from "react/jsx-runtime";
 import * as jsxForSplitButton from "react/jsx-runtime";

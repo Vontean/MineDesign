@@ -1,6 +1,6 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../../ui-locale.ts';
-import type { LayerProps, LayerValue, OverlayKind } from "../../contracts/ui";
+import type { LayerProps, LayerValue, OverlayKind } from "@minedesign/cds/contracts/ui";
 import * as React from "react";
 import * as reactOverlaysLayers from "react";
 import * as jsxOverlaysLayers from "react/jsx-runtime";

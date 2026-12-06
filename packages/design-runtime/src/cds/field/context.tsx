@@ -1,4 +1,4 @@
-import type { FieldState } from "../../contracts/ui";
+import type { FieldState } from "@minedesign/cds/contracts/ui";
 import * as React from "react";
 
 const reactFieldContext = React;
