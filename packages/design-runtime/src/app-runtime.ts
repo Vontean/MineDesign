@@ -376,6 +376,7 @@ import { installCanvasChrome } from "./canvas/chrome";
 import { installCanvasCreationPrompt } from "./canvas/creation-prompt";
 import { installCanvasCreationProgress } from "./canvas/creation-progress";
 import { installExportStaticArtboard } from "./export/static-artboard";
+import { installExportHtmlProducer } from "./export/html-producer";
 import { installCanvasClaudeHandoff } from "./canvas/claude-handoff";
 import { installCanvasErrorPrompt } from "./canvas/error-prompt";
 import { installCanvasErrorNotices } from "./canvas/error-notices";
@@ -837,6 +838,7 @@ export function createDesignRuntime(
     installCanvasCreationPrompt(),
     installCanvasCreationProgress(),
     installExportStaticArtboard(),
+    installExportHtmlProducer(),
     installCanvasClaudeHandoff(),
     installCanvasErrorPrompt(),
     installCanvasErrorNotices(),

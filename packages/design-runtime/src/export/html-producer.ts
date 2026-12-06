@@ -11,8 +11,8 @@ import { prepareStaticArtboardExport } from "./static-artboard";
 import { artboardRadiusCss, designPageId } from "../platform/file-content";
 import type { ExportAsset, ExportAssetResolver, FontDescriptor } from "../contracts/fonts";
 
-/** 单个导出文件（设计文件）字节上限。 */
-const designExportRuntimeSource = maxExportFileBytes;
+/** 单个导出文件（设计文件）字节上限；由 install 从宿主下载模块取值。 */
+export var designExportRuntimeSource: number;
 const exportImageFilenamePattern = /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i;
 const exportBlobPathPattern = /(?:^|\/)(_blob\/[0-9a-f]{32})$/;
 const exportedCanvasOverviewFilename = "__design-canvas__.html";
@@ -415,5 +415,12 @@ export async function produceStandaloneHtmlExport(
     blob: blob,
     bytes: blob.size,
     warnings: warningsWithFonts,
+  };
+}
+
+/** 从宿主下载模块取单个导出文件的字节上限（该值由其他模块的 install 提供）。 */
+export function installExportHtmlProducer(): () => void {
+  return () => {
+    designExportRuntimeSource = maxExportFileBytes;
   };
 }
