@@ -4,31 +4,28 @@ import {
   type Dynamic,
 } from "../../runtime-types";
 import { cssVariableName, cssVariableValue } from "../../canvas/working-state";
-import { initializeCdsIndex } from "../../cds/index";
-import { load_react } from "../../dependencies";
 import { normalizeCssColor } from "../../design-system/type-declarations";
 import { resolveColorTokenValue } from "../accessibility/announcements";
 import { InThisArtboardMessage } from "../color/contrast-copy";
 import { hsvaToRgbaCss, parseHsvaColor } from "../color/picker-primitives";
 import { ColorSwatchPicker, mergeDesignSystemSwatches } from "./color-swatches";
-import { PropertiesDropShadowEditorTest, reactForTokenColorPicker } from "./drop-shadow-editor";
-import { toModuleNamespace } from "../../module-helpers";
+import { PropertiesDropShadowEditorTest } from "./drop-shadow-editor";
+import * as reactForTokenColorPicker from "react";
+import * as reactForAssetPickerContext from "react";
 
-var reactPropertiesTokenColorPicker: Dynamic;
-var reactForAssetPickerContext: Dynamic;
 var AssetPickerContext: Dynamic;
 function matchArtboardColorToken(
   cssValue?: Dynamic,
   tokens?: Dynamic,
   excludedNames?: Dynamic,
-): Dynamic {
-  let trimmedValue: Dynamic = (cssValue ?? "").trim();
+) {
+  let trimmedValue = (cssValue ?? "").trim();
   if (trimmedValue === "" || trimmedValue.length > 128) return;
-  let variableName: Dynamic = cssVariableName(trimmedValue);
+  let variableName = cssVariableName(trimmedValue);
   if (variableName !== null) return variableName.replace(/^--/, "");
   if (excludedNames === undefined) return;
-  let toComparableColor: Dynamic = (colorText?: Dynamic): Dynamic => {
-      let validColor: Dynamic =
+  let toComparableColor = (colorText?: Dynamic): Dynamic => {
+      let validColor =
         normalizeCssColor(colorText) ??
         (/^[a-z]+$/i.test(colorText.trim()) &&
         PropertiesDropShadowEditorTest(colorText)
@@ -38,7 +35,7 @@ function matchArtboardColorToken(
         ? undefined
         : hsvaToRgbaCss(parseHsvaColor(validColor));
     },
-    targetColor: Dynamic = toComparableColor(trimmedValue);
+    targetColor = toComparableColor(trimmedValue);
   return targetColor === undefined
     ? undefined
     : tokens
@@ -53,9 +50,9 @@ function matchArtboardColorToken(
         )
         ?.name.replace(/^--/, "");
 }
-function editorColorSwatches(tokens?: Dynamic): Dynamic {
+function editorColorSwatches(tokens?: Dynamic) {
   return tokens.map((token?: Dynamic): Dynamic => {
-    let tokenLabel: Dynamic = token.name.replace(/^--/, "");
+    let tokenLabel = token.name.replace(/^--/, "");
     return {
       name: token.name,
       color:
@@ -75,7 +72,7 @@ function editorColorSwatches(tokens?: Dynamic): Dynamic {
     };
   });
 }
-function artboardColorSwatchGroup(items?: Dynamic): Dynamic {
+function artboardColorSwatchGroup(items?: Dynamic) {
   return items.length > 0
     ? {
         label: InThisArtboardMessage(),
@@ -87,18 +84,18 @@ function matchAuthoredColorToken(
   authoredValue?: Dynamic,
   swatches?: Dynamic,
   usedNames?: Dynamic,
-): Dynamic {
+) {
   if (authoredValue === undefined) return null;
-  let variableName: Dynamic = cssVariableName(authoredValue);
+  let variableName = cssVariableName(authoredValue);
   if (variableName !== null)
     return swatches.some((swatch?: Dynamic): Dynamic => swatch.name === variableName)
       ? variableName
       : null;
   if (!PropertiesDropShadowEditorTest(authoredValue)) return null;
-  let targetColor: Dynamic = hsvaToRgbaCss(
+  let targetColor = hsvaToRgbaCss(
       parseHsvaColor(authoredValue),
     ),
-    matchingSwatch: Dynamic = swatches.find(
+    matchingSwatch = swatches.find(
       (swatch?: Dynamic): Dynamic =>
         usedNames?.has(swatch.picks ?? swatch.name) !== true &&
         hsvaToRgbaCss(
@@ -111,8 +108,8 @@ function resolveColorSwatchValue(
   swatchName?: Dynamic,
   swatches?: Dynamic,
   definedVars?: Dynamic,
-): Dynamic {
-  let swatch: Dynamic = swatches.find(
+) {
+  let swatch = swatches.find(
     (candidate?: Dynamic): Dynamic => candidate.name === swatchName,
   );
   if (swatch)
@@ -132,25 +129,25 @@ function TokenColorPicker({
   title: title,
   contrast: contrast,
   ...props
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
-  let resolvedColor: Dynamic = (0,
+  let resolvedColor = (0,
     reactForTokenColorPicker.useMemo)(
-      (): Dynamic =>
+      () =>
         resolveColorTokenValue(colorValue, tokenList) ?? colorValue,
       [colorValue, tokenList],
     ),
-    allSwatches: Dynamic = (0, reactForTokenColorPicker.useMemo)(
-      (): Dynamic =>
+    allSwatches = (0, reactForTokenColorPicker.useMemo)(
+      () =>
         mergeDesignSystemSwatches(
           artboardSwatches,
           editorColorSwatches(tokenList),
         ),
       [tokenList, artboardSwatches],
     ),
-    authoredColor: Dynamic = authoredValue ?? (unset ? undefined : colorValue),
-    selectedSwatchName: Dynamic = (0, reactForTokenColorPicker.useMemo)(
-      (): Dynamic =>
+    authoredColor = authoredValue ?? (unset ? undefined : colorValue),
+    selectedSwatchName = (0, reactForTokenColorPicker.useMemo)(
+      () =>
         matchAuthoredColorToken(authoredColor, allSwatches, iframeDefinedVars),
       [authoredColor, allSwatches, iframeDefinedVars],
     );
@@ -164,7 +161,7 @@ function TokenColorPicker({
         repick={unset === true && selectedSwatchName !== null}
         fold={true}
         onSwatch={(swatchName?: Dynamic): Dynamic => {
-          let swatchColor: Dynamic = resolveColorSwatchValue(
+          let swatchColor = resolveColorSwatchValue(
             swatchName,
             allSwatches,
             iframeDefinedVars,
@@ -188,22 +185,14 @@ export {
   editorColorSwatches,
   matchArtboardColorToken,
   matchAuthoredColorToken,
-  reactPropertiesTokenColorPicker,
-  reactForAssetPickerContext,
   resolveColorSwatchValue,
   TokenColorPicker,
 };
 export function installEditorPropertiesTokenColorPicker(): () => void {
   return () => {
-    reactPropertiesTokenColorPicker = toModuleNamespace(
-      load_react(),
-      1,
-    );
-    initializeCdsIndex();
-    reactForAssetPickerContext = toModuleNamespace(
-      load_react(),
-      1,
-    );
+    
+    
+    
     AssetPickerContext = (0, reactForAssetPickerContext.createContext)({
       projectPath: "appifact",
       canEdit: true,

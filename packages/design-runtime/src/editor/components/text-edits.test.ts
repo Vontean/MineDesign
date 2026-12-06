@@ -1,7 +1,6 @@
 import { beforeAll, expect, it } from 'vitest';
 import { installModuleHelpers } from '../../module-helpers';
 import { installEditorAttributeValidation } from '../attribute-validation';
-import { installEditorComponentsImports } from './imports';
 import {
   collectTemplateTextValues,
   componentTextOptions,
@@ -13,7 +12,6 @@ import {
 beforeAll(() => {
   installModuleHelpers()();
   installEditorAttributeValidation()();
-  installEditorComponentsImports()();
 });
 
 const alert = (attrs: Record<string, string>, ownText = '', deepText: string[] = []) => ({

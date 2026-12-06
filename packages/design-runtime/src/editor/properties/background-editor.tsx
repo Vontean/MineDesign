@@ -13,7 +13,7 @@ import { contrastingGradientSeed, CssGradientsItems, parseCssGradient, parseCssG
 import { classifyStyleValue, describeColorValue, splitColorAlpha } from "../css/values";
 import { useInspectorContext } from "../inspector/context-part-2";
 import { InspectorPropertySchemaItems } from "../inspector/property-schema";
-import { AssetColorWell, escapeCssUrl, ImageAssetPicker, jsxForUseBackgroundEditor, PropertiesAssetPickerPattern, PropertyAssetPopup, reactForUseBackgroundEditor } from "./asset-picker";
+import { AssetColorWell, escapeCssUrl, ImageAssetPicker, PropertiesAssetPickerPattern, PropertyAssetPopup } from "./asset-picker";
 import { GradientEditor, normalizedGradientStops } from "./gradient-editor";
 import { useLiveStyleScrub, useStyleCommitScrub } from "./live-scrub";
 import { NumericInput } from "./numeric-input";
@@ -22,12 +22,15 @@ import { PropertyRow } from "./row";
 import { PropertySelect } from "./select";
 import { artboardColorSwatchGroup, matchArtboardColorToken, TokenColorPicker } from "./token-color-picker";
 import { sanitizeCssBackground } from "../../platform/css-sanitization";
+import * as reactForUseBackgroundEditor from "react";
+import * as jsxForUseBackgroundEditor from "react/jsx-runtime";
 
-var PropertiesBackgroundEditorItems: Dynamic;
+const PropertiesBackgroundEditorItems: unknown[] = [];
+
 function PropertySelectTrigger({
   className: className,
   ...props
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
   return (
     <PropertyPickerButton
@@ -36,7 +39,7 @@ function PropertySelectTrigger({
     />
   );
 }
-function CssColorWell({ css: css }: Dynamic): Dynamic {
+function CssColorWell({ css: css }: Dynamic) {
   useUiLocale();
   return (
     <PropertyColorWell
@@ -52,15 +55,15 @@ function AuthoredColorPicker({
   disabled: disabled,
   plain = false,
   ...props
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
   let {
       dsColorTokens: dsColorTokens,
       artboardColors: artboardColors,
       iframeDefinedVars: iframeDefinedVars,
-    }: Dynamic = useInspectorContext(),
-    [swatchGroup]: Dynamic = (0, reactForUseBackgroundEditor.useState)(
-      (): Dynamic =>
+    } = useInspectorContext(),
+    [swatchGroup] = (0, reactForUseBackgroundEditor.useState)(
+      () =>
         plain ? undefined : artboardColorSwatchGroup(artboardColors),
     );
   return disabled ? null : (
@@ -89,17 +92,17 @@ function CssNumericPopupInput({
   steppers = true,
   disabled: disabled,
   onChange: onChange,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
-  let [draftValue, setDraftValue]: Dynamic = (0,
+  let [draftValue, setDraftValue] = (0,
     reactForUseBackgroundEditor.useState)(null),
-    scrub: Dynamic = useStyleCommitScrub(
+    scrub = useStyleCommitScrub(
       (nextValue?: Dynamic): Dynamic => {
         setDraftValue(nextValue);
         onChange(nextValue);
       },
     ),
-    currentValue: Dynamic = Number.isFinite(value) ? value : 0;
+    currentValue = Number.isFinite(value) ? value : 0;
   return (
     <NumericInput
       value={draftValue ?? shown ?? currentValue}
@@ -116,7 +119,7 @@ function CssNumericPopupInput({
         nextValue === undefined || nextValue === currentValue || onChange(nextValue);
       }}
       onScrub={scrub.onScrub}
-      onScrubEnd={(): Dynamic => {
+      onScrubEnd={() => {
         scrub.onScrubEnd();
         setDraftValue(null);
       }}
@@ -133,9 +136,9 @@ function CssNumericPopupRow({
   steppers: steppers,
   disabled: disabled,
   onChange: onChange,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
-  let { start: startScrub, live: liveValue }: Dynamic = useLiveStyleScrub({
+  let { start: startScrub, live: liveValue } = useLiveStyleScrub({
     value: Number.isFinite(value) ? value : 0,
     min: min,
     max: max,
@@ -743,16 +746,16 @@ function PropertyBackgroundRow({
   testId: testId,
   contrast: contrast,
   ...props
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
-  let [isOpen, setIsOpen]: Dynamic = (0,
+  let [isOpen, setIsOpen] = (0,
     reactForUseBackgroundEditor.useState)(false),
     {
       dsColorTokens: dsColorTokens,
       iframeDefinedVars: iframeDefinedVars,
       editsAreUndoSteps: editsAreUndoSteps,
-    }: Dynamic = useInspectorContext(),
-    editor: Dynamic = useBackgroundEditor({
+    } = useInspectorContext(),
+    editor = useBackgroundEditor({
       ...props,
       writer: {
         commit: onCommitMany,
@@ -761,11 +764,11 @@ function PropertyBackgroundRow({
       tokens: dsColorTokens,
       definedVars: iframeDefinedVars,
     }),
-    { disabled: disabled, mixed: mixed }: Dynamic = props,
-    hasDsTokens: Dynamic = dsColorTokens.length > 0,
-    [activeTab, setActiveTab]: Dynamic = (0,
+    { disabled: disabled, mixed: mixed } = props,
+    hasDsTokens = dsColorTokens.length > 0,
+    [activeTab, setActiveTab] = (0,
     reactForUseBackgroundEditor.useState)("system"),
-    isSystemTab: Dynamic = hasDsTokens && activeTab === "system";
+    isSystemTab = hasDsTokens && activeTab === "system";
   return (
     <PropertyAssetPopup
       open={isOpen}
@@ -855,8 +858,3 @@ export {
   PropertySelectTrigger,
   useBackgroundEditor,
 };
-export function installEditorPropertiesBackgroundEditor(): () => void {
-  return () => {
-    PropertiesBackgroundEditorItems = [];
-  };
-}

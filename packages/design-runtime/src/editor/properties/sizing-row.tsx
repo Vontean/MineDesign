@@ -5,33 +5,37 @@ import {
   type Dynamic,
 } from "../../runtime-types";
 import { TextInput } from "../../cds/components/text-input";
-import { initializeCdsIndex } from "../../cds/index";
 import { cn } from "../../cds/theme/class-names";
-import { load_react_jsx_runtime } from "../../dependencies";
 import { formatCssNumber, getFineUnitStep, parseCssNumber, roundCssNumber, stepCssNumber } from "../css/values";
 import { normalizePropertyNumber } from "../inspector/property-schema";
-import { reactForUseBackgroundEditor } from "./asset-picker";
 import { useLiveStyleScrub } from "./live-scrub";
 import { PropertyRow } from "./row";
 import { PropertySelect } from "./select";
-import { toModuleNamespace } from "../../module-helpers";
+import * as reactForUseBackgroundEditor from "react";
 
-var PropertiesSizingRowHandler: Dynamic;
-var sizingIconSpec: Dynamic;
-var JustifyStartValue: Dynamic;
-var JustifyCenterValue: Dynamic;
-var JustifyEndValue: Dynamic;
-var AlignStartValue: Dynamic;
-var AlignCenterValue: Dynamic;
-var AlignEndValue: Dynamic;
-var JustifySpaceBetweenValue: Dynamic;
-var PropertiesSizingRowFlexStartStartCenterConfig: Dynamic;
-var alignItemsIcons: Dynamic;
-var PropertiesSizingRowTlTrBlConfig: Dynamic;
-var PropertiesSizingRowHandlerValue: Dynamic;
-var layeredLayoutIcon: Dynamic;
-var PropertiesSizingRowLeftHcenterRightConfig: Dynamic;
-var jsxPropertiesSizingRow: Dynamic;
+const PropertiesSizingRowHandler = (
+  pathData?: Dynamic,
+  strokeWidth: Dynamic = 1,
+): Dynamic => ({
+  d: pathData,
+  strokeWidth: strokeWidth,
+});
+const sizingIconSpec = (
+  iconName?: Dynamic,
+  pathData?: Dynamic,
+): Dynamic => ({
+  name: iconName,
+  viewBox: 16,
+  paths: [PropertiesSizingRowHandler(pathData)],
+});
+const JustifyStartValue = "JustifyStart";
+const JustifyCenterValue = "JustifyCenter";
+const JustifyEndValue = "JustifyEnd";
+const AlignStartValue = "AlignStart";
+const AlignCenterValue = "AlignCenter";
+const AlignEndValue = "AlignEnd";
+const JustifySpaceBetweenValue = "JustifySpaceBetween";
+
 function PropertySizingRow({
   shell: shell,
   label: label,
@@ -250,11 +254,98 @@ function PropertySizingRow({
     </PropertyRow>
   );
 }
+const PropertiesSizingRowFlexStartStartCenterConfig: Record<string, unknown> = {
+  "flex-start": JustifyStartValue,
+  start: JustifyStartValue,
+  center: JustifyCenterValue,
+  "flex-end": JustifyEndValue,
+  end: JustifyEndValue,
+  "space-between": JustifySpaceBetweenValue,
+  "space-around": sizingIconSpec(
+    "JustifyAround",
+    "M2.5 2.5V13.5M13.5 2.5V13.5M6 5V11M10 5V11",
+  ),
+  "space-evenly": sizingIconSpec(
+    "JustifyEvenly",
+    "M2.5 2.5V13.5M13.5 2.5V13.5M6.25 5V11M9.75 5V11M8 7V9",
+  ),
+  stretch: sizingIconSpec(
+    "JustifyStretch",
+    "M2.5 2.5V13.5M13.5 2.5V13.5M4.5 6H11.5M4.5 10H11.5",
+  ),
+};
+const alignItemsIcons: Record<string, unknown> = {
+  "flex-start": AlignStartValue,
+  start: AlignStartValue,
+  center: AlignCenterValue,
+  "flex-end": AlignEndValue,
+  end: AlignEndValue,
+  stretch: "AlignStretch",
+  baseline: sizingIconSpec(
+    "AlignItemsBaseline",
+    "M2.5 10.5H13.5M5 10.5V5L6.5 5M9.5 10.5V7H11.5V10.5",
+  ),
+  auto: sizingIconSpec(
+    "AlignAuto",
+    "M4 4H6M10 4H12M4 12H6M10 12H12M4 4V6M12 4V6M4 10V12M12 10V12",
+  ),
+};
+const PropertiesSizingRowTlTrBlConfig = {
+  tl: sizingIconSpec(
+    "ConnectorDownRight",
+    "M4 4L12 12M12 6.5V12H6.5",
+  ),
+  tr: sizingIconSpec(
+    "ConnectorDownLeft",
+    "M12 4L4 12M4 6.5V12H9.5",
+  ),
+  bl: sizingIconSpec(
+    "ConnectorUpRight",
+    "M4 12L12 4M6.5 4H12V9.5",
+  ),
+  br: sizingIconSpec(
+    "ConnectorUpLeft",
+    "M12 12L4 4M9.5 4H4V9.5",
+  ),
+};
+const PropertiesSizingRowHandlerValue = sizingIconSpec(
+  "LayoutStack",
+  "M2.5 3.5H13.5V12.5H2.5Z M5 6V10M8 6V10M11 6V10",
+);
+const layeredLayoutIcon = sizingIconSpec(
+  "LayoutLayered",
+  "M3 5H11V11H3Z M5 3H13V9",
+);
+const PropertiesSizingRowLeftHcenterRightConfig = {
+  left: sizingIconSpec(
+    "ActionAlignLeft",
+    "M3.93 3.4V12.58M6.59 10.99H12.17M6.59 7.99H9.48M6.59 4.99H12.17",
+  ),
+  hcenter: sizingIconSpec(
+    "ActionAlignHCenter",
+    "M5.21 10.99H10.79M6.56 7.99H9.44M5.21 4.99H10.79",
+  ),
+  right: sizingIconSpec(
+    "ActionAlignRight",
+    "M12.07 3.4V12.58M3.83 10.99H9.41M6.52 7.99H9.41M3.83 4.99H9.41",
+  ),
+  top: sizingIconSpec(
+    "ActionAlignTop",
+    "M5 6.58V12.16M11 6.58V12.16M8 6.58V9.47M3.41 3.93H12.59",
+  ),
+  vcenter: sizingIconSpec(
+    "ActionAlignVCenter",
+    "M10.99 5.21V10.79M7.99 6.56V9.44M4.99 5.21V10.79",
+  ),
+  bottom: sizingIconSpec(
+    "ActionAlignBottom",
+    "M3.42 12.07H12.6M5.01 3.83V9.41M8.01 6.52V9.41M11.01 3.83V9.41",
+  ),
+};
 export {
   AlignCenterValue,
   AlignEndValue,
   AlignStartValue,
-  jsxPropertiesSizingRow,
   JustifyCenterValue,
   JustifyEndValue,
   JustifySpaceBetweenValue,
@@ -269,122 +360,3 @@ export {
   PropertiesSizingRowTlTrBlConfig,
   PropertySizingRow,
 };
-export function installEditorPropertiesSizingRow(): () => void {
-  return () => {
-    initializeCdsIndex();
-    PropertiesSizingRowHandler = (
-      pathData?: Dynamic,
-      strokeWidth: Dynamic = 1,
-    ): Dynamic => ({
-      d: pathData,
-      strokeWidth: strokeWidth,
-    });
-    sizingIconSpec = (
-      iconName?: Dynamic,
-      pathData?: Dynamic,
-    ): Dynamic => ({
-      name: iconName,
-      viewBox: 16,
-      paths: [PropertiesSizingRowHandler(pathData)],
-    });
-    JustifyStartValue = "JustifyStart";
-    JustifyCenterValue = "JustifyCenter";
-    JustifyEndValue = "JustifyEnd";
-    AlignStartValue = "AlignStart";
-    AlignCenterValue = "AlignCenter";
-    AlignEndValue = "AlignEnd";
-    JustifySpaceBetweenValue = "JustifySpaceBetween";
-    PropertiesSizingRowFlexStartStartCenterConfig = {
-      "flex-start": JustifyStartValue,
-      start: JustifyStartValue,
-      center: JustifyCenterValue,
-      "flex-end": JustifyEndValue,
-      end: JustifyEndValue,
-      "space-between": JustifySpaceBetweenValue,
-      "space-around": sizingIconSpec(
-        "JustifyAround",
-        "M2.5 2.5V13.5M13.5 2.5V13.5M6 5V11M10 5V11",
-      ),
-      "space-evenly": sizingIconSpec(
-        "JustifyEvenly",
-        "M2.5 2.5V13.5M13.5 2.5V13.5M6.25 5V11M9.75 5V11M8 7V9",
-      ),
-      stretch: sizingIconSpec(
-        "JustifyStretch",
-        "M2.5 2.5V13.5M13.5 2.5V13.5M4.5 6H11.5M4.5 10H11.5",
-      ),
-    };
-    alignItemsIcons = {
-      "flex-start": AlignStartValue,
-      start: AlignStartValue,
-      center: AlignCenterValue,
-      "flex-end": AlignEndValue,
-      end: AlignEndValue,
-      stretch: "AlignStretch",
-      baseline: sizingIconSpec(
-        "AlignItemsBaseline",
-        "M2.5 10.5H13.5M5 10.5V5L6.5 5M9.5 10.5V7H11.5V10.5",
-      ),
-      auto: sizingIconSpec(
-        "AlignAuto",
-        "M4 4H6M10 4H12M4 12H6M10 12H12M4 4V6M12 4V6M4 10V12M12 10V12",
-      ),
-    };
-    PropertiesSizingRowTlTrBlConfig = {
-      tl: sizingIconSpec(
-        "ConnectorDownRight",
-        "M4 4L12 12M12 6.5V12H6.5",
-      ),
-      tr: sizingIconSpec(
-        "ConnectorDownLeft",
-        "M12 4L4 12M4 6.5V12H9.5",
-      ),
-      bl: sizingIconSpec(
-        "ConnectorUpRight",
-        "M4 12L12 4M6.5 4H12V9.5",
-      ),
-      br: sizingIconSpec(
-        "ConnectorUpLeft",
-        "M12 12L4 4M9.5 4H4V9.5",
-      ),
-    };
-    PropertiesSizingRowHandlerValue = sizingIconSpec(
-      "LayoutStack",
-      "M2.5 3.5H13.5V12.5H2.5Z M5 6V10M8 6V10M11 6V10",
-    );
-    layeredLayoutIcon = sizingIconSpec(
-      "LayoutLayered",
-      "M3 5H11V11H3Z M5 3H13V9",
-    );
-    PropertiesSizingRowLeftHcenterRightConfig = {
-      left: sizingIconSpec(
-        "ActionAlignLeft",
-        "M3.93 3.4V12.58M6.59 10.99H12.17M6.59 7.99H9.48M6.59 4.99H12.17",
-      ),
-      hcenter: sizingIconSpec(
-        "ActionAlignHCenter",
-        "M5.21 10.99H10.79M6.56 7.99H9.44M5.21 4.99H10.79",
-      ),
-      right: sizingIconSpec(
-        "ActionAlignRight",
-        "M12.07 3.4V12.58M3.83 10.99H9.41M6.52 7.99H9.41M3.83 4.99H9.41",
-      ),
-      top: sizingIconSpec(
-        "ActionAlignTop",
-        "M5 6.58V12.16M11 6.58V12.16M8 6.58V9.47M3.41 3.93H12.59",
-      ),
-      vcenter: sizingIconSpec(
-        "ActionAlignVCenter",
-        "M10.99 5.21V10.79M7.99 6.56V9.44M4.99 5.21V10.79",
-      ),
-      bottom: sizingIconSpec(
-        "ActionAlignBottom",
-        "M3.42 12.07H12.6M5.01 3.83V9.41M8.01 6.52V9.41M11.01 3.83V9.41",
-      ),
-    };
-    jsxPropertiesSizingRow = toModuleNamespace(
-      load_react_jsx_runtime(),
-      1,
-    );
-  };
-}

@@ -5,25 +5,35 @@ import {
   type Dynamic,
 } from "../../runtime-types";
 import { Button } from "../../cds/button/button";
-import { load_react } from "../../dependencies";
 import { ChromeScrollbarLabel, FloatingScrollbar } from "../chrome/scrollbar";
 import { ComponentPropInput } from "./prop-editors";
 import { equalPropValues, isEditablePropMetadata } from "./prop-validation";
-import { jsxPropertiesRows } from "../properties/rows";
 import { PropertySection } from "../properties/section";
-import { toModuleNamespace } from "../../module-helpers";
+import * as jsxPropertiesRows from "react/jsx-runtime";
 
-var reactComponentsPropsPanel: Dynamic;
-var ComponentsPropsPanelCategorical1Categorical2Categorical3Values: Dynamic;
-var ComponentsPropsPanelMutedValues: Dynamic;
-function groupComponentProps(propEntries?: Dynamic): Dynamic {
-  let items: Dynamic = [],
-    entries: Dynamic = new Map(),
-    looseRows: Dynamic = [];
+const ComponentsPropsPanelCategorical1Categorical2Categorical3Values = [
+  "categorical-1",
+  "categorical-2",
+  "categorical-3",
+  "categorical-4",
+  "categorical-5",
+  "categorical-6",
+  "categorical-7",
+  "categorical-8",
+];
+const ComponentsPropsPanelMutedValues = [
+  ...ComponentsPropsPanelCategorical1Categorical2Categorical3Values,
+  "muted",
+];
+
+function groupComponentProps(propEntries?: Dynamic) {
+  let items = [],
+    entries = new Map(),
+    looseRows = [];
   for (let propEntry of propEntries as Dynamic) {
-    let section: Dynamic = propEntry[1].section;
+    let section = propEntry[1].section;
     if (typeof section == "string" && section !== "") {
-      let entry: Dynamic = entries.get(section);
+      let entry = entries.get(section);
       entry ||
         ((entry = []),
         entries.set(section, entry),
@@ -44,10 +54,10 @@ function groupComponentProps(propEntries?: Dynamic): Dynamic {
       ]
     : items;
 }
-function ComponentPropsPanel({ dcProps: dcProps, children: extra }: Dynamic): Dynamic {
+function ComponentPropsPanel({ dcProps: dcProps, children: extra }: Dynamic) {
   useUiLocale();
-  let editableEntries: Dynamic = Object.entries(dcProps.propsMeta).filter(
-    ([, meta]: Dynamic): Dynamic =>
+  let editableEntries = Object.entries(dcProps.propsMeta).filter(
+    ([, meta]) =>
       isEditablePropMetadata(meta),
   );
   if (editableEntries.length === 0 && !extra)
@@ -56,7 +66,7 @@ function ComponentPropsPanel({ dcProps: dcProps, children: extra }: Dynamic): Dy
         {uiMessage("inspector.propsPanel.thisComponentHasNoTweakableProps")}
       </div>
     );
-  let groups: Dynamic = groupComponentProps(editableEntries);
+  let groups = groupComponentProps(editableEntries);
   return (
     <jsxPropertiesRows.Fragment>
       <div
@@ -68,7 +78,7 @@ function ComponentPropsPanel({ dcProps: dcProps, children: extra }: Dynamic): Dy
         }
       >
         {groups.map(
-          (group?: Dynamic): Dynamic =>
+          (group) =>
             (() => {
               const _Component = PropertySection;
               const _props = {
@@ -93,7 +103,7 @@ function ComponentPropsPanel({ dcProps: dcProps, children: extra }: Dynamic): Dy
                           dcProps.values[propName],
                           meta.default,
                         )
-                          ? (): Dynamic => dcProps.setProp(propName, undefined)
+                          ? () => dcProps.setProp(propName, undefined)
                           : undefined
                       }
                     />
@@ -124,7 +134,7 @@ function ComponentPropsPanel({ dcProps: dcProps, children: extra }: Dynamic): Dy
             variant={"primary"}
             busy={dcProps.saving}
             busyLabel={"Saving\u2026"}
-            onClick={(): Dynamic => {
+            onClick={() => {
               dcProps.saveAsDefaults();
             }}
           >
@@ -139,27 +149,4 @@ export {
   ComponentsPropsPanelCategorical1Categorical2Categorical3Values,
   ComponentsPropsPanelMutedValues,
   groupComponentProps,
-  reactComponentsPropsPanel,
 };
-export function installEditorComponentsPropsPanel(): () => void {
-  return () => {
-    reactComponentsPropsPanel = toModuleNamespace(
-      load_react(),
-      1,
-    );
-    ComponentsPropsPanelCategorical1Categorical2Categorical3Values = [
-      "categorical-1",
-      "categorical-2",
-      "categorical-3",
-      "categorical-4",
-      "categorical-5",
-      "categorical-6",
-      "categorical-7",
-      "categorical-8",
-    ];
-    ComponentsPropsPanelMutedValues = [
-      ...ComponentsPropsPanelCategorical1Categorical2Categorical3Values,
-      "muted",
-    ];
-  };
-}

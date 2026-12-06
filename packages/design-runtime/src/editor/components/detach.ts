@@ -4,6 +4,26 @@ import { parseComponentImport } from "./imports";
 import { getStyleProperty, parseStyleDeclarations, serializeStyleDeclarations } from "../css/declarations";
 import { canContainHtmlTag } from "../html/authoring";
 
+const reservedAttributePattern = /^(name|component|style|sc-name|hint-size|dc-props|dcProps|key|ref|children|style-.*)$/;
+const positionStyleProps = new Set([
+  "position",
+  "left",
+  "right",
+  "top",
+  "bottom",
+  "inset",
+  "width",
+  "height",
+  "z-index",
+  "transform",
+]);
+const helmetTagPattern = /^(helmet|script|style|template|link|meta|title)$/;
+const wholeExpressionPattern = /^\s*\{\{([\s\S]+?)\}\}\s*$/;
+const expressionPattern = /\{\{([\s\S]*?)\}\}/g;
+const numberLiteralPattern = /^-?\d+(\.\d+)?$/;
+const stringLiteralPattern = /^(?:'([^']*)'|"([^"]*)")$/;
+const kebabToCamel = (name: string): string => name.replace(/-([a-z])/g, (_match: string, letter: string) => letter.toUpperCase());
+
 /** 编辑器模型里的元素编号。 */
 type Tid = unknown;
 
@@ -53,16 +73,10 @@ const ThisInstanceIsnTShownOnTheMessage = (): string => uiMessage("inspector.det
 const CouldnTDetachThisInstanceRightNowMessage = (): string => uiMessage("inspector.detach.couldnTDetachThisInstance");
 const PartsOfThisComponentCanTBeMessage = (): string => uiMessage("inspector.detach.partsOfThisComponentCan");
 /** 不作为 prop 内联的属性名。 */
-var reservedAttributePattern: RegExp;
+
 /** 实例上允许保留的定位类样式属性。 */
-var positionStyleProps: Set<string>;
-var helmetTagPattern: RegExp;
+
 /** 整段就是一个 {{ 表达式 }}。 */
-var wholeExpressionPattern: RegExp;
-var expressionPattern: RegExp;
-var numberLiteralPattern: RegExp;
-var stringLiteralPattern: RegExp;
-var kebabToCamel: (name: string) => string;
 
 /** 属性值若是字面量表达式则取出字面量；含其他表达式时返回 undefined（不能内联）。 */
 export function parseDetachablePropValue(raw: string): string | number | boolean | null | undefined {
@@ -233,27 +247,3 @@ export {
   ThisInstanceCanTBeDetachedWhereMessage,
   ThisInstanceIsnTShownOnTheMessage,
 };
-export function installEditorComponentsDetach(): () => void {
-  return () => {
-    reservedAttributePattern =
-      /^(name|component|style|sc-name|hint-size|dc-props|dcProps|key|ref|children|style-.*)$/;
-    positionStyleProps = new Set([
-      "position",
-      "left",
-      "right",
-      "top",
-      "bottom",
-      "inset",
-      "width",
-      "height",
-      "z-index",
-      "transform",
-    ]);
-    helmetTagPattern = /^(helmet|script|style|template|link|meta|title)$/;
-    wholeExpressionPattern = /^\s*\{\{([\s\S]+?)\}\}\s*$/;
-    expressionPattern = /\{\{([\s\S]*?)\}\}/g;
-    numberLiteralPattern = /^-?\d+(\.\d+)?$/;
-    stringLiteralPattern = /^(?:'([^']*)'|"([^"]*)")$/;
-    kebabToCamel = (name: string): string => name.replace(/-([a-z])/g, (_match: string, letter: string) => letter.toUpperCase());
-  };
-}

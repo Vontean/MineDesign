@@ -2,7 +2,7 @@
 import {
   type Dynamic,
 } from "../../runtime-types";
-import { adoptComponentPropDefaults, cacheUnsavedComponentProp, clearUnsavedComponentProps, reactComponentsPropCache } from "./prop-cache";
+import { adoptComponentPropDefaults, cacheUnsavedComponentProp, clearUnsavedComponentProps } from "./prop-cache";
 import { emptyDcPropsState, equalPropValues, isEditablePropMetadata, normalizePropString, normalizePropValues, omitUnchangedProps, parsePropsMetadata } from "./prop-validation";
 import { applyComponentPropDefaults } from "./props";
 import { getDcPropsJson, setDcPropsJson } from "../html/dc-props";
@@ -10,6 +10,7 @@ import { markLocalFileChange } from "../model/file-echoes";
 import { applyMotionEdit, type MotionEdit } from "@minedesign/contracts/motion";
 import { projectFilesystem } from "../../platform/file-content";
 import { createPreviewHandle } from "../../preview/evaluation";
+import * as reactComponentsPropCache from "react";
 
 function useDcProps(hookOptions?: Dynamic): Dynamic {
   let {
@@ -411,6 +412,4 @@ function useDcProps(hookOptions?: Dynamic): Dynamic {
 export {
   useDcProps,
 };
-export function installEditorComponentsUseDcProps(): () => void {
-  return () => {};
-}
+

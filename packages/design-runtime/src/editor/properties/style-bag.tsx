@@ -3,47 +3,71 @@ import { uiMessage } from '@minedesign/contracts/ui-messages';
 import {
   type Dynamic,
 } from "../../runtime-types";
-import { initializeCdsIndex } from "../../cds/index";
-import { load_react, load_react_jsx_runtime } from "../../dependencies";
 import { styleFieldBoundsValue, transformFieldBounds, StyleSchemaShadowXYBlurConfig } from "../style-schema/shadow";
 import { styleSchema } from "../style-schema/validation";
-import { toModuleNamespace } from "../../module-helpers";
 
-var reactPropertiesStyleBag: Dynamic;
-var jsxPropertiesStyleBag: Dynamic;
-var PropertiesStyleBagBorderWidthBorderRadiusConfig: Dynamic;
+const PropertiesStyleBagBorderWidthBorderRadiusConfig: Record<string, string[]> = {
+  borderWidth: [
+    "borderTopWidth",
+    "borderRightWidth",
+    "borderBottomWidth",
+    "borderLeftWidth",
+  ],
+  get borderRadius() { return ["borderTopLeftRadius", "borderTopRightRadius", "borderBottomRightRadius", "borderBottomLeftRadius"]; },
+};
+const PropertiesStyleBagTextAlignTextDecorationLineTextDecorationStyleConfig: Record<string, string> = {
+  get textAlign() { return uiMessage("inspector.styleBag.align"); },
+  textDecorationLine: "Decoration",
+  textDecorationStyle: "Line style",
+  textDecorationColor: "Line color",
+  textTransform: "Case",
+  fontFamily: "Family",
+  fontVariantNumeric: "Numerals",
+  letterSpacing: "Letter space",
+  textStrokeWidth: "Stroke width",
+  get textStrokeColor() { return uiMessage("inspector.styleBag.strokeColor"); },
+  get backgroundColor() { return uiMessage("inspector.styleBag.background"); },
+  get backgroundGradient() { return uiMessage("inspector.styleBag.gradient"); },
+  get boxShadow() { return uiMessage("inspector.styleBag.dropShadow"); },
+  backdropFilter: "Backdrop",
+  mixBlendMode: "Blend mode",
+};
+const PropertiesStyleBagFilterBackdropFilterConfig: Record<string, string> = {
+  filter: "Layer blur",
+  backdropFilter: "Background blur",
+};
+const PropertiesStyleBagConstant = 4;
+
 var PropertiesStyleBagItems: Dynamic;
 var styleRangeFieldValue: Dynamic;
 var filterRangeFields: Dynamic;
 var transformRangeFields: Dynamic;
-var PropertiesStyleBagTextAlignTextDecorationLineTextDecorationStyleConfig: Dynamic;
-var PropertiesStyleBagFilterBackdropFilterConfig: Dynamic;
-var PropertiesStyleBagConstant: Dynamic;
+
 const InnerShadowNeedsAFillOrMessage = (): string => uiMessage("inspector.styleBag.innerShadowNeedsAFill");
 const NotOnDiamondOrArrowShapesMessage = (): string => uiMessage("inspector.styleBag.notOnDiamondOrArrow");
-function styleValidatorKind(source?: Dynamic): Dynamic {
-  let kind: Dynamic = source.kind;
+function styleValidatorKind(source?: Dynamic) {
+  let kind = source.kind;
   return typeof kind == "string" ? kind : "";
 }
 function styleFiniteField(
   bag?: Dynamic,
   field?: Dynamic,
   fallback?: Dynamic,
-): Dynamic {
-  let fieldValue: Dynamic = bag[field];
+) {
+  let fieldValue = bag[field];
   return typeof fieldValue == "number" && Number.isFinite(fieldValue) ? fieldValue : fallback;
 }
-function styleStringListField(bag?: Dynamic, field?: Dynamic): Dynamic {
-  let fieldValue: Dynamic = bag[field];
+function styleStringListField(bag?: Dynamic, field?: Dynamic) {
+  let fieldValue = bag[field];
   return Array.isArray(fieldValue)
-    ? fieldValue.filter((entry?: Dynamic): Dynamic => typeof entry == "string")
+    ? fieldValue.filter((entry) => typeof entry == "string")
     : [];
 }
 function propertyValidatorForNode(
   propKey?: Dynamic,
   nodeKind?: Dynamic,
-): Dynamic {
-  let schemaEntry: Dynamic = styleSchema[propKey];
+) {
+  let schemaEntry = styleSchema[propKey];
   return nodeKind === "slides-shape" && schemaEntry.shapeValue !== undefined
     ? schemaEntry.shapeValue
     : nodeKind.startsWith("slides-") && schemaEntry.slidesValue !== undefined
@@ -54,23 +78,23 @@ function setStyleBagValue(
   bag?: Dynamic,
   key?: Dynamic,
   newValue?: Dynamic,
-): Dynamic {
+) {
   return {
     ...bag,
     [key]: newValue,
   };
 }
-function removeStyleBagValue(bag?: Dynamic, key?: Dynamic): Dynamic {
+function removeStyleBagValue(bag?: Dynamic, key?: Dynamic) {
   if (bag === undefined) return;
-  let { [key]: removedValue, ...remainingBag }: Dynamic = bag;
+  let { [key]: removedValue, ...remainingBag } = bag;
   return Object.keys(remainingBag).length === 0 ? undefined : remainingBag;
 }
 function replaceStyleBagValue(
   bag?: Dynamic,
   key?: Dynamic,
   newValue?: Dynamic,
-): Dynamic {
-  let updatedBag: Dynamic = bag;
+) {
+  let updatedBag = bag;
   for (let relatedKey of (PropertiesStyleBagBorderWidthBorderRadiusConfig[
     key
   ] ?? []) as Dynamic)
@@ -87,16 +111,16 @@ function propertyResetPatch(propKey?: Dynamic, newValue?: Dynamic): Dynamic {
   patch[propKey] = newValue;
   return patch;
 }
-function normalizeNegativeZero(numericValue?: Dynamic): Dynamic {
+function normalizeNegativeZero(numericValue?: Dynamic) {
   return numericValue === 0 ? 0 : numericValue;
 }
-function clampStyleField(validator?: Dynamic, rawValue?: Dynamic): Dynamic {
-  let validatorKind: Dynamic = styleValidatorKind(validator),
-    lowest: Dynamic = styleFiniteField(validator, "lo", -1e9),
-    highest: Dynamic = styleFiniteField(validator, "hi", 1e9),
-    clamped: Dynamic = Number.isFinite(rawValue) ? rawValue : lowest;
+function clampStyleField(validator?: Dynamic, rawValue?: Dynamic) {
+  let validatorKind = styleValidatorKind(validator),
+    lowest = styleFiniteField(validator, "lo", -1e9),
+    highest = styleFiniteField(validator, "hi", 1e9),
+    clamped = Number.isFinite(rawValue) ? rawValue : lowest;
   if (validatorKind === "int") {
-    let step: Dynamic = Math.max(1e-9, styleFiniteField(validator, "step", 1));
+    let step = Math.max(1e-9, styleFiniteField(validator, "step", 1));
     clamped = Math.round(clamped / step) * step;
   }
   clamped = Math.min(highest, Math.max(lowest, clamped));
@@ -109,7 +133,7 @@ function numericStyleValidator(
   kind?: Dynamic,
   lo?: Dynamic,
   hi?: Dynamic,
-): Dynamic {
+) {
   return {
     kind: kind,
     lo: lo,
@@ -123,8 +147,8 @@ function styleRangeField(
   kind?: Dynamic,
   step?: Dynamic,
   unit?: Dynamic,
-): Dynamic {
-  let range: Dynamic = validators[field];
+) {
+  let range = validators[field];
   if (range === undefined)
     throw new Error(`style panel: no validator range for field ${field}`);
   return unit === undefined
@@ -146,7 +170,7 @@ function styleRangeField(
         kind: kind,
       };
 }
-function clampStyleRangeField(source?: Dynamic, rawValue?: Dynamic): Dynamic {
+function clampStyleRangeField(source?: Dynamic, rawValue?: Dynamic) {
   return clampStyleField(
     numericStyleValidator(source.kind, source.min, source.max),
     rawValue,
@@ -155,14 +179,14 @@ function clampStyleRangeField(source?: Dynamic, rawValue?: Dynamic): Dynamic {
 function propertyDefaultEditorValue(
   propKey?: Dynamic,
   nodeKind?: Dynamic,
-): Dynamic {
-  let validator: Dynamic = propertyValidatorForNode(propKey, nodeKind);
+) {
+  let validator = propertyValidatorForNode(propKey, nodeKind);
   switch (styleValidatorKind(validator)) {
     case "len":
     case "num":
     case "int": {
-      let lowest: Dynamic = styleFiniteField(validator, "lo", 0),
-        highest: Dynamic = styleFiniteField(validator, "hi", 100);
+      let lowest = styleFiniteField(validator, "lo", 0),
+        highest = styleFiniteField(validator, "hi", 100);
       return clampStyleField(validator, lowest + (highest - lowest) / 2);
     }
     case "enum":
@@ -205,7 +229,7 @@ function propertyDefaultEditorValue(
       return;
   }
 }
-function defaultShadowValue(propKey?: Dynamic, isInset?: Dynamic): Dynamic {
+function defaultShadowValue(propKey?: Dynamic, isInset?: Dynamic) {
   return propKey !== "boxShadow"
     ? {
         x: 0,
@@ -230,39 +254,39 @@ function defaultShadowValue(propKey?: Dynamic, isInset?: Dynamic): Dynamic {
           color: "#00000033",
         };
 }
-function ownStyleBagValue(bag?: Dynamic, key?: Dynamic): Dynamic {
+function ownStyleBagValue(bag?: Dynamic, key?: Dynamic) {
   return bag !== undefined && Object.hasOwn(bag, key)
     ? bag[key]
     : undefined;
 }
-function asFiniteStyleNumber(candidate?: Dynamic): Dynamic {
+function asFiniteStyleNumber(candidate?: Dynamic) {
   return typeof candidate == "number" && Number.isFinite(candidate)
     ? candidate
     : undefined;
 }
-function asStyleString(candidate?: Dynamic): Dynamic {
+function asStyleString(candidate?: Dynamic) {
   return typeof candidate == "string" ? candidate : undefined;
 }
-function asStyleRecord(candidate?: Dynamic): Dynamic {
+function asStyleRecord(candidate?: Dynamic) {
   return candidate !== null && typeof candidate == "object" && !Array.isArray(candidate)
     ? candidate
     : undefined;
 }
-function styleRecordList(items?: Dynamic): Dynamic {
+function styleRecordList(items?: Dynamic) {
   return (
     Array.isArray(items) ? items : items === undefined ? [] : [items]
   ).flatMap(
-    (item?: Dynamic): Dynamic =>
+    (item) =>
       asStyleRecord(item) !== undefined ? [item] : [],
   );
 }
-function shadowEffectLabel(propKey?: Dynamic, effect?: Dynamic): Dynamic {
+function shadowEffectLabel(propKey?: Dynamic, effect?: Dynamic) {
   return propKey === "boxShadow" && asStyleRecord(effect)?.inset === true
     ? uiMessage("inspector.styleBag.innerShadow")
     : propertyEffectLabel(propKey);
 }
-function propertyEffectLabel(propKey?: Dynamic): Dynamic {
-  let knownLabel: Dynamic = Object.hasOwn(
+function propertyEffectLabel(propKey?: Dynamic) {
+  let knownLabel = Object.hasOwn(
     PropertiesStyleBagTextAlignTextDecorationLineTextDecorationStyleConfig,
     propKey,
   )
@@ -271,7 +295,7 @@ function propertyEffectLabel(propKey?: Dynamic): Dynamic {
       ]
     : undefined;
   if (knownLabel !== undefined) return knownLabel;
-  let spacedName: Dynamic = propKey
+  let spacedName = propKey
     .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
     .toLowerCase();
   return spacedName.charAt(0).toUpperCase() + spacedName.slice(1);
@@ -285,11 +309,11 @@ function equalStyleBags(left?: Dynamic, right?: Dynamic): Dynamic {
     typeof right != "object"
   )
     return false;
-  let isArray: Dynamic = Array.isArray(left);
+  let isArray = Array.isArray(left);
   if (isArray !== Array.isArray(right)) return false;
   if (isArray) {
-    let leftList: Dynamic = left,
-      rightList: Dynamic = right;
+    let leftList = left,
+      rightList = right;
     return (
       leftList.length === rightList.length &&
       leftList.every(
@@ -298,13 +322,13 @@ function equalStyleBags(left?: Dynamic, right?: Dynamic): Dynamic {
       )
     );
   }
-  let leftRecord: Dynamic = left,
-    rightRecord: Dynamic = right,
-    leftKeys: Dynamic = Object.keys(leftRecord);
+  let leftRecord = left,
+    rightRecord = right,
+    leftKeys = Object.keys(leftRecord);
   return (
     leftKeys.length === Object.keys(rightRecord).length &&
     leftKeys.every(
-      (key?: Dynamic): Dynamic =>
+      (key) =>
         Object.hasOwn(rightRecord, key) &&
         equalStyleBags(leftRecord[key], rightRecord[key]),
     )
@@ -314,8 +338,8 @@ function changedStyleBag(
   bag?: Dynamic,
   key?: Dynamic,
   newValue?: Dynamic,
-): Dynamic {
-  let updatedBag: Dynamic = replaceStyleBagValue(bag, key, newValue);
+) {
+  let updatedBag = replaceStyleBagValue(bag, key, newValue);
   return equalStyleBags(updatedBag, bag)
     ? undefined
     : {
@@ -334,7 +358,7 @@ function createStyleBagEditor({
   clearKeys: clearKeys,
   mixedKeys: mixedKeys,
   unifiedColorPopover = false,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   return {
     kind: kind,
     bag: bag,
@@ -345,8 +369,8 @@ function createStyleBagEditor({
     mixedKeys: mixedKeys,
     unifiedColorPopover: unifiedColorPopover,
     clear: (keys?: Dynamic): Dynamic => {
-      let updatedBag: Dynamic = bag,
-        resetPatch: Dynamic = {};
+      let updatedBag = bag,
+        resetPatch = {};
       for (let key of keys as Dynamic) {
         updatedBag = replaceStyleBagValue(updatedBag, key, undefined);
         resetPatch = {
@@ -359,7 +383,7 @@ function createStyleBagEditor({
         onCommit(updatedBag, resetPatch);
     },
     commit: (key?: Dynamic, newValue?: Dynamic): Dynamic => {
-      let change: Dynamic = changedStyleBag(bag, key, newValue);
+      let change = changedStyleBag(bag, key, newValue);
       change
         ? onCommit(change.next, propertyResetPatch(key, newValue))
         : mixedKeys?.has(key) &&
@@ -386,7 +410,6 @@ export {
   defaultShadowValue,
   equalStyleBags,
   InnerShadowNeedsAFillOrMessage,
-  jsxPropertiesStyleBag,
   normalizeNegativeZero,
   NotOnDiamondOrArrowShapesMessage,
   numericStyleValidator,
@@ -402,7 +425,6 @@ export {
   propertyEffectLabel,
   propertyResetPatch,
   propertyValidatorForNode,
-  reactPropertiesStyleBag,
   removeStyleBagValue,
   replaceStyleBagValue,
   setStyleBagValue,
@@ -416,24 +438,10 @@ export {
 };
 export function installEditorPropertiesStyleBag(): () => void {
   return () => {
-    reactPropertiesStyleBag = toModuleNamespace(
-      load_react(),
-      1,
-    );
-    initializeCdsIndex();
-    jsxPropertiesStyleBag = toModuleNamespace(
-      load_react_jsx_runtime(),
-      1,
-    );
-    PropertiesStyleBagBorderWidthBorderRadiusConfig = {
-      borderWidth: [
-        "borderTopWidth",
-        "borderRightWidth",
-        "borderBottomWidth",
-        "borderLeftWidth",
-      ],
-      get borderRadius() { return ["borderTopLeftRadius", "borderTopRightRadius", "borderBottomRightRadius", "borderBottomLeftRadius"]; },
-    };
+    
+    
+    
+    
     PropertiesStyleBagItems = [
       styleRangeField(
         StyleSchemaShadowXYBlurConfig,
@@ -577,27 +585,8 @@ export function installEditorPropertiesStyleBag(): () => void {
         "\xB0",
       ),
     ];
-    PropertiesStyleBagTextAlignTextDecorationLineTextDecorationStyleConfig = {
-      get textAlign() { return uiMessage("inspector.styleBag.align"); },
-      textDecorationLine: "Decoration",
-      textDecorationStyle: "Line style",
-      textDecorationColor: "Line color",
-      textTransform: "Case",
-      fontFamily: "Family",
-      fontVariantNumeric: "Numerals",
-      letterSpacing: "Letter space",
-      textStrokeWidth: "Stroke width",
-      get textStrokeColor() { return uiMessage("inspector.styleBag.strokeColor"); },
-      get backgroundColor() { return uiMessage("inspector.styleBag.background"); },
-      get backgroundGradient() { return uiMessage("inspector.styleBag.gradient"); },
-      get boxShadow() { return uiMessage("inspector.styleBag.dropShadow"); },
-      backdropFilter: "Backdrop",
-      mixBlendMode: "Blend mode",
-    };
-    PropertiesStyleBagFilterBackdropFilterConfig = {
-      filter: "Layer blur",
-      backdropFilter: "Background blur",
-    };
-    PropertiesStyleBagConstant = 4;
+    
+    
+    
   };
 }

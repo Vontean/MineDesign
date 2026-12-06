@@ -13,17 +13,27 @@ import { PropertySelect } from "./select";
 import { ensureWebFonts, TypographyFontCatalogMapValue, TypographyFontCatalogSerifSansSerifPattern } from "../../fonts/font-catalog";
 import { displayFontFamily } from "../typography/font-family";
 
-var PropertiesFontFamilyRowTest: Dynamic;
-function normalizedFontFamilyOption(familyName?: Dynamic): Dynamic {
-  let entry: Dynamic = PropertiesAlignmentRowCache.get(
+const PropertiesFontFamilyRowTest = (familyName?: Dynamic): Dynamic =>
+  TypographyFontCatalogSerifSansSerifPattern.test(familyName)
+    ? {
+        fontFamily: familyName,
+      }
+    : /^[\w .-]+$/.test(familyName)
+      ? {
+          fontFamily: `'${familyName}', sans-serif`,
+        }
+      : undefined;
+
+function normalizedFontFamilyOption(familyName?: Dynamic) {
+  let entry = PropertiesAlignmentRowCache.get(
     familyName.toLowerCase(),
   );
   return entry ? entry.family + ", " + entry.generic : familyName;
 }
-function fontFamilyPickerOptions(pageFontFamilies?: Dynamic): Dynamic {
-  let seenFamilies: Dynamic = new Set(),
-    catalogFamilies: Dynamic = [...PropertiesAlignmentRowCache.values()]
-      .map((entry?: Dynamic): Dynamic => entry.family)
+function fontFamilyPickerOptions(pageFontFamilies?: Dynamic) {
+  let seenFamilies = new Set(),
+    catalogFamilies = [...PropertiesAlignmentRowCache.values()]
+      .map((entry) => entry.family)
       .sort();
   return [
     ...pageFontFamilies.map(
@@ -33,7 +43,7 @@ function fontFamilyPickerOptions(pageFontFamilies?: Dynamic): Dynamic {
     ),
     ...catalogFamilies,
   ].flatMap(
-    (family?: Dynamic): Dynamic =>
+    (family) =>
       seenFamilies.has(family.toLowerCase())
         ? []
         : (seenFamilies.add(family.toLowerCase()),
@@ -52,9 +62,9 @@ function PropertyFontFamilyRow({
   pageFonts = [],
   pageWebfonts = [],
   shell: shell,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
-  let display: Dynamic = inspectorFieldDisplay(state);
+  let display = inspectorFieldDisplay(state);
   if (!display.isLiteral && display.text)
     return (
       <PropertyCssTextRow
@@ -63,18 +73,18 @@ function PropertyFontFamilyRow({
         shell={shell}
       />
     );
-  let normalizedFamily: Dynamic = normalizeFontFamilyList(display.text),
-    placeholderFamily: Dynamic = displayFontFamily(display.placeholder),
-    pickerOptions: Dynamic = fontFamilyPickerOptions(pageFonts),
-    displayedFamily: Dynamic = displayFontFamily(normalizedFamily),
-    matchedOption: Dynamic =
+  let normalizedFamily = normalizeFontFamilyList(display.text),
+    placeholderFamily = displayFontFamily(display.placeholder),
+    pickerOptions = fontFamilyPickerOptions(pageFonts),
+    displayedFamily = displayFontFamily(normalizedFamily),
+    matchedOption =
       normalizedFamily === ""
         ? undefined
         : pickerOptions.find(
-            (option?: Dynamic): Dynamic =>
+            (option) =>
               option.value.toLowerCase() === displayedFamily.toLowerCase(),
           ),
-    selectItems: Dynamic =
+    selectItems =
       normalizedFamily !== "" && !matchedOption
         ? [
             {
@@ -87,7 +97,7 @@ function PropertyFontFamilyRow({
             ...pickerOptions,
           ]
         : pickerOptions,
-    selectedValue: Dynamic = normalizedFamily === "" ? null : (matchedOption?.value ?? normalizedFamily);
+    selectedValue = normalizedFamily === "" ? null : (matchedOption?.value ?? normalizedFamily);
   return (
     <PropertyRow {...shell}>
       <PropertySelect
@@ -125,17 +135,3 @@ export {
   PropertiesFontFamilyRowTest,
   PropertyFontFamilyRow,
 };
-export function installEditorPropertiesFontFamilyRow(): () => void {
-  return () => {
-    PropertiesFontFamilyRowTest = (familyName?: Dynamic): Dynamic =>
-      TypographyFontCatalogSerifSansSerifPattern.test(familyName)
-        ? {
-            fontFamily: familyName,
-          }
-        : /^[\w .-]+$/.test(familyName)
-          ? {
-              fontFamily: `'${familyName}', sans-serif`,
-            }
-          : undefined;
-  };
-}

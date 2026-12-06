@@ -15,9 +15,9 @@ function PropertyCssTextRow({
   state: state,
   onCommit: onCommit,
   shell: shell,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
-  let { text: value, placeholder: placeholder }: Dynamic = inspectorFieldDisplay(state);
+  let { text: value, placeholder: placeholder } = inspectorFieldDisplay(state);
   return (
     <PropertyRow {...shell}>
       <PropertyTextInput
@@ -26,7 +26,7 @@ function PropertyCssTextRow({
         hint={state.hint}
         aria-label={state.label}
         disabled={state.disabled}
-        onCommitText={(text: string): Dynamic =>
+        onCommitText={(text: string) =>
           onCommit(
             state.prop,
             text.trim()
@@ -38,34 +38,34 @@ function PropertyCssTextRow({
     </PropertyRow>
   );
 }
-function propertyOptionLabel(spec?: Dynamic, optionName?: Dynamic): Dynamic {
-  let value: Dynamic = spec?.optionLabels?.[optionName];
+function propertyOptionLabel(spec?: Dynamic, optionName?: Dynamic) {
+  let value = spec?.optionLabels?.[optionName];
   if (value) return uiCssLabel(optionName, value);
-  let spacedName: Dynamic = optionName.replace(/-/g, " ");
+  let spacedName = optionName.replace(/-/g, " ");
   return uiCssLabel(optionName, spacedName.charAt(0).toUpperCase() + spacedName.slice(1));
 }
 function PropertyCssEnumRow({
   state: state,
   onCommit: onCommit,
   shell: shell,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
-  let { text: value, isLiteral: isLiteral }: Dynamic = inspectorFieldDisplay(state);
+  let { text: value, isLiteral: isLiteral } = inspectorFieldDisplay(state);
   if (!isLiteral && value)
     return (
       <PropertyCssTextRow state={state} onCommit={onCommit} shell={shell} />
     );
-  let specOptions: Dynamic = state.spec?.options ?? [],
-    currentValue: Dynamic = value || "",
-    fallbackValue: Dynamic = (state.fallback ?? "").trim(),
-    isInherited: Dynamic = currentValue === "" && !state.mixed,
-    isCustomValue: Dynamic = currentValue !== "" && !specOptions.includes(currentValue),
-    items: Dynamic = [...(isCustomValue ? [currentValue] : []), ...specOptions],
-    toItemLabel: Dynamic = (optionValue?: Dynamic): Dynamic =>
+  let specOptions = state.spec?.options ?? [],
+    currentValue = value || "",
+    fallbackValue = (state.fallback ?? "").trim(),
+    isInherited = currentValue === "" && !state.mixed,
+    isCustomValue = currentValue !== "" && !specOptions.includes(currentValue),
+    items = [...(isCustomValue ? [currentValue] : []), ...specOptions],
+    toItemLabel = (optionValue?: Dynamic): Dynamic =>
       isCustomValue && optionValue === currentValue
         ? optionValue
         : propertyOptionLabel(state.spec, optionValue),
-    fallbackLabel: Dynamic = specOptions.includes(fallbackValue)
+    fallbackLabel = specOptions.includes(fallbackValue)
       ? propertyOptionLabel(state.spec, fallbackValue)
       : fallbackValue;
   return (
@@ -73,7 +73,7 @@ function PropertyCssEnumRow({
       <PropertySelect
         aria-label={state.label}
         items={items.map(
-          (optionValue?: Dynamic): Dynamic => ({
+          (optionValue?) => ({
             value: optionValue,
             label: toItemLabel(optionValue),
           }),
@@ -98,6 +98,4 @@ export {
   PropertyCssTextRow,
   propertyOptionLabel,
 };
-export function installEditorPropertiesCssValueRow(): () => void {
-  return () => {};
-}
+

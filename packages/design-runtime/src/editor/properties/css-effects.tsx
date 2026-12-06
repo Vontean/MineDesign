@@ -4,32 +4,57 @@ import { uiMessage } from '@minedesign/contracts/ui-messages';
 import {
   type Dynamic,
 } from "../../runtime-types";
-import { reactComponentsPropsPanel } from "../components/props-panel";
 import { classifyStyleValue, parseCssNumber } from "../css/values";
 import { useInspectorContext } from "../inspector/context-part-2";
 import { DropShadowEditor } from "./drop-shadow-editor";
 import { EffectsSection } from "./effects-section";
-import { jsxPropertiesLiveScrub, useStyleCommitScrub } from "./live-scrub";
+import { useStyleCommitScrub } from "./live-scrub";
 import { equalStyleBags } from "./style-bag";
 import { validateStyleColor } from "../style-schema/color-and-font";
 import { styleObjectToCss } from "../style-schema/css";
 import { styleFieldBoundsValue, StyleSchemaShadowXYBlurConfig } from "../style-schema/shadow";
 import { StyleSchemaValuesLimit } from "../style-schema/values";
+import * as reactComponentsPropsPanel from "react";
+import * as jsxPropertiesLiveScrub from "react/jsx-runtime";
 
-var ParagraphValue: Dynamic;
-var PropertiesCssEffectsMin: Dynamic;
-var PropertiesCssEffectsBoxShadowTextShadowFilterConfig: Dynamic;
-var PropertiesCssEffectsBoxShadowFilterBackdropFilterValues: Dynamic;
-var PropertiesCssEffectsBoxShadowTextShadowFilterValues: Dynamic;
+const ParagraphValue = "paragraph";
+const PropertiesCssEffectsMin = (candidate?: Dynamic, bounds?: Dynamic): Dynamic =>
+  candidate >= bounds.min &&
+  candidate <= bounds.max &&
+  Math.round(candidate * 10) / 10 === candidate;
+const PropertiesCssEffectsBoxShadowTextShadowFilterConfig: Record<string, string> = {
+  boxShadow: "box-shadow",
+  textShadow: "text-shadow",
+  filter: "filter",
+  backdropFilter: "backdrop-filter",
+};
+const PropertiesCssEffectsBoxShadowFilterBackdropFilterValues = [
+  "boxShadow",
+  "filter",
+  "backdropFilter",
+];
+const PropertiesCssEffectsBoxShadowTextShadowFilterValues = [
+  "boxShadow",
+  "textShadow",
+  "filter",
+  "backdropFilter",
+];
+const WebkitBackdropFilterValue = "-webkit-backdrop-filter";
+const PropertiesCssEffectsXYBlurConfig = {
+  x: 0,
+  y: 1,
+  blur: 3,
+  color: "#00000033",
+};
+
 const ThisTextAlreadyHasAShadowMessage = (): string => uiMessage("inspector.cssEffects.thisTextAlreadyHasA");
 const NotOnShapesInsideAGraphicMessage = (): string => uiMessage("inspector.cssEffects.notOnShapesInsideA");
-var WebkitBackdropFilterValue: Dynamic;
-var PropertiesCssEffectsXYBlurConfig: Dynamic;
+
 var shadowControlRanges: Dynamic;
-function useEditorColorSwatches(): Dynamic {
-  let { designColorTokens: designColorTokens }: Dynamic = useInspectorContext();
+function useEditorColorSwatches() {
+  let { designColorTokens: designColorTokens } = useInspectorContext();
   return (0, reactComponentsPropsPanel.useMemo)(
-    (): Dynamic =>
+    () =>
       designColorTokens.map(
         (token?: Dynamic): Dynamic => ({
           name: token.name,
@@ -45,11 +70,11 @@ function useEditorColorSwatches(): Dynamic {
 function splitEffectTokens(
   source?: Dynamic,
   separatorPattern?: Dynamic,
-  keepEmpty: Dynamic = false,
-): Dynamic {
-  let items: Dynamic = [],
-    index: Dynamic = 0,
-    text: Dynamic = "";
+  keepEmpty = false,
+) {
+  let items = [],
+    index = 0,
+    text = "";
   for (let char of source as Dynamic) {
     char === "("
       ? index++
@@ -65,13 +90,13 @@ function splitEffectTokens(
   return items;
 }
 function parseCssShadow(shadowText?: Dynamic, allowSpreadAndInset?: Dynamic): Dynamic {
-  let hasInset: Dynamic = false,
-    lengthsEnded: Dynamic = false,
-    lengths: Dynamic = [],
+  let hasInset = false,
+    lengthsEnded = false,
+    lengths = [],
     colorTokensBefore: Dynamic = [],
     colorTokensAfter: Dynamic = [];
   for (let token of splitEffectTokens(shadowText, /\s/) as Dynamic) {
-    let parsedLength: Dynamic = parseCssNumber(token);
+    let parsedLength = parseCssNumber(token);
     if (
       !!parsedLength &&
       (parsedLength.unit === "px" || (parsedLength.unit === "" && parsedLength.value === 0))
@@ -96,11 +121,11 @@ function parseCssShadow(shadowText?: Dynamic, allowSpreadAndInset?: Dynamic): Dy
   )
     return null;
   let colorText: Dynamic = [...colorTokensBefore, ...colorTokensAfter].join(" "),
-    color: Dynamic = validateStyleColor(
+    color = validateStyleColor(
       colorText || "currentcolor",
     );
   if (color === undefined) return null;
-  let [offsetX, offsetY, blurRadius = 0, spreadRadius = 0]: Dynamic = lengths;
+  let [offsetX, offsetY, blurRadius = 0, spreadRadius = 0] = lengths;
   return !PropertiesCssEffectsMin(
     offsetX,
     StyleSchemaShadowXYBlurConfig.x,
@@ -142,29 +167,29 @@ function parseCssShadow(shadowText?: Dynamic, allowSpreadAndInset?: Dynamic): Dy
           color: color,
         };
 }
-function parseCssShadows(shadowText?: Dynamic, allowSpreadAndInset?: Dynamic): Dynamic {
-  let trimmedText: Dynamic = (shadowText ?? "").trim();
+function parseCssShadows(shadowText?: Dynamic, allowSpreadAndInset?: Dynamic) {
+  let trimmedText = (shadowText ?? "").trim();
   if (!trimmedText || trimmedText === "none") return [];
   if (classifyStyleValue(trimmedText).kind !== "literal") return null;
-  let shadowTokens: Dynamic = splitEffectTokens(trimmedText, /,/, true);
+  let shadowTokens = splitEffectTokens(trimmedText, /,/, true);
   if (shadowTokens.length === 0 || shadowTokens.length > StyleSchemaValuesLimit)
     return null;
-  let items: Dynamic = [];
+  let items = [];
   for (let shadowToken of shadowTokens as Dynamic) {
-    let parsedShadow: Dynamic =
+    let parsedShadow =
       shadowToken === "" ? null : parseCssShadow(shadowToken, allowSpreadAndInset);
     if (!parsedShadow) return null;
     items.push(parsedShadow);
   }
   return items;
 }
-function parseCssBlur(blurText?: Dynamic): Dynamic {
-  let trimmedText: Dynamic = (blurText ?? "").trim();
+function parseCssBlur(blurText?: Dynamic) {
+  let trimmedText = (blurText ?? "").trim();
   if (!trimmedText || trimmedText === "none") return {};
   if (classifyStyleValue(trimmedText).kind !== "literal") return null;
-  let blurMatch: Dynamic = /^blur\(\s*([^)]+)\)$/i.exec(trimmedText);
+  let blurMatch = /^blur\(\s*([^)]+)\)$/i.exec(trimmedText);
   if (!blurMatch) return null;
-  let blurValue: Dynamic = parseCssNumber(blurMatch[1].trim());
+  let blurValue = parseCssNumber(blurMatch[1].trim());
   return !blurValue ||
     !(blurValue.unit === "px" || (blurValue.unit === "" && blurValue.value === 0)) ||
     !PropertiesCssEffectsMin(blurValue.value, styleFieldBoundsValue.blur)
@@ -173,21 +198,21 @@ function parseCssBlur(blurText?: Dynamic): Dynamic {
         blur: blurValue.value,
       };
 }
-function parseCssFilters(filterText?: Dynamic): Dynamic {
+function parseCssFilters(filterText?: Dynamic) {
   if (/[^\S \t\n\r\f]/.test(filterText ?? "")) return null;
-  let trimmedText: Dynamic = (filterText ?? "").trim();
+  let trimmedText = (filterText ?? "").trim();
   if (!trimmedText || trimmedText === "none")
     return {
       shadows: [],
       filter: {},
     };
   if (classifyStyleValue(trimmedText).kind !== "literal") return null;
-  let items: Dynamic = [],
-    filterTokens: Dynamic = splitEffectTokens(trimmedText, /\s/);
+  let items = [],
+    filterTokens = splitEffectTokens(trimmedText, /\s/);
   for (let [tokenIndex, token] of filterTokens.entries() as Dynamic) {
-    let dropShadowMatch: Dynamic = /^drop-shadow\(([\s\S]*)\)$/i.exec(token);
+    let dropShadowMatch = /^drop-shadow\(([\s\S]*)\)$/i.exec(token);
     if (!dropShadowMatch) {
-      let trailingBlur: Dynamic =
+      let trailingBlur =
         tokenIndex === filterTokens.length - 1 ? parseCssBlur(token) : null;
       return trailingBlur?.blur === undefined
         ? null
@@ -208,9 +233,9 @@ function parseCssFilters(filterText?: Dynamic): Dynamic {
     filter: {},
   };
 }
-function serializeEffectValue(propName?: Dynamic, effectValue?: Dynamic): Dynamic {
+function serializeEffectValue(propName?: Dynamic, effectValue?: Dynamic) {
   if (effectValue === undefined) return null;
-  let cssValue: Dynamic = styleObjectToCss(
+  let cssValue = styleObjectToCss(
     {
       [propName]: effectValue,
     },
@@ -221,15 +246,15 @@ function serializeEffectValue(propName?: Dynamic, effectValue?: Dynamic): Dynami
 function serializeDropShadowFilters(
   shadows?: Dynamic,
   blurFilter?: Dynamic,
-): Dynamic {
-  let serializedShadows: Dynamic = (Array.isArray(shadows) ? shadows : []).map(
-    (shadow?: Dynamic): Dynamic =>
+) {
+  let serializedShadows = (Array.isArray(shadows) ? shadows : []).map(
+    (shadow?) =>
       serializeEffectValue("textShadow", [shadow]),
   );
-  if (serializedShadows.some((serialized?: Dynamic): Dynamic => serialized === null)) return [];
-  let serializedBlur: Dynamic = serializeEffectValue("filter", blurFilter),
-    items: Dynamic = [
-      ...serializedShadows.map((serialized?: Dynamic): Dynamic => `drop-shadow(${serialized})`),
+  if (serializedShadows.some((serialized?) => serialized === null)) return [];
+  let serializedBlur = serializeEffectValue("filter", blurFilter),
+    items = [
+      ...serializedShadows.map((serialized?) => `drop-shadow(${serialized})`),
       ...(serializedBlur !== null ? [serializedBlur] : []),
     ];
   return [
@@ -515,35 +540,13 @@ export {
 };
 export function installEditorPropertiesCssEffects(): () => void {
   return () => {
-    ParagraphValue = "paragraph";
-    PropertiesCssEffectsMin = (candidate?: Dynamic, bounds?: Dynamic): Dynamic =>
-      candidate >= bounds.min &&
-      candidate <= bounds.max &&
-      Math.round(candidate * 10) / 10 === candidate;
-    PropertiesCssEffectsBoxShadowTextShadowFilterConfig = {
-      boxShadow: "box-shadow",
-      textShadow: "text-shadow",
-      filter: "filter",
-      backdropFilter: "backdrop-filter",
-    };
-    PropertiesCssEffectsBoxShadowFilterBackdropFilterValues = [
-      "boxShadow",
-      "filter",
-      "backdropFilter",
-    ];
-    PropertiesCssEffectsBoxShadowTextShadowFilterValues = [
-      "boxShadow",
-      "textShadow",
-      "filter",
-      "backdropFilter",
-    ];
-    WebkitBackdropFilterValue = "-webkit-backdrop-filter";
-    PropertiesCssEffectsXYBlurConfig = {
-      x: 0,
-      y: 1,
-      blur: 3,
-      color: "#00000033",
-    };
+    
+    
+    
+    
+    
+    
+    
     shadowControlRanges = {
       x: {
         ...StyleSchemaShadowXYBlurConfig.x,

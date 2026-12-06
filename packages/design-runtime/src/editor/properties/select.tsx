@@ -6,18 +6,52 @@ import {
 } from "../../runtime-types";
 import { TextInput } from "../../cds/components/text-input";
 import { MenuMenuAssignValue } from "../../cds/menu/menu";
-import { load_react_jsx_runtime } from "../../dependencies";
 import { joinClassNames } from "../chrome/overlay-state";
 import { PickerListHeader } from "../color/picker-primitives";
-import { reactPropertiesNumericInput } from "./numeric-input";
-import { pickerSelectRowClassName, jsxPropertiesPickerSearch, pickerSearchInitialIndex, PropertiesPickerSearchMdLgConfig } from "./picker-search";
+import { pickerSelectRowClassName, pickerSearchInitialIndex, PropertiesPickerSearchMdLgConfig } from "./picker-search";
 import { EditorIcon } from "./primitives";
 import { useTouchToolbar } from "../toolbar/layout";
-import { toModuleNamespace } from "../../module-helpers";
+import * as reactPropertiesNumericInput from "react";
+import * as jsxPropertiesPickerSearch from "react/jsx-runtime";
 
-var jsxPropertiesSelect: Dynamic;
-var PropertiesSelectOnKeyDownCaptureConfig: Dynamic;
-var PropertiesSelectMin: Dynamic;
+const PropertiesSelectOnKeyDownCaptureConfig = {
+  onKeyDownCapture: (event?: Dynamic): Dynamic => {
+    let radioElement =
+      event.target instanceof HTMLElement
+        ? event.target.closest('[role="radio"]')
+        : null;
+    if (radioElement)
+      if (
+        event.key === "ArrowRight" ||
+        event.key === "ArrowLeft" ||
+        event.key === "ArrowDown" ||
+        event.key === "ArrowUp"
+      ) {
+        event.preventDefault();
+        event.stopPropagation();
+        let items = [
+            ...(radioElement
+              .closest('[role="radiogroup"]')
+              ?.querySelectorAll('[role="radio"]') ?? []),
+          ],
+          stepDirection =
+            event.key === "ArrowRight" || event.key === "ArrowDown"
+              ? 1
+              : -1;
+        items[
+          (items.indexOf(radioElement) + stepDirection + items.length) % items.length
+        ]?.focus();
+      } else
+        event.key === "Enter" &&
+          (event.preventDefault(), event.stopPropagation(), radioElement.click());
+  },
+};
+const PropertiesSelectMin = (
+  valueToClamp?: Dynamic,
+  minimum?: Dynamic,
+  maximum?: Dynamic,
+): Dynamic => Math.min(maximum, Math.max(minimum, valueToClamp));
+
 function PropertyPickerRow({
   disabledReason: disabledReason,
   className: className,
@@ -25,10 +59,10 @@ function PropertyPickerRow({
   hint: hint,
   children: children,
   ...props
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
-  let sizeClassName: Dynamic = PropertiesPickerSearchMdLgConfig[rowSize],
-    rowContent: Dynamic =
+  let sizeClassName = PropertiesPickerSearchMdLgConfig[rowSize],
+    rowContent =
       hint !== undefined && hint !== "" ? (
         <span className={"flex min-w-0 flex-1 items-center gap-1.5"}>
           <span className={"min-w-0 truncate"}>{children}</span>
@@ -37,12 +71,12 @@ function PropertyPickerRow({
       ) : (
         children
       ),
-    itemClassName: Dynamic =
+    itemClassName =
       typeof className == "function"
         ? (state?: Dynamic): Dynamic =>
             joinClassNames(sizeClassName, className(state))
         : joinClassNames(sizeClassName, className),
-    hasDisabledReason: Dynamic = disabledReason !== undefined && disabledReason !== "";
+    hasDisabledReason = disabledReason !== undefined && disabledReason !== "";
   return (
     <MenuMenuAssignValue.Item
       {...props}
@@ -376,10 +410,10 @@ function PropertySelect({
     </MenuMenuAssignValue.Root>
   );
 }
-function groupPickerRows(rows?: Dynamic): Dynamic {
-  let items: Dynamic = [];
+function groupPickerRows(rows?: Dynamic) {
+  let items = [];
   for (let row of rows as Dynamic) {
-    let previousGroup: Dynamic = items[items.length - 1];
+    let previousGroup = items[items.length - 1];
     previousGroup !== undefined &&
     previousGroup[0].group === row.group &&
     previousGroup[0].subgroup === row.subgroup
@@ -390,54 +424,8 @@ function groupPickerRows(rows?: Dynamic): Dynamic {
 }
 export {
   groupPickerRows,
-  jsxPropertiesSelect,
   PropertiesSelectMin,
   PropertiesSelectOnKeyDownCaptureConfig,
   PropertyPickerRow,
   PropertySelect,
 };
-export function installEditorPropertiesSelect(): () => void {
-  return () => {
-    jsxPropertiesSelect = toModuleNamespace(
-      load_react_jsx_runtime(),
-      1,
-    );
-    PropertiesSelectOnKeyDownCaptureConfig = {
-      onKeyDownCapture: (event?: Dynamic): Dynamic => {
-        let radioElement: Dynamic =
-          event.target instanceof HTMLElement
-            ? event.target.closest('[role="radio"]')
-            : null;
-        if (radioElement)
-          if (
-            event.key === "ArrowRight" ||
-            event.key === "ArrowLeft" ||
-            event.key === "ArrowDown" ||
-            event.key === "ArrowUp"
-          ) {
-            event.preventDefault();
-            event.stopPropagation();
-            let items: Dynamic = [
-                ...(radioElement
-                  .closest('[role="radiogroup"]')
-                  ?.querySelectorAll('[role="radio"]') ?? []),
-              ],
-              stepDirection: Dynamic =
-                event.key === "ArrowRight" || event.key === "ArrowDown"
-                  ? 1
-                  : -1;
-            items[
-              (items.indexOf(radioElement) + stepDirection + items.length) % items.length
-            ]?.focus();
-          } else
-            event.key === "Enter" &&
-              (event.preventDefault(), event.stopPropagation(), radioElement.click());
-      },
-    };
-    PropertiesSelectMin = (
-      valueToClamp?: Dynamic,
-      minimum?: Dynamic,
-      maximum?: Dynamic,
-    ): Dynamic => Math.min(maximum, Math.max(minimum, valueToClamp));
-  };
-}

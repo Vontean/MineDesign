@@ -22,7 +22,7 @@ function PropertyPopupBody({
   onClose: onClose,
   labelWidth = "3rem",
   children: children,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
   return (
     <div
@@ -72,14 +72,14 @@ function ShadowEditor({
   swatches: swatches,
   unifiedPopover: unifiedPopover,
   editsAreUndoSteps: editsAreUndoSteps,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
-  let commitShadowPatch: Dynamic = (patch?: Dynamic): Dynamic =>
+  let commitShadowPatch = (patch?: Dynamic): Dynamic =>
       onChange({
         ...shadow,
         ...patch,
       }),
-    scrubHandlers: Dynamic = (field?: Dynamic): Dynamic =>
+    scrubHandlers = (field?: Dynamic): Dynamic =>
       onLive && onLiveEnd
         ? {
             onScrub: (fieldValue?: Dynamic): Dynamic =>
@@ -95,7 +95,7 @@ function ShadowEditor({
       <PropertyRow
         label={uiMessage("inspector.effectPopup.offset")}
         disabled={isDisabled}
-        onPress={(element: Element): Dynamic =>
+        onPress={(element: Element) =>
           element.querySelector("input")?.focus()
         }
       >
@@ -181,7 +181,7 @@ function ShadowEditor({
                   ...shadow,
                   color: liveColor,
                 }),
-              onLiveEnd: (): Dynamic => onLiveEnd(),
+              onLiveEnd: () => onLiveEnd(),
             }
           : {})}
       />
@@ -198,13 +198,13 @@ function PropertyEditorPopover({
   className: className,
   editsAreUndoSteps: editsAreUndoSteps,
   children: children,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
   return (
     <EditorPopover
       open={open}
-      onOpen={(): Dynamic => onOpenChange(true)}
-      onClose={(): Dynamic => onOpenChange(false)}
+      onOpen={() => onOpenChange(true)}
+      onClose={() => onOpenChange(false)}
       trigger={trigger}
       side={side}
       positionAnchor={anchor}
@@ -225,9 +225,9 @@ function RemovePropertyButton({
   onClick: onClick,
   disabled: isDisabled,
   disabledReason: disabledReason,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
-  let removeLabel: Dynamic = uiMessage("inspector.effectPopup.remove") + label.toLowerCase();
+  let removeLabel = uiMessage("inspector.effectPopup.remove") + label.toLowerCase();
   return (
     <Button
       variant={"ghost"}
@@ -264,8 +264,8 @@ export function installEditorPropertiesEffectPopup(): () => void {
         }: Dynamic,
         forwardedRef?: Dynamic,
       ): Dynamic {
-        let parsedColor: Dynamic = (0, reactSessionStripPopover.useMemo)(
-          (): Dynamic =>
+        let parsedColor = (0, reactSessionStripPopover.useMemo)(
+          () =>
             typeof color == "string"
               ? parseHsvaColor(color)
               : undefined,

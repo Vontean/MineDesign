@@ -6,8 +6,6 @@ import {
 } from "../runtime-types";
 import { annotationColor } from "../canvas/annotation-shape-style";
 import { SegmentedControl } from "../cds/components/selection-points";
-import { initializeCdsIndex } from "../cds/index";
-import { load_react, load_react_jsx_runtime } from "../dependencies";
 import { keyboardShortcutLabel } from "../editor/keyboard/shortcuts";
 import { MediaPlaybackControlsQuerySelector, VideoPlayControl } from "../editor/media/playback-controls";
 import { VideoMp4VideoWebmVideoQuicktimeMovValue } from "../editor/media/video-upload";
@@ -19,42 +17,40 @@ import { CropValue } from "../editor/properties/tooltip";
 import { SessionActionsPopover, SessionChoicePopup, SessionTypographyPopup } from "../editor/session-strip/popups";
 import { SessionStripButton, SessionStripDivider, SessionStripGroup } from "../editor/session-strip/session-strip";
 import { SessionArtboardStateEscape } from "../editor/session/artboard-state";
-import { toModuleNamespace } from "../module-helpers";
 import { annotationTextStyle, minAnnotationFontSize as minNoteFontSize, maxAnnotationFontSize as maxNoteFontSize, PlatformFileContentGrayRedOrangeValues, PlatformFileContentGrayRedOrangeValuesAlias, PlatformFileContentSMLConfig } from "../platform/file-content";
 import { ImageQuickPanel } from "./quick-panel-bindings";
+import * as react_RB from "react";
+import * as react_Nse from "react";
+import * as jsx_Eo from "react/jsx-runtime";
 
-var react_RB: Dynamic;
-var react_Nse: Dynamic;
-var jsx_Dse: Dynamic;
-var jsx_Eo: Dynamic;
 var noteFontSizePresets: Dynamic;
 function TextSelectionCount({
   base: base,
   words: words,
   chords = false,
   testid: testid,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
-  let [, setSelectionTick]: Dynamic = (0, react_Nse.useState)(0);
-  (0, react_Nse.useEffect)((): Dynamic => {
-    let refreshSelection: Dynamic = (): Dynamic =>
-      setSelectionTick((tick?: Dynamic): Dynamic => tick + 1);
+  let [, setSelectionTick] = (0, react_Nse.useState)(0);
+  (0, react_Nse.useEffect)(() => {
+    let refreshSelection = () =>
+      setSelectionTick((tick) => tick + 1);
     (document as Dynamic).addEventListener("selectionchange", refreshSelection);
     (document as Dynamic).addEventListener("keyup", refreshSelection);
-    return (): Dynamic => {
+    return () => {
       (document as Dynamic).removeEventListener("selectionchange", refreshSelection);
       (document as Dynamic).removeEventListener("keyup", refreshSelection);
     };
   }, []);
-  let formattingState: Dynamic = getNoteFormattingState(document, base),
-    renderFormatButton: Dynamic = (
+  let formattingState = getNoteFormattingState(document, base),
+    renderFormatButton = (
       format?: Dynamic,
       label?: Dynamic,
       iconName?: Dynamic,
       shortcutKey?: Dynamic,
       isActive?: Dynamic,
     ): Dynamic => {
-      let formattingRefusal: Dynamic = noteFormattingRefusal(
+      let formattingRefusal = noteFormattingRefusal(
         format,
         base,
         document,
@@ -73,9 +69,9 @@ function TextSelectionCount({
           disabled={formattingRefusal !== ""}
           icon={iconName}
           onPointerDown={(event?: Dynamic): Dynamic => event.preventDefault()}
-          onClick={(): Dynamic => {
+          onClick={() => {
             toggleNoteFormatting(format, base);
-            setSelectionTick((tick?: Dynamic): Dynamic => tick + 1);
+            setSelectionTick((tick) => tick + 1);
           }}
         />
       );
@@ -91,20 +87,20 @@ function NoteTypographyQuickActions({
   spec: spec,
   onRestyle: onRestyle,
   typing = false,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
-  let textStyle: Dynamic = annotationTextStyle(spec),
-    inkSwatches: Dynamic = [
+  let textStyle = annotationTextStyle(spec),
+    inkSwatches = [
       "default",
       ...PlatformFileContentGrayRedOrangeValues,
     ].map(
-      (inkName?: Dynamic): Dynamic => ({
+      (inkName) => ({
         name: inkName,
         color: resolveAnnotationTextColor(textStyle.kind, inkName),
         get label() { return inkName === "default" ? (uiMessage("inspector.annotationQuickActions.defaultInk")) : (inkName[0].toUpperCase() + inkName.slice(1)); },
       }),
     ),
-    sizePreset: Dynamic = noteFontSizePresets.find(
+    sizePreset = noteFontSizePresets.find(
       (preset?: Dynamic): Dynamic => preset.px === textStyle.size,
     );
   return (
@@ -125,7 +121,7 @@ function NoteTypographyQuickActions({
                 })
               }
               segments={["note", "title1"].map(
-                (noteKind?: Dynamic): Dynamic => ({
+                (noteKind) => ({
                   value: noteKind,
                   get label() { return noteKind === "note" ? ("Sticky") : (uiMessage("inspector.annotationQuickActions.title")); },
                   disabled: typing && noteKind !== textStyle.kind,
@@ -204,15 +200,15 @@ function NoteFillQuickActions({
   spec: spec,
   onRestyle: onRestyle,
   typing = false,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
-  let textStyle: Dynamic = annotationTextStyle(spec);
+  let textStyle = annotationTextStyle(spec);
   if (textStyle.kind !== "note" || spec.spec !== undefined) return null;
-  let fillSwatches: Dynamic = [
+  let fillSwatches = [
     "default",
     ...PlatformFileContentGrayRedOrangeValuesAlias,
   ].map(
-    (fillName?: Dynamic): Dynamic => ({
+    (fillName) => ({
       name: fillName,
       color: NotesLinkEditingHandler(fillName),
       get label() { return fillName === "default" ? (uiMessage("inspector.annotationQuickActions.defaultYellow")) : (fillName[0].toUpperCase() + fillName.slice(1)); },
@@ -244,11 +240,11 @@ function NoteQuickActions({
   onRestyle: onRestyle,
   onDelete: onDelete,
   onComment: onComment,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
-  let textStyle: Dynamic = annotationTextStyle(spec),
-    isDesignNote: Dynamic = spec.spec !== undefined,
-    isCoarsePointer: Dynamic =
+  let textStyle = annotationTextStyle(spec),
+    isDesignNote = spec.spec !== undefined,
+    isCoarsePointer =
       typeof window !== "undefined" &&
       (window as Dynamic).matchMedia("(pointer: coarse)").matches;
   if (isDesignNote) {
@@ -295,7 +291,7 @@ function NoteQuickActions({
           aria-label={uiMessage("inspector.annotationQuickActions.bold")}
           aria-pressed={textStyle.bold}
           icon={"TextBold"}
-          onClick={(): Dynamic =>
+          onClick={() =>
             onRestyle({
               bold: !textStyle.bold,
             })
@@ -307,7 +303,7 @@ function NoteQuickActions({
           aria-label={uiMessage("inspector.annotationQuickActions.italic")}
           aria-pressed={textStyle.italic}
           icon={"TextItalics"}
-          onClick={(): Dynamic =>
+          onClick={() =>
             onRestyle({
               italic: !textStyle.italic,
             })
@@ -348,36 +344,36 @@ function EditingNoteQuickActions({
   spec: spec,
   onRestyle: onRestyle,
   onComment: onComment,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
   if (spec.spec !== undefined) return null;
-  let textStyle: Dynamic = annotationTextStyle(spec),
-    [, setSelectionTick]: Dynamic = (0, react_RB.useState)(0);
-  (0, react_RB.useEffect)((): Dynamic => {
-    let refreshSelection: Dynamic = (): Dynamic =>
-      setSelectionTick((tick?: Dynamic): Dynamic => tick + 1);
+  let textStyle = annotationTextStyle(spec),
+    [, setSelectionTick] = (0, react_RB.useState)(0);
+  (0, react_RB.useEffect)(() => {
+    let refreshSelection = () =>
+      setSelectionTick((tick) => tick + 1);
     (document as Dynamic).addEventListener("selectionchange", refreshSelection);
     (document as Dynamic).addEventListener("keyup", refreshSelection);
-    return (): Dynamic => {
+    return () => {
       (document as Dynamic).removeEventListener("selectionchange", refreshSelection);
       (document as Dynamic).removeEventListener("keyup", refreshSelection);
     };
   }, []);
-  let formattingState: Dynamic = getNoteFormattingState(document, textStyle),
-    withRefresh: Dynamic =
+  let formattingState = getNoteFormattingState(document, textStyle),
+    withRefresh =
       (action?: Dynamic): Dynamic =>
-      (): Dynamic => {
+      () => {
         action();
-        setSelectionTick((tick?: Dynamic): Dynamic => tick + 1);
+        setSelectionTick((tick) => tick + 1);
       },
-    listKind: Dynamic = formattingState.ol ? "number" : formattingState.ul ? "bullet" : "none";
+    listKind = formattingState.ol ? "number" : formattingState.ul ? "bullet" : "none";
   return (
     <span
       data-note-typing-strip={""}
       style={{
         display: "contents",
       }}
-      onKeyDown={(event?: Dynamic): Dynamic => {
+      onKeyDown={(event) => {
         event.key === "Escape" &&
           (event.preventDefault(),
           NotesFormattingGetSelection());
@@ -416,7 +412,7 @@ function EditingNoteQuickActions({
             },
           ]}
           onChange={(listChoice?: Dynamic): Dynamic =>
-            withRefresh((): Dynamic => {
+            withRefresh(() => {
               listChoice === "none"
                 ? formattingState.ul
                   ? toggleNoteList("ul")
@@ -458,15 +454,15 @@ function CanvasObjectQuickActions({
   onCrop: onCrop,
   cropReason: cropReason,
   clip: clip,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
-  let clipCssRef: Dynamic = (0, react_RB.useRef)([]);
+  let clipCssRef = (0, react_RB.useRef)([]);
   if (
     spec.kind === "image" &&
     spec.video !== undefined &&
     clip !== undefined
   ) {
-    let clipCssIo: Dynamic = {
+    let clipCssIo = {
         get: (prop?: Dynamic): Dynamic => spec.css?.[prop],
         set: (cssEntries?: Dynamic, isLive?: Dynamic): Dynamic => {
           clipCssRef.current = cssEntries.map(
@@ -477,18 +473,18 @@ function CanvasObjectQuickActions({
           );
           clip.onCss(clipCssRef.current, isLive);
         },
-        settle: (): Dynamic => clip.onCss(clipCssRef.current, false),
+        settle: () => clip.onCss(clipCssRef.current, false),
       },
-      pickReplacementFile: Dynamic = (): Dynamic => {
-        let fileInput: Dynamic = (document as Dynamic).createElement("input");
+      pickReplacementFile = () => {
+        let fileInput = (document as Dynamic).createElement("input");
         fileInput.type = "file";
         fileInput.accept =
           VideoMp4VideoWebmVideoQuicktimeMovValue + ",image/*";
         fileInput.hidden = true;
         (document as Dynamic).body.appendChild(fileInput);
-        fileInput.addEventListener("cancel", (): Dynamic => fileInput.remove());
-        fileInput.onchange = (): Dynamic => {
-          let pickedFile: Dynamic = fileInput.files?.[0];
+        fileInput.addEventListener("cancel", () => fileInput.remove());
+        fileInput.onchange = () => {
+          let pickedFile = fileInput.files?.[0];
           fileInput.remove();
           pickedFile && clip.onReplace(pickedFile);
         };
@@ -498,12 +494,12 @@ function CanvasObjectQuickActions({
       <jsx_Eo.Fragment>
         <SessionStripGroup>
           <VideoPlayControl
-            find={(): Dynamic =>
+            find={() =>
               (document as Dynamic).querySelector(
                 SessionArtboardStateEscape(spec.id),
               )
             }
-            whyAbsent={(): Dynamic =>
+            whyAbsent={() =>
               MediaPlaybackControlsQuerySelector(spec.id)
             }
           />
@@ -554,23 +550,23 @@ function CanvasObjectQuickActions({
       </jsx_Eo.Fragment>
     );
   }
-  let usesStroke: Dynamic = spec.kind !== "rect" && spec.kind !== "oval",
-    isImage: Dynamic = spec.kind === "image",
-    colorName: Dynamic = spec.color ?? "default",
-    customPaint: Dynamic = usesStroke
+  let usesStroke = spec.kind !== "rect" && spec.kind !== "oval",
+    isImage = spec.kind === "image",
+    colorName = spec.color ?? "default",
+    customPaint = usesStroke
       ? spec.css?.stroke
       : (spec.css?.background ?? spec.css?.["background-color"]),
-    colorSwatches: Dynamic = [
+    colorSwatches = [
       "default",
       ...PlatformFileContentGrayRedOrangeValues,
     ].map(
-      (swatchName?: Dynamic): Dynamic => ({
+      (swatchName) => ({
         name: swatchName,
         color: annotationColor(spec.kind, swatchName),
         get label() { return swatchName === "default" ? (uiMessage("inspector.annotationQuickActions.defaultGray")) : (swatchName[0].toUpperCase() + swatchName.slice(1)); },
       }),
     ),
-    isCoarsePointer: Dynamic =
+    isCoarsePointer =
       typeof window !== "undefined" &&
       (window as Dynamic).matchMedia("(pointer: coarse)").matches;
   return (
@@ -638,7 +634,6 @@ function CanvasObjectQuickActions({
 export {
   CanvasObjectQuickActions,
   EditingNoteQuickActions,
-  jsx_Dse,
   jsx_Eo,
   NoteFillQuickActions,
   noteFontSizePresets,
@@ -650,17 +645,11 @@ export {
 };
 export function installPropertiesAnnotationQuickActions(): () => void {
   return () => {
-    react_RB = toModuleNamespace(load_react(), 1);
-    initializeCdsIndex();
-    react_Nse = toModuleNamespace(load_react(), 1);
-    jsx_Dse = toModuleNamespace(
-      load_react_jsx_runtime(),
-      1,
-    );
-    jsx_Eo = toModuleNamespace(
-      load_react_jsx_runtime(),
-      1,
-    );
+    
+    
+    
+    
+    
     noteFontSizePresets = [
       {
         get label() { return uiMessage("inspector.annotationQuickActions.small"); },

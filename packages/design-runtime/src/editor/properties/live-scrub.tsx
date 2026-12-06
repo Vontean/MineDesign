@@ -2,13 +2,10 @@
 import {
   type Dynamic,
 } from "../../runtime-types";
-import { load_react_jsx_runtime } from "../../dependencies";
 import { useInspectorContext } from "../inspector/context-part-2";
 import { snapNumericStep } from "./numeric-scrubber";
-import { reactPropertiesShadowEffects } from "./shadow-effects";
-import { toModuleNamespace } from "../../module-helpers";
+import * as reactPropertiesShadowEffects from "react";
 
-var jsxPropertiesLiveScrub: Dynamic;
 function useLiveStyleScrub(latestOptions?: Dynamic): Dynamic {
   let optionsRef: Dynamic = (0, reactPropertiesShadowEffects.useRef)(
     latestOptions,
@@ -127,16 +124,16 @@ function useLiveStyleScrub(latestOptions?: Dynamic): Dynamic {
     live: liveValue,
   };
 }
-function useStyleCommitScrub(latestCommit?: Dynamic): Dynamic {
-  let { setOverlayHidden: setOverlayHidden, setScrubbing: setScrubbing }: Dynamic = useInspectorContext(),
-    isScrubbingRef: Dynamic = (0, reactPropertiesShadowEffects.useRef)(false),
-    isMountedRef: Dynamic = (0, reactPropertiesShadowEffects.useRef)(true),
-    commitRef: Dynamic = (0, reactPropertiesShadowEffects.useRef)(latestCommit);
+function useStyleCommitScrub(latestCommit?: Dynamic) {
+  let { setOverlayHidden: setOverlayHidden, setScrubbing: setScrubbing } = useInspectorContext(),
+    isScrubbingRef = (0, reactPropertiesShadowEffects.useRef)(false),
+    isMountedRef = (0, reactPropertiesShadowEffects.useRef)(true),
+    commitRef = (0, reactPropertiesShadowEffects.useRef)(latestCommit);
   commitRef.current = latestCommit;
   (0, reactPropertiesShadowEffects.useEffect)(
-    (): Dynamic => (
+    () => (
       (isMountedRef.current = true),
-      (): Dynamic => {
+      () => {
         isMountedRef.current = false;
         isScrubbingRef.current &&
           ((isScrubbingRef.current = false), setScrubbing(false), setOverlayHidden(false));
@@ -161,15 +158,6 @@ function useStyleCommitScrub(latestCommit?: Dynamic): Dynamic {
   };
 }
 export {
-  jsxPropertiesLiveScrub,
   useLiveStyleScrub,
   useStyleCommitScrub,
 };
-export function installEditorPropertiesLiveScrub(): () => void {
-  return () => {
-    jsxPropertiesLiveScrub = toModuleNamespace(
-      load_react_jsx_runtime(),
-      1,
-    );
-  };
-}

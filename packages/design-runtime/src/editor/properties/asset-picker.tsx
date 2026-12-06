@@ -8,54 +8,52 @@ import { uploadDesignFile } from "../../canvas/working-state";
 import { Button } from "../../cds/button/button";
 import { Icon } from "../../cds/components/icon";
 import { TextInput } from "../../cds/components/text-input";
-import { initializeCdsIndex } from "../../cds/index";
 import { PopoverPopoverRootTriggerPopupConfig } from "../../cds/popover/popover";
 import { cn } from "../../cds/theme/class-names";
-import { load_react, load_react_jsx_runtime } from "../../dependencies";
 import { choosePopoverPlacement } from "../chrome/focus";
 import { undoStepOverlayProps } from "../chrome/overlay-state";
 import { editorThemeTokens } from "../chrome/theme";
 import { useToast } from "../chrome/toast";
 import { PropertyColorWell, PropertyPickerButton } from "./primitives";
 import { PropertyRow } from "./row";
-import { AssetPickerContext, reactPropertiesTokenColorPicker, reactForAssetPickerContext } from "./token-color-picker";
-import { toModuleNamespace } from "../../module-helpers";
+import { AssetPickerContext } from "./token-color-picker";
 import { projectFilesystem, resolveProjectAssetUrl, trackEmbeddedWrite } from "../../platform/file-content";
 import { blobAssetPathPattern } from "../../platform/image-upload";
+import * as reactPropertiesAssetPicker from "react";
+import * as reactForPropertyAssetPopup from "react";
+import * as jsxPropertiesAssetPicker from "react/jsx-runtime";
+import * as jsxForImageAssetPicker from "react/jsx-runtime";
+import * as reactPropertiesTokenColorPicker from "react";
+import * as reactForAssetPickerContext from "react";
 
-var reactPropertiesAssetPicker: Dynamic;
-var reactForPropertyAssetPopup: Dynamic;
-var jsxPropertiesAssetPicker: Dynamic;
-var W155remValue: Dynamic;
-var W64Value: Dynamic;
-var jsxForImageAssetPicker: Dynamic;
-var PropertiesAssetPickerWebpAvifPattern: Dynamic;
-var reactForUseBackgroundEditor: Dynamic;
-var jsxForUseBackgroundEditor: Dynamic;
-var PropertiesAssetPickerPattern: Dynamic;
-var PropertiesAssetPickerAZAZPattern: Dynamic;
-function useAssetPickerContext(): Dynamic {
+const W155remValue = "w-[15.5rem]";
+const W64Value = "w-64";
+const PropertiesAssetPickerWebpAvifPattern = /\.(png|jpe?g|gif|webp|svg|avif)$/i;
+const PropertiesAssetPickerPattern = /^-?[\d.]+(%|[a-z]+)?$/i;
+const PropertiesAssetPickerAZAZPattern = /^(#[0-9a-f]{3,8}|[a-z-]+|[a-z-]+\((?:[^()]|\([^()]*\))*\))$/i;
+
+function useAssetPickerContext() {
   return (0, reactForAssetPickerContext.useContext)(
     AssetPickerContext,
   );
 }
-function useProjectFiles(projectPath?: Dynamic, directory: Dynamic = ""): Dynamic {
-  let [value, setFiles]: Dynamic = (0, reactPropertiesAssetPicker.useState)([]),
-    [isLoading, setIsLoading]: Dynamic = (0, reactPropertiesAssetPicker.useState)(
+function useProjectFiles(projectPath?: Dynamic, directory = "") {
+  let [value, setFiles] = (0, reactPropertiesAssetPicker.useState)([]),
+    [isLoading, setIsLoading] = (0, reactPropertiesAssetPicker.useState)(
       true,
     );
-  (0, reactPropertiesAssetPicker.useEffect)((): Dynamic => {
-    let flag: Dynamic = true;
+  (0, reactPropertiesAssetPicker.useEffect)(() => {
+    let flag = true;
     projectFilesystem
       .readdir(directory)
       .then((entries?: Dynamic): Dynamic => {
         flag && setFiles(entries);
       })
-      .catch((): Dynamic => {})
-      .finally((): Dynamic => {
+      .catch(() => {})
+      .finally(() => {
         flag && setIsLoading(false);
       });
-    return (): Dynamic => {
+    return () => {
       flag = false;
     };
   }, [directory]);
@@ -266,7 +264,7 @@ function PropertyPopupField({
   className: className,
   children: children,
   ...props
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
   return (
     <div
@@ -283,8 +281,8 @@ function PropertyPopupField({
     </div>
   );
 }
-function resolveAssetPreviewUrl(projectPath?: Dynamic, source?: Dynamic): Dynamic {
-  let value: Dynamic = (source ?? "").trim();
+function resolveAssetPreviewUrl(projectPath?: Dynamic, source?: Dynamic) {
+  let value = (source ?? "").trim();
   return value
     ? /^(https?:|data:|blob:)/i.test(value) ||
       blobAssetPathPattern.test(value)
@@ -292,10 +290,10 @@ function resolveAssetPreviewUrl(projectPath?: Dynamic, source?: Dynamic): Dynami
       : resolveProjectAssetUrl(projectPath, value.replace(/^\.\//, ""))
     : null;
 }
-function escapeCssUrl(url: string): Dynamic {
+function escapeCssUrl(url: string) {
   return url.replace(
     /["'()\\\s]/g,
-    (character?: Dynamic): Dynamic =>
+    (character) =>
       "%" + character.charCodeAt(0).toString(16).padStart(2, "0"),
   );
 }
@@ -482,11 +480,11 @@ function PropertyImageRow({
   onCommit: onCommit,
   onPickFile: onPickFile,
   uploadOnlyReason: uploadOnlyReason,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
-  let [isOpen, setIsOpen]: Dynamic = (0,
+  let [isOpen, setIsOpen] = (0,
     reactPropertiesTokenColorPicker.useState)(false),
-    triggerText: Dynamic = mixed
+    triggerText = mixed
       ? "Mixed"
       : value?.startsWith("data:") && value.includes("#drop")
         ? "Uploading\u2026"
@@ -500,7 +498,7 @@ function PropertyImageRow({
       removeDisabled={
         disabled || (!value && !mixed) || uploadOnlyReason !== undefined
       }
-      onRemove={(): Dynamic => onCommit(null)}
+      onRemove={() => onCommit(null)}
       data-testid={"dc-image-popover"}
       trigger={
         <PropertyPickerButton
@@ -520,7 +518,7 @@ function PropertyImageRow({
         disabled={disabled}
         onPickFile={
           onPickFile &&
-          ((file: string): Dynamic => {
+          ((file: string) => {
             setIsOpen(false);
             onPickFile(file);
           })
@@ -536,7 +534,6 @@ export {
   ImageAssetPicker,
   jsxPropertiesAssetPicker,
   jsxForImageAssetPicker,
-  jsxForUseBackgroundEditor,
   PropertiesAssetPickerAZAZPattern,
   PropertiesAssetPickerPattern,
   PropertiesAssetPickerWebpAvifPattern,
@@ -545,46 +542,9 @@ export {
   PropertyPopupField,
   reactPropertiesAssetPicker,
   reactForPropertyAssetPopup,
-  reactForUseBackgroundEditor,
   resolveAssetPreviewUrl,
   useAssetPickerContext,
   useProjectFiles,
   W155remValue,
   W64Value,
 };
-export function installEditorPropertiesAssetPicker(): () => void {
-  return () => {
-    reactPropertiesAssetPicker = toModuleNamespace(
-      load_react(),
-      1,
-    );
-    reactForPropertyAssetPopup = toModuleNamespace(
-      load_react(),
-      1,
-    );
-    initializeCdsIndex();
-    jsxPropertiesAssetPicker = toModuleNamespace(
-      load_react_jsx_runtime(),
-      1,
-    );
-    W155remValue = "w-[15.5rem]";
-    W64Value = "w-64";
-    jsxForImageAssetPicker = toModuleNamespace(
-      load_react_jsx_runtime(),
-      1,
-    );
-    PropertiesAssetPickerWebpAvifPattern = /\.(png|jpe?g|gif|webp|svg|avif)$/i;
-    reactForUseBackgroundEditor = toModuleNamespace(
-      load_react(),
-      1,
-    );
-    initializeCdsIndex();
-    jsxForUseBackgroundEditor = toModuleNamespace(
-      load_react_jsx_runtime(),
-      1,
-    );
-    PropertiesAssetPickerPattern = /^-?[\d.]+(%|[a-z]+)?$/i;
-    PropertiesAssetPickerAZAZPattern =
-      /^(#[0-9a-f]{3,8}|[a-z-]+|[a-z-]+\((?:[^()]|\([^()]*\))*\))$/i;
-  };
-}

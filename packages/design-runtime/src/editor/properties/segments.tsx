@@ -4,19 +4,18 @@ import {
   type Dynamic,
 } from "../../runtime-types";
 import { SegmentedControl } from "../../cds/components/selection-points";
-import { initializeCdsIndex } from "../../cds/index";
-import { load_react, load_react_jsx_runtime } from "../../dependencies";
 import { joinClassNames } from "../chrome/overlay-state";
 import { ChromePanelCloseClassNames, compactSegmentedControlClassName } from "../chrome/panel-close";
 import { InheritedValue } from "../color/contrast-copy";
 import { PropertyRow } from "./row";
 import { PropertyOptionIcon } from "./tool-options";
-import { toModuleNamespace } from "../../module-helpers";
 
-var reactPropertiesSegments: Dynamic;
-var jsxPropertiesSegments: Dynamic;
-var PropertiesSegmentsSideCornerConfig: Dynamic;
-var PropertiesSegmentsItems: Dynamic;
+const PropertiesSegmentsSideCornerConfig: Record<string, number[]> = {
+  side: [0, 1, 2, 3],
+  corner: [0, 1, 3, 2],
+};
+const PropertiesSegmentsItems = [0, 1, 2, 3];
+
 function PropertySegments({
   label: label,
   options: segmentOptions,
@@ -110,7 +109,7 @@ function PropertySegments({
     </span>
   );
 }
-function PropertySegmentsRow(rowProps?: Dynamic): Dynamic {
+function PropertySegmentsRow(rowProps?: Dynamic) {
   useUiLocale();
   let {
       label: label,
@@ -122,8 +121,8 @@ function PropertySegmentsRow(rowProps?: Dynamic): Dynamic {
       disabled: isDisabled,
       "data-testid": testId,
       ...segmentProps
-    }: Dynamic = rowProps,
-    segmentsControl: Dynamic = (
+    } = rowProps,
+    segmentsControl = (
       <PropertySegments
         {...segmentProps}
         label={label}
@@ -165,28 +164,8 @@ function PropertySegmentsRow(rowProps?: Dynamic): Dynamic {
   );
 }
 export {
-  jsxPropertiesSegments,
   PropertiesSegmentsItems,
   PropertiesSegmentsSideCornerConfig,
   PropertySegments,
   PropertySegmentsRow,
-  reactPropertiesSegments,
 };
-export function installEditorPropertiesSegments(): () => void {
-  return () => {
-    reactPropertiesSegments = toModuleNamespace(
-      load_react(),
-      1,
-    );
-    initializeCdsIndex();
-    jsxPropertiesSegments = toModuleNamespace(
-      load_react_jsx_runtime(),
-      1,
-    );
-    PropertiesSegmentsSideCornerConfig = {
-      side: [0, 1, 2, 3],
-      corner: [0, 1, 3, 2],
-    };
-    PropertiesSegmentsItems = [0, 1, 2, 3];
-  };
-}

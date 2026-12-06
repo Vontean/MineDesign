@@ -5,7 +5,6 @@ import {
   type Dynamic,
 } from "../../runtime-types";
 import { cn } from "../../cds/theme/class-names";
-import { load_react_jsx_runtime } from "../../dependencies";
 import { EditorMenu } from "../chrome/context-menu";
 import { ContrastLockup, summarizeContrastResults } from "../color/contrast-ui";
 import { evaluateColorContrast } from "../color/contrast";
@@ -19,24 +18,35 @@ import { PropertyBackgroundRow } from "./background-editor";
 import { PropertiesColorRowSizeFillShadowSet, PropertyCssColorRow } from "./color-row";
 import { useFieldNumericArrowStep as R_useFieldNumericArrowStep } from "./css-number-row";
 import { PropertyCssEnumRow, PropertyCssTextRow, propertyOptionLabel } from "./css-value-row";
-import { reactForPropertyInspectorField } from "./drop-shadow-editor";
 import { PropertyFontFamilyRow } from "./font-family-row";
 import { PropertyFontWeightRow } from "./font-weight-row";
 import { parseGridSpan, PropertyGridColumnsRow, PropertyGridSpanRow } from "./grid-row";
 import { inheritedFieldDescription, inheritedFieldForEdit, inheritedFieldTooltip, inspectorFieldDisplay, isInheritedInspectorField, PropertyToggleRow } from "./inherited-field";
 import { PropertyRow } from "./row";
 import { PropertyShadowRow } from "./shadow-row";
-import { jsxPropertiesSizingRow, PropertySizingRow } from "./sizing-row";
+import { PropertySizingRow } from "./sizing-row";
 import { PropertyTransformRow } from "./transform-row";
-import { toModuleNamespace } from "../../module-helpers";
+import * as jsxPropertiesSizingRow from "react/jsx-runtime";
+import * as reactForPropertyInspectorField from "react";
 
-var jsxPropertiesInspectorField: Dynamic;
-var PropertiesInspectorFieldPattern: Dynamic;
-var numericValuePattern: Dynamic;
-var eventPropertyPattern: Dynamic;
-var PropertiesInspectorFieldReplace: Dynamic;
-var PropertiesInspectorFieldTest: Dynamic;
-var PropertiesInspectorFieldNameComponentFromSet: Dynamic;
+const PropertiesInspectorFieldPattern = /^\s*\{\{([\s\S]+?)\}\}\s*$/;
+const numericValuePattern = /^-?\d+(\.\d+)?$/;
+const eventPropertyPattern = /^on(-|[A-Z])/;
+const PropertiesInspectorFieldReplace = (cssName?: Dynamic): Dynamic =>
+  cssName.replace(
+    /-([a-z])/g,
+    (match?: Dynamic, letter?: Dynamic): Dynamic => letter.toUpperCase(),
+  );
+const PropertiesInspectorFieldTest = (name: string) =>
+  /^(aria|data)-/.test(name)
+    ? name
+    : PropertiesInspectorFieldReplace(name);
+const PropertiesInspectorFieldNameComponentFromSet = new Set([
+  "name",
+  "component",
+  "from",
+]);
+
 function PropertyInspectorField(props?: Dynamic): Dynamic {
   useUiLocale();
   let [menuPosition, setMenuPosition]: Dynamic = (0,
@@ -580,7 +590,6 @@ function PropertyInspectorField(props?: Dynamic): Dynamic {
   );
 }
 export {
-  jsxPropertiesInspectorField,
   PropertiesInspectorFieldNameComponentFromSet,
   PropertiesInspectorFieldPattern,
   numericValuePattern,
@@ -589,28 +598,3 @@ export {
   PropertiesInspectorFieldTest,
   PropertyInspectorField,
 };
-export function installEditorPropertiesInspectorField(): () => void {
-  return () => {
-    jsxPropertiesInspectorField = toModuleNamespace(
-      load_react_jsx_runtime(),
-      1,
-    );
-    PropertiesInspectorFieldPattern = /^\s*\{\{([\s\S]+?)\}\}\s*$/;
-    numericValuePattern = /^-?\d+(\.\d+)?$/;
-    eventPropertyPattern = /^on(-|[A-Z])/;
-    PropertiesInspectorFieldReplace = (cssName?: Dynamic): Dynamic =>
-      cssName.replace(
-        /-([a-z])/g,
-        (match?: Dynamic, letter?: Dynamic): Dynamic => letter.toUpperCase(),
-      );
-    PropertiesInspectorFieldTest = (name: string): Dynamic =>
-      /^(aria|data)-/.test(name)
-        ? name
-        : PropertiesInspectorFieldReplace(name);
-    PropertiesInspectorFieldNameComponentFromSet = new Set([
-      "name",
-      "component",
-      "from",
-    ]);
-  };
-}

@@ -27,23 +27,23 @@ function PropertyRow({
   trailing: trailing,
   className: className,
   ...props
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
-  let labelText: Dynamic = typeof label == "string" ? label : undefined,
-    contentRef: Dynamic = (0, reactForPropertyRow.useRef)(null),
-    descriptionId: Dynamic = (0, reactForPropertyRow.useId)(),
-    hadDescriptionRef: Dynamic = (0, reactForPropertyRow.useRef)(false);
-  (0, reactForPropertyRow.useLayoutEffect)((): Dynamic => {
+  let labelText = typeof label == "string" ? label : undefined,
+    contentRef = (0, reactForPropertyRow.useRef)(null),
+    descriptionId = (0, reactForPropertyRow.useId)(),
+    hadDescriptionRef = (0, reactForPropertyRow.useRef)(false);
+  (0, reactForPropertyRow.useLayoutEffect)(() => {
     if (!description && !hadDescriptionRef.current) return;
-    let rowElement: Dynamic = contentRef.current;
+    let rowElement = contentRef.current;
     if (!rowElement) return;
-    let focusableControls: Dynamic = rowElement.querySelectorAll(
+    let focusableControls = rowElement.querySelectorAll(
       'input:not([type="hidden"]), textarea, select, [role="combobox"], [role="radiogroup"], [role="switch"], button[aria-haspopup], button[aria-expanded]',
     );
     for (let control of focusableControls as Dynamic) {
-      let describedByIds: Dynamic = (control.getAttribute("aria-describedby") ?? "")
+      let describedByIds = (control.getAttribute("aria-describedby") ?? "")
         .split(/\s+/)
-        .filter((id: string): Dynamic => id && id !== descriptionId);
+        .filter((id: string) => id && id !== descriptionId);
       description && describedByIds.push(descriptionId);
       describedByIds.length > 0
         ? control.setAttribute("aria-describedby", describedByIds.join(" "))
@@ -51,12 +51,12 @@ function PropertyRow({
     }
     hadDescriptionRef.current = !!description;
   });
-  let [isActionsOpen, setIsActionsOpen]: Dynamic = (0,
+  let [isActionsOpen, setIsActionsOpen] = (0,
     reactForPropertyRow.useState)(defaultActionsOpen),
-    menuActions: Dynamic =
+    menuActions =
       actions !== undefined && actions.length > 0 ? actions : undefined;
   menuActions === undefined && isActionsOpen && setIsActionsOpen(false);
-  let isTouchPressRef: Dynamic = (0, reactForPropertyRow.useRef)(false);
+  let isTouchPressRef = (0, reactForPropertyRow.useRef)(false);
   return (
     <div
       data-property-row={""}
@@ -64,7 +64,7 @@ function PropertyRow({
       title={title}
       onClick={
         onPress && !isDisabled
-          ? (event?: Dynamic): Dynamic => {
+          ? (event) => {
               isNestedPropertyControl(
                 event.currentTarget,
                 event.target,
@@ -121,14 +121,14 @@ function PropertyRow({
                   isTouchPressRef.current = event.pointerType === "touch";
                 }}
                 onClick={(event?: Dynamic): Dynamic => {
-                  let firstControl: Dynamic = event.currentTarget
+                  let firstControl = event.currentTarget
                       .closest("[data-property-row]")
                       ?.querySelector(
                         'input, button:not([data-kit="row-reset"]), [tabindex="0"]',
                       ),
-                    wasTouchPress: Dynamic = isTouchPressRef.current;
+                    wasTouchPress = isTouchPressRef.current;
                   isTouchPressRef.current = false;
-                  let isTextEntry: Dynamic =
+                  let isTextEntry =
                     firstControl?.matches("input, textarea, [contenteditable]") ??
                     false;
                   firstControl && !(wasTouchPress && isTextEntry) && firstControl.focus();
@@ -188,6 +188,4 @@ function PropertyRow({
 export {
   PropertyRow,
 };
-export function installEditorPropertiesRow(): () => void {
-  return () => {};
-}
+

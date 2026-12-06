@@ -1,12 +1,11 @@
 import { beforeAll, expect, it } from 'vitest';
 import { installModuleHelpers } from '../../module-helpers';
 import { installEditorAttributeValidation } from '../attribute-validation';
-import { installEditorComponentsImports, parseComponentImport, reservedImportAttributePattern, sharedComponentImport } from './imports';
+import { parseComponentImport, reservedImportAttributePattern, sharedComponentImport } from './imports';
 
 beforeAll(() => {
   installModuleHelpers()();
   installEditorAttributeValidation()();
-  installEditorComponentsImports()();
 });
 
 it('dc-import 引用同级画板，目录部分作为 scope（去掉 . 与 ..）', () => {

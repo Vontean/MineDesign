@@ -4,19 +4,19 @@ import { uiMessage } from '@minedesign/contracts/ui-messages';
 import {
   type Dynamic,
 } from "../../runtime-types";
-import { initializeCdsIndex } from "../../cds/index";
-import { load_react, load_react_jsx_runtime } from "../../dependencies";
-import { reactComponentsPropsPanel } from "../components/props-panel";
 import { shadowControlRanges as shadowBounds, useEditorColorSwatches } from "./css-effects";
 import { ColorEffectButton, PropertyEditorPopover, RemovePropertyButton, ShadowEditor } from "./effect-popup";
 import { PropertyRow } from "./row";
-import { toModuleNamespace } from "../../module-helpers";
+import * as reactComponentsPropsPanel from "react";
 
-var reactPropertiesDropShadowEditor: Dynamic;
-var reactForPropertyInspectorField: Dynamic;
-var reactForTokenColorPicker: Dynamic;
-var jsxPropertiesDropShadowEditor: Dynamic;
-var PropertiesDropShadowEditorTest: Dynamic;
+const PropertiesDropShadowEditorTest = (colorValue?: Dynamic): Dynamic =>
+  !/\b(var|env|attr|calc|color-mix)\(|^\s*(currentcolor|inherit|initial|unset|revert|revert-layer)\s*$/i.test(
+    colorValue,
+  ) &&
+  (typeof CSS === "undefined" ||
+    typeof CSS.supports != "function" ||
+    CSS.supports("color", colorValue));
+
 function DropShadowEditor({
   value: shadow,
   open: open,
@@ -99,37 +99,5 @@ function DropShadowEditor({
 }
 export {
   DropShadowEditor,
-  jsxPropertiesDropShadowEditor,
   PropertiesDropShadowEditorTest,
-  reactPropertiesDropShadowEditor,
-  reactForPropertyInspectorField,
-  reactForTokenColorPicker,
 };
-export function installEditorPropertiesDropShadowEditor(): () => void {
-  return () => {
-    reactPropertiesDropShadowEditor = toModuleNamespace(
-      load_react(),
-      1,
-    );
-    initializeCdsIndex();
-    reactForPropertyInspectorField = toModuleNamespace(
-      load_react(),
-      1,
-    );
-    reactForTokenColorPicker = toModuleNamespace(
-      load_react(),
-      1,
-    );
-    jsxPropertiesDropShadowEditor = toModuleNamespace(
-      load_react_jsx_runtime(),
-      1,
-    );
-    PropertiesDropShadowEditorTest = (colorValue?: Dynamic): Dynamic =>
-      !/\b(var|env|attr|calc|color-mix)\(|^\s*(currentcolor|inherit|initial|unset|revert|revert-layer)\s*$/i.test(
-        colorValue,
-      ) &&
-      (typeof CSS === "undefined" ||
-        typeof CSS.supports != "function" ||
-        CSS.supports("color", colorValue));
-  };
-}

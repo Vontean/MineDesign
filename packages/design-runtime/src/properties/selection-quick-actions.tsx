@@ -4,11 +4,10 @@ import { uiMessage } from '@minedesign/contracts/ui-messages';
 import {
   type Dynamic,
 } from "../runtime-types";
-import { load_react, load_react_jsx_runtime } from "../dependencies";
 import { designSystemTypographyOptions, hasDesignSystems, useDesignSystems } from "../design-system/store";
 import { colorTokenGroupLabels } from "../design-system/type-declarations";
 import { textContrastContext } from "../editor/accessibility/announcements";
-import { initializeEditorAttributeValidation, sanitizeEditableLink } from "../editor/attribute-validation";
+import { sanitizeEditableLink } from "../editor/attribute-validation";
 import { ColorContrastCopyInTheseArtboardsLabel as inTheseArtboardsLabel, InThisArtboardMessage } from "../editor/color/contrast-copy";
 import { parseHsvaColor } from "../editor/color/picker-primitives";
 import { InspectorComputedDataPattern } from "../editor/inspector/computed-data";
@@ -29,17 +28,28 @@ import { displayFontFamily } from "../editor/typography/font-family";
 import { getAvailableFontVariants, resolveFontVariants } from "../editor/typography/font-variants";
 import { resolvedTypographyMetrics } from "../editor/typography/metrics";
 import { typographyCensusOptions, typographySessionModel } from "../editor/typography/session-model";
-import { toModuleNamespace } from "../module-helpers";
 import { sanitizeCssBackground } from "../platform/css-sanitization";
 import { CssBorderQuickPanel, ImageQuickPanel, LineStrokeQuickPanel, matchingDesignSwatchName, quickPanelStyleIo, SvgPaintQuickPanel, valueForDesignSwatch } from "./quick-panel-bindings";
+import * as react_Gw from "react";
+import * as jsx_Ki from "react/jsx-runtime";
 
-var react_Gw: Dynamic;
-var jsx_Ki: Dynamic;
-var emptySelectionPropertyItems: Dynamic;
-var defaultQuickActionInk: Dynamic;
-var literalQuickActionColorPattern: Dynamic;
-var textAlignmentValues: Dynamic;
-var parseQuickActionNumber: Dynamic;
+const emptySelectionPropertyItems: unknown[] = [];
+const defaultQuickActionInk = "#141413";
+const literalQuickActionColorPattern = /^(?:#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|rgba?\(\s*[\d.]+[\s,]+[\d.]+[\s,]+[\d.]+(?:[\s,/]+[\d.]+)?\s*\))$/;
+const textAlignmentValues: Record<string, string> = {
+  left: "start",
+  start: "start",
+  center: "center",
+  right: "end",
+  end: "end",
+  justify: "justify",
+};
+const parseQuickActionNumber = (rawValue?: Dynamic): Dynamic => {
+  if (rawValue == null) return;
+  let parsedNumber = parseFloat(rawValue);
+  return Number.isFinite(parsedNumber) ? parsedNumber : undefined;
+};
+
 function propertySidebarActionState(
   sidebarVisible?: Dynamic,
   crossFile?: Dynamic,
@@ -50,7 +60,7 @@ function propertySidebarActionState(
       ? "disabled-with-reason"
       : "enabled";
 }
-function hasSelectionQuickActions(selection?: Dynamic): Dynamic {
+function hasSelectionQuickActions(selection?: Dynamic) {
   return selection.textEdit?.formats ||
     selection.crossFile ||
     selection.text > 0 ||
@@ -71,13 +81,13 @@ function quickActionPaintAndSeed(
   explicitColor?: Dynamic,
   inheritedColor?: Dynamic,
   seed?: Dynamic,
-): Dynamic {
-  let trimmedColor: Dynamic = explicitColor?.trim() ?? null,
-    literalColor: Dynamic =
+) {
+  let trimmedColor = explicitColor?.trim() ?? null,
+    literalColor =
       trimmedColor != null && literalQuickActionColorPattern.test(trimmedColor)
         ? trimmedColor
         : null,
-    effectiveColor: Dynamic = literalColor ?? inheritedColor;
+    effectiveColor = literalColor ?? inheritedColor;
   return effectiveColor == null
     ? {
         paint: undefined,
@@ -98,7 +108,7 @@ function buildQuickActionSwatches(
   artboardColors?: Dynamic,
   isCrossFile?: Dynamic,
   themes?: Dynamic,
-): Dynamic {
+) {
   if (!hasDesignSystems(themes))
     return (colors ?? []).map(
       (colorValue?: Dynamic): Dynamic => ({
@@ -107,7 +117,7 @@ function buildQuickActionSwatches(
         label: colorValue.startsWith("#") ? colorValue.toUpperCase() : colorValue,
       }),
     );
-  let designSystemSwatches: Dynamic = themes.flatMap(
+  let designSystemSwatches = themes.flatMap(
       (designSystem?: Dynamic, systemIndex?: Dynamic): Dynamic =>
         designSystem.colors.map(
           (colorToken?: Dynamic): Dynamic => ({
@@ -118,7 +128,7 @@ function buildQuickActionSwatches(
           }),
         ),
     ),
-    artboardSwatches: Dynamic = artboardColors ?? [];
+    artboardSwatches = artboardColors ?? [];
   return mergeDesignSystemSwatches(
     artboardSwatches.length > 0
       ? {
@@ -131,12 +141,12 @@ function buildQuickActionSwatches(
     designSystemSwatches,
   );
 }
-function selectionHasVisiblePaint(style?: Dynamic): Dynamic {
-  let hasBackground: Dynamic =
+function selectionHasVisiblePaint(style?: Dynamic) {
+  let hasBackground =
       style.textClip !== true &&
       style.bg !== undefined &&
       normalizeHexColor(style.bg) !== null,
-    isBorderWidthZero: Dynamic =
+    isBorderWidthZero =
       style.borderWidth !== undefined &&
       style.borderWidth
         .trim()
@@ -144,24 +154,24 @@ function selectionHasVisiblePaint(style?: Dynamic): Dynamic {
         .every(
           (widthPart?: Dynamic): Dynamic => /^0+(?:\.0+)?[a-z%]*$/i.test(widthPart),
         ),
-    hasBorder: Dynamic =
+    hasBorder =
       style.borderStyle !== undefined &&
       style.borderStyle !== "none" &&
       !isBorderWidthZero,
-    hasRenderedBackground: Dynamic =
+    hasRenderedBackground =
       style.textClip !== true &&
       style.renderedBg != null &&
       normalizeHexColor(style.renderedBg) !== null;
   return hasBackground || hasBorder || hasRenderedBackground;
 }
 function toggleUnderlineDecoration(decoration: string): string {
-  let otherLines: Dynamic = decoration
+  let otherLines = decoration
       .split(/\s+/)
       .filter(
-        (decorationLine?: Dynamic): Dynamic =>
+        (decorationLine?) =>
           decorationLine === "line-through" || decorationLine === "overline",
       ),
-    nextLines: Dynamic = decoration.includes("underline")
+    nextLines = decoration.includes("underline")
       ? otherLines
       : ["underline", ...otherLines];
   return nextLines.length > 0 ? nextLines.join(" ") : "none";
@@ -1111,30 +1121,3 @@ export {
   textAlignmentValues,
   toggleUnderlineDecoration,
 };
-export function installPropertiesSelectionQuickActions(): () => void {
-  return () => {
-    react_Gw = toModuleNamespace(load_react(), 1);
-    initializeEditorAttributeValidation();
-    jsx_Ki = toModuleNamespace(
-      load_react_jsx_runtime(),
-      1,
-    );
-    emptySelectionPropertyItems = [];
-    defaultQuickActionInk = "#141413";
-    literalQuickActionColorPattern =
-      /^(?:#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|rgba?\(\s*[\d.]+[\s,]+[\d.]+[\s,]+[\d.]+(?:[\s,/]+[\d.]+)?\s*\))$/;
-    textAlignmentValues = {
-      left: "start",
-      start: "start",
-      center: "center",
-      right: "end",
-      end: "end",
-      justify: "justify",
-    };
-    parseQuickActionNumber = (rawValue?: Dynamic): Dynamic => {
-      if (rawValue == null) return;
-      let parsedNumber: Dynamic = parseFloat(rawValue);
-      return Number.isFinite(parsedNumber) ? parsedNumber : undefined;
-    };
-  };
-}

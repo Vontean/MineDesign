@@ -5,7 +5,6 @@ import {
   type Dynamic,
 } from "../../runtime-types";
 import { Button } from "../../cds/button/button";
-import { load_react_jsx_runtime } from "../../dependencies";
 import { joinClassNames } from "../chrome/overlay-state";
 import { EditorPopover } from "../chrome/popover";
 import { hsvaToRgbaCss, parseHsvaColor } from "../color/picker-primitives";
@@ -15,21 +14,38 @@ import { propertyGutterClassName, PropertyColorWell, PropertyPickerButton } from
 import { PropertyRow } from "./row";
 import { PropertiesSelectMin, PropertySelect } from "./select";
 import { PropertyOptionIcon } from "./tool-options";
-import { angleIcon, reactForGradientEditor } from "./tooltip";
-import { toModuleNamespace } from "../../module-helpers";
+import { angleIcon } from "./tooltip";
+import * as reactForGradientEditor from "react";
 
-var PropertiesGradientEditorHandler: Dynamic;
-var PropertiesGradientEditorTest: Dynamic;
-var PropertiesGradientEditorAttrCalcPattern: Dynamic;
-var PropertiesGradientEditorPattern: Dynamic;
+const PropertiesGradientEditorHandler = (color?: Dynamic): Dynamic =>
+  hsvaToRgbaCss(parseHsvaColor(color));
+const PropertiesGradientEditorTest = (color?: Dynamic): Dynamic =>
+  /^#[0-9a-f]{3,8}$/i.test(color.trim())
+    ? color.trim().toUpperCase()
+    : color.trim();
+const PropertiesGradientEditorAttrCalcPattern = /\b(var|env|attr|calc|color-mix)\(|^\s*(currentcolor|inherit|initial|unset)\s*$/i;
+const PropertiesGradientEditorPattern = /^\s*-?[\d.]+[a-z%]*\s*$/i;
+const gradientTypeOptions = (canChooseRadial?: Dynamic): Dynamic => [
+  {
+    value: "linear",
+    get label() { return uiMessage("inspector.gradientEditor.linear"); },
+  },
+  {
+    value: "radial",
+    get label() { return uiMessage("inspector.gradientEditor.radial"); },
+    disabled: !canChooseRadial,
+    get title() { return canChooseRadial ? (undefined) : (uiMessage("inspector.gradientEditor.linearGradientsOnlyHere")); },
+  },
+];
+const PropertiesGradientEditorColorMixPattern = /^\s*(var|color-mix)\(/i;
+const PropertiesGradientEditorImageCrossFadePattern = /url\s*\(|image(-set)?\s*\(|src\s*\(|cross-fade\s*\(|element\s*\(|\\/i;
+const PropertiesGradientEditorLabel = (stopEntry?: Dynamic): Dynamic =>
+  stopEntry.label ?? stopEntry.name[0].toUpperCase() + stopEntry.name.slice(1);
+
 const WrittenByHandInAFormMessage = (): string => uiMessage("inspector.gradientEditor.writtenByHandInA");
-var gradientTypeOptions: Dynamic;
-var jsxPropertiesGradientEditor: Dynamic;
-var PropertiesGradientEditorColorMixPattern: Dynamic;
-var PropertiesGradientEditorImageCrossFadePattern: Dynamic;
-var PropertiesGradientEditorLabel: Dynamic;
-function normalizedGradientStops(stops?: Dynamic): Dynamic {
-  let positions: Dynamic = stops.map(
+
+function normalizedGradientStops(stops?: Dynamic) {
+  let positions = stops.map(
     (stop?: Dynamic): Dynamic =>
       stop.pos === undefined
         ? undefined
@@ -38,18 +54,18 @@ function normalizedGradientStops(stops?: Dynamic): Dynamic {
   if (positions.length === 0) return [];
   positions[0] === undefined && (positions[0] = 0);
   positions[positions.length - 1] === undefined && (positions[positions.length - 1] = 100);
-  let previousPosition: Dynamic = -1 / 0;
-  for (let index: Dynamic = 0; index < positions.length; index++)
+  let previousPosition = -1 / 0;
+  for (let index = 0; index < positions.length; index++)
     positions[index] !== undefined &&
       (positions[index] < previousPosition && (positions[index] = previousPosition),
       (previousPosition = positions[index]));
-  for (let count: Dynamic = 1; count < positions.length - 1; count++) {
+  for (let count = 1; count < positions.length - 1; count++) {
     if (positions[count] !== undefined) continue;
-    let nextDefinedIndex: Dynamic = count;
+    let nextDefinedIndex = count;
     for (; positions[nextDefinedIndex] === undefined; ) nextDefinedIndex++;
-    let startPosition: Dynamic = positions[count - 1],
-      endPosition: Dynamic = positions[nextDefinedIndex];
-    for (let fillIndex: Dynamic = count; fillIndex < nextDefinedIndex; fillIndex++)
+    let startPosition = positions[count - 1],
+      endPosition = positions[nextDefinedIndex];
+    for (let fillIndex = count; fillIndex < nextDefinedIndex; fillIndex++)
       positions[fillIndex] =
         startPosition +
         ((endPosition - startPosition) * (fillIndex - count + 1)) / (nextDefinedIndex - count + 1);
@@ -724,7 +740,7 @@ function GradientEditor({
                     disabledReason={
                       (("A gradient needs ") + (String(minStops))) + (" color stops.")
                     }
-                    onClick={(): Dynamic => removeStop(index)}
+                    onClick={() => removeStop(index)}
                   />
                 ) : null,
               ],
@@ -739,7 +755,6 @@ function GradientEditor({
 }
 export {
   GradientEditor,
-  jsxPropertiesGradientEditor,
   normalizedGradientStops,
   PropertiesGradientEditorAttrCalcPattern,
   PropertiesGradientEditorColorMixPattern,
@@ -751,37 +766,3 @@ export {
   PropertiesGradientEditorTest,
   WrittenByHandInAFormMessage,
 };
-export function installEditorPropertiesGradientEditor(): () => void {
-  return () => {
-    PropertiesGradientEditorHandler = (color?: Dynamic): Dynamic =>
-      hsvaToRgbaCss(parseHsvaColor(color));
-    PropertiesGradientEditorTest = (color?: Dynamic): Dynamic =>
-      /^#[0-9a-f]{3,8}$/i.test(color.trim())
-        ? color.trim().toUpperCase()
-        : color.trim();
-    PropertiesGradientEditorAttrCalcPattern =
-      /\b(var|env|attr|calc|color-mix)\(|^\s*(currentcolor|inherit|initial|unset)\s*$/i;
-    PropertiesGradientEditorPattern = /^\s*-?[\d.]+[a-z%]*\s*$/i;
-    gradientTypeOptions = (canChooseRadial?: Dynamic): Dynamic => [
-      {
-        value: "linear",
-        get label() { return uiMessage("inspector.gradientEditor.linear"); },
-      },
-      {
-        value: "radial",
-        get label() { return uiMessage("inspector.gradientEditor.radial"); },
-        disabled: !canChooseRadial,
-        get title() { return canChooseRadial ? (undefined) : (uiMessage("inspector.gradientEditor.linearGradientsOnlyHere")); },
-      },
-    ];
-    jsxPropertiesGradientEditor = toModuleNamespace(
-      load_react_jsx_runtime(),
-      1,
-    );
-    PropertiesGradientEditorColorMixPattern = /^\s*(var|color-mix)\(/i;
-    PropertiesGradientEditorImageCrossFadePattern =
-      /url\s*\(|image(-set)?\s*\(|src\s*\(|cross-fade\s*\(|element\s*\(|\\/i;
-    PropertiesGradientEditorLabel = (stopEntry?: Dynamic): Dynamic =>
-      stopEntry.label ?? stopEntry.name[0].toUpperCase() + stopEntry.name.slice(1);
-  };
-}

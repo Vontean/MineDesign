@@ -1,16 +1,8 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { easingProgress, type Bezier, type MotionEasing } from '@minedesign/contracts/motion';
 import { useUiLocale } from '../../ui-locale.ts';
-import type { Dynamic } from "../../runtime-types";
-import { load_react } from "../../dependencies";
-import { toModuleNamespace } from "../../module-helpers";
+import { createElement as h, useEffect, useRef, useState, type ReactElement } from "react";
 import { PropertyNumberRow } from "../properties/rows";
-
-// 仓库不带 React 类型声明；与其余模块一样按 Dynamic 使用，元素用 createElement 创建
-// 模块求值时依赖可能尚未初始化，首次渲染时再取 React
-let reactNamespace: Dynamic;
-const react = (): Dynamic => (reactNamespace ??= toModuleNamespace(load_react(), 1));
-const h: Dynamic = (...args: Dynamic[]) => react().createElement(...args);
 
 /** 曲线区域（viewBox 单位），上下留给轴名和箭头。 */
 const W = 240;
@@ -54,17 +46,17 @@ export interface MotionCurveCardProps {
 }
 
 /** 曲线编辑卡片：曲线与下方数值在同一张卡片里，拖动控制点、悬停数值行、修改数值三者联动。 */
-export function MotionCurveCard({ easing, bezier, readOnly, progress, bounceMax, onBezier, onBounce, onCommit }: MotionCurveCardProps): Dynamic {
+export function MotionCurveCard({ easing, bezier, readOnly, progress, bounceMax, onBezier, onBounce, onCommit }: MotionCurveCardProps): ReactElement {
   useUiLocale();
-  const svgRef = react().useRef(null);
-  const [active, setActive] = react().useState(null) as [0 | 1 | null, (v: 0 | 1 | null) => void];
-  const [dragRange, setDragRange] = react().useState(null) as [VerticalRange | null, (v: VerticalRange | null) => void];
-  const [hovered, setHovered] = react().useState(null) as [0 | 1 | null, (v: 0 | 1 | null) => void];
-  const [now, setNow] = react().useState(0) as [number, (v: number) => void];
+  const svgRef = useRef<SVGSVGElement>(null);
+  const [active, setActive] = useState<0 | 1 | null>(null);
+  const [dragRange, setDragRange] = useState<VerticalRange | null>(null);
+  const [hovered, setHovered] = useState<0 | 1 | null>(null);
+  const [now, setNow] = useState(0);
   const highlighted = active ?? hovered;
 
   // 播放时让进度点沿曲线移动
-  react().useEffect(() => {
+  useEffect(() => {
     if (!progress) return;
     let frame = requestAnimationFrame(function tick(time) {
       setNow(time);
@@ -83,7 +75,7 @@ export function MotionCurveCard({ easing, bezier, readOnly, progress, bounceMax,
   const drag = (index: 0 | 1) => (event: PointerEvent) => {
     if (readOnly || !bezier || active !== null) return;
     event.preventDefault();
-    const svg = svgRef.current as SVGSVGElement | null;
+    const svg = svgRef.current;
     if (!svg) return;
     const box = svg.getBoundingClientRect();
     // 纵轴重绘只改变显示范围，本次拖动的数值灵敏度保持固定。

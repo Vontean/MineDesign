@@ -7,40 +7,46 @@ import {
 import { PropertyActions } from "./primitives";
 import { PropertySection } from "./section";
 import { BlurEffectRow, setOptionalEffectField, ShadowEffectRow } from "./shadow-effects";
-import { asStyleRecord, createStyleBagEditor, defaultShadowValue, InnerShadowNeedsAFillOrMessage, NotOnDiamondOrArrowShapesMessage, ownStyleBagValue, PropertiesStyleBagConstant, PropertiesStyleBagFilterBackdropFilterConfig, propertyEffectLabel, reactPropertiesStyleBag, shadowEffectLabel, styleRecordList } from "./style-bag";
+import { asStyleRecord, createStyleBagEditor, defaultShadowValue, InnerShadowNeedsAFillOrMessage, NotOnDiamondOrArrowShapesMessage, ownStyleBagValue, PropertiesStyleBagConstant, PropertiesStyleBagFilterBackdropFilterConfig, propertyEffectLabel, shadowEffectLabel, styleRecordList } from "./style-bag";
 import { propertyAppliesToNode } from "../style-schema/validation";
 import { StyleSchemaValuesLimit } from "../style-schema/values";
+import * as reactPropertiesStyleBag from "react";
 
-var PropertiesEffectsSectionBoxShadowFilterBackdropFilterValues: Dynamic;
+const PropertiesEffectsSectionBoxShadowFilterBackdropFilterValues = [
+  "boxShadow",
+  "filter",
+  "backdropFilter",
+];
+
 function propertyEffectAddItems(
   nodeKind?: Dynamic,
   styleBag?: Dynamic,
   commitProperty?: Dynamic,
-  shadowTarget: Dynamic = "box",
+  shadowTarget = "box",
   dropShadowDisabledReason?: Dynamic,
-  hasSilhouette: Dynamic = false,
-  silhouetteReason: Dynamic = NotOnDiamondOrArrowShapesMessage(),
-): Dynamic {
-  let items: Dynamic = [],
-    shadowProperty: Dynamic = getShadowProperty(nodeKind, shadowTarget);
+  hasSilhouette = false,
+  silhouetteReason = NotOnDiamondOrArrowShapesMessage(),
+) {
+  let items = [],
+    shadowProperty = getShadowProperty(nodeKind, shadowTarget);
   if (propertyAppliesToNode(shadowProperty, nodeKind)) {
-    let shadowList: Dynamic = styleRecordList(
+    let shadowList = styleRecordList(
         ownStyleBagValue(styleBag, shadowProperty),
       ),
-      limitDisabled: Dynamic =
+      limitDisabled =
         shadowList.length >= StyleSchemaValuesLimit
           ? {
               disabledReason: uiMessage("inspector.effectsSection.atMostPerElement", { limit: String(StyleSchemaValuesLimit) }),
             }
           : {},
-      createAddShadow: Dynamic =
+      createAddShadow =
         (isInset?: Dynamic): Dynamic =>
-        (): Dynamic =>
+        () =>
           commitProperty(shadowProperty, [
             ...shadowList,
             defaultShadowValue(shadowProperty, isInset),
           ]),
-      dropShadowReason: Dynamic =
+      dropShadowReason =
         dropShadowDisabledReason ??
         (shadowList.length >= StyleSchemaValuesLimit
           ? uiMessage("inspector.effectsSection.atMostPerElement", { limit: String(StyleSchemaValuesLimit) })
@@ -49,7 +55,7 @@ function propertyEffectAddItems(
       dropShadowReason !== undefined
         ? {
             get label() { return uiMessage("inspector.effectsSection.dropShadow"); },
-            onSelect: (): Dynamic => {},
+            onSelect: () => {},
             disabledReason: dropShadowReason,
           }
         : {
@@ -61,7 +67,7 @@ function propertyEffectAddItems(
       shadowProperty === "textShadow"
         ? {
             get label() { return uiMessage("inspector.effectsSection.innerShadow"); },
-            onSelect: (): Dynamic => {},
+            onSelect: () => {},
             disabledReason: hasSilhouette
               ? silhouetteReason
               : InnerShadowNeedsAFillOrMessage(),
@@ -79,7 +85,7 @@ function propertyEffectAddItems(
     );
   }
   for (let filterKey of ["filter", "backdropFilter"] as Dynamic) {
-    let filterRecord: Dynamic = asStyleRecord(
+    let filterRecord = asStyleRecord(
       ownStyleBagValue(styleBag, filterKey),
     );
     !propertyAppliesToNode(filterKey, nodeKind) ||
@@ -88,7 +94,7 @@ function propertyEffectAddItems(
         label:
           PropertiesStyleBagFilterBackdropFilterConfig[filterKey] ??
           propertyEffectLabel(filterKey),
-        onSelect: (): Dynamic =>
+        onSelect: () =>
           commitProperty(
             filterKey,
             setOptionalEffectField(
@@ -106,13 +112,13 @@ function propertyEffectAddItems(
   }
   return items;
 }
-function getShadowProperty(nodeKind?: Dynamic, shadowTarget?: Dynamic): Dynamic {
+function getShadowProperty(nodeKind?: Dynamic, shadowTarget?: Dynamic) {
   return shadowTarget === "text" &&
     propertyAppliesToNode("textShadow", nodeKind)
     ? "textShadow"
     : "boxShadow";
 }
-function EffectsSection(props?: Dynamic): Dynamic {
+function EffectsSection(props?: Dynamic) {
   useUiLocale();
   let {
       kind: nodeKind,
@@ -122,20 +128,20 @@ function EffectsSection(props?: Dynamic): Dynamic {
       children: extraChildren,
       shadowTarget: shadowTarget = "box",
       dropShadowDisabledReason: dropShadowDisabledReason,
-    }: Dynamic = props,
-    localOpenEditor: Dynamic = (0, reactPropertiesStyleBag.useState)(
+    } = props,
+    localOpenEditor = (0, reactPropertiesStyleBag.useState)(
       undefined,
     ),
-    [openEditor, setOpenEditor]: Dynamic =
+    [openEditor, setOpenEditor] =
       props.setOpenEditor !== undefined
         ? [props.openEditor, props.setOpenEditor]
         : localOpenEditor,
-    state: Dynamic = {
+    state = {
       ...createStyleBagEditor(props),
       openEditor: openEditor,
       setOpenEditor: setOpenEditor,
     },
-    items: Dynamic = [
+    items = [
       ...propertyEffectAddItems(
         nodeKind,
         styleBag,
@@ -159,16 +165,16 @@ function EffectsSection(props?: Dynamic): Dynamic {
     styleBag === undefined &&
     extraChildren === undefined &&
     !PropertiesEffectsSectionBoxShadowFilterBackdropFilterValues.some(
-      (propKey?: Dynamic): Dynamic =>
+      (propKey) =>
         propertyAppliesToNode(propKey, nodeKind),
     )
   )
     return null;
-  let shadowPropKeys: Dynamic =
+  let shadowPropKeys =
       getShadowProperty(nodeKind, shadowTarget) === "textShadow"
         ? ["boxShadow", "textShadow"]
         : ["boxShadow"],
-    shadowLabel: Dynamic = (propKey?: Dynamic, record?: Dynamic): Dynamic =>
+    shadowLabel = (propKey?: Dynamic, record?: Dynamic): Dynamic =>
       shadowTarget !== "text"
         ? shadowEffectLabel(propKey, record)
         : propKey === "textShadow"
@@ -191,12 +197,12 @@ function EffectsSection(props?: Dynamic): Dynamic {
         />
       }
     >
-      {shadowPropKeys.flatMap((propKey?: Dynamic): Dynamic => {
-        let records: Dynamic = styleRecordList(
+      {shadowPropKeys.flatMap((propKey) => {
+        let records = styleRecordList(
           ownStyleBagValue(styleBag, propKey),
         );
         return records.map(
-          (record?: Dynamic, index?: Dynamic): Dynamic =>
+          (record, index) =>
             (() => {
               const _Component = ShadowEffectRow;
               const _props = {
@@ -212,8 +218,8 @@ function EffectsSection(props?: Dynamic): Dynamic {
             })(),
         );
       })}
-      {showBlurRows && (["filter", "backdropFilter"].map((propKey?: Dynamic): Dynamic => {
-          let record: Dynamic = asStyleRecord(
+      {showBlurRows && (["filter", "backdropFilter"].map((propKey) => {
+          let record = asStyleRecord(
             ownStyleBagValue(styleBag, propKey),
           );
           return record?.blur !== undefined &&
@@ -241,12 +247,3 @@ export {
   PropertiesEffectsSectionBoxShadowFilterBackdropFilterValues,
   propertyEffectAddItems,
 };
-export function installEditorPropertiesEffectsSection(): () => void {
-  return () => {
-    PropertiesEffectsSectionBoxShadowFilterBackdropFilterValues = [
-      "boxShadow",
-      "filter",
-      "backdropFilter",
-    ];
-  };
-}

@@ -9,20 +9,28 @@ import { ColorValue } from "../color/contrast-copy";
 import { classifyStyleValue, describeColorValue } from "../css/values";
 import { useInspectorContext } from "../inspector/context-part-2";
 import { mergeDesignSystemSwatches } from "./color-swatches";
-import { PropertiesDropShadowEditorTest, reactForPropertyInspectorField } from "./drop-shadow-editor";
+import { PropertiesDropShadowEditorTest } from "./drop-shadow-editor";
 import { inspectorFieldDisplay, emDashPlaceholder } from "./inherited-field";
 import { PropertyRow } from "./row";
 import { PropertyColorRow } from "./rows";
 import { artboardColorSwatchGroup, editorColorSwatches, matchArtboardColorToken, matchAuthoredColorToken, resolveColorSwatchValue } from "./token-color-picker";
+import * as reactForPropertyInspectorField from "react";
 
-var PropertiesColorRowSizeFillShadowSet: Dynamic;
-function backgroundWellValue(state?: Dynamic): Dynamic {
+const PropertiesColorRowSizeFillShadowSet = new Set([
+  "size",
+  "fill",
+  "shadow",
+  "image",
+  "transform",
+]);
+
+function backgroundWellValue(state?: Dynamic) {
   if (state.mixed)
     return {
       empty: true,
     };
-  let value: Dynamic = (state.fallback ?? "").trim(),
-    fallbackWell: Dynamic =
+  let value = (state.fallback ?? "").trim(),
+    fallbackWell =
       value && classifyStyleValue(value).kind === "literal"
         ? {
             css: value,
@@ -31,9 +39,9 @@ function backgroundWellValue(state?: Dynamic): Dynamic {
         : {
             empty: true,
           },
-    currentValue: Dynamic = (state.value ?? "").trim();
+    currentValue = (state.value ?? "").trim();
   if (!currentValue) return fallbackWell;
-  let kind: Dynamic = classifyStyleValue(currentValue).kind;
+  let kind = classifyStyleValue(currentValue).kind;
   return kind === "var"
     ? fallbackWell
     : kind !== "literal"
@@ -142,14 +150,3 @@ export {
   PropertiesColorRowSizeFillShadowSet,
   PropertyCssColorRow,
 };
-export function installEditorPropertiesColorRow(): () => void {
-  return () => {
-    PropertiesColorRowSizeFillShadowSet = new Set([
-      "size",
-      "fill",
-      "shadow",
-      "image",
-      "transform",
-    ]);
-  };
-}

@@ -11,11 +11,11 @@ import { ComponentPropInput } from "./prop-editors";
 import { isEditablePropMetadata } from "./prop-validation";
 import { ViewOnlyYouCanInspectThisMessage } from "../outline/annotations";
 import { PropertyTextInput } from "../properties/css-number-row";
-import { reactPropertiesDropShadowEditor } from "../properties/drop-shadow-editor";
 import { PropertiesInspectorFieldNameComponentFromSet, PropertiesInspectorFieldPattern, numericValuePattern as numberLiteralPattern, eventPropertyPattern as eventAttributePattern, PropertiesInspectorFieldReplace, PropertiesInspectorFieldTest } from "../properties/inspector-field";
 import { PropertyPickerButton } from "../properties/primitives";
 import { PropertyTextRow } from "../properties/rows";
 import { PropertySection } from "../properties/section";
+import * as reactPropertiesDropShadowEditor from "react";
 
 function inferComponentAttributeMetadata(attrs?: Dynamic): Dynamic {
   let state: Dynamic = {};
@@ -38,8 +38,8 @@ function inferComponentAttributeMetadata(attrs?: Dynamic): Dynamic {
   }
   return state;
 }
-function mergeComponentAttributeValues(attrLayers?: Dynamic): Dynamic {
-  let merged: Dynamic = Object.assign({}, ...[...attrLayers].reverse());
+function mergeComponentAttributeValues(attrLayers?: Dynamic) {
+  let merged = Object.assign({}, ...[...attrLayers].reverse());
   for (let layer of attrLayers as Dynamic)
     for (let [attrName, attrValue] of Object.entries(layer) as Dynamic)
       parseComponentAttributeValue(
@@ -51,8 +51,8 @@ function mergeComponentAttributeValues(attrLayers?: Dynamic): Dynamic {
       ).bound && (merged[attrName] = attrValue);
   return merged;
 }
-function mixedComponentAttributeKeys(attrLayers?: Dynamic): Dynamic {
-  let mixedKeys: Dynamic = new Set();
+function mixedComponentAttributeKeys(attrLayers?: Dynamic) {
+  let mixedKeys = new Set();
   for (let key of new Set(
     attrLayers.flatMap((layer?: Dynamic): Dynamic => Object.keys(layer)),
   ) as Dynamic)
@@ -64,8 +64,8 @@ function mixedComponentAttributeKeys(attrLayers?: Dynamic): Dynamic {
 function useInferredComponentMetadata(
   selectionKey?: Dynamic,
   attrs?: Dynamic,
-): Dynamic {
-  let metaRef: Dynamic = (0, reactPropertiesDropShadowEditor.useRef)({
+) {
+  let metaRef = (0, reactPropertiesDropShadowEditor.useRef)({
     selKey: "",
     meta: {},
   });
@@ -83,7 +83,7 @@ function useInferredComponentMetadata(
 function resolveComponentAttributeName(
   name?: Dynamic,
   attrs?: Dynamic,
-): Dynamic {
+) {
   return Object.hasOwn(attrs, name)
     ? name
     : name.replace(
@@ -94,16 +94,16 @@ function resolveComponentAttributeName(
 function parseComponentAttributeValue(
   attrText?: Dynamic,
   propMeta?: Dynamic,
-  allowYesLiteral: Dynamic = false,
-): Dynamic {
+  allowYesLiteral = false,
+) {
   if (attrText == null)
     return {
       value: undefined,
       bound: false,
     };
-  let bindingMatch: Dynamic = attrText.match(PropertiesInspectorFieldPattern);
+  let bindingMatch = attrText.match(PropertiesInspectorFieldPattern);
   if (bindingMatch && !bindingMatch[1].includes("{{")) {
-    let expression: Dynamic = bindingMatch[1].trim();
+    let expression = bindingMatch[1].trim();
     if (expression === "true")
       return {
         value: true,
@@ -124,7 +124,7 @@ function parseComponentAttributeValue(
         value: Number(expression),
         bound: false,
       };
-    let quotedMatch: Dynamic = expression.match(/^(['"])([\s\S]*)\1$/);
+    let quotedMatch = expression.match(/^(['"])([\s\S]*)\1$/);
     return quotedMatch
       ? {
           value: quotedMatch[2],
@@ -150,7 +150,7 @@ function parseComponentAttributeValue(
     propMeta.editor === "float" ||
     propMeta.editor === "range"
   ) {
-    let numberValue: Dynamic = Number(attrText);
+    let numberValue = Number(attrText);
     return {
       value: Number.isFinite(numberValue) ? numberValue : undefined,
       bound: false,
@@ -161,16 +161,16 @@ function parseComponentAttributeValue(
     bound: false,
   };
 }
-function serializeComponentAttributeValue(attrValue?: Dynamic): Dynamic {
+function serializeComponentAttributeValue(attrValue?: Dynamic) {
   return attrValue == null || Array.isArray(attrValue)
     ? null
     : typeof attrValue == "boolean" || typeof attrValue == "number"
       ? `{{ ${attrValue} }}`
       : String(attrValue);
 }
-function normalizeComponentColorOptions(propMeta?: Dynamic): Dynamic {
+function normalizeComponentColorOptions(propMeta?: Dynamic) {
   if (propMeta.editor !== "color" || !Array.isArray(propMeta.options)) return propMeta;
-  let nonPaletteOptions: Dynamic = propMeta.options.filter(
+  let nonPaletteOptions = propMeta.options.filter(
     (option?: Dynamic): Dynamic => !Array.isArray(option),
   );
   return nonPaletteOptions.length === propMeta.options.length
@@ -414,6 +414,4 @@ export {
   serializeComponentAttributeValue,
   useInferredComponentMetadata,
 };
-export function installEditorComponentsAttributePropsPanel(): () => void {
-  return () => {};
-}
+
