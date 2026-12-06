@@ -33,7 +33,6 @@ import { installUiPropertyRow } from "./ui/property-row";
 import { installUiSelect } from "./ui/select";
 import { installUiToolbarControls } from "./ui/toolbar-controls";
 import { installModelSystemSync } from "./model/system-sync";
-import { installEditorExternalLinks } from "./editor/external-links";
 import { installEditorMarkdownCommit } from "./editor/markdown-commit";
 import { installEditorTypography } from "./editor/typography";
 import { installEditorAssetThumbnails } from "./editor/asset-thumbnails";
@@ -84,7 +83,6 @@ export function createDesignSystemRuntime(
     installUiSelect(),
     installUiToolbarControls(),
     installModelSystemSync(),
-    installEditorExternalLinks(),
     installEditorMarkdownCommit(),
     installEditorTypography(),
     installEditorAssetThumbnails(),
