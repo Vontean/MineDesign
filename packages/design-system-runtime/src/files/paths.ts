@@ -9,6 +9,7 @@ import type {
   PathCheckException,
   PathCheckErrorConstructor,
   JsonFileState,
+  FilesReadPort,
 } from "../contracts/files-core";
 import type * as Files from "../contracts";
 import { encodeFileUtf8, sha256 } from "../editor/index-file-store";
@@ -191,7 +192,7 @@ const PATH_RESERVED_CHARACTER_PATTERN: RegExp = /[%;:]/;
 const FILE_FETCH_RETRY_DELAYS_MS: number[] = [50, 100, 200, 400, 800];
 function fileListingIsNarrowed(
   listing: Files.FileListing,
-  port: Files.BrowserFilesPort,
+  port: FilesReadPort,
 ) {
   return listing.narrowed ?? port.narrowed === true;
 }
@@ -611,7 +612,7 @@ function isRetryableFileReadAccessError(error: unknown) {
   return status === 401 || status === 403 || status === 404;
 }
 async function listWritableFiles(
-  port: Files.BrowserFilesPort,
+  port: FilesReadPort,
 ): Promise<Files.FileListing> {
   if (
     port.mayWrite === true &&
@@ -655,7 +656,7 @@ async function retryFileRead<Result>(
   }
 }
 async function readJsonFileState(
-  files: Files.BrowserFilesPort,
+  files: FilesReadPort,
   path: string,
   timers?: Pick<Files.FilesTimers, "setTimeout">,
 ): Promise<JsonFileState> {
