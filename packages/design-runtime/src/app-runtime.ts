@@ -441,7 +441,6 @@ import { installCanvasDeferredClick } from "./canvas/deferred-click";
 import { installPropertiesSelectionQuickActions } from "./properties/selection-quick-actions";
 import { installPropertiesAnnotationQuickActions } from "./properties/annotation-quick-actions";
 import { installCanvasHeaderTheme } from "./canvas/header-theme";
-import { installCanvasPastePlacement } from "./canvas/paste-placement";
 import { installCanvasQuickActionKeys } from "./canvas/quick-action-keys";
 import { installExportArtboardMenu } from "./export/artboard-menu";
 import { installCanvasInteractionGeometry } from "./canvas/interaction-geometry";
@@ -989,7 +988,6 @@ export function createDesignRuntime(
     installPropertiesSelectionQuickActions(),
     installPropertiesAnnotationQuickActions(),
     installCanvasHeaderTheme(),
-    installCanvasPastePlacement(),
     installCanvasQuickActionKeys(),
     installExportArtboardMenu(),
     installCanvasInteractionGeometry(),
