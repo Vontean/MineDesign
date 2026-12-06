@@ -397,7 +397,7 @@ function focusPopupAfterMicrotask(
     ) {
       let relatedTarget =
         shouldNormalizeRelatedTarget && isActiveInsidePopup ? asElement(activeElement) : null;
-      relatedTarget !== null && normalizeFocusRelatedTarget(relatedTarget);
+      relatedTarget !== null && normalizeFocusRelatedTarget(relatedTarget as HTMLElement);
       focusTarget.focus({
         preventScroll: true,
       });
@@ -610,7 +610,7 @@ const ContextMenuPopupFrame: ForwardComponent<HTMLDivElement, MenuPopupProps> =
                     data-cds={dataCds}
                     {...overlayAttrs}
                     ref={mergedRef}
-                    finalFocus={finalFocus ?? value}
+                    finalFocus={(finalFocus ?? value) as React.ComponentProps<typeof npm_ContextMenu_Ex.Popup>["finalFocus"]}
                     {...props}
                     className={cn(MenuPopupCss, className)}
                   >

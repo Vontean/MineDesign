@@ -118,7 +118,10 @@ function useMenuPopupFocus(
   }, [triggerRef, parentMenuRef]);
   return (0, reactMenuItemStyles.useCallback)(
     (popup: HTMLElement | null) => {
-      popup !== null && registerOpenerReturn(popup, getFocusTarget);
+      popup !== null && registerOpenerReturn(
+        popup,
+        getFocusTarget as () => HTMLElement | null,
+      );
     },
     [getFocusTarget],
   );
@@ -331,8 +334,8 @@ const MenuPopupElement: ForwardComponent<HTMLDivElement, MenuPopupElementProps> 
           (finalFocus === undefined ||
             (cursorAnchored && finalFocus === null)) &&
           anchoredWithoutFinalFocus
-            ? openerReturn.finalFocus
-            : finalFocus
+            ? (openerReturn.finalFocus as React.ComponentProps<typeof npm_Menu_La.Popup>["finalFocus"])
+            : (finalFocus as React.ComponentProps<typeof npm_Menu_La.Popup>["finalFocus"])
         }
         {...props}
       />
