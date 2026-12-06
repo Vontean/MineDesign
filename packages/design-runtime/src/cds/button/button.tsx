@@ -5,7 +5,7 @@ import type * as React from "react";
 import {
   type Dynamic,
 } from "../../runtime-types";
-import { buttonBackgroundClassName, focusRingClassName, dangerFocusRingClassName, focusInsetOverlayClassName, pressedFieldShadowClassName, pressedAccentBackgroundClassName, secondaryFillClassName, CdsCompactableAttribute, initializeButtonContext, initializeButtonAnimationReact, initializeButtonFocusClassNames, useButtonAnimation, useButtonGroup } from "./context";
+import { buttonBackgroundClassName, focusRingClassName, dangerFocusRingClassName, focusInsetOverlayClassName, pressedFieldShadowClassName, pressedAccentBackgroundClassName, secondaryFillClassName, CdsCompactableAttribute, initializeButtonContext, initializeButtonAnimationReact, useButtonAnimation, useButtonGroup } from "./context";
 import { Icon, iconSizeMetrics, initializeIconSizeMetrics, isIconName, useIconSize } from "../components/icon";
 import { initializeComponentsShortcut, parseSingleShortcut, Shortcut, useAppleKeyboard } from "../components/shortcut";
 import { initializeComponentsSpinner, Spinner } from "../components/spinner";
@@ -136,7 +136,6 @@ export function installCdsButtonButton(): () => void {
       initializeButtonAnimationReact();
       initializeComponentsSpinner();
       initializeTooltipDeferredProvider();
-      initializeButtonFocusClassNames();
       initializeNpm__base_ui_react_SY();
       reactButtonButton = toModuleNamespace(
         load_react(),

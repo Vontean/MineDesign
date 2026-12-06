@@ -42,12 +42,10 @@ import { installCdsComponentsShortcut } from "./cds/components/shortcut";
 import { installCdsComponentsShrinkWrap } from "./cds/components/shrink-wrap";
 import { installCdsComponentsCollapsible } from "./cds/components/collapsible";
 import { installCdsComponentsSpinner } from "./cds/components/spinner";
-import { installCdsButtonContext } from "./cds/button/context";
 import { installCdsButtonButton } from "./cds/button/button";
 import { installCdsComponentsSkeleton } from "./cds/components/skeleton";
 import { installCdsComponentsSurface } from "./cds/components/surface";
 import { installCdsComponentsCheckbox } from "./cds/components/checkbox";
-import { installCdsFieldContext } from "./cds/field/context";
 import { installCdsComponentsTextInput } from "./cds/components/text-input";
 import { installCdsOverlaysBackdrop } from "./cds/overlays/backdrop";
 import { installCdsMenuMenu } from "./cds/menu/menu";
@@ -505,12 +503,10 @@ export function createDesignRuntime(
     installCdsComponentsShrinkWrap(),
     installCdsComponentsCollapsible(),
     installCdsComponentsSpinner(),
-    installCdsButtonContext(),
     installCdsButtonButton(),
     installCdsComponentsSkeleton(),
     installCdsComponentsSurface(),
     installCdsComponentsCheckbox(),
-    installCdsFieldContext(),
     installCdsComponentsTextInput(),
     installCdsOverlaysBackdrop(),
     installCdsMenuMenu(),
