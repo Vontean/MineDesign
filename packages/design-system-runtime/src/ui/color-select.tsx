@@ -16,7 +16,8 @@ import { joinClassNames } from "./property-icons";
 import { get_COLOR_SEARCH_LABEL, get_NO_COLOR_MATCHES_LABEL, TYPE_LABEL } from "./property-labels";
 import { PropertyRow } from "./property-row";
 import { COMMENT_AREA_RESIZE_MIN_PX, createOptionListKeyHandler, OptionList, optionMatchesQuery, optionTypeaheadMatch } from "./property-search";
-import { SegmentedControl } from "./segmented-control";
+import { SegmentedControl } from "@minedesign/cds/components/selection-points";
+import { designSystemSegmentedControlVariants } from "@minedesign/cds/editor-variants/segmented-control";
 
 const jsxColorSelectPrimitives: typeof import("react/jsx-runtime") = toModuleNamespace(
   loadJsxNamespace(),
@@ -306,6 +307,8 @@ function SwatchPalette({
               <SegmentedControl
                 aria-label={fillKind.label ?? (uiMessage("design-system.colorSelect.fillType"))}
                 fullWidth={true}
+                containedTextClassName={designSystemSegmentedControlVariants.containedTextClassName}
+                disabledReasonWrapperClassName={designSystemSegmentedControlVariants.disabledReasonWrapperClassName}
                 segments={fillKind.options.map((option) => ({
                   ...fillModeOption(
                     option.value,

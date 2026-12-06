@@ -8,7 +8,6 @@ import { initializeDisabledReason, initializeTooltip } from "./avatars";
 import { initializeIconSupport, initializeInertProps, initializeIsomorphicLayoutEffect, initializeSafeObservers } from "./foundation";
 import { cn, initializeClassNames, initializeElementNamespaces, initializeMergedRefs, isHtmlElement, useMergedRefs } from "./interactions";
 import { getControlSizeAttributes, initializeCdsRoot, useCdsLocale, useClickToFocus } from "./overlays";
-import { currencyDisplayParts } from "./segmented-control";
 import { applyTabFlexCorrection, parsePixelCssValue } from "./tabs";
 import { inputContainerClasses, inputElementClasses, useFieldDisabled, useFieldInvalid } from "./text-input";
 
@@ -23,6 +22,58 @@ const jsxNumberInput: typeof import("react/jsx-runtime") = toModuleNamespace(
 const numberFieldHydrationNoop: () => void = () => {
   return;
 };
+const DISAMBIGUATED_CURRENCY_CODES: Set<string> = new Set(["SGD", "AUD", "NZD"]);
+const CURRENCY_NUMBER_PART_TYPES: Set<Intl.NumberFormatPartTypes> = new Set([
+  "integer",
+  "group",
+  "decimal",
+  "fraction",
+  "minusSign",
+  "plusSign",
+  "nan",
+  "infinity",
+]);
+function currencyDisplayParts(
+  currency: string,
+  locale?: Intl.LocalesArgument,
+): C.CurrencyDisplayParts {
+  let value = currency.toUpperCase();
+  try {
+    let numberParts = new Intl.NumberFormat(locale, {
+        style: "currency",
+        currency: value,
+        currencyDisplay: DISAMBIGUATED_CURRENCY_CODES.has(value)
+          ? "code"
+          : "symbol",
+      }).formatToParts(1),
+      currencyIndex = numberParts.findIndex(
+        (part: Intl.NumberFormatPart) => part.type === "currency",
+      ),
+      currencyPart = numberParts[currencyIndex];
+    if (currencyPart === undefined) {
+      return {
+        symbol: value,
+        side: "start",
+      };
+    }
+    let symbolSide: "start" | "end" = numberParts
+      .slice(0, currencyIndex)
+      .some((part: Intl.NumberFormatPart) =>
+        CURRENCY_NUMBER_PART_TYPES.has(part.type),
+      )
+      ? "end"
+      : "start";
+    return {
+      symbol: currencyPart.value,
+      side: symbolSide,
+    };
+  } catch {
+    return {
+      symbol: value,
+      side: "start",
+    };
+  }
+}
 const subscribeHydration: (listener: () => void) => () => void = () => numberFieldHydrationNoop;
 const NumberInput: C.ForwardComponent<HTMLInputElement, C.NumberInputProps> = reactNumberInput.forwardRef(
   (
