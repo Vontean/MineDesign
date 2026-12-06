@@ -1,4 +1,3 @@
-import { installDependencies } from "./dependencies";
 import { installModuleHelpers } from "./module-helpers";
 import { installPlatformTheme } from "./platform/theme";
 import { installPlatformCdsIsland } from "./platform/cds-island";
@@ -367,7 +366,6 @@ import { installCdsTooltipTooltip } from "@minedesign/cds/tooltip/tooltip";
 export function createDesignRuntime(
   runtimeOptions: { boot?: boolean } = {},
 ): void {
-  installDependencies();
   const initializers = [
     installModuleHelpers(),
     installCdsTooltipTooltip(),

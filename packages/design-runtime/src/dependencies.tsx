@@ -172,5 +172,3 @@ export {
   react18UmdSource,
   reactDom18UmdSource,
 };
-export function installDependencies(): void {
-}
