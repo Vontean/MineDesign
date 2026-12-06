@@ -289,7 +289,7 @@ interface CanvasInteractionLayerProps {
   onCommenting: ((commenting: boolean) => void) | undefined;
   artboardLandingRef?: { current: unknown } | null;
   artboards?: unknown;
-  artboardOverlay?: (...args: unknown[]) => unknown;
+  artboardOverlay?(...args: never[]): unknown;
   boards?: unknown;
   box?: unknown;
   commentDocumentRef: { readonly current: CommentManifest };
