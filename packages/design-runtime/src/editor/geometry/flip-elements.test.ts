@@ -1,6 +1,4 @@
-import { beforeAll, describe, expect, it, vi } from "vitest";
-import { installEditorCssDeclarations } from "../css/declarations";
-import { installEditorCssTransforms } from "../css/transforms";
+import { describe, expect, it, vi } from "vitest";
 import { createFixtureModel } from "../selection/selection-model.fixture";
 import type { SelectionModel } from "../selection/selection-model";
 import {
@@ -19,11 +17,6 @@ import {
 } from "./flip-elements";
 
 vi.mock("../html/authoring", () => ({ DcTplAttribute: "data-dc-tpl" }));
-
-beforeAll(() => {
-  installEditorCssTransforms()();
-  installEditorCssDeclarations()();
-});
 
 const centred: FlipInspection = { centre: { x: 0, y: 0 } };
 const inspections = (entries: Record<number, FlipInspection>): Map<number, FlipInspection> =>

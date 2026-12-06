@@ -73,14 +73,9 @@ import { installCollaborationPeerSelections } from "./collaboration/peer-selecti
 import { installEditorTemplateExpressions } from "./editor/template-expressions";
 import { installEditorHtmlTagNormalization } from "./editor/html/tag-normalization";
 import { installEditorTypographyFontCatalog } from "./fonts/font-catalog";
-import { installEditorCssDeclarations } from "./editor/css/declarations";
-import { installEditorCssRules } from "./editor/css/rules";
-import { installEditorCssInheritance } from "./editor/css/inheritance";
 import { installEditorCssValues } from "./editor/css/values";
 import { installEditorTypographyFontFamily } from "./editor/typography/font-family";
-import { installEditorCssTransforms } from "./editor/css/transforms";
 import { installEditorCssShorthand } from "./editor/css/shorthand";
-import { installEditorCssGrid } from "./editor/css/grid";
 import { installEditorInspectorPropertySchema } from "./editor/inspector/property-schema";
 import { installEditorSvgArrows } from "./editor/svg/arrows";
 import { installEditorHtmlAuthoring } from "./editor/html/authoring";
@@ -221,7 +216,6 @@ import { installEditorPropertiesStyleBag } from "./editor/properties/style-bag";
 import { installEditorPropertiesShadowEffects } from "./editor/properties/shadow-effects";
 import { installEditorPropertiesCssEffects } from "./editor/properties/css-effects";
 import { installEditorPropertiesTokenColorPicker } from "./editor/properties/token-color-picker";
-import { installEditorCssGradients } from "./editor/css/gradients";
 import { installEditorPropertiesAlignmentRow } from "./editor/properties/alignment-row";
 import { installEditorMediaObjectCrop } from "./editor/media/object-crop";
 import { installEditorSessionElementState } from "./editor/session/element-state";
@@ -448,14 +442,9 @@ export function createDesignRuntime(
     installEditorTemplateExpressions(),
     installEditorHtmlTagNormalization(),
     installEditorTypographyFontCatalog(),
-    installEditorCssDeclarations(),
-    installEditorCssRules(),
-    installEditorCssInheritance(),
     installEditorCssValues(),
     installEditorTypographyFontFamily(),
-    installEditorCssTransforms(),
     installEditorCssShorthand(),
-    installEditorCssGrid(),
     installEditorInspectorPropertySchema(),
     installEditorSvgArrows(),
     installEditorHtmlAuthoring(),
@@ -596,7 +585,6 @@ export function createDesignRuntime(
     installEditorPropertiesShadowEffects(),
     installEditorPropertiesCssEffects(),
     installEditorPropertiesTokenColorPicker(),
-    installEditorCssGradients(),
     installEditorPropertiesAlignmentRow(),
     installEditorMediaObjectCrop(),
     installEditorSessionElementState(),

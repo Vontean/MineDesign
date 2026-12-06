@@ -5,7 +5,7 @@ import {
 import { getStyleProperty, parseStyleDeclarations } from "./declarations";
 import { resolveCssVariable } from "./inheritance";
 
-var CssRulesNoneTransparentPattern: Dynamic;
+const CssRulesNoneTransparentPattern: Dynamic = /^(none|transparent|initial|inherit|unset|revert)$/i;
 function isUnescapedCharacter(text?: Dynamic, index?: Dynamic): Dynamic {
   let precedingIndex: Dynamic = index - 1;
   for (; precedingIndex >= 0 && text[precedingIndex] === "\\"; )
@@ -514,9 +514,3 @@ export {
   stripCssNestedContent,
   updateCssRuleProperties,
 };
-export function installEditorCssRules(): () => void {
-  return () => {
-    CssRulesNoneTransparentPattern =
-      /^(none|transparent|initial|inherit|unset|revert)$/i;
-  };
-}
