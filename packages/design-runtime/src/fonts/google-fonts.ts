@@ -137,6 +137,3 @@ function parseGoogleFontsRequest(
 export {
   parseGoogleFontsRequest,
 };
-export function installEditorTypographyGoogleFonts(): () => void {
-  return () => {};
-}

@@ -110,7 +110,6 @@ import { installEditorPickerInspection } from "./editor/picker/inspection";
 import { installCanvasViewportStore } from "./canvas/viewport-store";
 import { installCollaborationSelectionPaths } from "./collaboration/selection-paths";
 import { installEditorSessionErrors } from "./editor/session/errors";
-import { installEditorTypographyGoogleFonts } from "./fonts/google-fonts";
 import { installPlatformFeatureFlags } from "./platform/feature-flags";
 import { installEditorClipboardNative } from "./editor/clipboard/native";
 import { installEditorClipboardState } from "./editor/clipboard/state";
@@ -468,7 +467,6 @@ export function createDesignRuntime(
     installCanvasViewportStore(),
     installCollaborationSelectionPaths(),
     installEditorSessionErrors(),
-    installEditorTypographyGoogleFonts(),
     installPlatformFeatureFlags(),
     installEditorClipboardNative(),
     installEditorClipboardState(),
