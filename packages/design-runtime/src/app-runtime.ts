@@ -207,7 +207,6 @@ import { installEditorHooksElementAndDismissal } from "./editor/hooks/element-an
 import { installEditorCodeScriptLiterals } from "./editor/code/script-literals";
 import { installEditorCodeDesignColorTokens } from "./editor/code/design-color-tokens";
 import { installEditorFeedbackAttachments } from "./editor/feedback/attachments";
-import { installEditorCodeUnifiedDiff } from "./editor/code/unified-diff";
 import { installEditorInspectorContextPart2 } from "./editor/inspector/context-part-2";
 import { installEditorPropertiesPrimitives } from "./editor/properties/primitives";
 import { installEditorChromeRoot } from "./editor/chrome/root";
@@ -586,7 +585,6 @@ export function createDesignRuntime(
     installEditorCodeScriptLiterals(),
     installEditorCodeDesignColorTokens(),
     installEditorFeedbackAttachments(),
-    installEditorCodeUnifiedDiff(),
     installEditorInspectorContextPart2(),
     installEditorPropertiesPrimitives(),
     installEditorChromeRoot(),
