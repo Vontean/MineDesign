@@ -1,7 +1,6 @@
 import { installDependencies } from "./dependencies";
 import { installModuleHelpers } from "./module-helpers";
 import { installCdsThemeClassNames } from "./cds/theme/class-names";
-import { installCdsOverlaysAndroidCloseWatcher } from "./cds/overlays/android-close-watcher";
 import { installCdsSheetsGesturePhysics } from "./cds/sheets/gesture-physics";
 import { installCdsSheetsLayout } from "./cds/sheets/layout";
 import { installCdsSheetsKeyboardViewport } from "./cds/sheets/keyboard-viewport";
@@ -9,9 +8,6 @@ import { installCdsSheetsPresentation } from "./cds/sheets/presentation";
 import { installCdsSheetsPopupStack } from "./cds/sheets/popup-stack";
 import { installCdsSheetsStyles } from "./cds/sheets/styles";
 import { installCdsSheetsChrome } from "./cds/sheets/chrome";
-import { installCdsOverlaysLayers } from "./cds/overlays/layers";
-import { installCdsPlatformRootFontSize } from "./cds/platform/root-font-size";
-import { installCdsComponentsIcon } from "./cds/components/icon";
 import { installCdsMenuConfiguration } from "./cds/menu/configuration";
 import { installCdsSheetsScrollArea } from "./cds/sheets/scroll-area";
 import { installCdsMenuPopup } from "./cds/menu/popup";
@@ -19,29 +15,19 @@ import { installCdsMenuPassiveOpenGate } from "./cds/menu/passive-open-gate";
 import { installCdsMenuItemStyles } from "./cds/menu/item-styles";
 import { installCdsSheetsMenuPopup } from "./cds/sheets/menu-popup";
 import { installCdsSheetsLazyLoader } from "./cds/sheets/lazy-loader";
-import { installCdsThemeRoot } from "./cds/theme/root";
 import { installCdsTooltipTrigger } from "./cds/tooltip/trigger";
 import { installCdsTooltipDisabledReason } from "./cds/tooltip/disabled-reason";
 import { installCdsTooltipStyles } from "./cds/tooltip/styles";
 import { installCdsTooltipTooltip } from "./cds/tooltip/tooltip";
-import { installCdsComponentsCollapsible } from "./cds/components/collapsible";
 import { installCdsTooltipDeferredProvider } from "./cds/tooltip/deferred-provider";
 import { installCdsButtonContext } from "./cds/button/context";
 import { installCdsButtonButton } from "./cds/button/button";
 import { installCdsFieldContext } from "./cds/field/context";
-import { installCdsComponentsTextInput } from "./cds/components/text-input";
-import { installCdsOverlaysBackdrop } from "./cds/overlays/backdrop";
 import { installCdsMenuMenu } from "./cds/menu/menu";
 import { installCdsPopoverPopover } from "./cds/popover/popover";
-import { installCdsComponentsBadge } from "./cds/components/badge";
-import { installCdsComponentsCounter } from "./cds/components/counter";
-import { installCdsComponentsTextLink } from "./cds/components/text-link";
 import { installCdsDialogDialog } from "./cds/dialog/dialog";
 import { installCdsButtonGroup } from "./cds/button/group";
 import { installCdsComboboxCombobox } from "./cds/combobox/combobox";
-import { installCdsComponentsRadioGroup } from "./cds/components/radio-group";
-import { installCdsComponentsSelectionPoints } from "./cds/components/selection-points";
-import { installCdsComponentsSelectionRing } from "./cds/components/selection-ring";
 import { installCdsTabsTabs } from "./cds/tabs/tabs";
 import { installCdsToastToast } from "./cds/toast/toast";
 import { installCdsFieldField } from "./cds/field/field";
@@ -441,7 +427,6 @@ export function createDesignRuntime(
   const initializers = [
     installModuleHelpers(),
     installCdsThemeClassNames(),
-    installCdsOverlaysAndroidCloseWatcher(),
     installCdsSheetsGesturePhysics(),
     installCdsSheetsLayout(),
     installCdsSheetsKeyboardViewport(),
@@ -449,9 +434,6 @@ export function createDesignRuntime(
     installCdsSheetsPopupStack(),
     installCdsSheetsStyles(),
     installCdsSheetsChrome(),
-    installCdsOverlaysLayers(),
-    installCdsPlatformRootFontSize(),
-    installCdsComponentsIcon(),
     installCdsMenuConfiguration(),
     installCdsSheetsScrollArea(),
     installCdsMenuPopup(),
@@ -459,29 +441,19 @@ export function createDesignRuntime(
     installCdsMenuItemStyles(),
     installCdsSheetsMenuPopup(),
     installCdsSheetsLazyLoader(),
-    installCdsThemeRoot(),
     installCdsTooltipTrigger(),
     installCdsTooltipDisabledReason(),
     installCdsTooltipStyles(),
     installCdsTooltipTooltip(),
-    installCdsComponentsCollapsible(),
     installCdsTooltipDeferredProvider(),
     installCdsButtonContext(),
     installCdsButtonButton(),
     installCdsFieldContext(),
-    installCdsComponentsTextInput(),
-    installCdsOverlaysBackdrop(),
     installCdsMenuMenu(),
     installCdsPopoverPopover(),
-    installCdsComponentsBadge(),
-    installCdsComponentsCounter(),
-    installCdsComponentsTextLink(),
     installCdsDialogDialog(),
     installCdsButtonGroup(),
     installCdsComboboxCombobox(),
-    installCdsComponentsRadioGroup(),
-    installCdsComponentsSelectionPoints(),
-    installCdsComponentsSelectionRing(),
     installCdsTabsTabs(),
     installCdsToastToast(),
     installCdsFieldField(),

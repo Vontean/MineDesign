@@ -5,9 +5,9 @@ import * as reactComponentsIcon from "react";
 import * as jsxComponentsIcon from "react/jsx-runtime";
 import * as jsxForIconContext from "react/jsx-runtime";
 import { lucideIcons, lucideRotations } from "./lucide-icons";
-import { useIsomorphicLayoutEffect } from "../hooks/layout-effect";
-import { iconFontMetadata, scaleCssPixels } from "../platform/root-font-size";
-import { useCdsRootElement, useDensity } from "../theme/root";
+import { initializeHooksLayoutEffect, useIsomorphicLayoutEffect } from "../hooks/layout-effect";
+import { iconFontMetadata, initializeIconFontMetadata, initializeRootFontScaleProbe, scaleCssPixels } from "../platform/root-font-size";
+import { initializeCdsRoot, useCdsRootElement, useDensity } from "../theme/root";
 import { surfaceBackgroundTokens, ThemeSurfacesPanelPopoverConfig, ThemeSurfacesSurface2Surface3Config } from "../theme/surfaces";
 
 export type IconSize = "xs" | "sm" | "md" | "lg" | "xl" | "xxl";
@@ -518,10 +518,18 @@ export function popupSurfaceClassName(elevation: Elevation): string {
   return `rounded-card ${ThemeSurfacesSurface2Surface3Config[surfaceBackgroundTokens[elevation]]} ${ThemeSurfacesPanelPopoverConfig[elevation]}`;
 }
 
-/** 图标尺寸与字体元数据已提升为模块声明，保留空初始化供旧调用方使用。 */
+/** 图标尺寸与字体元数据已提升；依赖初始化保持原调用方的第一次调用时机。 */
 export function initializeComponentsIcon(): void {}
-export function initializeIconSizeMetrics(): void {}
-export function initializeIconContext(): void {}
+export function initializeIconSizeMetrics(): void {
+  initializeCdsRoot();
+  initializeRootFontScaleProbe();
+  initializeIconFontMetadata();
+  initializeComponentsIcon();
+}
+export function initializeIconContext(): void {
+  initializeHooksLayoutEffect();
+  initializeCdsRoot();
+}
 
 export {
   jsxComponentsIcon,
@@ -530,10 +538,3 @@ export {
 };
 
 /** 保留启动调用，维持依赖模块初始化在原有顺序发生。 */
-export function installCdsComponentsIcon(): () => void {
-  return () => {
-    initializeComponentsIcon();
-    initializeIconSizeMetrics();
-    initializeIconContext();
-  };
-}

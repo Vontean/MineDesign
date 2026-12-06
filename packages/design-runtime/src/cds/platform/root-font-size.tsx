@@ -668,9 +668,19 @@ function useRootFontSize(): number {
   );
 }
 
-/** 字体探针与图标元数据已提升为模块声明，保留空初始化供旧调用方使用。 */
+/** 字体探针与图标元数据已提升；依赖初始化保持原调用方的第一次调用时机。 */
 export function initializePlatformRootFontSize(): void {}
-export function initializeRootFontSizeHooks(): void {}
+export function initializeRootFontSizeHooks(): void {
+  initializeDomInputObservation();
+  initializeExperimentalTheme();
+  initializeClassNames();
+  initializeCdsRoot();
+  initializeActivityVisibilityContext();
+  initializeDomEventRestoreState();
+  initializeDisabledContext();
+  initializeDomRefComposition();
+  initializePlatformRootFontSize();
+}
 export function initializeRootFontScaleProbe(): void {}
 export function initializeIconFontMetadata(): void {}
 
@@ -691,15 +701,3 @@ export {
 };
 
 /** 保留启动调用，维持依赖模块初始化在原有顺序发生。 */
-export function installCdsPlatformRootFontSize(): () => void {
-  return () => {
-    initializeDomInputObservation();
-    initializeExperimentalTheme();
-    initializeClassNames();
-    initializeCdsRoot();
-    initializeActivityVisibilityContext();
-    initializeDomEventRestoreState();
-    initializeDisabledContext();
-    initializeDomRefComposition();
-  };
-}

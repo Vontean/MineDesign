@@ -9,18 +9,24 @@ import * as jsxComponentsSelectionRing from "react/jsx-runtime";
 import * as jsxForSelectionPoints from "react/jsx-runtime";
 import * as jsxForSelectionRing from "react/jsx-runtime";
 import * as jsxForNumberInput from "react/jsx-runtime";
-import { ButtonButtonCss, inlineInputClassName } from "../button/button";
-import { normalizeCollaboratorIndex, normalizeSelectionRotation, normalizeSelectionScale, resolveSelectionPoints, SelectionGrip, SelectionPoint, selectionPointPosition, selectionRingStroke, SelectionRingSvg, type SelectionFrame, type SelectionGrips, type SelectionPointDefinition, type SelectionState } from "../editor/selection-geometry";
-import { useFieldDisabled, useFieldInvalid } from "../field/context";
-import { useClickToFocus } from "../menu/popup";
-import { subscribeSheetMedia, usesCoarsePointer } from "../sheets/menu-popup";
-import { cn } from "../theme/class-names";
-import { getSizeAttribute, useExperimentalSettings } from "../theme/root";
-import { tokens } from "../theme/tokens";
-import { hasDisabledReason } from "../tooltip/disabled-reason";
-import { Tooltip, TooltipGroup } from "../tooltip/tooltip";
+import { ButtonButtonCss, initializeFieldBoxClassNames, inlineInputClassName } from "../button/button";
+import { initializeEditorSelectionGeometry, normalizeCollaboratorIndex, normalizeSelectionRotation, normalizeSelectionScale, resolveSelectionPoints, SelectionGrip, SelectionPoint, selectionPointPosition, selectionRingStroke, SelectionRingSvg, type SelectionFrame, type SelectionGrips, type SelectionPointDefinition, type SelectionState } from "../editor/selection-geometry";
+import { initializeButtonAnimationReact } from "../button/context";
+import { initializeDomOwnerWindow } from "../dom/owner-window";
+import { initializeDomRefComposition, useMergedRefs } from "../dom/ref-composition";
+import { initializeDomSelectionPrevention } from "../dom/selection-prevention";
+import { initializeIconSizeMetrics } from "./icon";
+import { initializeFieldContext, useFieldDisabled, useFieldInvalid } from "../field/context";
+import { initializeMenuPopupInteractiveSelector, useClickToFocus } from "../menu/popup";
+import { initializeSheetMediaQueries, subscribeSheetMedia, usesCoarsePointer } from "../sheets/menu-popup";
+import { initializeSwitchContext } from "../switch/context";
+import { cn, initializeClassNames } from "../theme/class-names";
+import { getSizeAttribute, initializeCdsRoot, useExperimentalSettings } from "../theme/root";
+import { initializeTokens, tokens } from "../theme/tokens";
+import { hasDisabledReason, initializeTooltipDisabledReason } from "../tooltip/disabled-reason";
+import { initializeTooltipTooltip, Tooltip, TooltipGroup } from "../tooltip/tooltip";
+import { initializeTooltipTriggerPlaceholder } from "../tooltip/trigger";
 import { initializeNpm__base_ui_react_H5, initializeNpm__base_ui_react_jve, initializeNpm__base_ui_react_VJe, initializeNpm__base_ui_react_zve, npm_NumberField_mU } from "../../dependencies";
-import { useMergedRefs } from "../dom/ref-composition";
 import { EditorSelectionGeometryFilterValue, EditorSelectionGeometryLeftTopConfig, OutlineFillAccentValue } from "../editor/selection-geometry";
 
 export interface PointXY {
@@ -933,29 +939,53 @@ export const NumberInput = reactForNumberInput.forwardRef<
 NumberInput.displayName = "NumberInput";
 
 /** 选区环、点位与数字输入常量已提升为模块声明，保留空初始化供旧调用方使用。 */
-export function initializeComponentsSelectionRing(): void {}
-export function initializeSelectionPointMetrics(): void {}
-export function initializeSelectionPoints(): void {}
+export function initializeComponentsSelectionRing(): void {
+  initializeClassNames();
+  initializeDomOwnerWindow();
+  initializeCdsRoot();
+  initializeDomSelectionPrevention();
+  initializeIconSizeMetrics();
+  initializeTooltipTriggerPlaceholder();
+  initializeTooltipTooltip();
+  initializeButtonAnimationReact();
+  initializeFieldContext();
+  initializeSwitchContext();
+  initializeNpm__base_ui_react_H5();
+  initializeNpm__base_ui_react_zve();
+  initializeNpm__base_ui_react_jve();
+}
+export function initializeSelectionPointMetrics(): void {
+  initializeEditorSelectionGeometry();
+}
+export function initializeSelectionPoints(): void {
+  initializeClassNames();
+  initializeTokens();
+  initializeSheetMediaQueries();
+  initializeEditorSelectionGeometry();
+  initializeSelectionPointMetrics();
+}
 export function initializeRotationCursor(): void {}
-export function initializeSelectionRingComponent(): void {}
+export function initializeSelectionRingComponent(): void {
+  initializeClassNames();
+  initializeSheetMediaQueries();
+  initializeEditorSelectionGeometry();
+  initializeTooltipDisabledReason();
+  initializeTooltipTooltip();
+  initializeSelectionPointMetrics();
+  initializeRotationCursor();
+}
 export function initializeNumberFormatParts(): void {}
-export function initializeNumberInput(): void {}
+export function initializeNumberInput(): void {
+  initializeClassNames();
+  initializeCdsRoot();
+  initializeMenuPopupInteractiveSelector();
+  initializeDomRefComposition();
+  initializeFieldBoxClassNames();
+  initializeFieldContext();
+  initializeNumberFormatParts();
+  initializeNpm__base_ui_react_VJe();
+}
 
 export { reactComponentsSelectionRing, reactForSelectionPoints, reactForSelectionRing, reactForNumberInput, jsxComponentsSelectionRing, jsxForSelectionPoints, jsxForSelectionRing, jsxForNumberInput };
 
 /** 保留启动调用，维持依赖模块初始化在原有顺序发生。 */
-export function installCdsComponentsSelectionRing(): () => void {
-  return () => {
-    initializeComponentsSelectionRing();
-    initializeSelectionPointMetrics();
-    initializeSelectionPoints();
-    initializeRotationCursor();
-    initializeSelectionRingComponent();
-    initializeNumberFormatParts();
-    initializeNumberInput();
-    initializeNpm__base_ui_react_H5();
-    initializeNpm__base_ui_react_zve();
-    initializeNpm__base_ui_react_jve();
-    initializeNpm__base_ui_react_VJe();
-  };
-}

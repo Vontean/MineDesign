@@ -20,8 +20,10 @@ export const overlayLayerOffsets: Record<OverlayKind, number> = {
 };
 export const portalLayerClassName = "[&>*]:z-[var(--cds-portal-z)]";
 
-/** 层叠常量已提升为模块声明，保留空初始化供旧调用方使用。 */
-export function initializeOverlaysLayers(): void {}
+/** 层叠常量已提升；依赖初始化保持原调用方的第一次调用时机。 */
+export function initializeOverlaysLayers(): void {
+  initializeClassNames();
+}
 function CdsLayer({
   children: children,
   base: base,
@@ -139,8 +141,3 @@ export {
 ).displayName = "CdsLayerVarBridge";
 
 /** 保留启动调用，维持样式工具初始化在原有顺序发生。 */
-export function installCdsOverlaysLayers(): () => void {
-  return () => {
-    initializeClassNames();
-  };
-}

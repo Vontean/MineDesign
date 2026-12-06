@@ -6,14 +6,16 @@ import * as reactForUseDialogKeyboardViewport from "react";
 import * as jsxComponentsTextLink from "react/jsx-runtime";
 import { LinkElement, TextLinkIcon } from "./counter";
 import { DialogDialogCurrentState, set_DialogDialogCurrentState } from "../dialog/dialog";
-import { DisabledContext } from "../dom/ref-composition";
-import { useIsomorphicLayoutEffect } from "../hooks/layout-effect";
+import { DisabledContext, initializeDisabledContext } from "../dom/ref-composition";
+import { initializeHooksLayoutEffect, useIsomorphicLayoutEffect } from "../hooks/layout-effect";
 import { asElement } from "../hooks/stable-callback";
-import { getLinkRel, isBlockedHref, isNewBrowsingContext, sanitizeHref } from "../links";
-import { isTextInputElement, useKeyboardViewport } from "../sheets/keyboard-viewport";
-import { useLabel } from "../sheets/styles";
-import { cn } from "../theme/class-names";
+import { getLinkRel, initializeCdsLinks, initializeLinkRouter, initializeLinkTargetPatterns, isBlockedHref, isNewBrowsingContext, sanitizeHref } from "../links";
+import { initializeSheetsKeyboardViewport, isTextInputElement, useKeyboardViewport } from "../sheets/keyboard-viewport";
+import { initializeLabelsProviderContext, useLabel } from "../sheets/styles";
+import { cn, initializeClassNames } from "../theme/class-names";
 import { initializeNpm_clsx_xh, npm_clsx_Ea } from "../../dependencies";
+import { initializeIconSizeMetrics } from "./icon";
+import { initializeLinkElement } from "./counter";
 
 export interface TextLinkProps
   extends Omit<React.ComponentPropsWithoutRef<"a">, "children"> {
@@ -441,17 +443,23 @@ export const TextLink = reactComponentsTextLink.forwardRef<
 });
 TextLink.displayName = "TextLink";
 
-/** TextLink 的样式与键盘避让常量已提升为模块声明，保留空初始化供旧调用方使用。 */
-export function initializeComponentsTextLink(): void {}
-export function initializeDialogKeyboardViewport(): void {}
+/** TextLink 的样式与键盘避让常量已提升；依赖初始化保持原调用方的第一次调用时机。 */
+export function initializeComponentsTextLink(): void {
+  initializeClassNames();
+  initializeLabelsProviderContext();
+  initializeCdsLinks();
+  initializeLinkTargetPatterns();
+  initializeLinkRouter();
+  initializeDisabledContext();
+  initializeIconSizeMetrics();
+  initializeLinkElement();
+  initializeNpm_clsx_xh();
+}
+export function initializeDialogKeyboardViewport(): void {
+  initializeHooksLayoutEffect();
+  initializeSheetsKeyboardViewport();
+}
 
 export { reactComponentsTextLink, reactForUseDialogKeyboardViewport, jsxComponentsTextLink };
 
 /** 保留启动调用，维持依赖模块初始化在原有顺序发生。 */
-export function installCdsComponentsTextLink(): () => void {
-  return () => {
-    initializeComponentsTextLink();
-    initializeDialogKeyboardViewport();
-    initializeNpm_clsx_xh();
-  };
-}

@@ -9,14 +9,14 @@ import * as reactForLinkElement from "react";
 import * as jsxComponentsCounter from "react/jsx-runtime";
 import * as jsxForCounter from "react/jsx-runtime";
 import * as jsxForLinkElement from "react/jsx-runtime";
-import { Button } from "../button/button";
-import { ComponentsCollapsibleRootTriggerPanelConfig } from "./collapsible";
-import { Icon, isIconName } from "./icon";
-import { pickRouterOptions, routerOptionKeys, useLinkProps } from "../links";
-import { useLabel } from "../sheets/styles";
-import { cn } from "../theme/class-names";
-import { getControlSizeRank, getSizeAttribute, useDensity } from "../theme/root";
-import { getResizeObserver } from "../tooltip/trigger";
+import { Button, initializeButtonButton } from "../button/button";
+import { ComponentsCollapsibleRootTriggerPanelConfig, initializeComponentsCollapsible } from "./collapsible";
+import { Icon, initializeIconSizeMetrics, isIconName } from "./icon";
+import { initializeLinkRouter, pickRouterOptions, routerOptionKeys, useLinkProps } from "../links";
+import { initializeLabelsProviderContext, useLabel } from "../sheets/styles";
+import { cn, initializeClassNames } from "../theme/class-names";
+import { getControlSizeRank, getSizeAttribute, initializeCdsRoot, useDensity } from "../theme/root";
+import { getResizeObserver, initializeTooltipTriggerPlaceholder } from "../tooltip/trigger";
 import { initializeNpm__base_ui_react_R9e, initializeNpm__base_ui_react_SY, npm_Button_Dye as R_npm_Button_Dye, npm_useRender_LL } from "../../dependencies";
 
 export type CounterVariant = "neutral" | "accent" | "success" | "warning" | "danger";
@@ -545,23 +545,29 @@ Counter.displayName = "Counter";
 /** Counter 的常量与组件已提升为模块声明，保留空初始化供旧调用方使用。 */
 export function initializeComponentsCounter(): void {}
 export function initializeCounterRadiusClassName(): void {}
-export function initializeCounter(): void {}
+export function initializeCounter(): void {
+  initializeClassNames();
+  initializeCdsRoot();
+}
 export function initializeCounterMarginClassNames(): void {}
-export function initializeAlert(): void {}
-export function initializeLinkElement(): void {}
+export function initializeAlert(): void {
+  initializeClassNames();
+  initializeLabelsProviderContext();
+  initializeCdsRoot();
+  initializeIconSizeMetrics();
+  initializeTooltipTriggerPlaceholder();
+  initializeComponentsCollapsible();
+  initializeButtonButton();
+  initializeComponentsCounter();
+  initializeCounterRadiusClassName();
+  initializeCounterMarginClassNames();
+}
+export function initializeLinkElement(): void {
+  initializeLinkRouter();
+  initializeNpm__base_ui_react_SY();
+  initializeNpm__base_ui_react_R9e();
+}
 
 export { reactComponentsCounter, reactForCounter, reactForAlert, reactForLinkElement, jsxComponentsCounter, jsxForCounter, jsxForLinkElement };
 
 /** 保留启动调用，维持依赖模块初始化在原有顺序发生。 */
-export function installCdsComponentsCounter(): () => void {
-  return () => {
-    initializeComponentsCounter();
-    initializeCounterRadiusClassName();
-    initializeCounter();
-    initializeCounterMarginClassNames();
-    initializeAlert();
-    initializeLinkElement();
-    initializeNpm__base_ui_react_SY();
-    initializeNpm__base_ui_react_R9e();
-  };
-}

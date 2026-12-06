@@ -106,8 +106,14 @@ const ComponentsCollapsibleRootTriggerPanelConfig: { Root: typeof CollapsibleRoo
   Trigger: CollapsibleTrigger,
   Panel: CollapsiblePanel,
 };
-/** 组件与样式常量已提升为模块声明，保留空初始化供旧调用方使用。 */
-export function initializeComponentsCollapsible(): void {}
+/** 组件与样式常量已提升；依赖初始化保持原调用方的第一次调用时机。 */
+export function initializeComponentsCollapsible(): void {
+  initializeClassNames();
+  initializeDomSelectionPrevention();
+  initializeIconSizeMetrics();
+  initializeNpm_clsx_xh();
+  initializeNpm__base_ui_react_iqe();
+}
 
 export {
   CollapsiblePanel,
@@ -120,13 +126,3 @@ export {
   jsxComponentsCollapsible,
   reactComponentsCollapsible,
 };
-export function installCdsComponentsCollapsible(): () => void {
-  return () => {
-    initializeClassNames();
-    initializeDomSelectionPrevention();
-    initializeIconSizeMetrics();
-    initializeNpm_clsx_xh();
-    initializeNpm__base_ui_react_iqe();
-  };
-}
-

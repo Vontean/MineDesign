@@ -193,8 +193,20 @@ const TextInput: ForwardComponent<HTMLInputElement, TextInputProps> = reactCompo
   },
 );
 TextInput.displayName = "TextInput";
-/** 组件与固定样式已提升为模块声明；按钮样式来自其他模块，仍在 install 中赋值。 */
-export function initializeComponentsTextInput(): void {}
+/** 组件与固定样式已提升；按钮样式与依赖初始化保持原调用方的第一次调用时机。 */
+export function initializeComponentsTextInput(): void {
+  initializeClassNames();
+  initializeLabelsProviderContext();
+  initializeCdsRoot();
+  initializeMenuPopupInteractiveSelector();
+  initializeDomRefComposition();
+  initializeButtonButton();
+  initializeFieldBoxClassNames();
+  initializeFieldContext();
+  initializeNpm__base_ui_react_x7();
+  ButtonButtonCssAlias = ButtonButtonCss;
+  ButtonButtonClassNamesAlias = inlineInputClassName;
+}
 
 export {
   ButtonButtonClassNamesAlias,
@@ -205,19 +217,3 @@ export {
   reactComponentsTextInput,
   TextInput,
 };
-export function installCdsComponentsTextInput(): () => void {
-  return () => {
-    initializeClassNames();
-    initializeLabelsProviderContext();
-    initializeCdsRoot();
-    initializeMenuPopupInteractiveSelector();
-    initializeDomRefComposition();
-    initializeButtonButton();
-    initializeFieldBoxClassNames();
-    initializeFieldContext();
-    initializeNpm__base_ui_react_x7();
-    ButtonButtonCssAlias = ButtonButtonCss;
-    ButtonButtonClassNamesAlias = inlineInputClassName;
-  };
-}
-

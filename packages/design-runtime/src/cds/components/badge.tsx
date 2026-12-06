@@ -250,8 +250,15 @@ const Badge: ForwardComponent<HTMLSpanElement, BadgeProps> = (0, reactComponents
 );
 Badge.displayName = "Badge";
 
-/** 组件与样式常量已提升为模块声明，保留空初始化供旧调用方使用。 */
-export function initializeComponentsBadge(): void {}
+/** 组件与样式常量已提升；依赖初始化保持原调用方的第一次调用时机。 */
+export function initializeComponentsBadge(): void {
+  initializeClassNames();
+  initializeLabelsProviderContext();
+  initializeCdsRoot();
+  initializeIconSizeMetrics();
+  initializeNpm_clsx_xh();
+  initializeNpm__base_ui_react_gx();
+}
 
 export {
   Badge,
@@ -264,14 +271,3 @@ export {
   jsxComponentsBadge,
   reactComponentsBadge,
 };
-export function installCdsComponentsBadge(): () => void {
-  return () => {
-    initializeClassNames();
-    initializeLabelsProviderContext();
-    initializeCdsRoot();
-    initializeIconSizeMetrics();
-    initializeNpm_clsx_xh();
-    initializeNpm__base_ui_react_gx();
-  };
-}
-

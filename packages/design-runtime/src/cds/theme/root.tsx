@@ -594,11 +594,3 @@ export function initializeCdsRoot(): void {
     ),
   );
 }
-
-export function installCdsThemeRoot(): () => void {
-  return () => {
-    initializeCdsRoot();
-  };
-}
-
-export { jsxThemeRoot, reactThemeRoot };

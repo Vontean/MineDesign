@@ -2,8 +2,10 @@ import type { BrowserWindow, CloseWatcherHandle } from "../../contracts/ui";
 import * as reactOverlaysAndroidCloseWatcher from "react";
 import { initializeCdsRoot, useCdsWindow } from "../theme/root";
 
-/** React 命名空间已改为直接 import，保留空初始化供旧调用方使用。 */
-export function initializeOverlaysAndroidCloseWatcher(): void {}
+/** 依赖初始化保持原调用方的第一次调用时机。 */
+export function initializeOverlaysAndroidCloseWatcher(): void {
+  initializeCdsRoot();
+}
 function isAndroidWindow(browserWindow: BrowserWindow): boolean {
   let windowNavigator = browserWindow.navigator,
     platformName = windowNavigator.userAgentData?.platform ?? "";
@@ -63,8 +65,3 @@ function useAndroidCloseWatcher(isEnabled: boolean, onClose?: () => void): void 
 export { isAndroidWindow, useAndroidCloseWatcher };
 
 /** 保留启动调用，维持 root 初始化在原有顺序发生。 */
-export function installCdsOverlaysAndroidCloseWatcher(): () => void {
-  return () => {
-    initializeCdsRoot();
-  };
-}

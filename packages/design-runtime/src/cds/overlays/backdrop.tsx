@@ -23,8 +23,16 @@ export const OverlaysBackdropPreventDefault = (
   event.preventDefault();
 };
 
-/** 背景层常量已提升为模块声明，保留空初始化供旧调用方使用。 */
-export function initializeOverlaysBackdrop(): void {}
+/** 背景层常量已提升；依赖初始化保持原调用方的第一次调用时机。 */
+export function initializeOverlaysBackdrop(): void {
+  initializeCdsRoot();
+  initializeOverlaysLayers();
+  initializeOverlaysAndroidCloseWatcher();
+  initializeRootFontSizeHooks();
+  initializeSheetsPopupStack();
+  initializeSheetMotionClassNames();
+  initializeNpm_clsx_xh();
+}
 function useRestoreFocusOnClose(
   isOpen: boolean,
 ): React.RefCallback<HTMLElement> {
@@ -104,14 +112,3 @@ function OverlayBackdrop({
 export { OverlayBackdrop, useRestoreFocusOnClose };
 
 /** 保留启动调用，维持依赖模块初始化在原有顺序发生。 */
-export function installCdsOverlaysBackdrop(): () => void {
-  return () => {
-    initializeCdsRoot();
-    initializeOverlaysLayers();
-    initializeOverlaysAndroidCloseWatcher();
-    initializeRootFontSizeHooks();
-    initializeSheetsPopupStack();
-    initializeSheetMotionClassNames();
-    initializeNpm_clsx_xh();
-  };
-}

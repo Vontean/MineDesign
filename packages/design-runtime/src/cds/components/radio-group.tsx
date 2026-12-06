@@ -227,8 +227,17 @@ const ComponentsRadioGroupAssignValue: typeof RadioGroup & { Root: typeof RadioG
   Item: RadioGroupItem,
   Card: RadioGroupCard,
 });
-/** 单选组件已提升为模块声明，保留空初始化供旧调用方使用。 */
-export function initializeComponentsRadioGroup(): void {}
+/** 单选组件已提升；依赖初始化保持原调用方的第一次调用时机。 */
+export function initializeComponentsRadioGroup(): void {
+  initializeClassNames();
+  initializeCdsRoot();
+  initializeDomSelectionPrevention();
+  initializeFieldContext();
+  initializeNpm_clsx_xh();
+  initializeNpm__base_ui_react_H5();
+  initializeNpm__base_ui_react_zve();
+  initializeNpm__base_ui_react_jve();
+}
 
 export {
   ComponentsRadioGroupAssignValue,
@@ -242,16 +251,3 @@ export {
   radioItemClasses,
   reactComponentsRadioGroup,
 };
-export function installCdsComponentsRadioGroup(): () => void {
-  return () => {
-    initializeDomSelectionPrevention();
-    initializeFieldContext();
-    initializeClassNames();
-    initializeCdsRoot();
-    initializeNpm_clsx_xh();
-    initializeNpm__base_ui_react_H5();
-    initializeNpm__base_ui_react_jve();
-    initializeNpm__base_ui_react_zve();
-  };
-}
-

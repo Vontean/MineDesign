@@ -10,9 +10,9 @@ import { AspectSquareValue, ComponentsSelectionRingClassNames, flexGrowClassName
 import { getConnectedOwnerWindow, getOwnerWindow } from "../dom/owner-window";
 import { withSelectionPrevention } from "../dom/selection-prevention";
 import { isInsideField } from "../field/context";
-import { useIsomorphicLayoutEffect } from "../hooks/layout-effect";
+import { initializeHooksLayoutEffect, useIsomorphicLayoutEffect } from "../hooks/layout-effect";
 import { animateFlipIndicator, hasFlipAnimation, isFlipIndicatorEntering, seekFlipAnimation } from "../switch/context";
-import { cn } from "../theme/class-names";
+import { cn, initializeClassNames } from "../theme/class-names";
 import { getSizeAttribute } from "../theme/root";
 import { DisabledReasonTooltip, Tooltip, TooltipGroup, useTooltipGroup } from "../tooltip/tooltip";
 import { getResizeObserver } from "../tooltip/trigger";
@@ -601,15 +601,13 @@ export const ComponentsSelectionPointsComponent = reactComponentsSelectionPoints
   );
 });
 
-/** 分段控件与拖拽手柄已提升为模块声明，保留空初始化供旧调用方使用。 */
-export function initializeComponentsSelectionPoints(): void {}
+/** 分段控件与拖拽手柄已提升；依赖初始化保持原调用方的第一次调用时机。 */
+export function initializeComponentsSelectionPoints(): void {
+  initializeHooksLayoutEffect();
+  initializeClassNames();
+  initializeNpm_clsx_xh();
+}
 
 export { reactComponentsSelectionPoints, jsxComponentsSelectionPoints };
 
 /** 保留启动调用，维持依赖模块初始化在原有顺序发生。 */
-export function installCdsComponentsSelectionPoints(): () => void {
-  return () => {
-    initializeComponentsSelectionPoints();
-    initializeNpm_clsx_xh();
-  };
-}
