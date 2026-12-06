@@ -73,5 +73,3 @@ export {
   NpmUseVirtualizer as useVirtualizer,
   NpmValidators as validators,
 };
-export function installDependencies(): void {
-}

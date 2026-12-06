@@ -1,4 +1,3 @@
-import { installDependencies } from "./dependencies";
 import type { RuntimeBindings } from "./runtime-types";
 import type { DesignSystemRuntime } from "./types";
 import { installUiOverlays } from "./ui/overlays";
@@ -45,7 +44,6 @@ import { installBootstrap } from "./files/bootstrap";
 export function createDesignSystemRuntime(
   runtimeOptions: { boot?: boolean } = {},
 ): void {
-  installDependencies();
   const initializers = [
     installUiOverlays(),
     installUiAvatars(),
