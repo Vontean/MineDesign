@@ -29,7 +29,7 @@ import type { ArtboardSlot } from "./artboard-slot";
 type FileAction = (file: string) => void;
 type FileCallback = FileAction | undefined;
 // 由现有预览和菜单接口接收，视图仅转发。
-type ForwardedCallback = ((...args: never[]) => unknown) | undefined;
+type ForwardedCallback = ((...args: unknown[]) => unknown) | undefined;
 type ElementRef<T extends HTMLElement = HTMLDivElement> = (element: T | null) => void;
 type HoverEvents = Parameters<typeof enterArtboardSlot>[1] & Parameters<typeof leaveArtboardSlot>[1];
 type FaceEvents = Parameters<typeof pressArtboardFace>[1];
@@ -134,8 +134,8 @@ interface ArtboardSlotViewProps {
     streamDragFile: string | null | undefined;
     loadHeaderTheme: FileAction;
     canvasScaleRef: { current: number };
-    assets: unknown;
-    doc: unknown;
+    assets: import("../../preview/runtime-loading").RuntimeAssets;
+    doc: { content(): { files: import("../../preview/asset-rewriting").ProjectFiles } };
     actionsRef: { current: unknown };
     exitGuardRef: { current: unknown };
     textEditOpenRef: { current: unknown };
@@ -156,8 +156,8 @@ interface ArtboardSlotViewProps {
     onTweaksDirty: ForwardedCallback;
     onOpenTweaks: FileCallback;
     openTweaks: FileAction;
-    registerArtboardHandle: ForwardedCallback;
-    notifyPreviewDropNotice: ForwardedCallback;
+    registerArtboardHandle: (...args: unknown[]) => unknown;
+    notifyPreviewDropNotice: (...args: unknown[]) => unknown;
     onHistoryPush: ForwardedCallback;
     onModelReparsed: ForwardedCallback;
     onHistoryApply: ForwardedCallback;
