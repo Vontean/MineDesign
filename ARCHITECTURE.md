@@ -160,7 +160,8 @@ flowchart TB
 | `tests/architecture.test.mjs` | 前后端依赖图和两种服务客户端适配结果 |
 | `tests/runtime-layers.test.mjs` | 两个 runtime 内部的分层：反向 import 的数量不得超过记录值 |
 | `tests/quality-metrics.test.mjs`、`scripts/quality-metrics.mjs` | 终局规范化的质量数字只降不升；脚本打印当前值 |
-| `tests/runtime-deps.test.mjs`、`tests/runtime-to-imports.test.mjs` | 依赖地图脚本与注册表迁移脚本的行为 |
+| `tests/runtime-deps.test.mjs`、`scripts/runtime-deps.mjs` | 依赖地图脚本的行为 / 按入口打印模块依赖地图 |
+| `tests/operator-precedence.test.mjs` | 源码中不得出现批量改写丢括号的两种写法 |
 | `packages/**/src/*.test.ts`、`packages/editor-host/src/**/*.test.ts` | 自行维护的文件模块与浏览器宿主协议回归；独立 test:modules 命令 |
 | `AGENTS.md` | 每轮入口、完成标准和条件路由；各层局部 AGENTS 按路径披露 |
 | `ARCHITECTURE.md` | 本文：唯一当前模块地图与依赖契约 |
