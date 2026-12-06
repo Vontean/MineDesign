@@ -12,7 +12,7 @@ import type {
   TransitionRunner,
 } from "../contracts/dom";
 /** Restored application module; prepare first, initialize in original order. */
-import { loadJsxNamespace, loadReactNamespace } from "../dependencies";
+import { loadReactNamespace } from "../dependencies";
 import { initializeOnce, toModuleNamespace } from "../module-helpers";
 import { initializeCdsRoot } from "./overlays";
 import { asElement } from "@minedesign/cds/hooks/stable-callback";

@@ -1,15 +1,11 @@
-import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../ui-locale.ts';
 import type * as Layers from "../contracts/layers";
 import type * as Dom from "../contracts/dom";
-import type * as Overlays from "../contracts/overlays";
 import type {
-  CollisionPadding,
   FocusableElement,
   ForwardComponent,
   InitialPopupFocus,
   MenuChange,
-  MenuPopupProps,
   PassiveGateProps,
   PassiveOpenCell,
   PassiveOpenGateState,
@@ -22,10 +18,6 @@ import type {
   PopupAnimationInput,
   PopupAnimationState,
   PopupPlacement,
-  ColorMode,
-  ControlSize,
-  Density,
-  DesignStyle,
 } from "../contracts/layers";
 import type * as React from "react";
 import type {
@@ -41,13 +33,11 @@ import type {
 } from "../contracts/dom";
 /** Restored application module; prepare first, initialize in original order. */
 import { baseCombobox, baseContextMenu, baseMenu, basePopover, baseUseRender, cva, initializeNpmDependency, loadJsxNamespace, loadReactDomNamespace, loadReactNamespace } from "../dependencies";
-import { accentColorNames, initializeOnce, toModuleNamespace } from "../module-helpers";
+import { initializeOnce, toModuleNamespace } from "../module-helpers";
 import { asElement, useOptionalStableCallback, useStableCallback } from "@minedesign/cds/hooks/stable-callback";
-import { observeDocumentInput } from "@minedesign/cds/dom/input-observation";
 import { useIsomorphicLayoutEffect } from "@minedesign/cds/hooks/layout-effect";
 import { initializeAdaptiveSheets, initializeElementAccess, initializeReducedMotion, isEditableElement, isReducedMotion, sheetFrameContext } from "./foundation";
-import { LinkRouterContext, useLinkRouter } from "@minedesign/cds/links";
-import { ColorModeContext as colorModeStoreContext, createColorModeStore, useCdsRootElement, useCdsWindow, useColorMode, type ColorModeStore } from "@minedesign/cds/theme/root";
+import { ColorModeContext as colorModeStoreContext, createColorModeStore, useCdsRootElement, useCdsWindow, type ColorModeStore } from "@minedesign/cds/theme/root";
 import { blurWithSafeRelatedTarget, cn, getOverlayOwnerAncestors, initializeClassNames, initializeExperimentalTheme, initializeKeyboardContextMenuFocus, initializeMenuContexts, initializeMenuScrollContent, initializeMergedRefs, initializeSafeBlur, initializeTextEntrySelector, initializeTranslations, menuRootIdentityContext, MenuScrollContent, registerOverlayOwner, TEXT_ENTRY_SELECTOR, themeStoreContext, translationContext, useExperimentalThemeStore, useKeyboardContextMenuInitialFocus, useMergedRefs } from "./interactions";
 
 var overlayOwnerResolvers: WeakMap<Element, () => FocusableElement | null>;
