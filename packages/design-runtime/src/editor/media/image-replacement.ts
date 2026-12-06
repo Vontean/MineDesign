@@ -196,6 +196,3 @@ export {
   imageElementSizing,
   replaceSelectedImage,
 };
-export function installEditorMediaImageReplacement(): () => void {
-  return () => {};
-}

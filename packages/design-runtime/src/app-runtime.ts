@@ -167,10 +167,8 @@ import { installEditorTextDeferredInput } from "./editor/text/deferred-input";
 import { installEditorTextTypingTarget } from "./editor/text/typing-target";
 import { installEditorInsertFileDrops } from "./editor/insert/file-drops";
 import { installEditorClipboardHtmlPlacement } from "./editor/clipboard/html-placement";
-import { installEditorMediaCropGeometry } from "./editor/media/crop-geometry";
 import { installEditorInsertElementKinds } from "./editor/insert/element-kinds";
 import { installEditorInsertDropTargets } from "./editor/insert/drop-targets";
-import { installEditorMediaVideoUpload } from "./editor/media/video-upload";
 import { installCanvasWorkingLabelAnimation } from "./canvas/working-label-animation";
 import { installPlatformClaudeActivity } from "./platform/claude-activity";
 import { installCanvasWorkingState } from "./canvas/working-state";
@@ -222,7 +220,6 @@ import { installEditorChromePanelShell } from "./editor/chrome/panel-shell";
 import { installEditorChromePanelWidth } from "./editor/chrome/panel-width";
 import { installEditorChromeResizeGrip } from "./editor/chrome/resize-grip";
 import { installEditorChromePanelClose } from "./editor/chrome/panel-close";
-import { installEditorMediaCropEditor } from "./editor/media/crop-editor";
 import { installEditorSessionStripPointerState } from "./editor/session-strip/pointer-state";
 import { installEditorSessionStripSessionStrip } from "./editor/session-strip/session-strip";
 import { installEditorSessionStripReveal } from "./editor/session-strip/reveal";
@@ -236,7 +233,6 @@ import { installEditorPropertiesCssEffects } from "./editor/properties/css-effec
 import { installEditorPropertiesTokenColorPicker } from "./editor/properties/token-color-picker";
 import { installEditorCssGradients } from "./editor/css/gradients";
 import { installEditorPropertiesAlignmentRow } from "./editor/properties/alignment-row";
-import { installEditorMediaObjectCrop } from "./editor/media/object-crop";
 import { installEditorSessionElementState } from "./editor/session/element-state";
 import { installEditorSessionArtboardState } from "./editor/session/artboard-state";
 import { installEditorMediaPlaybackControls } from "./editor/media/playback-controls";
@@ -265,7 +261,6 @@ import { installEditorModelAdoption } from "./editor/model/adoption";
 import { installEditorLayoutGroupCapture } from "./editor/layout/group-capture";
 import { installEditorLayoutGrouping } from "./editor/layout/grouping";
 import { installEditorInsertImageTransfer } from "./editor/insert/image-transfer";
-import { installEditorMediaImageReplacement } from "./editor/media/image-replacement";
 import { installEditorLayoutMoveElements } from "./editor/layout/move-elements";
 import { installEditorInspectorEditor } from "./editor/inspector/editor";
 import { installEditorInspectorArtboard } from "./editor/inspector/artboard";
@@ -555,10 +550,8 @@ export function createDesignRuntime(
     installEditorTextTypingTarget(),
     installEditorInsertFileDrops(),
     installEditorClipboardHtmlPlacement(),
-    installEditorMediaCropGeometry(),
     installEditorInsertElementKinds(),
     installEditorInsertDropTargets(),
-    installEditorMediaVideoUpload(),
     installCanvasWorkingLabelAnimation(),
     installPlatformClaudeActivity(),
     installCanvasWorkingState(),
@@ -610,7 +603,6 @@ export function createDesignRuntime(
     installEditorChromePanelWidth(),
     installEditorChromeResizeGrip(),
     installEditorChromePanelClose(),
-    installEditorMediaCropEditor(),
     installEditorSessionStripPointerState(),
     installEditorSessionStripSessionStrip(),
     installEditorSessionStripReveal(),
@@ -624,7 +616,6 @@ export function createDesignRuntime(
     installEditorPropertiesTokenColorPicker(),
     installEditorCssGradients(),
     installEditorPropertiesAlignmentRow(),
-    installEditorMediaObjectCrop(),
     installEditorSessionElementState(),
     installEditorSessionArtboardState(),
     installEditorMediaPlaybackControls(),
@@ -653,7 +644,6 @@ export function createDesignRuntime(
     installEditorLayoutGroupCapture(),
     installEditorLayoutGrouping(),
     installEditorInsertImageTransfer(),
-    installEditorMediaImageReplacement(),
     installEditorLayoutMoveElements(),
     installEditorInspectorEditor(),
     installEditorInspectorArtboard(),
