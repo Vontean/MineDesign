@@ -1,9 +1,6 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type * as React from "react";
 import { SegmentedControl } from "../../cds/components/selection-points";
 import { DisabledReasonTooltip } from "../../cds/tooltip/tooltip";
 import { joinClassNames } from "../chrome/overlay-state";
@@ -19,14 +16,48 @@ import { toolSegmentOption } from "./tool-options";
 import * as jsxPropertiesGradientEditor from "react/jsx-runtime";
 import * as reactPropertiesTooltip from "react";
 
-const PropertiesColorSwatchesEmpty = (swatch?: Dynamic): Dynamic =>
+/** 一个配色选项；颜色来自作品变量、设计系统或自定义值。 */
+export interface ColorSwatch {
+  name: string;
+  color?: string;
+  label?: string;
+  group?: string;
+  subgroup?: string;
+  empty?: boolean;
+  disabledReason?: string;
+  picks?: string;
+}
+
+/** 进入规范化前的配色来源，允许用 value 代替 color。 */
+export interface ColorSwatchSource extends ColorSwatch {
+  value?: string;
+}
+
+/** 设计系统提供的颜色清单。 */
+export interface DesignSystemSwatchSource {
+  label?: string;
+  colors: readonly string[];
+}
+
+/** 传给底部取色器的配置。 */
+export interface ColorPickerConfig {
+  value?: string;
+  unset?: boolean;
+  opaque?: boolean;
+  onChange: (value: string) => void;
+  onPickEnd?: (value: string) => void;
+  contrast?: unknown;
+  [key: string]: unknown;
+}
+
+const PropertiesColorSwatchesEmpty = (swatch: ColorSwatch): boolean =>
   swatch.empty === true || swatch.name === "default";
-const PropertiesColorSwatchesTest = (swatch?: Dynamic): Dynamic =>
+const PropertiesColorSwatchesTest = (swatch: ColorSwatch): boolean =>
   /^(#|rgba?\(|hsla?\()/i.test((swatch.label ?? swatch.name).trim());
 const PropertiesColorSwatchesLimit = 12;
 const NoneValue = ":none";
 
-function colorWellStyle(paint?: Dynamic) {
+function colorWellStyle(paint?: string) {
   if (paint === undefined) return;
   if (
     /gradient\(/.test(paint) &&
@@ -52,24 +83,25 @@ function colorWellStyle(paint?: Dynamic) {
         backgroundColor: rgbaCss,
       };
 }
-function normalizedPaintKey(paint?: Dynamic) {
-  return PropertiesGradientEditorColorMixPattern.test(paint)
-    ? "sym:" + paint.trim()
+function normalizedPaintKey(paint?: string): string {
+  let source = String(paint);
+  return PropertiesGradientEditorColorMixPattern.test(source)
+    ? "sym:" + source.trim()
     : hsvaToRgbaCss(parseHsvaColor(paint));
 }
-function samePaint(paintA?: Dynamic, paintB?: Dynamic) {
+function samePaint(paintA?: string, paintB?: string): boolean {
   return normalizedPaintKey(paintA) === normalizedPaintKey(paintB);
 }
 function mergeDesignSystemSwatches(
-  designSystemColors?: Dynamic,
-  swatches?: Dynamic,
-) {
+  designSystemColors: DesignSystemSwatchSource | undefined,
+  swatches: readonly ColorSwatch[],
+): ColorSwatch[] {
   if (designSystemColors === undefined || designSystemColors.colors.length === 0) return [...swatches];
   let firstSwatchIndex = swatches.findIndex(
-      (swatch?: Dynamic): Dynamic => !PropertiesColorSwatchesEmpty(swatch),
+      (swatch) => !PropertiesColorSwatchesEmpty(swatch),
     ),
     leadingSwatches = (firstSwatchIndex < 0 ? swatches : swatches.slice(0, firstSwatchIndex)).map(
-      (swatch?: Dynamic): Dynamic =>
+      (swatch) =>
         swatch.group === undefined
           ? swatch
           : {
@@ -79,9 +111,9 @@ function mergeDesignSystemSwatches(
             },
     ),
     trailingSwatches = firstSwatchIndex < 0 ? [] : swatches.slice(firstSwatchIndex),
-    swatchByPaint = new Map(),
-    swatchesByLabel = new Map();
-  for (let swatch of trailingSwatches as Dynamic) {
+    swatchByPaint = new Map<string, ColorSwatch>(),
+    swatchesByLabel = new Map<string, ColorSwatch[]>();
+  for (let swatch of trailingSwatches) {
     if (
       PropertiesColorSwatchesEmpty(swatch) ||
       PropertiesColorSwatchesTest(swatch) ||
@@ -93,11 +125,11 @@ function mergeDesignSystemSwatches(
     let labelKey = (swatch.label ?? swatch.name).replace(/^--/, "");
     swatchesByLabel.set(labelKey, [...(swatchesByLabel.get(labelKey) ?? []), swatch]);
   }
-  let findByLabel = (labelKey?: Dynamic, paint?: Dynamic): Dynamic => {
+  let findByLabel = (labelKey: string, paint?: string): ColorSwatch | undefined => {
       let candidates = swatchesByLabel.get(labelKey) ?? [];
       return candidates.length <= 1 ||
         candidates.every(
-          (candidate?: Dynamic): Dynamic =>
+          (candidate) =>
             normalizedPaintKey(candidate.color) ===
             normalizedPaintKey(candidates[0].color),
         )
@@ -105,14 +137,14 @@ function mergeDesignSystemSwatches(
         : paint === undefined
           ? undefined
           : candidates.find(
-              (candidate?: Dynamic): Dynamic =>
+              (candidate) =>
                 normalizedPaintKey(candidate.color) ===
                 normalizedPaintKey(paint),
             );
     },
-    seenNames = new Set(),
-    items = [];
-  for (let usedColor of designSystemColors.colors as Dynamic) {
+    seenNames = new Set<string>(),
+    items: ColorSwatch[] = [];
+  for (let usedColor of designSystemColors.colors) {
     if (items.length >= PropertiesColorSwatchesLimit) break;
     let varMatch = /^var\(\s*--([\w-]+)\s*(?:,\s*(.+?)\s*)?\)$/.exec(
         usedColor,
@@ -134,6 +166,45 @@ function mergeDesignSystemSwatches(
   }
   return items.length === 0 ? [...swatches] : [...leadingSwatches, ...items, ...trailingSwatches];
 }
+export type ColorSwatchTab = "system" | "custom";
+
+/** 填充类型切换的一个选项（纯色、渐变等）。 */
+export interface ColorKindOption {
+  value: string;
+  label?: string;
+  disabledReason?: string;
+}
+
+/** 填充类型切换的配置。 */
+export interface ColorKindConfig {
+  value: string;
+  colorValue?: string;
+  label?: string;
+  disabled?: boolean;
+  options: readonly ColorKindOption[];
+  onChange: (value: string) => void;
+}
+
+export interface ColorSwatchPickerProps {
+  title?: React.ReactNode;
+  swatches: readonly ColorSwatch[];
+  current?: string | null;
+  repick?: boolean;
+  onSwatch: (swatchName: string) => void;
+  onPicked?: () => void;
+  fold?: boolean;
+  color?: ColorPickerConfig;
+  kind?: ColorKindConfig;
+  face?: React.ReactNode;
+  tab?: string;
+  onTab?: (tab: string) => void;
+  headerEnd?: React.ReactNode;
+  heading?: React.ReactNode;
+  headless?: boolean;
+  testid?: string;
+  className?: string;
+}
+
 function ColorSwatchPicker({
   title: title,
   swatches: swatches,
@@ -152,41 +223,41 @@ function ColorSwatchPicker({
   headless = false,
   testid: testid,
   className: className,
-}: Dynamic): Dynamic {
+}: ColorSwatchPickerProps) {
   useUiLocale();
-  let hasSwatches: Dynamic = swatches.some(
-      (swatch?: Dynamic): Dynamic => !PropertiesColorSwatchesEmpty(swatch),
+  let hasSwatches: boolean = swatches.some(
+      (swatch) => !PropertiesColorSwatchesEmpty(swatch),
     ),
-    hasColorPicker: Dynamic = hasSwatches && color !== undefined,
-    kindOptions: Dynamic =
+    hasColorPicker: boolean = hasSwatches && color !== undefined,
+    kindOptions: ColorKindConfig | undefined =
       kind !== undefined && kind.options.length > 1 ? kind : undefined,
-    isColorKind: Dynamic =
+    isColorKind: boolean =
       kindOptions === undefined || kindOptions.value === (kindOptions.colorValue ?? "color"),
-    [activeTab, setActiveTab]: Dynamic = (0, reactPropertiesTooltip.useState)(
-      (): Dynamic => (hasSwatches && isColorKind ? "system" : "custom"),
-    ),
-    currentTab: Dynamic = hasColorPicker
+    [activeTab, setActiveTab] = (0, reactPropertiesTooltip.useState)(
+      () => (hasSwatches && isColorKind ? "system" : "custom"),
+    ) as [ColorSwatchTab, React.Dispatch<React.SetStateAction<ColorSwatchTab>>],
+    currentTab: string = hasColorPicker
       ? (tab ?? activeTab)
       : color === undefined
         ? "system"
         : "custom",
-    changeTab: Dynamic = (nextTab?: Dynamic): Dynamic => {
-      setActiveTab(nextTab);
+    changeTab = (nextTab: string): void => {
+      setActiveTab(nextTab as ColorSwatchTab);
       onTab?.(nextTab);
     },
-    isSearchable: Dynamic =
+    isSearchable: boolean =
       hasColorPicker &&
       (swatches.some(
-        (swatch?: Dynamic): Dynamic => swatch.subgroup !== undefined,
+        (swatch) => swatch.subgroup !== undefined,
       ) ||
         swatches.length > PropertiesNumericInputLimit),
-    [searchText, setSearchText]: Dynamic = (0, reactPropertiesTooltip.useState)(
+    [searchText, setSearchText] = (0, reactPropertiesTooltip.useState)(
       "",
-    ),
-    searchQuery: Dynamic = isSearchable ? searchText.trim().toLowerCase() : "",
-    swatchSignature: Dynamic = JSON.stringify(
+    ) as [string, React.Dispatch<React.SetStateAction<string>>],
+    searchQuery: string = isSearchable ? searchText.trim().toLowerCase() : "",
+    swatchSignature: string = JSON.stringify(
       swatches.map(
-        (swatch?: Dynamic): Dynamic => [
+        (swatch) => [
           swatch.name,
           swatch.color,
           swatch.label,
@@ -198,18 +269,18 @@ function ColorSwatchPicker({
         ],
       ),
     ),
-    { shown: shownSwatches, foldedInto: foldedInto }: Dynamic = (0,
-    reactPropertiesTooltip.useMemo)((): Dynamic => {
-      let nameByPaint: Dynamic = new Map(),
-        foldedNames: Dynamic = new Map(),
-        items: Dynamic = [];
-      for (let swatch of swatches as Dynamic) {
+    { shown: shownSwatches, foldedInto: foldedInto } = (0,
+    reactPropertiesTooltip.useMemo)((): { shown: ColorSwatch[]; foldedInto: Map<string, string> } => {
+      let nameByPaint = new Map<string, string>(),
+        foldedNames = new Map<string, string>(),
+        items: ColorSwatch[] = [];
+      for (let swatch of swatches) {
         if (PropertiesColorSwatchesEmpty(swatch) || !fold) {
           items.push(swatch);
           continue;
         }
-        let paintKey: Dynamic = normalizedPaintKey(swatch.color),
-          entry: Dynamic = nameByPaint.get(paintKey);
+        let paintKey: string = normalizedPaintKey(swatch.color),
+          entry = nameByPaint.get(paintKey);
         if (entry !== undefined && PropertiesColorSwatchesTest(swatch)) {
           foldedNames.set(swatch.name, entry);
           continue;
@@ -222,10 +293,10 @@ function ColorSwatchPicker({
         foldedInto: foldedNames,
       };
     }, [swatchSignature, fold]),
-    currentName: Dynamic =
-      current !== null ? (foldedInto.get(current) ?? current) : null,
-    visibleSwatches: Dynamic = shownSwatches.filter(
-      (swatch?: Dynamic): Dynamic =>
+    currentName: string | null =
+      current != null ? (foldedInto.get(current) ?? current) : null,
+    visibleSwatches: ColorSwatch[] = shownSwatches.filter(
+      (swatch) =>
         pickerSearchMatches(
           searchQuery,
           PropertiesGradientEditorLabel(swatch),
@@ -234,23 +305,23 @@ function ColorSwatchPicker({
           swatch.group,
         ),
     ),
-    searchInput: Dynamic = isSearchable ? (
+    searchInput: React.ReactNode = isSearchable ? (
       <PickerSearchInput
         value={searchText}
         onChange={setSearchText}
         label={searchLabel()}
         className={"mt-1 mb-2 w-0 min-w-full"}
         rowSelector={"[data-swatch]"}
-        onEnterIndex={(): Dynamic =>
+        onEnterIndex={(): number =>
           pickerSearchInitialIndex(
             searchQuery,
             visibleSwatches
               .filter(
-                (swatch?: Dynamic): Dynamic =>
+                (swatch) =>
                   swatch.disabledReason === undefined,
               )
               .map(
-                (swatch?: Dynamic): Dynamic =>
+                (swatch) =>
                   PropertiesGradientEditorLabel(swatch),
               ),
           )
@@ -258,8 +329,8 @@ function ColorSwatchPicker({
         data-testid={testid !== undefined ? testid + "-search" : undefined}
       />
     ) : null,
-    renderSwatchRow: Dynamic = (swatch?: Dynamic): Dynamic => {
-      let swatchRow: Dynamic = (
+    renderSwatchRow = (swatch: ColorSwatch): React.ReactNode => {
+      let swatchRow = (
         <ColorSwatchRow
           label={PropertiesGradientEditorLabel(swatch)}
           data-testid={
@@ -274,8 +345,8 @@ function ColorSwatchPicker({
             (swatch.picks !== undefined && swatch.picks === currentName)
           }
           disabled={swatch.disabledReason !== undefined}
-          onMouseDown={(event?: Dynamic): Dynamic => event.preventDefault()}
-          onClick={(): Dynamic => {
+          onMouseDown={(event: React.MouseEvent<HTMLElement>) => event.preventDefault()}
+          onClick={(): void => {
             onPicked?.();
             (repick ||
               (swatch.picks ?? swatch.name) !== current ||
@@ -295,16 +366,16 @@ function ColorSwatchPicker({
         </DisabledReasonTooltip>
       );
     },
-    renderSwatchGroup: Dynamic = (groupSwatches?: Dynamic, groupClassName?: Dynamic): Dynamic => (
+    renderSwatchGroup = (groupSwatches: readonly ColorSwatch[], groupClassName?: string): React.ReactNode => (
       <PickerListGroup
         label={title}
         className={joinClassNames("w-0 min-w-full", groupClassName)}
       >
-        {groupSwatches.map((swatch?: Dynamic, swatchIndex?: Dynamic): Dynamic => {
-          let startsGroup: Dynamic =
+        {groupSwatches.map((swatch, swatchIndex) => {
+          let startsGroup: boolean =
               swatch.group !== undefined &&
               swatch.group !== groupSwatches[swatchIndex - 1]?.group,
-            startsSubgroup: Dynamic =
+            startsSubgroup: boolean =
               swatch.subgroup !== undefined &&
               (startsGroup || swatch.subgroup !== groupSwatches[swatchIndex - 1]?.subgroup);
           return (() => {
@@ -329,7 +400,7 @@ function ColorSwatchPicker({
         })}
       </PickerListGroup>
     ),
-    header: Dynamic =
+    header: React.ReactNode =
       !headless && (hasColorPicker || headerEnd !== undefined) ? (
         <div
           className={joinClassNames(
@@ -353,8 +424,8 @@ function ColorSwatchPicker({
           {headerEnd}
         </div>
       ) : null,
-    inlineSwatches: Dynamic = !hasColorPicker && color !== undefined ? shownSwatches : [],
-    customBody: Dynamic = (
+    inlineSwatches: ColorSwatch[] = !hasColorPicker && color !== undefined ? shownSwatches : [],
+    customBody: React.ReactNode = (
       <jsxPropertiesGradientEditor.Fragment>
         {inlineSwatches.length > 0 ? (<div className={"-mx-2 mb-1 flex flex-col"}>
             {renderSwatchGroup(inlineSwatches)}
@@ -368,7 +439,7 @@ function ColorSwatchPicker({
               aria-label={kindOptions.label ?? (uiMessage("inspector.colorSwatches.fillType"))}
               fullWidth={true}
               segments={kindOptions.options.map(
-                (kindOption?: Dynamic): Dynamic => ({
+                (kindOption) => ({
                   ...toolSegmentOption(
                     kindOption.value,
                     kindOption.label,
@@ -385,11 +456,11 @@ function ColorSwatchPicker({
                 }),
               )}
               value={kindOptions.value}
-              onChange={(nextKind?: Dynamic): Dynamic =>
+              onChange={(nextKind: string): void => {
                 nextKind !== kindOptions.value &&
                 !kindOptions.disabled &&
-                kindOptions.onChange(nextKind)
-              }
+                kindOptions.onChange(nextKind);
+              }}
             />
           </PropertyRow>) : (null)}
         {isColorKind && color !== undefined ? (<ColorPicker {...color} />) : (face)}
@@ -430,12 +501,12 @@ function ColorSwatchPicker({
   );
 }
 function normalizeColorSwatches(
-  swatches?: Dynamic,
-  hasNone?: Dynamic,
-  noneDisabledReason?: Dynamic,
-): Dynamic {
-  let normalizedSwatches: Dynamic = (swatches ?? []).map(
-    (swatch?: Dynamic): Dynamic =>
+  swatches?: readonly (ColorSwatchSource | string)[],
+  hasNone?: boolean,
+  noneDisabledReason?: string,
+): ColorSwatch[] {
+  let normalizedSwatches: ColorSwatch[] = (swatches ?? []).map(
+    (swatch): ColorSwatch =>
       typeof swatch == "string"
         ? {
             name: swatch,
@@ -457,7 +528,7 @@ function normalizeColorSwatches(
           : swatch,
   );
   if (!hasNone) return normalizedSwatches;
-  let noneSwatch: Dynamic = {
+  let noneSwatch: ColorSwatch = {
     name: NoneValue,
     get label() { return uiMessage("inspector.colorSwatches.none"); },
     color: "transparent",
