@@ -35,7 +35,6 @@ import { installUiToolbarControls } from "./ui/toolbar-controls";
 import { installModelSystemSync } from "./model/system-sync";
 import { installEditorMarkdownCommit } from "./editor/markdown-commit";
 import { installEditorAssetThumbnails } from "./editor/asset-thumbnails";
-import { installFilesMigrationEngine } from "./files/migration-engine";
 import { installFilesUiHandoffRuntime } from "./files/ui/handoff-runtime";
 import { installFilesUiNavigationSearch } from "./files/ui/navigation-search";
 import { installFilesUiNavigation } from "./files/ui/navigation";
@@ -84,7 +83,6 @@ export function createDesignSystemRuntime(
     installModelSystemSync(),
     installEditorMarkdownCommit(),
     installEditorAssetThumbnails(),
-    installFilesMigrationEngine(),
     installFilesUiHandoffRuntime(),
     installFilesUiNavigationSearch(),
     installFilesUiNavigation(),
