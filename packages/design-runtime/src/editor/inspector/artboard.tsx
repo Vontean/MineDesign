@@ -15,6 +15,7 @@ import { NumericInput } from "../properties/numeric-input";
 import { PropertyRow } from "../properties/row";
 import { PropertySection } from "../properties/section";
 import { paperSizes } from "../capture/paper-and-scale";
+import type { PaperSizeName } from "../../contracts/export";
 
 function ArtboardInspector({
   settings: settings,
@@ -176,15 +177,15 @@ function ArtboardInspector({
           label={uiMessage("inspector.artboard.paper")}
           data-testid={"dc-artboard-paper"}
           title={
-            readOnlyReason ?? (isPaginated ? (effectiveSettings.paperSet === undefined ? (uiMessage("inspector.artboard.notSetCurrentlyFromThe", { paper: String(paperSizes[effectiveSettings.paper].label) })) : (undefined)) : (uiMessage("inspector.artboard.appliesToFlowFixedExports")))
+            readOnlyReason ?? (isPaginated ? (effectiveSettings.paperSet === undefined ? (uiMessage("inspector.artboard.notSetCurrentlyFromThe", { paper: String(paperSizes[effectiveSettings.paper as PaperSizeName].label) })) : (undefined)) : (uiMessage("inspector.artboard.appliesToFlowFixedExports")))
           }
         >
           <SegmentedControl
             aria-label={uiMessage("inspector.artboard.paper")}
             fullWidth={true}
             value={isPaginated ? (effectiveSettings.paperSet ?? "") : ""}
-            segments={["letter", "a4"].map(
-              (paperKey?: Dynamic): Dynamic => ({
+            segments={(["letter", "a4"] as const).map(
+              (paperKey: PaperSizeName): Dynamic => ({
                 value: paperKey,
                 label: paperSizes[paperKey].label,
                 get tooltip() { return isPaginated ? (uiMessage("inspector.artboard.pages", { prefix: String(isFlow
@@ -196,7 +197,7 @@ function ArtboardInspector({
                 disabledReason: readOnlyReason,
               }),
             )}
-            onChange={(paperKey?: Dynamic): Dynamic => {
+            onChange={(paperKey: string): Dynamic => {
               paperKey && effectiveSettings.onSetPaper(paperKey);
             }}
           />
