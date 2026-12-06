@@ -75,7 +75,10 @@ const MIGRATION_UNCHANGED_MESSAGE: string = "This design system was not moved. N
 const MIGRATION_OTHER_TAB_TIMEOUT_MESSAGE: string = "The move of this design system did not finish while this page waited. The page reopens in a moment.";
 const SINGLE_FILE_REOPEN_WATCHDOG_MS: number = 20000;
 const MIGRATION_NOTICE_STORAGE_PREFIX: string = "ds-move-notice/";
-var migrationEditingHold: Boot.EditingHold | undefined;
+const migrationEditingHold: Boot.EditingHold | undefined =
+  typeof window === "undefined"
+    ? undefined
+    : createMigrationEditingHold(window);
 const holdEditingForMigration: (input: string) => void = (message) => migrationEditingHold?.hold(message);
 const releaseMigrationEditingHold: () => void = () => migrationEditingHold?.release();
 const MIGRATION_SIZE_NOTICE_STORAGE_PREFIX: string = "ds-too-large-said/";
@@ -717,11 +720,4 @@ export function set_singleFileMigrationBootHeld(heldValue: any): any {
   singleFileMigrationBootHeld = heldValue;
   return heldValue;
 }
-export function installFilesSingleFileMigrationBoot(): () => void {
-  return () => {
-    migrationEditingHold =
-      typeof window === "undefined"
-        ? undefined
-        : createMigrationEditingHold(window);
-  };
-}
+

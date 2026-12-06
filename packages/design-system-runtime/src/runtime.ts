@@ -35,7 +35,6 @@ import { installEditorMarkdownCommit } from "./editor/markdown-commit";
 import { installEditorAssetThumbnails } from "./editor/asset-thumbnails";
 import { installFilesUiNavigationSearch } from "./files/ui/navigation-search";
 import { installFilesApplicationBoot } from "./files/application-boot";
-import { installFilesSingleFileMigrationBoot } from "./files/single-file-migration-boot";
 import { installFilesReopen } from "./files/reopen";
 import { installBootstrap } from "./files/bootstrap";
 
@@ -79,7 +78,6 @@ export function createDesignSystemRuntime(
     installEditorAssetThumbnails(),
     installFilesUiNavigationSearch(),
     installFilesApplicationBoot(),
-    installFilesSingleFileMigrationBoot(),
     installFilesReopen(),
     installBootstrap(),
   ];
