@@ -4,7 +4,7 @@ import type * as React from "react";
 import type * as C from "../contracts/controls";
 import { baseField, loadJsxNamespace, loadReactNamespace } from "../dependencies";
 import { defineLiveExports, toModuleNamespace } from "../module-helpers";
-import { FieldCheckbox } from "./checkbox";
+import { FieldCheckbox } from "@minedesign/cds/components/checkbox";
 import { FieldCombobox } from "./combobox";
 import { cn, Icon, initializeClassNames, initializeIcons } from "./interactions";
 import { NumberInput } from "./number-input";
