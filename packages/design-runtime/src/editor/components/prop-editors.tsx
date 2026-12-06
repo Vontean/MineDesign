@@ -440,11 +440,11 @@ function ComponentPropInput({
         <PropertyNumberRow
           label={name}
           value={numericPropValue(currentValue)}
-          min={meta.min}
-          max={meta.max}
+          min={meta.min as number | undefined}
+          max={meta.max as number | undefined}
           step={step}
           smallStep={isInt ? step : undefined}
-          unit={meta.unit}
+          unit={meta.unit as React.ReactNode}
           placeholder={unsetHint}
           clearable={true}
           onValue={(nextValue: number | undefined): void => {

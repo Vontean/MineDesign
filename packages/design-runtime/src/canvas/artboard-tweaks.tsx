@@ -14,6 +14,7 @@ import type { PropMetadata } from "../editor/components/props";
 import type { DcPropsState } from "../editor/components/use-dc-props";
 import { ViewOnlyYouCanInspectThisMessage } from "../editor/outline/annotations";
 import { ColorPickerWithSwatches } from "../editor/properties/color-picker";
+import type { ColorSwatchSource } from "../editor/properties/color-swatches";
 import { EditorIcon } from "../editor/properties/primitives";
 import { PropertyPanelRoot } from "../editor/properties/rows";
 import { sanitizeCssColor } from "../platform/css-sanitization";
@@ -483,7 +484,7 @@ function TweakOptionsEditor({
       title={name}
       value={colorValue ?? "#000000"}
       unset={colorValue === null}
-      swatches={swatches}
+      swatches={swatches as readonly (string | ColorSwatchSource)[]}
       onChange={(color: string): void =>
         onChange(restorePropColorOption(stringOptions, colorKeys, color))
       }

@@ -1,3 +1,4 @@
+import type { BackgroundEditorState } from "../editor/properties/background-editor";
 import { useUiLocale } from '../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** 选中画板元素时显示的快捷操作条（文字、颜色、边框、图片与评论）。 */
@@ -45,19 +46,6 @@ interface TypographyModel {
   chipText: unknown;
   options: TypographyOption[];
   editsFor(value: unknown): Array<[string, string | undefined]>;
-}
-
-interface BackgroundEditorState {
-  mode: string;
-  previewCss?: string;
-  solid?: string | null;
-  solidEdits(color: string): Array<{ prop: string; value?: string | null }>;
-  kind: {
-    options: Array<{ value: string; disabledReason?: string; [key: string]: unknown }>;
-    [key: string]: unknown;
-  };
-  face?: unknown;
-  endSession(): void;
 }
 
 /** 文字编辑状态里快捷条读取的格式。 */

@@ -27,7 +27,7 @@ const PropertiesBackgroundEditorItems: readonly ColorToken[] = [];
 /** 背景 / 文字填充写回的一条样式属性。 */
 export interface BackgroundEdit {
   prop: string;
-  value: unknown;
+  value: string | null | undefined;
 }
 
 interface GradientStop {
@@ -53,7 +53,7 @@ interface TextFillValue {
   clipped?: boolean;
   layer?: string | null;
   computedLayer?: string | null;
-  size?: string;
+  size?: string | null;
   inlineClip?: boolean;
   transparentInk?: unknown;
   [key: string]: unknown;
