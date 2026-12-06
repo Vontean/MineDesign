@@ -4,20 +4,45 @@ import {
 } from "../runtime-types";
 import { getCurrentUserId } from "./user-capabilities";
 
-var CRASH_STASH_TTL_MS: Dynamic;
-var CRASH_STASH_RETENTION_LABEL: Dynamic;
-var MAX_CRASH_STASH_EDITS_PER_ENTRY: Dynamic;
-var MAX_CRASH_STASH_ENTRY_CHARS: Dynamic;
-var MAX_CRASH_STASH_CHARS: Dynamic;
-var crashStashKey: Dynamic;
-var crashStashEditSize: Dynamic;
-var baseArtifactIdentity: Dynamic;
-var isCrashStashEntry: Dynamic;
-var CRASH_STASH_DATABASE: Dynamic;
-var CRASH_STASH_STORE: Dynamic;
-var ARTIFACT_VERSION_PATH_PATTERN: Dynamic;
-var CRASH_STASH_LOCK_PREFIX: Dynamic;
-var getNavigatorLocks: Dynamic;
+const CRASH_STASH_TTL_MS: Dynamic = 4320 * 60 * 1e3;
+const CRASH_STASH_RETENTION_LABEL: Dynamic = "3 days";
+const MAX_CRASH_STASH_EDITS_PER_ENTRY: Dynamic = 64;
+const MAX_CRASH_STASH_ENTRY_CHARS: Dynamic = 1e6;
+const MAX_CRASH_STASH_CHARS: Dynamic = 2e6;
+const crashStashKey: Dynamic = (
+  artifactId?: Dynamic,
+  viewerId?: Dynamic,
+  tabId?: Dynamic,
+): Dynamic => [artifactId, viewerId, tabId].join("\0");
+const crashStashEditSize: Dynamic = (edit?: Dynamic): Dynamic =>
+  edit.path.length + (edit.text?.length ?? 0);
+const baseArtifactIdentity: Dynamic = (artifactId?: Dynamic): Dynamic => artifactId.split("#")[0];
+const isCrashStashEntry: Dynamic = (entry?: Dynamic): Dynamic =>
+  typeof entry?.key == "string" &&
+  typeof entry.artifactId == "string" &&
+  typeof entry.viewerId == "string" &&
+  Number.isFinite(entry.createdAt) &&
+  Number.isFinite(entry.at) &&
+  Number.isFinite(entry.chars) &&
+  entry.chars >= 0 &&
+  Array.isArray(entry.edits) &&
+  entry.edits.every(
+    (edit?: Dynamic): Dynamic =>
+      typeof edit?.path == "string" &&
+      (typeof edit.text == "string" || edit.text === null) &&
+      (typeof edit.base == "string" || edit.base === null),
+  );
+const CRASH_STASH_DATABASE: Dynamic = "appifact-crash-stash";
+const CRASH_STASH_STORE: Dynamic = "entries";
+const ARTIFACT_VERSION_PATH_PATTERN: Dynamic = /(^|\/)_f\/[^/]+\//;
+const CRASH_STASH_LOCK_PREFIX: Dynamic = "appifact-stash-tab:";
+const getNavigatorLocks: Dynamic = (): Dynamic => {
+  try {
+    return (globalThis as Dynamic).navigator?.locks;
+  } catch {
+    return;
+  }
+};
 function extractPortFileText(portFile?: Dynamic): Dynamic {
   if (portFile === null) return "";
   let content: Dynamic =
@@ -352,46 +377,3 @@ export {
   restoreBrowserCrashStash,
   trackActiveStashTabs,
 };
-export function installPlatformCrashStash(): () => void {
-  return () => {
-    CRASH_STASH_TTL_MS = 4320 * 60 * 1e3;
-    CRASH_STASH_RETENTION_LABEL = "3 days";
-    MAX_CRASH_STASH_EDITS_PER_ENTRY = 64;
-    MAX_CRASH_STASH_ENTRY_CHARS = 1e6;
-    MAX_CRASH_STASH_CHARS = 2e6;
-    crashStashKey = (
-      artifactId?: Dynamic,
-      viewerId?: Dynamic,
-      tabId?: Dynamic,
-    ): Dynamic => [artifactId, viewerId, tabId].join("\0");
-    crashStashEditSize = (edit?: Dynamic): Dynamic =>
-      edit.path.length + (edit.text?.length ?? 0);
-    baseArtifactIdentity = (artifactId?: Dynamic): Dynamic => artifactId.split("#")[0];
-    isCrashStashEntry = (entry?: Dynamic): Dynamic =>
-      typeof entry?.key == "string" &&
-      typeof entry.artifactId == "string" &&
-      typeof entry.viewerId == "string" &&
-      Number.isFinite(entry.createdAt) &&
-      Number.isFinite(entry.at) &&
-      Number.isFinite(entry.chars) &&
-      entry.chars >= 0 &&
-      Array.isArray(entry.edits) &&
-      entry.edits.every(
-        (edit?: Dynamic): Dynamic =>
-          typeof edit?.path == "string" &&
-          (typeof edit.text == "string" || edit.text === null) &&
-          (typeof edit.base == "string" || edit.base === null),
-      );
-    CRASH_STASH_DATABASE = "appifact-crash-stash";
-    CRASH_STASH_STORE = "entries";
-    ARTIFACT_VERSION_PATH_PATTERN = /(^|\/)_f\/[^/]+\//;
-    CRASH_STASH_LOCK_PREFIX = "appifact-stash-tab:";
-    getNavigatorLocks = (): Dynamic => {
-      try {
-        return (globalThis as Dynamic).navigator?.locks;
-      } catch {
-        return;
-      }
-    };
-  };
-}

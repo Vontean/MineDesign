@@ -1,8 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { installPlatformDocumentValues } from "./document-values";
 import { installPlatformFileContent } from "./file-content";
-import { installPlatformIndexMerge } from "./index-merge";
-import { installPlatformProjectPaths } from "./project-paths";
 import { installPlatformSha256, PlatformSha256Encode, sha256Fallback } from "./sha256";
 import { markRecentFileEdit } from "../editor/model/history-rebase";
 import { describeMergeField, installEditorModelThreeWayMerge, mergeDcDocuments } from "../editor/model/three-way-merge";
@@ -35,9 +33,7 @@ vi.mock("../editor/model/three-way-merge", async (original) => {
 beforeAll(() => {
   installPlatformDocumentValues()();
   installPlatformFileContent()();
-  installPlatformProjectPaths()();
   installPlatformSha256()();
-  installPlatformIndexMerge()();
   installEditorModelThreeWayMerge()();
 });
 

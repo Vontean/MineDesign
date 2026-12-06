@@ -4,9 +4,24 @@ import {
 } from "../runtime-types";
 import { requestHostCapability } from "./host-capabilities";
 
-var MAX_DATABASE_COLLECTION_DOCS: Dynamic;
-var KNOWN_DATABASE_ERROR_CODES: Dynamic;
-var DATABASE_ACCESS_DENIED_CODES: Dynamic;
+const MAX_DATABASE_COLLECTION_DOCS: Dynamic = 1e3;
+const KNOWN_DATABASE_ERROR_CODES: Dynamic = [
+  "invalid_argument",
+  "resource_exhausted",
+  "quota_exceeded",
+  "unavailable",
+  "revoked",
+  "not_granted",
+  "capability_disabled",
+  "capability_removed",
+  "transform_error",
+];
+const DATABASE_ACCESS_DENIED_CODES: Dynamic = [
+  "revoked",
+  "not_granted",
+  "capability_disabled",
+  "capability_removed",
+];
 function normalizeDatabaseError(error?: Dynamic): Dynamic {
   let record: Dynamic =
       typeof error == "object" && error !== null ? error : {},
@@ -141,25 +156,3 @@ export {
   normalizeDatabaseError,
   resolveDatabaseCapability,
 };
-export function installPlatformDatabaseAdapter(): () => void {
-  return () => {
-    MAX_DATABASE_COLLECTION_DOCS = 1e3;
-    KNOWN_DATABASE_ERROR_CODES = [
-      "invalid_argument",
-      "resource_exhausted",
-      "quota_exceeded",
-      "unavailable",
-      "revoked",
-      "not_granted",
-      "capability_disabled",
-      "capability_removed",
-      "transform_error",
-    ];
-    DATABASE_ACCESS_DENIED_CODES = [
-      "revoked",
-      "not_granted",
-      "capability_disabled",
-      "capability_removed",
-    ];
-  };
-}

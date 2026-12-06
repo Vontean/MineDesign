@@ -19,7 +19,6 @@ import { installPlatformDocumentCompilation } from "./platform/document-compilat
 import { installPlatformImageUpload } from "./platform/image-upload";
 import { installPlatformBlobCache } from "./platform/blob-cache";
 import { installPlatformEditCount } from "./platform/edit-count";
-import { installPlatformProjectPaths } from "./platform/project-paths";
 import { installPlatformSha256 } from "./platform/sha256";
 import { installPlatformFileContent } from "./platform/file-content";
 import { installPlatformRateLimiter } from "./platform/rate-limiter";
@@ -47,7 +46,6 @@ import { installDesignSystemTypographyParsing } from "./design-system/typography
 import { installDesignSystemStore } from "./design-system/store";
 import { installPlatformDesignSource } from "./platform/design-source";
 import { installEditorChromePendingToasts } from "./editor/chrome/pending-toasts";
-import { installPlatformFilesHotReload } from "./platform/files-hot-reload";
 import { installPlatformMigrationState } from "./platform/migration-state";
 import { installPlatformMigrationInput } from "./platform/migration-input";
 import { installPlatformDesignDocumentAdapter } from "./platform/design-document-adapter";
@@ -313,13 +311,9 @@ import { installPlatformDesignMetrics } from "./platform/design-metrics";
 import { installPlatformSyncHealth } from "./platform/sync-health";
 import { installPlatformLiveDocument } from "./platform/live-document";
 import { installApplicationBootstrap } from "./application/bootstrap";
-import { installPlatformIndexMerge } from "./platform/index-merge";
 import { installPlatformIndexState } from "./platform/index-state";
 import { installPlatformBootReader } from "./platform/boot-reader";
 import { installPlatformFilesPublisher } from "./platform/files-publisher";
-import { installPlatformCrashStash } from "./platform/crash-stash";
-import { installPlatformSaveNotices } from "./platform/save-notices";
-import { installPlatformHotDebugger } from "./platform/hot-debugger";
 import { installPlatformSnapshotDatabase } from "./platform/snapshot-database";
 import { installPlatformDesignFilesPort } from "./platform/design-files-port";
 import { installPlatformDesignIndex } from "./platform/design-index";
@@ -385,7 +379,6 @@ export function createDesignRuntime(
     installPlatformImageUpload(),
     installPlatformBlobCache(),
     installPlatformEditCount(),
-    installPlatformProjectPaths(),
     installPlatformSha256(),
     installPlatformFileContent(),
     installPlatformRateLimiter(),
@@ -413,7 +406,6 @@ export function createDesignRuntime(
     installDesignSystemStore(),
     installPlatformDesignSource(),
     installEditorChromePendingToasts(),
-    installPlatformFilesHotReload(),
     installPlatformMigrationState(),
     installPlatformMigrationInput(),
     installPlatformDesignDocumentAdapter(),
@@ -679,13 +671,9 @@ export function createDesignRuntime(
     installPlatformSyncHealth(),
     installPlatformLiveDocument(),
     installApplicationBootstrap(),
-    installPlatformIndexMerge(),
     installPlatformIndexState(),
     installPlatformBootReader(),
     installPlatformFilesPublisher(),
-    installPlatformCrashStash(),
-    installPlatformSaveNotices(),
-    installPlatformHotDebugger(),
     installPlatformSnapshotDatabase(),
     installPlatformDesignFilesPort(),
     installPlatformDesignIndex(),

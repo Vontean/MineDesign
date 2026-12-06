@@ -5,16 +5,28 @@ import {
 import { cachedRoomCapability } from "./file-content";
 import { HOT_EDIT_RESTART_CATEGORIES } from "./save-notices";
 
-var FILES_DEBUG_STORAGE_KEY: Dynamic;
-var MAX_RETAINED_EVENTS: Dynamic;
-var MAX_PERSISTED_EVENTS: Dynamic;
-var MAX_VISIBLE_EVENTS: Dynamic;
-var HOT_DEBUG_PANEL_SIZE: Dynamic;
-var HOT_DEBUG_MIN_PANEL_SIZE: Dynamic;
-var HOT_DEBUG_SHORTCUT: Dynamic;
-var createHotDebugTabId: Dynamic;
-var formatHotDebugTimestamp: Dynamic;
-var abbreviateHotDebugValue: Dynamic;
+const FILES_DEBUG_STORAGE_KEY: Dynamic = "appifact-files-debug";
+const MAX_RETAINED_EVENTS: Dynamic = 1500;
+const MAX_PERSISTED_EVENTS: Dynamic = 150;
+const MAX_VISIBLE_EVENTS: Dynamic = 250;
+const HOT_DEBUG_PANEL_SIZE: Dynamic = {
+  bottom: 300,
+  right: 440,
+};
+const HOT_DEBUG_MIN_PANEL_SIZE: Dynamic = {
+  bottom: 140,
+  right: 300,
+};
+const HOT_DEBUG_SHORTCUT: Dynamic = "Ctrl+`";
+const createHotDebugTabId: Dynamic = (): Dynamic => Math.random().toString(36).slice(2, 6);
+const formatHotDebugTimestamp: Dynamic = (timestamp?: Dynamic): Dynamic =>
+  new Date(timestamp).toISOString().slice(11, 23);
+const abbreviateHotDebugValue: Dynamic = (text?: Dynamic): Dynamic =>
+  text == null || text === ""
+    ? "\u2014"
+    : text.length > 18
+      ? text.slice(0, 10) + "\u2026" + text.slice(-4)
+      : text;
 function classifyHotEditMetric(editEvent?: Dynamic): Dynamic {
   if (editEvent.type === "applied")
     return editEvent.applied > 0 ? ["edit", "success"] : null;
@@ -1849,29 +1861,3 @@ export {
   isFilesDebugEnabled,
   quantile,
 };
-export function installPlatformHotDebugger(): () => void {
-  return () => {
-    FILES_DEBUG_STORAGE_KEY = "appifact-files-debug";
-    MAX_RETAINED_EVENTS = 1500;
-    MAX_PERSISTED_EVENTS = 150;
-    MAX_VISIBLE_EVENTS = 250;
-    HOT_DEBUG_PANEL_SIZE = {
-      bottom: 300,
-      right: 440,
-    };
-    HOT_DEBUG_MIN_PANEL_SIZE = {
-      bottom: 140,
-      right: 300,
-    };
-    HOT_DEBUG_SHORTCUT = "Ctrl+`";
-    createHotDebugTabId = (): Dynamic => Math.random().toString(36).slice(2, 6);
-    formatHotDebugTimestamp = (timestamp?: Dynamic): Dynamic =>
-      new Date(timestamp).toISOString().slice(11, 23);
-    abbreviateHotDebugValue = (text?: Dynamic): Dynamic =>
-      text == null || text === ""
-        ? "\u2014"
-        : text.length > 18
-          ? text.slice(0, 10) + "\u2026" + text.slice(-4)
-          : text;
-  };
-}
