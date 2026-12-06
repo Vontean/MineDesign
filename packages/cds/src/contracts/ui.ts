@@ -90,6 +90,12 @@ export interface TextInputProps
   clearable?: boolean | "always";
   clearLabel?: string;
   onClear?: () => void;
+  /** 无修饰键的 Escape 清空内容并阻止冒泡；默认关闭。 */
+  clearOnEscape?: boolean;
+  /** 清除按钮使用带尾随内边距的嵌套槽布局；默认使用 cds 的紧凑布局。 */
+  paddedClearSlot?: boolean;
+  /** 容器在 fullWidth 时同时加 min-w-0；默认只加 w-full。 */
+  minWidthWhenFullWidth?: boolean;
 }
 export interface SurfaceProps
   extends Omit<React.ComponentPropsWithoutRef<"div">, "style"> {

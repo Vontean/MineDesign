@@ -32,7 +32,8 @@ import { joinClassNames, KitIcon } from "../ui/property-icons";
 import { PropertyRow, PropertySectionHeader } from "../ui/property-row";
 import { Select } from "../ui/select";
 import { Switch } from "@minedesign/cds/components/switch";
-import { TextInput } from "../ui/text-input";
+import { TextInput } from "@minedesign/cds/components/text-input";
+import { designSystemTextInputVariants } from "@minedesign/cds/editor-variants/text-input";
 
 const reactComponentsSection: typeof import("react") = toModuleNamespace(
   loadReactNamespace(),
@@ -310,7 +311,7 @@ function ComponentPropField({
     );
   }
   return (
-    <TextInput
+    <TextInput {...designSystemTextInputVariants}
       aria-label={spec.name}
       value={typeof propValue === "string" ? propValue : ""}
       placeholder={placeholder ?? spec.typeName ?? ("")}

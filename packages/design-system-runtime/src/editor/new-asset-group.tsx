@@ -16,7 +16,8 @@ import { Button } from "../ui/buttons";
 import { Dialog } from "../ui/dialog";
 import { FieldExports as FieldComponents } from "@minedesign/cds/field/field";
 import { CdsRoot } from "../ui/overlays";
-import { TextInput } from "../ui/text-input";
+import { TextInput } from "@minedesign/cds/components/text-input";
+import { designSystemTextInputVariants } from "@minedesign/cds/editor-variants/text-input";
 
 const jsxNewAssetGroupDialog: typeof import("react/jsx-runtime") = toModuleNamespace(
   loadJsxNamespace(),
@@ -111,7 +112,7 @@ function NewAssetGroupDialog({
                   >
                     {[<FieldComponents.Label>
                         {uiMessage("design-system.newAssetGroup.name")}
-                      </FieldComponents.Label>, <TextInput
+                      </FieldComponents.Label>, <TextInput {...designSystemTextInputVariants}
                         {...NEW_ASSET_GROUP_INPUT_PROPS}
                         autoFocus={true}
                         value={value}

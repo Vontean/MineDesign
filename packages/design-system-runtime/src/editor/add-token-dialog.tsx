@@ -35,7 +35,8 @@ import { ColorTextPropertyRow } from "../ui/property-rows";
 import { Select } from "../ui/select";
 import { TextArea } from "@minedesign/cds/components/text-area";
 import { designSystemTextAreaVariants } from "@minedesign/cds/editor-variants/text-area";
-import { TextInput } from "../ui/text-input";
+import { TextInput } from "@minedesign/cds/components/text-input";
+import { designSystemTextInputVariants } from "@minedesign/cds/editor-variants/text-input";
 
 const jsxAddTokenDialog: typeof JsxRuntime = toModuleNamespace(
   loadJsxNamespace(),
@@ -757,7 +758,7 @@ function AddTokenDialog({
         }
         hint={nameError}
       >
-        <TextInput
+        <TextInput {...designSystemTextInputVariants}
           {...PASSWORD_MANAGER_IGNORE_PROPS}
           ref={nameInputRef}
           className={"font-mono"}
@@ -810,7 +811,7 @@ function AddTokenDialog({
             />
           </AddDialogFieldGroup>, isNewGroup ? (
             <AddDialogField label={uiMessage("design-system.addTokenDialog.fieldName", { subject: String(fieldName) })} hint={groupNameValidation}>
-              <TextInput
+              <TextInput {...designSystemTextInputVariants}
                 {...PASSWORD_MANAGER_IGNORE_PROPS}
                 data-field={"fresh"}
                 value={themeId}
@@ -1224,7 +1225,7 @@ function AddTokenDialog({
       } else {
         typeFields = (
           <AddDialogField label={uiMessage("design-system.addTokenDialog.value")} hint={colorValidationError}>
-            <TextInput
+            <TextInput {...designSystemTextInputVariants}
               {...PASSWORD_MANAGER_IGNORE_PROPS}
               className={"font-mono"}
               value={tokenValue}

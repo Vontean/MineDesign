@@ -38,7 +38,8 @@ import { DisabledReasonTooltip } from "../ui/avatars";
 import { Button } from "../ui/buttons";
 import { Dialog } from "../ui/dialog";
 import { Field } from "@minedesign/cds/field/field";
-import { TextInput } from "../ui/text-input";
+import { TextInput } from "@minedesign/cds/components/text-input";
+import { designSystemTextInputVariants } from "@minedesign/cds/editor-variants/text-input";
 import { Icon } from "../ui/interactions";
 import { CdsRoot } from "../ui/overlays";
 import { KitIcon } from "../ui/property-icons";
@@ -621,7 +622,7 @@ function AssetDetailsDialog({
                           : undefined
                       }
                     >
-                      <TextInput
+                      <TextInput {...designSystemTextInputVariants}
                       ref={ref}
                       onFocus={
                         focusName

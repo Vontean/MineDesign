@@ -28,7 +28,8 @@ import { PropertyNumberInput } from "../ui/number-controls";
 import { CdsRoot } from "../ui/overlays";
 import { PropertyPopover, PropertyPopoverPanel, PropertyPopoverTrigger } from "../ui/property-popover-controls";
 import { Select } from "../ui/select";
-import { TextInput } from "../ui/text-input";
+import { TextInput } from "@minedesign/cds/components/text-input";
+import { designSystemTextInputVariants } from "@minedesign/cds/editor-variants/text-input";
 
 const jsxTypographyEditors: typeof import("react/jsx-runtime") = toModuleNamespace(
   loadJsxNamespace(),
@@ -382,7 +383,7 @@ function FontFamilyPicker({
           data-testid={testid + "-menu"}
         />, fontWeightA ? (
           <span className={"mt-1 block"}>
-            <TextInput
+            <TextInput {...designSystemTextInputVariants}
               autoFocus={true}
               placeholder={uiMessage("design-system.typography.fontNameEGSHne")}
               aria-label={uiMessage("design-system.typography.customFontName")}
