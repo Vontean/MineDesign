@@ -13,6 +13,7 @@ import { ColorPickerConstant, ColorPickerLabel } from "../editor/color/picker";
 import { ComponentPropInput, designSystemPropColorOptions, primitivePropText, propColorEditorKind, propColorOptionKeys, propOptionItems, PropPaletteCards, restorePropColorOption } from "../editor/components/prop-editors";
 import { isEditablePropMetadata } from "../editor/components/prop-validation";
 import { groupComponentProps } from "../editor/components/props-panel";
+import type { PropMetadata } from "../editor/components/props";
 import { ViewOnlyYouCanInspectThisMessage } from "../editor/outline/annotations";
 import { ColorPickerWithSwatches } from "../editor/properties/color-picker";
 import { EditorIcon } from "../editor/properties/primitives";
@@ -39,8 +40,8 @@ function ArtboardTweaksRow({
   let tweakEntries: Dynamic = (0, react_Uu.useMemo)(
       (): Dynamic =>
         groupComponentProps(
-          Object.entries(dcProps.propsMeta).filter(
-            ([, meta]: Dynamic): Dynamic =>
+          (Object.entries(dcProps.propsMeta) as Array<[string, PropMetadata]>).filter(
+            ([, meta]: [string, PropMetadata]): boolean =>
               isEditablePropMetadata(meta),
           ),
         ).flatMap((group?: Dynamic): Dynamic => group.rows),

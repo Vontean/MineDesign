@@ -1,13 +1,12 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+/** 组件属性面板：把可编辑的 data-props 按 section 分组显示。 */
 import { Button } from "../../cds/button/button";
 import { ChromeScrollbarLabel, FloatingScrollbar } from "../chrome/scrollbar";
 import { ComponentPropInput } from "./prop-editors";
 import { equalPropValues, isEditablePropMetadata } from "./prop-validation";
+import type { PropMetadata } from "./props";
+import type { DcPropsState } from "./use-dc-props";
 import { PropertySection } from "../properties/section";
 import * as jsxPropertiesRows from "react/jsx-runtime";
 
@@ -26,11 +25,17 @@ const ComponentsPropsPanelMutedValues = [
   "muted",
 ];
 
-function groupComponentProps(propEntries?: Dynamic) {
-  let items = [],
-    entries = new Map(),
-    looseRows = [];
-  for (let propEntry of propEntries as Dynamic) {
+interface ComponentPropGroup {
+  section: string | null;
+  rows: Array<[string, PropMetadata]>;
+}
+
+/** 按元数据里的 section 把属性分组；没有 section 的属性排在最前。 */
+function groupComponentProps(propEntries: Array<[string, PropMetadata]>): ComponentPropGroup[] {
+  let items: ComponentPropGroup[] = [],
+    entries = new Map<string, Array<[string, PropMetadata]>>(),
+    looseRows: Array<[string, PropMetadata]> = [];
+  for (let propEntry of propEntries) {
     let section = propEntry[1].section;
     if (typeof section == "string" && section !== "") {
       let entry = entries.get(section);
@@ -54,9 +59,15 @@ function groupComponentProps(propEntries?: Dynamic) {
       ]
     : items;
 }
-function ComponentPropsPanel({ dcProps: dcProps, children: extra }: Dynamic) {
+function ComponentPropsPanel({
+  dcProps: dcProps,
+  children: extra,
+}: {
+  dcProps: DcPropsState & { autoSavesDefaults?: boolean };
+  children?: React.ReactNode;
+}) {
   useUiLocale();
-  let editableEntries = Object.entries(dcProps.propsMeta).filter(
+  let editableEntries = (Object.entries(dcProps.propsMeta) as Array<[string, PropMetadata]>).filter(
     ([, meta]) =>
       isEditablePropMetadata(meta),
   );
@@ -86,13 +97,13 @@ function ComponentPropsPanel({ dcProps: dcProps, children: extra }: Dynamic) {
                 "data-testid":
                   group.section != null ? "dc-props-section" : undefined,
                 children: group.rows.map(
-                  ([propName, meta]: Dynamic): Dynamic => (
+                  ([propName, meta]: [string, PropMetadata]) => (
                     <ComponentPropInput
                       key={propName}
                       name={propName}
                       meta={meta}
                       value={dcProps.values[propName]}
-                      onChange={(newValue?: Dynamic): Dynamic =>
+                      onChange={(newValue: unknown): void =>
                         dcProps.setProp(propName, newValue)
                       }
                       tweak={true}

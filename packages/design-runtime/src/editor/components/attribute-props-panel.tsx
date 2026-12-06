@@ -1,14 +1,12 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+/** dc-import 实例的属性面板：已声明属性与未声明的绑定属性。 */
 import { Button } from "../../cds/button/button";
 import { Icon } from "../../cds/components/icon";
 import { reservedImportAttributePattern } from "./imports";
 import { ComponentPropInput } from "./prop-editors";
 import { isEditablePropMetadata } from "./prop-validation";
+import type { PropMetadata, PropMetadataMap } from "./props";
 import { ViewOnlyYouCanInspectThisMessage } from "../outline/annotations";
 import { PropertyTextInput } from "../properties/css-number-row";
 import { PropertiesInspectorFieldNameComponentFromSet, PropertiesInspectorFieldPattern, numericValuePattern as numberLiteralPattern, eventPropertyPattern as eventAttributePattern, PropertiesInspectorFieldReplace, PropertiesInspectorFieldTest } from "../properties/inspector-field";
@@ -17,15 +15,31 @@ import { PropertyTextRow } from "../properties/rows";
 import { PropertySection } from "../properties/section";
 import * as reactPropertiesDropShadowEditor from "react";
 
-function inferComponentAttributeMetadata(attrs?: Dynamic): Dynamic {
-  let state: Dynamic = {};
-  for (let [attrName, attrValue] of Object.entries(attrs) as Dynamic) {
+interface ComponentImportPropsPanelProps {
+  importName: string;
+  propsMeta: PropMetadataMap;
+  attrs: Record<string, string>;
+  disabled: boolean;
+  onCommit(attrName: string, value: string | null): void;
+  onEditComponent?(): void;
+  refKeys?: { has(name: string): boolean };
+  emptyNote?: React.ReactNode;
+  schemaless?: boolean;
+  declared?: PropMetadataMap;
+  onEditInCode?(attrName: string): void;
+  mixed?: Set<string>;
+}
+
+/** 从当前属性的绑定表达式推断编辑器种类；这里只用于尚未声明的属性。 */
+function inferComponentAttributeMetadata(attrs: Record<string, string>): PropMetadataMap {
+  let state: PropMetadataMap = {};
+  for (let [attrName, attrValue] of Object.entries(attrs)) {
     if (reservedImportAttributePattern.test(attrName))
       continue;
-    let bindingExpression: Dynamic = attrValue
+    let bindingExpression = attrValue
         .match(PropertiesInspectorFieldPattern)?.[1]
         ?.trim(),
-      editorKind: Dynamic =
+      editorKind: "boolean" | "float" | "text" =
         bindingExpression === "true" || bindingExpression === "false" || bindingExpression === "yes"
           ? "boolean"
           : bindingExpression != null &&
@@ -38,10 +52,11 @@ function inferComponentAttributeMetadata(attrs?: Dynamic): Dynamic {
   }
   return state;
 }
-function mergeComponentAttributeValues(attrLayers?: Dynamic) {
-  let merged = Object.assign({}, ...[...attrLayers].reverse());
-  for (let layer of attrLayers as Dynamic)
-    for (let [attrName, attrValue] of Object.entries(layer) as Dynamic)
+/** 合并各层属性；绑定表达式的值覆盖普通值。 */
+function mergeComponentAttributeValues(attrLayers: Array<Record<string, string>>): Record<string, string> {
+  let merged: Record<string, string> = Object.assign({}, ...[...attrLayers].reverse());
+  for (let layer of attrLayers)
+    for (let [attrName, attrValue] of Object.entries(layer))
       parseComponentAttributeValue(
         attrValue,
         {
@@ -51,21 +66,26 @@ function mergeComponentAttributeValues(attrLayers?: Dynamic) {
       ).bound && (merged[attrName] = attrValue);
   return merged;
 }
-function mixedComponentAttributeKeys(attrLayers?: Dynamic) {
-  let mixedKeys = new Set();
+/** 各层取值不一致的属性名。 */
+function mixedComponentAttributeKeys(attrLayers: Array<Record<string, string>>): Set<string> {
+  let mixedKeys = new Set<string>();
   for (let key of new Set(
-    attrLayers.flatMap((layer?: Dynamic): Dynamic => Object.keys(layer)),
-  ) as Dynamic)
+    attrLayers.flatMap((layer: Record<string, string>): string[] => Object.keys(layer)),
+  ))
     attrLayers.some(
-      (layer?: Dynamic): Dynamic => layer[key] !== attrLayers[0][key],
+      (layer: Record<string, string>): boolean => layer[key] !== attrLayers[0][key],
     ) && mixedKeys.add(key);
   return mixedKeys;
 }
+/** 为未声明属性生成并缓存编辑器元数据；选择变化时重置。 */
 function useInferredComponentMetadata(
-  selectionKey?: Dynamic,
-  attrs?: Dynamic,
-) {
-  let metaRef = (0, reactPropertiesDropShadowEditor.useRef)({
+  selectionKey: string,
+  attrs: Record<string, string>,
+): PropMetadataMap {
+  let metaRef = reactPropertiesDropShadowEditor.useRef<{
+    selKey: string;
+    meta: PropMetadataMap;
+  }>({
     selKey: "",
     meta: {},
   });
@@ -80,22 +100,24 @@ function useInferredComponentMetadata(
   };
   return metaRef.current.meta;
 }
+/** 属性名在 DOM 上的实际拼写：已存在就用原名，否则把大写转成连字符。 */
 function resolveComponentAttributeName(
-  name?: Dynamic,
-  attrs?: Dynamic,
-) {
+  name: string,
+  attrs: Record<string, string>,
+): string {
   return Object.hasOwn(attrs, name)
     ? name
     : name.replace(
         /[A-Z]/g,
-        (upperChar?: Dynamic): Dynamic => "-" + upperChar.toLowerCase(),
+        (upperChar: string): string => "-" + upperChar.toLowerCase(),
       );
 }
+/** 把属性文本解析成面板值；绑定表达式返回 bound，无法追到的值返回 undefined。 */
 function parseComponentAttributeValue(
-  attrText?: Dynamic,
-  propMeta?: Dynamic,
+  attrText: string | null | undefined,
+  propMeta: PropMetadata,
   allowYesLiteral = false,
-) {
+): { value: unknown; bound: boolean } {
   if (attrText == null)
     return {
       value: undefined,
@@ -161,17 +183,19 @@ function parseComponentAttributeValue(
     bound: false,
   };
 }
-function serializeComponentAttributeValue(attrValue?: Dynamic) {
+/** 把面板里的值写回属性文本；数组与空值不写。 */
+function serializeComponentAttributeValue(attrValue: unknown): string | null {
   return attrValue == null || Array.isArray(attrValue)
     ? null
     : typeof attrValue == "boolean" || typeof attrValue == "number"
       ? `{{ ${attrValue} }}`
       : String(attrValue);
 }
-function normalizeComponentColorOptions(propMeta?: Dynamic) {
+/** 颜色调色板选项不交给单色输入，保留其余选项。 */
+function normalizeComponentColorOptions(propMeta: PropMetadata): PropMetadata {
   if (propMeta.editor !== "color" || !Array.isArray(propMeta.options)) return propMeta;
   let nonPaletteOptions = propMeta.options.filter(
-    (option?: Dynamic): Dynamic => !Array.isArray(option),
+    (option: unknown): boolean => !Array.isArray(option),
   );
   return nonPaletteOptions.length === propMeta.options.length
     ? propMeta
@@ -193,10 +217,10 @@ function ComponentImportPropsPanel({
   declared: declared,
   onEditInCode: onEditInCode,
   mixed: mixed,
-}: Dynamic): Dynamic {
+}: ComponentImportPropsPanelProps) {
   useUiLocale();
-  let declaredEntries: Dynamic = Object.entries(declared ?? {}).filter(
-      ([attrName, propMeta]: Dynamic): Dynamic =>
+  let declaredEntries = (Object.entries(declared ?? {}) as Array<[string, PropMetadata]>).filter(
+      ([attrName, propMeta]: [string, PropMetadata]): boolean =>
         isEditablePropMetadata(propMeta) &&
         !reservedImportAttributePattern.test(
           attrName,
@@ -205,17 +229,17 @@ function ComponentImportPropsPanel({
           resolveComponentAttributeName(attrName, attrs),
         ),
     ),
-    isBoundHandlerAttribute: Dynamic = (attrName?: Dynamic): Dynamic =>
+    isBoundHandlerAttribute = (attrName: string): boolean =>
       eventAttributePattern.test(attrName) &&
       parseComponentAttributeValue(
         attrs[resolveComponentAttributeName(attrName, attrs)],
         {},
         true,
       ).bound,
-    items: Dynamic = [
+    items: Array<[string, PropMetadata]> = [
       ...declaredEntries,
-      ...Object.entries(propsMeta).filter(
-        ([attrName, propMeta]: Dynamic): Dynamic =>
+      ...(Object.entries(propsMeta) as Array<[string, PropMetadata]>).filter(
+        ([attrName, propMeta]: [string, PropMetadata]): boolean =>
           isEditablePropMetadata(propMeta) &&
           !refKeys.has(attrName) &&
           !(
@@ -262,50 +286,50 @@ function ComponentImportPropsPanel({
         >
           <div className={"contents"} inert={isDisabled}>
             {items.map(
-              ([attrName, propMeta]: Dynamic, index: number): Dynamic => {
-                let isDeclaredEntry: Dynamic = index < declaredEntries.length,
-                  attrKey: Dynamic =
+              ([attrName, propMeta]: [string, PropMetadata], index: number) => {
+                let isDeclaredEntry = index < declaredEntries.length,
+                  attrKey: string =
                     schemaless && !isDeclaredEntry
                       ? attrName
                       : resolveComponentAttributeName(attrName, attrs),
-                  { value: attrValue, bound: isBound }: Dynamic =
+                  { value: attrValue, bound: isBound } =
                     parseComponentAttributeValue(
                       attrs[attrKey],
                       propMeta,
                       schemaless,
                     ),
-                  isSchemalessHandler: Dynamic =
+                  isSchemalessHandler: boolean =
                     schemaless &&
                     (isDeclaredEntry
                       ? eventAttributePattern
                       : /^on/i
                     ).test(attrKey),
-                  typeHint: Dynamic =
+                  typeHint: string =
                     propMeta.default != null
                       ? String(propMeta.default)
-                      : (propMeta.tsType ?? ""),
-                  label: Dynamic =
+                      : ((propMeta.tsType as string | undefined) ?? ""),
+                  label: string =
                     schemaless && !isDeclaredEntry
                       ? PropertiesInspectorFieldTest(attrName)
                       : attrName;
                 if (isBound || isSchemalessHandler) {
-                  let rawValue: Dynamic = attrs[attrKey] ?? "",
-                    bindingExpression: Dynamic = rawValue.match(
+                  let rawValue: string = attrs[attrKey] ?? "",
+                    bindingExpression = rawValue.match(
                       PropertiesInspectorFieldPattern,
                     )?.[1],
-                    displayValue: Dynamic =
+                    displayValue: string =
                       bindingExpression !== undefined && !bindingExpression.includes("{{")
                         ? bindingExpression.trim()
                         : rawValue,
-                    isEventAttr: Dynamic = /^on/i.test(attrKey),
-                    isLockedHandler: Dynamic = isEventAttr && !isBound,
-                    isMixed: Dynamic = mixed?.has(attrKey) === true,
-                    canEditInCode: Dynamic =
+                    isEventAttr = /^on/i.test(attrKey),
+                    isLockedHandler = isEventAttr && !isBound,
+                    isMixed = mixed?.has(attrKey) === true,
+                    canEditInCode: boolean =
                       !isEventAttr &&
                       !isMixed &&
                       !isDisabled &&
                       onEditInCode !== undefined,
-                    tooltip: Dynamic = isLockedHandler
+                    tooltip: string = isLockedHandler
                       // MineDesign: user-facing copy calls the agent "the agent", not Claude.
                       ? uiMessage("inspector.attributePropsPanel.thisAttributeCanTBe")
                       : isMixed &&
@@ -335,7 +359,7 @@ function ComponentImportPropsPanel({
                         disabled={!canEditInCode}
                         onClick={
                           canEditInCode
-                            ? (): Dynamic => onEditInCode(attrKey)
+                            ? (): void => onEditInCode?.(attrKey)
                             : undefined
                         }
                         chip={
@@ -353,18 +377,18 @@ function ComponentImportPropsPanel({
                     </PropertyTextRow>
                   );
                 }
-                let resetHandler: Dynamic =
+                let resetHandler: (() => void) | undefined =
                   (!schemaless || isDeclaredEntry) &&
                   !isDisabled &&
                   attrs[attrKey] !== undefined
-                    ? (): Dynamic => onCommit(attrKey, null)
+                    ? (): void => onCommit(attrKey, null)
                     : undefined;
                 return schemaless && (propMeta.editor ?? "text") === "text" ? (
                   <PropertyTextRow
                     key={attrName}
                     label={label}
                     onReset={resetHandler}
-                    onPress={(element: Element): Dynamic =>
+                    onPress={(element: Element) =>
                       element.querySelector("input")?.focus()
                     }
                   >
@@ -374,7 +398,7 @@ function ComponentImportPropsPanel({
                       hint={typeHint}
                       aria-label={label}
                       disabled={isDisabled}
-                      onCommitText={(text: string): Dynamic =>
+                      onCommitText={(text: string) =>
                         onCommit(attrKey, text === "" ? null : text)
                       }
                     />
@@ -386,7 +410,7 @@ function ComponentImportPropsPanel({
                     meta={normalizeComponentColorOptions(propMeta)}
                     value={attrValue}
                     unsetHint={isDeclaredEntry ? typeHint || "\u2014" : undefined}
-                    onChange={(newValue?: Dynamic): Dynamic => {
+                    onChange={(newValue: unknown): void => {
                       isDisabled ||
                         onCommit(
                           attrKey,
