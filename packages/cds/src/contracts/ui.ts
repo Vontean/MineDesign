@@ -90,7 +90,11 @@ export interface TextInputProps
 export interface SurfaceProps
   extends Omit<React.ComponentPropsWithoutRef<"div">, "style"> {
   elevation: Elevation;
-  style?: DesignStyle;
+  style?: React.CSSProperties | DesignStyle;
+  /** 覆盖色板解析；默认读取 cds 根上下文。 */
+  colorMode?: ColorMode;
+  /** 背景上下文由宿主运行时提供；默认使用 cds 自己的 PageBackgroundContext。 */
+  backgroundContext?: React.Context<string | undefined>;
 }
 export interface BadgeProps extends React.ComponentPropsWithoutRef<"span"> {
   variant?: BadgeVariant | AccentColor;

@@ -10,11 +10,11 @@ import { shortcutToAriaKeyShortcuts, Tooltip, TooltipProvider, useAppleKeyboard 
 import { Counter } from "./badges";
 import { Button } from "./buttons";
 import { Icon } from "./interactions";
-import { CdsRoot } from "./overlays";
+import { CdsRoot, surfaceBackgroundContext, useResolvedColorMode } from "./overlays";
 import { TEXT_EDITABLE_SELECTOR, ToolbarTooltipSideContext } from "./property-focus";
 import { joinClassNames } from "./property-icons";
 import { COARSE_POINTER_QUERY, useCoarsePointer } from "./select";
-import { Surface } from "./surfaces";
+import { Surface } from "@minedesign/cds/components/surface";
 
 const jsxToolbarLabels: typeof import("react/jsx-runtime") = toModuleNamespace(
   loadJsxNamespace(),
@@ -1135,6 +1135,8 @@ function ToolbarStrip({
       render={
         <Surface
           elevation={POPOVER_ELEVATION}
+          colorMode={useResolvedColorMode()}
+          backgroundContext={surfaceBackgroundContext}
           role={"toolbar"}
           data-mc-strip={""}
           data-mc-surface={surface}
