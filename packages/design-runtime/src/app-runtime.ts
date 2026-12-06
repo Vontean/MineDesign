@@ -144,7 +144,6 @@ import { installEditorOutlineTree } from "./editor/outline/tree";
 import { installEditorOutlineDcOutline } from "./editor/outline/dc-outline";
 import { installEditorOutlineNativeMenu } from "./editor/outline/native-menu";
 import { installEditorOutlineAnnotations } from "./editor/outline/annotations";
-import { installEditorEventsRuntime } from "./editor/events/runtime";
 import { installEditorModelFileEchoes } from "./editor/model/file-echoes";
 import { installEditorModelPendingProps } from "./editor/model/pending-props";
 import { installEditorModelPublishing } from "./editor/model/publishing";
@@ -513,7 +512,6 @@ export function createDesignRuntime(
     installEditorOutlineDcOutline(),
     installEditorOutlineNativeMenu(),
     installEditorOutlineAnnotations(),
-    installEditorEventsRuntime(),
     installEditorModelFileEchoes(),
     installEditorModelPendingProps(),
     installEditorModelPublishing(),
