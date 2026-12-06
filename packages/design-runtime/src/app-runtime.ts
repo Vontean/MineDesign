@@ -380,7 +380,6 @@ import { installCanvasInteractionLayer } from "./canvas/interaction-layer";
 import { installCanvasChrome } from "./canvas/chrome";
 import { installCanvasCreationPrompt } from "./canvas/creation-prompt";
 import { installCanvasCreationProgress } from "./canvas/creation-progress";
-import { installExportUploadedAssets } from "./export/uploaded-assets";
 import { installExportStaticArtboard } from "./export/static-artboard";
 import { installExportHtmlProducer } from "./export/html-producer";
 import { installCanvasClaudeHandoff } from "./canvas/claude-handoff";
@@ -848,7 +847,6 @@ export function createDesignRuntime(
     installCanvasChrome(),
     installCanvasCreationPrompt(),
     installCanvasCreationProgress(),
-    installExportUploadedAssets(),
     installExportStaticArtboard(),
     installExportHtmlProducer(),
     installCanvasClaudeHandoff(),
