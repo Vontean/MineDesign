@@ -129,14 +129,6 @@ export interface ShortcutProps extends React.HTMLAttributes<HTMLSpanElement> {
 }
 /** Types of hooks and pure helpers exported through the mutable module registry. */
 export interface DomRuntimeBindings {
-  getMediaQueryStore(
-    windowObject: MediaQueryWindow,
-    query: string,
-  ): ExternalStore<boolean> | null;
-  useMediaQuery__U(
-    windowObject: MediaQueryWindow | null | undefined,
-    query: string,
-  ): boolean;
   resolveWindow(
     windowOverride?: MediaQueryWindow,
   ): MediaQueryWindow | undefined;
@@ -151,10 +143,6 @@ export interface DomRuntimeBindings {
   createOptionalRefCallback<Args extends unknown[], Result>(
     ref: React.RefObject<((...args: Args) => Result) | undefined>,
   ): (...args: Args) => Result | undefined;
-  useEventCallback<Args extends unknown[], Result>(
-    callback: (...args: Args) => Result,
-  ): (...args: Args) => Result;
-  useOptionalEventCallback: OptionalEventCallback;
   setReactRef<Value>(
     ref: CallbackRef<Value>,
     value: Value | null,
@@ -177,7 +165,6 @@ export interface DomRuntimeBindings {
     ObserverConstructor: typeof MutationObserver,
     callback: MutationCallback,
   ): SafeMutationObserver;
-  isInputTriggeredBlur(event: InputFocusEvent): boolean;
   rubberBandDistance(distance: number, overshootRoom: number): number;
   inverseRubberBandDistance(distance: number, overshootRoom: number): number;
   calculateSheetBounds(

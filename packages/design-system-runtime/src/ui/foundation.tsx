@@ -8,8 +8,6 @@ import type {
   SafeObserver,
   SafeResizeObserver,
   SafeMutationObserver,
-  DocumentInputState,
-  InputFocusEvent,
   DocumentFont,
   BrowserWindow,
   SheetState,
@@ -22,6 +20,7 @@ import type {
 import { loadJsxNamespace, loadReactNamespace } from "../dependencies";
 import { initializeOnce, toModuleNamespace } from "../module-helpers";
 import { initializeCdsRoot, useRootWindow } from "./overlays";
+import { asElement } from "@minedesign/cds/hooks/stable-callback";
 
 import { set_accentColorNames } from "../module-helpers";
 const initializeAccentColors: () => void = initializeOnce(() => {
@@ -36,26 +35,9 @@ const initializeAccentColors: () => void = initializeOnce(() => {
     "magenta",
   ]);
 });
-var reactMediaQuery: typeof React;
-var mediaQueryStores: WeakMap<
-  MediaQueryWindow,
-  Map<string, ExternalStore<boolean>>
->;
-const subscribeNoop: ExternalStore<boolean>["subscribe"] = () => () => {
-  return;
-};
-const getFalseSnapshot: () => boolean = () => false;
 const COARSE_POINTER_QUERY_rG: string = "(pointer: coarse)";
-const initializeMediaQueryStores: () => void = initializeOnce(() => {
-  reactMediaQuery = toModuleNamespace(
-    loadReactNamespace(),
-    1,
-  );
-  mediaQueryStores = new WeakMap();
-});
 var coarsePointerStores: WeakMap<MediaQueryWindow, CoarsePointerStore>;
 const initializeCoarsePointerStores: () => void = initializeOnce(() => {
-  initializeMediaQueryStores();
   coarsePointerStores = new WeakMap();
 });
 const initializeErrorReporting: () => void = () => {};
@@ -106,35 +88,10 @@ const initializeFeatureFlags: () => void = initializeOnce(() => {
     string | undefined
   >(undefined);
 });
-var inputDismissalStates: WeakMap<Document, DocumentInputState>;
-var dismissalKeys: Set<string>;
-const initializeInputDismissalTracking: () => void = initializeOnce(() => {
-  inputDismissalStates = new WeakMap();
-  dismissalKeys = new Set(["Escape", "Enter", " "]);
-});
 var transitionRunner: TransitionRunner | undefined;
 const initializeTransitionRunner: () => void = () => {};
-var reactIsomorphicLayoutEffect: typeof React;
-var useIsomorphicLayoutEffect: typeof React.useLayoutEffect;
-const initializeIsomorphicLayoutEffect: () => void = initializeOnce(() => {
-  reactIsomorphicLayoutEffect = toModuleNamespace(
-    loadReactNamespace(),
-    1,
-  );
-  useIsomorphicLayoutEffect =
-    typeof window !== "undefined"
-      ? reactIsomorphicLayoutEffect.useLayoutEffect
-      : reactIsomorphicLayoutEffect.useEffect;
-});
 const initializeIconSupport: () => void = () => {};
 const initializeElementAccess: () => void = () => {};
-var reactEventCallbacks: typeof React;
-const initializeEventCallbacks: () => void = initializeOnce(() => {
-  reactEventCallbacks = toModuleNamespace(
-    loadReactNamespace(),
-    1,
-  );
-});
 const SHEET_SCROLL_ATTRIBUTE: string = "data-cds-sheet-scroll";
 var reactOverlayActions: typeof React;
 const initializeOverlayActions: () => void = initializeOnce(() => {
@@ -150,9 +107,7 @@ var sheetStateContext: React.Context<SheetState>;
 var defaultSheetState: SheetState;
 var sheetCoverContext: React.Context<((token: object) => () => void) | null>;
 const initializeAdaptiveSheets: () => void = initializeOnce(() => {
-  initializeIsomorphicLayoutEffect();
   initializeCdsRoot();
-  initializeEventCallbacks();
   initializeOverlayActions();
   reactAdaptiveSheets = toModuleNamespace(
     loadReactNamespace(),
@@ -273,46 +228,6 @@ const initializeThemeTokenManifest: () => void = initializeOnce(() => {
     themeKeys: themeTokenKeys,
   };
 });
-function getMediaQueryStore(
-  windowObject: MediaQueryWindow,
-  query: string,
-): ExternalStore<boolean> | null {
-  if (typeof windowObject.matchMedia !== "function") {
-    return null;
-  }
-  let windowStores = mediaQueryStores.get(windowObject);
-  if (windowStores === undefined) {
-    windowStores = new Map();
-    mediaQueryStores.set(windowObject, windowStores);
-  }
-  let store = windowStores.get(query);
-  if (store === undefined) {
-    let value = windowObject.matchMedia(query);
-    store = {
-      subscribe: (listener: () => void) => {
-        value.addEventListener("change", listener);
-        return () => value.removeEventListener("change", listener);
-      },
-      getSnapshot: () => value.matches,
-    };
-    windowStores.set(query, store);
-  }
-  return store;
-}
-function useMediaQuery__U(
-  windowObject: MediaQueryWindow | null | undefined,
-  query: string,
-): boolean {
-  let store =
-    windowObject === null || windowObject === undefined
-      ? null
-      : getMediaQueryStore(windowObject, query);
-  return reactMediaQuery.useSyncExternalStore(
-    store === null ? subscribeNoop : store.subscribe,
-    store === null ? getFalseSnapshot : store.getSnapshot,
-    getFalseSnapshot,
-  );
-}
 function resolveWindow(
   windowOverride?: MediaQueryWindow,
 ): MediaQueryWindow | undefined {
@@ -585,65 +500,6 @@ function mergeFeatureFlagNames(
   }
   return [...names].sort().join(" ");
 }
-function registerInputDismissalTracking(documentObject?: Document): void {
-  if (
-    documentObject === undefined ||
-    inputDismissalStates.has(documentObject)
-  ) {
-    return;
-  }
-  let inputState = {
-    observedInput: false,
-    lastInputDismissing: false,
-  };
-  inputDismissalStates.set(documentObject, inputState);
-  let eventTarget: Pick<Document, "addEventListener"> =
-    documentObject.defaultView ?? documentObject;
-  eventTarget.addEventListener(
-    "keydown",
-    (keyEvent) => {
-      if (!keyEvent.isTrusted) {
-        return;
-      }
-      inputState.observedInput = true;
-      inputState.lastInputDismissing =
-        !keyEvent.isComposing && dismissalKeys.has(keyEvent.key);
-    },
-    true,
-  );
-  eventTarget.addEventListener(
-    "pointerdown",
-    (pointerEvent) => {
-      if (!pointerEvent.isTrusted) {
-        return;
-      }
-      inputState.observedInput = true;
-      inputState.lastInputDismissing = true;
-    },
-    true,
-  );
-  documentObject.defaultView?.addEventListener("blur", () => {
-    inputState.observedInput = false;
-    inputState.lastInputDismissing = false;
-  });
-}
-function trackInputForElement(element?: Element | null): void {
-  registerInputDismissalTracking(element?.ownerDocument);
-}
-function isInputTriggeredBlur(event: InputFocusEvent): boolean {
-  if (event.relatedTarget !== null && event.relatedTarget !== undefined) {
-    return false;
-  }
-  let ownerDocument = event.target?.ownerDocument ?? undefined,
-    inputState =
-      ownerDocument === undefined || ownerDocument === null
-        ? undefined
-        : inputDismissalStates.get(ownerDocument);
-  if (inputState === undefined || !inputState.observedInput) {
-    return false;
-  }
-  return inputState.lastInputDismissing;
-}
 function runWithTransition<Value>(
   transitionName: string,
   operation: () => Promise<Value>,
@@ -666,57 +522,6 @@ function getResizeObserverConstructor(
   return (
     element?.ownerDocument.defaultView as BrowserWindow | null | undefined
   )?.ResizeObserver;
-}
-function asElement(node: EventTarget | null | undefined): Element | null {
-  if ((node as Node | null | undefined)?.nodeType === 1) {
-    return node as Element;
-  } else {
-    return null;
-  }
-}
-function createRequiredRefCallback<Args extends unknown[], Result>(
-  callbackRef: React.RefObject<(...args: Args) => Result>,
-): (...args: Args) => Result {
-  return (...args: Args): Result => callbackRef.current(...args);
-}
-function createOptionalRefCallback<Args extends unknown[], Result>(
-  callbackRef: React.RefObject<((...args: Args) => Result) | undefined>,
-): (...args: Args) => Result | undefined {
-  return (...args: Args): Result | undefined => callbackRef.current?.(...args);
-}
-function useOptionalEventCallback<Args extends unknown[], Result>(
-  callback: (...args: Args) => Result,
-): (...args: Args) => Result | undefined;
-function useOptionalEventCallback<Args extends unknown[], Result>(
-  callback: ((...args: Args) => Result) | undefined,
-): ((...args: Args) => Result | undefined) | undefined;
-function useOptionalEventCallback<Args extends unknown[], Result>(
-  callback: ((...args: Args) => Result) | undefined,
-): ((...args: Args) => Result | undefined) | undefined {
-  let callbackRef = reactEventCallbacks.useRef(callback);
-  reactEventCallbacks.useInsertionEffect(() => {
-    callbackRef.current = callback;
-  }, [callback]);
-  let [stableCallback] = reactEventCallbacks.useState(() =>
-    createOptionalRefCallback(callbackRef),
-  );
-  if (callback === undefined) {
-    return undefined;
-  } else {
-    return stableCallback;
-  }
-}
-function useEventCallback<Args extends unknown[], Result>(
-  callback: (...args: Args) => Result,
-): (...args: Args) => Result {
-  let callbackRef = reactEventCallbacks.useRef(callback);
-  reactEventCallbacks.useInsertionEffect(() => {
-    callbackRef.current = callback;
-  }, [callback]);
-  let [stableCallback] = reactEventCallbacks.useState(() =>
-    createRequiredRefCallback(callbackRef),
-  );
-  return stableCallback;
 }
 function isEditableElement(element: Element | null | undefined): boolean {
   if (element === null || element === undefined) {
@@ -761,22 +566,16 @@ function isReducedMotion(): boolean {
 }
 export {
   addMediaQueryListener,
-  asElement,
   COARSE_POINTER_QUERY_rG,
   coarsePointerStores,
   createCoarsePointerStore,
   createFontAttributeStore,
-  createOptionalRefCallback,
-  createRequiredRefCallback,
   createSafeMutationObserver,
   createSafeObserver,
   createSafeResizeObserver,
   defaultSheetState,
-  dismissalKeys,
   featureFlagContext,
   getCoarsePointerSnapshot,
-  getFalseSnapshot,
-  getMediaQueryStore,
   getResizeObserverConstructor,
   getUndefinedFontSnapshot,
   initializeAccentColors,
@@ -785,38 +584,27 @@ export {
   initializeDocumentFont,
   initializeElementAccess,
   initializeErrorReporting,
-  initializeEventCallbacks,
   initializeFeatureFlags,
   initializeIconSupport,
-  initializeInputDismissalTracking,
-  initializeIsomorphicLayoutEffect,
-  initializeMediaQueryStores,
   initializeOverlayActions,
   initializeReducedMotion,
   initializeSafeObservers,
   initializeThemeTokenManifest,
   initializeTransitionRunner,
-  inputDismissalStates,
   invokeAndReportError,
   isEditableElement,
-  isInputTriggeredBlur,
   isReducedMotion,
   isSupportedFont,
-  mediaQueryStores,
   mergeFeatureFlagNames,
   notifySubscribers,
   reactFeatureFlags,
   reactAdaptiveSheets,
   reactDocumentFont,
-  reactEventCallbacks,
-  reactIsomorphicLayoutEffect,
-  reactMediaQuery,
   reactOverlayActions,
   reactReducedMotion,
   readDocumentFont,
   REDUCED_MOTION_ATTRIBUTE,
   REDUCED_MOTION_QUERY,
-  registerInputDismissalTracking,
   removeMediaQueryListener,
   reportAsyncError,
   ResetSheetContexts,
@@ -829,19 +617,13 @@ export {
   sheetStateContext,
   subscribeCoarsePointer,
   subscribeFontNoop,
-  subscribeNoop,
   supportedFonts,
   THEME_TOKEN_SCHEMA_DESCRIPTION,
   themeTokenKeys,
   themeTokenManifest,
-  trackInputForElement,
   transitionRunner,
   typographyScaleNames,
   typographyWeightNames,
   useDocumentFont,
-  useEventCallback,
   useFeatureFlagAttribute,
-  useIsomorphicLayoutEffect,
-  useMediaQuery__U,
-  useOptionalEventCallback,
 };

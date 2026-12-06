@@ -43,7 +43,10 @@ import type {
 /** Restored application module; prepare first, initialize in original order. */
 import { baseCombobox, baseContextMenu, baseMenu, basePopover, baseUseRender, cva, initializeNpmDependency, loadJsxNamespace, loadReactDomNamespace, loadReactNamespace } from "../dependencies";
 import { accentColorNames, initializeOnce, toModuleNamespace } from "../module-helpers";
-import { asElement, createSafeMutationObserver, featureFlagContext, getCoarsePointerSnapshot, initializeAccentColors, initializeAdaptiveSheets, initializeCoarsePointerStores, initializeDocumentFont, initializeElementAccess, initializeEventCallbacks, initializeFeatureFlags, initializeInputDismissalTracking, initializeIsomorphicLayoutEffect, initializeReducedMotion, initializeSafeObservers, isEditableElement, isReducedMotion, mergeFeatureFlagNames, registerInputDismissalTracking, ResetSheetContexts, sheetFrameContext, subscribeCoarsePointer, useDocumentFont, useEventCallback, useIsomorphicLayoutEffect, useOptionalEventCallback } from "./foundation";
+import { asElement, useOptionalStableCallback, useStableCallback } from "@minedesign/cds/hooks/stable-callback";
+import { observeDocumentInput } from "@minedesign/cds/dom/input-observation";
+import { useIsomorphicLayoutEffect } from "@minedesign/cds/hooks/layout-effect";
+import { createSafeMutationObserver, featureFlagContext, getCoarsePointerSnapshot, initializeAccentColors, initializeAdaptiveSheets, initializeCoarsePointerStores, initializeDocumentFont, initializeElementAccess, initializeFeatureFlags, initializeReducedMotion, initializeSafeObservers, isEditableElement, isReducedMotion, mergeFeatureFlagNames, ResetSheetContexts, sheetFrameContext, subscribeCoarsePointer, useDocumentFont, useFeatureFlagAttribute } from "./foundation";
 import { LinkRouterContext, useLinkRouter } from "@minedesign/cds/links";
 import { blurWithSafeRelatedTarget, cn, CollisionPaddingProvider, elevationSurfaceNames, getOverlayOwnerAncestors, getSurfaceClasses, initializeClassNames, initializeCollisionPadding, initializeExperimentalTheme, initializeKeyboardContextMenuFocus, initializeLayers, initializeMenuContexts, initializeMenuScrollContent, initializeMergedRefs, initializePortalRoot, initializeSafeBlur, initializeSurfaces, initializeTextEntrySelector, initializeTranslations, layerBaseContext, menuRootIdentityContext, MenuScrollContent, PortalRoot, registerOverlayOwner, TEXT_ENTRY_SELECTOR, themeStoreContext, translationContext, useDefaultOverlayLayer, useExperimentalThemeStore, useKeyboardContextMenuInitialFocus, useMergedRefs } from "./interactions";
 
@@ -202,7 +205,6 @@ var reactClickToFocus: typeof React;
 var INTERACTIVE_CLICK_TARGET_SELECTOR: string;
 const initializeClickToFocus: () => void = initializeOnce(() => {
       initializeTextEntrySelector();
-      initializeEventCallbacks();
       reactClickToFocus = toModuleNamespace(
         loadReactNamespace(),
         1,
@@ -309,8 +311,6 @@ var MenuOpenerProvider: React.Provider<
   React.RefObject<HTMLElement | null> | undefined
 >;
 const initializeMenuOpener: () => void = initializeOnce(() => {
-  initializeIsomorphicLayoutEffect();
-  initializeEventCallbacks();
   initializeOverlayOwners();
   reactMenuOpener = toModuleNamespace(
     loadReactNamespace(),
@@ -407,10 +407,8 @@ var inertExcludedTags: Set<string>;
 const MODAL_INERT_LIVE_REGION_SELECTOR: string = '[aria-live]:not([aria-live="off"]), [role="status"], [role="alert"], [role="log"], [data-cds="Toast"]';
 var modalInertRefCounts: Layers.InertRefCounts;
 const initializeModalPortalInert: () => void = initializeOnce(() => {
-  initializeIsomorphicLayoutEffect();
   initializeCdsRoot();
   initializeModalReleasePlatform();
-  initializeEventCallbacks();
   initializeReducedMotion();
   reactModalPortalInert = toModuleNamespace(
     loadReactNamespace(),
@@ -480,8 +478,6 @@ const initializeCdsRoot: () => void = initializeOnce(() => {
       initializeSafeObservers();
       initializeDocumentFont();
       initializeFeatureFlags();
-      initializeInputDismissalTracking();
-      initializeIsomorphicLayoutEffect();
       initializeExperimentalTheme();
       initializeClassNames();
       initializeTranslations();
@@ -947,8 +943,8 @@ function useClickToFocus(
       readOnly = false,
       shouldIgnoreTarget: shouldIgnoreTarget,
     } = options,
-    focusCallback = useOptionalEventCallback(focus),
-    ignoreTargetCallback = useOptionalEventCallback(
+    focusCallback = useOptionalStableCallback(focus),
+    ignoreTargetCallback = useOptionalStableCallback(
       shouldIgnoreTarget,
     );
   return {
@@ -1516,7 +1512,7 @@ function useTrackedMenuTrigger(
   let triggerRef = reactMenuOpener.useRef<HTMLElement | null>(null);
   return {
     triggerRef: triggerRef,
-    onOpenChange: useEventCallback(
+    onOpenChange: useStableCallback(
       (
         nextOpen: boolean,
         changeDetails: import("@base-ui/react/menu").Menu.Root.ChangeEventDetails,
@@ -1800,7 +1796,7 @@ function useModalPortalInert({
   liftOnClose: liftOnClose,
 }: Layers.ModalPortalInertOptions): () => void {
   let value = useRootWindow(),
-    getReleaseTiming = useOptionalEventCallback(liftOnClose),
+    getReleaseTiming = useOptionalStableCallback(liftOnClose),
     ref = reactModalPortalInert.useRef<(() => void) | null>(null),
     finishDeferredReleaseRef = reactModalPortalInert.useRef<(() => void) | null>(null);
   useIsomorphicLayoutEffect(() => {
@@ -2353,7 +2349,7 @@ function CdsRoot({
     });
   }
   useIsomorphicLayoutEffect(() => {
-    registerInputDismissalTracking(
+    observeDocumentInput(
       elementRef.current?.ownerDocument,
     );
   }, []);

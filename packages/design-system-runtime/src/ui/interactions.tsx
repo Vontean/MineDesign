@@ -21,7 +21,10 @@ import {
 } from "@minedesign/cds/components/lucide-icons";
 import { clsx, extendTailwindMerge, initializeNpmDependency, loadJsxNamespace, loadReactNamespace, validators } from "../dependencies";
 import { initializeOnce, toModuleNamespace } from "../module-helpers";
-import { asElement, createSafeMutationObserver, initializeDocumentFont, initializeElementAccess, initializeEventCallbacks, initializeFeatureFlags, initializeInputDismissalTracking, initializeIsomorphicLayoutEffect, initializeSafeObservers, initializeThemeTokenManifest, SHEET_SCROLL_ATTRIBUTE, themeTokenManifest, trackInputForElement, useDocumentFont, useEventCallback, useFeatureFlagAttribute, useIsomorphicLayoutEffect } from "./foundation";
+import { asElement, useStableCallback } from "@minedesign/cds/hooks/stable-callback";
+import { ensureDocumentInputObserver } from "@minedesign/cds/dom/input-observation";
+import { useIsomorphicLayoutEffect } from "@minedesign/cds/hooks/layout-effect";
+import { createSafeMutationObserver, initializeDocumentFont, initializeElementAccess, initializeFeatureFlags, initializeSafeObservers, initializeThemeTokenManifest, SHEET_SCROLL_ATTRIBUTE, themeTokenManifest, useDocumentFont, useFeatureFlagAttribute } from "./foundation";
 import { getControlSizeAttributes, getMonospaceOverrideStyle, getSurfaceBackgroundStyle, initializeCdsRoot, isPortalRootContext, MAX_OVERLAY_OWNER_DEPTH, overlayOwnerResolvers, portalDensityContext, surfaceBackgroundContext, useColorMode, useDensity, useFont, useMonospaceFont, usePageBackground, usePlatform, useRootElement, useRootWindow, useSurfaceBackground } from "./overlays";
 
 var classMergeThemeKeys: D.ThemeTokenManifest["themeKeys"];
@@ -239,7 +242,6 @@ const initializeLayers: () => void = initializeOnce(() => {
 });
 var reactMergedRefs: typeof React;
 const initializeMergedRefs: () => void = initializeOnce(() => {
-  initializeEventCallbacks();
   reactMergedRefs = toModuleNamespace(
     loadReactNamespace(),
     1,
@@ -279,7 +281,6 @@ var themeStoreContext: React.Context<I.ThemeStore | undefined>;
 var defaultThemeStore: I.ThemeStore;
 var reportedThemeErrors: Set<string>;
 const initializeExperimentalTheme: () => void = initializeOnce(() => {
-  initializeIsomorphicLayoutEffect();
   reactExperimentalTheme = toModuleNamespace(
     loadReactNamespace(),
     1,
@@ -357,7 +358,6 @@ var jsxPortalRoot: typeof import("react/jsx-runtime");
 const initializePortalRoot: () => void = initializeOnce(() => {
   initializeDocumentFont();
   initializeFeatureFlags();
-  initializeInputDismissalTracking();
   initializeExperimentalTheme();
   initializeClassNames();
   initializeCdsRoot();
@@ -957,7 +957,6 @@ const subscribeInsetNoop: (listener: () => void) => () => void = () => () => {
 var collisionPaddingContext: React.Context<I.CollisionPaddingContext | null>;
 const initializeCollisionPadding: () => void = initializeOnce(() => {
   initializeSafeObservers();
-  initializeIsomorphicLayoutEffect();
   initializeCdsRoot();
   reactCollisionPadding = toModuleNamespace(
     loadReactNamespace(),
@@ -1271,8 +1270,8 @@ function useStableMergedRef<Value>(
   firstRef: React.RefCallback<Value>,
   secondRef?: CallbackRef<Value>,
 ): React.RefCallback<Value> {
-  let stableFirstRef: React.RefCallback<Value> = useEventCallback(firstRef);
-  return useEventCallback((node: Value | null) =>
+  let stableFirstRef: React.RefCallback<Value> = useStableCallback(firstRef);
+  return useStableCallback((node: Value | null) =>
     mergeRefs(stableFirstRef, secondRef)(node),
   );
 }
@@ -1622,7 +1621,7 @@ function PortalRoot({
 }: I.PortalRootProps) {
   useUiLocale();
   let value = useCloseOnActivityHideRef(closeOnActivityHide),
-    portalRef = useMergedRefs(trackInputForElement, value),
+    portalRef = useMergedRefs(ensureDocumentInputObserver, value),
     inheritedDensity = useDensity(),
     resolvedDensity = density ?? inheritedDensity,
     colorMode: "light" | "dark" | undefined = useColorMode(),
