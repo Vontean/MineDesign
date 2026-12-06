@@ -98,6 +98,7 @@ import { installEditorModelFileEchoes } from "./editor/model/file-echoes";
 import { installEditorModelThreeWayMerge } from "./editor/model/three-way-merge";
 import { installEditorModelModelState } from "./editor/model/model-state";
 import { installEditorTextTypingTarget } from "./editor/text/typing-target";
+import { installEditorInsertElementKinds } from "./editor/insert/element-kinds";
 import { installCanvasWorkingLabelAnimation } from "./canvas/working-label-animation";
 import { installPlatformClaudeActivity } from "./platform/claude-activity";
 import { installCanvasWorkingState } from "./canvas/working-state";
@@ -346,6 +347,7 @@ export function createDesignRuntime(
     installEditorModelThreeWayMerge(),
     installEditorModelModelState(),
     installEditorTextTypingTarget(),
+    installEditorInsertElementKinds(),
     installCanvasWorkingLabelAnimation(),
     installPlatformClaudeActivity(),
     installCanvasWorkingState(),
