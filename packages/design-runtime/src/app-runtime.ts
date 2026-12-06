@@ -15,7 +15,6 @@ import { installCdsOverlaysImperativeHandle } from "./cds/overlays/imperative-ha
 import { installCdsDomInert } from "./cds/dom/inert";
 import { installCdsSheetsPopupStack } from "./cds/sheets/popup-stack";
 import { installCdsPlatformReducedMotion } from "./cds/platform/reduced-motion";
-import { installCdsSheetsStyles } from "./cds/sheets/styles";
 import { installCdsSheetsChrome } from "./cds/sheets/chrome";
 import { installCdsOverlaysLayers } from "./cds/overlays/layers";
 import { installCdsDomRefComposition } from "./cds/dom/ref-composition";
@@ -463,7 +462,6 @@ export function createDesignRuntime(
     installCdsDomInert(),
     installCdsSheetsPopupStack(),
     installCdsPlatformReducedMotion(),
-    installCdsSheetsStyles(),
     installCdsSheetsChrome(),
     installCdsOverlaysLayers(),
     installCdsDomRefComposition(),
