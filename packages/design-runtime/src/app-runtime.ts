@@ -147,7 +147,6 @@ import { installEditorEventsRuntime } from "./editor/events/runtime";
 import { installEditorModelFileEchoes } from "./editor/model/file-echoes";
 import { installEditorModelThreeWayMerge } from "./editor/model/three-way-merge";
 import { installEditorModelModelState } from "./editor/model/model-state";
-import { installEditorTextDeferredInput } from "./editor/text/deferred-input";
 import { installEditorTextTypingTarget } from "./editor/text/typing-target";
 import { installEditorInsertFileDrops } from "./editor/insert/file-drops";
 import { installEditorClipboardHtmlPlacement } from "./editor/clipboard/html-placement";
@@ -231,7 +230,6 @@ import { installEditorSessionStripPopups } from "./editor/session-strip/popups";
 import { installEditorSessionStripText } from "./editor/session-strip/text";
 import { installEditorTypographySpacing } from "./editor/typography/spacing";
 import { installEditorTypographyStyleSelect } from "./editor/typography/style-select";
-import { installEditorTextListState } from "./editor/text/list-state";
 import { installEditorTypographyMetrics } from "./editor/typography/metrics";
 import { installEditorTypographySessionModel } from "./editor/typography/session-model";
 import { installEditorSessionTouchAndHistory } from "./editor/session/touch-and-history";
@@ -509,7 +507,6 @@ export function createDesignRuntime(
     installEditorModelFileEchoes(),
     installEditorModelThreeWayMerge(),
     installEditorModelModelState(),
-    installEditorTextDeferredInput(),
     installEditorTextTypingTarget(),
     installEditorInsertFileDrops(),
     installEditorClipboardHtmlPlacement(),
@@ -593,7 +590,6 @@ export function createDesignRuntime(
     installEditorSessionStripText(),
     installEditorTypographySpacing(),
     installEditorTypographyStyleSelect(),
-    installEditorTextListState(),
     installEditorTypographyMetrics(),
     installEditorTypographySessionModel(),
     installEditorSessionTouchAndHistory(),
