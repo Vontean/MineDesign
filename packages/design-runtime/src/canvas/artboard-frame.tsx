@@ -223,7 +223,8 @@ function ArtboardSelectionChrome({
           {spacingEditable && reactCanvasShape.createElement(SpacingMeasureLayer, {
             measure: selectionChrome.measure,
             scale,
-            onCommit: onSpacingCommit,
+            // 保持原实现：没有 onCommit 时提交会与原来一样抛错。
+          onCommit: onSpacingCommit!,
             onFocusTarget: onSpacingFocusTarget,
             onRemeasure: onSpacingRemeasure,
           })}
@@ -348,7 +349,7 @@ export function installCanvasArtboardFrame(): () => void {
           onPlaceHandled: onPlaceHandled,
         } = props,
         showInlineTweakControls = false;
-      const mediaSinkRef = (0, reactCanvasShape.useRef)(null);
+      const mediaSinkRef: { current: ((chrome: SelectionChrome | null) => void) | null } = (0, reactCanvasShape.useRef)(null);
       const activeMediaRef = (0, reactCanvasShape.useRef)(null);
       const {
         iframeRef, srcdoc, readyGeneration, displayedGeneration, frameReady, scheduledToBoot,
@@ -489,7 +490,7 @@ export function installCanvasArtboardFrame(): () => void {
           [artboardComponentId, previewFile],
         ),
         readAttributes = (0, reactCanvasShape.useCallback)(
-          (componentName: string, attributeOptions: unknown) => {
+          (componentName: string, attributeOptions: number) => {
             let componentState = resolveComponentState(componentName);
             return !componentState || !componentState.model.element(attributeOptions)
               ? null
@@ -498,9 +499,10 @@ export function installCanvasArtboardFrame(): () => void {
           [resolveComponentState],
         ),
         listKindOf = (0, reactCanvasShape.useCallback)(
-          (componentName: string) =>
+          (componentName: number) =>
             getTextListKind(
-              resolveComponentState(artboardComponentId)?.model.element(componentName),
+              // 保持原实现：元素缺失时与原来一样在读取标签名时抛错。
+              resolveComponentState(artboardComponentId)?.model.element(componentName)!,
             ),
           [resolveComponentState, artboardComponentId],
         ),
@@ -510,7 +512,7 @@ export function installCanvasArtboardFrame(): () => void {
           },
           [artboardComponentId],
         ),
-        outlineRef = (0, reactCanvasShape.useRef)(null),
+        outlineRef: { current: Promise<unknown> | null } = (0, reactCanvasShape.useRef)(null),
         ensureOutline = (0,
         reactCanvasShape.useCallback)(() => {
           let activeOutline = outlineRef.current;
@@ -528,7 +530,7 @@ export function installCanvasArtboardFrame(): () => void {
           return componentState;
         }, [artboardComponentId]),
         readInlineStyle = (0, reactCanvasShape.useCallback)(
-          (componentName: string, styleName: string, styleContext: unknown) => {
+          (componentName: string, styleName: number, styleContext: string) => {
             let componentState = resolveComponentState(componentName);
             return !componentState || !componentState.model.element(styleName)
               ? null

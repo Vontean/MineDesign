@@ -19,6 +19,7 @@ import {
   recordSessionLoadStart,
   textEditHistoryEpoch,
   updateTextEditHistoryCounts,
+  type TextEditHistoryCounts,
 } from "../working-state";
 
 type Ref<T> = { current: T };
@@ -242,7 +243,8 @@ export function useCanvasHistoryTransactions(options: HistoryTransactionOptions)
     openTextEdit !== null &&
       input === focusedFile.current &&
       !flushPending.current &&
-      updateTextEditHistoryCounts(openTextEdit, mode);
+      // 断言依据：文字编辑引用里存的就是带计数的编辑记录。
+      updateTextEditHistoryCounts(openTextEdit as TextEditHistoryCounts, mode);
   }, []);
   const handleHistoryPush = useCallback((input: string) => {
     updateTextHistory(input, "push");

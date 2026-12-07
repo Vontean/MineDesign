@@ -32,7 +32,7 @@ export interface DetachModel {
   isUneditable(tid: Tid): boolean;
   isLoopDriven(tid: Tid): boolean;
   inlineStyleAttr(tid: Tid): string;
-  attributes(tid: Tid): Record<string, string>;
+  attributes(tid: Tid): Record<string, string | undefined>;
   childTids(tid: Tid | null): Tid[];
   element(tid: Tid): Element | null | undefined;
   parentTid(tid: Tid): Tid | null | undefined;
@@ -101,7 +101,8 @@ export function detachComponentRefusal(model: DetachModel, tid: Tid): string | u
         !positionStyleProps.has(declaration.prop) && (declaration.prop + declaration.value).includes("{{"),
     ) ||
     /(^|;)\s*\{\{[^:;]*\}\}\s*(;|$)/.test(model.inlineStyleAttr(tid)) ||
-    Object.values(model.attributes(tid)).some((attributeValue) => parseDetachablePropValue(attributeValue) === undefined)
+    // 保持原实现：属性值缺失时与原来一样在 match 处抛错。
+    Object.values(model.attributes(tid)).some((attributeValue) => parseDetachablePropValue(attributeValue!) === undefined)
   )
     return takesValuesMessage();
   if (model.childTids(tid).length > 0 || (model.element(tid)?.textContent ?? "").trim() !== "")
@@ -138,11 +139,12 @@ export function importedComponentName(attributes: { name?: string; component?: s
 }
 
 /** 把实例上的属性转成 prop 值（属性名从 kebab 转 camel），跳过保留属性与不能内联的值。 */
-export function detachableComponentProps(attributes: Record<string, string>): Record<string, unknown> {
+export function detachableComponentProps(attributes: Record<string, string | undefined>): Record<string, unknown> {
   const props: Record<string, unknown> = {};
   for (const [name, raw] of Object.entries(attributes)) {
     if (reservedAttributePattern.test(name)) continue;
-    const value = parseDetachablePropValue(raw);
+    // 保持原实现：属性值缺失时与原来一样在 match 处抛错。
+    const value = parseDetachablePropValue(raw!);
     if (value !== undefined) props[kebabToCamel(name)] = value;
   }
   return props;

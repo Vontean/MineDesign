@@ -87,7 +87,6 @@ type CanvasLayerAnnotation = Omit<CanvasAnnotation, "kind"> & {
   h?: number;
   css?: Record<string, unknown>;
   video?: unknown;
-  [key: string]: unknown;
 };
 import type { RuntimeAssets } from "../preview/runtime-loading";
 import type { ProjectFiles } from "../preview/asset-rewriting";
@@ -210,10 +209,10 @@ interface CanvasInteractionLayerProps {
   onArtboardReady: (...args: unknown[]) => unknown;
   dsVarNames: string[] | undefined;
   onDefinedVars: (...args: unknown[]) => unknown;
-  onArtboardProblems: (...args: unknown[]) => unknown;
+  onArtboardProblems: (file: string, messages: string[]) => unknown;
   artboardProblems: SlotHeader["artboardProblems"];
-  onShowProblems: (...args: unknown[]) => unknown;
-  artboardNotice: ((file: string) => string | null) | null;
+  onShowProblems: (file: string) => unknown;
+  artboardNotice: ((file: string) => ReactNode) | null;
   onHandle: (...args: unknown[]) => unknown;
   onPreviewDropNotice: (file: string, video: boolean) => void;
   onDuplicateObjects: SlotGestures["onDuplicateObjects"];

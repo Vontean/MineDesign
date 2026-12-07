@@ -47,6 +47,7 @@ import { isInteractivePreviewTarget, withClosedPreview } from "./preview-navigat
 import { isArtboardInViewport, sameViewport, ViewportContext, ViewportScale } from "./viewport-store";
 import { afterNextPaint, boardSelectionKey, canApplyTextEditHistory, canNavigateSelection, travelCommitTimeoutMs, CanvasWorkingStateContext, CanvasWorkingStateHandler, isTextEditHistoryKind, CanvasWorkingStateJoin, releaseGuardMs, CanvasWorkingStatePrint, CanvasWorkingStateReplace, CanvasWorkingStateWidth, createDropGhost, handleInlineUndoKey, imageHeaderDimensions, isSessionCancelMessage, isSvgFile, keyboardNudgeDelta, markDropPerformance, nudgeCanvasObjects, pngPhysicalDimensions, positionedVideoHtml, previewImageFile, rasterImageDimensions, reduceSessionCancellation, sameSelectedObjectFiles, sameSelectionStructure, selectionAfterElementEdits, selectionNavigationScope, sessionAllowsMutation, stepInlineHistory, updateTextEditHistoryCounts, uploadDesignFile, uploadDesignVideo, useCanvasWorkingState as R_useCanvasWorkingState, videoFileTitle } from "./working-state";
 import { CanvasZoomControl } from "./zoom";
+import type { CancelEvent } from "./working-state";
 import { Button } from "@minedesign/cds/button/button";
 import { Icon } from "@minedesign/cds/components/icon";
 import { MenuMenuAssignValue } from "@minedesign/cds/menu/menu";
@@ -677,7 +678,8 @@ function DesignCanvas({
           activeElement = (document).activeElement,
           cancellationResult = reduceSessionCancellation(
             selectionAnchor,
-            selectionToCancel,
+            // 断言依据：取消回调收到的是带 type、file、key 的取消事件。
+            selectionToCancel as CancelEvent,
             {
               now: Date.now(),
               focusedFile: focusedFileRef.current,
@@ -2797,7 +2799,7 @@ function DesignCanvas({
       (document).removeEventListener("keydown", handleCanvasHistoryKey, true);
   }, [showDragToast]);
   let canvasUndoRef = (0, React.useRef)(null),
-    runCanvasHistoryAction = (input: string, options: unknown) => {
+    runCanvasHistoryAction = (input: string, options: () => void) => {
       stepInlineHistory({
         blocked: () =>
           (inlineHistoryRef.current?.busy() ?? false) || selectionCommandEpochRef.current > 0,

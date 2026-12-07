@@ -1,86 +1,89 @@
 import { useUiLocale } from '../ui-locale.ts';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
+import type { CSSProperties, ReactElement, ReactNode } from "react";
 import { load_react_jsx_runtime } from "../dependencies";
 import { joinClassNames } from "../editor/chrome/overlay-state";
 import { B6b0a7Value, defaultAnnotationStrokeColor } from "../editor/media/video-playback";
 import { NotesLinkEditingGrayRedOrangeConfig, noteFillColors as shapeFillColors } from "../editor/notes/link-editing";
-import { toModuleNamespace } from "../module-helpers";
+import { toModuleNamespace, type ModuleNamespace } from "../module-helpers";
+import type { AnnotationCss } from "../contracts/canvas";
 
-var jsxCanvasAnnotationShapeStyle: Dynamic;
-var annotationStrokeWidth: Dynamic;
-var CanvasAnnotationShapeStyleLineArrowPenConfig: Dynamic;
-var getAnnotationStrokeWidth: Dynamic;
-var CanvasAnnotationShapeStyleReplace: Dynamic;
-var CanvasAnnotationShapeStyleBorderTopLeftRadiusBorderTopRightRadiusBorderBottomRightRadiusValues: Dynamic;
-var CanvasAnnotationShapeStyleBorderTopWidthBorderRightWidthBorderBottomWidthValues: Dynamic;
-var annotationColor: Dynamic;
-var CanvasAnnotationShapeStyleConstant: Dynamic;
-var defaultArrowStrokeWidth: Dynamic;
-var svgOverflowPadding: Dynamic;
-var CanvasAnnotationShapeStyleMatches: Dynamic;
-function annotationEffectsCss(css?: Dynamic): Dynamic {
-  let effects: Dynamic = {};
+var jsxCanvasAnnotationShapeStyle: ModuleNamespace<typeof import("react/jsx-runtime")>;
+var annotationStrokeWidth: (css: AnnotationCss | undefined, defaultWidth: number) => number;
+var CanvasAnnotationShapeStyleLineArrowPenConfig: Record<string, number>;
+var getAnnotationStrokeWidth: (source: { css?: AnnotationCss; kind?: string }) => number;
+var CanvasAnnotationShapeStyleReplace: (cssName: string) => string;
+var CanvasAnnotationShapeStyleBorderTopLeftRadiusBorderTopRightRadiusBorderBottomRightRadiusValues: string[];
+var CanvasAnnotationShapeStyleBorderTopWidthBorderRightWidthBorderBottomWidthValues: string[];
+var annotationColor: (shapeKind?: string, colorName?: string) => string;
+var CanvasAnnotationShapeStyleConstant: number;
+var defaultArrowStrokeWidth: number;
+var svgOverflowPadding: number;
+var CanvasAnnotationShapeStyleMatches: () => boolean;
+function annotationEffectsCss(css?: AnnotationCss): CSSProperties {
+  let effects: Record<string, string> = {};
   for (let effectProperty of [
     "opacity",
     "box-shadow",
     "filter",
     "backdrop-filter",
-  ] as Dynamic)
+  ])
     css?.[effectProperty] !== undefined &&
       (effects[
         effectProperty.replace(
           /-([a-z])/g,
-          (match?: Dynamic, letter?: Dynamic): Dynamic =>
+          (match: string, letter: string): string =>
             letter.toUpperCase(),
         )
-      ] = css[effectProperty]);
-  return effects;
+      // 前面的条件已确认该属性存在。
+      ] = css[effectProperty]!);
+  // 断言依据：只写入上面四个 CSS 属性，键与值都来自标注的 CSS 白名单。
+  return effects as CSSProperties;
 }
-function annotationCssStyle(css: Dynamic = {}): Dynamic {
-  let style: Dynamic = {};
-  for (let [cssName, cssValue] of Object.entries(css) as Dynamic)
+function annotationCssStyle(css: AnnotationCss = {}): CSSProperties {
+  let style: Record<string, string> = {};
+  for (let [cssName, cssValue] of Object.entries(css))
     cssValue !== undefined &&
       (style[CanvasAnnotationShapeStyleReplace(cssName)] = cssValue);
-  let hasBorderWidth: Dynamic = [
+  let hasBorderWidth: boolean = [
     "border-width",
     "border-top-width",
     "border-right-width",
     "border-bottom-width",
     "border-left-width",
-  ].some((borderProperty?: Dynamic): Dynamic => css[borderProperty] !== undefined);
+  ].some((borderProperty: string): boolean => css[borderProperty] !== undefined);
   style.borderStyle ??= hasBorderWidth ? "solid" : "none";
-  return style;
+  // 断言依据：属性名来自标注的 CSS 白名单，值为字符串。
+  return style as CSSProperties;
 }
 function annotationFillDefaults(
-  css: Dynamic = {},
-  background?: Dynamic,
-  useDefaultRadius?: Dynamic,
-): Dynamic {
-  let fillStyle: Dynamic = {};
+  css: AnnotationCss = {},
+  background: string,
+  useDefaultRadius?: boolean,
+): CSSProperties {
+  let fillStyle: Record<string, string | number> = {};
   css["background-color"] === undefined && (fillStyle.background = background);
   if (
     useDefaultRadius ||
     CanvasAnnotationShapeStyleBorderTopLeftRadiusBorderTopRightRadiusBorderBottomRightRadiusValues.every(
-      (radiusProperty?: Dynamic): Dynamic => css[radiusProperty] === undefined,
+      (radiusProperty: string): boolean => css[radiusProperty] === undefined,
     )
   )
     fillStyle.borderRadius = 8;
   else if (css["border-radius"] === undefined)
-    for (let radiusProperty of CanvasAnnotationShapeStyleBorderTopLeftRadiusBorderTopRightRadiusBorderBottomRightRadiusValues as Dynamic)
+    for (let radiusProperty of CanvasAnnotationShapeStyleBorderTopLeftRadiusBorderTopRightRadiusBorderBottomRightRadiusValues)
       css[radiusProperty] === undefined &&
         (fillStyle[CanvasAnnotationShapeStyleReplace(radiusProperty)] = 8);
-  return fillStyle;
+  // 断言依据：只写入 background、borderRadius 与四角圆角，值为字符串或数字。
+  return fillStyle as CSSProperties;
 }
 function annotationFillSignature(
-  css: Dynamic = {},
-  isOval?: Dynamic,
-): Dynamic {
-  let joinIfDefined: Dynamic = (firstPart?: Dynamic, otherParts?: Dynamic): Dynamic =>
+  css: AnnotationCss = {},
+  isOval?: boolean,
+): string {
+  let joinIfDefined: (firstPart: string | undefined, otherParts: (string | undefined)[]) => string = (firstPart: string | undefined, otherParts: (string | undefined)[]): string =>
     firstPart !== undefined &&
-    otherParts.some((part?: Dynamic): Dynamic => part !== undefined)
+    otherParts.some((part: string | undefined): boolean => part !== undefined)
       ? [firstPart, ...otherParts].join(" ")
       : "";
   return [
@@ -88,16 +91,23 @@ function annotationFillSignature(
     joinIfDefined(
       isOval ? "50%" : css["border-radius"],
       CanvasAnnotationShapeStyleBorderTopLeftRadiusBorderTopRightRadiusBorderBottomRightRadiusValues.map(
-        (radiusProperty?: Dynamic): Dynamic => css[radiusProperty],
+        (radiusProperty: string): string | undefined => css[radiusProperty],
       ),
     ),
     joinIfDefined(
       css["border-width"],
       CanvasAnnotationShapeStyleBorderTopWidthBorderRightWidthBorderBottomWidthValues.map(
-        (widthProperty?: Dynamic): Dynamic => css[widthProperty],
+        (widthProperty: string): string | undefined => css[widthProperty],
       ),
     ),
   ].join("/");
+}
+interface AnnotationShapeBodyProps {
+  on: boolean;
+  id: string;
+  css?: AnnotationCss;
+  mirror?: CSSProperties;
+  children?: ReactNode;
 }
 function AnnotationShapeBody({
   on: on,
@@ -105,7 +115,7 @@ function AnnotationShapeBody({
   css: css,
   mirror: mirror,
   children: children,
-}: Dynamic): Dynamic {
+}: AnnotationShapeBodyProps): ReactElement {
   useUiLocale();
   return (
     <div
@@ -127,10 +137,10 @@ function AnnotationShapeBody({
     </div>
   );
 }
-function annotationPathViewBox(pathData?: Dynamic): Dynamic {
-  let numbers: Dynamic = pathData.match(/-?\d+(\.\d+)?/g)?.map(Number) ?? [],
-    [maxX, maxY]: Dynamic = [1, 1];
-  for (let index: Dynamic = 0; index + 1 < numbers.length; index += 2)
+function annotationPathViewBox(pathData: string): { w: number; h: number } {
+  let numbers: number[] = pathData.match(/-?\d+(\.\d+)?/g)?.map(Number) ?? [],
+    [maxX, maxY]: [number, number] = [1, 1];
+  for (let index: number = 0; index + 1 < numbers.length; index += 2)
     [maxX, maxY] = [
       Math.max(maxX, numbers[index]),
       Math.max(maxY, numbers[index + 1]),
@@ -166,8 +176,8 @@ export function installCanvasAnnotationShapeStyle(): () => void {
       load_react_jsx_runtime(),
       1,
     );
-    annotationStrokeWidth = (css?: Dynamic, defaultWidth?: Dynamic): Dynamic => {
-      let strokeWidth: Dynamic = parseFloat(css?.["stroke-width"] ?? "");
+    annotationStrokeWidth = (css: AnnotationCss | undefined, defaultWidth: number): number => {
+      let strokeWidth: number = parseFloat(css?.["stroke-width"] ?? "");
       return Number.isFinite(strokeWidth) && strokeWidth >= 0 ? strokeWidth : defaultWidth;
     };
     CanvasAnnotationShapeStyleLineArrowPenConfig = {
@@ -175,15 +185,16 @@ export function installCanvasAnnotationShapeStyle(): () => void {
       arrow: 4,
       pen: 2,
     };
-    getAnnotationStrokeWidth = (source?: Dynamic): Dynamic =>
+    getAnnotationStrokeWidth = (source: { css?: AnnotationCss; kind?: string }): number =>
       annotationStrokeWidth(
         source.css,
-        CanvasAnnotationShapeStyleLineArrowPenConfig[source.kind],
+        // kind 缺省时与原实现一样按 "undefined" 键读取，结果为 undefined。
+        CanvasAnnotationShapeStyleLineArrowPenConfig[source.kind as string],
       );
-    CanvasAnnotationShapeStyleReplace = (cssName?: Dynamic): Dynamic =>
+    CanvasAnnotationShapeStyleReplace = (cssName: string): string =>
       cssName.replace(
         /-([a-z])/g,
-        (match?: Dynamic, letter?: Dynamic): Dynamic => letter.toUpperCase(),
+        (_match: string, letter: string): string => letter.toUpperCase(),
       );
     CanvasAnnotationShapeStyleBorderTopLeftRadiusBorderTopRightRadiusBorderBottomRightRadiusValues =
       [
@@ -199,18 +210,20 @@ export function installCanvasAnnotationShapeStyle(): () => void {
         "border-bottom-width",
         "border-left-width",
       ];
-    annotationColor = (shapeKind?: Dynamic, colorName?: Dynamic): Dynamic =>
+    annotationColor = (shapeKind?: string, colorName?: string): string =>
       shapeKind === "rect" || shapeKind === "oval"
         ? colorName === "default"
           ? B6b0a7Value
-          : shapeFillColors[colorName]
+          // colorName 缺省时与原实现一样按 "undefined" 键读取，结果为 undefined。
+          : shapeFillColors[colorName as string]
         : colorName === "default"
           ? defaultAnnotationStrokeColor
-          : NotesLinkEditingGrayRedOrangeConfig[colorName];
+          // 同上：colorName 缺省时读取结果为 undefined。
+          : NotesLinkEditingGrayRedOrangeConfig[colorName as string];
     CanvasAnnotationShapeStyleConstant = 2;
     defaultArrowStrokeWidth = 4;
     svgOverflowPadding = 16;
-    CanvasAnnotationShapeStyleMatches = (): Dynamic =>
+    CanvasAnnotationShapeStyleMatches = (): boolean =>
       typeof matchMedia == "function" &&
       matchMedia("(prefers-reduced-motion: reduce)").matches;
   };

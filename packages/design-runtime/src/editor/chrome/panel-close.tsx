@@ -8,7 +8,8 @@ var reactChromePanelClose: typeof import("react") & { default: typeof import("re
 var jsxChromePanelClose: typeof import("react/jsx-runtime") & { default: typeof import("react/jsx-runtime") };
 const ChromePanelCloseClassNames = "[&_[role=radio]]:px-0 [&_[role=radio]]:min-w-[calc(var(--cds-h-control)_-_2px)]";
 const compactSegmentedControlClassName = "[&_[data-cds=SegmentedControl]]:gap-0 [&_[data-cds=SegmentedControl]]:p-0 [&_[role=radio]]:px-0 [&_[role=radio]]:min-w-[var(--cds-h-control)]";
-function usePanelClose(isOpen: boolean, isOpenNowCheck?: () => boolean) {
+// 只判断真假：调用方传的是当前对话对象（有对象即打开）。
+function usePanelClose(isOpen: unknown, isOpenNowCheck?: () => boolean) {
   let latestStateRef = (0, reactChromeResizeGrip.useRef)({
     open: isOpen,
     isOpenNow: isOpenNowCheck,

@@ -1,23 +1,38 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../ui-locale.ts';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
+import type { CSSProperties, MemoExoticComponent, ReactElement } from "react";
 import { useViewportStore } from "./viewport-store";
 import { load_react, load_react_jsx_runtime } from "../dependencies";
-import { toModuleNamespace } from "../module-helpers";
+import { toModuleNamespace, type ModuleNamespace } from "../module-helpers";
 import { sanitizeCssColor } from "../platform/css-sanitization";
-import { resolveArtboardGuide } from "../platform/file-content";
+import { resolveArtboardGuide, type ResolvedArtboardGuide } from "../platform/file-content";
+import type { LayoutGuide } from "../contracts/canvas";
 
-var react__kt: Dynamic;
-var jsx_MN: Dynamic;
-var ArtboardLayoutGuides: Dynamic;
-function SquareGridGuide({ size: size, color: color }: Dynamic): Dynamic {
+var react__kt: ModuleNamespace<typeof import("react")>;
+var jsx_MN: ModuleNamespace<typeof import("react/jsx-runtime")>;
+var ArtboardLayoutGuides: MemoExoticComponent<(props: ArtboardLayoutGuidesProps) => ReactElement>;
+interface ArtboardLayoutGuidesProps {
+  guides: LayoutGuide[];
+  w: number;
+  h: number;
+}
+/** resolveArtboardGuide 补齐后的轨道参考线：分支里这些字段都是数字。 */
+interface ResolvedTrackGuide extends ResolvedArtboardGuide {
+  count: number;
+  gutter: number;
+  margin: number;
+  offset: number;
+}
+interface SquareGridGuideProps {
+  size: number;
+  color: string;
+}
+function SquareGridGuide({ size: size, color: color }: SquareGridGuideProps): ReactElement {
   useUiLocale();
-  let viewportStore: Dynamic = useViewportStore(),
-    safeColor: Dynamic = sanitizeCssColor(color),
-    buildLineGradient: Dynamic = (direction?: Dynamic): Dynamic =>
+  let viewportStore = useViewportStore(),
+    safeColor: string = sanitizeCssColor(color),
+    buildLineGradient: (direction: string) => string = (direction: string): string =>
       `linear-gradient(${direction}, ${safeColor} calc(1px / var(--mega-scale, 1)), transparent calc(1px / var(--mega-scale, 1)))`;
   return (
     <div
@@ -31,13 +46,13 @@ function SquareGridGuide({ size: size, color: color }: Dynamic): Dynamic {
     />
   );
 }
-function RowColumnLayoutGuide({ r: guide }: Dynamic): Dynamic {
+function RowColumnLayoutGuide({ r: guide }: { r: ResolvedTrackGuide }): ReactElement {
   useUiLocale();
-  let isColumns: Dynamic = guide.kind === "columns",
-    safeColor: Dynamic = sanitizeCssColor(guide.color),
-    gradientDirection: Dynamic = isColumns ? uiMessage("canvas.layoutGuides.toRight") : uiMessage("canvas.layoutGuides.toBottom");
+  let isColumns: boolean = guide.kind === "columns",
+    safeColor: string = sanitizeCssColor(guide.color),
+    gradientDirection: string = isColumns ? uiMessage("canvas.layoutGuides.toRight") : uiMessage("canvas.layoutGuides.toBottom");
   if (guide.align === "stretch") {
-    let cellSize: Dynamic = `calc((100% + ${guide.gutter}px) / ${guide.count})`;
+    let cellSize: string = `calc((100% + ${guide.gutter}px) / ${guide.count})`;
     return (
       <div
         className={"absolute inset-0"}
@@ -52,12 +67,12 @@ function RowColumnLayoutGuide({ r: guide }: Dynamic): Dynamic {
       />
     );
   }
-  let totalSpan: Dynamic = guide.count * guide.size + (guide.count - 1) * guide.gutter,
-    alignedOffset: Dynamic =
+  let totalSpan: number = guide.count * guide.size + (guide.count - 1) * guide.gutter,
+    alignedOffset: string =
       guide.align === "center"
         ? `calc(50% - ${totalSpan / 2}px)`
         : `${guide.offset}px`,
-    positionStyle: Dynamic = isColumns
+    positionStyle: CSSProperties = isColumns
       ? {
           top: 0,
           bottom: 0,
@@ -114,7 +129,7 @@ export function installCanvasLayoutGuides(): () => void {
       guides: guides,
       w: w,
       h: h,
-    }: Dynamic): Dynamic {
+    }: ArtboardLayoutGuidesProps): ReactElement {
       return (
         <div
           aria-hidden={"true"}
@@ -122,9 +137,9 @@ export function installCanvasLayoutGuides(): () => void {
             "pointer-events-none absolute inset-0 z-[12] overflow-hidden"
           }
         >
-          {guides.map((guide?: Dynamic, guideIndex?: Dynamic): Dynamic => {
+          {guides.map((guide: LayoutGuide, guideIndex: number): ReactElement | null => {
             if (guide.hidden === true) return null;
-            let resolvedGuide: Dynamic = resolveArtboardGuide(guide, {
+            let resolvedGuide: ResolvedArtboardGuide = resolveArtboardGuide(guide, {
               w: w,
               h: h,
             });
@@ -135,7 +150,8 @@ export function installCanvasLayoutGuides(): () => void {
                 color={resolvedGuide.color}
               />
             ) : (
-              <RowColumnLayoutGuide key={guideIndex} r={resolvedGuide} />
+              // 断言依据：resolveArtboardGuide 已把 count、gutter、margin、offset 补齐为数字。
+              <RowColumnLayoutGuide key={guideIndex} r={resolvedGuide as ResolvedTrackGuide} />
             );
           })}
         </div>

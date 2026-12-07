@@ -1,12 +1,14 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
+import type { FocusEvent, KeyboardEvent } from "react";
 
-var spaceActivatedElements: Dynamic;
-function buttonKeyboardActivation(onActivate?: Dynamic): Dynamic {
+var spaceActivatedElements: WeakSet<EventTarget>;
+function buttonKeyboardActivation<Target extends Element>(onActivate: (event: KeyboardEvent<Target>) => void): {
+  onKeyDown(event: KeyboardEvent<Target>): void;
+  onKeyUp(event: KeyboardEvent<Target>): void;
+  onBlur(blurEvent: FocusEvent<Target>): void;
+} {
   return {
-    onKeyDown(event: Dynamic): Dynamic {
+    onKeyDown(event: KeyboardEvent<Target>): void {
       (event.key !== "Enter" && event.key !== " ") ||
         event.altKey ||
         event.ctrlKey ||
@@ -17,7 +19,7 @@ function buttonKeyboardActivation(onActivate?: Dynamic): Dynamic {
             ? onActivate(event)
             : spaceActivatedElements.add(event.currentTarget)));
     },
-    onKeyUp(event: Dynamic): Dynamic {
+    onKeyUp(event: KeyboardEvent<Target>): void {
       event.key !== " " ||
         !spaceActivatedElements.delete(event.currentTarget) ||
         event.altKey ||
@@ -25,7 +27,7 @@ function buttonKeyboardActivation(onActivate?: Dynamic): Dynamic {
         event.defaultPrevented ||
         (event.preventDefault(), onActivate(event));
     },
-    onBlur(blurEvent: Dynamic): Dynamic {
+    onBlur(blurEvent: FocusEvent<Target>): void {
       spaceActivatedElements.delete(blurEvent.currentTarget);
     },
   };

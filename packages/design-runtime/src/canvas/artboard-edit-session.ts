@@ -7,6 +7,21 @@ import { useDcModel } from "../editor/model/use-dc-model";
 import { fileCapFailureMessage } from "../platform/file-content";
 import { reactCanvasShape } from "./shape";
 import { CanvasWorkingStateContext } from "./working-state";
+import type { ModelHistoryKeeper } from "../contracts/editor-model";
+
+/** 编辑会话事件处理器：由内嵌的编辑会话挂到同一个 ref 上，用到什么写什么。 */
+interface FrameHoldHandlers {
+  holdFrame?(kind?: string): boolean;
+  heldComponent?(): string | null;
+  onPushLive?(name: string): void;
+  onBeforeMutate?(templateName?: string, mutationKey?: unknown, templateState?: unknown, shouldClearSelection?: unknown): void;
+  onExternalReparse?(name: string, previousModel: unknown): void;
+  onPendingPropsDropped?(name: string, props: unknown): void;
+  onPendingPropsSettled?(name: string, props: unknown): void;
+  onSavedAdopted?(name: string, options: unknown): void;
+  onWriteError?(error: unknown): void;
+  onTemplateRestored?(name: string, previousModel: unknown): void;
+}
 
 /** 选区跟随函数：把旧模板序号映射到新模型。 */
 type SelectionRelocation = (ids: number[]) => (number | null)[];
@@ -28,7 +43,7 @@ interface ArtboardEditSessionOptions {
 
 interface PendingAdoption {
   notify(stillValid: () => boolean): void;
-  stillValid(model: DcEditorModelInstance): boolean;
+  stillValid(model: DcEditorModelInstance | null | undefined): boolean;
 }
 
 /** Keep the preview and editor session aligned when a model changes or is written. */
@@ -36,10 +51,11 @@ export function useArtboardEditSession({
   file, hasLoadState, panelMounted, canEditPreview, editing, sessionEpoch,
   onLocalEdit, onHistoryPush, onModelReparsed, showToast,
 }: ArtboardEditSessionOptions) {
-  const frameHoldRef = (0, reactCanvasShape.useRef)({});
+  const frameHoldRef: { current: FrameHoldHandlers } = (0, reactCanvasShape.useRef)({});
   const frameUpdateCountRef: { current: number } = (0, reactCanvasShape.useRef)(0);
   const pendingAdoptions: { current: Map<string, PendingAdoption> } = (0, reactCanvasShape.useRef)(new Map());
-  const historyKeeper = (0, reactCanvasShape.useContext)(CanvasWorkingStateContext);
+  // CanvasWorkingStateContext 由 working-state 提供历史保管器；不在 Provider 内时为 null。
+  const historyKeeper = (0, reactCanvasShape.useContext)(CanvasWorkingStateContext) as ModelHistoryKeeper | null;
   const modelEpoch = (0, reactCanvasShape.useRef)(historyKeeper?.peekEpoch(file));
 
   function adopt(name: string, previousModel: DcEditorModelInstance | null, install: () => void) {

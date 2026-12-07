@@ -1,5 +1,4 @@
-import type { Dynamic } from "../runtime-types";
-import { flipModelSelection, inspectFlipSelection, selectionNeedsFlipInspection } from "../editor/geometry/flip-elements";
+import { flipModelSelection, inspectFlipSelection, selectionNeedsFlipInspection, type FlipAxis, type FlipInspection as ElementFlipInspection } from "../editor/geometry/flip-elements";
 import { deleteModelElements } from "../editor/insert/targets";
 import { ModelModelStateLimit as nudgeUndoWindowMs } from "../editor/model/model-state";
 import { inspectPickerSelection } from "../editor/picker/bridge";
@@ -9,12 +8,29 @@ import { canReorderSelection, modelIdsFromElements, reorderModelSelection } from
 import { promotedSvgSelection, selectionAdjacentSiblings, selectionChildren, selectionParents, selectionSiblingIds } from "../editor/selection/tree-navigation";
 import { createPreviewHandle } from "../preview/evaluation";
 import { reactCanvasShape } from "./shape";
+import type { DcEditorModelInstance, EditorModelEntry, UseDcModelMutateOptions } from "../contracts/editor-model";
+import type { SelectionModel } from "../editor/selection/selection-model";
+import type { InsertionModel } from "../editor/insert/targets";
+
+type SelectionModelView = DcEditorModelInstance & SelectionModel;
+type SelectionEntry = EditorModelEntry & { model: SelectionModelView };
+
+/** 选择工具按 SelectionModel 读取模型；入口的编辑模型同时提供类上的复制与重编号操作。 */
+interface ArtboardSelectionSession {
+  ensureModel(name?: string): Promise<EditorModelEntry | null>;
+  state(name: string): EditorModelEntry | null;
+  mutate(
+    name?: string,
+    mutator?: (model: SelectionModelView, entry: SelectionEntry) => unknown,
+    options?: UseDcModelMutateOptions,
+  ): Promise<false | "applied" | "applied-dirty" | "applied-failed" | "refused">;
+}
 
 interface SelectionCommandOptions {
   artboardComponentId: string;
   previewFile: string;
   iframeRef: { current: HTMLIFrameElement | null };
-  componentSessionRef: { current: Dynamic };
+  componentSessionRef: { current: ArtboardSelectionSession };
 }
 
 interface NudgeHistory {
@@ -27,10 +43,10 @@ interface NudgeHistory {
 interface FlipInspection {
   tids: number[];
   picked: (Element | null)[];
-  facts: Dynamic;
+  facts: ReadonlyMap<number, ElementFlipInspection>;
 }
 
-function wasApplied(status: unknown) {
+function wasApplied(status: unknown): boolean {
   return status === "applied" || status === "applied-dirty";
 }
 
@@ -47,7 +63,8 @@ export function useArtboardSelectionCommands({
   const removeSelection = (0, reactCanvasShape.useCallback)(
     async (tids: Iterable<number>) => wasApplied(await componentSessionRef.current.mutate(
       artboardComponentId,
-      (_model: Dynamic, state: Dynamic) => state.path === previewFile && deleteModelElements(state, tids) > 0,
+      // 断言依据：state.model 是编辑模型实例，提供 InsertionModel 声明的元素删除与展平能力。
+      (_model, state) => state.path === previewFile && deleteModelElements(state as { model: InsertionModel }, tids) > 0,
       { structural: true },
     )),
     [artboardComponentId, previewFile],
@@ -56,7 +73,7 @@ export function useArtboardSelectionCommands({
   const duplicateSelection = (0, reactCanvasShape.useCallback)(
     async (tids: Iterable<number>) => wasApplied(await componentSessionRef.current.mutate(
       artboardComponentId,
-      (_model: Dynamic, state: Dynamic) => {
+      (_model, state) => {
         if (state.path !== previewFile || containsUneditableSelection(state.model, [...tids])) return false;
         const model = state.model;
         const roots: number[] = selectedRootElementIds(model, [...tids]).filter((tid: number) =>
@@ -75,7 +92,8 @@ export function useArtboardSelectionCommands({
   );
 
   const walkSelectionTids = (0, reactCanvasShape.useCallback)(async (tids: number[], direction: string) => {
-    const state = await componentSessionRef.current.ensureModel(artboardComponentId);
+    // 断言依据：编辑模型实例同时满足选择工具读取的模型接口，运行期是同一对象。
+    const state = (await componentSessionRef.current.ensureModel(artboardComponentId)) as SelectionEntry | null;
     if (!state || state.path !== previewFile) return null;
     const { model } = state;
     switch (direction) {
@@ -90,7 +108,8 @@ export function useArtboardSelectionCommands({
     async (tids: number[], dx: number, dy: number, beforeReorder?: () => void) => {
       const unchanged = { tids: [...tids], did: "none" };
       if (!Number.isFinite(dx) || !Number.isFinite(dy) || (dx === 0 && dy === 0)) return unchanged;
-      const state = await componentSessionRef.current.ensureModel(artboardComponentId);
+      // 断言依据：编辑模型实例同时满足选择工具读取的模型接口，运行期是同一对象。
+      const state = (await componentSessionRef.current.ensureModel(artboardComponentId)) as SelectionEntry | null;
       if (!state || state.path !== previewFile) return unchanged;
       const { targets } = promotedSvgSelection(state.model, tids);
       if (targets.length === 0) return unchanged;
@@ -104,7 +123,7 @@ export function useArtboardSelectionCommands({
           state.undo[previous.depth - 1] === previous.top;
         const status = await componentSessionRef.current.mutate(
           artboardComponentId,
-          (model: Dynamic, next: Dynamic) => {
+          (model, next) => {
             if (next.path !== previewFile) return false;
             nudgeModelSelection(model, targets, dx, dy);
             return true;
@@ -127,7 +146,7 @@ export function useArtboardSelectionCommands({
       let moved: Element[] | null = null;
       const status = await componentSessionRef.current.mutate(
         artboardComponentId,
-        (model: Dynamic, next: Dynamic) => {
+        (model, next) => {
           if (next.path !== previewFile) return false;
           moved = reorderModelSelection(model, valid, direction);
           return moved != null;
@@ -160,7 +179,8 @@ export function useArtboardSelectionCommands({
   );
 
   const flipRead = (0, reactCanvasShape.useCallback)(async (tids: number[]): Promise<FlipInspection | null> => {
-    const state = await componentSessionRef.current.ensureModel(artboardComponentId);
+    // 断言依据：编辑模型实例同时满足选择工具读取的模型接口，运行期是同一对象。
+    const state = (await componentSessionRef.current.ensureModel(artboardComponentId)) as SelectionEntry | null;
     const preview = createPreviewHandle(iframeRef.current);
     if (!state || state.path !== previewFile || !preview) return null;
     const picked = tids.map((tid) => state.model.element(tid));
@@ -174,11 +194,11 @@ export function useArtboardSelectionCommands({
   }, [artboardComponentId, previewFile]);
 
   const flipSelection = (0, reactCanvasShape.useCallback)(
-    async ({ tids, picked, facts }: FlipInspection, direction: Dynamic) => {
+    async ({ tids, picked, facts }: FlipInspection, direction: FlipAxis) => {
       let result: { flipped: number[]; refused?: unknown } = { flipped: [] };
       const status = await componentSessionRef.current.mutate(
         artboardComponentId,
-        (model: Dynamic, state: Dynamic) => {
+        (model, state) => {
           if (state.path !== previewFile || tids.some((tid, index) => model.element(tid) !== picked[index])) {
             return false;
           }

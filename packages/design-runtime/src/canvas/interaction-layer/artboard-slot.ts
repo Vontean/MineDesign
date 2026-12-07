@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { shouldShowArtboardFaceOverlay } from '../chrome';
 import { shouldHideArtboardTitle } from '../pending-artboards';
 import { isPreviewHighlighted } from '../preview-mounting';
@@ -76,7 +77,7 @@ interface ArtboardSlotInput {
   artboardHeaderThemes: ReadonlyMap<string, HeaderTheme>;
   coverFiles: unknown;
   blockedFiles: ReadonlySet<string>;
-  artboardNotice: ((file: string) => string | null) | null | undefined;
+  artboardNotice: ((file: string) => ReactNode) | null | undefined;
 }
 
 /**

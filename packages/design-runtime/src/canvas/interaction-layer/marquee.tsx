@@ -4,7 +4,7 @@ import { canvasDragThresholdPixels } from "../interaction-geometry";
 import { emptyBoardSelection, type BoardSelection } from "../../editor/selection/canvas-selection";
 import { inclusiveRectIntersects } from "../hit-testing";
 import { objectsWithinCanvasMarquee } from "../hit-testing";
-import type { Artboard } from "../../contracts/canvas";
+import type { Artboard, CanvasAnnotation } from "../../contracts/canvas";
 import type { Point, Rectangle } from "../../contracts/geometry";
 import type { Viewport } from "../viewport-store";
 
@@ -44,7 +44,6 @@ interface MarqueeArtboardHandle {
 /** 画板里的批注。 */
 interface MarqueeAnnotation {
   id: string;
-  [key: string]: unknown;
 }
 
 /** 框选读取的作品清单。 */
@@ -237,7 +236,8 @@ export function beginCanvasMarquee(deps: MarqueeDeps, pointerEvent: MarqueePoint
             notes: ReadonlySet<string> = objectsWithinCanvasMarquee(
               {
                 artboards: [],
-                annotations: annotations,
+                // 断言依据：清单里的批注在运行期就是画布批注。
+                annotations: annotations as CanvasAnnotation[],
                 annBox: deps.annotationBoxRef.current,
               },
               box,

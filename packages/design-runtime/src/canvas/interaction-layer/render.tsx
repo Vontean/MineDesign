@@ -1,7 +1,8 @@
 import { CanvasAnchoredPopover } from "../chrome";
 import { CanvasNote } from "../note";
 import { CanvasObjectQuickActions } from "../../properties/annotation-quick-actions";
-import { CanvasShape } from "../shape";
+import { CanvasShape, type CanvasShapeObjectPress, type ShapeAnnotation } from "../shape";
+import type { buildObjectPressHandlers } from "./press";
 import { ConditionalPortal } from "../chrome";
 import { CropDoesNotWorkWhileThisMessage } from "../../editor/geometry/flip-annotations";
 import { EditingNoteQuickActions } from "../../properties/annotation-quick-actions";
@@ -68,7 +69,7 @@ interface RenderCanvasObjectsDeps {
   readonly updateAnnotation: (id: string, updater: (annotation: LayerAnnotation) => LayerAnnotation, updateMeta: boolean) => void;
   readonly buildSnapReferenceLines: (scope: { files: ReadonlySet<string>; notes: ReadonlySet<string> }) => SnapGuide[];
   readonly registerTransformTarget: (element: HTMLElement | null) => void;
-  readonly buildObjectPressHandlersBound: (note: DragNote) => unknown;
+  readonly buildObjectPressHandlersBound: (note: DragNote) => ReturnType<typeof buildObjectPressHandlers>;
   readonly enterVectorEdit: (id: string) => void;
   readonly isAnnotationUnder: (source: LayerAnnotation) => boolean;
   readonly camera: { get(): { scale: number } };
@@ -99,10 +100,11 @@ export function renderCanvasObjects(deps: RenderCanvasObjectsDeps): ReactNode {
                     source,
                   )
                     ? (() => {
+                        // 外层 isShapeAnnotation 已确认 source 是形状批注，裁剪后的结果仍是形状批注。
                         const ShapeView = CanvasShape;
                         const shapeProps = {
-                          spec:
-                            deps.cropSession?.id === source.id &&
+                          // 断言依据：isShapeAnnotation 已筛出形状与线条标注。
+                          spec: (deps.cropSession?.id === source.id &&
                             source.kind === "image"
                               ? updateAnnotationCrop(
                                   {
@@ -111,7 +113,7 @@ export function renderCanvasObjects(deps: RenderCanvasObjectsDeps): ReactNode {
                                   },
                                   deps.cropSession.live,
                                 )
-                              : source,
+                              : source) as ShapeAnnotation,
                           cropping: deps.cropSession?.id === source.id,
                           onCropStart: (): void => deps.beginImageCrop(source.id),
                           onPictureLoad: deps.forceRender,

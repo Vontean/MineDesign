@@ -392,7 +392,7 @@ export function SpacingMeasureLayer({
   const activeLabel = session ? shown.labels[session.index] : null;
 
   /** 编辑胶囊与提示用屏幕像素排版：外层定位到画板坐标并反向缩放，内层按偏移挂在测距线一侧。 */
-  function screenAnchor(key: string, x: number, y: number, offset: string, child: unknown) {
+  function screenAnchor(key: string, x: number, y: number, offset: string, child: React.ReactNode) {
     return h("div", {
       key,
       style: { position: "absolute", left: x, top: y, width: 0, height: 0, transformOrigin: "0 0", transform: `scale(${1 / scale})` },
