@@ -237,7 +237,7 @@ function currentCanvasPlaceFragment(
     ? artboardPlaceFragment(singleFile)
     : canvasPagePlaceFragment(pageId);
 }
-// 保持 dynamic 返回：typed 调用方在闭包里使用结果会丢失 do 的收窄，而收窄写法需要改对端代码。
+// 保留动态类型（spec 例外，经用户确认）：place-navigation.ts 在函数声明 applyPlaceAction 里使用结果，TypeScript 不在函数声明中保留 do 的收窄；改成箭头函数会改变编译产物。
 function resolveCanvasPlaceAction(
   fragment: string,
   manifest: NavigationManifest<NavigationBoardRef>,

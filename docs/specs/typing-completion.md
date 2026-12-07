@@ -134,3 +134,6 @@ A 先做（量小，B 补 cds 类型时就不必绕开这些缺陷）。B 的批
 | `editor/picker/bridge.ts` 的 `moveId`（2 处） | `artboard-picker-move.ts` 传入 `SessionSelection` 对象 |
 | `editor/notes/formatting.ts` 的 `messages` | 调用方传入字符串，默认值是提示对象 |
 | `editor/session-strip/popups.tsx` 的 `SessionActionsPopover` | `face` 收到 React 元素，却被当作 `CustomIconData` 交给 CDS `Icon` |
+
+- **TypeScript 收窄限制**：`canvas/navigation.ts` 中 `resolveCanvasPlaceAction` 的返回值。调用方在函数声明 `applyPlaceAction` 里使用结果，TypeScript 不在函数声明中保留收窄；改成箭头函数会改变编译产物，所以保留动态类型。
+- **类型定义本身**：`runtime-types.ts` 的 `Dynamic = any` 仍供 fast-edit 和上面这些例外使用，所以保留。`worker/types.ts` 中无人引用的同名别名已删除，显式 any 由 57 降到 56。

@@ -1,6 +1,3 @@
-/** Values supplied by generated edit programs and versioned SDK payloads. */
-// The code being edited is intentionally dynamic. Keep its boundary explicit.
-export type Dynamic = any;
 export interface RuntimeLimits {
   maxLines: number;
   maxChars: number;
