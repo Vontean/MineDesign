@@ -1,8 +1,6 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type { ComponentType, KeyboardEvent as ReactKeyboardEvent, ReactElement, ReactNode } from "react";
 import { canvasShapeReact as React } from "../../canvas/shape";
 import { MenuMenuAssignValue } from "@minedesign/cds/menu/menu";
 import { TooltipGroup } from "@minedesign/cds/tooltip/tooltip";
@@ -19,20 +17,43 @@ import { designToolForShortcut, designToolIcons, designToolLabels, insertDesignT
 type MarkupToolId = "text" | "note" | "draw";
 type ShapeToolId = "rect" | "oval" | "arrow" | "line";
 
-var CanvasToolSelector: Dynamic;
+/** 工具按钮的图标来源：lucide 名称或自绘 glyph。 */
+interface ToolButtonIconProps {
+  icon?: ReactNode;
+  glyph?: ReactNode;
+}
+
+/** 工具菜单项请求。 */
+interface ToolMenuItemRequest {
+  tool: string;
+  label: ReactNode;
+  shortcut?: string;
+  icon?: ReactNode;
+  checked?: boolean;
+  onSelect?(): void;
+}
+
+interface CanvasToolSelectorProps {
+  tool: string | null;
+  onPick(tool: string): void;
+  canvasTools?: boolean;
+}
+
+var CanvasToolSelector: ComponentType<CanvasToolSelectorProps>;
 export {
   CanvasToolSelector,
 };
+// 保留 install（spec 例外 ③ 跨模块调用：调用其他模块的 useNoteVariant、setNoteVariant、useUiText 等；并读取 React、insertDesignTools 等）
 export function installEditorChromeToolSelector(): () => void {
   return () => {
     CanvasToolSelector = (0, React.memo)(function ({
       tool: tool,
       onPick: onPick,
       canvasTools = true,
-    }: Dynamic): Dynamic {
+    }: CanvasToolSelectorProps): ReactElement {
       let noteVariant = useNoteVariant(),
         // 便签与设计说明共用便签工具：两者之间切换只换类型，再点当前那个才退回选择工具
-        pickNoteVariant = (variant: NoteVariant) => {
+        pickNoteVariant = (variant: NoteVariant): void => {
           if (tool === "note" && noteVariant !== variant) {
             setNoteVariant(variant);
             return;
@@ -40,25 +61,25 @@ export function installEditorChromeToolSelector(): () => void {
           setNoteVariant(variant);
           pickTool("note");
         },
-        t: Dynamic = useUiText(),
-        isPhoneCanvas: Dynamic = usePhoneCanvas(),
-        menuTools: Dynamic = isPhoneCanvas
+        t = useUiText(),
+        isPhoneCanvas: boolean = usePhoneCanvas(),
+        menuTools: string[] = isPhoneCanvas
           ? insertDesignTools
           : shapeDesignTools,
-        [isMenuOpen, setIsMenuOpen]: Dynamic = (0, React.useState)(
+        [isMenuOpen, setIsMenuOpen]: [boolean, (next: boolean) => void] = (0, React.useState)(
           false,
         ),
-        [isMarkupMenuOpen, setIsMarkupMenuOpen]: Dynamic = (0, React.useState)(
+        [isMarkupMenuOpen, setIsMarkupMenuOpen]: [boolean, (next: boolean) => void] = (0, React.useState)(
           false,
         ),
-        [activeMarkupTool, setActiveMarkupTool]: [MarkupToolId, Dynamic] = (
+        [activeMarkupTool, setActiveMarkupTool]: [MarkupToolId, (next: MarkupToolId) => void] = (
           0,
           React.useState
-        )("text"),
-        [activeShapeTool, setActiveShapeTool]: [ShapeToolId, Dynamic] = (
+        )<MarkupToolId>("text"),
+        [activeShapeTool, setActiveShapeTool]: [ShapeToolId, (next: ShapeToolId) => void] = (
           0,
           React.useState
-        )("arrow");
+        )<ShapeToolId>("arrow");
 
       // 快捷键或其他入口切换工具时，同步更新对应 Split 组的主图标
       (0, React.useEffect)(() => {
@@ -76,7 +97,7 @@ export function installEditorChromeToolSelector(): () => void {
         }
       }, [tool, noteVariant]);
 
-      let pickTool: Dynamic = (pickedTool?: Dynamic): Dynamic => {
+      let pickTool = (pickedTool: string): void => {
           setIsMenuOpen(false);
           setIsMarkupMenuOpen(false);
           onPick(pickedTool);
@@ -95,15 +116,15 @@ export function installEditorChromeToolSelector(): () => void {
           setIsMenuOpen(false);
           onPick(picked);
         },
-        frameDisabledReason: Dynamic = undefined,
-        handDisabledReason: Dynamic = undefined,
-        getDisabledReason: Dynamic = (toolName?: Dynamic): Dynamic =>
+        frameDisabledReason: string | undefined = undefined,
+        handDisabledReason: string | undefined = undefined,
+        getDisabledReason = (toolName: string): string | undefined =>
           toolName === "hand"
             ? handDisabledReason
             : isHostOnlyDesignTool(toolName)
               ? frameDisabledReason
               : undefined,
-        handleMenuKeyDown: Dynamic = (event?: Dynamic): Dynamic => {
+        handleMenuKeyDown = (event: ReactKeyboardEvent<Element>): void => {
           if (
             (!isMenuOpen && !isMarkupMenuOpen) ||
             event.metaKey ||
@@ -111,7 +132,7 @@ export function installEditorChromeToolSelector(): () => void {
             event.altKey
           )
             return;
-          let shortcutTool: Dynamic = designToolForShortcut(
+          let shortcutTool: string | null = designToolForShortcut(
             event.key,
             event.shiftKey,
           );
@@ -120,13 +141,13 @@ export function installEditorChromeToolSelector(): () => void {
             event.stopPropagation(),
             getDisabledReason(shortcutTool) === undefined && pickTool(shortcutTool));
         },
-        renderToolButton: Dynamic = (
-          toolName?: Dynamic,
-          label?: Dynamic,
-          shortcut?: Dynamic,
-          iconProps?: Dynamic,
-          disabledReason?: Dynamic,
-        ): Dynamic => (
+        renderToolButton = (
+          toolName: string,
+          label: string,
+          shortcut?: string,
+          iconProps?: ToolButtonIconProps,
+          disabledReason?: string,
+        ): ReactElement => (
           <ToolbarPrimitivesComponent
             {...iconProps}
             iconOnly={true}
@@ -139,11 +160,11 @@ export function installEditorChromeToolSelector(): () => void {
             disabled={disabledReason !== undefined}
             disabledTip={disabledReason}
             data-testid={"dc-tool-" + toolName}
-            onClick={(): Dynamic => pickTool(toolName)}
+            onClick={(): void => pickTool(toolName)}
           />
         ),
-        renderMenuItem: Dynamic = (request?: Dynamic): Dynamic => {
-          let disabledReason: Dynamic = getDisabledReason(request.tool);
+        renderMenuItem = (request: ToolMenuItemRequest): ReactElement => {
+          let disabledReason = getDisabledReason(request.tool);
           return (() => {
             const _Component = MenuMenuAssignValue.Item;
             const _props = {
@@ -152,7 +173,7 @@ export function installEditorChromeToolSelector(): () => void {
               shortcut: request.shortcut,
               disabled: disabledReason !== undefined,
               disabledReason: disabledReason ?? null,
-              onClick: (): Dynamic =>
+              onClick: (): void =>
                 request.onSelect ? request.onSelect() : pickTool(request.tool),
               children: request.label,
             } as const;
@@ -162,7 +183,7 @@ export function installEditorChromeToolSelector(): () => void {
         },
         markupOptions: Record<
           MarkupToolId,
-          { label: string; shortcut: string; iconProps: Dynamic }
+          { label: string; shortcut: string; iconProps: ToolButtonIconProps }
         > = {
           text: {
             label: t.toolText,
@@ -182,7 +203,7 @@ export function installEditorChromeToolSelector(): () => void {
         },
         shapeOptions: Record<
           ShapeToolId,
-          { label: string; shortcut: string; iconProps: Dynamic }
+          { label: string; shortcut: string; iconProps: ToolButtonIconProps }
         > = {
           rect: {
             label: t.shapeRect,
@@ -228,17 +249,18 @@ export function installEditorChromeToolSelector(): () => void {
           })}
           {isPhoneCanvas ? (
             <span className={"contents"} onKeyDownCapture={handleMenuKeyDown}>
+              {/* 保持原实现：tool 为 null 时索引得 undefined、includes 得 false，与原来一样走回退。 */}
               <SessionStripPopover
-                {...(designToolIcons[tool] ?? insertMenuIcon)}
+                {...(designToolIcons[tool!] ?? insertMenuIcon)}
                 iconOnly={true}
                 caret={true}
                 label={
-                  designToolLabels[tool]
-                    ? t.toolTools + ": " + designToolLabels[tool]
+                  designToolLabels[tool!]
+                    ? t.toolTools + ": " + designToolLabels[tool!]
                     : t.toolTools
                 }
                 tip={t.toolsTip}
-                pressed={menuTools.includes(tool)}
+                pressed={menuTools.includes(tool!)}
                 data-testid={"dc-tool-add"}
                 open={isMenuOpen}
                 onOpenChange={setIsMenuOpen}
@@ -371,7 +393,7 @@ export function installEditorChromeToolSelector(): () => void {
                 disabled={frameDisabledReason !== undefined}
                 disabledTip={frameDisabledReason}
                 data-testid={"dc-tool-design-note"}
-                onClick={(): Dynamic => pickNoteVariant("spec")}
+                onClick={(): void => pickNoteVariant("spec")}
               />
 
               {/* 标注 Split 组：文本 / 便签 / 画笔，默认展示文本 */}

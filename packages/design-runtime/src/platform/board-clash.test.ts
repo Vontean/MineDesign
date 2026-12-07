@@ -1,9 +1,8 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { installPlatformDocumentValues } from "./document-values";
 import { installPlatformFileContent } from "./file-content";
 import { installPlatformSha256, PlatformSha256Encode, sha256Fallback } from "./sha256";
 import { markRecentFileEdit } from "../editor/model/history-rebase";
-import { describeMergeField, installEditorModelThreeWayMerge, mergeDcDocuments } from "../editor/model/three-way-merge";
+import { describeMergeField, mergeDcDocuments } from "../editor/model/three-way-merge";
 import { createBoardClashes } from "./board-clash";
 
 // 画板合并换成按“键=值;”逐项合并的替身：只验证冲突流程怎样使用合并结果，真实 HTML 合并由基线场景覆盖。
@@ -31,10 +30,8 @@ vi.mock("../editor/model/three-way-merge", async (original) => {
 
 // 路径、哈希与合并函数由各模块的初始化函数提供，顺序与应用启动一致
 beforeAll(() => {
-  installPlatformDocumentValues()();
   installPlatformFileContent()();
   installPlatformSha256()();
-  installEditorModelThreeWayMerge()();
 });
 
 const BOARD = "home.dc.html";

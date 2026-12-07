@@ -1,13 +1,12 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type * as ReactTypes from "react";
 import { canvasShapeReact as React } from "../../canvas/shape";
 import { SegmentedControl } from "@minedesign/cds/components/selection-points";
 import { ArtboardRadiusRow } from "./artboard-radius";
 import { InspectorContext, useInspectorContext } from "./context-part-2";
+import type { InspectorScrubContextValue } from "./context-part-2";
 import { emptyArtboardColors, contentSizedReason, InspectorEditorPropLabelSpecConfig, emptyDefinedVars, inspectorSingleSelectionMessage } from "./editor";
 import { ViewOnlyYouCanInspectThisMessage } from "../outline/annotations";
 import { PropertyInspectorField } from "../properties/inspector-field";
@@ -16,33 +15,71 @@ import { PropertyRow } from "../properties/row";
 import { PropertySection } from "../properties/section";
 import { paperSizes } from "../capture/paper-and-scale";
 import type { PaperSizeName } from "../../contracts/export";
+import type { ArtboardRadius } from "../../contracts/canvas";
+
+/** 画板填充：当前值与 CSS 变量。 */
+interface ArtboardFillView {
+  background: string;
+  backgroundColor: string;
+  vars: Record<string, string>;
+}
+/** 画板设置面板读取的字段与写回入口。 */
+interface ArtboardInspectorSettings {
+  readonly [key: string]: unknown;
+  frameless?: boolean;
+  w: number;
+  h: number;
+  print?: string;
+  fillPaginates?: boolean;
+  paper?: PaperSizeName;
+  paperSet?: string;
+  label?: string;
+  file: string;
+  radius?: ArtboardRadius;
+  fill?: ArtboardFillView | null;
+  onSetPrint(mode: string): void;
+  onSetPaper(paper: string): void;
+  onSetSize(size: Record<string, number | undefined>, recordHistory?: boolean): void;
+  onSetFill(edits: Array<{ prop: string; value: unknown }>): void;
+  onSetRadius(radius: ArtboardRadius | undefined, preview?: boolean): void;
+  onFitHeight?: () => void;
+}
+/** 画板设置面板的入参；settings 由画布侧合成，键集合超出面板所需。 */
+interface ArtboardInspectorProps {
+  settings: { readonly frameless?: boolean; readonly [key: string]: unknown };
+  readOnly?: boolean;
+  pngFollowsPrint?: boolean;
+}
 
 function ArtboardInspector({
   settings: settings,
   readOnly = false,
   pngFollowsPrint = true,
-}: Dynamic): Dynamic {
+}: ArtboardInspectorProps): ReactTypes.JSX.Element {
   useUiLocale();
-  let effectiveSettings: Dynamic = readOnly
+  // 画板设置由 useCanvasArtboardSettings 生成，字段齐全，这里按面板读取的视图收窄。
+  let effectiveSettings: ArtboardInspectorSettings = readOnly
       ? {
-          ...settings,
-          onSetPrint: (): Dynamic => {},
-          onSetPaper: (): Dynamic => {},
-          onSetSize: (): Dynamic => {},
-          onSetFill: (): Dynamic => {},
-          onSetRadius: (): Dynamic => {},
+          // 画板设置由 useCanvasArtboardSettings 生成，字段齐全。
+          ...(settings as ArtboardInspectorSettings),
+          onSetPrint: (): void => {},
+          onSetPaper: (): void => {},
+          onSetSize: (): void => {},
+          onSetFill: (): void => {},
+          onSetRadius: (): void => {},
           onFitHeight: undefined,
         }
-      : settings,
-    isFlow: Dynamic = effectiveSettings.print === "flow",
-    isPaginated: Dynamic = isFlow || effectiveSettings.fillPaginates === true,
-    fill: Dynamic = effectiveSettings.fill,
-    readOnlyReason: Dynamic = readOnly
+      // 非只读分支直接使用完整画板设置。
+      : settings as ArtboardInspectorSettings,
+    isFlow: boolean = effectiveSettings.print === "flow",
+    isPaginated: boolean = isFlow || effectiveSettings.fillPaginates === true,
+    fill = effectiveSettings.fill,
+    readOnlyReason: string | undefined = readOnly
       ? ViewOnlyYouCanInspectThisMessage()
       : undefined,
-    inspectorContext: Dynamic = useInspectorContext(),
-    artboardContext: Dynamic = (0, React.useMemo)(
-      (): Dynamic => ({
+    inspectorContext = useInspectorContext(),
+    artboardContext: InspectorScrubContextValue = (0, React.useMemo)(
+      (): InspectorScrubContextValue => ({
         ...inspectorContext,
         iframeDefinedVars: emptyDefinedVars,
         artboardColors: emptyArtboardColors,
@@ -50,7 +87,7 @@ function ArtboardInspector({
       }),
       [inspectorContext],
     ),
-    resolveFillVar: Dynamic = (varName?: Dynamic): Dynamic =>
+    resolveFillVar = (varName?: string): string | null =>
       (varName && fill?.vars[varName]) || varName || null;
   return effectiveSettings.frameless ? (
     <div
@@ -59,7 +96,7 @@ function ArtboardInspector({
     >
       <PropertySection title={effectiveSettings.label ?? (uiMessage("inspector.artboard.artboard"))}>
         {["w", "h"].map(
-          (dimension?: Dynamic): Dynamic => (
+          (dimension: string): ReactTypes.JSX.Element => (
             <PropertyRow
               key={dimension}
               label={dimension === "w" ? (uiMessage("inspector.artboard.width")) : (uiMessage("inspector.artboard.height"))}
@@ -67,14 +104,16 @@ function ArtboardInspector({
               title={contentSizedReason()}
               disabled={true}
             >
+              {/* 维度键只来自上面的 w/h 数组。 */}
               <NumericInput
                 aria-label={dimension === "w" ? (uiMessage("inspector.artboard.width")) : (uiMessage("inspector.artboard.height"))}
-                value={Math.round(effectiveSettings[dimension])}
+                /* 维度键只来自上面的 w/h 数组。 */
+                value={Math.round(effectiveSettings[dimension as "w" | "h"])}
                 unit={"px"}
                 refuseLetters={true}
                 disabled={true}
                 smallStep={1}
-                onValue={(): Dynamic => {}}
+                onValue={(): void => {}}
               />
             </PropertyRow>
           ),
@@ -88,7 +127,7 @@ function ArtboardInspector({
     >
       <PropertySection title={uiMessage("inspector.artboard.artboard")}>
         {["w", "h"].map(
-          (dimension?: Dynamic): Dynamic => (
+          (dimension: string): ReactTypes.JSX.Element => (
             <PropertyRow
               key={dimension}
               label={dimension === "w" ? (uiMessage("inspector.artboard.width")) : (uiMessage("inspector.artboard.height"))}
@@ -106,18 +145,20 @@ function ArtboardInspector({
                   }
                 : {})}
             >
+              {/* 维度键只来自上面的 w/h 数组。 */}
               <NumericInput
                 aria-label={
                   dimension === "w" ? (uiMessage("inspector.artboard.artboardWidth")) : (uiMessage("inspector.artboard.artboardHeight"))
                 }
-                value={Math.round(effectiveSettings[dimension])}
+                /* 维度键只来自上面的 w/h 数组。 */
+                value={Math.round(effectiveSettings[dimension as "w" | "h"])}
                 unit={"px"}
                 refuseLetters={true}
                 disabled={readOnly}
                 min={120}
                 max={8e3}
                 smallStep={1}
-                onValue={(nextSize?: Dynamic): Dynamic =>
+                onValue={(nextSize?: number) =>
                   nextSize !== undefined &&
                   effectiveSettings.onSetSize(
                     {
@@ -126,7 +167,7 @@ function ArtboardInspector({
                     true,
                   )
                 }
-                onScrub={(nextSize?: Dynamic): Dynamic =>
+                onScrub={(nextSize?: number) =>
                   effectiveSettings.onSetSize(
                     {
                       [dimension]: nextSize,
@@ -134,7 +175,7 @@ function ArtboardInspector({
                     false,
                   )
                 }
-                onScrubEnd={(): Dynamic => effectiveSettings.onSetSize({}, true)}
+                onScrubEnd={(): void => effectiveSettings.onSetSize({}, true)}
               />
             </PropertyRow>
           ),
@@ -168,7 +209,7 @@ function ArtboardInspector({
                 disabledReason: readOnlyReason,
               },
             ]}
-            onChange={(printMode?: Dynamic): Dynamic => {
+            onChange={(printMode: string): void => {
               effectiveSettings.print !== printMode && effectiveSettings.onSetPrint(printMode);
             }}
           />
@@ -185,7 +226,7 @@ function ArtboardInspector({
             fullWidth={true}
             value={isPaginated ? (effectiveSettings.paperSet ?? "") : ""}
             segments={(["letter", "a4"] as const).map(
-              (paperKey: PaperSizeName): Dynamic => ({
+              (paperKey: PaperSizeName): { value: PaperSizeName; label: string; readonly tooltip: string | undefined; disabled: boolean; disabledReason: string | undefined } => ({
                 value: paperKey,
                 label: paperSizes[paperKey].label,
                 get tooltip() { return isPaginated ? (uiMessage("inspector.artboard.pages", { prefix: String(isFlow
@@ -197,7 +238,7 @@ function ArtboardInspector({
                 disabledReason: readOnlyReason,
               }),
             )}
-            onChange={(paperKey: string): Dynamic => {
+            onChange={(paperKey: string): void => {
               paperKey && effectiveSettings.onSetPaper(paperKey);
             }}
           />
@@ -220,7 +261,7 @@ function ArtboardInspector({
               disabled: fill == null || readOnly,
               whyDisabled: readOnlyReason,
             }}
-            onCommit={(prop?: Dynamic, propValue?: Dynamic): Dynamic =>
+            onCommit={(prop: string, propValue: unknown): void =>
               effectiveSettings.onSetFill([
                 {
                   prop: prop,

@@ -6,7 +6,9 @@ import { reactCanvasShape } from "./shape";
 type HistoryDirection = "undo" | "redo";
 
 /** 画板组件的编辑会话状态：撤销历史加上写回与实时预览需要的字段。 */
-interface ComponentHistoryState extends ElementUndoState {
+interface ComponentHistoryState extends Omit<ElementUndoState, "liveStampsStale"> {
+  /** 编辑模型里是可选项；应用撤销前总会写入布尔值。 */
+  liveStampsStale?: boolean;
   dirty: boolean;
   path: string;
   stampGen?: number;
@@ -90,7 +92,8 @@ export function useArtboardHistory({
       const depth = state[direction].length;
       const redoDepth = state.redo.length;
       const previousModel = state.model;
-      const restored = applyElementUndo(state, direction, { overrides: tweakPropertiesRef.current.values });
+      // 保持原实现：撤销前 liveStampsStale 已由编辑会话写成布尔值。
+      const restored = applyElementUndo(state as ComponentHistoryState & { liveStampsStale: boolean }, direction, { overrides: tweakPropertiesRef.current.values });
       if (!restored) {
         if (state[direction].length < depth) {
           if (direction === "undo") {

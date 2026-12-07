@@ -1,13 +1,10 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
-import { OutlineAnnotationsResolvedValue } from "../outline/annotations";
+import { OutlineAnnotationsResolvedValue, type EditorEventBridge } from "../outline/annotations";
 
-function getEditorEventRuntime(): Dynamic {
+function getEditorEventRuntime(): EditorEventBridge {
   return OutlineAnnotationsResolvedValue;
 }
-function emitEditorEvent(eventName?: Dynamic, eventDetail?: Dynamic): Dynamic {
+function emitEditorEvent(eventName: string, eventDetail?: unknown): true {
   getEditorEventRuntime().emitOmEvent(eventName, eventDetail);
   return true;
 }

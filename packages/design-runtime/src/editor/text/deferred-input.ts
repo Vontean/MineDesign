@@ -1,23 +1,37 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+/** 延迟文字输入的接收端；具体实现由文字编辑入口提供。 */
+interface DeferredTextSink {
+  key(text: string): void;
+  drop(fromKeys: boolean): void;
+}
 
-let TextDeferredInputTokenTypedSinkConfig: Dynamic = null;
-let TextDeferredInputConstant: Dynamic = 0;
-const TextDeferredInputHandler: Dynamic = (): Dynamic => finishDeferredTextInput("keys");
-const finishDeferredTextEdit: Dynamic = (): Dynamic => finishDeferredTextInput("edit");
-const TextDeferredInputNow: Dynamic = (event?: Dynamic): Dynamic => {
+/** 正在收集的打字状态；keys 为真时监听键盘，sink 为真时接收文本。 */
+interface DeferredTextInputState {
+  token: number;
+  typed: string;
+  sink?: DeferredTextSink | null;
+  keys: boolean;
+  timer: ReturnType<typeof setTimeout>;
+  at: number;
+}
+
+let TextDeferredInputTokenTypedSinkConfig: DeferredTextInputState | null = null;
+let TextDeferredInputConstant = 0;
+const TextDeferredInputHandler: () => void = (): void => finishDeferredTextInput("keys");
+const finishDeferredTextEdit: () => void = (): void => finishDeferredTextInput("edit");
+const TextDeferredInputNow: (event?: Event) => void = (event?: Event): void => {
   TextDeferredInputTokenTypedSinkConfig?.keys &&
     (event?.timeStamp ?? performance.now()) -
       TextDeferredInputTokenTypedSinkConfig.at >
       500 &&
     finishDeferredTextEdit();
 };
-const isEditableHtmlElement: Dynamic = (node: Node): Dynamic =>
+const isEditableHtmlElement = (
+  node: Node | EventTarget | null,
+): node is HTMLElement =>
   node != null && "tagName" in node && "isContentEditable" in node;
-function eventTargetsInput(event?: Dynamic): Dynamic {
-  let value: Dynamic = event.composedPath?.()[0] ?? event.target;
+function eventTargetsInput(event: KeyboardEvent): boolean {
+  let value: EventTarget | null = event.composedPath?.()[0] ?? event.target;
   return (
     isEditableHtmlElement(value) &&
     (value.tagName === "INPUT" ||
@@ -26,20 +40,22 @@ function eventTargetsInput(event?: Dynamic): Dynamic {
       value.isContentEditable === true)
   );
 }
-function removeDeferredTextListeners(): Dynamic {
-  (window as Dynamic).removeEventListener(
+function removeDeferredTextListeners(): void {
+  // keydown 事件名保证监听器收到 KeyboardEvent。
+  window.removeEventListener(
     "keydown",
-    collectDeferredTypedText,
+// 保持原实现：运行时值形状由上方判断或调用方保证，断言不改变行为。
+    collectDeferredTypedText as EventListener,
     true,
   );
-  (window as Dynamic).removeEventListener(
+  window.removeEventListener(
     "pointerdown",
     TextDeferredInputNow,
     true,
   );
 }
-function collectDeferredTypedText(event?: Dynamic): Dynamic {
-  let value: Dynamic = event.key ?? "";
+function collectDeferredTypedText(event: KeyboardEvent): void {
+  let value: string = event.key ?? "";
   if (
     !TextDeferredInputTokenTypedSinkConfig?.keys ||
     !value ||
@@ -52,7 +68,7 @@ function collectDeferredTypedText(event?: Dynamic): Dynamic {
     value === "CapsLock"
   )
     return;
-  let isAltGraph: Dynamic = event.getModifierState?.("AltGraph") === true;
+  let isAltGraph: boolean = event.getModifierState?.("AltGraph") === true;
   if (
     ((event.metaKey || event.ctrlKey) && !isAltGraph) ||
     value === "Escape" ||
@@ -62,7 +78,7 @@ function collectDeferredTypedText(event?: Dynamic): Dynamic {
     return;
   }
   if (event.altKey && !isAltGraph && /^[a-z0-9]$/i.test(value)) return;
-  let typedKey: Dynamic = value === "Backspace" ? "" : value;
+  let typedKey: string = value === "Backspace" ? "" : value;
   (typedKey.length > 1 && typedKey !== "Enter" && typedKey !== "Delete") ||
     (event.preventDefault(),
     event.stopImmediatePropagation(),
@@ -72,17 +88,19 @@ function collectDeferredTypedText(event?: Dynamic): Dynamic {
         : TextDeferredInputTokenTypedSinkConfig.typed.slice(0, -1)),
       TextDeferredInputTokenTypedSinkConfig.sink?.key(typedKey)));
 }
-function beginDeferredTextInput(): Dynamic {
+function beginDeferredTextInput(): number | null {
   return TextDeferredInputTokenTypedSinkConfig?.keys
     ? null
     : (TextDeferredInputTokenTypedSinkConfig &&
         finishDeferredTextInput("edit"),
-      (window as Dynamic).addEventListener(
+      // keydown 事件名保证监听器收到 KeyboardEvent。
+      window.addEventListener(
         "keydown",
-        collectDeferredTypedText,
+// 保持原实现：运行时值形状由上方判断或调用方保证，断言不改变行为。
+        collectDeferredTypedText as EventListener,
         true,
       ),
-      (window as Dynamic).addEventListener(
+      window.addEventListener(
         "pointerdown",
         TextDeferredInputNow,
         true,
@@ -97,33 +115,39 @@ function beginDeferredTextInput(): Dynamic {
       }),
       TextDeferredInputTokenTypedSinkConfig.token);
 }
-function hasDeferredTextSink(): Dynamic {
+function hasDeferredTextSink(): boolean {
   return TextDeferredInputTokenTypedSinkConfig?.sink != null;
 }
-function cancelDeferredTextSink(): Dynamic {
+function cancelDeferredTextSink(): void {
   hasDeferredTextSink() && finishDeferredTextInput("edit");
 }
-function attachDeferredTextSink(token?: Dynamic, sink?: Dynamic): Dynamic {
+function attachDeferredTextSink(
+  token?: unknown,
+  sink?: DeferredTextSink,
+): { typed: string; until: number } | null {
+  // 保持原实现：token 与当前 token 相等时配置必然存在；缺失时与原来一样抛错。
   return TextDeferredInputTokenTypedSinkConfig?.token !== token
     ? null
-    : (clearTimeout(TextDeferredInputTokenTypedSinkConfig.timer),
-      (TextDeferredInputTokenTypedSinkConfig.sink = sink),
-      (TextDeferredInputTokenTypedSinkConfig.timer = setTimeout(
+// 保持原实现：缺失时与原来一样抛错。
+    : (clearTimeout(TextDeferredInputTokenTypedSinkConfig!.timer),
+      (TextDeferredInputTokenTypedSinkConfig!.sink = sink),
+      (TextDeferredInputTokenTypedSinkConfig!.timer = setTimeout(
         finishDeferredTextEdit,
         2100,
       )),
       {
-        typed: TextDeferredInputTokenTypedSinkConfig.typed,
+// 保持原实现：缺失时与原来一样抛错。
+        typed: TextDeferredInputTokenTypedSinkConfig!.typed,
         until: Date.now() + 2e3,
       });
 }
-function resetDeferredTextPointer(): Dynamic {
+function resetDeferredTextPointer(): void {
   TextDeferredInputNow();
 }
 function finishDeferredTextInput(
-  reason?: Dynamic,
-  expectedToken?: Dynamic,
-): Dynamic {
+  reason?: string,
+  expectedToken?: unknown,
+): void {
   if (
     !TextDeferredInputTokenTypedSinkConfig ||
     (expectedToken !== undefined &&
@@ -131,7 +155,7 @@ function finishDeferredTextInput(
     (reason === "opened" && !TextDeferredInputTokenTypedSinkConfig.sink)
   )
     return;
-  let { sink: value, keys: hasKeys }: Dynamic =
+  let { sink: value, keys: hasKeys } =
     TextDeferredInputTokenTypedSinkConfig;
   hasKeys && removeDeferredTextListeners();
   if (reason === "keys" && !value) {

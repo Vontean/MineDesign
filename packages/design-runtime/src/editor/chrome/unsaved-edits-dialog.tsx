@@ -1,27 +1,31 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type * as React from "react";
 import { Button } from "@minedesign/cds/button/button";
 import { ComponentsRadioGroupAssignValue } from "@minedesign/cds/components/radio-group";
 import { DialogDialogRootTriggerPopupConfig } from "@minedesign/cds/dialog/dialog";
 import { reactCodeDesignColorTokens } from "../code/design-color-tokens";
 import { CdsIsland } from "../../platform/cds-island";
 
+interface UnsavedEditsDialogProps {
+  open: boolean;
+  editCount: number;
+  onChoose(choice: string): void;
+}
+
 function UnsavedEditsDialog({
   open: open,
   editCount: editCount,
   onChoose: onChoose,
-}: Dynamic): Dynamic {
+}: UnsavedEditsDialogProps): React.ReactElement {
   useUiLocale();
-  let [choice, setChoice]: Dynamic = (0,
+  let [choice, setChoice]: [string, (next: string) => void] = (0,
   reactCodeDesignColorTokens.useState)("keep");
-  (0, reactCodeDesignColorTokens.useEffect)((): Dynamic => {
+  (0, reactCodeDesignColorTokens.useEffect)((): void => {
     open || setChoice("keep");
   }, [open]);
-  let editsDescription: Dynamic =
+  let editsDescription =
     editCount === 1
       ? uiMessage("inspector.unsavedEditsDialog.yourUnsavedEdit")
       : editCount > 1
@@ -31,7 +35,7 @@ function UnsavedEditsDialog({
     <CdsIsland className={"contents"}>
       <DialogDialogRootTriggerPopupConfig.Root
         open={open}
-        onOpenChange={(isOpen?: Dynamic): Dynamic =>
+        onOpenChange={(isOpen: boolean) =>
           !isOpen && onChoose("keep")
         }
       >
@@ -61,7 +65,7 @@ function UnsavedEditsDialog({
           <DialogDialogRootTriggerPopupConfig.Footer>
             <Button
               variant={"primary"}
-              onClick={(): Dynamic => onChoose(choice)}
+              onClick={(): void => onChoose(choice)}
             >
               {uiMessage("inspector.unsavedEditsDialog.okay")}
             </Button>

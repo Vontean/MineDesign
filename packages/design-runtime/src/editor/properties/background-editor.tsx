@@ -605,7 +605,7 @@ function useBackgroundEditor({
       } else if (nextMode === "image") setSelectedStopIndex(0);
       else {
         let current = lastGradientRef.current,
-          isVisibleColor = (color?: string): boolean =>
+          isVisibleColor = (color?: string): color is string =>
             isUsableLiteralColor(color) && parseHsvaColor(color).a > 0,
           gradientStartColor: string = isVisibleColor(solidCss)
             ? solidCss

@@ -2,7 +2,7 @@ import { nearestComponentName, unwrapDisplayContentsHost } from "./element-query
 import { unwrapLinkPreservingEdges } from "./text-markup";
 
 interface EditableText {
-  el: HTMLElement;
+  el: HTMLElement | SVGElement;
   tid?: number;
   name?: string | null;
   foreign?: boolean;
@@ -14,13 +14,13 @@ interface EditableText {
 
 interface FormattingOptions {
   current(): EditableText | null;
-  templateId(): number | null;
+  templateId(): number | null | undefined;
   emitState(): void;
   emit(event: object): void;
   finish(): void;
 }
 
-function focus(element: HTMLElement) {
+function focus(element: HTMLElement | SVGElement) {
   try { element.focus(); } catch {}
 }
 
@@ -45,11 +45,11 @@ function markRange(range: Range) {
   return { start, end };
 }
 
-function toggleUnderline(editor: HTMLElement) {
+function toggleUnderline(editor: HTMLElement | SVGElement) {
   try {
     const selection = getSelection();
     const range = selection?.rangeCount ? selection.getRangeAt(0) : null;
-    const links: HTMLElement[] = [];
+    const links: (HTMLElement | SVGElement)[] = [];
     if (range) {
       if (editor.tagName.toLowerCase() === "a") links.push(editor);
       for (const link of editor.querySelectorAll("a")) {

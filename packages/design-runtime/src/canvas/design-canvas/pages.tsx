@@ -9,7 +9,6 @@ import { Button } from "@minedesign/cds/button/button";
 import { keyboardShortcutLabel } from "../../editor/keyboard/shortcuts";
 import { ToolbarCaret, useToolbarItemAccessibility } from "../../editor/toolbar/primitives";
 import { designPageId, PlatformFileContentSlice } from "../../platform/file-content";
-import type { Dynamic } from "../../runtime-types";
 import { confirmCanvasAction, promptCanvasValue } from "../dialogs";
 import { canvasNeedsPageMessage, staleDeleteFailureMessage } from "./messages";
 import { defaultCanvasPage } from "../manifest-history";
@@ -18,6 +17,12 @@ import { canvasPageDeleteConfirmation, canvasPageDeleteSnapshot, planCanvasPageA
 import type { useCanvasPageMenu } from "./page-menu";
 
 type Ref<T> = { current: T };
+/** Base UI 的 trigger render 回调收到的属性：可展开到 Button 上。 */
+type EditorPopoverTriggerProps = Parameters<
+  Extract<NonNullable<Parameters<typeof EditorPopover>[0]["trigger"]>, (...args: never[]) => unknown>
+>[0];
+/** trigger 上点击处理的 React 事件类型（元素类型为 any 的 Base UI 默认值）。 */
+type EditorPopoverTriggerClick = Parameters<NonNullable<EditorPopoverTriggerProps["onClick"]>>[0];
 interface PageActionOptions {
   manifest: Ref<CanvasManifest>;
   editing: Ref<boolean>;
@@ -151,8 +156,9 @@ export function useCanvasPageControl(options: PageControlOptions) {
         open={menu.menuOpen}
         onOpen={() => menu.setMenuOpen(true)}
         onClose={() => menu.setMenuOpen(false)}
-        trigger={(trigger: Dynamic) => {
-          menu.forwardTriggerRef(trigger.ref);
+        trigger={(trigger: EditorPopoverTriggerProps) => {
+          // React 运行时只会给出回调 ref 或对象 ref；HTMLProps 的 Ref 类型额外含 null。
+          menu.forwardTriggerRef(trigger.ref as Parameters<typeof menu.forwardTriggerRef>[0]);
           return (
             <Tooltip content={tip} side="bottom" hoverable={false} open={menu.menuOpen ? false : undefined}>
               <Button
@@ -163,7 +169,7 @@ export function useCanvasPageControl(options: PageControlOptions) {
                 data-testid="dc-pages"
                 aria-label={ariaLabel}
                 className="shrink-0"
-                onClick={(event: MouseEvent) => {
+                onClick={(event: EditorPopoverTriggerClick) => {
                   if (!menu.menuOpen) menu.setOpenedByKeyboard(event.detail === 0);
                   trigger.onClick?.(event);
                 }}

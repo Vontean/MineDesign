@@ -24,142 +24,234 @@ import { serializeCssTransform } from "../css/transforms";
 import { setModelElementRect } from "../svg/layout";
 import { setPickerSelection } from "../picker/bridge";
 import { setSvgLineEndpoints } from "../svg/layout";
-import { type Dynamic } from "../../runtime-types";
+import type { PreviewTarget, Ref } from "./selection-state";
+import type { SessionSelection } from "../../contracts/canvas";
+import type { LayoutModel } from "../../contracts/layout-group";
+
+/** 尺寸与位置；缩放、线段端点与组变换共用。 */
+interface GestureRect {
+  readonly left: number;
+  readonly top: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** 预览帧发来的手势消息；字段由消息类型决定，使用前逐项读取。 */
+interface GestureMessage {
+  readonly name?: string;
+  readonly crop?: boolean;
+  readonly tid: number;
+  readonly gestureKey: string;
+  readonly width?: number;
+  readonly height?: number;
+  readonly left?: number;
+  readonly top?: number;
+  readonly right?: number;
+  readonly bottom?: number;
+  readonly d: string;
+  readonly unitScale?: number;
+  readonly isArrow?: boolean;
+  readonly paint?: Record<string, string>;
+  readonly svgPaint?: Record<string, string>;
+  readonly follower?: boolean;
+  readonly styles: Record<string, string>;
+}
+
+/** 手势会读写的元素模型；其余能力与共享编辑模型一致。 */
+interface GestureModel extends LayoutModel {}
+
+interface GestureTemplateState {
+  model: GestureModel;
+  readonly undo: unknown[];
+}
+
+/** 冻结样式缓存里本模块用到的方法。 */
+interface FrozenStyleCacheView {
+  forget(key: string): unknown;
+  tids(key: string): readonly number[];
+  baselineFor(key: string, tid: number): string | undefined;
+  capture(key: string, tid: number, read: () => string): unknown;
+}
+
+interface UndoEditGroupView {
+  name?: string;
+  key?: string;
+  at?: number;
+}
+
+/** 组变换成员：样式、角度或线段端点。 */
+interface GroupTransformMember {
+  readonly tid: number;
+  readonly styles?: Record<string, string>;
+  readonly fixed?: boolean;
+  readonly angle?: number;
+  readonly stroke?: GestureRect & {
+    readonly d: string;
+    readonly unitScale?: number;
+    readonly paint?: Record<string, string>;
+    readonly svgPaint?: Record<string, string>;
+  };
+}
 
 interface CommitElementResizeGestureDependencies {
-  readonly incrementSessionEpoch: Dynamic;
-  readonly markModelDirty: Dynamic;
-  readonly modelRef: Dynamic;
-  readonly pushLiveModel: Dynamic;
-  readonly rootName: Dynamic;
-  readonly pushUndoEdit: Dynamic;
-  readonly selectElements: Dynamic;
-  readonly settleMoveAndRecoverTemplate: Dynamic;
-  readonly frozenStyleCache: Dynamic;
-  readonly selectionRef: Dynamic;
-  readonly undoEditGroupRef: Dynamic;
-  readonly lastEditedTemplateRef: Dynamic;
+  incrementSessionEpoch(): void;
+  markModelDirty(templateName: string): void;
+  readonly modelRef: Ref<{ state(templateName: string): unknown }>;
+  pushLiveModel(templateName: string, state: unknown): void;
+  readonly rootName: string;
+  pushUndoEdit(templateName: string, key: string, state: unknown): unknown;
+  selectElements(templateName: string, tids: number[]): unknown;
+  settleMoveAndRecoverTemplate(): void;
+  readonly frozenStyleCache: FrozenStyleCacheView;
+  readonly selectionRef: Ref<SessionSelection | null>;
+  readonly undoEditGroupRef: Ref<UndoEditGroupView | null>;
+  readonly lastEditedTemplateRef: Ref<string | null>;
 }
 
 /** 画板内拖动缩放手柄结束时（收到 resize 消息）运行：把新的宽高与位置样式写入元素（裁剪模式下作用于裁剪目标），合并到本次手势的撤销记录并标脏。 */
-export function commitElementResizeGesture(deps: CommitElementResizeGestureDependencies, message?: Dynamic): Dynamic {
-        if ((message.name ?? deps.rootName) !== deps.rootName) return;
-        let modelState: Dynamic = deps.modelRef.current.state(deps.rootName);
+export function commitElementResizeGesture(deps: CommitElementResizeGestureDependencies, message: unknown): void {
+        // 预览帧消息从入口按 unknown 透传，运行时是手势消息。
+        if (((message as GestureMessage).name ?? deps.rootName) !== deps.rootName) return;
+        // 入口的 SessionModel 只声明了部分模型方法，实际模型具备手势所需成员。
+        let modelState = deps.modelRef.current.state(deps.rootName) as GestureTemplateState | null | undefined;
         if (!modelState) return void deps.settleMoveAndRecoverTemplate();
-        let targetTid: Dynamic =
-            message.crop === true
+        let targetTid: number | null =
+            // 预览帧消息从入口按 unknown 透传，运行时是手势消息。
+            (message as GestureMessage).crop === true
               ? dispatchElementSessionGesture(
                   deps.rootName,
-                  message,
+                  // 预览帧消息从入口按 unknown 透传，运行时是手势消息。
+                  message as GestureMessage,
                   modelState.model,
                   true,
                 )
-              : message.tid,
-          targetElement: Dynamic =
+              // 预览帧消息从入口按 unknown 透传，运行时是手势消息。
+              : (message as GestureMessage).tid,
+          targetElement: Element | null =
             targetTid === null ? null : modelState.model.element(targetTid);
-        if (!targetElement && message.crop !== true) return;
-        let lateEdits: Dynamic = claimLateGesture(
+        // 预览帧消息从入口按 unknown 透传，运行时是手势消息。
+        if (!targetElement && (message as GestureMessage).crop !== true) return;
+        let lateEdits: unknown = claimLateGesture(
           deps.rootName,
-          message.tid,
-          targetElement,
-          message.crop === true,
+          // 预览帧消息从入口按 unknown 透传，运行时是手势消息。
+          (message as GestureMessage).tid,
+          // 裁剪手势里目标元素可能为空，claimLateGesture 只做引用比较。
+          targetElement!,
+          // 预览帧消息从入口按 unknown 透传，运行时是手势消息。
+          (message as GestureMessage).crop === true,
         );
         if (lateEdits === undefined || targetTid === null) {
           deps.pushLiveModel(deps.rootName, modelState);
           return;
         }
-        let lastUndoMark: Dynamic = deps.undoEditGroupRef.current,
-          isSameGesture: Dynamic =
+        let lastUndoMark = deps.undoEditGroupRef.current,
+          isSameGesture: boolean =
             !!lastUndoMark &&
             lastUndoMark.name === deps.rootName &&
-            lastUndoMark.key === message.gestureKey;
-        deps.frozenStyleCache.forget(message.gestureKey ?? "");
+            // 预览帧消息从入口按 unknown 透传，运行时是手势消息。
+            lastUndoMark.key === (message as GestureMessage).gestureKey;
+        deps.frozenStyleCache.forget((message as GestureMessage).gestureKey ?? "");
         isSameGesture ||
           deps.pushUndoEdit(
             deps.rootName,
-            message.gestureKey ?? `resize-${message.tid}`,
+            // 预览帧消息从入口按 unknown 透传，运行时是手势消息。
+            (message as GestureMessage).gestureKey ?? `resize-${(message as GestureMessage).tid}`,
             modelState,
           );
-        message.width != null &&
+        // 预览帧消息从入口按 unknown 透传，运行时是手势消息。
+        (message as GestureMessage).width != null &&
           modelState.model.setStyleProperty(
             targetTid,
             "width",
-            `${message.width}px`,
+            // 预览帧消息从入口按 unknown 透传，运行时是手势消息。
+            `${(message as GestureMessage).width}px`,
           );
-        message.height != null &&
+        (message as GestureMessage).height != null &&
           modelState.model.setStyleProperty(
             targetTid,
             "height",
-            `${message.height}px`,
+            // 预览帧消息从入口按 unknown 透传，运行时是手势消息。
+            `${(message as GestureMessage).height}px`,
           );
-        message.left != null &&
+        (message as GestureMessage).left != null &&
           modelState.model.setStyleProperty(
             targetTid,
             "left",
-            `${message.left}px`,
+            // 预览帧消息从入口按 unknown 透传，运行时是手势消息。
+            `${(message as GestureMessage).left}px`,
           );
-        message.top != null &&
-          modelState.model.setStyleProperty(targetTid, "top", `${message.top}px`);
-        message.right != null &&
+        (message as GestureMessage).top != null &&
+          modelState.model.setStyleProperty(targetTid, "top", `${(message as GestureMessage).top}px`);
+        (message as GestureMessage).right != null &&
           modelState.model.setStyleProperty(
             targetTid,
             "right",
-            `${message.right}px`,
+            // 预览帧消息从入口按 unknown 透传，运行时是手势消息。
+            `${(message as GestureMessage).right}px`,
           );
-        message.bottom != null &&
+        (message as GestureMessage).bottom != null &&
           modelState.model.setStyleProperty(
             targetTid,
             "bottom",
-            `${message.bottom}px`,
+            // 预览帧消息从入口按 unknown 透传，运行时是手势消息。
+            `${(message as GestureMessage).bottom}px`,
           );
-        for (let [property, styleValue] of (lateEdits ?? []) as Dynamic)
+        // 保持原实现：类型声明与运行时不一致，断言不改变运行时行为。
+        for (let [property, styleValue] of (lateEdits ?? []) as Array<[string, string]>)
           modelState.model.setStyleProperty(targetTid, property, styleValue);
         deps.lastEditedTemplateRef.current = deps.rootName;
         deps.pushLiveModel(deps.rootName, modelState);
         deps.markModelDirty(deps.rootName);
         deps.incrementSessionEpoch();
-        let selection: Dynamic = deps.selectionRef.current;
+        let selection = deps.selectionRef.current;
         selection?.name === deps.rootName && deps.selectElements(deps.rootName, selection.tids);
       }
 
 interface MoveStrokeEndpointInModelDependencies {
-  readonly incrementSessionEpoch: Dynamic;
-  readonly markModelDirty: Dynamic;
-  readonly modelRef: Dynamic;
-  readonly pushLiveModel: Dynamic;
-  readonly rootName: Dynamic;
-  readonly pushUndoEdit: Dynamic;
-  readonly selectElements: Dynamic;
-  readonly settleMoveAndRecoverTemplate: Dynamic;
-  readonly selectionRef: Dynamic;
-  readonly lastEditedTemplateRef: Dynamic;
-  readonly getPreviewFrame: Dynamic;
+  incrementSessionEpoch(): void;
+  markModelDirty(templateName: string): void;
+  readonly modelRef: Ref<{ state(templateName: string): unknown }>;
+  pushLiveModel(templateName: string, state: unknown): void;
+  readonly rootName: string;
+  pushUndoEdit(templateName: string, key: string, state: unknown): unknown;
+  selectElements(templateName: string, tids: number[]): unknown;
+  settleMoveAndRecoverTemplate(): void;
+  readonly selectionRef: Ref<SessionSelection | null>;
+  readonly lastEditedTemplateRef: Ref<string | null>;
+  getPreviewFrame(): PreviewTarget | null | undefined;
 }
 
 /** 拖动线条或箭头端点时（收到 strokeEndpoint 消息）运行：重新计算 SVG 线段端点、箭头和外框尺寸并写回模型，标脏后重新选中该图形。 */
-export function moveStrokeEndpointInModel(deps: MoveStrokeEndpointInModelDependencies, message?: Dynamic): Dynamic {
-        if ((message.name ?? deps.rootName) !== deps.rootName) return;
-        let modelState: Dynamic = deps.modelRef.current.state(deps.rootName);
+export function moveStrokeEndpointInModel(deps: MoveStrokeEndpointInModelDependencies, message: unknown): void {
+        // 预览帧消息从入口按 unknown 透传，运行时是手势消息。
+        if (((message as GestureMessage).name ?? deps.rootName) !== deps.rootName) return;
+        // 入口的 SessionModel 只声明了部分模型方法，实际模型具备手势所需成员。
+        let modelState = deps.modelRef.current.state(deps.rootName) as GestureTemplateState | null | undefined;
         if (!modelState) return void deps.settleMoveAndRecoverTemplate();
         if (
-          !modelState.model.element(message.tid) ||
-          modelState.model.tagName(message.tid) !== "svg" ||
-          !/^[MLCZE\d\s.,-]+$/i.test(message.d)
+          // 预览帧消息从入口按 unknown 透传，运行时是手势消息。
+          !modelState.model.element((message as GestureMessage).tid) ||
+          modelState.model.tagName((message as GestureMessage).tid) !== "svg" ||
+          !/^[MLCZE\d\s.,-]+$/i.test((message as GestureMessage).d)
         )
           return;
-        let svgElement: Dynamic = modelState.model.element(message.tid),
-          arrow: Dynamic = svgElement
+        // 预览帧消息从入口按 unknown 透传，运行时是手势消息。
+        let svgElement = modelState.model.element((message as GestureMessage).tid),
+          arrow = svgElement
             ? inspectSvgArrow(svgElement)
             : null,
-          childTids: Dynamic = modelState.model.childTids(message.tid),
-          bareShaftTid: Dynamic =
+          // 预览帧消息从入口按 unknown 透传，运行时是手势消息。
+          childTids = modelState.model.childTids((message as GestureMessage).tid),
+          bareShaftTid: number | null =
             !arrow &&
-            message.unitScale === undefined &&
-            message.isArrow !== true &&
+            // 预览帧消息从入口按 unknown 透传，运行时是手势消息。
+            (message as GestureMessage).unitScale === undefined &&
+            (message as GestureMessage).isArrow !== true &&
             childTids.length === 1 &&
             modelState.model.tagName(childTids[0]) === "path" &&
             modelState.model.attribute(childTids[0], "transform") == null &&
-            modelState.model.attributes(message.tid).preserveAspectRatio ===
+            // 预览帧消息从入口按 unknown 透传，运行时是手势消息。
+            modelState.model.attributes((message as GestureMessage).tid).preserveAspectRatio ===
               "none"
               ? childTids[0]
               : null;
@@ -167,16 +259,18 @@ export function moveStrokeEndpointInModel(deps: MoveStrokeEndpointInModelDepende
           deps.pushLiveModel(deps.rootName, modelState);
           return;
         }
-        let clampCoordinate: Dynamic = (coordinate?: Dynamic): Dynamic =>
+        let clampCoordinate = (coordinate?: unknown): number =>
             Number.isFinite(coordinate)
-              ? Math.max(-1e6, Math.min(1e6, coordinate))
+              // 保持原实现：类型声明与运行时不一致，断言不改变运行时行为。
+              ? Math.max(-1e6, Math.min(1e6, coordinate as number))
               : 0,
-          left: Dynamic = clampCoordinate(message.left),
-          top: Dynamic = clampCoordinate(message.top),
-          width: Dynamic = Math.max(1, clampCoordinate(message.width)),
-          height: Dynamic = Math.max(1, clampCoordinate(message.height)),
-          unitScale: Dynamic = normalizePasteScale(
-            message.unitScale,
+          // 预览帧消息从入口按 unknown 透传，运行时是手势消息。
+          left = clampCoordinate((message as GestureMessage).left),
+          top = clampCoordinate((message as GestureMessage).top),
+          width = Math.max(1, clampCoordinate((message as GestureMessage).width)),
+          height = Math.max(1, clampCoordinate((message as GestureMessage).height)),
+          unitScale = normalizePasteScale(
+            (message as GestureMessage).unitScale,
           );
         if (unitScale == null) {
           deps.pushLiveModel(deps.rootName, modelState);
@@ -184,50 +278,54 @@ export function moveStrokeEndpointInModel(deps: MoveStrokeEndpointInModelDepende
         }
         deps.pushUndoEdit(
           deps.rootName,
-          message.gestureKey ?? `endpoint-${message.tid}`,
+          // 预览帧消息从入口按 unknown 透传，运行时是手势消息。
+          (message as GestureMessage).gestureKey ?? `endpoint-${(message as GestureMessage).tid}`,
           modelState,
         );
-        setModelElementRect(modelState.model, message.tid, {
+        // 预览帧消息从入口按 unknown 透传，运行时是手势消息。
+        setModelElementRect(modelState.model, (message as GestureMessage).tid, {
           left: left,
           top: top,
           width: width,
           height: height,
         });
-        let remappedTids: Dynamic = null,
-          selectedElements: Dynamic =
+        let remappedTids: number[] | null = null,
+          selectedElements: Element[] =
             deps.selectionRef.current?.name === deps.rootName
               ? deps.selectionRef.current.tids
                   .map(
-                    (tid: number): Dynamic =>
+                    (tid: number): Element | null | undefined =>
                       modelState.model.element(tid),
                   )
-                  .filter((element: Element): Dynamic => element != null)
+                  .filter((element: Element | null | undefined): element is Element => element != null)
               : [];
         if (bareShaftTid != null)
-          modelState.model.setAttribute(bareShaftTid, "d", message.d);
+          // 预览帧消息从入口按 unknown 透传，运行时是手势消息。
+          modelState.model.setAttribute(bareShaftTid, "d", (message as GestureMessage).d);
         else if (
           resizeSvgArrow(
             modelState.model,
-            message.tid,
-            message.d,
+            // 预览帧消息从入口按 unknown 透传，运行时是手势消息。
+            (message as GestureMessage).tid,
+            (message as GestureMessage).d,
             unitScale,
-            normalizeSvgStrokeProperties(message.paint),
-            normalizeSvgStrokeProperties(message.svgPaint),
+            normalizeSvgStrokeProperties((message as GestureMessage).paint),
+            normalizeSvgStrokeProperties((message as GestureMessage).svgPaint),
           )?.restamped
         ) {
-          let shaftElement: Dynamic = null;
-          for (let child of svgElement.children as Dynamic)
+          let shaftElement: Element | null = null;
+          for (let child of svgElement.children)
             child.tagName.toLowerCase() === "path" &&
               (shaftElement = child);
           remappedTids = [
             ...new Set(
               selectedElements
-                .map((element: Element): Dynamic => {
-                  let tid: Dynamic = parseInt(
+                .map((element: Element): number => {
+                  let tid = parseInt(
                       element.getAttribute(DcTplAttribute) ?? "-1",
                       10,
                     ),
-                    anchorElement: Dynamic =
+                    anchorElement: Element | null =
                       tid >= 0 &&
                       modelState.model.element(tid) === element
                         ? element
@@ -239,7 +337,7 @@ export function moveStrokeEndpointInModel(deps: MoveStrokeEndpointInModelDepende
                       )
                     : -1;
                 })
-                .filter((tid: number): Dynamic => tid >= 0),
+                .filter((tid: number): boolean => tid >= 0),
             ),
           ];
         }
@@ -247,22 +345,23 @@ export function moveStrokeEndpointInModel(deps: MoveStrokeEndpointInModelDepende
         deps.pushLiveModel(deps.rootName, modelState);
         deps.markModelDirty(deps.rootName);
         deps.incrementSessionEpoch();
-        let selection: Dynamic = deps.selectionRef.current;
+        let selection = deps.selectionRef.current;
         if (selection?.name === deps.rootName) {
-          let nextTids: Dynamic =
+          let nextTids: number[] =
             remappedTids && remappedTids.length > 0 ? remappedTids : selection.tids;
           deps.selectElements(deps.rootName, nextTids);
           if (
             nextTids.length !== selection.tids.length ||
             nextTids.some(
-              (tid?: number, index?: Dynamic): Dynamic =>
-                tid !== selection.tids[index],
+              (tid?: number, index?: number): boolean =>
+                // 保持原实现：缺失时与原来一样抛错。
+                tid !== selection.tids[index!],
             )
           ) {
-            let pickerTarget: Dynamic = deps.getPreviewFrame();
+            let pickerTarget = deps.getPreviewFrame();
             pickerTarget &&
               setTimeout(
-                (): Dynamic =>
+                (): void =>
                   setPickerSelection(
                     pickerTarget,
                     nextTids,
@@ -275,53 +374,67 @@ export function moveStrokeEndpointInModel(deps: MoveStrokeEndpointInModelDepende
       }
 
 interface ApplyLiveStylePreviewDependencies {
-  readonly delegatedFileRef: Dynamic;
-  readonly modelRef: Dynamic;
-  readonly pushLiveModel: Dynamic;
-  readonly rootName: Dynamic;
-  readonly pushUndoEdit: Dynamic;
-  readonly isStylePreviewPushScheduledRef: Dynamic;
-  readonly gestureBaselineRef: Dynamic;
-  readonly frozenStyleCache: Dynamic;
-  readonly undoEditGroupRef: Dynamic;
-  readonly lastEditedTemplateRef: Dynamic;
+  readonly delegatedFileRef: Ref<boolean>;
+  readonly modelRef: Ref<{ state(templateName: string): unknown }>;
+  pushLiveModel(templateName: string, state: unknown): void;
+  readonly rootName: string;
+  pushUndoEdit(templateName: string, key: string, state: unknown): unknown;
+  readonly isStylePreviewPushScheduledRef: Ref<boolean>;
+  readonly gestureBaselineRef: Ref<unknown>;
+  readonly frozenStyleCache: FrozenStyleCacheView;
+  readonly undoEditGroupRef: Ref<UndoEditGroupView | null>;
+  readonly lastEditedTemplateRef: Ref<string | null>;
 }
 
 /** 画板内手势进行中（收到 stylePreview 消息）运行：首次变化时记下撤销点和元素原有的内联样式，把预览样式写入模型，并在下一帧把实时模型推送给代理画板。 */
-export function applyLiveStylePreview(deps: ApplyLiveStylePreviewDependencies, message?: Dynamic): Dynamic {
-        if ((message.name || deps.rootName) !== deps.rootName) return;
-        let modelState: Dynamic = deps.modelRef.current.state(deps.rootName);
+export function applyLiveStylePreview(deps: ApplyLiveStylePreviewDependencies, message: unknown): void {
+        // 预览帧消息从入口按 unknown 透传，运行时是手势消息。
+        if (((message as GestureMessage).name || deps.rootName) !== deps.rootName) return;
+        // 入口的 SessionModel 只声明了部分模型方法，实际模型具备手势所需成员。
+        let modelState = deps.modelRef.current.state(deps.rootName) as GestureTemplateState | null | undefined;
         if (
           !modelState ||
-          (message.crop === true &&
+          // 预览帧消息从入口按 unknown 透传，运行时是手势消息。
+          ((message as GestureMessage).crop === true &&
             dispatchElementSessionGesture(
               deps.rootName,
-              message,
+              // 预览帧消息从入口按 unknown 透传，运行时是手势消息。
+              message as GestureMessage,
               modelState.model,
-            ) !== message.tid)
+            ) !== (message as GestureMessage).tid)
         )
           return;
-        let gesture: Dynamic = deps.gestureBaselineRef.current,
-          activeGesture: Dynamic =
-            gesture !== null && gesture.gestureKey === message.gestureKey
+        let gesture = deps.gestureBaselineRef.current as {
+          gestureKey?: string;
+          movingTid: number;
+          movingCurrentTid: number;
+          followerCurrent?: Map<number, number>;
+        } | null,
+          activeGesture =
+            // 预览帧消息从入口按 unknown 透传，运行时是手势消息。
+            gesture !== null && gesture.gestureKey === (message as GestureMessage).gestureKey
               ? gesture
               : null,
-          followerTid: Dynamic =
-            activeGesture !== null && message.follower === true
-              ? activeGesture.followerCurrent?.get(message.tid)
+          followerTid: number | undefined =
+            // 预览帧消息从入口按 unknown 透传，运行时是手势消息。
+            activeGesture !== null && (message as GestureMessage).follower === true
+              ? activeGesture.followerCurrent?.get((message as GestureMessage).tid)
               : undefined;
         if (
           activeGesture !== null &&
-          message.follower === true &&
+          // 预览帧消息从入口按 unknown 透传，运行时是手势消息。
+          (message as GestureMessage).follower === true &&
           followerTid === undefined
         )
           return;
-        let isMovingTarget: Dynamic =
+        let isMovingTarget: boolean =
             activeGesture !== null &&
-            (message.tid === activeGesture.movingTid || followerTid !== undefined),
-          targetTid: Dynamic =
+            // 预览帧消息从入口按 unknown 透传，运行时是手势消息。
+            ((message as GestureMessage).tid === activeGesture.movingTid || followerTid !== undefined),
+          targetTid: number =
             activeGesture === null || !isMovingTarget
-              ? message.tid
+              // 预览帧消息从入口按 unknown 透传，运行时是手势消息。
+              ? (message as GestureMessage).tid
               : (followerTid ?? activeGesture.movingCurrentTid);
         if (
           !modelState.model.element(targetTid) ||
@@ -329,22 +442,24 @@ export function applyLiveStylePreview(deps: ApplyLiveStylePreviewDependencies, m
         )
           return;
         if (!isMovingTarget) {
-          let undoMark: Dynamic = deps.undoEditGroupRef.current;
+          let undoMark = deps.undoEditGroupRef.current;
           undoMark &&
             undoMark.name === deps.rootName &&
-            undoMark.key === message.gestureKey &&
+            // 预览帧消息从入口按 unknown 透传，运行时是手势消息。
+            undoMark.key === (message as GestureMessage).gestureKey &&
             (undoMark.at = Date.now());
-          deps.pushUndoEdit(deps.rootName, message.gestureKey, modelState);
+          deps.pushUndoEdit(deps.rootName, (message as GestureMessage).gestureKey, modelState);
           deps.frozenStyleCache.capture(
-            message.gestureKey,
+            (message as GestureMessage).gestureKey,
             targetTid,
-            (): Dynamic => modelState.model.inlineStyleAttr(targetTid),
+            (): string => modelState.model.inlineStyleAttr(targetTid),
           );
         }
-        let didChange: Dynamic = false;
+        let didChange: boolean = false;
         for (let [property, styleValue] of Object.entries(
-          message.styles,
-        ) as Dynamic)
+          // 预览帧消息从入口按 unknown 透传，运行时是手势消息。
+          (message as GestureMessage).styles,
+        ))
           modelState.model.setStyleProperty(targetTid, property, styleValue) &&
             (didChange = true);
         didChange &&
@@ -352,59 +467,62 @@ export function applyLiveStylePreview(deps: ApplyLiveStylePreviewDependencies, m
           deps.delegatedFileRef.current &&
             !deps.isStylePreviewPushScheduledRef.current &&
             ((deps.isStylePreviewPushScheduledRef.current = true),
-            requestAnimationFrame((): Dynamic => {
+            requestAnimationFrame((): void => {
               deps.isStylePreviewPushScheduledRef.current = false;
-              let latestState: Dynamic = deps.modelRef.current.state(deps.rootName);
+              // 保持原实现：类型声明与运行时不一致，断言不改变运行时行为。
+              let latestState = deps.modelRef.current.state(deps.rootName) as GestureTemplateState | null | undefined;
               latestState && deps.pushLiveModel(deps.rootName, latestState);
             })));
       }
 
 interface CommitElementGroupTransformDependencies {
-  readonly incrementSessionEpoch: Dynamic;
-  readonly markModelDirty: Dynamic;
-  readonly modelRef: Dynamic;
-  readonly onHistoryDrop: Dynamic;
-  readonly pushLiveModel: Dynamic;
-  readonly rootName: Dynamic;
-  readonly pushUndoEdit: Dynamic;
-  readonly selectElements: Dynamic;
-  readonly settleMoveAndRecoverTemplate: Dynamic;
-  readonly frozenStyleCache: Dynamic;
-  readonly selectionRef: Dynamic;
-  readonly undoEditGroupRef: Dynamic;
-  readonly lastEditedTemplateRef: Dynamic;
+  incrementSessionEpoch(): void;
+  markModelDirty(templateName: string): void;
+  readonly modelRef: Ref<{ state(templateName: string): unknown }>;
+  onHistoryDrop?(direction: "undo" | "redo"): void;
+  pushLiveModel(templateName: string, state: unknown): void;
+  readonly rootName: string;
+  pushUndoEdit(templateName: string, key: string, state: unknown): unknown;
+  selectElements(templateName: string, tids: number[]): unknown;
+  settleMoveAndRecoverTemplate(): void;
+  readonly frozenStyleCache: FrozenStyleCacheView;
+  readonly selectionRef: Ref<SessionSelection | null>;
+  readonly undoEditGroupRef: Ref<UndoEditGroupView | null>;
+  readonly lastEditedTemplateRef: Ref<string | null>;
 }
 
 /** 多选元素整体旋转或缩放结束时（收到 groupTransform 消息）运行：先把未参与的元素恢复为基线样式，再把各成员的新尺寸、位置、旋转或线段端点写回模型；没有有效成员时撤销本次记录。 */
-export function commitElementGroupTransform(deps: CommitElementGroupTransformDependencies, groupId?: Dynamic,
-        gestureKey?: Dynamic,
-        artboardName?: Dynamic,
-        members?: Dynamic): Dynamic {
+export function commitElementGroupTransform(deps: CommitElementGroupTransformDependencies, groupId?: string,
+        gestureKey?: string,
+        artboardName?: string,
+        members?: unknown): void {
         if ((artboardName ?? deps.rootName) !== deps.rootName) return;
-        let modelState: Dynamic = deps.modelRef.current.state(deps.rootName);
+        // 入口的 SessionModel 只声明了部分模型方法，实际模型具备手势所需成员。
+        let modelState = deps.modelRef.current.state(deps.rootName) as GestureTemplateState | null | undefined;
         if (!modelState) return void deps.settleMoveAndRecoverTemplate();
-        let resolvedKey: Dynamic = gestureKey ?? "",
-          validMembers: Dynamic = members.filter(
-            (member?: Dynamic): Dynamic =>
+        let resolvedKey = gestureKey ?? "",
+          // 保持原实现：类型声明与运行时不一致，断言不改变运行时行为。
+          validMembers: GroupTransformMember[] = (members as GroupTransformMember[]).filter(
+            (member: GroupTransformMember): boolean | null =>
               modelState.model.element(member.tid) &&
               !containsUneditableSelection(modelState.model, [
                 member.tid,
               ]),
           ),
-          values: Dynamic = new Set(
+          values: Set<number> = new Set(
             validMembers
-              .filter((member?: Dynamic): Dynamic => !member.stroke)
-              .map((member?: Dynamic): Dynamic => member.tid),
+              .filter((member: GroupTransformMember): boolean => !member.stroke)
+              .map((member: GroupTransformMember): number => member.tid),
           );
-        for (let tid of deps.frozenStyleCache.tids(resolvedKey) as Dynamic) {
+        for (let tid of deps.frozenStyleCache.tids(resolvedKey)) {
           if (values.has(tid) || !modelState.model.element(tid))
             continue;
-          let baselineStyle: Dynamic = deps.frozenStyleCache.baselineFor(resolvedKey, tid);
+          let baselineStyle = deps.frozenStyleCache.baselineFor(resolvedKey, tid);
           baselineStyle !== undefined &&
             modelState.model.setInlineStyleAttr(tid, baselineStyle);
         }
-        let undoMark: Dynamic = deps.undoEditGroupRef.current,
-          isSameGesture: Dynamic =
+        let undoMark = deps.undoEditGroupRef.current,
+          isSameGesture: boolean =
             !!undoMark &&
             undoMark.name === deps.rootName &&
             undoMark.key === resolvedKey;
@@ -418,16 +536,16 @@ export function commitElementGroupTransform(deps: CommitElementGroupTransformDep
           return;
         }
         isSameGesture || deps.pushUndoEdit(deps.rootName, gestureKey ?? `group-${groupId}`, modelState);
-        for (let member of validMembers as Dynamic) {
+        for (let member of validMembers) {
           if (member.stroke) {
-            let svgElement: Dynamic =
+            let svgElement =
                 modelState.model.tagName(member.tid) === "svg"
                   ? modelState.model.element(member.tid)
                   : null,
-              arrow: Dynamic = svgElement
+              arrow = svgElement
                 ? inspectSvgArrow(svgElement)
                 : null,
-              shaftTid: Dynamic =
+              shaftTid: number =
                 arrow && !arrow.legacy
                   ? parseInt(
                       arrow.shaft.getAttribute(DcTplAttribute) ??
@@ -435,7 +553,7 @@ export function commitElementGroupTransform(deps: CommitElementGroupTransformDep
                       10,
                     )
                   : -1,
-              endpoints: Dynamic = (
+              endpoints: number[] = (
                 /^M ([-\d.]+) ([-\d.]+) L ([-\d.]+) ([-\d.]+)$/.exec(
                   member.stroke.d,
                 ) ?? []
@@ -446,7 +564,7 @@ export function commitElementGroupTransform(deps: CommitElementGroupTransformDep
               shaftTid < 0 ||
               endpoints.length !== 4 ||
               endpoints.some(
-                (coordinate?: Dynamic): Dynamic => !Number.isFinite(coordinate),
+                (coordinate: number): boolean => !Number.isFinite(coordinate),
               )
             )
               continue;
@@ -477,8 +595,8 @@ export function commitElementGroupTransform(deps: CommitElementGroupTransformDep
             );
             continue;
           }
-          let styles: Dynamic = member.styles ?? {},
-            oppositeSide: Dynamic = {
+          let styles = member.styles ?? {},
+            oppositeSide: Record<string, string> = {
               left: "right",
               right: "left",
               top: "bottom",
@@ -486,10 +604,10 @@ export function commitElementGroupTransform(deps: CommitElementGroupTransformDep
             };
           if (
             ["left", "top", "right", "bottom"].some(
-              (side?: Dynamic): Dynamic => styles[side] !== undefined,
+              (side: string): boolean => styles[side] !== undefined,
             )
           ) {
-            let position: Dynamic = modelState.model.inlineStyleValue(
+            let position = modelState.model.inlineStyleValue(
               member.tid,
               "position",
             );
@@ -503,7 +621,7 @@ export function commitElementGroupTransform(deps: CommitElementGroupTransformDep
           }
           for (let [property, styleValue] of Object.entries(
             styles,
-          ) as Dynamic) {
+          )) {
             modelState.model.setStyleProperty(member.tid, property, styleValue);
             oppositeSide[property] &&
               modelState.model.setStyleProperty(
@@ -513,7 +631,7 @@ export function commitElementGroupTransform(deps: CommitElementGroupTransformDep
               );
           }
           if (member.angle !== undefined) {
-            let transform: Dynamic = parseCssTransform(
+            let transform = parseCssTransform(
               modelState.model.effectiveStyleValue(member.tid, "transform"),
             );
             if (transform)
@@ -529,7 +647,7 @@ export function commitElementGroupTransform(deps: CommitElementGroupTransformDep
                 }) || null,
               );
             else {
-              let baselineStyle: Dynamic = deps.frozenStyleCache.baselineFor(
+              let baselineStyle = deps.frozenStyleCache.baselineFor(
                 gestureKey ?? "",
                 member.tid,
               );
@@ -543,6 +661,6 @@ export function commitElementGroupTransform(deps: CommitElementGroupTransformDep
         deps.pushLiveModel(deps.rootName, modelState);
         deps.markModelDirty(deps.rootName);
         deps.incrementSessionEpoch();
-        let selection: Dynamic = deps.selectionRef.current;
+        let selection = deps.selectionRef.current;
         selection?.name === deps.rootName && deps.selectElements(deps.rootName, selection.tids);
       }

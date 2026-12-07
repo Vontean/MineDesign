@@ -1,4 +1,3 @@
-import type { Dynamic } from "../runtime-types";
 import {
   CssEditValidationBackgroundBackgroundColorSet as backgroundProperties,
   isSafeBackgroundStyle,
@@ -10,16 +9,36 @@ import { arrowSnapshotsForPropertyChange, restoreArrowSnapshots } from "../edito
 import { knownWebFontFamily } from "../fonts/font-catalog";
 import { firstFontFamily } from "../editor/typography/font-family";
 import { reactCanvasShape } from "./shape";
+import type { DcEditorModelInstance, EditorModelEntry, UseDcModelMutateOptions } from "../contracts/editor-model";
+import type { PropertyEditModel } from "../editor/session/property-edits";
 
 type StyleEdit = [property: string, value: string | null];
 type StyleEdits = readonly StyleEdit[];
 export type BackgroundEdit = { prop: string; value: string | null };
 
+/** 页面底色写入按实际实现接受 null（清除）；编辑模型声明为 StyleDeclaration 只收字符串。 */
+interface PageFillWriter {
+  setPageFill(declarations: { prop: string; value: string | null }[]): boolean;
+}
+type StyleEditModel = DcEditorModelInstance & PropertyEditModel & PageFillWriter;
+type StyleEditEntry = EditorModelEntry & { model: StyleEditModel };
+
+/** 样式写入按 PropertyEditModel 读取模型，同时用到编辑模型自己的页面底色与序列化。 */
+interface ArtboardStyleSession {
+  mutate(
+    name?: string,
+    mutator?: (model: StyleEditModel, entry: StyleEditEntry) => unknown,
+    options?: UseDcModelMutateOptions,
+  ): Promise<false | "applied" | "applied-dirty" | "applied-failed" | "refused">;
+  ensureModel(name?: string): Promise<EditorModelEntry | null>;
+  pushUndoSnapshot(name?: string, snapshot?: string): boolean;
+}
+
 interface StyleCommandOptions {
   artboardComponentId: string;
   previewFile: string;
-  componentSessionRef: { current: Dynamic };
-  resolveComponentState(component: string): Dynamic;
+  componentSessionRef: { current: ArtboardStyleSession };
+  resolveComponentState(component: string): EditorModelEntry | null;
 }
 
 interface FillHistory {
@@ -29,14 +48,14 @@ interface FillHistory {
   top: unknown;
 }
 
-function wasApplied(status: unknown) {
+function wasApplied(status: unknown): boolean {
   return status === "applied" || status === "applied-dirty";
 }
 
 const spacingPixelProperty = /^(gap|row-gap|column-gap|(padding|margin)-(top|right|bottom|left))$/;
 const spacingResets: Record<string, string[]> = { "justify-content": ["flex-start", "start"], "align-content": ["start"] };
 
-function isSpacingEdit([property, value]: StyleEdit) {
+function isSpacingEdit([property, value]: StyleEdit): boolean {
   if (value == null) return false;
   if (spacingPixelProperty.test(property)) {
     const negativeAllowed = property.startsWith("margin-");
@@ -45,7 +64,7 @@ function isSpacingEdit([property, value]: StyleEdit) {
   return spacingResets[property]?.includes(value) ?? false;
 }
 
-function setElementStyles(model: Dynamic, tid: number, edits: StyleEdits) {
+function setElementStyles(model: StyleEditModel, tid: number, edits: StyleEdits): boolean {
   let changed = false;
   for (const [property, value] of edits) {
     if (model.setStyleProperty(tid, property, value)) changed = true;
@@ -66,10 +85,11 @@ export function useArtboardStyleCommands({
   const editCounts: { current: WeakMap<Element, number> } = (0, reactCanvasShape.useRef)(new WeakMap());
 
   const enqueue: <T>(write: () => T) => Promise<Awaited<T>> = (0, reactCanvasShape.useCallback)(
-    <T>(write: () => T) => {
+    <T>(write: () => T): Promise<Awaited<T>> => {
       const result = queue.current.then(write, write);
       queue.current = result.catch(() => {});
-      return result;
+      // 断言依据：Promise.then 会在运行时展平嵌套 thenable，结果值与 Awaited 一致。
+      return result as Promise<Awaited<T>>;
     },
     [],
   );
@@ -86,7 +106,7 @@ export function useArtboardStyleCommands({
       return enqueue(async () => {
         const status = await componentSessionRef.current.mutate(
           artboardComponentId,
-          (model: Dynamic, state: Dynamic) => {
+          (model, state) => {
             if (state.path !== previewFile) return false;
             const changes = [...editsById.values()].flat();
             const arrows = arrowSnapshotsForPropertyChange(state.model, editsById.keys(), changes.map(([property]) => property));
@@ -120,7 +140,7 @@ export function useArtboardStyleCommands({
       return enqueue(async () => {
         const status = await componentSessionRef.current.mutate(
           artboardComponentId,
-          (model: Dynamic, state: Dynamic) => {
+          (model, state) => {
             if (state.path !== previewFile) return false;
             let updated = false;
             for (const [tid, changes] of accepted) {
@@ -138,7 +158,7 @@ export function useArtboardStyleCommands({
 
   const pageFill = (0, reactCanvasShape.useCallback)(
     () => componentSessionRef.current.ensureModel(artboardComponentId).then(
-      (state: Dynamic) => state && state.path === previewFile ? state.model.pageFill() : null,
+      (state: EditorModelEntry | null) => state && state.path === previewFile ? state.model.pageFill() : null,
     ),
     [artboardComponentId, previewFile],
   );
@@ -165,7 +185,7 @@ export function useArtboardStyleCommands({
         state.undo[previous.depth - 1] === previous.top;
       const status = await componentSessionRef.current.mutate(
         artboardComponentId,
-        (model: Dynamic, state: Dynamic) => state.path === previewFile && model.setPageFill(normalized),
+        (model, state) => state.path === previewFile && model.setPageFill(normalized),
         { structural: false, pushUndo: !mergeUndo },
       );
       const applied = wasApplied(status);
@@ -205,7 +225,7 @@ export function useArtboardStyleCommands({
       applyStyleEdit(element);
       return enqueue(() => componentSessionRef.current.mutate(
         artboardComponentId,
-        (model: Dynamic, state: Dynamic) => {
+        (model, state) => {
           const tid = parseInt(element.getAttribute(DcTplAttribute) ?? "", 10);
           if (state.path !== previewFile || state.model.element(tid) !== element) return false;
           return setElementStyles(model, tid, edits);

@@ -140,13 +140,16 @@ export function pdfExportFileName(fileNameInput: string): string {
   return (sanitizeExportFileName(fileNameInput) || "design") + ".pdf";
 }
 
+/** 解析画板预览：已有 iframe 时可直接返回，异步解析同样接受。 */
+type PdfFileResolver = (file: string) => HTMLIFrameElement | null | Promise<HTMLIFrameElement | null>;
+
 /**
  * 逐块画板捕获并生成 PDF。画板加载中、捕获失败、内容过小或尺寸越界时抛错；
  * 失败时会汇总被裁切、空白尾部、隐藏画板等提示。
  */
 export async function collectPdfExportPages(
   designFile: readonly PdfExportArtboard[],
-  resolveFile: (file: string) => Promise<HTMLIFrameElement | null>,
+  resolveFile: PdfFileResolver,
   documentTitle: string,
   exportOptions: PdfExportOptions = {},
 ): Promise<PdfExportResult> {
@@ -457,7 +460,7 @@ export function pdfExportWarnings(result: PdfExportSummary): ExportSummary {
 /** 生成并保存 PDF；用户不能下载时返回 `withheld`，其余结果附带保存结果。 */
 export async function exportPdf(
   items: readonly PdfExportArtboard[],
-  resolveFile: (file: string) => Promise<HTMLIFrameElement | null>,
+  resolveFile: PdfFileResolver,
   documentTitle: string,
   extraOptions: PdfExportFeedbackOptions = {},
 ): Promise<PdfExportSummary & { saveOutcome: string }> {
@@ -620,7 +623,7 @@ export function pdfExportMessage(
  */
 export async function exportPdfWithFeedback(
   items: readonly PdfExportArtboard[],
-  resolveFile: (file: string) => Promise<HTMLIFrameElement | null>,
+  resolveFile: PdfFileResolver,
   documentTitle: string,
   notify: PdfExportNotify,
   feedbackOptions: PdfExportFeedbackOptions = {},

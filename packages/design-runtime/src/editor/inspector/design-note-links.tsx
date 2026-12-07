@@ -6,12 +6,32 @@ import { PopoverPopup, PopoverRoot, PopoverTrigger } from "@minedesign/cds/popov
 import { setDesignNoteLinkPreview } from "../../platform/design-notes";
 import { reactChromeTheme as React } from "../chrome/theme";
 import { PropertySection } from "../properties/section";
-import type { Dynamic } from "../../runtime-types";
+import type * as ReactTypes from "react";
 
 export interface DesignNoteBoardChoice {
   file: string;
   title: string;
   linked: boolean;
+}
+
+/** 说明的关联画板：说明 id、候选画板与切换关联的回调。 */
+export interface DesignNoteLinksSpec {
+  noteId: string;
+  boards: DesignNoteBoardChoice[];
+  onToggle: (file: string) => void;
+}
+
+interface DesignNoteBoardPickerPopoverProps {
+  noteId?: string;
+  boards: DesignNoteBoardChoice[];
+  readOnly: boolean;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onToggle: (file: string) => void;
+  trigger: ReactTypes.ReactElement;
+  side?: "top" | "bottom" | "left" | "right";
+  align?: "start" | "center" | "end";
+  testIdPrefix?: string;
 }
 
 /**
@@ -30,18 +50,7 @@ export function DesignNoteBoardPickerPopover({
   side = "bottom",
   align = "end",
   testIdPrefix = "dc-design-note-board-",
-}: {
-  noteId?: string;
-  boards: DesignNoteBoardChoice[];
-  readOnly: boolean;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  onToggle: (file: string) => void;
-  trigger: Dynamic;
-  side?: "top" | "bottom" | "left" | "right";
-  align?: "start" | "center" | "end";
-  testIdPrefix?: string;
-}) {
+}: DesignNoteBoardPickerPopoverProps) {
   useUiLocale();
   const [query, setQuery] = React.useState("");
   const showSearch = boards.length > 5;
@@ -125,7 +134,7 @@ export function DesignNoteBoardPickerPopover({
 /**
  * 设计说明的「关联画板」：主区只列已关联画板（可逐条移除），通过右上角「+」多选 Popover 添加/取消关联。
  */
-export function DesignNoteLinksSection({ spec, readOnly }: Dynamic) {
+export function DesignNoteLinksSection({ spec, readOnly }: { spec: DesignNoteLinksSpec; readOnly: boolean }) {
   useUiLocale();
   const [open, setOpen] = React.useState(false);
   const boards: DesignNoteBoardChoice[] = spec.boards ?? [];

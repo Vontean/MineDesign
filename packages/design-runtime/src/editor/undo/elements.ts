@@ -11,7 +11,7 @@ export interface UndoElementModel {
 /** 元素撤销用的会话字段。 */
 export interface ElementUndoState extends UndoHistoryState {
   model: UndoElementModel;
-  liveStampsStale: boolean;
+  liveStampsStale?: boolean;
   previewBaseline?: unknown;
 }
 

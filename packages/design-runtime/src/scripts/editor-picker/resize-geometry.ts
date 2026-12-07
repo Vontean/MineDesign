@@ -1,16 +1,24 @@
-import type { Dynamic } from "../../runtime-types";
+import type { Point, Rectangle, ResizeMember, SizeLimits } from "../../contracts/geometry";
 
-export const expandThinBounds: Dynamic = function (
-  this: Dynamic,
-  bounds?: Dynamic,
-  minimumSize?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic {
-  const shouldExpandAxis: Dynamic = (
-    primarySize?: Dynamic,
-    orthogonalSize?: Dynamic,
-    ..._unusedPredicateArgs: Dynamic[]
-  ): Dynamic => primarySize < minimumSize && (orthogonalSize >= minimumSize || (primarySize === 0 && orthogonalSize > 0));
+/** 只含展开逻辑用到四条边的尺寸。 */
+export interface ThinBounds {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+export const expandThinBounds = function (
+  this: void,
+  bounds: ThinBounds,
+  minimumSize: number,
+  ..._unusedArgs: unknown[]
+): ThinBounds {
+  const shouldExpandAxis = (
+    primarySize: number,
+    orthogonalSize: number,
+    ..._unusedPredicateArgs: unknown[]
+  ): boolean => primarySize < minimumSize && (orthogonalSize >= minimumSize || (primarySize === 0 && orthogonalSize > 0));
   return shouldExpandAxis(bounds.height, bounds.width)
     ? {
         left: bounds.left,
@@ -27,14 +35,14 @@ export const expandThinBounds: Dynamic = function (
         }
       : bounds;
 };
-export const getGroupResizeLimits: Dynamic = function (
-  this: Dynamic,
-  groupBounds?: Dynamic,
-  members?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic {
-  let [minScaleX, minScaleY, maxScaleX, maxScaleY]: Dynamic = [0, 0, 1 / 0, 1 / 0];
-  for (const member of members as Dynamic) {
+export const getGroupResizeLimits = function (
+  this: void,
+  groupBounds: Rectangle,
+  members: readonly ResizeMember[],
+  ..._unusedArgs: unknown[]
+): SizeLimits {
+  let [minScaleX, minScaleY, maxScaleX, maxScaleY] = [0, 0, 1 / 0, 1 / 0];
+  for (const member of members) {
     if (member.w > 0 && member.min?.w !== undefined && member.w >= member.min.w) {
       minScaleX = Math.max(minScaleX, member.min.w / member.w);
     }
@@ -48,11 +56,11 @@ export const getGroupResizeLimits: Dynamic = function (
       maxScaleY = Math.min(maxScaleY, member.max.h / member.h);
     }
   }
-  const scaleLimit: Dynamic = (
-    size?: Dynamic,
-    scale?: Dynamic,
-    ..._unusedScaleArgs: Dynamic[]
-  ): Dynamic => (scale === 1 / 0 ? 1 / 0 : size * scale);
+  const scaleLimit = (
+    size: number,
+    scale: number,
+    ..._unusedScaleArgs: unknown[]
+  ): number => (scale === 1 / 0 ? 1 / 0 : size * scale);
   return {
     min: {
       w: groupBounds.w * minScaleX,
@@ -64,14 +72,14 @@ export const getGroupResizeLimits: Dynamic = function (
     },
   };
 };
-export const scalePointBetweenBoxes: Dynamic = function (
-  this: Dynamic,
-  point?: Dynamic,
-  originalBox?: Dynamic,
-  nextBox?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic {
-  const [scaleX, scaleY]: Dynamic = [
+export const scalePointBetweenBoxes = function (
+  this: void,
+  point: Point,
+  originalBox: Rectangle,
+  nextBox: Rectangle,
+  ..._unusedArgs: unknown[]
+): Point {
+  const [scaleX, scaleY] = [
     originalBox.w > 0 ? nextBox.w / originalBox.w : 1,
     originalBox.h > 0 ? nextBox.h / originalBox.h : 1,
   ];
@@ -80,15 +88,15 @@ export const scalePointBetweenBoxes: Dynamic = function (
     y: nextBox.y + (point.y - originalBox.y) * scaleY,
   };
 };
-export const rotatePointAround: Dynamic = function (
-  this: Dynamic,
-  point?: Dynamic,
-  center?: Dynamic,
-  degrees?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic {
-  const radians: Dynamic = (degrees * Math.PI) / 180;
-  const [cos, sin, deltaX, deltaY]: Dynamic = [
+export const rotatePointAround = function (
+  this: void,
+  point: Point,
+  center: Point,
+  degrees: number,
+  ..._unusedArgs: unknown[]
+): Point {
+  const radians = (degrees * Math.PI) / 180;
+  const [cos, sin, deltaX, deltaY] = [
     Math.cos(radians),
     Math.sin(radians),
     point.x - center.x,
@@ -99,36 +107,36 @@ export const rotatePointAround: Dynamic = function (
     y: center.y + deltaX * sin + deltaY * cos,
   };
 };
-export const snapRotationAngle: Dynamic = function (
-  this: Dynamic,
-  degrees?: Dynamic,
-  snapIncrement?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic {
-  let snappedAngle: Dynamic = snapIncrement
+export const snapRotationAngle = function (
+  this: void,
+  degrees: number,
+  snapIncrement?: boolean,
+  ..._unusedArgs: unknown[]
+): number {
+  let snappedAngle = snapIncrement
     ? Math.round(degrees / 15) * 15
     : Math.round(degrees);
-  const nearestRightAngle: Dynamic = Math.round(degrees / 90) * 90;
+  const nearestRightAngle = Math.round(degrees / 90) * 90;
   if (!snapIncrement && Math.abs(degrees - nearestRightAngle) <= 3) {
     snappedAngle = nearestRightAngle;
   }
   snappedAngle = ((snappedAngle % 360) + 360) % 360;
   return snappedAngle > 180 ? snappedAngle - 360 : snappedAngle;
 };
-export const snapLineAngle: Dynamic = function (
-  this: Dynamic,
-  startPoint?: Dynamic,
-  endPoint?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic {
-  const deltaX: Dynamic = endPoint.x - startPoint.x;
-  const deltaY: Dynamic = endPoint.y - startPoint.y;
-  const length: Dynamic = Math.hypot(deltaX, deltaY);
-  const directionIndex: Dynamic =
+export const snapLineAngle = function (
+  this: void,
+  startPoint: Point,
+  endPoint: Point,
+  ..._unusedArgs: unknown[]
+): Point {
+  const deltaX = endPoint.x - startPoint.x;
+  const deltaY = endPoint.y - startPoint.y;
+  const length = Math.hypot(deltaX, deltaY);
+  const directionIndex =
     ((Math.round(Math.atan2(deltaY, deltaX) / (Math.PI / 4)) % 8) + 8) % 8;
-  const diagonalComponent: Dynamic = Math.SQRT1_2;
-  const directionX: Dynamic = [1, diagonalComponent, 0, -diagonalComponent, -1, -diagonalComponent, 0, diagonalComponent][directionIndex];
-  const directionY: Dynamic = [0, diagonalComponent, 1, diagonalComponent, 0, -diagonalComponent, -1, -diagonalComponent][directionIndex];
+  const diagonalComponent = Math.SQRT1_2;
+  const directionX = [1, diagonalComponent, 0, -diagonalComponent, -1, -diagonalComponent, 0, diagonalComponent][directionIndex];
+  const directionY = [0, diagonalComponent, 1, diagonalComponent, 0, -diagonalComponent, -1, -diagonalComponent][directionIndex];
   return {
     x: startPoint.x + length * directionX,
     y: startPoint.y + length * directionY,

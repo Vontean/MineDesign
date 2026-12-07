@@ -1,20 +1,19 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type * as React from "react";
+import type { ToolbarSaveState } from "../../contracts/toolbar";
 import { reactCanvasMeasurements } from "../../canvas/measurements";
 import { Icon } from "@minedesign/cds/components/icon";
 import { Tooltip } from "@minedesign/cds/tooltip/tooltip";
 import { hostDrawsReadOnly, hostDrawsSave, hostHandlesRetry, subscribeHostChrome } from "../../platform/frame-host-bridge";
 
-function ToolbarSaveStatus({ state: state }: Dynamic): Dynamic {
+function ToolbarSaveStatus({ state: state }: { state: ToolbarSaveState }): React.JSX.Element {
   useUiLocale();
   if (state.status === "error" || state.status === "readonly")
     return <ToolbarSaveFailure state={state} />;
-  let value: Dynamic = state.status === "saving",
-    hasUnsavedChanges: Dynamic = state.status === "dirty";
+  let value = state.status === "saving",
+    hasUnsavedChanges = state.status === "dirty";
   return (
     <span
       role={"status"}
@@ -37,40 +36,46 @@ function ToolbarSaveStatus({ state: state }: Dynamic): Dynamic {
     </span>
   );
 }
+/** 同步状态点的属性。 */
+interface ToolbarSyncStatusProps {
+  state: ToolbarSaveState;
+  onRetry?: () => void;
+  tipSide?: React.ComponentProps<typeof Tooltip>["side"];
+}
 function ToolbarSyncStatus({
   state: state,
   onRetry: onRetry,
   tipSide = "bottom",
-}: Dynamic): Dynamic {
+}: ToolbarSyncStatusProps): React.JSX.Element | null {
   useUiLocale();
-  let value: Dynamic = (0,
+  let value: boolean = (0,
     reactCanvasMeasurements.useSyncExternalStore)(
       subscribeHostChrome,
       hostDrawsSave,
-      (): Dynamic => false,
+      () => false,
     ),
-    hostRetryAvailable: Dynamic = (0,
+    hostRetryAvailable: boolean = (0,
     reactCanvasMeasurements.useSyncExternalStore)(
       subscribeHostChrome,
       hostHandlesRetry,
-      (): Dynamic => false,
+      () => false,
     ),
-    [isFocused, setFocused]: Dynamic = (0, reactCanvasMeasurements.useState)(
+    [isFocused, setFocused]: [boolean, React.Dispatch<React.SetStateAction<boolean>>] = (0, reactCanvasMeasurements.useState)(
       false,
     ),
-    [isHovered, setHovered]: Dynamic = (0, reactCanvasMeasurements.useState)(
+    [isHovered, setHovered]: [boolean, React.Dispatch<React.SetStateAction<boolean>>] = (0, reactCanvasMeasurements.useState)(
       false,
     ),
-    [isRetrying, setRetrying]: Dynamic = (0, reactCanvasMeasurements.useState)(
+    [isRetrying, setRetrying]: [boolean, React.Dispatch<React.SetStateAction<boolean>>] = (0, reactCanvasMeasurements.useState)(
       false,
     ),
-    status: Dynamic = state.status,
-    isTransient: Dynamic =
+    status: string = state.status,
+    isTransient: boolean =
       status === "saving" || status === "dirty" || status === "loading";
   isRetrying && !isTransient && status !== "error" && setRetrying(false);
-  let isBusy: Dynamic = isFocused || isHovered || (isRetrying && isTransient);
+  let isBusy: boolean = isFocused || isHovered || (isRetrying && isTransient);
   if (value && (status !== "error" || hostRetryAvailable) && !isBusy) return null;
-  let syncState: Dynamic =
+  let syncState: string =
       status === "loading" || status === "cached"
         ? "loading"
         : status === "error"
@@ -78,15 +83,15 @@ function ToolbarSyncStatus({
           : status === "dirty" || status === "saving"
             ? "pending"
             : "synced",
-    isQuiet: Dynamic = syncState === "synced" && !isBusy,
-    statusMessage: Dynamic =
+    isQuiet: boolean = syncState === "synced" && !isBusy,
+    statusMessage: string =
       state.message ??
       (syncState === "pending"
         ? "Syncing\u2026"
         : syncState === "error"
           ? uiMessage("inspector.saveStatus.couldnTSyncClickTo")
           : uiMessage("inspector.saveStatus.allChangesSynced")),
-    canRetry: Dynamic = status === "error" || status === "dirty";
+    canRetry: boolean = status === "error" || status === "dirty";
   return (
     <Tooltip
       content={statusMessage}
@@ -99,13 +104,14 @@ function ToolbarSyncStatus({
       <button
         type={"button"}
         aria-disabled={canRetry ? undefined : true}
-        onClick={(): Dynamic => {
-          canRetry && (status === "error" && setRetrying(true), onRetry());
+        onClick={() => {
+          // 保持原实现：调用方在可重试时传入回调，缺失时与原来一样抛错。
+          canRetry && (status === "error" && setRetrying(true), onRetry!());
         }}
-        onFocus={(): Dynamic => setFocused(true)}
-        onBlur={(): Dynamic => setFocused(false)}
-        onPointerEnter={(): Dynamic => setHovered(true)}
-        onPointerLeave={(): Dynamic => setHovered(false)}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        onPointerEnter={() => setHovered(true)}
+        onPointerLeave={() => setHovered(false)}
         aria-label={statusMessage}
         data-sync={syncState}
         data-quiet={isQuiet ? "" : undefined}
@@ -117,16 +123,16 @@ function ToolbarSyncStatus({
     </Tooltip>
   );
 }
-function ToolbarSaveFailure({ state: state }: Dynamic): Dynamic {
+function ToolbarSaveFailure({ state: state }: { state: ToolbarSaveState }): React.JSX.Element | null {
   useUiLocale();
-  let value: Dynamic = (0,
+  let value: boolean = (0,
   reactCanvasMeasurements.useSyncExternalStore)(
     subscribeHostChrome,
     hostDrawsReadOnly,
-    (): Dynamic => false,
+    () => false,
   );
   if (state.status === "error") {
-    let errorMessage: Dynamic = state.message ?? uiMessage("inspector.saveStatus.couldnTSave");
+    let errorMessage: string = state.message ?? uiMessage("inspector.saveStatus.couldnTSave");
     return (
       <span
         role={"status"}

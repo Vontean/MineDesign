@@ -37,7 +37,7 @@ interface EditingComponentState {
 }
 
 interface EditingSession {
-  state(name: string): EditingComponentState | undefined;
+  state(name: string): EditingComponentState | null | undefined;
   pushLive(name: string): void;
 }
 
@@ -69,21 +69,20 @@ export function useArtboardPreviewLifecycle({
   const previewGenerationGate: PreviewGenerationGate = (0, reactCanvasShape.useMemo)(
     () => new PreviewGenerationGate(), [],
   );
-  const [previewDocument, setPreviewDocument]: [PreviewDocument | null, (value: PreviewDocument | null) => void] =
-    (0, reactCanvasShape.useState)(null);
+  const [previewDocument, setPreviewDocument] = (0, reactCanvasShape.useState)<PreviewDocument | null>(null);
   const srcdoc = previewDocument?.srcdoc ?? null;
   const lastRenderedGenerationRef = (0, reactCanvasShape.useRef)(-1);
   const pendingGenerationRef = (0, reactCanvasShape.useRef)(-1);
   const [readyGeneration, setReadyGeneration] = (0, reactCanvasShape.useState)(0);
   const [displayedGeneration, setDisplayedGeneration] = (0, reactCanvasShape.useState)(0);
-  const [previewLoadError, setPreviewLoadError] = (0, reactCanvasShape.useState)(null);
-  const [previewBlockedReason, setPreviewBlockedReason] = (0, reactCanvasShape.useState)(null);
-  const [artboardErrors, setArtboardErrors] = (0, reactCanvasShape.useState)(emptyArtboardErrors);
+  const [previewLoadError, setPreviewLoadError] = (0, reactCanvasShape.useState)<string | null>(null);
+  const [previewBlockedReason, setPreviewBlockedReason] = (0, reactCanvasShape.useState)<string | null>(null);
+  const [artboardErrors, setArtboardErrors] = (0, reactCanvasShape.useState)<string[]>(emptyArtboardErrors);
   const [frameReady, setFrameReady] = (0, reactCanvasShape.useState)(false);
 
   const frameReadyRef = (0, reactCanvasShape.useRef)(false);
   frameReadyRef.current = frameReady;
-  const srcdocRef = (0, reactCanvasShape.useRef)(null);
+  const srcdocRef = (0, reactCanvasShape.useRef)<string | null>(null);
   srcdocRef.current = srcdoc;
   const previewDocumentRef = (0, reactCanvasShape.useRef)(previewDocument);
   previewDocumentRef.current = previewDocument;
@@ -95,11 +94,11 @@ export function useArtboardPreviewLifecycle({
   const dependencyFilesRef = (0, reactCanvasShape.useRef)(new Set<string>());
   const expandedComponentsRef = (0, reactCanvasShape.useRef)(new Set<string>());
   const coveredStylesheetsRef = (0, reactCanvasShape.useRef)(new Set<string>());
-  const compilationAddressesRef = (0, reactCanvasShape.useRef)(new Set());
+  const compilationAddressesRef = (0, reactCanvasShape.useRef)<Set<string>>(new Set());
   const retiredGenerationRef = (0, reactCanvasShape.useRef)(0);
-  const loadErrorRef = (0, reactCanvasShape.useRef)(null);
+  const loadErrorRef = (0, reactCanvasShape.useRef)<string | null>(null);
   loadErrorRef.current = previewLoadError;
-  const blockedReasonRef = (0, reactCanvasShape.useRef)(null);
+  const blockedReasonRef = (0, reactCanvasShape.useRef)<string | null>(null);
   blockedReasonRef.current = previewBlockedReason;
 
   const [scheduledToBoot, setScheduledToBoot] = (0, reactCanvasShape.useState)(false);
@@ -140,7 +139,7 @@ export function useArtboardPreviewLifecycle({
   const [isLoadingArtboard, setIsLoadingArtboard] = (0, reactCanvasShape.useState)(false);
   const canEditPreview = editable && !isLoadingArtboard;
   const buildRequestRef = (0, reactCanvasShape.useRef)(0);
-  const compiledSourceRef = (0, reactCanvasShape.useRef)(undefined);
+  const compiledSourceRef = (0, reactCanvasShape.useRef)<string | undefined>(undefined);
   const rebuildPreview = (0, reactCanvasShape.useCallback)(async () => {
     clearPendingAdoptions();
     const deferRebuild = () =>
@@ -253,7 +252,7 @@ export function useArtboardPreviewLifecycle({
     return null;
   }, [previewFile]);
 
-  const releaseFrame = (0, reactCanvasShape.useCallback)((reason: string) => {
+  const releaseFrame = (0, reactCanvasShape.useCallback)((reason?: string) => {
     notifyUndoGesture("board-remote", {
       file: previewFile,
       how: uiMessage("canvas.artboardFrame.theTextBoxOrDrag") + (

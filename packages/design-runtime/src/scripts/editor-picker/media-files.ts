@@ -1,11 +1,9 @@
-import type { Dynamic } from "../../runtime-types";
-
 export function isMediaFile(
-  this: Dynamic,
-  mediaType?: Dynamic,
-  fileName?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic {
+  this: void,
+  mediaType?: string,
+  fileName?: string,
+  ..._unusedArgs: unknown[]
+): boolean {
   mediaType = mediaType || "";
   return mediaType === ""
     ? String(fileName || "")

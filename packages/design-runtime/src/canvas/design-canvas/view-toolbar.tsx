@@ -10,7 +10,7 @@ type ScaleListener = (scale: number) => void;
 type SubscribeScale = (listener: ScaleListener) => () => void;
 interface CameraController {
   get(): { scale: number };
-  subscribe(listener: (next: { scale: number }, previous: { scale: number }) => void): () => void;
+  subscribe(listener: (next: { scale: number }, previous?: { scale: number }) => void): () => void;
 }
 interface CanvasUndo {
   subscribe(listener: () => void): () => void;
@@ -82,8 +82,9 @@ export function useCanvasScaleSubscription(camera: CameraController): SubscribeS
     listener(camera.get().scale);
     return () => { listeners.current.delete(listener); };
   }, [camera]);
-  React.useEffect(() => camera.subscribe((next: { scale: number }, previous: { scale: number }) => {
-    if (next.scale !== previous.scale)
+  React.useEffect(() => camera.subscribe((next: { scale: number }, previous?: { scale: number }) => {
+    /* 视口存储 notify 固定以 (current, previous) 调用订阅者，previous 只在声明里可选。 */
+    if (next.scale !== previous!.scale)
       for (const listener of listeners.current) listener(next.scale);
   }), [camera]);
   return subscribeScale;

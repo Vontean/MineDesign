@@ -1,7 +1,8 @@
-import type { Dynamic } from '../../runtime-types';
+import type { ReactNode } from "react";
 import { shouldShowArtboardFaceOverlay } from '../chrome';
 import { shouldHideArtboardTitle } from '../pending-artboards';
 import { isPreviewHighlighted } from '../preview-mounting';
+import type { Artboard } from '../../contracts/canvas';
 
 export interface ArtboardSlot {
   isFocused: boolean;
@@ -25,49 +26,65 @@ export interface ArtboardSlot {
   isLive: boolean;
   phoneHeaderTheme: { bg: string; lightInk: boolean } | null;
   hasCoverOverlay: boolean;
-  noticeContent: unknown;
+  noticeContent: ReactNode;
+}
+
+/** 画板标题配色。 */
+interface HeaderTheme {
+  bg: string;
+  lightInk: boolean;
+}
+
+/** 槽位对应的画板：这里只读取文件名与可选展示字段。 */
+interface SlotSpec {
+  file: string;
+  frameless?: boolean;
+  title?: string;
+}
+
+/** deriveArtboardSlot 的输入：画板规格与画布全局状态。 */
+interface ArtboardSlotInput {
+  spec: SlotSpec;
+  focusedFile: string | null;
+  selectedArtboards: ReadonlySet<string>;
+  enteredFile: string | null;
+  emptyPieces: unknown;
+  keyboardInsideFile: string | null;
+  linkedArtboards: ReadonlySet<string>;
+  fullscreenFile: string | null;
+  playingFile: string | null;
+  canEditCanvas: boolean;
+  isTouchPointer: boolean;
+  armedTool: string | null | undefined;
+  armedEmpty: unknown;
+  hasSetMoveCommit: boolean;
+  hasMultiGroupSelection: boolean;
+  heldCover: string | null | undefined;
+  isCanvasInteractive: boolean;
+  shouldDelayArtboardMount: (spec: Artboard) => boolean;
+  manifestArtboardCount: number;
+  getAboveDistance: (file: string) => number | undefined;
+  isPhoneCanvas: boolean;
+  phone: boolean;
+  renamingFile: string | null;
+  tweaksOpenFile: string | null;
+  hoveredFile: string | null;
+  livePins: ReadonlySet<string> | null | undefined;
+  usesCameraPortal: boolean;
+  maxInteractivePreviewCount: number;
+  mountedFiles: ReadonlySet<string>;
+  overBudgetPreviewFile: string | null;
+  artboardHeaderThemes: ReadonlyMap<string, HeaderTheme | null>;
+  coverFiles: unknown;
+  blockedFiles: ReadonlySet<string>;
+  artboardNotice: ((file: string) => ReactNode) | null | undefined;
 }
 
 /**
  * 单个画板槽位的派生值：由画板规格与画布全局状态推导，不读写任何可变状态。
  * `overBudgetPreviewFile` 等渲染期值由调用端算好后传入。
  */
-export function deriveArtboardSlot(input: {
-  spec: Dynamic;
-  focusedFile: Dynamic;
-  selectedArtboards: Dynamic;
-  enteredFile: Dynamic;
-  emptyPieces: Dynamic;
-  keyboardInsideFile: Dynamic;
-  linkedArtboards: Dynamic;
-  fullscreenFile: Dynamic;
-  playingFile: Dynamic;
-  canEditCanvas: boolean;
-  isTouchPointer: boolean;
-  armedTool: Dynamic;
-  armedEmpty: Dynamic;
-  hasSetMoveCommit: boolean;
-  hasMultiGroupSelection: boolean;
-  heldCover: Dynamic;
-  isCanvasInteractive: boolean;
-  shouldDelayArtboardMount: (spec: Dynamic) => boolean;
-  manifestArtboardCount: number;
-  getAboveDistance: (file: string) => Dynamic;
-  isPhoneCanvas: boolean;
-  phone: boolean;
-  renamingFile: Dynamic;
-  tweaksOpenFile: Dynamic;
-  hoveredFile: Dynamic;
-  livePins: Dynamic;
-  usesCameraPortal: boolean;
-  maxInteractivePreviewCount: number;
-  mountedFiles: Dynamic;
-  overBudgetPreviewFile: Dynamic;
-  artboardHeaderThemes: Dynamic;
-  coverFiles: Dynamic;
-  blockedFiles: Dynamic;
-  artboardNotice: Dynamic;
-}): ArtboardSlot {
+export function deriveArtboardSlot(input: ArtboardSlotInput): ArtboardSlot {
   const {
     spec, focusedFile, selectedArtboards, enteredFile, emptyPieces, keyboardInsideFile,
     linkedArtboards, fullscreenFile, playingFile,
@@ -77,16 +94,17 @@ export function deriveArtboardSlot(input: {
     livePins, usesCameraPortal, maxInteractivePreviewCount, mountedFiles, overBudgetPreviewFile,
     artboardHeaderThemes, coverFiles, blockedFiles, artboardNotice,
   } = input;
-  const isFocused: Dynamic = spec.file === focusedFile;
-  const isSelected: Dynamic = selectedArtboards.has(spec.file);
-  const isFrameless: Dynamic = spec.frameless === true;
-  const isEntered: Dynamic = isFrameless && enteredFile === spec.file;
-  const isEmptyPieces: Dynamic = isFrameless && (emptyPieces?.has(spec.file) ?? false);
-  const isKeyboardInside: Dynamic = keyboardInsideFile === spec.file;
-  const isComponent: Dynamic = linkedArtboards.has(spec.file);
-  const displayTitle: Dynamic = spec.title ?? spec.file.replace(/\.dc\.html$/, '');
-  const isPlaying: Dynamic = spec.file === playingFile;
-  const usesFaceOverlay: Dynamic =
+  const isFocused = spec.file === focusedFile;
+  const isSelected = selectedArtboards.has(spec.file);
+  const isFrameless = spec.frameless === true;
+  const isEntered = isFrameless && enteredFile === spec.file;
+  // 上级把 emptyPieces 声明为 unknown；它在调用点始终按文件名集合使用。
+  const isEmptyPieces = isFrameless && ((emptyPieces as ReadonlySet<string> | null | undefined)?.has(spec.file) ?? false);
+  const isKeyboardInside = keyboardInsideFile === spec.file;
+  const isComponent = linkedArtboards.has(spec.file);
+  const displayTitle = spec.title ?? spec.file.replace(/\.dc\.html$/, '');
+  const isPlaying = spec.file === playingFile;
+  const usesFaceOverlay =
     !isFrameless &&
     isFocused &&
     isSelected &&
@@ -94,7 +112,7 @@ export function deriveArtboardSlot(input: {
     !isTouchPointer &&
     (armedTool == null || armedTool === 'select') &&
     fullscreenFile == null;
-  const usesSetOverlay: Dynamic =
+  const usesSetOverlay =
     !isFrameless &&
     isFocused &&
     !isSelected &&
@@ -104,25 +122,27 @@ export function deriveArtboardSlot(input: {
     fullscreenFile == null &&
     hasSetMoveCommit &&
     (hasMultiGroupSelection || armedEmpty === true);
-  const chromeKind: Dynamic = usesFaceOverlay
-    ? 'face-overlay'
-    : usesSetOverlay
-      ? 'set-overlay'
-      : 'focus-overlay';
-  const isHeldCover: Dynamic = heldCover === spec.file;
-  const isMountDelayed: Dynamic = shouldDelayArtboardMount(spec) && !(isFocused && canEditCanvas);
-  const canFocusArtboard: Dynamic = isCanvasInteractive && !isMountDelayed;
-  const shouldShowFocusOverlay: Dynamic =
+  const chromeKind =
+    usesFaceOverlay
+      ? 'face-overlay'
+      : usesSetOverlay
+        ? 'set-overlay'
+        : 'focus-overlay';
+  const isHeldCover = heldCover === spec.file;
+  // 上级的 shouldDelayArtboardMount 接收完整画板；这里的 spec 在调用点就是该画板。
+  const isMountDelayed = shouldDelayArtboardMount(spec as Artboard) && !(isFocused && canEditCanvas);
+  const canFocusArtboard = isCanvasInteractive && !isMountDelayed;
+  const shouldShowFocusOverlay =
     canFocusArtboard &&
     !isPlaying &&
     (isFrameless
       ? !(isEntered && isFocused)
       : !isFocused || usesFaceOverlay || usesSetOverlay || isHeldCover);
-  const aboveDistance: Dynamic =
+  const aboveDistance =
     isFrameless || fullscreenFile != null
       ? undefined
       : getAboveDistance(spec.file);
-  const shouldHideTitle: Dynamic = shouldHideArtboardTitle({
+  const shouldHideTitle = shouldHideArtboardTitle({
     phoneCanvas: isPhoneCanvas,
     selected: isSelected,
     renaming: renamingFile === spec.file,
@@ -131,17 +151,19 @@ export function deriveArtboardSlot(input: {
     armedByTouch: isFocused && isTouchPointer,
     hovered: hoveredFile === spec.file,
   });
-  const isLive: Dynamic =
+  const isLive =
     phone && fullscreenFile != null
-      ? isPreviewHighlighted(spec.file, fullscreenFile, livePins)
+      // isPreviewHighlighted 用可选链读取高亮集合，运行时 null 与 undefined 等价。
+      ? isPreviewHighlighted(spec.file, fullscreenFile, livePins as ReadonlySet<string> | undefined)
       : (!usesCameraPortal && manifestArtboardCount <= maxInteractivePreviewCount) ||
         mountedFiles.has(spec.file) ||
         (isPhoneCanvas ? spec.file === overBudgetPreviewFile : isFocused || isPlaying) ||
         spec.file === fullscreenFile;
-  const phoneHeaderTheme: Dynamic =
+  const phoneHeaderTheme =
     isPhoneCanvas && !isLive && !isFrameless ? (artboardHeaderThemes.get(spec.file) ?? null) : null;
-  const hasCoverOverlay: Dynamic =
-    coverFiles?.has(spec.file) === true &&
+  // 上级把 coverFiles 声明为 unknown；它在调用点始终是按文件名的集合。
+  const hasCoverOverlay =
+    (coverFiles as ReadonlySet<string> | null | undefined)?.has(spec.file) === true &&
     shouldShowArtboardFaceOverlay({
       live: isLive,
       blocked: blockedFiles.has(spec.file),
@@ -151,7 +173,7 @@ export function deriveArtboardSlot(input: {
       playing: isPlaying,
       fullWindow: fullscreenFile != null,
     });
-  const noticeContent: Dynamic =
+  const noticeContent =
     fullscreenFile === spec.file ? (artboardNotice?.(spec.file) ?? null) : null;
   return {
     isFocused, isSelected, isFrameless, isEntered, isEmptyPieces, isKeyboardInside, isComponent,

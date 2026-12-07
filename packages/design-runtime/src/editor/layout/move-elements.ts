@@ -1,12 +1,17 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type {
+  ElementMove,
+  ElementMoveHost,
+  ElementMoveMember,
+  ElementMovePin,
+  ElementMoveResult,
+  LayoutModel,
+} from "../../contracts/layout-group";
 import { normalizeTextStyleSnapshot } from "../css/edit-validation";
 import { restoreGroupPosition } from "../insert/targets";
 import { containsUneditableSelection } from "../selection/element-order";
 
-const overriddenPositionProps: Dynamic = {
+const overriddenPositionProps: Record<string, string[]> = {
   left: ["right"],
   right: ["left"],
   top: ["bottom"],
@@ -21,32 +26,33 @@ const overriddenPositionProps: Dynamic = {
     "grid-column-end",
   ],
 };
-const readTemplateId: Dynamic = (element: Element): Dynamic =>
+const readTemplateId = (element: Element): number =>
   parseInt(element.getAttribute("data-dc-tpl") ?? "-1", 10);
 function freezeInheritedTextStyle(
-  model?: Dynamic,
-  tid?: number,
-  sourceStyles?: Dynamic,
-): Dynamic {
-  let entries: Dynamic = new Map();
+  model: LayoutModel,
+  tid: number,
+  sourceStyles?: Record<string, unknown> | null,
+): Map<string, string> {
+  let entries = new Map<string, string>();
+  // 运行时保证：normalizeTextStyleSnapshot 只返回 [属性, 字符串值] 对，值不是字符串的条目被过滤。
   for (let [property, propertyValue] of normalizeTextStyleSnapshot(
     sourceStyles,
-  ) as Dynamic)
+  ) as Array<[string, string]>)
     model.hasAuthoredStyle(tid, property) ||
       (model.setStyleProperty(tid, property, propertyValue),
       entries.set(property, propertyValue));
   return entries;
 }
 function displacedDropFollowers(
-  model?: Dynamic,
-  followers?: Dynamic,
-  draggedTid?: Dynamic,
-  newParentTid?: Dynamic,
-  shouldMarkFollowers?: Dynamic,
-): Dynamic {
-  let displacedItems: Dynamic = [];
-  for (let follower of followers as Dynamic) {
-    let followerEl: Dynamic = model.element(follower.tid);
+  model: LayoutModel,
+  followers: ElementMoveMember[],
+  draggedTid: number,
+  newParentTid?: number | null,
+  shouldMarkFollowers?: boolean,
+): Array<{ el: Element; pinned: Map<string, string>; freezeStyle: Record<string, unknown> | null | undefined }> {
+  let displacedItems: Array<{ el: Element; pinned: Map<string, string>; freezeStyle: Record<string, unknown> | null | undefined }> = [];
+  for (let follower of followers) {
+    let followerEl = model.element(follower.tid);
     if (
       !followerEl ||
       follower.tid === draggedTid ||
@@ -54,7 +60,7 @@ function displacedDropFollowers(
       model.isWithin(draggedTid, follower.tid)
     )
       continue;
-    let oldParentTid: Dynamic = model.parentTid(follower.tid);
+    let oldParentTid = model.parentTid(follower.tid);
     if (newParentTid == null) {
       if (oldParentTid != null && !model.moveRelative(follower.tid, null, "root-end"))
         continue;
@@ -64,18 +70,19 @@ function displacedDropFollowers(
         !model.moveRelative(follower.tid, newParentTid, "into"))
     )
       continue;
-    let positionValue: Dynamic = model.inlineStyleValue(follower.tid, "position");
+    let positionValue = model.inlineStyleValue(follower.tid, "position");
     positionValue !== "absolute" &&
       positionValue !== "fixed" &&
       model.setStyleProperty(follower.tid, "position", "absolute");
-    for (let [property, propertyValue] of Object.entries(follower.absStyles) as Dynamic)
+    // 运行时保证：跟随元素来自拖动计划，计划里总是带上绝对定位样式；保持原实现，缺失时与原来一样抛错。
+    for (let [property, propertyValue] of Object.entries(follower.absStyles!))
       if (property !== "position") {
         model.setStyleProperty(follower.tid, property, propertyValue);
         for (let resetProperty of (overriddenPositionProps[property] ??
-          []) as Dynamic)
+          []))
           model.setStyleProperty(follower.tid, resetProperty, null);
       }
-    let pinnedStyles: Dynamic =
+    let pinnedStyles: Map<string, string> =
       model.parentTid(follower.tid) !== oldParentTid
         ? freezeInheritedTextStyle(model, follower.tid, follower.freezeStyle)
         : new Map();
@@ -94,16 +101,16 @@ function displacedDropFollowers(
   return displacedItems;
 }
 function sameParentDropGroup(
-  model?: Dynamic,
-  tid?: number,
-  group?: Dynamic,
-): Dynamic {
-  let parentTid: Dynamic = model.parentTid(tid);
+  model: LayoutModel,
+  tid: number,
+  group?: ElementMoveMember[],
+): number[] | null {
+  let parentTid = model.parentTid(tid);
   if (!group?.length || parentTid == null) return null;
-  let siblingTids: Dynamic = group
-    .map((member?: Dynamic): Dynamic => member.tid)
+  let siblingTids = group
+    .map((member: ElementMoveMember): number => member.tid)
     .filter(
-      (siblingTid?: Dynamic): Dynamic =>
+      (siblingTid: number): boolean =>
         siblingTid !== tid &&
         model.parentTid(siblingTid) === parentTid &&
         !model.isUneditable(siblingTid) &&
@@ -111,7 +118,7 @@ function sameParentDropGroup(
     );
   return siblingTids.length > 0 ? [tid, ...siblingTids] : null;
 }
-function elementMoveRefusal(model?: Dynamic, move?: Dynamic): Dynamic {
+function elementMoveRefusal(model: LayoutModel, move: ElementMove): string | null {
   if (
     move.absolute &&
     move.breakout !== true &&
@@ -119,7 +126,7 @@ function elementMoveRefusal(model?: Dynamic, move?: Dynamic): Dynamic {
     move.previewBlock === true
   )
     return "preview-block";
-  let element: Dynamic = model.element(move.tid);
+  let element = model.element(move.tid);
   if (!element) return "missing";
   if (move.targetTid != null && !model.element(move.targetTid))
     return "target-missing";
@@ -167,24 +174,25 @@ function elementMoveRefusal(model?: Dynamic, move?: Dynamic): Dynamic {
   }
   return null;
 }
-function moveModelElement(host?: Dynamic, move?: Dynamic): Dynamic {
+function moveModelElement(host: ElementMoveHost, move: ElementMove): ElementMoveResult | null {
   if (elementMoveRefusal(host.model, move) !== null) return null;
-  let targetEl: Dynamic =
+  let targetEl =
       move.targetTid != null
         ? host.model.element(move.targetTid)
         : null,
-    tid: Dynamic = move.tid;
+    tid = move.tid;
   if (move.alt) {
-    let duplicate: Dynamic = host.model.duplicateElement(move.tid);
+    let duplicate = host.model.duplicateElement(move.tid);
     host.model.restamp();
-    tid = readTemplateId(duplicate);
+    // 运行时保证：duplicateElement 成功时返回副本元素；缺失时与原来一样抛错。
+    tid = readTemplateId(duplicate!);
   }
-  let targetTid: Dynamic = targetEl ? readTemplateId(targetEl) : null,
-    movingEl: Dynamic = host.model.element(tid),
-    originalParentTid: Dynamic = host.model.parentTid(tid),
-    groupTids: Dynamic = [],
-    displacedFollowers: Dynamic = [],
-    blockMembers: Dynamic = [];
+  let targetTid = targetEl ? readTemplateId(targetEl) : null,
+    movingEl = host.model.element(tid),
+    originalParentTid = host.model.parentTid(tid),
+    groupTids: number[] = [],
+    displacedFollowers: Array<{ el: Element; pinned: Map<string, string>; freezeStyle: Record<string, unknown> | null | undefined }> = [],
+    blockMembers: Array<{ el: Element; tid: number; frozen: Record<string, unknown> | null | undefined }> = [];
   if (move.absolute) {
     targetTid != null && host.model.parentTid(tid) !== targetTid
       ? host.model.moveRelative(tid, targetTid, "into")
@@ -192,9 +200,9 @@ function moveModelElement(host?: Dynamic, move?: Dynamic): Dynamic {
         move.position === "root-end" &&
         host.model.parentTid(tid) != null &&
         host.model.moveRelative(tid, null, "root-end");
-    let positionValue: Dynamic = host.model.inlineStyleValue(tid, "position");
+    let positionValue = host.model.inlineStyleValue(tid, "position");
     if (positionValue !== "absolute" && positionValue !== "fixed") {
-      let shouldUseFixed: Dynamic =
+      let shouldUseFixed =
         move.fixed === true &&
         targetTid == null &&
         move.position === "into";
@@ -206,11 +214,11 @@ function moveModelElement(host?: Dynamic, move?: Dynamic): Dynamic {
     }
     for (let [property, propertyValue] of Object.entries(
       move.absStyles ?? {},
-    ) as Dynamic)
+    ))
       if (property !== "position") {
         host.model.setStyleProperty(tid, property, propertyValue);
         for (let resetProperty of (overriddenPositionProps[property] ??
-          []) as Dynamic)
+          []))
           host.model.setStyleProperty(tid, resetProperty, null);
       }
     (move.parentNeedsPositioning === true ||
@@ -233,8 +241,8 @@ function moveModelElement(host?: Dynamic, move?: Dynamic): Dynamic {
       move.position === "into" &&
       !move.alt
     ) {
-      let sharedParentTid: Dynamic = host.model.parentTid(tid);
-      for (let follower of move.followers as Dynamic) {
+      let sharedParentTid = host.model.parentTid(tid);
+      for (let follower of move.followers) {
         if (
           follower.tid === tid ||
           !host.model.element(follower.tid) ||
@@ -242,7 +250,7 @@ function moveModelElement(host?: Dynamic, move?: Dynamic): Dynamic {
           containsUneditableSelection(host.model, [follower.tid])
         )
           continue;
-        let followerPosition: Dynamic = host.model.inlineStyleValue(
+        let followerPosition = host.model.inlineStyleValue(
           follower.tid,
           "position",
         );
@@ -253,14 +261,15 @@ function moveModelElement(host?: Dynamic, move?: Dynamic): Dynamic {
             "position",
             follower.fixed ? "fixed" : "absolute",
           );
+        // 运行时保证：跟随元素来自拖动计划，计划里总是带上绝对定位样式；保持原实现，缺失时与原来一样抛错。
         for (let [property, propertyValue] of Object.entries(
-          follower.absStyles,
-        ) as Dynamic)
+          follower.absStyles!,
+        ))
           if (property !== "position") {
             host.model.setStyleProperty(follower.tid, property, propertyValue);
             for (let resetProperty of (overriddenPositionProps[
               property
-            ] ?? []) as Dynamic)
+            ] ?? []))
               host.model.setStyleProperty(follower.tid, resetProperty, null);
           }
         groupTids.push(follower.tid);
@@ -277,23 +286,23 @@ function moveModelElement(host?: Dynamic, move?: Dynamic): Dynamic {
           false,
         ));
   } else {
-    let otherBlockTids: Dynamic = (move.block ?? []).filter(
-        (blockTid?: Dynamic): Dynamic => blockTid !== tid,
+    let otherBlockTids = (move.block ?? []).filter(
+        (blockTid: number): boolean => blockTid !== tid,
       ),
-      blockEls: Dynamic = otherBlockTids.map(
-        (blockTid?: Dynamic): Dynamic => host.model.element(blockTid),
+      blockEls = otherBlockTids.map(
+        (blockTid: number): Element | null => host.model.element(blockTid),
       );
     (move.block
       ? host.model.moveBlockRelative(move.block, targetTid, move.position)
       : host.model.moveRelative(tid, targetTid, move.position)) &&
-      otherBlockTids.forEach((blockTid?: Dynamic, blockIndex?: Dynamic): Dynamic => {
-        let blockEl: Dynamic = blockEls[blockIndex];
+      otherBlockTids.forEach((blockTid: number, blockIndex: number): void => {
+        let blockEl = blockEls[blockIndex];
         blockEl &&
           blockMembers.push({
             el: blockEl,
             tid: blockTid,
             frozen: move.group?.find(
-              (member?: Dynamic): Dynamic => member.tid === blockTid,
+              (member: ElementMoveMember): boolean => member.tid === blockTid,
             )?.freezeStyle,
           });
       });
@@ -304,16 +313,16 @@ function moveModelElement(host?: Dynamic, move?: Dynamic): Dynamic {
         "top",
         "right",
         "bottom",
-      ] as Dynamic)
+      ])
         host.model.setStyleProperty(tid, property, null);
   }
-  let reparented: Dynamic = host.model.parentTid(tid) !== originalParentTid,
-    pinnedStyles: Dynamic = reparented
+  let reparented = host.model.parentTid(tid) !== originalParentTid,
+    pinnedStyles: Map<string, string> = reparented
       ? freezeInheritedTextStyle(host.model, tid, move.freezeStyle)
       : new Map(),
-    blockPins: Dynamic = reparented
+    blockPins = reparented
       ? blockMembers.map(
-          (member?: Dynamic): Dynamic => ({
+          (member): { el: Element; pinned: Map<string, string>; frozen: Record<string, unknown> | null | undefined } => ({
             el: member.el,
             pinned: freezeInheritedTextStyle(
               host.model,
@@ -325,24 +334,26 @@ function moveModelElement(host?: Dynamic, move?: Dynamic): Dynamic {
         )
       : [];
   host.model.restamp();
-  let newTid: Dynamic = readTemplateId(movingEl);
-  for (let displaced of displacedFollowers as Dynamic) {
-    let displacedTid: Dynamic = readTemplateId(displaced.el);
+  // 运行时保证：移动后的元素仍在模型里；缺失时与原来一样抛错。
+  let newTid = readTemplateId(movingEl!);
+  for (let displaced of displacedFollowers) {
+    let displacedTid = readTemplateId(displaced.el);
     displacedTid >= 0 && groupTids.push(displacedTid);
   }
-  for (let member of blockMembers as Dynamic)
+  for (let member of blockMembers)
     groupTids.push(readTemplateId(member.el));
-  let pins: Dynamic = [];
+  let pins: ElementMovePin[] = [];
+  // 运行时保证：移动完成后元素仍在模型里；缺失时与原来一样按空元素处理。
   pinnedStyles.size > 0 &&
     newTid >= 0 &&
     pins.push({
       tid: newTid,
-      el: movingEl,
+      el: movingEl!,
       pinned: pinnedStyles,
       freeze: move.freezeStyle,
     });
-  for (let displaced of displacedFollowers as Dynamic) {
-    let displacedTid: Dynamic = readTemplateId(displaced.el);
+  for (let displaced of displacedFollowers) {
+    let displacedTid = readTemplateId(displaced.el);
     displaced.pinned.size > 0 &&
       displacedTid >= 0 &&
       pins.push({
@@ -352,8 +363,8 @@ function moveModelElement(host?: Dynamic, move?: Dynamic): Dynamic {
         freeze: displaced.freezeStyle,
       });
   }
-  for (let blockPin of blockPins as Dynamic) {
-    let pinTid: Dynamic = readTemplateId(blockPin.el);
+  for (let blockPin of blockPins) {
+    let pinTid = readTemplateId(blockPin.el);
     blockPin.pinned.size > 0 &&
       pinTid >= 0 &&
       pins.push({

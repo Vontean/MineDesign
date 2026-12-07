@@ -1,3 +1,5 @@
+import type { AnnotationInspectorSettings } from "../../editor/inspector/annotation";
+import type { ReactNode } from "react";
 import { DeviceChromeView } from "../device-chrome-view";
 import type { DeviceChromeLayout } from "../device-chrome-layout";
 import { ArtboardFocusOverlay } from "../focus-overlay";
@@ -20,9 +22,9 @@ import { pressArtboardTitle } from "./title-press";
 import { preventTouchScroll } from "../image-decode-scheduler";
 import { renderMenuItems } from "@minedesign/cds/menu/menu";
 import { supportsClickPlacement } from "../../editor/tools";
-import { type Dynamic } from "../../runtime-types";
 import { uiMessage } from "@minedesign/contracts/ui-messages";
 import type { Artboard } from "../../contracts/canvas";
+import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from "react";
 import type { Point, Size } from "../../contracts/geometry";
 import type { ArtboardSlot } from "./artboard-slot";
 
@@ -63,7 +65,7 @@ export interface ArtboardSlotViewProps {
     canvasRootRef: { current: HTMLElement | null };
     getChromeSlotRef: (file: string) => ElementRef;
     options: {
-      artboardOverlay?(...args: never[]): unknown;
+      artboardOverlay?: (file: string, box: Size | null) => ReactNode;
       guidesVisible?: boolean;
       onPagePointer?(...args: never[]): unknown;
       onPageScroll?(...args: never[]): unknown;
@@ -109,7 +111,7 @@ export interface ArtboardSlotViewProps {
     onToggleTweaks?(file: string): void;
     onPlayArtboard: ((file: string | null) => void) | undefined;
     onExpandArtboard?(file: string): void;
-    artboardProblems: ReadonlyMap<string, readonly unknown[]> | undefined;
+    artboardProblems: ReadonlyMap<string, readonly string[]> | undefined;
     showProblems(file: string): void;
     toggleTweaks(file: string): void;
     togglePlayArtboard(file: string): void;
@@ -146,7 +148,7 @@ export interface ArtboardSlotViewProps {
     dsVarNames: unknown;
     toolResetTick: number;
     artboardSettings: unknown;
-    canvasObject: unknown;
+    canvasObject: AnnotationInspectorSettings | null;
     outlineWithComponents: unknown;
     presentPropsTick: number;
     placeRequest: { file: string } | null | undefined;
@@ -156,8 +158,8 @@ export interface ArtboardSlotViewProps {
     onTweaksDirty?(...args: never[]): unknown;
     onOpenTweaks?(file: string): void;
     openTweaks(file: string): void;
-    registerArtboardHandle: (...args: unknown[]) => unknown;
-    notifyPreviewDropNotice: (...args: unknown[]) => unknown;
+    registerArtboardHandle: (file: string, handle: unknown, handleMeta?: unknown) => void;
+    notifyPreviewDropNotice: (file: string, notice: boolean) => void;
     onHistoryPush?(...args: never[]): unknown;
     onModelReparsed?(...args: never[]): unknown;
     onHistoryApply?(...args: never[]): unknown;
@@ -299,10 +301,10 @@ export function ArtboardSlotView({
           }
         : {}),
     },
-    onPointerEnter: (event?: Dynamic): Dynamic => {
+    onPointerEnter: (event: ReactPointerEvent<HTMLDivElement>) => {
       enterArtboardSlot(event, { spec, titleHoverRef, setHoveredFile, isPointerAboveOtherTitle });
     },
-    onPointerLeave: (event?: Dynamic): Dynamic => {
+    onPointerLeave: (event: ReactPointerEvent<HTMLDivElement>) => {
       leaveArtboardSlot(event, { spec, aboveDistance, isPointerAboveOtherTitle, trackTitleHover, setHoveredFile });
     },
     children: [
@@ -310,7 +312,7 @@ export function ArtboardSlotView({
         <ViewportScaleThreshold
           min={artboardTitleHeight(aboveDistance)}
         >
-          {(isAboveThreshold?: Dynamic): Dynamic =>
+          {(isAboveThreshold) =>
             isAboveThreshold ? null : (
               <TitleRoomMarker hidden={true} data-mega-title-room={""} />
             )
@@ -346,23 +348,23 @@ export function ArtboardSlotView({
             transformOrigin: "left bottom",
             marginBottom: "calc(4px * var(--mega-inv-scale))",
           }}
-          onPointerDown={(event?: Dynamic): Dynamic => {
+          onPointerDown={(event) => {
             pressArtboardTitle(event, {
               spec, renamingFile, isSelected, canFocusArtboard, isPlaying, artboardPicking,
               selectionRef, onSetMoveCommit, onFocus, onSelectObjects, isEventInsideTarget,
               selectArtboard, hasSelectedElements, beginElementMove, beginBoardDragBound,
             });
           }}
-          onPointerMove={(event?: Dynamic): Dynamic =>
+          onPointerMove={(event) =>
             updateBoardDragBound(event, false)
           }
-          onPointerUp={(event?: Dynamic): Dynamic =>
+          onPointerUp={(event) =>
             updateBoardDragBound(event, true)
           }
-          onPointerCancel={(event?: Dynamic): Dynamic =>
+          onPointerCancel={(event) =>
             endBoardDragForEvent(event)
           }
-          onDoubleClick={(event?: Dynamic): Dynamic => {
+          onDoubleClick={(event) => {
             startArtboardRename(event, {
               spec, isEventInsideTarget, onRenameArtboard, canEditCanvas, renameCancelledRef,
               isKeyboardInside, keyboardController, setRenamingFile,
@@ -377,7 +379,7 @@ export function ArtboardSlotView({
               aria-label={uiMessage("canvas.interactionLayer.artboardName")}
               defaultValue={displayTitle}
               autoFocus={true}
-              onFocus={(event?: Dynamic): Dynamic =>
+              onFocus={(event) =>
                 event.currentTarget.select()
               }
               className={
@@ -386,13 +388,13 @@ export function ArtboardSlotView({
               style={{
                 font: "inherit",
               }}
-              onPointerDown={(event?: Dynamic): Dynamic =>
+              onPointerDown={(event) =>
                 event.stopPropagation()
               }
-              onKeyDown={(event?: Dynamic): Dynamic => {
+              onKeyDown={(event) => {
                 pressRenameKey(event, { renameCancelledRef, setRenamingFile });
               }}
-              onBlur={(event?: Dynamic): Dynamic => {
+              onBlur={(event) => {
                 commitArtboardRename(event, { spec, renameCancelledRef, setRenamingFile, onRenameArtboard });
               }}
             />) : (<ArtboardFocusOverlay
@@ -532,7 +534,7 @@ export function ArtboardSlotView({
           }
         >
           <ViewportScale>
-            {(viewportScale?: Dynamic): Dynamic => (
+            {(viewportScale) => (
               <SelectionRing
                 frame={{
                   x: 0,
@@ -552,9 +554,9 @@ export function ArtboardSlotView({
                     : "none"
                 }
                 onResizeStart={(
-                  resizeHandle?: Dynamic,
-                  pointerEvent?: Dynamic,
-                ): Dynamic => {
+                  resizeHandle,
+                  pointerEvent,
+                ) => {
                   beginArtboardResize(resizeHandle, pointerEvent, {
                     spec, camera, manifestRef, onManifestChange, buildSnapReferenceLines,
                     trackHandleDragGestureBound, setSnapGuides,
@@ -784,7 +786,7 @@ export function ArtboardSlotView({
               rect={spec}
               surfaceRef={canvasRootRef}
             >
-              {(isVisible?: Dynamic): Dynamic =>
+              {(isVisible: boolean) =>
                 isVisible && spec.guides ? (
                   <ArtboardLayoutGuides
                     guides={spec.guides}
@@ -799,7 +801,7 @@ export function ArtboardSlotView({
               rect={spec}
               surfaceRef={canvasRootRef}
             >
-              {(isVisible?: Dynamic): Dynamic => (
+              {(isVisible: boolean) => (
                 <div
                   data-testid={
                     (isLive
@@ -839,19 +841,19 @@ export function ArtboardSlotView({
                               "repeating-linear-gradient(135deg, transparent 0 10px, var(--om-bg-canvas) 10px 20px)",
                           }
                   }
-                  onPointerDown={(event?: Dynamic): Dynamic => {
+                  onPointerDown={(event) => {
                     pressOffloadedPreview(event, {
                       spec, armedToolRef, supportsClickPlacement, activateArtboardPreview,
                     });
                   }}
                   {...buttonKeyboardActivation(
-                    (event?: Dynamic): Dynamic =>
+                    (event: ReactKeyboardEvent<HTMLElement>) =>
                       activateArtboardPreview(
                         spec.file,
                         event.shiftKey || event.metaKey,
                       ),
                   )}
-                  onClick={(event?: Dynamic): Dynamic => {
+                  onClick={(event) => {
                     event.detail === 0 &&
                       activateArtboardPreview(
                         spec.file,
@@ -861,7 +863,7 @@ export function ArtboardSlotView({
                 >
                   {isPhoneCanvas && !isLive && !isFrameless && (<RunWhenSeen
                       seen={isVisible}
-                      then={(): Dynamic => loadHeaderTheme(spec.file)}
+                      then={() => loadHeaderTheme(spec.file)}
                     />)}
                   {!isLive && (<ViewportScaleThreshold
                       min={
@@ -875,7 +877,7 @@ export function ArtboardSlotView({
                           : 0
                       }
                     >
-                      {(isScaledUp?: Dynamic): Dynamic =>
+                      {(isScaledUp) =>
                         isScaledUp && (
                           <span
                             ref={camera.stamp}
@@ -950,7 +952,7 @@ export function ArtboardSlotView({
                   "aria-label": displayTitle,
                   "aria-pressed": isSelected,
                   ...buttonKeyboardActivation(
-                    (event?: Dynamic): Dynamic => {
+                    (event: ReactKeyboardEvent<HTMLElement>) => {
                       event.key === "Enter" &&
                       isCanvasInteractive &&
                       canEditCanvas &&
@@ -967,7 +969,7 @@ export function ArtboardSlotView({
                           );
                     },
                   ),
-                  onClick: (event?: Dynamic): Dynamic => {
+                  onClick: (event) => {
                     event.detail === 0 &&
                       (isCanvasInteractive &&
                       canEditCanvas &&
@@ -983,19 +985,19 @@ export function ArtboardSlotView({
                             event.shiftKey || event.metaKey,
                           ));
                   },
-                  onDoubleClick: (event?: Dynamic): Dynamic => {
+                  onDoubleClick: (event) => {
                     doubleClickFramelessFace(event, { spec, canEditCanvas, onEnterPiece });
                   },
                 }
               : {
-                  onDoubleClick: (event?: Dynamic): Dynamic => {
+                  onDoubleClick: (event) => {
                     doubleClickArtboardFace(event, {
                       spec, onFaceDoubleClick, canEditCanvas, isTouchPointer, armedTool,
                       fullscreenFile, coverPressRef,
                     });
                   },
                 })}
-            onPointerDown={(event?: Dynamic): Dynamic => {
+            onPointerDown={(event) => {
               pressArtboardFace(event, {
                 spec, isFrameless, isSelected, usesFaceOverlay, usesSetOverlay, canEditCanvas,
                 armedTool, fullscreenFile, onSetMoveCommit, onDuplicateObjects, onFocus,
@@ -1003,14 +1005,14 @@ export function ArtboardSlotView({
                 beginElementMove, beginBoardDragBound, selectArtboard, pressArtboardCoverBound,
               });
             }}
-            onPointerMove={(event?: Dynamic): Dynamic => {
+            onPointerMove={(event) => {
               updateBoardDragBound(event, false);
               isFrameless || scheduleHoverCurtain(spec.file, event);
             }}
-            onPointerUp={(event?: Dynamic): Dynamic => {
+            onPointerUp={(event) => {
               releaseArtboardFace(event, { dragSessionRef, dragReleaseRef, updateBoardDragBound });
             }}
-            onPointerCancel={(event?: Dynamic): Dynamic => {
+            onPointerCancel={(event) => {
               dragReleaseRef.current = null;
               endBoardDragForEvent(event);
             }}

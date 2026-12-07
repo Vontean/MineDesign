@@ -1,16 +1,13 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 
-const PlatformCssSanitizationExpressionImagePattern: Dynamic =
+const PlatformCssSanitizationExpressionImagePattern =
   /[;{}\\@<>]|\/\*|url\s*\(|expression\s*\(|image(-set)?\s*\(|element\s*\(|cross-fade\s*\(|paint\s*\(|[\r\n]/i;
 function sanitizeCssDisplayValue(
-  cssValue?: Dynamic,
-  propertyName?: Dynamic,
-): Dynamic {
+  cssValue: string | undefined,
+  propertyName: string,
+): string {
   if (typeof cssValue != "string") return "transparent";
-  let trimmedValue: Dynamic = cssValue.trim();
+  let trimmedValue = cssValue.trim();
   return trimmedValue.length === 0 ||
     trimmedValue.length > 512 ||
     PlatformCssSanitizationExpressionImagePattern.test(trimmedValue) ||
@@ -20,10 +17,10 @@ function sanitizeCssDisplayValue(
     ? "transparent"
     : trimmedValue;
 }
-function sanitizeCssColor(cssColor?: Dynamic): Dynamic {
+function sanitizeCssColor(cssColor?: string): string {
   return sanitizeCssDisplayValue(cssColor, "color");
 }
-function sanitizeCssBackground(cssBackground?: Dynamic): Dynamic {
+function sanitizeCssBackground(cssBackground?: string): string {
   return sanitizeCssDisplayValue(cssBackground, "background");
 }
 export {

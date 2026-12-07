@@ -1,4 +1,5 @@
-import type { Dynamic } from "../runtime-types";
+import type { PickerDropItem } from "../contracts/picker-bridge";
+import type { DcEditorModelInstance } from "../editor/model/dc-editor-model";
 import { equivalentDesignImportTags } from "./compilation-cache";
 import { reactCanvasShape } from "./shape";
 import { parseElementMoveSnapshot, parseGroupMoveSnapshot } from "../editor/clipboard/layout-snapshots";
@@ -28,12 +29,28 @@ function readMoveBounds(value: unknown): PickerRect | null {
   return isCoordinate(x) && isCoordinate(y) && isCoordinate(w) && isCoordinate(h) ? { x, y, w, h } : null;
 }
 
-function parseMoveStart(result: unknown, tid: number, allowedIds: readonly number[], readModel: () => Dynamic) {
+/** 一次移动起点：模板序号、起点矩形、放置模式与成员。 */
+export interface PickerMoveStart {
+  tids: number[];
+  rect: PickerRect;
+  mode: "abs" | "flow";
+  members: { tid: number; tag: string; rect: PickerRect }[];
+}
+
+/** 移动中记录的指针修饰键。 */
+interface PickerMoveModifiers {
+  alt?: boolean;
+  ctrl?: boolean;
+  meta?: boolean;
+  shift?: boolean;
+}
+
+function parseMoveStart(result: unknown, tid: number, allowedIds: readonly number[], readModel: () => DcEditorModelInstance | null | undefined): PickerMoveStart | null {
   if (result === null || typeof result !== "object") return null;
   const payload = result as Record<string, unknown>;
   const { tids, tag, mode, members } = payload;
   if (!Array.isArray(tids) || tids.length === 0 || tids.length > 500) return null;
-  const validIds = tids.filter((id) => Number.isInteger(id) && id >= 0);
+  const validIds = tids.filter((id: unknown): id is number => Number.isInteger(id) && (id as number) >= 0);
   if (validIds.length !== tids.length || !validIds.every((id) => allowedIds.includes(id))) return null;
   const model = readModel();
   if (!model || validIds.some((id) => !model.element(id)) || typeof tag !== "string") return null;
@@ -67,7 +84,7 @@ export function useArtboardPickerMoves({
       gestureKey: string,
       tid: number,
       point: PickerPoint | null,
-      modifiers: Dynamic,
+      modifiers: PickerMoveModifiers,
       allowedIds: number[],
     ) => {
       const preview = createPreviewHandle(iframeRef.current);
@@ -85,7 +102,7 @@ export function useArtboardPickerMoves({
     [artboardComponentId],
   ),
   moveMove = (0, reactCanvasShape.useCallback)(
-    (gestureKey: string, point: PickerPoint, modifiers: Dynamic) => {
+    (gestureKey: string, point: PickerPoint, modifiers: PickerMoveModifiers) => {
       const preview = createPreviewHandle(iframeRef.current);
       if (preview) updatePickerMove(preview, gestureKey, point.x, point.y, modifiers);
     },
@@ -100,7 +117,7 @@ export function useArtboardPickerMoves({
     if (preview) settlePickerMove(preview);
   }, []),
   moveEnd = (0, reactCanvasShape.useCallback)(
-    async (gestureKey: string, point: PickerPoint, modifiers: Dynamic, fallback: Dynamic) => {
+    async (gestureKey: string, point: PickerPoint, modifiers: PickerMoveModifiers, fallback: number[]) => {
       const preview = createPreviewHandle(iframeRef.current);
       if (!preview) return null;
       const result = await finishPickerMove(preview, gestureKey, point.x, point.y, modifiers);
@@ -115,10 +132,10 @@ export function useArtboardPickerMoves({
     const state = componentSessionRef.current.state(artboardComponentId);
     return state ? modelHasEmptyStage(state.model) : false;
   }, [artboardComponentId]),
-  isFreeCanvas: Dynamic = (0, reactCanvasShape.useCallback)(
-    async (point?: Dynamic): Promise<Dynamic> => {
+  isFreeCanvas: (point?: string) => Promise<boolean> = (0, reactCanvasShape.useCallback)(
+    async (point?: string): Promise<boolean> => {
       if (!(await componentSessionRef.current.ensureModel(artboardComponentId))) return false;
-      let componentState: Dynamic = componentSessionRef.current.state(artboardComponentId);
+      let componentState = componentSessionRef.current.state(artboardComponentId);
       return (
         componentState != null &&
         emptyArtboardDropTarget(componentState.model, point) !=
@@ -127,9 +144,9 @@ export function useArtboardPickerMoves({
     },
     [artboardComponentId],
   ),
-  moveHost: Dynamic = (0, reactCanvasShape.useCallback)(
-    async (selection?: SessionSelection, point?: Dynamic): Promise<Dynamic> => {
-      let previewHandle: Dynamic = createPreviewHandle(
+  moveHost: (selection?: SessionSelection, point?: string) => Promise<boolean> = (0, reactCanvasShape.useCallback)(
+    async (selection?: SessionSelection, point?: string): Promise<boolean> => {
+      let previewHandle = createPreviewHandle(
         iframeRef.current,
       );
       return previewHandle
@@ -138,45 +155,45 @@ export function useArtboardPickerMoves({
     },
     [],
   ),
-  moveExit: Dynamic = (0, reactCanvasShape.useCallback)(
-    (reason?: Dynamic): Dynamic => {
-      let previewHandle: Dynamic = createPreviewHandle(
+  moveExit: (reason: string) => void = (0, reactCanvasShape.useCallback)(
+    (reason: string): void => {
+      let previewHandle = createPreviewHandle(
         iframeRef.current,
       );
       previewHandle && exitPickerMove(previewHandle, reason);
     },
     [],
   ),
-  moveReturn: Dynamic = (0, reactCanvasShape.useCallback)(
-    (reason?: Dynamic): Dynamic => {
-      let previewHandle: Dynamic = createPreviewHandle(
+  moveReturn: (reason: string) => void = (0, reactCanvasShape.useCallback)(
+    (reason: string): void => {
+      let previewHandle = createPreviewHandle(
         iframeRef.current,
       );
       previewHandle && returnPickerMove(previewHandle, reason);
     },
     [],
   ),
-  moveTouch: Dynamic = (0, reactCanvasShape.useCallback)(
-    (touch?: Dynamic): Dynamic => {
-      let previewHandle: Dynamic = createPreviewHandle(
+  moveTouch: (touch: string) => void = (0, reactCanvasShape.useCallback)(
+    (touch: string): void => {
+      let previewHandle = createPreviewHandle(
         iframeRef.current,
       );
       previewHandle && touchPickerMove(previewHandle, touch);
     },
     [],
   ),
-  dropPlanAt: Dynamic = (0, reactCanvasShape.useCallback)(
+  dropPlanAt: (selection: SessionSelection | undefined, point: PickerPoint, movingMembers: PickerDropItem[], dropContext?: string) => Promise<{ container: number | null; landing: unknown[]; refused: number[] } | null> = (0, reactCanvasShape.useCallback)(
     async (
-      selection?: SessionSelection,
-      point?: Dynamic,
-      movingMembers?: Dynamic,
-      dropContext?: Dynamic,
-    ): Promise<Dynamic> => {
-      let previewHandle: Dynamic = createPreviewHandle(
+      selection: SessionSelection | undefined,
+      point: PickerPoint,
+      movingMembers: PickerDropItem[],
+      dropContext?: string,
+    ): Promise<{ container: number | null; landing: unknown[]; refused: number[] } | null> => {
+      let previewHandle = createPreviewHandle(
         iframeRef.current,
       );
       if (!previewHandle || movingMembers.length > 500) return null;
-      let dropPlan: Dynamic = await planPickerDrop(
+      let dropPlan = await planPickerDrop(
           previewHandle,
           selection,
           point.x,
@@ -184,26 +201,26 @@ export function useArtboardPickerMoves({
           movingMembers,
           dropContext,
         ),
-        groupMovePlan: Dynamic = parseGroupMoveSnapshot(
+        groupMovePlan = parseGroupMoveSnapshot(
           dropPlan,
-          movingMembers.map((element?: Dynamic): Dynamic => element.tid),
+          movingMembers.map((element: PickerDropItem): number => element.tid),
         );
       if (!groupMovePlan) return null;
-      let model: Dynamic = (await componentSessionRef.current.ensureModel(
+      let model = (await componentSessionRef.current.ensureModel(
         artboardComponentId,
       ))
         ? resolveComponentState(artboardComponentId)
         : null;
       if (!model) return null;
-      let refusedTids: Dynamic = [...groupMovePlan.refused],
-        landingTids: Dynamic = groupMovePlan.landing.filter(
-          (element?: Dynamic): Dynamic => {
-            let landingEntry: Dynamic =
+      let refusedTids: number[] = [...groupMovePlan.refused],
+        landingTids = groupMovePlan.landing.filter(
+          (element): boolean => {
+            let landingEntry: string =
                 movingMembers.find(
-                  (landing?: Dynamic): Dynamic =>
+                  (landing: PickerDropItem): boolean =>
                     landing.tid === element.tid,
                 )?.tag ?? "div",
-              dropPreview: Dynamic = canDropHtml(
+              dropPreview: boolean = canDropHtml(
                 model.model,
                 element,
                 landingEntry,
@@ -221,9 +238,9 @@ export function useArtboardPickerMoves({
     },
     [resolveComponentState, artboardComponentId],
   ),
-  dropPlanClear: Dynamic = (0, reactCanvasShape.useCallback)(
-    (reason?: Dynamic, force: Dynamic = false): Dynamic => {
-      let previewHandle: Dynamic = createPreviewHandle(
+  dropPlanClear: (reason: string, force?: boolean) => void = (0, reactCanvasShape.useCallback)(
+    (reason: string, force: boolean = false): void => {
+      let previewHandle = createPreviewHandle(
         iframeRef.current,
       );
       previewHandle &&

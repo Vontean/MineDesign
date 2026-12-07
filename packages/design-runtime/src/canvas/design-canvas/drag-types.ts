@@ -167,7 +167,7 @@ export interface InlineHistoryKeeper {
   headBound(direction: "undo" | "redo"): unknown;
   busy(): boolean;
   undo(): string;
-  clearRedo(): void;
+  clearRedo(): void | (() => void);
   group(files: readonly string[], options: { bound?: string; atomic?: boolean; holder?: string; waiting?: readonly string[] }): InlineHistoryGroup;
 }
 
@@ -219,6 +219,7 @@ export interface CommitResult {
 /** 画布对象落进画板时传给元素提交的拖动数据（没有来源画板与元素列表）。 */
 export interface CanvasObjectDropDrag {
   token: string;
+  releasedAt?: number;
   plans: Map<string, DropPlanLanding[]>;
   unanswered: string[];
   canvasMoved: boolean;

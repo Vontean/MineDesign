@@ -26,7 +26,7 @@ interface PasteBoardsContext {
     placeActive: { current: boolean };
     fullscreenActive: { current: boolean };
     fitPastedBounds: { current(bounds: Rectangle): void };
-    creationBoxes: { current: Rectangle[] };
+    creationBoxes: { current: readonly Rectangle[] };
   };
   selection: { setSelection(selection: CanvasSelection): void; clearFramePick(): void };
   showToast(message: string, type?: "error"): void;

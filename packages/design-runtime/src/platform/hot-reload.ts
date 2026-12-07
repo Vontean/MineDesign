@@ -1,18 +1,115 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 
-var isHotReloadCodeFile: Dynamic;
-var hotReloadControllers: Dynamic;
-var applicationBootTime: Dynamic;
-var isEmbeddedApplication: Dynamic;
-var hotReloadController: Dynamic;
-function getHotReloadCapability(): Dynamic {
+interface HotVersion {
+  ver: string;
+  seq?: number;
+}
+interface HotFileChange {
+  path: string;
+  kind: string;
+}
+interface HotUpdate {
+  from: HotVersion;
+  to: HotVersion;
+  changed: HotFileChange[] | null;
+  required: string;
+  adopt?(): void;
+  defer?(): void;
+  restart?(): void;
+}
+type HotAnswer = void | "restart" | "deferred" | "applied" | Promise<"applied">;
+interface HotCapability {
+  accept(callback: (update: HotUpdate) => HotAnswer): void;
+  ready?(callback: (carried: unknown) => Promise<void> | undefined): void;
+  snapshot?(callback: (context: unknown) => unknown): void;
+  restart?(options: { note: string }): void;
+}
+interface HotVersionView {
+  version: string;
+  seq?: number;
+}
+interface HotQueuedUpdate {
+  from: HotVersionView;
+  to: HotVersionView;
+  changed: HotFileChange[] | null;
+  at: number;
+}
+interface HotOwedUpdate {
+  reason: string;
+  from: HotVersionView;
+  to: HotVersionView;
+  at: number;
+}
+interface HotEvent {
+  type: string;
+  from?: string;
+  to?: string;
+  reason?: string;
+  decision?: string;
+  why?: string;
+  heldMs?: number;
+  timedOut?: boolean;
+  carried?: boolean;
+  fromSeq?: number;
+  toSeq?: number;
+  required?: string;
+  shape?: string;
+  changed?: { path: string; kind: string; klass: string }[] | null;
+  busy?: boolean;
+  early?: boolean;
+}
+interface HotAttachment {
+  onEvent?(event: HotEvent): void;
+  reveal?: PromiseLike<unknown>;
+  restore?(carried: unknown): void;
+  snapshot?(context: unknown): unknown;
+  onBeforeRestart?(reason: string): void;
+}
+interface HotReloadBridge {
+  active: boolean;
+  queued: HotQueuedUpdate[];
+  restarted: boolean;
+  carried: unknown;
+  events: HotEvent[];
+  owed(): HotOwedUpdate | undefined;
+  takeOwed(): HotOwedUpdate | undefined;
+  attach(attachment: HotAttachment): void;
+  release(): void;
+  detach(): void;
+  armReady(): void;
+  live?(): boolean;
+}
+interface ActiveHotReloadBridge extends HotReloadBridge {
+  active: true;
+  live(): boolean;
+}
+interface HotReloadTimers {
+  setTimeout(callback: () => void, delayMs: number): ReturnType<typeof setTimeout>;
+  clearTimeout?(timer: ReturnType<typeof setTimeout> | undefined): void;
+}
+interface HotReloadOptions {
+  hot?: HotCapability | null;
+  embedded?: boolean;
+  isCode?(path: string): boolean;
+  now?(): number;
+  timers?: HotReloadTimers;
+  revealHoldMs?: number;
+  ready?: "now" | "later";
+}
+
+const isHotReloadCodeFile = (filePath: string): boolean =>
+  filePath === "index.html" ||
+  filePath === "SKILL.md" ||
+  filePath.startsWith("artifact-type/");
+const hotReloadControllers: WeakMap<object, ActiveHotReloadBridge> = new WeakMap();
+var applicationBootTime: number;
+var isEmbeddedApplication: boolean;
+var hotReloadController: HotReloadBridge;
+function getHotReloadCapability(): HotCapability | null {
   try {
     // MineDesign: the host is globalThis.designHost (packages/design/src/editor/design-host.ts), not globalThis.claude.
-    let capability: Dynamic = (globalThis as Dynamic).designHost?.hot;
+    let capability = (globalThis).designHost?.hot;
     return (typeof capability == "object" || typeof capability == "function") &&
       capability !== null
       ? capability
@@ -21,29 +118,29 @@ function getHotReloadCapability(): Dynamic {
     return null;
   }
 }
-function createDisabledHotReloadController(): Dynamic {
+function createDisabledHotReloadController(): HotReloadBridge {
   return {
     active: false,
     queued: [],
     restarted: false,
     carried: undefined,
     events: [],
-    owed: (): Dynamic => {},
-    takeOwed: (): Dynamic => {},
-    attach(): Dynamic {},
-    release(): Dynamic {},
-    detach(): Dynamic {},
-    armReady(): Dynamic {},
+    owed: () => {},
+    takeOwed: () => {},
+    attach() {},
+    release() {},
+    detach() {},
+    armReady() {},
   };
 }
-function getHotReloadController(hot?: Dynamic): Dynamic {
-  let capability: Dynamic = hot === undefined ? getHotReloadCapability() : hot;
+function getHotReloadController(hot?: HotCapability | null): HotReloadBridge | undefined {
+  let capability: HotCapability | null = hot === undefined ? getHotReloadCapability() : hot;
   if (capability === null) return;
-  let controller: Dynamic = hotReloadControllers.get(capability);
+  let controller: ActiveHotReloadBridge | undefined = hotReloadControllers.get(capability);
   return controller !== undefined && controller.live() ? controller : undefined;
 }
-function createHotReloadController(reloadOptions: Dynamic = {}): Dynamic {
-  let capability: Dynamic =
+function createHotReloadController(reloadOptions: HotReloadOptions = {}): HotReloadBridge {
+  let capability: HotCapability | null =
     reloadOptions.hot !== undefined ? reloadOptions.hot : getHotReloadCapability();
   if (
     reloadOptions.embedded === true ||
@@ -51,31 +148,34 @@ function createHotReloadController(reloadOptions: Dynamic = {}): Dynamic {
     typeof capability.accept != "function"
   )
     return createDisabledHotReloadController();
-  let existingController: Dynamic = hotReloadControllers.get(capability);
+  let existingController: ActiveHotReloadBridge | undefined = hotReloadControllers.get(capability);
   if (existingController !== undefined && existingController.live()) return existingController;
-  let isCodePath: Dynamic = reloadOptions.isCode ?? isHotReloadCodeFile,
-    now: Dynamic = reloadOptions.now ?? ((): Dynamic => Date.now()),
-    scheduleTimeout: Dynamic = (run?: Dynamic, delayMs?: Dynamic): Dynamic =>
-      reloadOptions.timers !== undefined
-        ? reloadOptions.timers.setTimeout(run, delayMs)
-        : setTimeout(run, delayMs),
-    cancelTimeout: Dynamic = (timeoutId?: Dynamic): Dynamic => {
+  let isCodePath: (path: string) => boolean = reloadOptions.isCode ?? isHotReloadCodeFile,
+    now: () => number = reloadOptions.now ?? (() => Date.now()),
+    scheduleTimeout: (run: () => void, delayMs: number) => ReturnType<typeof setTimeout> =
+      (run: () => void, delayMs: number): ReturnType<typeof setTimeout> =>
+        reloadOptions.timers !== undefined
+          ? reloadOptions.timers.setTimeout(run, delayMs)
+          : setTimeout(run, delayMs),
+    cancelTimeout: (timeoutId?: ReturnType<typeof setTimeout>) => void = (
+      timeoutId?: ReturnType<typeof setTimeout>,
+    ): void => {
       reloadOptions.timers !== undefined
         ? reloadOptions.timers.clearTimeout?.(timeoutId)
         : clearTimeout(timeoutId);
     },
-    queuedUpdates: Dynamic = [],
-    recentEvents: Dynamic = [],
-    pendingEvents: Dynamic = [],
-    hooks: Dynamic = {},
-    owedUpdate: Dynamic,
-    carriedState: Dynamic,
-    restarted: Dynamic = false,
-    restored: Dynamic = false,
-    released: Dynamic = false,
-    detached: Dynamic = false,
-    finishPendingReveal: Dynamic;
-  function recordEvent(event?: Dynamic): Dynamic {
+    queuedUpdates: HotQueuedUpdate[] = [],
+    recentEvents: HotEvent[] = [],
+    pendingEvents: HotEvent[] = [],
+    hooks: HotAttachment = {},
+    owedUpdate: HotOwedUpdate | undefined,
+    carriedState: unknown,
+    restarted: boolean = false,
+    restored: boolean = false,
+    released: boolean = false,
+    detached: boolean = false,
+    finishPendingReveal: ((timedOut: boolean) => void) | undefined;
+  function recordEvent(event: HotEvent): void {
     recentEvents.push(event);
     recentEvents.length > 50 && recentEvents.shift();
     if (hooks.onEvent === undefined) {
@@ -87,7 +187,7 @@ function createHotReloadController(reloadOptions: Dynamic = {}): Dynamic {
       hooks.onEvent(event);
     } catch {}
   }
-  let readVersion: Dynamic = (snapshot?: Dynamic): Dynamic => ({
+  let readVersion: (snapshot: HotVersion) => HotVersionView = (snapshot: HotVersion): HotVersionView => ({
     version: snapshot.ver,
     ...(snapshot.seq !== undefined
       ? {
@@ -95,30 +195,30 @@ function createHotReloadController(reloadOptions: Dynamic = {}): Dynamic {
         }
       : {}),
   });
-  function finishRevealWhenReady(): Dynamic {
-    let finishReveal: Dynamic = finishPendingReveal;
+  function finishRevealWhenReady(): void {
+    let finishReveal = finishPendingReveal;
     finishReveal !== undefined &&
       (hooks.reveal !== undefined
         ? Promise.resolve(hooks.reveal).then(
-            (): Dynamic => finishReveal(false),
-            (): Dynamic => finishReveal(false),
+            (): void => finishReveal(false),
+            (): void => finishReveal(false),
           )
         : (released || detached) && finishReveal(false));
   }
   function deferRestart(
-    update?: Dynamic,
-    updateEvent?: Dynamic,
-    reason?: Dynamic,
-    previousVersion?: Dynamic,
-    nextVersion?: Dynamic,
-  ): Dynamic {
+    update: HotUpdate,
+    updateEvent: HotEvent,
+    reason: string,
+    previousVersion: HotVersionView,
+    nextVersion: HotVersionView,
+  ): "deferred" | undefined {
     owedUpdate = {
       reason: reason,
       from: owedUpdate?.from ?? previousVersion,
       to: nextVersion,
       at: now(),
     };
-    let explanation: Dynamic =
+    let explanation =
       reason === "code"
         ? "a changed path is the page\u2019s own code"
         : "required is " + String(update.required);
@@ -141,7 +241,7 @@ function createHotReloadController(reloadOptions: Dynamic = {}): Dynamic {
     }
     return "deferred";
   }
-  capability.accept((update?: Dynamic): Dynamic => {
+  capability.accept((update: HotUpdate) => {
     if (detached) {
       if (typeof update.restart == "function") {
         try {
@@ -152,18 +252,18 @@ function createHotReloadController(reloadOptions: Dynamic = {}): Dynamic {
       return "restart";
     }
     if (released) return;
-    let previousVersion: Dynamic = readVersion(update.from),
-      nextVersion: Dynamic = readVersion(update.to),
-      restartReason: Dynamic =
+    let previousVersion = readVersion(update.from),
+      nextVersion = readVersion(update.to),
+      restartReason: string | undefined =
         update.required !== "none"
           ? "required"
           : update.changed !== null &&
               update.changed.some(
-                (change?: Dynamic): Dynamic => isCodePath(change.path),
+                (change: HotFileChange): boolean => isCodePath(change.path),
               )
             ? "code"
             : undefined,
-      updateEvent: Dynamic = {
+      updateEvent: HotEvent = {
         type: "update",
         from: previousVersion.version,
         to: nextVersion.version,
@@ -183,7 +283,7 @@ function createHotReloadController(reloadOptions: Dynamic = {}): Dynamic {
           update.changed === null
             ? null
             : update.changed.map(
-                (source?: Dynamic): Dynamic => ({
+                (source: HotFileChange): { path: string; kind: string; klass: string } => ({
                   path: source.path,
                   kind: String(source.kind),
                   klass: isCodePath(source.path) ? "code" : "content",
@@ -213,12 +313,12 @@ function createHotReloadController(reloadOptions: Dynamic = {}): Dynamic {
     });
     return "applied";
   });
-  let readyArmed: Dynamic = false;
-  function registerReadyHandler(): Dynamic {
+  let readyArmed = false;
+  function registerReadyHandler(): void {
     if (!(readyArmed || typeof capability?.ready != "function")) {
       readyArmed = true;
       try {
-        capability.ready((restartState?: Dynamic): Dynamic => {
+        capability.ready((restartState: unknown) => {
           carriedState = restartState;
           restarted = true;
           if (hooks.restore !== undefined && !restored) {
@@ -227,9 +327,9 @@ function createHotReloadController(reloadOptions: Dynamic = {}): Dynamic {
               hooks.restore(restartState);
             } catch {}
           }
-          let revealStartedAt: Dynamic = now();
-          return new Promise((resolve?: Dynamic): Dynamic => {
-            let finishReveal: Dynamic = (timedOut?: Dynamic): Dynamic => {
+          let revealStartedAt = now();
+          return new Promise<void>((resolve: () => void) => {
+            let finishReveal: (timedOut: boolean) => void = (timedOut: boolean): void => {
                 finishPendingReveal === finishReveal &&
                   ((finishPendingReveal = undefined),
                   timedOut || cancelTimeout(revealTimeout),
@@ -241,8 +341,8 @@ function createHotReloadController(reloadOptions: Dynamic = {}): Dynamic {
                   }),
                   resolve());
               },
-              revealTimeout: Dynamic = scheduleTimeout(
-                (): Dynamic => finishReveal(true),
+              revealTimeout: ReturnType<typeof setTimeout> = scheduleTimeout(
+                (): void => finishReveal(true),
                 reloadOptions.revealHoldMs ?? 4500,
               );
             finishPendingReveal = finishReveal;
@@ -256,7 +356,7 @@ function createHotReloadController(reloadOptions: Dynamic = {}): Dynamic {
   if (typeof capability.snapshot == "function")
     try {
       capability.snapshot(
-        (snapshotContext?: Dynamic): Dynamic =>
+        (snapshotContext: unknown): unknown =>
           detached
             ? null
             : hooks.snapshot !== undefined
@@ -264,23 +364,23 @@ function createHotReloadController(reloadOptions: Dynamic = {}): Dynamic {
               : (carriedState ?? null),
       );
     } catch {}
-  let controller: Dynamic = {
+  let controller: ActiveHotReloadBridge = {
     active: true,
     queued: queuedUpdates,
-    get restarted(): Dynamic {
+    get restarted(): boolean {
       return restarted;
     },
-    get carried(): Dynamic {
+    get carried(): unknown {
       return carriedState;
     },
     events: recentEvents,
-    owed: (): Dynamic => owedUpdate,
-    takeOwed(): Dynamic {
-      let update: Dynamic = owedUpdate;
+    owed: (): HotOwedUpdate | undefined => owedUpdate,
+    takeOwed(): HotOwedUpdate | undefined {
+      let update: HotOwedUpdate | undefined = owedUpdate;
       owedUpdate = undefined;
       return update;
     },
-    attach(nextHooks: Dynamic): Dynamic {
+    attach(nextHooks: HotAttachment) {
       registerReadyHandler();
       nextHooks.snapshot !== undefined && (hooks.snapshot = nextHooks.snapshot);
       nextHooks.restore !== undefined && (hooks.restore = nextHooks.restore);
@@ -289,7 +389,7 @@ function createHotReloadController(reloadOptions: Dynamic = {}): Dynamic {
         (hooks.onBeforeRestart = nextHooks.onBeforeRestart);
       if (nextHooks.onEvent !== undefined) {
         hooks.onEvent = nextHooks.onEvent;
-        for (let event of pendingEvents.splice(0) as Dynamic)
+        for (let event of pendingEvents.splice(0))
           try {
             nextHooks.onEvent(event);
           } catch {}
@@ -302,16 +402,16 @@ function createHotReloadController(reloadOptions: Dynamic = {}): Dynamic {
       }
       finishRevealWhenReady();
     },
-    release(): Dynamic {
+    release() {
       released = true;
       finishRevealWhenReady();
     },
-    detach(): Dynamic {
+    detach() {
       if (detached) return;
       released = true;
       detached = true;
       finishRevealWhenReady();
-      let update: Dynamic = owedUpdate;
+      let update: HotOwedUpdate | undefined = owedUpdate;
       owedUpdate = undefined;
       if (update !== undefined) {
         try {
@@ -324,10 +424,10 @@ function createHotReloadController(reloadOptions: Dynamic = {}): Dynamic {
         } catch {}
       }
     },
-    armReady(): Dynamic {
+    armReady() {
       detached || registerReadyHandler();
     },
-    live: (): Dynamic => !released && !detached,
+    live: () => !released && !detached,
   };
   hotReloadControllers.set(capability, controller);
   return controller;
@@ -343,18 +443,14 @@ export {
   isEmbeddedApplication,
   isHotReloadCodeFile,
 };
+// 保留 install（spec 例外 ③ 跨模块调用：创建热更新控制器，并记录启动时间）
 export function installPlatformHotReload(): () => void {
   return () => {
-    isHotReloadCodeFile = (filePath?: Dynamic): Dynamic =>
-      filePath === "index.html" ||
-      filePath === "SKILL.md" ||
-      filePath.startsWith("artifact-type/");
-    hotReloadControllers = new WeakMap();
     applicationBootTime =
       typeof performance !== "undefined" ? performance.now() : 0;
     isEmbeddedApplication =
       typeof window !== "undefined" &&
-      (window as Dynamic).__appifactEmbed !== undefined;
+      (window).__appifactEmbed !== undefined;
     hotReloadController = createHotReloadController({
       embedded: isEmbeddedApplication,
     });

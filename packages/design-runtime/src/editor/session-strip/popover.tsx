@@ -1,9 +1,7 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../../ui-locale.ts';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type * as React from "react";
 import { Button } from "@minedesign/cds/button/button";
 import { initializeCdsIndex } from "@minedesign/cds/index";
 import { MenuMenuAssignValue } from "@minedesign/cds/menu/menu";
@@ -14,9 +12,35 @@ import { joinClassNames } from "../chrome/overlay-state";
 import { ToolbarCaret, toolbarItemTooltip, ToolbarPrimitivesContext, useDisabledToolbarItem, useToolbarItemAccessibility, useToolbarPress } from "../toolbar/primitives";
 import { toModuleNamespace } from "../../module-helpers";
 
-var jsxSessionStripPopover: Dynamic;
-var reactSessionStripPopover: Dynamic;
-function SessionStripPopover(props?: Dynamic): Dynamic {
+/** 会话工具条里的弹出菜单触发器。 */
+export interface SessionStripPopoverProps {
+  label: string;
+  tip?: string;
+  descriptionSuffix?: string;
+  children?: React.ReactNode;
+  align?: "start" | "center" | "end";
+  side?: "top" | "bottom" | "left" | "right";
+  open?: boolean;
+  onOpenChange?(open: boolean): void;
+  disabled?: boolean;
+  disabledTip?: string;
+  finalFocus?: boolean;
+  className?: string;
+  icon?: string;
+  glyph?: React.ReactNode;
+  readout?: string | number;
+  readoutSizer?: string;
+  pressed?: boolean;
+  emphasis?: boolean;
+  iconOnly?: boolean;
+  caret?: boolean;
+  "data-testid"?: string;
+  [key: string]: unknown;
+}
+
+var jsxSessionStripPopover: typeof import("react/jsx-runtime") & { default: typeof import("react/jsx-runtime") };
+var reactSessionStripPopover: typeof import("react") & { default: typeof import("react") };
+function SessionStripPopover(props: SessionStripPopoverProps) {
   useUiLocale();
   let {
       label: label,
@@ -32,26 +56,28 @@ function SessionStripPopover(props?: Dynamic): Dynamic {
       finalFocus: finalFocus,
       className: className,
       "data-testid": testId,
-    }: Dynamic = props,
-    isToolbarContext: Dynamic = (0, reactForSessionStripPopover.useContext)(
+    } = props,
+    isToolbarContext = (0, reactForSessionStripPopover.useContext)(
       ToolbarPrimitivesContext,
     ),
-    wrapperRef: Dynamic = (0, reactForSessionStripPopover.useRef)(
+    wrapperRef: { current: HTMLElement | null } = (0, reactForSessionStripPopover.useRef)(
       null,
     ),
-    popupRef: Dynamic = (0, reactForSessionStripPopover.useRef)(
+    popupRef: { current: HTMLElement | null } = (0, reactForSessionStripPopover.useRef)(
       null,
     ),
-    [uncontrolledOpen, setUncontrolledOpen]: Dynamic = (0,
+    [uncontrolledOpen, setUncontrolledOpen] = (0,
     reactForSessionStripPopover.useState)(false),
-    isOpenValue: Dynamic = controlledOpen ?? uncontrolledOpen,
-    [isFocusWithin, setIsFocusWithin]: Dynamic = (0,
+    isOpenValue: boolean = controlledOpen ?? uncontrolledOpen,
+    [isFocusWithin, setIsFocusWithin] = (0,
     reactForSessionStripPopover.useState)(false),
-    popupFinalFocus: Dynamic = finalFocus === true ? undefined : finalFocus,
-    pendingFocusRef: Dynamic = (0, reactForSessionStripPopover.useRef)(
+    popupFinalFocus: boolean | undefined = finalFocus === true ? undefined : finalFocus,
+    pendingFocusRef: { current: boolean } = (0, reactForSessionStripPopover.useRef)(
       false,
     ),
-    latestPropsRef: Dynamic = (0, reactForSessionStripPopover.useRef)({
+    latestPropsRef: {
+      current: { disabled: boolean; popupFinalFocus: boolean | undefined };
+    } = (0, reactForSessionStripPopover.useRef)({
       disabled: disabled,
       popupFinalFocus: popupFinalFocus,
     });
@@ -59,16 +85,16 @@ function SessionStripPopover(props?: Dynamic): Dynamic {
     disabled: disabled,
     popupFinalFocus: popupFinalFocus,
   };
-  let hadFocusVisibleRef: Dynamic = (0, reactForSessionStripPopover.useRef)(
+  let hadFocusVisibleRef: { current: boolean } = (0, reactForSessionStripPopover.useRef)(
       false,
     ),
-    popupRefCallback: Dynamic = (0, reactForSessionStripPopover.useCallback)(
-      (element: Element): Dynamic => {
+    popupRefCallback = (0, reactForSessionStripPopover.useCallback)(
+      (element: HTMLElement | null): void => {
         popupRef.current = element;
         element === null &&
-          setTimeout((): Dynamic => {
+          setTimeout(() => {
             pendingFocusRef.current = false;
-            let current: Dynamic = wrapperRef.current;
+            let current: HTMLElement | null = wrapperRef.current;
             if (
               !hadFocusVisibleRef.current ||
               !latestPropsRef.current.disabled ||
@@ -77,7 +103,7 @@ function SessionStripPopover(props?: Dynamic): Dynamic {
               !current.ownerDocument.hasFocus()
             )
               return;
-            let activeElement: Dynamic = current.ownerDocument.activeElement;
+            let activeElement: Element | null = current.ownerDocument.activeElement;
             (activeElement === null ||
               activeElement === current.ownerDocument.body ||
               !activeElement.isConnected) &&
@@ -88,16 +114,16 @@ function SessionStripPopover(props?: Dynamic): Dynamic {
       },
       [],
     ),
-    iconName: Dynamic = props.icon ?? props.glyph,
-    accessibleName: Dynamic =
+    iconName: React.ReactNode = props.icon ?? props.glyph,
+    accessibleName: string =
       props.readout === undefined || props.readout === ""
         ? label
         : props.readout + ", " + label,
-    isPressed: Dynamic =
+    isPressed: boolean | undefined =
       props.readout === undefined ? props.pressed : undefined,
-    isEmphasized: Dynamic = props.readout === undefined && props.emphasis === true,
-    isIconOnly: Dynamic = props.iconOnly === true || (isToolbarContext && !isEmphasized),
-    disabledItem: Dynamic = useDisabledToolbarItem({
+    isEmphasized: boolean = props.readout === undefined && props.emphasis === true,
+    isIconOnly: boolean = props.iconOnly === true || (isToolbarContext && !isEmphasized),
+    disabledItem = useDisabledToolbarItem({
       disabled: disabled,
       name: accessibleName,
       reason: disabledTip ?? tip,
@@ -106,19 +132,19 @@ function SessionStripPopover(props?: Dynamic): Dynamic {
       hasPopup: "menu",
     });
   useToolbarPress(wrapperRef, disabled);
-  let content: Dynamic = toolbarItemTooltip({
+  let content = toolbarItemTooltip({
       label: label,
       tip: tip,
       disabledTip: disabledTip,
       disabled: disabled,
     }).content,
-    accessibility: Dynamic = useToolbarItemAccessibility({
+    accessibility = useToolbarItemAccessibility({
       disabled: disabled,
       name: accessibleName,
       tip: content,
       descriptionSuffix: descriptionSuffix,
     }),
-    trigger: Dynamic =
+    trigger =
       props.readout !== undefined ? (
         <MenuMenuAssignValue.Trigger
           render={
@@ -180,11 +206,11 @@ function SessionStripPopover(props?: Dynamic): Dynamic {
           }
         />
       ),
-    wrapperClassName: Dynamic = joinClassNames(
+    wrapperClassName: string = joinClassNames(
       "relative inline-flex shrink-0 rounded align-top outline-none focus-visible:outline-hidden focus-visible:shadow-focus",
       className,
     );
-  (0, reactForSessionStripPopover.useLayoutEffect)((): Dynamic => {
+  (0, reactForSessionStripPopover.useLayoutEffect)(() => {
     disabled &&
       isOpenValue &&
       (controlledOpen === undefined && setUncontrolledOpen(false), onOpenChange?.(false));
@@ -194,17 +220,17 @@ function SessionStripPopover(props?: Dynamic): Dynamic {
         wrapperRef.current.contains(wrapperRef.current.ownerDocument.activeElement),
     );
   }, [disabled]);
-  let isEffectivelyOpen: Dynamic = isOpenValue && !disabled,
-    wasOpenRef: Dynamic = (0, reactForSessionStripPopover.useRef)(
+  let isEffectivelyOpen: boolean = isOpenValue && !disabled,
+    wasOpenRef: { current: boolean } = (0, reactForSessionStripPopover.useRef)(
       false,
     );
-  (0, reactForSessionStripPopover.useLayoutEffect)((): Dynamic => {
+  (0, reactForSessionStripPopover.useLayoutEffect)(() => {
     wasOpenRef.current &&
       !isEffectivelyOpen &&
       (hadFocusVisibleRef.current =
         popupRef.current?.querySelector(":focus-visible") != null);
     if (wasOpenRef.current && !isEffectivelyOpen && !disabled && popupFinalFocus !== false) {
-      let current: Dynamic = wrapperRef.current;
+      let current: HTMLElement | null = wrapperRef.current;
       current !== null &&
       current.contains(current.ownerDocument.activeElement)
         ? setIsFocusWithin(true)
@@ -216,7 +242,7 @@ function SessionStripPopover(props?: Dynamic): Dynamic {
     <MenuMenuAssignValue.Root
       open={isEffectivelyOpen}
       disabled={disabled}
-      onOpenChange={(nextOpen?: Dynamic): Dynamic => {
+      onOpenChange={(nextOpen: boolean): void => {
         controlledOpen === undefined && setUncontrolledOpen(nextOpen);
         onOpenChange?.(nextOpen);
       }}
@@ -231,15 +257,17 @@ function SessionStripPopover(props?: Dynamic): Dynamic {
           ref={wrapperRef}
           tabIndex={disabled ? 0 : -1}
           {...disabledItem.props}
-          onPointerEnter={isFocusWithin ? (): Dynamic => setIsFocusWithin(false) : undefined}
-          onBlur={isFocusWithin ? (): Dynamic => setIsFocusWithin(false) : undefined}
-          onFocus={(event?: Dynamic): Dynamic => {
-            let relatedTarget: Dynamic = event.relatedTarget,
-              isFocusFromOutside: Dynamic =
+          onPointerEnter={isFocusWithin ? (): void => setIsFocusWithin(false) : undefined}
+          onBlur={isFocusWithin ? (): void => setIsFocusWithin(false) : undefined}
+          onFocus={(event: React.FocusEvent<HTMLElement>): void => {
+            let relatedTarget: EventTarget | null = event.relatedTarget,
+              isFocusFromOutside: boolean =
                 relatedTarget !== null &&
-                relatedTarget.isConnected &&
-                !popupRef.current?.contains(relatedTarget) &&
-                !wrapperRef.current?.contains(relatedTarget);
+                // 焦点目标是 DOM 节点；与原来一样按节点读取。
+                (relatedTarget as Node).isConnected &&
+// 保持原实现：运行时值形状由上方判断或调用方保证，断言不改变行为。
+                !popupRef.current?.contains(relatedTarget as Node) &&
+                !wrapperRef.current?.contains(relatedTarget as Node);
             pendingFocusRef.current
               ? ((pendingFocusRef.current = false),
                 !isFocusFromOutside && !disabled && setIsFocusWithin(true))
@@ -274,6 +302,7 @@ export {
   reactSessionStripPopover,
   SessionStripPopover,
 };
+// 保留 install（spec 例外 ① 懒加载：经 load_react_jsx_runtime、load_react 取得 React 运行时命名空间，须在启动注入 React 后执行；并调用 initializeCdsIndex）
 export function installEditorSessionStripPopover(): () => void {
   return () => {
     jsxSessionStripPopover = toModuleNamespace(

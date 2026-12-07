@@ -244,6 +244,7 @@ function ExportDeliveryNotice({ delivery }: { delivery: ExportDelivery }) {
   );
 }
 
+// 保留 install（spec 例外 ③ 跨模块调用：调用其他模块的 initializeCdsIndex、initializePlatformCdsIsland）
 export function installExportDeliveryUi(): () => void {
   return () => {
     // 对话框用到的控件与容器，按原有顺序在此初始化

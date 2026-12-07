@@ -13,7 +13,6 @@ interface NoteLike {
   x?: number;
   y?: number;
   page?: string;
-  [key: string]: unknown;
 }
 
 /** 一条说明最多关联的画板数，与 canvas.json 的画板上限同量级，防止异常数据撑大文件。 */

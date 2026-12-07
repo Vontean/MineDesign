@@ -1,23 +1,101 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 import { annotationPathViewBox, getAnnotationStrokeWidth } from "./annotation-shape-style";
 import { parsePenPath } from "../editor/geometry/pen";
 import { rotatedRectCorner, rotatePoint } from "../editor/geometry/rotation";
 import { boardSelectionCount, boardSelectionItems, hasBoardSelection, toggleBoardSelection } from "../editor/selection/canvas-selection";
 import { annotationRotation, rotatedAnnotationBounds } from "../platform/file-content";
+import type { CanvasAnnotation } from "../contracts/canvas";
+import type { Rectangle } from "../contracts/geometry";
+import type { BoardItem, BoardSelection } from "../editor/selection/canvas-selection";
+import type { PenPoint } from "../editor/geometry/pen";
 
-var canvasContextMenuTargetFromElement: Dynamic;
-var artboardOverlayIdPrefixes: Dynamic;
-var inclusiveRectIntersects: Dynamic;
-var expandHitTestRect: Dynamic;
-var penHitTestPointsCache: Dynamic;
+type CanvasContextMenuTarget =
+  | { kind: "object"; id: string }
+  | { kind: "artboard"; file: string }
+  | { kind: "canvas" }
+  | null;
+interface PointerDownDecision {
+  selectNow: boolean;
+  carry: BoardSelection;
+  click: "toggle" | "collapse" | null;
+}
+interface FacePointerHit {
+  faceOverlay?: boolean;
+  pointerType: string;
+  editing: boolean;
+  tool?: string | null;
+  fullscreen?: boolean;
+}
+interface MarqueeGestureHit {
+  bare: boolean;
+  pointerType: string;
+  button?: number;
+  tool?: string | null;
+}
+interface ContextMenuHit {
+  button?: number;
+  pointerType: string;
+  chrome?: string | null;
+}
+interface ContextMenuHitTarget {
+  blanket?: boolean;
+  object?: string | null;
+  chrome?: string | null;
+  file?: string | null;
+}
+interface FileDropHit {
+  filesDrag: boolean;
+  chrome?: string | null;
+}
+interface MarqueeManifest {
+  artboards: ReadonlyArray<Rectangle & { file: string }>;
+  annotations: ReadonlyArray<CanvasAnnotation>;
+  annBox(annotation: CanvasAnnotation): Rectangle;
+}
+interface MarqueeSelection {
+  files: Iterable<string>;
+  notes: Iterable<string>;
+}
+interface MarqueeLine {
+  x: number;
+  y: number;
+  x2: number;
+  y2: number;
+}
+const canvasContextMenuTargetFromElement: (element: EventTarget) => CanvasContextMenuTarget = (element: EventTarget): CanvasContextMenuTarget => {
+  let readAttribute: (attributeName: string) => string | null | undefined = (attributeName: string): string | null | undefined =>
+    element instanceof Element
+      ? element.closest("[" + attributeName + "]")?.getAttribute(attributeName)
+      : null;
+  return canvasContextMenuTarget({
+    object: readAttribute("data-mega-annotation"),
+    chrome: readAttribute("data-mega-chrome"),
+    file: readAttribute("data-mega-artboard"),
+    blanket: readAttribute("data-mega-pan-blanket") != null,
+  });
+};
+const artboardOverlayIdPrefixes: Record<string, string> = {
+  "face-overlay": "mega-artboard-face-",
+  "set-overlay": "mega-artboard-set-",
+  "focus-overlay": "mega-artboard-overlay-",
+};
+const inclusiveRectIntersects: (rectA: Rectangle, rectB: Rectangle) => boolean = (rectA: Rectangle, rectB: Rectangle): boolean =>
+  rectA.x <= rectB.x + rectB.w &&
+  rectB.x <= rectA.x + rectA.w &&
+  rectA.y <= rectB.y + rectB.h &&
+  rectB.y <= rectA.y + rectA.h;
+const expandHitTestRect: (rect: Rectangle, margin: number) => Rectangle = (rect: Rectangle, margin: number): Rectangle => ({
+  x: rect.x - margin,
+  y: rect.y - margin,
+  w: rect.w + 2 * margin,
+  h: rect.h + 2 * margin,
+});
+const penHitTestPointsCache: WeakMap<CanvasAnnotation, PenPoint[]> = new WeakMap();
 function selectionPointerDownDecision(
-  selection?: Dynamic,
-  target?: Dynamic,
-  additive?: Dynamic,
-): Dynamic {
+  selection: BoardSelection,
+  target: BoardItem,
+  additive: boolean,
+): PointerDownDecision {
   return hasBoardSelection(selection, target) &&
     (additive || boardSelectionCount(selection) > 1)
     ? {
@@ -33,7 +111,7 @@ function selectionPointerDownDecision(
         click: null,
       };
 }
-function canvasFacePointerAction(pointerHit?: Dynamic): Dynamic {
+function canvasFacePointerAction(pointerHit: FacePointerHit): "leave" | "pick" | "artboard" {
   return pointerHit.faceOverlay && pointerHit.pointerType === "touch"
     ? "leave"
     : pointerHit.editing &&
@@ -44,7 +122,7 @@ function canvasFacePointerAction(pointerHit?: Dynamic): Dynamic {
       ? "pick"
       : "artboard";
 }
-function shouldBeginCanvasMarquee(pointerHit?: Dynamic): Dynamic {
+function shouldBeginCanvasMarquee(pointerHit: MarqueeGestureHit): boolean {
   return (
     pointerHit.bare &&
     pointerHit.pointerType === "mouse" &&
@@ -52,7 +130,7 @@ function shouldBeginCanvasMarquee(pointerHit?: Dynamic): Dynamic {
     ((pointerHit.tool ?? "select") === "select" || pointerHit.tool === "vector")
   );
 }
-function isCanvasContextMenuPointer(pointerHit?: Dynamic): Dynamic {
+function isCanvasContextMenuPointer(pointerHit: ContextMenuHit): boolean {
   return pointerHit.button !== 2 || pointerHit.pointerType === "touch"
     ? false
     : pointerHit.chrome == null ||
@@ -62,7 +140,7 @@ function isCanvasContextMenuPointer(pointerHit?: Dynamic): Dynamic {
         pointerHit.chrome === "set-overlay" ||
         pointerHit.chrome === "comments";
 }
-function canvasContextMenuTarget(hitTarget?: Dynamic): Dynamic {
+function canvasContextMenuTarget(hitTarget: ContextMenuHitTarget): CanvasContextMenuTarget {
   return hitTarget.blanket === true
     ? null
     : hitTarget.object != null
@@ -92,38 +170,39 @@ function canvasContextMenuTarget(hitTarget?: Dynamic): Dynamic {
             }
           : null;
 }
-function shouldPassFileDropThroughOverlay(pointerHit?: Dynamic): Dynamic {
+function shouldPassFileDropThroughOverlay(pointerHit: FileDropHit): boolean {
   return (
     pointerHit.filesDrag &&
     (pointerHit.chrome === "face-overlay" || pointerHit.chrome === "set-overlay")
   );
 }
-function applyElementRectStyle(element?: Dynamic, rect?: Dynamic): Dynamic {
+function applyElementRectStyle(element?: (Element & { style?: CSSStyleDeclaration }) | null, rect?: Rectangle | null): void {
   !element ||
     !rect ||
-    ((element.style.left = String(rect.x) + "px"),
-    (element.style.top = String(rect.y) + "px"),
-    (element.style.width = String(rect.w) + "px"),
-    (element.style.height = String(rect.h) + "px"));
+    // 断言依据：框选元素挂到 div 的 ref 上，带 style；Element 类型里没有 style 字段。
+    ((element.style!.left = String(rect.x) + "px"),
+    (element.style!.top = String(rect.y) + "px"),
+    (element.style!.width = String(rect.w) + "px"),
+    (element.style!.height = String(rect.h) + "px"));
 }
 function objectsWithinCanvasMarquee(
-  manifest?: Dynamic,
-  rect?: Dynamic,
-  selection?: Dynamic,
-): Dynamic {
-  let hitFiles: Dynamic = new Set(selection.files);
-  for (let artboard of manifest.artboards as Dynamic)
+  manifest: MarqueeManifest,
+  rect: Rectangle,
+  selection: MarqueeSelection,
+): { files: Set<string>; notes: Set<string> } {
+  let hitFiles: Set<string> = new Set(selection.files);
+  for (let artboard of manifest.artboards)
     inclusiveRectIntersects(rect, artboard) && hitFiles.add(artboard.file);
-  let hitNotes: Dynamic = new Set(selection.notes);
-  for (let annotation of manifest.annotations as Dynamic) {
-    let isHit: Dynamic,
-      rotation: Dynamic = annotationRotation(annotation);
+  let hitNotes: Set<string> = new Set(selection.notes);
+  for (let annotation of manifest.annotations) {
+    let isHit: boolean,
+      rotation: number = annotationRotation(annotation);
     if (
       annotation.kind === "line" ||
       annotation.kind === "arrow" ||
       annotation.kind === "pen"
     ) {
-      let expandedRect: Dynamic = expandHitTestRect(
+      let expandedRect: Rectangle = expandHitTestRect(
         rect,
         getAnnotationStrokeWidth(annotation) / 2,
       );
@@ -148,20 +227,20 @@ function objectsWithinCanvasMarquee(
     notes: hitNotes,
   };
 }
-function penIntersectsMarquee(annotation?: Dynamic, rect?: Dynamic): Dynamic {
-  let entry: Dynamic = penHitTestPointsCache.get(annotation);
+function penIntersectsMarquee(annotation: CanvasAnnotation & { kind: "pen" }, rect: Rectangle): boolean {
+  let entry: PenPoint[] | undefined = penHitTestPointsCache.get(annotation);
   if (!entry) {
-    let [pathViewBox, rotationAngle]: Dynamic = [
+    let [pathViewBox, rotationAngle]: [{ w: number; h: number }, number] = [
         annotationPathViewBox(annotation.d),
         annotationRotation(annotation),
       ],
-      rotationCenter: Dynamic = {
+      rotationCenter: { x: number; y: number } = {
         x: annotation.x + annotation.w / 2,
         y: annotation.y + annotation.h / 2,
       };
     entry = parsePenPath(annotation.d).map(
-      (penPoint?: Dynamic): Dynamic => {
-        let scaledPoint: Dynamic = {
+      (penPoint: PenPoint): PenPoint => {
+        let scaledPoint: { x: number; y: number } = {
           x: annotation.x + (penPoint.x * annotation.w) / pathViewBox.w,
           y: annotation.y + (penPoint.y * annotation.h) / pathViewBox.h,
         };
@@ -175,9 +254,9 @@ function penIntersectsMarquee(annotation?: Dynamic, rect?: Dynamic): Dynamic {
     );
     penHitTestPointsCache.set(annotation, entry);
   }
-  let previousPoint: Dynamic = null;
-  for (let point of entry as Dynamic) {
-    let segmentStart: Dynamic = point.move || !previousPoint ? point : previousPoint;
+  let previousPoint: PenPoint | null = null;
+  for (let point of entry) {
+    let segmentStart: PenPoint = point.move || !previousPoint ? point : previousPoint;
     if (
       lineIntersectsMarquee(
         {
@@ -194,17 +273,17 @@ function penIntersectsMarquee(annotation?: Dynamic, rect?: Dynamic): Dynamic {
   }
   return false;
 }
-function lineIntersectsMarquee(line?: Dynamic, rect?: Dynamic): Dynamic {
-  let deltaX: Dynamic = line.x2 - line.x,
-    deltaY: Dynamic = line.y2 - line.y,
-    tEnter: Dynamic = 0,
-    tExit: Dynamic = 1;
+function lineIntersectsMarquee(line: MarqueeLine, rect: Rectangle): boolean {
+  let deltaX: number = line.x2 - line.x,
+    deltaY: number = line.y2 - line.y,
+    tEnter: number = 0,
+    tExit: number = 1;
   for (let [edgeDirection, edgeDistance] of [
     [-deltaX, line.x - rect.x],
     [deltaX, rect.x + rect.w - line.x],
     [-deltaY, line.y - rect.y],
     [deltaY, rect.y + rect.h - line.y],
-  ] as Dynamic) {
+  ] as [number, number][]) {
     if (edgeDirection === 0) {
       if (edgeDistance < 0) return false;
       continue;
@@ -233,36 +312,3 @@ export {
   shouldBeginCanvasMarquee,
   shouldPassFileDropThroughOverlay,
 };
-export function installCanvasHitTesting(): () => void {
-  return () => {
-    canvasContextMenuTargetFromElement = (element: Element): Dynamic => {
-      let readAttribute: Dynamic = (attributeName?: Dynamic): Dynamic =>
-        element instanceof Element
-          ? element.closest("[" + attributeName + "]")?.getAttribute(attributeName)
-          : null;
-      return canvasContextMenuTarget({
-        object: readAttribute("data-mega-annotation"),
-        chrome: readAttribute("data-mega-chrome"),
-        file: readAttribute("data-mega-artboard"),
-        blanket: readAttribute("data-mega-pan-blanket") != null,
-      });
-    };
-    artboardOverlayIdPrefixes = {
-      "face-overlay": "mega-artboard-face-",
-      "set-overlay": "mega-artboard-set-",
-      "focus-overlay": "mega-artboard-overlay-",
-    };
-    inclusiveRectIntersects = (rectA?: Dynamic, rectB?: Dynamic): Dynamic =>
-      rectA.x <= rectB.x + rectB.w &&
-      rectB.x <= rectA.x + rectA.w &&
-      rectA.y <= rectB.y + rectB.h &&
-      rectB.y <= rectA.y + rectA.h;
-    expandHitTestRect = (rect?: Dynamic, margin?: Dynamic): Dynamic => ({
-      x: rect.x - margin,
-      y: rect.y - margin,
-      w: rect.w + 2 * margin,
-      h: rect.h + 2 * margin,
-    });
-    penHitTestPointsCache = new WeakMap();
-  };
-}

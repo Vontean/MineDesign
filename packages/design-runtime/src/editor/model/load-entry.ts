@@ -1,14 +1,25 @@
-import type { Dynamic } from "../../runtime-types";
 import { projectFilesystem } from "../../platform/file-content";
 import { parseDcHtmlDocument } from "../html/dc-document";
 import { DcEditorModel } from "./dc-editor-model";
 import { warnUnreadableDcDocument } from "./model-state";
+import type {
+  EditorModelEntry,
+  ModelHistoryKeeper,
+  ParsedDcDocument,
+} from "../../contracts/editor-model";
+
+/** 载入模型时需要读取的钩子选项。 */
+interface ModelLoadOptions {
+  fetchLiveBody?(name: string): Promise<string | null | undefined>;
+  historyKeeper?: ModelHistoryKeeper;
+  historyEpoch?: unknown;
+}
 
 interface ModelLoadDependencies {
-  readonly entriesRef: { current: Map<string | undefined, Dynamic> };
+  readonly entriesRef: { current: Map<string | undefined, EditorModelEntry> };
   readonly nonDcFileRef: { current: boolean };
   readonly rootName: string;
-  readonly optionsRef: Dynamic;
+  readonly optionsRef: { current: ModelLoadOptions };
   readonly filePath: string;
   readonly undoFloorsRef: { current: Map<string | undefined, number> };
   readonly resolveFilePath: (name?: string) => string;
@@ -17,17 +28,17 @@ interface ModelLoadDependencies {
 }
 
 /** 读取模型并恢复适用的历史；并发读取以先完成的条目为准。 */
-export async function loadDcModelEntry(deps: ModelLoadDependencies, name?: string): Promise<Dynamic> {
-  let entry: Dynamic = deps.entriesRef.current.get(name);
+export async function loadDcModelEntry(deps: ModelLoadDependencies, name?: string): Promise<EditorModelEntry | null> {
+  let entry = deps.entriesRef.current.get(name);
   if (entry) return entry;
   if (deps.nonDcFileRef.current) {
     if (name !== deps.rootName) return null;
-    let liveBody: Dynamic = await deps.optionsRef.current.fetchLiveBody?.(deps.rootName);
+    let liveBody = await deps.optionsRef.current.fetchLiveBody?.(deps.rootName);
     if (liveBody == null) return null;
-    let liveModel: Dynamic = new DcEditorModel(liveBody, {
+    let liveModel = new DcEditorModel(liveBody, {
         raw: true,
       }),
-      liveEntry: Dynamic = {
+      liveEntry: EditorModelEntry = {
         path: deps.filePath,
         src: "",
         model: liveModel,
@@ -37,38 +48,39 @@ export async function loadDcModelEntry(deps: ModelLoadDependencies, name?: strin
         undoFloor: deps.undoFloorsRef.current.get(name) ?? 0,
         dirty: false,
       },
-      racedLiveEntry: Dynamic = deps.entriesRef.current.get(name);
+      racedLiveEntry = deps.entriesRef.current.get(name);
     return racedLiveEntry || (deps.entriesRef.current.set(name, liveEntry), liveEntry);
   }
-  let relativePath: Dynamic = deps.resolveFilePath(name),
-    current: Dynamic = deps.entriesRef.current,
-    historyKeeper: Dynamic =
+  let relativePath = deps.resolveFilePath(name),
+    current = deps.entriesRef.current,
+    historyKeeper =
       name === deps.rootName ? deps.optionsRef.current.historyKeeper : undefined,
-    isStillCurrent: Dynamic = (): Dynamic =>
+    isStillCurrent = () =>
       deps.isMountedRef.current && deps.entriesRef.current === current;
   historyKeeper?.holds(relativePath) &&
     !(await historyKeeper.whenSettled(relativePath)) &&
     isStillCurrent() &&
     historyKeeper.drop(relativePath, "unsaved");
-  let fileSource: Dynamic, fileVersion: Dynamic;
+  let fileSource: string, fileVersion: bigint | undefined;
   try {
     if (projectFilesystem.readFileWithVersion) {
-      let readResult: Dynamic =
+      let readResult =
         await projectFilesystem.readFileWithVersion(
           `${deps.projectPath}/${relativePath}`,
         );
       fileSource = readResult.content;
-      fileVersion = readResult.version;
+      // 版本是宿主写入基线使用的 occurrence token。
+      fileVersion = readResult.version as bigint | undefined;
     } else
       fileSource = await projectFilesystem.readFile(
         `${deps.projectPath}/${relativePath}`,
       );
-  } catch (readError: Dynamic) {
+  } catch (readError) {
     console.error("[dc-model] failed to read", relativePath, readError);
     historyKeeper && isStillCurrent() && historyKeeper.drop(relativePath, "load");
     return null;
   }
-  let parsedDocument: Dynamic = parseDcHtmlDocument(fileSource);
+  let parsedDocument: ParsedDcDocument | null = parseDcHtmlDocument(fileSource);
   if (!parsedDocument) {
     warnUnreadableDcDocument(
       deps.projectPath + "/" + relativePath,
@@ -78,10 +90,10 @@ export async function loadDcModelEntry(deps: ModelLoadDependencies, name?: strin
     historyKeeper && isStillCurrent() && historyKeeper.drop(relativePath, "load");
     return null;
   }
-  let fileModel: Dynamic = new DcEditorModel(parsedDocument.template, {
+  let fileModel = new DcEditorModel(parsedDocument.template, {
       raw: false,
     }),
-    newEntry: Dynamic = {
+    newEntry: EditorModelEntry = {
       path: relativePath,
       src: fileSource,
       model: fileModel,
@@ -97,9 +109,9 @@ export async function loadDcModelEntry(deps: ModelLoadDependencies, name?: strin
           }
         : {}),
     },
-    racedFileEntry: Dynamic = deps.entriesRef.current.get(name);
+    racedFileEntry = deps.entriesRef.current.get(name);
   if (racedFileEntry) return racedFileEntry;
-  let restoredHistory: Dynamic =
+  let restoredHistory =
     historyKeeper && isStillCurrent()
       ? historyKeeper.take(relativePath, fileSource, deps.optionsRef.current.historyEpoch)
       : null;

@@ -1,9 +1,7 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../ui-locale.ts';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
+import type { ChangeEvent, FocusEvent, KeyboardEvent, ReactElement, ReactNode } from "react";
 import { Button } from "@minedesign/cds/button/button";
 import { TextInput } from "@minedesign/cds/components/text-input";
 import { ConfirmationDialog, DialogDialogRootTriggerPopupConfig } from "@minedesign/cds/dialog/dialog";
@@ -11,22 +9,52 @@ import { initializeCdsIndex } from "@minedesign/cds/index";
 import { DisabledReasonTooltip } from "@minedesign/cds/tooltip/tooltip";
 import { load_react, load_react_jsx_runtime } from "../dependencies";
 import { usePanelClose } from "../editor/chrome/panel-close";
-import { toModuleNamespace } from "../module-helpers";
+import { toModuleNamespace, type ModuleNamespace } from "../module-helpers";
 
-var react_M6: Dynamic;
-var jsx_Af: Dynamic;
-var activeCanvasDialog: Dynamic;
-var nextCanvasDialogId: Dynamic;
-var canvasDialogSubscribers: Dynamic;
-function publishCanvasDialog(): Dynamic {
-  for (let subscriber of canvasDialogSubscribers as Dynamic)
+interface ConfirmCanvasDialogOptions {
+  title: string;
+  message?: string;
+  confirmLabel?: string;
+  cancelLabel?: string;
+  danger?: boolean;
+}
+interface PromptCanvasDialogOptions {
+  title: string;
+  message?: string;
+  initialValue?: string;
+  inputLabel?: string;
+  placeholder?: string;
+  maxLength?: number;
+  confirmLabel?: string;
+  cancelLabel?: string;
+}
+interface CanvasConfirmDialog {
+  id: number;
+  kind: "confirm";
+  opts: ConfirmCanvasDialogOptions;
+  resolve(result: boolean): void;
+}
+interface CanvasPromptDialog {
+  id: number;
+  kind: "prompt";
+  opts: PromptCanvasDialogOptions;
+  resolve(result: string | null): void;
+}
+type CanvasDialog = CanvasConfirmDialog | CanvasPromptDialog;
+var react_M6: ModuleNamespace<typeof import("react")>;
+var jsx_Af: ModuleNamespace<typeof import("react/jsx-runtime")>;
+var activeCanvasDialog: CanvasDialog | null;
+let nextCanvasDialogId: number = 1;
+const canvasDialogSubscribers: Set<(dialog: CanvasDialog | null) => void> = new Set();
+function publishCanvasDialog(): void {
+  for (let subscriber of canvasDialogSubscribers)
     subscriber(activeCanvasDialog);
 }
-function rejectCanvasDialog(dialog?: Dynamic): Dynamic {
+function rejectCanvasDialog(dialog: CanvasDialog): void {
   dialog.kind === "confirm" ? dialog.resolve(false) : dialog.resolve(null);
 }
-function openCanvasDialog(dialog?: Dynamic): Dynamic {
-  let previousDialog: Dynamic = activeCanvasDialog;
+function openCanvasDialog(dialog: CanvasDialog): void {
+  let previousDialog: CanvasDialog | null = activeCanvasDialog;
   activeCanvasDialog = dialog;
   previousDialog && rejectCanvasDialog(previousDialog);
   if (canvasDialogSubscribers.size === 0) {
@@ -36,8 +64,8 @@ function openCanvasDialog(dialog?: Dynamic): Dynamic {
   }
   publishCanvasDialog();
 }
-function confirmCanvasAction(confirmOptions?: Dynamic): Dynamic {
-  return new Promise((resolvePromise?: Dynamic): Dynamic => {
+function confirmCanvasAction(confirmOptions: ConfirmCanvasDialogOptions): Promise<boolean> {
+  return new Promise((resolvePromise: (result: boolean) => void): void => {
     openCanvasDialog({
       id: nextCanvasDialogId++,
       kind: "confirm",
@@ -46,8 +74,8 @@ function confirmCanvasAction(confirmOptions?: Dynamic): Dynamic {
     });
   });
 }
-function promptCanvasValue(promptOptions?: Dynamic): Dynamic {
-  return new Promise((resolvePromise?: Dynamic): Dynamic => {
+function promptCanvasValue(promptOptions: PromptCanvasDialogOptions): Promise<string | null> {
+  return new Promise((resolvePromise: (result: string | null) => void): void => {
     openCanvasDialog({
       id: nextCanvasDialogId++,
       kind: "prompt",
@@ -56,14 +84,14 @@ function promptCanvasValue(promptOptions?: Dynamic): Dynamic {
     });
   });
 }
-function dismissCanvasDialog(): Dynamic {
-  let dialog: Dynamic = activeCanvasDialog;
+function dismissCanvasDialog(): void {
+  let dialog: CanvasDialog | null = activeCanvasDialog;
   dialog &&
     ((activeCanvasDialog = null),
     rejectCanvasDialog(dialog),
     publishCanvasDialog());
 }
-function resolveCanvasDialog(dialog?: Dynamic, result?: Dynamic): Dynamic {
+function resolveCanvasDialog(dialog: CanvasDialog, result: unknown): void {
   activeCanvasDialog === dialog &&
     ((activeCanvasDialog = null),
     dialog.kind === "confirm"
@@ -71,20 +99,26 @@ function resolveCanvasDialog(dialog?: Dynamic, result?: Dynamic): Dynamic {
       : dialog.resolve(typeof result == "string" ? result : null),
     publishCanvasDialog());
 }
-function dismissMatchingCanvasDialog(dialog?: Dynamic): Dynamic {
+function dismissMatchingCanvasDialog(dialog: CanvasDialog): void {
   activeCanvasDialog === dialog && dismissCanvasDialog();
+}
+interface CanvasPromptDialogShellProps {
+  title: ReactNode;
+  onDismiss(): void;
+  footer: ReactNode;
+  children: ReactNode;
 }
 function CanvasPromptDialogShell({
   title: title,
   onDismiss: onDismiss,
   footer: footer,
   children: children,
-}: Dynamic): Dynamic {
+}: CanvasPromptDialogShellProps): ReactElement {
   useUiLocale();
   return (
     <DialogDialogRootTriggerPopupConfig.Root
       open={true}
-      onOpenChange={(isOpen?: Dynamic): Dynamic => {
+      onOpenChange={(isOpen: boolean): void => {
         isOpen || onDismiss();
       }}
     >
@@ -100,15 +134,15 @@ function CanvasPromptDialogShell({
     </DialogDialogRootTriggerPopupConfig.Root>
   );
 }
-function CanvasConfirmationDialog({ p: dialog }: Dynamic): Dynamic {
+function CanvasConfirmationDialog({ p: dialog }: { p: CanvasConfirmDialog }): ReactElement {
   useUiLocale();
-  let { opts: dialogOptions }: Dynamic = dialog,
-    dismiss: Dynamic = (): Dynamic => dismissMatchingCanvasDialog(dialog);
+  let { opts: dialogOptions }: { opts: ConfirmCanvasDialogOptions } = dialog,
+    dismiss: () => void = (): void => dismissMatchingCanvasDialog(dialog);
   return (
     <ConfirmationDialog
       open={true}
       initialFocus={"cancel"}
-      onOpenChange={(isOpen?: Dynamic): Dynamic => {
+      onOpenChange={(isOpen: boolean): void => {
         isOpen || dismiss();
       }}
       title={dialogOptions.title}
@@ -117,22 +151,22 @@ function CanvasConfirmationDialog({ p: dialog }: Dynamic): Dynamic {
       cancelLabel={dialogOptions.cancelLabel ?? "Cancel"}
       confirmVariant={dialogOptions.danger ? "danger" : "primary"}
       size={"sm"}
-      onConfirm={(): Dynamic => resolveCanvasDialog(dialog, true)}
+      onConfirm={(): void => resolveCanvasDialog(dialog, true)}
     />
   );
 }
-function CanvasValuePromptDialog({ p: dialog }: Dynamic): Dynamic {
+function CanvasValuePromptDialog({ p: dialog }: { p: CanvasPromptDialog }): ReactElement {
   useUiLocale();
-  let { opts: dialogOptions }: Dynamic = dialog,
-    [text, setText]: Dynamic = (0, react_M6.useState)(
+  let { opts: dialogOptions }: { opts: PromptCanvasDialogOptions } = dialog,
+    [text, setText] = (0, react_M6.useState)(
       dialogOptions.initialValue ?? "",
     ),
-    trimmedText: Dynamic = text.trim(),
-    isEmpty: Dynamic = trimmedText.length === 0,
-    confirm: Dynamic = (): Dynamic => {
+    trimmedText: string = text.trim(),
+    isEmpty: boolean = trimmedText.length === 0,
+    confirm: () => void = (): void => {
       isEmpty || resolveCanvasDialog(dialog, trimmedText);
     },
-    dismiss: Dynamic = (): Dynamic => dismissMatchingCanvasDialog(dialog);
+    dismiss: () => void = (): void => dismissMatchingCanvasDialog(dialog);
   return (
     <CanvasPromptDialogShell
       title={dialogOptions.title}
@@ -167,11 +201,11 @@ function CanvasValuePromptDialog({ p: dialog }: Dynamic): Dynamic {
         value={text}
         placeholder={dialogOptions.placeholder}
         maxLength={dialogOptions.maxLength}
-        onChange={(changeEvent?: Dynamic): Dynamic =>
+        onChange={(changeEvent: ChangeEvent<HTMLInputElement>): void =>
           setText(changeEvent.currentTarget.value)
         }
-        onFocus={(focusEvent?: Dynamic): Dynamic => focusEvent.currentTarget.select()}
-        onKeyDown={(event?: Dynamic): Dynamic => {
+        onFocus={(focusEvent: FocusEvent<HTMLInputElement>): void => focusEvent.currentTarget.select()}
+        onKeyDown={(event: KeyboardEvent<HTMLInputElement>): void => {
           event.key === "Enter" &&
             (event.nativeEvent.isComposing ||
               event.keyCode === 229 ||
@@ -181,17 +215,17 @@ function CanvasValuePromptDialog({ p: dialog }: Dynamic): Dynamic {
     </CanvasPromptDialogShell>
   );
 }
-function CanvasDialogHost(): Dynamic {
+function CanvasDialogHost(): ReactElement | null {
   useUiLocale();
-  let [currentDialog, setCurrentDialog]: Dynamic = (0, react_M6.useState)(activeCanvasDialog);
+  let [currentDialog, setCurrentDialog] = (0, react_M6.useState)(activeCanvasDialog);
   usePanelClose(
     currentDialog,
-    (): Dynamic => activeCanvasDialog !== null,
+    (): boolean => activeCanvasDialog !== null,
   );
   (0, react_M6.useEffect)(
-    (): Dynamic => (
+    (): (() => void) => (
       canvasDialogSubscribers.add(setCurrentDialog),
-      (): Dynamic => {
+      (): void => {
         canvasDialogSubscribers.delete(setCurrentDialog);
         canvasDialogSubscribers.size === 0 && dismissCanvasDialog();
       }
@@ -237,6 +271,7 @@ export {
   rejectCanvasDialog,
   resolveCanvasDialog,
 };
+// 保留 install（spec 例外 ① 懒加载：经 load_react、load_react_jsx_runtime 取得 React 运行时命名空间，须在启动注入 React 后执行；并调用 initializeCdsIndex）
 export function installCanvasDialogs(): () => void {
   return () => {
     react_M6 = toModuleNamespace(load_react(), 1);
@@ -246,7 +281,5 @@ export function installCanvasDialogs(): () => void {
       1,
     );
     activeCanvasDialog = null;
-    nextCanvasDialogId = 1;
-    canvasDialogSubscribers = new Set();
   };
 }

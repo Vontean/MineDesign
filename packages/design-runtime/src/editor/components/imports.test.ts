@@ -1,10 +1,8 @@
 import { beforeAll, expect, it } from 'vitest';
-import { installModuleHelpers } from '../../module-helpers';
 import { installEditorAttributeValidation } from '../attribute-validation';
 import { parseComponentImport, reservedImportAttributePattern, sharedComponentImport } from './imports';
 
 beforeAll(() => {
-  installModuleHelpers()();
   installEditorAttributeValidation()();
 });
 

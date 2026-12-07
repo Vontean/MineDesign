@@ -1,4 +1,4 @@
-import { type Dynamic } from "../../runtime-types";
+import type { Dispatch, SetStateAction } from "react";
 import { useLatestCallback } from "../../editor/hooks/latest-callback";
 import { toolbarOverlayHeight } from "../../editor/toolbar/layout";
 import { vectorToolStateReact as React } from "../../editor/vector/tool-state";
@@ -6,13 +6,17 @@ import { artboardBootScheduler } from "../boot-scheduler";
 import { canvasDragActivationDelayMs, canvasLongPressDelayMs, canvasTouchDragActivationDelayMs } from "../interaction-geometry";
 import { nextPreviewExpiry, previewMountPriority, samePreviewFiles } from "../preview-mounting";
 import { pickMountedArtboardPreviews } from "./preview";
+import type { Artboard } from "../../contracts/canvas";
+import type { Rectangle } from "../../contracts/geometry";
+import type { BoardSelection } from "../../editor/selection/canvas-selection";
+import type { Viewport, ViewportStore } from "../viewport-store";
 
 type Ref<T> = { current: T };
 type PreviewMountOptions = {
-  view: { camera: Dynamic; canvasRootRef: Ref<HTMLElement | null>; cameraRef: Ref<Dynamic>; usesCameraPortal: boolean; isPhoneCanvas: boolean; phone: boolean; options: Dynamic };
-  selection: { selectedArtboards: ReadonlySet<string>; selectionRef: Ref<Dynamic>; mountedPreviewsRef: Ref<Dynamic>; isMarqueeActive: boolean; marqueeStateRef: Ref<Dynamic> };
-  files: { manifest: Dynamic; manifestRef: Ref<Dynamic>; focusedFile: Dynamic; focusedFileRef: Ref<Dynamic>; fullscreenFile: Dynamic; fullscreenFileRef: Ref<Dynamic>; playingFile: Dynamic; playingFileRef: Ref<Dynamic>; livePins: Dynamic; livePinsRef: Ref<Dynamic>; inUseFiles: Dynamic; inUseFilesRef: Ref<Dynamic>; recentPreviewsRef: Ref<Dynamic> };
-  interaction: { canEditCanvas: boolean; canEditCanvasRef: Ref<boolean>; activeGesturesRef: Ref<Set<string>>; isWheelingRef: Ref<boolean>; wheelStartRef: Ref<Dynamic>; gestureStartRef: Ref<Dynamic> };
+  view: { camera: ViewportStore; canvasRootRef: Ref<HTMLElement | null>; cameraRef: Ref<ViewportStore>; usesCameraPortal: boolean; isPhoneCanvas: boolean; phone: boolean; options: { phoneCanvasRunsNothing?: boolean; viewSettled?: unknown } };
+  selection: { selectedArtboards: ReadonlySet<string>; selectionRef: Ref<BoardSelection>; mountedPreviewsRef: Ref<ReadonlySet<string>>; isMarqueeActive: boolean; marqueeStateRef: Ref<(() => void) | null> };
+  files: { manifest: { artboards: readonly Artboard[] }; manifestRef: Ref<{ artboards: readonly Artboard[] }>; focusedFile: string | null; focusedFileRef: Ref<string | null>; fullscreenFile: string | null; fullscreenFileRef: Ref<string | null>; playingFile: string | null; playingFileRef: Ref<string | null>; livePins: ReadonlySet<string> | null; livePinsRef: Ref<ReadonlySet<string> | null>; inUseFiles: unknown; inUseFilesRef: Ref<ReadonlySet<string> | null | undefined>; recentPreviewsRef: Ref<string[]> };
+  interaction: { canEditCanvas: boolean; canEditCanvasRef: Ref<boolean>; activeGesturesRef: Ref<Set<string>>; isWheelingRef: Ref<boolean>; wheelStartRef: Ref<number | null>; gestureStartRef: Ref<number | null> };
   limits: { maxInteractivePreviewCount: number; maxMountedPreviewCount: number };
 };
 
@@ -23,24 +27,24 @@ export function usePreviewMountLifecycle({ view, selection, files, interaction, 
   const { manifest, manifestRef, focusedFile, focusedFileRef, fullscreenFile, fullscreenFileRef, playingFile, playingFileRef, livePins, livePinsRef, inUseFiles, inUseFilesRef, recentPreviewsRef } = files;
   const { canEditCanvas, canEditCanvasRef, activeGesturesRef, isWheelingRef, wheelStartRef, gestureStartRef } = interaction;
   const { maxInteractivePreviewCount, maxMountedPreviewCount } = limits;
-  let touchRecentPreview: Dynamic = (file: string): Dynamic => {
-      let others: Dynamic = recentPreviewsRef.current.filter(
-        (item?: Dynamic): Dynamic => item !== file,
+  let touchRecentPreview: (file: string) => void = (file: string): void => {
+      let others: string[] = recentPreviewsRef.current.filter(
+        (item: string): boolean => item !== file,
       );
       others.unshift(file);
       recentPreviewsRef.current = others.slice(0, maxMountedPreviewCount);
     },
-    mountedFilesRef: Dynamic = (0, React.useRef)(new Set()),
-    previewVisibleTimesRef: Dynamic = (0, React.useRef)(new Map()),
-    cachedViewRectRef: Dynamic = (0, React.useRef)(undefined),
-    previewScaleRef: Dynamic = (0, React.useRef)(undefined),
-    expiryTimerRef: Dynamic = (0, React.useRef)(null),
-    getViewRect: Dynamic = (): Dynamic => {
-      let cameraState: Dynamic = cameraRef.current.get(),
-        current: Dynamic = canvasRootRef.current,
-        viewWidth: Dynamic = current?.clientWidth || 1200,
-        viewHeight: Dynamic = current?.clientHeight || 800,
-        toolbarHeight: Dynamic = current
+    mountedFilesRef: Ref<Set<string>> = (0, React.useRef)(new Set()),
+    previewVisibleTimesRef: Ref<Map<string, number>> = (0, React.useRef)(new Map()),
+    cachedViewRectRef: Ref<Rectangle | null | undefined> = (0, React.useRef)(undefined),
+    previewScaleRef: Ref<number | null | undefined> = (0, React.useRef)(undefined),
+    expiryTimerRef: Ref<ReturnType<typeof setTimeout> | null> = (0, React.useRef)(null),
+    getViewRect: () => Rectangle = (): Rectangle => {
+      let cameraState: Viewport = cameraRef.current.get(),
+        current: HTMLElement | null = canvasRootRef.current,
+        viewWidth: number = current?.clientWidth || 1200,
+        viewHeight: number = current?.clientHeight || 800,
+        toolbarHeight: number = current
           ? toolbarOverlayHeight(current)
           : 0;
       return {
@@ -51,18 +55,18 @@ export function usePreviewMountLifecycle({ view, selection, files, interaction, 
       };
     };
   (0, React.useLayoutEffect)(
-    (): Dynamic => (
+    (): (() => void) => (
       artboardBootScheduler.configure({
-        busySince: (): Dynamic => {
-          let current: Dynamic = wheelStartRef.current,
-            gestureStart: Dynamic = gestureStartRef.current;
+        busySince: (): number | null => {
+          let current: number | null = wheelStartRef.current,
+            gestureStart: number | null = gestureStartRef.current;
           return current == null
             ? gestureStart
             : gestureStart == null
               ? current
               : Math.min(current, gestureStart);
         },
-        rank: (file: string): Dynamic => {
+        rank: (file: string): number => {
           if (
             (phone && fullscreenFileRef.current == null
               ? canEditCanvasRef.current && file === focusedFileRef.current
@@ -73,47 +77,47 @@ export function usePreviewMountLifecycle({ view, selection, files, interaction, 
             livePinsRef.current?.has(file)
           )
             return -1;
-          let artboard: Dynamic = manifestRef.current.artboards.find(
-            (item?: Dynamic): Dynamic => item.file === file,
+          let artboard: Artboard | undefined = manifestRef.current.artboards.find(
+            (item: Artboard): boolean => item.file === file,
           );
           return artboard
             ? previewMountPriority(artboard, getViewRect())
             : 1 / 0;
         },
       }),
-      (): Dynamic => artboardBootScheduler.configure(null)
+      (): void => artboardBootScheduler.configure(null)
     ),
     [],
   );
-  let previewPickStateRef: Dynamic = (0, React.useRef)(null),
-    hasFullscreenedRef: Dynamic = (0, React.useRef)(false),
-    pickMountedPreviews: Dynamic = (...args: Dynamic[]): Dynamic => (pickMountedArtboardPreviews as Dynamic)({ get getViewRect() { return getViewRect; }, get options() { return props; }, get phone() { return phone; }, get activeGesturesRef() { return activeGesturesRef; }, get manifestRef() { return manifestRef; }, get focusedFileRef() { return focusedFileRef; }, get livePinsRef() { return livePinsRef; }, get inUseFilesRef() { return inUseFilesRef; }, get recentPreviewsRef() { return recentPreviewsRef; }, get maxInteractivePreviewCount() { return maxInteractivePreviewCount; }, get maxMountedPreviewCount() { return maxMountedPreviewCount; }, get canEditCanvasRef() { return canEditCanvasRef; }, get mountedFilesRef() { return mountedFilesRef; }, get previewVisibleTimesRef() { return previewVisibleTimesRef; }, get cachedViewRectRef() { return cachedViewRectRef; }, get previewScaleRef() { return previewScaleRef; }, get previewPickStateRef() { return previewPickStateRef; }, get hasFullscreenedRef() { return hasFullscreenedRef; }, get cameraRef() { return cameraRef; }, get usesCameraPortal() { return usesCameraPortal; }, get fullscreenFileRef() { return fullscreenFileRef; }, get playingFileRef() { return playingFileRef; }, get selectionRef() { return selectionRef; }, get mountedPreviewsRef() { return mountedPreviewsRef; }, get isWheelingRef() { return isWheelingRef; }, get canvasRootRef() { return canvasRootRef; } }, ...args),
-    isViewUnsettledRef: Dynamic = (0, React.useRef)(
+  let previewPickStateRef: Ref<number | null> = (0, React.useRef)(null),
+    hasFullscreenedRef: Ref<boolean> = (0, React.useRef)(false),
+    pickMountedPreviews: (nowMs?: number) => Set<string> = (...args: [number?]): Set<string> => pickMountedArtboardPreviews({ get getViewRect() { return getViewRect; }, get options() { return props; }, get phone() { return phone; }, get activeGesturesRef() { return activeGesturesRef; }, get manifestRef() { return manifestRef; }, get focusedFileRef() { return focusedFileRef; }, get livePinsRef() { return livePinsRef; }, get inUseFilesRef() { return inUseFilesRef; }, get recentPreviewsRef() { return recentPreviewsRef; }, get maxInteractivePreviewCount() { return maxInteractivePreviewCount; }, get maxMountedPreviewCount() { return maxMountedPreviewCount; }, get canEditCanvasRef() { return canEditCanvasRef; }, get mountedFilesRef() { return mountedFilesRef; }, get previewVisibleTimesRef() { return previewVisibleTimesRef; }, get cachedViewRectRef() { return cachedViewRectRef; }, get previewScaleRef() { return previewScaleRef; }, get previewPickStateRef() { return previewPickStateRef; }, get hasFullscreenedRef() { return hasFullscreenedRef; }, get cameraRef() { return cameraRef; }, get usesCameraPortal() { return usesCameraPortal; }, get fullscreenFileRef() { return fullscreenFileRef; }, get playingFileRef() { return playingFileRef; }, get selectionRef() { return selectionRef; }, get mountedPreviewsRef() { return mountedPreviewsRef; }, get isWheelingRef() { return isWheelingRef; }, get canvasRootRef() { return canvasRootRef; } }, ...args),
+    isViewUnsettledRef: Ref<boolean> = (0, React.useRef)(
       usesCameraPortal && props.viewSettled === false,
     ),
-    [mountedFiles, setMountedFiles]: Dynamic = (0,
+    [mountedFiles, setMountedFiles]: [Set<string>, Dispatch<SetStateAction<Set<string>>>] = (0,
     React.useState)(
-      (): Dynamic => (isViewUnsettledRef.current ? new Set() : pickMountedPreviews()),
+      (): Set<string> => (isViewUnsettledRef.current ? new Set() : pickMountedPreviews()),
     );
   mountedFilesRef.current = mountedFiles;
-  let refreshMountedPreviews: Dynamic = (): Dynamic => {
+  let refreshMountedPreviews: () => void = (): void => {
       if (isViewUnsettledRef.current) return;
-      let current: Dynamic = fullscreenFileRef.current;
+      let current: string | null = fullscreenFileRef.current;
       current != null && (hasFullscreenedRef.current = true);
       if (
         current != null &&
         mountedFilesRef.current.has(current) &&
         [...(livePinsRef.current ?? [])].every(
-          (file: string): Dynamic => mountedFilesRef.current.has(file),
+          (file: string): boolean => mountedFilesRef.current.has(file),
         )
       )
         return;
-      let now: Dynamic = performance.now(),
-        nextMounted: Dynamic = pickMountedPreviews(now);
+      let now: number = performance.now(),
+        nextMounted: Set<string> = pickMountedPreviews(now);
       samePreviewFiles(nextMounted, mountedFilesRef.current) ||
         setMountedFiles(nextMounted);
       expiryTimerRef.current != null && clearTimeout(expiryTimerRef.current);
-      let expiryTime: Dynamic =
+      let expiryTime: number | null =
         maxMountedPreviewCount > maxInteractivePreviewCount && fullscreenFileRef.current == null
           ? nextPreviewExpiry(
               nextMounted,
@@ -128,11 +132,11 @@ export function usePreviewMountLifecycle({ view, selection, files, interaction, 
           ? null
           : setTimeout(scheduleRefresh, expiryTime - now + 50);
     },
-    prevLivePinsRef: Dynamic = (0, React.useRef)(undefined),
-    prevFocusedFileRef: Dynamic = (0, React.useRef)(undefined),
-    prevPlayingFileRef: Dynamic = (0, React.useRef)(null),
-    prevFullscreenFileRef: Dynamic = (0, React.useRef)(undefined);
-  (0, React.useLayoutEffect)((): Dynamic => {
+    prevLivePinsRef: Ref<ReadonlySet<string> | null | undefined> = (0, React.useRef)(undefined),
+    prevFocusedFileRef: Ref<string | null | undefined> = (0, React.useRef)(undefined),
+    prevPlayingFileRef: Ref<string | null> = (0, React.useRef)(null),
+    prevFullscreenFileRef: Ref<string | null | undefined> = (0, React.useRef)(undefined);
+  (0, React.useLayoutEffect)((): void => {
     prevFullscreenFileRef.current !== fullscreenFile &&
       (usesCameraPortal && fullscreenFile != null && touchRecentPreview(fullscreenFile),
       (prevFullscreenFileRef.current = fullscreenFile));
@@ -146,15 +150,15 @@ export function usePreviewMountLifecycle({ view, selection, files, interaction, 
       (prevPlayingFileRef.current != null && touchRecentPreview(prevPlayingFileRef.current),
       playingFile != null && touchRecentPreview(playingFile),
       (prevPlayingFileRef.current = playingFile));
-    let isMarqueeGesture: Dynamic = activeGesturesRef.current.has("marquee");
+    let isMarqueeGesture: boolean = activeGesturesRef.current.has("marquee");
     if (!isMarqueeGesture) {
-      for (let file of selectedArtboards as Dynamic)
+      for (let file of selectedArtboards)
         (!usesCameraPortal || canEditCanvas) &&
           !mountedPreviewsRef.current.has(file) &&
           touchRecentPreview(file);
       mountedPreviewsRef.current = selectedArtboards;
     }
-    for (let file of (livePins ?? []) as Dynamic)
+    for (let file of (livePins ?? []))
       prevLivePinsRef.current?.has(file) || touchRecentPreview(file);
     prevLivePinsRef.current = livePins;
     props.viewSettled !== false && (isViewUnsettledRef.current = false);
@@ -167,8 +171,9 @@ export function usePreviewMountLifecycle({ view, selection, files, interaction, 
           playingFile,
           recentPreviewsRef.current[0],
           ...(livePins ?? []),
-        ]) as Dynamic)
-      artboardBootScheduler.expedite(file);
+        ]))
+      // expedite 只按文件名匹配排队项，null 与 undefined 一样匹配不到。
+      artboardBootScheduler.expedite(file as string | undefined);
   }, [
     selectedArtboards,
     manifest.artboards,
@@ -181,19 +186,19 @@ export function usePreviewMountLifecycle({ view, selection, files, interaction, 
     usesCameraPortal ? props.viewSettled : undefined,
     usesCameraPortal ? canEditCanvas : undefined,
   ]);
-  let hasArtboards: Dynamic = manifest.artboards.length > 0,
-    flushUnsettledMount: Dynamic = useLatestCallback((): Dynamic => {
+  let hasArtboards: boolean = manifest.artboards.length > 0,
+    flushUnsettledMount: () => void = useLatestCallback((): void => {
       isViewUnsettledRef.current && ((isViewUnsettledRef.current = false), refreshMountedPreviews());
     });
-  (0, React.useEffect)((): Dynamic => {
+  (0, React.useEffect)((): (() => void) | undefined => {
     if (!isViewUnsettledRef.current || !hasArtboards) return;
-    let flushTimer: Dynamic = setTimeout(flushUnsettledMount, 1e3);
-    return (): Dynamic => clearTimeout(flushTimer);
+    let flushTimer: ReturnType<typeof setTimeout> = setTimeout(flushUnsettledMount, 1e3);
+    return (): void => clearTimeout(flushTimer);
   }, [hasArtboards, flushUnsettledMount]);
-  let refreshTimerRef: Dynamic = (0, React.useRef)(null),
-    refreshStartRef: Dynamic = (0, React.useRef)(null),
-    busyStartRef: Dynamic = (0, React.useRef)(null),
-    runScheduledRefresh: Dynamic = (): Dynamic => {
+  let refreshTimerRef: Ref<ReturnType<typeof setTimeout> | null> = (0, React.useRef)(null),
+    refreshStartRef: Ref<number | null> = (0, React.useRef)(null),
+    busyStartRef: Ref<number | null> = (0, React.useRef)(null),
+    runScheduledRefresh: () => void = (): void => {
       refreshTimerRef.current = null;
       if (
         (isWheelingRef.current || activeGesturesRef.current.size > 0) &&
@@ -208,11 +213,11 @@ export function usePreviewMountLifecycle({ view, selection, files, interaction, 
       refreshStartRef.current = null;
       refreshMountedPreviews();
     },
-    scheduleRefresh: Dynamic = (): Dynamic => {
-      let now: Dynamic = Date.now();
+    scheduleRefresh: () => void = (): void => {
+      let now: number = Date.now();
       refreshTimerRef.current != null && clearTimeout(refreshTimerRef.current);
       refreshStartRef.current ??= now;
-      let waited: Dynamic = now - refreshStartRef.current;
+      let waited: number = now - refreshStartRef.current;
       refreshTimerRef.current = setTimeout(
         runScheduledRefresh,
         Math.max(
@@ -225,23 +230,23 @@ export function usePreviewMountLifecycle({ view, selection, files, interaction, 
       );
     };
   (0, React.useEffect)(
-    (): Dynamic => (
+    (): (() => void) => (
       scheduleRefresh(),
-      camera.subscribe((): Dynamic => {
+      camera.subscribe((): void => {
         scheduleRefresh();
         marqueeStateRef.current?.();
       })
     ),
     [camera],
   );
-  (0, React.useEffect)((): Dynamic => {
-    let current: Dynamic = canvasRootRef.current,
-      resizeObserver: Dynamic =
+  (0, React.useEffect)((): (() => void) => {
+    let current: HTMLElement | null = canvasRootRef.current,
+      resizeObserver: ResizeObserver | null =
         current && typeof ResizeObserver !== "undefined"
-          ? new ResizeObserver((): Dynamic => scheduleRefresh())
+          ? new ResizeObserver((): void => scheduleRefresh())
           : null;
     current && resizeObserver?.observe(current);
-    return (): Dynamic => {
+    return (): void => {
       resizeObserver?.disconnect();
       refreshTimerRef.current != null && clearTimeout(refreshTimerRef.current);
       expiryTimerRef.current != null && clearTimeout(expiryTimerRef.current);

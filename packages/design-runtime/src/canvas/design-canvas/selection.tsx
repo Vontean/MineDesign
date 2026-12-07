@@ -25,7 +25,6 @@ import { selectionFromArtboards } from "../../editor/selection/canvas-selection"
 import { selectionFromBoards } from "../../editor/selection/canvas-selection";
 import { selectionNavigationScope } from "../working-state";
 import { sessionAllowsMutation } from "../working-state";
-import { type Dynamic } from "../../runtime-types";
 import { uiMessage } from "@minedesign/contracts/ui-messages";
 import { artboardRevealSettleTimeoutMs, emptyCanvasSelectionFiles } from "./shared";
 import { reactChromeTheme as React } from "../../editor/chrome/theme";
@@ -34,16 +33,78 @@ import type { CanvasManifest } from "../manifest-history";
 import { canvasSelectionKey, pageAnnouncement, selectionAnnouncement } from "../../editor/accessibility/announcements";
 import { isShapeAnnotation } from "../../platform/file-content";
 import type { SessionSelection } from "../../contracts/canvas";
+import type { CanvasSelection, BoardSelection, ElementSelectionEntry } from "../../editor/selection/canvas-selection";
+import type { CanvasArtboardEntry, CanvasFlipResult } from "../../contracts/canvas-artboard-entry";
+import type { CanvasManifestState } from "./manifest";
+import type { OutlineEntry } from "../../contracts/editor-model";
+import type { OutlineMenuSourceItem, OutlineObjectRow } from "../../contracts/outline";
 import type { Artboard } from "../../contracts/canvas";
 import type { CanvasAnnotation } from "../../contracts/canvas";
 
 type Ref<T> = { current: T };
 
+/** 内联历史分组：各画板落定后统一结束。 */
+interface InlineHistoryGroup {
+  settled(file: string): void;
+  end(): void;
+}
+interface InlineHistory {
+  group(files: Iterable<string>, options?: { bound?: string }): InlineHistoryGroup | null;
+}
+/** 微移锚点：记录上次微移的时间、各画板深度与已失效画板。 */
+export interface NudgeAnchor {
+  at: number;
+  seq: Map<string, number>;
+  dead: Set<string>;
+}
+/** 取消手势时记录的按下锚点。 */
+interface SelectionAnchor {
+  file: string;
+  key: string;
+  live: boolean;
+  prior: unknown;
+  at: number;
+  cancelling?: boolean;
+}
+interface SelectionGesture {
+  saidSelection(selection: CanvasSelection): boolean;
+  noteSelection(file: string, tids: number[] | null, token?: string): boolean | void;
+  abandon(): void;
+  frameRebooted(file: string): string | false | undefined;
+  editBeganFromStop(): string | null;
+  insideRef: Ref<string | null>;
+}
+/** 选区条目带上预览回报的文字部位与元素外框。 */
+type SelectionEntryView = ElementSelectionEntry & {
+  part?: "text";
+  rect: { x: number; y: number; w: number; h: number };
+};
+/** entries() 在运行时总有值；在已有元素选区里取第一个条目不需要再判空。 */
+interface SelectionEntryIterator extends MapIterator<[string, SelectionEntryView]> {
+  next(): IteratorResult<[string, SelectionEntryView], undefined> & { value: [string, SelectionEntryView] };
+}
+interface SelectionElements extends ReadonlyMap<string, SelectionEntryView> {
+  entries(): SelectionEntryIterator;
+}
+interface SelectionView {
+  readonly artboards: ReadonlySet<string>;
+  readonly notes: ReadonlySet<string>;
+  readonly elements: SelectionElements;
+  readonly primary: string | null;
+}
+type SelectionUpdate = unknown;
+type SelectionSetter = (update: SelectionUpdate) => void;
+/** 对外读取带文字部位与外框的条目，写入时接受通用选区。 */
+interface SelectionStateRef {
+  get current(): SelectionView;
+  set current(next: unknown);
+}
+
 /** 朗读切页和选区变化，并复用手势本身已发出的播报。 */
 export function useCanvasSelectionAnnouncements(options: {
   selectionKey: string;
-  selection: Ref<Dynamic>;
-  layerTrees: Ref<Dynamic>;
+  selection: Ref<CanvasSelection>;
+  layerTrees: Ref<Record<string, OutlineEntry[] | null | undefined>>;
   manifest: Ref<CanvasManifest>;
   activePage: string;
   firstPage: string;
@@ -51,11 +112,12 @@ export function useCanvasSelectionAnnouncements(options: {
   pageMenuOpenedByKeyboard: boolean;
   pageMenuTrigger: Ref<HTMLElement | null>;
   gestureAnnounced: Ref<boolean>;
-  selectionGesture: Ref<{ saidSelection(selection: Dynamic): boolean } | null>;
+  selectionGesture: Ref<SelectionGesture | null>;
 }) {
   const describeSelection = React.useCallback(() => selectionAnnouncement(
     options.selection.current,
-    options.layerTrees.current,
+    // 运行时保证：朗读只读取有层树的画板，null 与缺失等价。
+    options.layerTrees.current as Parameters<typeof selectionAnnouncement>[1],
     (file: string) => options.manifest.current.artboards.find((artboard) => artboard.file === file)?.title ??
       file.replace(/\.dc\.html$/, ""),
     (id: string) => {
@@ -110,7 +172,7 @@ export function useReconcileCanvasSelection({
   selectedFile: string | null;
   fallbackFile(): string | null;
   setSelectedFile(file: string | null): void;
-  setSelection(update: (previous: Dynamic) => Dynamic): void;
+  setSelection(update: (previous: CanvasSelection) => CanvasSelection): void;
 }) {
   React.useEffect(() => {
     const liveFiles = new Set(manifest.artboards.map(({ file }) => file));
@@ -126,69 +188,71 @@ export function useReconcileCanvasSelection({
 /** 键盘选择导航入口：按 kind 处理全选、方向键微移（含长按节流）、重排层级、进入子级/返回父级/切换兄弟元素，并播报结果。 */
 interface NavigateSelectionContext {
   readonly selection: {
-    readonly abandonGesture: Dynamic;
-    readonly apply: Dynamic;
-    readonly snapshotFromState: Dynamic;
-    readonly focusedFile: Dynamic;
-    readonly epoch: Dynamic;
-    readonly current: Dynamic;
-    readonly epochAtLastNavigation: Dynamic;
-    readonly anchorState: Dynamic;
-    readonly clearShown: Dynamic;
+    readonly abandonGesture: () => number;
+    readonly apply: (selection: CanvasSelection, settings?: { repush?: Iterable<string> }) => void;
+    readonly snapshotFromState: (state: { elements: ReadonlyMap<string, { name: string; tids: number[] }> }) => (string | number[])[][];
+    readonly focusedFile: Ref<string | null>;
+    readonly epoch: Ref<number>;
+    readonly current: Ref<CanvasSelection>;
+    readonly epochAtLastNavigation: Ref<number>;
+    readonly anchorState: Ref<NudgeAnchor>;
+    readonly clearShown: (file: string) => void;
   };
   readonly session: {
-    readonly pendingCommands: Dynamic;
-    readonly hostGesturing: Dynamic;
-    readonly pendingOperations: Dynamic;
-    readonly enqueueCompletion: Dynamic;
+    readonly pendingCommands: Ref<number>;
+    readonly hostGesturing: Ref<boolean>;
+    readonly pendingOperations: Ref<number>;
+    readonly enqueueCompletion: (run: () => void | Promise<unknown>, completion?: () => void) => void;
   };
   readonly artboards: {
-    readonly entries: Dynamic;
-    readonly componentName: Dynamic;
-    readonly focusAndReplay: Dynamic;
-    readonly markFrameCommandPending: Dynamic;
-    readonly nudgeWithHistory: Dynamic;
+    readonly entries: Ref<Map<string, CanvasArtboardEntry>>;
+    readonly componentName: (file: string) => string;
+    readonly focusAndReplay: (file: string) => Promise<boolean>;
+    readonly markFrameCommandPending: (file: string) => void;
+    readonly nudgeWithHistory: Ref<(selection: BoardSelection, dx: number, dy: number, seq: Map<string, number>) => boolean>;
   };
   readonly history: {
-    readonly inlineHistory: Dynamic;
-    readonly localDepth: Dynamic;
-    readonly limit: Dynamic;
+    readonly inlineHistory: Ref<InlineHistory | null>;
+    readonly localDepth: (file: string) => number;
+    readonly limit: number;
   };
   readonly document: {
-    readonly manifest: Dynamic;
-    readonly pageContents: Dynamic;
+    readonly manifest: Ref<CanvasManifestState>;
+    readonly pageContents: Ref<{ artboards: Artboard[]; annotations?: CanvasAnnotation[] }>;
   };
 }
 
-export function navigateSelectionByKind(deps: NavigateSelectionContext, source?: Dynamic): Dynamic {
-        let canNavigate: Dynamic = (): Dynamic =>
+type NavigationSource = { kind: string; dx?: number; dy?: number; repeat?: boolean };
+
+export function navigateSelectionByKind(deps: NavigateSelectionContext, source: NavigationSource): void {
+        let canNavigate = (): boolean =>
           canNavigateSelection({
             gesturing: deps.session.hostGesturing.current,
             setMoveCommits: deps.session.pendingCommands.current,
           });
         if (!canNavigate()) return;
-        let currentSelection: Dynamic = deps.selection.current.current,
-          isSameStructure: Dynamic = (selection: SessionSelection): Dynamic =>
+        let currentSelection: CanvasSelection = deps.selection.current.current,
+          isSameStructure = (selection: CanvasSelection): boolean =>
             sameSelectionStructure(currentSelection, selection);
         if (source.kind === "all") {
-          let navScope: Dynamic = selectionNavigationScope(
+          let navScope: string = selectionNavigationScope(
             currentSelection,
             false,
           );
           if (navScope === "panel") return;
           if (navScope === "canvas") {
             deps.selection.abandonGesture();
-            let manifest: Dynamic = deps.document.pageContents.current;
+            let manifest = deps.document.pageContents.current;
             deps.selection.apply(
               selectionFromBoards({
                 files: new Set(
                   manifest.artboards.map(
-                    (artboard: Artboard): Dynamic => artboard.file,
+                    (artboard: Artboard) => artboard.file,
                   ),
                 ),
                 notes: new Set(
                   (manifest.annotations ?? []).map(
-                    (annotation: CanvasAnnotation): Dynamic => annotation.id,
+                    (annotation: CanvasAnnotation) => annotation.id,
                   ),
                 ),
               }),
@@ -197,9 +261,10 @@ export function navigateSelectionByKind(deps: NavigateSelectionContext, source?:
           }
         }
         if (source.kind === "nudge") {
-          let { dx: dx, dy: dy }: Dynamic = source,
-            startedAt: Dynamic = Date.now(),
-            runNudge: Dynamic = async (): Promise<Dynamic> => {
+          // 运行时保证：nudge 来源一定带 dx/dy。
+          let { dx: dx, dy: dy }: { dx: number; dy: number } = source as { dx: number; dy: number },
+            startedAt: number = Date.now(),
+            runNudge = async (): Promise<void> => {
               if (
                 !canNavigate() ||
                 (source.repeat &&
@@ -207,10 +272,10 @@ export function navigateSelectionByKind(deps: NavigateSelectionContext, source?:
                   deps.session.pendingOperations.current > 1)
               )
                 return;
-              let latestSelection: Dynamic = deps.selection.current.current;
+              let latestSelection: CanvasSelection = deps.selection.current.current;
               if (!isSameStructure(latestSelection)) return;
               deps.selection.epochAtLastNavigation.current++;
-              let selectionEpoch: Dynamic = deps.selection.abandonGesture();
+              let selectionEpoch: number = deps.selection.abandonGesture();
               Date.now() - deps.selection.anchorState.current.at >
                 ModelModelStateLimit &&
                 (deps.selection.anchorState.current = {
@@ -218,18 +283,22 @@ export function navigateSelectionByKind(deps: NavigateSelectionContext, source?:
                   seq: new Map(),
                   dead: new Set(),
                 });
-              let nudgeState: Dynamic = deps.selection.anchorState.current;
+              let nudgeState: NudgeAnchor = deps.selection.anchorState.current;
               nudgeState.at = Date.now();
-              let nudgeTargets: Dynamic = deps.selection.snapshotFromState(latestSelection).filter(
-                  ([file]: Dynamic): Dynamic => !nudgeState.dead.has(file),
+              // 运行时保证：快照每项是 [画板文件, tid 列表]。
+              let nudgeTargets = (deps.selection.snapshotFromState(
+                // 运行时保证：快照只按画板名过滤，名字为 null 的元素不会被选中。
+                latestSelection as { elements: ReadonlyMap<string, { name: string; tids: number[] }> },
+              ) as [string, number[]][]).filter(
+                  ([file]) => !nudgeState.dead.has(file),
                 ),
-                targetFiles: Dynamic = new Set(
-                  nudgeTargets.map(([file]: Dynamic): Dynamic => file),
+                targetFiles: Set<string> = new Set(
+                  nudgeTargets.map(([file]) => file),
                 ),
-                boardSelection: Dynamic = canvasBoardSelection(
+                boardSelection: BoardSelection = canvasBoardSelection(
                   latestSelection,
                 ),
-                didNudgeBoards: Dynamic =
+                didNudgeBoards: boolean =
                   boardSelectionCount(boardSelection) > 0 &&
                   true &&
                   deps.artboards.nudgeWithHistory.current(boardSelection, dx, dy, nudgeState.seq);
@@ -243,19 +312,19 @@ export function navigateSelectionByKind(deps: NavigateSelectionContext, source?:
                   );
                 return;
               }
-              let historyGroup: Dynamic = deps.history.inlineHistory.current?.group(targetFiles),
-                focusedFile: Dynamic = deps.selection.focusedFile.current,
-                settledFiles: Dynamic = new Set(),
-                nudgeResults: Dynamic = await Promise.all(
+              let historyGroup = deps.history.inlineHistory.current?.group(targetFiles),
+                focusedFile: string | null = deps.selection.focusedFile.current,
+                settledFiles: Set<string> = new Set(),
+                nudgeResults = await Promise.all(
                   nudgeTargets.map(
-                    ([file, tids]: Dynamic): Dynamic =>
+                    ([file, tids]) =>
                       (
                         deps.artboards.entries.current.get(file)?.nudgeSelection(
                           tids,
                           dx,
                           dy,
                           file === focusedFile
-                            ? (): Dynamic => {
+                            ? (): void => {
                                 settledFiles.add(file);
                                 deps.selection.clearShown(file);
                               }
@@ -263,29 +332,29 @@ export function navigateSelectionByKind(deps: NavigateSelectionContext, source?:
                         ) ?? Promise.resolve(null)
                       )
                         .then(
-                          (result?: Dynamic): Dynamic => (
+                          (result) => (
                             result?.did === "timeout" &&
                               nudgeState.dead.add(file),
                             result
                           ),
                         )
-                        .catch((): Dynamic => null)
-                        .finally((): Dynamic => historyGroup?.settled(file)),
+                        .catch((): null => null)
+                        .finally((): void => historyGroup?.settled(file)),
                   ),
-                ).finally((): Dynamic => historyGroup?.end());
-              for (let targetFile of targetFiles as Dynamic)
+                ).finally((): void => historyGroup?.end());
+              for (let targetFile of targetFiles)
                 nudgeState.seq.set(
                   targetFile,
                   deps.history.localDepth(targetFile),
                 );
               nudgeState.at = Date.now();
-              let reorderedTids: Dynamic = new Map(),
-                changedFiles: Dynamic = new Set(settledFiles),
-                nudgedCount: Dynamic = 0,
-                reorderedCount: Dynamic = 0;
+              let reorderedTids: Map<string, number[]> = new Map(),
+                changedFiles: Set<string> = new Set(settledFiles),
+                nudgedCount: number = 0,
+                reorderedCount: number = 0;
               nudgeResults.forEach(
-                (result?: Dynamic, index?: Dynamic): Dynamic => {
-                  let changedFile: Dynamic = nudgeTargets[index][0];
+                (result, index): void => {
+                  let changedFile: string = nudgeTargets[index][0];
                   result?.did === "reordered"
                     ? (reorderedTids.set(changedFile, result.tids),
                       changedFiles.add(changedFile),
@@ -313,7 +382,7 @@ export function navigateSelectionByKind(deps: NavigateSelectionContext, source?:
                 deps.selection.epoch.current !== selectionEpoch
               )
                 return;
-              let updatedSelection: Dynamic = deps.selection.current.current;
+              let updatedSelection: CanvasSelection = deps.selection.current.current;
               deps.selection.apply(
                 reorderedTids.size > 0
                   ? selectionAfterElementEdits(
@@ -333,12 +402,12 @@ export function navigateSelectionByKind(deps: NavigateSelectionContext, source?:
               }
             };
           deps.session.pendingOperations.current++;
-          deps.session.enqueueCompletion(runNudge, (): Dynamic => {
+          deps.session.enqueueCompletion(runNudge, (): void => {
             deps.session.pendingOperations.current--;
           });
           return;
         }
-        let walkKind: Dynamic =
+        let walkKind: string =
           source.kind === "enter"
             ? "children"
             : source.kind === "parent"
@@ -346,23 +415,27 @@ export function navigateSelectionByKind(deps: NavigateSelectionContext, source?:
               : source.kind === "all"
                 ? "siblings"
                 : source.kind;
-        deps.session.enqueueCompletion(async (): Promise<Dynamic> => {
+        deps.session.enqueueCompletion(async (): Promise<void> => {
           if (!canNavigate()) return;
-          let latestSelection: Dynamic = deps.selection.current.current;
+          let latestSelection: CanvasSelection = deps.selection.current.current;
           if (!isSameStructure(latestSelection)) return;
           deps.selection.epochAtLastNavigation.current++;
-          let selectionEpoch: Dynamic = deps.selection.abandonGesture(),
-            elementEntries: Dynamic = deps.selection.snapshotFromState(latestSelection),
-            childOutlines: Dynamic = (
+          let selectionEpoch: number = deps.selection.abandonGesture(),
+            // 运行时保证：快照每项是 [画板文件, tid 列表]。
+            elementEntries = deps.selection.snapshotFromState(
+              // 运行时保证：快照只按画板名过滤，名字为 null 的元素不会被选中。
+              latestSelection as { elements: ReadonlyMap<string, { name: string; tids: number[] }> },
+            ) as [string, number[]][],
+            childOutlines = (
               walkKind === "children" ? [...latestSelection.artboards] : []
-            ).map(async (file: string): Promise<Dynamic> => {
+            ).map(async (file: string): Promise<[string, number[]] | null> => {
               if (
                 deps.document.manifest.current.artboards.find(
-                  (artboard: Artboard): Dynamic => artboard.file === file,
+                  (artboard: Artboard) => artboard.file === file,
                 )?.frameless
               )
                 return null;
-              let outline: Dynamic = await deps.artboards.entries.current
+              let outline: OutlineEntry[] | null | undefined = await deps.artboards.entries.current
                 .get(file)
                 ?.ensureOutline();
               return outline
@@ -370,18 +443,18 @@ export function navigateSelectionByKind(deps: NavigateSelectionContext, source?:
                     file,
                     outline
                       .filter(
-                        (node?: Dynamic): Dynamic =>
+                        (node: OutlineEntry) =>
                           !SelectionActionsHelmetScHelmetPattern.test(
                             node.tag,
                           ),
                       )
-                      .map((node?: Dynamic): Dynamic => node.tid),
+                      .map((node: OutlineEntry) => node.tid),
                   ]
                 : null;
             }),
-            walked: Dynamic = elementEntries.map(
-              async ([file, tids]: Dynamic): Promise<Dynamic> => {
-                let walkedTids: Dynamic = await deps.artboards.entries.current
+            walked = elementEntries.map(
+              async ([file, tids]): Promise<[string, number[] | "artboard"] | null> => {
+                let walkedTids = await deps.artboards.entries.current
                   .get(file)
                   ?.walkTids(tids, walkKind);
                 return walkedTids == null
@@ -394,31 +467,31 @@ export function navigateSelectionByKind(deps: NavigateSelectionContext, source?:
                     ];
               },
             ),
-            [outlineEntries, walkEntries]: Dynamic = await Promise.all([
+            [outlineEntries, walkEntries] = await Promise.all([
               Promise.all(childOutlines),
               Promise.all(walked),
             ]);
           if (deps.selection.epoch.current !== selectionEpoch) return;
-          let nextSelection: Dynamic = selectionAfterElementEdits(
+          let nextSelection: CanvasSelection = selectionAfterElementEdits(
             latestSelection,
             walkKind,
             new Map(
-              outlineEntries.filter((entry?: Dynamic): Dynamic => entry != null),
+              outlineEntries.filter((entry) => entry != null),
             ),
             new Map(
-              walkEntries.filter((entry?: Dynamic): Dynamic => entry != null),
+              walkEntries.filter((entry) => entry != null),
             ),
             deps.artboards.componentName,
           );
           if (nextSelection === latestSelection) return;
           deps.selection.apply(nextSelection);
-          let focusedFile: Dynamic = deps.selection.focusedFile.current;
+          let focusedFile: string | null = deps.selection.focusedFile.current;
           if (
             walkKind === "children" &&
             !(focusedFile != null && nextSelection.elements.has(focusedFile))
           ) {
-            let expandedArtboard: Dynamic = deps.document.manifest.current.artboards.find(
-              (artboard: Artboard): Dynamic =>
+            let expandedArtboard: Artboard | undefined = deps.document.manifest.current.artboards.find(
+              (artboard: Artboard) =>
                 nextSelection.elements.has(artboard.file) &&
                 latestSelection.artboards.has(artboard.file),
             );
@@ -430,29 +503,33 @@ export function navigateSelectionByKind(deps: NavigateSelectionContext, source?:
 /** 删除命令触发时运行：在各画板中移除选中的元素并记录历史；只读、失败或重复行无法删除时提示原因。 */
 interface DeleteSelectionContext {
   readonly selection: {
-    readonly abandonGesture: Dynamic;
-    readonly apply: Dynamic;
-    readonly current: Dynamic;
-    readonly counts: Dynamic;
+    readonly abandonGesture: () => number;
+    readonly apply: (selection: CanvasSelection, settings?: { repush?: Iterable<string> }) => void;
+    readonly current: Ref<CanvasSelection>;
+    readonly counts: Ref<Map<string, number>>;
   };
   readonly session: {
-    readonly waitForBoundOperation: Dynamic;
-    readonly pendingCommands: Dynamic;
-    readonly hostGesturing: Dynamic;
+    readonly waitForBoundOperation: (token: string) => Promise<unknown>;
+    readonly pendingCommands: Ref<number>;
+    readonly hostGesturing: Ref<boolean>;
   };
   readonly artboards: {
-    readonly entries: Dynamic;
-    readonly deleteObjects: Dynamic;
+    readonly entries: Ref<Map<string, CanvasArtboardEntry>>;
+    readonly deleteObjects: Ref<(selection: BoardSelection, historyToken?: string) => unknown>;
   };
   readonly history: {
-    readonly inlineHistory: Dynamic;
+    readonly inlineHistory: Ref<InlineHistory | null>;
   };
   readonly feedback: {
-    readonly showToast: Dynamic;
+    readonly showToast: Ref<(message: string, variant?: string) => unknown>;
   };
 }
 
-export function deleteSelectedElements(deps: DeleteSelectionContext, successMessage?: Dynamic, deleteOptions: Dynamic = {}): Dynamic {
+interface DeleteSelectionOptions {
+  readonly elementsOnly?: boolean;
+}
+
+export function deleteSelectedElements(deps: DeleteSelectionContext, successMessage?: string, deleteOptions: DeleteSelectionOptions = {}): boolean {
         if (
           !sessionAllowsMutation({
             gesturing: deps.session.hostGesturing.current,
@@ -460,9 +537,9 @@ export function deleteSelectedElements(deps: DeleteSelectionContext, successMess
           })
         )
           return false;
-        let selection: Dynamic = deps.selection.current.current,
-          elementEdits: Dynamic = [...selection.elements].map(
-            ([file, entry]: Dynamic): Dynamic => [
+        let selection: CanvasSelection = deps.selection.current.current,
+          elementEdits: [string, { tids: number[] }][] = [...selection.elements].map(
+            ([file, entry]) => [
               file,
               {
                 tids: [...entry.tids],
@@ -470,53 +547,53 @@ export function deleteSelectedElements(deps: DeleteSelectionContext, successMess
             ],
           );
         deps.selection.abandonGesture();
-        let boardSelection: Dynamic = deleteOptions.elementsOnly
+        let boardSelection: BoardSelection = deleteOptions.elementsOnly
             ? emptyBoardSelection
             : canvasBoardSelection(selection),
-          historyToken: Dynamic =
+          historyToken: string | undefined =
             boardSelectionCount(boardSelection) > 0 &&
             elementEdits.length > 0
               ? randomSessionToken()
               : undefined,
-          boardsPending: Dynamic =
+          boardsPending: Promise<unknown> | null =
             historyToken !== undefined ? deps.session.waitForBoundOperation(historyToken) : null,
-          didDeleteBoards: Dynamic =
+          didDeleteBoards: unknown =
             boardSelectionCount(boardSelection) > 0
               ? deps.artboards.deleteObjects.current(boardSelection, historyToken)
               : false,
-          historyGroup: Dynamic = deps.history.inlineHistory.current?.group(
-            elementEdits.map(([file]: Dynamic): Dynamic => file),
+          historyGroup = deps.history.inlineHistory.current?.group(
+            elementEdits.map(([file]) => file),
             {
               bound: historyToken,
             },
           ),
-          entries: Dynamic = new Map(deps.selection.counts.current);
+          entries: Map<string, number> = new Map(deps.selection.counts.current);
         (didDeleteBoards && boardsPending ? boardsPending : Promise.resolve())
           .then(
-            (): Dynamic =>
+            (): Promise<(boolean | string | undefined)[]> =>
               Promise.all(
                 elementEdits.map(
-                  ([file, entry]: Dynamic): Dynamic =>
+                  ([file, entry]): Promise<boolean | string> | undefined =>
                     (deps.selection.counts.current.get(file) === entries.get(file)
                       ? deps.artboards.entries.current
                           .get(file)
                           ?.removeSelection(entry.tids)
-                      : Promise.resolve("skipped")
+                      : Promise.resolve("skipped" as const)
                     )
-                      ?.catch((): Dynamic => "failed")
-                      .finally((): Dynamic => historyGroup?.settled(file)),
+                      ?.catch((): "failed" => "failed")
+                      .finally((): void => historyGroup?.settled(file)),
                 ),
               ),
           )
-          .finally((): Dynamic => historyGroup?.end())
-          .then((results?: Dynamic): Dynamic => {
+          .finally((): void => historyGroup?.end())
+          .then((results): void => {
             if (results.length === 0) return;
-            let hasSuccess: Dynamic = results.some(
-              (result?: Dynamic): Dynamic =>
+            let hasSuccess: boolean = results.some(
+              (result) =>
                 result !== "failed" && result !== "skipped" && !!result,
             );
             if (
-              results.some((result?: Dynamic): Dynamic => result === "failed")
+              results.some((result) => result === "failed")
             ) {
               deps.feedback.showToast.current(
                 hasSuccess
@@ -525,8 +602,8 @@ export function deleteSelectedElements(deps: DeleteSelectionContext, successMess
               );
               return;
             }
-            let skippedCount: Dynamic = results.filter(
-              (result?: Dynamic): Dynamic => result === "skipped",
+            let skippedCount: number = results.filter(
+              (result) => result === "skipped",
             ).length;
             if (skippedCount > 0) {
               deps.feedback.showToast.current(
@@ -538,7 +615,7 @@ export function deleteSelectedElements(deps: DeleteSelectionContext, successMess
               );
               return;
             }
-            results.every((result?: Dynamic): Dynamic => !result)
+            results.every((result) => !result)
               ? deps.feedback.showToast.current(
                   uiMessage("canvas.designCanvas.nothingDeletedRepeatedRowsAre"),
                 )
@@ -561,31 +638,35 @@ export function deleteSelectedElements(deps: DeleteSelectionContext, successMess
 /** 复制（Duplicate）命令触发时运行：在各画板内就地复制选中的元素并更新选择，失败或不可复制时提示原因。 */
 interface DuplicateSelectionContext {
   readonly selection: {
-    readonly abandonGesture: Dynamic;
-    readonly current: Dynamic;
-    readonly snapshotElements: Dynamic;
-    readonly counts: Dynamic;
-    readonly clearFrameCommand: Dynamic;
+    readonly abandonGesture: () => number;
+    readonly current: Ref<CanvasSelection>;
+    readonly snapshotElements: () => [string, { tids: number[] }][];
+    readonly counts: Ref<Map<string, number>>;
+    readonly clearFrameCommand: () => void;
   };
   readonly session: {
-    readonly waitForBoundOperation: Dynamic;
-    readonly pendingCommands: Dynamic;
-    readonly hostGesturing: Dynamic;
-    readonly pendingOperations: Dynamic;
+    readonly waitForBoundOperation: (token: string) => Promise<unknown>;
+    readonly pendingCommands: Ref<number>;
+    readonly hostGesturing: Ref<boolean>;
+    readonly pendingOperations: Ref<number>;
   };
   readonly artboards: {
-    readonly entries: Dynamic;
-    readonly duplicateBoards: Dynamic;
+    readonly entries: Ref<Map<string, CanvasArtboardEntry>>;
+    readonly duplicateBoards: Ref<(selection: BoardSelection, historyToken?: string) => unknown>;
   };
   readonly history: {
-    readonly inlineHistory: Dynamic;
+    readonly inlineHistory: Ref<InlineHistory | null>;
   };
   readonly feedback: {
-    readonly showToast: Dynamic;
+    readonly showToast: Ref<(message: string, variant?: string) => unknown>;
   };
 }
 
-export function duplicateSelectedElements(deps: DuplicateSelectionContext, duplicateOptions: Dynamic = {}): Dynamic {
+interface DuplicateSelectionOptions {
+  readonly elementsOnly?: boolean;
+}
+
+export function duplicateSelectedElements(deps: DuplicateSelectionContext, duplicateOptions: DuplicateSelectionOptions = {}): boolean {
         if (
           !sessionAllowsMutation({
             gesturing: deps.session.hostGesturing.current,
@@ -596,53 +677,53 @@ export function duplicateSelectedElements(deps: DuplicateSelectionContext, dupli
           return false;
         deps.selection.clearFrameCommand();
         deps.selection.abandonGesture();
-        let elementEdits: Dynamic = deps.selection.snapshotElements(),
-          boardSelection: Dynamic = duplicateOptions.elementsOnly
+        let elementEdits: [string, { tids: number[] }][] = deps.selection.snapshotElements(),
+          boardSelection: BoardSelection = duplicateOptions.elementsOnly
             ? emptyBoardSelection
             : canvasBoardSelection(deps.selection.current.current),
-          historyToken: Dynamic =
+          historyToken: string | undefined =
             boardSelectionCount(boardSelection) > 0 &&
             elementEdits.length > 0
               ? randomSessionToken()
               : undefined,
-          boardsPending: Dynamic =
+          boardsPending: Promise<unknown> | null =
             historyToken !== undefined ? deps.session.waitForBoundOperation(historyToken) : null,
-          didDuplicateBoards: Dynamic =
+          didDuplicateBoards: unknown =
             boardSelectionCount(boardSelection) > 0
               ? deps.artboards.duplicateBoards.current(boardSelection, historyToken)
               : false,
-          historyGroup: Dynamic = deps.history.inlineHistory.current?.group(
-            elementEdits.map(([file]: Dynamic): Dynamic => file),
+          historyGroup = deps.history.inlineHistory.current?.group(
+            elementEdits.map(([file]) => file),
             {
               bound: historyToken,
             },
           ),
-          entries: Dynamic = new Map(deps.selection.counts.current);
+          entries: Map<string, number> = new Map(deps.selection.counts.current);
         (didDuplicateBoards && boardsPending ? boardsPending : Promise.resolve())
           .then(
-            (): Dynamic =>
+            (): Promise<(boolean | string | undefined)[]> =>
               Promise.all(
                 elementEdits.map(
-                  ([file, entry]: Dynamic): Dynamic =>
+                  ([file, entry]): Promise<boolean | string> | undefined =>
                     (deps.selection.counts.current.get(file) === entries.get(file)
                       ? deps.artboards.entries.current
                           .get(file)
                           ?.duplicateSelection(entry.tids)
-                      : Promise.resolve("skipped")
+                      : Promise.resolve("skipped" as const)
                     )
-                      ?.catch((): Dynamic => "failed")
-                      .finally((): Dynamic => historyGroup?.settled(file)),
+                      ?.catch((): "failed" => "failed")
+                      .finally((): void => historyGroup?.settled(file)),
                 ),
               ),
           )
-          .finally((): Dynamic => historyGroup?.end())
-          .then((results?: Dynamic): Dynamic => {
-            let hasSuccess: Dynamic = results.some(
-              (result?: Dynamic): Dynamic =>
+          .finally((): void => historyGroup?.end())
+          .then((results): void => {
+            let hasSuccess: boolean = results.some(
+              (result) =>
                 result !== "failed" && result !== "skipped" && !!result,
             );
             if (
-              results.some((result?: Dynamic): Dynamic => result === "failed")
+              results.some((result) => result === "failed")
             ) {
               deps.feedback.showToast.current(
                 hasSuccess
@@ -651,8 +732,8 @@ export function duplicateSelectedElements(deps: DuplicateSelectionContext, dupli
               );
               return;
             }
-            let skippedCount: Dynamic = results.filter(
-              (result?: Dynamic): Dynamic => result === "skipped",
+            let skippedCount: number = results.filter(
+              (result) => result === "skipped",
             ).length;
             if (skippedCount > 0) {
               deps.feedback.showToast.current(
@@ -665,7 +746,7 @@ export function duplicateSelectedElements(deps: DuplicateSelectionContext, dupli
               return;
             }
             results.length > 0 &&
-              results.every((result?: Dynamic): Dynamic => !result) &&
+              results.every((result) => !result) &&
               deps.feedback.showToast.current(
                 uiMessage("canvas.designCanvas.nothingDuplicatedRepeatedRowsAre"),
               );
@@ -676,32 +757,37 @@ export function duplicateSelectedElements(deps: DuplicateSelectionContext, dupli
 /** 水平或垂直翻转命令触发时运行：翻转画板内选中的元素，并把选中的画布图形交给标注翻转逻辑；部分失败时提示与播报。 */
 interface FlipSelectionContext {
   readonly selection: {
-    readonly apply: Dynamic;
-    readonly current: Dynamic;
+    readonly apply: (selection: CanvasSelection, settings?: { repush?: Iterable<string> }) => void;
+    readonly current: Ref<CanvasSelection>;
   };
   readonly session: {
-    readonly waitForBoundOperation: Dynamic;
-    readonly flipInProgress: Dynamic;
-    readonly runFlip: Dynamic;
-    readonly pendingCommands: Dynamic;
-    readonly hostGesturing: Dynamic;
-    readonly editing: Dynamic;
+    readonly waitForBoundOperation: (token: string) => Promise<unknown>;
+    readonly flipInProgress: Ref<boolean>;
+    readonly runFlip: () => unknown;
+    readonly pendingCommands: Ref<number>;
+    readonly hostGesturing: Ref<boolean>;
+    readonly editing: Ref<boolean>;
   };
   readonly artboards: {
-    readonly entries: Dynamic;
-    readonly componentName: Dynamic;
+    readonly entries: Ref<Map<string, CanvasArtboardEntry>>;
+    readonly componentName: (file: string) => string;
   };
   readonly history: {
-    readonly flipAnnotationsWithHistory: Dynamic;
-    readonly flipSelectedAnnotations: Dynamic;
-    readonly inlineHistory: Dynamic;
+    readonly flipAnnotationsWithHistory: Ref<(noteIds: ReadonlySet<string>, axis?: string, token?: string) => { flipped: boolean; refused?: string } | null | undefined>;
+    readonly flipSelectedAnnotations: Ref<(noteIds: ReadonlySet<string>, axis?: string) => boolean>;
+    readonly inlineHistory: Ref<InlineHistory | null>;
   };
   readonly feedback: {
-    readonly showToast: Dynamic;
+    readonly showToast: Ref<(message: string, variant?: string) => unknown>;
   };
 }
 
-export function flipSelectedObjects(deps: FlipSelectionContext, axis?: Dynamic, flipOptions: Dynamic = {}): Dynamic {
+interface FlipSelectionOptions {
+  readonly elementsOnly?: boolean;
+  then?(message?: string, didFlip?: boolean): boolean;
+}
+
+export function flipSelectedObjects(deps: FlipSelectionContext, axis?: string, flipOptions: FlipSelectionOptions = {}): boolean {
         if (deps.session.flipInProgress.current) {
           deps.feedback.showToast.current(flipInProgressMessage() + ".");
           return true;
@@ -715,21 +801,21 @@ export function flipSelectedObjects(deps: FlipSelectionContext, axis?: Dynamic, 
           deps.session.runFlip() !== undefined
         )
           return false;
-        let selection: Dynamic = deps.selection.current.current,
-          elementEdits: Dynamic = [...selection.elements]
+        let selection: CanvasSelection = deps.selection.current.current,
+          elementEdits: [string, { tids: number[] }][] = [...selection.elements]
             .filter(
-              ([file, entry]: Dynamic): Dynamic =>
+              ([file, entry]) =>
                 entry.name === deps.artboards.componentName(file),
             )
             .map(
-              ([file, entry]: Dynamic): Dynamic => [
+              ([file, entry]) => [
                 file,
                 {
                   tids: [...entry.tids],
                 },
               ],
             ),
-          noteIds: Dynamic = flipOptions.elementsOnly
+          noteIds: ReadonlySet<string> = flipOptions.elementsOnly
             ? emptyCanvasSelectionFiles
             : selection.notes;
         if (elementEdits.length === 0 && noteIds.size === 0) {
@@ -740,100 +826,101 @@ export function flipSelectedObjects(deps: FlipSelectionContext, axis?: Dynamic, 
         if (elementEdits.length === 0) return deps.history.flipSelectedAnnotations.current(noteIds, axis);
         deps.session.pendingCommands.current++;
         deps.session.flipInProgress.current = true;
-        let isPending: Dynamic = true,
-          finishPending: Dynamic = (): Dynamic => {
+        let isPending: boolean = true,
+          finishPending = (): void => {
             isPending &&
               ((isPending = false),
               (deps.session.flipInProgress.current = false),
               deps.session.pendingCommands.current--);
           },
-          timeoutId: Dynamic = (window as Dynamic).setTimeout(
+                timeoutId: number = window.setTimeout(
             finishPending,
             artboardRevealSettleTimeoutMs,
           );
-        (async (): Promise<Dynamic> => {
-          let flipReads: Dynamic = await Promise.all(
+        (async (): Promise<void> => {
+          let flipReads = await Promise.all(
               elementEdits.map(
-                ([file, entry]: Dynamic): Dynamic =>
+                ([file, entry]) =>
                   (
                     deps.artboards.entries.current.get(file)?.flipRead(entry.tids) ??
                     Promise.resolve(null)
-                  ).catch((): Dynamic => null),
+                  ).catch((): null => null),
               ),
             ),
-            latestSelection: Dynamic = deps.selection.current.current;
+            latestSelection: CanvasSelection = deps.selection.current.current;
           if (
             !deps.session.editing.current ||
             deps.session.runFlip() !== undefined ||
             elementEdits.some(
-              ([file, entry]: Dynamic): Dynamic =>
+              ([file, entry]) =>
                 latestSelection.elements.get(file)?.tids.join() !==
                 entry.tids.join(),
             ) ||
             [...noteIds].some(
-              (note?: Dynamic): Dynamic => !latestSelection.notes.has(note),
+              (note) => !latestSelection.notes.has(note),
             )
           )
             return;
           if (
             !isPending ||
-            flipReads.some((read?: Dynamic): Dynamic => read === null)
+            flipReads.some((read) => read === null)
           )
             return void deps.feedback.showToast.current(
               CouldnTFlipRightNowTryAgainMessage(),
             );
-          let historyToken: Dynamic =
+          let historyToken: string | undefined =
               noteIds.size > 0
                 ? randomSessionToken()
                 : undefined,
-            notesPending: Dynamic =
+            notesPending: Promise<unknown> | null =
               historyToken !== undefined ? deps.session.waitForBoundOperation(historyToken) : null,
-            noteFlip: Dynamic =
+            noteFlip =
               noteIds.size > 0
                 ? deps.history.flipAnnotationsWithHistory.current(noteIds, axis, historyToken)
                 : null,
-            historyGroup: Dynamic = deps.history.inlineHistory.current?.group(
-              elementEdits.map(([file]: Dynamic): Dynamic => file),
+            historyGroup = deps.history.inlineHistory.current?.group(
+              elementEdits.map(([file]) => file),
               {
                 bound: historyToken,
               },
             );
           noteFlip?.flipped && notesPending && (await notesPending);
-          let flipResults: Dynamic = await Promise.all(
+          let flipResults: (CanvasFlipResult | null)[] = await Promise.all(
               elementEdits.map(
-                ([file]: Dynamic, index: number): Dynamic =>
+                ([file], index): Promise<CanvasFlipResult | null> =>
                   (
+                    // 运行时保证：flipRead 已按同一元素列表生成，索引对应同一画板。
                     deps.artboards.entries.current
                       .get(file)
-                      ?.flipSelection(flipReads[index], axis) ??
+                      ?.flipSelection(flipReads[index]!, axis) ??
                     Promise.resolve(null)
                   )
-                    .catch((): Dynamic => null)
-                    .finally((): Dynamic => historyGroup?.settled(file)),
+                    .catch((): null => null)
+                    .finally((): void => historyGroup?.settled(file)),
               ),
-            ).finally((): Dynamic => historyGroup?.end()),
-            didFlipElements: Dynamic = flipResults.some(
-              (result?: Dynamic): Dynamic => (result?.flipped ?? 0) > 0,
+            ).finally((): void => historyGroup?.end()),
+            didFlipElements: boolean = flipResults.some(
+              (result) => (result?.flipped ?? 0) > 0,
             ),
-            didFlip: Dynamic = didFlipElements || noteFlip?.flipped === true,
-            hasFailure: Dynamic = flipResults.some(
-              (result?: Dynamic): Dynamic =>
+            didFlip: boolean = didFlipElements || noteFlip?.flipped === true,
+            hasFailure: boolean = flipResults.some(
+              (result) =>
                 result === null ||
                 (result.flipped === 0 &&
                   (result.refused === undefined ||
                     result.refused ===
                       CouldnTFlipRightNowTryAgainMessage())),
             ),
-            refusals: Dynamic = [
-              ...flipResults.map((result?: Dynamic): Dynamic => result?.refused),
+            refusals: string[] = [
+              ...flipResults.map((result) => result?.refused),
               noteFlip?.refused,
-            ].filter((refusal?: Dynamic): Dynamic => refusal !== undefined),
-            mainRefusal: Dynamic =
+            ].filter((refusal): refusal is string => refusal !== undefined),
+            mainRefusal: string | undefined =
               refusals.find(
-                (refusal?: Dynamic): Dynamic =>
+                (refusal) =>
                   refusal !== FlippingThisWayWouldnTChangeItMessage(),
               ) ?? (didFlip ? undefined : refusals[0]),
-            message: Dynamic = hasFailure
+            message: string | undefined = hasFailure
               ? didFlip
                 ? PartOfTheSelectionCouldnTBeMessage()
                 : CouldnTFlipRightNowTryAgainMessage()
@@ -847,7 +934,7 @@ export function flipSelectedObjects(deps: FlipSelectionContext, axis?: Dynamic, 
           didFlipElements &&
             deps.selection.apply(deps.selection.current.current, {
               repush: new Set(
-                elementEdits.map(([file]: Dynamic): Dynamic => file),
+                elementEdits.map(([file]) => file),
               ),
             });
           !(!hasFailure && flipOptions.then?.(message, didFlip) === true) &&
@@ -856,8 +943,8 @@ export function flipSelectedObjects(deps: FlipSelectionContext, axis?: Dynamic, 
               announce(
                 flipDirectionAnnouncement(axis),
               ));
-        })().finally((): Dynamic => {
-          (window as Dynamic).clearTimeout(timeoutId);
+        })().finally((): void => {
+                window.clearTimeout(timeoutId);
           finishPending();
         });
         return true;
@@ -866,43 +953,43 @@ export function flipSelectedObjects(deps: FlipSelectionContext, axis?: Dynamic, 
 /** 从大纲或外部请求选中某画板内的元素时运行：先聚焦画板，再推送元素选择，并报告已落定、被替代或放弃。 */
 interface SelectElementContext {
   readonly selection: {
-    readonly abandonGesture: Dynamic;
-    readonly epoch: Dynamic;
-    readonly current: Dynamic;
-    readonly setSelection: Dynamic;
-    readonly gestureActive: Dynamic;
-    readonly ignoreFrameClear: Dynamic;
-    readonly clearFramePick: Dynamic;
+    readonly abandonGesture: () => number;
+    readonly epoch: Ref<number>;
+    readonly current: Ref<CanvasSelection>;
+    readonly setSelection: (selection: CanvasSelection) => void;
+    readonly gestureActive: Ref<boolean>;
+    readonly ignoreFrameClear: Ref<string | null>;
+    readonly clearFramePick: () => void;
   };
   readonly artboards: {
-    readonly focusedFile: Dynamic;
-    readonly setActiveFile: Dynamic;
-    readonly entries: Dynamic;
-    readonly componentName: Dynamic;
-    readonly focus: Dynamic;
+    readonly focusedFile: Ref<string | null>;
+    readonly setActiveFile: (file: string | null | undefined) => void;
+    readonly entries: Ref<Map<string, CanvasArtboardEntry>>;
+    readonly componentName: (file: string) => string;
+    readonly focus: (file: string | null | undefined) => Promise<unknown>;
   };
   readonly document: {
-    readonly manifest: Dynamic;
+    readonly manifest: Ref<{ artboards: Artboard[] }>;
   };
 }
 
-export function selectElementInArtboard(deps: SelectElementContext, file?: string,
-        tid?: number,
-        onPushed?: Dynamic,
-        gestureToken?: Dynamic,
-        onSettled?: Dynamic): Dynamic {
-        let documentId: Dynamic = deps.artboards.componentName(file),
-          selectionEpoch: Dynamic =
+export function selectElementInArtboard(deps: SelectElementContext, file: string,
+        tid: number,
+        onPushed?: () => void,
+        gestureToken?: string,
+        onSettled?: (outcome: "superseded" | "landed" | "gave-up") => void): () => void {
+        let documentId: string = deps.artboards.componentName(file),
+          selectionEpoch: number =
             gestureToken != null
               ? ++deps.selection.epoch.current
               : deps.selection.abandonGesture(),
-          release: Dynamic = (): Dynamic => {
+          release = (): void => {
             deps.selection.epoch.current === selectionEpoch &&
               deps.selection.epoch.current++;
           };
         deps.artboards.setActiveFile(
           deps.document.manifest.current.artboards.some(
-            (artboard: Artboard): Dynamic =>
+            (artboard: Artboard) =>
               artboard.file === file && artboard.frameless,
           )
             ? file
@@ -911,11 +998,11 @@ export function selectElementInArtboard(deps: SelectElementContext, file?: strin
         deps.selection.clearFramePick();
         deps.selection.gestureActive.current = true;
         deps.selection.setSelection(emptyCanvasSelection);
-        deps.artboards.focus(file).then((): Dynamic => {
-          let pushCount: Dynamic = 0,
-            pollCount: Dynamic = 0,
-            lastPushAt: Dynamic = 0,
-            poll: Dynamic = (): Dynamic => {
+        deps.artboards.focus(file).then((): void => {
+          let pushCount: number = 0,
+            pollCount: number = 0,
+            lastPushAt: number = 0,
+            poll = (): void => {
               if (deps.selection.epoch.current !== selectionEpoch)
                 return onSettled?.("superseded");
               if (
@@ -925,9 +1012,9 @@ export function selectElementInArtboard(deps: SelectElementContext, file?: strin
               )
                 return onSettled?.("landed");
               if (pushCount >= 25 || pollCount++ >= 400) return onSettled?.("gave-up");
-              let entry: Dynamic = deps.artboards.entries.current.get(file);
+              let entry: CanvasArtboardEntry | undefined = deps.artboards.entries.current.get(file);
               if (onPushed && Date.now() - lastPushAt < 300) {
-                (window as Dynamic).setTimeout(poll, 60);
+                            window.setTimeout(poll, 60);
                 return;
               }
               deps.artboards.focusedFile.current === file &&
@@ -938,61 +1025,63 @@ export function selectElementInArtboard(deps: SelectElementContext, file?: strin
                   (deps.selection.ignoreFrameClear.current = null),
                 entry.setShownSelection([tid], documentId, gestureToken) &&
                   (pushCount++, (lastPushAt = Date.now()), onPushed?.()));
-              (window as Dynamic).setTimeout(poll, 60);
+                    window.setTimeout(poll, 60);
             };
-          (window as Dynamic).setTimeout(poll, 60);
+                window.setTimeout(poll, 60);
         });
         return release;
       }
 
 /** 画板列表或选择变化时计算（useMemo）：生成大纲面板的画板行、选中状态、封面、右键操作与重命名回调。 */
+type LayerTrees = Record<string, OutlineEntry[] | null | undefined>;
+
 interface OutlineRowsContext {
   readonly selection: {
-    readonly abandonGesture: Dynamic;
-    readonly setSelection: Dynamic;
-    readonly files: Dynamic;
-    readonly notes: Dynamic;
-    readonly tidsByFile: Dynamic;
-    readonly setBoards: Dynamic;
-    readonly selectFrameBoard: Dynamic;
-    readonly selectElement: Dynamic;
-    readonly clearFramePick: Dynamic;
+    readonly abandonGesture: () => number;
+    readonly setSelection: (selection: CanvasSelection) => void;
+    readonly files: ReadonlySet<string>;
+    readonly notes: ReadonlySet<string>;
+    readonly tidsByFile: Record<string, number[]>;
+    readonly setBoards: (selection: BoardSelection, mode: "replace" | "toggle") => void;
+    readonly selectFrameBoard: (file: string, additive: boolean) => void;
+    readonly selectElement: (file: string, tid?: number) => unknown;
+    readonly clearFramePick: () => void;
   };
   readonly artboards: {
-    readonly editing: Dynamic;
-    readonly focus: Dynamic;
-    readonly rename: Dynamic;
-    readonly showUnreadable: Dynamic;
-    readonly reveal: Dynamic;
-    readonly cover: Dynamic;
-    readonly pageContents: Dynamic;
+    readonly editing: Ref<boolean>;
+    readonly focus: (file: string) => unknown;
+    readonly rename: (file: string, newName: string) => unknown;
+    readonly showUnreadable: (file: string) => void;
+    readonly reveal: (file: string) => unknown;
+    readonly cover: string | null | undefined;
+    readonly pageContents: { artboards: Artboard[] };
   };
   readonly layers: {
-    readonly openFiles: Dynamic;
-    readonly setOpenFiles: Dynamic;
-    readonly expanded: Dynamic;
-    readonly setExpanded: Dynamic;
-    readonly trees: Dynamic;
-    readonly treesRef: Dynamic;
-    readonly sidebarScroll: Dynamic;
-    readonly keyboardCursor: Dynamic;
-    readonly rowFocus: Dynamic;
+    readonly openFiles: ReadonlySet<string>;
+    readonly setOpenFiles: (update: Set<string> | ((previous: Set<string>) => Set<string>)) => void;
+    readonly expanded: Record<string, Set<number> | undefined>;
+    readonly setExpanded: (update: Record<string, Set<number> | undefined> | ((previous: Record<string, Set<number> | undefined>) => Record<string, Set<number> | undefined>)) => void;
+    readonly trees: LayerTrees;
+    readonly treesRef: Ref<LayerTrees>;
+    readonly sidebarScroll: Ref<number>;
+    readonly keyboardCursor: { key: string | null; refocusAt: number };
+    readonly rowFocus: { path: string; row: string };
   };
   readonly rename: {
-    readonly request: Dynamic;
-    readonly setRequest: Dynamic;
+    readonly request: string | null;
+    readonly setRequest: (request: string | null) => void;
   };
   readonly menus: {
-    readonly artboard: Dynamic;
-    readonly annotation: Dynamic;
-    readonly annotationRows: Dynamic;
+    readonly artboard: (file: string) => OutlineMenuSourceItem[];
+    readonly annotation: (id: string) => OutlineMenuSourceItem[];
+    readonly annotationRows: readonly OutlineObjectRow[];
   };
 }
 
-export function buildOutlineArtboardRows(deps: OutlineRowsContext): Dynamic {
+export function buildOutlineArtboardRows(deps: OutlineRowsContext) {
   return {
         rows: deps.artboards.pageContents.artboards.map(
-          (artboard: Artboard): Dynamic => ({
+          (artboard: Artboard) => ({
             file: artboard.file,
             label: artboard.title ?? artboard.file.replace(/\.dc\.html$/, ""),
           }),
@@ -1001,9 +1090,10 @@ export function buildOutlineArtboardRows(deps: OutlineRowsContext): Dynamic {
         cover: deps.artboards.cover,
         contextActions: deps.menus.artboard,
         renaming: deps.rename.request,
-        onRename: (file?: string, newName?: Dynamic): Dynamic => {
+        onRename: (file?: string, newName?: string | null) => {
           deps.rename.setRequest(null);
-          newName != null && deps.artboards.editing.current && deps.artboards.rename(file, newName);
+          // 运行时保证：重命名请求总带文件名。
+          newName != null && deps.artboards.editing.current && deps.artboards.rename(file!, newName);
         },
         selectedIn: deps.selection.tidsByFile,
         open: deps.layers.openFiles,
@@ -1014,38 +1104,42 @@ export function buildOutlineArtboardRows(deps: OutlineRowsContext): Dynamic {
         revealed: deps.layers.rowFocus,
         objects: deps.menus.annotationRows,
         selectedObjects: deps.selection.notes,
-        onSelectObject: (noteId?: Dynamic, isToggle?: Dynamic): Dynamic => {
+        onSelectObject: (noteId?: string, isToggle?: boolean) => {
           deps.artboards.editing.current &&
             deps.selection.setBoards(
               boardSelectionItems({
-                note: noteId,
+                // 运行时保证：对象行回调总带说明 id。
+                note: noteId!,
               }),
               isToggle ? "toggle" : "replace",
             );
         },
         objectContextActions: deps.menus.annotation,
-        onToggleOpen: (file?: string, isOpen?: Dynamic): Dynamic =>
-          deps.layers.setOpenFiles((openSet?: Dynamic): Dynamic => {
-            if (openSet.has(file) === isOpen) return openSet;
-            let nextOpen: Dynamic = new Set(openSet);
-            isOpen ? nextOpen.add(file) : nextOpen.delete(file);
+        onToggleOpen: (file?: string, isOpen?: boolean) =>
+          deps.layers.setOpenFiles((openSet: Set<string>): Set<string> => {
+            // 运行时保证：树行回调总带文件名。
+            if (openSet.has(file!) === isOpen) return openSet;
+            let nextOpen: Set<string> = new Set(openSet);
+            isOpen ? nextOpen.add(file!) : nextOpen.delete(file!);
             return nextOpen;
           }),
-        onExpandedChange: (file?: Dynamic, isExpanded?: Dynamic): Dynamic =>
+        onExpandedChange: (file?: string, isExpanded?: Set<number>) =>
           deps.layers.setExpanded(
-            (expandedMap?: Dynamic): Dynamic => ({
+            (expandedMap: Record<string, Set<number> | undefined>): Record<string, Set<number> | undefined> => ({
               ...expandedMap,
-              [file]: isExpanded,
+              // 运行时保证：画板行回调总带文件名。
+              [file!]: isExpanded,
             }),
           ),
-        onSelectIn: (file?: string, extend?: Dynamic): Dynamic => {
-          deps.artboards.reveal(file);
-          deps.selection.selectElement(file, extend);
+        onSelectIn: (file?: string, extend?: number) => {
+          // 运行时保证：画板行回调总带文件名。
+          deps.artboards.reveal(file!);
+          deps.selection.selectElement(file!, extend);
         },
-        onFocus: (file: string): Dynamic => {
+        onFocus: (file: string) => {
           deps.selection.abandonGesture();
           deps.layers.setOpenFiles(
-            (openSet?: Dynamic): Dynamic =>
+            (openSet: Set<string>): Set<string> =>
               openSet.has(file) ? openSet : new Set([...openSet, file]),
           );
           deps.selection.clearFramePick();
@@ -1054,7 +1148,7 @@ export function buildOutlineArtboardRows(deps: OutlineRowsContext): Dynamic {
           deps.artboards.reveal(file);
           deps.layers.treesRef.current[file] === null && deps.artboards.showUnreadable(file);
         },
-        onToggleSelected: (file: string): Dynamic => deps.selection.selectFrameBoard(file, true),
+        onToggleSelected: (file: string) => deps.selection.selectFrameBoard(file, true),
       };
 }
 
@@ -1063,15 +1157,15 @@ export function buildOutlineArtboardRows(deps: OutlineRowsContext): Dynamic {
  * selectionRef 在布局阶段同步，供事件回调读取最新选区。
  */
 export function useCanvasSelectionState() {
-  const [selection, setSelection]: Dynamic = React.useState(emptyCanvasSelection);
-  const selectionRef: Ref<Dynamic> = React.useRef(emptyCanvasSelection);
-  const selectionCountsRef: Ref<Map<Dynamic, number>> = React.useRef(new Map());
+  const [selection, setSelection] = React.useState<CanvasSelection>(emptyCanvasSelection);
+  const selectionRef = React.useRef<CanvasSelection>(emptyCanvasSelection);
+  const selectionCountsRef: Ref<Map<string, number>> = React.useRef(new Map());
   const selectionGestureActiveRef: Ref<boolean> = React.useRef(false);
-  const selectionGestureRef: Ref<Dynamic> = React.useRef(null);
-  const frameSelectionRef: Ref<Dynamic> = React.useRef(null);
+  const selectionGestureRef: Ref<SelectionGesture | null> = React.useRef(null);
+  const frameSelectionRef: Ref<string | null> = React.useRef(null);
   const selectionEpochRef: Ref<number> = React.useRef(0);
-  const selectionAnchorRef: Ref<Dynamic> = React.useRef(null);
-  const selectionFocusRef: Ref<Dynamic> = React.useRef(null);
+  const selectionAnchorRef: Ref<SelectionAnchor | null | undefined> = React.useRef(null);
+  const selectionFocusRef: Ref<string | null> = React.useRef(null);
   const selectionGestureEpochRef: Ref<number> = React.useRef(0);
   // 放弃进行中的选区手势：清锚点与焦点，并让旧手势的异步回调失效。
   const abandonSelectionGesture = React.useCallback(() => {

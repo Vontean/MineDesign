@@ -1,42 +1,55 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { validateStyleColor } from "./color-and-font";
 import { isStyleObject, validateOptionalStyleNumber, validateStyleNumber } from "./validation";
-import { StyleSchemaValuesClosestSideClosestCornerFarthestSideValues, StyleSchemaValuesHandler, numberRangeSpec } from "./values";
+import { StyleSchemaValuesClosestSideClosestCornerFarthestSideValues, StyleSchemaValuesHandler, numberRangeSpec, type StyleSchemaRangeSpec } from "./values";
 
-var gradientAngleRange: Dynamic;
-var gradientStopPositionRange: Dynamic;
-var radialCenterRange: Dynamic;
-var gradientRepeatRange: Dynamic;
-var StyleSchemaGradientLimit: Dynamic;
-var maxGradientStops: Dynamic;
+/** 渐变停靠点。 */
+export interface StyleSchemaGradientStop {
+  color: string;
+  pos: number;
+}
+/** 渐变值的校验结果。 */
+export interface StyleSchemaGradientValue {
+  angle: number;
+  radial?: true;
+  shape?: "ellipse";
+  extent?: string;
+  at?: { x: number; y: number };
+  repeat?: number;
+  stops: StyleSchemaGradientStop[];
+}
+
+var gradientAngleRange: StyleSchemaRangeSpec;
+var gradientStopPositionRange: StyleSchemaRangeSpec;
+var radialCenterRange: StyleSchemaRangeSpec;
+var gradientRepeatRange: StyleSchemaRangeSpec;
+const StyleSchemaGradientLimit = 2;
+const maxGradientStops = 8;
 function validateStyleGradient(
-  gradient?: Dynamic,
-  allowRepeat: Dynamic = false,
-): Dynamic {
+  gradient?: unknown,
+  allowRepeat = false,
+): StyleSchemaGradientValue | undefined {
   if (!isStyleObject(gradient)) return;
-  let value: Dynamic = validateOptionalStyleNumber(
+  let value = validateOptionalStyleNumber(
     gradientAngleRange,
     gradient.angle,
     180,
   );
   if (value === undefined) return;
-  let stops: Dynamic = gradient.stops;
+  let stops: unknown = gradient.stops;
   if (
     !Array.isArray(stops) ||
     stops.length < StyleSchemaGradientLimit ||
     stops.length > maxGradientStops
   )
     return;
-  let length: Dynamic = stops.length,
-    items: Dynamic = [];
-  for (let index: Dynamic = 0; index < length; index += 1) {
-    let stop: Dynamic = stops[index];
+  let length = stops.length,
+    items: StyleSchemaGradientStop[] = [];
+  for (let index = 0; index < length; index += 1) {
+    let stop: unknown = stops[index];
     if (!isStyleObject(stop)) return;
-    let stopColor: Dynamic = validateStyleColor(stop.color),
-      stopPosition: Dynamic = validateOptionalStyleNumber(
+    let stopColor = validateStyleColor(stop.color),
+      stopPosition = validateOptionalStyleNumber(
         gradientStopPositionRange,
         stop.pos,
         (index / (length - 1)) * 100,
@@ -48,18 +61,18 @@ function validateStyleGradient(
     });
   }
   items.sort(
-    (leftStop?: Dynamic, rightStop?: Dynamic): Dynamic =>
+    (leftStop: StyleSchemaGradientStop, rightStop: StyleSchemaGradientStop): number =>
       leftStop.pos - rightStop.pos,
   );
-  let hasRepeat: Dynamic = allowRepeat && gradient.repeat !== undefined,
-    repeatValue: Dynamic = hasRepeat
+  let hasRepeat = allowRepeat && gradient.repeat !== undefined,
+    repeatValue = hasRepeat
       ? validateStyleNumber(
           gradientRepeatRange,
           gradient.repeat,
         )
       : undefined;
   if (hasRepeat && repeatValue === undefined) return;
-  let lastStop: Dynamic = items[length - 1];
+  let lastStop: StyleSchemaGradientStop = items[length - 1];
   repeatValue !== undefined &&
     gradient.radial !== true &&
     lastStop.pos < 100 &&
@@ -72,13 +85,13 @@ function validateStyleGradient(
           color: lastStop.color,
           pos: 100,
         }));
-  let radialCenter: Dynamic;
+  let radialCenter: { x: number; y: number } | undefined;
   if (isStyleObject(gradient.at)) {
-    let centerX: Dynamic = validateStyleNumber(
+    let centerX = validateStyleNumber(
         radialCenterRange,
         gradient.at.x,
       ),
-      centerY: Dynamic = validateStyleNumber(
+      centerY = validateStyleNumber(
         radialCenterRange,
         gradient.at.y,
       );
@@ -90,11 +103,14 @@ function validateStyleGradient(
         y: centerY,
       });
   }
-  let extent: Dynamic =
+  // extent 原样交给 includes；非字符串与原来一样不匹配。
+  let extent: string | undefined =
     StyleSchemaValuesClosestSideClosestCornerFarthestSideValues.includes(
-      gradient.extent,
+// 保持原实现：运行时值形状由上方判断或调用方保证，断言不改变行为。
+      gradient.extent as string,
     )
-      ? gradient.extent
+// 保持原实现：运行时值形状由上方判断或调用方保证，断言不改变行为。
+      ? (gradient.extent as string)
       : undefined;
   return {
     angle: value,
@@ -126,13 +142,13 @@ function validateStyleGradient(
     stops: items,
   };
 }
-function radialGradientPrefix(gradient?: Dynamic): Dynamic {
-  let value: Dynamic =
+function radialGradientPrefix(gradient: StyleSchemaGradientValue): string {
+  let value =
       StyleSchemaValuesClosestSideClosestCornerFarthestSideValues.find(
-        (extentValue?: Dynamic): Dynamic => extentValue === gradient.extent,
+        (extentValue: string): boolean => extentValue === gradient.extent,
       ),
-    at: Dynamic = gradient.at,
-    position: Dynamic =
+    at = gradient.at,
+    position =
       isStyleObject(at) &&
       typeof at.x == "number" &&
       typeof at.y == "number" &&
@@ -141,11 +157,11 @@ function radialGradientPrefix(gradient?: Dynamic): Dynamic {
         ? `at ${at.x}% ${at.y}%`
         : undefined;
   return [gradient.shape === "ellipse" ? "ellipse" : "circle", value, position]
-    .filter((filteredValue?: Dynamic): Dynamic => filteredValue !== undefined)
+    .filter((filteredValue?) => filteredValue !== undefined)
     .join(" ");
 }
-function radialGradientFunction(gradient?: Dynamic): Dynamic {
-  let value: Dynamic = radialGradientPrefix(gradient);
+function radialGradientFunction(gradient: StyleSchemaGradientValue): string {
+  let value = radialGradientPrefix(gradient);
   return value === "ellipse"
     ? "radial-gradient("
     : "radial-gradient(" + value + ", ";
@@ -161,6 +177,7 @@ export {
   gradientRepeatRange,
   validateStyleGradient,
 };
+// 保留 install（spec 例外 ③ 跨模块调用：调用其他模块的 numberRangeSpec、StyleSchemaValuesHandler）
 export function installEditorStyleSchemaGradient(): () => void {
   return () => {
     gradientAngleRange = numberRangeSpec(
@@ -179,7 +196,5 @@ export function installEditorStyleSchemaGradient(): () => void {
       2,
       2048,
     );
-    StyleSchemaGradientLimit = 2;
-    maxGradientStops = 8;
   };
 }

@@ -10,7 +10,17 @@ import {
   normalizeDegrees,
   parseTransformFunctions,
 } from "./element-transform-geometry";
-import type { Dynamic } from "../../runtime-types";
+import type {
+  AuthoredAnchors,
+  DecomposedPose,
+  EditableLine,
+  MediaCropChrome,
+  PenChrome,
+  SelectionChromeBox,
+  SelectionChromeTransform,
+  SelectionRotation,
+  TransformMember,
+} from "../../contracts/selection-chrome";
 
 interface TransformChromeOptions {
   selection(): { tids: number[]; name: string | null };
@@ -20,16 +30,21 @@ interface TransformChromeOptions {
   findTemplateInstances(id: string, name: string | null): Element[];
   isUneditableElement(element: Element): boolean;
   isRepeatedDirectiveElement(element: Element): boolean;
-  authoredPositioning(element: Element, style: CSSStyleDeclaration): Dynamic;
-  editableLine(element: Element): Dynamic;
-  penInfo(element: Element, bounds: DOMRect): Dynamic;
+  authoredPositioning(element: Element, style: CSSStyleDeclaration): AuthoredAnchors;
+  editableLine(element: Element): EditableLine | null;
+  penInfo(element: Element, bounds: DOMRect): PenChrome | null;
   isInlineBox(tag: string): boolean;
   autoDimensions(element: Element): { w: boolean; h: boolean };
   viewportScale(element: Element): number;
   parentScale(element: Element): number;
-  readGroupPreview(): Dynamic;
-  readSinglePreview(): Dynamic;
-  selectionRotation(members: Dynamic[]): Dynamic;
+  readGroupPreview(): {
+    members: TransformMember[];
+    live: SelectionRotation;
+    rotate: boolean;
+    lastDeg: number | null;
+  } | null;
+  readSinglePreview(): { el: Element; rotate?: boolean; lastDeg?: number | null } | null;
+  selectionRotation(members: TransformMember[]): SelectionRotation | null;
 }
 
 function markSelectedStroke(element: Element | null) {
@@ -39,7 +54,7 @@ function markSelectedStroke(element: Element | null) {
   if (element && !element.hasAttribute("data-dc-editor-stroke")) element.setAttribute("data-dc-editor-stroke", "");
 }
 
-function rotatedSelectionBounds(geometry: Dynamic) {
+function rotatedSelectionBounds(geometry: SelectionRotation) {
   const rotation = geometry.deg * Math.PI / 180;
   const cos = Math.abs(Math.cos(rotation));
   const sin = Math.abs(Math.sin(rotation));
@@ -52,9 +67,9 @@ function rotatedSelectionBounds(geometry: Dynamic) {
 }
 
 export function createSelectionTransformChrome(options: TransformChromeOptions) {
-  let cache: { key: string; generation: number; members: Dynamic[] } | null = null;
+  let cache: { key: string; generation: number; members: TransformMember[] } | null = null;
 
-  function rotatedElementPose(element: Element, bounds: Pick<DOMRect, "left" | "top" | "width" | "height">) {
+  function rotatedElementPose(element: Element, bounds: Pick<DOMRect, "left" | "top" | "width" | "height">): SelectionChromeBox {
     const { left, top, width, height } = bounds;
     const base = { x: left, y: top, w: width, h: height, rot: 0 };
     const transform = decomposedElementTransform(element);
@@ -68,17 +83,17 @@ export function createSelectionTransformChrome(options: TransformChromeOptions) 
     return { x: left + (width - chromeWidth) / 2, y: top + (height - chromeHeight) / 2, w: chromeWidth, h: chromeHeight, rot: transform.rot * signs.x * signs.y };
   }
 
-  function canRotate(element: HTMLElement, pose: Dynamic, style?: CSSStyleDeclaration) {
+  function canRotate(element: HTMLElement, pose: DecomposedPose | null, style?: CSSStyleDeclaration) {
     if (!pose) return false;
     const supported = element.style.transform ? !!parseTransformFunctions(element.style.transform) : !!pose.m.none;
     return supported && ((style ?? getComputedStyle(element)).display !== "inline" ||
       options.isInlineBox((element.tagName || "").toLowerCase()));
   }
 
-  function transformableMembers() {
+  function transformableMembers(): TransformMember[] | null {
     const { tids, name } = options.selection();
     if (!options.isRootComponent(name)) return null;
-    const members: Dynamic[] = [];
+    const members: TransformMember[] = [];
     const visited = new Set<Element>();
     const ancestorRestrictions = new Map<Element | null, boolean>();
     function hasRestrictedParent(element: Element) {
@@ -100,13 +115,14 @@ export function createSelectionTransformChrome(options: TransformChromeOptions) 
       const absolute = style.position === "absolute" || style.position === "fixed";
       const anchors = absolute ? options.authoredPositioning(element, style) : null;
       const importHost = element.hasAttribute("data-sc-name") || visible !== element;
-      const line = importHost ? null : options.editableLine(element);
-      const pose = importHost || line ? null : decomposedElementTransform(element);
+      const line: EditableLine | null = importHost ? null : options.editableLine(element);
+      const pose: DecomposedPose | null = importHost || line ? null : decomposedElementTransform(element);
       const blocked = members.length >= 500 || instances.length !== 1 ||
         options.isUneditableElement(element) || isDeckManagedElement(element) ||
         options.isRepeatedDirectiveElement(element) || (!!line && line.legacy) ||
         hasRestrictedParent(element);
-      const movable = !blocked && absolute && !anchors.bothX && !anchors.bothY;
+      // absolute 为真时 anchors 必有值，前一项为假时右侧不会求值。
+      const movable = !blocked && absolute && !anchors!.bothX && !anchors!.bothY;
       members.push({
         el: element, pe: visible, tid: parseInt(element.getAttribute("data-dc-tpl")!, 10), r: rect,
         cs: style, anc: anchors, sep: line, pose, deg: pose ? Math.round(pose.rot * 180 / Math.PI) : 0,
@@ -137,12 +153,12 @@ export function createSelectionTransformChrome(options: TransformChromeOptions) 
     return members;
   }
 
-  function groupChrome() {
+  function groupChrome(): SelectionChromeTransform | null {
     const preview = options.readGroupPreview();
     const members = preview ? preview.members : cachedMembers();
     if (!members) return null;
     const rotation = preview ? preview.live : options.selectionRotation(members);
-    let bounds;
+    let bounds: { x: number; y: number; w: number; h: number; box: SelectionChromeBox };
     if (rotation) {
       bounds = rotatedSelectionBounds(rotation);
     } else {
@@ -172,7 +188,7 @@ export function createSelectionTransformChrome(options: TransformChromeOptions) 
     };
   }
 
-  function mediaCropChrome(element: HTMLElement) {
+  function mediaCropChrome(element: HTMLElement): MediaCropChrome | null {
     const tag = (element.tagName || "").toLowerCase();
     if (tag !== "img" && tag !== "video") return null;
     const source = element as HTMLImageElement & HTMLVideoElement;
@@ -188,7 +204,7 @@ export function createSelectionTransformChrome(options: TransformChromeOptions) 
         (transform && (transform.mirror || Math.abs(transform.sx - transform.sy) > 1e-4 * transform.sx))) return { off: "turned" };
 
     const inset = (border: string, padding: string) => (parseFloat(border) || 0) + (parseFloat(padding) || 0);
-    const crop: Dynamic = {
+    const crop: MediaCropChrome = {
       tid: parseInt(element.getAttribute("data-dc-tpl")!, 10), w: naturalWidth, h: naturalHeight,
       inset: [
         inset(style.borderLeftWidth, style.paddingLeft) / offsetWidth,
@@ -207,7 +223,7 @@ export function createSelectionTransformChrome(options: TransformChromeOptions) 
     return crop;
   }
 
-  function selectedTransformChrome(): Dynamic {
+  function selectedTransformChrome(): SelectionChromeTransform | null {
     const { tids, name } = options.selection();
     const clearStroke = () => { markSelectedStroke(null); return null; };
     if (!tids.length || !options.canDrawHandles()) return clearStroke();
@@ -233,9 +249,11 @@ export function createSelectionTransformChrome(options: TransformChromeOptions) 
     return {
       el: element, x: bounds.left, y: bounds.top, w: bounds.width, h: bounds.height,
       box: rotatedElementPose(element, bounds),
-      media: mediaCropChrome(element),
+      // element 来自预览 DOM，媒体裁剪只对 img/video 生效。
+      media: mediaCropChrome(element as HTMLElement),
       pen,
-      rotatable: canRotate(element, pose),
+      // 同上，可旋转判断读取 HTMLElement 的内联样式。
+      rotatable: canRotate(element as HTMLElement, pose),
       deg: transform?.rotate ? transform.lastDeg : null,
       stroke: line ? {
         x1: bounds.left + line.px / line.vbW * bounds.width,

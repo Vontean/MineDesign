@@ -1,168 +1,185 @@
 /** Restored injected script; compiled as an isolated IIFE before insertion into a preview. */
-import type { Dynamic } from "../runtime-types";
-(function (this: Dynamic, ..._scriptArgs: Dynamic[]): Dynamic {
-  var STORAGE_KEY_PREFIX: Dynamic = "page:";
-  var createMemoryStorage: Dynamic = function (
-    this: Dynamic,
-    ..._createMemoryArgs: Dynamic[]
-  ): Dynamic {
-    var entries: Dynamic = (Object as Dynamic).create(null);
+/** 存储后端只用到这几项能力；原生 Storage 与内存兜底都满足。 */
+interface StorageBackend {
+  readonly length: number;
+  key(index: number): string | null;
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+}
+/** 命名空间内的存储视图：与 Storage 的读取接口一致，另带 clear。 */
+interface ScopedStorage {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+  key(index: number): string | null;
+  readonly length: number;
+  clear(): void;
+  [name: string]: unknown;
+}
+(function (this: unknown, ..._scriptArgs: unknown[]): void {
+  var STORAGE_KEY_PREFIX = "page:";
+  var createMemoryStorage = function (
+    this: unknown,
+    ..._createMemoryArgs: unknown[]
+  ): StorageBackend {
+    var entries: Record<string, string> = Object.create(null);
     return {
       getItem: function (
-        this: Dynamic,
-        key?: Dynamic,
-        ..._getItemArgs: Dynamic[]
-      ): Dynamic {
+        this: unknown,
+        key: string,
+        ..._getItemArgs: unknown[]
+      ): string | null {
         return key in entries ? entries[key] : null;
       },
       setItem: function (
-        this: Dynamic,
-        key?: Dynamic,
-        itemValue?: Dynamic,
-        ..._setItemArgs: Dynamic[]
-      ): Dynamic {
+        this: unknown,
+        key: string,
+        itemValue: string,
+        ..._setItemArgs: unknown[]
+      ): void {
         entries[key] = String(itemValue);
       },
       removeItem: function (
-        this: Dynamic,
-        key?: Dynamic,
-        ..._removeItemArgs: Dynamic[]
-      ): Dynamic {
+        this: unknown,
+        key: string,
+        ..._removeItemArgs: unknown[]
+      ): void {
         delete entries[key];
       },
       key: function (
-        this: Dynamic,
-        index?: Dynamic,
-        ..._keyArgs: Dynamic[]
-      ): Dynamic {
-        var keys: Dynamic = (Object as Dynamic).keys(entries);
+        this: unknown,
+        index: number,
+        ..._keyArgs: unknown[]
+      ): string | null {
+        var keys = Object.keys(entries);
         index = Math.floor(Number(index)) || 0;
         return index >= 0 && index < keys.length ? keys[index] : null;
       },
-      get length(): Dynamic {
-        return (Object as Dynamic).keys(entries).length;
+      get length(): number {
+        return Object.keys(entries).length;
       },
     };
   };
-  var scopeStorage: Dynamic = function (
-    this: Dynamic,
-    storage?: Dynamic,
-    ..._scopeArgs: Dynamic[]
-  ): Dynamic {
-    var listScopedKeys: Dynamic = function (
-      this: Dynamic,
-      ..._listArgs: Dynamic[]
-    ): Dynamic {
-      var scopedKeys: Dynamic = [];
+  var scopeStorage = function (
+    this: unknown,
+    storage: StorageBackend,
+    ..._scopeArgs: unknown[]
+  ): ScopedStorage {
+    var listScopedKeys = function (
+      this: unknown,
+      ..._listArgs: unknown[]
+    ): string[] {
+      var scopedKeys: string[] = [];
       // MineDesign: restorer fix — read the scoped storage `n` (`real` in the original script); the restored code read
       // `length.length` / `length.key` off the loop bound, which is undefined, so listing an artboard's keys threw.
       for (
-        var index: Dynamic = 0, length: Dynamic = storage.length;
+        var index = 0, length = storage.length;
         index < length;
         index++
       ) {
-        var key: Dynamic = storage.key(index);
+        var key = storage.key(index);
         if (key !== null && key.indexOf(STORAGE_KEY_PREFIX) === 0)
           scopedKeys.push(key.slice(STORAGE_KEY_PREFIX.length));
       }
       return scopedKeys;
     };
-    var scopedStorage: Dynamic = {
+    var scopedStorage: ScopedStorage = {
       getItem: function (
-        this: Dynamic,
-        key?: Dynamic,
-        ..._getItemArgs: Dynamic[]
-      ): Dynamic {
+        this: unknown,
+        key: string,
+        ..._getItemArgs: unknown[]
+      ): string | null {
         return storage.getItem(STORAGE_KEY_PREFIX + String(key));
       },
       setItem: function (
-        this: Dynamic,
-        key?: Dynamic,
-        itemValue?: Dynamic,
-        ..._setItemArgs: Dynamic[]
-      ): Dynamic {
+        this: unknown,
+        key: string,
+        itemValue: string,
+        ..._setItemArgs: unknown[]
+      ): void {
         storage.setItem(STORAGE_KEY_PREFIX + String(key), String(itemValue));
       },
       removeItem: function (
-        this: Dynamic,
-        key?: Dynamic,
-        ..._removeItemArgs: Dynamic[]
-      ): Dynamic {
+        this: unknown,
+        key: string,
+        ..._removeItemArgs: unknown[]
+      ): void {
         storage.removeItem(STORAGE_KEY_PREFIX + String(key));
       },
       clear: function (
-        this: Dynamic,
-        ..._clearArgs: Dynamic[]
-      ): Dynamic {
+        this: unknown,
+        ..._clearArgs: unknown[]
+      ): void {
         listScopedKeys().forEach(function (
-          this: Dynamic,
-          key?: Dynamic,
-          ..._eachKeyArgs: Dynamic[]
-        ): Dynamic {
+          this: unknown,
+          key: string,
+          ..._eachKeyArgs: unknown[]
+        ): void {
           storage.removeItem(STORAGE_KEY_PREFIX + key);
         });
       },
       key: function (
-        this: Dynamic,
-        index?: Dynamic,
-        ..._keyArgs: Dynamic[]
-      ): Dynamic {
-        var keys: Dynamic = listScopedKeys();
+        this: unknown,
+        index: number,
+        ..._keyArgs: unknown[]
+      ): string | null {
+        var keys = listScopedKeys();
         index = Math.floor(Number(index)) || 0;
         return index >= 0 && index < keys.length ? keys[index] : null;
       },
-      get length(): Dynamic {
+      get length(): number {
         return listScopedKeys().length;
       },
     };
     if (typeof Proxy !== "function") return scopedStorage;
-    var isStoredKey: Dynamic = function (
-      this: Dynamic,
-      property?: Dynamic,
-      ..._predicateArgs: Dynamic[]
-    ): Dynamic {
+    var isStoredKey = function (
+      this: unknown,
+      property: string,
+      ..._predicateArgs: unknown[]
+    ): boolean {
       return (
         typeof property === "string" && !(property in scopedStorage) && property !== "length"
       );
     };
-    return new Proxy(scopedStorage, {
+    return new Proxy<ScopedStorage>(scopedStorage, {
       get: function (
-        this: Dynamic,
-        _target?: Dynamic,
-        property?: Dynamic,
-        ..._getArgs: Dynamic[]
-      ): Dynamic {
+        this: unknown,
+        _target: ScopedStorage,
+        property: string,
+        ..._getArgs: unknown[]
+      ): unknown {
         if (property === "length") return listScopedKeys().length;
         if (property in scopedStorage) return scopedStorage[property];
         if (!isStoredKey(property)) return undefined;
-        var storedValue: Dynamic = storage.getItem(STORAGE_KEY_PREFIX + property);
+        var storedValue = storage.getItem(STORAGE_KEY_PREFIX + property);
         return storedValue === null ? undefined : storedValue;
       },
       set: function (
-        this: Dynamic,
-        _target?: Dynamic,
-        property?: Dynamic,
-        itemValue?: Dynamic,
-        ..._setArgs: Dynamic[]
-      ): Dynamic {
+        this: unknown,
+        _target: ScopedStorage,
+        property: string,
+        itemValue: string,
+        ..._setArgs: unknown[]
+      ): boolean {
         if (isStoredKey(property)) storage.setItem(STORAGE_KEY_PREFIX + property, String(itemValue));
         return true;
       },
       deleteProperty: function (
-        this: Dynamic,
-        _target?: Dynamic,
-        property?: Dynamic,
-        ..._deleteArgs: Dynamic[]
-      ): Dynamic {
+        this: unknown,
+        _target: ScopedStorage,
+        property: string,
+        ..._deleteArgs: unknown[]
+      ): boolean {
         if (isStoredKey(property)) storage.removeItem(STORAGE_KEY_PREFIX + property);
         return true;
       },
       has: function (
-        this: Dynamic,
-        _target?: Dynamic,
-        property?: Dynamic,
-        ..._hasArgs: Dynamic[]
-      ): Dynamic {
+        this: unknown,
+        _target: ScopedStorage,
+        property: string,
+        ..._hasArgs: unknown[]
+      ): boolean {
         return (
           property in scopedStorage ||
           property === "length" ||
@@ -170,19 +187,19 @@ import type { Dynamic } from "../runtime-types";
         );
       },
       ownKeys: function (
-        this: Dynamic,
-        ..._ownKeysArgs: Dynamic[]
-      ): Dynamic {
+        this: unknown,
+        ..._ownKeysArgs: unknown[]
+      ): string[] {
         return listScopedKeys();
       },
       getOwnPropertyDescriptor: function (
-        this: Dynamic,
-        _target?: Dynamic,
-        property?: Dynamic,
-        ..._descriptorArgs: Dynamic[]
-      ): Dynamic {
+        this: unknown,
+        _target: ScopedStorage,
+        property: string,
+        ..._descriptorArgs: unknown[]
+      ): PropertyDescriptor | undefined {
         if (!isStoredKey(property)) return undefined;
-        var storedValue: Dynamic = storage.getItem(STORAGE_KEY_PREFIX + property);
+        var storedValue = storage.getItem(STORAGE_KEY_PREFIX + property);
         return storedValue === null
           ? undefined
           : {
@@ -194,45 +211,46 @@ import type { Dynamic } from "../runtime-types";
       },
     });
   };
-  var nativeStorageByKind: Dynamic = {};
-  var scopedStorageByKind: Dynamic = {};
+  var nativeStorageByKind: Record<string, StorageBackend> = {};
+  var scopedStorageByKind: Record<string, ScopedStorage> = {};
   ["localStorage", "sessionStorage"].forEach(function (
-    this: Dynamic,
-    storageKind?: Dynamic,
-    ..._storageKindArgs: Dynamic[]
-  ): Dynamic {
-    var storage: Dynamic = null;
+    this: unknown,
+    storageKind: string,
+    ..._storageKindArgs: unknown[]
+  ): void {
+    var storage: StorageBackend | null = null;
     try {
-      storage = (window as Dynamic)[storageKind];
-    } catch (value_e: Dynamic) {
+      storage = window[storageKind];
+    } catch (value_e: unknown) {
       storage = null;
     }
     if (!storage || typeof storage.getItem !== "function") storage = createMemoryStorage();
     nativeStorageByKind[storageKind] = storage;
     scopedStorageByKind[storageKind] = scopeStorage(storage);
     try {
-      (Object as Dynamic).defineProperty(window, storageKind, {
+      Object.defineProperty(window, storageKind, {
         value: scopedStorageByKind[storageKind],
         configurable: true,
       });
-    } catch (value_e: Dynamic) {}
+    } catch (value_e: unknown) {}
   });
   /* 'storage' events, the same view: a write to the namespace (another artboard, another tab) reaches the page's listeners
    * with its own key and the scoped store as storageArea; anything else on this origin (the editor's stash and prefs, a key
    * outside the namespace) is not the page's and does not reach them. Registered first and capturing, so it runs before any
    * listener the page adds, onstorage included. */
   try {
-    (window as Dynamic).addEventListener(
+    // 运行时保证：storage 事件由浏览器派发，回调收到的就是 StorageEvent。
+    window.addEventListener(
       "storage",
       function (
-        this: Dynamic,
-        event?: Dynamic,
-        ..._eventArgs: Dynamic[]
-      ): Dynamic {
+        this: unknown,
+        event: StorageEvent,
+        ..._eventArgs: unknown[]
+      ): void {
         if (!event.isTrusted)
           return; /* one the page dispatched itself (a same-window sync idiom): its own traffic, already in its own terms */
-        var key: Dynamic = event.key;
-        var scopedStorage: Dynamic =
+        var key = event.key;
+        var scopedStorage: ScopedStorage | null =
           event.storageArea === nativeStorageByKind.localStorage
             ? scopedStorageByKind.localStorage
             : event.storageArea === nativeStorageByKind.sessionStorage
@@ -244,7 +262,7 @@ import type { Dynamic } from "../runtime-types";
         ) {
           /* a namespace key, or a whole-store clear (null): the page's, in its terms */
           try {
-            (Object as Dynamic).defineProperties(event, {
+            Object.defineProperties(event, {
               key: {
                 value: key === null ? null : key.slice(STORAGE_KEY_PREFIX.length),
                 configurable: true,
@@ -254,14 +272,15 @@ import type { Dynamic } from "../runtime-types";
                 configurable: true,
               },
             });
-          } catch (value_x: Dynamic) {
+          } catch (value_x: unknown) {
             event.stopImmediatePropagation();
           }
           return;
         }
         event.stopImmediatePropagation();
-      },
+        // 监听函数按 StorageEvent 声明，注册 storage 事件时作为 EventListener 传入。
+      } as EventListener,
       true,
     );
-  } catch (value_e: Dynamic) {}
+  } catch (value_e: unknown) {}
 })();

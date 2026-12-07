@@ -1,38 +1,44 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
+import type {
+  DesignSystemProjectConfig,
+  DesignSystemRecord,
+  DesignSystemTokensBundle,
+  InstalledDesignSystem,
+} from "../contracts/design-system";
 import { DesignSystemPathsConstant, maxDisplayTextLength, maxArtifactTextLength, strictControlCharPattern, titleControlCharPattern, maxTokensFileBytes, designSystemProjectPrefix, isDesignSystemNamespace } from "./paths";
 
-const normalizeDisplayText: Dynamic = (
-  text?: string,
-  maxLength?: Dynamic,
-  forbiddenPattern: Dynamic = strictControlCharPattern,
-): Dynamic =>
+const normalizeDisplayText = (
+  text: unknown,
+  maxLength: number,
+  forbiddenPattern: RegExp = strictControlCharPattern,
+): string | undefined =>
   typeof text == "string" &&
   text.trim() !== "" &&
   text.length <= maxLength &&
   !forbiddenPattern.test(text)
     ? text.trim()
     : undefined;
-function parseInstalledDesignSystems(projectConfig?: Dynamic): Dynamic {
-  let rawSystems: Dynamic = projectConfig?.designSystems,
-    systemList: Dynamic = Array.isArray(rawSystems)
+function parseInstalledDesignSystems(
+  projectConfig?: DesignSystemProjectConfig,
+): InstalledDesignSystem[] {
+  let rawSystems = projectConfig?.designSystems,
+    systemList: unknown[] = Array.isArray(rawSystems)
       ? rawSystems
       : typeof rawSystems == "object" && rawSystems !== null
         ? Object.values(rawSystems)
         : [],
-    entries: Dynamic = new Map();
-  for (let rawSystem of systemList as Dynamic) {
+    entries: Map<string, InstalledDesignSystem> = new Map();
+  for (let rawSystem of systemList) {
     if (typeof rawSystem != "object" || rawSystem === null || Array.isArray(rawSystem))
       continue;
-    let record: Dynamic = rawSystem,
-      title: Dynamic = normalizeDisplayText(
+    // 上一行已确认 rawSystem 是非空对象，可按安装记录字段读取。
+    let record: DesignSystemRecord = rawSystem,
+      title = normalizeDisplayText(
         record.title,
         maxDisplayTextLength,
         titleControlCharPattern,
       ),
-      artifact: Dynamic = normalizeDisplayText(
+      artifact = normalizeDisplayText(
         record.artifact,
         maxArtifactTextLength,
       );
@@ -58,17 +64,17 @@ function parseInstalledDesignSystems(projectConfig?: Dynamic): Dynamic {
   }
   return [...entries.values()].slice(0, DesignSystemPathsConstant);
 }
-function designSystemTokensPath(namespaceId?: Dynamic): Dynamic {
+function designSystemTokensPath(namespaceId: string): string {
   return designSystemProjectPrefix(namespaceId) + "tokens.json";
 }
 function readInstalledDesignSystemTokens(
-  projectConfig?: Dynamic,
-  readFileText?: Dynamic,
-  carriedTokens?: Dynamic,
-): Dynamic {
-  let items: Dynamic = [];
-  for (let system of parseInstalledDesignSystems(projectConfig) as Dynamic) {
-    let tokensText: Dynamic = readFileText(designSystemTokensPath(system.namespace));
+  projectConfig: DesignSystemProjectConfig | undefined,
+  readFileText: (path: string) => string | undefined,
+  carriedTokens?: unknown,
+): DesignSystemTokensBundle | undefined {
+  let items: Array<{ title: string; tokens: unknown }> = [];
+  for (let system of parseInstalledDesignSystems(projectConfig)) {
+    let tokensText = readFileText(designSystemTokensPath(system.namespace));
     if (
       !(
         tokensText === undefined ||
@@ -76,7 +82,7 @@ function readInstalledDesignSystemTokens(
       )
     )
       try {
-        let parsedTokens: Dynamic = JSON.parse(tokensText);
+        let parsedTokens: unknown = JSON.parse(tokensText);
         typeof parsedTokens == "object" &&
           parsedTokens !== null &&
           items.push({
@@ -88,11 +94,13 @@ function readInstalledDesignSystemTokens(
       }
   }
   if (items.length === 0) return;
-  let carriedConfig: Dynamic =
-      typeof carriedTokens == "object" && carriedTokens !== null ? carriedTokens : {},
-    callback: Dynamic = (candidate?: Dynamic): Dynamic =>
+  // 上一行已确认 carriedTokens 是非空对象，可按字段读取。
+  let carriedConfig = (
+      typeof carriedTokens == "object" && carriedTokens !== null ? carriedTokens : {}
+    ) as { systems?: unknown; color?: unknown; type?: unknown },
+    callback = (candidate: unknown): boolean =>
       typeof candidate == "object" && candidate !== null,
-    carriedSystems: Dynamic = Array.isArray(carriedConfig.systems)
+    carriedSystems: Array<{ title?: unknown; tokens?: unknown }> | undefined = Array.isArray(carriedConfig.systems)
       ? carriedConfig.systems
       : carriedConfig.systems === undefined &&
           (callback(carriedConfig.color) || callback(carriedConfig.type))
@@ -102,11 +110,11 @@ function readInstalledDesignSystemTokens(
             },
           ]
         : undefined,
-    remainingCarriedSystems: Dynamic = Array.isArray(carriedSystems)
+    remainingCarriedSystems: Array<{ title?: unknown; tokens?: unknown }> = Array.isArray(carriedSystems)
       ? carriedSystems.filter(
-          (carriedSystem?: Dynamic): Dynamic =>
+          (carriedSystem: { title?: unknown }): boolean =>
             !items.some(
-              (installedItem?: Dynamic): Dynamic => installedItem.title === carriedSystem?.title,
+              (installedItem: { title: string }): boolean => installedItem.title === carriedSystem?.title,
             ),
         )
       : [];

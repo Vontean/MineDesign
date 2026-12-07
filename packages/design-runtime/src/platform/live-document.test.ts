@@ -1,13 +1,5 @@
-import { beforeAll, describe, expect, it } from 'vitest';
-import { installPlatformDocumentValues } from './document-values';
-import { installPlatformEditCount } from './edit-count';
-import { createLiveDocument, installPlatformLiveDocument } from './live-document';
-
-beforeAll(() => {
-  installPlatformDocumentValues()();
-  installPlatformLiveDocument()();
-  installPlatformEditCount()();
-});
+import { describe, expect, it } from 'vitest';
+import { createLiveDocument } from './live-document';
 
 type Change = { type: 'added' | 'modified' | 'removed'; path: string; data?: Record<string, unknown> };
 interface Subscription {

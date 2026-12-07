@@ -1,32 +1,31 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type { OutlineEntry } from "../../contracts/editor-model";
+import type { OutlineArtboards, OutlineRow } from "../../contracts/outline";
 
-const OutlineTreeHandler: Dynamic = (fileKey: string): Dynamic => `ab:${fileKey}`;
-const outlineObjectRowKey: Dynamic = (objectId?: Dynamic): Dynamic => `ob:${objectId}`;
-const outlineElementRowKey: Dynamic = (fileKey?: string, tid?: Dynamic): Dynamic =>
+const OutlineTreeHandler = (fileKey: string): string => `ab:${fileKey}`;
+const outlineObjectRowKey = (objectId?: string): string => `ob:${objectId}`;
+const outlineElementRowKey = (fileKey?: string | null, tid?: number): string =>
   `el:${fileKey ?? ""}:${tid}`;
-const OutlineTreeMatches: Dynamic = (): Dynamic =>
+const OutlineTreeMatches = (): boolean =>
   typeof matchMedia == "function" &&
   matchMedia("(prefers-reduced-motion: reduce)").matches;
 function flattenOutlineRows(
-  focusedTree?: Dynamic,
-  outlineState?: Dynamic,
-  getOpenTids?: Dynamic,
-): Dynamic {
-  let items: Dynamic = [],
-    callback: Dynamic = (
-      nodes?: Dynamic,
-      level?: Dynamic,
-      parentKey?: Dynamic,
-      fileKey?: Dynamic,
-    ): Dynamic => {
-      let openTids: Dynamic = getOpenTids(fileKey);
-      for (let node of nodes as Dynamic) {
-        let rowKey: Dynamic = outlineElementRowKey(fileKey, node.tid),
-          isExpandable: Dynamic = node.children.length > 0,
-          isOpen: Dynamic = isExpandable && openTids.has(node.tid);
+  focusedTree: OutlineEntry[],
+  outlineState: OutlineArtboards | null | undefined,
+  getOpenTids: (fileKey: string | null) => Set<number>,
+): OutlineRow[] {
+  let items: OutlineRow[] = [],
+    callback = (
+      nodes: OutlineEntry[],
+      level: number,
+      parentKey: string | null,
+      fileKey: string | null,
+    ): void => {
+      let openTids = getOpenTids(fileKey);
+      for (let node of nodes) {
+        let rowKey = outlineElementRowKey(fileKey, node.tid),
+          isExpandable = node.children.length > 0,
+          isOpen = isExpandable && openTids.has(node.tid);
         items.push({
           key: rowKey,
           level: level,
@@ -43,7 +42,7 @@ function flattenOutlineRows(
     callback(focusedTree, 1, null, null);
     return items;
   }
-  for (let value of outlineState.objects as Dynamic)
+  for (let value of outlineState.objects)
     items.push({
       key: outlineObjectRowKey(value.id),
       level: 1,
@@ -54,12 +53,12 @@ function flattenOutlineRows(
       expandable: false,
       open: false,
     });
-  for (let value of outlineState.rows as Dynamic) {
-    let fileTree: Dynamic =
+  for (let value of outlineState.rows) {
+    let fileTree: OutlineEntry[] =
         value.file === outlineState.focused ? focusedTree : outlineState.trees[value.file],
-      hasChildren: Dynamic = fileTree != null && fileTree.length > 0,
-      isFileOpen: Dynamic = hasChildren && outlineState.open.has(value.file),
-      fileRowKey: Dynamic = OutlineTreeHandler(value.file);
+      hasChildren = fileTree != null && fileTree.length > 0,
+      isFileOpen = hasChildren && outlineState.open.has(value.file),
+      fileRowKey = OutlineTreeHandler(value.file);
     items.push({
       key: fileRowKey,
       level: 1,
@@ -74,14 +73,15 @@ function flattenOutlineRows(
   return items;
 }
 function scrollOutlineRowIntoView(
-  scroller?: Dynamic,
-  row?: Dynamic,
-  shouldSmoothScroll: Dynamic = false,
-): Dynamic {
+  scroller: HTMLElement | null,
+  row: Element | null | undefined,
+  shouldSmoothScroll: boolean = false,
+): boolean {
   if (!scroller) return false;
-  let rowBounds: Dynamic = row.getBoundingClientRect(),
-    scrollerBounds: Dynamic = scroller.getBoundingClientRect(),
-    value: Dynamic =
+  // 运行时保证：调用方只在拿到目标行时滚动；缺失时与原来一样抛错。
+  let rowBounds = row!.getBoundingClientRect(),
+    scrollerBounds = scroller.getBoundingClientRect(),
+    value =
       rowBounds.top < scrollerBounds.top
         ? rowBounds.top - scrollerBounds.top
         : rowBounds.bottom > scrollerBounds.bottom
@@ -97,17 +97,17 @@ function scrollOutlineRowIntoView(
         : (scroller.scrollTop += value),
       true);
 }
-function outlineAncestorMap(nodes?: Dynamic): Dynamic {
-  let entries: Dynamic = new Map(),
-    callback: Dynamic = (node?: Dynamic, ancestors?: Dynamic): Dynamic => {
+function outlineAncestorMap(nodes: OutlineEntry[]): Map<number, number[]> {
+  let entries = new Map<number, number[]>(),
+    callback = (node: OutlineEntry, ancestors: number[]): void => {
       entries.set(node.tid, ancestors);
-      for (let value of node.children as Dynamic)
+      for (let value of node.children)
         callback(value, [...ancestors, node.tid]);
     };
-  for (let value of nodes as Dynamic) callback(value, []);
+  for (let value of nodes) callback(value, []);
   return entries;
 }
-function isOutlineRowTarget(element: Element): Dynamic {
+function isOutlineRowTarget(element: Element): boolean {
   return (
     element.closest('[data-testid="dc-outline"] [role="treeitem"]') != null &&
     element.closest("button, input") == null

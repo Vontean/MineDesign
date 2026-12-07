@@ -1,37 +1,58 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type { Point } from "../../contracts/geometry";
+import type {
+  VectorAnchor,
+  VectorBounds,
+  VectorContour,
+  VectorControlPoints,
+  VectorPath,
+  VectorPathBounds,
+  VectorPointSelection,
+  VectorSegment,
+} from "../../contracts/vector";
 import { fitPenCurve, flattenCubicPath } from "../geometry/pen";
 
-var VectorPathParsingCosValue: Dynamic;
-var quadraticToCubic: Dynamic;
+const VectorPathParsingCosValue: number = Math.cos((6 * Math.PI) / 180);
+const quadraticToCubic = (
+  startPoint: Point,
+  endPoint: Point,
+  controlPoint: Point,
+): VectorControlPoints => ({
+  c1: {
+    x: startPoint.x + (2 / 3) * (endPoint.x - startPoint.x),
+    y: startPoint.y + (2 / 3) * (endPoint.y - startPoint.y),
+  },
+  c2: {
+    x: controlPoint.x + (2 / 3) * (endPoint.x - controlPoint.x),
+    y: controlPoint.y + (2 / 3) * (endPoint.y - controlPoint.y),
+  },
+});
 function parseVectorPath(
-  pathData?: Dynamic,
-  transform?: Dynamic,
-  curveTolerance?: Dynamic,
-): Dynamic {
-  let callback: Dynamic = (
-      xCoordinate?: Dynamic,
-      yCoordinate?: Dynamic,
-    ): Dynamic => ({
+  pathData: string,
+  transform: { ox: number; oy: number; sx: number; sy: number },
+  curveTolerance: number,
+): VectorPath {
+  let callback = (
+      xCoordinate: number,
+      yCoordinate: number,
+    ): Point => ({
       x: transform.ox + xCoordinate * transform.sx,
       y: transform.oy + yCoordinate * transform.sy,
     }),
-    items: Dynamic = [],
-    contourAnchors: Dynamic = [],
-    pendingCurvePoints: Dynamic = [],
-    flushCurve: Dynamic = (): Dynamic => {
+    items: VectorContour[] = [],
+    contourAnchors: VectorAnchor[] = [],
+    pendingCurvePoints: Point[] = [],
+    flushCurve = (): void => {
       if (pendingCurvePoints.length < 2) return void (pendingCurvePoints = []);
-      let value: Dynamic =
+      let value =
         pendingCurvePoints.length >= 3
           ? fitPenCurve(
-              pendingCurvePoints.map((point?: Dynamic): Dynamic => [point.x, point.y]),
+              pendingCurvePoints.map((point: Point): [number, number] => [point.x, point.y]),
               curveTolerance,
             )
           : null;
       if (value && value.length > 4)
-        for (let count: Dynamic = 2; count + 5 < value.length; count += 6)
+        for (let count = 2; count + 5 < value.length; count += 6)
           contourAnchors.push({
             x: value[count + 4],
             y: value[count + 5],
@@ -48,7 +69,7 @@ function parseVectorPath(
             },
           });
       else
-        for (let anchor of pendingCurvePoints.slice(1) as Dynamic)
+        for (let anchor of pendingCurvePoints.slice(1))
           contourAnchors.push({
             x: anchor.x,
             y: anchor.y,
@@ -58,8 +79,8 @@ function parseVectorPath(
           });
       pendingCurvePoints = [];
     };
-  for (let value of (pathData.match(/[MLC][^MLC]*/g) ?? []) as Dynamic) {
-    let commandValues: Dynamic = (
+  for (let value of (pathData.match(/[MLC][^MLC]*/g) ?? [])) {
+    let commandValues = (
       value.slice(1).match(/-?\d+(?:\.\d+)?/g) ?? []
     ).map(Number);
     if (value[0] === "M" && commandValues.length >= 2) {
@@ -69,7 +90,7 @@ function parseVectorPath(
           anchors: contourAnchors,
           closed: false,
         });
-      let movePoint: Dynamic = callback(commandValues[0], commandValues[1]);
+      let movePoint = callback(commandValues[0], commandValues[1]);
       contourAnchors = [
         {
           x: movePoint.x,
@@ -93,13 +114,13 @@ function parseVectorPath(
         pendingCurvePoints.push(callback(commandValues[0], commandValues[1]));
       } else if (value[0] === "C" && commandValues.length >= 6) {
         flushCurve();
-        let curveEndPoint: Dynamic = callback(commandValues[4], commandValues[5]),
-          lastAnchor: Dynamic = contourAnchors[contourAnchors.length - 1],
-          [controlPoint1, controlPoint2]: Dynamic = [
+        let curveEndPoint = callback(commandValues[4], commandValues[5]),
+          lastAnchor = contourAnchors[contourAnchors.length - 1],
+          [controlPoint1, controlPoint2]: [Point, Point] = [
             callback(commandValues[0], commandValues[1]),
             callback(commandValues[2], commandValues[3]),
           ],
-          isNearLastAnchor: Dynamic = (point?: Dynamic): Dynamic =>
+          isNearLastAnchor = (point: Point): boolean =>
             (point.x - lastAnchor.x) ** 2 + (point.y - lastAnchor.y) ** 2 < 0.25;
         if (
           contourAnchors.length > 1 &&
@@ -126,40 +147,43 @@ function parseVectorPath(
       anchors: contourAnchors,
       closed: false,
     });
-  for (let value of items as Dynamic)
+  for (let value of items)
     value.anchors.forEach(
-      (anchor?: Dynamic, anchorIndex?: Dynamic): Dynamic =>
+      (anchor: VectorAnchor, anchorIndex: number) =>
         (anchor.tangent = inferVectorTangentKind(value.anchors, anchorIndex)),
     );
   return {
     contours: items,
   };
 }
-function inferVectorTangentKind(anchors?: Dynamic, anchorIndex?: Dynamic): Dynamic {
-  let value: Dynamic = anchors[anchorIndex],
-    nextAnchor: Dynamic = anchors[anchorIndex + 1];
+function inferVectorTangentKind(
+  anchors: VectorAnchor[],
+  anchorIndex: number,
+): "corner" | "smooth" {
+  let value = anchors[anchorIndex],
+    nextAnchor = anchors[anchorIndex + 1];
   if (value.seg.kind !== "cubic" || !nextAnchor || nextAnchor.seg.kind !== "cubic")
     return "corner";
-  let [items, incomingX, outgoingX, outgoingY]: Dynamic = [
+  let [items, incomingX, outgoingX, outgoingY] = [
       value.x - value.seg.c2.x,
       value.y - value.seg.c2.y,
       nextAnchor.seg.c1.x - value.x,
       nextAnchor.seg.c1.y - value.y,
     ],
-    directionMagnitude: Dynamic = Math.hypot(items, incomingX) * Math.hypot(outgoingX, outgoingY);
+    directionMagnitude = Math.hypot(items, incomingX) * Math.hypot(outgoingX, outgoingY);
   return directionMagnitude > 0 &&
     (items * outgoingX + incomingX * outgoingY) / directionMagnitude >= VectorPathParsingCosValue
     ? "smooth"
     : "corner";
 }
-function vectorControlBounds(vectorPath?: Dynamic): Dynamic {
-  let [items, minY, maxX, maxY]: Dynamic = [
+function vectorControlBounds(vectorPath: VectorPath): VectorBounds | null {
+  let [items, minY, maxX, maxY] = [
       1 / 0,
       1 / 0,
       -1 / 0,
       -1 / 0,
     ],
-    callback: Dynamic = (controlPoint?: Dynamic): Dynamic => {
+    callback = (controlPoint: Point): void => {
       [items, minY, maxX, maxY] = [
         Math.min(items, controlPoint.x),
         Math.min(minY, controlPoint.y),
@@ -167,8 +191,8 @@ function vectorControlBounds(vectorPath?: Dynamic): Dynamic {
         Math.max(maxY, controlPoint.y),
       ];
     };
-  for (let value of vectorPath.contours as Dynamic)
-    value.anchors.forEach((anchor?: Dynamic, anchorIndex?: Dynamic): Dynamic => {
+  for (let value of vectorPath.contours)
+    value.anchors.forEach((anchor: VectorAnchor, anchorIndex: number) => {
       callback(anchor);
       anchorIndex > 0 &&
         anchor.seg.kind === "cubic" &&
@@ -185,23 +209,23 @@ function vectorControlBounds(vectorPath?: Dynamic): Dynamic {
       };
 }
 function serializeVectorPathBounds(
-  vectorPath?: Dynamic,
-  precision?: Dynamic,
-  includeBounds: Dynamic = true,
-): Dynamic {
-  let value: Dynamic = includeBounds ? vectorAnchorBounds(vectorPath) : null,
-    callback: Dynamic = (point?: Dynamic): Dynamic =>
+  vectorPath: VectorPath,
+  precision: number,
+  includeBounds = true,
+): VectorPathBounds | null {
+  let value = includeBounds ? vectorAnchorBounds(vectorPath) : null,
+    callback = (point: Point): boolean =>
       !includeBounds ||
       (value !== null &&
         point.x >= value.x0 - 0.5 &&
         point.x <= value.x1 + 0.5 &&
         point.y >= value.y0 - 0.5 &&
         point.y <= value.y1 + 0.5),
-    state: Dynamic = {
-      contours: vectorPath.contours.map((contour?: Dynamic): Dynamic => {
-        let items: Dynamic = [];
-        for (let anchor of contour.anchors as Dynamic) {
-          let previousAnchor: Dynamic = items[items.length - 1];
+    state: VectorPath = {
+      contours: vectorPath.contours.map((contour: VectorContour): VectorContour => {
+        let items: VectorAnchor[] = [];
+        for (let anchor of contour.anchors) {
+          let previousAnchor = items[items.length - 1];
           if (
             anchor.seg.kind !== "cubic" ||
             !previousAnchor ||
@@ -220,7 +244,7 @@ function serializeVectorPathBounds(
             );
             continue;
           }
-          let flattenedCurve: Dynamic = flattenCubicPath([
+          let flattenedCurve = flattenCubicPath([
             previousAnchor.x,
             previousAnchor.y,
             anchor.seg.c1.x,
@@ -230,7 +254,7 @@ function serializeVectorPathBounds(
             anchor.x,
             anchor.y,
           ]);
-          for (let count: Dynamic = 2; count + 5 < flattenedCurve.length; count += 6)
+          for (let count = 2; count + 5 < flattenedCurve.length; count += 6)
             items.push({
               x: flattenedCurve[count + 4],
               y: flattenedCurve[count + 5],
@@ -253,22 +277,22 @@ function serializeVectorPathBounds(
         };
       }),
     },
-    controlBounds: Dynamic = vectorControlBounds(state);
+    controlBounds = vectorControlBounds(state);
   if (controlBounds === null) return null;
-  let precisionFactor: Dynamic = 10 ** precision,
-    roundCoordinate: Dynamic = (coordinate?: Dynamic): Dynamic =>
+  let precisionFactor = 10 ** precision,
+    roundCoordinate = (coordinate: number): number =>
       Math.round(coordinate * precisionFactor) / precisionFactor,
-    formatCoordinate: Dynamic = (coordinate?: Dynamic): Dynamic => {
-      let formattedValue: Dynamic = roundCoordinate(coordinate).toFixed(precision);
+    formatCoordinate = (coordinate: number): string => {
+      let formattedValue = roundCoordinate(coordinate).toFixed(precision);
       formattedValue.indexOf(".") >= 0 && (formattedValue = formattedValue.replace(/\.?0+$/, ""));
       return formattedValue === "-0" ? "0" : formattedValue;
     },
-    formatPoint: Dynamic = (point?: Dynamic): Dynamic =>
+    formatPoint = (point: Point): string =>
       formatCoordinate(point.x - controlBounds.x0) + " " + formatCoordinate(point.y - controlBounds.y0),
-    text: Dynamic = "";
-  for (let contour of state.contours as Dynamic)
+    text = "";
+  for (let contour of state.contours)
     contour.anchors.forEach(
-      (anchor?: Dynamic, anchorIndex?: Dynamic): Dynamic => {
+      (anchor: VectorAnchor, anchorIndex: number) => {
         text +=
           anchorIndex === 0
             ? (text === "" ? "M" : " M") + formatPoint(anchor)
@@ -290,14 +314,14 @@ function serializeVectorPathBounds(
     d: text,
   };
 }
-function vectorAnchorBounds(vectorPath?: Dynamic): Dynamic {
-  let [items, minY, maxX, maxY]: Dynamic = [
+function vectorAnchorBounds(vectorPath: VectorPath): VectorBounds | null {
+  let [items, minY, maxX, maxY] = [
       1 / 0,
       1 / 0,
       -1 / 0,
       -1 / 0,
     ],
-    callback: Dynamic = (xCoordinate?: Dynamic, yCoordinate?: Dynamic): Dynamic => {
+    callback = (xCoordinate: number, yCoordinate: number): void => {
       [items, minY, maxX, maxY] = [
         Math.min(items, xCoordinate),
         Math.min(minY, yCoordinate),
@@ -305,18 +329,18 @@ function vectorAnchorBounds(vectorPath?: Dynamic): Dynamic {
         Math.max(maxY, yCoordinate),
       ];
     };
-  for (let value of vectorPath.contours as Dynamic)
-    value.anchors.forEach((anchor?: Dynamic, anchorIndex?: Dynamic): Dynamic => {
+  for (let value of vectorPath.contours)
+    value.anchors.forEach((anchor: VectorAnchor, anchorIndex: number) => {
       callback(anchor.x, anchor.y);
-      let previousAnchor: Dynamic = value.anchors[anchorIndex - 1];
+      let previousAnchor = value.anchors[anchorIndex - 1];
       if (!previousAnchor || anchor.seg.kind === "line") return;
-      let { c1: controlPoint1, c2: controlPoint2 }: Dynamic =
+      let { c1: controlPoint1, c2: controlPoint2 }: VectorControlPoints =
         anchor.seg.kind === "cubic"
           ? anchor.seg
           : quadraticToCubic(previousAnchor, anchor.seg.c, anchor);
-      for (let count: Dynamic = 1; count < 16; count++) {
-        let curveProgress: Dynamic = count / 16,
-          remainingProgress: Dynamic = 1 - curveProgress;
+      for (let count = 1; count < 16; count++) {
+        let curveProgress = count / 16,
+          remainingProgress = 1 - curveProgress;
         callback(
           remainingProgress * remainingProgress * remainingProgress * previousAnchor.x +
             3 * remainingProgress * remainingProgress * curveProgress * controlPoint1.x +
@@ -339,19 +363,19 @@ function vectorAnchorBounds(vectorPath?: Dynamic): Dynamic {
       };
 }
 function deleteVectorAnchorKeepingCurve(
-  vectorPath?: Dynamic,
-  anchorSelection?: Dynamic,
-): Dynamic {
-  let value: Dynamic = vectorPath.contours[anchorSelection.contour];
+  vectorPath: VectorPath,
+  anchorSelection: VectorPointSelection,
+): VectorPath | null {
+  let value = vectorPath.contours[anchorSelection.contour];
   if (!value || !value.anchors[anchorSelection.anchor]) return vectorPath;
-  let anchors: Dynamic = value.anchors.slice(),
-    anchor: Dynamic = anchorSelection.anchor,
-    removedAnchor: Dynamic = anchors[anchor],
-    followingAnchor: Dynamic = anchors[anchor + 1];
+  let anchors: VectorAnchor[] = value.anchors.slice(),
+    anchor = anchorSelection.anchor,
+    removedAnchor = anchors[anchor],
+    followingAnchor = anchors[anchor + 1];
   anchors.splice(anchor, 1);
   if (anchors.length < 2) {
-    let remainingContours: Dynamic = vectorPath.contours.filter(
-      (contour?: Dynamic, contourIndex?: Dynamic): Dynamic =>
+    let remainingContours = vectorPath.contours.filter(
+      (contour: VectorContour, contourIndex: number) =>
         contourIndex !== anchorSelection.contour,
     );
     return remainingContours.length === 0
@@ -368,14 +392,14 @@ function deleteVectorAnchorKeepingCurve(
       },
     };
   else if (followingAnchor) {
-    let incomingControl: Dynamic =
+    let incomingControl: Point =
         removedAnchor.seg.kind === "cubic"
           ? removedAnchor.seg.c1
           : {
               x: anchors[anchor - 1].x,
               y: anchors[anchor - 1].y,
             },
-      outgoingControl: Dynamic =
+      outgoingControl: Point =
         followingAnchor.seg.kind === "cubic"
           ? followingAnchor.seg.c2
           : {
@@ -396,7 +420,7 @@ function deleteVectorAnchorKeepingCurve(
             },
     };
   }
-  let updatedContours: Dynamic = vectorPath.contours.slice();
+  let updatedContours = vectorPath.contours.slice();
   updatedContours[anchorSelection.contour] = {
     ...value,
     anchors: anchors,
@@ -405,14 +429,17 @@ function deleteVectorAnchorKeepingCurve(
     contours: updatedContours,
   };
 }
-function mapVectorPath(vectorPath?: Dynamic, transformPoint?: Dynamic): Dynamic {
+function mapVectorPath(
+  vectorPath: VectorPath,
+  transformPoint: (point: Point) => Point,
+): VectorPath {
   return {
     contours: vectorPath.contours.map(
-      (contour?: Dynamic): Dynamic => ({
+      (contour: VectorContour): VectorContour => ({
         closed: contour.closed,
-        anchors: contour.anchors.map((anchor?: Dynamic): Dynamic => {
-          let value: Dynamic = transformPoint(anchor),
-            mappedSegment: Dynamic =
+        anchors: contour.anchors.map((anchor: VectorAnchor): VectorAnchor => {
+          let value = transformPoint(anchor),
+            mappedSegment: VectorSegment =
               anchor.seg.kind === "cubic"
                 ? {
                     kind: "cubic",
@@ -436,21 +463,21 @@ function mapVectorPath(vectorPath?: Dynamic, transformPoint?: Dynamic): Dynamic 
     ),
   };
 }
-function serializeVectorPath(vectorPath?: Dynamic, precision?: Dynamic): Dynamic {
-  let value: Dynamic = 10 ** precision,
-    callback: Dynamic = (coordinate?: Dynamic): Dynamic => {
-      let formattedCoordinate: Dynamic = (Math.round(coordinate * value) / value).toFixed(
+function serializeVectorPath(vectorPath: VectorPath, precision: number): string {
+  let value = 10 ** precision,
+    callback = (coordinate: number): string => {
+      let formattedCoordinate = (Math.round(coordinate * value) / value).toFixed(
         precision,
       );
       formattedCoordinate.indexOf(".") >= 0 && (formattedCoordinate = formattedCoordinate.replace(/\.?0+$/, ""));
       return formattedCoordinate === "-0" ? "0" : formattedCoordinate;
     },
-    formatPoint: Dynamic = (point?: Dynamic): Dynamic =>
+    formatPoint = (point: Point): string =>
       callback(point.x) + " " + callback(point.y),
-    text: Dynamic = "";
-  for (let contour of vectorPath.contours as Dynamic)
+    text = "";
+  for (let contour of vectorPath.contours)
     contour.anchors.forEach(
-      (anchor?: Dynamic, anchorIndex?: Dynamic): Dynamic => {
+      (anchor: VectorAnchor, anchorIndex: number) => {
         text +=
           anchorIndex === 0
             ? (text === "" ? "M" : " M") + formatPoint(anchor)
@@ -480,22 +507,3 @@ export {
   vectorControlBounds,
   VectorPathParsingCosValue,
 };
-export function installEditorVectorPathParsing(): () => void {
-  return () => {
-    VectorPathParsingCosValue = Math.cos((6 * Math.PI) / 180);
-    quadraticToCubic = (
-      startPoint?: Dynamic,
-      endPoint?: Dynamic,
-      controlPoint?: Dynamic,
-    ): Dynamic => ({
-      c1: {
-        x: startPoint.x + (2 / 3) * (endPoint.x - startPoint.x),
-        y: startPoint.y + (2 / 3) * (endPoint.y - startPoint.y),
-      },
-      c2: {
-        x: controlPoint.x + (2 / 3) * (endPoint.x - controlPoint.x),
-        y: controlPoint.y + (2 / 3) * (endPoint.y - controlPoint.y),
-      },
-    });
-  };
-}

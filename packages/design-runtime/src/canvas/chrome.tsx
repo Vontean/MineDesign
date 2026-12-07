@@ -1,9 +1,15 @@
 import { useUiLocale } from '../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
+import type {
+  ComponentType,
+  FocusEvent as ReactFocusEvent,
+  MouseEvent as ReactMouseEvent,
+  PointerEvent as ReactPointerEvent,
+  ReactElement,
+  ReactNode,
+  RefObject,
+} from "react";
 import { MeasurementOverlay } from "./measurements";
 import { distanceBetweenRects } from "./preview-mounting";
 import { useViewport, useViewportStore } from "./viewport-store";
@@ -18,28 +24,81 @@ import { toolbarOverlayHeight } from "../editor/toolbar/layout";
 import { reactDomVectorToolState, vectorToolStateReact as React } from "../editor/vector/tool-state";
 import { CdsIsland } from "../platform/cds-island";
 import { SelectionQuickActions } from "../properties/selection-quick-actions";
+import type { SelectionQuickActionsProps } from "../properties/selection-quick-actions";
+import type { GapGuide } from "../editor/geometry/canvas-snapping";
+import type { SnapGuide } from "../editor/geometry/snapping";
+import type { ChromeMeasure } from "./frame-payloads";
+import type { Point, Rectangle, Size } from "../contracts/geometry";
 import type { Artboard } from "../contracts/canvas";
 
-var canvasHandleLabelSize: Dynamic;
-var maxCanvasOverlayZIndex: Dynamic;
-var PositionedSelectionQuickActions: Dynamic;
-var artboardHeaderTextClass: Dynamic;
-var artboardHeaderButtonClass: Dynamic;
-var hideProblemAtNarrowHeaderClass: Dynamic;
-var hideTweaksAtNarrowHeaderClass: Dynamic;
-var hideDownloadAtNarrowHeaderClass: Dynamic;
-var ArtboardHeaderActions: Dynamic;
+/** 画板标题栏操作按钮的属性；回调都由画布传入。 */
+interface ArtboardHeaderActionsProps {
+  file: string;
+  title: string;
+  inert: boolean;
+  editable: boolean;
+  tweaks: boolean;
+  tweaksOpen: boolean;
+  play: "play" | "edit" | "stop" | null;
+  expand: boolean;
+  download: boolean;
+  exportDisabledReason: string | null | undefined;
+  problem: ReactNode;
+  onShowProblems(file: string): void;
+  exportOpen: boolean;
+  exportItems: ReactNode;
+  onToggleTweaks(file: string): void;
+  onPlay(file: string): void;
+  onExpand(file: string): void;
+  onExportOpenChange(file: string, open: boolean): void;
+}
+
+/** 画板标题栏浮层的测量结果。 */
+interface PopoverMeasurement {
+  w: number;
+  h: number;
+  pw: number;
+  inset: number;
+}
+
+/** 画板表情层是否显示所需的输入位。 */
+interface ArtboardFaceOverlayState {
+  live: boolean;
+  blocked: boolean;
+  frameless: boolean;
+  focused: boolean;
+  selected: boolean;
+  playing: boolean;
+  fullWindow: boolean;
+}
+
+const canvasHandleLabelSize: Size = {
+  w: 92,
+  h: 28,
+};
+const maxCanvasOverlayZIndex: number = 1e5;
+var PositionedSelectionQuickActions: ComponentType<SelectionQuickActionsProps>;
+const artboardHeaderTextClass: string = "text-inherit";
+const artboardHeaderButtonClass: string = "shrink-0 " + artboardHeaderTextClass;
+const hideProblemAtNarrowHeaderClass: string = "@max-[12.125rem]/hdr:hidden";
+const hideTweaksAtNarrowHeaderClass: string = "@max-[10.5rem]/hdr:hidden";
+const hideDownloadAtNarrowHeaderClass: string = "@max-[8.75rem]/hdr:hidden";
+var ArtboardHeaderActions: ComponentType<ArtboardHeaderActionsProps>;
 function ConditionalPortal({
   on: on,
   to: to,
   children: children,
-}: Dynamic): Dynamic {
+}: {
+  on: boolean;
+  to: Element | DocumentFragment | null;
+  children: ReactNode;
+}): ReactNode {
   return on
     ? to && (0, reactDomVectorToolState.createPortal)(children, to)
     : children;
 }
-function RunWhenSeen({ seen: seen, then: then }: Dynamic): Dynamic {
-  (0, React.useEffect)((): Dynamic => {
+function RunWhenSeen({ seen: seen, then: then }: { seen: boolean; then: () => void }): null {
+  (0, React.useEffect)((): void => {
     seen && then();
   });
   return null;
@@ -48,11 +107,15 @@ function CanvasRectVisibility({
   rect: rect,
   surfaceRef: surfaceRef,
   children: children,
-}: Dynamic): Dynamic {
-  let viewportStore: Dynamic = useViewportStore(),
-    isRectVisible: Dynamic = (): Dynamic => {
-      let viewport: Dynamic = viewportStore.get(),
-        current: Dynamic = surfaceRef.current;
+}: {
+  rect: Rectangle;
+  surfaceRef: RefObject<HTMLElement | null>;
+  children: (isVisible: boolean) => ReactNode;
+}): ReactNode {
+  let viewportStore = useViewportStore(),
+    isRectVisible = (): boolean => {
+      let viewport = viewportStore.get(),
+        current = surfaceRef.current;
       return (
         distanceBetweenRects(rect, {
           x: viewport.x,
@@ -70,9 +133,9 @@ function CanvasRectVisibility({
     ),
   );
 }
-function CanvasSnapGuides({ guides: guides }: Dynamic): Dynamic {
+function CanvasSnapGuides({ guides: guides }: { guides: readonly SnapGuide[] }): ReactElement {
   useUiLocale();
-  let viewport: Dynamic = useViewport();
+  let viewport = useViewport();
   return (
     <div
       data-testid={"mega-snap-guides"}
@@ -82,7 +145,7 @@ function CanvasSnapGuides({ guides: guides }: Dynamic): Dynamic {
       <AlignmentGuides
         scale={1}
         guides={guides.map(
-          (guide?: Dynamic): Dynamic => ({
+          (guide: SnapGuide): { axis: "x" | "y"; pos: number } => ({
             axis: guide.axis,
             pos:
               (guide.pos - (guide.axis === "x" ? viewport.x : viewport.y)) *
@@ -93,18 +156,18 @@ function CanvasSnapGuides({ guides: guides }: Dynamic): Dynamic {
     </div>
   );
 }
-function CanvasGapGuides({ gaps: gaps }: Dynamic): Dynamic {
+function CanvasGapGuides({ gaps: gaps }: { gaps: readonly GapGuide[] }): ReactElement {
   useUiLocale();
-  let viewport: Dynamic = useViewport(),
-    toScreenX: Dynamic = (worldX?: Dynamic): Dynamic =>
+  let viewport = useViewport(),
+    toScreenX = (worldX: number): number =>
       (worldX - viewport.x) * viewport.scale,
-    toScreenY: Dynamic = (worldY?: Dynamic): Dynamic =>
+    toScreenY = (worldY: number): number =>
       (worldY - viewport.y) * viewport.scale,
-    measurement: Dynamic = {
+    measurement: ChromeMeasure = {
       lines: [],
       labels: [],
     };
-  for (let gap of gaps as Dynamic)
+  for (let gap of gaps)
     gap.axis === "x"
       ? (measurement.lines.push({
           x1: toScreenX(gap.from),
@@ -146,25 +209,34 @@ function CanvasAnchoredPopover({
   dy: dy2 = 0,
   belowSheet: belowSheet,
   children: children,
-}: Dynamic): Dynamic {
+}: {
+  x: number;
+  y: number;
+  dy?: number;
+  belowSheet: boolean;
+  children: (anchorPosition: string) => ReactNode;
+}): ReactElement {
   useUiLocale();
-  let viewport: Dynamic = useViewport(),
-    screenX: Dynamic = (x - viewport.x) * viewport.scale,
-    screenY: Dynamic = Math.max(40, (y - viewport.y) * viewport.scale + dy2),
-    popoverRef: Dynamic = (0, React.useRef)(null),
-    [measuredSize, setMeasuredSize]: Dynamic = (0, React.useState)(
+  let viewport = useViewport(),
+    screenX = (x - viewport.x) * viewport.scale,
+    screenY = Math.max(40, (y - viewport.y) * viewport.scale + dy2),
+    popoverRef: RefObject<HTMLDivElement | null> = (0, React.useRef)(null),
+    [measuredSize, setMeasuredSize]: [
+      PopoverMeasurement | null,
+      (update: PopoverMeasurement | null | ((previous: PopoverMeasurement | null) => PopoverMeasurement | null)) => void,
+    ] = (0, React.useState)<PopoverMeasurement | null>(
       null,
     );
-  (0, React.useLayoutEffect)((): Dynamic => {
-    let current: Dynamic = popoverRef.current;
+  (0, React.useLayoutEffect)((): (() => void) | undefined => {
+    let current = popoverRef.current;
     if (!current) return;
-    let callback: Dynamic = (): Dynamic => {
-      let bounds: Dynamic = current.getBoundingClientRect(),
-        parentWidth: Dynamic =
-          current.offsetParent?.clientWidth ?? (window as Dynamic).innerWidth,
-        toolbarInset: Dynamic = toolbarOverlayHeight(current);
+    let callback = (): void => {
+      let bounds = current.getBoundingClientRect(),
+        parentWidth: number =
+          current.offsetParent?.clientWidth ?? window.innerWidth,
+        toolbarInset = toolbarOverlayHeight(current);
       setMeasuredSize(
-        (previousSize?: Dynamic): Dynamic =>
+        (previousSize: PopoverMeasurement | null): PopoverMeasurement =>
           previousSize &&
           Math.abs(previousSize.w - bounds.width) < 0.5 &&
           Math.abs(previousSize.h - bounds.height) < 0.5 &&
@@ -180,10 +252,10 @@ function CanvasAnchoredPopover({
       );
     };
     callback();
-    let observer: Dynamic = new ResizeObserver(callback);
+    let observer = new ResizeObserver(callback);
     observer.observe(current);
     current.offsetParent && observer.observe(current.offsetParent);
-    return (): Dynamic => observer.disconnect();
+    return (): void => observer.disconnect();
   }, []);
   return (
     <div
@@ -215,10 +287,10 @@ function CanvasAnchoredPopover({
   );
 }
 function artboardContentBox(
-  artboard?: Dynamic,
-  fullscreenBox?: Dynamic,
-  rowHeight?: Dynamic,
-): Dynamic {
+  artboard: Artboard,
+  fullscreenBox: Size | null | undefined,
+  rowHeight: number,
+): { top: number; w: number; h: number } {
   return fullscreenBox
     ? {
         top: rowHeight,
@@ -232,18 +304,18 @@ function artboardContentBox(
       };
 }
 function focusedArtboardContentRect(
-  artboards?: Dynamic,
-  focusedFile?: Dynamic,
-  fullscreenBox?: Dynamic,
-): Dynamic {
-  let focusedArtboard: Dynamic =
+  artboards: readonly Artboard[],
+  focusedFile: string | null,
+  fullscreenBox: Size | null | undefined,
+): (Rectangle & { file: string }) | null {
+  let focusedArtboard: Artboard | undefined =
     focusedFile == null
       ? undefined
       : artboards.find(
-          (artboard: Artboard): Dynamic => artboard.file === focusedFile,
+          (artboard: Artboard): boolean => artboard.file === focusedFile,
         );
   if (!focusedArtboard || !fullscreenBox) return null;
-  let contentBox: Dynamic = artboardContentBox(
+  let contentBox = artboardContentBox(
     focusedArtboard,
     fullscreenBox,
     0,
@@ -257,17 +329,17 @@ function focusedArtboardContentRect(
   };
 }
 function commentPointWithinVisibleContent(
-  point?: Dynamic,
-  board?: Dynamic,
-  visibleContent?: Dynamic,
-): Dynamic {
-  let clamp: Dynamic = (
-      coordinate?: Dynamic,
-      min?: Dynamic,
-      max?: Dynamic,
-    ): Dynamic => Math.max(min, Math.min(max, coordinate)),
-    insetX: Dynamic = Math.min(8, visibleContent.w / 2),
-    insetY: Dynamic = Math.min(8, visibleContent.h / 2);
+  point: Point,
+  board: Artboard,
+  visibleContent: Rectangle,
+): { px: number; py: number } {
+  let clamp = (
+      coordinate: number,
+      min: number,
+      max: number,
+    ): number => Math.max(min, Math.min(max, coordinate)),
+    insetX = Math.min(8, visibleContent.w / 2),
+    insetY = Math.min(8, visibleContent.h / 2);
   return {
     px: clamp(
       clamp(
@@ -289,7 +361,16 @@ function commentPointWithinVisibleContent(
     ),
   };
 }
-function ArtboardNoticeAnchor(props?: Dynamic): Dynamic {
+/** 画板提示的锚点属性；提示浮层按画板位置贴在标题下方。 */
+interface ArtboardNoticeAnchorProps {
+  x: number;
+  y: number;
+  w: number;
+  inert: boolean;
+  stamp: (element: HTMLDivElement | null) => void;
+  children: ReactNode;
+}
+function ArtboardNoticeAnchor(props: ArtboardNoticeAnchorProps): ReactElement {
   useUiLocale();
   return (
     <div
@@ -310,7 +391,15 @@ function ArtboardNoticeAnchor(props?: Dynamic): Dynamic {
     </div>
   );
 }
-function ArtboardNoticePlane(props?: Dynamic): Dynamic {
+/** 画板提示浮层的属性；full 为真时贴在画板底部。 */
+interface ArtboardNoticePlaneProps {
+  w: number;
+  full: boolean;
+  inert: boolean;
+  stamp: (element: HTMLDivElement | null) => void;
+  children: ReactNode;
+}
+function ArtboardNoticePlane(props: ArtboardNoticePlaneProps): ReactElement {
   useUiLocale();
   return (
     <div
@@ -334,7 +423,15 @@ function ArtboardNoticePlane(props?: Dynamic): Dynamic {
     </div>
   );
 }
-function ArtboardOverlayPlane(props?: Dynamic): Dynamic {
+/** 画板覆盖层的属性；全窗口时 overlay 收到内容框尺寸。 */
+interface ArtboardOverlayPlaneProps {
+  a: Artboard;
+  fullscreenFile: string | null;
+  fullscreenBox: Size | null;
+  rowH: number;
+  overlay: (file: string, box: Size | null) => ReactNode;
+}
+function ArtboardOverlayPlane(props: ArtboardOverlayPlaneProps): ReactElement | null {
   useUiLocale();
   if (props.fullscreenFile == null)
     return (
@@ -343,7 +440,7 @@ function ArtboardOverlayPlane(props?: Dynamic): Dynamic {
       </div>
     );
   if (props.fullscreenFile !== props.a.file) return null;
-  let contentBox: Dynamic = artboardContentBox(
+  let contentBox = artboardContentBox(
     props.a,
     props.fullscreenBox,
     props.rowH,
@@ -365,7 +462,7 @@ function ArtboardOverlayPlane(props?: Dynamic): Dynamic {
     </div>
   );
 }
-function shouldShowArtboardFaceOverlay(faceState?: Dynamic): Dynamic {
+function shouldShowArtboardFaceOverlay(faceState: ArtboardFaceOverlayState): boolean {
   return (
     faceState.live &&
     !faceState.blocked &&
@@ -400,36 +497,27 @@ export {
   RunWhenSeen,
   shouldShowArtboardFaceOverlay,
 };
+// 保留 install（spec 例外 ④ 宿主 API：访问宿主 API document；并调用 uiMessage、joinClassNames 等、读取 React、SelectionQuickActions 等）
 export function installCanvasChrome(): () => void {
   return () => {
-    canvasHandleLabelSize = {
-      w: 92,
-      h: 28,
-    };
-    maxCanvasOverlayZIndex = 1e5;
     PositionedSelectionQuickActions = (0, React.memo)(
-      function ({ at: at, ...props }: Dynamic): Dynamic {
+      function ({ at: at, ...props }: SelectionQuickActionsProps): ReactElement {
         return <SelectionQuickActions {...props} />;
       },
     );
-    artboardHeaderTextClass = "text-inherit";
-    artboardHeaderButtonClass = "shrink-0 " + artboardHeaderTextClass;
-    hideProblemAtNarrowHeaderClass = "@max-[12.125rem]/hdr:hidden";
-    hideTweaksAtNarrowHeaderClass = "@max-[10.5rem]/hdr:hidden";
-    hideDownloadAtNarrowHeaderClass = "@max-[8.75rem]/hdr:hidden";
     ArtboardHeaderActions = (0, React.memo)(function (
-      props?: Dynamic,
-    ): Dynamic {
-      let { file: artboardFile, title: artboardTitle }: Dynamic = props,
-        containerRef: Dynamic = (0, React.useRef)(null),
-        focusedElementRef: Dynamic = (0, React.useRef)(null);
-      (0, React.useLayoutEffect)((): Dynamic => {
-        let current: Dynamic = focusedElementRef.current;
+      props: ArtboardHeaderActionsProps,
+    ): ReactElement {
+      let { file: artboardFile, title: artboardTitle }: ArtboardHeaderActionsProps = props,
+        containerRef: RefObject<HTMLDivElement | null> = (0, React.useRef)(null),
+        focusedElementRef: RefObject<Element | null> = (0, React.useRef)(null);
+      (0, React.useLayoutEffect)((): void => {
+        let current = focusedElementRef.current;
         !current ||
           current.isConnected ||
           ((focusedElementRef.current = null),
-          (document as Dynamic).activeElement === (document as Dynamic).body &&
-            containerRef.current?.querySelector('[data-mega-chrome="play"]')?.focus({
+          document.activeElement === document.body &&
+            containerRef.current?.querySelector<HTMLElement>('[data-mega-chrome="play"]')?.focus({
               preventScroll: true,
             }));
       }, [props.play]);
@@ -437,23 +525,24 @@ export function installCanvasChrome(): () => void {
         <div
           ref={containerRef}
           className={"ml-auto flex shrink-0 items-center gap-1.5"}
-          onFocusCapture={(event?: Dynamic): Dynamic => {
+          onFocusCapture={(event: ReactFocusEvent<HTMLDivElement>): void => {
             focusedElementRef.current =
-              event.target.closest(
+              // 运行时保证：DOM 焦点事件的 target 是元素节点。
+              (event.target as Element).closest(
                 '[data-mega-chrome="play"], [role="menu"]',
               ) != null
-                ? event.target
+                ? (event.target as Element)
                 : null;
           }}
-          onBlurCapture={(): Dynamic => {
+          onBlurCapture={(): void => {
             focusedElementRef.current = null;
           }}
           aria-hidden={props.inert ? true : undefined}
-          onPointerDown={(event?: Dynamic): Dynamic =>
+          onPointerDown={(event: ReactPointerEvent<HTMLDivElement>): void =>
             event.stopPropagation()
           }
-          onClick={(event?: Dynamic): Dynamic => event.stopPropagation()}
-          onDoubleClick={(event?: Dynamic): Dynamic =>
+          onClick={(event: ReactMouseEvent<HTMLDivElement>): void => event.stopPropagation()}
+          onDoubleClick={(event: ReactMouseEvent<HTMLDivElement>): void =>
             event.stopPropagation()
           }
         >
@@ -475,7 +564,7 @@ export function installCanvasChrome(): () => void {
                   "shrink-0 text-danger",
                   props.play != null && hideProblemAtNarrowHeaderClass,
                 )}
-                onClick={(): Dynamic => props.onShowProblems(artboardFile)}
+                onClick={(): void => props.onShowProblems(artboardFile)}
               />)}
             {props.tweaks && (<DisabledReasonTooltip
                 wrapperClassName={
@@ -502,12 +591,12 @@ export function installCanvasChrome(): () => void {
                   disabled={!props.editable}
                   icon={<Icon name={"Filter"} size={"sm"} />}
                   className={artboardHeaderButtonClass}
-                  onClick={(): Dynamic => props.onToggleTweaks(artboardFile)}
+                  onClick={(): void => props.onToggleTweaks(artboardFile)}
                 />
               </DisabledReasonTooltip>)}
             {props.download && (<MenuMenuAssignValue.Root
                 open={props.exportOpen}
-                onOpenChange={(isOpen?: Dynamic): Dynamic =>
+                onOpenChange={(isOpen: boolean): void =>
                   props.onExportOpenChange(artboardFile, isOpen)
                 }
               >
@@ -556,7 +645,7 @@ export function installCanvasChrome(): () => void {
                 tooltip={uiMessage("canvas.chrome.openFullWindow")}
                 icon={<Icon name={"Expand"} size={"sm"} />}
                 className={artboardHeaderButtonClass}
-                onClick={(): Dynamic => props.onExpand(artboardFile)}
+                onClick={(): void => props.onExpand(artboardFile)}
               />)}
             {props.play === "play" && (<MenuMenuAssignValue.Root>
                 <MenuMenuAssignValue.Trigger
@@ -582,11 +671,11 @@ export function installCanvasChrome(): () => void {
                   {renderMenuItems([
                     {
                       get label() { return uiMessage("canvas.chrome.playOnCanvas"); },
-                      onSelect: (): Dynamic => props.onPlay(artboardFile),
+                      onSelect: (): void => props.onPlay(artboardFile),
                     },
                     {
                       get label() { return uiMessage("canvas.chrome.playFullScreen"); },
-                      onSelect: (): Dynamic => props.onExpand(artboardFile),
+                      onSelect: (): void => props.onExpand(artboardFile),
                     },
                   ])}
                 </MenuMenuAssignValue.Popup>
@@ -610,7 +699,7 @@ export function installCanvasChrome(): () => void {
                   />
                 }
                 className={artboardHeaderButtonClass}
-                onClick={(): Dynamic => props.onPlay(artboardFile)}
+                onClick={(): void => props.onPlay(artboardFile)}
               />)}
           </CdsIsland>
         </div>

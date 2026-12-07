@@ -1,6 +1,11 @@
 import { consumeKey, handlePickerHostShortcut } from "./keyboard-shortcuts";
 import { handleTextEditKey } from "./text-edit-keys";
-import type { Dynamic } from "../../runtime-types";
+
+/** 键盘只读取会话的编辑框与导入目标，其余字段由文本编辑会话自行维护。 */
+interface ActiveTextEdit {
+  el: HTMLElement | SVGElement;
+  importTarget?: unknown;
+}
 
 interface KeyGestureState {
   dragging: boolean;
@@ -17,7 +22,7 @@ interface KeyboardState extends KeyGestureState {
   readOnly: boolean;
   interacting: boolean;
   waitingAfterTextDetach: boolean;
-  textEdit: Dynamic;
+  textEdit: ActiveTextEdit | null;
   textPartSelected: boolean;
   selectionCount: number;
   penPathPreview: boolean;
@@ -28,11 +33,11 @@ interface PickerKeyboardOptions {
   commentsEnabled: boolean;
   isEnabled(): boolean;
   readState(): KeyboardState;
-  readTextEdit(): Dynamic;
+  readTextEdit(): ActiveTextEdit | null;
   setMeasurementEnabled(enabled: boolean): void;
   setDeepPickingEnabled(enabled: boolean): void;
   updateDragModifiers(alt: boolean, control: boolean, meta: boolean): void;
-  finishDetachedTextEdit(session: Dynamic): void;
+  finishDetachedTextEdit(session: ActiveTextEdit): void;
   finishDetachedSvgEdit(): boolean;
   finishTextEdit(): void;
   clearTextDetachWait(): void;
@@ -46,7 +51,7 @@ interface PickerKeyboardOptions {
   openSelectionMenu(): void;
   prepareCopyOrCut(): void;
   schedulePasteFallback(): void;
-  emit(message: Dynamic): void;
+  emit(message: object): void;
 }
 
 export function createPickerKeyboard(options: PickerKeyboardOptions) {

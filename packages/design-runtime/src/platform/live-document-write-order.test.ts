@@ -1,11 +1,7 @@
-import { beforeAll, describe, expect, it } from 'vitest';
-import { DELETE_DOCUMENT, installPlatformDocumentValues } from './document-values';
+import { describe, expect, it } from 'vitest';
+import { DELETE_DOCUMENT } from './document-values';
 import type { PathState } from './live-document-effective';
 import { markDueWrites, selectNextWrite } from './live-document-write-order';
-
-beforeAll(() => {
-  installPlatformDocumentValues()();
-});
 
 function pathState(fields: Partial<PathState> = {}): PathState {
   return {

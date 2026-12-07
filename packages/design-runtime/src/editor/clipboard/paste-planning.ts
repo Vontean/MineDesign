@@ -1,7 +1,4 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { ClipboardAnnotationsGetLength, isNoteOrTitleAnnotation, ClipboardAnnotationsLimit } from "./annotations";
 import { ClipboardArtboardsEncode, ClipboardArtboardsTextEncoder } from "./artboards";
 import { parseClipboardAssets } from "./assets";
@@ -10,14 +7,37 @@ import { clipboardPictureEntries, normalizeClipboardPictureCss, parseAnnotationC
 import { ClipboardStateHandler } from "./state";
 import { noteRichTextCost } from "../notes/blocks";
 import { defaultDocumentFileBytes as fileSizeLimit, serializeCanvasMetadata } from "../../platform/file-content";
+import type { CanvasAnnotation } from "../../contracts/canvas";
+import type { ClipboardNotePlacement, ClipboardPicturePlacement } from "../../contracts/clipboard";
 
-const ClipboardPastePlanningResolvedValue: Dynamic = 128 * 1024;
-const ClipboardPastePlanningLimit: Dynamic = 1e4;
-const ClipboardPastePlanningConstant: Dynamic = 3;
-const ClipboardPastePlanningKind: Dynamic = (specs?: Dynamic): Dynamic => {
-  let textLength: Dynamic = 0,
-    richTextCost: Dynamic = 0;
-  for (let spec of specs as Dynamic)
+interface ClipboardAnnotationPastePlan {
+  land: ClipboardNotePlacement[];
+  plain: number;
+  notesOut: number;
+  pictures: ClipboardNotePlacement[];
+  plainPictures: Set<string>;
+}
+interface ClipboardPicturePasteInfo {
+  carried: ClipboardPicturePlacement[];
+  assets: Map<string, string>;
+  said(specs: CanvasAnnotation[], landed: ClipboardNotePlacement[], failed: number): string;
+}
+interface ClipboardAnnotationPasteResult {
+  land: ClipboardNotePlacement[] | null;
+  say: string;
+  error?: boolean;
+  pictures?: ClipboardPicturePasteInfo;
+}
+
+const ClipboardPastePlanningResolvedValue = 128 * 1024;
+const ClipboardPastePlanningLimit = 1e4;
+const ClipboardPastePlanningConstant = 3;
+const ClipboardPastePlanningKind = (
+  specs: (CanvasAnnotation | { kind: string })[],
+): boolean => {
+  let textLength: number = 0,
+    richTextCost: number = 0;
+  for (let spec of specs)
     if (
       ((textLength +=
         ClipboardAnnotationsGetLength(spec) *
@@ -30,19 +50,26 @@ const ClipboardPastePlanningKind: Dynamic = (specs?: Dynamic): Dynamic => {
       return true;
   return false;
 };
-const ClipboardPastePlanningHandler: Dynamic = (payload?: Dynamic): Dynamic =>
-  ClipboardStateHandler(payload?.stayed) > 0;
-const ClipboardPastePlanningIsArray: Dynamic = (payload?: Dynamic): Dynamic =>
+const ClipboardPastePlanningHandler = (payload: unknown): boolean =>
+  // 上面的参数是未知剪贴板载荷，按 stayed 字段读取；非对象时取不到字段。
+  ClipboardStateHandler((payload as { stayed?: unknown } | null)?.stayed) > 0;
+const ClipboardPastePlanningIsArray = (payload: unknown): boolean =>
   typeof payload == "object" &&
   payload !== null &&
-  Array.isArray(payload.annotations) &&
-  payload.annotations.length > 0;
-const ClipboardPastePlanningAnnotations: Dynamic = (
-  metadata?: Dynamic,
-  extraAnnotations?: Dynamic,
-  reservedBytes: Dynamic = 0,
-): Dynamic => {
-  let serialized: Dynamic = serializeCanvasMetadata({
+  // 上面的 typeof 与非 null 判断已保证这里有 annotations 字段可读。
+  Array.isArray((payload as { annotations?: unknown }).annotations) &&
+  (payload as { annotations: unknown[] }).annotations.length > 0;
+// 返回值是被序列化元数据的体积判断结果；external-paste 的 fitsLimit 回调按布尔读取。
+const ClipboardPastePlanningAnnotations: (
+  metadata: Parameters<typeof serializeCanvasMetadata>[0],
+  extraAnnotations: CanvasAnnotation[],
+  reservedBytes?: number,
+) => boolean = (
+  metadata: Parameters<typeof serializeCanvasMetadata>[0],
+  extraAnnotations: CanvasAnnotation[],
+  reservedBytes: number = 0,
+): boolean => {
+  let serialized = serializeCanvasMetadata({
     ...metadata,
     annotations: [...(metadata.annotations ?? []), ...extraAnnotations],
   });
@@ -53,21 +80,21 @@ const ClipboardPastePlanningAnnotations: Dynamic = (
   );
 };
 function buildAnnotationPaste(
-  items?: Dynamic,
-  pictureMode?: Dynamic,
-  pictures: Dynamic = [],
-): Dynamic {
-  let normalizedPictures: Dynamic = pictures.map(
-      (picture?: Dynamic): Dynamic =>
+  items: ClipboardNotePlacement[],
+  pictureMode: boolean,
+  pictures: ClipboardNotePlacement[] = [],
+): ClipboardAnnotationPastePlan {
+  let normalizedPictures = pictures.map(
+      (picture) =>
         normalizeClipboardPictureCss(picture, pictureMode),
     ),
-    carriedPictures: Dynamic = normalizedPictures.map(
-      (normalized?: Dynamic): Dynamic => normalized.picture,
+    carriedPictures = normalizedPictures.map(
+      (normalized) => normalized.picture,
     ),
-    plainPictureIds: Dynamic = new Set(
+    plainPictureIds: Set<string> = new Set(
       normalizedPictures
-        .filter((normalized?: Dynamic): Dynamic => normalized.plain)
-        .map((normalized?: Dynamic): Dynamic => normalized.picture.spec.id),
+        .filter((normalized): boolean => normalized.plain)
+        .map((normalized) => normalized.picture.spec.id),
     );
   if (pictureMode)
     return {
@@ -77,27 +104,27 @@ function buildAnnotationPaste(
       pictures: carriedPictures,
       plainPictures: plainPictureIds,
     };
-  let noteItems: Dynamic = items.filter(
-      (item?: Dynamic): Dynamic =>
+  let noteItems = items.filter(
+      (item): boolean =>
         isNoteOrTitleAnnotation(item.spec),
     ),
-    exceedsNoteLimit: Dynamic = ClipboardPastePlanningKind(
-      noteItems.map((item?: Dynamic): Dynamic => item.spec),
+    exceedsNoteLimit = ClipboardPastePlanningKind(
+      noteItems.map((item): CanvasAnnotation => item.spec),
     ),
-    plainCount: Dynamic = 0;
+    plainCount = 0;
   return {
     land: items
       .filter(
-        (item?: Dynamic): Dynamic =>
+        (item): boolean =>
           !(
             exceedsNoteLimit && isNoteOrTitleAnnotation(item.spec)
           ),
       )
-      .map((item?: Dynamic): Dynamic => {
+      .map((item): ClipboardNotePlacement => {
         if (!("css" in item.spec) || item.spec.css === undefined)
           return item;
         plainCount++;
-        let { css: droppedCss, ...specWithoutCss }: Dynamic = item.spec;
+        let { css: droppedCss, ...specWithoutCss } = item.spec;
         return {
           ...item,
           spec: specWithoutCss,
@@ -110,10 +137,10 @@ function buildAnnotationPaste(
   };
 }
 function parseAnnotationPaste(
-  clipboardPayload?: Dynamic,
-  fitsLimit: Dynamic = (): Dynamic => true,
-): Dynamic {
-  let parsed: Dynamic = parseAnnotationClipboard(clipboardPayload);
+  clipboardPayload: unknown,
+  fitsLimit: (specs: CanvasAnnotation[]) => unknown = () => true,
+): ClipboardAnnotationPasteResult {
+  let parsed = parseAnnotationClipboard(clipboardPayload);
   if (parsed === null)
     return {
       land: null,
@@ -121,20 +148,20 @@ function parseAnnotationPaste(
         ? ClipboardFileTransferRegistry.tooMuchStayed
         : ClipboardFileTransferRegistry.unreadable,
     };
-  let pictureEntries: Dynamic = clipboardPictureEntries(parsed.entries),
-    entrySpecs: Dynamic = pictureEntries.entries.map(
-      (entry?: Dynamic): Dynamic => entry.spec,
+  let pictureEntries = clipboardPictureEntries(parsed.entries),
+    entrySpecs: CanvasAnnotation[] = pictureEntries.entries.map(
+      (entry): CanvasAnnotation => entry.spec,
     ),
-    normalizedPictures: Dynamic = parsed.pictures
+    normalizedPictures = parsed.pictures
       .slice(0, ClipboardAnnotationsLimit)
       .map(
-        (picture?: Dynamic): Dynamic =>
+        (picture) =>
           normalizeClipboardPictureCss(picture, false),
       ),
-    carriedPictures: Dynamic = normalizedPictures.map(
-      (normalized?: Dynamic): Dynamic => normalized.picture,
+    carriedPictures: ClipboardPicturePlacement[] = normalizedPictures.map(
+      (normalized): ClipboardPicturePlacement => normalized.picture,
     ),
-    unreadNote: Dynamic =
+    unreadNote =
       parsed.unread > 0
         ? ClipboardFileTransferRegistry.alsoUnread(parsed.unread)
         : "";
@@ -168,16 +195,16 @@ function parseAnnotationPaste(
       say: ClipboardFileTransferRegistry.wontFit,
       error: true,
     };
-  let plainPictureIds: Dynamic = new Set(
+  let plainPictureIds: Set<string> = new Set(
       normalizedPictures
-        .filter((normalized?: Dynamic): Dynamic => normalized.plain)
-        .map((normalized?: Dynamic): Dynamic => normalized.picture.spec.id),
+        .filter((normalized): boolean => normalized.plain)
+        .map((normalized) => normalized.picture.spec.id),
     ),
-    buildSay: Dynamic = (
-      specs?: Dynamic,
-      landedEntries?: Dynamic,
-      failedCount?: Dynamic,
-    ): Dynamic =>
+    buildSay = (
+      specs: CanvasAnnotation[],
+      landedEntries: ClipboardNotePlacement[],
+      failedCount: number,
+    ): string =>
       ClipboardFileTransferRegistry.pasted(
         specs,
         parsed.leftOut,
@@ -188,7 +215,7 @@ function parseAnnotationPaste(
           failed: failedCount + parsed.unreadPictures,
           overCap: parsed.pictures.length - carriedPictures.length,
           plain: landedEntries.filter(
-            (entry?: Dynamic): Dynamic => plainPictureIds.has(entry.spec.id),
+            (entry): boolean => plainPictureIds.has(entry.spec.id),
           ).length,
         },
       );
@@ -212,8 +239,11 @@ function parseAnnotationPaste(
           },
         };
 }
-function normalizeAnnotationPasteOrigin(items?: Dynamic): Dynamic {
-  let origin: Dynamic =
+// 保持每个条目的原有形状，只补上整体平移量。
+function normalizeAnnotationPasteOrigin<Item extends { dx: number; dy: number }>(
+  items: Item[],
+): { group: Item[]; shift: { x: number; y: number } } {
+  let origin =
     items.length === 0
       ? {
           x: 0,
@@ -222,14 +252,14 @@ function normalizeAnnotationPasteOrigin(items?: Dynamic): Dynamic {
       : {
           x:
             0 -
-            Math.min(...items.map((item?: Dynamic): Dynamic => item.dx)),
+            Math.min(...items.map((item): number => item.dx)),
           y:
             0 -
-            Math.min(...items.map((item?: Dynamic): Dynamic => item.dy)),
+            Math.min(...items.map((item): number => item.dy)),
         };
   return {
     group: items.map(
-      (item?: Dynamic): Dynamic => ({
+      (item) => ({
         ...item,
         dx: item.dx + origin.x,
         dy: item.dy + origin.y,

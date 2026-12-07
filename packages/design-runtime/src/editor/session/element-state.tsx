@@ -1,28 +1,90 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { load_react } from "../../dependencies";
 import { DcTplAttribute } from "../html/authoring";
 import { toModuleNamespace } from "../../module-helpers";
 
-var reactSessionElementState: Dynamic;
-var SessionElementStateCroppingTargetSelectedConfig: Dynamic;
-var SessionElementStateCache: Dynamic;
-var SessionElementStateSubscribers: Dynamic;
-var SessionElementStateGet: Dynamic;
-var gestureEntriesByFile: Dynamic;
-var SessionElementStateItems: Dynamic;
-var SessionElementStateKey: Dynamic;
-var lateGestureByKey: Dynamic;
+/** 裁剪提示原因：与提示文案表的键一致。 */
+type CropOffReason = "unloaded" | "turned" | "auto" | "offboard" | "custom" | "foreign-zoom";
+
+/** 裁剪目标：某个元素，或无法裁剪的原因。 */
+type ElementCropTarget = { tid: number } | { off: CropOffReason };
+
+/** 元素在会话里的裁剪与选中状态。 */
+export interface ElementSessionState {
+  cropping: number | null;
+  target: ElementCropTarget | null;
+  selected: number | null;
+}
+
+/** 读取处按“非 null 目标”使用，null 由 === null 判断兜底。 */
+interface ElementSessionStateView extends Omit<ElementSessionState, "target"> {
+  target: ElementCropTarget;
+}
+
+/** 画板元素手势登记项；key 为手势键。 */
+interface GestureEntry {
+  el: Element;
+  key?: string;
+}
+
+/** 迟到手势：编辑结果与迟到后的处理。 */
+interface LateGestureEntry {
+  el: Element;
+  edits: unknown;
+  lapsed(status?: string): void;
+}
+
+/** 手势消息里本模块读取的字段。 */
+interface GestureMessage {
+  readonly gestureKey?: string;
+  readonly tid: number;
+}
+
+var reactSessionElementState: typeof import("react");
+const SessionElementStateCroppingTargetSelectedConfig: ElementSessionState = {
+  cropping: null,
+  target: null,
+  selected: null,
+};
+const SessionElementStateCache: Map<string, ElementSessionState> = new Map();
+const SessionElementStateSubscribers: Set<() => void> = new Set();
+const SessionElementStateGet: (file: string) => ElementSessionStateView = (file: string): ElementSessionStateView =>
+  (SessionElementStateCache.get(file) ??
+    // 保持原实现：类型声明与运行时不一致，断言不改变运行时行为。
+    SessionElementStateCroppingTargetSelectedConfig) as ElementSessionStateView;
+const gestureEntriesByFile: Map<string, GestureEntry[]> = new Map();
+const SessionElementStateItems: string[] = [];
+const SessionElementStateKey = (file: string, entry: GestureEntry): void => {
+  entry.key !== undefined &&
+    SessionElementStateItems.push(file + "|" + entry.key) > 32 &&
+    SessionElementStateItems.shift();
+  let remaining = (gestureEntriesByFile.get(file) ?? []).filter(
+    (item: GestureEntry): boolean => item !== entry,
+  );
+  remaining.length
+    ? gestureEntriesByFile.set(file, remaining)
+    : gestureEntriesByFile.delete(file);
+};
+const lateGestureByKey: Map<string, LateGestureEntry> = new Map();
 const CropIsNotAvailableHereForMessage = (): string => uiMessage("inspector.elementState.cropIsNotAvailableHere");
-var SessionElementStateUnloadedTurnedAutoConfig: Dynamic;
+const SessionElementStateUnloadedTurnedAutoConfig: Record<string, string> = {
+  unloaded:
+    "This has not loaded, or its file is missing, so there is nothing to crop.",
+  turned:
+    "Crop does not work while this is flipped, skewed or unevenly scaled, or sits in a rotated or unevenly scaled container.",
+  auto: "This has no set width or height, so a crop would resize it. Set a width or height first.",
+  offboard: "Bring this back onto the artboard to crop it.",
+  custom:
+    "Its own CSS places or crops this in a form this editor cannot edit. Remove object-position or object-view-box to crop it here.",
+  "foreign-zoom":
+    "This was zoomed in Chrome or Edge. Crop it there: this browser cannot show the zoom.",
+};
 function updateElementSessionState(
-  file?: string,
-  patch?: Dynamic,
-): Dynamic {
-  let state: Dynamic = {
+  file: string,
+  patch: Partial<ElementSessionState>,
+): void {
+  let state: ElementSessionState = {
     ...SessionElementStateGet(file),
     ...patch,
   };
@@ -33,22 +95,22 @@ function updateElementSessionState(
     JSON.stringify(SessionElementStateCroppingTargetSelectedConfig)
       ? SessionElementStateCache.delete(file)
       : SessionElementStateCache.set(file, state);
-    for (let notifySubscriber of SessionElementStateSubscribers as Dynamic) notifySubscriber();
+    for (let notifySubscriber of SessionElementStateSubscribers) notifySubscriber();
   }
 }
-function useElementSessionState(file: string): Dynamic {
+function useElementSessionState(file: string | null): ElementSessionState {
   return (0, reactSessionElementState.useSyncExternalStore)(
-    (onChange?: Dynamic): Dynamic => (
+    (onChange: () => void): (() => boolean) => (
       SessionElementStateSubscribers.add(onChange),
-      (): Dynamic => SessionElementStateSubscribers.delete(onChange)
+      (): boolean => SessionElementStateSubscribers.delete(onChange)
     ),
-    (): Dynamic =>
+    (): ElementSessionState =>
       file === null
         ? SessionElementStateCroppingTargetSelectedConfig
         : SessionElementStateGet(file),
   );
 }
-function registerElementSession(file?: string, element?: Dynamic): Dynamic {
+function registerElementSession(file: string, element: Element): void {
   gestureEntriesByFile.set(file, [
     ...(gestureEntriesByFile.get(file) ?? []),
     {
@@ -57,30 +119,30 @@ function registerElementSession(file?: string, element?: Dynamic): Dynamic {
   ]);
 }
 function unregisterElementSession(
-  file?: string,
-  element?: Element,
-  isDeferred?: Dynamic,
-): Dynamic {
-  let entry: Dynamic = [...(gestureEntriesByFile.get(file) ?? [])]
+  file: string,
+  element: Element,
+  isDeferred?: boolean,
+): void {
+  let entry = [...(gestureEntriesByFile.get(file) ?? [])]
     .reverse()
-    .find((item?: Dynamic): Dynamic => item.el === element);
+    .find((item: GestureEntry): boolean => item.el === element);
   entry &&
     (isDeferred
-      ? setTimeout((): Dynamic => SessionElementStateKey(file, entry), 3e3)
+      ? setTimeout((): void => SessionElementStateKey(file, entry), 3e3)
       : SessionElementStateKey(file, entry));
 }
 function dispatchElementSessionGesture(
-  file?: string,
-  gesture?: Dynamic,
-  model?: Dynamic,
-  shouldRelease: Dynamic = false,
-): Dynamic {
-  let entries: Dynamic = gestureEntriesByFile.get(file) ?? [],
-    entry: Dynamic =
+  file: string,
+  gesture: GestureMessage,
+  model: { element(tid: number): Element | null | undefined },
+  shouldRelease: boolean = false,
+): number | null {
+  let entries = gestureEntriesByFile.get(file) ?? [],
+    entry: GestureEntry | undefined =
       gesture.gestureKey === undefined
         ? undefined
         : entries.find(
-            (item?: Dynamic): Dynamic => item.key === gesture.gestureKey,
+            (item: GestureEntry): boolean => item.key === gesture.gestureKey,
           );
   if (!entry) {
     if (
@@ -88,42 +150,47 @@ function dispatchElementSessionGesture(
         file + "|" + String(gesture.gestureKey),
       ) ||
       ((entry = entries.find(
-        (item?: Dynamic): Dynamic => item.key === undefined,
+        (item: GestureEntry): boolean => item.key === undefined,
       )),
+      // 下面的属性访问都在 !entry 提前返回之后，运行时保证已登记。
       !entry ||
         gesture.gestureKey === undefined ||
-        model.element(gesture.tid) !== entry.el)
+        // 保持原实现：缺失时与原来一样抛错。
+        model.element(gesture.tid) !== entry!.el)
     )
       return null;
-    entry.key = gesture.gestureKey;
+    // 保持原实现：缺失时与原来一样抛错。
+    entry!.key = gesture.gestureKey;
   }
-  shouldRelease && SessionElementStateKey(file, entry);
-  let tid: Dynamic = parseInt(
-    entry.el.getAttribute(DcTplAttribute) ?? "",
+  shouldRelease && SessionElementStateKey(file, entry!);
+  // 保持原实现：entry 由上方登记查找得到，缺失时与原来一样抛错。
+  let tid = parseInt(
+    entry!.el.getAttribute(DcTplAttribute) ?? "",
     10,
   );
-  return model.element(tid) === entry.el ? tid : null;
+  // 保持原实现：缺失时与原来一样抛错。
+  return model.element(tid) === entry!.el ? tid : null;
 }
 function registerLateGesture(
-  file?: string,
-  gestureKey?: Dynamic,
-  pendingGesture?: Dynamic,
-): Dynamic {
-  let lateKey: Dynamic = file + "|" + String(gestureKey);
+  file: string,
+  gestureKey: number | string,
+  pendingGesture: LateGestureEntry,
+): void {
+  let lateKey = file + "|" + String(gestureKey);
   lateGestureByKey.set(lateKey, pendingGesture);
-  setTimeout((): Dynamic => {
+  setTimeout((): void => {
     lateGestureByKey.get(lateKey) === pendingGesture &&
       (lateGestureByKey.delete(lateKey), pendingGesture.lapsed("late"));
   }, 3e3);
 }
 function claimLateGesture(
-  file?: string,
-  gestureKey?: Dynamic,
-  element?: Element,
-  isFinalClaim?: Dynamic,
-): Dynamic {
-  let lateKey: Dynamic = file + "|" + String(gestureKey),
-    entry: Dynamic = lateGestureByKey.get(lateKey);
+  file: string,
+  gestureKey: number | string,
+  element: Element,
+  isFinalClaim?: boolean,
+): unknown {
+  let lateKey = file + "|" + String(gestureKey),
+    entry = lateGestureByKey.get(lateKey);
   return entry === undefined
     ? isFinalClaim
       ? undefined
@@ -135,16 +202,16 @@ function claimLateGesture(
           ? entry.edits
           : (entry.lapsed("stale"), isFinalClaim ? undefined : null));
 }
-function activeCropElement(): Dynamic {
-  for (let [file, state] of SessionElementStateCache as Dynamic)
+function activeCropElement(): string | null {
+  for (let [file, state] of SessionElementStateCache)
     if (state.cropping !== null) return file;
   return null;
 }
-function useActiveCropElement(): Dynamic {
+function useActiveCropElement(): string | null {
   return (0, reactSessionElementState.useSyncExternalStore)(
-    (onChange?: Dynamic): Dynamic => (
+    (onChange: () => void): (() => boolean) => (
       SessionElementStateSubscribers.add(onChange),
-      (): Dynamic => SessionElementStateSubscribers.delete(onChange)
+      (): boolean => SessionElementStateSubscribers.delete(onChange)
     ),
     activeCropElement,
   );
@@ -171,47 +238,12 @@ export {
   useActiveCropElement,
   useElementSessionState,
 };
+// 保留 install（spec 例外 ① 懒加载：经 load_react 取得 React 运行时命名空间，须在启动注入 React 后执行）
 export function installEditorSessionElementState(): () => void {
   return () => {
     reactSessionElementState = toModuleNamespace(
       load_react(),
       1,
     );
-    SessionElementStateCroppingTargetSelectedConfig = {
-      cropping: null,
-      target: null,
-      selected: null,
-    };
-    SessionElementStateCache = new Map();
-    SessionElementStateSubscribers = new Set();
-    SessionElementStateGet = (file: string): Dynamic =>
-      SessionElementStateCache.get(file) ??
-      SessionElementStateCroppingTargetSelectedConfig;
-    gestureEntriesByFile = new Map();
-    SessionElementStateItems = [];
-    SessionElementStateKey = (file?: string, entry?: Dynamic): Dynamic => {
-      entry.key !== undefined &&
-        SessionElementStateItems.push(file + "|" + entry.key) > 32 &&
-        SessionElementStateItems.shift();
-      let remaining: Dynamic = (gestureEntriesByFile.get(file) ?? []).filter(
-        (item?: Dynamic): Dynamic => item !== entry,
-      );
-      remaining.length
-        ? gestureEntriesByFile.set(file, remaining)
-        : gestureEntriesByFile.delete(file);
-    };
-    lateGestureByKey = new Map();
-    SessionElementStateUnloadedTurnedAutoConfig = {
-      unloaded:
-        "This has not loaded, or its file is missing, so there is nothing to crop.",
-      turned:
-        "Crop does not work while this is flipped, skewed or unevenly scaled, or sits in a rotated or unevenly scaled container.",
-      auto: "This has no set width or height, so a crop would resize it. Set a width or height first.",
-      offboard: "Bring this back onto the artboard to crop it.",
-      custom:
-        "Its own CSS places or crops this in a form this editor cannot edit. Remove object-position or object-view-box to crop it here.",
-      "foreign-zoom":
-        "This was zoomed in Chrome or Edge. Crop it there: this browser cannot show the zoom.",
-    };
   };
 }

@@ -1,11 +1,11 @@
 import type { JsonValue, DataRecord } from "../contracts/storage";
 /** Restored application module; prepare first, initialize in original order. */
 
-var htmlEscapePattern: RegExp;
-var unicodeSeparatorPattern: RegExp;
-var DELETE_DOCUMENT: symbol;
-var serializedObjectCache: WeakMap<object, string>;
-var prototypeKey: string;
+const htmlEscapePattern: RegExp = /[<>&]/g;
+const unicodeSeparatorPattern: RegExp = /[\u2028\u2029]/g;
+const DELETE_DOCUMENT: symbol = Symbol("DELETE_DOC");
+const serializedObjectCache: WeakMap<object, string> = new WeakMap();
+const prototypeKey: string = "__proto__";
 function serializedDocumentBytes(documentValue: JsonValue): number {
   let serializedJson: string = JSON.stringify(documentValue)!,
     escapeOverheadBytes =
@@ -168,12 +168,3 @@ export {
   stableStringify,
   structurallyEqual,
 };
-export function installPlatformDocumentValues(): () => void {
-  return () => {
-    htmlEscapePattern = /[<>&]/g;
-    unicodeSeparatorPattern = /[\u2028\u2029]/g;
-    DELETE_DOCUMENT = Symbol("DELETE_DOC");
-    serializedObjectCache = new WeakMap();
-    prototypeKey = "__proto__";
-  };
-}

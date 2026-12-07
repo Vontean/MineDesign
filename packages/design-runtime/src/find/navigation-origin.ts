@@ -1,10 +1,15 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
+import type { CanvasView } from "../contracts/geometry";
+import type {
+  FindCameraGlide,
+  FindNavigationOrigin,
+  FindReturnToScopeState,
+} from "../contracts/find";
 import { isCompatibleFindCameraGlide } from "./canvas-adapter";
 
-function findReturnToScope(state?: Dynamic): Dynamic {
+function findReturnToScope(
+  state: FindReturnToScopeState,
+): "page" | "canvas" | "fit" {
   return state.crossPage
     ? "page"
     : state.findShowed === null
@@ -18,19 +23,19 @@ function findReturnToScope(state?: Dynamic): Dynamic {
         ? "fit"
         : "canvas";
 }
-function createFindNavigationOriginTracker(): Dynamic {
-  let value: Dynamic = null;
+function createFindNavigationOriginTracker(): FindNavigationOrigin {
+  let value: { page: string; view: CanvasView } | null = null;
   return {
-    showedPage(page: Dynamic, view: Dynamic): Dynamic {
+    showedPage(page: string, view: CanvasView): void {
       value = {
         page: page,
         view: view,
       };
     },
-    pageIs(page: Dynamic): Dynamic {
+    pageIs(page: string): void {
       value !== null && value.page !== page && (value = null);
     },
-    pansFrom(now: Dynamic, glide: Dynamic): Dynamic {
+    pansFrom(now: CanvasView, glide: FindCameraGlide | null): void {
       value !== null &&
         findReturnToScope({
           crossPage: false,
@@ -41,11 +46,11 @@ function createFindNavigationOriginTracker(): Dynamic {
         (value = null);
     },
     opensWindow(
-      page: Dynamic,
-      crossPage: Dynamic,
-      now: Dynamic,
-      glide: Dynamic,
-    ): Dynamic {
+      page: string,
+      crossPage: boolean,
+      now: CanvasView,
+      glide: FindCameraGlide | null,
+    ): "page" | "canvas" | "fit" {
       return findReturnToScope({
         crossPage: crossPage,
         findShowed:

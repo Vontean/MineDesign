@@ -47,7 +47,8 @@ export function useCanvasViewport(manifest: { artboards: (Box & { file: string; 
     };
   }, [controller]);
 
-  const [toolbarInset, observeToolbarInset]: [number, (root: HTMLElement | null) => void] = useToolbarOverlaySize();
+  // 工具栏测量返回高度、测量根节点设置器与可见内缩。
+  const [toolbarInset, observeToolbarInset]: [number, React.Dispatch<React.SetStateAction<HTMLElement | null>>, number] = useToolbarOverlaySize();
   const toolbarInsetRef: Ref<number> = useRef(toolbarInset);
   const toolbarInsetReadyRef: Ref<boolean> = useRef(false);
   const lastPositiveInset: Ref<number> = useRef(0);
@@ -70,7 +71,7 @@ export function useCanvasViewport(manifest: { artboards: (Box & { file: string; 
 interface ViewportControlsOptions {
   manifest: CanvasManifest;
   page: { artboards: Box[]; annotations?: CanvasAnnotation[] };
-  creationBoxes: Box[];
+  creationBoxes: readonly Box[];
   creating: boolean;
   animateWhenContentArrives: boolean;
   measure(): CanvasScreen;

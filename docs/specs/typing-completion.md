@@ -92,4 +92,48 @@ A 先做（量小，B 补 cds 类型时就不必绕开这些缺陷）。B 的批
 
 ## 例外
 
-（实施中经用户确认的保留项记录在这里。）
+### 保留的 `installXxx`
+
+用户确认（T1 期间）：属于下列四类的 install 保留并锁定，每个函数上方用一行注释写明类别与原因；不属于这四类的保留项另行确认。
+
+1. **懒加载**：经 `load_react*` 取得 React/ReactDOM 命名空间，或由 `initializeOnce` 包装的延迟初始化。必须在启动注入 React 之后、或首次使用时执行。
+2. **跨模块读取**：赋值需要读取其他模块的常量。提升到顶层会在模块求值时读取对方模块，循环导入下有 TDZ 风险。
+3. **跨模块调用或副作用**：赋值需要调用其他模块的函数，或启动时安装监听、拦截等副作用。
+4. **宿主 API**：创建 `TextEncoder`、`TextDecoder` 等非 JS 内置对象。部分求值环境（如 `tests/preview-origin.test.mjs` 的 vm）没有这些 API。
+
+| 批次 | 类别 | install |
+| --- | --- | --- |
+| T1 platform | 1 懒加载 | `installFrameHostValidation`、`installPlatformCdsIsland`、`installPlatformClaudeActivity`、`installPlatformDesignSource`、`installPlatformFrameHostBridge`、`installPlatformReactRuntime`、`installPlatformTheme` |
+| T1 platform | 2 跨模块读取 | `installPlatformDatabaseCodec`、`installPlatformDesignDocumentAdapter`、`installPlatformExternalFiles`、`installPlatformFilesDesignDocument` |
+| T1 platform | 3 跨模块调用或副作用 | `installPlatformPublish`、`installPlatformDesignFilesPort`、`installPlatformHealthAndAnalytics`、`installPlatformHotReload`、`installPlatformMigrationInput` |
+| T1 platform | 4 宿主 API | `installPlatformSha256`、`installPlatformFileContent`、`installPlatformRateLimiter`（创建时读取 `performance.now()`） |
+| T2 editor | 1 懒加载 | `installEditorAccessibilityAnnouncer`、`installEditorAttributeValidation`、`installEditorChromeFocus`、`installEditorChromeInspectorSheet`、`installEditorChromeOverlayState`、`installEditorChromePanelClose`、`installEditorChromePanelShell`、`installEditorChromePendingToasts`、`installEditorChromePopover`、`installEditorChromeResizeGrip`、`installEditorChromeRoot`、`installEditorChromeSaveStatus`、`installEditorChromeScrollbar`、`installEditorChromeTheme`、`installEditorChromeToast`、`installEditorClipboardNative`、`installEditorClipboardTrustDialog`、`installEditorClipboardWorkingFiles`、`installEditorCodeDesignColorTokens`、`installEditorCodeInspectorCodePanel`、`installEditorCodeScriptLiterals`、`installEditorColorContrastCopy`、`installEditorColorContrastUi`、`installEditorColorPickerPrimitives`、`installEditorHooksAlternateCursor`、`installEditorHooksElementAndDismissal`、`installEditorHooksLatestCallback`、`installEditorInspectorAnnotation`、`installEditorInspectorArtboardGuides`、`installEditorInspectorArtboardRadius`、`installEditorInspectorClassTargets`、`installEditorInspectorContextPart2`、`installEditorInspectorContext`、`installEditorInspectorEditor`、`installEditorInspectorLinkPopover`、`installEditorKeyboardEditActions`、`installEditorMediaPlaybackControls`、`installEditorNotesBlocks`、`installEditorNotesInlineMarkdown`、`installEditorNotesLinkEditing`、`installEditorOutlineAnnotations`、`installEditorOutlineGlyphs`、`installEditorSessionArtboardState`、`installEditorSessionElementState`、`installEditorSessionStripPointerState`、`installEditorSessionStripPopover`、`installEditorSessionStripPopups`、`installEditorSessionStripReveal`、`installEditorSessionStripText`、`installEditorSessionTouchAndHistory`、`installEditorToolbarLayout`、`installEditorToolbarPrimitives`、`installEditorTypographyCensusStore`、`installEditorTypographySpacing`、`installEditorVectorPathEditor`、`installEditorVectorToolState` |
+| T2 editor | 2 跨模块读取 | `installEditorStyleSchemaValidation`、`installEditorClipboardTemplateFlattening`、`installEditorCodePropertyCode`、`installEditorInsertElementKinds`、`installEditorInspectorPopoverPosition`、`installEditorInspectorStyleMetadata`、`installEditorPrimaryModifier`、`installEditorPropertiesAlignmentRow`、`installEditorPropertiesCssEffects`、`installEditorPropertiesEffectPopup`、`installEditorPropertiesPrimitives`、`installEditorPropertiesShadowEffects`、`installEditorPropertiesTokenColorPicker`、`installEditorStyleSchemaShadow`、`installEditorTextTypingTarget`、`installEditorTypographyFontVariants` |
+| T2 editor | 3 跨模块调用或副作用 | `installEditorAccessibilityAnnouncements`、`installEditorChromeToolSelector`、`installEditorHtmlAuthoring`、`installEditorInspectorPropertySchema`、`installEditorLinksNavigation`、`installEditorMediaVideoPlayback`、`installEditorModelFileEchoes`、`installEditorOutlineDcOutline`、`installEditorPropertiesAppearanceSection`、`installEditorPropertiesStyleBag`、`installEditorSessionStripSessionStrip`、`installEditorStyleSchemaColorAndFont`、`installEditorStyleSchemaGradient`、`installEditorStyleSchemaStructuredValues`、`installEditorStyleSchemaValues`、`installEditorTools` |
+| T2 editor | 4 宿主 API | `installEditorClipboardArtboards`、`installEditorInspectorColorPick`、`installEditorKeyboardFind` |
+| T4 | 1 懒加载 | `installApplicationBootstrap`、`installApplicationDesignBootstrap`、`installApplicationDesignCover`、`installCollaborationPeerBadge`、`installCollaborationPeerCursors`、`installCollaborationPeerSelections`、`installCollaborationSelectionPaths`、`installDesignSystemStore`、`installFindBar`、`installFindController` |
+| T4 | 2 跨模块读取 | `installDesignSystemPublishedFiles`、`installExportHtmlProducer`、`installExportStaticArtboard`、`installPropertiesQuickPanels` |
+| T4 | 3 跨模块调用或副作用 | `installApplicationMain`、`installExportArtboardMenu`、`installExportDeliveryUi`、`installExportPdfTextEncoding`、`installExportPicker`、`installPropertiesAnnotationQuickActions` |
+| T4 | 4 宿主 API | `installDesignSystemTypeDeclarations` |
+| T3 canvas | 1 懒加载 | `installAssetsImagePlacement`、`installCanvasAnnotationShapeStyle`、`installCanvasClaudeHandoff`、`installCanvasCreationProgress`、`installCanvasCreationPrompt`、`installCanvasDialogs`、`installCanvasEmptyNotice`、`installCanvasErrorNotices`、`installCanvasErrorReporting`、`installCanvasInteractionGeometry`、`installCanvasKeyRouting`、`installCanvasKeyboardFocus`、`installCanvasKeyboardNavigation`、`installCanvasLayoutGuides`、`installCanvasMeasurements`、`installCanvasNote`、`installCanvasPanZoom`、`installCanvasPendingArtboards`、`installCanvasPhoneVisibility`、`installCanvasSelectionChrome`、`installCanvasShape`、`installCanvasSpacePan`、`installCanvasWorkingLabelAnimation`、`installCanvasWorkingState`、`installCanvasZoom` |
+| T3 canvas | 2 跨模块读取 | `installCanvasShared` |
+| T3 canvas | 3 跨模块调用或副作用 | `installCanvasDesignCanvas`、`installCanvasInteractionLayer`、`installCanvasViewportStore` |
+| T3 canvas | 4 宿主 API | `installCanvasArtboardFrame`、`installCanvasChrome` |
+| T5 fast-edit | 整体锁定（用户确认） | `installFastEditArtboardOperations`、`installFastEditComposer`、`installFastEditController`、`installFastEditDebugPanel`、`installFastEditDebugStore`、`installFastEditDraftPreviews`、`installFastEditElementTargets`、`installFastEditOutcomeMetrics`、`installFastEditPageStyle`、`installFastEditPromptContext`、`installFastEditRequest`、`installFastEditSandboxAdapter`、`installFastEditSandbox`、`installFastEditSession`、`installFastEditStatementParser`、`installFastEditStaticPreview`、`installFastEditSystemPrompts`、`installFastEditTemplateValidation` |
+
+### 保留的 `Dynamic`
+
+用户确认（T3 收尾时）：
+
+- **fast-edit 整体锁定**：`fast-edit/` 功能开关关闭，补类型成本高于收益，整个目录保留 `Dynamic` 与 install，不做 T5。每个含 `Dynamic` 的文件开头、每个 install 上方都有一行注释说明。`scripts/` 中的 fast-edit 探针脚本属于 T6，照常补类型。
+- **缺陷导致的位置**：调用方传入的值与真实类型冲突，不改代码就写不出类型。保留 `Dynamic`，在代码旁注明，缺陷修复后再补类型。
+
+| 位置 | 原因（缺陷见 #95） |
+| --- | --- |
+| `editor/keyboard/edit-actions.tsx` 的 `label` | `context-menus.ts` 用 `label + objectCount > 1` 把标签与数字拼接后比较 |
+| `editor/picker/bridge.ts` 的 `moveId`（2 处） | `artboard-picker-move.ts` 传入 `SessionSelection` 对象 |
+| `editor/notes/formatting.ts` 的 `messages` | 调用方传入字符串，默认值是提示对象 |
+| `editor/session-strip/popups.tsx` 的 `SessionActionsPopover` | `face` 收到 React 元素，却被当作 `CustomIconData` 交给 CDS `Icon` |
+
+- **TypeScript 收窄限制**：`canvas/navigation.ts` 中 `resolveCanvasPlaceAction` 的返回值。调用方在函数声明 `applyPlaceAction` 里使用结果，TypeScript 不在函数声明中保留收窄；改成箭头函数会改变编译产物，所以保留动态类型。
+- **类型定义本身**：`runtime-types.ts` 的 `Dynamic = any` 仍供 fast-edit 和上面这些例外使用，所以保留。`worker/types.ts` 中无人引用的同名别名已删除，显式 any 由 57 降到 56。

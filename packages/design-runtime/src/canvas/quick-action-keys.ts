@@ -1,13 +1,12 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 import { revealSessionStripControl } from "../editor/session-strip/reveal";
 import { hasBlockingEditorOverlay } from "../editor/text/typing-target";
 
-const quickActionsFocusableSelector: Dynamic =
+const quickActionsFocusableSelector: string =
   'button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
-function handleQuickActionsArrowKeys(event?: Dynamic): Dynamic {
+/** 键盘事件绑定的工具条元素；target 与 currentTarget 都在它的子树内。 */
+type QuickActionsKeyEvent = KeyboardEvent & { currentTarget: Element };
+function handleQuickActionsArrowKeys(event: QuickActionsKeyEvent): void {
   if (
     event.defaultPrevented ||
     event.altKey ||
@@ -16,11 +15,12 @@ function handleQuickActionsArrowKeys(event?: Dynamic): Dynamic {
     hasBlockingEditorOverlay()
   )
     return;
-  let isBackwardKey: Dynamic = event.key === "ArrowLeft" || event.key === "ArrowUp",
-    isForwardKey: Dynamic = event.key === "ArrowRight" || event.key === "ArrowDown";
+  let isBackwardKey: boolean = event.key === "ArrowLeft" || event.key === "ArrowUp",
+    isForwardKey: boolean = event.key === "ArrowRight" || event.key === "ArrowDown";
   if (!isBackwardKey && !isForwardKey && event.key !== "Home" && event.key !== "End")
     return;
-  let target: Dynamic = event.target;
+  // 原实现按 HTMLElement 读取 tagName/isContentEditable/closest；按键事件的目标是工具条内的元素。
+  let target: HTMLElement = event.target as HTMLElement;
   if (
     /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) ||
     target.isContentEditable ||
@@ -29,19 +29,21 @@ function handleQuickActionsArrowKeys(event?: Dynamic): Dynamic {
       null
   )
     return;
-  let focusableItems: Dynamic = Array.from(
+  // 选择器只匹配 button/input/select/[tabindex]，运行时都是 HTMLElement。
+  // 可聚焦选择器只匹配 HTML 元素。
+  let focusableItems: HTMLElement[] = Array.from(
     event.currentTarget.querySelectorAll(quickActionsFocusableSelector),
   ).filter(
-    (candidate?: Dynamic): Dynamic =>
+    (candidate: Element): boolean =>
       candidate.closest('[role="dialog"], [role="menu"], [role="listbox"]') ===
         null && candidate.getClientRects().length > 0,
-  );
+  ) as HTMLElement[];
   if (focusableItems.length === 0) return;
-  let currentIndex: Dynamic = focusableItems.findIndex(
-      (candidate?: Dynamic): Dynamic =>
+  let currentIndex: number = focusableItems.findIndex(
+      (candidate: HTMLElement): boolean =>
         candidate === target || candidate.contains(target),
     ),
-    nextIndex: Dynamic =
+    nextIndex: number =
       event.key === "Home"
         ? 0
         : event.key === "End"
@@ -50,7 +52,7 @@ function handleQuickActionsArrowKeys(event?: Dynamic): Dynamic {
             ? 0
             : (currentIndex + (isForwardKey ? 1 : -1) + focusableItems.length) % focusableItems.length;
   event.preventDefault();
-  let nextItem: Dynamic = focusableItems[nextIndex];
+  let nextItem: HTMLElement = focusableItems[nextIndex];
   nextItem.focus({
     preventScroll: true,
   });

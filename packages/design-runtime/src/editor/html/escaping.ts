@@ -1,22 +1,18 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
-
-const HtmlEscapingConfig: Dynamic = {
+const HtmlEscapingConfig: Record<string, string> = {
   "&": "&amp;",
   "<": "&lt;",
   ">": "&gt;",
   '"': "&quot;",
   "'": "&#39;",
 };
-function escapeHtml(text: string): Dynamic {
+function escapeHtml(text: string): string {
   return text.replace(
     /[&<>"']/g,
-    (character?: Dynamic): Dynamic => HtmlEscapingConfig[character],
+    (character: string): string => HtmlEscapingConfig[character],
   );
 }
-function escapeHtmlAttributeValue(attributeValue?: Dynamic): Dynamic {
+function escapeHtmlAttributeValue(attributeValue: string): string {
   return attributeValue
     .replace(/&/g, "&amp;")
     .replace(/"/g, "&quot;")

@@ -1,17 +1,60 @@
 import { clampPointToRect } from "../paste-placement";
 import { insertionPointerMatchesContent } from "../paste-placement";
-import { type Dynamic } from "../../runtime-types";
 import { visibleArtboardCenter } from "../paste-placement";
+import type { Artboard } from "../../contracts/canvas";
+import type { Point } from "../../contracts/geometry";
+import type { BoardSelection } from "../../editor/selection/canvas-selection";
+
+/** 画布上的指针位置；进入画板帧时带 frameFile。 */
+export interface PointerPosition {
+  x: number;
+  y: number;
+  inFrame?: boolean;
+  frameFile?: string | null;
+  stale?: boolean;
+  file?: string | null;
+}
+
+/** 画板帧内上报的插入点。 */
+export interface PendingInsert {
+  file: string;
+  x: number;
+  y: number;
+  clientPoint?: Point;
+}
+
+/** 插入落点：画布坐标与命中的画板文件；可标记命中批注。 */
+export interface CanvasInsertionPoint {
+  x: number;
+  y: number;
+  file: string | null;
+  overAnnotation?: boolean;
+}
+
+/** 粘贴落点的外部依赖。 */
+interface PointerInsertionDeps {
+  readonly isHandToolActive: () => boolean;
+  readonly clientToCanvasPoint: (clientX: number, clientY: number, rect: DOMRect) => Point;
+  readonly manifestRef: { readonly current: { artboards: readonly Artboard[] } };
+  readonly lastPointerRef: { current: PointerPosition | null };
+  readonly pendingInsertRef?: { current: PendingInsert | null };
+  readonly focusedFileRef: { current: string | null };
+  readonly enteredFileRef: { current: string | null };
+  readonly fullscreenFileRef: { current: string | null };
+  readonly playingFileRef: { current: string | null };
+  readonly canvasRootRef: { current: HTMLElement | null };
+  readonly spaceHeldRef: { current: boolean };
+}
 
 /** 粘贴或放置内容需要落点时运行：根据最近一次指针位置找到其下的画板，排除界面装饰和无效区域，返回夹在画板范围内的画布坐标，指针在画布空白处时返回不带画板的坐标。 */
-export function resolvePointerInsertionPoint(deps: { readonly isHandToolActive: Dynamic; readonly clientToCanvasPoint: Dynamic; readonly manifestRef: Dynamic; readonly lastPointerRef: Dynamic; readonly pendingInsertRef?: Dynamic; readonly focusedFileRef: Dynamic; readonly enteredFileRef: Dynamic; readonly fullscreenFileRef: Dynamic; readonly playingFileRef: Dynamic; readonly canvasRootRef: Dynamic; readonly spaceHeldRef: Dynamic }, pointerEvent?: Dynamic): Dynamic {
+export function resolvePointerInsertionPoint(deps: PointerInsertionDeps, pointerEvent?: string): CanvasInsertionPoint | null {
         const isElementPaste = pointerEvent === "element";
         const lastPointer = deps.lastPointerRef.current;
         const framePointer = deps.pendingInsertRef?.current;
-        const current = isElementPaste && lastPointer?.inFrame && framePointer?.file === deps.focusedFileRef.current
+        const current: PointerPosition | null = isElementPaste && lastPointer?.inFrame && framePointer?.file === deps.focusedFileRef.current
           ? framePointer?.clientPoint ?? lastPointer
           : lastPointer;
-        let canvasElement: Dynamic = deps.canvasRootRef.current;
+        let canvasElement: HTMLElement | null = deps.canvasRootRef.current;
         if (
           !current ||
           (current.inFrame && !isElementPaste) ||
@@ -27,16 +70,17 @@ export function resolvePointerInsertionPoint(deps: { readonly isHandToolActive: 
           ) ?? null;
         }
         if (!elementUnderPointer || !canvasElement.contains(elementUnderPointer)) return null;
-        let ancestor: Dynamic = elementUnderPointer.closest("[data-mega-artboard]"),
-          artboardFile: Dynamic = ancestor?.dataset.megaArtboard ?? null;
+        let ancestor: Element | null = elementUnderPointer.closest("[data-mega-artboard]"),
+          // data-mega-artboard 只出现在画板槽位的 HTML 元素上。
+          artboardFile: string | null = (ancestor as HTMLElement | null)?.dataset.megaArtboard ?? null;
         artboardFile != null &&
           artboardFile !== deps.enteredFileRef.current &&
           deps.manifestRef.current.artboards.some(
-            (board?: Dynamic): Dynamic =>
+            (board: Artboard) =>
               board.file === artboardFile && board.frameless,
           ) &&
           (artboardFile = null);
-        let isOverAnnotation: Dynamic =
+        let isOverAnnotation: boolean =
           (ancestor == null || isElementPaste) &&
           elementUnderPointer.closest(isElementPaste
             ? '[data-mega-chrome="annotation"], [data-mega-chrome="annotation-resize"], [data-mega-chrome="picture-pending"], [data-testid="mega-comment-layer"], [data-mdn-comment-marker]'
@@ -56,7 +100,7 @@ export function resolvePointerInsertionPoint(deps: { readonly isHandToolActive: 
             ))
         )
           return null;
-        let canvasPoint: Dynamic = deps.clientToCanvasPoint(
+        let canvasPoint: Point = deps.clientToCanvasPoint(
           current.x,
           current.y,
           canvasElement.getBoundingClientRect(),
@@ -74,8 +118,8 @@ export function resolvePointerInsertionPoint(deps: { readonly isHandToolActive: 
                 y: canvasPoint.y,
                 file: null,
               };
-        let artboard: Dynamic = deps.manifestRef.current.artboards.find(
-          (board?: Dynamic): Dynamic => board.file === artboardFile,
+        let artboard: Artboard | undefined = deps.manifestRef.current.artboards.find(
+          (board: Artboard): boolean => board.file === artboardFile,
         );
         return artboard
           ? {
@@ -85,26 +129,42 @@ export function resolvePointerInsertionPoint(deps: { readonly isHandToolActive: 
           : null;
       }
 
+/** 粘贴图片时的外部依赖。 */
+interface PastedImagesDeps {
+  readonly camera: { get(): { x: number; y: number; scale: number } };
+  readonly onImageDrop: (items: File[], x: number, y: number, operation?: string, file?: string, detail?: unknown, argument?: unknown) => void;
+  readonly manifestRef: { readonly current: { artboards: readonly Artboard[] } };
+  readonly getPastePoint: () => CanvasInsertionPoint | null;
+  readonly fullscreenFileRef: { current: string | null };
+  readonly selectionRef: { current: BoardSelection };
+  readonly canvasRootRef: { current: HTMLElement | null };
+}
+
+/** 粘贴时是否仍处于选区上下文。 */
+interface PasteContext {
+  selection?: unknown;
+}
+
 /** 粘贴图片时运行：优先放在当前指针落点，只选中一块画板时放到该画板可见区域中心，否则放到目标画板中心，并交给图片放置回调。 */
-export function placePastedImagesOnCanvas(deps: { readonly camera: Dynamic; readonly onImageDrop: Dynamic; readonly manifestRef: Dynamic; readonly getPastePoint: Dynamic; readonly fullscreenFileRef: Dynamic; readonly selectionRef: Dynamic; readonly canvasRootRef: Dynamic }, targetFile?: Dynamic, imagePayload?: Dynamic, pasteContext?: Dynamic): Dynamic {
+export function placePastedImagesOnCanvas(deps: PastedImagesDeps, targetFile: string | undefined, imagePayload: File[], pasteContext: PasteContext): boolean {
         if (!deps.onImageDrop) return false;
-        let pointerInsertion: Dynamic = navigator.userActivation?.isActive
+        let pointerInsertion: CanvasInsertionPoint | null = navigator.userActivation?.isActive
           ? deps.getPastePoint()
           : null;
         if (pointerInsertion) {
-          let current: Dynamic = deps.selectionRef.current,
-            singleSelectedBoard: Dynamic =
+          let current: BoardSelection = deps.selectionRef.current,
+            singleSelectedBoard: Artboard | undefined =
               pointerInsertion.file == null &&
               current.notes.size === 0 &&
               current.files.size === 1
                 ? deps.manifestRef.current.artboards.find(
-                    (board?: Dynamic): Dynamic =>
+                    (board: Artboard): boolean =>
                       current.files.has(board.file) && !board.frameless,
                   )
                 : undefined;
           if (singleSelectedBoard) {
-            let canvasRect: Dynamic = deps.canvasRootRef.current?.getBoundingClientRect(),
-              boardCenter: Dynamic = visibleArtboardCenter(
+            let canvasRect: DOMRect | undefined = deps.canvasRootRef.current?.getBoundingClientRect(),
+              boardCenter: Point = visibleArtboardCenter(
                 singleSelectedBoard,
                 deps.fullscreenFileRef.current == null && canvasRect
                   ? {
@@ -132,12 +192,12 @@ export function placePastedImagesOnCanvas(deps: { readonly camera: Dynamic; read
           return true;
         }
         if (pasteContext.selection) return false;
-        let targetBoard: Dynamic = deps.manifestRef.current.artboards.find(
-          (board?: Dynamic): Dynamic => board.file === targetFile,
+        let targetBoard: Artboard | undefined = deps.manifestRef.current.artboards.find(
+          (board: Artboard): boolean => board.file === targetFile,
         );
         if (!targetBoard) return false;
-        let canvasRectForTarget: Dynamic = deps.canvasRootRef.current?.getBoundingClientRect(),
-          targetCenter: Dynamic = visibleArtboardCenter(
+        let canvasRectForTarget: DOMRect | undefined = deps.canvasRootRef.current?.getBoundingClientRect(),
+          targetCenter: Point = visibleArtboardCenter(
             targetBoard,
             deps.fullscreenFileRef.current == null && canvasRectForTarget
               ? {

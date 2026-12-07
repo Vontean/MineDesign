@@ -1,26 +1,33 @@
-import type { Dynamic } from "../../runtime-types";
+export type InsertionPosition = "before" | "after" | "into";
 
-export const resolveLayoutInsertion: Dynamic = function (
-  this: Dynamic,
-  targetElement?: Dynamic,
-  requestedPlacement?: Dynamic,
-  clientX?: Dynamic,
-  clientY?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic {
-  const container: Dynamic =
+/** 一次布局插入的位置：目标元素与 before/after/into。 */
+export interface LayoutInsertion {
+  el: Element;
+  position: InsertionPosition;
+  slotless?: boolean;
+}
+
+export const resolveLayoutInsertion = function (
+  this: void,
+  targetElement: Element,
+  requestedPlacement: InsertionPosition,
+  clientX: number,
+  clientY: number,
+  ..._unusedArgs: unknown[]
+): LayoutInsertion {
+  const container: Element | null =
     requestedPlacement === "into" ? targetElement : targetElement.parentElement;
   if (!container || container.getAttribute("data-dc-tpl") == null)
     return {
       el: targetElement,
       position: requestedPlacement,
     };
-  const inFlowChildren: Dynamic = [];
-  for (let index: Dynamic = 0; index < container.children.length; index++) {
-    const child: Dynamic = container.children[index];
+  const inFlowChildren: Element[] = [];
+  for (let index = 0; index < container.children.length; index++) {
+    const child = container.children[index];
     if (!child.getAttribute || child.getAttribute("data-dc-tpl") == null)
       continue;
-    const childPosition: Dynamic = getComputedStyle(child).position;
+    const childPosition = getComputedStyle(child).position;
     if (!(childPosition === "absolute" || childPosition === "fixed")) {
       inFlowChildren.push(child);
     }
@@ -31,46 +38,46 @@ export const resolveLayoutInsertion: Dynamic = function (
       position: requestedPlacement,
       slotless: true,
     };
-  const containerStyle: Dynamic = getComputedStyle(container);
-  const display: Dynamic = containerStyle.display || "";
-  const isFlex: Dynamic = display.indexOf("flex") !== -1;
-  const isReversed: Dynamic =
+  const containerStyle = getComputedStyle(container);
+  const display = containerStyle.display || "";
+  const isFlex = display.indexOf("flex") !== -1;
+  const isReversed =
     isFlex && containerStyle.flexDirection.indexOf("-reverse") !== -1;
   if (isReversed) {
     inFlowChildren.reverse();
   }
-  const getSourcePlacement: Dynamic = (
-    visualPlacement?: Dynamic,
-    ..._unusedPlacementArgs: Dynamic[]
-  ): Dynamic => (isReversed ? (visualPlacement === "before" ? "after" : "before") : visualPlacement);
+  const getSourcePlacement = (
+    visualPlacement: "before" | "after",
+    ..._unusedPlacementArgs: unknown[]
+  ): "before" | "after" => (isReversed ? (visualPlacement === "before" ? "after" : "before") : visualPlacement);
   if (display.indexOf("grid") !== -1) {
-    let closestChild: Dynamic = inFlowChildren[0];
-    let nearestDistanceSquared: Dynamic = 1 / 0;
-    for (let index: Dynamic = 0; index < inFlowChildren.length; index++) {
-      const childBounds: Dynamic = inFlowChildren[index].getBoundingClientRect();
-      const deltaX: Dynamic = clientX - (childBounds.left + childBounds.right) / 2;
-      const deltaY: Dynamic = clientY - (childBounds.top + childBounds.bottom) / 2;
-      const distanceSquared: Dynamic = deltaX * deltaX + deltaY * deltaY;
+    let closestChild = inFlowChildren[0];
+    let nearestDistanceSquared = 1 / 0;
+    for (let index = 0; index < inFlowChildren.length; index++) {
+      const childBounds = inFlowChildren[index].getBoundingClientRect();
+      const deltaX = clientX - (childBounds.left + childBounds.right) / 2;
+      const deltaY = clientY - (childBounds.top + childBounds.bottom) / 2;
+      const distanceSquared = deltaX * deltaX + deltaY * deltaY;
       if (distanceSquared < nearestDistanceSquared) {
         nearestDistanceSquared = distanceSquared;
         closestChild = inFlowChildren[index];
       }
     }
-    const closestBounds: Dynamic = closestChild.getBoundingClientRect();
-    const insertBefore: Dynamic =
+    const closestBounds = closestChild.getBoundingClientRect();
+    const insertBefore =
       clientY < closestBounds.top || (clientY <= closestBounds.bottom && clientX < (closestBounds.left + closestBounds.right) / 2);
     return {
       el: closestChild,
       position: insertBefore ? "before" : "after",
     };
   }
-  const isHorizontal: Dynamic =
+  const isHorizontal =
     (isFlex && containerStyle.flexDirection.indexOf("row") === 0) ||
     display === "table-row" ||
     container.tagName.toLowerCase() === "tr";
-  for (let index: Dynamic = 0; index < inFlowChildren.length; index++) {
-    const childBounds: Dynamic = inFlowChildren[index].getBoundingClientRect();
-    const midpoint: Dynamic = isHorizontal
+  for (let index = 0; index < inFlowChildren.length; index++) {
+    const childBounds = inFlowChildren[index].getBoundingClientRect();
+    const midpoint = isHorizontal
       ? (childBounds.left + childBounds.right) / 2
       : (childBounds.top + childBounds.bottom) / 2;
     if ((isHorizontal ? clientX : clientY) < midpoint)
@@ -84,41 +91,42 @@ export const resolveLayoutInsertion: Dynamic = function (
     position: getSourcePlacement("after"),
   };
 };
-export const fillsReferenceBounds: Dynamic = function (
-  this: Dynamic,
-  candidate?: Dynamic,
-  referenceElement?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic {
+export const fillsReferenceBounds = function (
+  this: void,
+  candidate?: Element | null,
+  referenceElement?: Element,
+  ..._unusedArgs: unknown[]
+): boolean {
   if (!candidate) return false;
   if (candidate === referenceElement) return true;
-  const candidateBounds: Dynamic = candidate.getBoundingClientRect();
-  const referenceBounds: Dynamic = referenceElement.getBoundingClientRect();
+  const candidateBounds = candidate.getBoundingClientRect();
+  // 保持原实现：referenceElement 缺失时与原来一样抛错。
+  const referenceBounds = referenceElement!.getBoundingClientRect();
   return candidateBounds.width >= referenceBounds.width * 0.9 && candidateBounds.height >= referenceBounds.height * 0.9;
 };
-export const clampPointToNearestBounds: Dynamic = function (
-  this: Dynamic,
-  x?: Dynamic,
-  y?: Dynamic,
-  candidates?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic {
-  let closestBounds: Dynamic = null;
-  let nearestDistanceSquared: Dynamic = 1 / 0;
-  for (let index: Dynamic = 0; index < candidates.length; index++) {
-    const bounds: Dynamic = candidates[index];
+export const clampPointToNearestBounds = function (
+  this: void,
+  x: number,
+  y: number,
+  candidates: Array<Pick<DOMRect, "left" | "top" | "right" | "bottom">>,
+  ..._unusedArgs: unknown[]
+): { x: number; y: number } | null {
+  let closestBounds: Pick<DOMRect, "left" | "top" | "right" | "bottom"> | null = null;
+  let nearestDistanceSquared = 1 / 0;
+  for (let index = 0; index < candidates.length; index++) {
+    const bounds = candidates[index];
     if (bounds.right - bounds.left < 8 || bounds.bottom - bounds.top < 8) continue;
-    const deltaX: Dynamic = Math.max(
+    const deltaX = Math.max(
       bounds.left - x,
       0,
       x - bounds.right,
     );
-    const deltaY: Dynamic = Math.max(
+    const deltaY = Math.max(
       bounds.top - y,
       0,
       y - bounds.bottom,
     );
-    const distanceSquared: Dynamic = deltaX * deltaX + deltaY * deltaY;
+    const distanceSquared = deltaX * deltaX + deltaY * deltaY;
     if (distanceSquared < nearestDistanceSquared) {
       nearestDistanceSquared = distanceSquared;
       closestBounds = bounds;
@@ -131,24 +139,26 @@ export const clampPointToNearestBounds: Dynamic = function (
       }
     : null;
 };
-export const remapPointBetweenBounds: Dynamic = function (
-  this: Dynamic,
-  x?: Dynamic,
-  y?: Dynamic,
-  sourceBounds?: Dynamic,
-  targetBounds?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic {
-  const sourceWidth: Dynamic = sourceBounds.right - sourceBounds.left;
-  const sourceHeight: Dynamic = sourceBounds.bottom - sourceBounds.top;
-  const targetWidth: Dynamic = targetBounds.right - targetBounds.left;
-  const targetHeight: Dynamic = targetBounds.bottom - targetBounds.top;
+type EdgeBounds = Pick<DOMRect, "left" | "top" | "right" | "bottom">;
+
+export const remapPointBetweenBounds = function (
+  this: void,
+  x: number,
+  y: number,
+  sourceBounds: EdgeBounds,
+  targetBounds: EdgeBounds,
+  ..._unusedArgs: unknown[]
+): { x: number; y: number } | null {
+  const sourceWidth = sourceBounds.right - sourceBounds.left;
+  const sourceHeight = sourceBounds.bottom - sourceBounds.top;
+  const targetWidth = targetBounds.right - targetBounds.left;
+  const targetHeight = targetBounds.bottom - targetBounds.top;
   if (sourceWidth < 4 || sourceHeight < 4 || targetWidth < 8 || targetHeight < 8) return null;
-  const xFraction: Dynamic = Math.min(
+  const xFraction = Math.min(
     Math.max((x - sourceBounds.left) / sourceWidth, 0),
     1,
   );
-  const yFraction: Dynamic = Math.min(
+  const yFraction = Math.min(
     Math.max((y - sourceBounds.top) / sourceHeight, 0),
     1,
   );
@@ -164,24 +174,24 @@ export const remapPointBetweenBounds: Dynamic = function (
   };
 };
 
-export const isEmptyLayoutWrapper: Dynamic = function (
-  this: Dynamic,
-  element?: Dynamic,
-  isTextTag?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic {
-  const normalizeTagName: Dynamic = (
-    candidate?: Dynamic,
-    ..._unusedNormalizeArgs: Dynamic[]
-  ): Dynamic => {
-    const tagName: Dynamic = (candidate.localName || candidate.tagName || "").toLowerCase();
+export const isEmptyLayoutWrapper = function (
+  this: void,
+  element: Element,
+  isTextTag: (tag: string) => boolean,
+  ..._unusedArgs: unknown[]
+): boolean {
+  const normalizeTagName = (
+    candidate: Element,
+    ..._unusedNormalizeArgs: unknown[]
+  ): string => {
+    const tagName = (candidate.localName || candidate.tagName || "").toLowerCase();
     return tagName.indexOf("sc-raw-") === 0 ? tagName.slice(7) : tagName;
   };
-  const isAtomicElement: Dynamic = (
-    candidate?: Dynamic,
-    ..._unusedPredicateArgs: Dynamic[]
-  ): Dynamic => {
-    const tagName: Dynamic = normalizeTagName(candidate);
+  const isAtomicElement = (
+    candidate: Element,
+    ..._unusedPredicateArgs: unknown[]
+  ): boolean => {
+    const tagName = normalizeTagName(candidate);
     return (
       /^(svg|img|video|audio|canvas|picture|iframe|object|embed|input|textarea|select|button|hr|dc-import|x-import)$/.test(
         tagName,
@@ -197,68 +207,68 @@ export const isEmptyLayoutWrapper: Dynamic = function (
     element.querySelector("[data-dc-tpl]")
   )
     return false;
-  const descendants: Dynamic = element.querySelectorAll("*");
-  for (let index: Dynamic = 0; index < descendants.length; index++)
+  const descendants = element.querySelectorAll("*");
+  for (let index = 0; index < descendants.length; index++)
     if (isAtomicElement(descendants[index])) return false;
   return !(element.textContent || "").trim();
 };
-export const startsAtViewportEdges: Dynamic = function (
-  this: Dynamic,
-  bounds?: Dynamic,
-  viewportWidth?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic {
+export const startsAtViewportEdges = function (
+  this: void,
+  bounds: Pick<DOMRect, "left" | "top" | "right">,
+  viewportWidth: number,
+  ..._unusedArgs: unknown[]
+): boolean {
   return (
     bounds.left <= 1 &&
     bounds.top <= 1 &&
     bounds.right >= viewportWidth - 1
   );
 };
-export const canBreakFromFlow: Dynamic = function (
-  this: Dynamic,
-  element?: Dynamic,
-  style?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic {
+export const canBreakFromFlow = function (
+  this: void,
+  element: Element,
+  style: CSSStyleDeclaration,
+  ..._unusedArgs: unknown[]
+): boolean {
   return style.position === "absolute" ||
     style.position === "fixed" ||
     /^(LI|TR|TD|TH|THEAD|TBODY|TFOOT)$/i.test(element.tagName)
     ? false
     : !/^table-/.test(style.display) && style.display !== "list-item";
 };
-export const readInitialWidth: Dynamic = function (
-  this: Dynamic,
-  style?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic {
-  const width: Dynamic = parseFloat(style.width);
+export const readInitialWidth = function (
+  this: void,
+  style: CSSStyleDeclaration,
+  ..._unusedArgs: unknown[]
+): number {
+  const width = parseFloat(style.width);
   return width > 0 ? Math.ceil(width * 100) / 100 : 0;
 };
-export const readEmptyElementHeight: Dynamic = function (
-  this: Dynamic,
-  element?: Dynamic,
-  style?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic {
+export const readEmptyElementHeight = function (
+  this: void,
+  element: Element,
+  style: CSSStyleDeclaration,
+  ..._unusedArgs: unknown[]
+): number {
   if (
     (element.textContent || "").trim() !== "" ||
     element.matches("img,svg,video,canvas,iframe,picture") ||
     element.querySelector("img,svg,video,canvas,iframe,picture")
   )
     return 0;
-  const height: Dynamic = parseFloat(style.height);
+  const height = parseFloat(style.height);
   return height > 0 ? Math.ceil(height * 100) / 100 : 0;
 };
-export const getDropStyleReset: Dynamic = function (
-  this: Dynamic,
-  style?: Dynamic,
-  containerDisplay?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic {
-  const resetProperties: Dynamic = {
+export const getDropStyleReset = function (
+  this: void,
+  style: Pick<CSSStyleDeclaration, "gridRowStart" | "gridRowEnd" | "gridColumnStart" | "gridColumnEnd">,
+  containerDisplay: string,
+  ..._unusedArgs: unknown[]
+): Record<string, string> {
+  const resetProperties: Record<string, string> = {
     margin: "0px",
   };
-  const gridLines: Dynamic = [
+  const gridLines = [
     style.gridRowStart,
     style.gridRowEnd,
     style.gridColumnStart,
@@ -267,7 +277,7 @@ export const getDropStyleReset: Dynamic = function (
   if (
     /grid/.test(containerDisplay) ||
     gridLines.some(
-      (gridLine?: Dynamic, ..._unusedPredicateArgs: Dynamic[]): Dynamic =>
+      (gridLine: string, ..._unusedPredicateArgs: unknown[]): boolean =>
         !!gridLine && gridLine !== "auto",
     )
   ) {

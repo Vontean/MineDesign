@@ -1,7 +1,6 @@
 import { computedBoxDimensions } from "./element-transform-geometry";
 import { collectTextStyles } from "./text-markup";
 import { normalizePickerColor, textGroundColors } from "./text-ground";
-import type { Dynamic } from "../../runtime-types";
 
 const unsafeCloneTag = /^(INPUT|SELECT|TEXTAREA|OPTION|IMG|IFRAME|VIDEO|AUDIO|CANVAS|OBJECT|EMBED)$/;
 
@@ -83,8 +82,9 @@ export function createElementInspector(findInstances: (id: string, name: string 
     }
     const computed: Record<string, string> = {};
     for (const property of properties) {
+      // CSSStyleDeclaration 在运行时同时暴露驼峰属性，原实现按属性名直接取值
       const value = inheritedValues ? inheritedValues[property] : property.includes("-")
-        ? style.getPropertyValue(property) : (style as Dynamic)[property];
+        ? style.getPropertyValue(property) : (style as CSSStyleDeclaration & Record<string, string>)[property];
       computed[property] = normalizeColors && /color|fill|stroke/i.test(property) ? normalizePickerColor(value) : value;
     }
     const parentStyle = element.parentElement ? getComputedStyle(element.parentElement) : null;

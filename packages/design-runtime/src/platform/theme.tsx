@@ -1,36 +1,34 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 import { load_react } from "../dependencies";
 import { initializeOnce, toModuleNamespace } from "../module-helpers";
 
-var reactPlatformTheme: Dynamic;
-var darkColorSchemeMediaQuery: Dynamic;
-var documentThemePinned: Dynamic;
-var PlatformThemeCurrentState: Dynamic;
-var documentThemeSubscribers: Dynamic;
-var documentThemeSnapshot: Dynamic;
-var initializePlatformTheme: Dynamic;
-function readDocumentTheme(): Dynamic {
-  let value: Dynamic =
+type DocumentTheme = "light" | "dark";
+var reactPlatformTheme: typeof import("react");
+var darkColorSchemeMediaQuery: string;
+var documentThemePinned: boolean;
+var PlatformThemeCurrentState: DocumentTheme | null;
+var documentThemeSubscribers: Set<() => void>;
+var documentThemeSnapshot: DocumentTheme;
+var initializePlatformTheme: () => void;
+function readDocumentTheme(): DocumentTheme | null {
+  let value =
     typeof document !== "undefined"
-      ? (document as Dynamic).documentElement.getAttribute("data-theme")
+      ? (document).documentElement.getAttribute("data-theme")
       : null;
   return value === "dark" || value === "light" ? value : null;
 }
-function readSystemTheme(): Dynamic {
+function readSystemTheme(): DocumentTheme {
   return typeof matchMedia !== "undefined" &&
     matchMedia(darkColorSchemeMediaQuery).matches
     ? "dark"
     : "light";
 }
-function writeDocumentTheme(theme?: Dynamic): Dynamic {
+function writeDocumentTheme(theme: DocumentTheme): void {
   PlatformThemeCurrentState = theme;
-  (document as Dynamic).documentElement.setAttribute("data-theme", theme);
+  (document).documentElement.setAttribute("data-theme", theme);
 }
-function refreshThemeSnapshot(): Dynamic {
-  let value: Dynamic = documentThemePinned
+function refreshThemeSnapshot() {
+  let value: DocumentTheme = documentThemePinned
     ? (readDocumentTheme() ?? readSystemTheme())
     : readSystemTheme();
   !documentThemePinned &&
@@ -38,19 +36,19 @@ function refreshThemeSnapshot(): Dynamic {
     writeDocumentTheme(value);
   if (value !== documentThemeSnapshot) {
     documentThemeSnapshot = value;
-    for (let listener of documentThemeSubscribers as Dynamic) listener();
+    for (let listener of documentThemeSubscribers) listener();
   }
 }
-function subscribeDocumentTheme(listener?: Dynamic): Dynamic {
+function subscribeDocumentTheme(listener: () => void) {
   documentThemeSubscribers.add(listener);
-  return (): Dynamic => documentThemeSubscribers.delete(listener);
+  return () => documentThemeSubscribers.delete(listener);
 }
-function useDocumentTheme(): Dynamic {
+function useDocumentTheme(): { resolved: DocumentTheme } {
   return {
     resolved: (0, reactPlatformTheme.useSyncExternalStore)(
       subscribeDocumentTheme,
-      (): Dynamic => documentThemeSnapshot,
-      (): Dynamic => "light",
+      (): DocumentTheme => documentThemeSnapshot,
+      () => "light",
     ),
   };
 }
@@ -69,9 +67,10 @@ export {
   useDocumentTheme,
   writeDocumentTheme,
 };
+// 保留 install（spec 例外 ① 懒加载：initializeOnce 包装的延迟初始化，首次使用时才读取主题并注册监听）
 export function installPlatformTheme(): () => void {
   return () => {
-    initializePlatformTheme = initializeOnce((): Dynamic => {
+    initializePlatformTheme = initializeOnce(() => {
       "use strict";
 
       reactPlatformTheme = toModuleNamespace(
@@ -87,7 +86,7 @@ export function installPlatformTheme(): () => void {
         typeof document !== "undefined" &&
         typeof matchMedia !== "undefined"
       ) {
-        let value: Dynamic = readDocumentTheme();
+        let value = readDocumentTheme();
         value !== null &&
           value !== readSystemTheme() &&
           (documentThemePinned = true);
@@ -97,13 +96,13 @@ export function installPlatformTheme(): () => void {
           "change",
           refreshThemeSnapshot,
         );
-        new MutationObserver((): Dynamic => {
-          let theme: Dynamic = readDocumentTheme();
+        new MutationObserver(() => {
+          let theme = readDocumentTheme();
           theme !== null &&
             theme !== PlatformThemeCurrentState &&
             (documentThemePinned = true);
           refreshThemeSnapshot();
-        }).observe((document as Dynamic).documentElement, {
+        }).observe((document).documentElement, {
           attributes: true,
           attributeFilter: ["data-theme"],
         });

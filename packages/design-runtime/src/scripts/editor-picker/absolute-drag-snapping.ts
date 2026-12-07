@@ -8,8 +8,8 @@ interface DragGeometry {
   maskY?: boolean;
   sizeEl?: Element;
   sizePos?: string;
-  sizeW: number;
-  sizeH: number;
+  sizeW?: number;
+  sizeH?: number;
 }
 
 type SnapGuide = { axis: "x" | "y"; pos: number };
@@ -40,8 +40,9 @@ export function createAbsoluteDragSnapping(options: {
     const position = getComputedStyle(display).position;
     if (drag.mode !== "abs" && position !== "absolute" && position !== "fixed") return { x, y };
 
+    // sizeW/sizeH 在首次命中元素后写入；此前比较用未定义值，与原来相同。
     if (bounds.width > 0 && bounds.height > 0 &&
-        (drag.sizeEl !== element || drag.sizePos !== position || bounds.width >= drag.sizeW)) {
+        (drag.sizeEl !== element || drag.sizePos !== position || bounds.width >= drag.sizeW!)) {
       drag.sizeEl = element;
       drag.sizePos = position;
       drag.sizeW = bounds.width;
@@ -52,7 +53,7 @@ export function createAbsoluteDragSnapping(options: {
     const centerX = (nativeScroll ? viewport.clientWidth : innerWidth) / 2;
     const centerY = (nativeScroll ? viewport.clientHeight : innerHeight) / 2;
     const result = findBoxSnapAdjustment(
-      { x: start.left + x, y: start.top + y, w: drag.sizeW || start.width, h: drag.sizeH || start.height },
+      { x: start.left + x, y: start.top + y, w: drag.sizeW! || start.width, h: drag.sizeH! || start.height },
       [{ axis: "x", pos: centerX, kind: "center" }, { axis: "y", pos: centerY, kind: "center" }],
       options.chromePixels(8),
       allowed,

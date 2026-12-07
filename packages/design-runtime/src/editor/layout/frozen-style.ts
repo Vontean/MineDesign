@@ -1,31 +1,49 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type { FrozenStyleStore } from "../../contracts/layout-group";
 
-const FrozenStyleCache: Dynamic = class {
-  key: Dynamic = "";
-  styles: Dynamic = new Map();
-  clear(): Dynamic {
+import type { PickerPayload } from "../../contracts/session-editor";
+
+/** 校验时会就地删除不合格字段，所以按可写的可选视图处理。 */
+type WritablePickerPayload = {
+  -readonly [K in keyof PickerPayload]: PickerPayload[K];
+};
+
+/** 归一化后的放置消息；type 与 rect 可能被删掉，交由下游按缺省处理。 */
+type NormalizedPickerPayload = Omit<
+  { -readonly [K in keyof PickerPayload]: PickerPayload[K] },
+  "type" | "rect" | "path" | "dir" | "targetTid" | "position"
+> & {
+  type?: string;
+  rect?: Record<string, number> | null;
+  path?: { readonly d: string } | null;
+  dir?: { readonly x?: number; readonly y?: number } | null;
+  targetTid?: number | null;
+  position?: string | null;
+};
+
+const FrozenStyleCache: new () => FrozenStyleStore = class {
+  key: string = "";
+  styles: Map<number, string> = new Map();
+  clear(): void {
     this.key = "";
     this.styles.clear();
   }
-  capture(key: Dynamic, tid: number, readStyle: Dynamic): Dynamic {
+  capture(key: string, tid: number, readStyle: () => string): void {
     key !== this.key && (this.clear(), (this.key = key));
     this.styles.has(tid) || this.styles.set(tid, readStyle());
   }
-  baselineFor(key: Dynamic, tid: number): Dynamic {
+  baselineFor(key: string, tid: number): string | undefined {
     return key === this.key ? this.styles.get(tid) : undefined;
   }
-  tids(key: Dynamic): Dynamic {
+  tids(key: string): number[] {
     return key === this.key ? [...this.styles.keys()] : [];
   }
-  forget(key: Dynamic): Dynamic {
+  forget(key: string): void {
     key === this.key && this.clear();
   }
 };
-const LayoutFrozenStyleMmLlHhVvCcSsQqTtAaZzPattern: Dynamic = /^[MmLlHhVvCcSsQqTtAaZz0-9\s,.eE+-]+$/;
-function isSafeSvgPath(pathData?: Dynamic): Dynamic {
+const LayoutFrozenStyleMmLlHhVvCcSsQqTtAaZzPattern: RegExp = /^[MmLlHhVvCcSsQqTtAaZz0-9\s,.eE+-]+$/;
+function isSafeSvgPath(pathData?: unknown): boolean {
   return (
     typeof pathData == "string" &&
     pathData.length > 0 &&
@@ -33,11 +51,11 @@ function isSafeSvgPath(pathData?: Dynamic): Dynamic {
     LayoutFrozenStyleMmLlHhVvCcSsQqTtAaZzPattern.test(pathData)
   );
 }
-function isFiniteRect(rect?: Dynamic): Dynamic {
+function isFiniteRect(rect?: { x?: unknown; y?: unknown; w?: unknown; h?: unknown }): boolean {
   return typeof rect != "object" || rect == null
     ? false
-    : ["x", "y", "w", "h"].every((key?: Dynamic): Dynamic => {
-        let coordinate: Dynamic = rect[key];
+    : (["x", "y", "w", "h"] as const).every((key): boolean => {
+        let coordinate = rect[key];
         return (
           typeof coordinate == "number" &&
           Number.isFinite(coordinate) &&
@@ -45,8 +63,8 @@ function isFiniteRect(rect?: Dynamic): Dynamic {
         );
       });
 }
-function validateResizeMessage(message?: Dynamic): Dynamic {
-  let isSaneNumber: Dynamic = (candidate?: Dynamic): Dynamic =>
+function validateResizeMessage(message: PickerPayload): PickerPayload | null {
+  let isSaneNumber = (candidate?: unknown): boolean =>
     typeof candidate == "number" &&
     Number.isFinite(candidate) &&
     Math.abs(candidate) < 1e6;
@@ -56,25 +74,25 @@ function validateResizeMessage(message?: Dynamic): Dynamic {
     (message.height != null && !isSaneNumber(message.height))
   )
     return null;
-  let sanitized: Dynamic = {
+  let sanitized: WritablePickerPayload = {
     ...message,
   };
-  for (let side of ["left", "top", "right", "bottom"] as Dynamic)
+  for (let side of ["left", "top", "right", "bottom"] as const)
     sanitized[side] != null && !isSaneNumber(sanitized[side]) && delete sanitized[side];
   sanitized.left != null && delete sanitized.right;
   sanitized.top != null && delete sanitized.bottom;
   return sanitized;
 }
-function validateRotateMessage(message?: Dynamic): Dynamic {
-  let angle: Dynamic = message.angle;
+function validateRotateMessage(message: PickerPayload): PickerPayload | null {
+  let angle = message.angle;
   return typeof angle == "number" &&
     Number.isFinite(angle) &&
     Math.abs(angle) <= 360
     ? message
     : null;
 }
-function normalizePickerPayload(payload?: Dynamic): Dynamic {
-  let sanitized: Dynamic = {
+function normalizePickerPayload(payload?: PickerPayload): NormalizedPickerPayload {
+  let sanitized: NormalizedPickerPayload = {
     ...payload,
   };
   sanitized.rect != null && !isFiniteRect(sanitized.rect) && delete sanitized.rect;
@@ -90,7 +108,7 @@ function normalizePickerPayload(payload?: Dynamic): Dynamic {
   sanitized.targetTid != null &&
     !Number.isInteger(sanitized.targetTid) &&
     (sanitized.targetTid = null);
-  let position: Dynamic = sanitized.position;
+  let position = sanitized.position;
   position !== "before" &&
     position !== "after" &&
     position !== "into" &&

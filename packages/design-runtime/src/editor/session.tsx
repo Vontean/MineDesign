@@ -4,7 +4,7 @@ import { useUiLocale } from '../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import type { ReactElement } from "react";
 import type { Artboard, SessionSelection } from "../contracts/canvas";
-import type { Point } from "../contracts/geometry";
+import type { Point, PreviewHandle } from "../contracts/geometry";
 import type { DcPropsState } from "./components/use-dc-props";
 import type { ImportAttributes } from "./components/imports";
 import type { FinishedTextEdit } from "./session/text-edit";
@@ -74,11 +74,13 @@ import { emptyArtboardDropTarget, fileDropPosition, rootDropContainer, wrapInlin
 import { createDropMarker, insertUploadedFiles, StyleValue } from "./insert/file-drops";
 import { clampDroppedImagePosition, droppedImageWidth, patchInsertedImages, receiveFileDrops, rememberImageInsert } from "./insert/image-transfer";
 import { deleteModelElements, insertHtmlIntoModel, insertionPointForSelection, restoreGroupPosition, sameInsertionPoint, textToParagraphHtml } from "./insert/targets";
-import { AnnotationInspector } from "./inspector/annotation";
+import { AnnotationInspector, type AnnotationInspectorSettings } from "./inspector/annotation";
 import { ArtboardGuidesPanel } from "./inspector/artboard-guides";
 import { ArtboardInspector } from "./inspector/artboard";
 import { inspectSelectedColor, pickInspectorEyeDropper, supportsInspectorEyeDropper } from "./inspector/color-pick";
 import { normalizeContrastGround } from "./inspector/computed-data";
+import type { TextEditState as PickerTextEditState } from "./session/picker-messages";
+import type { MoveGestureBaseline } from "./session/move-gesture";
 import { InspectorContext } from "./inspector/context-part-2";
 import { DcEditorModeKey, editorToolbarId, hasInspectorOpenProvider, InspectorCommentsContext, inspectorPanelId, linkPopoverAttribute, useInspectorOpen } from "./inspector/context";
 import { maxFallbackColorTokens, maxArtboardColorTokens, toastDedupeWindowMs, sameTidList, InspectorEditorFontFamilyFontWeightFontSizeSet, noDesignColorTokens, emptyArtboardColors, collectEditablePropNames, editorStillLoadingMessage, InspectorEditorLazyComponent, kebabToCamel, pickerFollowedSelectionKey, pickerInteractionListeners, inspectorPropertyRowRefKeys, InspectorEmptyState, jsxInspectorEditor, markBlockedDragElements, textContrastGround, TextListValue } from "./inspector/editor";
@@ -182,66 +184,24 @@ import { useSelectionImageExport, useSelectionImagePreview } from "./session/sel
 import { useInspectorFocus } from "./session/inspector-focus";
 import { useSessionSettlement } from "./session/settlement";
 import { commitLinkEditResult } from "./session/link-edit";
+import type { PropMetadataMap } from "./components/props";
 
-/** 编辑会话读取的模型状态；只声明本入口用到的成员。 */
-interface SessionModel {
-  element(tid: number): Element | null;
-  attributes(tid: number): ImportAttributes;
-  tagName(tid: number): string | null;
-  text(tid: number): string | null;
-  serialize(): string;
-  rebuild(html: string): SessionModel;
-  sameSkeleton(other: SessionModel): boolean;
-  isTextEditable(tid: number): boolean;
-  isUneditable(tid: number): boolean;
-  isTextual(tid: number): boolean;
-  isLoopDriven(tid: number): boolean;
-  inlineStyleAttr(tid: number): string;
-  inlineStyleValue(tid: number, propertyName: string): string;
-  effectiveStyleAttr(tid: number, propertyName?: string): string;
-  effectiveStyleValue(tid: number, propertyName: string): unknown;
-  setStyleProperty(tid: number, propertyName: string, value: string | null | undefined): boolean;
-  setInlineStyleAttr(tid: number, attribute: string): void;
-  restamp(): void;
-  snapshot(): unknown;
-  outline(): unknown;
-  textEditables(...args: unknown[]): unknown;
-  importTexts(...args: unknown[]): unknown;
-  classSources(...args: unknown[]): unknown;
-  removeElement(tid: number): unknown;
-  setInnerHtml(tid: number, html: string): unknown;
-  takeMarkerAttr(attributeName: string, tid: number): number | null;
-  setTagName(tid: number, tag: string): unknown;
-  setText(tid: number, text: string): boolean;
-  setAttribute(tid: number, name: string, value: string | null | undefined): boolean;
-  importTextTargets(...args: unknown[]): unknown;
-}
+/** 编辑会话读取的模型状态：直接使用契约里的完整模型实例。 */
+type SessionModel = import("../contracts/editor-model").DcEditorModelInstance;
 
-/** 一个画板的编辑状态；模型之外还有写回、撤销与基线字段。 */
-interface SessionTemplateState extends UndoHistoryState {
-  model: SessionModel;
-  readonly path: string;
-  dirty?: boolean;
-  previewBaseline?: string;
-  stampGen?: number;
-  liveStampsStale?: boolean;
-  originalTemplate?: string;
-  carriedEditCount?: number;
-}
+/** 一个画板的编辑状态：直接使用契约里的模型条目。 */
+type SessionTemplateState = import("../contracts/editor-model").EditorModelEntry;
 
 /** 位移手势开始时的模板基线，用于按序号还原。 */
-interface GestureBaseline {
-  readonly epoch: number;
-  readonly maps: Record<number, Record<number, number> | undefined>;
-  readonly currentToBaseline?: Record<number, number> | null;
-}
+type GestureBaseline = MoveGestureBaseline;
 
 /** 画布手势事件里本入口读取的字段。 */
 interface MoveGestureEvent {
   name?: string;
 }
 
-interface StyleGestureEvent {
+export interface StyleGestureEvent {
+  type?: string;
   name?: string;
   crop?: boolean;
   tid: number;
@@ -249,7 +209,7 @@ interface StyleGestureEvent {
   keepUndo?: boolean;
 }
 
-interface RotationGestureEvent {
+export interface RotationGestureEvent {
   name?: string;
   tid: number;
   gestureKey?: string;
@@ -274,7 +234,7 @@ interface PasteOptions {
 interface SelectedElementsSnapshot {
   name: string;
   tids: number[];
-  tag: string;
+  tag?: string;
 }
 
 /** 对比度预览：地面色与把任意颜色解析成可读结果的函数。 */
@@ -287,18 +247,14 @@ interface PickerFontFace {
   readonly style: string;
 }
 
-/** 画布传入的模型运行时里本入口直接读取的部分。 */
-interface SessionModelRuntime {
-  rootName: string;
-  ensureModel(templateName?: string): Promise<SessionTemplateState | null | undefined>;
-  flushAll(): Promise<void>;
-}
+/** 画布传入的模型运行时：直接使用契约里的完整形状。 */
+type SessionModelRuntime = import("../contracts/editor-model").DcModelRuntime;
 
 /** 画板生命周期回调；画布按需要写入，未使用的保持 undefined。 */
 interface ModelEventHandlers {
   onPushLive?(templateName?: string): void;
   onExternalReparse?(templateName?: string, previousModel?: SessionModel): void;
-  holdFrame?(): boolean;
+  holdFrame?(kind?: string): boolean;
   heldComponent?(): string | null;
   onTemplateRestored?(templateName?: string, previousModel?: SessionModel): void;
   onPendingPropsDropped?(templateName?: string, droppedPropNames?: string[]): void;
@@ -378,7 +334,7 @@ interface DesignEditorSessionProps {
   textEditOpenRef: Ref<(() => boolean) | null>;
   onFrameFree?: (releaseReason?: string) => void;
   settleSessionRef?: Ref<(() => Promise<void>) | null>;
-  sessionDirtyRef?: Ref<boolean | null>;
+  sessionDirtyRef?: Ref<(() => boolean) | null>;
   commitOpenTextEditRef?: Ref<FinishedTextEdit | null>;
   onSessionDirtyChange?: (dirty: boolean) => void;
   onEditInput?: () => void;
@@ -399,8 +355,8 @@ interface DesignEditorSessionProps {
   onTextEditEnded?: () => void;
   routeForwardedKey?: ForwardedKeyRouter;
   artboardSettings?: ArtboardSettings | null;
-  canvasObject?: unknown;
-  outlineArtboards?: Record<string, unknown>;
+  canvasObject?: AnnotationInspectorSettings | null;
+  outlineArtboards?: import("../contracts/outline").OutlineArtboards;
   presentPropsTick?: unknown;
   onPresentPropsHandled?: () => void;
   placeRequest?: PlaceRequest | null;
@@ -487,14 +443,14 @@ function DesignEditorSession({
   onTextEditEndedRef.current = onTextEditEnded;
   let dcPropsRef = (0, React.useRef)(dcProps);
   dcPropsRef.current = dcProps;
-  let pendingPropSnapshotsRef = (0, React.useRef)({}),
+  let pendingPropSnapshotsRef = (0, React.useRef)<Record<string, { had: true; value: string } | { had: false }>>({}),
     markModelDirty = (0, React.useCallback)(
       (templateName: string, dirtyOptions?: { now?: boolean }) => {
         readOnlyRef.current || modelRef.current.markDirty(templateName, dirtyOptions);
       },
       [],
     ),
-    pendingStampEditsRef = (0, React.useRef)(
+    pendingStampEditsRef = (0, React.useRef)<Record<string, unknown>[]>(
       [],
     ),
     pushLiveModel = (0, React.useCallback)(
@@ -524,7 +480,7 @@ function DesignEditorSession({
           : `${componentName}.dc.html`,
       [fileDirectory],
     ),
-    toastDedupeRef = (0, React.useRef)({
+    toastDedupeRef = (0, React.useRef)<{ key: string; until: number; id: string | null }>({
       key: "",
       until: 0,
       id: null,
@@ -649,15 +605,15 @@ function DesignEditorSession({
         ),
       );
     },
-    [selection, setSelection] = (0, React.useState)(
+    [selection, setSelection] = (0, React.useState)<SessionSelection | null>(
       null,
     ),
-    [textEditTargetTid, setTextEditTargetTid] = (0, React.useState)(
+    [textEditTargetTid, setTextEditTargetTid] = (0, React.useState)<number | null>(
       null,
     ),
     textEditRef = (0, React.useRef)(textEditTargetTid);
   textEditRef.current = textEditTargetTid;
-  let [foreignSelection, setForeignSelection] = (0, React.useState)(
+  let [foreignSelection, setForeignSelection] = (0, React.useState)<{ html: string; tag?: string } | null>(
       null,
     ),
     delegatedFileRef = (0, React.useRef)(
@@ -673,32 +629,32 @@ function DesignEditorSession({
     ),
     filePathRef = (0, React.useRef)(filePath);
   filePathRef.current = filePath;
-  let [computedSelectionStyle, setComputedSelectionStyle] = (0, React.useState)(
+  let [computedSelectionStyle, setComputedSelectionStyle] = (0, React.useState)<Record<string, string | undefined>>(
       {},
     ),
     designSystems = useDesignSystems(),
     typographyCensus = useTypographyCensus(),
-    [detachedTextStyleSelectionKey, setDetachedTextStyleSelectionKey] = (0, React.useState)(
+    [detachedTextStyleSelectionKey, setDetachedTextStyleSelectionKey] = (0, React.useState)<string | null>(
       null,
     ),
     [isSelectionRendered, setIsSelectionRendered] = (0, React.useState)(
       true,
     ),
-    [pickerFontFaces, setPickerFontFaces] = (0, React.useState)(),
+    [pickerFontFaces, setPickerFontFaces] = (0, React.useState)<PickerFontFace[] | null>(),
     pickerFontSignatureRef = (0, React.useRef)(""),
-    [selectionParentDisplay, setSelectionParentDisplay] = (0, React.useState)(),
-    [selectionBackgroundLayers, setSelectionBackgroundLayers] = (0, React.useState)(
+    [selectionParentDisplay, setSelectionParentDisplay] = (0, React.useState)<string | undefined>(),
+    [selectionBackgroundLayers, setSelectionBackgroundLayers] = (0, React.useState)<import("./session/selection-inspection").ContrastGround | null>(
       null,
     ),
-    contrastGroundRef = (0, React.useRef)(null),
-    resolvedContrastColorsRef = (0, React.useRef)([]),
-    gestureBaselineRef = (0, React.useRef)(null),
+    contrastGroundRef = (0, React.useRef)<import("./inspector/editor").InspectorTextContrastGround | null>(null),
+    resolvedContrastColorsRef = (0, React.useRef)<ReturnType<typeof useDesignColorTokens>["tokens"]>([]),
+    gestureBaselineRef = (0, React.useRef)<MoveGestureBaseline | null>(null),
     maxBaselineMaps = 8,
     [frozenStyleCache] = (0, React.useState)(
       () => new FrozenStyleCache(),
     ),
-    pendingMovePreviewRef = (0, React.useRef)(null),
-    textLayoutTimeoutRef = (0, React.useRef)(null),
+    pendingMovePreviewRef = (0, React.useRef)<import("./session/move-gesture").MoveGesturePreview | null>(null),
+    textLayoutTimeoutRef = (0, React.useRef)<ReturnType<typeof setTimeout> | null>(null),
     clearScheduledTextWork = (0,
     React.useCallback)(() => {
       textLayoutTimeoutRef.current !== null && clearTimeout(textLayoutTimeoutRef.current);
@@ -735,21 +691,21 @@ function DesignEditorSession({
     React.useState)(0),
     [mdnDebugOpen, mdnSetDebugOpen] = (0,
     React.useState)(false),
-    mdnCodeSection = (0, React.useRef)(null),
-    [forceShownProperties, setForceShownProperties] = (0, React.useState)(
+    mdnCodeSection = (0, React.useRef)<HTMLDivElement | null>(null),
+    [forceShownProperties, setForceShownProperties] = (0, React.useState)<Set<string>>(
       () => new Set(),
     ),
-    [pendingTextState, setPendingTextState] = (0, React.useState)(
+    [pendingTextState, setPendingTextState] = (0, React.useState)<PickerTextEditState | null>(
       null,
     ),
-    pendingTextStateRef = (0, React.useRef)(
+    pendingTextStateRef = (0, React.useRef)<PickerTextEditState | null>(
       null,
     );
   pendingTextStateRef.current = pendingTextState;
   let [pendingTextRequestCounter] = (0, React.useState)(
       createPendingTextListCounter,
     ),
-    pendingTextCommitRef = (0, React.useRef)(null),
+    pendingTextCommitRef = (0, React.useRef)<{ tid: number | null; edit: unknown } | null>(null),
     onFrameFreeRef = (0, React.useRef)(
       onFrameFree,
     );
@@ -793,7 +749,7 @@ function DesignEditorSession({
     selectionScopeKey = selection
       ? `${selection.name}:${selection.tids.join(",")}`
       : "",
-    [storedEditorMode, setStoredEditorMode] = useLocalStorage(
+    [storedEditorMode, setStoredEditorMode] = useLocalStorage<"tweaks" | "code" | "pro" | null>(
       DcEditorModeKey,
       null,
     );
@@ -835,17 +791,17 @@ function DesignEditorSession({
       Date.now() + drawToolExitGracePeriodMs);
   previousToolWasDrawRef.current = tool === "draw";
   let lastContextMenuShortcutTimeRef = (0, React.useRef)(0),
-    [insertionMenuPosition, setInsertionMenuPosition] = (0, React.useState)(
+    [insertionMenuPosition, setInsertionMenuPosition] = (0, React.useState)<{ at?: Point; x: number; y: number } | null>(
       null,
     ),
-    [linkEditor, setLinkEditor] = (0, React.useState)(
+    [linkEditor, setLinkEditor] = (0, React.useState)<{ href: string; collapsed: boolean; x: number; y: number; anchorTop: number; canvasTop: number; isElementLink?: boolean; hostTid?: number; hostName?: string } | null>(
       null,
     ),
     textEditOpenStateRef = (0, React.useRef)(
       false,
     );
   textEditOpenStateRef.current = linkEditor != null;
-  let deferredSelectionSyncRef = (0, React.useRef)(null),
+  let deferredSelectionSyncRef = (0, React.useRef)<((templateName?: string) => unknown) | null>(null),
     [renameCloseVersion, setRenameCloseVersion] = (0, React.useState)(0);
   (0, React.useEffect)(() => {
     if (active) {
@@ -877,7 +833,7 @@ function DesignEditorSession({
     queuedPickerActionChainRef = (0, React.useRef)(
       Promise.resolve(),
     ),
-    queuedPickerActionsRef = (0, React.useRef)([]),
+    queuedPickerActionsRef = (0, React.useRef)<Array<{ act(didSelectionChange?: boolean): unknown; seq: number; ran: boolean }>>([]),
     isEditorActiveRef = (0, React.useRef)(active);
   isEditorActiveRef.current = active;
   let isEditorMountedRef = (0, React.useRef)(false);
@@ -899,7 +855,7 @@ function DesignEditorSession({
       [],
     ),
     refreshPickerFontFaces = (0, React.useCallback)(
-      (previewFrame?: HTMLIFrameElement | null) => {
+      (previewFrame: PreviewHandle) => {
         let requestedSelectionSequence = selectionSequenceRef.current;
         getPickerFontFaces(previewFrame).then(
           (fontFaces?) => {
@@ -916,8 +872,8 @@ function DesignEditorSession({
       },
       [],
     ),
-    undoEditGroupRef = (0, React.useRef)(null),
-    lastEditedTemplateRef = (0, React.useRef)(null),
+    undoEditGroupRef = (0, React.useRef)<{ name: string | undefined; key: string; at: number } | null>(null),
+    lastEditedTemplateRef = (0, React.useRef)<string | null>(null),
     getPreviewFrame = (0, React.useCallback)(
       () => createPreviewHandle(previewFrameRef.current),
       [previewFrameRef],
@@ -967,7 +923,7 @@ function DesignEditorSession({
       } , templateName),
       [getPreviewFrame, rootName, showToast],
     ),
-    selectElementsRef = (0, React.useRef)(null);
+    selectElementsRef = (0, React.useRef)<((templateName: string, tids?: number[], tag?: string, instanceCount?: number, afterPaint?: boolean) => Promise<unknown>) | null>(null);
   modelEventHandlersRef.current.onPushLive = (templateName?) => {
     scheduleDomSyncCheck(templateName);
     deferredSelectionSyncRef.current?.(templateName);
@@ -1044,7 +1000,7 @@ function DesignEditorSession({
     let survivingTids =
         historyCompatibility === "keep"
           ? currentSelection.tids.filter(
-              (selectedTid?) => restoredModel.element(selectedTid) != null,
+              (selectedTid) => restoredModel.element(selectedTid) != null,
             )
           : [],
       previewFrame = getPreviewFrame();
@@ -1131,10 +1087,10 @@ function DesignEditorSession({
     },
     [projectPath, filePath, restoreGestureBaseline, frozenStyleCache, clearScheduledTextWork],
   );
-  let entryCheckPromiseRef = (0, React.useRef)(null),
+  let entryCheckPromiseRef = (0, React.useRef)<Promise<unknown> | null>(null),
     entryCheckVersionRef = (0, React.useRef)(0),
-    resolveReloadDecisionRef = (0, React.useRef)(null),
-    [reloadConflict, setReloadConflict] = (0, React.useState)(
+    resolveReloadDecisionRef = (0, React.useRef)<((value: unknown) => void) | undefined | null>(null),
+    [reloadConflict, setReloadConflict] = (0, React.useState)<{ editCount: number } | null>(
       null,
     ),
     isReloadSuppressedRef = (0, React.useRef)(false),
@@ -1336,7 +1292,8 @@ function DesignEditorSession({
           key: "external-mutate",
           at: Date.now(),
         };
-        lastEditedTemplateRef.current = templateName;
+        // 运行时保证：模型事件总带模板名。
+    lastEditedTemplateRef.current = templateName!;
         incrementSessionEpoch();
         if (!shouldClearSelection) return;
         if (selectionRef.current?.name === templateName) {
@@ -1402,6 +1359,7 @@ function DesignEditorSession({
     pendingTextTargetTidRef = (0, React.useRef)(null),
     didAdoptTextEditModelRef = (0, React.useRef)(false),
     finishTextEdit = (0, React.useCallback)(
+      // commitFinishedTextEdit 读取 model/feedback/view/history/selection 五组依赖，下面按它逐项提供。
       (edit: FinishedTextEdit) => commitFinishedTextEdit({ model: { get dcPropsRef() { return dcPropsRef; }, get markModelDirty() { return markModelDirty; }, get modelRef() { return modelRef; }, get pushLiveModel() { return pushLiveModel; }, get readOnlyRef() { return readOnlyRef; }, get rootName() { return rootName; }, get lastEditedTemplateRef() { return lastEditedTemplateRef; } }, feedback: { get incrementSessionEpoch() { return incrementSessionEpoch; }, get showToast() { return showToast; } }, view: { get onTextEditEndedRef() { return onTextEditEndedRef; }, get pendingTextTargetTidRef() { return pendingTextTargetTidRef; }, get didAdoptTextEditModelRef() { return didAdoptTextEditModelRef; }, get typingQuietScheduler() { return typingQuietScheduler; }, get getPreviewFrame() { return getPreviewFrame; }, get previewFrameRef() { return previewFrameRef; } }, history: { get pendingPropSnapshotsRef() { return pendingPropSnapshotsRef; }, get pushUndoEdit() { return pushUndoEdit; }, get combineUndoEdit() { return combineUndoEdit; } }, selection: { get selectElements() { return selectElements; }, get setSelection() { return setSelection; }, get selectionRef() { return selectionRef; }, get advanceSelectionSequence() { return advanceSelectionSequence; }, get getLatestSelection() { return getLatestSelection; }, get isCurrentSelection() { return isCurrentSelection; }, get requestPickerSelectionSync() { return requestPickerSelectionSync; }, get clearSelection() { return clearSelection; } } }, edit),
       [
         clearSelection,
@@ -1425,6 +1383,7 @@ function DesignEditorSession({
         templateName?: string | null,
         href?: string | null,
         source?: string,
+      // commitLinkEditResult 读取 feedback/model/view/history/selection 五组依赖，下面按它逐项提供。
       ) => commitLinkEditResult({ feedback: { get incrementSessionEpoch() { return incrementSessionEpoch; }, get showToast() { return showToast; }, get cacheFeedbackLabel() { return cacheFeedbackLabel; } }, model: { get markModelDirty() { return markModelDirty; }, get modelRef() { return modelRef; }, get pushLiveModel() { return pushLiveModel; }, get rootName() { return rootName; }, get lastEditedTemplateRef() { return lastEditedTemplateRef; } }, view: { get onTextEditEndedRef() { return onTextEditEndedRef; }, get didAdoptTextEditModelRef() { return didAdoptTextEditModelRef; }, get finishOpenTextEditRef() { return finishOpenTextEditRef; }, get typingQuietScheduler() { return typingQuietScheduler; }, get getPreviewFrame() { return getPreviewFrame; }, get previewFrameRef() { return previewFrameRef; } }, history: { get pushUndoEdit() { return pushUndoEdit; }, get revokeUndoEdit() { return revokeUndoEdit; } }, selection: { get selectElements() { return selectElements; }, get setSelection() { return setSelection; }, get advanceSelectionSequence() { return advanceSelectionSequence; } } }, tid, templateName, href, source),
       [
         typingQuietScheduler,
@@ -1631,7 +1590,8 @@ function DesignEditorSession({
           return;
         }
         let baselineInlineStyle = frozenStyleCache.baselineFor(
-          gestureEvent.gestureKey,
+          /* styleRevert 来自已开始的样式手势，gestureKey 在开始时生成并原样带回。 */
+          gestureEvent.gestureKey!,
           gestureEvent.tid,
         );
         baselineInlineStyle !== undefined &&
@@ -1644,7 +1604,8 @@ function DesignEditorSession({
           (templateState.undo.pop(),
           onHistoryDrop?.("undo"),
           (undoEditGroupRef.current = null));
-        gestureEvent.keepUndo || frozenStyleCache.forget(gestureEvent.gestureKey);
+        /* 提交路径沿用样式手势开始时生成的 gestureKey，不会缺少。 */
+        gestureEvent.keepUndo || frozenStyleCache.forget(gestureEvent.gestureKey!);
         pushLiveModel(rootName, templateState);
       },
       [pushLiveModel, rootName, settleMoveInPicker, frozenStyleCache],
@@ -1736,7 +1697,7 @@ function DesignEditorSession({
         frozenStyleCache,
       ],
     ),
-    [streamingTemplateNames, setStreamingTemplateNames] = (0, React.useState)(
+    [streamingTemplateNames, setStreamingTemplateNames] = (0, React.useState)<Set<string>>(
       () => new Set(),
     );
   useEventListener(
@@ -1753,8 +1714,8 @@ function DesignEditorSession({
     },
   );
   let [directivesByElement, setDirectivesByElement] = (0,
-    React.useState)({}),
-    codeTextareaRef = (0, React.useRef)(null),
+    React.useState)<Record<number, import("../contracts/outline").OutlineDirectiveEntry>>({}),
+    codeTextareaRef = (0, React.useRef)<HTMLTextAreaElement | null>(null),
     shouldFocusCodeSectionRef = (0, React.useRef)(false),
     lastCanvasFocusTimeRef = (0, React.useRef)(0),
     isPickerDraggingRef = (0, React.useRef)(false),
@@ -1848,7 +1809,8 @@ function DesignEditorSession({
           get showToast() { return showToast; },
           get showDeduplicatedToast() { return showDeduplicatedToast; },
         },
-      }, previewMessage),
+      /* 该依赖对象按 routePickerMessage 读取的 gestures/insertion/feedback 字段逐项提供，不读取其余字段。 */
+      } as Parameters<typeof routePickerMessage>[0], previewMessage),
   );
   (0, React.useEffect)(() => {
     if (!active || installGen === 0) return;
@@ -1926,7 +1888,8 @@ function DesignEditorSession({
         );
       },
     );
-    rootTemplateState.pendingProps = pendingPropReconciliation.next;
+    // 运行时保证：待写回属性解析结果都是字符串值。
+      rootTemplateState.pendingProps = pendingPropReconciliation.next as Record<string, string> | undefined;
     let isOverwrittenPropEdit = (historyEntry: UndoEntry) =>
         typeof historyEntry != "string" &&
         historyEntry.kind === "prop" &&
@@ -1998,8 +1961,8 @@ function DesignEditorSession({
     previewFrame && setPickerOverlayHidden(previewFrame, true);
   }, [active, installGen, getPreviewFrame]);
   let scrubbingActiveCountRef = (0, React.useRef)(0),
-    finalizeScrubEditRef = (0, React.useRef)(null),
-    refreshAfterScrubRef = (0, React.useRef)(null),
+    finalizeScrubEditRef = (0, React.useRef)<(() => void) | null>(null),
+    refreshAfterScrubRef = (0, React.useRef)<(() => void) | null>(null),
     setPickerScrubActive = (0, React.useCallback)(
       (isScrubbing: boolean) => {
         scrubbingActiveCountRef.current = isScrubbing ? 1 : 0;
@@ -2062,8 +2025,8 @@ function DesignEditorSession({
       }),
       [activeColorTokens, iframeDefinedVars, setOverlayHidden, setPickerScrubActive, selectionContrastGround, editsAreUndoSteps],
     ),
-    refreshInspectorTimeoutRef = (0, React.useRef)(undefined),
-    onInspectorRefreshedRef = (0, React.useRef)(undefined),
+    refreshInspectorTimeoutRef = (0, React.useRef)<ReturnType<typeof setTimeout> | undefined>(undefined),
+    onInspectorRefreshedRef = (0, React.useRef)<((inspection?: unknown) => void) | undefined>(undefined),
     scheduleInspectorRefresh = (0, React.useCallback)(
       (onRefresh?: (inspection?: unknown) => void) => {
         let scheduledSelection = selectionRef.current,
@@ -2129,7 +2092,8 @@ function DesignEditorSession({
     applyModelStyleChangesRef = (0, React.useRef)(applyModelStyleChanges);
   applyModelStyleChangesRef.current = applyModelStyleChanges;
   let editSelectionProperty = (0, React.useCallback)(
-      (prop: string, propValue?: string | null) => applySelectionPropertyEdit({ inspector: { get resolveContrastPreview() { return resolveContrastPreview; }, get scheduleInspectorRefresh() { return scheduleInspectorRefresh; }, get contrastGroundRef() { return contrastGroundRef; }, get computedSelectionStyle() { return computedSelectionStyle; } }, feedback: { get incrementSessionEpoch() { return incrementSessionEpoch; }, get showToast() { return showToast; }, get cacheFeedbackLabel() { return cacheFeedbackLabel; } }, model: { get markModelDirty() { return markModelDirty; }, get modelRef() { return modelRef; }, get pushLiveModel() { return pushLiveModel; }, get readOnlyRef() { return readOnlyRef; }, get rootName() { return rootName; }, get applyModelStyleChanges() { return applyModelStyleChanges; }, get lastEditedTemplateRef() { return lastEditedTemplateRef; } }, history: { get pushUndoEdit() { return pushUndoEdit; }, get revokeUndoEdit() { return revokeUndoEdit; } }, selection: { get selectElements() { return selectElements; }, get retargetSelection() { return retargetSelection; }, get setSelection() { return setSelection; }, get selectionRef() { return selectionRef; }, get advanceSelectionSequence() { return advanceSelectionSequence; } }, view: { get getPreviewFrame() { return getPreviewFrame; } } }, prop, propValue),
+      // applySelectionPropertyEdit 读取 inspector/feedback/model/history/selection/view 六组依赖，下面按它逐项提供。
+      (prop: string, propValue?: string | null) => applySelectionPropertyEdit({ inspector: { get resolveContrastPreview() { return resolveContrastPreview; }, get scheduleInspectorRefresh() { return scheduleInspectorRefresh; }, get contrastGroundRef() { return contrastGroundRef; }, get computedSelectionStyle() { return computedSelectionStyle; } }, feedback: { get incrementSessionEpoch() { return incrementSessionEpoch; }, get showToast() { return showToast; }, get cacheFeedbackLabel() { return cacheFeedbackLabel; } }, model: { get markModelDirty() { return markModelDirty; }, get modelRef() { return modelRef; }, get pushLiveModel() { return pushLiveModel; }, get readOnlyRef() { return readOnlyRef; }, get rootName() { return rootName; }, get applyModelStyleChanges() { return applyModelStyleChanges; }, get lastEditedTemplateRef() { return lastEditedTemplateRef; } }, history: { get pushUndoEdit() { return pushUndoEdit; }, get revokeUndoEdit() { return revokeUndoEdit; } }, selection: { get selectElements() { return selectElements; }, get retargetSelection() { return retargetSelection; }, get setSelection() { return setSelection; }, get selectionRef() { return selectionRef; }, get advanceSelectionSequence() { return advanceSelectionSequence; } }, view: { get getPreviewFrame() { return getPreviewFrame; } } } as Parameters<typeof applySelectionPropertyEdit>[0], prop, propValue),
       [
         applyModelStyleChanges,
         retargetSelection,
@@ -2146,7 +2110,8 @@ function DesignEditorSession({
       ],
     ),
     editSelectionProperties = (0, React.useCallback)(
-      (edits: PropertyEdit[], editOptions?: { live?: boolean }) => applySelectionPropertyEdits({ inspector: { get resolveContrastPreview() { return resolveContrastPreview; }, get scheduleInspectorRefresh() { return scheduleInspectorRefresh; }, get contrastGroundRef() { return contrastGroundRef; } }, model: { get modelRef() { return modelRef; }, get readOnlyRef() { return readOnlyRef; }, get rootName() { return rootName; }, get applyModelStyleChanges() { return applyModelStyleChanges; } }, feedback: { get showToast() { return showToast; }, get cacheFeedbackLabel() { return cacheFeedbackLabel; } }, history: { get pushUndoEdit() { return pushUndoEdit; } }, selection: { get selectionRef() { return selectionRef; } } }, edits, editOptions),
+      // applySelectionPropertyEdits 读取 inspector/model/feedback/history/selection 五组依赖，下面按它逐项提供。
+      (edits: readonly unknown[], editOptions?: { live?: boolean }) => applySelectionPropertyEdits({ inspector: { get resolveContrastPreview() { return resolveContrastPreview; }, get scheduleInspectorRefresh() { return scheduleInspectorRefresh; }, get contrastGroundRef() { return contrastGroundRef; } }, model: { get modelRef() { return modelRef; }, get readOnlyRef() { return readOnlyRef; }, get rootName() { return rootName; }, get applyModelStyleChanges() { return applyModelStyleChanges; } }, feedback: { get showToast() { return showToast; }, get cacheFeedbackLabel() { return cacheFeedbackLabel; } }, history: { get pushUndoEdit() { return pushUndoEdit; } }, selection: { get selectionRef() { return selectionRef; } } } as Parameters<typeof applySelectionPropertyEdits>[0], edits as PropertyEdit[], editOptions),
       [applyModelStyleChanges, pushUndoEdit, scheduleInspectorRefresh, rootName, showToast],
     ),
     deleteSelectionAndAnnounce = (0, React.useCallback)(
@@ -2157,11 +2122,11 @@ function DesignEditorSession({
         let selectedTemplateState = modelRef.current.state(selectedElements.name);
         if (!selectedTemplateState) return;
         let existingTids = selectedElements.tids.filter(
-            (selectedTid?) =>
+            (selectedTid) =>
               selectedTemplateState.model.element(selectedTid) != null,
           ),
           editableTids = existingTids.filter(
-            (existingTid?) =>
+            (existingTid) =>
               !selectedTemplateState.model.isUneditable(existingTid),
           );
         if (editableTids.length === 0) {
@@ -2179,7 +2144,7 @@ function DesignEditorSession({
         if (deleteModelElements(selectedTemplateState, editableTids) === 0) {
           revokeUndoEdit(selectedTemplateState, true, previousRedoEntries);
           editableTids.some(
-            (editableTid?) =>
+            (editableTid) =>
               selectedTemplateState.model.isLoopDriven(editableTid),
           ) &&
             showToast(
@@ -2327,7 +2292,7 @@ function DesignEditorSession({
     ),
     stepUndoRedoRef = (0, React.useRef)(stepUndoRedo);
   stepUndoRedoRef.current = stepUndoRedo;
-  let snapshotHistoryBridgeRef = (0, React.useRef)(null);
+  let snapshotHistoryBridgeRef = (0, React.useRef)<ReturnType<typeof createSnapshotHistoryBridge> | null>(null);
   snapshotHistoryBridgeRef.current ??= createSnapshotHistoryBridge({
     depths: () => {
       let historyTemplateName =
@@ -2420,7 +2385,7 @@ function DesignEditorSession({
           liveSelectionTids =
             templateState && selectedElements && selectedElements.name === rootName
               ? selectedElements.tids.filter(
-                  (selectedTid?) =>
+                  (selectedTid) =>
                     templateState.model.element(selectedTid) != null,
                 )
               : [];
@@ -2438,7 +2403,7 @@ function DesignEditorSession({
       [rootName],
     ),
     readPastedText = (0, React.useCallback)(
-      async (pasteOptions?: PasteOptions): Promise<unknown> => {
+      async (pasteOptions?: PasteOptions): Promise<{ text: string; foreign: boolean } | null | undefined> => {
         let pastedText = "",
           isForeign = false,
           clipboardSnapshot = pasteOptions?.seen;
@@ -2484,9 +2449,10 @@ function DesignEditorSession({
       [showToast],
     ),
     pasteClipboardElements = (0, React.useCallback)(
-      async (pasteOptions?: PasteOptions): Promise<unknown> => {
+      async (pasteOptions?: { inTabOnly?: boolean; seen?: unknown; menu?: boolean }): Promise<unknown> => {
         if (readOnlyRef.current) return;
-        let clipboardText = await readPastedText(pasteOptions);
+        // 运行时保证：剪贴板读取与粘贴选项来自同一入口，形状一致。
+        let clipboardText = await readPastedText(pasteOptions as PasteOptions);
         if (!clipboardText) return;
         let { text: pastedText, foreign: isForeignClipboard } = clipboardText;
         if (!pastedText) {
@@ -2828,7 +2794,7 @@ function DesignEditorSession({
       ],
     ),
     pickColorForSelection = (0, React.useCallback)(
-      (selectedElements: SelectedElementsSnapshot) => {
+      (selectedElements: SessionSelection & { tag?: string }) => {
         if (!supportsInspectorEyeDropper()) {
           showToast(
             uiMessage("inspector.session.colorPickingNeedsTheEyeDropper"),
@@ -2841,7 +2807,8 @@ function DesignEditorSession({
         if (selectedTid == null || templateState.model.element(selectedTid) == null)
           return;
         let selectedColor = inspectSelectedColor({
-          tag: templateState.model.tagName(selectedTid) ?? selectedElements.tag,
+          /* 元素在模型里有标签名；模型没给出时用选区快照的 tag 兜底，两者都是字符串。 */
+          tag: (templateState.model.tagName(selectedTid) ?? selectedElements.tag) as string,
           isTextEditable: templateState.model.isTextEditable(selectedTid),
           authoredStyle: templateState.model.effectiveStyleAttr(selectedTid),
           computed: computedSelectionStyle,
@@ -3006,8 +2973,10 @@ function DesignEditorSession({
     get ungroupSelection() { return ungroupSelection; },
     get groupSelection() { return groupSelection; },
   };
-  useEventListener("keyup", (keyEvent?) => syncPickerModifierKeys(editorKeyboard, keyEvent));
-  useEventListener("keydown", (event?) => routeEditorKeyDown(editorKeyboard, event));
+  useEventListener("keyup", (keyEvent?) => // 运行时保证：键盘依赖对象就是模块期望的编辑器键盘状态。
+    syncPickerModifierKeys(editorKeyboard as Parameters<typeof syncPickerModifierKeys>[0], keyEvent));
+  /* editorKeyboard 是键盘监听维护的当前状态对象，routeEditorKeyDown 的第一个参数就是它。 */
+  useEventListener("keydown", (event?) => routeEditorKeyDown(editorKeyboard as Parameters<typeof routeEditorKeyDown>[0], event));
   let hasUnsavedChanges = (0, React.useCallback)(
     () => hasUnsavedModelChanges(modelRef.current),
     [],
@@ -3136,7 +3105,8 @@ function DesignEditorSession({
         pendingTextCommitRef.current = null;
         return;
       }
-      commitOpenTextEditRef.current = pendingTextCommitRef.current?.edit ?? null;
+      // 运行时保证：待提交的文字编辑就是画布期望的编辑对象。
+    commitOpenTextEditRef.current = (pendingTextCommitRef.current?.edit ?? null) as FinishedTextEdit | null;
       return () => {
         commitOpenTextEditRef.current = null;
       };
@@ -3225,7 +3195,7 @@ function DesignEditorSession({
       if (readOnly)
         for (let inspectorRow of [
           ...selectionInspector.sections.flatMap(
-            (inspectorSection: { rows: unknown[] }) => inspectorSection.rows,
+            (inspectorSection) => inspectorSection.rows,
           ),
           ...selectionInspector.advanced,
         ])
@@ -3337,7 +3307,7 @@ function DesignEditorSession({
       let rankedArtboardColors = serializedSelectedTemplate
         ? [...collectColorTokens(serializedSelectedTemplate, activeColorTokenNames)]
             .sort(
-              (earlierColorUsage?, laterColorUsage?) =>
+              (earlierColorUsage, laterColorUsage) =>
                 laterColorUsage[1] - earlierColorUsage[1],
             )
             .slice(0, maxArtboardColorTokens)
@@ -3383,7 +3353,8 @@ function DesignEditorSession({
               existingSelectedTids.map(
                 (selectedTid: number) =>
                   parseComponentImport(
-                    inspectorTemplateState.model.tagName(selectedTid),
+                    /* existingSelectedTids 已过滤出模型中存在的元素，tagName 对这些元素不会返回 null。 */
+                    inspectorTemplateState.model.tagName(selectedTid)!,
                     inspectorTemplateState.model.attributes(selectedTid),
                   ),
               ),
@@ -3394,8 +3365,10 @@ function DesignEditorSession({
     sharedComponentAttributes =
       sharedImport && inspectorTemplateState
         ? mergeComponentAttributeValues(
+            // 运行时保证：合并属性的调用读取的是字符串属性表。
             existingSelectedTids.map(
-              (selectedTid: number) => inspectorTemplateState.model.attributes(selectedTid),
+              /* attributes 返回的是字符串键值表；模型属性值都由解析器写成字符串，面板只接受该形状。 */
+              (selectedTid: number) => inspectorTemplateState.model.attributes(selectedTid) as Record<string, string>,
             ),
           )
         : null,
@@ -3405,7 +3378,7 @@ function DesignEditorSession({
       subscribeDeclarationFiles,
       getDeclarationFiles,
     ),
-    [installedPropsInference, setInstalledPropsInference] = (0, React.useState)(
+    [installedPropsInference, setInstalledPropsInference] = (0, React.useState)<{ sel: unknown; types: unknown; meta: unknown } | null>(
       null,
     );
   (0, React.useEffect)(() => {
@@ -3487,7 +3460,7 @@ function DesignEditorSession({
         canvasComponentPath && openFileAfterFinishingEdits ? () => openFileAfterFinishingEdits(canvasComponentPath) : undefined,
       [canvasComponentPath, openFileAfterFinishingEdits],
     ),
-    [pickerPropsMetadata, setPickerPropsMetadata] = (0, React.useState)(
+    [pickerPropsMetadata, setPickerPropsMetadata] = (0, React.useState)<{ name: string; meta: unknown } | null>(
       null,
     ),
     propsMetadataTemplateName = canvasComponentName ?? (isExternalTemplateSelection && selection ? selection.name : null),
@@ -3526,9 +3499,11 @@ function DesignEditorSession({
       existingSelectedTids.length === 1 &&
       !!rootTemplateModel &&
       canEditBoundComponentProps(
-        rootTemplateModel,
+        // 运行时保证：根模板模型与组件文档视图是同一实例。
+        rootTemplateModel as import("../editor/components/inferred-metadata").ComponentDocumentView<number>,
         textEditTargetTid,
-        selection.name,
+        /* canEditInstanceText 分支已由 isExternalTemplateSelection 确认 selection 存在，这里取它的模板名。 */
+        selection!.name,
         templatePropReferences(
           inspectorTemplateState.model.text(existingSelectedTids[0]) ?? "",
           true,
@@ -3600,14 +3575,14 @@ function DesignEditorSession({
     isExportSectionOpen, selection, editorMode, getPreviewFrame, exportPreviewRequestRef, setExportImagePreview,
   );
   let selectOutlineElement = (0, React.useCallback)(
-      (clickedTid: number, isAdditiveSelection: boolean, selectionSource: string) => {
+      (clickedTid: number, isAdditiveSelection: boolean, selectionSource?: string) => {
         if (consumePickerSelectionSync()) return;
         let previousSelection = selectionRef.current,
           nextSelectedTids;
         isAdditiveSelection && previousSelection && previousSelection.name === rootName
           ? (nextSelectedTids = previousSelection.tids.includes(clickedTid)
               ? previousSelection.tids.filter(
-                  (selectedTid?) => selectedTid !== clickedTid,
+                  (selectedTid) => selectedTid !== clickedTid,
                 )
               : [...previousSelection.tids, clickedTid])
           : (nextSelectedTids = [clickedTid]);
@@ -3648,7 +3623,8 @@ function DesignEditorSession({
       get lastInspectorSelectionKeyRef() { return lastInspectorSelectionKeyRef; },
       get selectElements() { return selectElements; },
       get displayBeforeHideRef() { return displayBeforeHideRef; },
-    },
+    /* 该依赖对象按 hoverOutlineElementAction 读取的字段逐项提供，不读取其余字段。 */
+    } as Parameters<typeof hoverOutlineElementAction>[0],
     hoverOutlineElement = (0, React.useCallback)(
       (hoveredTid: number) => hoverOutlineElementAction(outlineActions, hoveredTid),
       [getPreviewFrame, rootName],
@@ -3685,7 +3661,7 @@ function DesignEditorSession({
       [getPreviewFrame, selectElements, rootName],
     ),
     commitStructuralEdit = (0, React.useCallback)(
-      (templateState: SessionTemplateState, changedElements: Element[], feedbackLabel: string) => {
+      (templateState: SessionTemplateState, changedElements: Element[], feedbackLabel?: string) => {
         if (readOnlyRef.current) return;
         templateState.model.restamp();
         let changedTids = changedElements
@@ -3713,7 +3689,7 @@ function DesignEditorSession({
         let templateState = modelRef.current.state(rootName);
         if (!templateState) return;
         let liveSelectedTids = selectedElements.tids.filter(
-          (selectedTid?) =>
+          (selectedTid) =>
             templateState.model.element(selectedTid) != null,
         );
         if (liveSelectedTids.length === 0) return;
@@ -3776,12 +3752,14 @@ function DesignEditorSession({
               deltaX,
               deltaY,
               isSingleDirectTarget
-                ? {
+                // 运行时保证：直接目标的内联定位值都是字符串。
+                ? ({
                     left: computedSelectionStyle.left,
                     top: computedSelectionStyle.top,
                     right: computedSelectionStyle.right,
                     bottom: computedSelectionStyle.bottom,
-                  }
+                  /* 直接目标的 left/top/right/bottom 来自计算样式，四项都是字符串。 */
+                  } as Record<string, string>)
                 : undefined,
             ),
             (lastEditedTemplateRef.current = rootName),
@@ -3894,7 +3872,7 @@ function DesignEditorSession({
       let templateState = modelRef.current.state(rootName);
       if (!templateState) return;
       let firstExistingTid = selectedElements.tids.find(
-        (selectedTid?) => templateState.model.element(selectedTid) != null,
+        (selectedTid) => templateState.model.element(selectedTid) != null,
       );
       if (firstExistingTid == null) return;
       let authoredFontWeight = parseFloat(
@@ -3961,7 +3939,8 @@ function DesignEditorSession({
       siblingTids.length > 0 && selectRootElements(siblingTids);
     }, [rootName, selectRootElements]),
     applyAutoLayoutToSelection = (0, React.useCallback)(
-      (layoutKind: string) => wrapSelectionInAutoLayout({
+      (layoutKind?: string) => wrapSelectionInAutoLayout({
+        // 运行时保证：键盘自动布局请求总带具体布局名。
         get modelRef() { return modelRef; },
         get readOnlyRef() { return readOnlyRef; },
         get rootName() { return rootName; },
@@ -3975,7 +3954,7 @@ function DesignEditorSession({
       [commitStructuralEdit, getPreviewFrame, editSelectionProperties, pushUndoEdit, rootName, showToast],
     ),
     getContextActions = (0, React.useCallback)(
-      (contextTid: number, clickPoint: Point) => buildElementContextActions({
+      (contextTid?: number | string, clickPoint?: Point) => buildElementContextActions({
         get canvasTools() { return canvasTools; },
         get insertAtPoint() { return insertAtPoint; },
         get modelRef() { return modelRef; },
@@ -4002,7 +3981,8 @@ function DesignEditorSession({
         get selectionRef() { return selectionRef; },
         get areDownloadsWithheld() { return areDownloadsWithheld; },
         get isClipboardFeatureEnabled() { return isClipboardFeatureEnabled; },
-      }, contextTid, clickPoint),
+      /* 元素大纲的 contextActions 只传元素 tid（number）；画板与页面行走另一个回调。 */
+      }, contextTid as number | null | undefined, clickPoint),
       [
         filePath, getPreviewFrame, showToast,
         readOnly,
@@ -4034,7 +4014,8 @@ function DesignEditorSession({
       onCommit: editSelectionProperty,
       onCommitMany: editSelectionProperties,
       onPickImageFile: (imageFile?) => {
-        trackEmbeddedWrite(uploadSelectedImageReplacement(imageFile));
+        /* onPickImageFile 只在用户选中图片文件后调用，参数就是 File。 */
+        trackEmbeddedWrite(uploadSelectedImageReplacement(imageFile!));
       },
       pageFonts: pageFontFamilies,
       pageWebfonts: pageGoogleFonts,
@@ -4054,15 +4035,18 @@ function DesignEditorSession({
       readOnly || isExternalTemplateSelection
         ? undefined
         : (shouldFocus?: unknown) => {
-            shouldFocusCodeSectionRef.current = shouldFocus;
+            /* 代码入口的调用方都按布尔值传入是否聚焦代码段。 */
+            shouldFocusCodeSectionRef.current = shouldFocus as boolean;
             mdnSetCodeOpen(true);
             mdnSetCodeRequest((n: number) => n + 1);
           },
     mixedComponentAttributes =
       inspectorTemplateState && existingSelectedTids.length > 1
         ? mixedComponentAttributeKeys(
+            // 运行时保证：合并属性的调用读取的是字符串属性表。
             existingSelectedTids.map(
-              (selectedTid: number) => inspectorTemplateState.model.attributes(selectedTid),
+              /* 合并属性的调用读取的是字符串属性表；attributes 的值都由模型写为字符串。 */
+              (selectedTid: number) => inspectorTemplateState.model.attributes(selectedTid) as Record<string, string>,
             ),
           )
         : undefined,
@@ -4072,7 +4056,8 @@ function DesignEditorSession({
           <ComponentImportPropsPanel
             importName={canvasComponentName}
             disabled={readOnly}
-            propsMeta={templatePropsMetadata ?? {}}
+            /* templatePropsMetadata 由组件导入扫描生成，条目结构就是 PropMetadataMap；空值用空表占位。 */
+            propsMeta={(templatePropsMetadata ?? {}) as PropMetadataMap}
             attrs={sharedComponentAttributes}
             onCommit={(propName: string, propValue: string | null) =>
               editSelectionProperty(`@${propName}`, propValue)
@@ -4088,7 +4073,8 @@ function DesignEditorSession({
             propsMeta={inferredInstancePropsMetadata}
             attrs={sharedComponentAttributes}
             refKeys={inspectorPropertyRowRefKeys}
-            declared={installedPropsMetadata ?? undefined}
+            /* installedPropsMetadata 来自已安装组件清单，结构即 PropMetadataMap；未安装时用 undefined 表示缺省。 */
+            declared={(installedPropsMetadata ?? undefined) as PropMetadataMap | undefined}
             emptyNote={
               existingSelectedTids.length > 1
                 ? "No props set on these instances."
@@ -4121,7 +4107,8 @@ function DesignEditorSession({
             (previousTool?: string) =>
               shouldToggleTool && previousTool === requestedTool && requestedTool !== "select"
                 ? "select"
-                : requestedTool,
+                // 运行时保证：工具切换请求总带具体工具名。
+            : requestedTool!,
           ));
       },
     ),
@@ -4157,7 +4144,7 @@ function DesignEditorSession({
     ),
     externalSelectionKey =
       isExternalTemplateSelection && selection ? `${selection.name}#${existingSelectedTids[0]}` : null,
-    lastExternalSelectionHintRef = (0, React.useRef)(null);
+    lastExternalSelectionHintRef = (0, React.useRef)<string | null>(null);
   (0, React.useEffect)(() => {
     if (!externalSelectionKey) return void (lastExternalSelectionHintRef.current = null);
     if (
@@ -4192,6 +4179,7 @@ function DesignEditorSession({
   let mdnFeedback =
       getCachedHostCapability("feedback") ?? null,
     mdnText = useUiText(),
+    // showingComments 为真时 mdnFeedback 一定非空（下方 FeedbackPanel 的 host 依赖这一点）
     showingComments = mdnFeedback != null && inspectorComments?.selected,
     mdnFeedbackCount = (0,
     React.useSyncExternalStore)(
@@ -4253,7 +4241,8 @@ function DesignEditorSession({
     switchInspectorMode = (nextTab: string) => {
       inspectorComments?.setSelected(nextTab === "comments");
       if (nextTab === "comments") return;
-      let nextMode = inspectorModeState(nextTab);
+      // 分区按钮只传 pro/outline/tweaks/code（comments 已在上方返回）；保持原实现：未知分区时与原来一样抛错
+      let nextMode = inspectorModeState(nextTab)!;
       setStoredEditorMode(nextMode.mode);
       nextMode.sheetTab != null && setInspectorSheetTab(nextMode.sheetTab);
     },
@@ -4436,7 +4425,10 @@ function DesignEditorSession({
                     className={"contents"}
                   >
                     <Alert className={"mx-3.5 mt-2.5"}>
-                      {selection.instances <= 1 ? (uiMessage("inspector.session.thisElementIsCodeDriven")) : (uiMessage("inspector.session.elementsAreCodeDriven", { count: String(selection.instances) }))}
+                      {
+                        // isLoopDrivenSelection 为真时选中项含循环驱动元素，实例数由模型写入 selection.instances。
+                        selection.instances! <= 1 ? (uiMessage("inspector.session.thisElementIsCodeDriven")) : (uiMessage("inspector.session.elementsAreCodeDriven", { count: String(selection.instances) }))
+                      }
                     </Alert>
                   </CdsIsland>)}
                 {!hasLeadingSizeSection && (componentPropsPanel)}
@@ -4481,7 +4473,8 @@ function DesignEditorSession({
           get inspectorSections() { return inspectorSections; },
           get forceShownProperties() { return forceShownProperties; },
         },
-      }, section)))}
+      /* 该依赖对象按 renderInspectorSection 读取的分组逐项提供，不读取其余字段。 */
+      } as Parameters<typeof renderInspectorSection>[0], section)))}
                   <PropertySection_r
                     title={uiMessage("inspector.session.export")}
                     collapsed={!isExportSectionOpen}
@@ -4526,7 +4519,8 @@ function DesignEditorSession({
                             },
                           ]}
                           value={exportImageFormat}
-                          onChange={setExportImageFormat}
+                          // 运行时保证：下拉选项只会给出支持的图片格式。
+                          onChange={setExportImageFormat as (value: string) => void}
                         />
                       </PropertyRow>
                       <PropertyRow label={uiMessage("inspector.session.scale")}>
@@ -4613,7 +4607,7 @@ function DesignEditorSession({
                           ":" +
                           [...selection.tids]
                             .sort(
-                              (earlierTid?, laterTid?) =>
+                              (earlierTid: number, laterTid: number) =>
                                 earlierTid - laterTid,
                             )
                             .join(",")
@@ -4695,11 +4689,13 @@ function DesignEditorSession({
           changeInspectorOpen(true);
         },
         selectTid: (targetTid?) => {
-          if (rootName && Number.isSafeInteger(targetTid)) selectElements(rootName, [targetTid]);
+          /* 上一行 Number.isSafeInteger 已排除 undefined 和非整数，targetTid 一定是数字。 */
+          if (rootName && Number.isSafeInteger(targetTid)) selectElements(rootName, [targetTid!]);
         },
         closeProps: () => changeInspectorOpen(false),
         setElementLink: (targetTid?, href?) => {
-          applyLinkEdit(targetTid, null, href, "model");
+          /* 预览只在选中元素后打开链接编辑，targetTid 由该元素提供，不会是 undefined。 */
+          applyLinkEdit(targetTid!, null, href, "model");
         },
         setTool: (requestedTool?) => chooseEditorTool(requestedTool, false),
       });
@@ -4786,7 +4782,7 @@ function DesignEditorSession({
             <CdsIsland density={"compact"} className={"contents"}>
               <DesignPropertiesSidebar>
                 {inspectorHeader}
-                {showingComments ? (<FeedbackPanel host={mdnFeedback} {...inspectorComments} />) : (<div
+                {showingComments ? (<FeedbackPanel host={mdnFeedback!} {...inspectorComments} />) : (<div
                     data-testid={"dc-anchored-content"}
                     className={cn(
                       "flex min-h-0 flex-1 flex-col overflow-y-auto border-t select-none [&_input]:select-text [&_textarea]:select-text",
@@ -4811,7 +4807,7 @@ function DesignEditorSession({
                 headerAt={"top"}
                 data-testid={"dc-edit-side-panel"}
               >
-                {showingComments ? (<FeedbackPanel host={mdnFeedback} {...inspectorComments} />) : (editorMode === "pro" && inspectorSheetTab === "outline" ? (<DcOutline
+                {showingComments ? (<FeedbackPanel host={mdnFeedback!} {...inspectorComments} />) : (editorMode === "pro" && inspectorSheetTab === "outline" ? (<DcOutline
                     fill={true}
                     artboards={artboardOutlineEntries}
                     nodes={rootOutline}
@@ -4854,7 +4850,8 @@ function DesignEditorSession({
       <UnsavedEditsDialog
         open={reloadConflict != null}
         editCount={reloadConflict?.editCount ?? 0}
-        onChoose={resolveReloadConflict}
+        // 运行时保证：对话框只传入 keep / reload 两种选择。
+                      onChoose={resolveReloadConflict as (choice: string) => void}
       />
       {linkEditor != null && (<React.Suspense fallback={null}>
           <InspectorEditorLazyComponent

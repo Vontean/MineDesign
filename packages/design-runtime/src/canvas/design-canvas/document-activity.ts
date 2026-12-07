@@ -1,5 +1,4 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-import type { Dynamic } from '../../runtime-types';
 import { reactChromeTheme as React } from '../../editor/chrome/theme';
 import { emitEditorEvent } from '../../editor/events/runtime';
 import { artboardStorePath } from "../../platform/file-content";
@@ -9,25 +8,33 @@ import { remoteFilesEventName } from '../../platform/frame-environment';
 import { setFilePublishHandler } from '../working-state';
 import type { Artboard } from "../../contracts/canvas";
 
+/** 编辑占用跟踪只读取文档的内容订阅与占用释放能力。 */
+interface DocumentActivityDocument {
+  content(): { readonly files: Record<string, string | undefined> };
+  subscribe(listener: (documentEvent?: { remote?: boolean }) => void): () => void;
+  releaseHold?(file: string): void;
+  theirsOnItsWay?(file: string): boolean;
+}
+
 /** 跟踪当前画板的编辑占用，并向预览转发文件变化。 */
 export function useCanvasDocumentActivity({ doc, supportsLoadState, editing, selectedFile, documentStateRef, focusedFileRef, markArtboardDropped, showToast }: {
-  doc: Dynamic;
+  doc: DocumentActivityDocument;
   supportsLoadState: boolean;
   editing: boolean;
   selectedFile: string | null;
-  documentStateRef: Dynamic;
-  focusedFileRef: Dynamic;
+  documentStateRef: { readonly current: { artboards: Artboard[] } };
+  focusedFileRef: { readonly current: string | null };
   markArtboardDropped: (file: string) => void;
   showToast: (message: string) => void;
 }) {
-  let [activityRevision, setActivityRevision]: Dynamic = (0, React.useState)(0),
-    recentActivityRef: Dynamic = (0, React.useRef)(null),
-    trackActivityRef: Dynamic = (0, React.useRef)(false);
+  let [activityRevision, setActivityRevision]: [number, (update: (previous: number) => number) => void] = (0, React.useState)(0),
+    recentActivityRef: { current: { file: string | undefined; at: number } | null } = (0, React.useRef)(null),
+    trackActivityRef: { current: boolean } = (0, React.useRef)(false);
   trackActivityRef.current = supportsLoadState && editing;
-  let recordArtboardActivity: Dynamic = (0, React.useCallback)(
-      (input?: Dynamic): Dynamic => {
+  let recordArtboardActivity = (0, React.useCallback)(
+      (input: string): void => {
         documentStateRef.current.artboards.some(
-          (artboard: Artboard): Dynamic =>
+          (artboard: Artboard) =>
             artboard.file === input && artboard.frameless,
         ) && markArtboardDropped(input);
         input === focusedFileRef.current &&
@@ -38,12 +45,12 @@ export function useCanvasDocumentActivity({ doc, supportsLoadState, editing, sel
           trackActivityRef.current &&
             currentEditingArtboardPath() !==
               artboardStorePath(input) &&
-            setActivityRevision((revision?: Dynamic): Dynamic => revision + 1));
+            setActivityRevision((revision: number): number => revision + 1));
       },
       [],
     ),
-    refreshArtboardActivity: Dynamic = (0, React.useCallback)(
-      (input?: Dynamic): Dynamic => {
+    refreshArtboardActivity = (0, React.useCallback)(
+      (input: string): void => {
         input !== focusedFileRef.current ||
           currentEditingArtboardPath() !==
             artboardStorePath(input) ||
@@ -54,68 +61,69 @@ export function useCanvasDocumentActivity({ doc, supportsLoadState, editing, sel
       },
       [],
     );
-  (0, React.useEffect)((): Dynamic => {
-    let changed: Dynamic,
-      expireActivity: Dynamic = (): Dynamic => {
-        let previous: Dynamic = recentActivityRef.current,
-          remaining: Dynamic =
+  (0, React.useEffect)((): (() => void) => {
+    let changed: number | undefined,
+      expireActivity = (): void => {
+        let previous: { file: string | undefined; at: number } | null = recentActivityRef.current,
+          remaining: number =
             previous !== null && previous.file === selectedFile
               ? SessionArtboardStateConstant -
                 (Date.now() - previous.at)
               : 0,
-          active: Dynamic =
+          active: boolean =
             supportsLoadState && editing && selectedFile !== null && remaining > 0;
         active || (recentActivityRef.current = null);
-        let released: Dynamic = setCurrentEditingArtboard(
+        let released: string | null = setCurrentEditingArtboard(
           active ? selectedFile : null,
         );
         released !== null && doc.releaseHold?.(released);
-        active &&
-          (changed = (window as Dynamic).setTimeout(expireActivity, remaining));
+            active &&
+          (changed = window.setTimeout(expireActivity, remaining));
       };
     expireActivity();
-    return (): Dynamic => (window as Dynamic).clearTimeout(changed);
+    return (): void => window.clearTimeout(changed);
   }, [supportsLoadState, editing, selectedFile, activityRevision, doc]);
   (0, React.useEffect)(
-    (): Dynamic => (): Dynamic => {
-      let changed: Dynamic = setCurrentEditingArtboard(null);
+    (): (() => void) => (): void => {
+      let changed: string | null = setCurrentEditingArtboard(null);
       changed !== null && doc.releaseHold?.(changed);
     },
     [doc],
   );
-  (0, React.useEffect)((): Dynamic => {
-    let changed: Dynamic = doc;
+  (0, React.useEffect)((): (() => void) => {
+    let changed = doc;
     setArtboardWritableCheck(
       changed.theirsOnItsWay
-        ? (input?: Dynamic): Dynamic => changed.theirsOnItsWay(input)
+        // 运行时保证：上面的条件已确认 theirsOnItsWay 存在。
+        ? (input: string): boolean => changed.theirsOnItsWay!(input)
         : changed.releaseHold
           ? uiMessage("canvas.designCanvas.cannotTell")
           : null,
     );
-    return (): Dynamic => setArtboardWritableCheck(null);
+    return (): void => setArtboardWritableCheck(null);
   }, [doc]);
-  let previousFilesRef: Dynamic = (0, React.useRef)(
+  let previousFilesRef: { current: Readonly<Record<string, string | undefined>> } = (0, React.useRef)(
     doc.content().files,
   );
   (0, React.useEffect)(
-    (): Dynamic =>
-      doc.subscribe((input?: Dynamic): Dynamic => {
-        let files: Dynamic = doc.content().files,
-          previous: Dynamic = previousFilesRef.current;
+    (): (() => void) =>
+      doc.subscribe((input?: { remote?: boolean }): void => {
+        let files: Readonly<Record<string, string | undefined>> = doc.content().files,
+          previous: Readonly<Record<string, string | undefined>> = previousFilesRef.current;
         previousFilesRef.current = files;
         if (previous === files) return;
-        let changed: Dynamic = Object.keys(files).filter(
-          (file: string): Dynamic =>
+        let changed: string[] = Object.keys(files).filter(
+          (file: string): boolean =>
             file !== canvasMetadataFile &&
             files[file] !== previous[file],
         );
-        for (let remaining of Object.keys(previous) as Dynamic)
+        for (let remaining of Object.keys(previous))
           remaining !== canvasMetadataFile &&
             !(remaining in files) &&
             changed.push(remaining);
         if (changed.length !== 0) {
           if (input?.remote !== true) {
-            let focused: Dynamic = focusedFileRef.current;
+            let focused: string | null = focusedFileRef.current;
             focused !== null &&
               changed.includes(focused) &&
               recordArtboardActivity(focused);
@@ -125,7 +133,7 @@ export function useCanvasDocumentActivity({ doc, supportsLoadState, editing, sel
             projectPath: "appifact",
             paths: changed,
           });
-          (window as Dynamic).dispatchEvent(
+                window.dispatchEvent(
             new CustomEvent(remoteFilesEventName, {
               detail: {
                 paths: changed,
@@ -137,8 +145,8 @@ export function useCanvasDocumentActivity({ doc, supportsLoadState, editing, sel
     [doc, recordArtboardActivity],
   );
   (0, React.useEffect)(
-    (): Dynamic => (
-      setFilePublishHandler((input?: Dynamic): Dynamic => {
+    (): (() => void) => (
+      setFilePublishHandler((input?: string): void => {
         showToast(
           uiMessage("canvas.designCanvas.storedACompressedCopyOf") +
             (input === "unavailable"
@@ -149,7 +157,7 @@ export function useCanvasDocumentActivity({ doc, supportsLoadState, editing, sel
             ").",
         );
       }),
-      (): Dynamic => setFilePublishHandler(null)
+      (): void => setFilePublishHandler(null)
     ),
     [showToast],
   );

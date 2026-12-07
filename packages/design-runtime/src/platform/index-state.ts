@@ -12,8 +12,61 @@ import type {
 /** Restored application module; prepare first, initialize in original order. */
 import { cloneIndexValue, equalIndexValue, isPlainMergeObject, mergeIndexValues, normalizeMergeMap, preserveIndexProvenance, setSafeObjectKey } from "./index-merge";
 
-var DESIGN_INDEX_MERGE_POLICY: MergePolicy;
-var IndexFileError: IndexFileErrorConstructor;
+const DESIGN_INDEX_MERGE_POLICY: MergePolicy = {
+  kind: "map",
+  keys: {
+    launch: {
+      kind: "map",
+    },
+    pages: {
+      kind: "leaf",
+    },
+    boards: {
+      kind: "map",
+      of: {
+        kind: "map",
+        of: {
+          kind: "leaf",
+        },
+      },
+    },
+    order: {
+      kind: "list",
+      membersOf: "boards",
+    },
+    notes: {
+      kind: "map",
+      of: {
+        kind: "map",
+        of: {
+          kind: "leaf",
+        },
+      },
+    },
+    designSystems: {
+      kind: "records",
+      by: "namespace",
+    },
+    attachments: {
+      kind: "map",
+      of: {
+        kind: "map",
+        of: {
+          kind: "leaf",
+        },
+      },
+    },
+  },
+};
+const IndexFileError: IndexFileErrorConstructor = class extends Error {
+  declare name: string;
+  constructor(code: IndexFileErrorCode, message: string) {
+    super(message);
+    this.code = code;
+    this.name = "IndexFileError";
+  }
+  code: IndexFileErrorCode;
+};
 function canonicalizeIndexValue(indexValue: unknown, topLevel?: boolean): unknown {
   if (Array.isArray(indexValue))
     return indexValue.map((item) => canonicalizeIndexValue(item, false));
@@ -217,62 +270,3 @@ export {
   IndexFileError,
   stringifyCanonicalIndex,
 };
-export function installPlatformIndexState(): () => void {
-  return () => {
-    DESIGN_INDEX_MERGE_POLICY = {
-      kind: "map",
-      keys: {
-        launch: {
-          kind: "map",
-        },
-        pages: {
-          kind: "leaf",
-        },
-        boards: {
-          kind: "map",
-          of: {
-            kind: "map",
-            of: {
-              kind: "leaf",
-            },
-          },
-        },
-        order: {
-          kind: "list",
-          membersOf: "boards",
-        },
-        notes: {
-          kind: "map",
-          of: {
-            kind: "map",
-            of: {
-              kind: "leaf",
-            },
-          },
-        },
-        designSystems: {
-          kind: "records",
-          by: "namespace",
-        },
-        attachments: {
-          kind: "map",
-          of: {
-            kind: "map",
-            of: {
-              kind: "leaf",
-            },
-          },
-        },
-      },
-    };
-    IndexFileError = class extends Error {
-      declare name: string;
-      constructor(code: IndexFileErrorCode, message: string) {
-        super(message);
-        this.code = code;
-        this.name = "IndexFileError";
-      }
-      code: IndexFileErrorCode;
-    };
-  };
-}

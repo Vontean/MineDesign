@@ -1,31 +1,36 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { ClipboardHtmlSanitizationAnimateSetAnimatemotionSet, ClipboardHtmlSanitizationScriptDataDcScriptPattern, urlAttributeNames, createNativeDomAccessors, isPastedStylePreserved, isSafePastedSrcset, isSafePastedUrl } from "./html-sanitization";
+import type { NativeDomAccessors } from "./html-sanitization";
+import type { SelectionModel } from "../selection/selection-model";
 import { ClipboardLayoutSnapshotsScriptStyleXmpSet } from "./layout-snapshots";
 import { DcTplAttribute, fromParserHtml } from "../html/authoring";
 import { ScCamelValue, toParserHtml } from "../html/tag-normalization";
 import { promoteSvgShapeToRoot, selectedRootElementIds } from "../selection/element-order";
 
-var ClipboardTemplateFlatteningAZaZPattern: Dynamic;
-var unsafeTemplateCodePattern: Dynamic;
-var ClipboardTemplateFlatteningMatch: Dynamic;
-var ClipboardTemplateFlatteningSoleVariablePattern: Dynamic;
-var ClipboardTemplateFlatteningScriptStyleIframeSet: Dynamic;
-var ClipboardTemplateFlatteningSubscribers: Dynamic;
-var ClipboardTemplateFlatteningLimit: Dynamic;
-var ClipboardTemplateFlatteningTrueFalseNullSet: Dynamic;
-var ClipboardTemplateFlatteningHelmetScriptPattern: Dynamic;
+const ClipboardTemplateFlatteningAZaZPattern = /\{\{\s*([A-Za-z_$][\w$]*)\s*\}\}/g;
+var unsafeTemplateCodePattern: RegExp;
+const ClipboardTemplateFlatteningMatch = (html: string): number =>
+  html.match(unsafeTemplateCodePattern)?.length ?? 0;
+const ClipboardTemplateFlatteningSoleVariablePattern = /^\s*\{\{\s*[A-Za-z_$][\w$]*\s*\}\}\s*$/;
+var ClipboardTemplateFlatteningScriptStyleIframeSet: Set<string>;
+var ClipboardTemplateFlatteningSubscribers: Set<string>;
+const ClipboardTemplateFlatteningLimit = 2e5;
+const ClipboardTemplateFlatteningTrueFalseNullSet = new Set([
+  "true",
+  "false",
+  "null",
+  "undefined",
+]);
+const ClipboardTemplateFlatteningHelmetScriptPattern = /^((sc-)?helmet|script|style|template|link|meta|title)$/i;
 function substituteTemplateValues(
-  template?: Dynamic,
-  resolveValue?: Dynamic,
-  keepNumericPlaceholders: Dynamic = false,
-): Dynamic {
+  template: string,
+  resolveValue: (variableName: string) => unknown,
+  keepNumericPlaceholders: boolean = false,
+): string {
   return template.replace(
     ClipboardTemplateFlatteningAZaZPattern,
-    (placeholder?: Dynamic, variableName?: Dynamic): Dynamic => {
-      let resolved: Dynamic = resolveValue(variableName);
+    (placeholder: string, variableName: string): string => {
+      let resolved = resolveValue(variableName);
       return typeof resolved == "boolean" || resolved === null
         ? "{{" + String(resolved) + "}}"
         : typeof resolved == "number"
@@ -45,27 +50,27 @@ function substituteTemplateValues(
   );
 }
 function flattenTemplateValues(
-  html?: Dynamic,
-  resolveValue?: Dynamic,
-  doc: Dynamic = document,
-): Dynamic {
+  html: string,
+  resolveValue: (variableName: string) => unknown,
+  doc: Document = document,
+): string {
   if (!html.includes("{{")) return html;
   try {
-    let dom: Dynamic = createNativeDomAccessors(doc.body),
-      templateElement: Dynamic = doc.createElement("template");
+    let dom: NativeDomAccessors = createNativeDomAccessors(doc.body),
+      templateElement: HTMLTemplateElement = doc.createElement("template");
     templateElement.innerHTML = toParserHtml(html);
-    let changeCount: Dynamic = 0,
-      addedLength: Dynamic = 0,
-      trackBudget: Dynamic = (oldText?: Dynamic, newText?: Dynamic): Dynamic => {
+    let changeCount = 0,
+      addedLength = 0,
+      trackBudget = (oldText: string, newText: string): void => {
         addedLength += newText.length - oldText.length;
         if (addedLength > ClipboardTemplateFlatteningLimit)
           throw new RangeError("bake budget");
       },
-      flattenNode: Dynamic = (
-        node?: Dynamic,
-        parentTag?: Dynamic,
-      ): Dynamic => {
-        let nodeType: Dynamic = dom.nodeType(node);
+      flattenNode = (
+        node: ChildNode,
+        parentTag: string,
+      ): void => {
+        let nodeType = dom.nodeType(node);
         if (nodeType === 3) {
           if (
             ClipboardLayoutSnapshotsScriptStyleXmpSet.has(parentTag) ||
@@ -73,16 +78,17 @@ function flattenTemplateValues(
             parentTag === "title"
           )
             return;
-          let oldText: Dynamic = node.nodeValue ?? "",
-            newText: Dynamic = substituteTemplateValues(oldText, resolveValue);
+          let oldText: string = node.nodeValue ?? "",
+            newText: string = substituteTemplateValues(oldText, resolveValue);
           newText !== oldText &&
             (trackBudget(oldText, newText), (node.nodeValue = newText), changeCount++);
           return;
         }
         if (nodeType !== 1) return;
-        let element: Dynamic = node,
-          tagName: Dynamic = dom.tagName(element).toLowerCase(),
-          baseTag: Dynamic = tagName.startsWith("sc-raw-")
+        // 上一行的节点类型判断已保证这是元素节点。
+        let element = node as Element,
+          tagName = dom.tagName(element).toLowerCase(),
+          baseTag = tagName.startsWith("sc-raw-")
             ? tagName.slice(7)
             : tagName;
         if (
@@ -96,13 +102,13 @@ function flattenTemplateValues(
           if (!ClipboardTemplateFlatteningScriptStyleIframeSet.has(baseTag))
             for (let attribute of Array.from(
               dom.attributes(element),
-            ) as Dynamic) {
-              let attributeName: Dynamic = attribute.name.startsWith(
+            )) {
+              let attributeName = attribute.name.startsWith(
                   ScCamelValue,
                 )
                   ? attribute.name.slice(ScCamelValue.length)
                   : attribute.name,
-                normalizedName: Dynamic = attributeName
+                normalizedName = attributeName
                   .toLowerCase()
                   .replace(/[^a-z]/g, "");
               if (
@@ -116,8 +122,8 @@ function flattenTemplateValues(
                   ["from", "import", "src"].includes(normalizedName))
               )
                 continue;
-              let isStyleAttribute: Dynamic = normalizedName.startsWith("style"),
-                newValue: Dynamic = substituteTemplateValues(
+              let isStyleAttribute = normalizedName.startsWith("style"),
+                newValue = substituteTemplateValues(
                   attribute.value,
                   resolveValue,
                   !isStyleAttribute &&
@@ -152,14 +158,14 @@ function flattenTemplateValues(
           if (baseTag !== "template")
             for (let childNode of Array.from(
               dom.childNodes(element),
-            ) as Dynamic)
+            ))
               flattenNode(childNode, baseTag);
         }
       };
-    for (let rootNode of Array.from(templateElement.content.childNodes) as Dynamic)
+    for (let rootNode of Array.from(templateElement.content.childNodes))
       flattenNode(rootNode, "");
     if (changeCount === 0) return html;
-    let flattened: Dynamic = fromParserHtml(templateElement.innerHTML);
+    let flattened: string = fromParserHtml(templateElement.innerHTML);
     return ClipboardTemplateFlatteningMatch(flattened) >
       ClipboardTemplateFlatteningMatch(html)
       ? html
@@ -168,33 +174,33 @@ function flattenTemplateValues(
     return html;
   }
 }
-function getLoopTemplateVariables(html: string): Dynamic {
-  let variables: Dynamic = new Set();
+function getLoopTemplateVariables(html: string): Set<string> {
+  let variables: Set<string> = new Set();
   if (!/<sc-for\b/i.test(html)) return variables;
-  let templateElement: Dynamic = (document as Dynamic).createElement("template");
+  let templateElement: HTMLTemplateElement = document.createElement("template");
   templateElement.innerHTML = html;
   for (let loopElement of Array.from(
     templateElement.content.querySelectorAll("sc-for"),
-  ) as Dynamic)
+  ))
     variables.add((loopElement.getAttribute("as") ?? "").trim() || "item");
   return variables;
 }
 function flattenSelectionTemplates(
-  editorApi?: Dynamic,
-  selectedIds?: Dynamic,
-  html?: Dynamic,
-): Dynamic {
-  let selectedElements: Dynamic = selectedRootElementIds(editorApi, [
+  editorApi: SelectionModel,
+  selectedIds: number[],
+  html: string,
+): string {
+  let selectedElements: (Element | null)[] = selectedRootElementIds(editorApi, [
       ...new Set<number>(
         selectedIds.map(
-          (id: number): Dynamic =>
+          (id: number) =>
             promoteSvgShapeToRoot(editorApi, id),
         ),
       ),
-    ]).map((id: number): Dynamic => editorApi.element(id)),
-    wrappedHtml: Dynamic = html;
+    ]).map((id: number): Element | null => editorApi.element(id)),
+    wrappedHtml = html;
   for (
-    let ancestor: Dynamic = selectedElements[0]?.parentElement ?? null;
+    let ancestor: Element | null = selectedElements[0]?.parentElement ?? null;
     ancestor;
     ancestor = ancestor.parentElement
   ) {
@@ -202,30 +208,31 @@ function flattenSelectionTemplates(
       ancestor.tagName.toLowerCase() !== "x-import" ||
       ancestor.hasAttribute("data-uneditable") ||
       !selectedElements.every(
-        (element: Element): Dynamic =>
+        (element: Element | null): boolean =>
           element != null && element !== ancestor && ancestor.contains(element),
       )
     )
       continue;
-    let hasNoSiblings: Dynamic = true;
+    let hasNoSiblings = true;
     for (
-      let chainElement: Dynamic = ancestor;
+      let chainElement: Element | null = ancestor;
       chainElement && hasNoSiblings;
       chainElement = chainElement.parentElement
     )
       hasNoSiblings = [...(chainElement.parentNode?.children ?? [])].every(
-        (sibling?: Dynamic): Dynamic =>
+        (sibling): boolean =>
           sibling === chainElement ||
           ClipboardTemplateFlatteningHelmetScriptPattern.test(sibling.tagName),
       );
     if (!hasNoSiblings) continue;
-    let wrapperClone: Dynamic = ancestor.cloneNode(false);
+    // 运行时保证：ancestor 是元素节点，cloneNode 返回同类型元素。
+    let wrapperClone = ancestor.cloneNode(false) as Element;
     wrapperClone.removeAttribute(DcTplAttribute);
     wrapperClone.removeAttribute("style");
-    let templateElement: Dynamic = (document as Dynamic).createElement("template");
+    let templateElement = document.createElement("template");
     templateElement.content.appendChild(wrapperClone);
-    let wrapperHtml: Dynamic = fromParserHtml(templateElement.innerHTML),
-      text: Dynamic = "</x-import>";
+    let wrapperHtml: string = fromParserHtml(templateElement.innerHTML),
+      text = "</x-import>";
     wrappedHtml =
       wrapperHtml.slice(0, wrapperHtml.length - text.length) +
       `
@@ -252,18 +259,13 @@ export {
   substituteTemplateValues,
   unsafeTemplateCodePattern,
 };
+// 保留 install（spec 例外 ② 跨模块读取：读取其他模块的 ClipboardHtmlSanitizationScriptDataDcScriptPattern、ClipboardHtmlSanitizationAnimateSetAnimatemotionSet、urlAttributeNames）
 export function installEditorClipboardTemplateFlattening(): () => void {
   return () => {
-    ClipboardTemplateFlatteningAZaZPattern =
-      /\{\{\s*([A-Za-z_$][\w$]*)\s*\}\}/g;
     unsafeTemplateCodePattern = new RegExp(
       ClipboardHtmlSanitizationScriptDataDcScriptPattern.source,
       "gi",
     );
-    ClipboardTemplateFlatteningMatch = (html: string): Dynamic =>
-      html.match(unsafeTemplateCodePattern)?.length ?? 0;
-    ClipboardTemplateFlatteningSoleVariablePattern =
-      /^\s*\{\{\s*[A-Za-z_$][\w$]*\s*\}\}\s*$/;
     ClipboardTemplateFlatteningScriptStyleIframeSet = new Set([
       "script",
       "style",
@@ -277,17 +279,8 @@ export function installEditorClipboardTemplateFlattening(): () => void {
     ]);
     ClipboardTemplateFlatteningSubscribers = new Set(
       [...urlAttributeNames].map(
-        (attributeName?: Dynamic): Dynamic => attributeName.replace(/[^a-z]/g, ""),
+        (attributeName): string => attributeName.replace(/[^a-z]/g, ""),
       ),
     );
-    ClipboardTemplateFlatteningLimit = 2e5;
-    ClipboardTemplateFlatteningTrueFalseNullSet = new Set([
-      "true",
-      "false",
-      "null",
-      "undefined",
-    ]);
-    ClipboardTemplateFlatteningHelmetScriptPattern =
-      /^((sc-)?helmet|script|style|template|link|meta|title)$/i;
   };
 }

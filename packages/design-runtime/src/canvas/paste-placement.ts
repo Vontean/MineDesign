@@ -55,7 +55,7 @@ function pointerCoordinates(
  */
 function resolveInsertionPointer<
   T extends Point & { file?: string | null; stale?: boolean; inFrame?: boolean; frameFile?: string | null },
->(pointer: T | null | undefined, cachedPointer: T | null | undefined, file: string, allowCanvas: boolean): T | null {
+>(pointer: T | null | undefined, cachedPointer: T | null | undefined, file: string | null, allowCanvas: boolean): T | null {
   return !pointer ||
     pointer.stale ||
     file == null ||

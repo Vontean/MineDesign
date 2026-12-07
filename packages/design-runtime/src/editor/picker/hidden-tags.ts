@@ -1,32 +1,29 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 
-var PickerHiddenTagsPattern: Dynamic;
-var PickerHiddenTagsSubscribers: Dynamic;
-var PickerHiddenTagsListeners: Dynamic;
-var PickerHiddenTagsItems: Dynamic;
-function notifyHiddenPickerTags(): Dynamic {
+const PickerHiddenTagsPattern = /^[a-z0-9-]{1,48}$/;
+const PickerHiddenTagsSubscribers = new Set<string>();
+const PickerHiddenTagsListeners = new Set<() => void>();
+let PickerHiddenTagsItems: string[] = [];
+function notifyHiddenPickerTags(): void {
   PickerHiddenTagsItems = [...PickerHiddenTagsSubscribers];
-  for (let value of PickerHiddenTagsListeners as Dynamic) value();
+  for (let value of PickerHiddenTagsListeners) value();
 }
-function registerHiddenPickerTag(tagName?: Dynamic): Dynamic {
+function registerHiddenPickerTag(tagName: string): () => void {
   return !PickerHiddenTagsPattern.test(tagName) ||
     PickerHiddenTagsSubscribers.has(tagName)
-    ? (): Dynamic => {}
+    ? (): void => {}
     : (PickerHiddenTagsSubscribers.add(tagName),
       notifyHiddenPickerTags(),
-      (): Dynamic => {
+      (): void => {
         PickerHiddenTagsSubscribers.delete(tagName) && notifyHiddenPickerTags();
       });
 }
-function getHiddenPickerTags(): Dynamic {
+function getHiddenPickerTags(): string[] {
   return PickerHiddenTagsItems;
 }
-function subscribeHiddenPickerTags(listener?: Dynamic): Dynamic {
+function subscribeHiddenPickerTags(listener: () => void): () => void {
   PickerHiddenTagsListeners.add(listener);
-  return (): Dynamic => {
+  return (): void => {
     PickerHiddenTagsListeners.delete(listener);
   };
 }
@@ -40,11 +37,3 @@ export {
   registerHiddenPickerTag,
   subscribeHiddenPickerTags,
 };
-export function installEditorPickerHiddenTags(): () => void {
-  return () => {
-    PickerHiddenTagsPattern = /^[a-z0-9-]{1,48}$/;
-    PickerHiddenTagsSubscribers = new Set();
-    PickerHiddenTagsListeners = new Set();
-    PickerHiddenTagsItems = [];
-  };
-}

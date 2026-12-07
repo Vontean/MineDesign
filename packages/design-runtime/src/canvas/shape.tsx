@@ -1,9 +1,7 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../ui-locale.ts';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
+import type { CSSProperties, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, ReactElement, RefObject } from "react";
 import { annotationColor, annotationCssStyle, annotationEffectsCss, annotationFillDefaults, annotationFillSignature, annotationPathViewBox, AnnotationShapeBody, annotationStrokeWidth, CanvasAnnotationShapeStyleConstant, defaultArrowStrokeWidth as lineDefaultStrokeWidth, svgOverflowPadding as lineSvgPadding, CanvasAnnotationShapeStyleMatches, jsxCanvasAnnotationShapeStyle } from "./annotation-shape-style";
 import { beginArtboardResize } from "./artboard-resize";
 import { scheduleImageDecode, watchPointerRelease } from "./image-decode-scheduler";
@@ -16,22 +14,74 @@ import { angleBetweenPoints, resizeRotatedRect, snapRotation } from "../editor/g
 import { activeResizeGuides, snapResize } from "../editor/geometry/snapping";
 import { reactForCanvasShape } from "../editor/hooks/latest-callback";
 import { imageCropCss } from "../editor/media/crop-geometry";
-import { createVideoPlaybackStore } from "../editor/media/video-playback";
+import { createVideoPlaybackStore, type VideoPlaybackStore } from "../editor/media/video-playback";
 import { MediaVideoUploadAutoPlayLoopMutedConfig } from "../editor/media/video-upload";
 import { PickerRuntimeScriptTAppAccentConfig } from "../editor/picker/runtime-script";
 import { shortenLineEnds, arrowHeadCenterY as arrowMarkerRefY, SvgArrowsFilledOpenConfig, SvgArrowsRefX } from "../editor/svg/arrows";
 import { constrainLineAngle } from "../editor/svg/drawing";
 import { AnnotationPenEditor } from "../editor/vector/annotation-pen-editor";
-import { toModuleNamespace } from "../module-helpers";
+import { toModuleNamespace, type ModuleNamespace } from "../module-helpers";
 import { initializePlatformCdsIsland } from "../platform/cds-island";
 import { annotationArrowHeads, annotationBounds, annotationRotation, minShapeDimension as minShapeSize, minImageDimension as minImageSize, maxCanvasItemDimension as maxShapeSize } from "../platform/file-content";
 import { blobPlaceholderImage } from "../preview/blob-paths";
+import type { AnnotationCrop, BoxAnnotation, CanvasAnnotation, ImageAnnotation, NoteAnnotation } from "../contracts/canvas";
+import type { Point, Rectangle, ResizeHandle, Size } from "../contracts/geometry";
+import type { SnapGuide } from "../editor/geometry/snapping";
+import type { VectorPathBounds } from "../contracts/vector";
+import type { AnnotationShapeBody as AnnotationShapeBodyType } from "./annotation-shape-style";
 
-var CanvasShapeX: Dynamic;
-var reactCanvasShape: Dynamic;
-var reactDomCanvasShape: Dynamic;
-var React: Dynamic;
-var reactDomForAnchoredDesignProperties: Dynamic;
+interface SnapLinesConfig {
+  lines: readonly SnapGuide[];
+  threshold: number;
+}
+export type ShapeAnnotation = Exclude<CanvasAnnotation, NoteAnnotation>;
+export interface CanvasShapePressEvent {
+  currentTarget: HTMLElement | SVGElement;
+  nativeEvent: { offsetX: number; offsetY: number } | PointerEvent;
+}
+export interface CanvasShapeObjectPress {
+  onPointerDown?(event: CanvasShapePressEvent): void;
+}
+interface CanvasShapeProps {
+  spec: ShapeAnnotation;
+  scale: number;
+  editing: boolean;
+  inert?: boolean;
+  commenting?: boolean;
+  selected: boolean;
+  grouped?: boolean;
+  objectPress: CanvasShapeObjectPress;
+  onChange(patch: Record<string, unknown> | VectorPathBounds, isFinal: boolean): void;
+  onGesture(kind: string, isActive: boolean): void;
+  armWindowGestureEnd(kind: string): void;
+  resolveImageSrc?(src: string): string | null | undefined;
+  snapLines?(): SnapLinesConfig | null;
+  onSnapGuides?(guides: SnapGuide[] | null): void;
+  cropping?: boolean;
+  onCropStart?(): void;
+  onPictureLoad?(): void;
+  vectorEdit?: boolean;
+  onEditPoints?(): void;
+}
+interface PressStart {
+  x: number;
+  y: number;
+  wasSelected: boolean;
+}
+interface SelectionResizePoint {
+  x: "left" | "right" | null;
+  y: "top" | "bottom" | null;
+}
+const CanvasShapeX: (rect: Rectangle) => Rectangle = (rect: Rectangle): Rectangle => ({
+  x: Math.round(rect.x),
+  y: Math.round(rect.y),
+  w: Math.round(rect.w),
+  h: Math.round(rect.h),
+});
+var reactCanvasShape: ModuleNamespace<typeof import("react")>;
+var reactDomCanvasShape: ModuleNamespace<typeof import("react-dom")>;
+var React: ModuleNamespace<typeof import("react")>;
+var reactDomForAnchoredDesignProperties: ModuleNamespace<typeof import("react-dom")>;
 function CanvasShape({
   spec: spec,
   scale: scale,
@@ -52,15 +102,14 @@ function CanvasShape({
   onPictureLoad: onPictureLoad,
   vectorEdit = false,
   onEditPoints: onEditPoints,
-}: Dynamic): Dynamic {
+}: CanvasShapeProps): ReactElement {
   useUiLocale();
-  let shapeBounds: Dynamic = annotationBounds(spec),
-    lineSpec: Dynamic =
-      spec.kind === "line" || spec.kind === "arrow" ? spec : null,
-    arrowHeads: Dynamic = lineSpec
+  let shapeBounds: Rectangle = annotationBounds(spec),
+    lineSpec = spec.kind === "line" || spec.kind === "arrow" ? spec : null,
+    arrowHeads = lineSpec
       ? annotationArrowHeads(lineSpec)
       : null,
-    shortenedLine: Dynamic =
+    shortenedLine =
       !lineSpec || !arrowHeads
         ? null
         : shortenLineEnds(
@@ -79,123 +128,123 @@ function CanvasShape({
                 lineDefaultStrokeWidth,
               ),
           ),
-    callback: Dynamic = (endName?: Dynamic): Dynamic =>
+    callback: (endName: string) => string = (endName: string): string =>
       (endName === "start" ? "mega-shape-start-head-" : "mega-shape-head-") +
       spec.id,
-    boxSpec: Dynamic =
-      spec.kind === "rect" || spec.kind === "oval" ? spec : null,
-    penSpec: Dynamic = spec.kind === "pen" ? spec : null,
-    imageSpec: Dynamic = spec.kind === "image" ? spec : null,
-    [failedImageSrc, setFailedImageSrc]: Dynamic = (0,
-    reactForCanvasShape.useState)(null),
-    imageSrc: Dynamic = imageSpec
+    boxSpec = spec.kind === "rect" || spec.kind === "oval" ? spec : null,
+    penSpec = spec.kind === "pen" ? spec : null,
+    imageSpec = spec.kind === "image" ? spec : null,
+    [failedImageSrc, setFailedImageSrc] = (0,
+    reactForCanvasShape.useState)<string | null>(null),
+    imageSrc: string | null = imageSpec
       ? (resolveImageSrc?.(imageSpec.src) ?? null)
       : null,
-    displayImageSrc: Dynamic =
+    displayImageSrc: string | null =
       imageSrc !== null && imageSrc === failedImageSrc ? null : imageSrc,
-    videoSrc: Dynamic =
+    videoSrc: string | null =
       imageSpec?.video === undefined
         ? null
         : (resolveImageSrc?.(imageSpec.video) ?? null),
-    [failedVideoSrc, setFailedVideoSrc]: Dynamic = (0,
-    reactForCanvasShape.useState)(null),
-    containerRef: Dynamic = (0, reactForCanvasShape.useRef)(null),
-    [isInViewport, setIsInViewport]: Dynamic = (0,
+    [failedVideoSrc, setFailedVideoSrc] = (0,
+    reactForCanvasShape.useState)<string | null>(null),
+    containerRef: RefObject<HTMLDivElement | null> = (0, reactForCanvasShape.useRef)(null),
+    [isInViewport, setIsInViewport] = (0,
     reactForCanvasShape.useState)(false);
-  (0, reactForCanvasShape.useEffect)((): Dynamic => {
-    let containerElement: Dynamic = videoSrc === null ? null : containerRef.current;
+  (0, reactForCanvasShape.useEffect)((): (() => void) | undefined => {
+    let containerElement: HTMLDivElement | null = videoSrc === null ? null : containerRef.current;
     if (!containerElement) return;
     if (typeof IntersectionObserver === "undefined") {
       setIsInViewport(true);
       return;
     }
-    let intersectionObserver: Dynamic = new IntersectionObserver(
-      (items?: Dynamic): Dynamic => {
-        let lastEntry: Dynamic = items[items.length - 1];
+    let intersectionObserver: IntersectionObserver = new IntersectionObserver(
+      (items: IntersectionObserverEntry[]): void => {
+        let lastEntry: IntersectionObserverEntry | undefined = items[items.length - 1];
         lastEntry && setIsInViewport(lastEntry.isIntersecting);
       },
     );
     intersectionObserver.observe(containerElement);
-    return (): Dynamic => intersectionObserver.disconnect();
+    return (): void => intersectionObserver.disconnect();
   }, [videoSrc]);
-  let [isDecodeReady, setIsDecodeReady]: Dynamic = (0,
+  let [isDecodeReady, setIsDecodeReady] = (0,
     reactForCanvasShape.useState)(false),
-    shouldDecodeVideo: Dynamic = videoSrc !== null && videoSrc !== failedVideoSrc && isInViewport;
-  (0, reactForCanvasShape.useEffect)((): Dynamic => {
+    shouldDecodeVideo: boolean = videoSrc !== null && videoSrc !== failedVideoSrc && isInViewport;
+  (0, reactForCanvasShape.useEffect)((): (() => void) | undefined => {
     if (!shouldDecodeVideo) return;
-    let cancelDecode: Dynamic = scheduleImageDecode(
+    let cancelDecode: () => void = scheduleImageDecode(
       spec.id,
-      (): Dynamic => setIsDecodeReady(true),
+      (): void => setIsDecodeReady(true),
     );
-    return (): Dynamic => {
+    return (): void => {
       cancelDecode();
       setIsDecodeReady(false);
     };
   }, [shouldDecodeVideo, spec.id]);
-  let shouldRenderVideo: Dynamic = shouldDecodeVideo && isDecodeReady,
-    videoRef: Dynamic = (0, reactForCanvasShape.useRef)(null),
-    playbackStoreRef: Dynamic = (0, reactForCanvasShape.useRef)(null),
-    pressStartRef: Dynamic = (0, reactForCanvasShape.useRef)(null);
-  (0, reactForCanvasShape.useEffect)((): Dynamic => {
-    let videoElement: Dynamic = shouldRenderVideo ? videoRef.current : null;
+  let shouldRenderVideo: boolean = shouldDecodeVideo && isDecodeReady,
+    videoRef: RefObject<HTMLVideoElement | null> = (0, reactForCanvasShape.useRef)(null),
+    playbackStoreRef: RefObject<VideoPlaybackStore | null> = (0, reactForCanvasShape.useRef)(null),
+    pressStartRef: RefObject<PressStart | null> = (0, reactForCanvasShape.useRef)(null);
+  (0, reactForCanvasShape.useEffect)((): (() => void) | undefined => {
+    let videoElement: HTMLVideoElement | null = shouldRenderVideo ? videoRef.current : null;
     if (!videoElement) return;
-    let playbackStore: Dynamic = createVideoPlaybackStore(videoElement);
+    let playbackStore: VideoPlaybackStore = createVideoPlaybackStore(videoElement);
     playbackStoreRef.current = playbackStore;
-    return (): Dynamic => {
+    return (): void => {
       playbackStore.detach();
       playbackStoreRef.current = null;
       videoElement.isConnected ||
         (videoElement.pause(), videoElement.removeAttribute("src"), videoElement.load());
     };
   }, [shouldRenderVideo, videoSrc]);
-  let penPath: Dynamic = penSpec?.d,
-    penViewBox: Dynamic = (0, reactForCanvasShape.useMemo)(
-      (): Dynamic =>
+  let penPath: string | undefined = penSpec?.d,
+    penViewBox: { w: number; h: number } | null = (0, reactForCanvasShape.useMemo)(
+      (): { w: number; h: number } | null =>
         penPath === undefined
           ? null
           : annotationPathViewBox(penPath),
       [penPath],
     ),
-    shapeColor: Dynamic = annotationColor(
+    shapeColor: string = annotationColor(
       spec.kind,
       spec.color ?? "default",
     ),
-    isDirectlyEditable: Dynamic = editing && !inert && !cropping,
-    commentPointerStyle: Dynamic =
+    isDirectlyEditable: boolean = editing && !inert && !cropping,
+    commentPointerStyle: CSSProperties | undefined =
       commenting && !isDirectlyEditable
         ? {
             pointerEvents: "auto",
           }
         : undefined,
-    pressHandlers: Dynamic = editing ? objectPress : {},
-    viewportStore: Dynamic = useViewportStore(),
-    rotationDegrees: Dynamic = annotationRotation(spec),
-    rotationStyle: Dynamic = rotationDegrees
+    pressHandlers: CanvasShapeObjectPress = editing ? objectPress : {},
+    viewportStore = useViewportStore(),
+    rotationDegrees: number = annotationRotation(spec),
+    rotationStyle: CSSProperties | undefined = rotationDegrees
       ? {
           transform: "rotate(" + String(rotationDegrees) + "deg)",
         }
       : undefined,
-    counterRotationStyle: Dynamic = rotationDegrees
+    counterRotationStyle: CSSProperties | undefined = rotationDegrees
       ? {
           transform: "rotate(" + String(-rotationDegrees) + "deg)",
         }
       : undefined,
-    rotationRadians: Dynamic = rotationDegrees ? (rotationDegrees * Math.PI) / 180 : undefined,
-    flipStyle: Dynamic = imageFlipCss(spec),
-    isPenVectorEditing: Dynamic = vectorEdit && penSpec !== null && !grouped && !rotationDegrees,
-    [rotationAngleLabel, setRotationAngleLabel]: Dynamic = (0,
-    reactForCanvasShape.useState)(null),
-    handleRotateStart: Dynamic = (rotateHandle?: Dynamic, pointerEvent?: Dynamic): Dynamic => {
-      let ancestor: Dynamic = pointerEvent.currentTarget.closest(
+    rotationRadians: number | undefined = rotationDegrees ? (rotationDegrees * Math.PI) / 180 : undefined,
+    // 断言依据：flipX、flipY 只出现在图片与形状上；其他标注读出来是 undefined（原实现如此）。
+    flipStyle: { transform: string } | undefined = imageFlipCss(spec as ImageAnnotation | BoxAnnotation),
+    isPenVectorEditing: boolean = vectorEdit && penSpec !== null && !grouped && !rotationDegrees,
+    [rotationAngleLabel, setRotationAngleLabel] = (0,
+    reactForCanvasShape.useState)<number | null>(null),
+    handleRotateStart: (rotateHandle: string, pointerEvent: ReactPointerEvent<HTMLElement>) => void = (rotateHandle: string, pointerEvent: ReactPointerEvent<HTMLElement>): void => {
+      let ancestor: Element | null = pointerEvent.currentTarget.closest(
         "[data-mega-annotation]",
       );
       if (!ancestor) return;
-      let bounds: Dynamic = ancestor.getBoundingClientRect(),
-        [centerX, centerY]: Dynamic = [
+      let bounds = ancestor.getBoundingClientRect(),
+        [centerX, centerY]: [number, number] = [
           bounds.left + bounds.width / 2,
           bounds.top + bounds.height / 2,
         ],
-        [startRotation, startPointerAngle]: Dynamic = [
+        [startRotation, startPointerAngle]: [number, number] = [
           rotationDegrees,
           angleBetweenPoints(
             centerX,
@@ -208,11 +257,11 @@ function CanvasShape({
         pointerEvent,
         "ann-resize",
         (
-          deltaX?: Dynamic,
-          deltaY?: Dynamic,
-          moveEvent?: Dynamic,
-        ): Dynamic => {
-          let snappedRotation: Dynamic = snapRotation(
+          deltaX: number,
+          deltaY: number,
+          moveEvent: PointerEvent,
+        ): { rotate: number } => {
+          let snappedRotation: number = snapRotation(
             startRotation +
               angleBetweenPoints(
                 centerX,
@@ -231,30 +280,39 @@ function CanvasShape({
         {
           rotate: startRotation,
         },
-        (): Dynamic => setRotationAngleLabel(null),
+        (): void => setRotationAngleLabel(null),
       );
     },
-    isEditingRef: Dynamic = (0, reactForCanvasShape.useRef)(
+    isEditingRef: RefObject<boolean> = (0, reactForCanvasShape.useRef)(
       editing,
     );
   isEditingRef.current = editing;
-  let beginResizeGesture: Dynamic = (
-    startEvent?: Dynamic,
-    source?: Dynamic,
-    computePatch?: Dynamic,
-    restorePatch?: Dynamic,
-    onEnd?: Dynamic,
-  ): Dynamic =>
-    beginArtboardResize(startEvent, {
+  let beginResizeGesture: (
+    startEvent: ReactPointerEvent<HTMLElement> | PointerEvent,
+    source: string,
+    computePatch: (deltaX: number, deltaY: number, moveEvent: PointerEvent) => unknown,
+    restorePatch: unknown,
+    onEnd?: () => void,
+  ) => void = (
+    startEvent: ReactPointerEvent<HTMLElement> | PointerEvent,
+    source: string,
+    computePatch: (deltaX: number, deltaY: number, moveEvent: PointerEvent) => unknown,
+    restorePatch: unknown,
+    onEnd?: () => void,
+  ): void =>
+    // 保持原实现：React 与原生指针事件在读取的字段上一致。
+    beginArtboardResize(startEvent as PointerEvent, {
       src: source,
       scale: viewportStore.get().scale,
       onGesture: onGesture,
       armWindowGestureEnd: armWindowGestureEnd,
-      patchAt: computePatch,
+      // 保持原实现：补丁在运行期是可写入模型的字段表。
+      patchAt: computePatch as (deltaX: number, deltaY: number, moveEvent: PointerEvent) => Record<string, unknown>,
       onChange: onChange,
-      restore: restorePatch,
+      // 保持原实现：恢复补丁在运行期是可写入模型的字段表。
+      restore: restorePatch as Record<string, unknown>,
       onEnd: onEnd,
-      sound: (): Dynamic => isEditingRef.current,
+      sound: (): boolean => isEditingRef.current,
     });
   return (
     <div
@@ -276,7 +334,7 @@ function CanvasShape({
       }}
       onDoubleClick={
         penSpec && isDirectlyEditable && onEditPoints && !rotationDegrees
-          ? (event?: Dynamic): Dynamic => {
+          ? (event: ReactMouseEvent<HTMLElement>): void => {
               event.stopPropagation();
               onEditPoints();
             }
@@ -329,7 +387,7 @@ function CanvasShape({
             }
             data-mega-picture={""}
             data-mega-video={""}
-            src={videoSrc}
+            src={/* 保持原实现：src 为 null 时浏览器按未设置处理，非空断言不改变运行时值。 */ videoSrc!}
             poster={displayImageSrc ?? undefined}
             onLoadedMetadata={onPictureLoad}
             {...MediaVideoUploadAutoPlayLoopMutedConfig}
@@ -338,7 +396,7 @@ function CanvasShape({
             disableRemotePlayback={true}
             aria-label={imageSpec.alt}
             draggable={false}
-            onError={(): Dynamic => setFailedVideoSrc(videoSrc)}
+            onError={(): void => setFailedVideoSrc(videoSrc)}
             className={joinClassNames(
               "absolute inset-0 box-border block h-full w-full select-none",
               isDirectlyEditable
@@ -356,8 +414,8 @@ function CanvasShape({
             }}
             onDoubleClick={isDirectlyEditable ? onCropStart : undefined}
             {...pressHandlers}
-            onPointerDown={(event?: Dynamic): Dynamic => {
-              let isPrimaryPress: Dynamic =
+            onPointerDown={(event: ReactPointerEvent<HTMLVideoElement>): void => {
+              let isPrimaryPress: boolean =
                 event.button === 0 &&
                 !event.shiftKey &&
                 !event.altKey &&
@@ -367,7 +425,7 @@ function CanvasShape({
                 isPrimaryPress &&
                   watchPointerRelease(
                     event.nativeEvent,
-                    (): Dynamic => playbackStoreRef.current?.toggle(),
+                    (): void => playbackStoreRef.current?.toggle(),
                   );
                 return;
               }
@@ -381,8 +439,8 @@ function CanvasShape({
                   : null;
               pressHandlers.onPointerDown?.(event);
             }}
-            onClick={(clickEvent?: Dynamic): Dynamic => {
-              let current: Dynamic = pressStartRef.current;
+            onClick={(clickEvent: ReactPointerEvent<HTMLVideoElement>): void => {
+              let current: PressStart | null = pressStartRef.current;
               pressStartRef.current = null;
               !(
                 !current ||
@@ -417,7 +475,7 @@ function CanvasShape({
             alt={imageSpec.alt ?? ""}
             draggable={false}
             onLoad={onPictureLoad}
-            onError={(): Dynamic => setFailedImageSrc(displayImageSrc)}
+            onError={(): void => setFailedImageSrc(displayImageSrc)}
             className={"block select-none"}
             style={imageCropCss(imageSpec.crop)}
           />
@@ -429,7 +487,7 @@ function CanvasShape({
             alt={imageSpec.alt ?? ""}
             draggable={false}
             onLoad={onPictureLoad}
-            onError={(): Dynamic => {
+            onError={(): void => {
               imageSrc !== null && setFailedImageSrc(imageSrc);
             }}
             className={joinClassNames(
@@ -465,8 +523,9 @@ function CanvasShape({
           height={shapeBounds.h + 2 * lineSvgPadding}
         >
           {arrowHeads && (arrowHeads.start !== "none" || arrowHeads.end !== "none") && (<defs>
-              {["start", "end"].map((endName?: Dynamic): Dynamic => {
-                let headStyle: Dynamic = arrowHeads[endName];
+              {["start", "end"].map((endName: string): ReactElement | null => {
+                // 断言依据：数组元素只有 start 与 end，annotationArrowHeads 的索引字段按端点名读取。
+                let headStyle = arrowHeads[endName as "start" | "end"];
                 return headStyle === "none" ? null : (
                   <marker
                     key={endName}
@@ -603,7 +662,7 @@ function CanvasShape({
           />
         </svg>)}
       {isDirectlyEditable && selected && (<ViewportScale>
-          {(viewportScale?: Dynamic): Dynamic => (
+          {(viewportScale: number): ReactElement => (
             <jsxCanvasAnnotationShapeStyle.Fragment>
               {isPenVectorEditing && penSpec && penViewBox && (<div
                   data-mega-chrome={"annotation-resize"}
@@ -644,31 +703,32 @@ function CanvasShape({
                     grips={grouped ? "none" : "corners"}
                     edgeStrips={!imageSpec}
                     onResizeStart={(
-                      handle?: Dynamic,
-                      startEvent?: Dynamic,
-                    ): Dynamic => {
-                      let targetSpec: Dynamic = boxSpec ?? penSpec ?? imageSpec,
-                        state: Dynamic = {
+                      handle: SelectionResizePoint,
+                      startEvent: ReactPointerEvent<HTMLElement>,
+                    ): void => {
+                      // 保持原实现：grouped 且没有 spec 时与原来一样在读取时抛错。
+                      let targetSpec = (boxSpec ?? penSpec ?? imageSpec) as ShapeAnnotation & { w: number; h: number },
+                        state: Rectangle = {
                           x: targetSpec.x,
                           y: targetSpec.y,
                           w: targetSpec.w,
                           h: targetSpec.h,
                         },
-                        minSize: Dynamic = imageSpec
+                        minSize: number = imageSpec
                           ? minImageSize
                           : minShapeSize,
-                        snapConfig: Dynamic = rotationDegrees
+                        snapConfig: SnapLinesConfig | null = rotationDegrees
                           ? null
                           : (snapLines?.() ?? null);
                       beginResizeGesture(
                         startEvent,
                         "ann-resize",
                         (
-                          deltaX?: Dynamic,
-                          deltaY?: Dynamic,
-                          moveEvent?: Dynamic,
-                        ): Dynamic => {
-                          let snapped: Dynamic =
+                          deltaX: number,
+                          deltaY: number,
+                          moveEvent: PointerEvent,
+                        ): Rectangle => {
+                          let snapped: { dx: number; dy: number; guides: SnapGuide[] } =
                               snapConfig && !(moveEvent.metaKey || moveEvent.ctrlKey)
                                 ? snapResize(
                                     state,
@@ -683,7 +743,7 @@ function CanvasShape({
                                     dy: deltaY,
                                     guides: [],
                                   },
-                            newFrame: Dynamic = CanvasShapeX(
+                            newFrame: Rectangle = CanvasShapeX(
                               resizeRotatedRect(
                                 state,
                                 rotationDegrees,
@@ -704,7 +764,7 @@ function CanvasShape({
                                     handle.y !== null),
                               ),
                             ),
-                            resizeGuides: Dynamic = activeResizeGuides(
+                            resizeGuides: SnapGuide[] = activeResizeGuides(
                               newFrame,
                               handle,
                               snapped.guides,
@@ -713,7 +773,7 @@ function CanvasShape({
                           return newFrame;
                         },
                         state,
-                        (): Dynamic => onSnapGuides?.(null),
+                        (): void => onSnapGuides?.(null),
                       );
                     }}
                     onRotateStart={grouped || lineSpec ? undefined : handleRotateStart}
@@ -739,14 +799,14 @@ function CanvasShape({
                   shape={"square"}
                   cursor={"crosshair"}
                   onPointDragStart={(
-                    endIndex?: Dynamic,
-                    startEvent?: Dynamic,
-                  ): Dynamic => {
-                    let isStartPoint: Dynamic = endIndex === 0,
-                      [pointStartX, pointStartY]: Dynamic = isStartPoint
+                    endIndex: number,
+                    startEvent: ReactPointerEvent<HTMLElement>,
+                  ): void => {
+                    let isStartPoint: boolean = endIndex === 0,
+                      [pointStartX, pointStartY]: [number, number] = isStartPoint
                         ? [lineSpec.x, lineSpec.y]
                         : [lineSpec.x2, lineSpec.y2],
-                      oppositePoint: Dynamic = isStartPoint
+                      oppositePoint: Point = isStartPoint
                         ? {
                             x: lineSpec.x2,
                             y: lineSpec.y2,
@@ -759,15 +819,15 @@ function CanvasShape({
                       startEvent,
                       "ann-resize",
                       (
-                        deltaX?: Dynamic,
-                        deltaY?: Dynamic,
-                        moveEvent?: Dynamic,
-                      ): Dynamic => {
-                        let state: Dynamic = {
+                        deltaX: number,
+                        deltaY: number,
+                        moveEvent: PointerEvent,
+                      ): { x: number; y: number } | { x2: number; y2: number } => {
+                        let state: Point = {
                             x: pointStartX + deltaX,
                             y: pointStartY + deltaY,
                           },
-                          nextPoint: Dynamic = moveEvent.shiftKey
+                          nextPoint: Point = moveEvent.shiftKey
                             ? constrainLineAngle(oppositePoint, state)
                             : state;
                         return isStartPoint
@@ -806,14 +866,9 @@ export {
   reactDomCanvasShape,
   reactDomForAnchoredDesignProperties,
 };
+// 保留 install（spec 例外 ① 懒加载：经 load_react、load_react_dom 取得 React 运行时命名空间，须在启动注入 React 后执行；并调用 initializeNpm_usehooks_ts_p0、initializePlatformCdsIsland）
 export function installCanvasShape(): () => void {
   return () => {
-    CanvasShapeX = (rect?: Dynamic): Dynamic => ({
-      x: Math.round(rect.x),
-      y: Math.round(rect.y),
-      w: Math.round(rect.w),
-      h: Math.round(rect.h),
-    });
     reactCanvasShape = toModuleNamespace(
       load_react(),
       1,

@@ -1,14 +1,13 @@
 import { uiMessage } from "@minedesign/contracts/ui-messages";
 import { reactChromeTheme as React } from "../../editor/chrome/theme";
 import { ToolbarPrimitivesComponent } from "../../editor/toolbar/primitives";
-import type { Dynamic } from "../../runtime-types";
 import { maxAnnotationTextChars } from "../../platform/file-content";
 import { Button } from "@minedesign/cds/button/button";
 import { Icon } from "@minedesign/cds/components/icon";
 import { DesignNoteMarkdown } from "../../editor/notes/design-note-markdown";
 
 /** 全屏顶栏的「说明 · 数量」开关；当前画板没有关联说明时不显示。 */
-export function DesignNotesToggle({ count, open, onToggle }: Dynamic) {
+export function DesignNotesToggle({ count, open, onToggle }: { count: number; open: boolean; onToggle: () => void }) {
   if (count === 0) return null;
   return (
     <ToolbarPrimitivesComponent
@@ -31,10 +30,23 @@ const saveDelayMs = 500;
  * 外部（画布或 Agent）改了这条说明：本地没有未保存的输入就换成新文字；有未保存的输入时不覆盖，
  * 在输入框下方让用户三选一（采用对方 / 保留我的 / 保留我的为副本），与画板冲突的选择一致。
  */
-export function DesignNoteEditor({ note, editable, onEditText, onSaveCopy }: Dynamic) {
+/** 面板里展示的说明；text 由说明数据提供。 */
+interface DesignNoteView {
+  id: string;
+  text?: string;
+}
+
+export function DesignNoteEditor({ note, editable, onEditText, onSaveCopy }: {
+  note: DesignNoteView;
+  editable: boolean;
+  onEditText(id: string, text: string): void;
+  onSaveCopy(id: string, text: string): void;
+}) {
+  // 运行时保证：设计说明的 text 字段始终是字符串。
   const [draft, setDraft] = React.useState(note.text as string);
   const [editing, setEditing] = React.useState(false);
-  const [theirs, setTheirs] = React.useState(null as string | null);
+  /* 对方正在编辑的文本来自协作文档，可能尚未加载（undefined）或没有内容（null）。 */
+  const [theirs, setTheirs] = React.useState(null as string | null | undefined);
   const areaRef = React.useRef(null as HTMLTextAreaElement | null);
   const sentRef = React.useRef(note.text as string);
   const timerRef = React.useRef(null as ReturnType<typeof setTimeout> | null);
@@ -70,8 +82,9 @@ export function DesignNoteEditor({ note, editable, onEditText, onSaveCopy }: Dyn
       setTheirs(note.text);
       return;
     }
-    sentRef.current = note.text;
-    setDraft(note.text);
+    // 运行时保证：设计说明的 text 字段始终是字符串。
+    sentRef.current = note.text as string;
+    setDraft(note.text as string);
   }, [note.text]);
   React.useEffect(() => () => flushRef.current(), []);
   React.useEffect(() => {
@@ -83,12 +96,14 @@ export function DesignNoteEditor({ note, editable, onEditText, onSaveCopy }: Dyn
   }, [editing]);
 
   const useTheirs = () => {
-    sentRef.current = note.text;
-    setDraft(note.text);
+    // 运行时保证：设计说明的 text 字段始终是字符串。
+    sentRef.current = note.text as string;
+    setDraft(note.text as string);
     setTheirs(null);
   };
   const keepMine = () => {
-    sentRef.current = note.text;
+    // 运行时保证：设计说明的 text 字段始终是字符串。
+    sentRef.current = note.text as string;
     theirsRef.current = null;
     setTheirs(null);
     flushRef.current();
@@ -114,7 +129,7 @@ export function DesignNoteEditor({ note, editable, onEditText, onSaveCopy }: Dyn
             readOnly={!editable}
             maxLength={maxAnnotationTextChars}
             spellCheck={false}
-            onChange={(event: Dynamic) => {
+            onChange={(event: React.ChangeEvent<HTMLTextAreaElement>) => {
               setDraft(event.target.value);
               cancelTimer();
               if (theirsRef.current === null) timerRef.current = setTimeout(() => flushRef.current(), saveDelayMs);
@@ -123,7 +138,7 @@ export function DesignNoteEditor({ note, editable, onEditText, onSaveCopy }: Dyn
               flush();
               if (theirsRef.current === null) setEditing(false);
             }}
-            onKeyDown={(event: Dynamic) => {
+            onKeyDown={(event: React.KeyboardEvent<HTMLTextAreaElement>) => {
               // Esc / ⌘Enter 只结束输入，不退出全屏；方向键留给输入框移动光标，不翻页
               if (event.key === "Escape" || ((event.metaKey || event.ctrlKey) && event.key === "Enter")) {
                 event.preventDefault();
@@ -139,7 +154,7 @@ export function DesignNoteEditor({ note, editable, onEditText, onSaveCopy }: Dyn
             data-testid={"mega-design-note-" + note.id}
             aria-label={uiMessage("canvas.designCanvas.designNoteText")}
             onClick={() => { if (editable) setEditing(true); }}
-            onKeyDown={(event: Dynamic) => {
+            onKeyDown={(event: React.KeyboardEvent<HTMLDivElement>) => {
               if (editable && (event.key === "Enter" || event.key === " ")) {
                 event.preventDefault();
                 setEditing(true);
@@ -180,7 +195,13 @@ export function DesignNoteEditor({ note, editable, onEditText, onSaveCopy }: Dyn
  * 全屏底部的设计说明：列出与当前画板关联的说明，翻页时随画板切换，文字可直接编辑。
  * 面板占去的高度通过 onHeight 交给全屏镜头，画板在剩下的区域里居中，不被遮住。
  */
-export function DesignNotesPanel({ notes, onHeight, editable, onEditText, onSaveCopy }: Dynamic) {
+export function DesignNotesPanel({ notes, onHeight, editable, onEditText, onSaveCopy }: {
+  notes: readonly { id: string; text: string }[];
+  onHeight(height: number): void;
+  editable: boolean;
+  onEditText(id: string, text: string): void;
+  onSaveCopy(id: string, text: string): void;
+}) {
   const panelRef = React.useRef(null as HTMLElement | null);
   const shown = notes.length > 0;
   React.useLayoutEffect(() => {
@@ -208,7 +229,7 @@ export function DesignNotesPanel({ notes, onHeight, editable, onEditText, onSave
       data-testid="mega-design-notes-panel"
     >
       <div className="mdn-design-notes-list">
-        {notes.map((note: Dynamic) => (
+        {notes.map((note) => (
           <DesignNoteEditor key={note.id} note={note} editable={editable} onEditText={onEditText} onSaveCopy={onSaveCopy} />
         ))}
       </div>

@@ -1,18 +1,25 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 import { truncateUtf16Safely } from "./comments";
+import type { DocumentState } from "./database-document-store";
 
-const escapeErrorHtml: Dynamic = (text?: Dynamic): Dynamic =>
+/** 文件模式启动结果中本模块用到的字段。 */
+interface FilesBootResult {
+  origin: string;
+  state: { title?: unknown };
+  error?: string;
+  indexFound?: boolean;
+  skipped?: string[];
+}
+
+const escapeErrorHtml = (text: string): string =>
   text.replace(
     /[&<>"'{]/g,
-    (character?: Dynamic): Dynamic =>
+    (character: string) =>
       "&#" + String(character.charCodeAt(0)) + ";",
   );
-const CANVAS_LOAD_ERROR_TITLE: Dynamic = "Couldn\u2019t load this canvas";
-const SKIPPED_FILE_NAME_PATTERN: Dynamic = /^[A-Za-z0-9._-]{1,40}$/;
-const EMPTY_FILES_FALLBACK_CONTENT: Dynamic = {
+const CANVAS_LOAD_ERROR_TITLE = "Couldn\u2019t load this canvas";
+const SKIPPED_FILE_NAME_PATTERN = /^[A-Za-z0-9._-]{1,40}$/;
+const EMPTY_FILES_FALLBACK_CONTENT = {
   title: "",
   readme: "",
   readmeMeta: "",
@@ -20,27 +27,27 @@ const EMPTY_FILES_FALLBACK_CONTENT: Dynamic = {
   js: "",
   emulator: false,
 };
-const unavailableFilesCache: Dynamic = {
-  read: (): Dynamic => null,
-  write: (): Dynamic => false,
-  clear(): Dynamic {},
+const unavailableFilesCache = {
+  read: () => null,
+  write: () => false,
+  clear() {},
 };
-const SHARED_RUNTIME_SAVE_REASON: Dynamic =
+const SHARED_RUNTIME_SAVE_REASON =
   "This canvas is served from the shared Design runtime. Saving from the page isn\u2019t available yet; it opens here for viewing only.";
 function createCanvasErrorState(
-  failureReason?: Dynamic,
-  messagePrefix: Dynamic = "The canvas could not be opened",
-): Dynamic {
+  failureReason: string,
+  messagePrefix = "The canvas could not be opened",
+): DocumentState {
   return createErrorDocumentState(
     CANVAS_LOAD_ERROR_TITLE,
     messagePrefix + " (" + failureReason + ").",
   );
 }
 function createErrorDocumentState(
-  title?: Dynamic,
-  message?: Dynamic,
-): Dynamic {
-  let html: Dynamic =
+  title: string,
+  message: string,
+): DocumentState {
+  let html =
     `<!doctype html>
 <html>
 <head>
@@ -85,31 +92,31 @@ function createErrorDocumentState(
     comments: [],
   };
 }
-function readBootstrapTitle(embeddedState?: Dynamic): Dynamic {
-  let title: Dynamic = embeddedState.title;
+function readBootstrapTitle(embeddedState: { title?: unknown }): string | undefined {
+  let title = embeddedState.title;
   return typeof title == "string" && title.length > 0
     ? truncateUtf16Safely(title, 200)
     : undefined;
 }
-function createStaticWritableCache(cachedValue?: Dynamic): Dynamic {
+function createStaticWritableCache(cachedValue?: string) {
   return {
-    read: (): Dynamic => cachedValue,
-    write: (): Dynamic => true,
-    clear(): Dynamic {},
+    read: () => cachedValue,
+    write: () => true,
+    clear() {},
   };
 }
-function createFilesFallbackDocument(bootResult?: Dynamic): Dynamic {
-  let state: Dynamic =
+function createFilesFallbackDocument(bootResult: FilesBootResult) {
+  let state: DocumentState | { title?: unknown } =
       bootResult.origin === "failed"
         ? createCanvasErrorState(bootResult.error ?? "")
         : bootResult.state,
-    skipped: Dynamic = bootResult.skipped ?? [],
-    displayedSkippedFiles: Dynamic = skipped
+    skipped: string[] = bootResult.skipped ?? [],
+    displayedSkippedFiles = skipped
       .filter(
-        (fileName?: Dynamic): Dynamic => SKIPPED_FILE_NAME_PATTERN.test(fileName),
+        (fileName: string) => SKIPPED_FILE_NAME_PATTERN.test(fileName),
       )
       .slice(0, 5),
-    readOnlyReason: Dynamic =
+    readOnlyReason =
       bootResult.origin === "failed"
         ? "This canvas couldn\u2019t be loaded."
         : (bootResult.origin === "demo" && bootResult.indexFound === true
@@ -145,13 +152,13 @@ function createFilesFallbackDocument(bootResult?: Dynamic): Dynamic {
     title: readBootstrapTitle(state),
   };
 }
-function logFilesBootstrapError(bootResult?: Dynamic): Dynamic {
+function logFilesBootstrapError(bootResult: FilesBootResult) {
   bootResult.error !== undefined &&
     (bootResult.origin === "failed" || bootResult.indexFound === true) &&
     console.warn("design (files mode): " + bootResult.error);
-  let { options: fallbackOptions, title: title }: Dynamic =
+  let { options: fallbackOptions, title: title } =
     createFilesFallbackDocument(bootResult);
-  title !== undefined && ((document as Dynamic).title = title);
+  title !== undefined && ((document).title = title);
   return fallbackOptions;
 }
 export {

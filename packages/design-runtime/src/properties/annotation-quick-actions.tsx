@@ -733,6 +733,7 @@ export {
   TextSelectionCount,
 };
 /** 等平台常量就绪后填入便签字号预设；返回清理函数。 */
+// 保留 install（spec 例外 ③ 跨模块调用：调用其他模块的 uiMessage；并读取 PlatformFileContentSMLConfig）
 export function installPropertiesAnnotationQuickActions(): () => void {
   return () => {
     

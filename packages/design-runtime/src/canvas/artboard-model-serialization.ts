@@ -1,13 +1,13 @@
-import type { Dynamic } from "../runtime-types";
 import { reactCanvasShape } from "./shape";
+import type { DcEditorModelInstance, DcModelRuntime } from "../contracts/editor-model";
 
 interface ArtboardModelOptions {
   artboardComponentId: string;
   previewFile: string;
-  componentSessionRef: { current: Dynamic };
+  componentSessionRef: { current: DcModelRuntime };
 }
 
-function elementSnapshot(model: Dynamic, tid: number) {
+function elementSnapshot(model: DcEditorModelInstance, tid: number): string {
   return JSON.stringify([
     model.tagName(tid),
     model.attributes(tid),
@@ -18,9 +18,9 @@ function elementSnapshot(model: Dynamic, tid: number) {
   ]);
 }
 
-function elementsChangedOrder(left: Dynamic, right: Dynamic) {
+function elementsChangedOrder(left: DcEditorModelInstance, right: DcEditorModelInstance): boolean {
   const previous = new Set<string>();
-  const changed = [];
+  const changed: string[] = [];
   for (let tid = 0; tid < left.elementCount(); tid++) {
     const before = elementSnapshot(left, tid);
     const after = elementSnapshot(right, tid);
@@ -47,7 +47,7 @@ export function useArtboardModelSerialization({
     async (source: string, expectedSource?: string) => {
       let same = false;
       let stale = false;
-      let status: Dynamic;
+      let status: false | "applied" | "applied-dirty" | "applied-failed" | "refused" | undefined;
       try {
         const state = await componentSessionRef.current.ensureModel(artboardComponentId);
         const current = state?.model.serialize();
@@ -57,7 +57,7 @@ export function useArtboardModelSerialization({
 
         status = await componentSessionRef.current.mutate(
           artboardComponentId,
-          (_model: Dynamic, next: Dynamic) => {
+          (_model, next) => {
             if (next.path !== previewFile) return false;
             const actual = next.model.serialize();
             if ((expectedSource !== undefined && actual !== expectedSource) ||

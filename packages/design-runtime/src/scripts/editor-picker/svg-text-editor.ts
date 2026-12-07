@@ -1,7 +1,8 @@
-import type { Dynamic } from "../../runtime-types";
+import type { Point } from "../../contracts/geometry";
+import type { GlyphStop, TextEditSession } from "../../contracts/text-edit";
 
 interface SvgTextEditorOptions {
-  readSession(): Dynamic;
+  readSession(): TextEditSession | null;
   finishDetachedEdit(): boolean;
   overlayRoot(): HTMLElement;
   chromePixels(size: number): number;
@@ -10,24 +11,23 @@ interface SvgTextEditorOptions {
 
 export function createSvgTextEditorController(options: SvgTextEditorOptions) {
   function svgPointToViewport(
-    this: Dynamic,
-    element?: Dynamic,
-    x?: Dynamic,
-    y?: Dynamic,
-    ..._unusedArgs: Dynamic[]
-  ): Dynamic {
-    var screenMatrix: Dynamic = element.getScreenCTM();
+    element: SVGGraphicsElement,
+    x: number,
+    y: number,
+    ..._unusedArgs: unknown[]
+  ): Point {
+    var screenMatrix = element.getScreenCTM();
     if (screenMatrix && (screenMatrix.b || screenMatrix.c)) {
-      var projectedPoint: Dynamic = new DOMPoint(x, y).matrixTransform(screenMatrix);
+      var projectedPoint = new DOMPoint(x, y).matrixTransform(screenMatrix);
       return {
         x: projectedPoint.x,
         y: projectedPoint.y,
       };
     }
-    var textElement: Dynamic = (element.closest && element.closest("text")) || element;
-    var localBounds: Dynamic = textElement.getBBox();
-    var viewportBounds: Dynamic = textElement.getBoundingClientRect();
-    var viewportScale: Dynamic =
+    var textElement = (element.closest && element.closest<SVGGraphicsElement>("text")) || element;
+    var localBounds = textElement.getBBox();
+    var viewportBounds = textElement.getBoundingClientRect();
+    var viewportScale =
       localBounds.width > 0 && viewportBounds.width > 0 ? viewportBounds.width / localBounds.width : 1;
     return {
       x: viewportBounds.left + (x - localBounds.x) * viewportScale,
@@ -35,27 +35,26 @@ export function createSvgTextEditorController(options: SvgTextEditorOptions) {
     };
   }
   function svgCharacterPositions(
-    this: Dynamic,
-    svgText?: Dynamic,
-    ..._unusedArgs: Dynamic[]
-  ): Dynamic {
-    var glyphStops: Dynamic = [];
-    var caretStops: Dynamic = [];
-    var characterCount: Dynamic = 0;
-    var characterIndex: Dynamic;
-    var firstDrawnIndex: Dynamic = -1;
-    var lastDrawnIndex: Dynamic = -1;
+    svgText: SVGTextContentElement,
+    ..._unusedArgs: unknown[]
+  ): GlyphStop[] {
+    var glyphStops: (GlyphStop | null)[] = [];
+    var caretStops: GlyphStop[] = [];
+    var characterCount = 0;
+    var characterIndex: number;
+    var firstDrawnIndex = -1;
+    var lastDrawnIndex = -1;
     try {
       characterCount = svgText.getNumberOfChars();
     } catch {}
     for (characterIndex = 0; characterIndex < characterCount; characterIndex++) {
-      var glyphStop: Dynamic = null;
+      var glyphStop: GlyphStop | null = null;
       try {
         if (svgText.getExtentOfChar(characterIndex).width > 0) {
-          var localStart: Dynamic = svgText.getStartPositionOfChar(characterIndex);
-          var localEnd: Dynamic = svgText.getEndPositionOfChar(characterIndex);
-          var viewportStart: Dynamic = svgPointToViewport(svgText, localStart.x, localStart.y);
-          var viewportEnd: Dynamic = svgPointToViewport(
+          var localStart = svgText.getStartPositionOfChar(characterIndex);
+          var localEnd = svgText.getEndPositionOfChar(characterIndex);
+          var viewportStart = svgPointToViewport(svgText, localStart.x, localStart.y);
+          var viewportEnd = svgPointToViewport(
             svgText,
             localEnd.x,
             localEnd.y,
@@ -81,15 +80,17 @@ export function createSvgTextEditorController(options: SvgTextEditorOptions) {
       glyphStops.push(glyphStop);
     }
     if (firstDrawnIndex < 0) return caretStops;
-    var afterLastStop: Dynamic = {
-      x: glyphStops[lastDrawnIndex].ex,
-      y: glyphStops[lastDrawnIndex].ey,
-      ang: glyphStops[lastDrawnIndex].ang,
+    // 运行时保证：lastDrawnIndex 只在写入过 glyphStop 时更新。
+    var afterLastStop: GlyphStop = {
+      x: glyphStops[lastDrawnIndex]!.ex!,
+      y: glyphStops[lastDrawnIndex]!.ey!,
+      ang: glyphStops[lastDrawnIndex]!.ang,
       w: 0,
       drawn: true,
     };
     for (characterIndex = 0; characterIndex <= characterCount; characterIndex++)
-      if (characterIndex < characterCount && glyphStops[characterIndex]) caretStops.push(glyphStops[characterIndex]);
+      // 同上：只有已绘制的字符才进入 caretStops。
+      if (characterIndex < characterCount && glyphStops[characterIndex]) caretStops.push(glyphStops[characterIndex]!);
       else if (characterIndex > lastDrawnIndex)
         caretStops.push(
           characterIndex === lastDrawnIndex + 1
@@ -103,11 +104,12 @@ export function createSvgTextEditorController(options: SvgTextEditorOptions) {
               },
         );
       else {
-        for (var nextDrawnIndex: Dynamic = characterIndex; !glyphStops[nextDrawnIndex]; ) nextDrawnIndex++;
+        // 运行时保证：firstDrawnIndex 保证后面至少还有一个已绘制的字符。
+        for (var nextDrawnIndex = characterIndex; !glyphStops[nextDrawnIndex]; ) nextDrawnIndex++;
         caretStops.push({
-          x: glyphStops[nextDrawnIndex].x,
-          y: glyphStops[nextDrawnIndex].y,
-          ang: glyphStops[nextDrawnIndex].ang,
+          x: glyphStops[nextDrawnIndex]!.x,
+          y: glyphStops[nextDrawnIndex]!.y,
+          ang: glyphStops[nextDrawnIndex]!.ang,
           w: 0,
           drawn: false,
         });
@@ -115,21 +117,20 @@ export function createSvgTextEditorController(options: SvgTextEditorOptions) {
     return caretStops;
   }
   function svgCaretAtPointer(
-    this: Dynamic,
-    svgText?: Dynamic,
-    pointer?: Dynamic,
-    ..._unusedArgs: Dynamic[]
-  ): Dynamic {
+    svgText: SVGTextContentElement,
+    pointer: MouseEvent,
+    ..._unusedArgs: unknown[]
+  ): number {
     for (
-      var caretStops: Dynamic = svgCharacterPositions(svgText),
-        nearestIndex: Dynamic = 0,
-        nearestDistanceSquared: Dynamic = 1 / 0,
-        stopIndex: Dynamic = 0;
+      var caretStops = svgCharacterPositions(svgText),
+        nearestIndex = 0,
+        nearestDistanceSquared = 1 / 0,
+        stopIndex = 0;
       stopIndex < caretStops.length;
       stopIndex++
     )
       if (caretStops[stopIndex].drawn) {
-        var distanceSquared: Dynamic =
+        var distanceSquared =
           (caretStops[stopIndex].x - pointer.clientX) *
             (caretStops[stopIndex].x - pointer.clientX) +
           (caretStops[stopIndex].y - pointer.clientY) *
@@ -142,23 +143,22 @@ export function createSvgTextEditorController(options: SvgTextEditorOptions) {
     return nearestIndex;
   }
   function textEditSelectionOffsets(
-    this: Dynamic,
-    ..._unusedArgs: Dynamic[]
-  ): Dynamic {
-    const textEdit = options.readSession();
-    var editor: Dynamic = textEdit.el;
-    var selection: Dynamic = getSelection();
-    var textLength: Dynamic = (editor.textContent || "").length;
+    ..._unusedArgs: unknown[]
+  ): [number, number] {
+    // 运行时保证：SVG 控制器的方法只在编辑会话存在时被调用。
+    const textEdit = options.readSession()!;
+    var editor = textEdit.el;
+    var selection = getSelection();
+    var textLength = (editor.textContent || "").length;
     function textOffset(
-      this: Dynamic,
-      selectionNode?: Dynamic,
-      nodeOffset?: Dynamic,
-      ..._unusedNestedArgs: Dynamic[]
-    ): Dynamic {
+      selectionNode: Node,
+      nodeOffset: number,
+      ..._unusedNestedArgs: unknown[]
+    ): number {
       if (!selectionNode || !editor.contains(selectionNode)) return textLength;
       if (selectionNode === editor) {
         for (
-          var precedingLength: Dynamic = 0, childIndex: Dynamic = 0;
+          var precedingLength = 0, childIndex = 0;
           childIndex < nodeOffset && childIndex < editor.childNodes.length;
           childIndex++
         )
@@ -166,17 +166,18 @@ export function createSvgTextEditorController(options: SvgTextEditorOptions) {
         return precedingLength;
       }
       for (
-        var textWalker: Dynamic = (document as Dynamic).createTreeWalker(
+        var textWalker = document.createTreeWalker(
             editor,
             NodeFilter.SHOW_TEXT,
           ),
-          textNode: Dynamic,
-          scannedLength: Dynamic = 0;
+          textNode: Node | null,
+          scannedLength = 0;
         (textNode = textWalker.nextNode());
 
       ) {
         if (textNode === selectionNode) return scannedLength + nodeOffset;
-        scannedLength += textNode.nodeValue.length;
+        // 运行时保证：SHOW_TEXT 遍历只会给出文本节点。
+        scannedLength += textNode.nodeValue!.length;
       }
       return textLength;
     }
@@ -185,51 +186,53 @@ export function createSvgTextEditorController(options: SvgTextEditorOptions) {
       !editor.contains(selection.anchorNode)
       ? [textLength, textLength]
       : [
-          textOffset(selection.anchorNode, selection.anchorOffset),
-          textOffset(selection.focusNode, selection.focusOffset),
+          // 运行时保证：rangeCount 非零时选区两端节点都存在。
+          textOffset(selection.anchorNode!, selection.anchorOffset),
+          textOffset(selection.focusNode!, selection.focusOffset),
         ];
   }
   function setTextEditSelection(
-    this: Dynamic,
-    anchorOffset?: Dynamic,
-    focusOffset?: Dynamic,
-    ..._unusedArgs: Dynamic[]
-  ): Dynamic {
-    const textEdit = options.readSession();
-    var editor: Dynamic = textEdit.el;
-    var selection: Dynamic = getSelection();
+    anchorOffset: number,
+    focusOffset?: number,
+    ..._unusedArgs: unknown[]
+  ): void {
+    // 运行时保证：SVG 控制器的方法只在编辑会话存在时被调用。
+    const textEdit = options.readSession()!;
+    var editor = textEdit.el;
+    var selection = getSelection();
     function locateOffset(
-      this: Dynamic,
-      offset?: Dynamic,
-      ..._unusedNestedArgs: Dynamic[]
-    ): Dynamic {
-      var textWalker: Dynamic = (document as Dynamic).createTreeWalker(
+      offset: number,
+      ..._unusedNestedArgs: unknown[]
+    ): [Node, number] {
+      var textWalker = document.createTreeWalker(
         editor,
         NodeFilter.SHOW_TEXT,
       );
-      var textNode: Dynamic;
-      var lastNode: Dynamic = null;
+      var textNode: Node | null;
+      var lastNode: Node | null = null;
       for (offset = Math.max(0, offset); (textNode = textWalker.nextNode()); ) {
-        if (offset <= textNode.nodeValue.length) return [textNode, offset];
-        offset -= textNode.nodeValue.length;
+        // 运行时保证：SHOW_TEXT 遍历只会给出文本节点。
+        if (offset <= textNode.nodeValue!.length) return [textNode, offset];
+        offset -= textNode.nodeValue!.length;
         lastNode = textNode;
       }
-      return lastNode ? [lastNode, lastNode.nodeValue.length] : [editor, 0];
+      return lastNode ? [lastNode, lastNode.nodeValue!.length] : [editor, 0];
     }
-    var anchor: Dynamic = locateOffset(anchorOffset);
-    var focus: Dynamic = locateOffset(focusOffset);
+    var anchor = locateOffset(anchorOffset);
+    // 运行时保证：调用方始终传入选区两端偏移。
+    var focus = locateOffset(focusOffset!);
     editor.focus();
-    selection.setBaseAndExtent(anchor[0], anchor[1], focus[0], focus[1]);
+    // 运行时保证：编辑中 document 总有一个 Selection。
+    selection!.setBaseAndExtent(anchor[0], anchor[1], focus[0], focus[1]);
     repaintSvgTextSelection();
   }
-  var svgTextMarks: Dynamic = [];
-  var svgTextMarkCount: Dynamic = 0;
+  var svgTextMarks: HTMLDivElement[] = [];
+  var svgTextMarkCount = 0;
   function clearSvgTextMarks(
-    this: Dynamic,
-    ..._unusedArgs: Dynamic[]
-  ): Dynamic {
+    ..._unusedArgs: unknown[]
+  ): void {
     for (
-      var markIndex: Dynamic = 0;
+      var markIndex = 0;
       markIndex < svgTextMarks.length;
       markIndex++
     )
@@ -238,27 +241,25 @@ export function createSvgTextEditorController(options: SvgTextEditorOptions) {
     svgTextMarkCount = 0;
   }
   function hideUnusedSvgTextMarks(
-    this: Dynamic,
-    ..._unusedArgs: Dynamic[]
-  ): Dynamic {
+    ..._unusedArgs: unknown[]
+  ): void {
     for (
-      var markIndex: Dynamic = svgTextMarkCount;
+      var markIndex = svgTextMarkCount;
       markIndex < svgTextMarks.length;
       markIndex++
     )
       svgTextMarks[markIndex].style.display = "none";
   }
   function appendSvgTextMark(
-    this: Dynamic,
-    stop?: Dynamic,
-    markWidth?: Dynamic,
-    fontSize?: Dynamic,
-    isCaret?: Dynamic,
-    ..._unusedArgs: Dynamic[]
-  ): Dynamic {
-    var mark: Dynamic = svgTextMarks[svgTextMarkCount++];
+    stop: GlyphStop,
+    markWidth: number,
+    fontSize: number,
+    isCaret: boolean,
+    ..._unusedArgs: unknown[]
+  ): void {
+    var mark = svgTextMarks[svgTextMarkCount++];
     if (!mark) {
-      mark = (document as Dynamic).createElement("div");
+      mark = document.createElement("div");
       mark.setAttribute("data-dc-editor-overlay", "");
       options.overlayRoot().appendChild(mark);
       svgTextMarks.push(mark);
@@ -282,7 +283,7 @@ export function createSvgTextEditorController(options: SvgTextEditorOptions) {
       "rad) translate(0," +
       -fontSize * 0.88 +
       "px);";
-    var animations: Dynamic = mark.getAnimations ? mark.getAnimations() : [];
+    var animations = mark.getAnimations ? mark.getAnimations() : [];
     if (isCaret && !animations.length && mark.animate) {
       mark.animate(
         [
@@ -307,7 +308,7 @@ export function createSvgTextEditorController(options: SvgTextEditorOptions) {
         },
       );
     }
-    for (var animationIndex: Dynamic = 0; animationIndex < animations.length; animationIndex++)
+    for (var animationIndex = 0; animationIndex < animations.length; animationIndex++)
       if (isCaret) {
         animations[animationIndex].currentTime = 0;
       } else {
@@ -315,24 +316,24 @@ export function createSvgTextEditorController(options: SvgTextEditorOptions) {
       }
   }
   function repaintSvgTextSelection(
-    this: Dynamic,
-    ..._unusedArgs: Dynamic[]
-  ): Dynamic {
-    const textEdit = options.readSession();
+    ..._unusedArgs: unknown[]
+  ): void {
+    // 运行时保证：SVG 控制器的方法只在编辑会话存在时被调用。
+    const textEdit = options.readSession()!;
     svgTextMarkCount = 0;
     if (!textEdit || !textEdit.svg || !textEdit.svg.isConnected) {
       hideUnusedSvgTextMarks();
       return;
     }
-    var svgText: Dynamic = textEdit.svg;
-    var caretStops: Dynamic = svgCharacterPositions(svgText);
-    var fontSize: Dynamic =
+    var svgText = textEdit.svg;
+    var caretStops = svgCharacterPositions(svgText);
+    var fontSize =
       (parseFloat(getComputedStyle(svgText).fontSize) || 16) *
       svgTextViewportScale(svgText);
-    var offsets: Dynamic = textEditSelectionOffsets();
-    var rangeStart: Dynamic = Math.min(offsets[0], offsets[1]);
-    var rangeEnd: Dynamic = Math.max(offsets[0], offsets[1]);
-    var lastStopIndex: Dynamic = caretStops.length - 1;
+    var offsets = textEditSelectionOffsets();
+    var rangeStart = Math.min(offsets[0], offsets[1]);
+    var rangeEnd = Math.max(offsets[0], offsets[1]);
+    var lastStopIndex = caretStops.length - 1;
     if (lastStopIndex < 0) {
       if (textEdit.lastStop) {
         appendSvgTextMark(textEdit.lastStop, 0, fontSize, true);
@@ -341,7 +342,7 @@ export function createSvgTextEditorController(options: SvgTextEditorOptions) {
       textEdit.lastStop = caretStops[Math.min(rangeStart, lastStopIndex)];
       appendSvgTextMark(textEdit.lastStop, 0, fontSize, true);
     } else {
-      for (var stopIndex: Dynamic = rangeStart; stopIndex < rangeEnd && stopIndex < lastStopIndex; stopIndex++)
+      for (var stopIndex = rangeStart; stopIndex < rangeEnd && stopIndex < lastStopIndex; stopIndex++)
         if (
           caretStops[stopIndex].w > 0 &&
           !(
@@ -356,22 +357,23 @@ export function createSvgTextEditorController(options: SvgTextEditorOptions) {
     }
     hideUnusedSvgTextMarks();
   }
-  var svgSelectionAnchor: Dynamic = null;
-  var svgClickState: Dynamic = null;
+  var svgSelectionAnchor: number | null = null;
+  var svgClickState: { x: number; y: number; moved: boolean } | null = null;
   function onSvgTextMouseDown(
-    this: Dynamic,
-    event?: Dynamic,
-    ..._unusedArgs: Dynamic[]
-  ): Dynamic {
-    const textEdit = options.readSession();
+    event: MouseEvent,
+    ..._unusedArgs: unknown[]
+  ): void {
+    // 运行时保证：SVG 控制器的方法只在编辑会话存在时被调用。
+    const textEdit = options.readSession()!;
     if (event.button === 0) {
       if (event.detail >= 3) {
         svgSelectionAnchor = null;
         setTextEditSelection(0, (textEdit.el.textContent || "").length);
         return;
       }
-      var hitOffset: Dynamic = svgCaretAtPointer(textEdit.svg, event);
-      var offsets: Dynamic = textEditSelectionOffsets();
+      // 运行时保证：进入 SVG 文本编辑时 attach 已写入 svg。
+      var hitOffset = svgCaretAtPointer(textEdit.svg!, event);
+      var offsets = textEditSelectionOffsets();
       svgClickState = {
         x: event.clientX,
         y: event.clientY,
@@ -382,11 +384,11 @@ export function createSvgTextEditorController(options: SvgTextEditorOptions) {
     }
   }
   function onSvgTextMouseMove(
-    this: Dynamic,
-    event?: Dynamic,
-    ..._unusedArgs: Dynamic[]
-  ): Dynamic {
-    const textEdit = options.readSession();
+    event: MouseEvent,
+    ..._unusedArgs: unknown[]
+  ): void {
+    // 运行时保证：SVG 控制器的方法只在编辑会话存在时被调用。
+    const textEdit = options.readSession()!;
     if (svgSelectionAnchor == null || !textEdit || !textEdit.svg) {
       svgSelectionAnchor = null;
       return;
@@ -409,17 +411,18 @@ export function createSvgTextEditorController(options: SvgTextEditorOptions) {
     );
   }
   function onSvgTextDoubleClick(
-    this: Dynamic,
-    event?: Dynamic,
-    ..._unusedArgs: Dynamic[]
-  ): Dynamic {
-    const textEdit = options.readSession();
+    event: MouseEvent,
+    ..._unusedArgs: unknown[]
+  ): void {
+    // 运行时保证：SVG 控制器的方法只在编辑会话存在时被调用。
+    const textEdit = options.readSession()!;
     if (!(svgClickState && svgClickState.moved)) {
       for (
-        var text: Dynamic = textEdit.el.textContent || "",
-          hitOffset: Dynamic = svgCaretAtPointer(textEdit.svg, event),
-          wordStart: Dynamic = hitOffset,
-          wordEnd: Dynamic = hitOffset;
+        // 运行时保证：进入双击处理时 attach 已写入 svg。
+        var text = textEdit.el.textContent || "",
+          hitOffset = svgCaretAtPointer(textEdit.svg!, event),
+          wordStart = hitOffset,
+          wordEnd = hitOffset;
         wordStart > 0 && /\S/.test(text.charAt(wordStart - 1));
 
       )
@@ -430,13 +433,13 @@ export function createSvgTextEditorController(options: SvgTextEditorOptions) {
     }
   }
   function positionSvgTextEditor(
-    this: Dynamic,
-    ..._unusedArgs: Dynamic[]
-  ): Dynamic {
-    const textEdit = options.readSession();
+    ..._unusedArgs: unknown[]
+  ): void {
+    // 运行时保证：SVG 控制器的方法只在编辑会话存在时被调用。
+    const textEdit = options.readSession()!;
     if (!(!textEdit || !textEdit.svg || options.finishDetachedEdit())) {
-      var bounds: Dynamic = textEdit.svg.getBoundingClientRect();
-      var editor: Dynamic = textEdit.el;
+      var bounds = textEdit.svg.getBoundingClientRect();
+      var editor = textEdit.el;
       if (bounds.width > 0) {
         editor.style.left = bounds.left + "px";
         editor.style.top = bounds.top + "px";
@@ -447,13 +450,13 @@ export function createSvgTextEditorController(options: SvgTextEditorOptions) {
     }
   }
   function createSvgTextEditor(
-    this: Dynamic,
-    svgText?: Dynamic,
-    ..._unusedArgs: Dynamic[]
-  ): Dynamic {
-    const textEdit = options.readSession();
-    var computedStyle: Dynamic = getComputedStyle(svgText);
-    var editor: Dynamic = (document as Dynamic).createElement("div");
+    svgText: SVGTextContentElement,
+    ..._unusedArgs: unknown[]
+  ): HTMLDivElement {
+    // 运行时保证：SVG 控制器的方法只在编辑会话存在时被调用。
+    const textEdit = options.readSession()!;
+    var computedStyle = getComputedStyle(svgText);
+    var editor = document.createElement("div");
     textEdit.svgPre = /^(pre|pre-wrap|break-spaces)$/.test(
       computedStyle.whiteSpace,
     );
@@ -472,36 +475,39 @@ export function createSvgTextEditorController(options: SvgTextEditorOptions) {
       computedStyle.fontSize +
       ";";
     svgText.textContent = "";
+    // 运行时保证：createTextNode 返回的正是文本节点。
     textEdit.svgText = svgText.appendChild(
-      (document as Dynamic).createTextNode(textEdit.startText),
-    );
+      document.createTextNode(textEdit.startText),
+    ) as Text;
     editor.textContent = textEdit.startText;
     options.overlayRoot().appendChild(editor);
     return editor;
   }
 
   function attach(element: SVGElement) {
-    const editor = createSvgTextEditor(element);
-    const session = options.readSession();
-    session.svg = element;
+    // 运行时保证：调用方从 SVG 文本元素进入编辑，元素具备文本几何接口。
+    const editor = createSvgTextEditor(element as SVGTextContentElement);
+    const session = options.readSession()!;
+    session.svg = element as SVGTextContentElement;
     session.el = editor;
     document.addEventListener("scroll", positionSvgTextEditor, true);
     document.addEventListener("mousemove", onSvgTextMouseMove, true);
     return editor;
   }
 
-  function detach(session: Dynamic) {
+  function detach(session: TextEditSession) {
     document.removeEventListener("scroll", positionSvgTextEditor, true);
     document.removeEventListener("mousemove", onSvgTextMouseMove, true);
     clearSvgTextMarks();
     svgSelectionAnchor = null;
     session.el.remove();
-    session.el = session.svg;
-    session.svg.removeAttribute("data-dc-editor-svg-editing");
-    if (session.svgWs) session.svg.style.setProperty("white-space", session.svgWs);
-    else session.svg.style.removeProperty("white-space");
-    if (!session.svg.getAttribute("style")) session.svg.removeAttribute("style");
-    if (!session.svgPre) session.svg.textContent = normalizedSvgText(session.svg);
+    // 运行时保证：detach 只会用于已被 attach 标记过 svg 的会话。
+    session.el = session.svg!;
+    session.svg!.removeAttribute("data-dc-editor-svg-editing");
+    if (session.svgWs) session.svg!.style.setProperty("white-space", session.svgWs);
+    else session.svg!.style.removeProperty("white-space");
+    if (!session.svg!.getAttribute("style")) session.svg!.removeAttribute("style");
+    if (!session.svgPre) session.svg!.textContent = normalizedSvgText(session.svg!);
   }
 
   return {
@@ -516,36 +522,34 @@ export function createSvgTextEditorController(options: SvgTextEditorOptions) {
 }
 
 export function svgTextViewportScale(
-  this: Dynamic,
-  svgText?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic {
+  svgText: SVGGraphicsElement,
+  ..._unusedArgs: unknown[]
+): number {
   try {
-    var screenMatrix: Dynamic = svgText.getScreenCTM();
-    var matrixScale: Dynamic =
+    var screenMatrix = svgText.getScreenCTM();
+    var matrixScale =
       (screenMatrix &&
         Math.sqrt(screenMatrix.a * screenMatrix.a + screenMatrix.b * screenMatrix.b)) ||
       1;
     if (screenMatrix && (screenMatrix.b || screenMatrix.c)) return matrixScale;
-    var textElement: Dynamic =
-      (svgText.closest && svgText.closest("text")) || svgText;
-    var localBounds: Dynamic = textElement.getBBox();
-    var viewportBounds: Dynamic = textElement.getBoundingClientRect();
+    var textElement =
+      (svgText.closest && svgText.closest<SVGGraphicsElement>("text")) || svgText;
+    var localBounds = textElement.getBBox();
+    var viewportBounds = textElement.getBoundingClientRect();
     return localBounds.width > 0 && viewportBounds.width > 0 ? viewportBounds.width / localBounds.width : matrixScale;
   } catch {
     return 1;
   }
 }
 function normalizedSvgText(
-  this: Dynamic,
-  svgText?: Dynamic,
-  ..._unusedArgs: Dynamic[]
-): Dynamic {
-  var collapsedText: Dynamic = (svgText.textContent || "").replace(
+  svgText: SVGTextContentElement,
+  ..._unusedArgs: unknown[]
+): string {
+  var collapsedText = (svgText.textContent || "").replace(
     /[ \t\r\n\f]+/g,
     " ",
   );
-  var characterCount: Dynamic = -1;
+  var characterCount = -1;
   try {
     characterCount = svgText.getNumberOfChars();
   } catch {}
@@ -556,10 +560,10 @@ function normalizedSvgText(
     collapsedText.charAt(collapsedText.length - 1) === " " &&
     collapsedText.length - 1 === characterCount
   ) {
-    var textElement: Dynamic = svgText.closest && svgText.closest("text");
-    var precedingText: Dynamic = "";
+    var textElement = svgText.closest && svgText.closest<SVGGraphicsElement>("text");
+    var precedingText = "";
     if (textElement && textElement !== svgText) {
-      var precedingRange: Dynamic = (document as Dynamic).createRange();
+      var precedingRange = document.createRange();
       precedingRange.setStart(textElement, 0);
       precedingRange.setEndBefore(svgText);
       precedingText = precedingRange.toString();

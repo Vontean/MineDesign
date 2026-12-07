@@ -1,11 +1,10 @@
 import { afterEach, expect, it } from 'vitest';
-import { installEditorModelLabels, labelToElementKind } from './labels.ts';
+import { labelToElementKind } from './labels.ts';
 import { setUiLocale } from '@minedesign/contracts/ui-locale';
 import { uiNodeLabel, uiCssLabel } from '@minedesign/contracts/ui-value';
 
 afterEach(() => setUiLocale('en'));
 it('切换语言只改变视图标签，不改变模型种类推断与作者命名', () => {
-  installEditorModelLabels()();
   setUiLocale('zh-Hans');
   expect(labelToElementKind('Conditional group')).toBe('frame');
   expect(labelToElementKind('Row', 'row')).toBe('row');

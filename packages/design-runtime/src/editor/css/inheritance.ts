@@ -1,22 +1,24 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type {
+  StyleDeclaration,
+  StyleDeclarationWithSource,
+  UtilityRule,
+} from "../../contracts/editor-model";
 import { parseStyleDeclarations } from "./declarations";
 import { getCssRuleProperty } from "./rules";
 import { expandCssShorthand } from "./shorthand";
 
 function resolveCssVariable(
-  cssRules?: Dynamic,
-  selector?: Dynamic,
-  varExpression?: Dynamic,
-): Dynamic {
-  let varMatch: Dynamic = /^var\(\s*(--[\w-]+)\s*(?:,\s*(.+))?\)$/s.exec(
+  cssRules: string,
+  selector: string | undefined,
+  varExpression: string,
+): string {
+  let varMatch = /^var\(\s*(--[\w-]+)\s*(?:,\s*(.+))?\)$/s.exec(
     varExpression.trim(),
   );
   if (!varMatch) return "";
-  for (let candidateSelector of [selector, "html", ":root"] as Dynamic) {
-    let resolved: Dynamic = getCssRuleProperty(
+  for (let candidateSelector of [selector, "html", ":root"]) {
+    let resolved = getCssRuleProperty(
       cssRules,
       candidateSelector,
       varMatch[1],
@@ -25,7 +27,7 @@ function resolveCssVariable(
   }
   return varMatch[2]?.trim() ?? "";
 }
-function utilityClassSelector(rule?: Dynamic): Dynamic {
+function utilityClassSelector(rule: UtilityRule): string {
   return rule.parent !== undefined
     ? `.${rule.parent} .${rule.className}`
     : rule.also !== undefined
@@ -33,16 +35,16 @@ function utilityClassSelector(rule?: Dynamic): Dynamic {
       : `.${rule.className}`;
 }
 function mergeAuthoredStyle(
-  utilityRules?: Dynamic,
-  classNames?: Dynamic,
-  styleText?: Dynamic,
-  parentClasses?: Dynamic,
-): Dynamic {
-  let authored: Dynamic = parseStyleDeclarations(styleText);
+  utilityRules: UtilityRule[],
+  classNames: string[],
+  styleText: string,
+  parentClasses: Set<string>,
+): StyleDeclarationWithSource[] {
+  let authored: StyleDeclaration[] = parseStyleDeclarations(styleText);
   if (classNames.length === 0 || utilityRules.length === 0) return authored;
-  let classSet: Dynamic = new Set(classNames),
-    entries: Dynamic = new Map(),
-    setProperty: Dynamic = (declaration?: Dynamic, selector?: Dynamic): Dynamic => {
+  let classSet = new Set(classNames),
+    entries = new Map<string, StyleDeclarationWithSource>(),
+    setProperty = (declaration: StyleDeclaration, selector?: string | undefined): void => {
       entries.delete(declaration.prop);
       entries.set(
         declaration.prop,
@@ -58,42 +60,42 @@ function mergeAuthoredStyle(
             },
       );
     };
-  for (let rule of utilityRules as Dynamic)
+  for (let rule of utilityRules)
     if (
       !(rule.parent !== undefined || rule.also !== undefined) &&
       classSet.has(rule.className)
     )
-      for (let declaration of rule.decls as Dynamic)
+      for (let declaration of rule.decls)
         setProperty(declaration, utilityClassSelector(rule));
-  for (let rule of utilityRules as Dynamic)
+  for (let rule of utilityRules)
     if (classSet.has(rule.className)) {
       if (rule.also !== undefined) {
         if (!classSet.has(rule.also)) continue;
       } else if (rule.parent !== undefined) {
         if (!parentClasses || !parentClasses.has(rule.parent)) continue;
       } else continue;
-      for (let declaration of rule.decls as Dynamic)
+      for (let declaration of rule.decls)
         setProperty(declaration, utilityClassSelector(rule));
     }
-  for (let declaration of authored as Dynamic) setProperty(declaration);
+  for (let declaration of authored) setProperty(declaration);
   return [...entries.values()];
 }
-function getCssPropertySources(declarations?: Dynamic): Dynamic {
-  let entries: Dynamic = new Map(),
-    recordSource: Dynamic = (prop?: Dynamic, selector?: Dynamic): Dynamic => {
+function getCssPropertySources(declarations: StyleDeclarationWithSource[]): Record<string, string> {
+  let entries = new Map<string, string | undefined>(),
+    recordSource = (prop: string, selector?: string): void => {
       entries.delete(prop);
       entries.set(prop, selector);
     };
-  for (let declaration of declarations as Dynamic) {
-    let expanded: Dynamic = expandCssShorthand(declaration);
+  for (let declaration of declarations) {
+    let expanded = expandCssShorthand(declaration);
     if (expanded) {
       recordSource(declaration.prop, declaration.selector);
-      for (let longhand of expanded as Dynamic)
+      for (let longhand of expanded)
         recordSource(longhand.prop, declaration.selector);
     } else recordSource(declaration.prop, declaration.selector);
   }
-  let sources: Dynamic = Object.create(null);
-  for (let [prop, selector] of entries as Dynamic)
+  let sources: Record<string, string> = Object.create(null);
+  for (let [prop, selector] of entries)
     selector !== undefined && (sources[prop] = selector);
   return sources;
 }

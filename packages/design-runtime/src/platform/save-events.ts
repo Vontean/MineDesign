@@ -1,25 +1,52 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 
-var PlatformSaveEventsSubscribers: Dynamic;
-var PlatformSaveEventsHandler: Dynamic;
-var saveReporterActive: Dynamic;
-var isSaveReporterActive: Dynamic;
-function subscribeSaveEvents(listener?: Dynamic): Dynamic {
+/** 保存事件：开始、落盘、被拒与自定义事件。 */
+type SaveEvent =
+  | { type: "started"; n: number; paths: string[] }
+  | { type: "landed"; n: number; paths: string[] }
+  | { type: "refused"; n: number; paths: string[]; code?: string }
+  | { type: "event"; name: string; data: unknown };
+interface SaveEndResult {
+  ok: boolean;
+  code?: string;
+}
+interface SaveEventDebugReporter {
+  saveStart(paths: unknown, bytes: unknown): unknown;
+  saveEnd(saveId: unknown, result: unknown): unknown;
+  event(name: unknown, data: unknown): unknown;
+}
+interface SaveEventReporter {
+  saveStart(paths: Iterable<string>, bytes: number): number;
+  saveEnd(saveId: number, result: SaveEndResult): void;
+  event(eventName: string, data: unknown): void;
+}
+
+const PlatformSaveEventsSubscribers: Set<(event: SaveEvent) => void> = new Set();
+const PlatformSaveEventsHandler = (event: SaveEvent): void => {
+  for (let value of [...PlatformSaveEventsSubscribers])
+    try {
+      value(event);
+    } catch {}
+};
+let saveReporterActive = false;
+const isSaveReporterActive = (): boolean => saveReporterActive;
+function subscribeSaveEvents(
+  listener: (event: SaveEvent) => void,
+): () => void {
   PlatformSaveEventsSubscribers.add(listener);
-  return (): Dynamic => {
+  return () => {
     PlatformSaveEventsSubscribers.delete(listener);
   };
 }
-function createSaveEventReporter(debugReporter?: Dynamic): Dynamic {
-  let entries: Dynamic = new Map(),
-    count: Dynamic = 1;
+function createSaveEventReporter(
+  debugReporter: SaveEventDebugReporter,
+): SaveEventReporter {
+  let entries: Map<number, { n: unknown; paths: string[] }> = new Map(),
+    count = 1;
   saveReporterActive = true;
   return {
-    saveStart(paths: Dynamic, bytes: Dynamic): Dynamic {
-      let value: Dynamic = count++;
+    saveStart(paths: Iterable<string>, bytes: number) {
+      let value = count++;
       entries.set(value, {
         n: debugReporter.saveStart(paths, bytes),
         paths: [...paths],
@@ -31,8 +58,8 @@ function createSaveEventReporter(debugReporter?: Dynamic): Dynamic {
       });
       return value;
     },
-    saveEnd(saveId: Dynamic, result: Dynamic): Dynamic {
-      let entry: Dynamic = entries.get(saveId);
+    saveEnd(saveId: number, result: SaveEndResult) {
+      let entry = entries.get(saveId);
       entries.delete(saveId);
       debugReporter.saveEnd(entry?.n ?? saveId, result);
       PlatformSaveEventsHandler(
@@ -54,7 +81,7 @@ function createSaveEventReporter(debugReporter?: Dynamic): Dynamic {
             },
       );
     },
-    event(eventName: Dynamic, data: Dynamic): Dynamic {
+    event(eventName: string, data: unknown) {
       debugReporter.event(eventName, data);
       PlatformSaveEventsHandler({
         type: "event",
@@ -72,16 +99,3 @@ export {
   saveReporterActive,
   subscribeSaveEvents,
 };
-export function installPlatformSaveEvents(): () => void {
-  return () => {
-    PlatformSaveEventsSubscribers = new Set();
-    PlatformSaveEventsHandler = (event?: Dynamic): Dynamic => {
-      for (let value of [...PlatformSaveEventsSubscribers] as Dynamic)
-        try {
-          value(event);
-        } catch {}
-    };
-    saveReporterActive = false;
-    isSaveReporterActive = (): Dynamic => saveReporterActive;
-  };
-}

@@ -1,5 +1,5 @@
-import { beforeAll, describe, expect, it } from 'vitest';
-import { DELETE_DOCUMENT, installPlatformDocumentValues } from './document-values';
+import { describe, expect, it } from 'vitest';
+import { DELETE_DOCUMENT } from './document-values';
 import {
   applyPendingPatch,
   combinePendingPatches,
@@ -8,10 +8,6 @@ import {
   rebaseReplacementPatch,
   type PathState,
 } from './live-document-effective';
-
-beforeAll(() => {
-  installPlatformDocumentValues()();
-});
 
 function pathState(fields: Partial<PathState> = {}): PathState {
   return {

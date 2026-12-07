@@ -2,6 +2,7 @@ import { isDeckManagedElement } from "./deck-target";
 import { isUneditableElement } from "./drop-container";
 import { componentScopeName, outerSvgElement, unwrapDisplayContentsHost } from "./element-query";
 import type { createHostDragSession } from "./host-drag-session";
+import type { SourceDragGesture } from "../../contracts/source-drag";
 
 interface Modifiers {
   alt?: boolean;
@@ -10,26 +11,11 @@ interface Modifiers {
   shift?: boolean;
 }
 
-interface SourceDrag {
-  el: Element;
-  tid: number;
-  hostKey?: string;
-  gestureKey: string;
-  hostParked?: boolean;
-  exited?: boolean;
-  droppedOut?: boolean;
-  startRect: DOMRectReadOnly;
-  mode: string;
-  followers?: { tid: number }[];
-  group?: { tid: number }[];
-  brkFollowers?: { tid: number }[];
-}
-
 interface HostDragCommandsOptions {
   transfer: ReturnType<typeof createHostDragSession>;
-  activeDrag(): SourceDrag | null;
+  activeDrag(): SourceDragGesture | null;
   canStart(): boolean;
-  rootName(): string | null;
+  rootName(): string | null | undefined;
   findInstances(id: string, name: string): Element[];
   declaredDragParent(hit: Element, element: Element): Element;
   elementTag(element: Element): string;
@@ -38,8 +24,8 @@ interface HostDragCommandsOptions {
   updateSource(event: ReturnType<typeof syntheticMove>): void;
   finishSource(commit: boolean): void;
   exitSource(copy: boolean): void;
-  parkSource(gesture: SourceDrag): void;
-  unparkSource(gesture: SourceDrag): void;
+  parkSource(gesture: SourceDragGesture): void;
+  unparkSource(gesture: SourceDragGesture): void;
   clearDropIndicators(): void;
   settlePreview(): void;
 }
