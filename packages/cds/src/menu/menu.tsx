@@ -881,6 +881,7 @@ function ContextMenu(
       triggerButton = (
         <npm_Menu_La.Trigger
           disabled={disabled}
+          style={style}
           render={
             <Button
               variant={menuProps.variant}
@@ -891,7 +892,6 @@ function ContextMenu(
               pressed={menuProps.pressed}
               tooltip={false}
               className={className}
-              style={style}
             />
           }
         />
@@ -916,6 +916,7 @@ function ContextMenu(
     triggerNode = (
       <npm_Menu_La.Trigger
         disabled={disabled}
+        style={style}
         render={
           <Button
             variant={menuProps.variant}
@@ -924,7 +925,6 @@ function ContextMenu(
             iconPosition={menuProps.iconPosition}
             aria-label={menuProps["aria-label"]}
             className={className}
-            style={style}
           >
             {menuProps.label}
             <MenuCaret size={menuProps.size} />
