@@ -10,42 +10,85 @@ import { parseAssetGroupMetadata, parseManifestBundleMetadata, sectionTitlesFrom
 import { estimateEmbeddedJsonBytes } from "./record-codec";
 import { BLOB_STORAGE_MIME_TYPES, storedFileByteLimit } from "./storage";
 
-var SYSTEM_COLLECTION: string;
-var META_DOCUMENT_ID: string;
-var TOKENS_DOCUMENT_ID: string;
-var SOURCE_DOCUMENT_ID: string;
-var UPGRADED_DOCUMENT_ID: string;
-var SYSTEM_META_DOCUMENT_PATH: string;
-var SYSTEM_TOKENS_DOCUMENT_PATH: string;
-var SYSTEM_SOURCE_DOCUMENT_PATH: string;
-var SYSTEM_UPGRADED_DOCUMENT_PATH: string;
-var RAW_TOKENS_DOCUMENT_PATH: string;
-var FILES_COLLECTION: string;
-var API_COLLECTION: string;
-var COMPONENTS_COLLECTION: string;
-var PREVIEWS_COLLECTION: string;
-var ASSETS_COLLECTION: string;
-var FONTS_COLLECTION: string;
-var DESIGN_SYSTEM_COLLECTIONS: string[];
-var MAX_SYNC_DOCUMENT_BYTES: number;
-var MAX_SYNC_DOCUMENT_DEPTH: number;
-var MAX_FILES_PER_COLLECTION: number;
-var MAX_SYNC_COLLECTION_BYTES: number;
-var MAX_INLINE_DATA_URI_BUDGET_FRACTION: number;
-var STORED_CODE_MIME_TYPES: Record<string, string>;
-var STORED_TEXT_MIME_TYPES: Record<string, string>;
-var MAX_CARRIED_FILES_METADATA: number;
-var CARRIED_FILE_FORMS: Storage.CarriedForm[];
-var storedFileEncoder: TextEncoder;
-var SAFE_DOCUMENT_ID_CHARACTER_PATTERN: RegExp;
-var DIRECT_PATH_COLLECTIONS: string[];
-var formatStoredFileKilobytes: (bytes: number) => string;
-var fileKindDescription: (path: string) => string;
-var BASE64_ALPHABETModelStoredFileCodec: string;
-var storedPathBasename: (path: string) => string;
-var rawDocumentPathForFile: (path: string) => string;
-var isPendingBlobId: (id: string) => boolean;
-var FAILED_CONVERSION_UPLOAD_MESSAGE: string;
+const SYSTEM_COLLECTION: string = "ds";
+const META_DOCUMENT_ID: string = "meta";
+const TOKENS_DOCUMENT_ID: string = "tokens";
+const SOURCE_DOCUMENT_ID: string = "source";
+const UPGRADED_DOCUMENT_ID: string = "upgraded";
+const SYSTEM_META_DOCUMENT_PATH: string = SYSTEM_COLLECTION + "/" + META_DOCUMENT_ID;
+const SYSTEM_TOKENS_DOCUMENT_PATH: string = SYSTEM_COLLECTION + "/" + TOKENS_DOCUMENT_ID;
+const SYSTEM_SOURCE_DOCUMENT_PATH: string = SYSTEM_COLLECTION + "/" + SOURCE_DOCUMENT_ID;
+const SYSTEM_UPGRADED_DOCUMENT_PATH: string = SYSTEM_COLLECTION + "/" + UPGRADED_DOCUMENT_ID;
+const RAW_TOKENS_DOCUMENT_PATH: string = "files/tokens.json";
+const FILES_COLLECTION: string = "files";
+const API_COLLECTION: string = "api";
+const COMPONENTS_COLLECTION: string = "components";
+const PREVIEWS_COLLECTION: string = "previews";
+const ASSETS_COLLECTION: string = "assets";
+const FONTS_COLLECTION: string = "fonts";
+const DESIGN_SYSTEM_COLLECTIONS: string[] = [
+  SYSTEM_COLLECTION,
+  FONTS_COLLECTION,
+  FILES_COLLECTION,
+  ASSETS_COLLECTION,
+  COMPONENTS_COLLECTION,
+  PREVIEWS_COLLECTION,
+  API_COLLECTION,
+];
+const MAX_SYNC_DOCUMENT_BYTES: number = 245760;
+const MAX_SYNC_DOCUMENT_DEPTH: number = 30;
+const MAX_FILES_PER_COLLECTION: number = 1000;
+const MAX_SYNC_COLLECTION_BYTES: number = 2097152;
+const MAX_INLINE_DATA_URI_BUDGET_FRACTION: number = 0.25;
+const STORED_CODE_MIME_TYPES: Record<string, string> = {
+  js: "text/javascript",
+  mjs: "text/javascript",
+  cjs: "text/javascript",
+  css: "text/css",
+  jsx: "text/plain",
+  ts: "text/plain",
+  tsx: "text/plain",
+  "d.ts": "text/plain",
+};
+const STORED_TEXT_MIME_TYPES: Record<string, string> = {
+  md: "text/markdown",
+  mdx: "text/markdown",
+  markdown: "text/markdown",
+  json: "application/json",
+  csv: "text/csv",
+};
+const MAX_CARRIED_FILES_METADATA: number = 200;
+const CARRIED_FILE_FORMS: Storage.CarriedForm[] = [
+  "text-doc",
+  "blob",
+  "data-uri",
+  "omitted",
+  "not-in-snapshot",
+];
+const storedFileEncoder: TextEncoder = new TextEncoder();
+const SAFE_DOCUMENT_ID_CHARACTER_PATTERN: RegExp = /[A-Za-z0-9_.-]/;
+const DIRECT_PATH_COLLECTIONS: string[] = [
+  COMPONENTS_COLLECTION,
+  ASSETS_COLLECTION,
+  FONTS_COLLECTION,
+  API_COLLECTION,
+];
+function formatStoredFileKilobytes(bytes: number): string {
+  return String(Math.round(bytes / 1024)) + " KB";
+}
+const fileKindDescription: (path: string) => string = (path: string): string =>
+  fileExtension(path) === ""
+    ? "files of this kind"
+    : "." + fileExtension(path) + " files";
+const BASE64_ALPHABETModelStoredFileCodec: string = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+const storedPathBasename: (path: string) => string = (path: string) =>
+  path.slice(path.lastIndexOf("/") + 1);
+const rawDocumentPathForFile: (path: string) => string = (path: string) =>
+  path === DESIGN_SYSTEM_PATHS.tokens
+    ? RAW_TOKENS_DOCUMENT_PATH
+    : documentPathForFile(path);
+const isPendingBlobId: (id: string) => boolean = (blobId: string) => blobId.startsWith("pending-");
+const FAILED_CONVERSION_UPLOAD_MESSAGE: string = "the store did not accept its upload, so it was left out";
 function hashDocumentId(key: string): string {
   let hash = 0x6c62272e07bb014262b821756295c58dn,
     prime: bigint = 0x0000000001000000000000000000013bn,
@@ -669,88 +712,3 @@ export {
   UPGRADED_DOCUMENT_ID,
   validatedFilePathForDocument,
 };
-export function installModelStoredFileCodec(): () => void {
-  return () => {
-    SYSTEM_COLLECTION = "ds";
-    META_DOCUMENT_ID = "meta";
-    TOKENS_DOCUMENT_ID = "tokens";
-    SOURCE_DOCUMENT_ID = "source";
-    UPGRADED_DOCUMENT_ID = "upgraded";
-    SYSTEM_META_DOCUMENT_PATH = SYSTEM_COLLECTION + "/" + META_DOCUMENT_ID;
-    SYSTEM_TOKENS_DOCUMENT_PATH = SYSTEM_COLLECTION + "/" + TOKENS_DOCUMENT_ID;
-    SYSTEM_SOURCE_DOCUMENT_PATH = SYSTEM_COLLECTION + "/" + SOURCE_DOCUMENT_ID;
-    SYSTEM_UPGRADED_DOCUMENT_PATH =
-      SYSTEM_COLLECTION + "/" + UPGRADED_DOCUMENT_ID;
-    RAW_TOKENS_DOCUMENT_PATH = "files/tokens.json";
-    FILES_COLLECTION = "files";
-    API_COLLECTION = "api";
-    COMPONENTS_COLLECTION = "components";
-    PREVIEWS_COLLECTION = "previews";
-    ASSETS_COLLECTION = "assets";
-    FONTS_COLLECTION = "fonts";
-    DESIGN_SYSTEM_COLLECTIONS = [
-      SYSTEM_COLLECTION,
-      FONTS_COLLECTION,
-      FILES_COLLECTION,
-      ASSETS_COLLECTION,
-      COMPONENTS_COLLECTION,
-      PREVIEWS_COLLECTION,
-      API_COLLECTION,
-    ];
-    MAX_SYNC_DOCUMENT_BYTES = 245760;
-    MAX_SYNC_DOCUMENT_DEPTH = 30;
-    MAX_FILES_PER_COLLECTION = 1000;
-    MAX_SYNC_COLLECTION_BYTES = 2097152;
-    MAX_INLINE_DATA_URI_BUDGET_FRACTION = 0.25;
-    STORED_CODE_MIME_TYPES = {
-      js: "text/javascript",
-      mjs: "text/javascript",
-      cjs: "text/javascript",
-      css: "text/css",
-      jsx: "text/plain",
-      ts: "text/plain",
-      tsx: "text/plain",
-      "d.ts": "text/plain",
-    };
-    STORED_TEXT_MIME_TYPES = {
-      md: "text/markdown",
-      mdx: "text/markdown",
-      markdown: "text/markdown",
-      json: "application/json",
-      csv: "text/csv",
-    };
-    MAX_CARRIED_FILES_METADATA = 200;
-    CARRIED_FILE_FORMS = [
-      "text-doc",
-      "blob",
-      "data-uri",
-      "omitted",
-      "not-in-snapshot",
-    ];
-    storedFileEncoder = new TextEncoder();
-    SAFE_DOCUMENT_ID_CHARACTER_PATTERN = /[A-Za-z0-9_.-]/;
-    DIRECT_PATH_COLLECTIONS = [
-      COMPONENTS_COLLECTION,
-      ASSETS_COLLECTION,
-      FONTS_COLLECTION,
-      API_COLLECTION,
-    ];
-    formatStoredFileKilobytes = (bytes: number): string =>
-      String(Math.round(bytes / 1024)) + " KB";
-    fileKindDescription = (path: string): string =>
-      fileExtension(path) === ""
-        ? "files of this kind"
-        : "." + fileExtension(path) + " files";
-    BASE64_ALPHABETModelStoredFileCodec =
-      "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    storedPathBasename = (path: string) =>
-      path.slice(path.lastIndexOf("/") + 1);
-    rawDocumentPathForFile = (path: string) =>
-      path === DESIGN_SYSTEM_PATHS.tokens
-        ? RAW_TOKENS_DOCUMENT_PATH
-        : documentPathForFile(path);
-    isPendingBlobId = (blobId: string) => blobId.startsWith("pending-");
-    FAILED_CONVERSION_UPLOAD_MESSAGE =
-      "the store did not accept its upload, so it was left out";
-  };
-}

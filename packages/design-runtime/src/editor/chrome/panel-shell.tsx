@@ -4,10 +4,10 @@ import { useUiLocale } from '../../ui-locale.ts';
 import {
   type Dynamic,
 } from "../../runtime-types";
-import { Button } from "../../cds/button/button";
-import { Icon } from "../../cds/components/icon";
-import { initializeCdsIndex } from "../../cds/index";
-import { TabsTabsRootListTabConfig } from "../../cds/tabs/tabs";
+import { Button } from "@minedesign/cds/button/button";
+import { Icon } from "@minedesign/cds/components/icon";
+import { initializeCdsIndex } from "@minedesign/cds/index";
+import { TabsTabsRootListTabConfig } from "@minedesign/cds/tabs/tabs";
 import { load_react, load_react_dom, load_react_jsx_runtime } from "../../dependencies";
 import { joinClassNames } from "./overlay-state";
 import { CloseValue } from "../color/contrast-copy";

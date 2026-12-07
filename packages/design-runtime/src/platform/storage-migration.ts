@@ -3,10 +3,11 @@ import {
   type Dynamic,
 } from "../runtime-types";
 
-var ConvertedFromValue: Dynamic;
-var CreatedOnFilesValue: Dynamic;
-var MovedToValue: Dynamic;
-var PlatformStorageMigrationIsArray: Dynamic;
+const ConvertedFromValue: Dynamic = "convertedFrom";
+const CreatedOnFilesValue: Dynamic = "createdOnFiles";
+const MovedToValue: Dynamic = "movedTo";
+const PlatformStorageMigrationIsArray: Dynamic = (metadata?: Dynamic): Dynamic =>
+  typeof metadata == "object" && metadata !== null && !Array.isArray(metadata);
 function getStorageMigrationMarker(metadata?: Dynamic): Dynamic {
   if (!PlatformStorageMigrationIsArray(metadata)) return null;
   let value: Dynamic = metadata[ConvertedFromValue];
@@ -67,12 +68,3 @@ export {
   MovedToValue,
   PlatformStorageMigrationIsArray,
 };
-export function installPlatformStorageMigration(): () => void {
-  return () => {
-    ConvertedFromValue = "convertedFrom";
-    CreatedOnFilesValue = "createdOnFiles";
-    MovedToValue = "movedTo";
-    PlatformStorageMigrationIsArray = (metadata?: Dynamic): Dynamic =>
-      typeof metadata == "object" && metadata !== null && !Array.isArray(metadata);
-  };
-}

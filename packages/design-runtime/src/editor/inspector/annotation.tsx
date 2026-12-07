@@ -3,7 +3,7 @@ import { useUiLocale } from '../../ui-locale.ts';
 import {
   type Dynamic,
 } from "../../runtime-types";
-import { initializeCdsIndex } from "../../cds/index";
+import { initializeCdsIndex } from "@minedesign/cds/index";
 import { load_react, load_react_jsx_runtime } from "../../dependencies";
 import { useToast } from "../chrome/toast";
 import { parseCssNumber } from "../css/values";
@@ -509,7 +509,7 @@ function AnnotationInspector({
           },
         ]),
       onCommitMany: commitProperties,
-      onPickImageFile: (file?: Dynamic): Dynamic =>
+      onPickImageFile: (file: File): Dynamic =>
         settings.onReplaceImage?.(file),
     }),
     {

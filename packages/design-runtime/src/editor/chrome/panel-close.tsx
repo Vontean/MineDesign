@@ -2,7 +2,7 @@
 import {
   type Dynamic,
 } from "../../runtime-types";
-import { initializeCdsIndex } from "../../cds/index";
+import { initializeCdsIndex } from "@minedesign/cds/index";
 import { load_react, load_react_jsx_runtime } from "../../dependencies";
 import { ChromeResizeGripCurrentState, reactChromeResizeGrip } from "./resize-grip";
 import { toModuleNamespace } from "../../module-helpers";

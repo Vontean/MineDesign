@@ -4,8 +4,8 @@ import { useUiLocale } from '../ui-locale.ts';
 import {
   type Dynamic,
 } from "../runtime-types";
-import { initializeCdsIndex } from "../cds/index";
-import { tokens } from "../cds/theme/tokens";
+import { initializeCdsIndex } from "@minedesign/cds/index";
+import { tokens } from "@minedesign/cds/theme/tokens";
 import { load_react, load_react_jsx_runtime } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
 import { cachedRoomCapability, hasRoomCapability, roomPeersStore } from "../platform/file-content";
@@ -291,7 +291,7 @@ function createPresenceReporter(reporterOptions: Dynamic = {}): Dynamic {
     clear(): Dynamic {
       clearPresence();
     },
-    setWho(name: Dynamic, color: Dynamic): Dynamic {
+    setWho(name: string, color: Dynamic): Dynamic {
       let displayName: Dynamic = Array.from(name).slice(0, 40).join(""),
         colorHex: Dynamic = CollaborationPeerCursorsPattern.test(color)
           ? color

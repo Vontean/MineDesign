@@ -5,11 +5,30 @@ import {
 import { CanvasPanZoomScrollTop } from "../canvas/pan-zoom";
 import { safeRangeClientRect } from "./text-ranges";
 
-var isNontrivialCssTransformValue: Dynamic;
-var scrollRevealPixelTolerance: Dynamic;
-var rangeVisibleTolerance: Dynamic;
-var intervalsDoNotOverlap: Dynamic;
-var intervalOverlapLength: Dynamic;
+const isNontrivialCssTransformValue: Dynamic = (transformValue?: Dynamic): Dynamic =>
+  transformValue !== undefined &&
+  transformValue !== "" &&
+  transformValue !== "none" &&
+  transformValue !== "auto";
+const scrollRevealPixelTolerance: Dynamic = (element: Element): Dynamic =>
+  0.625 *
+  Math.max(
+    1,
+    1 / (element.ownerDocument.defaultView?.devicePixelRatio || 1),
+  );
+const rangeVisibleTolerance: Dynamic = 2;
+const intervalsDoNotOverlap: Dynamic = (
+  start?: Dynamic,
+  end?: Dynamic,
+  rangeStart?: Dynamic,
+  rangeEnd?: Dynamic,
+): Dynamic => end <= rangeStart || start >= rangeEnd;
+const intervalOverlapLength: Dynamic = (
+  start?: Dynamic,
+  end?: Dynamic,
+  rangeStart?: Dynamic,
+  rangeEnd?: Dynamic,
+): Dynamic => Math.min(end, rangeEnd) - Math.max(start, rangeStart);
 function scrollDeltaToRevealInterval(
   start?: Dynamic,
   end?: Dynamic,
@@ -447,31 +466,3 @@ export {
   scrollDeltaToRevealInterval,
   scrollRevealPixelTolerance,
 };
-export function installFindScrollReveal(): () => void {
-  return () => {
-    isNontrivialCssTransformValue = (transformValue?: Dynamic): Dynamic =>
-      transformValue !== undefined &&
-      transformValue !== "" &&
-      transformValue !== "none" &&
-      transformValue !== "auto";
-    scrollRevealPixelTolerance = (element?: Dynamic): Dynamic =>
-      0.625 *
-      Math.max(
-        1,
-        1 / (element.ownerDocument.defaultView?.devicePixelRatio || 1),
-      );
-    rangeVisibleTolerance = 2;
-    intervalsDoNotOverlap = (
-      start?: Dynamic,
-      end?: Dynamic,
-      rangeStart?: Dynamic,
-      rangeEnd?: Dynamic,
-    ): Dynamic => end <= rangeStart || start >= rangeEnd;
-    intervalOverlapLength = (
-      start?: Dynamic,
-      end?: Dynamic,
-      rangeStart?: Dynamic,
-      rangeEnd?: Dynamic,
-    ): Dynamic => Math.min(end, rangeEnd) - Math.max(start, rangeStart);
-  };
-}

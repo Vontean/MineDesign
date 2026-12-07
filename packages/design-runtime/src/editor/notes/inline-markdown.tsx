@@ -30,7 +30,7 @@ function trimCodeSpanPadding(text?: Dynamic, span?: Dynamic): Dynamic {
   }
   return text.slice(span.from, span.to);
 }
-function scanMarkdownCodeSpans(text?: Dynamic): Dynamic {
+function scanMarkdownCodeSpans(text: string): Dynamic {
   let runStarts: Dynamic = [],
     runLengths: Dynamic = [];
   for (let scanIndex: Dynamic = 0; scanIndex < text.length; ) {
@@ -68,7 +68,7 @@ function scanMarkdownCodeSpans(text?: Dynamic): Dynamic {
     }
   };
 }
-function escapeMarkdownInline(text?: Dynamic): Dynamic {
+function escapeMarkdownInline(text: string): Dynamic {
   return text.replace(/[*\u0060[\]\\]/g, "\\$&");
 }
 function parseNoteInlineMarkdown(
@@ -188,7 +188,7 @@ export function installEditorNotesInlineMarkdown(): () => void {
       /(\*\*([^*]+)\*\*)|(\*([^*]+)\*)|(\[([^\]\[]+)\]\(([^)\s\[]+)\))/g;
     inlineMarkdownEscapedChars = "*`[]\\";
     NotesInlineMarkdownUFDDUFDDPattern = /[\uFDD0-\uFDD4]/g;
-    encodeEscapes = (text?: Dynamic): Dynamic =>
+    encodeEscapes = (text: string): Dynamic =>
       text
         .replace(NotesInlineMarkdownUFDDUFDDPattern, "")
         .replace(

@@ -8,40 +8,177 @@ import { SAFE_PROMPT_HTML_TAGS, truncateLargeDataUris } from "./prompt-context";
 import { splitStyleDeclarations } from "./template-validation";
 import { sanitizeUntrustedText } from "./untrusted-content";
 
-var MAX_JOURNAL_CHANGE_LINES: Dynamic;
-var MAX_JOURNAL_TEXT_CHARS: Dynamic;
-var MAX_JOURNAL_ATTRIBUTE_CHARS: Dynamic;
-var MAX_JOURNAL_ELEMENT_LABEL_CHARS: Dynamic;
-var MAX_JOURNAL_DIFF_CHARS: Dynamic;
-var MAX_JOURNAL_LINE_CHARS: Dynamic;
-var NEW_ARTBOARD_JOURNAL_LABEL: Dynamic;
-var REMOVED_ARTBOARD_JOURNAL_LABEL: Dynamic;
-var UNTRUSTED_TEXT_PATTERN: Dynamic;
-var sanitizeJournalText: Dynamic;
-var normalizeJournalWhitespace: Dynamic;
-var normalizeJournalText: Dynamic;
-var truncateJournalText: Dynamic;
-var journalUtf8Size: Dynamic;
-var immediateElementText: Dynamic;
-var normalizeJournalTagName: Dynamic;
-var describeJournalElement: Dynamic;
-var MAX_DECORATIVE_ELEMENT_COUNT: Dynamic;
-var NON_DECORATIVE_ELEMENT_SELECTOR: Dynamic;
-var hasBackgroundImage: Dynamic;
-var relativeElementIndexPath: Dynamic;
-var hashElementStructure: Dynamic;
-var hashHtmlStructure: Dynamic;
-var equalElementAttributes: Dynamic;
-var journalElementAttributes: Dynamic;
-var MAX_REORDER_TRACKING_ITEMS: Dynamic;
-var longestIncreasingSubsequenceLength: Dynamic;
-var allJournalArtboards: Dynamic;
-var formatJournalTime: Dynamic;
-var createFastEditJournalState: Dynamic;
-var MAX_FAST_EDIT_JOURNAL_ENTRIES: Dynamic;
-var HISTORY_TURN_COMPLETION_MESSAGES: Dynamic;
-var FAST_EDIT_TURN_STATUS_LABELS: Dynamic;
-function parseJournalRoot(html?: Dynamic): Dynamic {
+const MAX_JOURNAL_CHANGE_LINES: Dynamic = 10;
+const MAX_JOURNAL_TEXT_CHARS: Dynamic = 300;
+const MAX_JOURNAL_ATTRIBUTE_CHARS: Dynamic = 160;
+const MAX_JOURNAL_ELEMENT_LABEL_CHARS: Dynamic = 60;
+const MAX_JOURNAL_DIFF_CHARS: Dynamic = 240;
+const MAX_JOURNAL_LINE_CHARS: Dynamic = 340;
+const NEW_ARTBOARD_JOURNAL_LABEL: Dynamic = "new artboard";
+const REMOVED_ARTBOARD_JOURNAL_LABEL: Dynamic = "removed artboard";
+const UNTRUSTED_TEXT_PATTERN: Dynamic = /untrusted|[0-9a-f]{32}/i;
+const sanitizeJournalText: Dynamic = (text: string): Dynamic => {
+  let value: Dynamic = text.replace(/\p{Cf}/gu, "");
+  return UNTRUSTED_TEXT_PATTERN.test(value)
+    ? sanitizeUntrustedText(value)
+    : value;
+};
+const normalizeJournalWhitespace: Dynamic = (text: string): Dynamic =>
+  text.replace(/[\s\p{Cc}]+/gu, " ");
+const normalizeJournalText: Dynamic = (text: string): Dynamic =>
+  normalizeJournalWhitespace(sanitizeJournalText(text)).trim();
+const truncateJournalText: Dynamic = (text?: Dynamic, maxChars?: Dynamic): Dynamic =>
+  text.length > maxChars ? text.slice(0, maxChars - 1) + "\u2026" : text;
+const journalUtf8Size: Dynamic = (text: string): Dynamic =>
+  new TextEncoder().encode(text).length;
+const immediateElementText: Dynamic = (element: Element): Dynamic =>
+  normalizeJournalText(
+    Array.from(element.childNodes)
+      .filter((child?: Dynamic): Dynamic => child.nodeType === 3)
+      .map((child?: Dynamic): Dynamic => child.textContent ?? "")
+      .join(" "),
+  );
+const normalizeJournalTagName: Dynamic = (tagName?: Dynamic): Dynamic =>
+  tagName.replace(/^sc-raw-/, "");
+const describeJournalElement: Dynamic = (
+  tagName?: Dynamic,
+  labelText?: Dynamic,
+  article: Dynamic = "the ",
+): Dynamic =>
+  (SAFE_PROMPT_HTML_TAGS.has(normalizeJournalTagName(tagName))
+    ? article + normalizeJournalTagName(tagName)
+    : article === "the "
+      ? "an element"
+      : "element") +
+  (labelText !== ""
+    ? ' "' +
+      truncateJournalText(labelText, MAX_JOURNAL_ELEMENT_LABEL_CHARS) +
+      '"'
+    : "");
+const MAX_DECORATIVE_ELEMENT_COUNT: Dynamic = 40;
+const NON_DECORATIVE_ELEMENT_SELECTOR: Dynamic =
+  "img, picture, video, canvas, dc-import, x-import, input, textarea, select, sc-raw-select, button";
+const hasBackgroundImage: Dynamic = (element: Element): Dynamic =>
+  /(?:^|;)\s*background(?:-image)?\s*:[^;]*url\(/i.test(
+    element.getAttribute("style") ?? "",
+  );
+const relativeElementIndexPath: Dynamic = (
+  element?: Element,
+  root?: Dynamic,
+): Dynamic => {
+  let items: Dynamic = [];
+  for (
+    let value: Dynamic = element;
+    value !== root && value.parentElement !== null;
+    value = value.parentElement
+  )
+    items.unshift(
+      Array.prototype.indexOf.call(value.parentElement.children, value) + 1,
+    );
+  return items.join(".");
+};
+const hashElementStructure: Dynamic = (root?: Dynamic): Dynamic => {
+  let count: Dynamic = 2166136261;
+  for (let value of [
+    root,
+    ...Array.from(root.querySelectorAll("*")),
+  ] as Dynamic)
+    for (let character of (value.localName +
+      String(value.children.length) +
+      " ") as Dynamic)
+      count = Math.imul(count ^ character.charCodeAt(0), 16777619);
+  return String(count >>> 0);
+};
+const hashHtmlStructure: Dynamic = (html: string): Dynamic => {
+  let value: Dynamic = parseJournalRoot(html);
+  return value === null ? "" : hashElementStructure(value);
+};
+const equalElementAttributes: Dynamic = (left?: Dynamic, right?: Dynamic): Dynamic => {
+  let attributes: Dynamic = left.attributes,
+    rightAttributes: Dynamic = right.attributes;
+  if (attributes.length !== rightAttributes.length) return false;
+  for (let index: Dynamic = 0; index < attributes.length; index++)
+    if (
+      attributes[index].name !== rightAttributes[index].name ||
+      attributes[index].value !== rightAttributes[index].value
+    )
+      return false;
+  return true;
+};
+const journalElementAttributes: Dynamic = (element?: Dynamic, generatedIdPattern?: Dynamic): Dynamic =>
+  new Map(
+    Array.from(element.attributes)
+      .filter(
+        (attribute?: Dynamic): Dynamic =>
+          attribute.name !== "style" &&
+          !(
+            attribute.name === "id" &&
+            generatedIdPattern !== null &&
+            generatedIdPattern.test(attribute.value)
+          ),
+      )
+      .map(
+        (attribute?: Dynamic): Dynamic => [
+          attribute.name,
+          normalizeJournalText(attribute.value),
+        ],
+      ),
+  );
+const MAX_REORDER_TRACKING_ITEMS: Dynamic = 400;
+const longestIncreasingSubsequenceLength: Dynamic = (sequence?: Dynamic): Dynamic => {
+  let items: Dynamic = [];
+  for (let value of sequence as Dynamic) {
+    let index: Dynamic = 0,
+      length: Dynamic = items.length;
+    for (; index < length; ) {
+      let midpoint: Dynamic = (index + length) >> 1;
+      items[midpoint] < value ? (index = midpoint + 1) : (length = midpoint);
+    }
+    items[index] = value;
+  }
+  return items.length;
+};
+const allJournalArtboards: Dynamic = (mainArtboard?: Dynamic): Dynamic => [
+  mainArtboard,
+  ...(mainArtboard.also ?? []),
+];
+const formatJournalTime: Dynamic = (date?: Dynamic): Dynamic =>
+  String(date.getHours()).padStart(2, "0") +
+  ":" +
+  String(date.getMinutes()).padStart(2, "0");
+const createFastEditJournalState: Dynamic = (
+  clock: Dynamic = (): Dynamic => new Date(),
+  historyOptions?: Dynamic,
+): Dynamic => ({
+  journal: [],
+  history: createFastEditHistory(historyOptions),
+  seen: new Map(),
+  beforeLast: new Map(),
+  opened: new Set(),
+  unrecorded: new Map(),
+  threads: new Set(),
+  first: null,
+  turn: null,
+  clock: clock,
+});
+const MAX_FAST_EDIT_JOURNAL_ENTRIES: Dynamic = 200;
+const HISTORY_TURN_COMPLETION_MESSAGES: Dynamic = {
+  done: "done",
+  // MineDesign: user-facing copy calls the agent "the agent", not Claude.
+  handed: "handed to the agent, nothing changed here",
+  not_applied: "not done here, it went to the agent",
+  unconfirmed: "made, but the save was not confirmed",
+  nothing: "not done, nothing changed",
+  left: "what was made of it here still stands; it also went to the agent",
+  left_changed:
+    "it went to the agent; what stands of it here is what the artboards show",
+};
+const FAST_EDIT_TURN_STATUS_LABELS: Dynamic = {
+  hand: "by hand",
+  other: "someone else",
+  undone: "undo",
+};
+function parseJournalRoot(html: string): Dynamic {
   let template: Dynamic = (document as Dynamic).createElement("template");
   template.innerHTML = html;
   return template.content.firstElementChild;
@@ -58,7 +195,7 @@ function createElementTextSummarizer(root?: Dynamic): Dynamic {
       return truncateJournalText(entry, maxChars);
     };
   }
-  return (element?: Dynamic, maxChars?: Dynamic): Dynamic => {
+  return (element?: Element, maxChars?: Dynamic): Dynamic => {
     let summary: Dynamic = "",
       collectText: Dynamic = (parent?: Dynamic): Dynamic => {
         for (let value of Array.from(parent.childNodes) as Dynamic) {
@@ -80,7 +217,7 @@ function createElementTextSummarizer(root?: Dynamic): Dynamic {
     return truncateJournalText(summary.trimEnd(), maxChars);
   };
 }
-function isDecorativeElement(element?: Dynamic): Dynamic {
+function isDecorativeElement(element: Element): Dynamic {
   let descendantCount: Dynamic = element.querySelectorAll("*").length;
   return descendantCount === 0 ||
     element.parentElement?.parentElement == null ||
@@ -147,7 +284,7 @@ function matchJournalElements(
   after?: Dynamic,
   elementKey?: Dynamic,
 ): Dynamic {
-  let describe: Dynamic = (element?: Dynamic): Dynamic =>
+  let describe: Dynamic = (element: Element): Dynamic =>
       element.localName + "|" + elementKey(element),
     beforeKeys: Dynamic = before.map(describe),
     afterKeys: Dynamic = after.map(describe),
@@ -289,7 +426,7 @@ function describeArtboardHtmlChanges(
         ? null
         : new Map(
             elements.flatMap(
-              (element?: Dynamic, elementIndex?: Dynamic): Dynamic => {
+              (element?: Element, elementIndex?: Dynamic): Dynamic => {
                 let taggedId: Dynamic =
                   taggedElements[elementIndex].getAttribute("id") ?? "";
                 return idPattern.test(taggedId) ? [[element, taggedId]] : [];
@@ -338,7 +475,7 @@ function describeArtboardHtmlChanges(
       );
     },
     immediateTextCache: Dynamic = new Map(),
-    getImmediateText: Dynamic = (element?: Dynamic): Dynamic => {
+    getImmediateText: Dynamic = (element: Element): Dynamic => {
       let entry: Dynamic = immediateTextCache.get(element);
       entry === undefined &&
         immediateTextCache.set(element, (entry = immediateElementText(element)));
@@ -861,7 +998,7 @@ function recordFastEditReadResult(
       return handlePattern.test(elementId) ? "#" + elementId : "";
     },
     rootStructureHash: Dynamic = null,
-    formatArtboardHandle: Dynamic = (filePath?: Dynamic): Dynamic => {
+    formatArtboardHandle: Dynamic = (filePath: string): Dynamic => {
       let artboardId: Dynamic = readArtboardId(filePath);
       return (
         "#" +
@@ -919,7 +1056,7 @@ function recordFastEditReadResult(
           let artboardPaths: Dynamic = allJournalArtboards(source)
             .map((board?: Dynamic): Dynamic => board.file)
             .filter(
-              (filePath?: Dynamic): Dynamic =>
+              (filePath: string): Dynamic =>
                 filePath !== readResult.file || revertedCreationPaths.has(filePath),
             );
           return truncateJournalText(
@@ -1182,177 +1319,3 @@ export {
   truncateJournalText,
   UNTRUSTED_TEXT_PATTERN,
 };
-export function installFastEditJournal(): () => void {
-  return () => {
-    MAX_JOURNAL_CHANGE_LINES = 10;
-    MAX_JOURNAL_TEXT_CHARS = 300;
-    MAX_JOURNAL_ATTRIBUTE_CHARS = 160;
-    MAX_JOURNAL_ELEMENT_LABEL_CHARS = 60;
-    MAX_JOURNAL_DIFF_CHARS = 240;
-    MAX_JOURNAL_LINE_CHARS = 340;
-    NEW_ARTBOARD_JOURNAL_LABEL = "new artboard";
-    REMOVED_ARTBOARD_JOURNAL_LABEL = "removed artboard";
-    UNTRUSTED_TEXT_PATTERN = /untrusted|[0-9a-f]{32}/i;
-    sanitizeJournalText = (text?: Dynamic): Dynamic => {
-      let value: Dynamic = text.replace(/\p{Cf}/gu, "");
-      return UNTRUSTED_TEXT_PATTERN.test(value)
-        ? sanitizeUntrustedText(value)
-        : value;
-    };
-    normalizeJournalWhitespace = (text?: Dynamic): Dynamic =>
-      text.replace(/[\s\p{Cc}]+/gu, " ");
-    normalizeJournalText = (text?: Dynamic): Dynamic =>
-      normalizeJournalWhitespace(sanitizeJournalText(text)).trim();
-    truncateJournalText = (text?: Dynamic, maxChars?: Dynamic): Dynamic =>
-      text.length > maxChars ? text.slice(0, maxChars - 1) + "\u2026" : text;
-    journalUtf8Size = (text?: Dynamic): Dynamic =>
-      new TextEncoder().encode(text).length;
-    immediateElementText = (element?: Dynamic): Dynamic =>
-      normalizeJournalText(
-        Array.from(element.childNodes)
-          .filter((child?: Dynamic): Dynamic => child.nodeType === 3)
-          .map((child?: Dynamic): Dynamic => child.textContent ?? "")
-          .join(" "),
-      );
-    normalizeJournalTagName = (tagName?: Dynamic): Dynamic =>
-      tagName.replace(/^sc-raw-/, "");
-    describeJournalElement = (
-      tagName?: Dynamic,
-      labelText?: Dynamic,
-      article: Dynamic = "the ",
-    ): Dynamic =>
-      (SAFE_PROMPT_HTML_TAGS.has(normalizeJournalTagName(tagName))
-        ? article + normalizeJournalTagName(tagName)
-        : article === "the "
-          ? "an element"
-          : "element") +
-      (labelText !== ""
-        ? ' "' +
-          truncateJournalText(labelText, MAX_JOURNAL_ELEMENT_LABEL_CHARS) +
-          '"'
-        : "");
-    MAX_DECORATIVE_ELEMENT_COUNT = 40;
-    NON_DECORATIVE_ELEMENT_SELECTOR =
-      "img, picture, video, canvas, dc-import, x-import, input, textarea, select, sc-raw-select, button";
-    hasBackgroundImage = (element?: Dynamic): Dynamic =>
-      /(?:^|;)\s*background(?:-image)?\s*:[^;]*url\(/i.test(
-        element.getAttribute("style") ?? "",
-      );
-    relativeElementIndexPath = (
-      element?: Dynamic,
-      root?: Dynamic,
-    ): Dynamic => {
-      let items: Dynamic = [];
-      for (
-        let value: Dynamic = element;
-        value !== root && value.parentElement !== null;
-        value = value.parentElement
-      )
-        items.unshift(
-          Array.prototype.indexOf.call(value.parentElement.children, value) + 1,
-        );
-      return items.join(".");
-    };
-    hashElementStructure = (root?: Dynamic): Dynamic => {
-      let count: Dynamic = 2166136261;
-      for (let value of [
-        root,
-        ...Array.from(root.querySelectorAll("*")),
-      ] as Dynamic)
-        for (let character of (value.localName +
-          String(value.children.length) +
-          " ") as Dynamic)
-          count = Math.imul(count ^ character.charCodeAt(0), 16777619);
-      return String(count >>> 0);
-    };
-    hashHtmlStructure = (html?: Dynamic): Dynamic => {
-      let value: Dynamic = parseJournalRoot(html);
-      return value === null ? "" : hashElementStructure(value);
-    };
-    equalElementAttributes = (left?: Dynamic, right?: Dynamic): Dynamic => {
-      let attributes: Dynamic = left.attributes,
-        rightAttributes: Dynamic = right.attributes;
-      if (attributes.length !== rightAttributes.length) return false;
-      for (let index: Dynamic = 0; index < attributes.length; index++)
-        if (
-          attributes[index].name !== rightAttributes[index].name ||
-          attributes[index].value !== rightAttributes[index].value
-        )
-          return false;
-      return true;
-    };
-    journalElementAttributes = (element?: Dynamic, generatedIdPattern?: Dynamic): Dynamic =>
-      new Map(
-        Array.from(element.attributes)
-          .filter(
-            (attribute?: Dynamic): Dynamic =>
-              attribute.name !== "style" &&
-              !(
-                attribute.name === "id" &&
-                generatedIdPattern !== null &&
-                generatedIdPattern.test(attribute.value)
-              ),
-          )
-          .map(
-            (attribute?: Dynamic): Dynamic => [
-              attribute.name,
-              normalizeJournalText(attribute.value),
-            ],
-          ),
-      );
-    MAX_REORDER_TRACKING_ITEMS = 400;
-    longestIncreasingSubsequenceLength = (sequence?: Dynamic): Dynamic => {
-      let items: Dynamic = [];
-      for (let value of sequence as Dynamic) {
-        let index: Dynamic = 0,
-          length: Dynamic = items.length;
-        for (; index < length; ) {
-          let midpoint: Dynamic = (index + length) >> 1;
-          items[midpoint] < value ? (index = midpoint + 1) : (length = midpoint);
-        }
-        items[index] = value;
-      }
-      return items.length;
-    };
-    allJournalArtboards = (mainArtboard?: Dynamic): Dynamic => [
-      mainArtboard,
-      ...(mainArtboard.also ?? []),
-    ];
-    formatJournalTime = (date?: Dynamic): Dynamic =>
-      String(date.getHours()).padStart(2, "0") +
-      ":" +
-      String(date.getMinutes()).padStart(2, "0");
-    createFastEditJournalState = (
-      clock: Dynamic = (): Dynamic => new Date(),
-      historyOptions?: Dynamic,
-    ): Dynamic => ({
-      journal: [],
-      history: createFastEditHistory(historyOptions),
-      seen: new Map(),
-      beforeLast: new Map(),
-      opened: new Set(),
-      unrecorded: new Map(),
-      threads: new Set(),
-      first: null,
-      turn: null,
-      clock: clock,
-    });
-    MAX_FAST_EDIT_JOURNAL_ENTRIES = 200;
-    HISTORY_TURN_COMPLETION_MESSAGES = {
-      done: "done",
-      // MineDesign: user-facing copy calls the agent "the agent", not Claude.
-      handed: "handed to the agent, nothing changed here",
-      not_applied: "not done here, it went to the agent",
-      unconfirmed: "made, but the save was not confirmed",
-      nothing: "not done, nothing changed",
-      left: "what was made of it here still stands; it also went to the agent",
-      left_changed:
-        "it went to the agent; what stands of it here is what the artboards show",
-    };
-    FAST_EDIT_TURN_STATUS_LABELS = {
-      hand: "by hand",
-      other: "someone else",
-      undone: "undo",
-    };
-  };
-}

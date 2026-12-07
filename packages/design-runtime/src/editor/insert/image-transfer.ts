@@ -8,7 +8,7 @@ import { createElementEditId } from "../geometry/snapping";
 import { DcTplAttribute } from "../html/authoring";
 import { StyleValue } from "./file-drops";
 
-var InsertImageTransferLimit: Dynamic;
+const InsertImageTransferLimit: Dynamic = 12;
 function receiveFileDrops(
   files?: Dynamic,
   ghostFile?: Dynamic,
@@ -19,7 +19,7 @@ function receiveFileDrops(
       dropPoint == null
         ? []
         : files.map(
-            (file?: Dynamic, index?: Dynamic): Dynamic =>
+            (file?: string, index?: Dynamic): Dynamic =>
               createDropGhost({
                 file: ghostFile,
                 page: null,
@@ -34,11 +34,11 @@ function receiveFileDrops(
       ghosts.length > 0 ? afterNextPaint() : Promise.resolve();
   return {
     marks: files.map(
-      (file?: Dynamic, index?: Dynamic): Dynamic =>
+      (file?: string, index?: Dynamic): Dynamic =>
         createElementEditId(index),
     ),
     sized: files.map(
-      (file?: Dynamic): Dynamic =>
+      (file: string): Dynamic =>
         isSvgFile(file)
           ? Promise.resolve(false)
           : paintReady.then(
@@ -129,8 +129,3 @@ export {
   receiveFileDrops,
   rememberImageInsert,
 };
-export function installEditorInsertImageTransfer(): () => void {
-  return () => {
-    InsertImageTransferLimit = 12;
-  };
-}

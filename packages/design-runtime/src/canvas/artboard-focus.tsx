@@ -1,142 +1,106 @@
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
-import { initializeNpm_usehooks_ts_p0, load_react, npm_useEventListener_bc } from "../dependencies";
+/** 画板预览里的编辑器取件器（picker）的安装与重试：随预览就绪、设计模式、主题和只读状态同步。 */
+import { useEffect, useRef, useState, type RefObject } from "react";
+import { npm_useEventListener_bc } from "../dependencies";
 import { disablePicker, enablePicker, enablePickerPanZoom, installPicker, isPickerInstalled, setPickerPanZoomArmed, setPickerReadOnly, setPickerTheme } from "../editor/picker/bridge";
-import { toModuleNamespace } from "../module-helpers";
 import { isPreviewMessage } from "../platform/file-content";
-import { initializePlatformTheme, useDocumentTheme } from "../platform/theme";
+import { useDocumentTheme } from "../platform/theme";
 import { createPreviewHandle } from "../preview/evaluation";
 
-var react_nh: Dynamic;
-function useArtboardRuntimeInstallation(
-  previewFrameRef?: Dynamic,
-  readyGeneration?: Dynamic,
-  panelMounted?: Dynamic,
-  enabled?: Dynamic,
-  keepDesignMode?: Dynamic,
-  forceCanvasMode: Dynamic = false,
-  readOnly: Dynamic = false,
-): Dynamic {
-  let [canvasMode, setCanvasMode]: Dynamic = (0, react_nh.useState)(false),
-    canvasModeRef: Dynamic = (0, react_nh.useRef)(canvasMode);
+/** 取件器安装结果：installGen 每安装（含重试）一次加一；canvasMode 表示预览已进入画布模式。 */
+export interface ArtboardRuntimeInstallation {
+  installGen: number;
+  canvasMode: boolean;
+}
+
+/**
+ * 在画板预览里安装编辑器取件器，并让它跟随就绪代数、设计模式消息、主题与只读状态。
+ * 首次安装后 700ms、2s 各检查一次取件器是否还在，不在则重装。
+ */
+export function useArtboardRuntimeInstallation(
+  previewFrameRef: RefObject<HTMLIFrameElement | null>,
+  readyGeneration: number,
+  panelMounted: boolean,
+  enabled: boolean,
+  keepDesignMode: boolean,
+  forceCanvasMode = false,
+  readOnly = false,
+): ArtboardRuntimeInstallation {
+  const [canvasMode, setCanvasMode] = useState(false);
+  const canvasModeRef = useRef(canvasMode);
   canvasModeRef.current = canvasMode;
-  let installPanelHooks: Dynamic = enabled && panelMounted,
-    installPanelHooksRef: Dynamic = (0, react_nh.useRef)(installPanelHooks);
+  const installPanelHooks = enabled && panelMounted;
+  const installPanelHooksRef = useRef(installPanelHooks);
   installPanelHooksRef.current = installPanelHooks;
-  let readOnlyRef: Dynamic = (0, react_nh.useRef)(readOnly);
+  const readOnlyRef = useRef(readOnly);
   readOnlyRef.current = readOnly;
-  let [installGeneration, setInstallGeneration]: Dynamic = (0,
-    react_nh.useState)(0),
-    [designModePending, setDesignModePending]: Dynamic = (0,
-    react_nh.useState)(false),
-    { resolved: resolvedTheme }: Dynamic = useDocumentTheme(),
-    resolvedThemeRef: Dynamic = (0, react_nh.useRef)(resolvedTheme);
+  const [installGeneration, setInstallGeneration] = useState(0);
+  const [designModePending, setDesignModePending] = useState(false);
+  const { resolved: resolvedTheme } = useDocumentTheme();
+  const resolvedThemeRef = useRef(resolvedTheme);
   resolvedThemeRef.current = resolvedTheme;
-  (0, react_nh.useEffect)((): Dynamic => {
+  useEffect(() => {
     setCanvasMode(false);
     setDesignModePending(false);
   }, [readyGeneration]);
-  npm_useEventListener_bc(
-    "message",
-    (messageEvent?: Dynamic): Dynamic => {
-      if (!isPreviewMessage(messageEvent, previewFrameRef.current)) return;
-      let data: Dynamic = messageEvent.data;
-      data?.type === "__dc_design_mode" &&
-        (data.mode === "canvas"
-          ? (setDesignModePending(false), setCanvasMode(true))
-          : setDesignModePending(true));
-    },
-  );
-  (0, react_nh.useEffect)((): Dynamic => {
+  npm_useEventListener_bc("message", (messageEvent: MessageEvent) => {
+    if (!isPreviewMessage(messageEvent, previewFrameRef.current)) return;
+    const data = messageEvent.data;
+    data?.type === "__dc_design_mode" &&
+      (data.mode === "canvas" ? (setDesignModePending(false), setCanvasMode(true)) : setDesignModePending(true));
+  });
+  useEffect(() => {
     if (readyGeneration === 0) return;
-    let previewHandle: Dynamic = createPreviewHandle(previewFrameRef.current);
+    const previewHandle = createPreviewHandle(previewFrameRef.current);
     previewHandle && setPickerTheme(previewHandle, resolvedTheme);
   }, [resolvedTheme]);
-  (0, react_nh.useEffect)((): Dynamic => {
+  useEffect(() => {
     if (!designModePending || keepDesignMode) return;
-    let timeoutId: Dynamic = setTimeout((): Dynamic => {
+    const timeoutId = setTimeout(() => {
       setCanvasMode(false);
       setDesignModePending(false);
     }, 500);
-    return (): Dynamic => clearTimeout(timeoutId);
+    return () => clearTimeout(timeoutId);
   }, [designModePending, keepDesignMode]);
-  let shouldInstall: Dynamic = enabled || canvasMode;
-  (0, react_nh.useEffect)((): Dynamic => {
+  const shouldInstall = enabled || canvasMode;
+  useEffect(() => {
     if (readyGeneration === 0 || !shouldInstall) return;
-    let previewHandle: Dynamic = createPreviewHandle(previewFrameRef.current);
+    const previewHandle = createPreviewHandle(previewFrameRef.current);
     if (!previewHandle) return;
     installPicker(previewHandle, resolvedThemeRef.current);
     setPickerReadOnly(previewHandle, readOnlyRef.current);
-    installPanelHooksRef.current
-      ? enablePicker(previewHandle)
-      : enablePickerPanZoom(previewHandle);
-    setInstallGeneration((generation?: Dynamic): Dynamic => generation + 1);
-    let flag: Dynamic = false,
-      retryTimerIds: Dynamic = [700, 2e3].map(
-        (delayMs?: Dynamic): Dynamic =>
-          setTimeout((): Dynamic => {
-            isPickerInstalled(previewHandle).then(
-              (isPickerReady?: Dynamic): Dynamic => {
-                flag ||
-                  isPickerReady ||
-                  (installPicker(
-                    previewHandle,
-                    resolvedThemeRef.current,
-                  ),
-                  setPickerPanZoomArmed(
-                    previewHandle,
-                    forceCanvasMode || canvasModeRef.current,
-                  ),
-                  setPickerReadOnly(previewHandle, readOnlyRef.current),
-                  installPanelHooksRef.current
-                    ? enablePicker(previewHandle)
-                    : enablePickerPanZoom(previewHandle),
-                  setInstallGeneration(
-                    (generation?: Dynamic): Dynamic => generation + 1,
-                  ));
-              },
-            );
-          }, delayMs),
-      );
-    return (): Dynamic => {
-      flag = true;
-      for (let timerId of retryTimerIds as Dynamic) clearTimeout(timerId);
+    installPanelHooksRef.current ? enablePicker(previewHandle) : enablePickerPanZoom(previewHandle);
+    setInstallGeneration((generation) => generation + 1);
+    let disposed = false;
+    const retryTimerIds = [700, 2e3].map((delayMs) =>
+      setTimeout(() => {
+        isPickerInstalled(previewHandle).then((isPickerReady: boolean) => {
+          disposed ||
+            isPickerReady ||
+            (installPicker(previewHandle, resolvedThemeRef.current),
+            setPickerPanZoomArmed(previewHandle, forceCanvasMode || canvasModeRef.current),
+            setPickerReadOnly(previewHandle, readOnlyRef.current),
+            installPanelHooksRef.current ? enablePicker(previewHandle) : enablePickerPanZoom(previewHandle),
+            setInstallGeneration((generation) => generation + 1));
+        });
+      }, delayMs),
+    );
+    return () => {
+      disposed = true;
+      for (const timerId of retryTimerIds) clearTimeout(timerId);
       disablePicker(previewHandle);
     };
   }, [readyGeneration, shouldInstall]);
-  (0, react_nh.useEffect)((): Dynamic => {
+  useEffect(() => {
     if (readyGeneration === 0 || !shouldInstall) return;
-    let previewHandle: Dynamic = createPreviewHandle(previewFrameRef.current);
-    previewHandle &&
-      setPickerPanZoomArmed(
-        previewHandle,
-        forceCanvasMode || canvasMode,
-      );
+    const previewHandle = createPreviewHandle(previewFrameRef.current);
+    previewHandle && setPickerPanZoomArmed(previewHandle, forceCanvasMode || canvasMode);
   }, [readyGeneration, shouldInstall, canvasMode, forceCanvasMode]);
-  (0, react_nh.useEffect)((): Dynamic => {
+  useEffect(() => {
     if (readyGeneration === 0 || !shouldInstall) return;
-    let previewHandle: Dynamic = createPreviewHandle(previewFrameRef.current);
+    const previewHandle = createPreviewHandle(previewFrameRef.current);
     previewHandle &&
       (setPickerReadOnly(previewHandle, readOnly),
-      installPanelHooks
-        ? enablePicker(previewHandle)
-        : enablePickerPanZoom(previewHandle));
+      installPanelHooks ? enablePicker(previewHandle) : enablePickerPanZoom(previewHandle));
   }, [readyGeneration, shouldInstall, installPanelHooks, readOnly]);
-  return {
-    installGen: installGeneration,
-    canvasMode: canvasMode,
-  };
-}
-export {
-  react_nh,
-  useArtboardRuntimeInstallation,
-};
-export function installCanvasArtboardFocus(): () => void {
-  return () => {
-    react_nh = toModuleNamespace(load_react(), 1);
-    initializeNpm_usehooks_ts_p0();
-    initializePlatformTheme();
-  };
+  return { installGen: installGeneration, canvasMode };
 }

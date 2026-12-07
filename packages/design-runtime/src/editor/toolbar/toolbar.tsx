@@ -5,8 +5,8 @@ import {
   type Dynamic,
 } from "../../runtime-types";
 import { reactCanvasMeasurements } from "../../canvas/measurements";
-import { CdsRoot } from "../../cds/theme/root";
-import { TooltipGroup } from "../../cds/tooltip/tooltip";
+import { CdsRoot } from "@minedesign/cds/theme/root";
+import { TooltipGroup } from "@minedesign/cds/tooltip/tooltip";
 import { joinClassNames } from "../chrome/overlay-state";
 import { jsxToolbarLayout, toolbarDensity, ToolbarLayoutConstant, touchPinWidthThreshold, ToolbarLayoutLimit, updateToolbarEmptySlots, updateToolbarPinnedWords, useTouchToolbar } from "./layout";
 import { ToolbarPrimitivesComponent, ToolbarPrimitivesContext, toolbarReadOnlyContext } from "./primitives";
@@ -270,6 +270,3 @@ function EditorToolbar({
 export {
   EditorToolbar,
 };
-export function installEditorToolbarToolbar(): () => void {
-  return () => {};
-}

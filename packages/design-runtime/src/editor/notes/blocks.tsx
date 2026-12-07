@@ -68,7 +68,7 @@ function serializeNoteBlocks(blocks?: Dynamic): Dynamic {
   return lines.join(`
 `);
 }
-function renderNoteInlineMarkdown(text?: Dynamic): Dynamic {
+function renderNoteInlineMarkdown(text: string): Dynamic {
   return NotesBlocksHandler(text).map(
     (source?: Dynamic, index?: Dynamic): Dynamic =>
       source.kind === "bold" ? (
@@ -86,7 +86,7 @@ function renderNoteInlineMarkdown(text?: Dynamic): Dynamic {
       ),
   );
 }
-function noteRichTextCost(text?: Dynamic): Dynamic {
+function noteRichTextCost(text: string): Dynamic {
   let cost: Dynamic = 0;
   for (let block of parseNoteBlocks(text) as Dynamic)
     for (let item of (block.kind === "p"
@@ -99,7 +99,7 @@ function noteRichTextCost(text?: Dynamic): Dynamic {
         ).length;
   return cost;
 }
-function renderNoteMarkdown(text?: Dynamic): Dynamic {
+function renderNoteMarkdown(text: string): Dynamic {
   return parseNoteBlocks(text).map(
     (source?: Dynamic, index?: Dynamic): Dynamic =>
       source.kind === "p" ? (
@@ -140,11 +140,11 @@ export function installEditorNotesBlocks(): () => void {
     bulletListPattern = /^ *[-•*] (.*)$/;
     orderedListPattern = /^ *(\d{1,3})\. (.*)$/;
     escapedMarkerPattern = /^( *(?:\d{1,3})?)\\([-•.](?= ))/;
-    NotesBlocksReplace = (text?: Dynamic): Dynamic =>
+    NotesBlocksReplace = (text: string): Dynamic =>
       text
         .replace(/^( *)([-•])(?= )/, "$1\\$2")
         .replace(/^( *\d{1,3})\.(?= )/, "$1\\.");
-    normalizeBlocksText = (text?: Dynamic): Dynamic =>
+    normalizeBlocksText = (text: string): Dynamic =>
       serializeNoteBlocks(parseNoteBlocks(text))
         .replace(/(?:\n(?:- |\d{1,3}\. )?)+$/, "")
         .replace(/^(?:- |\d{1,3}\. )$/, "");
@@ -152,7 +152,7 @@ export function installEditorNotesBlocks(): () => void {
       escapes: true,
       literalUnsafeLinks: true,
     };
-    NotesBlocksHandler = (text?: Dynamic, linksTo?: Dynamic): Dynamic =>
+    NotesBlocksHandler = (text?: string, linksTo?: Dynamic): Dynamic =>
       parseNoteInlineMarkdown(
         text,
         linksTo

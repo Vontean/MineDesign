@@ -3,8 +3,8 @@ import {
   type Dynamic,
 } from "../../runtime-types";
 
-var StyleValue: Dynamic;
-var InsertFileDropsConstant: Dynamic;
+const StyleValue: Dynamic = "style.";
+let InsertFileDropsConstant: Dynamic = 0;
 function createDropMarker(src?: Dynamic): Dynamic {
   return `${src}#drop${++InsertFileDropsConstant}`;
 }
@@ -49,7 +49,7 @@ async function insertUploadedFiles(dropRequest?: Dynamic): Promise<Dynamic> {
     failureCount: Dynamic = 0;
   await Promise.all(
     files.map(
-      async (file?: Dynamic, fileIndex?: Dynamic): Promise<Dynamic> => {
+      async (file?: string, fileIndex?: Dynamic): Promise<Dynamic> => {
         let target: Dynamic = targets[fileIndex];
         if (target == null) return;
         let previewSrc: Dynamic = preApplied?.[fileIndex]?.src ?? null,
@@ -154,9 +154,3 @@ export {
   insertUploadedFiles,
   StyleValue,
 };
-export function installEditorInsertFileDrops(): () => void {
-  return () => {
-    StyleValue = "style.";
-    InsertFileDropsConstant = 0;
-  };
-}

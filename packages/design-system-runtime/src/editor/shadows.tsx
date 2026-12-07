@@ -16,22 +16,65 @@ import { isSafeBoxShadow } from "../model/tokens";
 import { toModuleNamespace } from "../module-helpers";
 import { Button } from "../ui/buttons";
 import { TooltipWrapper } from "../ui/color/gradient-stops";
-import { TextLink } from "../ui/links";
-import { CdsRoot } from "../ui/overlays";
+import { TextLink } from "@minedesign/cds/components/text-link";
+import { CdsRoot } from "@minedesign/cds/theme/root";
+import { designSystemCdsRootVariants } from "@minedesign/cds/editor-variants/root";
 import { PropertyPopover, PropertyPopoverPanel, PropertyPopoverTrigger, RemovePropertyButton, ShadowPropertyEditor } from "../ui/property-popover-controls";
 
-var stopFileDropEvent: (event: React.DragEvent<HTMLElement>) => void;
-var BLOCK_FILE_DROP_HANDLERS: Pick<
+function stopFileDropEvent(event: React.DragEvent<HTMLElement>): void {
+  if (!event.dataTransfer.types.includes("Files")) {
+    return;
+  }
+  event.preventDefault();
+  event.stopPropagation();
+}
+const BLOCK_FILE_DROP_HANDLERS: Pick<
   React.HTMLAttributes<HTMLElement>,
   "onDragEnter" | "onDragOver" | "onDragLeave" | "onDrop"
->;
-var reactShadowEditors: typeof import("react");
-var reactDomShadowEditors: typeof import("react-dom");
-var jsxShadowEditors: typeof import("react/jsx-runtime");
-var safeShadowPreviewStyle: (shadow: string) => React.CSSProperties;
-var joinBoxShadowLayers: (layers: string[]) => string;
-var DEFAULT_BOX_SHADOW: string;
-var DEFAULT_BOX_SHADOW_VALUES: Token.SingleBoxShadow;
+> = {
+  onDragEnter: stopFileDropEvent,
+  onDragOver: (event): void => {
+    if (!event.dataTransfer.types.includes("Files")) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    event.dataTransfer.dropEffect = "none";
+  },
+  onDragLeave: stopFileDropEvent,
+  onDrop: stopFileDropEvent,
+};
+const reactShadowEditors: typeof import("react") = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const reactDomShadowEditors: typeof import("react-dom") = toModuleNamespace(
+  loadReactDomNamespace(),
+  1,
+);
+const jsxShadowEditors: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const safeShadowPreviewStyle: (shadow: string) => React.CSSProperties = (shadow: string) =>
+  isSafeBoxShadow(shadow)
+    ? {
+        boxShadow: shadow,
+      }
+    : {};
+const joinBoxShadowLayers: (layers: string[]) => string = (layers: string[]) =>
+  layers
+    .map((layer) => layer.trim())
+    .filter((shadowInput_): boolean => shadowInput_ !== "")
+    .join(", ");
+const DEFAULT_BOX_SHADOW: string = "0 1px 3px rgba(0, 0, 0, 0.16)";
+const DEFAULT_BOX_SHADOW_VALUES: Token.SingleBoxShadow = {
+  x: 0,
+  y: 1,
+  blur: 3,
+  spread: 0,
+  color: "rgba(0, 0, 0, 0.16)",
+};
 function parseSingleBoxShadow(shadow: string): Token.SingleBoxShadow | null {
   let value = shadow.trim();
   if (
@@ -380,7 +423,7 @@ function ShadowValueEditor({
         focusOnOpen={shadowRef.current}
         className={shadowParsedB ? undefined : "w-[17rem]"}
       >
-        <CdsRoot density={"compact"} className={"contents"}>
+        <CdsRoot {...designSystemCdsRootVariants} density={"compact"} className={"contents"}>
           <div
             {...(anchorKey !== undefined
               ? {
@@ -456,7 +499,7 @@ function ShadowValueEditor({
                                 side={shadowHandlerF()}
                                 focusOnOpen={shadowRefA.current}
                               >
-                                <CdsRoot
+                                <CdsRoot {...designSystemCdsRootVariants}
                                   density={"compact"}
                                   className={"contents"}
                                 >
@@ -811,58 +854,3 @@ export {
   splitBoxShadowLayers,
   stopFileDropEvent,
 };
-export function installEditorShadows(): () => void {
-  return () => {
-    stopFileDropEvent = (event: React.DragEvent<HTMLElement>): void => {
-      if (!event.dataTransfer.types.includes("Files")) {
-        return;
-      }
-      event.preventDefault();
-      event.stopPropagation();
-    };
-    BLOCK_FILE_DROP_HANDLERS = {
-      onDragEnter: stopFileDropEvent,
-      onDragOver: (event): void => {
-        if (!event.dataTransfer.types.includes("Files")) {
-          return;
-        }
-        event.preventDefault();
-        event.stopPropagation();
-        event.dataTransfer.dropEffect = "none";
-      },
-      onDragLeave: stopFileDropEvent,
-      onDrop: stopFileDropEvent,
-    };
-    reactShadowEditors = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    reactDomShadowEditors = toModuleNamespace(
-      loadReactDomNamespace(),
-      1,
-    );
-    jsxShadowEditors = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    safeShadowPreviewStyle = (shadow: string) =>
-      isSafeBoxShadow(shadow)
-        ? {
-            boxShadow: shadow,
-          }
-        : {};
-    joinBoxShadowLayers = (layers: string[]) =>
-      layers
-        .map((layer) => layer.trim())
-        .filter((shadowInput_): boolean => shadowInput_ !== "")
-        .join(", ");
-    DEFAULT_BOX_SHADOW = "0 1px 3px rgba(0, 0, 0, 0.16)";
-    DEFAULT_BOX_SHADOW_VALUES = {
-      x: 0,
-      y: 1,
-      blur: 3,
-      spread: 0,
-      color: "rgba(0, 0, 0, 0.16)",
-    };
-  };
-}

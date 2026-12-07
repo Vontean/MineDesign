@@ -4,11 +4,11 @@ import { useUiLocale } from '../ui-locale.ts';
 import {
   type Dynamic,
 } from "../runtime-types";
-import { Button } from "../cds/button/button";
-import { TextInput } from "../cds/components/text-input";
-import { ConfirmationDialog, DialogDialogRootTriggerPopupConfig } from "../cds/dialog/dialog";
-import { initializeCdsIndex } from "../cds/index";
-import { DisabledReasonTooltip } from "../cds/tooltip/tooltip";
+import { Button } from "@minedesign/cds/button/button";
+import { TextInput } from "@minedesign/cds/components/text-input";
+import { ConfirmationDialog, DialogDialogRootTriggerPopupConfig } from "@minedesign/cds/dialog/dialog";
+import { initializeCdsIndex } from "@minedesign/cds/index";
+import { DisabledReasonTooltip } from "@minedesign/cds/tooltip/tooltip";
 import { load_react, load_react_jsx_runtime } from "../dependencies";
 import { usePanelClose } from "../editor/chrome/panel-close";
 import { toModuleNamespace } from "../module-helpers";

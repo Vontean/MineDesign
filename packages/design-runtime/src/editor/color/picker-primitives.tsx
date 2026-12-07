@@ -4,7 +4,7 @@ import { useUiLocale } from '../../ui-locale.ts';
 import {
   type Dynamic,
 } from "../../runtime-types";
-import { Icon } from "../../cds/components/icon";
+import { Icon } from "@minedesign/cds/components/icon";
 import { load_react_jsx_runtime } from "../../dependencies";
 import { toModuleNamespace } from "../../module-helpers";
 
@@ -50,7 +50,7 @@ function parseHsvaColor(cssColor?: Dynamic): Dynamic {
               (char?: Dynamic): Dynamic => char + char,
             )
           : hex.padEnd(8, "f"),
-      channelAt: Dynamic = (index?: Dynamic): Dynamic =>
+      channelAt: Dynamic = (index: number): Dynamic =>
         parseInt(expandedHex.slice(index * 2, index * 2 + 2), 16) / 255;
     return rgbToHsva(
       channelAt(0),

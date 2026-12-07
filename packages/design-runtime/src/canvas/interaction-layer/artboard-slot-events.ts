@@ -2,7 +2,7 @@ import { type Dynamic } from "../../runtime-types";
 import { isTouchSelectionStart, watchPointerRelease } from "../image-decode-scheduler";
 import { canvasFacePointerAction, selectionPointerDownDecision } from "../hit-testing";
 import { isAboveTitleRect } from "../pending-artboards";
-import { hasBoardSelection } from "../../editor/selection/canvas-selection";
+import { hasBoardSelection, type BoardSelection } from "../../editor/selection/canvas-selection";
 import { resizeRect, resizeRectKeepingAspect } from "../../editor/geometry/resize";
 import { activeResizeGuides, snapResize } from "../../editor/geometry/snapping";
 import { replaceDesignArtboards } from "../../platform/file-content";
@@ -440,7 +440,7 @@ export function pressArtboardFace(event: FacePressEvent, {
   onDuplicateObjects: PresenceHandler;
   onFocus: (file: string) => void;
   /** 画布选择状态；结构由 editor/selection 定义，这里只原样传递。 */
-  selectionRef: Ref<unknown>;
+  selectionRef: Ref<BoardSelection>;
   dragReleaseRef: Ref<(() => void) | null>;
   cancelHoverCurtain: () => void;
   hasSelectedElements: () => boolean;

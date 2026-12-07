@@ -4,12 +4,35 @@ import {
   type Dynamic,
 } from "../../runtime-types";
 
-var NotesFormattingStyledNestsConfig: Dynamic;
-var noteFormattingExecuting: Dynamic;
-var NotesFormattingHandler: Dynamic;
-var NotesFormattingExecCommand: Dynamic;
-var findEditableRoot: Dynamic;
-var NotesFormattingGetSelection: Dynamic;
+const NotesFormattingStyledNestsConfig: Dynamic = {
+  styled: (formatLabel?: Dynamic): Dynamic =>
+    uiMessage("inspector.formatting.theWholeNoteIsAlready") + formatLabel + " (its style)",
+  nests: "Bold and italic do not combine in a note",
+};
+let noteFormattingExecuting: Dynamic = false;
+const NotesFormattingHandler: Dynamic = (): Dynamic => noteFormattingExecuting;
+const NotesFormattingExecCommand: Dynamic = (
+  ownerDocument?: Dynamic,
+  command?: Dynamic,
+): Dynamic => {
+  noteFormattingExecuting = true;
+  try {
+    ownerDocument.execCommand("styleWithCSS", false, "false");
+    ownerDocument.execCommand(command);
+  } finally {
+    noteFormattingExecuting = false;
+  }
+};
+const findEditableRoot: Dynamic = (node?: Dynamic): Dynamic =>
+  (node?.nodeType === 1 ? node : (node?.parentElement ?? null))?.closest(
+    '[contenteditable="true"]',
+  ) ?? null;
+const NotesFormattingGetSelection: Dynamic = (ownerDocument: Dynamic = document): Dynamic => {
+  let editableRoot: Dynamic = findEditableRoot(
+    ownerDocument.getSelection()?.anchorNode,
+  );
+  editableRoot && ownerDocument.activeElement !== editableRoot && editableRoot.focus();
+};
 function getNoteFormattingState(
   ownerDocument: Dynamic = document,
   knownState?: Dynamic,
@@ -64,7 +87,7 @@ function getNoteFormattingState(
   if (editableRoot && selectedRange) {
     let matchesSelector: Dynamic = (selector?: Dynamic): Dynamic =>
       [...editableRoot.querySelectorAll(selector)].some(
-        (node?: Dynamic): Dynamic => selectedRange.intersectsNode(node),
+        (node: Node): Dynamic => selectedRange.intersectsNode(node),
       );
     state.bold ||= matchesSelector("b,strong");
     state.italic ||= matchesSelector("i,em");
@@ -127,7 +150,7 @@ function toggleNoteList(
 ): Dynamic {
   NotesFormattingGetSelection(ownerDocument);
   let selection: Dynamic = ownerDocument.getSelection(),
-    findBlock: Dynamic = (node?: Dynamic): Dynamic => {
+    findBlock: Dynamic = (node: Node): Dynamic => {
       let element: Dynamic =
         node?.nodeType === 1 ? node : (node?.parentElement ?? null);
       return (
@@ -190,36 +213,3 @@ export {
   toggleNoteFormatting,
   toggleNoteList,
 };
-export function installEditorNotesFormatting(): () => void {
-  return () => {
-    NotesFormattingStyledNestsConfig = {
-      styled: (formatLabel?: Dynamic): Dynamic =>
-        uiMessage("inspector.formatting.theWholeNoteIsAlready") + formatLabel + " (its style)",
-      nests: "Bold and italic do not combine in a note",
-    };
-    noteFormattingExecuting = false;
-    NotesFormattingHandler = (): Dynamic => noteFormattingExecuting;
-    NotesFormattingExecCommand = (
-      ownerDocument?: Dynamic,
-      command?: Dynamic,
-    ): Dynamic => {
-      noteFormattingExecuting = true;
-      try {
-        ownerDocument.execCommand("styleWithCSS", false, "false");
-        ownerDocument.execCommand(command);
-      } finally {
-        noteFormattingExecuting = false;
-      }
-    };
-    findEditableRoot = (node?: Dynamic): Dynamic =>
-      (node?.nodeType === 1 ? node : (node?.parentElement ?? null))?.closest(
-        '[contenteditable="true"]',
-      ) ?? null;
-    NotesFormattingGetSelection = (ownerDocument: Dynamic = document): Dynamic => {
-      let editableRoot: Dynamic = findEditableRoot(
-        ownerDocument.getSelection()?.anchorNode,
-      );
-      editableRoot && ownerDocument.activeElement !== editableRoot && editableRoot.focus();
-    };
-  };
-}

@@ -4,7 +4,7 @@ import type * as React from "react";
 import { capabilityHasMethod, loadClaudeCapabilityWithTimeout } from "../host/claude-capabilities";
 import { isEmulatorPage } from "../platform/emulator";
 
-var storedBlobPattern: RegExp;
+const storedBlobPattern: RegExp = /^\/?_blob\/[0-9a-f]{32}$/;
 async function getAssetsCapability(): Promise<Host.AssetsCapability | null> {
   // MineDesign: the host is globalThis.designSystemHost (packages/design-system/src/editor/design-system-host.ts), not globalThis.claude.
   let claude = (
@@ -35,8 +35,3 @@ export {
   isStoredBlobReference,
   storedBlobPattern,
 };
-export function installMediaAssets(): () => void {
-  return () => {
-    storedBlobPattern = /^\/?_blob\/[0-9a-f]{32}$/;
-  };
-}

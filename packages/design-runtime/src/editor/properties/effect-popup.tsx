@@ -1,28 +1,44 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
+import type * as React from "react";
 import type { CSSProperties } from "react";
-import {
-  type Dynamic,
-} from "../../runtime-types";
-import { Button } from "../../cds/button/button";
+import { Button } from "@minedesign/cds/button/button";
 import { joinClassNames } from "../chrome/overlay-state";
 import { EditorPopover } from "../chrome/popover";
 import { ColorValue } from "../color/contrast-copy";
 import { hsvaToRgbHex, parseHsvaColor } from "../color/picker-primitives";
-import { NumericInput } from "./numeric-input";
+import { NumericInput, type NumericInputProps } from "./numeric-input";
 import { PropertyPickerButton } from "./primitives";
 import { PropertyRow } from "./row";
 import { ColorWellFace, PropertyHexRow, PropertyNumberRow } from "./rows";
 import { reactSessionStripPopover } from "../session-strip/popover";
 
-var ColorEffectButton: Dynamic;
+export interface ColorEffectButtonProps
+  extends Omit<React.ComponentPropsWithoutRef<"button">, "color"> {
+  label: string;
+  color?: string | null;
+  text: string;
+  open?: boolean;
+}
+
+var ColorEffectButton: React.ForwardRefExoticComponent<
+  ColorEffectButtonProps & React.RefAttributes<HTMLButtonElement>
+>;
+
+interface PropertyPopupBodyProps {
+  title: React.ReactNode;
+  onClose: () => void;
+  labelWidth?: string;
+  children?: React.ReactNode;
+}
+
 function PropertyPopupBody({
   title: title,
   onClose: onClose,
   labelWidth = "3rem",
   children: children,
-}: Dynamic): Dynamic {
+}: PropertyPopupBodyProps) {
   useUiLocale();
   return (
     <div
@@ -59,6 +75,36 @@ function PropertyPopupBody({
     </div>
   );
 }
+interface ShadowFields {
+  x: number;
+  y: number;
+  blur: number;
+  spread?: number;
+  color: string;
+}
+
+interface ShadowBounds {
+  x?: Partial<NumericInputProps>;
+  y?: Partial<NumericInputProps>;
+  blur?: Partial<NumericInputProps>;
+  spread?: Partial<NumericInputProps>;
+}
+
+interface ShadowEditorProps {
+  title: React.ReactNode;
+  value: ShadowFields;
+  onChange(value: ShadowFields): void;
+  onLive?(value: ShadowFields): void;
+  onLiveEnd?(): void;
+  onClose(): void;
+  spread?: boolean;
+  bounds?: ShadowBounds;
+  disabled?: boolean;
+  swatches?: readonly unknown[];
+  unifiedPopover?: boolean;
+  editsAreUndoSteps?: boolean;
+}
+
 function ShadowEditor({
   title: title,
   value: shadow,
@@ -72,17 +118,17 @@ function ShadowEditor({
   swatches: swatches,
   unifiedPopover: unifiedPopover,
   editsAreUndoSteps: editsAreUndoSteps,
-}: Dynamic): Dynamic {
+}: ShadowEditorProps) {
   useUiLocale();
-  let commitShadowPatch: Dynamic = (patch?: Dynamic): Dynamic =>
+  let commitShadowPatch = (patch: Partial<ShadowFields>): void =>
       onChange({
         ...shadow,
         ...patch,
       }),
-    scrubHandlers: Dynamic = (field?: Dynamic): Dynamic =>
+    scrubHandlers = (field: keyof ShadowFields): Record<string, unknown> =>
       onLive && onLiveEnd
         ? {
-            onScrub: (fieldValue?: Dynamic): Dynamic =>
+            onScrub: (fieldValue?: number): void =>
               onLive({
                 ...shadow,
                 [field]: fieldValue,
@@ -95,7 +141,7 @@ function ShadowEditor({
       <PropertyRow
         label={uiMessage("inspector.effectPopup.offset")}
         disabled={isDisabled}
-        onPress={(element?: Dynamic): Dynamic =>
+        onPress={(element: Element) =>
           element.querySelector("input")?.focus()
         }
       >
@@ -105,12 +151,12 @@ function ShadowEditor({
             prefix={"X"}
             steppers={false}
             value={shadow.x}
-            onValue={(offsetX?: Dynamic): Dynamic =>
+            onValue={(offsetX?: number): void => {
               offsetX !== undefined &&
-              commitShadowPatch({
-                x: offsetX,
-              })
-            }
+                commitShadowPatch({
+                  x: offsetX,
+                });
+            }}
             disabled={isDisabled}
             {...bounds.x}
             {...scrubHandlers("x")}
@@ -120,12 +166,12 @@ function ShadowEditor({
             prefix={"Y"}
             steppers={false}
             value={shadow.y}
-            onValue={(offsetY?: Dynamic): Dynamic =>
+            onValue={(offsetY?: number): void => {
               offsetY !== undefined &&
-              commitShadowPatch({
-                y: offsetY,
-              })
-            }
+                commitShadowPatch({
+                  y: offsetY,
+                });
+            }}
             disabled={isDisabled}
             {...bounds.y}
             {...scrubHandlers("y")}
@@ -136,12 +182,12 @@ function ShadowEditor({
         label={uiMessage("inspector.effectPopup.blur")}
         unit={"px"}
         value={shadow.blur}
-        onValue={(blurRadius?: Dynamic): Dynamic =>
+        onValue={(blurRadius?: number): void => {
           blurRadius !== undefined &&
-          commitShadowPatch({
-            blur: blurRadius,
-          })
-        }
+            commitShadowPatch({
+              blur: blurRadius,
+            });
+        }}
         disabled={isDisabled}
         min={0}
         {...bounds.blur}
@@ -151,12 +197,12 @@ function ShadowEditor({
           label={uiMessage("inspector.effectPopup.spread")}
           unit={"px"}
           value={shadow.spread ?? 0}
-          onValue={(spreadRadius?: Dynamic): Dynamic =>
+          onValue={(spreadRadius?: number): void => {
             spreadRadius !== undefined &&
-            commitShadowPatch({
-              spread: spreadRadius,
-            })
-          }
+              commitShadowPatch({
+                spread: spreadRadius,
+              });
+          }}
           disabled={isDisabled}
           {...bounds.spread}
           {...scrubHandlers("spread")}
@@ -168,26 +214,38 @@ function ShadowEditor({
         swatches={swatches}
         popoverTitle={unifiedPopover ? ColorValue : undefined}
         editsAreUndoSteps={editsAreUndoSteps}
-        onChange={(colorHex?: Dynamic): Dynamic =>
+        onChange={(colorHex?: string): void => {
           colorHex !== undefined &&
-          commitShadowPatch({
-            color: colorHex,
-          })
-        }
+            commitShadowPatch({
+              color: colorHex,
+            });
+        }}
         {...(onLive && onLiveEnd
           ? {
-              onLive: (liveColor?: Dynamic): Dynamic =>
+              onLive: (liveColor?: string): void =>
                 onLive({
                   ...shadow,
-                  color: liveColor,
+                  color: liveColor as string,
                 }),
-              onLiveEnd: (): Dynamic => onLiveEnd(),
+              onLiveEnd: () => onLiveEnd(),
             }
           : {})}
       />
     </PropertyPopupBody>
   );
 }
+interface PropertyEditorPopoverProps {
+  open?: boolean;
+  onOpenChange(open: boolean): void;
+  trigger: React.ReactElement;
+  anchor?: () => Element | null;
+  side?: string;
+  focusOnOpen?: boolean;
+  className?: string;
+  editsAreUndoSteps?: boolean;
+  children?: React.ReactNode;
+}
+
 function PropertyEditorPopover({
   open: open,
   onOpenChange: onOpenChange,
@@ -198,13 +256,13 @@ function PropertyEditorPopover({
   className: className,
   editsAreUndoSteps: editsAreUndoSteps,
   children: children,
-}: Dynamic): Dynamic {
+}: PropertyEditorPopoverProps) {
   useUiLocale();
   return (
     <EditorPopover
       open={open}
-      onOpen={(): Dynamic => onOpenChange(true)}
-      onClose={(): Dynamic => onOpenChange(false)}
+      onOpen={() => onOpenChange(true)}
+      onClose={() => onOpenChange(false)}
       trigger={trigger}
       side={side}
       positionAnchor={anchor}
@@ -220,14 +278,21 @@ function PropertyEditorPopover({
     </EditorPopover>
   );
 }
+interface RemovePropertyButtonProps {
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+  disabledReason?: string;
+}
+
 function RemovePropertyButton({
   label: label,
   onClick: onClick,
   disabled: isDisabled,
   disabledReason: disabledReason,
-}: Dynamic): Dynamic {
+}: RemovePropertyButtonProps) {
   useUiLocale();
-  let removeLabel: Dynamic = uiMessage("inspector.effectPopup.remove") + label.toLowerCase();
+  let removeLabel = uiMessage("inspector.effectPopup.remove") + label.toLowerCase();
   return (
     <Button
       variant={"ghost"}
@@ -249,10 +314,7 @@ export {
   RemovePropertyButton,
   ShadowEditor,
 };
-export function installEditorPropertiesEffectPopup(): () => void {
-  return () => {
-    ColorEffectButton = (0, reactSessionStripPopover.forwardRef)(
-      function (
+function colorEffectButtonRender(
         {
           label: label,
           color: color,
@@ -261,11 +323,11 @@ export function installEditorPropertiesEffectPopup(): () => void {
           onClick: onClick,
           disabled: isDisabled,
           ...props
-        }: Dynamic,
-        forwardedRef?: Dynamic,
-      ): Dynamic {
-        let parsedColor: Dynamic = (0, reactSessionStripPopover.useMemo)(
-          (): Dynamic =>
+        }: ColorEffectButtonProps,
+        forwardedRef: React.ForwardedRef<HTMLButtonElement>,
+      ) {
+        let parsedColor = (0, reactSessionStripPopover.useMemo)(
+          () =>
             typeof color == "string"
               ? parseHsvaColor(color)
               : undefined,
@@ -299,7 +361,10 @@ export function installEditorPropertiesEffectPopup(): () => void {
             {text}
           </PropertyPickerButton>
         );
-      },
-    );
+}
+
+export function installEditorPropertiesEffectPopup(): () => void {
+  return () => {
+    ColorEffectButton = (0, reactSessionStripPopover.forwardRef)(colorEffectButtonRender);
   };
 }

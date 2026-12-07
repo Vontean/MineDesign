@@ -24,29 +24,44 @@ import { isComposingEvent } from "../../editor/markdown-toolbar";
 import { groupComponentsForCatalog } from "../../model/component-props";
 import { createNavigationPillActivity, isFindShortcut, reactSectionNavigation, searchSectionsAndFiles } from "./navigation-search";
 import { toModuleNamespace } from "../../module-helpers";
-import { OPEN_OVERLAY_SELECTOR } from "../../platform/frame-chrome";
-import { TOOLBAR_WIDE_BREAKPOINT } from "../../ui/artifact-toolbar";
-import { TooltipProvider } from "../../ui/avatars";
+import { OPEN_OVERLAY_SELECTOR } from "../../ui/frame-chrome";
+import { TOOLBAR_WIDE_BREAKPOINT } from "./artifact-toolbar";
+import { TooltipGroup } from "@minedesign/cds/tooltip/tooltip";
 import { Button, Button as Button_r } from "../../ui/buttons";
-import { Icon } from "../../ui/interactions";
+import { Icon } from "@minedesign/cds/components/icon";
 import { TooltipWrapper } from "../../ui/color/gradient-stops";
-import { CdsRoot } from "../../ui/overlays";
+import { CdsRoot } from "@minedesign/cds/theme/root";
+import { designSystemCdsRootVariants } from "@minedesign/cds/editor-variants/root";
 import { isApplePlatform } from "../../ui/platform-shortcuts";
 import { hasOpenOverlay, isOverlayClosed } from "../../ui/property-focus";
 import { PropertyPopup } from "../../ui/property-popover";
 import { createOptionListKeyHandler, OptionList } from "../../ui/property-search";
 
-var jsxSectionNavigation: typeof JsxRuntime;
-var SIDEBAR_MEDIA_QUERY: string;
-var SECTION_ICON_NAMES: Record<string, string>;
+const jsxSectionNavigation: typeof JsxRuntime = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const SIDEBAR_MEDIA_QUERY: string = "(min-width: " + String(TOOLBAR_WIDE_BREAKPOINT) + "px)";
+const SECTION_ICON_NAMES: Record<string, string> = {
+  readme: "BookText",
+  colors: "Palette",
+  type: "TextAa",
+  spacing: "ArrowsOut",
+  corners: "Frame",
+  shadows: "Copy",
+  components: "Box",
+  assets: "Image",
+  files: "Folder",
+};
 const NAV_SEARCH_BROWSER_FIND_HINT = (): string =>
   uiMessage("design-system.navigation.findHint", { shortcut: isApplePlatform() ? "Command+F" : "Ctrl+F" });
-var NAV_SECTION_LIST_CLASS: string;
-var handleNavigationRowKey: React.KeyboardEventHandler<HTMLElement>;
-var NAV_ESCAPE_COMPOSITION_GRACE_MS: number;
-var NAV_PILL_ACTIVITY_MS: number;
-var NAV_PILL_INITIAL_ACTIVITY_MS: number;
-var navigationPillInitialHintShown: boolean;
+const NAV_SECTION_LIST_CLASS: string = "-mx-2 -my-0.5 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2 py-0.5";
+const handleNavigationRowKey: React.KeyboardEventHandler<HTMLElement> =
+  createOptionListKeyHandler(".ds-navrow");
+const NAV_ESCAPE_COMPOSITION_GRACE_MS: number = 500;
+const NAV_PILL_ACTIVITY_MS: number = 1000;
+const NAV_PILL_INITIAL_ACTIVITY_MS: number = 2500;
+var navigationPillInitialHintShown: boolean = false;
 function sectionIconName(id: string): string {
   return SECTION_ICON_NAMES[id] ?? "Token";
 }
@@ -237,7 +252,7 @@ function SectionNavigationRows({
                 hits === undefined &&
                 section === sections[sections.length - 1] &&
                 pending !== undefined ? (
-                  <TooltipProvider>
+                  <TooltipGroup>
                     {[<span id={descriptionId} hidden={true}>
                         {pending.tip}
                       </span>, pending.rows.map((pendingRow) =>
@@ -258,7 +273,7 @@ function SectionNavigationRows({
                           );
                         })(),
                       )]}
-                  </TooltipProvider>
+                  </TooltipGroup>
                 ) : null,
               ],
             };
@@ -390,7 +405,7 @@ function SectionSearchField({
     return () => searchInput?.removeAttribute("aria-describedby");
   }, [box, descriptionId]);
   return (
-    <CdsRoot
+    <CdsRoot {...designSystemCdsRootVariants}
       density={"compact"}
       className={"contents"}
       render={escapeToRow ? <div {...value} /> : undefined}
@@ -585,7 +600,7 @@ function DrilldownComponentsNavigation({
           componentsMode.onBack();
         }}
       />
-      <CdsRoot density={"compact"} className={"contents"}>
+      <CdsRoot {...designSystemCdsRootVariants} density={"compact"} className={"contents"}>
         <OptionList
           value={query}
           onChange={setQuery}
@@ -1098,33 +1113,3 @@ export {
   useSearchEscapeToRow,
   useSectionNavigationSearch,
 };
-export function installFilesUiNavigation(): () => void {
-  return () => {
-    jsxSectionNavigation = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    SIDEBAR_MEDIA_QUERY =
-      "(min-width: " + String(TOOLBAR_WIDE_BREAKPOINT) + "px)";
-    SECTION_ICON_NAMES = {
-      readme: "BookText",
-      colors: "Palette",
-      type: "TextAa",
-      spacing: "ArrowsOut",
-      corners: "Frame",
-      shadows: "Copy",
-      components: "Box",
-      assets: "Image",
-      files: "Folder",
-    };
-    NAV_SECTION_LIST_CLASS =
-      "-mx-2 -my-0.5 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2 py-0.5";
-    handleNavigationRowKey = createOptionListKeyHandler(
-      ".ds-navrow",
-    );
-    NAV_ESCAPE_COMPOSITION_GRACE_MS = 500;
-    NAV_PILL_ACTIVITY_MS = 1000;
-    NAV_PILL_INITIAL_ACTIVITY_MS = 2500;
-    navigationPillInitialHintShown = false;
-  };
-}

@@ -78,6 +78,3 @@ function beginArtboardResize(event?: Dynamic, resizeConfig?: Dynamic): Dynamic {
 export {
   beginArtboardResize,
 };
-export function installCanvasArtboardResize(): () => void {
-  return () => {};
-}

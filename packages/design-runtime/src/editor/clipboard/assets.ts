@@ -7,9 +7,20 @@ import { ClipboardArtboardsLimit, ClipboardArtboardsResolvedValue, maxAssetBytes
 import { dataUrlToBlob } from "./file-transfer";
 import { readRasterImagePixels } from "./image-validation";
 
-var ClipboardAssetsConstant: Dynamic;
-var ClipboardAssetsHandler: Dynamic;
-var clipboardPayloadUsage: Dynamic;
+const ClipboardAssetsConstant: Dynamic = 6e4;
+const ClipboardAssetsHandler: Dynamic = (count: number): Dynamic => count * 2560 * 2560;
+const clipboardPayloadUsage: Dynamic = (clipboard?: Dynamic): Dynamic => ({
+  count: Object.keys(clipboard.assets).length,
+  chars: [
+    ...clipboard.artboards.map((artboard?: Dynamic): Dynamic => artboard.src),
+    ...Object.values(clipboard.files),
+    ...Object.values(clipboard.assets),
+  ].reduce(
+    (total?: Dynamic, text?: Dynamic): Dynamic => total + text.length,
+    0,
+  ),
+  has: (assetKey?: Dynamic): Dynamic => Object.hasOwn(clipboard.assets, assetKey),
+});
 async function resolveClipboardPictures(
   placements?: Dynamic,
   assetsByKey?: Dynamic,
@@ -146,21 +157,3 @@ export {
   parseClipboardAssets,
   resolveClipboardPictures,
 };
-export function installEditorClipboardAssets(): () => void {
-  return () => {
-    ClipboardAssetsConstant = 6e4;
-    ClipboardAssetsHandler = (count?: Dynamic): Dynamic => count * 2560 * 2560;
-    clipboardPayloadUsage = (clipboard?: Dynamic): Dynamic => ({
-      count: Object.keys(clipboard.assets).length,
-      chars: [
-        ...clipboard.artboards.map((artboard?: Dynamic): Dynamic => artboard.src),
-        ...Object.values(clipboard.files),
-        ...Object.values(clipboard.assets),
-      ].reduce(
-        (total?: Dynamic, text?: Dynamic): Dynamic => total + text.length,
-        0,
-      ),
-      has: (assetKey?: Dynamic): Dynamic => Object.hasOwn(clipboard.assets, assetKey),
-    });
-  };
-}

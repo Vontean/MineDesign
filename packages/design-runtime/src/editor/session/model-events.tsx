@@ -103,7 +103,7 @@ export function remapSelectionAfterModelSwap(deps: ModelReplacementContext, temp
       let nextModel: Dynamic = deps.modelRef.current.state(templateName)?.model;
       if (!nextModel || nextModel === previousModel) return;
       deps.incrementSessionEpoch();
-      deps.setRenameCloseVersion((count?: Dynamic): Dynamic => count + 1);
+      deps.setRenameCloseVersion((count: number): Dynamic => count + 1);
       templateName === deps.rootName && (deps.pendingTextTargetTidRef.current = null);
       (deps.selectionRef.current?.name === templateName || deps.pendingSelectionRef.current?.name === templateName) &&
         deps.advanceSelectionSequence();

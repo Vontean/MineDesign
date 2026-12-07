@@ -23,11 +23,9 @@ import {
   type MotionValues,
 } from '@minedesign/contracts/motion';
 import { useUiLocale } from '../../ui-locale.ts';
-import type { Dynamic } from "../../runtime-types";
-import { Button } from "../../cds/button/button";
-import { Tooltip } from "../../cds/tooltip/tooltip";
-import { load_react } from "../../dependencies";
-import { toModuleNamespace } from "../../module-helpers";
+import { createElement as h, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactElement } from "react";
+import { Button } from "@minedesign/cds/button/button";
+import { Tooltip } from "@minedesign/cds/tooltip/tooltip";
 import { createPreviewHandle } from "../../preview/evaluation";
 import { EditorIcon } from "../properties/primitives";
 import { PropertyNumberRow, PropertySelectRow } from "../properties/rows";
@@ -35,12 +33,6 @@ import { PropertySection } from "../properties/section";
 import { PropertySelect } from "../properties/select";
 import { MotionCurveCard } from "./motion-curve";
 import { publishMotionTimeline } from "./motion-timeline-store";
-
-// 仓库不带 React 类型声明；与其余模块一样按 Dynamic 使用，元素用 createElement 创建
-// 模块求值时依赖可能尚未初始化，首次渲染时再取 React
-let reactNamespace: Dynamic;
-const react = (): Dynamic => (reactNamespace ??= toModuleNamespace(load_react(), 1));
-const h: Dynamic = (...args: Dynamic[]) => react().createElement(...args);
 
 type SaveResult = "saved" | "missing" | "failed";
 interface MotionPanelProps {
@@ -108,7 +100,7 @@ export function easingKey(easing: MotionEasing): EasingKey {
 }
 
 /** 下拉里每个缓动前的曲线缩略图。 */
-function easingThumb(easing: MotionEasing): Dynamic {
+function easingThumb(easing: MotionEasing): ReactElement {
   const points: string[] = [];
   for (let i = 0; i <= 24; i++) {
     const x = i / 24;
@@ -119,38 +111,41 @@ function easingThumb(easing: MotionEasing): Dynamic {
 }
 
 /** 说明文字一律用 ⓘ 加悬停 Tooltip，不在面板里放段落。 */
-function infoTip(text: string): Dynamic {
-  return h(Tooltip, { content: text, multiline: true },
-    h("span", { tabIndex: 0, role: "img", "aria-label": text, className: "mdn-motion-info" }, h(EditorIcon, { name: "Info", size: 14 })));
+function infoTip(text: string): ReactElement {
+  return h(Tooltip, {
+    content: text,
+    multiline: true,
+    children: h("span", { tabIndex: 0, role: "img", "aria-label": text, className: "mdn-motion-info" }, h(EditorIcon, { name: "Info", size: 14 })),
+  });
 }
 const titleWithInfo = (title: string, info: string) => h("span", { className: "mdn-motion-title" }, title, infoTip(info));
 
 const sameValues = (a: MotionValues, b: MotionValues) => JSON.stringify(a) === JSON.stringify(b);
 
-export function MotionPanel({ declaration, saveMotionEdit, previewFrameRef, selectedMotionIds, readOnly = false }: MotionPanelProps): Dynamic {
+export function MotionPanel({ declaration, saveMotionEdit, previewFrameRef, selectedMotionIds, readOnly = false }: MotionPanelProps): ReactElement | null {
   useUiLocale();
-  const groups: MotionGroup[] = react().useMemo(() => readMotion(declaration), [declaration]);
-  const [selectedId, setSelectedId] = react().useState(null) as [string | null, (v: string | null) => void];
-  const [, setDraftState] = react().useState({}) as [Drafts, (v: Drafts) => void];
+  const groups: MotionGroup[] = useMemo(() => readMotion(declaration), [declaration]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [, setDraftState] = useState<Drafts>({});
   // 拖动结束等回调可能来自较早的渲染，读写草稿都经过 ref
-  const draftsRef = react().useRef({}) as { current: Drafts };
+  const draftsRef = useRef<Drafts>({});
   const setDrafts = (update: (current: Drafts) => Drafts) => {
     draftsRef.current = update(draftsRef.current);
     setDraftState(draftsRef.current);
   };
-  const [speed, setSpeed] = react().useState(1) as [number, (v: number) => void];
-  const [loop, setLoop] = react().useState(false) as [boolean, (v: boolean) => void];
-  const [playback, setPlayback] = react().useState(null) as [Playback | null, (v: Playback | null | ((p: Playback | null) => Playback | null)) => void];
-  const [saveError, setSaveError] = react().useState(null) as [{ motionId: string; result: SaveResult } | null, (v: { motionId: string; result: SaveResult } | null) => void];
-  const saveTimers = react().useRef({}) as { current: Record<string, ReturnType<typeof setTimeout>> };
+  const [speed, setSpeed] = useState(1);
+  const [loop, setLoop] = useState(false);
+  const [playback, setPlayback] = useState<Playback | null>(null);
+  const [saveError, setSaveError] = useState<{ motionId: string; result: SaveResult } | null>(null);
+  const saveTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
 
-  const allMotions: Motion[] = react().useMemo(() => groups.flatMap((group) => group.motions), [groups]);
+  const allMotions: Motion[] = useMemo(() => groups.flatMap((group) => group.motions), [groups]);
   const groupOf = (motionId: string) => groups.find((group) => group.motions.some((m) => m.id === motionId));
   const valuesOf = (motion: Motion) => draftsRef.current[motion.id] ?? motion.values;
   const selected = allMotions.find((m) => m.id === selectedId) ?? null;
 
   // 文件更新后，已经写进去的草稿不再需要
-  react().useEffect(() => {
+  useEffect(() => {
     setDrafts((current) => {
       let changed = false;
       const next = { ...current };
@@ -196,7 +191,7 @@ export function MotionPanel({ declaration, saveMotionEdit, previewFrameRef, sele
 
   // 点击画板上带动效的元素：选中并只播放这一段
   const selectedKey = selectedMotionIds.join(" ");
-  react().useEffect(() => {
+  useEffect(() => {
     const id = selectedMotionIds.find((motionId) => allMotions.some((m) => m.id === motionId));
     if (id && id !== selectedId) select(id);
   }, [selectedKey]);
@@ -208,7 +203,7 @@ export function MotionPanel({ declaration, saveMotionEdit, previewFrameRef, sele
       setSaveError(result === "saved" ? null : { motionId: motion.id, result });
     }, SAVE_DELAY_MS);
   };
-  react().useEffect(() => () => Object.values(saveTimers.current).forEach(clearTimeout), []);
+  useEffect(() => () => Object.values(saveTimers.current).forEach(clearTimeout), []);
 
   /** 拖动中只更新草稿；松手或输入完成时保存并只重播这一段。 */
   const change = (motion: Motion, patch: Partial<MotionValues>, commit = true) => {
@@ -223,7 +218,7 @@ export function MotionPanel({ declaration, saveMotionEdit, previewFrameRef, sele
   };
 
   // 播放结束（非循环）后清掉进度
-  react().useEffect(() => {
+  useEffect(() => {
     if (!playback || playback.loop || playback.pausedAt !== undefined) return;
     const timer = setTimeout(() => setPlayback(null), playback.length / playback.speed + 100);
     return () => clearTimeout(timer);
@@ -244,7 +239,7 @@ export function MotionPanel({ declaration, saveMotionEdit, previewFrameRef, sele
   };
 
   // 选中一段时，把它所在的组发布给底部时间轴；时间轴的修改走同一套草稿与写回
-  react().useEffect(() => {
+  useEffect(() => {
     const group = selected ? groupOf(selected.id) : undefined;
     if (!selected || !group) {
       publishMotionTimeline(null);
@@ -269,7 +264,7 @@ export function MotionPanel({ declaration, saveMotionEdit, previewFrameRef, sele
       done,
     });
   });
-  react().useEffect(() => () => publishMotionTimeline(null), []);
+  useEffect(() => () => publishMotionTimeline(null), []);
 
   const toggleLoop = () => {
     const next = !loop;
@@ -374,7 +369,7 @@ interface MotionDetailProps {
 }
 
 /** 数值行：标签可左右拖动改值（拖动中只预览），也可直接输入。 */
-function numberRow(props: Dynamic, onChange: (n: number, commit: boolean) => void, onCommit: () => void): Dynamic {
+function numberRow(props: Omit<ComponentProps<typeof PropertyNumberRow>, "onValue" | "onScrub" | "onScrubEnd">, onChange: (n: number, commit: boolean) => void, onCommit: () => void): ReactElement {
   return h(PropertyNumberRow, {
     ...props,
     onValue: (n: number | undefined) => n !== undefined && onChange(n, true),
@@ -383,7 +378,7 @@ function numberRow(props: Dynamic, onChange: (n: number, commit: boolean) => voi
   });
 }
 
-function MotionDetail({ motion, values, edited, readOnly, playback, saveError, onRetry, onChange, onCommit, onReset }: MotionDetailProps): Dynamic {
+function MotionDetail({ motion, values, edited, readOnly, playback, saveError, onRetry, onChange, onCommit, onReset }: MotionDetailProps): ReactElement {
   useUiLocale();
   const isLoop = motion.kind === "loop";
   const key = easingKey(values.easing);

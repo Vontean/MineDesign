@@ -98,21 +98,6 @@ export interface ThemeStore {
   getId(): string | undefined;
   set(configuration: ThemeConfiguration | null | undefined): void;
 }
-export interface ActivityHideProviderProps {
-  actionsRef: React.RefObject<{ close?(): void } | null>;
-  children?: React.ReactNode;
-}
-export interface ModalCatcherDragSession {
-  event: DragEvent;
-  restoreAll(): void;
-}
-export interface PortalRootProps extends SheetBodyProps {
-  style?: Controls.DesignStyle;
-  surface?: string;
-  density?: Controls.Density;
-  companionModalCatcher?: boolean;
-  closeOnActivityHide?: boolean;
-}
 export type IconMasterSize = 16 | 20;
 export interface IconWeightBounds {
   lo: number;
@@ -180,15 +165,6 @@ export type ContainerInput =
   | React.RefObject<ContainerElement | null>
   | null
   | undefined;
-export interface CollisionPaddingContext {
-  collisionPadding?: Overlays.CollisionPadding;
-}
-export interface CollisionPaddingProviderProps {
-  override?: Overlays.CollisionPadding;
-  container?: ContainerInput;
-  provideInherit?: boolean;
-  children(padding: Overlays.CollisionPadding | undefined): React.ReactNode;
-}
 export interface ContextMenuInputEvent {
   type: string;
   button?: number;

@@ -245,7 +245,7 @@ export function previewElementMoveGesture(deps: PreviewElementMoveGestureDepende
                   .map((sibling?: Dynamic): Dynamic => sibling.tid)
               : []),
           ].filter(
-            (tid?: Dynamic): Dynamic =>
+            (tid: number): Dynamic =>
               Number.isInteger(tid) &&
               modelState.model.element(tid) != null &&
               !modelState.model.inlineStyleValue(tid, "position"),
@@ -508,7 +508,7 @@ export function commitElementMoveGesture(deps: CommitElementMoveGestureDependenc
           let selectedTids: Dynamic = [
               newTid,
               ...groupTids.filter(
-                (tid?: Dynamic): Dynamic =>
+                (tid: number): Dynamic =>
                   tid !== newTid && tid >= 0,
               ),
             ],
@@ -522,8 +522,8 @@ export function commitElementMoveGesture(deps: CommitElementMoveGestureDependenc
           deps.selectElements(deps.rootName, selectedTids);
         }
         let clearRedundantFrozenStyles: Dynamic = async (
-          tid?: Dynamic,
-          element?: Dynamic,
+          tid?: number,
+          element?: Element,
           pinnedStyles?: Dynamic,
           freezeStyle?: Dynamic,
           isAfterPaint?: Dynamic,

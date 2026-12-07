@@ -7,6 +7,7 @@ import path from 'node:path';
 import { build } from 'esbuild';
 import { Window } from 'happy-dom';
 import { startService, ROOT } from '../src/backend/service.mjs';
+import { annotationsAction } from '../src/interfaces/annotations-action.mjs';
 
 // 在 App 的 DOM 边界验证恢复行为，文件与访问授权仍走真实服务。
 const bundled=await build({entryPoints:[path.join(ROOT,'src/frontend/app.mjs')],bundle:true,write:false,format:'iife',platform:'browser',define:{__MDN_VERSION__:'"test"'},plugins:[{name:'test-host',setup(b){
@@ -26,7 +27,7 @@ async function harness(record,service,{build,shell,broken=false}={}){
   win.testTransport=async({name,arguments:args})=>{
     calls.push({name,args});
     if(name==='minedesign_open_document')return {structuredContent:{document:await service.open(args.path,args.kind)}};
-    if(name==='minedesign_annotations')return {structuredContent:{annotations:await service.annotations(args.id,args.annotations,args.restore)}};
+    if(name==='minedesign_annotations')return {structuredContent:{annotations:await annotationsAction(service,args.id,{annotations:args.annotations,restore:args.restore})}};
     if(name==='minedesign_prepare_feedback')return {structuredContent:await service.prepareFeedback(args.id)};
     if(name==='minedesign_shell')return {structuredContent:shell(args.build)};
     throw new Error('Unexpected tool '+name);
@@ -75,7 +76,7 @@ test('load failure stays in the viewport; retry reopens the document and preserv
   const noteFile=path.join(DATA,'annotations',`${doc.id}.json`);
   let ui;
   try{
-    await service.annotations(doc.id,[{id:'kept',label:'标题',text:'保留这条意见'}]);
+    await service.saveAnnotations(doc.id,[{id:'kept',label:'标题',text:'保留这条意见'}]);
     ui=await harness(doc,service,{broken:true});
     const d=ui.win.document;
     await until(()=>d.getElementById('viewport-state').dataset.state==='error');
@@ -133,7 +134,7 @@ test('design feedback lives in the editor panel: drafts are pushed in, editor ac
   const noteFile=path.join(DATA,'annotations',`${doc.id}.json`);
   let ui;
   try{
-    await service.annotations(doc.id,[{id:'keep',label:'标题',text:'保留'},{id:'done',label:'卡片',text:'已经发过',status:'sent'},{id:'gone',label:'图标',text:'已解决',status:'resolved'},{id:'drop',label:'按钮',text:'删除这条'}]);
+    await service.saveAnnotations(doc.id,[{id:'keep',label:'标题',text:'保留'},{id:'done',label:'卡片',text:'已经发过',status:'sent'},{id:'gone',label:'图标',text:'已解决',status:'resolved'},{id:'drop',label:'按钮',text:'删除这条'}]);
     ui=await harness(doc,service);
     const d=ui.win.document,frame=d.getElementById('editor');
     await until(()=>!frame.hidden);
@@ -151,14 +152,14 @@ test('design feedback lives in the editor panel: drafts are pushed in, editor ac
     // 编辑已发送的评论：文字更新并回到草稿，目标不变
     action({action:'edit',id:'done',text:'再发一次'});
     await until(()=>feedbackItems()[1].status==='draft');
-    const edited=(await service.annotations(doc.id)).find(n=>n.id==='done');
+    const edited=(await service.readAnnotations(doc.id)).find(n=>n.id==='done');
     assert.deepEqual([edited.label,edited.text,edited.status,edited.sentAt],['卡片','再发一次','draft',undefined]);
     // 发送成功后，本次发送的草稿标为已发送；发送内容只含草稿
     action({action:'send',message:''});
     await until(()=>feedbackItems().every(i=>i.status==='sent'));
     const payload=JSON.parse(ui.win.testMessages.at(-1).content[0].text.slice(ui.win.testMessages.at(-1).content[0].text.indexOf('{')));
     assert.deepEqual(payload.annotations.map(n=>n.id),['keep','done','drop']);
-    const saved=await service.annotations(doc.id);
+    const saved=await service.readAnnotations(doc.id);
     assert.deepEqual(saved.map(n=>[n.id,n.status]),[['keep','sent'],['done','sent'],['gone','resolved'],['drop','sent']]);
     assert.ok(saved[0].sentAt);
     // 没有草稿、也没有补充说明时不再发送
@@ -168,7 +169,7 @@ test('design feedback lives in the editor panel: drafts are pushed in, editor ac
     // 编辑器面板里的删除由外壳保存，再推送新的草稿
     ui.win.dispatchEvent(new ui.win.MessageEvent('message',{source:frame.contentWindow,data:{type:'editor:feedback-action',action:'remove',id:'drop'}}));
     await until(()=>sent.findLast(m=>m.type==='editor:feedback').items.length===2);
-    assert.deepEqual((await service.annotations(doc.id)).map(n=>n.id),['keep','done','gone']);
+    assert.deepEqual((await service.readAnnotations(doc.id)).map(n=>n.id),['keep','done','gone']);
     // 顶栏开关请求编辑器开关右侧面板，按钮状态跟随编辑器回报
     ui.win.dispatchEvent(new ui.win.MessageEvent('message',{source:frame.contentWindow,data:{type:'editor:panel',open:true}}));
     assert.equal(d.getElementById('panel').getAttribute('aria-pressed'),'true');
@@ -197,7 +198,7 @@ test('explicit restore allows the same feedback to be sent again on the same doc
   const noteFile=path.join(DATA,'annotations',`${doc.id}.json`);
   let ui;
   try{
-    const [original]=await service.annotations(doc.id,[{id:'again',anchor:'#heading',label:'标题',text:'再大一点'}]);
+    const [original]=await service.saveAnnotations(doc.id,[{id:'again',anchor:'#heading',label:'标题',text:'再大一点'}]);
     ui=await harness(doc,service);
     const frame=ui.win.document.getElementById('editor');
     await until(()=>!frame.hidden);
@@ -219,7 +220,7 @@ test('explicit restore allows the same feedback to be sent again on the same doc
     await until(()=>feedback?.resolved?.[0]?.id==='again');
     action({action:'restore',id:'again'});
     await until(()=>feedback?.items[0]?.status==='draft'&&!feedback.busy);
-    assert.deepEqual(await service.annotations(doc.id),[original]);
+    assert.deepEqual(await service.readAnnotations(doc.id),[original]);
     action({action:'send',message:''});
     await until(()=>feedback?.items[0]?.status==='sent'&&!feedback.busy);
     assert.equal(ui.win.testMessages.length,2);

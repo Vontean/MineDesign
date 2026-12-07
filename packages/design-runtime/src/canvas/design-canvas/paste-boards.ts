@@ -1,26 +1,54 @@
-import type { Dynamic } from '../../runtime-types';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-import { selectionFromBoards } from '../../editor/selection/canvas-selection';
+import { selectionFromBoards, type CanvasSelection } from '../../editor/selection/canvas-selection';
 import { designAnalyticsEvents, frameAnalyticsReporter } from '../../platform/health-and-analytics';
 import { PlatformFileContentFilesValue, projectFileKey, maxAnnotations, annotationVisibleBounds, artboardAppearanceProperties, designPageContents, duplicateArtboardTitle, getKvClient, uniqueArtboardFile } from '../../platform/file-content';
 import { avoidPastedObjectCollisions, nextArtboardPlacementPoint, pasteCascadeStep, pastedObjectsBounds, pastedObjectsOrigin } from '../paste-placement';
+import type { Artboard, CanvasAnnotation } from "../../contracts/canvas";
+import type { Rectangle } from "../../contracts/geometry";
+import type { CanvasManifest } from "../manifest-history";
+import type { PasteArtboardClip, PasteNoteClip, PastePoint } from "./external-paste-shared";
 
 interface PasteBoardsContext {
-  document: { doc: Dynamic; supportsLoadState: boolean; manifest: Dynamic; activePage: Dynamic; pendingFiles: Dynamic; persistManifest: Dynamic; pageSelection: Dynamic; createNotes: Dynamic; recordHistory: Dynamic };
-  placement: { camera: Dynamic; hostGesturing: Dynamic; placeActive: Dynamic; fullscreenActive: Dynamic; fitPastedBounds: Dynamic; creationBoxes: Dynamic };
-  selection: { setSelection: Dynamic; clearFramePick: Dynamic };
-  showToast: Dynamic;
+  document: {
+    doc: { content(): { files: Record<string, string> } };
+    supportsLoadState: boolean;
+    manifest: { current: CanvasManifest };
+    activePage: { current: string };
+    pendingFiles: { current: Set<string> };
+    persistManifest(patch: { artboards: readonly object[]; annotations?: readonly object[] }): void;
+    pageSelection(): { page?: string };
+    createNotes(inputs: { src: CanvasAnnotation; x: number; y: number }[]): CanvasAnnotation[];
+    recordHistory(step: object, files: Set<string>): void;
+  };
+  placement: {
+    camera: { get(): { scale: number } };
+    hostGesturing: { current: boolean };
+    placeActive: { current: boolean };
+    fullscreenActive: { current: boolean };
+    fitPastedBounds: { current(bounds: Rectangle): void };
+    creationBoxes: { current: Rectangle[] };
+  };
+  selection: { setSelection(selection: CanvasSelection): void; clearFramePick(): void };
+  showToast(message: string, type?: "error"): void;
 }
 
-/** 从应用内剪贴板粘贴画板与说明，写入文件后更新画布及撤销历史。 */
-export function pasteBoardsFromClipboard(context: PasteBoardsContext, artboardClips?: Dynamic, noteClips?: Dynamic, pasteAnchor?: Dynamic): Dynamic {
-  let cascadeStep: Dynamic = pasteCascadeStep(
+/**
+ * 从应用内剪贴板粘贴画板与说明，写入文件后更新画布及撤销历史。
+ * 文件数或说明数超限时只提示并放弃；不传粘贴点则落在所有内容右侧。
+ */
+export function pasteBoardsFromClipboard(
+  context: PasteBoardsContext,
+  artboardClips: PasteArtboardClip[],
+  noteClips: PasteNoteClip[],
+  pasteAnchor?: PastePoint | null,
+): void {
+  const cascadeStep: number = pasteCascadeStep(
     context.placement.camera.get().scale,
   );
-  (async (): Promise<Dynamic> => {
-    let newFiles: Dynamic = [];
+  (async (): Promise<void> => {
+    const newFiles: string[] = [];
     try {
-      let state: Dynamic = {
+      const state: Record<string, string> = {
         ...context.document.doc.content().files,
       };
       if (
@@ -34,8 +62,8 @@ export function pasteBoardsFromClipboard(context: PasteBoardsContext, artboardCl
         return;
       }
       artboardClips.length > 0 && (context.placement.placeActive.current = true);
-      for (let clip of artboardClips as Dynamic) {
-        let newFile: Dynamic = uniqueArtboardFile(
+      for (const clip of artboardClips) {
+        const newFile: string = uniqueArtboardFile(
           state,
           clip.stem,
           context.document.supportsLoadState,
@@ -48,25 +76,25 @@ export function pasteBoardsFromClipboard(context: PasteBoardsContext, artboardCl
             projectFileKey(newFile),
             clip.src,
           );
-        } catch (error: Dynamic) {
-          for (let file of newFiles as Dynamic)
+        } catch (error: unknown) {
+          for (const file of newFiles)
             await getKvClient()
               .delete(
                 projectFileKey(file),
               )
-              .catch((): Dynamic => false);
+              .catch((): false => false);
           throw error;
         }
       }
-      let pageContents: Dynamic = designPageContents(
+      const pageContents = designPageContents(
           context.document.manifest.current,
           context.document.activePage.current,
-        ),
-        existingArtboards: Dynamic = pageContents.artboards.filter(
-          (artboard?: Dynamic): Dynamic =>
+        );
+      const existingArtboards: Artboard[] = pageContents.artboards.filter(
+          (artboard: Artboard) =>
             !context.document.pendingFiles.current.has(artboard.file),
-        ),
-        pasteOrigin: Dynamic = pasteAnchor
+        );
+      const pasteOrigin = pasteAnchor
           ? avoidPastedObjectCollisions(
               pastedObjectsOrigin(
                 [...artboardClips, ...noteClips],
@@ -82,9 +110,9 @@ export function pasteBoardsFromClipboard(context: PasteBoardsContext, artboardCl
               ...(pageContents.annotations ?? []).map(
                 annotationVisibleBounds,
               ),
-            ]),
-        newArtboards: Dynamic = [];
-      artboardClips.forEach((clip?: Dynamic, index?: Dynamic): Dynamic => {
+            ]);
+      const newArtboards: Artboard[] = [];
+      artboardClips.forEach((clip, index) => {
         newArtboards.push({
           file: newFiles[index],
           x: Math.round(pasteOrigin.x + clip.dx),
@@ -99,18 +127,18 @@ export function pasteBoardsFromClipboard(context: PasteBoardsContext, artboardCl
           ...context.document.pageSelection(),
         });
       });
-      let sources: Dynamic = artboardClips.map(
-          (clip?: Dynamic): Dynamic => clip.src,
-        ),
-        existingNotes: Dynamic = context.document.manifest.current.annotations ?? [],
-        canAddNotes: Dynamic =
+      const sources = artboardClips.map(
+          (clip) => clip.src,
+        );
+      const existingNotes = context.document.manifest.current.annotations ?? [];
+      const canAddNotes =
           existingNotes.length + noteClips.length <=
-          maxAnnotations,
-        newNotes: Dynamic = canAddNotes
+          maxAnnotations;
+      const newNotes: CanvasAnnotation[] = canAddNotes
           ? context.document.createNotes(
-              noteClips.map((noteClip?: Dynamic): Dynamic => {
-                let { page: spec, ...noteSpec }: Dynamic = noteClip.spec,
-                  noteBounds: Dynamic = annotationVisibleBounds(noteClip.spec);
+              noteClips.map((noteClip) => {
+                const { page: spec, ...noteSpec }: CanvasAnnotation = noteClip.spec;
+                const noteBounds = annotationVisibleBounds(noteClip.spec);
                 return {
                   src: {
                     ...noteSpec,
@@ -134,13 +162,13 @@ export function pasteBoardsFromClipboard(context: PasteBoardsContext, artboardCl
           "error",
         );
       if (newArtboards.length === 0 && newNotes.length === 0) return;
-      let values: Dynamic = new Set(
-        newArtboards.map((artboard?: Dynamic): Dynamic => artboard.file),
+      const values = new Set(
+        newArtboards.map((artboard) => artboard.file),
       );
       context.document.persistManifest({
         artboards: [
           ...context.document.manifest.current.artboards.filter(
-            (artboard?: Dynamic): Dynamic => !values.has(artboard.file),
+            (artboard) => !values.has(artboard.file),
           ),
           ...newArtboards,
         ],
@@ -154,7 +182,7 @@ export function pasteBoardsFromClipboard(context: PasteBoardsContext, artboardCl
         {
           kind: "add",
           entries: newArtboards.map(
-            (artboard?: Dynamic, index?: Dynamic): Dynamic => ({
+            (artboard, index) => ({
               file: artboard.file,
               src: sources[index] ?? "",
               spec: artboard,
@@ -174,7 +202,7 @@ export function pasteBoardsFromClipboard(context: PasteBoardsContext, artboardCl
         selectionFromBoards({
           files: values,
           notes: new Set(
-            newNotes.map((note?: Dynamic): Dynamic => note.id),
+            newNotes.map((note) => note.id),
           ),
         }),
       );
@@ -191,13 +219,12 @@ export function pasteBoardsFromClipboard(context: PasteBoardsContext, artboardCl
             ...newNotes.map(annotationVisibleBounds),
           ]),
         );
-    } catch (error: Dynamic) {
+    } catch (error: unknown) {
       console.error("[design/paste]", error);
       context.showToast(uiMessage("canvas.designCanvas.couldnTPaste2"), "error");
     } finally {
-      for (let file of newFiles as Dynamic)
+      for (const file of newFiles)
         context.document.pendingFiles.current.delete(file);
     }
   })();
 }
-

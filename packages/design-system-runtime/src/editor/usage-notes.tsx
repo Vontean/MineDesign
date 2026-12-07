@@ -12,13 +12,22 @@ import { flushMarkdownCommitQueues } from "./markdown-commit";
 import { MarkdownEditor } from "./markdown-editor";
 import { toModuleNamespace } from "../module-helpers";
 import { Button } from "../ui/buttons";
-import { Icon } from "../ui/interactions";
+import { Icon } from "@minedesign/cds/components/icon";
 import { joinClassNames } from "../ui/property-icons";
 import { PropertyPopup } from "../ui/property-popover";
 
-var reactUsageEditor: typeof import("react");
-var jsxUsageEditor: typeof import("react/jsx-runtime");
-var prefersCoarsePointer: () => boolean;
+const reactUsageEditor: typeof import("react") = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxUsageEditor: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const prefersCoarsePointer: () => boolean = () =>
+  typeof window !== "undefined" &&
+  typeof window.matchMedia === "function" &&
+  window.matchMedia("(pointer: coarse)").matches;
 function hasUsageNote(note: string | undefined) {
   return note !== undefined && note.trim() !== "";
 }
@@ -397,19 +406,3 @@ export {
   reactUsageEditor,
   UsageNoteEditor,
 };
-export function installEditorUsageNotes(): () => void {
-  return () => {
-    reactUsageEditor = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxUsageEditor = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    prefersCoarsePointer = () =>
-      typeof window !== "undefined" &&
-      typeof window.matchMedia === "function" &&
-      window.matchMedia("(pointer: coarse)").matches;
-  };
-}

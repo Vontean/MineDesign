@@ -13,15 +13,22 @@ import { getAssetsCapability } from "../../platform/image-upload";
 import { isBlobAssetUrl } from "../../platform/image-upload";
 import { isPlayableImage } from "../../editor/clipboard/image-validation";
 import { resolveClipboardPictures } from "../../editor/clipboard/assets";
-import { type Dynamic } from "../../runtime-types";
 import { uiMessage } from "@minedesign/contracts/ui-messages";
 import { uploadDesignFile } from "../working-state";
-import { makePictureOptions } from "./external-paste-shared";
+import {
+  makePictureOptions,
+  type NotePastePlan,
+  type ParsedArtboardClipboard,
+  type PasteNoteClip,
+  type PastePictureInfo,
+  type PreparedPasteFiles,
+} from "./external-paste-shared";
+
 interface TransferOptions {
-  artboardClipboard: Dynamic;
-  preparedFiles: Dynamic;
-  pictureAssets: Map<string, Dynamic>;
-  notePaste: Dynamic;
+  artboardClipboard: ParsedArtboardClipboard;
+  preparedFiles: PreparedPasteFiles;
+  pictureAssets: Map<string, string>;
+  notePaste: NotePastePlan;
   canAddNotes: boolean;
   signal: AbortSignal;
   uploadedFiles: string[];
@@ -29,83 +36,81 @@ interface TransferOptions {
   announce(message: string): void;
 }
 
-export function imageKey(path: string, content: string) {
+export interface PastedAssetTransfers {
+  assetUrls: Map<string, string>;
+  imageUrls: Map<string, string>;
+  uploadedPaths: string[];
+  skippedImages: Set<string>;
+  assetMeta: Map<string, { bytes: number; type: string }>;
+  skippedAssets: Set<string>;
+  fontsLeftOutCount: number;
+  pictureResult: { landed: PasteNoteClip[]; failed: number };
+  undecodableImageKeys: Set<string>;
+}
+
+/** 图片可解码性缓存键：扩展名加内容。 */
+export function imageKey(path: string, content: string): string {
   return (/\.([^./]+)$/.exec(path)?.[1] ?? "").toLowerCase() + ":" + content;
 }
 
-/** Transfer referenced files and collect replacements for the copied artwork. */
+/**
+ * Transfer referenced files and collect replacements for the copied artwork.
+ * 上传顺序先非字体资源、再字体；图片按最多 4 路并发，失败记为跳过。
+ */
 export async function transferPastedAssets({
   artboardClipboard, preparedFiles, pictureAssets, notePaste, canAddNotes,
   signal, uploadedFiles, storedPictureFiles, announce,
-}: TransferOptions) {
-  let assetEntries: Dynamic = [
+}: TransferOptions): Promise<PastedAssetTransfers> {
+  const assetEntries: [string, string, "asset" | "image"][] = [
       ...Object.entries(artboardClipboard.assets).map(
-        ([path, data]: Dynamic): Dynamic => [
-          path,
-          data,
-          "asset",
-        ],
+        ([path, data]): [string, string, "asset"] => [path, data, "asset"],
       ),
       ...Object.entries(preparedFiles.images).map(
-        ([path, data]: Dynamic): Dynamic => [
-          path,
-          data,
-          "image",
-        ],
+        ([path, data]): [string, string, "image"] => [path, data, "image"],
       ),
-    ],
-    isFontAsset: Dynamic = assetEntries.map(
-      ([, data, kind]: Dynamic): Dynamic =>
-        kind === "asset" &&
-        isFontDataUrl(data),
-    ),
-    sortedEntries: Dynamic = [
-      ...assetEntries.filter(
-        (assetItem?: Dynamic, index?: Dynamic): Dynamic =>
-          !isFontAsset[index],
-      ),
-      ...assetEntries.filter(
-        (assetItem?: Dynamic, index?: Dynamic): Dynamic =>
-          isFontAsset[index],
-      ),
-    ],
-    assetUrls: Dynamic = new Map(),
-    imageUrls: Dynamic = new Map(),
-    uploadedPaths: Dynamic = [],
-    skippedImages: Dynamic = new Set(),
-    assetMeta: Dynamic = new Map(),
-    skippedAssets: Dynamic = new Set(),
-    fontsLeftOutCount: Dynamic = artboardClipboard.fontsLeftOut ?? 0,
-    uploadBlob: Dynamic = async (
-      blob?: Dynamic,
-    ): Promise<Dynamic> => {
-      let assetsCapability: Dynamic = await getAssetsCapability();
+    ];
+  const isFontAsset = assetEntries.map(
+    ([, data, kind]) => kind === "asset" && isFontDataUrl(data),
+  );
+  const sortedEntries = [
+      ...assetEntries.filter((assetItem, index) => !isFontAsset[index]),
+      ...assetEntries.filter((assetItem, index) => isFontAsset[index]),
+    ];
+  const assetUrls = new Map<string, string>();
+  const imageUrls = new Map<string, string>();
+  const uploadedPaths: string[] = [];
+  const skippedImages = new Set<string>();
+  const assetMeta = new Map<string, { bytes: number; type: string }>();
+  const skippedAssets = new Set<string>();
+  let fontsLeftOutCount = artboardClipboard.fontsLeftOut ?? 0;
+  const uploadBlob = async (blob: Blob): Promise<string | undefined> => {
+      const assetsCapability = await getAssetsCapability();
       if (assetsCapability === null || typeof assetsCapability.upload != "function")
         return;
-      let mimeType: Dynamic = blob.type.split(";")[0].trim(),
-        uploadResult: Dynamic = await assetsCapability.upload(
-          new Blob([blob], {
-            type: mimeType,
-          }),
-          {
-            type: mimeType,
-          },
-        ),
-        uploadedUrl: Dynamic =
-          typeof uploadResult?.url == "string" &&
-          isBlobAssetUrl(uploadResult.url)
-            ? uploadResult.url
-            : typeof uploadResult?.id == "string"
-              ? "_blob/" + uploadResult.id
-              : undefined;
+      const mimeType: string = blob.type.split(";")[0].trim();
+      const uploadResult = await assetsCapability.upload(
+        new Blob([blob], {
+          type: mimeType,
+        }),
+        {
+          type: mimeType,
+        },
+      );
+      const uploadedUrl: string | undefined =
+        typeof uploadResult?.url == "string" &&
+        isBlobAssetUrl(uploadResult.url)
+          ? uploadResult.url
+          : typeof uploadResult?.id == "string"
+            ? "_blob/" + uploadResult.id
+            : undefined;
       return uploadedUrl !== undefined &&
         isBlobAssetUrl(uploadedUrl)
         ? uploadedUrl
         : undefined;
-    },
-    totalFiles: Dynamic = sortedEntries.length + pictureAssets.size;
+    };
+  const totalFiles = sortedEntries.length + pictureAssets.size;
   if (totalFiles > 0) {
-    let boardCount: Dynamic = preparedFiles.boards.length;
+    const boardCount = preparedFiles.boards.length;
     announce(
       (boardCount === 1
         ? uiMessage("canvas.designCanvas.pastingAnArtboard")
@@ -114,26 +119,25 @@ export async function transferPastedAssets({
     );
   }
   if (sortedEntries.length > 0) {
-    let nextIndex: Dynamic = 0,
-      uploadWorker: Dynamic = async (): Promise<Dynamic> => {
+    let nextIndex = 0;
+    const uploadWorker = async (): Promise<void> => {
         for (
-          let entryIndex: Dynamic = nextIndex++;
+          let entryIndex = nextIndex++;
           entryIndex < sortedEntries.length && !signal.aborted;
           entryIndex = nextIndex++
         ) {
-          let [path, data, kind]: Dynamic =
-            sortedEntries[entryIndex];
+          const [path, data, kind] = sortedEntries[entryIndex];
           if (
             kind === "asset" &&
             isFontDataUrl(data)
           ) {
-            let fontFile: Dynamic = await dataUrlToFontFile(
+            const fontFile = await dataUrlToFontFile(
               data,
               "pasted-font-" + String(entryIndex + 1),
             );
             if (signal.aborted) break;
-            let fontUrl: Dynamic = fontFile
-              ? await uploadBlob(fontFile).catch((): Dynamic => {})
+            const fontUrl = fontFile
+              ? await uploadBlob(fontFile).catch((): undefined => undefined)
               : undefined;
             fontUrl === undefined
               ? (fontsLeftOutCount += 1)
@@ -145,7 +149,7 @@ export async function transferPastedAssets({
                 );
             continue;
           }
-          let blob: Dynamic = dataUrlToBlob(
+          const blob: File | null = dataUrlToBlob(
             data,
             kind === "asset"
               ? "pasted-image-" + String(entryIndex + 1)
@@ -158,8 +162,8 @@ export async function transferPastedAssets({
             kind === "asset" &&
             ClipboardArtboardsTest(data)
           ) {
-            let blobUrl: Dynamic = blob
-              ? await uploadBlob(blob).catch((): Dynamic => {})
+            const blobUrl = blob
+              ? await uploadBlob(blob).catch((): undefined => undefined)
               : undefined;
             blobUrl === undefined || !blob
               ? skippedAssets.add(path)
@@ -183,7 +187,7 @@ export async function transferPastedAssets({
             continue;
           }
           if (signal.aborted) break;
-          let storedSrc: Dynamic = data;
+          let storedSrc = data;
           try {
             storedSrc = (
               await uploadDesignFile(
@@ -211,12 +215,12 @@ export async function transferPastedAssets({
       ),
     );
   }
-  let pictureResult: Dynamic = canAddNotes
+  const pictureResult: { landed: PasteNoteClip[]; failed: number } = canAddNotes
       ? await resolveClipboardPictures(
           notePaste.pictures,
           pictureAssets,
           signal,
-          makePictureOptions((file?: Dynamic): Dynamic => {
+          makePictureOptions((file: string): void => {
             storedPictureFiles.push(file);
             uploadedPaths.push(file);
             uploadedFiles.push(file);
@@ -226,10 +230,10 @@ export async function transferPastedAssets({
           landed: [],
           failed: 0,
         };
-    const undecodableImageKeys = new Set<string>();
-  for (let [path, content] of Object.entries(
+  const undecodableImageKeys = new Set<string>();
+  for (const [path, content] of Object.entries(
     artboardClipboard.files,
-  ) as Dynamic) {
+  )) {
     if (signal.aborted) break;
     if (
       !PlatformFileContentWebpAvifPattern.test(path) ||
@@ -237,7 +241,7 @@ export async function transferPastedAssets({
       skippedImages.has(path)
     )
       continue;
-    let imageBlob: Dynamic = dataUrlToBlob(
+    const imageBlob: File | null = dataUrlToBlob(
       fileDataUrl(path, content),
       "carried",
     );
@@ -250,8 +254,8 @@ export async function transferPastedAssets({
 }
 
 interface HeldFileOptions {
-  artboardClipboard: Dynamic;
-  files: Record<string, Dynamic>;
+  artboardClipboard: ParsedArtboardClipboard;
+  files: Record<string, string>;
   dropped: { path: string; why: string }[];
   assetUrls: Map<string, string>;
   assetMeta: Map<string, { bytes: number; type: string }>;
@@ -262,37 +266,37 @@ interface HeldFileOptions {
 /** Record uploaded file references and add omissions to the paste report. */
 export async function recordPastedReferences({
   artboardClipboard, files, dropped, assetUrls, assetMeta, skippedAssets, isEditing,
-}: HeldFileOptions) {
-  let heldAssets: Dynamic = Object.entries(
+}: HeldFileOptions): Promise<void> {
+  const heldAssets: [string, string][] = Object.entries(
       artboardClipboard.held ?? {},
     ).filter(
       (
-        [path]: Dynamic,
-        index?: Dynamic,
-        allHeld?: Dynamic,
-      ): Dynamic =>
+        [path],
+        index,
+        allHeld,
+      ) =>
         allHeld.findIndex(
-          ([otherPath]: Dynamic): Dynamic =>
+          ([otherPath]) =>
             otherPath.toLowerCase() === path.toLowerCase(),
         ) === index,
-    ),
-    knownFilesLower: Dynamic = new Set(
+    );
+  const knownFilesLower = new Set(
       [
         ...Object.keys(files),
         ...getAllFileReferencePaths(),
-      ].map((path?: Dynamic): Dynamic => path.toLowerCase()),
-    ),
-    isKnownFile: Dynamic = (path?: Dynamic): Dynamic =>
+      ].map((path) => path.toLowerCase()),
+    );
+  const isKnownFile = (path: string): boolean =>
       !hasPendingFileOverlay() ||
       knownFilesLower.has(path.toLowerCase());
   isEditing() &&
     (await Promise.all(
       heldAssets.map(
-        async ([path, assetKey]: Dynamic): Promise<Dynamic> => {
-          let assetUrl: Dynamic = assetUrls.get(assetKey),
-            assetInfo: Dynamic = assetMeta.get(assetKey);
+        async ([path, assetKey]): Promise<void> => {
+          const assetUrl = assetUrls.get(assetKey);
+          const assetInfo = assetMeta.get(assetKey);
           if (assetUrl === undefined || assetInfo === undefined) return;
-          let savePromise: Dynamic = saveExternalFileReference(
+          const savePromise = saveExternalFileReference(
             path,
             assetUrl,
             assetInfo.bytes,
@@ -302,14 +306,14 @@ export async function recordPastedReferences({
           await Promise.race([
             savePromise,
             new Promise(
-              (resolve?: Dynamic, reject?: Dynamic): Dynamic =>
+              (resolve, reject) =>
                 setTimeout(
-                  (): Dynamic =>
+                  () =>
                     reject(new Error("no answer from the store")),
                   8e3,
                 ),
             ),
-          ]).catch((error?: Dynamic): Dynamic => {
+          ]).catch((error: unknown): void => {
             console.warn(
               "design (paste): the pointer document for " +
                 path +
@@ -324,18 +328,18 @@ export async function recordPastedReferences({
         },
       ),
     ));
-  let droppedByKind: Dynamic = new Map();
-  for (let assetKey of skippedAssets as Dynamic) {
-    let heldPaths: Dynamic = heldAssets
-      .filter(([, key]: Dynamic): Dynamic => key === assetKey)
-      .map(([path]: Dynamic): Dynamic => path);
-    for (let path of heldPaths as Dynamic)
+  const droppedByKind = new Map<string, number>();
+  for (const assetKey of skippedAssets) {
+    const heldPaths = heldAssets
+      .filter(([, key]) => key === assetKey)
+      .map(([path]) => path);
+    for (const path of heldPaths)
       dropped.push({
         path: path,
         why: "this canvas would not take the upload",
       });
-    let assetData: Dynamic = artboardClipboard.assets[assetKey] ?? "",
-      kindLabel: Dynamic = /^data:text\/css/i.test(assetData)
+    const assetData = artboardClipboard.assets[assetKey] ?? "";
+    const kindLabel = /^data:text\/css/i.test(assetData)
         ? "stylesheet"
         : /^data:text\/javascript/i.test(assetData)
           ? "script"
@@ -343,7 +347,7 @@ export async function recordPastedReferences({
     heldPaths.length === 0 &&
       droppedByKind.set(kindLabel, (droppedByKind.get(kindLabel) ?? 0) + 1);
   }
-  for (let [kindLabel, count] of droppedByKind as Dynamic)
+  for (const [kindLabel, count] of droppedByKind)
     dropped.push({
       path:
         count === 1

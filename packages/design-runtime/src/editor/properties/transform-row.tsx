@@ -1,16 +1,44 @@
 import { useUiLocale } from '../../ui-locale.ts';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { parseCssTransform, serializeCssTransform } from "../css/transforms";
 import { getFineUnitStep, roundCssNumber } from "../css/values";
 import { PropertyCssTextRow } from "./css-value-row";
 import { useStyleCommitScrub } from "./live-scrub";
 import { NumericInput } from "./numeric-input";
-import { PropertyRow } from "./row";
+import { PropertyRow, type PropertyRowProps } from "./row";
+import type { InheritedField } from "./inherited-field";
 
-var PropertiesTransformRowRowColumnRowReverseConfig: Dynamic;
+interface TransformValue {
+  x: { value: number; unit?: string };
+  y: { value: number; unit?: string };
+  rotate: { value: number; unit?: string };
+  scaleX: number;
+  scaleY: number;
+  [key: string]: unknown;
+}
+
+interface TransformAxis {
+  value: number;
+  unit: string;
+}
+
+interface TransformAxisRowProps {
+  label: string;
+  name: string;
+  value: number;
+  unit: string;
+  step: number;
+  mixed?: boolean;
+  disabled?: boolean;
+  onChange(nextValue: TransformAxis): void;
+}
+
+const PropertiesTransformRowRowColumnRowReverseConfig: Record<string, string> = {
+  row: "ArrowRight",
+  column: "ArrowDown",
+  "row-reverse": "ArrowLeft",
+  "column-reverse": "ArrowUp",
+};
+
 function TransformAxisRow({
   label: label,
   name: name,
@@ -20,12 +48,12 @@ function TransformAxisRow({
   mixed: mixed,
   disabled: isDisabled,
   onChange: onChange,
-}: Dynamic): Dynamic {
+}: TransformAxisRowProps) {
   useUiLocale();
-  let displayStep: Dynamic =
+  let displayStep =
       getFineUnitStep(unit, undefined) != null ? 0.1 : step,
-    commitScrub: Dynamic = useStyleCommitScrub(
-      (newValue?: Dynamic): Dynamic =>
+    commitScrub = useStyleCommitScrub(
+      (newValue: number): void =>
         onChange({
           value: newValue,
           unit: unit,
@@ -46,7 +74,7 @@ function TransformAxisRow({
         steppers={false}
         aria-label={name}
         disabled={isDisabled}
-        onValue={(enteredValue?: Dynamic): Dynamic => {
+        onValue={(enteredValue?: number): void => {
           enteredValue === undefined ||
             (!mixed && enteredValue === currentValue) ||
             onChange({
@@ -60,14 +88,24 @@ function TransformAxisRow({
     </div>
   );
 }
+export interface TransformRowState extends InheritedField {
+  prop: string;
+}
+
+interface PropertyTransformRowProps {
+  state: TransformRowState;
+  onCommit(prop: string, value: unknown): void;
+  shell: Omit<PropertyRowProps, "label">;
+}
+
 function PropertyTransformRow({
   state: propertyState,
   onCommit: onCommit,
   shell: shell,
-}: Dynamic): Dynamic {
+}: PropertyTransformRowProps) {
   useUiLocale();
-  let transformText: Dynamic = propertyState.mixed ? "" : (propertyState.value ?? ""),
-    parsedTransform: Dynamic = parseCssTransform(transformText);
+  let transformText = propertyState.mixed ? "" : (propertyState.value ?? ""),
+    parsedTransform = parseCssTransform(transformText) as TransformValue | null;
   if (!parsedTransform)
     return (
       <PropertyCssTextRow
@@ -76,8 +114,8 @@ function PropertyTransformRow({
         shell={shell}
       />
     );
-  let commitTransform: Dynamic = (nextTransform?: Dynamic): Dynamic => {
-    let serializedTransform: Dynamic = serializeCssTransform(nextTransform);
+  let commitTransform = (nextTransform: TransformValue): void => {
+    let serializedTransform = serializeCssTransform(nextTransform);
     (!propertyState.mixed && serializedTransform === transformText) ||
       onCommit(propertyState.prop, serializedTransform || (propertyState.inheritedFrom ? "none" : null));
   };
@@ -92,7 +130,7 @@ function PropertyTransformRow({
           step={1}
           mixed={propertyState.mixed}
           disabled={propertyState.disabled}
-          onChange={(nextX?: Dynamic): Dynamic =>
+          onChange={(nextX: TransformAxis): void =>
             commitTransform({
               ...parsedTransform,
               x: nextX,
@@ -107,7 +145,7 @@ function PropertyTransformRow({
           step={1}
           mixed={propertyState.mixed}
           disabled={propertyState.disabled}
-          onChange={(nextY?: Dynamic): Dynamic =>
+          onChange={(nextY: TransformAxis): void =>
             commitTransform({
               ...parsedTransform,
               y: nextY,
@@ -122,7 +160,7 @@ function PropertyTransformRow({
           step={1}
           mixed={propertyState.mixed}
           disabled={propertyState.disabled}
-          onChange={(nextRotate?: Dynamic): Dynamic =>
+          onChange={(nextRotate: TransformAxis): void =>
             commitTransform({
               ...parsedTransform,
               rotate: nextRotate,
@@ -137,7 +175,7 @@ function PropertyTransformRow({
           step={0.01}
           mixed={propertyState.mixed}
           disabled={propertyState.disabled}
-          onChange={(nextScaleX?: Dynamic): Dynamic =>
+          onChange={(nextScaleX: TransformAxis): void =>
             commitTransform({
               ...parsedTransform,
               scaleX: nextScaleX.value,
@@ -152,7 +190,7 @@ function PropertyTransformRow({
           step={0.01}
           mixed={propertyState.mixed}
           disabled={propertyState.disabled}
-          onChange={(nextScaleY?: Dynamic): Dynamic =>
+          onChange={(nextScaleY: TransformAxis): void =>
             commitTransform({
               ...parsedTransform,
               scaleY: nextScaleY.value,
@@ -168,13 +206,3 @@ export {
   PropertyTransformRow,
   TransformAxisRow,
 };
-export function installEditorPropertiesTransformRow(): () => void {
-  return () => {
-    PropertiesTransformRowRowColumnRowReverseConfig = {
-      row: "ArrowRight",
-      column: "ArrowDown",
-      "row-reverse": "ArrowLeft",
-      "column-reverse": "ArrowUp",
-    };
-  };
-}

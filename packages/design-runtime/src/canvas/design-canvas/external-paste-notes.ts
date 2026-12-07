@@ -11,19 +11,24 @@ import { pastedObjectsOrigin } from "../paste-placement";
 import { resolveClipboardPictures } from "../../editor/clipboard/assets";
 import { sameViewport } from "../viewport-store";
 import { selectionFromBoards } from "../../editor/selection/canvas-selection";
-import { type Dynamic } from "../../runtime-types";
 import { uiMessage } from "@minedesign/contracts/ui-messages";
 import { nextArtboardPlacementPoint } from "../paste-placement";
-import { deletePasteFile, getPasteCancelMessage, makePictureOptions, type ExternalPasteOptions, type PastePoint } from "./external-paste-shared";
+import type { CanvasAnnotation } from "../../contracts/canvas";
+import { deletePasteFile, getPasteCancelMessage, makePictureOptions, type ExternalPasteOptions, type PasteNoteClip, type PastePictureInfo, type PastePoint } from "./external-paste-shared";
+
+/**
+ * 外部剪贴板里的说明与图片：上传图片、检查数量上限，写入清单与撤销历史，
+ * 再更新选区并把视口移到落点。
+ */
 export async function pasteNotesWithPictures(
   { document, view, feedback }: ExternalPasteOptions,
-  notesToPaste: Dynamic[],
-  pictureInfo: Dynamic,
+  notesToPaste: PasteNoteClip[],
+  pictureInfo: PastePictureInfo,
   notesPasteAnchor: PastePoint | null | undefined,
   targetPageId: string,
-  notesViewport: Dynamic,
+  notesViewport: { x: number; y: number; scale: number },
   signal: AbortSignal,
-) {
+): Promise<void> {
   const uploadedFiles: string[] = [];
   let isCommitted = false;
   async function deleteFiles() {
@@ -35,50 +40,50 @@ export async function pasteNotesWithPictures(
         pictureInfo.carried.length,
       ),
     );
-    let { landed: landedPictures, failed: failedPictures }: Dynamic =
+    const { landed: landedPictures, failed: failedPictures }: { landed: PasteNoteClip[]; failed: number } =
         await resolveClipboardPictures(
           pictureInfo.carried,
           pictureInfo.assets,
           signal,
           makePictureOptions(
-            (file?: Dynamic): Dynamic => uploadedFiles.push(file),
+            (file: string): void => { uploadedFiles.push(file); },
             ClipboardAnnotationsLimit,
           ),
-        ),
-      cancelMessage: Dynamic = getPasteCancelMessage(
+        );
+    const cancelMessage = getPasteCancelMessage(
         { document, view, feedback }, signal,
         targetPageId,
-      ),
-      { group: pastedNotes }: Dynamic = normalizeAnnotationPasteOrigin(
+      );
+    const { group: pastedNotes }: { group: PasteNoteClip[] } = normalizeAnnotationPasteOrigin(
         [...notesToPaste, ...landedPictures].sort(
-          (first?: Dynamic, second?: Dynamic): Dynamic =>
-            first.order - second.order,
+          (first, second) =>
+            (first.order ?? 0) - (second.order ?? 0),
         ),
       );
     if (cancelMessage !== null || pastedNotes.length === 0) {
       feedback.announce(cancelMessage ?? pictureInfo.said([], [], failedPictures));
       return void (await deleteFiles());
     }
-    let pageId: Dynamic =
+    const pageId =
         targetPageId === ""
           ? (document.readManifest().pages?.[0]?.id ?? "")
-          : targetPageId,
-      targetPageContents: Dynamic = designPageContents(
+          : targetPageId;
+    const targetPageContents = designPageContents(
         document.readManifest(),
         pageId,
-      ),
-      pasteOrigin: Dynamic = notesPasteAnchor
+      );
+    const pasteOrigin = notesPasteAnchor
         ? pastedObjectsOrigin(pastedNotes, notesPasteAnchor)
         : nextArtboardPlacementPoint([
             ...targetPageContents.artboards,
             ...(targetPageContents.annotations ?? []).map(
               annotationVisibleBounds,
             ),
-          ]),
-      existingNotes: Dynamic = document.readManifest().annotations ?? [],
-      noteInputs: Dynamic = pastedNotes.map(
-        (noteClip?: Dynamic): Dynamic => {
-          let noteBounds: Dynamic = annotationVisibleBounds(noteClip.spec);
+          ]);
+    const existingNotes = document.readManifest().annotations ?? [];
+    const noteInputs = pastedNotes.map(
+        (noteClip) => {
+          const noteBounds = annotationVisibleBounds(noteClip.spec);
           return {
             src: {
               ...noteClip.spec,
@@ -94,11 +99,11 @@ export async function pasteNotesWithPictures(
               (noteClip.spec.y - noteBounds.y),
           };
         },
-      ),
-      canAddNotes: Dynamic =
+      );
+    const canAddNotes =
         existingNotes.length + noteInputs.length <=
-        maxAnnotations,
-      newNotes: Dynamic = canAddNotes ? document.createNotes(noteInputs) : [];
+        maxAnnotations;
+    const newNotes: CanvasAnnotation[] = canAddNotes ? document.createNotes(noteInputs) : [];
     if (
       !canAddNotes ||
       !ClipboardPastePlanningAnnotations(
@@ -119,7 +124,7 @@ export async function pasteNotesWithPictures(
       artboards: document.readManifest().artboards,
       annotations: [...existingNotes, ...newNotes],
     });
-    let files: Dynamic = document.store.content().files;
+    const files = document.store.content().files;
     document.recordHistory(
       {
         kind: "add",
@@ -128,11 +133,11 @@ export async function pasteNotesWithPictures(
         get label() { return uiMessage("canvas.designCanvas.paste"); },
         files: uploadedFiles
           .filter(
-            (file?: Dynamic): Dynamic =>
+            (file) =>
               typeof files[file] == "string",
           )
           .map(
-            (file?: Dynamic): Dynamic => ({
+            (file) => ({
               path: file,
               src: files[file],
             }),
@@ -147,7 +152,7 @@ export async function pasteNotesWithPictures(
           files: new Set(),
           notes: new Set(
             newNotes.map(
-              (note?: Dynamic): Dynamic => note.id,
+              (note) => note.id,
             ),
           ),
         }),
@@ -161,7 +166,7 @@ export async function pasteNotesWithPictures(
             newNotes.map(annotationVisibleBounds),
           ),
         ));
-    let doneMessage: Dynamic = pictureInfo.said(
+    const doneMessage = pictureInfo.said(
       newNotes,
       landedPictures,
       failedPictures,
@@ -170,7 +175,7 @@ export async function pasteNotesWithPictures(
     ClipboardFileTransferPasted(doneMessage, newNotes)
       ? feedback.announceSuccess(doneMessage)
       : feedback.announce(doneMessage);
-  } catch (error: Dynamic) {
+  } catch (error: unknown) {
     console.error("[design/paste]", error);
     isCommitted || (await deleteFiles());
     feedback.toast(uiMessage("canvas.designCanvas.couldnTPaste2"), "error");

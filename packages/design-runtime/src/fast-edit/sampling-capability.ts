@@ -5,9 +5,9 @@ import {
 import { awaitHostCapability, capabilityTimeoutMs } from "../platform/host-capabilities";
 import { isEmbeddedApplication } from "../platform/hot-reload";
 
-var embeddedFastEditWorkerSource: Dynamic;
-var samplingCapabilityIntercepted: Dynamic;
-var originalClaudeUse: Dynamic;
+const embeddedFastEditWorkerSource: Dynamic = "";
+let samplingCapabilityIntercepted: Dynamic = false;
+let originalClaudeUse: Dynamic = null;
 function interceptSamplingCapability(
   embedded: Dynamic = isEmbeddedApplication,
 ): Dynamic {
@@ -59,10 +59,3 @@ export {
   resolveSamplingCapability,
   samplingCapabilityIntercepted,
 };
-export function installFastEditSamplingCapability(): () => void {
-  return () => {
-    embeddedFastEditWorkerSource = "";
-    samplingCapabilityIntercepted = false;
-    originalClaudeUse = null;
-  };
-}

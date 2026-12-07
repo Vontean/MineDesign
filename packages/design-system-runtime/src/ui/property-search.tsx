@@ -9,11 +9,18 @@ import type {
 import { loadJsxNamespace, loadReactNamespace } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
 import { KitIcon } from "./property-icons";
-import { TextInput } from "./text-input";
+import { TextInput } from "@minedesign/cds/components/text-input";
+import { designSystemTextInputVariants } from "@minedesign/cds/editor-variants/text-input";
 
-var SelectReact: ReactNamespace;
-var jsxCommentSelection: JsxNamespace;
-var COMMENT_AREA_RESIZE_MIN_PX: number;
+const SelectReact: ReactNamespace = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxCommentSelection: JsxNamespace = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const COMMENT_AREA_RESIZE_MIN_PX: number = 12;
 function optionMatchesQuery(
   query: string,
   ...values: (string | undefined)[]
@@ -113,7 +120,7 @@ function OptionList({
   useUiLocale();
   return (
     <div className={className ?? "mt-0.5 mb-2 w-0 min-w-full"}>
-      <TextInput
+      <TextInput {...designSystemTextInputVariants}
         value={query}
         onChange={(event: React.ChangeEvent<HTMLInputElement>) =>
           onChange(event.target.value)
@@ -183,16 +190,3 @@ export {
   optionTypeaheadMatch,
   SelectReact,
 };
-export function installUiPropertySearch(): () => void {
-  return () => {
-    SelectReact = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxCommentSelection = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    COMMENT_AREA_RESIZE_MIN_PX = 12;
-  };
-}

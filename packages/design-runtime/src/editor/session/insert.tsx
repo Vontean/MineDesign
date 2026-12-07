@@ -68,7 +68,7 @@ interface InsertHtmlAtTargetDependencies {
 }
 
 /** 粘贴或用工具放置内容时运行：把一段 HTML 插入到目标元素之后或画板根部（必要时先把 SVG 图形提升到根部），推送实时模型、标脏并选中新插入的元素。 */
-export function insertHtmlAtTarget(deps: InsertHtmlAtTargetDependencies, html?: Dynamic,
+export function insertHtmlAtTarget(deps: InsertHtmlAtTargetDependencies, html?: string,
         undoLabel?: Dynamic,
         placement?: Dynamic,
         shouldSelect: Dynamic = true): Dynamic {
@@ -78,7 +78,7 @@ export function insertHtmlAtTarget(deps: InsertHtmlAtTargetDependencies, html?: 
           selectedTids: Dynamic =
             current && current.name === deps.rootName
               ? current.tids.filter(
-                  (tid?: Dynamic): Dynamic =>
+                  (tid: number): Dynamic =>
                     docState.model.element(tid) != null,
                 )
               : [],
@@ -86,7 +86,7 @@ export function insertHtmlAtTarget(deps: InsertHtmlAtTargetDependencies, html?: 
             selectedTids.length > 0
               ? Math.max(
                   ...selectedTids.map(
-                    (tid?: Dynamic): Dynamic =>
+                    (tid: number): Dynamic =>
                       promoteSvgShapeToRoot(
                         docState.model,
                         tid,
@@ -369,11 +369,11 @@ export async function insertImageFilesIntoArtboard(deps: InsertImageFilesIntoArt
           verb: Dynamic =
             dataset.source === "paste" ? "pasted" : "dropped",
           sizePromises: Dynamic = files.map(
-            (file?: Dynamic): Dynamic =>
+            (file: string): Dynamic =>
               imageHeaderDimensions(file),
           ),
           previewPromises: Dynamic = files.map(
-            (file?: Dynamic, index?: Dynamic): Dynamic =>
+            (file?: string, index?: Dynamic): Dynamic =>
               (isSvgFile(file)
                 ? previewImageFile(file)
                 : Promise.all([
@@ -599,7 +599,7 @@ export async function insertImageFilesIntoArtboard(deps: InsertImageFilesIntoArt
             (fileDropTarget == null
               ? null
               : (
-                  index?: Dynamic,
+                  index?: number,
                   width?: Dynamic,
                   height?: Dynamic,
                 ): Dynamic =>
@@ -610,7 +610,7 @@ export async function insertImageFilesIntoArtboard(deps: InsertImageFilesIntoArt
                     height,
                   ));
         atRect != null &&
-          files.forEach((file?: Dynamic, index?: Dynamic): Dynamic => {
+          files.forEach((file?: string, index?: Dynamic): Dynamic => {
             let preview: Dynamic = previews[index] ?? imageSizes[index],
               width: Dynamic = preview
                 ? fileDropTarget
@@ -649,7 +649,7 @@ export async function insertImageFilesIntoArtboard(deps: InsertImageFilesIntoArt
             });
           });
         let imageHtml: Dynamic = files.map(
-            (file?: Dynamic, index?: Dynamic): Dynamic => {
+            (file?: string, index?: Dynamic): Dynamic => {
               let preview: Dynamic = previews[index] ?? imageSizes[index],
                 width: Dynamic = preview ? dropWidth(preview) : null,
                 sizeStyle: Dynamic =
@@ -704,8 +704,8 @@ export async function insertImageFilesIntoArtboard(deps: InsertImageFilesIntoArt
                       position: "root-end",
                     },
             ) ?? []
-          ).map((tid?: Dynamic): Dynamic => docState.model.element(tid));
-        if (insertedElements.every((element?: Dynamic): Dynamic => element == null)) {
+          ).map((tid: number): Dynamic => docState.model.element(tid));
+        if (insertedElements.every((element: Element): Dynamic => element == null)) {
           deps.showToast(
             uiMessage("inspector.session.targetCannotHoldImages", { operation: uiOperation(verb === "pasted" ? "select" : "drop onto") }),
             "error",
@@ -720,9 +720,9 @@ export async function insertImageFilesIntoArtboard(deps: InsertImageFilesIntoArt
         let failedCount: Dynamic = await insertUploadedFiles({
           files: files,
           targets: insertedElements,
-          upload: (file?: Dynamic): Dynamic =>
+          upload: (file: File): Dynamic =>
             uploadDesignFile(deps.projectPath, deps.fileDirectory, file),
-          preview: (file?: Dynamic): Dynamic =>
+          preview: (file: string): Dynamic =>
             previewPromises[files.indexOf(file)] ??
             previewImageFile(file),
           preApplied: preApplied,
@@ -751,7 +751,7 @@ export async function insertImageFilesIntoArtboard(deps: InsertImageFilesIntoArt
           },
           relocate: (src?: Dynamic): Dynamic =>
             currentDocState().model.elementsByAttr("src", src)[0] ?? null,
-          relocateByMarker: (index?: Dynamic): Dynamic =>
+          relocateByMarker: (index: number): Dynamic =>
             currentDocState().model.elementsByAttr(
               "data-dc-drop",
               marks[index],
@@ -760,7 +760,7 @@ export async function insertImageFilesIntoArtboard(deps: InsertImageFilesIntoArt
             "data-dc-drop": null,
             [`${StyleValue}background-color`]: null,
           }),
-          readSrc: (element?: Dynamic): Dynamic =>
+          readSrc: (element: Element): Dynamic =>
             element.getAttribute("src"),
           onStage: (stage?: Dynamic): Dynamic => {
             markDropPerformance(stage);
@@ -802,7 +802,7 @@ export async function insertImageFilesIntoArtboard(deps: InsertImageFilesIntoArt
                   [`${StyleValue}aspect-ratio`]: null,
                 }
               : neutralAttrs,
-          revertAttrs: (index?: Dynamic): Dynamic => {
+          revertAttrs: (index: number): Dynamic => {
             if (!positionFor) return neutralAttrs;
             let { left: left, top: top }: Dynamic = positionFor(
               index,
@@ -815,7 +815,7 @@ export async function insertImageFilesIntoArtboard(deps: InsertImageFilesIntoArt
               [`${StyleValue}top`]: `${top}px`,
             };
           },
-          insertPinned: (index?: Dynamic): Dynamic =>
+          insertPinned: (index: number): Dynamic =>
             (previews[index] ?? imageSizes[index]) != null,
           placeholderSrc: placeholderSrcValue,
         }).finally((): Dynamic => {
@@ -945,7 +945,7 @@ interface UploadReplacementImageDependencies {
 }
 
 /** 替换选中图片时运行：把用户选择的文件上传到作品目录，多选时统一改 src，单选时替换图片并记录撤销、推送实时模型；上传失败时提示。 */
-export async function uploadReplacementImage(deps: UploadReplacementImageDependencies, file?: Dynamic): Promise<Dynamic> {
+export async function uploadReplacementImage(deps: UploadReplacementImageDependencies, file: File): Promise<Dynamic> {
         let current: Dynamic = deps.selectionRef.current;
         if (!current || deps.readOnlyRef.current || current.name !== deps.rootName)
           return;
@@ -954,7 +954,7 @@ export async function uploadReplacementImage(deps: UploadReplacementImageDepende
         let currentDocState: Dynamic = (): Dynamic =>
             deps.modelRef.current.state(current.name) ?? docState,
           existingTids: Dynamic = current.tids.filter(
-            (tid?: Dynamic): Dynamic =>
+            (tid: number): Dynamic =>
               docState.model.element(tid) != null,
           );
         if (existingTids.length === 0) return;

@@ -202,9 +202,9 @@ function FastEditComposer({ host: host, parts: parts }: Dynamic): Dynamic {
         else if (input.type === "landed" && current.busy === null) {
           let touchedFile: Dynamic = input.paths
             .map(
-              (path?: Dynamic): Dynamic => path.replace(/^project\//, ""),
+              (path: string): Dynamic => path.replace(/^project\//, ""),
             )
-            .find((path?: Dynamic): Dynamic => path.endsWith(".dc.html"));
+            .find((path: string): Dynamic => path.endsWith(".dc.html"));
           touchedFile !== undefined && (current.lastTouched = touchedFile);
         }
       },

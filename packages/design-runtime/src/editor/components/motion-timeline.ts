@@ -1,10 +1,8 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../../ui-locale.ts';
-import type { Dynamic } from "../../runtime-types";
-import { Button } from "../../cds/button/button";
-import { Tooltip } from "../../cds/tooltip/tooltip";
-import { load_react } from "../../dependencies";
-import { toModuleNamespace } from "../../module-helpers";
+import { createElement as h, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactElement } from "react";
+import { Button } from "@minedesign/cds/button/button";
+import { Tooltip } from "@minedesign/cds/tooltip/tooltip";
 import { EditorIcon } from "../properties/primitives";
 import {
   dragSegment,
@@ -16,11 +14,6 @@ import {
   type TimelineSegmentValues,
 } from "./motion-timeline-layout";
 import type { MotionTimelineModel, MotionTimelineTrack } from "./motion-timeline-store";
-
-// 仓库不带 React 类型声明；与其余模块一样按 Dynamic 使用，元素用 createElement 创建
-let reactNamespace: Dynamic;
-const react = (): Dynamic => (reactNamespace ??= toModuleNamespace(load_react(), 1));
-const h: Dynamic = (...args: Dynamic[]) => react().createElement(...args);
 
 /** 拖动时离其他片段的边这么近（屏幕像素）就吸附过去。 */
 const SNAP_PX = 6;
@@ -35,19 +28,19 @@ const lengthOf = (track: MotionTimelineTrack) => segmentLength({ kind: track.kin
  * 编辑动效时的时间轴：当前组每段一行，色条位置即延迟、长度即时长；
  * 拖动色条改延迟、拖两端改时长，拖动顶部刻度停在任意时刻，播放时红色播放头随时间移动。
  */
-export function MotionTimeline({ model }: { model: MotionTimelineModel }): Dynamic {
+export function MotionTimeline({ model }: { model: MotionTimelineModel }): ReactElement {
   useUiLocale();
-  const modelRef = react().useRef(model);
+  const modelRef = useRef(model);
   modelRef.current = model;
   // 拖动期间冻结总长，色条不会因为总长变化而在指针下跳动
-  const [frozenTotal, setFrozenTotal] = react().useState(null) as [number | null, (v: number | null) => void];
-  const [now, setNow] = react().useState(0) as [number, (v: number) => void];
+  const [frozenTotal, setFrozenTotal] = useState<number | null>(null);
+  const [now, setNow] = useState(0);
   const total = frozenTotal ?? timelineTotal(model.tracks.map((t) => ({ delay: t.delay, length: lengthOf(t) })));
-  const totalRef = react().useRef(total);
+  const totalRef = useRef(total);
   totalRef.current = total;
 
   // 播放中让播放头随时间移动；播放结束后停止刷新
-  react().useEffect(() => {
+  useEffect(() => {
     if (model.playhead(performance.now()) === null) return;
     let frame = requestAnimationFrame(function tick(time: number) {
       setNow(time);
@@ -57,11 +50,11 @@ export function MotionTimeline({ model }: { model: MotionTimelineModel }): Dynam
   }, [model]);
   const playhead = model.pausedAt ?? model.playhead(now || performance.now());
 
-  const startDrag = (track: MotionTimelineTrack, mode: SegmentDragMode) => (event: PointerEvent) => {
+  const startDrag = (track: MotionTimelineTrack, mode: SegmentDragMode) => (event: ReactPointerEvent<HTMLElement>) => {
     if (model.readOnly || event.button !== 0) return;
     event.preventDefault();
     event.stopPropagation();
-    const lane = (event.currentTarget as HTMLElement).closest(".mdn-timeline-lane") as HTMLElement | null;
+    const lane = event.currentTarget.closest<HTMLElement>(".mdn-timeline-lane");
     if (!lane) return;
     const width = lane.getBoundingClientRect().width || 1;
     const frozen = totalRef.current;
@@ -88,7 +81,7 @@ export function MotionTimeline({ model }: { model: MotionTimelineModel }): Dynam
     window.addEventListener("pointercancel", up);
   };
 
-  const nudge = (track: MotionTimelineTrack) => (event: KeyboardEvent) => {
+  const nudge = (track: MotionTimelineTrack) => (event: ReactKeyboardEvent) => {
     if (model.readOnly || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return;
     event.preventDefault();
     event.stopPropagation();
@@ -97,11 +90,11 @@ export function MotionTimeline({ model }: { model: MotionTimelineModel }): Dynam
     model.change(track.id, dragSegment({ delay: track.delay, duration: track.duration }, "move", step, { cycles: cyclesOf(track) }), true);
   };
 
-  const startScrub = (event: PointerEvent) => {
+  const startScrub = (event: ReactPointerEvent<HTMLElement>) => {
     if (event.button !== 0) return;
     event.preventDefault();
-    const ruler = event.currentTarget as HTMLElement;
-    const at = (e: PointerEvent) => {
+    const ruler = event.currentTarget;
+    const at = (e: { clientX: number }) => {
       const box = ruler.getBoundingClientRect();
       const ratio = Math.min(1, Math.max(0, (e.clientX - box.left) / (box.width || 1)));
       modelRef.current.seek(Math.round(ratio * totalRef.current));
@@ -159,8 +152,11 @@ export function MotionTimeline({ model }: { model: MotionTimelineModel }): Dynam
   return h("div", { className: "mdn-timeline", "data-testid": "dc-motion-timeline" },
     h("div", { className: "mdn-timeline-head" },
       h("span", { className: "mdn-timeline-title" }, model.groupName),
-      h(Tooltip, { content: info, multiline: true },
-        h("span", { tabIndex: 0, role: "img", "aria-label": info, className: "mdn-motion-info" }, h(EditorIcon, { name: "Info", size: 14 }))),
+      h(Tooltip, {
+        content: info,
+        multiline: true,
+        children: h("span", { tabIndex: 0, role: "img", "aria-label": info, className: "mdn-motion-info" }, h(EditorIcon, { name: "Info", size: 14 })),
+      }),
       h("span", { className: "mdn-timeline-spacer" }),
       h(Button, {
         variant: "ghost", size: "sm", iconOnly: true, icon: "Check",

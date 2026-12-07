@@ -13,11 +13,11 @@ import { CONVERTING_MARKER_KEY } from "../model/migration-markers";
 import { storageCatalogFromManifest } from "../model/storage";
 import { META_DOCUMENT_ID, SYSTEM_COLLECTION, SYSTEM_META_DOCUMENT_PATH } from "../model/stored-file-codec";
 
-var OLDER_SINGLE_FILE_COPY_MESSAGE: string;
-var SINGLE_FILE_MIGRATION_BACKUP_PATH: string;
-var SINGLE_FILE_REPLACEMENT_CHARACTER: string;
-var SINGLE_FILE_SYNTHETIC_META_FIELD: string;
-var SINGLE_FILE_MIGRATION_PUBLISH_SPACING_MS: number;
+const OLDER_SINGLE_FILE_COPY_MESSAGE: string = "An older copy of this design system was saved over the current one, and that older copy is what you see. Before editing, ask the agent to compare the two and keep the one you want.";
+const SINGLE_FILE_MIGRATION_BACKUP_PATH: string = "project/design-system.before-files.json";
+const SINGLE_FILE_REPLACEMENT_CHARACTER: string = String.fromCharCode(65533);
+const SINGLE_FILE_SYNTHETIC_META_FIELD: string = "singleFile";
+const SINGLE_FILE_MIGRATION_PUBLISH_SPACING_MS: number = 3000;
 function parseSingleFileDesignSystem(text: string) {
   let parsed = parseDesignSystemEnvelope(text);
   if (typeof parsed === "string") {
@@ -592,15 +592,3 @@ export {
   SINGLE_FILE_REPLACEMENT_CHARACTER,
   SINGLE_FILE_SYNTHETIC_META_FIELD,
 };
-export function installFilesSingleFileMigration(): () => void {
-  return () => {
-    OLDER_SINGLE_FILE_COPY_MESSAGE =
-      // MineDesign: user-facing copy calls the agent "the agent", not Claude.
-      "An older copy of this design system was saved over the current one, and that older copy is what you see. Before editing, ask the agent to compare the two and keep the one you want.";
-    SINGLE_FILE_MIGRATION_BACKUP_PATH =
-      "project/design-system.before-files.json";
-    SINGLE_FILE_REPLACEMENT_CHARACTER = String.fromCharCode(65533);
-    SINGLE_FILE_SYNTHETIC_META_FIELD = "singleFile";
-    SINGLE_FILE_MIGRATION_PUBLISH_SPACING_MS = 3000;
-  };
-}

@@ -10,16 +10,23 @@ import { assetDownloadBlockedReason } from "./asset-details";
 import { useDownloadsWithheld } from "./download-permission";
 import { assetGroupDisplayName } from "./view-model";
 import { toModuleNamespace } from "../module-helpers";
-import { ContextMenu } from "../ui/context-menu";
-import { Menu } from "../ui/menu";
+import { ContextMenu } from "@minedesign/cds/menu/context-menu";
+import { PopupScrim } from "../ui/property-popover";
+import { MenuMenuAssignValue as Menu } from "@minedesign/cds/menu/menu";
 
-var jsxAssetActions: typeof import("react/jsx-runtime");
-var NEW_ASSET_GROUP_SENTINEL: symbol;
-var SINGLE_FILE_ACTION_REASON: string;
-var assetActionDisabledProps: (reason: string | undefined) => {
+const jsxAssetActions: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const NEW_ASSET_GROUP_SENTINEL: symbol = Symbol("new-asset-group");
+const SINGLE_FILE_ACTION_REASON: string = "Works on one file at a time";
+const assetActionDisabledProps: (reason: string | undefined) => {
   disabled: boolean;
   disabledReason: string | null;
-};
+} = (reason: string | undefined) => ({
+  disabled: reason !== undefined,
+  disabledReason: reason ?? null,
+});
 function AssetContextMenu({
   at: at2,
   anchor: anchor,
@@ -52,6 +59,7 @@ function AssetContextMenu({
       onClose={onClose}
       title={selectionTitle}
       className={"min-w-[12rem]"}
+      Scrim={PopupScrim}
     >
       {[<Menu.Item
           icon={"Expand"}
@@ -153,17 +161,3 @@ export {
   NEW_ASSET_GROUP_SENTINEL,
   get_SINGLE_FILE_ACTION_REASON,
 };
-export function installEditorAssetContextMenu(): () => void {
-  return () => {
-    jsxAssetActions = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    NEW_ASSET_GROUP_SENTINEL = Symbol("new-asset-group");
-    SINGLE_FILE_ACTION_REASON = "Works on one file at a time";
-    assetActionDisabledProps = (reason: string | undefined) => ({
-      disabled: reason !== undefined,
-      disabledReason: reason ?? null,
-    });
-  };
-}

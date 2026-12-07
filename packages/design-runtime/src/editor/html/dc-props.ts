@@ -5,10 +5,41 @@ import {
 import { findHtmlTagEnd, parseDcHtmlDocument, TextXDcValue } from "./dc-document";
 import { escapeHtmlAttributeValue } from "./escaping";
 
-var HtmlDcPropsAmpLtGtConfig: Dynamic;
-var windows1252ControlChars: Dynamic;
-var HtmlDcPropsItems: Dynamic;
-function decodeHtmlEntities(text?: Dynamic): Dynamic {
+const HtmlDcPropsAmpLtGtConfig: Dynamic = {
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+};
+const windows1252ControlChars: Dynamic = "\u20AC\x81\u201A\u0192\u201E\u2026\u2020\u2021\u02C6\u2030\u0160\u2039\u0152\x8D\u017D\x8F\x90\u2018\u2019\u201C\u201D\u2022\u2013\u2014\u02DC\u2122\u0161\u203A\u0153\x9D\u017E\u0178";
+const HtmlDcPropsItems: Dynamic = [
+  {
+    re: /<!doctype/i,
+    label: "<!DOCTYPE",
+  },
+  {
+    re: /<html[\s>]/i,
+    label: "<html>",
+  },
+  {
+    re: /<head[\s>]/i,
+    label: "<head>",
+  },
+  {
+    re: /<body[\s>]/i,
+    label: "<body>",
+  },
+  {
+    re: /<\/?x-dc[\s>]/i,
+    label: "<x-dc>",
+  },
+  {
+    re: /data-dc-script/i,
+    label: "data-dc-script",
+  },
+];
+function decodeHtmlEntities(text: string): Dynamic {
   return text.replace(
     /&(amp|lt|gt|quot|apos|#[0-9]+|#[xX][0-9a-fA-F]+);/g,
     (entity?: Dynamic, entityBody?: Dynamic): Dynamic => {
@@ -102,42 +133,3 @@ export {
   setDcScript,
   windows1252ControlChars,
 };
-export function installEditorHtmlDcProps(): () => void {
-  return () => {
-    HtmlDcPropsAmpLtGtConfig = {
-      amp: "&",
-      lt: "<",
-      gt: ">",
-      quot: '"',
-      apos: "'",
-    };
-    windows1252ControlChars =
-      "\u20AC\x81\u201A\u0192\u201E\u2026\u2020\u2021\u02C6\u2030\u0160\u2039\u0152\x8D\u017D\x8F\x90\u2018\u2019\u201C\u201D\u2022\u2013\u2014\u02DC\u2122\u0161\u203A\u0153\x9D\u017E\u0178";
-    HtmlDcPropsItems = [
-      {
-        re: /<!doctype/i,
-        label: "<!DOCTYPE",
-      },
-      {
-        re: /<html[\s>]/i,
-        label: "<html>",
-      },
-      {
-        re: /<head[\s>]/i,
-        label: "<head>",
-      },
-      {
-        re: /<body[\s>]/i,
-        label: "<body>",
-      },
-      {
-        re: /<\/?x-dc[\s>]/i,
-        label: "<x-dc>",
-      },
-      {
-        re: /data-dc-script/i,
-        label: "data-dc-script",
-      },
-    ];
-  };
-}

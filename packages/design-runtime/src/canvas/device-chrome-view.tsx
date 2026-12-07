@@ -1,6 +1,6 @@
 import { uiMessage } from "@minedesign/contracts/ui-messages";
 import { useUiLocale } from "../ui-locale";
-import { jsx_Gn } from "../assets/image-placement";
+import { jsx_Gn } from "./image-placement";
 import type { DeviceChromeLayout } from "./device-chrome-layout";
 
 const finishes = {

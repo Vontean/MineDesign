@@ -1,5 +1,4 @@
-import { beforeAll, expect, it } from 'vitest';
-import { installPreviewComponentImports } from './component-imports';
+import { expect, it } from 'vitest';
 import {
   findHtmlTags,
   getHtmlAttribute,
@@ -8,8 +7,6 @@ import {
   scanHtmlTagEnd,
   scanHtmlTags,
 } from './html-scanner';
-
-beforeAll(() => installPreviewComponentImports()());
 
 it('标签名统一小写，结束标签、声明的名称为空', () => {
   const html = '<!doctype html><DIV id=a></div>';

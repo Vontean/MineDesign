@@ -23,14 +23,73 @@ import { PropertyPopup } from "./property-popover";
 import { FieldButton, PropertyRow } from "./property-row";
 import { ColorChip, ColorTextPropertyRow, NumberPropertyRow } from "./property-rows";
 
-var reactPropertyPopoverControls: ReactNamespace;
-var jsxPropertyPopoverControls: JsxNamespace;
-var jsxPropertyPopoverActions: JsxNamespace;
-var reactdC: ReactNamespace;
-var jsxcC: JsxNamespace;
-var PropertyPopoverTrigger: React.ForwardRefExoticComponent<
+const reactPropertyPopoverControls: ReactNamespace = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxPropertyPopoverControls: JsxNamespace = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const jsxPropertyPopoverActions: JsxNamespace = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const reactdC: ReactNamespace = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxcC: JsxNamespace = toModuleNamespace(loadJsxNamespace(), 1);
+const PropertyPopoverTrigger: React.ForwardRefExoticComponent<
   PropertyPopoverTriggerProps & React.RefAttributes<HTMLButtonElement>
->;
+> = reactdC.forwardRef(function (
+  {
+    label: label,
+    color: color,
+    text: text,
+    open: open,
+    onClick: onClick,
+    disabled: disabled,
+    ...props
+  }: PropertyPopoverTriggerProps,
+  forwardedRef: React.ForwardedRef<HTMLButtonElement>,
+) {
+  let memo = reactdC.useMemo(
+    () =>
+      typeof color === "string"
+        ? parseCssColorToHsva(color)
+        : undefined,
+    [color],
+  );
+  return (
+    <FieldButton
+      {...(open !== undefined
+        ? {
+            "aria-haspopup": "dialog",
+            "aria-expanded": open,
+          }
+        : undefined)}
+      {...props}
+      ref={forwardedRef}
+      aria-label={((label) + (": ")) + (text)}
+      disabled={disabled}
+      onClick={onClick}
+      chip={
+        color !== undefined ? (
+          <ColorChip
+            hex={memo ? hsvaToHexColor(memo) : null}
+            alpha={(memo?.a ?? 1) * 100}
+          />
+        ) : undefined
+      }
+      caption={
+        memo !== undefined ? Math.round(memo.a * 100) + "%" : undefined
+      }
+    >
+      {text}
+    </FieldButton>
+  );
+});
 function PropertyPopoverPanel({
   title: title,
   onClose: onClose,
@@ -262,72 +321,3 @@ export {
   RemovePropertyButton,
   ShadowPropertyEditor,
 };
-export function installUiPropertyPopoverControls(): () => void {
-  return () => {
-    reactPropertyPopoverControls = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxPropertyPopoverControls = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    jsxPropertyPopoverActions = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    reactdC = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxcC = toModuleNamespace(loadJsxNamespace(), 1);
-    PropertyPopoverTrigger = reactdC.forwardRef(function (
-      {
-        label: label,
-        color: color,
-        text: text,
-        open: open,
-        onClick: onClick,
-        disabled: disabled,
-        ...props
-      }: PropertyPopoverTriggerProps,
-      forwardedRef: React.ForwardedRef<HTMLButtonElement>,
-    ) {
-      let memo = reactdC.useMemo(
-        () =>
-          typeof color === "string"
-            ? parseCssColorToHsva(color)
-            : undefined,
-        [color],
-      );
-      return (
-        <FieldButton
-          {...(open !== undefined
-            ? {
-                "aria-haspopup": "dialog",
-                "aria-expanded": open,
-              }
-            : undefined)}
-          {...props}
-          ref={forwardedRef}
-          aria-label={((label) + (": ")) + (text)}
-          disabled={disabled}
-          onClick={onClick}
-          chip={
-            color !== undefined ? (
-              <ColorChip
-                hex={memo ? hsvaToHexColor(memo) : null}
-                alpha={(memo?.a ?? 1) * 100}
-              />
-            ) : undefined
-          }
-          caption={
-            memo !== undefined ? Math.round(memo.a * 100) + "%" : undefined
-          }
-        >
-          {text}
-        </FieldButton>
-      );
-    });
-  };
-}

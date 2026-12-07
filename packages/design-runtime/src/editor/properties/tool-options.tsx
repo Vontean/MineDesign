@@ -1,21 +1,23 @@
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
-import { Icon } from "../../cds/components/icon";
-import { initializeCdsIndex } from "../../cds/index";
-import { load_react } from "../../dependencies";
-import { PropertiesTooltipColorGradientConfig, reactForToolSegmentOption } from "./tooltip";
-import { toModuleNamespace } from "../../module-helpers";
+import type * as React from "react";
+import { Icon } from "@minedesign/cds/components/icon";
+import { PropertiesTooltipColorGradientConfig, type PropertiesTooltipIcon } from "./tooltip";
+import * as reactForToolSegmentOption from "react";
 
-var reactPropertiesToolOptions: Dynamic;
-var reactForUseNumericScrub: Dynamic;
+/** 分段控件里的一个选项。 */
+export interface SegmentedToolOption {
+  value: string;
+  tooltip?: React.ReactNode;
+  disabled?: boolean;
+  icon?: string;
+  label?: React.ReactNode;
+}
+
 function toolSegmentOption(
-  optionValue?: Dynamic,
-  tooltipText?: Dynamic,
-  isDisabled?: Dynamic,
-): Dynamic {
-  let baseOption: Dynamic = {
+  optionValue: string,
+  tooltipText?: React.ReactNode,
+  isDisabled?: boolean,
+): SegmentedToolOption {
+  let baseOption: SegmentedToolOption = {
     value: optionValue,
     tooltip: tooltipText,
     ...(isDisabled !== undefined
@@ -29,7 +31,7 @@ function toolSegmentOption(
       ...baseOption,
       icon: "Image",
     };
-  let optionIcon: Dynamic = PropertiesTooltipColorGradientConfig[optionValue];
+  let optionIcon = PropertiesTooltipColorGradientConfig[optionValue];
   return optionIcon === undefined
     ? {
         ...baseOption,
@@ -56,11 +58,18 @@ function toolSegmentOption(
         ),
       };
 }
+
+interface PropertyOptionIconProps {
+  /** 图标名或自绘图标描述；非字符串时原样交给 Icon 的 customIcon。 */
+  icon: string | PropertiesTooltipIcon;
+  className?: string;
+}
+
 function PropertyOptionIcon({
   icon: icon,
   className: className,
-}: Dynamic): Dynamic {
-  let iconClassName: Dynamic = className ?? "shrink-0";
+}: PropertyOptionIconProps) {
+  let iconClassName = className ?? "shrink-0";
   return typeof icon == "string"
     ? (0, reactForToolSegmentOption.createElement)(Icon, {
         name: icon,
@@ -75,20 +84,5 @@ function PropertyOptionIcon({
 }
 export {
   PropertyOptionIcon,
-  reactPropertiesToolOptions,
-  reactForUseNumericScrub,
   toolSegmentOption,
 };
-export function installEditorPropertiesToolOptions(): () => void {
-  return () => {
-    reactPropertiesToolOptions = toModuleNamespace(
-      load_react(),
-      1,
-    );
-    initializeCdsIndex();
-    reactForUseNumericScrub = toModuleNamespace(
-      load_react(),
-      1,
-    );
-  };
-}

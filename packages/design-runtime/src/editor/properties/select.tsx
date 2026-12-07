@@ -1,23 +1,87 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
-import { TextInput } from "../../cds/components/text-input";
-import { MenuMenuAssignValue } from "../../cds/menu/menu";
-import { load_react_jsx_runtime } from "../../dependencies";
+import type * as React from "react";
+import { TextInput } from "@minedesign/cds/components/text-input";
+import { MenuMenuAssignValue } from "@minedesign/cds/menu/menu";
 import { joinClassNames } from "../chrome/overlay-state";
 import { PickerListHeader } from "../color/picker-primitives";
-import { reactPropertiesNumericInput } from "./numeric-input";
-import { pickerSelectRowClassName, jsxPropertiesPickerSearch, pickerSearchInitialIndex, PropertiesPickerSearchMdLgConfig } from "./picker-search";
+import { pickerSelectRowClassName, pickerSearchInitialIndex, PickerSearchInput, PropertiesPickerSearchMdLgConfig } from "./picker-search";
 import { EditorIcon } from "./primitives";
 import { useTouchToolbar } from "../toolbar/layout";
-import { toModuleNamespace } from "../../module-helpers";
+import * as reactPropertiesNumericInput from "react";
+import * as jsxPropertiesPickerSearch from "react/jsx-runtime";
 
-var jsxPropertiesSelect: Dynamic;
-var PropertiesSelectOnKeyDownCaptureConfig: Dynamic;
-var PropertiesSelectMin: Dynamic;
+/** 下拉选择的一项；label 同时用于搜索与显示。 */
+export interface PropertySelectOption {
+  value: string;
+  label: string;
+  icon?: React.ReactNode | string;
+  disabled?: boolean;
+  title?: string;
+  hint?: string;
+  group?: string;
+  subgroup?: string;
+  separatorBefore?: boolean;
+  labelStyle?: React.CSSProperties;
+}
+
+interface SelectKeyEvent extends React.KeyboardEvent<HTMLElement> {
+  preventBaseUIHandler(): void;
+}
+
+const PropertiesSelectOnKeyDownCaptureConfig = {
+  onKeyDownCapture: (event: React.KeyboardEvent<HTMLElement>): void => {
+    let radioElement =
+      event.target instanceof HTMLElement
+        ? event.target.closest('[role="radio"]')
+        : null;
+    if (radioElement)
+      if (
+        event.key === "ArrowRight" ||
+        event.key === "ArrowLeft" ||
+        event.key === "ArrowDown" ||
+        event.key === "ArrowUp"
+      ) {
+        event.preventDefault();
+        event.stopPropagation();
+        let items = [
+            ...(radioElement
+              .closest('[role="radiogroup"]')
+              ?.querySelectorAll('[role="radio"]') ?? []),
+          ],
+          stepDirection =
+            event.key === "ArrowRight" || event.key === "ArrowDown"
+              ? 1
+              : -1;
+        (items[
+          (items.indexOf(radioElement) + stepDirection + items.length) % items.length
+        ] as HTMLElement | undefined)?.focus();
+      } else
+        event.key === "Enter" &&
+          (event.preventDefault(), event.stopPropagation(), (radioElement as HTMLElement).click());
+  },
+};
+const PropertiesSelectMin = (
+  valueToClamp: number,
+  minimum: number,
+  maximum: number,
+): number => Math.min(maximum, Math.max(minimum, valueToClamp));
+
+interface PropertyPickerRowProps {
+  disabledReason?: string;
+  className?: string | ((state: unknown) => string);
+  rowSize?: "md" | "lg";
+  hint?: string;
+  children?: React.ReactNode;
+  checked?: boolean;
+  checkedRole?: "checkbox" | "radio";
+  label?: string;
+  icon?: React.ReactNode;
+  disabled?: boolean;
+  title?: string;
+  onClick?: () => void;
+}
+
 function PropertyPickerRow({
   disabledReason: disabledReason,
   className: className,
@@ -25,10 +89,10 @@ function PropertyPickerRow({
   hint: hint,
   children: children,
   ...props
-}: Dynamic): Dynamic {
+}: PropertyPickerRowProps) {
   useUiLocale();
-  let sizeClassName: Dynamic = PropertiesPickerSearchMdLgConfig[rowSize],
-    rowContent: Dynamic =
+  let sizeClassName = PropertiesPickerSearchMdLgConfig[rowSize],
+    rowContent =
       hint !== undefined && hint !== "" ? (
         <span className={"flex min-w-0 flex-1 items-center gap-1.5"}>
           <span className={"min-w-0 truncate"}>{children}</span>
@@ -37,12 +101,12 @@ function PropertyPickerRow({
       ) : (
         children
       ),
-    itemClassName: Dynamic =
+    itemClassName =
       typeof className == "function"
-        ? (state?: Dynamic): Dynamic =>
+        ? (state: unknown): string =>
             joinClassNames(sizeClassName, className(state))
         : joinClassNames(sizeClassName, className),
-    hasDisabledReason: Dynamic = disabledReason !== undefined && disabledReason !== "";
+    hasDisabledReason = disabledReason !== undefined && disabledReason !== "";
   return (
     <MenuMenuAssignValue.Item
       {...props}
@@ -54,6 +118,28 @@ function PropertyPickerRow({
     </MenuMenuAssignValue.Item>
   );
 }
+
+export interface PropertySelectProps {
+  items: readonly PropertySelectOption[];
+  value?: string | null;
+  onChange: (value: string) => void;
+  "aria-label"?: string;
+  placeholder?: string;
+  hint?: string;
+  icon?: React.ReactNode;
+  compact?: boolean;
+  disabled?: boolean;
+  title?: string;
+  align?: "start" | "end";
+  popupAttrs?: Record<string, unknown>;
+  defaultOpen?: boolean;
+  searchable?: boolean;
+  searchLabel?: string;
+  onOpenChange?: (open: boolean) => void;
+  className?: string;
+  "data-testid"?: string;
+}
+
 function PropertySelect({
   items: items,
   value: selectedValue,
@@ -73,37 +159,40 @@ function PropertySelect({
   onOpenChange: onOpenChange,
   className: className,
   "data-testid": dataTestid,
-}: Dynamic): Dynamic {
+}: PropertySelectProps) {
   useUiLocale();
-  let selectedItem: Dynamic =
+  let selectedItem: PropertySelectOption | undefined =
       selectedValue === null
         ? undefined
-        : items.find((item?: Dynamic): Dynamic => item.value === selectedValue),
-    displayIcon: Dynamic = selectedItem?.icon ?? icon,
-    hasIcons: Dynamic = items.some(
-      (item?: Dynamic): Dynamic => item.icon != null,
+        : items.find((item) => item.value === selectedValue),
+    displayIcon: React.ReactNode | string = selectedItem?.icon ?? icon,
+    hasIcons: boolean = items.some(
+      (item) => item.icon != null,
     ),
-    selectedLabel: Dynamic =
+    selectedLabel: string | undefined =
       selectedItem?.label ??
       placeholder ??
       (selectedValue !== null && selectedValue !== "" ? String(selectedValue) : undefined),
-    triggerText: Dynamic = selectedLabel ?? hint ?? "",
-    [searchText, setSearchText]: Dynamic = (0,
-    reactPropertiesNumericInput.useState)(""),
-    searchInputRef: Dynamic = (0, reactPropertiesNumericInput.useRef)(null),
-    isTouchToolbar: Dynamic = useTouchToolbar(),
-    normalizedQuery: Dynamic = searchable ? searchText.trim().toLowerCase() : "",
-    visibleItems: Dynamic =
+    triggerText: string = selectedLabel ?? hint ?? "",
+    [searchText, setSearchText] = (0,
+    reactPropertiesNumericInput.useState)("") as [
+    string,
+    React.Dispatch<React.SetStateAction<string>>,
+  ],
+    searchInputRef = (0, reactPropertiesNumericInput.useRef)(null) as React.MutableRefObject<HTMLInputElement | null>,
+    isTouchToolbar: boolean = useTouchToolbar(),
+    normalizedQuery: string = searchable ? searchText.trim().toLowerCase() : "",
+    visibleItems: readonly PropertySelectOption[] =
       normalizedQuery === ""
         ? items
         : items.filter(
-            (item?: Dynamic): Dynamic =>
+            (item) =>
               item.label.toLowerCase().includes(normalizedQuery),
           ),
-    queryMenuItems: Dynamic = (
-      menuElement?: Dynamic,
-      includeDisabled: Dynamic = false,
-    ): Dynamic =>
+    queryMenuItems = (
+      menuElement: Element,
+      includeDisabled: boolean = false,
+    ): HTMLElement[] =>
       Array.from(
         menuElement
           .closest('[role="menu"]')
@@ -111,12 +200,12 @@ function PropertySelect({
             '[role^="menuitem"]' +
               (includeDisabled ? "" : ':not([aria-disabled="true"])'),
           ) ?? [],
-      ),
-    handleTypeToSearch: Dynamic = (event?: Dynamic): Dynamic => {
-      let searchInput: Dynamic = searchInputRef.current,
-        isAltGraph: Dynamic = event.getModifierState("AltGraph");
+      ) as HTMLElement[],
+    handleTypeToSearch = (event: SelectKeyEvent): void => {
+      let searchInput = searchInputRef.current,
+        isAltGraph = event.getModifierState("AltGraph");
       !searchInput ||
-        event.target.closest("input") ||
+        (event.target as Element).closest("input") ||
         event.nativeEvent.isComposing ||
         event.keyCode === 229 ||
         event.key.length !== 1 ||
@@ -131,8 +220,8 @@ function PropertySelect({
         }),
         setSearchText(searchInput.value + event.key));
     },
-    handleMouseDown: Dynamic = (event?: Dynamic): Dynamic => {
-      let target: Dynamic = event.target;
+    handleMouseDown = (event: React.MouseEvent<HTMLElement>): void => {
+      let target = event.target as HTMLElement;
       target instanceof
         (target.ownerDocument.defaultView ?? window).HTMLInputElement ||
         target === event.currentTarget ||
@@ -144,7 +233,7 @@ function PropertySelect({
     <MenuMenuAssignValue.Root
       disabled={isDisabled}
       defaultOpen={defaultOpen}
-      onOpenChange={(isOpen?: Dynamic): Dynamic => {
+      onOpenChange={(isOpen: boolean): void => {
         isOpen || setSearchText("");
         onOpenChange?.(isOpen);
       }}
@@ -219,19 +308,19 @@ function PropertySelect({
                   <TextInput
                     ref={searchInputRef}
                     value={searchText}
-                    onChange={(event?: Dynamic): Dynamic =>
+                    onChange={(event: React.ChangeEvent<HTMLInputElement>): void =>
                       setSearchText(event.target.value)
                     }
-                    onKeyDown={(event?: Dynamic): Dynamic => {
+                    onKeyDown={(event: React.KeyboardEvent<HTMLInputElement>): void => {
                       if (event.nativeEvent.isComposing) {
                         event.stopPropagation();
                         return;
                       }
-                      let itemElements: Dynamic = queryMenuItems(
+                      let itemElements = queryMenuItems(
                           event.currentTarget,
                           true,
                         ),
-                        edgeItem: Dynamic =
+                        edgeItem =
                           event.key === "ArrowDown"
                             ? itemElements[0]
                             : event.key === "ArrowUp"
@@ -248,11 +337,11 @@ function PropertySelect({
                                 normalizedQuery,
                                 visibleItems
                                   .filter(
-                                    (item?: Dynamic): Dynamic =>
+                                    (item) =>
                                       item.disabled !== true,
                                   )
                                   .map(
-                                    (item?: Dynamic): Dynamic => item.label,
+                                    (item) => item.label,
                                   ),
                               )
                             ]?.click();
@@ -274,7 +363,7 @@ function PropertySelect({
                     autoComplete={"off"}
                     spellCheck={false}
                     clearable={true}
-                    onClear={(): Dynamic => setSearchText("")}
+                    onClear={(): void => setSearchText("")}
                     autoFocus={!isTouchToolbar}
                     tabIndex={isTouchToolbar ? -1 : undefined}
                     data-kit={"list-search"}
@@ -287,11 +376,11 @@ function PropertySelect({
       >
         {groupPickerRows(visibleItems).map(
           (
-            groupItems?: Dynamic,
-            groupIndex?: Dynamic,
-            groups?: Dynamic,
-          ): Dynamic => {
-            let { group: groupName, subgroup: subgroupName }: Dynamic = groupItems[0];
+            groupItems,
+            groupIndex,
+            groups,
+          ) => {
+            let { group: groupName, subgroup: subgroupName } = groupItems[0];
             return (() => {
               const GroupFragment =
                 reactPropertiesNumericInput.Fragment;
@@ -311,7 +400,7 @@ function PropertySelect({
                   >
                     {subgroupName !== undefined ? (<PickerListHeader text={subgroupName} />) : (null)}
                     {groupItems.map(
-                      (item?: Dynamic): Dynamic =>
+                      (item) =>
                         (() => {
                           const _Component =
                             reactPropertiesNumericInput.Fragment;
@@ -336,7 +425,7 @@ function PropertySelect({
                                     ? "lg"
                                     : "md"
                                 }
-                                onClick={(): Dynamic => {
+                                onClick={(): void => {
                                   item.value !== selectedValue &&
                                     onChange(item.value);
                                 }}
@@ -376,10 +465,11 @@ function PropertySelect({
     </MenuMenuAssignValue.Root>
   );
 }
-function groupPickerRows(rows?: Dynamic): Dynamic {
-  let items: Dynamic = [];
-  for (let row of rows as Dynamic) {
-    let previousGroup: Dynamic = items[items.length - 1];
+/** 按 group/subgroup 把相邻选项分组，保持原有顺序。 */
+function groupPickerRows(rows: readonly PropertySelectOption[]): PropertySelectOption[][] {
+  let items: PropertySelectOption[][] = [];
+  for (let row of rows) {
+    let previousGroup = items[items.length - 1];
     previousGroup !== undefined &&
     previousGroup[0].group === row.group &&
     previousGroup[0].subgroup === row.subgroup
@@ -390,54 +480,8 @@ function groupPickerRows(rows?: Dynamic): Dynamic {
 }
 export {
   groupPickerRows,
-  jsxPropertiesSelect,
   PropertiesSelectMin,
   PropertiesSelectOnKeyDownCaptureConfig,
   PropertyPickerRow,
   PropertySelect,
 };
-export function installEditorPropertiesSelect(): () => void {
-  return () => {
-    jsxPropertiesSelect = toModuleNamespace(
-      load_react_jsx_runtime(),
-      1,
-    );
-    PropertiesSelectOnKeyDownCaptureConfig = {
-      onKeyDownCapture: (event?: Dynamic): Dynamic => {
-        let radioElement: Dynamic =
-          event.target instanceof HTMLElement
-            ? event.target.closest('[role="radio"]')
-            : null;
-        if (radioElement)
-          if (
-            event.key === "ArrowRight" ||
-            event.key === "ArrowLeft" ||
-            event.key === "ArrowDown" ||
-            event.key === "ArrowUp"
-          ) {
-            event.preventDefault();
-            event.stopPropagation();
-            let items: Dynamic = [
-                ...(radioElement
-                  .closest('[role="radiogroup"]')
-                  ?.querySelectorAll('[role="radio"]') ?? []),
-              ],
-              stepDirection: Dynamic =
-                event.key === "ArrowRight" || event.key === "ArrowDown"
-                  ? 1
-                  : -1;
-            items[
-              (items.indexOf(radioElement) + stepDirection + items.length) % items.length
-            ]?.focus();
-          } else
-            event.key === "Enter" &&
-              (event.preventDefault(), event.stopPropagation(), radioElement.click());
-      },
-    };
-    PropertiesSelectMin = (
-      valueToClamp?: Dynamic,
-      minimum?: Dynamic,
-      maximum?: Dynamic,
-    ): Dynamic => Math.min(maximum, Math.max(minimum, valueToClamp));
-  };
-}

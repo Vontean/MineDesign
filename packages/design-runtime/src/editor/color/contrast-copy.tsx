@@ -3,7 +3,7 @@ import { uiMessage } from '@minedesign/contracts/ui-messages';
 import {
   type Dynamic,
 } from "../../runtime-types";
-import { initializeCdsIndex } from "../../cds/index";
+import { initializeCdsIndex } from "@minedesign/cds/index";
 import { load_react } from "../../dependencies";
 import { toModuleNamespace } from "../../module-helpers";
 
@@ -46,7 +46,7 @@ function invalidNumericValueMessage(
     "."
   );
 }
-function additionalPassingGroundsMessage(count?: Dynamic): Dynamic {
+function additionalPassingGroundsMessage(count: number): Dynamic {
   return count > 0
     ? "; " +
         String(count) +

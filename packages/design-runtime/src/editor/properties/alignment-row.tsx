@@ -1,25 +1,40 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../../ui-locale.ts';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
-import { Button } from "../../cds/button/button";
-import { ButtonGroup } from "../../cds/button/group";
-import { cn } from "../../cds/theme/class-names";
+import { Button } from "@minedesign/cds/button/button";
+import { ButtonGroup } from "@minedesign/cds/button/group";
+import { cn } from "@minedesign/cds/theme/class-names";
 import { classifyStyleValue } from "../css/values";
 import { PropertyCssEnumRow, PropertyCssTextRow, propertyOptionLabel } from "./css-value-row";
 import { inspectorFieldDisplay } from "./inherited-field";
-import { PropertyRow } from "./row";
+import { PropertyRow, type PropertyRowProps } from "./row";
+import type { InheritedField } from "./inherited-field";
 import { PropertySegments } from "./segments";
 import { PropertiesSizingRowFlexStartStartCenterConfig, alignItemsIcons as PropertiesSizingRowAlignIcons } from "./sizing-row";
-import { TextAlignCenterValue, TextAlignJustifyValue, TextAlignLeftValue, TextAlignRightValue } from "./tooltip";
+import { TextAlignCenterValue, TextAlignJustifyValue, TextAlignLeftValue, TextAlignRightValue, type PropertiesTooltipIcon } from "./tooltip";
 import { PropertiesTransformRowRowColumnRowReverseConfig } from "./transform-row";
-import { TypographyFontCatalogItems, GOOGLE_FONT_CATALOG as TypographyFontCatalogWebFonts } from "../typography/font-catalog";
+import { TypographyFontCatalogItems, GOOGLE_FONT_CATALOG as TypographyFontCatalogWebFonts } from "../../fonts/font-catalog";
 
-var PropertiesAlignmentRowSansSerifMonoConfig: Dynamic;
-var PropertiesAlignmentRowCache: Dynamic;
-function alignmentOptionIcon(propertyName?: Dynamic, optionValue?: Dynamic): Dynamic {
+const PropertiesAlignmentRowSansSerifMonoConfig: Record<string, string> = {
+  sans: "sans-serif",
+  serif: "serif",
+  mono: "monospace",
+};
+
+export interface AlignmentRowState extends InheritedField {
+  prop: string;
+  companionMixed?: boolean;
+  companionValue?: string | null;
+  companionFallback?: string | null;
+  flexDirection?: string;
+  spec?: {
+    options?: string[];
+    defaultValue?: string;
+  };
+}
+
+var PropertiesAlignmentRowCache: Map<string, { family: string; generic?: string }>;
+/** 属性值对应的对齐/文字装饰图标。 */
+function alignmentOptionIcon(propertyName: string, optionValue: string): string | PropertiesTooltipIcon | undefined {
   if (propertyName === "text-align")
     return (
       {
@@ -27,7 +42,7 @@ function alignmentOptionIcon(propertyName?: Dynamic, optionValue?: Dynamic): Dyn
         center: TextAlignCenterValue,
         right: TextAlignRightValue,
         justify: TextAlignJustifyValue,
-      } as Dynamic
+      } as Record<string, string>
     )[optionValue];
   if (
     propertyName === "justify-content" ||
@@ -41,14 +56,24 @@ function alignmentOptionIcon(propertyName?: Dynamic, optionValue?: Dynamic): Dyn
   if (propertyName === "align-items" || propertyName === "align-self")
     return PropertiesSizingRowAlignIcons[optionValue];
 }
+interface AlignmentShell extends Omit<PropertyRowProps, "label"> {
+  "data-testid"?: string;
+}
+
+interface AlignmentRowProps {
+  state: AlignmentRowState;
+  onCommit(prop: string, value: unknown): void;
+  shell: AlignmentShell;
+}
+
 function PropertyAlignmentRow({
   state: state,
   onCommit: onCommit,
   shell: shell,
-}: Dynamic): Dynamic {
+}: AlignmentRowProps) {
   useUiLocale();
   if (
-    classifyStyleValue(state.value).kind !== "literal" &&
+    classifyStyleValue(state.value as string).kind !== "literal" &&
     (state.value ?? "").trim()
   )
     return (
@@ -58,37 +83,37 @@ function PropertyAlignmentRow({
         shell={shell}
       />
     );
-  let value: Dynamic = state.companionMixed ?? false,
-    companionValueText: Dynamic = (state.companionValue ?? "").trim(),
-    literalCompanionValue: Dynamic =
+  let value = state.companionMixed ?? false,
+    companionValueText = (state.companionValue ?? "").trim(),
+    literalCompanionValue =
       companionValueText && classifyStyleValue(companionValueText).kind === "literal"
         ? companionValueText
         : "",
-    decorationLineValue: Dynamic = value
+    decorationLineValue = value
       ? ""
       : literalCompanionValue || (state.companionFallback ?? "").trim(),
-    values: Dynamic = new Set(
+    values = new Set<string>(
       decorationLineValue
         .split(/\s+/)
-        .filter((token?: Dynamic): Dynamic => token && token !== "none"),
+        .filter((token): boolean => !!token && token !== "none"),
     ),
-    callback: Dynamic = (line?: Dynamic): Dynamic => {
-      let nextLines: Dynamic = new Set(values);
+    callback = (line: string): void => {
+      let nextLines = new Set(values);
       nextLines.has(line) ? nextLines.delete(line) : nextLines.add(line);
       onCommit(
         "text-decoration-line",
         nextLines.size ? [...nextLines].join(" ") : "none",
       );
     },
-    hasLiteralCompanion: Dynamic = literalCompanionValue !== "",
-    renderDecorationButton: Dynamic = (
-      isPressed?: Dynamic,
-      isMixed?: Dynamic,
-      label?: Dynamic,
-      icon?: Dynamic,
-      handleClick?: Dynamic,
-      isExplicit: Dynamic = true,
-    ): Dynamic => (
+    hasLiteralCompanion = literalCompanionValue !== "",
+    renderDecorationButton = (
+      isPressed: boolean,
+      isMixed: boolean | undefined,
+      label: string,
+      icon: React.ReactNode,
+      handleClick: () => void,
+      isExplicit: boolean = true,
+    ): React.ReactNode => (
       <Button
         iconOnly={true}
         icon={icon}
@@ -116,7 +141,7 @@ function PropertyAlignmentRow({
           value,
           "Underline",
           "TextUnderline",
-          (): Dynamic => callback("underline"),
+          () => callback("underline"),
           hasLiteralCompanion,
         )}
         {renderDecorationButton(
@@ -133,7 +158,7 @@ function PropertyAlignmentRow({
           >
             {"S"}
           </span>,
-          (): Dynamic => callback("line-through"),
+          () => callback("line-through"),
           hasLiteralCompanion,
         )}
       </ButtonGroup>
@@ -144,9 +169,9 @@ function PropertyCssSegmentsRow({
   state: state,
   onCommit: onCommit,
   shell: shell,
-}: Dynamic): Dynamic {
+}: AlignmentRowProps) {
   useUiLocale();
-  let { text: value, isLiteral: isLiteral }: Dynamic = inspectorFieldDisplay(state);
+  let { text: value, isLiteral: isLiteral } = inspectorFieldDisplay(state);
   if (!isLiteral && value)
     return (
       <PropertyCssTextRow
@@ -155,10 +180,10 @@ function PropertyCssSegmentsRow({
         shell={shell}
       />
     );
-  let specOptions: Dynamic = state.spec?.options ?? [],
-    currentValue: Dynamic = value || "",
-    fallbackValue: Dynamic = state.fallback ?? "",
-    effectiveValue: Dynamic =
+  let specOptions = state.spec?.options ?? [],
+    currentValue = value || "",
+    fallbackValue = state.fallback ?? "",
+    effectiveValue =
       currentValue ||
       (state.mixed
         ? ""
@@ -170,15 +195,15 @@ function PropertyCssSegmentsRow({
               ? "left"
               : "right"
             : fallbackValue),
-    fixedOptions: Dynamic = (
+    fixedOptions = (
       {
         "justify-content": ["flex-start", "center", "flex-end"],
         "justify-items": ["start", "center", "end"],
         "align-items": ["flex-start", "center", "flex-end"],
         "flex-direction": ["row", "column"],
-      } as Dynamic
+      } as Record<string, string[]>
     )[state.prop],
-    segmentOptions: Dynamic = fixedOptions
+    segmentOptions = fixedOptions
       ? [
           ...fixedOptions,
           ...(state.prop === "align-items" &&
@@ -187,8 +212,8 @@ function PropertyCssSegmentsRow({
             : []),
         ]
       : specOptions,
-    allOptionsHaveIcons: Dynamic = segmentOptions.every(
-      (option?: Dynamic): Dynamic =>
+    allOptionsHaveIcons = segmentOptions.every(
+      (option) =>
         alignmentOptionIcon(state.prop, option) != null ||
         option === "auto" ||
         PropertiesTransformRowRowColumnRowReverseConfig[option] !=
@@ -205,13 +230,13 @@ function PropertyCssSegmentsRow({
         shell={shell}
       />
     );
-  let isVertical: Dynamic =
+  let isVertical =
       (state.flexDirection ?? "row").startsWith("column") &&
       (state.prop === "justify-content" ||
         state.prop === "align-items" ||
         state.prop === "justify-items"),
-    normalizedFallback: Dynamic = (state.fallback ?? "").trim().toLowerCase(),
-    callback: Dynamic = (fallbackKeyword?: Dynamic): Dynamic =>
+    normalizedFallback = (state.fallback ?? "").trim().toLowerCase(),
+    callback = (fallbackKeyword: string): string | undefined =>
       fixedOptions
         ? fallbackKeyword === "" ||
           fallbackKeyword === "normal" ||
@@ -226,17 +251,17 @@ function PropertyCssSegmentsRow({
               ]
             : undefined
         : undefined,
-    inheritedValue: Dynamic =
+    inheritedValue =
       fixedOptions && !segmentOptions.includes(effectiveValue) && !currentValue && !state.inheritedFrom
         ? (callback(normalizedFallback) ?? effectiveValue)
         : effectiveValue,
-    isInherited: Dynamic = !currentValue && !state.mixed && segmentOptions.includes(inheritedValue),
-    shouldSplitLayout: Dynamic = allOptionsHaveIcons && segmentOptions.length > 4,
-    segments: Dynamic = (
+    isInherited = !currentValue && !state.mixed && segmentOptions.includes(inheritedValue),
+    shouldSplitLayout = allOptionsHaveIcons && segmentOptions.length > 4,
+    segments = (
       <PropertySegments
         label={state.label}
         options={segmentOptions.map(
-          (option?: Dynamic): Dynamic => ({
+          (option) => ({
             value: option,
             label: propertyOptionLabel(state.spec, option),
             tooltip: `${state.label}: ${propertyOptionLabel(state.spec, option)}`,
@@ -254,7 +279,7 @@ function PropertyCssSegmentsRow({
         mixed={state.mixed}
         disabled={state.disabled}
         vertical={isVertical}
-        onChange={(nextValue?: Dynamic): Dynamic => onCommit(state.prop, nextValue)}
+        onChange={(nextValue: string): void => onCommit(state.prop, nextValue)}
         data-testid={isInherited ? `dc-seg-inherited-${state.prop}` : undefined}
       />
     );
@@ -286,17 +311,13 @@ export {
 };
 export function installEditorPropertiesAlignmentRow(): () => void {
   return () => {
-    PropertiesAlignmentRowSansSerifMonoConfig = {
-      sans: "sans-serif",
-      serif: "serif",
-      mono: "monospace",
-    };
+    
     PropertiesAlignmentRowCache = new Map(
       [
         ...TypographyFontCatalogItems,
         ...TypographyFontCatalogWebFonts,
       ].map(
-        (fontEntry?: Dynamic): Dynamic => [
+        (fontEntry?) => [
           fontEntry.family.toLowerCase(),
           {
             family: fontEntry.family,

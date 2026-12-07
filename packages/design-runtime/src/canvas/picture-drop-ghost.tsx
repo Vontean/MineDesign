@@ -1,20 +1,30 @@
+import { Fragment, useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { useUiLocale } from '../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 import { getDropGhosts, markDropPerformance, subscribeDropGhosts, uploadingAnimationDelay } from "./working-state";
-import { load_react, load_react_jsx_runtime } from "../dependencies";
-import { toModuleNamespace } from "../module-helpers";
+import type { Artboard } from "../contracts/canvas";
 
-var reactCanvasPictureDropGhost: Dynamic;
-var jsxCanvasPictureDropGhost: Dynamic;
-function UploadingOverlay({ quiet = false }: Dynamic): Dynamic {
+/** 等待上传的图片占位尺寸；画板内坐标相对画板左上角。 */
+interface DropGhost {
+  key: string;
+  file: string | null;
+  page: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+interface GhostRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+function UploadingOverlay({ quiet = false }: { quiet?: boolean }) {
   useUiLocale();
-  let [animationDelay]: Dynamic = (0, reactCanvasPictureDropGhost.useState)(
-    uploadingAnimationDelay,
-  );
+  let [animationDelay] = useState<string>(uploadingAnimationDelay);
   return (
     <span
       data-testid={"mega-uploading"}
@@ -31,16 +41,23 @@ function UploadingOverlay({ quiet = false }: Dynamic): Dynamic {
     </span>
   );
 }
+
 function PictureDropGhost({
-  x: x,
-  y: y,
-  w: w,
-  h: h,
-  clip: clip,
-}: Dynamic): Dynamic {
+  x,
+  y,
+  w,
+  h,
+  clip,
+}: {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  clip: GhostRect;
+}) {
   useUiLocale();
-  (0, reactCanvasPictureDropGhost.useLayoutEffect)(
-    (): Dynamic => markDropPerformance("ghost"),
+  useLayoutEffect(
+    () => markDropPerformance("ghost"),
     [],
   );
   return (
@@ -70,18 +87,23 @@ function PictureDropGhost({
     </div>
   );
 }
+
+/** 画布或画板里等待上传的图片占位；画板内的占位裁剪到画板可见范围。 */
 function PictureDropGhosts({
-  page: page,
-  artboards: artboards,
-}: Dynamic): Dynamic {
+  page,
+  artboards,
+}: {
+  page: string;
+  artboards: Artboard[];
+}) {
   useUiLocale();
-  let dropGhosts: Dynamic = (0, reactCanvasPictureDropGhost.useSyncExternalStore)(
+  const dropGhosts: DropGhost[] = useSyncExternalStore(
     subscribeDropGhosts,
     getDropGhosts,
   );
   return (
-    <jsxCanvasPictureDropGhost.Fragment>
-      {dropGhosts.map((ghost?: Dynamic): Dynamic => {
+    <Fragment>
+      {dropGhosts.map((ghost) => {
         if (ghost.file == null)
           return ghost.page === page
             ? (() => {
@@ -97,14 +119,14 @@ function PictureDropGhosts({
                 return <_Component key={_key} {..._props} />;
               })()
             : null;
-        let artboard: Dynamic = artboards.find(
-          (candidate?: Dynamic): Dynamic => candidate.file === ghost.file,
+        let artboard = artboards.find(
+          (candidate) => candidate.file === ghost.file,
         );
         if (!artboard) return null;
-        let clipLeft: Dynamic = Math.max(0, ghost.x),
-          clipTop: Dynamic = Math.max(0, ghost.y),
-          clipRight: Dynamic = Math.min(artboard.w, ghost.x + ghost.w),
-          clipBottom: Dynamic = Math.min(artboard.h, ghost.y + ghost.h);
+        let clipLeft = Math.max(0, ghost.x),
+          clipTop = Math.max(0, ghost.y),
+          clipRight = Math.min(artboard.w, ghost.x + ghost.w),
+          clipBottom = Math.min(artboard.h, ghost.y + ghost.h);
         return clipRight <= clipLeft || clipBottom <= clipTop
           ? null
           : (() => {
@@ -125,25 +147,11 @@ function PictureDropGhosts({
               return <ClippedGhostElement key={clippedGhostKey} {...clippedGhostProps} />;
             })();
       })}
-    </jsxCanvasPictureDropGhost.Fragment>
+    </Fragment>
   );
 }
 export {
-  jsxCanvasPictureDropGhost,
   PictureDropGhost,
   PictureDropGhosts,
-  reactCanvasPictureDropGhost,
   UploadingOverlay,
 };
-export function installCanvasPictureDropGhost(): () => void {
-  return () => {
-    reactCanvasPictureDropGhost = toModuleNamespace(
-      load_react(),
-      1,
-    );
-    jsxCanvasPictureDropGhost = toModuleNamespace(
-      load_react_jsx_runtime(),
-      1,
-    );
-  };
-}

@@ -1,39 +1,104 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../../ui-locale.ts';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
-import { Button } from "../../cds/button/button";
-import { initializeCdsIndex } from "../../cds/index";
-import { DisabledReasonTooltip } from "../../cds/tooltip/tooltip";
-import { load_react, load_react_jsx_runtime } from "../../dependencies";
+import type * as React from "react";
+import { Button } from "@minedesign/cds/button/button";
+import { DisabledReasonTooltip } from "@minedesign/cds/tooltip/tooltip";
 import { colorContrastCornerLabels, ColorContrastCopyPerSideLabel as perSideLabel, ColorContrastCopyPerCornerLabel as perCornerLabel, ColorContrastCopyValuesDifferLabel as valuesDifferLabel, ColorContrastCopyTopRightBottomValues, EditValue, HideValue } from "../color/contrast-copy";
 import { NumericInput } from "./numeric-input";
 import { EditorIcon } from "./primitives";
 import { PropertyRow } from "./row";
-import { jsxPropertiesSegments, PropertiesSegmentsItems, PropertiesSegmentsSideCornerConfig, reactPropertiesSegments } from "./segments";
+import { PropertiesSegmentsItems, PropertiesSegmentsSideCornerConfig } from "./segments";
 import { PropertyOptionIcon } from "./tool-options";
-import { borderSidesIcon, cornerEachIcon } from "./tooltip";
-import { toModuleNamespace } from "../../module-helpers";
+import { borderSidesIcon, cornerEachIcon, type PropertiesTooltipIcon } from "./tooltip";
+import * as reactPropertiesSides from "react";
+import * as reactPropertiesSegments from "react";
+import * as jsxPropertiesSegments from "react/jsx-runtime";
 
-var PropertiesSidesSideTopSideRightSideBottomValues: Dynamic;
-var PropertiesSidesCornerTopLeftCornerTopRightCornerBottomRightValues: Dynamic;
-var reactPropertiesSides: Dynamic;
-var jsxPropertiesSides: Dynamic;
-var PropertiesSidesNwNeSeValues: Dynamic;
-var PropertiesSidesNESValues: Dynamic;
-var PropertiesSidesNESConfig: Dynamic;
-var PropertiesSidesNwNeSeConfig: Dynamic;
-var PropertiesSidesNSEConfig: Dynamic;
-var PropertiesSidesConstant: Dynamic;
-var RESIZE_HANDLE_HIT_SIZE_PX: Dynamic;
-var RESIZE_HANDLE_LENGTH_PX: Dynamic;
-var RESIZE_HANDLE_THICKNESS_PX: Dynamic;
-var RESIZE_EDGE_MIN_LENGTH_PX: Dynamic;
-var dimmedMediaOpacity: Dynamic;
-var keyboardZoomFactor: Dynamic;
-var PropertiesSidesArrowLeftArrowRightArrowUpConfig: Dynamic;
+const PropertiesSidesSideTopSideRightSideBottomValues = [
+  "SideTop",
+  "SideRight",
+  "SideBottom",
+  "SideLeft",
+];
+const PropertiesSidesCornerTopLeftCornerTopRightCornerBottomRightValues = [
+  "CornerTopLeft",
+  "CornerTopRight",
+  "CornerBottomRight",
+  "CornerBottomLeft",
+];
+const PropertiesSidesNwNeSeValues = ["nw", "ne", "se", "sw"];
+const PropertiesSidesNESValues = ["n", "e", "s", "w", "nw", "ne", "se", "sw"];
+const PropertiesSidesNESConfig: Record<string, string> = {
+  n: "top edge",
+  e: "right edge",
+  s: "bottom edge",
+  w: "left edge",
+  nw: "top left",
+  ne: "top right",
+  se: "bottom right",
+  sw: "bottom left",
+};
+const PropertiesSidesNwNeSeConfig: Record<string, string> = {
+  nw: "top left",
+  ne: "top right",
+  se: "bottom right",
+  sw: "bottom left",
+};
+const PropertiesSidesNSEConfig: Record<string, string> = {
+  n: "ns-resize",
+  s: "ns-resize",
+  e: "ew-resize",
+  w: "ew-resize",
+  nw: "nwse-resize",
+  se: "nwse-resize",
+  ne: "nesw-resize",
+  sw: "nesw-resize",
+};
+const PropertiesSidesConstant = 0.005;
+const dimmedMediaOpacity = 0.35;
+const keyboardZoomFactor = 1.1;
+const PropertiesSidesArrowLeftArrowRightArrowUpConfig: Record<string, number[]> = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+};
+
+const RESIZE_HANDLE_HIT_SIZE_PX = 16;
+const RESIZE_HANDLE_LENGTH_PX = 12;
+const RESIZE_HANDLE_THICKNESS_PX = 3;
+const RESIZE_EDGE_MIN_LENGTH_PX = 44;
+
+export interface SideValue {
+  side: number;
+  value?: number;
+}
+
+export interface PropertySidesRowProps {
+  label: string;
+  kind?: "side" | "corner";
+  values: readonly (number | undefined)[];
+  placeholders?: readonly (string | undefined)[];
+  unit?: string;
+  min?: number;
+  max?: number;
+  step?: number;
+  smallStep?: number;
+  mixed?: boolean;
+  disabled?: boolean;
+  toggleDisabledReason?: string;
+  onSides(sides: SideValue[]): void;
+  onScrubSides?(sides: SideValue[]): void;
+  onScrubEnd?(sides: SideValue[]): void;
+  onReset?: () => void;
+  title?: string;
+  description?: string;
+  icon?: string | PropertiesTooltipIcon;
+  expandLabel?: string;
+  partLabels?: readonly string[];
+  "data-testid"?: string;
+}
+
 function PropertySidesRow({
   label: label,
   kind = "side",
@@ -57,63 +122,63 @@ function PropertySidesRow({
   expandLabel: expandLabel,
   partLabels: partLabels,
   "data-testid": dataTestid,
-}: Dynamic): Dynamic {
+}: PropertySidesRowProps) {
   useUiLocale();
-  let kindLabel: Dynamic =
+  let kindLabel: string =
       expandLabel ??
       (kind === "corner"
         ? perCornerLabel()
         : perSideLabel()),
-    partNames: Dynamic =
+    partNames: readonly string[] =
       partLabels ??
       (kind === "corner"
         ? colorContrastCornerLabels()
         : ColorContrastCopyTopRightBottomValues),
-    toggleIcon: Dynamic =
+    toggleIcon =
       icon ??
       (kind === "corner"
         ? cornerEachIcon
         : borderSidesIcon),
-    sideTexts: Dynamic = values.map(
-      (sideValue?: Dynamic, sideIndex?: Dynamic): Dynamic =>
+    sideTexts: string[] = values.map(
+      (sideValue, sideIndex): string =>
         sideValue !== undefined ? String(sideValue) : (placeholders?.[sideIndex] ?? ""),
     ),
-    allSidesEqual: Dynamic =
-      values.some((sideValue?: Dynamic): Dynamic => sideValue !== undefined) &&
+    allSidesEqual: boolean =
+      values.some((sideValue) => sideValue !== undefined) &&
       values.every(
-        (sideValue?: Dynamic): Dynamic =>
+        (sideValue) =>
           sideValue !== undefined && sideValue === values[0],
       ),
-    allTextsEqual: Dynamic = sideTexts.every(
-      (text?: Dynamic): Dynamic => text === sideTexts[0],
+    allTextsEqual = sideTexts.every(
+      (text: string) => text === sideTexts[0],
     ),
-    hasDifferentSides: Dynamic = !mixed && !allTextsEqual && !allSidesEqual,
-    [isExpanded, setIsExpanded]: Dynamic = (0, reactPropertiesSegments.useState)(
+    hasDifferentSides = !mixed && !allTextsEqual && !allSidesEqual,
+    [isExpanded, setIsExpanded] = (0, reactPropertiesSegments.useState)(
       hasDifferentSides,
-    );
+    ) as [boolean, React.Dispatch<React.SetStateAction<boolean>>];
   hasDifferentSides && !isExpanded && setIsExpanded(true);
-  let sharedValue: Dynamic = mixed || !allSidesEqual ? undefined : values[0],
-    sharedPlaceholder: Dynamic = mixed || hasDifferentSides ? undefined : sideTexts[0],
-    parsePlaceholder: Dynamic = (text?: Dynamic): Dynamic => {
+  let sharedValue = mixed || !allSidesEqual ? undefined : values[0],
+    sharedPlaceholder = mixed || hasDifferentSides ? undefined : sideTexts[0],
+    parsePlaceholder = (text: string | undefined): number | null | undefined => {
       if (mixed) return null;
-      let parsed: Dynamic =
+      let parsed =
         text === undefined || text.trim() === "" ? NaN : Number(text);
       return Number.isFinite(parsed) ? parsed : undefined;
     },
-    lowerLabel: Dynamic = label.toLowerCase(),
-    scrubbedSidesRef: Dynamic = (0, reactPropertiesSegments.useRef)([]),
-    handleScrubSides: Dynamic =
+    lowerLabel = label.toLowerCase(),
+    scrubbedSidesRef = (0, reactPropertiesSegments.useRef)([] as SideValue[]),
+    handleScrubSides =
       onScrubSides &&
-      ((sides?: Dynamic): Dynamic => {
+      ((sides: SideValue[]): void => {
         scrubbedSidesRef.current = sides;
         onScrubSides(sides);
       }),
-    handleScrubEnd: Dynamic = (): Dynamic => {
-      let scrubbedSides: Dynamic = scrubbedSidesRef.current;
+    handleScrubEnd = () => {
+      let scrubbedSides: SideValue[] = scrubbedSidesRef.current;
       scrubbedSidesRef.current = [];
       onScrubEnd?.(scrubbedSides);
     },
-    toggleButton: Dynamic = (
+    toggleButton = (
       <DisabledReasonTooltip
         reason={
           toggleDisabledReason ??
@@ -137,8 +202,8 @@ function PropertySidesRow({
             toggleDisabledReason !== undefined
           }
           data-testid={dataTestid ? dataTestid + "-toggle" : undefined}
-          onClick={(): Dynamic =>
-            setIsExpanded((wasExpanded?: Dynamic): Dynamic => !wasExpanded)
+          onClick={() =>
+            setIsExpanded((wasExpanded) => !wasExpanded)
           }
           className={"shrink-0"}
         />
@@ -153,7 +218,7 @@ function PropertySidesRow({
         onReset={onReset}
         disabled={isDisabled}
         data-testid={dataTestid}
-        onPress={(element?: Dynamic): Dynamic =>
+        onPress={(element: Element) =>
           element.querySelector("input")?.focus()
         }
         trailing={toggleButton}
@@ -173,10 +238,10 @@ function PropertySidesRow({
           refuseLetters={true}
           disabled={isDisabled}
           emptyStepFrom={hasDifferentSides ? null : parsePlaceholder(sideTexts[0])}
-          onValue={(enteredValue?: Dynamic): Dynamic =>
+          onValue={(enteredValue?: number): void =>
             onSides(
               PropertiesSegmentsItems.map(
-                (side?: Dynamic): Dynamic => ({
+                (side) => ({
                   side: side,
                   value: enteredValue,
                 }),
@@ -185,10 +250,10 @@ function PropertySidesRow({
           }
           onScrub={
             handleScrubSides &&
-            ((scrubbedValue?: Dynamic): Dynamic =>
+            ((scrubbedValue?: number): void =>
               handleScrubSides(
                 PropertiesSegmentsItems.map(
-                  (side?: Dynamic): Dynamic => ({
+                  (side) => ({
                     side: side,
                     value: scrubbedValue,
                   }),
@@ -206,7 +271,7 @@ function PropertySidesRow({
         >
           <div className={"grid min-w-0 flex-1 grid-cols-2 gap-2"}>
             {PropertiesSegmentsSideCornerConfig[kind].map(
-              (part?: Dynamic): Dynamic => (
+              (part) => (
                 <NumericInput
                   key={part}
                   aria-label={((label) + (" ")) + (partNames[part].toLowerCase())}
@@ -227,7 +292,7 @@ function PropertySidesRow({
                   ownUnit={unit}
                   steppers={false}
                   disabled={isDisabled}
-                  onValue={(partValue?: Dynamic): Dynamic =>
+                  onValue={(partValue?: number): void =>
                     onSides([
                       {
                         side: part,
@@ -237,7 +302,7 @@ function PropertySidesRow({
                   }
                   onScrub={
                     handleScrubSides &&
-                    ((scrubbedPartValue?: Dynamic): Dynamic =>
+                    ((scrubbedPartValue?: number): void =>
                       handleScrubSides([
                         {
                           side: part,
@@ -254,11 +319,11 @@ function PropertySidesRow({
     </jsxPropertiesSegments.Fragment>
   );
 }
-function PropertyCornersRow(rowProps?: Dynamic): Dynamic {
+function PropertyCornersRow(rowProps: Omit<PropertySidesRowProps, "kind">) {
   useUiLocale();
   return <PropertySidesRow {...rowProps} kind={"corner"} />;
 }
-function PropertySideGlyph({ kind: kind, index: index }: Dynamic): Dynamic {
+function PropertySideGlyph({ kind: kind, index: index }: { kind: string; index: number }) {
   useUiLocale();
   return (
     <EditorIcon
@@ -272,7 +337,6 @@ function PropertySideGlyph({ kind: kind, index: index }: Dynamic): Dynamic {
   );
 }
 export {
-  jsxPropertiesSides,
   PropertiesSidesArrowLeftArrowRightArrowUpConfig,
   PropertiesSidesConstant,
   dimmedMediaOpacity,
@@ -293,71 +357,3 @@ export {
   RESIZE_HANDLE_LENGTH_PX,
   RESIZE_HANDLE_THICKNESS_PX,
 };
-export function installEditorPropertiesSides(): () => void {
-  return () => {
-    PropertiesSidesSideTopSideRightSideBottomValues = [
-      "SideTop",
-      "SideRight",
-      "SideBottom",
-      "SideLeft",
-    ];
-    PropertiesSidesCornerTopLeftCornerTopRightCornerBottomRightValues = [
-      "CornerTopLeft",
-      "CornerTopRight",
-      "CornerBottomRight",
-      "CornerBottomLeft",
-    ];
-    reactPropertiesSides = toModuleNamespace(
-      load_react(),
-      1,
-    );
-    initializeCdsIndex();
-    jsxPropertiesSides = toModuleNamespace(
-      load_react_jsx_runtime(),
-      1,
-    );
-    PropertiesSidesNwNeSeValues = ["nw", "ne", "se", "sw"];
-    PropertiesSidesNESValues = ["n", "e", "s", "w", "nw", "ne", "se", "sw"];
-    PropertiesSidesNESConfig = {
-      n: "top edge",
-      e: "right edge",
-      s: "bottom edge",
-      w: "left edge",
-      nw: "top left",
-      ne: "top right",
-      se: "bottom right",
-      sw: "bottom left",
-    };
-    PropertiesSidesNwNeSeConfig = {
-      nw: "top left",
-      ne: "top right",
-      se: "bottom right",
-      sw: "bottom left",
-    };
-    PropertiesSidesNSEConfig = {
-      n: "ns-resize",
-      s: "ns-resize",
-      e: "ew-resize",
-      w: "ew-resize",
-      nw: "nwse-resize",
-      se: "nwse-resize",
-      ne: "nesw-resize",
-      sw: "nesw-resize",
-    };
-    PropertiesSidesConstant = 0.005;
-    [
-      RESIZE_HANDLE_HIT_SIZE_PX,
-      RESIZE_HANDLE_LENGTH_PX,
-      RESIZE_HANDLE_THICKNESS_PX,
-      RESIZE_EDGE_MIN_LENGTH_PX,
-    ] = [16, 12, 3, 44];
-    dimmedMediaOpacity = 0.35;
-    keyboardZoomFactor = 1.1;
-    PropertiesSidesArrowLeftArrowRightArrowUpConfig = {
-      ArrowLeft: [-1, 0],
-      ArrowRight: [1, 0],
-      ArrowUp: [0, -1],
-      ArrowDown: [0, 1],
-    };
-  };
-}

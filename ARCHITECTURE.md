@@ -56,7 +56,7 @@ flowchart TB
 | --- | --- |
 | `src/backend/runtime.mjs` | 稳定 MCP 服务门面、构建模块加载、等待在途操作、原子替换后端、更新失败保留旧服务 |
 | `src/backend/service.mjs` | 创建编辑器文件服务、注入依赖、监听回环端口与关闭资源；不包含作品操作规则 |
-| `src/backend/documents.mjs` | 打开/识别作品、检查、素材导入、批注持久化、反馈版本检查、解决评论；不决定 HTTP 或 MCP 响应封装 |
+| `src/backend/documents.mjs` | 打开/识别作品、检查、素材导入（类型、上限与索引位置由两个 files 模块决定）、批注的读取 / 保存 / 恢复（`readAnnotations`、`saveAnnotations`、`restoreAnnotation`）、反馈版本检查、解决评论；不决定 HTTP 或 MCP 响应封装 |
 | `src/backend/projects.mjs` | 作品所属项目：向上查找列出它的 `project.json`，没有时按设计稿的 `designSystems` 引用自动归组；打开作品时随记录返回 `project` |
 | `src/backend/workspace.mjs` | 真实路径授权；工作区和符号链接边界 |
 | `src/backend/recent.mjs` | 最近打开的作品（本机数据目录的 `recent.json`，最多 20 条，只记目录、类型与时间；读取时按当前工作区重新解析标题与项目） |
@@ -67,6 +67,7 @@ flowchart TB
 | `src/interfaces/shell.mjs` | 读取构建后的外壳、注入配置并计算构建标识；HTTP 与 MCP 共用 |
 | `src/interfaces/http.mjs` | HTTP 方法、路径、Host/Origin、请求大小与错误状态；提供外壳 HTML，适配后端操作与编辑器文件路由 |
 | `src/interfaces/mcp.mjs` | MCP 工具 schema、可见性、UI resource、工具结果封装与品牌元数据 |
+| `src/interfaces/annotations-action.mjs` | HTTP 与 MCP 共用的 annotations 协议：按参数分派到读取、保存、恢复三个具名操作 |
 | `src/cli.mjs` | 启动工作区和端口、选择 MCP 模式、默认示例和信号退出 |
 | `src/paths.mjs` | 项目根、发行形态与本机位置：有 `.git` 为源码检出（开发版，数据在项目 `.local/`，作品即项目），否则为 npm 安装（生产版，数据在 `~/.minedesign`、可用 `MINEDESIGN_HOME` 改，作品默认 `~/MineDesign`）；不依赖服务 |
 | `src/brand.mjs` | 版本、稳定 App URI、主题和选中状态图标；不依赖服务启动 |
@@ -80,7 +81,8 @@ flowchart TB
 | --- | --- |
 | `apps/design-editor/` | 设计稿编辑器浏览器入口；先安装 host，再启动 runtime。含 Vite 配置、构建和第三方许可收集 |
 | `apps/design-system-editor/` | 设计系统编辑器浏览器入口；同时提供组件预览 runner 与 React 18 静态资源 |
-| `packages/design-runtime/` | 设计稿浏览器实现：画布、属性、预览、DCLogic、导出、worker；`src/generated/` 由构建生成。文件之间用 import 表达依赖，领域归属与分层见下文领域地图，迁移记录与各模块职责见 [runtime 模块划分](docs/runtime-modules.md)。画布评论标记与悬停预览由 `comments/canvas-controller.tsx` 挂载 `comments/comment-markers.tsx`。设计说明：`src/platform/design-notes.ts`（`spec.boards` 的读入、按画板筛选、去掉已删除画板）是唯一的数据规则，`parseAnnotation`、写出 canvas.json 前的 `serializeCanvasMetadata` 与 files 模式索引（`design-index.ts` 的 `INDEX_ANNOTATION_PROPERTIES`）都经它；画布连线 `canvas/design-note-links.tsx`，属性面板 `editor/inspector/design-note-links.tsx`，全屏底部面板 `canvas/design-canvas/design-notes-panel.tsx`（直接编辑文字，经 `setAnnotationText` 写回；本地有未保存输入时遇到外部修改在卡片内三选一，其余沿用 canvas.json 的三方合并）；评论落在说明上时 `comments/labels.ts` 在描述里带 `canvas.json notes["<id>"]`；便签工具的类型（便签 / 设计说明）在 `editor/note-variant.ts`，画布与聚焦画板的两处工具栏共用 |
+| `packages/design-runtime/` | 设计稿浏览器实现：画布、属性、预览、DCLogic、导出、worker；`src/generated/` 由构建生成。文件之间用 import 表达依赖，领域归属与分层见下文领域地图，画布、画板与 iframe 内编辑器的模块职责见 [runtime 模块职责](docs/runtime-modules.md)。画布评论标记与悬停预览由 `comments/canvas-controller.tsx` 挂载 `comments/comment-markers.tsx`。设计说明：`src/platform/design-notes.ts`（`spec.boards` 的读入、按画板筛选、去掉已删除画板）是唯一的数据规则，`parseAnnotation`、写出 canvas.json 前的 `serializeCanvasMetadata` 与 files 模式索引（`design-index.ts` 的 `INDEX_ANNOTATION_PROPERTIES`）都经它；画布连线 `canvas/design-note-links.tsx`，属性面板 `editor/inspector/design-note-links.tsx`，全屏底部面板 `canvas/design-canvas/design-notes-panel.tsx`（直接编辑文字，经 `setAnnotationText` 写回；本地有未保存输入时遇到外部修改在卡片内三选一，其余沿用 canvas.json 的三方合并）；评论落在说明上时 `comments/labels.ts` 在描述里带 `canvas.json notes["<id>"]`；便签工具的类型（便签 / 设计说明）在 `editor/note-variant.ts`，画布与聚焦画板的两处工具栏共用 |
+| `packages/cds/` | 两个编辑器共用的唯一一套基础控件：菜单、下拉、弹层、对话框、提示、表单控件、图标、Sheet 与根节点 `CdsRoot`；`src/contracts/ui.ts` 存放共用界面类型。两个编辑器 runtime 都经 `@minedesign/cds/*` 子路径引用。默认值即设计稿编辑器的行为，设计系统编辑器的有意差异作为控件参数传入，取值集中在 `src/editor-variants/`；`src/` 不反向依赖任一编辑器 runtime |
 | `packages/design-system-runtime/` | 设计系统浏览器实现：章节、token、排版、组件、素材、预览与文档 |
 | `packages/editor-host/src/shared/` | 浏览器 HTTP 文件客户端、发布/上传/flush、SSE、批注、chat 桥、语言标签、宿主能力类型，以及评论 @ 引用输入（`mention-input.ts`：可放 @chip 的评论框与引用面板，外壳与设计稿评论面板共用） |
 | `packages/editor-host/src/design/` | 设计稿宿主安装、下载桥与 MineDesign 反馈桥（feedback-bridge：评论草稿、面板开关、视图状态与操作）；不包含 Node 文件服务 |
@@ -97,9 +99,9 @@ flowchart TB
 
 | 层 | 模块 | 归属目录（design-runtime 下，另注明的除外） |
 | --- | --- | --- |
-| 应用层 | 启动与组装：创建宿主连接、装配各领域、挂载界面；不含领域规则 | `application/`、`app-runtime.ts`；三个画布入口 `canvas/design-canvas.tsx`、`editor/session.tsx`、`canvas/interaction-layer.tsx` 收尾后只剩组装与跨领域编排；设计系统 `runtime.ts`、`files/ui/design-system-app.tsx` |
+| 应用层 | 启动与组装：创建宿主连接、装配各领域、挂载界面；不含领域规则 | `application/`、`app-runtime.ts`；三个画布入口 `canvas/design-canvas.tsx`、`editor/session.tsx`、`canvas/interaction-layer.tsx` 收尾后只剩组装与跨领域编排；设计系统 `runtime.ts`、`files/bootstrap.tsx`、`files/ui/design-system-app.tsx` |
 | 领域层 | 画布镜头：平移、缩放、适应页面与视口记忆 | `canvas/pan-zoom.tsx`、`canvas/viewport-*`、`canvas/design-canvas/viewport.tsx` |
-| | 选择与几何：选区、命中测试、选择框、测距、吸附与变形 | `editor/selection/`、`editor/geometry/`、`geometry/`、`canvas/frame-payloads.ts`、`canvas/spacing-edit.ts` |
+| | 选择与几何：选区、命中测试、选择框、测距、吸附与变形 | `editor/selection/`、`editor/geometry/`、`geometry/spacing-source.ts`、`canvas/frame-payloads.ts`、`canvas/spacing-edit.ts` |
 | | 拖放粘贴：拖动、跨画板投放、外部粘贴、文件上传 | `canvas/design-canvas/drag-*`、`drop.tsx`、`paste-boards.ts`、`external-paste*`、`canvas/file-uploads.ts`、`editor/clipboard/` |
 | | 属性与 Tweaks：属性面板、组件属性、Tweaks | `editor/properties/`、`editor/inspector/`、`editor/components/`（动效除外）、`properties/`、`canvas/artboard-tweak*` |
 | | 文字编辑：文字、链接与脚本字符串的编辑与写回 | `editor/text/`、`editor/session/text-edit*`、`link-edit.ts` |
@@ -107,16 +109,17 @@ flowchart TB
 | | 动效：`$motion` 声明、时间线与动效面板 | `editor/components/motion-*`、`canvas/motion-timeline-dock.ts`、`runtime/motion.ts`；规则在 `contracts/motion.ts` |
 | | 预览播放：画板预览文档、iframe 生命周期、聚焦、画布与全屏播放 | `preview/`、`runtime/`、`canvas/preview-*`、`canvas/focus.ts`、`canvas/design-canvas/playback*` |
 | | 撤销历史：元素与清单级撤销栈 | `editor/undo/`、`canvas/manifest-history.ts`、`canvas/design-canvas/*history*` |
-| | 导出：图片、PDF、独立 HTML | `export/`、`canvas/design-canvas/export*` |
+| | 导出：图片、PDF、独立 HTML | `export/`（PDF、独立 HTML、导出选择）、`editor/capture/`（画板捕获与图片导出，编辑器复制图片也用）、`platform/host-downloads.ts`（宿主保存）、`canvas/design-canvas/export*` |
 | | Token（设计系统） | design-system-runtime `model/tokens.ts`、`editor/colors.tsx` 等 token 章节、`files/token-merge.ts` |
 | | 组件走查（设计系统） | design-system-runtime `editor/component*`、`preview-*` |
 | | 素材（设计系统） | design-system-runtime `editor/asset-*`、`model/asset-*`、`media/` |
 | | 规范文档（设计系统） | design-system-runtime `editor/markdown-*`、`model/documentation.ts` |
-| 共享底座 | 基础控件：菜单、下拉、弹层、对话框等 | 现为 `cds/` 与 design-system-runtime `ui/` 两份，E4 合并为一份 |
+| 共享底座 | 基础控件：菜单、下拉、弹层、对话框、提示、图标、根节点等 | `packages/cds/`（两个编辑器共用一份）；design-system-runtime `ui/` 只保留设计系统专用组件与少量适配 |
+| | 字体目录：可用字体与 Google Fonts 请求解析，预览与属性面板共用 | `fonts/` |
 | | 宿主访问：文件读写、发布、事件 | `platform/`、design-system-runtime `host/`、`platform/`；跨 runtime 的部分在 `editor-host` |
-| | 文件协议与核心类型：作品、页面、画板、元素、选区、批注锚点、文件清单 | `contracts/`、`types.ts`；跨 runtime 的部分在 `@minedesign/contracts` |
+| | 文件协议与核心类型：作品、页面、画板、元素、选区、批注锚点、文件清单 | `contracts/canvas.ts`（作品 `CanvasDocument`、页面、画板、选区 `SessionSelection`）、`contracts/comment-anchor.ts`（批注锚点）；元素用 DOM `Element` 与 tid；文件清单 `FileListing` 在 `@minedesign/contracts/file-protocol` |
 
-迁移期间的分层由 `tests/runtime-layers.test.mjs` 断言，反向 import 只能减少；质量数字（`Dynamic`、显式 `any`、tsc 错误、超过 800 行的文件、`installXxx` 导出）由 `tests/quality-metrics.test.mjs` 断言只降不升，当前值用 `node scripts/quality-metrics.mjs` 查看。
+迁移期间的分层由 `tests/runtime-layers.test.mjs` 断言，反向 import 只能减少；质量数字（`Dynamic`、显式 `any`、tsc 错误、超过 800 行的文件、`installXxx` 导出）由 `tests/quality-metrics.test.mjs` 断言必须等于记录值（下降时同一提交下调），当前值用 `node scripts/quality-metrics.mjs` 查看。
 
 `__deck/*` 路由、`slidesHost` 等既有宿主能力名属于兼容协议，保留其线上值；不代表新增幻灯片产品功能。未使用的幻灯片编译器、整个应用协议目录和重复技能副本已从源码树移除。源文件中的原始版权声明继续保留。
 
@@ -156,8 +159,9 @@ flowchart TB
 | `tests/preview-origin.test.mjs` | Codex/HTTP/opaque origin 与窗口来源 |
 | `tests/architecture.test.mjs` | 前后端依赖图和两种服务客户端适配结果 |
 | `tests/runtime-layers.test.mjs` | 两个 runtime 内部的分层：反向 import 的数量不得超过记录值 |
-| `tests/quality-metrics.test.mjs`、`scripts/quality-metrics.mjs` | 终局规范化的质量数字只降不升；脚本打印当前值 |
-| `tests/runtime-deps.test.mjs`、`tests/runtime-to-imports.test.mjs` | 依赖地图脚本与注册表迁移脚本的行为 |
+| `tests/quality-metrics.test.mjs`、`scripts/quality-metrics.mjs` | 终局规范化的质量数字必须等于记录值；脚本打印当前值 |
+| `tests/runtime-deps.test.mjs`、`scripts/runtime-deps.mjs` | 依赖地图脚本的行为 / 按入口打印模块依赖地图 |
+| `tests/operator-precedence.test.mjs` | 源码中不得出现批量改写丢括号的两种写法 |
 | `packages/**/src/*.test.ts`、`packages/editor-host/src/**/*.test.ts` | 自行维护的文件模块与浏览器宿主协议回归；独立 test:modules 命令 |
 | `AGENTS.md` | 每轮入口、完成标准和条件路由；各层局部 AGENTS 按路径披露 |
 | `ARCHITECTURE.md` | 本文：唯一当前模块地图与依赖契约 |

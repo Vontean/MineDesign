@@ -3,7 +3,7 @@ import {
   type Dynamic,
 } from "../../runtime-types";
 
-var OutlineValue: Dynamic;
+const OutlineValue: Dynamic = "outline";
 function getInspectorMode(
   requestedMode?: Dynamic,
   layout?: Dynamic,
@@ -41,7 +41,7 @@ function inspectorModeState(mode?: Dynamic): Dynamic {
       };
   }
 }
-function isOutlineKeyboardFocus(element?: Dynamic, isSuppressed?: Dynamic): Dynamic {
+function isOutlineKeyboardFocus(element?: Element, isSuppressed?: Dynamic): Dynamic {
   return isSuppressed ||
     element?.closest(
       `[data-testid="dc-outline"], [data-menu-owner="${OutlineValue}"]`,
@@ -56,8 +56,3 @@ export {
   isOutlineKeyboardFocus,
   OutlineValue,
 };
-export function installEditorInspectorModes(): () => void {
-  return () => {
-    OutlineValue = "outline";
-  };
-}

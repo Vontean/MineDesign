@@ -183,6 +183,3 @@ export {
   formatUnifiedDiff,
   utf16SafeSlice,
 };
-export function installEditorCodeUnifiedDiff(): () => void {
-  return () => {};
-}

@@ -225,6 +225,3 @@ async function runDesignSystemFilesMigration(
 export {
   runDesignSystemFilesMigration,
 };
-export function installFilesApplicationMigration(): () => void {
-  return () => {};
-}

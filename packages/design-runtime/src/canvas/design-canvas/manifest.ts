@@ -5,6 +5,7 @@ import { reactChromeTheme as React } from '../../editor/chrome/theme';
 import { structurallyEqual } from '../../platform/document-values';
 import { canvasMetadataFile, designArtboardsMatchFiles, getKvClient, parseCanvasMetadata, projectFileKey, serializeCanvasMetadata } from '../../platform/file-content';
 import { mergeMissingCanvasManifestMetadata, reconcileCanvasManifestHistory } from '../manifest-history';
+import type { Artboard } from "../../contracts/canvas";
 
 /** 画布清单所在的实时文档：读取全部文件内容并订阅变更。 */
 interface CanvasManifestDocument {
@@ -75,9 +76,9 @@ export function useCanvasManifest({ doc, markLocalWrite, showToast }: {
     [doc],
   );
   let documentStateRef: Dynamic = (0, React.useRef)(canvasDocumentState),
-    getArtboardTitle: Dynamic = (fileKey?: Dynamic): Dynamic =>
+    getArtboardTitle: Dynamic = (fileKey: string): Dynamic =>
       documentStateRef.current.artboards.find(
-        (artboard?: Dynamic): Dynamic => artboard.file === fileKey,
+        (artboard: Artboard): Dynamic => artboard.file === fileKey,
       )?.title ?? fileKey.replace(/\.dc\.html$/, "");
   documentStateRef.current = canvasDocumentState;
   (0, React.useLayoutEffect)((): Dynamic => {

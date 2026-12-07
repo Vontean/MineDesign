@@ -34,15 +34,23 @@ import { assetGroupDisplayName } from "./view-model";
 import { filePreviewUrl } from "../model/derive-system";
 import { isHeldFilePointer, parseDataUriHeader, storagePointerForFile } from "../model/file-policy";
 import { toModuleNamespace } from "../module-helpers";
-import { DisabledReasonTooltip } from "../ui/avatars";
+import { DisabledReasonTooltip } from "@minedesign/cds/tooltip/tooltip";
+import { designSystemDisabledReasonWrapperClassName, designSystemTooltipVariants } from "@minedesign/cds/editor-variants/tooltip";
 import { Button } from "../ui/buttons";
-import { Dialog } from "../ui/dialog";
-import { FieldComponents } from "../ui/field";
-import { Icon } from "../ui/interactions";
-import { CdsRoot } from "../ui/overlays";
+import { DialogDialogRootTriggerPopupConfig as Dialog } from "@minedesign/cds/dialog/dialog";
+import { designSystemDialogBackdropBlur, designSystemDialogFooterDisabledReasonStack, designSystemDialogRole } from "@minedesign/cds/editor-variants/overlays";
+import { Field } from "@minedesign/cds/field/field";
+import { TextInput } from "@minedesign/cds/components/text-input";
+import { designSystemTextInputVariants } from "@minedesign/cds/editor-variants/text-input";
+import { Icon } from "@minedesign/cds/components/icon";
+import { CdsRoot } from "@minedesign/cds/theme/root";
+import { designSystemCdsRootVariants } from "@minedesign/cds/editor-variants/root";
 import { KitIcon } from "../ui/property-icons";
 
-var jsxAssetDetails: typeof import("react/jsx-runtime");
+const jsxAssetDetails: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
 
 function surfaceButtonClass(active: boolean): string {
   return active ? "ds-theme-seg-btn ds-assets-seg-btn is-active" : "ds-theme-seg-btn ds-assets-seg-btn";
@@ -524,8 +532,10 @@ function AssetDetailsDialog({
 
   return (
     <div className={"contents"} {...BLOCK_FILE_DROP_HANDLERS}>
-      <CdsRoot density={"compact"} className={"contents"}>
+      <CdsRoot {...designSystemCdsRootVariants} density={"compact"} className={"contents"}>
         <Dialog.Root
+          dismissible={false}
+          role={designSystemDialogRole}
           open={true}
           onOpenChange={(isOpen: boolean): void => {
             if (!isOpen) {
@@ -534,6 +544,7 @@ function AssetDetailsDialog({
           }}
         >
           <Dialog.Popup
+            backdropBlur={designSystemDialogBackdropBlur}
             size={"xl"}
             className={"ds-alb-popup"}
             data-testid={"ds-asset-lightbox"}
@@ -608,19 +619,21 @@ function AssetDetailsDialog({
                     ]}
                   </div>,
                   onRename !== undefined ? (
-                    <FieldComponents.TextInput
-                      ref={ref}
+                    <Field
                       label={uiMessage("design-system.assetDetails.fileName")}
-                      onFocus={
-                        focusName
-                          ? (event: React.FocusEvent<HTMLInputElement>) =>
-                              event.currentTarget.select()
-                          : undefined
-                      }
                       error={renameError ?? undefined}
                       hint={
                         renameError === null
                           ? fileSizeLabel || undefined
+                          : undefined
+                      }
+                    >
+                      <TextInput {...designSystemTextInputVariants}
+                      ref={ref}
+                      onFocus={
+                        focusName
+                          ? (event: React.FocusEvent<HTMLInputElement>) =>
+                              event.currentTarget.select()
                           : undefined
                       }
                       className={"font-mono"}
@@ -650,6 +663,7 @@ function AssetDetailsDialog({
                         }
                       }}
                     />
+                    </Field>
                   ) : (
                     <p className={"flex items-baseline gap-sm text-body"}>
                       {[
@@ -721,7 +735,7 @@ function AssetDetailsDialog({
                   </div>,
                 ]}
               </div>,
-              <Dialog.Footer align={"between"}>
+              <Dialog.Footer align={"between"} disabledReasonStack={designSystemDialogFooterDisabledReasonStack}>
                 {[
                   onRemove !== undefined ? (
                     <Button
@@ -761,7 +775,10 @@ function AssetDetailsDialog({
                         </Button>
                       ) : null,
                       onDownload !== undefined ? (
-                        <DisabledReasonTooltip key={"download"} reason={value}>
+                        <DisabledReasonTooltip
+                          {...designSystemTooltipVariants}
+                          wrapperClassName={designSystemDisabledReasonWrapperClassName}
+                          key={"download"} reason={value}>
                           <Button
                             icon={"Download"}
                             disabled={value !== undefined}
@@ -790,11 +807,3 @@ export {
   assetDownloadBlockedReason,
   jsxAssetDetails,
 };
-export function installEditorAssetDetails(): () => void {
-  return () => {
-    jsxAssetDetails = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-  };
-}

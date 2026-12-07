@@ -10,26 +10,34 @@ import type {
 } from "../contracts/composition";
 import { loadJsxNamespace, loadReactNamespace } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
-import { TooltipImplementationProvider } from "./avatars";
+import { TooltipImplProvider } from "@minedesign/cds/tooltip/tooltip";
 import { APP_DENSITY } from "./color-mode";
-import { CdsRoot } from "./overlays";
+import { CdsRoot } from "@minedesign/cds/theme/root";
+import { designSystemCdsRootVariants } from "@minedesign/cds/editor-variants/root";
 import { joinClassNames } from "./property-icons";
-import { ToastProvider } from "./toast";
+import { designSystemToastVariants } from "@minedesign/cds/editor-variants/toast";
+import { ToastProvider } from "@minedesign/cds/toast/toast";
 
-var jsxSC: JsxNamespace;
-var reactJW: ReactNamespace;
-var jsxForUiCommitTextInput: JsxNamespace;
+const jsxSC: JsxNamespace = toModuleNamespace(loadJsxNamespace(), 1);
+const reactJW: ReactNamespace = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxForUiCommitTextInput: JsxNamespace = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
 function AppDesignProvider({ children: children }: React.PropsWithChildren) {
   useUiLocale();
   return (
-    <CdsRoot
+    <CdsRoot {...designSystemCdsRootVariants}
       density={APP_DENSITY}
       font={"anthropic"}
       className={"contents"}
     >
-      <TooltipImplementationProvider>
-        <ToastProvider>{children}</ToastProvider>
-      </TooltipImplementationProvider>
+      <TooltipImplProvider>
+        <ToastProvider {...designSystemToastVariants}>{children}</ToastProvider>
+      </TooltipImplProvider>
     </CdsRoot>
   );
 }
@@ -230,16 +238,3 @@ export {
   jsxSC,
   reactJW,
 };
-export function installUiCommitTextInput(): () => void {
-  return () => {
-    jsxSC = toModuleNamespace(loadJsxNamespace(), 1);
-    reactJW = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxForUiCommitTextInput = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-  };
-}

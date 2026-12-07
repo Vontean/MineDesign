@@ -8,10 +8,15 @@ import type * as Color from "../contracts/color-controls";
 import { loadJsxNamespace } from "../dependencies";
 import { BLOCK_FILE_DROP_HANDLERS } from "./shadows";
 import { toModuleNamespace } from "../module-helpers";
-import { ConfirmationDialog } from "../ui/dialog";
-import { CdsRoot } from "../ui/overlays";
+import { ConfirmationDialog } from "@minedesign/cds/dialog/dialog";
+import { designSystemConfirmationDialogRole, designSystemConfirmationDialogWordBreak, designSystemDialogBackdropBlur, designSystemDialogFooterDisabledReasonStack } from "@minedesign/cds/editor-variants/overlays";
+import { CdsRoot } from "@minedesign/cds/theme/root";
+import { designSystemCdsRootVariants } from "@minedesign/cds/editor-variants/root";
 
-var jsxConfirmDialog: typeof import("react/jsx-runtime");
+const jsxConfirmDialog: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
 function ConfirmRemoveDialog({
   title: title,
   children: children,
@@ -22,8 +27,13 @@ function ConfirmRemoveDialog({
   useUiLocale();
   return (
     <div className={"contents"} {...BLOCK_FILE_DROP_HANDLERS}>
-      <CdsRoot density={"compact"} className={"contents"}>
+      <CdsRoot {...designSystemCdsRootVariants} density={"compact"} className={"contents"}>
         <ConfirmationDialog
+          backdropBlur={designSystemDialogBackdropBlur}
+          dismissible={true}
+          role={designSystemConfirmationDialogRole}
+          wordBreak={designSystemConfirmationDialogWordBreak}
+          footerDisabledReasonStack={designSystemDialogFooterDisabledReasonStack}
           open={true}
           cancelLabel={uiMessage("design-system.confirmRemove.cancel")}
           initialFocus={"cancel"}
@@ -47,11 +57,3 @@ export {
   ConfirmRemoveDialog,
   jsxConfirmDialog,
 };
-export function installEditorConfirmRemove(): () => void {
-  return () => {
-    jsxConfirmDialog = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-  };
-}

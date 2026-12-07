@@ -10,9 +10,9 @@ import { currentUserCanEditAsync } from "../host/user-api";
 import { getAssetsCapability } from "../media/assets";
 import { assembleCompiledPage, compiledPageMaxBytes, readCompiledPageAnatomy, readCompiledPageDocument, stringifyInlineJson } from "../platform/compiled-page";
 
-var READ_ONLY_ARTIFACT_MESSAGE: string;
-var ARTIFACT_STASH_PREFIX: string;
-var ARTIFACT_READ_ONLY_PREFIX: string;
+const READ_ONLY_ARTIFACT_MESSAGE: string = "You can view this artifact but not edit it. Saving needs write access from an owner.";
+const ARTIFACT_STASH_PREFIX: string = "appifact-stash/";
+const ARTIFACT_READ_ONLY_PREFIX: string = "appifact-ro/";
 function artifactStashKey(sessionPath: string): string {
   return (
     ARTIFACT_STASH_PREFIX + normalizeArtifactSessionPath(sessionPath)
@@ -1103,11 +1103,3 @@ export {
   READ_ONLY_ARTIFACT_MESSAGE,
   readCurrentArtifactReadOnlyReason,
 };
-export function installDocumentsStorage(): () => void {
-  return () => {
-    READ_ONLY_ARTIFACT_MESSAGE =
-      "You can view this artifact but not edit it. Saving needs write access from an owner.";
-    ARTIFACT_STASH_PREFIX = "appifact-stash/";
-    ARTIFACT_READ_ONLY_PREFIX = "appifact-ro/";
-  };
-}

@@ -40,20 +40,20 @@ function buildFindCanvasAdapter(deps: FindCanvasDependencies) {
     pageId: (): Dynamic => deps.page.current,
     windowFile: (): Dynamic => deps.fullscreenFile.current,
     showsTextMatchesOnCanvas: (): Dynamic => !deps.phoneCanvas,
-    scrollsItself: (file?: Dynamic): Dynamic =>
+    scrollsItself: (file: string): Dynamic =>
       file === deps.fullscreenFile.current || file === deps.playingFile.current,
-    frame: (file?: Dynamic): Dynamic => {
+    frame: (file: string): Dynamic => {
       let entry: Dynamic = deps.frames.current.get(file);
       return entry != null && entry.isReady() && !entry.isBlocked()
         ? entry.previewFrameRef.current
         : null;
     },
     canvasRoot: (): Dynamic => deps.canvasRoot.current,
-    storedText: (file?: Dynamic): Dynamic =>
+    storedText: (file: string): Dynamic =>
       designFileTextRuns(file, deps.doc.content().files[file]),
     keepRunning: deps.keepRunning,
     showPage: (
-      pageId?: Dynamic,
+      pageId?: string,
       target?: Dynamic,
       revealContext?: Dynamic,
     ): Dynamic => (
@@ -69,7 +69,7 @@ function buildFindCanvasAdapter(deps: FindCanvasDependencies) {
         },
       )
     ),
-    editorOn: (file?: Dynamic): Dynamic => {
+    editorOn: (file: string): Dynamic => {
       try {
         return (
           deps.frames.current
@@ -83,7 +83,7 @@ function buildFindCanvasAdapter(deps: FindCanvasDependencies) {
       }
     },
     showInWindow: (
-      pageId?: Dynamic,
+      pageId?: string,
       target?: Dynamic,
       revealContext?: Dynamic,
     ): Dynamic => {

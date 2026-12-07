@@ -4,7 +4,7 @@ import { uiMessage } from '@minedesign/contracts/ui-messages';
 import {
   type Dynamic,
 } from "../../runtime-types";
-import { ComponentsSelectionRingPointPointStrokeGripHitConfig } from "../../cds/components/selection-ring";
+import { ComponentsSelectionRingPointPointStrokeGripHitConfig } from "@minedesign/cds/components/selection-ring";
 import { announce } from "../accessibility/announcer";
 import { cropIntoFrame, imageCropRect, resizeImageCropCorner, resizeImageCropFrame, sameImageCrop, translateImageCrop, zoomImageCrop } from "./crop-geometry";
 import { PropertiesSidesArrowLeftArrowRightArrowUpConfig, PropertiesSidesConstant as wheelZoomSensitivity, dimmedMediaOpacity, keyboardZoomFactor, PropertiesSidesNESConfig, PropertiesSidesNESValues, PropertiesSidesNSEConfig, PropertiesSidesNwNeSeConfig, PropertiesSidesNwNeSeValues, reactPropertiesSides, RESIZE_EDGE_MIN_LENGTH_PX, RESIZE_HANDLE_HIT_SIZE_PX, RESIZE_HANDLE_LENGTH_PX, RESIZE_HANDLE_THICKNESS_PX } from "../properties/sides";
@@ -763,6 +763,3 @@ export {
   blurBeforeCrop,
   MediaCropEditor,
 };
-export function installEditorMediaCropEditor(): () => void {
-  return () => {};
-}

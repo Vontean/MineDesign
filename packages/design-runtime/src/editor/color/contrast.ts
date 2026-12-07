@@ -3,12 +3,23 @@ import {
   type Dynamic,
 } from "../../runtime-types";
 
-var hexColorPattern: Dynamic;
-var rgbColorPattern: Dynamic;
-var clampColorChannel: Dynamic;
-var ColorContrastConstant: Dynamic;
-var contrastThresholds: Dynamic;
-var formatContrastNumber: Dynamic;
+const hexColorPattern: Dynamic = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+const rgbColorPattern: Dynamic = /^rgba?\(\s*([\d.]+)(%?)[\s,]+([\d.]+)(%?)[\s,]+([\d.]+)(%?)(?:[\s,/]+([\d.]+)(%?))?\s*\)$/i;
+const clampColorChannel: Dynamic = (channel?: Dynamic): Dynamic =>
+  channel < 0 ? 0 : channel > 1 ? 1 : channel;
+const ColorContrastConstant: Dynamic = 1e-9;
+const contrastThresholds: Dynamic = {
+  text: 4.5,
+  largeText: 3,
+  graphic: 3,
+};
+const formatContrastNumber: Dynamic = (ratio?: Dynamic): Dynamic => {
+  let rounded: Dynamic =
+    Math.floor((ratio + ColorContrastConstant) * 10) / 10;
+  return rounded < 10 || !Number.isInteger(rounded)
+    ? rounded.toFixed(1)
+    : String(rounded);
+};
 function parseRgbaColor(cssColor?: Dynamic): Dynamic {
   let normalized: Dynamic = cssColor.trim(),
     hexDigits: Dynamic = hexColorPattern.exec(normalized)?.[1];
@@ -20,7 +31,7 @@ function parseRgbaColor(cssColor?: Dynamic): Dynamic {
               (char?: Dynamic): Dynamic => char + char,
             )
           : hexDigits,
-      channelAt: Dynamic = (index?: Dynamic): Dynamic =>
+      channelAt: Dynamic = (index: number): Dynamic =>
         parseInt(expandedHex.slice(index * 2, index * 2 + 2), 16) / 255;
     return {
       r: channelAt(0),
@@ -148,25 +159,3 @@ export {
   rgbColorPattern,
   worstContrastResult,
 };
-export function installEditorColorContrast(): () => void {
-  return () => {
-    hexColorPattern = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
-    rgbColorPattern =
-      /^rgba?\(\s*([\d.]+)(%?)[\s,]+([\d.]+)(%?)[\s,]+([\d.]+)(%?)(?:[\s,/]+([\d.]+)(%?))?\s*\)$/i;
-    clampColorChannel = (channel?: Dynamic): Dynamic =>
-      channel < 0 ? 0 : channel > 1 ? 1 : channel;
-    ColorContrastConstant = 1e-9;
-    contrastThresholds = {
-      text: 4.5,
-      largeText: 3,
-      graphic: 3,
-    };
-    formatContrastNumber = (ratio?: Dynamic): Dynamic => {
-      let rounded: Dynamic =
-        Math.floor((ratio + ColorContrastConstant) * 10) / 10;
-      return rounded < 10 || !Number.isInteger(rounded)
-        ? rounded.toFixed(1)
-        : String(rounded);
-    };
-  };
-}

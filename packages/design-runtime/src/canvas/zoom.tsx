@@ -4,8 +4,8 @@ import { uiMessage } from '@minedesign/contracts/ui-messages';
 import {
   type Dynamic,
 } from "../runtime-types";
-import { initializeCdsIndex } from "../cds/index";
-import { MenuMenuAssignValue } from "../cds/menu/menu";
+import { initializeCdsIndex } from "@minedesign/cds/index";
+import { MenuMenuAssignValue } from "@minedesign/cds/menu/menu";
 import { load_react, load_react_jsx_runtime } from "../dependencies";
 import { ZoomToolIcon } from "../editor/properties/primitives";
 import { SessionStripPopover } from "../editor/session-strip/popover";

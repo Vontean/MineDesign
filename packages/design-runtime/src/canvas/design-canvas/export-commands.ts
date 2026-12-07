@@ -1,17 +1,18 @@
 import { uiMessage } from "@minedesign/contracts/ui-messages";
 import { useCanvasHtmlExport } from "./export-html";
-import { Button } from "../../cds/button/button";
+import { Button } from "@minedesign/cds/button/button";
 import { reactChromeTheme as React } from "../../editor/chrome/theme";
 import { emptyBoardSelection } from "../../editor/selection/canvas-selection";
-import { describeExportScope, reportExportDeliveryEvent } from "../../export/analytics";
+import { describeExportScope, reportExportDeliveryEvent } from "../../editor/capture/analytics";
 import { exportSelectionHint, noExportableArtboardsMessage, selectedExportableArtboards } from "../../export/artboard-menu";
-import { DownloadsArenTAvailableToYouForMessage, useDownloadsWithheld } from "../../export/downloads";
-import { exportBaseFileName, sanitizeExportFileName } from "../../export/file-names";
+import { downloadsWithheldMessage, useDownloadsWithheld } from "../../platform/host-downloads";
+import { exportBaseFileName, sanitizeExportFileName } from "../../editor/capture/file-names";
 import { useExportFormats } from "../../export/host-registry";
-import { classifyExportAbort, classifyImageDelivery, classifyPdfDelivery } from "../../export/outcomes";
-import { needsPagedExport } from "../../export/paper-and-scale";
+import { classifyExportAbort, classifyImageDelivery, classifyPdfDelivery } from "../../editor/capture/outcomes";
+import { needsPagedExport } from "../../editor/capture/paper-and-scale";
 import { exportPdfWithFeedback } from "../../export/pdf/orchestration";
-import { ExportArtboardPickTarget, exportPickerChromeHeight, useExportPicker } from "../../export/picker";
+import { exportPickerChromeHeight, useExportPicker } from "../../export/picker";
+import { ExportArtboardPickTarget } from "./export-pick-target";
 import { designPageId } from "../../platform/file-content";
 import { designAnalyticsEvents, healthReporter, reportExportOutcome } from "../../platform/health-and-analytics";
 import { fitArtboardHeightToContent } from "./artboards";
@@ -20,6 +21,7 @@ import { captureArtboardPngsForExport, exportArtboardAsPng, exportArtboardSource
 import type { Dynamic } from "../../runtime-types";
 import type { CanvasArtboard, CanvasManifest } from "../manifest-history";
 import type { ExportArtboard } from "../../contracts/export";
+import type { Artboard } from "../../contracts/canvas";
 
 type Ref<T> = { current: T };
 type Setter<T> = (value: T | ((previous: T) => T)) => void;
@@ -428,7 +430,7 @@ export function useCanvasExportCommands({
     async (input?: Dynamic): Promise<Dynamic> => {
       if (exportBusy) return;
       if (downloadsWithheld) {
-        showToast(DownloadsArenTAvailableToYouForMessage);
+        showToast(downloadsWithheldMessage);
         return;
       }
       const artboard: Dynamic = canvasDocumentState.artboards.find(
@@ -522,7 +524,7 @@ export function useCanvasExportCommands({
           stopped: false,
         };
       const blockedArtboard: Dynamic = candidates.find(
-        (artboard?: Dynamic): Dynamic =>
+        (artboard: Artboard): Dynamic =>
           artboardEntriesRef.current.get(artboard.file)?.isBlocked(),
       );
       return blockedArtboard
@@ -546,7 +548,7 @@ export function useCanvasExportCommands({
     async (input?: Dynamic): Promise<Dynamic> => {
       if (exportBusy) return;
       if (downloadsWithheld) {
-        showToast(DownloadsArenTAvailableToYouForMessage);
+        showToast(downloadsWithheldMessage);
         return;
       }
       const validation: Dynamic = validatePrintableArtboards(input);

@@ -3,8 +3,28 @@ import {
   type Dynamic,
 } from "../../runtime-types";
 
-var FrozenStyleCache: Dynamic;
-var LayoutFrozenStyleMmLlHhVvCcSsQqTtAaZzPattern: Dynamic;
+const FrozenStyleCache: Dynamic = class {
+  key: Dynamic = "";
+  styles: Dynamic = new Map();
+  clear(): Dynamic {
+    this.key = "";
+    this.styles.clear();
+  }
+  capture(key: Dynamic, tid: number, readStyle: Dynamic): Dynamic {
+    key !== this.key && (this.clear(), (this.key = key));
+    this.styles.has(tid) || this.styles.set(tid, readStyle());
+  }
+  baselineFor(key: Dynamic, tid: number): Dynamic {
+    return key === this.key ? this.styles.get(tid) : undefined;
+  }
+  tids(key: Dynamic): Dynamic {
+    return key === this.key ? [...this.styles.keys()] : [];
+  }
+  forget(key: Dynamic): Dynamic {
+    key === this.key && this.clear();
+  }
+};
+const LayoutFrozenStyleMmLlHhVvCcSsQqTtAaZzPattern: Dynamic = /^[MmLlHhVvCcSsQqTtAaZz0-9\s,.eE+-]+$/;
 function isSafeSvgPath(pathData?: Dynamic): Dynamic {
   return (
     typeof pathData == "string" &&
@@ -87,30 +107,3 @@ export {
   validateResizeMessage,
   validateRotateMessage,
 };
-export function installEditorLayoutFrozenStyle(): () => void {
-  return () => {
-    FrozenStyleCache = class {
-      key: Dynamic = "";
-      styles: Dynamic = new Map();
-      clear(): Dynamic {
-        this.key = "";
-        this.styles.clear();
-      }
-      capture(key: Dynamic, tid: Dynamic, readStyle: Dynamic): Dynamic {
-        key !== this.key && (this.clear(), (this.key = key));
-        this.styles.has(tid) || this.styles.set(tid, readStyle());
-      }
-      baselineFor(key: Dynamic, tid: Dynamic): Dynamic {
-        return key === this.key ? this.styles.get(tid) : undefined;
-      }
-      tids(key: Dynamic): Dynamic {
-        return key === this.key ? [...this.styles.keys()] : [];
-      }
-      forget(key: Dynamic): Dynamic {
-        key === this.key && this.clear();
-      }
-    };
-    LayoutFrozenStyleMmLlHhVvCcSsQqTtAaZzPattern =
-      /^[MmLlHhVvCcSsQqTtAaZz0-9\s,.eE+-]+$/;
-  };
-}

@@ -11,13 +11,47 @@ import { ClipboardStateHandler } from "./state";
 import { noteRichTextCost } from "../notes/blocks";
 import { defaultDocumentFileBytes as fileSizeLimit, serializeCanvasMetadata } from "../../platform/file-content";
 
-var ClipboardPastePlanningResolvedValue: Dynamic;
-var ClipboardPastePlanningLimit: Dynamic;
-var ClipboardPastePlanningConstant: Dynamic;
-var ClipboardPastePlanningKind: Dynamic;
-var ClipboardPastePlanningHandler: Dynamic;
-var ClipboardPastePlanningIsArray: Dynamic;
-var ClipboardPastePlanningAnnotations: Dynamic;
+const ClipboardPastePlanningResolvedValue: Dynamic = 128 * 1024;
+const ClipboardPastePlanningLimit: Dynamic = 1e4;
+const ClipboardPastePlanningConstant: Dynamic = 3;
+const ClipboardPastePlanningKind: Dynamic = (specs?: Dynamic): Dynamic => {
+  let textLength: Dynamic = 0,
+    richTextCost: Dynamic = 0;
+  for (let spec of specs as Dynamic)
+    if (
+      ((textLength +=
+        ClipboardAnnotationsGetLength(spec) *
+        (spec.kind === "title1" ? ClipboardPastePlanningConstant : 1)),
+      "text" in spec &&
+        (richTextCost += noteRichTextCost(spec.text)),
+      textLength > ClipboardPastePlanningResolvedValue ||
+        richTextCost > ClipboardPastePlanningLimit)
+    )
+      return true;
+  return false;
+};
+const ClipboardPastePlanningHandler: Dynamic = (payload?: Dynamic): Dynamic =>
+  ClipboardStateHandler(payload?.stayed) > 0;
+const ClipboardPastePlanningIsArray: Dynamic = (payload?: Dynamic): Dynamic =>
+  typeof payload == "object" &&
+  payload !== null &&
+  Array.isArray(payload.annotations) &&
+  payload.annotations.length > 0;
+const ClipboardPastePlanningAnnotations: Dynamic = (
+  metadata?: Dynamic,
+  extraAnnotations?: Dynamic,
+  reservedBytes: Dynamic = 0,
+): Dynamic => {
+  let serialized: Dynamic = serializeCanvasMetadata({
+    ...metadata,
+    annotations: [...(metadata.annotations ?? []), ...extraAnnotations],
+  });
+  return (
+    ClipboardArtboardsEncode(serialized) &&
+    ClipboardArtboardsTextEncoder.encode(serialized).length + reservedBytes <=
+      fileSizeLimit
+  );
+};
 function buildAnnotationPaste(
   items?: Dynamic,
   pictureMode?: Dynamic,
@@ -216,48 +250,3 @@ export {
   normalizeAnnotationPasteOrigin,
   parseAnnotationPaste,
 };
-export function installEditorClipboardPastePlanning(): () => void {
-  return () => {
-    ClipboardPastePlanningResolvedValue = 128 * 1024;
-    ClipboardPastePlanningLimit = 1e4;
-    ClipboardPastePlanningConstant = 3;
-    ClipboardPastePlanningKind = (specs?: Dynamic): Dynamic => {
-      let textLength: Dynamic = 0,
-        richTextCost: Dynamic = 0;
-      for (let spec of specs as Dynamic)
-        if (
-          ((textLength +=
-            ClipboardAnnotationsGetLength(spec) *
-            (spec.kind === "title1" ? ClipboardPastePlanningConstant : 1)),
-          "text" in spec &&
-            (richTextCost += noteRichTextCost(spec.text)),
-          textLength > ClipboardPastePlanningResolvedValue ||
-            richTextCost > ClipboardPastePlanningLimit)
-        )
-          return true;
-      return false;
-    };
-    ClipboardPastePlanningHandler = (payload?: Dynamic): Dynamic =>
-      ClipboardStateHandler(payload?.stayed) > 0;
-    ClipboardPastePlanningIsArray = (payload?: Dynamic): Dynamic =>
-      typeof payload == "object" &&
-      payload !== null &&
-      Array.isArray(payload.annotations) &&
-      payload.annotations.length > 0;
-    ClipboardPastePlanningAnnotations = (
-      metadata?: Dynamic,
-      extraAnnotations?: Dynamic,
-      reservedBytes: Dynamic = 0,
-    ): Dynamic => {
-      let serialized: Dynamic = serializeCanvasMetadata({
-        ...metadata,
-        annotations: [...(metadata.annotations ?? []), ...extraAnnotations],
-      });
-      return (
-        ClipboardArtboardsEncode(serialized) &&
-        ClipboardArtboardsTextEncoder.encode(serialized).length + reservedBytes <=
-          fileSizeLimit
-      );
-    };
-  };
-}

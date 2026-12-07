@@ -1,11 +1,11 @@
 import { uiMessage } from "@minedesign/contracts/ui-messages";
 import { reactChromeTheme as React } from "../../editor/chrome/theme";
-import { reportExportEvent } from "../../export/analytics";
-import { ExportDownloadsResolvedValue } from "../../export/downloads";
-import { exportBaseFileName } from "../../export/file-names";
+import { reportExportEvent } from "../../editor/capture/analytics";
+import { maxExportFileBytes } from "../../platform/host-downloads";
+import { exportBaseFileName } from "../../editor/capture/file-names";
 import { collectArtboardFontDescriptors } from "../../export/font-usage";
-import { ExportHtmlError, produceStandaloneHtmlExport, selectHtmlExportArtboards } from "../../export/html-producer";
-import { classifyHtmlDelivery, type DeliveryResult } from "../../export/outcomes";
+import { ExportHtmlError, produceStandaloneHtmlExport, selectHtmlExportArtboards, type HtmlExportManifest } from "../../export/html-producer";
+import { classifyHtmlDelivery, type DeliveryResult } from "../../editor/capture/outcomes";
 import { designAnalyticsEvents, reportExportOutcome } from "../../platform/health-and-analytics";
 import { isLoadingArtboardHtml } from "../../platform/design-document-adapter";
 import { canvasMetadataFile, getKvClient, projectFileKey } from "../../platform/file-content";
@@ -60,7 +60,7 @@ async function buildCanvasHtml({
   }
 
   for (const entry of artboards.current.values()) await entry.flushPending();
-  const selection = selectHtmlExportArtboards(manifest.current, activePage.current, playPreview.current);
+  const selection = selectHtmlExportArtboards(manifest.current as unknown as HtmlExportManifest, activePage.current, playPreview.current);
   const fontLoads = importerReady
     ? await collectExportFonts(artboards.current, selection.artboards.map((artboard: { file: string }) => artboard.file))
     : undefined;
@@ -86,7 +86,7 @@ function htmlExportErrorCode(error: unknown): string | undefined {
 function describeHtmlExportError(error: unknown) {
   switch (htmlExportErrorCode(error)) {
     case "too_large":
-      return uiMessage("canvas.designCanvas.thisDesignIsTooLarge", { limitMb: String(ExportDownloadsResolvedValue >> 20) });
+      return uiMessage("canvas.designCanvas.thisDesignIsTooLarge", { limitMb: String(maxExportFileBytes >> 20) });
     case "not_loaded":
       return uiMessage("canvas.designCanvas.anArtboardIsStillLoading");
     case "timeout":

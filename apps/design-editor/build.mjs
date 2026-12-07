@@ -39,6 +39,7 @@ function newest(target) {
 
 const inputs = [
   runtimeDir,
+  join(repoRoot, 'packages', 'cds', 'src'),
   join(appDir, 'src'),
   join(appDir, 'index.html'),
   join(appDir, 'build.mjs'),

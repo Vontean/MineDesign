@@ -2,26 +2,25 @@ import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../ui-locale.ts';
 import { getUiLocale, subscribeUiLocale } from '@minedesign/contracts/ui-locale';
 import { canSendFeedback } from '@minedesign/contracts/annotations';
-import type { ResolvedFeedbackItem } from '@minedesign/contracts/editor-messages';
+import type { FeedbackItem, ResolvedFeedbackItem } from '@minedesign/contracts/editor-messages';
 /**
  * 设计稿右侧面板的「评论」标签用于查看和管理批注。
  * 评论列表由父窗口经宿主的 feedback 能力推送，保存、版本核对与发送也在父窗口。
  */
 import { uiText } from "@minedesign/contracts/ui-text";
-import {
-  type Dynamic,
-} from "../runtime-types";
-import { canvasShapeReact as React } from "../canvas/shape";
-import { Button } from "../cds/button/button";
-import { Icon } from "../cds/components/icon";
+import * as React from "react";
+import type { UiText } from "@minedesign/contracts/ui-text";
+import type { FeedbackBridge } from "@minedesign/editor-host/design";
+import { Button } from "@minedesign/cds/button/button";
+import { Icon } from "@minedesign/cds/components/icon";
 import { CdsIsland } from "../platform/cds-island";
-import { MenuMenuAssignValue as Menu } from "../cds/menu/menu";
+import { MenuMenuAssignValue as Menu } from "@minedesign/cds/menu/menu";
 import { parseDesignCommentAnchor } from "./anchor-codec";
 import { commentRevealTarget } from "./thread-placement";
-import { mentionRefsInText } from "@minedesign/contracts/mentions";
+import { mentionRefsInText, type MentionRef } from "@minedesign/contracts/mentions";
 import { MentionField, MentionText } from "./mention-field";
 
-function useUiText(): Dynamic {
+function useUiText(): UiText {
   const locale = React.useSyncExternalStore(subscribeUiLocale, getUiLocale, getUiLocale);
   return uiText(locale);
 }
@@ -50,35 +49,46 @@ function ResolvedCommentTime({ value }: { value?: string }) {
   return React.createElement("time", { dateTime: value }, uiMessage("feedback.comments.resolvedAt", { date: formatted }));
 }
 
+/** 面板需要的宿主反馈能力（ParentLink 另一侧由 editor-host 提供）。 */
+type FeedbackHost = FeedbackBridge["capability"];
+
+/** 正在编辑的一条评论草稿。 */
+interface EditingComment {
+  id: string;
+  text: string;
+  refs: MentionRef[];
+}
+
+/**
+ * 编辑器右侧面板的评论标签：列出、定位、编辑、解决、恢复和删除评论，并发送或复制整轮反馈。
+ * 输入：host 是宿主 feedback 能力；adding 表示评论模式开着；artboards 是当前选中的画板（用于“仅选中画板”过滤）；
+ * editRequest 请求编辑某一条（处理后调用 consumeEditRequest）。输出：面板 React 元素。
+ */
 function FeedbackPanel({ host, adding = false, artboards = [], editRequest, consumeEditRequest }: {
-  host: Dynamic;
+  host: FeedbackHost;
   adding?: boolean;
   artboards?: readonly string[];
   editRequest?: { id: string } | null;
   consumeEditRequest?(request: { id: string }): void;
-}): Dynamic {
+}) {
   useUiLocale();
-  const react: Dynamic = React;
+  const react = React;
   const element = React.createElement;
-  const state: Dynamic = react.useSyncExternalStore(
-    host.subscribe,
-    host.read,
-    host.read,
-  );
-  const [message, setMessage]: Dynamic = react.useState(draft);
-  // 正在编辑的一条：{ id, text }；同一时间只编辑一条
-  const [editing, setEditing]: Dynamic = react.useState(null);
+  const state = react.useSyncExternalStore(host.subscribe, host.read, host.read);
+  const [message, setMessage] = react.useState(draft);
+  // 正在编辑的一条；同一时间只编辑一条
+  const [editing, setEditing] = react.useState<EditingComment | null>(null);
   const [viewingResolved, setShowResolved] = React.useState(false);
   const [selectedOnly, setSelectedOnly] = React.useState(false);
-  const restoreId: { current: string | null } = react.useRef(null);
-  const listRef: Dynamic = react.useRef(null);
-  const editFieldRef: Dynamic = react.useRef(null);
-  const editAutoHeightRef: { current: number | null } = react.useRef(null);
-  const editManualResizeRef: { current: boolean } = react.useRef(false);
+  const restoreId = react.useRef<string | null>(null);
+  const listRef = react.useRef<HTMLOListElement | null>(null);
+  const editFieldRef = react.useRef<HTMLElement | null>(null);
+  const editAutoHeightRef = react.useRef<number | null>(null);
+  const editManualResizeRef = react.useRef(false);
   // 保存或取消后把焦点交回该条的编辑按钮
-  const focusAfterEdit: Dynamic = react.useRef(null);
-  const t: Dynamic = useUiText();
-  const allItems: Dynamic[] = state.items;
+  const focusAfterEdit = react.useRef<string | null>(null);
+  const t = useUiText();
+  const allItems: FeedbackItem[] = state.items;
   const matchesScope = (serialized: unknown): boolean => {
     if (!selectedOnly) return true;
     const anchor = parseDesignCommentAnchor(serialized);
@@ -92,9 +102,11 @@ function FeedbackPanel({ host, adding = false, artboards = [], editRequest, cons
   );
   const filterStatus = uiMessage(viewingResolved ? "feedback.comments.resolved" : "feedback.comments.open");
   const hasArtboardSelection = artboards.length > 0;
+  // 没有草稿也没有补充说明时不能发送
+  const hasContent = canSendFeedback(allItems.map((item) => ({ ...item })), message);
   const restoredId = restoreId.current;
-  const editingId: Dynamic = editing?.id ?? null;
-  const editingGone: boolean = editingId !== null && !allItems.some((item: Dynamic): boolean => item.id === editingId);
+  const editingId = editing?.id ?? null;
+  const editingGone: boolean = editingId !== null && !allItems.some((item): boolean => item.id === editingId);
   react.useEffect((): void => {
     if (editingGone) setEditing(null);
   }, [editingGone]);
@@ -107,7 +119,7 @@ function FeedbackPanel({ host, adding = false, artboards = [], editRequest, cons
     }
     if (viewingResolved) setShowResolved(false);
     if (!matchesScope(host.anchorFor(item.id))) setSelectedOnly(false);
-    setEditing((current: Dynamic) => current?.id === item.id ? current : { id: item.id, text: item.text, refs: item.refs ?? [] });
+    setEditing((current) => current?.id === item.id ? current : { id: item.id, text: item.text, refs: item.refs ?? [] });
   }, [editRequest]);
   React.useLayoutEffect(() => {
     editAutoHeightRef.current = null;
@@ -127,11 +139,11 @@ function FeedbackPanel({ host, adding = false, artboards = [], editRequest, cons
     if (editRequest && editingId === editRequest.id) consumeEditRequest?.(editRequest);
   }, [editingId, viewingResolved, selectedOnly, editRequest]);
   react.useEffect((): void => {
-    const id: Dynamic = focusAfterEdit.current;
+    const id = focusAfterEdit.current;
     if (id === null || editingId !== null || viewingResolved) return;
     focusAfterEdit.current = null;
-    const row: Dynamic = [...(listRef.current?.children ?? [])].find((li: Dynamic): boolean => li.dataset.id === id);
-    row?.querySelector('[data-testid="mdn-feedback-edit"]')?.focus();
+    const row = [...(listRef.current?.children ?? [])].find((li) => (li as HTMLElement).dataset.id === id);
+    row?.querySelector<HTMLElement>('[data-testid="mdn-feedback-edit"]')?.focus();
   });
   React.useEffect(() => {
     if (state.busy || restoredId === null) return;
@@ -226,7 +238,7 @@ function FeedbackPanel({ host, adding = false, artboards = [], editRequest, cons
           )
         ) : !viewingResolved && items.length > 0 ? (<ol className={"mdn-feedback-list"} ref={listRef}>
             {items.map(
-              (item: Dynamic): Dynamic => (
+              (item) => (
                 <li key={item.id} data-id={item.id} data-status={item.status}>
                   <span className={"mdn-feedback-index"}>{item.n}</span>
                   <div className={"mdn-feedback-meta"}>
@@ -234,7 +246,7 @@ function FeedbackPanel({ host, adding = false, artboards = [], editRequest, cons
                       type={"button"}
                       className={"mdn-feedback-target"}
                       title={t.locate(item.label)}
-                      onClick={(): Dynamic => host.reveal(item.id)}
+                      onClick={() => host.reveal(item.id)}
                     >
                       {item.label}
                     </button>
@@ -242,7 +254,7 @@ function FeedbackPanel({ host, adding = false, artboards = [], editRequest, cons
                         {uiMessage("feedback.comments.sent")}
                       </span>) : null}
                   </div>
-                  {editingId === item.id ? (<div className={"mdn-feedback-edit"}>
+                  {editing && editing.id === item.id ? (<div className={"mdn-feedback-edit"}>
                       <MentionField
                         key={item.id}
                         fieldRef={editFieldRef}
@@ -255,7 +267,7 @@ function FeedbackPanel({ host, adding = false, artboards = [], editRequest, cons
                           setEditing({ id: item.id, text: value.text, refs: value.refs });
                           syncEditHeight(field, editAutoHeightRef, editManualResizeRef);
                         }}
-                        onKeyDown={(event: Dynamic): void => {
+                        onKeyDown={(event): void => {
                           // Enter 保存，Shift+Enter 换行，Esc 取消；Esc 不再交给画布（不退出评论模式）。@ 面板打开时这些键由面板处理
                           if (event.key === "Escape") {
                             event.preventDefault();
@@ -308,7 +320,7 @@ function FeedbackPanel({ host, adding = false, artboards = [], editRequest, cons
                       title={uiMessage("feedback.comments.resolve")}
                       className={"mdn-feedback-row-action"}
                       data-testid={"mdn-feedback-resolve"}
-                      onClick={(): Dynamic => host.resolve(item.id)}
+                      onClick={() => host.resolve(item.id)}
                     />
                     <Button
                       variant={"ghost"}
@@ -318,7 +330,7 @@ function FeedbackPanel({ host, adding = false, artboards = [], editRequest, cons
                       aria-label={t.removeCommentN(item.n)}
                       title={t.removeComment}
                       className={"mdn-feedback-row-action mdn-feedback-remove"}
-                      onClick={(): Dynamic => host.remove(item.id)}
+                      onClick={() => host.remove(item.id)}
                     />
                   </div>
                 </li>
@@ -343,7 +355,7 @@ function FeedbackPanel({ host, adding = false, artboards = [], editRequest, cons
             value={message}
             aria-label={t.messageLabel}
             placeholder={t.messagePlaceholder}
-            onChange={(event: Dynamic): Dynamic => {
+            onChange={(event) => {
               draft = event.target.value;
               setMessage(draft);
             }}
@@ -357,16 +369,15 @@ function FeedbackPanel({ host, adding = false, artboards = [], editRequest, cons
               aria-label={t.copyFeedback}
               title={t.copyFeedback}
               disabled={state.busy}
-              onClick={(): Dynamic => host.copy(message)}
+              onClick={() => host.copy(message)}
             />
             <Button
               variant={"primary"}
               size={"sm"}
-              // 没有草稿也没有补充说明时不能发送
-              disabled={!state.canSend || state.busy || !canSendFeedback(allItems, message)}
-              title={state.canSend && !canSendFeedback(allItems, message) ? uiMessage("feedback.send.empty") : undefined}
+              disabled={!state.canSend || state.busy || !hasContent}
+              title={state.canSend && !hasContent ? uiMessage("feedback.send.empty") : undefined}
               data-testid={"mdn-feedback-send"}
-              onClick={(): Dynamic => host.send(message)}
+              onClick={() => host.send(message)}
             >
               {t.send}
             </Button>
@@ -383,6 +394,3 @@ export {
   FeedbackPanel,
   useUiText,
 };
-export function installCommentsFeedbackPanel(): () => void {
-  return () => {};
-}

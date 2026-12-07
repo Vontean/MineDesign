@@ -3,8 +3,11 @@ import type * as Host from "../contracts/platform-host";
 import type * as React from "react";
 /** Restored application module; prepare first, initialize in original order. */
 
-var isAppCodePath: (path: string) => boolean;
-var hotReloadBridges: WeakMap<object, Host.ActiveHotReloadBridge>;
+const isAppCodePath: (path: string) => boolean = (path: string) =>
+  path === "index.html" ||
+  path === "SKILL.md" ||
+  path.startsWith("artifact-type/");
+const hotReloadBridges: WeakMap<object, Host.ActiveHotReloadBridge> = new WeakMap();
 var activeHotReloadSession: Host.HotReloadBridge | undefined;
 function resolveClaudeHotApi(): Host.HotCapability | null {
   try {
@@ -393,11 +396,6 @@ export {
 };
 export function installHostHotReload(): () => void {
   return () => {
-    isAppCodePath = (path: string) =>
-      path === "index.html" ||
-      path === "SKILL.md" ||
-      path.startsWith("artifact-type/");
-    hotReloadBridges = new WeakMap();
     activeHotReloadSession =
       typeof window === "undefined" ? undefined : createHotReloadBridge();
   };

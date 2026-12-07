@@ -13,7 +13,7 @@ import { TypographyStyleSelect } from "../typography/style-select";
 import { TypographyVariantSelect } from "../typography/style-select";
 import { VideoSeekControl } from "../media/playback-controls";
 import { ViewOnlyYouCanInspectThisMessage } from "../outline/annotations";
-import { cn } from "../../cds/theme/class-names";
+import { cn } from "@minedesign/cds/theme/class-names";
 import { expandCssDeclarations } from "../css/shorthand";
 import { findPreviewMediaElement } from "../media/playback-controls";
 import { formatPickerText } from "../picker/bridge";
@@ -199,7 +199,7 @@ export function renderInspectorSection(deps: InspectorSectionContext, section?: 
                             : undefined,
                           uaBorder: deps.selection.inspectorTemplateState
                             ? deps.selection.existingSelectedTids.some(
-                                (tid?: Dynamic): Dynamic =>
+                                (tid: number): Dynamic =>
                                   /^(button|input|select|textarea|hr|fieldset|iframe)$/.test(
                                     deps.selection.inspectorTemplateState.model.tagName(tid) ?? "",
                                   ),
@@ -207,7 +207,7 @@ export function renderInspectorSection(deps: InspectorSectionContext, section?: 
                             : undefined,
                           classHasBorder: deps.selection.inspectorTemplateState
                             ? deps.selection.existingSelectedTids.some(
-                                (tid?: Dynamic): Dynamic =>
+                                (tid: number): Dynamic =>
                                   expandCssDeclarations(
                                     parseStyleDeclarations(
                                       deps.selection.inspectorTemplateState.model.classOnlyStyleAttr(
@@ -248,7 +248,7 @@ export function renderInspectorSection(deps: InspectorSectionContext, section?: 
                                 listState: Dynamic = resolveTextListState(
                                   deps.selection.inspectorTemplateState
                                     ? deps.selection.existingSelectedTids.map(
-                                        (tid?: Dynamic): Dynamic =>
+                                        (tid: number): Dynamic =>
                                           getTextListKind(
                                             deps.selection.inspectorTemplateState.model.element(tid),
                                           ),

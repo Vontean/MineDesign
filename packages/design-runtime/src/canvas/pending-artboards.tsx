@@ -9,6 +9,7 @@ import { load_react_jsx_runtime } from "../dependencies";
 import { joinClassNames } from "../editor/chrome/overlay-state";
 import { toModuleNamespace } from "../module-helpers";
 import { artboardRadiusCss } from "../platform/file-content";
+import type { Artboard } from "../contracts/canvas";
 
 var jsxCanvasPendingArtboards: Dynamic;
 var CanvasPendingArtboardsActiveWaitingArrivedConfig: Dynamic;
@@ -100,7 +101,7 @@ function PendingArtboards({
       })(),
   );
 }
-function artboardAboveDistances(artboards?: Dynamic): Dynamic {
+function artboardAboveDistances(artboards: Artboard[]): Dynamic {
   let cachedDistances: Dynamic = CanvasPendingArtboardsElementCache.get(artboards);
   if (cachedDistances) return cachedDistances;
   let distances: Dynamic = new Map();

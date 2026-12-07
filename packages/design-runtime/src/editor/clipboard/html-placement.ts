@@ -7,9 +7,13 @@ import { parseDcHtmlDocument } from "../html/dc-document";
 import { getDcPropsJson, setDcPropsJson } from "../html/dc-props";
 import { toParserHtml } from "../html/tag-normalization";
 
-var ClipboardHtmlPlacementHtml: Dynamic;
+const ClipboardHtmlPlacementHtml: Dynamic = `<!doctype html>
+<html>
+<head><meta charset="utf-8"><script src="./support.js"><\/script></head>
+<body>
+<x-dc>`;
 function positionPastedHtml(
-  html?: Dynamic,
+  html?: string,
   placement?: Dynamic,
   doc: Dynamic = document,
 ): Dynamic {
@@ -57,7 +61,7 @@ function positionPastedHtml(
   return fromParserHtml(template.innerHTML);
 }
 function unpositionPastedHtml(
-  html?: Dynamic,
+  html?: string,
   doc: Dynamic = document,
 ): Dynamic {
   let template: Dynamic = doc.createElement("template");
@@ -68,7 +72,7 @@ function unpositionPastedHtml(
           element.tagName,
         ),
     ),
-    unwrapImport: Dynamic = (element?: Dynamic): Dynamic =>
+    unwrapImport: Dynamic = (element: Element): Dynamic =>
       /^x-import$/i.test(element.tagName) && element.children.length === 1
         ? unwrapImport(element.children[0])
         : element;
@@ -170,7 +174,7 @@ function buildDcDocument(
   ].join(`
 `);
 }
-function stripPrivateDcProps(html?: Dynamic): Dynamic {
+function stripPrivateDcProps(html: string): Dynamic {
   let strippedHtml: Dynamic = html,
     propsJson: Dynamic = getDcPropsJson(html);
   if (propsJson != null) {
@@ -200,12 +204,3 @@ export {
   stripPrivateDcProps,
   unpositionPastedHtml,
 };
-export function installEditorClipboardHtmlPlacement(): () => void {
-  return () => {
-    ClipboardHtmlPlacementHtml = `<!doctype html>
-<html>
-<head><meta charset="utf-8"><script src="./support.js"><\/script></head>
-<body>
-<x-dc>`;
-  };
-}

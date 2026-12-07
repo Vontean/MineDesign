@@ -10,14 +10,20 @@ import type { PreviewHandle } from "../contracts/geometry";
 import type { DataRecord } from "../contracts/storage";
 /** Restored application module; prepare first, initialize in original order. */
 
-var boundedDomProbeString: (value: unknown) => string;
-var MAX_STYLE_PROBE_PROPERTIES: number;
-var MAX_STYLE_PROBE_INDEX: number;
-var normalizeDomProbeText: (value: unknown) => string;
-var COMPUTED_STYLE_RANGES: Record<
+const boundedDomProbeString: (value: unknown) => string = (value: unknown): string =>
+  typeof value == "string" && value.length <= 2e3 ? value : "";
+const MAX_STYLE_PROBE_PROPERTIES: number = 40;
+const MAX_STYLE_PROBE_INDEX: number = 99999;
+const normalizeDomProbeText: (value: unknown) => string = (value: unknown): string =>
+  boundedDomProbeString(value).replace(/\s+/g, " ").trim();
+const COMPUTED_STYLE_RANGES: Record<
   "size" | "weight" | "box",
   readonly [number, number]
->;
+> = {
+  size: [1, 2e3],
+  weight: [100, 900],
+  box: [1, 1e5],
+};
 function parseLayoutProbe(value: unknown): LayoutProbe | null {
   if (value === null || typeof value != "object") return null;
   let probe: DataRecord = value as DataRecord,
@@ -409,18 +415,3 @@ export {
   probeRenderedElementHit,
   probeRenderedElementLayout,
 };
-export function installFastEditDomProbes(): () => void {
-  return () => {
-    boundedDomProbeString = (value: unknown): string =>
-      typeof value == "string" && value.length <= 2e3 ? value : "";
-    MAX_STYLE_PROBE_PROPERTIES = 40;
-    MAX_STYLE_PROBE_INDEX = 99999;
-    normalizeDomProbeText = (value: unknown): string =>
-      boundedDomProbeString(value).replace(/\s+/g, " ").trim();
-    COMPUTED_STYLE_RANGES = {
-      size: [1, 2e3],
-      weight: [100, 900],
-      box: [1, 1e5],
-    };
-  };
-}

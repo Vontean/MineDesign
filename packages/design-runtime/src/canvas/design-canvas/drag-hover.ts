@@ -1,13 +1,57 @@
-import type { Dynamic } from '../../runtime-types';
 import { pastedElementGeometry } from '../../editor/insert/drop-targets';
 import { randomSessionToken } from '../working-state';
+import type { Point } from "../../contracts/geometry";
+
+import type { DragHoverSession, DropPlan, HoverTarget, PlacementMode } from "./drag-types";
+
+interface HoverArtboardEntry {
+  isFreeCanvas(html: string): Promise<boolean>;
+  dropPlanAt(token: string, point: Point, members: unknown[], mode: PlacementMode): Promise<DropPlan | null>;
+  dropPlanClear(token: string): void;
+  moveHost(token: string, mode: "open" | "close"): Promise<boolean>;
+}
+
+interface DropPreviewDependencies {
+  readonly artboardEntries: { current: ReadonlyMap<string, HoverArtboardEntry> };
+  readonly hoverSession: { current: DragHoverSession | null };
+  readonly requestPreview: (event: DragHoverSession, target: HoverTarget, x: number, y: number, mode: PlacementMode) => void;
+  readonly pageContents: { current: { artboards: { file: string; x: number; y: number }[] } };
+}
+
+interface ObjectHoverDependencies {
+  readonly artboardEntries: { current: ReadonlyMap<string, HoverArtboardEntry> };
+  readonly dropInProgress: { current: boolean };
+  readonly hoverSession: { current: DragHoverSession | null };
+  readonly closeHoverTarget: (keepFile?: string) => void;
+  readonly requestPreview: (event: DragHoverSession, target: HoverTarget, x: number, y: number, mode: PlacementMode) => void;
+  readonly readObjectHtml: (object: HoveredObject) => Promise<string | null>;
+  readonly playingFile: { current: string | null };
+  readonly fullscreenActive: { current: boolean };
+}
+
+interface HoveredObject {
+  file?: string;
+  note?: string;
+}
+
+interface ObjectHoverEvent {
+  key: string;
+  target: string | null;
+  at: { x: number; y: number; w: number; h: number };
+  point: Point;
+  object: HoveredObject;
+  ctrl: boolean;
+}
 
 /** 画布对象悬停在目标画板上时运行：在目标画板中计算落点计划（dropPlanAt）并显示插入预览，请求进行中时只保留最新坐标排队。 */
-export function requestDropPlanPreview(deps: { readonly artboardEntries: Dynamic; readonly hoverSession: Dynamic; readonly requestPreview: Dynamic; readonly pageContents: Dynamic }, event?: Dynamic,
-  target?: Dynamic,
-  pointX?: Dynamic,
-  pointY?: Dynamic,
-  placementMode?: Dynamic): Dynamic {
+export function requestDropPlanPreview(
+  deps: DropPreviewDependencies,
+  event: DragHoverSession,
+  target: HoverTarget,
+  pointX: number,
+  pointY: number,
+  placementMode: PlacementMode,
+): void {
   if (event.inFlight) {
     event.pending = {
       cx: pointX,
@@ -16,24 +60,24 @@ export function requestDropPlanPreview(deps: { readonly artboardEntries: Dynamic
     };
     return;
   }
-  let html: Dynamic = event.html,
-    member: Dynamic = event.member;
+  const html = event.html;
+  const member = event.member;
   if (!html || !member) return;
-  let entry: Dynamic = deps.artboardEntries.current.get(target.file),
-    artboard: Dynamic = deps.pageContents.current.artboards.find(
-      (candidate?: Dynamic): Dynamic => candidate.file === target.file,
+  const entry = deps.artboardEntries.current.get(target.file);
+  const artboard = deps.pageContents.current.artboards.find(
+      (candidate) => candidate.file === target.file,
     );
   if (!entry || !artboard) return;
-  let isLaidOutPromise: Dynamic = event.laidOut.get(target.file);
+  let isLaidOutPromise = event.laidOut.get(target.file);
   isLaidOutPromise ||
     ((isLaidOutPromise = entry.isFreeCanvas(html).then(
-      (isFree?: Dynamic): Dynamic => !isFree,
-      (): Dynamic => false,
+      (isFree) => !isFree,
+      (): boolean => false,
     )),
     event.laidOut.set(target.file, isLaidOutPromise));
   event.inFlight = Promise.all([target.opened, isLaidOutPromise])
     .then(
-      ([isOpened, isLaidOut]: Dynamic): Dynamic =>
+      ([isOpened, isLaidOut]) =>
         isOpened && isLaidOut
           ? entry.dropPlanAt(
               event.token,
@@ -47,19 +91,19 @@ export function requestDropPlanPreview(deps: { readonly artboardEntries: Dynamic
           : null,
     )
     .then(
-      (plan?: Dynamic): Dynamic => {
+      (plan) => {
         event.target === target &&
           (!plan ||
             !plan.landing.some(
-              (landingItem?: Dynamic): Dynamic => landingItem.tid === 0,
+              (landingItem) => landingItem.tid === 0,
             )) &&
           entry.dropPlanClear(event.token);
       },
-      (): Dynamic => {},
+      (): void => {},
     )
-    .finally((): Dynamic => {
+    .finally((): void => {
       event.inFlight = null;
-      let pending: Dynamic = event.pending;
+      const pending = event.pending;
       event.pending = null;
       pending &&
         event.target &&
@@ -75,23 +119,26 @@ export function requestDropPlanPreview(deps: { readonly artboardEntries: Dynamic
 }
 
 /** 把画布对象（说明、图形或无框画板）拖过其他画板时运行：建立拖动会话、打开目标画板的移动宿主，并刷新落点预览。 */
-export function trackObjectHoverOverArtboard(deps: { readonly artboardEntries: Dynamic; readonly dropInProgress: Dynamic; readonly hoverSession: Dynamic; readonly closeHoverTarget: Dynamic; readonly requestPreview: Dynamic; readonly readObjectHtml: Dynamic; readonly playingFile: Dynamic; readonly fullscreenActive: Dynamic }, event?: Dynamic): Dynamic {
-  let session: Dynamic = deps.hoverSession.current;
+export function trackObjectHoverOverArtboard(
+  deps: ObjectHoverDependencies,
+  event: ObjectHoverEvent,
+): void {
+  let session = deps.hoverSession.current;
   session &&
     session.gestureKey !== event.key &&
     (deps.closeHoverTarget(), (session = null));
-  let isOtherGestureActive: Dynamic = deps.dropInProgress.current || deps.fullscreenActive.current;
+  const isOtherGestureActive = deps.dropInProgress.current || deps.fullscreenActive.current;
   if (!session) {
     if (!event.target || isOtherGestureActive) return;
-    let state: Dynamic = {
+    const state = {
         ew: event.at.w,
         eh: event.at.h,
         ox: 0,
         oy: 0,
         gx: event.point.x - event.at.x,
         gy: event.point.y - event.at.y,
-      },
-      newSession: Dynamic = {
+      };
+    const newSession: DragHoverSession = {
         gestureKey: event.key,
         token: randomSessionToken(),
         html: null,
@@ -105,44 +152,44 @@ export function trackObjectHoverOverArtboard(deps: { readonly artboardEntries: D
     deps.hoverSession.current = newSession;
     session = newSession;
     deps.readObjectHtml(event.object)
-      .then((objectHtml?: Dynamic): Dynamic => {
+      .then((objectHtml) => {
         deps.hoverSession.current === newSession &&
           ((newSession.html = objectHtml),
           (newSession.member = objectHtml
             ? pastedElementGeometry(objectHtml, state)
             : null));
       })
-      .catch((): Dynamic => {});
+      .catch((): void => {});
   }
-  let hoverTarget: Dynamic =
+  const hoverTarget =
     event.target &&
     !isOtherGestureActive &&
     event.target !== deps.playingFile.current &&
-    event.target !== ("file" in event.object ? event.object.file : null)
+    event.target !== (event.object.file ?? null)
       ? event.target
       : null;
   session.target && session.target.file !== hoverTarget && deps.closeHoverTarget();
   if (!!hoverTarget) {
-    if (!session.target) {
-      let entry: Dynamic = deps.artboardEntries.current.get(hoverTarget),
-        sessionAtOpen: Dynamic = session;
-      session.target = {
+    const activeSession = session;
+    if (!activeSession.target) {
+      const entry = deps.artboardEntries.current.get(hoverTarget);
+      const sessionAtOpen = activeSession;
+      activeSession.target = {
         file: hoverTarget,
-        opened: (session.closing.get(hoverTarget) ?? Promise.resolve())
+        opened: (activeSession.closing.get(hoverTarget) ?? Promise.resolve())
           .then(
-            (): Dynamic =>
-              entry?.moveHost(sessionAtOpen.token, "open") ?? false,
+            (): Promise<boolean> =>
+              entry?.moveHost(sessionAtOpen.token, "open") ?? Promise.resolve(false),
           )
-          .catch((): Dynamic => false),
+          .catch((): false => false),
       };
     }
     deps.requestPreview(
-      session,
-      session.target,
+      activeSession,
+      activeSession.target,
       event.point.x,
       event.point.y,
       event.ctrl ? "keep" : "flow",
     );
   }
 }
-

@@ -4,8 +4,25 @@ import {
 } from "../runtime-types";
 import { CRASH_STASH_RETENTION_LABEL } from "./crash-stash";
 
-var STUCK_SAVE_REASON_MESSAGES: Dynamic;
-var HOT_EDIT_RESTART_CATEGORIES: Dynamic;
+const STUCK_SAVE_REASON_MESSAGES: Dynamic = {
+  not_writer:
+    "you no longer have edit access here. Ask an owner for access, then reload; your edit can be saved once you have it",
+  not_declared: "saving is not available on this page",
+  capability_disabled:
+    "saving is not available on this page right now. Reload to try again",
+  too_large:
+    "this change is too large to save. Make it smaller and try again",
+  read_only_path:
+    "this file belongs to the editor itself and cannot be changed",
+};
+const HOT_EDIT_RESTART_CATEGORIES: Dynamic = {
+  "fetch-exhausted": "network",
+  "apply-failed": "internal",
+  required: null,
+  code: null,
+  "code-after-adopt": null,
+  "deferred-update": null,
+};
 async function applyCrashStashEdits(
   stash?: Dynamic,
   readCurrentText?: Dynamic,
@@ -144,26 +161,3 @@ export {
   HOT_EDIT_RESTART_CATEGORIES,
   STUCK_SAVE_REASON_MESSAGES,
 };
-export function installPlatformSaveNotices(): () => void {
-  return () => {
-    STUCK_SAVE_REASON_MESSAGES = {
-      not_writer:
-        "you no longer have edit access here. Ask an owner for access, then reload; your edit can be saved once you have it",
-      not_declared: "saving is not available on this page",
-      capability_disabled:
-        "saving is not available on this page right now. Reload to try again",
-      too_large:
-        "this change is too large to save. Make it smaller and try again",
-      read_only_path:
-        "this file belongs to the editor itself and cannot be changed",
-    };
-    HOT_EDIT_RESTART_CATEGORIES = {
-      "fetch-exhausted": "network",
-      "apply-failed": "internal",
-      required: null,
-      code: null,
-      "code-after-adopt": null,
-      "deferred-update": null,
-    };
-  };
-}

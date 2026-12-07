@@ -10,13 +10,13 @@ import { installFastEditWorker } from "./sandbox";
 import { fastEditCanvasSystemPrompt, fastEditFilesSystemPrompt } from "./system-prompts";
 import { awaitFeatureFlag } from "../platform/feature-flags";
 
-var FAST_EDIT_WORKER_META_NAME: Dynamic;
-var FAST_EDIT_WORKER_FETCH_RETRY_MS: Dynamic;
-var FAST_EDIT_WORKER_FETCH_TIMEOUT_MS: Dynamic;
-var FAST_EDIT_FEATURE_FLAG: Dynamic;
-var FAST_EDIT_SAMPLING_FLAG: Dynamic;
-var FAST_EDIT_MODEL_TIERS: Dynamic;
-var FAST_EDIT_REASONING_EFFORTS: Dynamic;
+const FAST_EDIT_WORKER_META_NAME: Dynamic = "fast-edit-worker-file";
+const FAST_EDIT_WORKER_FETCH_RETRY_MS: Dynamic = [1500, 6e3];
+const FAST_EDIT_WORKER_FETCH_TIMEOUT_MS: Dynamic = 3e4;
+const FAST_EDIT_FEATURE_FLAG: Dynamic = "design_fast_edit";
+const FAST_EDIT_SAMPLING_FLAG: Dynamic = "design_fast_edit_sample";
+const FAST_EDIT_MODEL_TIERS: Dynamic = ["quick", "default", "complex"];
+const FAST_EDIT_REASONING_EFFORTS: Dynamic = ["low", "medium", "high"];
 async function loadFastEditWorker(options?: Dynamic): Promise<Dynamic> {
   let workerUrl: Dynamic = options.address();
   if (workerUrl === undefined) return false;
@@ -119,12 +119,12 @@ function initializeFastEdit(
                   address: getFastEditWorkerUrl,
                   fetch: (url?: Dynamic, options?: Dynamic): Dynamic =>
                     fetch(url, options),
-                  wait: (delayMs?: Dynamic): Dynamic =>
+                  wait: (delayMs: number): Dynamic =>
                     new Promise(
                       (resolve?: Dynamic): Dynamic =>
                         setTimeout(resolve, delayMs),
                     ),
-                  timer: (delayMs?: Dynamic, options?: Dynamic): Dynamic => {
+                  timer: (delayMs?: number, options?: Dynamic): Dynamic => {
                     let value: Dynamic = setTimeout(options, delayMs);
                     return (): Dynamic => clearTimeout(value);
                   },
@@ -173,14 +173,3 @@ export {
   loadFastEditWorker,
   readFastEditSamplingConfiguration,
 };
-export function installFastEditBootstrap(): () => void {
-  return () => {
-    FAST_EDIT_WORKER_META_NAME = "fast-edit-worker-file";
-    FAST_EDIT_WORKER_FETCH_RETRY_MS = [1500, 6e3];
-    FAST_EDIT_WORKER_FETCH_TIMEOUT_MS = 3e4;
-    FAST_EDIT_FEATURE_FLAG = "design_fast_edit";
-    FAST_EDIT_SAMPLING_FLAG = "design_fast_edit_sample";
-    FAST_EDIT_MODEL_TIERS = ["quick", "default", "complex"];
-    FAST_EDIT_REASONING_EFFORTS = ["low", "medium", "high"];
-  };
-}

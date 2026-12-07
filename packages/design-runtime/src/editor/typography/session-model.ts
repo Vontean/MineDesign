@@ -229,6 +229,3 @@ export {
   typographySelectionModel,
   typographySessionModel,
 };
-export function installEditorTypographySessionModel(): () => void {
-  return () => {};
-}

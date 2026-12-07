@@ -13,17 +13,27 @@ import { generateComponentMountHtml } from "../../model/component-inference";
 import { encodeRelativeUrlPath } from "../../model/file-policy";
 import { toModuleNamespace } from "../../module-helpers";
 
-var reactFileAvailability: typeof import("react");
-var fileAvailabilityCache: Map<string, boolean>;
-var fileAvailabilityPending: Set<string>;
-var fileAvailabilitySubscribers: Set<() => void>;
-var fileAvailabilityRevision: number;
-var fileAvailabilityCacheKey: (path: string, bytes: number) => string;
-var fileAvailabilityNotifyPending: boolean;
-var reactComponentPreviews: typeof import("react");
-var jsxComponentPreviews: typeof import("react/jsx-runtime");
-var MAX_RESPONSIVE_PREVIEW_HEIGHT: number;
-var STATIC_PREVIEW_NOTE: string;
+const reactFileAvailability: typeof import("react") = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const fileAvailabilityCache: Map<string, boolean> = new Map();
+const fileAvailabilityPending: Set<string> = new Set();
+const fileAvailabilitySubscribers: Set<() => void> = new Set();
+var fileAvailabilityRevision: number = 0;
+const fileAvailabilityCacheKey: (path: string, bytes: number) => string = (filePath: string, bytes: number) =>
+  filePath + "\x00" + String(bytes);
+var fileAvailabilityNotifyPending: boolean = false;
+const reactComponentPreviews: typeof import("react") = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxComponentPreviews: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const MAX_RESPONSIVE_PREVIEW_HEIGHT: number = 4000;
+const STATIC_PREVIEW_NOTE: string = "Static preview — see the note above.";
 function getFileAvailabilityRevision(): number {
   return fileAvailabilityRevision;
 }
@@ -314,28 +324,3 @@ export {
   subscribeFileAvailability,
   useFileAvailability,
 };
-export function installFilesUiPreviewAvailability(): () => void {
-  return () => {
-    reactFileAvailability = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    fileAvailabilityCache = new Map();
-    fileAvailabilityPending = new Set();
-    fileAvailabilitySubscribers = new Set();
-    fileAvailabilityRevision = 0;
-    fileAvailabilityCacheKey = (filePath: string, bytes: number) =>
-      filePath + "\x00" + String(bytes);
-    fileAvailabilityNotifyPending = false;
-    reactComponentPreviews = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxComponentPreviews = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    MAX_RESPONSIVE_PREVIEW_HEIGHT = 4000;
-    STATIC_PREVIEW_NOTE = "Static preview — see the note above.";
-  };
-}

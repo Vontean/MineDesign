@@ -5,13 +5,22 @@ import type * as C from "../contracts/controls";
 import { loadJsxNamespace, loadReactNamespace } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
 
-var reactForUiColorPicker: typeof React;
-var reactLC: typeof React;
-var jsxForUiAnnouncements: typeof import("react/jsx-runtime");
-var liveAnnouncementListeners: Set<C.AnnouncementListener>;
-var ANNOUNCEMENT_SETTLE_MS: number;
-var ANNOUNCEMENT_CLEAR_MS: number;
-var MAX_ANNOUNCEMENT_LENGTH: number;
+const reactForUiColorPicker: typeof React = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const reactLC: typeof React = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxForUiAnnouncements: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const liveAnnouncementListeners: Set<C.AnnouncementListener> = new Set();
+const ANNOUNCEMENT_SETTLE_MS: number = 350;
+const ANNOUNCEMENT_CLEAR_MS: number = 5000;
+const MAX_ANNOUNCEMENT_LENGTH: number = 120;
 function announceLiveMessage(
   message: C.AnnouncementMessage,
   announcementOptions: C.AnnouncementOptions = {},
@@ -104,23 +113,3 @@ export {
   reactLC,
   subscribeLiveAnnouncements,
 };
-export function installUiAnnouncements(): () => void {
-  return () => {
-    reactForUiColorPicker = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    reactLC = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxForUiAnnouncements = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    liveAnnouncementListeners = new Set();
-    ANNOUNCEMENT_SETTLE_MS = 350;
-    ANNOUNCEMENT_CLEAR_MS = 5000;
-    MAX_ANNOUNCEMENT_LENGTH = 120;
-  };
-}

@@ -20,7 +20,7 @@ function unwrapFastEditSection(sectionHtml?: Dynamic): Dynamic {
         /<\/section>\s*$/i.exec(sectionHtml)!.index,
       );
 }
-function removeTemplateInterpolations(text?: Dynamic): Dynamic {
+function removeTemplateInterpolations(text: string): Dynamic {
   let result: Dynamic = "",
     offset: Dynamic = 0;
   for (;;) {
@@ -33,13 +33,13 @@ function removeTemplateInterpolations(text?: Dynamic): Dynamic {
   }
   return result + text.slice(offset);
 }
-function parseStaticPreviewTemplate(html?: Dynamic): Dynamic {
+function parseStaticPreviewTemplate(html: string): Dynamic {
   let template: Dynamic = (document as Dynamic).createElement("template");
   template.innerHTML = toParserHtml(html);
   return template;
 }
 function buildStaticFastEditPreview(
-  html?: Dynamic,
+  html?: string,
   defaults?: Dynamic,
 ): Dynamic {
   let resolvedHtml: Dynamic = html;
@@ -54,7 +54,7 @@ function buildStaticFastEditPreview(
   } catch {}
   let template: Dynamic = parseStaticPreviewTemplate(resolvedHtml),
     placeholders: Dynamic = [],
-    walk: Dynamic = (element?: Dynamic): Dynamic => {
+    walk: Dynamic = (element: Element): Dynamic => {
       for (let descendantNode of Array.from(element.childNodes) as Dynamic) {
         if (descendantNode.nodeType === 3) {
           let textContent: Dynamic = descendantNode.nodeValue ?? "";

@@ -115,7 +115,7 @@ function TextSessionStrip(props?: Dynamic): Dynamic {
         value={linkDraft}
         invalid={isLinkInvalid}
         invalidHint={linkConfig.invalidHint}
-        onChange={(text?: Dynamic): Dynamic => {
+        onChange={(text: string): Dynamic => {
           setIsLinkInvalid(false);
           setLinkDraft(text);
         }}
@@ -155,9 +155,9 @@ function TextSessionStrip(props?: Dynamic): Dynamic {
       <SessionStripButton
         data-testid={testidPrefix + "-" + label.toLowerCase()}
         title={
-          (buttonConfig.disabledReason) ?? ((buttonConfig.title ?? ({ Bold: uiMessage("inspector.text.bold"), Italic: uiMessage("inspector.text.italic"), Underline: uiMessage("inspector.text.underline"), Link: uiMessage("inspector.text.link") }[label])) + (shortcutKey !== undefined && props.shortcuts !== false ? (((" (") + (keyboardShortcutLabel(shortcutKey))) + (")")) : ("")))
+          (buttonConfig.disabledReason) ?? ((buttonConfig.title ?? (({ Bold: uiMessage("inspector.text.bold"), Italic: uiMessage("inspector.text.italic"), Underline: uiMessage("inspector.text.underline"), Link: uiMessage("inspector.text.link") } as Record<string, string>)[label])) + (shortcutKey !== undefined && props.shortcuts !== false ? (((" (") + (keyboardShortcutLabel(shortcutKey))) + (")")) : ("")))
         }
-        aria-label={({ Bold: uiMessage("inspector.text.bold"), Italic: uiMessage("inspector.text.italic"), Underline: uiMessage("inspector.text.underline"), Link: uiMessage("inspector.text.link") }[label])}
+        aria-label={({ Bold: uiMessage("inspector.text.bold"), Italic: uiMessage("inspector.text.italic"), Underline: uiMessage("inspector.text.underline"), Link: uiMessage("inspector.text.link") } as Record<string, string>)[label]}
         aria-pressed={
           buttonConfig.disabledReason != null ? undefined : buttonConfig.pressed
         }

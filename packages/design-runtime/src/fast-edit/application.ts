@@ -418,6 +418,3 @@ export {
   prepareFastEditArtboardChanges,
   resolveCommentPinPosition,
 };
-export function installFastEditApplication(): () => void {
-  return () => {};
-}

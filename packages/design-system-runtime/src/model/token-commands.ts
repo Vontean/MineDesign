@@ -6,8 +6,8 @@ import { setDesignSystemFile, setDesignSystemReadme } from "./file-commands";
 import { DESIGN_SYSTEM_PATHS } from "./file-policy";
 import { allExtraTokens, colorAliasTarget, colorValueForThemeModelTokens, conflictingTokenNames, detectColorAliasCycle, FONT_STACK_PATTERN, MAX_FONT_FAMILIES, MAX_TOKEN_NOTE_LENGTH, MAX_TOKEN_USAGE_LENGTH, normalizeBoxShadow, normalizeColorOrAlias, normalizeScalarTokenValue, normalizeTypographyProperty, resolveColorTokenValue, serializeTokens, TOKEN_NAME_PATTERN, tokenNamesForFamily } from "./tokens";
 
-var defaultFontFamilyStack: (name: string) => string;
-var autoCreatedFontFamilyKeys: Set<string>;
+const defaultFontFamilyStack: (name: string) => string = (familyName): string => "'" + familyName + "', sans-serif";
+const autoCreatedFontFamilyKeys: Set<string> = new Set();
 function updateTokens(
   content: Model.DesignSystemContent,
   mutate: (tokens: Model.NormalizedTokens) => boolean,
@@ -690,9 +690,3 @@ export {
   updateTokens,
   validateNewFontFamily,
 };
-export function installModelTokenCommands(): () => void {
-  return () => {
-    defaultFontFamilyStack = (familyName): string => "'" + familyName + "', sans-serif";
-    autoCreatedFontFamilyKeys = new Set();
-  };
-}

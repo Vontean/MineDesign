@@ -5,20 +5,36 @@ import type * as Color from "../contracts/color-controls";
 /** Restored application module; prepare first, initialize in original order. */
 import { loadJsxNamespace, loadReactNamespace } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
+import { NumberInput } from "@minedesign/cds/components/number-field";
+import { designSystemNumberInputVariants } from "@minedesign/cds/editor-variants/number-input";
 import { announceLiveMessage } from "./announcements";
-import { NumberInput } from "./number-input";
+import { useExperimentalSettings } from "@minedesign/cds/theme/root";
 import { joinClassNames, KitIcon } from "./property-icons";
 import { DECREASE_LABEL, INCREASE_LABEL, MIXED_LABEL, numberChangeRefusalMessage } from "./property-labels";
 
-var reactPropertyNumberInput: typeof import("react");
-var reactForUiNumberControls: typeof import("react");
-var activeNumberScrubCleanup: (() => void) | null;
-var jsxForUiNumberControls: typeof import("react/jsx-runtime");
-var PROPERTY_NUMBER_FORMAT_OPTIONS: Intl.NumberFormatOptions;
-var propertyNumberFormatter: Intl.NumberFormat;
-var PROPERTY_NUMBER_UNIT_CLASS: string;
-var PROPERTY_NUMBER_INPUT_CLASS: string;
-var PROPERTY_NUMBER_STEPPER_CLASS: string;
+const reactPropertyNumberInput: typeof import("react") = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const reactForUiNumberControls: typeof import("react") = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+var activeNumberScrubCleanup: (() => void) | null = null;
+const jsxForUiNumberControls: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const PROPERTY_NUMBER_FORMAT_OPTIONS: Intl.NumberFormatOptions = {
+  useGrouping: false,
+};
+const propertyNumberFormatter: Intl.NumberFormat = new Intl.NumberFormat(
+  "en-US",
+  PROPERTY_NUMBER_FORMAT_OPTIONS,
+);
+const PROPERTY_NUMBER_UNIT_CLASS: string = "select-none text-muted";
+const PROPERTY_NUMBER_INPUT_CLASS: string = PROPERTY_NUMBER_UNIT_CLASS + " text-caption";
+const PROPERTY_NUMBER_STEPPER_CLASS: string = "flex h-2.5 w-3 items-center justify-center rounded-sm text-muted outline-none hover:text-primary disabled:opacity-50";
 function decimalPlaces(value: number): number {
   let numberText = String(value),
     decimalPoint = numberText.indexOf(".");
@@ -234,6 +250,7 @@ function PropertyNumberInput({
   className: className,
 }: Color.PropertyNumberInputProps): React.ReactElement {
   useUiLocale();
+  let contextLocale = useExperimentalSettings();
   let ref = reactPropertyNumberInput.useRef<HTMLInputElement | null>(null),
     callback = reactPropertyNumberInput.useCallback(
       (element: HTMLInputElement | null) => {
@@ -540,6 +557,8 @@ function PropertyNumberInput({
       {...state}
       title={title}
       fullWidth={fullWidth}
+      fullWidthClassName={designSystemNumberInputVariants.fullWidthClassName}
+      contextLocale={contextLocale}
       className={joinClassNames(
         "group/field min-w-12",
         !mixed &&
@@ -666,31 +685,3 @@ export {
   snapScrubValue,
   useNumberScrubGesture,
 };
-export function installUiNumberControls(): () => void {
-  return () => {
-    reactPropertyNumberInput = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    reactForUiNumberControls = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    activeNumberScrubCleanup = null;
-    jsxForUiNumberControls = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    PROPERTY_NUMBER_FORMAT_OPTIONS = {
-      useGrouping: false,
-    };
-    propertyNumberFormatter = new Intl.NumberFormat(
-      "en-US",
-      PROPERTY_NUMBER_FORMAT_OPTIONS,
-    );
-    PROPERTY_NUMBER_UNIT_CLASS = "select-none text-muted";
-    PROPERTY_NUMBER_INPUT_CLASS = PROPERTY_NUMBER_UNIT_CLASS + " text-caption";
-    PROPERTY_NUMBER_STEPPER_CLASS =
-      "flex h-2.5 w-3 items-center justify-center rounded-sm text-muted outline-none hover:text-primary disabled:opacity-50";
-  };
-}

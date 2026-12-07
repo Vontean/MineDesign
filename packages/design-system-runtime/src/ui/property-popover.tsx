@@ -11,18 +11,40 @@ import type {
 } from "../contracts/composition";
 import { loadJsxNamespace, loadReactDomNamespace, loadReactNamespace } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
-import { MENU_POPOVER_OPEN_SELECTORS } from "../platform/frame-chrome";
-import { PopoverComponents } from "./popover";
+import { MENU_POPOVER_OPEN_SELECTORS } from "./frame-chrome";
+import { PopoverPopoverRootTriggerPopupConfig } from "@minedesign/cds/popover/popover";
 import { anyMenuOrPopoverOpen, choosePopoverSide, pendingPopupFocusReturn, popupFocusReturnTimer, TEXT_EDITABLE_SELECTOR, ToolbarTooltipSideContext } from "./property-focus";
 import { joinClassNames } from "./property-icons";
 
-var reactPropertyPopup: ReactNamespace;
-var reactForUiPropertyPopover: ReactNamespace;
-var reactDOMForUiPropertyPopover: typeof import("react-dom");
-var jsxForUiPropertyPopover: JsxNamespace;
-var CanvasEditorJsx: JsxNamespace;
-var EMPTY_EDITOR_TOOL_OPTIONS: symbol[];
-var preservePopupSelection: React.MouseEventHandler<HTMLElement>;
+const reactPropertyPopup: ReactNamespace = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const reactForUiPropertyPopover: ReactNamespace = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const reactDOMForUiPropertyPopover: typeof import("react-dom") = toModuleNamespace(
+  loadReactDomNamespace(),
+  1,
+);
+const jsxForUiPropertyPopover: JsxNamespace = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const CanvasEditorJsx: JsxNamespace = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const EMPTY_EDITOR_TOOL_OPTIONS: symbol[] = [];
+const preservePopupSelection: React.MouseEventHandler<HTMLElement> = (event: React.MouseEvent<HTMLElement>) => {
+  if (
+    !(event.target instanceof Element) ||
+    event.target.closest(TEXT_EDITABLE_SELECTOR) === null
+  ) {
+    event.preventDefault();
+  }
+};
 function blurActivePopupEditor() {
   let activeElement = document.activeElement as HTMLElement | null;
   if (!activeElement?.closest("[data-mc-popover], [data-mc-menu]")) {
@@ -380,7 +402,7 @@ function PropertyPopup({
   }, [open]);
   return (
     <CanvasEditorJsx.Fragment>
-      {[<span ref={anchorMarkerRef} className={"hidden"} aria-hidden={"true"} />, open ? <PopupScrim onClose={() => closeCallbackRef.current()} /> : null, <PopoverComponents.Root
+      {[<span ref={anchorMarkerRef} className={"hidden"} aria-hidden={"true"} />, open ? <PopupScrim onClose={() => closeCallbackRef.current()} /> : null, <PopoverPopoverRootTriggerPopupConfig.Root
           open={open}
           onOpenChange={(
             nextOpen: boolean,
@@ -418,8 +440,8 @@ function PropertyPopup({
           }}
         >
           {[trigger !== undefined ? (
-              <PopoverComponents.Trigger render={trigger} />
-            ) : null, <PopoverComponents.Popup
+              <PopoverPopoverRootTriggerPopupConfig.Trigger render={trigger} />
+            ) : null, <PopoverPopoverRootTriggerPopupConfig.Popup
               ref={ref}
               aria-label={ariaLabel}
               anchor={() =>
@@ -499,8 +521,8 @@ function PropertyPopup({
                   {children}
                 </ToolbarTooltipSideContext.Provider>
               </div>
-            </PopoverComponents.Popup>]}
-        </PopoverComponents.Root>]}
+            </PopoverPopoverRootTriggerPopupConfig.Popup>]}
+        </PopoverPopoverRootTriggerPopupConfig.Root>]}
     </CanvasEditorJsx.Fragment>
   );
 }
@@ -542,36 +564,3 @@ export {
   suppressRepeatedEnterClicks,
   usePopupOpenFocus,
 };
-export function installUiPropertyPopover(): () => void {
-  return () => {
-    reactPropertyPopup = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    reactForUiPropertyPopover = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    reactDOMForUiPropertyPopover = toModuleNamespace(
-      loadReactDomNamespace(),
-      1,
-    );
-    jsxForUiPropertyPopover = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    CanvasEditorJsx = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    EMPTY_EDITOR_TOOL_OPTIONS = [];
-    preservePopupSelection = (event: React.MouseEvent<HTMLElement>) => {
-      if (
-        !(event.target instanceof Element) ||
-        event.target.closest(TEXT_EDITABLE_SELECTOR) === null
-      ) {
-        event.preventDefault();
-      }
-    };
-  };
-}

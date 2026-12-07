@@ -27,7 +27,7 @@ function isSafeBackgroundImage(property?: Dynamic, value?: Dynamic): Dynamic {
         CssEditValidationAZaZAZaZPattern.test(urlMatch[1]) ||
         CssEditValidationHttpsPattern.test(urlMatch[1]);
 }
-function hasBalancedStyleFunction(text?: Dynamic): Dynamic {
+function hasBalancedStyleFunction(text: string): Dynamic {
   let openIndex: Dynamic = text.indexOf("("),
     depth: Dynamic = 0;
   for (let position: Dynamic = openIndex; position < text.length; position++)
@@ -38,7 +38,7 @@ function hasBalancedStyleFunction(text?: Dynamic): Dynamic {
 }
 function routeStyleEditsByElementKind(
   edits?: Dynamic,
-  elements?: Dynamic,
+  elements?: Element[],
   matchKindStrictly?: Dynamic,
 ): Dynamic {
   let entries: Dynamic = new Map();

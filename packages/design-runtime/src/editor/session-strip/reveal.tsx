@@ -2,7 +2,7 @@
 import {
   type Dynamic,
 } from "../../runtime-types";
-import { initializeCdsIndex } from "../../cds/index";
+import { initializeCdsIndex } from "@minedesign/cds/index";
 import { load_react, load_react_jsx_runtime } from "../../dependencies";
 import { toModuleNamespace } from "../../module-helpers";
 
@@ -11,7 +11,7 @@ var reactSessionStripReveal: Dynamic;
 var jsxSessionStripReveal: Dynamic;
 var reactForDocumentLoadGate: Dynamic;
 var jsxForDocumentLoadGate: Dynamic;
-function getSessionStripScrollRow(element?: Dynamic): Dynamic {
+function getSessionStripScrollRow(element: Element): Dynamic {
   return element.querySelector("[data-mc-row]") ?? element;
 }
 function revealSessionStripControl(

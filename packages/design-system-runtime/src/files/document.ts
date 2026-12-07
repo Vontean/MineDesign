@@ -968,6 +968,3 @@ function createFilesDocument<Index extends { v: number }, Content>(
 export {
   createFilesDocument,
 };
-export function installFilesDocument(): () => void {
-  return () => {};
-}

@@ -9,7 +9,7 @@ var textExtractionExcludedTags: Dynamic;
 var artboardTextSnapshotLimit: Dynamic;
 var videoElementsWithSource: Dynamic;
 function extractVisibleElementText(
-  element?: Dynamic,
+  element?: Element,
   { enough: maxTextLength = 600, visits: maxVisits = 1 / 0 }: Dynamic = {},
 ): Dynamic {
   let text: Dynamic = "",
@@ -97,7 +97,7 @@ export function installCanvasContentSnapshots(): () => void {
       model
         .elementsByAttr("src", videoSrc)
         .filter(
-          (element?: Dynamic): Dynamic =>
+          (element: Element): Dynamic =>
             element.tagName.toLowerCase() === "video",
         );
   };

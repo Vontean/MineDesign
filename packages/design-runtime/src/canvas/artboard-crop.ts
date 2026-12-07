@@ -135,7 +135,7 @@ export function useArtboardCrop({
     canEditRef: Dynamic = (0, reactCanvasShape.useRef)(canEdit);
   canEditRef.current = canEdit;
   let toggleCrop: Dynamic = (0, reactCanvasShape.useCallback)(
-      (tid?: Dynamic, isLive: Dynamic = false): Dynamic => {
+      (tid?: number, isLive: Dynamic = false): Dynamic => {
         if (selectedMediaRef.current) return finishCrop(true);
         let activeMedia: Dynamic = activeMediaRef.current,
           tagName: Dynamic = resolveComponentState(artboardComponentId)

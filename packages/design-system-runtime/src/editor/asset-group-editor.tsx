@@ -18,8 +18,11 @@ import { remoteTextEntry } from "../model/remote-text";
 import { toModuleNamespace } from "../module-helpers";
 import { useCoarsePointer } from "../ui/select";
 
-var jsxAssetGroupEditor: typeof import("react/jsx-runtime");
-var NEW_ASSET_GROUP_PLACEHOLDER: string;
+const jsxAssetGroupEditor: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const NEW_ASSET_GROUP_PLACEHOLDER: string = "Name this set";
 function validateAssetGroupName(
   name: string,
   currentName: string,
@@ -569,12 +572,3 @@ export {
   useAssetGroupEditor,
   validateAssetGroupName,
 };
-export function installEditorAssetGroupEditor(): () => void {
-  return () => {
-    jsxAssetGroupEditor = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    NEW_ASSET_GROUP_PLACEHOLDER = "Name this set";
-  };
-}

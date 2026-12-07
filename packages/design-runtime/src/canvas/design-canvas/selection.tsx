@@ -33,6 +33,9 @@ import { filterSelectedAnnotations, filterSelectedArtboards } from "../../editor
 import type { CanvasManifest } from "../manifest-history";
 import { canvasSelectionKey, pageAnnouncement, selectionAnnouncement } from "../../editor/accessibility/announcements";
 import { isShapeAnnotation } from "../../platform/file-content";
+import type { SessionSelection } from "../../contracts/canvas";
+import type { Artboard } from "../../contracts/canvas";
+import type { CanvasAnnotation } from "../../contracts/canvas";
 
 type Ref<T> = { current: T };
 
@@ -165,7 +168,7 @@ export function navigateSelectionByKind(deps: NavigateSelectionContext, source?:
           });
         if (!canNavigate()) return;
         let currentSelection: Dynamic = deps.selection.current.current,
-          isSameStructure: Dynamic = (selection?: Dynamic): Dynamic =>
+          isSameStructure: Dynamic = (selection: SessionSelection): Dynamic =>
             sameSelectionStructure(currentSelection, selection);
         if (source.kind === "all") {
           let navScope: Dynamic = selectionNavigationScope(
@@ -180,12 +183,12 @@ export function navigateSelectionByKind(deps: NavigateSelectionContext, source?:
               selectionFromBoards({
                 files: new Set(
                   manifest.artboards.map(
-                    (artboard?: Dynamic): Dynamic => artboard.file,
+                    (artboard: Artboard): Dynamic => artboard.file,
                   ),
                 ),
                 notes: new Set(
                   (manifest.annotations ?? []).map(
-                    (annotation?: Dynamic): Dynamic => annotation.id,
+                    (annotation: CanvasAnnotation): Dynamic => annotation.id,
                   ),
                 ),
               }),
@@ -352,10 +355,10 @@ export function navigateSelectionByKind(deps: NavigateSelectionContext, source?:
             elementEntries: Dynamic = deps.selection.snapshotFromState(latestSelection),
             childOutlines: Dynamic = (
               walkKind === "children" ? [...latestSelection.artboards] : []
-            ).map(async (file?: Dynamic): Promise<Dynamic> => {
+            ).map(async (file: string): Promise<Dynamic> => {
               if (
                 deps.document.manifest.current.artboards.find(
-                  (artboard?: Dynamic): Dynamic => artboard.file === file,
+                  (artboard: Artboard): Dynamic => artboard.file === file,
                 )?.frameless
               )
                 return null;
@@ -415,7 +418,7 @@ export function navigateSelectionByKind(deps: NavigateSelectionContext, source?:
             !(focusedFile != null && nextSelection.elements.has(focusedFile))
           ) {
             let expandedArtboard: Dynamic = deps.document.manifest.current.artboards.find(
-              (artboard?: Dynamic): Dynamic =>
+              (artboard: Artboard): Dynamic =>
                 nextSelection.elements.has(artboard.file) &&
                 latestSelection.artboards.has(artboard.file),
             );
@@ -798,7 +801,7 @@ export function flipSelectedObjects(deps: FlipSelectionContext, axis?: Dynamic, 
           noteFlip?.flipped && notesPending && (await notesPending);
           let flipResults: Dynamic = await Promise.all(
               elementEdits.map(
-                ([file]: Dynamic, index?: Dynamic): Dynamic =>
+                ([file]: Dynamic, index: number): Dynamic =>
                   (
                     deps.artboards.entries.current
                       .get(file)
@@ -883,8 +886,8 @@ interface SelectElementContext {
   };
 }
 
-export function selectElementInArtboard(deps: SelectElementContext, file?: Dynamic,
-        tid?: Dynamic,
+export function selectElementInArtboard(deps: SelectElementContext, file?: string,
+        tid?: number,
         onPushed?: Dynamic,
         gestureToken?: Dynamic,
         onSettled?: Dynamic): Dynamic {
@@ -899,7 +902,7 @@ export function selectElementInArtboard(deps: SelectElementContext, file?: Dynam
           };
         deps.artboards.setActiveFile(
           deps.document.manifest.current.artboards.some(
-            (artboard?: Dynamic): Dynamic =>
+            (artboard: Artboard): Dynamic =>
               artboard.file === file && artboard.frameless,
           )
             ? file
@@ -989,7 +992,7 @@ interface OutlineRowsContext {
 export function buildOutlineArtboardRows(deps: OutlineRowsContext): Dynamic {
   return {
         rows: deps.artboards.pageContents.artboards.map(
-          (artboard?: Dynamic): Dynamic => ({
+          (artboard: Artboard): Dynamic => ({
             file: artboard.file,
             label: artboard.title ?? artboard.file.replace(/\.dc\.html$/, ""),
           }),
@@ -998,7 +1001,7 @@ export function buildOutlineArtboardRows(deps: OutlineRowsContext): Dynamic {
         cover: deps.artboards.cover,
         contextActions: deps.menus.artboard,
         renaming: deps.rename.request,
-        onRename: (file?: Dynamic, newName?: Dynamic): Dynamic => {
+        onRename: (file?: string, newName?: Dynamic): Dynamic => {
           deps.rename.setRequest(null);
           newName != null && deps.artboards.editing.current && deps.artboards.rename(file, newName);
         },
@@ -1021,7 +1024,7 @@ export function buildOutlineArtboardRows(deps: OutlineRowsContext): Dynamic {
             );
         },
         objectContextActions: deps.menus.annotation,
-        onToggleOpen: (file?: Dynamic, isOpen?: Dynamic): Dynamic =>
+        onToggleOpen: (file?: string, isOpen?: Dynamic): Dynamic =>
           deps.layers.setOpenFiles((openSet?: Dynamic): Dynamic => {
             if (openSet.has(file) === isOpen) return openSet;
             let nextOpen: Dynamic = new Set(openSet);
@@ -1035,11 +1038,11 @@ export function buildOutlineArtboardRows(deps: OutlineRowsContext): Dynamic {
               [file]: isExpanded,
             }),
           ),
-        onSelectIn: (file?: Dynamic, extend?: Dynamic): Dynamic => {
+        onSelectIn: (file?: string, extend?: Dynamic): Dynamic => {
           deps.artboards.reveal(file);
           deps.selection.selectElement(file, extend);
         },
-        onFocus: (file?: Dynamic): Dynamic => {
+        onFocus: (file: string): Dynamic => {
           deps.selection.abandonGesture();
           deps.layers.setOpenFiles(
             (openSet?: Dynamic): Dynamic =>
@@ -1051,7 +1054,7 @@ export function buildOutlineArtboardRows(deps: OutlineRowsContext): Dynamic {
           deps.artboards.reveal(file);
           deps.layers.treesRef.current[file] === null && deps.artboards.showUnreadable(file);
         },
-        onToggleSelected: (file?: Dynamic): Dynamic => deps.selection.selectFrameBoard(file, true),
+        onToggleSelected: (file: string): Dynamic => deps.selection.selectFrameBoard(file, true),
       };
 }
 

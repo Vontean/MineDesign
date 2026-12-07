@@ -2,7 +2,7 @@
 import {
   type Dynamic,
 } from "../runtime-types";
-import { initializeCdsIndex } from "../cds/index";
+import { initializeCdsIndex } from "@minedesign/cds/index";
 import { load_react } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
 import { PlatformFileContentMin } from "../platform/file-content";
@@ -755,7 +755,7 @@ export function installCanvasPanZoom(): () => void {
         (event.preventDefault(),
         CanvasPanZoomCache.get(hitElement)?.[event.type](gestureEvent));
     };
-    CanvasPanZoomSet = (element?: Dynamic, handlers?: Dynamic): Dynamic => {
+    CanvasPanZoomSet = (element?: Element, handlers?: Dynamic): Dynamic => {
       CanvasPanZoomCache.set(element, handlers);
       (window as Dynamic).addEventListener("wheel", CanvasPanZoomCtrlKey, {
         passive: false,

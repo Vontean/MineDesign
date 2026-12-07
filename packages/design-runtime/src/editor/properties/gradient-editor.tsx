@@ -1,62 +1,62 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
-import { Button } from "../../cds/button/button";
-import { load_react_jsx_runtime } from "../../dependencies";
+import type * as React from "react";
+import { Button } from "@minedesign/cds/button/button";
 import { joinClassNames } from "../chrome/overlay-state";
 import { EditorPopover } from "../chrome/popover";
-import { hsvaToRgbaCss, parseHsvaColor } from "../color/picker-primitives";
 import { ColorPickerLabel } from "../color/picker";
 import { NumericInput } from "./numeric-input";
 import { propertyGutterClassName, PropertyColorWell, PropertyPickerButton } from "./primitives";
 import { PropertyRow } from "./row";
 import { PropertiesSelectMin, PropertySelect } from "./select";
 import { PropertyOptionIcon } from "./tool-options";
-import { angleIcon, reactForGradientEditor } from "./tooltip";
-import { toModuleNamespace } from "../../module-helpers";
+import { angleIcon } from "./tooltip";
+import * as reactForGradientEditor from "react";
 
-var PropertiesGradientEditorHandler: Dynamic;
-var PropertiesGradientEditorTest: Dynamic;
-var PropertiesGradientEditorAttrCalcPattern: Dynamic;
-var PropertiesGradientEditorPattern: Dynamic;
-const WrittenByHandInAFormMessage = (): string => uiMessage("inspector.gradientEditor.writtenByHandInA");
-var gradientTypeOptions: Dynamic;
-var jsxPropertiesGradientEditor: Dynamic;
-var PropertiesGradientEditorColorMixPattern: Dynamic;
-var PropertiesGradientEditorImageCrossFadePattern: Dynamic;
-var PropertiesGradientEditorLabel: Dynamic;
-function normalizedGradientStops(stops?: Dynamic): Dynamic {
-  let positions: Dynamic = stops.map(
-    (stop?: Dynamic): Dynamic =>
-      stop.pos === undefined
-        ? undefined
-        : PropertiesSelectMin(stop.pos, 0, 100),
-  );
-  if (positions.length === 0) return [];
-  positions[0] === undefined && (positions[0] = 0);
-  positions[positions.length - 1] === undefined && (positions[positions.length - 1] = 100);
-  let previousPosition: Dynamic = -1 / 0;
-  for (let index: Dynamic = 0; index < positions.length; index++)
-    positions[index] !== undefined &&
-      (positions[index] < previousPosition && (positions[index] = previousPosition),
-      (previousPosition = positions[index]));
-  for (let count: Dynamic = 1; count < positions.length - 1; count++) {
-    if (positions[count] !== undefined) continue;
-    let nextDefinedIndex: Dynamic = count;
-    for (; positions[nextDefinedIndex] === undefined; ) nextDefinedIndex++;
-    let startPosition: Dynamic = positions[count - 1],
-      endPosition: Dynamic = positions[nextDefinedIndex];
-    for (let fillIndex: Dynamic = count; fillIndex < nextDefinedIndex; fillIndex++)
-      positions[fillIndex] =
-        startPosition +
-        ((endPosition - startPosition) * (fillIndex - count + 1)) / (nextDefinedIndex - count + 1);
-    count = nextDefinedIndex;
-  }
-  return positions;
+import {
+  gradientTypeOptions,
+  normalizedGradientStops,
+  PropertiesGradientEditorAttrCalcPattern,
+  PropertiesGradientEditorColorMixPattern,
+  PropertiesGradientEditorHandler,
+  PropertiesGradientEditorImageCrossFadePattern,
+  PropertiesGradientEditorLabel,
+  PropertiesGradientEditorPattern,
+  PropertiesGradientEditorTest,
+  WrittenByHandInAFormMessage,
+  type GradientEditorStop,
+} from "./gradient-value";
+
+export interface GradientEditorProps {
+  radial?: boolean;
+  onRadial?(radial: boolean): void;
+  angle?: number;
+  onAngle(angle?: number): void;
+  onAngleScrub?(angle: number): void;
+  onAngleScrubEnd?(): void;
+  stops: readonly GradientEditorStop[];
+  selected?: number;
+  onSelect(index: number): void;
+  onStops(stops: GradientEditorStop[]): void;
+  onStopsLive?(stops: GradientEditorStop[]): void;
+  onLiveEnd?(): void;
+  minStops?: number;
+  maxStops?: number;
+  disabled?: boolean;
+  renderStopPicker(index: number): React.ReactNode;
+  testid?: string;
 }
+
+interface GradientDrag {
+  index: number;
+  id: number;
+  pointer: number;
+  x0: number;
+  moved: boolean;
+  last: number;
+  posBefore: number;
+}
+
 function GradientEditor({
   radial: radial,
   onRadial: onRadial,
@@ -75,29 +75,32 @@ function GradientEditor({
   disabled: isDisabled = false,
   renderStopPicker: renderStopPicker,
   testid: testid,
-}: Dynamic): Dynamic {
+}: GradientEditorProps): React.ReactNode {
   useUiLocale();
-  let [liveStops, setLiveStops]: Dynamic = (0,
-    reactForGradientEditor.useState)(null),
-    currentStops: Dynamic = liveStops ?? stops,
-    hasLiveEditRef: Dynamic = (0, reactForGradientEditor.useRef)(false),
-    sortedPositions: Dynamic = normalizedGradientStops(currentStops),
-    positions: Dynamic =
+  let [liveStops, setLiveStops] = (0,
+    reactForGradientEditor.useState)(null) as [
+    GradientEditorStop[] | null,
+    React.Dispatch<React.SetStateAction<GradientEditorStop[] | null>>,
+  ],
+    currentStops: readonly GradientEditorStop[] = liveStops ?? stops,
+    hasLiveEditRef = (0, reactForGradientEditor.useRef)(false),
+    sortedPositions: number[] = normalizedGradientStops(currentStops) as number[],
+    positions: number[] =
       hasLiveEditRef.current || liveStops !== null
         ? currentStops.map(
-            (stop?: Dynamic, index?: Dynamic): Dynamic =>
+            (stop, index): number =>
               stop.pos === undefined
                 ? sortedPositions[index]
                 : PropertiesSelectMin(stop.pos, 0, 100),
           )
         : sortedPositions,
-    stopColor: Dynamic = (stop?: Dynamic): Dynamic =>
+    stopColor = (stop: GradientEditorStop): string | undefined =>
       stop.swatch ?? stop.color,
-    colorSignature: Dynamic = currentStops.map(stopColor).join("\0"),
-    resolveColor: Dynamic = (0,
-    reactForGradientEditor.useMemo)((): Dynamic => {
-      let entries: Dynamic = new Map();
-      for (let color of colorSignature.split("\0") as Dynamic)
+    colorSignature: string = currentStops.map(stopColor).join("\0"),
+    resolveColor = (0,
+    reactForGradientEditor.useMemo)(() => {
+      let entries = new Map<string, string>();
+      for (let color of colorSignature.split("\0"))
         entries.has(color) ||
           entries.set(
             color,
@@ -106,34 +109,37 @@ function GradientEditor({
               ? "transparent"
               : PropertiesGradientEditorHandler(color),
           );
-      return (color?: Dynamic): Dynamic =>
-        entries.get(color) ?? "transparent";
+      return (color?: string): string =>
+        entries.get(color as string) ?? "transparent";
     }, [colorSignature]),
-    selectedIndex: Dynamic = PropertiesSelectMin(
-      selected,
+    selectedIndex: number = PropertiesSelectMin(
+      selected!,
       0,
       Math.max(0, currentStops.length - 1),
     ),
-    barRef: Dynamic = (0, reactForGradientEditor.useRef)(null),
-    containerRef: Dynamic = (0, reactForGradientEditor.useRef)(null),
-    stopIdsRef: Dynamic = (0, reactForGradientEditor.useRef)([]),
-    nextStopIdRef: Dynamic = (0, reactForGradientEditor.useRef)(0);
+    barRef = (0, reactForGradientEditor.useRef)(null) as React.MutableRefObject<HTMLDivElement | null>,
+    containerRef = (0, reactForGradientEditor.useRef)(null) as React.MutableRefObject<HTMLDivElement | null>,
+    stopIdsRef = (0, reactForGradientEditor.useRef)([] as number[]),
+    nextStopIdRef = (0, reactForGradientEditor.useRef)(0);
   stopIdsRef.current.length !== currentStops.length &&
-    (stopIdsRef.current = currentStops.map((): Dynamic => nextStopIdRef.current++));
-  let stopIds: Dynamic = stopIdsRef.current,
-    getPopoverAnchor: Dynamic = (): Dynamic =>
+    (stopIdsRef.current = currentStops.map((): number => nextStopIdRef.current++));
+  let stopIds: number[] = stopIdsRef.current,
+    getPopoverAnchor = (): Element | null =>
       containerRef.current?.closest('[data-mc-popover], [role="dialog"]') ??
       containerRef.current,
-    [openPickerId, setOpenPickerId]: Dynamic = (0,
-    reactForGradientEditor.useState)(null),
-    [shouldFocusPicker, setShouldFocusPicker]: Dynamic = (0,
+    [openPickerId, setOpenPickerId] = (0,
+    reactForGradientEditor.useState)(null) as [
+      number | null,
+      React.Dispatch<React.SetStateAction<number | null>>,
+    ],
+    [shouldFocusPicker, setShouldFocusPicker] = (0,
     reactForGradientEditor.useState)(false),
-    openPickerIndex: Dynamic =
+    openPickerIndex: number | null =
       openPickerId !== null && stopIds.includes(openPickerId)
         ? stopIds.indexOf(openPickerId)
         : null,
-    dragRef: Dynamic = (0, reactForGradientEditor.useRef)(null),
-    latestPropsRef: Dynamic = (0, reactForGradientEditor.useRef)({
+    dragRef = (0, reactForGradientEditor.useRef)(null) as React.MutableRefObject<GradientDrag | null>,
+    latestPropsRef = (0, reactForGradientEditor.useRef)({
       stops: stops,
       onStopsLive: onStopsLive,
       onLiveEnd: onLiveEnd,
@@ -143,19 +149,19 @@ function GradientEditor({
     onStopsLive: onStopsLive,
     onLiveEnd: onLiveEnd,
   };
-  let revertDrag: Dynamic = (drag?: Dynamic): Dynamic => {
+  let revertDrag = (drag: GradientDrag): void => {
     let {
         stops: latestStops,
         onStopsLive: latestOnStopsLive,
         onLiveEnd: latestOnLiveEnd,
-      }: Dynamic = latestPropsRef.current,
-      stopIndex: Dynamic = stopIdsRef.current.indexOf(drag.id);
+      } = latestPropsRef.current,
+      stopIndex: number = stopIdsRef.current.indexOf(drag.id);
     latestOnStopsLive &&
       stopIndex >= 0 &&
       stopIndex < latestStops.length &&
       latestOnStopsLive(
         latestStops.map(
-          (stop?: Dynamic, index?: Dynamic): Dynamic =>
+          (stop, index): GradientEditorStop =>
             index === stopIndex
               ? {
                   ...stop,
@@ -167,16 +173,16 @@ function GradientEditor({
     latestOnLiveEnd?.();
   };
   (0, reactForGradientEditor.useEffect)(
-    (): Dynamic => (): Dynamic => {
-      let drag: Dynamic = dragRef.current;
+    () => (): void => {
+      let drag = dragRef.current;
       drag?.moved && revertDrag(drag);
     },
     [],
   );
-  let suppressClickRef: Dynamic = (0, reactForGradientEditor.useRef)(false),
-    withNormalizedPositions: Dynamic = (stopList?: Dynamic): Dynamic =>
+  let suppressClickRef = (0, reactForGradientEditor.useRef)(false),
+    withNormalizedPositions = (stopList: readonly GradientEditorStop[]): GradientEditorStop[] =>
       stopList.map(
-        (stop?: Dynamic, index?: Dynamic): Dynamic =>
+        (stop, index): GradientEditorStop =>
           stop.locked === true
             ? stop
             : {
@@ -185,23 +191,23 @@ function GradientEditor({
                   Math.round(
                     (stopList === currentStops
                       ? positions[index]
-                      : normalizedGradientStops(stopList)[index]) * 100,
+                      : normalizedGradientStops(stopList)[index]!) * 100,
                   ) / 100,
               },
       ),
-    hasLockedStop: Dynamic = currentStops.some(
-      (stop?: Dynamic): Dynamic => stop.locked === true,
+    hasLockedStop: boolean = currentStops.some(
+      (stop) => stop.locked === true,
     ),
-    moveStop: Dynamic = (
-      stopList?: Dynamic,
-      stopIndex?: Dynamic,
-      newPosition?: Dynamic,
-    ): Dynamic => {
-      let minPosition: Dynamic = hasLockedStop && stopIndex > 0 ? positions[stopIndex - 1] : 0,
-        maxPosition: Dynamic =
+    moveStop = (
+      stopList: readonly GradientEditorStop[],
+      stopIndex: number,
+      newPosition: number,
+    ): GradientEditorStop[] => {
+      let minPosition: number = hasLockedStop && stopIndex > 0 ? positions[stopIndex - 1] : 0,
+        maxPosition: number =
           hasLockedStop && stopIndex < stopList.length - 1 ? positions[stopIndex + 1] : 100;
       return withNormalizedPositions(stopList).map(
-        (stop?: Dynamic, index?: Dynamic): Dynamic =>
+        (stop, index): GradientEditorStop =>
           index === stopIndex
             ? {
                 ...stop,
@@ -212,20 +218,20 @@ function GradientEditor({
             : stop,
       );
     },
-    previewStops: Dynamic = (nextStops?: Dynamic): Dynamic => {
+    previewStops = (nextStops: GradientEditorStop[]): void => {
       hasLiveEditRef.current = true;
       onStopsLive ? onStopsLive(nextStops) : setLiveStops(nextStops);
     },
-    restoreFocus: Dynamic = (index?: Dynamic): Dynamic => {
-      let activeElement: Dynamic = (document as Dynamic).activeElement,
-        container: Dynamic = containerRef.current;
+    restoreFocus = (index: number): void => {
+      let activeElement = document.activeElement,
+        container = containerRef.current;
       if (
         !container ||
         !(activeElement instanceof HTMLElement) ||
         !container.contains(activeElement)
       )
         return;
-      let focusSelector: Dynamic = activeElement.matches('button[role="slider"]')
+      let focusSelector: string | null = activeElement.matches('button[role="slider"]')
         ? 'button[role="slider"]'
         : activeElement.matches("input") &&
             activeElement.closest('[role="listitem"]') !== null
@@ -233,28 +239,28 @@ function GradientEditor({
           : null;
       focusSelector !== null &&
         requestAnimationFrame(
-          (): Dynamic => container.querySelectorAll(focusSelector)[index]?.focus(),
+          (): void => (container.querySelectorAll(focusSelector!)[index] as HTMLElement | undefined)?.focus(),
         );
     },
-    reorderCountRef: Dynamic = (0, reactForGradientEditor.useRef)(0),
-    commitStops: Dynamic = (nextStops?: Dynamic, movedIndex?: Dynamic): Dynamic => {
-      let hasLocked: Dynamic = nextStops.some(
-          (stop?: Dynamic): Dynamic => stop.locked === true,
+    reorderCountRef = (0, reactForGradientEditor.useRef)(0),
+    commitStops = (nextStops: GradientEditorStop[], movedIndex: number): number => {
+      let hasLocked: boolean = nextStops.some(
+          (stop) => stop.locked === true,
         ),
-        order: Dynamic = nextStops.map(
-          (stop?: Dynamic, index?: Dynamic): Dynamic => index,
+        order: number[] = nextStops.map(
+          (stop, index): number => index,
         );
       hasLocked ||
         order.sort(
-          (indexA?: Dynamic, indexB?: Dynamic): Dynamic =>
-            nextStops[indexA].pos - nextStops[indexB].pos || indexA - indexB,
+          (indexA, indexB): number =>
+            nextStops[indexA].pos! - nextStops[indexB].pos! || indexA - indexB,
         );
-      let newIndex: Dynamic = Math.max(0, order.indexOf(movedIndex)),
-        sortedStops: Dynamic = order.map(
-          (orderIndex?: Dynamic): Dynamic => nextStops[orderIndex],
+      let newIndex: number = Math.max(0, order.indexOf(movedIndex)),
+        sortedStops: GradientEditorStop[] = order.map(
+          (orderIndex): GradientEditorStop => nextStops[orderIndex],
         );
       stopIdsRef.current = order.map(
-        (orderIndex?: Dynamic): Dynamic => stopIdsRef.current[orderIndex],
+        (orderIndex): number => stopIdsRef.current[orderIndex],
       );
       hasLiveEditRef.current = false;
       newIndex !== movedIndex &&
@@ -265,45 +271,45 @@ function GradientEditor({
       onSelect(newIndex);
       return newIndex;
     },
-    visibleStopCount: Dynamic = currentStops.filter(
-      (stop?: Dynamic): Dynamic => stop.hint !== true,
+    visibleStopCount: number = currentStops.filter(
+      (stop) => stop.hint !== true,
     ).length,
-    canRemove: Dynamic = visibleStopCount > minStops || visibleStopCount < currentStops.length,
-    canRemoveStop: Dynamic = (index?: Dynamic): Dynamic =>
+    canRemove: boolean = visibleStopCount > minStops || visibleStopCount < currentStops.length,
+    canRemoveStop = (index: number): boolean =>
       !isDisabled &&
       currentStops.length > 0 &&
       (currentStops[index]?.hint === true ? true : visibleStopCount > minStops),
-    removeStop: Dynamic = (removeIndex?: Dynamic): Dynamic => {
+    removeStop = (removeIndex: number): number => {
       if (!canRemoveStop(removeIndex)) return currentStops.length;
-      let keepMask: Dynamic = currentStops.map(
-        (stop?: Dynamic, index?: Dynamic): Dynamic => index !== removeIndex,
+      let keepMask: boolean[] = currentStops.map(
+        (stop, index): boolean => index !== removeIndex,
       );
-      for (let changed: Dynamic = true; changed; ) {
+      for (let changed = true; changed; ) {
         changed = false;
-        let keptIndices: Dynamic = currentStops
-          .map((stop?: Dynamic, index?: Dynamic): Dynamic => index)
-          .filter((index?: Dynamic): Dynamic => keepMask[index]);
-        keptIndices.forEach((stopIndex?: Dynamic, position?: Dynamic): Dynamic => {
+        let keptIndices: number[] = currentStops
+          .map((stop, index): number => index)
+          .filter((index): boolean => keepMask[index]);
+        keptIndices.forEach((stopIndex, position): void => {
           if (currentStops[stopIndex].hint !== true || !keepMask[stopIndex]) return;
-          let isFirst: Dynamic = position === 0,
-            isLast: Dynamic = position === keptIndices.length - 1,
-            followsHint: Dynamic =
+          let isFirst: boolean = position === 0,
+            isLast: boolean = position === keptIndices.length - 1,
+            followsHint: boolean =
               position > 0 && currentStops[keptIndices[position - 1]].hint === true;
           (isFirst || isLast || followsHint) &&
             ((keepMask[stopIndex] = false), (changed = true));
         });
       }
-      let remainingStops: Dynamic = withNormalizedPositions(currentStops).filter(
-        (stop?: Dynamic, index?: Dynamic): Dynamic => keepMask[index],
+      let remainingStops: GradientEditorStop[] = withNormalizedPositions(currentStops).filter(
+        (stop, index): boolean => keepMask[index],
       );
       stopIdsRef.current = stopIdsRef.current.filter(
-        (stop?: Dynamic, index?: Dynamic): Dynamic => keepMask[index],
+        (stop, index): boolean => keepMask[index],
       );
       setOpenPickerId(null);
       onStops(remainingStops);
-      let removedBeforeCount: Dynamic = keepMask
+      let removedBeforeCount: number = keepMask
         .slice(0, selectedIndex + 1)
-        .filter((isKept?: Dynamic): Dynamic => !isKept).length;
+        .filter((isKept): boolean => !isKept).length;
       onSelect(
         PropertiesSelectMin(
           keepMask[selectedIndex]
@@ -317,27 +323,27 @@ function GradientEditor({
       );
       return remainingStops.length;
     },
-    addStop: Dynamic = (): Dynamic => {
+    addStop = (): void => {
       if (isDisabled || currentStops.length >= maxStops || currentStops.length === 0)
         return;
-      let baseIndex: Dynamic = selectedIndex,
-        hasNext: Dynamic = baseIndex < currentStops.length - 1,
-        basePosition: Dynamic = positions[baseIndex],
-        neighborPosition: Dynamic = hasNext
+      let baseIndex: number = selectedIndex,
+        hasNext: boolean = baseIndex < currentStops.length - 1,
+        basePosition: number = positions[baseIndex],
+        neighborPosition: number = hasNext
           ? positions[baseIndex + 1]
           : (positions[baseIndex - 1] ?? 0),
-        newStop: Dynamic = {
+        newStop: GradientEditorStop = {
           color:
             (currentStops[baseIndex].locked === true
               ? currentStops.find(
-                  (stop?: Dynamic): Dynamic => stop.locked !== true,
+                  (stop) => stop.locked !== true,
                 )
               : currentStops[baseIndex]
             )?.color ?? "#808080",
           pos: Math.round((basePosition + neighborPosition) / 2),
         },
-        insertIndex: Dynamic = hasNext ? baseIndex + 1 : baseIndex,
-        normalizedStops: Dynamic = withNormalizedPositions(currentStops);
+        insertIndex: number = hasNext ? baseIndex + 1 : baseIndex,
+        normalizedStops: GradientEditorStop[] = withNormalizedPositions(currentStops);
       stopIdsRef.current = [
         ...stopIdsRef.current.slice(0, insertIndex),
         nextStopIdRef.current++,
@@ -350,18 +356,18 @@ function GradientEditor({
       ]);
       onSelect(insertIndex);
     },
-    trackRef: Dynamic = (0, reactForGradientEditor.useRef)(null),
-    pointerToPercent: Dynamic = (event?: Dynamic): Dynamic => {
-      let bounds: Dynamic = (
+    trackRef = (0, reactForGradientEditor.useRef)(null) as React.MutableRefObject<HTMLDivElement | null>,
+    pointerToPercent = (event: React.PointerEvent<HTMLButtonElement>): number => {
+      let bounds = (
         trackRef.current ?? barRef.current
-      ).getBoundingClientRect();
+      )!.getBoundingClientRect();
       return (
         ((event.clientX - bounds.left) / Math.max(1, bounds.width)) * 100
       );
     },
-    createPointerDownHandler: Dynamic =
-      (index?: Dynamic): Dynamic =>
-      (event?: Dynamic): Dynamic => {
+    createPointerDownHandler =
+      (index: number) =>
+      (event: React.PointerEvent<HTMLButtonElement>): void => {
         if (
           isDisabled ||
           event.button !== 0 ||
@@ -370,8 +376,8 @@ function GradientEditor({
         )
           return;
         event.preventDefault();
-        let reorderCountAtDown: Dynamic = reorderCountRef.current,
-          activeElement: Dynamic = (document as Dynamic).activeElement;
+        let reorderCountAtDown: number = reorderCountRef.current,
+          activeElement = document.activeElement;
         activeElement instanceof HTMLElement &&
           activeElement !== event.currentTarget &&
           containerRef.current?.contains(activeElement) &&
@@ -391,8 +397,8 @@ function GradientEditor({
           (suppressClickRef.current = false),
           onSelect(index));
       },
-    handlePointerMove: Dynamic = (event?: Dynamic): Dynamic => {
-      let drag: Dynamic = dragRef.current;
+    handlePointerMove = (event: React.PointerEvent<HTMLButtonElement>): void => {
+      let drag = dragRef.current;
       !drag ||
         drag.pointer !== event.pointerId ||
         !event.currentTarget.hasPointerCapture(event.pointerId) ||
@@ -401,8 +407,8 @@ function GradientEditor({
         (drag.last = pointerToPercent(event)),
         previewStops(moveStop(currentStops, drag.index, drag.last)));
     },
-    endDrag: Dynamic = (event?: Dynamic, shouldCommit?: Dynamic): Dynamic => {
-      let drag: Dynamic = dragRef.current;
+    endDrag = (event: React.PointerEvent<HTMLButtonElement>, shouldCommit: boolean): void => {
+      let drag = dragRef.current;
       !drag ||
         drag.pointer !== event.pointerId ||
         ((dragRef.current = null),
@@ -419,9 +425,9 @@ function GradientEditor({
               setLiveStops(null),
               onStopsLive ? revertDrag(drag) : onLiveEnd?.())));
     },
-    createKeyDownHandler: Dynamic =
-      (index?: Dynamic): Dynamic =>
-      (event?: Dynamic): Dynamic => {
+    createKeyDownHandler =
+      (index: number) =>
+      (event: React.KeyboardEvent<HTMLButtonElement>): void => {
         if (
           isDisabled ||
           (currentStops[index]?.locked === true &&
@@ -429,9 +435,9 @@ function GradientEditor({
             event.key !== "Backspace")
         )
           return;
-        let stepSize: Dynamic = event.shiftKey ? 10 : 1,
-          currentPosition: Dynamic = positions[index],
-          nextPosition: Dynamic = null;
+        let stepSize: number = event.shiftKey ? 10 : 1,
+          currentPosition: number = positions[index],
+          nextPosition: number | null = null;
         if (event.key === "ArrowLeft" || event.key === "ArrowDown")
           nextPosition = currentPosition - stepSize;
         else if (event.key === "ArrowRight" || event.key === "ArrowUp")
@@ -441,13 +447,13 @@ function GradientEditor({
         else if (event.key === "Delete" || event.key === "Backspace") {
           event.preventDefault();
           if (canRemoveStop(index)) {
-            let remainingCount: Dynamic = removeStop(index),
-              focusIndex: Dynamic = Math.min(index, remainingCount - 1);
+            let remainingCount: number = removeStop(index),
+              focusIndex: number = Math.min(index, remainingCount - 1);
             requestAnimationFrame(
-              (): Dynamic =>
-                trackRef.current
+              (): void =>
+                (trackRef.current
                   ?.querySelectorAll('button[role="slider"]')
-                  [focusIndex]?.focus(),
+                  [focusIndex] as HTMLElement | undefined)?.focus(),
             );
           }
           return;
@@ -457,15 +463,15 @@ function GradientEditor({
           event.stopPropagation(),
           commitStops(moveStop(currentStops, index, nextPosition), index));
       },
-    toTrackOffset: Dynamic = (percent?: Dynamic): Dynamic =>
+    toTrackOffset = (percent: number): string =>
       "calc(0.75rem + (100% - 1.5rem) * " + String(percent / 100) + ")",
-    colorStops: Dynamic = currentStops.flatMap(
-      (stop?: Dynamic, index?: Dynamic): Dynamic =>
+    colorStops: string[] = currentStops.flatMap(
+      (stop, index): string[] =>
         stop.hint === true
           ? []
           : [resolveColor(stopColor(stop)) + " " + toTrackOffset(positions[index])],
     ),
-    barGradient: Dynamic =
+    barGradient: string =
       "linear-gradient(90deg, " +
       (colorStops.length >= 2
         ? colorStops
@@ -489,7 +495,7 @@ function GradientEditor({
               )}
               value={radial ? "radial" : "linear"}
               disabled={isDisabled}
-              onChange={(nextStyle?: Dynamic): Dynamic => {
+              onChange={(nextStyle: string): void => {
                 (nextStyle === "radial") !== radial &&
                   onRadial?.(nextStyle === "radial");
               }}
@@ -514,7 +520,7 @@ function GradientEditor({
               step={1}
               steppers={false}
               disabled={isDisabled || radial}
-              onValue={(nextAngle?: Dynamic): Dynamic =>
+              onValue={(nextAngle?: number): void =>
                 onAngle(
                   nextAngle === undefined
                     ? undefined
@@ -523,7 +529,7 @@ function GradientEditor({
               }
               {...(onAngleScrub
                 ? {
-                    onScrub: (angleValue?: Dynamic): Dynamic =>
+                    onScrub: (angleValue: number): void =>
                       onAngleScrub(
                         PropertiesSelectMin(angleValue, 0, 360),
                       ),
@@ -555,7 +561,7 @@ function GradientEditor({
           />
           <div ref={trackRef} className={"absolute inset-y-0 left-3 right-3"}>
             {currentStops.map(
-              (stop?: Dynamic, index?: Dynamic): Dynamic =>
+              (stop, index) =>
                 (() => {
                   const _Component = "button";
                   const _props = {
@@ -587,14 +593,14 @@ function GradientEditor({
                     },
                     onPointerDown: createPointerDownHandler(index),
                     onPointerMove: handlePointerMove,
-                    onPointerUp: (event?: Dynamic): Dynamic =>
+                    onPointerUp: (event: React.PointerEvent<HTMLButtonElement>): void =>
                       endDrag(event, true),
-                    onPointerCancel: (event?: Dynamic): Dynamic =>
+                    onPointerCancel: (event: React.PointerEvent<HTMLButtonElement>): void =>
                       endDrag(event, false),
-                    onLostPointerCapture: (event?: Dynamic): Dynamic =>
+                    onLostPointerCapture: (event: React.PointerEvent<HTMLButtonElement>): void =>
                       endDrag(event, false),
                     onKeyDown: createKeyDownHandler(index),
-                    onClick: (): Dynamic => {
+                    onClick: (): void => {
                       suppressClickRef.current
                         ? (suppressClickRef.current = false)
                         : onSelect(index);
@@ -629,10 +635,10 @@ function GradientEditor({
           "mt-1 flex flex-col gap-2",
         )}
       >
-        {currentStops.map((stop?: Dynamic, index?: Dynamic): Dynamic => {
-          let isEditableColor: Dynamic =
-            !PropertiesGradientEditorAttrCalcPattern.test(stopColor(stop)) &&
-            !PropertiesGradientEditorPattern.test(stopColor(stop));
+        {currentStops.map((stop, index) => {
+          let isEditableColor: boolean =
+            !PropertiesGradientEditorAttrCalcPattern.test(stopColor(stop) as string) &&
+            !PropertiesGradientEditorPattern.test(stopColor(stop) as string);
           return (() => {
             const StopRowTag = "div";
             const stopRowProps = {
@@ -653,36 +659,36 @@ function GradientEditor({
                     title={
                       stop.locked === true ? (WrittenByHandInAFormMessage()) : (undefined)
                     }
-                    onValue={(nextPosition?: Dynamic): Dynamic =>
+                    onValue={(nextPosition?: number): void => {
                       commitStops(
                         moveStop(currentStops, index, nextPosition ?? positions[index]),
                         index,
-                      )
-                    }
-                    onScrub={(scrubPosition?: Dynamic): Dynamic =>
+                      );
+                    }}
+                    onScrub={(scrubPosition: number): void =>
                       previewStops(moveStop(currentStops, index, scrubPosition))
                     }
-                    onScrubEnd={(): Dynamic =>
+                    onScrubEnd={(): void => {
                       commitStops(
                         moveStop(currentStops, index, positions[index]),
                         index,
-                      )
-                    }
+                      );
+                    }}
                   />
                 </div>,
                 <span className={"relative flex min-w-0 flex-1"}>
                   <EditorPopover
                     open={openPickerIndex === index}
-                    onOpen={(): Dynamic => setOpenPickerId(stopIds[index])}
-                    onClose={(): Dynamic => setOpenPickerId(null)}
+                    onOpen={(): void => setOpenPickerId(stopIds[index])}
+                    onClose={(): void => setOpenPickerId(null)}
                     trigger={
                       <PropertyPickerButton
                         aria-label={
-                          uiMessage("inspector.gradientEditor.stopColor", { index: String(String(index + 1)), color: String(PropertiesGradientEditorTest(stop.color)) })
+                          uiMessage("inspector.gradientEditor.stopColor", { index: String(String(index + 1)), color: String(PropertiesGradientEditorTest(stop.color as string)) })
                         }
                         data-selected={index === selectedIndex ? "" : undefined}
                         disabled={isDisabled}
-                        onClick={(clickEvent?: Dynamic): Dynamic => {
+                        onClick={(clickEvent: React.MouseEvent<HTMLElement>): void => {
                           onSelect(index);
                           setShouldFocusPicker(clickEvent.detail === 0);
                         }}
@@ -698,7 +704,7 @@ function GradientEditor({
                           />
                         }
                       >
-                        {PropertiesGradientEditorTest(stop.color)}
+                        {PropertiesGradientEditorTest(stop.color as string)}
                       </PropertyPickerButton>
                     }
                     side={"left"}
@@ -724,7 +730,7 @@ function GradientEditor({
                     disabledReason={
                       (("A gradient needs ") + (String(minStops))) + (" color stops.")
                     }
-                    onClick={(): Dynamic => removeStop(index)}
+                    onClick={() => removeStop(index)}
                   />
                 ) : null,
               ],
@@ -739,7 +745,6 @@ function GradientEditor({
 }
 export {
   GradientEditor,
-  jsxPropertiesGradientEditor,
   normalizedGradientStops,
   PropertiesGradientEditorAttrCalcPattern,
   PropertiesGradientEditorColorMixPattern,
@@ -751,37 +756,3 @@ export {
   PropertiesGradientEditorTest,
   WrittenByHandInAFormMessage,
 };
-export function installEditorPropertiesGradientEditor(): () => void {
-  return () => {
-    PropertiesGradientEditorHandler = (color?: Dynamic): Dynamic =>
-      hsvaToRgbaCss(parseHsvaColor(color));
-    PropertiesGradientEditorTest = (color?: Dynamic): Dynamic =>
-      /^#[0-9a-f]{3,8}$/i.test(color.trim())
-        ? color.trim().toUpperCase()
-        : color.trim();
-    PropertiesGradientEditorAttrCalcPattern =
-      /\b(var|env|attr|calc|color-mix)\(|^\s*(currentcolor|inherit|initial|unset)\s*$/i;
-    PropertiesGradientEditorPattern = /^\s*-?[\d.]+[a-z%]*\s*$/i;
-    gradientTypeOptions = (canChooseRadial?: Dynamic): Dynamic => [
-      {
-        value: "linear",
-        get label() { return uiMessage("inspector.gradientEditor.linear"); },
-      },
-      {
-        value: "radial",
-        get label() { return uiMessage("inspector.gradientEditor.radial"); },
-        disabled: !canChooseRadial,
-        get title() { return canChooseRadial ? (undefined) : (uiMessage("inspector.gradientEditor.linearGradientsOnlyHere")); },
-      },
-    ];
-    jsxPropertiesGradientEditor = toModuleNamespace(
-      load_react_jsx_runtime(),
-      1,
-    );
-    PropertiesGradientEditorColorMixPattern = /^\s*(var|color-mix)\(/i;
-    PropertiesGradientEditorImageCrossFadePattern =
-      /url\s*\(|image(-set)?\s*\(|src\s*\(|cross-fade\s*\(|element\s*\(|\\/i;
-    PropertiesGradientEditorLabel = (stopEntry?: Dynamic): Dynamic =>
-      stopEntry.label ?? stopEntry.name[0].toUpperCase() + stopEntry.name.slice(1);
-  };
-}

@@ -1,8 +1,6 @@
-import type { OwnedBytes } from "../contracts/export";
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
+import type { EmbeddedExportAsset, OwnedBytes } from "../contracts/export";
+import type { ExportAssetRequestOptions, ExportAssetResolver } from "../contracts/fonts";
+import { exportBabelStandaloneIntegrity, exportBabelStandaloneUrl } from "../preview/babel-standalone";
 import { expandSelfClosingImports, isDcHtmlDocument } from "../editor/html/dc-document";
 import { escapeHtml } from "../editor/html/escaping";
 import { encodeCamelCaseAttributes, HtmlTagNormalizationSelectTableTbodyConfig } from "../editor/html/tag-normalization";
@@ -10,44 +8,108 @@ import { gzipExportAsset, verifyExportAssetIntegrity } from "./compression-integ
 import { escapeExportScriptClosingTags, escapeExportStyleClosingTag, inlineExportCssAssetUrls, inlineExportCssImports, replaceCssAssetUrlsWithIds } from "./css-assets";
 import { standaloneExportBootstrapScript } from "./standalone-bootstrap";
 
-var safeExportColorPattern: Dynamic;
-var designSystemBaseFilename: Dynamic;
-var exportReactUmdUrl: Dynamic;
-var exportReactUmdIntegrity: Dynamic;
-var exportReactDomUmdUrl: Dynamic;
-var exportReactDomUmdIntegrity: Dynamic;
-var exportBabelStandaloneUrl: Dynamic;
-var exportBabelStandaloneIntegrity: Dynamic;
-var alreadyCompressedExportMimeTypes: Dynamic;
-var maxCssImportDepth: Dynamic;
-var maxEmbeddedExportDepth: Dynamic;
-var jsxAssetFilenamePattern: Dynamic;
-var mimeTypePattern: Dynamic;
-var exportAssetUuidPattern: Dynamic;
-var imageSlotsStateFilename: Dynamic;
-var projectServeUrlPattern: Dynamic;
-var projectServeAccessTokenPattern: Dynamic;
-var designSystemAssetPathPattern: Dynamic;
-var invalidExportAssetPathSegmentsPattern: Dynamic;
-function sanitizeExportColor(color?: Dynamic, fallback?: Dynamic): Dynamic {
-  let value: Dynamic = (color ?? "").trim();
+/** `const base = '...'` 声明在源码里的位置：行号、引号内的值、引号起止列与引号字符。 */
+interface BaseDeclaration {
+  lineIndex: number;
+  value: string;
+  quoteStart: number;
+  quoteEnd: number;
+  quote: string;
+}
+/** 递归打包嵌入页面时在各层之间共享的状态。 */
+export interface BundleContext {
+  /** 当前正在打包的页面路径链，用来发现循环嵌入 */
+  ancestors?: Set<string>;
+  depth?: number;
+  /** 已打包的嵌入页面，键是页面路径 */
+  pages?: Map<string, BundledPage>;
+  pageOrder?: string[];
+  dsProject?: boolean;
+}
+/** 一个已打包的嵌入页面。 */
+export interface BundledPage {
+  uuid: string;
+  data: OwnedBytes;
+  hasSubPages?: boolean;
+}
+/** `finalizeTemplate` 收到的资源：文本类资源的 MIME 与解码后的文本。 */
+export interface TemplateResource {
+  mime: string;
+  text: string;
+}
+/** 打包选项。 */
+export interface BundleOptions {
+  /** 顶层页面序列化前的最后一次改写；抛错时导出继续，只追加一条警告 */
+  finalizeTemplate?: (template: Document, resources: TemplateResource[]) => void;
+}
+/** 打包结果：单文件 HTML 与需要提示用户的警告。 */
+export interface BundledDesignHtml {
+  html: string;
+  warnings: string[];
+}
+
+const safeExportColorPattern =
+    /^(#[0-9a-fA-F]{3,8}|rgba?\([\d.,%\s/]+\)|hsla?\([\d.,%\s/]+\)|[a-zA-Z]+)$/;
+const designSystemBaseFilename = "ds-base.js";
+const exportReactUmdUrl =
+    "https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js";
+const exportReactUmdIntegrity =
+    "sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z";
+const exportReactDomUmdUrl =
+    "https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js";
+const exportReactDomUmdIntegrity =
+    "sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1";
+const alreadyCompressedExportMimeTypes = new Set([
+    "image/png",
+    "image/jpeg",
+    "image/webp",
+    "image/avif",
+    "image/gif",
+    "video/mp4",
+    "video/webm",
+    "audio/mpeg",
+    "audio/mp3",
+    "audio/aac",
+    "audio/ogg",
+    "font/woff",
+    "font/woff2",
+    "application/zip",
+    "application/gzip",
+  ]);
+const maxCssImportDepth = 10;
+const maxEmbeddedExportDepth = 3;
+const jsxAssetFilenamePattern = /\.(jsx|tsx)(\?|#|$)/i;
+const mimeTypePattern = /^[\w.+-]+\/[\w.+-]+$/;
+const exportAssetUuidPattern =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const imageSlotsStateFilename = ".image-slots.state.json";
+const projectServeUrlPattern =
+    /(\/v1\/design\/projects\/[^/"'\s)>`]+\/serve\/[^"'\s)>`?#]*)(?:\?[^"'\s<)>`]*)?/g;
+const projectServeAccessTokenPattern =
+    /[0-9a-f]{64}\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.\d{10}/i;
+const designSystemAssetPathPattern = /^\/?_ds\/(?!\.\.?(\/|$))[^/]+(\/|$)/;
+const invalidExportAssetPathSegmentsPattern = /(^|\/)\.\.?(\/|$)|\/\//;
+/** 颜色值只放行 hex、rgb(a)、hsl(a) 和纯字母名；其余返回 `fallback`。 */
+function sanitizeExportColor<Fallback>(color: string | null | undefined, fallback: Fallback): string | Fallback {
+  let value = (color ?? "").trim();
   return safeExportColorPattern.test(value) ? value : fallback;
 }
-function maskJavaScriptCommentsAndStrings(source?: Dynamic): Dynamic {
-  let isInBlockComment: Dynamic = false,
-    inTemplateLiteral: Dynamic = false,
-    sourceLines: Dynamic = source.split(`
+/** 找到源码里首个 `const base = '...'` 声明（忽略注释与字符串里的伪匹配），返回它所在行与引号位置；找不到为 `null`。 */
+function maskJavaScriptCommentsAndStrings(source: string): BaseDeclaration | null {
+  let isInBlockComment = false,
+    inTemplateLiteral = false,
+    sourceLines = source.split(`
 `);
-  for (let lineIndex: Dynamic = 0; lineIndex < sourceLines.length; lineIndex++) {
-    let line: Dynamic = sourceLines[lineIndex],
-      maskedLine: Dynamic = new Array(line.length).fill(" "),
-      quoteEndByStart: Dynamic = new Map(),
-      quote: Dynamic = null,
-      quoteStartIndex: Dynamic = -1,
-      cursor: Dynamic = 0;
+  for (let lineIndex = 0; lineIndex < sourceLines.length; lineIndex++) {
+    let line = sourceLines[lineIndex],
+      maskedLine = new Array(line.length).fill(" "),
+      quoteEndByStart = new Map(),
+      quote = null,
+      quoteStartIndex = -1,
+      cursor = 0;
     for (; cursor < line.length; ) {
-      let character: Dynamic = line[cursor],
-        nextCharacter: Dynamic = line[cursor + 1];
+      let character = line[cursor],
+        nextCharacter = line[cursor + 1];
       if (isInBlockComment) {
         if (character === "*" && nextCharacter === "/") {
           isInBlockComment = false;
@@ -99,14 +161,14 @@ function maskJavaScriptCommentsAndStrings(source?: Dynamic): Dynamic {
       maskedLine[cursor] = character;
       cursor++;
     }
-    let maskedSource: Dynamic = maskedLine.join(""),
-      basePattern: Dynamic = /const\s+base\s*=\s*(['"])/g,
-      baseMatch: Dynamic;
+    let maskedSource = maskedLine.join(""),
+      basePattern = /const\s+base\s*=\s*(['"])/g,
+      baseMatch: RegExpExecArray | null;
     for (; (baseMatch = basePattern.exec(maskedSource)) != null; ) {
-      let prefix: Dynamic = maskedSource.slice(0, baseMatch.index);
+      let prefix = maskedSource.slice(0, baseMatch.index);
       if (!(/^\s*$/.test(prefix) || /[;{}]\s*$/.test(prefix))) continue;
-      let quoteStart: Dynamic = baseMatch.index + baseMatch[0].length - 1,
-        entry: Dynamic = quoteEndByStart.get(quoteStart);
+      let quoteStart = baseMatch.index + baseMatch[0].length - 1,
+        entry = quoteEndByStart.get(quoteStart);
       if (entry != null)
         return {
           lineIndex: lineIndex,
@@ -133,29 +195,31 @@ function decodeBinaryBase64(base64: string): OwnedBytes {
     bytes[index] = value.charCodeAt(index);
   return bytes;
 }
+/** 字节数转成"1.2 MB"、"340 KB"、"12 B"；`binary` 用 MiB/KiB，`ceil` 向上取整，`decimals` 是 MB 的小数位。 */
 function formatExportByteSize(
-  bytes?: Dynamic,
-  formatOptions: Dynamic = {},
-): Dynamic {
+  bytes: number,
+  formatOptions: { decimals?: number; ceil?: boolean; binary?: boolean } = {},
+): string {
   let {
       decimals: value = 1,
       ceil: ceil = false,
       binary: binary = false,
-    }: Dynamic = formatOptions,
-    unit: Dynamic = 1024 * 1024;
+    } = formatOptions,
+    unit = 1024 * 1024;
   if (bytes >= unit) {
-    let precisionBase: Dynamic = 10 ** value;
+    let precisionBase = 10 ** value;
     return `${(ceil ? Math.ceil((bytes / unit) * precisionBase) / precisionBase : bytes / unit).toFixed(value)} ${binary ? "MiB" : "MB"}`;
   }
   if (bytes >= 1024) {
-    let kibibytes: Dynamic = bytes / 1024;
+    let kibibytes = bytes / 1024;
     return `${ceil ? Math.ceil(kibibytes) : Math.round(kibibytes)} ${binary ? "KiB" : "KB"}`;
   }
   return `${bytes} B`;
 }
-function hasCompressedFileSignature(bytes?: Dynamic): Dynamic {
+/** 字节开头是否是已压缩格式（png、jpeg、gif、webp、zip、gzip、mp3、mp4、ogg 等）的文件签名。 */
+function hasCompressedFileSignature(bytes: Uint8Array): boolean {
   if (bytes.length < 12) return false;
-  let value: Dynamic = bytes;
+  let value = bytes;
   return (
     (value[0] === 137 &&
       value[1] === 80 &&
@@ -189,8 +253,9 @@ function hasCompressedFileSignature(bytes?: Dynamic): Dynamic {
       value[7] === 112)
   );
 }
-function parseImageSlotState(bytes?: Dynamic): Dynamic {
-  let value: Dynamic;
+/** 解析图片槽状态文件：返回槽 ID 到 data:image URL 的映射；不是 JSON 对象时为 `null`。 */
+function parseImageSlotState(bytes: Uint8Array): Map<string, string> | null {
+  let value: unknown;
   try {
     value = JSON.parse(new TextDecoder().decode(bytes));
   } catch {
@@ -198,16 +263,16 @@ function parseImageSlotState(bytes?: Dynamic): Dynamic {
   }
   if (value === null || typeof value != "object" || Array.isArray(value))
     return null;
-  let entries: Dynamic = new Map();
-  for (let [key, slot] of Object.entries(value) as Dynamic) {
-    let imageSource: Dynamic =
+  let entries = new Map<string, string>();
+  for (let [key, slot] of Object.entries(value as Record<string, unknown>)) {
+    let imageSource =
       typeof slot == "string"
         ? slot
         : slot !== null &&
             typeof slot == "object" &&
             "u" in slot &&
-            typeof slot.u == "string"
-          ? slot.u
+            typeof (slot as { u: unknown }).u == "string"
+          ? (slot as { u: string }).u
           : null;
     imageSource !== null &&
       /^data:image\//i.test(imageSource) &&
@@ -215,11 +280,12 @@ function parseImageSlotState(bytes?: Dynamic): Dynamic {
   }
   return entries;
 }
-function parseExportSrcset(srcset?: Dynamic): Dynamic {
-  let items: Dynamic = [],
-    index: Dynamic = 0,
-    length: Dynamic = srcset.length,
-    callback: Dynamic = (character?: Dynamic): Dynamic =>
+/** 把 `srcset` 属性拆成各个候选项（"地址 描述符"），丢掉空项与地址末尾多余的逗号。 */
+function parseExportSrcset(srcset: string): string[] {
+  let items: string[] = [],
+    index = 0,
+    length = srcset.length,
+    callback = (character: string): boolean =>
       character === " " ||
       character === "	" ||
       character ===
@@ -235,47 +301,48 @@ function parseExportSrcset(srcset?: Dynamic): Dynamic {
     )
       index++;
     if (index >= length) break;
-    let value: Dynamic = index;
+    let value = index;
     for (; index < length && !callback(srcset[index]); ) index++;
-    let candidate: Dynamic = srcset.slice(value, index);
+    let candidate = srcset.slice(value, index);
     if (candidate.endsWith(",")) {
       for (; candidate.endsWith(","); ) candidate = candidate.slice(0, -1);
       candidate && items.push(candidate);
       continue;
     }
     for (; index < length && callback(srcset[index]); ) index++;
-    let itemStart: Dynamic = index;
+    let itemStart = index;
     for (; index < length && srcset[index] !== ","; ) index++;
-    let descriptor: Dynamic = srcset.slice(itemStart, index).trim();
+    let descriptor = srcset.slice(itemStart, index).trim();
     items.push(descriptor ? `${candidate} ${descriptor}` : candidate);
   }
   return items;
 }
-function normalizeExportHtmlOutsideScripts(html?: Dynamic): Dynamic {
+function normalizeExportHtmlOutsideScripts(html: string): string {
   return html
     .split(/(<script\b[^>]*>[\s\S]*?<\/script\s*>)/i)
     .map(
-      (attribute?: Dynamic, index?: Dynamic): Dynamic =>
+      (attribute: string, index: number): string =>
         index % 2 ? attribute : encodeCamelCaseAttributes(attribute),
     )
     .join("");
 }
-function normalizeExportDesignTags(html?: Dynamic): Dynamic {
+function normalizeExportDesignTags(html: string): string {
   for (let [value, tagReplacement] of Object.entries(
-    HtmlTagNormalizationSelectTableTbodyConfig,
-  ) as Dynamic)
+    HtmlTagNormalizationSelectTableTbodyConfig as Record<string, string>,
+  ))
     html = html.replace(
       new RegExp("(</?)" + value + "(?=[\\s>])", "gi"),
       "$1" + tagReplacement,
     );
   return html;
 }
+/** 把路径里的 HTML 实体、`\u`/`\x`/八进制转义、`%XX` 解开（连解两轮，防止多层编码绕过检查）。 */
 function decodeExportPathEscapes(
-  path?: Dynamic,
-  percentDecode: Dynamic = false,
-): Dynamic {
-  let value: Dynamic = path;
-  for (let index: Dynamic = 0; index < 2; index++)
+  path: string,
+  percentDecode = false,
+): string {
+  let value = path;
+  for (let index = 0; index < 2; index++)
     value = value
       .replace(/&amp;/gi, "&")
       .replace(/&quest;/gi, "?")
@@ -285,8 +352,8 @@ function decodeExportPathEscapes(
       .replace(/&percnt;/gi, "%")
       .replace(
         /&#x([0-9a-f]+);?/gi,
-        (match?: Dynamic, hexCode?: Dynamic): Dynamic => {
-          let codePoint: Dynamic = parseInt(hexCode, 16);
+        (match: string, hexCode: string): string => {
+          let codePoint = parseInt(hexCode, 16);
           return codePoint > 0 && codePoint < 1114112
             ? String.fromCodePoint(codePoint)
             : match;
@@ -294,8 +361,8 @@ function decodeExportPathEscapes(
       )
       .replace(
         /&#(\d+);?/g,
-        (match?: Dynamic, decimalCode?: Dynamic): Dynamic => {
-          let codePoint: Dynamic = Number(decimalCode);
+        (match: string, decimalCode: string): string => {
+          let codePoint = Number(decimalCode);
           return codePoint > 0 && codePoint < 1114112
             ? String.fromCodePoint(codePoint)
             : match;
@@ -305,8 +372,8 @@ function decodeExportPathEscapes(
         percentDecode
           ? /\\([0-9a-f]{1,6})(?:\r\n|[ \t\n\r\f])?/gi
           : /\\u([0-9a-f]{4})/gi,
-        (match?: Dynamic, hexCode?: Dynamic): Dynamic => {
-          let codePoint: Dynamic = parseInt(hexCode, 16);
+        (match: string, hexCode: string): string => {
+          let codePoint = parseInt(hexCode, 16);
           return codePoint > 0 && codePoint < 1114112
             ? String.fromCodePoint(codePoint)
             : match;
@@ -314,13 +381,13 @@ function decodeExportPathEscapes(
       )
       .replace(
         /\\x([0-9a-f]{2})/gi,
-        (match?: Dynamic, hexCode?: Dynamic): Dynamic =>
+        (match: string, hexCode: string): string =>
           String.fromCharCode(parseInt(hexCode, 16)),
       )
       .replace(
         /\\u\{([0-9a-f]+)\}/gi,
-        (match?: Dynamic, hexCode?: Dynamic): Dynamic => {
-          let codePoint: Dynamic = parseInt(hexCode, 16);
+        (match: string, hexCode: string): string => {
+          let codePoint = parseInt(hexCode, 16);
           return codePoint > 0 && codePoint < 1114112
             ? String.fromCodePoint(codePoint)
             : match;
@@ -328,8 +395,8 @@ function decodeExportPathEscapes(
       )
       .replace(
         /\\([0-3][0-7]{0,2}|[4-7][0-7]?)/g,
-        (match?: Dynamic, octalCode?: Dynamic): Dynamic => {
-          let codePoint: Dynamic = parseInt(octalCode, 8);
+        (match: string, octalCode: string): string => {
+          let codePoint = parseInt(octalCode, 8);
           return codePoint > 0 && codePoint < 256
             ? String.fromCharCode(codePoint)
             : match;
@@ -337,28 +404,30 @@ function decodeExportPathEscapes(
       )
       .replace(
         /%([0-9a-f]{2})/gi,
-        (match?: Dynamic, hexCode?: Dynamic): Dynamic =>
+        (match: string, hexCode: string): string =>
           String.fromCharCode(parseInt(hexCode, 16)),
       )
       .replace(/\\(\r\n|[\n\r\f\u2028\u2029])/g, "")
       .replace(/\\(.)/g, "$1");
   return value;
 }
-function containsProjectServeAccessToken(path?: Dynamic): Dynamic {
+/** 路径解码后是否含项目服务访问令牌。 */
+function containsProjectServeAccessToken(path: string): boolean {
   return (
     projectServeAccessTokenPattern.test(decodeExportPathEscapes(path)) ||
     projectServeAccessTokenPattern.test(decodeExportPathEscapes(path, true))
   );
 }
-function containsProjectServeCredential(path?: Dynamic): Dynamic {
+/** 路径里是否带项目服务凭据：访问令牌，或 `/v1/design/projects/…/serve/…` 后面还跟着查询串。 */
+function containsProjectServeCredential(path: string): boolean {
   for (let value of [
     decodeExportPathEscapes(path),
     decodeExportPathEscapes(path, true),
-  ] as Dynamic) {
-    let flag: Dynamic = false;
+  ]) {
+    let flag = false;
     value.replace(
       projectServeUrlPattern,
-      (items?: Dynamic, left?: Dynamic): Dynamic => (
+      (items: string, left: string): string => (
         items.length > left.length && (flag = true),
         items
       ),
@@ -367,14 +436,15 @@ function containsProjectServeCredential(path?: Dynamic): Dynamic {
   }
   return false;
 }
-function isSuspiciousExportAssetPath(path?: Dynamic): Dynamic {
-  let callback: Dynamic = (text?: Dynamic): Dynamic =>
+/** 路径里是否含可疑字符（转义、控制字符、不可见空白、符号、孤立组合符号，或 NFKC 规范化后分段数变化）。 */
+function isSuspiciousExportAssetPath(path: string): boolean {
+  let callback = (text: string): boolean =>
       /\\|%(?:[0-9a-f]{2}|u[0-9a-f]{4})/i.test(text) ||
       /\p{C}/u.test(text) ||
       /\p{Zl}|\p{Zp}|(?!\x20)\p{Zs}/u.test(text) ||
       /(?=[^\x00-\x7f])\p{S}/u.test(text) ||
       /(^|[^\p{L}\p{M}])\p{M}/u.test(text),
-    value: Dynamic = path.normalize("NFKC");
+    value = path.normalize("NFKC");
   return (
     callback(path) ||
     callback(value) ||
@@ -382,32 +452,34 @@ function isSuspiciousExportAssetPath(path?: Dynamic): Dynamic {
   );
 }
 function matchesNormalizedPathPattern(
-  path?: Dynamic,
-  pattern?: Dynamic,
-): Dynamic {
+  path: string,
+  pattern: RegExp,
+): boolean {
   return pattern.test(path) || pattern.test(path.normalize("NFKC"));
 }
-function redactProjectServeAccessToken(path?: Dynamic): Dynamic {
-  let value: Dynamic = path,
-    queryIndex: Dynamic = value.indexOf("?");
+/** 抹掉路径里的项目服务访问令牌（查询串或 `/_t/令牌/` 段），用于日志与告警；整条路径仍匹配令牌时返回占位说明。 */
+function redactProjectServeAccessToken(path: string): string {
+  let value = path,
+    queryIndex = value.indexOf("?");
   queryIndex >= 0 &&
     containsProjectServeAccessToken(value.slice(queryIndex)) &&
     (value = value.slice(0, queryIndex));
   value = value.replace(
     /\/_t\/([^/]+)\//i,
-    (fallbackPath?: Dynamic, candidatePath?: Dynamic): Dynamic =>
+    (fallbackPath: string, candidatePath: string): string =>
       projectServeAccessTokenPattern.test(candidatePath) ? "/" : fallbackPath,
   );
   return containsProjectServeAccessToken(value)
     ? "(path withheld: it matches a project serve access token)"
     : value;
 }
-function parseExportRuntimeAssetPaths(source?: Dynamic): Dynamic {
-  let value: Dynamic = /for\s*\(\s*const\s+p\s+of\s*\[/.exec(source);
+/** 从设计运行时脚本里读出 `for (const p of [...])` 列出的资源路径；格式不符返回 `null`。 */
+function parseExportRuntimeAssetPaths(source: string): string[] | null {
+  let value = /for\s*\(\s*const\s+p\s+of\s*\[/.exec(source);
   if (!value) return null;
-  let items: Dynamic = [],
-    cursor: Dynamic = value.index + value[0].length,
-    state: Dynamic = {
+  let items: string[] = [],
+    cursor = value.index + value[0].length,
+    state: Record<string, string> = {
       n: `
 `,
       t: "	",
@@ -418,29 +490,29 @@ function parseExportRuntimeAssetPaths(source?: Dynamic): Dynamic {
       0: "\0",
     };
   for (; cursor < source.length; ) {
-    let character: Dynamic = source[cursor];
+    let character = source[cursor];
     if (character === "]") return items;
     if (/[\s,]/.test(character)) {
       cursor++;
       continue;
     }
     if (character !== "'" && character !== '"') return null;
-    let quote: Dynamic = character;
+    let quote = character;
     cursor++;
-    let text: Dynamic = "";
+    let text = "";
     for (;;) {
       if (cursor >= source.length) return null;
-      let escapedCharacter: Dynamic = source[cursor];
+      let escapedCharacter = source[cursor];
       if (escapedCharacter === quote) {
         cursor++;
         break;
       }
       if (escapedCharacter === "\\") {
-        let escapeType: Dynamic = source[cursor + 1];
+        let escapeType = source[cursor + 1];
         if (escapeType === undefined) return null;
         if (escapeType === "u" || escapeType === "x") {
-          let escapeLength: Dynamic = escapeType === "u" ? 4 : 2,
-            escapeDigits: Dynamic = source.slice(cursor + 2, cursor + 2 + escapeLength);
+          let escapeLength = escapeType === "u" ? 4 : 2,
+            escapeDigits = source.slice(cursor + 2, cursor + 2 + escapeLength);
           if (!new RegExp("^[0-9a-fA-F]{" + escapeLength + "}$").test(escapeDigits))
             return null;
           text += String.fromCharCode(parseInt(escapeDigits, 16));
@@ -458,23 +530,28 @@ function parseExportRuntimeAssetPaths(source?: Dynamic): Dynamic {
   }
   return null;
 }
+/**
+ * 把一个设计页面打成单文件 HTML：资源（图片、样式、脚本、字体、嵌入页面、设计系统）压缩后放进清单，
+ * 页面由启动脚本在打开时还原。`path` 是页面自身路径（解析相对地址用）；`resolveAsset` 取资源字节。
+ * 取不到的资源、可能带访问令牌的内容等写进 `warnings`，不会中断导出。
+ */
 async function bundleStandaloneDesignHtml(
-  html?: Dynamic,
-  path?: Dynamic,
-  resolveAsset?: Dynamic,
-  bundleContext: Dynamic = {},
-  bundleOptions: Dynamic = {},
-): Promise<Dynamic> {
-  let state: Dynamic = {
+  html: string,
+  path: string,
+  resolveAsset: ExportAssetResolver,
+  bundleContext: BundleContext = {},
+  bundleOptions: BundleOptions = {},
+): Promise<BundledDesignHtml> {
+  let state = {
       ancestors: bundleContext.ancestors ?? new Set([path]),
       depth: bundleContext.depth ?? 0,
       pages: bundleContext.pages ?? new Map(),
       pageOrder: bundleContext.pageOrder ?? [],
       dsProject: bundleContext.dsProject ?? false,
     },
-    value: Dynamic = /<x-dc(?:\s[^>]*)?>/.exec(html),
-    closingTagIndex: Dynamic = html.lastIndexOf("</x-dc>"),
-    documentHtml: Dynamic =
+    value = /<x-dc(?:\s[^>]*)?>/.exec(html),
+    closingTagIndex = html.lastIndexOf("</x-dc>"),
+    documentHtml =
       value && closingTagIndex >= value.index + value[0].length
         ? html.slice(0, value.index + value[0].length) +
           normalizeExportDesignTags(
@@ -486,16 +563,16 @@ async function bundleStandaloneDesignHtml(
           ) +
           html.slice(closingTagIndex)
         : html,
-    document: Dynamic = new DOMParser().parseFromString(documentHtml, "text/html"),
-    entries: Dynamic = new Map(),
-    pendingAssets: Dynamic = new Map(),
-    items: Dynamic = [],
-    values: Dynamic = new Set(),
-    callback: Dynamic = async (
-      url?: Dynamic,
-      assetOptions?: Dynamic,
-    ): Promise<Dynamic> => {
-      let resolvedAsset: Dynamic = await resolveAsset(url, assetOptions);
+    document = new DOMParser().parseFromString(documentHtml, "text/html"),
+    entries = new Map<string, EmbeddedExportAsset>(),
+    pendingAssets = new Map<string, Promise<string | null>>(),
+    items: string[] = [],
+    values = new Set<string>(),
+    callback = async (
+      url: string,
+      assetOptions?: ExportAssetRequestOptions,
+    ) => {
+      let resolvedAsset = await resolveAsset(url, assetOptions);
       !resolvedAsset &&
         !values.has(url) &&
         (values.add(url),
@@ -504,9 +581,9 @@ async function bundleStandaloneDesignHtml(
         ));
       return resolvedAsset;
     };
-  async function resolveAssetUrl(url?: Dynamic): Promise<Dynamic> {
+  async function resolveAssetUrl(url: string): Promise<string | null> {
     if (!url || url.startsWith("#")) return null;
-    let scheme: Dynamic = url
+    let scheme = url
       .slice(0, url.indexOf(":") + 1)
       .toLowerCase();
     if (
@@ -515,13 +592,13 @@ async function bundleStandaloneDesignHtml(
       scheme === "javascript:"
     )
       return null;
-    let assetPath: Dynamic = resolveExportAssetUrl(url, path);
-    if (entries.has(assetPath)) return entries.get(assetPath).uuid;
-    if (pendingAssets.has(assetPath)) return pendingAssets.get(assetPath);
-    let pendingResult: Dynamic = (async (): Promise<Dynamic> => {
-      let asset: Dynamic = await callback(assetPath);
+    let assetPath = resolveExportAssetUrl(url, path);
+    if (entries.has(assetPath)) return entries.get(assetPath)!.uuid;
+    if (pendingAssets.has(assetPath)) return pendingAssets.get(assetPath)!;
+    let pendingResult = (async (): Promise<string | null> => {
+      let asset = await callback(assetPath);
       if (!asset) return null;
-      let assetId: Dynamic = crypto.randomUUID();
+      let assetId = crypto.randomUUID();
       entries.set(assetPath, {
         uuid: assetId,
         data: asset.data,
@@ -530,30 +607,30 @@ async function bundleStandaloneDesignHtml(
       return assetId;
     })();
     pendingAssets.set(assetPath, pendingResult);
-    let resolvedId: Dynamic = await pendingResult;
+    let resolvedId = await pendingResult;
     pendingAssets.delete(assetPath);
     return resolvedId;
   }
   async function rewriteAttribute(
-    elementNode?: Dynamic,
-    attributeName?: Dynamic,
-  ): Promise<Dynamic> {
-    let attribute: Dynamic = elementNode.getAttribute(attributeName);
+    elementNode: Element,
+    attributeName: string,
+  ): Promise<void> {
+    let attribute = elementNode.getAttribute(attributeName);
     if (!attribute) return;
-    let fragmentIndex: Dynamic = attribute.indexOf("#"),
-      fragment: Dynamic = fragmentIndex >= 0 ? attribute.slice(fragmentIndex) : "",
-      rewrittenUrl: Dynamic = await resolveAssetUrl(attribute);
+    let fragmentIndex = attribute.indexOf("#"),
+      fragment = fragmentIndex >= 0 ? attribute.slice(fragmentIndex) : "",
+      rewrittenUrl = await resolveAssetUrl(attribute);
     rewrittenUrl && elementNode.setAttribute(attributeName, rewrittenUrl + fragment);
   }
-  async function rewriteSrcset(elementNode?: Dynamic): Promise<Dynamic> {
-    for (let attributeName of ["srcset", "sc-camel-src-set"] as Dynamic) {
-      let attribute: Dynamic = elementNode.getAttribute(attributeName);
+  async function rewriteSrcset(elementNode: Element): Promise<void> {
+    for (let attributeName of ["srcset", "sc-camel-src-set"]) {
+      let attribute = elementNode.getAttribute(attributeName);
       if (!attribute) continue;
-      let srcsetItems: Dynamic = parseExportSrcset(attribute),
-        rewrittenItems: Dynamic = [];
-      for (let item of srcsetItems as Dynamic) {
-        let [url, ...descriptor]: Dynamic = item.split(/\s+/),
-          rewrittenUrl: Dynamic = await resolveAssetUrl(url);
+      let srcsetItems = parseExportSrcset(attribute),
+        rewrittenItems: string[] = [];
+      for (let item of srcsetItems) {
+        let [url, ...descriptor] = item.split(/\s+/) as [string, ...string[]],
+          rewrittenUrl = await resolveAssetUrl(url);
         rewrittenItems.push(
           rewrittenUrl ? `${rewrittenUrl} ${descriptor.join(" ")}`.trim() : item,
         );
@@ -563,7 +640,7 @@ async function bundleStandaloneDesignHtml(
   }
   await Promise.all(
     Array.from(document.querySelectorAll("img")).map(
-      async (elementNode?: Dynamic): Promise<Dynamic> => {
+      async (elementNode: Element): Promise<void> => {
         await rewriteAttribute(elementNode, "src");
         await rewriteSrcset(elementNode);
       },
@@ -572,9 +649,9 @@ async function bundleStandaloneDesignHtml(
   await Promise.all(
     Array.from(
       document.querySelectorAll("source[srcset], source[sc-camel-src-set]"),
-    ).map((elementNode?: Dynamic): Dynamic => rewriteSrcset(elementNode)),
+    ).map((elementNode: Element) => rewriteSrcset(elementNode)),
   );
-  let imageSlots: Dynamic = Array.from(
+  let imageSlots = Array.from(
     document.querySelectorAll("image-slot"),
   ).concat(
     Array.from(
@@ -584,29 +661,28 @@ async function bundleStandaloneDesignHtml(
     ),
   );
   if (imageSlots.length > 0) {
-    let slotUrl: Dynamic = resolveExportAssetUrl(
+    let slotUrl = resolveExportAssetUrl(
         imageSlotsStateFilename,
         path,
       ),
-      slotAsset: Dynamic = await resolveAsset(slotUrl, {
+      slotAsset = await resolveAsset(slotUrl, {
         optional: true,
       }),
-      slotState: Dynamic = slotAsset ? parseImageSlotState(slotAsset.data) : null;
+      slotState = slotAsset ? parseImageSlotState(slotAsset.data) : null;
     slotAsset &&
       slotState === null &&
       items.push(
         `image-slot sidecar ${redactProjectServeAccessToken(slotUrl)} could not be parsed \u2014 user-dropped slot images will not appear in the bundle`,
       );
     await Promise.all(
-      imageSlots.map(async (slotElement?: Dynamic): Promise<Dynamic> => {
-        let attribute: Dynamic = slotElement.getAttribute("id"),
-          slotId: Dynamic = attribute ? slotState?.get(attribute) : undefined;
+      imageSlots.map(async (slotElement: Element): Promise<void> => {
+        let attribute = slotElement.getAttribute("id"),
+          slotId = attribute ? slotState?.get(attribute) : undefined;
         if (slotId !== undefined) {
-          let entry: Dynamic = entries.get(slotId);
+          let entry = entries.get(slotId);
           if (!entry) {
-            let [, mimeType, base64Data]: Dynamic =
-              /^data:(image\/[\w.+-]+);base64,([\s\S]*)$/i.exec(slotId) ??
-              [];
+            let [, mimeType, base64Data] = (/^data:(image\/[\w.+-]+);base64,([\s\S]*)$/i.exec(slotId) ??
+              []) as (string | undefined)[];
             if (mimeType !== undefined && base64Data !== undefined)
               try {
                 entry = {
@@ -635,7 +711,7 @@ async function bundleStandaloneDesignHtml(
   }
   await Promise.all(
     Array.from(document.querySelectorAll("svg image, svg use")).map(
-      async (elementNode?: Dynamic): Promise<Dynamic> => {
+      async (elementNode: Element): Promise<void> => {
         elementNode.hasAttribute("href")
           ? await rewriteAttribute(elementNode, "href")
           : elementNode.hasAttribute("xlink:href")
@@ -645,16 +721,16 @@ async function bundleStandaloneDesignHtml(
       },
     ),
   );
-  let resourceEntries: Dynamic = [],
-    resourceElements: Dynamic = Array.from(
+  let resourceEntries: { id: string; uuid: string }[] = [],
+    resourceElements = Array.from(
       document.querySelectorAll('meta[name="ext-resource-dependency"]'),
     );
   await Promise.all(
-    resourceElements.map(async (resourceElement?: Dynamic): Promise<Dynamic> => {
-      let attribute: Dynamic = resourceElement.getAttribute("content"),
-        resourceId: Dynamic = resourceElement.getAttribute("data-resource-id");
+    resourceElements.map(async (resourceElement: Element): Promise<void> => {
+      let attribute = resourceElement.getAttribute("content"),
+        resourceId = resourceElement.getAttribute("data-resource-id");
       if (attribute && resourceId) {
-        let resourceUrl: Dynamic = await resolveAssetUrl(attribute);
+        let resourceUrl = await resolveAssetUrl(attribute);
         resourceUrl &&
           resourceEntries.push({
             id: resourceId,
@@ -669,11 +745,11 @@ async function bundleStandaloneDesignHtml(
       document.querySelectorAll(
         "video[src], audio[src], source[src], track[src]",
       ),
-    ).map((elementNode?: Dynamic): Dynamic => rewriteAttribute(elementNode, "src")),
+    ).map((elementNode: Element) => rewriteAttribute(elementNode, "src")),
   );
   await Promise.all(
     Array.from(document.querySelectorAll("video[poster]")).map(
-      (elementNode?: Dynamic): Dynamic => rewriteAttribute(elementNode, "poster"),
+      (elementNode: Element) => rewriteAttribute(elementNode, "poster"),
     ),
   );
   await Promise.all(
@@ -681,20 +757,20 @@ async function bundleStandaloneDesignHtml(
       document.querySelectorAll(
         'link[rel="icon"], link[rel="shortcut icon"], link[rel="apple-touch-icon"]',
       ),
-    ).map((elementNode?: Dynamic): Dynamic => rewriteAttribute(elementNode, "href")),
+    ).map((elementNode: Element) => rewriteAttribute(elementNode, "href")),
   );
   {
-    let scriptPattern: Dynamic =
+    let scriptPattern =
         /const\s+(\w+)\s*=\s*document\.createElement\(\s*(['"])link\2\s*\)\s*;\s*\1\.rel\s*=\s*(['"])stylesheet\3\s*;\s*\1\.href\s*=\s*base\s*\+\s*(['"])\/\4\s*\+\s*p\s*;\s*document\.head\.appendChild\(\s*\1\s*\)\s*;(?=\s*\})/,
-      modulePattern: Dynamic =
+      modulePattern =
         /(\w+)\.src\s*=\s*base\s*\+\s*(['"])\/_ds_bundle\.js\2\s*;/,
-      resolvedAssetIds: Dynamic = new Set(),
-      visitedPaths: Dynamic = new Set(),
-      resolveAssetWithContext: Dynamic = async (
-        assetPath?: Dynamic,
-        assetType?: Dynamic,
-        baseUrl: Dynamic = "",
-      ): Promise<Dynamic> => {
+      resolvedAssetIds = new Set<string>(),
+      visitedPaths = new Set<string>(),
+      resolveAssetWithContext = async (
+        assetPath: string,
+        assetType: string,
+        baseUrl = "",
+      ): Promise<string | null> => {
         if (
           matchesNormalizedPathPattern(assetPath, /(^|\/)\.\.(\/|$)/) ||
           isSuspiciousExportAssetPath(assetPath)
@@ -714,10 +790,10 @@ async function bundleStandaloneDesignHtml(
             ));
           return null;
         }
-        let resolveExternalAsset: Dynamic = async (
-            url?: Dynamic,
-          ): Promise<Dynamic> => {
-            let isExternalUrl: Dynamic = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(
+        let resolveExternalAsset = async (
+            url: string,
+          ) => {
+            let isExternalUrl = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(
               url,
             );
             if (/\/v1\/design\/projects\/[^/]+\/serve\//.test(url)) {
@@ -765,7 +841,7 @@ async function bundleStandaloneDesignHtml(
                 ));
               return null;
             }
-            let resolvedAsset: Dynamic = await resolveAsset(url);
+            let resolvedAsset = await resolveAsset(url);
             !resolvedAsset &&
               !visitedPaths.has(url) &&
               (visitedPaths.add(url),
@@ -774,8 +850,8 @@ async function bundleStandaloneDesignHtml(
               ));
             return resolvedAsset;
           },
-          inlineCssAsset: Dynamic = async (url?: Dynamic): Promise<Dynamic> => {
-            let inlineCssText: Dynamic = await inlineExportCssImports(
+          inlineCssAsset = async (url: string): Promise<EmbeddedExportAsset> => {
+            let inlineCssText = await inlineExportCssImports(
               url,
               assetPath,
               resolveExternalAsset,
@@ -799,7 +875,7 @@ async function bundleStandaloneDesignHtml(
               mime: "text/css",
             };
           },
-          entry: Dynamic = entries.get(assetPath);
+          entry = entries.get(assetPath);
         if (entry) {
           if (assetType === "js") {
             containsProjectServeAccessToken(
@@ -811,15 +887,15 @@ async function bundleStandaloneDesignHtml(
             return entry.uuid;
           }
           if (resolvedAssetIds.has(assetPath)) return entry.uuid;
-          let cssEntry: Dynamic = entries.get("ds-css:" + assetPath);
+          let cssEntry = entries.get("ds-css:" + assetPath);
           if (cssEntry) return cssEntry.uuid;
-          let cssAsset: Dynamic = await inlineCssAsset(
+          let cssAsset = await inlineCssAsset(
             new TextDecoder().decode(entry.data),
           );
           entries.set("ds-css:" + assetPath, cssAsset);
           return cssAsset.uuid;
         }
-        let loadedAsset: Dynamic = await resolveAsset(assetPath);
+        let loadedAsset = await resolveAsset(assetPath);
         if (!loadedAsset) {
           items.push(
             `design-system file not embedded (${redactProjectServeAccessToken(assetPath)}): not found in the project \u2014 the page loads it dynamically via ds-base.js, and the published file will not render its design system`,
@@ -827,14 +903,14 @@ async function bundleStandaloneDesignHtml(
           return null;
         }
         if (assetType === "css") {
-          let asset: Dynamic = await inlineCssAsset(
+          let asset = await inlineCssAsset(
             new TextDecoder().decode(loadedAsset.data),
           );
           entries.set(assetPath, asset);
           resolvedAssetIds.add(assetPath);
           return asset.uuid;
         }
-        let cssText: Dynamic = new TextDecoder().decode(loadedAsset.data);
+        let cssText = new TextDecoder().decode(loadedAsset.data);
         /\/v1\/design\/projects\/[^/]+\/serve\//.test(cssText) &&
           ((cssText = cssText.replace(projectServeUrlPattern, "$1")),
           items.push(
@@ -844,7 +920,7 @@ async function bundleStandaloneDesignHtml(
           items.push(
             `serve token not removed: design-system file "${redactProjectServeAccessToken(assetPath)}" ships project serve URLs whose query tokens were not stripped \u2014 the published file may carry a live access token`,
           );
-        let assetState: Dynamic = {
+        let assetState = {
           uuid: crypto.randomUUID(),
           data: new TextEncoder().encode(cssText),
           mime: loadedAsset.mime,
@@ -852,19 +928,19 @@ async function bundleStandaloneDesignHtml(
         entries.set(assetPath, assetState);
         return assetState.uuid;
       },
-      embeddedPaths: Dynamic = new Set();
+      embeddedPaths = new Set<string>();
     for (let imageElement of Array.from(
       document.querySelectorAll("script[src]"),
-    ) as Dynamic) {
-      let imageUrl: Dynamic = (imageElement.getAttribute("src") || "").trim(),
-        normalizedUrl: Dynamic = imageUrl.split("#")[0].split("?")[0];
+    )) {
+      let imageUrl = (imageElement.getAttribute("src") || "").trim(),
+        normalizedUrl = imageUrl.split("#")[0].split("?")[0];
       if (
         (normalizedUrl !== designSystemBaseFilename &&
           !normalizedUrl.endsWith("/" + designSystemBaseFilename)) ||
         /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(normalizedUrl)
       )
         continue;
-      let resolvedUrl: Dynamic = resolveExportAssetUrl(imageUrl, path);
+      let resolvedUrl = resolveExportAssetUrl(imageUrl, path);
       if (embeddedPaths.has(resolvedUrl)) continue;
       embeddedPaths.add(resolvedUrl);
       if (
@@ -879,14 +955,14 @@ async function bundleStandaloneDesignHtml(
         );
         continue;
       }
-      let entry: Dynamic = entries.get(resolvedUrl),
-        assetEntry: Dynamic = entry ?? (await resolveAsset(resolvedUrl));
+      let entry = entries.get(resolvedUrl),
+        assetEntry = entry ?? (await resolveAsset(resolvedUrl));
       if (!assetEntry) continue;
-      let scriptText: Dynamic = new TextDecoder().decode(assetEntry.data);
+      let scriptText = new TextDecoder().decode(assetEntry.data);
       if (scriptText.includes("(window.__resources || {})[base + ")) continue;
-      let maskedText: Dynamic = maskJavaScriptCommentsAndStrings(scriptText),
-        hasBaseReference: Dynamic = scriptPattern.test(scriptText),
-        hasRuntimeReference: Dynamic = modulePattern.test(scriptText);
+      let maskedText = maskJavaScriptCommentsAndStrings(scriptText),
+        hasBaseReference = scriptPattern.test(scriptText),
+        hasRuntimeReference = modulePattern.test(scriptText);
       if (!maskedText && !hasBaseReference && !hasRuntimeReference) continue;
       if (!maskedText) {
         items.push(
@@ -900,8 +976,8 @@ async function bundleStandaloneDesignHtml(
         );
         continue;
       }
-      let assetPath: Dynamic = maskedText.value,
-        resolvedAssetPath: Dynamic = resolveExportAssetUrl(assetPath, path);
+      let assetPath = maskedText.value,
+        resolvedAssetPath = resolveExportAssetUrl(assetPath, path);
       if (isSuspiciousExportAssetPath(assetPath)) {
         items.push(
           `design-system file not embedded (${redactProjectServeAccessToken(resolvedUrl)}): ds-base.js's base line carries unsupported characters \u2014 point base at a plain _ds/<folder> path to publish this page with its design system`,
@@ -921,16 +997,16 @@ async function bundleStandaloneDesignHtml(
         continue;
       }
       {
-        let designSystemPattern: Dynamic = /^\/?(_ds\/[^/]+)(\/|$)/,
-          normalizedSourcePath: Dynamic = resolvedUrl.normalize("NFKC"),
-          normalizedResolvedPath: Dynamic = resolvedAssetPath.normalize("NFKC"),
-          isWithinDesignSystemTree: Dynamic = (
-            sourcePath?: Dynamic,
-            resolvedPath?: Dynamic,
-          ): Dynamic => {
-            let match: Dynamic = designSystemPattern.exec(sourcePath);
+        let designSystemPattern = /^\/?(_ds\/[^/]+)(\/|$)/,
+          normalizedSourcePath = resolvedUrl.normalize("NFKC"),
+          normalizedResolvedPath = resolvedAssetPath.normalize("NFKC"),
+          isWithinDesignSystemTree = (
+            sourcePath: string,
+            resolvedPath: string,
+          ): boolean => {
+            let match = designSystemPattern.exec(sourcePath);
             if (!match) return true;
-            let normalizedPath: Dynamic = resolvedPath.replace(/^\//, "");
+            let normalizedPath = resolvedPath.replace(/^\//, "");
             return (
               normalizedPath === match[1] || normalizedPath.startsWith(match[1] + "/")
             );
@@ -950,10 +1026,10 @@ async function bundleStandaloneDesignHtml(
           continue;
         }
       }
-      let designSystemMatch: Dynamic = /^\/?(_ds\/[^/]+)(\/|$)/.exec(resolvedUrl);
+      let designSystemMatch = /^\/?(_ds\/[^/]+)(\/|$)/.exec(resolvedUrl);
       if (designSystemMatch) {
-        let designSystemRoot: Dynamic = designSystemMatch[1],
-          resolvedRelativePath: Dynamic = resolvedAssetPath.replace(/^\//, "");
+        let designSystemRoot = designSystemMatch[1],
+          resolvedRelativePath = resolvedAssetPath.replace(/^\//, "");
         if (resolvedRelativePath !== designSystemRoot && !resolvedRelativePath.startsWith(designSystemRoot + "/")) {
           items.push(
             `design-system file not embedded (${redactProjectServeAccessToken(resolvedUrl)}): a loader inside ${designSystemRoot}/ may only embed from its own tree, and its base resolves elsewhere \u2014 the page loads these files live, which strict hosts block`,
@@ -977,12 +1053,12 @@ async function bundleStandaloneDesignHtml(
         );
         continue;
       }
-      let runtimePaths: Dynamic = parseExportRuntimeAssetPaths(scriptText),
-        assetText: Dynamic = scriptText,
-        flag: Dynamic = false;
+      let runtimePaths = parseExportRuntimeAssetPaths(scriptText),
+        assetText = scriptText,
+        flag = false;
       if (hasRuntimeReference) {
-        let loaderPath: Dynamic = `${assetPath}/_ds_bundle.js`,
-          loaderId: Dynamic = await resolveAssetWithContext(
+        let loaderPath = `${assetPath}/_ds_bundle.js`,
+          loaderId = await resolveAssetWithContext(
             resolveExportAssetUrl(loaderPath, path),
             "js",
           );
@@ -1001,8 +1077,8 @@ async function bundleStandaloneDesignHtml(
           `design-system file not embedded (${redactProjectServeAccessToken(resolvedUrl)}): ds-base.js's _ds_bundle.js load line was customized beyond the generated shape, so the published page loads the design-system bundle live, which strict hosts block \u2014 restoring the generated line re-enables embedding`,
         );
       if (hasBaseReference && runtimePaths && runtimePaths.length > 0) {
-        let hasUnresolvedAsset: Dynamic = false;
-        for (let runtimePath of runtimePaths as Dynamic) {
+        let hasUnresolvedAsset = false;
+        for (let runtimePath of runtimePaths) {
           if (
             isSuspiciousExportAssetPath(runtimePath) ||
             /[#?]/.test(runtimePath) ||
@@ -1014,8 +1090,8 @@ async function bundleStandaloneDesignHtml(
             );
             continue;
           }
-          let runtimeAssetPath: Dynamic = `${assetPath}/${runtimePath}`,
-            runtimeAssetId: Dynamic = await resolveAssetWithContext(
+          let runtimeAssetPath = `${assetPath}/${runtimePath}`,
+            runtimeAssetId = await resolveAssetWithContext(
               resolveExportAssetUrl(runtimeAssetPath, path),
               "css",
               resolvedAssetPath,
@@ -1065,33 +1141,33 @@ async function bundleStandaloneDesignHtml(
   }
   await Promise.all(
     Array.from(document.querySelectorAll("script[src]")).map(
-      (sourceElement?: Dynamic): Dynamic => rewriteAttribute(sourceElement, "src"),
+      (sourceElement: Element) => rewriteAttribute(sourceElement, "src"),
     ),
   );
   await Promise.all(
     Array.from(document.querySelectorAll("x-dc x-import")).map(
-      async (sourceElement?: Dynamic): Promise<Dynamic> => {
-        let sourceAttribute: Dynamic = "from";
+      async (sourceElement: Element): Promise<void> => {
+        let sourceAttribute = "from";
         if (!sourceElement.getAttribute(sourceAttribute)) return;
-        let sourceValue: Dynamic = sourceElement.getAttribute(sourceAttribute).trim();
+        let sourceValue = sourceElement.getAttribute(sourceAttribute)!.trim();
         if (sourceValue.includes("{{")) return;
-        let sourceTokens: Dynamic = sourceValue.split(/\s+/),
-          rewrittenTokens: Dynamic = [],
-          flag: Dynamic = false;
-        for (let token of sourceTokens as Dynamic) {
+        let sourceTokens = sourceValue.split(/\s+/),
+          rewrittenTokens: string[] = [],
+          flag = false;
+        for (let token of sourceTokens) {
           if (/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(token)) {
             if (!/\/v1\/design\/projects\/[^/]+\/serve\//.test(token)) {
               rewrittenTokens.push(token);
               continue;
             }
-            let resolvedTokenPath: Dynamic = resolveExportAssetUrl(token, path);
+            let resolvedTokenPath = resolveExportAssetUrl(token, path);
             if (!entries.has(resolvedTokenPath)) {
-              let tokenAsset: Dynamic = await resolveAsset(resolvedTokenPath);
+              let tokenAsset = await resolveAsset(resolvedTokenPath);
               if (!tokenAsset) {
-                let sourceFragmentIndex: Dynamic = token.indexOf("#"),
-                  tokenWithoutFragment: Dynamic =
+                let sourceFragmentIndex = token.indexOf("#"),
+                  tokenWithoutFragment =
                     sourceFragmentIndex >= 0 ? token.slice(sourceFragmentIndex) : "",
-                  sanitizedToken: Dynamic =
+                  sanitizedToken =
                     (sourceFragmentIndex >= 0 ? token.slice(0, sourceFragmentIndex) : token)
                       .split("?")[0]
                       .replace(/\/_t\/[^/]+\//i, "/") +
@@ -1108,22 +1184,22 @@ async function bundleStandaloneDesignHtml(
                 });
             }
           }
-          let fragmentIndex: Dynamic = token.indexOf("#"),
-            fragment: Dynamic = fragmentIndex >= 0 ? token.slice(fragmentIndex) : "",
-            sanitizedFragment: Dynamic = containsProjectServeAccessToken(fragment)
+          let fragmentIndex = token.indexOf("#"),
+            fragment = fragmentIndex >= 0 ? token.slice(fragmentIndex) : "",
+            sanitizedFragment = containsProjectServeAccessToken(fragment)
               ? ""
               : fragment,
-            instanceName: Dynamic =
+            instanceName =
               token.split("#")[0].split("?")[0].split("/").pop() || "",
-            resolvedAssetId: Dynamic = await resolveAssetUrl(token);
+            resolvedAssetId = await resolveAssetUrl(token);
           if (!resolvedAssetId) {
             sanitizedFragment !== fragment
               ? (rewrittenTokens.push(token.slice(0, fragmentIndex)), (flag = true))
               : rewrittenTokens.push(token);
             continue;
           }
-          let rewrittenUrl: Dynamic = `${resolvedAssetId}#/${instanceName}${sanitizedFragment}`,
-            jsxMatch: Dynamic = jsxAssetFilenamePattern.exec(token);
+          let rewrittenUrl = `${resolvedAssetId}#/${instanceName}${sanitizedFragment}`,
+            jsxMatch = jsxAssetFilenamePattern.exec(token);
           jsxMatch &&
             !jsxAssetFilenamePattern.test(rewrittenUrl) &&
             (rewrittenUrl += `#.${jsxMatch[1]}`);
@@ -1135,8 +1211,8 @@ async function bundleStandaloneDesignHtml(
     ),
   );
   {
-    let embeddedPageEntries: Dynamic = new Map(),
-      bundleEmbeddedPage: Dynamic = async (pagePath?: Dynamic): Promise<Dynamic> => {
+    let embeddedPageEntries = new Map<string, string | null>(),
+      bundleEmbeddedPage = async (pagePath: string): Promise<string | null> => {
         if (state.ancestors.has(pagePath)) {
           items.push(
             `embedded page not bundled (${pagePath}): the page embeds itself, directly or through a chain of embedded pages \u2014 the frame will render empty`,
@@ -1149,17 +1225,17 @@ async function bundleStandaloneDesignHtml(
           );
           return null;
         }
-        let entry: Dynamic = state.pages.get(pagePath);
+        let entry = state.pages.get(pagePath);
         if (entry) return "about:blank#" + entry.uuid;
-        let pageAsset: Dynamic = await callback(pagePath);
+        let pageAsset = await callback(pagePath);
         if (!pageAsset) return null;
-        let mimeType: Dynamic = pageAsset.mime
+        let mimeType = pageAsset.mime
           .split(";")[0]
           .trim()
           .toLowerCase();
         if (mimeType !== "text/html") {
-          let cachedEntry: Dynamic = entries.get(pagePath),
-            pageData: Dynamic = cachedEntry?.data ?? pageAsset.data;
+          let cachedEntry = entries.get(pagePath),
+            pageData = cachedEntry?.data ?? pageAsset.data;
           !(
             alreadyCompressedExportMimeTypes.has(mimeType) &&
             hasCompressedFileSignature(pageData)
@@ -1171,7 +1247,7 @@ async function bundleStandaloneDesignHtml(
               `serve token not removed: embedded file "${pagePath}" ships bytes matching a project serve access token \u2014 the published file may carry a live access token`,
             );
           if (cachedEntry) return cachedEntry.uuid;
-          let pageEntry: Dynamic = {
+          let pageEntry = {
             uuid: crypto.randomUUID(),
             data: pageAsset.data,
             mime: pageAsset.mime,
@@ -1179,7 +1255,7 @@ async function bundleStandaloneDesignHtml(
           entries.set(pagePath, pageEntry);
           return pageEntry.uuid;
         }
-        let pageHtml: Dynamic = new TextDecoder().decode(pageAsset.data);
+        let pageHtml = new TextDecoder().decode(pageAsset.data);
         /\/v1\/design\/projects\/[^/]+\/serve\//.test(pageHtml) &&
           ((pageHtml = pageHtml.replace(projectServeUrlPattern, "$1")),
           items.push(
@@ -1189,7 +1265,7 @@ async function bundleStandaloneDesignHtml(
           items.push(
             `serve token not removed: embedded page "${pagePath}" ships project serve URLs whose query tokens were not stripped \u2014 the published file may carry a live access token`,
           );
-        let embeddedBundle: Dynamic = await bundleStandaloneDesignHtml(
+        let embeddedBundle = await bundleStandaloneDesignHtml(
           pageHtml,
           pagePath,
           resolveAsset,
@@ -1201,18 +1277,18 @@ async function bundleStandaloneDesignHtml(
             dsProject: state.dsProject,
           },
         );
-        for (let warning of embeddedBundle.warnings as Dynamic)
+        for (let warning of embeddedBundle.warnings)
           items.push(`${warning} \u2014 inside embedded page "${pagePath}"`);
-        let embeddedPage: Dynamic = {
+        let embeddedPage = {
             uuid: crypto.randomUUID(),
             data: new TextEncoder().encode(embeddedBundle.html),
             hasSubPages: [...state.pages.values()].some(
-              (page?: Dynamic): Dynamic =>
+              (page) =>
                 embeddedBundle.html.includes("about:blank#" + page.uuid),
             ),
           },
-          hasWarnings: Dynamic = embeddedBundle.warnings.some(
-            (warning?: Dynamic): Dynamic =>
+          hasWarnings = embeddedBundle.warnings.some(
+            (warning) =>
               warning.startsWith("embedded page not bundled ("),
           );
         state.pages.set(hasWarnings ? "instance:" + embeddedPage.uuid : pagePath, embeddedPage);
@@ -1221,29 +1297,29 @@ async function bundleStandaloneDesignHtml(
       };
     for (let iframe of Array.from(
       document.querySelectorAll("iframe[src]"),
-    ) as Dynamic) {
-      let src: Dynamic = (iframe.getAttribute("src") || "").trim();
+    )) {
+      let src = (iframe.getAttribute("src") || "").trim();
       if (!src || src.includes("{{")) continue;
-      let fragmentIndex: Dynamic = src.indexOf("#"),
-        fragment: Dynamic = fragmentIndex >= 0 ? src.slice(fragmentIndex) : "",
-        sanitizedFragment: Dynamic = containsProjectServeAccessToken(fragment)
+      let fragmentIndex = src.indexOf("#"),
+        fragment = fragmentIndex >= 0 ? src.slice(fragmentIndex) : "",
+        sanitizedFragment = containsProjectServeAccessToken(fragment)
           ? ""
           : fragment,
-        pageUrl: Dynamic = fragmentIndex >= 0 ? src.slice(0, fragmentIndex) : src;
+        pageUrl = fragmentIndex >= 0 ? src.slice(0, fragmentIndex) : src;
       if (!pageUrl) continue;
-      let decodedPageUrl: Dynamic = pageUrl;
+      let decodedPageUrl = pageUrl;
       try {
         decodedPageUrl = decodeURIComponent(pageUrl);
       } catch {}
-      let schemeMatch: Dynamic = /^([a-z][a-z0-9+.-]*):/i
+      let schemeMatch = /^([a-z][a-z0-9+.-]*):/i
         .exec(decodedPageUrl)?.[1]
         ?.toLowerCase();
       if (schemeMatch && schemeMatch !== "http" && schemeMatch !== "https") continue;
-      let isProjectServeUrl: Dynamic = /\/v1\/design\/projects\/[^/]+\/serve\//.test(
+      let isProjectServeUrl = /\/v1\/design\/projects\/[^/]+\/serve\//.test(
         decodedPageUrl,
       );
       if (/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(decodedPageUrl) && !isProjectServeUrl) continue;
-      let resolvedPageUrl: Dynamic;
+      let resolvedPageUrl: string;
       if (isProjectServeUrl) resolvedPageUrl = resolveExportAssetUrl(decodedPageUrl, path);
       else {
         resolvedPageUrl = resolveExportAssetUrl(pageUrl, path);
@@ -1251,12 +1327,12 @@ async function bundleStandaloneDesignHtml(
           resolvedPageUrl = decodeURIComponent(resolvedPageUrl);
         } catch {}
       }
-      let normalizedPageUrl: Dynamic = isProjectServeUrl ? resolvedPageUrl.split("?")[0] : resolvedPageUrl;
+      let normalizedPageUrl = isProjectServeUrl ? resolvedPageUrl.split("?")[0] : resolvedPageUrl;
       if (!isProjectServeUrl && /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(normalizedPageUrl)) continue;
-      let entry: Dynamic = embeddedPageEntries.get(normalizedPageUrl);
+      let entry = embeddedPageEntries.get(normalizedPageUrl);
       if (entry === undefined) {
         if (isProjectServeUrl) {
-          let pageLookupKey: Dynamic = normalizedPageUrl.replace(/\/_t\/[^/]+\//i, "/");
+          let pageLookupKey = normalizedPageUrl.replace(/\/_t\/[^/]+\//i, "/");
           containsProjectServeAccessToken(pageLookupKey)
             ? (items.push(
                 "serve token not removed: an embedded frame references a project serve URL whose access token could not be stripped \u2014 the published file may carry a live access token",
@@ -1277,9 +1353,9 @@ async function bundleStandaloneDesignHtml(
           .includes("allow-same-origin") &&
         entry?.startsWith("about:blank#")
       ) {
-        let pageUuid: Dynamic = entry.slice(12);
+        let pageUuid = entry.slice(12);
         [...state.pages.values()].find(
-          (pageEntry?: Dynamic): Dynamic => pageEntry.uuid === pageUuid,
+          (pageEntry) => pageEntry.uuid === pageUuid,
         )?.hasSubPages &&
           items.push(
             `embedded page inside a sandboxed frame (${redactProjectServeAccessToken(normalizedPageUrl)}): pages embedded inside this sandboxed frame will not display in the published deck on the web \u2014 remove the sandbox attribute or avoid nesting page embeds inside it`,
@@ -1290,21 +1366,21 @@ async function bundleStandaloneDesignHtml(
         : sanitizedFragment !== fragment && iframe.setAttribute("src", pageUrl);
     }
   }
-  let findImportedComponents: Dynamic = (sourceDocument?: Dynamic): Dynamic =>
+  let findImportedComponents = (sourceDocument: Document): string[] =>
       Array.from(sourceDocument.querySelectorAll("x-dc dc-import")).flatMap(
-        (importElement?: Dynamic): Dynamic => {
-          let componentName: Dynamic =
+        (importElement): string[] => {
+          let componentName =
             importElement.getAttribute("name") ||
             importElement.getAttribute("component") ||
             "";
           return componentName ? [componentName] : [];
         },
       ),
-    visitedComponents: Dynamic = new Set(),
-    visitedStylesheets: Dynamic = new Set(),
-    componentQueue: Dynamic = findImportedComponents(document);
+    visitedComponents = new Set<string>(),
+    visitedStylesheets = new Set<string>(),
+    componentQueue = findImportedComponents(document);
   for (; componentQueue.length > 0; ) {
-    let componentName: Dynamic = componentQueue.shift();
+    let componentName = componentQueue.shift()!;
     if (visitedComponents.has(componentName)) continue;
     visitedComponents.add(componentName);
     if (/[/\\#?]/.test(componentName)) {
@@ -1313,26 +1389,26 @@ async function bundleStandaloneDesignHtml(
       );
       continue;
     }
-    let componentPath: Dynamic = "./" + encodeURIComponent(componentName) + ".dc.html",
-      componentUrl: Dynamic = resolveExportAssetUrl(
+    let componentPath = "./" + encodeURIComponent(componentName) + ".dc.html",
+      componentUrl = resolveExportAssetUrl(
         "./" + componentName + ".dc.html",
         path,
       ),
-      entry: Dynamic = entries.get(componentUrl);
+      entry = entries.get(componentUrl);
     entry &&
       containsProjectServeAccessToken(new TextDecoder().decode(entry.data)) &&
       items.push(
         `serve token not removed: sibling component <${componentName}/> ships project serve URLs whose query tokens were not stripped \u2014 the published file may carry a live access token`,
       );
     if (!entry) {
-      let componentAsset: Dynamic = await resolveAsset(componentUrl);
+      let componentAsset = await resolveAsset(componentUrl);
       if (!componentAsset) {
         items.push(
           `sibling component not embedded (<${componentName}/>): ${componentPath} is not in the project \u2014 the reference renders as an empty placeholder`,
         );
         continue;
       }
-      let componentHtml: Dynamic = new TextDecoder().decode(componentAsset.data);
+      let componentHtml = new TextDecoder().decode(componentAsset.data);
       /\/v1\/design\/projects\/[^/]+\/serve\//.test(componentHtml) &&
         ((componentHtml = componentHtml.replace(projectServeUrlPattern, "$1")),
         items.push(
@@ -1353,24 +1429,24 @@ async function bundleStandaloneDesignHtml(
       id: componentPath,
       uuid: entry.uuid,
     });
-    let componentDocument: Dynamic = new DOMParser().parseFromString(
+    let componentDocument = new DOMParser().parseFromString(
       new TextDecoder().decode(entry.data),
       "text/html",
     );
     componentQueue.push(...findImportedComponents(componentDocument));
     for (let importElement of Array.from(
       componentDocument.querySelectorAll("x-dc x-import"),
-    ) as Dynamic) {
-      let importSource: Dynamic =
+    )) {
+      let importSource =
           importElement.getAttribute("from") ||
           (importElement.getAttribute("component-from-global-scope")
             ? ""
             : importElement.getAttribute("src") ||
               importElement.getAttribute("import") ||
               ""),
-        normalizedSource: Dynamic = importSource.trim();
+        normalizedSource = importSource.trim();
       if (!(!normalizedSource || importSource.includes("{{")))
-        for (let sourcePart of normalizedSource.split(/\s+/) as Dynamic)
+        for (let sourcePart of normalizedSource.split(/\s+/))
           (/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(sourcePart) &&
             !/\/v1\/design\/projects\/[^/]+\/serve\//.test(sourcePart)) ||
             items.push(
@@ -1381,8 +1457,8 @@ async function bundleStandaloneDesignHtml(
       componentDocument.querySelectorAll(
         'x-dc helmet link[rel~="stylesheet" i], x-dc sc-helmet link[rel~="stylesheet" i]',
       ),
-    ) as Dynamic) {
-      let stylesheetUrl: Dynamic = (linkElement.getAttribute("href") || "").trim();
+    )) {
+      let stylesheetUrl = (linkElement.getAttribute("href") || "").trim();
       if (
         !stylesheetUrl ||
         stylesheetUrl.includes("{{") ||
@@ -1394,10 +1470,10 @@ async function bundleStandaloneDesignHtml(
         !/^(?:https?:|\/\/)/i.test(stylesheetUrl)
       )
         continue;
-      let resolvedStylesheetUrl: Dynamic = resolveExportAssetUrl(stylesheetUrl, path),
-        stylesheetAsset: Dynamic = await callback(resolvedStylesheetUrl);
+      let resolvedStylesheetUrl = resolveExportAssetUrl(stylesheetUrl, path),
+        stylesheetAsset = await callback(resolvedStylesheetUrl);
       if (!stylesheetAsset) continue;
-      let stylesheetText: Dynamic = new TextDecoder().decode(stylesheetAsset.data);
+      let stylesheetText = new TextDecoder().decode(stylesheetAsset.data);
       stylesheetText = await inlineExportCssAssetUrls(
         stylesheetText,
         resolvedStylesheetUrl,
@@ -1406,7 +1482,7 @@ async function bundleStandaloneDesignHtml(
         items,
       );
       visitedStylesheets.add(stylesheetUrl);
-      let stylesheetEntry: Dynamic = {
+      let stylesheetEntry = {
         uuid: crypto.randomUUID(),
         data: new TextEncoder().encode(stylesheetText),
         mime: "text/css",
@@ -1419,7 +1495,7 @@ async function bundleStandaloneDesignHtml(
     }
   }
   if (isDcHtmlDocument(html)) {
-    let runtimeEntries: Dynamic = [
+    let runtimeEntries = [
       {
         url: exportReactUmdUrl,
         sri: exportReactUmdIntegrity,
@@ -1430,15 +1506,15 @@ async function bundleStandaloneDesignHtml(
       },
     ];
     Array.from(document.querySelectorAll("x-dc x-import")).some(
-      (linkElement?: Dynamic): Dynamic => {
-        let sourceUrl: Dynamic = linkElement.getAttribute("from") || "";
+      (linkElement): boolean => {
+        let sourceUrl = linkElement.getAttribute("from") || "";
         return sourceUrl.includes("{{")
           ? false
           : sourceUrl
               .trim()
               .split(/\s+/)
               .some(
-                (url?: Dynamic): Dynamic =>
+                (url: string): boolean =>
                   jsxAssetFilenamePattern.test(url),
               );
       },
@@ -1449,10 +1525,10 @@ async function bundleStandaloneDesignHtml(
       });
     await Promise.all(
       runtimeEntries.map(
-        async ({ url: url, sri: sri }: Dynamic): Promise<Dynamic> => {
-          let resolvedUrl: Dynamic = resolveExportAssetUrl(url, path),
-            entry: Dynamic = entries.get(resolvedUrl),
-            asset: Dynamic = entry ?? (await resolveAsset(resolvedUrl));
+        async ({ url: url, sri: sri }: { url: string; sri: string }): Promise<void> => {
+          let resolvedUrl = resolveExportAssetUrl(url, path),
+            entry = entries.get(resolvedUrl),
+            asset = entry ?? (await resolveAsset(resolvedUrl));
           if (
             !asset ||
             !(await verifyExportAssetIntegrity(
@@ -1465,7 +1541,7 @@ async function bundleStandaloneDesignHtml(
             );
             return;
           }
-          let assetEntry: Dynamic = entry ?? {
+          let assetEntry = entry ?? {
             uuid: crypto.randomUUID(),
             data: asset.data,
             mime: asset.mime,
@@ -1479,11 +1555,11 @@ async function bundleStandaloneDesignHtml(
       ),
     );
   }
-  let styleElements: Dynamic = Array.from(document.querySelectorAll("style"));
+  let styleElements = Array.from(document.querySelectorAll("style"));
   for (let styleElement of Array.from(
     document.querySelectorAll('link[rel~="stylesheet" i]'),
-  ) as Dynamic) {
-    let attribute: Dynamic = styleElement.getAttribute("href");
+  )) {
+    let attribute = styleElement.getAttribute("href");
     if (
       !attribute ||
       (styleElement.getAttribute("rel") || "")
@@ -1492,14 +1568,14 @@ async function bundleStandaloneDesignHtml(
         .includes("alternate")
     )
       continue;
-    let styleUrl: Dynamic = attribute
+    let styleUrl = attribute
       .slice(0, attribute.indexOf(":") + 1)
       .toLowerCase();
     if (styleUrl === "data:" || styleUrl === "blob:") continue;
-    let stylesheetUrl: Dynamic = resolveExportAssetUrl(attribute, path),
-      stylesheetAsset: Dynamic = await callback(stylesheetUrl);
+    let stylesheetUrl = resolveExportAssetUrl(attribute, path),
+      stylesheetAsset = await callback(stylesheetUrl);
     if (stylesheetAsset) {
-      let stylesheetText: Dynamic = new TextDecoder().decode(stylesheetAsset.data);
+      let stylesheetText = new TextDecoder().decode(stylesheetAsset.data);
       stylesheetText = await inlineExportCssImports(
         stylesheetText,
         stylesheetUrl,
@@ -1509,13 +1585,13 @@ async function bundleStandaloneDesignHtml(
         "uuid",
         items,
       );
-      let generatedStyleElement: Dynamic = document.createElement("style");
+      let generatedStyleElement = document.createElement("style");
       styleElement.hasAttribute("disabled")
         ? generatedStyleElement.setAttribute("media", "not all")
         : styleElement.hasAttribute("media") &&
-          generatedStyleElement.setAttribute("media", styleElement.getAttribute("media"));
+          generatedStyleElement.setAttribute("media", styleElement.getAttribute("media")!);
       styleElement.hasAttribute("title") &&
-        generatedStyleElement.setAttribute("title", styleElement.getAttribute("title"));
+        generatedStyleElement.setAttribute("title", styleElement.getAttribute("title")!);
       generatedStyleElement.textContent = escapeExportStyleClosingTag(stylesheetText);
       styleElement.replaceWith(generatedStyleElement);
     }
@@ -1524,10 +1600,10 @@ async function bundleStandaloneDesignHtml(
     document.querySelectorAll(
       'link[rel~="preload" i], link[rel~="prefetch" i], link[rel~="modulepreload" i]',
     ),
-  ) as Dynamic)
+  ))
     styleElement.remove();
-  for (let styleElement of styleElements as Dynamic) {
-    let inlinedCssText: Dynamic = await inlineExportCssImports(
+  for (let styleElement of styleElements) {
+    let inlinedCssText = await inlineExportCssImports(
       styleElement.textContent || "",
       path,
       callback,
@@ -1540,8 +1616,8 @@ async function bundleStandaloneDesignHtml(
   }
   for (let styleElement of Array.from(
     document.querySelectorAll("[style]"),
-  ) as Dynamic) {
-    let styleText: Dynamic = styleElement.getAttribute("style") || "";
+  )) {
+    let styleText = styleElement.getAttribute("style") || "";
     styleElement.setAttribute(
       "style",
       await replaceCssAssetUrlsWithIds(
@@ -1552,9 +1628,9 @@ async function bundleStandaloneDesignHtml(
       ),
     );
   }
-  let element: Dynamic = document.querySelector("template#__bundler_thumbnail"),
-    text: Dynamic = "",
-    backgroundColor: Dynamic = "#faf9f5";
+  let element = document.querySelector("template#__bundler_thumbnail"),
+    text = "",
+    backgroundColor = "#faf9f5";
   element &&
     ((text = element.innerHTML),
     (backgroundColor = sanitizeExportColor(
@@ -1571,17 +1647,16 @@ async function bundleStandaloneDesignHtml(
       items.push(
         "serve token not removed: the thumbnail splash ships project serve URLs whose query tokens were not stripped \u2014 the published file may carry a live access token",
       ));
-  bundleOptions.branding;
-  let outputDocument: Dynamic = document;
+  let outputDocument = document;
   if (state.depth === 0 && bundleOptions.finalizeTemplate) {
-    let templateDocument: Dynamic = document.cloneNode(true),
-      resourceValues: Dynamic = [...entries.values()]
+    let templateDocument = document.cloneNode(true) as Document,
+      resourceValues = [...entries.values()]
         .filter(
-          (resource?: Dynamic): Dynamic =>
+          (resource): boolean =>
             /^text\/|javascript|json|xml/i.test(resource.mime),
         )
         .map(
-          (resource?: Dynamic): Dynamic => ({
+          (resource): TemplateResource => ({
             mime: resource.mime,
             text: new TextDecoder().decode(resource.data),
           }),
@@ -1589,16 +1664,16 @@ async function bundleStandaloneDesignHtml(
     try {
       bundleOptions.finalizeTemplate(templateDocument, resourceValues);
       outputDocument = templateDocument;
-    } catch (error: Dynamic) {
+    } catch (error: unknown) {
       items.push(
         "importer-ready pass failed; exported without it: " +
           (error instanceof Error ? error.message : String(error)),
       );
     }
   }
-  let documentTitle: Dynamic =
+  let documentTitle =
       outputDocument.querySelector("title")?.textContent || "Bundled Page",
-    serializedPageHtml: Dynamic =
+    serializedPageHtml =
       `<!DOCTYPE html>
 ` + outputDocument.documentElement.outerHTML;
   containsProjectServeAccessToken(serializedPageHtml) &&
@@ -1606,18 +1681,18 @@ async function bundleStandaloneDesignHtml(
       "serve token not removed: the bundled page ships bytes matching a project serve access token \u2014 the published file may carry a live access token",
     );
   if (state.depth === 0)
-    for (let [pageKey, page] of state.pages as Dynamic)
+    for (let [pageKey, page] of state.pages)
       entries.set("bundled-page:" + pageKey, {
         uuid: page.uuid,
         data: page.data,
         mime: "text/html",
       });
-  let resourceState: Dynamic = {},
-    hasResourceWarning: Dynamic = items.some(
-      (warning?: Dynamic): Dynamic =>
+  let resourceState: Record<string, { mime: string; compressed: boolean; data: string }> = {},
+    hasResourceWarning = items.some(
+      (warning) =>
         warning.startsWith("serve token not removed:"),
     );
-  for (let [entryKey, entry] of entries as Dynamic) {
+  for (let [entryKey, entry] of entries) {
     !hasResourceWarning &&
       !(
         alreadyCompressedExportMimeTypes.has(
@@ -1634,12 +1709,12 @@ async function bundleStandaloneDesignHtml(
           ? "serve token not removed: an asset referenced by this embedded page ships bytes matching a project serve access token \u2014 the published file may carry a live access token"
           : "serve token not removed: an asset referenced by this page ships bytes matching a project serve access token \u2014 the published file may carry a live access token",
       ));
-    let mimeType: Dynamic = entry.mime.split(";")[0].trim().toLowerCase(),
-      normalizedMimeType: Dynamic = mimeTypePattern.test(mimeType)
+    let mimeType = entry.mime.split(";")[0].trim().toLowerCase(),
+      normalizedMimeType = mimeTypePattern.test(mimeType)
         ? mimeType
         : "application/octet-stream",
-      isUncompressed: Dynamic = !alreadyCompressedExportMimeTypes.has(normalizedMimeType),
-      entryData: Dynamic = isUncompressed
+      isUncompressed = !alreadyCompressedExportMimeTypes.has(normalizedMimeType),
+      entryData = isUncompressed
         ? await gzipExportAsset(entry.data)
         : entry.data;
     resourceState[entry.uuid] = {
@@ -1648,21 +1723,21 @@ async function bundleStandaloneDesignHtml(
       data: encodeBinaryBase64(entryData),
     };
   }
-  let serializedResources: Dynamic = escapeExportScriptClosingTags(
+  let serializedResources = escapeExportScriptClosingTags(
     JSON.stringify(serializedPageHtml),
   );
   containsProjectServeAccessToken(
-    resourceEntries.map((resource?: Dynamic): Dynamic => resource.id).join(`
+    resourceEntries.map((resource) => resource.id).join(`
 `),
   ) &&
     items.push(
       "serve token not removed: an ext-resource id ships bytes matching a project serve access token \u2014 the published file may carry a live access token",
     );
-  let serializedState: Dynamic = escapeExportScriptClosingTags(
+  let serializedState = escapeExportScriptClosingTags(
       JSON.stringify(resourceEntries),
     ),
-    totalBytes: Dynamic = Object.values(resourceState).reduce(
-      (total?: Dynamic, resource?: Dynamic): Dynamic =>
+    totalBytes = Object.values(resourceState).reduce(
+      (total: number, resource): number =>
         total + resource.data.length,
       0,
     );
@@ -1723,23 +1798,24 @@ ${serializedResources}
     warnings: items,
   };
 }
+/** 把页面里的相对引用按页面自身路径解析：外部地址原样（去掉锚点），本地路径规整成不含 `.`/`..` 的路径。 */
 function resolveExportAssetUrl(
-  reference?: Dynamic,
-  basePath?: Dynamic,
-): Dynamic {
-  let value: Dynamic = reference.split("#")[0];
+  reference: string,
+  basePath: string,
+): string {
+  let value = reference.split("#")[0];
   if (/^(https?:)?\/\//.test(value)) return value;
   if (/^https?:\/\//.test(basePath)) return new URL(value, basePath).href;
   if (basePath.startsWith("//"))
     return new URL(value, "https:" + basePath).href;
-  let relativePath: Dynamic = value.split("?")[0];
+  let relativePath = value.split("?")[0];
   if (relativePath.startsWith("/")) return relativePath;
-  let baseDirectory: Dynamic = basePath.split("?")[0],
-    isAbsolute: Dynamic = baseDirectory.startsWith("/"),
-    baseSegments: Dynamic = baseDirectory.split("/");
+  let baseDirectory = basePath.split("?")[0],
+    isAbsolute = baseDirectory.startsWith("/"),
+    baseSegments = baseDirectory.split("/");
   baseSegments.pop();
-  let items: Dynamic = [];
-  for (let segment of [...baseSegments, ...relativePath.split("/")] as Dynamic)
+  let items: string[] = [];
+  for (let segment of [...baseSegments, ...relativePath.split("/")])
     segment === "." ||
       segment === "" ||
       (segment === ".." ? items.pop() : items.push(segment));
@@ -1756,8 +1832,6 @@ export {
   designSystemBaseFilename,
   encodeBinaryBase64,
   exportAssetUuidPattern,
-  exportBabelStandaloneIntegrity,
-  exportBabelStandaloneUrl,
   exportReactDomUmdIntegrity,
   exportReactDomUmdUrl,
   exportReactUmdIntegrity,
@@ -1785,52 +1859,3 @@ export {
   safeExportColorPattern,
   sanitizeExportColor,
 };
-export function installExportStandaloneHtml(): () => void {
-  return () => {
-    safeExportColorPattern =
-      /^(#[0-9a-fA-F]{3,8}|rgba?\([\d.,%\s/]+\)|hsla?\([\d.,%\s/]+\)|[a-zA-Z]+)$/;
-    designSystemBaseFilename = "ds-base.js";
-    exportReactUmdUrl =
-      "https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js";
-    exportReactUmdIntegrity =
-      "sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z";
-    exportReactDomUmdUrl =
-      "https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js";
-    exportReactDomUmdIntegrity =
-      "sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1";
-    exportBabelStandaloneUrl =
-      "https://cdn.jsdelivr.net/npm/@babel/standalone@7.29.0/babel.min.js";
-    exportBabelStandaloneIntegrity =
-      "sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y";
-    alreadyCompressedExportMimeTypes = new Set([
-      "image/png",
-      "image/jpeg",
-      "image/webp",
-      "image/avif",
-      "image/gif",
-      "video/mp4",
-      "video/webm",
-      "audio/mpeg",
-      "audio/mp3",
-      "audio/aac",
-      "audio/ogg",
-      "font/woff",
-      "font/woff2",
-      "application/zip",
-      "application/gzip",
-    ]);
-    maxCssImportDepth = 10;
-    maxEmbeddedExportDepth = 3;
-    jsxAssetFilenamePattern = /\.(jsx|tsx)(\?|#|$)/i;
-    mimeTypePattern = /^[\w.+-]+\/[\w.+-]+$/;
-    exportAssetUuidPattern =
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-    imageSlotsStateFilename = ".image-slots.state.json";
-    projectServeUrlPattern =
-      /(\/v1\/design\/projects\/[^/"'\s)>`]+\/serve\/[^"'\s)>`?#]*)(?:\?[^"'\s<)>`]*)?/g;
-    projectServeAccessTokenPattern =
-      /[0-9a-f]{64}\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.\d{10}/i;
-    designSystemAssetPathPattern = /^\/?_ds\/(?!\.\.?(\/|$))[^/]+(\/|$)/;
-    invalidExportAssetPathSegmentsPattern = /(^|\/)\.\.?(\/|$)|\/\//;
-  };
-}

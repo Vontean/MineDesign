@@ -35,6 +35,3 @@ export {
   initializeDatabaseRuntime,
   setDatabaseRuntimeSnapshot,
 };
-export function installPlatformDatabaseRuntime(): () => void {
-  return () => {};
-}

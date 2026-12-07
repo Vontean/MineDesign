@@ -3,40 +3,43 @@ import { inspectorPanelId, linkPopoverAttribute } from "../inspector/context";
 import { McFindAttribute } from "../keyboard/find";
 import { isOutlineRowTarget } from "../outline/tree";
 import { blockingOverlaySelectorAlias } from "../text/typing-target";
-import type { Dynamic } from "../../runtime-types";
 
-/** 点击编辑区外部时结束文字编辑，保留面板与弹层内的交互。 */
+/** 外部指针监听只读取调度器的欠账状态。 */
+interface OutsidePointerScheduler {
+  owes(): boolean;
+}
+
+/**
+ * 点击编辑区外部时结束文字编辑：选区条、弹层、查找框与检查器内的点击保持文字编辑；
+ * 打字静默期点击大纲行时先取消选中，再结束编辑。
+ */
 export function useTextEditOutsidePointer(
-  active: Dynamic,
-  readOnly: Dynamic,
-  pendingTextState: Dynamic,
-  finishOpenTextEdit: Dynamic,
-  clearSelection: Dynamic,
-  typingQuietScheduler: Dynamic,
+  active: boolean,
+  readOnly: boolean,
+  pendingTextState: unknown,
+  finishOpenTextEdit: () => void,
+  clearSelection: () => void,
+  typingQuietScheduler: OutsidePointerScheduler,
 ): void {
-  (0, React.useEffect)((): Dynamic => {
+  (0, React.useEffect)((): (() => void) | undefined => {
     if (!active || readOnly || pendingTextState === null) return;
-    let selectionStripSelector: Dynamic = "[data-mega-selection-strip]",
-      keepTextOpenSelector: Dynamic = `${selectionStripSelector}, [data-base-ui-portal], [data-cds-portal], [${McFindAttribute}], #${inspectorPanelId}, ${blockingOverlaySelectorAlias}`,
-      handleOutsideTextPointerDown: Dynamic = (event?: Dynamic): Dynamic => {
-        (event.target instanceof Element &&
-          event.target.closest(
-            typingQuietScheduler.owes()
-              ? `${selectionStripSelector}, [${linkPopoverAttribute}]`
-              : keepTextOpenSelector,
-          )) ||
-          (typingQuietScheduler.owes() &&
-            event.target instanceof Element &&
-            isOutlineRowTarget(event.target) &&
-            clearSelection(),
-          finishOpenTextEdit());
-      };
-    (document as Dynamic).addEventListener("pointerdown", handleOutsideTextPointerDown, true);
-    return (): Dynamic =>
-      (document as Dynamic).removeEventListener(
-        "pointerdown",
-        handleOutsideTextPointerDown,
-        true,
-      );
+    const selectionStripSelector = "[data-mega-selection-strip]";
+    const keepTextOpenSelector = `${selectionStripSelector}, [data-base-ui-portal], [data-cds-portal], [${McFindAttribute}], #${inspectorPanelId}, ${blockingOverlaySelectorAlias}`;
+    const handleOutsideTextPointerDown = (event: PointerEvent): void => {
+      (event.target instanceof Element &&
+        event.target.closest(
+          typingQuietScheduler.owes()
+            ? `${selectionStripSelector}, [${linkPopoverAttribute}]`
+            : keepTextOpenSelector,
+        )) ||
+        (typingQuietScheduler.owes() &&
+          event.target instanceof Element &&
+          isOutlineRowTarget(event.target) &&
+          clearSelection(),
+        finishOpenTextEdit());
+    };
+    document.addEventListener("pointerdown", handleOutsideTextPointerDown, true);
+    return (): void =>
+      document.removeEventListener("pointerdown", handleOutsideTextPointerDown, true);
   }, [active, readOnly, pendingTextState, finishOpenTextEdit, clearSelection, typingQuietScheduler]);
 }

@@ -68,6 +68,3 @@ function SelectionSessionActions({
 export {
   SelectionSessionActions,
 };
-export function installEditorSessionStripSelectionActions(): () => void {
-  return () => {};
-}

@@ -4,11 +4,11 @@ import { useUiLocale } from '../../ui-locale.ts';
 import {
   type Dynamic,
 } from "../../runtime-types";
-import { Button } from "../../cds/button/button";
-import { Icon } from "../../cds/components/icon";
-import { Surface } from "../../cds/components/surface";
-import { CdsRoot } from "../../cds/theme/root";
-import { Tooltip, TooltipGroup } from "../../cds/tooltip/tooltip";
+import { Button } from "@minedesign/cds/button/button";
+import { Icon } from "@minedesign/cds/components/icon";
+import { Surface } from "@minedesign/cds/components/surface";
+import { CdsRoot } from "@minedesign/cds/theme/root";
+import { Tooltip, TooltipGroup } from "@minedesign/cds/tooltip/tooltip";
 import { ChromeFocusContext, editableElementSelector } from "../chrome/focus";
 import { joinClassNames } from "../chrome/overlay-state";
 import { observeSessionStripPointers, reactSessionStripPointerState, recordSessionStripOcclusion, SessionStripContext, sessionStripPointerDeadline, SessionStripPointerStateCurrentState, SessionStripPointerStateLimit, SessionStripPointerStateNow, SessionStripPointerStateSubscribers, suppressSessionStripClick } from "./pointer-state";

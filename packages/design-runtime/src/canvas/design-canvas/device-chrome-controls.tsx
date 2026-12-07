@@ -1,9 +1,9 @@
 import { devicePresetSchema, devicePresets, type DeviceChromeSettings, type DevicePreset } from "@minedesign/contracts/device-chrome";
 import { uiMessage } from "@minedesign/contracts/ui-messages";
-import { Button } from "../../cds/button/button";
-import { Icon } from "../../cds/components/icon";
-import { SegmentedControl } from "../../cds/components/selection-points";
-import { Switch } from "../../cds/components/switch";
+import { Button } from "@minedesign/cds/button/button";
+import { Icon } from "@minedesign/cds/components/icon";
+import { SegmentedControl } from "@minedesign/cds/components/selection-points";
+import { Switch } from "@minedesign/cds/components/switch";
 import { reactChromeTheme as React } from "../../editor/chrome/theme";
 import { useUiLocale } from "../../ui-locale";
 import { defaultDeviceChrome, deviceChromePreferenceKey, getDeviceChromeLayout } from "../device-chrome-layout";

@@ -9,11 +9,11 @@ import { useArtboardErrorReporting } from "./error-reporting";
 import { embedMemoryPrefix } from "../platform/file-content";
 import { claudeSendStatusMessage, getAvailableClaudeSendSession, react_sm } from "./claude-handoff";
 import { artboardErrorsFallbackPrompt, sendArtboardErrorsToClaude } from "./error-prompt";
-import { Button } from "../cds/button/button";
-import { Icon } from "../cds/components/icon";
-import { initializeCdsIndex } from "../cds/index";
-import { MenuMenuAssignValue } from "../cds/menu/menu";
-import { TooltipGroup } from "../cds/tooltip/tooltip";
+import { Button } from "@minedesign/cds/button/button";
+import { Icon } from "@minedesign/cds/components/icon";
+import { initializeCdsIndex } from "@minedesign/cds/index";
+import { MenuMenuAssignValue } from "@minedesign/cds/menu/menu";
+import { TooltipGroup } from "@minedesign/cds/tooltip/tooltip";
 import { load_react, load_react_jsx_runtime } from "../dependencies";
 import { joinClassNames } from "../editor/chrome/overlay-state";
 import { showEditorToast } from "../editor/chrome/pending-toasts";
@@ -218,7 +218,7 @@ function useArtboardErrorNotices(
     ),
     pendingFocusRef: Dynamic = (0, react_Xd.useRef)(null),
     dismissNotice: Dynamic = (0, react_Xd.useCallback)(
-      (file?: Dynamic, messages?: Dynamic): Dynamic => {
+      (file?: string, messages?: Dynamic): Dynamic => {
         pendingFocusRef.current = elementContainsKeyboardFocus(
           artboardErrorNoticeElement(file),
         )
@@ -235,7 +235,7 @@ function useArtboardErrorNotices(
       [],
     ),
     restoreNotice: Dynamic = (0, react_Xd.useCallback)(
-      (file?: Dynamic): Dynamic => {
+      (file: string): Dynamic => {
         pendingFocusRef.current = elementContainsKeyboardFocus(
           artboardErrorChipElement(file),
         )
@@ -281,7 +281,7 @@ function useArtboardErrorNotices(
     }: Dynamic = noticeOptions;
   return {
     chipProblems: visibleChipProblems,
-    notice: (file?: Dynamic): Dynamic => {
+    notice: (file: string): Dynamic => {
       let problem: Dynamic = problemEntries.find(
         (item?: Dynamic): Dynamic => item.file === file,
       );
@@ -379,9 +379,9 @@ export function installCanvasErrorNotices(): () => void {
       1,
     );
     artboardErrorsUiLabels = {
-      pill: (count?: Dynamic): Dynamic =>
+      pill: (count: number): Dynamic =>
         count === 1 ? "1 error" : String(count) + " errors",
-      pillTip: (count?: Dynamic): Dynamic =>
+      pillTip: (count: number): Dynamic =>
         count === 1
           ? uiMessage("canvas.errorNotices.showErrorsOn1Artboard")
           : uiMessage("canvas.errorNotices.showErrorsOn") + String(count) + " artboards",
@@ -547,19 +547,19 @@ export function installCanvasErrorNotices(): () => void {
         </div>
       );
     });
-    artboardErrorChipElement = (file?: Dynamic): Dynamic =>
+    artboardErrorChipElement = (file: string): Dynamic =>
       [...(document as Dynamic).querySelectorAll("[data-mega-artboard]")]
         .find(
-          (element?: Dynamic): Dynamic =>
+          (element: Element): Dynamic =>
             element.getAttribute("data-mega-artboard") === file,
         )
         ?.querySelector('[data-mega-chrome="problem"]');
-    artboardErrorNoticeElement = (file?: Dynamic): Dynamic =>
+    artboardErrorNoticeElement = (file: string): Dynamic =>
       [...(document as Dynamic).querySelectorAll("[data-mega-notice]")].find(
-        (element?: Dynamic): Dynamic =>
+        (element: Element): Dynamic =>
           element.getAttribute("data-mega-notice") === file,
       );
-    elementContainsKeyboardFocus = (element?: Dynamic): Dynamic =>
+    elementContainsKeyboardFocus = (element: Element): Dynamic =>
       element?.contains((document as Dynamic).activeElement) === true;
   };
 }

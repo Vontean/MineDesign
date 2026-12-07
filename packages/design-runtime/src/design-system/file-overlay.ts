@@ -42,7 +42,7 @@ function refreshDesignSystemFileOverlay(
   let mergedTokens: Dynamic =
     readInstalledDesignSystemTokens(
       projectConfig,
-      (path?: Dynamic): Dynamic => entries.get(path),
+      (path: string): Dynamic => entries.get(path),
       carriedTokens,
     ) ?? carriedTokens;
   DesignSystemFileOverlayKeyCarriedTextsConfig = {
@@ -84,6 +84,3 @@ export {
   refreshDesignSystemFileOverlay,
   subscribeDesignSystemFiles,
 };
-export function installDesignSystemFileOverlay(): () => void {
-  return () => {};
-}

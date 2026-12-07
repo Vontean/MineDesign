@@ -4,6 +4,8 @@ export default {
   async run(session) {
     const { page } = session;
     await session.open();
+    // 下面按全宽画布坐标点选主标题；不收起右侧面板时坐标落点随面板与加载时机变化
+    await session.fullCanvas();
 
     await page.mouse.click(137, 380);
     await page.mouse.dblclick(137, 380);

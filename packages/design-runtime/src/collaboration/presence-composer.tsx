@@ -7,7 +7,10 @@ import { peerMessageMaxLength, peerChatHoldMs, peerChatFadeMs, peerChatExitDelay
 import { hasBlockingOverlay } from "../editor/chrome/overlay-state";
 import { roomPeersStore } from "../platform/file-content";
 
-var CollaborationPresenceComposerJoin: Dynamic;
+const CollaborationPresenceComposerJoin: Dynamic = (text: string): Dynamic =>
+  Array.from(text)
+    .slice(0, peerMessageMaxLength)
+    .join("");
 function isPeerTextInput(target?: Dynamic): Dynamic {
   let element: Dynamic = target;
   return (
@@ -310,11 +313,3 @@ export {
   isPeerTextInput,
   usePresenceComposer,
 };
-export function installCollaborationPresenceComposer(): () => void {
-  return () => {
-    CollaborationPresenceComposerJoin = (text?: Dynamic): Dynamic =>
-      Array.from(text)
-        .slice(0, peerMessageMaxLength)
-        .join("");
-  };
-}

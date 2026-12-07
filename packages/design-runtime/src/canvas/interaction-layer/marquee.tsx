@@ -46,7 +46,7 @@ export function beginCanvasMarquee(deps: { readonly clientToCanvasPoint: Dynamic
         lastRectKeyByFile: Dynamic = new Map(),
         failedPickFiles: Dynamic = new Set(),
         requestElementPick: Dynamic = (
-          file?: Dynamic,
+          file?: string,
           localRect?: Dynamic,
         ): Dynamic => {
           let rectKey: Dynamic = [

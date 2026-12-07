@@ -15,15 +15,15 @@ import { pastedObjectsOrigin } from "../paste-placement";
 import { sameViewport } from "../viewport-store";
 import { selectionFromArtboards } from "../../editor/selection/canvas-selection";
 import { selectionFromBoards } from "../../editor/selection/canvas-selection";
-import { type Dynamic } from "../../runtime-types";
 import { uiMessage } from "@minedesign/contracts/ui-messages";
 import { nextArtboardPlacementPoint } from "../paste-placement";
-import { deletePasteFile, type ExternalPasteOptions, type PastePoint } from "./external-paste-shared";
+import type { Artboard, CanvasAnnotation } from "../../contracts/canvas";
+import { deletePasteFile, type ExternalPasteOptions, type PasteNoteClip, type PastePoint, type PreparedPasteFiles } from "./external-paste-shared";
 
 interface PreparedPaste {
-  preparedFiles: Dynamic;
-  pasteableBoards: Dynamic[];
-  noteClips: Dynamic[];
+  preparedFiles: PreparedPasteFiles;
+  pasteableBoards: { path: string; entry: { src: string; stem: string; dx: number; dy: number; w: number; h: number; title?: string } }[];
+  noteClips: PasteNoteClip[];
   canAddNotes: boolean;
   uploadedFiles: string[];
   uploadedPaths: string[];
@@ -33,11 +33,14 @@ interface PreparedPaste {
 interface PastePlacement {
   pasteAnchor: PastePoint | null | undefined;
   startPageId: string;
-  artboardsViewport: Dynamic;
+  artboardsViewport: { x: number; y: number; scale: number };
   cascadeStep: number;
 }
 
-/** Write the pasted files and update the canvas manifest, selection and undo history. */
+/**
+ * Write the pasted files and update the canvas manifest, selection and undo history.
+ * 返回落下的画板数、被接受的说明与新说明的输入，供报告统计。
+ */
 export async function commitArtboardPaste(
   { document, view }: ExternalPasteOptions,
   {
@@ -45,33 +48,33 @@ export async function commitArtboardPaste(
     uploadedFiles, uploadedPaths, storedPictureFiles,
   }: PreparedPaste,
   { pasteAnchor, startPageId, artboardsViewport, cascadeStep }: PastePlacement,
-) {
+): Promise<{ artboardCount: number; acceptedNotes: CanvasAnnotation[]; noteInputs: { src: CanvasAnnotation; x: number; y: number }[] }> {
   view.notePlacement();
-  for (let [path, content] of Object.entries(
+  for (const [path, content] of Object.entries(
     preparedFiles.files,
-  ) as Dynamic) {
+  )) {
     await getKvClient().set(
       projectFileKey(path),
       content,
     );
     uploadedFiles.push(path);
   }
-  let pageId: Dynamic =
+  const pageId =
       startPageId === ""
         ? (document.readManifest().pages?.[0]?.id ?? "")
-        : startPageId,
-    artboards: Dynamic = designPageContents(
+        : startPageId;
+  const artboards: Artboard[] = designPageContents(
       document.readManifest(),
       pageId,
-    ).artboards,
-    boardEntries: Dynamic = pasteableBoards.map(
-      (board?: Dynamic): Dynamic => board.entry,
-    ),
-    { group: pastedGroup, shift: groupShift }: Dynamic = normalizeAnnotationPasteOrigin([
+    ).artboards;
+  const boardEntries = pasteableBoards.map(
+      (board) => board.entry,
+    );
+  const { group: pastedGroup, shift: groupShift }: { group: PasteNoteClip[]; shift: PastePoint } = normalizeAnnotationPasteOrigin([
       ...boardEntries,
       ...noteClips,
-    ]),
-    baseOrigin: Dynamic = pasteAnchor
+    ]);
+  const baseOrigin = pasteAnchor
       ? pastedObjectsOrigin(pastedGroup, pasteAnchor)
       : nextArtboardPlacementPoint(
           noteClips.length > 0
@@ -85,35 +88,35 @@ export async function commitArtboardPaste(
                 ).map(annotationVisibleBounds),
               ]
             : artboards,
-        ),
-    state: Dynamic = {
+        );
+  const state = {
       x: baseOrigin.x + groupShift.x,
       y: baseOrigin.y + groupShift.y,
-    },
-    pasteOrigin: Dynamic = pasteAnchor
+    };
+  const pasteOrigin = pasteAnchor
       ? avoidPastedObjectCollisions(
           state,
           boardEntries,
           artboards,
           cascadeStep,
         )
-      : state,
-    newArtboards: Dynamic = [];
-  for (let {
-    path: path,
+      : state;
+  const newArtboards: Artboard[] = [];
+  for (const {
+    path,
     entry: boardEntry,
-  } of pasteableBoards as Dynamic) {
+  } of pasteableBoards) {
     await getKvClient().set(
       projectFileKey(path),
       boardEntry.src,
     );
     uploadedFiles.push(path);
-    let boardTitle: Dynamic =
+    const boardTitle =
         boardEntry.title ??
         boardEntry.stem.split("/").pop() ??
-        boardEntry.stem,
-      isTitleTaken: Dynamic = [...artboards, ...newArtboards].some(
-        (artboard?: Dynamic): Dynamic =>
+        boardEntry.stem;
+    const isTitleTaken = [...artboards, ...newArtboards].some(
+        (artboard) =>
           (artboard.title ??
             artboard.file.replace(/\.dc\.html$/, "")) === boardTitle,
       );
@@ -133,19 +136,19 @@ export async function commitArtboardPaste(
       ...document.pageMetadata(startPageId),
     });
   }
-  let newFiles: Dynamic = new Set(
-      newArtboards.map((artboard?: Dynamic): Dynamic => artboard.file),
-    ),
-    allArtboards: Dynamic = [
+  const newFiles = new Set(
+      newArtboards.map((artboard) => artboard.file),
+    );
+  const allArtboards = [
       ...document.readManifest().artboards.filter(
-        (artboard?: Dynamic): Dynamic => !newFiles.has(artboard.file),
+        (artboard) => !newFiles.has(artboard.file),
       ),
       ...newArtboards,
-    ],
-    existingNotes: Dynamic = document.readManifest().annotations ?? [],
-    noteInputs: Dynamic = noteClips.map(
-      (noteClip?: Dynamic): Dynamic => {
-        let noteBounds: Dynamic = annotationVisibleBounds(noteClip.spec);
+    ];
+  const existingNotes = document.readManifest().annotations ?? [];
+  const noteInputs = noteClips.map(
+      (noteClip) => {
+        const noteBounds = annotationVisibleBounds(noteClip.spec);
         return {
           src: {
             ...noteClip.spec,
@@ -155,15 +158,15 @@ export async function commitArtboardPaste(
           y: pasteOrigin.y + noteClip.dy + (noteClip.spec.y - noteBounds.y),
         };
       },
-    ),
-    newNotes: Dynamic =
+    );
+  const newNotes: CanvasAnnotation[] =
       canAddNotes &&
       noteInputs.length > 0 &&
       existingNotes.length + noteInputs.length <=
         maxAnnotations
         ? document.createNotes(noteInputs)
-        : [],
-    acceptedNotes: Dynamic =
+        : [];
+  const acceptedNotes: CanvasAnnotation[] =
       newNotes.length > 0 &&
       ClipboardPastePlanningAnnotations(
         {
@@ -183,12 +186,12 @@ export async function commitArtboardPaste(
         }
       : {}),
   });
-  let files: Dynamic = document.store.content().files;
+  const files = document.store.content().files;
   document.recordHistory(
     {
       kind: "add",
       entries: newArtboards.map(
-        (artboard?: Dynamic, index?: Dynamic): Dynamic => ({
+        (artboard, index) => ({
           file: artboard.file,
           src: pasteableBoards[index].entry.src,
           spec: artboard,
@@ -196,19 +199,19 @@ export async function commitArtboardPaste(
       ),
       files: [
         ...Object.entries(preparedFiles.files).map(
-          ([path, content]: Dynamic): Dynamic => ({
+          ([path, content]) => ({
             path: path,
             src: content,
           }),
         ),
         ...uploadedPaths
           .filter(
-            (file?: Dynamic): Dynamic =>
+            (file) =>
               typeof files[file] == "string" &&
               (acceptedNotes.length > 0 || !storedPictureFiles.includes(file)),
           )
           .map(
-            (file?: Dynamic): Dynamic => ({
+            (file) => ({
               path: file,
               src: files[file],
             }),
@@ -224,7 +227,7 @@ export async function commitArtboardPaste(
     newFiles,
   );
   if (acceptedNotes.length === 0)
-    for (let file of storedPictureFiles as Dynamic)
+    for (const file of storedPictureFiles)
       await deletePasteFile(file);
   view.pageId() === pageId &&
     view.setSelection(
@@ -233,7 +236,7 @@ export async function commitArtboardPaste(
             files: newFiles,
             notes: new Set(
               acceptedNotes.map(
-                (note?: Dynamic): Dynamic => note.id,
+                (note) => note.id,
               ),
             ),
           })

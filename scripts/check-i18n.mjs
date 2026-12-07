@@ -33,7 +33,7 @@ const attrs = new Set(['aria-label', 'aria-description', 'title', 'label', 'plac
 const props = new Set(['label', 'title', 'description', 'placeholder', 'emptyMessage', 'emptyText', 'helpText', 'hint', 'confirmLabel', 'tooltip', 'accessibleName', 'ariaLabel', 'actionLabel', 'retryLabel', 'cancelLabel', 'saveLabel', 'addLabel', 'removeLabel']);
 const allowlist = JSON.parse(fs.readFileSync('scripts/i18n-allowlist.json', 'utf8'));
 let calls = 0;
-for (const file of ['packages/design-runtime/src', 'packages/design-system-runtime/src', 'packages/editor-host/src', 'src/frontend'].flatMap(walk).filter(file => /\.(tsx?|mjs)$/.test(file) && !file.includes('.test.') && !/\/(scripts|runtime|worker|contracts|generated)\//.test(file))) {
+for (const file of ['packages/cds/src', 'packages/design-runtime/src', 'packages/design-system-runtime/src', 'packages/editor-host/src', 'src/frontend'].flatMap(walk).filter(file => /\.(tsx?|mjs)$/.test(file) && !file.includes('.test.') && !/\/(scripts|runtime|worker|contracts|generated)\//.test(file))) {
   const fail = (node, message) => failures.push(`${file}:${node.loc.start.line}: ${message}`);
   traverse(readAst(file), {
     CallExpression({ node }) {

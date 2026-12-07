@@ -6,7 +6,7 @@ import {
 } from "../runtime-types";
 import { canvasShapeReact as React, reactDomForAnchoredDesignProperties } from "../canvas/shape";
 import { activeDesignColorTokens } from "../canvas/working-state";
-import { cn } from "../cds/theme/class-names";
+import { cn } from "@minedesign/cds/theme/class-names";
 import { InspectorPanelShell, useInspectorPosture } from "./chrome/inspector-sheet";
 import { usePanelWidth } from "./chrome/panel-width";
 import { PanelWidthGrip } from "./chrome/resize-grip";
@@ -97,6 +97,3 @@ export {
   AnchoredDesignProperties,
   DesignPropertiesSidebar,
 };
-export function installEditorPropertiesPanel(): () => void {
-  return () => {};
-}

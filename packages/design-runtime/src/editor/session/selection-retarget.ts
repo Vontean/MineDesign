@@ -4,7 +4,7 @@ import type { Dynamic } from "../../runtime-types";
 function sameTids(left?: Dynamic, right?: Dynamic): boolean {
   if (left === right) return true;
   if (!left || !right || left.length !== right.length) return false;
-  return left.every((tid: Dynamic, index: number): boolean => tid === right[index]);
+  return left.every((tid: number, index: number): boolean => tid === right[index]);
 }
 
 /**

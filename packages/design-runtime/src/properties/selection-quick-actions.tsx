@@ -1,14 +1,11 @@
+import type { BackgroundEditorState } from "../editor/properties/background-editor";
 import { useUiLocale } from '../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
-import { load_react, load_react_jsx_runtime } from "../dependencies";
+/** 选中画板元素时显示的快捷操作条（文字、颜色、边框、图片与评论）。 */
 import { designSystemTypographyOptions, hasDesignSystems, useDesignSystems } from "../design-system/store";
 import { colorTokenGroupLabels } from "../design-system/type-declarations";
 import { textContrastContext } from "../editor/accessibility/announcements";
-import { initializeEditorAttributeValidation, sanitizeEditableLink } from "../editor/attribute-validation";
+import { sanitizeEditableLink } from "../editor/attribute-validation";
 import { ColorContrastCopyInTheseArtboardsLabel as inTheseArtboardsLabel, InThisArtboardMessage } from "../editor/color/contrast-copy";
 import { parseHsvaColor } from "../editor/color/picker-primitives";
 import { InspectorComputedDataPattern } from "../editor/inspector/computed-data";
@@ -24,25 +21,152 @@ import { SessionStripButton, SessionStripDivider, SessionStripGroup } from "../e
 import { TextSessionStrip } from "../editor/session-strip/text";
 import { listKindToTag } from "../editor/text/list-state";
 import { normalizeHexColor } from "../editor/typography/census";
-import { ensureWebFonts, TypographyFontCatalogMapValue } from "../editor/typography/font-catalog";
+import { ensureWebFonts, TypographyFontCatalogMapValue } from "../fonts/font-catalog";
 import { displayFontFamily } from "../editor/typography/font-family";
 import { getAvailableFontVariants, resolveFontVariants } from "../editor/typography/font-variants";
 import { resolvedTypographyMetrics } from "../editor/typography/metrics";
 import { typographyCensusOptions, typographySessionModel } from "../editor/typography/session-model";
-import { toModuleNamespace } from "../module-helpers";
 import { sanitizeCssBackground } from "../platform/css-sanitization";
-import { CssBorderQuickPanel, ImageQuickPanel, LineStrokeQuickPanel, matchingDesignSwatchName, quickPanelStyleIo, SvgPaintQuickPanel, valueForDesignSwatch } from "./quick-panel-bindings";
+import { CssBorderQuickPanel, ImageQuickPanel, LineStrokeQuickPanel, matchingDesignSwatchName, quickPanelStyleIo, SvgPaintQuickPanel, valueForDesignSwatch, type QuickPanelStyleIo, type QuickPanelSwatch } from "./quick-panel-bindings";
+import * as react_Gw from "react";
+import * as jsx_Ki from "react/jsx-runtime";
 
-var react_Gw: Dynamic;
-var jsx_Ki: Dynamic;
-var emptySelectionPropertyItems: Dynamic;
-var defaultQuickActionInk: Dynamic;
-var literalQuickActionColorPattern: Dynamic;
-var textAlignmentValues: Dynamic;
-var parseQuickActionNumber: Dynamic;
+interface TypographyOption {
+  value: unknown;
+  text: string;
+  labelStyle?: Record<string, string>;
+  hint?: string;
+  title?: string;
+  group?: unknown;
+  subgroup?: unknown;
+}
+
+interface TypographyModel {
+  value: unknown;
+  chipText: unknown;
+  options: TypographyOption[];
+  editsFor(value: unknown): Array<[string, string | undefined]>;
+}
+
+/** 文字编辑状态里快捷条读取的格式。 */
+export interface SelectionTextFormats {
+  bold: boolean;
+  italic: boolean;
+  underline: boolean;
+  link: boolean;
+  ol?: boolean;
+  ul?: boolean;
+}
+
+/** 当前正在编辑的文字。 */
+export interface SelectionTextEdit {
+  formats: SelectionTextFormats | null;
+}
+
+/** 跨画板选区与批量操作。 */
+export interface CrossFileSelection {
+  elements: number;
+  artboards: number;
+  objects: number;
+  onDuplicate(): void;
+  onDelete(): void;
+}
+
+/** 选中元素的渲染快照，快捷条据此显示当前颜色与字体。 */
+export interface SelectionQuickActionSeed {
+  epoch?: number;
+  more?: Record<string, string | undefined>;
+  background?: string | null;
+  stroke?: string | null;
+  color?: string | null;
+  colors?: string[];
+  artboardColors?: string[];
+  definedVars?: Set<string>;
+  fontSize?: string;
+  fontSizes?: string[];
+  fontFamily?: string;
+  sizes?: string[];
+  sizeRoles?: unknown;
+  sizeFamilies?: unknown;
+  fonts?: string[];
+  webfonts?: string[];
+  faces?: unknown[];
+  list?: string;
+  href?: string;
+  imageSrc?: string;
+  onFacesOpen?(): void;
+  rendered?: {
+    background?: string | null;
+    stroke?: string | null;
+    color?: string | null;
+    box?: Record<string, string | undefined>;
+    textClip?: boolean;
+    fontSizePx?: string;
+    fontWeight?: string | number;
+    fontStyle?: string;
+    textDecoration?: string;
+    textAlign?: string;
+    fontFamily?: string;
+    lineHeight?: string;
+    ground?: { behind?: string; [key: string]: unknown };
+  };
+}
+
+export interface SelectionQuickActionsProps {
+  /** 快捷条锚点，由定位包装组件使用。 */
+  at?: unknown;
+  text: number;
+  shape: number;
+  box?: number;
+  image?: number;
+  other?: number;
+  line: number;
+  primaryTag?: string;
+  part?: string;
+  seed?: SelectionQuickActionSeed;
+  crossFile?: CrossFileSelection | null;
+  sidebarVisible: boolean;
+  onOpenProps(): void;
+  onEditText?: (() => void) | null;
+  onApply(edits: Array<[string, string | null]>, options: { live?: boolean }): Promise<boolean>;
+  contrastRef?: { current: { check: unknown; resolve(cssColor: string): string } | undefined };
+  onGesture(action: "start" | "end"): void;
+  textEdit?: SelectionTextEdit | null;
+  onFormat(verb: string): void;
+  onComment?(anchor: Element): void;
+  onReplaceImage?(): void;
+  onCrop?(): void;
+  cropping?: boolean;
+  cropReason?: string;
+  onReplaceVideo?(): void;
+  findVideo?: () => Element | null;
+  onElementLink?(href: string | null): void;
+  coarse?: boolean;
+  compact?: boolean;
+}
+
+const emptySelectionPropertyItems: unknown[] = [];
+const defaultQuickActionInk = "#141413";
+const literalQuickActionColorPattern = /^(?:#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|rgba?\(\s*[\d.]+[\s,]+[\d.]+[\s,]+[\d.]+(?:[\s,/]+[\d.]+)?\s*\))$/;
+const textAlignmentValues: Record<string, string> = {
+  left: "start",
+  start: "start",
+  center: "center",
+  right: "end",
+  end: "end",
+  justify: "justify",
+};
+/** 读取数字或数字文本；无效值返回 undefined。 */
+const parseQuickActionNumber = (rawValue?: string | number | null): number | undefined => {
+  if (rawValue == null) return;
+  let parsedNumber = parseFloat(String(rawValue));
+  return Number.isFinite(parsedNumber) ? parsedNumber : undefined;
+};
+
+/** 属性按钮在侧栏可见、跨文件选区时的状态。 */
 function propertySidebarActionState(
-  sidebarVisible?: Dynamic,
-  crossFile?: Dynamic,
+  sidebarVisible: boolean,
+  crossFile?: boolean,
 ): "hidden" | "disabled-with-reason" | "enabled" {
   return sidebarVisible
     ? "hidden"
@@ -50,7 +174,20 @@ function propertySidebarActionState(
       ? "disabled-with-reason"
       : "enabled";
 }
-function hasSelectionQuickActions(selection?: Dynamic): Dynamic {
+/** 当前选区是否需要显示快捷操作条。 */
+function hasSelectionQuickActions(selection: {
+  textEdit?: { formats: unknown } | null;
+  crossFile?: unknown;
+  text: number;
+  shape: number;
+  line: number;
+  box?: number;
+  image?: number;
+  other?: number;
+  editDoor?: unknown;
+  commentDoor?: unknown;
+  sidebarVisible: boolean;
+}): boolean {
   return selection.textEdit?.formats ||
     selection.crossFile ||
     selection.text > 0 ||
@@ -64,20 +201,21 @@ function hasSelectionQuickActions(selection?: Dynamic): Dynamic {
     ? true
     : propertySidebarActionState(
         selection.sidebarVisible,
-        selection.crossFile,
+        !!selection.crossFile,
       ) !== "hidden";
 }
+/** 根据显式颜色、继承颜色与兜底色给出画笔与取色器种子。 */
 function quickActionPaintAndSeed(
-  explicitColor?: Dynamic,
-  inheritedColor?: Dynamic,
-  seed?: Dynamic,
-): Dynamic {
-  let trimmedColor: Dynamic = explicitColor?.trim() ?? null,
-    literalColor: Dynamic =
+  explicitColor?: string | null,
+  inheritedColor?: string | null,
+  seed?: string,
+): { paint: string | undefined; seed: string | undefined } {
+  let trimmedColor = explicitColor?.trim() ?? null,
+    literalColor =
       trimmedColor != null && literalQuickActionColorPattern.test(trimmedColor)
         ? trimmedColor
         : null,
-    effectiveColor: Dynamic = literalColor ?? inheritedColor;
+    effectiveColor = literalColor ?? inheritedColor;
   return effectiveColor == null
     ? {
         paint: undefined,
@@ -93,32 +231,38 @@ function quickActionPaintAndSeed(
           seed: effectiveColor,
         };
 }
+interface QuickActionDesignSystem {
+  colors: Array<{ name: string; value: string }>;
+  [key: string]: unknown;
+}
+
+/** 合并画板色板与设计系统色板；没有设计系统时只用当前颜色。 */
 function buildQuickActionSwatches(
-  colors?: Dynamic,
-  artboardColors?: Dynamic,
-  isCrossFile?: Dynamic,
-  themes?: Dynamic,
-): Dynamic {
+  colors?: string[],
+  artboardColors?: string[],
+  isCrossFile?: boolean,
+  themes?: QuickActionDesignSystem[],
+): QuickPanelSwatch[] {
   if (!hasDesignSystems(themes))
     return (colors ?? []).map(
-      (colorValue?: Dynamic): Dynamic => ({
+      (colorValue: string): QuickPanelSwatch => ({
         name: colorValue,
         color: colorValue,
         label: colorValue.startsWith("#") ? colorValue.toUpperCase() : colorValue,
       }),
     );
-  let designSystemSwatches: Dynamic = themes.flatMap(
-      (designSystem?: Dynamic, systemIndex?: Dynamic): Dynamic =>
+  let designSystemSwatches = (themes as QuickActionDesignSystem[]).flatMap(
+      (designSystem: QuickActionDesignSystem, systemIndex: number): QuickPanelSwatch[] =>
         designSystem.colors.map(
-          (colorToken?: Dynamic): Dynamic => ({
+          (colorToken: { name: string; value: string }): QuickPanelSwatch => ({
             name: "ds:" + String(systemIndex) + ":" + colorToken.name,
             color: colorToken.value,
             label: colorToken.name,
-            ...colorTokenGroupLabels(designSystem, colorToken),
+            ...(colorTokenGroupLabels(designSystem, colorToken) as Record<string, unknown>),
           }),
         ),
     ),
-    artboardSwatches: Dynamic = artboardColors ?? [];
+    artboardSwatches = artboardColors ?? [];
   return mergeDesignSystemSwatches(
     artboardSwatches.length > 0
       ? {
@@ -129,43 +273,52 @@ function buildQuickActionSwatches(
         }
       : undefined,
     designSystemSwatches,
-  );
+  ) as QuickPanelSwatch[];
 }
-function selectionHasVisiblePaint(style?: Dynamic): Dynamic {
-  let hasBackground: Dynamic =
+/** 选区当前是否有可见的背景、边框或渲染背景。 */
+function selectionHasVisiblePaint(style: {
+  textClip?: boolean;
+  bg?: string | null;
+  borderWidth?: string;
+  borderStyle?: string | null;
+  renderedBg?: string | null;
+}): boolean {
+  let hasBackground =
       style.textClip !== true &&
       style.bg !== undefined &&
       normalizeHexColor(style.bg) !== null,
-    isBorderWidthZero: Dynamic =
+    isBorderWidthZero =
       style.borderWidth !== undefined &&
       style.borderWidth
         .trim()
         .split(/\s+/)
         .every(
-          (widthPart?: Dynamic): Dynamic => /^0+(?:\.0+)?[a-z%]*$/i.test(widthPart),
+          (widthPart: string): boolean => /^0+(?:\.0+)?[a-z%]*$/i.test(widthPart),
         ),
-    hasBorder: Dynamic =
+    hasBorder =
       style.borderStyle !== undefined &&
       style.borderStyle !== "none" &&
       !isBorderWidthZero,
-    hasRenderedBackground: Dynamic =
+    hasRenderedBackground =
       style.textClip !== true &&
       style.renderedBg != null &&
       normalizeHexColor(style.renderedBg) !== null;
   return hasBackground || hasBorder || hasRenderedBackground;
 }
+/** 切换下划线，同时保留删除线与上划线。 */
 function toggleUnderlineDecoration(decoration: string): string {
-  let otherLines: Dynamic = decoration
+  let otherLines = decoration
       .split(/\s+/)
       .filter(
-        (decorationLine?: Dynamic): Dynamic =>
+        (decorationLine: string): boolean =>
           decorationLine === "line-through" || decorationLine === "overline",
       ),
-    nextLines: Dynamic = decoration.includes("underline")
+    nextLines = decoration.includes("underline")
       ? otherLines
       : ["underline", ...otherLines];
   return nextLines.length > 0 ? nextLines.join(" ") : "none";
 }
+/** 选中元素时的快捷操作条：文字、颜色、边框、图片、视频、评论与属性。 */
 function SelectionQuickActions({
   text: text,
   shape: shape,
@@ -195,32 +348,32 @@ function SelectionQuickActions({
   onElementLink: onElementLink,
   coarse = false,
   compact = false,
-}: Dynamic): Dynamic {
+}: SelectionQuickActionsProps) {
   useUiLocale();
-  let [pendingStyles, setPendingStyles]: Dynamic = (0, react_Gw.useState)({}),
-    [seedEpoch, setSeedEpoch]: Dynamic = (0, react_Gw.useState)(seed?.epoch);
+  let [pendingStyles, setPendingStyles] = react_Gw.useState<Record<string, string | undefined>>({}),
+    [seedEpoch, setSeedEpoch] = react_Gw.useState<number | undefined>(seed?.epoch);
   seedEpoch !== seed?.epoch &&
     (setSeedEpoch(seed?.epoch), Object.keys(pendingStyles).length > 0 && setPendingStyles({}));
-  let isGestureActiveRef: Dynamic = (0, react_Gw.useRef)(false),
-    hasVisiblePaintRef: Dynamic = (0, react_Gw.useRef)(false),
-    [pendingFormat, setPendingFormat]: Dynamic = (0, react_Gw.useState)(null),
-    isEditingText: Dynamic = textEdit?.formats != null;
-  (0, react_Gw.useEffect)((): Dynamic => {
+  let isGestureActiveRef = react_Gw.useRef(false),
+    hasVisiblePaintRef = react_Gw.useRef(false),
+    [pendingFormat, setPendingFormat] = react_Gw.useState<{ verb: string; at: number } | null>(null),
+    isEditingText = textEdit?.formats != null;
+  react_Gw.useEffect((): (() => void) | void => {
     if (pendingFormat === null) return;
     if (isEditingText) {
       onFormat(pendingFormat.verb);
       setPendingFormat(null);
       return;
     }
-    let remainingMs: Dynamic = 1500 - (Date.now() - pendingFormat.at);
+    let remainingMs = 1500 - (Date.now() - pendingFormat.at);
     if (remainingMs <= 0) return setPendingFormat(null);
-    let timeoutId: Dynamic = (window as Dynamic).setTimeout(
-      (): Dynamic => setPendingFormat(null),
+    let timeoutId = window.setTimeout(
+      (): void => setPendingFormat(null),
       remainingMs,
     );
-    return (): Dynamic => (window as Dynamic).clearTimeout(timeoutId);
+    return (): void => window.clearTimeout(timeoutId);
   }, [pendingFormat, isEditingText, onFormat]);
-  let requestTextFormat: Dynamic = (formatVerb?: Dynamic): Dynamic => {
+  let requestTextFormat = (formatVerb: string): void => {
       onEditText &&
         (setPendingFormat({
           verb: formatVerb,
@@ -228,8 +381,8 @@ function SelectionQuickActions({
         }),
         onEditText());
     },
-    styleIo: Dynamic = {
-      get: (prop?: Dynamic): Dynamic =>
+    styleIo: QuickPanelStyleIo = {
+      get: (prop: string): string | undefined =>
         prop in pendingStyles
           ? pendingStyles[prop]
           : (seed?.more?.[prop] ??
@@ -242,9 +395,9 @@ function SelectionQuickActions({
                   : undefined) ??
             (prop === "fill" ? undefined : seed?.rendered?.box?.[prop]) ??
             undefined),
-      set: (styleEntries?: Dynamic, isLive?: Dynamic): Dynamic => {
+      set: (styleEntries: Array<[string, string | undefined]>, isLive?: boolean): void => {
         setPendingStyles(
-          (previous?: Dynamic): Dynamic => ({
+          (previous: Record<string, string | undefined>): Record<string, string | undefined> => ({
             ...previous,
             ...Object.fromEntries(styleEntries),
           }),
@@ -252,26 +405,26 @@ function SelectionQuickActions({
         isLive &&
           !isGestureActiveRef.current &&
           ((isGestureActiveRef.current = true), onGesture("start"));
-        let edits: Dynamic = styleEntries.map(
-          ([prop, cssValue]: Dynamic): Dynamic => [prop, cssValue ?? null],
+        let edits: Array<[string, string | null]> = styleEntries.map(
+          ([prop, cssValue]: [string, string | undefined]): [string, string | null] => [prop, cssValue ?? null],
         );
         edits.length > 0 &&
           onApply(edits, {
             live: isLive,
-          }).then((isApplied?: Dynamic): Dynamic => {
+          }).then((isApplied: boolean): void => {
             !isApplied &&
               !isLive &&
-              setPendingStyles((previous?: Dynamic): Dynamic => {
-                let remaining: Dynamic = {
+              setPendingStyles((previous: Record<string, string | undefined>): Record<string, string | undefined> => {
+                let remaining: Record<string, string | undefined> = {
                   ...previous,
                 };
-                for (let [editedProp] of edits as Dynamic)
+                for (let [editedProp] of edits)
                   delete remaining[editedProp];
                 return remaining;
               });
           });
       },
-      settle: (): Dynamic => {
+      settle: (): void => {
         isGestureActiveRef.current && ((isGestureActiveRef.current = false), onGesture("end"));
       },
       rendered: {
@@ -279,10 +432,10 @@ function SelectionQuickActions({
         stroke: seed?.rendered?.stroke ?? null,
       },
     },
-    designSystems: Dynamic = useDesignSystems();
+    designSystems: QuickActionDesignSystem[] = useDesignSystems() as QuickActionDesignSystem[];
   contrastRef && (contrastRef.current = undefined);
-  let colorSwatches: Dynamic = (0, react_Gw.useMemo)(
-      (): Dynamic =>
+  let colorSwatches = react_Gw.useMemo(
+      (): QuickPanelSwatch[] =>
         buildQuickActionSwatches(
           seed?.colors,
           seed?.artboardColors,
@@ -291,14 +444,14 @@ function SelectionQuickActions({
         ),
       [seed?.colors, seed?.artboardColors, crossFile !== null, designSystems],
     ),
-    definedVariables: Dynamic = crossFile ? undefined : seed?.definedVars,
-    hasInlineTextClip: Dynamic = hasTextBackgroundClip(
-      (prop?: Dynamic): Dynamic => styleIo.get(prop),
+    definedVariables: Set<string> | undefined = crossFile ? undefined : seed?.definedVars,
+    hasInlineTextClip = hasTextBackgroundClip(
+      (prop: string): string | undefined => styleIo.get(prop),
     ),
-    isTextClipped: Dynamic = hasInlineTextClip || seed?.rendered?.textClip === true,
-    renderedColor: Dynamic = seed?.rendered?.color ?? null,
-    [isTextFillOpen, setIsTextFillOpen]: Dynamic = (0, react_Gw.useState)(false),
-    textFillEditor: Dynamic = useBackgroundEditor({
+    isTextClipped = hasInlineTextClip || seed?.rendered?.textClip === true,
+    renderedColor = seed?.rendered?.color ?? null,
+    [isTextFillOpen, setIsTextFillOpen] = react_Gw.useState(false),
+    textFillEditor: BackgroundEditorState = useBackgroundEditor({
       value: styleIo.get("color") ?? null,
       fallback: renderedColor ?? undefined,
       textFill: {
@@ -323,19 +476,19 @@ function SelectionQuickActions({
       open: isTextFillOpen,
       tokens: emptySelectionPropertyItems,
     }),
-    isInheritedTextClip: Dynamic =
+    isInheritedTextClip =
       isTextClipped &&
       !hasInlineTextClip &&
       styleIo.get("background-image") === undefined &&
       styleIo.get("background") === undefined,
-    inheritedClipReason: Dynamic =
+    inheritedClipReason: string =
       uiMessage("inspector.selectionQuickActions.thisTextSFillComes"),
-    textFillPopoverProps: Dynamic = {
+    textFillPopoverProps: Record<string, unknown> = {
       kind: isInheritedTextClip
         ? {
             ...textFillEditor.kind,
             options: textFillEditor.kind.options.map(
-              (kindOption?: Dynamic): Dynamic =>
+              (kindOption) =>
                 kindOption.value === "color"
                   ? kindOption
                   : {
@@ -346,19 +499,19 @@ function SelectionQuickActions({
           }
         : textFillEditor.kind,
       face: textFillEditor.face,
-      onOpenChange: (isOpenNext?: Dynamic): Dynamic => {
+      onOpenChange: (isOpenNext: boolean): void => {
         setIsTextFillOpen(isOpenNext);
         isOpenNext || textFillEditor.endSession();
       },
     },
-    sidebarActionState: Dynamic = propertySidebarActionState(
+    sidebarActionState = propertySidebarActionState(
       sidebarVisible,
       !!crossFile,
     ),
-    openComment: Dynamic = onComment
-      ? (anchor?: Dynamic): Dynamic => onComment(anchor)
+    openComment = onComment
+      ? (anchor: Element): void => onComment(anchor)
       : null,
-    trailingGroup: Dynamic =
+    trailingGroup: react_Gw.ReactNode =
       openComment === null && sidebarActionState === "hidden" ? null : (
         <SessionStripGroup>
           {openComment !== null && (<SessionStripButton
@@ -366,7 +519,7 @@ function SelectionQuickActions({
               data-testid={"mega-sel-comment"}
               title={uiMessage("inspector.selectionQuickActions.commentOnThisElement")}
               aria-label={uiMessage("inspector.selectionQuickActions.comment")}
-              onClick={(event?: Dynamic): Dynamic =>
+              onClick={(event: React.MouseEvent<HTMLButtonElement>): void =>
                 openComment(event.currentTarget)
               }
             />)}
@@ -378,13 +531,13 @@ function SelectionQuickActions({
               }
               aria-label={uiMessage("inspector.selectionQuickActions.properties")}
               disabled={sidebarActionState === "disabled-with-reason"}
-              onClick={(): Dynamic => {
+              onClick={(): void => {
                 crossFile || onOpenProps();
               }}
             />)}
         </SessionStripGroup>
       ),
-    kindCount: Dynamic = [
+    kindCount: number = [
       text > 0,
       box > 0,
       shape > 0,
@@ -392,10 +545,10 @@ function SelectionQuickActions({
       line > 0,
       other > 0,
     ].filter(Boolean).length,
-    isMultiple: Dynamic = text + box + shape + image + line + other > 1,
-    textFormats: Dynamic = textEdit?.formats ?? null,
-    editsAreUndoable: Dynamic = textEdit == null,
-    crossFileSummary: Dynamic = crossFile
+    isMultiple = text + box + shape + image + line + other > 1,
+    textFormats = textEdit?.formats ?? null,
+    editsAreUndoable = textEdit == null,
+    crossFileSummary: string = crossFile
       ? crossFile.elements +
         (crossFile.elements === 1 ? " element" : " elements") +
         (crossFile.artboards === 1
@@ -407,7 +560,7 @@ function SelectionQuickActions({
             (crossFile.objects === 1 ? " canvas object" : " canvas objects")
           : "")
       : "",
-    crossFileActions: Dynamic = crossFile ? (
+    crossFileActions: react_Gw.ReactNode = crossFile ? (
       <SessionStripGroup>
         <SessionStripButton
           data-testid={"mega-sel-duplicate"}
@@ -427,7 +580,7 @@ function SelectionQuickActions({
         />
       </SessionStripGroup>
     ) : null,
-    crossFileDivider: Dynamic =
+    crossFileDivider: react_Gw.ReactNode =
       crossFileActions !== null && trailingGroup !== null && !compact ? (
         <SessionStripDivider />
       ) : null;
@@ -440,7 +593,7 @@ function SelectionQuickActions({
         <ImageQuickPanel
           io={styleIo}
           src={undefined}
-          onReplace={(): Dynamic => onReplaceVideo?.()}
+          onReplace={(): void => onReplaceVideo?.()}
           replaceTitle={"Replace video"}
           replaceReason={
             onReplaceVideo
@@ -459,20 +612,20 @@ function SelectionQuickActions({
       </jsx_Ki.Fragment>
     );
   if (!textFormats && (kindCount > 1 || (kindCount === 1 && other > 0))) {
-    let textPaint: Dynamic = quickActionPaintAndSeed(
+    let textPaint = quickActionPaintAndSeed(
       styleIo.get("color") ?? null,
       seed?.rendered?.color ?? null,
       defaultQuickActionInk,
     );
     return (
       <jsx_Ki.Fragment>
-        {text + box + shape + line > 0 && (((): Dynamic => {
-            let colorProps: Dynamic = [
+        {text + box + shape + line > 0 && ((() => {
+            let colorProps: string[] = [
                 ...(text > 0 ? ["color"] : []),
                 ...(box > 0 || shape > 0 ? ["background-color", "fill"] : []),
                 ...(line > 0 ? ["stroke", "border-color"] : []),
               ],
-              groupPaint: Dynamic =
+              groupPaint =
                 text > 0
                   ? textPaint
                   : quickActionPaintAndSeed(
@@ -492,8 +645,8 @@ function SelectionQuickActions({
                   paint={groupPaint.paint}
                   swatches={colorSwatches}
                   value={null}
-                  onSwatch={(swatchName?: Dynamic): Dynamic => {
-                    let swatchValue: Dynamic = valueForDesignSwatch(
+                  onSwatch={(swatchName: string): void => {
+                    let swatchValue = valueForDesignSwatch(
                       colorSwatches,
                       swatchName,
                       definedVariables,
@@ -501,20 +654,20 @@ function SelectionQuickActions({
                     swatchValue !== undefined &&
                       styleIo.set(
                         colorProps.map(
-                          (prop?: Dynamic): Dynamic => [prop, swatchValue],
+                          (prop: string): [string, string] => [prop, swatchValue],
                         ),
                       );
                   }}
                   custom={{
                     seed: groupPaint.seed,
-                    onChange: (pickedColor?: Dynamic): Dynamic =>
+                    onChange: (pickedColor: string): void =>
                       styleIo.set(
                         colorProps.map(
-                          (prop?: Dynamic): Dynamic => [prop, pickedColor],
+                          (prop: string): [string, string] => [prop, pickedColor],
                         ),
                         true,
                       ),
-                    onPickEnd: (): Dynamic => styleIo.settle(),
+                    onPickEnd: (): void => styleIo.settle(),
                   }}
                 />
               </SessionStripGroup>
@@ -528,69 +681,69 @@ function SelectionQuickActions({
     );
   }
   if (textFormats || text > 0) {
-    let isRichTextEditing: Dynamic = textFormats !== null,
-      parsePixels: Dynamic = (cssValue?: Dynamic): Dynamic => {
-        let pixelMatch: Dynamic =
+    let isRichTextEditing = textFormats !== null,
+      parsePixels = (cssValue?: string): number | undefined => {
+        let pixelMatch =
           cssValue == null ? null : /^\s*(-?\d+(?:\.\d+)?)px\s*$/.exec(cssValue);
         return pixelMatch ? parseFloat(pixelMatch[1]) : undefined;
       },
-      parseUnitless: Dynamic = (cssValue?: Dynamic): Dynamic => {
-        let numberMatch: Dynamic =
+      parseUnitless = (cssValue?: string): number | undefined => {
+        let numberMatch =
           cssValue == null ? null : /^\s*(\d+(?:\.\d+)?)\s*$/.exec(cssValue);
         return numberMatch ? parseFloat(numberMatch[1]) : undefined;
       },
-      currentFontSizePx: Dynamic =
+      currentFontSizePx: number | undefined =
         parsePixels(styleIo.get("font-size")) ??
         parsePixels(seed?.fontSize) ??
         parsePixels(seed?.rendered?.fontSizePx),
-      fontWeightValue: Dynamic =
+      fontWeightValue: string | number | undefined =
         styleIo.get("font-weight") ?? seed?.rendered?.fontWeight ?? undefined,
-      parsedFontWeight: Dynamic =
+      parsedFontWeight: number | undefined =
         fontWeightValue === "bold"
           ? 700
           : fontWeightValue === "normal"
             ? 400
             : parseQuickActionNumber(fontWeightValue),
-      currentFontWeight: Dynamic = parsedFontWeight ?? 400,
-      currentFontStyle: Dynamic =
+      currentFontWeight = parsedFontWeight ?? 400,
+      currentFontStyle: string =
         styleIo.get("font-style") ?? seed?.rendered?.fontStyle ?? "normal",
-      currentDecoration: Dynamic =
+      currentDecoration: string =
         styleIo.get("text-decoration-line") ??
         seed?.rendered?.textDecoration ??
         "",
-      currentTextAlign: Dynamic =
+      currentTextAlign: string =
         styleIo.get("text-align") ?? seed?.rendered?.textAlign ?? "start",
       {
         sizes: censusSizes,
         sizeNames: censusSizeNames,
         sizeFamilies: censusSizeFamilies,
-      }: Dynamic = typographyCensusOptions({
+      }: { sizes: string[]; sizeNames: string[]; sizeFamilies: string[] } = typographyCensusOptions({
         sizes: seed?.sizes ?? [],
         sizeRoles: seed?.sizeRoles,
         sizeFamilies: seed?.sizeFamilies,
       }),
-      fontFamilyValue: Dynamic =
+      fontFamilyValue: string =
         styleIo.get("font-family") ??
         seed?.fontFamily ??
         seed?.rendered?.fontFamily ??
         "",
-      pickableFamily: Dynamic = InspectorComputedDataPattern.test(fontFamilyValue)
+      pickableFamily = InspectorComputedDataPattern.test(fontFamilyValue)
         ? fontFamilyValue
         : "",
-      faceFamily: Dynamic = pickableFamily || (seed?.rendered?.fontFamily ?? ""),
-      isItalic: Dynamic = /^(italic|oblique)/.test(currentFontStyle),
-      familyOptions: Dynamic = fontFamilyPickerOptions(
+      faceFamily = pickableFamily || (seed?.rendered?.fontFamily ?? ""),
+      isItalic = /^(italic|oblique)/.test(currentFontStyle),
+      familyOptions: Array<{ value: string; label: string; labelStyle?: Record<string, string> }> = fontFamilyPickerOptions(
         (seed?.fonts ?? []).filter(
-          (font?: Dynamic): Dynamic =>
+          (font: string): boolean =>
             InspectorComputedDataPattern.test(font),
         ),
-      ),
-      matchedFamilyOption: Dynamic = familyOptions.find(
-        (option?: Dynamic): Dynamic =>
+      ) as Array<{ value: string; label: string; labelStyle?: Record<string, string> }>,
+      matchedFamilyOption = familyOptions.find(
+        (option): boolean =>
           option.value.toLowerCase() ===
           displayFontFamily(pickableFamily).toLowerCase(),
       ),
-      familyPickerOptions: Dynamic =
+      familyPickerOptions: Array<{ value: string; label: string; labelStyle?: Record<string, string> }> =
         matchedFamilyOption || !pickableFamily
           ? familyOptions
           : [
@@ -603,13 +756,13 @@ function SelectionQuickActions({
               },
               ...familyOptions,
             ],
-      textPaintAndSeed: Dynamic = quickActionPaintAndSeed(
+      textPaintAndSeed = quickActionPaintAndSeed(
         styleIo.get("color") ?? null,
         seed?.rendered?.color ?? null,
         defaultQuickActionInk,
       ),
-      textGround: Dynamic = seed?.rendered?.ground,
-      contrastCheck: Dynamic =
+      textGround = seed?.rendered?.ground,
+      contrastCheck: unknown =
         textGround != null && !isMultiple && !isTextClipped
           ? textContrastContext(
               textGround.behind,
@@ -623,26 +776,26 @@ function SelectionQuickActions({
       contrastCheck &&
       (contrastRef.current = {
         check: contrastCheck,
-        resolve: (cssColor?: Dynamic): Dynamic =>
+        resolve: (cssColor: string): string =>
           colorSwatches.find(
-            (swatch?: Dynamic): Dynamic =>
+            (swatch: QuickPanelSwatch): boolean =>
               swatch.name ===
               matchingDesignSwatchName(colorSwatches, cssColor, definedVariables),
           )?.color ?? cssColor,
       });
-    let isBoundText: Dynamic = textEdit != null && textFormats === null,
-      listKind: Dynamic = seed?.list ?? "none",
-      textEditRefusal: Dynamic = isBoundText
+    let isBoundText = textEdit != null && textFormats === null,
+      listKind = seed?.list ?? "none",
+      textEditRefusal: string | null = isBoundText
         ? uiMessage("inspector.selectionQuickActions.thisTextIsBoundTo")
         : isMultiple && !isRichTextEditing
           ? uiMessage("inspector.selectionQuickActions.oneTextAtATime")
           : !isRichTextEditing && !onEditText
             ? uiMessage("inspector.selectionQuickActions.thisTextIsNotEditable")
             : null,
-      isSizeMixed: Dynamic =
+      isSizeMixed =
         !isRichTextEditing &&
         (seed?.fontSizes?.length ?? 0) > 1 &&
-        new Set(seed.fontSizes).size > 1;
+        new Set(seed?.fontSizes).size > 1;
     selectionHasVisiblePaint({
       bg: styleIo.get("background-color"),
       borderStyle: styleIo.get("border-style"),
@@ -650,14 +803,14 @@ function SelectionQuickActions({
       renderedBg: seed?.rendered?.background ?? null,
       textClip: isTextClipped,
     }) && (hasVisiblePaintRef.current = true);
-    let showsBoxPanel: Dynamic = hasVisiblePaintRef.current,
-      textClipBackground: Dynamic = isTextClipped
+    let showsBoxPanel = hasVisiblePaintRef.current,
+      textClipBackground: string = isTextClipped
         ? sanitizeCssBackground(
             styleIo.get("background-image") ?? styleIo.get("background") ?? "",
           )
         : "transparent",
-      gradientPaint: Dynamic = /gradient\(/.test(textClipBackground) ? textClipBackground : undefined,
-      clearTextClipEdits: Dynamic = isTextClipped
+      gradientPaint: string | undefined = /gradient\(/.test(textClipBackground) ? textClipBackground : undefined,
+      clearTextClipEdits: Array<[string, string | undefined]> = isTextClipped
         ? [
             [
               "background",
@@ -668,7 +821,7 @@ function SelectionQuickActions({
                 : "none",
             ],
             ...InspectorPropertySchemaItems.map(
-              (prop?: Dynamic): Dynamic => [
+              (prop: string): [string, string | undefined] => [
                 prop,
                 prop === "-webkit-text-fill-color" && !hasInlineTextClip
                   ? "currentcolor"
@@ -677,12 +830,12 @@ function SelectionQuickActions({
             ),
           ]
         : [],
-      roundTenth: Dynamic = (amount?: Dynamic): Dynamic =>
+      roundTenth = (amount: number): number =>
         Math.round(amount * 10) / 10,
-      ownFontFamily: Dynamic =
+      ownFontFamily: string | undefined =
         styleIo.get("font-family") ?? seed?.fontFamily ?? undefined,
-      typographySystemRows: Dynamic = designSystemTypographyOptions(designSystems),
-      typographyModel: Dynamic = typographySessionModel({
+      typographySystemRows: unknown[] = designSystemTypographyOptions(designSystems),
+      typographyModel: TypographyModel = typographySessionModel({
         metrics: resolvedTypographyMetrics(styleIo, seed),
         sizeMixed: isSizeMixed,
         ownFamily: ownFontFamily,
@@ -694,11 +847,11 @@ function SelectionQuickActions({
         hasSystem: hasDesignSystems(designSystems),
         single: (seed?.fontSizes?.length ?? 1) <= 1,
       }),
-      typographyPopupProps: Dynamic = {
+      typographyPopupProps: Record<string, unknown> = {
         value: typographyModel.value,
         chipText: typographyModel.chipText,
         options: typographyModel.options.map(
-          (option?: Dynamic): Dynamic => ({
+          (option: TypographyOption) => ({
             value: option.value,
             text: option.text,
             label: (
@@ -712,20 +865,21 @@ function SelectionQuickActions({
             subgroup: option.subgroup,
           }),
         ),
-        onChange: (optionValue?: Dynamic): Dynamic =>
+        onChange: (optionValue: string): void =>
           styleIo.set(typographyModel.editsFor(optionValue)),
         custom: {
           family: {
             value: matchedFamilyOption?.value ?? pickableFamily,
             options: familyPickerOptions,
             searchable: true,
-            onOpenChange: (isOpenNext?: Dynamic): Dynamic =>
+            onOpenChange: (isOpenNext: boolean): void => {
               isOpenNext &&
               ensureWebFonts([
                 ...TypographyFontCatalogMapValue,
                 ...(seed?.webfonts ?? []),
-              ]),
-            onChange: (pickedFamily?: Dynamic): Dynamic =>
+              ]);
+            },
+            onChange: (pickedFamily: string): void =>
               styleIo.set([
                 [
                   "font-family",
@@ -745,9 +899,10 @@ function SelectionQuickActions({
                 faceFamily,
               ),
             ),
-            onOpenChange: (isOpenNext?: Dynamic): Dynamic =>
-              isOpenNext && seed?.onFacesOpen?.(),
-            onChange: (pickedWeight?: Dynamic, pickedItalic?: Dynamic): Dynamic =>
+            onOpenChange: (isOpenNext: boolean): void => {
+              isOpenNext && seed?.onFacesOpen?.();
+            },
+            onChange: (pickedWeight: number, pickedItalic: boolean): void =>
               styleIo.set(
                 pickedItalic === isItalic
                   ? [["font-weight", String(pickedWeight)]]
@@ -762,7 +917,7 @@ function SelectionQuickActions({
             mixed: isSizeMixed,
             min: 1,
             max: 999,
-            onValue: (sizeValue?: Dynamic): Dynamic =>
+            onValue: (sizeValue: number | undefined): void =>
               styleIo.set([
                 [
                   "font-size",
@@ -771,7 +926,7 @@ function SelectionQuickActions({
                     : String(roundTenth(sizeValue)) + "px",
                 ],
               ]),
-            onScrub: (sizeValue?: Dynamic): Dynamic =>
+            onScrub: (sizeValue: number): void =>
               styleIo.set(
                 [["font-size", String(Math.round(sizeValue)) + "px"]],
                 true,
@@ -785,7 +940,7 @@ function SelectionQuickActions({
             min: 0.5,
             max: 4,
             step: 0.05,
-            onValue: (lineHeightValue?: Dynamic): Dynamic =>
+            onValue: (lineHeightValue: number | undefined): void =>
               styleIo.set([
                 [
                   "line-height",
@@ -794,7 +949,7 @@ function SelectionQuickActions({
                     : String(Math.round(lineHeightValue * 100) / 100),
                 ],
               ]),
-            onScrub: (lineHeightValue?: Dynamic): Dynamic =>
+            onScrub: (lineHeightValue: number): void =>
               styleIo.set(
                 [["line-height", String(Math.round(lineHeightValue * 100) / 100)]],
                 true,
@@ -808,7 +963,7 @@ function SelectionQuickActions({
             min: -10,
             max: 40,
             step: 0.5,
-            onValue: (spacingValue?: Dynamic): Dynamic =>
+            onValue: (spacingValue: number | undefined): void =>
               styleIo.set([
                 [
                   "letter-spacing",
@@ -817,7 +972,7 @@ function SelectionQuickActions({
                     : String(roundTenth(spacingValue)) + "px",
                 ],
               ]),
-            onScrub: (spacingValue?: Dynamic): Dynamic =>
+            onScrub: (spacingValue: number): void =>
               styleIo.set(
                 [["letter-spacing", String(roundTenth(spacingValue)) + "px"]],
                 true,
@@ -826,7 +981,7 @@ function SelectionQuickActions({
           },
         },
       },
-      textColorPopupProps: Dynamic = {
+      textColorPopupProps: Record<string, unknown> = {
         get title() { return uiMessage("inspector.selectionQuickActions.textColor"); },
         editsAreUndoSteps: editsAreUndoable,
         paint: gradientPaint ?? textPaintAndSeed.paint,
@@ -838,8 +993,8 @@ function SelectionQuickActions({
               styleIo.get("color"),
               definedVariables,
             ),
-        onSwatch: (swatchName?: Dynamic): Dynamic => {
-          let swatchValue: Dynamic = valueForDesignSwatch(
+        onSwatch: (swatchName: string): void => {
+          let swatchValue = valueForDesignSwatch(
             colorSwatches,
             swatchName,
             definedVariables,
@@ -850,9 +1005,9 @@ function SelectionQuickActions({
         custom: {
           seed: textPaintAndSeed.seed,
           unset: textPaintAndSeed.paint === undefined,
-          onChange: (pickedColor?: Dynamic): Dynamic =>
+          onChange: (pickedColor: string): void =>
             styleIo.set([["color", pickedColor], ...clearTextClipEdits], true),
-          onPickEnd: (): Dynamic => styleIo.settle(),
+          onPickEnd: (): void => styleIo.settle(),
           contrast: contrastCheck,
           quietSwatch: true,
         },
@@ -891,10 +1046,10 @@ function SelectionQuickActions({
           {trailingGroup}
         </jsx_Ki.Fragment>
       );
-    let linkProps: Dynamic = isRichTextEditing
+    let linkProps: Record<string, unknown> = isRichTextEditing
       ? {
-          pressed: textFormats.link,
-          onClick: (): Dynamic => onFormat("link"),
+          pressed: textFormats!.link,
+          onClick: (): void => onFormat("link"),
         }
       : primaryTag === "a" && onElementLink !== undefined && !isMultiple
         ? {
@@ -903,12 +1058,12 @@ function SelectionQuickActions({
             normalize: sanitizeEditableLink,
             invalidHint:
               "Enter a link: https://\u2026, a #section, a page path, mailto: or tel:",
-            onChange: (nextHref?: Dynamic): Dynamic =>
+            onChange: (nextHref: string | undefined): void =>
               onElementLink(nextHref ?? null),
           }
         : {
             pressed: false,
-            onClick: (): Dynamic => requestTextFormat("link"),
+            onClick: (): void => requestTextFormat("link"),
             disabledReason: textEditRefusal,
           };
     return (
@@ -925,8 +1080,8 @@ function SelectionQuickActions({
           style={typographyPopupProps}
           color={textColorPopupProps}
           bold={{
-            pressed: isRichTextEditing ? textFormats.bold : currentFontWeight >= 600,
-            onClick: (): Dynamic =>
+            pressed: isRichTextEditing ? textFormats!.bold : currentFontWeight >= 600,
+            onClick: (): void =>
               isRichTextEditing
                 ? onFormat("bold")
                 : styleIo.set([
@@ -935,8 +1090,8 @@ function SelectionQuickActions({
             disabledReason: isBoundText ? textEditRefusal : null,
           }}
           italic={{
-            pressed: isRichTextEditing ? textFormats.italic : currentFontStyle === "italic",
-            onClick: (): Dynamic =>
+            pressed: isRichTextEditing ? textFormats!.italic : currentFontStyle === "italic",
+            onClick: (): void =>
               isRichTextEditing
                 ? onFormat("italic")
                 : styleIo.set([
@@ -949,9 +1104,9 @@ function SelectionQuickActions({
           }}
           underline={{
             pressed: isRichTextEditing
-              ? textFormats.underline
+              ? textFormats!.underline
               : currentDecoration.includes("underline"),
-            onClick: (): Dynamic =>
+            onClick: (): void =>
               isRichTextEditing
                 ? onFormat("underline")
                 : styleIo.set([
@@ -969,22 +1124,22 @@ function SelectionQuickActions({
           link={linkProps}
           list={{
             value: isRichTextEditing
-              ? textFormats.ol
+              ? textFormats!.ol
                 ? "number"
-                : textFormats.ul
+                : textFormats!.ul
                   ? "bullet"
                   : "none"
               : isMultiple
                 ? null
                 : listKind,
             get disabledReason() { return textEditRefusal !== null ? (isMultiple && !isRichTextEditing ? (uiMessage("inspector.selectionQuickActions.makeListsOneTextAt")) : (textEditRefusal)) : (null); },
-            onChange: (nextListKind?: Dynamic): Dynamic => {
-              let listTag: Dynamic = listKindToTag(
+            onChange: (nextListKind: string): void => {
+              let listTag = listKindToTag(
                 nextListKind,
                 isRichTextEditing
-                  ? textFormats.ol
+                  ? textFormats!.ol
                     ? "number"
-                    : textFormats.ul
+                    : textFormats!.ul
                       ? "bullet"
                       : "none"
                   : listKind,
@@ -995,14 +1150,14 @@ function SelectionQuickActions({
           }}
           align={{
             value: isMultiple ? null : (textAlignmentValues[currentTextAlign] ?? "start"),
-            onChange: (nextAlign?: Dynamic): Dynamic =>
+            onChange: (nextAlign: string): void =>
               styleIo.set([["text-align", nextAlign]]),
           }}
           onEdit={coarse && !isRichTextEditing && onEditText ? onEditText : undefined}
           trailing={crossFileActions}
           onComment={crossFile ? null : openComment}
           onOpenInspector={
-            sidebarActionState === "enabled" ? (): Dynamic => onOpenProps() : undefined
+            sidebarActionState === "enabled" ? (): void => onOpenProps() : undefined
           }
           inspectorDisabledReason={
             sidebarActionState === "disabled-with-reason"
@@ -1029,7 +1184,7 @@ function SelectionQuickActions({
         {trailingGroup}
       </jsx_Ki.Fragment>
     );
-  let trailingDivider: Dynamic =
+  let trailingDivider: react_Gw.ReactNode =
     compact || (crossFileActions === null && trailingGroup === null) ? null : (
       <SessionStripDivider />
     );
@@ -1050,7 +1205,7 @@ function SelectionQuickActions({
       <ImageQuickPanel
         io={styleIo}
         src={seed?.imageSrc ?? undefined}
-        onReplace={(): Dynamic => onReplaceImage?.()}
+        onReplace={(): void => onReplaceImage?.()}
         replaceReason={
           isMultiple
             ? "Replace one image at a time"
@@ -1058,7 +1213,7 @@ function SelectionQuickActions({
               ? undefined
               : "This view can't replace images"
         }
-        onCrop={(): Dynamic => onCrop?.()}
+        onCrop={(): void => onCrop?.()}
         cropping={cropping}
         cropReason={
           isMultiple
@@ -1095,6 +1250,99 @@ function SelectionQuickActions({
     </jsx_Ki.Fragment>
   );
 }
+/** 画布快捷操作条读取的选区计数与条件操作。 */
+export interface QuickActionSelectionProps {
+  text?: number;
+  shape?: number;
+  box?: number;
+  image?: number;
+  other?: number;
+  line?: number;
+  primaryTag?: string;
+  onEditText?: unknown;
+  onReplaceImage?: unknown;
+  onCrop?: unknown;
+  cropping?: boolean;
+  cropReason?: string;
+  onReplaceVideo?: unknown;
+  findVideo?: unknown;
+  onElementLink?: unknown;
+  contrastRef?: SelectionQuickActionsProps["contrastRef"];
+}
+
+/** 组装快捷操作条需要的选区、操作与展示开关。 */
+export interface SelectionQuickActionsSource {
+  anchorPosition?: unknown;
+  quickProps?: QuickActionSelectionProps | null;
+  part?: string;
+  seed?: SelectionQuickActionSeed;
+  editQuickText(): void;
+  crossFile?: CrossFileSelection | null;
+  openPropsPanel(): void;
+  applyQuickProps: SelectionQuickActionsProps["onApply"];
+  handleQuickGesture: SelectionQuickActionsProps["onGesture"];
+  textEditState?: SelectionTextEdit | null;
+  replaceQuickImage?(): void;
+  cropQuickImage?(): void;
+  replaceQuickVideo?(): void;
+  findQuickVideo?(): Element | null;
+  linkQuickElement?(href: string | null): void;
+  hasTouchToolbar?: boolean;
+  isInspectorSheet?: boolean;
+  handleTextFormat(verb: string): void;
+  composeElementComment?: unknown;
+  composeElementCommentLatest(anchor: Element): void;
+}
+
+/**
+ * 从画布选区构造快捷操作条属性。
+ * @param source 选区计数、条件操作与展示开关；缺少某个条件操作时对应按钮不显示。
+ * @returns 直接交给 SelectionQuickActions（经定位包装）的属性；本函数不抛错。
+ */
+function selectionQuickActionsProps(
+  source: SelectionQuickActionsSource,
+): SelectionQuickActionsProps {
+  const quickProps = source.quickProps;
+  return {
+    at: source.anchorPosition,
+    text: quickProps?.text ?? 0,
+    shape: quickProps?.shape ?? 0,
+    box: quickProps?.box ?? 0,
+    image: quickProps?.image ?? 0,
+    other: quickProps?.other ?? 0,
+    line: quickProps?.line ?? 0,
+    primaryTag: quickProps?.primaryTag ?? "",
+    part: source.part,
+    seed: source.seed,
+    onEditText: quickProps?.onEditText ? source.editQuickText : null,
+    crossFile: source.crossFile ?? null,
+    sidebarVisible: false,
+    onOpenProps: source.openPropsPanel,
+    onApply: source.applyQuickProps,
+    onGesture: source.handleQuickGesture,
+    textEdit: source.textEditState,
+    onReplaceImage: quickProps?.onReplaceImage
+      ? source.replaceQuickImage
+      : undefined,
+    onCrop: quickProps?.onCrop ? source.cropQuickImage : undefined,
+    cropping: quickProps?.cropping,
+    cropReason: quickProps?.cropReason,
+    onReplaceVideo: quickProps?.onReplaceVideo
+      ? source.replaceQuickVideo
+      : undefined,
+    findVideo: quickProps?.findVideo ? source.findQuickVideo : undefined,
+    onElementLink: quickProps?.onElementLink
+      ? source.linkQuickElement
+      : undefined,
+    contrastRef: quickProps?.contrastRef,
+    coarse: source.hasTouchToolbar,
+    compact: source.isInspectorSheet,
+    onFormat: source.handleTextFormat,
+    onComment: source.composeElementComment
+      ? source.composeElementCommentLatest
+      : undefined,
+  };
+}
 export {
   buildQuickActionSwatches,
   defaultQuickActionInk,
@@ -1108,33 +1356,7 @@ export {
   react_Gw,
   selectionHasVisiblePaint,
   SelectionQuickActions,
+  selectionQuickActionsProps,
   textAlignmentValues,
   toggleUnderlineDecoration,
 };
-export function installPropertiesSelectionQuickActions(): () => void {
-  return () => {
-    react_Gw = toModuleNamespace(load_react(), 1);
-    initializeEditorAttributeValidation();
-    jsx_Ki = toModuleNamespace(
-      load_react_jsx_runtime(),
-      1,
-    );
-    emptySelectionPropertyItems = [];
-    defaultQuickActionInk = "#141413";
-    literalQuickActionColorPattern =
-      /^(?:#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|rgba?\(\s*[\d.]+[\s,]+[\d.]+[\s,]+[\d.]+(?:[\s,/]+[\d.]+)?\s*\))$/;
-    textAlignmentValues = {
-      left: "start",
-      start: "start",
-      center: "center",
-      right: "end",
-      end: "end",
-      justify: "justify",
-    };
-    parseQuickActionNumber = (rawValue?: Dynamic): Dynamic => {
-      if (rawValue == null) return;
-      let parsedNumber: Dynamic = parseFloat(rawValue);
-      return Number.isFinite(parsedNumber) ? parsedNumber : undefined;
-    };
-  };
-}

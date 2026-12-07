@@ -1,4 +1,5 @@
 import { createBoardClashes } from "./board-clash";
+import type { BoardMerge } from "../contracts/canvas";
 import { createDesignStashOffer } from "./design-stash-offer";
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import type { DataRecord } from "../contracts/storage";
@@ -8,15 +9,13 @@ import {
 } from "../runtime-types";
 import { refreshDesignSystemFileOverlay } from "../design-system/file-overlay";
 import { setDesignSystems } from "../design-system/store";
-import { describeMergeField } from "../editor/model/three-way-merge";
-import { artboardStorePath } from "../editor/session/artboard-state";
 import { retryAccessFailure } from "./access-retry";
 import { classifyBootstrapFailure, getBootstrapRetryDelay, getRestartDelay, readBootFiles } from "./boot-reader";
 import { normalizeDocumentTitle, normalizeNewDocumentTitle } from "./database-document-store";
 import { buildDesignDocumentFromIndex, buildSelectedBoardsDocument, createEmptyDesignIndex, FILES_INDEX_MERGE_POLICY, INDEX_DESIGN_SYSTEM_TOKENS_KEY, INDEX_LEFT_OUT_KEY, INDEX_SOURCE_KEY, mergeDesignPages, normalizeDesignIndex, orderedDesignMapKeys, parseIndexDeletionSets, updateDesignIndexFromDocument } from "./design-index";
 import { updateDesignSourceFile } from "./design-source";
 import { recordEdit } from "./edit-count";
-import { canvasMetadataFile, getMimeTypeForPath, hashFileMap, isArtboardFile, isDesignSystemFile, isNarrowedFileContext, isSafeProjectPath, isSupportedProjectAsset, parseCanvasMetadata, PlatformFileContentFilesValue as MAX_LISTED_PROJECT_FILES, defaultDocumentFileBytes as MAX_DESIGN_FILE_BYTES, PlatformFileContentWebpAvifPattern as BINARY_IMAGE_PATTERN } from "./file-content";
+import { artboardStorePath, canvasMetadataFile, getMimeTypeForPath, hashFileMap, isArtboardFile, isDesignSystemFile, isNarrowedFileContext, isSafeProjectPath, isSupportedProjectAsset, parseCanvasMetadata, PlatformFileContentFilesValue as MAX_LISTED_PROJECT_FILES, defaultDocumentFileBytes as MAX_DESIGN_FILE_BYTES, PlatformFileContentWebpAvifPattern as BINARY_IMAGE_PATTERN } from "./file-content";
 import { PlatformFilesHotReloadItems as FILE_READ_RETRY_DELAYS_MS } from "./files-hot-reload";
 import { createFilesPublisher } from "./files-publisher";
 import { cloneIndexValue, replaceIndexObjectProperties } from "./index-merge";
@@ -107,11 +106,12 @@ function countPortContentBytes(files?: Dynamic): Dynamic {
   return bytes;
 }
 function describeSamePropertyConflict(
-  conflict?: Dynamic,
-  details?: Dynamic,
+  conflict: Dynamic,
+  details: Dynamic,
+  describeField: BoardMerge["describeField"],
 ): Dynamic {
   let properties: Dynamic = [
-      ...new Set(details.map(describeMergeField)),
+      ...new Set(details.map((detail: Dynamic) => describeField(detail))),
     ],
     propertySummary: Dynamic =
       properties.slice(0, 3).join(", ") +
@@ -185,7 +185,8 @@ function createFilesDesignDocument(documentOptions?: Dynamic): Dynamic {
       handleRemoteUpdate: (update): Dynamic => handleRemoteUpdate(update),
       shouldHoldRemoteFile: (relativePath): Dynamic => shouldHoldRemoteFile(relativePath),
       hasUnsavedFileEdits: (relativePath): Dynamic => hasUnsavedFileEdits(relativePath),
-      describeSamePropertyConflict: describeSamePropertyConflict,
+      describeSamePropertyConflict: (conflict, details): Dynamic =>
+        describeSamePropertyConflict(conflict, details, documentOptions.boardMerge.describeField),
     }),
     rememberArtboards: Dynamic = (files?: Dynamic): Dynamic => {
       for (let filePath of Object.keys(files) as Dynamic)

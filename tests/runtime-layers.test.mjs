@@ -12,8 +12,7 @@ const packages = {
   'design-runtime': {
     layers: [
       ['(root)'],
-      ['cds'],
-      ['platform', 'design-system', 'preview', 'geometry', 'assets', 'contracts', 'bootstrap', 'runtime', 'worker', 'scripts', 'thumbnail'],
+      ['platform', 'design-system', 'preview', 'geometry', 'assets', 'fonts', 'contracts', 'bootstrap', 'runtime', 'worker', 'scripts', 'thumbnail'],
       ['editor'],
       ['comments', 'export', 'find', 'properties', 'collaboration', 'fast-edit'],
       ['canvas'],
@@ -21,26 +20,15 @@ const packages = {
     ],
     entry: ['app-runtime.ts'],
     allowed: {
-      'assets → canvas': 1,
-      'assets → editor': 1,
       'canvas → application': 1,
       'collaboration → canvas': 1,
-      'comments → canvas': 5,
+      'comments → canvas': 3,
       '(root) → scripts': 1,
       'editor → canvas': 6,
       'editor → comments': 1,
-      'editor → export': 4,
       'editor → collaboration': 1,
-      'export → canvas': 2,
       'fast-edit → canvas': 1,
       'find → canvas': 2,
-      'geometry → editor': 4,
-      'platform → export': 1,
-      'platform → editor': 5,
-      'platform → canvas': 2,
-      'preview → export': 2,
-      'preview → canvas': 1,
-      'preview → editor': 2,
       'properties → canvas': 2,
     },
   },
@@ -53,16 +41,7 @@ const packages = {
       ['files'],
     ],
     entry: ['runtime.ts'],
-    allowed: {
-      '(root) → documents': 1,
-      '(root) → files': 3,
-      '(root) → model': 2,
-      '(root) → platform': 1,
-      '(root) → ui': 1,
-      'ui → host': 1,
-      'ui → files': 4,
-      'ui → platform': 1,
-    },
+    allowed: {},
   },
 };
 
@@ -85,8 +64,8 @@ export function upwardImports(pkg) {
     const [from, fromDir] = level(file);
     assert.notEqual(from, -1, `${pkg}/${file} 所在目录没有归入任何层`);
     const text = fs.readFileSync(path.join(src, file), 'utf8');
-    for (const m of text.matchAll(/^import (?!type )[^;]*? from "(\.[^"]+)";/gms)) {
-      const target = path.posix.normalize(path.posix.join(path.posix.dirname(file), m[1]));
+    for (const m of text.matchAll(/^import (?!type )[^;]*? from (["'])(\.[^"']+)\1;/gms)) {
+      const target = path.posix.normalize(path.posix.join(path.posix.dirname(file), m[2]));
       const [to, toDir] = level(target);
       if (to > from) { const key = `${fromDir} → ${toDir}`; (counts[key] ??= new Set()).add(target); }
     }
@@ -101,6 +80,28 @@ for (const pkg of Object.keys(packages)) {
     for (const [key, n] of Object.entries(counts)) assert.ok(n <= (allowed[key] ?? 0), `${key} 反向 import 了 ${n} 个文件，允许 ${allowed[key] ?? 0} 个`);
   });
 }
+
+// 共享控件包不能反向依赖任一编辑器 runtime；它只能引用自身模块、共享契约与 npm 包。
+test('cds：不依赖编辑器 runtime', () => {
+  const src = path.join(root, 'packages', 'cds', 'src');
+  const forbidden = /^@minedesign\/(?:design-runtime|design-system-runtime)/;
+  const offenders = [];
+  for (const file of sources(src)) {
+    const text = fs.readFileSync(path.join(src, file), 'utf8');
+    const targets = [
+      ...[...text.matchAll(/^(?:import|export)\b[^;]*?\bfrom "([^"]+)";/gms)].map(m => m[1]),
+      ...[...text.matchAll(/\bimport\("([^"]+)"\)/g)].map(m => m[1]),
+    ];
+    for (const target of targets) {
+      const escapes = target.startsWith('.') && path.posix.normalize(path.posix.join(path.posix.dirname(file), target)).startsWith('../');
+      if (forbidden.test(target) || escapes) offenders.push(`${file} → ${target}`);
+    }
+  }
+  assert.deepEqual(offenders, []);
+  const manifest = JSON.parse(fs.readFileSync(path.join(root, 'packages', 'cds', 'package.json'), 'utf8'));
+  const dependencies = Object.keys({ ...manifest.dependencies, ...manifest.devDependencies });
+  assert.deepEqual(dependencies.filter(name => /^@minedesign\/(design-runtime|design-system-runtime)$/.test(name)), []);
+});
 
 // 注册表已删除：任何地方都不能再把 runtime 当作值读取（藏在类型断言后面的引用曾漏过迁移脚本）
 import { createRequire } from 'node:module';

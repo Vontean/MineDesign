@@ -8,11 +8,12 @@ import { normalizeProjectBlobPaths } from "../preview/blob-paths";
 import {
   buildPreviewDocument,
   evaluationOnlyDocumentHtml as buildPreviewFromFiles,
-  PreviewBuildDocumentStringify,
+  previewDocumentCacheKey,
 } from "../preview/build-document";
 import { collectProjectDependencyFiles } from "../preview/dependency-graph";
 import { createLinkedFileScript, runtimeModuleBlobs, runtimeModuleUrls } from "../preview/module-cache";
-import type { Dynamic } from "../runtime-types";
+import type { ProjectFiles } from "../preview/asset-rewriting";
+import type { RuntimeAssets } from "../preview/runtime-loading";
 import {
   cacheArtboardCompilation,
   createProjectAssetReadinessProbe,
@@ -21,7 +22,7 @@ import {
   projectFileNamesKey,
 } from "./compilation-cache";
 
-export async function readArtboardProjectFiles(): Promise<Record<string, Dynamic>> {
+export async function readArtboardProjectFiles(): Promise<ProjectFiles> {
   const fileKeys: string[] = await getKvClient().list(FileValue);
   const files = { ...getDesignSystemFiles() };
   for (const key of fileKeys) {
@@ -34,12 +35,12 @@ export async function readArtboardProjectFiles(): Promise<Record<string, Dynamic
 
 export function compileArtboardPreview(
   file: string,
-  files: Record<string, Dynamic>,
-  assets: Dynamic,
+  files: ProjectFiles,
+  assets: RuntimeAssets,
   frameless: boolean,
 ) {
   const addressEnabled = artboardsAtAddressEnabled();
-  const cacheKey = PreviewBuildDocumentStringify({
+  const cacheKey = previewDocumentCacheKey({
     partMin: effectiveDesignPartMinScale(),
     frameless,
     assets,
@@ -61,7 +62,7 @@ export function compileArtboardPreview(
       });
     }
     const normalizedFiles = normalizeProjectBlobPaths(published?.files ?? dependencies);
-    const rootSheets = new Set();
+    const rootSheets = new Set<string>();
     const { doc, parts, sheetUrls, byAddress } = buildPreviewDocument(
       normalizedFiles,
       file,

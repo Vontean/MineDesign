@@ -4,8 +4,8 @@ import {
 } from "../../runtime-types";
 import { camelToKebabCss } from "../html/tag-normalization";
 
-var CssDeclarationsAZaZPattern: Dynamic;
-var CssDeclarationsBehaviorMozBindingPattern: Dynamic;
+const CssDeclarationsAZaZPattern: Dynamic = /^-?[A-Za-z_][\w-]*$/;
+const CssDeclarationsBehaviorMozBindingPattern: Dynamic = /^(?:behavior|-moz-binding)$|<\/?script|data-dc-script|<\/?x-dc|<\!--/i;
 function normalizeCssProperty(property?: Dynamic): Dynamic {
   return property.startsWith("--")
     ? property
@@ -97,10 +97,3 @@ export {
   serializeStyleDeclarations,
   splitCssTokens,
 };
-export function installEditorCssDeclarations(): () => void {
-  return () => {
-    CssDeclarationsAZaZPattern = /^-?[A-Za-z_][\w-]*$/;
-    CssDeclarationsBehaviorMozBindingPattern =
-      /^(?:behavior|-moz-binding)$|<\/?script|data-dc-script|<\/?x-dc|<\!--/i;
-  };
-}

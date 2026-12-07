@@ -6,7 +6,17 @@ import { HooksAlternateCursorHandler, HooksAlternateCursorSubscribers, HooksAlte
 import { arrowHeadFillAttribute, arrowHeadFillStyle, arrowHeadKindFromId, arrowHeadMarkerHtml, arrowMarkerLength, createArrowHeadId, inspectSvgArrow, inspectSvgArrowHeads, normalizeSvgPaint, OpenValue, recognizeArrowHeadPath, regenerateArrowHeadIds, shortenLineEnds, SvgArrowsExec, SvgArrowsRefX } from "./arrows";
 import { resizeSvgArrow, setSvgLineEndpoints } from "./layout";
 
-var SvgArrowEditingElement: Dynamic;
+const SvgArrowEditingElement: Dynamic = (
+  model?: Dynamic,
+  arrow?: Dynamic,
+  elementId?: Dynamic,
+  head?: Dynamic,
+): Dynamic =>
+  model.element(elementId) === arrow.shaft
+    ? head
+    : {
+        stroke: head.stroke,
+      };
 function getModelSvgArrow(model?: Dynamic, elementId?: Dynamic): Dynamic {
   let value: Dynamic = model.element(elementId),
     shaftElement: Dynamic =
@@ -338,7 +348,7 @@ function removeUnusedSvgMarker(
   markerId?: Dynamic,
 ): Dynamic {
   let value: Dynamic = [...svgRoot.getElementsByTagName("marker")].find(
-      (element?: Dynamic): Dynamic => element.getAttribute("id") === markerId,
+      (element: Element): Dynamic => element.getAttribute("id") === markerId,
     ),
     rootNode: Dynamic = svgRoot.getRootNode(),
     markerPattern: Dynamic = new RegExp(
@@ -349,7 +359,7 @@ function removeUnusedSvgMarker(
         '[marker-start], [marker-mid], [marker-end], [style*="marker"], style',
       ),
     ].some(
-      (element?: Dynamic): Dynamic =>
+      (element: Element): Dynamic =>
         element.tagName.toLowerCase() === "style"
           ? markerPattern.test(element.textContent ?? "")
           : ["marker-start", "marker-mid", "marker-end", "style"].some(
@@ -553,18 +563,3 @@ export {
   SvgArrowEditingElement,
   updateArrowShaftMarkers,
 };
-export function installEditorSvgArrowEditing(): () => void {
-  return () => {
-    SvgArrowEditingElement = (
-      model?: Dynamic,
-      arrow?: Dynamic,
-      elementId?: Dynamic,
-      head?: Dynamic,
-    ): Dynamic =>
-      model.element(elementId) === arrow.shaft
-        ? head
-        : {
-            stroke: head.stroke,
-          };
-  };
-}

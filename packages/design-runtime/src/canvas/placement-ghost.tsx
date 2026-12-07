@@ -69,6 +69,3 @@ function PlacementGhostFrame({
 export {
   PlacementGhostFrame,
 };
-export function installCanvasPlacementGhost(): () => void {
-  return () => {};
-}

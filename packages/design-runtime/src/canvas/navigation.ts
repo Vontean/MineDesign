@@ -5,36 +5,47 @@ import {
 } from "../runtime-types";
 import { stableAnchorHash } from "../comments/anchor-codec";
 import { designPageId } from "../platform/file-content";
+import type { Artboard } from "../contracts/canvas";
 
-var artboardFragmentPrefix: Dynamic;
-var prototypeFragmentPrefix: Dynamic;
-var canvasPageFragmentPrefix: Dynamic;
-var artboardPlaceFragment: Dynamic;
-var prototypePlaceFragment: Dynamic;
-var canvasPagePlaceFragment: Dynamic;
-var artboardPlaybackPlaceFragment: Dynamic;
-var artboardNavigationGroupLabels: Dynamic;
+const artboardFragmentPrefix: Dynamic = "artboard-";
+const prototypeFragmentPrefix: Dynamic = "play-";
+const canvasPageFragmentPrefix: Dynamic = "page-";
+const artboardPlaceFragment: Dynamic = (file: string): Dynamic =>
+  artboardFragmentPrefix + stableAnchorHash(file);
+const prototypePlaceFragment: Dynamic = (file: string): Dynamic =>
+  prototypeFragmentPrefix + stableAnchorHash(file);
+const canvasPagePlaceFragment: Dynamic = (pageId: string): Dynamic =>
+  canvasPageFragmentPrefix + stableAnchorHash(pageId);
+const artboardPlaybackPlaceFragment: Dynamic = (
+  file?: string,
+  isPlaying?: Dynamic,
+): Dynamic =>
+  isPlaying ? prototypePlaceFragment(file) : artboardPlaceFragment(file);
+const artboardNavigationGroupLabels: Dynamic = {
+  prototypes: "Prototypes",
+  get others() { return uiMessage("canvas.navigation.staticArtboards"); },
+};
 function defaultPageArtboard(manifest?: Dynamic, pageId?: Dynamic): Dynamic {
   let pageArtboards: Dynamic = manifest.artboards.filter(
-      (artboard?: Dynamic): Dynamic =>
+      (artboard: Artboard): Dynamic =>
         designPageId(artboard, manifest.pages) === pageId,
     ),
     launchFile: Dynamic =
       manifest.launch?.view === "focused" ? manifest.launch.file : undefined;
   return (
-    pageArtboards.find((artboard?: Dynamic): Dynamic => artboard.file === launchFile) ??
-    pageArtboards.find((artboard?: Dynamic): Dynamic => !artboard.frameless) ??
+    pageArtboards.find((artboard: Artboard): Dynamic => artboard.file === launchFile) ??
+    pageArtboards.find((artboard: Artboard): Dynamic => !artboard.frameless) ??
     pageArtboards[0]
   );
 }
 function phoneCanvasFallbackArtboard(
   manifest?: Dynamic,
-  pageId?: Dynamic,
+  pageId?: string,
   entryFile?: Dynamic,
   laidOut?: Dynamic,
 ): Dynamic {
   let entryArtboard: Dynamic = manifest.artboards.find(
-      (artboard?: Dynamic): Dynamic =>
+      (artboard: Artboard): Dynamic =>
         artboard.file === entryFile &&
         !artboard.frameless &&
         designPageId(artboard, manifest.pages) === pageId,
@@ -44,7 +55,7 @@ function phoneCanvasFallbackArtboard(
   return preferredArtboard?.frameless
     ? (entryArtboard ??
         manifest.artboards.find(
-          (artboard?: Dynamic): Dynamic =>
+          (artboard: Artboard): Dynamic =>
             !artboard.frameless &&
             designPageId(artboard, manifest.pages) === pageId,
         ))
@@ -52,20 +63,20 @@ function phoneCanvasFallbackArtboard(
 }
 function oversizedPhoneCanvasFallbackArtboard(
   manifest?: Dynamic,
-  pageId?: Dynamic,
+  pageId?: string,
   entryFile?: Dynamic,
   areaBudget?: Dynamic,
 ): Dynamic {
   let pageArtboards: Dynamic = manifest.artboards.filter(
-    (artboard?: Dynamic): Dynamic =>
+    (artboard: Artboard): Dynamic =>
       !artboard.frameless &&
       designPageId(artboard, manifest.pages) === pageId,
   );
   if (
-    !pageArtboards.some((artboard?: Dynamic): Dynamic => artboard.w * artboard.h <= areaBudget)
+    !pageArtboards.some((artboard: Artboard): Dynamic => artboard.w * artboard.h <= areaBudget)
   )
     return (
-      pageArtboards.find((artboard?: Dynamic): Dynamic => artboard.file === entryFile) ??
+      pageArtboards.find((artboard: Artboard): Dynamic => artboard.file === entryFile) ??
       pageArtboards[0]
     );
 }
@@ -92,7 +103,7 @@ function initialFocusedArtboard(launchState?: Dynamic): Dynamic {
   let firstArtboardFile: Dynamic =
     (
       manifest.artboards.find(
-        (artboard?: Dynamic): Dynamic => artboard.file === entryFile,
+        (artboard: Artboard): Dynamic => artboard.file === entryFile,
       ) ?? manifest.artboards[0]
     )?.file ?? null;
   return launchState.laidOut
@@ -116,7 +127,7 @@ function parseCanvasPlaceFragment(
   if (matchedPrefix !== undefined) {
     let artboardHash: Dynamic = fragmentHead.slice(matchedPrefix.length),
       matchedArtboard: Dynamic = manifest.artboards.find(
-        (artboard?: Dynamic): Dynamic =>
+        (artboard: Artboard): Dynamic =>
           stableAnchorHash(artboard.file) === artboardHash,
       );
     return matchedArtboard
@@ -133,7 +144,7 @@ function parseCanvasPlaceFragment(
         "",
         ...(manifest.pages ?? []).map((page?: Dynamic): Dynamic => page.id),
       ].find(
-        (pageId?: Dynamic): Dynamic =>
+        (pageId: string): Dynamic =>
           stableAnchorHash(pageId) === pageHash,
       );
     return matchedPageId === undefined
@@ -147,7 +158,7 @@ function parseCanvasPlaceFragment(
 function currentCanvasPlaceFragment(
   selection?: Dynamic,
   focusedFile?: Dynamic,
-  pageId?: Dynamic,
+  pageId?: string,
   playing?: Dynamic,
 ): Dynamic {
   if (focusedFile !== null)
@@ -253,12 +264,12 @@ function prototypeFileFromPlaceFragment(
   return parsed?.kind !== "artboard" ||
     !parsed.play ||
     manifest.artboards.find(
-      (artboard?: Dynamic): Dynamic => artboard.file === parsed.file,
+      (artboard: Artboard): Dynamic => artboard.file === parsed.file,
     )?.frameless === true
     ? null
     : parsed.file;
 }
-function sortArtboardsInReadingOrder(artboards?: Dynamic): Dynamic {
+function sortArtboardsInReadingOrder(artboards: Artboard[]): Dynamic {
   let sortedArtboards: Dynamic = [...artboards].sort(
       (first?: Dynamic, second?: Dynamic): Dynamic =>
         first.y - second.y || first.x - second.x,
@@ -285,16 +296,16 @@ function sortArtboardsInReadingOrder(artboards?: Dynamic): Dynamic {
   );
   return orderedArtboards;
 }
-function groupNavigableArtboards(artboards?: Dynamic): Dynamic {
+function groupNavigableArtboards(artboards: Artboard[]): Dynamic {
   let navigableArtboards: Dynamic = sortArtboardsInReadingOrder(
-    artboards.filter((artboard?: Dynamic): Dynamic => artboard.frameless !== true),
+    artboards.filter((artboard: Artboard): Dynamic => artboard.frameless !== true),
   );
   return {
     prototypes: navigableArtboards.filter(
-      (artboard?: Dynamic): Dynamic => artboard.is_interactive === true,
+      (artboard: Artboard): Dynamic => artboard.is_interactive === true,
     ),
     others: navigableArtboards.filter(
-      (artboard?: Dynamic): Dynamic => artboard.is_interactive !== true,
+      (artboard: Artboard): Dynamic => artboard.is_interactive !== true,
     ),
   };
 }
@@ -318,25 +329,3 @@ export {
   resolveCanvasPlaceAction,
   sortArtboardsInReadingOrder,
 };
-export function installCanvasNavigation(): () => void {
-  return () => {
-    artboardFragmentPrefix = "artboard-";
-    prototypeFragmentPrefix = "play-";
-    canvasPageFragmentPrefix = "page-";
-    artboardPlaceFragment = (file?: Dynamic): Dynamic =>
-      artboardFragmentPrefix + stableAnchorHash(file);
-    prototypePlaceFragment = (file?: Dynamic): Dynamic =>
-      prototypeFragmentPrefix + stableAnchorHash(file);
-    canvasPagePlaceFragment = (pageId?: Dynamic): Dynamic =>
-      canvasPageFragmentPrefix + stableAnchorHash(pageId);
-    artboardPlaybackPlaceFragment = (
-      file?: Dynamic,
-      isPlaying?: Dynamic,
-    ): Dynamic =>
-      isPlaying ? prototypePlaceFragment(file) : artboardPlaceFragment(file);
-    artboardNavigationGroupLabels = {
-      prototypes: "Prototypes",
-      get others() { return uiMessage("canvas.navigation.staticArtboards"); },
-    };
-  };
-}

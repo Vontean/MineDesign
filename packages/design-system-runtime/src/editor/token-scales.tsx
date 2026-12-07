@@ -15,17 +15,33 @@ import { UsageNoteEditor } from "./usage-notes";
 import { groupTokensByName } from "../model/component-inference";
 import { normalizeScalarTokenValue } from "../model/tokens";
 import { toModuleNamespace } from "../module-helpers";
-import { FieldComponents } from "../ui/field";
+import { FieldExports as FieldComponents } from "@minedesign/cds/field/field";
 import { PropertyNumberInput } from "../ui/number-controls";
 import { useTextCommit } from "../ui/text-commit";
-import { TextInput } from "../ui/text-input";
+import { TextInput } from "@minedesign/cds/components/text-input";
+import { designSystemTextInputVariants } from "@minedesign/cds/editor-variants/text-input";
 
-var jsxTokenScales: typeof import("react/jsx-runtime");
-var TOKEN_SCALE_CSS_LENGTH_PATTERN: RegExp;
-var TOKEN_SCALE_SECTION_IDS: Record<Token.ScaleKind, string>;
-var TOKEN_SCALE_VALIDATION_MESSAGES: Record<Token.ScaleKind, string>;
-var TOKEN_SCALE_LABELS: Record<Token.ScaleKind, string>;
-var GROUPABLE_TOKEN_SCALE_KINDS: Set<Token.ScaleKind>;
+const jsxTokenScales: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const TOKEN_SCALE_CSS_LENGTH_PATTERN: RegExp = /^(\d{1,4}(?:\.\d{1,6})?)(px|rem|em|%)$/;
+const TOKEN_SCALE_SECTION_IDS: Record<Token.ScaleKind, string> = {
+  spacing: "spacing",
+  radius: "corners",
+  extra: "family",
+};
+const TOKEN_SCALE_VALIDATION_MESSAGES: Record<Token.ScaleKind, string> = {
+  spacing: "Not a length",
+  radius: "Not a length",
+  extra: "Not a plain CSS value",
+};
+const TOKEN_SCALE_LABELS: Record<Token.ScaleKind, string> = {
+  spacing: "Spacing",
+  radius: "Corner radius",
+  extra: "Tokens",
+};
+const GROUPABLE_TOKEN_SCALE_KINDS: Set<Token.ScaleKind> = new Set(["spacing"]);
 function cssLengthPreviewPixels(cssLength: string): number | null {
   if (cssLength === "0") {
     return 0;
@@ -68,7 +84,7 @@ function PlainTokenValueEditor({
       className={"min-w-0 flex-1"}
       data-testid={"ds-strip-value"}
     >
-      {[<TextInput
+      {[<TextInput {...designSystemTextInputVariants}
           {...value.props}
           className={"font-mono"}
           aria-label={uiMessage("design-system.tokenScales.tokenValue", { subject: String(t.name) })}
@@ -390,28 +406,3 @@ export {
   TokenScaleRow,
   TokenScaleSections,
 };
-export function installEditorTokenScales(): () => void {
-  return () => {
-    jsxTokenScales = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    TOKEN_SCALE_CSS_LENGTH_PATTERN = /^(\d{1,4}(?:\.\d{1,6})?)(px|rem|em|%)$/;
-    TOKEN_SCALE_SECTION_IDS = {
-      spacing: "spacing",
-      radius: "corners",
-      extra: "family",
-    };
-    TOKEN_SCALE_VALIDATION_MESSAGES = {
-      spacing: "Not a length",
-      radius: "Not a length",
-      extra: "Not a plain CSS value",
-    };
-    TOKEN_SCALE_LABELS = {
-      spacing: "Spacing",
-      radius: "Corner radius",
-      extra: "Tokens",
-    };
-    GROUPABLE_TOKEN_SCALE_KINDS = new Set(["spacing"]);
-  };
-}

@@ -1,130 +1,10 @@
-# runtime 迁移记录与模块职责
+# Runtime 模块职责
 
-记录日期：2026-11-15，2026-11-16 更新迁移状态，2026-11-23 更新 Ticket #38 职责拆分结果，R6 同步单画板视图与后续整理点。依据 `node scripts/runtime-deps.mjs <包名>` 生成的依赖地图（输出在 `output/runtime-deps/`，不入库，可随时重新生成）。决策背景见 [规格](specs/runtime-modularization.md)。本文在各迁移批次完成后更新；注册表移除后并入 [ARCHITECTURE.md](../ARCHITECTURE.md)。
-
-## 迁移状态
-
-| 包 | 状态 | 验证 |
-| --- | --- | --- |
-| design-runtime | 注册表已移除，迁移时 610 个文件全部改为 import；注册表的类型定义已删除 | 迁移时 17 个基线场景与迁移前零差异。现行基线为 24 个场景（含设计系统），Ticket #38 各轮均零差异 |
-| design-system-runtime | 注册表已移除，迁移时 218 个文件全部改为 import；注册表遗留的类型桥 `reviewed-runtime-types.ts` 已删除（其 9,000 余行成员表无人读取，仅 3 个类型引用已改为指向真实实现） | 迁移时 6 个基线场景与迁移前零差异；现行基线见上 |
-
-迁移由 `scripts/runtime-to-imports.mjs` 完成，分两步：先把声明提到模块作用域并把读取改为 import，再删除注册表绑定（`--contract`）。被其他文件写入的名称（设计稿 12 个、设计系统 6 个）改为提供方导出的 `set_名称` 函数；取值随界面语言变化的绑定改为 `get_名称()` 访问函数。每个文件仍保留 `installXxx()`，它返回原来的初始化函数，入口按原顺序调用，所以初始化时机没有变化。
-
-反向依赖（下层 import 上层）的现有数量记录在 `tests/runtime-layers.test.mjs`，只能减少。下文"还原代码的结构"与"设计稿 runtime 的数据"描述的是迁移前的状态，保留作为理解迁移方式的参考。
-
-## 还原代码的结构
-
-两个 runtime 的形态相同，来自打包器的延迟模块初始化：
-
-- 每个文件导出一个安装函数。它把本文件的函数和变量绑定到共享注册表，再返回一个初始化函数。
-- 初始化函数通常把真正的模块顶层代码包在一次性初始化回调里。回调开头调用它依赖的其他文件的初始化，这等同于原来的 import 语句。
-- 所以改为 import 是有确定规则的逆变换：回调体回到模块顶层，对其他初始化的调用变成 import，注册表读取变成具名导入。
-
-## 设计稿 runtime 的数据
-
-| 项目 | 数值 | 含义 |
-| --- | --- | --- |
-| 带安装函数的文件 | 610 | 迁移的工作单位 |
-| 绑定 | 8033 | 其中 4266 个没有其他文件读取，迁移后不需要导出 |
-| 函数与类 | 3554 | 可直接导出 |
-| 纯值 | 3479 | 可直接提到模块顶层 |
-| 派生值 | 820 | 初始化时读取其他绑定，迁移后依赖 import 顺序 |
-| 可变值 | 180 | 运行时被重新赋值，需要改成访问函数或保留为可变导出 |
-| 被其他文件直接写入的名称 | 12 | 需要逐个改为显式的写入函数 |
-| 初始化阶段的循环 | 1 组，15 个文件 | 全部在基础控件的菜单与弹层部分 |
-| 全部读取的循环 | 18 组，最大 17 个文件 | 调用阶段的循环对 import 无害 |
-| 不可达文件 | 1 个 | `design-system/install-identifiers.ts` |
-
-## 分层
-
-终局领域地图与依赖规则见 [ARCHITECTURE.md](../ARCHITECTURE.md#编辑器-runtime-的领域地图)，本文不再维护目标分层。迁移期间按目录检查的层级顺序以 `tests/runtime-layers.test.mjs` 为准，尚存的反向 import 数量记录在同一文件，只能减少。
-
-## 迁移批次
-
-| 批次 | 范围 | 文件数（约） | 注意 |
-| --- | --- | --- | --- |
-| 试点 | geometry、find | 10 | 没有初始化循环，绑定少，覆盖函数、纯值、派生值三种情况 |
-| 一 | cds、platform、design-system、preview、根目录 | 170 | 先解开 cds 的 15 文件初始化循环 |
-| 二 | editor/* | 270 | 处理 editor 内的 7 组两文件循环 |
-| 三 | canvas、comments、export、properties、application 及其余 | 160 | 最后处理跨层的 6 文件循环（application、canvas、editor） |
-
-## 关于清理
-
-迁移后确认只有一个文件没有任何模块引用（设计系统安装标识的常量），已删除。被功能开关关闭的模块仍然可达：fast-edit 由启动入口读取，collaboration 由画布与评论的 8 个文件读取。它们不是不可达代码，不能直接删除。清理需要先在读取方移除引用，并用行为基线确认无差异。
-
-## 设计系统 runtime 的数据
-
-218 个带安装函数的文件，4746 个绑定（3085 个没有其他文件读取）。初始化循环 1 组（ui 的 foundation、interactions、overlays）。全部读取的循环最大 44 个文件，跨 editor、files、ui。不可达文件 1 个（`ui/collaborator-tints.ts`）。
-
-分层：ui → model、documents、host、platform、media → editor → files（组合根在 files）。files → editor 有 108 条边，editor → ui 有 102 条边，方向一致；需要消除的反向边是 ui → files 4 条。
-
-## 领域抽离的做法
-
-注册表移除后，按领域把还原代码改写成有类型、有测试的模块。每个模块按同一流程进行：
-
-1. 选定一个领域的纯计算部分（解析、几何、编码），它的输入输出可以脱离界面运行。
-2. 保留旧文件的副本，写出新实现：导出类型描述 interface，局部变量改为有意义的名称，初始化函数里的常量提到模块顶层。
-3. 写一个临时测试，用随机输入（有效值占多数，夹杂无效值）比较新旧实现的输出，要求逐字相同。通过后删除旧副本和临时测试。
-4. 留下少量说明行为的永久测试。
-5. `npx tsc -p tsconfig.json --noEmit` 在改写的非 JSX 文件上零错误；全项目错误数不增加。
-6. 构建后全部基线场景零差异。
-
-已完成：
-
-| 模块 | interface | 说明 |
-| --- | --- | --- |
-| 测距来源解析（`geometry/spacing-source.ts`） | `SpacingNode`、`SpacingPart`、`SpacingSource`、`resolveBetween`、`resolveInside`、`spacingEdits` | 新写的纯函数模块：把一段测距拆成间隔、外边距、内边距、边框与 Auto，按测距线上的顺序排列；各项相加对不上实测距离、隔着其他元素、绝对定位、外边距合并或超过三段时给出原因。画板内的采集与画布的写回共用这份契约 |
-| 画板选择框数据（`canvas/frame-payloads.ts`） | `SelectionChrome`、`ChromeRing`、`ChromeMeasure`、`ChromeGuide`、`ChromePen`、`parseSelectionChromePayload` | 画布扩展 seam。画板内的选择脚本计算元素位置，以画板像素坐标发给画布；选择框、测距、参考线、钢笔路径的叠层只依赖这些类型。新增叠层功能（例如评论卡片）沿用同一通道：选择脚本提供位置，叠层在画板坐标里渲染 |
-| 评论的几何与锚点（`comments/area-geometry.ts`、`object-geometry.ts`、`anchor-codec.tsx`、`labels.ts`） | `CommentRect`、`CommentArea`、`DesignCommentAnchor` 及各锚点类型、`CommentLabelAnchor` | 区域与对象的归一化坐标、锚点字符串的编码与解析、给人看的位置描述。评论的界面控制（`canvas-controller.tsx`）保留宿主绑定、悬停与框选、键盘焦点等共享状态；锚点解析、落点计算、元素矩形测量与模式快捷键见下方模块表 |
-| 画布评论卡片的排布（`comments/card-layout.ts`） | `CardTarget`、`CardSize`、`CardBounds`、`CardLayoutOptions`、`CardPlacement`、`layoutCommentCards` | 新写的纯函数模块，不是改写：给定目标点屏幕坐标、卡片尺寸与可用区域，算出卡片位置与引线端点，保证互不重叠、不盖住目标点、结果确定。卡片组件 `comment-cards.tsx` 只渲染它的结果 |
-| 预览文档的构建材料（`preview/html-scanner.ts`、`css-rewriting.ts`、`asset-rewriting.ts`、`dependency-graph.ts`、`module-cache.ts`、`blob-paths.ts`、`project-root.ts`）与画板聚焦、预览导航（`canvas/focus.ts`、`canvas/preview-navigation.ts`） | 各文件导出的扫描结果、路径与依赖图类型 | HTML 标签扫描、CSS 与资源路径改写、组件依赖图、模块缓存。预览文档的组装与执行（`build-document.ts`、`evaluation.ts`、`dependency-injection.ts`、`runtime-loading.ts`）和画布导航（`canvas/navigation.ts`）尚未改写 |
-| 组件属性与 Tweaks 的数据（`editor/components/props.ts`、`prop-validation.ts`、`inferred-metadata.ts`、`imports.ts`、`text-edits.ts`、`detach.ts`） | `PropMetadata`、`PropMetadataMap`、`PropOption`、`ComponentImport`、`ComponentTextOption`、`DetachResult` 等 | data-props 的解析与校验、默认值与编辑结果的规整、组件导入的解析、可编辑文字的收集、实例分离的判断。Tweaks 面板的界面（`canvas/artboard-tweaks.tsx`）与预览传值（`use-dc-props.ts`）尚未改写 |
-| 撤销历史（`editor/undo/history.ts`、`editor/undo/elements.ts`、`canvas/manifest-history.ts`） | `UndoEntry`、`UndoHistoryState`、`CanvasManifest`、`CanvasHistoryStep`（25 种步骤） | 元素与属性编辑的撤销栈、画板与页面等清单级操作的撤销与重做。改写时用随机操作序列同时驱动新旧实现，逐步比较返回值与状态 |
-| 导出的纯计算（`export/paper-and-scale.ts`、`stored-zip.ts`、`warnings.ts`、`outcomes.ts`，`export/pdf/` 下的 `winansi.ts`、`text-encoding.ts`、`jpeg.ts`、`outline.ts`、`link-annotations.ts`、`figure-operators.ts`） | `PrintableArtboard`、`ExportReport`、`JpegInfo`、`PdfOutline`、`PdfLinkAnnotations` 等 | 纸张与缩放、zip 打包、导出结果与警告、PDF 的文字编码、书签、链接与图形操作符。页面捕获、PDF 文档组装与独立 HTML 的生成尚未改写 |
-| 设计系统的 token、文档与合并（`design-system-runtime` 的 `model/tokens.ts`、`model/record-codec.ts`、`editor/markdown-parser.ts`、`editor/markdown-autoformat.ts`、`editor/color-contrast-pairs.ts`、`editor/css-length-input.ts`、`editor/files-merge.ts`、`files/token-merge.ts`、`files/data-uri.ts`） | 沿用 `contracts/` 中已有的类型 | token 的解析、序列化与 CSS 生成、说明文档的 Markdown 解析与自动格式、对比度配对推断、文件与 token 的三方合并。这个包原本已有类型，改写的是机器变量名与初始化方式，并补上测试 |
-
-## 巨型组件的处理
-
-界面组件不能像纯计算那样用随机输入对比，所以用机械变换加基线场景。
-
-- `scripts/hoist-closures.mjs` 把巨型函数里 60 行以上的内部函数提到模块作用域。原位置留下转发函数，传入按需取值的依赖对象；提出去的函数每次用到外层变量时才读取，时机与原闭包相同。
-- `scripts/split-functions.mjs` 把提出来的函数按领域移到子目录的独立文件，并补齐两边的 import。
-- 函数名、说明与领域由阅读源码后给出，记录在各函数的注释里。
-
-| 组件 | R4 变换前 | R4 变换后 | R4 提出的函数 |
-| --- | --- | --- | --- |
-| 画布主组件 `DesignCanvas`（`canvas/design-canvas.tsx`） | 一个约 22300 行的函数 | 主组件约 8400 行；`canvas/design-canvas/` 下 17 个领域文件 | 75 个：拖动 9、画板 10、选择 9、画布图形 8、剪贴板 8、导出 7、撤销重做 4 等 |
-| 编辑会话 `DesignEditorSession`（`editor/session.tsx`） | 一个约 10300 行的函数 | 文件约 5600 行；`editor/session/` 下新增 9 个领域文件 | 31 个：排列与编组 7、画板内手势 6、插入 5、属性 4、剪贴板 3 等。另有 2 个依赖 50 个以上外层变量的函数没有提出 |
-| 画布交互层 `CanvasInteractionLayer`（`canvas/interaction-layer.tsx`） | 一个约 7800 行的函数 | 文件约 4700 行；`canvas/interaction-layer/` 下 9 个领域文件 | 21 个：拖动 4、渲染 4、按下 3、缩放 3 等。1 个依赖 164 个外层变量的函数（主要是界面）没有提出；1 个给文件级变量赋值的函数留在原文件 |
-
-提出去的函数第一个参数列出它依赖的外层变量。R4 时这些变量和函数内部仍是机器名，此后已按 Ticket #38 全部改为业务名。
-
-Ticket #38（2026-11-23）把入口里的完整职责继续收进领域模块，入口只保留状态声明、跨职责编排与界面：
-
-| 入口 | 当前规模 | 子目录模块 |
-| --- | --- | --- |
-| `canvas/design-canvas.tsx` | 约 4300 行 | `canvas/design-canvas/` 下 56 个，共享值经 `shared.ts`、`messages.ts`，子模块不反向导入入口 |
-| `editor/session.tsx` | 约 4600 行 | `editor/session/` 下 26 个，含消息路由、键盘、收尾、选区持有与写入动作 |
-| `canvas/interaction-layer.tsx` | 入口函数 2578 行（R6） | `canvas/interaction-layer/` 下 19 个，含拖动、槽位派生、槽位视图和槽位事件 |
-| `platform/files-design-document.ts` | 约 2200 行 | 冲突处理在 `platform/board-clash.ts` |
-| 设计系统 `files/design-system-document.ts` | 约 1500 行 | 热重载恢复、文件冲突、撤销栈、生成文件所有权、再生成与 README 各自成模块 |
-| 设计系统 `files/ui/design-system-app.tsx` | 约 2700 行 | token 对话框与编辑、导入队列、欢迎面板、释放存储各自成模块 |
-
-两个运行时的编号机器名与 `_N` 数字后缀名已清理，只被赋值、无人读取的死绑定已删除（`Math.SQRT1_2` 是标准常量）。设计稿运行时仍大量使用 `Dynamic` 类型，类型化是独立的后续工作。
-
-已知的后续整理点
-
-- `canvas/design-canvas/drop.tsx` 的图片和视频放置都要查找目标画板、检查播放状态，并在写入前计算落点。可提取共用步骤，保留图片密度与占位、视频上传与画板就绪检查的各自规则。
-- `editor/session/property-edits.ts` 的单个与批量属性编辑重复检查选区、校验属性并写入模型。单个编辑还有清空链接时解包的路径，整理时需保留这项行为。
-- `editor/session/text-edit.tsx` 的 `commitFinishedTextEdit` 仍负责普通元素文字、组件属性和脚本字符串三种写回。
-- 设计系统入口 `files/ui/design-system-app.tsx` 仍有约 2700 行，集中编排各章节、导入和界面操作。
-
-## 画布、画板与 iframe 内编辑器
+本文列出设计稿运行时中画布、画板容器与画板 iframe 内编辑器的模块职责。路径相对 `packages/design-runtime/src/`；同一格里省略目录的文件与前一个文件同目录。领域归属、分层与依赖方向见 [ARCHITECTURE.md](../ARCHITECTURE.md#编辑器-runtime-的领域地图)。
 
 | 运行位置 | 模块 | 职责 |
 | --- | --- | --- |
-| 画布编辑器 | `canvas/page-operations.ts` | 分配新页面的 ID 和名称，生成更新后的清单与撤销步骤。 |
+| 画布编辑器 | `canvas/page-operations.ts` | 分配新页面的 ID 和名称，生成更新后的清单与撤销步骤；记录删除页面前的对象快照，并在撤销时恢复页面。 |
 | 画布编辑器 | `canvas/design-canvas/page-menu.ts`、`page-navigation.ts` | 管理页面菜单的焦点和 Escape 关闭入口。切页、跨页聚焦、旧选区清除和落点选择由导航模块协调。新页就绪后放置首张画板并按需调整镜头。 |
 | 画布编辑器 | `canvas/design-canvas/pages.tsx` | 渲染页面菜单，处理创建、重命名和删除页面，确认删除范围并恢复菜单焦点。 |
 | 画布编辑器 | `canvas/empty-notice.tsx` | 根据页面内容和编辑状态显示空画布提示及创建状态播报。 |
@@ -191,7 +71,7 @@ Ticket #38（2026-11-23）把入口里的完整职责继续收进领域模块，
 | 画布编辑器 | `canvas/design-canvas/inspector-actions.ts` | 将属性改动和拖动手势转发给选中的画板，提供文字、链接、裁剪与素材替换入口。 |
 | 画布编辑器 | `canvas/design-canvas/inspector-media.ts` | 处理属性面板的图片与视频替换，校验文件和目标并上传素材。 |
 | 画布编辑器 | `canvas/design-canvas/annotation-commands.ts` | 创建、复制与删除画布注释和形状，处理页面归属、选择与撤销记录。 |
-| 画布编辑器 | `canvas/design-canvas/manifest-history-session.ts`、`history.tsx` | 维护作品级撤销栈，核对画板的编辑深度，合并连续操作，并应用页面、画板和批注的清单变更。 |
+| 画布编辑器 | `canvas/design-canvas/manifest-history-session.ts`、`history.tsx` | 由 `ManifestHistoryStacks` 保管作品级撤销栈，核对画板的编辑深度，合并连续操作，并应用页面、画板和批注的清单变更。 |
 | 画布编辑器 | `canvas/design-canvas/session-history.ts` | 协调属性面板和画板的撤销与重做，承接画板历史的推入、撤回、应用与挤出事务。保存离开画板时的编辑历史，跨页撤销时载入对应画板，合并过期历史提醒。 |
 | 画布编辑器 | `canvas/design-canvas/save.ts` | 登记待保存会话，协调保存与自动重试，处理退出时的写回和下次打开作品的视图。 |
 | 画布编辑器 | `canvas/design-canvas/external-paste.ts` 及同名前缀模块 | 外部剪贴板粘贴统一管理并发、退出取消和等待清理。分别处理说明与图片、画板信任确认、资源传输、文件和清单写入、历史及结果提示。 |
@@ -268,25 +148,4 @@ Ticket #38（2026-11-23）把入口里的完整职责继续收进领域模块，
 | 画板 iframe | `scripts/editor-picker/source-drag-start.ts` | 校验拖动对象能否起拖，记录原布局，收集编组成员并建立拖拽预览。 |
 | 画板 iframe | `scripts/editor-picker/source-drag-motion.ts`、`source-drag-release.ts` | 根据指针更新源画板的拖拽预览，处理离开、暂挂、返回、结束与取消。 |
 
-`scripts/editor-picker.ts` 继续作为注入入口，构建把其依赖打入同一份脚本。画布和画板继续调用现有的 picker 接口。画布组合页面导航、选择与聚焦，并调度导出格式。画板容器编排编辑会话，并将 iframe 消息和实时预览更新交给各自模块。iframe 注入入口仍管理选区状态和工具切换。元素查询、命中后的选择规则、拖拽各阶段、变形及端点编辑由相应模块负责。
-
-## 可读化（R5）
-
-R0–R4 让依赖可见、拆开了巨型函数，但代码内部仍是机器名与被擦除的类型。R5 的目标是两个 runtime 的全部局部名字都有意义，类型在把握充分的地方补齐。
-
-做法：
-
-- 改名只用 `scripts/rename-bindings.mjs`：按作用域改名，导出名与导入名保持不变，冲突时拒绝。
-- 纯改名用 `scripts/check-equivalence.mjs` 检查 α 等价：去掉类型、统一局部名后比较编译结果。结构调整与跨文件接口改名由负责人统一构建，并按涉及的流程对照浏览器基线。
-- 待改名的绑定由 `scripts/readability-batches.mjs` 分成批次（output/readability-batches.json），每批约 800 个绑定，交给执行者按 [readability-batch.md](readability-batch.md) 完成。
-- 进度用 `node scripts/readability.mjs` 查看。
-
-阶段：
-
-| 阶段 | 内容 | 状态 |
-| --- | --- | --- |
-| 机械简化 | 去掉打包器留下的 `(0, f)(…)` 写法，共 11957 处 | 完成 |
-| 局部改名 | 32308 个机器名的局部绑定，45 批 | 两个运行时的原脚本编号统计已归零 |
-| 跨文件改名 | 导出的机器名（`PlatformFileContentConstant_17` 一类）与依赖对象的属性名（`deps.value153`），需要同时改提供方与全部使用方 | 已同步内部调用，清除确认无消费者的编号别名。本地化参数和内部消息键一起改名，保留渲染文案、作品格式与宿主协议 |
-| 误导性名字 | 核对统计脚本未覆盖的变量，例如将实际用于矩阵的 `innerHTML` 变量改为矩阵名称 | 已整理 picker 选区、变换矩阵和指针状态的部分绑定，其他职责继续按源码核对 |
-| 初始化方式 | 核对 `installXxx()` 的依赖与副作用，能在模块加载时确定的值可直接声明 | 缩略图属性和拖动参数改为常量，移除对应的初始化及编辑会话空安装函数。命名空间缓存、动态 require、提交队列与窗口监听继续遵循运行时安装顺序 |
+`scripts/editor-picker.ts` 是注入入口，构建时把其依赖打入同一份脚本，画布和画板通过 picker 接口调用它。画布组合页面导航、选择与聚焦，并调度导出格式。画板容器编排编辑会话，把 iframe 消息和实时预览更新交给各自模块。iframe 注入入口管理选区状态和工具切换；元素查询、命中后的选择规则、拖拽各阶段、变形及端点编辑由相应模块负责。

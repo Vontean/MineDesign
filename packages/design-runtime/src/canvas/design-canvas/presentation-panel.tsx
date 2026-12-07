@@ -1,16 +1,18 @@
 import { uiMessage } from "@minedesign/contracts/ui-messages";
-import { cn } from "../../cds/theme/class-names";
+import { cn } from "@minedesign/cds/theme/class-names";
 import { PanelShell } from "../../editor/chrome/panel-shell";
 import { ChromeScrollbarLabel, FloatingScrollbar } from "../../editor/chrome/scrollbar";
 import { reactChromeTheme as React } from "../../editor/chrome/theme";
 import { DesignPropertiesSidebar } from "../../editor/properties-panel";
 import { CdsIsland } from "../../platform/cds-island";
-import type { Dynamic } from "../../runtime-types";
 import { useUiLocale } from "../../ui-locale";
 import { DeviceChromePanel, type PresentationDevice } from "./device-chrome-controls";
 import { DesignNoteEditor } from "./design-notes-panel";
 
 export type PresentationPanelTab = "device" | "notes";
+
+/** 面板里展示的设计说明；其余字段由说明编辑器自行读取。 */
+type PresentationNote = { id: string; [key: string]: unknown };
 
 /**
  * 全屏演示模式下的右侧双标签面板：
@@ -31,7 +33,7 @@ export function FullscreenPresentationPanel({
   tab: PresentationPanelTab;
   onTabChange: (tab: PresentationPanelTab) => void;
   device: PresentationDevice;
-  notes: Dynamic[];
+  notes: readonly PresentationNote[];
   editable: boolean;
   onEditNoteText: (id: string, text: string) => void;
   onSaveNoteCopy: (id: string, text: string) => void;
@@ -84,7 +86,7 @@ export function FullscreenPresentationPanel({
               >
                 {notes.length > 0 ? (
                   <div className="mdn-presentation-notes-list">
-                    {notes.map((note: Dynamic) => (
+                    {notes.map((note) => (
                       <DesignNoteEditor
                         key={note.id}
                         note={note}

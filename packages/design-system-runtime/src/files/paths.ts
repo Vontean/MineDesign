@@ -9,51 +9,190 @@ import type {
   PathCheckException,
   PathCheckErrorConstructor,
   JsonFileState,
+  FilesReadPort,
 } from "../contracts/files-core";
 import type * as Files from "../contracts";
 import { encodeFileUtf8, sha256 } from "../editor/index-file-store";
 import { isPublishableFilePath } from "./migration-engine";
 
-var PROJECT_INDEX_PATHS: Record<"design" | "slides" | "designSystem", string>;
-var LEGACY_PROJECT_INDEX_PATHS: { designSystem: string };
-var PROJECT_FILE_PREFIX: string;
-var MIGRATION_MANIFEST_PATH: string;
-var RESERVED_PROJECT_FILES_BY_TYPE: Record<FileArtifactType, string[]>;
-var PUBLIC_PROJECT_FILES_BY_TYPE: Partial<Record<FileArtifactType, string[]>>;
-var isReservedProjectFile: (type: FileArtifactType, path: string) => boolean;
-var isPrivateProjectFile: (type: FileArtifactType, path: string) => boolean;
-var isRuntimeInternalFilePath: (path: string) => boolean;
-var isProjectIndexFilePath: (path: string) => boolean;
-var MAX_FILE_BATCH_ENTRIES: number;
-var MAX_FILE_PATH_UTF8_BYTES: number;
-var MAX_FILE_PUBLISH_ENCODED_BYTES: number;
-var DEFAULT_FILE_VERSION_CAPS: FileVersionCaps;
-var MAX_FILE_BATCH_ENCODED_BYTES: number;
-var FILE_MIME_TYPES_BY_EXTENSION: Map<string, string>;
-var FILE_ALLOWED_MIME_TYPES: Set<string>;
-var FILE_BINARY_MIME_TYPES: Set<string>;
-var TEXT_FILE_MIME_TYPES: Set<string>;
-var UNICODE_REPLACEMENT_CHARACTER: string;
-var FILE_UNPAIRED_SURROGATE_PATTERN: RegExp;
-var textContainsInvalidUnicode: (text: string) => boolean;
-var filePublishRejectionReason: (
+const PROJECT_INDEX_PATHS: Record<"design" | "slides" | "designSystem", string> = {
+  design: "project/canvas.json",
+  slides: "project/deck.json",
+  designSystem: "project/design-system.json",
+};
+const LEGACY_PROJECT_INDEX_PATHS: { designSystem: string } = {
+  designSystem: "design-system.json",
+};
+const PROJECT_FILE_PREFIX: string = "project/";
+const MIGRATION_MANIFEST_PATH: string = "project/migration.json";
+const RESERVED_PROJECT_FILES_BY_TYPE: Record<FileArtifactType, string[]> = {
+  design: ["canvas.json", "migration.json"],
+  slides: ["deck.json", "migration.json", "store-meta.json"],
+  design_system: [
+    "design-system.json",
+    "migration.json",
+    "design-system.before-files.json",
+    "publish-progress.json",
+    "migration-map.json",
+  ],
+  migrated_design: ["compat.json", "publish-progress.json"],
+};
+const PUBLIC_PROJECT_FILES_BY_TYPE: Partial<Record<FileArtifactType, string[]>> = {
+  slides: ["store-meta.json"],
+};
+const isReservedProjectFile: (type: FileArtifactType, path: string) => boolean = (fileType: FileArtifactType, filePath: string) =>
+  filePath.startsWith("project/") &&
+  RESERVED_PROJECT_FILES_BY_TYPE[fileType].includes(filePath.slice(8));
+const isPrivateProjectFile: (type: FileArtifactType, path: string) => boolean = (fileType: FileArtifactType, filePath: string) =>
+  isReservedProjectFile(fileType, filePath) &&
+  !(PUBLIC_PROJECT_FILES_BY_TYPE[fileType] ?? []).includes(filePath.slice(8));
+const isRuntimeInternalFilePath: (path: string) => boolean = (filePath: string) =>
+  filePath === "index.html" ||
+  filePath === "SKILL.md" ||
+  filePath.startsWith("artifact-type/");
+const isProjectIndexFilePath: (path: string) => boolean = (filePath: string) =>
+  filePath === PROJECT_INDEX_PATHS.design ||
+  filePath === PROJECT_INDEX_PATHS.slides ||
+  filePath === PROJECT_INDEX_PATHS.designSystem ||
+  filePath === LEGACY_PROJECT_INDEX_PATHS.designSystem;
+const MAX_FILE_BATCH_ENTRIES: number = 256;
+const MAX_FILE_PATH_UTF8_BYTES: number = 512;
+const MAX_FILE_PUBLISH_ENCODED_BYTES: number = 16777216;
+const DEFAULT_FILE_VERSION_CAPS: FileVersionCaps = {
+  files: 512,
+  bytes: 268435456,
+};
+const MAX_FILE_BATCH_ENCODED_BYTES: number = 15728640;
+const FILE_MIME_TYPES_BY_EXTENSION: Map<string, string> = new Map([
+  ["html", "text/html"],
+  ["htm", "text/html"],
+  ["css", "text/css"],
+  ["js", "text/javascript"],
+  ["mjs", "text/javascript"],
+  ["json", "application/json"],
+  ["webmanifest", "application/manifest+json"],
+  ["txt", "text/plain"],
+  ["md", "text/markdown"],
+  ["xml", "application/xml"],
+  ["svg", "image/svg+xml"],
+  ["png", "image/png"],
+  ["jpg", "image/jpeg"],
+  ["jpeg", "image/jpeg"],
+  ["gif", "image/gif"],
+  ["webp", "image/webp"],
+  ["avif", "image/avif"],
+  ["ico", "image/x-icon"],
+  ["woff", "font/woff"],
+  ["woff2", "font/woff2"],
+  ["ttf", "font/ttf"],
+  ["otf", "font/otf"],
+  ["mp3", "audio/mpeg"],
+  ["wav", "audio/wav"],
+  ["mp4", "video/mp4"],
+  ["webm", "video/webm"],
+  ["pdf", "application/pdf"],
+  ["wasm", "application/wasm"],
+]);
+const FILE_ALLOWED_MIME_TYPES: Set<string> = new Set([
+  "text/html",
+  "text/css",
+  "text/plain",
+  "text/markdown",
+  "text/csv",
+  "text/javascript",
+  "application/javascript",
+  "application/json",
+  "application/manifest+json",
+  "application/xml",
+  "text/xml",
+  "application/wasm",
+  "image/svg+xml",
+  "image/png",
+  "image/jpeg",
+  "image/gif",
+  "image/webp",
+  "image/avif",
+  "image/x-icon",
+  "image/vnd.microsoft.icon",
+  "font/woff",
+  "font/woff2",
+  "font/ttf",
+  "font/otf",
+  "application/font-woff",
+  "application/font-woff2",
+  "audio/mpeg",
+  "audio/ogg",
+  "audio/wav",
+  "audio/webm",
+  "video/mp4",
+  "video/webm",
+  "video/ogg",
+  "application/pdf",
+  "application/zip+dotlottie",
+]);
+const FILE_BINARY_MIME_TYPES: Set<string> = new Set([
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "application/zip",
+  "application/x-figma",
+]);
+const TEXT_FILE_MIME_TYPES: Set<string> = new Set([
+  "text/html",
+  "text/ldx",
+  "text/css",
+  "text/plain",
+  "text/markdown",
+  "text/csv",
+  "text/javascript",
+  "application/javascript",
+  "application/json",
+  "application/manifest+json",
+  "application/xml",
+  "text/xml",
+  "image/svg+xml",
+]);
+const UNICODE_REPLACEMENT_CHARACTER: string = String.fromCharCode(65533);
+const FILE_UNPAIRED_SURROGATE_PATTERN: RegExp = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+const textContainsInvalidUnicode: (text: string) => boolean = (text: string) =>
+  text.includes(UNICODE_REPLACEMENT_CHARACTER) ||
+  FILE_UNPAIRED_SURROGATE_PATTERN.test(text);
+const filePublishRejectionReason: (
   path: string,
   input: Files.FilePublishInput,
-) => string | undefined;
-var isHtmlFilePath: (path: string) => boolean;
-var FRAME_RUNTIME_BLOCK_START: string;
-var FRAME_RUNTIME_BLOCK_END: string;
-var filePublishContent: (
+) => string | undefined = (
+  filePath: string,
+  fileContent: Files.FilePublishInput,
+) => filePublishRejection(filePath, fileContent)?.why;
+const isHtmlFilePath: (path: string) => boolean = (filePath: string) => /\.html?$/i.test(filePath);
+const FRAME_RUNTIME_BLOCK_START: string = "<\!-- frame-runtime -->";
+const FRAME_RUNTIME_BLOCK_END: string = "<\!-- /frame-runtime -->";
+const filePublishContent: (
   input: Exclude<Files.FilePublishInput, null>,
-) => Files.FileContents;
-var encodeFileUrlPath: (path: string) => string;
-var PathCheckError: PathCheckErrorConstructor;
-var PATH_CONTROL_CHARACTER_PATTERN: RegExp;
-var PATH_RESERVED_CHARACTER_PATTERN: RegExp;
-var FILE_FETCH_RETRY_DELAYS_MS: number[];
+) => Files.FileContents = (fileContent: Exclude<Files.FilePublishInput, null>) =>
+  typeof fileContent === "object" &&
+  !(typeof Blob !== "undefined" && fileContent instanceof Blob)
+    ? (fileContent as NormalizedFilePublishInput).content
+    : fileContent;
+const encodeFileUrlPath: (path: string) => string = (filePath: string) =>
+  filePath.split("/").map(encodeURIComponent).join("/");
+const PathCheckError: PathCheckErrorConstructor = class PathCheckError extends Error {
+  declare name: string;
+  code: PathCheckException["code"];
+  subject: string;
+  constructor(errorCode: PathCheckException["code"], subject: string) {
+    super(errorCode + ": " + JSON.stringify(subject));
+    this.code = errorCode;
+    this.subject = subject;
+    this.name = "PathCheckError";
+  }
+};
+const PATH_CONTROL_CHARACTER_PATTERN: RegExp = /[\u0000-\u001f\u007f]/;
+const PATH_RESERVED_CHARACTER_PATTERN: RegExp = /[%;:]/;
+const FILE_FETCH_RETRY_DELAYS_MS: number[] = [50, 100, 200, 400, 800];
 function fileListingIsNarrowed(
   listing: Files.FileListing,
-  port: Files.BrowserFilesPort,
+  port: FilesReadPort,
 ) {
   return listing.narrowed ?? port.narrowed === true;
 }
@@ -473,7 +612,7 @@ function isRetryableFileReadAccessError(error: unknown) {
   return status === 401 || status === 403 || status === 404;
 }
 async function listWritableFiles(
-  port: Files.BrowserFilesPort,
+  port: FilesReadPort,
 ): Promise<Files.FileListing> {
   if (
     port.mayWrite === true &&
@@ -517,7 +656,7 @@ async function retryFileRead<Result>(
   }
 }
 async function readJsonFileState(
-  files: Files.BrowserFilesPort,
+  files: FilesReadPort,
   path: string,
   timers?: Pick<Files.FilesTimers, "setTimeout">,
 ): Promise<JsonFileState> {
@@ -661,178 +800,3 @@ export {
   validateFilePublishBatch,
   validateProjectFilePrefix,
 };
-export function installFilesPaths(): () => void {
-  return () => {
-    PROJECT_INDEX_PATHS = {
-      design: "project/canvas.json",
-      slides: "project/deck.json",
-      designSystem: "project/design-system.json",
-    };
-    LEGACY_PROJECT_INDEX_PATHS = {
-      designSystem: "design-system.json",
-    };
-    PROJECT_FILE_PREFIX = "project/";
-    MIGRATION_MANIFEST_PATH = "project/migration.json";
-    RESERVED_PROJECT_FILES_BY_TYPE = {
-      design: ["canvas.json", "migration.json"],
-      slides: ["deck.json", "migration.json", "store-meta.json"],
-      design_system: [
-        "design-system.json",
-        "migration.json",
-        "design-system.before-files.json",
-        "publish-progress.json",
-        "migration-map.json",
-      ],
-      migrated_design: ["compat.json", "publish-progress.json"],
-    };
-    PUBLIC_PROJECT_FILES_BY_TYPE = {
-      slides: ["store-meta.json"],
-    };
-    isReservedProjectFile = (fileType: FileArtifactType, filePath: string) =>
-      filePath.startsWith("project/") &&
-      RESERVED_PROJECT_FILES_BY_TYPE[fileType].includes(filePath.slice(8));
-    isPrivateProjectFile = (fileType: FileArtifactType, filePath: string) =>
-      isReservedProjectFile(fileType, filePath) &&
-      !(PUBLIC_PROJECT_FILES_BY_TYPE[fileType] ?? []).includes(filePath.slice(8));
-    isRuntimeInternalFilePath = (filePath: string) =>
-      filePath === "index.html" ||
-      filePath === "SKILL.md" ||
-      filePath.startsWith("artifact-type/");
-    isProjectIndexFilePath = (filePath: string) =>
-      filePath === PROJECT_INDEX_PATHS.design ||
-      filePath === PROJECT_INDEX_PATHS.slides ||
-      filePath === PROJECT_INDEX_PATHS.designSystem ||
-      filePath === LEGACY_PROJECT_INDEX_PATHS.designSystem;
-    MAX_FILE_BATCH_ENTRIES = 256;
-    MAX_FILE_PATH_UTF8_BYTES = 512;
-    MAX_FILE_PUBLISH_ENCODED_BYTES = 16777216;
-    DEFAULT_FILE_VERSION_CAPS = {
-      files: 512,
-      bytes: 268435456,
-    };
-    MAX_FILE_BATCH_ENCODED_BYTES = 15728640;
-    FILE_MIME_TYPES_BY_EXTENSION = new Map([
-      ["html", "text/html"],
-      ["htm", "text/html"],
-      ["css", "text/css"],
-      ["js", "text/javascript"],
-      ["mjs", "text/javascript"],
-      ["json", "application/json"],
-      ["webmanifest", "application/manifest+json"],
-      ["txt", "text/plain"],
-      ["md", "text/markdown"],
-      ["xml", "application/xml"],
-      ["svg", "image/svg+xml"],
-      ["png", "image/png"],
-      ["jpg", "image/jpeg"],
-      ["jpeg", "image/jpeg"],
-      ["gif", "image/gif"],
-      ["webp", "image/webp"],
-      ["avif", "image/avif"],
-      ["ico", "image/x-icon"],
-      ["woff", "font/woff"],
-      ["woff2", "font/woff2"],
-      ["ttf", "font/ttf"],
-      ["otf", "font/otf"],
-      ["mp3", "audio/mpeg"],
-      ["wav", "audio/wav"],
-      ["mp4", "video/mp4"],
-      ["webm", "video/webm"],
-      ["pdf", "application/pdf"],
-      ["wasm", "application/wasm"],
-    ]);
-    FILE_ALLOWED_MIME_TYPES = new Set([
-      "text/html",
-      "text/css",
-      "text/plain",
-      "text/markdown",
-      "text/csv",
-      "text/javascript",
-      "application/javascript",
-      "application/json",
-      "application/manifest+json",
-      "application/xml",
-      "text/xml",
-      "application/wasm",
-      "image/svg+xml",
-      "image/png",
-      "image/jpeg",
-      "image/gif",
-      "image/webp",
-      "image/avif",
-      "image/x-icon",
-      "image/vnd.microsoft.icon",
-      "font/woff",
-      "font/woff2",
-      "font/ttf",
-      "font/otf",
-      "application/font-woff",
-      "application/font-woff2",
-      "audio/mpeg",
-      "audio/ogg",
-      "audio/wav",
-      "audio/webm",
-      "video/mp4",
-      "video/webm",
-      "video/ogg",
-      "application/pdf",
-      "application/zip+dotlottie",
-    ]);
-    FILE_BINARY_MIME_TYPES = new Set([
-      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-      "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      "application/zip",
-      "application/x-figma",
-    ]);
-    TEXT_FILE_MIME_TYPES = new Set([
-      "text/html",
-      "text/ldx",
-      "text/css",
-      "text/plain",
-      "text/markdown",
-      "text/csv",
-      "text/javascript",
-      "application/javascript",
-      "application/json",
-      "application/manifest+json",
-      "application/xml",
-      "text/xml",
-      "image/svg+xml",
-    ]);
-    UNICODE_REPLACEMENT_CHARACTER = String.fromCharCode(65533);
-    FILE_UNPAIRED_SURROGATE_PATTERN =
-      /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
-    textContainsInvalidUnicode = (text: string) =>
-      text.includes(UNICODE_REPLACEMENT_CHARACTER) ||
-      FILE_UNPAIRED_SURROGATE_PATTERN.test(text);
-    filePublishRejectionReason = (
-      filePath: string,
-      fileContent: Files.FilePublishInput,
-    ) => filePublishRejection(filePath, fileContent)?.why;
-    isHtmlFilePath = (filePath: string) => /\.html?$/i.test(filePath);
-    FRAME_RUNTIME_BLOCK_START = "<\!-- frame-runtime -->";
-    FRAME_RUNTIME_BLOCK_END = "<\!-- /frame-runtime -->";
-    filePublishContent = (fileContent: Exclude<Files.FilePublishInput, null>) =>
-      typeof fileContent === "object" &&
-      !(typeof Blob !== "undefined" && fileContent instanceof Blob)
-        ? (fileContent as NormalizedFilePublishInput).content
-        : fileContent;
-    encodeFileUrlPath = (filePath: string) =>
-      filePath.split("/").map(encodeURIComponent).join("/");
-    PathCheckError = class PathCheckError extends Error {
-      declare name: string;
-      code: PathCheckException["code"];
-      subject: string;
-      constructor(errorCode: PathCheckException["code"], subject: string) {
-        super(errorCode + ": " + JSON.stringify(subject));
-        this.code = errorCode;
-        this.subject = subject;
-        this.name = "PathCheckError";
-      }
-    };
-    PATH_CONTROL_CHARACTER_PATTERN = /[\u0000-\u001f\u007f]/;
-    PATH_RESERVED_CHARACTER_PATTERN = /[%;:]/;
-    FILE_FETCH_RETRY_DELAYS_MS = [50, 100, 200, 400, 800];
-  };
-}

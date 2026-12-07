@@ -4,10 +4,10 @@ import { uiMessage } from '@minedesign/contracts/ui-messages';
 import {
   type Dynamic,
 } from "../../runtime-types";
-import { TextInput } from "../../cds/components/text-input";
+import { TextInput } from "@minedesign/cds/components/text-input";
 import { reactKeyboardEditActions } from "../keyboard/edit-actions";
 
-var OutlineRenameLimit: Dynamic;
+const OutlineRenameLimit: Dynamic = 3e3;
 function OutlineRenameInput({
   label: label,
   onDone: onDone,
@@ -62,8 +62,3 @@ export {
   OutlineRenameInput,
   OutlineRenameLimit,
 };
-export function installEditorOutlineRename(): () => void {
-  return () => {
-    OutlineRenameLimit = 3e3;
-  };
-}

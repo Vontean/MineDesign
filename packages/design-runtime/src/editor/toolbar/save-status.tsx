@@ -5,8 +5,8 @@ import {
   type Dynamic,
 } from "../../runtime-types";
 import { reactCanvasMeasurements } from "../../canvas/measurements";
-import { Icon } from "../../cds/components/icon";
-import { Tooltip } from "../../cds/tooltip/tooltip";
+import { Icon } from "@minedesign/cds/components/icon";
+import { Tooltip } from "@minedesign/cds/tooltip/tooltip";
 import { hostDrawsReadOnly, hostDrawsSave, hostHandlesRetry, subscribeHostChrome } from "../../platform/frame-host-bridge";
 
 function ToolbarSaveStatus({ state: state }: Dynamic): Dynamic {
@@ -162,6 +162,3 @@ export {
   ToolbarSaveStatus,
   ToolbarSyncStatus,
 };
-export function installEditorToolbarSaveStatus(): () => void {
-  return () => {};
-}

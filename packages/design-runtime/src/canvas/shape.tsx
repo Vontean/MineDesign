@@ -8,7 +8,7 @@ import { annotationColor, annotationCssStyle, annotationEffectsCss, annotationFi
 import { beginArtboardResize } from "./artboard-resize";
 import { scheduleImageDecode, watchPointerRelease } from "./image-decode-scheduler";
 import { useViewportStore, ViewportScale } from "./viewport-store";
-import { SelectionPoints, SelectionRing } from "../cds/components/selection-ring";
+import { SelectionPoints, SelectionRing } from "@minedesign/cds/components/selection-ring";
 import { initializeNpm_usehooks_ts_p0, load_react, load_react_dom } from "../dependencies";
 import { joinClassNames } from "../editor/chrome/overlay-state";
 import { imageFlipCss } from "../editor/geometry/flip-annotations";

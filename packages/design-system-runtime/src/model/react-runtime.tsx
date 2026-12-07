@@ -2,15 +2,10 @@
 import { loadReactNamespace } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
 
-var DesignSystemReactRuntime: typeof import("react");
+const DesignSystemReactRuntime: typeof import("react") = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
 export {
   DesignSystemReactRuntime,
 };
-export function installModelReactRuntime(): () => void {
-  return () => {
-    DesignSystemReactRuntime = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-  };
-}

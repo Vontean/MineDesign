@@ -8,14 +8,17 @@ import { toModuleNamespace } from "../../module-helpers";
 import { announceLiveMessage, reactForUiColorPicker } from "../announcements";
 import { ContrastColorDetails, contrastDisplayInfo } from "./contrast-controls";
 import { colorContrastResults, contrastColorFix } from "./contrast";
-import { Icon } from "../interactions";
-import { Tabs } from "../tabs";
+import { Icon } from "@minedesign/cds/components/icon";
+import { TabsTabsRootListTabConfig as Tabs } from "@minedesign/cds/tabs/tabs";
 
-var jsxForUiColorPicker: typeof import("react/jsx-runtime");
-var COLOR_ALPHA_CHECKERBOARD: string;
-var COLOR_SWATCH_BUTTON_CLASS: string;
-var COLOR_PICKER_POPOVER_HEIGHT: number;
-var COLOR_PICKER_POPOVER_CLASS: string;
+const jsxForUiColorPicker: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const COLOR_ALPHA_CHECKERBOARD: string = "repeating-conic-gradient(#ccc 0% 25%, #fff 0% 50%) 0 / 8px 8px";
+const COLOR_SWATCH_BUTTON_CLASS: string = "flex h-8 w-full min-w-0 shrink-0 items-center gap-2 rounded-md px-2 text-left outline-none pointer-coarse:h-10";
+const COLOR_PICKER_POPOVER_HEIGHT: number = 440;
+const COLOR_PICKER_POPOVER_CLASS: string = "w-64 p-4";
 function joinPickerClasses(...classNames: (string | false | null | undefined)[]) {
   return classNames.filter(Boolean).join(" ");
 }
@@ -981,17 +984,3 @@ export {
   SwatchButton,
   SwatchDot,
 };
-export function installUiColorPicker(): () => void {
-  return () => {
-    jsxForUiColorPicker = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    COLOR_ALPHA_CHECKERBOARD =
-      "repeating-conic-gradient(#ccc 0% 25%, #fff 0% 50%) 0 / 8px 8px";
-    COLOR_SWATCH_BUTTON_CLASS =
-      "flex h-8 w-full min-w-0 shrink-0 items-center gap-2 rounded-md px-2 text-left outline-none pointer-coarse:h-10";
-    COLOR_PICKER_POPOVER_HEIGHT = 440;
-    COLOR_PICKER_POPOVER_CLASS = "w-64 p-4";
-  };
-}

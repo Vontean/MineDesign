@@ -1,61 +1,65 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type * as React from "react";
 import { uploadDesignFile } from "../../canvas/working-state";
-import { Button } from "../../cds/button/button";
-import { Icon } from "../../cds/components/icon";
-import { TextInput } from "../../cds/components/text-input";
-import { initializeCdsIndex } from "../../cds/index";
-import { PopoverPopoverRootTriggerPopupConfig } from "../../cds/popover/popover";
-import { cn } from "../../cds/theme/class-names";
-import { load_react, load_react_jsx_runtime } from "../../dependencies";
+import { Button } from "@minedesign/cds/button/button";
+import { Icon } from "@minedesign/cds/components/icon";
+import { TextInput } from "@minedesign/cds/components/text-input";
+import { PopoverPopoverRootTriggerPopupConfig } from "@minedesign/cds/popover/popover";
+import { cn } from "@minedesign/cds/theme/class-names";
 import { choosePopoverPlacement } from "../chrome/focus";
 import { undoStepOverlayProps } from "../chrome/overlay-state";
 import { editorThemeTokens } from "../chrome/theme";
 import { useToast } from "../chrome/toast";
 import { PropertyColorWell, PropertyPickerButton } from "./primitives";
 import { PropertyRow } from "./row";
-import { AssetPickerContext, reactPropertiesTokenColorPicker, reactForAssetPickerContext } from "./token-color-picker";
-import { toModuleNamespace } from "../../module-helpers";
+import { AssetPickerContext } from "./token-color-picker";
 import { projectFilesystem, resolveProjectAssetUrl, trackEmbeddedWrite } from "../../platform/file-content";
 import { blobAssetPathPattern } from "../../platform/image-upload";
+import * as reactPropertiesAssetPicker from "react";
+import * as reactForPropertyAssetPopup from "react";
+import * as jsxPropertiesAssetPicker from "react/jsx-runtime";
+import * as jsxForImageAssetPicker from "react/jsx-runtime";
+import * as reactPropertiesTokenColorPicker from "react";
+import * as reactForAssetPickerContext from "react";
 
-var reactPropertiesAssetPicker: Dynamic;
-var reactForPropertyAssetPopup: Dynamic;
-var jsxPropertiesAssetPicker: Dynamic;
-var W155remValue: Dynamic;
-var W64Value: Dynamic;
-var jsxForImageAssetPicker: Dynamic;
-var PropertiesAssetPickerWebpAvifPattern: Dynamic;
-var reactForUseBackgroundEditor: Dynamic;
-var jsxForUseBackgroundEditor: Dynamic;
-var PropertiesAssetPickerPattern: Dynamic;
-var PropertiesAssetPickerAZAZPattern: Dynamic;
-function useAssetPickerContext(): Dynamic {
+const W155remValue = "w-[15.5rem]";
+const W64Value = "w-64";
+const PropertiesAssetPickerWebpAvifPattern = /\.(png|jpe?g|gif|webp|svg|avif)$/i;
+const PropertiesAssetPickerPattern = /^-?[\d.]+(%|[a-z]+)?$/i;
+const PropertiesAssetPickerAZAZPattern = /^(#[0-9a-f]{3,8}|[a-z-]+|[a-z-]+\((?:[^()]|\([^()]*\))*\))$/i;
+
+interface AssetPickerContextValue {
+  projectPath: string;
+}
+
+interface ProjectFile {
+  name: string;
+  isFile: boolean;
+}
+
+function useAssetPickerContext(): AssetPickerContextValue {
   return (0, reactForAssetPickerContext.useContext)(
     AssetPickerContext,
-  );
+  ) as AssetPickerContextValue;
 }
-function useProjectFiles(projectPath?: Dynamic, directory: Dynamic = ""): Dynamic {
-  let [value, setFiles]: Dynamic = (0, reactPropertiesAssetPicker.useState)([]),
-    [isLoading, setIsLoading]: Dynamic = (0, reactPropertiesAssetPicker.useState)(
+function useProjectFiles(projectPath: string, directory = ""): { files: ProjectFile[]; loading: boolean } {
+  let [value, setFiles] = (0, reactPropertiesAssetPicker.useState)([] as ProjectFile[]),
+    [isLoading, setIsLoading] = (0, reactPropertiesAssetPicker.useState)(
       true,
     );
-  (0, reactPropertiesAssetPicker.useEffect)((): Dynamic => {
-    let flag: Dynamic = true;
+  (0, reactPropertiesAssetPicker.useEffect)(() => {
+    let flag = true;
     projectFilesystem
       .readdir(directory)
-      .then((entries?: Dynamic): Dynamic => {
-        flag && setFiles(entries);
+      .then((entries: unknown) => {
+        flag && setFiles(entries as ProjectFile[]);
       })
-      .catch((): Dynamic => {})
-      .finally((): Dynamic => {
+      .catch(() => {})
+      .finally(() => {
         flag && setIsLoading(false);
       });
-    return (): Dynamic => {
+    return () => {
       flag = false;
     };
   }, [directory]);
@@ -64,6 +68,32 @@ function useProjectFiles(projectPath?: Dynamic, directory: Dynamic = ""): Dynami
     loading: isLoading,
   };
 }
+interface AssetPopupChangeDetails {
+  reason: string;
+  event: Event;
+  cancel(): void;
+}
+
+interface PopoverPlacement {
+  side: "top" | "bottom" | "left" | "right";
+  maxHeight?: number;
+}
+
+export interface PropertyAssetPopupProps {
+  open: boolean;
+  onOpenChange(open: boolean): void;
+  trigger: React.ReactElement;
+  title: React.ReactNode;
+  removeLabel?: string;
+  onRemove?: () => void;
+  removeDisabled?: boolean;
+  header?: React.ReactNode;
+  planHeight?: number;
+  editsAreUndoSteps?: boolean;
+  children?: React.ReactNode;
+  "data-testid"?: string;
+}
+
 function PropertyAssetPopup({
   open: open,
   onOpenChange: onOpenChange,
@@ -77,36 +107,36 @@ function PropertyAssetPopup({
   editsAreUndoSteps = false,
   children: children,
   "data-testid": dataTestid,
-}: Dynamic): Dynamic {
+}: PropertyAssetPopupProps): React.ReactNode {
   useUiLocale();
-  let contentRef: Dynamic = (0, reactForPropertyAssetPopup.useRef)(null),
-    anchorRef: Dynamic = (0, reactForPropertyAssetPopup.useRef)(null),
-    [placement, setPlacement]: Dynamic = (0, reactForPropertyAssetPopup.useState)({
+  let contentRef = (0, reactForPropertyAssetPopup.useRef)(null) as React.MutableRefObject<HTMLDivElement | null>,
+    anchorRef = (0, reactForPropertyAssetPopup.useRef)(null) as React.MutableRefObject<HTMLSpanElement | null>,
+    [placement, setPlacement] = (0, reactForPropertyAssetPopup.useState)({
       side: "bottom",
       maxHeight: undefined,
-    });
-  (0, reactForPropertyAssetPopup.useLayoutEffect)((): Dynamic => {
+    }) as [PopoverPlacement, React.Dispatch<React.SetStateAction<PopoverPlacement>>];
+  (0, reactForPropertyAssetPopup.useLayoutEffect)((): void => {
     open &&
       setPlacement(
         planHeight !== undefined
           ? choosePopoverPlacement(
               anchorRef.current?.firstElementChild,
               planHeight,
-            )
+            ) as PopoverPlacement
           : {
               side: "bottom",
               maxHeight: undefined,
             },
       );
   }, [open]);
-  let activeTextInputRef: Dynamic = (0, reactForPropertyAssetPopup.useRef)(null),
-    activeInputValueRef: Dynamic = (0, reactForPropertyAssetPopup.useRef)(""),
-    swallowEscapeRef: Dynamic = (0, reactForPropertyAssetPopup.useRef)(false);
+  let activeTextInputRef = (0, reactForPropertyAssetPopup.useRef)(null) as React.MutableRefObject<HTMLInputElement | HTMLTextAreaElement | null>,
+    activeInputValueRef = (0, reactForPropertyAssetPopup.useRef)(""),
+    swallowEscapeRef = (0, reactForPropertyAssetPopup.useRef)(false);
   return (
     <PopoverPopoverRootTriggerPopupConfig.Root
       open={open}
       modal={true}
-      onOpenChange={(nextOpen?: Dynamic, changeDetails?: Dynamic): Dynamic => {
+      onOpenChange={(nextOpen: boolean, changeDetails: AssetPopupChangeDetails): void => {
         if (!nextOpen && changeDetails.reason === "escape-key") {
           if (changeDetails.event.defaultPrevented) {
             changeDetails.cancel();
@@ -135,15 +165,15 @@ function PropertyAssetPopup({
         align={"start"}
         sideOffset={4}
         collisionPadding={8}
-        initialFocus={(openReason?: Dynamic): Dynamic => {
+        initialFocus={(openReason?: string): unknown => {
           if (openReason === "touch") return true;
           if (editsAreUndoSteps && openReason !== "keyboard")
             return contentRef.current?.closest('[data-cds="Popover"]') ?? true;
-          let firstInput: Dynamic = contentRef.current?.querySelector(
+          let firstInput = contentRef.current?.querySelector(
             'input:not([disabled]):not([type="hidden"]):not([aria-hidden="true"])',
-          );
+          ) as HTMLInputElement | null;
           return firstInput
-            ? (setTimeout((): Dynamic => {
+            ? (setTimeout((): void => {
                 firstInput.ownerDocument.activeElement === firstInput &&
                   firstInput.select();
               }, 0),
@@ -162,25 +192,25 @@ function PropertyAssetPopup({
               ? "pb-4 [--pp-edge:16px] [--pp-gutter-l:16px] [--pp-gutter-r:16px]"
               : "pb-lg [--pp-gutter-r:var(--cds-pad-lg)]",
           )}
-          onInputCapture={(event?: Dynamic): Dynamic => {
+          onInputCapture={(event: React.FormEvent<HTMLDivElement>): void => {
             (event.target instanceof HTMLInputElement ||
               event.target instanceof HTMLTextAreaElement) &&
               ((activeTextInputRef.current = event.target),
               (activeInputValueRef.current = event.target.value));
           }}
-          onBlurCapture={(event?: Dynamic): Dynamic => {
+          onBlurCapture={(event: React.FocusEvent<HTMLDivElement>): void => {
             activeTextInputRef.current === event.target && (activeTextInputRef.current = null);
           }}
-          onKeyDownCapture={(event?: Dynamic): Dynamic => {
+          onKeyDownCapture={(event: React.KeyboardEvent<HTMLDivElement>): void => {
             swallowEscapeRef.current = false;
-            let textField: Dynamic =
+            let textField: HTMLInputElement | HTMLTextAreaElement | null =
               (event.target instanceof HTMLInputElement ||
                 event.target instanceof HTMLTextAreaElement) &&
               contentRef.current?.contains(event.target)
                 ? event.target
                 : null;
             if (!textField) return;
-            let isInputUnchanged: Dynamic =
+            let isInputUnchanged: boolean =
               activeTextInputRef.current === textField && textField.value === activeInputValueRef.current;
             if (
               event.key === "Escape" &&
@@ -194,18 +224,18 @@ function PropertyAssetPopup({
               ? ((swallowEscapeRef.current = isInputUnchanged),
                 (activeTextInputRef.current = null),
                 isInputUnchanged
-                  ? setTimeout((): Dynamic => {
+                  ? setTimeout((): void => {
                       textField.isConnected &&
                         (textField.focus(),
                         textField instanceof HTMLInputElement &&
                           textField.select());
                     }, 0)
-                  : (document as Dynamic).querySelector(
+                  : document.querySelector(
                       "[data-mc-popover]",
                     ) === null && onOpenChange(false))
               : event.key === "Enter" && (activeTextInputRef.current = null);
           }}
-          onKeyDown={(event?: Dynamic): Dynamic => {
+          onKeyDown={(event: React.KeyboardEvent<HTMLDivElement>): void => {
             event.key === "Escape" &&
               swallowEscapeRef.current &&
               ((swallowEscapeRef.current = false), event.stopPropagation());
@@ -238,7 +268,7 @@ function PropertyAssetPopup({
                 icon={"Trash"}
                 aria-label={removeLabel ?? (uiMessage("inspector.assetPicker.remove"))}
                 disabled={removeDisabled}
-                onClick={(): Dynamic => {
+                onClick={(): void => {
                   onRemove();
                   onOpenChange(false);
                 }}
@@ -261,12 +291,16 @@ function PropertyAssetPopup({
     </PopoverPopoverRootTriggerPopupConfig.Root>
   );
 }
+interface PropertyPopupFieldProps extends React.HTMLAttributes<HTMLDivElement> {
+  label?: React.ReactNode;
+}
+
 function PropertyPopupField({
   label: label,
   className: className,
   children: children,
   ...props
-}: Dynamic): Dynamic {
+}: PropertyPopupFieldProps) {
   useUiLocale();
   return (
     <div
@@ -283,8 +317,9 @@ function PropertyPopupField({
     </div>
   );
 }
-function resolveAssetPreviewUrl(projectPath?: Dynamic, source?: Dynamic): Dynamic {
-  let value: Dynamic = (source ?? "").trim();
+/** 把作品内相对路径、blob 或远程地址解析成预览 URL；空值为 null。 */
+function resolveAssetPreviewUrl(projectPath: string, source?: string | null): string | null {
+  let value = (source ?? "").trim();
   return value
     ? /^(https?:|data:|blob:)/i.test(value) ||
       blobAssetPathPattern.test(value)
@@ -292,17 +327,18 @@ function resolveAssetPreviewUrl(projectPath?: Dynamic, source?: Dynamic): Dynami
       : resolveProjectAssetUrl(projectPath, value.replace(/^\.\//, ""))
     : null;
 }
-function escapeCssUrl(url?: Dynamic): Dynamic {
+/** 转义 CSS url() 中的引号、括号与空白。 */
+function escapeCssUrl(url: string) {
   return url.replace(
     /["'()\\\s]/g,
-    (character?: Dynamic): Dynamic =>
+    (character) =>
       "%" + character.charCodeAt(0).toString(16).padStart(2, "0"),
   );
 }
-function AssetColorWell({ src: src }: Dynamic): Dynamic {
+function AssetColorWell({ src: src }: { src?: string | null }): React.ReactNode {
   useUiLocale();
-  let { projectPath: projectPath }: Dynamic = useAssetPickerContext(),
-    previewUrl: Dynamic = resolveAssetPreviewUrl(projectPath, src);
+  let { projectPath: projectPath } = useAssetPickerContext(),
+    previewUrl = resolveAssetPreviewUrl(projectPath, src);
   return (
     <PropertyColorWell
       background={
@@ -313,6 +349,15 @@ function AssetColorWell({ src: src }: Dynamic): Dynamic {
     />
   );
 }
+export interface ImageAssetPickerProps {
+  value?: string | null;
+  onChange(value: string | null): void;
+  disabled?: boolean;
+  previewSize?: string;
+  onPickFile?: (file: File) => void;
+  uploadOnlyReason?: string;
+}
+
 function ImageAssetPicker({
   value: value,
   onChange: onChange,
@@ -320,44 +365,47 @@ function ImageAssetPicker({
   previewSize: previewSize,
   onPickFile: onPickFile,
   uploadOnlyReason: uploadOnlyReason,
-}: Dynamic): Dynamic {
+}: ImageAssetPickerProps): React.ReactNode {
   useUiLocale();
-  let { projectPath: projectPath }: Dynamic = useAssetPickerContext(),
-    { files: projectFiles }: Dynamic = useProjectFiles(projectPath),
-    { showToast: showToast }: Dynamic = useToast(),
-    [draftSource, setDraftSource]: Dynamic = (0,
-    reactPropertiesTokenColorPicker.useState)(value ?? ""),
-    isEditingRef: Dynamic = (0, reactPropertiesTokenColorPicker.useRef)(
+  let { projectPath: projectPath } = useAssetPickerContext(),
+    { files: projectFiles } = useProjectFiles(projectPath),
+    { showToast: showToast } = useToast() as { showToast(message: string, tone?: "error" | "info"): void },
+    [draftSource, setDraftSource] = (0,
+    reactPropertiesTokenColorPicker.useState)(value ?? "") as [
+      string,
+      React.Dispatch<React.SetStateAction<string>>,
+    ],
+    isEditingRef = (0, reactPropertiesTokenColorPicker.useRef)(
       false,
     ),
-    shouldRevertRef: Dynamic = (0, reactPropertiesTokenColorPicker.useRef)(
+    shouldRevertRef = (0, reactPropertiesTokenColorPicker.useRef)(
       false,
     );
   !isEditingRef.current && (value ?? "") !== draftSource && setDraftSource(value ?? "");
-  let fileInputRef: Dynamic = (0, reactPropertiesTokenColorPicker.useRef)(
+  let fileInputRef = (0, reactPropertiesTokenColorPicker.useRef)(
       null,
-    ),
-    imageFiles: Dynamic = (projectFiles ?? []).filter(
-      (file?: Dynamic): Dynamic =>
+    ) as React.MutableRefObject<HTMLInputElement | null>,
+    imageFiles: ProjectFile[] = (projectFiles ?? []).filter(
+      (file) =>
         file.isFile && PropertiesAssetPickerWebpAvifPattern.test(file.name),
     ),
-    callback: Dynamic = async (imageFile?: Dynamic): Promise<Dynamic> => {
+    callback = async (imageFile: File): Promise<boolean> => {
       try {
-        let { src: uploadedSrc }: Dynamic = await uploadDesignFile(
+        let { src: uploadedSrc } = await uploadDesignFile(
           projectPath,
           null,
           imageFile,
-        );
+        ) as { src: string };
         onChange(uploadedSrc);
         return true;
-      } catch (error: Dynamic) {
+      } catch (error: unknown) {
         console.error("[dc-editor] image upload failed:", error);
         showToast(uiMessage("inspector.assetPicker.couldNotUploadTheImage"), "error");
         return false;
       }
     },
-    previewUrl: Dynamic = resolveAssetPreviewUrl(projectPath, value),
-    checkerboardBackground: Dynamic = `repeating-conic-gradient(${editorThemeTokens.bg.muted} 0% 25%, ${editorThemeTokens.bg.elevated} 0% 50%) 0 / 8px 8px`;
+    previewUrl = resolveAssetPreviewUrl(projectPath, value),
+    checkerboardBackground = `repeating-conic-gradient(${editorThemeTokens.bg.muted} 0% 25%, ${editorThemeTokens.bg.elevated} 0% 50%) 0 / 8px 8px`;
   return (
     <jsxForImageAssetPicker.Fragment>
       {previewSize && (<PropertyRow className={"my-[3px]"}>
@@ -379,26 +427,26 @@ function ImageAssetPicker({
           aria-label={uiMessage("inspector.assetPicker.imageSource")}
           inputMode={"url"}
           disabled={disabled || uploadOnlyReason !== undefined}
-          onFocus={(event?: Dynamic): Dynamic => {
+          onFocus={(event: React.FocusEvent<HTMLInputElement>): void => {
             isEditingRef.current = true;
             event.currentTarget.select();
           }}
-          onChange={(event?: Dynamic): Dynamic => setDraftSource(event.target.value)}
-          onBlur={(): Dynamic => {
+          onChange={(event: React.ChangeEvent<HTMLInputElement>): void => setDraftSource(event.target.value)}
+          onBlur={(): void => {
             isEditingRef.current = false;
             if (shouldRevertRef.current) {
               shouldRevertRef.current = false;
               setDraftSource(value ?? "");
               return;
             }
-            let trimmedSource: Dynamic = draftSource.trim();
+            let trimmedSource: string = draftSource.trim();
             trimmedSource !== (value ?? "") && onChange(trimmedSource || null);
           }}
-          onKeyDown={(event?: Dynamic): Dynamic => {
+          onKeyDown={(event: React.KeyboardEvent<HTMLInputElement>): void => {
             (event.key === "Enter" || event.key === "Escape") &&
               (event.key === "Escape" &&
                 ((shouldRevertRef.current = true), setDraftSource(value ?? "")),
-              event.target.blur());
+              (event.target as HTMLInputElement).blur());
           }}
         />
       </PropertyRow>
@@ -408,7 +456,7 @@ function ImageAssetPicker({
           icon={"Upload"}
           className={"min-w-0 flex-1"}
           disabled={disabled}
-          onClick={(): Dynamic => fileInputRef.current?.click()}
+          onClick={(): void => fileInputRef.current?.click()}
         >
           {uiMessage("inspector.assetPicker.uploadImage")}
         </Button>
@@ -419,8 +467,8 @@ function ImageAssetPicker({
           style={{
             display: "none",
           }}
-          onChange={(event?: Dynamic): Dynamic => {
-            let pickedFile: Dynamic = event.target.files?.[0];
+          onChange={(event: React.ChangeEvent<HTMLInputElement>): void => {
+            let pickedFile = event.target.files?.[0];
             pickedFile &&
               (onPickFile
                 ? onPickFile(pickedFile)
@@ -431,8 +479,8 @@ function ImageAssetPicker({
       </PropertyRow>
       {!previewSize && imageFiles.length > 0 && (<PropertyPopupField label={uiMessage("inspector.assetPicker.projectImages")}>
           <div className={"-mx-1 flex max-h-40 flex-col overflow-y-auto"}>
-            {imageFiles.map((file?: Dynamic): Dynamic => {
-              let isSelected: Dynamic = value === `./${file.name}`;
+            {imageFiles.map((file) => {
+              let isSelected: boolean = value === `./${file.name}`;
               return (() => {
                 const _Component = "button";
                 const _props = {
@@ -445,7 +493,7 @@ function ImageAssetPicker({
                       : "bg-transparent hover:bg-fill-ghost-hover",
                   ),
                   disabled: disabled,
-                  onClick: (): Dynamic => onChange(`./${file.name}`),
+                  onClick: (): void => onChange(`./${file.name}`),
                   children: [
                     <AssetColorWell src={file.name} />,
                     <span className={"min-w-0 flex-1 truncate"}>
@@ -474,6 +522,16 @@ function ImageAssetPicker({
     </jsxForImageAssetPicker.Fragment>
   );
 }
+export interface PropertyImageRowProps {
+  label?: string;
+  value?: string | null;
+  mixed?: boolean;
+  disabled?: boolean;
+  onCommit(value: string | null): void;
+  onPickFile?: (file: File) => void;
+  uploadOnlyReason?: string;
+}
+
 function PropertyImageRow({
   label: label,
   value: value,
@@ -482,11 +540,11 @@ function PropertyImageRow({
   onCommit: onCommit,
   onPickFile: onPickFile,
   uploadOnlyReason: uploadOnlyReason,
-}: Dynamic): Dynamic {
+}: PropertyImageRowProps): React.ReactNode {
   useUiLocale();
-  let [isOpen, setIsOpen]: Dynamic = (0,
+  let [isOpen, setIsOpen] = (0,
     reactPropertiesTokenColorPicker.useState)(false),
-    triggerText: Dynamic = mixed
+    triggerText = mixed
       ? "Mixed"
       : value?.startsWith("data:") && value.includes("#drop")
         ? "Uploading\u2026"
@@ -500,7 +558,7 @@ function PropertyImageRow({
       removeDisabled={
         disabled || (!value && !mixed) || uploadOnlyReason !== undefined
       }
-      onRemove={(): Dynamic => onCommit(null)}
+      onRemove={() => onCommit(null)}
       data-testid={"dc-image-popover"}
       trigger={
         <PropertyPickerButton
@@ -520,7 +578,7 @@ function PropertyImageRow({
         disabled={disabled}
         onPickFile={
           onPickFile &&
-          ((file?: Dynamic): Dynamic => {
+          ((file: File) => {
             setIsOpen(false);
             onPickFile(file);
           })
@@ -536,7 +594,6 @@ export {
   ImageAssetPicker,
   jsxPropertiesAssetPicker,
   jsxForImageAssetPicker,
-  jsxForUseBackgroundEditor,
   PropertiesAssetPickerAZAZPattern,
   PropertiesAssetPickerPattern,
   PropertiesAssetPickerWebpAvifPattern,
@@ -545,46 +602,9 @@ export {
   PropertyPopupField,
   reactPropertiesAssetPicker,
   reactForPropertyAssetPopup,
-  reactForUseBackgroundEditor,
   resolveAssetPreviewUrl,
   useAssetPickerContext,
   useProjectFiles,
   W155remValue,
   W64Value,
 };
-export function installEditorPropertiesAssetPicker(): () => void {
-  return () => {
-    reactPropertiesAssetPicker = toModuleNamespace(
-      load_react(),
-      1,
-    );
-    reactForPropertyAssetPopup = toModuleNamespace(
-      load_react(),
-      1,
-    );
-    initializeCdsIndex();
-    jsxPropertiesAssetPicker = toModuleNamespace(
-      load_react_jsx_runtime(),
-      1,
-    );
-    W155remValue = "w-[15.5rem]";
-    W64Value = "w-64";
-    jsxForImageAssetPicker = toModuleNamespace(
-      load_react_jsx_runtime(),
-      1,
-    );
-    PropertiesAssetPickerWebpAvifPattern = /\.(png|jpe?g|gif|webp|svg|avif)$/i;
-    reactForUseBackgroundEditor = toModuleNamespace(
-      load_react(),
-      1,
-    );
-    initializeCdsIndex();
-    jsxForUseBackgroundEditor = toModuleNamespace(
-      load_react_jsx_runtime(),
-      1,
-    );
-    PropertiesAssetPickerPattern = /^-?[\d.]+(%|[a-z]+)?$/i;
-    PropertiesAssetPickerAZAZPattern =
-      /^(#[0-9a-f]{3,8}|[a-z-]+|[a-z-]+\((?:[^()]|\([^()]*\))*\))$/i;
-  };
-}

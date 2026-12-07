@@ -9,8 +9,11 @@ import { VectorPathEditor } from "./path-editor";
 import { mapVectorPath, serializeVectorPath, serializeVectorPathBounds } from "./path-parsing";
 import { maxCanvasItemDimension as MAX_CANVAS_ITEM_DIMENSION } from "../../platform/file-content";
 
-var VectorElementPenEditorLimit: Dynamic;
-var VectorElementPenEditorXYConfig: Dynamic;
+const VectorElementPenEditorLimit: Dynamic = 24e3;
+const VectorElementPenEditorXYConfig: Dynamic = {
+  x: 0,
+  y: 0,
+};
 function ElementPenEditor({
   pen: pen,
   scale: scale,
@@ -46,7 +49,7 @@ function ElementPenEditor({
     },
     [tid],
   );
-  let callback: Dynamic = (path?: Dynamic): Dynamic => {
+  let callback: Dynamic = (path: string): Dynamic => {
       cancelAnimationFrame(animationFrameRef.current);
       animationFrameRef.current = requestAnimationFrame((): Dynamic => {
         onPreview(
@@ -159,12 +162,3 @@ export {
   VectorElementPenEditorLimit,
   VectorElementPenEditorXYConfig,
 };
-export function installEditorVectorElementPenEditor(): () => void {
-  return () => {
-    VectorElementPenEditorLimit = 24e3;
-    VectorElementPenEditorXYConfig = {
-      x: 0,
-      y: 0,
-    };
-  };
-}

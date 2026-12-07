@@ -6,10 +6,34 @@ import { CssEditValidationFontSizeFontFamilyFontWeightValues, normalizeStyleEdit
 import { captureGroupLayout, LayoutGroupCaptureBackgroundColorBorderStyleBorderColorValues } from "./group-capture";
 import { computedTextMetrics, computedWidth, emptyElementHeight } from "../picker/runtime-script";
 
-var finiteOrNull: Dynamic;
-var toPx: Dynamic;
-var marginProperties: Dynamic;
-var insetShorthandProperties: Dynamic;
+const finiteOrNull: Dynamic = (candidate?: Dynamic): Dynamic =>
+  typeof candidate == "number" &&
+  Number.isFinite(candidate) &&
+  Math.abs(candidate) < 1e6
+    ? candidate
+    : null;
+const toPx: Dynamic = (pixels?: Dynamic): Dynamic =>
+  String(Math.round(pixels)) + "px";
+const marginProperties: Dynamic = [
+  "margin-top",
+  "margin-right",
+  "margin-bottom",
+  "margin-left",
+  "margin-inline",
+  "margin-block",
+  "margin-inline-start",
+  "margin-inline-end",
+  "margin-block-start",
+  "margin-block-end",
+];
+const insetShorthandProperties: Dynamic = [
+  "inset-inline",
+  "inset-block",
+  "inset-inline-start",
+  "inset-inline-end",
+  "inset-block-start",
+  "inset-block-end",
+];
 function normalizeGroupedLayoutConstraints(rawConstraints?: Dynamic): Dynamic {
   if (rawConstraints === null || typeof rawConstraints != "object") return null;
   let source: Dynamic = rawConstraints,
@@ -175,7 +199,7 @@ function commonSelectedAncestor(model?: Dynamic, tids?: Dynamic): Dynamic {
     ;
     ancestorTid !== null &&
     !tids.every(
-      (tid?: Dynamic): Dynamic => model.isWithin(ancestorTid, tid),
+      (tid: number): Dynamic => model.isWithin(ancestorTid, tid),
     );
 
   )
@@ -191,7 +215,7 @@ function commonSelectedAncestor(model?: Dynamic, tids?: Dynamic): Dynamic {
 }
 function freezeTextStyleForLayout(
   model?: Dynamic,
-  tid?: Dynamic,
+  tid?: number,
   layout?: Dynamic,
 ): Dynamic {
   if (!(!layout.freeze || layout.changed.length === 0))
@@ -204,7 +228,7 @@ function freezeTextStyleForLayout(
 }
 function resetPositioningProperty(
   model?: Dynamic,
-  tid?: Dynamic,
+  tid?: number,
   property?: Dynamic,
   renderedValue?: Dynamic,
   hadInlineInset?: Dynamic,
@@ -236,7 +260,7 @@ function layoutCarryStyle(layout?: Dynamic): Dynamic {
 }
 function ungroupedElementRect(
   model?: Dynamic,
-  tid?: Dynamic,
+  tid?: number,
   layout?: Dynamic,
 ): Dynamic {
   if (layout.position === "flow")
@@ -298,7 +322,7 @@ function ungroupedElementRect(
 }
 function restoreUngroupedLayout(
   model?: Dynamic,
-  tid?: Dynamic,
+  tid?: number,
   layout?: Dynamic,
   rect?: Dynamic,
   offsetX?: Dynamic,
@@ -375,8 +399,8 @@ function groupModelElements(
   layouts?: Dynamic,
 ): Dynamic {
   let elements: Dynamic = tids
-    .map((tid?: Dynamic): Dynamic => model.element(tid))
-    .filter((element?: Dynamic): Dynamic => element !== null);
+    .map((tid: number): Dynamic => model.element(tid))
+    .filter((element: Element): Dynamic => element !== null);
   if (
     elements.length === 0 ||
     elements.length !== layouts.length ||
@@ -387,7 +411,7 @@ function groupModelElements(
   for (
     ;
     parentNode &&
-    !elements.every((element?: Dynamic): Dynamic => parentNode.contains(element));
+    !elements.every((element: Element): Dynamic => parentNode.contains(element));
 
   )
     parentNode = parentNode.parentNode;
@@ -460,7 +484,7 @@ function groupModelElements(
         groupElement.parentNode === parentNode &&
         nextSibling !== groupElement &&
         parentNode.insertBefore(groupElement, nextSibling),
-      tids.forEach((tid?: Dynamic, index?: Dynamic): Dynamic => {
+      tids.forEach((tid?: number, index?: Dynamic): Dynamic => {
         restoreUngroupedLayout(
           model,
           tid,
@@ -490,35 +514,3 @@ export {
   restoreUngroupedLayout,
   ungroupedElementRect,
 };
-export function installEditorLayoutGrouping(): () => void {
-  return () => {
-    finiteOrNull = (candidate?: Dynamic): Dynamic =>
-      typeof candidate == "number" &&
-      Number.isFinite(candidate) &&
-      Math.abs(candidate) < 1e6
-        ? candidate
-        : null;
-    toPx = (pixels?: Dynamic): Dynamic =>
-      String(Math.round(pixels)) + "px";
-    marginProperties = [
-      "margin-top",
-      "margin-right",
-      "margin-bottom",
-      "margin-left",
-      "margin-inline",
-      "margin-block",
-      "margin-inline-start",
-      "margin-inline-end",
-      "margin-block-start",
-      "margin-block-end",
-    ];
-    insetShorthandProperties = [
-      "inset-inline",
-      "inset-block",
-      "inset-inline-start",
-      "inset-inline-end",
-      "inset-block-start",
-      "inset-block-end",
-    ];
-  };
-}

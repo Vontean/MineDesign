@@ -1,7 +1,6 @@
-import { beforeAll, expect, it, vi } from 'vitest';
+import { expect, it, vi } from 'vitest';
 // build-document 依赖整个预览运行时，这里只需要它的长文本阈值
-vi.mock('./build-document', () => ({ PreviewBuildDocumentResolvedValue: 64 * 1024 }));
-import { installPreviewComponentImports } from './component-imports';
+vi.mock('./build-document', () => ({ defaultPartMinLength: 64 * 1024 }));
 import {
   collectProjectDependencyFiles,
   getLinkedArtboards,
@@ -9,8 +8,6 @@ import {
   resolveComponentFile,
   updateComponentRuntimeScript,
 } from './dependency-graph';
-
-beforeAll(() => installPreviewComponentImports()());
 
 const files = {
   'Main.dc.html': '<a href="Board.dc.html">board</a><dc-import name="Card"></dc-import><img src="img/p.png">',

@@ -3,7 +3,23 @@ import {
   type Dynamic,
 } from "../../runtime-types";
 
-var LayoutGroupCaptureBackgroundColorBorderStyleBorderColorValues: Dynamic;
+const LayoutGroupCaptureBackgroundColorBorderStyleBorderColorValues: Dynamic = [
+  "background-color",
+  "border-style",
+  "border-color",
+  "border-top-width",
+  "border-right-width",
+  "border-bottom-width",
+  "border-left-width",
+  "border-top-left-radius",
+  "border-top-right-radius",
+  "border-bottom-right-radius",
+  "border-bottom-left-radius",
+  "padding-top",
+  "padding-right",
+  "padding-bottom",
+  "padding-left",
+];
 function captureGroupLayout(
   scopeName?: Dynamic,
   tids?: Dynamic,
@@ -13,14 +29,14 @@ function captureGroupLayout(
   metrics?: Dynamic,
 ): Dynamic {
   let transformProps: Dynamic = ["transform", "translate", "rotate", "scale"];
-  function scopeNameOf(element?: Dynamic): Dynamic {
+  function scopeNameOf(element: Element): Dynamic {
     let host: Dynamic = element.hasAttribute("data-sc-name")
         ? element.parentElement
         : element,
       scopeElement: Dynamic = host ? host.closest("[data-sc-name]") : null;
     return scopeElement ? scopeElement.getAttribute("data-sc-name") : null;
   }
-  function findElementByTid(tid?: Dynamic): Dynamic {
+  function findElementByTid(tid: number): Dynamic {
     let matches: Dynamic = (document as Dynamic).querySelectorAll(
       '[data-dc-tpl="' + String(tid) + '"]',
     );
@@ -34,7 +50,7 @@ function captureGroupLayout(
     }
     return null;
   }
-  let toNumber: Dynamic = function (text?: Dynamic): Dynamic {
+  let toNumber: Dynamic = function (text: string): Dynamic {
       let parsed: Dynamic = parseFloat(text);
       return isFinite(parsed) ? parsed : 0;
     },
@@ -61,7 +77,7 @@ function captureGroupLayout(
         (computedStyle.getPropertyValue(transformProps[i]) || "none");
     return text;
   }
-  function readTransformValues(element?: Dynamic): Dynamic {
+  function readTransformValues(element: Element): Dynamic {
     let values: Dynamic = [];
     for (let i: Dynamic = 0; i < transformProps.length; i++) {
       let entry: Dynamic = readStyleMapValue(element, transformProps[i]);
@@ -718,24 +734,3 @@ export {
   captureGroupLayout,
   LayoutGroupCaptureBackgroundColorBorderStyleBorderColorValues,
 };
-export function installEditorLayoutGroupCapture(): () => void {
-  return () => {
-    LayoutGroupCaptureBackgroundColorBorderStyleBorderColorValues = [
-      "background-color",
-      "border-style",
-      "border-color",
-      "border-top-width",
-      "border-right-width",
-      "border-bottom-width",
-      "border-left-width",
-      "border-top-left-radius",
-      "border-top-right-radius",
-      "border-bottom-right-radius",
-      "border-bottom-left-radius",
-      "padding-top",
-      "padding-right",
-      "padding-bottom",
-      "padding-left",
-    ];
-  };
-}

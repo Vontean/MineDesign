@@ -41,7 +41,7 @@ function instrumentSamplingClient(client?: Dynamic): Dynamic {
         }),
         call: Dynamic = client.call({
           ...input,
-          onText: (text?: Dynamic): Dynamic => {
+          onText: (text: string): Dynamic => {
             record.reply = text;
             record.msFirst === null &&
               ((record.msFirst = callback()), notifyFastEditDebugListeners());

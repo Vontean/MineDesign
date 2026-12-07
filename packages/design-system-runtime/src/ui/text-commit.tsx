@@ -11,9 +11,15 @@ import type {
 import { loadReactNamespace } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
 
-var reactTextCommitController: ReactNamespace;
-var reactTextCommit: ReactNamespace;
-var observedAutoResizeTextareas: WeakSet<Element>;
+const reactTextCommitController: ReactNamespace = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const reactTextCommit: ReactNamespace = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const observedAutoResizeTextareas: WeakSet<Element> = new WeakSet();
 function createTextCommitController(
   options: TextCommitOptions,
 ): TextCommitController {
@@ -261,16 +267,3 @@ export {
   resizeTextareaToContent,
   useTextCommit,
 };
-export function installUiTextCommit(): () => void {
-  return () => {
-    reactTextCommitController = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    reactTextCommit = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    observedAutoResizeTextareas = new WeakSet();
-  };
-}

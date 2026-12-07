@@ -4,7 +4,7 @@ import { uiMessage } from '@minedesign/contracts/ui-messages';
 import {
   type Dynamic,
 } from "../../runtime-types";
-import { Button } from "../../cds/button/button";
+import { Button } from "@minedesign/cds/button/button";
 import { load_react_jsx_runtime } from "../../dependencies";
 import { reactChromeInspectorSheet } from "../chrome/inspector-sheet";
 import { joinClassNames } from "../chrome/overlay-state";
@@ -375,7 +375,7 @@ export function installEditorInspectorArtboardGuides(): () => void {
               ...limitReachedProps,
             }),
           ),
-          replaceGuideAt: Dynamic = (index?: Dynamic, nextGuide?: Dynamic): Dynamic =>
+          replaceGuideAt: Dynamic = (index?: number, nextGuide?: Dynamic): Dynamic =>
             guides.map(
               (guide?: Dynamic, guideIndex?: Dynamic): Dynamic =>
                 guideIndex === index ? nextGuide : guide,

@@ -5,13 +5,13 @@ import {
   type Dynamic,
 } from "../../runtime-types";
 import { reactCanvasMeasurements } from "../../canvas/measurements";
-import { Button } from "../../cds/button/button";
+import { Button } from "@minedesign/cds/button/button";
 import { getFocusableElements } from "../chrome/menu-item";
 import { joinClassNames } from "../chrome/overlay-state";
 import { clearEscapeReleaseSuppression } from "../chrome/popover";
 import { jsxToolbarLayout, updateToolbarPinnedWords, useTouchToolbar } from "./layout";
 
-var ToolbarScrollerClassNames: Dynamic;
+const ToolbarScrollerClassNames: Dynamic = "absolute inset-y-0 z-10 flex w-6 items-center justify-center pointer-coarse:w-10";
 function toolbarScrollPosition(
   direction?: Dynamic,
   scrollPosition?: Dynamic,
@@ -26,7 +26,7 @@ function toolbarScrollPosition(
   direction === -1 && nextPosition <= edgePadding && (nextPosition = 0);
   return Math.min(maxScroll, Math.max(0, nextPosition));
 }
-function isKeyboardFocused(element?: Dynamic): Dynamic {
+function isKeyboardFocused(element: Element): Dynamic {
   try {
     return element.matches(":focus-visible");
   } catch {
@@ -315,9 +315,3 @@ export {
   ToolbarScrollPaddle,
   toolbarScrollPosition,
 };
-export function installEditorToolbarScroller(): () => void {
-  return () => {
-    ToolbarScrollerClassNames =
-      "absolute inset-y-0 z-10 flex w-6 items-center justify-center pointer-coarse:w-10";
-  };
-}

@@ -1,15 +1,28 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../../ui-locale.ts';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
-import { Button } from "../../cds/button/button";
-import { MenuMenuAssignValue } from "../../cds/menu/menu";
+import type * as React from "react";
+import { Button } from "@minedesign/cds/button/button";
+import { MenuMenuAssignValue } from "@minedesign/cds/menu/menu";
 import { joinClassNames } from "../chrome/overlay-state";
 import { ColorContrastCopyLabel, ResetValue } from "../color/contrast-copy";
 import { reactForPropertyRow } from "../inspector/context-part-2";
-import { isNestedPropertyControl, propertyGutterClassName, secondaryIconButtonClassName } from "./primitives";
+import { isNestedPropertyControl, propertyGutterClassName, secondaryIconButtonClassName, type PropertyActionItem } from "./primitives";
+
+export interface PropertyRowProps
+  extends Omit<React.HTMLAttributes<HTMLDivElement>, "title"> {
+  label?: React.ReactNode;
+  onReset?: () => void;
+  resetLabel?: string;
+  description?: React.ReactNode;
+  onPress?: (element: HTMLElement) => void;
+  disabled?: boolean;
+  title?: string;
+  labelProps?: React.HTMLAttributes<HTMLSpanElement>;
+  actions?: PropertyActionItem[];
+  actionsLabel?: string;
+  defaultActionsOpen?: boolean;
+  trailing?: React.ReactNode;
+}
 
 function PropertyRow({
   label: label,
@@ -27,23 +40,23 @@ function PropertyRow({
   trailing: trailing,
   className: className,
   ...props
-}: Dynamic): Dynamic {
+}: PropertyRowProps) {
   useUiLocale();
-  let labelText: Dynamic = typeof label == "string" ? label : undefined,
-    contentRef: Dynamic = (0, reactForPropertyRow.useRef)(null),
-    descriptionId: Dynamic = (0, reactForPropertyRow.useId)(),
-    hadDescriptionRef: Dynamic = (0, reactForPropertyRow.useRef)(false);
-  (0, reactForPropertyRow.useLayoutEffect)((): Dynamic => {
+  let labelText = typeof label == "string" ? label : undefined,
+    contentRef = (0, reactForPropertyRow.useRef)(null) as React.MutableRefObject<HTMLDivElement | null>,
+    descriptionId = (0, reactForPropertyRow.useId)(),
+    hadDescriptionRef = (0, reactForPropertyRow.useRef)(false);
+  (0, reactForPropertyRow.useLayoutEffect)(() => {
     if (!description && !hadDescriptionRef.current) return;
-    let rowElement: Dynamic = contentRef.current;
+    let rowElement = contentRef.current;
     if (!rowElement) return;
-    let focusableControls: Dynamic = rowElement.querySelectorAll(
+    let focusableControls = rowElement.querySelectorAll(
       'input:not([type="hidden"]), textarea, select, [role="combobox"], [role="radiogroup"], [role="switch"], button[aria-haspopup], button[aria-expanded]',
     );
-    for (let control of focusableControls as Dynamic) {
-      let describedByIds: Dynamic = (control.getAttribute("aria-describedby") ?? "")
+    for (let control of focusableControls) {
+      let describedByIds = (control.getAttribute("aria-describedby") ?? "")
         .split(/\s+/)
-        .filter((id?: Dynamic): Dynamic => id && id !== descriptionId);
+        .filter((id: string) => id && id !== descriptionId);
       description && describedByIds.push(descriptionId);
       describedByIds.length > 0
         ? control.setAttribute("aria-describedby", describedByIds.join(" "))
@@ -51,12 +64,12 @@ function PropertyRow({
     }
     hadDescriptionRef.current = !!description;
   });
-  let [isActionsOpen, setIsActionsOpen]: Dynamic = (0,
+  let [isActionsOpen, setIsActionsOpen] = (0,
     reactForPropertyRow.useState)(defaultActionsOpen),
-    menuActions: Dynamic =
+    menuActions =
       actions !== undefined && actions.length > 0 ? actions : undefined;
   menuActions === undefined && isActionsOpen && setIsActionsOpen(false);
-  let isTouchPressRef: Dynamic = (0, reactForPropertyRow.useRef)(false);
+  let isTouchPressRef = (0, reactForPropertyRow.useRef)(false);
   return (
     <div
       data-property-row={""}
@@ -64,10 +77,10 @@ function PropertyRow({
       title={title}
       onClick={
         onPress && !isDisabled
-          ? (event?: Dynamic): Dynamic => {
+          ? (event) => {
               isNestedPropertyControl(
                 event.currentTarget,
-                event.target,
+                event.target as Element,
               ) || onPress(event.currentTarget);
             }
           : undefined
@@ -117,18 +130,18 @@ function PropertyRow({
                 }
                 tooltipSide={"left"}
                 disabled={isDisabled}
-                onPointerDown={(event?: Dynamic): Dynamic => {
+                onPointerDown={(event: React.PointerEvent<HTMLButtonElement>) => {
                   isTouchPressRef.current = event.pointerType === "touch";
                 }}
-                onClick={(event?: Dynamic): Dynamic => {
-                  let firstControl: Dynamic = event.currentTarget
+                onClick={(event: React.MouseEvent<HTMLButtonElement>) => {
+                  let firstControl = event.currentTarget
                       .closest("[data-property-row]")
                       ?.querySelector(
                         'input, button:not([data-kit="row-reset"]), [tabindex="0"]',
-                      ),
-                    wasTouchPress: Dynamic = isTouchPressRef.current;
+                      ) as HTMLElement | null,
+                    wasTouchPress = isTouchPressRef.current;
                   isTouchPressRef.current = false;
-                  let isTextEntry: Dynamic =
+                  let isTextEntry =
                     firstControl?.matches("input, textarea, [contenteditable]") ??
                     false;
                   firstControl && !(wasTouchPress && isTextEntry) && firstControl.focus();
@@ -162,7 +175,7 @@ function PropertyRow({
             open={isActionsOpen}
             onOpenChange={setIsActionsOpen}
             items={menuActions.map(
-              (action?: Dynamic): Dynamic => ({
+              (action) => ({
                 label: action.label,
                 onSelect: action.onSelect,
                 variant: action.variant,
@@ -188,6 +201,4 @@ function PropertyRow({
 export {
   PropertyRow,
 };
-export function installEditorPropertiesRow(): () => void {
-  return () => {};
-}
+

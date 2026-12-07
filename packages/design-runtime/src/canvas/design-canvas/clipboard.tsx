@@ -9,7 +9,7 @@ import { notVisibleMessage } from "../../editor/accessibility/announcements";
 import { ClipboardArtboardsResolvedValue } from "../../editor/clipboard/artboards";
 import { ClipboardFileTransferRegistry } from "../../editor/clipboard/file-transfer";
 import { DesignArtboardsKey } from "../../editor/clipboard/state";
-import { DownloadsArenTAvailableToYouForMessage } from "../../export/downloads";
+import { downloadsWithheldMessage } from "../../platform/host-downloads";
 import { ItsPageHasNothingToDrawMessage } from "../../editor/accessibility/announcements";
 import { ItsPictureCouldnTBeMadeTryMessage } from "../../editor/accessibility/announcements";
 import { defaultArtboardWidth } from "../../platform/file-content";
@@ -23,24 +23,24 @@ import { announce } from "../../editor/accessibility/announcer";
 import { artboardAppearanceProperties } from "../../platform/file-content";
 import { buildArtboardClipboard } from "../../editor/clipboard/artboards";
 import { canvasElementSelectionCount } from "../../editor/selection/canvas-selection";
-import { captureArtboardImage } from "../../export/image";
+import { captureArtboardImage } from "../../editor/capture/image";
 import { captureClipboardSvg } from "../../editor/clipboard/svg-copy";
 import { clearClipboardBuffers } from "../../editor/clipboard/state";
 import { clipboardContainsFileNames } from "../../editor/clipboard/native";
 import { clipboardGeneration } from "../../editor/clipboard/state";
 import { clipboardObjectStamp } from "../../editor/clipboard/state";
-import { clippedArtboardsMessage } from "../../export/warnings";
+import { clippedArtboardsMessage } from "../../editor/capture/warnings";
 import { clippedSvgCopyMessage } from "../../editor/accessibility/announcements";
 import { createCurrentWorkingGeneration } from "../../editor/clipboard/working-files";
 import { createPreviewHandle } from "../../preview/evaluation";
 import { emptyCanvasSelection } from "../../editor/selection/canvas-selection";
 import { errorMessage } from "../../platform/rate-limiter";
-import { exportFileName } from "../../export/file-names";
+import { exportFileName } from "../../editor/capture/file-names";
 import { fetchBlobAsset } from "../../platform/blob-cache";
-import { formatArtboardNames } from "../../export/warnings";
+import { formatArtboardNames } from "../../editor/capture/warnings";
 import { getActiveClipboardSource } from "../../editor/clipboard/state";
 import { getAnnotationClipboard } from "../../editor/clipboard/state";
-import { getArtboardCaptureOptions } from "../../export/warnings";
+import { getArtboardCaptureOptions } from "../../editor/capture/warnings";
 import { getArtboardClipboard } from "../../editor/clipboard/state";
 import { getCachedBlobObjectUrl } from "../../platform/blob-cache";
 import { getElementClipboard } from "../../editor/clipboard/state";
@@ -73,19 +73,20 @@ import { textToParagraphHtml } from "../../editor/insert/targets";
 import { type Dynamic } from "../../runtime-types";
 import { uiMessage } from "@minedesign/contracts/ui-messages";
 import { visibleArtboardCenter } from "../paste-placement";
-import { withCaptureViewport } from "../../export/capture-viewport";
+import { withCaptureViewport } from "../../editor/capture/capture-viewport";
 import { wrapInlinePastedHtml } from "../../editor/insert/drop-targets";
 import { writeClipboardObject } from "../../editor/clipboard/native";
 import { writeClipboardPng } from "../../editor/clipboard/png-copy";
 import { writeClipboardSvg } from "../../editor/clipboard/svg-copy";
 import { readCanvasClipboardText } from "./shared";
+import type { Artboard } from "../../contracts/canvas";
 
 /** 在画布上复制画板或说明时运行：读取画板文件与外观属性，写入应用内画板剪贴板并记录剪贴板标记。 */
 export function copyBoardsToClipboard(deps: { readonly doc: Dynamic; readonly artboardEntries: Dynamic; readonly manifest: Dynamic }, artboardFiles?: Dynamic, noteIds?: Dynamic, getClipboardMarker?: Dynamic): Dynamic {
         (async (): Promise<Dynamic> => {
           try {
             let artboards: Dynamic = deps.manifest.artboards.filter(
-                (artboard?: Dynamic): Dynamic => artboardFiles.has(artboard.file),
+                (artboard: Artboard): Dynamic => artboardFiles.has(artboard.file),
               ),
               notes: Dynamic = (deps.manifest.annotations ?? []).filter(
                 (note?: Dynamic): Dynamic => noteIds.has(note.id),
@@ -100,7 +101,7 @@ export function copyBoardsToClipboard(deps: { readonly doc: Dynamic; readonly ar
             }
             await Promise.all(
               artboards.map(
-                (artboard?: Dynamic): Dynamic =>
+                (artboard: Artboard): Dynamic =>
                   deps.artboardEntries.current.get(artboard.file)?.flushPending(),
               ),
             );
@@ -170,7 +171,7 @@ export function buildSystemClipboardPayload(deps: { readonly doc: Dynamic; reado
         let artboards: Dynamic = deps.manifest.current.artboards,
           artboardClipboard: Dynamic = buildArtboardClipboard(
             artboards.filter(
-              (artboard?: Dynamic): Dynamic => artboardFiles.has(artboard.file),
+              (artboard: Artboard): Dynamic => artboardFiles.has(artboard.file),
             ),
             artboards,
             deps.doc.content().files,
@@ -323,7 +324,7 @@ export function pasteHtmlIntoArtboard(deps: { readonly abandonSelectionGesture: 
           );
           return;
         }
-        let sanitizeIfHtml: Dynamic = (html?: Dynamic): Dynamic =>
+        let sanitizeIfHtml: Dynamic = (html: string): Dynamic =>
           trimmedText.startsWith("<")
             ? sanitizePastedHtml(html)
             : html;
@@ -397,7 +398,7 @@ export function pasteHtmlIntoArtboard(deps: { readonly abandonSelectionGesture: 
                   `margin: 0; position: absolute; left: ${left}px; top: ${topOffset}px`,
                 ),
               (): Dynamic => deps.editing.current,
-              (html?: Dynamic): Dynamic => {
+              (html: string): Dynamic => {
                 let currentEditor: Dynamic = deps.artboardEntries.current.get(file);
                 return currentEditor === editor
                   ? null
@@ -472,7 +473,7 @@ export function subscribeClipboardEvents(deps: { readonly doc: Dynamic; readonly
           if (
             !(selection.artboards.size === 0
               ? selection.notes.size > 0
-              : [...selection.artboards].some((file?: Dynamic): Dynamic => {
+              : [...selection.artboards].some((file: string): Dynamic => {
                   let source: Dynamic = files[file];
                   return (
                     typeof source == "string" &&
@@ -538,7 +539,7 @@ export function subscribeClipboardEvents(deps: { readonly doc: Dynamic; readonly
               );
               return;
             }
-            readCanvasClipboardText().then((text?: Dynamic) => {
+            readCanvasClipboardText().then((text: string) => {
               const source = getActiveClipboardSource({ text, stamp: null, hasImage: false });
               if (source === "buffer" && getElementClipboard() != null) {
                 deps.pasteHtml.current(elementTarget, "");
@@ -612,7 +613,7 @@ export function subscribeClipboardEvents(deps: { readonly doc: Dynamic; readonly
           return;
         let items: Dynamic = [...(event.clipboardData?.files ?? [])],
           mediaFiles: Dynamic = items.filter(
-            (file?: Dynamic): Dynamic =>
+            (file: string): Dynamic =>
               isImageFile(file) ||
               isVideoFile(file),
           ),
@@ -784,7 +785,7 @@ interface ArtboardClipboardCaptureContext {
   };
 }
 
-export function copyArtboardAsPng(deps: ArtboardClipboardCaptureContext, file?: Dynamic): Dynamic {
+export function copyArtboardAsPng(deps: ArtboardClipboardCaptureContext, file: string): Dynamic {
         if (deps.execution.downloadsWithheld) return;
         if (deps.execution.isExportBusy())
           return void deps.feedback.showToast(anotherExportRunningMessage());
@@ -906,7 +907,7 @@ export function copyArtboardAsPng(deps: ArtboardClipboardCaptureContext, file?: 
                   );
               } else
                 isClipboardBlocked
-                  ? deps.feedback.showToast(DownloadsArenTAvailableToYouForMessage)
+                  ? deps.feedback.showToast(downloadsWithheldMessage)
                   : deps.feedback.showToast(
                       pngCopyFailureMessage(
                         "artboard",
@@ -919,7 +920,7 @@ export function copyArtboardAsPng(deps: ArtboardClipboardCaptureContext, file?: 
       }
 
 /** 画板菜单选择复制为 SVG 时运行：在捕获视口中生成 SVG 并写入剪贴板，处理裁切、缺图与失败提示。 */
-export function copyArtboardAsSvg(deps: ArtboardClipboardCaptureContext, file?: Dynamic): Dynamic {
+export function copyArtboardAsSvg(deps: ArtboardClipboardCaptureContext, file: string): Dynamic {
         if (deps.execution.downloadsWithheld) return;
         if (deps.execution.isExportBusy())
           return void deps.feedback.showToast(anotherExportRunningMessage());
@@ -1049,7 +1050,7 @@ export function copyArtboardAsSvg(deps: ArtboardClipboardCaptureContext, file?: 
                   );
               } else
                 isClipboardBlocked
-                  ? deps.feedback.showToast(DownloadsArenTAvailableToYouForMessage)
+                  ? deps.feedback.showToast(downloadsWithheldMessage)
                   : deps.feedback.showToast(
                       svgCopyFailureMessage(
                         "artboard",

@@ -567,7 +567,7 @@ function createElementMoveSessions(host?: Dynamic): Dynamic {
                 members: members,
               }),
             ),
-            endHome: (file?: Dynamic): Dynamic =>
+            endHome: (file: string): Dynamic =>
               host.handle(file)?.moveCancel(move.key),
             ...(move.last.alt
               ? {
@@ -614,7 +614,7 @@ function createElementMoveSessions(host?: Dynamic): Dynamic {
               },
             };
           }),
-          endHome: (file?: Dynamic): Dynamic =>
+          endHome: (file: string): Dynamic =>
             host.handle(file)?.moveCancel(move.key),
           ...(move.last.alt
             ? {

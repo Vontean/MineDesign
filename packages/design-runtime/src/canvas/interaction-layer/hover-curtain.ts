@@ -31,12 +31,12 @@ export function useArtboardHoverCurtain({
   artboardHandlesRef: Dynamic;
   selectedTidsByFileRef: Dynamic;
   canEditCanvas: boolean;
-  armedTool: string | null;
+  armedTool: string | null | undefined;
   focusedFile: string | null;
   fullscreenFile: string | null;
   playingFile: string | null;
   isTouchPointer: boolean;
-  selectedArtboards: Set<string>;
+  selectedArtboards: ReadonlySet<string>;
 }) {
   const hoverCurtainRef: Dynamic = (0, React.useRef)(null);
   let cancelHoverCurtain: Dynamic = (0,

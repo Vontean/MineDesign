@@ -1,10 +1,5 @@
-import { beforeAll, expect, it } from "vitest";
-import { installModelFilePolicy } from "../model/file-policy";
+import { expect, it } from "vitest";
 import { bytesToFileDataUri, decodeBytesBase64, decodeHeldFileDataUri, encodeBytesBase64 } from "./data-uri";
-
-beforeAll(() => {
-  installModelFilePolicy()();
-});
 
 it("字节编码为 base64 并带上 MIME", () => {
   const bytes = new Uint8Array([72, 105, 33]);

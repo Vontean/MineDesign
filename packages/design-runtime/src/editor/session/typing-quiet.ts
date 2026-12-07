@@ -95,6 +95,3 @@ function createTypingQuietScheduler(host?: Dynamic): Dynamic {
 export {
   createTypingQuietScheduler,
 };
-export function installEditorSessionTypingQuiet(): () => void {
-  return () => {};
-}

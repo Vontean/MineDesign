@@ -13,20 +13,52 @@ import type {
 } from "../contracts/files-core";
 import type * as Files from "../contracts";
 
-var SHA256_ROUND_CONSTANTS: Uint32Array;
-var sha256TextEncoder: TextEncoder;
-var encodeFileUtf8: (text: string) => Uint8Array<ArrayBuffer>;
-var FILE_MIGRATION_MARKER_FIELDS: string[];
-var isMergeObject: (value: unknown) => value is JsonRecord;
-var isStringArray: (value: unknown) => value is string[];
-var ownMergeProperty: (
+const SHA256_ROUND_CONSTANTS: Uint32Array = new Uint32Array([
+  1116352408, 1899447441, 3049323471, 3921009573, 961987163, 1508970993,
+  2453635748, 2870763221, 3624381080, 310598401, 607225278, 1426881987,
+  1925078388, 2162078206, 2614888103, 3248222580, 3835390401, 4022224774,
+  264347078, 604807628, 770255983, 1249150122, 1555081692, 1996064986,
+  2554220882, 2821834349, 2952996808, 3210313671, 3336571891, 3584528711,
+  113926993, 338241895, 666307205, 773529912, 1294757372, 1396182291,
+  1695183700, 1986661051, 2177026350, 2456956037, 2730485921, 2820302411,
+  3259730800, 3345764771, 3516065817, 3600352804, 4094571909, 275423344,
+  430227734, 506948616, 659060556, 883997877, 958139571, 1322822218,
+  1537002063, 1747873779, 1955562222, 2024104815, 2227730452, 2361852424,
+  2428436474, 2756734187, 3204031479, 3329325298,
+]);
+const sha256TextEncoder: TextEncoder = new TextEncoder();
+const encodeFileUtf8: (text: string) => Uint8Array<ArrayBuffer> = (text: string) => sha256TextEncoder.encode(text);
+const FILE_MIGRATION_MARKER_FIELDS: string[] = ["convertedFrom", "createdOnFiles"];
+function isMergeObject(indexValuep: unknown): indexValuep is JsonRecord {
+  return typeof indexValuep === "object" && indexValuep !== null && !Array.isArray(indexValuep);
+}
+function isStringArray(indexValueq: unknown): indexValueq is string[] {
+  return Array.isArray(indexValueq) &&
+  indexValueq.every((indexValuer: unknown): boolean => typeof indexValuer === "string");
+}
+const ownMergeProperty: (
   object: JsonRecord | undefined,
   key: string,
-) => JsonMergeValue;
-var cloneMergeValue: <T>(value: T) => T;
-var LEAF_MERGE_SCHEMA: MergeSchema;
-var MAX_KEYED_MERGE_LIST_ITEMS: number;
-var IndexFileError: IndexFileErrorConstructor;
+) => JsonMergeValue = (object: JsonRecord | undefined, key: string) =>
+  object !== undefined && Object.hasOwn(object, key)
+    ? object[key]
+    : undefined;
+function cloneMergeValue<T>(indexValues: T): T {
+  return indexValues === undefined ? indexValues : JSON.parse(JSON.stringify(indexValues));
+}
+const LEAF_MERGE_SCHEMA: MergeSchema = {
+  kind: "leaf",
+};
+const MAX_KEYED_MERGE_LIST_ITEMS: number = 64;
+const IndexFileError: IndexFileErrorConstructor = class IndexFileError extends Error {
+  declare name: string;
+  code: IndexFileErrorCode;
+  constructor(indexValuet: IndexFileErrorCode, indexValueu: string) {
+    super(indexValueu);
+    this.code = indexValuet;
+    this.name = "IndexFileError";
+  }
+};
 function sha256Sync(inputData: string | Uint8Array<ArrayBufferLike>) {
   let bytes = typeof inputData === "string" ? encodeFileUtf8(inputData) : inputData,
     byteLength = bytes.length,
@@ -772,47 +804,3 @@ export {
   sortIndexDocumentKeys,
   uniqueMergeList,
 };
-export function installEditorIndexFileStore(): () => void {
-  return () => {
-    SHA256_ROUND_CONSTANTS = new Uint32Array([
-      1116352408, 1899447441, 3049323471, 3921009573, 961987163, 1508970993,
-      2453635748, 2870763221, 3624381080, 310598401, 607225278, 1426881987,
-      1925078388, 2162078206, 2614888103, 3248222580, 3835390401, 4022224774,
-      264347078, 604807628, 770255983, 1249150122, 1555081692, 1996064986,
-      2554220882, 2821834349, 2952996808, 3210313671, 3336571891, 3584528711,
-      113926993, 338241895, 666307205, 773529912, 1294757372, 1396182291,
-      1695183700, 1986661051, 2177026350, 2456956037, 2730485921, 2820302411,
-      3259730800, 3345764771, 3516065817, 3600352804, 4094571909, 275423344,
-      430227734, 506948616, 659060556, 883997877, 958139571, 1322822218,
-      1537002063, 1747873779, 1955562222, 2024104815, 2227730452, 2361852424,
-      2428436474, 2756734187, 3204031479, 3329325298,
-    ]);
-    sha256TextEncoder = new TextEncoder();
-    encodeFileUtf8 = (text: string) => sha256TextEncoder.encode(text);
-    FILE_MIGRATION_MARKER_FIELDS = ["convertedFrom", "createdOnFiles"];
-    isMergeObject = (indexValuep: unknown): indexValuep is JsonRecord =>
-      typeof indexValuep === "object" && indexValuep !== null && !Array.isArray(indexValuep);
-    isStringArray = (indexValueq: unknown): indexValueq is string[] =>
-      Array.isArray(indexValueq) &&
-      indexValueq.every((indexValuer: unknown): boolean => typeof indexValuer === "string");
-    ownMergeProperty = (object: JsonRecord | undefined, key: string) =>
-      object !== undefined && Object.hasOwn(object, key)
-        ? object[key]
-        : undefined;
-    cloneMergeValue = <T>(indexValues: T): T =>
-      indexValues === undefined ? indexValues : JSON.parse(JSON.stringify(indexValues));
-    LEAF_MERGE_SCHEMA = {
-      kind: "leaf",
-    };
-    MAX_KEYED_MERGE_LIST_ITEMS = 64;
-    IndexFileError = class IndexFileError extends Error {
-      declare name: string;
-      code: IndexFileErrorCode;
-      constructor(indexValuet: IndexFileErrorCode, indexValueu: string) {
-        super(indexValueu);
-        this.code = indexValuet;
-        this.name = "IndexFileError";
-      }
-    };
-  };
-}

@@ -4,13 +4,14 @@ import {
 } from "../../runtime-types";
 import { initializeNpm_usehooks_ts_p0, load_react, load_react_dom } from "../../dependencies";
 import { toModuleNamespace } from "../../module-helpers";
+import type { SessionSelection } from "../../contracts/canvas";
 
 var reactVectorToolState: Dynamic;
 var React: Dynamic;
 var reactDomVectorToolState: Dynamic;
 function useVectorToolReset(
   toolKind?: Dynamic,
-  selection?: Dynamic,
+  selection?: SessionSelection,
   resetToolState?: Dynamic,
 ): Dynamic {
   let value: Dynamic = (0, reactVectorToolState.useRef)(null);

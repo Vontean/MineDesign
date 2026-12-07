@@ -5,13 +5,13 @@ import { uiMessage } from '@minedesign/contracts/ui-messages';
 import {
   type Dynamic,
 } from "../../runtime-types";
-import { Button } from "../../cds/button/button";
-import { Badge } from "../../cds/components/badge";
-import { Icon } from "../../cds/components/icon";
-import { ComponentsSelectionPointsComponent } from "../../cds/components/selection-points";
-import { TextInput } from "../../cds/components/text-input";
-import { cn } from "../../cds/theme/class-names";
-import { DeferredTooltipProvider } from "../../cds/tooltip/deferred-provider";
+import { Button } from "@minedesign/cds/button/button";
+import { Badge } from "@minedesign/cds/components/badge";
+import { Icon } from "@minedesign/cds/components/icon";
+import { ComponentsSelectionPointsComponent } from "@minedesign/cds/components/selection-points";
+import { TextInput } from "@minedesign/cds/components/text-input";
+import { cn } from "@minedesign/cds/theme/class-names";
+import { DeferredTooltipProvider } from "@minedesign/cds/tooltip/deferred-provider";
 import { EditorMenu } from "../chrome/context-menu";
 import { hasBlockingOverlay } from "../chrome/overlay-state";
 import { ChromeScrollbarLabel, FloatingScrollbar } from "../chrome/scrollbar";
@@ -193,7 +193,7 @@ function DcOutline({
       let current: Dynamic = previousIdsRef.current;
       previousIdsRef.current = selectedIds ?? new Set();
       let addedId: Dynamic = selectedIds
-        ? [...selectedIds].find((id?: Dynamic): Dynamic => !current.has(id))
+        ? [...selectedIds].find((id: string): Dynamic => !current.has(id))
         : undefined;
       if (addedId == null) return;
       revealed.row = revealSignature;
@@ -1249,7 +1249,7 @@ function DcOutline({
             )) : (nodes.length === 0 ? (<div className={"px-3.5 py-2.5 text-caption text-muted"}>
               {uiMessage("inspector.dcOutline.noElementsYet")}
             </div>) : (nodes.map(
-              (node?: Dynamic, index?: Dynamic): Dynamic =>
+              (node?: Node, index?: Dynamic): Dynamic =>
                 renderNode(node, 0, {
                   index: index,
                   count: nodes.length,

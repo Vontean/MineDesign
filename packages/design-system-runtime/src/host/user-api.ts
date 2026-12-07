@@ -3,7 +3,9 @@ import type * as React from "react";
 /** Restored application module; prepare first, initialize in original order. */
 import { capabilityHasMethod, getOrLoadClaudeCapability, loadClaudeCapabilityWithTimeout } from "./claude-capabilities";
 
-var isNonemptyUserString: (value: unknown) => value is string;
+function isNonemptyUserString(candidate: unknown): candidate is string {
+  return typeof candidate === "string" && candidate.length > 0;
+}
 async function resolveUserMethod<Name extends keyof Host.UserCapability>(
   name: Name,
 ): Promise<Host.UserCapability[Name] | undefined> {
@@ -125,9 +127,3 @@ export {
   isNonemptyUserString,
   resolveUserMethod,
 };
-export function installHostUserApi(): () => void {
-  return () => {
-    isNonemptyUserString = (candidate: unknown): candidate is string =>
-      typeof candidate === "string" && candidate.length > 0;
-  };
-}

@@ -18,27 +18,40 @@ import { parseAnnotationClipboard } from "../../editor/clipboard/pictures";
 import { parseClipboardAssets } from "../../editor/clipboard/assets";
 import { preparePastedArtboardFiles } from "../../editor/clipboard/file-transfer";
 import { remapPastedAssetFiles } from "../../editor/clipboard/file-transfer";
-import { type Dynamic } from "../../runtime-types";
 import { uiMessage } from "@minedesign/contracts/ui-messages";
 import { imageKey, recordPastedReferences, transferPastedAssets } from "./external-paste-assets";
 import { commitArtboardPaste } from "./external-paste-commit";
 import { describeArtboardPaste } from "./external-paste-report";
-import { deletePasteFile, getPasteCancelMessage, type ExternalPasteOptions, type PastePoint } from "./external-paste-shared";
+import {
+  deletePasteFile,
+  getPasteCancelMessage,
+  type ExternalPasteOptions,
+  type NotePastePlan,
+  type ParsedArtboardClipboard,
+  type ParsedNoteClipboard,
+  type PastePoint,
+  type PreparedPasteFiles,
+} from "./external-paste-shared";
+
+/**
+ * 外部画板剪贴板的完整粘贴：确认代码、传输素材、改名落盘、提交清单与历史，最后报告省略项。
+ * 任何一步取消都会删除已上传文件。
+ */
 export async function pasteExternalArtboards(
   options: ExternalPasteOptions,
   clipboardPayload: unknown,
   pasteAnchor: PastePoint | null | undefined,
-  parsedClipboard: Dynamic,
+  parsedClipboard: ParsedArtboardClipboard,
   notEitherHint: string,
   startPageId: string,
-  artboardsViewport: Dynamic,
+  artboardsViewport: { x: number; y: number; scale: number },
   cascadeStep: number,
   signal: AbortSignal,
-) {
+): Promise<void> {
   const { document, view, feedback } = options;
   const uploadedFiles: string[] = [];
   try {
-    let trustChoice: Dynamic = (await awaitFeatureFlag(
+    const trustChoice: string = (await awaitFeatureFlag(
       "design_cross_canvas_paste_confirm",
       true,
     ))
@@ -48,66 +61,66 @@ export async function pasteExternalArtboards(
         )
       : "with-code";
     if (trustChoice === "cancel") return;
-    let earlyCancelMessage: Dynamic = getPasteCancelMessage(options, signal);
+    const earlyCancelMessage = getPasteCancelMessage(options, signal);
     if (earlyCancelMessage !== null) return feedback.announce(earlyCancelMessage);
-    let includeCode: Dynamic = trustChoice === "with-code",
-      notesClipboard: Dynamic = parseAnnotationClipboard(
+    const includeCode = trustChoice === "with-code";
+    const notesClipboard: ParsedNoteClipboard | null = parseAnnotationClipboard(
         clipboardPayload,
-      ),
-      notePaste: Dynamic = buildAnnotationPaste(
+      );
+    const notePaste: NotePastePlan = buildAnnotationPaste(
         notesClipboard?.entries ?? [],
         includeCode,
         notesClipboard?.pictures ?? [],
-      ),
-      artboardClipboard: Dynamic = includeCode
+      );
+    const artboardClipboard: ParsedArtboardClipboard = includeCode
         ? parsedClipboard
-        : blankArtboardBody(parsedClipboard),
-      canAddNotes: Dynamic =
+        : blankArtboardBody(parsedClipboard);
+    const canAddNotes =
         (document.readManifest().annotations ?? []).length +
           notePaste.land.length +
           notePaste.pictures.length <=
-        maxAnnotations,
-      pictureAssets: Dynamic = canAddNotes
+        maxAnnotations;
+    const pictureAssets: Map<string, string> = canAddNotes
         ? parseClipboardAssets(
             clipboardPayload,
             notePaste.pictures,
             clipboardPayloadUsage(parsedClipboard),
           )
-        : new Map(),
-      storedPictureFiles: string[] = [],
-      droppedSvgCount: Dynamic = includeCode
+        : new Map();
+    const storedPictureFiles: string[] = [];
+    const droppedSvgCount = includeCode
         ? 0
         : Object.keys(parsedClipboard.files).filter(
-            (path?: Dynamic): Dynamic => /\.svg$/i.test(path),
+            (path) => /\.svg$/i.test(path),
           ).length +
           Object.values(parsedClipboard.assets).filter(
-            (data?: Dynamic): Dynamic =>
+            (data) =>
               /^data:image\/svg\+xml/i.test(data),
-          ).length,
-      getKnownProjectFiles: Dynamic = (): Dynamic =>
+          ).length;
+    const getKnownProjectFiles = (): Set<string> | "unknown" =>
         hasPendingFileOverlay()
           ? new Set(
               [
                 ...Object.keys(getDesignSystemFiles()),
                 ...getAllFileReferencePaths(),
               ].map(
-                (path?: Dynamic): Dynamic =>
+                (path) =>
                   path.startsWith(ProjectValue)
                     ? path.slice(ProjectValue.length)
                     : path,
               ),
             )
-          : "unknown",
-      exceedsFileLimit: Dynamic = (
-        prepared?: Dynamic,
-        existingFiles?: Dynamic,
-      ): Dynamic =>
+          : "unknown";
+    const exceedsFileLimit = (
+        prepared: PreparedPasteFiles,
+        existingFiles: Record<string, string>,
+      ): boolean =>
         Object.keys(existingFiles).length +
           prepared.boards.length +
           Object.keys(prepared.files).length >
-        PlatformFileContentFilesValue,
-      fileCap: Dynamic = getDocumentFileCap(document.store),
-      preparedFiles: Dynamic = preparePastedArtboardFiles(
+        PlatformFileContentFilesValue;
+    const fileCap: number = getDocumentFileCap(document.store);
+    let preparedFiles: PreparedPasteFiles = preparePastedArtboardFiles(
         artboardClipboard,
         document.store.content().files,
         document.supportsLoadState,
@@ -130,11 +143,11 @@ export async function pasteExternalArtboards(
       assetUrls, imageUrls, uploadedPaths, skippedImages, assetMeta, skippedAssets,
       fontsLeftOutCount, pictureResult, undecodableImageKeys,
     } = transfers;
-    let cleanupUploads: Dynamic = async (): Promise<Dynamic> => {
-        for (let file of uploadedFiles.splice(0) as Dynamic)
+    const cleanupUploads = async (): Promise<void> => {
+        for (const file of uploadedFiles.splice(0))
           await deletePasteFile(file);
-      },
-      cancelMessage: Dynamic = getPasteCancelMessage(options, signal, startPageId);
+      };
+    const cancelMessage = getPasteCancelMessage(options, signal, startPageId);
     if (cancelMessage !== null) {
       feedback.announce(cancelMessage);
       return void (await cleanupUploads());
@@ -154,20 +167,20 @@ export async function pasteExternalArtboards(
       );
       return void (await cleanupUploads());
     }
-    for (let [path, url] of Object.entries(
+    for (const [path, url] of Object.entries(
       preparedFiles.images,
-    ) as Dynamic)
+    ))
       imageUrls.has(path) ||
         skippedImages.has(path) ||
         (undecodableImageKeys.has(imageKey(path, artboardClipboard.files[path]))
           ? skippedImages.add(path)
           : imageUrls.set(path, url));
-    let existingFileNamesLower: Dynamic = new Set(
+    const existingFileNamesLower = new Set(
       Object.keys(document.store.content().files).map(
-        (path?: Dynamic): Dynamic => path.toLowerCase(),
+        (path) => path.toLowerCase(),
       ),
     );
-    for (let path of skippedImages as Dynamic)
+    for (const path of skippedImages)
       path in preparedFiles.images &&
         existingFileNamesLower.has(path.toLowerCase()) &&
         imageUrls.set(
@@ -180,13 +193,13 @@ export async function pasteExternalArtboards(
       imageUrls,
       fileCap,
     );
-    let textEncoder: Dynamic = new TextEncoder(),
-      pasteableBoards: Dynamic = preparedFiles.boards.filter(
-        (board?: Dynamic): Dynamic =>
+    const textEncoder = new TextEncoder();
+    const pasteableBoards = preparedFiles.boards.filter(
+        (board) =>
           textEncoder.encode(board.entry.src).length <=
           maxEmbeddedFileBytes,
-      ),
-      oversizedBoardCount: Dynamic = preparedFiles.boards.length - pasteableBoards.length;
+      );
+    const oversizedBoardCount = preparedFiles.boards.length - pasteableBoards.length;
     if (pasteableBoards.length === 0) {
       feedback.toast(
         uiMessage("canvas.designCanvas.couldnTPasteEveryCopied") +
@@ -195,10 +208,10 @@ export async function pasteExternalArtboards(
       );
       return void (await cleanupUploads());
     }
-    for (let [path, content] of Object.entries(
+    for (const [path, content] of Object.entries(
       preparedFiles.files,
-    ) as Dynamic) {
-      let dropReason: Dynamic =
+    )) {
+      const dropReason: string | null =
         textEncoder.encode(content).length > fileCap
           ? "too large once its images were inlined"
           : PlatformFileContentWebpAvifPattern.test(
@@ -217,7 +230,7 @@ export async function pasteExternalArtboards(
       options,
       {
         preparedFiles, pasteableBoards, canAddNotes, uploadedFiles, uploadedPaths, storedPictureFiles,
-        noteClips: [...notePaste.land, ...pictureResult.landed].sort((a, b) => a.order - b.order),
+        noteClips: [...notePaste.land, ...pictureResult.landed].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)),
       },
       { pasteAnchor, startPageId, artboardsViewport, cascadeStep },
     );
@@ -232,8 +245,8 @@ export async function pasteExternalArtboards(
     });
     if (report.hasCaveats) feedback.announce(report.message);
     else feedback.announceSuccess(report.message);
-  } catch (error: Dynamic) {
-    for (let file of uploadedFiles as Dynamic)
+  } catch (error: unknown) {
+    for (const file of uploadedFiles)
       await deletePasteFile(file);
     feedback.toast(
       fileCapFailureMessage(error) ??

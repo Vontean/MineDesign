@@ -4,8 +4,8 @@ import { uiMessage } from '@minedesign/contracts/ui-messages';
 import {
   type Dynamic,
 } from "../../runtime-types";
-import { Button } from "../../cds/button/button";
-import { Icon } from "../../cds/components/icon";
+import { Button } from "@minedesign/cds/button/button";
+import { Icon } from "@minedesign/cds/components/icon";
 import { load_react_jsx_runtime } from "../../dependencies";
 import { normalizeCssColor } from "../../design-system/type-declarations";
 import { ChromeToolIconsColumnRowTextConfig } from "../chrome/tool-icons";
@@ -29,7 +29,7 @@ function sharedInheritedTextStyle(model?: Dynamic, tids?: Dynamic): Dynamic {
   if (tids.length === 0 || tids.length > InspectorClassTargetsLimit)
     return [];
   let styleLists: Dynamic = tids.map(
-      (tid?: Dynamic): Dynamic => model.inheritedTextStyle?.(tid) ?? [],
+      (tid: number): Dynamic => model.inheritedTextStyle?.(tid) ?? [],
     ),
     firstStyleList: Dynamic = styleLists[0];
   if (

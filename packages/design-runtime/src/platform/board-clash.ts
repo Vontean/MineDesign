@@ -1,6 +1,4 @@
 import type { Dynamic } from "../runtime-types";
-import { ModelHistoryRebaseSet } from "../editor/model/history-rebase";
-import { mergeDcDocuments } from "../editor/model/three-way-merge";
 import { canvasMetadataFile, isArtboardFile, parseCanvasMetadata, serializeCanvasMetadata } from "./file-content";
 import { cloneIndexValue } from "./index-merge";
 import { fromProjectContentPath, toProjectContentPath } from "./project-paths";
@@ -281,7 +279,7 @@ export function createBoardClashes(context: BoardClashContext): BoardClashes {
               wasHeldAgain
                 ? false
                 : (context.publisher.withdraw(absolutePath),
-                  ModelHistoryRebaseSet(relativePath),
+                  documentOptions.boardMerge.rebaseHistory(relativePath),
                   true)
             ),
           )) ||
@@ -336,7 +334,7 @@ export function createBoardClashes(context: BoardClashContext): BoardClashes {
           ? (mergeProblem = "their version could not be read")
           : baseContent === undefined
             ? (mergeProblem = "this tab does not know what its edits started from")
-            : ((merge = mergeDcDocuments(
+            : ((merge = documentOptions.boardMerge.merge(
                 baseContent,
                 localContent,
                 remoteContent,
@@ -380,7 +378,7 @@ export function createBoardClashes(context: BoardClashContext): BoardClashes {
       ) {
         if (merge.overlaps.length > 0) {
           // 同一处被双方改动：不静默保留任何一方，让用户选择（#41）。两种选择都保留双方在其他位置的改动
-          let theirsFirst: Dynamic = mergeDcDocuments(baseContent, remoteContent, localContent);
+          let theirsFirst: Dynamic = documentOptions.boardMerge.merge(baseContent, remoteContent, localContent);
           offerBoardClashNotice(
             relativePath,
             absolutePath,
@@ -506,7 +504,7 @@ export function createBoardClashes(context: BoardClashContext): BoardClashes {
       (overwrittenEdits.delete(boardPath), remoteContent === entry.mine)
     )
       return;
-    let merge: Dynamic = mergeDcDocuments(
+    let merge: Dynamic = documentOptions.boardMerge.merge(
       entry.base,
       entry.mine,
       remoteContent,
@@ -544,7 +542,7 @@ export function createBoardClashes(context: BoardClashContext): BoardClashes {
         handled = true;
         let currentContent: Dynamic = context.state.content.files[edit.file];
         if (currentContent === undefined) return;
-        let merge: Dynamic = mergeDcDocuments(
+        let merge: Dynamic = documentOptions.boardMerge.merge(
           edit.base,
           edit.mine,
           currentContent,
@@ -701,7 +699,7 @@ export function createBoardClashes(context: BoardClashContext): BoardClashes {
       takeTheirs: Dynamic = (): Dynamic => (
         // 与 first 规则一致：撤回待发的本地版本，编辑历史改以对方版本为基线
         context.publisher.withdraw(absolutePath),
-        ModelHistoryRebaseSet(relativePath),
+        documentOptions.boardMerge.rebaseHistory(relativePath),
         applyClashResolution(
           {
             path: absolutePath,

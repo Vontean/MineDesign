@@ -10,33 +10,65 @@ import { isArtifactOwner } from "../host/user-api";
 import { toModuleNamespace } from "../module-helpers";
 import { truncateUtf16Safely } from "../platform/compiled-page";
 
-var reactDesignSystemEditors: typeof import("react");
-var reactColorEditors: typeof import("react");
+const reactDesignSystemEditors: typeof import("react") = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const reactColorEditors: typeof import("react") = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
 // MineDesign: the host is globalThis.designSystemHost (packages/design-system/src/editor/design-system-host.ts), not globalThis.claude.
 var roomApiOwner: Editor.ClaudeEnvironment["designSystemHost"];
 var roomApiPromise: Promise<Editor.RoomCapability | null> | undefined;
-var EMPTY_ROOM_PEERS: readonly Editor.RoomPeer[];
-var roomPeers: readonly Editor.RoomPeer[];
-var roomPeerSubscribers: Set<() => void>;
-var roomPeerListenerStarted: boolean;
-var roomPeerUnsubscribe: (() => void) | null;
-var roomPeerStore: Editor.RoomPeerStore;
-var SEND_TO_CLAUDE_METHOD: "sendToClaudeSession";
-var CAN_SEND_TO_CLAUDE_METHOD: "canSendToClaudeSession";
-var CLAUDE_SELECTION_TEXT_MAX: number;
-var CLAUDE_SELECTION_LABEL_MAX: number;
-var CLAUDE_REQUEST_MAX: number;
-var CLAUDE_PAYLOAD_MAX: number;
-var CLAUDE_SEND_TIMEOUT_MS: number;
-var ClaudeRequestTimeoutError: new (message?: string) => Error;
-var UNSAFE_CLAUDE_REQUEST_CHARACTERS: RegExp;
-var sanitizeClaudeRequest: (text: string, limit: number) => string;
-var selectionTruncationNote: (length: number) => string;
-var SELECTION_TRUNCATION_NOTE_PATTERN: RegExp;
-var SELECTION_TRUNCATION_NOTE_RESERVE: number;
-var claudePayloadLength: (payload: unknown) => number;
-var UNSAFE_ARTIFACT_LABEL_PATTERN: RegExp;
-var EMPTY_CLAUDE_DELIVERY_CONTEXT: Application.ClaudeDeliveryContext;
+const EMPTY_ROOM_PEERS: readonly Editor.RoomPeer[] = Object.freeze([]);
+var roomPeers: readonly Editor.RoomPeer[] = EMPTY_ROOM_PEERS;
+const roomPeerSubscribers: Set<() => void> = new Set();
+var roomPeerListenerStarted: boolean = false;
+var roomPeerUnsubscribe: (() => void) | null = null;
+const roomPeerStore: Editor.RoomPeerStore = {
+  getSnapshot: () => roomPeers,
+  subscribe(subscriber: () => void) {
+    roomPeerSubscribers.add(subscriber);
+    startRoomPeerListener();
+    return () => roomPeerSubscribers.delete(subscriber);
+  },
+};
+const SEND_TO_CLAUDE_METHOD: "sendToClaudeSession" = "sendToClaudeSession";
+const CAN_SEND_TO_CLAUDE_METHOD: "canSendToClaudeSession" = "canSendToClaudeSession";
+const CLAUDE_SELECTION_TEXT_MAX: number = 1800;
+const CLAUDE_SELECTION_LABEL_MAX: number = 120;
+const CLAUDE_REQUEST_MAX: number = 2000;
+const CLAUDE_PAYLOAD_MAX: number = 4000;
+const CLAUDE_SEND_TIMEOUT_MS: number = 4000;
+const ClaudeRequestTimeoutError: new (message?: string) => Error = class ClaudeRequestTimeoutError extends (
+  Error
+) {};
+const UNSAFE_CLAUDE_REQUEST_CHARACTERS: RegExp = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u2028\u2029\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180B-\u180F\u200B\u200E\u200F\u202A-\u202E\u2060-\u206F\u2800\u3164\uFEFF\uFFA0\uFFF0-\uFFF8\uFFFD\u{16FE4}\u{1BCA0}-\u{1BCA3}\u{1D173}-\u{1D17A}\u{E0000}-\u{E00FF}\u{E01F0}-\u{E0FFF}]|(?![\u200C\u200D])\p{Cf}|\p{Co}|\p{Noncharacter_Code_Point}|[\uD800-\uDFFF]/gu;
+const sanitizeClaudeRequest: (text: string, limit: number) => string = (text: string, limit: number) =>
+  truncateUtf16Safely(
+    text.replace(UNSAFE_CLAUDE_REQUEST_CHARACTERS, ""),
+    limit,
+  );
+function selectionTruncationNote(length: number): string {
+  return `
+[selection truncated here at ` +
+      String(length) +
+      " characters]";
+}
+const SELECTION_TRUNCATION_NOTE_PATTERN: RegExp = /\n\[selection truncated here at \d+ characters\]$/;
+const SELECTION_TRUNCATION_NOTE_RESERVE: number = selectionTruncationNote(99999).length;
+const claudePayloadLength: (payload: unknown) => number = (payload: unknown) =>
+  new TextEncoder().encode(JSON.stringify(payload)).length;
+const UNSAFE_ARTIFACT_LABEL_PATTERN: RegExp = new RegExp(
+      `[<>"\r
+\u2028\u2029]`,
+      "g",
+    );
+const EMPTY_CLAUDE_DELIVERY_CONTEXT: Application.ClaudeDeliveryContext = {
+  sender: null,
+  ownerChat: null,
+};
 async function resolveClaudeRoom(): Promise<Editor.RoomCapability | null> {
   // MineDesign: the host is globalThis.designSystemHost (packages/design-system/src/editor/design-system-host.ts), not globalThis.claude.
   let claude = (globalThis as Editor.ClaudeEnvironment).designSystemHost;
@@ -683,64 +715,3 @@ export {
   UNSAFE_CLAUDE_REQUEST_CHARACTERS,
   withClaudeRequestTimeout,
 };
-export function installEditorClaudeDelivery(): () => void {
-  return () => {
-    reactDesignSystemEditors = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    reactColorEditors = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    EMPTY_ROOM_PEERS = Object.freeze([]);
-    roomPeers = EMPTY_ROOM_PEERS;
-    roomPeerSubscribers = new Set();
-    roomPeerListenerStarted = false;
-    roomPeerUnsubscribe = null;
-    roomPeerStore = {
-      getSnapshot: () => roomPeers,
-      subscribe(subscriber: () => void) {
-        roomPeerSubscribers.add(subscriber);
-        startRoomPeerListener();
-        return () => roomPeerSubscribers.delete(subscriber);
-      },
-    };
-    SEND_TO_CLAUDE_METHOD = "sendToClaudeSession";
-    CAN_SEND_TO_CLAUDE_METHOD = "canSendToClaudeSession";
-    CLAUDE_SELECTION_TEXT_MAX = 1800;
-    CLAUDE_SELECTION_LABEL_MAX = 120;
-    CLAUDE_REQUEST_MAX = 2000;
-    CLAUDE_PAYLOAD_MAX = 4000;
-    CLAUDE_SEND_TIMEOUT_MS = 4000;
-    ClaudeRequestTimeoutError = class ClaudeRequestTimeoutError extends (
-      Error
-    ) {};
-    UNSAFE_CLAUDE_REQUEST_CHARACTERS =
-      /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u2028\u2029\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180B-\u180F\u200B\u200E\u200F\u202A-\u202E\u2060-\u206F\u2800\u3164\uFEFF\uFFA0\uFFF0-\uFFF8\uFFFD\u{16FE4}\u{1BCA0}-\u{1BCA3}\u{1D173}-\u{1D17A}\u{E0000}-\u{E00FF}\u{E01F0}-\u{E0FFF}]|(?![\u200C\u200D])\p{Cf}|\p{Co}|\p{Noncharacter_Code_Point}|[\uD800-\uDFFF]/gu;
-    sanitizeClaudeRequest = (text: string, limit: number) =>
-      truncateUtf16Safely(
-        text.replace(UNSAFE_CLAUDE_REQUEST_CHARACTERS, ""),
-        limit,
-      );
-    selectionTruncationNote = (length: number): string =>
-      `
-[selection truncated here at ` +
-      String(length) +
-      " characters]";
-    SELECTION_TRUNCATION_NOTE_PATTERN =
-      /\n\[selection truncated here at \d+ characters\]$/;
-    SELECTION_TRUNCATION_NOTE_RESERVE = selectionTruncationNote(99999).length;
-    claudePayloadLength = (payload: unknown) =>
-      new TextEncoder().encode(JSON.stringify(payload)).length;
-    UNSAFE_ARTIFACT_LABEL_PATTERN = new RegExp(
-      `[<>"\r
-\u2028\u2029]`,
-      "g",
-    );
-    EMPTY_CLAUDE_DELIVERY_CONTEXT = {
-      sender: null,
-      ownerChat: null,
-    };
-  };
-}

@@ -18,18 +18,23 @@ import { UsageNoteEditor } from "./usage-notes";
 import { PALETTE_GROUP_NAME } from "../model/component-inference";
 import { isColorLiteral } from "../model/tokens";
 import { toModuleNamespace } from "../module-helpers";
-import { DisabledReasonTooltip } from "../ui/avatars";
+import { DisabledReasonTooltip } from "@minedesign/cds/tooltip/tooltip";
+import { designSystemDisabledReasonWrapperClassName, designSystemTooltipVariants } from "@minedesign/cds/editor-variants/tooltip";
 import { Button } from "../ui/buttons";
 import { ContrastCaption, ContrastMark } from "../ui/color/contrast-controls";
 import { colorContrastResults, contrastRatioReadout, parseContrastColor, worstContrastResult } from "../ui/color/contrast";
-import { TextLink } from "../ui/links";
+import { TextLink } from "@minedesign/cds/components/text-link";
 import { joinClassNames } from "../ui/property-icons";
 import { ColorChip, ColorTextPropertyRow } from "../ui/property-rows";
 
-var jsxColorEditors: typeof import("react/jsx-runtime");
-var COLORS_SECTION_LABEL: string;
-var COLOR_REQUEST_PENDING_MESSAGE: string;
-var colorCssConversionCache: Map<string, string | undefined>;
+const jsxColorEditors: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const COLORS_SECTION_LABEL: string = "Colors";
+// MineDesign: user-facing copy calls the agent "the agent", not Claude.
+const COLOR_REQUEST_PENDING_MESSAGE: string = "A request to the agent is on its way";
+const colorCssConversionCache: Map<string, string | undefined> = new Map();
 function colorValueForTheme(
   token: Token.EditorColorToken,
   theme: string,
@@ -404,6 +409,8 @@ function ColorValueCell({
                   )}
                 />, edit !== undefined && askClaude !== undefined ? (
                   <DisabledReasonTooltip
+                    {...designSystemTooltipVariants}
+                    wrapperClassName={designSystemDisabledReasonWrapperClassName}
                     reason={
                       busy && !isEditing
                         ? uiMessage("design-system.colors.aRequestToTheAgent")
@@ -956,15 +963,3 @@ export {
   stripThemeSuffixFromColorLabel,
   useColorContrastReport,
 };
-export function installEditorColors(): () => void {
-  return () => {
-    jsxColorEditors = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    COLORS_SECTION_LABEL = "Colors";
-    // MineDesign: user-facing copy calls the agent "the agent", not Claude.
-    COLOR_REQUEST_PENDING_MESSAGE = "A request to the agent is on its way";
-    colorCssConversionCache = new Map();
-  };
-}

@@ -54,7 +54,7 @@ function getPropertyValidationClass(
       ? value.slidesValue
       : value.value;
 }
-function validateSimpleStyleString(text?: Dynamic): Dynamic {
+function validateSimpleStyleString(text: string): Dynamic {
   if (typeof text != "string") return;
   let value: Dynamic = text.trim();
   if (

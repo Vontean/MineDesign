@@ -3,9 +3,9 @@ import {
   type Dynamic,
 } from "../../runtime-types";
 
-var VectorPathEditingConstant: Dynamic;
-var TOUCH_HIT_RADIUS_PX: Dynamic;
-var VectorPathEditingLimit: Dynamic;
+const VectorPathEditingConstant: Dynamic = 10;
+const TOUCH_HIT_RADIUS_PX: Dynamic = 20;
+const VectorPathEditingLimit: Dynamic = 4;
 function constrainVectorPointAngle(
   anchorPoint?: Dynamic,
   targetPoint?: Dynamic,
@@ -516,10 +516,3 @@ export {
   VectorPathEditingLimit,
   vectorUsesCoarsePointer,
 };
-export function installEditorVectorPathEditing(): () => void {
-  return () => {
-    VectorPathEditingConstant = 10;
-    TOUCH_HIT_RADIUS_PX = 20;
-    VectorPathEditingLimit = 4;
-  };
-}

@@ -5,10 +5,11 @@ import {
 } from "../runtime-types";
 import { maxDesignContextBytes, sanitizeDesignContextText } from "./context-publisher";
 
-var emptyArtboardErrors: Dynamic;
-var maxArtboardErrorMessages: Dynamic;
-var maxArtboardErrorFields: Dynamic;
-var serializeErrorMessages: Dynamic;
+const emptyArtboardErrors: Dynamic = [];
+const maxArtboardErrorMessages: Dynamic = 10;
+const maxArtboardErrorFields: Dynamic = 32;
+const serializeErrorMessages: Dynamic = (messages?: Dynamic): Dynamic =>
+  JSON.stringify(messages);
 function sanitizeArtboardErrorContext(errorContext?: Dynamic): Dynamic {
   return Array.isArray(errorContext)
     ? errorContext.map(
@@ -98,7 +99,7 @@ function reuseEqualStringArray(previous?: Dynamic, next?: Dynamic): Dynamic {
 }
 function updateArtboardErrorMap(
   errorMap?: Dynamic,
-  file?: Dynamic,
+  file?: string,
   messages?: Dynamic,
 ): Dynamic {
   let entry: Dynamic = errorMap.get(file);
@@ -115,14 +116,14 @@ function updateArtboardErrorMap(
 }
 function errorMessagesMatch(
   dismissedMap?: Dynamic,
-  file?: Dynamic,
+  file?: string,
   messages?: Dynamic,
 ): Dynamic {
   return dismissedMap.get(file) === serializeErrorMessages(messages);
 }
 function setDismissedArtboardErrors(
   dismissedMap?: Dynamic,
-  file?: Dynamic,
+  file?: string,
   messages?: Dynamic,
 ): Dynamic {
   return errorMessagesMatch(dismissedMap, file, messages)
@@ -166,12 +167,3 @@ export {
   setDismissedArtboardErrors,
   updateArtboardErrorMap,
 };
-export function installCanvasArtboardErrors(): () => void {
-  return () => {
-    emptyArtboardErrors = [];
-    maxArtboardErrorMessages = 10;
-    maxArtboardErrorFields = 32;
-    serializeErrorMessages = (messages?: Dynamic): Dynamic =>
-      JSON.stringify(messages);
-  };
-}

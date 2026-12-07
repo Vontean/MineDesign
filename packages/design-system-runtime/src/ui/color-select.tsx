@@ -6,7 +6,8 @@ import type * as Color from "../contracts/color-controls";
 import { loadJsxNamespace } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
 import { announceLiveMessage } from "./announcements";
-import { DisabledReasonTooltip } from "./avatars";
+import { DisabledReasonTooltip } from "@minedesign/cds/tooltip/tooltip";
+import { designSystemDisabledReasonWrapperClassName, designSystemTooltipVariants } from "@minedesign/cds/editor-variants/tooltip";
 import { contrastDisplayInfo } from "./color/contrast-controls";
 import { colorContrastResults } from "./color/contrast";
 import { gradientStopKeyboardHandlers } from "./color/gradient-stops";
@@ -16,16 +17,25 @@ import { joinClassNames } from "./property-icons";
 import { get_COLOR_SEARCH_LABEL, get_NO_COLOR_MATCHES_LABEL, TYPE_LABEL } from "./property-labels";
 import { PropertyRow } from "./property-row";
 import { COMMENT_AREA_RESIZE_MIN_PX, createOptionListKeyHandler, OptionList, optionMatchesQuery, optionTypeaheadMatch } from "./property-search";
-import { SegmentedControl } from "./segmented-control";
+import { SegmentedControl } from "@minedesign/cds/components/selection-points";
+import { designSystemSegmentedControlVariants } from "@minedesign/cds/editor-variants/segmented-control";
 
-var jsxColorSelectPrimitives: typeof import("react/jsx-runtime");
-var ColorSelectJsx: typeof import("react/jsx-runtime");
-var symbolicColorPattern: RegExp;
-var unsafeColorPattern: RegExp;
-var swatchLabel: (swatch: Color.ColorSwatch) => string;
-var isEmptySwatch: (swatch: Color.ColorSwatch) => boolean;
-var swatchLabelIsColor: (swatch: Color.ColorSwatch) => boolean;
-var emptySwatchValue: string;
+const jsxColorSelectPrimitives: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const ColorSelectJsx: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const symbolicColorPattern: RegExp = /^\s*(var|color-mix)\(/i;
+const unsafeColorPattern: RegExp = /url\s*\(|image(-set)?\s*\(|src\s*\(|cross-fade\s*\(|element\s*\(|\\/i;
+const swatchLabel: (swatch: Color.ColorSwatch) => string = (swatch) =>
+  swatch.label ?? swatch.name[0].toUpperCase() + swatch.name.slice(1);
+const isEmptySwatch: (swatch: Color.ColorSwatch) => boolean = (swatch) => swatch.empty === true || swatch.name === "default";
+const swatchLabelIsColor: (swatch: Color.ColorSwatch) => boolean = (swatch) =>
+  /^(#|rgba?\(|hsla?\()/i.test((swatch.label ?? swatch.name).trim());
+const emptySwatchValue: string = ":none";
 function swatchPreviewStyle(
   cssColor: string | undefined,
 ): React.CSSProperties | undefined {
@@ -211,8 +221,9 @@ function SwatchPalette({
       } else {
         return (
           <DisabledReasonTooltip
+            {...designSystemTooltipVariants}
             reason={swatch.disabledReason}
-            wrapperClassName={"flex w-full shrink-0 cursor-not-allowed"}
+            wrapperClassName={`${designSystemDisabledReasonWrapperClassName} flex w-full shrink-0 cursor-not-allowed`}
           >
             {swatchRow}
           </DisabledReasonTooltip>
@@ -298,6 +309,9 @@ function SwatchPalette({
               <SegmentedControl
                 aria-label={fillKind.label ?? (uiMessage("design-system.colorSelect.fillType"))}
                 fullWidth={true}
+                containedTextClassName={designSystemSegmentedControlVariants.containedTextClassName}
+                disabledReasonWrapperClassName={designSystemSegmentedControlVariants.disabledReasonWrapperClassName}
+                tooltipPrintHidden={designSystemSegmentedControlVariants.tooltipPrintHidden}
                 segments={fillKind.options.map((option) => ({
                   ...fillModeOption(
                     option.value,
@@ -523,24 +537,3 @@ export {
   symbolicColorPattern,
   unsafeColorPattern,
 };
-export function installUiColorSelect(): () => void {
-  return () => {
-    jsxColorSelectPrimitives = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    ColorSelectJsx = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    symbolicColorPattern = /^\s*(var|color-mix)\(/i;
-    unsafeColorPattern =
-      /url\s*\(|image(-set)?\s*\(|src\s*\(|cross-fade\s*\(|element\s*\(|\\/i;
-    swatchLabel = (swatch) =>
-      swatch.label ?? swatch.name[0].toUpperCase() + swatch.name.slice(1);
-    isEmptySwatch = (swatch) => swatch.empty === true || swatch.name === "default";
-    swatchLabelIsColor = (swatch) =>
-      /^(#|rgba?\(|hsla?\()/i.test((swatch.label ?? swatch.name).trim());
-    emptySwatchValue = ":none";
-  };
-}

@@ -3,7 +3,7 @@ import {
   type Dynamic,
 } from "../runtime-types";
 import { exportRequestIdPattern as EXPORT_REQUEST_ID_PATTERN, maxExportFormats as MAX_EXPORT_FORMATS, maxExportVariants as MAX_EXPORT_VARIANTS, maxExportDestinations as MAX_DESTINATIONS, maxFooterInset as MAX_FOOT_INSET, normalizeExportWindowMs, exportFormatPattern as EXPORT_FORMAT_PATTERN, exportVariantIdPattern as EXPORT_VARIANT_ID_PATTERN, exportDestinationIdPattern as DESTINATION_ID_PATTERN, footerGroundColorPattern as FOOT_GROUND_PATTERN, hostFindActionId, hostReact as React, hostSaveActionId } from "./frame-host-validation";
-import { initializeCdsIndex } from "../cds/index";
+import { initializeCdsIndex } from "@minedesign/cds/index";
 import { load_react } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
 

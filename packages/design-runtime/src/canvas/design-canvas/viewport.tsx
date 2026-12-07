@@ -17,7 +17,7 @@ type CanvasScreen = { w: number; h: number; top: number };
 type Ref<T> = { current: T };
 
 /** 画布镜头的初始位置、输入中断和工具栏可用区域。 */
-export function useCanvasViewport(manifest: CanvasManifest, pageId: string, focusedFile: string | null) {
+export function useCanvasViewport(manifest: { artboards: (Box & { file: string; expand?: "fill" })[] }, pageId: string, focusedFile: string | null) {
   const { useState, useRef, useEffect, useCallback, startTransition } = React;
   const viewRestoredRef: Ref<boolean> = useRef(false);
   const [camera, setCamera]: [Camera, (next: Camera) => void] = useState(() => {

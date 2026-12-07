@@ -9,12 +9,39 @@ import { capabilityHasMethod, capabilityLoadTimeoutMs, getClaudeCapability, getO
 import { toModuleNamespace } from "../module-helpers";
 import { compiledPageCapabilitiesMetaName } from "../platform/compiled-page";
 
-var ReactDownloadsPermission: typeof React;
-var DOWNLOADS_UNAVAILABLE_MESSAGE: string;
-var SHELL_DIRECT_DOWNLOAD_EXTENSIONS: Set<string>;
-var SHELL_BINARY_DOWNLOAD_EXTENSIONS: Set<string>;
-var DOWNLOAD_NAME_IGNORABLE_PATTERN: RegExp;
-var supportsShellSave: (
+const ReactDownloadsPermission: typeof React = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const DOWNLOADS_UNAVAILABLE_MESSAGE: string = "Downloads aren't available to you for this artifact.";
+const SHELL_DIRECT_DOWNLOAD_EXTENSIONS: Set<string> = new Set([
+  "gif",
+  "png",
+  "jpg",
+  "jpeg",
+  "webp",
+  "mp4",
+  "webm",
+  "txt",
+  "json",
+  "md",
+]);
+const SHELL_BINARY_DOWNLOAD_EXTENSIONS: Set<string> = new Set([
+  "docx",
+  "pptx",
+  "epub",
+  "csv",
+  "ttf",
+  "html",
+  "svg",
+  "pdf",
+  "xlsx",
+  "zip",
+]);
+const DOWNLOAD_NAME_IGNORABLE_PATTERN: RegExp = /[\p{Cf}\p{Cs}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u2800\uFFFC\u{13441}\u{13442}\u{1D159}\u0000-\u001F\u007F-\u009F]/gu;
+const supportsShellSave: (
+  capability: unknown,
+) => capability is Editor.DownloadCapability = capabilityHasMethod("save") as (
   capability: unknown,
 ) => capability is Editor.DownloadCapability;
 var cachedDownloadsWithheld: boolean | undefined;
@@ -180,42 +207,3 @@ export {
   supportsShellSave,
   useDownloadsWithheld,
 };
-export function installEditorDownloadPermission(): () => void {
-  return () => {
-    ReactDownloadsPermission = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    DOWNLOADS_UNAVAILABLE_MESSAGE =
-      "Downloads aren't available to you for this artifact.";
-    SHELL_DIRECT_DOWNLOAD_EXTENSIONS = new Set([
-      "gif",
-      "png",
-      "jpg",
-      "jpeg",
-      "webp",
-      "mp4",
-      "webm",
-      "txt",
-      "json",
-      "md",
-    ]);
-    SHELL_BINARY_DOWNLOAD_EXTENSIONS = new Set([
-      "docx",
-      "pptx",
-      "epub",
-      "csv",
-      "ttf",
-      "html",
-      "svg",
-      "pdf",
-      "xlsx",
-      "zip",
-    ]);
-    DOWNLOAD_NAME_IGNORABLE_PATTERN =
-      /[\p{Cf}\p{Cs}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u2800\uFFFC\u{13441}\u{13442}\u{1D159}\u0000-\u001F\u007F-\u009F]/gu;
-    supportsShellSave = capabilityHasMethod("save") as (
-      capability: unknown,
-    ) => capability is Editor.DownloadCapability;
-  };
-}

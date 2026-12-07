@@ -4,7 +4,17 @@ import {
 } from "../runtime-types";
 import { DesignSystemPathsConstant, maxDisplayTextLength, maxArtifactTextLength, strictControlCharPattern, titleControlCharPattern, maxTokensFileBytes, designSystemProjectPrefix, isDesignSystemNamespace } from "./paths";
 
-var normalizeDisplayText: Dynamic;
+const normalizeDisplayText: Dynamic = (
+  text?: string,
+  maxLength?: Dynamic,
+  forbiddenPattern: Dynamic = strictControlCharPattern,
+): Dynamic =>
+  typeof text == "string" &&
+  text.trim() !== "" &&
+  text.length <= maxLength &&
+  !forbiddenPattern.test(text)
+    ? text.trim()
+    : undefined;
 function parseInstalledDesignSystems(projectConfig?: Dynamic): Dynamic {
   let rawSystems: Dynamic = projectConfig?.designSystems,
     systemList: Dynamic = Array.isArray(rawSystems)
@@ -111,18 +121,3 @@ export {
   parseInstalledDesignSystems,
   readInstalledDesignSystemTokens,
 };
-export function installDesignSystemInstalledSystems(): () => void {
-  return () => {
-    normalizeDisplayText = (
-      text?: Dynamic,
-      maxLength?: Dynamic,
-      forbiddenPattern: Dynamic = strictControlCharPattern,
-    ): Dynamic =>
-      typeof text == "string" &&
-      text.trim() !== "" &&
-      text.length <= maxLength &&
-      !forbiddenPattern.test(text)
-        ? text.trim()
-        : undefined;
-  };
-}

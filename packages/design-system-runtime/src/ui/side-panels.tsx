@@ -5,44 +5,84 @@ import type * as Color from "../contracts/color-controls";
 /** Restored application module; prepare first, initialize in original order. */
 import { loadJsxNamespace, loadReactDomNamespace, loadReactNamespace } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
-import { OPEN_OVERLAY_SELECTOR } from "../platform/frame-chrome";
-import { Tooltip } from "./avatars";
+import { OPEN_OVERLAY_SELECTOR } from "./frame-chrome";
+import { Tooltip } from "@minedesign/cds/tooltip/tooltip";
+import { designSystemTooltipVariants } from "@minedesign/cds/editor-variants/tooltip";
 import { Button } from "./buttons";
 import { TooltipWrapper } from "./color/gradient-stops";
-import { Icon } from "./interactions";
-import { CdsRoot } from "./overlays";
+import { Icon } from "@minedesign/cds/components/icon";
+import { CdsRoot } from "@minedesign/cds/theme/root";
+import { designSystemCdsRootVariants } from "@minedesign/cds/editor-variants/root";
 import { hasOpenOverlay } from "./property-focus";
 import { joinClassNames } from "./property-icons";
 import { DEFAULT_CLOSE_LABEL } from "./property-labels";
-import { ResizeHandle } from "./segmented-control";
+import { ComponentsSelectionPointsComponent } from "@minedesign/cds/components/selection-points";
 import { COARSE_POINTER_QUERY } from "./select";
-import { Tabs } from "./tabs";
+import { TabsTabsRootListTabConfig as Tabs } from "@minedesign/cds/tabs/tabs";
 
-var reactForUiSidePanels: typeof import("react");
-var reactDomSidePanels: typeof import("react-dom");
-var reactPanelHeader: typeof import("react");
-var jsxForUiSidePanels: typeof import("react/jsx-runtime");
-var PANEL_HEADER_CLASS: string;
-var SidePanelJsx: typeof import("react/jsx-runtime");
-var PanelIconButton: React.ForwardRefExoticComponent<
+const reactForUiSidePanels: typeof import("react") = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const reactDomSidePanels: typeof import("react-dom") = toModuleNamespace(
+  loadReactDomNamespace(),
+  1,
+);
+const reactPanelHeader: typeof import("react") = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxForUiSidePanels: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const PANEL_HEADER_CLASS: string = "flex min-w-0 shrink-0 items-center gap-xs py-md pr-sm pl-sm";
+const SidePanelJsx: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const PanelIconButton: React.ForwardRefExoticComponent<
   import("../contracts/controls").ButtonProps &
     React.RefAttributes<HTMLButtonElement>
->;
-var SidePanelContext: React.Context<Color.SidePanelState | null>;
-var SidePanelHostContext: React.Context<Color.SidePanelHostState | null>;
-var PANEL_STORAGE_PREFIX: string;
-var isFinitePanelNumber: (value: unknown) => value is number;
-var isPanelDockMode: (value: unknown) => value is Color.PanelDockMode;
-var isPanelPosition: (value: unknown) => value is Color.PanelPosition;
-var MIN_PANEL_WIDTH: number;
-var NON_TEXT_INPUT_TYPES: RegExp;
-var approximatelyEqualPanelSize: (left: number, right: number) => boolean;
-var MIN_PANEL_HEIGHT: number;
-var PANEL_SHEET_MAX_HEIGHT: string;
-var IFRAME_POINTER_LOCK_CLASS: string;
-var activeIframePointerLocks: number;
-var COARSE_PANEL_WIDTH: number;
-var jsxaZ: typeof import("react/jsx-runtime");
+> = reactForUiSidePanels.forwardRef(function (
+  buttonProps: import("../contracts/controls").ButtonProps,
+  forwardedRef: React.ForwardedRef<HTMLButtonElement>,
+) {
+  return (
+    <Button
+      ref={forwardedRef}
+      iconOnly={true}
+      size={"xs"}
+      variant={"ghost"}
+      {...buttonProps}
+    />
+  );
+});
+const SidePanelContext: React.Context<Color.SidePanelState | null> = reactForUiSidePanels.createContext<Color.SidePanelState | null>(null);
+const SidePanelHostContext: React.Context<Color.SidePanelHostState | null> = reactForUiSidePanels.createContext<Color.SidePanelHostState | null>(null);
+const PANEL_STORAGE_PREFIX: string = "mc-side/";
+function isFinitePanelNumber(preference: unknown): preference is number {
+  return typeof preference === "number" && Number.isFinite(preference);
+}
+function isPanelDockMode(preference: unknown): preference is Color.PanelDockMode {
+  return preference === "docked" || preference === "floating";
+}
+function isPanelPosition(preference: unknown): preference is Color.PanelPosition {
+  return typeof preference === "object" &&
+  preference !== null &&
+  Number.isFinite((preference as Color.PanelPosition).x) &&
+  Number.isFinite((preference as Color.PanelPosition).y);
+}
+const MIN_PANEL_WIDTH: number = 285;
+const NON_TEXT_INPUT_TYPES: RegExp = /^(checkbox|radio|range|button|submit|reset|image|color)$/i;
+const approximatelyEqualPanelSize: (left: number, right: number) => boolean = (left: number, right: number) =>
+  Math.abs(left - right) < 1;
+const MIN_PANEL_HEIGHT: number = 160;
+const PANEL_SHEET_MAX_HEIGHT: string = "min(50dvh, calc(24rem + var(--mc-foot-inset, 0px)))";
+const IFRAME_POINTER_LOCK_CLASS: string = "[&_iframe]:pointer-events-none!";
+var activeIframePointerLocks: number = 0;
+const COARSE_PANEL_WIDTH: number = 376;
+const jsxaZ: typeof import("react/jsx-runtime") = toModuleNamespace(loadJsxNamespace(), 1);
 function PanelHeaderContent({
   tabs: tabs,
   activateOnFocus: activateOnFocus,
@@ -592,7 +632,7 @@ function PanelResizeHandle({
   }, [disabled]);
   let showTooltip = disabledReason !== undefined && isFocused && !dismissedTooltip,
     resizeHandle = (
-      <ResizeHandle
+      <ComponentsSelectionPointsComponent
         side={side}
         aria-label={label}
         aria-valuenow={now}
@@ -678,6 +718,7 @@ function PanelResizeHandle({
             />
           </div>
         ), <Tooltip
+          {...designSystemTooltipVariants}
           content={disabledReason ?? ""}
           side={value ? "left" : "top"}
           open={showTooltip}
@@ -1102,7 +1143,7 @@ function SidePanelHost(): React.ReactElement | null {
             canDetach && (isMoving ? "cursor-grabbing" : "cursor-grab"),
           )}
         >
-          <CdsRoot density={"compact"} className={"contents"}>
+          <CdsRoot {...designSystemCdsRootVariants} density={"compact"} className={"contents"}>
             {(() => {
               const Header = PanelHeader;
               const headerProps = {
@@ -1341,69 +1382,3 @@ export {
   wrapPanelResizeGestures,
   writePanelPreference,
 };
-export function installUiSidePanels(): () => void {
-  return () => {
-    reactForUiSidePanels = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    reactDomSidePanels = toModuleNamespace(
-      loadReactDomNamespace(),
-      1,
-    );
-    reactPanelHeader = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxForUiSidePanels = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    PANEL_HEADER_CLASS =
-      "flex min-w-0 shrink-0 items-center gap-xs py-md pr-sm pl-sm";
-    SidePanelJsx = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    PanelIconButton = reactForUiSidePanels.forwardRef(function (
-      buttonProps: import("../contracts/controls").ButtonProps,
-      forwardedRef: React.ForwardedRef<HTMLButtonElement>,
-    ) {
-      return (
-        <Button
-          ref={forwardedRef}
-          iconOnly={true}
-          size={"xs"}
-          variant={"ghost"}
-          {...buttonProps}
-        />
-      );
-    });
-    SidePanelContext =
-      reactForUiSidePanels.createContext<Color.SidePanelState | null>(null);
-    SidePanelHostContext =
-      reactForUiSidePanels.createContext<Color.SidePanelHostState | null>(null);
-    PANEL_STORAGE_PREFIX = "mc-side/";
-    isFinitePanelNumber = (preference: unknown): preference is number =>
-      typeof preference === "number" && Number.isFinite(preference);
-    isPanelDockMode = (preference: unknown): preference is Color.PanelDockMode =>
-      preference === "docked" || preference === "floating";
-    isPanelPosition = (preference: unknown): preference is Color.PanelPosition =>
-      typeof preference === "object" &&
-      preference !== null &&
-      Number.isFinite((preference as Color.PanelPosition).x) &&
-      Number.isFinite((preference as Color.PanelPosition).y);
-    MIN_PANEL_WIDTH = 285;
-    NON_TEXT_INPUT_TYPES =
-      /^(checkbox|radio|range|button|submit|reset|image|color)$/i;
-    approximatelyEqualPanelSize = (left: number, right: number) =>
-      Math.abs(left - right) < 1;
-    MIN_PANEL_HEIGHT = 160;
-    PANEL_SHEET_MAX_HEIGHT =
-      "min(50dvh, calc(24rem + var(--mc-foot-inset, 0px)))";
-    IFRAME_POINTER_LOCK_CLASS = "[&_iframe]:pointer-events-none!";
-    activeIframePointerLocks = 0;
-    COARSE_PANEL_WIDTH = 376;
-    jsxaZ = toModuleNamespace(loadJsxNamespace(), 1);
-  };
-}

@@ -6,7 +6,7 @@ import { loadJsxNamespace } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
 import { useUiLocale } from "../ui-locale";
 import { Button } from "../ui/buttons";
-import { Icon } from "../ui/interactions";
+import { Icon } from "@minedesign/cds/components/icon";
 import { COMMENT_TARGET_PROPS, commentTargetId, UNCOMMENTABLE_PROPS } from "./comment-anchors";
 import { EditableName } from "./editable-name";
 import { MarkdownEditor } from "./markdown-editor";
@@ -14,8 +14,8 @@ import { summarizeMarkdownDocument } from "./markdown-parser";
 import { README_MEASURE_CLASS_NAME } from "./readme-article";
 import { SectionHeader, SectionSheet } from "./section-headers";
 
-var EMPTY_DOC_LINKS: Set<string>;
-var jsxDocumentSections: typeof import("react/jsx-runtime");
+const EMPTY_DOC_LINKS: Set<string> = new Set();
+const jsxDocumentSections: typeof import("react/jsx-runtime") = toModuleNamespace(loadJsxNamespace(), 1);
 
 function firstMarkdownTitle(markdown: string): {
   line: number;
@@ -213,10 +213,3 @@ export {
   jsxDocumentSections,
   replaceMarkdownTitle,
 };
-
-export function installEditorDocumentSections(): () => void {
-  return () => {
-    EMPTY_DOC_LINKS = new Set();
-    jsxDocumentSections = toModuleNamespace(loadJsxNamespace(), 1);
-  };
-}

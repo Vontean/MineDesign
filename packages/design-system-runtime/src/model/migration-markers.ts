@@ -5,15 +5,15 @@ import type * as Host from "../contracts/platform-host";
 import { DESIGN_SYSTEM_ENVELOPE_PATH, DESIGN_SYSTEM_PATHS } from "./file-policy";
 import { computeMirrorChanges } from "./publish";
 
-var MAX_DELETE_PUBLISH_PATHS: number;
-var CONVERTED_FROM_MARKER_KEY: string;
-var CREATED_ON_FILES_MARKER_KEY: string;
-var MOVED_TO_MARKER_KEY: string;
-var CONVERTING_MARKER_KEY: string;
-var isFileMigrationMarkerObject: (
-  input: unknown,
-) => input is Storage.DatabaseRecord;
-var MIGRATION_LOCK_TTL_MS: number;
+const MAX_DELETE_PUBLISH_PATHS: number = 200;
+const CONVERTED_FROM_MARKER_KEY: string = "convertedFrom";
+const CREATED_ON_FILES_MARKER_KEY: string = "createdOnFiles";
+const MOVED_TO_MARKER_KEY: string = "movedTo";
+const CONVERTING_MARKER_KEY: string = "converting";
+function isFileMigrationMarkerObject(candidate: unknown): candidate is Storage.DatabaseRecord {
+  return typeof candidate === "object" && candidate !== null && !Array.isArray(candidate);
+}
+const MIGRATION_LOCK_TTL_MS: number = 150000;
 function chunkPublishChanges(
   changes: Model.FilePublishEntries,
 ): Model.FilePublishEntries[] {
@@ -174,17 +174,3 @@ export {
   readFileMigrationMarker,
   readMovedToMarker,
 };
-export function installModelMigrationMarkers(): () => void {
-  return () => {
-    MAX_DELETE_PUBLISH_PATHS = 200;
-    CONVERTED_FROM_MARKER_KEY = "convertedFrom";
-    CREATED_ON_FILES_MARKER_KEY = "createdOnFiles";
-    MOVED_TO_MARKER_KEY = "movedTo";
-    CONVERTING_MARKER_KEY = "converting";
-    isFileMigrationMarkerObject = (
-      candidate: unknown,
-    ): candidate is Storage.DatabaseRecord =>
-      typeof candidate === "object" && candidate !== null && !Array.isArray(candidate);
-    MIGRATION_LOCK_TTL_MS = 150000;
-  };
-}

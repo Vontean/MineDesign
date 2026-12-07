@@ -1,14 +1,10 @@
-import { beforeAll, describe, expect, it } from "vitest";
-import { installModelComponentInference } from "./component-inference";
+import { describe, expect, it } from "vitest";
 import {
+  createComponentInspector,
   extractComponentPropDocs,
   groupComponentsForCatalog,
   inspectComponentForCatalog,
 } from "./component-props";
-
-beforeAll(() => {
-  installModelComponentInference()();
-});
 
 const SHOWCASE_DTS = `import type * as React from 'react';
 export type IconName = 'plus' | 'check' | 'x' | 'search' | 'bell' | 'settings' | 'calendar' | 'user' | 'users' | 'folder' | 'more' | 'chevron-down' | 'chevron-right' | 'chevron-left' | 'alert' | 'info' | 'check-circle' | 'x-circle' | 'loader' | 'trash' | 'inbox' | 'filter' | 'message' | 'paperclip' | 'star' | 'clock' | 'arrow' | 'logout' | 'home' | 'grid' | 'list' | 'flag' | 'lock' | 'mail' | 'eye' | 'sun' | 'moon' | 'sparkles' | 'chart' | 'link' | 'upload' | 'edit' | 'tag' | 'target';
@@ -238,5 +234,29 @@ describe("component-props 模型分析", () => {
     });
     expect(missing.playground.supported).toBe(false);
     expect(missing.playground.reason).toBe("no-bundle");
+  });
+});
+
+describe("createComponentInspector", () => {
+  const bundle = { dts: [{ path: "index.d.ts", text: SHOWCASE_DTS }], js: "export {}", namespace: "Pine", header: undefined } as never;
+  const button = { name: "Button", previewHtml: "<div></div>", types: undefined } as never;
+
+  it("同一组件只分析一次，反复读取得到同一结果", () => {
+    const inspect = createComponentInspector(bundle, true);
+    const first = inspect(button);
+    expect(first.playground.supported).toBe(true);
+    expect(inspect(button)).toBe(first);
+  });
+
+  it("预览不能实时运行时，试玩标为静态", () => {
+    const model = createComponentInspector(bundle, false)(button);
+    expect(model.playground.supported).toBe(false);
+    expect(model.playground.reason).toBe("static");
+  });
+
+  it("没有脚本产物或组件没有预览时不支持试玩", () => {
+    expect(createComponentInspector({ ...(bundle as object), js: null } as never, true)(button).playground.supported).toBe(false);
+    const noPreview = createComponentInspector(bundle, true)({ name: "Button" } as never);
+    expect(noPreview.playground.reason).toBe("no-preview");
   });
 });

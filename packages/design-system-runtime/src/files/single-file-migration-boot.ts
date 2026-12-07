@@ -33,39 +33,131 @@ import { SYSTEM_META_DOCUMENT_PATH } from "../model/stored-file-codec";
 import { announceLiveMessage } from "../ui/announcements";
 
 import { set_singleFileMigrationRunning } from "./reopen";
-var SINGLE_FILE_MOVE_NOTE_PREFIX: string;
-var singleFileMigrationBootHeld: boolean;
-var mayMigrateLegacyDesignSystem: (
+const SINGLE_FILE_MOVE_NOTE_PREFIX: string = "ds-move-single/";
+var singleFileMigrationBootHeld: boolean = false;
+const mayMigrateLegacyDesignSystem: (
   state: Boot.RawEnvelope,
   proceeding?: boolean,
-) => Promise<boolean>;
-var MIGRATION_REOPEN_UNAVAILABLE_MESSAGE: string;
-var MIGRATION_STOPPED_RELOAD_MESSAGE: string;
-var MIGRATION_STOPPED_REOPEN_MESSAGE: string;
-var MIGRATION_UNCHANGED_MESSAGE: string;
-var MIGRATION_OTHER_TAB_TIMEOUT_MESSAGE: string;
-var SINGLE_FILE_REOPEN_WATCHDOG_MS: number;
-var MIGRATION_NOTICE_STORAGE_PREFIX: string;
-var migrationEditingHold: Boot.EditingHold | undefined;
-var holdEditingForMigration: (input: string) => void;
-var releaseMigrationEditingHold: () => void;
-var MIGRATION_SIZE_NOTICE_STORAGE_PREFIX: string;
-var MIGRATION_RUNNING_STORAGE_PREFIX: string;
-var MIGRATION_INTERRUPTED_MESSAGE: string;
-var singleFileMigrationBootExit: Boot.MigrationBootExit;
-var browserIsAutomated: () => boolean;
-var mayStartEmptyFilesSystem: () => Promise<boolean>;
-var designSystemMigrationTimers: Model.FilesTimers;
-var FILES_DOCUMENT_FETCH_TIMEOUT_MS: number;
-var readMigrationArtifactBlob: (
+) => Promise<boolean> = (document, isBusy = false) => {
+  let value = ((document.content as { files?: Model.FileTable } | undefined)
+      ?.files ?? {})["manifest.json"],
+    lastChange: unknown;
+  try {
+    lastChange =
+      typeof value === "string" ? JSON.parse(value).lastChange : undefined;
+  } catch {
+    lastChange = undefined;
+  }
+  return mayMigrateDesignSystem({
+    typeHost: isDesignSystemTypeHost,
+    pipeline: isMigrationExemptHost(location.hostname),
+    lastChange: lastChange,
+    automation: browserIsAutomated(),
+    skipped: migrationIsSkipped(),
+    canReopen: canRestartArtifact(),
+    switchOn: async (): Promise<boolean> => false,
+    canWrite: async () => {
+      let writeAccess = await probeLegacyDesignSystemWriteAccess();
+      return (
+        writeAccess === true ||
+        (isBusy &&
+          writeAccess === null &&
+          (await probeLegacyDesignSystemWriteAccess()) !==
+            false)
+      );
+    },
+  });
+};
+const MIGRATION_REOPEN_UNAVAILABLE_MESSAGE: string = "This design system was going to be moved to a newer way of saving, but the page could not be reopened for it. Nothing was changed, and you can go on editing.";
+const MIGRATION_STOPPED_RELOAD_MESSAGE: string = "This design system was not moved after all. Reload the page to go on editing it.";
+const MIGRATION_STOPPED_REOPEN_MESSAGE: string = "This design system was not moved after all. The page reopens in a moment so you can edit again.";
+const MIGRATION_UNCHANGED_MESSAGE: string = "This design system was not moved. Nothing was changed, and you can go on editing.";
+const MIGRATION_OTHER_TAB_TIMEOUT_MESSAGE: string = "The move of this design system did not finish while this page waited. The page reopens in a moment.";
+const SINGLE_FILE_REOPEN_WATCHDOG_MS: number = 20000;
+const MIGRATION_NOTICE_STORAGE_PREFIX: string = "ds-move-notice/";
+const migrationEditingHold: Boot.EditingHold | undefined =
+  typeof window === "undefined"
+    ? undefined
+    : createMigrationEditingHold(window);
+const holdEditingForMigration: (input: string) => void = (message) => migrationEditingHold?.hold(message);
+const releaseMigrationEditingHold: () => void = () => migrationEditingHold?.release();
+const MIGRATION_SIZE_NOTICE_STORAGE_PREFIX: string = "ds-too-large-said/";
+const MIGRATION_RUNNING_STORAGE_PREFIX: string = "ds-move-running/";
+const MIGRATION_INTERRUPTED_MESSAGE: string = "This design system was not moved after all: the page was reopened before the move was done. You can go on editing.";
+var singleFileMigrationBootExit: Boot.MigrationBootExit = {
+  end: "reload",
+};
+const browserIsAutomated: () => boolean = () =>
+  typeof navigator !== "undefined" && navigator.webdriver === true;
+const mayStartEmptyFilesSystem: () => Promise<boolean> = () =>
+  mayInitializeEmptyFilesStore({
+    canReopen: canRestartArtifact(),
+    automation: browserIsAutomated(),
+    pipeline: isMigrationExemptHost(location.hostname),
+    switchOn: async (): Promise<boolean> => false,
+    canWrite: async () =>
+      (await determineSlidesWriteAccess()).canWrite,
+  });
+const designSystemMigrationTimers: Model.FilesTimers = {
+  setTimeout: (timerCallback: () => void, delayMs: number) =>
+    setTimeout(timerCallback, delayMs),
+  clearTimeout: (timerHandle: ReturnType<typeof setTimeout> | undefined) =>
+    clearTimeout(timerHandle),
+  now: (): number => Date.now(),
+  random: (): number => Math.random(),
+};
+const FILES_DOCUMENT_FETCH_TIMEOUT_MS: number = 300000;
+const readMigrationArtifactBlob: (
   input: string,
-) => Promise<FilesCore.FileData | null>;
-var MIGRATION_SKIP_STORAGE_PREFIX: string;
-var migrationSkippedInMemory: boolean;
-var MIGRATION_STOPPED_STORAGE_PREFIX: string;
-var MIGRATION_STOPPED_TTL_MS: number;
-var TERMINAL_MIGRATION_ERROR_CODES: Set<string>;
-var MIGRATION_UNREADABLE_FILE_MESSAGE: string;
+) => Promise<FilesCore.FileData | null> = async (blobPath) => {
+  try {
+    let value = await fetch(
+      blobRelativeUrlModelFilePolicy(blobPath),
+      {
+        credentials: "same-origin",
+        signal: AbortSignal.timeout(60000),
+      },
+    );
+    if (value.ok) {
+      return {
+        bytes: new Uint8Array(await value.arrayBuffer()),
+        type: (value.headers.get("content-type") ?? "")
+          .split(";")[0]
+          .trim(),
+      };
+    } else {
+      return null;
+    }
+  } catch {
+    return null;
+  }
+};
+const MIGRATION_SKIP_STORAGE_PREFIX: string = "ds-move-skip/";
+var migrationSkippedInMemory: boolean = false;
+const MIGRATION_STOPPED_STORAGE_PREFIX: string = "ds-move-stopped/";
+const MIGRATION_STOPPED_TTL_MS: number = 86400000;
+const TERMINAL_MIGRATION_ERROR_CODES: Set<string> = new Set([
+  "collection_too_large",
+  "blob_unreadable",
+  "index_too_large",
+  "unpublishable_file",
+  "bad_config",
+  "invalid_content",
+  "bad_namespace",
+  "bad_prefix",
+  "bad_path",
+  "escapes_prefix",
+  "duplicate",
+  "too_large",
+  "files_unavailable",
+  "shared_externally",
+  "embeds_artifacts",
+  "capability_disabled",
+  "not_declared",
+  "read_only_path",
+  "internal",
+]);
+const MIGRATION_UNREADABLE_FILE_MESSAGE: string = "This design system was going to be moved to a newer way of saving, but one of its files could not be read, so it stays as it is. Nothing was changed, and nothing is needed from you.";
 function consumeSingleFileMoveNote(): null | number | undefined {
   try {
     let value = sessionStorage.getItem(
@@ -627,135 +719,4 @@ export function set_singleFileMigrationBootExit(exitValue: any): any {
 export function set_singleFileMigrationBootHeld(heldValue: any): any {
   singleFileMigrationBootHeld = heldValue;
   return heldValue;
-}
-export function installFilesSingleFileMigrationBoot(): () => void {
-  return () => {
-    SINGLE_FILE_MOVE_NOTE_PREFIX = "ds-move-single/";
-    singleFileMigrationBootHeld = false;
-    mayMigrateLegacyDesignSystem = (document, isBusy = false) => {
-      let value = ((document.content as { files?: Model.FileTable } | undefined)
-          ?.files ?? {})["manifest.json"],
-        lastChange: unknown;
-      try {
-        lastChange =
-          typeof value === "string" ? JSON.parse(value).lastChange : undefined;
-      } catch {
-        lastChange = undefined;
-      }
-      return mayMigrateDesignSystem({
-        typeHost: isDesignSystemTypeHost,
-        pipeline: isMigrationExemptHost(location.hostname),
-        lastChange: lastChange,
-        automation: browserIsAutomated(),
-        skipped: migrationIsSkipped(),
-        canReopen: canRestartArtifact(),
-        switchOn: async (): Promise<boolean> => false,
-        canWrite: async () => {
-          let writeAccess = await probeLegacyDesignSystemWriteAccess();
-          return (
-            writeAccess === true ||
-            (isBusy &&
-              writeAccess === null &&
-              (await probeLegacyDesignSystemWriteAccess()) !==
-                false)
-          );
-        },
-      });
-    };
-    MIGRATION_REOPEN_UNAVAILABLE_MESSAGE =
-      "This design system was going to be moved to a newer way of saving, but the page could not be reopened for it. Nothing was changed, and you can go on editing.";
-    MIGRATION_STOPPED_RELOAD_MESSAGE =
-      "This design system was not moved after all. Reload the page to go on editing it.";
-    MIGRATION_STOPPED_REOPEN_MESSAGE =
-      "This design system was not moved after all. The page reopens in a moment so you can edit again.";
-    MIGRATION_UNCHANGED_MESSAGE =
-      "This design system was not moved. Nothing was changed, and you can go on editing.";
-    MIGRATION_OTHER_TAB_TIMEOUT_MESSAGE =
-      "The move of this design system did not finish while this page waited. The page reopens in a moment.";
-    SINGLE_FILE_REOPEN_WATCHDOG_MS = 20000;
-    MIGRATION_NOTICE_STORAGE_PREFIX = "ds-move-notice/";
-    migrationEditingHold =
-      typeof window === "undefined"
-        ? undefined
-        : createMigrationEditingHold(window);
-    holdEditingForMigration = (message) => migrationEditingHold?.hold(message);
-    releaseMigrationEditingHold = () => migrationEditingHold?.release();
-    MIGRATION_SIZE_NOTICE_STORAGE_PREFIX = "ds-too-large-said/";
-    MIGRATION_RUNNING_STORAGE_PREFIX = "ds-move-running/";
-    MIGRATION_INTERRUPTED_MESSAGE =
-      "This design system was not moved after all: the page was reopened before the move was done. You can go on editing.";
-    singleFileMigrationBootExit = {
-      end: "reload",
-    };
-    browserIsAutomated = () =>
-      typeof navigator !== "undefined" && navigator.webdriver === true;
-    mayStartEmptyFilesSystem = () =>
-      mayInitializeEmptyFilesStore({
-        canReopen: canRestartArtifact(),
-        automation: browserIsAutomated(),
-        pipeline: isMigrationExemptHost(location.hostname),
-        switchOn: async (): Promise<boolean> => false,
-        canWrite: async () =>
-          (await determineSlidesWriteAccess()).canWrite,
-      });
-    designSystemMigrationTimers = {
-      setTimeout: (timerCallback: () => void, delayMs: number) =>
-        setTimeout(timerCallback, delayMs),
-      clearTimeout: (timerHandle: ReturnType<typeof setTimeout> | undefined) =>
-        clearTimeout(timerHandle),
-      now: (): number => Date.now(),
-      random: (): number => Math.random(),
-    };
-    FILES_DOCUMENT_FETCH_TIMEOUT_MS = 300000;
-    readMigrationArtifactBlob = async (blobPath) => {
-      try {
-        let value = await fetch(
-          blobRelativeUrlModelFilePolicy(blobPath),
-          {
-            credentials: "same-origin",
-            signal: AbortSignal.timeout(60000),
-          },
-        );
-        if (value.ok) {
-          return {
-            bytes: new Uint8Array(await value.arrayBuffer()),
-            type: (value.headers.get("content-type") ?? "")
-              .split(";")[0]
-              .trim(),
-          };
-        } else {
-          return null;
-        }
-      } catch {
-        return null;
-      }
-    };
-    MIGRATION_SKIP_STORAGE_PREFIX = "ds-move-skip/";
-    migrationSkippedInMemory = false;
-    MIGRATION_STOPPED_STORAGE_PREFIX = "ds-move-stopped/";
-    MIGRATION_STOPPED_TTL_MS = 86400000;
-    TERMINAL_MIGRATION_ERROR_CODES = new Set([
-      "collection_too_large",
-      "blob_unreadable",
-      "index_too_large",
-      "unpublishable_file",
-      "bad_config",
-      "invalid_content",
-      "bad_namespace",
-      "bad_prefix",
-      "bad_path",
-      "escapes_prefix",
-      "duplicate",
-      "too_large",
-      "files_unavailable",
-      "shared_externally",
-      "embeds_artifacts",
-      "capability_disabled",
-      "not_declared",
-      "read_only_path",
-      "internal",
-    ]);
-    MIGRATION_UNREADABLE_FILE_MESSAGE =
-      "This design system was going to be moved to a newer way of saving, but one of its files could not be read, so it stays as it is. Nothing was changed, and nothing is needed from you.";
-  };
 }

@@ -4,18 +4,29 @@ import type * as Model from "../contracts";
 import type * as Application from "../contracts/application";
 /** Restored application module; prepare first, initialize in original order. */
 
-var clampPreviewHeight: (height: number) => number;
-var DEFAULT_PREVIEW_HEIGHT: number;
-var MAX_AUTO_PREVIEW_HEIGHT: number;
-var PREVIEW_RESIZE_SETTLE_MS: number;
-var PREVIEW_RESIZE_ANIMATION_WINDOW_MS: number;
-var PREVIEW_RESIZE_MIN_DELAY_MS: number;
-var PREVIEW_RESIZE_MARGIN_PX: number;
-var PREVIEW_RESIZE_MAX_HEIGHT: number;
-var NON_LAYOUT_TRANSITION_PROPERTIES: RegExp;
-var PREVIEW_FONT_WAIT_TIMEOUT_MS: number;
-var PREVIEW_RESIZE_ACTIVITY_EVENTS: (keyof DocumentEventMap)[];
-var isNormalFlowStyle: (style: CSSStyleDeclaration) => boolean;
+function clampPreviewHeight(height: number): number {
+  return Math.min(4000, Math.max(40, Math.round(height)));
+}
+const DEFAULT_PREVIEW_HEIGHT: number = 120;
+const MAX_AUTO_PREVIEW_HEIGHT: number = 480;
+const PREVIEW_RESIZE_SETTLE_MS: number = 1500;
+const PREVIEW_RESIZE_ANIMATION_WINDOW_MS: number = 1500;
+const PREVIEW_RESIZE_MIN_DELAY_MS: number = 120;
+const PREVIEW_RESIZE_MARGIN_PX: number = 50;
+const PREVIEW_RESIZE_MAX_HEIGHT: number = 4000;
+const NON_LAYOUT_TRANSITION_PROPERTIES: RegExp = /^(opacity|color|background|box-shadow|outline|transform|filter|backdrop-filter|fill|stroke|visibility|text-decoration|caret-color|accent-color|border-\w+-color)/;
+const PREVIEW_FONT_WAIT_TIMEOUT_MS: number = 1000;
+const PREVIEW_RESIZE_ACTIVITY_EVENTS: (keyof DocumentEventMap)[] = [
+  "click",
+  "pointerup",
+  "pointercancel",
+  "pointerdown",
+  "keydown",
+];
+const isNormalFlowStyle: (style: CSSStyleDeclaration) => boolean = (style: CSSStyleDeclaration) =>
+  style.display !== "none" &&
+  style.position !== "absolute" &&
+  style.position !== "fixed";
 function elementDocumentBottom(
   element: Element,
   frameWindow: Window,
@@ -613,30 +624,3 @@ export {
   PREVIEW_RESIZE_MIN_DELAY_MS,
   PREVIEW_RESIZE_SETTLE_MS,
 };
-export function installEditorPreviewHeight(): () => void {
-  return () => {
-    clampPreviewHeight = (height: number): number =>
-      Math.min(4000, Math.max(40, Math.round(height)));
-    DEFAULT_PREVIEW_HEIGHT = 120;
-    MAX_AUTO_PREVIEW_HEIGHT = 480;
-    PREVIEW_RESIZE_SETTLE_MS = 1500;
-    PREVIEW_RESIZE_ANIMATION_WINDOW_MS = 1500;
-    PREVIEW_RESIZE_MIN_DELAY_MS = 120;
-    PREVIEW_RESIZE_MARGIN_PX = 50;
-    PREVIEW_RESIZE_MAX_HEIGHT = 4000;
-    NON_LAYOUT_TRANSITION_PROPERTIES =
-      /^(opacity|color|background|box-shadow|outline|transform|filter|backdrop-filter|fill|stroke|visibility|text-decoration|caret-color|accent-color|border-\w+-color)/;
-    PREVIEW_FONT_WAIT_TIMEOUT_MS = 1000;
-    PREVIEW_RESIZE_ACTIVITY_EVENTS = [
-      "click",
-      "pointerup",
-      "pointercancel",
-      "pointerdown",
-      "keydown",
-    ];
-    isNormalFlowStyle = (style: CSSStyleDeclaration) =>
-      style.display !== "none" &&
-      style.position !== "absolute" &&
-      style.position !== "fixed";
-  };
-}

@@ -4,11 +4,11 @@ import { useUiLocale } from '../../ui-locale.ts';
 import {
   type Dynamic,
 } from "../../runtime-types";
-import { Button } from "../../cds/button/button";
-import { Counter } from "../../cds/components/counter";
-import { Icon } from "../../cds/components/icon";
-import { parseSingleShortcut, useAppleKeyboard } from "../../cds/components/shortcut";
-import { Tooltip } from "../../cds/tooltip/tooltip";
+import { Button } from "@minedesign/cds/button/button";
+import { Counter } from "@minedesign/cds/components/counter";
+import { Icon } from "@minedesign/cds/components/icon";
+import { parseSingleShortcut, useAppleKeyboard } from "@minedesign/cds/components/shortcut";
+import { Tooltip } from "@minedesign/cds/tooltip/tooltip";
 import { load_react, load_react_jsx_runtime } from "../../dependencies";
 import { joinClassNames } from "../chrome/overlay-state";
 import { toModuleNamespace } from "../../module-helpers";
@@ -116,7 +116,7 @@ function useToolbarPress(buttonRef?: Dynamic, pressOptions?: Dynamic): Dynamic {
       },
     ).current,
     elementRef: Dynamic = (0, reactPlatformFrameHostBridge.useRef)(null),
-    callback: Dynamic = (element?: Dynamic): Dynamic => {
+    callback: Dynamic = (element: Element): Dynamic => {
       let currentElement: Dynamic = elementRef.current;
       if (element === currentElement) return;
       let items: Dynamic = ["focusin", "focusout", "keydown", "pointerdown"];

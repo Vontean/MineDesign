@@ -11,7 +11,7 @@
  *   chat             canvas/claude-handoff.tsx（「交给智能体」的提示放进会话的输入框）
  *   feedback         MineDesign 右侧面板的评论视图（feedback-bridge.ts；页面单独打开时不提供，面板保持原样）
  *   hot              platform/files-hot-reload.ts：外部改动就地应用；运行时要求重启时宿主先发布再重新载入（shared/index.ts）
- *   downloads        export/downloads.tsx 的 saveThroughHost（导出的文件交给父窗口保存，downloads-bridge.ts；页面单独打开时不提供）
+ *   downloads        platform/host-downloads.ts 的 saveThroughHost（导出的文件交给父窗口保存，downloads-bridge.ts；页面单独打开时不提供）
  * 不提供（运行时都有兜底，见 packages/design-runtime/README.md）：
  *   use       按名字异步取能力；没有时 platform/host-capabilities.ts 直接读上面的字段，不等待
  *   sample    快速编辑要宿主代为调用模型（fast-edit/sampling-capability.ts）；功能开关里快速编辑也是关的

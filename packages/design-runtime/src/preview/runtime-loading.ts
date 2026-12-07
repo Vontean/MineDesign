@@ -1,203 +1,43 @@
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
-import { interactivePreviewSelector } from "../canvas/preview-navigation";
+/** 预览文档的运行时装载：选择运行时脚本地址（文件或 Blob）、探测 Blob 脚本可用性，并提供注入预览的各段脚本。 */
+import { interactivePreviewSelector } from "./interactive-selector";
 import { injected_$7t, injected_K7t, injected_q7t, injected_X7t, injected_Y7t, injected_Z7t } from "../dependencies";
-import { TypographyFontCatalogFromEntriesValue } from "../editor/typography/font-catalog";
-import { parseGoogleFontsRequest } from "../editor/typography/google-fonts";
+import { TypographyFontCatalogFromEntriesValue } from "../fonts/font-catalog";
+import { parseGoogleFontsRequest } from "../fonts/google-fonts";
 
-var escapeInlineScript: Dynamic;
-var inlineScriptHtml: Dynamic;
-var DcRuntimeFileKey: Dynamic;
-var blobScriptSupport: Dynamic;
-var runtimeFileUrlBlocked: Dynamic;
-var runtimeBlobUrlBlocked: Dynamic;
-var previewGuardRuntimeScript: Dynamic;
-var previewBlobBridgeRuntimeScript: Dynamic;
-var previewAssetLoaderRuntimeScript: Dynamic;
-var previewEvaluationRuntimeScript: Dynamic;
-var previewResizeRuntimeScript: Dynamic;
-var previewViewportRuntimeScript: Dynamic;
-var previewDocumentRuntimeScript: Dynamic;
-var fontVariantLoaderScript: Dynamic;
-function combinePreviewRuntime(runtimeAssets?: Dynamic): Dynamic {
-  return [
-    runtimeAssets.reactUmd,
-    `
-;
-`,
-    runtimeAssets.reactDomUmd,
-    `
-;
-`,
-    runtimeAssets.supportJs,
-  ];
+/** 预览运行时的三段脚本，以及已经为它们准备好的加载地址。 */
+export interface RuntimeAssets {
+  reactUmd: string;
+  reactDomUmd: string;
+  supportJs: string;
+  urls?: { file?: string; blob?: string };
 }
-function supportsBlobScripts(): Dynamic {
-  return (
-    canCreateBlobUrls() &&
-    blobScriptSupport === true &&
-    !runtimeBlobUrlBlocked
-  );
-}
-function canCreateBlobUrls(): Dynamic {
-  return (
-    typeof Blob !== "undefined" &&
-    typeof URL !== "undefined" &&
-    typeof URL.createObjectURL == "function" &&
-    (globalThis as Dynamic).origin !== undefined &&
-    (globalThis as Dynamic).origin !== "null"
-  );
-}
-function probeBlobScriptSupport(timeoutMs: Dynamic = 1500): Dynamic {
-  return blobScriptSupport !== null
-    ? Promise.resolve(blobScriptSupport)
-    : !canCreateBlobUrls() || typeof document === "undefined"
-      ? Promise.resolve((blobScriptSupport = false))
-      : new Promise((resolve?: Dynamic): Dynamic => {
-          let probeUrl: Dynamic = URL.createObjectURL(
-              new Blob(['parent.postMessage({ __dcBlobProbe: 1 }, "*")'], {
-                type: "text/javascript",
-              }),
-            ),
-            probeFrame: Dynamic = (document as Dynamic).createElement("iframe"),
-            finishProbe: Dynamic = (isSupported?: Dynamic): Dynamic => {
-              blobScriptSupport === null &&
-                ((blobScriptSupport = isSupported),
-                (window as Dynamic).removeEventListener("message", handleProbeMessage),
-                probeFrame.remove(),
-                URL.revokeObjectURL(probeUrl),
-                resolve(isSupported));
-            },
-            handleProbeMessage: Dynamic = (event?: Dynamic): Dynamic => {
-              !probeFrame.contentWindow ||
-                event.source !== probeFrame.contentWindow ||
-                typeof event.data != "object" ||
-                event.data === null ||
-                !("__dcBlobProbe" in event.data) ||
-                finishProbe(event.data.__dcBlobProbe === 1);
-            };
-          (window as Dynamic).addEventListener("message", handleProbeMessage);
-          setTimeout((): Dynamic => finishProbe(false), timeoutMs);
-          probeFrame.setAttribute("sandbox", "allow-scripts allow-same-origin");
-          probeFrame.setAttribute("aria-hidden", "true");
-          probeFrame.style.cssText =
-            "position:absolute;width:0;height:0;border:0;visibility:hidden";
-          probeFrame.srcdoc =
-            '<!doctype html><script src="' +
-            probeUrl +
-            '"><\/script><script>parent.postMessage({ __dcBlobProbe: 0 }, "*")<\/script>';
-          (document as Dynamic).body.appendChild(probeFrame);
-        });
-}
-function markRuntimeUrlBlocked(runtimeUrl?: Dynamic): Dynamic {
-  typeof runtimeUrl == "string" && !runtimeUrl.startsWith("blob:")
-    ? (runtimeFileUrlBlocked = true)
-    : (runtimeBlobUrlBlocked = true);
-}
-function selectRuntimeUrl(runtimeAssets?: Dynamic): Dynamic {
-  if (!runtimeBlobUrlBlocked)
-    return (
-      (runtimeFileUrlBlocked ? undefined : runtimeAssets.urls?.file) ??
-      runtimeAssets.urls?.blob
-    );
-}
-function getRuntimeFileUrl(): Dynamic {
-  if (typeof document === "undefined") return;
-  let metaContent: Dynamic = (document as Dynamic)
-    .querySelector('meta[name="' + DcRuntimeFileKey + '"]')
-    ?.getAttribute("content");
-  if (metaContent)
-    try {
-      return new URL(metaContent, (document as Dynamic).baseURI).pathname;
-    } catch {
-      return;
-    }
-}
-/**
- * MineDesign: where the editor serves Babel standalone (`dc-babel-file`, beside dc-runtime.js). The artboard runtime loads it
- * only for a JSX x-import, from the CDN URL unless `window.__resources` maps it; the CSP blocks the CDN, so the preview
- * maps it here and the HTML export embeds this file (docs/design/canvas §3).
- */
-function getBabelFileUrl(): Dynamic {
-  if (typeof document === "undefined") return;
-  let metaContent: Dynamic = (document as Dynamic)
-    .querySelector('meta[name="dc-babel-file"]')
-    ?.getAttribute("content");
-  if (metaContent)
-    try {
-      return new URL(metaContent, (document as Dynamic).baseURI).pathname;
-    } catch {
-      return;
-    }
-}
-function preparePreviewRuntime(
-  runtimeAssets?: Dynamic,
-  useBlob: Dynamic = supportsBlobScripts(),
-  runtimeFileUrl: Dynamic = getRuntimeFileUrl(),
-): Dynamic {
-  if (runtimeAssets.urls || (runtimeFileUrl === undefined && !useBlob)) return runtimeAssets;
-  let blobUrl: Dynamic = useBlob
-    ? URL.createObjectURL(
-        new Blob(combinePreviewRuntime(runtimeAssets), {
-          type: "text/javascript",
-        }),
-      )
-    : undefined;
-  return {
-    ...runtimeAssets,
-    urls: {
-      file: runtimeFileUrl,
-      blob: blobUrl,
-    },
-  };
-}
-export {
-  canCreateBlobUrls,
-  combinePreviewRuntime,
-  DcRuntimeFileKey,
-  escapeInlineScript,
-  getBabelFileUrl,
-  getRuntimeFileUrl,
-  inlineScriptHtml,
-  markRuntimeUrlBlocked,
-  preparePreviewRuntime,
-  previewAssetLoaderRuntimeScript,
-  previewBlobBridgeRuntimeScript,
-  previewDocumentRuntimeScript,
-  previewEvaluationRuntimeScript,
-  previewGuardRuntimeScript,
-  previewResizeRuntimeScript,
-  blobScriptSupport as PreviewRuntimeLoadingAlias,
-  fontVariantLoaderScript as PreviewRuntimeLoadingResolvedValue,
-  previewViewportRuntimeScript,
-  probeBlobScriptSupport,
-  runtimeBlobUrlBlocked,
-  runtimeFileUrlBlocked,
-  selectRuntimeUrl,
-  supportsBlobScripts,
-};
-export function installPreviewRuntimeLoading(): () => void {
-  return () => {
-    escapeInlineScript = (script?: Dynamic): Dynamic =>
-      script.replace(/<\/(script)/gi, "<\\/$1").replace(/<\!--/g, "<!-\\x2D");
-    inlineScriptHtml = (script?: Dynamic): Dynamic =>
-      `<script>${escapeInlineScript(script)}<\/script>`;
-    DcRuntimeFileKey = "dc-runtime-file";
-    blobScriptSupport = null;
-    runtimeFileUrlBlocked = false;
-    runtimeBlobUrlBlocked = false;
-    previewGuardRuntimeScript = injected_K7t.replace(
-      '"__ARROW_OWNER__"',
-      JSON.stringify(interactivePreviewSelector),
-    );
-    previewBlobBridgeRuntimeScript = injected_$7t;
-    previewAssetLoaderRuntimeScript = injected_q7t;
-    previewEvaluationRuntimeScript = injected_X7t;
-    previewResizeRuntimeScript = injected_Y7t;
-    previewViewportRuntimeScript = injected_Z7t;
-    previewDocumentRuntimeScript = String.raw`
+
+/** 宿主页 meta 里记录运行时文件地址的名字。 */
+export const DcRuntimeFileKey = "dc-runtime-file";
+
+/** Blob 脚本能否在预览 iframe 里执行：null 表示尚未探测。 */
+let blobScriptSupport: boolean | null = null;
+/** 运行时文件地址、Blob 地址被预览拒绝加载后不再使用。 */
+let runtimeFileUrlBlocked = false;
+let runtimeBlobUrlBlocked = false;
+
+export const escapeInlineScript = (script: string): string =>
+  script.replace(/<\/(script)/gi, "<\\/$1").replace(/<\!--/g, "<!-\\x2D");
+
+/** 把脚本包进 script 标签，转义其中会提前结束标签或开始注释的片段。 */
+export const inlineScriptHtml = (script: string): string => `<script>${escapeInlineScript(script)}<\/script>`;
+
+export const previewGuardRuntimeScript = injected_K7t.replace(
+  '"__ARROW_OWNER__"',
+  JSON.stringify(interactivePreviewSelector),
+);
+export const previewBlobBridgeRuntimeScript = injected_$7t;
+export const previewAssetLoaderRuntimeScript = injected_q7t;
+export const previewEvaluationRuntimeScript = injected_X7t;
+export const previewResizeRuntimeScript = injected_Y7t;
+export const previewViewportRuntimeScript = injected_Z7t;
+
+export const previewDocumentRuntimeScript = String.raw`
 (function () {
   var files = window.__dcFiles || {};
   var blobs = window.__dcPartBlobs || {}, urls = window.__dcPartUrls || {}; /* two-phase boot: a part keeps the page's URL (shared), else its Blob */
@@ -219,8 +59,8 @@ export function installPreviewRuntimeLoading(): () => void {
   (document.head || document.documentElement).appendChild(s);
 })();
 `;
-    fontVariantLoaderScript =
-      String.raw`
+
+const fontVariantLoaderSource = String.raw`
 (function (variants) {
   var seen = Object.create(null);
   var add = function (href) {
@@ -246,11 +86,136 @@ export function installPreviewRuntimeLoading(): () => void {
   new MutationObserver(function (rs) { rs.forEach(function (r) { var t = r.target.nodeType === 3 ? r.target.parentNode : r.target; if (t && t.tagName === 'STYLE') scan(t); else if (t === document.head) r.addedNodes.forEach(scan); }); }).observe(document.head, { childList: true, subtree: true, characterData: true });
   document.addEventListener('DOMContentLoaded', rescan);
   rescan();
-})` +
-      "(function (h) { return (" +
-      parseGoogleFontsRequest.toString() +
-      ")(h, " +
-      JSON.stringify(TypographyFontCatalogFromEntriesValue) +
-      "); });";
-  };
+})`;
+let fontVariantLoaderScriptCache: string | undefined;
+
+/**
+ * 预览里补载字体变体的脚本。字体目录在应用启动时才就绪，所以首次使用时生成并缓存。
+ */
+export function fontVariantLoaderScript(): string {
+  return (fontVariantLoaderScriptCache ??=
+    fontVariantLoaderSource +
+    "(function (h) { return (" +
+    parseGoogleFontsRequest.toString() +
+    ")(h, " +
+    JSON.stringify(TypographyFontCatalogFromEntriesValue) +
+    "); });");
+}
+
+/** 把运行时三段脚本按顺序拼成一个可作 Blob 的片段列表。 */
+export function combinePreviewRuntime(runtimeAssets: RuntimeAssets): string[] {
+  return [runtimeAssets.reactUmd, "\n;\n", runtimeAssets.reactDomUmd, "\n;\n", runtimeAssets.supportJs];
+}
+
+/** 当前环境是否能创建 Blob URL（有 Blob、URL.createObjectURL 且页面 origin 不是 opaque）。 */
+export function canCreateBlobUrls(): boolean {
+  return (
+    typeof Blob !== "undefined" &&
+    typeof URL !== "undefined" &&
+    typeof URL.createObjectURL == "function" &&
+    globalThis.origin !== undefined &&
+    globalThis.origin !== "null"
+  );
+}
+
+/** 预览是否应使用 Blob 脚本：环境支持、探测通过且 Blob 地址没被拒绝过。 */
+export function supportsBlobScripts(): boolean {
+  return canCreateBlobUrls() && blobScriptSupport === true && !runtimeBlobUrlBlocked;
+}
+
+/**
+ * 在隐藏 iframe 里试跑一个 Blob 脚本，探测 Blob 脚本能否执行；结果缓存，之后直接返回。
+ * 环境不支持 Blob URL 时返回 false；超时（默认 1.5 秒）也按不支持处理。
+ */
+export function probeBlobScriptSupport(timeoutMs: number = 1500): Promise<boolean> {
+  return blobScriptSupport !== null
+    ? Promise.resolve(blobScriptSupport)
+    : !canCreateBlobUrls() || typeof document === "undefined"
+      ? Promise.resolve((blobScriptSupport = false))
+      : new Promise<boolean>((resolve) => {
+          const probeUrl = URL.createObjectURL(
+            new Blob(['parent.postMessage({ __dcBlobProbe: 1 }, "*")'], { type: "text/javascript" }),
+          );
+          const probeFrame = document.createElement("iframe");
+          const finishProbe = (isSupported: boolean): void => {
+            blobScriptSupport === null &&
+              ((blobScriptSupport = isSupported),
+              window.removeEventListener("message", handleProbeMessage),
+              probeFrame.remove(),
+              URL.revokeObjectURL(probeUrl),
+              resolve(isSupported));
+          };
+          const handleProbeMessage = (event: MessageEvent): void => {
+            !probeFrame.contentWindow ||
+              event.source !== probeFrame.contentWindow ||
+              typeof event.data != "object" ||
+              event.data === null ||
+              !("__dcBlobProbe" in event.data) ||
+              finishProbe(event.data.__dcBlobProbe === 1);
+          };
+          window.addEventListener("message", handleProbeMessage);
+          setTimeout(() => finishProbe(false), timeoutMs);
+          probeFrame.setAttribute("sandbox", "allow-scripts allow-same-origin");
+          probeFrame.setAttribute("aria-hidden", "true");
+          probeFrame.style.cssText = "position:absolute;width:0;height:0;border:0;visibility:hidden";
+          probeFrame.srcdoc =
+            '<!doctype html><script src="' +
+            probeUrl +
+            '"><\/script><script>parent.postMessage({ __dcBlobProbe: 0 }, "*")<\/script>';
+          document.body.appendChild(probeFrame);
+        });
+}
+
+/** 预览报告运行时地址加载失败后，记住该地址类型不可用；之后 selectRuntimeUrl 会换用另一种。 */
+export function markRuntimeUrlBlocked(runtimeUrl: unknown): void {
+  typeof runtimeUrl == "string" && !runtimeUrl.startsWith("blob:")
+    ? (runtimeFileUrlBlocked = true)
+    : (runtimeBlobUrlBlocked = true);
+}
+
+/** 选一个运行时脚本地址：优先文件地址，其次 Blob 地址；Blob 地址被拒绝后一律不可用（返回 undefined，改为内联）。 */
+export function selectRuntimeUrl(runtimeAssets: RuntimeAssets): string | undefined {
+  if (!runtimeBlobUrlBlocked)
+    return (runtimeFileUrlBlocked ? undefined : runtimeAssets.urls?.file) ?? runtimeAssets.urls?.blob;
+}
+
+function readMetaPathname(metaName: string): string | undefined {
+  if (typeof document === "undefined") return;
+  const metaContent = document.querySelector('meta[name="' + metaName + '"]')?.getAttribute("content");
+  if (metaContent)
+    try {
+      return new URL(metaContent, document.baseURI).pathname;
+    } catch {
+      return;
+    }
+}
+
+/** 宿主页声明的运行时文件路径；没有声明或地址非法时为 undefined。 */
+export function getRuntimeFileUrl(): string | undefined {
+  return readMetaPathname(DcRuntimeFileKey);
+}
+
+/**
+ * MineDesign: where the editor serves Babel standalone (`dc-babel-file`, beside dc-runtime.js). The artboard runtime loads it
+ * only for a JSX x-import, from the CDN URL unless `window.__resources` maps it; the CSP blocks the CDN, so the preview
+ * maps it here and the HTML export embeds this file (docs/design/canvas §3).
+ */
+export function getBabelFileUrl(): string | undefined {
+  return readMetaPathname("dc-babel-file");
+}
+
+/**
+ * 为预览运行时准备加载地址：已有地址的原样返回；否则补上文件地址与（支持时）Blob 地址。
+ * 既没有文件地址、又不能用 Blob 时原样返回，预览会把脚本内联。
+ */
+export function preparePreviewRuntime(
+  runtimeAssets: RuntimeAssets,
+  useBlob: boolean = supportsBlobScripts(),
+  runtimeFileUrl: string | undefined = getRuntimeFileUrl(),
+): RuntimeAssets {
+  if (runtimeAssets.urls || (runtimeFileUrl === undefined && !useBlob)) return runtimeAssets;
+  const blobUrl = useBlob
+    ? URL.createObjectURL(new Blob(combinePreviewRuntime(runtimeAssets), { type: "text/javascript" }))
+    : undefined;
+  return { ...runtimeAssets, urls: { file: runtimeFileUrl, blob: blobUrl } };
 }

@@ -3,7 +3,7 @@ import { useUiLocale } from '../../ui-locale.ts';
 import {
   type Dynamic,
 } from "../../runtime-types";
-import { cn } from "../../cds/theme/class-names";
+import { cn } from "@minedesign/cds/theme/class-names";
 
 function InspectorCodePreview(props?: Dynamic): Dynamic {
   useUiLocale();
@@ -33,6 +33,3 @@ export {
   InspectorCodePreview,
   InspectorHelpText,
 };
-export function installEditorInspectorHelp(): () => void {
-  return () => {};
-}

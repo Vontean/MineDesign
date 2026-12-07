@@ -12,9 +12,12 @@ import { announceLiveMessage } from "../../ui/announcements";
 import { formatCommandShortcut } from "../../ui/platform-shortcuts";
 import { hasOpenOverlay } from "../../ui/property-focus";
 
-var reactFocusRegions: typeof React;
-var FOCUS_REGION_FOCUSABLE_SELECTOR: string;
-var FOCUS_REGION_HINT_INTERVAL_MS: number;
+const reactFocusRegions: typeof React = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const FOCUS_REGION_FOCUSABLE_SELECTOR: string = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [contenteditable]:not([contenteditable="false"]), [tabindex]:not([tabindex="-1"]):not(iframe)';
+const FOCUS_REGION_HINT_INTERVAL_MS: number = 120000;
 function focusRegionHint(
   name: string,
   shortcut: string = formatCommandShortcut("F6"),
@@ -280,14 +283,3 @@ export {
   reactFocusRegions,
   useFocusRegions,
 };
-export function installFilesUiFocusRegions(): () => void {
-  return () => {
-    reactFocusRegions = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    FOCUS_REGION_FOCUSABLE_SELECTOR =
-      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [contenteditable]:not([contenteditable="false"]), [tabindex]:not([tabindex="-1"]):not(iframe)';
-    FOCUS_REGION_HINT_INTERVAL_MS = 120000;
-  };
-}

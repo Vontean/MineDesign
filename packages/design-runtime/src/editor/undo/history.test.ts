@@ -1,4 +1,4 @@
-import { beforeAll, expect, it } from "vitest";
+import { expect, it } from "vitest";
 import {
   applyPendingPropUndo,
   applyPendingScriptUndo,
@@ -10,15 +10,6 @@ import {
   type PropUndoEntry,
   type UndoHistoryState,
 } from "./history";
-import { installEditorHtmlDcDocument } from "../html/dc-document";
-import { installEditorHtmlDcProps } from "../html/dc-props";
-import { installEditorHtmlEscaping } from "../html/escaping";
-
-beforeAll(() => {
-  installEditorHtmlEscaping()();
-  installEditorHtmlDcDocument()();
-  installEditorHtmlDcProps()();
-});
 
 const src = `<x-dc></x-dc><script type="text/x-dc" data-dc-script data-props="{&quot;title&quot;:{&quot;default&quot;:&quot;old&quot;}}">js0</script>`;
 const state = (extra: Partial<UndoHistoryState> = {}): UndoHistoryState => ({ src, undo: [], redo: [], ...extra });

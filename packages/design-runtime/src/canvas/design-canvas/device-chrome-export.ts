@@ -1,7 +1,7 @@
-import { captureArtboardImage } from "../../export/image";
-import { exportDeliveryEventName, triggerBrowserDownload } from "../../export/delivery";
-import { saveThroughHost } from "../../export/downloads";
-import { exportFileName } from "../../export/file-names";
+import { captureArtboardImage } from "../../editor/capture/image";
+import { exportDeliveryEventName, triggerBrowserDownload } from "../../editor/capture/delivery";
+import { saveThroughHost } from "../../platform/host-downloads";
+import { exportFileName } from "../../editor/capture/file-names";
 import { buildPdfDocument } from "../../export/pdf/document";
 import { decodeJpegDataUrl, pixelsToPoints } from "../../export/pdf/jpeg";
 import { createPreviewHandle } from "../../preview/evaluation";

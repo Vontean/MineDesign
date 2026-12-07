@@ -9,6 +9,7 @@ import { ClipboardPastePlanningKind } from "./paste-planning";
 import { parseDcHtmlDocument } from "../html/dc-document";
 import { escapeHtml } from "../html/escaping";
 import { annotationVisibleBounds, blankDcDocument, PlatformFileContentBackgroundBackgroundColorOpacityValues, parseAnnotationImageUrl as normalizePictureSource } from "../../platform/file-content";
+import type { CanvasAnnotation } from "../../contracts/canvas";
 
 var ClipboardAnnotationsWebpAvifPattern: Dynamic;
 var ClipboardAnnotationsDataImagePattern: Dynamic;
@@ -67,7 +68,7 @@ function blankArtboardBody(clipboardPayload?: Dynamic): Dynamic {
     assets: imageAssets,
   };
 }
-function annotationImageReferences(annotations?: Dynamic): Dynamic {
+function annotationImageReferences(annotations: CanvasAnnotation[]): Dynamic {
   return annotations
     .flatMap(
       (source?: Dynamic): Dynamic =>
@@ -331,7 +332,7 @@ export function installEditorClipboardAnnotations(): () => void {
       /^data:image\/(?:png|jpe?g|gif|webp|avif|bmp);/i;
     ClipboardAnnotationsHelmetScHelmetPattern =
       /<\/?(?:helmet|sc-helmet|x-import|dc-import|script)\b/i;
-    ClipboardAnnotationsTest = (html?: Dynamic): Dynamic => {
+    ClipboardAnnotationsTest = (html: string): Dynamic => {
       let sanitizedHtml: Dynamic = sanitizePastedHtml(html);
       return ClipboardAnnotationsHelmetScHelmetPattern.test(sanitizedHtml)
         ? escapeHtml(html)
@@ -400,7 +401,7 @@ export function installEditorClipboardAnnotations(): () => void {
     ];
     ClipboardAnnotationsSrcAltValues = ["src", "alt"];
     maxCssValueLength = 1200;
-    ClipboardAnnotationsCharCodeAt = (text?: Dynamic): Dynamic => {
+    ClipboardAnnotationsCharCodeAt = (text: string): Dynamic => {
       let letterRun: Dynamic = 0;
       for (let position: Dynamic = 0; position < text.length; position++) {
         let charCode: Dynamic = text.charCodeAt(position);

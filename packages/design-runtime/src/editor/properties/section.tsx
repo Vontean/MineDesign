@@ -1,21 +1,24 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../../ui-locale.ts';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
-import { ComponentsCollapsibleRootTriggerPanelConfig } from "../../cds/components/collapsible";
-import { initializeCdsIndex } from "../../cds/index";
-import { load_react, load_react_jsx_runtime } from "../../dependencies";
+import type * as React from "react";
+import { ComponentsCollapsibleRootTriggerPanelConfig } from "@minedesign/cds/components/collapsible";
 import { joinClassNames } from "../chrome/overlay-state";
 import { reactForPropertyRow } from "../inspector/context-part-2";
-import { EditorIcon, isNestedPropertyControl, jsxForPropertySection, propertyGutterClassName, secondaryIconButtonClassName, PropertyActions } from "./primitives";
-import { toModuleNamespace } from "../../module-helpers";
+import { EditorIcon, isNestedPropertyControl, propertyGutterClassName, secondaryIconButtonClassName, PropertyActions, type PropertyActionItem } from "./primitives";
+import * as jsxForPropertySection from "react/jsx-runtime";
 
-var sectionControlWarningShown: Dynamic;
-var sectionTitleWarningShown: Dynamic;
-var reactPropertiesSection: Dynamic;
-var jsxPropertiesSection: Dynamic;
+let sectionControlWarningShown = false;
+let sectionTitleWarningShown = false;
+
+interface PropertySectionHeaderProps {
+  title?: React.ReactNode;
+  actions?: React.ReactNode;
+  collapsed?: boolean;
+  onToggle?: () => void;
+  subsection?: boolean;
+  className?: string;
+}
+
 function PropertySectionHeader({
   title: title,
   actions: actions,
@@ -23,10 +26,10 @@ function PropertySectionHeader({
   onToggle: onToggle,
   subsection: subsection,
   className: className,
-}: Dynamic): Dynamic {
+}: PropertySectionHeaderProps) {
   useUiLocale();
-  let isToggleable: Dynamic = onToggle !== undefined,
-    headerClassName: Dynamic = joinClassNames(
+  let isToggleable = onToggle !== undefined,
+    headerClassName = joinClassNames(
       "flex min-w-0 shrink-0 items-center gap-xs select-none",
       propertyGutterClassName,
       subsection
@@ -34,7 +37,7 @@ function PropertySectionHeader({
         : "min-h-10 border-t border-alpha-2 py-2 text-body-semibold text-primary first:border-t-0",
       className,
     ),
-    expandIcon: Dynamic = isToggleable ? (
+    expandIcon = isToggleable ? (
       <span
         aria-hidden={"true"}
         className={
@@ -70,11 +73,11 @@ function PropertySectionHeader({
     <div
       onClick={
         isToggleable
-          ? (event?: Dynamic): Dynamic => {
+          ? (event) => {
               isNestedPropertyControl(
                 event.currentTarget,
-                event.target,
-              ) || onToggle();
+                event.target as Element,
+              ) || onToggle!();
             }
           : undefined
       }
@@ -87,9 +90,9 @@ function PropertySectionHeader({
         {isToggleable ? (<button
             type={"button"}
             aria-expanded={!collapsed}
-            onClick={(event?: Dynamic): Dynamic => {
+            onClick={(event) => {
               event.stopPropagation();
-              onToggle();
+              onToggle!();
             }}
             className={
               "-my-1 min-w-0 flex-1 cursor-default truncate rounded-sm py-1 text-left text-inherit outline-none focus-visible:outline-hidden focus-visible:shadow-focus"
@@ -105,7 +108,7 @@ function PropertySectionHeader({
           )}
           onClick={
             isToggleable
-              ? (event?: Dynamic): Dynamic => event.stopPropagation()
+              ? (event) => event.stopPropagation()
               : undefined
           }
         >
@@ -115,20 +118,38 @@ function PropertySectionHeader({
     </div>
   );
 }
-function warnConflictingSectionControl(): Dynamic {
+function warnConflictingSectionControl() {
   sectionControlWarningShown ||
     ((sectionControlWarningShown = true),
     console.error(
       "PropertySection: pass either collapsed/onToggle (controlled) or collapsible/defaultOpen (uncontrolled), not both \u2014 collapsed wins.",
     ));
 }
-function warnMissingSectionTitle(): Dynamic {
+function warnMissingSectionTitle() {
   sectionTitleWarningShown ||
     ((sectionTitleWarningShown = true),
     console.error(
       "PropertySection: collapsible needs a title (the header is the toggle) \u2014 ignored on a title-less section.",
     ));
 }
+export interface PropertySectionProps {
+  title?: React.ReactNode;
+  addItems?: PropertyActionItem[];
+  addLabel?: string;
+  defaultAddOpen?: boolean;
+  actions?: React.ReactNode | false;
+  action?: React.ReactNode | false;
+  collapsed?: boolean;
+  onToggle?: () => void;
+  collapsible?: boolean;
+  defaultOpen?: boolean;
+  subsection?: boolean;
+  iconColumn?: boolean;
+  children?: React.ReactNode;
+  className?: string;
+  "data-testid"?: string;
+}
+
 function PropertySection({
   title: title,
   addItems: addItems,
@@ -145,29 +166,29 @@ function PropertySection({
   children: children,
   className: className,
   "data-testid": dataTestid,
-}: Dynamic): Dynamic {
+}: PropertySectionProps) {
   useUiLocale();
-  let hasChildren: Dynamic =
+  let hasChildren =
       reactForPropertyRow.Children.toArray(children).length > 0,
-    [isOpen, setIsOpen]: Dynamic = (0, reactForPropertyRow.useState)(
+    [isOpen, setIsOpen] = (0, reactForPropertyRow.useState)(
       defaultOpen,
     ),
-    isControlled: Dynamic = collapsed !== undefined;
+    isControlled = collapsed !== undefined;
   isControlled && collapsible && warnConflictingSectionControl();
   collapsible && title === undefined && warnMissingSectionTitle();
-  let isSelfControlled: Dynamic = !isControlled && !!collapsible && title !== undefined,
-    isCollapsed: Dynamic = isControlled ? collapsed : isSelfControlled ? !isOpen : undefined,
-    handleToggle: Dynamic = isSelfControlled
-      ? (): Dynamic => {
-          setIsOpen((wasOpen?: Dynamic): Dynamic => !wasOpen);
+  let isSelfControlled = !isControlled && !!collapsible && title !== undefined,
+    isCollapsed = isControlled ? collapsed : isSelfControlled ? !isOpen : undefined,
+    handleToggle = isSelfControlled
+      ? () => {
+          setIsOpen((wasOpen: boolean) => !wasOpen);
           onToggle?.();
         }
       : onToggle,
-    isExpanded: Dynamic = isCollapsed !== true,
-    sectionName: Dynamic = typeof title == "string" ? title : undefined,
-    headerActions: Dynamic = actions ?? action,
-    hasHeaderActions: Dynamic = headerActions != null && headerActions !== false,
-    addMenu: Dynamic =
+    isExpanded = isCollapsed !== true,
+    sectionName = typeof title == "string" ? title : undefined,
+    headerActions = actions ?? action,
+    hasHeaderActions = headerActions != null && headerActions !== false,
+    addMenu =
       addItems !== undefined && addItems.length > 0 ? (
         <PropertyActions
           section={sectionName}
@@ -176,21 +197,21 @@ function PropertySection({
           defaultOpen={defaultAddOpen}
         />
       ) : null,
-    headerTrailing: Dynamic =
+    headerTrailing =
       addMenu !== null || hasHeaderActions ? (
         <jsxForPropertySection.Fragment>
           {addMenu}
           {hasHeaderActions ? (headerActions) : (null)}
         </jsxForPropertySection.Fragment>
       ) : undefined,
-    sectionClassName: Dynamic = joinClassNames(
+    sectionClassName = joinClassNames(
       "flex min-w-0 shrink-0 flex-col",
       !subsection && "border-alpha-2 [&:not(:first-child)]:border-t",
       title === undefined && !subsection && "[&:not(:first-child)]:pt-2",
       iconColumn && "[--pp-iconcol:var(--cds-h-control)]",
       className,
     ),
-    header: Dynamic =
+    header =
       title !== undefined ? (
         <PropertySectionHeader
           title={title}
@@ -200,7 +221,7 @@ function PropertySection({
           subsection={subsection}
         />
       ) : null,
-    body: Dynamic = (
+    body = (
       <div data-pp-section-body={""} className={"flex min-w-0 flex-col pb-2"}>
         {children}
       </div>
@@ -224,29 +245,10 @@ function PropertySection({
   );
 }
 export {
-  jsxPropertiesSection,
   PropertySection,
   PropertySectionHeader,
-  reactPropertiesSection,
   sectionControlWarningShown,
   sectionTitleWarningShown,
   warnConflictingSectionControl,
   warnMissingSectionTitle,
 };
-export function installEditorPropertiesSection(): () => void {
-  return () => {
-    sectionControlWarningShown = false;
-    sectionTitleWarningShown = false;
-    reactPropertiesSection = toModuleNamespace(
-      load_react(),
-      1,
-    );
-    initializeCdsIndex();
-    initializeCdsIndex();
-    initializeCdsIndex();
-    jsxPropertiesSection = toModuleNamespace(
-      load_react_jsx_runtime(),
-      1,
-    );
-  };
-}

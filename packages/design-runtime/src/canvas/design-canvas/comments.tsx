@@ -1,8 +1,9 @@
 import { designPageId } from "../../platform/file-content";
-import { isCanvasPageMatch } from "../page-operations";
+import { isCanvasPageMatch } from "../../comments/anchor-resolution";
 import { recallCanvasView } from "../viewport-memory";
 import { type Dynamic } from "../../runtime-types";
 import { artboardIsNotExpandedFill, defaultCanvasCamera } from "./playback";
+import type { Artboard } from "../../contracts/canvas";
 
 /** 在评论面板点击某条评论时运行（onRevealComment）：切换到评论所在页面并定位到对应画板或画布说明。 */
 interface RevealCommentContext {
@@ -34,7 +35,7 @@ export function revealCommentTarget(deps: RevealCommentContext, source?: Dynamic
                         targetArtboard: Dynamic;
                       if (source.kind === "artboard") {
                         targetArtboard = canvasState.artboards.find(
-                          (artboard?: Dynamic): Dynamic =>
+                          (artboard: Artboard): Dynamic =>
                             source.match(artboard.file),
                         );
                         targetArtboard &&
@@ -66,7 +67,7 @@ export function revealCommentTarget(deps: RevealCommentContext, source?: Dynamic
                         ];
                         targetPageId =
                           items.find(
-                            (pageId?: Dynamic): Dynamic =>
+                            (pageId: string): Dynamic =>
                               isCanvasPageMatch(
                                 source.match,
                                 pageId,

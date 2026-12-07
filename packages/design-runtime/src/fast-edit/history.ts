@@ -3,15 +3,46 @@ import {
   type Dynamic,
 } from "../runtime-types";
 
-var createFastEditHistory: Dynamic;
-var countHistoryCharacters: Dynamic;
-var formatHistoryCharacterCount: Dynamic;
-var HISTORY_TURN_ID_PATTERN: Dynamic;
-var MAX_LISTED_HISTORY_TURN_IDS: Dynamic;
-var summarizeTurnIds: Dynamic;
-var describeAutomaticallyDroppedTurns: Dynamic;
-var FORGET_STATEMENT_PATTERN: Dynamic;
-var MAX_FORGET_ERRORS: Dynamic;
+const createFastEditHistory: Dynamic = (input: Dynamic = 4e4): Dynamic => ({
+  turns: [],
+  n: 0,
+  open: false,
+  pending: [],
+  told: [],
+  base: 0,
+  shown: 0,
+  said: "",
+  replied: false,
+  chars: input,
+  trace: {
+    forgets: [],
+    blind: [],
+  },
+});
+const countHistoryCharacters: Dynamic = (input?: Dynamic): Dynamic =>
+  input.reduce(
+    (total?: Dynamic, options?: Dynamic): Dynamic =>
+      total + options.content.length,
+    0,
+  );
+const formatHistoryCharacterCount: Dynamic = (input?: Dynamic): Dynamic =>
+  input < 1e3 ? "<1K" : (input / 1e3).toFixed(1) + "K";
+const HISTORY_TURN_ID_PATTERN: Dynamic = /^t\d{1,6}$/;
+const MAX_LISTED_HISTORY_TURN_IDS: Dynamic = 8;
+const summarizeTurnIds: Dynamic = (
+  items?: Dynamic,
+  options: Dynamic = MAX_LISTED_HISTORY_TURN_IDS,
+): Dynamic =>
+  items.slice(0, options).join(", ") +
+  (items.length > options
+    ? ", and " + String(items.length - options) + " more"
+    : "");
+const describeAutomaticallyDroppedTurns: Dynamic = (input?: Dynamic): Dynamic =>
+  "[the oldest turns were dropped to fit the limit: " +
+  summarizeTurnIds(input) +
+  "]";
+const FORGET_STATEMENT_PATTERN: Dynamic = /^\s*forget\(/;
+const MAX_FORGET_ERRORS: Dynamic = 8;
 function summarizeHistoryTurns(turns?: Dynamic): Dynamic {
   let lastUserIndex: Dynamic = turns
       .map((input?: Dynamic): Dynamic => input.role)
@@ -417,47 +448,3 @@ export {
   summarizeTurnIds,
   trimHistoryTurns,
 };
-export function installFastEditHistory(): () => void {
-  return () => {
-    createFastEditHistory = (input: Dynamic = 4e4): Dynamic => ({
-      turns: [],
-      n: 0,
-      open: false,
-      pending: [],
-      told: [],
-      base: 0,
-      shown: 0,
-      said: "",
-      replied: false,
-      chars: input,
-      trace: {
-        forgets: [],
-        blind: [],
-      },
-    });
-    countHistoryCharacters = (input?: Dynamic): Dynamic =>
-      input.reduce(
-        (total?: Dynamic, options?: Dynamic): Dynamic =>
-          total + options.content.length,
-        0,
-      );
-    formatHistoryCharacterCount = (input?: Dynamic): Dynamic =>
-      input < 1e3 ? "<1K" : (input / 1e3).toFixed(1) + "K";
-    HISTORY_TURN_ID_PATTERN = /^t\d{1,6}$/;
-    MAX_LISTED_HISTORY_TURN_IDS = 8;
-    summarizeTurnIds = (
-      items?: Dynamic,
-      options: Dynamic = MAX_LISTED_HISTORY_TURN_IDS,
-    ): Dynamic =>
-      items.slice(0, options).join(", ") +
-      (items.length > options
-        ? ", and " + String(items.length - options) + " more"
-        : "");
-    describeAutomaticallyDroppedTurns = (input?: Dynamic): Dynamic =>
-      "[the oldest turns were dropped to fit the limit: " +
-      summarizeTurnIds(input) +
-      "]";
-    FORGET_STATEMENT_PATTERN = /^\s*forget\(/;
-    MAX_FORGET_ERRORS = 8;
-  };
-}

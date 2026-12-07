@@ -4,8 +4,8 @@ import {
 } from "../../runtime-types";
 import { createArrowHeadId, defaultArrowHeadDefs, shortenLineEnd, arrowHeadTipInset } from "./arrows";
 
-var SvgDrawingConstant: Dynamic;
-var minSvgBoundingBoxSize: Dynamic;
+const SvgDrawingConstant: Dynamic = 4;
+const minSvgBoundingBoxSize: Dynamic = 8;
 function svgStrokeHtml(
   width?: Dynamic,
   height?: Dynamic,
@@ -131,9 +131,3 @@ export {
   minSvgBoundingBoxSize,
   svgStrokeHtml,
 };
-export function installEditorSvgDrawing(): () => void {
-  return () => {
-    SvgDrawingConstant = 4;
-    minSvgBoundingBoxSize = 8;
-  };
-}

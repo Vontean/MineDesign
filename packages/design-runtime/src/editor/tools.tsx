@@ -4,7 +4,7 @@ import { useUiLocale } from '../ui-locale.ts';
 import {
   type Dynamic,
 } from "../runtime-types";
-import { Icon } from "../cds/components/icon";
+import { Icon } from "@minedesign/cds/components/icon";
 import { npm_useEventListener_bc } from "../dependencies";
 import { ChromeToolIconsRectOvalConfig } from "./chrome/tool-icons";
 import { CanvasToolSelector } from "./chrome/tool-selector";

@@ -13,12 +13,19 @@ import { getRemoteTextProblems, subscribeRemoteTextProblems } from "../model/rem
 import { getStoredSystemStatus, subscribeStoredSystemStatus } from "../model/system-sync";
 import { toModuleNamespace } from "../module-helpers";
 import { TooltipWrapper } from "../ui/color/gradient-stops";
-import { Callout } from "../ui/icons";
+import { Alert } from "@minedesign/cds/components/counter";
+import { designSystemCalloutVariants } from "@minedesign/cds/editor-variants/callout";
 
-var reactPipelineBanners: typeof import("react");
-var jsxPipelineBanners: typeof import("react/jsx-runtime");
-var PIPELINE_BANNER_STORAGE_PREFIX: string;
-var LEFT_OUT_BANNER_STORAGE_PREFIX: string;
+const reactPipelineBanners: typeof import("react") = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxPipelineBanners: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const PIPELINE_BANNER_STORAGE_PREFIX: string = "ds-pipeline-banner/";
+const LEFT_OUT_BANNER_STORAGE_PREFIX: string = "ds-left-out-banner/";
 function relativeChangeTime(timestamp: string, now: number = Date.now()): string { return uiRelativeTime(timestamp, now); }
 function countedChangeNoun(count: number, noun: string): string {
   if (noun === 'file') return uiMessage(count === 1 ? 'design-system.count.file' : 'design-system.count.files', { count });
@@ -88,7 +95,7 @@ function PipelineChangeBanner({
   let relativeTime = relativeChangeTime(change.at, now);
   return (
     <div {...UNCOMMENTABLE_PROPS}>
-      <Callout
+      <Alert {...designSystemCalloutVariants}
         variant={"warning"}
         onDismiss={(): void => {
           try {
@@ -105,7 +112,7 @@ function PipelineChangeBanner({
         <span className={"ds-pipeline-banner-text"}>
           {[uiMessage("design-system.pipelineBanners.writtenByAPipeline"), <span className={"font-mono"}>{change.via ?? ("")}</span>, ")", relativeTime !== "" ? ((" ") + (relativeTime)) : (""), ". Edits here may be overwritten on its next run."]}
         </span>
-      </Callout>
+      </Alert>
     </div>
   );
 }
@@ -138,7 +145,7 @@ function MigrationLeftOutBanner(): React.ReactElement | null {
     visibleFiles = carriedFiles.slice(0, 3);
   return (
     <div {...UNCOMMENTABLE_PROPS}>
-      <Callout
+      <Alert {...designSystemCalloutVariants}
         variant={"warning"}
         onDismiss={callback}
         data-testid={"ds-left-out-banner"}
@@ -162,7 +169,7 @@ function MigrationLeftOutBanner(): React.ReactElement | null {
               })(),
             ), carriedFiles.length > visibleFiles.length ? (uiMessage("design-system.pipelineBanners.andMore", { subject: String(String(carriedCount - visibleFiles.length)) })) : ("."), uiMessage("design-system.pipelineBanners.theyRemainInThisArtifact"), "’", uiMessage("design-system.pipelineBanners.sEarlierVersions")]}
         </span>
-      </Callout>
+      </Alert>
     </div>
   );
 }
@@ -187,7 +194,7 @@ function IndexRecoveryBanner(): React.ReactElement | null {
   let recentChanges = [...value].slice(0, 3);
   return (
     <div {...UNCOMMENTABLE_PROPS}>
-      <Callout
+      <Alert {...designSystemCalloutVariants}
         variant={"warning"}
         onDismiss={() => setDismissed(true)}
         data-testid={"ds-refused-code-banner"}
@@ -211,7 +218,7 @@ function IndexRecoveryBanner(): React.ReactElement | null {
               })(),
             ), value.size > recentChanges.length ? (uiMessage("design-system.pipelineBanners.andMore", { subject: String(String(value.size - recentChanges.length)) })) : (".")]}
         </span>
-      </Callout>
+      </Alert>
     </div>
   );
 }
@@ -229,17 +236,3 @@ export {
   reactPipelineBanners,
   relativeChangeTime,
 };
-export function installEditorPipelineBanners(): () => void {
-  return () => {
-    reactPipelineBanners = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxPipelineBanners = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    PIPELINE_BANNER_STORAGE_PREFIX = "ds-pipeline-banner/";
-    LEFT_OUT_BANNER_STORAGE_PREFIX = "ds-left-out-banner/";
-  };
-}

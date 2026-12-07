@@ -1270,7 +1270,7 @@ function createFastEditSandbox({
         (filePathsById &&
           typeof viewValue == "string" &&
           Object.keys(filePathsById).find(
-            (filePath?: Dynamic): Dynamic => filePathsById[filePath] === viewValue,
+            (filePath: string): Dynamic => filePathsById[filePath] === viewValue,
           )) ||
         viewValue;
       return requestData("view", {

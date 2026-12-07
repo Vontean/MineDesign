@@ -1,5 +1,6 @@
 /** 解析 dc-import / x-import 标签：它引用的是哪个组件。 */
-import { initializeEditorAttributeValidation } from "../attribute-validation";
+
+const reservedImportAttributePattern = /^(component(-from-global-scope|FromGlobalScope)?|from|dc-props|dcProps|sc-name|hint-size|hintSize|style-.*|data-(dc|om)-.*)$/;
 
 /** 组件引用：canvas 为同级画板，system 为设计系统组件，module 为外部模块。 */
 export interface ComponentImport {
@@ -13,7 +14,6 @@ export interface ComponentImport {
 export type ImportAttributes = Record<string, string | undefined>;
 
 /** 导入标签上不会被当作组件 prop 的属性名。 */
-var reservedImportAttributePattern: RegExp;
 
 export function parseComponentImport(tagName: string, attributes: ImportAttributes): ComponentImport | null {
   if (tagName !== "dc-import" && tagName !== "x-import") return null;
@@ -65,10 +65,3 @@ export function sharedComponentImport(
 }
 
 export { reservedImportAttributePattern };
-export function installEditorComponentsImports(): () => void {
-  return () => {
-    reservedImportAttributePattern =
-      /^(component(-from-global-scope|FromGlobalScope)?|from|dc-props|dcProps|sc-name|hint-size|hintSize|style-.*|data-(dc|om)-.*)$/;
-    initializeEditorAttributeValidation();
-  };
-}

@@ -1,18 +1,29 @@
 import { useUiLocale } from '../../ui-locale.ts';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
-import { load_react_jsx_runtime } from "../../dependencies";
 import { announce } from "../accessibility/announcer";
 import { summarizeContrastResults } from "../color/contrast-ui";
 import { evaluateColorContrast } from "../color/contrast";
 import { hsvaToRgbaHex, parseHsvaColor } from "../color/picker-primitives";
-import { ColorSwatchPicker, NoneValue, normalizeColorSwatches } from "./color-swatches";
-import { reactPropertiesTooltip } from "./tooltip";
-import { toModuleNamespace } from "../../module-helpers";
+import { ColorSwatchPicker, NoneValue, normalizeColorSwatches, type ColorSwatchPickerProps, type ColorSwatchSource } from "./color-swatches";
+import * as reactPropertiesTooltip from "react";
 
-var jsxPropertiesColorPicker: Dynamic;
+export interface ColorPickerWithSwatchesProps
+  extends Omit<ColorSwatchPickerProps, "swatches" | "current" | "onSwatch" | "color"> {
+  value?: string;
+  unset?: boolean;
+  opaque?: boolean;
+  onChange: (value: string) => void;
+  onPickEnd?: (value: string) => void;
+  contrast?: unknown;
+  swatches?: readonly (ColorSwatchSource | string)[];
+  none?: {
+    current?: boolean;
+    disabledReason?: string;
+    onPick: () => void;
+  };
+  current?: string;
+  onSwatch?: (swatchName: string) => void;
+}
+
 function ColorPickerWithSwatches({
   value: colorValue,
   unset: unset,
@@ -25,10 +36,10 @@ function ColorPickerWithSwatches({
   current: current,
   onSwatch: onSwatch,
   ...props
-}: Dynamic): Dynamic {
+}: ColorPickerWithSwatchesProps) {
   useUiLocale();
-  let normalizedSwatches: Dynamic = (0, reactPropertiesTooltip.useMemo)(
-      (): Dynamic =>
+  let normalizedSwatches = (0, reactPropertiesTooltip.useMemo)(
+      () =>
         normalizeColorSwatches(
           swatches,
           noneOption !== undefined,
@@ -36,7 +47,7 @@ function ColorPickerWithSwatches({
         ),
       [swatches, noneOption !== undefined, noneOption?.disabledReason],
     ),
-    toHex: Dynamic = (hsvaInput?: Dynamic): Dynamic =>
+    toHex = (hsvaInput?: string): string =>
       hsvaToRgbaHex({
         ...parseHsvaColor(hsvaInput),
         ...(opaque
@@ -45,24 +56,24 @@ function ColorPickerWithSwatches({
             }
           : {}),
       }),
-    swatchSignature: Dynamic = JSON.stringify(
-      normalizedSwatches.map((swatch?: Dynamic): Dynamic => [swatch.name, swatch.color]),
+    swatchSignature = JSON.stringify(
+      normalizedSwatches.map((swatch) => [swatch.name, swatch.color]),
     ),
-    swatchHexes: Dynamic = (0, reactPropertiesTooltip.useMemo)(
-      (): Dynamic =>
+    swatchHexes: (string | null)[] = (0, reactPropertiesTooltip.useMemo)(
+      () =>
         normalizedSwatches.map(
-          (swatch?: Dynamic): Dynamic =>
+          (swatch) =>
             swatch.empty === true ? null : toHex(swatch.color),
         ),
       [swatchSignature, opaque],
     ),
-    currentSwatchName: Dynamic = (0,
-    reactPropertiesTooltip.useMemo)((): Dynamic => {
+    currentSwatchName: string | null = (0,
+    reactPropertiesTooltip.useMemo)(() => {
       if (noneOption?.current) return NoneValue;
       if (current !== undefined) return current;
       if (unset) return null;
-      let currentHex: Dynamic = toHex(colorValue),
-        swatchIndex: Dynamic = swatchHexes.indexOf(currentHex);
+      let currentHex = toHex(colorValue),
+        swatchIndex = swatchHexes.indexOf(currentHex);
       return swatchIndex < 0
         ? null
         : (normalizedSwatches[swatchIndex].picks ?? normalizedSwatches[swatchIndex].name);
@@ -72,19 +83,19 @@ function ColorPickerWithSwatches({
       {...props}
       swatches={normalizedSwatches}
       current={currentSwatchName}
-      onSwatch={(swatchName?: Dynamic): Dynamic => {
+      onSwatch={(swatchName: string): void => {
         if (swatchName === NoneValue) return noneOption?.onPick();
         if (onSwatch !== undefined) return onSwatch(swatchName);
-        let pickedSwatch: Dynamic = normalizedSwatches.find(
-          (swatch?: Dynamic): Dynamic => swatch.name === swatchName,
+        let pickedSwatch = normalizedSwatches.find(
+          (swatch) => swatch.name === swatchName,
         );
         if (pickedSwatch === undefined) return;
-        let pickedHex: Dynamic = toHex(pickedSwatch.color);
+        let pickedHex = toHex(pickedSwatch.color);
         onChange(pickedHex);
         onPickEnd?.(pickedHex);
         contrast !== undefined &&
-          announce((): Dynamic => {
-            let contrastResults: Dynamic = evaluateColorContrast(
+          announce(() => {
+            let contrastResults = evaluateColorContrast(
               pickedHex,
               contrast,
             );
@@ -106,13 +117,4 @@ function ColorPickerWithSwatches({
 }
 export {
   ColorPickerWithSwatches,
-  jsxPropertiesColorPicker,
 };
-export function installEditorPropertiesColorPicker(): () => void {
-  return () => {
-    jsxPropertiesColorPicker = toModuleNamespace(
-      load_react_jsx_runtime(),
-      1,
-    );
-  };
-}

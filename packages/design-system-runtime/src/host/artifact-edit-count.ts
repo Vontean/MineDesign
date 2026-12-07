@@ -2,11 +2,13 @@ import type * as Host from "../contracts/platform-host";
 import type * as React from "react";
 /** Restored application module; prepare first, initialize in original order. */
 
-var EDIT_COUNT_STORAGE_PATTERN: RegExp;
+const EDIT_COUNT_STORAGE_PATTERN: RegExp = /^([0-9]{1,9})(?:\/[0-9]{1,9})?$/;
 var artifactEditCount: number | undefined;
-var lastArtifactEditTime: number;
-var artifactEditNow: () => number;
-var artifactEditSubscribers: Set<(count: number) => void>;
+var lastArtifactEditTime: number = -1 / 0;
+function artifactEditNow(): number {
+  return Date.now();
+}
+const artifactEditSubscribers: Set<(count: number) => void> = new Set();
 function normalizeArtifactSessionPath(path: string): string {
   return path.replace(/\/_f\/[^/]+(\/|$)/, "/_f/_$1");
 }
@@ -76,11 +78,3 @@ export {
   recordArtifactEdit,
   writeArtifactEditCount,
 };
-export function installHostArtifactEditCount(): () => void {
-  return () => {
-    EDIT_COUNT_STORAGE_PATTERN = /^([0-9]{1,9})(?:\/[0-9]{1,9})?$/;
-    lastArtifactEditTime = -1 / 0;
-    artifactEditNow = (): number => Date.now();
-    artifactEditSubscribers = new Set();
-  };
-}

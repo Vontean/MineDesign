@@ -9,9 +9,13 @@ import { VectorPathEditor } from "./path-editor";
 import { parseVectorPath, serializeVectorPathBounds } from "./path-parsing";
 import { minShapeDimension as MIN_SHAPE_DIMENSION, maxCanvasItemDimension as MAX_CANVAS_ITEM_DIMENSION, maxPenPathChars as MAX_PEN_PATH_CHARS, sanitizePenPath as normalizePenPath } from "../../platform/file-content";
 
-var VectorAnnotationPenEditorOverflowTouchActionConfig: Dynamic;
-var VectorAnnotationPenEditorConstant: Dynamic;
-var annotationVectorKey: Dynamic;
+const VectorAnnotationPenEditorOverflowTouchActionConfig: Dynamic = {
+  overflow: "visible",
+  get touchAction() { return uiMessage("inspector.annotationPenEditor.none"); },
+};
+const VectorAnnotationPenEditorConstant: Dynamic = 1.25;
+const annotationVectorKey: Dynamic = (bounds?: Dynamic): Dynamic =>
+  [bounds.x, bounds.y, bounds.w, bounds.h].join(",") + "|" + bounds.d;
 function simplifyVectorPath(
   pathData?: Dynamic,
   transform?: Dynamic,
@@ -67,7 +71,7 @@ function AnnotationPenEditor({
     }),
     commitPath: Dynamic = (
       bounds?: Dynamic,
-      path?: Dynamic,
+      path?: string,
       isFinal?: Dynamic,
     ): Dynamic => {
       setPathState({
@@ -91,7 +95,7 @@ function AnnotationPenEditor({
       onChange(currentBounds, false);
     },
     serializeCandidate: Dynamic = (
-      path?: Dynamic,
+      path?: string,
       includeCommands: Dynamic = false,
     ): Dynamic => {
       let serializedBounds: Dynamic = serializeVectorPathBounds(
@@ -188,14 +192,3 @@ export {
   VectorAnnotationPenEditorConstant,
   VectorAnnotationPenEditorOverflowTouchActionConfig,
 };
-export function installEditorVectorAnnotationPenEditor(): () => void {
-  return () => {
-    VectorAnnotationPenEditorOverflowTouchActionConfig = {
-      overflow: "visible",
-      get touchAction() { return uiMessage("inspector.annotationPenEditor.none"); },
-    };
-    VectorAnnotationPenEditorConstant = 1.25;
-    annotationVectorKey = (bounds?: Dynamic): Dynamic =>
-      [bounds.x, bounds.y, bounds.w, bounds.h].join(",") + "|" + bounds.d;
-  };
-}

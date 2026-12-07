@@ -16,25 +16,47 @@ import { DEFAULT_ASSET_TILE_SIZE, isDesignSystemContentObject, ownPropertyOrUnde
 import { reconcileStorageCatalog, serializeStorageCatalog, storageCatalogFromManifest, storageRecordForFile, uniqueStoredBlobBytes } from "./storage";
 import { generatedTokensCssForFiles, parseTokens } from "./tokens";
 
-var hasBundleMetadata: (
+const hasBundleMetadata: (
   bundle: Pick<ParsedDesignSystem["bundle"], "namespace" | "declared">,
-) => boolean;
-var DEFAULT_COVER_PREVIEW_HEIGHT: number;
-var DEFAULT_SHOWCASE_PREVIEW_WIDTH: number;
-var MOBILE_PREVIEW_HEIGHTS: Set<number>;
-var MOBILE_PREVIEW_LABEL_PATTERN: RegExp;
-var shouldUseDesktopShowcaseWidth: (
+) => boolean = (metadata) =>
+  metadata.namespace !== null || metadata.declared.length > 0;
+const DEFAULT_COVER_PREVIEW_HEIGHT: number = 280;
+const DEFAULT_SHOWCASE_PREVIEW_WIDTH: number = 1280;
+const MOBILE_PREVIEW_HEIGHTS: Set<number> = new Set([
+  736, 780, 812, 844, 852, 874, 896, 915, 926, 932, 956, 1112, 1133, 1180,
+  1194, 1366,
+]);
+const MOBILE_PREVIEW_LABEL_PATTERN: RegExp = /mobile|android|tablet|iphone|ipad|smartphone|(^|[^a-z])(ios|phone)/;
+const shouldUseDesktopShowcaseWidth: (
   metadata: Model.ComponentCardMetadata,
   name: string,
-) => boolean;
-var UNGROUPED_ASSETS_NAME: string;
+) => boolean = (asset, label): boolean => {
+  let value = asset.height ?? 0;
+  if (
+    value < 700 ||
+    MOBILE_PREVIEW_HEIGHTS.has(value) ||
+    /^components?$/i.test((asset.group ?? "").trim())
+  ) {
+    return false;
+  }
+  let labelParts = [
+    asset.group,
+    label,
+    label.replace(/([a-z\d])([A-Z])/g, "$1 $2"),
+    asset.subtitle,
+  ]
+    .join(" ")
+    .toLowerCase();
+  return !MOBILE_PREVIEW_LABEL_PATTERN.test(labelParts);
+};
+const UNGROUPED_ASSETS_NAME: string = "Other";
 var heldFileBaseUrl: string | undefined;
-var parsedDesignSystemCache: WeakMap<DesignSystemContent, ParsedDesignSystem>;
-var parsedDesignSystemBudgetCache: WeakMap<
+const parsedDesignSystemCache: WeakMap<DesignSystemContent, ParsedDesignSystem> = new WeakMap();
+const parsedDesignSystemBudgetCache: WeakMap<
   DesignSystemContent,
   WeakMap<Core.PageBudgetProvider, ParsedDesignSystem>
->;
-var MAX_COMPONENT_SUMMARY_LENGTH: number;
+> = new WeakMap();
+const MAX_COMPONENT_SUMMARY_LENGTH: number = 160;
 function parseDesignSystemContent(
   source: unknown,
   report?: ParseReport,
@@ -882,40 +904,3 @@ export {
   summarizeMarkdownParagraph,
   UNGROUPED_ASSETS_NAME,
 };
-export function installModelDeriveSystem(): () => void {
-  return () => {
-    hasBundleMetadata = (metadata) =>
-      metadata.namespace !== null || metadata.declared.length > 0;
-    DEFAULT_COVER_PREVIEW_HEIGHT = 280;
-    DEFAULT_SHOWCASE_PREVIEW_WIDTH = 1280;
-    MOBILE_PREVIEW_HEIGHTS = new Set([
-      736, 780, 812, 844, 852, 874, 896, 915, 926, 932, 956, 1112, 1133, 1180,
-      1194, 1366,
-    ]);
-    MOBILE_PREVIEW_LABEL_PATTERN =
-      /mobile|android|tablet|iphone|ipad|smartphone|(^|[^a-z])(ios|phone)/;
-    shouldUseDesktopShowcaseWidth = (asset, label): boolean => {
-      let value = asset.height ?? 0;
-      if (
-        value < 700 ||
-        MOBILE_PREVIEW_HEIGHTS.has(value) ||
-        /^components?$/i.test((asset.group ?? "").trim())
-      ) {
-        return false;
-      }
-      let labelParts = [
-        asset.group,
-        label,
-        label.replace(/([a-z\d])([A-Z])/g, "$1 $2"),
-        asset.subtitle,
-      ]
-        .join(" ")
-        .toLowerCase();
-      return !MOBILE_PREVIEW_LABEL_PATTERN.test(labelParts);
-    };
-    UNGROUPED_ASSETS_NAME = "Other";
-    parsedDesignSystemCache = new WeakMap();
-    parsedDesignSystemBudgetCache = new WeakMap();
-    MAX_COMPONENT_SUMMARY_LENGTH = 160;
-  };
-}

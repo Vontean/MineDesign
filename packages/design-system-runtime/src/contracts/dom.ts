@@ -1,20 +1,6 @@
 import type * as React from "react";
 
 /** The minimum observable media-query surface used by pointer and layout stores. */
-export interface MediaQueryWindow {
-  matchMedia(query: string): MediaQueryList;
-}
-export interface ExternalStore<Value> {
-  subscribe(listener: () => void): () => void;
-  getSnapshot(): Value;
-}
-export interface CoarsePointerStore {
-  source: MediaQueryWindow["matchMedia"];
-  list: MediaQueryList;
-  coarse: boolean;
-  subscribers: Set<() => void>;
-  onListChange(): void;
-}
 export interface SafeObserver<Observer> {
   observer: Observer | null;
   attempt(operation: (observer: Observer) => void): boolean;
@@ -37,7 +23,6 @@ export interface InputFocusEvent {
   target: (EventTarget & { ownerDocument?: Document | null }) | null;
   relatedTarget: EventTarget | null;
 }
-export type DocumentFont = "anthropic" | "system";
 export type CustomStyle =
   | React.CSSProperties
   | (React.CSSProperties & {
@@ -129,32 +114,6 @@ export interface ShortcutProps extends React.HTMLAttributes<HTMLSpanElement> {
 }
 /** Types of hooks and pure helpers exported through the mutable module registry. */
 export interface DomRuntimeBindings {
-  getMediaQueryStore(
-    windowObject: MediaQueryWindow,
-    query: string,
-  ): ExternalStore<boolean> | null;
-  useMediaQuery__U(
-    windowObject: MediaQueryWindow | null | undefined,
-    query: string,
-  ): boolean;
-  resolveWindow(
-    windowOverride?: MediaQueryWindow,
-  ): MediaQueryWindow | undefined;
-  getCoarsePointerSnapshot(windowOverride?: MediaQueryWindow): boolean;
-  subscribeCoarsePointer(
-    listener: () => void,
-    windowOverride?: MediaQueryWindow,
-  ): () => void;
-  createRequiredRefCallback<Args extends unknown[], Result>(
-    ref: React.RefObject<(...args: Args) => Result>,
-  ): (...args: Args) => Result;
-  createOptionalRefCallback<Args extends unknown[], Result>(
-    ref: React.RefObject<((...args: Args) => Result) | undefined>,
-  ): (...args: Args) => Result | undefined;
-  useEventCallback<Args extends unknown[], Result>(
-    callback: (...args: Args) => Result,
-  ): (...args: Args) => Result;
-  useOptionalEventCallback: OptionalEventCallback;
   setReactRef<Value>(
     ref: CallbackRef<Value>,
     value: Value | null,
@@ -177,7 +136,6 @@ export interface DomRuntimeBindings {
     ObserverConstructor: typeof MutationObserver,
     callback: MutationCallback,
   ): SafeMutationObserver;
-  isInputTriggeredBlur(event: InputFocusEvent): boolean;
   rubberBandDistance(distance: number, overshootRoom: number): number;
   inverseRubberBandDistance(distance: number, overshootRoom: number): number;
   calculateSheetBounds(
@@ -215,12 +173,6 @@ export interface DomRuntimeBindings {
   measureVisualKeyboard(
     windowObject: Pick<Window, "visualViewport" | "document">,
   ): KeyboardInset | null;
-  useDocumentFont(enabled?: boolean): DocumentFont | undefined;
-  useFeatureFlagAttribute(): string | undefined;
-  mergeFeatureFlagNames(
-    existingNames: string | undefined,
-    additionalNames: readonly string[] | undefined,
-  ): string | undefined;
   parseShortcutSequence(shortcut: string): string[];
   parseShortcutChord(
     shortcut: string,
@@ -342,63 +294,6 @@ export interface SheetFrameResult {
   actionsRef: React.RefObject<OverlayActions | null>;
   onOpenChangeComplete(open: boolean): void;
 }
-export interface ShrinkWrapMeasurement {
-  rects: DOMRect[];
-  left: number;
-  right: number;
-  clipped: number;
-  boundLeft: number;
-  boundRight: number;
-}
-export interface ShrinkWrapLayout {
-  height: number;
-  overflow: number;
-  client: number;
-  spill: number;
-  clipped: number;
-  widths: number[];
-}
-export interface ShrinkWrapJob {
-  el: HTMLElement;
-  done(width: number | null): void;
-  boxWidth: number;
-  borderBoxSizing: boolean;
-  natural: ShrinkWrapLayout | null;
-  candidate: number;
-  stage: "read" | "verify" | "nudge1" | "nudge2" | "bisect" | "settled";
-  lo: number;
-  hi: number;
-  probes: number;
-  resizeDue: boolean;
-}
-export interface ShrinkWrapQueue {
-  queue: Map<HTMLElement, ShrinkWrapJob>;
-  microtaskQueued: boolean;
-  frameQueued: number;
-}
-export interface ShrinkWrapResizeStore {
-  observer: ResizeObserver;
-  handlers: Map<Element, Set<(entry: ResizeObserverEntry) => void>>;
-  paused: Set<Element>;
-  resumeQueued: number;
-}
-export interface ShrinkWrapLoadingStore {
-  refits: Set<() => void>;
-  listener(): void;
-}
-export interface ShrinkWrapRecompute {
-  self: boolean;
-  inline: number;
-  block: number;
-  prevInline: number;
-  prevBlock: number;
-  applied: number | null;
-}
-export type ShrinkWrapSchedule = "microtask" | "frame" | "resize";
-export interface ShrinkWrapOptions {
-  enabled?: boolean;
-  immediate?: boolean;
-}
 export interface CancelableTimeout {
   start(delay: number, callback: () => void): void;
   cancel(): void;
@@ -442,28 +337,6 @@ export interface OptionalEventCallback {
     callback: ((...args: Args) => Result) | undefined,
   ): ((...args: Args) => Result | undefined) | undefined;
 }
-export interface HotReloadCopyExports {
-  unpublishableWords(paths: readonly string[]): string;
-  keptWords(kept: readonly { path: string; why: string }[]): string;
-  downloadsRefusedWords(paths: readonly string[]): string;
-  STRAY_INDEX_NOTICE: string;
-  STORE_WRITTEN_NOTICE: string;
-  REOPENED_VIEW_ONLY_MESSAGE: string;
-  REOPENED_MESSAGE: string;
-  RELOAD_YOURSELF_NOTICE: string;
-  NOT_REOPENED_SPOKEN: string;
-  NOT_REOPENED_NOTICE: string;
-  NOT_MOVED_REOPEN_MESSAGE: string;
-  NOT_MOVED_RELOAD_NOTICE: string;
-  NOT_MOVED_INTERRUPTED_NOTICE: string;
-  MOVE_WAIT_OVER_MESSAGE: string;
-  MOVE_STOPPED_NOTICE: string;
-  MOVE_ENDED_REOPEN_MESSAGE: string;
-  MOVED_REOPEN_MESSAGE: string;
-  FOLDED_NOTICE: string;
-  ABOUT_TO_MOVE_MESSAGE: string;
-}
-
 /** Native element attributes with the design system's string-valued data fields. */
 export type DataAttributes<ElementType extends HTMLElement = HTMLDivElement> =
   React.HTMLAttributes<ElementType> & {

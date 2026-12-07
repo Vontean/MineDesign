@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { beforeAll, expect, it, vi } from 'vitest';
+import { expect, it, vi } from 'vitest';
 
 // 解除关联依赖模板展开、样式解析与标签规则；这里只关心 detach 自己的判断，用简化的替身
 vi.mock('../clipboard/template-flattening', () => ({
@@ -28,11 +28,8 @@ import {
   detachComponentRefusal,
   detachImportedComponent,
   hasUnresolvedTemplateExpression,
-  installEditorComponentsDetach,
   parseDetachablePropValue,
 } from './detach';
-
-beforeAll(() => installEditorComponentsDetach()());
 
 function fakeModel(overrides: Record<string, unknown> = {}) {
   return {

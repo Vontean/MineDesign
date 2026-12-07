@@ -26,7 +26,7 @@ MineDesign 独立维护源码。此文件是唯一分叉记录，不在构建或
 - React 18 UMD 改从 MineDesign 独立 preview-react18 workspace 读取，替代 npm alias；编辑器与其依赖统一使用根 React 19。
 - 两个编辑器入口（apps/*-editor/src/main.ts）读取 `globalThis.__MDN_FRAME__.base` 作为路由根：Codex 沙箱禁止访问本地 HTTP，编辑器改为 srcdoc 装载，`location.href` 是 `about:srcdoc`，无法推算路由根。未设置时行为与上游相同。
 - design-runtime 的 `currentHttpOrigin()` 接受当前窗口的 `codex-sandbox://` 来源，避免把同源画板消息误判为 `null`；保留 source、完整 origin 与 MessagePort 存活检查。
-- CDS 图标组件（design-runtime `cds/components/icon.tsx` 与 design-system-runtime `ui/interactions.tsx`）在字形有 Lucide 对照时改画 SVG，对照表为新增的 `cds/components/lucide-icons.ts`；带动画的字形与未对照的字形仍走 Anthropicons 字体。线宽由外壳注入的 `--mdn-icon-stroke` 控制。
+- CDS 图标组件（`packages/cds/src/components/icon.tsx`，两个编辑器共用）在字形有 Lucide 对照时改画 SVG，对照表为新增的 `packages/cds/src/components/lucide-icons.ts`；带动画的字形与未对照的字形仍走 Anthropicons 字体。线宽由外壳注入的 `--mdn-icon-stroke` 控制。
 
 ## 原始许可全文
 
@@ -799,7 +799,7 @@ DEALINGS IN THE SOFTWARE.
 | `comments/`、`collaboration/` | 标注锚点与区域；多人在线的光标与选择（单用户下不出现） |
 | `design-system/` | 设计稿引用的设计系统：已装列表、tokens 与字体解析 |
 | `export/`、`assets/`、`thumbnail/` | HTML / PDF / 图片 / 压缩包导出；图片放置；缩略图 |
-| `cds/` | 原平台的组件库（主题、弹层、表单、图标） |
+| `packages/cds/` | 原平台的组件库（主题、弹层、表单、图标）；现为共享包 `@minedesign/cds` |
 | `app.css` | 编辑器界面的样式（含内联的图标字体） |
 | `generated/` | 构建产物，不进 git：`apps/design-editor/build.mjs` 用 esbuild 打出的脚本文本，`dependencies.tsx` 以 `?raw` 导入 |
 | `tools/worker-browser-plugin.mjs` | 打 Worker 时把 Node 内置模块换成浏览器适配（原工程的同名插件） |
@@ -811,13 +811,13 @@ DEALINGS IN THE SOFTWARE.
 - **宿主接口**：运行时从 `globalThis.designHost` 读宿主能力，原运行时读 `globalThis.claude`，每个读取点与提到它的报错文案都改了。宿主对象由 `packages/design/src/editor` 的 `installDesignEditorHost()` 装上，复用 `@baocut/slides/editor` 的 `connectEditorHost`；提供哪些能力、缺的能力运行时怎么兜底，见 `packages/design/src/editor/design-host.ts`。
 - **功能开关固定**：页面模板装固定取值的 `__appifact_flags`，不向宿主要；快速编辑关（不提供 `sample`），跨画布粘贴前确认开，其余是运行时读开关时的默认值。不装健康上报 `__appifact_health`。
 - **能力声明**：页面的 `appifact-capabilities` 去掉 `room`、`sample`、`flags`；运行时只读其中的 `db` 与 `downloads`。
-- **不信任外部来源**：父窗口的 origin 白名单为空（`platform/design-source.tsx`、`platform/frame-host-bridge.tsx`）；frame 协议另认 `__FRAME_PREAMBLE.trustParent`，只信任 `window.parent` 本身、回消息用 `"*"`（桌面端父页面是 `file://`，origin 为 `null`），由 `packages/design` 的 shim 在 BaoCut 的 iframe 里声明，BaoCut 借此驱动整份导出（[产品设计 §3.3](../../docs/product/product-design.md#33-功能区ux-07)）；链接不放行原平台的应用 scheme、编辑器扩展与网域（`cds/links.tsx`），设计系统不从托管地址安装（`design-system/install-identifiers.ts`）；桌面端按 Electron 判断（`cds/platform/runtime.ts`）。
+- **不信任外部来源**：父窗口的 origin 白名单为空（`platform/design-source.tsx`、`platform/frame-host-bridge.tsx`）；frame 协议另认 `__FRAME_PREAMBLE.trustParent`，只信任 `window.parent` 本身、回消息用 `"*"`（桌面端父页面是 `file://`，origin 为 `null`），由 `packages/design` 的 shim 在 BaoCut 的 iframe 里声明，BaoCut 借此驱动整份导出（[产品设计 §3.3](../../docs/product/product-design.md#33-功能区ux-07)）；链接不放行原平台的应用 scheme、编辑器扩展与网域（`packages/cds/src/links.tsx`），设计系统不从托管地址安装（`design-system/install-identifiers.ts`）；桌面端按 Electron 判断（`packages/cds/src/platform/runtime.ts`）。
 - **不上报**：没有使用分析（`platform/health-and-analytics.ts`）。
 - **字体**：不内置品牌字体，Anthropic Sans 退回系统字体（`app.css`），页面不从 `/_runtime/` 预载字体。
 - **文案**：界面里称智能体为「the agent」。
 - **页面模板**：不带写给托管平台的 README 注释与 meta、`mega-build-stamp`。
 - **Babel 的来源**：画板 x-import 了 JSX 时运行时才加载 Babel standalone，原版从 CDN 取，编辑器的 CSP 不放行 CDN。预览文档用 `window.__resources` 把 CDN 地址映射到编辑器自带的 `artifact-type/babel.min.js`（页面 meta `dc-babel-file`，`preview/runtime-loading.ts` 的 `getBabelFileUrl`、`preview/build-document.ts`）；整份 HTML 导出要内嵌 Babel 时也从这份取（`export/asset-resolver.ts`），与 CDN 上的文件逐字节相同，过得了导出的完整性校验。
-- **导出体积上限**：运行时交给宿主的单个导出文件原版最多 16 MB，BaoCut 改为 256 MB，与一份设计稿的文件总量上限相同（`export/downloads.tsx`；保存桥另限 512 MB），超限提示里的数字跟着上限走（`export/html-producer.ts`、`canvas/design-canvas.tsx`）。
+- **导出体积上限**：运行时交给宿主的单个导出文件原版最多 16 MB，BaoCut 改为 256 MB，与一份设计稿的文件总量上限相同（`platform/host-downloads.ts`；保存桥另限 512 MB），超限提示里的数字跟着上限走（`export/html-producer.ts`、`canvas/design-canvas.tsx`）。
 
 从 `src/design-type` 原样继承、与线上原页面不同的一点：
 
@@ -879,7 +879,7 @@ npx vitest run tools/third-party-notices.test.ts apps/desktop/src/main/packaged-
 | `editor/` | 各章节的编辑器：色板与对比度、字体、间距与圆角、阴影、组件预览（`run.html` runner、swatch 运行时）、素材组与上传、Markdown 文档、向智能体发请求（`claude-delivery.tsx`、`claude-prompts.ts`）、迁移提示条 |
 | `model/` | 设计系统模型：tokens、文件策略与分类、组件推断、文档生成（`documentation.ts`、`remote-text.ts`）、预览用的库目录（`libraries.ts`）、发布 |
 | `documents/`、`media/` | 页面文档的存储、自动保存、自发布、写权限；素材上传能力 |
-| `host/`、`platform/` | 宿主能力的读取、用户、外部改动（hot reload）、frame 协议（`frame-bridge.tsx`、`frame-chrome.tsx`） |
+| `host/`、`platform/` | 宿主能力的读取、用户、外部改动（hot reload）、frame 协议（`host/frame-bridge.tsx`；浮层选择器 `frame-chrome.tsx` 现位于 `ui/`） |
 | `telemetry/` | 健康上报：页面不装 `__appifact_health`，读不到时不报 |
 | `ui/` | 原平台的组件库（主题、弹层、表单、菜单、提示、图标） |
 | `app.css` | 编辑器界面的样式（含内联的图标字体） |
@@ -906,7 +906,7 @@ shim（`packages/design-system/src/editor`）不用 `declare global` 声明 `des
 - **送达状态**：BaoCut 不提供 `room` 与 `comments.sendToClaude`，「Ask Claude」类请求一律走 `chat.suggestPrompt` 放进会话的输入框，所以 `suggested` 的状态文案改成 “The request is in your chat box — send it to the agent.”（原文是没找到会话的兜底说法）；不在会话里时退回复制，文案不变（`editor/claude-prompts.ts` 的 `claudeDeliveryStatusMessage`）。
 - **文案**：界面里称智能体为「the agent」，不称 Claude（欢迎页、空状态、上传、色板、阴影、组件、素材组、保存与启动提示、写权限、迁移等，各处单独标注）。
 - **预览用的 React**：组件预览的 React 18.3.1 UMD 不从 jsDelivr 加载，取页面自带的 `artifact-type/vendor/react*.production.min.js`（`model/libraries.ts` 的 `pageVendorUrl`，根相对地址；文件与 jsDelivr 上的同字节，integrity 不变）；`editor/swatch-runtime.tsx` 的 `SWATCH_RUNTIME_TAG_URL_PATTERN` 相应只认这个路径。
-- **链接**：不放行原平台的应用 scheme（claude、claude-cli、claude-nest）、编辑器扩展与网域，只跟随 VS Code 设置链接；桌面端按 Electron 判断（`ui/overlays.tsx`）。
+- **链接**：不放行原平台的应用 scheme（claude、claude-cli、claude-nest）、编辑器扩展与网域，只跟随 VS Code 设置链接；桌面端按 Electron 判断（`packages/cds/src/platform/runtime.ts`）。
 - **字体**：不内置 Anthropic Sans，`anthropic` 字体退回系统 UI 字体（`app.css`）。
 - **页面模板**：不带写给托管平台的 README 注释与 meta；样式与脚本由 Vite 打进 `assets/`，`artifact-type/` 下只有原样的 `run.html` 与 `vendor/`。
 
@@ -914,8 +914,8 @@ shim（`packages/design-system/src/editor`）不用 `declare global` 声明 `des
 
 - `editor/swatch-runtime.tsx` 的 `ADMITTED_PREVIEW_CDN_PREFIXES` 仍允许预览引用 jsDelivr 的脚本，但 BaoCut 的 CSP 不放行外部地址，这类预览载不出来。
 - `run.html` 里的 `delete window.claude` 原样保留，无害。
-- `ui/overlays.tsx` 里拒绝链接时的控制台说明仍提到原平台的应用与扩展；`trustedAnthropicDomains` 为空。
-- 字体 token 名 `anthropic`（`contracts/dom.ts`、`contracts/layers.ts`、`ui/foundation.tsx`）与 `app.css` 里的 `--font-anthropic-*` 变量名照旧。
+- `packages/cds/src/links.tsx` 拒绝链接时记录的原因仍提到原平台的应用与扩展（只作为 `blockUnsafeHref` 的参数，不输出）；可信 Android 包名为空。
+- 字体 token 名 `anthropic`（design-system-runtime `contracts/layers.ts`、`packages/cds/src/theme/root.tsx`）与 `app.css` 里的 `--font-anthropic-*` 变量名照旧。
 - 迁移（旧版单页存储转成 `layout: "files"`）的代码整套保留，BaoCut 不测试这条路。
 
 ## 随包的第三方代码与资源

@@ -11,15 +11,21 @@ import type {
 import { loadJsxNamespace, loadReactNamespace } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
 import { ANNOUNCEMENT_CLEAR_MS } from "./announcements";
-import { Spinner } from "./disclosure";
-import { TextLink } from "./links";
+import { Spinner } from "@minedesign/cds/components/spinner";
+import { TextLink } from "@minedesign/cds/components/text-link";
 import { joinClassNames } from "./property-icons";
-import { SkeletonPrimitive } from "./skeleton";
+import { ComponentsSkeletonAssignValue as SkeletonPrimitive } from "@minedesign/cds/components/skeleton";
 
-var reactGQ: ReactNamespace;
-var jsxForUiArtifactLoadBoundary: JsxNamespace;
-var ARTIFACT_LOAD_FAILURE_MESSAGE: string;
-var ARTIFACT_LOAD_DELAY_MS: number;
+const reactGQ: ReactNamespace = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxForUiArtifactLoadBoundary: JsxNamespace = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const ARTIFACT_LOAD_FAILURE_MESSAGE: string = "The latest content failed to load";
+const ARTIFACT_LOAD_DELAY_MS: number = 100;
 function ArtifactSkeleton({ className: className }: { className?: string }) {
   useUiLocale();
   return (
@@ -60,7 +66,7 @@ function ArtifactLoadBoundary({
     },
     [loadState, setLoadState] = reactGQ.useState(readLoadState),
     [announcement, setAnnouncement] = reactGQ.useState(""),
-    retryButtonRef = reactGQ.useRef<HTMLElement | null>(null),
+    retryButtonRef = reactGQ.useRef<HTMLAnchorElement | null>(null),
     wasRetryButtonFocusedRef = reactGQ.useRef(false),
     shouldAnnounceFailureRef = reactGQ.useRef(true);
   reactGQ.useEffect(() => {
@@ -171,17 +177,3 @@ export {
   jsxForUiArtifactLoadBoundary,
   reactGQ,
 };
-export function installUiArtifactLoadBoundary(): () => void {
-  return () => {
-    reactGQ = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxForUiArtifactLoadBoundary = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    ARTIFACT_LOAD_FAILURE_MESSAGE = "The latest content failed to load";
-    ARTIFACT_LOAD_DELAY_MS = 100;
-  };
-}

@@ -12,7 +12,7 @@ import {
 import { selectionFromArtboards } from "../../editor/selection/canvas-selection";
 import { hasBlockingEditorOverlay } from "../../editor/text/typing-target";
 import { ToolbarPrimitivesComponent } from "../../editor/toolbar/primitives";
-import { Icon } from "../../cds/components/icon";
+import { Icon } from "@minedesign/cds/components/icon";
 import type { Dynamic } from "../../runtime-types";
 
 type Ref<T> = { current: T };
@@ -191,7 +191,10 @@ interface InspectorEntryOptions {
 
 export function useInspectorEntryPoints(options: InspectorEntryOptions) {
   const { editing, open, selectedFile, setOpen, abandonSelectionGesture, clearFramePick, focusArtboard, setCommentsTabSelected } = options;
-  const [tab, setTab] = npm_useLocalStorage_QP(DcEditorModeKey, null);
+  const [tab, setTab] = npm_useLocalStorage_QP(DcEditorModeKey, null) as unknown as [
+    string | null,
+    (value: string | null | ((previous: string | null) => string | null)) => void,
+  ];
   const focusEpoch: Ref<number> = React.useRef(0);
   React.useEffect(() => { focusEpoch.current++; }, [open, tab]);
   const showTweaks = React.useCallback((file: string) => {

@@ -31,7 +31,7 @@ export async function loadSelectionInspectorState(deps: SelectionInspectionDepen
         if (requestEpoch !== deps.selectionSequenceRef.current) return;
         let validTids: Dynamic = docState
           ? tids.filter(
-              (tid?: Dynamic): Dynamic =>
+              (tid: number): Dynamic =>
                 docState.model.element(tid) != null,
             )
           : [];
@@ -44,7 +44,7 @@ export async function loadSelectionInspectorState(deps: SelectionInspectionDepen
         let cssVariableNames: Dynamic = [
             ...new Set(
               validTids.flatMap(
-                (tid?: Dynamic): Dynamic =>
+                (tid: number): Dynamic =>
                   getCssVariableNames(
                     docState.model.effectiveStyleAttr(tid),
                   ),

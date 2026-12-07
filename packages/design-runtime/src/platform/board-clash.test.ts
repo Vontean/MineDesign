@@ -1,11 +1,9 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { installPlatformDocumentValues } from "./document-values";
 import { installPlatformFileContent } from "./file-content";
-import { installPlatformIndexMerge } from "./index-merge";
-import { installPlatformProjectPaths } from "./project-paths";
 import { installPlatformSha256, PlatformSha256Encode, sha256Fallback } from "./sha256";
-import { installEditorModelHistoryRebase } from "../editor/model/history-rebase";
-import { installEditorModelThreeWayMerge } from "../editor/model/three-way-merge";
+import { markRecentFileEdit } from "../editor/model/history-rebase";
+import { describeMergeField, installEditorModelThreeWayMerge, mergeDcDocuments } from "../editor/model/three-way-merge";
 import { createBoardClashes } from "./board-clash";
 
 // 画板合并换成按“键=值;”逐项合并的替身：只验证冲突流程怎样使用合并结果，真实 HTML 合并由基线场景覆盖。
@@ -35,10 +33,7 @@ vi.mock("../editor/model/three-way-merge", async (original) => {
 beforeAll(() => {
   installPlatformDocumentValues()();
   installPlatformFileContent()();
-  installPlatformProjectPaths()();
   installPlatformSha256()();
-  installPlatformIndexMerge()();
-  installEditorModelHistoryRebase()();
   installEditorModelThreeWayMerge()();
 });
 
@@ -86,7 +81,15 @@ function setup(options: Record<string, unknown> = {}, initialFiles: Record<strin
     host.state = next;
   });
   const clashes = createBoardClashes({
-    documentOptions: { onBoardClash: (offer: any) => offers.push(offer), ...options },
+    documentOptions: {
+      onBoardClash: (offer: any) => offers.push(offer),
+      boardMerge: {
+        merge: (base: string, mine: string, theirs: string) => mergeDcDocuments(base, mine, theirs),
+        rebaseHistory: (relativePath: string) => markRecentFileEdit(relativePath),
+        describeField: (detail: unknown) => describeMergeField(detail),
+      },
+      ...options,
+    },
     timers,
     liveHashes,
     publishedHashes,

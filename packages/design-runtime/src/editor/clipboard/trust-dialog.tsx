@@ -4,9 +4,9 @@ import { uiMessage } from '@minedesign/contracts/ui-messages';
 import {
   type Dynamic,
 } from "../../runtime-types";
-import { Button } from "../../cds/button/button";
-import { alertDialogParts as Dialog } from "../../cds/dialog/dialog";
-import { initializeCdsIndex } from "../../cds/index";
+import { Button } from "@minedesign/cds/button/button";
+import { alertDialogParts as Dialog } from "@minedesign/cds/dialog/dialog";
+import { initializeCdsIndex } from "@minedesign/cds/index";
 import { load_react, load_react_jsx_runtime } from "../../dependencies";
 import { toModuleNamespace } from "../../module-helpers";
 
@@ -150,13 +150,13 @@ export function installEditorClipboardTrustDialog(): () => void {
     );
     ClipboardTrustDialogTitleMessageKeepCodeConfig = {
       get title() { return uiMessage("inspector.trustDialog.pasteWithCode"); },
-      message: (count?: Dynamic): Dynamic =>
+      message: (count: number): Dynamic =>
         count === 1
           ? uiMessage("inspector.trustDialog.onlyIfYouCopiedThis")
           : uiMessage("inspector.trustDialog.onlyIfYouCopiedThese"),
       keepCode: "Paste with code",
       dropCode: "Paste without code",
-      dropped: (count?: Dynamic): Dynamic =>
+      dropped: (count: number): Dynamic =>
         count === 1 ? ", without its code" : ", without their code",
     };
     ClipboardTrustDialogAlias = null;

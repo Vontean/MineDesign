@@ -3,10 +3,13 @@ import {
   type Dynamic,
 } from "../../runtime-types";
 
-var OutlineTreeHandler: Dynamic;
-var outlineObjectRowKey: Dynamic;
-var outlineElementRowKey: Dynamic;
-var OutlineTreeMatches: Dynamic;
+const OutlineTreeHandler: Dynamic = (fileKey: string): Dynamic => `ab:${fileKey}`;
+const outlineObjectRowKey: Dynamic = (objectId?: Dynamic): Dynamic => `ob:${objectId}`;
+const outlineElementRowKey: Dynamic = (fileKey?: string, tid?: Dynamic): Dynamic =>
+  `el:${fileKey ?? ""}:${tid}`;
+const OutlineTreeMatches: Dynamic = (): Dynamic =>
+  typeof matchMedia == "function" &&
+  matchMedia("(prefers-reduced-motion: reduce)").matches;
 function flattenOutlineRows(
   focusedTree?: Dynamic,
   outlineState?: Dynamic,
@@ -104,7 +107,7 @@ function outlineAncestorMap(nodes?: Dynamic): Dynamic {
   for (let value of nodes as Dynamic) callback(value, []);
   return entries;
 }
-function isOutlineRowTarget(element?: Dynamic): Dynamic {
+function isOutlineRowTarget(element: Element): Dynamic {
   return (
     element.closest('[data-testid="dc-outline"] [role="treeitem"]') != null &&
     element.closest("button, input") == null
@@ -120,14 +123,3 @@ export {
   OutlineTreeMatches,
   scrollOutlineRowIntoView,
 };
-export function installEditorOutlineTree(): () => void {
-  return () => {
-    OutlineTreeHandler = (fileKey?: Dynamic): Dynamic => `ab:${fileKey}`;
-    outlineObjectRowKey = (objectId?: Dynamic): Dynamic => `ob:${objectId}`;
-    outlineElementRowKey = (fileKey?: Dynamic, tid?: Dynamic): Dynamic =>
-      `el:${fileKey ?? ""}:${tid}`;
-    OutlineTreeMatches = (): Dynamic =>
-      typeof matchMedia == "function" &&
-      matchMedia("(prefers-reduced-motion: reduce)").matches;
-  };
-}

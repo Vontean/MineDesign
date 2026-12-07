@@ -4,18 +4,19 @@ import {
 } from "../runtime-types";
 import { cachedRoomCapability } from "../platform/file-content";
 
-var DRAFT_EVENT_NAME: Dynamic;
-var DRAFT_EMIT_MIN_GAP_MS: Dynamic;
-var DRAFT_EMIT_MIN_CHARS: Dynamic;
-var DRAFT_INITIAL_TIMEOUT_MS: Dynamic;
-var DRAFT_HEARTBEAT_MS: Dynamic;
-var DRAFT_SOFT_EXPIRY_MS: Dynamic;
-var DRAFT_MAX_LIFETIME_MS: Dynamic;
-var DRAFT_MAX_TOMBSTONES: Dynamic;
-var resolveDraftChannel: Dynamic;
-var DRAFT_MAX_ACTIVE_FILES: Dynamic;
+const DRAFT_EVENT_NAME: Dynamic = "draft";
+const DRAFT_EMIT_MIN_GAP_MS: Dynamic = 1e3;
+const DRAFT_EMIT_MIN_CHARS: Dynamic = 40;
+const DRAFT_INITIAL_TIMEOUT_MS: Dynamic = 5e3;
+const DRAFT_HEARTBEAT_MS: Dynamic = 2e4;
+const DRAFT_SOFT_EXPIRY_MS: Dynamic = 9e4;
+const DRAFT_MAX_LIFETIME_MS: Dynamic = 18e4;
+const DRAFT_MAX_TOMBSTONES: Dynamic = 64;
+const resolveDraftChannel: Dynamic = async (): Promise<Dynamic> =>
+  await cachedRoomCapability();
+const DRAFT_MAX_ACTIVE_FILES: Dynamic = 8;
 function createDraftEmitter(
-  path?: Dynamic,
+  path?: string,
   now: Dynamic = Date.now,
 ): Dynamic {
   let channel: Dynamic,
@@ -261,18 +262,3 @@ export {
   resolveDraftChannel,
   subscribeDraftPreviews,
 };
-export function installFastEditDraftChannel(): () => void {
-  return () => {
-    DRAFT_EVENT_NAME = "draft";
-    DRAFT_EMIT_MIN_GAP_MS = 1e3;
-    DRAFT_EMIT_MIN_CHARS = 40;
-    DRAFT_INITIAL_TIMEOUT_MS = 5e3;
-    DRAFT_HEARTBEAT_MS = 2e4;
-    DRAFT_SOFT_EXPIRY_MS = 9e4;
-    DRAFT_MAX_LIFETIME_MS = 18e4;
-    DRAFT_MAX_TOMBSTONES = 64;
-    resolveDraftChannel = async (): Promise<Dynamic> =>
-      await cachedRoomCapability();
-    DRAFT_MAX_ACTIVE_FILES = 8;
-  };
-}

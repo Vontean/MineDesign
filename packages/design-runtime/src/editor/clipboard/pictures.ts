@@ -10,9 +10,30 @@ import { StyleSchemaShadowXYBlurConfig } from "../style-schema/shadow";
 import { StyleSchemaValuesLimit } from "../style-schema/values";
 import { annotationVisibleBounds, parseCanvasMetadata, maxAnnotations as maxAnnotationCount } from "../../platform/file-content";
 
-var ClipboardPicturesObjectFitObjectPositionOpacityValues: Dynamic;
-var ClipboardPicturesPattern: Dynamic;
-var ClipboardPicturesJoin: Dynamic;
+const ClipboardPicturesObjectFitObjectPositionOpacityValues: Dynamic = [
+  "object-fit",
+  "object-position",
+  "opacity",
+  "border-radius",
+  "border-top-left-radius",
+  "border-top-right-radius",
+  "border-bottom-right-radius",
+  "border-bottom-left-radius",
+  "border-style",
+  "border-color",
+  "border-width",
+  "border-top-width",
+  "border-right-width",
+  "border-bottom-width",
+  "border-left-width",
+];
+const ClipboardPicturesPattern: Dynamic = /^(-?[\d.]{1,8})px (-?[\d.]{1,8})px ([\d.]{1,8})px (-?[\d.]{1,8})px (.{1,64})$/;
+const ClipboardPicturesJoin: Dynamic = (shadows?: Dynamic): Dynamic =>
+  shadows
+    .split(/,\s*(?![^(]*\))/)
+    .filter(isSafePictureShadow)
+    .slice(0, StyleSchemaValuesLimit)
+    .join(", ");
 function isSafePictureShadow(shadow?: Dynamic): Dynamic {
   let isWithinRange: Dynamic = (partValue?: Dynamic, partName?: Dynamic): Dynamic =>
       Number(partValue) >= StyleSchemaShadowXYBlurConfig[partName].min &&
@@ -204,32 +225,3 @@ export {
   normalizeClipboardPictureCss,
   parseAnnotationClipboard,
 };
-export function installEditorClipboardPictures(): () => void {
-  return () => {
-    ClipboardPicturesObjectFitObjectPositionOpacityValues = [
-      "object-fit",
-      "object-position",
-      "opacity",
-      "border-radius",
-      "border-top-left-radius",
-      "border-top-right-radius",
-      "border-bottom-right-radius",
-      "border-bottom-left-radius",
-      "border-style",
-      "border-color",
-      "border-width",
-      "border-top-width",
-      "border-right-width",
-      "border-bottom-width",
-      "border-left-width",
-    ];
-    ClipboardPicturesPattern =
-      /^(-?[\d.]{1,8})px (-?[\d.]{1,8})px ([\d.]{1,8})px (-?[\d.]{1,8})px (.{1,64})$/;
-    ClipboardPicturesJoin = (shadows?: Dynamic): Dynamic =>
-      shadows
-        .split(/,\s*(?![^(]*\))/)
-        .filter(isSafePictureShadow)
-        .slice(0, StyleSchemaValuesLimit)
-        .join(", ");
-  };
-}

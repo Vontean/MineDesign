@@ -5,14 +5,69 @@ import {
 import { NotesBlocksHandler, escapedMarkerPattern, NotesBlocksReplace, parseNoteBlocks } from "./blocks";
 import { escapeMarkdownInline } from "./inline-markdown";
 
-var NotesDomRepeat: Dynamic;
-var NotesDomHandler: Dynamic;
-var NotesDomBSTRONGIConfig: Dynamic;
-var NotesDomBLOCKQUOTESECTIONPattern: Dynamic;
-var NotesDomHttpsPattern: Dynamic;
-var NotesDomJoin: Dynamic;
-var NotesDomReplace: Dynamic;
-var unescapeNoteText: Dynamic;
+const NotesDomRepeat: Dynamic = (codeText?: Dynamic): Dynamic => {
+  let fence: Dynamic = "`".repeat(
+    (codeText.match(/\u0060+/g) ?? []).reduce(
+      (maxRun?: Dynamic, run?: Dynamic): Dynamic =>
+        Math.max(maxRun, run.length),
+      0,
+    ) + 1,
+  );
+  for (let padding of ["", " "] as Dynamic) {
+    let candidate: Dynamic = fence + padding + codeText + padding + fence,
+      parsedTokens: Dynamic = NotesBlocksHandler(candidate);
+    if (
+      parsedTokens.length === 1 &&
+      parsedTokens[0]?.kind === "code" &&
+      parsedTokens[0].text === codeText
+    )
+      return candidate;
+  }
+  return null;
+};
+const NotesDomHandler: Dynamic = (text: string): Dynamic =>
+  NotesDomRepeat(text) !== null;
+const NotesDomBSTRONGIConfig: Dynamic = {
+  B: "bold",
+  STRONG: "bold",
+  I: "italic",
+  EM: "italic",
+  CODE: "code",
+};
+const NotesDomBLOCKQUOTESECTIONPattern: Dynamic = /^(DIV|P|LI|UL|OL|H[1-6]|BLOCKQUOTE|PRE|SECTION|ARTICLE|TABLE|TR)$/;
+const NotesDomHttpsPattern: Dynamic = /^https?:\/\/[^)\s]*$/;
+const NotesDomJoin: Dynamic = (text: string): Dynamic =>
+  text
+    .split(
+      `
+`,
+    )
+    .map(
+      (line?: Dynamic): Dynamic =>
+        NotesBlocksReplace(
+          escapeMarkdownInline(line),
+        ),
+    ).join(`
+`);
+const NotesDomReplace: Dynamic = (text: string): Dynamic =>
+  text
+    .split(
+      `
+`,
+    )
+    .map(
+      (line?: Dynamic): Dynamic =>
+        line.replace(escapedMarkerPattern, "$1$2"),
+    )
+    .join(
+      `
+`,
+    )
+    .replace(/\\([*\u0060[\]\\])/g, "$1");
+const unescapeNoteText: Dynamic = (text: string): Dynamic => {
+  let unescapedText: Dynamic = NotesDomReplace(text);
+  return NotesDomJoin(unescapedText) === text ? unescapedText : text;
+};
 function createNoteInlineDom(
   doc?: Dynamic,
   markdown?: Dynamic,
@@ -132,7 +187,7 @@ function serializeNoteDom(root?: Dynamic, serializeOptions?: Dynamic): Dynamic {
         )
         .join("");
     },
-    escapeLinkText: Dynamic = (text?: Dynamic): Dynamic =>
+    escapeLinkText: Dynamic = (text: string): Dynamic =>
       text.replace(/[\\[\]]/g, "\\$&"),
     separateAdjacentCode: Dynamic = (segments?: Dynamic): Dynamic => {
       let spacedSegments: Dynamic = [];
@@ -241,7 +296,7 @@ function serializeNoteDom(root?: Dynamic, serializeOptions?: Dynamic): Dynamic {
         previousElementSibling.tagName === "LI" && (itemNumber += 1);
       return String(Math.min(itemNumber, 999)) + ". ";
     },
-    walkNode: Dynamic = (node?: Dynamic): Dynamic => {
+    walkNode: Dynamic = (node: Node): Dynamic => {
       if (node.nodeType === 3) {
         appendText(node.nodeValue ?? "");
         return;
@@ -347,71 +402,3 @@ export {
   NotesDomReplace,
   serializeNoteDom,
 };
-export function installEditorNotesDom(): () => void {
-  return () => {
-    NotesDomRepeat = (codeText?: Dynamic): Dynamic => {
-      let fence: Dynamic = "`".repeat(
-        (codeText.match(/\u0060+/g) ?? []).reduce(
-          (maxRun?: Dynamic, run?: Dynamic): Dynamic =>
-            Math.max(maxRun, run.length),
-          0,
-        ) + 1,
-      );
-      for (let padding of ["", " "] as Dynamic) {
-        let candidate: Dynamic = fence + padding + codeText + padding + fence,
-          parsedTokens: Dynamic = NotesBlocksHandler(candidate);
-        if (
-          parsedTokens.length === 1 &&
-          parsedTokens[0]?.kind === "code" &&
-          parsedTokens[0].text === codeText
-        )
-          return candidate;
-      }
-      return null;
-    };
-    NotesDomHandler = (text?: Dynamic): Dynamic =>
-      NotesDomRepeat(text) !== null;
-    NotesDomBSTRONGIConfig = {
-      B: "bold",
-      STRONG: "bold",
-      I: "italic",
-      EM: "italic",
-      CODE: "code",
-    };
-    NotesDomBLOCKQUOTESECTIONPattern =
-      /^(DIV|P|LI|UL|OL|H[1-6]|BLOCKQUOTE|PRE|SECTION|ARTICLE|TABLE|TR)$/;
-    NotesDomHttpsPattern = /^https?:\/\/[^)\s]*$/;
-    NotesDomJoin = (text?: Dynamic): Dynamic =>
-      text
-        .split(
-          `
-`,
-        )
-        .map(
-          (line?: Dynamic): Dynamic =>
-            NotesBlocksReplace(
-              escapeMarkdownInline(line),
-            ),
-        ).join(`
-`);
-    NotesDomReplace = (text?: Dynamic): Dynamic =>
-      text
-        .split(
-          `
-`,
-        )
-        .map(
-          (line?: Dynamic): Dynamic =>
-            line.replace(escapedMarkerPattern, "$1$2"),
-        )
-        .join(
-          `
-`,
-        )
-        .replace(/\\([*\u0060[\]\\])/g, "$1");
-    unescapeNoteText = (text?: Dynamic): Dynamic => {
-      let unescapedText: Dynamic = NotesDomReplace(text);
-      return NotesDomJoin(unescapedText) === text ? unescapedText : text;
-    };
-  };
-}

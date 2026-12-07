@@ -1,7 +1,7 @@
 import { renderMermaidSVG } from "beautiful-mermaid";
+import type { ReactElement } from "react";
 import { reactChromeTheme as React } from "../chrome/theme";
 import { renderNoteInlineMarkdown } from "./blocks";
-import type { Dynamic } from "../../runtime-types";
 
 function isDarkTheme(): boolean {
   if (typeof document === "undefined") return false;
@@ -272,8 +272,9 @@ function renderLinesWithBreaks(lines: string[]) {
   ));
 }
 
-export function DesignNoteMarkdown({ text, className }: { text: string; className?: string }): Dynamic {
-  const blocks = React.useMemo(() => parseDesignNoteMarkdown(text), [text]);
+export function DesignNoteMarkdown({ text, className }: { text: string; className?: string }): ReactElement {
+  // React 经 theme 以 Dynamic 暴露，useMemo 的返回值在这里显式声明为解析结果类型。
+  const blocks: MarkdownBlock[] = React.useMemo(() => parseDesignNoteMarkdown(text), [text]);
   return (
     <div className={className ? `mdn-md ${className}` : "mdn-md"}>
       {blocks.map((block, index) => {

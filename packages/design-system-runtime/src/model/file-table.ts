@@ -9,30 +9,101 @@ import type {
 } from "../contracts";
 import { canUseStoragePointer, carriedDocumentPath, COMPONENT_FILENAMES, COMPONENT_NAME_PATTERN, DESIGN_SYSTEM_PATHS, explainGeneratedOrRetiredPath, explainReservedSystemPath, explainToolConfigurationPath, fileExtension, hasGeneratedSystemHeader, isGeneratedSystemPath, isImageSlotStatePath, isTextFilePath, isValidDesignSystemPath, MAX_DESIGN_SYSTEM_FILES, parseDataUriHeader, parseStoragePointer, storageKindForFile, storagePointerForFile } from "./file-policy";
 
-var fileBudgetEncoder: TextEncoder;
-var ARTIFACT_FILE_LIMITS: {
+const fileBudgetEncoder: TextEncoder = new TextEncoder();
+const ARTIFACT_FILE_LIMITS: {
   files: number;
   total: number;
   file: number;
   call: number;
   callBytes: number;
+} = {
+  files: 1024,
+  total: 268435456,
+  file: 15728640,
+  call: 256,
+  callBytes: 67108864,
 };
-var ARTIFACT_FILE_CAPACITY: { files: number; bytes: number };
-var MIRROR_MIME_TYPES: Record<string, string>;
-var HELD_BINARY_MIME_TYPES: Record<string, string>;
-var embeddedStringSizeCache: Map<string, number>;
-var embeddedStringCacheCharacters: number;
-var MAX_EMBEDDED_STRING_CACHE_CHARACTERS: number;
-var MIN_CACHED_STRING_LENGTH: number;
-var JSON_STRING_ESCAPE_PATTERN: RegExp;
-var KIBIBYTE: number;
-var MEBIBYTE: number;
-var MAX_PRETTY_MANIFEST_BYTES: number;
-var DESIGN_SYSTEM_INLINE_LIMITS: Core.InlineLimits;
-var MAX_DISPLAYED_DOCUMENTS: number;
-var DESIGN_SYSTEM_MANIFEST_VERSION: number;
-var isFileTableObject: (input: unknown) => input is Record<string, unknown>;
-var unboundedFileParsing: boolean;
+const ARTIFACT_FILE_CAPACITY: { files: number; bytes: number } = {
+  files: ARTIFACT_FILE_LIMITS.files,
+  bytes: ARTIFACT_FILE_LIMITS.total,
+};
+const MIRROR_MIME_TYPES: Record<string, string> = {
+  md: "text/markdown",
+  mdx: "text/markdown",
+  markdown: "text/markdown",
+  json: "application/json",
+  lottie: "application/json",
+  css: "text/css",
+  svg: "text/plain",
+  html: "text/plain",
+  htm: "text/plain",
+  xml: "text/plain",
+  js: "text/plain",
+  mjs: "text/plain",
+  cjs: "text/plain",
+  txt: "text/plain",
+  jsx: "text/plain",
+  ts: "text/plain",
+  tsx: "text/plain",
+  "d.ts": "text/plain",
+  csv: "text/plain",
+  yml: "text/plain",
+  yaml: "text/plain",
+  toml: "text/plain",
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  webp: "image/webp",
+  gif: "image/gif",
+  avif: "image/avif",
+  ico: "image/x-icon",
+  mp4: "video/mp4",
+  webm: "video/webm",
+  mp3: "audio/mpeg",
+  wav: "audio/wav",
+  woff2: "font/woff2",
+  woff: "font/woff",
+  ttf: "font/ttf",
+  otf: "font/otf",
+  pdf: "application/pdf",
+};
+const HELD_BINARY_MIME_TYPES: Record<string, string> = {
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  zip: "application/zip",
+  fig: "application/x-figma",
+};
+const embeddedStringSizeCache: Map<string, number> = new Map();
+var embeddedStringCacheCharacters: number = 0;
+const MAX_EMBEDDED_STRING_CACHE_CHARACTERS: number = 50331648;
+const MIN_CACHED_STRING_LENGTH: number = 2048;
+const JSON_STRING_ESCAPE_PATTERN: RegExp = /[^\x20\x21\x23-\x3b\x3d-\x5b\x5d-\x7e]/;
+const KIBIBYTE: number = 1024;
+const MEBIBYTE: number = 1048576;
+const MAX_PRETTY_MANIFEST_BYTES: number = 512 * KIBIBYTE;
+const DESIGN_SYSTEM_INLINE_LIMITS: Core.InlineLimits = {
+  readme: 200 * KIBIBYTE,
+  tokens: 512 * KIBIBYTE,
+  manifest: 6 * MEBIBYTE,
+  bundleJs: 6 * MEBIBYTE,
+  bundleCss: 2 * MEBIBYTE,
+  dtsTotal: 1.5 * MEBIBYTE,
+  preview: 256 * KIBIBYTE,
+  componentReadme: 64 * KIBIBYTE,
+  componentLib: 2 * MEBIBYTE,
+  font: 1 * MEBIBYTE,
+  asset: 12 * MEBIBYTE,
+  other: 512 * KIBIBYTE,
+  imageSlotState: 12 * MEBIBYTE,
+  total: 14 * MEBIBYTE,
+};
+const MAX_DISPLAYED_DOCUMENTS: number = 24;
+const DESIGN_SYSTEM_MANIFEST_VERSION: number = 3;
+function isFileTableObject(candidate: unknown): candidate is Record<string, unknown> {
+  return typeof candidate === "object" && candidate !== null && !Array.isArray(candidate);
+}
+var unboundedFileParsing: boolean = false;
 function mirrorMimeTypeForPath(path: string) {
   let extension = fileExtension(path);
   if (Object.hasOwn(MIRROR_MIME_TYPES, extension)) {
@@ -763,95 +834,3 @@ export {
   setUnboundedFileParsing,
   unboundedFileParsing,
 };
-export function installModelFileTable(): () => void {
-  return () => {
-    fileBudgetEncoder = new TextEncoder();
-    ARTIFACT_FILE_LIMITS = {
-      files: 1024,
-      total: 268435456,
-      file: 15728640,
-      call: 256,
-      callBytes: 67108864,
-    };
-    ARTIFACT_FILE_CAPACITY = {
-      files: ARTIFACT_FILE_LIMITS.files,
-      bytes: ARTIFACT_FILE_LIMITS.total,
-    };
-    MIRROR_MIME_TYPES = {
-      md: "text/markdown",
-      mdx: "text/markdown",
-      markdown: "text/markdown",
-      json: "application/json",
-      lottie: "application/json",
-      css: "text/css",
-      svg: "text/plain",
-      html: "text/plain",
-      htm: "text/plain",
-      xml: "text/plain",
-      js: "text/plain",
-      mjs: "text/plain",
-      cjs: "text/plain",
-      txt: "text/plain",
-      jsx: "text/plain",
-      ts: "text/plain",
-      tsx: "text/plain",
-      "d.ts": "text/plain",
-      csv: "text/plain",
-      yml: "text/plain",
-      yaml: "text/plain",
-      toml: "text/plain",
-      png: "image/png",
-      jpg: "image/jpeg",
-      jpeg: "image/jpeg",
-      webp: "image/webp",
-      gif: "image/gif",
-      avif: "image/avif",
-      ico: "image/x-icon",
-      mp4: "video/mp4",
-      webm: "video/webm",
-      mp3: "audio/mpeg",
-      wav: "audio/wav",
-      woff2: "font/woff2",
-      woff: "font/woff",
-      ttf: "font/ttf",
-      otf: "font/otf",
-      pdf: "application/pdf",
-    };
-    HELD_BINARY_MIME_TYPES = {
-      docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-      pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-      xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      zip: "application/zip",
-      fig: "application/x-figma",
-    };
-    embeddedStringSizeCache = new Map();
-    embeddedStringCacheCharacters = 0;
-    MAX_EMBEDDED_STRING_CACHE_CHARACTERS = 50331648;
-    MIN_CACHED_STRING_LENGTH = 2048;
-    JSON_STRING_ESCAPE_PATTERN = /[^\x20\x21\x23-\x3b\x3d-\x5b\x5d-\x7e]/;
-    KIBIBYTE = 1024;
-    MEBIBYTE = 1048576;
-    MAX_PRETTY_MANIFEST_BYTES = 512 * KIBIBYTE;
-    DESIGN_SYSTEM_INLINE_LIMITS = {
-      readme: 200 * KIBIBYTE,
-      tokens: 512 * KIBIBYTE,
-      manifest: 6 * MEBIBYTE,
-      bundleJs: 6 * MEBIBYTE,
-      bundleCss: 2 * MEBIBYTE,
-      dtsTotal: 1.5 * MEBIBYTE,
-      preview: 256 * KIBIBYTE,
-      componentReadme: 64 * KIBIBYTE,
-      componentLib: 2 * MEBIBYTE,
-      font: 1 * MEBIBYTE,
-      asset: 12 * MEBIBYTE,
-      other: 512 * KIBIBYTE,
-      imageSlotState: 12 * MEBIBYTE,
-      total: 14 * MEBIBYTE,
-    };
-    MAX_DISPLAYED_DOCUMENTS = 24;
-    DESIGN_SYSTEM_MANIFEST_VERSION = 3;
-    isFileTableObject = (candidate: unknown): candidate is Record<string, unknown> =>
-      typeof candidate === "object" && candidate !== null && !Array.isArray(candidate);
-    unboundedFileParsing = false;
-  };
-}

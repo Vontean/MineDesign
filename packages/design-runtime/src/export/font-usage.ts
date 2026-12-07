@@ -11,28 +11,62 @@ import type {
 import type { PreviewHandle } from "../contracts/geometry";
 /** Restored application module; prepare first, initialize in original order. */
 
-var fontLoadStates: Set<string>;
-var maxExportFontFaces: number;
-var maxExportFontDescriptorLength: number;
-var maxExportFontDescriptorBytes: number;
-var exportFontProbeTimeoutMs: number;
-var fontLoadProbeScript: (timeoutMs: number) => string;
-var fontLoadProbeScriptDefault: string;
-var isValidExportFontDescriptor: (state: unknown) => state is FontDescriptor;
-var fullUnicodeRange: UnicodeRange;
-var normalizeFontFamily: (family: string) => string;
-var fontUnicodeRangesKey: (ranges: readonly UnicodeRange[]) => string;
-var fontFaceKey: (family: string, style: string, weight: string) => string;
-var spaceCodepoint: number;
-var fontRangesContainSpace: (ranges: readonly UnicodeRange[]) => boolean;
-var cssFontFaceRulePattern: RegExp;
-var cssFontFacePropertyPattern: (property: string) => RegExp;
-var fontFamilyDeclarationPattern: RegExp;
-var fontStyleDeclarationPattern: RegExp;
-var fontWeightDeclarationPattern: RegExp;
-var fontUnicodeRangeDeclarationPattern: RegExp;
-var fontFaceAssetUrlPattern: RegExp;
-var googleFontsCssUrlPattern: RegExp;
+const fontLoadStates: Set<string> = new Set(["unloaded", "loading", "loaded", "error"]);
+const maxExportFontFaces: number = 2e4;
+const maxExportFontDescriptorLength: number = 16e3;
+const maxExportFontDescriptorBytes: number = 8e6;
+const exportFontProbeTimeoutMs: number = 3e3;
+const fontLoadProbeScript: (timeoutMs: number) => string = (timeoutMs: number): string =>
+    "(function(){if(window.frames.length>0||!document.fonts)return null;var deadline=Date.now()+" +
+    String(timeoutMs) +
+    `;var raf=window.requestAnimationFrame||function(f){setTimeout(f,16)};var headAt=Date.now();var mo=window.MutationObserver&&document.head?new MutationObserver(function(){headAt=Date.now()}):null;if(mo)mo.observe(document.head,{childList:true});var pending=function(){void(document.body&&document.body.offsetHeight);if(Date.now()-headAt<200||document.readyState!=='complete')return true;var l=document.querySelectorAll('link[rel~="stylesheet"][href^="https://fonts.googleapis.com/"]');for(var i=0;i<l.length;i++){if(!l[i].sheet)return true}return false};var loaded=new Promise(function(r){var on=0;var done=function(v){if(mo)mo.disconnect();r(v)};var tick=function(){if(!pending())done(true);else if(Date.now()>deadline)done(false);else setTimeout(tick,100)};var start=function(){if(!on){on=1;tick()}};raf(function(){raf(start)});setTimeout(start,120)});return loaded.then(function(ok){if(!ok)return null;var settled=document.fonts.ready.then(function(){},function(){});var cap=new Promise(function(r){setTimeout(r,Math.max(0,deadline-Date.now()))});return Promise.race([settled,cap]).then(function(){void(document.documentElement&&document.documentElement.offsetHeight);var o=[],seen={};document.fonts.forEach(function(f){var r={family:String(f.family),style:String(f.style),weight:String(f.weight),unicodeRange:String(f.unicodeRange),status:String(f.status)};var k=[r.family,r.style,r.weight,r.unicodeRange,r.status].join('|');if(!seen[k]){seen[k]=1;o.push(r)}});return o})})})()`;
+const fontLoadProbeScriptDefault: string = fontLoadProbeScript(exportFontProbeTimeoutMs);
+const isValidExportFontDescriptor: (state: unknown) => state is FontDescriptor = (state: unknown): state is FontDescriptor =>
+    typeof state == "object" &&
+    state !== null &&
+    ["family", "style", "weight", "unicodeRange", "status"].every(
+      (key) =>
+        typeof (state as DataRecord)[key] == "string" &&
+        ((state as DataRecord)[key] as string).length <=
+          maxExportFontDescriptorLength,
+    ) &&
+    fontLoadStates.has((state as DataRecord).status as string);
+const fullUnicodeRange: UnicodeRange = [0, 1114111];
+const normalizeFontFamily: (family: string) => string = (family: string): string =>
+    family
+      .trim()
+      .replace(/^["']|["']$/g, "")
+      .trim()
+      .toLowerCase();
+const fontUnicodeRangesKey: (ranges: readonly UnicodeRange[]) => string = (ranges: readonly UnicodeRange[]): string =>
+    ranges
+      .map((range) => String(range[0]) + "-" + String(range[1]))
+      .join(",");
+const fontFaceKey: (family: string, style: string, weight: string) => string = (family: string, style: string, weight: string): string =>
+    normalizeFontFamily(family) +
+    `
+` +
+    style.trim().toLowerCase() +
+    `
+` +
+    normalizeFontWeightRange(weight);
+const spaceCodepoint: number = 32;
+const fontRangesContainSpace: (ranges: readonly UnicodeRange[]) => boolean = (ranges: readonly UnicodeRange[]): boolean =>
+    ranges.some(
+      ([start, end]) =>
+        start <= spaceCodepoint && spaceCodepoint <= end,
+    );
+const cssFontFaceRulePattern: RegExp = /@font-face\s*\{[^}]*\}/gi;
+const cssFontFacePropertyPattern: (property: string) => RegExp = (property: string): RegExp =>
+    new RegExp("(?:^|[{;\\s])" + property + "\\s*:\\s*([^;}]+)", "i");
+const fontFamilyDeclarationPattern: RegExp = cssFontFacePropertyPattern("font-family");
+const fontStyleDeclarationPattern: RegExp = cssFontFacePropertyPattern("font-style");
+const fontWeightDeclarationPattern: RegExp = cssFontFacePropertyPattern("font-weight");
+const fontUnicodeRangeDeclarationPattern: RegExp =
+    cssFontFacePropertyPattern("unicode-range");
+const fontFaceAssetUrlPattern: RegExp =
+    /url\(\s*(?:"(?!data:|blob:|#)([^"]+)"|'(?!data:|blob:|#)([^']+)'|(?!['"]|data:|blob:|#)([^)]+?))\s*\)/gi;
+const googleFontsCssUrlPattern: RegExp = /^https:\/\/fonts\.googleapis\.com\//i;
 async function collectArtboardFontDescriptors(
   webview: PreviewHandle,
 ): Promise<FontDescriptor[] | null> {
@@ -305,63 +339,3 @@ export {
   pruneUnusedExportFontFaces,
   spaceCodepoint,
 };
-export function installExportFontUsage(): () => void {
-  return () => {
-    fontLoadStates = new Set(["unloaded", "loading", "loaded", "error"]);
-    maxExportFontFaces = 2e4;
-    maxExportFontDescriptorLength = 16e3;
-    maxExportFontDescriptorBytes = 8e6;
-    exportFontProbeTimeoutMs = 3e3;
-    fontLoadProbeScript = (timeoutMs: number): string =>
-      "(function(){if(window.frames.length>0||!document.fonts)return null;var deadline=Date.now()+" +
-      String(timeoutMs) +
-      `;var raf=window.requestAnimationFrame||function(f){setTimeout(f,16)};var headAt=Date.now();var mo=window.MutationObserver&&document.head?new MutationObserver(function(){headAt=Date.now()}):null;if(mo)mo.observe(document.head,{childList:true});var pending=function(){void(document.body&&document.body.offsetHeight);if(Date.now()-headAt<200||document.readyState!=='complete')return true;var l=document.querySelectorAll('link[rel~="stylesheet"][href^="https://fonts.googleapis.com/"]');for(var i=0;i<l.length;i++){if(!l[i].sheet)return true}return false};var loaded=new Promise(function(r){var on=0;var done=function(v){if(mo)mo.disconnect();r(v)};var tick=function(){if(!pending())done(true);else if(Date.now()>deadline)done(false);else setTimeout(tick,100)};var start=function(){if(!on){on=1;tick()}};raf(function(){raf(start)});setTimeout(start,120)});return loaded.then(function(ok){if(!ok)return null;var settled=document.fonts.ready.then(function(){},function(){});var cap=new Promise(function(r){setTimeout(r,Math.max(0,deadline-Date.now()))});return Promise.race([settled,cap]).then(function(){void(document.documentElement&&document.documentElement.offsetHeight);var o=[],seen={};document.fonts.forEach(function(f){var r={family:String(f.family),style:String(f.style),weight:String(f.weight),unicodeRange:String(f.unicodeRange),status:String(f.status)};var k=[r.family,r.style,r.weight,r.unicodeRange,r.status].join('|');if(!seen[k]){seen[k]=1;o.push(r)}});return o})})})()`;
-    fontLoadProbeScriptDefault = fontLoadProbeScript(exportFontProbeTimeoutMs);
-    isValidExportFontDescriptor = (state: unknown): state is FontDescriptor =>
-      typeof state == "object" &&
-      state !== null &&
-      ["family", "style", "weight", "unicodeRange", "status"].every(
-        (key) =>
-          typeof (state as DataRecord)[key] == "string" &&
-          ((state as DataRecord)[key] as string).length <=
-            maxExportFontDescriptorLength,
-      ) &&
-      fontLoadStates.has((state as DataRecord).status as string);
-    fullUnicodeRange = [0, 1114111];
-    normalizeFontFamily = (family: string): string =>
-      family
-        .trim()
-        .replace(/^["']|["']$/g, "")
-        .trim()
-        .toLowerCase();
-    fontUnicodeRangesKey = (ranges: readonly UnicodeRange[]): string =>
-      ranges
-        .map((range) => String(range[0]) + "-" + String(range[1]))
-        .join(",");
-    fontFaceKey = (family: string, style: string, weight: string): string =>
-      normalizeFontFamily(family) +
-      `
-` +
-      style.trim().toLowerCase() +
-      `
-` +
-      normalizeFontWeightRange(weight);
-    spaceCodepoint = 32;
-    fontRangesContainSpace = (ranges: readonly UnicodeRange[]): boolean =>
-      ranges.some(
-        ([start, end]) =>
-          start <= spaceCodepoint && spaceCodepoint <= end,
-      );
-    cssFontFaceRulePattern = /@font-face\s*\{[^}]*\}/gi;
-    cssFontFacePropertyPattern = (property: string): RegExp =>
-      new RegExp("(?:^|[{;\\s])" + property + "\\s*:\\s*([^;}]+)", "i");
-    fontFamilyDeclarationPattern = cssFontFacePropertyPattern("font-family");
-    fontStyleDeclarationPattern = cssFontFacePropertyPattern("font-style");
-    fontWeightDeclarationPattern = cssFontFacePropertyPattern("font-weight");
-    fontUnicodeRangeDeclarationPattern =
-      cssFontFacePropertyPattern("unicode-range");
-    fontFaceAssetUrlPattern =
-      /url\(\s*(?:"(?!data:|blob:|#)([^"]+)"|'(?!data:|blob:|#)([^']+)'|(?!['"]|data:|blob:|#)([^)]+?))\s*\)/gi;
-    googleFontsCssUrlPattern = /^https:\/\/fonts\.googleapis\.com\//i;
-  };
-}

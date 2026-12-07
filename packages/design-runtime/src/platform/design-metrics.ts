@@ -2,7 +2,7 @@
 import {
   type Dynamic,
 } from "../runtime-types";
-import { sendStaggeredAnalytics } from "../export/analytics";
+import { sendStaggeredAnalytics } from "./health-and-analytics";
 import { isLoadingArtboardHtml } from "./design-document-adapter";
 import { isArtboardFile } from "./file-content";
 

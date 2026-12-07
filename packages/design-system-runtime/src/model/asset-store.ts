@@ -9,17 +9,20 @@ import { retainedRemoteTextBlobIds } from "./remote-text";
 import { BLOB_STORAGE_LIMITS, BLOB_STORE_UNAVAILABLE_MESSAGE, compareReferencedAndStoredBlobs, explainUploadSize, referencedBlobIds, storedFileByteLimit, SVG_MIME_TYPE } from "./storage";
 import { isSystemCollectionWindowed } from "./system-sync";
 
-var assetsCapabilityPromise: Promise<Storage.AssetsCapability | null> | null;
-var assetsTierState: Storage.AssetsTierState | null;
-var assetsStateSubscribers: Set<() => void>;
-var assetsCatalogState: Storage.AssetsCatalogueState;
-var assetDeletionUnavailable: boolean;
-var ASSET_RECLAIM_GRACE_PERIOD_MS: number;
-var ASSET_RATE_LIMIT_RETRY_MS: number;
-var ASSET_STORE_RETRY_MS: number;
-var waitAssetRetry: (delay: number) => Promise<void>;
-var recentOrphanedAssets: Storage.OrphanedAsset[];
-var INLINE_STORAGE_UNAVAILABLE_DESCRIPTION: string;
+var assetsCapabilityPromise: Promise<Storage.AssetsCapability | null> | null = null;
+var assetsTierState: Storage.AssetsTierState | null = null;
+const assetsStateSubscribers: Set<() => void> = new Set();
+var assetsCatalogState: Storage.AssetsCatalogueState = {
+  state: "unknown",
+};
+var assetDeletionUnavailable: boolean = false;
+const ASSET_RECLAIM_GRACE_PERIOD_MS: number = 3600000;
+const ASSET_RATE_LIMIT_RETRY_MS: number = 3000;
+const ASSET_STORE_RETRY_MS: number = 1500;
+const waitAssetRetry: (delay: number) => Promise<void> = (delayMs: number) =>
+  new Promise<void>((resolve) => setTimeout(resolve, delayMs));
+var recentOrphanedAssets: Storage.OrphanedAsset[] = [];
+const INLINE_STORAGE_UNAVAILABLE_DESCRIPTION: string = BLOB_STORE_UNAVAILABLE_MESSAGE;
 function assetCapabilityRuntime(): Storage.AssetSdk | undefined {
   // MineDesign: the host is globalThis.designSystemHost (packages/design-system/src/editor/design-system-host.ts), not globalThis.claude.
   let globalRuntime = globalThis as typeof globalThis & {
@@ -906,22 +909,3 @@ export {
   uploadFailureKind,
   waitAssetRetry,
 };
-export function installModelAssetStore(): () => void {
-  return () => {
-    assetsCapabilityPromise = null;
-    assetsTierState = null;
-    assetsStateSubscribers = new Set();
-    assetsCatalogState = {
-      state: "unknown",
-    };
-    assetDeletionUnavailable = false;
-    ASSET_RECLAIM_GRACE_PERIOD_MS = 3600000;
-    ASSET_RATE_LIMIT_RETRY_MS = 3000;
-    ASSET_STORE_RETRY_MS = 1500;
-    waitAssetRetry = (delayMs: number) =>
-      new Promise<void>((resolve) => setTimeout(resolve, delayMs));
-    recentOrphanedAssets = [];
-    INLINE_STORAGE_UNAVAILABLE_DESCRIPTION =
-      BLOB_STORE_UNAVAILABLE_MESSAGE;
-  };
-}

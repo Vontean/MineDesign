@@ -2,17 +2,11 @@
  * 画布底部的浮动卡片：平时是工具栏；在 Tweaks 里选中一段动效时变形为时间轴（宽高与圆角过渡，内容淡入淡出），
  * 完成编辑（✓ / Esc / 点击画布空白处）后变回工具栏。两者共用一张卡片，所以不会同时出现。
  */
-import type { Dynamic } from "../runtime-types";
-import { Surface } from "../cds/components/surface";
-import { load_react } from "../dependencies";
+import { createElement as h, useEffect, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
+import { Surface } from "@minedesign/cds/components/surface";
 import { MotionTimeline } from "../editor/components/motion-timeline";
 import { useMotionTimeline } from "../editor/components/motion-timeline-store";
-import { toModuleNamespace } from "../module-helpers";
 import { PanelValue } from "../platform/frame-host-bridge";
-
-let reactNamespace: Dynamic;
-const react = (): Dynamic => (reactNamespace ??= toModuleNamespace(load_react(), 1));
-const h: Dynamic = (...args: Dynamic[]) => react().createElement(...args);
 
 /** 与 app.css 里卡片宽高过渡的时长一致；过渡事件丢失时按它收尾。 */
 const MORPH_MS = 320;
@@ -39,17 +33,18 @@ function isCanvasBlank(target: EventTarget | null): boolean {
   );
 }
 
-export function MotionTimelineDock({ children, hidden }: { children: Dynamic; hidden?: boolean }): Dynamic {
+/** 底部浮动卡片：children 是平时的工具栏；时间轴出现时工具栏被它取代。hidden 为 true 时不展开时间轴。 */
+export function MotionTimelineDock({ children, hidden }: { children: ReactNode; hidden?: boolean }): ReactElement {
   const model = useMotionTimeline();
   const open = model !== null && !hidden;
-  const cardRef = react().useRef(null) as { current: HTMLElement | null };
-  const toolsRef = react().useRef(null) as { current: HTMLElement | null };
+  const cardRef = useRef<HTMLDivElement>(null);
+  const toolsRef = useRef<HTMLDivElement>(null);
   // 只在变形过程中记录工具栏宽度；时间轴展开后由 CSS 跟随画布
-  const [width, setWidth] = react().useState(null) as [number | null, (v: number | null) => void];
+  const [width, setWidth] = useState<number | null>(null);
   // 是否已换成时间轴的高度与圆角；展开时晚一帧，让宽高与圆角从工具栏的样子开始过渡
-  const [expanded, setExpanded] = react().useState(false) as [boolean, (v: boolean) => void];
+  const [expanded, setExpanded] = useState(false);
 
-  react().useLayoutEffect(() => {
+  useLayoutEffect(() => {
     const card = cardRef.current;
     if (!card) return;
     const view = card.ownerDocument.defaultView;
@@ -65,7 +60,9 @@ export function MotionTimelineDock({ children, hidden }: { children: Dynamic; hi
         setWidth(null);
         setExpanded(true);
       });
-      return () => frame !== undefined && view?.cancelAnimationFrame(frame);
+      return () => {
+        if (frame !== undefined) view?.cancelAnimationFrame(frame);
+      };
     }
     setExpanded(false);
     if (!expanded && width === null) return;
@@ -82,7 +79,7 @@ export function MotionTimelineDock({ children, hidden }: { children: Dynamic; hi
   }, [open]);
 
   // Esc 与点击画布空白处完成编辑
-  react().useEffect(() => {
+  useEffect(() => {
     const card = cardRef.current;
     if (!open || !card || !model) return;
     const doc = card.ownerDocument;
@@ -109,9 +106,11 @@ export function MotionTimelineDock({ children, hidden }: { children: Dynamic; hi
     ref: cardRef,
     elevation: PanelValue,
     className: "mdn-tool-dock-card",
-    "data-timeline": open ? "" : undefined,
-    "data-expanded": expanded ? "" : undefined,
-    "data-morphing": width !== null && !open ? "" : undefined,
+    ...{
+      "data-timeline": open ? "" : undefined,
+      "data-expanded": expanded ? "" : undefined,
+      "data-morphing": width !== null && !open ? "" : undefined,
+    },
     style: {
       width: width ?? undefined,
       ...(open && model ? { "--mdn-timeline-h": `${timelineHeight(model.tracks.length)}px` } : {}),

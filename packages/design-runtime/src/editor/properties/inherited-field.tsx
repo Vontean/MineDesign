@@ -1,32 +1,57 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
-import { Switch } from "../../cds/components/switch";
+import { Switch } from "@minedesign/cds/components/switch";
 import { classifyStyleValue } from "../css/values";
-import { PropertyRow } from "./row";
+import { PropertyRow, type PropertyRowProps } from "./row";
 
-var emDashPlaceholder: Dynamic;
-var PropertiesInheritedFieldValue: Dynamic;
-var PropertiesInheritedFieldMixed: Dynamic;
+/** 属性面板读取的字段状态，可由继承编辑临时改写。 */
+export interface InheritedField {
+  prop?: string;
+  label?: string;
+  value?: string | null;
+  fallback?: string | null;
+  mixed?: boolean;
+  inheritedFrom?: string;
+  varSource?: string;
+  disabled?: boolean;
+  whyDisabled?: string;
+  companionValue?: string | null;
+  companionFallback?: string | null;
+}
+
+const emDashPlaceholder = "\u2014";
+/** 字段是否有作者值或混合值。 */
+const PropertiesInheritedFieldValue = (field?: InheritedField): boolean =>
+  !!field && ((field.value != null && field.value !== "") || !!field.mixed);
+/** 字段是否显示为“从上层继承”，不包含上层混合值。 */
+const PropertiesInheritedFieldMixed = (field?: InheritedField): boolean =>
+  PropertiesInheritedFieldValue(field) &&
+  !(field!.mixed && field!.inheritedFrom);
+
+interface PropertyToggleRowProps {
+  shell?: Omit<PropertyRowProps, "label">;
+  label?: string;
+  on: boolean;
+  disabled?: boolean;
+  onToggle(on: boolean): void;
+}
+
 function PropertyToggleRow({
   shell: shell,
   label: label,
   on: on,
   disabled: isDisabled,
   onToggle: onToggle,
-}: Dynamic): Dynamic {
+}: PropertyToggleRowProps) {
   useUiLocale();
   return (
     <PropertyRow
       label={label}
       {...shell}
-      onPress={isDisabled ? undefined : (): Dynamic => onToggle(!on)}
+      onPress={isDisabled ? undefined : () => onToggle(!on)}
     >
       <span
-        data-testid={`dc-bool-${label.toLowerCase()}`}
+        data-testid={`dc-bool-${label?.toLowerCase()}`}
         className={"inline-flex"}
       >
         <Switch
@@ -39,15 +64,15 @@ function PropertyToggleRow({
     </PropertyRow>
   );
 }
-function inspectorFieldDisplay(field?: Dynamic): Dynamic {
+function inspectorFieldDisplay(field: InheritedField): { text: string; placeholder: string; isLiteral: boolean } {
   if (field.mixed)
     return {
       text: "",
       get placeholder() { return uiMessage("inspector.inheritedField.mixed"); },
       isLiteral: false,
     };
-  let fieldValue: Dynamic = field.value ?? "",
-    valueKind: Dynamic = classifyStyleValue(fieldValue);
+  let fieldValue = field.value ?? "",
+    valueKind = classifyStyleValue(fieldValue);
   return valueKind.kind === "unset"
     ? {
         text: "",
@@ -60,12 +85,12 @@ function inspectorFieldDisplay(field?: Dynamic): Dynamic {
         isLiteral: valueKind.kind === "literal",
       };
 }
-function isInheritedInspectorField(field?: Dynamic): Dynamic {
-  return !!field.inheritedFrom && !field.mixed;
+function isInheritedInspectorField(field?: InheritedField): field is InheritedField {
+  return !!field!.inheritedFrom && !field!.mixed;
 }
-function inheritedFieldForEdit(field?: Dynamic): Dynamic {
+function inheritedFieldForEdit(field?: InheritedField): InheritedField | undefined {
   if (!field || !isInheritedInspectorField(field)) return field;
-  let literalOrUndefined: Dynamic = (candidate?: Dynamic): Dynamic =>
+  let literalOrUndefined = (candidate?: string | null): string | undefined =>
     candidate != null &&
     candidate !== "" &&
     classifyStyleValue(candidate).kind === "literal"
@@ -80,47 +105,47 @@ function inheritedFieldForEdit(field?: Dynamic): Dynamic {
       literalOrUndefined(field.companionValue) ?? field.companionFallback,
   };
 }
-function inheritedFieldTooltip(field?: Dynamic): Dynamic {
+function inheritedFieldTooltip(field?: InheritedField): string | undefined {
   if (!isInheritedInspectorField(field)) return;
-  let varSuffix: Dynamic = field.varSource ? ` (${field.varSource})` : "";
+  let varSuffix = field.varSource ? ` (${field.varSource})` : "";
   return uiMessage("inspector.inheritedField.sourceEditToOverride", { source: String(field.inheritedFrom), variableSuffix: String(varSuffix) });
 }
-function inheritedFieldDescription(field?: Dynamic): Dynamic {
+function inheritedFieldDescription(field?: InheritedField): string | undefined {
   if (isInheritedInspectorField(field))
     return uiMessage("inspector.inheritedField.inheritedFromEditToOverride", { source: String(field.inheritedFrom) });
 }
-function inheritedFieldsDisabledReason(...fields: Dynamic[]): Dynamic {
-  let explicitReason: Dynamic = fields.find(
-    (field?: Dynamic): Dynamic => field?.disabled && field.whyDisabled,
+function inheritedFieldsDisabledReason(...fields: Array<InheritedField | undefined>): string | undefined {
+  let explicitReason = fields.find(
+    (field?) => field?.disabled && field.whyDisabled,
   )?.whyDisabled;
   if (explicitReason !== undefined) return explicitReason;
-  let { names: inheritedNames, partly: isPartly }: Dynamic =
+  let { names: inheritedNames, partly: isPartly } =
     summarizeInheritedFields(fields);
   return inheritedNames.length > 0
     ? `${isPartly ? uiMessage("inspector.inheritedField.partlyFrom") : "From"} ${inheritedNames.join(", ")} \u2014 edit to override it here`
     : undefined;
 }
-function inheritedFieldsDescription(...fields: Dynamic[]): Dynamic {
-  let { names: inheritedNames, partly: isPartly }: Dynamic =
+function inheritedFieldsDescription(...fields: Array<InheritedField | undefined>): string | undefined {
+  let { names: inheritedNames, partly: isPartly } =
     summarizeInheritedFields(fields);
   return inheritedNames.length > 0
     ? `${isPartly ? uiMessage("inspector.inheritedField.partlyInherited") : "Inherited"} from ${inheritedNames.join(", ")} \u2014 edit to override`
     : undefined;
 }
-function summarizeInheritedFields(fields?: Dynamic): Dynamic {
-  let items: Dynamic = [
+function summarizeInheritedFields(fields: ReadonlyArray<InheritedField | undefined>): { names: string[]; partly: boolean } {
+  let items = [
       ...new Set(
         fields
           .map(
-            (field?: Dynamic): Dynamic =>
+            (field): string | undefined =>
               field && !field.mixed ? field.inheritedFrom : undefined,
           )
-          .filter((source?: Dynamic): Dynamic => !!source)
-          .flatMap((sources?: Dynamic): Dynamic => sources.split(", ")),
+          .filter((source): source is string => !!source)
+          .flatMap((sources): string[] => sources.split(", ")),
       ),
     ],
-    hasOwnValue: Dynamic = fields.some(
-      (field?: Dynamic): Dynamic =>
+    hasOwnValue = fields.some(
+      (field) =>
         field &&
         !field.mixed &&
         !field.inheritedFrom &&
@@ -146,13 +171,3 @@ export {
   summarizeInheritedFields,
   emDashPlaceholder,
 };
-export function installEditorPropertiesInheritedField(): () => void {
-  return () => {
-    emDashPlaceholder = "\u2014";
-    PropertiesInheritedFieldValue = (field?: Dynamic): Dynamic =>
-      !!field && ((field.value != null && field.value !== "") || !!field.mixed);
-    PropertiesInheritedFieldMixed = (field?: Dynamic): Dynamic =>
-      PropertiesInheritedFieldValue(field) &&
-      !(field.mixed && field.inheritedFrom);
-  };
-}

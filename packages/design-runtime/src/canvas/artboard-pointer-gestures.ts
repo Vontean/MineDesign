@@ -11,7 +11,7 @@ import { focusCanvasDocument } from "./focus";
 import type { ArtboardBox } from "./frame-payloads";
 import { reactCanvasShape } from "./shape";
 
-type PointerHandlerEvent = Pick<PointerEvent, "pointerId" | "clientX" | "clientY" | "button" | "pointerType" | "stopPropagation"> & {
+type PointerHandlerEvent = Pick<PointerEvent, "pointerId" | "clientX" | "clientY" | "button" | "pointerType" | "stopPropagation" | "target" | "preventDefault"> & {
   currentTarget: Element;
 };
 

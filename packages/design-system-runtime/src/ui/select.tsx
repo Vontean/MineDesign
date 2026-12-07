@@ -6,17 +6,27 @@ import type * as C from "../contracts/controls";
 import { loadJsxNamespace, loadReactNamespace } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
 import { ColorPickerHeader } from "./color/picker";
-import { Menu } from "./menu";
+import { MenuMenuAssignValue as Menu } from "@minedesign/cds/menu/menu";
 import { joinClassNames, KitIcon } from "./property-icons";
 import { FIELD_SURFACE_CLASS } from "./property-row";
 import { optionTypeaheadMatch, SelectReact } from "./property-search";
-import { TextInput } from "./text-input";
+import { TextInput } from "@minedesign/cds/components/text-input";
+import { designSystemTextInputVariants } from "@minedesign/cds/editor-variants/text-input";
 
-var reactAC: typeof React;
-var COARSE_POINTER_QUERY: string;
-var SelectJsx: typeof import("react/jsx-runtime");
+const reactAC: typeof React = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const COARSE_POINTER_QUERY: string = "(pointer: coarse)";
+const SelectJsx: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
 var selectTriggerClasses: string;
-var selectRowSizes: Record<"md" | "lg", string>;
+const selectRowSizes: Record<"md" | "lg", string> = {
+  md: "min-h-6",
+  lg: "min-h-7",
+};
 function useMediaQuery(query: string): boolean {
   let callback = reactAC.useCallback(
     (listener: () => void) => {
@@ -71,7 +81,7 @@ function SelectOptionRow({
   return (
     <Menu.Item
       {...props}
-      className={rowClassName}
+      className={rowClassName as string}
       disabled={props.disabled === true || hasDisabledReason}
       disabledReason={hasDisabledReason ? (disabledReason) : (undefined)}
     >
@@ -251,6 +261,7 @@ function Select<Value extends string | number>({
                 header: (
                   <div className={"m-1 mb-2"}>
                     <TextInput
+                      {...designSystemTextInputVariants}
                       ref={ref}
                       value={searchQuery}
                       onChange={(
@@ -452,22 +463,9 @@ export {
 };
 export function installUiSelect(): () => void {
   return () => {
-    reactAC = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    COARSE_POINTER_QUERY = "(pointer: coarse)";
-    SelectJsx = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
     selectTriggerClasses = joinClassNames(
       "group/select flex h-control min-w-0 items-center gap-1.5 border-0 pl-md pr-sm text-left font-sans text-body enabled:cursor-default pointer-coarse:h-10",
       FIELD_SURFACE_CLASS,
     );
-    selectRowSizes = {
-      md: "min-h-6",
-      lg: "min-h-7",
-    };
   };
 }

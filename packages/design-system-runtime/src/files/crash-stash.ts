@@ -9,24 +9,52 @@ import type {
 import type * as Files from "../contracts";
 import { currentUserId } from "../host/user-api";
 
-var CRASH_STASH_MAX_AGE_MS: number;
-var CRASH_STASH_RETENTION_LABEL: string;
-var CRASH_STASH_MAX_ENTRIES: number;
-var CRASH_STASH_MAX_ARTIFACT_CHARS: number;
-var CRASH_STASH_MAX_TOTAL_CHARS: number;
-var crashStashIdentityKey: (
+const CRASH_STASH_MAX_AGE_MS: number = 259200000;
+const CRASH_STASH_RETENTION_LABEL: string = "3 days";
+const CRASH_STASH_MAX_ENTRIES: number = 64;
+const CRASH_STASH_MAX_ARTIFACT_CHARS: number = 1e6;
+const CRASH_STASH_MAX_TOTAL_CHARS: number = 2000000;
+const crashStashIdentityKey: (
   artifact: string,
   viewer: string,
   tab: string,
-) => string;
-var crashStashEntrySize: (edit: Files.StashedFileEdit) => number;
-var stripArtifactScopeFragment: (artifact: string) => string;
-var isCrashStashEntry: (value: unknown) => value is Files.CrashStashEntry;
-var CRASH_STASH_DATABASE_NAME: string;
-var CRASH_STASH_OBJECT_STORE: string;
-var FRAME_SCOPE_PATH_PATTERN: RegExp;
-var CRASH_STASH_TAB_LOCK_PREFIX: string;
-var getNavigatorLocks: () => LockManager | undefined;
+) => string = (stashInputY: string, stashOptionsJ: string, stashValueA: string) =>
+  [stashInputY, stashOptionsJ, stashValueA].join("\x00");
+const crashStashEntrySize: (edit: Files.StashedFileEdit) => number = (stashInputZ: Files.StashedFileEdit) =>
+  stashInputZ.path.length + (stashInputZ.text?.length ?? 0);
+const stripArtifactScopeFragment: (artifact: string) => string = (artifactId: string) => artifactId.split("#")[0];
+function isCrashStashEntry(entryValue: unknown): entryValue is Files.CrashStashEntry {
+  return typeof (entryValue as CrashStashWireValue | null)?.key === "string" &&
+  typeof (entryValue as Files.CrashStashEntry).artifactId === "string" &&
+  typeof (entryValue as Files.CrashStashEntry).viewerId === "string" &&
+  Number.isFinite((entryValue as Files.CrashStashEntry).createdAt) &&
+  Number.isFinite((entryValue as Files.CrashStashEntry).at) &&
+  Number.isFinite((entryValue as Files.CrashStashEntry).chars) &&
+  (entryValue as Files.CrashStashEntry).chars >= 0 &&
+  Array.isArray((entryValue as Files.CrashStashEntry).edits) &&
+  (entryValue as Files.CrashStashEntry).edits.every(
+    (editValue: unknown) =>
+      typeof (editValue as Partial<Files.StashedFileEdit> | null)?.path ===
+        "string" &&
+      (typeof (editValue as Partial<Files.StashedFileEdit>).text ===
+        "string" ||
+        (editValue as Partial<Files.StashedFileEdit>).text === null) &&
+      (typeof (editValue as Partial<Files.StashedFileEdit>).base ===
+        "string" ||
+        (editValue as Partial<Files.StashedFileEdit>).base === null),
+  );
+}
+const CRASH_STASH_DATABASE_NAME: string = "appifact-crash-stash";
+const CRASH_STASH_OBJECT_STORE: string = "entries";
+const FRAME_SCOPE_PATH_PATTERN: RegExp = /(^|\/)_f\/[^/]+\//;
+const CRASH_STASH_TAB_LOCK_PREFIX: string = "appifact-stash-tab:";
+const getNavigatorLocks: () => LockManager | undefined = () => {
+  try {
+    return globalThis.navigator?.locks;
+  } catch {
+    return;
+  }
+};
 function createCrashStashKit(
   storage: CrashStashStorageRaw,
   artifactId: string,
@@ -418,48 +446,3 @@ export {
   isCrashStashEntry,
   stripArtifactScopeFragment,
 };
-export function installFilesCrashStash(): () => void {
-  return () => {
-    CRASH_STASH_MAX_AGE_MS = 259200000;
-    CRASH_STASH_RETENTION_LABEL = "3 days";
-    CRASH_STASH_MAX_ENTRIES = 64;
-    CRASH_STASH_MAX_ARTIFACT_CHARS = 1e6;
-    CRASH_STASH_MAX_TOTAL_CHARS = 2000000;
-    crashStashIdentityKey = (stashInputY: string, stashOptionsJ: string, stashValueA: string) =>
-      [stashInputY, stashOptionsJ, stashValueA].join("\x00");
-    crashStashEntrySize = (stashInputZ: Files.StashedFileEdit) =>
-      stashInputZ.path.length + (stashInputZ.text?.length ?? 0);
-    stripArtifactScopeFragment = (artifactId: string) => artifactId.split("#")[0];
-    isCrashStashEntry = (entryValue: unknown): entryValue is Files.CrashStashEntry =>
-      typeof (entryValue as CrashStashWireValue | null)?.key === "string" &&
-      typeof (entryValue as Files.CrashStashEntry).artifactId === "string" &&
-      typeof (entryValue as Files.CrashStashEntry).viewerId === "string" &&
-      Number.isFinite((entryValue as Files.CrashStashEntry).createdAt) &&
-      Number.isFinite((entryValue as Files.CrashStashEntry).at) &&
-      Number.isFinite((entryValue as Files.CrashStashEntry).chars) &&
-      (entryValue as Files.CrashStashEntry).chars >= 0 &&
-      Array.isArray((entryValue as Files.CrashStashEntry).edits) &&
-      (entryValue as Files.CrashStashEntry).edits.every(
-        (editValue: unknown) =>
-          typeof (editValue as Partial<Files.StashedFileEdit> | null)?.path ===
-            "string" &&
-          (typeof (editValue as Partial<Files.StashedFileEdit>).text ===
-            "string" ||
-            (editValue as Partial<Files.StashedFileEdit>).text === null) &&
-          (typeof (editValue as Partial<Files.StashedFileEdit>).base ===
-            "string" ||
-            (editValue as Partial<Files.StashedFileEdit>).base === null),
-      );
-    CRASH_STASH_DATABASE_NAME = "appifact-crash-stash";
-    CRASH_STASH_OBJECT_STORE = "entries";
-    FRAME_SCOPE_PATH_PATTERN = /(^|\/)_f\/[^/]+\//;
-    CRASH_STASH_TAB_LOCK_PREFIX = "appifact-stash-tab:";
-    getNavigatorLocks = () => {
-      try {
-        return globalThis.navigator?.locks;
-      } catch {
-        return;
-      }
-    };
-  };
-}

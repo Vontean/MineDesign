@@ -18,7 +18,7 @@ function editorAssert(
 ): Dynamic {
   condition || console.error(`[dc-editor] ${message}`, ...details);
 }
-function hasOnlyDirectText(element?: Dynamic): Dynamic {
+function hasOnlyDirectText(element: Element): Dynamic {
   let hasText: Dynamic = false;
   for (let childNode of element.childNodes as Dynamic) {
     if (childNode.nodeType === Node.ELEMENT_NODE) return false;
@@ -28,7 +28,7 @@ function hasOnlyDirectText(element?: Dynamic): Dynamic {
   }
   return hasText;
 }
-function elementTextPreview(element?: Dynamic, maxLength: Dynamic = 40): Dynamic {
+function elementTextPreview(element?: Element, maxLength: Dynamic = 40): Dynamic {
   let text: Dynamic = "",
     collectPreview: Dynamic = (parent?: Dynamic): Dynamic => {
       for (let childNode of parent.childNodes as Dynamic) {
@@ -60,7 +60,7 @@ function siblingsSeparatedOnlyByWhitespace(
   }
   return nextSibling === endNode;
 }
-function nextDirectiveSibling(node?: Dynamic): Dynamic {
+function nextDirectiveSibling(node: Node): Dynamic {
   let cursor: Dynamic = node;
   for (;;) {
     for (; !cursor.nextSibling && isDirectiveElement(cursor.parentNode); )
@@ -87,7 +87,7 @@ function directiveSiblingsAdjacent(
   }
   return cursor === endNode;
 }
-function containsTemplateText(node?: Dynamic): Dynamic {
+function containsTemplateText(node: Node): Dynamic {
   if (node.nodeType === Node.TEXT_NODE)
     return (node.nodeValue ?? "").includes("{{");
   for (let childNode of node.childNodes as Dynamic)
@@ -116,7 +116,7 @@ export function installEditorModelDomText(): () => void {
     isDirectiveElement = (node?: Dynamic): Dynamic =>
       node?.nodeType === Node.ELEMENT_NODE &&
       /^(sc-if|sc-for)$/i.test(node.tagName);
-    directiveParent = (node?: Dynamic): Dynamic => {
+    directiveParent = (node: Node): Dynamic => {
       let parentNode: Dynamic = node.parentNode;
       for (; isDirectiveElement(parentNode); )
         parentNode = parentNode.parentNode;

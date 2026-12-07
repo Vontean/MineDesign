@@ -19,7 +19,7 @@ test('design editor serves real files, preserves ifMatch and rejects workspace e
     assert.deepEqual(await unknown.json(),{error:'未知作品',code:'unknown_document'});
     const doc=await service.open('studio');
     const noteFile=path.join(DATA,'annotations',`${doc.id}.json`);
-    const savedNotes=await service.annotations(doc.id,[{id:'test-note',anchor:'Main.dc.html',label:'工作台',text:'缩短说明'}]);
+    const savedNotes=await service.saveAnnotations(doc.id,[{id:'test-note',anchor:'Main.dc.html',label:'工作台',text:'缩短说明'}]);
     assert.ok(savedNotes[0].sourceVersion);
     assert.equal((await service.prepareFeedback(doc.id)).stale,false);
     const listing=await fetch(new URL('_files.json',doc.editorUrl)).then(r=>r.json());
@@ -31,28 +31,28 @@ test('design editor serves real files, preserves ifMatch and rejects workspace e
     assert.equal((await service.prepareFeedback(doc.id)).stale,true);
     // 已发送的评论不随反馈发送，作品变化后也不算过期；旧数据补上草稿状态
     assert.equal(savedNotes[0].status,'draft');
-    await service.annotations(doc.id,[{...savedNotes[0],status:'sent',sentAt:'2026-11-17T08:00:00.000Z'}]);
+    await service.saveAnnotations(doc.id,[{...savedNotes[0],status:'sent',sentAt:'2026-11-17T08:00:00.000Z'}]);
     const prepared=await service.prepareFeedback(doc.id);
     assert.equal(prepared.stale,false);assert.deepEqual(prepared.annotations,[]);
     const resolved=await service.resolveAnnotations(doc.id,['test-note','missing']);
     assert.equal(resolved[0].status,'resolved');assert.ok(resolved[0].resolvedAt);
     // Agent 报告已处理的评论：只解决列出的，未知 id 忽略；之后外壳整组保存不能让它复活
     const sent=(id,text)=>({id,anchor:'Main.dc.html',label:'工作台',text,status:'sent',sentAt:'2026-11-17T08:00:00.000Z'});
-    await service.annotations(doc.id,[sent('a','标题再大一点'),sent('b','留白太多'),{id:'c',anchor:'Main.dc.html',label:'工作台',text:'草稿'}]);
+    await service.saveAnnotations(doc.id,[sent('a','标题再大一点'),sent('b','留白太多'),{id:'c',anchor:'Main.dc.html',label:'工作台',text:'草稿'}]);
     assert.deepEqual(await service.resolveFeedback('studio','design',['a','missing']),{resolved:1,remaining:2});
     assert.deepEqual(await service.resolveFeedback('studio','design',['a']),{resolved:0,remaining:2});
     const viaHttp=await fetch(new URL('resolve-feedback',service.api),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:'studio',kind:'design',ids:['c']})});
     assert.deepEqual(await viaHttp.json(),{resolved:1,remaining:1});
     assert.deepEqual((await service.prepareFeedback(doc.id)).annotations,[]);
-    const revived=await service.annotations(doc.id,[sent('a','标题再大一点'),sent('b','留白太多')]);
+    const revived=await service.saveAnnotations(doc.id,[sent('a','标题再大一点'),sent('b','留白太多')]);
     assert.deepEqual(revived.map(n=>[n.id,n.status]),[['a','resolved'],['b','sent'],['c','resolved'],['test-note','resolved']]);
     // 外壳只传可见评论时，已解决的保留，未解决且没传的按删除处理
-    assert.deepEqual((await service.annotations(doc.id,[])).map(n=>n.id),['a','c','test-note']);
+    assert.deepEqual((await service.saveAnnotations(doc.id,[])).map(n=>n.id),['a','c','test-note']);
     const restoreNote=version=>fetch(new URL('annotations',service.api),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:doc.id,restore:{id:'test-note',version,resolvedAt:resolved[0].resolvedAt}})});
     const staleRestore=await restoreNote(savedNotes[0].sourceVersion);
     assert.equal(staleRestore.status,400);
     assert.equal((await staleRestore.json()).code,'feedback_stale');
-    assert.equal((await service.annotations(doc.id)).find(n=>n.id==='test-note').status,'resolved');
+    assert.equal((await service.readAnnotations(doc.id)).find(n=>n.id==='test-note').status,'resolved');
     const {version}=await service.prepareFeedback(doc.id);
     const restoreResponse=await restoreNote(version);
     assert.equal(restoreResponse.status,200);

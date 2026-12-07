@@ -3,10 +3,10 @@ import { useUiLocale } from '../../ui-locale.ts';
 import {
   type Dynamic,
 } from "../../runtime-types";
-import { initializeCdsIndex } from "../../cds/index";
-import { CdsRoot } from "../../cds/theme/root";
-import { ToastProvider } from "../../cds/toast/toast";
-import { TooltipImplProvider } from "../../cds/tooltip/tooltip";
+import { initializeCdsIndex } from "@minedesign/cds/index";
+import { CdsRoot } from "@minedesign/cds/theme/root";
+import { ToastProvider } from "@minedesign/cds/toast/toast";
+import { TooltipImplProvider } from "@minedesign/cds/tooltip/tooltip";
 import { load_react, load_react_dom, load_react_jsx_runtime } from "../../dependencies";
 import { toModuleNamespace } from "../../module-helpers";
 import { defaultDensity } from "../../platform/document-theme";

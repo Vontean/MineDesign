@@ -37,7 +37,7 @@ function fileDropPosition(
 }
 function isAbsolutelyPositionedModelElement(
   model?: Dynamic,
-  tid?: Dynamic,
+  tid?: number,
   isStrict: Dynamic = false,
 ): Dynamic {
   let element: Dynamic = model.element(tid);
@@ -47,7 +47,7 @@ function isAbsolutelyPositionedModelElement(
   );
 }
 function isAbsolutelyPositionedHtml(
-  html?: Dynamic,
+  html?: string,
   doc: Dynamic = document,
 ): Dynamic {
   let rootElement: Dynamic = singlePastedRootElement(html, doc);
@@ -55,22 +55,22 @@ function isAbsolutelyPositionedHtml(
     rootElement != null && isUnconstrainedAbsoluteElement(rootElement, true)
   );
 }
-function parseHtmlFragment(html?: Dynamic, doc?: Dynamic): Dynamic {
+function parseHtmlFragment(html?: string, doc?: Dynamic): Dynamic {
   let template: Dynamic = doc.createElement("template");
   template.innerHTML = toParserHtml(html);
   return template.content;
 }
 function fragmentContentElements(
-  html?: Dynamic,
+  html?: string,
   doc?: Dynamic,
 ): Dynamic {
   return [...parseHtmlFragment(html, doc).children].filter(
-    (element?: Dynamic): Dynamic =>
+    (element: Element): Dynamic =>
       !SelectionActionsHelmetScHelmetPattern.test(element.tagName),
   );
 }
 function wrapInlinePastedHtml(
-  html?: Dynamic,
+  html?: string,
   doc: Dynamic = document,
 ): Dynamic {
   let fragment: Dynamic = parseHtmlFragment(html, doc);
@@ -84,13 +84,13 @@ function wrapInlinePastedHtml(
     : html;
 }
 function pastedRootElementCount(
-  html?: Dynamic,
+  html?: string,
   doc: Dynamic = document,
 ): Dynamic {
   return fragmentContentElements(html, doc).length;
 }
 function singlePastedRootElement(
-  html?: Dynamic,
+  html?: string,
   doc?: Dynamic,
 ): Dynamic {
   let elements: Dynamic = fragmentContentElements(html, doc);
@@ -98,19 +98,19 @@ function singlePastedRootElement(
 }
 function containsFlowPastedElements(
   hasBlocker?: Dynamic,
-  html?: Dynamic,
+  html?: string,
   doc: Dynamic = document,
 ): Dynamic {
   return (
     !hasBlocker &&
     fragmentContentElements(html, doc).some(
-      (element?: Dynamic): Dynamic =>
+      (element: Element): Dynamic =>
         !isUnconstrainedAbsoluteElement(element, true),
     )
   );
 }
 function pastedElementGeometry(
-  html?: Dynamic,
+  html?: string,
   geometry?: Dynamic,
   doc: Dynamic = document,
 ): Dynamic {
@@ -129,7 +129,7 @@ function pastedElementGeometry(
 function canFreezeSinglePaste(
   hasBlocker?: Dynamic,
   pastedItems?: Dynamic,
-  html?: Dynamic,
+  html?: string,
   hasOtherBlocker?: Dynamic,
   doc: Dynamic = document,
 ): Dynamic {
@@ -145,7 +145,7 @@ function pasteParentTarget(
   position?: Dynamic,
   parentTarget?: Dynamic,
   explicitTarget?: Dynamic,
-  html?: Dynamic,
+  html?: string,
   doc: Dynamic = document,
 ): Dynamic {
   return parentTarget == null
@@ -215,7 +215,7 @@ function emptyArtboardDropTarget(
   if (
     !pickerElementSignature(
       clonedElement,
-      (element?: Dynamic): Dynamic =>
+      (element: Element): Dynamic =>
         classifyElementStyleKind(element) === "text",
     )
   )
@@ -269,6 +269,3 @@ export {
   singlePastedRootElement,
   wrapInlinePastedHtml,
 };
-export function installEditorInsertDropTargets(): () => void {
-  return () => {};
-}

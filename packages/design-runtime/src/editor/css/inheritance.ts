@@ -103,6 +103,3 @@ export {
   resolveCssVariable,
   utilityClassSelector,
 };
-export function installEditorCssInheritance(): () => void {
-  return () => {};
-}

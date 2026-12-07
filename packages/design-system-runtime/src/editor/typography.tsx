@@ -18,29 +18,47 @@ import { RemoveSectionButton } from "./section-card";
 import { SectionAddButton, SectionHeader } from "./section-headers";
 import { UsageNoteEditor } from "./usage-notes";
 import { normalizeTypographyProperty } from "../model/tokens";
-import { clampTypographyNumber, initializeTypographyPreview, parseTypographyLength, typeStylePreviewStyle } from "./typography-preview";
+import { clampTypographyNumber, parseTypographyLength, typeStylePreviewStyle } from "./typography-preview";
 import { toModuleNamespace } from "../module-helpers";
 import { Button } from "../ui/buttons";
 import { TooltipWrapper } from "../ui/color/gradient-stops";
-import { Callout } from "../ui/icons";
-import { Icon } from "../ui/interactions";
+import { Alert } from "@minedesign/cds/components/counter";
+import { designSystemCalloutVariants } from "@minedesign/cds/editor-variants/callout";
+import { Icon } from "@minedesign/cds/components/icon";
 import { PropertyNumberInput } from "../ui/number-controls";
-import { CdsRoot } from "../ui/overlays";
+import { CdsRoot } from "@minedesign/cds/theme/root";
+import { designSystemCdsRootVariants } from "@minedesign/cds/editor-variants/root";
 import { PropertyPopover, PropertyPopoverPanel, PropertyPopoverTrigger } from "../ui/property-popover-controls";
 import { Select } from "../ui/select";
-import { TextInput } from "../ui/text-input";
+import { TextInput } from "@minedesign/cds/components/text-input";
+import { designSystemTextInputVariants } from "@minedesign/cds/editor-variants/text-input";
 
-var jsxTypographyEditors: typeof import("react/jsx-runtime");
-var FONT_WEIGHT_LABELS: [number, string][];
-var DEFAULT_TYPE_SAMPLE: string;
-var fontFileDisplayPath: (path: string) => string;
-var fontFileSlantLabel: (style: string) => string;
-var LineHeightIcon: () => React.ReactElement;
-var LetterSpacingIcon: () => React.ReactElement;
-var CUSTOM_FONT_FAMILY_SENTINEL: string;
-var MAX_TYPE_SAMPLE_LENGTH: number;
-var TYPE_CARD_KEY_PREFIX: string;
-var TYPOGRAPHY_SECTION_LABEL: string;
+const jsxTypographyEditors: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const FONT_WEIGHT_LABELS: [number, string][] = [
+  [300, "Light"],
+  [330, "Book"],
+  [400, "Regular"],
+  [430, "Text"],
+  [500, "Medium"],
+  [600, "Semibold"],
+  [700, "Bold"],
+  [800, "Heavy"],
+];
+const DEFAULT_TYPE_SAMPLE: string = "The quick brown fox jumps over the lazy dog";
+const fontFileDisplayPath: (path: string) => string = (path: string) =>
+  path.replace(/^(?:fonts|assets)\//, "");
+const fontFileSlantLabel: (style: string) => string = (style: string) => style.replace(" ", " – ");
+const LineHeightIcon: () => React.ReactElement = () => <Icon name={"LineHeight"} size={"xs"} />;
+const LetterSpacingIcon: () => React.ReactElement = () => (
+  <Icon name={"LetterSpacing"} size={"xs"} />
+);
+const CUSTOM_FONT_FAMILY_SENTINEL: string = "\x00custom";
+const MAX_TYPE_SAMPLE_LENGTH: number = 64;
+const TYPE_CARD_KEY_PREFIX: string = "ds-card-type-";
+const TYPOGRAPHY_SECTION_LABEL: string = "Typography";
 function fontWeightLabel(weight: string | number): string { return uiFontWeight(weight); }
 function groupFontsByFamily(
   fonts: Token.EditorFont[],
@@ -64,7 +82,7 @@ function MissingFontNotice({
   let value: boolean = missing.length === 1;
   return (
     <div className={"contents"} {...UNCOMMENTABLE_PROPS}>
-      <Callout
+      <Alert {...designSystemCalloutVariants}
         variant={"warning"}
         className={"mx-[var(--pp-gutter-l)] my-sm"}
         data-testid={"ds-fonts-missing"}
@@ -84,7 +102,7 @@ function MissingFontNotice({
               .map((fontInput) => fontFileDisplayPath(fontInput.path))
               .join(", ")}
           </span>, edit !== undefined ? (uiMessage("design-system.typography.addWithUploadFont", { subject: String(value ? (uiMessage("design-system.typography.it")) : (uiMessage("design-system.typography.them"))) })) : (uiMessage("design-system.typography.anEditorCanUpload", { subject: String(value ? (uiMessage("design-system.typography.it")) : (uiMessage("design-system.typography.them"))) }))]}
-      </Callout>
+      </Alert>
     </div>
   );
 }
@@ -367,7 +385,7 @@ function FontFamilyPicker({
           data-testid={testid + "-menu"}
         />, fontWeightA ? (
           <span className={"mt-1 block"}>
-            <TextInput
+            <TextInput {...designSystemTextInputVariants}
               autoFocus={true}
               placeholder={uiMessage("design-system.typography.fontNameEGSHne")}
               aria-label={uiMessage("design-system.typography.customFontName")}
@@ -757,7 +775,7 @@ function TypeStyleSpecimen({
         focusOnOpen={ref.current}
         className={"w-[17rem]"}
       >
-        {value ? (<CdsRoot density={"compact"} className={"contents"}>
+        {value ? (<CdsRoot {...designSystemCdsRootVariants} density={"compact"} className={"contents"}>
             <div
               role={"group"}
               aria-label={uiMessage("design-system.typography.textStyle", { subject: String(s.name) })}
@@ -1198,34 +1216,3 @@ export {
   TypographySection,
   TypographySectionHeader,
 };
-export function installEditorTypography(): () => void {
-  return () => {
-    jsxTypographyEditors = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    FONT_WEIGHT_LABELS = [
-      [300, "Light"],
-      [330, "Book"],
-      [400, "Regular"],
-      [430, "Text"],
-      [500, "Medium"],
-      [600, "Semibold"],
-      [700, "Bold"],
-      [800, "Heavy"],
-    ];
-    initializeTypographyPreview();
-    DEFAULT_TYPE_SAMPLE = "The quick brown fox jumps over the lazy dog";
-    fontFileDisplayPath = (path: string) =>
-      path.replace(/^(?:fonts|assets)\//, "");
-    fontFileSlantLabel = (style: string) => style.replace(" ", " – ");
-    LineHeightIcon = () => <Icon name={"LineHeight"} size={"xs"} />;
-    LetterSpacingIcon = () => (
-      <Icon name={"LetterSpacing"} size={"xs"} />
-    );
-    CUSTOM_FONT_FAMILY_SENTINEL = "\x00custom";
-    MAX_TYPE_SAMPLE_LENGTH = 64;
-    TYPE_CARD_KEY_PREFIX = "ds-card-type-";
-    TYPOGRAPHY_SECTION_LABEL = "Typography";
-  };
-}

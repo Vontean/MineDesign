@@ -41,7 +41,7 @@ function parseEqualGridColumns(gridTemplate?: Dynamic): Dynamic {
     ? tracks.length
     : null;
 }
-function serializeEqualGridColumns(count?: Dynamic): Dynamic {
+function serializeEqualGridColumns(count: number): Dynamic {
   return `repeat(${Math.max(1, Math.round(count))}, minmax(0, 1fr))`;
 }
 export {
@@ -49,6 +49,3 @@ export {
   serializeEqualGridColumns,
   splitGridTracks,
 };
-export function installEditorCssGrid(): () => void {
-  return () => {};
-}

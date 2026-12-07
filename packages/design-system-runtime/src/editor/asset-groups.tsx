@@ -26,18 +26,26 @@ import { formatInlineBudgetBytes } from "../model/file-table";
 import { toModuleNamespace } from "../module-helpers";
 import { Button } from "../ui/buttons";
 import { FILE_DROP_RING_CLASS, useFileDrop } from "../ui/file-drop";
-import { Icon } from "../ui/interactions";
-import { TextLink } from "../ui/links";
+import { Icon } from "@minedesign/cds/components/icon";
+import { TextLink } from "@minedesign/cds/components/text-link";
 import { joinClassNames, KitIcon } from "../ui/property-icons";
 
-var jsxAssetGroups: typeof import("react/jsx-runtime");
-var ASSET_SELECTION_CLASS_NAME: string;
-var assetFileSizeLabel: (bytes: number | undefined) => string;
-var MIN_ASSET_TILE_SIZE: number;
-var EMPTY_ASSET_SELECTION_SET: ReadonlySet<string>;
-var stopAssetInputKeyPropagation: (
-  event: React.SyntheticEvent<HTMLElement>,
-) => void;
+const jsxAssetGroups: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const ASSET_SELECTION_CLASS_NAME: string = "shadow-[inset_0_0_0_2px_var(--t-app-accent)]";
+const assetFileSizeLabel: (bytes: number | undefined) => string = (bytes: number | undefined) =>
+  bytes !== undefined && bytes > 0
+    ? formatInlineBudgetBytes(bytes)
+    : "";
+const MIN_ASSET_TILE_SIZE: number = 60;
+const EMPTY_ASSET_SELECTION_SET: ReadonlySet<string> = new Set();
+function stopAssetInputKeyPropagation(event: React.SyntheticEvent<HTMLElement>): void {
+  if (event.target instanceof HTMLInputElement) {
+    event.stopPropagation();
+  }
+}
 function isReversedLogoAsset(asset: Pick<Application.EditorAsset,"name">): boolean {
   return isReversedAssetName(asset.name);
 }
@@ -1271,25 +1279,3 @@ export {
   stopAssetInputKeyPropagation,
   useAssetGhostSlotHeights,
 };
-export function installEditorAssetGroups(): () => void {
-  return () => {
-    jsxAssetGroups = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    ASSET_SELECTION_CLASS_NAME = "shadow-[inset_0_0_0_2px_var(--t-app-accent)]";
-    assetFileSizeLabel = (bytes: number | undefined) =>
-      bytes !== undefined && bytes > 0
-        ? formatInlineBudgetBytes(bytes)
-        : "";
-    MIN_ASSET_TILE_SIZE = 60;
-    EMPTY_ASSET_SELECTION_SET = new Set();
-    stopAssetInputKeyPropagation = (
-      event: React.SyntheticEvent<HTMLElement>,
-    ): void => {
-      if (event.target instanceof HTMLInputElement) {
-        event.stopPropagation();
-      }
-    };
-  };
-}

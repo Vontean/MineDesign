@@ -26,25 +26,48 @@ import { validateNewFontFamily } from "../model/token-commands";
 import { isColorLiteral, isSafeBoxShadow, MAX_TOKEN_LABEL_LENGTH, normalizeBoxShadow, normalizeColorEditorInput } from "../model/tokens";
 import { toModuleNamespace } from "../module-helpers";
 import { Button } from "../ui/buttons";
-import { Dialog } from "../ui/dialog";
-import { FieldComponents } from "../ui/field";
-import { TextLink } from "../ui/links";
+import { DialogDialogRootTriggerPopupConfig as Dialog } from "@minedesign/cds/dialog/dialog";
+import { designSystemDialogBackdropBlur, designSystemDialogFooterDisabledReasonStack, designSystemDialogRole } from "@minedesign/cds/editor-variants/overlays";
+import { FieldExports as FieldComponents } from "@minedesign/cds/field/field";
+import { TextLink } from "@minedesign/cds/components/text-link";
 import { PropertyNumberInput } from "../ui/number-controls";
-import { CdsRoot } from "../ui/overlays";
+import { CdsRoot } from "@minedesign/cds/theme/root";
+import { designSystemCdsRootVariants } from "@minedesign/cds/editor-variants/root";
 import { ColorTextPropertyRow } from "../ui/property-rows";
 import { Select } from "../ui/select";
-import { TextArea } from "../ui/text-area";
-import { TextInput } from "../ui/text-input";
+import { TextArea } from "@minedesign/cds/components/text-area";
+import { designSystemTextAreaVariants } from "@minedesign/cds/editor-variants/text-area";
+import { TextInput } from "@minedesign/cds/components/text-input";
+import { designSystemTextInputVariants } from "@minedesign/cds/editor-variants/text-input";
 
-var jsxAddTokenDialog: typeof JsxRuntime;
-var NEW_TOKEN_GROUP_SENTINEL: string;
-var TOKEN_LENGTH_VALIDATION_MESSAGES: Record<ScalarTokenKind, string>;
-var PASSWORD_MANAGER_IGNORE_PROPS: Record<string, string>;
-var formatNumberWithUnit: (value: number, unit: string) => string;
-var NUMBER_INPUT_SELECTOR: string;
-var stripAddDialogNamespace: (name: string, namespace: string) => string;
-var ADD_DIALOG_ROW_CLASS_NAME: string;
-var ADD_DIALOG_HELP_CLASS_NAME: string;
+const jsxAddTokenDialog: typeof JsxRuntime = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const NEW_TOKEN_GROUP_SENTINEL: string = "\x00new";
+const TOKEN_LENGTH_VALIDATION_MESSAGES: Record<ScalarTokenKind, string> = {
+  spacing: "Not a length — try 8px or 0.5rem.",
+  radius: "Not a length — try 8px or 0.5rem.",
+  extra: "Not a plain CSS value.",
+};
+const PASSWORD_MANAGER_IGNORE_PROPS: Record<string, string> = {
+  autoComplete: "off",
+  "data-1p-ignore": "true",
+  "data-lpignore": "true",
+  "data-bwignore": "true",
+  "data-form-type": "other",
+};
+const formatNumberWithUnit: (value: number, unit: string) => string = (numberValue: number, unit: string) =>
+  String(Math.round(numberValue * 1e6) / 1e6) + unit;
+const NUMBER_INPUT_SELECTOR: string = '[data-cds="NumberInput"] input';
+const stripAddDialogNamespace: (name: string, namespace: string) => string = (name: string, namespace: string) =>
+  namespace !== "" &&
+  name.startsWith(namespace) &&
+  name.length > namespace.length
+    ? name.slice(namespace.length)
+    : name;
+const ADD_DIALOG_ROW_CLASS_NAME: string = "ds-addd-row grid grid-cols-[var(--pp-label-w)_minmax(0,1fr)] items-center gap-x-sm gap-y-1";
+const ADD_DIALOG_HELP_CLASS_NAME: string = "truncate text-footnote font-normal leading-normal text-muted select-none";
 function addTokenDialogTitle(request: AddTokenRequest): string {
   switch (request.kind) {
     case "color":
@@ -737,7 +760,7 @@ function AddTokenDialog({
         }
         hint={nameError}
       >
-        <TextInput
+        <TextInput {...designSystemTextInputVariants}
           {...PASSWORD_MANAGER_IGNORE_PROPS}
           ref={nameInputRef}
           className={"font-mono"}
@@ -790,7 +813,7 @@ function AddTokenDialog({
             />
           </AddDialogFieldGroup>, isNewGroup ? (
             <AddDialogField label={uiMessage("design-system.addTokenDialog.fieldName", { subject: String(fieldName) })} hint={groupNameValidation}>
-              <TextInput
+              <TextInput {...designSystemTextInputVariants}
                 {...PASSWORD_MANAGER_IGNORE_PROPS}
                 data-field={"fresh"}
                 value={themeId}
@@ -821,6 +844,7 @@ function AddTokenDialog({
           {...PASSWORD_MANAGER_IGNORE_PROPS}
           rows={2}
           autosize={true}
+          {...designSystemTextAreaVariants}
           resize={"none"}
           value={description}
           placeholder={
@@ -1203,7 +1227,7 @@ function AddTokenDialog({
       } else {
         typeFields = (
           <AddDialogField label={uiMessage("design-system.addTokenDialog.value")} hint={colorValidationError}>
-            <TextInput
+            <TextInput {...designSystemTextInputVariants}
               {...PASSWORD_MANAGER_IGNORE_PROPS}
               className={"font-mono"}
               value={tokenValue}
@@ -1238,8 +1262,10 @@ function AddTokenDialog({
   }
   return (
     <div className={"contents"} {...BLOCK_FILE_DROP_HANDLERS}>
-      <CdsRoot density={"compact"} className={"contents"}>
+      <CdsRoot {...designSystemCdsRootVariants} density={"compact"} className={"contents"}>
         <Dialog.Root
+          dismissible={false}
+          role={designSystemDialogRole}
           open={true}
           onOpenChange={(isOpen: boolean) => {
             if (!isOpen) {
@@ -1248,6 +1274,7 @@ function AddTokenDialog({
           }}
         >
           <Dialog.Popup
+            backdropBlur={designSystemDialogBackdropBlur}
             size={"sm"}
             className={"max-w-[22.5rem]"}
             aria-label={addTokenDialogTitle(req)}
@@ -1266,7 +1293,7 @@ function AddTokenDialog({
                 onSubmit={handleSubmit}
                 onKeyDown={handleColorKeyboard}
               >
-                {[dialogError, dialogFooter, <Dialog.Footer align={"end"}>
+                {[dialogError, dialogFooter, <Dialog.Footer align={"end"} disabledReasonStack={designSystemDialogFooterDisabledReasonStack}>
                     {[<Button
                         variant={"ghost"}
                         onClick={onClose}
@@ -1311,37 +1338,3 @@ export {
   validateNewTokenValue,
   validateNewTypeField,
 };
-export function installEditorAddTokenDialog(): () => void {
-  return () => {
-    jsxAddTokenDialog = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    NEW_TOKEN_GROUP_SENTINEL = "\x00new";
-    TOKEN_LENGTH_VALIDATION_MESSAGES = {
-      spacing: "Not a length — try 8px or 0.5rem.",
-      radius: "Not a length — try 8px or 0.5rem.",
-      extra: "Not a plain CSS value.",
-    };
-    PASSWORD_MANAGER_IGNORE_PROPS = {
-      autoComplete: "off",
-      "data-1p-ignore": "true",
-      "data-lpignore": "true",
-      "data-bwignore": "true",
-      "data-form-type": "other",
-    };
-    formatNumberWithUnit = (numberValue: number, unit: string) =>
-      String(Math.round(numberValue * 1e6) / 1e6) + unit;
-    NUMBER_INPUT_SELECTOR = '[data-cds="NumberInput"] input';
-    stripAddDialogNamespace = (name: string, namespace: string) =>
-      namespace !== "" &&
-      name.startsWith(namespace) &&
-      name.length > namespace.length
-        ? name.slice(namespace.length)
-        : name;
-    ADD_DIALOG_ROW_CLASS_NAME =
-      "ds-addd-row grid grid-cols-[var(--pp-label-w)_minmax(0,1fr)] items-center gap-x-sm gap-y-1";
-    ADD_DIALOG_HELP_CLASS_NAME =
-      "truncate text-footnote font-normal leading-normal text-muted select-none";
-  };
-}

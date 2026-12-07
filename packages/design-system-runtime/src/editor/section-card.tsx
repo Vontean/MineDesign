@@ -10,16 +10,23 @@ import { COMMENT_TARGET_PROPS, UNCOMMENTABLE_PROPS } from "./comment-anchors";
 import { EMPTY_DOC_LINKS } from "./document-sections";
 import { EditableName } from "./editable-name";
 import { toModuleNamespace } from "../module-helpers";
-import { DisabledReasonTooltip } from "../ui/avatars";
+import { DisabledReasonTooltip } from "@minedesign/cds/tooltip/tooltip";
+import { designSystemDisabledReasonWrapperClassName, designSystemTooltipVariants } from "@minedesign/cds/editor-variants/tooltip";
 import { Button } from "../ui/buttons";
 import { Collapsible } from "../ui/disclosure";
 import { joinClassNames } from "../ui/property-icons";
 import { PropertySectionHeader } from "../ui/property-row";
 
-var reactSectionCollapse: typeof import("react");
-var jsxSectionCard: typeof import("react/jsx-runtime");
-var SECTION_CARD_CLASS_NAME: string;
-var SECTION_HEAD_INTERACTIVE_SELECTOR: string;
+const reactSectionCollapse: typeof import("react") = toModuleNamespace(
+  loadReactNamespace(),
+  1,
+);
+const jsxSectionCard: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const SECTION_CARD_CLASS_NAME: string = "ds-sec relative flex min-w-0 flex-col overflow-clip rounded-card bg-surface-1 shadow-card-ring";
+const SECTION_HEAD_INTERACTIVE_SELECTOR: string = 'button,input,textarea,select,label,a,[role="button"],[role="radio"],[role="switch"],[role="checkbox"],[role="slider"],[role="menuitem"],[contenteditable="true"]';
 function restoreFocusAfterRemoval(
   element: HTMLElement,
   force: boolean = false,
@@ -186,6 +193,8 @@ function RemoveSectionButton({
   let value = why !== undefined || onRemove === undefined;
   return (
     <DisabledReasonTooltip
+      {...designSystemTooltipVariants}
+      wrapperClassName={designSystemDisabledReasonWrapperClassName}
       reason={value ? (why ?? uiMessage("design-system.sectionCard.readOnly")) : undefined}
     >
       <Button
@@ -354,19 +363,3 @@ export {
   SectionCard,
   SectionCollapseButton,
 };
-export function installEditorSectionCard(): () => void {
-  return () => {
-    reactSectionCollapse = toModuleNamespace(
-      loadReactNamespace(),
-      1,
-    );
-    jsxSectionCard = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    SECTION_CARD_CLASS_NAME =
-      "ds-sec relative flex min-w-0 flex-col overflow-clip rounded-card bg-surface-1 shadow-card-ring";
-    SECTION_HEAD_INTERACTIVE_SELECTOR =
-      'button,input,textarea,select,label,a,[role="button"],[role="radio"],[role="switch"],[role="checkbox"],[role="slider"],[role="menuitem"],[contenteditable="true"]';
-  };
-}

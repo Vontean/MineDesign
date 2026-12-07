@@ -3,12 +3,13 @@ import {
   type Dynamic,
 } from "../runtime-types";
 
-var issuedUntrustedMarkers: Dynamic;
-var MAX_UNTRUSTED_MARKER_HISTORY: Dynamic;
-var UNTRUSTED_FENCE_SEPARATOR: Dynamic;
-var UNTRUSTED_MARKER_WORD_PATTERN: Dynamic;
-var MAX_UNTRUSTED_SANITIZE_PASSES: Dynamic;
-var UNTRUSTED_REMOVED_PLACEHOLDER: Dynamic;
+const issuedUntrustedMarkers: Dynamic = [];
+const MAX_UNTRUSTED_MARKER_HISTORY: Dynamic = 2e3;
+const UNTRUSTED_FENCE_SEPARATOR: Dynamic = "\u200B";
+const UNTRUSTED_MARKER_WORD_PATTERN: Dynamic =
+  /end[\s\-_]*untrusted(?:[\s\-_]*data)?|untrusted[\s\-_]*data/gi;
+const MAX_UNTRUSTED_SANITIZE_PASSES: Dynamic = 64;
+const UNTRUSTED_REMOVED_PLACEHOLDER: Dynamic = "[removed]";
 function createUntrustedMarker(): Dynamic {
   let value: Dynamic = new Uint8Array(16);
   crypto.getRandomValues(value);
@@ -21,7 +22,7 @@ function createUntrustedMarker(): Dynamic {
     issuedUntrustedMarkers.shift();
   return marker;
 }
-function sanitizeUntrustedText(text?: Dynamic): Dynamic {
+function sanitizeUntrustedText(text: string): Dynamic {
   let sanitized: Dynamic = String(text).replace(/\p{Cf}/gu, "");
   for (let index: Dynamic = 0; ; index++) {
     if (index >= MAX_UNTRUSTED_SANITIZE_PASSES)
@@ -51,7 +52,7 @@ function fenceUntrustedContent(
     )
     .replace(
       /<{2,}|>{2,}/g,
-      (text?: Dynamic): Dynamic =>
+      (text: string): Dynamic =>
         text.split("").join(UNTRUSTED_FENCE_SEPARATOR),
     );
   return (
@@ -79,14 +80,3 @@ export {
   UNTRUSTED_MARKER_WORD_PATTERN,
   UNTRUSTED_REMOVED_PLACEHOLDER,
 };
-export function installFastEditUntrustedContent(): () => void {
-  return () => {
-    issuedUntrustedMarkers = [];
-    MAX_UNTRUSTED_MARKER_HISTORY = 2e3;
-    UNTRUSTED_FENCE_SEPARATOR = "\u200B";
-    UNTRUSTED_MARKER_WORD_PATTERN =
-      /end[\s\-_]*untrusted(?:[\s\-_]*data)?|untrusted[\s\-_]*data/gi;
-    MAX_UNTRUSTED_SANITIZE_PASSES = 64;
-    UNTRUSTED_REMOVED_PLACEHOLDER = "[removed]";
-  };
-}

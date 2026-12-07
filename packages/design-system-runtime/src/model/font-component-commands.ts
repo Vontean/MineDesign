@@ -140,6 +140,3 @@ export {
   removeMissingFontReferences,
   setComponentGuidelines,
 };
-export function installModelFontComponentCommands(): () => void {
-  return () => {};
-}

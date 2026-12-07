@@ -274,6 +274,8 @@ export default {
     }
     await editor.getByTestId('ds-asset-lb-lottie-toggle').click();
     await editor.getByTestId('ds-asset-lb-lottie-toggle').click();
+    // 播放到哪一帧取决于两次点击的间隔：暂停后把进度定到固定帧，截图才确定
+    await editor.getByTestId('ds-asset-lb-lottie-scrub').fill('30');
     await session.shot('lightbox-lottie');
     await session.page.keyboard.press('Escape');
     await editor.getByTestId('ds-asset-lightbox').waitFor({ state: 'detached' });

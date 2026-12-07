@@ -1508,6 +1508,3 @@ function createDesignSystemFilesDocument(
 export {
   createDesignSystemFilesDocument,
 };
-export function installFilesDesignSystemDocument(): () => void {
-  return () => {};
-}

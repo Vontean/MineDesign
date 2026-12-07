@@ -64,6 +64,3 @@ export {
   DesignDocumentRoot,
   initializeDesignKeyboardBindings,
 };
-export function installApplicationDocumentRoot(): () => void {
-  return () => {};
-}

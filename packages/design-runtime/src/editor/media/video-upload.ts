@@ -5,14 +5,28 @@ import {
 } from "../../runtime-types";
 import { getAssetsCapability, isBlobAssetUrl, normalizeUploadedAsset } from "../../platform/image-upload";
 
-var allowedVideoMimeTypes: Dynamic;
-var maxVideoBytes: Dynamic;
-var quicktimeMimeType: Dynamic;
-var acceptedVideoTypes: Dynamic;
-var darkFrameLuminanceThreshold: Dynamic;
-var videoReactProps: Dynamic;
-var videoHtmlAttributes: Dynamic;
-var escapeHtmlAttribute: Dynamic;
+const allowedVideoMimeTypes: Dynamic = ["video/mp4", "video/webm"];
+const maxVideoBytes: Dynamic = 20 * 1024 * 1024;
+const quicktimeMimeType: Dynamic = "video/quicktime";
+const acceptedVideoTypes: Dynamic = "video/mp4,video/webm,video/quicktime,.mov";
+const darkFrameLuminanceThreshold: Dynamic = 8;
+const videoReactProps: Dynamic = {
+  autoPlay: true,
+  loop: true,
+  muted: true,
+  playsInline: true,
+};
+const videoHtmlAttributes: Dynamic = {
+  autoplay: "autoplay",
+  loop: "loop",
+  muted: "muted",
+  playsinline: "playsinline",
+};
+const escapeHtmlAttribute: Dynamic = (text: string): Dynamic =>
+  text
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/</g, "&lt;");
 function videoMimeType(file?: Dynamic): Dynamic {
   let declaredType: Dynamic = (file.type.split(";")[0] ?? "").trim().toLowerCase();
   return declaredType === "" && /\.mov$/i.test(file.name ?? "")
@@ -43,7 +57,7 @@ async function sniffQuicktimeFormat(file?: Dynamic): Promise<Dynamic> {
     : null;
 }
 async function normalizeQuicktimeUpload(
-  file?: Dynamic,
+  file?: string,
   timeoutMs: Dynamic = 8e3,
 ): Promise<Dynamic> {
   if (videoMimeType(file) !== quicktimeMimeType)
@@ -74,7 +88,7 @@ async function normalizeQuicktimeUpload(
   }
 }
 function withVideoProbe(
-  file?: Dynamic,
+  file?: string,
   timeoutMs?: Dynamic,
   inspect?: Dynamic,
   seekTime?: Dynamic,
@@ -145,7 +159,7 @@ function videoMetadata(video?: Dynamic): Dynamic {
       }
     : "unplayable";
 }
-function probeVideoFile(file?: Dynamic, timeoutMs: Dynamic = 6e3): Dynamic {
+function probeVideoFile(file?: string, timeoutMs: Dynamic = 6e3): Dynamic {
   return withVideoProbe(file, timeoutMs, videoMetadata);
 }
 function videoFrameLuminance(video?: Dynamic): Dynamic {
@@ -213,7 +227,7 @@ function captureVideoPoster(file?: Dynamic, posterOptions: Dynamic = {}): Dynami
   );
 }
 async function uploadVideo(
-  file?: Dynamic,
+  file?: string,
   uploadOptions: Dynamic = {},
 ): Promise<Dynamic> {
   let refused: Dynamic = (reason?: Dynamic): Dynamic => ({
@@ -319,30 +333,3 @@ export {
   videoUploadRefusal,
   withVideoProbe,
 };
-export function installEditorMediaVideoUpload(): () => void {
-  return () => {
-    allowedVideoMimeTypes = ["video/mp4", "video/webm"];
-    maxVideoBytes = 20 * 1024 * 1024;
-    quicktimeMimeType = "video/quicktime";
-    acceptedVideoTypes =
-      "video/mp4,video/webm,video/quicktime,.mov";
-    darkFrameLuminanceThreshold = 8;
-    videoReactProps = {
-      autoPlay: true,
-      loop: true,
-      muted: true,
-      playsInline: true,
-    };
-    videoHtmlAttributes = {
-      autoplay: "autoplay",
-      loop: "loop",
-      muted: "muted",
-      playsinline: "playsinline",
-    };
-    escapeHtmlAttribute = (text?: Dynamic): Dynamic =>
-      text
-        .replace(/&/g, "&amp;")
-        .replace(/"/g, "&quot;")
-        .replace(/</g, "&lt;");
-  };
-}

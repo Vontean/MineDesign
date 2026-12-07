@@ -202,7 +202,7 @@ function stripDelimitedText(
   }
   return stripped + text.slice(position);
 }
-function decodePercentEncodedBytes(text?: Dynamic): Dynamic {
+function decodePercentEncodedBytes(text: string): Dynamic {
   let bytes: Dynamic = new TextEncoder().encode(text);
   if (!text.includes("%")) return bytes;
   let hexDigitValue: Dynamic = (code?: Dynamic): Dynamic =>
@@ -337,7 +337,7 @@ function chargeEmbeddedImageBudget(
     uniqueTexts: Dynamic = [
       ...new Set(
         decodedTexts.map(
-          (text?: Dynamic): Dynamic => text.replace(/\u0000/g, ""),
+          (text: string): Dynamic => text.replace(/\u0000/g, ""),
         ),
       ),
     ];
@@ -345,7 +345,7 @@ function chargeEmbeddedImageBudget(
     pixelCount === undefined &&
     fontSize === undefined &&
     uniqueTexts.some(
-      (text?: Dynamic): Dynamic =>
+      (text: string): Dynamic =>
         ClipboardImageValidationCharsetPattern.test(text),
     )
   )
@@ -354,7 +354,7 @@ function chargeEmbeddedImageBudget(
     return (
       pixelCount !== undefined &&
       !uniqueTexts.some(
-        (text?: Dynamic): Dynamic =>
+        (text: string): Dynamic =>
           ClipboardImageValidationPattern.test(text) ||
           ClipboardImageValidationPattern.test(decodeCssTextEscapes(text)),
       )
@@ -362,7 +362,7 @@ function chargeEmbeddedImageBudget(
   if (
     checkNestedContent &&
     !uniqueTexts.every(
-      (text?: Dynamic): Dynamic =>
+      (text: string): Dynamic =>
         validateEmbeddedCssAssets(text, budget, depth + 1),
     )
   )
@@ -537,7 +537,7 @@ function validateSvgDocument(
       !ClipboardImageValidationSubscribers.has(svgDocument.doctype.publicId))
   )
     return false;
-  let hasNoProcessingInstructions: Dynamic = (node?: Dynamic): Dynamic => {
+  let hasNoProcessingInstructions: Dynamic = (node: Node): Dynamic => {
     for (
       let firstChild: Dynamic = node.firstChild;
       firstChild;

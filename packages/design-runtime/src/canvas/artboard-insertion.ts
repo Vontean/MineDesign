@@ -3,7 +3,7 @@ import { positionPastedHtml } from "../editor/clipboard/html-placement";
 import { containsFlowPastedElements, emptyArtboardDropTarget, pasteParentTarget, wrapInlinePastedHtml } from "../editor/insert/drop-targets";
 import { defaultInsertionPoint, insertHtmlIntoModel, insertionPointForSelection, sameInsertionPoint } from "../editor/insert/targets";
 import { SelectionActionsHelmetScHelmetPattern } from "../editor/selection/actions";
-import { placeElementAtMeasuredPoint, requestInsertionContainerTransform } from "../geometry/insertion-transform";
+import { placeElementAtMeasuredPoint, requestInsertionContainerTransform } from "../editor/insert/insertion-transform";
 import { createPreviewHandle } from "../preview/evaluation";
 import { reactCanvasShape } from "./shape";
 

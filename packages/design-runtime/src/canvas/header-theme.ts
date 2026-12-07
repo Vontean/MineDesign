@@ -5,10 +5,20 @@ import {
 import { normalizeCssColor } from "../design-system/type-declarations";
 import { contrastRatio, parseRgbaColor } from "../editor/color/contrast";
 
-var quickActionImagePreviewMaxBytes: Dynamic;
-var defaultDarkHeaderColor: Dynamic;
-var defaultLightHeaderColor: Dynamic;
-var opaqueHeaderColorPattern: Dynamic;
+const quickActionImagePreviewMaxBytes: Dynamic = 256 * 1024;
+const defaultDarkHeaderColor: Dynamic = {
+  r: 20 / 255,
+  g: 20 / 255,
+  b: 19 / 255,
+  a: 1,
+};
+const defaultLightHeaderColor: Dynamic = {
+  r: 1,
+  g: 1,
+  b: 1,
+  a: 1,
+};
+const opaqueHeaderColorPattern: Dynamic = /^#[0-9a-f]{6}$/;
 var headerColorCanvasContext: Dynamic;
 function parseHeaderCssColor(color?: Dynamic): Dynamic {
   if (color.length > 64 || /currentcolor/i.test(color)) return;
@@ -67,21 +77,3 @@ export {
   parseHeaderCssColor,
   quickActionImagePreviewMaxBytes,
 };
-export function installCanvasHeaderTheme(): () => void {
-  return () => {
-    quickActionImagePreviewMaxBytes = 256 * 1024;
-    defaultDarkHeaderColor = {
-      r: 20 / 255,
-      g: 20 / 255,
-      b: 19 / 255,
-      a: 1,
-    };
-    defaultLightHeaderColor = {
-      r: 1,
-      g: 1,
-      b: 1,
-      a: 1,
-    };
-    opaqueHeaderColorPattern = /^#[0-9a-f]{6}$/;
-  };
-}

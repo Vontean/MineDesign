@@ -7,8 +7,8 @@ import {
 import { beginArtboardResize } from "./artboard-resize";
 import { CanvasPanZoomRound, CanvasPanZoomScrollTop, reactCanvasPanZoom } from "./pan-zoom";
 import { useViewportStore, ViewportScale } from "./viewport-store";
-import { SelectionRing } from "../cds/components/selection-ring";
-import { Icon } from "../cds/components/icon";
+import { SelectionRing } from "@minedesign/cds/components/selection-ring";
+import { Icon } from "@minedesign/cds/components/icon";
 import { load_react_jsx_runtime } from "../dependencies";
 import { joinClassNames } from "../editor/chrome/overlay-state";
 import { showEditorToast } from "../editor/chrome/pending-toasts";
@@ -138,7 +138,7 @@ function CanvasNote({
       });
     },
     setNoteElement: Dynamic = (0, reactCanvasPanZoom.useCallback)(
-      (element?: Dynamic): Dynamic => (
+      (element: Element): Dynamic => (
         (noteRef.current = element),
         isTitle ? viewportStore.stamp(element) : undefined
       ),

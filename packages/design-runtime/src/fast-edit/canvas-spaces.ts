@@ -4,8 +4,8 @@ import {
 } from "../runtime-types";
 import { ARTBOARD_PLACEMENT_GAP, artboardRectanglesOverlap, FAST_EDIT_ARTBOARD_ID_PATTERN } from "./artboard-operations";
 
-var MAX_SUGGESTED_CANVAS_SPOTS: Dynamic;
-var MAX_CANVAS_SPOT_SEARCH_ATTEMPTS: Dynamic;
+const MAX_SUGGESTED_CANVAS_SPOTS: Dynamic = 6;
+const MAX_CANVAS_SPOT_SEARCH_ATTEMPTS: Dynamic = 64;
 function groupArtboardsIntoRows(boards?: Dynamic): Dynamic {
   let rows: Dynamic = [];
   for (let value of [...boards].sort(
@@ -112,9 +112,3 @@ export {
   MAX_CANVAS_SPOT_SEARCH_ATTEMPTS,
   MAX_SUGGESTED_CANVAS_SPOTS,
 };
-export function installFastEditCanvasSpaces(): () => void {
-  return () => {
-    MAX_SUGGESTED_CANVAS_SPOTS = 6;
-    MAX_CANVAS_SPOT_SEARCH_ATTEMPTS = 64;
-  };
-}

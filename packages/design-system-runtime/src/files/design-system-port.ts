@@ -9,14 +9,25 @@ import { lazyFileReadMode, updateLazyReadListing } from "./lazy-reads";
 import { FILE_BINARY_MIME_TYPES, filePublishRejection } from "./paths";
 import { assetKindForPath, canUseHeldFilePointer, filePointer, isHeldFilePointer, isTextFilePath } from "../model/file-policy";
 
-var DAMAGED_FILE_REPLACEMENT_CHARACTER: string;
-var isBinaryProjectFilePath: (path: string) => boolean;
-var isDownloadOnlyPublishInput: (input: Model.FilePublishInput) => boolean;
-var fileMayStayByReference: (
+const DAMAGED_FILE_REPLACEMENT_CHARACTER: string = String.fromCharCode(65533);
+const isBinaryProjectFilePath: (path: string) => boolean = (portInputS) => {
+  let value = relativeProjectFilePath(portInputS);
+  return value !== undefined && !isTextFilePath(value);
+};
+const isDownloadOnlyPublishInput: (input: Model.FilePublishInput) => boolean = (portInputT) =>
+  portInputT !== null &&
+  typeof portInputT === "object" &&
+  !(portInputT instanceof Blob) &&
+  FILE_BINARY_MIME_TYPES.has(portInputT.contentType ?? "");
+const fileMayStayByReference: (
   path: string,
   relative: string,
   lazy?: Files.LazyReadState,
-) => boolean;
+) => boolean = (portInputU, portOptionsH, portValueK) =>
+  canUseHeldFilePointer(portOptionsH) &&
+  (portValueK === undefined
+    ? assetKindForPath(portOptionsH) !== "video"
+    : lazyFileReadMode(portValueK, portInputU) === "held");
 function createDesignSystemFilesPort(
   port: Model.BrowserFilesPort,
   portOptions: Migration.DesignSystemPortOptions = {},
@@ -131,7 +142,7 @@ function createDesignSystemFilesPort(
       if (value === "untyped") {
         return (
           explainUnpublishableFile(
-            relativeProjectFilePath(portInputB),
+            relativeProjectFilePath(portInputB)!,
             portOptionsB as string,
           ) ?? {
             why: "files of this kind cannot be saved here. Use another format",
@@ -198,7 +209,7 @@ function createDesignSystemFilesPort(
         let portValueC = await port.readBytes(portInputF),
           portStateA =
             publishableFileMimeType(
-              relativeProjectFilePath(portInputF),
+              relativeProjectFilePath(portInputF)!,
             ) ?? "application/octet-stream",
           portResult = bytesToFileDataUri(portValueC.bytes, portStateA);
         try {
@@ -411,22 +422,3 @@ export {
   isBinaryProjectFilePath,
   isDownloadOnlyPublishInput,
 };
-export function installFilesDesignSystemPort(): () => void {
-  return () => {
-    DAMAGED_FILE_REPLACEMENT_CHARACTER = String.fromCharCode(65533);
-    isBinaryProjectFilePath = (portInputS) => {
-      let value = relativeProjectFilePath(portInputS);
-      return value !== undefined && !isTextFilePath(value);
-    };
-    isDownloadOnlyPublishInput = (portInputT) =>
-      portInputT !== null &&
-      typeof portInputT === "object" &&
-      !(portInputT instanceof Blob) &&
-      FILE_BINARY_MIME_TYPES.has(portInputT.contentType ?? "");
-    fileMayStayByReference = (portInputU, portOptionsH, portValueK) =>
-      canUseHeldFilePointer(portOptionsH) &&
-      (portValueK === undefined
-        ? assetKindForPath(portOptionsH) !== "video"
-        : lazyFileReadMode(portValueK, portInputU) === "held");
-  };
-}

@@ -1,12 +1,8 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
-import { Button, Button as Button_r } from "../../cds/button/button";
-import { cn } from "../../cds/theme/class-names";
-import { load_react } from "../../dependencies";
+import type * as React from "react";
+import { Button, Button as Button_r } from "@minedesign/cds/button/button";
+import { cn } from "@minedesign/cds/theme/class-names";
 import { parseEqualGridColumns, serializeEqualGridColumns } from "../css/grid";
 import { parseCssTransform, serializeCssTransform } from "../css/transforms";
 import { parseCssNumber } from "../css/values";
@@ -19,10 +15,44 @@ import { PropertyRow } from "./row";
 import { PropertySection } from "./section";
 import { PropertiesSizingRowLeftHcenterRightConfig } from "./sizing-row";
 import { PropertyOptionIcon } from "./tool-options";
-import { tableColumnsIcon, tableRowsIcon } from "./tooltip";
-import { toModuleNamespace } from "../../module-helpers";
+import { tableColumnsIcon, tableRowsIcon, type PropertiesTooltipIcon } from "./tooltip";
+import type { PropertyActionItem } from "./primitives";
 
-var reactPropertiesLayoutSection: Dynamic;
+/** 布局面板读取的一行样式属性。 */
+export interface LayoutStyleRow {
+  prop: string;
+  value?: string | null;
+  fallback?: string | null;
+  mixed?: boolean;
+  disabled?: boolean;
+  inheritedFrom?: string;
+  spec?: {
+    editor?: string;
+    optionLabels?: Record<string, string>;
+    longTail?: boolean;
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+}
+
+/** 一条待提交的样式属性。 */
+export interface LayoutCommit {
+  prop: string;
+  value: unknown;
+}
+
+interface LayoutSectionProps {
+  rows: readonly LayoutStyleRow[];
+  parentDisplay?: string;
+  display?: string;
+  multi?: boolean;
+  standaloneTranslate?: boolean;
+  disabledAll?: boolean;
+  disabledWhy?: string;
+  noMargins?: string;
+  onCommitMany(commits: LayoutCommit[]): void;
+}
+
 function LayoutSection({
   rows: rows,
   parentDisplay: parentDisplay,
@@ -33,13 +63,13 @@ function LayoutSection({
   disabledWhy: disabledWhy,
   noMargins: noMargins,
   onCommitMany: onCommitMany,
-}: Dynamic): Dynamic {
+}: LayoutSectionProps): React.ReactNode {
   useUiLocale();
-  let entries: Dynamic = new Map(
-      rows.map((row?: Dynamic): Dynamic => [row.prop, row]),
+  let entries: Map<string, LayoutStyleRow> = new Map(
+      rows.map((row) => [row.prop, row]),
     ),
-    readRowValue: Dynamic = (prop?: Dynamic, defaultValue: Dynamic = ""): Dynamic => {
-      let rowEntry: Dynamic = entries.get(prop);
+    readRowValue = (prop: string, defaultValue = ""): string => {
+      let rowEntry = entries.get(prop);
       return (
         (rowEntry && !rowEntry.mixed ? (rowEntry.value ?? "") : "") ||
         rowEntry?.fallback ||
@@ -48,47 +78,47 @@ function LayoutSection({
         .trim()
         .toLowerCase();
     },
-    positionEntry: Dynamic = entries.get("position"),
-    positionValue: Dynamic =
+    positionEntry = entries.get("position"),
+    positionValue: string =
       (multi
         ? (positionEntry && !positionEntry.mixed ? (positionEntry.value ?? "") : "")
             .trim()
             .toLowerCase()
         : readRowValue("position")) || "static",
-    isAbsolute: Dynamic = positionValue === "absolute" || positionValue === "fixed",
-    parentDisplayText: Dynamic = (parentDisplay ?? "").toLowerCase(),
-    isPlacedByParent: Dynamic =
+    isAbsolute: boolean = positionValue === "absolute" || positionValue === "fixed",
+    parentDisplayText: string = (parentDisplay ?? "").toLowerCase(),
+    isPlacedByParent: boolean =
       parentDisplay === undefined ||
       parentDisplayText.includes("flex") ||
       parentDisplayText.includes("grid"),
-    hasPartialSize: Dynamic = (sizeEntry?: Dynamic): Dynamic => {
+    hasPartialSize = (sizeEntry?: LayoutStyleRow): boolean => {
       if (!sizeEntry || !PropertiesInheritedFieldValueAlias(sizeEntry))
         return false;
-      let parsedSize: Dynamic = parseCssNumber(
+      let parsedSize = parseCssNumber(
         (sizeEntry.value ?? "").trim(),
       );
       return (
         parsedSize != null && !(parsedSize.unit === "%" && parsedSize.value >= 100)
       );
     },
-    hasFixedWidth: Dynamic = hasPartialSize(entries.get("width")),
-    hasFixedHeight: Dynamic = hasPartialSize(entries.get("height")),
-    isPositionMixed: Dynamic = !!entries.get("position")?.mixed,
-    isTransformMixed: Dynamic = !!entries.get("transform")?.mixed,
-    displayText: Dynamic = (
+    hasFixedWidth: boolean = hasPartialSize(entries.get("width")),
+    hasFixedHeight: boolean = hasPartialSize(entries.get("height")),
+    isPositionMixed: boolean = !!entries.get("position")?.mixed,
+    isTransformMixed: boolean = !!entries.get("transform")?.mixed,
+    displayText: string = (
       readRowValue("display", "") ||
       (display ?? "")
     ).toLowerCase(),
-    isBlockLevel: Dynamic =
+    isBlockLevel: boolean =
       /^(block|flex|grid|flow-root|table|list-item)(\s|$)/.test(displayText),
-    canAlignWithMargins: Dynamic = !multi && !isPlacedByParent && hasFixedWidth && isBlockLevel,
-    isAlignBlocked: Dynamic =
-      disabledAll || isPositionMixed || isTransformMixed || !!standaloneTranslate,
-    canAlignHorizontally: Dynamic = !isAlignBlocked && (isAbsolute || (canAlignWithMargins && !noMargins)),
-    canAlignVertically: Dynamic = !isAlignBlocked && isAbsolute,
-    canCenterHorizontally: Dynamic = canAlignHorizontally && hasFixedWidth && !noMargins,
-    canCenterVertically: Dynamic = canAlignVertically && hasFixedHeight && !noMargins,
-    disabledReason: Dynamic = disabledAll
+    canAlignWithMargins: boolean = !multi && !isPlacedByParent && hasFixedWidth && isBlockLevel,
+    isAlignBlocked: boolean =
+      !!disabledAll || isPositionMixed || isTransformMixed || !!standaloneTranslate,
+    canAlignHorizontally: boolean = !isAlignBlocked && (isAbsolute || (canAlignWithMargins && !noMargins)),
+    canAlignVertically: boolean = !isAlignBlocked && isAbsolute,
+    canCenterHorizontally: boolean = canAlignHorizontally && hasFixedWidth && !noMargins,
+    canCenterVertically: boolean = canAlignVertically && hasFixedHeight && !noMargins,
+    disabledReason: string | undefined = disabledAll
       ? (disabledWhy ?? "Read-only selection")
       : noMargins && !isAbsolute
         ? noMargins
@@ -107,20 +137,20 @@ function LayoutSection({
                     : !isAbsolute && !hasFixedWidth
                       ? uiMessage("inspector.layoutSection.giveItAFixedWidth")
                       : undefined,
-    resetTranslateEdits: Dynamic = (
-      axis?: Dynamic,
-      force: Dynamic = false,
-    ): Dynamic => {
+    resetTranslateEdits = (
+      axis: string,
+      force: boolean = false,
+    ): LayoutCommit[] => {
       if (!isAbsolute && !force) return [];
-      let transformEntry: Dynamic = entries.get("transform");
+      let transformEntry = entries.get("transform");
       if (
         !PropertiesInheritedFieldValueAlias(transformEntry) ||
-        transformEntry.mixed
+        transformEntry!.mixed
       )
         return [];
-      let parsedTransform: Dynamic = parseCssTransform(transformEntry.value);
+      let parsedTransform = parseCssTransform(transformEntry!.value as string);
       if (!parsedTransform || parsedTransform[axis].value === 0) return [];
-      let serializedTransform: Dynamic = serializeCssTransform({
+      let serializedTransform: string = serializeCssTransform({
         ...parsedTransform,
         [axis]: {
           value: 0,
@@ -134,10 +164,10 @@ function LayoutSection({
         },
       ];
     },
-    resetTranslateX: Dynamic = resetTranslateEdits("x"),
-    resetTranslateY: Dynamic = resetTranslateEdits("y"),
-    isRelative: Dynamic = positionValue === "relative",
-    setOffsetEdit: Dynamic = (prop?: Dynamic, newValue?: Dynamic): Dynamic =>
+    resetTranslateX: LayoutCommit[] = resetTranslateEdits("x"),
+    resetTranslateY: LayoutCommit[] = resetTranslateEdits("y"),
+    isRelative: boolean = positionValue === "relative",
+    setOffsetEdit = (prop: string, newValue: unknown): LayoutCommit[] =>
       noMargins && prop.startsWith("margin-")
         ? []
         : isAbsolute ||
@@ -152,13 +182,13 @@ function LayoutSection({
               },
             ]
           : [],
-    inFlowResetEdits: Dynamic = [
+    inFlowResetEdits: LayoutCommit[] = [
       ...(isRelative
         ? [...setOffsetEdit("left", "0px"), ...setOffsetEdit("right", "auto")]
         : []),
       ...resetTranslateEdits("x", true),
     ],
-    horizontalEdits: Dynamic = isAbsolute
+    horizontalEdits: Record<string, LayoutCommit[]> = isAbsolute
       ? {
           left: [
             {
@@ -235,7 +265,7 @@ function LayoutSection({
             ...inFlowResetEdits,
           ],
         },
-    verticalEdits: Dynamic = {
+    verticalEdits: Record<string, LayoutCommit[]> = {
       top: [
         {
           prop: "top",
@@ -276,10 +306,10 @@ function LayoutSection({
         ...resetTranslateY,
       ],
     },
-    isSameLength: Dynamic = (first?: Dynamic, second?: Dynamic): Dynamic => {
+    isSameLength = (first?: string | null, second?: unknown): boolean => {
       if (first === second) return true;
-      let parsedFirst: Dynamic = parseCssNumber(first),
-        parsedSecond: Dynamic = parseCssNumber(second);
+      let parsedFirst = parseCssNumber(first as string),
+        parsedSecond = parseCssNumber(second as string);
       return (
         !!parsedFirst &&
         !!parsedSecond &&
@@ -288,20 +318,20 @@ function LayoutSection({
           (parsedFirst.unit || "px") === (parsedSecond.unit || "px"))
       );
     },
-    filterChangedEdits: Dynamic = (edits?: Dynamic): Dynamic =>
-      edits.filter((edit?: Dynamic): Dynamic => {
-        let rowEntry: Dynamic = entries.get(edit.prop);
+    filterChangedEdits = (edits: LayoutCommit[]): LayoutCommit[] =>
+      edits.filter((edit) => {
+        let rowEntry = entries.get(edit.prop);
         if (rowEntry?.mixed) return true;
-        let currentValue: Dynamic = (rowEntry?.value ?? "").trim();
+        let currentValue: string = (rowEntry?.value ?? "").trim();
         if (edit.value == null) return currentValue !== "";
-        let effectiveValue: Dynamic =
+        let effectiveValue: string =
           currentValue ||
           (!multi && !isAbsolute && !isRelative
             ? (rowEntry?.fallback ?? "").trim()
             : "");
         return !isSameLength(effectiveValue, edit.value);
       }),
-    alignDisabledReason: Dynamic = (alignKey?: Dynamic): Dynamic =>
+    alignDisabledReason = (alignKey?: string): string =>
       disabledReason ??
       ((alignKey === "hcenter" || alignKey === "vcenter") && noMargins
         ? noMargins
@@ -319,7 +349,7 @@ function LayoutSection({
                 !isAbsolute
               ? uiMessage("inspector.layoutSection.positionItFirstAbsoluteOr")
               : ""),
-    alignActions: Dynamic = [
+    alignActions = [
       {
         key: "left",
         get label() { return uiMessage("inspector.layoutSection.alignLeft"); },
@@ -376,7 +406,7 @@ function LayoutSection({
         )}
       >
         {alignActions.map(
-          (action?: Dynamic): Dynamic =>
+          (action) =>
             (() => {
               const _Component = Button;
               const _props = {
@@ -388,8 +418,8 @@ function LayoutSection({
                 get disabledReason() { return ((action.label) + (" \u2014 ")) + (alignDisabledReason(action.key)); },
                 disabled: !action.on,
                 "data-testid": `dc-align-${action.key}`,
-                onClick: (): Dynamic => {
-                  let pendingEdits: Dynamic = filterChangedEdits(action.edits);
+                onClick: (): void => {
+                  let pendingEdits = filterChangedEdits(action.edits);
                   pendingEdits.length > 0 && onCommitMany(pendingEdits);
                 },
               } as const;
@@ -401,13 +431,18 @@ function LayoutSection({
     </PropertyRow>
   );
 }
+interface PropertyFlexWrapProps {
+  wrap: LayoutStyleRow;
+  onCommitMany(commits: LayoutCommit[]): void;
+}
+
 function PropertyFlexWrap({
   wrap: wrap,
   onCommitMany: onCommitMany,
-}: Dynamic): Dynamic {
+}: PropertyFlexWrapProps) {
   useUiLocale();
-  let wrapField: Dynamic = inheritedFieldForEdit(wrap),
-    isWrapping: Dynamic = (
+  let wrapField = inheritedFieldForEdit(wrap) as LayoutStyleRow,
+    isWrapping: boolean = (
       (wrapField.mixed ? "" : (wrapField.value ?? "")) ||
       wrapField.fallback ||
       "nowrap"
@@ -415,7 +450,7 @@ function PropertyFlexWrap({
       .trim()
       .toLowerCase()
       .startsWith("wrap"),
-    hasOwnWrapValue: Dynamic = PropertiesInheritedFieldValueAlias(wrapField);
+    hasOwnWrapValue: boolean = PropertiesInheritedFieldValueAlias(wrapField);
   return (
     <Button_r
       variant={"ghost"}
@@ -430,7 +465,7 @@ function PropertyFlexWrap({
       className={"shrink-0"}
       disabled={wrapField.disabled}
       data-testid={"dc-wrap-toggle"}
-      onClick={(): Dynamic =>
+      onClick={() =>
         onCommitMany([
           {
             prop: "flex-wrap",
@@ -441,33 +476,40 @@ function PropertyFlexWrap({
     />
   );
 }
+interface PropertyGridTracksProps {
+  cols: LayoutStyleRow;
+  rows: LayoutStyleRow;
+  renderRows(rows: readonly LayoutStyleRow[]): React.ReactNode;
+  onCommitMany(commits: LayoutCommit[]): void;
+}
+
 function PropertyGridTracks({
   cols: cols,
   rows: rows,
   renderRows: renderRows,
   onCommitMany: onCommitMany,
-}: Dynamic): Dynamic {
+}: PropertyGridTracksProps) {
   useUiLocale();
-  let isEqualGridField: Dynamic = (field?: Dynamic): Dynamic =>
+  let isEqualGridField = (field: LayoutStyleRow): boolean =>
     !field.mixed &&
     (!(field.value ?? "").trim() ||
-      parseEqualGridColumns(field.value) != null);
+      parseEqualGridColumns(field.value as string) != null);
   if (!isEqualGridField(cols) || !isEqualGridField(rows))
     return (
       <jsxMediaPlaybackControls.Fragment>
         {renderRows([cols, rows])}
       </jsxMediaPlaybackControls.Fragment>
     );
-  let disabledReason: Dynamic = inheritedFieldsDisabledReason(cols, rows),
-    description: Dynamic = inheritedFieldsDescription(cols, rows);
-  cols = inheritedFieldForEdit(cols);
-  rows = inheritedFieldForEdit(rows);
-  let renderCountInput: Dynamic = (
-      trackField?: Dynamic,
-      icon?: Dynamic,
-      ariaLabel?: Dynamic,
-      autoPlaceholder?: Dynamic,
-    ): Dynamic => (
+  let disabledReason = inheritedFieldsDisabledReason(cols, rows),
+    description = inheritedFieldsDescription(cols, rows);
+  cols = inheritedFieldForEdit(cols) as LayoutStyleRow;
+  rows = inheritedFieldForEdit(rows) as LayoutStyleRow;
+  let renderCountInput = (
+      trackField: LayoutStyleRow,
+      icon: string | PropertiesTooltipIcon,
+      ariaLabel: string,
+      autoPlaceholder: string,
+    ): React.ReactNode => (
       <NumericInput
         aria-label={ariaLabel}
         prefix={<PropertyOptionIcon icon={icon} />}
@@ -485,7 +527,7 @@ function PropertyGridTracks({
         clearable={true}
         steppers={false}
         disabled={trackField.disabled}
-        onValue={(count?: Dynamic): Dynamic =>
+        onValue={(count?: number) =>
           onCommitMany([
             {
               prop: trackField.prop,
@@ -500,7 +542,7 @@ function PropertyGridTracks({
         }
       />
     ),
-    hasMixedTrack: Dynamic =
+    hasMixedTrack =
       PropertiesInheritedFieldMixedAlias(cols) ||
       PropertiesInheritedFieldMixedAlias(rows);
   return (
@@ -513,7 +555,7 @@ function PropertyGridTracks({
       description={description}
       onReset={
         hasMixedTrack
-          ? (): Dynamic =>
+          ? () =>
               onCommitMany([
                 {
                   prop: cols.prop,
@@ -526,8 +568,8 @@ function PropertyGridTracks({
               ])
           : undefined
       }
-      onPress={(element?: Dynamic): Dynamic =>
-        element.querySelector("input")?.focus()
+      onPress={(element: Element) =>
+        (element.querySelector("input") as HTMLElement | null)?.focus()
       }
     >
       <div className={"grid min-w-0 flex-1 grid-cols-2 gap-2"}>
@@ -547,6 +589,24 @@ function PropertyGridTracks({
     </PropertyRow>
   );
 }
+interface InspectorLayoutSectionConfig {
+  id: string;
+  title: string;
+  mode?: "grid" | "flex";
+  rows: readonly LayoutStyleRow[];
+}
+
+interface InspectorLayoutSectionProps {
+  sec: InspectorLayoutSectionConfig;
+  selKey: string;
+  isNested?: boolean;
+  readOnly?: boolean;
+  renderRows(rows: readonly LayoutStyleRow[]): React.ReactNode;
+  renderRow(row: LayoutStyleRow, overrides?: { onCommit?: (prop: string, value: unknown) => void; trailing?: React.ReactNode }): React.ReactNode;
+  addItemsFor(rows: readonly LayoutStyleRow[]): PropertyActionItem[];
+  onCommitMany(commits: LayoutCommit[]): void;
+}
+
 function InspectorLayoutSection({
   sec: sec,
   selKey: selKey,
@@ -556,74 +616,77 @@ function InspectorLayoutSection({
   renderRow: renderRow,
   addItemsFor: addItemsFor,
   onCommitMany: onCommitMany,
-}: Dynamic): Dynamic {
+}: InspectorLayoutSectionProps): React.ReactNode {
   useUiLocale();
-  let entries: Dynamic = new Map(
-      sec.rows.map((row?: Dynamic): Dynamic => [row.prop, row]),
+  let entries: Map<string, LayoutStyleRow> = new Map(
+      sec.rows.map((row) => [row.prop, row]),
     ),
-    sizeRows: Dynamic = sec.rows.filter(
-      (row?: Dynamic): Dynamic =>
+    sizeRows: LayoutStyleRow[] = sec.rows.filter(
+      (row) =>
         row.prop === "width" || row.prop === "height",
     ),
-    limitRows: Dynamic = sec.rows.filter(
-      (row?: Dynamic): Dynamic => /^(min|max)-/.test(row.prop),
+    limitRows: LayoutStyleRow[] = sec.rows.filter(
+      (row) => /^(min|max)-/.test(row.prop),
     ),
-    positionEntry: Dynamic = entries.get("position"),
-    topEntry: Dynamic = entries.get("top"),
-    leftEntry: Dynamic = entries.get("left"),
-    farEdgeEntries: Dynamic = ["bottom", "right"]
-      .map((edgeName?: Dynamic): Dynamic => entries.get(edgeName))
-      .filter((edgeEntry?: Dynamic): Dynamic => !!edgeEntry),
-    items: Dynamic = ["grid-column", "grid-row", "flex-grow"],
-    itemRows: Dynamic = sec.rows.filter(
-      (row?: Dynamic): Dynamic => items.includes(row.prop),
+    positionEntry = entries.get("position"),
+    topEntry = entries.get("top"),
+    leftEntry = entries.get("left"),
+    farEdgeEntries: LayoutStyleRow[] = ["bottom", "right"]
+      .map((edgeName) => entries.get(edgeName))
+      .filter((edgeEntry): edgeEntry is LayoutStyleRow => !!edgeEntry),
+    items: string[] = ["grid-column", "grid-row", "flex-grow"],
+    itemRows: LayoutStyleRow[] = sec.rows.filter(
+      (row) => items.includes(row.prop),
     ),
-    hasPaddingRows: Dynamic = sec.rows.some(
-      (row?: Dynamic): Dynamic => row.prop === "padding-top",
+    hasPaddingRows: boolean = sec.rows.some(
+      (row) => row.prop === "padding-top",
     ),
-    hasMarginRows: Dynamic = sec.rows.some(
-      (row?: Dynamic): Dynamic => row.prop === "margin-top",
+    hasMarginRows: boolean = sec.rows.some(
+      (row) => row.prop === "margin-top",
     ),
-    displayEntry: Dynamic = entries.get("display"),
-    directionEntry: Dynamic = entries.get("flex-direction"),
-    wrapEntry: Dynamic = entries.get("flex-wrap"),
-    wrapValue: Dynamic = (wrapEntry && !wrapEntry.mixed ? (wrapEntry.value ?? "") : "")
+    displayEntry = entries.get("display"),
+    directionEntry = entries.get("flex-direction"),
+    wrapEntry = entries.get("flex-wrap"),
+    wrapValue: string = (wrapEntry && !wrapEntry.mixed ? (wrapEntry.value ?? "") : "")
       .trim()
       .toLowerCase(),
-    isSimpleWrap: Dynamic =
+    isSimpleWrap: boolean =
       wrapValue === "" || wrapValue === "wrap" || wrapValue === "nowrap",
-    gridColumnsEntry: Dynamic = entries.get("grid-template-columns"),
-    gridRowsEntry: Dynamic = entries.get("grid-template-rows"),
-    justifyEntry: Dynamic =
+    gridColumnsEntry = entries.get("grid-template-columns"),
+    gridRowsEntry = entries.get("grid-template-rows"),
+    justifyEntry =
       entries.get("justify-content") ?? entries.get("justify-items"),
-    alignEntry: Dynamic = entries.get("align-items"),
-    gapEntry: Dynamic = entries.get("gap"),
-    isColumnDirection: Dynamic = (
+    alignEntry = entries.get("align-items"),
+    gapEntry = entries.get("gap"),
+    isColumnDirection: boolean = (
       (directionEntry?.mixed ? "" : (directionEntry?.value ?? "")) ||
       directionEntry?.fallback ||
       "row"
     ).startsWith("column"),
-    hasMarginValue: Dynamic = sec.rows.some(
-      (row?: Dynamic): Dynamic =>
+    hasMarginValue: boolean = sec.rows.some(
+      (row) =>
         row.prop.startsWith("margin-") &&
         PropertiesInheritedFieldValueAlias(row),
     ),
-    [marginEditorKey, setMarginEditorKey]: Dynamic =
-      reactForInspectorLayoutSection.default.useState(""),
-    showMarginBox: Dynamic = hasMarginRows && (hasMarginValue || marginEditorKey === selKey),
-    isUnexpectedValue: Dynamic = (entry?: Dynamic, expectedValues?: Dynamic): Dynamic =>
+    [marginEditorKey, setMarginEditorKey] =
+      reactForInspectorLayoutSection.default.useState("") as [
+        string,
+        React.Dispatch<React.SetStateAction<string>>,
+      ],
+    showMarginBox: boolean = hasMarginRows && (hasMarginValue || marginEditorKey === selKey),
+    isUnexpectedValue = (entry: LayoutStyleRow, expectedValues: readonly string[]): boolean =>
       PropertiesInheritedFieldValueAlias(entry) &&
       !entry.mixed &&
       !expectedValues.includes((entry.value ?? "").trim().toLowerCase()),
-    positionValue: Dynamic = (
+    positionValue: string = (
       (positionEntry?.mixed ? "" : (positionEntry?.value ?? "")) ||
       positionEntry?.fallback ||
       "static"
     )
       .trim()
       .toLowerCase(),
-    isPositioned: Dynamic = !!positionEntry && !positionEntry.mixed && positionValue !== "static",
-    positionRow: Dynamic = positionEntry && {
+    isPositioned: boolean = !!positionEntry && !positionEntry.mixed && positionValue !== "static",
+    positionRow: LayoutStyleRow | undefined = positionEntry && {
       ...positionEntry,
       get label() { return uiMessage("inspector.layoutSection.position"); },
       spec: {
@@ -633,9 +696,9 @@ function InspectorLayoutSection({
         optionLabels: PropertiesBoxLayoutStaticRelativeAbsoluteConfig,
       },
     },
-    commitPosition: Dynamic = (prop?: Dynamic, newValue?: Dynamic): Dynamic => {
+    commitPosition = (prop: string, newValue: unknown): void => {
       if (newValue === "static") {
-        let resetEdits: Dynamic = [
+        let resetEdits: LayoutCommit[] = [
           ...(positionValue !== "static" ||
           PropertiesInheritedFieldValueAlias(positionEntry)
             ? [
@@ -647,13 +710,13 @@ function InspectorLayoutSection({
             : []),
           ...["top", "left", "bottom", "right"]
             .filter(
-              (edge?: Dynamic): Dynamic =>
+              (edge) =>
                 PropertiesInheritedFieldValueAlias(
                   entries.get(edge),
                 ),
             )
             .map(
-              (edge?: Dynamic): Dynamic => ({
+              (edge) => ({
                 prop: edge,
                 value: null,
               }),
@@ -668,11 +731,11 @@ function InspectorLayoutSection({
           },
         ]);
     },
-    gridAlignRows: Dynamic =
+    gridAlignRows: LayoutStyleRow[] =
       sec.mode === "grid"
-        ? [justifyEntry, alignEntry].filter((row?: Dynamic): Dynamic => !!row)
+        ? [justifyEntry, alignEntry].filter((row): row is LayoutStyleRow => !!row)
         : [],
-    addMenuItems: Dynamic = isNested
+    addMenuItems: PropertyActionItem[] = isNested
       ? []
       : [
           ...addItemsFor(limitRows),
@@ -682,7 +745,7 @@ function InspectorLayoutSection({
             ? [
                 {
                   get label() { return uiMessage("inspector.layoutSection.margin"); },
-                  onSelect: (): Dynamic => setMarginEditorKey(selKey),
+                  onSelect: (): void => setMarginEditorKey(selKey),
                 },
               ]
             : []),
@@ -721,7 +784,7 @@ function InspectorLayoutSection({
           />)}
       {!positionEntry && (renderRows(
           [topEntry, leftEntry].filter(
-            (row?: Dynamic): Dynamic =>
+            (row): row is LayoutStyleRow =>
               !!row &&
               PropertiesInheritedFieldValueAlias(row),
           ),
@@ -756,7 +819,7 @@ function InspectorLayoutSection({
           renderRows={renderRows}
           onCommitMany={onCommitMany}
         />) : (renderRows(
-          [gridColumnsEntry, gridRowsEntry].filter((row?: Dynamic): Dynamic => !!row),
+          [gridColumnsEntry, gridRowsEntry].filter((row): row is LayoutStyleRow => !!row),
         ))}
       {sec.mode === "flex" && justifyEntry && alignEntry && (<PropertyFlexAlignment
           key={`${selKey}|align`}
@@ -846,13 +909,4 @@ export {
   LayoutSection,
   PropertyFlexWrap,
   PropertyGridTracks,
-  reactPropertiesLayoutSection,
 };
-export function installEditorPropertiesLayoutSection(): () => void {
-  return () => {
-    reactPropertiesLayoutSection = toModuleNamespace(
-      load_react(),
-      1,
-    );
-  };
-}

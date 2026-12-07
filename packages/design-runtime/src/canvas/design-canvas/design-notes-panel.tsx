@@ -3,8 +3,8 @@ import { reactChromeTheme as React } from "../../editor/chrome/theme";
 import { ToolbarPrimitivesComponent } from "../../editor/toolbar/primitives";
 import type { Dynamic } from "../../runtime-types";
 import { maxAnnotationTextChars } from "../../platform/file-content";
-import { Button } from "../../cds/button/button";
-import { Icon } from "../../cds/components/icon";
+import { Button } from "@minedesign/cds/button/button";
+import { Icon } from "@minedesign/cds/components/icon";
 import { DesignNoteMarkdown } from "../../editor/notes/design-note-markdown";
 
 /** 全屏顶栏的「说明 · 数量」开关；当前画板没有关联说明时不显示。 */

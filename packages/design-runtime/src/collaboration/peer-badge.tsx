@@ -3,7 +3,7 @@ import { useUiLocale } from '../ui-locale.ts';
 import {
   type Dynamic,
 } from "../runtime-types";
-import { initializeCdsIndex } from "../cds/index";
+import { initializeCdsIndex } from "@minedesign/cds/index";
 import { PeerCursorGlyph } from "./peer-cursors";
 import { load_react, load_react_jsx_runtime } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
@@ -54,7 +54,7 @@ function CrossfadeLabel({
       ? (document as Dynamic).fonts?.ready
       : undefined
     )?.then((): Dynamic => {
-      flag && setFontsReadyTick((count?: Dynamic): Dynamic => count + 1);
+      flag && setFontsReadyTick((count: number): Dynamic => count + 1);
     });
     return (): Dynamic => {
       flag = false;

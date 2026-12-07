@@ -3,16 +3,16 @@ import type * as React from "react";
 /** Restored application module; prepare first, initialize in original order. */
 import { colorModeBootstrapScript, rootHtmlAttributes } from "../ui/color-mode";
 
-var compiledPageDocumentId: string;
-var compiledPageAppId: string;
-var compiledPageStyleId: string;
-var compiledPageModeId: string;
-var emulatorShimId: string;
-var compiledPageCapabilitiesMetaName: string;
-var defaultCompiledPageCapabilities: string;
-var compiledPageMaxBytes: number;
-var thumbnailDeferAttribute: string;
-var databaseCapabilityKey: string;
+const compiledPageDocumentId: string = "appifact-doc";
+const compiledPageAppId: string = "appifact-app";
+const compiledPageStyleId: string = "appifact-style";
+const compiledPageModeId: string = "appifact-mode";
+const emulatorShimId: string = ["appifact", "emulator", "shim"].join("-");
+const compiledPageCapabilitiesMetaName: string = "appifact-capabilities";
+const defaultCompiledPageCapabilities: string = '{"self":{}}';
+const compiledPageMaxBytes: number = 16777216;
+const thumbnailDeferAttribute: string = "data-thumb-defer";
+const databaseCapabilityKey: string = "db";
 function emulatorBuildMetaName(): string {
   return ["appifact", "emulator", "build"].join("-");
 }
@@ -259,17 +259,3 @@ export {
   thumbnailDeferAttribute,
   truncateUtf16Safely,
 };
-export function installPlatformCompiledPage(): () => void {
-  return () => {
-    compiledPageDocumentId = "appifact-doc";
-    compiledPageAppId = "appifact-app";
-    compiledPageStyleId = "appifact-style";
-    compiledPageModeId = "appifact-mode";
-    emulatorShimId = ["appifact", "emulator", "shim"].join("-");
-    compiledPageCapabilitiesMetaName = "appifact-capabilities";
-    defaultCompiledPageCapabilities = '{"self":{}}';
-    compiledPageMaxBytes = 16777216;
-    thumbnailDeferAttribute = "data-thumb-defer";
-    databaseCapabilityKey = "db";
-  };
-}

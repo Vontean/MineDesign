@@ -6,11 +6,26 @@ import { normalizeTextStyleSnapshot } from "../css/edit-validation";
 import { restoreGroupPosition } from "../insert/targets";
 import { containsUneditableSelection } from "../selection/element-order";
 
-var overriddenPositionProps: Dynamic;
-var readTemplateId: Dynamic;
+const overriddenPositionProps: Dynamic = {
+  left: ["right"],
+  right: ["left"],
+  top: ["bottom"],
+  bottom: ["top"],
+  margin: ["margin-top", "margin-right", "margin-bottom", "margin-left"],
+  "grid-area": [
+    "grid-row",
+    "grid-column",
+    "grid-row-start",
+    "grid-row-end",
+    "grid-column-start",
+    "grid-column-end",
+  ],
+};
+const readTemplateId: Dynamic = (element: Element): Dynamic =>
+  parseInt(element.getAttribute("data-dc-tpl") ?? "-1", 10);
 function freezeInheritedTextStyle(
   model?: Dynamic,
-  tid?: Dynamic,
+  tid?: number,
   sourceStyles?: Dynamic,
 ): Dynamic {
   let entries: Dynamic = new Map();
@@ -80,7 +95,7 @@ function displacedDropFollowers(
 }
 function sameParentDropGroup(
   model?: Dynamic,
-  tid?: Dynamic,
+  tid?: number,
   group?: Dynamic,
 ): Dynamic {
   let parentTid: Dynamic = model.parentTid(tid);
@@ -370,24 +385,3 @@ export {
   moveModelElement,
   sameParentDropGroup,
 };
-export function installEditorLayoutMoveElements(): () => void {
-  return () => {
-    overriddenPositionProps = {
-      left: ["right"],
-      right: ["left"],
-      top: ["bottom"],
-      bottom: ["top"],
-      margin: ["margin-top", "margin-right", "margin-bottom", "margin-left"],
-      "grid-area": [
-        "grid-row",
-        "grid-column",
-        "grid-row-start",
-        "grid-row-end",
-        "grid-column-start",
-        "grid-column-end",
-      ],
-    };
-    readTemplateId = (element?: Dynamic): Dynamic =>
-      parseInt(element.getAttribute("data-dc-tpl") ?? "-1", 10);
-  };
-}

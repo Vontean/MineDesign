@@ -1,29 +1,44 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
-/** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
-import { Button } from "../../cds/button/button";
-import { load_react } from "../../dependencies";
+/** 组件属性面板：把可编辑的 data-props 按 section 分组显示。 */
+import { Button } from "@minedesign/cds/button/button";
 import { ChromeScrollbarLabel, FloatingScrollbar } from "../chrome/scrollbar";
 import { ComponentPropInput } from "./prop-editors";
 import { equalPropValues, isEditablePropMetadata } from "./prop-validation";
-import { jsxPropertiesRows } from "../properties/rows";
+import type { PropMetadata } from "./props";
+import type { DcPropsState } from "./use-dc-props";
 import { PropertySection } from "../properties/section";
-import { toModuleNamespace } from "../../module-helpers";
+import * as jsxPropertiesRows from "react/jsx-runtime";
 
-var reactComponentsPropsPanel: Dynamic;
-var ComponentsPropsPanelCategorical1Categorical2Categorical3Values: Dynamic;
-var ComponentsPropsPanelMutedValues: Dynamic;
-function groupComponentProps(propEntries?: Dynamic): Dynamic {
-  let items: Dynamic = [],
-    entries: Dynamic = new Map(),
-    looseRows: Dynamic = [];
-  for (let propEntry of propEntries as Dynamic) {
-    let section: Dynamic = propEntry[1].section;
+const ComponentsPropsPanelCategorical1Categorical2Categorical3Values = [
+  "categorical-1",
+  "categorical-2",
+  "categorical-3",
+  "categorical-4",
+  "categorical-5",
+  "categorical-6",
+  "categorical-7",
+  "categorical-8",
+];
+const ComponentsPropsPanelMutedValues = [
+  ...ComponentsPropsPanelCategorical1Categorical2Categorical3Values,
+  "muted",
+];
+
+interface ComponentPropGroup {
+  section: string | null;
+  rows: Array<[string, PropMetadata]>;
+}
+
+/** 按元数据里的 section 把属性分组；没有 section 的属性排在最前。 */
+function groupComponentProps(propEntries: Array<[string, PropMetadata]>): ComponentPropGroup[] {
+  let items: ComponentPropGroup[] = [],
+    entries = new Map<string, Array<[string, PropMetadata]>>(),
+    looseRows: Array<[string, PropMetadata]> = [];
+  for (let propEntry of propEntries) {
+    let section = propEntry[1].section;
     if (typeof section == "string" && section !== "") {
-      let entry: Dynamic = entries.get(section);
+      let entry = entries.get(section);
       entry ||
         ((entry = []),
         entries.set(section, entry),
@@ -44,10 +59,16 @@ function groupComponentProps(propEntries?: Dynamic): Dynamic {
       ]
     : items;
 }
-function ComponentPropsPanel({ dcProps: dcProps, children: extra }: Dynamic): Dynamic {
+function ComponentPropsPanel({
+  dcProps: dcProps,
+  children: extra,
+}: {
+  dcProps: DcPropsState & { autoSavesDefaults?: boolean };
+  children?: React.ReactNode;
+}) {
   useUiLocale();
-  let editableEntries: Dynamic = Object.entries(dcProps.propsMeta).filter(
-    ([, meta]: Dynamic): Dynamic =>
+  let editableEntries = (Object.entries(dcProps.propsMeta) as Array<[string, PropMetadata]>).filter(
+    ([, meta]) =>
       isEditablePropMetadata(meta),
   );
   if (editableEntries.length === 0 && !extra)
@@ -56,7 +77,7 @@ function ComponentPropsPanel({ dcProps: dcProps, children: extra }: Dynamic): Dy
         {uiMessage("inspector.propsPanel.thisComponentHasNoTweakableProps")}
       </div>
     );
-  let groups: Dynamic = groupComponentProps(editableEntries);
+  let groups = groupComponentProps(editableEntries);
   return (
     <jsxPropertiesRows.Fragment>
       <div
@@ -68,7 +89,7 @@ function ComponentPropsPanel({ dcProps: dcProps, children: extra }: Dynamic): Dy
         }
       >
         {groups.map(
-          (group?: Dynamic): Dynamic =>
+          (group) =>
             (() => {
               const _Component = PropertySection;
               const _props = {
@@ -76,13 +97,13 @@ function ComponentPropsPanel({ dcProps: dcProps, children: extra }: Dynamic): Dy
                 "data-testid":
                   group.section != null ? "dc-props-section" : undefined,
                 children: group.rows.map(
-                  ([propName, meta]: Dynamic): Dynamic => (
+                  ([propName, meta]: [string, PropMetadata]) => (
                     <ComponentPropInput
                       key={propName}
                       name={propName}
                       meta={meta}
                       value={dcProps.values[propName]}
-                      onChange={(newValue?: Dynamic): Dynamic =>
+                      onChange={(newValue: unknown): void =>
                         dcProps.setProp(propName, newValue)
                       }
                       tweak={true}
@@ -93,7 +114,7 @@ function ComponentPropsPanel({ dcProps: dcProps, children: extra }: Dynamic): Dy
                           dcProps.values[propName],
                           meta.default,
                         )
-                          ? (): Dynamic => dcProps.setProp(propName, undefined)
+                          ? () => dcProps.setProp(propName, undefined)
                           : undefined
                       }
                     />
@@ -124,7 +145,7 @@ function ComponentPropsPanel({ dcProps: dcProps, children: extra }: Dynamic): Dy
             variant={"primary"}
             busy={dcProps.saving}
             busyLabel={"Saving\u2026"}
-            onClick={(): Dynamic => {
+            onClick={() => {
               dcProps.saveAsDefaults();
             }}
           >
@@ -139,27 +160,4 @@ export {
   ComponentsPropsPanelCategorical1Categorical2Categorical3Values,
   ComponentsPropsPanelMutedValues,
   groupComponentProps,
-  reactComponentsPropsPanel,
 };
-export function installEditorComponentsPropsPanel(): () => void {
-  return () => {
-    reactComponentsPropsPanel = toModuleNamespace(
-      load_react(),
-      1,
-    );
-    ComponentsPropsPanelCategorical1Categorical2Categorical3Values = [
-      "categorical-1",
-      "categorical-2",
-      "categorical-3",
-      "categorical-4",
-      "categorical-5",
-      "categorical-6",
-      "categorical-7",
-      "categorical-8",
-    ];
-    ComponentsPropsPanelMutedValues = [
-      ...ComponentsPropsPanelCategorical1Categorical2Categorical3Values,
-      "muted",
-    ];
-  };
-}

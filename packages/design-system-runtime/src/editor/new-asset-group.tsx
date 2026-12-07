@@ -11,17 +11,30 @@ import { commentTargetProps } from "./comment-anchors";
 import { FileDropZone, PendingUploadFiles, reactAssetFileDrop } from "./file-drop";
 import { BLOCK_FILE_DROP_HANDLERS } from "./shadows";
 import { toModuleNamespace } from "../module-helpers";
-import { DisabledReasonTooltip } from "../ui/avatars";
+import { DisabledReasonTooltip } from "@minedesign/cds/tooltip/tooltip";
+import { designSystemDisabledReasonWrapperClassName, designSystemTooltipVariants } from "@minedesign/cds/editor-variants/tooltip";
 import { Button } from "../ui/buttons";
-import { Dialog } from "../ui/dialog";
-import { FieldComponents } from "../ui/field";
-import { CdsRoot } from "../ui/overlays";
-import { TextInput } from "../ui/text-input";
+import { DialogDialogRootTriggerPopupConfig as Dialog } from "@minedesign/cds/dialog/dialog";
+import { designSystemDialogBackdropBlur, designSystemDialogFooterDisabledReasonStack, designSystemDialogRole } from "@minedesign/cds/editor-variants/overlays";
+import { FieldExports as FieldComponents } from "@minedesign/cds/field/field";
+import { CdsRoot } from "@minedesign/cds/theme/root";
+import { designSystemCdsRootVariants } from "@minedesign/cds/editor-variants/root";
+import { TextInput } from "@minedesign/cds/components/text-input";
+import { designSystemTextInputVariants } from "@minedesign/cds/editor-variants/text-input";
 
-var jsxNewAssetGroupDialog: typeof import("react/jsx-runtime");
-var NEW_ASSET_GROUP_INPUT_PROPS: {
+const jsxNewAssetGroupDialog: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
+const NEW_ASSET_GROUP_INPUT_PROPS: {
   autoComplete: string;
   [attribute: `data-${string}`]: string;
+} = {
+  autoComplete: "off",
+  "data-1p-ignore": "true",
+  "data-lpignore": "true",
+  "data-bwignore": "true",
+  "data-form-type": "other",
 };
 function NewAssetGroupDialog({
   groups: groups,
@@ -69,8 +82,10 @@ function NewAssetGroupDialog({
     };
   return (
     <div className={"contents"} {...BLOCK_FILE_DROP_HANDLERS}>
-      <CdsRoot density={"compact"} className={"contents"}>
+      <CdsRoot {...designSystemCdsRootVariants} density={"compact"} className={"contents"}>
         <Dialog.Root
+          dismissible={false}
+          role={designSystemDialogRole}
           open={true}
           onOpenChange={(isOpen: boolean): void => {
             if (!isOpen) {
@@ -79,6 +94,7 @@ function NewAssetGroupDialog({
           }}
         >
           <Dialog.Popup
+            backdropBlur={designSystemDialogBackdropBlur}
             size={"sm"}
             className={"max-w-[22.5rem]"}
             aria-label={uiMessage("design-system.newAssetGroup.newSet")}
@@ -102,7 +118,7 @@ function NewAssetGroupDialog({
                   >
                     {[<FieldComponents.Label>
                         {uiMessage("design-system.newAssetGroup.name")}
-                      </FieldComponents.Label>, <TextInput
+                      </FieldComponents.Label>, <TextInput {...designSystemTextInputVariants}
                         {...NEW_ASSET_GROUP_INPUT_PROPS}
                         autoFocus={true}
                         value={value}
@@ -134,14 +150,17 @@ function NewAssetGroupDialog({
                       }
                       testid={dataTestid}
                     />
-                  ) : null, <Dialog.Footer align={"end"}>
+                  ) : null, <Dialog.Footer align={"end"} disabledReasonStack={designSystemDialogFooterDisabledReasonStack}>
                     {[<Button
                         variant={"ghost"}
                         onClick={onClose}
                         data-testid={dataTestid + "-cancel"}
                       >
                         {uiMessage("design-system.newAssetGroup.cancel")}
-                      </Button>, <DisabledReasonTooltip reason={disabledReason}>
+                      </Button>, <DisabledReasonTooltip
+                                   {...designSystemTooltipVariants}
+                                   wrapperClassName={designSystemDisabledReasonWrapperClassName}
+                                   reason={disabledReason}>
                         <Button
                           variant={"primary"}
                           type={"submit"}
@@ -164,18 +183,3 @@ export {
   NEW_ASSET_GROUP_INPUT_PROPS,
   NewAssetGroupDialog,
 };
-export function installEditorNewAssetGroup(): () => void {
-  return () => {
-    jsxNewAssetGroupDialog = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-    NEW_ASSET_GROUP_INPUT_PROPS = {
-      autoComplete: "off",
-      "data-1p-ignore": "true",
-      "data-lpignore": "true",
-      "data-bwignore": "true",
-      "data-form-type": "other",
-    };
-  };
-}

@@ -4,9 +4,12 @@ import type * as Color from "../contracts/color-controls";
 /** Restored application module; prepare first, initialize in original order. */
 import { loadJsxNamespace } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
-import { Icon } from "./interactions";
+import { Icon } from "@minedesign/cds/components/icon";
 
-var jsxForUiPropertyIcons: typeof import("react/jsx-runtime");
+const jsxForUiPropertyIcons: typeof import("react/jsx-runtime") = toModuleNamespace(
+  loadJsxNamespace(),
+  1,
+);
 function joinClassNames(...classNames: (string | false | null | undefined)[]) {
   return classNames.filter(Boolean).join(" ");
 }
@@ -34,11 +37,3 @@ export {
   jsxForUiPropertyIcons,
   KitIcon,
 };
-export function installUiPropertyIcons(): () => void {
-  return () => {
-    jsxForUiPropertyIcons = toModuleNamespace(
-      loadJsxNamespace(),
-      1,
-    );
-  };
-}

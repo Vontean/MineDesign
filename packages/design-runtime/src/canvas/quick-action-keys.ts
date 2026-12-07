@@ -5,7 +5,8 @@ import {
 import { revealSessionStripControl } from "../editor/session-strip/reveal";
 import { hasBlockingEditorOverlay } from "../editor/text/typing-target";
 
-var quickActionsFocusableSelector: Dynamic;
+const quickActionsFocusableSelector: Dynamic =
+  'button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 function handleQuickActionsArrowKeys(event?: Dynamic): Dynamic {
   if (
     event.defaultPrevented ||
@@ -59,9 +60,3 @@ export {
   handleQuickActionsArrowKeys,
   quickActionsFocusableSelector,
 };
-export function installCanvasQuickActionKeys(): () => void {
-  return () => {
-    quickActionsFocusableSelector =
-      'button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
-  };
-}

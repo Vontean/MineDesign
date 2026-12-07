@@ -3,10 +3,10 @@ import { annotationRotation } from '../platform/file-content';
 import {
   clampCommentFraction,
   nearestCommentAreaCorner,
-  type CommentArea,
   type CommentPoint,
   type CommentRect,
 } from './area-geometry';
+import type { CommentArea } from '../contracts/comment-anchor';
 
 /** 对象内的相对位置，fx、fy 通常在 0–1。 */
 export interface ObjectCommentFractions {

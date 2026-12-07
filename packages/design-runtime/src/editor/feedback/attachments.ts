@@ -6,13 +6,13 @@ import { emitEditorEvent } from "../events/runtime";
 
 var feedbackControlCharacterPattern: Dynamic;
 var FeedbackAttachmentsCache: Dynamic;
-function escapeFeedbackHtml(text?: Dynamic): Dynamic {
+function escapeFeedbackHtml(text: string): Dynamic {
   return String(text ?? "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;");
 }
-function normalizeFeedbackText(text?: Dynamic): Dynamic {
+function normalizeFeedbackText(text: string): Dynamic {
   return String(text ?? "").replace(feedbackControlCharacterPattern, "?");
 }
 function rememberFeedbackLabel(
