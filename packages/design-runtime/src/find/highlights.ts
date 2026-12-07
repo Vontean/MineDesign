@@ -6,10 +6,10 @@ interface FindHighlightApi {
   CSSStyleSheet: typeof CSSStyleSheet;
 }
 
-var findHighlightName: string;
-var activeFindHighlightName: string;
-var findHighlightStyles: string;
-var findHighlightStylesheetCache: WeakMap<Document, CSSStyleSheet>;
+const findHighlightName: string = "mc-find";
+const activeFindHighlightName: string = "mc-find-active";
+const findHighlightStyles: string = `::highlight(${findHighlightName}) { background-color: rgb(255 213 0); color: #000; } ::highlight(${activeFindHighlightName}) { background-color: rgb(255 150 50); color: #000; }`;
+const findHighlightStylesheetCache: WeakMap<Document, CSSStyleSheet> = new WeakMap();
 function getFindHighlightApi(document: Document): FindHighlightApi | null {
   let defaultView = document.defaultView,
     value = defaultView?.CSS?.highlights;
@@ -99,11 +99,3 @@ export {
   getFindHighlightApi,
   unadoptFindStylesheet,
 };
-export function installFindHighlights(): () => void {
-  return () => {
-    findHighlightName = "mc-find";
-    activeFindHighlightName = "mc-find-active";
-    findHighlightStyles = `::highlight(${findHighlightName}) { background-color: rgb(255 213 0); color: #000; } ::highlight(${activeFindHighlightName}) { background-color: rgb(255 150 50); color: #000; }`;
-    findHighlightStylesheetCache = new WeakMap();
-  };
-}

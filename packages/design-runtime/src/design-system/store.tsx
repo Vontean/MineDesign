@@ -10,13 +10,13 @@ import { typographyStyleSubtitle } from "./typography-parsing";
 import { toModuleNamespace } from "../module-helpers";
 
 var reactDesignSystemStore: typeof import("react");
-var DesignSystemStoreItems: DesignSystemModel[];
-var DesignSystemStoreResolvedValue: DesignSystemModel[];
+const DesignSystemStoreItems: DesignSystemModel[] = [];
+let DesignSystemStoreResolvedValue: DesignSystemModel[] = DesignSystemStoreItems;
 var DesignSystemStoreAlias: unknown;
-var serializedDesignSystems: string;
-var DesignSystemStoreSubscribers: Set<() => void>;
+let serializedDesignSystems: string = "[]";
+const DesignSystemStoreSubscribers: Set<() => void> = new Set();
 var DesignSystemStoreResolvedValueAlias: DesignSystemModel[];
-var colorVariableNames: Set<string>;
+let colorVariableNames: Set<string> = new Set();
 function setDesignSystems(rawDesignSystems?: unknown): void {
   if (rawDesignSystems === DesignSystemStoreAlias) return;
   DesignSystemStoreAlias = rawDesignSystems;
@@ -115,10 +115,5 @@ export function installDesignSystemStore(): () => void {
       load_react(),
       1,
     );
-    DesignSystemStoreItems = [];
-    DesignSystemStoreResolvedValue = DesignSystemStoreItems;
-    serializedDesignSystems = "[]";
-    DesignSystemStoreSubscribers = new Set();
-    colorVariableNames = new Set();
   };
 }

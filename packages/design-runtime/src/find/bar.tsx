@@ -16,17 +16,43 @@ import { toModuleNamespace } from "../module-helpers";
 import { PanelValue } from "../platform/frame-host-bridge";
 
 var react_Kw: typeof import("react");
-var findInPageLabel: string;
-var previousFindMatchLabel: string;
-var nextFindMatchLabel: string;
-var closeFindBarLabel: string;
-var findFieldPlaceholder: string;
-var noFindMatchesLabel: string;
+const findInPageLabel: string = "Find in page";
+const previousFindMatchLabel: string = "Previous match";
+const nextFindMatchLabel: string = "Next match";
+const closeFindBarLabel: string = "Close find bar";
+const findFieldPlaceholder: string = "Type to search";
+const noFindMatchesLabel: string = "No matches";
 var jsx_tv: typeof import("react/jsx-runtime");
-var findBarStyle: React.CSSProperties;
-var findFieldStyle: React.CSSProperties;
-var findCountStyle: React.CSSProperties;
-var findLiveAnnouncementStyle: React.CSSProperties;
+const findBarStyle: React.CSSProperties = {
+  position: "absolute",
+  top: "max(var(--tb-overlay-h, 0px), 8px)",
+  insetInlineEnd: 12,
+  zIndex: 49,
+  display: "flex",
+  alignItems: "center",
+  gap: 4,
+  padding: 5,
+  width: 320,
+  maxWidth: "calc(100% - 24px)",
+};
+const findFieldStyle: React.CSSProperties = {
+  flex: "1 1 0",
+  minWidth: 0,
+};
+const findCountStyle: React.CSSProperties = {
+  minWidth: "3.5em",
+  textAlign: "end",
+  fontVariantNumeric: "tabular-nums",
+  whiteSpace: "nowrap",
+};
+const findLiveAnnouncementStyle: React.CSSProperties = {
+  position: "absolute",
+  width: 1,
+  height: 1,
+  overflow: "hidden",
+  clipPath: "inset(50%)",
+  whiteSpace: "nowrap",
+};
 function findMatchAriaStatus(
   current: number,
   total: number,
@@ -230,45 +256,9 @@ export function installFindBar(): () => void {
   return () => {
     react_Kw = toModuleNamespace(load_react(), 1);
     initializeCdsIndex();
-    findInPageLabel = "Find in page";
-    previousFindMatchLabel = "Previous match";
-    nextFindMatchLabel = "Next match";
-    closeFindBarLabel = "Close find bar";
-    findFieldPlaceholder = "Type to search";
-    noFindMatchesLabel = "No matches";
     jsx_tv = toModuleNamespace(
       load_react_jsx_runtime(),
       1,
     );
-    findBarStyle = {
-      position: "absolute",
-      top: "max(var(--tb-overlay-h, 0px), 8px)",
-      insetInlineEnd: 12,
-      zIndex: 49,
-      display: "flex",
-      alignItems: "center",
-      gap: 4,
-      padding: 5,
-      width: 320,
-      maxWidth: "calc(100% - 24px)",
-    };
-    findFieldStyle = {
-      flex: "1 1 0",
-      minWidth: 0,
-    };
-    findCountStyle = {
-      minWidth: "3.5em",
-      textAlign: "end",
-      fontVariantNumeric: "tabular-nums",
-      whiteSpace: "nowrap",
-    };
-    findLiveAnnouncementStyle = {
-      position: "absolute",
-      width: 1,
-      height: 1,
-      overflow: "hidden",
-      clipPath: "inset(50%)",
-      whiteSpace: "nowrap",
-    };
   };
 }

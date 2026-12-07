@@ -28,8 +28,8 @@ interface PeerSelectionRing {
 }
 
 var jsxCollaborationPeerSelections: ModuleNamespace<typeof import("react/jsx-runtime")>;
-var CollaborationPeerSelectionsConstant: number;
-var CollaborationPeerSelectionsLimit: number;
+const CollaborationPeerSelectionsConstant: number = 20;
+const CollaborationPeerSelectionsLimit: number = 256;
 function normalizePeerSelectionPaths(paths?: unknown): string[] {
   if (!Array.isArray(paths)) return [];
   let validPaths: string[] = paths.filter(
@@ -154,7 +154,5 @@ export function installCollaborationPeerSelections(): () => void {
       load_react_jsx_runtime(),
       1,
     );
-    CollaborationPeerSelectionsConstant = 20;
-    CollaborationPeerSelectionsLimit = 256;
   };
 }

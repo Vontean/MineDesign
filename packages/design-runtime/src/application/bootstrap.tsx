@@ -43,8 +43,16 @@ interface FetchedDesignFileIndex {
 type HealthDocument = Parameters<typeof monitorDocumentLoadHealth>[0];
 
 var bootstrapJsxRuntime: ModuleNamespace<typeof import("react/jsx-runtime")>;
-var EMPTY_BOOT_CONTENT: { files: Record<string, string> };
-var fetchArtifactFile: (url: string) => Promise<Response>;
+const EMPTY_BOOT_CONTENT: { files: Record<string, string> } = {
+  files: {},
+};
+const fetchArtifactFile: (url: string) => Promise<Response> = (url: string): Promise<Response> =>
+  fetch(url, {
+    credentials: "same-origin",
+    signal: AbortSignal.timeout(
+      url.startsWith(ProjectValue) ? 12e4 : 1e4,
+    ),
+  });
 function bootstrapArtifactApplication(bootOptions: ApplicationBootOptions = {}): void {
   applyDocumentCdsTheme(document);
   let startedAt: number = performance.now(),
@@ -515,15 +523,5 @@ export function installApplicationBootstrap(): () => void {
       load_react_jsx_runtime(),
       1,
     );
-    EMPTY_BOOT_CONTENT = {
-      files: {},
-    };
-    fetchArtifactFile = (url: string): Promise<Response> =>
-      fetch(url, {
-        credentials: "same-origin",
-        signal: AbortSignal.timeout(
-          url.startsWith(ProjectValue) ? 12e4 : 1e4,
-        ),
-      });
   };
 }

@@ -64,18 +64,37 @@ var reactCollaborationPeerCursors: ModuleNamespace<typeof import("react")>;
 var reactForUsePeerSelectionGroups: ModuleNamespace<typeof import("react")>;
 var reactForUsePresenceComposer: ModuleNamespace<typeof import("react")>;
 var jsxCollaborationPeerCursors: ModuleNamespace<typeof import("react/jsx-runtime")>;
-var CollaborationPeerCursorsResolvedValue: number;
-var CollaborationPeerCursorsLimit: number;
-var CollaborationPeerCursorsDelayMs: number;
-var CollaborationPeerCursorsItems: string[];
-var CollaborationPeerCursorsPattern: RegExp;
-var CollaborationPeerCursorsCache: Map<string, number>;
-var CollaborationPeerCursorsConstant: number;
-var peerMessageMaxLength: number;
-var peerChatHoldMs: number;
-var peerChatFadeMs: number;
-var peerChatExitDelayMs: number;
-var CollaborationPeerCursorsMcChatHoldMcChatFadeMcChatExitConfig: PeerChatTimingStyle;
+const CollaborationPeerCursorsResolvedValue: number = 15 * 6e4;
+const CollaborationPeerCursorsLimit: number = 6e4;
+const CollaborationPeerCursorsDelayMs: number = 33;
+const CollaborationPeerCursorsItems: string[] = [
+  "#62744c",
+  "#b04e72",
+  "#5b7596",
+  "#a3651f",
+  "#7a6ba8",
+  "#3f7a75",
+];
+const CollaborationPeerCursorsPattern: RegExp = /^#[0-9a-f]{6}$/i;
+const CollaborationPeerCursorsCache: Map<string, number> = new Map([
+  ["#7a6ba8", 1],
+  ["#b04e72", 2],
+  ["#3f7a75", 3],
+  ["#62744c", 4],
+  ["#a3651f", 5],
+  ["#5b7596", 6],
+  ["#c7c9d1", 6],
+]);
+const CollaborationPeerCursorsConstant: number = 128;
+const peerMessageMaxLength: number = 50;
+const peerChatHoldMs: number = 5e3;
+const peerChatFadeMs: number = 600;
+const peerChatExitDelayMs: number = 150;
+const CollaborationPeerCursorsMcChatHoldMcChatFadeMcChatExitConfig: PeerChatTimingStyle = {
+  get "--mc-chat-hold"() { return (peerChatHoldMs) + ("ms"); },
+  get "--mc-chat-fade"() { return (peerChatFadeMs) + ("ms"); },
+  get "--mc-chat-exit"() { return (peerChatExitDelayMs) + ("ms"); },
+};
 var PeerCursorLabel: ComponentType<{
   name: string;
   color: string;
@@ -83,7 +102,7 @@ var PeerCursorLabel: ComponentType<{
   dim: boolean;
   working: boolean;
 }>;
-var emptyPeerUserNames: Map<string, string>;
+const emptyPeerUserNames: Map<string, string> = new Map();
 function PeerCursorGlyph({ color: color }: { color: string }): ReactNode {
   useUiLocale();
   return (
@@ -602,37 +621,6 @@ export function installCollaborationPeerCursors(): () => void {
       load_react_jsx_runtime(),
       1,
     );
-    CollaborationPeerCursorsResolvedValue = 15 * 6e4;
-    CollaborationPeerCursorsLimit = 6e4;
-    CollaborationPeerCursorsDelayMs = 33;
-    CollaborationPeerCursorsItems = [
-      "#62744c",
-      "#b04e72",
-      "#5b7596",
-      "#a3651f",
-      "#7a6ba8",
-      "#3f7a75",
-    ];
-    CollaborationPeerCursorsPattern = /^#[0-9a-f]{6}$/i;
-    CollaborationPeerCursorsCache = new Map([
-      ["#7a6ba8", 1],
-      ["#b04e72", 2],
-      ["#3f7a75", 3],
-      ["#62744c", 4],
-      ["#a3651f", 5],
-      ["#5b7596", 6],
-      ["#c7c9d1", 6],
-    ]);
-    CollaborationPeerCursorsConstant = 128;
-    peerMessageMaxLength = 50;
-    peerChatHoldMs = 5e3;
-    peerChatFadeMs = 600;
-    peerChatExitDelayMs = 150;
-    CollaborationPeerCursorsMcChatHoldMcChatFadeMcChatExitConfig = {
-      get "--mc-chat-hold"() { return (peerChatHoldMs) + ("ms"); },
-      get "--mc-chat-fade"() { return (peerChatFadeMs) + ("ms"); },
-      get "--mc-chat-exit"() { return (peerChatExitDelayMs) + ("ms"); },
-    };
     PeerCursorLabel = (0, reactForUsePresenceComposer.memo)(function ({
       name: name,
       color: color,
@@ -693,6 +681,5 @@ export function installCollaborationPeerCursors(): () => void {
         </span>
       );
     });
-    emptyPeerUserNames = new Map();
   };
 }

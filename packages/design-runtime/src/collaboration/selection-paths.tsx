@@ -54,15 +54,21 @@ interface PeerMeasurement {
   rects: PeerRectIndex;
 }
 
-var AZaZ0909AF21200Value: string;
-var encodedArtboardPathPattern: RegExp;
-var encodedElementPathPattern: RegExp;
-var CollaborationSelectionPathsLimit: number;
+const AZaZ0909AF21200Value: string = "(?:[A-Za-z0-9_.!~*'()-]|%[0-9A-F]{2}){1,200}";
+const encodedArtboardPathPattern: RegExp = new RegExp(
+  "^" + AZaZ0909AF21200Value + "\\.dc\\.html$",
+);
+const encodedElementPathPattern: RegExp = new RegExp(
+  "^" +
+    AZaZ0909AF21200Value +
+    "\\.dc\\.html#\\d{1,4}:\\d{1,2}(\\/\\d{1,2}){0,8}(@\\d{1,3})?$",
+);
+const CollaborationSelectionPathsLimit: number = 220;
 var jsxCollaborationSelectionPaths: ModuleNamespace<typeof import("react/jsx-runtime")>;
-var CollaborationSelectionPathsConstant: number;
-var selectionRefreshDirtyDelayMs: number;
-var CollaborationSelectionPathsItems: PeerSelectionGroup[];
-var CollaborationSelectionPathsCache: PeerRectIndex;
+const CollaborationSelectionPathsConstant: number = 1e3;
+const selectionRefreshDirtyDelayMs: number = 150;
+const CollaborationSelectionPathsItems: PeerSelectionGroup[] = [];
+const CollaborationSelectionPathsCache: PeerRectIndex = new Map();
 var CanvasPeerSelectionRings: ComponentType<{ store: PeerSelectionStore; file: string }>;
 function parseSelectedElementPath(path: string): ParsedElementPath | null {
   if (!encodedElementPathPattern.test(path)) return null;
@@ -494,24 +500,10 @@ export {
 };
 export function installCollaborationSelectionPaths(): () => void {
   return () => {
-    AZaZ0909AF21200Value = "(?:[A-Za-z0-9_.!~*'()-]|%[0-9A-F]{2}){1,200}";
-    encodedArtboardPathPattern = new RegExp(
-      "^" + AZaZ0909AF21200Value + "\\.dc\\.html$",
-    );
-    encodedElementPathPattern = new RegExp(
-      "^" +
-        AZaZ0909AF21200Value +
-        "\\.dc\\.html#\\d{1,4}:\\d{1,2}(\\/\\d{1,2}){0,8}(@\\d{1,3})?$",
-    );
-    CollaborationSelectionPathsLimit = 220;
     jsxCollaborationSelectionPaths = toModuleNamespace(
       load_react_jsx_runtime(),
       1,
     );
-    CollaborationSelectionPathsConstant = 1e3;
-    selectionRefreshDirtyDelayMs = 150;
-    CollaborationSelectionPathsItems = [];
-    CollaborationSelectionPathsCache = new Map();
     CanvasPeerSelectionRings = (0, reactCollaborationPeerCursors.memo)(
       function ({ store: store, file: file }: { store: PeerSelectionStore; file: string }): ReactNode {
         let entry: PeerRing[] | undefined = (0,

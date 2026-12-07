@@ -23,49 +23,70 @@ import { getAssetsCapability, isBlobAssetUrl } from "../platform/image-upload";
 
 import { set_DesignSystemPublishedFilesAlias, set_DesignSystemPublishedFilesFromEntriesValue } from "./published-files";
 import { set_PlatformExternalFilesItems, set_PlatformExternalFilesResolvedValue, set_PlatformExternalFilesResolvedValue_2, set_parseFileReferencesValue } from "../platform/external-files";
-var DesignSystemTypeDeclarationsRegistry: Record<string, string>;
-var DesignSystemTypeDeclarationsAlias: string;
-var DesignSystemTypeDeclarationsFailedValue: FileReference[];
-var DesignSystemTypeDeclarationsResolvedValue: number;
+let DesignSystemTypeDeclarationsRegistry: Record<string, string> = {};
+let DesignSystemTypeDeclarationsAlias: string = "[]";
+let DesignSystemTypeDeclarationsFailedValue: FileReference[] = [];
+let DesignSystemTypeDeclarationsResolvedValue: number = 0;
 var declarationFetcher: DesignSystemFileFetcher | undefined;
-var DesignSystemTypeDeclarationsSubscribers: Set<() => void>;
-var pendingFileOverlay: boolean;
-var DesignSystemTypeDeclarationsItems: number[];
-var retryCooldownMs: number;
-var failedOverlayFiles: FileReference[];
-var nextOverlayRetryAt: number;
+const DesignSystemTypeDeclarationsSubscribers: Set<() => void> = new Set();
+let pendingFileOverlay: boolean = false;
+const DesignSystemTypeDeclarationsItems: number[] = [3e3, 15e3, 6e4];
+const retryCooldownMs: number = 5 * 6e4;
+let failedOverlayFiles: FileReference[] = [];
+let nextOverlayRetryAt: number = 0;
 var DesignSystemTypeDeclarationsTextEncoder: TextEncoder;
-var DesignSystemTypeDeclarationsReduce: () => number;
-var maxHtmlReferenceBytes: number;
-var ApplicationJsonValue: string;
-var DesignSystemTypeDeclarationsDelayMs: number;
-var DesignSystemTypeDeclarationsCache: Map<string, string>;
-var blobUrlByHtmlHash: Map<string, string>;
-var pendingHtmlFetches: Set<string>;
-var lastPublishAtByHtmlHash: Map<string, number>;
-var DesignSystemTypeDeclarationsLimit: number;
-var htmlReferenceByArtboardPath: Map<string, ArtboardHtmlReference>;
+const DesignSystemTypeDeclarationsReduce: () => number = (): number =>
+  Object.values(DesignSystemPublishedFilesFromEntriesValue).reduce(
+    (totalBytes: number, text: string): number =>
+      totalBytes +
+      DesignSystemTypeDeclarationsTextEncoder.encode(text).length,
+    0,
+  );
+const maxHtmlReferenceBytes: number = 2 * 1024 * 1024;
+const ApplicationJsonValue: string = "application/json";
+const DesignSystemTypeDeclarationsDelayMs: number = 15e3;
+const DesignSystemTypeDeclarationsCache: Map<string, string> = new Map();
+const blobUrlByHtmlHash: Map<string, string> = new Map();
+const pendingHtmlFetches: Set<string> = new Set();
+const lastPublishAtByHtmlHash: Map<string, number> = new Map();
+const DesignSystemTypeDeclarationsLimit: number = 6e4;
+const htmlReferenceByArtboardPath: Map<string, ArtboardHtmlReference> = new Map();
 var htmlReferenceStore: HtmlReferenceStore | undefined;
-var htmlReferenceListeners: Set<(artboardPaths: string[]) => void>;
+const htmlReferenceListeners: Set<(artboardPaths: string[]) => void> = new Set();
 var htmlReferenceUploadWaiters: ReturnType<typeof setTimeout> | undefined;
-var oversizedHtmlHashes: Set<string>;
-var DesignSystemTypeDeclarationsReplace: (path: string) => string;
-var DesignSystemTypeDeclarationsGet: (htmlHash: string) => boolean;
-var isUploadUnavailable: boolean;
-var declarationDebounceMs: number;
-var pendingHtmlByArtboardPath: Map<string, string>;
-var publishTimerByArtboardPath: Map<string, ReturnType<typeof setTimeout>>;
-var uploadingArtboardPaths: Set<string>;
-var DesignSystemTypeDeclarationsGetLength: (text: string) => number;
-var DesignSystemsKey: string;
-var DesignSystemTypeDeclarationsAZaZAZaZPattern: RegExp;
-var DesignSystemTypeDeclarationsMax: (unitValue: number) => number;
-var DesignSystemTypeDeclarationsPadStart: (unitValue: number) => string;
-var DesignSystemTypeDeclarationsPow: (linearChannel: number) => number;
-var PaletteValue: string;
-var DesignSystemTypeDeclarationsPattern: RegExp;
-var DesignSystemTypeDeclarationsRgbaHslaPattern: RegExp;
-var DesignSystemTypeDeclarationsElementCache: WeakMap<object, boolean>;
+const oversizedHtmlHashes: Set<string> = new Set();
+const DesignSystemTypeDeclarationsReplace: (path: string) => string = (path: string): string =>
+  path.replace(/^\//, "");
+const DesignSystemTypeDeclarationsGet: (htmlHash: string) => boolean = (htmlHash: string): boolean => {
+  let entry = lastPublishAtByHtmlHash.get(htmlHash);
+  return (
+    entry !== undefined &&
+    Date.now() - entry < DesignSystemTypeDeclarationsLimit
+  );
+};
+let isUploadUnavailable: boolean = false;
+const declarationDebounceMs: number = 800;
+const pendingHtmlByArtboardPath: Map<string, string> = new Map();
+const publishTimerByArtboardPath: Map<string, ReturnType<typeof setTimeout>> = new Map();
+const uploadingArtboardPaths: Set<string> = new Set();
+const DesignSystemTypeDeclarationsGetLength: (text: string) => number = (text: string): number =>
+  new TextEncoder().encode(text).length;
+const DesignSystemsKey: string = "design-systems";
+const DesignSystemTypeDeclarationsAZaZAZaZPattern: RegExp = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
+const DesignSystemTypeDeclarationsMax: (unitValue: number) => number = (unitValue: number): number =>
+  Math.max(0, Math.min(1, unitValue));
+const DesignSystemTypeDeclarationsPadStart: (unitValue: number) => string = (unitValue: number): string =>
+  Math.round(DesignSystemTypeDeclarationsMax(unitValue) * 255)
+    .toString(16)
+    .padStart(2, "0");
+const DesignSystemTypeDeclarationsPow: (linearChannel: number) => number = (linearChannel: number): number =>
+  linearChannel <= 0.0031308
+    ? 12.92 * linearChannel
+    : 1.055 * Math.pow(linearChannel, 1 / 2.4) - 0.055;
+const PaletteValue: string = "Palette";
+const DesignSystemTypeDeclarationsPattern: RegExp = /^(.*?)-\d{1,4}$/;
+const DesignSystemTypeDeclarationsRgbaHslaPattern: RegExp = /^(#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgba?|hsla?|oklch|oklab|lab|lch|color)\([0-9a-z.,%/ \-]{1,60}\)|\{.+\})$/i;
+const DesignSystemTypeDeclarationsElementCache: WeakMap<object, boolean> = new WeakMap();
 function getDeclarationFiles(): Record<string, string> {
   return DesignSystemTypeDeclarationsRegistry;
 }
@@ -1169,68 +1190,6 @@ export {
 };
 export function installDesignSystemTypeDeclarations(): () => void {
   return () => {
-    DesignSystemTypeDeclarationsRegistry = {};
-    DesignSystemTypeDeclarationsAlias = "[]";
-    DesignSystemTypeDeclarationsFailedValue = [];
-    DesignSystemTypeDeclarationsResolvedValue = 0;
-    DesignSystemTypeDeclarationsSubscribers = new Set();
-    pendingFileOverlay = false;
-    DesignSystemTypeDeclarationsItems = [3e3, 15e3, 6e4];
-    retryCooldownMs = 5 * 6e4;
-    failedOverlayFiles = [];
-    nextOverlayRetryAt = 0;
     DesignSystemTypeDeclarationsTextEncoder = new TextEncoder();
-    DesignSystemTypeDeclarationsReduce = (): number =>
-      Object.values(DesignSystemPublishedFilesFromEntriesValue).reduce(
-        (totalBytes: number, text: string): number =>
-          totalBytes +
-          DesignSystemTypeDeclarationsTextEncoder.encode(text).length,
-        0,
-      );
-    maxHtmlReferenceBytes = 2 * 1024 * 1024;
-    ApplicationJsonValue = "application/json";
-    DesignSystemTypeDeclarationsDelayMs = 15e3;
-    DesignSystemTypeDeclarationsCache = new Map();
-    blobUrlByHtmlHash = new Map();
-    pendingHtmlFetches = new Set();
-    lastPublishAtByHtmlHash = new Map();
-    DesignSystemTypeDeclarationsLimit = 6e4;
-    htmlReferenceByArtboardPath = new Map();
-    htmlReferenceListeners = new Set();
-    oversizedHtmlHashes = new Set();
-    DesignSystemTypeDeclarationsReplace = (path: string): string =>
-      path.replace(/^\//, "");
-    DesignSystemTypeDeclarationsGet = (htmlHash: string): boolean => {
-      let entry = lastPublishAtByHtmlHash.get(htmlHash);
-      return (
-        entry !== undefined &&
-        Date.now() - entry < DesignSystemTypeDeclarationsLimit
-      );
-    };
-    isUploadUnavailable = false;
-    declarationDebounceMs = 800;
-    pendingHtmlByArtboardPath = new Map();
-    publishTimerByArtboardPath = new Map();
-    uploadingArtboardPaths = new Set();
-    DesignSystemTypeDeclarationsGetLength = (text: string): number =>
-      new TextEncoder().encode(text).length;
-    DesignSystemsKey = "design-systems";
-    DesignSystemTypeDeclarationsAZaZAZaZPattern =
-      /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
-    DesignSystemTypeDeclarationsMax = (unitValue: number): number =>
-      Math.max(0, Math.min(1, unitValue));
-    DesignSystemTypeDeclarationsPadStart = (unitValue: number): string =>
-      Math.round(DesignSystemTypeDeclarationsMax(unitValue) * 255)
-        .toString(16)
-        .padStart(2, "0");
-    DesignSystemTypeDeclarationsPow = (linearChannel: number): number =>
-      linearChannel <= 0.0031308
-        ? 12.92 * linearChannel
-        : 1.055 * Math.pow(linearChannel, 1 / 2.4) - 0.055;
-    PaletteValue = "Palette";
-    DesignSystemTypeDeclarationsPattern = /^(.*?)-\d{1,4}$/;
-    DesignSystemTypeDeclarationsRgbaHslaPattern =
-      /^(#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgba?|hsla?|oklch|oklab|lab|lch|color)\([0-9a-z.,%/ \-]{1,60}\)|\{.+\})$/i;
-    DesignSystemTypeDeclarationsElementCache = new WeakMap();
   };
 }

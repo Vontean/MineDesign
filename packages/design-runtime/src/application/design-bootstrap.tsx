@@ -72,22 +72,46 @@ type CrashStashShape = NonNullable<Awaited<ReturnType<typeof restoreBrowserCrash
 
 var restoredDesignViewState: { focused?: string } | undefined;
 var lastFocusedDesignFile: string | null;
-var DESIGN_VIEW_STORAGE_KEY_PATTERN: RegExp;
-var getRestoredDesignViewState: () => { focused?: string } | undefined;
+const DESIGN_VIEW_STORAGE_KEY_PATTERN: RegExp = /^design-view\//;
+const getRestoredDesignViewState: () => { focused?: string } | undefined = (): { focused?: string } | undefined => restoredDesignViewState;
 var recoveryJsxRuntime: ModuleNamespace<typeof import("react/jsx-runtime")>;
-var afterTwoAnimationFrames: (frameTask: () => void) => void;
-var hasDesignFilesListing: (listing: DesignBootListing | null | undefined) => boolean;
-var selectWritableBootListing: (
+const afterTwoAnimationFrames: (frameTask: () => void) => void = (frameTask: () => void): void => {
+  if (typeof requestAnimationFrame != "function")
+    return void setTimeout(frameTask, 0);
+  requestAnimationFrame((): number => requestAnimationFrame(frameTask));
+};
+const hasDesignFilesListing: (listing: DesignBootListing | null | undefined) => boolean = (listing: DesignBootListing | null | undefined): boolean =>
+  hasDesignIndexListing(listing) ||
+  (listing != null && Object.hasOwn(listing, "canvas.json"));
+const selectWritableBootListing: (
   listing: DesignBootListing | null | undefined,
   bootFlags: { hosted: boolean; capture: boolean; narrowed: boolean },
-) => DesignBootListing | undefined;
-var pointerInteractionActive: boolean;
-var lastDesignInteractionAt: number;
+) => DesignBootListing | undefined = (
+  listing: DesignBootListing | null | undefined,
+  bootFlags: { hosted: boolean; capture: boolean; narrowed: boolean },
+): DesignBootListing | undefined =>
+  bootFlags.hosted || bootFlags.capture || bootFlags.narrowed || listing == null
+    ? undefined
+    : listing;
+let pointerInteractionActive: boolean = false;
+let lastDesignInteractionAt: number = -1 / 0;
 var initialDesignTitle: string;
-var DESIGN_FOCUS_WAIT_MS: number;
-var RELATIVE_ASSET_REFERENCE_PATTERN: RegExp;
-var DESIGN_FILES_READ_FAILURE_MESSAGE: string;
-var loadDesignDocumentTree: (bootArgs: DesignBootBuildArgs) => Promise<DesignBootFactory | null>;
+const DESIGN_FOCUS_WAIT_MS: number = 5e3;
+const RELATIVE_ASSET_REFERENCE_PATTERN: RegExp = /(?:\b(?:href|src)\s*=\s*["']|url\(\s*["']?)(?!(?:[a-z][a-z0-9+.-]*:|\/|#))([^"'()?#\s]+)/gi;
+const DESIGN_FILES_READ_FAILURE_MESSAGE: string = "Couldn\u2019t read this canvas\u2019s files. Reload to try again.";
+const loadDesignDocumentTree: (bootArgs: DesignBootBuildArgs) => Promise<DesignBootFactory | null> = async (bootArgs: DesignBootBuildArgs): Promise<DesignBootFactory | null> => {
+  try {
+    return await bootDesignDocument(bootArgs);
+  } catch (error: unknown) {
+    console.warn("design: the files boot failed", error);
+    hotReloadController.detach();
+    return bootArgs.embedded || isEmbeddedApplication
+      ? null
+      : (): ReturnType<DesignBootFactory> => {
+          throw new Error(DESIGN_FILES_READ_FAILURE_MESSAGE);
+        };
+  }
+};
 function captureDesignViewState(): { view: Record<string, string>; focused?: string } {
   let state: Record<string, string> = {};
   try {
@@ -1174,50 +1198,13 @@ export {
 export function installApplicationDesignBootstrap(): () => void {
   return () => {
     lastFocusedDesignFile = null;
-    DESIGN_VIEW_STORAGE_KEY_PATTERN = /^design-view\//;
-    getRestoredDesignViewState = (): { focused?: string } | undefined => restoredDesignViewState;
     initializeCdsIndex();
     recoveryJsxRuntime = toModuleNamespace(
       load_react_jsx_runtime(),
       1,
     );
-    afterTwoAnimationFrames = (frameTask: () => void): void => {
-      if (typeof requestAnimationFrame != "function")
-        return void setTimeout(frameTask, 0);
-      requestAnimationFrame((): number => requestAnimationFrame(frameTask));
-    };
-    hasDesignFilesListing = (listing: DesignBootListing | null | undefined): boolean =>
-      hasDesignIndexListing(listing) ||
-      (listing != null && Object.hasOwn(listing, "canvas.json"));
-    selectWritableBootListing = (
-      listing: DesignBootListing | null | undefined,
-      bootFlags: { hosted: boolean; capture: boolean; narrowed: boolean },
-    ): DesignBootListing | undefined =>
-      bootFlags.hosted || bootFlags.capture || bootFlags.narrowed || listing == null
-        ? undefined
-        : listing;
-    pointerInteractionActive = false;
-    lastDesignInteractionAt = -1 / 0;
     initialDesignTitle =
       (typeof document === "undefined" ? "" : document.title) ||
       "Design";
-    DESIGN_FOCUS_WAIT_MS = 5e3;
-    RELATIVE_ASSET_REFERENCE_PATTERN =
-      /(?:\b(?:href|src)\s*=\s*["']|url\(\s*["']?)(?!(?:[a-z][a-z0-9+.-]*:|\/|#))([^"'()?#\s]+)/gi;
-    DESIGN_FILES_READ_FAILURE_MESSAGE =
-      "Couldn\u2019t read this canvas\u2019s files. Reload to try again.";
-    loadDesignDocumentTree = async (bootArgs: DesignBootBuildArgs): Promise<DesignBootFactory | null> => {
-      try {
-        return await bootDesignDocument(bootArgs);
-      } catch (error: unknown) {
-        console.warn("design: the files boot failed", error);
-        hotReloadController.detach();
-        return bootArgs.embedded || isEmbeddedApplication
-          ? null
-          : (): ReturnType<DesignBootFactory> => {
-              throw new Error(DESIGN_FILES_READ_FAILURE_MESSAGE);
-            };
-      }
-    };
   };
 }

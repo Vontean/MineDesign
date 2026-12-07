@@ -4,17 +4,19 @@ import type {
   DesignSystemPathCheckErrorConstructor,
 } from "../contracts/design-system";
 
-var DesignSystemPathsPattern: RegExp;
+const DesignSystemPathsPattern: RegExp = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 var PathCheckError: DesignSystemPathCheckErrorConstructor;
-var DesignSystemPathsResolvedValue: number;
-var DesignSystemPathsConstant: number;
-var maxDisplayTextLength: number;
-var maxArtifactTextLength: number;
-var maxTokensFileBytes: number;
-var DesignSystemPathsLabel: string;
-var designSystemFilePathPattern: RegExp;
-var strictControlCharPattern: RegExp;
-var titleControlCharPattern: RegExp;
+const DesignSystemPathsResolvedValue: number = 256 * 1024 * 1024;
+const DesignSystemPathsConstant: number = 4;
+const maxDisplayTextLength: number = 200;
+const maxArtifactTextLength: number = 2e3;
+const maxTokensFileBytes: number = 1024 * 1024;
+const DesignSystemPathsLabel: string = "[A-Za-z0-9_](?:(?:[A-Za-z0-9._-]| (?=[A-Za-z0-9_]))*[A-Za-z0-9_-])?";
+const designSystemFilePathPattern: RegExp = new RegExp(
+  "^" + DesignSystemPathsLabel + "(?:/" + DesignSystemPathsLabel + ")*$",
+);
+const strictControlCharPattern: RegExp = /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069\u{e0000}-\u{e007f}]/u;
+const titleControlCharPattern: RegExp = /[\u0000-\u001f\u007f-\u009f\u061c\u2028\u2029\u202a-\u202e\u2066-\u2069\u{e0000}-\u{e007f}]/u;
 function isDesignSystemNamespace(namespaceId?: unknown): namespaceId is string {
   return typeof namespaceId == "string" && DesignSystemPathsPattern.test(namespaceId);
 }
@@ -40,7 +42,6 @@ export {
 };
 export function installDesignSystemPaths(): () => void {
   return () => {
-    DesignSystemPathsPattern = /^[a-z0-9][a-z0-9_-]{0,63}$/;
     PathCheckError = class extends Error implements DesignSystemPathCheckError {
       declare name: string;
       constructor(code: string, subject: unknown) {
@@ -52,19 +53,5 @@ export function installDesignSystemPaths(): () => void {
       code: string;
       subject: unknown;
     };
-    DesignSystemPathsResolvedValue = 256 * 1024 * 1024;
-    DesignSystemPathsConstant = 4;
-    maxDisplayTextLength = 200;
-    maxArtifactTextLength = 2e3;
-    maxTokensFileBytes = 1024 * 1024;
-    DesignSystemPathsLabel =
-      "[A-Za-z0-9_](?:(?:[A-Za-z0-9._-]| (?=[A-Za-z0-9_]))*[A-Za-z0-9_-])?";
-    designSystemFilePathPattern = new RegExp(
-      "^" + DesignSystemPathsLabel + "(?:/" + DesignSystemPathsLabel + ")*$",
-    );
-    strictControlCharPattern =
-      /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069\u{e0000}-\u{e007f}]/u;
-    titleControlCharPattern =
-      /[\u0000-\u001f\u007f-\u009f\u061c\u2028\u2029\u202a-\u202e\u2066-\u2069\u{e0000}-\u{e007f}]/u;
   };
 }

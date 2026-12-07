@@ -17,8 +17,14 @@ import { useFrameFind } from "../platform/frame-host-bridge";
 
 var react_Cl: typeof import("react");
 var reactDOM_jCt: typeof import("react-dom");
-var emptyFindStatus: FindStatus;
-var blockingFindDialogSelector: string;
+const emptyFindStatus: FindStatus = {
+  query: "",
+  total: 0,
+  current: 0,
+  capped: false,
+  searching: false,
+};
+const blockingFindDialogSelector: string = '[data-cds="Dialog"], [role="alertdialog"]:not([aria-modal="false"]), [role="dialog"][aria-modal="true"]';
 function createFindController(
   adapter: FindAdapter,
   controllerOptions: { debounceMs?: number } = {},
@@ -585,14 +591,5 @@ export function installFindController(): () => void {
       load_react_dom(),
       1,
     );
-    emptyFindStatus = {
-      query: "",
-      total: 0,
-      current: 0,
-      capped: false,
-      searching: false,
-    };
-    blockingFindDialogSelector =
-      '[data-cds="Dialog"], [role="alertdialog"]:not([aria-modal="false"]), [role="dialog"][aria-modal="true"]';
   };
 }

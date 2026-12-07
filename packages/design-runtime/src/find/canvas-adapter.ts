@@ -26,15 +26,17 @@ import { isLoadingArtboardHtml } from "../platform/design-document-adapter";
 import { annotationTextStyle, annotationVisibleBounds, designPageId, isShapeAnnotation } from "../platform/file-content";
 import type { Artboard } from "../contracts/canvas";
 
-var findExcludedEditorSelector: string;
-var findFrameProbeTimeoutMs: number;
-var findFrameCaptureTimeoutMs: number;
-var findViewportRestoreTimeoutMs: number;
-var findViewportTransformTolerance: number;
-var findArtboardTitle: (artboard: Artboard) => string;
-var waitForFindReveal: (milliseconds: number) => Promise<void>;
-var textRunCacheLimit: number;
-var cachedDesignTextRuns: Map<string, { src: string; runs: string[] }>;
+const findExcludedEditorSelector: string = "[data-dc-editor-overlay],[data-dc-editor-overlay-root],[data-omelette-chrome],[data-omelette-injected],[data-dc-editor-drag-proxy],[data-dc-editor-copy-sink]";
+const findFrameProbeTimeoutMs: number = 8e3;
+const findFrameCaptureTimeoutMs: number = 3e3;
+const findViewportRestoreTimeoutMs: number = 600;
+const findViewportTransformTolerance: number = 8;
+const findArtboardTitle: (artboard: Artboard) => string = (artboard: Artboard): string =>
+  artboard.title ?? artboard.file.replace(/\.dc\.html$/, "");
+const waitForFindReveal: (milliseconds: number) => Promise<void> = (milliseconds: number): Promise<void> =>
+  new Promise<void>((resolve) => setTimeout(resolve, milliseconds));
+const textRunCacheLimit: number = 200;
+const cachedDesignTextRuns: Map<string, { src: string; runs: string[] }> = new Map();
 function normalizedElementBox(element: HTMLElement, box: Rectangle): Rectangle {
   let value = element.clientWidth || 1,
     elementHeight = element.clientHeight || 1,
@@ -843,19 +845,3 @@ export {
   textRunCacheLimit,
   waitForFindReveal,
 };
-export function installFindCanvasAdapter(): () => void {
-  return () => {
-    findExcludedEditorSelector =
-      "[data-dc-editor-overlay],[data-dc-editor-overlay-root],[data-omelette-chrome],[data-omelette-injected],[data-dc-editor-drag-proxy],[data-dc-editor-copy-sink]";
-    findFrameProbeTimeoutMs = 8e3;
-    findFrameCaptureTimeoutMs = 3e3;
-    findViewportRestoreTimeoutMs = 600;
-    findViewportTransformTolerance = 8;
-    findArtboardTitle = (artboard: Artboard): string =>
-      artboard.title ?? artboard.file.replace(/\.dc\.html$/, "");
-    waitForFindReveal = (milliseconds: number): Promise<void> =>
-      new Promise<void>((resolve) => setTimeout(resolve, milliseconds));
-    textRunCacheLimit = 200;
-    cachedDesignTextRuns = new Map();
-  };
-}

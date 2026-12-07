@@ -1,14 +1,57 @@
 /** Restored application module; prepare first, initialize in original order. */
 import type { FindRangeOptions, FindWhitespaceCollapseMode, RenderedTextRun } from "../contracts/find";
 
-var caseFoldSlowPathPattern: RegExp;
-var caseFoldReplacementPattern: RegExp;
-var replaceCaseFoldCharacter: (character: string) => string;
-var findBlockBoundaryTags: Set<string>;
-var findExcludedTags: Set<string>;
-var findMaxTextRunLength: number;
-var findMaxVisitedNodes: number;
-var findCollapsibleWhitespacePattern: RegExp;
+const caseFoldSlowPathPattern: RegExp = /[\u03a3\ud800-\udfff]/;
+const caseFoldReplacementPattern: RegExp = /[\u00a0\u2007\u202f\u03c2]/g;
+const replaceCaseFoldCharacter: (character: string) => string = (character: string): string =>
+  character === "\u03C2" ? "\u03C3" : " ";
+const findBlockBoundaryTags: Set<string> = new Set([
+  "ADDRESS",
+  "ARTICLE",
+  "ASIDE",
+  "BLOCKQUOTE",
+  "DD",
+  "DIV",
+  "DL",
+  "DT",
+  "FIGCAPTION",
+  "FIGURE",
+  "FOOTER",
+  "H1",
+  "H2",
+  "H3",
+  "H4",
+  "H5",
+  "H6",
+  "HEADER",
+  "HR",
+  "LI",
+  "MAIN",
+  "NAV",
+  "OL",
+  "P",
+  "PRE",
+  "SECTION",
+  "TABLE",
+  "TBODY",
+  "TD",
+  "TFOOT",
+  "TH",
+  "THEAD",
+  "TR",
+  "UL",
+]);
+const findExcludedTags: Set<string> = new Set([
+  "SCRIPT",
+  "STYLE",
+  "TEMPLATE",
+  "NOSCRIPT",
+  "TEXTAREA",
+  "IFRAME",
+]);
+const findMaxTextRunLength: number = 2e5;
+const findMaxVisitedNodes: number = 2e6;
+const findCollapsibleWhitespacePattern: RegExp = /[ \t\n\r\f\u00a0\u2007\u202f]+/g;
 function foldFindText(text: string): string {
   let value = text.toLowerCase();
   if (value.length === text.length && !caseFoldSlowPathPattern.test(text))
@@ -312,58 +355,3 @@ export {
   safeRangeClientRect,
   visitRenderedTextRuns,
 };
-export function installFindTextRanges(): () => void {
-  return () => {
-    caseFoldSlowPathPattern = /[\u03a3\ud800-\udfff]/;
-    caseFoldReplacementPattern = /[\u00a0\u2007\u202f\u03c2]/g;
-    replaceCaseFoldCharacter = (character: string): string =>
-      character === "\u03C2" ? "\u03C3" : " ";
-    findBlockBoundaryTags = new Set([
-      "ADDRESS",
-      "ARTICLE",
-      "ASIDE",
-      "BLOCKQUOTE",
-      "DD",
-      "DIV",
-      "DL",
-      "DT",
-      "FIGCAPTION",
-      "FIGURE",
-      "FOOTER",
-      "H1",
-      "H2",
-      "H3",
-      "H4",
-      "H5",
-      "H6",
-      "HEADER",
-      "HR",
-      "LI",
-      "MAIN",
-      "NAV",
-      "OL",
-      "P",
-      "PRE",
-      "SECTION",
-      "TABLE",
-      "TBODY",
-      "TD",
-      "TFOOT",
-      "TH",
-      "THEAD",
-      "TR",
-      "UL",
-    ]);
-    findExcludedTags = new Set([
-      "SCRIPT",
-      "STYLE",
-      "TEMPLATE",
-      "NOSCRIPT",
-      "TEXTAREA",
-      "IFRAME",
-    ]);
-    findMaxTextRunLength = 2e5;
-    findMaxVisitedNodes = 2e6;
-    findCollapsibleWhitespacePattern = /[ \t\n\r\f\u00a0\u2007\u202f]+/g;
-  };
-}

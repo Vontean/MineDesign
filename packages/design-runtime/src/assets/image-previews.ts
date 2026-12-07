@@ -7,10 +7,23 @@ interface ImagePreviewCacheEntry {
   url: string;
 }
 
-var imagePreviewMaxBytes: number;
-var imageMimeByExtension: Map<string, string>;
-var imagePreviewCache: Map<string, ImagePreviewCacheEntry>;
-var inlineImagePreview: (assetUrl: string) => string | null;
+const imagePreviewMaxBytes: number = 256 * 1024;
+const imageMimeByExtension: Map<string, string> = new Map([
+  ["png", "image/png"],
+  ["jpg", "image/jpeg"],
+  ["jpeg", "image/jpeg"],
+  ["gif", "image/gif"],
+  ["webp", "image/webp"],
+  ["svg", "image/svg+xml"],
+  ["avif", "image/avif"],
+]);
+const imagePreviewCache: Map<string, ImagePreviewCacheEntry> = new Map();
+const inlineImagePreview: (assetUrl: string) => string | null = (assetUrl: string): string | null =>
+  isBlobAssetUrl(assetUrl)
+    ? assetUrl.startsWith("_blob/")
+      ? "/" + assetUrl
+      : assetUrl
+    : null;
 function resolveImagePreviewUrl(
   source: unknown,
   files: Readonly<Record<string, string | undefined>>,
@@ -50,24 +63,3 @@ export {
   inlineImagePreview,
   resolveImagePreviewUrl,
 };
-export function installAssetsImagePreviews(): () => void {
-  return () => {
-    imagePreviewMaxBytes = 256 * 1024;
-    imageMimeByExtension = new Map([
-      ["png", "image/png"],
-      ["jpg", "image/jpeg"],
-      ["jpeg", "image/jpeg"],
-      ["gif", "image/gif"],
-      ["webp", "image/webp"],
-      ["svg", "image/svg+xml"],
-      ["avif", "image/avif"],
-    ]);
-    imagePreviewCache = new Map();
-    inlineImagePreview = (assetUrl: string): string | null =>
-      isBlobAssetUrl(assetUrl)
-        ? assetUrl.startsWith("_blob/")
-          ? "/" + assetUrl
-          : assetUrl
-        : null;
-  };
-}

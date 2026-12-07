@@ -128,7 +128,6 @@ import { installEditorChromeToolSelector } from "./editor/chrome/tool-selector";
 import { installEditorTools } from "./editor/tools";
 import { installCanvasSelectionChrome } from "./canvas/selection-chrome";
 import { installPropertiesQuickPanels } from "./properties/quick-panels";
-import { installAssetsImagePreviews } from "./assets/image-previews";
 import { installEditorPrimaryModifier } from "./editor/primary-modifier";
 import { installCanvasContentSnapshots } from "./canvas/content-snapshots";
 import { installCanvasArtboardFrame } from "./canvas/artboard-frame";
@@ -150,15 +149,12 @@ import { installCanvasErrorNotices } from "./canvas/error-notices";
 import { installCanvasErrorReporting } from "./canvas/error-reporting";
 import { installFindBar } from "./find/bar";
 import { installFindController } from "./find/controller";
-import { installFindTextRanges } from "./find/text-ranges";
-import { installFindHighlights } from "./find/highlights";
 import { installCanvasPlaceLink } from "./canvas/place-link";
 import { installCanvasDialogs } from "./canvas/dialogs";
 import { installCanvasZoom } from "./canvas/zoom";
 import { installExportPicker } from "./export/picker";
 import { installCanvasEmptyNotice } from "./canvas/empty-notice";
 import { installCanvasKeyboardFocus } from "./canvas/keyboard-focus";
-import { installFindCanvasAdapter } from "./find/canvas-adapter";
 import { installCanvasKeyRouting } from "./canvas/key-routing";
 import { installCanvasKeyboardNavigation } from "./canvas/keyboard-navigation";
 import { installCanvasPhoneVisibility } from "./canvas/phone-visibility";
@@ -327,7 +323,6 @@ export function createDesignRuntime(
     installEditorTools(),
     installCanvasSelectionChrome(),
     installPropertiesQuickPanels(),
-    installAssetsImagePreviews(),
     installEditorPrimaryModifier(),
     installCanvasContentSnapshots(),
     installCanvasArtboardFrame(),
@@ -349,15 +344,12 @@ export function createDesignRuntime(
     installCanvasErrorReporting(),
     installFindBar(),
     installFindController(),
-    installFindTextRanges(),
-    installFindHighlights(),
     installCanvasPlaceLink(),
     installCanvasDialogs(),
     installCanvasZoom(),
     installExportPicker(),
     installCanvasEmptyNotice(),
     installCanvasKeyboardFocus(),
-    installFindCanvasAdapter(),
     installCanvasKeyRouting(),
     installCanvasKeyboardNavigation(),
     installCanvasPhoneVisibility(),

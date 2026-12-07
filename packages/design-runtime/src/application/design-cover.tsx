@@ -36,12 +36,15 @@ type CoverBoardComponent = {
 }["bivarianceHack"];
 
 var ReactCover: ModuleNamespace<typeof import("react")>;
-var MAX_COVER_ARTBOARDS: number;
-var COVER_VIEWPORT_PADDING: number;
-var COVER_ASPECT_LIMITS: { narrow: number; wide: number };
+const MAX_COVER_ARTBOARDS: number = 24;
+const COVER_VIEWPORT_PADDING: number = 24;
+const COVER_ASPECT_LIMITS: { narrow: number; wide: number } = {
+  narrow: 1.5,
+  wide: 2.5,
+};
 var coverJsxRuntime: ModuleNamespace<typeof import("react/jsx-runtime")>;
-var ignoreCoverCallback: () => void;
-var COVER_PAINT_TIMEOUT_MS: number;
+const ignoreCoverCallback: () => void = (): void => {};
+const COVER_PAINT_TIMEOUT_MS: number = 6e3;
 function computeCoverBounds(
   boards: readonly Artboard[],
   viewportWidth: number,
@@ -480,17 +483,9 @@ export {
 export function installApplicationDesignCover(): () => void {
   return () => {
     ReactCover = toModuleNamespace(load_react(), 1);
-    MAX_COVER_ARTBOARDS = 24;
-    COVER_VIEWPORT_PADDING = 24;
-    COVER_ASPECT_LIMITS = {
-      narrow: 1.5,
-      wide: 2.5,
-    };
     coverJsxRuntime = toModuleNamespace(
       load_react_jsx_runtime(),
       1,
     );
-    ignoreCoverCallback = (): void => {};
-    COVER_PAINT_TIMEOUT_MS = 6e3;
   };
 }

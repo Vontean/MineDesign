@@ -9,23 +9,26 @@ import type {
 import { PlatformFileContentWebpAvifPattern, ProjectValue } from "../platform/file-content";
 import { sha256Fallback } from "../platform/sha256";
 
-var DesignSystemPublishedFilesFromEntriesValue: Record<string, string>;
-var DesignSystemPublishedFilesCache: Map<string, string>;
-var DesignSystemPublishedFilesAlias: string;
-var DesignSystemPublishedFilesSubscribers: Set<() => void>;
-var DesignSystemPublishedFilesPattern: RegExp;
-var DesignSystemPublishedFilesItems: Array<[RegExp, RegExp]>;
+let DesignSystemPublishedFilesFromEntriesValue: Record<string, string> = {};
+const DesignSystemPublishedFilesCache: Map<string, string> = new Map();
+let DesignSystemPublishedFilesAlias: string = "[[],0]";
+const DesignSystemPublishedFilesSubscribers: Set<() => void> = new Set();
+const DesignSystemPublishedFilesPattern: RegExp = /^ds\/[^/]+\/[^/]/;
+const DesignSystemPublishedFilesItems: Array<[RegExp, RegExp]> = [
+  [/\.css$/i, /^text\/css\b/i],
+  [/\.m?js$/i, /^(?:text|application)\/javascript\b/i],
+];
 var DesignSystemPublishedFilesResolvedValue: Map<string, PublishedFileInfo> | undefined;
-var DesignSystemPublishedFilesConstant: number;
-var publishedFileEntryByPath: Map<string, PublishedFileEntry>;
-var invalidatedNamespaces: Set<string>;
+let DesignSystemPublishedFilesConstant: number = 0;
+const publishedFileEntryByPath: Map<string, PublishedFileEntry> = new Map();
+const invalidatedNamespaces: Set<string> = new Set();
 var publishedFilePaths: Set<string> | undefined;
-var invalidatedRoots: Set<string>;
+const invalidatedRoots: Set<string> = new Set();
 var getPublishedProjectRootValue: string | undefined;
-var knownPublishedVersions: string[];
-var DesignSystemPublishedFilesLimit: number;
+const knownPublishedVersions: string[] = [];
+const DesignSystemPublishedFilesLimit: number = 16;
 var versionedProjectRootPattern: RegExp;
-var publishedProjectRevision: number;
+let publishedProjectRevision: number = 0;
 function getDesignSystemFiles(): Record<string, string> {
   return DesignSystemPublishedFilesFromEntriesValue;
 }
@@ -403,24 +406,8 @@ export function set_DesignSystemPublishedFilesFromEntriesValue(newValue: any): a
 }
 export function installDesignSystemPublishedFiles(): () => void {
   return () => {
-    DesignSystemPublishedFilesFromEntriesValue = {};
-    DesignSystemPublishedFilesCache = new Map();
-    DesignSystemPublishedFilesAlias = "[[],0]";
-    DesignSystemPublishedFilesSubscribers = new Set();
-    DesignSystemPublishedFilesPattern = /^ds\/[^/]+\/[^/]/;
-    DesignSystemPublishedFilesItems = [
-      [/\.css$/i, /^text\/css\b/i],
-      [/\.m?js$/i, /^(?:text|application)\/javascript\b/i],
-    ];
-    DesignSystemPublishedFilesConstant = 0;
-    publishedFileEntryByPath = new Map();
-    invalidatedNamespaces = new Set();
-    invalidatedRoots = new Set();
-    knownPublishedVersions = [];
-    DesignSystemPublishedFilesLimit = 16;
     versionedProjectRootPattern = new RegExp(
       "^(.*/_f/)([^/]+)/" + ProjectValue + "$",
     );
-    publishedProjectRevision = 0;
   };
 }

@@ -30,8 +30,8 @@ export interface PeerBadgeLabelValue {
 
 var reactCollaborationPeerBadge: ModuleNamespace<typeof import("react")>;
 var jsxCollaborationPeerBadge: ModuleNamespace<typeof import("react/jsx-runtime")>;
-var CollaborationPeerBadgeConstant: number;
-var defaultCrossfadeInMs: number;
+const CollaborationPeerBadgeConstant: number = 80;
+const defaultCrossfadeInMs: number = 120;
 var reactForSessionStripPopover: ModuleNamespace<typeof import("react")>;
 function CrossfadeLabel({
   text: text,
@@ -272,8 +272,6 @@ export function installCollaborationPeerBadge(): () => void {
       load_react_jsx_runtime(),
       1,
     );
-    CollaborationPeerBadgeConstant = 80;
-    defaultCrossfadeInMs = 120;
     reactForSessionStripPopover = toModuleNamespace(
       load_react(),
       1,
