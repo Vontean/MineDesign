@@ -56,7 +56,7 @@ A 先做（量小，B 补 cds 类型时就不必绕开这些缺陷）。B 的批
 
 - 第 1 项：按 DESIGN.md 的按钮规范，次级操作使用描边按钮，对应 cds 的 `secondary`（其 paint 层自带描边与投影）。把两处调用改为 `secondary`，不新增 `outline` 变体（只有一个调用场景，不为它新增 seam）。改后截图给用户确认外观。
 - 第 2 项：在 `splitShortcutChords` 一处同时支持字符串与数组，类型与实现一致；补模块测试覆盖两种输入。
-- 第 3 项：拆开 Popup 与 Trigger 的 style 类型，各自按 Base UI 实际传入的状态类型声明与调用；补测试证明 Trigger 拿到 side / align 等字段。
+- 第 3 项：点击菜单的自定义、默认及纯图标触发器使用 Base UI 的 Trigger style 类型，验证回调收到 open / disabled。Popup style 按弹层状态声明，包含 side / align。
 - 受影响的基线场景允许更新，并在提交说明和 PR 中逐项说明原因；其余场景零差异。
 
 **B · 类型补全规则**

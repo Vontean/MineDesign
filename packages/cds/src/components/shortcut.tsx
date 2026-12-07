@@ -6,8 +6,10 @@ import * as jsxComponentsShortcut from "react/jsx-runtime";
 import { cn } from "../theme/class-names";
 
 export type ShortcutVariant = "keycap" | "text";
+/** 快捷键：字符串以空格分隔多段组合键；数组每项是一段（项内也可再用空格分隔）。 */
+export type ShortcutKeys = string | readonly string[];
 export interface ShortcutProps extends React.ComponentPropsWithoutRef<"span"> {
-  keys: string;
+  keys: ShortcutKeys;
   variant?: ShortcutVariant;
   onFill?: boolean;
   /** 覆盖屏幕阅读器朗读的按键名；默认使用按当前语言本地化的文案。 */
@@ -261,7 +263,8 @@ export function getShortcutKeyLabel(key: string, isApple?: boolean): string {
       : key.charAt(0).toUpperCase() + key.slice(1);
 }
 
-export function splitShortcutChords(shortcut: string): string[] {
+export function splitShortcutChords(shortcut: ShortcutKeys): string[] {
+  if (typeof shortcut !== "string") return shortcut.flatMap(splitShortcutChords);
   let normalized = shortcut.trim().replace(/\s*\+\s*/g, "+");
   return normalized ? normalized.split(/\s+/) : [];
 }
@@ -340,7 +343,7 @@ export function formatShortcutChord(
 }
 
 export function parseSingleShortcut(
-  shortcut: string,
+  shortcut: ShortcutKeys,
   isApple?: boolean,
   ariaLabels?: Readonly<Record<string, string>>,
 ): string | undefined {

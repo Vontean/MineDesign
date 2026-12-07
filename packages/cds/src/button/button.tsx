@@ -380,8 +380,7 @@ const Button: ForwardComponent<HTMLButtonElement, ButtonProps> = React.forwardRe
                       {resolvedIcon}
                     </span>))}
                 {shortcut && (<Shortcut
-                    // Shortcut 只实现空格分隔的字符串形式，仓库内调用方也只传字符串。
-                    keys={shortcut as string}
+                    keys={shortcut}
                     aria-hidden={true}
                     className={npm_clsx_Ea(
                       "pointer-coarse:hidden ms-1",
@@ -456,7 +455,7 @@ const Button: ForwardComponent<HTMLButtonElement, ButtonProps> = React.forwardRe
         "aria-disabled": isBusyBlocked || undefined,
         "aria-label": ariaLabel,
         "aria-keyshortcuts": shortcut
-          ? parseSingleShortcut(shortcut as string, isAppleKeyboard)
+          ? parseSingleShortcut(shortcut, isAppleKeyboard)
           : undefined,
         children: buttonContent,
         ...props,
