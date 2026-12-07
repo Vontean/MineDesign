@@ -20,7 +20,7 @@ const TokenBucket = class {
     return this.tokens < 1 ? false : ((this.tokens -= 1), true);
   }
 };
-const externalLinkLimiter = new TokenBucket(1, 1);
+var externalLinkLimiter: InstanceType<typeof TokenBucket>;
 function errorMessage(error?: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -30,3 +30,10 @@ export {
   PlatformRateLimiterResolvedValue,
   TokenBucket,
 };
+
+// 创建时读取宿主的 performance，并为本次运行初始化限流额度。
+export function installPlatformRateLimiter(): () => void {
+  return () => {
+    externalLinkLimiter = new TokenBucket(1, 1);
+  };
+}

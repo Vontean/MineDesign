@@ -13,6 +13,7 @@ import { installEditorChromeToast } from "./editor/chrome/toast";
 import { installPlatformPublish } from "./platform/publish";
 import { installPlatformSha256 } from "./platform/sha256";
 import { installPlatformFileContent } from "./platform/file-content";
+import { installPlatformRateLimiter } from "./platform/rate-limiter";
 import { installEditorAccessibilityAnnouncer } from "./editor/accessibility/announcer";
 import { installEditorColorContrastCopy } from "./editor/color/contrast-copy";
 import { installEditorColorContrastUi } from "./editor/color/contrast-ui";
@@ -199,6 +200,7 @@ export function createDesignRuntime(
     installPlatformPublish(),
     installPlatformSha256(),
     installPlatformFileContent(),
+    installPlatformRateLimiter(),
     installEditorAccessibilityAnnouncer(),
     installEditorColorContrastCopy(),
     installEditorColorContrastUi(),
