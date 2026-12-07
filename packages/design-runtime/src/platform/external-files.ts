@@ -21,13 +21,13 @@ interface FileReferenceStore {
   set(path: string, record: SavedFileReferenceRecord): Promise<unknown>;
 }
 
-var publishedSupportFileReferences: FileReference[];
-var publishedReferencePaths: string[];
-var parseFileReferencesValue: FileReferenceList;
+let publishedSupportFileReferences: FileReference[] = [];
+let publishedReferencePaths: string[] = [];
+let parseFileReferencesValue: FileReferenceList = [];
 const PlatformExternalFilesProjectWoffPattern = /^project\/ds\/[^/]+\/.+\.(woff2|woff|ttf|otf)$/i;
 var reservedProjectPaths: Set<string>;
-var externalFileReferences: FileReference[];
-var publishedDeclarationReferences: FileReference[];
+let externalFileReferences: FileReference[] = [];
+let publishedDeclarationReferences: FileReference[] = [];
 let usedStorePathSegments: Set<string> = new Set();
 var referenceStore: FileReferenceStore | undefined;
 function getAllFileReferencePaths(): string[] {
@@ -242,14 +242,9 @@ export function set_PlatformExternalFilesResolvedValue_2(publishedTypes: any): a
 }
 export function installPlatformExternalFiles(): () => void {
   return () => {
-    publishedSupportFileReferences = [];
-    publishedReferencePaths = [];
-    parseFileReferencesValue = [];
     reservedProjectPaths = new Set([
       ProjectValue + "manifest.json",
       ProjectValue + "design-system.json",
     ]);
-    externalFileReferences = [];
-    publishedDeclarationReferences = [];
   };
 }

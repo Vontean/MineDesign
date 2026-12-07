@@ -534,7 +534,12 @@ const PlatformFileContentBackgroundBackgroundColorOpacityValues = [
 const safeAnnotationCssSyntax = /^[a-z0-9#%(),.\/ +-]{1,1200}$/i;
 const PlatformFileContentAZPattern = /([a-z-]+)\(/gi;
 const PlatformFileContentRgbaHslaPattern = /^(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix|light-dark|(repeating-)?(linear|radial|conic)-gradient|blur|brightness|contrast|drop-shadow|grayscale|hue-rotate|invert|opacity|saturate|sepia)$/i;
-var PlatformFileContentBorderStyleObjectFitOpacityConfig: Record<string, RegExp>;
+const PlatformFileContentBorderStyleObjectFitOpacityConfig: Record<string, RegExp> = {
+  "border-style": /^(none|solid|dashed|dotted|double)$/,
+  "object-fit": /^(fill|contain|cover|none|scale-down)$/,
+  opacity: /^(\d{1,3}(\.\d{1,6})?|\.\d{1,6}|\d{1,3}(\.\d{1,3})?%)$/,
+  "stroke-width": /^\d{1,3}(\.\d{1,2})?(px)?$/,
+};
 const PlatformFileContentTrim = (property: string, candidate?: unknown): string | null => {
   if (typeof candidate != "string") return null;
   let value = candidate.trim();
@@ -569,7 +574,18 @@ const annotationArrowHeads = (source: {
   start: (source.headStart ?? "none") as ArrowHead,
   end: source.kind === "arrow" ? ((source.headEnd ?? "filled") as ArrowHead) : "none",
 });
-var normalizeAnnotationCss: (rawCss?: unknown) => AnnotationCss | undefined;
+const normalizeAnnotationCss: (rawCss?: unknown) => AnnotationCss | undefined = (rawCss?: unknown): AnnotationCss | undefined => {
+  if (rawCss === null || typeof rawCss != "object" || Array.isArray(rawCss))
+    return;
+  // 上面的对象判断之后按原始字段逐个清洗。
+  let value = rawCss as Record<string, unknown>,
+    state: Record<string, string> = {};
+  for (let property of PlatformFileContentBackgroundBackgroundColorOpacityValues) {
+    let cssValue: string | null = PlatformFileContentTrim(property, value[property]);
+    cssValue !== null && (state[property] = cssValue);
+  }
+  return Object.keys(state).length > 0 ? state : undefined;
+};
 const isShapeAnnotation = (
   source: AnnotationLike,
 ): source is AnnotationShapeRecord | AnnotationLineRecord =>
@@ -584,10 +600,16 @@ const annotationRotation = (source: AnnotationLike & { rotate?: unknown }): numb
     ? 0
     : // 数据模型里的 rotate 是数字或 undefined；注释对象的类型放宽成了 unknown。
       ((source.rotate ?? 0) as number);
-var PlatformFileContentSMLConfig: Record<string, number>;
+const PlatformFileContentSMLConfig: Record<string, number> = {
+  s: 14,
+  m: 24,
+  l: 40,
+  xl: 72,
+  xxl: 120,
+};
 const defaultNoteFontSize = 14;
-var minAnnotationFontSize: number;
-var maxAnnotationFontSize: number;
+const minAnnotationFontSize: number = 8;
+const maxAnnotationFontSize: number = 400;
 const PlatformFileContentGrayRedOrangeValues = [
   "gray",
   "red",
@@ -807,8 +829,15 @@ const minEmbeddedArtboardDimension = 120;
 const minFramelessArtboardDimension = 8;
 const maxCanvasItemDimension = 8e3;
 const maxArtboardRadius = maxCanvasItemDimension / 2;
-var maxCanvasCoordinate: number;
-var PlatformFileContentRectOvalLineConfig: Record<string, [number, number]>;
+const maxCanvasCoordinate: number = 1e6;
+const PlatformFileContentRectOvalLineConfig: Record<string, [number, number]> = {
+  rect: [120, 120],
+  oval: [96, 96],
+  line: [160, 0],
+  arrow: [160, 0],
+  pen: [2, 2],
+  image: [320, 240],
+};
 const minShapeDimension = 2;
 const minImageDimension = 16;
 const parseAnnotationImageUrl = (candidate?: unknown): string | null =>
@@ -841,7 +870,11 @@ const sanitizePenPath = (items?: unknown): string | null => {
     ? value
     : null;
 };
-var clampNumber: (value: number, min: number, max: number) => number;
+const clampNumber: (value: number, min: number, max: number) => number = (
+  valueToClamp: number,
+  min: number,
+  max: number,
+): number => Math.min(max, Math.max(min, valueToClamp));
 const maxCanvasLabelChars = 120;
 /** 截取标签文本；非字符串与清洗后为空都返回 undefined。 */
 interface PlatformFileContentSliceFn {
@@ -862,9 +895,31 @@ const normalizeAnnotationText = (candidate?: unknown): string =>
     : candidate
         .replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "")
         .slice(0, maxAnnotationTextChars);
-var parseCanvasItemId: (candidate?: unknown) => string | null;
-var normalizeAnnotationFontSize: (requestedSize: unknown, fallbackSize: number) => number;
-var normalizeAnnotationColorName: (color?: unknown) => string;
+const parseCanvasItemId: (candidate?: unknown) => string | null = (candidate?: unknown): string | null =>
+  typeof candidate == "string" && /^[A-Za-z0-9_-]{1,40}$/.test(candidate)
+    ? candidate
+    : null;
+const normalizeAnnotationFontSize: (requestedSize: unknown, fallbackSize: number) => number = (
+  requestedSize: unknown,
+  fallbackSize: number,
+): number =>
+  typeof requestedSize == "string" &&
+  Object.hasOwn(PlatformFileContentSMLConfig, requestedSize)
+    ? PlatformFileContentSMLConfig[requestedSize]
+    : typeof requestedSize != "number" || !Number.isFinite(requestedSize)
+      ? fallbackSize
+      : Math.round(
+          clampNumber(
+            requestedSize,
+            minAnnotationFontSize,
+            maxAnnotationFontSize,
+          ),
+        );
+const normalizeAnnotationColorName: (color?: unknown) => string = (color?: unknown): string =>
+  typeof color == "string" &&
+  PlatformFileContentGrayRedOrangeValues.includes(color)
+    ? color
+    : "default";
 const normalizeAnnotationFillName = (candidate?: unknown): string =>
   typeof candidate == "string" &&
   PlatformFileContentGrayRedOrangeValuesAlias.includes(candidate)
@@ -937,7 +992,7 @@ const maxInlineArtboardBytes = maxSyncedArtboardBytes - 2048;
 interface PathPattern {
   test(value?: string): boolean;
 }
-var PlatformFileContentWebpAvifPattern: PathPattern;
+const PlatformFileContentWebpAvifPattern: PathPattern = /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i;
 const PlatformFileContentNodeModulesPattern = /(^|\/)(node_modules\/.*|(package(-lock)?|npm-shrinkwrap|composer|bower|cypress|jasmine|cdk|railway|claudia|cloudbuild|renovate|biome|app|nodemon|turbo|vercel|now|firebase|nx|project|workspace|angular|lerna|rush)\.json|wrangler\.jsonc?|(ts|js)config(\.[^/]*)?\.json|deno\.jsonc?|[^/]*\.(config|conf|workspace|mix)(\.[^/]*)?\.([cm]?[jt]sx?|json)|(gulp|grunt|jake|danger|plop|broc)file(\.[^/]*)?\.[cm]?[jt]sx?|(gatsby-(config|node|ssr|browser)|ember-cli-build|(brunch|truffle|bs|workbox|sw-precache|medusa|migrate-mongo)-config|truffle|knexfile|testem|cucumber|wallaby|serverless|ormconfig|electron-builder|nightwatch|newrelic|lighthouserc|codegen|setup(Tests|Proxy))(\.[^/]*)?\.([cm]?[jt]sx?|json)|((test|tests|spec|cypress|__tests__|__mocks__)\/.*|([^/]*[._-])?(test|spec)+|(test|spec)[._-][^/]*|[^/]*\.(cy|stories))\.[cm]?[jt]sx?)$/i;
 const PlatformFileContentJsonPattern = /\.(css|m?js|jsx|tsx|json)$/i;
 const maxProjectPathChars = 300;
@@ -947,7 +1002,7 @@ const ProjectValue = "project/";
 const declarationPathPattern = /\.d\.ts$/i;
 const maxDeclarationFileBytes = 2 * 1024 * 1024;
 const PlatformFileContentAZaZPattern = /[A-Za-z0-9_.-]/;
-var PlatformFileContentTextEncoder: TextEncoder;
+const PlatformFileContentTextEncoder: TextEncoder = new TextEncoder();
 const PlatformFileContentXYWValues: readonly (keyof Artboard)[] = [
   "x",
   "y",
@@ -972,18 +1027,123 @@ const zonedDateTimePattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9
 var PlatformFileContentFilesValue: number;
 const defaultDocumentFileBytes = 2 * 1024 * 1024;
 const maxEmbeddedFilePathChars = 300;
-var designContentEncoder: TextEncoder;
-var documentKvEncoder: TextEncoder;
+const designContentEncoder: TextEncoder = new TextEncoder();
+const documentKvEncoder: TextEncoder = new TextEncoder();
 const FileValue = "file/";
 const PlatformFileContentOverPerFilePattern = /over the (\d+(?:\.\d+)?) MiB per-file cap — (.*)$/;
 const projectFileKey = (path: string): string => `file/${path}`;
 var PlatformFileContentAlias: KvClient | null;
 const AppifactValue = "appifact/";
 var PlatformFileContentBeforeWriteVersionOfState: WriteVersionState | null;
-var PlatformFileContentController: new (filePath: string) => Error;
-var assetUrlByFilePath: Map<string, string>;
+const PlatformFileContentController: new (filePath: string) => Error = class extends Error {
+  constructor(filePath: string) {
+    super(`file not found: ${filePath}`);
+  }
+};
+const assetUrlByFilePath: Map<string, string> = new Map();
 const imageFilePathPattern = /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i;
-var projectFilesystem: ProjectFilesystem;
+const projectFilesystem: ProjectFilesystem = {
+  async readdir(directoryPath: string): Promise<{ name: string; isFile: true }[]> {
+    let value: string = stripAppifactPathPrefix(directoryPath),
+      directoryKeyPrefix: string = projectFileKey(
+        value ? `${value}/` : "",
+      );
+    return (await getKvClient().list(directoryKeyPrefix)).map(
+      (key: string): { name: string; isFile: true } => ({
+        name: key.slice(directoryKeyPrefix.length),
+        isFile: true,
+      }),
+    );
+  },
+  async readFile(filePath: string): Promise<string> {
+    let value: string = await getKvClient().get(
+      projectFileKey(stripAppifactPathPrefix(filePath)),
+    );
+    if (value == null) throw new PlatformFileContentController(filePath);
+    return value;
+  },
+  async readFileWithVersion(filePath: string): Promise<{ content: string; version: unknown; isBase64: boolean }> {
+    let value: string = await getKvClient().get(
+      projectFileKey(stripAppifactPathPrefix(filePath)),
+    );
+    if (value == null) throw new PlatformFileContentController(filePath);
+    return {
+      content: value,
+      version: PlatformFileContentBeforeWriteVersionOfState?.versionOf(
+        stripAppifactPathPrefix(filePath),
+      ),
+      isBase64: false,
+    };
+  },
+  async writeFile(
+    filePath: string,
+    content: string,
+    encoding?: "base64" | "utf8",
+  ): Promise<void> {
+    let value: string = stripAppifactPathPrefix(filePath);
+    if (encoding === "base64") {
+      await getKvClient().set(projectFileKey(value), content);
+      let contentType: string = imageFileMimeType(value);
+      registerAssetUrl(value, `data:${contentType};base64,${content}`);
+      return;
+    }
+    let writeDecision: "write" | "skip" | { content: string } | undefined =
+      PlatformFileContentBeforeWriteVersionOfState === null
+        ? "write"
+        : PlatformFileContentBeforeWriteVersionOfState.beforeWrite(
+            value,
+            content,
+            undefined,
+          );
+    if (writeDecision === "skip") return;
+    let contentToWrite: string =
+      typeof writeDecision == "object" ? writeDecision.content : content;
+    await getKvClient().set(projectFileKey(value), contentToWrite);
+    await PlatformFileContentBeforeWriteVersionOfState?.afterWrite(
+      value,
+      contentToWrite,
+      false,
+    );
+  },
+  async writeFileVersioned(
+    filePath: string,
+    content: string,
+    writeOptions: ProjectWriteOptions,
+  ): Promise<{ version?: unknown }> {
+    if (
+      PlatformFileContentBeforeWriteVersionOfState === null ||
+      writeOptions.encoding === "base64"
+    ) {
+      await projectFilesystem.writeFile(filePath, content, writeOptions.encoding);
+      return {
+        version: undefined,
+      };
+    }
+    let value: string = stripAppifactPathPrefix(filePath),
+      writeDecision: "skip" | { content: string } | undefined =
+        PlatformFileContentBeforeWriteVersionOfState.beforeWrite(
+          value,
+          content,
+          writeOptions.baseline,
+        );
+    if (writeDecision === "skip")
+      return {
+        version:
+          PlatformFileContentBeforeWriteVersionOfState.versionOf(value),
+      };
+    let contentToWrite: string =
+      typeof writeDecision == "object" ? writeDecision.content : content;
+    await getKvClient().set(projectFileKey(value), contentToWrite);
+    return {
+      version:
+        await PlatformFileContentBeforeWriteVersionOfState.afterWrite(
+          value,
+          contentToWrite,
+          true,
+        ),
+    };
+  },
+};
 var roomCapabilityHost: DesignHost | undefined;
 var requestRoomCapabilityValue: Promise<RoomCapability | null> | undefined;
 var PlatformFileContentFreezeValue: readonly RoomPeer[];
@@ -3810,33 +3970,6 @@ export {
 };
 export function installPlatformFileContent(): () => void {
   return () => {
-    PlatformFileContentBorderStyleObjectFitOpacityConfig = {
-      "border-style": /^(none|solid|dashed|dotted|double)$/,
-      "object-fit": /^(fill|contain|cover|none|scale-down)$/,
-      opacity: /^(\d{1,3}(\.\d{1,6})?|\.\d{1,6}|\d{1,3}(\.\d{1,3})?%)$/,
-      "stroke-width": /^\d{1,3}(\.\d{1,2})?(px)?$/,
-    };
-    normalizeAnnotationCss = (rawCss?: unknown): AnnotationCss | undefined => {
-      if (rawCss === null || typeof rawCss != "object" || Array.isArray(rawCss))
-        return;
-      // 上面的对象判断之后按原始字段逐个清洗。
-      let value = rawCss as Record<string, unknown>,
-        state: Record<string, string> = {};
-      for (let property of PlatformFileContentBackgroundBackgroundColorOpacityValues) {
-        let cssValue: string | null = PlatformFileContentTrim(property, value[property]);
-        cssValue !== null && (state[property] = cssValue);
-      }
-      return Object.keys(state).length > 0 ? state : undefined;
-    };
-    PlatformFileContentSMLConfig = {
-      s: 14,
-      m: 24,
-      l: 40,
-      xl: 72,
-      xxl: 120,
-    };
-    minAnnotationFontSize = 8;
-    maxAnnotationFontSize = 400;
     PlatformFileContentNoteTitle1Config = {
       note: {
         size: defaultNoteFontSize,
@@ -3855,161 +3988,9 @@ export function installPlatformFileContent(): () => void {
         fill: "default",
       },
     };
-    maxCanvasCoordinate = 1e6;
-    PlatformFileContentRectOvalLineConfig = {
-      rect: [120, 120],
-      oval: [96, 96],
-      line: [160, 0],
-      arrow: [160, 0],
-      pen: [2, 2],
-      image: [320, 240],
-    };
-    clampNumber = (
-      valueToClamp: number,
-      min: number,
-      max: number,
-    ): number => Math.min(max, Math.max(min, valueToClamp));
-    parseCanvasItemId = (candidate?: unknown): string | null =>
-      typeof candidate == "string" && /^[A-Za-z0-9_-]{1,40}$/.test(candidate)
-        ? candidate
-        : null;
-    normalizeAnnotationFontSize = (
-      requestedSize: unknown,
-      fallbackSize: number,
-    ): number =>
-      typeof requestedSize == "string" &&
-      Object.hasOwn(PlatformFileContentSMLConfig, requestedSize)
-        ? PlatformFileContentSMLConfig[requestedSize]
-        : typeof requestedSize != "number" || !Number.isFinite(requestedSize)
-          ? fallbackSize
-          : Math.round(
-              clampNumber(
-                requestedSize,
-                minAnnotationFontSize,
-                maxAnnotationFontSize,
-              ),
-            );
-    normalizeAnnotationColorName = (color?: unknown): string =>
-      typeof color == "string" &&
-      PlatformFileContentGrayRedOrangeValues.includes(color)
-        ? color
-        : "default";
-    PlatformFileContentWebpAvifPattern =
-      /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i;
-    PlatformFileContentTextEncoder = new TextEncoder();
     PlatformFileContentFilesValue = PlatformFileContentFilesBytesConfig.files;
-    designContentEncoder = new TextEncoder();
-    documentKvEncoder = new TextEncoder();
     PlatformFileContentAlias = null;
     PlatformFileContentBeforeWriteVersionOfState = null;
-    PlatformFileContentController = class extends Error {
-      constructor(filePath: string) {
-        super(`file not found: ${filePath}`);
-      }
-    };
-    assetUrlByFilePath = new Map();
-    projectFilesystem = {
-      async readdir(directoryPath: string): Promise<{ name: string; isFile: true }[]> {
-        let value: string = stripAppifactPathPrefix(directoryPath),
-          directoryKeyPrefix: string = projectFileKey(
-            value ? `${value}/` : "",
-          );
-        return (await getKvClient().list(directoryKeyPrefix)).map(
-          (key: string): { name: string; isFile: true } => ({
-            name: key.slice(directoryKeyPrefix.length),
-            isFile: true,
-          }),
-        );
-      },
-      async readFile(filePath: string): Promise<string> {
-        let value: string = await getKvClient().get(
-          projectFileKey(stripAppifactPathPrefix(filePath)),
-        );
-        if (value == null) throw new PlatformFileContentController(filePath);
-        return value;
-      },
-      async readFileWithVersion(filePath: string): Promise<{ content: string; version: unknown; isBase64: boolean }> {
-        let value: string = await getKvClient().get(
-          projectFileKey(stripAppifactPathPrefix(filePath)),
-        );
-        if (value == null) throw new PlatformFileContentController(filePath);
-        return {
-          content: value,
-          version: PlatformFileContentBeforeWriteVersionOfState?.versionOf(
-            stripAppifactPathPrefix(filePath),
-          ),
-          isBase64: false,
-        };
-      },
-      async writeFile(
-        filePath: string,
-        content: string,
-        encoding?: "base64" | "utf8",
-      ): Promise<void> {
-        let value: string = stripAppifactPathPrefix(filePath);
-        if (encoding === "base64") {
-          await getKvClient().set(projectFileKey(value), content);
-          let contentType: string = imageFileMimeType(value);
-          registerAssetUrl(value, `data:${contentType};base64,${content}`);
-          return;
-        }
-        let writeDecision: "write" | "skip" | { content: string } | undefined =
-          PlatformFileContentBeforeWriteVersionOfState === null
-            ? "write"
-            : PlatformFileContentBeforeWriteVersionOfState.beforeWrite(
-                value,
-                content,
-                undefined,
-              );
-        if (writeDecision === "skip") return;
-        let contentToWrite: string =
-          typeof writeDecision == "object" ? writeDecision.content : content;
-        await getKvClient().set(projectFileKey(value), contentToWrite);
-        await PlatformFileContentBeforeWriteVersionOfState?.afterWrite(
-          value,
-          contentToWrite,
-          false,
-        );
-      },
-      async writeFileVersioned(
-        filePath: string,
-        content: string,
-        writeOptions: ProjectWriteOptions,
-      ): Promise<{ version?: unknown }> {
-        if (
-          PlatformFileContentBeforeWriteVersionOfState === null ||
-          writeOptions.encoding === "base64"
-        ) {
-          await projectFilesystem.writeFile(filePath, content, writeOptions.encoding);
-          return {
-            version: undefined,
-          };
-        }
-        let value: string = stripAppifactPathPrefix(filePath),
-          writeDecision: "skip" | { content: string } | undefined =
-            PlatformFileContentBeforeWriteVersionOfState.beforeWrite(
-              value,
-              content,
-              writeOptions.baseline,
-            );
-        if (writeDecision === "skip")
-          return {
-            version:
-              PlatformFileContentBeforeWriteVersionOfState.versionOf(value),
-          };
-        let contentToWrite: string =
-          typeof writeDecision == "object" ? writeDecision.content : content;
-        await getKvClient().set(projectFileKey(value), contentToWrite);
-        return {
-          version:
-            await PlatformFileContentBeforeWriteVersionOfState.afterWrite(
-              value,
-              contentToWrite,
-              true,
-            ),
-        };
-      },
-    };
     PlatformFileContentFreezeValue = Object.freeze([]);
     PlatformFileContentFreezeValueAlias = PlatformFileContentFreezeValue;
     PlatformFileContentCurrentState = null;

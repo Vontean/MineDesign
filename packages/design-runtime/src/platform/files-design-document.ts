@@ -263,7 +263,12 @@ const filesDocumentTimers: FilesDocumentTimers = {
   clearTimeout: (timer?: ReturnType<typeof setTimeout>) => clearTimeout(timer),
   now: () => Date.now(),
 };
-var DESIGN_FILE_MIME_TYPES: Record<string, string>;
+const DESIGN_FILE_MIME_TYPES: Record<string, string> = {
+  jsx: "text/javascript",
+  cjs: "text/javascript",
+  tsx: "text/plain",
+  ts: "text/plain",
+};
 const canSaveDesignFile = (filePath?: string): boolean =>
   getDesignFileContentType(filePath as /* 运行时保证：调用方传入的是文件路径 */ string) !== null;
 const describeUnsupportedDesignFile = (filePath?: string) =>
@@ -305,7 +310,16 @@ const base64ToBytes = (base64: string): Uint8Array<ArrayBuffer> =>
   );
 const FILE_READ_MAX_RETRIES = 3;
 const FILE_READ_TIMEOUT_MS = 3e4;
-var FILES_ERROR_DATABASE_ALIASES: Record<string, string>;
+const FILES_ERROR_DATABASE_ALIASES: Record<string, string> = {
+  too_large: "refused",
+  invalid_content: "invalid_argument",
+  read_only_path: "invalid_argument",
+  not_declared: "invalid_argument",
+  upstream_error: "unavailable",
+  rate_limited: "resource_exhausted",
+  not_writer: "not_granted",
+  capability_disabled: "capability_disabled",
+};
 function getDesignFileContentType(path: string): string | null {
   let extension: string = path
     .slice(path.lastIndexOf(".") + 1)
@@ -2336,22 +2350,6 @@ export {
 };
 export function installPlatformFilesDesignDocument(): () => void {
   return () => {
-    DESIGN_FILE_MIME_TYPES = {
-      jsx: "text/javascript",
-      cjs: "text/javascript",
-      tsx: "text/plain",
-      ts: "text/plain",
-    };
     DESIGN_INDEX_FILE_PATH = projectMetadataPaths.design;
-    FILES_ERROR_DATABASE_ALIASES = {
-      too_large: "refused",
-      invalid_content: "invalid_argument",
-      read_only_path: "invalid_argument",
-      not_declared: "invalid_argument",
-      upstream_error: "unavailable",
-      rate_limited: "resource_exhausted",
-      not_writer: "not_granted",
-      capability_disabled: "capability_disabled",
-    };
   };
 }

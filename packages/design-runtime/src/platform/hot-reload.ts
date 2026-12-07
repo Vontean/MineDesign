@@ -102,7 +102,7 @@ const isHotReloadCodeFile = (filePath: string): boolean =>
   filePath === "index.html" ||
   filePath === "SKILL.md" ||
   filePath.startsWith("artifact-type/");
-var hotReloadControllers: WeakMap<object, ActiveHotReloadBridge>;
+const hotReloadControllers: WeakMap<object, ActiveHotReloadBridge> = new WeakMap();
 var applicationBootTime: number;
 var isEmbeddedApplication: boolean;
 var hotReloadController: HotReloadBridge;
@@ -445,7 +445,6 @@ export {
 };
 export function installPlatformHotReload(): () => void {
   return () => {
-    hotReloadControllers = new WeakMap();
     applicationBootTime =
       typeof performance !== "undefined" ? performance.now() : 0;
     isEmbeddedApplication =

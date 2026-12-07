@@ -15,7 +15,28 @@ interface FrameAnalyticsTransport {
 
 const ChatColumnOverlayActionsSlotValue = "chat-column-overlay-actions-slot";
 const AppifactHealthValue = "__appifact_health";
-var healthReporter: HealthReporter;
+const healthReporter: HealthReporter = {
+  report(event: string, outcome: string, detail?: string): void {
+    try {
+      getHealthReporter()?.report(event, outcome, detail);
+    } catch {}
+  },
+  async track<Result>(
+    event: string,
+    run: () => Promise<Result>,
+    detail?: unknown,
+  ): Promise<Result> {
+    let reporter = getHealthReporter();
+    if (reporter === undefined) return await run();
+    let trackedResult: Promise<Result>;
+    try {
+      trackedResult = reporter.track(event, run, detail);
+    } catch {
+      return await run();
+    }
+    return await trackedResult;
+  },
+};
 const disabledFrameAnalyticsTransport = {
   framed: (): boolean => false,
   post: (_message?: unknown): void => {},
@@ -115,28 +136,6 @@ export {
 };
 export function installPlatformHealthAndAnalytics(): () => void {
   return () => {
-    healthReporter = {
-      report(event: string, outcome: string, detail?: string): void {
-        try {
-          getHealthReporter()?.report(event, outcome, detail);
-        } catch {}
-      },
-      async track<Result>(
-        event: string,
-        run: () => Promise<Result>,
-        detail?: unknown,
-      ): Promise<Result> {
-        let reporter = getHealthReporter();
-        if (reporter === undefined) return await run();
-        let trackedResult: Promise<Result>;
-        try {
-          trackedResult = reporter.track(event, run, detail);
-        } catch {
-          return await run();
-        }
-        return await trackedResult;
-      },
-    };
     frameAnalyticsReporter = createFrameAnalyticsReporter(
       disabledFrameAnalyticsTransport,
     );

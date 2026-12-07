@@ -17,7 +17,11 @@ var reactPlatformClaudeActivity: typeof import("react");
 const FrameClaudeActivityAskValue = "__frame_claude_activity_ask";
 const FrameClaudeActivityValue = "__frame_claude_activity";
 var createClaudeActivityStoreValue: ClaudeActivityStore | null;
-var claudeActivityStore: Pick<ClaudeActivityStore, "get" | "subscribe">;
+const claudeActivityStore: Pick<ClaudeActivityStore, "get" | "subscribe"> = {
+  get: (): ClaudeActivity => getClaudeActivityStore().get(),
+  subscribe: (subscriber: () => void): () => void =>
+    getClaudeActivityStore().subscribe(subscriber),
+};
 function createClaudeActivityStore(
   windows: ClaudeActivityWindows,
 ): ClaudeActivityStore {
@@ -111,10 +115,5 @@ export function installPlatformClaudeActivity(): () => void {
       1,
     );
     createClaudeActivityStoreValue = null;
-    claudeActivityStore = {
-      get: (): ClaudeActivity => getClaudeActivityStore().get(),
-      subscribe: (subscriber: () => void): () => void =>
-        getClaudeActivityStore().subscribe(subscriber),
-    };
   };
 }

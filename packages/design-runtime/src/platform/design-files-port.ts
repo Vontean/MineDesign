@@ -191,7 +191,21 @@ const PUBLISH_ACCESS_ERROR_CODES = new Set([
   "not_declared",
   "capability_disabled",
 ]);
-var PUBLISH_ERROR_CODE_ALIASES: Record<string, string>;
+const PUBLISH_ERROR_CODE_ALIASES: Record<string, string> = {
+  conflict: "conflict",
+  rate_limited: "rate_limited",
+  too_large: "too_large",
+  not_writer: "not_writer",
+  not_declared: "not_declared",
+  invalid_content: "invalid_content",
+  read_only_path: "read_only_path",
+  capability_disabled: "capability_disabled",
+  upstream_error: "upstream_error",
+  not_granted: "capability_disabled",
+  consent_required: "capability_disabled",
+  capability_removed: "capability_disabled",
+  transform_error: "invalid_content",
+};
 const SHA256_PATTERN = /^[0-9a-f]{64}$/;
 const normalizeSha256 = (candidate?: unknown): string | null | undefined =>
   candidate === null
@@ -201,7 +215,7 @@ const normalizeSha256 = (candidate?: unknown): string | null | undefined =>
       : undefined;
 const VERSIONED_ARTIFACT_PATH_PATTERN = /\/_f\/([^/]+)\//;
 const FILE_PORT_REQUEST_TIMEOUT_MS = 1e4;
-var filePortTextDecoder: TextDecoder;
+const filePortTextDecoder: TextDecoder = new TextDecoder();
 async function resolvePublishCapability(): Promise<PortPublisher | null> {
   return (
     (await resolveHostCapability(
@@ -1161,21 +1175,5 @@ export {
 export function installPlatformDesignFilesPort(): () => void {
   return () => {
     publishCapabilityName = hasCapabilityMethod("publish");
-    PUBLISH_ERROR_CODE_ALIASES = {
-      conflict: "conflict",
-      rate_limited: "rate_limited",
-      too_large: "too_large",
-      not_writer: "not_writer",
-      not_declared: "not_declared",
-      invalid_content: "invalid_content",
-      read_only_path: "read_only_path",
-      capability_disabled: "capability_disabled",
-      upstream_error: "upstream_error",
-      not_granted: "capability_disabled",
-      consent_required: "capability_disabled",
-      capability_removed: "capability_disabled",
-      transform_error: "invalid_content",
-    };
-    filePortTextDecoder = new TextDecoder();
   };
 }
