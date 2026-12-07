@@ -696,8 +696,9 @@ export interface MenuProps
       | "sideOffset"
       | "collisionPadding"
       | "finalFocus"
-      | "style"
     > {
+  /** 只作用于触发器：函数形式由 Base UI 以触发器状态（open / disabled）调用，不是弹层状态。 */
+  style?: React.CSSProperties | ((state: Menu.Trigger.State) => React.CSSProperties | undefined);
   items: MenuItemsContent;
   trigger?: "context-menu" | "click";
   disabled?: boolean;
