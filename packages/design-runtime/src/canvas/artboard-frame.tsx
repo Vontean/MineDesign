@@ -24,7 +24,7 @@ import { useArtboardElementMoves } from "./artboard-element-moves";
 import { useArtboardCrop } from "./artboard-crop";
 import { useArtboardFrameMessages } from "./frame-messages";
 import { usePreviewHotUpdates } from "./preview-hot-updates";
-import { SelectionChromeOverlay } from "./selection-chrome";
+import { SelectionChromeOverlay, type SelectionCropSession, type SelectionGripGesture } from "./selection-chrome";
 import { SpacingMeasureLayer, type SpacingCommit, type SpacingRemeasure } from "./spacing-edit";
 import { reactCanvasShape, reactDomCanvasShape } from "./shape";
 import { useViewportMinScale, useViewportScale, ViewportScaleThreshold } from "./viewport-store";
@@ -50,15 +50,13 @@ type EditSessionOptions = Parameters<typeof useArtboardEditSession>[0];
 type ArtboardHistoryOptions = Parameters<typeof useArtboardHistory>[0];
 
 /** 画板选择框绘制的可见状态；由画板预览消息驱动，在画布根节点上绘制。 */
-interface ArtboardSelectionCrop {
-  onDone(commit: boolean): void;
-}
+type ArtboardSelectionCrop = SelectionCropSession;
 
 interface ArtboardSelectionChromeProps {
   slot: HTMLElement | null;
   live: boolean;
   interactive: boolean;
-  onGripDown?: (...args: never[]) => unknown;
+  onGripDown?: (gesture: SelectionGripGesture, event: React.PointerEvent<Element>) => void;
   onContextMenu?: (event: { preventDefault(): void; stopPropagation(): void; clientX: number; clientY: number }) => void;
   sinkRef: { current: ((chrome: SelectionChrome | null) => void) | null };
   crop?: ArtboardSelectionCrop | null;

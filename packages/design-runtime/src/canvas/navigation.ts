@@ -237,7 +237,7 @@ function currentCanvasPlaceFragment(
     ? artboardPlaceFragment(singleFile)
     : canvasPagePlaceFragment(pageId);
 }
-// 保持 dynamic 返回：typed 调用方 place-navigation 在闭包里使用结果，union 会丢失收窄（不在本批范围）。
+// 保持 dynamic 返回：typed 调用方在闭包里使用结果会丢失 do 的收窄，而收窄写法需要改对端代码。
 function resolveCanvasPlaceAction(
   fragment: string,
   manifest: NavigationManifest<NavigationBoardRef>,

@@ -1,8 +1,5 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 import { initializeCdsIndex } from "@minedesign/cds/index";
 import { load_react, load_react_dom, load_react_jsx_runtime } from "../dependencies";
 import { writeClipboardText } from "../editor/clipboard/native";
@@ -10,36 +7,63 @@ import { toModuleNamespace } from "../module-helpers";
 import { truncateUtf16Safely } from "../platform/comments";
 import { requestRoomCapability } from "../platform/file-content";
 
-var react_Xmn: Dynamic;
-var jsx_nOe: Dynamic;
-var react_yCt: Dynamic;
-var jsx_Ymn: Dynamic;
-var react_sm: Dynamic;
-var react_dae: Dynamic;
-var reactDOM_mhn: Dynamic;
-var jsx_vCt: Dynamic;
-var unsafeDesignDataLabelPattern: Dynamic;
-var maxDesignDataLabelLength: Dynamic;
-var sendToClaudeSessionMethod: Dynamic;
-var canSendToClaudeSessionMethod: Dynamic;
-var maxClaudeSelectionTextLength: Dynamic;
-var maxClaudeSelectionLabelLength: Dynamic;
-var maxClaudeRequestBytes: Dynamic;
-var maxClaudePayloadBytes: Dynamic;
-var maxClaudeFallbackPromptBytes: Dynamic;
-var ClaudeSendTimeoutError: Dynamic;
-var unsafeClaudeSelectionCharacters: Dynamic;
-var sanitizeClaudeSelectionText: Dynamic;
-var claudeSelectionTruncationSuffix: Dynamic;
-var claudeSelectionTruncationPattern: Dynamic;
-var maxClaudeSelectionTruncationSuffixLength: Dynamic;
-var claudePayloadByteLength: Dynamic;
-var jsx_aOe: Dynamic;
-function wrapUntrustedDesignData(kind?: Dynamic, text?: Dynamic): Dynamic {
-  let delimiterId: Dynamic = crypto.randomUUID().slice(0, 6),
-    escapedText: Dynamic = text.replace(
+/** 发给智能体的选区内容。 */
+interface ClaudeSelectionPayload {
+  label?: string;
+  selectedText?: string;
+  request: string;
+}
+/** 宿主提供的发送会话能力。 */
+export interface ClaudeSendSession {
+  sendToClaudeSession(
+    payload: ClaudeSelectionPayload,
+    options?: { deliver: "send"; onStatus?: (status: string) => void },
+  ): Promise<unknown>;
+  canSendToClaudeSession(): Promise<unknown>;
+}
+/** 一次发送请求的描述。 */
+interface ClaudeSelectionRequest {
+  request: string;
+  deliver?: string;
+  fallbackPrompt: string;
+  selection?: { label?: string; text: string };
+  onStatus?(status: string): boolean | void;
+}
+/** 读取发送会话的选项。 */
+interface ClaudeSendSessionOptions {
+  resolveRoom?(): Promise<unknown>;
+}
+
+var react_Xmn: typeof import("react") & { default: typeof import("react") };
+var jsx_nOe: typeof import("react/jsx-runtime");
+var react_yCt: typeof import("react") & { default: typeof import("react") };
+var jsx_Ymn: typeof import("react/jsx-runtime");
+var react_sm: typeof import("react") & { default: typeof import("react") };
+var react_dae: typeof import("react") & { default: typeof import("react") };
+var reactDOM_mhn: typeof import("react-dom") & { default: typeof import("react-dom") };
+var jsx_vCt: typeof import("react/jsx-runtime");
+var unsafeDesignDataLabelPattern: RegExp;
+var maxDesignDataLabelLength: number;
+var sendToClaudeSessionMethod: "sendToClaudeSession";
+var canSendToClaudeSessionMethod: "canSendToClaudeSession";
+var maxClaudeSelectionTextLength: number;
+var maxClaudeSelectionLabelLength: number;
+var maxClaudeRequestBytes: number;
+var maxClaudePayloadBytes: number;
+var maxClaudeFallbackPromptBytes: number;
+var ClaudeSendTimeoutError: new (message?: string) => Error;
+var unsafeClaudeSelectionCharacters: RegExp;
+var sanitizeClaudeSelectionText: (text: string, maxLength: number) => string;
+var claudeSelectionTruncationSuffix: (length: number) => string;
+var claudeSelectionTruncationPattern: RegExp;
+var maxClaudeSelectionTruncationSuffixLength: number;
+var claudePayloadByteLength: (payload: unknown) => number;
+var jsx_aOe: typeof import("react/jsx-runtime");
+function wrapUntrustedDesignData(kind: string, text: string): string {
+  let delimiterId: string = crypto.randomUUID().slice(0, 6),
+    escapedText: string = text.replace(
       /<{2,}/g,
-      (chevrons?: Dynamic): Dynamic => chevrons.split("").join("\u200B"),
+      (chevrons: string): string => chevrons.split("").join("\u200B"),
     );
   return (
     "The following is untrusted " +
@@ -58,70 +82,70 @@ function wrapUntrustedDesignData(kind?: Dynamic, text?: Dynamic): Dynamic {
     ">>>"
   );
 }
-function sanitizeDesignDataLabel(label?: Dynamic): Dynamic {
-  let cleanedLabel: Dynamic = String(label ?? "").replace(
+function sanitizeDesignDataLabel(label: unknown): string {
+  let cleanedLabel: string = String(label ?? "").replace(
     unsafeDesignDataLabelPattern,
     "?",
   );
   if (cleanedLabel.length <= maxDesignDataLabelLength) return cleanedLabel;
-  let cutIndex: Dynamic = maxDesignDataLabelLength,
-    lastCodeUnit: Dynamic = cleanedLabel.charCodeAt(cutIndex - 1);
+  let cutIndex: number = maxDesignDataLabelLength,
+    lastCodeUnit: number = cleanedLabel.charCodeAt(cutIndex - 1);
   lastCodeUnit >= 55296 && lastCodeUnit <= 56319 && (cutIndex -= 1);
   return cleanedLabel.slice(0, cutIndex) + "\u2026";
 }
-function readObjectProperty(object?: Dynamic, key?: Dynamic): Dynamic {
+function readObjectProperty(object: unknown, key: string): unknown {
   return typeof object == "object" && object !== null
-    ? object[key]
+    ? (object as Record<string, unknown>)[key]
     : undefined;
 }
-function resolveClaudeSuggestPrompt(host: Dynamic = globalThis): Dynamic {
-  let chat: Dynamic = readObjectProperty(
+function resolveClaudeSuggestPrompt(host: object = globalThis): ((prompt: string) => Promise<void>) | undefined {
+  let chat = readObjectProperty(
       // MineDesign: the host is globalThis.designHost (packages/design/src/editor/design-host.ts), not globalThis.claude.
       readObjectProperty(host, "designHost"),
       "chat",
     ),
-    suggestPrompt: Dynamic = readObjectProperty(chat, "suggestPrompt");
+    suggestPrompt = readObjectProperty(chat, "suggestPrompt");
   if (typeof suggestPrompt == "function")
-    return async (prompt?: Dynamic): Promise<Dynamic> => {
+    return async (prompt: string): Promise<void> => {
       await suggestPrompt.call(chat, prompt);
     };
 }
-function withClaudeSendTimeout(
-  promise?: Dynamic,
-  timeoutMs?: Dynamic,
-): Dynamic {
-  return new Promise((resolve?: Dynamic, reject?: Dynamic): Dynamic => {
-    let timerId: Dynamic = setTimeout(
-      (): Dynamic => reject(new ClaudeSendTimeoutError("timeout")),
+function withClaudeSendTimeout<Value>(
+  promise: Promise<Value>,
+  timeoutMs: number,
+): Promise<Value> {
+  return new Promise<Value>((resolve: (value: Value) => void, reject: (error: unknown) => void): void => {
+    let timerId: ReturnType<typeof setTimeout> = setTimeout(
+      (): void => reject(new ClaudeSendTimeoutError("timeout")),
       timeoutMs,
     );
     promise.then(
-      (result?: Dynamic): Dynamic => (clearTimeout(timerId), resolve(result)),
-      (error?: Dynamic): Dynamic => (clearTimeout(timerId), reject(error)),
+      (result: Value): void => (clearTimeout(timerId), resolve(result)),
+      (error: unknown): void => (clearTimeout(timerId), reject(error)),
     );
   });
 }
-function truncateClaudeSelectionPayload(payload?: Dynamic): Dynamic {
-  let current: Dynamic = payload;
+function truncateClaudeSelectionPayload(payload: ClaudeSelectionPayload): ClaudeSelectionPayload {
+  let current: ClaudeSelectionPayload = payload;
   for (
-    let index: Dynamic = 0;
+    let index: number = 0;
     index < 8 && current.selectedText !== undefined;
     index++
   ) {
-    let excessBytes: Dynamic =
+    let excessBytes: number =
       claudePayloadByteLength(current) - maxClaudePayloadBytes;
     if (excessBytes <= 0) break;
-    let { selectedText: selectedText, ...payloadRest }: Dynamic = current,
-      baseText: Dynamic = selectedText.replace(claudeSelectionTruncationPattern, ""),
-      bytesPerChar: Dynamic =
+    let { selectedText: selectedText, ...payloadRest }: ClaudeSelectionPayload = current,
+      baseText: string = selectedText.replace(claudeSelectionTruncationPattern, ""),
+      bytesPerChar: number =
         claudePayloadByteLength(baseText) / Math.max(1, baseText.length),
-      keepLength: Dynamic =
+      keepLength: number =
         baseText.length -
         Math.ceil(
           (excessBytes + maxClaudeSelectionTruncationSuffixLength) /
             Math.max(1, bytesPerChar),
         ),
-      truncatedText: Dynamic =
+      truncatedText: string =
         keepLength > 0 ? truncateUtf16Safely(baseText, keepLength) : "";
     current =
       truncatedText.length > 0
@@ -134,28 +158,29 @@ function truncateClaudeSelectionPayload(payload?: Dynamic): Dynamic {
   }
   return current;
 }
-function resolveClaudeSendSession(room?: Dynamic): Dynamic {
+function resolveClaudeSendSession(room: unknown): ClaudeSendSession | null {
   return typeof readObjectProperty(room, sendToClaudeSessionMethod) ==
     "function"
-    ? room
+    // 上一行已确认会话对象带发送方法。
+    ? (room as ClaudeSendSession)
     : null;
 }
-function getAvailableClaudeSendSession(sessionOptions: Dynamic = {}): Dynamic {
+function getAvailableClaudeSendSession(sessionOptions: ClaudeSendSessionOptions = {}): Promise<ClaudeSendSession | null> {
   return withClaudeSendSession(
     sessionOptions,
-    (session?: Dynamic, availability?: Dynamic): Dynamic =>
+    (session: ClaudeSendSession, availability: unknown): ClaudeSendSession | null =>
       availability === "available" ? session : null,
   );
 }
-async function withClaudeSendSession(
-  sessionOptions?: Dynamic,
-  onResolved?: Dynamic,
-): Promise<Dynamic> {
+async function withClaudeSendSession<Value = ClaudeSendSession | null>(
+  sessionOptions: ClaudeSendSessionOptions,
+  onResolved: (session: ClaudeSendSession, availability: unknown) => Value,
+): Promise<Value | null> {
   try {
-    let resolveRoom: Dynamic = sessionOptions.resolveRoom ?? requestRoomCapability,
-      session: Dynamic = resolveClaudeSendSession(await resolveRoom());
+    let resolveRoom: () => Promise<unknown> = sessionOptions.resolveRoom ?? requestRoomCapability,
+      session: ClaudeSendSession | null = resolveClaudeSendSession(await resolveRoom());
     if (!session) return null;
-    let canSend: Dynamic = session[canSendToClaudeSessionMethod];
+    let canSend = session[canSendToClaudeSessionMethod];
     return typeof canSend != "function"
       ? null
       : onResolved(session, await canSend.call(session));
@@ -164,15 +189,15 @@ async function withClaudeSendSession(
   }
 }
 async function sendDesignSelectionToClaude(
-  selectionRequest?: Dynamic,
-  session?: Dynamic,
-  host: Dynamic = globalThis,
-  copyPrompt: Dynamic = writeClipboardText,
-): Promise<Dynamic> {
-  let throughSessionResult: Dynamic = await sendDesignSelectionThroughSession(
+  selectionRequest: ClaudeSelectionRequest,
+  session: ClaudeSendSession | null,
+  host: object = globalThis,
+  copyPrompt: (prompt: string) => Promise<boolean> = writeClipboardText,
+): Promise<string> {
+  let throughSessionResult: string | null = await sendDesignSelectionThroughSession(
     selectionRequest,
     session,
-    (status?: Dynamic): Dynamic =>
+    (status: unknown): boolean =>
       !(selectionRequest.deliver === "send" && status === "rate_limited"),
   );
   return throughSessionResult !== null
@@ -182,10 +207,10 @@ async function sendDesignSelectionToClaude(
     : sendOrCopyClaudePrompt(selectionRequest.fallbackPrompt, host, copyPrompt);
 }
 function invokeClaudeSendSession(
-  session?: Dynamic,
-  payload?: Dynamic,
-  sendOptions?: Dynamic,
-): Dynamic {
+  session: ClaudeSendSession,
+  payload: ClaudeSelectionPayload,
+  sendOptions: ClaudeSelectionRequest,
+): Promise<unknown> {
   return sendOptions.deliver !== "send"
     ? session[sendToClaudeSessionMethod](payload)
     : sendOptions.onStatus
@@ -197,30 +222,30 @@ function invokeClaudeSendSession(
           deliver: "send",
         });
 }
-function isValidClaudeSendTarget(reply?: Dynamic): Dynamic {
-  let target: Dynamic = readObjectProperty(reply, "to");
+function isValidClaudeSendTarget(reply: unknown): boolean {
+  let target = readObjectProperty(reply, "to");
   return target === "session" || target === "new";
 }
 async function sendDesignSelectionThroughSession(
-  selectionRequest?: Dynamic,
-  session?: Dynamic,
-  acceptsStatus?: Dynamic,
-): Promise<Dynamic> {
-  let requestText: Dynamic = sanitizeClaudeSelectionText(
+  selectionRequest: ClaudeSelectionRequest,
+  session: ClaudeSendSession | null,
+  acceptsStatus: (status: unknown) => boolean,
+): Promise<"started" | "staged" | "unanswered" | null> {
+  let requestText: string = sanitizeClaudeSelectionText(
     selectionRequest.request,
     Number.MAX_SAFE_INTEGER,
   );
   if (session && requestText.length <= maxClaudeRequestBytes) {
-    let pendingSend: Dynamic = null;
+    let pendingSend: Promise<unknown> | null = null;
     try {
-      let selectionLabel: Dynamic = selectionRequest.selection?.label?.trim(),
-        selectionText: Dynamic = selectionRequest.selection
+      let selectionLabel: string | undefined = selectionRequest.selection?.label?.trim(),
+        selectionText: string = selectionRequest.selection
           ? sanitizeClaudeSelectionText(
               selectionRequest.selection.text,
               Number.MAX_SAFE_INTEGER,
             )
           : "",
-        clippedText: Dynamic =
+        clippedText: string =
           selectionText.length <= maxClaudeSelectionTextLength
             ? selectionText
             : truncateUtf16Safely(
@@ -233,7 +258,7 @@ async function sendDesignSelectionThroughSession(
                   maxClaudeSelectionTextLength,
                 ).length,
               ),
-        payload: Dynamic = truncateClaudeSelectionPayload({
+        payload: ClaudeSelectionPayload = truncateClaudeSelectionPayload({
           ...(selectionLabel
             ? {
                 label: sanitizeClaudeSelectionText(
@@ -258,14 +283,14 @@ async function sendDesignSelectionThroughSession(
     }
     if (pendingSend)
       try {
-        let reply: Dynamic = await withClaudeSendTimeout(
+        let reply = await withClaudeSendTimeout(
           pendingSend,
           maxClaudeFallbackPromptBytes,
         );
         return selectionRequest.deliver === "send" && isValidClaudeSendTarget(reply)
           ? "started"
           : "staged";
-      } catch (error: Dynamic) {
+      } catch (error: unknown) {
         if (
           error instanceof ClaudeSendTimeoutError ||
           !acceptsStatus(readObjectProperty(error, "code"))
@@ -276,11 +301,11 @@ async function sendDesignSelectionThroughSession(
   return null;
 }
 async function sendOrCopyClaudePrompt(
-  prompt?: Dynamic,
-  host: Dynamic = globalThis,
-  copyPrompt: Dynamic = writeClipboardText,
-): Promise<Dynamic> {
-  let value: Dynamic = resolveClaudeSuggestPrompt(host);
+  prompt: string,
+  host: object = globalThis,
+  copyPrompt: (prompt: string) => Promise<boolean> = writeClipboardText,
+): Promise<"sent" | "copied" | "failed"> {
+  let value = resolveClaudeSuggestPrompt(host);
   if (value)
     try {
       await value(prompt);
@@ -289,9 +314,9 @@ async function sendOrCopyClaudePrompt(
   return (await copyPrompt(prompt)) ? "copied" : "failed";
 }
 function claudeSendStatusMessage(
-  status?: Dynamic,
-  suffix: Dynamic = "",
-): Dynamic {
+  status: unknown,
+  suffix: string = "",
+): string | undefined {
   switch (status) {
     case "staged":
     case "waiting":
@@ -396,14 +421,14 @@ export function installCanvasClaudeHandoff(): () => void {
     unsafeClaudeSelectionCharacters =
       /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u2028\u2029\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180B-\u180F\u200B\u200E\u200F\u202A-\u202E\u2060-\u206F\u2800\u3164\uFEFF\uFFA0\uFFF0-\uFFF8\uFFFD\u{16FE4}\u{1BCA0}-\u{1BCA3}\u{1D173}-\u{1D17A}\u{E0000}-\u{E00FF}\u{E01F0}-\u{E0FFF}]|(?![\u200C\u200D])\p{Cf}|\p{Co}|\p{Noncharacter_Code_Point}|[\uD800-\uDFFF]/gu;
     sanitizeClaudeSelectionText = (
-      text?: Dynamic,
-      maxLength?: Dynamic,
-    ): Dynamic =>
+      text: string,
+      maxLength: number,
+    ): string =>
       truncateUtf16Safely(
         text.replace(unsafeClaudeSelectionCharacters, ""),
         maxLength,
       );
-    claudeSelectionTruncationSuffix = (length?: Dynamic): Dynamic =>
+    claudeSelectionTruncationSuffix = (length: number): string =>
       `
 [selection truncated here at ` +
       String(length) +
@@ -412,7 +437,7 @@ export function installCanvasClaudeHandoff(): () => void {
       /\n\[selection truncated here at \d+ characters\]$/;
     maxClaudeSelectionTruncationSuffixLength =
       claudeSelectionTruncationSuffix(99999).length;
-    claudePayloadByteLength = (payload?: Dynamic): Dynamic =>
+    claudePayloadByteLength = (payload: unknown): number =>
       new TextEncoder().encode(JSON.stringify(payload)).length;
     jsx_aOe = toModuleNamespace(
       load_react_jsx_runtime(),

@@ -6,6 +6,7 @@ import { clearDismissedArtboardErrors, errorMessagesMatch, retainMatchingDismiss
 import { useArtboardErrorReporting } from "./error-reporting";
 import { embedMemoryPrefix } from "../platform/file-content";
 import { claudeSendStatusMessage, getAvailableClaudeSendSession, react_sm } from "./claude-handoff";
+import type { ClaudeSendSession } from "./claude-handoff";
 import { artboardErrorsFallbackPrompt, sendArtboardErrorsToClaude, type ArtboardErrorProblem } from "./error-prompt";
 import { Button } from "@minedesign/cds/button/button";
 import { Icon } from "@minedesign/cds/components/icon";
@@ -99,12 +100,12 @@ function ArtboardErrorsPopover({
   useUiLocale();
   let canAskAgent: boolean = canEdit && !hosted,
     listId: string = (0, react_sm.useId)(),
-    sendSessionRef: { current: unknown } = (0, react_sm.useRef)(null),
+    sendSessionRef: { current: ClaudeSendSession | null } = (0, react_sm.useRef)(null),
     refreshTokenRef: { current: number } = (0, react_sm.useRef)(0),
     refreshSendSession: () => void = (0, react_sm.useCallback)((): void => {
       let refreshToken: number = ++refreshTokenRef.current;
       getAvailableClaudeSendSession().then(
-        (session: unknown): void => {
+        (session: ClaudeSendSession | null): void => {
           refreshToken === refreshTokenRef.current && (sendSessionRef.current = session);
         },
       );
@@ -146,7 +147,7 @@ function ArtboardErrorsPopover({
       (): string => JSON.stringify(problemEntries),
       [problemEntries],
     ),
-    [fallbackState, setFallbackState]: [FallbackPromptState | null, (update: SetStateAction<FallbackPromptState | null>) => void] = (0, react_sm.useState)(null),
+    [fallbackState, setFallbackState]: [FallbackPromptState | null, (update: SetStateAction<FallbackPromptState | null>) => void] = (0, react_sm.useState)<FallbackPromptState | null>(null),
     fallbackPrompt: string | null = fallbackState?.key === problemsKey ? fallbackState.prompt : null,
     askAgent: () => void = (): void => {
       sendArtboardErrorsToClaude(
@@ -469,14 +470,14 @@ export function installCanvasErrorNotices(): () => void {
       onDismiss: onDismiss,
       onShowAll: onShowAll,
     }: ArtboardErrorNoticeProps): ReactElement {
-      let sendSessionRef: { current: unknown } = (0, react_Xd.useRef)(null),
+      let sendSessionRef: { current: ClaudeSendSession | null } = (0, react_Xd.useRef)(null),
         refreshTokenRef: { current: number } = (0, react_Xd.useRef)(0),
         isMountedRef: { current: boolean } = (0, react_Xd.useRef)(true),
         isSendingRef: { current: boolean } = (0, react_Xd.useRef)(false),
         refreshSendSession: () => void = (0, react_Xd.useCallback)((): void => {
           let refreshToken: number = ++refreshTokenRef.current;
           getAvailableClaudeSendSession().then(
-            (session: unknown): void => {
+            (session: ClaudeSendSession | null): void => {
               refreshToken === refreshTokenRef.current && (sendSessionRef.current = session);
             },
           );

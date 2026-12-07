@@ -1,5 +1,5 @@
 import { CanvasAnchoredPopover } from "../chrome";
-import { CanvasNote } from "../note";
+import { CanvasNote, type CanvasNoteSpec } from "../note";
 import { CanvasObjectQuickActions } from "../../properties/annotation-quick-actions";
 import { CanvasShape, type CanvasShapeObjectPress, type ShapeAnnotation } from "../shape";
 import type { buildObjectPressHandlers } from "./press";
@@ -196,8 +196,9 @@ export function renderCanvasObjects(deps: RenderCanvasObjectsDeps): ReactNode {
                               .filter((file: string) => boardTitles.has(file))
                               .map((file: string) => ({ file, title: boardTitles.get(file) }))
                           : [];
+                        // 便签分支只处理文字标注，运行时带 id/坐标/宽度与文本。
                         const noteProps = {
-                          spec: source,
+                          spec: source as CanvasNoteSpec,
                           linkedBoards,
                           linkableBoards,
                           onToggleBoard: isDesignNoteSpec

@@ -13,7 +13,7 @@ import type { DragNote } from "../../contracts/interaction-layer";
 import type { DuplicateObjectsHandler, DragTarget } from "./drag";
 
 /** 指针事件里按下/移动用到的最小集合。 */
-interface FacePressEvent {
+export interface FacePressEvent {
   button: number;
   pointerId: number;
   pointerType: string;
@@ -577,7 +577,7 @@ export function pressArtboardCover(deps: CoverPressDependencies, pointerEvent: F
     }
 
 /** 对象按下处理函数集合。 */
-interface ObjectPressHandlers {
+export interface ObjectPressHandlers {
   onPointerDown(event: FacePressEvent): void;
   onPointerMove(event: FacePressEvent): void;
   onPointerUp(event: FacePressEvent): void;

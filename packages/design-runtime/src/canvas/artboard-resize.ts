@@ -1,6 +1,9 @@
 /** Restored application module; prepare first, initialize in original order. */
 import { focusCanvasDocument } from "./focus";
 
+/** 起手事件只读取这些字段；DOM 与 React 指针事件都满足。 */
+type ResizePointerEvent = Pick<PointerEvent, "button" | "clientX" | "clientY" | "pointerId" | "preventDefault" | "stopPropagation">;
+
 /** 手势补丁：形状由各手势自定，只交给 onChange 与序列化比较。 */
 type ResizePatch = Record<string, unknown>;
 
@@ -17,7 +20,7 @@ interface ResizeGestureConfig {
   onEnd?(): void;
 }
 
-function beginArtboardResize(event: PointerEvent, resizeConfig: ResizeGestureConfig): void {
+function beginArtboardResize(event: ResizePointerEvent, resizeConfig: ResizeGestureConfig): void {
   if (event.button !== 0) return;
   event.preventDefault();
   event.stopPropagation();

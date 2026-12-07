@@ -175,7 +175,7 @@ function useToolbarOverlaySize(): [number, React.Dispatch<React.SetStateAction<H
     [isOverlayVisible, setOverlayVisible]: [number, React.Dispatch<React.SetStateAction<number>>] = (0, reactCanvasMeasurements.useState)(
       0,
     ),
-    [toolbarRoot, setToolbarRoot]: [HTMLElement | null, React.Dispatch<React.SetStateAction<HTMLElement | null>>] = (0, reactCanvasMeasurements.useState)(
+    [toolbarRoot, setToolbarRoot]: [HTMLElement | null, React.Dispatch<React.SetStateAction<HTMLElement | null>>] = (0, reactCanvasMeasurements.useState)<HTMLElement | null>(
       null,
     );
   (0, reactCanvasMeasurements.useLayoutEffect)(() => {

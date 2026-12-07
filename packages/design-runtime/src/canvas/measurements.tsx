@@ -1,15 +1,13 @@
 import { useUiLocale } from '../ui-locale.ts';
 /** Restored application module; prepare first, initialize in original order. */
 import type { ReactElement } from "react";
-import type { Dynamic } from "../runtime-types";
 import type { ChromeMeasure } from "./frame-payloads";
 import { jsxCanvasNote } from "./note";
 import { initializeCdsIndex } from "@minedesign/cds/index";
 import { load_react } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
 
-// 保持 dynamic：此命名空间被 editor/toolbar 的 typed 文件当 React 用，收紧后那些 useState/useRef 的标注会暴露不兼容（不在本批范围）。
-var reactCanvasMeasurements: Dynamic;
+var reactCanvasMeasurements: typeof import("react") & { default: typeof import("react") };
 /**
  * 测距叠层：在画板坐标里画线段与数值标注，线宽和字号按画布缩放反向补偿。
  * labelProps 让可编辑的标注接收鼠标事件；hiddenLabel 是正在编辑、由编辑层接管的标注。

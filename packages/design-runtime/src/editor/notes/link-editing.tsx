@@ -35,8 +35,21 @@ interface NoteLinkDragState {
   raf: number;
 }
 /** 便签里的链接 chip 编辑器。 */
+/** 按下事件只读取这些字段；DOM 与 React 鼠标事件都满足。 */
+interface NoteLinkMouseEvent {
+  button: number;
+  shiftKey: boolean;
+  metaKey: boolean;
+  ctrlKey: boolean;
+  altKey: boolean;
+  clientX: number;
+  clientY: number;
+  detail: number;
+  target: EventTarget | null;
+  preventDefault(): void;
+}
 interface NoteLinkEditor {
-  onMouseDown(event: MouseEvent): void;
+  onMouseDown(event: NoteLinkMouseEvent): void;
   stop(): void;
 }
 
@@ -115,7 +128,7 @@ const NotesLinkEditingKind: (source: NoteSizeAnnotation) => number = (source: No
     widestLine + 2 * PlatformFileContentMin(fontSize).px,
   );
 };
-const NotesLinkEditingSize = (annotation: CanvasAnnotation): CSSProperties => {
+const NotesLinkEditingSize = (annotation: NoteSizeAnnotation): CSSProperties => {
   let textStyle = annotationTextStyle(annotation),
     metrics = PlatformFileContentMin(textStyle.size);
   return {
@@ -346,7 +359,7 @@ function createNoteLinkEditor(editor: HTMLElement): NoteLinkEditor {
   (window).addEventListener("mouseup", endDrag, true);
   (window).addEventListener("pointercancel", endDrag, true);
   return {
-    onMouseDown(event: MouseEvent): void {
+    onMouseDown(event: NoteLinkMouseEvent): void {
       if (event.button !== 0) return;
       let isPlainClick =
           !event.shiftKey &&

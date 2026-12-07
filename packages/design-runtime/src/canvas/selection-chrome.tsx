@@ -1,10 +1,10 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../ui-locale.ts';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
-import type { ArtboardBox, SelectionChrome } from "./frame-payloads";
+import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, ReactElement, ReactNode } from "react";
+import type { AnnotationCrop } from "../contracts/canvas";
+import type { ResizeHandle, Size } from "../contracts/geometry";
+import type { ArtboardBox, ChromeLine, ChromeRing, SelectionChrome } from "./frame-payloads";
 import { MeasurementOverlay } from "./measurements";
 import { UploadingOverlay } from "./picture-drop-ghost";
 import { SelectionPoints, SelectionRing, SelectionRing as SelectionRing_r } from "@minedesign/cds/components/selection-ring";
@@ -15,12 +15,44 @@ import { MediaCropEditor } from "../editor/media/crop-editor";
 import { ThePageLayoutPlacesTheTopMessage } from "../editor/media/object-crop";
 import { toModuleNamespace } from "../module-helpers";
 
-var jsx__b: Dynamic;
-var resizeGripCursorOverrides: Dynamic;
-var noopResizeGrip: Dynamic;
+/** 选择框上的手柄按下类型。 */
+export type SelectionGripGesture =
+  | { kind: "resize"; dir: string }
+  | { kind: "rotate"; corner: string }
+  | { kind: "endpoint"; which: 0 | 1 };
+
+/** 进行中的图片裁剪会话：选择框与裁剪编辑器共用。 */
+export interface SelectionCropSession {
+  tid: number;
+  live: AnnotationCrop;
+  src: string | null;
+  zoomDisabledReason?: string;
+  onLive(liveCrop: AnnotationCrop | undefined, frame: Size, natural: Size): void;
+  onDone(commit: boolean): void;
+  onGesture?(active: boolean): void;
+  onSideStart(
+    side: string,
+    event: ReactPointerEvent<Element>,
+    context: { frame: Size; natural: Size; rot: number; abs: boolean },
+  ): boolean;
+}
+
+interface SelectionChromeOverlayProps {
+  chrome: SelectionChrome;
+  scale: number;
+  interactive?: boolean;
+  onGripDown?: (gesture: SelectionGripGesture, event: ReactPointerEvent<Element>) => void;
+  onContextMenu?: (event: ReactMouseEvent<HTMLDivElement>) => void;
+  crop?: SelectionCropSession | null;
+  board?: (ArtboardBox & { component?: unknown }) | null;
+}
+
+var jsx__b: typeof import("react/jsx-runtime");
+var resizeGripCursorOverrides: Record<"n" | "w" | "nw" | "ne" | "sw", string>;
+var noopResizeGrip: () => void;
 const selectionResizeDisabledMessage = (): string => uiMessage("canvas.selectionChrome.nothingInThisSelectionCan");
-var selectionRotateDisabledMessages: Dynamic;
-function resizeGripCompassDirection(grip?: Dynamic): Dynamic {
+var selectionRotateDisabledMessages: Record<"none" | "layout", string>;
+function resizeGripCompassDirection(grip: ResizeHandle): string {
   return (
     (grip.y === "top" ? "n" : grip.y === "bottom" ? "s" : "") +
     (grip.x === "left" ? "w" : grip.x === "right" ? "e" : "")
@@ -34,25 +66,17 @@ function SelectionChromeOverlay({
   onContextMenu: onContextMenu,
   crop: crop,
   board: board,
-}: {
-  chrome: SelectionChrome;
-  scale: number;
-  interactive?: Dynamic;
-  onGripDown?: Dynamic;
-  onContextMenu?: Dynamic;
-  crop?: Dynamic;
-  board?: (ArtboardBox & { component?: Dynamic }) | null;
-}): Dynamic {
+}: SelectionChromeOverlayProps): ReactElement {
   useUiLocale();
-  let stroke: Dynamic = chrome.stroke,
-    sortedRings: Dynamic = [...chrome.rings].sort(
-      (firstRing?: Dynamic, secondRing?: Dynamic): Dynamic =>
+  let stroke: ChromeLine | null = chrome.stroke,
+    sortedRings: ChromeRing[] = [...chrome.rings].sort(
+      (firstRing: ChromeRing, secondRing: ChromeRing): number =>
         +(firstRing.k === "grip") - +(secondRing.k === "grip"),
     ),
-    hasGroupGrip: Dynamic = sortedRings.some(
-      (ring?: Dynamic): Dynamic => ring.k === "grip" && ring.group,
+    hasGroupGrip: boolean = sortedRings.some(
+      (ring: ChromeRing): unknown => ring.k === "grip" && ring.group,
     ),
-    index: Dynamic = 0;
+    index: number = 0;
   return (
     <div
       className={"absolute inset-0"}
@@ -76,7 +100,7 @@ function SelectionChromeOverlay({
           variant={board.component ? "component" : "object"}
         />)}
       {sortedRings.map(
-        (ring?: Dynamic, ringIndex?: Dynamic): Dynamic =>
+        (ring: ChromeRing, ringIndex: number): ReactNode =>
           ring.k === "busy"
             ? (() => {
                 const _Component = "div";
@@ -119,16 +143,17 @@ function SelectionChromeOverlay({
                   return <HoverRingElement key={hoverRingKey} {...hoverRingProps} />;
                 })()
               : ring.k === "grip" && crop && ring.media?.tid === crop.tid
-                ? ((): Dynamic => {
-                    let [insetLeft, insetTop, insetRight, insetBottom]: Dynamic =
-                        ring.media.inset,
-                      cropFrame: Dynamic = {
+                ? ((): ReactElement => {
+                    // 外层条件已确认裁剪会话与它对应的媒体都存在。
+                    let [insetLeft, insetTop, insetRight, insetBottom]: [number, number, number, number] =
+                        ring.media!.inset,
+                      cropFrame: Size = {
                         w: ring.w * (1 - insetLeft - insetRight),
                         h: ring.h * (1 - insetTop - insetBottom),
                       },
-                      cropNatural: Dynamic = {
-                        w: ring.media.w,
-                        h: ring.media.h,
+                      cropNatural: Size = {
+                        w: ring.media!.w,
+                        h: ring.media!.h,
                       };
                     return (
                       <div
@@ -153,28 +178,29 @@ function SelectionChromeOverlay({
                         <MediaCropEditor
                           frame={cropFrame}
                           natural={cropNatural}
-                          crop={crop.live}
+                          // 外层条件已确认裁剪会话存在。
+                          crop={crop!.live}
                           scale={scale}
                           rotation={ring.rot}
-                          src={crop.src}
-                          video={ring.media.video}
-                          zoomDisabledReason={crop.zoomDisabledReason}
-                          onLive={(liveCrop?: Dynamic): Dynamic =>
-                            crop.onLive(liveCrop, cropFrame, cropNatural)
+                          src={crop!.src}
+                          video={ring.media!.video}
+                          zoomDisabledReason={crop!.zoomDisabledReason}
+                          onLive={(liveCrop: AnnotationCrop | undefined): void =>
+                            crop!.onLive(liveCrop, cropFrame, cropNatural)
                           }
-                          onDone={crop.onDone}
-                          onGesture={crop.onGesture}
+                          onDone={crop!.onDone}
+                          onGesture={crop!.onGesture}
                           onFrame={noopResizeGrip}
                           frameHandleOff={
-                            ring.media.abs
+                            ring.media!.abs
                               ? undefined
                               : resizeGripCursorOverrides
                           }
                           onSideStart={(
-                            side?: Dynamic,
-                            pointerEvent?: Dynamic,
-                          ): Dynamic =>
-                            crop.onSideStart(side, pointerEvent, {
+                            side: string,
+                            pointerEvent: ReactPointerEvent<Element>,
+                          ): boolean =>
+                            crop!.onSideStart(side, pointerEvent, {
                               frame: cropFrame,
                               natural: cropNatural,
                               rot: ring.rot ?? 0,
@@ -224,13 +250,14 @@ function SelectionChromeOverlay({
                               ? selectionResizeDisabledMessage()
                               : undefined
                           }
+                          // 外层条件已确认存在手柄按下处理。
                           onResizeStart={
                             ring.k === "grip"
                               ? (
-                                  grip?: Dynamic,
-                                  pointerEvent?: Dynamic,
-                                ): Dynamic =>
-                                  onGripDown(
+                                  grip: ResizeHandle,
+                                  pointerEvent: ReactPointerEvent<HTMLElement>,
+                                ): void =>
+                                  onGripDown!(
                                     {
                                       kind: "resize",
                                       dir: resizeGripCompassDirection(grip),
@@ -239,15 +266,16 @@ function SelectionChromeOverlay({
                                   )
                               : undefined
                           }
+                          // 外层条件已确认存在手柄按下处理。
                           onRotateStart={
                             ring.k === "grip" &&
                             interactive &&
                             ring.rotatable
                               ? (
-                                  corner?: Dynamic,
-                                  pointerEvent?: Dynamic,
-                                ): Dynamic =>
-                                  onGripDown(
+                                  corner: string,
+                                  pointerEvent: ReactPointerEvent<HTMLElement>,
+                                ): void =>
+                                  onGripDown!(
                                     {
                                       kind: "rotate",
                                       corner: corner,
@@ -305,10 +333,11 @@ function SelectionChromeOverlay({
           ]}
           scale={scale}
           shape={"square"}
+          // 外层条件已确认存在手柄按下处理。
           onPointDragStart={
             interactive
-              ? (pointIndex?: Dynamic, pointerEvent?: Dynamic): Dynamic =>
-                  onGripDown(
+              ? (pointIndex: number, pointerEvent: ReactPointerEvent<HTMLElement>): void =>
+                  onGripDown!(
                     {
                       kind: "endpoint",
                       which: pointIndex === 0 ? 0 : 1,
@@ -344,7 +373,7 @@ export function installCanvasSelectionChrome(): () => void {
       get ne() { return ThePageLayoutPlacesTheTopMessage(); },
       get sw() { return ThePageLayoutPlacesTheTopMessage(); },
     };
-    noopResizeGrip = (): Dynamic => {};
+    noopResizeGrip = (): void => {};
     selectionRotateDisabledMessages = {
       none: "Nothing in this selection can be rotated.",
       layout:

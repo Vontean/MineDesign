@@ -224,8 +224,17 @@ function installNoteInputRules(
   editor.addEventListener("beforeinput", handleBeforeInput);
   return (): void => editor.removeEventListener("beforeinput", handleBeforeInput);
 }
+/** 格式化快捷键只读取这些字段；DOM 与 React 键盘事件都满足。 */
+interface NoteFormattingShortcutEvent {
+  metaKey: boolean;
+  ctrlKey: boolean;
+  altKey: boolean;
+  shiftKey: boolean;
+  key: string;
+  preventDefault(): void;
+}
 function handleNoteFormattingShortcut(
-  event: KeyboardEvent,
+  event: NoteFormattingShortcutEvent,
   formatState?: NoteFormattingKnownState | null,
 ): boolean {
   if (

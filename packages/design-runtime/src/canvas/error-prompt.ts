@@ -1,6 +1,7 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
 import { sanitizeDesignDataLabel, sendDesignSelectionToClaude, sendOrCopyClaudePrompt, wrapUntrustedDesignData } from "./claude-handoff";
+import type { ClaudeSendSession } from "./claude-handoff";
 import { sanitizeDesignContextText } from "./context-publisher";
 import { encodeArtboardSelectionPath } from "../collaboration/selection-paths";
 import { truncateUtf16Safely } from "../platform/comments";
@@ -74,7 +75,7 @@ Only the first ` +
 }
 function sendArtboardErrorsToClaude(
   problems: readonly ArtboardErrorProblem[],
-  session: unknown,
+  session: ClaudeSendSession | null,
   canvasTitle: string = "",
 ): Promise<unknown> {
   let fallbackPrompt: string = artboardErrorsFallbackPrompt(problems, canvasTitle);
