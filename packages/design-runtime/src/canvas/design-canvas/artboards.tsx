@@ -225,7 +225,7 @@ interface CommitInteractionDeps {
   readonly boundMoveRecords: Ref<Map<unknown, (payload: { moves: unknown[]; annMoves: unknown[] }) => void>>;
   readonly selectedNoteIds: ReadonlySet<string>;
   readonly recordHistory: HistoryRecorder;
-  readonly manifestState: Ref<ArtboardManifest>;
+  readonly manifestState: ArtboardManifest;
   readonly setManifestState: (manifest: ArtboardManifest) => void;
   readonly previousManifest: Ref<ArtboardManifest | null>;
   readonly serializeManifest: (manifest: ArtboardManifest) => ArtboardManifest;

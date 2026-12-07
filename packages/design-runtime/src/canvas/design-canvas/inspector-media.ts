@@ -35,7 +35,7 @@ interface MediaProbeElement {
 
 /** 属性面板的选区探针；调用方仅在 probeEl 存在时触发替换。 */
 interface MediaSelectionProbe {
-  readonly probeEl: MediaProbeElement;
+  readonly probeEl: MediaProbeElement | null;
   readonly seed: { readonly imageSrc?: string | null; [key: string]: unknown };
 }
 
@@ -61,7 +61,7 @@ interface ReplacementVideoDeps {
 
 /** 属性面板点击替换图片时运行：打开文件选择框，上传所选图片并替换选中图片元素的地址。 */
 export function pickReplacementImage(deps: ReplacementImageDeps): void {
-  let probeEl: MediaProbeElement = deps.selectionProbe.probeEl;
+  let probeEl: MediaProbeElement | null = deps.selectionProbe.probeEl;
   if (!probeEl) return;
   if (
     /\{\{/.test(
@@ -133,7 +133,7 @@ export function pickReplacementImage(deps: ReplacementImageDeps): void {
 
 /** 属性面板点击替换视频时运行：打开文件选择框，校验与探测视频、上传后替换选中视频元素，并播报结果。 */
 export function pickReplacementVideo(deps: ReplacementVideoDeps): void {
-  let probeEl: MediaProbeElement = deps.selectionProbe.probeEl;
+  let probeEl: MediaProbeElement | null = deps.selectionProbe.probeEl;
   if (!probeEl) return;
   let videoKey: VideoIdentity | null =
     deps.artboardEntriesRef.current

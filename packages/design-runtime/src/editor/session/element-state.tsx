@@ -11,7 +11,7 @@ type CropOffReason = "unloaded" | "turned" | "auto" | "offboard" | "custom" | "f
 type ElementCropTarget = { tid: number } | { off: CropOffReason };
 
 /** 元素在会话里的裁剪与选中状态。 */
-interface ElementSessionState {
+export interface ElementSessionState {
   cropping: number | null;
   target: ElementCropTarget | null;
   selected: number | null;

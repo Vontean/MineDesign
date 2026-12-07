@@ -6,17 +6,25 @@ import {
   CropIsNotAvailableHereForMessage,
   SessionElementStateUnloadedTurnedAutoConfig,
 } from "../../editor/session/element-state";
-import type { Dynamic } from "../../runtime-types";
 import { pickReplacementImage, pickReplacementVideo } from "./inspector-media";
+import type { CanvasArtboardEntry, CanvasStyleEdit } from "../../contracts/canvas-artboard-entry";
+import type { ElementSelectionEntry } from "../../editor/selection/canvas-selection";
+import type { SelectionInspectorProbe } from "./selection-inspector";
+import type { ElementSessionState } from "../../editor/session/element-state";
+
+/** 对比度预览回调；实现由属性面板在需要时写入。 */
+interface ContrastPreviewRef {
+  current: { check?: unknown; resolve?(color: unknown): unknown } | undefined;
+}
 
 export function useCanvasInspectorEdits(
-  readSelection: () => [string, Dynamic][],
-  artboardEntriesRef: { current: Map<string, Dynamic> },
-  contrastRef: { current: Dynamic },
+  readSelection: () => [string, ElementSelectionEntry][],
+  artboardEntriesRef: { current: Map<string, CanvasArtboardEntry> },
+  contrastRef: ContrastPreviewRef,
 ) {
   const { useCallback, useRef } = React;
   const applyPropertyEdit = useCallback(
-    (edits: Dynamic, options?: Dynamic) => {
+    (edits: ReadonlyArray<CanvasStyleEdit>, options?: { live?: boolean }) => {
       const undo = !options?.live;
       const selectedKinds = new Set();
       const targets = [...readSelection()].map(([file, selection]) => {
@@ -36,7 +44,7 @@ export function useCanvasInspectorEdits(
       return Promise.all(updates).then((results) => {
         const applied = results.some(Boolean);
         if (applied && undo) {
-          const properties = edits.map(([prop, value]: Dynamic) => ({ prop, value: value ?? null }));
+          const properties = edits.map(([prop, value]) => ({ prop, value: value ?? null }));
           announce(addContrastToAnnouncement(
             propertyEditAnnouncement(properties),
             properties,
@@ -81,7 +89,22 @@ export function createCanvasQuickProperties({
   framePickState,
   framePickStateRef,
   dropTargetRef,
-}: Dynamic) {
+}: {
+  selectionProbe: SelectionInspectorProbe | null;
+  seed: SelectionInspectorProbe["seed"] | null;
+  elementSessionState: ElementSessionState;
+  contrastRef: ContrastPreviewRef;
+  acrossFiles: boolean;
+  artboardEntriesRef: { current: Map<string, CanvasArtboardEntry> };
+  selectionSource: (file: string) => string;
+  canvasActionsRef: { current: { setElementLink(tid: number, href: string | null): void } | null };
+  onApply: (edits: ReadonlyArray<CanvasStyleEdit>, options?: { live?: boolean }) => Promise<boolean>;
+  onGesture: (phase: string) => void;
+  showRejection: Parameters<typeof pickReplacementImage>[0]["showRejection"];
+  framePickState: Parameters<typeof pickReplacementImage>[0]["framePickState"];
+  framePickStateRef: Parameters<typeof pickReplacementImage>[0]["framePickStateRef"];
+  dropTargetRef: Parameters<typeof pickReplacementVideo>[0]["dropTargetRef"];
+}) {
   if (!selectionProbe) return null;
 
   const { text, shape, box, image, other, line, primaryTag, primaryText, primaryEditable, probeEl } =
@@ -99,7 +122,8 @@ export function createCanvasQuickProperties({
         }
       : null,
     onElementLink: primaryTag === "a" && primaryText && !acrossFiles
-      ? (href: Dynamic) => { canvasActionsRef.current?.setElementLink(primaryText.tid, href); }
+      // 运行时保证：链接编辑回调只接收 href 一个参数。
+      ? ((href: string | null) => { canvasActionsRef.current?.setElementLink(primaryText.tid, href); }) as (...args: unknown[]) => unknown
       : undefined,
     onCrop: (allowImage || allowVideo) && probeEl != null
       ? () => { artboardEntriesRef.current.get(probeEl.file)?.toggleCrop(probeEl.tid); }

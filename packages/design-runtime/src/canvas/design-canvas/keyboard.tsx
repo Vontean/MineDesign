@@ -19,44 +19,60 @@ import { keyboardNudgeDelta } from "../working-state";
 import { selectionActionRefusalAnnouncement } from "../../editor/accessibility/announcements";
 import { sessionAllowsMutation } from "../working-state";
 import { suppressNativeContextMenu } from "../../editor/outline/native-menu";
-import { type Dynamic } from "../../runtime-types";
 import { zoomAnnouncement } from "../../editor/accessibility/announcements";
 import { canvasSelectionsEqual } from "./shared";
 import type { CanvasManifest } from "../manifest-history";
+import type { Artboard } from "../../contracts/canvas";
+import type { BoardSelection, CanvasSelection } from "../../editor/selection/canvas-selection";
 
 type Ref<T> = { current: T };
+
+/** 画板脚本回报的待确认选区；over 在落定或超时后完成。 */
+interface PendingFramePick {
+  gen: number;
+  over: Promise<unknown>;
+  expired: boolean;
+  travelled: boolean;
+  answered: boolean;
+  after: CanvasSelection | null;
+  kind: string;
+}
+
+type ContextMenuSource = { kind: "artboard"; file: string } | { kind: "object"; id: string };
+type ContextMenuPosition = { x: number; y: number; keyboard: boolean };
+type NavigationRequest = { kind: string; dx?: number; dy?: number; repeat?: boolean };
 
 interface KeyboardShortcutOptions {
   abandonSelectionGesture(): void;
   readonly focusedFileRef: Ref<string | null>;
   isReplayingFile(file: string | null): boolean;
   readonly selectionEpochRef: Ref<number>;
-  readonly selectionRef: Dynamic;
+  readonly selectionRef: Ref<CanvasSelection>;
   readonly canvasRoot: Ref<HTMLElement | null>;
   readonly activeArtboard: Ref<string | null>;
-  readonly deleteElements: Dynamic;
-  readonly flipSelection: Dynamic;
+  readonly deleteElements: Ref<(message?: string) => unknown>;
+  readonly flipSelection: Ref<(axis?: string) => unknown>;
   readonly pendingMoveCommits: Ref<number>;
   readonly combinedSelection: Ref<boolean>;
-  readonly nothingSelectedMessage: Dynamic;
+  readonly nothingSelectedMessage: Ref<() => string>;
   readonly gesturing: Ref<boolean>;
   readonly editing: Ref<boolean>;
   readonly leaveArtboard: Ref<() => void>;
-  readonly openContextMenu: Dynamic;
-  readonly pendingFramePick: Dynamic;
-  readonly applySelection: Dynamic;
+  readonly openContextMenu: Ref<(source: ContextMenuSource, position: ContextMenuPosition) => void>;
+  readonly pendingFramePick: Ref<PendingFramePick | null>;
+  readonly applySelection: Ref<(selection: CanvasSelection) => void>;
   readonly activeTool: Ref<string>;
   readonly fullscreen: Ref<boolean>;
   copyReference(): boolean;
-  readonly stackArtboards: Dynamic;
+  readonly stackArtboards: Ref<(files: ReadonlySet<string>, order: "front" | "back") => unknown>;
   readonly selectArtboardElements: Ref<(file: string) => void>;
-  readonly deleteBoardsAndNotes: Dynamic;
+  readonly deleteBoardsAndNotes: Ref<(selection: BoardSelection) => unknown>;
   readonly pendingSelectionEdits: Ref<number>;
-  readonly afterSelectionEdits: Dynamic;
+  readonly afterSelectionEdits: Ref<(run: () => void) => void>;
   readonly layerCursor: { refocusAt: number };
-  readonly navigateSelection: Dynamic;
+  readonly navigateSelection: Ref<(request: NavigationRequest) => unknown>;
   readonly cancelFrameGesture: Ref<() => boolean>;
-  readonly manifest: Ref<CanvasManifest>;
+  readonly manifest: Ref<{ artboards: Artboard[] }>;
 }
 
 /** 注册画布快捷键，保留输入框、弹层和交互预览自己的按键行为。 */
@@ -65,8 +81,8 @@ export function useCanvasKeyboardShortcuts(options: KeyboardShortcutOptions) {
 }
 
 function subscribeCanvasKeyDown(deps: KeyboardShortcutOptions): () => void {
-    let deleteSelection: Dynamic = (): Dynamic => {
-        let selection: Dynamic = deps.selectionRef.current;
+    let deleteSelection = (): void => {
+        let selection: CanvasSelection = deps.selectionRef.current;
         !deps.editing.current ||
           deps.gesturing.current ||
           hasBlockingEditorOverlay() ||
@@ -75,7 +91,7 @@ function subscribeCanvasKeyDown(deps: KeyboardShortcutOptions): () => void {
             ? deps.deleteElements.current(DeletedValue)
             : deps.deleteBoardsAndNotes.current(canvasBoardSelection(selection)));
       },
-      handleKeyDown: Dynamic = (event?: Dynamic): Dynamic => {
+      handleKeyDown = (event: KeyboardEvent): void => {
         if (event.defaultPrevented || deps.fullscreen.current) return;
         if (isCopyMineDesignRefShortcut(event)) {
           if (!event.repeat && !isEditingInputTarget(event.target) &&
@@ -87,47 +103,47 @@ function subscribeCanvasKeyDown(deps: KeyboardShortcutOptions): () => void {
           return;
         }
         if (!deps.editing.current) return;
-        let selection: Dynamic = deps.selectionRef.current,
-          isEscapeWithEmptySelection: Dynamic =
+        let selection: CanvasSelection = deps.selectionRef.current,
+          isEscapeWithEmptySelection: boolean =
             event.key === "Escape" &&
             isEmptyCanvasSelection(selection) &&
             deps.activeArtboard.current != null,
-          isFocusedElementSelected: Dynamic =
+          isFocusedElementSelected: boolean =
             deps.focusedFileRef.current != null &&
             selection.elements.has(deps.focusedFileRef.current),
-          hasModifier: Dynamic = event.metaKey || event.ctrlKey,
-          isDeleteKey: Dynamic =
+          hasModifier: boolean = event.metaKey || event.ctrlKey,
+          isDeleteKey: boolean =
             (event.key === "Delete" || event.key === "Backspace") &&
             !hasModifier,
-          pendingDelete: Dynamic =
+          pendingDelete: PendingFramePick | null =
             isDeleteKey && deps.pendingFramePick.current?.gen === deps.selectionEpochRef.current
               ? deps.pendingFramePick.current
               : null,
-          hasPendingDelete: Dynamic =
+          hasPendingDelete: boolean =
             pendingDelete != null ||
             (isDeleteKey &&
               isFocusedElementSelected &&
               deps.isReplayingFile(deps.focusedFileRef.current)),
-          titleElement: Dynamic =
+          titleElement: Element | null =
             event.target instanceof Element
               ? event.target.closest("[data-mega-title-text]")
               : null,
-          titleArtboardFile: Dynamic =
+          titleArtboardFile: string | null =
             titleElement
               ?.closest("[data-mega-artboard]")
               ?.getAttribute("data-mega-artboard") ?? null,
-          isSelectedTitle: Dynamic =
+          isSelectedTitle: boolean =
             titleElement != null &&
             titleElement.closest("[data-mega-inside]") == null &&
             titleArtboardFile != null &&
             (selection.artboards.has(titleArtboardFile) ||
               selection.elements.has(titleArtboardFile)),
-          hasMultipleSelected: Dynamic =
+          hasMultipleSelected: boolean =
             selection.artboards.size +
               selection.notes.size +
               selection.elements.size >
             1,
-          shouldHandleEnter: Dynamic =
+          shouldHandleEnter: boolean =
             isSelectedTitle &&
             event.key === "Enter" &&
             !hasModifier &&
@@ -135,18 +151,18 @@ function subscribeCanvasKeyDown(deps: KeyboardShortcutOptions): () => void {
             !hasBlockingEditorOverlay() &&
             !deps.gesturing.current &&
             (event.shiftKey ? selection.elements.size > 0 : hasMultipleSelected),
-          nudgeDelta: Dynamic =
+          nudgeDelta: { dx: number; dy: number } | null =
             hasModifier || event.altKey
               ? null
               : keyboardNudgeDelta(event.key, event.shiftKey),
-          shouldNudge: Dynamic = nudgeDelta != null && deps.combinedSelection.current,
-          isInteractiveTarget: Dynamic = (candidate?: Dynamic): Dynamic =>
+          shouldNudge: boolean = nudgeDelta != null && deps.combinedSelection.current,
+          isInteractiveTarget = (candidate?: EventTarget | null): boolean =>
             candidate instanceof Element &&
             (isEditingInputTarget(candidate) ||
               candidate.closest(
                 "[data-mega-chrome],[data-mega-title-text],[data-mega-piece],button,[role=button],a[href],input,textarea,select",
               ) != null),
-          shouldIgnoreTarget: Dynamic = (candidate?: Dynamic): Dynamic =>
+          shouldIgnoreTarget = (candidate?: EventTarget | null): boolean =>
             candidate instanceof Element
               ? isEditingInputTarget(candidate) ||
                 isInteractivePreviewTarget(candidate) ||
@@ -178,7 +194,7 @@ function subscribeCanvasKeyDown(deps: KeyboardShortcutOptions): () => void {
           });
           return;
         }
-        let flipAxis: Dynamic =
+        let flipAxis: "horizontal" | "vertical" | null =
           hasModifier || event.altKey || !event.shiftKey
             ? null
             : event.key.toLowerCase() === "h"
@@ -204,7 +220,7 @@ function subscribeCanvasKeyDown(deps: KeyboardShortcutOptions): () => void {
             (event.target.hasAttribute("data-mega-title-text") ||
               event.target.hasAttribute("data-mega-piece"))
           ) {
-            let targetFile: Dynamic = event.target
+            let targetFile: string | null | undefined = event.target
               .closest("[data-mega-artboard]")
               ?.getAttribute("data-mega-artboard");
             if (
@@ -216,7 +232,7 @@ function subscribeCanvasKeyDown(deps: KeyboardShortcutOptions): () => void {
               announce(
                 artboardNotSelectedAnnouncement(
                   deps.manifest.current.artboards.find(
-                    (artboard?: Dynamic): Dynamic => artboard.file === targetFile,
+                    (artboard: Artboard) => artboard.file === targetFile,
                   )?.title ?? targetFile.replace(/\.dc\.html$/, ""),
                 ),
               );
@@ -228,9 +244,9 @@ function subscribeCanvasKeyDown(deps: KeyboardShortcutOptions): () => void {
           event.stopPropagation();
           return;
         }
-        let eventElement: Dynamic =
+        let eventElement: Element | null =
             event.target instanceof Element ? event.target : null,
-          targetArtboardFile: Dynamic =
+          targetArtboardFile: string | null =
             eventElement?.closest("[data-mega-inside]") != null
               ? null
               : (eventElement
@@ -255,10 +271,10 @@ function subscribeCanvasKeyDown(deps: KeyboardShortcutOptions): () => void {
             deps.gesturing.current
           )
             return;
-          let menuFile: Dynamic = targetArtboardFile ?? [...selection.artboards][0],
-            menuNoteId: Dynamic = [...selection.notes][0] ?? "",
-            canvasRoot: Dynamic = deps.canvasRoot.current,
-            anchorElement: Dynamic = canvasRoot?.querySelector(
+          let menuFile: string | undefined = targetArtboardFile ?? [...selection.artboards][0],
+            menuNoteId: string = [...selection.notes][0] ?? "",
+            canvasRoot: HTMLElement | null = deps.canvasRoot.current,
+            anchorElement: Element | null | undefined = canvasRoot?.querySelector(
               menuFile !== undefined
                 ? `[data-mega-artboard="${CSS.escape(menuFile)}"] :is([data-mega-chrome="title"], [data-mega-piece])`
                 : `[data-mega-annotation="${CSS.escape(menuNoteId)}"]`,
@@ -272,16 +288,16 @@ function subscribeCanvasKeyDown(deps: KeyboardShortcutOptions): () => void {
             event.repeat)
           )
             return;
-          let [anchorRect, canvasRect]: Dynamic = [
+          let [anchorRect, canvasRect]: [DOMRect, DOMRect] = [
               anchorElement.getBoundingClientRect(),
               canvasRoot.getBoundingClientRect(),
             ],
-            clampToRect: Dynamic = (
-              coordinate?: Dynamic,
-              rectStart?: Dynamic,
-              rectEnd?: Dynamic,
-            ): Dynamic => Math.min(Math.max(coordinate, rectStart + 8), rectEnd - 8),
-            menuPosition: Dynamic =
+            clampToRect = (
+              coordinate: number,
+              rectStart: number,
+              rectEnd: number,
+            ): number => Math.min(Math.max(coordinate, rectStart + 8), rectEnd - 8),
+            menuPosition: { x: number; y: number } =
               menuFile !== undefined
                 ? {
                     x: anchorRect.left,
@@ -321,8 +337,8 @@ function subscribeCanvasKeyDown(deps: KeyboardShortcutOptions): () => void {
           if (
             !(
               event.target == null ||
-              event.target === (document as Dynamic).body ||
-              event.target === (document as Dynamic).documentElement ||
+                    event.target === document.body ||
+              event.target === document.documentElement ||
               isCanvasEnterAction(event) ||
               shouldHandleEnter
             ) ||
@@ -344,11 +360,11 @@ function subscribeCanvasKeyDown(deps: KeyboardShortcutOptions): () => void {
             selection.elements.size === 0 &&
             selection.artboards.size === 1
           ) {
-            let [artboards]: Dynamic = selection.artboards;
+            let [artboards] = selection.artboards;
             if (
               artboards == null ||
               deps.manifest.current.artboards.find(
-                (artboard?: Dynamic): Dynamic => artboard.file === artboards,
+                (artboard: Artboard) => artboard.file === artboards,
               )?.frameless
             )
               return;
@@ -374,8 +390,8 @@ function subscribeCanvasKeyDown(deps: KeyboardShortcutOptions): () => void {
             deps.gesturing.current ||
             activeCropElement() !== null ||
             (event.target != null &&
-              event.target !== (document as Dynamic).body &&
-              event.target !== (document as Dynamic).documentElement)
+                    event.target !== document.body &&
+              event.target !== document.documentElement)
           )
             return;
           event.preventDefault();
@@ -401,7 +417,7 @@ function subscribeCanvasKeyDown(deps: KeyboardShortcutOptions): () => void {
           });
           return;
         }
-        let stackOrder: Dynamic =
+        let stackOrder: "front" | "back" | null =
           event.metaKey || (event.ctrlKey && !event.altKey)
             ? null
             : event.key === "]"
@@ -414,7 +430,7 @@ function subscribeCanvasKeyDown(deps: KeyboardShortcutOptions): () => void {
           selection.artboards.size > 0 &&
           selection.elements.size === 0
         ) {
-          let stackTargetElement: Dynamic =
+          let stackTargetElement: Element | null =
             event.target instanceof Element ? event.target : null;
           if (
             isEditingInputTarget(stackTargetElement) ||
@@ -423,7 +439,7 @@ function subscribeCanvasKeyDown(deps: KeyboardShortcutOptions): () => void {
             ) != null
           )
             return;
-          let stackTargetFile: Dynamic = stackTargetElement
+          let stackTargetFile: string | null | undefined = stackTargetElement
             ?.closest("[data-mega-title-text],[data-mega-piece]")
             ?.closest("[data-mega-artboard]")
             ?.getAttribute("data-mega-artboard");
@@ -437,8 +453,8 @@ function subscribeCanvasKeyDown(deps: KeyboardShortcutOptions): () => void {
             (event.preventDefault(), event.stopPropagation(), event.repeat)
           )
             return;
-          deps.afterSelectionEdits.current((): Dynamic => {
-            let currentSelection: Dynamic = deps.selectionRef.current;
+          deps.afterSelectionEdits.current((): void => {
+            let currentSelection: CanvasSelection = deps.selectionRef.current;
             !deps.editing.current ||
               hasBlockingEditorOverlay() ||
               currentSelection.artboards.size === 0 ||
@@ -457,12 +473,12 @@ function subscribeCanvasKeyDown(deps: KeyboardShortcutOptions): () => void {
           event.key !== "Escape"
         )
           return;
-        let target: Dynamic = event.target,
-          isFormField: Dynamic =
+        let target: EventTarget | null = event.target,
+          isFormField: boolean =
             target instanceof HTMLElement &&
             (/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) ||
               target.isContentEditable),
-          isInsideOverlay: Dynamic =
+          isInsideOverlay: boolean =
             target instanceof Element &&
             target.closest(
               "[data-tweak-popup],[data-popover-primitive]," +
@@ -489,7 +505,7 @@ function subscribeCanvasKeyDown(deps: KeyboardShortcutOptions): () => void {
             return;
           }
           event.preventDefault();
-          let clearSelection: Dynamic = (): Dynamic => {
+          let clearSelection = (): void => {
             deps.abandonSelectionGesture();
             isEscapeWithEmptySelection
               ? deps.leaveArtboard.current()
@@ -511,13 +527,13 @@ function subscribeCanvasKeyDown(deps: KeyboardShortcutOptions): () => void {
           (event.target.hasAttribute("data-mega-title-text") ||
             event.target.hasAttribute("data-mega-piece"))
         ) {
-          let titleFile: Dynamic = event.target
+          let titleFile: string | null | undefined = event.target
             .closest("[data-mega-artboard]")
             ?.getAttribute("data-mega-artboard");
           if (titleFile != null && !selection.artboards.has(titleFile)) {
             event.preventDefault();
-            let titleArtboard: Dynamic = deps.manifest.current.artboards.find(
-              (artboard?: Dynamic): Dynamic => artboard.file === titleFile,
+            let titleArtboard: Artboard | undefined = deps.manifest.current.artboards.find(
+              (artboard: Artboard) => artboard.file === titleFile,
             );
             announce(
               artboardNotSelectedAnnouncement(
@@ -527,7 +543,7 @@ function subscribeCanvasKeyDown(deps: KeyboardShortcutOptions): () => void {
             return;
           }
         }
-        let outlineRow: Dynamic = focusedOutlineRow(event.target);
+        let outlineRow = focusedOutlineRow(event.target);
         if (outlineRow != null) {
           event.preventDefault();
           announce(
@@ -544,7 +560,7 @@ function subscribeCanvasKeyDown(deps: KeyboardShortcutOptions): () => void {
         event.stopPropagation();
         if (pendingDelete != null) {
           pendingDelete.over.then(
-            (): Dynamic => {
+            (): void => {
               if (
                 pendingDelete.expired ||
                 pendingDelete.travelled ||
@@ -552,26 +568,28 @@ function subscribeCanvasKeyDown(deps: KeyboardShortcutOptions): () => void {
                 !deps.editing.current
               )
                 return;
-              let expectedSelection: Dynamic = pendingDelete.answered
+              let expectedSelection: CanvasSelection | null = pendingDelete.answered
                   ? pendingDelete.after
                   : pendingDelete.kind !== "focus"
                     ? selection
                     : null,
-                currentSelection: Dynamic = deps.selectionRef.current;
+                currentSelection: CanvasSelection = deps.selectionRef.current;
               expectedSelection == null ||
                 isEmptyCanvasSelection(currentSelection) ||
                 !canvasSelectionsEqual(expectedSelection, currentSelection) ||
                 deps.afterSelectionEdits.current(deleteSelection);
             },
-            (): Dynamic => {},
+            (): void => {},
           );
           return;
         }
         deps.afterSelectionEdits.current(deleteSelection);
       };
-    (document as Dynamic).addEventListener("keydown", handleKeyDown, true);
-    return (): Dynamic =>
-      (document as Dynamic).removeEventListener("keydown", handleKeyDown, true);
+    // 运行时保证：执行环境是浏览器文档。
+    document.addEventListener("keydown", handleKeyDown, true);
+    return (): void =>
+      // 运行时保证：执行环境是浏览器文档。
+      document.removeEventListener("keydown", handleKeyDown, true);
   }
 
 /** 注册缩放与参考线快捷键：处理放大、缩小、适应等缩放组合键与参考线开关，并播报缩放比例。 */
@@ -583,17 +601,17 @@ export function subscribeZoomShortcuts(deps: {
   zoomTo(scale: number): void;
   fitPage(): boolean;
 }): () => void {
-    let applyZoomKey: Dynamic = (key?: Dynamic): Dynamic => {
+    let applyZoomKey = (key?: string): void => {
         deps.fullscreen.current ||
           (key === "0"
             ? deps.fitPage()
             : deps.zoomTo(deps.camera.get().scale * (key === "-" ? 0.8 : 1.25)),
           announce(
-            (): Dynamic =>
+            (): string =>
               zoomAnnouncement(deps.camera.get().scale),
           ));
       },
-      handleKeyDown: Dynamic = (event?: Dynamic): Dynamic => {
+      handleKeyDown = (event: KeyboardEvent): void => {
         if (
           event.defaultPrevented ||
           deps.filesOpen.current ||
@@ -605,7 +623,8 @@ export function subscribeZoomShortcuts(deps: {
             event.key !== "-")
         )
           return;
-        let target: Dynamic = event.target;
+        // 运行时保证：按键事件的 target 是 DOM 元素或文档。
+        let target = event.target as HTMLElement;
         target.tagName === "INPUT" ||
           target.tagName === "TEXTAREA" ||
           target.tagName === "SELECT" ||
@@ -615,12 +634,13 @@ export function subscribeZoomShortcuts(deps: {
             event.key === "0" ? "0" : event.key === "-" ? "-" : "+",
           ));
       },
-      handleZoomChord: Dynamic = (chordEvent?: Dynamic): Dynamic =>
-        applyZoomKey(chordEvent.detail.key),
-      toggleGuides: Dynamic = (): Dynamic => {
-        deps.fullscreen.current || deps.setGuidesVisible((isVisible?: Dynamic): Dynamic => !isVisible);
+      // 运行时保证：canvas-zoom-chord 事件的 detail 带 key。
+      handleZoomChord = (chordEvent: Event): void =>
+        applyZoomKey((chordEvent as CustomEvent<{ key: string }>).detail.key),
+      toggleGuides = (): void => {
+        deps.fullscreen.current || deps.setGuidesVisible((isVisible: boolean): boolean => !isVisible);
       },
-      handleGuidesKey: Dynamic = (event?: Dynamic): Dynamic => {
+      handleGuidesKey = (event: KeyboardEvent): void => {
         event.key.toLowerCase() !== "g" ||
           !event.shiftKey ||
           event.metaKey ||
@@ -632,18 +652,18 @@ export function subscribeZoomShortcuts(deps: {
           hasBlockingEditorOverlay() ||
           (event.preventDefault(), toggleGuides());
       };
-    (window as Dynamic).addEventListener("keydown", handleKeyDown);
-    (window as Dynamic).addEventListener("keydown", handleGuidesKey);
-    (window as Dynamic).addEventListener("canvas-zoom-chord", handleZoomChord);
-    (window as Dynamic).addEventListener("canvas-guides-toggle", toggleGuides);
-    return (): Dynamic => {
-      (window as Dynamic).removeEventListener("keydown", handleKeyDown);
-      (window as Dynamic).removeEventListener("keydown", handleGuidesKey);
-      (window as Dynamic).removeEventListener(
+    window.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("keydown", handleGuidesKey);
+    window.addEventListener("canvas-zoom-chord", handleZoomChord);
+    window.addEventListener("canvas-guides-toggle", toggleGuides);
+    return (): void => {
+      window.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("keydown", handleGuidesKey);
+      window.removeEventListener(
         "canvas-zoom-chord",
         handleZoomChord,
       );
-      (window as Dynamic).removeEventListener(
+      window.removeEventListener(
         "canvas-guides-toggle",
         toggleGuides,
       );

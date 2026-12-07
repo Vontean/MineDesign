@@ -70,7 +70,6 @@ import { startClipboardMark } from "../../editor/clipboard/state";
 import { svgCopyErrorMessage } from "../../editor/clipboard/svg-copy";
 import { svgCopyFailureMessage } from "../../editor/accessibility/announcements";
 import { textToParagraphHtml } from "../../editor/insert/targets";
-import { type Dynamic } from "../../runtime-types";
 import { uiMessage } from "@minedesign/contracts/ui-messages";
 import { visibleArtboardCenter } from "../paste-placement";
 import { withCaptureViewport } from "../../editor/capture/capture-viewport";
@@ -80,20 +79,52 @@ import { writeClipboardPng } from "../../editor/clipboard/png-copy";
 import { writeClipboardSvg } from "../../editor/clipboard/svg-copy";
 import { readCanvasClipboardText } from "./shared";
 import type { Artboard } from "../../contracts/canvas";
+import type { CanvasAnnotation } from "../../contracts/canvas";
+import type { CanvasSelection } from "../../editor/selection/canvas-selection";
+import type { CanvasArtboardEntry } from "../../contracts/canvas-artboard-entry";
+import type { ClipboardArtboardClip } from "../../contracts/clipboard";
+import type { ShowToast, ShowToastOptions } from "../../contracts/canvas-export-commands";
+
+/** 画布剪贴板只读取文档内容、画板槽位与清单。 */
+interface ClipboardDocument {
+  content(): { files: Record<string, string> };
+}
+/** 剪贴板标记；由当前复制流程创建，缺失时只是不记录戳记。 */
+interface ClipboardMarker {
+  stamp?: string | null;
+  rendition?: string | null;
+}
+/** 指针落点；粘贴时用它决定目标画板或画布。 */
+interface ClipboardPasteTarget {
+  file: string | null;
+  x: number;
+  y: number;
+  overAnnotation?: boolean;
+}
+/** 等待剪贴板写入完成后要补做的事项。 */
+interface PendingClipboardCopy {
+  files: Set<string>;
+  notes: Set<string>;
+  mark?: ClipboardMarker;
+}
 
 /** 在画布上复制画板或说明时运行：读取画板文件与外观属性，写入应用内画板剪贴板并记录剪贴板标记。 */
-export function copyBoardsToClipboard(deps: { readonly doc: Dynamic; readonly artboardEntries: Dynamic; readonly manifest: Dynamic }, artboardFiles?: Dynamic, noteIds?: Dynamic, getClipboardMarker?: Dynamic): Dynamic {
-        (async (): Promise<Dynamic> => {
+export function copyBoardsToClipboard(deps: {
+  readonly doc: ClipboardDocument;
+  readonly artboardEntries: { current: Map<string, CanvasArtboardEntry> };
+  readonly manifest: { artboards: (Artboard & { [key: string]: unknown })[]; annotations?: CanvasAnnotation[] };
+}, artboardFiles: ReadonlySet<string>, noteIds: ReadonlySet<string>, getClipboardMarker?: () => ClipboardMarker | undefined): void {
+        (async (): Promise<void> => {
           try {
-            let artboards: Dynamic = deps.manifest.artboards.filter(
-                (artboard: Artboard): Dynamic => artboardFiles.has(artboard.file),
+            let artboards = deps.manifest.artboards.filter(
+                (artboard: Artboard) => artboardFiles.has(artboard.file),
               ),
-              notes: Dynamic = (deps.manifest.annotations ?? []).filter(
-                (note?: Dynamic): Dynamic => noteIds.has(note.id),
+              notes = (deps.manifest.annotations ?? []).filter(
+                (note: CanvasAnnotation) => noteIds.has(note.id),
               );
             if (artboards.length === 0 && notes.length === 0) {
               setTimeout(
-                (): Dynamic =>
+                (): void =>
                   rememberClipboardStamp(getClipboardMarker?.()?.stamp),
                 0,
               );
@@ -101,26 +132,26 @@ export function copyBoardsToClipboard(deps: { readonly doc: Dynamic; readonly ar
             }
             await Promise.all(
               artboards.map(
-                (artboard: Artboard): Dynamic =>
+                (artboard: Artboard) =>
                   deps.artboardEntries.current.get(artboard.file)?.flushPending(),
               ),
             );
-            let files: Dynamic = deps.doc.content().files,
-              noteBounds: Dynamic = notes.map(
-                (note?: Dynamic): Dynamic =>
+            let files: Record<string, string> = deps.doc.content().files,
+              noteBounds = notes.map(
+                (note: CanvasAnnotation) =>
                   annotationVisibleBounds(note),
               ),
-              originX: Dynamic = Math.min(
-                ...artboards.map((box?: Dynamic): Dynamic => box.x),
-                ...noteBounds.map((box?: Dynamic): Dynamic => box.x),
+              originX: number = Math.min(
+                ...artboards.map((box: Artboard) => box.x),
+                ...noteBounds.map((box) => box.x),
               ),
-              originY: Dynamic = Math.min(
-                ...artboards.map((box?: Dynamic): Dynamic => box.y),
-                ...noteBounds.map((box?: Dynamic): Dynamic => box.y),
+              originY: number = Math.min(
+                ...artboards.map((box: Artboard) => box.y),
+                ...noteBounds.map((box) => box.y),
               ),
-              noteEntries: Dynamic = notes.map(
-                (note?: Dynamic, index?: Dynamic): Dynamic => {
-                  let bounds: Dynamic = noteBounds[index];
+              noteEntries = notes.map(
+                (note: CanvasAnnotation, index: number) => {
+                  let bounds = noteBounds[index];
                   return {
                     spec: note,
                     dx: bounds.x - originX,
@@ -130,9 +161,9 @@ export function copyBoardsToClipboard(deps: { readonly doc: Dynamic; readonly ar
                   };
                 },
               ),
-              artboardEntries: Dynamic = [];
-            for (let artboard of artboards as Dynamic) {
-              let artboardSource: Dynamic =
+              artboardEntries: ClipboardArtboardClip[] = [];
+            for (let artboard of artboards) {
+              let artboardSource: string =
                 (await getKvClient().get(
                   projectFileKey(artboard.file),
                 )) ?? files[artboard.file];
@@ -167,11 +198,16 @@ export function copyBoardsToClipboard(deps: { readonly doc: Dynamic; readonly ar
       }
 
 /** 复制到系统剪贴板前运行：把选中的画板与说明序列化为剪贴板数据，并检查体积、未上传文件与未保存修改。 */
-export function buildSystemClipboardPayload(deps: { readonly doc: Dynamic; readonly artboardEntries: Dynamic; readonly showDragToast: Dynamic; readonly manifest: Dynamic }, artboardFiles?: Dynamic, noteIds?: Dynamic): Dynamic {
-        let artboards: Dynamic = deps.manifest.current.artboards,
-          artboardClipboard: Dynamic = buildArtboardClipboard(
+export function buildSystemClipboardPayload(deps: {
+  readonly doc: ClipboardDocument;
+  readonly artboardEntries: { current: Map<string, CanvasArtboardEntry> };
+  readonly showDragToast: (message: string) => unknown;
+  readonly manifest: { readonly current: { artboards: (Artboard & { [key: string]: unknown })[]; annotations?: CanvasAnnotation[] } };
+}, artboardFiles: ReadonlySet<string>, noteIds: ReadonlySet<string>): Record<string, unknown> {
+        let artboards = deps.manifest.current.artboards,
+          artboardClipboard = buildArtboardClipboard(
             artboards.filter(
-              (artboard: Artboard): Dynamic => artboardFiles.has(artboard.file),
+              (artboard: Artboard) => artboardFiles.has(artboard.file),
             ),
             artboards,
             deps.doc.content().files,
@@ -185,14 +221,14 @@ export function buildSystemClipboardPayload(deps: { readonly doc: Dynamic; reado
           );
           return {};
         }
-        let notes: Dynamic = (deps.manifest.current.annotations ?? []).filter(
-            (note?: Dynamic): Dynamic => noteIds.has(note.id),
+        let notes = (deps.manifest.current.annotations ?? []).filter(
+            (note: CanvasAnnotation) => noteIds.has(note.id),
           ),
-          readAssetUrl: Dynamic = (asset?: Dynamic): Dynamic =>
+          readAssetUrl = (asset: string): string | undefined =>
             getCachedBlobObjectUrl(asset) ??
-            (fetchBlobAsset(asset).catch((): Dynamic => {}),
+            (fetchBlobAsset(asset).catch((): undefined => {}),
             undefined),
-          noteClipboard: Dynamic = annotationClipboardEntries(
+          noteClipboard = annotationClipboardEntries(
             notes,
             artboardClipboard?.origin ?? null,
             ClipboardArtboardsResolvedValue -
@@ -203,15 +239,15 @@ export function buildSystemClipboardPayload(deps: { readonly doc: Dynamic; reado
               assets: artboardClipboard?.clip.assets ?? {},
             },
           ),
-          unreadFilesMessage: Dynamic = (fileCount?: Dynamic): Dynamic =>
+          unreadFilesMessage = (fileCount: number): string =>
             fileCount === 1
               ? "Copied. One uploaded file wasn't read yet, so another canvas would go without it. Copy again in a moment."
               : uiMessage("canvas.designCanvas.copiedUploadsNotReady", { count: String(String(fileCount)) }),
-          unsupportedFilesMessage: Dynamic = (fileCount?: Dynamic): Dynamic =>
+          unsupportedFilesMessage = (fileCount: number): string =>
             fileCount === 1
               ? "Copied. One uploaded file can't travel to another canvas (only images, stylesheets, scripts, fonts and JSON under 4 MB do); add it again there."
               : uiMessage("canvas.designCanvas.copiedUploadsCannotTransfer", { count: String(String(fileCount)) }),
-          { left: skipped }: Dynamic = noteClipboard;
+          { left: skipped } = noteClipboard;
         if (!artboardClipboard) {
           noteClipboard.tooLarge
             ? deps.showDragToast(
@@ -252,15 +288,15 @@ export function buildSystemClipboardPayload(deps: { readonly doc: Dynamic; reado
               : {}),
           };
         }
-        let notify: Dynamic = (message?: Dynamic): Dynamic =>
+        let notify = (message: string): unknown =>
             deps.showDragToast(
               message +
                 (noteClipboard.tooLarge
                   ? ClipboardFileTransferRegistry.notesStayedToo
                   : ""),
             ),
-          length: Dynamic = artboardClipboard.clip.artboards.filter(
-            (artboard?: Dynamic): Dynamic =>
+          length: number = artboardClipboard.clip.artboards.filter(
+            (artboard: ClipboardArtboardClip) =>
               deps.artboardEntries.current
                 .get(artboard.stem + ".dc.html")
                 ?.hasPendingEdits(),
@@ -313,10 +349,20 @@ export function buildSystemClipboardPayload(deps: { readonly doc: Dynamic; reado
       }
 
 /** 粘贴文本或 HTML 时运行：清理内容后插入目标画板的指定位置；没有目标画板时新建画板承载。 */
-export function pasteHtmlIntoArtboard(deps: { readonly abandonSelectionGesture: Dynamic; readonly applySelection: Dynamic; readonly artboardEntries: Dynamic; readonly showDragToast: Dynamic; readonly clearDragToast: Dynamic; readonly componentName: Dynamic; readonly editing: Dynamic; readonly pasteHtmlContent: Dynamic; readonly pageContents: Dynamic }, pastePoint?: Dynamic, pastedText?: Dynamic): Dynamic {
+export function pasteHtmlIntoArtboard(deps: {
+  readonly abandonSelectionGesture: () => void;
+  readonly applySelection: (selection: CanvasSelection) => void;
+  readonly artboardEntries: { current: Map<string, CanvasArtboardEntry> };
+  readonly showDragToast: (message: string) => unknown;
+  readonly clearDragToast: (message: string) => void;
+  readonly componentName: (file: string) => string;
+  readonly editing: { current: boolean };
+  readonly pasteHtmlContent: (rect: { x: number; y: number; w: number; h: number }, html: string, options: { doneSay: string; onCreated?: (file: string) => void }) => unknown;
+  readonly pageContents: { current: { artboards: Artboard[] } };
+}, pastePoint: { file?: string | null; x: number; y: number; placement?: string }, pastedText: string): void {
         if (!deps.editing.current) return;
-        let trimmedText: Dynamic = pastedText.trim(),
-          content: Dynamic =
+        let trimmedText: string = pastedText.trim(),
+          content: string =
             trimmedText || (getElementClipboard() ?? "").trim();
         if (!content) {
           deps.showDragToast(
@@ -324,12 +370,12 @@ export function pasteHtmlIntoArtboard(deps: { readonly abandonSelectionGesture: 
           );
           return;
         }
-        let sanitizeIfHtml: Dynamic = (html: string): Dynamic =>
+        let sanitizeIfHtml = (html: string): string =>
           trimmedText.startsWith("<")
             ? sanitizePastedHtml(html)
             : html;
         if (pastePoint.file == null) {
-          let wrappedHtml: Dynamic = wrapInlinePastedHtml(
+          let wrappedHtml: string = wrapInlinePastedHtml(
             sanitizeIfHtml(
               content.startsWith("<")
                 ? normalizeAuthoredHtml(content)
@@ -366,11 +412,11 @@ export function pasteHtmlIntoArtboard(deps: { readonly abandonSelectionGesture: 
           );
           return;
         }
-        let file: Dynamic = pastePoint.file,
-          artboardName: Dynamic = file.replace(/\.dc\.html$/, ""),
-          editor: Dynamic = deps.artboardEntries.current.get(file),
-          artboard: Dynamic = deps.pageContents.current.artboards.find(
-            (item?: Dynamic): Dynamic => item.file === file,
+        let file: string = pastePoint.file,
+          artboardName: string = file.replace(/\.dc\.html$/, ""),
+          editor: CanvasArtboardEntry | undefined = deps.artboardEntries.current.get(file),
+          artboard: Artboard | undefined = deps.pageContents.current.artboards.find(
+            (item: Artboard) => item.file === file,
           );
         if (!editor || !artboard) {
           deps.showDragToast(
@@ -378,7 +424,7 @@ export function pasteHtmlIntoArtboard(deps: { readonly abandonSelectionGesture: 
           );
           return;
         }
-        let [offsetX, offsetY]: Dynamic = [
+        let [offsetX, offsetY]: [number, number] = [
           pastePoint.x - artboard.x,
           pastePoint.y - artboard.y,
         ];
@@ -392,14 +438,14 @@ export function pasteHtmlIntoArtboard(deps: { readonly abandonSelectionGesture: 
                 x: offsetX,
                 y: offsetY,
               },
-              (left?: Dynamic, topOffset?: Dynamic): Dynamic =>
+              (left: number, topOffset: number): string =>
                 textToParagraphHtml(
                   content,
                   `margin: 0; position: absolute; left: ${left}px; top: ${topOffset}px`,
                 ),
-              (): Dynamic => deps.editing.current,
-              (html: string): Dynamic => {
-                let currentEditor: Dynamic = deps.artboardEntries.current.get(file);
+              (): boolean => deps.editing.current,
+              (html: string): Promise<number[] | null> | null => {
+                let currentEditor: CanvasArtboardEntry | undefined = deps.artboardEntries.current.get(file);
                 return currentEditor === editor
                   ? null
                   : currentEditor
@@ -407,7 +453,7 @@ export function pasteHtmlIntoArtboard(deps: { readonly abandonSelectionGesture: 
                     : Promise.resolve(null);
               },
             )
-        ).then((insertedIds?: Dynamic): Dynamic => {
+        ).then((insertedIds: number[] | null): void => {
           if (insertedIds != null) {
             if (insertedIds.length === 0) {
               deps.showDragToast(uiMessage("canvas.designCanvas.couldNotPasteNothingChanged"));
@@ -433,11 +479,41 @@ export function pasteHtmlIntoArtboard(deps: { readonly abandonSelectionGesture: 
       }
 
 /** 注册 keydown、copy、paste 监听：决定复制或粘贴走画板、画布说明还是元素剪贴板，并处理粘贴文件与图片拒绝。 */
-export function subscribeClipboardEvents(deps: { readonly doc: Dynamic; readonly focusedFile: Dynamic; readonly selection: Dynamic; readonly camera: Dynamic; readonly clipboardAdapter: Dynamic; readonly elementPasteTarget: () => ElementPasteTarget; readonly copySelection: Dynamic; readonly pasteSelection: Dynamic; readonly clipboardSubscription: Dynamic; readonly measureViewport: Dynamic; readonly copySelectionRef: Dynamic; readonly pasteSelectionRef: Dynamic; readonly editing: Dynamic; readonly showDragToast: Dynamic; readonly copyBoards: Dynamic; readonly pasteBoards: Dynamic; readonly buildClipboardPayload: Dynamic; readonly pasteExternal: Dynamic; readonly pasteHtml: Dynamic; readonly handleImageDrop: Dynamic; readonly pendingCopy: Dynamic; readonly buildClipboardText: Dynamic; readonly pasteTimer: Dynamic; readonly lastPasteKeyTime: Dynamic; readonly pendingSelectionOperations: Dynamic; readonly abandonSelectionGesture: Dynamic }): Dynamic {
+/** 剪贴板事件只读取这些文档、选区、落点与写入回调。 */
+interface ClipboardEventDeps {
+  readonly doc: ClipboardDocument;
+  readonly focusedFile: { current: string | null };
+  readonly selection: { current: CanvasSelection };
+  readonly camera: { get(): { x: number; y: number; scale: number } };
+  readonly clipboardAdapter: () => ClipboardPasteTarget | null;
+  readonly elementPasteTarget: () => ElementPasteTarget | undefined;
+  readonly copySelection: () => unknown;
+  readonly pasteSelection: (artboardClip: unknown, noteClip: unknown, pasteTarget: ClipboardPasteTarget | null | undefined, canvasPasteTarget: ClipboardPasteTarget | null | undefined) => unknown;
+  readonly clipboardSubscription: () => Artboard | null;
+  readonly measureViewport: () => { w: number; h: number; top: number };
+  readonly copySelectionRef: { current: (() => unknown) | null | undefined };
+  readonly pasteSelectionRef: { current: (mark?: unknown) => unknown };
+  readonly editing: { current: boolean };
+  readonly showDragToast: { current: (message: string) => unknown };
+  readonly copyBoards: { current: (files: ReadonlySet<string>, notes: ReadonlySet<string>, marker: () => ClipboardMarker | undefined) => unknown };
+  readonly pasteBoards: { current: (artboardClip: unknown, noteClip: unknown, anchor: unknown) => unknown };
+  readonly buildClipboardPayload: { current: (files: ReadonlySet<string>, notes: ReadonlySet<string>) => Record<string, unknown> };
+  readonly pasteExternal: { current: (foreignArtboards: Record<string, unknown> | undefined, copySelection: unknown) => unknown };
+  readonly pasteHtml: { current: (target: ClipboardPasteTarget | null | undefined, text: string) => unknown };
+  readonly handleImageDrop: { current: (files: File[], x: number, y: number, source: "pasted", file?: string) => unknown };
+  readonly pendingCopy: { current: PendingClipboardCopy | null };
+  readonly buildClipboardText: (files: ReadonlySet<string>, notes: ReadonlySet<string>) => { stamp: string; rendition: string };
+  readonly pasteTimer: { current: ReturnType<typeof setTimeout> | undefined };
+  readonly lastPasteKeyTime: { current: number };
+  readonly pendingSelectionOperations: { current: number };
+  readonly abandonSelectionGesture: { current: (run: () => void, drop?: unknown) => void };
+}
+
+export function subscribeClipboardEvents(deps: ClipboardEventDeps): () => void {
     let keyboardPasteTarget: ElementPasteTarget | undefined;
-    let handleKeyDown: Dynamic = (event?: Dynamic): Dynamic => {
+    let handleKeyDown = (event: KeyboardEvent): void => {
         if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
-        let key: Dynamic = event.key.toLowerCase();
+        let key: string = event.key.toLowerCase();
         if (
           (key !== "c" && key !== "v") ||
           (!deps.editing.current && key !== "c") ||
@@ -450,17 +526,17 @@ export function subscribeClipboardEvents(deps: { readonly doc: Dynamic; readonly
         }
         key === "v" && (deps.lastPasteKeyTime.current = -1 / 0);
         if (key === "c") {
-          let selection: Dynamic = deps.selection.current;
+          let selection: CanvasSelection = deps.selection.current;
           if (!canvasElementSelectionCount(selection)) {
-            let isFocusedFileSelected: Dynamic =
+            let isFocusedFileSelected: boolean =
               deps.focusedFile.current != null &&
               selection.elements.has(deps.focusedFile.current);
             if (!deps.copySelectionRef.current && isFocusedFileSelected) return;
             if (deps.pendingSelectionOperations.current > 0) {
-              let clipboardMark: Dynamic = startClipboardMark({
+              let clipboardMark = startClipboardMark({
                 markable: false,
               });
-              deps.abandonSelectionGesture.current((): Dynamic => {
+              deps.abandonSelectionGesture.current((): void => {
                 deps.pasteSelectionRef.current(clipboardMark);
               }, clipboardMark.drop);
               event.stopPropagation();
@@ -469,12 +545,12 @@ export function subscribeClipboardEvents(deps: { readonly doc: Dynamic; readonly
           }
           event.stopPropagation();
           if (event.repeat) return;
-          let files: Dynamic = deps.doc.content().files;
+          let files: Record<string, string> = deps.doc.content().files;
           if (
             !(selection.artboards.size === 0
               ? selection.notes.size > 0
-              : [...selection.artboards].some((file: string): Dynamic => {
-                  let source: Dynamic = files[file];
+              : [...selection.artboards].some((file: string): boolean => {
+                  let source: string = files[file];
                   return (
                     typeof source == "string" &&
                     !isLoadingArtboardHtml(source)
@@ -482,7 +558,7 @@ export function subscribeClipboardEvents(deps: { readonly doc: Dynamic; readonly
                 }))
           )
             return;
-          let state: Dynamic = {
+          let state: PendingClipboardCopy = {
             files: new Set(selection.artboards),
             notes: new Set(selection.notes),
             mark: undefined,
@@ -491,10 +567,10 @@ export function subscribeClipboardEvents(deps: { readonly doc: Dynamic; readonly
           deps.copyBoards.current(
             state.files,
             state.notes,
-            (): Dynamic => state.mark,
+            (): ClipboardMarker | undefined => state.mark,
           );
           createFocusTrap();
-          setTimeout((): Dynamic => {
+          setTimeout((): void => {
             deps.pendingCopy.current === state && (deps.pendingCopy.current = null);
           }, 100);
           return;
@@ -502,10 +578,10 @@ export function subscribeClipboardEvents(deps: { readonly doc: Dynamic; readonly
         if (hasBlockingEditorOverlay()) return;
         const elementTarget = deps.elementPasteTarget();
         keyboardPasteTarget = elementTarget;
-        const artboardClip: Dynamic = getArtboardClipboard(),
-          noteClip: Dynamic = getAnnotationClipboard(),
-          pasteTarget: Dynamic = deps.clipboardAdapter(),
-          canvasPasteTarget: Dynamic = pasteTarget?.overAnnotation ? null : pasteTarget,
+        const artboardClip = getArtboardClipboard(),
+          noteClip = getAnnotationClipboard(),
+          pasteTarget = deps.clipboardAdapter(),
+          canvasPasteTarget: ClipboardPasteTarget | null = pasteTarget?.overAnnotation ? null : pasteTarget,
           hasCopiedElements = getElementClipboard() != null,
           wasSettling = isClipboardSettling();
         if (!artboardClip && !canvasPasteTarget && !hasCopiedElements && !wasSettling) {
@@ -514,16 +590,16 @@ export function subscribeClipboardEvents(deps: { readonly doc: Dynamic; readonly
           });
           return;
         }
-        const pasteAnchor: Dynamic = artboardClip
+        const pasteAnchor: unknown = artboardClip
           ? deps.pasteSelection(artboardClip, noteClip, pasteTarget, canvasPasteTarget)
           : null;
         event.stopPropagation();
         clearTimeout(deps.pasteTimer.current);
-        deps.pasteTimer.current = setTimeout((): Dynamic => {
+        deps.pasteTimer.current = setTimeout((): void => {
           if (keyboardPasteTarget === elementTarget) keyboardPasteTarget = undefined;
-          let isSettling: Dynamic =
+          let isSettling: boolean =
             wasSettling || isClipboardSettling();
-          afterClipboardSettled((): Dynamic => {
+          afterClipboardSettled((): void => {
             if (!deps.editing.current) return;
             const latestArtboardClip = isSettling ? getArtboardClipboard() : artboardClip;
             const legacyTarget = () => isSettling ? deps.clipboardAdapter() : pasteTarget;
@@ -551,30 +627,30 @@ export function subscribeClipboardEvents(deps: { readonly doc: Dynamic; readonly
           });
         }, 100);
       },
-      focusTrap: Dynamic = null,
-      removeFocusTrap: Dynamic = (): Dynamic => {
+      focusTrap: (HTMLTextAreaElement & { __prev?: Element | null }) | null = null,
+      removeFocusTrap = (): void => {
         if (!focusTrap) return;
-        let previousFocus: Dynamic = focusTrap.__prev ?? null;
+        let previousFocus: Element | null = focusTrap.__prev ?? null;
         focusTrap.remove();
         focusTrap = null;
         previousFocus instanceof HTMLElement &&
-          previousFocus !== (document as Dynamic).body &&
+          previousFocus !== document.body &&
           previousFocus.isConnected &&
           previousFocus.focus({
             preventScroll: true,
           });
       },
-      createFocusTrap: Dynamic = (): Dynamic => {
+      createFocusTrap = (): void => {
         removeFocusTrap();
-        let textarea: Dynamic = (document as Dynamic).createElement(
+        let textarea: HTMLTextAreaElement & { __prev?: Element | null } = document.createElement(
           "textarea",
         );
-        textarea.__prev = (document as Dynamic).activeElement;
+        textarea.__prev = document.activeElement;
         textarea.setAttribute("aria-hidden", "true");
         textarea.value = " ";
         textarea.style.cssText =
           "position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none;border:0;padding:0";
-        (document as Dynamic).body.appendChild(textarea);
+        document.body.appendChild(textarea);
         textarea.focus({
           preventScroll: true,
         });
@@ -582,11 +658,11 @@ export function subscribeClipboardEvents(deps: { readonly doc: Dynamic; readonly
         focusTrap = textarea;
         setTimeout(removeFocusTrap, 0);
       },
-      handleCopy: Dynamic = (event?: Dynamic): Dynamic => {
-        let pendingCopy: Dynamic = deps.pendingCopy.current;
+      handleCopy = (event: ClipboardEvent): void => {
+        let pendingCopy: PendingClipboardCopy | null = deps.pendingCopy.current;
         if (!event.isTrusted || pendingCopy == null) return;
         deps.pendingCopy.current = null;
-        let { stamp: stamp, rendition: rendition }: Dynamic = deps.buildClipboardText(
+        let { stamp: stamp, rendition: rendition }: { stamp: string; rendition: string } = deps.buildClipboardText(
           pendingCopy.files,
           pendingCopy.notes,
         );
@@ -605,23 +681,23 @@ export function subscribeClipboardEvents(deps: { readonly doc: Dynamic; readonly
           }),
           mirrorArtboardClipboardStamp(stamp, rendition));
       },
-      handlePaste: Dynamic = (event?: Dynamic): Dynamic => {
+      handlePaste = (event: ClipboardEvent): void => {
         clearTimeout(deps.pasteTimer.current);
         const capturedTarget = keyboardPasteTarget;
         keyboardPasteTarget = undefined;
         if (!deps.editing.current || event.timeStamp - deps.lastPasteKeyTime.current < 1e3)
           return;
-        let items: Dynamic = [...(event.clipboardData?.files ?? [])],
-          mediaFiles: Dynamic = items.filter(
-            (file: string): Dynamic =>
+        let items: File[] = [...(event.clipboardData?.files ?? [])],
+          mediaFiles: File[] = items.filter(
+            (file: File): boolean =>
               isImageFile(file) ||
               isVideoFile(file),
           ),
-          pastedText: Dynamic =
+          pastedText: string =
             event.clipboardData?.getData("text/plain") ?? "",
-          clipboardObject: Dynamic = readBoundedClipboardObject(event),
-          foreignArtboards: Dynamic = readArtboardClipboard(clipboardObject),
-          state: Dynamic = {
+          clipboardObject = readBoundedClipboardObject(event),
+          foreignArtboards = readArtboardClipboard(clipboardObject),
+          state = {
             text: pastedText,
             stamp: clipboardObjectStamp(clipboardObject),
             hasImage:
@@ -629,9 +705,9 @@ export function subscribeClipboardEvents(deps: { readonly doc: Dynamic; readonly
               clipboardContainsFileNames(items, pastedText),
             artboards: foreignArtboards,
           },
-          sourceAtDispatch: Dynamic = getActiveClipboardSource(state),
+          sourceAtDispatch = getActiveClipboardSource(state),
           isInternalElementPaste = sourceAtDispatch === "buffer" && getElementClipboard() != null,
-          refusal: Dynamic = imagePasteRefusal(
+          refusal = imagePasteRefusal(
             event.target,
             sourceAtDispatch === "image",
             pastedText,
@@ -649,41 +725,41 @@ export function subscribeClipboardEvents(deps: { readonly doc: Dynamic; readonly
           event.preventDefault();
           event.stopImmediatePropagation();
         }
-        let isSettling: Dynamic = isClipboardSettling(),
-          consumeEvent: Dynamic = (shouldStop?: Dynamic): Dynamic => {
+        let isSettling: boolean = isClipboardSettling(),
+          consumeEvent = (shouldStop?: boolean): void => {
             isSettling
               ? markConsumedClipboardStamp(event)
               : (event.preventDefault(),
                 shouldStop && event.stopImmediatePropagation());
           };
         afterClipboardSettled(
-          (): Dynamic => {
+          (): void => {
             if (!deps.editing.current) return;
-            const clipboardSource: Dynamic = getActiveClipboardSource(state);
+            const clipboardSource = getActiveClipboardSource(state);
             if (clipboardSource === "buffer" && getElementClipboard() != null) {
               consumeEvent(true);
               deps.pasteHtml.current(elementTarget, "");
               return;
             }
-            const artboardClip: Dynamic = getArtboardClipboard(),
-              noteClip: Dynamic = getAnnotationClipboard(),
-              pasteTarget: Dynamic = deps.clipboardAdapter(),
-              canvasPasteTarget: Dynamic = pasteTarget?.overAnnotation ? null : pasteTarget;
+            const artboardClip = getArtboardClipboard(),
+              noteClip = getAnnotationClipboard(),
+              pasteTarget = deps.clipboardAdapter(),
+              canvasPasteTarget: ClipboardPasteTarget | null = pasteTarget?.overAnnotation ? null : pasteTarget;
             if (clipboardSource === "foreign-artboards") {
               consumeEvent(false);
               deps.pasteExternal.current(foreignArtboards, deps.copySelection());
               return;
             }
-            let centeredArtboard: Dynamic =
+            let centeredArtboard: Artboard | null =
                 clipboardSource === "image" &&
                 (pasteTarget == null
                   ? deps.focusedFile.current == null
                   : pasteTarget.file == null)
                   ? deps.clipboardSubscription()
                   : null,
-              imageTarget: Dynamic =
+              imageTarget: ClipboardPasteTarget | null =
                 clipboardSource === "image" && centeredArtboard == null ? pasteTarget : null,
-              isCanvasImagePaste: Dynamic =
+              isCanvasImagePaste: boolean =
                 clipboardSource === "image" &&
                 centeredArtboard == null &&
                 imageTarget == null &&
@@ -709,10 +785,10 @@ export function subscribeClipboardEvents(deps: { readonly doc: Dynamic; readonly
                 w: viewportWidth,
                 h: viewportHeight,
                 top: viewportTop,
-              }: Dynamic = deps.measureViewport(),
-              camera: Dynamic = deps.camera.get();
+              }: { w: number; h: number; top: number } = deps.measureViewport(),
+              camera = deps.camera.get();
             if (centeredArtboard != null) {
-              let center: Dynamic = visibleArtboardCenter(
+              let center = visibleArtboardCenter(
                 centeredArtboard,
                 {
                   ...camera,
@@ -749,30 +825,30 @@ export function subscribeClipboardEvents(deps: { readonly doc: Dynamic; readonly
                       clipboardSource === "text" ? pastedText : "",
                     );
           },
-          (): Dynamic => markConsumedClipboardStamp(event),
+          (): void => markConsumedClipboardStamp(event),
         );
       };
-    (window as Dynamic).addEventListener("keydown", handleKeyDown, true);
-    (window as Dynamic).addEventListener("copy", handleCopy, true);
-    (window as Dynamic).addEventListener("paste", handlePaste, true);
-    return (): Dynamic => {
+    window.addEventListener("keydown", handleKeyDown, true);
+    window.addEventListener("copy", handleCopy, true);
+    window.addEventListener("paste", handlePaste, true);
+    return (): void => {
       clearTimeout(deps.pasteTimer.current);
       removeFocusTrap();
-      (window as Dynamic).removeEventListener("keydown", handleKeyDown, true);
-      (window as Dynamic).removeEventListener("copy", handleCopy, true);
-      (window as Dynamic).removeEventListener("paste", handlePaste, true);
+      window.removeEventListener("keydown", handleKeyDown, true);
+      window.removeEventListener("copy", handleCopy, true);
+      window.removeEventListener("paste", handlePaste, true);
     };
   }
 
 /** 画板菜单选择复制为 PNG 时运行：截取画板图像并写入系统剪贴板，处理不可见、无法绘制与缺图提示。 */
 interface ArtboardClipboardCaptureContext {
   readonly capture: {
-    readonly artboardEntries: Dynamic;
-    readonly waitForFrame: Dynamic;
-    readonly canFitArtboard: Dynamic;
-    readonly renderFitAction: Dynamic;
-    readonly pageContents: Dynamic;
-    readonly rules: Dynamic;
+    readonly artboardEntries: { current: Map<string, { isBlocked(): boolean }> };
+    readonly waitForFrame: (file: string) => Promise<HTMLIFrameElement | null>;
+    readonly canFitArtboard: (file: string) => boolean;
+    readonly renderFitAction: (files: string[], includeDevice: boolean, onDone: () => void, keepToastUntilFit?: boolean) => ShowToastOptions["action"];
+    readonly pageContents: { current: { artboards: { file: string }[] } };
+    readonly rules: Parameters<typeof getArtboardCaptureOptions>[1];
   };
   readonly execution: {
     readonly setExportBusy: (busy: boolean) => void;
@@ -780,34 +856,35 @@ interface ArtboardClipboardCaptureContext {
     readonly isExportBusy: () => boolean;
   };
   readonly feedback: {
-    readonly hideToast: Dynamic;
-    readonly showToast: Dynamic;
+    readonly hideToast: (id: string) => void;
+    readonly showToast: ShowToast;
   };
 }
 
-export function copyArtboardAsPng(deps: ArtboardClipboardCaptureContext, file: string): Dynamic {
+export function copyArtboardAsPng(deps: ArtboardClipboardCaptureContext, file: string): void {
         if (deps.execution.downloadsWithheld) return;
         if (deps.execution.isExportBusy())
           return void deps.feedback.showToast(anotherExportRunningMessage());
-        let artboard: Dynamic = deps.capture.pageContents.current.artboards.find(
-            (item?: Dynamic): Dynamic => item.file === file,
-          ),
-          generationAtStart: Dynamic = clipboardGeneration(),
-          isStillCurrent: Dynamic = createCurrentWorkingGeneration(),
-          failureMessage: Dynamic = null,
-          isClipboardBlocked: Dynamic = false,
-          state: Dynamic = {
+        // 运行时保证：页面内容里的画板是完整画板规格。
+        let artboard: Artboard | undefined = deps.capture.pageContents.current.artboards.find(
+            (item: { file: string }) => item.file === file,
+          ) as Artboard | undefined,
+          generationAtStart = clipboardGeneration(),
+          isStillCurrent = createCurrentWorkingGeneration(),
+          failureMessage: string | null = null,
+          isClipboardBlocked: boolean = false,
+          state: { blank: number; clipped?: boolean } = {
             blank: 0,
           },
-          blobPromise: Dynamic = (async (): Promise<Dynamic> => {
+          blobPromise: Promise<Blob | null> = (async (): Promise<Blob | null> => {
             deps.execution.setExportBusy(true);
             try {
               if (!(await allowsClipboardImages())) {
                 isClipboardBlocked = true;
                 return null;
               }
-              let frameElement: Dynamic = await deps.capture.waitForFrame(file),
-                previewHandle: Dynamic = frameElement
+              let frameElement: HTMLIFrameElement | null = await deps.capture.waitForFrame(file),
+                previewHandle = frameElement
                   ? createPreviewHandle(frameElement)
                   : null;
               if (
@@ -820,7 +897,7 @@ export function copyArtboardAsPng(deps: ArtboardClipboardCaptureContext, file: s
                   : notVisibleMessage();
                 return null;
               }
-              let captureResult: Dynamic = await captureArtboardImage(
+              let captureResult = await captureArtboardImage(
                 previewHandle,
                 "png",
                 2,
@@ -830,7 +907,7 @@ export function copyArtboardAsPng(deps: ArtboardClipboardCaptureContext, file: s
                       selectionRoot: "body",
                     },
               ).catch(
-                (error?: Dynamic): Dynamic => (
+                (error: unknown) => (
                   (failureMessage = errorMessage(error)),
                   null
                 ),
@@ -855,7 +932,7 @@ export function copyArtboardAsPng(deps: ArtboardClipboardCaptureContext, file: s
                         : ItsPageHasNothingToDrawMessage()),
                     null)
                 : null;
-            } catch (error: Dynamic) {
+            } catch (error: unknown) {
               console.error("[copy-png] artboard", error);
               failureMessage = ItsPictureCouldnTBeMadeTryMessage();
               return null;
@@ -864,7 +941,7 @@ export function copyArtboardAsPng(deps: ArtboardClipboardCaptureContext, file: s
             }
           })();
         writeClipboardPng(blobPromise).then(
-          (writeResult?: Dynamic): Dynamic => {
+          (writeResult) => {
             if (
               !(
                 clipboardGeneration() !== generationAtStart || !isStillCurrent()
@@ -876,12 +953,12 @@ export function copyArtboardAsPng(deps: ArtboardClipboardCaptureContext, file: s
                   copiedAsPngMessage(),
                 );
                 if (state.clipped) {
-                  let fileName: Dynamic = exportFileName(
+                  let fileName: string = exportFileName(
                       file,
                       artboard?.title,
                     ),
-                    canExportFull: Dynamic = deps.capture.canFitArtboard(file),
-                    toastId: Dynamic = deps.feedback.showToast(
+                    canExportFull: boolean = deps.capture.canFitArtboard(file),
+                    toastId = deps.feedback.showToast(
                       clippedArtboardsMessage(
                         [fileName],
                         canExportFull,
@@ -892,7 +969,7 @@ export function copyArtboardAsPng(deps: ArtboardClipboardCaptureContext, file: s
                             action: deps.capture.renderFitAction(
                               [file],
                               false,
-                              (): Dynamic => deps.feedback.hideToast(toastId),
+                              (): void => deps.feedback.hideToast(toastId),
                               false,
                             ),
                             pinned: true,
@@ -920,28 +997,29 @@ export function copyArtboardAsPng(deps: ArtboardClipboardCaptureContext, file: s
       }
 
 /** 画板菜单选择复制为 SVG 时运行：在捕获视口中生成 SVG 并写入剪贴板，处理裁切、缺图与失败提示。 */
-export function copyArtboardAsSvg(deps: ArtboardClipboardCaptureContext, file: string): Dynamic {
+export function copyArtboardAsSvg(deps: ArtboardClipboardCaptureContext, file: string): void {
         if (deps.execution.downloadsWithheld) return;
         if (deps.execution.isExportBusy())
           return void deps.feedback.showToast(anotherExportRunningMessage());
-        let artboard: Dynamic = deps.capture.pageContents.current.artboards.find(
-            (item?: Dynamic): Dynamic => item.file === file,
-          ),
-          generationAtStart: Dynamic = clipboardGeneration(),
-          isStillCurrent: Dynamic = createCurrentWorkingGeneration(),
-          failureMessage: Dynamic = null,
-          isClipboardBlocked: Dynamic = false,
-          blankImageCount: Dynamic = 0,
-          wasClipped: Dynamic = false,
-          svgPromise: Dynamic = (async (): Promise<Dynamic> => {
+        // 运行时保证：页面内容里的画板是完整画板规格。
+        let artboard: Artboard | undefined = deps.capture.pageContents.current.artboards.find(
+            (item: { file: string }) => item.file === file,
+          ) as Artboard | undefined,
+          generationAtStart = clipboardGeneration(),
+          isStillCurrent = createCurrentWorkingGeneration(),
+          failureMessage: string | null = null,
+          isClipboardBlocked: boolean = false,
+          blankImageCount: number = 0,
+          wasClipped: boolean = false,
+          svgPromise: Promise<string | null> = (async (): Promise<string | null> => {
             deps.execution.setExportBusy(true);
             try {
               if (!(await allowsClipboardImages())) {
                 isClipboardBlocked = true;
                 return null;
               }
-              let frameElement: Dynamic = await deps.capture.waitForFrame(file),
-                previewHandle: Dynamic = frameElement
+              let frameElement: HTMLIFrameElement | null = await deps.capture.waitForFrame(file),
+                previewHandle = frameElement
                   ? createPreviewHandle(frameElement)
                   : null;
               if (
@@ -954,11 +1032,11 @@ export function copyArtboardAsSvg(deps: ArtboardClipboardCaptureContext, file: s
                   : notVisibleMessage();
                 return null;
               }
-              let captureOptions: Dynamic = artboard
+              let captureOptions = artboard
                   ? getArtboardCaptureOptions(artboard, deps.capture.rules)
                   : null,
-                frame: Dynamic = captureOptions?.frame,
-                validFrame: Dynamic =
+                frame = captureOptions?.frame,
+                validFrame =
                   frame &&
                   Number.isFinite(frame.w) &&
                   Number.isFinite(frame.h) &&
@@ -966,10 +1044,10 @@ export function copyArtboardAsSvg(deps: ArtboardClipboardCaptureContext, file: s
                   frame.h > 0
                     ? frame
                     : null,
-                captureResult: Dynamic = await withCaptureViewport(
+                captureResult = await withCaptureViewport(
                   previewHandle,
                   validFrame,
-                  (): Dynamic =>
+                  () =>
                     captureClipboardSvg(
                       previewHandle,
                       "page",
@@ -980,7 +1058,7 @@ export function copyArtboardAsSvg(deps: ArtboardClipboardCaptureContext, file: s
                     ),
                   captureOptions?.settle === true,
                 ).catch(
-                  (error?: Dynamic): Dynamic => (
+                  (error: unknown) => (
                     console.error("[copy-svg] artboard", error),
                     (failureMessage = svgCopyErrorMessage(error)),
                     null
@@ -988,11 +1066,13 @@ export function copyArtboardAsSvg(deps: ArtboardClipboardCaptureContext, file: s
                 );
               return captureResult
                 ? captureResult.ok
-                  ? ((blankImageCount = captureResult.blank),
-                    (wasClipped = captureResult.clipped),
+                  // 运行时保证：ok 的 SVG 捕获结果带有 blank 与 clipped。
+                  ? ((blankImageCount = captureResult.blank!),
+                    (wasClipped = captureResult.clipped!),
                     clipboardGeneration() === generationAtStart &&
                     isStillCurrent()
-                      ? captureResult.svg
+                      // 运行时保证：ok 的 SVG 捕获结果带有 svg。
+                      ? captureResult.svg!
                       : null)
                   : ((failureMessage =
                       captureResult.softError === "zero-size"
@@ -1000,7 +1080,7 @@ export function copyArtboardAsSvg(deps: ArtboardClipboardCaptureContext, file: s
                         : conversionFailedMessage()),
                     null)
                 : null;
-            } catch (error: Dynamic) {
+            } catch (error: unknown) {
               console.error("[copy-svg] artboard", error);
               failureMessage = conversionFailedMessage();
               return null;
@@ -1009,7 +1089,7 @@ export function copyArtboardAsSvg(deps: ArtboardClipboardCaptureContext, file: s
             }
           })();
         writeClipboardSvg(svgPromise).then(
-          (writeResult?: Dynamic): Dynamic => {
+          (writeResult) => {
             if (
               !(
                 clipboardGeneration() !== generationAtStart || !isStillCurrent()
@@ -1021,8 +1101,8 @@ export function copyArtboardAsSvg(deps: ArtboardClipboardCaptureContext, file: s
                   copiedAsSvgMessage(),
                 );
                 if (wasClipped) {
-                  let canExportFull: Dynamic = deps.capture.canFitArtboard(file),
-                    toastId: Dynamic = deps.feedback.showToast(
+                  let canExportFull: boolean = deps.capture.canFitArtboard(file),
+                    toastId = deps.feedback.showToast(
                       clippedSvgCopyMessage(
                         formatArtboardNames([
                           exportFileName(file, artboard?.title),
@@ -1035,7 +1115,7 @@ export function copyArtboardAsSvg(deps: ArtboardClipboardCaptureContext, file: s
                             action: deps.capture.renderFitAction(
                               [file],
                               false,
-                              (): Dynamic => deps.feedback.hideToast(toastId),
+                              (): void => deps.feedback.hideToast(toastId),
                               false,
                             ),
                             pinned: true,

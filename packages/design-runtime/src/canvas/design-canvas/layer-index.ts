@@ -3,10 +3,10 @@ import { reactChromeTheme as React } from "../../editor/chrome/theme";
 import { OutlineGlyphsTest } from "../../editor/outline/glyphs";
 import { isLoadingArtboardHtml } from "../../platform/design-document-adapter";
 import { idleTaskScheduler } from "../../platform/idle-scheduler";
-import type { Dynamic } from "../../runtime-types";
+import type { OutlineEntry } from "../../contracts/editor-model";
 import { remoteFilesEventName } from "../../platform/frame-environment";
 
-type LayerTree = Dynamic[] | null;
+type LayerTree = OutlineEntry[] | null;
 type LayerIndex = Record<string, LayerTree | undefined>;
 type ExpandedLayers = Record<string, Set<number>>;
 type FileSet = Set<string>;
@@ -16,7 +16,7 @@ interface LayerIndexOptions {
   files: { file: string }[];
   pageFiles: { file: string }[];
   selectedFile: string | null;
-  doc: { content(): { files: Record<string, Dynamic> } };
+  doc: { content(): { files: Record<string, string> } };
   frames: { current: Map<string, { ensureOutline(): Promise<LayerTree> }> };
   manifest: { current: { artboards: { file: string; frameless?: boolean }[] } };
   pendingSelectionFiles: { current: FileSet };
@@ -26,7 +26,7 @@ interface LayerIndexOptions {
   modelRevision: number;
 }
 
-function layerEntriesEqual(previous: Dynamic[], next: Dynamic[]): boolean {
+function layerEntriesEqual(previous: OutlineEntry[], next: OutlineEntry[]): boolean {
   return previous.length === next.length && previous.every((entry, index) => {
     const candidate = next[index];
     return entry.tid === candidate.tid &&
