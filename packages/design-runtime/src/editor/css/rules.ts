@@ -5,16 +5,16 @@ import {
 import { getStyleProperty, parseStyleDeclarations } from "./declarations";
 import { resolveCssVariable } from "./inheritance";
 
-const CssRulesNoneTransparentPattern: Dynamic = /^(none|transparent|initial|inherit|unset|revert)$/i;
-function isUnescapedCharacter(text?: Dynamic, index?: Dynamic): Dynamic {
-  let precedingIndex: Dynamic = index - 1;
+const CssRulesNoneTransparentPattern = /^(none|transparent|initial|inherit|unset|revert)$/i;
+function isUnescapedCharacter(text?: Dynamic, index?: Dynamic) {
+  let precedingIndex = index - 1;
   for (; precedingIndex >= 0 && text[precedingIndex] === "\\"; )
     precedingIndex--;
   return (index - 1 - precedingIndex) % 2 === 0;
 }
-function stripCssComments(css?: Dynamic): Dynamic {
-  let stripped: Dynamic = "",
-    position: Dynamic = 0,
+function stripCssComments(css?: Dynamic) {
+  let stripped = "",
+    position = 0,
     quoteChar: Dynamic = null;
   for (; position < css.length; ) {
     let char: Dynamic = css[position];
@@ -39,23 +39,23 @@ function stripCssComments(css?: Dynamic): Dynamic {
   return stripped;
 }
 function parseUtilityClasses(css?: Dynamic): Dynamic {
-  let strippedCss: Dynamic = stripCssComments(css),
-    rules: Dynamic = [],
-    position: Dynamic = 0;
+  let strippedCss = stripCssComments(css),
+    rules = [],
+    position = 0;
   for (; position < strippedCss.length; ) {
-    let braceIndex: Dynamic = strippedCss.indexOf("{", position);
+    let braceIndex = strippedCss.indexOf("{", position);
     if (braceIndex === -1) break;
-    let semicolonIndex: Dynamic = strippedCss.indexOf(";", position);
+    let semicolonIndex = strippedCss.indexOf(";", position);
     if (semicolonIndex !== -1 && semicolonIndex < braceIndex) {
       position = semicolonIndex + 1;
       continue;
     }
-    let selectorList: Dynamic = strippedCss.slice(position, braceIndex).trim(),
-      braceDepth: Dynamic = 1,
-      bodyPosition: Dynamic = braceIndex + 1,
+    let selectorList = strippedCss.slice(position, braceIndex).trim(),
+      braceDepth = 1,
+      bodyPosition = braceIndex + 1,
       quoteChar: Dynamic = null;
     for (; bodyPosition < strippedCss.length && braceDepth > 0; ) {
-      let char: Dynamic = strippedCss[bodyPosition++];
+      let char = strippedCss[bodyPosition++];
       quoteChar
         ? char === quoteChar &&
           isUnescapedCharacter(strippedCss, bodyPosition - 1) &&
@@ -66,16 +66,16 @@ function parseUtilityClasses(css?: Dynamic): Dynamic {
             ? braceDepth++
             : char === "}" && braceDepth--;
     }
-    let ruleBody: Dynamic = strippedCss.slice(
+    let ruleBody = strippedCss.slice(
       braceIndex + 1,
       braceDepth === 0 ? bodyPosition - 1 : bodyPosition,
     );
     position = bodyPosition;
     if (selectorList.startsWith("@")) continue;
     let decls: Dynamic = parseStyleDeclarations(ruleBody);
-    for (let selectorPart of selectorList.split(",") as Dynamic) {
-      let selector: Dynamic = selectorPart.trim(),
-        simpleMatch: Dynamic = /^\.(-?[_A-Za-z][\w-]*)$/.exec(selector);
+    for (let selectorPart of selectorList.split(",")) {
+      let selector = selectorPart.trim(),
+        simpleMatch = /^\.(-?[_A-Za-z][\w-]*)$/.exec(selector);
       if (simpleMatch) {
         rules.push({
           className: simpleMatch[1],
@@ -83,7 +83,7 @@ function parseUtilityClasses(css?: Dynamic): Dynamic {
         });
         continue;
       }
-      let compoundMatch: Dynamic =
+      let compoundMatch =
         /^\.(-?[_A-Za-z][\w-]*)\.(-?[_A-Za-z][\w-]*)$/.exec(selector);
       if (compoundMatch) {
         rules.push({
@@ -93,7 +93,7 @@ function parseUtilityClasses(css?: Dynamic): Dynamic {
         });
         continue;
       }
-      let descendantMatch: Dynamic =
+      let descendantMatch =
         /^\.(-?[_A-Za-z][\w-]*)\s+\.(-?[_A-Za-z][\w-]*)$/.exec(selector);
       descendantMatch &&
         rules.push({
@@ -106,17 +106,17 @@ function parseUtilityClasses(css?: Dynamic): Dynamic {
   return rules;
 }
 function findCssRules(css?: Dynamic, selector?: Dynamic): Dynamic {
-  let ruleRanges: Dynamic = [],
+  let ruleRanges = [],
     targetSelector: Dynamic = selector.toLowerCase(),
-    preludeText: Dynamic = "",
-    braceDepth: Dynamic = 0,
-    parenDepth: Dynamic = 0,
-    bodyStart: Dynamic = -1,
-    isTargetRule: Dynamic = false,
-    isOnlyTarget: Dynamic = false,
-    isConditionalBlock: Dynamic = false,
+    preludeText = "",
+    braceDepth = 0,
+    parenDepth = 0,
+    bodyStart = -1,
+    isTargetRule = false,
+    isOnlyTarget = false,
+    isConditionalBlock = false,
     quoteChar: Dynamic = null;
-  for (let position: Dynamic = 0; position < css.length; position++) {
+  for (let position = 0; position < css.length; position++) {
     let char: Dynamic = css[position];
     if (quoteChar) {
       char === quoteChar &&
@@ -143,9 +143,9 @@ function findCssRules(css?: Dynamic, selector?: Dynamic): Dynamic {
           .map((selectorText?: Dynamic): Dynamic => selectorText.trim().toLowerCase());
         isTargetRule = !selectors[0].startsWith("@") && selectors.includes(targetSelector);
         isOnlyTarget = selectors.every(
-          (selectorText?: Dynamic): Dynamic => selectorText === targetSelector || selectorText === "html",
+          (selectorText?: Dynamic) => selectorText === targetSelector || selectorText === "html",
         );
-        let atRuleName: Dynamic = /^@(media|supports|layer|container)\b/i
+        let atRuleName = /^@(media|supports|layer|container)\b/i
             .exec(selectors[0])?.[1]
             ?.toLowerCase(),
           mediaConditions: Dynamic = [
@@ -157,7 +157,7 @@ function findCssRules(css?: Dynamic, selector?: Dynamic): Dynamic {
           !(
             atRuleName === "media" &&
             mediaConditions.every(
-              (condition?: Dynamic): Dynamic => /^(only\s+)?print\b/.test(condition),
+              (condition?: Dynamic) => /^(only\s+)?print\b/.test(condition),
             )
           );
         bodyStart = position + 1;
@@ -203,11 +203,11 @@ function findCssRules(css?: Dynamic, selector?: Dynamic): Dynamic {
     });
   return ruleRanges;
 }
-function stripCssNestedContent(css?: Dynamic): Dynamic {
-  let depth: Dynamic = 0,
+function stripCssNestedContent(css?: Dynamic) {
+  let depth = 0,
     quoteChar: Dynamic = null,
-    currentText: Dynamic = "";
-  for (let position: Dynamic = 0; position < css.length; position++) {
+    currentText = "";
+  for (let position = 0; position < css.length; position++) {
     let char: Dynamic = css[position];
     if (quoteChar)
       char === quoteChar &&
@@ -233,17 +233,17 @@ function stripCssNestedContent(css?: Dynamic): Dynamic {
 }
 function parseCssRuleDeclarations(css?: Dynamic): Dynamic {
   let declarations: Dynamic = [],
-    declarationStart: Dynamic = 0,
-    parenDepth: Dynamic = 0,
-    braceDepth: Dynamic = 0,
+    declarationStart = 0,
+    parenDepth = 0,
+    braceDepth = 0,
     quoteChar: Dynamic = null,
     pushDeclaration: Dynamic = (
       end?: Dynamic,
-      shouldRecord: Dynamic = true,
-    ): Dynamic => {
-      let declarationText: Dynamic = stripCssComments(css.slice(declarationStart, end)),
-        colonIndex: Dynamic = declarationText.indexOf(":"),
-        prop: Dynamic =
+      shouldRecord = true,
+    ) => {
+      let declarationText = stripCssComments(css.slice(declarationStart, end)),
+        colonIndex = declarationText.indexOf(":"),
+        prop =
           colonIndex > 0 ? declarationText.slice(0, colonIndex).trim().toLowerCase() : "";
       shouldRecord &&
         /^-{0,2}[_a-z][\w-]*$/i.test(prop) &&
@@ -255,7 +255,7 @@ function parseCssRuleDeclarations(css?: Dynamic): Dynamic {
         });
       declarationStart = end;
     };
-  for (let position: Dynamic = 0; position < css.length; position++) {
+  for (let position = 0; position < css.length; position++) {
     let char: Dynamic = css[position];
     if (quoteChar)
       char === quoteChar &&
@@ -284,7 +284,7 @@ function getCssRuleProperties(
   selector?: Dynamic,
   props?: Dynamic,
 ): Dynamic {
-  let properties: Dynamic = [];
+  let properties = [];
   for (let rule of findCssRules(css, selector) as Dynamic) {
     let ruleText: Dynamic = css.slice(rule.start, rule.end);
     for (let declaration of parseCssRuleDeclarations(ruleText) as Dynamic) {
@@ -296,7 +296,7 @@ function getCssRuleProperties(
           ),
           declaration.prop,
         ),
-        isImportant: Dynamic = /!\s*important\s*$/i.test(declarationText);
+        isImportant = /!\s*important\s*$/i.test(declarationText);
       properties.push({
         prop: declaration.prop,
         value: declarationText.replace(/\s*!\s*important\s*$/i, ""),
@@ -308,7 +308,7 @@ function getCssRuleProperties(
     }
   }
   return properties
-    .filter((entry?: Dynamic): Dynamic => !entry.important)
+    .filter((entry?: Dynamic) => !entry.important)
     .concat(properties.filter((entry?: Dynamic): Dynamic => entry.important));
 }
 function getUnconditionalCssDeclarations(
@@ -321,7 +321,7 @@ function getUnconditionalCssDeclarations(
     selector,
     props.map((prop?: Dynamic): Dynamic => prop.toLowerCase()),
   )
-    .filter((entry?: Dynamic): Dynamic => !entry.rule.cond)
+    .filter((entry?: Dynamic) => !entry.rule.cond)
     .map(
       (entry?: Dynamic): Dynamic => ({
         prop: entry.prop,
@@ -336,16 +336,16 @@ function getCssRuleProperty(
 ): Dynamic {
   return (
     getCssRuleProperties(css, selector, [prop.toLowerCase()])
-      .filter((entry?: Dynamic): Dynamic => !entry.rule.cond)
+      .filter((entry?: Dynamic) => !entry.rule.cond)
       .at(-1)?.value ?? ""
   );
 }
 function updateCssRuleProperties(
   css?: Dynamic,
-  selector?: Dynamic,
+  selector?: string,
   updates?: Dynamic,
   propsToClear: Dynamic = updates.map((update?: Dynamic): Dynamic => update.prop),
-  shouldClearOverrides: Dynamic = true,
+  shouldClearOverrides = true,
 ): Dynamic {
   let propList: Dynamic = [
       ...new Set(
@@ -357,9 +357,9 @@ function updateCssRuleProperties(
     ],
     readProperties: Dynamic = (): Dynamic =>
       getCssRuleProperties(css, selector, propList),
-    removeRanges: Dynamic = (ranges?: Dynamic): Dynamic => {
+    removeRanges: Dynamic = (ranges?: Dynamic) => {
       for (let range of [...ranges].sort(
-        (rangeA?: Dynamic, rangeB?: Dynamic): Dynamic =>
+        (rangeA?: Dynamic, rangeB?: Dynamic) =>
           rangeB.start - rangeA.start,
       ) as Dynamic)
         css = css.slice(0, range.start) + css.slice(range.end);
@@ -368,7 +368,7 @@ function updateCssRuleProperties(
     if (update.value == null || update.value === "") continue;
     let propLower: Dynamic = update.prop.toLowerCase(),
       existing: Dynamic = readProperties(),
-      newDeclaration: Dynamic =
+      newDeclaration =
         propLower +
         ": " +
         update.value +
@@ -379,7 +379,7 @@ function updateCssRuleProperties(
           : "") +
         ";",
       lastExisting: Dynamic = existing
-        .filter((entry?: Dynamic): Dynamic => entry.prop === propLower)
+        .filter((entry?: Dynamic) => entry.prop === propLower)
         .at(-1);
     if (
       lastExisting?.rule.only &&
@@ -392,7 +392,7 @@ function updateCssRuleProperties(
     ) {
       if (lastExisting.value === update.value) continue;
       let existingText: Dynamic = css.slice(lastExisting.start, lastExisting.end),
-        leadingSpace: Dynamic = /^(?:\s+|\/\*[\s\S]*?\*\/)*/.exec(existingText)![0];
+        leadingSpace = /^(?:\s+|\/\*[\s\S]*?\*\/)*/.exec(existingText)![0];
       css =
         css.slice(0, lastExisting.start) +
         leadingSpace +
@@ -408,7 +408,7 @@ function updateCssRuleProperties(
     );
     let lastRule: Dynamic = readProperties()
         .sort(
-          (entryA?: Dynamic, entryB?: Dynamic): Dynamic =>
+          (entryA?: Dynamic, entryB?: Dynamic) =>
             entryA.start - entryB.start,
         )
         .at(-1)?.rule,
@@ -434,10 +434,10 @@ function updateCssRuleProperties(
       continue;
     }
     let ruleText: Dynamic = css.slice(targetRule.start, targetRule.end),
-      trailingSpace: Dynamic = /\s*$/.exec(ruleText)![0],
+      trailingSpace = /\s*$/.exec(ruleText)![0],
       ruleBody: Dynamic = ruleText.slice(0, ruleText.length - trailingSpace.length),
-      trimmedBody: Dynamic = stripCssComments(ruleBody).trim(),
-      separator: Dynamic = trimmedBody === "" || /[;}]$/.test(trimmedBody) ? " " : "; ";
+      trimmedBody = stripCssComments(ruleBody).trim(),
+      separator = trimmedBody === "" || /[;}]$/.test(trimmedBody) ? " " : "; ";
     css =
       css.slice(0, targetRule.start) +
       ruleBody +
@@ -448,7 +448,7 @@ function updateCssRuleProperties(
   }
   let removedProps: Dynamic = updates
     .filter(
-      (update?: Dynamic): Dynamic => update.value == null || update.value === "",
+      (update?: Dynamic) => update.value == null || update.value === "",
     )
     .map((update?: Dynamic): Dynamic => update.prop.toLowerCase());
   if (
@@ -462,7 +462,7 @@ function updateCssRuleProperties(
     !shouldClearOverrides)
   )
     return css;
-  let isSimpleValue: Dynamic = (cssValue?: Dynamic): Dynamic => {
+  let isSimpleValue: Dynamic = (cssValue?: Dynamic) => {
       let resolvedValue: Dynamic = /^var\(/i.test(cssValue)
         ? resolveCssVariable(css, selector, cssValue)
         : cssValue;
@@ -478,11 +478,11 @@ function updateCssRuleProperties(
       (overridingEntry.prop === targetEntry.prop ||
         overridingEntry.prop === "background" ||
         (targetEntry.prop === "background" && isSimpleValue(targetEntry.value)));
-  for (let pass: Dynamic = 0; pass < 4; pass++) {
+  for (let pass = 0; pass < 4; pass++) {
     let currentEntries: Dynamic = readProperties(),
       overridden: Dynamic = removedProps.flatMap((prop?: Dynamic): Dynamic => {
         let lastForProp: Dynamic = currentEntries
-          .filter((entry?: Dynamic): Dynamic => entry.prop === prop)
+          .filter((entry?: Dynamic) => entry.prop === prop)
           .at(-1);
         return lastForProp &&
           !lastForProp.rule.only &&

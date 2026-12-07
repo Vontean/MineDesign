@@ -9,12 +9,12 @@ import { Icon } from "@minedesign/cds/components/icon";
 import { Tooltip } from "@minedesign/cds/tooltip/tooltip";
 import { hostDrawsReadOnly, hostDrawsSave, hostHandlesRetry, subscribeHostChrome } from "../../platform/frame-host-bridge";
 
-function ToolbarSaveStatus({ state: state }: Dynamic): Dynamic {
+function ToolbarSaveStatus({ state: state }: Dynamic) {
   useUiLocale();
   if (state.status === "error" || state.status === "readonly")
     return <ToolbarSaveFailure state={state} />;
-  let value: Dynamic = state.status === "saving",
-    hasUnsavedChanges: Dynamic = state.status === "dirty";
+  let value = state.status === "saving",
+    hasUnsavedChanges = state.status === "dirty";
   return (
     <span
       role={"status"}
@@ -41,19 +41,19 @@ function ToolbarSyncStatus({
   state: state,
   onRetry: onRetry,
   tipSide = "bottom",
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
   let value: Dynamic = (0,
     reactCanvasMeasurements.useSyncExternalStore)(
       subscribeHostChrome,
       hostDrawsSave,
-      (): Dynamic => false,
+      () => false,
     ),
     hostRetryAvailable: Dynamic = (0,
     reactCanvasMeasurements.useSyncExternalStore)(
       subscribeHostChrome,
       hostHandlesRetry,
-      (): Dynamic => false,
+      () => false,
     ),
     [isFocused, setFocused]: Dynamic = (0, reactCanvasMeasurements.useState)(
       false,
@@ -65,12 +65,12 @@ function ToolbarSyncStatus({
       false,
     ),
     status: Dynamic = state.status,
-    isTransient: Dynamic =
+    isTransient =
       status === "saving" || status === "dirty" || status === "loading";
   isRetrying && !isTransient && status !== "error" && setRetrying(false);
   let isBusy: Dynamic = isFocused || isHovered || (isRetrying && isTransient);
   if (value && (status !== "error" || hostRetryAvailable) && !isBusy) return null;
-  let syncState: Dynamic =
+  let syncState =
       status === "loading" || status === "cached"
         ? "loading"
         : status === "error"
@@ -78,7 +78,7 @@ function ToolbarSyncStatus({
           : status === "dirty" || status === "saving"
             ? "pending"
             : "synced",
-    isQuiet: Dynamic = syncState === "synced" && !isBusy,
+    isQuiet = syncState === "synced" && !isBusy,
     statusMessage: Dynamic =
       state.message ??
       (syncState === "pending"
@@ -86,7 +86,7 @@ function ToolbarSyncStatus({
         : syncState === "error"
           ? uiMessage("inspector.saveStatus.couldnTSyncClickTo")
           : uiMessage("inspector.saveStatus.allChangesSynced")),
-    canRetry: Dynamic = status === "error" || status === "dirty";
+    canRetry = status === "error" || status === "dirty";
   return (
     <Tooltip
       content={statusMessage}
@@ -99,7 +99,7 @@ function ToolbarSyncStatus({
       <button
         type={"button"}
         aria-disabled={canRetry ? undefined : true}
-        onClick={(): Dynamic => {
+        onClick={() => {
           canRetry && (status === "error" && setRetrying(true), onRetry());
         }}
         onFocus={(): Dynamic => setFocused(true)}
@@ -117,13 +117,13 @@ function ToolbarSyncStatus({
     </Tooltip>
   );
 }
-function ToolbarSaveFailure({ state: state }: Dynamic): Dynamic {
+function ToolbarSaveFailure({ state: state }: Dynamic) {
   useUiLocale();
   let value: Dynamic = (0,
   reactCanvasMeasurements.useSyncExternalStore)(
     subscribeHostChrome,
     hostDrawsReadOnly,
-    (): Dynamic => false,
+    () => false,
   );
   if (state.status === "error") {
     let errorMessage: Dynamic = state.message ?? uiMessage("inspector.saveStatus.couldnTSave");

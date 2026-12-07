@@ -15,10 +15,10 @@ const TypographyMetricsMin: Dynamic = (
   numberValue?: Dynamic,
   minimum?: Dynamic,
   maximum?: Dynamic,
-): Dynamic => Math.min(maximum, Math.max(minimum, numberValue));
+) => Math.min(maximum, Math.max(minimum, numberValue));
 const TypographyMetricsHandler: Dynamic = (metrics?: Dynamic): Dynamic =>
   TypographyMetricsMin(Math.round(metrics / 100) * 100, 100, 900);
-const roundToHundredths: Dynamic = (numberValue?: Dynamic): Dynamic =>
+const roundToHundredths: Dynamic = (numberValue?: Dynamic) =>
   Math.round(numberValue * 100) / 100;
 const TypographyMetricsFontSize: Dynamic = (metrics?: Dynamic): Dynamic =>
   roundToHundredths(TypographyMetricsMin(metrics.fontSize, 1, 9999));
@@ -30,8 +30,8 @@ const TypographyMetricsLetterSpacing: Dynamic = (metrics?: Dynamic): Dynamic =>
   roundToHundredths(
     TypographyMetricsMin(metrics.letterSpacing, -999, 999),
   );
-function typographyStyleEdits(style?: Dynamic): Dynamic {
-  let items: Dynamic = [
+function typographyStyleEdits(style?: Dynamic) {
+  let items = [
       ["font-size", String(TypographyMetricsFontSize(style)) + "px"],
       ["line-height", String(TypographyMetricsLineHeight(style))],
       ["font-weight", String(TypographyMetricsHandler(style.fontWeight))],
@@ -47,7 +47,7 @@ function typographyStyleEdits(style?: Dynamic): Dynamic {
 }
 function normalizeTypographyFamily(fontValue?: Dynamic): Dynamic {
   if (fontValue === undefined) return;
-  let callback: Dynamic = (familyList?: Dynamic): Dynamic => {
+  let callback: Dynamic = (familyList?: Dynamic) => {
       let quote: Dynamic = null;
       for (let familyPart of familyList as Dynamic)
         quote =
@@ -67,7 +67,7 @@ function normalizeTypographyFamily(fontValue?: Dynamic): Dynamic {
         typeof CSS.supports != "function" ||
         CSS.supports("font-family", familyName));
   if (isUsableFamily(fontValue.stack)) return fontValue.stack;
-  let value: Dynamic =
+  let value =
     '"' +
     fontValue.name.replace(/"/g, "") +
     '", ' +
@@ -101,12 +101,12 @@ function matchedDesignSystemTextStyle(
       target?: Dynamic,
       referenceValue?: Dynamic,
       tolerance?: Dynamic,
-    ): Dynamic =>
+    ) =>
       roundToHundredths(referenceValue) === target
         ? 0
         : Math.abs(candidate - referenceValue) / tolerance,
     bestStyle: Dynamic,
-    bestDistance: Dynamic = 1 / 0;
+    bestDistance = 1 / 0;
   for (let styleCandidate of styles as Dynamic) {
     let style: Dynamic = styleCandidate.style;
     if (
@@ -134,7 +134,7 @@ function matchedDesignSystemTextStyle(
         0.05,
       ),
     ];
-    if (items.some((distanceValue?: Dynamic): Dynamic => distanceValue > 1 + 1e-9))
+    if (items.some((distanceValue?: Dynamic) => distanceValue > 1 + 1e-9))
       continue;
     let distance: Dynamic = items[0] + items[1] + items[2];
     distance < bestDistance && ((bestStyle = styleCandidate), (bestDistance = distance));
@@ -142,21 +142,21 @@ function matchedDesignSystemTextStyle(
   return bestStyle;
 }
 function readTypographyMetrics(readStyle?: Dynamic, fallbackMetrics?: Dynamic): Dynamic {
-  let callback: Dynamic = (cssValue?: Dynamic): Dynamic => {
-      let pixels: Dynamic =
+  let callback: Dynamic = (cssValue?: Dynamic) => {
+      let pixels =
         cssValue == null ? null : /^\s*(-?\d+(?:\.\d+)?)px\s*$/.exec(cssValue);
       return pixels ? parseFloat(pixels[1]) : undefined;
     },
-    readUnitless: Dynamic = (cssValue?: Dynamic): Dynamic => {
-      let unitless: Dynamic =
+    readUnitless: Dynamic = (cssValue?: Dynamic) => {
+      let unitless =
         cssValue == null ? null : /^\s*(\d+(?:\.\d+)?)\s*$/.exec(cssValue);
       return unitless ? parseFloat(unitless[1]) : undefined;
     },
-    readWeight: Dynamic = (weightText?: Dynamic): Dynamic => {
+    readWeight: Dynamic = (weightText?: Dynamic) => {
       if (weightText == null) return;
       if (weightText === "bold") return 700;
       if (weightText === "normal") return 400;
-      let numericWeight: Dynamic = Number.parseFloat(weightText);
+      let numericWeight = Number.parseFloat(weightText);
       return Number.isFinite(numericWeight) ? numericWeight : undefined;
     },
     value: Dynamic = readStyle("font-style") ?? fallbackMetrics.fontStyle ?? "normal";
@@ -178,7 +178,7 @@ function authoredTypographyMetrics(
   styleText?: Dynamic,
   computedMetrics?: Dynamic,
 ): Dynamic {
-  let entries: Dynamic = new Map(
+  let entries = new Map(
       parseStyleDeclarations(styleText).map(
         (declaration?: Dynamic): Dynamic => [declaration.prop, declaration.value],
       ),
@@ -188,7 +188,7 @@ function authoredTypographyMetrics(
       computed: computedMetrics,
     });
   return readTypographyMetrics(
-    (property?: Dynamic): Dynamic => entries.get(property),
+    (property?: Dynamic) => entries.get(property),
     value,
   );
 }

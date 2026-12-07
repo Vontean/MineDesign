@@ -16,7 +16,7 @@ function getPendingPropKeys(source?: Dynamic, defaultValues?: Dynamic): Dynamic 
   if (parsedProps == null || typeof parsedProps != "object" || Array.isArray(parsedProps))
     return null;
   let propsWithDefaults: Dynamic = parsedProps;
-  for (let [propName, defaultValue] of Object.entries(defaultValues) as Dynamic) {
+  for (let [propName, defaultValue] of Object.entries(defaultValues)) {
     let existingEntry: Dynamic = propsWithDefaults[propName],
       existingEntryObject: Dynamic =
         existingEntry && typeof existingEntry == "object" && !Array.isArray(existingEntry)
@@ -43,7 +43,7 @@ function getSavedPendingProps(source?: Dynamic, pendingProps?: Dynamic): Dynamic
     return;
   let propDefinitions: Dynamic = parsedProps,
     savedDefaults: Dynamic = {};
-  for (let propName of Object.keys(pendingProps) as Dynamic) {
+  for (let propName of Object.keys(pendingProps)) {
     let propDefinition: Dynamic = Object.hasOwn(propDefinitions, propName)
         ? propDefinitions[propName]
         : undefined,
@@ -55,17 +55,17 @@ function getSavedPendingProps(source?: Dynamic, pendingProps?: Dynamic): Dynamic
   }
   return Object.keys(savedDefaults).length > 0 ? savedDefaults : undefined;
 }
-function clearSavedPendingProps(artboard?: Dynamic): Dynamic {
+function clearSavedPendingProps(artboard?: Dynamic) {
   let pendingProps: Dynamic = artboard.pendingProps,
     savedDefaults: Dynamic = getSavedPendingProps(artboard.src, pendingProps);
   if (pendingProps === undefined || savedDefaults === undefined) return;
-  let remainingProps: Dynamic = Object.fromEntries(
+  let remainingProps = Object.fromEntries(
       Object.entries(pendingProps).filter(
-        ([propName, propValue]: Dynamic): Dynamic =>
+        ([propName, propValue]) =>
           !(Object.hasOwn(savedDefaults, propName) && savedDefaults[propName] === propValue),
       ),
     ),
-    length: Dynamic = Object.keys(remainingProps).length;
+    length = Object.keys(remainingProps).length;
   if (length === 0) {
     artboard.pendingProps = undefined;
     artboard.pendingPropsBase = undefined;

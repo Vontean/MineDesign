@@ -29,13 +29,13 @@ function SessionLinkInput({
   onBlur: onBlur,
   onCancel: onCancel,
   onRemove: onRemove,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
   return (
     <span
       className={"flex items-center gap-1"}
       data-link-mode={""}
-      onKeyDown={(event?: Dynamic): Dynamic => {
+      onKeyDown={(event?: Dynamic) => {
         event.key !== "Escape" ||
           event.defaultPrevented ||
           (event.preventDefault(), event.stopPropagation(), onCancel());
@@ -58,7 +58,7 @@ function SessionLinkInput({
         onChange={(event?: Dynamic): Dynamic => onChange(event.target.value)}
         onPointerDown={(event?: Dynamic): Dynamic => event.stopPropagation()}
         onBlur={onBlur}
-        onKeyDown={(event?: Dynamic): Dynamic => {
+        onKeyDown={(event?: Dynamic) => {
           event.stopPropagation();
           onKeyDown(event);
         }}
@@ -94,14 +94,14 @@ function normalizeSessionLink(rawLink?: Dynamic): Dynamic {
     ? url
     : null;
 }
-function TextSessionStrip(props?: Dynamic): Dynamic {
+function TextSessionStrip(props?: Dynamic) {
   useUiLocale();
   let testidPrefix: Dynamic = props.testidPrefix ?? "frame-text",
     [linkDraft, setLinkDraft]: Dynamic = (0,
     reactInspectorArtboardRadius.useState)(null),
     [isLinkInvalid, setIsLinkInvalid]: Dynamic = (0,
     reactInspectorArtboardRadius.useState)(false),
-    closeLinkEditor: Dynamic = (): Dynamic => {
+    closeLinkEditor = () => {
       setLinkDraft(null);
       setIsLinkInvalid(false);
     },
@@ -115,17 +115,17 @@ function TextSessionStrip(props?: Dynamic): Dynamic {
         value={linkDraft}
         invalid={isLinkInvalid}
         invalidHint={linkConfig.invalidHint}
-        onChange={(text: string): Dynamic => {
+        onChange={(text: string) => {
           setIsLinkInvalid(false);
           setLinkDraft(text);
         }}
-        onBlur={(event?: Dynamic): Dynamic => {
+        onBlur={(event?: Dynamic) => {
           event.relatedTarget?.closest("[data-link-mode]") || closeLinkEditor();
         }}
         onCancel={closeLinkEditor}
         onRemove={
           linkConfig.editable && linkConfig.href !== undefined
-            ? (): Dynamic => {
+            ? () => {
                 linkConfig.onChange(undefined);
                 closeLinkEditor();
               }
@@ -148,10 +148,10 @@ function TextSessionStrip(props?: Dynamic): Dynamic {
   let selKey: Dynamic = props.selKey,
     renderFormatButton: Dynamic = (
       label?: Dynamic,
-      iconName?: Dynamic,
+      iconName?: string,
       buttonConfig?: Dynamic,
-      shortcutKey?: Dynamic,
-    ): Dynamic => (
+      shortcutKey?: string | undefined,
+    ) => (
       <SessionStripButton
         data-testid={testidPrefix + "-" + label.toLowerCase()}
         title={

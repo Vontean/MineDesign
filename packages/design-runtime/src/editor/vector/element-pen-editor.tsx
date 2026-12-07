@@ -9,8 +9,8 @@ import { VectorPathEditor } from "./path-editor";
 import { mapVectorPath, serializeVectorPath, serializeVectorPathBounds } from "./path-parsing";
 import { maxCanvasItemDimension as MAX_CANVAS_ITEM_DIMENSION } from "../../platform/file-content";
 
-const VectorElementPenEditorLimit: Dynamic = 24e3;
-const VectorElementPenEditorXYConfig: Dynamic = {
+const VectorElementPenEditorLimit = 24e3;
+const VectorElementPenEditorXYConfig = {
   x: 0,
   y: 0,
 };
@@ -20,9 +20,9 @@ function ElementPenEditor({
   onPreview: onPreview,
   onCommitStroke: onCommitStroke,
   onGesture: onGesture,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
-  let pathSignature: Dynamic =
+  let pathSignature =
       pen.d + "|" + [pen.x, pen.y, pen.w, pen.h, pen.vbW, pen.vbH].join(","),
     [pathState, setPathState]: Dynamic = (0,
     reactForVectorPathEditor.useState)(
@@ -43,21 +43,21 @@ function ElementPenEditor({
     );
   previewRef.current = onPreview;
   (0, reactForVectorPathEditor.useEffect)(
-    (): Dynamic => (): Dynamic => {
+    () => () => {
       cancelAnimationFrame(animationFrameRef.current);
       previewRef.current(tid, null);
     },
     [tid],
   );
-  let callback: Dynamic = (path: string): Dynamic => {
+  let callback = (path: string) => {
       cancelAnimationFrame(animationFrameRef.current);
-      animationFrameRef.current = requestAnimationFrame((): Dynamic => {
+      animationFrameRef.current = requestAnimationFrame(() => {
         onPreview(
           pen.tid,
           serializeVectorPath(
             mapVectorPath(
               path,
-              (point?: Dynamic): Dynamic => ({
+              (point?: Dynamic) => ({
                 x: ((point.x - pen.x) * pen.vbW) / pen.w,
                 y: ((point.y - pen.y) * pen.vbH) / pen.h,
               }),
@@ -67,7 +67,7 @@ function ElementPenEditor({
         );
       });
     },
-    cancelEditing: Dynamic = (): Dynamic => {
+    cancelEditing = () => {
       cancelAnimationFrame(animationFrameRef.current);
       setPathState({
         source: pathSignature,
@@ -77,12 +77,12 @@ function ElementPenEditor({
     },
     serializeStroke: Dynamic = (
       candidatePath?: Dynamic,
-      includeClose: Dynamic = false,
+      includeClose = false,
     ): Dynamic => {
       let serializedStroke: Dynamic = serializeVectorPathBounds(
         mapVectorPath(
           candidatePath,
-          (point?: Dynamic): Dynamic => ({
+          (point?: Dynamic) => ({
             x: point.x * pen.kx,
             y: point.y * pen.ky,
           }),
@@ -105,7 +105,7 @@ function ElementPenEditor({
       scale={scale}
       origin={VectorElementPenEditorXYConfig}
       onGesture={onGesture}
-      onLive={(livePath?: Dynamic): Dynamic => {
+      onLive={(livePath?: Dynamic) => {
         serializeStroke(livePath) &&
           (setPathState(
             (previousState?: Dynamic): Dynamic => ({
@@ -119,7 +119,7 @@ function ElementPenEditor({
         committedPath?: Dynamic,
         commitOptions?: Dynamic,
         isFinal?: Dynamic,
-      ): Dynamic => {
+      ) => {
         cancelAnimationFrame(animationFrameRef.current);
         let committedStroke: Dynamic = serializeStroke(commitOptions, isFinal);
         if (!committedStroke) return cancelEditing();

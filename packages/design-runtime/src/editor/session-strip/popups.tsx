@@ -31,7 +31,7 @@ import { toModuleNamespace } from "../../module-helpers";
 var jsxSessionStripPopups: Dynamic;
 const SessionStripPopupsClassNames = "bg-fill-ghost-hover";
 const SessionStripPopupsConstant = 180;
-const SessionStripPopupsClosest = (target?: Dynamic): Dynamic =>
+const SessionStripPopupsClosest = (target?: Dynamic) =>
   target instanceof Element &&
   target.closest(editableElementSelector) !== null;
 const SessionStripPopupsDataSessionStripConfig = {
@@ -42,13 +42,13 @@ const SessionStripPopupsItems = [
   "[data-swatch]",
   "[data-icon-row] button",
 ];
-var SessionStripPopupsJoinValue: Dynamic;
-var enabledPopupControlSelector: Dynamic;
+var SessionStripPopupsJoinValue: string;
+var enabledPopupControlSelector: string;
 const SessionStripPopupsHandler = (root?: Dynamic): Dynamic =>
   root?.querySelector(SessionStripPopupsJoinValue) ??
   root?.querySelector(enabledPopupControlSelector) ??
   null;
-const SessionStripPopupsTarget = (event?: Dynamic): Dynamic => {
+const SessionStripPopupsTarget = (event?: Dynamic) => {
   !SessionStripPopupsClosest(event.target) &&
     !isScrollbarPointer(event) &&
     event.preventDefault();
@@ -67,7 +67,7 @@ function useSessionPopupFocus(isOpen?: Dynamic, openPopup?: Dynamic): Dynamic {
     body: bodyRef,
     initialFocus: findInitialFocus,
     keyed: {
-      onKeyDown: (event?: Dynamic): Dynamic => {
+      onKeyDown: (event?: Dynamic) => {
         if (event.key === "Enter" || event.key === " ") setIsByKey(true);
         else if (
           event.key === "ArrowDown" &&
@@ -78,9 +78,9 @@ function useSessionPopupFocus(isOpen?: Dynamic, openPopup?: Dynamic): Dynamic {
           !event.shiftKey
         ) {
           let currentTarget: Dynamic = event.currentTarget;
-          for (let overlay of (document as Dynamic).querySelectorAll(
+          for (let overlay of (document).querySelectorAll(
             blockingOverlaySelector,
-          ) as Dynamic)
+          ))
             if (
               !(
                 overlay.matches("[data-mc-scrim]") ||
@@ -130,7 +130,7 @@ function SessionPopup({
   popoverClassName: popoverClassName,
   editsAreUndoSteps: editsAreUndoSteps,
   children: children,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
   let [isOpen, setIsOpen]: Dynamic = (0,
     reactForSessionTypographyPopup.useState)(false),
@@ -140,7 +140,7 @@ function SessionPopup({
       initialFocus: initialFocus,
       keyed: keyedProps,
     }: Dynamic = useSessionPopupFocus(isOpen, (): Dynamic => setIsOpen(true)),
-    iconElement: Dynamic =
+    iconElement =
       typeof icon == "string" ? (
         icon
       ) : (
@@ -150,7 +150,7 @@ function SessionPopup({
           className={"shrink-0"}
         />
       ),
-    trigger: Dynamic =
+    trigger =
       readout === undefined ? (
         <SessionStripButton
           data-testid={testid}
@@ -209,7 +209,7 @@ function SessionChoicePopup({
   options: choices,
   onChange: onChange,
   disabled: isDisabled,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
   return (
     <SessionPopup
@@ -219,7 +219,7 @@ function SessionChoicePopup({
       popoverClassName={"min-w-0!"}
       disabled={isDisabled}
     >
-      {(closePopup?: Dynamic): Dynamic => (
+      {(closePopup?: Dynamic) => (
         <div
           role={"group"}
           aria-label={title}
@@ -230,7 +230,7 @@ function SessionChoicePopup({
           })}
         >
           {choices.map(
-            (choice?: Dynamic): Dynamic =>
+            (choice?: Dynamic) =>
               (() => {
                 const ChoiceButton = SessionStripButton_r;
                 const choiceProps = {
@@ -254,7 +254,7 @@ function SessionChoicePopup({
                       ? undefined
                       : choice.value === selectedValue,
                   disabled: choice.disabledReason !== undefined,
-                  onClick: (): Dynamic => {
+                  onClick: () => {
                     closePopup();
                     choice.value !== selectedValue && onChange(choice.value);
                   },
@@ -276,7 +276,7 @@ function SessionTypographyPopup({
   onChange: onChange,
   custom: custom,
   systemHeader: systemHeader,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
   let [isOpen, setIsOpen]: Dynamic = (0,
     reactForSessionTypographyPopup.useState)(false),
@@ -286,19 +286,19 @@ function SessionTypographyPopup({
       initialFocus: initialFocus,
       keyed: keyedProps,
     }: Dynamic = useSessionPopupFocus(isOpen, (): Dynamic => setIsOpen(true)),
-    hasStylePicker: Dynamic = typographyOptions.length > 0 || systemHeader != null,
+    hasStylePicker = typographyOptions.length > 0 || systemHeader != null,
     [styleMode, setStyleMode]: Dynamic = (0,
     reactForSessionTypographyPopup.useState)("system"),
     activeMode: Dynamic = hasStylePicker ? styleMode : "custom",
     isSearchable: Dynamic =
-      typographyOptions.some((option?: Dynamic): Dynamic => option.group !== undefined) ||
+      typographyOptions.some((option?: Dynamic) => option.group !== undefined) ||
       typographyOptions.length > PropertiesNumericInputLimit,
     [searchText, setSearchText]: Dynamic = (0,
     reactForSessionTypographyPopup.useState)("");
   !isOpen && searchText !== "" && setSearchText("");
   let searchQuery: Dynamic = isSearchable ? searchText.trim().toLowerCase() : "",
     filteredOptions: Dynamic = typographyOptions.filter(
-      (option?: Dynamic): Dynamic =>
+      (option?: Dynamic) =>
         pickerSearchMatches(
           searchQuery,
           option.text,
@@ -309,7 +309,7 @@ function SessionTypographyPopup({
     ),
     rowCount: Dynamic = typographyOptions.reduce(
       (count?: Dynamic, option?: Dynamic, index?: Dynamic): Dynamic => {
-        let startsGroup: Dynamic =
+        let startsGroup =
           option.group !== undefined &&
           option.group !== typographyOptions[index - 1]?.group;
         return (
@@ -324,7 +324,7 @@ function SessionTypographyPopup({
       },
       0,
     ),
-    planHeight: Dynamic = hasStylePicker
+    planHeight = hasStylePicker
       ? Math.max(
           SessionStripPopupsConstant,
           52 +
@@ -333,7 +333,7 @@ function SessionTypographyPopup({
             Math.min(384, 32 * rowCount),
         )
       : undefined,
-    trigger: Dynamic = (
+    trigger = (
       <SessionStripButton
         data-testid={testid}
         data-mc-bordered={""}
@@ -391,7 +391,7 @@ function SessionTypographyPopup({
                     onChange={setSearchText}
                     label={searchStylesLabel()}
                     rowSelector={'[data-kit="MenuItem"]'}
-                    onEnterIndex={(): Dynamic =>
+                    onEnterIndex={() =>
                       pickerSearchInitialIndex(
                         searchQuery,
                         filteredOptions.map((option?: Dynamic): Dynamic => option.text),
@@ -411,11 +411,11 @@ function SessionTypographyPopup({
                   }
                 >
                   {filteredOptions.map(
-                    (option?: Dynamic, index?: Dynamic): Dynamic => {
-                      let startsGroup: Dynamic =
+                    (option?: Dynamic, index?: Dynamic) => {
+                      let startsGroup =
                           option.group !== undefined &&
                           option.group !== filteredOptions[index - 1]?.group,
-                        startsSubgroup: Dynamic =
+                        startsSubgroup =
                           option.subgroup !== undefined &&
                           (startsGroup ||
                             option.subgroup !==
@@ -444,7 +444,7 @@ function SessionTypographyPopup({
                                   ? testid + "-" + option.value
                                   : undefined
                               }
-                              onClick={(): Dynamic => {
+                              onClick={() => {
                                 setIsOpen(false);
                                 option.value !== selectedValue &&
                                   onChange(option.value);
@@ -494,7 +494,7 @@ function SessionTypographyPopup({
     </span>
   );
 }
-function CustomTypographyEditor({ c: c }: Dynamic): Dynamic {
+function CustomTypographyEditor({ c: c }: Dynamic) {
   useUiLocale();
   return (
     <div className={"flex flex-col gap-2"} aria-label={uiMessage("inspector.popups.customTextStyle")}>
@@ -516,8 +516,8 @@ function CustomTypographyEditor({ c: c }: Dynamic): Dynamic {
           items={includeCurrentFontVariant(c.face.faces, c.face)}
           value={fontVariantKey(c.face.weight, c.face.italic)}
           onOpenChange={c.face.onOpenChange}
-          onChange={(variantKey?: Dynamic): Dynamic => {
-            let variant: Dynamic = parseFontVariantKey(variantKey);
+          onChange={(variantKey?) => {
+            let variant = parseFontVariantKey(variantKey);
             variant !== undefined &&
               c.face.onChange(variant.weight, variant.italic);
           }}
@@ -553,7 +553,7 @@ function CustomTypographyEditor({ c: c }: Dynamic): Dynamic {
     </div>
   );
 }
-function SessionActionsPopover(source?: Dynamic): Dynamic {
+function SessionActionsPopover(source?: Dynamic) {
   useUiLocale();
   let [isOpen, setIsOpen]: Dynamic = (0,
     reactForSessionTypographyPopup.useState)(false),
@@ -574,10 +574,10 @@ function SessionActionsPopover(source?: Dynamic): Dynamic {
     hasCustomSwatches: Dynamic =
       source.custom !== undefined &&
       source.swatches.some(
-        (swatch?: Dynamic): Dynamic =>
+        (swatch?: Dynamic) =>
           swatch.empty !== true && swatch.name !== "default",
       ),
-    trigger: Dynamic = (
+    trigger = (
       <SessionStripButton
         data-testid={source.testid}
         title={source.title}
@@ -618,7 +618,7 @@ function SessionActionsPopover(source?: Dynamic): Dynamic {
             title={source.title}
             swatches={source.swatches}
             current={source.value}
-            onSwatch={(swatchName?: Dynamic): Dynamic => {
+            onSwatch={(swatchName?) => {
               source.onSwatch(swatchName);
               let contrastBase: Dynamic = source.custom?.contrast;
               if (
@@ -627,7 +627,7 @@ function SessionActionsPopover(source?: Dynamic): Dynamic {
               )
                 return;
               let swatchColor: Dynamic = source.swatches.find(
-                (swatch?: Dynamic): Dynamic => swatch.name === swatchName,
+                (swatch?: Dynamic) => swatch.name === swatchName,
               )?.color;
               swatchColor !== undefined &&
                 announce((): Dynamic => {
@@ -662,7 +662,7 @@ function SessionActionsPopover(source?: Dynamic): Dynamic {
     </span>
   );
 }
-function SessionColorSwatch({ css: css }: Dynamic): Dynamic {
+function SessionColorSwatch({ css: css }: Dynamic) {
   useUiLocale();
   return (
     <span
@@ -676,7 +676,7 @@ function SessionColorSwatch({ css: css }: Dynamic): Dynamic {
     />
   );
 }
-function isScrollbarPointer(event?: Dynamic): Dynamic {
+function isScrollbarPointer(event?: Dynamic) {
   let target: Dynamic = event.target;
   return (
     target.scrollHeight > target.clientHeight &&
@@ -688,7 +688,7 @@ function SessionImageReplaceButton({
   title: title,
   onClick: onClick,
   disabled: isDisabled,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
   return (
     <SessionStripButton
@@ -748,11 +748,11 @@ export function installEditorSessionStripPopups(): () => void {
       1,
     );
     SessionStripPopupsJoinValue = SessionStripPopupsItems.map(
-      (selector?: Dynamic): Dynamic =>
+      (selector?) =>
         selector + '[aria-pressed="true"]:not(:disabled)',
     ).join(", ");
     enabledPopupControlSelector = SessionStripPopupsItems.map(
-      (selector?: Dynamic): Dynamic => selector + ":not(:disabled)",
+      (selector?) => selector + ":not(:disabled)",
     ).join(", ");
   };
 }

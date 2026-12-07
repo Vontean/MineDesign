@@ -21,28 +21,28 @@ function usePopoverDismissal({ onClose: onClose }: Dynamic): Dynamic {
     isPointerPressedRef: Dynamic = (0, reactChromeFocus.useRef)(false),
     [isDragging, setIsDragging]: Dynamic = (0, reactChromeFocus.useState)(false),
     isDraggingRef: Dynamic = (0, reactChromeFocus.useRef)(false);
-  (0, reactChromeFocus.useEffect)((): Dynamic => {
-    let handleDragStart: Dynamic = (): Dynamic => {
+  (0, reactChromeFocus.useEffect)(() => {
+    let handleDragStart = () => {
         isDraggingRef.current = true;
         scrimRef.current && (scrimRef.current.style.pointerEvents = "none");
         setIsDragging(true);
       },
-      handleDragEnd: Dynamic = (): Dynamic => {
+      handleDragEnd = () => {
         isDraggingRef.current = false;
         scrimRef.current && (scrimRef.current.style.pointerEvents = "");
         setIsDragging(false);
       };
-    (document as Dynamic).addEventListener("dragstart", handleDragStart, true);
-    (document as Dynamic).addEventListener("dragend", handleDragEnd, true);
-    (document as Dynamic).addEventListener("drop", handleDragEnd, true);
+    (document).addEventListener("dragstart", handleDragStart, true);
+    (document).addEventListener("dragend", handleDragEnd, true);
+    (document).addEventListener("drop", handleDragEnd, true);
     let current: Dynamic = scrimRef.current,
-      handleWheel: Dynamic = (event?: Dynamic): Dynamic => {
+      handleWheel: Dynamic = (event?: Dynamic) => {
         event.preventDefault();
         if (!current) return;
         current.style.pointerEvents = "none";
         blurPopoverTextInput();
         latestOnCloseRef.current();
-        let elementUnderPointer: Dynamic = (document as Dynamic).elementFromPoint?.(
+        let elementUnderPointer = (document).elementFromPoint?.(
           event.clientX,
           event.clientY,
         );
@@ -50,7 +50,7 @@ function usePopoverDismissal({ onClose: onClose }: Dynamic): Dynamic {
           elementUnderPointer !== current &&
           elementUnderPointer.dispatchEvent(new WheelEvent("wheel", event));
       },
-      handleGesture: Dynamic = (event?: Dynamic): Dynamic => {
+      handleGesture: Dynamic = (event?: Dynamic) => {
         event.preventDefault();
         current && (current.style.pointerEvents = "none");
         blurPopoverTextInput();
@@ -65,10 +65,10 @@ function usePopoverDismissal({ onClose: onClose }: Dynamic): Dynamic {
     current?.addEventListener("gesturechange", handleGesture, {
       passive: false,
     });
-    return (): Dynamic => {
-      (document as Dynamic).removeEventListener("dragstart", handleDragStart, true);
-      (document as Dynamic).removeEventListener("dragend", handleDragEnd, true);
-      (document as Dynamic).removeEventListener("drop", handleDragEnd, true);
+    return () => {
+      (document).removeEventListener("dragstart", handleDragStart, true);
+      (document).removeEventListener("dragend", handleDragEnd, true);
+      (document).removeEventListener("drop", handleDragEnd, true);
       current?.removeEventListener("wheel", handleWheel);
       current?.removeEventListener("gesturestart", handleGesture);
       current?.removeEventListener("gesturechange", handleGesture);
@@ -83,7 +83,7 @@ function usePopoverDismissal({ onClose: onClose }: Dynamic): Dynamic {
       style={{
         pointerEvents: isDragging ? "none" : undefined,
       }}
-      onPointerDown={(event?: Dynamic): Dynamic => {
+      onPointerDown={(event?: Dynamic) => {
         event.preventDefault();
         event.stopPropagation();
         blurPopoverTextInput();
@@ -91,67 +91,67 @@ function usePopoverDismissal({ onClose: onClose }: Dynamic): Dynamic {
           ? (isPointerPressedRef.current = true)
           : ((event.currentTarget.style.pointerEvents = "none"), onClose());
       }}
-      onPointerCancel={(): Dynamic => {
+      onPointerCancel={() => {
         isPointerPressedRef.current && ((isPointerPressedRef.current = false), onClose());
       }}
-      onClick={(event?: Dynamic): Dynamic => {
+      onClick={(event?: Dynamic) => {
         event.stopPropagation();
         isPointerPressedRef.current && ((isPointerPressedRef.current = false), onClose());
       }}
-      onContextMenu={(event?: Dynamic): Dynamic => {
+      onContextMenu={(event?: Dynamic) => {
         event.preventDefault();
         event.stopPropagation();
         blurPopoverTextInput();
         onClose();
       }}
-      onDragEnter={(): Dynamic => {
+      onDragEnter={() => {
         isDraggingRef.current || (blurPopoverTextInput(), onClose());
       }}
     />,
-    (document as Dynamic).body,
+    (document).body,
   );
 }
-function suppressEscapeRelease(isEnterInitiallyDown?: Dynamic): Dynamic {
-  let isEnterDown: Dynamic = isEnterInitiallyDown,
-    isEnterRepeating: Dynamic = false,
-    isReleaseRequested: Dynamic = false,
-    removeListeners: Dynamic = (): Dynamic => {
-      (window as Dynamic).removeEventListener("keydown", handleEnterKey, true);
-      (window as Dynamic).removeEventListener("keyup", handleEnterKey, true);
-      (window as Dynamic).removeEventListener("click", handleClick, true);
-      (window as Dynamic).removeEventListener("blur", handleBlur);
+function suppressEscapeRelease(isEnterInitiallyDown?: boolean) {
+  let isEnterDown = isEnterInitiallyDown,
+    isEnterRepeating = false,
+    isReleaseRequested = false,
+    removeListeners = () => {
+      (window).removeEventListener("keydown", handleEnterKey, true);
+      (window).removeEventListener("keyup", handleEnterKey, true);
+      (window).removeEventListener("click", handleClick, true);
+      (window).removeEventListener("blur", handleBlur);
     },
-    handleEnterKey: Dynamic = (keyEvent?: Dynamic): Dynamic => {
+    handleEnterKey: Dynamic = (keyEvent?: Dynamic) => {
       keyEvent.key === "Enter" &&
         ((isEnterDown = keyEvent.type === "keydown"),
         (isEnterRepeating = isEnterDown && keyEvent.repeat),
         isReleaseRequested && !isEnterRepeating && removeListeners());
     },
-    handleBlur: Dynamic = (): Dynamic => {
+    handleBlur = () => {
       isEnterDown = isEnterRepeating = false;
       isReleaseRequested && removeListeners();
     },
-    handleClick: Dynamic = (event?: Dynamic): Dynamic => {
+    handleClick: Dynamic = (event?: Dynamic) => {
       !isEnterRepeating ||
         event.detail !== 0 ||
         (event.preventDefault(), event.stopPropagation());
     };
-  (window as Dynamic).addEventListener("keydown", handleEnterKey, true);
-  (window as Dynamic).addEventListener("keyup", handleEnterKey, true);
-  (window as Dynamic).addEventListener("click", handleClick, true);
-  (window as Dynamic).addEventListener("blur", handleBlur);
-  return (): Dynamic => {
+  (window).addEventListener("keydown", handleEnterKey, true);
+  (window).addEventListener("keyup", handleEnterKey, true);
+  (window).addEventListener("click", handleClick, true);
+  (window).addEventListener("blur", handleBlur);
+  return () => {
     isReleaseRequested = true;
     isEnterDown || removeListeners();
   };
 }
-function useEscapeReleaseSuppression(isActive?: Dynamic): Dynamic {
+function useEscapeReleaseSuppression(isActive?: Dynamic) {
   (0, reactForEditorPopover.useEffect)(
-    (): Dynamic => (isActive ? suppressEscapeRelease(false) : undefined),
+    () => (isActive ? suppressEscapeRelease(false) : undefined),
     [isActive],
   );
 }
-function clearEscapeReleaseSuppression(): Dynamic {
+function clearEscapeReleaseSuppression() {
   suppressEscapeRelease(true)();
 }
 function EditorPopover({
@@ -172,7 +172,7 @@ function EditorPopover({
   focusOnOpen = false,
   initialFocus: initialFocus,
   keepFocus = false,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
   let popupRef: Dynamic = (0, reactForEditorPopover.useRef)(null);
   useEscapeReleaseSuppression(open && focusOnOpen);
@@ -182,12 +182,12 @@ function EditorPopover({
     ),
     contextSide: Dynamic = side === undefined ? focusContextSide : undefined,
     resolvedSide: Dynamic = side ?? contextSide ?? "bottom",
-    isVerticalSide: Dynamic = resolvedSide === "bottom" || resolvedSide === "top",
+    isVerticalSide = resolvedSide === "bottom" || resolvedSide === "top",
     [placement, setPlacement]: Dynamic = (0, reactForEditorPopover.useState)({
       side: isVerticalSide ? resolvedSide : "bottom",
       maxHeight: undefined,
     });
-  (0, reactForEditorPopover.useLayoutEffect)((): Dynamic => {
+  (0, reactForEditorPopover.useLayoutEffect)(() => {
     open &&
       setPlacement(
         isVerticalSide && planHeight !== undefined
@@ -203,21 +203,21 @@ function EditorPopover({
             },
       );
   }, [open]);
-  let shouldLimitHeight: Dynamic = isVerticalSide && planHeight !== undefined,
+  let shouldLimitHeight = isVerticalSide && planHeight !== undefined,
     popupSide: Dynamic = isVerticalSide ? placement.side : resolvedSide,
     onCloseRef: Dynamic = (0, reactForEditorPopover.useRef)(onClose);
   onCloseRef.current = onClose;
   let onOpenRef: Dynamic = (0, reactForEditorPopover.useRef)(onOpen);
   onOpenRef.current = onOpen;
   let hasClosedRef: Dynamic = (0, reactForEditorPopover.useRef)(false);
-  (0, reactForEditorPopover.useEffect)((): Dynamic => {
+  (0, reactForEditorPopover.useEffect)(() => {
     if (!open) return;
     hasClosedRef.current = false;
     let popoverToken: Dynamic = Symbol("popover");
     ChromePopoverItems.push(popoverToken);
-    let isTopmostPopover: Dynamic = (): Dynamic =>
+    let isTopmostPopover = () =>
         ChromePopoverItems[ChromePopoverItems.length - 1] === popoverToken,
-      handlePointerDownOutside: Dynamic = (event?: Dynamic): Dynamic => {
+      handlePointerDownOutside: Dynamic = (event?: Dynamic) => {
         if (!isTopmostPopover()) return;
         let target: Dynamic = event.target;
         if (
@@ -233,20 +233,20 @@ function EditorPopover({
           isInsidePopup: Dynamic = popupRef.current?.contains(target) ?? false;
         !isInsideAnchorParent && !isInsidePopup && onCloseRef.current();
       },
-      handleStripPointerDown: Dynamic = (event?: Dynamic): Dynamic => {
+      handleStripPointerDown: Dynamic = (event?: Dynamic) => {
         let target: Dynamic = event.target;
         target instanceof Element &&
           target.closest("[data-mc-strip]") !== null &&
           handlePointerDownOutside(event);
       },
-      handleWindowKeyDown: Dynamic = (event?: Dynamic): Dynamic => {
+      handleWindowKeyDown: Dynamic = (event?: Dynamic) => {
         event.defaultPrevented ||
           !isTopmostPopover() ||
           hasOpenCdsOverlay() ||
           (event.key === "Escape" &&
             (event.preventDefault(), onCloseRef.current()));
       },
-      handleEscapeCapture: Dynamic = (event?: Dynamic): Dynamic => {
+      handleEscapeCapture: Dynamic = (event?: Dynamic) => {
         if (
           event.key !== "Escape" ||
           event.defaultPrevented ||
@@ -266,23 +266,23 @@ function EditorPopover({
           event.stopPropagation(),
           onCloseRef.current());
       };
-    (document as Dynamic).addEventListener("pointerdown", handlePointerDownOutside);
-    (document as Dynamic).addEventListener("pointerdown", handleStripPointerDown, {
+    (document).addEventListener("pointerdown", handlePointerDownOutside);
+    (document).addEventListener("pointerdown", handleStripPointerDown, {
       capture: true,
     });
-    (window as Dynamic).addEventListener("keydown", handleWindowKeyDown);
-    (window as Dynamic).addEventListener("keydown", handleEscapeCapture, {
+    (window).addEventListener("keydown", handleWindowKeyDown);
+    (window).addEventListener("keydown", handleEscapeCapture, {
       capture: true,
     });
-    return (): Dynamic => {
+    return () => {
       let tokenIndex: Dynamic = ChromePopoverItems.indexOf(popoverToken);
       tokenIndex >= 0 && ChromePopoverItems.splice(tokenIndex, 1);
-      (document as Dynamic).removeEventListener("pointerdown", handlePointerDownOutside);
-      (document as Dynamic).removeEventListener("pointerdown", handleStripPointerDown, {
+      (document).removeEventListener("pointerdown", handlePointerDownOutside);
+      (document).removeEventListener("pointerdown", handleStripPointerDown, {
         capture: true,
       });
-      (window as Dynamic).removeEventListener("keydown", handleWindowKeyDown);
-      (window as Dynamic).removeEventListener("keydown", handleEscapeCapture, {
+      (window).removeEventListener("keydown", handleWindowKeyDown);
+      (window).removeEventListener("keydown", handleEscapeCapture, {
         capture: true,
       });
     };
@@ -296,7 +296,7 @@ function EditorPopover({
           })()) : (null)}
       <PopoverPopoverRootTriggerPopupConfig.Root
         open={open}
-        onOpenChange={(isOpening?: Dynamic, changeDetails?: Dynamic): Dynamic => {
+        onOpenChange={(isOpening?: Dynamic, changeDetails?: Dynamic) => {
           if (isOpening) {
             onOpenRef.current?.();
             return;
@@ -349,25 +349,25 @@ function EditorPopover({
           }
           onKeyDown={
             focusOnOpen && trigger === undefined
-              ? (event?: Dynamic): Dynamic => {
+              ? (event?: Dynamic) => {
                   if (event.key !== "Tab") return;
                   let current: Dynamic = popupRef.current;
                   if (
                     !current ||
-                    !current.contains((document as Dynamic).activeElement)
+                    !current.contains((document).activeElement)
                   )
                     return;
-                  let focusableElements: Dynamic = getFocusableElements(
+                  let focusableElements = getFocusableElements(
                     current,
                   );
                   if (focusableElements.length === 0) return;
                   let firstFocusable: Dynamic = focusableElements[0],
                     lastFocusable: Dynamic = focusableElements[focusableElements.length - 1];
                   event.shiftKey &&
-                  (document as Dynamic).activeElement === firstFocusable
+                  (document).activeElement === firstFocusable
                     ? (event.preventDefault(), lastFocusable?.focus())
                     : !event.shiftKey &&
-                      (document as Dynamic).activeElement === lastFocusable &&
+                      (document).activeElement === lastFocusable &&
                       (event.preventDefault(), firstFocusable?.focus());
                 }
               : undefined

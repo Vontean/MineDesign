@@ -6,10 +6,10 @@ import { isApplePlatform } from "../keyboard/shortcuts";
 
 const linkUrlPattern = /^https?:\/\/[^\s)\[]*$/;
 const storedLinkUrlPattern = /^https?:\/\/\S*$/;
-var modifierKeyLabel: Dynamic;
-var openLinkHint: Dynamic;
-const createOpenLinkKeyHandler = (requiresModifier?: Dynamic): Dynamic =>
-  (event?: Dynamic): Dynamic => {
+var modifierKeyLabel: string;
+var openLinkHint: string;
+const createOpenLinkKeyHandler = (requiresModifier?: boolean): Dynamic =>
+  (event?: Dynamic) => {
     event.key !== "Enter" ||
       event.nativeEvent?.isComposing ||
       (requiresModifier && !(event.metaKey || event.ctrlKey)) ||
@@ -27,16 +27,16 @@ function validateNavigableUrl(url?: Dynamic, validationOptions?: Dynamic): Dynam
     ).test(url)
   )
     return null;
-  let parsedUrl: Dynamic;
+  let parsedUrl: URL;
   try {
     parsedUrl = new URL(url);
   } catch {
     return null;
   }
-  let currentHostname: Dynamic =
+  let currentHostname =
       typeof location === "undefined" ? "" : location.hostname,
-    currentParentDomain: Dynamic = currentHostname.replace(/^[^.]+\./, ""),
-    hostname: Dynamic = parsedUrl.hostname;
+    currentParentDomain = currentHostname.replace(/^[^.]+\./, ""),
+    hostname = parsedUrl.hostname;
   return hostname === "" ||
     hostname.endsWith(".") ||
     hostname === currentHostname ||
@@ -49,18 +49,18 @@ function validateNavigableUrl(url?: Dynamic, validationOptions?: Dynamic): Dynam
     ? null
     : url;
 }
-function getElementLinkHref(element: Element): Dynamic {
-  let href: Dynamic =
+function getElementLinkHref(element: Element) {
+  let href =
     element.getAttribute("href") || element.getAttribute("data-href") || "";
   return linkUrlPattern.test(href) ? href : "";
 }
-function openValidatedLink(url?: string, validationOptions?: Dynamic): Dynamic {
+function openValidatedLink(url?: string, validationOptions?: Dynamic) {
   if (validateNavigableUrl(url, validationOptions) === null) return;
-  let anchor: Dynamic = (document as Dynamic).createElement("a");
+  let anchor: Dynamic = (document).createElement("a");
   anchor.href = url;
   anchor.target = "_blank";
   anchor.rel = "noopener noreferrer";
-  (document as Dynamic).body.append(anchor);
+  (document).body.append(anchor);
   anchor.click();
   anchor.remove();
 }

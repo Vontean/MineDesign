@@ -5,8 +5,8 @@ import {
 } from "../../runtime-types";
 import { previousContourAnchor, showVectorControls, VectorPathEditingConstant } from "./path-editing";
 
-const VectorPathControlsLabel: Dynamic = "var(--t-fg-muted, #73726c)";
-const activeControlColor: Dynamic = "var(--t-app-accent, #2a78d6)";
+const VectorPathControlsLabel = "var(--t-fg-muted, #73726c)";
+const activeControlColor = "var(--t-app-accent, #2a78d6)";
 function VectorPathControls({
   path: path,
   selected: selected,
@@ -15,12 +15,12 @@ function VectorPathControls({
   view: view,
   hitRadiusPx: hitRadiusPx,
   controls: controls,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
-  let controlRadius: Dynamic = Math.max(3.5, hitRadiusPx * 0.45),
-    items: Dynamic = [];
-  path.contours.forEach((contour?: Dynamic, contourIndex?: Dynamic): Dynamic => {
-    contour.anchors.forEach((anchor?: Dynamic, anchorIndex?: Dynamic): Dynamic => {
+  let controlRadius = Math.max(3.5, hitRadiusPx * 0.45),
+    items = [];
+  path.contours.forEach((contour?: Dynamic, contourIndex?: Dynamic) => {
+    contour.anchors.forEach((anchor?: Dynamic, anchorIndex?: Dynamic) => {
       let screenAnchor: Dynamic = view.toScreen(anchor),
         isSelectedAnchor: Dynamic =
           selected &&
@@ -29,8 +29,8 @@ function VectorPathControls({
         renderControlHandle: Dynamic = (
           controlPoint?: Dynamic,
           previousPoint?: Dynamic,
-          controlKey?: Dynamic,
-        ): Dynamic => {
+          controlKey?: string,
+        ) => {
           let screenControlPoint: Dynamic = view.toScreen(controlPoint),
             screenPreviousPoint: Dynamic = view.toScreen(previousPoint);
           items.push(
@@ -48,9 +48,9 @@ function VectorPathControls({
         },
         renderControlPoint: Dynamic = (
           controlPoint?: Dynamic,
-          controlPart?: Dynamic,
-          controlKey?: Dynamic,
-        ): Dynamic => {
+          controlPart?: string,
+          controlKey?: string,
+        ) => {
           let screenControlPoint: Dynamic = view.toScreen(controlPoint),
             isSelectedControl: Dynamic = isSelectedAnchor && selected.part === controlPart;
           items.push(
@@ -70,7 +70,7 @@ function VectorPathControls({
           );
         },
         previousAnchor: Dynamic = previousContourAnchor(contour, anchorIndex),
-        isControlVisible: Dynamic = (controlPart?: Dynamic): Dynamic =>
+        isControlVisible: Dynamic = (controlPart?: string): Dynamic =>
           showVectorControls(
             controls,
             contour,
@@ -111,10 +111,10 @@ function VectorPathControls({
         (draftPoint?: Dynamic): Dynamic => view.toScreen(draftPoint),
       ),
       draftStart: Dynamic = screenDraft[0],
-      draftPath: Dynamic =
+      draftPath =
         "M" +
         screenDraft
-          .map((draftPoint?: Dynamic): Dynamic => `${draftPoint.x} ${draftPoint.y}`)
+          .map((draftPoint?: Dynamic) => `${draftPoint.x} ${draftPoint.y}`)
           .join(" L") +
         (hover
           ? ` L${view.toScreen(hover).x} ${view.toScreen(hover).y}`

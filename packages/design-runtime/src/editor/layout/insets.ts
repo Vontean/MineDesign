@@ -34,11 +34,11 @@ function parseAuthoredInsets(styleText?: Dynamic): Dynamic {
               .trim()
               .toLowerCase()
               .split(/\s+/),
-      sideName: Dynamic = /^(?:margin-)?(top|right|bottom|left)$/.exec(
+      sideName = /^(?:margin-)?(top|right|bottom|left)$/.exec(
         propertyName,
       )?.[1],
-      axisName: Dynamic = /^(?:inset|margin)-(inline|block)$/.exec(propertyName)?.[1],
-      boxKind: Dynamic =
+      axisName = /^(?:inset|margin)-(inline|block)$/.exec(propertyName)?.[1],
+      boxKind =
         /^(inset|margin)(-inline|-block)?$/.exec(propertyName)?.[1] ??
         (sideName == null
           ? null
@@ -71,12 +71,12 @@ function parseAuthoredInsets(styleText?: Dynamic): Dynamic {
 function isUnconstrainedAbsoluteElement(
   element?: Dynamic,
   allowConstrainedChildren?: Dynamic,
-): Dynamic {
+) {
   let styleText: Dynamic = element.getAttribute("style") ?? "",
     positionValue: Dynamic = getStyleProperty(styleText, "position").trim();
   if (positionValue !== "absolute" && positionValue !== "fixed") return false;
   let { inset: insets, margin: margins }: Dynamic = parseAuthoredInsets(styleText),
-    isFullSpanOnSide: Dynamic = (side?: Dynamic): Dynamic =>
+    isFullSpanOnSide: Dynamic = (side?: Dynamic) =>
       /^0(px)?$/.test(insets[side]) &&
       /^100(%|vw|vh)$/.test(
         getStyleProperty(
@@ -88,8 +88,8 @@ function isUnconstrainedAbsoluteElement(
     isConstrainedOnAxis: Dynamic = (startSide?: Dynamic, endSide?: Dynamic): Dynamic =>
       ((insets[startSide] !== "auto" && insets[endSide] !== "auto") || isFullBleed) &&
       !(margins[startSide] === "auto" && margins[endSide] === "auto"),
-    hasContentChildren: Dynamic = [...element.children].some(
-      (child?: Dynamic): Dynamic =>
+    hasContentChildren = [...element.children].some(
+      (child?: Dynamic) =>
         !SelectionActionsHelmetScHelmetPattern.test(child.tagName) &&
         !HtmlTagNormalizationSubscribers.has(
           child.tagName.toLowerCase(),

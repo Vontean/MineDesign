@@ -24,15 +24,15 @@ const DEFAULT_FONT_VARIANTS = [
     italic: true,
   },
 ];
-var TypographyFontVariantsFlatMapValue: Dynamic;
-var TypographyFontVariantsSubscribers: Dynamic;
+var TypographyFontVariantsFlatMapValue: { weight: number | undefined; italic: boolean; }[];
+var TypographyFontVariantsSubscribers: Set<unknown>;
 const sortFontVariants = (variants?: Dynamic): Dynamic =>
   [...variants].sort(
-    (left?: Dynamic, right?: Dynamic): Dynamic =>
+    (left?: Dynamic, right?: Dynamic) =>
       left.weight - right.weight ||
       Number(left.italic) - Number(right.italic),
   );
-function normalizeFontWeightHundreds(weight?: Dynamic): Dynamic {
+function normalizeFontWeightHundreds(weight?: Dynamic) {
   return Math.min(900, Math.max(100, Math.round(weight / 100) * 100));
 }
 function fontVariantLabel(weight?: Dynamic, italic?: Dynamic): Dynamic {
@@ -46,11 +46,11 @@ function fontVariantLabel(weight?: Dynamic, italic?: Dynamic): Dynamic {
       : value + " italic"
     : value;
 }
-function fontVariantKey(weight?: Dynamic, italic?: Dynamic): Dynamic {
+function fontVariantKey(weight?: Dynamic, italic?: Dynamic) {
   return String(normalizeFontWeightHundreds(weight)) + (italic ? "i" : "");
 }
-function parseFontVariantKey(key?: Dynamic): Dynamic {
-  let value: Dynamic = /^([1-9]00)(i?)$/.exec(key);
+function parseFontVariantKey(key?: Dynamic) {
+  let value = /^([1-9]00)(i?)$/.exec(key);
   return value
     ? {
         weight: Number(value[1]),
@@ -79,12 +79,12 @@ function getAvailableFontVariants(
       normalizeFirstFontFamily(font.family).toLowerCase() !== value
     )
       continue;
-    let isItalic: Dynamic = /^(?:italic|oblique)/.test(font.style.trim()),
+    let isItalic = /^(?:italic|oblique)/.test(font.style.trim()),
       weightText: Dynamic = font.weight.trim(),
-      weightRange: Dynamic = /^(\d+(?:\.\d+)?)(?:\s+(\d+(?:\.\d+)?))?$/.exec(
+      weightRange = /^(\d+(?:\.\d+)?)(?:\s+(\d+(?:\.\d+)?))?$/.exec(
         weightText,
       ),
-      minWeight: Dynamic =
+      minWeight =
         weightText === "normal"
           ? 400
           : weightText === "bold"
@@ -93,16 +93,16 @@ function getAvailableFontVariants(
               ? Number(weightRange[1])
               : NaN;
     if (!Number.isFinite(minWeight)) continue;
-    let maxWeight: Dynamic =
+    let maxWeight =
         weightRange?.[2] !== undefined ? Number(weightRange[2]) : minWeight,
-      matchingWeights: Dynamic = TypographyFontVariantsItems.filter(
-        (weight?: Dynamic): Dynamic =>
+      matchingWeights = TypographyFontVariantsItems.filter(
+        (weight?: Dynamic) =>
           weight >= Math.min(minWeight, maxWeight) &&
           weight <= Math.max(minWeight, maxWeight),
       );
     for (let weight of (matchingWeights.length > 0
       ? matchingWeights
-      : [normalizeFontWeightHundreds(minWeight)]) as Dynamic)
+      : [normalizeFontWeightHundreds(minWeight)]))
       entries.set(fontVariantKey(weight, isItalic), {
         weight: weight,
         italic: isItalic,
@@ -117,7 +117,7 @@ function knownWebFontVariants(fontStack?: Dynamic): Dynamic {
     return (
       fontRecord.wght !== undefined
         ? TypographyFontVariantsItems.filter(
-            (weight?: Dynamic): Dynamic =>
+            (weight?: Dynamic) =>
               weight >= fontRecord.wght[0] && weight <= fontRecord.wght[1],
           )
         : [...(fontRecord.statics ?? [400])]
@@ -165,7 +165,7 @@ function includeCurrentFontVariant(
   let value: Dynamic = sortFontVariants(fontVariants);
   currentVariant !== undefined &&
     !value.some(
-      (variant?: Dynamic): Dynamic =>
+      (variant?: Dynamic) =>
         variant.weight === normalizeFontWeightHundreds(currentVariant.weight) &&
         variant.italic === currentVariant.italic,
     ) &&
@@ -211,7 +211,7 @@ export function installEditorTypographyFontVariants(): () => void {
       900: "Black",
     };
     TypographyFontVariantsFlatMapValue = TypographyFontVariantsItems.flatMap(
-      (weight?: Dynamic): Dynamic => [
+      (weight?) => [
         {
           weight: weight,
           italic: false,

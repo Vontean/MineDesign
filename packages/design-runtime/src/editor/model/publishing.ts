@@ -105,14 +105,14 @@ async function publishModelChanges(
       ),
     };
   }
-  let settlePendingScript: Dynamic = (): Dynamic => {
+  let settlePendingScript = () => {
       pendingScript !== undefined &&
         (doc.pendingScript === pendingScript
           ? ((doc.pendingScript = undefined),
             (doc.pendingScriptBase = undefined))
           : (doc.pendingScriptBase = pendingScript));
     },
-    settlePendingProps: Dynamic = (savedSource?: Dynamic): Dynamic => {
+    settlePendingProps: Dynamic = (savedSource?: Dynamic) => {
       pendingProps !== undefined &&
         (doc.pendingProps === pendingProps
           ? ((doc.pendingProps = undefined),
@@ -124,7 +124,7 @@ async function publishModelChanges(
                 doc.pendingPropsBase));
     },
     nextSource: Dynamic = buildNextSource(src, parsedCurrentSource),
-    needsMirrorWrite: Dynamic =
+    needsMirrorWrite =
       nextSource === src &&
       callOptions.diskIsMirror === true &&
       callOptions.mirrored !== nextSource;
@@ -142,8 +142,8 @@ async function publishModelChanges(
           kind: "noop",
         };
   }
-  let filePath: Dynamic = `${projectRoot}/${doc.path}`,
-    wasRebased: Dynamic = false,
+  let filePath = `${projectRoot}/${doc.path}`,
+    wasRebased = false,
     localBaseline: Dynamic =
       baseVersion !== undefined
         ? {
@@ -211,7 +211,7 @@ async function publishModelChanges(
               };
         }
       }
-    } catch (readError: Dynamic) {
+    } catch (readError) {
       doc.dirty = true;
       return {
         kind: "failed",
@@ -233,7 +233,7 @@ async function publishModelChanges(
           : undefined,
       )
     )?.version;
-  } catch (writeError: Dynamic) {
+  } catch (writeError) {
     doc.dirty = true;
     return {
       kind: "failed",
@@ -285,7 +285,7 @@ async function publishModelChanges(
               : {}),
           };
     }
-  } catch (adoptReadError: Dynamic) {
+  } catch (adoptReadError) {
     console.warn("[dc-editor] post-save adopt read failed:", adoptReadError);
   }
   return wasRebased

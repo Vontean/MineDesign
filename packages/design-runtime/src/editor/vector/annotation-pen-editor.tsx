@@ -9,19 +9,19 @@ import { VectorPathEditor } from "./path-editor";
 import { parseVectorPath, serializeVectorPathBounds } from "./path-parsing";
 import { minShapeDimension as MIN_SHAPE_DIMENSION, maxCanvasItemDimension as MAX_CANVAS_ITEM_DIMENSION, maxPenPathChars as MAX_PEN_PATH_CHARS, sanitizePenPath as normalizePenPath } from "../../platform/file-content";
 
-const VectorAnnotationPenEditorOverflowTouchActionConfig: Dynamic = {
+const VectorAnnotationPenEditorOverflowTouchActionConfig = {
   overflow: "visible",
   get touchAction() { return uiMessage("inspector.annotationPenEditor.none"); },
 };
-const VectorAnnotationPenEditorConstant: Dynamic = 1.25;
-const annotationVectorKey: Dynamic = (bounds?: Dynamic): Dynamic =>
+const VectorAnnotationPenEditorConstant = 1.25;
+const annotationVectorKey: Dynamic = (bounds?: Dynamic) =>
   [bounds.x, bounds.y, bounds.w, bounds.h].join(",") + "|" + bounds.d;
 function simplifyVectorPath(
   pathData?: Dynamic,
   transform?: Dynamic,
   maxPathLength?: Dynamic,
 ): Dynamic {
-  let scaleFactor: Dynamic =
+  let scaleFactor =
       Math.max(Math.abs(transform.sx), Math.abs(transform.sy)) || 1,
     simplifiedPath: Dynamic = parseVectorPath(
       pathData,
@@ -29,7 +29,7 @@ function simplifyVectorPath(
       VectorAnnotationPenEditorConstant * scaleFactor,
     );
   for (
-    let tolerance: Dynamic = 2 * VectorAnnotationPenEditorConstant;
+    let tolerance = 2 * VectorAnnotationPenEditorConstant;
     tolerance <= 64 * VectorAnnotationPenEditorConstant &&
     /L/.test(pathData) &&
     (serializeVectorPathBounds(simplifiedPath, 1)?.d.length ?? 0) >
@@ -46,7 +46,7 @@ function AnnotationPenEditor({
   onChange: onChange,
   onGesture: onGesture,
   armWindowGestureEnd: armWindowGestureEnd,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
   let sourceKey: Dynamic = annotationVectorKey(spec),
     [pathState, setPathState]: Dynamic = (0,
@@ -72,15 +72,15 @@ function AnnotationPenEditor({
     commitPath: Dynamic = (
       bounds?: Dynamic,
       path?: string,
-      isFinal?: Dynamic,
-    ): Dynamic => {
+      isFinal?: boolean,
+    ) => {
       setPathState({
         source: annotationVectorKey(bounds),
         path: path,
       });
       onChange(bounds, isFinal);
     },
-    restoreOriginal: Dynamic = (): Dynamic => {
+    restoreOriginal = () => {
       let currentBounds: Dynamic = gestureRef.current ?? {
         x: spec.x,
         y: spec.y,
@@ -96,7 +96,7 @@ function AnnotationPenEditor({
     },
     serializeCandidate: Dynamic = (
       path?: string,
-      includeCommands: Dynamic = false,
+      includeCommands = false,
     ): Dynamic => {
       let serializedBounds: Dynamic = serializeVectorPathBounds(
         path,
@@ -123,7 +123,7 @@ function AnnotationPenEditor({
         x: spec.x,
         y: spec.y,
       }}
-      onGesture={(gestureBounds?: Dynamic): Dynamic => {
+      onGesture={(gestureBounds?: Dynamic) => {
         gestureRef.current = gestureBounds
           ? {
               x: spec.x,
@@ -136,7 +136,7 @@ function AnnotationPenEditor({
         onGesture("ann-anchor", gestureBounds);
         gestureBounds && armWindowGestureEnd("ann-anchor");
       }}
-      onLive={(liveBounds?: Dynamic): Dynamic => {
+      onLive={(liveBounds?: Dynamic) => {
         let liveSerializedBounds: Dynamic = serializeCandidate(liveBounds);
         liveSerializedBounds && commitPath(callback(liveSerializedBounds), liveBounds, false);
       }}
@@ -144,7 +144,7 @@ function AnnotationPenEditor({
         committedBounds?: Dynamic,
         committedPath?: Dynamic,
         isFinal?: Dynamic,
-      ): Dynamic => {
+      ) => {
         let committedSerializedBounds: Dynamic = serializeCandidate(committedPath, isFinal);
         if (!committedSerializedBounds) return restoreOriginal();
         let normalizedBounds: Dynamic = callback(committedSerializedBounds);
@@ -158,10 +158,10 @@ function AnnotationPenEditor({
     />
   );
 }
-function annotationPenViewBox(pathBounds?: Dynamic): Dynamic {
+function annotationPenViewBox(pathBounds?: Dynamic) {
   let value: Dynamic = (pathBounds.d.match(/\d+(?:\.\d+)?/g) ?? []).map(Number),
-    [items, maxHeight]: Dynamic = [1, 1];
-  for (let index: Dynamic = 0; index + 1 < value.length; index += 2)
+    [items, maxHeight] = [1, 1];
+  for (let index = 0; index + 1 < value.length; index += 2)
     [items, maxHeight] = [
       Math.max(items, value[index]),
       Math.max(maxHeight, value[index + 1]),

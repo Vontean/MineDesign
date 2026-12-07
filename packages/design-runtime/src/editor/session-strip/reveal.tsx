@@ -17,7 +17,7 @@ function getSessionStripScrollRow(element: Element): Dynamic {
 function revealSessionStripControl(
   strip?: Dynamic,
   control?: Dynamic,
-): Dynamic {
+) {
   let scrollRow: Dynamic = getSessionStripScrollRow(strip),
     controlRect: Dynamic = control.getBoundingClientRect(),
     rowRect: Dynamic = scrollRow.getBoundingClientRect();

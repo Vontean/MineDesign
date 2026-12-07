@@ -169,13 +169,13 @@ const StyleSchemaValidationSubscribers = new Set([
 const D16D16D16Value = "(?:\\d{1,6}(?:\\.\\d{1,6})?|\\.\\d{1,6})";
 const StyleSchemaValidationLabel = "[ \\t\\n\\r\\f]*";
 const cssWhitespacePatternSource = "[ \\t\\n\\r\\f]+";
-var rgbStyleColorPattern: Dynamic;
-var hslStyleColorPattern: Dynamic;
-var oklchStyleColorPattern: Dynamic;
-var labStyleColorPattern: Dynamic;
+var rgbStyleColorPattern: RegExp;
+var hslStyleColorPattern: RegExp;
+var oklchStyleColorPattern: RegExp;
+var labStyleColorPattern: RegExp;
 function buildStyleSchema(): Dynamic {
   let value: Dynamic = Object.create(null);
-  for (let propertyName of supportedStyleProperties as Dynamic) {
+  for (let propertyName of supportedStyleProperties) {
     let propertyConfig: Dynamic = StyleSchemaValuesRegistry[propertyName];
     value[propertyName] = {
       value: propertyConfig.v,
@@ -198,7 +198,7 @@ function propertyAppliesToNode(propertyName?: Dynamic, nodeType?: Dynamic): Dyna
 }
 function getPropertyValidationClass(
   propertyName?: Dynamic,
-  nodeType?: Dynamic,
+  nodeType?: string | undefined,
 ): Dynamic {
   let value: Dynamic = styleSchema[propertyName];
   return nodeType === "slides-shape" && value.shapeValue !== undefined
@@ -209,25 +209,25 @@ function getPropertyValidationClass(
       ? value.slidesValue
       : value.value;
 }
-function validateSimpleStyleString(text: string): Dynamic {
+function validateSimpleStyleString(text: string) {
   if (typeof text != "string") return;
-  let value: Dynamic = text.trim();
+  let value = text.trim();
   if (
     !(value.length === 0 || value.length > StyleSchemaValidationLimit) &&
     !StyleSchemaValidationExpressionImageSetPattern.test(value)
   )
     return value;
 }
-function isStyleObject(candidate?: Dynamic): Dynamic {
+function isStyleObject(candidate?: Dynamic) {
   return typeof candidate == "object" && candidate !== null && !Array.isArray(candidate);
 }
-function validateStyleNumber(source?: Dynamic, numberValue?: Dynamic): Dynamic {
+function validateStyleNumber(source?: Dynamic, numberValue?: Dynamic) {
   if (typeof numberValue != "number" || !Number.isFinite(numberValue)) return;
   if (source.kind === "int") {
-    let roundedValue: Dynamic = Math.round(numberValue / source.step) * source.step;
+    let roundedValue = Math.round(numberValue / source.step) * source.step;
     return Math.min(source.hi, Math.max(source.lo, roundedValue));
   }
-  let value: Dynamic = Math.min(source.hi, Math.max(source.lo, numberValue));
+  let value = Math.min(source.hi, Math.max(source.lo, numberValue));
   return source.kind === "len"
     ? Math.round(value * 10) / 10
     : Math.round(value * 1e4) / 1e4;
@@ -235,15 +235,15 @@ function validateStyleNumber(source?: Dynamic, numberValue?: Dynamic): Dynamic {
 function validateOptionalStyleNumber(
   bounds?: Dynamic,
   numberValue?: Dynamic,
-  fallback?: Dynamic,
-): Dynamic {
+  fallback?: number,
+) {
   return numberValue === undefined
     ? fallback
     : validateStyleNumber(bounds, numberValue);
 }
-function validateStyleEnum(allowedValues?: Dynamic, enumValue?: Dynamic): Dynamic {
+function validateStyleEnum(allowedValues?: Dynamic, enumValue?: Dynamic) {
   if (typeof enumValue != "string") return;
-  let value: Dynamic = enumValue.trim();
+  let value = enumValue.trim();
   if (!(value.length === 0 || value.length > StyleSchemaValidationLimit))
     return allowedValues.includes(value) ? value : undefined;
 }

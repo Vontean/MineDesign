@@ -19,7 +19,7 @@ const InspectorClassTargetsLimit = 20;
 const InspectorClassTargetsLabel = "pointer-coarse:h-10 pointer-coarse:min-w-10";
 var jsxInspectorClassTargets: Dynamic;
 const InspectorClassTargetsDataDcDataScPattern = /^(data-dc-|data-sc-|sc-camel-|style$)/;
-function isTextStyleProperty(propName?: Dynamic, propValue?: Dynamic): Dynamic {
+function isTextStyleProperty(propName?: Dynamic, propValue?: Dynamic) {
   return (
     InspectorAnnotationFontFontSizeFontWeightSet.has(propName) &&
     InspectorAnnotationLargerSmallerPattern.test(propValue)
@@ -34,12 +34,12 @@ function sharedInheritedTextStyle(model?: Dynamic, tids?: Dynamic): Dynamic {
     firstStyleList: Dynamic = styleLists[0];
   if (
     styleLists.some(
-      (styleList?: Dynamic): Dynamic =>
+      (styleList?: Dynamic) =>
         JSON.stringify(styleList) !== JSON.stringify(firstStyleList),
     )
   )
     return [];
-  let groups: Dynamic = [];
+  let groups = [];
   for (let declaration of firstStyleList as Dynamic) {
     let lastGroup: Dynamic = groups.at(-1),
       cleanValue: Dynamic = declaration.value
@@ -82,7 +82,7 @@ function ClassStyleTargets({
   onSet: onSet,
   onSelectTid: onSelectTid,
   onHoverTid: onHoverTid,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
   let hoverCallbackRef: Dynamic = (0, reactForClassStyleTargets.useRef)(
     onHoverTid,
@@ -93,7 +93,7 @@ function ClassStyleTargets({
     [],
   );
   if (groups.length === 0) return null;
-  let targetLabel: Dynamic = many ? uiMessage("inspector.classTargets.theseElements") : uiMessage("inspector.classTargets.thisElement");
+  let targetLabel = many ? uiMessage("inspector.classTargets.theseElements") : uiMessage("inspector.classTargets.thisElement");
   return (
     <CdsIsland density={"compact"} className={"contents"}>
       <div
@@ -101,7 +101,7 @@ function ClassStyleTargets({
         className={
           "flex flex-col gap-2 border-t px-3.5 pt-2.5 pb-3 text-footnote"
         }
-        onKeyDown={(keyEvent?: Dynamic): Dynamic => {
+        onKeyDown={(keyEvent?: Dynamic) => {
           !keyEvent.metaKey &&
             !keyEvent.ctrlKey &&
             !keyEvent.altKey &&
@@ -110,7 +110,7 @@ function ClassStyleTargets({
             keyEvent.stopPropagation();
         }}
       >
-        {groups.map((group?: Dynamic): Dynamic => {
+        {groups.map((group?: Dynamic) => {
           let sourceNode: Dynamic =
               group.fromTid != null
                 ? findInspectorOutlineNode(outline, group.fromTid)
@@ -118,7 +118,7 @@ function ClassStyleTargets({
             glyphIcon: Dynamic = sourceNode?.glyph
               ? ChromeToolIconsColumnRowTextConfig[sourceNode.glyph]
               : undefined,
-            iconElement: Dynamic = glyphIcon ? (
+            iconElement = glyphIcon ? (
               glyphIcon.custom ? (
                 <Icon customIcon={glyphIcon.custom} size={"sm"} />
               ) : (
@@ -146,7 +146,7 @@ function ClassStyleTargets({
                         className={
                           "min-w-0 font-mono " + InspectorClassTargetsLabel
                         }
-                        onClick={(): Dynamic => {
+                        onClick={() => {
                           onHoverTid?.(null);
                           onSelectTid(group.fromTid);
                         }}
@@ -167,7 +167,7 @@ function ClassStyleTargets({
                       {group.from}
                     </span>)}
                 </div>,
-                group.decls.map((declaration?: Dynamic): Dynamic => {
+                group.decls.map((declaration?: Dynamic) => {
                   let colorHex: Dynamic =
                       declaration.prop === "color"
                         ? normalizeCssColor(declaration.value)

@@ -7,7 +7,7 @@ import { reactChromeOverlayState } from "./overlay-state";
 import { toModuleNamespace } from "../../module-helpers";
 
 const editableElementSelector = 'input, select, textarea, [contenteditable="true"], [contenteditable=""], [contenteditable="plaintext-only"], [role="textbox"]';
-const preventInputEnterSubmit = (event?: Dynamic): Dynamic => {
+const preventInputEnterSubmit = (event?: Dynamic) => {
   event.key === "Enter" &&
     event.target instanceof HTMLInputElement &&
     event.preventDefault();
@@ -20,7 +20,7 @@ var jsxChromeFocus: Dynamic;
 function choosePopoverPlacement(
   anchorElement?: Dynamic,
   desiredHeight?: Dynamic,
-  preferredSide: Dynamic = "bottom",
+  preferredSide = "bottom",
   minHeight: Dynamic = desiredHeight,
 ): Dynamic {
   if (!anchorElement)
@@ -29,27 +29,27 @@ function choosePopoverPlacement(
       maxHeight: undefined,
     };
   let bounds: Dynamic = anchorElement.getBoundingClientRect(),
-    spaceBelow: Dynamic =
+    spaceBelow =
       (anchorElement.ownerDocument.defaultView?.innerHeight ?? bounds.bottom) -
       bounds.bottom -
       16,
-    spaceAbove: Dynamic = bounds.top - 16,
-    [preferredSpace, otherSpace]: Dynamic =
+    spaceAbove = bounds.top - 16,
+    [preferredSpace, otherSpace] =
       preferredSide === "top" ? [spaceAbove, spaceBelow] : [spaceBelow, spaceAbove],
-    side: Dynamic =
+    side =
       preferredSpace >= Math.min(desiredHeight, minHeight) || preferredSpace >= otherSpace
         ? preferredSide
         : preferredSide === "top"
           ? "bottom"
           : "top",
-    availableSpace: Dynamic = side === "bottom" ? spaceBelow : spaceAbove;
+    availableSpace = side === "bottom" ? spaceBelow : spaceAbove;
   return {
     side: side,
     maxHeight: availableSpace < desiredHeight ? Math.max(availableSpace, 120) : undefined,
   };
 }
-function blurPopoverTextInput(): Dynamic {
-  let activeElement: Dynamic = (document as Dynamic).activeElement;
+function blurPopoverTextInput() {
+  let activeElement: Dynamic = (document).activeElement;
   if (!activeElement?.closest("[data-mc-popover], [data-mc-menu]")) return;
   (activeElement.tagName === "INPUT" ||
     activeElement.tagName === "TEXTAREA" ||

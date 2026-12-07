@@ -40,20 +40,20 @@ export async function loadDcModelEntry(deps: ModelLoadDependencies, name?: strin
       racedLiveEntry: Dynamic = deps.entriesRef.current.get(name);
     return racedLiveEntry || (deps.entriesRef.current.set(name, liveEntry), liveEntry);
   }
-  let relativePath: Dynamic = deps.resolveFilePath(name),
+  let relativePath = deps.resolveFilePath(name),
     current: Dynamic = deps.entriesRef.current,
     historyKeeper: Dynamic =
       name === deps.rootName ? deps.optionsRef.current.historyKeeper : undefined,
-    isStillCurrent: Dynamic = (): Dynamic =>
+    isStillCurrent = () =>
       deps.isMountedRef.current && deps.entriesRef.current === current;
   historyKeeper?.holds(relativePath) &&
     !(await historyKeeper.whenSettled(relativePath)) &&
     isStillCurrent() &&
     historyKeeper.drop(relativePath, "unsaved");
-  let fileSource: Dynamic, fileVersion: Dynamic;
+  let fileSource: string, fileVersion: unknown;
   try {
     if (projectFilesystem.readFileWithVersion) {
-      let readResult: Dynamic =
+      let readResult =
         await projectFilesystem.readFileWithVersion(
           `${deps.projectPath}/${relativePath}`,
         );
@@ -63,7 +63,7 @@ export async function loadDcModelEntry(deps: ModelLoadDependencies, name?: strin
       fileSource = await projectFilesystem.readFile(
         `${deps.projectPath}/${relativePath}`,
       );
-  } catch (readError: Dynamic) {
+  } catch (readError) {
     console.error("[dc-model] failed to read", relativePath, readError);
     historyKeeper && isStillCurrent() && historyKeeper.drop(relativePath, "load");
     return null;

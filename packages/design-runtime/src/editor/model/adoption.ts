@@ -4,7 +4,7 @@ import {
 } from "../../runtime-types";
 import { modelSelectionIdentityGuard, relocateModelElementIds } from "./selection-relocation";
 
-function adoptModelAndRelocateSelection(adoption?: Dynamic): Dynamic {
+function adoptModelAndRelocateSelection(adoption?: Dynamic) {
   let relocateSelection: Dynamic = null,
     ownedModel: Dynamic;
   try {
@@ -16,7 +16,7 @@ function adoptModelAndRelocateSelection(adoption?: Dynamic): Dynamic {
     prev &&
       (relocateSelection = (ids?: Dynamic): Dynamic =>
         relocateModelElementIds(prev, ownedModelSnapshot, ids));
-  } catch (relocationError: Dynamic) {
+  } catch (relocationError) {
     adoption.log("the selection could not be followed and is dropped", relocationError);
   }
   try {
@@ -32,7 +32,7 @@ function adoptModelAndRelocateSelection(adoption?: Dynamic): Dynamic {
               modelSelectionIdentityGuard(ownedModelSnapshot, ids),
             ),
     );
-  } catch (hostError: Dynamic) {
+  } catch (hostError) {
     adoption.log("the host could not correct its selection", hostError);
   }
 }

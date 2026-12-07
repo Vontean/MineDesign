@@ -5,7 +5,7 @@ import {
 import { evaluateTemplateExpression } from "../template-expressions";
 
 const ScCamelValue = "sc-camel-";
-var HtmlTagNormalizationSubscribers: Dynamic;
+var HtmlTagNormalizationSubscribers: Set<string>;
 const HtmlTagNormalizationSelectTableTbodyConfig = {
   select: "sc-raw-select",
   table: "sc-raw-table",
@@ -17,14 +17,14 @@ const HtmlTagNormalizationSelectTableTbodyConfig = {
   th: "sc-raw-th",
   caption: "sc-raw-caption",
 };
-var HtmlTagNormalizationFromEntriesValue: Dynamic;
-var booleanAttributes: Dynamic;
+var HtmlTagNormalizationFromEntriesValue: { [k: string]: string; };
+var booleanAttributes: Set<string>;
 const HtmlTagNormalizationCss = `(?:[^>"']|"[^"]*"|'[^']*')*`;
-var selfClosingImportPattern: Dynamic;
+var selfClosingImportPattern: RegExp;
 const tagAttributesPattern = `(?:=\\s*"[^"]*"|=\\s*'[^']*'|=(?!\\s*["'])|[^>=])*`;
-var htmlAttributeTagPattern: Dynamic;
+var htmlAttributeTagPattern: RegExp;
 const HtmlTagNormalizationAZaZPattern = /=\s*"[^"]*"|=\s*'[^']*'|(\s)([a-z]+[A-Z][A-Za-z0-9]*)(?=\s*=)/g;
-function encodeCamelCaseAttributes(html: string): Dynamic {
+function encodeCamelCaseAttributes(html: string) {
   let encodeTag: Dynamic = (tagText?: Dynamic): Dynamic =>
     tagText.replace(
       HtmlTagNormalizationAZaZPattern,
@@ -35,13 +35,13 @@ function encodeCamelCaseAttributes(html: string): Dynamic {
             ScCamelValue +
             attributeName.replace(
               /[A-Z]/g,
-              (letter?: Dynamic): Dynamic => "-" + letter.toLowerCase(),
+              (letter?: Dynamic) => "-" + letter.toLowerCase(),
             ),
     );
   return html.replace(
     htmlAttributeTagPattern,
     (
-      matchedText?: Dynamic,
+      matchedText?,
       commentText?: Dynamic,
       rawTextOpenTag?: Dynamic,
       rawTextTagName?: Dynamic,
@@ -57,7 +57,7 @@ function encodeCamelCaseAttributes(html: string): Dynamic {
 function toParserHtml(html?: Dynamic): Dynamic {
   html = html.replace(
     selfClosingImportPattern,
-    (matchedText?: Dynamic, tagName?: Dynamic, attributes?: Dynamic): Dynamic =>
+    (matchedText?: Dynamic, tagName?: Dynamic, attributes?: Dynamic) =>
       "<" + tagName + attributes + "></" + tagName + ">",
   );
   html = html.replace(/<helmet(\s|>)/gi, "<sc-helmet$1");
@@ -65,7 +65,7 @@ function toParserHtml(html?: Dynamic): Dynamic {
   html = encodeCamelCaseAttributes(html);
   for (let [authoredTag, parserTag] of Object.entries(
     HtmlTagNormalizationSelectTableTbodyConfig,
-  ) as Dynamic)
+  ))
     html = html.replace(
       new RegExp("(</?)" + authoredTag + "(?=[\\s>])", "gi"),
       "$1" + parserTag,
@@ -83,7 +83,7 @@ function camelToKebabCss(propertyName?: Dynamic): Dynamic {
   if (propertyName === "cssFloat") return "float";
   let kebabName: Dynamic = propertyName.replace(
     /[A-Z]/g,
-    (letter?: Dynamic): Dynamic => "-" + letter.toLowerCase(),
+    (letter?: Dynamic) => "-" + letter.toLowerCase(),
   );
   return /^(webkit|moz|ms|o)-/.test(kebabName) ? "-" + kebabName : kebabName;
 }
@@ -143,7 +143,7 @@ export function installEditorHtmlTagNormalization(): () => void {
     );
     HtmlTagNormalizationFromEntriesValue = Object.fromEntries(
       Object.entries(HtmlTagNormalizationSelectTableTbodyConfig).map(
-        ([authoredTag, parserTag]: Dynamic): Dynamic => [parserTag, authoredTag],
+        ([authoredTag, parserTag]) => [parserTag, authoredTag],
       ),
     );
     booleanAttributes = new Set(

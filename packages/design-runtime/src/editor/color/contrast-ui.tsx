@@ -21,17 +21,17 @@ const withoutAlpha = (rgba?: Dynamic): Dynamic =>
         ...rgba,
         a: 1,
       };
-const contrastVerdictClassName = (passes?: Dynamic): Dynamic =>
+const contrastVerdictClassName = (passes?: Dynamic) =>
   passes ? "text-secondary" : "text-warning";
 function summarizeContrastResults(results?: Dynamic): Dynamic {
   let worst: Dynamic = worstContrastResult(results),
     others: Dynamic = results.filter(
-      (result?: Dynamic): Dynamic => result !== worst,
+      (result?: Dynamic) => result !== worst,
     ),
     ordered: Dynamic = [
       worst,
       ...others.sort(
-        (result?: Dynamic, otherResult?: Dynamic): Dynamic =>
+        (result?: Dynamic, otherResult?: Dynamic) =>
           result.ratio - otherResult.ratio,
       ),
     ],
@@ -44,13 +44,13 @@ function summarizeContrastResults(results?: Dynamic): Dynamic {
         .length,
     },
     failing: Dynamic = others.filter(
-      (result?: Dynamic): Dynamic => !result.passes,
+      (result?: Dynamic) => !result.passes,
     ),
-    spoken: Dynamic = summarizedContrastSentence({
+    spoken = summarizedContrastSentence({
       ...state,
       alsoFailing: failing.length,
     }),
-    overflow: Dynamic = spoken.length - AccessibilityAnnouncerLimit;
+    overflow = spoken.length - AccessibilityAnnouncerLimit;
   if (overflow > 0) {
     let truncatedGround: Dynamic = state.ground
       .slice(0, Math.max(1, state.ground.length - overflow - 1))
@@ -65,7 +65,7 @@ function summarizeContrastResults(results?: Dynamic): Dynamic {
     worst: worst,
     title: ordered
       .map(
-        (result?: Dynamic): Dynamic =>
+        (result?: Dynamic) =>
           formatContrastRatio(result.ratio) +
           " " +
           OnValue +
@@ -82,9 +82,9 @@ function summarizeContrastResults(results?: Dynamic): Dynamic {
     spoken: spoken,
   };
 }
-function rgbaCssValue(rgba?: Dynamic): Dynamic {
+function rgbaCssValue(rgba?: Dynamic) {
   if (rgba === undefined) return;
-  let callback: Dynamic = (channel?: Dynamic): Dynamic =>
+  let callback: Dynamic = (channel?: Dynamic) =>
     Math.round(channel * 255);
   return (
     "rgb(" +
@@ -102,7 +102,7 @@ function ContrastMark({
   results: results,
   sentence = true,
   className: className,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
   let summary: Dynamic = summarizeContrastResults(results),
     worst: Dynamic = summary.worst;
@@ -132,7 +132,7 @@ function ContrastLockup({
   fg: fg2,
   results: results,
   className: className,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
   let summary: Dynamic = summarizeContrastResults(results),
     worst: Dynamic = summary.worst;
@@ -177,7 +177,7 @@ function ContrastAdvice({
   fixHeld = false,
   fixRef: fixRef,
   onFixGoneFocused: onFixGoneFocused,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
   let summary: Dynamic = summarizeContrastResults(results),
     worst: Dynamic = summary.worst;
@@ -211,13 +211,13 @@ function ReadableShadeButton({
   held = false,
   rootRef: rootRef,
   onGoneFocused: onGoneFocused,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
   let descriptionId: Dynamic = (0, reactColorContrastCopy.useId)(),
     isTouchRef: Dynamic = (0, reactColorContrastCopy.useRef)(false),
     rootElementRef: Dynamic = (0, reactColorContrastCopy.useRef)(null),
     setRootRef: Dynamic = (0, reactColorContrastCopy.useCallback)(
-      (element: Element): Dynamic => {
+      (element: Element) => {
         rootElementRef.current = element;
         typeof rootRef == "function"
           ? rootRef(element)
@@ -233,11 +233,11 @@ function ReadableShadeButton({
   );
   onGoneFocusedRef.current = onGoneFocused;
   (0, reactColorContrastCopy.useLayoutEffect)(
-    (): Dynamic => (): Dynamic => {
+    () => () => {
       wasClickedRef.current ||
         heldRef.current ||
         rootElementRef.current === null ||
-        (rootElementRef.current.contains((document as Dynamic).activeElement) &&
+        (rootElementRef.current.contains((document).activeElement) &&
           onGoneFocusedRef.current?.());
     },
     [],
@@ -260,10 +260,10 @@ function ReadableShadeButton({
         }
         aria-describedby={descriptionId}
         disabled={held}
-        onPointerDown={(event?: Dynamic): Dynamic => {
+        onPointerDown={(event?: Dynamic) => {
           isTouchRef.current = event.pointerType === "touch";
         }}
-        onClick={(): Dynamic => {
+        onClick={() => {
           let current: Dynamic = isTouchRef.current;
           isTouchRef.current = false;
           wasClickedRef.current = current;

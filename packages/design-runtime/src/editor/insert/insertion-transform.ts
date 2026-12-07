@@ -179,7 +179,7 @@ async function placeElementAtMeasuredPoint(
   point?: Dynamic,
   makePlacement?: Dynamic,
 ): Promise<Dynamic> {
-  let [clientX, clientY]: Dynamic = [
+  let [clientX, clientY] = [
       Math.round(point.x),
       Math.round(point.y),
     ],

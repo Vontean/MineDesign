@@ -11,22 +11,22 @@ import { joinClassNames } from "../chrome/overlay-state";
 import { clearEscapeReleaseSuppression } from "../chrome/popover";
 import { jsxToolbarLayout, updateToolbarPinnedWords, useTouchToolbar } from "./layout";
 
-const ToolbarScrollerClassNames: Dynamic = "absolute inset-y-0 z-10 flex w-6 items-center justify-center pointer-coarse:w-10";
+const ToolbarScrollerClassNames = "absolute inset-y-0 z-10 flex w-6 items-center justify-center pointer-coarse:w-10";
 function toolbarScrollPosition(
   direction?: Dynamic,
   scrollPosition?: Dynamic,
   viewportWidth?: Dynamic,
   contentWidth?: Dynamic,
   edgePadding?: Dynamic,
-): Dynamic {
-  let maxScroll: Dynamic = Math.max(0, contentWidth - viewportWidth),
-    step: Dynamic = Math.max(viewportWidth - 2 * edgePadding, 48),
+) {
+  let maxScroll = Math.max(0, contentWidth - viewportWidth),
+    step = Math.max(viewportWidth - 2 * edgePadding, 48),
     nextPosition: Dynamic = scrollPosition + direction * step;
   direction === 1 && maxScroll - nextPosition <= edgePadding && (nextPosition = maxScroll);
   direction === -1 && nextPosition <= edgePadding && (nextPosition = 0);
   return Math.min(maxScroll, Math.max(0, nextPosition));
 }
-function isKeyboardFocused(element: Element): Dynamic {
+function isKeyboardFocused(element: Element) {
   try {
     return element.matches(":focus-visible");
   } catch {
@@ -37,9 +37,9 @@ function ToolbarScrollPaddle({
   dir: dir,
   onPress: onPress,
   onLetGo: onLetGo,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
-  let value: Dynamic =
+  let value =
     dir === -1 ? uiMessage("inspector.scroller.scrollToolbarLeft") : uiMessage("inspector.scroller.scrollToolbarRight");
   return (
     <div
@@ -67,7 +67,7 @@ function ToolbarScroller({
   leading: leading,
   revealLeading: revealLeading,
   children: children,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
   let value: Dynamic = (0, reactCanvasMeasurements.useRef)(null),
     scrollerRef: Dynamic = (0, reactCanvasMeasurements.useRef)(null),
@@ -81,7 +81,7 @@ function ToolbarScroller({
     revealLeadingRef: Dynamic = (0, reactCanvasMeasurements.useRef)(undefined),
     isKeyboardNavigationRef: Dynamic = (0, reactCanvasMeasurements.useRef)(false),
     isPointerNavigationRef: Dynamic = (0, reactCanvasMeasurements.useRef)(false);
-  (0, reactCanvasMeasurements.useEffect)((): Dynamic => {
+  (0, reactCanvasMeasurements.useEffect)(() => {
     revealLeading != null &&
       revealLeading !== revealLeadingRef.current &&
       value.current?.scrollTo({
@@ -91,14 +91,14 @@ function ToolbarScroller({
     revealLeadingRef.current = revealLeading;
   }, [revealLeading]);
   let scheduleUpdate: Dynamic = (0,
-  reactCanvasMeasurements.useCallback)((): Dynamic => {
+  reactCanvasMeasurements.useCallback)(() => {
     let current: Dynamic = value.current;
     if (!current) return;
-    let hasScrolledLeft: Dynamic =
+    let hasScrolledLeft =
         (scrollerRef.current?.clientWidth ?? current.clientWidth) >=
         (isTouchToolbar ? 80 : 48),
-      hasScrolledRight: Dynamic = hasScrolledLeft && current.scrollLeft > 1,
-      isAtEnd: Dynamic =
+      hasScrolledRight = hasScrolledLeft && current.scrollLeft > 1,
+      isAtEnd =
         hasScrolledLeft &&
         current.scrollLeft + current.clientWidth < current.scrollWidth - 1,
       scrollContainer: Dynamic = scrollerRef.current,
@@ -110,9 +110,9 @@ function ToolbarScroller({
       paddle?.parentElement === scrollContainer &&
       (isKeyboardNavigationRef.current || isKeyboardFocused(activeElement))
     ) {
-      let isLastPaddle: Dynamic = paddle === scrollContainer.lastElementChild;
+      let isLastPaddle = paddle === scrollContainer.lastElementChild;
       if (!(isLastPaddle ? isAtEnd : hasScrolledRight)) {
-        let focusableElements: Dynamic = getFocusableElements(current);
+        let focusableElements = getFocusableElements(current);
         isPointerNavigationRef.current = true;
         try {
           for (let element of (isLastPaddle
@@ -136,13 +136,13 @@ function ToolbarScroller({
     setLeadingOverflow(hasScrolledRight);
     setTrailingOverflow(isAtEnd);
   }, [isTouchToolbar]);
-  (0, reactCanvasMeasurements.useEffect)((): Dynamic => {
+  (0, reactCanvasMeasurements.useEffect)(() => {
     let current: Dynamic = value.current;
     if (!current) return;
     scheduleUpdate();
     let ancestor: Dynamic = current.closest(".tb-root"),
-      index: Dynamic = 0,
-      observer: Dynamic = new ResizeObserver((): Dynamic => {
+      index = 0,
+      observer = new ResizeObserver(() => {
         scheduleUpdate();
         cancelAnimationFrame(index);
         ancestor &&
@@ -156,7 +156,7 @@ function ToolbarScroller({
     let endCard: Dynamic = ancestor?.querySelector(".tb-card-end");
     ancestor && observer.observe(ancestor);
     endCard && observer.observe(endCard);
-    let handleWheel: Dynamic = (event?: Dynamic): Dynamic => {
+    let handleWheel: Dynamic = (event?: Dynamic) => {
       if (
         (event.ctrlKey && current.closest("[data-tb-overlay]")) ||
         current.scrollWidth <= current.clientWidth
@@ -172,7 +172,7 @@ function ToolbarScroller({
     current.addEventListener("wheel", handleWheel, {
       passive: false,
     });
-    let handleFocusIn: Dynamic = (event?: Dynamic): Dynamic => {
+    let handleFocusIn: Dynamic = (event?: Dynamic) => {
       let target: Dynamic = event.target,
         scrollContainer: Dynamic = scrollerRef.current;
       if (
@@ -183,10 +183,10 @@ function ToolbarScroller({
         !isKeyboardFocused(target)
       )
         return;
-      let bounds: Dynamic = target.getBoundingClientRect();
+      let bounds = target.getBoundingClientRect();
       if (bounds.width <= 1) return;
       let containerBounds: Dynamic = scrollContainer.getBoundingClientRect(),
-        getPaddleBounds: Dynamic = (selector?: Dynamic): Dynamic =>
+        getPaddleBounds: Dynamic = (selector?: string): Dynamic =>
           scrollContainer.querySelector(":scope > " + selector)?.getBoundingClientRect()
             .width ?? 0,
         paddleWidth: Dynamic = getPaddleBounds("[data-tb-paddle]"),
@@ -196,15 +196,15 @@ function ToolbarScroller({
             ? paddleWidth + getPaddleBounds("[data-tb-fade]")
             : paddleWidth,
         visibleStart: Dynamic = containerBounds.left + edgeOffset,
-        visibleEnd: Dynamic = containerBounds.right - edgeOffset,
-        scrollDelta: Dynamic =
+        visibleEnd = containerBounds.right - edgeOffset,
+        scrollDelta =
           bounds.left < visibleStart || bounds.width > visibleEnd - visibleStart
             ? bounds.left - visibleStart
             : bounds.right > visibleEnd
               ? bounds.right - visibleEnd
               : 0;
       if (Math.round(scrollDelta) === 0) return;
-      let maxScroll: Dynamic = current.scrollWidth - current.clientWidth,
+      let maxScroll = current.scrollWidth - current.clientWidth,
         targetScroll: Dynamic = current.scrollLeft + scrollDelta;
       targetScroll <= edgeOffset && bounds.right - scrollDelta + targetScroll <= visibleEnd
         ? (targetScroll = 0)
@@ -214,17 +214,17 @@ function ToolbarScroller({
       current.scrollLeft = Math.round(targetScroll);
     };
     current.addEventListener("focusin", handleFocusIn);
-    return (): Dynamic => {
+    return () => {
       cancelAnimationFrame(index);
       observer.disconnect();
       current.removeEventListener("wheel", handleWheel);
       current.removeEventListener("focusin", handleFocusIn);
     };
   }, [scheduleUpdate]);
-  let callback: Dynamic = (): Dynamic => {
+  let callback = () => {
       isKeyboardNavigationRef.current = false;
     },
-    scrollBy: Dynamic = (direction?: Dynamic, keyboardNavigation?: Dynamic): Dynamic => {
+    scrollBy: Dynamic = (direction?: number, keyboardNavigation?: Dynamic) => {
       let current: Dynamic = value.current;
       if (!current) return;
       let leadingPaddle: Dynamic = scrollerRef.current?.querySelector(
@@ -236,7 +236,7 @@ function ToolbarScroller({
         scrollStep: Dynamic =
           (leadingPaddle?.offsetWidth ?? 24) + (trailingPaddle?.offsetWidth ?? 24),
         viewportWidth: Dynamic = scrollerRef.current?.clientWidth ?? current.clientWidth,
-        availableWidth: Dynamic = current.clientWidth - viewportWidth;
+        availableWidth = current.clientWidth - viewportWidth;
       isKeyboardNavigationRef.current = keyboardNavigation;
       current.scrollTo({
         left: toolbarScrollPosition(

@@ -19,7 +19,7 @@ const classifyThreeWayChange = (
   base?: Dynamic,
   mine?: Dynamic,
   theirs?: Dynamic,
-): Dynamic =>
+) =>
   mine === theirs
     ? mine === base
       ? "same"
@@ -29,7 +29,7 @@ const classifyThreeWayChange = (
       : theirs === base
         ? "mine"
         : "both";
-function describeMergeField(source?: Dynamic): Dynamic {
+function describeMergeField(source?: Dynamic) {
   return source.kind === "text"
     ? "the text of " + ModelPublishingHandler(source.tag)
     : source.kind === "props-key"
@@ -39,16 +39,16 @@ function describeMergeField(source?: Dynamic): Dynamic {
         " of " +
         ModelPublishingHandler(source.tag);
 }
-function sameModelStructure(baseModel?: Dynamic, otherModel?: Dynamic): Dynamic {
+function sameModelStructure(baseModel?: Dynamic, otherModel?: Dynamic) {
   if (!baseModel.sameSkeleton(otherModel)) return false;
   let value: Dynamic = baseModel.elementCount();
-  for (let index: Dynamic = 0; index < value; index++)
+  for (let index = 0; index < value; index++)
     if (baseModel.parentTid(index) !== otherModel.parentTid(index)) return false;
   return true;
 }
 function elementAttributeMap(element: Element): Dynamic {
   let entries: Dynamic = new Map();
-  for (let attribute of [...element.attributes] as Dynamic)
+  for (let attribute of [...element.attributes])
     attribute.name !== DcTplAttribute &&
       attribute.name !== "style" &&
       entries.set(attribute.name, attribute.value);
@@ -62,9 +62,9 @@ function elementStyleMap(element: Element): Dynamic {
     entries.set(declaration.prop, declaration.value);
   return entries;
 }
-function elementTextSlots(element: Element): Dynamic {
-  let slots: Dynamic = [""];
-  for (let childNode of [...element.childNodes] as Dynamic)
+function elementTextSlots(element: Element) {
+  let slots = [""];
+  for (let childNode of [...element.childNodes])
     childNode.nodeType === 1
       ? slots.push("")
       : childNode.nodeType === 3 &&
@@ -73,11 +73,11 @@ function elementTextSlots(element: Element): Dynamic {
 }
 function replaceElementTextSlot(
   element?: Dynamic,
-  slotIndex?: Dynamic,
-  slotText?: Dynamic,
-): Dynamic {
-  let index: Dynamic = 0,
-    hasInserted: Dynamic = false;
+  slotIndex?: number,
+  slotText?: string,
+) {
+  let index = 0,
+    hasInserted = false;
   for (let childNode of [...element.childNodes] as Dynamic) {
     if (childNode.nodeType === 1) {
       index === slotIndex &&
@@ -110,11 +110,11 @@ function mergeDcTemplates(
 ): Dynamic {
   let appliedChanges: Dynamic = [],
     overlaps: Dynamic = [],
-    guard: Dynamic = {
+    guard = {
       baseTheirs: false,
       baseMine: false,
     },
-    fail: Dynamic = (reason?: Dynamic): Dynamic => ({
+    fail = (reason?: string) => ({
       ok: false,
       why: reason,
       applied: [],
@@ -162,7 +162,7 @@ function mergeDcTemplates(
     )
       return fail("both sides changed text at the template root");
     let elementTotal: Dynamic = baseModel.elementCount();
-    for (let index: Dynamic = 0; index < elementTotal; index++) {
+    for (let index = 0; index < elementTotal; index++) {
       let baseElement: Dynamic = baseModel.element(index),
         mineElement: Dynamic = mineModel.element(index),
         theirsElement: Dynamic = theirsModel.element(index),
@@ -223,9 +223,9 @@ function mergeDcTemplates(
         theirsModel.setStyleProperty(index, styleName, mineStyle);
         appliedChanges.push(styleChange);
       }
-      let baseSlots: Dynamic = elementTextSlots(baseElement),
-        mineSlots: Dynamic = elementTextSlots(mineElement),
-        theirsSlots: Dynamic = elementTextSlots(theirsElement);
+      let baseSlots = elementTextSlots(baseElement),
+        mineSlots = elementTextSlots(mineElement),
+        theirsSlots = elementTextSlots(theirsElement);
       if (
         baseSlots.length !== mineSlots.length ||
         baseSlots.length !== theirsSlots.length
@@ -235,7 +235,7 @@ function mergeDcTemplates(
             tagName +
             ">",
         );
-      for (let slotIndex: Dynamic = 0; slotIndex < baseSlots.length; slotIndex++) {
+      for (let slotIndex = 0; slotIndex < baseSlots.length; slotIndex++) {
         if (
           baseSlots[slotIndex] === mineSlots[slotIndex] ||
           mineSlots[slotIndex] === theirsSlots[slotIndex]
@@ -275,7 +275,7 @@ function mergeDcTemplates(
       overlaps: overlaps,
       guard: guard,
     };
-  } catch (error: Dynamic) {
+  } catch (error) {
     return fail(
       "the merge threw: " +
         (error instanceof Error ? error.message : String(error)),
@@ -304,7 +304,7 @@ function mergeDcProps(
   theirsProps?: Dynamic,
   appliedChanges?: Dynamic,
   overlaps?: Dynamic,
-): Dynamic {
+) {
   let parsePropsObject: Dynamic = (propsText?: Dynamic): Dynamic => {
       if (propsText === null) return {};
       try {
@@ -322,7 +322,7 @@ function mergeDcProps(
     mineObject: Dynamic = parsePropsObject(mineProps),
     theirsObject: Dynamic = parsePropsObject(theirsProps);
   if (baseObject === null || mineObject === null || theirsObject === null) return;
-  let serializeProp: Dynamic = (propValue?: Dynamic): Dynamic =>
+  let serializeProp: Dynamic = (propValue?: Dynamic) =>
       propValue === undefined ? null : JSON.stringify(propValue),
     mergedObject: Dynamic = {
       ...theirsObject,
@@ -330,7 +330,7 @@ function mergeDcProps(
   for (let propKey of new Set([
     ...Object.keys(baseObject),
     ...Object.keys(mineObject),
-  ]) as Dynamic) {
+  ])) {
     let baseValue: Dynamic = serializeProp(baseObject[propKey]),
       mineValue: Dynamic = serializeProp(mineObject[propKey]),
       theirsValue: Dynamic = serializeProp(theirsObject[propKey]);
@@ -358,12 +358,12 @@ function mergeDcDocuments(
   mineHtml?: Dynamic,
   theirsHtml?: Dynamic,
 ): Dynamic {
-  let regions: Dynamic = {
+  let regions = {
       template: "same",
       script: "same",
       outer: "same",
     },
-    fail: Dynamic = (reason?: Dynamic, extraFields?: Dynamic): Dynamic => ({
+    fail: Dynamic = (reason?: Dynamic, extraFields?: { guard: { baseTheirs: boolean; baseMine: boolean; }; } | undefined): Dynamic => ({
       ok: false,
       why: reason,
       applied: [],
@@ -415,11 +415,11 @@ function mergeDcDocuments(
       return fail("not a parseable .dc.html on every side");
     let appliedChanges: Dynamic = [],
       overlaps: Dynamic = [],
-      guard: Dynamic = {
+      guard = {
         baseTheirs: true,
         baseMine: true,
       },
-      scriptChange: Dynamic = classifyThreeWayChange(
+      scriptChange = classifyThreeWayChange(
         baseRegions.js,
         mineRegions.js,
         theirsRegions.js,
@@ -427,7 +427,7 @@ function mergeDcDocuments(
     if (scriptChange === "both")
       return fail("both sides rewrote the logic script");
     regions.script = scriptChange;
-    let outerChange: Dynamic = classifyThreeWayChange(
+    let outerChange = classifyThreeWayChange(
       baseRegions.outer,
       mineRegions.outer,
       theirsRegions.outer,
@@ -436,7 +436,7 @@ function mergeDcDocuments(
       return fail(
         "both sides changed the document outside the template (head or script tag)",
       );
-    let propsChange: Dynamic = classifyThreeWayChange(
+    let propsChange = classifyThreeWayChange(
         baseRegions.props,
         mineRegions.props,
         theirsRegions.props,
@@ -467,7 +467,7 @@ function mergeDcDocuments(
             ? outerChange
             : "merged";
     let template: Dynamic = theirsRegions.template,
-      templateChange: Dynamic = classifyThreeWayChange(
+      templateChange = classifyThreeWayChange(
         baseRegions.template,
         mineRegions.template,
         theirsRegions.template,
@@ -513,7 +513,7 @@ function mergeDcDocuments(
           guard: guard,
           regions: regions,
         };
-  } catch (error: Dynamic) {
+  } catch (error) {
     return fail(
       "the merge threw: " +
         (error instanceof Error ? error.message : String(error)),

@@ -62,7 +62,7 @@ function useDcModel(
     isMountedRef: Dynamic = (0, reactOutlineAnnotations.useRef)(false),
     undoFloorsRef: Dynamic = (0, reactOutlineAnnotations.useRef)(new Map()),
     releaseEntry: Dynamic = (0, reactOutlineAnnotations.useCallback)(
-      (name: string): Dynamic => {
+      (name: string) => {
         let entry: Dynamic = entriesRef.current.get(name);
         entry &&
           undoFloorsRef.current.set(
@@ -77,7 +77,7 @@ function useDcModel(
     deferredEchoPathsRef: Dynamic = (0, reactOutlineAnnotations.useRef)(new Set()),
     retryPathsRef: Dynamic = (0, reactOutlineAnnotations.useRef)(new Set()),
     reloadFromDiskRef: Dynamic = (0, reactOutlineAnnotations.useRef)(
-      (): Dynamic => Promise.resolve(),
+      () => Promise.resolve(),
     ),
     enabledRef: Dynamic = (0, reactOutlineAnnotations.useRef)(isEnabled);
   enabledRef.current = isEnabled;
@@ -112,7 +112,7 @@ function useDcModel(
       [filePath, resolveFilePath, projectPath, rootName],
     ),
     pushLive: Dynamic = (0, reactOutlineAnnotations.useCallback)(
-      (name: string): Dynamic => {
+      (name: string) => {
         let entry: Dynamic = entriesRef.current.get(name);
         if (!(!entry || optionsRef.current.holdPush?.(name))) {
           if (nonDcFileRef.current) {
@@ -137,7 +137,7 @@ function useDcModel(
       [],
     ),
     saveToDisk: Dynamic = (0, reactOutlineAnnotations.useCallback)(
-      (name: string): Dynamic => {
+      (name: string) => {
         if (nonDcFileRef.current) return;
         let entry: Dynamic = entriesRef.current.get(name);
         if (!entry?.dirty) {
@@ -162,7 +162,7 @@ function useDcModel(
               ));
           }
           let editCountAtStart: Dynamic = editCountsRef.current.get(name),
-            canClearEdits: Dynamic = true;
+            canClearEdits = true;
           if (entry.pendingProps !== undefined) {
             let mergedHtml: Dynamic = getPendingPropKeys(
               composedHtml,
@@ -176,7 +176,7 @@ function useDcModel(
           mirroredSourceRef.current.set(name, composedHtml);
           projectFilesystem
             .writeFile(projectPath + "/" + entry.path, composedHtml)
-            .then((): Dynamic => {
+            .then(() => {
               landedWritesRef.current.set(
                 name,
                 (landedWritesRef.current.get(name) ?? 0) + 1,
@@ -185,9 +185,9 @@ function useDcModel(
                 editCountsRef.current.get(name) === editCountAtStart &&
                 editCountsRef.current.delete(name);
             })
-            .catch((): Dynamic => {})
-            .finally((): Dynamic => {
-              setTimeout((): Dynamic => {
+            .catch(() => {})
+            .finally(() => {
+              setTimeout(() => {
                 let remainingWrites: Dynamic = ownWriteCounts.get(entry.path) ?? 0;
                 remainingWrites <= 1
                   ? ownWriteCounts.delete(entry.path)
@@ -205,10 +205,10 @@ function useDcModel(
     landedWritesRef: Dynamic = (0, reactOutlineAnnotations.useRef)(new Map()),
     recentContentsRef: Dynamic = (0, reactOutlineAnnotations.useRef)(new Map()),
     writeResolversRef: Dynamic = (0, reactOutlineAnnotations.useRef)(new Map());
-  (0, reactOutlineAnnotations.useEffect)((): Dynamic => {
+  (0, reactOutlineAnnotations.useEffect)(() => {
     let timers: Dynamic = editTimersRef.current,
       resolvers: Dynamic = writeResolversRef.current;
-    return (): Dynamic => {
+    return () => {
       for (let timerId of timers.values() as Dynamic) clearTimeout(timerId);
       timers.clear();
       for (let resolveWrite of resolvers.values() as Dynamic) resolveWrite();
@@ -219,7 +219,7 @@ function useDcModel(
       new Map(),
     ),
     markDirty: Dynamic = (0, reactOutlineAnnotations.useCallback)(
-      (name?: string, markOptions?: Dynamic): Dynamic => {
+      (name?: string, markOptions?: Dynamic) => {
         let entry: Dynamic = entriesRef.current.get(name);
         if (!entry) return;
         entry.dirty = true;
@@ -234,18 +234,18 @@ function useDcModel(
         resolvers.get(name)?.();
         let resolveWrite: Dynamic;
         trackEmbeddedWrite(
-          new Promise((resolve?: Dynamic): Dynamic => (resolveWrite = resolve)),
+          new Promise((resolve?) => (resolveWrite = resolve)),
         );
         resolvers.set(name, resolveWrite);
-        let now: Dynamic = Date.now(),
-          saveNow: Dynamic =
+        let now = Date.now(),
+          saveNow =
             markOptions?.now === true &&
             now - (lastImmediateSaveRef.current.get(name) ?? 0) > 800;
         saveNow && lastImmediateSaveRef.current.set(name, now);
         timers.set(
           name,
           setTimeout(
-            (): Dynamic => {
+            () => {
               timers.delete(name);
               resolvers.delete(name);
               saveToDisk(name);
@@ -272,7 +272,7 @@ function useDcModel(
           try {
             let readVersioned: Dynamic = projectFilesystem
                 .readFileWithVersion
-                ? (path: string): Dynamic =>
+                ? (path: string) =>
                     projectFilesystem.readFileWithVersion(path)
                 : async (path: string): Promise<Dynamic> => ({
                     content: await projectFilesystem.readFile(path),
@@ -300,7 +300,7 @@ function useDcModel(
             entry.carriedEditCount = 0;
             entry.src = diskSource;
             mirroredSourceRef.current.delete(name);
-            let rebaseHandled: Dynamic = consumeRecentFileEdit(
+            let rebaseHandled = consumeRecentFileEdit(
               entry.path,
             );
             isHistoryRebaseEnabled() && !rebaseHandled
@@ -325,12 +325,12 @@ function useDcModel(
                 viewportKey: DcModelKey,
               }));
             if (entry.pendingProps !== undefined) {
-              let droppedPropKeys: Dynamic = Object.keys(entry.pendingProps);
+              let droppedPropKeys = Object.keys(entry.pendingProps);
               entry.pendingProps = undefined;
               entry.pendingPropsBase = undefined;
               optionsRef.current.onPendingPropsDropped?.(name, droppedPropKeys);
             }
-            let hadPreviewBaseline: Dynamic = entry.previewBaseline !== undefined;
+            let hadPreviewBaseline = entry.previewBaseline !== undefined;
             entry.previewBaseline = undefined;
             if (diskDocument.template !== entry.model.serialize()) {
               let previousModel: Dynamic = hadPreviewBaseline ? null : entry.model;
@@ -365,7 +365,7 @@ function useDcModel(
         let entries: Dynamic = entriesRef.current,
           entry: Dynamic = entries.get(name);
         if (entry && getPreDragBaseline(entry) === undefined)
-          for (let markerAttr of ModelModelStateDataDcDraggingDataDcDragParentDataDcDragFollowerValues as Dynamic)
+          for (let markerAttr of ModelModelStateDataDcDraggingDataDcDragParentDataDcDragFollowerValues)
             entry.model.takeMarkerAttr(markerAttr);
         let payload: Dynamic = entry
             ? serializeStableModel(entry)
@@ -387,7 +387,7 @@ function useDcModel(
           queuedWrite.pendingProps === pendingProps
         )
           return queuedWrite.run;
-        let token: Dynamic = {},
+        let token = {},
           runWrite: Dynamic = async (): Promise<Dynamic> => {
             let currentQueued: Dynamic = queuedWritesRef.current.get(name);
             currentQueued &&
@@ -404,14 +404,14 @@ function useDcModel(
             try {
               await optionsRef.current.writes?.awaitWriteClearance();
             } catch {}
-            let mirrorInfo: Dynamic = {},
+            let mirrorInfo = {},
               mirroredSource: Dynamic = mirroredSourceRef.current.get(name);
             if (
               mirroredSource !== undefined &&
               projectFilesystem.readFileWithVersion
             )
               try {
-                let content: Dynamic = (
+                let content = (
                   await projectFilesystem.readFileWithVersion(
                     `${projectPath}/${entry.path}`,
                   )
@@ -429,15 +429,15 @@ function useDcModel(
             let pathWriteCounts: Dynamic = ownWriteCountsRef.current;
             pathWriteCounts.set(entry.path, (pathWriteCounts.get(entry.path) ?? 0) + 1);
             expectLocalFileEcho(entry.path);
-            let echoPending: Dynamic = true,
-              releaseEcho: Dynamic = (): Dynamic => {
+            let echoPending = true,
+              releaseEcho = () => {
                 echoPending &&
                   ((echoPending = false),
                   consumeLocalFileEcho(entry.path));
               },
-              conflictHandled: Dynamic = false,
-              outcome: Dynamic = "failed",
-              isVersionConflict: Dynamic = (error?: Dynamic): Dynamic =>
+              conflictHandled = false,
+              outcome = "failed",
+              isVersionConflict: Dynamic = (error?: Dynamic) =>
                 error?.code === 10;
             writesInFlightRef.current += 1;
             try {
@@ -447,7 +447,7 @@ function useDcModel(
                         path?: string,
                         content?: Dynamic,
                         writeOptions?: Dynamic,
-                      ): Dynamic =>
+                      ) =>
                         projectFilesystem.writeFileVersioned(
                           path,
                           content,
@@ -459,13 +459,13 @@ function useDcModel(
                               : "merge",
                           },
                         )
-                    : (path?: string, content?: Dynamic): Dynamic =>
+                    : (path?: string, content?: Dynamic) =>
                         projectFilesystem.writeFile(path, content),
-                  read: (path: string): Dynamic =>
+                  read: (path: string) =>
                     projectFilesystem.readFile(path),
                   readWithVersion: projectFilesystem
                     .readFileWithVersion
-                    ? (path: string): Dynamic =>
+                    ? (path: string) =>
                         projectFilesystem.readFileWithVersion(path)
                     : undefined,
                 },
@@ -533,7 +533,7 @@ function useDcModel(
                           name,
                           publishResult.error,
                         );
-                      } catch (callbackError: Dynamic) {
+                      } catch (callbackError) {
                         console.error(
                           "[dc-model] revert callback threw:",
                           callbackError,
@@ -551,7 +551,7 @@ function useDcModel(
                           entry.originalTemplate,
                           payload,
                         );
-                      } catch (callbackError: Dynamic) {
+                      } catch (callbackError) {
                         console.error(
                           "[dc-model] onWriteConflict threw:",
                           callbackError,
@@ -572,7 +572,7 @@ function useDcModel(
                         name,
                         publishResult.error,
                       );
-                    } catch (callbackError: Dynamic) {
+                    } catch (callbackError) {
                       console.error(
                         "[dc-model] revert callback threw:",
                         callbackError,
@@ -599,7 +599,7 @@ function useDcModel(
                         name,
                         publishResult.saved,
                       );
-                    } catch (callbackError: Dynamic) {
+                    } catch (callbackError) {
                       console.error(
                         "[dc-model] onSavedAdopted threw after landed write:",
                         callbackError,
@@ -627,7 +627,7 @@ function useDcModel(
                   settledProps: Dynamic = {};
                 for (let [propKey, propValue] of Object.entries(
                   publishResult.settledProps,
-                ) as Dynamic) {
+                )) {
                   let currentValue: Dynamic =
                     currentPendingProps !== undefined && Object.hasOwn(currentPendingProps, propKey)
                       ? currentPendingProps[propKey]
@@ -638,7 +638,7 @@ function useDcModel(
                 if (Object.keys(settledProps).length > 0)
                   try {
                     optionsRef.current.onPendingPropsSettled(name, settledProps);
-                  } catch (callbackError: Dynamic) {
+                  } catch (callbackError) {
                     console.error(
                       "[dc-model] onPendingPropsSettled threw after settle:",
                       callbackError,
@@ -647,7 +647,7 @@ function useDcModel(
               }
               outcome === "saved" &&
                 markLocalFileChange(projectPath, entry.path);
-            } catch (saveError: Dynamic) {
+            } catch (saveError) {
               outcome === "failed"
                 ? ((entry.dirty = true),
                   editCountsRef.current.set(
@@ -662,7 +662,7 @@ function useDcModel(
                   );
             } finally {
               writesInFlightRef.current -= 1;
-              setTimeout((): Dynamic => {
+              setTimeout(() => {
                 let remainingWrites: Dynamic = pathWriteCounts.get(entry.path) ?? 0;
                 remainingWrites <= 1
                   ? (pathWriteCounts.delete(entry.path),
@@ -695,7 +695,7 @@ function useDcModel(
     flushAll: Dynamic = (0,
     reactOutlineAnnotations
       .useCallback)(async (): Promise<Dynamic> => {
-      let pendingFlushes: Dynamic = [];
+      let pendingFlushes = [];
       for (let [name, entry] of entriesRef.current as Dynamic)
         entry.dirty && pendingFlushes.push(writeNow(name));
       await Promise.allSettled(pendingFlushes);
@@ -703,14 +703,14 @@ function useDcModel(
     flushAllRef: Dynamic = (0, reactOutlineAnnotations.useRef)(flushAll);
   flushAllRef.current = flushAll;
   let anyDirty: Dynamic = (0,
-    reactOutlineAnnotations.useCallback)((): Dynamic => {
+    reactOutlineAnnotations.useCallback)(() => {
       for (let entry of entriesRef.current.values() as Dynamic)
         if (entry.dirty) return true;
       return false;
     }, []),
     writesInFlightRef: Dynamic = (0, reactOutlineAnnotations.useRef)(0),
     anyWriteInFlight: Dynamic = (0, reactOutlineAnnotations.useCallback)(
-      (): Dynamic => writesInFlightRef.current > 0,
+      () => writesInFlightRef.current > 0,
       [],
     ),
     commitInFlight: Dynamic = (0, reactOutlineAnnotations.useCallback)(
@@ -718,7 +718,7 @@ function useDcModel(
       [],
     ),
     pushUndoSnapshot: Dynamic = (0, reactOutlineAnnotations.useCallback)(
-      (name?: string, snapshot?: Dynamic): Dynamic => {
+      (name?: string, snapshot?: Dynamic) => {
         let entry: Dynamic = entriesRef.current.get(name) ?? null;
         return !entry || !recordModelUndo(entry, snapshot)
           ? false
@@ -822,11 +822,11 @@ function useDcModel(
           deferredEchoPathsRef.current.add(entry.path);
           return;
         }
-        let scheduleRetry: Dynamic = (): Dynamic => {
+        let scheduleRetry = () => {
           !syncOptions?.noRetry &&
             !retryPathsRef.current.has(entry.path) &&
             (retryPathsRef.current.add(entry.path),
-            setTimeout((): Dynamic => {
+            setTimeout(() => {
               retryPathsRef.current.delete(entry.path);
               reloadFromDiskRef.current(entry.path, {
                 noRetry: true,
@@ -859,7 +859,7 @@ function useDcModel(
             entry.pendingScript !== undefined ||
             entry.pendingProps !== undefined
           ) {
-            let isOwnWrite: Dynamic =
+            let isOwnWrite =
               recentContentsRef.current.get(name)?.has(diskSource) === true;
             isOwnWrite &&
               (landedWritesRef.current.get(name) ?? 0) === writesBefore &&
@@ -910,13 +910,13 @@ function useDcModel(
             return;
           }
           recentContentsRef.current.get(name)?.delete(diskSource);
-          let templateChanged: Dynamic = !sameDcTemplate(
+          let templateChanged = !sameDcTemplate(
             diskSource,
             entry.src,
           );
           entry.src = diskSource;
           if (templateChanged) {
-            let rebaseHandled: Dynamic = consumeRecentFileEdit(
+            let rebaseHandled = consumeRecentFileEdit(
               entry.path,
             );
             isHistoryRebaseEnabled() && !rebaseHandled
@@ -930,7 +930,7 @@ function useDcModel(
                 )
               : resetUndoHistory(entry);
           }
-          let hadPreviewBaseline: Dynamic = entry.previewBaseline !== undefined;
+          let hadPreviewBaseline = entry.previewBaseline !== undefined;
           entry.previewBaseline = undefined;
           if (diskDocument.template !== entry.model.serialize()) {
             let previousModel: Dynamic = hadPreviewBaseline ? null : entry.model;
@@ -954,7 +954,7 @@ function useDcModel(
     ),
     syncByPath: Dynamic = (0, reactOutlineAnnotations.useCallback)(
       async (path?: Dynamic, syncOptions?: Dynamic): Promise<Dynamic> => {
-        let normalizedPath: Dynamic = normalizeProjectFilePath(path);
+        let normalizedPath = normalizeProjectFilePath(path);
         for (let [name, entry] of entriesRef.current as Dynamic)
           entry.path === normalizedPath &&
             (await syncEntry(name, entry, syncOptions));
@@ -966,12 +966,12 @@ function useDcModel(
       ? Promise.resolve()
       : syncByPath(path, syncOptions);
   let noteOwnWrite: Dynamic = (0, reactOutlineAnnotations.useCallback)(
-      (name?: string, content?: Dynamic): Dynamic => {
+      (name?: string, content?: Dynamic) => {
         let contents: Dynamic = recentContentsRef.current.get(name) ?? new Set();
         contents.add(content);
         contents.size > 4 && contents.delete(contents.values().next().value);
         recentContentsRef.current.set(name, contents);
-        return (): Dynamic => {
+        return () => {
           contents.delete(content);
         };
       },
@@ -1081,7 +1081,7 @@ function useDcModel(
             };
           if (!loadedHasEdits) {
             await refreshFromDisk(name);
-            let isCaughtUp: Dynamic =
+            let isCaughtUp =
               loadedEntry.src === diskSource ||
               (diskVersion !== undefined &&
                 loadedEntry.adoptedVersion !== undefined &&
@@ -1131,9 +1131,9 @@ function useDcModel(
       [ensureModel, projectPath, readFile, refreshFromDisk],
     );
   (0, reactOutlineAnnotations.useEffect)(
-    (): Dynamic => (
+    () => (
       (isMountedRef.current = true),
-      (): Dynamic => {
+      () => {
         isMountedRef.current = false;
         let rootKey: Dynamic = artboardComponentName(filePath),
           rootEntry: Dynamic = nonDcFileRef.current
@@ -1170,12 +1170,12 @@ function useDcModel(
   );
   let adoptingCountRef: Dynamic = (0, reactOutlineAnnotations.useRef)(0),
     isAdopting: Dynamic = (0, reactOutlineAnnotations.useCallback)(
-      (): Dynamic => adoptingCountRef.current > 0,
+      () => adoptingCountRef.current > 0,
       [],
     );
   npm_useEventListener_bc(
     "files-changed",
-    (event?: Dynamic): Dynamic => {
+    (event?: Dynamic) => {
       if (!isEnabled || nonDcFile || event.detail.projectPath !== projectPath) return;
       let paths: Dynamic = event.detail.paths,
         normalizedPaths: Dynamic = paths.map(normalizeProjectFilePath);
@@ -1192,7 +1192,7 @@ function useDcModel(
     },
   );
   let eachEntry: Dynamic = (0, reactOutlineAnnotations.useCallback)(
-      (visit?: Dynamic): Dynamic => {
+      (visit?: Dynamic) => {
         for (let [name, entry] of entriesRef.current as Dynamic)
           visit(name, entry);
       },

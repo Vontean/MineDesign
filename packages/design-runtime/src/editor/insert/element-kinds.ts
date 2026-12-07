@@ -5,7 +5,7 @@ import {
 import { HtmlTagNormalizationSubscribers } from "../html/tag-normalization";
 import { inspectSvgArrow } from "../svg/arrows";
 
-var InsertElementKindsSubscribers: Dynamic;
+var InsertElementKindsSubscribers: Set<string>;
 const InsertElementKindsSvgRectCircleSet = new Set([
   "svg",
   "rect",
@@ -41,14 +41,14 @@ const InsertElementKindsPathLinePolylineSet = new Set([
   "polyline",
   "hr",
 ]);
-const InsertElementKindsEvery = (element: Element): Dynamic =>
+const InsertElementKindsEvery = (element: Element) =>
   [...element.querySelectorAll("*")].every(
-    (descendant?: Dynamic): Dynamic =>
+    (descendant?: Dynamic) =>
       HtmlTagNormalizationSubscribers.has(
         descendant.tagName.toLowerCase(),
       ),
   );
-function classifyElementStyleKind(tagName?: Dynamic): Dynamic {
+function classifyElementStyleKind(tagName?: Dynamic) {
   let lowerTagName: Dynamic = tagName.toLowerCase();
   return InsertElementKindsSubscribers.has(lowerTagName)
     ? "text"
@@ -62,7 +62,7 @@ function classifyElementStyleKind(tagName?: Dynamic): Dynamic {
             ? "box"
             : "other";
 }
-function isTextCapableElement(element?: Dynamic, allowContainerText?: Dynamic): Dynamic {
+function isTextCapableElement(element?: Dynamic, allowContainerText?: Dynamic) {
   let lowerTagName: Dynamic = element.tagName.toLowerCase();
   return InsertElementKindsSubscribers.has(lowerTagName) ||
     (containerTags.has(lowerTagName) && allowContainerText) ||
@@ -70,7 +70,7 @@ function isTextCapableElement(element?: Dynamic, allowContainerText?: Dynamic): 
       element.children.length === 1 &&
       /^(ul|ol)$/i.test(element.children[0].tagName) &&
       [...element.children[0].children].every(
-        (listItem?: Dynamic): Dynamic =>
+        (listItem?: Dynamic) =>
           /^li$/i.test(listItem.tagName) && InsertElementKindsEvery(listItem),
       ))
     ? "text"

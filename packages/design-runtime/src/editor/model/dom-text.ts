@@ -3,7 +3,7 @@ import {
   type Dynamic,
 } from "../../runtime-types";
 
-const isDirectiveElement = (node?: Dynamic): Dynamic =>
+const isDirectiveElement = (node?: Dynamic) =>
   node?.nodeType === Node.ELEMENT_NODE &&
   /^(sc-if|sc-for)$/i.test(node.tagName);
 const directiveParent = (node: Node): Dynamic => {
@@ -12,22 +12,22 @@ const directiveParent = (node: Node): Dynamic => {
     parentNode = parentNode.parentNode;
   return parentNode;
 };
-var ModelDomTextSubscribers: Dynamic;
-var ModelDomTextSplitValue: Dynamic;
+var ModelDomTextSubscribers: Set<string>;
+var ModelDomTextSplitValue: string[];
 var fontInheritanceProperties: Dynamic;
 var ModelDomTextH1H2H3Config: Dynamic;
 const ModelDomTextButtonInputPattern = /^(button|input|select|textarea)$/;
 var ModelDomTextRegistry: Dynamic;
 function editorAssert(
   condition?: Dynamic,
-  message?: Dynamic,
+  message?: string,
   ...details: Dynamic[]
-): Dynamic {
+) {
   condition || console.error(`[dc-editor] ${message}`, ...details);
 }
-function hasOnlyDirectText(element: Element): Dynamic {
-  let hasText: Dynamic = false;
-  for (let childNode of element.childNodes as Dynamic) {
+function hasOnlyDirectText(element: Element) {
+  let hasText = false;
+  for (let childNode of element.childNodes) {
     if (childNode.nodeType === Node.ELEMENT_NODE) return false;
     childNode.nodeType === Node.TEXT_NODE &&
       (childNode.nodeValue ?? "").trim().length > 0 &&
@@ -35,9 +35,9 @@ function hasOnlyDirectText(element: Element): Dynamic {
   }
   return hasText;
 }
-function elementTextPreview(element?: Element, maxLength: Dynamic = 40): Dynamic {
-  let text: Dynamic = "",
-    collectPreview: Dynamic = (parent?: Dynamic): Dynamic => {
+function elementTextPreview(element?: Element, maxLength = 40) {
+  let text = "",
+    collectPreview: Dynamic = (parent?: Dynamic) => {
       for (let childNode of parent.childNodes as Dynamic) {
         if (text.length >= maxLength) return;
         if (childNode.nodeType === Node.TEXT_NODE) {
@@ -55,7 +55,7 @@ function elementTextPreview(element?: Element, maxLength: Dynamic = 40): Dynamic
 function siblingsSeparatedOnlyByWhitespace(
   startNode?: Dynamic,
   endNode?: Dynamic,
-): Dynamic {
+) {
   let nextSibling: Dynamic = startNode.nextSibling;
   for (; nextSibling && nextSibling !== endNode; ) {
     if (
@@ -82,7 +82,7 @@ function nextDirectiveSibling(node: Node): Dynamic {
 function directiveSiblingsAdjacent(
   startNode?: Dynamic,
   endNode?: Dynamic,
-): Dynamic {
+) {
   let cursor: Dynamic = nextDirectiveSibling(startNode);
   for (; cursor && cursor !== endNode; ) {
     if (
@@ -94,10 +94,10 @@ function directiveSiblingsAdjacent(
   }
   return cursor === endNode;
 }
-function containsTemplateText(node: Node): Dynamic {
+function containsTemplateText(node: Node) {
   if (node.nodeType === Node.TEXT_NODE)
     return (node.nodeValue ?? "").includes("{{");
-  for (let childNode of node.childNodes as Dynamic)
+  for (let childNode of node.childNodes)
     if (containsTemplateText(childNode)) return true;
   return false;
 }

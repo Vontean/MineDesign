@@ -4,7 +4,7 @@ import {
 } from "../../runtime-types";
 import { InspectorStyleMetadataTextTspanTextpathSet } from "./style-metadata";
 
-var InspectorPopoverPositionGUseSet: Dynamic;
+var InspectorPopoverPositionGUseSet: Set<string>;
 const InspectorPopoverPositionPropConfig = {
   prop: "background-color",
 };
@@ -12,7 +12,7 @@ function clampPopoverToCanvas(
   point?: Dynamic,
   canvasRect?: Dynamic,
   popupSize?: Dynamic,
-): Dynamic {
+) {
   return {
     x: Math.max(
       canvasRect.left + 8,
@@ -28,7 +28,7 @@ function clampPopoverAnchorTop(
   anchorY?: Dynamic,
   canvasRect?: Dynamic,
   titleHeight?: Dynamic,
-): Dynamic {
+) {
   return Math.max(
     canvasRect.top + 12 + titleHeight,
     Math.min(canvasRect.bottom - 8, anchorY),

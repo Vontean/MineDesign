@@ -30,51 +30,51 @@ const NotesAutoformatCaretPositionFromPoint = (
   x?: Dynamic,
   y?: Dynamic,
 ): Dynamic => {
-  let caretPosition: Dynamic = (document as Dynamic).caretPositionFromPoint?.(
+  let caretPosition = (document).caretPositionFromPoint?.(
     x,
     y,
   );
   if (caretPosition) return [caretPosition.offsetNode, caretPosition.offset];
-  let caretRange: Dynamic = (document as Dynamic).caretRangeFromPoint?.(
+  let caretRange = (document).caretRangeFromPoint?.(
     x,
     y,
   );
   return caretRange ? [caretRange.startContainer, caretRange.startOffset] : null;
 };
-const NotesAutoformatExecCommand = (text: string): Dynamic => {
-  text && (document as Dynamic).execCommand("insertText", false, text);
+const NotesAutoformatExecCommand = (text: string) => {
+  text && (document).execCommand("insertText", false, text);
 };
 const NotesAutoformatOnPasteOnDropOnDragStartConfig = {
-  onPaste: (event?: Dynamic): Dynamic => {
+  onPaste: (event?: Dynamic) => {
     event.preventDefault();
     NotesAutoformatExecCommand(event.clipboardData.getData("text/plain"));
   },
-  onDrop: (event?: Dynamic): Dynamic => {
+  onDrop: (event?: Dynamic) => {
     event.preventDefault();
     event.stopPropagation();
     NotesAutoformatExecCommand(event.dataTransfer.getData("text/plain"));
   },
   onDragStart: (event?: Dynamic): Dynamic => event.preventDefault(),
-  onDragOver: (event?: Dynamic): Dynamic => {
+  onDragOver: (event?: Dynamic) => {
     event.preventDefault();
     event.stopPropagation();
   },
 };
 function noteAutoformatShortcut(
   typedText?: Dynamic,
-  allowListMarkers: Dynamic = false,
-): Dynamic {
+  allowListMarkers = false,
+) {
   let normalizedText: Dynamic = typedText.replace(/\u00a0/g, " ");
   if (allowListMarkers) {
     normalizedText = normalizedText.replace(/^ +/, "");
     if (normalizedText === "\u2022 ") return "ul";
     if (/^\d{1,3}\. $/.test(normalizedText)) return "ol";
   }
-  for (let [marker, blockType] of NotesAutoformatItems as Dynamic)
+  for (let [marker, blockType] of NotesAutoformatItems)
     if (normalizedText === marker) return blockType;
   return null;
 }
-function applyNoteAutoformat(ownerDocument?: Dynamic, blockType?: Dynamic): Dynamic {
+function applyNoteAutoformat(ownerDocument?: Dynamic, blockType?: Dynamic) {
   ownerDocument.execCommand("styleWithCSS", false, "false");
   blockType === "ul"
     ? ownerDocument.execCommand("insertUnorderedList")
@@ -88,9 +88,9 @@ function handleNoteAutoformat(
   element?: Dynamic,
   inputEvent?: Dynamic,
   readEditorText?: Dynamic,
-  allowedBlockTypes?: Dynamic,
-  allowListMarkers: Dynamic = false,
-): Dynamic {
+  allowedBlockTypes?: string[],
+  allowListMarkers = false,
+) {
   if (noteAutoformatExecuting) return false;
   let ownerDocument: Dynamic = element.ownerDocument,
     entry: Dynamic = NotesAutoformatElementCache.get(element);
@@ -100,7 +100,7 @@ function handleNoteAutoformat(
     inputEvent.inputType === "historyRedo"
   ) {
     if (entry === undefined) return false;
-    let isUndo: Dynamic = inputEvent.inputType === "historyUndo";
+    let isUndo = inputEvent.inputType === "historyUndo";
     if (
       !(isUndo ? entry.undoArmed : entry.redoArmed) ||
       readEditorText(element) !== entry.intermediate
@@ -152,10 +152,10 @@ function handleNoteAutoformat(
   markerRange.setEnd(caretRange.startContainer, caretRange.startOffset);
   if (markerRange.cloneContents().querySelector('[contenteditable="false"]'))
     return false;
-  let blockType: Dynamic = noteAutoformatShortcut(markerRange.toString(), allowListMarkers);
+  let blockType = noteAutoformatShortcut(markerRange.toString(), allowListMarkers);
   if (blockType === null || (allowedBlockTypes !== undefined && !allowedBlockTypes.includes(blockType)))
     return false;
-  let listStart: Dynamic =
+  let listStart =
     allowListMarkers && blockType === "ol"
       ? Number.parseInt(markerRange.toString().trim(), 10)
       : 1;
@@ -213,7 +213,7 @@ function installNoteInputRules(
 function handleNoteFormattingShortcut(
   event?: Dynamic,
   formatState?: Dynamic,
-): Dynamic {
+) {
   if (
     !(event.metaKey || event.ctrlKey) ||
     event.altKey ||
@@ -231,8 +231,8 @@ function handleNoteFormattingShortcut(
     );
   return true;
 }
-function moveNoteCaretToEnd(editor?: Dynamic): Dynamic {
-  let selection: Dynamic = (window as Dynamic).getSelection();
+function moveNoteCaretToEnd(editor?: Dynamic) {
+  let selection = (window).getSelection();
   if (!selection || !editor.lastChild) return false;
   let deepestNode: Dynamic = editor;
   for (
@@ -241,7 +241,7 @@ function moveNoteCaretToEnd(editor?: Dynamic): Dynamic {
 
   )
     deepestNode = deepestNode.lastChild;
-  let caretRange: Dynamic = (document as Dynamic).createRange();
+  let caretRange = (document).createRange();
   caretRange.selectNodeContents(deepestNode);
   caretRange.collapse(false);
   selection.removeAllRanges();

@@ -6,18 +6,18 @@ import { validateStyleColor } from "./color-and-font";
 import { isStyleObject, validateOptionalStyleNumber, validateStyleNumber } from "./validation";
 import { StyleSchemaValuesClosestSideClosestCornerFarthestSideValues, StyleSchemaValuesHandler, numberRangeSpec } from "./values";
 
-var gradientAngleRange: Dynamic;
-var gradientStopPositionRange: Dynamic;
-var radialCenterRange: Dynamic;
-var gradientRepeatRange: Dynamic;
+var gradientAngleRange: { kind: string; lo: number | undefined; hi: number | undefined; };
+var gradientStopPositionRange: { kind: string; lo: number | undefined; hi: number | undefined; };
+var radialCenterRange: { kind: string; lo: number | undefined; hi: number | undefined; };
+var gradientRepeatRange: { kind: string; lo: number | undefined; hi: number | undefined; };
 const StyleSchemaGradientLimit = 2;
 const maxGradientStops = 8;
 function validateStyleGradient(
   gradient?: Dynamic,
-  allowRepeat: Dynamic = false,
+  allowRepeat = false,
 ): Dynamic {
   if (!isStyleObject(gradient)) return;
-  let value: Dynamic = validateOptionalStyleNumber(
+  let value = validateOptionalStyleNumber(
     gradientAngleRange,
     gradient.angle,
     180,
@@ -30,13 +30,13 @@ function validateStyleGradient(
     stops.length > maxGradientStops
   )
     return;
-  let length: Dynamic = stops.length,
-    items: Dynamic = [];
-  for (let index: Dynamic = 0; index < length; index += 1) {
+  let length = stops.length,
+    items = [];
+  for (let index = 0; index < length; index += 1) {
     let stop: Dynamic = stops[index];
     if (!isStyleObject(stop)) return;
-    let stopColor: Dynamic = validateStyleColor(stop.color),
-      stopPosition: Dynamic = validateOptionalStyleNumber(
+    let stopColor = validateStyleColor(stop.color),
+      stopPosition = validateOptionalStyleNumber(
         gradientStopPositionRange,
         stop.pos,
         (index / (length - 1)) * 100,
@@ -48,11 +48,11 @@ function validateStyleGradient(
     });
   }
   items.sort(
-    (leftStop?: Dynamic, rightStop?: Dynamic): Dynamic =>
+    (leftStop?: Dynamic, rightStop?: Dynamic) =>
       leftStop.pos - rightStop.pos,
   );
-  let hasRepeat: Dynamic = allowRepeat && gradient.repeat !== undefined,
-    repeatValue: Dynamic = hasRepeat
+  let hasRepeat = allowRepeat && gradient.repeat !== undefined,
+    repeatValue = hasRepeat
       ? validateStyleNumber(
           gradientRepeatRange,
           gradient.repeat,
@@ -74,11 +74,11 @@ function validateStyleGradient(
         }));
   let radialCenter: Dynamic;
   if (isStyleObject(gradient.at)) {
-    let centerX: Dynamic = validateStyleNumber(
+    let centerX = validateStyleNumber(
         radialCenterRange,
         gradient.at.x,
       ),
-      centerY: Dynamic = validateStyleNumber(
+      centerY = validateStyleNumber(
         radialCenterRange,
         gradient.at.y,
       );
@@ -126,13 +126,13 @@ function validateStyleGradient(
     stops: items,
   };
 }
-function radialGradientPrefix(gradient?: Dynamic): Dynamic {
-  let value: Dynamic =
+function radialGradientPrefix(gradient?: Dynamic) {
+  let value =
       StyleSchemaValuesClosestSideClosestCornerFarthestSideValues.find(
-        (extentValue?: Dynamic): Dynamic => extentValue === gradient.extent,
+        (extentValue?) => extentValue === gradient.extent,
       ),
     at: Dynamic = gradient.at,
-    position: Dynamic =
+    position =
       isStyleObject(at) &&
       typeof at.x == "number" &&
       typeof at.y == "number" &&
@@ -141,11 +141,11 @@ function radialGradientPrefix(gradient?: Dynamic): Dynamic {
         ? `at ${at.x}% ${at.y}%`
         : undefined;
   return [gradient.shape === "ellipse" ? "ellipse" : "circle", value, position]
-    .filter((filteredValue?: Dynamic): Dynamic => filteredValue !== undefined)
+    .filter((filteredValue?) => filteredValue !== undefined)
     .join(" ");
 }
-function radialGradientFunction(gradient?: Dynamic): Dynamic {
-  let value: Dynamic = radialGradientPrefix(gradient);
+function radialGradientFunction(gradient?: Dynamic) {
+  let value = radialGradientPrefix(gradient);
   return value === "ellipse"
     ? "radial-gradient("
     : "radial-gradient(" + value + ", ";

@@ -37,7 +37,7 @@ function validateStyleShadows(
   let value: Dynamic = Array.isArray(shadows) ? shadows : [shadows];
   if (value.length === 0 || value.length > StyleSchemaValuesLimit)
     return;
-  let items: Dynamic = [];
+  let items = [];
   for (let shadowValue of value as Dynamic) {
     let validatedShadow: Dynamic = validateStyleShadow(shadowValue, includeSpread, blurBounds);
     if (validatedShadow === undefined) return;
@@ -48,25 +48,25 @@ function validateStyleShadows(
 function validateStyleShadow(
   shadow?: Dynamic,
   includeSpread?: Dynamic,
-  blurBounds: Dynamic = shadowBlurRange,
+  blurBounds = shadowBlurRange,
 ): Dynamic {
   if (!isStyleObject(shadow)) return;
-  let value: Dynamic = validateOptionalStyleNumber(
+  let value = validateOptionalStyleNumber(
       StyleSchemaValuesHandlerValue,
       shadow.x,
       0,
     ),
-    offsetX: Dynamic = validateOptionalStyleNumber(
+    offsetX = validateOptionalStyleNumber(
       StyleSchemaValuesHandlerValue,
       shadow.y,
       0,
     ),
-    offsetY: Dynamic = validateOptionalStyleNumber(
+    offsetY = validateOptionalStyleNumber(
       blurBounds,
       shadow.blur,
       0,
     ),
-    color: Dynamic = validateStyleColor(shadow.color);
+    color = validateStyleColor(shadow.color);
   if (
     value === undefined ||
     offsetX === undefined ||
@@ -81,7 +81,7 @@ function validateStyleShadow(
       blur: offsetY,
       color: color,
     };
-  let spread: Dynamic = validateOptionalStyleNumber(
+  let spread = validateOptionalStyleNumber(
     shadowSpreadRange,
     shadow.spread,
     0,

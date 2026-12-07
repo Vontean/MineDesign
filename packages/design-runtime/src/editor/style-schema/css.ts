@@ -17,7 +17,7 @@ const StyleSchemaCssTransformOpacityColorConfig: Dynamic = {
   filter: "filter",
   boxShadow: "box-shadow",
 };
-const StyleSchemaCssPositionTopRightValues: Dynamic = [
+const StyleSchemaCssPositionTopRightValues = [
   "position",
   "top",
   "right",
@@ -27,45 +27,45 @@ const StyleSchemaCssPositionTopRightValues: Dynamic = [
   "float",
 ];
 var StyleSchemaCssSupportsValue: Dynamic;
-function serializeStyleShadows(shadows?: Dynamic, includeInset?: Dynamic): Dynamic {
+function serializeStyleShadows(shadows?: Dynamic, includeInset?: boolean): Dynamic {
   return shadows
     .map(
-      (shadow?: Dynamic): Dynamic =>
+      (shadow?: Dynamic) =>
         includeInset
           ? `${shadow.inset === true ? "inset " : ""}${pixelsCss(shadow.x)} ${pixelsCss(shadow.y)} ${pixelsCss(shadow.blur)} ${pixelsCss(shadow.spread ?? 0)} ${shadow.color}`
           : `${pixelsCss(shadow.x)} ${pixelsCss(shadow.y)} ${pixelsCss(shadow.blur)} ${shadow.color}`,
     )
     .join(", ");
 }
-function serializeStyleGradient(gradient?: Dynamic): Dynamic {
+function serializeStyleGradient(gradient?: Dynamic) {
   if (gradient.repeat !== undefined && gradient.radial !== true) {
-    let callback: Dynamic = (percentage?: Dynamic): Dynamic =>
+    let callback: Dynamic = (percentage?: Dynamic) =>
         `${Math.round((percentage / 100) * gradient.repeat * 100) / 100}px`,
       serializedStops: Dynamic = gradient.stops
         .map(
-          (stop?: Dynamic): Dynamic =>
+          (stop?: Dynamic) =>
             `${stop.color} ${callback(stop.pos)}`,
         )
         .join(", ");
     return `repeating-linear-gradient(${gradient.angle}deg, ${serializedStops})`;
   }
   let value: Dynamic = gradient.stops
-    .map((stop?: Dynamic): Dynamic => `${stop.color} ${stop.pos}%`)
+    .map((stop?: Dynamic) => `${stop.color} ${stop.pos}%`)
     .join(", ");
   return gradient.radial === true
     ? `${radialGradientFunction(gradient)}${value})`
     : `linear-gradient(${gradient.angle}deg, ${value})`;
 }
 function serializeStyleFilter(filter?: Dynamic): Dynamic {
-  let items: Dynamic = [];
-  for (let value of StyleSchemaValuesItems as Dynamic) {
+  let items = [];
+  for (let value of StyleSchemaValuesItems) {
     let filterValue: Dynamic = filter[value.field];
     filterValue !== undefined && items.push(`${value.fn}(${filterValue}${value.unit})`);
   }
   return items.length > 0 ? items.join(" ") : "none";
 }
 function serializeStyleTransform(transform?: Dynamic): Dynamic {
-  let items: Dynamic = [];
+  let items = [];
   (transform.translateX !== undefined || transform.translateY !== undefined) &&
     items.push(
       `translate(${pixelsCss(transform.translateX ?? 0)}, ${pixelsCss(transform.translateY ?? 0)})`,
@@ -82,7 +82,7 @@ function serializeStyleLength(length?: Dynamic): Dynamic {
 function serializeStyleTransition(transition?: Dynamic): Dynamic {
   return transition.properties
     .map(
-      (property?: Dynamic): Dynamic =>
+      (property?: Dynamic) =>
         `${StyleSchemaCssTransformOpacityColorConfig[property]} ${transition.duration}ms ${transition.easing} ${transition.delay}ms`,
     )
     .join(", ");
@@ -240,16 +240,16 @@ function serializeStyleValue(
   }
 }
 function supportsPaintContainment(): Dynamic {
-  let cssApi: Dynamic = (globalThis as Dynamic).CSS;
+  let cssApi = (globalThis).CSS;
   return cssApi === undefined || typeof cssApi.supports != "function"
     ? true
     : ((StyleSchemaCssSupportsValue ??= cssApi.supports("contain", "paint")),
       StyleSchemaCssSupportsValue);
 }
-function styleObjectToCss(styleObject?: Dynamic, nodeType?: Dynamic): Dynamic {
-  let state: Dynamic = {},
+function styleObjectToCss(styleObject?: { [x: string]: {} | null; }, nodeType?: string): Dynamic {
+  let state = {},
     value: Dynamic = styleObject;
-  for (let propertyName of StyleProperties as Dynamic) {
+  for (let propertyName of StyleProperties) {
     if (
       propertyName === "animation" ||
       !StyleSchemaColorAndFontCall(value, propertyName) ||

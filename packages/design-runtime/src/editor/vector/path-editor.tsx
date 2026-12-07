@@ -28,7 +28,7 @@ function VectorPathEditor({
   onCancel: onCancel,
   onGesture: onGesture,
   testId: testId,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
   let [value, setSelected]: Dynamic = (0,
     reactForVectorPathEditor.useState)(undefined),
@@ -55,7 +55,7 @@ function VectorPathEditor({
       path.contours.forEach(
         (contour?: Dynamic, contourIndex?: Dynamic): Dynamic =>
           contour.anchors.forEach(
-            (anchor?: Dynamic, anchorIndex?: Dynamic): Dynamic => {
+            (anchor?: Dynamic, anchorIndex?: Dynamic) => {
               Math.abs(anchor.x - current.x) <= 0.25 &&
                 Math.abs(anchor.y - current.y) <= 0.25 &&
                 (selectedPoint = {
@@ -96,7 +96,7 @@ function VectorPathEditor({
     viewTransform: Dynamic = (0, reactForVectorPathEditor.useMemo)(
       (): Dynamic => ({
         scale: scale,
-        toScreen: (point?: Dynamic): Dynamic => ({
+        toScreen: (point?: Dynamic) => ({
           x: (point.x - origin.x) * scale,
           y: (point.y - origin.y) * scale,
         }),
@@ -115,35 +115,35 @@ function VectorPathEditor({
       [scale, origin.x, origin.y],
     ),
     interactionRef: Dynamic = (0, reactForVectorPathEditor.useRef)({});
-  (0, reactForVectorPathEditor.useEffect)((): Dynamic => {
-    let handleSelectionChange: Dynamic = (selection?: Dynamic): Dynamic => {
+  (0, reactForVectorPathEditor.useEffect)(() => {
+    let handleSelectionChange: Dynamic = (selection?: Dynamic) => {
       selection.detail !== interactionRef.current && setSelected(undefined);
     };
-    (window as Dynamic).addEventListener(
+    (window).addEventListener(
       AppifactPenAnchorClaimKey,
       handleSelectionChange,
     );
-    return (): Dynamic =>
-      (window as Dynamic).removeEventListener(
+    return () =>
+      (window).removeEventListener(
         AppifactPenAnchorClaimKey,
         handleSelectionChange,
       );
   }, []);
   let editorSession: Dynamic = useVectorEditor({
       path: path,
-      onLive: (liveSelection?: Dynamic): Dynamic => {
+      onLive: (liveSelection?: Dynamic) => {
         livePathRef.current = liveSelection;
         onLive(liveSelection);
       },
-      onCommit: (committedSelection?: Dynamic, committedPath?: Dynamic): Dynamic => {
+      onCommit: (committedSelection?: Dynamic, committedPath?: Dynamic) => {
         livePathRef.current = committedPath;
         onCommit(committedSelection, committedPath);
       },
       tool: "select",
       selected: selectedPointState,
-      onSelect: (selection: SessionSelection): Dynamic => {
+      onSelect: (selection: SessionSelection) => {
         selection &&
-          (window as Dynamic).dispatchEvent(
+          (window).dispatchEvent(
             new CustomEvent(AppifactPenAnchorClaimKey, {
               detail: interactionRef.current,
             }),
@@ -167,10 +167,10 @@ function VectorPathEditor({
     (): Dynamic => (): Dynamic => gestureRef.current?.end("cancel"),
     [],
   );
-  (0, reactForVectorPathEditor.useEffect)((): Dynamic => {
+  (0, reactForVectorPathEditor.useEffect)(() => {
     let activeSelection: Dynamic = selectedPointState;
     if (!activeSelection) return;
-    let handleKeyDown: Dynamic = (event?: Dynamic): Dynamic => {
+    let handleKeyDown: Dynamic = (event?: Dynamic) => {
       if (event.key !== "Delete" && event.key !== "Backspace") return;
       let target: Dynamic = event.target;
       if (
@@ -198,42 +198,42 @@ function VectorPathEditor({
           (livePathRef.current = nextSelection),
           onCommit(pathRef.current, nextSelection, true)));
     };
-    (window as Dynamic).addEventListener("keydown", handleKeyDown, true);
-    return (): Dynamic =>
-      (window as Dynamic).removeEventListener("keydown", handleKeyDown, true);
+    (window).addEventListener("keydown", handleKeyDown, true);
+    return () =>
+      (window).removeEventListener("keydown", handleKeyDown, true);
   }, [selectedPointState?.contour, selectedPointState?.anchor, selectedPointState?.part, onCommit]);
-  let callback: Dynamic = (pointerDownEvent?: Dynamic): Dynamic => {
+  let callback: Dynamic = (pointerDownEvent?: Dynamic) => {
       if (pointerDownEvent.button !== 0 || gestureRef.current) return;
       pointerDownEvent.stopPropagation();
-      let activeElement: Dynamic = (document as Dynamic).activeElement;
+      let activeElement: Dynamic = (document).activeElement;
       activeElement &&
         activeElement.tagName === "IFRAME" &&
         activeElement.blur();
       focusCanvasDocument();
       pointerHandlers.onPointerDown(pointerDownEvent);
       let pointerId: Dynamic = pointerDownEvent.pointerId,
-        handlePointerCancel: Dynamic = (pointerEvent?: Dynamic): Dynamic => {
+        handlePointerCancel: Dynamic = (pointerEvent?: Dynamic) => {
           pointerEvent.pointerId === pointerId && gestureRef.current?.end("cancel");
         };
       gestureRef.current = {
-        end: (endReason?: Dynamic): Dynamic => {
+        end: (endReason?: Dynamic) => {
           gestureRef.current = null;
-          (window as Dynamic).removeEventListener("pointerup", handlePointerCancel);
-          (window as Dynamic).removeEventListener("pointercancel", handlePointerCancel);
+          (window).removeEventListener("pointerup", handlePointerCancel);
+          (window).removeEventListener("pointercancel", handlePointerCancel);
           endReason === "cancel" &&
             (editorSession.cancelSession(), interactionHandlers.current.onCancel());
           interactionHandlers.current.onGesture?.(false);
         },
       };
-      (window as Dynamic).addEventListener("pointerup", handlePointerCancel);
-      (window as Dynamic).addEventListener("pointercancel", handlePointerCancel);
+      (window).addEventListener("pointerup", handlePointerCancel);
+      (window).addEventListener("pointercancel", handlePointerCancel);
       onGesture?.(true);
     },
-    handlePointerUp: Dynamic = (pointerEvent?: Dynamic): Dynamic => {
+    handlePointerUp: Dynamic = (pointerEvent?: Dynamic) => {
       pointerHandlers.onPointerUp(pointerEvent);
       gestureRef.current?.end("up");
     },
-    handlePointerCancelEvent: Dynamic = (pointerEvent?: Dynamic): Dynamic => {
+    handlePointerCancelEvent: Dynamic = (pointerEvent?: Dynamic) => {
       pointerHandlers.onPointerCancel(pointerEvent);
       gestureRef.current?.end("cancel");
     },
@@ -243,12 +243,12 @@ function VectorPathEditor({
       onPointerUp: handlePointerUp,
       onPointerCancel: handlePointerCancelEvent,
     },
-    controlPadding: Dynamic =
+    controlPadding =
       editorSession.hitRadiusPx === TOUCH_CONTROL_PADDING_PX
         ? TOUCH_CONTROL_PADDING_PX
         : VectorPathEditorConstant,
     items: Dynamic = [],
-    [minX, minY, maxX, maxY]: Dynamic = [
+    [minX, minY, maxX, maxY] = [
       1 / 0,
       1 / 0,
       -1 / 0,
@@ -257,12 +257,12 @@ function VectorPathEditor({
   path.contours.forEach(
     (contour?: Dynamic, contourIndex?: Dynamic): Dynamic =>
       contour.anchors.forEach(
-        (anchor?: Dynamic, anchorIndex?: Dynamic): Dynamic => {
+        (anchor?: Dynamic, anchorIndex?: Dynamic) => {
           let renderControl: Dynamic = (
-            controlPoint?: Dynamic,
+            controlPoint?: string,
             hoverPoint?: Dynamic,
-            cursor?: Dynamic,
-          ): Dynamic => {
+            cursor?: string,
+          ) => {
             let screenPoint: Dynamic = viewTransform.toScreen(hoverPoint);
             [minX, minY, maxX, maxY] = [
               Math.min(minX, screenPoint.x),
@@ -312,7 +312,7 @@ function VectorPathEditor({
         },
       ),
   );
-  let canvasRect: Dynamic = items.length
+  let canvasRect = items.length
     ? {
         left: minX - controlPadding - 2,
         top: minY - controlPadding - 2,
@@ -353,7 +353,7 @@ function VectorPathEditor({
           controls={"selected"}
         />
         {items.map(
-          ({ key: key, s: s, cursor: cursor }: Dynamic): Dynamic => (
+          ({ key: key, s: s, cursor: cursor }: Dynamic) => (
             <circle
               key={key}
               data-pen-part={key}

@@ -5,16 +5,16 @@ import {
 } from "../../runtime-types";
 
 const NotesFormattingStyledNestsConfig: Dynamic = {
-  styled: (formatLabel?: Dynamic): Dynamic =>
+  styled: (formatLabel?: Dynamic) =>
     uiMessage("inspector.formatting.theWholeNoteIsAlready") + formatLabel + " (its style)",
   nests: "Bold and italic do not combine in a note",
 };
-let noteFormattingExecuting: Dynamic = false;
-const NotesFormattingHandler: Dynamic = (): Dynamic => noteFormattingExecuting;
+let noteFormattingExecuting = false;
+const NotesFormattingHandler = () => noteFormattingExecuting;
 const NotesFormattingExecCommand: Dynamic = (
   ownerDocument?: Dynamic,
   command?: Dynamic,
-): Dynamic => {
+) => {
   noteFormattingExecuting = true;
   try {
     ownerDocument.execCommand("styleWithCSS", false, "false");
@@ -27,17 +27,17 @@ const findEditableRoot: Dynamic = (node?: Dynamic): Dynamic =>
   (node?.nodeType === 1 ? node : (node?.parentElement ?? null))?.closest(
     '[contenteditable="true"]',
   ) ?? null;
-const NotesFormattingGetSelection: Dynamic = (ownerDocument: Dynamic = document): Dynamic => {
+const NotesFormattingGetSelection = (ownerDocument = document) => {
   let editableRoot: Dynamic = findEditableRoot(
     ownerDocument.getSelection()?.anchorNode,
   );
   editableRoot && ownerDocument.activeElement !== editableRoot && editableRoot.focus();
 };
 function getNoteFormattingState(
-  ownerDocument: Dynamic = document,
+  ownerDocument = document,
   knownState?: Dynamic,
-): Dynamic {
-  let state: Dynamic = {
+) {
+  let state = {
       bold: false,
       italic: false,
       inBold: false,
@@ -47,8 +47,8 @@ function getNoteFormattingState(
       ul: false,
       ol: false,
     },
-    selection: Dynamic = ownerDocument.getSelection(),
-    selectedRange: Dynamic =
+    selection = ownerDocument.getSelection(),
+    selectedRange =
       selection && selection.rangeCount > 0 && !selection.isCollapsed
         ? selection.getRangeAt(0)
         : null;
@@ -63,7 +63,7 @@ function getNoteFormattingState(
       ownerDocument.queryCommandState("italic") &&
       (state.italic = state.inItalic = true));
   let editableRoot: Dynamic = null,
-    currentNode: Dynamic = selectedRange
+    currentNode = selectedRange
       ? selectedRange.commonAncestorContainer
       : (selection?.anchorNode ?? null);
   for (; currentNode && currentNode.nodeType !== 9; currentNode = currentNode.parentNode) {
@@ -85,26 +85,26 @@ function getNoteFormattingState(
             (state.ol = true);
   }
   if (editableRoot && selectedRange) {
-    let matchesSelector: Dynamic = (selector?: Dynamic): Dynamic =>
+    let matchesSelector = (selector?: string) =>
       [...editableRoot.querySelectorAll(selector)].some(
-        (node: Node): Dynamic => selectedRange.intersectsNode(node),
+        (node: Node) => selectedRange.intersectsNode(node),
       );
     state.bold ||= matchesSelector("b,strong");
     state.italic ||= matchesSelector("i,em");
-    let allBold: Dynamic = true,
-      allItalic: Dynamic = true,
-      allUnorderedList: Dynamic = true,
-      allOrderedList: Dynamic = true,
-      hasTextNodes: Dynamic = false,
-      textWalker: Dynamic = ownerDocument.createTreeWalker(editableRoot, 4);
+    let allBold = true,
+      allItalic = true,
+      allUnorderedList = true,
+      allOrderedList = true,
+      hasTextNodes = false,
+      textWalker = ownerDocument.createTreeWalker(editableRoot, 4);
     for (
-      let textNode: Dynamic = textWalker.nextNode();
+      let textNode = textWalker.nextNode();
       textNode;
       textNode = textWalker.nextNode()
     ) {
       if (!selectedRange.intersectsNode(textNode)) continue;
       hasTextNodes = true;
-      let parentElement: Dynamic = textNode.parentElement;
+      let parentElement = textNode.parentElement;
       allBold &&= !!parentElement?.closest("b,strong");
       allItalic &&= !!parentElement?.closest("i,em");
       allUnorderedList &&= !!parentElement?.closest("ul");
@@ -124,11 +124,11 @@ function getNoteFormattingState(
 function noteFormattingRefusal(
   format?: Dynamic,
   knownState?: Dynamic,
-  ownerDocument: Dynamic = document,
+  ownerDocument = document,
   messages: Dynamic = NotesFormattingStyledNestsConfig,
 ): Dynamic {
   if (knownState[format]) return messages.styled(format);
-  let formatState: Dynamic = getNoteFormattingState(ownerDocument, knownState);
+  let formatState = getNoteFormattingState(ownerDocument, knownState);
   return (format === "bold" ? formatState.inBold : formatState.inItalic)
     ? ""
     : (format === "bold" ? formatState.italic : formatState.bold)
@@ -136,20 +136,20 @@ function noteFormattingRefusal(
       : "";
 }
 function toggleNoteFormatting(
-  format?: Dynamic,
+  format?: string,
   knownState?: Dynamic,
-  ownerDocument: Dynamic = document,
-): Dynamic {
+  ownerDocument = document,
+) {
   noteFormattingRefusal(format, knownState, ownerDocument) === "" &&
     (NotesFormattingGetSelection(ownerDocument),
     NotesFormattingExecCommand(ownerDocument, format));
 }
 function toggleNoteList(
-  listType?: Dynamic,
-  ownerDocument: Dynamic = document,
-): Dynamic {
+  listType?: string,
+  ownerDocument = document,
+) {
   NotesFormattingGetSelection(ownerDocument);
-  let selection: Dynamic = ownerDocument.getSelection(),
+  let selection = ownerDocument.getSelection(),
     findBlock: Dynamic = (node: Node): Dynamic => {
       let element: Dynamic =
         node?.nodeType === 1 ? node : (node?.parentElement ?? null);
@@ -159,11 +159,11 @@ function toggleNoteList(
         null
       );
     },
-    caretOffset: Dynamic = -1;
+    caretOffset = -1;
   if (selection && selection.isCollapsed && selection.anchorNode) {
     let currentBlock: Dynamic = findBlock(selection.anchorNode);
     if (currentBlock) {
-      let offsetRange: Dynamic = ownerDocument.createRange();
+      let offsetRange = ownerDocument.createRange();
       offsetRange.selectNodeContents(currentBlock);
       offsetRange.setEnd(selection.anchorNode, selection.anchorOffset);
       caretOffset = offsetRange.toString().length;
@@ -176,13 +176,13 @@ function toggleNoteList(
   let newBlock: Dynamic =
     caretOffset >= 0 && selection?.anchorNode ? findBlock(selection.anchorNode) : null;
   if (newBlock && selection) {
-    let textWalker: Dynamic = ownerDocument.createTreeWalker(newBlock, 4);
+    let textWalker = ownerDocument.createTreeWalker(newBlock, 4);
     for (
-      let textNode: Dynamic = textWalker.nextNode(), remainingOffset: Dynamic = caretOffset;
+      let textNode = textWalker.nextNode(), remainingOffset = caretOffset;
       textNode;
       textNode = textWalker.nextNode()
     ) {
-      let length: Dynamic = (textNode.nodeValue ?? "").length,
+      let length = (textNode.nodeValue ?? "").length,
         nonEditableAncestor: Dynamic = textNode.parentElement?.closest(
           '[contenteditable="false"]',
         );

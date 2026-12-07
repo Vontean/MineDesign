@@ -8,14 +8,14 @@ import { expandCssShorthand } from "./shorthand";
 
 function resolveCssVariable(
   cssRules?: Dynamic,
-  selector?: Dynamic,
+  selector?: string | undefined,
   varExpression?: Dynamic,
 ): Dynamic {
-  let varMatch: Dynamic = /^var\(\s*(--[\w-]+)\s*(?:,\s*(.+))?\)$/s.exec(
+  let varMatch = /^var\(\s*(--[\w-]+)\s*(?:,\s*(.+))?\)$/s.exec(
     varExpression.trim(),
   );
   if (!varMatch) return "";
-  for (let candidateSelector of [selector, "html", ":root"] as Dynamic) {
+  for (let candidateSelector of [selector, "html", ":root"]) {
     let resolved: Dynamic = getCssRuleProperty(
       cssRules,
       candidateSelector,
@@ -25,7 +25,7 @@ function resolveCssVariable(
   }
   return varMatch[2]?.trim() ?? "";
 }
-function utilityClassSelector(rule?: Dynamic): Dynamic {
+function utilityClassSelector(rule?: Dynamic) {
   return rule.parent !== undefined
     ? `.${rule.parent} .${rule.className}`
     : rule.also !== undefined
@@ -40,9 +40,9 @@ function mergeAuthoredStyle(
 ): Dynamic {
   let authored: Dynamic = parseStyleDeclarations(styleText);
   if (classNames.length === 0 || utilityRules.length === 0) return authored;
-  let classSet: Dynamic = new Set(classNames),
+  let classSet = new Set(classNames),
     entries: Dynamic = new Map(),
-    setProperty: Dynamic = (declaration?: Dynamic, selector?: Dynamic): Dynamic => {
+    setProperty: Dynamic = (declaration?: Dynamic, selector?: string | undefined) => {
       entries.delete(declaration.prop);
       entries.set(
         declaration.prop,
@@ -80,7 +80,7 @@ function mergeAuthoredStyle(
 }
 function getCssPropertySources(declarations?: Dynamic): Dynamic {
   let entries: Dynamic = new Map(),
-    recordSource: Dynamic = (prop?: Dynamic, selector?: Dynamic): Dynamic => {
+    recordSource: Dynamic = (prop?: Dynamic, selector?: Dynamic) => {
       entries.delete(prop);
       entries.set(prop, selector);
     };

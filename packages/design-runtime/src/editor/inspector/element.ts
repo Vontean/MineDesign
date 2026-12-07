@@ -55,7 +55,7 @@ function getElementInspector(
         disabled: element.disabled,
       };
     },
-    sections: Dynamic = [],
+    sections = [],
     objectFitRow: Dynamic = {
       prop: "object-fit",
       get label() { return uiMessage("inspector.element.fit"); },
@@ -115,27 +115,27 @@ function getElementInspector(
     }),
     opensInNewTab: Dynamic = false;
   if (element.tag === "a") {
-    let isDynamicValue: Dynamic = (rawValue?: Dynamic): Dynamic => {
+    let isDynamicValue: Dynamic = (rawValue?: Dynamic) => {
         let kind: Dynamic = classifyStyleValue(rawValue).kind;
         return kind === "template" || kind === "var";
       },
       target: Dynamic = element.attrs.target,
-      canEditTarget: Dynamic = !isDynamicValue(target),
+      canEditTarget = !isDynamicValue(target),
       rel: Dynamic = element.attrs.rel,
-      canEditRel: Dynamic = !isDynamicValue(rel),
-      securityRelTokens: Dynamic = ["noopener", "noreferrer"],
+      canEditRel = !isDynamicValue(rel),
+      securityRelTokens = ["noopener", "noreferrer"],
       relTokens: Dynamic = (rel ?? "").trim().split(/\s+/).filter(Boolean),
       lowerRelTokens: Dynamic = relTokens.map(
         (token?: Dynamic): Dynamic => token.toLowerCase(),
       ),
-      relWithSecurity: Dynamic = [
+      relWithSecurity = [
         ...relTokens,
         ...securityRelTokens.filter(
-          (token?: Dynamic): Dynamic => !lowerRelTokens.includes(token),
+          (token?) => !lowerRelTokens.includes(token),
         ),
       ].join(" "),
       relWithoutSecurity: Dynamic = relTokens.filter(
-        (token?: Dynamic): Dynamic => !securityRelTokens.includes(token.toLowerCase()),
+        (token?: Dynamic) => !securityRelTokens.includes(token.toLowerCase()),
       ),
       linkRows: Dynamic = [
         buildAttributeRow("href", "Destination", "string", {
@@ -191,7 +191,7 @@ function getElementInspector(
       ],
     });
   if (element.tag === "ul" || element.tag === "ol") {
-    let isOrderedList: Dynamic = element.tag === "ol";
+    let isOrderedList = element.tag === "ol";
     sections.push({
       id: "list",
       get title() { return uiMessage("inspector.element.list"); },
@@ -237,10 +237,10 @@ function getElementInspector(
   }
   if (element.tag === "hr") {
     let buildBorderRow: Dynamic = (
-      propName?: Dynamic,
-      label?: Dynamic,
-      editor?: Dynamic,
-      extraSpec: Dynamic = {},
+      propName?: string,
+      label?: string,
+      editor?: string,
+      extraSpec = {},
     ): Dynamic => ({
       prop: propName,
       label: label,
@@ -313,9 +313,9 @@ function getElementInspector(
           );
   if (element.tag === "svg") {
     let buildStrokeRow: Dynamic = (
-      propName?: Dynamic,
-      label?: Dynamic,
-      editor?: Dynamic,
+      propName?: string,
+      label?: string,
+      editor?: string,
     ): Dynamic => ({
       prop: propName,
       label: label,
@@ -346,12 +346,12 @@ function getElementInspector(
       ],
     });
   }
-  let isFormControl: Dynamic =
+  let isFormControl =
       InspectorStyleMetadataInputTextareaButtonSet.has(element.tag),
     inputType: Dynamic = (element.attrs.type ?? "text").toLowerCase(),
-    isCheckable: Dynamic =
+    isCheckable =
       element.tag === "input" && (inputType === "checkbox" || inputType === "radio"),
-    isTextLikeInput: Dynamic =
+    isTextLikeInput =
       element.tag === "input" &&
       [
         "text",
@@ -367,13 +367,13 @@ function getElementInspector(
         "month",
         "week",
       ].includes(inputType),
-    handledAttrs: Dynamic = new Set();
+    handledAttrs = new Set();
   if (isFormControl) {
     let buildControlRow: Dynamic = (
         attrName?: Dynamic,
-        label?: Dynamic,
-        editor?: Dynamic,
-        choices?: Dynamic,
+        label?: string,
+        editor?: string,
+        choices?: string[] | undefined,
       ): Dynamic => (
         handledAttrs.add(attrName),
         {
@@ -394,7 +394,7 @@ function getElementInspector(
           disabled: element.disabled,
         }
       ),
-      controlRows: Dynamic = [];
+      controlRows = [];
     ((element.tag === "input" && !isCheckable) || element.tag === "textarea") &&
       controlRows.push(buildControlRow("placeholder", "Placeholder", "string"));
     element.tag === "input" &&
@@ -403,7 +403,7 @@ function getElementInspector(
       handledAttrs.add("type");
     if (isCheckable) {
       let checked: Dynamic = element.attrs.checked,
-        isCheckedLiteral: Dynamic =
+        isCheckedLiteral =
           checked == null ||
           checked === "" ||
           classifyStyleValue(checked).kind === "literal";
@@ -497,7 +497,7 @@ function getElementInspector(
       fillValue: Dynamic = fillValueRaw?.includes("var(")
         ? element.computed.fill
         : (fillValueRaw ?? element.attrs.fill ?? element.computed.fill),
-      hasVisibleFill: Dynamic = !/^none\b/i.test((fillValue ?? "").trim());
+      hasVisibleFill = !/^none\b/i.test((fillValue ?? "").trim());
     strokeRows = [
       buildShapeStrokeRow("stroke", hasVisibleFill ? "Stroke" : "Color", "color"),
       buildShapeStrokeRow("stroke-width", "Thickness", "number"),
@@ -527,7 +527,7 @@ function getElementInspector(
     ).toLowerCase(),
     isFlex: Dynamic = display.includes("flex"),
     isGrid: Dynamic = display.includes("grid"),
-    valueOnlyProps: Dynamic = new Set([
+    valueOnlyProps = new Set([
       "background",
       "border-radius",
       "border-top-left-radius",
@@ -557,12 +557,12 @@ function getElementInspector(
               : element.computed.webkitBackgroundClip,
         )),
     inlineColor: Dynamic = (authoredValues.get("color") ?? "").trim().toLowerCase(),
-    backgroundImage: Dynamic = isTextClipped
+    backgroundImage = isTextClipped
       ? sanitizeCssBackground(
           element.computed.backgroundImage ?? "",
         )
       : "transparent",
-    gradientLayer: Dynamic =
+    gradientLayer =
       /^(?:repeating-)?(?:linear|radial|conic)-gradient\(/i.test(backgroundImage)
         ? backgroundImage
         : undefined,
@@ -680,14 +680,14 @@ function getElementInspector(
         ]);
       return row;
     },
-    rowsForSection: Dynamic = (sectionName?: Dynamic): Dynamic =>
+    rowsForSection: Dynamic = (sectionName?: string): Dynamic =>
       propertySpecs.filter(
-        (propertySpec?: Dynamic): Dynamic => propertySpec.section === sectionName,
+        (propertySpec?: Dynamic) => propertySpec.section === sectionName,
       ).map(buildInspectorRow),
-    hasValue: Dynamic = (row?: Dynamic): Dynamic =>
+    hasValue: Dynamic = (row?: Dynamic) =>
       !!row && row.value != null && row.value !== "",
     staleRows: Dynamic = [],
-    addStaleRow: Dynamic = (row?: Dynamic): Dynamic => {
+    addStaleRow: Dynamic = (row?: Dynamic) => {
       let companionProp: Dynamic = Object.hasOwn(
           InspectorPropertySchemaBackgroundFontWeightFontStyleConfig,
           row.prop,
@@ -696,7 +696,7 @@ function getElementInspector(
               row.prop
             ]
           : undefined,
-        hasOrphanCompanionValue: Dynamic =
+        hasOrphanCompanionValue =
           row.companionValue != null &&
           row.companionValue !== "" &&
           !(companionProp && getPropertySpecification(companionProp));
@@ -792,23 +792,23 @@ function getElementInspector(
       ] as Dynamic)
         addStaleRow(row);
     let positionRows: Dynamic = rowsForSection("position"),
-      rowsByProp: Dynamic = new Map(
+      rowsByProp = new Map(
         [...sizingRows, ...positionRows].map(
           (row?: Dynamic): Dynamic => [row.prop, row],
         ),
       ),
       sizeRows: Dynamic = sizingRows.filter(
-        (row?: Dynamic): Dynamic =>
+        (row?: Dynamic) =>
           row.prop === "width" || row.prop === "height",
       ),
       minMaxRows: Dynamic = sizingRows.filter(
-        (row?: Dynamic): Dynamic => /^(min|max)-/.test(row.prop),
+        (row?: Dynamic) => /^(min|max)-/.test(row.prop),
       ),
       layoutRows: Dynamic = rowsForSection("layout"),
-      pickedLayoutRows: Dynamic = [],
+      pickedLayoutRows = [],
       layoutMode: Dynamic;
     if (showsLayoutControls) {
-      let layoutRowsByProp: Dynamic = new Map(
+      let layoutRowsByProp = new Map(
         layoutRows.map((row?: Dynamic): Dynamic => [row.prop, row]),
       );
       layoutMode = isGrid ? "grid" : isFlex ? "flex" : "block";
@@ -827,7 +827,7 @@ function getElementInspector(
           fallback: entry.value,
           varSource: undefined,
         }));
-      let directionRows: Dynamic =
+      let directionRows =
           layoutMode === "flex"
             ? [layoutRowsByProp.get("flex-direction"), layoutRowsByProp.get("flex-wrap")]
             : layoutMode === "grid"
@@ -861,7 +861,7 @@ function getElementInspector(
       for (let row of layoutRows as Dynamic)
         row.prop !== "display" &&
           !pickedLayoutRows.some(
-            (pickedRow?: Dynamic): Dynamic => pickedRow.prop === row.prop,
+            (pickedRow?: Dynamic) => pickedRow.prop === row.prop,
           ) &&
           addStaleRow(row);
     } else
@@ -877,7 +877,7 @@ function getElementInspector(
     let parentDisplay: Dynamic = (element.parentDisplay ?? "").toLowerCase(),
       parentIsFlexOrUnknown: Dynamic =
         element.parentDisplay === undefined || parentDisplay.includes("flex"),
-      childLayoutProps: Dynamic = parentDisplay.includes("grid")
+      childLayoutProps = parentDisplay.includes("grid")
         ? ["grid-column", "grid-row"]
         : parentIsFlexOrUnknown
           ? ["flex-grow"]
@@ -888,7 +888,7 @@ function getElementInspector(
       "grid-column",
       "grid-row",
       "justify-self",
-    ] as Dynamic)
+    ])
       childLayoutProps.includes(childProp) || addStaleRow(rowsByProp.get(childProp));
     let paddingRows: Dynamic = spacingRows.filter(
         (row?: Dynamic): Dynamic => row.prop.startsWith("padding-"),
@@ -904,7 +904,7 @@ function getElementInspector(
         rowsByProp.get("left"),
         rowsByProp.get("bottom"),
         rowsByProp.get("right"),
-        ...childLayoutProps.map((propName?: Dynamic): Dynamic => rowsByProp.get(propName)),
+        ...childLayoutProps.map((propName?) => rowsByProp.get(propName)),
       ],
       layoutSectionRows: Dynamic = [...pickedLayoutRows, ...paddingRows, ...marginRows];
     if (
@@ -928,7 +928,7 @@ function getElementInspector(
               : row,
         )
         .filter(
-          (row?: Dynamic): Dynamic =>
+          (row?: Dynamic) =>
             row.prop === element.hiddenSizingAxis
               ? false
               : hasValue(row)
@@ -941,13 +941,13 @@ function getElementInspector(
         !hasValue(row);
       if (inspectorOptions.forMulti) sizeSectionRows.every(isEmptyRow) && (sizeSectionRows = []);
       else
-        for (let axisName of ["sizing", "position"] as Dynamic) {
+        for (let axisName of ["sizing", "position"]) {
           let belongsToAxis: Dynamic = (row?: Dynamic): Dynamic =>
             (row.spec?.section === "position" ? "position" : "sizing") ===
             axisName;
           sizeSectionRows.filter(belongsToAxis).every(isEmptyRow) &&
             (sizeSectionRows = sizeSectionRows.filter(
-              (row?: Dynamic): Dynamic => !belongsToAxis(row),
+              (row?: Dynamic) => !belongsToAxis(row),
             ));
         }
     }
@@ -986,9 +986,9 @@ function getElementInspector(
       ...borderRows,
     ];
     isSvgPaintTarget &&
-      (appearanceRows = appearanceRows.filter((row?: Dynamic): Dynamic => {
+      (appearanceRows = appearanceRows.filter((row?: Dynamic) => {
         if (hasValue(row)) return true;
-        let isPlainAppearanceRow: Dynamic =
+        let isPlainAppearanceRow =
           row.spec?.section !== "border" &&
           row.spec?.section !== "borderSides" &&
           !valueOnlyProps.has(row.prop);
@@ -1052,7 +1052,7 @@ function getElementInspector(
       id: "effects",
       get title() { return uiMessage("inspector.element.effects"); },
       rows: effectRows.filter(
-        (row?: Dynamic): Dynamic => !isShapeShadowRow(row),
+        (row?: Dynamic) => !isShapeShadowRow(row),
       ),
       ...(shadowTargetsText
         ? {
@@ -1071,17 +1071,17 @@ function getElementInspector(
         : {}),
     });
   }
-  let knownProps: Dynamic = new Set(
+  let knownProps = new Set(
     propertySpecs.map(
       (propertySpec?: Dynamic): Dynamic => propertySpec.prop,
     ),
   );
   for (let prop of Object.values(
     InspectorPropertySchemaBackgroundFontWeightFontStyleConfig,
-  ) as Dynamic)
+  ))
     knownProps.add(prop);
   if (isTextClipped)
-    for (let prop of InspectorPropertySchemaItems as Dynamic)
+    for (let prop of InspectorPropertySchemaItems)
       knownProps.add(prop);
   (element.tag === "img" || element.tag === "video") && knownProps.add("object-fit");
   isFormControl && knownProps.add("appearance");
@@ -1097,15 +1097,15 @@ function getElementInspector(
       "border-top-width",
       "border-top-color",
       "border-top-style",
-    ] as Dynamic)
+    ])
       knownProps.add(prop);
-  let passthroughProps: Dynamic = new Set(
+  let passthroughProps = new Set(
       InspectorPropertySchemaCursorPointerEventsObjectFitValues,
     ),
     advancedRows: Dynamic = [
       ...staleRows,
       ...rowsForSection("advanced").filter(
-        (propertySpec?: Dynamic): Dynamic =>
+        (propertySpec?: Dynamic) =>
           !(isSvgPaintTarget && !isSvgText && propertySpec.prop === "overflow"),
       ),
     ];
@@ -1119,7 +1119,7 @@ function getElementInspector(
         fallback: computedValue(declaration.prop),
         disabled: element.disabled,
       });
-  for (let prop of InspectorPropertySchemaCursorPointerEventsObjectFitValues as Dynamic)
+  for (let prop of InspectorPropertySchemaCursorPointerEventsObjectFitValues)
     knownProps.has(prop) ||
       advancedRows.push({
         prop: prop,
@@ -1128,10 +1128,10 @@ function getElementInspector(
         fallback: computedValue(prop),
         disabled: element.disabled,
       });
-  let specialAttrs: Dynamic = new Set(
+  let specialAttrs = new Set(
     svgShapeTags.has(element.tag)
       ? InspectorStyleMetadataStrokeStrokeWidthFillValues.filter(
-          (prop?: Dynamic): Dynamic => !authoredValues.has(prop),
+          (prop?) => !authoredValues.has(prop),
         )
       : element.tag === "svg"
         ? ["preserveAspectRatio"]
@@ -1141,7 +1141,7 @@ function getElementInspector(
             ? ["src"]
             : [],
   );
-  for (let [attrName, attrValue] of Object.entries(element.attrs) as Dynamic)
+  for (let [attrName, attrValue] of Object.entries(element.attrs))
     InspectorStyleMetadataDataDcTplStyleSet.has(attrName) ||
       (element.tag === "img" && attrName === "src") ||
       handledAttrs.has(attrName) ||

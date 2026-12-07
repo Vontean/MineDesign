@@ -3,13 +3,13 @@ import {
   type Dynamic,
 } from "../runtime-types";
 
-const EditorTemplateExpressionsAZaZAZaZPattern: Dynamic = /^[A-Za-z_$][A-Za-z0-9_$]*/;
-const EditorTemplateExpressionsPattern: Dynamic = /^-?\d+(\.\d+)?$/;
+const EditorTemplateExpressionsAZaZAZaZPattern = /^[A-Za-z_$][A-Za-z0-9_$]*/;
+const EditorTemplateExpressionsPattern = /^-?\d+(\.\d+)?$/;
 function evaluateTemplateExpression(
   scope?: Dynamic,
   expression?: Dynamic,
 ): Dynamic {
-  let value: Dynamic = String(expression).trim();
+  let value = String(expression).trim();
   if (!value) return;
   if (
     value[0] === "(" &&
@@ -17,7 +17,7 @@ function evaluateTemplateExpression(
     hasOuterExpressionParentheses(value)
   )
     return evaluateTemplateExpression(scope, value.slice(1, -1));
-  let comparison: Dynamic = findExpressionComparison(value);
+  let comparison = findExpressionComparison(value);
   if (comparison) {
     let leftValue: Dynamic = evaluateTemplateExpression(
         scope,
@@ -52,16 +52,16 @@ function evaluateTemplateExpression(
         ? value.slice(1, -1)
         : resolveExpressionPath(scope, value);
 }
-function hasOuterExpressionParentheses(items?: Dynamic): Dynamic {
-  let index: Dynamic = 0;
-  for (let position: Dynamic = 0; position < items.length - 1; position++)
+function hasOuterExpressionParentheses(items?: Dynamic) {
+  let index = 0;
+  for (let position = 0; position < items.length - 1; position++)
     if (items[position] === "(") index++;
     else if (items[position] === ")" && (index--, index === 0)) return false;
   return true;
 }
-function findExpressionComparison(items?: Dynamic): Dynamic {
-  let index: Dynamic = 0;
-  for (let position: Dynamic = 0; position < items.length; position++) {
+function findExpressionComparison(items?: Dynamic) {
+  let index = 0;
+  for (let position = 0; position < items.length; position++) {
     let value: Dynamic = items[position];
     if (value === "[" || value === "(") index++;
     else if (value === "]" || value === ")") index--;
@@ -76,7 +76,7 @@ function findExpressionComparison(items?: Dynamic): Dynamic {
         !items.slice(0, position).trim()
       )
         continue;
-      let operator: Dynamic =
+      let operator =
         items[position + 2] === "=" ? value + "==" : value + "=";
       return {
         index: position,
@@ -102,7 +102,7 @@ function resolveExpressionPath(scope?: Dynamic, items?: Dynamic): Dynamic {
       resolvedValue = resolvedValue?.[pathSegment[0]];
       length += 1 + pathSegment[0].length;
     } else if (items[length] === "[") {
-      let count: Dynamic = 1,
+      let count = 1,
         bracketEnd: Dynamic = length + 1;
       for (; bracketEnd < items.length && count > 0; ) {
         if (items[bracketEnd] === "[") count++;

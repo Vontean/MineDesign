@@ -11,7 +11,7 @@ import { joinClassNames } from "./overlay-state";
 
 const ChromeMenuItemPreventDefault: Dynamic = (event?: Dynamic): Dynamic =>
   event.preventDefault();
-const ChromeMenuItemTarget: Dynamic = (event?: Dynamic): Dynamic => {
+const ChromeMenuItemTarget: Dynamic = (event?: Dynamic) => {
   (!(event.target instanceof Element) ||
     event.target.closest(editableElementSelector) === null) &&
     event.preventDefault();
@@ -26,7 +26,7 @@ function EditorMenuItem({
   hint: hint,
   icon: icon,
   "data-testid": dataTestid,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
   return (
     <button
@@ -81,17 +81,17 @@ function EditorMenuItem({
     </button>
   );
 }
-function getFocusableElements(container?: Dynamic): Dynamic {
+function getFocusableElements(container?: Dynamic) {
   return Array.from(
     container.querySelectorAll(
       'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
     ),
   ).filter(
-    (element?: Dynamic): Dynamic =>
+    (element?: Dynamic) =>
       element.tabIndex >= 0 && element.closest('[aria-hidden="true"]') === null,
   );
 }
-function isBaseUiFocusGuard(openChangeDetails?: Dynamic): Dynamic {
+function isBaseUiFocusGuard(openChangeDetails?: Dynamic) {
   let eventTarget: Dynamic = openChangeDetails.trigger ?? openChangeDetails.event?.target;
   return (
     eventTarget instanceof Element && eventTarget.hasAttribute("data-base-ui-focus-guard")

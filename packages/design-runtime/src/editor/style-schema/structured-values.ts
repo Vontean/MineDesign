@@ -9,22 +9,22 @@ import { validateStyleShadows } from "./shadow";
 import { getPropertyValidationClass, isStyleObject, validateOptionalStyleNumber, validateStyleEnum, validateStyleNumber } from "./validation";
 import { StyleSchemaValuesHandler, numberRangeSpec, integerRangeSpec, StyleSchemaValuesItems, transformFieldSpecs, StyleSchemaValuesTransformOpacityColorValues } from "./values";
 
-var pixelLengthRange: Dynamic;
-var percentLengthRange: Dynamic;
-var transitionDurationRange: Dynamic;
-var transitionDelayRange: Dynamic;
-var range200To10000: Dynamic;
-var range0To5000: Dynamic;
-var integerRange1To1000: Dynamic;
-var range0To100: Dynamic;
+var pixelLengthRange: { kind: string; lo: number | undefined; hi: number | undefined; };
+var percentLengthRange: { kind: string; lo: number | undefined; hi: number | undefined; };
+var transitionDurationRange: { kind: string; lo: number | undefined; hi: number | undefined; };
+var transitionDelayRange: { kind: string; lo: number | undefined; hi: number | undefined; };
+var range200To10000: { kind: string; lo: number | undefined; hi: number | undefined; };
+var range0To5000: { kind: string; lo: number | undefined; hi: number | undefined; };
+var integerRange1To1000: { kind: string; lo: number | undefined; hi: number | undefined; step: number | undefined; };
+var range0To100: { kind: string; lo: number | undefined; hi: number | undefined; };
 function validateStyleFields(fieldDefinitions?: Dynamic, styleObject?: Dynamic): Dynamic {
   if (!isStyleObject(styleObject)) return;
   let value: Dynamic = Object.create(null),
-    index: Dynamic = 0;
+    index = 0;
   for (let fieldDefinition of fieldDefinitions as Dynamic) {
     if (!StyleSchemaColorAndFontCall(styleObject, fieldDefinition.field))
       continue;
-    let fieldValue: Dynamic = validateStyleNumber(
+    let fieldValue = validateStyleNumber(
       fieldDefinition.cls,
       styleObject[fieldDefinition.field],
     );
@@ -34,13 +34,13 @@ function validateStyleFields(fieldDefinitions?: Dynamic, styleObject?: Dynamic):
   }
   return index > 0 ? value : undefined;
 }
-function validateStyleLength(lengthValue?: Dynamic): Dynamic {
+function validateStyleLength(lengthValue?: Dynamic) {
   if (!isStyleObject(lengthValue)) return;
-  let value: Dynamic = StyleSchemaColorAndFontCall(lengthValue, "px"),
-    hasPercent: Dynamic = StyleSchemaColorAndFontCall(lengthValue, "pct");
+  let value = StyleSchemaColorAndFontCall(lengthValue, "px"),
+    hasPercent = StyleSchemaColorAndFontCall(lengthValue, "pct");
   if (value === hasPercent) return;
   if (value) {
-    let pixelValue: Dynamic = validateStyleNumber(
+    let pixelValue = validateStyleNumber(
       pixelLengthRange,
       lengthValue.px,
     );
@@ -50,7 +50,7 @@ function validateStyleLength(lengthValue?: Dynamic): Dynamic {
           px: pixelValue,
         };
   }
-  let percentValue: Dynamic = validateStyleNumber(
+  let percentValue = validateStyleNumber(
     percentLengthRange,
     lengthValue.pct,
   );
@@ -78,7 +78,7 @@ function validateStyleTransition(transition?: Dynamic): Dynamic {
       return;
     let items: Dynamic = [];
     for (let propertyName of propertyNames as Dynamic) {
-      let validatedProperty: Dynamic = validateStyleEnum(
+      let validatedProperty = validateStyleEnum(
         StyleSchemaValuesTransformOpacityColorValues,
         propertyName,
       );
@@ -87,17 +87,17 @@ function validateStyleTransition(transition?: Dynamic): Dynamic {
     }
     value = items;
   }
-  let duration: Dynamic = validateOptionalStyleNumber(
+  let duration = validateOptionalStyleNumber(
       transitionDurationRange,
       transition.duration,
       200,
     ),
-    delay: Dynamic = validateOptionalStyleNumber(
+    delay = validateOptionalStyleNumber(
       transitionDelayRange,
       transition.delay,
       0,
     ),
-    easing: Dynamic =
+    easing =
       transition.easing === undefined
         ? "ease"
         : validateStyleEnum(
@@ -113,9 +113,9 @@ function validateStyleTransition(transition?: Dynamic): Dynamic {
     };
 }
 function validateStyleValue(
-  propertyName?: Dynamic,
+  propertyName?: string,
   propertyValue?: Dynamic,
-  nodeType?: Dynamic,
+  nodeType?: string | undefined,
 ): Dynamic {
   let value: Dynamic = getPropertyValidationClass(
     propertyName,

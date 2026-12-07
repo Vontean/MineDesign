@@ -10,7 +10,7 @@ import { toModuleNamespace } from "../../module-helpers";
 var reactColorContrastCopy: Dynamic;
 const ResetValue = "Reset";
 const ColorContrastCopyLabel = (): string => uiMessage("inspector.contrastCopy.moreActions");
-const ColorContrastCopyHandler = (section?: Dynamic): string =>
+const ColorContrastCopyHandler = (section?: string): string =>
   uiMessage("inspector.contrastCopy.addToSection", { section: String(section) });
 const CloseValue = "Close";
 const TypeValue = "Type";
@@ -35,9 +35,9 @@ const ColorContrastCopyGoodContrastLabel = (): string => uiMessage("inspector.co
 const ColorContrastCopyPoorContrastLabel = (): string => uiMessage("inspector.contrastCopy.poorContrast");
 const ColorContrastCopyUseReadableShadeLabel = (): string => uiMessage("inspector.contrastCopy.useAReadableShade");
 function invalidNumericValueMessage(
-  fieldName?: Dynamic,
-  unitHint?: Dynamic,
-): Dynamic {
+  fieldName?: string | undefined,
+  unitHint?: string | undefined,
+) {
   return (
     uiMessage("inspector.contrastCopy.nothingChanged") +
     (fieldName ?? uiMessage("inspector.contrastCopy.thisField")) +
@@ -46,14 +46,14 @@ function invalidNumericValueMessage(
     "."
   );
 }
-function additionalPassingGroundsMessage(count: number): Dynamic {
+function additionalPassingGroundsMessage(count: number) {
   return count > 0
     ? "; " +
         String(count) +
         (count === 1 ? " more ground passes" : " more grounds pass")
     : "";
 }
-function contrastSentence(result?: Dynamic): Dynamic {
+function contrastSentence(result?: Dynamic) {
   return (
     (result.passes ? ColorContrastCopyGoodContrastLabel() : ColorContrastCopyPoorContrastLabel()) +
     ", " +
@@ -65,14 +65,14 @@ function contrastSentence(result?: Dynamic): Dynamic {
     (result.passes ? "" : ", below " + result.min)
   );
 }
-function detailedContrastSentence(result?: Dynamic): Dynamic {
-  let sentence: Dynamic = contrastSentence(result),
+function detailedContrastSentence(result?: Dynamic) {
+  let sentence = contrastSentence(result),
     failingGrounds: Dynamic = result.alsoFailing ?? [];
   failingGrounds.length > 0 &&
     (sentence += "; also below " + result.min + " on " + failingGrounds.join(" and "));
   return sentence + additionalPassingGroundsMessage(result.alsoPassing ?? 0);
 }
-function summarizedContrastSentence(result?: Dynamic): Dynamic {
+function summarizedContrastSentence(result?: Dynamic) {
   let failingCount: Dynamic = result.alsoFailing ?? 0;
   return (
     contrastSentence(result) +
@@ -84,7 +84,7 @@ function summarizedContrastSentence(result?: Dynamic): Dynamic {
     additionalPassingGroundsMessage(result.alsoPassing ?? 0)
   );
 }
-function readableShadeDescription(shade?: Dynamic): Dynamic {
+function readableShadeDescription(shade?: Dynamic) {
   return (
     uiMessage("inspector.contrastCopy.changesTheColorTo") +
     shade.hex +

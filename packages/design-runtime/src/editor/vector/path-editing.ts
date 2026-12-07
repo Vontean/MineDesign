@@ -3,23 +3,23 @@ import {
   type Dynamic,
 } from "../../runtime-types";
 
-const VectorPathEditingConstant: Dynamic = 10;
-const TOUCH_HIT_RADIUS_PX: Dynamic = 20;
-const VectorPathEditingLimit: Dynamic = 4;
+const VectorPathEditingConstant = 10;
+const TOUCH_HIT_RADIUS_PX = 20;
+const VectorPathEditingLimit = 4;
 function constrainVectorPointAngle(
   anchorPoint?: Dynamic,
   targetPoint?: Dynamic,
 ): Dynamic {
-  let value: Dynamic = targetPoint.x - anchorPoint.x,
-    deltaY: Dynamic = targetPoint.y - anchorPoint.y,
-    distance: Dynamic = Math.hypot(value, deltaY);
+  let value = targetPoint.x - anchorPoint.x,
+    deltaY = targetPoint.y - anchorPoint.y,
+    distance = Math.hypot(value, deltaY);
   if (distance === 0)
     return {
       x: anchorPoint.x,
       y: anchorPoint.y,
     };
-  let angleStep: Dynamic = Math.PI / 4,
-    snappedAngle: Dynamic = Math.round(Math.atan2(deltaY, value) / angleStep) * angleStep;
+  let angleStep = Math.PI / 4,
+    snappedAngle = Math.round(Math.atan2(deltaY, value) / angleStep) * angleStep;
   return {
     x: anchorPoint.x + distance * Math.cos(snappedAngle),
     y: anchorPoint.y + distance * Math.sin(snappedAngle),
@@ -41,8 +41,8 @@ function moveVectorPart(
   let anchors: Dynamic = value.anchors.slice(),
     length: Dynamic = anchors.length;
   if (selection.part === "anchor") {
-    let deltaX: Dynamic = position.x - anchor.x,
-      deltaY: Dynamic = position.y - anchor.y,
+    let deltaX = position.x - anchor.x,
+      deltaY = position.y - anchor.y,
       updatedSegment: Dynamic =
         anchor.seg.kind === "quad"
           ? {
@@ -149,7 +149,7 @@ function moveVectorPart(
             }
           : undefined,
       );
-      let previousAnchorIndex: Dynamic =
+      let previousAnchorIndex =
           selection.anchor > 0
             ? selection.anchor - 1
             : contourState.closed
@@ -175,7 +175,7 @@ function insertVectorAnchor(vectorPath?: Dynamic, selection?: Dynamic): Dynamic 
   let anchor: Dynamic = value.anchors[selection.anchor];
   if (!anchor) return vectorPath;
   let length: Dynamic = value.anchors.length,
-    previousAnchorIndex: Dynamic =
+    previousAnchorIndex =
       selection.anchor > 0
         ? selection.anchor - 1
         : value.closed
@@ -251,7 +251,7 @@ function setVectorTangentKind(
   vectorPath?: Dynamic,
   anchorIndex?: Dynamic,
   contourIndex?: Dynamic,
-  tangentSide?: Dynamic,
+  tangentSide?: string,
   fallbackControl?: Dynamic,
 ): Dynamic {
   let contour: Dynamic = vectorPath.contours[anchorIndex];
@@ -268,17 +268,17 @@ function setVectorTangentKind(
   if (!arrivingControl || !departingControl) return vectorPath;
   let primaryControl: Dynamic = tangentSide === "arriving" ? arrivingControl : departingControl,
     secondaryControl: Dynamic = tangentSide === "arriving" ? departingControl : arrivingControl,
-    deltaX: Dynamic = anchor.x - primaryControl.x,
-    deltaY: Dynamic = anchor.y - primaryControl.y,
-    distance: Dynamic = Math.hypot(deltaX, deltaY);
+    deltaX = anchor.x - primaryControl.x,
+    deltaY = anchor.y - primaryControl.y,
+    distance = Math.hypot(deltaX, deltaY);
   if (distance === 0) return vectorPath;
   let referenceControl: Dynamic = fallbackControl ?? anchor,
-    controlDistance: Dynamic =
+    controlDistance =
       tangentKind === "symmetric"
         ? distance
         : Math.hypot(secondaryControl.x - referenceControl.x, secondaryControl.y - referenceControl.y),
-    unitX: Dynamic = deltaX / distance,
-    unitY: Dynamic = deltaY / distance,
+    unitX = deltaX / distance,
+    unitY = deltaY / distance,
     state: Dynamic = {
       x: anchor.x + unitX * controlDistance,
       y: anchor.y + unitY * controlDistance,
@@ -357,7 +357,7 @@ function resetVectorControl(vectorPath?: Dynamic, selection?: Dynamic): Dynamic 
 function deleteVectorAnchor(vectorPath?: Dynamic, selection?: Dynamic): Dynamic {
   let value: Dynamic = vectorPath.contours[selection.contour];
   if (!value || !value.anchors[selection.anchor]) return vectorPath;
-  let minimumAnchors: Dynamic = value.closed ? 3 : 2,
+  let minimumAnchors = value.closed ? 3 : 2,
     remainingContours: Dynamic = vectorPath.contours.slice();
   if (value.anchors.length <= minimumAnchors) {
     remainingContours.splice(selection.contour, 1);
@@ -368,7 +368,7 @@ function deleteVectorAnchor(vectorPath?: Dynamic, selection?: Dynamic): Dynamic 
   let remainingAnchors: Dynamic = value.anchors.slice();
   remainingAnchors.splice(selection.anchor, 1);
   if (value.closed || selection.anchor < remainingAnchors.length) {
-    let replacementIndex: Dynamic = selection.anchor % remainingAnchors.length,
+    let replacementIndex = selection.anchor % remainingAnchors.length,
       replacementAnchor: Dynamic = remainingAnchors[replacementIndex];
     replacementAnchor &&
       (remainingAnchors[replacementIndex] = {
@@ -386,24 +386,24 @@ function deleteVectorAnchor(vectorPath?: Dynamic, selection?: Dynamic): Dynamic 
     contours: remainingContours,
   };
 }
-function vectorHitRadius(pointerEvent?: Dynamic): Dynamic {
+function vectorHitRadius(pointerEvent?: Dynamic) {
   return pointerEvent.pointerType === "touch"
     ? TOUCH_HIT_RADIUS_PX
     : VectorPathEditingConstant;
 }
-function captureVectorPointer(element?: Dynamic, pointerId?: Dynamic): Dynamic {
+function captureVectorPointer(element?: Dynamic, pointerId?: Dynamic) {
   try {
     element.setPointerCapture(pointerId);
   } catch {}
 }
-function blurVectorInput(): Dynamic {
-  let activeElement: Dynamic = (document as Dynamic).activeElement;
+function blurVectorInput() {
+  let activeElement: Dynamic = (document).activeElement;
   activeElement &&
     (activeElement.tagName === "INPUT" ||
       activeElement.tagName === "TEXTAREA") &&
     activeElement.blur?.();
 }
-function vectorUsesCoarsePointer(): Dynamic {
+function vectorUsesCoarsePointer() {
   return (
     typeof matchMedia !== "undefined" &&
     matchMedia("(pointer: coarse)").matches
@@ -414,13 +414,13 @@ function showVectorControls(
   contour?: Dynamic,
   contourIndex?: Dynamic,
   requestedPart?: Dynamic,
-  extraPart?: Dynamic,
+  extraPart?: string | undefined,
   selection?: Dynamic,
 ): Dynamic {
   if (selectionPart !== "selected") return true;
   if (!selection || selection.contour !== contourIndex) return false;
   let length: Dynamic = contour.anchors.length,
-    callback: Dynamic = (anchorIndex?: Dynamic): Dynamic =>
+    callback: Dynamic = (anchorIndex?: Dynamic) =>
       anchorIndex > 0 ? anchorIndex - 1 : contour.closed ? length - 1 : -1,
     getControlIndices: Dynamic = (anchorIndex?: Dynamic, part?: Dynamic): Dynamic => {
       let segment: Dynamic = contour.anchors[anchorIndex]?.seg;
@@ -437,9 +437,9 @@ function showVectorControls(
     getControlIndices(requestedPart, extraPart).includes(controlIndex)
   );
 }
-function sameVectorPath(leftPath?: Dynamic, rightPath?: Dynamic): Dynamic {
+function sameVectorPath(leftPath?: Dynamic, rightPath?: Dynamic) {
   if (leftPath.contours.length !== rightPath.contours.length) return false;
-  for (let index: Dynamic = 0; index < leftPath.contours.length; index += 1) {
+  for (let index = 0; index < leftPath.contours.length; index += 1) {
     let value: Dynamic = leftPath.contours[index],
       rightContour: Dynamic = rightPath.contours[index];
     if (
@@ -450,7 +450,7 @@ function sameVectorPath(leftPath?: Dynamic, rightPath?: Dynamic): Dynamic {
     )
       return false;
     for (
-      let anchorIndex: Dynamic = 0;
+      let anchorIndex = 0;
       anchorIndex < value.anchors.length;
       anchorIndex += 1
     ) {

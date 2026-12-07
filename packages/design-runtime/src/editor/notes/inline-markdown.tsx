@@ -10,21 +10,21 @@ var jsxNotesInlineMarkdown: Dynamic;
 const NotesInlineMarkdownPattern = /(\*\*([^*]+)\*\*)|(\*([^*]+)\*)|(\[([^\]\[]+)\]\(([^)\s\[]+)\))/g;
 const inlineMarkdownEscapedChars = "*`[]\\";
 const NotesInlineMarkdownUFDDUFDDPattern = /[\uFDD0-\uFDD4]/g;
-const encodeEscapes = (text: string): Dynamic =>
+const encodeEscapes = (text: string) =>
   text
     .replace(NotesInlineMarkdownUFDDUFDDPattern, "")
     .replace(
       /\\([*\u0060[\]\\])/g,
-      (matchedText?: Dynamic, escapedChar?: Dynamic): Dynamic =>
+      (matchedText?, escapedChar?: Dynamic) =>
         String.fromCharCode(64976 + inlineMarkdownEscapedChars.indexOf(escapedChar)),
     );
 const decodeEscapes = (
   text?: Dynamic,
-  shouldEscape: Dynamic = false,
+  shouldEscape = false,
 ): Dynamic =>
   text.replace(
     NotesInlineMarkdownUFDDUFDDPattern,
-    (placeholder?: Dynamic): Dynamic =>
+    (placeholder?: Dynamic) =>
       (shouldEscape ? "\\" : "") + (inlineMarkdownEscapedChars[placeholder.charCodeAt(0) - 64976] ?? ""),
   );
 function trimCodeSpanPadding(text?: Dynamic, span?: Dynamic): Dynamic {
@@ -35,7 +35,7 @@ function trimCodeSpanPadding(text?: Dynamic, span?: Dynamic): Dynamic {
   ) {
     let from: Dynamic = span.from;
     for (; from < span.to && text.charCodeAt(from) === 32; ) from++;
-    let innerEnd: Dynamic = span.to - 1;
+    let innerEnd = span.to - 1;
     for (; innerEnd > from && text.charCodeAt(innerEnd) === 32; ) innerEnd--;
     if (
       from < span.to &&
@@ -46,14 +46,14 @@ function trimCodeSpanPadding(text?: Dynamic, span?: Dynamic): Dynamic {
   return text.slice(span.from, span.to);
 }
 function scanMarkdownCodeSpans(text: string): Dynamic {
-  let runStarts: Dynamic = [],
-    runLengths: Dynamic = [];
-  for (let scanIndex: Dynamic = 0; scanIndex < text.length; ) {
+  let runStarts = [],
+    runLengths = [];
+  for (let scanIndex = 0; scanIndex < text.length; ) {
     if (text.charCodeAt(scanIndex) !== 96) {
       scanIndex++;
       continue;
     }
-    let runEnd: Dynamic = scanIndex;
+    let runEnd = scanIndex;
     for (; runEnd < text.length && text.charCodeAt(runEnd) === 96; )
       runEnd++;
     runStarts.push(scanIndex);
@@ -62,18 +62,18 @@ function scanMarkdownCodeSpans(text: string): Dynamic {
   }
   let closingRunIndex: Dynamic = new Array(runStarts.length).fill(-1),
     nextRunByLength: Dynamic = new Map();
-  for (let runIndex: Dynamic = runStarts.length - 1; runIndex >= 0; runIndex--) {
+  for (let runIndex = runStarts.length - 1; runIndex >= 0; runIndex--) {
     closingRunIndex[runIndex] = nextRunByLength.get(runLengths[runIndex]) ?? -1;
     nextRunByLength.set(runLengths[runIndex], runIndex);
   }
-  let index: Dynamic = 0;
-  return (fromIndex?: Dynamic): Dynamic => {
+  let index = 0;
+  return (fromIndex?: Dynamic) => {
     for (; index < runStarts.length; index++) {
-      let openStart: Dynamic = runStarts[index];
+      let openStart = runStarts[index];
       if (openStart < fromIndex) continue;
       let closeRun: Dynamic = closingRunIndex[index];
       if (closeRun < 0) continue;
-      let runLength: Dynamic = runLengths[index];
+      let runLength = runLengths[index];
       return {
         start: openStart,
         end: runStarts[closeRun] + runLength,
@@ -83,19 +83,19 @@ function scanMarkdownCodeSpans(text: string): Dynamic {
     }
   };
 }
-function escapeMarkdownInline(text: string): Dynamic {
+function escapeMarkdownInline(text: string) {
   return text.replace(/[*\u0060[\]\\]/g, "\\$&");
 }
 function parseNoteInlineMarkdown(
   markdown?: Dynamic,
   parseOptions?: Dynamic,
 ): Dynamic {
-  let tokens: Dynamic = [],
+  let tokens = [],
     workingText: Dynamic =
       parseOptions?.escapes === true ? encodeEscapes(markdown) : markdown,
     findNextCodeSpan: Dynamic = scanMarkdownCodeSpans(workingText),
     pendingMatch: Dynamic,
-    index: Dynamic = 0;
+    index = 0;
   for (; index < workingText.length; ) {
     let codeSpan: Dynamic = findNextCodeSpan(index);
     (pendingMatch === undefined || (pendingMatch !== null && pendingMatch.index < index)) &&
@@ -163,7 +163,7 @@ function parseNoteInlineMarkdown(
               }));
     index = match.index + match[0].length;
   }
-  let mergedTokens: Dynamic = [];
+  let mergedTokens = [];
   for (let token of tokens as Dynamic) {
     let lastToken: Dynamic = mergedTokens[mergedTokens.length - 1];
     token.kind === "text" && lastToken?.kind === "text"

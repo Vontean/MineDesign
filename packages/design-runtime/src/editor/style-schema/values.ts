@@ -6,32 +6,32 @@ import { StyleSchemaNodeTypesAutoNoneValues, StyleSchemaNodeTypesBlockInlineBloc
 
 var StyleSchemaValuesSansSerifMonoConfig: Dynamic;
 const StyleSchemaValuesHandler = (
-  minValue?: Dynamic,
-  maxValue?: Dynamic,
-): Dynamic => ({
+  minValue?: number,
+  maxValue?: number,
+) => ({
   kind: "len",
   lo: minValue,
   hi: maxValue,
 });
 const numberRangeSpec = (
-  minValue?: Dynamic,
-  maxValue?: Dynamic,
-): Dynamic => ({
+  minValue?: number,
+  maxValue?: number,
+) => ({
   kind: "num",
   lo: minValue,
   hi: maxValue,
 });
 const integerRangeSpec = (
-  minValue?: Dynamic,
-  maxValue?: Dynamic,
-  stepValue?: Dynamic,
-): Dynamic => ({
+  minValue?: number,
+  maxValue?: number,
+  stepValue?: number,
+) => ({
   kind: "int",
   lo: minValue,
   hi: maxValue,
   step: stepValue,
 });
-const enumSpec = (enumValues?: Dynamic): Dynamic => ({
+const enumSpec = (enumValues?: string[]) => ({
   kind: "enum",
   values: enumValues,
 });
@@ -44,8 +44,8 @@ const StyleSchemaValuesClosestSideClosestCornerFarthestSideValues = [
   "closest-corner",
   "farthest-side",
 ];
-var StyleSchemaValuesItems: Dynamic;
-var transformFieldSpecs: Dynamic;
+var StyleSchemaValuesItems: { field: string; cls: { kind: string; lo: number | undefined; hi: number | undefined; }; fn: string; unit: string; }[];
+var transformFieldSpecs: { field: string; cls: { kind: string; lo: number | undefined; hi: number | undefined; }; }[];
 const supportedStyleProperties = [
   "fontSize",
   "fontWeight",

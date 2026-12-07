@@ -9,11 +9,11 @@ import { ScCamelValue, toParserHtml } from "../html/tag-normalization";
 import { promoteSvgShapeToRoot, selectedRootElementIds } from "../selection/element-order";
 
 const ClipboardTemplateFlatteningAZaZPattern = /\{\{\s*([A-Za-z_$][\w$]*)\s*\}\}/g;
-var unsafeTemplateCodePattern: Dynamic;
-const ClipboardTemplateFlatteningMatch = (html: string): Dynamic =>
+var unsafeTemplateCodePattern: RegExp;
+const ClipboardTemplateFlatteningMatch = (html: string) =>
   html.match(unsafeTemplateCodePattern)?.length ?? 0;
 const ClipboardTemplateFlatteningSoleVariablePattern = /^\s*\{\{\s*[A-Za-z_$][\w$]*\s*\}\}\s*$/;
-var ClipboardTemplateFlatteningScriptStyleIframeSet: Dynamic;
+var ClipboardTemplateFlatteningScriptStyleIframeSet: Set<string>;
 var ClipboardTemplateFlatteningSubscribers: Dynamic;
 const ClipboardTemplateFlatteningLimit = 2e5;
 const ClipboardTemplateFlatteningTrueFalseNullSet = new Set([
@@ -193,7 +193,7 @@ function flattenSelectionTemplates(
   let selectedElements: Dynamic = selectedRootElementIds(editorApi, [
       ...new Set<number>(
         selectedIds.map(
-          (id: number): Dynamic =>
+          (id: number) =>
             promoteSvgShapeToRoot(editorApi, id),
         ),
       ),
@@ -213,14 +213,14 @@ function flattenSelectionTemplates(
       )
     )
       continue;
-    let hasNoSiblings: Dynamic = true;
+    let hasNoSiblings = true;
     for (
       let chainElement: Dynamic = ancestor;
       chainElement && hasNoSiblings;
       chainElement = chainElement.parentElement
     )
       hasNoSiblings = [...(chainElement.parentNode?.children ?? [])].every(
-        (sibling?: Dynamic): Dynamic =>
+        (sibling?: Dynamic) =>
           sibling === chainElement ||
           ClipboardTemplateFlatteningHelmetScriptPattern.test(sibling.tagName),
       );
@@ -228,10 +228,10 @@ function flattenSelectionTemplates(
     let wrapperClone: Dynamic = ancestor.cloneNode(false);
     wrapperClone.removeAttribute(DcTplAttribute);
     wrapperClone.removeAttribute("style");
-    let templateElement: Dynamic = (document as Dynamic).createElement("template");
+    let templateElement = (document).createElement("template");
     templateElement.content.appendChild(wrapperClone);
     let wrapperHtml: Dynamic = fromParserHtml(templateElement.innerHTML),
-      text: Dynamic = "</x-import>";
+      text = "</x-import>";
     wrappedHtml =
       wrapperHtml.slice(0, wrapperHtml.length - text.length) +
       `

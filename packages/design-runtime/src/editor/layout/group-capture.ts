@@ -3,7 +3,7 @@ import {
   type Dynamic,
 } from "../../runtime-types";
 
-const LayoutGroupCaptureBackgroundColorBorderStyleBorderColorValues: Dynamic = [
+const LayoutGroupCaptureBackgroundColorBorderStyleBorderColorValues = [
   "background-color",
   "border-style",
   "border-color",

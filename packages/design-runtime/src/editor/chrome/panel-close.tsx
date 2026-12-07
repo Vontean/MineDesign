@@ -11,7 +11,7 @@ var reactChromePanelClose: Dynamic;
 var jsxChromePanelClose: Dynamic;
 const ChromePanelCloseClassNames = "[&_[role=radio]]:px-0 [&_[role=radio]]:min-w-[calc(var(--cds-h-control)_-_2px)]";
 const compactSegmentedControlClassName = "[&_[data-cds=SegmentedControl]]:gap-0 [&_[data-cds=SegmentedControl]]:p-0 [&_[role=radio]]:px-0 [&_[role=radio]]:min-w-[var(--cds-h-control)]";
-function usePanelClose(isOpen?: Dynamic, isOpenNowCheck?: Dynamic): Dynamic {
+function usePanelClose(isOpen?: Dynamic, isOpenNowCheck?: Dynamic) {
   let latestStateRef: Dynamic = (0, reactChromeResizeGrip.useRef)({
     open: isOpen,
     isOpenNow: isOpenNowCheck,
@@ -22,19 +22,19 @@ function usePanelClose(isOpen?: Dynamic, isOpenNowCheck?: Dynamic): Dynamic {
   };
   let isMountedRef: Dynamic = (0, reactChromeResizeGrip.useRef)(false);
   (0, reactChromeResizeGrip.useEffect)(
-    (): Dynamic => (
+    () => (
       (isMountedRef.current = true),
-      (): Dynamic => {
+      () => {
         isMountedRef.current = false;
       }
     ),
     [],
   );
-  (0, reactChromeResizeGrip.useEffect)((): Dynamic => {
+  (0, reactChromeResizeGrip.useEffect)(() => {
     if (isOpen)
-      return (): Dynamic => {
+      return () => {
         ChromeResizeGripCurrentState !== null &&
-          requestAnimationFrame((): Dynamic => {
+          requestAnimationFrame(() => {
             let { open: current, isOpenNow: latestIsOpenNowCheck }: Dynamic =
               latestStateRef.current;
             (latestIsOpenNowCheck ? latestIsOpenNowCheck() : isMountedRef.current && current) ||
@@ -43,18 +43,18 @@ function usePanelClose(isOpen?: Dynamic, isOpenNowCheck?: Dynamic): Dynamic {
       };
   }, [isOpen]);
 }
-function panelCanRestoreFocus(): Dynamic {
+function panelCanRestoreFocus() {
   if (
     ChromeResizeGripCurrentState === null ||
-    !(document as Dynamic).hasFocus()
+    !(document).hasFocus()
   )
     return false;
-  let activeElement: Dynamic = (document as Dynamic).activeElement;
+  let activeElement = (document).activeElement;
   if (
     !(
       activeElement === null ||
-      activeElement === (document as Dynamic).body ||
-      activeElement === (document as Dynamic).documentElement
+      activeElement === (document).body ||
+      activeElement === (document).documentElement
     )
   )
     return false;
@@ -66,7 +66,7 @@ function panelCanRestoreFocus(): Dynamic {
     : (focusTarget.focus({
         preventScroll: true,
       }),
-      (document as Dynamic).activeElement === focusTarget);
+      (document).activeElement === focusTarget);
 }
 export {
   ChromePanelCloseClassNames,

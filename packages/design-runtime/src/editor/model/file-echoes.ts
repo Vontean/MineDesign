@@ -10,7 +10,7 @@ var ModelFileEchoesRegistry: Dynamic;
 var expectedChangesByProject: Dynamic;
 const ModelFileEchoesResolvedValue = 10 * 6e4;
 var landedChangesByProject: Dynamic;
-function normalizeSmartPunctuation(text: string): Dynamic {
+function normalizeSmartPunctuation(text: string) {
   return text
     .replace(/[\u2018\u2019\u201A\u201B\u2039\u203A]/g, "'")
     .replace(/[\u201C\u201D\u201E\u201F\u00AB\u00BB]/g, '"')
@@ -23,9 +23,9 @@ function normalizeSmartPunctuation(text: string): Dynamic {
     )
     .replace(/#/g, "");
 }
-function normalizeProjectFilePath(filePath: string): Dynamic {
-  let segments: Dynamic = [];
-  for (let segment of filePath.split("/") as Dynamic)
+function normalizeProjectFilePath(filePath: string) {
+  let segments = [];
+  for (let segment of filePath.split("/"))
     if (!(segment === "" || segment === ".")) {
       if (segment === "..") {
         segments.pop();
@@ -33,13 +33,13 @@ function normalizeProjectFilePath(filePath: string): Dynamic {
       }
       segments.push(segment);
     }
-  let fileName: Dynamic = segments.pop();
+  let fileName = segments.pop();
   return fileName === undefined
     ? ""
     : [...segments, normalizeSmartPunctuation(fileName)].join("/");
 }
-function expectLocalFileEcho(filePath?: string, count: Dynamic = 1): Dynamic {
-  let now: Dynamic = Date.now(),
+function expectLocalFileEcho(filePath?: string, count = 1) {
+  let now = Date.now(),
     entry: Dynamic = ModelFileEchoesCache.get(filePath),
     pendingCount: Dynamic = entry && entry.expires > now ? entry.n : 0;
   ModelFileEchoesCache.set(filePath, {
@@ -47,11 +47,11 @@ function expectLocalFileEcho(filePath?: string, count: Dynamic = 1): Dynamic {
     expires: now + ModelFileEchoesConstant,
   });
 }
-function consumeLocalFileEcho(filePath: string): Dynamic {
+function consumeLocalFileEcho(filePath: string) {
   let entry: Dynamic = ModelFileEchoesCache.get(filePath);
   entry && (entry.n--, entry.n <= 0 && ModelFileEchoesCache.delete(filePath));
 }
-function normalizeEchoPath(path: string): Dynamic {
+function normalizeEchoPath(path: string) {
   return path
     .replace(/^(?:\.\/)+/, "")
     .replace(/\/(?:\.\/)+/g, "/")
@@ -61,10 +61,10 @@ function normalizeEchoPath(path: string): Dynamic {
 function markExpectedFileChange(
   projectPath?: Dynamic,
   ...changedPaths: Dynamic[]
-): Dynamic {
+) {
   let entry: Dynamic = expectedChangesByProject.get(projectPath);
   entry || ((entry = new Map()), expectedChangesByProject.set(projectPath, entry));
-  let now: Dynamic = Date.now(),
+  let now = Date.now(),
     recordExpectedChange: Dynamic = (changedPath?: Dynamic): Dynamic =>
       entry.set(changedPath, {
         t: now,
@@ -76,11 +76,11 @@ function markExpectedFileChange(
 function markLandedFileChange(
   projectPath?: Dynamic,
   ...landedPaths: Dynamic[]
-): Dynamic {
+) {
   if (!landedPaths.some(Boolean)) return;
   let entry: Dynamic = landedChangesByProject.get(projectPath);
   entry || ((entry = new Map()), landedChangesByProject.set(projectPath, entry));
-  let now: Dynamic = Date.now(),
+  let now = Date.now(),
     expectedEntries: Dynamic = expectedChangesByProject.get(projectPath);
   for (let landedPath of landedPaths as Dynamic) {
     if (!landedPath) continue;
@@ -92,7 +92,7 @@ function markLandedFileChange(
 function markLocalFileChange(
   projectPath?: Dynamic,
   ...changedPaths: Dynamic[]
-): Dynamic {
+) {
   markExpectedFileChange(projectPath, ...changedPaths);
   markLandedFileChange(projectPath, ...changedPaths);
   if (!changedPaths.some(Boolean)) {
@@ -125,7 +125,7 @@ export function installEditorModelFileEchoes(): () => void {
     {
       let unsubscribe: Dynamic = getEditorEventRuntime().onOmEvent(
         "files-changed",
-        (event?: Dynamic): Dynamic => {
+        (event?: Dynamic) => {
           let payload: Dynamic = event,
             projectPath: Dynamic = payload?.projectPath;
           projectPath &&

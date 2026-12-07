@@ -3,18 +3,18 @@ import {
   type Dynamic,
 } from "../../runtime-types";
 
-const hexColorPattern: Dynamic = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
-const rgbColorPattern: Dynamic = /^rgba?\(\s*([\d.]+)(%?)[\s,]+([\d.]+)(%?)[\s,]+([\d.]+)(%?)(?:[\s,/]+([\d.]+)(%?))?\s*\)$/i;
+const hexColorPattern = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+const rgbColorPattern = /^rgba?\(\s*([\d.]+)(%?)[\s,]+([\d.]+)(%?)[\s,]+([\d.]+)(%?)(?:[\s,/]+([\d.]+)(%?))?\s*\)$/i;
 const clampColorChannel: Dynamic = (channel?: Dynamic): Dynamic =>
   channel < 0 ? 0 : channel > 1 ? 1 : channel;
-const ColorContrastConstant: Dynamic = 1e-9;
+const ColorContrastConstant = 1e-9;
 const contrastThresholds: Dynamic = {
   text: 4.5,
   largeText: 3,
   graphic: 3,
 };
-const formatContrastNumber: Dynamic = (ratio?: Dynamic): Dynamic => {
-  let rounded: Dynamic =
+const formatContrastNumber: Dynamic = (ratio?: Dynamic) => {
+  let rounded =
     Math.floor((ratio + ColorContrastConstant) * 10) / 10;
   return rounded < 10 || !Number.isInteger(rounded)
     ? rounded.toFixed(1)
@@ -22,16 +22,16 @@ const formatContrastNumber: Dynamic = (ratio?: Dynamic): Dynamic => {
 };
 function parseRgbaColor(cssColor?: Dynamic): Dynamic {
   let normalized: Dynamic = cssColor.trim(),
-    hexDigits: Dynamic = hexColorPattern.exec(normalized)?.[1];
+    hexDigits = hexColorPattern.exec(normalized)?.[1];
   if (hexDigits !== undefined) {
-    let expandedHex: Dynamic =
+    let expandedHex =
         hexDigits.length <= 4
           ? hexDigits.replace(
               /[0-9a-f]/gi,
               (char?: Dynamic): Dynamic => char + char,
             )
           : hexDigits,
-      channelAt: Dynamic = (index: number): Dynamic =>
+      channelAt = (index: number) =>
         parseInt(expandedHex.slice(index * 2, index * 2 + 2), 16) / 255;
     return {
       r: channelAt(0),
@@ -40,9 +40,9 @@ function parseRgbaColor(cssColor?: Dynamic): Dynamic {
       a: expandedHex.length === 8 ? channelAt(3) : 1,
     };
   }
-  let rgbMatch: Dynamic = rgbColorPattern.exec(normalized);
+  let rgbMatch = rgbColorPattern.exec(normalized);
   if (rgbMatch === null) return;
-  let normalizeChannel: Dynamic = (raw?: Dynamic, unit?: Dynamic): Dynamic =>
+  let normalizeChannel: Dynamic = (raw?: string, unit?: string): Dynamic =>
       clampColorChannel(Number(raw) / (unit === "%" ? 100 : 255)),
     red: Dynamic = normalizeChannel(rgbMatch[1], rgbMatch[2]),
     green: Dynamic = normalizeChannel(rgbMatch[3], rgbMatch[4]),
@@ -60,8 +60,8 @@ function parseRgbaColor(cssColor?: Dynamic): Dynamic {
       }
     : undefined;
 }
-function relativeLuminance(color?: Dynamic): Dynamic {
-  let linearize: Dynamic = (channel?: Dynamic): Dynamic =>
+function relativeLuminance(color?: Dynamic) {
+  let linearize: Dynamic = (channel?: Dynamic) =>
     channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
   return (
     0.2126 * linearize(color.r) +
@@ -73,7 +73,7 @@ function compositeRgbaColor(
   foreground?: Dynamic,
   background?: Dynamic,
 ): Dynamic {
-  let blend: Dynamic = (foregroundChannel?: Dynamic, backgroundChannel?: Dynamic): Dynamic =>
+  let blend: Dynamic = (foregroundChannel?: Dynamic, backgroundChannel?: Dynamic) =>
     foreground.a * foregroundChannel + (1 - foreground.a) * backgroundChannel;
   return {
     r: blend(foreground.r, background.r),
@@ -82,11 +82,11 @@ function compositeRgbaColor(
     a: 1,
   };
 }
-function contrastRatio(foreground?: Dynamic, background?: Dynamic): Dynamic {
-  let foregroundLuminance: Dynamic = relativeLuminance(
+function contrastRatio(foreground?: Dynamic, background?: Dynamic) {
+  let foregroundLuminance = relativeLuminance(
       compositeRgbaColor(foreground, background),
     ),
-    backgroundLuminance: Dynamic = relativeLuminance(background);
+    backgroundLuminance = relativeLuminance(background);
   return foregroundLuminance > backgroundLuminance
     ? (foregroundLuminance + 0.05) / (backgroundLuminance + 0.05)
     : (backgroundLuminance + 0.05) / (foregroundLuminance + 0.05);
@@ -99,11 +99,11 @@ function evaluateColorContrast(color?: Dynamic, settings?: Dynamic): Dynamic {
     grounds: Dynamic = Array.isArray(settings.against)
       ? settings.against
       : [settings.against],
-    results: Dynamic = [];
+    results = [];
   for (let ground of grounds as Dynamic) {
     let groundColor: Dynamic = parseRgbaColor(ground.css);
     if (groundColor === undefined) continue;
-    let ratio: Dynamic = contrastRatio(foreground, {
+    let ratio = contrastRatio(foreground, {
       ...groundColor,
       a: 1,
     });
@@ -122,14 +122,14 @@ function worstContrastResult(results?: Dynamic): Dynamic {
     result.ratio < worst.ratio && (worst = result);
   return worst;
 }
-function formatContrastRatio(ratio?: Dynamic): Dynamic {
+function formatContrastRatio(ratio?: Dynamic) {
   return formatContrastNumber(ratio) + ":1";
 }
-function formatSpokenContrastRatio(ratio?: Dynamic): Dynamic {
+function formatSpokenContrastRatio(ratio?: Dynamic) {
   return formatContrastNumber(ratio) + " to 1";
 }
-function rgbaToHex(color?: Dynamic): Dynamic {
-  let channelToHex: Dynamic = (channel?: Dynamic): Dynamic =>
+function rgbaToHex(color?: Dynamic) {
+  let channelToHex: Dynamic = (channel?: Dynamic) =>
     Math.round(clampColorChannel(channel) * 255)
       .toString(16)
       .padStart(2, "0")

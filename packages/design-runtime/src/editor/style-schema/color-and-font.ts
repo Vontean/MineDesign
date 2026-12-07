@@ -6,21 +6,21 @@ import { StyleSchemaNodeTypesAZaZAZaZPattern, StyleSchemaNodeTypesSansSerifMonoV
 import { hslStyleColorPattern, isStyleObject, labStyleColorPattern, oklchStyleColorPattern, rgbStyleColorPattern, StyleSchemaValidationPattern, StyleSchemaValidationSubscribers, validateSimpleStyleString, validateStyleEnum } from "./validation";
 import { StyleSchemaValuesHandler } from "./values";
 
-const StyleSchemaColorAndFontTest = (familyValue?: Dynamic): Dynamic =>
+const StyleSchemaColorAndFontTest = (familyValue?: Dynamic) =>
   typeof familyValue == "string" &&
   StyleSchemaNodeTypesAZaZAZaZPattern.test(familyValue) &&
   !StyleSchemaNodeTypesSubscribers.has(familyValue.toLowerCase());
 const StyleSchemaColorAndFontCall = (
   objectValue?: Dynamic,
   propertyName?: Dynamic,
-): Dynamic => Object.prototype.hasOwnProperty.call(objectValue, propertyName);
-var StyleSchemaValuesHandlerValue: Dynamic;
-var shadowBlurRange: Dynamic;
-var shadowSpreadRange: Dynamic;
-function validateStyleColor(colorInput?: Dynamic): Dynamic {
-  let value: Dynamic = validateSimpleStyleString(colorInput);
+) => Object.prototype.hasOwnProperty.call(objectValue, propertyName);
+var StyleSchemaValuesHandlerValue: { kind: string; lo: number | undefined; hi: number | undefined; };
+var shadowBlurRange: { kind: string; lo: number | undefined; hi: number | undefined; };
+var shadowSpreadRange: { kind: string; lo: number | undefined; hi: number | undefined; };
+function validateStyleColor(colorInput?: Dynamic) {
+  let value = validateSimpleStyleString(colorInput);
   if (value === undefined) return;
-  let normalizedColor: Dynamic = value.toLowerCase();
+  let normalizedColor = value.toLowerCase();
   if (
     !(
       StyleSchemaValidationSubscribers.has(normalizedColor) ||
@@ -32,7 +32,7 @@ function validateStyleColor(colorInput?: Dynamic): Dynamic {
     )
   )
     return;
-  let cssApi: Dynamic = (globalThis as Dynamic).CSS;
+  let cssApi = (globalThis).CSS;
   if (
     !(
       cssApi !== undefined &&
@@ -43,14 +43,14 @@ function validateStyleColor(colorInput?: Dynamic): Dynamic {
     return normalizedColor;
 }
 function validateFontFamily(fontInput?: Dynamic): Dynamic {
-  let value: Dynamic = validateStyleEnum(
+  let value = validateStyleEnum(
     StyleSchemaNodeTypesSansSerifMonoValues,
     fontInput,
   );
   if (value !== undefined) return value;
   if (!isStyleObject(fontInput)) return;
   let { family: fontFamily, webSafe: webSafeFamily }: Dynamic = fontInput,
-    fallbackFamily: Dynamic = validateStyleEnum(
+    fallbackFamily = validateStyleEnum(
       StyleSchemaNodeTypesSansSerifMonoValues,
       fontInput.fallback,
     );

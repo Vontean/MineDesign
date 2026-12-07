@@ -10,7 +10,7 @@ const HtmlEscapingConfig: Dynamic = {
   '"': "&quot;",
   "'": "&#39;",
 };
-function escapeHtml(text: string): Dynamic {
+function escapeHtml(text: string) {
   return text.replace(
     /[&<>"']/g,
     (character?: Dynamic): Dynamic => HtmlEscapingConfig[character],

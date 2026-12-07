@@ -10,15 +10,15 @@ import type { CanvasAnnotation } from "../../contracts/canvas";
 
 var jsxNotesLinkEditing: Dynamic;
 const NotesLinkEditingLabel = "[data-note-typing-strip], [data-mc-popover]";
-const NotesLinkEditingClosest = (node: Node): Dynamic =>
+const NotesLinkEditingClosest = (node: Node) =>
   node instanceof Element && node.closest(NotesLinkEditingLabel) !== null;
-var Fef3a2Value: Dynamic;
+var Fef3a2Value: string;
 const noteLinkHighlightColor = "#1e1e1e";
 var noteTextColors: Dynamic;
 var noteFillColors: Dynamic;
 var NotesLinkEditingHandler: Dynamic;
 const resolveAnnotationTextColor = (
-  kind?: Dynamic,
+  kind?: string,
   colorName?: Dynamic,
 ): Dynamic => {
   let textColor: Dynamic =
@@ -36,8 +36,8 @@ const resolveAnnotationTextColor = (
 var NotesLinkEditingLh: Dynamic;
 var NotesLinkEditingKind: Dynamic;
 const NotesLinkEditingSize = (annotation: CanvasAnnotation): Dynamic => {
-  let textStyle: Dynamic = annotationTextStyle(annotation),
-    metrics: Dynamic = PlatformFileContentMin(textStyle.size);
+  let textStyle = annotationTextStyle(annotation),
+    metrics = PlatformFileContentMin(textStyle.size);
   return {
     color: resolveAnnotationTextColor(textStyle.kind, textStyle.color),
     fontSize: textStyle.size,
@@ -49,7 +49,7 @@ const NotesLinkEditingSize = (annotation: CanvasAnnotation): Dynamic => {
     minHeight: NotesLinkEditingLh(annotation),
   };
 };
-const NotesLinkEditingMin = (width?: Dynamic): Dynamic =>
+const NotesLinkEditingMin = (width?: Dynamic) =>
   Math.min(
     noteMaxWidth,
     Math.max(noteMinWidth, Math.round(width)),
@@ -363,21 +363,21 @@ export function installEditorNotesLinkEditing(): () => void {
       colorName === "default"
         ? Fef3a2Value
         : noteFillColors[colorName];
-    NotesLinkEditingLh = (annotation: CanvasAnnotation): Dynamic => {
-      let { size: fontSize }: Dynamic = annotationTextStyle(annotation),
-        metrics: Dynamic = PlatformFileContentMin(fontSize);
+    NotesLinkEditingLh = (annotation: CanvasAnnotation) => {
+      let { size: fontSize } = annotationTextStyle(annotation),
+        metrics = PlatformFileContentMin(fontSize);
       return Math.round(fontSize * metrics.lh) + 2 * metrics.py;
     };
     NotesLinkEditingKind = (source?: Dynamic): Dynamic => {
       if (source.kind !== "title1") return source.w;
-      let { size: fontSize }: Dynamic = annotationTextStyle(source),
+      let { size: fontSize } = annotationTextStyle(source),
         widestLine: Dynamic = source.text
           .split(
             `
 `,
           )
           .reduce(
-            (widest?: Dynamic, line?: Dynamic): Dynamic =>
+            (widest?: Dynamic, line?: Dynamic) =>
               Math.max(
                 widest,
                 PlatformFileContentMatch(line, fontSize),

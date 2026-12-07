@@ -4,12 +4,12 @@ import {
 } from "../runtime-types";
 import { parseDcHtmlDocument, replaceDcTemplate } from "./html/dc-document";
 
-let editorOwnsUndoProbe: Dynamic = (): Dynamic => false;
+let editorOwnsUndoProbe = () => false;
 var undoGestureObserver: Dynamic;
-function setEditorOwnsUndoProbe(probe?: Dynamic): Dynamic {
+function setEditorOwnsUndoProbe(probe?: Dynamic) {
   editorOwnsUndoProbe = probe;
 }
-function editorOwnsUndo(): Dynamic {
+function editorOwnsUndo() {
   try {
     return editorOwnsUndoProbe();
   } catch {
@@ -18,7 +18,7 @@ function editorOwnsUndo(): Dynamic {
 }
 function compareDesignSourceScripts(
   currentSource?: Dynamic,
-  previousSource?: Dynamic,
+  previousSource?: string,
 ): Dynamic {
   if (previousSource === undefined || currentSource === undefined)
     return {
@@ -51,10 +51,10 @@ function compareDesignSourceScripts(
             template: previousDocument.template,
           };
 }
-function setUndoGestureObserver(observer?: Dynamic): Dynamic {
+function setUndoGestureObserver(observer?: Dynamic) {
   undoGestureObserver = observer;
 }
-function notifyUndoGesture(phase?: Dynamic, scope?: Dynamic): Dynamic {
+function notifyUndoGesture(phase?: string, scope?: Dynamic) {
   try {
     undoGestureObserver?.(phase, scope);
   } catch {}

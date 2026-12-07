@@ -16,7 +16,7 @@ function SelectionSessionActions({
   disabledReason: disabledReason,
   moreMenu: moreMenu,
   testids: testids,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
   let touchDeleteHandler: Dynamic = useTouchToolbar() ? onDelete : undefined,
     disabledReasons: Dynamic =

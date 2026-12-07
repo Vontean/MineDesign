@@ -20,11 +20,11 @@ function ArtboardRadiusRow({
   radius: radius,
   readOnly = false,
   onSetRadius: onSetRadius,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
-  let corners: Dynamic = artboardRadiusCorners(radius),
-    applyChanges: Dynamic = (changes?: Dynamic): Dynamic => {
-      let nextCorners: Dynamic = [...corners];
+  let corners = artboardRadiusCorners(radius),
+    applyChanges: Dynamic = (changes?: Dynamic) => {
+      let nextCorners = [...corners];
       for (let change of changes as Dynamic)
         nextCorners[change.side] = change.value ?? 0;
       return nextCorners;
@@ -40,7 +40,7 @@ function ArtboardRadiusRow({
       min={0}
       max={maxCornerRadius}
       disabled={readOnly}
-      onSides={(changes?: Dynamic): Dynamic =>
+      onSides={(changes?): Dynamic =>
         onSetRadius(applyChanges(changes), false)
       }
       onScrubSides={(changes?: Dynamic): Dynamic =>

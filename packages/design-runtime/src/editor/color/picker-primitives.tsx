@@ -11,7 +11,7 @@ import { toModuleNamespace } from "../../module-helpers";
 var jsxColorPickerPrimitives: Dynamic;
 const alphaCheckerboardBackground = "repeating-conic-gradient(#ccc 0% 25%, #fff 0% 50%) 0 / 8px 8px";
 const ColorPickerPrimitivesClassNames = "flex h-8 w-full min-w-0 shrink-0 items-center gap-2 rounded-md px-2 text-left outline-none pointer-coarse:h-10";
-function joinPickerClasses(...classNames: Dynamic[]): Dynamic {
+function joinPickerClasses(...classNames: Dynamic[]) {
   return classNames.filter(Boolean).join(" ");
 }
 function rgbToHsva(
@@ -20,10 +20,10 @@ function rgbToHsva(
   blue?: Dynamic,
   alpha?: Dynamic,
 ): Dynamic {
-  let max: Dynamic = Math.max(red, green, blue),
-    min: Dynamic = Math.min(red, green, blue),
-    delta: Dynamic = max - min,
-    hue: Dynamic = 0;
+  let max = Math.max(red, green, blue),
+    min = Math.min(red, green, blue),
+    delta = max - min,
+    hue = 0;
   delta !== 0 &&
     (max === red
       ? (hue = ((green - blue) / delta) % 6)
@@ -32,7 +32,7 @@ function rgbToHsva(
         : (hue = (red - green) / delta + 4),
     (hue *= 60),
     hue < 0 && (hue += 360));
-  let saturation: Dynamic = max === 0 ? 0 : delta / max;
+  let saturation = max === 0 ? 0 : delta / max;
   return {
     h: hue,
     s: saturation,
@@ -50,7 +50,7 @@ function parseHsvaColor(cssColor?: Dynamic): Dynamic {
               (char?: Dynamic): Dynamic => char + char,
             )
           : hex.padEnd(8, "f"),
-      channelAt: Dynamic = (index: number): Dynamic =>
+      channelAt = (index: number) =>
         parseInt(expandedHex.slice(index * 2, index * 2 + 2), 16) / 255;
     return rgbToHsva(
       channelAt(0),
@@ -63,7 +63,7 @@ function parseHsvaColor(cssColor?: Dynamic): Dynamic {
     /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:[\s,/]+([\d.]+))?\s*\)$/,
   );
   if (rgbMatch) {
-    let clampUnitInterval: Dynamic = (channel?: Dynamic): Dynamic =>
+    let clampUnitInterval: Dynamic = (channel?: Dynamic) =>
       Math.min(1, Math.max(0, channel));
     return rgbToHsva(
       clampUnitInterval(+(rgbMatch[1] ?? 0) / 255),
@@ -82,12 +82,12 @@ function parseHsvaColor(cssColor?: Dynamic): Dynamic {
       v: 0,
       a: 1,
     };
-  let probeElement: Dynamic = (document as Dynamic).createElement("div");
+  let probeElement = (document).createElement("div");
   probeElement.style.color = cssColor;
-  (document as Dynamic).body.appendChild(probeElement);
-  let color: Dynamic = getComputedStyle(probeElement).color;
-  (document as Dynamic).body.removeChild(probeElement);
-  let computedMatch: Dynamic = color.match(
+  (document).body.appendChild(probeElement);
+  let color = getComputedStyle(probeElement).color;
+  (document).body.removeChild(probeElement);
+  let computedMatch = color.match(
     /rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/,
   );
   return computedMatch
@@ -104,14 +104,14 @@ function parseHsvaColor(cssColor?: Dynamic): Dynamic {
         a: 1,
       };
 }
-function hsvaToRgbaCss(color?: Dynamic): Dynamic {
+function hsvaToRgbaCss(color?: Dynamic) {
   let { h: hue, s: saturation, v: brightness, a: alpha }: Dynamic = color,
-    chroma: Dynamic = brightness * saturation,
-    secondary: Dynamic = chroma * (1 - Math.abs(((hue / 60) % 2) - 1)),
-    matchOffset: Dynamic = brightness - chroma,
-    redBase: Dynamic = 0,
-    greenBase: Dynamic = 0,
-    blueBase: Dynamic = 0;
+    chroma = brightness * saturation,
+    secondary = chroma * (1 - Math.abs(((hue / 60) % 2) - 1)),
+    matchOffset = brightness - chroma,
+    redBase = 0,
+    greenBase = 0,
+    blueBase = 0;
   hue < 60
     ? ((redBase = chroma), (greenBase = secondary))
     : hue < 120
@@ -123,15 +123,15 @@ function hsvaToRgbaCss(color?: Dynamic): Dynamic {
           : hue < 300
             ? ((redBase = secondary), (blueBase = chroma))
             : ((redBase = chroma), (blueBase = secondary));
-  let red: Dynamic = Math.round((redBase + matchOffset) * 255),
-    green: Dynamic = Math.round((greenBase + matchOffset) * 255),
-    blue: Dynamic = Math.round((blueBase + matchOffset) * 255);
+  let red = Math.round((redBase + matchOffset) * 255),
+    green = Math.round((greenBase + matchOffset) * 255),
+    blue = Math.round((blueBase + matchOffset) * 255);
   return alpha < 1
     ? `rgba(${red}, ${green}, ${blue}, ${+alpha.toFixed(3)})`
     : `rgb(${red}, ${green}, ${blue})`;
 }
-function hsvaToRgbHex(color?: Dynamic): Dynamic {
-  let rgbMatch: Dynamic = hsvaToRgbaCss({
+function hsvaToRgbHex(color?: Dynamic) {
+  let rgbMatch = hsvaToRgbaCss({
     ...color,
     a: 1,
   }).match(/(\d+),\s*(\d+),\s*(\d+)/);
@@ -145,8 +145,8 @@ function hsvaToRgbHex(color?: Dynamic): Dynamic {
           .toUpperCase()
     : "#000000";
 }
-function hsvaToRgbaHex(color?: Dynamic): Dynamic {
-  let rgbHex: Dynamic = hsvaToRgbHex(color);
+function hsvaToRgbaHex(color?: Dynamic) {
+  let rgbHex = hsvaToRgbHex(color);
   return color.a >= 1
     ? rgbHex
     : rgbHex +
@@ -155,7 +155,7 @@ function hsvaToRgbaHex(color?: Dynamic): Dynamic {
           .padStart(2, "0")
           .toUpperCase();
 }
-function supportsEyeDropper(): Dynamic {
+function supportsEyeDropper() {
   return typeof EyeDropper !== "undefined";
 }
 async function pickEyeDropperColor(): Promise<Dynamic> {
@@ -169,8 +169,8 @@ async function pickEyeDropperColor(): Promise<Dynamic> {
 function trackColorPickerDrag(
   event?: Dynamic,
   onMove?: Dynamic,
-  onEnd?: Dynamic,
-): Dynamic {
+  onEnd?: () => void,
+) {
   event.preventDefault();
   let currentTarget: Dynamic = event.currentTarget,
     bounds: Dynamic = currentTarget.getBoundingClientRect(),
@@ -179,30 +179,30 @@ function trackColorPickerDrag(
     currentTarget.setPointerCapture(pointerId);
   } catch {}
   onMove(event.clientX, event.clientY, bounds);
-  let handleMove: Dynamic = (moveEvent?: Dynamic): Dynamic => {
+  let handleMove: Dynamic = (moveEvent?: Dynamic) => {
       moveEvent.pointerId === pointerId &&
         onMove(moveEvent.clientX, moveEvent.clientY, bounds);
     },
-    stopTracking: Dynamic = (): Dynamic => {
-      (window as Dynamic).removeEventListener("pointermove", handleMove);
-      (window as Dynamic).removeEventListener("pointerup", handleUp);
-      (window as Dynamic).removeEventListener("pointercancel", handleUp);
+    stopTracking = () => {
+      (window).removeEventListener("pointermove", handleMove);
+      (window).removeEventListener("pointerup", handleUp);
+      (window).removeEventListener("pointercancel", handleUp);
     },
-    handleUp: Dynamic = (upEvent?: Dynamic): Dynamic => {
+    handleUp: Dynamic = (upEvent?: Dynamic) => {
       upEvent.pointerId === pointerId && (stopTracking(), onEnd?.());
     };
-  (window as Dynamic).addEventListener("pointermove", handleMove);
-  (window as Dynamic).addEventListener("pointerup", handleUp);
-  (window as Dynamic).addEventListener("pointercancel", handleUp);
+  (window).addEventListener("pointermove", handleMove);
+  (window).addEventListener("pointerup", handleUp);
+  (window).addEventListener("pointercancel", handleUp);
   return stopTracking;
 }
-function colorSliderPosition(clientX?: Dynamic, bounds?: Dynamic): Dynamic {
+function colorSliderPosition(clientX?: Dynamic, bounds?: Dynamic) {
   return Math.max(
     0,
     Math.min(1, (clientX - bounds.left - 7) / (bounds.width - 14)),
   );
 }
-function PickerRowText({ text: text, title = false }: Dynamic): Dynamic {
+function PickerRowText({ text: text, title = false }: Dynamic) {
   useUiLocale();
   return (
     <div
@@ -222,7 +222,7 @@ function PickerListGroup({
   role = "group",
   scroll = true,
   children: children,
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
   return (
     <div
@@ -239,7 +239,7 @@ function PickerListGroup({
     </div>
   );
 }
-function PickerListHeader({ text: text, title: title }: Dynamic): Dynamic {
+function PickerListHeader({ text: text, title: title }: Dynamic) {
   useUiLocale();
   return (
     <div
@@ -250,7 +250,7 @@ function PickerListHeader({ text: text, title: title }: Dynamic): Dynamic {
     </div>
   );
 }
-function ColorSwatchDot({ paint: paint, current = false }: Dynamic): Dynamic {
+function ColorSwatchDot({ paint: paint, current = false }: Dynamic) {
   useUiLocale();
   return (
     <span
@@ -274,9 +274,9 @@ function ColorSwatchRow({
   disabled: isDisabled = false,
   title: title,
   ...props
-}: Dynamic): Dynamic {
+}: Dynamic) {
   useUiLocale();
-  let rowContent: Dynamic = (
+  let rowContent = (
     <jsxColorPickerPrimitives.Fragment>
       <ColorSwatchDot paint={paint} current={current} />
       <span className={"min-w-0 flex-1 truncate text-footnote text-primary"}>

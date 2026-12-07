@@ -10,7 +10,7 @@ const StyleSchemaNodeTypesParagraphHeadingCodeBlockValues = [
   "heading",
   "codeBlock",
 ];
-var StyleSchemaNodeTypesBlockquoteBulletListOrderedListValues: Dynamic;
+var StyleSchemaNodeTypesBlockquoteBulletListOrderedListValues: string[];
 const StyleSchemaNodeTypesTableValues = ["table"];
 const StyleSchemaNodeTypesTableTableCellTableHeaderValues = [
   "table",

@@ -14,7 +14,7 @@ import { defaultDensity } from "../../platform/document-theme";
 var jsxChromeRoot: Dynamic;
 var reactChromeRoot: Dynamic;
 var reactDomChromeRoot: Dynamic;
-function EditorChromeRoot({ children: children }: Dynamic): Dynamic {
+function EditorChromeRoot({ children: children }: Dynamic) {
   useUiLocale();
   return (
     <CdsRoot
