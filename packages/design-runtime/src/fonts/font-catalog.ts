@@ -166,9 +166,31 @@ const GOOGLE_FONT_CATALOG: GoogleFontCatalogEntry[] = [
     italic: false,
   },
 ];
-var TypographyFontCatalogMapValue: string[];
-var TypographyFontCatalogCache: Map<string, GoogleFontCatalogEntry>;
-var TypographyFontCatalogFromEntriesValue: Record<string, WebFontVariantEntry>;
+const TypographyFontCatalogMapValue: string[] = GOOGLE_FONT_CATALOG.map(
+  (font: GoogleFontCatalogEntry): string => font.family,
+);
+const TypographyFontCatalogCache: Map<string, GoogleFontCatalogEntry> = new Map(
+  GOOGLE_FONT_CATALOG.map(
+    (font: GoogleFontCatalogEntry): [string, GoogleFontCatalogEntry] => [font.family.toLowerCase(), font],
+  ),
+);
+const TypographyFontCatalogFromEntriesValue: Record<string, WebFontVariantEntry> = Object.fromEntries(
+  GOOGLE_FONT_CATALOG.map(
+    (font: GoogleFontCatalogEntry): [string, WebFontVariantEntry] => [
+      font.family.toLowerCase(),
+      {
+        ...(font.wght !== undefined
+          ? {
+              wght: font.wght,
+            }
+          : {
+              statics: font.statics ?? [400],
+            }),
+        italic: font.italic,
+      },
+    ],
+  ),
+);
 const TypographyFontCatalogAZaZAZaZPattern: RegExp = /^[A-Za-z0-9][A-Za-z0-9 ]*$/;
 const TypographyFontCatalogSerifSansSerifPattern: RegExp = /^(?:ui-)?(?:serif|sans-serif|monospace|rounded|cursive|fantasy|system-ui|math|emoji|fangsong)$/;
 function getKnownWebFont(familyName: string): GoogleFontCatalogEntry | undefined {
@@ -218,32 +240,3 @@ export {
   TypographyFontCatalogMapValue,
   TypographyFontCatalogSerifSansSerifPattern,
 };
-export function installEditorTypographyFontCatalog(): () => void {
-  return () => {
-    TypographyFontCatalogMapValue = GOOGLE_FONT_CATALOG.map(
-      (font: GoogleFontCatalogEntry): string => font.family,
-    );
-    TypographyFontCatalogCache = new Map(
-      GOOGLE_FONT_CATALOG.map(
-        (font: GoogleFontCatalogEntry): [string, GoogleFontCatalogEntry] => [font.family.toLowerCase(), font],
-      ),
-    );
-    TypographyFontCatalogFromEntriesValue = Object.fromEntries(
-      GOOGLE_FONT_CATALOG.map(
-        (font: GoogleFontCatalogEntry): [string, WebFontVariantEntry] => [
-          font.family.toLowerCase(),
-          {
-            ...(font.wght !== undefined
-              ? {
-                  wght: font.wght,
-                }
-              : {
-                  statics: font.statics ?? [400],
-                }),
-            italic: font.italic,
-          },
-        ],
-      ),
-    );
-  };
-}

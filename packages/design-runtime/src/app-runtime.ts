@@ -1,4 +1,3 @@
-import { installModuleHelpers } from "./module-helpers";
 import { installPlatformTheme } from "./platform/theme";
 import { installPlatformCdsIsland } from "./platform/cds-island";
 import { installEditorAttributeValidation } from "./editor/attribute-validation";
@@ -34,7 +33,6 @@ import { installPlatformDesignDocumentAdapter } from "./platform/design-document
 import { installEditorChromeSaveStatus } from "./editor/chrome/save-status";
 import { installCollaborationPeerCursors } from "./collaboration/peer-cursors";
 import { installCollaborationPeerSelections } from "./collaboration/peer-selections";
-import { installEditorTypographyFontCatalog } from "./fonts/font-catalog";
 import { installEditorInspectorPropertySchema } from "./editor/inspector/property-schema";
 import { installEditorHtmlAuthoring } from "./editor/html/authoring";
 import { installEditorTypographyFontVariants } from "./editor/typography/font-variants";
@@ -192,7 +190,6 @@ export function createDesignRuntime(
   runtimeOptions: { boot?: boolean } = {},
 ): void {
   const initializers = [
-    installModuleHelpers(),
     installCdsTooltipTooltip(),
     installPlatformTheme(),
     installPlatformCdsIsland(),
@@ -229,7 +226,6 @@ export function createDesignRuntime(
     installEditorChromeSaveStatus(),
     installCollaborationPeerCursors(),
     installCollaborationPeerSelections(),
-    installEditorTypographyFontCatalog(),
     installEditorInspectorPropertySchema(),
     installEditorHtmlAuthoring(),
     installEditorTypographyFontVariants(),

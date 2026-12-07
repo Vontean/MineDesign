@@ -6,12 +6,12 @@ export type ModuleNamespace<Value extends object> = {
   [Key in keyof Value]: Value[Key];
 } & { readonly default: Value; readonly __esModule?: boolean };
 
-var createObject: (prototype: object | null) => object;
-var defineProperty: (target: object, key: PropertyKey, descriptor: PropertyDescriptor) => object;
-var getOwnPropertyDescriptor: (target: object, key: PropertyKey) => PropertyDescriptor | undefined;
-var getOwnPropertyNames: (target: object) => string[];
-var getPrototypeOf: (target: object) => object | null;
-var hasOwnProperty: (this: object, key: PropertyKey) => boolean;
+const createObject: (prototype: object | null) => object = Object.create;
+const defineProperty: (target: object, key: PropertyKey, descriptor: PropertyDescriptor) => object = Object.defineProperty;
+const getOwnPropertyDescriptor: (target: object, key: PropertyKey) => PropertyDescriptor | undefined = Object.getOwnPropertyDescriptor;
+const getOwnPropertyNames: (target: object) => string[] = Object.getOwnPropertyNames;
+const getPrototypeOf: (target: object) => object | null = Object.getPrototypeOf;
+const hasOwnProperty: (this: object, key: PropertyKey) => boolean = Object.prototype.hasOwnProperty;
 const initializeOnce: <Value>(
   factory?: ((signal: 0) => Value) | 0,
   moduleExports?: Value,
@@ -79,11 +79,23 @@ const copyModuleProperties: (
         });
   return target;
 };
-var toModuleNamespace: <Value extends object>(
+const toModuleNamespace: <Value extends object>(
   moduleValue?: Value,
   hasDefaultExport?: unknown,
   target?: object,
-) => ModuleNamespace<Value>;
+) => ModuleNamespace<Value> = ((moduleValue?: { __esModule?: unknown }, hasDefaultExport?: unknown, target?: object): object => (
+  (target = moduleValue != null ? createObject(getPrototypeOf(moduleValue)) : {}),
+  copyModuleProperties(
+    hasDefaultExport || !moduleValue || !moduleValue.__esModule
+      ? defineProperty(target, "default", {
+          value: moduleValue,
+          enumerable: true,
+        })
+      : target,
+    moduleValue,
+  )
+  // 运行时把同一模块的全部导出复制到新对象，成员与源模块一致；泛型签名只是描述这件事。
+)) as typeof toModuleNamespace;
 export {
   copyModuleProperties,
   createObject,
@@ -96,27 +108,3 @@ export {
   initializeOnce,
   toModuleNamespace,
 };
-export function installModuleHelpers(): () => void {
-  return () => {
-    createObject = Object.create;
-    defineProperty = Object.defineProperty;
-    getOwnPropertyDescriptor = Object.getOwnPropertyDescriptor;
-    getOwnPropertyNames = Object.getOwnPropertyNames;
-    getPrototypeOf = Object.getPrototypeOf;
-    hasOwnProperty = Object.prototype.hasOwnProperty;
-    // 运行时把同一模块的全部导出复制到新对象，成员与源模块一致；泛型签名只是描述这件事。
-    toModuleNamespace = ((moduleValue?: { __esModule?: unknown }, hasDefaultExport?: unknown, target?: object): object => (
-      (target = moduleValue != null ? createObject(getPrototypeOf(moduleValue)) : {}),
-      copyModuleProperties(
-        hasDefaultExport || !moduleValue || !moduleValue.__esModule
-          ? defineProperty(target, "default", {
-              value: moduleValue,
-              enumerable: true,
-            })
-          : target,
-        moduleValue,
-      )
-      // 运行时把同一模块的全部导出复制到新对象，成员与源模块一致；泛型签名只是描述这件事。
-    )) as typeof toModuleNamespace;
-  };
-}
