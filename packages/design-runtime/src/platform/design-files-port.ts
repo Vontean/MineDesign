@@ -6,14 +6,23 @@ import { encodePathSegments, fileContentToBytes, getMimeTypeForPath, hasInjected
 import { hasCapabilityMethod, resolveHostCapability } from "./host-capabilities";
 import { sha256 } from "./sha256";
 
-var ARTIFACT_FILE_LIST_PATH: Dynamic;
+const ARTIFACT_FILE_LIST_PATH = "_files.json";
 var publishCapabilityName: Dynamic;
-var PUBLISH_ACCESS_ERROR_CODES: Dynamic;
+const PUBLISH_ACCESS_ERROR_CODES = new Set([
+  "not_writer",
+  "not_declared",
+  "capability_disabled",
+]);
 var PUBLISH_ERROR_CODE_ALIASES: Dynamic;
-var SHA256_PATTERN: Dynamic;
-var normalizeSha256: Dynamic;
-var VERSIONED_ARTIFACT_PATH_PATTERN: Dynamic;
-var FILE_PORT_REQUEST_TIMEOUT_MS: Dynamic;
+const SHA256_PATTERN = /^[0-9a-f]{64}$/;
+const normalizeSha256 = (candidate?: Dynamic): Dynamic =>
+  candidate === null
+    ? null
+    : typeof candidate == "string" && SHA256_PATTERN.test(candidate)
+      ? candidate
+      : undefined;
+const VERSIONED_ARTIFACT_PATH_PATTERN = /\/_f\/([^/]+)\//;
+const FILE_PORT_REQUEST_TIMEOUT_MS = 1e4;
 var filePortTextDecoder: Dynamic;
 async function resolvePublishCapability(): Promise<Dynamic> {
   return (
@@ -946,13 +955,7 @@ export {
 };
 export function installPlatformDesignFilesPort(): () => void {
   return () => {
-    ARTIFACT_FILE_LIST_PATH = "_files.json";
     publishCapabilityName = hasCapabilityMethod("publish");
-    PUBLISH_ACCESS_ERROR_CODES = new Set([
-      "not_writer",
-      "not_declared",
-      "capability_disabled",
-    ]);
     PUBLISH_ERROR_CODE_ALIASES = {
       conflict: "conflict",
       rate_limited: "rate_limited",
@@ -968,15 +971,6 @@ export function installPlatformDesignFilesPort(): () => void {
       capability_removed: "capability_disabled",
       transform_error: "invalid_content",
     };
-    SHA256_PATTERN = /^[0-9a-f]{64}$/;
-    normalizeSha256 = (candidate?: Dynamic): Dynamic =>
-      candidate === null
-        ? null
-        : typeof candidate == "string" && SHA256_PATTERN.test(candidate)
-          ? candidate
-          : undefined;
-    VERSIONED_ARTIFACT_PATH_PATTERN = /\/_f\/([^/]+)\//;
-    FILE_PORT_REQUEST_TIMEOUT_MS = 1e4;
     filePortTextDecoder = new TextDecoder();
   };
 }

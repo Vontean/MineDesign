@@ -3,11 +3,11 @@ import {
   type Dynamic,
 } from "../runtime-types";
 
-var AppifactFlagsValue: Dynamic;
-var DesignArtboardsAtAddressValue: Dynamic;
+const AppifactFlagsValue = "__appifact_flags";
+const DesignArtboardsAtAddressValue = "design_artboards_at_address";
 var PlatformFeatureFlagsThenValue: Dynamic;
-var artboardAddressFlagResolved: Dynamic;
-var PlatformFeatureFlagsSubscribers: Dynamic;
+let artboardAddressFlagResolved = false;
+const PlatformFeatureFlagsSubscribers = new Set();
 function getFeatureFlags(): Dynamic {
   let candidate: Dynamic = (globalThis as Dynamic)[AppifactFlagsValue];
   if (typeof candidate != "object" || candidate === null) return;
@@ -91,11 +91,3 @@ export {
   PlatformFeatureFlagsThenValue,
   subscribeArtboardsAtAddressFlag,
 };
-export function installPlatformFeatureFlags(): () => void {
-  return () => {
-    AppifactFlagsValue = "__appifact_flags";
-    DesignArtboardsAtAddressValue = "design_artboards_at_address";
-    artboardAddressFlagResolved = false;
-    PlatformFeatureFlagsSubscribers = new Set();
-  };
-}

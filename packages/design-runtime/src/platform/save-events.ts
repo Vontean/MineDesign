@@ -3,10 +3,15 @@ import {
   type Dynamic,
 } from "../runtime-types";
 
-var PlatformSaveEventsSubscribers: Dynamic;
-var PlatformSaveEventsHandler: Dynamic;
-var saveReporterActive: Dynamic;
-var isSaveReporterActive: Dynamic;
+const PlatformSaveEventsSubscribers = new Set();
+const PlatformSaveEventsHandler = (event?: Dynamic): Dynamic => {
+  for (let value of [...PlatformSaveEventsSubscribers] as Dynamic)
+    try {
+      value(event);
+    } catch {}
+};
+let saveReporterActive = false;
+const isSaveReporterActive = (): Dynamic => saveReporterActive;
 function subscribeSaveEvents(listener?: Dynamic): Dynamic {
   PlatformSaveEventsSubscribers.add(listener);
   return (): Dynamic => {
@@ -72,16 +77,3 @@ export {
   saveReporterActive,
   subscribeSaveEvents,
 };
-export function installPlatformSaveEvents(): () => void {
-  return () => {
-    PlatformSaveEventsSubscribers = new Set();
-    PlatformSaveEventsHandler = (event?: Dynamic): Dynamic => {
-      for (let value of [...PlatformSaveEventsSubscribers] as Dynamic)
-        try {
-          value(event);
-        } catch {}
-    };
-    saveReporterActive = false;
-    isSaveReporterActive = (): Dynamic => saveReporterActive;
-  };
-}

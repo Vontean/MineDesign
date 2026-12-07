@@ -9,12 +9,17 @@ import { getHotReloadController } from "./hot-reload";
 import { IndexFileError } from "./index-state";
 
 var BootReadError: Dynamic;
-var BOOT_READ_MAX_PASSES: Dynamic;
-var getErrorHttpStatus: Dynamic;
-var getErrorMessage: Dynamic;
-var isPermanentBootstrapFailure: Dynamic;
-var BOOT_RETRY_BACKOFF_MS: Dynamic;
-var DAMAGED_INDEX_RETRY_DELAY_MS: Dynamic;
+const BOOT_READ_MAX_PASSES = 6;
+const getErrorHttpStatus = (error?: Dynamic): Dynamic => {
+  let value: Dynamic = error?.status;
+  return typeof value == "number" ? value : undefined;
+};
+const getErrorMessage = (error?: Dynamic): Dynamic =>
+  error instanceof Error ? error.message : String(error?.message ?? error);
+const isPermanentBootstrapFailure = (error?: Dynamic): Dynamic =>
+  classifyBootstrapFailure(error) !== "transient";
+const BOOT_RETRY_BACKOFF_MS = [2e3, 4e3, 8e3, 15e3, 3e4, 6e4, 12e4, 3e5];
+const DAMAGED_INDEX_RETRY_DELAY_MS = 6e4;
 async function readBootFiles(readOptions?: Dynamic): Promise<Dynamic> {
   let { port: port, indexPath: indexPath }: Dynamic = readOptions,
     readPort: Dynamic = port,
@@ -380,16 +385,5 @@ export function installPlatformBootReader(): () => void {
         this.narrowed = narrowed;
       }
     };
-    BOOT_READ_MAX_PASSES = 6;
-    getErrorHttpStatus = (error?: Dynamic): Dynamic => {
-      let value: Dynamic = error?.status;
-      return typeof value == "number" ? value : undefined;
-    };
-    getErrorMessage = (error?: Dynamic): Dynamic =>
-      error instanceof Error ? error.message : String(error?.message ?? error);
-    isPermanentBootstrapFailure = (error?: Dynamic): Dynamic =>
-      classifyBootstrapFailure(error) !== "transient";
-    BOOT_RETRY_BACKOFF_MS = [2e3, 4e3, 8e3, 15e3, 3e4, 6e4, 12e4, 3e5];
-    DAMAGED_INDEX_RETRY_DELAY_MS = 6e4;
   };
 }

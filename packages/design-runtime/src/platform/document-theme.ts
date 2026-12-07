@@ -3,11 +3,11 @@ import {
   type Dynamic,
 } from "../runtime-types";
 
-var cdsRootClassName: Dynamic;
-var defaultDensity: Dynamic;
-var cdsRootAttributes: Dynamic;
-var automaticColorModeScript: Dynamic;
-var explicitColorModeAttribute: Dynamic;
+const cdsRootClassName = "cds-root";
+const defaultDensity = "comfortable";
+const cdsRootAttributes = `class="${cdsRootClassName}" data-density="${defaultDensity}"`;
+const automaticColorModeScript = "(function(){var h=document.documentElement;function s(){var t=h.getAttribute('data-theme');if(t==='light'||t==='dark'){h.setAttribute('data-mode',t)}else{h.removeAttribute('data-mode')}}s();if(typeof MutationObserver==='function'){new MutationObserver(s).observe(h,{attributes:true,attributeFilter:['data-theme']})}})();";
+const explicitColorModeAttribute = "data-mode-pin";
 function buildColorModeScript(colorMode?: Dynamic): Dynamic {
   return colorMode === undefined
     ? automaticColorModeScript
@@ -56,13 +56,3 @@ export {
   defaultDensity,
   explicitColorModeAttribute,
 };
-export function installPlatformDocumentTheme(): () => void {
-  return () => {
-    cdsRootClassName = "cds-root";
-    defaultDensity = "comfortable";
-    cdsRootAttributes = `class="${cdsRootClassName}" data-density="${defaultDensity}"`;
-    automaticColorModeScript =
-      "(function(){var h=document.documentElement;function s(){var t=h.getAttribute('data-theme');if(t==='light'||t==='dark'){h.setAttribute('data-mode',t)}else{h.removeAttribute('data-mode')}}s();if(typeof MutationObserver==='function'){new MutationObserver(s).observe(h,{attributes:true,attributeFilter:['data-theme']})}})();";
-    explicitColorModeAttribute = "data-mode-pin";
-  };
-}

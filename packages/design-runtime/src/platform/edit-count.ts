@@ -3,12 +3,12 @@ import {
   type Dynamic,
 } from "../runtime-types";
 
-var editCountStoragePrefix: Dynamic;
-var PlatformEditCountPattern: Dynamic;
+const editCountStoragePrefix = "appifact:edits:";
+const PlatformEditCountPattern = /^([0-9]{1,9})(?:\/[0-9]{1,9})?$/;
 var PlatformEditCountAlias: Dynamic;
-var lastEditTime: Dynamic;
-var PlatformEditCountNow: Dynamic;
-var PlatformEditCountSubscribers: Dynamic;
+let lastEditTime = -1 / 0;
+const PlatformEditCountNow = (): Dynamic => Date.now();
+const PlatformEditCountSubscribers = new Set();
 function normalizeArtifactPath(artifactPath?: Dynamic): Dynamic {
   return artifactPath.replace(/\/_f\/[^/]+(\/|$)/, "/_f/_$1");
 }
@@ -71,12 +71,3 @@ export {
   subscribeEditCount,
   writeEditCount,
 };
-export function installPlatformEditCount(): () => void {
-  return () => {
-    editCountStoragePrefix = "appifact:edits:";
-    PlatformEditCountPattern = /^([0-9]{1,9})(?:\/[0-9]{1,9})?$/;
-    lastEditTime = -1 / 0;
-    PlatformEditCountNow = (): Dynamic => Date.now();
-    PlatformEditCountSubscribers = new Set();
-  };
-}

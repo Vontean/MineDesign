@@ -4,16 +4,16 @@ import {
 } from "../runtime-types";
 import { buildColorModeScript, cdsRootAttributes } from "./document-theme";
 
-var documentDataElementId: Dynamic;
-var documentAppElementId: Dynamic;
-var documentStyleElementId: Dynamic;
-var documentModeElementId: Dynamic;
+const documentDataElementId = "appifact-doc";
+const documentAppElementId = "appifact-app";
+const documentStyleElementId = "appifact-style";
+const documentModeElementId = "appifact-mode";
 var emulatorShimMetaName: Dynamic;
-var capabilityMetaName: Dynamic;
-var defaultCapabilitiesJson: Dynamic;
-var maxCompiledDocumentBytes: Dynamic;
-var deferThumbnailAttribute: Dynamic;
-var DbValue: Dynamic;
+const capabilityMetaName = "appifact-capabilities";
+const defaultCapabilitiesJson = '{"self":{}}';
+const maxCompiledDocumentBytes = 16 * 1024 * 1024;
+const deferThumbnailAttribute = "data-thumb-defer";
+const DbValue = "db";
 function emulatorBuildMetaName(): Dynamic {
   return ["appifact", "emulator", "build"].join("-");
 }
@@ -231,15 +231,6 @@ export {
 };
 export function installPlatformDocumentCompilation(): () => void {
   return () => {
-    documentDataElementId = "appifact-doc";
-    documentAppElementId = "appifact-app";
-    documentStyleElementId = "appifact-style";
-    documentModeElementId = "appifact-mode";
     emulatorShimMetaName = ["appifact", "emulator", "shim"].join("-");
-    capabilityMetaName = "appifact-capabilities";
-    defaultCapabilitiesJson = '{"self":{}}';
-    maxCompiledDocumentBytes = 16 * 1024 * 1024;
-    deferThumbnailAttribute = "data-thumb-defer";
-    DbValue = "db";
   };
 }

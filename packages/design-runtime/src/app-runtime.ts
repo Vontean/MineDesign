@@ -12,11 +12,9 @@ import { installEditorChromeFocus } from "./editor/chrome/focus";
 import { installEditorChromePopover } from "./editor/chrome/popover";
 import { installEditorChromeToast } from "./editor/chrome/toast";
 import { installPlatformPublish } from "./platform/publish";
-import { installPlatformDocumentTheme } from "./platform/document-theme";
 import { installPlatformDocumentCompilation } from "./platform/document-compilation";
 import { installPlatformImageUpload } from "./platform/image-upload";
 import { installPlatformBlobCache } from "./platform/blob-cache";
-import { installPlatformEditCount } from "./platform/edit-count";
 import { installPlatformSha256 } from "./platform/sha256";
 import { installPlatformFileContent } from "./platform/file-content";
 import { installPlatformRateLimiter } from "./platform/rate-limiter";
@@ -37,12 +35,10 @@ import { installDesignSystemTypeDeclarations } from "./design-system/type-declar
 import { installDesignSystemStore } from "./design-system/store";
 import { installPlatformDesignSource } from "./platform/design-source";
 import { installEditorChromePendingToasts } from "./editor/chrome/pending-toasts";
-import { installPlatformMigrationState } from "./platform/migration-state";
 import { installPlatformMigrationInput } from "./platform/migration-input";
 import { installPlatformDesignDocumentAdapter } from "./platform/design-document-adapter";
 import { installPlatformIdleScheduler } from "./platform/idle-scheduler";
 import { installEditorChromeSaveStatus } from "./editor/chrome/save-status";
-import { installPlatformSaveEvents } from "./platform/save-events";
 import { installCollaborationPeerCursors } from "./collaboration/peer-cursors";
 import { installCollaborationPeerSelections } from "./collaboration/peer-selections";
 import { installEditorHtmlTagNormalization } from "./editor/html/tag-normalization";
@@ -67,7 +63,6 @@ import { installEditorPickerBridge } from "./editor/picker/bridge";
 import { installCanvasViewportStore } from "./canvas/viewport-store";
 import { installCollaborationSelectionPaths } from "./collaboration/selection-paths";
 import { installEditorSessionErrors } from "./editor/session/errors";
-import { installPlatformFeatureFlags } from "./platform/feature-flags";
 import { installEditorClipboardNative } from "./editor/clipboard/native";
 import { installEditorClipboardState } from "./editor/clipboard/state";
 import { installEditorLinksNavigation } from "./editor/links/navigation";
@@ -208,17 +203,14 @@ import { installCanvasDesignCanvas } from "./canvas/design-canvas";
 import { installApplicationDesignCover } from "./application/design-cover";
 import { installPlatformDesignMetrics } from "./platform/design-metrics";
 import { installPlatformSyncHealth } from "./platform/sync-health";
-import { installPlatformLiveDocument } from "./platform/live-document";
 import { installApplicationBootstrap } from "./application/bootstrap";
 import { installPlatformIndexState } from "./platform/index-state";
 import { installPlatformBootReader } from "./platform/boot-reader";
-import { installPlatformFilesPublisher } from "./platform/files-publisher";
 import { installPlatformSnapshotDatabase } from "./platform/snapshot-database";
 import { installPlatformDesignFilesPort } from "./platform/design-files-port";
 import { installPlatformDesignIndex } from "./platform/design-index";
 import { installPlatformFilesDesignDocument } from "./platform/files-design-document";
 import { installPlatformDatabaseCodec } from "./platform/database-codec";
-import { installPlatformDatabaseConversion } from "./platform/database-conversion";
 import { installApplicationDesignBootstrap } from "./application/design-bootstrap";
 import { installFastEditSandbox } from "./fast-edit/sandbox";
 import { installFastEditSandboxAdapter } from "./fast-edit/sandbox-adapter";
@@ -261,11 +253,9 @@ export function createDesignRuntime(
     installEditorChromePopover(),
     installEditorChromeToast(),
     installPlatformPublish(),
-    installPlatformDocumentTheme(),
     installPlatformDocumentCompilation(),
     installPlatformImageUpload(),
     installPlatformBlobCache(),
-    installPlatformEditCount(),
     installPlatformSha256(),
     installPlatformFileContent(),
     installPlatformRateLimiter(),
@@ -286,12 +276,10 @@ export function createDesignRuntime(
     installDesignSystemStore(),
     installPlatformDesignSource(),
     installEditorChromePendingToasts(),
-    installPlatformMigrationState(),
     installPlatformMigrationInput(),
     installPlatformDesignDocumentAdapter(),
     installPlatformIdleScheduler(),
     installEditorChromeSaveStatus(),
-    installPlatformSaveEvents(),
     installCollaborationPeerCursors(),
     installCollaborationPeerSelections(),
     installEditorHtmlTagNormalization(),
@@ -316,7 +304,6 @@ export function createDesignRuntime(
     installCanvasViewportStore(),
     installCollaborationSelectionPaths(),
     installEditorSessionErrors(),
-    installPlatformFeatureFlags(),
     installEditorClipboardNative(),
     installEditorClipboardState(),
     installEditorLinksNavigation(),
@@ -457,17 +444,14 @@ export function createDesignRuntime(
     installApplicationDesignCover(),
     installPlatformDesignMetrics(),
     installPlatformSyncHealth(),
-    installPlatformLiveDocument(),
     installApplicationBootstrap(),
     installPlatformIndexState(),
     installPlatformBootReader(),
-    installPlatformFilesPublisher(),
     installPlatformSnapshotDatabase(),
     installPlatformDesignFilesPort(),
     installPlatformDesignIndex(),
     installPlatformFilesDesignDocument(),
     installPlatformDatabaseCodec(),
-    installPlatformDatabaseConversion(),
     installApplicationDesignBootstrap(),
     installFastEditSandbox(),
     installFastEditSandboxAdapter(),

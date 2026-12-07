@@ -3,7 +3,7 @@ import {
   type Dynamic,
 } from "../runtime-types";
 
-var PlatformRateLimiterResolvedValue: Dynamic;
+const PlatformRateLimiterResolvedValue = 2 * 1024 * 1024;
 var TokenBucket: Dynamic;
 var externalLinkLimiter: Dynamic;
 function errorMessage(error?: Dynamic): Dynamic {
@@ -17,7 +17,6 @@ export {
 };
 export function installPlatformRateLimiter(): () => void {
   return () => {
-    PlatformRateLimiterResolvedValue = 2 * 1024 * 1024;
     TokenBucket = class {
       constructor(capacity: Dynamic, tokensPerSecond: Dynamic) {
         this.cap = capacity;

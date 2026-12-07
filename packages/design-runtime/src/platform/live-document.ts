@@ -20,28 +20,28 @@ import {
   type PathState,
 } from "./live-document-effective";
 
-var liveDocumentFlushers: Dynamic;
-var LIVE_WRITE_DEBOUNCE_MS: Dynamic;
-var LIVE_WRITE_MAX_WAIT_MS: Dynamic;
-var LIVE_INITIAL_LOAD_TIMEOUT_MS: Dynamic;
-var LIVE_RECONNECT_BACKOFF_MS: Dynamic;
-var LIVE_RECENT_RECONNECT_DELAY_MS: Dynamic;
-var LIVE_RECENT_RECONNECT_WINDOW_MS: Dynamic;
-var LIVE_MAX_RECOVERY_RETRIES: Dynamic;
-var LIVE_WRITE_ACK_TIMEOUT_MS: Dynamic;
-var LIVE_STUCK_WRITE_TIMEOUT_MS: Dynamic;
-var LIVE_MAX_PATCH_PROPERTY_COUNT: Dynamic;
-var LIVE_CONFLICT_RETRY_MS: Dynamic;
-var LIVE_WRITE_RETRY_INITIAL_BACKOFF_MS: Dynamic;
-var LIVE_MAX_WRITE_RETRY_BACKOFF_MS: Dynamic;
-var LIVE_RETRY_INITIAL_BACKOFF_MS: Dynamic;
-var LIVE_RETRY_MAX_BACKOFF_MS: Dynamic;
-var LIVE_ERROR_SURFACE_DELAY_MS: Dynamic;
-var LIVE_FRAME_FALLBACK_DELAY_MS: Dynamic;
-var LIVE_MAX_ACKNOWLEDGED_WRITES: Dynamic;
-var LIVE_EXTENDED_LOAD_TIMEOUT_MS: Dynamic;
-var LIVE_MAX_INFLIGHT_WRITES: Dynamic;
-var LIVE_SYNC_EXPLANATION: Dynamic;
+const liveDocumentFlushers = new Set();
+const LIVE_WRITE_DEBOUNCE_MS = 350;
+const LIVE_WRITE_MAX_WAIT_MS = 1500;
+const LIVE_INITIAL_LOAD_TIMEOUT_MS = 1e4;
+const LIVE_RECONNECT_BACKOFF_MS = [2e3, 4e3, 8e3, 15e3, 3e4, 6e4];
+const LIVE_RECENT_RECONNECT_DELAY_MS = 5e3;
+const LIVE_RECENT_RECONNECT_WINDOW_MS = 3e5;
+const LIVE_MAX_RECOVERY_RETRIES = 3;
+const LIVE_WRITE_ACK_TIMEOUT_MS = 5e3;
+const LIVE_STUCK_WRITE_TIMEOUT_MS = 6e4;
+const LIVE_MAX_PATCH_PROPERTY_COUNT = 64;
+const LIVE_CONFLICT_RETRY_MS = [300, 800];
+const LIVE_WRITE_RETRY_INITIAL_BACKOFF_MS = 2e3;
+const LIVE_MAX_WRITE_RETRY_BACKOFF_MS = 3e4;
+const LIVE_RETRY_INITIAL_BACKOFF_MS = 1e3;
+const LIVE_RETRY_MAX_BACKOFF_MS = 8e3;
+const LIVE_ERROR_SURFACE_DELAY_MS = 3e4;
+const LIVE_FRAME_FALLBACK_DELAY_MS = 16;
+const LIVE_MAX_ACKNOWLEDGED_WRITES = 8;
+const LIVE_EXTENDED_LOAD_TIMEOUT_MS = 35e3;
+const LIVE_MAX_INFLIGHT_WRITES = 4;
+const LIVE_SYNC_EXPLANATION = "Edits sync as you go; if two people change the same thing, the last change wins.";
 function registerLiveDocumentFlusher(flush?: Dynamic): Dynamic {
   liveDocumentFlushers.add(flush);
   return (): Dynamic => {
@@ -2166,30 +2166,3 @@ export {
   pluralizeSyncCount,
   registerLiveDocumentFlusher,
 };
-export function installPlatformLiveDocument(): () => void {
-  return () => {
-    liveDocumentFlushers = new Set();
-    LIVE_WRITE_DEBOUNCE_MS = 350;
-    LIVE_WRITE_MAX_WAIT_MS = 1500;
-    LIVE_INITIAL_LOAD_TIMEOUT_MS = 1e4;
-    LIVE_RECONNECT_BACKOFF_MS = [2e3, 4e3, 8e3, 15e3, 3e4, 6e4];
-    LIVE_RECENT_RECONNECT_DELAY_MS = 5e3;
-    LIVE_RECENT_RECONNECT_WINDOW_MS = 3e5;
-    LIVE_MAX_RECOVERY_RETRIES = 3;
-    LIVE_WRITE_ACK_TIMEOUT_MS = 5e3;
-    LIVE_STUCK_WRITE_TIMEOUT_MS = 6e4;
-    LIVE_MAX_PATCH_PROPERTY_COUNT = 64;
-    LIVE_CONFLICT_RETRY_MS = [300, 800];
-    LIVE_WRITE_RETRY_INITIAL_BACKOFF_MS = 2e3;
-    LIVE_MAX_WRITE_RETRY_BACKOFF_MS = 3e4;
-    LIVE_RETRY_INITIAL_BACKOFF_MS = 1e3;
-    LIVE_RETRY_MAX_BACKOFF_MS = 8e3;
-    LIVE_ERROR_SURFACE_DELAY_MS = 3e4;
-    LIVE_FRAME_FALLBACK_DELAY_MS = 16;
-    LIVE_MAX_ACKNOWLEDGED_WRITES = 8;
-    LIVE_EXTENDED_LOAD_TIMEOUT_MS = 35e3;
-    LIVE_MAX_INFLIGHT_WRITES = 4;
-    LIVE_SYNC_EXPLANATION =
-      "Edits sync as you go; if two people change the same thing, the last change wins.";
-  };
-}

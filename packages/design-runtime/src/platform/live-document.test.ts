@@ -1,12 +1,9 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { installPlatformDocumentValues } from './document-values';
-import { installPlatformEditCount } from './edit-count';
-import { createLiveDocument, installPlatformLiveDocument } from './live-document';
+import { createLiveDocument } from './live-document';
 
 beforeAll(() => {
   installPlatformDocumentValues()();
-  installPlatformLiveDocument()();
-  installPlatformEditCount()();
 });
 
 type Change = { type: 'added' | 'modified' | 'removed'; path: string; data?: Record<string, unknown> };

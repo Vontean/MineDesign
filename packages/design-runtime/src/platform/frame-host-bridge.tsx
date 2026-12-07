@@ -10,8 +10,8 @@ import { toModuleNamespace } from "../module-helpers";
 var DEFAULT_HOST_ORIGINS: Dynamic;
 var allowedFrameHostOrigins: Dynamic;
 var cachedFrameHostBridge: Dynamic;
-var PanelValue: Dynamic;
-var PopoverValue: Dynamic;
+const PanelValue = "panel";
+const PopoverValue = "popover";
 var reactPlatformFrameHostBridge: Dynamic;
 function hostSaveStatus(status?: Dynamic): Dynamic {
   switch (status) {
@@ -655,8 +655,6 @@ export function installPlatformFrameHostBridge(): () => void {
       }
     })();
     cachedFrameHostBridge = null;
-    PanelValue = "panel";
-    PopoverValue = "popover";
     reactPlatformFrameHostBridge = toModuleNamespace(
       load_react(),
       1,

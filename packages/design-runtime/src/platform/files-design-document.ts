@@ -25,24 +25,56 @@ import { applyCrashStashEdits, describeStuckSave, describeUnsendableEdits } from
 import { CreatedOnFilesValue, getStorageMigrationMarker, migrationTimestampMarker } from "./storage-migration";
 import { CANVAS_READ_ERROR_REASON } from "./write-access";
 
-var hasUnstashedUnsendableEdits: Dynamic;
-var filesDocumentTimers: Dynamic;
+const hasUnstashedUnsendableEdits = (saveState?: Dynamic): Dynamic =>
+  saveState.unsendable !== undefined && saveState.unsendableStashed !== true;
+const filesDocumentTimers = {
+  setTimeout: (run?: Dynamic, delayMs?: Dynamic): Dynamic =>
+    setTimeout(run, delayMs),
+  clearTimeout: (timer?: Dynamic): Dynamic => clearTimeout(timer),
+  now: (): Dynamic => Date.now(),
+};
 var DESIGN_FILE_MIME_TYPES: Dynamic;
-var canSaveDesignFile: Dynamic;
-var describeUnsupportedDesignFile: Dynamic;
-var isMissingRequiredDesignFile: Dynamic;
-var describeReservedDesignFilename: Dynamic;
-var describeMissingDesignFile: Dynamic;
-var describeUnsavableDesignFile: Dynamic;
+const canSaveDesignFile = (filePath?: Dynamic): Dynamic =>
+  getDesignFileContentType(filePath) !== null;
+const describeUnsupportedDesignFile = (filePath?: Dynamic): Dynamic =>
+  "\u201C" +
+  filePath +
+  "\u201D can\u2019t be saved with this canvas. Add it as a PNG, JPEG, WebP or SVG instead.";
+const isMissingRequiredDesignFile = (filePath?: Dynamic): Dynamic =>
+  isReservedProjectPath(
+    "design",
+    projectPathPrefix + filePath,
+  );
+const describeReservedDesignFilename = (filePath?: Dynamic): Dynamic =>
+  "\u201C" +
+  filePath +
+  "\u201D won\u2019t be saved under that name. Give the file another name.";
+const describeMissingDesignFile = (filePath?: Dynamic): Dynamic =>
+  "\u201C" +
+  filePath +
+  "\u201D is missing from this canvas. Add it again under another name.";
+const describeUnsavableDesignFile = (filePath?: Dynamic): Dynamic =>
+  isMissingRequiredDesignFile(filePath)
+    ? describeMissingDesignFile(filePath)
+    : describeUnsupportedDesignFile(filePath);
 var DESIGN_INDEX_FILE_PATH: Dynamic;
-var DESIGN_RESTART_MAX_ATTEMPTS: Dynamic;
-var DESIGN_RESTART_DELAY_MS: Dynamic;
-var DESIGN_BOOT_MAX_ATTEMPTS: Dynamic;
-var DESIGN_BOOT_MAX_WAIT_MS: Dynamic;
-var bytesToBase64: Dynamic;
-var base64ToBytes: Dynamic;
-var FILE_READ_MAX_RETRIES: Dynamic;
-var FILE_READ_TIMEOUT_MS: Dynamic;
+const DESIGN_RESTART_MAX_ATTEMPTS = 6;
+const DESIGN_RESTART_DELAY_MS = 5e3;
+const DESIGN_BOOT_MAX_ATTEMPTS = 6;
+const DESIGN_BOOT_MAX_WAIT_MS = 15e3;
+const bytesToBase64 = (items?: Dynamic): Dynamic => {
+  let text: Dynamic = "";
+  for (let index: Dynamic = 0; index < items.length; index += 32768)
+    text += String.fromCharCode(...items.subarray(index, index + 32768));
+  return btoa(text);
+};
+const base64ToBytes = (base64?: Dynamic): Dynamic =>
+  Uint8Array.from(
+    atob(base64),
+    (character?: Dynamic): Dynamic => character.charCodeAt(0),
+  );
+const FILE_READ_MAX_RETRIES = 3;
+const FILE_READ_TIMEOUT_MS = 3e4;
 var FILES_ERROR_DATABASE_ALIASES: Dynamic;
 function getDesignFileContentType(path?: Dynamic): Dynamic {
   let extension: Dynamic = path
@@ -2073,61 +2105,13 @@ export {
 };
 export function installPlatformFilesDesignDocument(): () => void {
   return () => {
-    hasUnstashedUnsendableEdits = (saveState?: Dynamic): Dynamic =>
-      saveState.unsendable !== undefined && saveState.unsendableStashed !== true;
-    filesDocumentTimers = {
-      setTimeout: (run?: Dynamic, delayMs?: Dynamic): Dynamic =>
-        setTimeout(run, delayMs),
-      clearTimeout: (timer?: Dynamic): Dynamic => clearTimeout(timer),
-      now: (): Dynamic => Date.now(),
-    };
     DESIGN_FILE_MIME_TYPES = {
       jsx: "text/javascript",
       cjs: "text/javascript",
       tsx: "text/plain",
       ts: "text/plain",
     };
-    canSaveDesignFile = (filePath?: Dynamic): Dynamic =>
-      getDesignFileContentType(filePath) !== null;
-    describeUnsupportedDesignFile = (filePath?: Dynamic): Dynamic =>
-      "\u201C" +
-      filePath +
-      "\u201D can\u2019t be saved with this canvas. Add it as a PNG, JPEG, WebP or SVG instead.";
-    isMissingRequiredDesignFile = (filePath?: Dynamic): Dynamic =>
-      isReservedProjectPath(
-        "design",
-        projectPathPrefix + filePath,
-      );
-    describeReservedDesignFilename = (filePath?: Dynamic): Dynamic =>
-      "\u201C" +
-      filePath +
-      "\u201D won\u2019t be saved under that name. Give the file another name.";
-    describeMissingDesignFile = (filePath?: Dynamic): Dynamic =>
-      "\u201C" +
-      filePath +
-      "\u201D is missing from this canvas. Add it again under another name.";
-    describeUnsavableDesignFile = (filePath?: Dynamic): Dynamic =>
-      isMissingRequiredDesignFile(filePath)
-        ? describeMissingDesignFile(filePath)
-        : describeUnsupportedDesignFile(filePath);
     DESIGN_INDEX_FILE_PATH = projectMetadataPaths.design;
-    DESIGN_RESTART_MAX_ATTEMPTS = 6;
-    DESIGN_RESTART_DELAY_MS = 5e3;
-    DESIGN_BOOT_MAX_ATTEMPTS = 6;
-    DESIGN_BOOT_MAX_WAIT_MS = 15e3;
-    bytesToBase64 = (items?: Dynamic): Dynamic => {
-      let text: Dynamic = "";
-      for (let index: Dynamic = 0; index < items.length; index += 32768)
-        text += String.fromCharCode(...items.subarray(index, index + 32768));
-      return btoa(text);
-    };
-    base64ToBytes = (base64?: Dynamic): Dynamic =>
-      Uint8Array.from(
-        atob(base64),
-        (character?: Dynamic): Dynamic => character.charCodeAt(0),
-      );
-    FILE_READ_MAX_RETRIES = 3;
-    FILE_READ_TIMEOUT_MS = 3e4;
     FILES_ERROR_DATABASE_ALIASES = {
       too_large: "refused",
       invalid_content: "invalid_argument",

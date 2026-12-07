@@ -6,12 +6,22 @@ import { isEmulator } from "./emulator";
 import { awaitHostCapability, hasCapabilityMethod } from "./host-capabilities";
 import { downsampleImageBlob, downsampleImageToDataUrl } from "./image-processing";
 
-var blobAssetPathPattern: Dynamic;
-var uploadImageMimeTypes: Dynamic;
-var maxImageUploadBytes: Dynamic;
-var maxDownsampledImageBytes: Dynamic;
-var maxImageUploadEdge: Dynamic;
-var downsampleUploadImage: Dynamic;
+const blobAssetPathPattern = /^\/?_blob\/[0-9a-f]{32}$/;
+const uploadImageMimeTypes = [
+  "image/png",
+  "image/jpeg",
+  "image/gif",
+  "image/webp",
+  "image/svg+xml",
+];
+const maxImageUploadBytes = 2 * 1024 * 1024;
+const maxDownsampledImageBytes = 1.5 * 1024 * 1024;
+const maxImageUploadEdge = 2560;
+const downsampleUploadImage = (image?: Dynamic): Dynamic =>
+  downsampleImageBlob(image, {
+    maxEdge: maxImageUploadEdge,
+    maxBytes: maxDownsampledImageBytes,
+  });
 var expectedUploadFailureReasons: Dynamic;
 var uploadFailureCodeMap: Dynamic;
 async function getAssetsCapability(): Promise<Dynamic> {
@@ -153,22 +163,6 @@ export {
 };
 export function installPlatformImageUpload(): () => void {
   return () => {
-    blobAssetPathPattern = /^\/?_blob\/[0-9a-f]{32}$/;
-    uploadImageMimeTypes = [
-      "image/png",
-      "image/jpeg",
-      "image/gif",
-      "image/webp",
-      "image/svg+xml",
-    ];
-    maxImageUploadBytes = 2 * 1024 * 1024;
-    maxDownsampledImageBytes = 1.5 * 1024 * 1024;
-    maxImageUploadEdge = 2560;
-    downsampleUploadImage = (image?: Dynamic): Dynamic =>
-      downsampleImageBlob(image, {
-        maxEdge: maxImageUploadEdge,
-        maxBytes: maxDownsampledImageBytes,
-      });
     expectedUploadFailureReasons = new Set([
       "unavailable",
       "unsupported_type",

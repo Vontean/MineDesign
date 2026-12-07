@@ -5,18 +5,62 @@ import {
 import { isDesignSystemFile, parseCanvasMetadata, PlatformFileContentBackgroundBackgroundColorOpacityValues, PlatformFileContentRectOvalLineConfig, PlatformFileContentTest, PlatformFileContentXYWValues, serializeCanvasMetadata } from "./file-content";
 import { DESIGN_INDEX_MERGE_POLICY } from "./index-state";
 
-var CURRENT_DESIGN_INDEX_VERSION: Dynamic;
-var INDEX_SOURCE_KEY: Dynamic;
-var INDEX_DESIGN_SYSTEM_TOKENS_KEY: Dynamic;
-var INDEX_LEFT_OUT_KEY: Dynamic;
-var MAX_NOTE_INLINE_PATH_CHARS: Dynamic;
+const CURRENT_DESIGN_INDEX_VERSION = 3;
+const INDEX_SOURCE_KEY = "source";
+const INDEX_DESIGN_SYSTEM_TOKENS_KEY = "designSystemTokens";
+const INDEX_LEFT_OUT_KEY = "leftOut";
+const MAX_NOTE_INLINE_PATH_CHARS = 16e3;
 var FILES_INDEX_MERGE_POLICY: Dynamic;
-var isPlainDesignIndexObject: Dynamic;
-var isPrototypeProperty: Dynamic;
-var equalDesignIndexJson: Dynamic;
-var createEmptyDesignIndex: Dynamic;
-var isNonemptyIndexAnnotation: Dynamic;
-var INDEX_ANNOTATION_PROPERTIES: Dynamic;
+const isPlainDesignIndexObject = (candidate?: Dynamic): Dynamic =>
+  typeof candidate == "object" && candidate !== null && !Array.isArray(candidate);
+const isPrototypeProperty = (property?: Dynamic): Dynamic =>
+  property in Object.prototype;
+const equalDesignIndexJson = (left?: Dynamic, right?: Dynamic): Dynamic =>
+  left === right || JSON.stringify(left) === JSON.stringify(right);
+const createEmptyDesignIndex = (title: Dynamic = ""): Dynamic =>
+  normalizeDesignIndex({
+    title: title,
+  });
+const isNonemptyIndexAnnotation = (source?: Dynamic): Dynamic =>
+  source.kind === undefined ||
+  source.kind === null ||
+  (typeof source.text == "string" && source.text !== "") ||
+  (typeof source.kind == "string" &&
+    (Object.hasOwn(
+      PlatformFileContentRectOvalLineConfig,
+      source.kind,
+    ) ||
+      PlatformFileContentTest(source.kind) ||
+      source.kind === "note" ||
+      source.kind === "text"));
+const INDEX_ANNOTATION_PROPERTIES = [
+  "x",
+  "y",
+  "w",
+  "h",
+  "x2",
+  "y2",
+  "headStart",
+  "headEnd",
+  "rotate",
+  "flipX",
+  "flipY",
+  "color",
+  "page",
+  "size",
+  "kind",
+  "bold",
+  "italic",
+  "fill",
+  "text",
+  "src",
+  "video",
+  "alt",
+  "maxW",
+  "maxH",
+  // 设计说明的关联画板（platform/design-notes.ts）
+  "spec",
+];
 function orderedDesignMapKeys(order?: Dynamic, records?: Dynamic): Dynamic {
   let keys: Dynamic = new Set();
   for (let value of order as Dynamic) value in records && keys.add(value);
@@ -509,61 +553,6 @@ export {
 };
 export function installPlatformDesignIndex(): () => void {
   return () => {
-    CURRENT_DESIGN_INDEX_VERSION = 3;
-    INDEX_SOURCE_KEY = "source";
-    INDEX_DESIGN_SYSTEM_TOKENS_KEY = "designSystemTokens";
-    INDEX_LEFT_OUT_KEY = "leftOut";
-    MAX_NOTE_INLINE_PATH_CHARS = 16e3;
     FILES_INDEX_MERGE_POLICY = DESIGN_INDEX_MERGE_POLICY;
-    isPlainDesignIndexObject = (candidate?: Dynamic): Dynamic =>
-      typeof candidate == "object" && candidate !== null && !Array.isArray(candidate);
-    isPrototypeProperty = (property?: Dynamic): Dynamic =>
-      property in Object.prototype;
-    equalDesignIndexJson = (left?: Dynamic, right?: Dynamic): Dynamic =>
-      left === right || JSON.stringify(left) === JSON.stringify(right);
-    createEmptyDesignIndex = (title: Dynamic = ""): Dynamic =>
-      normalizeDesignIndex({
-        title: title,
-      });
-    isNonemptyIndexAnnotation = (source?: Dynamic): Dynamic =>
-      source.kind === undefined ||
-      source.kind === null ||
-      (typeof source.text == "string" && source.text !== "") ||
-      (typeof source.kind == "string" &&
-        (Object.hasOwn(
-          PlatformFileContentRectOvalLineConfig,
-          source.kind,
-        ) ||
-          PlatformFileContentTest(source.kind) ||
-          source.kind === "note" ||
-          source.kind === "text"));
-    INDEX_ANNOTATION_PROPERTIES = [
-      "x",
-      "y",
-      "w",
-      "h",
-      "x2",
-      "y2",
-      "headStart",
-      "headEnd",
-      "rotate",
-      "flipX",
-      "flipY",
-      "color",
-      "page",
-      "size",
-      "kind",
-      "bold",
-      "italic",
-      "fill",
-      "text",
-      "src",
-      "video",
-      "alt",
-      "maxW",
-      "maxH",
-      // 设计说明的关联画板（platform/design-notes.ts）
-      "spec",
-    ];
   };
 }

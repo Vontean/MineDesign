@@ -7,25 +7,36 @@ import { clearMigrationInputBlocker } from "./migration-input";
 import { announceReopenedArtifact, scheduleTypingAwareAnnouncement } from "./reopen-announcement";
 import { getMovedToMarker } from "./storage-migration";
 
-var PlatformMigrationStateAlias: Dynamic;
-var migrationStateLoaded: Dynamic;
-var PlatformMigrationStateSubscribers: Dynamic;
-var MovedToFilesValue: Dynamic;
-var PlatformMigrationStateHandler: Dynamic;
-var ThisCanvasNowSavesInAMessage: Dynamic;
-var MIGRATION_REOPENING_MESSAGE: Dynamic;
-var ThisCanvasIsOpenAgainYouMessage: Dynamic;
-var ThisCanvasIsOpenAgainMessage: Dynamic;
-var YourLastChangeIsNotSavedMessage: Dynamic;
-var ThatChangeIsSavedThisCanvasMessage: Dynamic;
-var SAVE_DRAIN_POLL_MS: Dynamic;
-var REOPEN_FALLBACK_DELAY_MS: Dynamic;
-var lastMigrationEventAt: Dynamic;
-var markMigrationEvent: Dynamic;
-var wasMigrationEventRecent: Dynamic;
-var getSessionStorageOrUndefined: Dynamic;
-var restartFallbackListeners: Dynamic;
-var migrationRestartHandlerInstalled: Dynamic;
+let PlatformMigrationStateAlias = false;
+let migrationStateLoaded = false;
+const PlatformMigrationStateSubscribers = new Set();
+const MovedToFilesValue = "moved_to_files";
+const PlatformMigrationStateHandler = (): Dynamic => canHotRestart();
+const ThisCanvasNowSavesInAMessage = "This canvas now saves in a newer way. Reload the page to keep editing it.";
+const MIGRATION_REOPENING_MESSAGE = "This canvas now saves in a newer way. It reopens here in a moment.";
+const ThisCanvasIsOpenAgainYouMessage = "This canvas is open again. You can keep editing.";
+const ThisCanvasIsOpenAgainMessage = "This canvas is open again.";
+const YourLastChangeIsNotSavedMessage = "Your last change is not saved yet, so this canvas stays open. It reopens by itself once that change is saved.";
+const ThatChangeIsSavedThisCanvasMessage = "That change is saved. This canvas reopens in a moment.";
+const SAVE_DRAIN_POLL_MS = 2e3;
+const REOPEN_FALLBACK_DELAY_MS = 2e4;
+let lastMigrationEventAt = -1 / 0;
+const markMigrationEvent = (now: Dynamic = Date.now()): Dynamic => {
+  lastMigrationEventAt = now;
+};
+const wasMigrationEventRecent = (now: Dynamic = Date.now()): Dynamic =>
+  now - lastMigrationEventAt < 1500;
+const getSessionStorageOrUndefined = (): Dynamic => {
+  try {
+    return typeof sessionStorage === "undefined"
+      ? undefined
+      : sessionStorage;
+  } catch {
+    return;
+  }
+};
+const restartFallbackListeners = new Set();
+let migrationRestartHandlerInstalled = false;
 function updateMovedToFilesState(metadata?: Dynamic): Dynamic {
   let movedToFiles: Dynamic = getMovedToMarker(metadata) !== null,
     shouldNotifyMove: Dynamic =
@@ -216,42 +227,3 @@ export {
   updateMovedToFilesState,
   YourLastChangeIsNotSavedMessage,
 };
-export function installPlatformMigrationState(): () => void {
-  return () => {
-    PlatformMigrationStateAlias = false;
-    migrationStateLoaded = false;
-    PlatformMigrationStateSubscribers = new Set();
-    MovedToFilesValue = "moved_to_files";
-    PlatformMigrationStateHandler = (): Dynamic => canHotRestart();
-    ThisCanvasNowSavesInAMessage =
-      "This canvas now saves in a newer way. Reload the page to keep editing it.";
-    MIGRATION_REOPENING_MESSAGE =
-      "This canvas now saves in a newer way. It reopens here in a moment.";
-    ThisCanvasIsOpenAgainYouMessage =
-      "This canvas is open again. You can keep editing.";
-    ThisCanvasIsOpenAgainMessage = "This canvas is open again.";
-    YourLastChangeIsNotSavedMessage =
-      "Your last change is not saved yet, so this canvas stays open. It reopens by itself once that change is saved.";
-    ThatChangeIsSavedThisCanvasMessage =
-      "That change is saved. This canvas reopens in a moment.";
-    SAVE_DRAIN_POLL_MS = 2e3;
-    REOPEN_FALLBACK_DELAY_MS = 2e4;
-    lastMigrationEventAt = -1 / 0;
-    markMigrationEvent = (now: Dynamic = Date.now()): Dynamic => {
-      lastMigrationEventAt = now;
-    };
-    wasMigrationEventRecent = (now: Dynamic = Date.now()): Dynamic =>
-      now - lastMigrationEventAt < 1500;
-    getSessionStorageOrUndefined = (): Dynamic => {
-      try {
-        return typeof sessionStorage === "undefined"
-          ? undefined
-          : sessionStorage;
-      } catch {
-        return;
-      }
-    };
-    restartFallbackListeners = new Set();
-    migrationRestartHandlerInstalled = false;
-  };
-}

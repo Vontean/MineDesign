@@ -16,12 +16,42 @@ import { hashCanonicalIndex, parsePublishedIndexMetadata, readPortVersion } from
 
 var DESIGN_SYSTEM_DOCUMENT_PATH: Dynamic;
 var DESIGN_CONVERSION_LOCK_PATH: Dynamic;
-var optionalString: Dynamic;
-var documentPathBasename: Dynamic;
-var isDirectCollectionDocument: Dynamic;
-var isReservedConversionFile: Dynamic;
-var serializeConvertedArtboard: Dynamic;
-var readDatabaseBoardOrder: Dynamic;
+const optionalString = (candidate?: Dynamic): Dynamic =>
+  typeof candidate == "string" ? candidate : undefined;
+const documentPathBasename = (documentPath?: Dynamic): Dynamic =>
+  documentPath.slice(documentPath.indexOf("/") + 1);
+const isDirectCollectionDocument = (documentPath?: Dynamic, collectionPath?: Dynamic): Dynamic =>
+  documentPath.startsWith(collectionPath + "/") && documentPath.indexOf("/", collectionPath.length + 1) < 0;
+const isReservedConversionFile = (filePath?: Dynamic): Dynamic =>
+  typeof filePath == "string" &&
+  filePath !== canvasMetadataFile &&
+  isReservedProjectPath(
+    "design",
+    projectPathPrefix + filePath,
+  );
+const serializeConvertedArtboard = (
+  filePath?: Dynamic,
+  boardData?: Dynamic,
+): Dynamic => {
+  let state: Dynamic = {
+    file: filePath,
+  };
+  for (let value of PlatformFileContentXYWValues as Dynamic)
+    boardData[value] !== undefined &&
+      boardData[value] !== null &&
+      (state[value] = boardData[value]);
+  return state;
+};
+const readDatabaseBoardOrder = (metadata?: Dynamic, hasBoard?: Dynamic): Dynamic => {
+  let items: Dynamic = [];
+  if (Array.isArray(metadata?.boardOrder))
+    for (let value of metadata.boardOrder as Dynamic)
+      typeof value == "string" &&
+        hasBoard(value) &&
+        !items.includes(value) &&
+        items.push(value);
+  return items;
+};
 async function readDatabaseArtboardHtml(
   record?: Dynamic,
   store?: Dynamic,
@@ -651,41 +681,5 @@ export function installPlatformDatabaseCodec(): () => void {
     DESIGN_SYSTEM_DOCUMENT_PATH =
       DesignValue + "/" + DesignSystemsKey;
     DESIGN_CONVERSION_LOCK_PATH = DesignValue + "/convert-lock";
-    optionalString = (candidate?: Dynamic): Dynamic =>
-      typeof candidate == "string" ? candidate : undefined;
-    documentPathBasename = (documentPath?: Dynamic): Dynamic =>
-      documentPath.slice(documentPath.indexOf("/") + 1);
-    isDirectCollectionDocument = (documentPath?: Dynamic, collectionPath?: Dynamic): Dynamic =>
-      documentPath.startsWith(collectionPath + "/") && documentPath.indexOf("/", collectionPath.length + 1) < 0;
-    isReservedConversionFile = (filePath?: Dynamic): Dynamic =>
-      typeof filePath == "string" &&
-      filePath !== canvasMetadataFile &&
-      isReservedProjectPath(
-        "design",
-        projectPathPrefix + filePath,
-      );
-    serializeConvertedArtboard = (
-      filePath?: Dynamic,
-      boardData?: Dynamic,
-    ): Dynamic => {
-      let state: Dynamic = {
-        file: filePath,
-      };
-      for (let value of PlatformFileContentXYWValues as Dynamic)
-        boardData[value] !== undefined &&
-          boardData[value] !== null &&
-          (state[value] = boardData[value]);
-      return state;
-    };
-    readDatabaseBoardOrder = (metadata?: Dynamic, hasBoard?: Dynamic): Dynamic => {
-      let items: Dynamic = [];
-      if (Array.isArray(metadata?.boardOrder))
-        for (let value of metadata.boardOrder as Dynamic)
-          typeof value == "string" &&
-            hasBoard(value) &&
-            !items.includes(value) &&
-            items.push(value);
-      return items;
-    };
   };
 }

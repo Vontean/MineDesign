@@ -6,8 +6,8 @@ import {
 var SYNC_FAILURE_CODE_CATEGORIES: Dynamic;
 var FILES_SYNC_FAILURE_CODE_CATEGORIES: Dynamic;
 var INDEX_USER_ERROR_CATEGORIES: Dynamic;
-var UNSAVED_SYNC_STATUSES: Dynamic;
-var ACTIVE_SYNC_STATUSES: Dynamic;
+const UNSAVED_SYNC_STATUSES = new Set(["dirty", "saving", "error"]);
+const ACTIVE_SYNC_STATUSES = new Set(["ready", "dirty", "saving"]);
 function classifySyncFailure(code?: Dynamic): Dynamic {
   return code === undefined
     ? "unknown"
@@ -172,7 +172,5 @@ export function installPlatformSyncHealth(): () => void {
       unreadable: "internal",
       other: "invalid_content",
     };
-    UNSAVED_SYNC_STATUSES = new Set(["dirty", "saving", "error"]);
-    ACTIVE_SYNC_STATUSES = new Set(["ready", "dirty", "saving"]);
   };
 }

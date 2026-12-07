@@ -9,9 +9,21 @@ import { projectMetadataPaths, projectPathPrefix } from "./project-paths";
 import { MAX_SNAPSHOT_COLLECTION_DOCS } from "./snapshot-database";
 import { CreatedOnFilesValue } from "./storage-migration";
 
-var DESIGN_CONVERSION_TIMEOUT_MS: Dynamic;
-var NONCOPYABLE_PUBLISH_ERRORS: Dynamic;
-var noDesignConversion: Dynamic;
+const DESIGN_CONVERSION_TIMEOUT_MS = 5e3;
+const NONCOPYABLE_PUBLISH_ERRORS = new Set(["too_large", "read_only_path"]);
+const noDesignConversion = (
+  reason?: Dynamic,
+  isPastMetadata: Dynamic = false,
+): Dynamic => ({
+  did: "nothing",
+  why: "not-copied",
+  reason: reason,
+  ...(isPastMetadata
+    ? {
+        pastMeta: true,
+      }
+    : {}),
+});
 async function convertDatabaseDesignToFiles(
   conversionOptions?: Dynamic,
 ): Promise<Dynamic> {
@@ -242,22 +254,3 @@ export {
   noDesignConversion,
   NONCOPYABLE_PUBLISH_ERRORS,
 };
-export function installPlatformDatabaseConversion(): () => void {
-  return () => {
-    DESIGN_CONVERSION_TIMEOUT_MS = 5e3;
-    NONCOPYABLE_PUBLISH_ERRORS = new Set(["too_large", "read_only_path"]);
-    noDesignConversion = (
-      reason?: Dynamic,
-      isPastMetadata: Dynamic = false,
-    ): Dynamic => ({
-      did: "nothing",
-      why: "not-copied",
-      reason: reason,
-      ...(isPastMetadata
-        ? {
-            pastMeta: true,
-          }
-        : {}),
-    });
-  };
-}

@@ -7,12 +7,12 @@ import { stringifyCanonicalIndex } from "./index-state";
 import { migrationMetadataPath } from "./project-paths";
 import { sha256 } from "./sha256";
 
-var MAX_PUBLISH_BUNDLE_BYTES: Dynamic;
-var PUBLISH_BUNDLE_EXPIRY_MS: Dynamic;
-var MAX_SNAPSHOT_COLLECTION_DOCS: Dynamic;
+const MAX_PUBLISH_BUNDLE_BYTES = 15 * 1024 * 1024;
+const PUBLISH_BUNDLE_EXPIRY_MS = 5 * 6e4;
+const MAX_SNAPSHOT_COLLECTION_DOCS = 1e3;
 var readPortVersion: Dynamic;
-var SNAPSHOT_MAX_CACHE_RETRIES: Dynamic;
-var SNAPSHOT_CACHE_RETRY_DELAY_MS: Dynamic;
+const SNAPSHOT_MAX_CACHE_RETRIES = 5;
+const SNAPSHOT_CACHE_RETRY_DELAY_MS = 400;
 function hashCanonicalIndex(index?: Dynamic): Dynamic {
   return sha256(
     stringifyCanonicalIndex(index === undefined ? null : index),
@@ -165,11 +165,6 @@ export {
 };
 export function installPlatformSnapshotDatabase(): () => void {
   return () => {
-    MAX_PUBLISH_BUNDLE_BYTES = 15 * 1024 * 1024;
-    PUBLISH_BUNDLE_EXPIRY_MS = 5 * 6e4;
-    MAX_SNAPSHOT_COLLECTION_DOCS = 1e3;
     readPortVersion = migrationMetadataPath;
-    SNAPSHOT_MAX_CACHE_RETRIES = 5;
-    SNAPSHOT_CACHE_RETRY_DELAY_MS = 400;
   };
 }

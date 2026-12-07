@@ -4,7 +4,10 @@ import {
   type Dynamic,
 } from "../runtime-types";
 
-var isHotReloadCodeFile: Dynamic;
+const isHotReloadCodeFile = (filePath?: Dynamic): Dynamic =>
+  filePath === "index.html" ||
+  filePath === "SKILL.md" ||
+  filePath.startsWith("artifact-type/");
 var hotReloadControllers: Dynamic;
 var applicationBootTime: Dynamic;
 var isEmbeddedApplication: Dynamic;
@@ -345,10 +348,6 @@ export {
 };
 export function installPlatformHotReload(): () => void {
   return () => {
-    isHotReloadCodeFile = (filePath?: Dynamic): Dynamic =>
-      filePath === "index.html" ||
-      filePath === "SKILL.md" ||
-      filePath.startsWith("artifact-type/");
     hotReloadControllers = new WeakMap();
     applicationBootTime =
       typeof performance !== "undefined" ? performance.now() : 0;

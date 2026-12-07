@@ -9,27 +9,47 @@ import { describeInvalidFile, describeOversizedFile, getRawFileBytes, hashFileMa
 import { IndexFileError } from "./index-state";
 import { isProjectMetadataFile } from "./project-paths";
 
-var FILE_PUBLISH_PACING: Dynamic;
-var FILE_REMOTE_UPDATE_WAIT_MS: Dynamic;
-var FILE_FLUSH_TIMEOUT_MS: Dynamic;
-var FILE_PUBLISH_INITIAL_BACKOFF_MS: Dynamic;
-var FILE_PUBLISH_MAX_BACKOFF_MS: Dynamic;
-var FILE_PUBLISH_RETRY_BUDGET_MS: Dynamic;
-var FILE_PUBLISH_RETRY_JITTER_MS: Dynamic;
-var FILE_CONFLICT_MAX_JITTER_MS: Dynamic;
-var FILE_PUBLISH_STUCK_RETRY_MS: Dynamic;
-var MAX_FILE_CONFLICTS_PER_WINDOW: Dynamic;
-var FILE_CONFLICT_HISTORY_WINDOW_MS: Dynamic;
-var FILE_CONFLICT_RETRY_COOLDOWN_MS: Dynamic;
-var FILE_PUBLISH_MAX_RETRIES: Dynamic;
-var FILE_PUBLISH_RECOVERY_LIMIT_MS: Dynamic;
-var MAX_FILE_VERSION_ADOPTION_WAITS: Dynamic;
-var MAX_OWN_PUBLISHED_VERSIONS: Dynamic;
-var FILE_PUBLISH_MIN_RETRY_GAP_MS: Dynamic;
-var FILE_PUBLISH_CONFLICT_RETRY_MS: Dynamic;
-var FILE_PUBLISH_SETTLE_RETRY_MS: Dynamic;
-var PERMANENT_PUBLISH_ERROR_CODES: Dynamic;
-var isIndexPublishFailure: Dynamic;
+const FILE_PUBLISH_PACING = {
+  solo: {
+    gapMs: 1e4,
+    maxWaitMs: 1e4,
+  },
+  shared: {
+    gapMs: 0,
+    maxWaitMs: 1500,
+  },
+  recentMs: 5 * 6e4,
+};
+const FILE_REMOTE_UPDATE_WAIT_MS = 5e3;
+const FILE_FLUSH_TIMEOUT_MS = 15e3;
+const FILE_PUBLISH_INITIAL_BACKOFF_MS = 2e3;
+const FILE_PUBLISH_MAX_BACKOFF_MS = 3e4;
+const FILE_PUBLISH_RETRY_BUDGET_MS = 1e4;
+const FILE_PUBLISH_RETRY_JITTER_MS = 200;
+const FILE_CONFLICT_MAX_JITTER_MS = 3e3;
+const FILE_PUBLISH_STUCK_RETRY_MS = 2e3;
+const MAX_FILE_CONFLICTS_PER_WINDOW = 3;
+const FILE_CONFLICT_HISTORY_WINDOW_MS = 6e4;
+const FILE_CONFLICT_RETRY_COOLDOWN_MS = 2e4;
+const FILE_PUBLISH_MAX_RETRIES = 20;
+const FILE_PUBLISH_RECOVERY_LIMIT_MS = 5 * 6e4;
+const MAX_FILE_VERSION_ADOPTION_WAITS = 4;
+const MAX_OWN_PUBLISHED_VERSIONS = 64;
+const FILE_PUBLISH_MIN_RETRY_GAP_MS = 1e3;
+const FILE_PUBLISH_CONFLICT_RETRY_MS = [300, 800];
+const FILE_PUBLISH_SETTLE_RETRY_MS = [150, 300, 600, 1e3, 2e3];
+const PERMANENT_PUBLISH_ERROR_CODES = new Set([
+  "not_writer",
+  "not_declared",
+  "capability_disabled",
+  "too_large",
+  "invalid_content",
+  "read_only_path",
+  "index_newer_build",
+  "index_damaged",
+]);
+const isIndexPublishFailure = (errorCode?: Dynamic): Dynamic =>
+  errorCode === "index_newer_build" || errorCode === "index_damaged";
 function createPublishTimers(): Dynamic {
   return {
     setTimeout: (run?: Dynamic, delayMs?: Dynamic): Dynamic =>
@@ -1343,48 +1363,3 @@ export {
   MAX_OWN_PUBLISHED_VERSIONS,
   PERMANENT_PUBLISH_ERROR_CODES,
 };
-export function installPlatformFilesPublisher(): () => void {
-  return () => {
-    FILE_PUBLISH_PACING = {
-      solo: {
-        gapMs: 1e4,
-        maxWaitMs: 1e4,
-      },
-      shared: {
-        gapMs: 0,
-        maxWaitMs: 1500,
-      },
-      recentMs: 5 * 6e4,
-    };
-    FILE_REMOTE_UPDATE_WAIT_MS = 5e3;
-    FILE_FLUSH_TIMEOUT_MS = 15e3;
-    FILE_PUBLISH_INITIAL_BACKOFF_MS = 2e3;
-    FILE_PUBLISH_MAX_BACKOFF_MS = 3e4;
-    FILE_PUBLISH_RETRY_BUDGET_MS = 1e4;
-    FILE_PUBLISH_RETRY_JITTER_MS = 200;
-    FILE_CONFLICT_MAX_JITTER_MS = 3e3;
-    FILE_PUBLISH_STUCK_RETRY_MS = 2e3;
-    MAX_FILE_CONFLICTS_PER_WINDOW = 3;
-    FILE_CONFLICT_HISTORY_WINDOW_MS = 6e4;
-    FILE_CONFLICT_RETRY_COOLDOWN_MS = 2e4;
-    FILE_PUBLISH_MAX_RETRIES = 20;
-    FILE_PUBLISH_RECOVERY_LIMIT_MS = 5 * 6e4;
-    MAX_FILE_VERSION_ADOPTION_WAITS = 4;
-    MAX_OWN_PUBLISHED_VERSIONS = 64;
-    FILE_PUBLISH_MIN_RETRY_GAP_MS = 1e3;
-    FILE_PUBLISH_CONFLICT_RETRY_MS = [300, 800];
-    FILE_PUBLISH_SETTLE_RETRY_MS = [150, 300, 600, 1e3, 2e3];
-    PERMANENT_PUBLISH_ERROR_CODES = new Set([
-      "not_writer",
-      "not_declared",
-      "capability_disabled",
-      "too_large",
-      "invalid_content",
-      "read_only_path",
-      "index_newer_build",
-      "index_damaged",
-    ]);
-    isIndexPublishFailure = (errorCode?: Dynamic): Dynamic =>
-      errorCode === "index_newer_build" || errorCode === "index_damaged";
-  };
-}

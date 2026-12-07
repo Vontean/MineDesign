@@ -5,9 +5,30 @@ import {
 } from "../runtime-types";
 import { getCachedHostCapability, hasCapabilityLoader, hasCapabilityMethod, resolveHostCapability } from "./host-capabilities";
 
-var publishAuthorizationErrorCodes: Dynamic;
+const publishAuthorizationErrorCodes = [
+  "not_writer",
+  "not_declared",
+  "not_granted",
+  "consent_required",
+  "capability_disabled",
+  "capability_removed",
+];
 var hasPublishMethod: Dynamic;
-var publishErrorCodes: Dynamic;
+const publishErrorCodes = new Set([
+  "conflict",
+  "not_writer",
+  "not_declared",
+  "too_large",
+  "invalid_content",
+  "read_only_path",
+  "rate_limited",
+  "consent_required",
+  "upstream_error",
+  "not_granted",
+  "capability_disabled",
+  "capability_removed",
+  "transform_error",
+]);
 function hasCachedPublishCapability(): Dynamic {
   return hasPublishMethod(getCachedHostCapability("self"));
 }
@@ -77,29 +98,6 @@ export {
 };
 export function installPlatformPublish(): () => void {
   return () => {
-    publishAuthorizationErrorCodes = [
-      "not_writer",
-      "not_declared",
-      "not_granted",
-      "consent_required",
-      "capability_disabled",
-      "capability_removed",
-    ];
     hasPublishMethod = hasCapabilityMethod("publish");
-    publishErrorCodes = new Set([
-      "conflict",
-      "not_writer",
-      "not_declared",
-      "too_large",
-      "invalid_content",
-      "read_only_path",
-      "rate_limited",
-      "consent_required",
-      "upstream_error",
-      "not_granted",
-      "capability_disabled",
-      "capability_removed",
-      "transform_error",
-    ]);
   };
 }

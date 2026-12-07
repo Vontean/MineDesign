@@ -9,11 +9,11 @@ import { PlatformFileReferencesLimit as maxProjectTextFiles, maxDeclarationFiles
 var publishedSupportFileReferences: Dynamic;
 var publishedReferencePaths: Dynamic;
 var parseFileReferencesValue: Dynamic;
-var PlatformExternalFilesProjectWoffPattern: Dynamic;
+const PlatformExternalFilesProjectWoffPattern = /^project\/ds\/[^/]+\/.+\.(woff2|woff|ttf|otf)$/i;
 var reservedProjectPaths: Dynamic;
 var externalFileReferences: Dynamic;
 var publishedDeclarationReferences: Dynamic;
-var usedStorePathSegments: Dynamic;
+let usedStorePathSegments = new Set();
 var referenceStore: Dynamic;
 function getAllFileReferencePaths(): Dynamic {
   return [
@@ -221,14 +221,11 @@ export function installPlatformExternalFiles(): () => void {
     publishedSupportFileReferences = [];
     publishedReferencePaths = [];
     parseFileReferencesValue = [];
-    PlatformExternalFilesProjectWoffPattern =
-      /^project\/ds\/[^/]+\/.+\.(woff2|woff|ttf|otf)$/i;
     reservedProjectPaths = new Set([
       ProjectValue + "manifest.json",
       ProjectValue + "design-system.json",
     ]);
     externalFileReferences = [];
     publishedDeclarationReferences = [];
-    usedStorePathSegments = new Set();
   };
 }

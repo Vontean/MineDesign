@@ -3,13 +3,26 @@ import {
   type Dynamic,
 } from "../runtime-types";
 
-var ChatColumnOverlayActionsSlotValue: Dynamic;
-var AppifactHealthValue: Dynamic;
+const ChatColumnOverlayActionsSlotValue = "chat-column-overlay-actions-slot";
+const AppifactHealthValue = "__appifact_health";
 var healthReporter: Dynamic;
-var disabledFrameAnalyticsTransport: Dynamic;
+const disabledFrameAnalyticsTransport = {
+  framed: (): Dynamic => false,
+  post: (_message?: Dynamic): Dynamic => {},
+};
 var frameAnalyticsReporter: Dynamic;
 var reportExportOutcome: Dynamic;
-var designAnalyticsEvents: Dynamic;
+const designAnalyticsEvents = {
+  artboardInserted: "frame_design_artboard_inserted",
+  artboardDeleted: "frame_design_artboard_deleted",
+  exported: {
+    png: "frame_design_export_png",
+    jpg: "frame_design_export_jpg",
+    pdf: "frame_design_export_pdf",
+    html: "frame_design_export_html",
+    zip: "frame_design_export_zip",
+  },
+};
 function getHealthReporter(): Dynamic {
   let globalReporter: Dynamic = (globalThis as Dynamic)[AppifactHealthValue];
   if (typeof globalReporter != "object" || globalReporter === null) return;
@@ -76,8 +89,6 @@ export {
 };
 export function installPlatformHealthAndAnalytics(): () => void {
   return () => {
-    ChatColumnOverlayActionsSlotValue = "chat-column-overlay-actions-slot";
-    AppifactHealthValue = "__appifact_health";
     healthReporter = {
       report(event: Dynamic, outcome: Dynamic, detail: Dynamic): Dynamic {
         try {
@@ -100,13 +111,6 @@ export function installPlatformHealthAndAnalytics(): () => void {
         return await trackedResult;
       },
     };
-    // MineDesign: no analytics. The page is never treated as framed for analytics, so no `__frame_cap` analytics
-    // message is posted to the parent window (MineDesign's UI). Health reports need globalThis.__appifact_health,
-    // which the MineDesign page template does not install, so they are dropped by the code above unchanged.
-    disabledFrameAnalyticsTransport = {
-      framed: (): Dynamic => false,
-      post: (_message?: Dynamic): Dynamic => {},
-    };
     frameAnalyticsReporter = createFrameAnalyticsReporter(
       disabledFrameAnalyticsTransport,
     );
@@ -114,16 +118,5 @@ export function installPlatformHealthAndAnalytics(): () => void {
       (...reportArgs: Dynamic[]): Dynamic => healthReporter.report(...reportArgs),
       frameAnalyticsReporter,
     );
-    designAnalyticsEvents = {
-      artboardInserted: "frame_design_artboard_inserted",
-      artboardDeleted: "frame_design_artboard_deleted",
-      exported: {
-        png: "frame_design_export_png",
-        jpg: "frame_design_export_jpg",
-        pdf: "frame_design_export_pdf",
-        html: "frame_design_export_html",
-        zip: "frame_design_export_zip",
-      },
-    };
   };
 }

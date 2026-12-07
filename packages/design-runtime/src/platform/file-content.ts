@@ -25,167 +25,649 @@ interface CanvasMetadataInput {
 }
 import { PlatformSha256Encode, sha256 } from "./sha256";
 
-var PlatformFileContentLimit: Dynamic;
-var maxFilePathBytes: Dynamic;
-var PlatformFileContentResolvedValue: Dynamic;
-var PlatformFileContentFilesBytesConfig: Dynamic;
-var maxPublishBatchBytes: Dynamic;
-var PlatformFileContentCache: Dynamic;
-var PlatformFileContentSubscribers: Dynamic;
-var explicitContentTypes: Dynamic;
-var textContentTypes: Dynamic;
-var replacementCharacter: Dynamic;
-var PlatformFileContentUDBFFUDFFFPattern: Dynamic;
-var PlatformFileContentIncludes: Dynamic;
-var isHtmlPath: Dynamic;
-var frameRuntimeStartMarker: Dynamic;
-var frameRuntimeEndMarker: Dynamic;
-var getFileContent: Dynamic;
-var encodePathSegments: Dynamic;
-var canvasMetadataFile: Dynamic;
-var PlatformFileContentLabel: Dynamic;
-var PlatformFileContentGridSizeCountSizeConfig: Dynamic;
-var PlatformFileContentConstant: Dynamic;
-var PlatformFileContentPattern: Dynamic;
-var PlatformFileContentExpandPrintPaperValues: Dynamic;
-var defaultDesignPageLimit: Dynamic;
-var PlatformFileContentLimitAlias: Dynamic;
-var PlatformFileContentBackgroundBackgroundColorOpacityValues: Dynamic;
-var safeAnnotationCssSyntax: Dynamic;
-var PlatformFileContentAZPattern: Dynamic;
-var PlatformFileContentRgbaHslaPattern: Dynamic;
+const PlatformFileContentLimit = 256;
+const maxFilePathBytes = 512;
+const PlatformFileContentResolvedValue = 16 * 1024 * 1024;
+const PlatformFileContentFilesBytesConfig = {
+  files: 512,
+  bytes: 256 * 1024 * 1024,
+};
+const maxPublishBatchBytes = 15 * 1024 * 1024;
+const PlatformFileContentCache = new Map([
+  ["html", "text/html"],
+  ["htm", "text/html"],
+  ["css", "text/css"],
+  ["js", "text/javascript"],
+  ["mjs", "text/javascript"],
+  ["json", "application/json"],
+  ["webmanifest", "application/manifest+json"],
+  ["txt", "text/plain"],
+  ["md", "text/markdown"],
+  ["xml", "application/xml"],
+  ["svg", "image/svg+xml"],
+  ["png", "image/png"],
+  ["jpg", "image/jpeg"],
+  ["jpeg", "image/jpeg"],
+  ["gif", "image/gif"],
+  ["webp", "image/webp"],
+  ["avif", "image/avif"],
+  ["ico", "image/x-icon"],
+  ["woff", "font/woff"],
+  ["woff2", "font/woff2"],
+  ["ttf", "font/ttf"],
+  ["otf", "font/otf"],
+  ["mp3", "audio/mpeg"],
+  ["wav", "audio/wav"],
+  ["mp4", "video/mp4"],
+  ["webm", "video/webm"],
+  ["pdf", "application/pdf"],
+  ["wasm", "application/wasm"],
+]);
+const PlatformFileContentSubscribers = new Set([
+  "text/html",
+  "text/css",
+  "text/plain",
+  "text/markdown",
+  "text/csv",
+  "text/javascript",
+  "application/javascript",
+  "application/json",
+  "application/manifest+json",
+  "application/xml",
+  "text/xml",
+  "application/wasm",
+  "image/svg+xml",
+  "image/png",
+  "image/jpeg",
+  "image/gif",
+  "image/webp",
+  "image/avif",
+  "image/x-icon",
+  "image/vnd.microsoft.icon",
+  "font/woff",
+  "font/woff2",
+  "font/ttf",
+  "font/otf",
+  "application/font-woff",
+  "application/font-woff2",
+  "audio/mpeg",
+  "audio/ogg",
+  "audio/wav",
+  "audio/webm",
+  "video/mp4",
+  "video/webm",
+  "video/ogg",
+  "application/pdf",
+  "application/zip+dotlottie",
+]);
+const explicitContentTypes = new Set([
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "application/zip",
+  "application/x-figma",
+]);
+const textContentTypes = new Set([
+  "text/html",
+  "text/ldx",
+  "text/css",
+  "text/plain",
+  "text/markdown",
+  "text/csv",
+  "text/javascript",
+  "application/javascript",
+  "application/json",
+  "application/manifest+json",
+  "application/xml",
+  "text/xml",
+  "image/svg+xml",
+]);
+const replacementCharacter = "\uFFFD";
+const PlatformFileContentUDBFFUDFFFPattern = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+const PlatformFileContentIncludes = (text?: Dynamic): Dynamic =>
+  text.includes(replacementCharacter) ||
+  PlatformFileContentUDBFFUDFFFPattern.test(text);
+const isHtmlPath = (filePath?: Dynamic): Dynamic => /\.html?$/i.test(filePath);
+const frameRuntimeStartMarker = "<\!-- frame-runtime -->";
+const frameRuntimeEndMarker = "<\!-- /frame-runtime -->";
+const getFileContent = (fileEntry?: Dynamic): Dynamic =>
+  typeof fileEntry == "object" &&
+  !(typeof Blob !== "undefined" && fileEntry instanceof Blob)
+    ? fileEntry.content
+    : fileEntry;
+const encodePathSegments = (filePath?: Dynamic): Dynamic =>
+  filePath.split("/").map(encodeURIComponent).join("/");
+const canvasMetadataFile = "canvas.json";
+const PlatformFileContentLabel = "rgba(255, 0, 0, 0.1)";
+const PlatformFileContentGridSizeCountSizeConfig = {
+  gridSize: {
+    min: 1,
+    max: 2e3,
+  },
+  count: {
+    min: 1,
+    max: 64,
+  },
+  size: {
+    min: 1,
+    max: 4e3,
+  },
+  gutter: {
+    min: 0,
+    max: 4e3,
+  },
+  margin: {
+    min: 0,
+    max: 4e3,
+  },
+  offset: {
+    min: 0,
+    max: 8e3,
+  },
+};
+const PlatformFileContentConstant = 1e3;
+const PlatformFileContentPattern = /^(#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|hsl)a?\([0-9.,%\s/]{1,40}\))$/i;
+const PlatformFileContentExpandPrintPaperValues = [
+  "expand",
+  "print",
+  "paper",
+  "is_interactive",
+  "frameless",
+  "guides",
+  "radius",
+  "deviceChrome",
+];
+const defaultDesignPageLimit = 40;
+const PlatformFileContentLimitAlias = defaultDesignPageLimit;
+const PlatformFileContentBackgroundBackgroundColorOpacityValues = [
+  "background",
+  "background-color",
+  "opacity",
+  "border-radius",
+  "border-top-left-radius",
+  "border-top-right-radius",
+  "border-bottom-right-radius",
+  "border-bottom-left-radius",
+  "border-style",
+  "border-color",
+  "border-width",
+  "border-top-width",
+  "border-right-width",
+  "border-bottom-width",
+  "border-left-width",
+  "box-shadow",
+  "filter",
+  "backdrop-filter",
+  "object-fit",
+  "object-position",
+  "stroke",
+  "stroke-width",
+];
+const safeAnnotationCssSyntax = /^[a-z0-9#%(),.\/ +-]{1,1200}$/i;
+const PlatformFileContentAZPattern = /([a-z-]+)\(/gi;
+const PlatformFileContentRgbaHslaPattern = /^(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix|light-dark|(repeating-)?(linear|radial|conic)-gradient|blur|brightness|contrast|drop-shadow|grayscale|hue-rotate|invert|opacity|saturate|sepia)$/i;
 var PlatformFileContentBorderStyleObjectFitOpacityConfig: Dynamic;
-var PlatformFileContentTrim: Dynamic;
-var annotationArrowHeads: Dynamic;
+const PlatformFileContentTrim = (property?: Dynamic, candidate?: Dynamic): Dynamic => {
+  if (typeof candidate != "string") return null;
+  let value: Dynamic = candidate.trim();
+  if (!safeAnnotationCssSyntax.test(value)) return null;
+  let propertyPattern: Dynamic =
+    PlatformFileContentBorderStyleObjectFitOpacityConfig[property];
+  if (propertyPattern !== undefined)
+    return propertyPattern.test(value)
+      ? property === "opacity" && !value.endsWith("%") && parseFloat(value) > 1
+        ? "1"
+        : value
+      : null;
+  if (
+    (value.match(/\(/g) ?? []).length !==
+    [...value.matchAll(PlatformFileContentAZPattern)].length
+  )
+    return null;
+  for (let colorMatch of value.matchAll(
+    PlatformFileContentAZPattern,
+  ) as Dynamic)
+    if (!PlatformFileContentRgbaHslaPattern.test(colorMatch[1])) return null;
+  return property === "stroke" && /gradient|^none$/i.test(value)
+    ? null
+    : value;
+};
+const annotationArrowHeads = (source?: Dynamic): Dynamic => ({
+  start: source.headStart ?? "none",
+  end: source.kind === "arrow" ? (source.headEnd ?? "filled") : "none",
+});
 var normalizeAnnotationCss: Dynamic;
-var isShapeAnnotation: Dynamic;
-var annotationRotation: Dynamic;
+const isShapeAnnotation = (source?: Dynamic): Dynamic =>
+  source.kind === "rect" ||
+  source.kind === "oval" ||
+  source.kind === "line" ||
+  source.kind === "arrow" ||
+  source.kind === "pen" ||
+  source.kind === "image";
+const annotationRotation = (source?: Dynamic): Dynamic =>
+  source.kind === "line" || source.kind === "arrow"
+    ? 0
+    : (source.rotate ?? 0);
 var PlatformFileContentSMLConfig: Dynamic;
-var defaultNoteFontSize: Dynamic;
+const defaultNoteFontSize = 14;
 var minAnnotationFontSize: Dynamic;
 var maxAnnotationFontSize: Dynamic;
-var PlatformFileContentGrayRedOrangeValues: Dynamic;
-var PlatformFileContentGrayRedOrangeValuesAlias: Dynamic;
+const PlatformFileContentGrayRedOrangeValues = [
+  "gray",
+  "red",
+  "orange",
+  "green",
+  "teal",
+  "blue",
+  "purple",
+  "pink",
+];
+const PlatformFileContentGrayRedOrangeValuesAlias = PlatformFileContentGrayRedOrangeValues;
 var PlatformFileContentNoteTitle1Config: Dynamic;
-var annotationTextStyle: Dynamic;
-var PlatformFileContentHas: Dynamic;
-var PlatformFileContentMax: Dynamic;
-var PlatformFileContentKind: Dynamic;
-var PlatformFileContentMaxW: Dynamic;
-var PlatformFileContentHandler: Dynamic;
-var annotationStyleOverrides: Dynamic;
-var validCoverArtboard: Dynamic;
-var artboardNameWithoutExtension: Dynamic;
-var defaultArtboardWidth: Dynamic;
-var defaultArtboardHeight: Dynamic;
-var newArtboardGap: Dynamic;
-var defaultTextAnnotationWidth: Dynamic;
-var minTextAnnotationWidth: Dynamic;
-var maxTextAnnotationWidth: Dynamic;
-var defaultTextAnnotationMaxWidth: Dynamic;
-var minAnnotationDimensionLimit: Dynamic;
-var maxAnnotationDimensionLimit: Dynamic;
-var maxFittedAnnotationFontSize: Dynamic;
-var PlatformFileContentMin: Dynamic;
-var PlatformFileContentLh: Dynamic;
-var defaultAnnotationMaxHeight: Dynamic;
-var PlatformFileContentMatch: Dynamic;
-var PlatformFileContentL: Dynamic;
-var PlatformFileContentTest: Dynamic;
-var maxAnnotationTextChars: Dynamic;
-var maxAnnotations: Dynamic;
-var minArtboardDimension: Dynamic;
-var minEmbeddedArtboardDimension: Dynamic;
-var minFramelessArtboardDimension: Dynamic;
-var maxCanvasItemDimension: Dynamic;
-var maxArtboardRadius: Dynamic;
+const annotationTextStyle = (source?: Dynamic): Dynamic => {
+  let value: Dynamic =
+    PlatformFileContentNoteTitle1Config[source.kind ?? "note"];
+  return {
+    size: source.size ?? value.size,
+    kind: value.kind,
+    bold: source.bold ?? value.bold,
+    italic: source.italic ?? value.italic,
+    color: source.color ?? "default",
+    fill: value.kind === "note" ? (source.fill ?? "default") : "default",
+  };
+};
+const PlatformFileContentHas = (
+  beforeAnnotations?: Dynamic,
+  afterAnnotations?: Dynamic,
+  selectedIds?: Dynamic,
+): Dynamic => {
+  for (let value of afterAnnotations as Dynamic) {
+    let previousAnnotation: Dynamic = selectedIds.has(value.id)
+      ? beforeAnnotations.find((annotation?: Dynamic): Dynamic => annotation.id === value.id)
+      : undefined;
+    if (
+      previousAnnotation &&
+      !isShapeAnnotation(previousAnnotation) &&
+      !isShapeAnnotation(value) &&
+      previousAnnotation.kind === value.kind &&
+      (previousAnnotation.maxW !== value.maxW || previousAnnotation.maxH !== value.maxH)
+    )
+      return [previousAnnotation, value];
+  }
+  return null;
+};
+const PlatformFileContentMax = (
+  isTitle?: Dynamic,
+  maxHeight?: Dynamic,
+  width?: Dynamic,
+  fontSize?: Dynamic,
+): Dynamic =>
+  isTitle
+    ? maxHeight === undefined
+      ? 1 / 0
+      : Math.max(
+          maxHeight,
+          Math.ceil(
+            (PlatformFileContentLh(1, fontSize) *
+              Math.min(maxFittedAnnotationFontSize, fontSize)) /
+              fontSize,
+          ),
+        )
+    : Math.max(
+        maxHeight ?? defaultAnnotationMaxHeight(width, fontSize),
+        PlatformFileContentLh(1, fontSize),
+      );
+const PlatformFileContentKind = (source?: Dynamic): Dynamic =>
+  PlatformFileContentMax(
+    source.kind === "title1",
+    source.maxH,
+    source.w,
+    annotationTextStyle(source).size,
+  );
+const PlatformFileContentMaxW = (annotation?: Dynamic): Dynamic =>
+  annotation.maxW ?? defaultTextAnnotationMaxWidth;
+const PlatformFileContentHandler = (
+  kind?: Dynamic,
+  requestedMaxWidth?: Dynamic,
+  requestedMaxHeight?: Dynamic,
+): Dynamic => {
+  let callback: Dynamic = (candidate?: Dynamic): Dynamic =>
+      typeof candidate == "number" && Number.isFinite(candidate)
+        ? Math.round(
+            clampNumber(
+              candidate,
+              minAnnotationDimensionLimit,
+              maxAnnotationDimensionLimit,
+            ),
+          )
+        : undefined,
+    [maxWidth, maxHeight]: Dynamic = [
+      kind === "title1" ? callback(requestedMaxWidth) : undefined,
+      callback(requestedMaxHeight),
+    ];
+  return {
+    ...(maxWidth !== undefined
+      ? {
+          maxW: maxWidth,
+        }
+      : {}),
+    ...(maxHeight !== undefined
+      ? {
+          maxH: maxHeight,
+        }
+      : {}),
+  };
+};
+const annotationStyleOverrides = (source?: Dynamic): Dynamic => {
+  let value: Dynamic = PlatformFileContentNoteTitle1Config[source.kind];
+  return {
+    ...(source.kind === "title1"
+      ? {
+          kind: "title1",
+        }
+      : {}),
+    ...(source.size !== value.size
+      ? {
+          size: source.size,
+        }
+      : {}),
+    ...(source.bold !== value.bold
+      ? {
+          bold: source.bold,
+        }
+      : {}),
+    ...(source.italic !== value.italic
+      ? {
+          italic: source.italic,
+        }
+      : {}),
+    ...(source.color !== "default"
+      ? {
+          color: source.color,
+        }
+      : {}),
+    ...(source.kind === "note" && source.fill !== "default"
+      ? {
+          fill: source.fill,
+        }
+      : {}),
+  };
+};
+const validCoverArtboard = (coverPath?: Dynamic, artboards?: Dynamic): Dynamic =>
+  typeof coverPath == "string" &&
+  artboards.some((artboard?: Dynamic): Dynamic => artboard.file === coverPath)
+    ? coverPath
+    : undefined;
+const artboardNameWithoutExtension = (filePath?: Dynamic): Dynamic =>
+  (filePath.split("/").pop() ?? filePath).replace(/\.dc\.html$/, "");
+const defaultArtboardWidth = 800;
+const defaultArtboardHeight = 600;
+const newArtboardGap = 80;
+const defaultTextAnnotationWidth = 240;
+const minTextAnnotationWidth = 120;
+const maxTextAnnotationWidth = 2e3;
+const defaultTextAnnotationMaxWidth = 2e3;
+const minAnnotationDimensionLimit = 24;
+const maxAnnotationDimensionLimit = 8e3;
+const maxFittedAnnotationFontSize = 24;
+const PlatformFileContentMin = (fontSize?: Dynamic): Dynamic => ({
+  lh: Math.min(1.45, Math.max(1.1, 1.45 - (fontSize - 14) * 0.006)),
+  px: Math.round(12 + (fontSize - 14) * 0.2),
+  py: Math.round(10 + (fontSize - 14) * 0.11),
+  ls: fontSize >= 64 ? "-0.02em" : fontSize >= 36 ? "-0.01em" : undefined,
+});
+const PlatformFileContentLh = (lineCount?: Dynamic, fontSize?: Dynamic): Dynamic => {
+  let value: Dynamic = PlatformFileContentMin(fontSize);
+  return Math.round(lineCount * fontSize * value.lh) + 2 * value.py;
+};
+const defaultAnnotationMaxHeight = (width?: Dynamic, fontSize?: Dynamic): Dynamic =>
+  Math.max(Math.round((width * 4) / 3), PlatformFileContentLh(6, fontSize));
+const PlatformFileContentMatch = (
+  text?: Dynamic,
+  fontSize?: Dynamic,
+): Dynamic => {
+  let wideCharacterCount: Dynamic = (
+      text.match(
+        /[\u1100-\u11FF\u2E80-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF\uFF00-\uFFEF]/g,
+      ) ?? []
+    ).length,
+    uppercaseCount: Dynamic = (text.match(/[A-Z]/g) ?? []).length;
+  return Math.ceil(
+    (wideCharacterCount +
+      uppercaseCount * 0.75 +
+      ([...text].length - wideCharacterCount - uppercaseCount) * 0.55) *
+      fontSize,
+  );
+};
+const PlatformFileContentL = (text?: Dynamic, fontSize?: Dynamic): Dynamic =>
+  fontSize < PlatformFileContentSMLConfig.l
+    ? defaultTextAnnotationWidth
+    : Math.min(
+        maxTextAnnotationWidth,
+        Math.max(
+          defaultTextAnnotationWidth,
+          text
+            .split(
+              `
+`,
+            )
+            .reduce(
+              (maxWidth?: Dynamic, line?: Dynamic): Dynamic =>
+                Math.max(
+                  maxWidth,
+                  PlatformFileContentMatch(line, fontSize),
+                ),
+              0,
+            ) + fontSize,
+        ),
+      );
+const PlatformFileContentTest = (kind?: Dynamic): Dynamic =>
+  typeof kind == "string" &&
+  /^((title|heading|header)\d*|h[1-6])$/i.test(kind);
+const maxAnnotationTextChars = 5e3;
+const maxAnnotations = 200;
+const minArtboardDimension = 40;
+const minEmbeddedArtboardDimension = 120;
+const minFramelessArtboardDimension = 8;
+const maxCanvasItemDimension = 8e3;
+const maxArtboardRadius = maxCanvasItemDimension / 2;
 var maxCanvasCoordinate: Dynamic;
 var PlatformFileContentRectOvalLineConfig: Dynamic;
-var minShapeDimension: Dynamic;
-var minImageDimension: Dynamic;
-var parseAnnotationImageUrl: Dynamic;
-var parseAnnotationVideoUrl: Dynamic;
-var maxPenPathChars: Dynamic;
-var sanitizePenPath: Dynamic;
+const minShapeDimension = 2;
+const minImageDimension = 16;
+const parseAnnotationImageUrl = (candidate?: Dynamic): Dynamic =>
+  typeof candidate == "string" &&
+  (/^\/?_blob\/[0-9a-f]{32}$/.test(candidate) ||
+    /^\.\/[^\/\\:%?#"'\u0000-\u001f]{1,200}\.(png|jpe?g|gif|webp|svg|avif)$/i.test(
+      candidate,
+    ) ||
+    /^blob:https?:\/\/[A-Za-z0-9.:-]{1,80}\/[0-9a-f-]{36}$/.test(candidate))
+    ? candidate
+    : null;
+const parseAnnotationVideoUrl = (candidate?: Dynamic): Dynamic =>
+  typeof candidate == "string" &&
+  (/^\/?_blob\/[0-9a-f]{32}$/.test(candidate) ||
+    /^blob:https?:\/\/[A-Za-z0-9.:-]{1,80}\/[0-9a-f-]{36}$/.test(candidate))
+    ? candidate
+    : null;
+const maxPenPathChars = 24e3;
+const sanitizePenPath = (items?: Dynamic): Dynamic => {
+  if (typeof items != "string" || items.length > maxPenPathChars)
+    return null;
+  let value: Dynamic = items.trim();
+  return /^M ?\d+(\.\d+)?[ ,]\d+(\.\d+)?( ?([ML] ?\d+(\.\d+)?[ ,]\d+(\.\d+)?|C ?\d+(\.\d+)?([ ,]\d+(\.\d+)?){5}))+$/.test(
+    value,
+  ) &&
+    (value.match(/\d+(\.\d+)?/g) ?? []).every(
+      (coordinate?: Dynamic): Dynamic =>
+        Number(coordinate) <= maxCanvasItemDimension,
+    )
+    ? value
+    : null;
+};
 var clampNumber: Dynamic;
-var maxCanvasLabelChars: Dynamic;
-var PlatformFileContentSlice: Dynamic;
-var normalizeAnnotationText: Dynamic;
+const maxCanvasLabelChars = 120;
+const PlatformFileContentSlice = (candidate?: Dynamic): Dynamic => {
+  if (typeof candidate != "string") return;
+  let value: Dynamic = candidate
+    .replace(/[\u0000-\u001f\u007f]/g, "")
+    .trim()
+    .slice(0, maxCanvasLabelChars);
+  return value.length > 0 ? value : undefined;
+};
+const normalizeAnnotationText = (candidate?: Dynamic): Dynamic =>
+  typeof candidate != "string"
+    ? ""
+    : candidate
+        .replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "")
+        .slice(0, maxAnnotationTextChars);
 var parseCanvasItemId: Dynamic;
 var normalizeAnnotationFontSize: Dynamic;
 var normalizeAnnotationColorName: Dynamic;
-var normalizeAnnotationFillName: Dynamic;
-var normalizeAnnotationKind: Dynamic;
-var normalizeDesignLaunch: Dynamic;
-var PlatformFileContentScriptDataPropsPattern: Dynamic;
-var artboardDisplayName: Dynamic;
-var annotationKindCategory: Dynamic;
-var DesignValue: Dynamic;
-var MetaValue: Dynamic;
-var designMetadataPath: Dynamic;
-var SourceValue: Dynamic;
-var designSourceDocumentPath: Dynamic;
-var BoardsValue: Dynamic;
-var FilesValue: Dynamic;
-var NotesValue: Dynamic;
-var maxSyncedArtboardBytes: Dynamic;
-var maxSyncedFileBytes: Dynamic;
-var maxCollectionBytes: Dynamic;
-var maxInlineArtboardBytes: Dynamic;
+const normalizeAnnotationFillName = (candidate?: Dynamic): Dynamic =>
+  typeof candidate == "string" &&
+  PlatformFileContentGrayRedOrangeValuesAlias.includes(candidate)
+    ? candidate
+    : "default";
+const normalizeAnnotationKind = (kind?: Dynamic): Dynamic =>
+  kind === "rect" ||
+  kind === "oval" ||
+  kind === "line" ||
+  kind === "arrow" ||
+  kind === "pen" ||
+  kind === "image"
+    ? kind
+    : null;
+const normalizeDesignLaunch = (
+  rawLaunch?: Dynamic,
+  artboards?: Dynamic,
+  items?: Dynamic,
+): Dynamic => {
+  if (rawLaunch === null || typeof rawLaunch != "object") return;
+  let view: Dynamic = rawLaunch.view;
+  if (view === "canvas") {
+    let page: Dynamic = rawLaunch.page;
+    return typeof page == "string" &&
+      items !== undefined &&
+      items.length > 1 &&
+      items.some((entry?: Dynamic): Dynamic => entry.id === page)
+      ? {
+          view: "canvas",
+          page: page,
+        }
+      : {
+          view: "canvas",
+        };
+  }
+  if (view === "focused") {
+    let file: Dynamic = rawLaunch.file;
+    if (
+      typeof file == "string" &&
+      artboards.some((artboard?: Dynamic): Dynamic => artboard.file === file)
+    )
+      return {
+        view: "focused",
+        file: file,
+      };
+  }
+};
+const PlatformFileContentScriptDataPropsPattern = /<script\b(?:\s+(?!data-props\b)[^\s"'=<>/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'<>]+))?)*\s+data-props\s*=\s*(?:"([^"]*)"|'([^']*)')/i;
+const artboardDisplayName = (artboard?: Dynamic): Dynamic =>
+  artboard.title ?? artboard.file.replace(/\.dc\.html$/, "");
+const annotationKindCategory = (source?: Dynamic): Dynamic =>
+  source.kind === undefined || source.kind === "title1"
+    ? "note"
+    : source.kind === "image"
+      ? "image"
+      : "shape";
+const DesignValue = "design";
+const MetaValue = "meta";
+const designMetadataPath = DesignValue + "/" + MetaValue;
+const SourceValue = "source";
+const designSourceDocumentPath = DesignValue + "/" + SourceValue;
+const BoardsValue = "boards";
+const FilesValue = "files";
+const NotesValue = "notes";
+const maxSyncedArtboardBytes = 240 * 1024;
+const maxSyncedFileBytes = 180 * 1024;
+const maxCollectionBytes = 2 * 1024 * 1024;
+const maxInlineArtboardBytes = maxSyncedArtboardBytes - 2048;
 var PlatformFileContentWebpAvifPattern: Dynamic;
-var PlatformFileContentNodeModulesPattern: Dynamic;
-var PlatformFileContentJsonPattern: Dynamic;
-var maxProjectPathChars: Dynamic;
-var PlatformFileContentAZaZAZaZPattern: Dynamic;
-var reservedProjectSegmentPattern: Dynamic;
-var ProjectValue: Dynamic;
-var declarationPathPattern: Dynamic;
-var maxDeclarationFileBytes: Dynamic;
-var PlatformFileContentAZaZPattern: Dynamic;
+const PlatformFileContentNodeModulesPattern = /(^|\/)(node_modules\/.*|(package(-lock)?|npm-shrinkwrap|composer|bower|cypress|jasmine|cdk|railway|claudia|cloudbuild|renovate|biome|app|nodemon|turbo|vercel|now|firebase|nx|project|workspace|angular|lerna|rush)\.json|wrangler\.jsonc?|(ts|js)config(\.[^/]*)?\.json|deno\.jsonc?|[^/]*\.(config|conf|workspace|mix)(\.[^/]*)?\.([cm]?[jt]sx?|json)|(gulp|grunt|jake|danger|plop|broc)file(\.[^/]*)?\.[cm]?[jt]sx?|(gatsby-(config|node|ssr|browser)|ember-cli-build|(brunch|truffle|bs|workbox|sw-precache|medusa|migrate-mongo)-config|truffle|knexfile|testem|cucumber|wallaby|serverless|ormconfig|electron-builder|nightwatch|newrelic|lighthouserc|codegen|setup(Tests|Proxy))(\.[^/]*)?\.([cm]?[jt]sx?|json)|((test|tests|spec|cypress|__tests__|__mocks__)\/.*|([^/]*[._-])?(test|spec)+|(test|spec)[._-][^/]*|[^/]*\.(cy|stories))\.[cm]?[jt]sx?)$/i;
+const PlatformFileContentJsonPattern = /\.(css|m?js|jsx|tsx|json)$/i;
+const maxProjectPathChars = 300;
+const PlatformFileContentAZaZAZaZPattern = /^[A-Za-z0-9_](?:[A-Za-z0-9 ._-]*[A-Za-z0-9_-])?$/;
+const reservedProjectSegmentPattern = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$/i;
+const ProjectValue = "project/";
+const declarationPathPattern = /\.d\.ts$/i;
+const maxDeclarationFileBytes = 2 * 1024 * 1024;
+const PlatformFileContentAZaZPattern = /[A-Za-z0-9_.-]/;
 var PlatformFileContentTextEncoder: Dynamic;
-var PlatformFileContentXYWValues: Dynamic;
-var ClaudeDesignValue: Dynamic;
-var maxSourceUrlChars: Dynamic;
-var sourceProjectIdPattern: Dynamic;
-var DesignPValue: Dynamic;
-var zonedDateTimePattern: Dynamic;
+const PlatformFileContentXYWValues = [
+  "x",
+  "y",
+  "w",
+  "h",
+  "title",
+  "expand",
+  "print",
+  "paper",
+  "page",
+  "is_interactive",
+  "frameless",
+  "guides",
+  "radius",
+  "deviceChrome",
+];
+const ClaudeDesignValue = "claude-design";
+const maxSourceUrlChars = 2048;
+const sourceProjectIdPattern = /^[A-Za-z0-9_-]{1,64}$/;
+const DesignPValue = "/design/p/";
+const zonedDateTimePattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:\d{2})$/;
 var PlatformFileContentFilesValue: Dynamic;
-var defaultDocumentFileBytes: Dynamic;
-var maxEmbeddedFilePathChars: Dynamic;
+const defaultDocumentFileBytes = 2 * 1024 * 1024;
+const maxEmbeddedFilePathChars = 300;
 var designContentEncoder: Dynamic;
 var documentKvEncoder: Dynamic;
-var FileValue: Dynamic;
-var PlatformFileContentOverPerFilePattern: Dynamic;
-var projectFileKey: Dynamic;
+const FileValue = "file/";
+const PlatformFileContentOverPerFilePattern = /over the (\d+(?:\.\d+)?) MiB per-file cap — (.*)$/;
+const projectFileKey = (path?: Dynamic): Dynamic => `file/${path}`;
 var PlatformFileContentAlias: Dynamic;
-var AppifactValue: Dynamic;
+const AppifactValue = "appifact/";
 var PlatformFileContentBeforeWriteVersionOfState: Dynamic;
 var PlatformFileContentController: Dynamic;
 var assetUrlByFilePath: Dynamic;
-var imageFilePathPattern: Dynamic;
+const imageFilePathPattern = /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i;
 var projectFilesystem: Dynamic;
 var roomCapabilityHost: Dynamic;
 var requestRoomCapabilityValue: Dynamic;
 var PlatformFileContentFreezeValue: Dynamic;
 var PlatformFileContentFreezeValueAlias: Dynamic;
-var roomPeerListeners: Dynamic;
-var roomPeerSubscriptionStarted: Dynamic;
+const roomPeerListeners = new Set();
+let roomPeerSubscriptionStarted = false;
 var PlatformFileContentCurrentState: Dynamic;
-var roomPeersStore: Dynamic;
-var embedStorePrefixPattern: Dynamic;
-var embedMemoryScopePattern: Dynamic;
+const roomPeersStore = {
+  getSnapshot: (): Dynamic => PlatformFileContentFreezeValueAlias,
+  subscribe(listener: Dynamic): Dynamic {
+    roomPeerListeners.add(listener);
+    subscribeRoomPeers();
+    return (): Dynamic => roomPeerListeners.delete(listener);
+  },
+};
+const embedStorePrefixPattern = /^(?:[A-Za-z0-9_-]{1,80}\/){1,4}$/;
+const embedMemoryScopePattern = /^[A-Za-z0-9_-]{1,80}$/;
 var cachedEmbedContext: Dynamic;
-var pendingEmbeddedWrites: Dynamic;
-var embeddedWritesTracked: Dynamic;
-var embeddedEditorFrozen: Dynamic;
-var embeddedFreezeRequested: Dynamic;
-var embeddedWriteFailed: Dynamic;
+const pendingEmbeddedWrites = new Set();
+let embeddedWritesTracked = false;
+let embeddedEditorFrozen = false;
+let embeddedFreezeRequested = false;
+let embeddedWriteFailed = false;
 var embeddedEditorSettler: Dynamic;
 var embeddedPresenceListener: Dynamic;
 var embeddedEditorSilencer: Dynamic;
-var PlatformFileContentDelayMs: Dynamic;
-var embeddedSettleTimeoutMs: Dynamic;
-var embeddedFlushBufferMs: Dynamic;
+const PlatformFileContentDelayMs = 60;
+const embeddedSettleTimeoutMs = 6e4;
+const embeddedFlushBufferMs = 500;
 function isNarrowedFileContext(listing?: Dynamic, publication?: Dynamic): Dynamic {
   return listing.narrowed ?? publication.narrowed === true;
 }
@@ -2915,225 +3397,12 @@ export {
 };
 export function installPlatformFileContent(): () => void {
   return () => {
-    PlatformFileContentLimit = 256;
-    maxFilePathBytes = 512;
-    PlatformFileContentResolvedValue = 16 * 1024 * 1024;
-    PlatformFileContentFilesBytesConfig = {
-      files: 512,
-      bytes: 256 * 1024 * 1024,
-    };
-    maxPublishBatchBytes = 15 * 1024 * 1024;
-    PlatformFileContentCache = new Map([
-      ["html", "text/html"],
-      ["htm", "text/html"],
-      ["css", "text/css"],
-      ["js", "text/javascript"],
-      ["mjs", "text/javascript"],
-      ["json", "application/json"],
-      ["webmanifest", "application/manifest+json"],
-      ["txt", "text/plain"],
-      ["md", "text/markdown"],
-      ["xml", "application/xml"],
-      ["svg", "image/svg+xml"],
-      ["png", "image/png"],
-      ["jpg", "image/jpeg"],
-      ["jpeg", "image/jpeg"],
-      ["gif", "image/gif"],
-      ["webp", "image/webp"],
-      ["avif", "image/avif"],
-      ["ico", "image/x-icon"],
-      ["woff", "font/woff"],
-      ["woff2", "font/woff2"],
-      ["ttf", "font/ttf"],
-      ["otf", "font/otf"],
-      ["mp3", "audio/mpeg"],
-      ["wav", "audio/wav"],
-      ["mp4", "video/mp4"],
-      ["webm", "video/webm"],
-      ["pdf", "application/pdf"],
-      ["wasm", "application/wasm"],
-    ]);
-    PlatformFileContentSubscribers = new Set([
-      "text/html",
-      "text/css",
-      "text/plain",
-      "text/markdown",
-      "text/csv",
-      "text/javascript",
-      "application/javascript",
-      "application/json",
-      "application/manifest+json",
-      "application/xml",
-      "text/xml",
-      "application/wasm",
-      "image/svg+xml",
-      "image/png",
-      "image/jpeg",
-      "image/gif",
-      "image/webp",
-      "image/avif",
-      "image/x-icon",
-      "image/vnd.microsoft.icon",
-      "font/woff",
-      "font/woff2",
-      "font/ttf",
-      "font/otf",
-      "application/font-woff",
-      "application/font-woff2",
-      "audio/mpeg",
-      "audio/ogg",
-      "audio/wav",
-      "audio/webm",
-      "video/mp4",
-      "video/webm",
-      "video/ogg",
-      "application/pdf",
-      "application/zip+dotlottie",
-    ]);
-    explicitContentTypes = new Set([
-      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-      "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      "application/zip",
-      "application/x-figma",
-    ]);
-    textContentTypes = new Set([
-      "text/html",
-      "text/ldx",
-      "text/css",
-      "text/plain",
-      "text/markdown",
-      "text/csv",
-      "text/javascript",
-      "application/javascript",
-      "application/json",
-      "application/manifest+json",
-      "application/xml",
-      "text/xml",
-      "image/svg+xml",
-    ]);
-    replacementCharacter = "\uFFFD";
-    PlatformFileContentUDBFFUDFFFPattern =
-      /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
-    PlatformFileContentIncludes = (text?: Dynamic): Dynamic =>
-      text.includes(replacementCharacter) ||
-      PlatformFileContentUDBFFUDFFFPattern.test(text);
-    isHtmlPath = (filePath?: Dynamic): Dynamic => /\.html?$/i.test(filePath);
-    frameRuntimeStartMarker = "<\!-- frame-runtime -->";
-    frameRuntimeEndMarker = "<\!-- /frame-runtime -->";
-    getFileContent = (fileEntry?: Dynamic): Dynamic =>
-      typeof fileEntry == "object" &&
-      !(typeof Blob !== "undefined" && fileEntry instanceof Blob)
-        ? fileEntry.content
-        : fileEntry;
-    encodePathSegments = (filePath?: Dynamic): Dynamic =>
-      filePath.split("/").map(encodeURIComponent).join("/");
-    canvasMetadataFile = "canvas.json";
-    PlatformFileContentLabel = "rgba(255, 0, 0, 0.1)";
-    PlatformFileContentGridSizeCountSizeConfig = {
-      gridSize: {
-        min: 1,
-        max: 2e3,
-      },
-      count: {
-        min: 1,
-        max: 64,
-      },
-      size: {
-        min: 1,
-        max: 4e3,
-      },
-      gutter: {
-        min: 0,
-        max: 4e3,
-      },
-      margin: {
-        min: 0,
-        max: 4e3,
-      },
-      offset: {
-        min: 0,
-        max: 8e3,
-      },
-    };
-    PlatformFileContentConstant = 1e3;
-    PlatformFileContentPattern =
-      /^(#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|hsl)a?\([0-9.,%\s/]{1,40}\))$/i;
-    PlatformFileContentExpandPrintPaperValues = [
-      "expand",
-      "print",
-      "paper",
-      "is_interactive",
-      "frameless",
-      "guides",
-      "radius",
-      "deviceChrome",
-    ];
-    defaultDesignPageLimit = 40;
-    PlatformFileContentLimitAlias = defaultDesignPageLimit;
-    PlatformFileContentBackgroundBackgroundColorOpacityValues = [
-      "background",
-      "background-color",
-      "opacity",
-      "border-radius",
-      "border-top-left-radius",
-      "border-top-right-radius",
-      "border-bottom-right-radius",
-      "border-bottom-left-radius",
-      "border-style",
-      "border-color",
-      "border-width",
-      "border-top-width",
-      "border-right-width",
-      "border-bottom-width",
-      "border-left-width",
-      "box-shadow",
-      "filter",
-      "backdrop-filter",
-      "object-fit",
-      "object-position",
-      "stroke",
-      "stroke-width",
-    ];
-    safeAnnotationCssSyntax = /^[a-z0-9#%(),.\/ +-]{1,1200}$/i;
-    PlatformFileContentAZPattern = /([a-z-]+)\(/gi;
-    PlatformFileContentRgbaHslaPattern =
-      /^(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix|light-dark|(repeating-)?(linear|radial|conic)-gradient|blur|brightness|contrast|drop-shadow|grayscale|hue-rotate|invert|opacity|saturate|sepia)$/i;
     PlatformFileContentBorderStyleObjectFitOpacityConfig = {
       "border-style": /^(none|solid|dashed|dotted|double)$/,
       "object-fit": /^(fill|contain|cover|none|scale-down)$/,
       opacity: /^(\d{1,3}(\.\d{1,6})?|\.\d{1,6}|\d{1,3}(\.\d{1,3})?%)$/,
       "stroke-width": /^\d{1,3}(\.\d{1,2})?(px)?$/,
     };
-    PlatformFileContentTrim = (property?: Dynamic, candidate?: Dynamic): Dynamic => {
-      if (typeof candidate != "string") return null;
-      let value: Dynamic = candidate.trim();
-      if (!safeAnnotationCssSyntax.test(value)) return null;
-      let propertyPattern: Dynamic =
-        PlatformFileContentBorderStyleObjectFitOpacityConfig[property];
-      if (propertyPattern !== undefined)
-        return propertyPattern.test(value)
-          ? property === "opacity" && !value.endsWith("%") && parseFloat(value) > 1
-            ? "1"
-            : value
-          : null;
-      if (
-        (value.match(/\(/g) ?? []).length !==
-        [...value.matchAll(PlatformFileContentAZPattern)].length
-      )
-        return null;
-      for (let colorMatch of value.matchAll(
-        PlatformFileContentAZPattern,
-      ) as Dynamic)
-        if (!PlatformFileContentRgbaHslaPattern.test(colorMatch[1])) return null;
-      return property === "stroke" && /gradient|^none$/i.test(value)
-        ? null
-        : value;
-    };
-    annotationArrowHeads = (source?: Dynamic): Dynamic => ({
-      start: source.headStart ?? "none",
-      end: source.kind === "arrow" ? (source.headEnd ?? "filled") : "none",
-    });
     normalizeAnnotationCss = (rawCss?: Dynamic): Dynamic => {
       if (rawCss === null || typeof rawCss != "object" || Array.isArray(rawCss))
         return;
@@ -3145,17 +3414,6 @@ export function installPlatformFileContent(): () => void {
       }
       return Object.keys(state).length > 0 ? state : undefined;
     };
-    isShapeAnnotation = (source?: Dynamic): Dynamic =>
-      source.kind === "rect" ||
-      source.kind === "oval" ||
-      source.kind === "line" ||
-      source.kind === "arrow" ||
-      source.kind === "pen" ||
-      source.kind === "image";
-    annotationRotation = (source?: Dynamic): Dynamic =>
-      source.kind === "line" || source.kind === "arrow"
-        ? 0
-        : (source.rotate ?? 0);
     PlatformFileContentSMLConfig = {
       s: 14,
       m: 24,
@@ -3163,21 +3421,8 @@ export function installPlatformFileContent(): () => void {
       xl: 72,
       xxl: 120,
     };
-    defaultNoteFontSize = 14;
     minAnnotationFontSize = 8;
     maxAnnotationFontSize = 400;
-    PlatformFileContentGrayRedOrangeValues = [
-      "gray",
-      "red",
-      "orange",
-      "green",
-      "teal",
-      "blue",
-      "purple",
-      "pink",
-    ];
-    PlatformFileContentGrayRedOrangeValuesAlias =
-      PlatformFileContentGrayRedOrangeValues;
     PlatformFileContentNoteTitle1Config = {
       note: {
         size: defaultNoteFontSize,
@@ -3196,213 +3441,6 @@ export function installPlatformFileContent(): () => void {
         fill: "default",
       },
     };
-    annotationTextStyle = (source?: Dynamic): Dynamic => {
-      let value: Dynamic =
-        PlatformFileContentNoteTitle1Config[source.kind ?? "note"];
-      return {
-        size: source.size ?? value.size,
-        kind: value.kind,
-        bold: source.bold ?? value.bold,
-        italic: source.italic ?? value.italic,
-        color: source.color ?? "default",
-        fill: value.kind === "note" ? (source.fill ?? "default") : "default",
-      };
-    };
-    PlatformFileContentHas = (
-      beforeAnnotations?: Dynamic,
-      afterAnnotations?: Dynamic,
-      selectedIds?: Dynamic,
-    ): Dynamic => {
-      for (let value of afterAnnotations as Dynamic) {
-        let previousAnnotation: Dynamic = selectedIds.has(value.id)
-          ? beforeAnnotations.find((annotation?: Dynamic): Dynamic => annotation.id === value.id)
-          : undefined;
-        if (
-          previousAnnotation &&
-          !isShapeAnnotation(previousAnnotation) &&
-          !isShapeAnnotation(value) &&
-          previousAnnotation.kind === value.kind &&
-          (previousAnnotation.maxW !== value.maxW || previousAnnotation.maxH !== value.maxH)
-        )
-          return [previousAnnotation, value];
-      }
-      return null;
-    };
-    PlatformFileContentMax = (
-      isTitle?: Dynamic,
-      maxHeight?: Dynamic,
-      width?: Dynamic,
-      fontSize?: Dynamic,
-    ): Dynamic =>
-      isTitle
-        ? maxHeight === undefined
-          ? 1 / 0
-          : Math.max(
-              maxHeight,
-              Math.ceil(
-                (PlatformFileContentLh(1, fontSize) *
-                  Math.min(maxFittedAnnotationFontSize, fontSize)) /
-                  fontSize,
-              ),
-            )
-        : Math.max(
-            maxHeight ?? defaultAnnotationMaxHeight(width, fontSize),
-            PlatformFileContentLh(1, fontSize),
-          );
-    PlatformFileContentKind = (source?: Dynamic): Dynamic =>
-      PlatformFileContentMax(
-        source.kind === "title1",
-        source.maxH,
-        source.w,
-        annotationTextStyle(source).size,
-      );
-    PlatformFileContentMaxW = (annotation?: Dynamic): Dynamic =>
-      annotation.maxW ?? defaultTextAnnotationMaxWidth;
-    PlatformFileContentHandler = (
-      kind?: Dynamic,
-      requestedMaxWidth?: Dynamic,
-      requestedMaxHeight?: Dynamic,
-    ): Dynamic => {
-      let callback: Dynamic = (candidate?: Dynamic): Dynamic =>
-          typeof candidate == "number" && Number.isFinite(candidate)
-            ? Math.round(
-                clampNumber(
-                  candidate,
-                  minAnnotationDimensionLimit,
-                  maxAnnotationDimensionLimit,
-                ),
-              )
-            : undefined,
-        [maxWidth, maxHeight]: Dynamic = [
-          kind === "title1" ? callback(requestedMaxWidth) : undefined,
-          callback(requestedMaxHeight),
-        ];
-      return {
-        ...(maxWidth !== undefined
-          ? {
-              maxW: maxWidth,
-            }
-          : {}),
-        ...(maxHeight !== undefined
-          ? {
-              maxH: maxHeight,
-            }
-          : {}),
-      };
-    };
-    annotationStyleOverrides = (source?: Dynamic): Dynamic => {
-      let value: Dynamic = PlatformFileContentNoteTitle1Config[source.kind];
-      return {
-        ...(source.kind === "title1"
-          ? {
-              kind: "title1",
-            }
-          : {}),
-        ...(source.size !== value.size
-          ? {
-              size: source.size,
-            }
-          : {}),
-        ...(source.bold !== value.bold
-          ? {
-              bold: source.bold,
-            }
-          : {}),
-        ...(source.italic !== value.italic
-          ? {
-              italic: source.italic,
-            }
-          : {}),
-        ...(source.color !== "default"
-          ? {
-              color: source.color,
-            }
-          : {}),
-        ...(source.kind === "note" && source.fill !== "default"
-          ? {
-              fill: source.fill,
-            }
-          : {}),
-      };
-    };
-    validCoverArtboard = (coverPath?: Dynamic, artboards?: Dynamic): Dynamic =>
-      typeof coverPath == "string" &&
-      artboards.some((artboard?: Dynamic): Dynamic => artboard.file === coverPath)
-        ? coverPath
-        : undefined;
-    artboardNameWithoutExtension = (filePath?: Dynamic): Dynamic =>
-      (filePath.split("/").pop() ?? filePath).replace(/\.dc\.html$/, "");
-    defaultArtboardWidth = 800;
-    defaultArtboardHeight = 600;
-    newArtboardGap = 80;
-    defaultTextAnnotationWidth = 240;
-    minTextAnnotationWidth = 120;
-    maxTextAnnotationWidth = 2e3;
-    defaultTextAnnotationMaxWidth = 2e3;
-    minAnnotationDimensionLimit = 24;
-    maxAnnotationDimensionLimit = 8e3;
-    maxFittedAnnotationFontSize = 24;
-    PlatformFileContentMin = (fontSize?: Dynamic): Dynamic => ({
-      lh: Math.min(1.45, Math.max(1.1, 1.45 - (fontSize - 14) * 0.006)),
-      px: Math.round(12 + (fontSize - 14) * 0.2),
-      py: Math.round(10 + (fontSize - 14) * 0.11),
-      ls: fontSize >= 64 ? "-0.02em" : fontSize >= 36 ? "-0.01em" : undefined,
-    });
-    PlatformFileContentLh = (lineCount?: Dynamic, fontSize?: Dynamic): Dynamic => {
-      let value: Dynamic = PlatformFileContentMin(fontSize);
-      return Math.round(lineCount * fontSize * value.lh) + 2 * value.py;
-    };
-    defaultAnnotationMaxHeight = (width?: Dynamic, fontSize?: Dynamic): Dynamic =>
-      Math.max(Math.round((width * 4) / 3), PlatformFileContentLh(6, fontSize));
-    PlatformFileContentMatch = (
-      text?: Dynamic,
-      fontSize?: Dynamic,
-    ): Dynamic => {
-      let wideCharacterCount: Dynamic = (
-          text.match(
-            /[\u1100-\u11FF\u2E80-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF\uFF00-\uFFEF]/g,
-          ) ?? []
-        ).length,
-        uppercaseCount: Dynamic = (text.match(/[A-Z]/g) ?? []).length;
-      return Math.ceil(
-        (wideCharacterCount +
-          uppercaseCount * 0.75 +
-          ([...text].length - wideCharacterCount - uppercaseCount) * 0.55) *
-          fontSize,
-      );
-    };
-    PlatformFileContentL = (text?: Dynamic, fontSize?: Dynamic): Dynamic =>
-      fontSize < PlatformFileContentSMLConfig.l
-        ? defaultTextAnnotationWidth
-        : Math.min(
-            maxTextAnnotationWidth,
-            Math.max(
-              defaultTextAnnotationWidth,
-              text
-                .split(
-                  `
-`,
-                )
-                .reduce(
-                  (maxWidth?: Dynamic, line?: Dynamic): Dynamic =>
-                    Math.max(
-                      maxWidth,
-                      PlatformFileContentMatch(line, fontSize),
-                    ),
-                  0,
-                ) + fontSize,
-            ),
-          );
-    PlatformFileContentTest = (kind?: Dynamic): Dynamic =>
-      typeof kind == "string" &&
-      /^((title|heading|header)\d*|h[1-6])$/i.test(kind);
-    maxAnnotationTextChars = 5e3;
-    maxAnnotations = 200;
-    minArtboardDimension = 40;
-    minEmbeddedArtboardDimension = 120;
-    minFramelessArtboardDimension = 8;
-    maxCanvasItemDimension = 8e3;
-    maxArtboardRadius = maxCanvasItemDimension / 2;
     maxCanvasCoordinate = 1e6;
     PlatformFileContentRectOvalLineConfig = {
       rect: [120, 120],
@@ -3412,58 +3450,11 @@ export function installPlatformFileContent(): () => void {
       pen: [2, 2],
       image: [320, 240],
     };
-    minShapeDimension = 2;
-    minImageDimension = 16;
-    parseAnnotationImageUrl = (candidate?: Dynamic): Dynamic =>
-      typeof candidate == "string" &&
-      (/^\/?_blob\/[0-9a-f]{32}$/.test(candidate) ||
-        /^\.\/[^\/\\:%?#"'\u0000-\u001f]{1,200}\.(png|jpe?g|gif|webp|svg|avif)$/i.test(
-          candidate,
-        ) ||
-        /^blob:https?:\/\/[A-Za-z0-9.:-]{1,80}\/[0-9a-f-]{36}$/.test(candidate))
-        ? candidate
-        : null;
-    parseAnnotationVideoUrl = (candidate?: Dynamic): Dynamic =>
-      typeof candidate == "string" &&
-      (/^\/?_blob\/[0-9a-f]{32}$/.test(candidate) ||
-        /^blob:https?:\/\/[A-Za-z0-9.:-]{1,80}\/[0-9a-f-]{36}$/.test(candidate))
-        ? candidate
-        : null;
-    maxPenPathChars = 24e3;
-    sanitizePenPath = (items?: Dynamic): Dynamic => {
-      if (typeof items != "string" || items.length > maxPenPathChars)
-        return null;
-      let value: Dynamic = items.trim();
-      return /^M ?\d+(\.\d+)?[ ,]\d+(\.\d+)?( ?([ML] ?\d+(\.\d+)?[ ,]\d+(\.\d+)?|C ?\d+(\.\d+)?([ ,]\d+(\.\d+)?){5}))+$/.test(
-        value,
-      ) &&
-        (value.match(/\d+(\.\d+)?/g) ?? []).every(
-          (coordinate?: Dynamic): Dynamic =>
-            Number(coordinate) <= maxCanvasItemDimension,
-        )
-        ? value
-        : null;
-    };
     clampNumber = (
       valueToClamp?: Dynamic,
       min?: Dynamic,
       max?: Dynamic,
     ): Dynamic => Math.min(max, Math.max(min, valueToClamp));
-    maxCanvasLabelChars = 120;
-    PlatformFileContentSlice = (candidate?: Dynamic): Dynamic => {
-      if (typeof candidate != "string") return;
-      let value: Dynamic = candidate
-        .replace(/[\u0000-\u001f\u007f]/g, "")
-        .trim()
-        .slice(0, maxCanvasLabelChars);
-      return value.length > 0 ? value : undefined;
-    };
-    normalizeAnnotationText = (candidate?: Dynamic): Dynamic =>
-      typeof candidate != "string"
-        ? ""
-        : candidate
-            .replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "")
-            .slice(0, maxAnnotationTextChars);
     parseCanvasItemId = (candidate?: Dynamic): Dynamic =>
       typeof candidate == "string" && /^[A-Za-z0-9_-]{1,40}$/.test(candidate)
         ? candidate
@@ -3489,124 +3480,13 @@ export function installPlatformFileContent(): () => void {
       PlatformFileContentGrayRedOrangeValues.includes(color)
         ? color
         : "default";
-    normalizeAnnotationFillName = (candidate?: Dynamic): Dynamic =>
-      typeof candidate == "string" &&
-      PlatformFileContentGrayRedOrangeValuesAlias.includes(candidate)
-        ? candidate
-        : "default";
-    normalizeAnnotationKind = (kind?: Dynamic): Dynamic =>
-      kind === "rect" ||
-      kind === "oval" ||
-      kind === "line" ||
-      kind === "arrow" ||
-      kind === "pen" ||
-      kind === "image"
-        ? kind
-        : null;
-    normalizeDesignLaunch = (
-      rawLaunch?: Dynamic,
-      artboards?: Dynamic,
-      items?: Dynamic,
-    ): Dynamic => {
-      if (rawLaunch === null || typeof rawLaunch != "object") return;
-      let view: Dynamic = rawLaunch.view;
-      if (view === "canvas") {
-        let page: Dynamic = rawLaunch.page;
-        return typeof page == "string" &&
-          items !== undefined &&
-          items.length > 1 &&
-          items.some((entry?: Dynamic): Dynamic => entry.id === page)
-          ? {
-              view: "canvas",
-              page: page,
-            }
-          : {
-              view: "canvas",
-            };
-      }
-      if (view === "focused") {
-        let file: Dynamic = rawLaunch.file;
-        if (
-          typeof file == "string" &&
-          artboards.some((artboard?: Dynamic): Dynamic => artboard.file === file)
-        )
-          return {
-            view: "focused",
-            file: file,
-          };
-      }
-    };
-    PlatformFileContentScriptDataPropsPattern =
-      /<script\b(?:\s+(?!data-props\b)[^\s"'=<>/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'<>]+))?)*\s+data-props\s*=\s*(?:"([^"]*)"|'([^']*)')/i;
-    artboardDisplayName = (artboard?: Dynamic): Dynamic =>
-      artboard.title ?? artboard.file.replace(/\.dc\.html$/, "");
-    annotationKindCategory = (source?: Dynamic): Dynamic =>
-      source.kind === undefined || source.kind === "title1"
-        ? "note"
-        : source.kind === "image"
-          ? "image"
-          : "shape";
-    DesignValue = "design";
-    MetaValue = "meta";
-    designMetadataPath = DesignValue + "/" + MetaValue;
-    SourceValue = "source";
-    designSourceDocumentPath = DesignValue + "/" + SourceValue;
-    BoardsValue = "boards";
-    FilesValue = "files";
-    NotesValue = "notes";
-    maxSyncedArtboardBytes = 240 * 1024;
-    maxSyncedFileBytes = 180 * 1024;
-    maxCollectionBytes = 2 * 1024 * 1024;
-    maxInlineArtboardBytes =
-      maxSyncedArtboardBytes - 2048;
     PlatformFileContentWebpAvifPattern =
       /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i;
-    PlatformFileContentNodeModulesPattern =
-      /(^|\/)(node_modules\/.*|(package(-lock)?|npm-shrinkwrap|composer|bower|cypress|jasmine|cdk|railway|claudia|cloudbuild|renovate|biome|app|nodemon|turbo|vercel|now|firebase|nx|project|workspace|angular|lerna|rush)\.json|wrangler\.jsonc?|(ts|js)config(\.[^/]*)?\.json|deno\.jsonc?|[^/]*\.(config|conf|workspace|mix)(\.[^/]*)?\.([cm]?[jt]sx?|json)|(gulp|grunt|jake|danger|plop|broc)file(\.[^/]*)?\.[cm]?[jt]sx?|(gatsby-(config|node|ssr|browser)|ember-cli-build|(brunch|truffle|bs|workbox|sw-precache|medusa|migrate-mongo)-config|truffle|knexfile|testem|cucumber|wallaby|serverless|ormconfig|electron-builder|nightwatch|newrelic|lighthouserc|codegen|setup(Tests|Proxy))(\.[^/]*)?\.([cm]?[jt]sx?|json)|((test|tests|spec|cypress|__tests__|__mocks__)\/.*|([^/]*[._-])?(test|spec)+|(test|spec)[._-][^/]*|[^/]*\.(cy|stories))\.[cm]?[jt]sx?)$/i;
-    PlatformFileContentJsonPattern = /\.(css|m?js|jsx|tsx|json)$/i;
-    maxProjectPathChars = 300;
-    PlatformFileContentAZaZAZaZPattern =
-      /^[A-Za-z0-9_](?:[A-Za-z0-9 ._-]*[A-Za-z0-9_-])?$/;
-    reservedProjectSegmentPattern =
-      /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$/i;
-    ProjectValue = "project/";
-    declarationPathPattern = /\.d\.ts$/i;
-    maxDeclarationFileBytes = 2 * 1024 * 1024;
-    PlatformFileContentAZaZPattern = /[A-Za-z0-9_.-]/;
     PlatformFileContentTextEncoder = new TextEncoder();
-    PlatformFileContentXYWValues = [
-      "x",
-      "y",
-      "w",
-      "h",
-      "title",
-      "expand",
-      "print",
-      "paper",
-      "page",
-      "is_interactive",
-      "frameless",
-      "guides",
-      "radius",
-      "deviceChrome",
-    ];
-    ClaudeDesignValue = "claude-design";
-    maxSourceUrlChars = 2048;
-    sourceProjectIdPattern = /^[A-Za-z0-9_-]{1,64}$/;
-    DesignPValue = "/design/p/";
-    zonedDateTimePattern =
-      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:\d{2})$/;
     PlatformFileContentFilesValue = PlatformFileContentFilesBytesConfig.files;
-    defaultDocumentFileBytes = 2 * 1024 * 1024;
-    maxEmbeddedFilePathChars = 300;
     designContentEncoder = new TextEncoder();
     documentKvEncoder = new TextEncoder();
-    FileValue = "file/";
-    PlatformFileContentOverPerFilePattern =
-      /over the (\d+(?:\.\d+)?) MiB per-file cap — (.*)$/;
-    projectFileKey = (path?: Dynamic): Dynamic => `file/${path}`;
     PlatformFileContentAlias = null;
-    AppifactValue = "appifact/";
     PlatformFileContentBeforeWriteVersionOfState = null;
     PlatformFileContentController = class extends Error {
       constructor(filePath: Dynamic) {
@@ -3614,8 +3494,6 @@ export function installPlatformFileContent(): () => void {
       }
     };
     assetUrlByFilePath = new Map();
-    imageFilePathPattern =
-      /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i;
     projectFilesystem = {
       async readdir(directoryPath: Dynamic): Promise<Dynamic> {
         let value: Dynamic = stripAppifactPathPrefix(directoryPath),
@@ -3720,29 +3598,9 @@ export function installPlatformFileContent(): () => void {
     };
     PlatformFileContentFreezeValue = Object.freeze([]);
     PlatformFileContentFreezeValueAlias = PlatformFileContentFreezeValue;
-    roomPeerListeners = new Set();
-    roomPeerSubscriptionStarted = false;
     PlatformFileContentCurrentState = null;
-    roomPeersStore = {
-      getSnapshot: (): Dynamic => PlatformFileContentFreezeValueAlias,
-      subscribe(listener: Dynamic): Dynamic {
-        roomPeerListeners.add(listener);
-        subscribeRoomPeers();
-        return (): Dynamic => roomPeerListeners.delete(listener);
-      },
-    };
-    embedStorePrefixPattern = /^(?:[A-Za-z0-9_-]{1,80}\/){1,4}$/;
-    embedMemoryScopePattern = /^[A-Za-z0-9_-]{1,80}$/;
-    pendingEmbeddedWrites = new Set();
-    embeddedWritesTracked = false;
-    embeddedEditorFrozen = false;
-    embeddedFreezeRequested = false;
-    embeddedWriteFailed = false;
     embeddedEditorSettler = null;
     embeddedPresenceListener = null;
     embeddedEditorSilencer = null;
-    PlatformFileContentDelayMs = 60;
-    embeddedSettleTimeoutMs = 6e4;
-    embeddedFlushBufferMs = 500;
   };
 }

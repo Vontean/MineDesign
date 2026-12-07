@@ -13,13 +13,15 @@ import { InstanceValue } from "./file-references";
 import { isBlobAssetUrl } from "./image-upload";
 import { updateMovedToFilesState } from "./migration-state";
 
-var PlatformDesignDocumentAdapterResolvedValue: Dynamic;
-var PlatformDesignDocumentAdapterLimit: Dynamic;
-var isLoadingArtboardHtml: Dynamic;
-var DoctypeHtmlHtmlDataDcBoardLoadingBodyStyleMarginDisplayGridMessage: Dynamic;
+const PlatformDesignDocumentAdapterResolvedValue = 240 * 1024;
+const PlatformDesignDocumentAdapterLimit = 30;
+const isLoadingArtboardHtml = (html?: Dynamic): Dynamic =>
+  html.includes("data-dc-board-loading");
+const DoctypeHtmlHtmlDataDcBoardLoadingBodyStyleMarginDisplayGridMessage = '<!doctype html><html data-dc-board-loading><body style="margin:0;display:grid;place-items:center;height:100vh;font:14px system-ui;color:#888">Loading this artboard\u2026</body></html>';
 var isSafeProjectPathAlias: Dynamic;
-var PlatformDesignDocumentAdapterAlias: Dynamic;
-var PlatformDesignDocumentAdapterHandler: Dynamic;
+let PlatformDesignDocumentAdapterAlias = 0;
+const PlatformDesignDocumentAdapterHandler = (bytes?: Dynamic): Dynamic =>
+  String(Math.round(bytes / 1024));
 var designDocumentStorageAdapter: Dynamic;
 function shouldStoreArtboardByReference(
   artboard?: Dynamic,
@@ -502,16 +504,7 @@ export {
 };
 export function installPlatformDesignDocumentAdapter(): () => void {
   return () => {
-    PlatformDesignDocumentAdapterResolvedValue = 240 * 1024;
-    PlatformDesignDocumentAdapterLimit = 30;
-    isLoadingArtboardHtml = (html?: Dynamic): Dynamic =>
-      html.includes("data-dc-board-loading");
-    DoctypeHtmlHtmlDataDcBoardLoadingBodyStyleMarginDisplayGridMessage =
-      '<!doctype html><html data-dc-board-loading><body style="margin:0;display:grid;place-items:center;height:100vh;font:14px system-ui;color:#888">Loading this artboard\u2026</body></html>';
     isSafeProjectPathAlias = isSafeProjectPath;
-    PlatformDesignDocumentAdapterAlias = 0;
-    PlatformDesignDocumentAdapterHandler = (bytes?: Dynamic): Dynamic =>
-      String(Math.round(bytes / 1024));
     designDocumentStorageAdapter = {
       collections: [
         FilesValue,

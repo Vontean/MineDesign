@@ -7,10 +7,10 @@ import { isBlobAssetUrl } from "./image-upload";
 var blobFetchPromises: Dynamic;
 var blobObjectUrls: Dynamic;
 var blobCacheSizes: Dynamic;
-var blobCacheBytes: Dynamic;
-var maxBlobCacheBytes: Dynamic;
+let blobCacheBytes = 0;
+const maxBlobCacheBytes = 48 * 1024 * 1024;
 var blobFetchFailures: Dynamic;
-var blobFailureCooldownMs: Dynamic;
+const blobFailureCooldownMs = 3e4;
 function recordBlobCacheSize(assetUrl?: Dynamic, byteSize?: Dynamic): Dynamic {
   blobCacheSizes.set(assetUrl, byteSize);
   blobCacheBytes += byteSize;
@@ -104,9 +104,6 @@ export function installPlatformBlobCache(): () => void {
     blobFetchPromises = new Map();
     blobObjectUrls = new Map();
     blobCacheSizes = new Map();
-    blobCacheBytes = 0;
-    maxBlobCacheBytes = 48 * 1024 * 1024;
     blobFetchFailures = new Map();
-    blobFailureCooldownMs = 3e4;
   };
 }

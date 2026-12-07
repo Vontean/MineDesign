@@ -7,18 +7,35 @@ import { isLoadingArtboardHtml } from "./design-document-adapter";
 import { isArtboardFile } from "./file-content";
 
 var DESIGN_OPEN_METRIC_EVENTS: Dynamic;
-var DESIGN_SYSTEM_MID_USAGE_RATIO: Dynamic;
-var DESIGN_SYSTEM_HIGH_USAGE_RATIO: Dynamic;
-var NON_CONTENT_HTML_TAGS: Dynamic;
-var OPAQUE_HTML_TAGS: Dynamic;
-var MAX_TELEMETRY_TAGS: Dynamic;
-var GLOBAL_COMPONENT_ATTRIBUTE_PATTERN: Dynamic;
-var IMPORT_FROM_ATTRIBUTE_PATTERN: Dynamic;
-var COMPONENT_BUNDLE_PATH_PATTERN: Dynamic;
-var DESIGN_SYSTEM_METADATA_PATTERN: Dynamic;
-var isAsciiLetterCode: Dynamic;
-var isHtmlTagNameCode: Dynamic;
-var lowercaseAsciiCode: Dynamic;
+const DESIGN_SYSTEM_MID_USAGE_RATIO = 0.1;
+const DESIGN_SYSTEM_HIGH_USAGE_RATIO = 0.3;
+const NON_CONTENT_HTML_TAGS = new Set([
+  "html",
+  "head",
+  "body",
+  "x-dc",
+  "link",
+  "meta",
+  "title",
+  "base",
+  "br",
+  "wbr",
+  "script",
+  "style",
+  "helmet",
+]);
+const OPAQUE_HTML_TAGS = new Set(["script", "style", "helmet", "svg"]);
+const MAX_TELEMETRY_TAGS = 2e3;
+const GLOBAL_COMPONENT_ATTRIBUTE_PATTERN = /\scomponent-from-global-scope\s*=\s*"([^"]*)"/i;
+const IMPORT_FROM_ATTRIBUTE_PATTERN = /\sfrom\s*=/i;
+const COMPONENT_BUNDLE_PATH_PATTERN = /(?:^|[-/])components\.m?js$|(?:^|\/)ds\/[^/]+\/.+\.m?js$/i;
+const DESIGN_SYSTEM_METADATA_PATTERN = /(?:^|\/)design-system\.json$/i;
+const isAsciiLetterCode = (characterCode?: Dynamic): Dynamic =>
+  (characterCode | 32) >= 97 && (characterCode | 32) <= 122;
+const isHtmlTagNameCode = (characterCode?: Dynamic): Dynamic =>
+  isAsciiLetterCode(characterCode) || (characterCode >= 48 && characterCode <= 57) || characterCode === 45;
+const lowercaseAsciiCode = (characterCode?: Dynamic): Dynamic =>
+  characterCode >= 65 && characterCode <= 90 ? characterCode + 32 : characterCode;
 function findHtmlClosingTag(
   html?: Dynamic,
   tagName?: Dynamic,
@@ -272,36 +289,5 @@ export function installPlatformDesignMetrics(): () => void {
         high: "frame_design_ds_use_high",
       },
     };
-    DESIGN_SYSTEM_MID_USAGE_RATIO = 0.1;
-    DESIGN_SYSTEM_HIGH_USAGE_RATIO = 0.3;
-    NON_CONTENT_HTML_TAGS = new Set([
-      "html",
-      "head",
-      "body",
-      "x-dc",
-      "link",
-      "meta",
-      "title",
-      "base",
-      "br",
-      "wbr",
-      "script",
-      "style",
-      "helmet",
-    ]);
-    OPAQUE_HTML_TAGS = new Set(["script", "style", "helmet", "svg"]);
-    MAX_TELEMETRY_TAGS = 2e3;
-    GLOBAL_COMPONENT_ATTRIBUTE_PATTERN =
-      /\scomponent-from-global-scope\s*=\s*"([^"]*)"/i;
-    IMPORT_FROM_ATTRIBUTE_PATTERN = /\sfrom\s*=/i;
-    COMPONENT_BUNDLE_PATH_PATTERN =
-      /(?:^|[-/])components\.m?js$|(?:^|\/)ds\/[^/]+\/.+\.m?js$/i;
-    DESIGN_SYSTEM_METADATA_PATTERN = /(?:^|\/)design-system\.json$/i;
-    isAsciiLetterCode = (characterCode?: Dynamic): Dynamic =>
-      (characterCode | 32) >= 97 && (characterCode | 32) <= 122;
-    isHtmlTagNameCode = (characterCode?: Dynamic): Dynamic =>
-      isAsciiLetterCode(characterCode) || (characterCode >= 48 && characterCode <= 57) || characterCode === 45;
-    lowercaseAsciiCode = (characterCode?: Dynamic): Dynamic =>
-      characterCode >= 65 && characterCode <= 90 ? characterCode + 32 : characterCode;
   };
 }

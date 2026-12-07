@@ -10,7 +10,7 @@ var defaultTrustedOrigins: Dynamic;
 var getTrustedHostOriginsValue: Dynamic;
 var designSource: Dynamic;
 var sourceFile: Dynamic;
-var sourceListeners: Dynamic;
+const sourceListeners = new Set();
 function getTrustedHostOrigins(
   frameWindow: Dynamic = typeof window == "object" ? window : undefined,
 ): Dynamic {
@@ -81,6 +81,5 @@ export function installPlatformDesignSource(): () => void {
     defaultTrustedOrigins = [];
     getTrustedHostOriginsValue = getTrustedHostOrigins();
     designSource = null;
-    sourceListeners = new Set();
   };
 }

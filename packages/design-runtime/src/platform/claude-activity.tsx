@@ -6,8 +6,8 @@ import { load_react } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
 
 var reactPlatformClaudeActivity: Dynamic;
-var FrameClaudeActivityAskValue: Dynamic;
-var FrameClaudeActivityValue: Dynamic;
+const FrameClaudeActivityAskValue = "__frame_claude_activity_ask";
+const FrameClaudeActivityValue = "__frame_claude_activity";
 var createClaudeActivityStoreValue: Dynamic;
 var claudeActivityStore: Dynamic;
 function createClaudeActivityStore(windows?: Dynamic): Dynamic {
@@ -99,8 +99,6 @@ export function installPlatformClaudeActivity(): () => void {
       load_react(),
       1,
     );
-    FrameClaudeActivityAskValue = "__frame_claude_activity_ask";
-    FrameClaudeActivityValue = "__frame_claude_activity";
     createClaudeActivityStoreValue = null;
     claudeActivityStore = {
       get: (): Dynamic => getClaudeActivityStore().get(),
