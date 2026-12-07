@@ -41,7 +41,7 @@ import { replaceSelectedImage } from "../media/image-replacement";
 import { rootDropContainer } from "../insert/drop-targets";
 import { setPickerSelection } from "../picker/bridge";
 import { startPickerInsertedTextEdit } from "../picker/bridge";
-import type { Ref } from "./selection-state";
+import type { PreviewTarget, Ref } from "./selection-state";
 import type { SessionSelection } from "../../contracts/canvas";
 import type { SelectionModel } from "../selection/selection-model";
 import type {
@@ -85,7 +85,7 @@ interface InsertHtmlAtTargetDependencies {
   notePendingHighlight(): void;
   advanceSelectionSequence(): number;
   readonly lastEditedTemplateRef: Ref<string | null>;
-  getPreviewFrame(): unknown;
+  getPreviewFrame(): PreviewTarget | null | undefined;
 }
 
 /** 粘贴或用工具放置内容时运行：把一段 HTML 插入到目标元素之后或画板根部（必要时先把 SVG 图形提升到根部），推送实时模型、标脏并选中新插入的元素。 */
@@ -181,7 +181,7 @@ interface PlaceToolElementAtPointDependencies {
   readonly toolRef: Ref<string>;
   readonly pendingTextTargetTidRef: Ref<number | null>;
   insertHtml(html: string, undoLabel: string, placement: InsertPlacement, shouldSelect: boolean): number[];
-  getPreviewFrame(): unknown;
+  getPreviewFrame(): PreviewTarget | null | undefined;
   cacheFeedbackLabel(label: string, key?: string): unknown;
 }
 

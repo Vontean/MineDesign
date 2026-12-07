@@ -4,7 +4,8 @@ import { finishPickerEdit } from "../picker/bridge";
 import { classifyTextListEdit } from "../text/list-state";
 import { SessionBusyError, UnsettledEditsError } from "./errors";
 import type { TextEditState, TypingQuietScheduler } from "./picker-messages";
-import type { PreviewFrame, Ref } from "./selection-state";
+import type { PreviewTarget, Ref } from "./selection-state";
+import type { PickerEditResult } from "../../contracts/picker-bridge";
 
 /** 文字编辑收尾时读到的编辑状态，用于判断列表编辑是否需要分类。 */
 interface CapturedEditState {
@@ -15,14 +16,8 @@ interface CapturedEditState {
   readonly pendingPropsJson: string;
 }
 
-/** picker 结束文字编辑后返回的编辑结果。 */
-interface PickerEditResult {
-  readonly tid?: number;
-  readonly foreign?: unknown;
-}
-
 interface SessionSettlementOptions {
-  readonly getPreviewFrame: () => PreviewFrame | null | undefined;
+  readonly getPreviewFrame: () => PreviewTarget | null | undefined;
   readonly readOnlyRef: Ref<boolean>;
   readonly pendingTextStateRef: Ref<TextEditState | null>;
   /** begin 登记一次待决的文字请求，返回的函数结束该登记。 */

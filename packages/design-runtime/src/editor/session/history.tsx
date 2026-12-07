@@ -4,7 +4,7 @@ import { emitEditorEvent } from "../events/runtime";
 import { setPickerSelection } from "../picker/bridge";
 import type { ElementUndoState, UndoElementModel } from "../undo/elements";
 import type { SessionSelection } from "../../contracts/canvas";
-import type { PreviewFrame, Ref } from "./selection-state";
+import type { PreviewTarget, Ref } from "./selection-state";
 
 /** 撤销需要读写的元素模型与模板字段。 */
 interface HistoryModel extends UndoElementModel {
@@ -39,7 +39,7 @@ interface StepSessionUndoRedoDependencies {
   readonly advanceSelectionSequence: () => number;
   readonly undoEditGroupRef: Ref<unknown>;
   readonly lastEditedTemplateRef: Ref<string | null>;
-  readonly getPreviewFrame: () => PreviewFrame | null | undefined;
+  readonly getPreviewFrame: () => PreviewTarget | null | undefined;
 }
 
 /** 在编辑会话中按撤销或重做时运行：回放元素模型的一步历史，同步组件属性值或脚本的暂存内容，推送实时模型、标脏并恢复该步对应的选中。 */

@@ -5,7 +5,7 @@
 import type { SelectionModel } from "../editor/selection/selection-model";
 import type { DetachContentModel } from "../editor/components/detach";
 import type { ElementPasteTarget } from "../canvas/design-canvas/element-paste-target";
-import type { PreviewFrame, Ref } from "../editor/session/selection-state";
+import type { PreviewFrame, PreviewTarget, Ref } from "../editor/session/selection-state";
 import type { SessionSelection } from "./canvas";
 
 /** picker 消息载荷；字段由消息类型决定，使用前逐项校验。 */
@@ -157,7 +157,7 @@ export interface MediaDataset {
 /** receiveFileDrops 返回的拖放会话。 */
 export interface MediaDropContext {
   readonly sized: unknown[];
-  readonly marks: unknown[];
+  readonly marks: string[];
   place(index: number, rect: { x: number; y: number; w: number; h: number }): void;
   landed(): void;
   end(): void;
@@ -303,7 +303,7 @@ export interface EditorKeyboardDependencies {
   readonly selectionRef: Ref<SessionSelection | null>;
   readonly rootName: string;
   readonly lastContextMenuShortcutTimeRef: Ref<number>;
-  readonly getPreviewFrame: () => PreviewFrame | null | undefined;
+  readonly getPreviewFrame: () => PreviewTarget | null | undefined;
   readonly canvasTools: boolean;
   readonly chooseEditorTool: (tool: string, shouldToggleTool?: boolean) => void;
   readonly hasPendingPickerHighlight: () => boolean;

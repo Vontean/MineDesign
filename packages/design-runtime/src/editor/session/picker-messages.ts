@@ -23,7 +23,7 @@ import { hasBlockingEditorOverlay } from "../text/typing-target";
 import { passiveEditorEvents, runtimeDesignTool } from "../tools";
 import { isPreviewMessage } from "../../platform/file-content";
 import { isImageFile } from "../../platform/image-processing";
-import type { PreviewFrame, Ref } from "./selection-state";
+import type { PreviewFrame, PreviewTarget, Ref } from "./selection-state";
 import type { SessionSelection } from "../../contracts/canvas";
 import type { PickerPayload, TemplateState } from "../../contracts/session-editor";
 import type { ComponentDocumentView } from "../components/inferred-metadata";
@@ -64,7 +64,7 @@ interface PickerMessageDependencies {
     readonly active: boolean;
     readonly readOnly: boolean;
     readonly previewFrameRef: Ref<PreviewFrame | null>;
-    readonly getPreviewFrame: () => PreviewFrame | null | undefined;
+    readonly getPreviewFrame: () => PreviewTarget | null | undefined;
     readonly sessionAliveRef: Ref<boolean>;
     readonly isEditorActiveRef: Ref<boolean>;
     readonly isEditorMountedRef: Ref<boolean>;

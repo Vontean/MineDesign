@@ -1,12 +1,31 @@
 import { useUiLocale } from '../../ui-locale.ts';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type { ReactElement } from "react";
+import type { Point } from "../../contracts/geometry";
+import type {
+  VectorAnchor,
+  VectorContour,
+  VectorPath,
+  VectorPointSelection,
+} from "../../contracts/vector";
+import type {
+  VectorControlsVisibility,
+  VectorPathView,
+} from "../../contracts/vector-editor";
 import { previousContourAnchor, showVectorControls, VectorPathEditingConstant } from "./path-editing";
 
 const VectorPathControlsLabel = "var(--t-fg-muted, #73726c)";
 const activeControlColor = "var(--t-app-accent, #2a78d6)";
+/** 路径控制层：把模型坐标的控制点与锚点画成 SVG 手柄。 */
+export interface VectorPathControlsProps {
+  path: VectorPath;
+  selected?: VectorPointSelection;
+  draft: Point[];
+  hover?: Point;
+  view: VectorPathView;
+  hitRadiusPx: number;
+  controls: VectorControlsVisibility;
+}
 function VectorPathControls({
   path: path,
   selected: selected,
@@ -15,24 +34,24 @@ function VectorPathControls({
   view: view,
   hitRadiusPx: hitRadiusPx,
   controls: controls,
-}: Dynamic) {
+}: VectorPathControlsProps): ReactElement {
   useUiLocale();
   let controlRadius = Math.max(3.5, hitRadiusPx * 0.45),
-    items = [];
-  path.contours.forEach((contour?: Dynamic, contourIndex?: Dynamic) => {
-    contour.anchors.forEach((anchor?: Dynamic, anchorIndex?: Dynamic) => {
-      let screenAnchor: Dynamic = view.toScreen(anchor),
-        isSelectedAnchor: Dynamic =
+    items: ReactElement[] = [];
+  path.contours.forEach((contour: VectorContour, contourIndex: number) => {
+    contour.anchors.forEach((anchor: VectorAnchor, anchorIndex: number) => {
+      let screenAnchor: Point = view.toScreen(anchor),
+        isSelectedAnchor =
           selected &&
           selected.contour === contourIndex &&
           selected.anchor === anchorIndex,
-        renderControlHandle: Dynamic = (
-          controlPoint?: Dynamic,
-          previousPoint?: Dynamic,
-          controlKey?: string,
-        ) => {
-          let screenControlPoint: Dynamic = view.toScreen(controlPoint),
-            screenPreviousPoint: Dynamic = view.toScreen(previousPoint);
+        renderControlHandle = (
+          controlPoint: Point,
+          previousPoint: Point,
+          controlKey: string,
+        ): void => {
+          let screenControlPoint: Point = view.toScreen(controlPoint),
+            screenPreviousPoint: Point = view.toScreen(previousPoint);
           items.push(
             <line
               key={controlKey}
@@ -46,13 +65,14 @@ function VectorPathControls({
             />,
           );
         },
-        renderControlPoint: Dynamic = (
-          controlPoint?: Dynamic,
-          controlPart?: string,
-          controlKey?: string,
-        ) => {
-          let screenControlPoint: Dynamic = view.toScreen(controlPoint),
-            isSelectedControl: Dynamic = isSelectedAnchor && selected.part === controlPart;
+        renderControlPoint = (
+          controlPoint: Point,
+          controlPart: string,
+          controlKey: string,
+        ): void => {
+          let screenControlPoint: Point = view.toScreen(controlPoint),
+            // isSelectedAnchor 为真即说明 selected 存在（上一行由 selected 自身算出）。
+            isSelectedControl = isSelectedAnchor && selected!.part === controlPart;
           items.push(
             <circle
               key={controlKey}
@@ -69,8 +89,8 @@ function VectorPathControls({
             />,
           );
         },
-        previousAnchor: Dynamic = previousContourAnchor(contour, anchorIndex),
-        isControlVisible: Dynamic = (controlPart?: string): Dynamic =>
+        previousAnchor = previousContourAnchor(contour, anchorIndex),
+        isControlVisible = (controlPart: string): boolean =>
           showVectorControls(
             controls,
             contour,
@@ -91,7 +111,8 @@ function VectorPathControls({
           isControlVisible("c2") &&
             (renderControlHandle(anchor.seg.c2, anchor, `t${contourIndex}:${anchorIndex}b`),
             renderControlPoint(anchor.seg.c2, "c2", `c2${contourIndex}:${anchorIndex}`)));
-      let isAnchorSelected: Dynamic = isSelectedAnchor && selected.part === "anchor";
+      // 同上：isSelectedAnchor 为真时 selected 必然存在。
+      let isAnchorSelected = isSelectedAnchor && selected!.part === "anchor";
       items.push(
         <rect
           key={`a${contourIndex}:${anchorIndex}`}
@@ -107,14 +128,14 @@ function VectorPathControls({
     });
   });
   if (draft.length > 0) {
-    let screenDraft: Dynamic = draft.map(
-        (draftPoint?: Dynamic): Dynamic => view.toScreen(draftPoint),
+    let screenDraft: Point[] = draft.map(
+        (draftPoint: Point): Point => view.toScreen(draftPoint),
       ),
-      draftStart: Dynamic = screenDraft[0],
+      draftStart: Point = screenDraft[0],
       draftPath =
         "M" +
         screenDraft
-          .map((draftPoint?: Dynamic) => `${draftPoint.x} ${draftPoint.y}`)
+          .map((draftPoint: Point) => `${draftPoint.x} ${draftPoint.y}`)
           .join(" L") +
         (hover
           ? ` L${view.toScreen(hover).x} ${view.toScreen(hover).y}`
@@ -142,7 +163,7 @@ function VectorPathControls({
           strokeWidth={1.5}
         />,
       );
-    for (let [draftIndex, draftPoint] of screenDraft.entries() as Dynamic)
+    for (let [draftIndex, draftPoint] of screenDraft.entries())
       items.push(
         <rect
           key={`d${draftIndex}`}

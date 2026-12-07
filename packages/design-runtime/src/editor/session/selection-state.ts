@@ -2,6 +2,7 @@ import { canvasShapeReact as React } from "../../canvas/shape";
 import { modifierOnlyKeys, sameTidList } from "../inspector/editor";
 import { latestSelectionSequence } from "../model/selection-relocation";
 import type { SessionSelection } from "../../contracts/canvas";
+import type { PreviewHandle } from "../../contracts/geometry";
 import { keyConsumesSelectionSync } from "./selection-retarget";
 
 /** 只读写 current 的最小 ref 形状，与 React.RefObject 兼容。 */
@@ -9,8 +10,11 @@ export interface Ref<T> {
   current: T;
 }
 
-/** 画板预览 iframe；编辑器通过 picker/bridge 的消息协议与它通信。 */
+/** 画板预览 iframe 元素：ref 里存的是它，用于读取 contentDocument 等 DOM 操作。 */
 export type PreviewFrame = HTMLIFrameElement;
+
+/** getPreviewFrame() 返回的预览执行句柄：picker/bridge 通过它向 iframe 发消息。 */
+export type PreviewTarget = PreviewHandle;
 
 /** 待定加载的选区：序号用于判断是否仍是最新，done 在加载结束时兑现。 */
 export interface PendingSelection {

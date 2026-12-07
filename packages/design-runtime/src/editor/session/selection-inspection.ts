@@ -4,17 +4,8 @@ import { inspectPickerSelection } from "../picker/bridge";
 import { normalizeContrastGround } from "../inspector/computed-data";
 import { textContrastGround } from "../inspector/editor";
 import type { SessionSelection } from "../../contracts/canvas";
-import type { PreviewFrame, Ref } from "./selection-state";
-
-/** 检查器读取的计算样式、渲染状态、父级布局与实例数。 */
-interface PickerInspection {
-  readonly tag?: string;
-  readonly computed?: Record<string, string | undefined>;
-  readonly rendered?: boolean;
-  readonly parent?: { readonly display?: string };
-  readonly instances?: number;
-  readonly ground?: { readonly behind?: unknown; readonly ink?: unknown };
-}
+import type { PreviewTarget, Ref } from "./selection-state";
+import type { PickerInspection } from "../../contracts/picker-bridge";
 
 /** 文字对比度背景：不透明底色与正文颜色。 */
 interface ContrastGround {
@@ -53,8 +44,8 @@ interface SelectionInspectionDependencies {
       | null
       | ((previousGround: ContrastGround | null) => ContrastGround | null),
   ) => void;
-  readonly getPreviewFrame: () => PreviewFrame | null | undefined;
-  readonly refreshPickerFontFaces: (previewFrame: PreviewFrame) => void;
+  readonly getPreviewFrame: () => PreviewTarget | null | undefined;
+  readonly refreshPickerFontFaces: (previewFrame: PreviewTarget) => void;
 }
 
 /** 选中元素变化时运行：确认元素仍在模型中，向画板读取计算样式、渲染状态、父级布局与文字对比度背景，写入属性面板的选中状态；过期的请求会被丢弃。 */

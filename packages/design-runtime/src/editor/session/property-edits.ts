@@ -18,6 +18,7 @@ import { setPickerSelection } from "../picker/bridge";
 import { uiMessage } from "@minedesign/contracts/ui-messages";
 import { validateAttributeEdit } from "../attribute-validation";
 import type { SessionSelection } from "../../contracts/canvas";
+import type { PreviewTarget } from "./selection-state";
 
 /** 属性面板的一项修改：prop 以 "@" 开头是属性，"__text" 是文字内容，其余是样式；value 为空表示清除。 */
 export interface PropertyEdit {
@@ -97,7 +98,7 @@ export type PropertyEditDependencies = PropertyEditsDependencies & {
     readonly setSelection: (selection: SessionSelection | null) => void;
     readonly advanceSelectionSequence: () => void;
   };
-  readonly view: { readonly getPreviewFrame: () => HTMLIFrameElement | null };
+  readonly view: { readonly getPreviewFrame: () => PreviewTarget | null };
 };
 
 /** 当前选区与它在模型里仍存在的元素。 */

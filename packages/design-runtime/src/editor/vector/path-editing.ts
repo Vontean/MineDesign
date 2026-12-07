@@ -1,15 +1,28 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type { Point } from "../../contracts/geometry";
+import type {
+  VectorAnchor,
+  VectorContour,
+  VectorPath,
+  VectorPointSelection,
+  VectorSegment,
+  VectorTangentKind,
+} from "../../contracts/vector";
+
+/** 锚点两侧的切线控制点，以及相邻锚点的下标。 */
+interface VectorTangentDirections {
+  arriving: Point | undefined;
+  departing: Point | undefined;
+  nextI: number;
+}
 
 const VectorPathEditingConstant = 10;
 const TOUCH_HIT_RADIUS_PX = 20;
 const VectorPathEditingLimit = 4;
 function constrainVectorPointAngle(
-  anchorPoint?: Dynamic,
-  targetPoint?: Dynamic,
-): Dynamic {
+  anchorPoint: Point,
+  targetPoint: Point,
+): Point {
   let value = targetPoint.x - anchorPoint.x,
     deltaY = targetPoint.y - anchorPoint.y,
     distance = Math.hypot(value, deltaY);
@@ -25,25 +38,28 @@ function constrainVectorPointAngle(
     y: anchorPoint.y + distance * Math.sin(snappedAngle),
   };
 }
-function previousContourAnchor(contour?: Dynamic, anchorIndex?: Dynamic): Dynamic {
+function previousContourAnchor(
+  contour: VectorContour,
+  anchorIndex: number,
+): VectorAnchor | undefined {
   if (anchorIndex > 0) return contour.anchors[anchorIndex - 1];
   if (contour.closed) return contour.anchors[contour.anchors.length - 1];
 }
 function moveVectorPart(
-  vectorPath?: Dynamic,
-  selection?: Dynamic,
-  position?: Dynamic,
-): Dynamic {
-  let value: Dynamic = vectorPath.contours[selection.contour];
+  vectorPath: VectorPath,
+  selection: VectorPointSelection,
+  position: Point,
+): VectorPath {
+  let value = vectorPath.contours[selection.contour];
   if (!value) return vectorPath;
-  let anchor: Dynamic = value.anchors[selection.anchor];
+  let anchor = value.anchors[selection.anchor];
   if (!anchor) return vectorPath;
-  let anchors: Dynamic = value.anchors.slice(),
-    length: Dynamic = anchors.length;
+  let anchors = value.anchors.slice(),
+    length = anchors.length;
   if (selection.part === "anchor") {
     let deltaX = position.x - anchor.x,
       deltaY = position.y - anchor.y,
-      updatedSegment: Dynamic =
+      updatedSegment: VectorSegment =
         anchor.seg.kind === "quad"
           ? {
               kind: "quad",
@@ -68,14 +84,14 @@ function moveVectorPart(
       y: position.y,
       seg: updatedSegment,
     };
-    let nextAnchorIndex: Dynamic =
+    let nextAnchorIndex =
       selection.anchor + 1 < length
         ? selection.anchor + 1
         : value.closed
           ? 0
           : -1;
     if (nextAnchorIndex >= 0) {
-      let nextAnchor: Dynamic = anchors[nextAnchorIndex];
+      let nextAnchor = anchors[nextAnchorIndex];
       (nextAnchor && nextAnchor.seg.kind === "quad") ||
         (nextAnchor &&
           nextAnchor.seg.kind === "cubic" &&
@@ -92,7 +108,7 @@ function moveVectorPart(
           }));
     }
   } else {
-    let seg: Dynamic = anchor.seg;
+    let seg = anchor.seg;
     if (selection.part === "c" && seg.kind === "quad")
       anchors[selection.anchor] = {
         ...anchor,
@@ -121,22 +137,22 @@ function moveVectorPart(
       };
     else return vectorPath;
   }
-  let updatedContours: Dynamic = vectorPath.contours.slice();
+  let updatedContours = vectorPath.contours.slice();
   updatedContours[selection.contour] = {
     ...value,
     anchors: anchors,
   };
-  let state: Dynamic = {
+  let state: VectorPath = {
     contours: updatedContours,
   };
   if (selection.part !== "anchor") state = insertVectorAnchor(state, selection);
   else {
-    let contourState: Dynamic = state.contours[selection.contour];
+    let contourState = state.contours[selection.contour];
     if (contourState && contourState.anchors.length > 1) {
-      let anchorCount: Dynamic = contourState.anchors.length,
-        followingAnchorIndex: Dynamic =
+      let anchorCount = contourState.anchors.length,
+        followingAnchorIndex =
           selection.anchor + 1 < anchorCount ? selection.anchor + 1 : 0,
-        nextSegmentKind: Dynamic = contourState.anchors[followingAnchorIndex]?.seg.kind;
+        nextSegmentKind = contourState.anchors[followingAnchorIndex]?.seg.kind;
       state = setVectorTangentKind(
         state,
         selection.contour,
@@ -155,7 +171,7 @@ function moveVectorPart(
             : contourState.closed
               ? anchorCount - 1
               : -1,
-        nextAnchorIndex: Dynamic =
+        nextAnchorIndex =
           selection.anchor + 1 < anchorCount ? selection.anchor + 1 : 0;
       previousAnchorIndex >= 0 &&
         previousAnchorIndex !== nextAnchorIndex &&
@@ -169,12 +185,12 @@ function moveVectorPart(
   }
   return state;
 }
-function insertVectorAnchor(vectorPath?: Dynamic, selection?: Dynamic): Dynamic {
-  let value: Dynamic = vectorPath.contours[selection.contour];
+function insertVectorAnchor(vectorPath: VectorPath, selection: VectorPointSelection): VectorPath {
+  let value = vectorPath.contours[selection.contour];
   if (!value) return vectorPath;
-  let anchor: Dynamic = value.anchors[selection.anchor];
+  let anchor = value.anchors[selection.anchor];
   if (!anchor) return vectorPath;
-  let length: Dynamic = value.anchors.length,
+  let length = value.anchors.length,
     previousAnchorIndex =
       selection.anchor > 0
         ? selection.anchor - 1
@@ -182,8 +198,8 @@ function insertVectorAnchor(vectorPath?: Dynamic, selection?: Dynamic): Dynamic 
           ? length - 1
           : -1;
   if (length === 1) return vectorPath;
-  let state: Dynamic = vectorPath,
-    seg: Dynamic = anchor.seg;
+  let state = vectorPath,
+    seg = anchor.seg;
   if (selection.part === "c" && seg.kind === "quad") {
     state = setVectorTangentKind(
       state,
@@ -191,7 +207,7 @@ function insertVectorAnchor(vectorPath?: Dynamic, selection?: Dynamic): Dynamic 
       selection.anchor,
       "arriving",
     );
-    let nextAnchorIndex: Dynamic =
+    let nextAnchorIndex =
       selection.anchor + 1 < length ? selection.anchor + 1 : 0;
     previousAnchorIndex >= 0 &&
       previousAnchorIndex !== nextAnchorIndex &&
@@ -221,21 +237,21 @@ function insertVectorAnchor(vectorPath?: Dynamic, selection?: Dynamic): Dynamic 
   return state;
 }
 function contourTangentDirections(
-  contour?: Dynamic,
-  anchorIndex?: Dynamic,
-): Dynamic {
-  let length: Dynamic = contour.anchors.length,
-    value: Dynamic =
+  contour: VectorContour,
+  anchorIndex: number,
+): VectorTangentDirections {
+  let length = contour.anchors.length,
+    value =
       anchorIndex + 1 < length ? anchorIndex + 1 : contour.closed ? 0 : -1,
-    segment: Dynamic = contour.anchors[anchorIndex]?.seg,
-    previousSegment: Dynamic = value >= 0 ? contour.anchors[value]?.seg : undefined,
-    arrivingControl: Dynamic =
+    segment = contour.anchors[anchorIndex]?.seg,
+    previousSegment = value >= 0 ? contour.anchors[value]?.seg : undefined,
+    arrivingControl: Point | undefined =
       (anchorIndex > 0 || contour.closed) && segment && segment.kind !== "line"
         ? segment.kind === "quad"
           ? segment.c
           : segment.c2
         : undefined,
-    departingControl: Dynamic =
+    departingControl: Point | undefined =
       previousSegment && previousSegment.kind !== "line"
         ? previousSegment.kind === "quad"
           ? previousSegment.c
@@ -248,46 +264,47 @@ function contourTangentDirections(
   };
 }
 function setVectorTangentKind(
-  vectorPath?: Dynamic,
-  anchorIndex?: Dynamic,
-  contourIndex?: Dynamic,
-  tangentSide?: string,
-  fallbackControl?: Dynamic,
-): Dynamic {
-  let contour: Dynamic = vectorPath.contours[anchorIndex];
+  vectorPath: VectorPath,
+  anchorIndex: number,
+  contourIndex: number,
+  tangentSide?: "arriving" | "departing",
+  fallbackControl?: Point,
+): VectorPath {
+  let contour = vectorPath.contours[anchorIndex];
   if (!contour) return vectorPath;
-  let anchor: Dynamic = contour.anchors[contourIndex];
+  let anchor = contour.anchors[contourIndex];
   if (!anchor) return vectorPath;
-  let tangentKind: Dynamic = anchor.tangent ?? "corner";
+  // 切线类型含旧数据里的 "symmetric"，两种取值都要能参与比较。
+  let tangentKind: VectorTangentKind = anchor.tangent ?? "corner";
   if (tangentKind === "corner") return vectorPath;
   let {
     arriving: arrivingControl,
     departing: departingControl,
     nextI: nextAnchorIndex,
-  }: Dynamic = contourTangentDirections(contour, contourIndex);
+  }: VectorTangentDirections = contourTangentDirections(contour, contourIndex);
   if (!arrivingControl || !departingControl) return vectorPath;
-  let primaryControl: Dynamic = tangentSide === "arriving" ? arrivingControl : departingControl,
-    secondaryControl: Dynamic = tangentSide === "arriving" ? departingControl : arrivingControl,
+  let primaryControl = tangentSide === "arriving" ? arrivingControl : departingControl,
+    secondaryControl = tangentSide === "arriving" ? departingControl : arrivingControl,
     deltaX = anchor.x - primaryControl.x,
     deltaY = anchor.y - primaryControl.y,
     distance = Math.hypot(deltaX, deltaY);
   if (distance === 0) return vectorPath;
-  let referenceControl: Dynamic = fallbackControl ?? anchor,
+  let referenceControl = fallbackControl ?? anchor,
     controlDistance =
       tangentKind === "symmetric"
         ? distance
         : Math.hypot(secondaryControl.x - referenceControl.x, secondaryControl.y - referenceControl.y),
     unitX = deltaX / distance,
     unitY = deltaY / distance,
-    state: Dynamic = {
+    state = {
       x: anchor.x + unitX * controlDistance,
       y: anchor.y + unitY * controlDistance,
     },
-    anchors: Dynamic = contour.anchors.slice();
+    anchors = contour.anchors.slice();
   if (tangentSide === "arriving") {
-    let targetAnchor: Dynamic = anchors[nextAnchorIndex];
+    let targetAnchor = anchors[nextAnchorIndex];
     if (!targetAnchor) return vectorPath;
-    let seg: Dynamic = targetAnchor.seg;
+    let seg = targetAnchor.seg;
     anchors[nextAnchorIndex] = {
       ...targetAnchor,
       seg:
@@ -305,7 +322,7 @@ function setVectorTangentKind(
             : seg,
     };
   } else {
-    let seg: Dynamic = anchor.seg;
+    let seg = anchor.seg;
     anchors[contourIndex] = {
       ...anchor,
       seg:
@@ -323,7 +340,7 @@ function setVectorTangentKind(
             : seg,
     };
   }
-  let updatedContours: Dynamic = vectorPath.contours.slice();
+  let updatedContours = vectorPath.contours.slice();
   updatedContours[anchorIndex] = {
     ...contour,
     anchors: anchors,
@@ -332,20 +349,20 @@ function setVectorTangentKind(
     contours: updatedContours,
   };
 }
-function resetVectorControl(vectorPath?: Dynamic, selection?: Dynamic): Dynamic {
+function resetVectorControl(vectorPath: VectorPath, selection: VectorPointSelection): VectorPath {
   if (selection.part === "anchor") return vectorPath;
-  let value: Dynamic = vectorPath.contours[selection.contour];
+  let value = vectorPath.contours[selection.contour];
   if (!value) return vectorPath;
-  let anchor: Dynamic = value.anchors[selection.anchor];
+  let anchor = value.anchors[selection.anchor];
   if (!anchor || anchor.seg.kind === "line") return vectorPath;
-  let anchors: Dynamic = value.anchors.slice();
+  let anchors = value.anchors.slice();
   anchors[selection.anchor] = {
     ...anchor,
     seg: {
       kind: "line",
     },
   };
-  let updatedContours: Dynamic = vectorPath.contours.slice();
+  let updatedContours = vectorPath.contours.slice();
   updatedContours[selection.contour] = {
     ...value,
     anchors: anchors,
@@ -354,22 +371,22 @@ function resetVectorControl(vectorPath?: Dynamic, selection?: Dynamic): Dynamic 
     contours: updatedContours,
   };
 }
-function deleteVectorAnchor(vectorPath?: Dynamic, selection?: Dynamic): Dynamic {
-  let value: Dynamic = vectorPath.contours[selection.contour];
+function deleteVectorAnchor(vectorPath: VectorPath, selection: VectorPointSelection): VectorPath {
+  let value = vectorPath.contours[selection.contour];
   if (!value || !value.anchors[selection.anchor]) return vectorPath;
   let minimumAnchors = value.closed ? 3 : 2,
-    remainingContours: Dynamic = vectorPath.contours.slice();
+    remainingContours = vectorPath.contours.slice();
   if (value.anchors.length <= minimumAnchors) {
     remainingContours.splice(selection.contour, 1);
     return {
       contours: remainingContours,
     };
   }
-  let remainingAnchors: Dynamic = value.anchors.slice();
+  let remainingAnchors = value.anchors.slice();
   remainingAnchors.splice(selection.anchor, 1);
   if (value.closed || selection.anchor < remainingAnchors.length) {
     let replacementIndex = selection.anchor % remainingAnchors.length,
-      replacementAnchor: Dynamic = remainingAnchors[replacementIndex];
+      replacementAnchor = remainingAnchors[replacementIndex];
     replacementAnchor &&
       (remainingAnchors[replacementIndex] = {
         ...replacementAnchor,
@@ -386,62 +403,67 @@ function deleteVectorAnchor(vectorPath?: Dynamic, selection?: Dynamic): Dynamic 
     contours: remainingContours,
   };
 }
-function vectorHitRadius(pointerEvent?: Dynamic) {
+function vectorHitRadius(pointerEvent: { pointerType: string }): number {
   return pointerEvent.pointerType === "touch"
     ? TOUCH_HIT_RADIUS_PX
     : VectorPathEditingConstant;
 }
-function captureVectorPointer(element?: Dynamic, pointerId?: Dynamic) {
+function captureVectorPointer(element: Element, pointerId: number): void {
   try {
     element.setPointerCapture(pointerId);
   } catch {}
 }
-function blurVectorInput() {
-  let activeElement: Dynamic = (document).activeElement;
+/** document.activeElement 可被 blur 的最小形状，供 INPUT/TEXTAREA 判断后使用。 */
+interface ActiveElementLike {
+  tagName: string;
+  blur?(): void;
+}
+function blurVectorInput(): void {
+  let activeElement: ActiveElementLike | null = (document).activeElement;
   activeElement &&
     (activeElement.tagName === "INPUT" ||
       activeElement.tagName === "TEXTAREA") &&
     activeElement.blur?.();
 }
-function vectorUsesCoarsePointer() {
+function vectorUsesCoarsePointer(): boolean {
   return (
     typeof matchMedia !== "undefined" &&
     matchMedia("(pointer: coarse)").matches
   );
 }
 function showVectorControls(
-  selectionPart?: Dynamic,
-  contour?: Dynamic,
-  contourIndex?: Dynamic,
-  requestedPart?: Dynamic,
-  extraPart?: string | undefined,
-  selection?: Dynamic,
-): Dynamic {
+  selectionPart: string,
+  contour: VectorContour,
+  contourIndex: number,
+  requestedPart: number,
+  extraPart: string | undefined,
+  selection: VectorPointSelection | undefined,
+): boolean {
   if (selectionPart !== "selected") return true;
   if (!selection || selection.contour !== contourIndex) return false;
-  let length: Dynamic = contour.anchors.length,
-    callback: Dynamic = (anchorIndex?: Dynamic) =>
+  let length = contour.anchors.length,
+    callback = (anchorIndex: number): number =>
       anchorIndex > 0 ? anchorIndex - 1 : contour.closed ? length - 1 : -1,
-    getControlIndices: Dynamic = (anchorIndex?: Dynamic, part?: Dynamic): Dynamic => {
-      let segment: Dynamic = contour.anchors[anchorIndex]?.seg;
+    getControlIndices = (anchorIndex: number, part?: string): number[] => {
+      let segment = contour.anchors[anchorIndex]?.seg;
       return part === "anchor" || part === "c2"
         ? [anchorIndex]
         : segment?.kind === "quad"
           ? [anchorIndex, callback(anchorIndex)]
           : [callback(anchorIndex)];
     },
-    controlIndex: Dynamic = getControlIndices(selection.anchor, selection.part)[0];
+    controlIndex = getControlIndices(selection.anchor, selection.part)[0];
   return (
     controlIndex !== undefined &&
     controlIndex >= 0 &&
     getControlIndices(requestedPart, extraPart).includes(controlIndex)
   );
 }
-function sameVectorPath(leftPath?: Dynamic, rightPath?: Dynamic) {
+function sameVectorPath(leftPath: VectorPath, rightPath: VectorPath): boolean {
   if (leftPath.contours.length !== rightPath.contours.length) return false;
   for (let index = 0; index < leftPath.contours.length; index += 1) {
-    let value: Dynamic = leftPath.contours[index],
-      rightContour: Dynamic = rightPath.contours[index];
+    let value = leftPath.contours[index],
+      rightContour = rightPath.contours[index];
     if (
       !value ||
       !rightContour ||
@@ -454,8 +476,8 @@ function sameVectorPath(leftPath?: Dynamic, rightPath?: Dynamic) {
       anchorIndex < value.anchors.length;
       anchorIndex += 1
     ) {
-      let leftAnchor: Dynamic = value.anchors[anchorIndex],
-        rightAnchor: Dynamic = rightContour.anchors[anchorIndex];
+      let leftAnchor = value.anchors[anchorIndex],
+        rightAnchor = rightContour.anchors[anchorIndex];
       if (
         !leftAnchor ||
         !rightAnchor ||
@@ -464,8 +486,8 @@ function sameVectorPath(leftPath?: Dynamic, rightPath?: Dynamic) {
         (leftAnchor.tangent ?? "corner") !== (rightAnchor.tangent ?? "corner")
       )
         return false;
-      let seg: Dynamic = leftAnchor.seg,
-        rightSegment: Dynamic = rightAnchor.seg;
+      let seg = leftAnchor.seg,
+        rightSegment = rightAnchor.seg;
       if (seg.kind !== rightSegment.kind) return false;
       if (seg.kind === "quad" && rightSegment.kind === "quad") {
         if (seg.c.x !== rightSegment.c.x || seg.c.y !== rightSegment.c.y) return false;
@@ -482,8 +504,8 @@ function sameVectorPath(leftPath?: Dynamic, rightPath?: Dynamic) {
   }
   return true;
 }
-function vectorPartPoint(vectorPath?: Dynamic, selection?: Dynamic): Dynamic {
-  let value: Dynamic =
+function vectorPartPoint(vectorPath: VectorPath, selection: VectorPointSelection): Point | undefined {
+  let value =
     vectorPath.contours[selection.contour]?.anchors[selection.anchor];
   if (!value) return;
   if (selection.part === "anchor")
@@ -491,7 +513,7 @@ function vectorPartPoint(vectorPath?: Dynamic, selection?: Dynamic): Dynamic {
       x: value.x,
       y: value.y,
     };
-  let seg: Dynamic = value.seg;
+  let seg = value.seg;
   if (seg.kind === "quad" && selection.part === "c") return seg.c;
   if (seg.kind === "cubic" && selection.part === "c") return seg.c1;
   if (seg.kind === "cubic" && selection.part === "c2") return seg.c2;

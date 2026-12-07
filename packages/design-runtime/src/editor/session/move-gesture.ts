@@ -11,7 +11,7 @@ import { moveModelElement } from "../layout/move-elements";
 import { restoreGroupPosition } from "../insert/targets";
 import { sameParentDropGroup } from "../layout/move-elements";
 import { setPickerSelection } from "../picker/bridge";
-import type { Ref } from "./selection-state";
+import type { PreviewTarget, Ref } from "./selection-state";
 import type { SelectionModel } from "../selection/selection-model";
 
 /** 拖动消息里组内成员的最小信息。 */
@@ -477,7 +477,7 @@ interface CommitElementMoveGestureDependencies {
   readonly frozenStyleCache: { forget(key: string): unknown };
   readonly pendingMovePreviewRef: Ref<MoveGestureBaseline | null>;
   readonly lastEditedTemplateRef: Ref<string | null>;
-  getPreviewFrame(): unknown;
+  getPreviewFrame(): PreviewTarget | null | undefined;
 }
 
 /** 画板内拖动元素松手时（收到 move 消息）运行：把元素移动到目标位置（重排或绝对定位，含同组与跟随元素），模型拒绝时回到基线，成功则记录撤销、标脏并重新选中移动后的元素。 */

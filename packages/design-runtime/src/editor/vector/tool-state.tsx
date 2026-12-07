@@ -1,27 +1,30 @@
 /** Restored application module; prepare first, initialize in original order. */
+import type * as ReactTypes from "react";
 import {
   type Dynamic,
 } from "../../runtime-types";
 import { initializeNpm_usehooks_ts_p0, load_react, load_react_dom } from "../../dependencies";
 import { toModuleNamespace } from "../../module-helpers";
-import type { SessionSelection } from "../../contracts/canvas";
 
-var reactVectorToolState: Dynamic;
+var reactVectorToolState: typeof import("react");
+// interaction-layer.tsx 以 `vectorToolStateReact` 取用该命名空间做 useState/useRef，
+// 其状态初值大量写成 useState(null)；收紧为 React 类型会牵出该文件既有的隐式 any（范围外），
+// 故 React 暂保留动态类型，待 interaction-layer 补完后再替换（已记入汇报）。
 var React: Dynamic;
-var reactDomVectorToolState: Dynamic;
+var reactDomVectorToolState: typeof import("react-dom");
 function useVectorToolReset(
-  toolKind?: Dynamic,
-  selection?: SessionSelection,
-  resetToolState?: Dynamic,
-): Dynamic {
-  let value: Dynamic = (0, reactVectorToolState.useRef)(null);
-  (0, reactVectorToolState.useEffect)((): Dynamic => {
+  toolKind: string,
+  selection: string,
+  resetToolState: (value: number | ((previous: number) => number)) => void,
+): void {
+  let value: ReactTypes.RefObject<string | null> = (0, reactVectorToolState.useRef)(null);
+  (0, reactVectorToolState.useEffect)((): void => {
     toolKind !== "vector"
       ? (value.current = null)
       : value.current == null
         ? (value.current = selection)
         : value.current !== selection &&
-          resetToolState((resetCount?: Dynamic): Dynamic => resetCount + 1);
+          resetToolState((resetCount: number): number => resetCount + 1);
   }, [toolKind, selection, resetToolState]);
 }
 export {

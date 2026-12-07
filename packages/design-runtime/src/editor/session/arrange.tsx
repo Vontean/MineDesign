@@ -48,7 +48,7 @@ import { selectionUngroupRefusal } from "../layout/ungrouping";
 import { setPickerSelection } from "../picker/bridge";
 import { stackingAnnouncement } from "../accessibility/announcements";
 import { supportsClipboardImages } from "../clipboard/png-copy";
-import type { Ref } from "./selection-state";
+import type { PreviewTarget, Ref } from "./selection-state";
 import type { SessionSelection } from "../../contracts/canvas";
 import type { SelectionModel } from "../selection/selection-model";
 import type { DetachContentModel } from "../components/detach";
@@ -76,7 +76,7 @@ import { ungroupModelElement } from "../layout/ungrouping";
 interface DuplicateSelectionContext {
   readonly view: {
     incrementSessionEpoch(): void;
-    getPreviewFrame(): unknown;
+    getPreviewFrame(): PreviewTarget | null | undefined;
   };
   readonly model: {
     markModelDirty(templateName: string): void;
@@ -186,7 +186,7 @@ interface StructuralEditContext {
   revokeUndoEdit(state: unknown, didPushUndo: unknown, previousRedoEntries: unknown): unknown;
   commitStructuralEdit(state: unknown, elements: unknown, message?: string): unknown;
   readonly selectionRef: Ref<SessionSelection | null>;
-  getPreviewFrame(): unknown;
+  getPreviewFrame(): PreviewTarget | null | undefined;
 }
 
 /** 选择“编组”时运行：检查选中元素是否同属一个可编组的父级，把它们包进一个新容器并按原有布局计算容器尺寸与定位，无法编组时提示原因。 */
@@ -226,10 +226,10 @@ export async function groupSelectedModelElements(deps: StructuralEditContext): P
         parentTid: number | null = hasSingleParent
           ? modelState.model.parentTid(orderedTids[0])
           : null,
-        inspections: InspectionView[] = pickerTarget
+        inspections: Array<InspectionView | null> = pickerTarget
           ? await Promise.all(
               orderedTids.map(
-                (tid: number): Promise<InspectionView> =>
+                (tid: number): Promise<InspectionView | null> =>
                   inspectPickerSelection(
                     pickerTarget,
                     tid,
@@ -271,7 +271,7 @@ export async function groupSelectedModelElements(deps: StructuralEditContext): P
           let parsedNumber: number = parseFloat(text ?? "");
           return Number.isFinite(parsedNumber) ? parsedNumber : 0;
         },
-        isOutOfFlow = (inspection?: InspectionView): boolean =>
+        isOutOfFlow = (inspection?: InspectionView | null): boolean =>
           !!inspection &&
           (inspection.computed.position === "absolute" ||
             inspection.computed.position === "fixed");
@@ -373,24 +373,24 @@ export async function groupSelectedModelElements(deps: StructuralEditContext): P
       if (isAllAbsolute) {
         minLeft = Math.min(
           ...inspections.map(
-            (inspection?: InspectionView): number => toNumber(inspection?.computed.left),
+            (inspection?: InspectionView | null): number => toNumber(inspection?.computed.left),
           ),
         );
         minTop = Math.min(
           ...inspections.map(
-            (inspection?: InspectionView): number => toNumber(inspection?.computed.top),
+            (inspection?: InspectionView | null): number => toNumber(inspection?.computed.top),
           ),
         );
         let maxRight = Math.max(
             ...inspections.map(
-              (inspection?: InspectionView): number =>
+              (inspection?: InspectionView | null): number =>
                 toNumber(inspection?.computed.left) +
                 toNumber(inspection?.computed.width),
             ),
           ),
           maxBottom = Math.max(
             ...inspections.map(
-              (inspection?: InspectionView): number =>
+              (inspection?: InspectionView | null): number =>
                 toNumber(inspection?.computed.top) +
                 toNumber(inspection?.computed.height),
             ),
@@ -738,7 +738,7 @@ interface FlipSelectionContext {
   selectElements(templateName: string, tids: number[]): unknown;
   applyModelStyleChanges(selection: SessionSelection | null, state: unknown): unknown;
   readonly selectionRef: Ref<SessionSelection | null>;
-  getPreviewFrame(): unknown;
+  getPreviewFrame(): PreviewTarget | null | undefined;
   cacheFeedbackLabel(label: string, key?: string): unknown;
 }
 
@@ -902,11 +902,11 @@ export async function wrapSelectionInAutoLayout(deps: StructuralEditContext, lay
           return;
         }
         let pickerTarget = deps.getPreviewFrame(),
-          inspections: InspectionView[] =
+          inspections: Array<InspectionView | null> =
             pickerTarget && hasSingleParent
               ? await Promise.all(
                   orderedTids.map(
-                    (tid: number): Promise<InspectionView> =>
+                    (tid: number): Promise<InspectionView | null> =>
                       inspectPickerSelection(
                         pickerTarget,
                         tid,
@@ -925,7 +925,7 @@ export async function wrapSelectionInAutoLayout(deps: StructuralEditContext, lay
           isAllAbsolute: boolean =
             hasAllInspections &&
             inspections.every(
-              (inspection: InspectionView): boolean =>
+              (inspection: InspectionView | null): unknown =>
                 inspection &&
                 (inspection.computed.position === "absolute" ||
                   inspection.computed.position === "fixed"),
@@ -933,12 +933,12 @@ export async function wrapSelectionInAutoLayout(deps: StructuralEditContext, lay
           direction: string = "column";
         if (hasAllInspections && isAllAbsolute) {
           let centerXs: number[] = inspections.map(
-              (inspection?: InspectionView): number =>
+              (inspection?: InspectionView | null): number =>
                 toNumber(inspection?.computed.left) +
                 toNumber(inspection?.computed.width) / 2,
             ),
             centerYs: number[] = inspections.map(
-              (inspection?: InspectionView): number =>
+              (inspection?: InspectionView | null): number =>
                 toNumber(inspection?.computed.top) +
                 toNumber(inspection?.computed.height) / 2,
             );
@@ -991,13 +991,13 @@ export async function wrapSelectionInAutoLayout(deps: StructuralEditContext, lay
         if (isAllAbsolute) {
           let minLeft = Math.min(
               ...inspections.map(
-                (inspection?: InspectionView): number =>
+                (inspection?: InspectionView | null): number =>
                   toNumber(inspection?.computed.left),
               ),
             ),
             minTop = Math.min(
               ...inspections.map(
-                (inspection?: InspectionView): number =>
+                (inspection?: InspectionView | null): number =>
                   toNumber(inspection?.computed.top),
               ),
             );

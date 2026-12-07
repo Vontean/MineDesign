@@ -4,7 +4,7 @@ import { relocateModelElementIds } from "../model/selection-relocation";
 import { relocateSelectionRef } from "../model/selection-relocation";
 import { setPickerSelection } from "../picker/bridge";
 import type { SessionSelection } from "../../contracts/canvas";
-import type { PreviewFrame, Ref } from "./selection-state";
+import type { PreviewTarget, Ref } from "./selection-state";
 import { verifyPickerSelection } from "../picker/bridge";
 
 /** 模板大纲节点：标签、tid 与子节点。 */
@@ -27,7 +27,7 @@ interface LiveDomSyncContext {
   readonly modelRef: Ref<{
     state(templateName?: string): { model: { outline(): readonly OutlineNode[] } } | null | undefined;
   }>;
-  readonly getPreviewFrame: () => PreviewFrame | null | undefined;
+  readonly getPreviewFrame: () => PreviewTarget | null | undefined;
   readonly liveDomCheckTimeoutRef: Ref<ReturnType<typeof setTimeout> | null>;
 }
 
@@ -69,11 +69,12 @@ export function scheduleLiveDomSyncCheck(deps: LiveDomSyncContext, templateName?
               recordParents(templateState.model.outline(), null);
               // 注入的 verifyPreviewStructure 实参是 (component, parents, order)；bridge 的形参名与类型有误，
               // 运行时第二个参数就是模板名；templateName 缺失时与原实现一样抛错。
+              // 断言只改声明：句柄类型复用 PreviewTarget，后两个参数按注入脚本的原始结构接收。
               let verification: SelectionVerification | null = await (verifyPickerSelection as (
-                frame: PreviewFrame,
+                frame: PreviewTarget,
                 component: string | number[],
-                parents: Record<number, number | null | undefined>,
-                order: Record<number, number[]>,
+                parents: unknown,
+                order: unknown,
               // 保持原实现：缺失时与原来一样抛错。
               ) => Promise<SelectionVerification | null>)(previewFrame, templateName!, parentByTid, childTidsByTid);
               if (!verification) return;
@@ -126,7 +127,7 @@ interface ModelReplacementContext {
   readonly selectionSequenceRef: Ref<number>;
   readonly advanceSelectionSequence: () => number;
   readonly pendingSelectionRef: Ref<{ readonly name?: string } | null>;
-  readonly getPreviewFrame: () => PreviewFrame | null | undefined;
+  readonly getPreviewFrame: () => PreviewTarget | null | undefined;
   readonly selectElementsRef: Ref<
     | ((templateName?: string, tids?: number[], tag?: string, instances?: number, select?: boolean) => unknown)
     | null

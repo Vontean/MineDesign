@@ -24,7 +24,7 @@ import { serializeCssTransform } from "../css/transforms";
 import { setModelElementRect } from "../svg/layout";
 import { setPickerSelection } from "../picker/bridge";
 import { setSvgLineEndpoints } from "../svg/layout";
-import type { Ref } from "./selection-state";
+import type { PreviewTarget, Ref } from "./selection-state";
 import type { SessionSelection } from "../../contracts/canvas";
 import type { SelectionModel } from "../selection/selection-model";
 
@@ -224,7 +224,7 @@ interface MoveStrokeEndpointInModelDependencies {
   settleMoveAndRecoverTemplate(): void;
   readonly selectionRef: Ref<SessionSelection | null>;
   readonly lastEditedTemplateRef: Ref<string | null>;
-  getPreviewFrame(): unknown;
+  getPreviewFrame(): PreviewTarget | null | undefined;
 }
 
 /** 拖动线条或箭头端点时（收到 strokeEndpoint 消息）运行：重新计算 SVG 线段端点、箭头和外框尺寸并写回模型，标脏后重新选中该图形。 */

@@ -4,7 +4,7 @@ import { setPickerSelection } from "../picker/bridge";
 import { uiMessage } from "@minedesign/contracts/ui-messages";
 import { validateAttributeEdit } from "../attribute-validation";
 import type { SessionSelection } from "../../contracts/canvas";
-import type { PreviewFrame, Ref } from "./selection-state";
+import type { PreviewFrame, PreviewTarget, Ref } from "./selection-state";
 
 /** 链接编辑读取的模板模型；只声明本模块用到的方法。 */
 interface LinkEditModel {
@@ -57,7 +57,7 @@ export interface LinkEditDependencies {
       ) => Promise<unknown>
     >;
     readonly typingQuietScheduler: LinkEditQuietScheduler;
-    readonly getPreviewFrame: () => PreviewFrame | null | undefined;
+    readonly getPreviewFrame: () => PreviewTarget | null | undefined;
     readonly previewFrameRef: Ref<PreviewFrame | null>;
   };
   readonly history: {

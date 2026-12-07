@@ -1,6 +1,6 @@
 import { DcTplAttribute } from "../html/authoring";
 import { pickerHover } from "../picker/bridge";
-import type { PreviewFrame, Ref } from "./selection-state";
+import type { PreviewTarget, Ref } from "./selection-state";
 
 /** 大纲操作用到的模板状态：撤销栈条目与编辑模型的子集。 */
 interface OutlineTemplateState {
@@ -22,7 +22,7 @@ interface OutlineTemplateState {
 export interface OutlineActionDependencies {
   readonly rootName: string;
   readonly modelRef: Ref<{ state(templateName: string): OutlineTemplateState | null | undefined }>;
-  readonly getPreviewFrame: () => PreviewFrame | null | undefined;
+  readonly getPreviewFrame: () => PreviewTarget | null | undefined;
   readonly consumePickerSelectionSync: () => boolean;
   readonly pushUndoEdit: (templateName: string, key: string, state: OutlineTemplateState) => unknown;
   readonly revokeUndoEdit: (state: OutlineTemplateState, didPushUndo: unknown, previousRedoEntries: unknown) => unknown;

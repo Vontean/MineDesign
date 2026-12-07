@@ -22,7 +22,7 @@ import type { ComponentTextOption } from "../components/text-edits";
 import type { PropMetadataMap } from "../components/props";
 import type { SessionSelection } from "../../contracts/canvas";
 import type { TypingQuietScheduler } from "./picker-messages";
-import type { PreviewFrame, Ref } from "./selection-state";
+import type { PreviewFrame, PreviewTarget, Ref } from "./selection-state";
 
 /** 脚本字面量 token；start/end 是原脚本中的范围，quote 是引号类型。 */
 interface ScriptLiteralToken {
@@ -127,7 +127,7 @@ export interface TextEditDependencies {
     readonly pendingTextTargetTidRef: Ref<number | null>;
     readonly didAdoptTextEditModelRef: Ref<boolean>;
     readonly typingQuietScheduler: TextEditQuietScheduler;
-    readonly getPreviewFrame: () => PreviewFrame | null | undefined;
+    readonly getPreviewFrame: () => PreviewTarget | null | undefined;
     readonly previewFrameRef: Ref<PreviewFrame | null>;
   };
   readonly history: {

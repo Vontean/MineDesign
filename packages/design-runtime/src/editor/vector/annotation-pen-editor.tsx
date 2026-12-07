@@ -1,9 +1,11 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../../ui-locale.ts';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type { ReactElement } from "react";
+import type { PenAnnotation } from "../../contracts/canvas";
+import type { Size } from "../../contracts/geometry";
+import type { VectorPath, VectorPathBounds } from "../../contracts/vector";
+import type { VectorPenPathState } from "../../contracts/vector-editor";
 import { reactForVectorPathEditor } from "../hooks/latest-callback";
 import { VectorPathEditor } from "./path-editor";
 import { parseVectorPath, serializeVectorPathBounds } from "./path-parsing";
@@ -14,16 +16,25 @@ const VectorAnnotationPenEditorOverflowTouchActionConfig = {
   get touchAction() { return uiMessage("inspector.annotationPenEditor.none"); },
 };
 const VectorAnnotationPenEditorConstant = 1.25;
-const annotationVectorKey: Dynamic = (bounds?: Dynamic) =>
+/** 标注钢笔编辑：把笔画路径显示为可编辑锚点。 */
+export interface AnnotationPenEditorProps {
+  spec: PenAnnotation;
+  ext: Size;
+  scale: number;
+  onChange: (bounds: VectorPathBounds, isFinal: boolean) => void;
+  onGesture: (kind: string, isActive: boolean) => void;
+  armWindowGestureEnd: (kind: string) => void;
+}
+const annotationVectorKey = (bounds: VectorPathBounds): string =>
   [bounds.x, bounds.y, bounds.w, bounds.h].join(",") + "|" + bounds.d;
 function simplifyVectorPath(
-  pathData?: Dynamic,
-  transform?: Dynamic,
-  maxPathLength?: Dynamic,
-): Dynamic {
+  pathData: string,
+  transform: { ox: number; oy: number; sx: number; sy: number },
+  maxPathLength: number,
+): VectorPath {
   let scaleFactor =
       Math.max(Math.abs(transform.sx), Math.abs(transform.sy)) || 1,
-    simplifiedPath: Dynamic = parseVectorPath(
+    simplifiedPath: VectorPath = parseVectorPath(
       pathData,
       transform,
       VectorAnnotationPenEditorConstant * scaleFactor,
@@ -46,12 +57,12 @@ function AnnotationPenEditor({
   onChange: onChange,
   onGesture: onGesture,
   armWindowGestureEnd: armWindowGestureEnd,
-}: Dynamic) {
+}: AnnotationPenEditorProps): ReactElement {
   useUiLocale();
-  let sourceKey: Dynamic = annotationVectorKey(spec),
-    [pathState, setPathState]: Dynamic = (0,
+  let sourceKey: string = annotationVectorKey(spec),
+    [pathState, setPathState]: [VectorPenPathState, (next: VectorPenPathState | ((previous: VectorPenPathState) => VectorPenPathState)) => void] = (0,
     reactForVectorPathEditor.useState)(
-      (): Dynamic => ({
+      (): VectorPenPathState => ({
         source: sourceKey,
         path: annotationVectorPath(spec, extension),
       }),
@@ -61,27 +72,27 @@ function AnnotationPenEditor({
       source: sourceKey,
       path: annotationVectorPath(spec, extension),
     });
-  let gestureRef: Dynamic = (0, reactForVectorPathEditor.useRef)(null),
-    callback: Dynamic = (bounds?: Dynamic): Dynamic => ({
+  let gestureRef: { current: VectorPathBounds | null } = (0, reactForVectorPathEditor.useRef)(null),
+    callback = (bounds: VectorPathBounds): VectorPathBounds => ({
       x: bounds.x,
       y: bounds.y,
       w: Math.max(MIN_SHAPE_DIMENSION, bounds.w),
       h: Math.max(MIN_SHAPE_DIMENSION, bounds.h),
       d: bounds.d,
     }),
-    commitPath: Dynamic = (
-      bounds?: Dynamic,
-      path?: string,
-      isFinal?: boolean,
-    ) => {
+    commitPath = (
+      bounds: VectorPathBounds,
+      path: VectorPath,
+      isFinal: boolean,
+    ): void => {
       setPathState({
         source: annotationVectorKey(bounds),
         path: path,
       });
       onChange(bounds, isFinal);
     },
-    restoreOriginal = () => {
-      let currentBounds: Dynamic = gestureRef.current ?? {
+    restoreOriginal = (): void => {
+      let currentBounds: VectorPathBounds = gestureRef.current ?? {
         x: spec.x,
         y: spec.y,
         w: spec.w,
@@ -94,11 +105,11 @@ function AnnotationPenEditor({
       });
       onChange(currentBounds, false);
     },
-    serializeCandidate: Dynamic = (
-      path?: string,
+    serializeCandidate = (
+      path: VectorPath,
       includeCommands = false,
-    ): Dynamic => {
-      let serializedBounds: Dynamic = serializeVectorPathBounds(
+    ): VectorPathBounds | null => {
+      let serializedBounds: VectorPathBounds | null = serializeVectorPathBounds(
         path,
         1,
         !includeCommands,
@@ -123,7 +134,7 @@ function AnnotationPenEditor({
         x: spec.x,
         y: spec.y,
       }}
-      onGesture={(gestureBounds?: Dynamic) => {
+      onGesture={(gestureBounds: boolean) => {
         gestureRef.current = gestureBounds
           ? {
               x: spec.x,
@@ -136,18 +147,18 @@ function AnnotationPenEditor({
         onGesture("ann-anchor", gestureBounds);
         gestureBounds && armWindowGestureEnd("ann-anchor");
       }}
-      onLive={(liveBounds?: Dynamic) => {
-        let liveSerializedBounds: Dynamic = serializeCandidate(liveBounds);
+      onLive={(liveBounds: VectorPath) => {
+        let liveSerializedBounds: VectorPathBounds | null = serializeCandidate(liveBounds);
         liveSerializedBounds && commitPath(callback(liveSerializedBounds), liveBounds, false);
       }}
       onCommit={(
-        committedBounds?: Dynamic,
-        committedPath?: Dynamic,
-        isFinal?: Dynamic,
+        committedBounds: VectorPath,
+        committedPath: VectorPath,
+        isFinal?: boolean,
       ) => {
-        let committedSerializedBounds: Dynamic = serializeCandidate(committedPath, isFinal);
+        let committedSerializedBounds: VectorPathBounds | null = serializeCandidate(committedPath, isFinal);
         if (!committedSerializedBounds) return restoreOriginal();
-        let normalizedBounds: Dynamic = callback(committedSerializedBounds);
+        let normalizedBounds: VectorPathBounds = callback(committedSerializedBounds);
         commitPath(
           normalizedBounds,
           annotationVectorPath(normalizedBounds, annotationPenViewBox(normalizedBounds)),
@@ -158,8 +169,8 @@ function AnnotationPenEditor({
     />
   );
 }
-function annotationPenViewBox(pathBounds?: Dynamic) {
-  let value: Dynamic = (pathBounds.d.match(/\d+(?:\.\d+)?/g) ?? []).map(Number),
+function annotationPenViewBox(pathBounds: VectorPathBounds): Size {
+  let value: number[] = (pathBounds.d.match(/\d+(?:\.\d+)?/g) ?? []).map(Number),
     [items, maxHeight] = [1, 1];
   for (let index = 0; index + 1 < value.length; index += 2)
     [items, maxHeight] = [
@@ -171,7 +182,7 @@ function annotationPenViewBox(pathBounds?: Dynamic) {
     h: maxHeight,
   };
 }
-function annotationVectorPath(bounds?: Dynamic, viewBox?: Dynamic): Dynamic {
+function annotationVectorPath(bounds: VectorPathBounds, viewBox: Size): VectorPath {
   return simplifyVectorPath(
     bounds.d,
     {

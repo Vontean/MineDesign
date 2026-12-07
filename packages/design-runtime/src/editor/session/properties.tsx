@@ -35,7 +35,8 @@ import type { AppearanceEdit, AppearanceRow, VisibleInspectorProperties } from "
 import type { CssEffectRow } from "../properties/css-effects";
 import type { PropertyActionItem } from "../properties/primitives";
 import type { SessionSelection } from "../../contracts/canvas";
-import type { Ref } from "./selection-state";
+import type { PreviewTarget, Ref } from "./selection-state";
+import type { TypographySessionModel } from "../typography/session-model";
 import { uiMessage } from "@minedesign/contracts/ui-messages";
 
 type InspectorSectionRow = CssEffectRow & {
@@ -72,10 +73,6 @@ interface InspectorTemplateStateView {
   };
 }
 
-interface SelectionTypographyView {
-  readonly matchedName?: string | null;
-}
-
 interface TextListStateView {
   readonly value: string;
   readonly mixed: boolean;
@@ -103,7 +100,7 @@ interface InspectorSectionContext {
     readonly installGen: unknown;
     readonly nonDcFile: boolean;
     readonly readOnly: boolean;
-    readonly getPreviewFrame: () => unknown;
+    readonly getPreviewFrame: () => PreviewTarget | null | undefined;
     readonly previewFrameRef: Ref<HTMLIFrameElement | null>;
   };
   readonly selection: {
@@ -117,7 +114,7 @@ interface InspectorSectionContext {
     readonly isExternalTemplateSelection: boolean;
     readonly isLoopDrivenSelection: boolean;
     readonly inspectedSelection: InspectedSelectionView | null;
-    readonly selectionTypography: SelectionTypographyView | null;
+    readonly selectionTypography: TypographySessionModel | null;
     readonly isComponentSelection: boolean;
     readonly pendingTextState: unknown;
     readonly computedSelectionStyle: Record<string, string>;

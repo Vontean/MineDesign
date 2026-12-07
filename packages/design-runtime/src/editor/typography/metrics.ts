@@ -6,32 +6,74 @@ import { parseStyleDeclarations } from "../css/declarations";
 import { InspectorComputedDataPattern, normalizeInspectorComputedData } from "../inspector/computed-data";
 import { displayFontFamily } from "./font-family";
 
-const TypographyMetricsSansSerifMonoConfig: Dynamic = {
+/** 字族：名称、字体栈与回退类别（sans/serif/mono，取设计系统给出的键）。 */
+export interface TypographyFamily {
+  name: string;
+  stack: string;
+  generic: string;
+}
+/** 设计系统里的文字样式（度量字段由设计系统解析产生）。 */
+export interface TypographyStyle {
+  name?: string;
+  fontSize: number;
+  lineHeight: number;
+  letterSpacing: number;
+  fontWeight: number;
+  italic: boolean;
+  family?: TypographyFamily;
+}
+/** 从选区读出的度量：缺省项表示未能从计算样式或声明里确定。 */
+export interface TypographyMetricsSnapshot {
+  size?: number;
+  weight?: number;
+  italic?: boolean;
+  leading?: number;
+  tracking?: number;
+  face: string;
+}
+/** 计算样式回落值：面板读取到的字符串，或画布侧已解析的渲染值。 */
+export interface TypographyFallbackMetrics {
+  fontSize?: string | null;
+  fontWeight?: string | number | null;
+  fontStyle?: string | null;
+  lineHeight?: string | null;
+  letterSpacing?: string | null;
+  fontFamily?: string | null;
+  rendered?: {
+    fontSizePx?: string | null;
+    fontWeight?: string | number | null;
+    fontStyle?: string | null;
+    lineHeight?: string | null;
+    letterSpacing?: string | null;
+    fontFamily?: string | null;
+  };
+}
+const TypographyMetricsSansSerifMonoConfig: Record<string, string> = {
   sans: "sans-serif",
   serif: "serif",
   mono: "monospace",
 };
-const TypographyMetricsMin: Dynamic = (
-  numberValue?: Dynamic,
-  minimum?: Dynamic,
-  maximum?: Dynamic,
-) => Math.min(maximum, Math.max(minimum, numberValue));
-const TypographyMetricsHandler: Dynamic = (metrics?: Dynamic): Dynamic =>
+const TypographyMetricsMin = (
+  numberValue: number,
+  minimum: number,
+  maximum: number,
+): number => Math.min(maximum, Math.max(minimum, numberValue));
+const TypographyMetricsHandler = (metrics: number): number =>
   TypographyMetricsMin(Math.round(metrics / 100) * 100, 100, 900);
-const roundToHundredths: Dynamic = (numberValue?: Dynamic) =>
+const roundToHundredths = (numberValue: number): number =>
   Math.round(numberValue * 100) / 100;
-const TypographyMetricsFontSize: Dynamic = (metrics?: Dynamic): Dynamic =>
+const TypographyMetricsFontSize = (metrics: TypographyStyle): number =>
   roundToHundredths(TypographyMetricsMin(metrics.fontSize, 1, 9999));
-const TypographyMetricsLineHeight: Dynamic = (metrics?: Dynamic): Dynamic =>
+const TypographyMetricsLineHeight = (metrics: TypographyStyle): number =>
   roundToHundredths(
     TypographyMetricsMin(metrics.lineHeight, 0.1, 99),
   );
-const TypographyMetricsLetterSpacing: Dynamic = (metrics?: Dynamic): Dynamic =>
+const TypographyMetricsLetterSpacing = (metrics: TypographyStyle): number =>
   roundToHundredths(
     TypographyMetricsMin(metrics.letterSpacing, -999, 999),
   );
-function typographyStyleEdits(style?: Dynamic) {
-  let items = [
+function typographyStyleEdits(style: TypographyStyle): [string, string][] {
+  let items: [string, string][] = [
       ["font-size", String(TypographyMetricsFontSize(style)) + "px"],
       ["line-height", String(TypographyMetricsLineHeight(style))],
       ["font-weight", String(TypographyMetricsHandler(style.fontWeight))],
@@ -41,15 +83,15 @@ function typographyStyleEdits(style?: Dynamic) {
       ],
       ["font-style", style.italic ? "italic" : "normal"],
     ],
-    value: Dynamic = normalizeTypographyFamily(style.family);
+    value = normalizeTypographyFamily(style.family);
   value !== undefined && items.push(["font-family", value]);
   return items;
 }
-function normalizeTypographyFamily(fontValue?: Dynamic): Dynamic {
+function normalizeTypographyFamily(fontValue?: TypographyFamily): string | undefined {
   if (fontValue === undefined) return;
-  let callback: Dynamic = (familyList?: Dynamic) => {
-      let quote: Dynamic = null;
-      for (let familyPart of familyList as Dynamic)
+  let callback = (familyList: string) => {
+      let quote: string | null = null;
+      for (let familyPart of familyList)
         quote =
           quote === null
             ? familyPart === '"' || familyPart === "'"
@@ -60,7 +102,7 @@ function normalizeTypographyFamily(fontValue?: Dynamic): Dynamic {
               : quote;
       return quote === null;
     },
-    isUsableFamily: Dynamic = (familyName?: Dynamic): Dynamic =>
+    isUsableFamily = (familyName: string): boolean =>
       InspectorComputedDataPattern.test(familyName) &&
       callback(familyName) &&
       (typeof CSS === "undefined" ||
@@ -76,10 +118,18 @@ function normalizeTypographyFamily(fontValue?: Dynamic): Dynamic {
     ? value
     : TypographyMetricsSansSerifMonoConfig[fontValue.generic];
 }
+/** 设计系统里的文字样式行（由 designSystemTypographyOptions 生成）。 */
+export interface TypographySystemRow {
+  id: string;
+  style: TypographyStyle;
+  group?: string;
+  subgroup?: string;
+  subtitle?: string;
+}
 function matchedDesignSystemTextStyle(
-  styles?: Dynamic,
-  fallback?: Dynamic,
-): Dynamic {
+  styles: unknown[],
+  fallback: TypographyMetricsSnapshot,
+): TypographySystemRow | undefined {
   let {
     size: value,
     weight: weight,
@@ -87,7 +137,7 @@ function matchedDesignSystemTextStyle(
     leading: leading,
     tracking: tracking,
     face: face,
-  }: Dynamic = fallback;
+  } = fallback;
   if (
     value === undefined ||
     weight === undefined ||
@@ -96,19 +146,20 @@ function matchedDesignSystemTextStyle(
     tracking === undefined
   )
     return;
-  let callback: Dynamic = (
-      candidate?: Dynamic,
-      target?: Dynamic,
-      referenceValue?: Dynamic,
-      tolerance?: Dynamic,
+  let callback = (
+      candidate: number,
+      target: number,
+      referenceValue: number,
+      tolerance: number,
     ) =>
       roundToHundredths(referenceValue) === target
         ? 0
         : Math.abs(candidate - referenceValue) / tolerance,
-    bestStyle: Dynamic,
+    bestStyle: TypographySystemRow | undefined,
     bestDistance = 1 / 0;
-  for (let styleCandidate of styles as Dynamic) {
-    let style: Dynamic = styleCandidate.style;
+  // 行由 designSystemTypographyOptions 生成，形状固定为 { id, style }。
+  for (let styleCandidate of styles as TypographySystemRow[]) {
+    let style = styleCandidate.style;
     if (
       TypographyMetricsHandler(style.fontWeight) !==
         TypographyMetricsHandler(weight) ||
@@ -119,7 +170,7 @@ function matchedDesignSystemTextStyle(
         ).toLowerCase() !== face)
     )
       continue;
-    let items: Dynamic = [
+    let items = [
       callback(style.fontSize, TypographyMetricsFontSize(style), value, 0.05),
       callback(
         style.lineHeight,
@@ -134,32 +185,36 @@ function matchedDesignSystemTextStyle(
         0.05,
       ),
     ];
-    if (items.some((distanceValue?: Dynamic) => distanceValue > 1 + 1e-9))
+    if (items.some((distanceValue: number) => distanceValue > 1 + 1e-9))
       continue;
-    let distance: Dynamic = items[0] + items[1] + items[2];
+    let distance = items[0] + items[1] + items[2];
     distance < bestDistance && ((bestStyle = styleCandidate), (bestDistance = distance));
   }
   return bestStyle;
 }
-function readTypographyMetrics(readStyle?: Dynamic, fallbackMetrics?: Dynamic): Dynamic {
-  let callback: Dynamic = (cssValue?: Dynamic) => {
+function readTypographyMetrics(
+  readStyle: (property: string) => string | undefined,
+  fallbackMetrics: TypographyFallbackMetrics,
+): TypographyMetricsSnapshot {
+  let callback = (cssValue?: string | null): number | undefined => {
       let pixels =
         cssValue == null ? null : /^\s*(-?\d+(?:\.\d+)?)px\s*$/.exec(cssValue);
       return pixels ? parseFloat(pixels[1]) : undefined;
     },
-    readUnitless: Dynamic = (cssValue?: Dynamic) => {
+    readUnitless = (cssValue?: string | null) => {
       let unitless =
         cssValue == null ? null : /^\s*(\d+(?:\.\d+)?)\s*$/.exec(cssValue);
       return unitless ? parseFloat(unitless[1]) : undefined;
     },
-    readWeight: Dynamic = (weightText?: Dynamic) => {
+    // 计算样式里 font-weight 既可能是关键字，也可能是数字字符串；运行时由 Number.parseFloat 统一解析。
+    readWeight = (weightText?: Dynamic): number | undefined => {
       if (weightText == null) return;
       if (weightText === "bold") return 700;
       if (weightText === "normal") return 400;
       let numericWeight = Number.parseFloat(weightText);
       return Number.isFinite(numericWeight) ? numericWeight : undefined;
     },
-    value: Dynamic = readStyle("font-style") ?? fallbackMetrics.fontStyle ?? "normal";
+    value = readStyle("font-style") ?? fallbackMetrics.fontStyle ?? "normal";
   return {
     size: callback(readStyle("font-size")) ?? callback(fallbackMetrics.fontSize),
     weight: readWeight(readStyle("font-weight") ?? fallbackMetrics.fontWeight),
@@ -174,30 +229,30 @@ function readTypographyMetrics(readStyle?: Dynamic, fallbackMetrics?: Dynamic): 
   };
 }
 function authoredTypographyMetrics(
-  tagName?: Dynamic,
-  styleText?: Dynamic,
-  computedMetrics?: Dynamic,
-): Dynamic {
-  let entries = new Map(
+  tagName: string,
+  styleText: string,
+  computedMetrics?: Record<string, string | undefined>,
+): TypographyMetricsSnapshot {
+  let entries: Map<string, string> = new Map(
       parseStyleDeclarations(styleText).map(
-        (declaration?: Dynamic): Dynamic => [declaration.prop, declaration.value],
+        (declaration: { prop: string; value: string }): [string, string] => [declaration.prop, declaration.value],
       ),
     ),
-    value: Dynamic = normalizeInspectorComputedData("text", {
+    value = normalizeInspectorComputedData("text", {
       tag: tagName,
       computed: computedMetrics,
     });
   return readTypographyMetrics(
-    (property?: Dynamic) => entries.get(property),
+    (property: string) => entries.get(property),
     value,
   );
 }
 function resolvedTypographyMetrics(
-  declarations?: Dynamic,
-  fallbackMetrics?: Dynamic,
-): Dynamic {
+  declarations: { get(property: string): string | undefined },
+  fallbackMetrics?: TypographyFallbackMetrics,
+): TypographyMetricsSnapshot {
   return readTypographyMetrics(
-    (property?: Dynamic): Dynamic =>
+    (property: string): string | undefined =>
       declarations.get(property) ??
       (property === "font-size"
         ? fallbackMetrics?.fontSize

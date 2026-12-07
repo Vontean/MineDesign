@@ -1,12 +1,11 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type * as ReactTypes from "react";
 import { load_react_jsx_runtime } from "../../dependencies";
 import { formatCssNumber, parseCssNumber, roundCssNumber } from "../css/values";
 import { inheritedFieldForEdit, inheritedFieldsDescription, inheritedFieldsDisabledReason, PropertiesInheritedFieldMixed } from "../properties/inherited-field";
+import type { CssNumberRowState } from "../properties/css-number-row";
 import { useStyleCommitScrub } from "../properties/live-scrub";
 import { NumericInput } from "../properties/numeric-input";
 import { PropertyRow } from "../properties/row";
@@ -14,33 +13,58 @@ import { PropertyOptionIcon } from "../properties/tool-options";
 import { LineHeightValue } from "../properties/tooltip";
 import { toModuleNamespace } from "../../module-helpers";
 
-var jsxTypographySpacing: Dynamic;
-var INHERITED_SPACING_FIELD_MIXED: Dynamic;
+/** 一次数值改动：属性名与新值（null 表示清空）。 */
+export interface SpacingCommit {
+  prop: string;
+  value: string | null;
+}
+/** 解析后的 CSS 数值与单位。 */
+interface ParsedCssNumber {
+  value: number;
+  unit: string;
+}
+/** 字段当前值：原文、已解析数值与回落值。 */
+interface SpacingValue {
+  v: string;
+  n: ParsedCssNumber | null;
+  fb: ParsedCssNumber | null;
+}
+/** 行高/字距两行的入参。 */
+export interface PropertyTextSpacingProps {
+  lh: CssNumberRowState;
+  ls: CssNumberRowState;
+  renderRows(rows: readonly object[]): ReactTypes.ReactNode;
+  onCommitMany(commits: SpacingCommit[]): void;
+}
+
+var jsxTypographySpacing: typeof import("react/jsx-runtime");
+var INHERITED_SPACING_FIELD_MIXED: typeof PropertiesInheritedFieldMixed;
 function PropertyTextSpacing({
   lh: lh,
   ls: ls,
   renderRows: renderRows,
   onCommitMany: onCommitMany,
-}: Dynamic): Dynamic {
+}: PropertyTextSpacingProps): ReactTypes.ReactNode {
   useUiLocale();
-  let value: Dynamic = useStyleCommitScrub(
-      (commitValues?: Dynamic): Dynamic => onCommitMany(commitValues),
+  let value = useStyleCommitScrub(
+      (commitValues: SpacingCommit[]): void => onCommitMany(commitValues),
     ),
-    disabledReason: Dynamic = inheritedFieldsDisabledReason(lh, ls),
-    description: Dynamic = inheritedFieldsDescription(lh, ls),
-    lineHeightField: Dynamic = inheritedFieldForEdit(lh),
-    letterSpacingField: Dynamic = inheritedFieldForEdit(ls),
-    callback: Dynamic = (field?: Dynamic): Dynamic => {
-      let trimmedValue: Dynamic = (field.mixed ? "" : (field.value ?? "")).trim();
+    disabledReason: string | undefined = inheritedFieldsDisabledReason(lh, ls),
+    description: string | undefined = inheritedFieldsDescription(lh, ls),
+    // 传进来的就是行状态；inheritedFieldForEdit 原样返回（或返回其展开副本），调用方保证 lh/ls 存在。
+    lineHeightField: CssNumberRowState = inheritedFieldForEdit(lh) as CssNumberRowState,
+    letterSpacingField: CssNumberRowState = inheritedFieldForEdit(ls) as CssNumberRowState,
+    callback = (field: CssNumberRowState): SpacingValue => {
+      let trimmedValue = (field.mixed ? "" : (field.value ?? "")).trim();
       return {
         v: trimmedValue,
         n: parseCssNumber(trimmedValue),
         fb: parseCssNumber(field.fallback ?? ""),
       };
     },
-    lineHeightValue: Dynamic = callback(lineHeightField),
-    letterSpacingValue: Dynamic = callback(letterSpacingField),
-    isValidParsedValue: Dynamic = (parsedValue?: Dynamic, field?: Dynamic): Dynamic =>
+    lineHeightValue: SpacingValue = callback(lineHeightField),
+    letterSpacingValue: SpacingValue = callback(letterSpacingField),
+    isValidParsedValue = (parsedValue: SpacingValue, field: CssNumberRowState): boolean =>
       field.mixed || !parsedValue.v || parsedValue.n != null;
   if (!isValidParsedValue(lineHeightValue, lineHeightField) || !isValidParsedValue(letterSpacingValue, letterSpacingField))
     return (
@@ -48,52 +72,52 @@ function PropertyTextSpacing({
         {renderRows([lh, ls])}
       </jsxTypographySpacing.Fragment>
     );
-  let resolveUnit: Dynamic = (parsedValue?: Dynamic, fallbackUnit?: Dynamic): Dynamic =>
+  let resolveUnit = (parsedValue: SpacingValue, fallbackUnit: string): string =>
       parsedValue.n
         ? parsedValue.n.unit || fallbackUnit
         : fallbackUnit === ""
           ? ""
           : parsedValue.fb?.unit || fallbackUnit,
-    formatFallbackValue: Dynamic = (
-      property?: Dynamic,
-      unit?: Dynamic,
-      field?: Dynamic,
-    ): Dynamic =>
+    formatFallbackValue = (
+      property: SpacingValue,
+      unit: string,
+      field: CssNumberRowState,
+    ): string =>
       property.fb
         ? formatCssNumber(
             roundCssNumber(property.fb.value, property.fb.unit),
             property.fb.unit === resolveUnit(property, unit) ? "" : property.fb.unit,
           )
         : field.fallback || "",
-    getEmptyStep: Dynamic = (
-      property?: Dynamic,
-      unit?: Dynamic,
-      field?: Dynamic,
-    ): Dynamic =>
+    getEmptyStep = (
+      property: SpacingValue,
+      unit: string,
+      field: CssNumberRowState,
+    ): number | null =>
       field.mixed
         ? null
         : property.fb && property.fb.unit === resolveUnit(property, unit)
           ? property.fb.value
           : (field.spec?.scrubFrom ?? (unit === "" ? 1.2 : 0)),
-    getStepSize: Dynamic = (
-      property?: Dynamic,
-      parsedValue?: Dynamic,
-      unit?: Dynamic,
-    ): Dynamic => {
-      let resolvedUnit: Dynamic = resolveUnit(parsedValue, unit);
+    getStepSize = (
+      property: CssNumberRowState,
+      parsedValue: SpacingValue,
+      unit: string,
+    ): number => {
+      let resolvedUnit = resolveUnit(parsedValue, unit);
       return resolvedUnit === (property.spec?.unit ?? unit)
         ? (property.spec?.step ?? 1)
         : /^(em|rem|ch|ex|lh|rlh)$/.test(resolvedUnit)
           ? 0.1
           : 1;
     },
-    renderNumericField: Dynamic = (
-      property?: Dynamic,
-      parsedValue?: Dynamic,
-      prefixIcon?: Dynamic,
-      ariaLabel?: Dynamic,
-      unit?: Dynamic,
-    ): Dynamic => (
+    renderNumericField = (
+      property: CssNumberRowState,
+      parsedValue: SpacingValue,
+      prefixIcon: ReactTypes.ReactNode,
+      ariaLabel: string,
+      unit: string,
+    ): ReactTypes.JSX.Element => (
       <NumericInput
         aria-label={ariaLabel}
         title={ariaLabel}
@@ -119,7 +143,7 @@ function PropertyTextSpacing({
         unitScrubs={false}
         steppers={false}
         disabled={property.disabled}
-        onValue={(nextValue?: Dynamic): Dynamic =>
+        onValue={(nextValue?: number): void =>
           onCommitMany([
             {
               prop: property.prop,
@@ -133,7 +157,7 @@ function PropertyTextSpacing({
             },
           ])
         }
-        onScrub={(scrubbedValue?: Dynamic): Dynamic =>
+        onScrub={(scrubbedValue?: number): void =>
           value.onScrub([
             {
               prop: property.prop,
@@ -147,7 +171,7 @@ function PropertyTextSpacing({
         onScrubEnd={value.onScrubEnd}
       />
     ),
-    hasMixedValue: Dynamic =
+    hasMixedValue: boolean =
       INHERITED_SPACING_FIELD_MIXED(lineHeightField) ||
       INHERITED_SPACING_FIELD_MIXED(letterSpacingField);
   return (
@@ -161,7 +185,7 @@ function PropertyTextSpacing({
       description={description}
       onReset={
         hasMixedValue
-          ? (): Dynamic =>
+          ? (): void =>
               onCommitMany([
                 {
                   prop: lineHeightField.prop,
@@ -174,7 +198,7 @@ function PropertyTextSpacing({
               ])
           : undefined
       }
-      onPress={(element: Element): Dynamic =>
+      onPress={(element: Element): void =>
         element.querySelector("input")?.focus()
       }
     >
