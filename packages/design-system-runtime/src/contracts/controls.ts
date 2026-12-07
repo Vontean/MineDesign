@@ -42,8 +42,7 @@ export interface ButtonGroupState {
 export type ButtonElement = HTMLButtonElement | HTMLAnchorElement;
 export interface ButtonProps
   extends Omit<React.HTMLAttributes<ButtonElement>, "style"> {
-  /** "outline" 是既有调用仍在传的旧变体；共享 cds Button 尚未实现它（见缺陷清单）。 */
-  variant?: ButtonVariant | "outline";
+  variant?: ButtonVariant;
   size?: ControlSize;
   icon?: React.ReactNode;
   iconOnly?: boolean;
