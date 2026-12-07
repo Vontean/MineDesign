@@ -1,5 +1,4 @@
 /** Restored application module; prepare first, initialize in original order. */
-import { type Dynamic } from "../../runtime-types";
 import type {
   CssTransformInput,
   CssTransformState,
@@ -16,8 +15,7 @@ const CssTransformsTranslateTranslatexTranslateyConfig: Record<string, string[]>
   scalex: ["sx"],
   scaley: ["sy"],
 };
-// 返回类型留待 layout-section 按字符串轴取值后改为 CssTransformState | null。
-function parseCssTransform(transform?: string): Dynamic {
+function parseCssTransform(transform?: string): CssTransformState | null {
   let trimmed = (transform ?? "").trim(),
     state: CssTransformState = {
       x: {

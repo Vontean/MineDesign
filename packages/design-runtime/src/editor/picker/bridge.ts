@@ -129,8 +129,7 @@ function resizePickerSelection(webContents: PreviewHandle, resizeOptions?: unkno
   );
 }
 function pickerGesturePhase(
-  // 调用方 artboard-pointer-gestures.ts 传入了可能为 null 的预览句柄（见汇报）；无法与 PreviewHandle 同时成立，此参数暂不标注具体类型。
-  webContents: Dynamic,
+  webContents: PreviewHandle | null,
   source: PickerGestureSource,
 ): void {
   let callback = (numericValue?: number): string =>
@@ -158,7 +157,8 @@ function pickerGesturePhase(
             : "false",
     methodName: string =
       source.kind + source.phase[0].toUpperCase() + source.phase.slice(1);
-  webContents.executeJavaScriptUnchecked(
+  // 保持原实现：句柄缺失时与原来一样抛错。
+  webContents!.executeJavaScriptUnchecked(
     `window.__dcEditorPicker && window.__dcEditorPicker.${methodName} && window.__dcEditorPicker.${methodName}(${value})`,
   );
 }
@@ -853,8 +853,7 @@ function repaintPickerSelection(webContents: PreviewHandle): void {
   );
 }
 function setPickerSelection(
-  // 调用方 link-edit.ts、property-edits.ts、text-edit.tsx 把 getPreviewFrame 的 HTMLIFrameElement 标注传进来（见汇报）；无法与 PreviewHandle 同时成立，此参数暂不标注具体类型。
-  webContents: Dynamic,
+  webContents: PreviewHandle,
   tids?: number[] | null,
   rootName?: string | null,
   anchorTid?: number | string | null,
@@ -980,9 +979,9 @@ async function getPickerFirstTextFont(webContents: PreviewHandle): Promise<unkno
 }
 function startPickerTextEdit(
   webContents: PreviewHandle,
-  // 调用方 artboard-picker-selection.ts 按 (name, tid) 顺序传入（见汇报）；无法与 number/string 同时成立，此参数暂不标注具体类型。
-  tid: Dynamic,
-  rootName: Dynamic,
+  // 调用方 artboard-picker-selection.ts 按 (name, tid) 顺序传入（见汇报）；这里按两个调用点的实际值标注。
+  tid: number | string,
+  rootName: string | number,
   mode: string = "all",
 ): void {
   webContents.executeJavaScriptUnchecked(
@@ -1004,11 +1003,11 @@ function startPickerInsertedTextEdit(
   tid?: number,
   rootName?: string | null,
   typedText?: unknown,
-  // 调用方可能省略 untilTimestamp，而函数体直接 Math.round 它；无法与 number 同时成立，此参数暂不标注具体类型。
-  untilTimestamp?: Dynamic,
+  untilTimestamp?: number,
 ): void {
+  // 保持原实现：可能省略，缺失时与原来一样得到 NaN。
   webContents.executeJavaScriptUnchecked(
-    `window.__dcEditorPicker && window.__dcEditorPicker.startInsertedTextEdit && window.__dcEditorPicker.startInsertedTextEdit(${JSON.stringify(tid)},${JSON.stringify(rootName)},${JSON.stringify(typedText)},${String(Math.round(untilTimestamp))})`,
+    `window.__dcEditorPicker && window.__dcEditorPicker.startInsertedTextEdit && window.__dcEditorPicker.startInsertedTextEdit(${JSON.stringify(tid)},${JSON.stringify(rootName)},${JSON.stringify(typedText)},${String(Math.round(untilTimestamp!))})`,
   );
 }
 function pickerHeldTextKey(webContents: PreviewHandle, key?: unknown): void {
@@ -1058,8 +1057,7 @@ function dropPickerLeftCopy(webContents: PreviewHandle): void {
   );
 }
 function cancelPickerLinkEdit(
-  // 调用方 link-edit.ts 把 getPreviewFrame 的 HTMLIFrameElement 标注传进来（见汇报）；无法与 PreviewHandle 同时成立，此参数暂不标注具体类型。
-  webContents: Dynamic,
+  webContents: PreviewHandle,
 ): void {
   webContents.executeJavaScriptUnchecked(
     "window.__dcEditorPicker && window.__dcEditorPicker.cancelLinkEdit && window.__dcEditorPicker.cancelLinkEdit()",

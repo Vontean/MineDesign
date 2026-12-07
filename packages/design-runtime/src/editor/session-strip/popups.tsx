@@ -539,7 +539,7 @@ function CustomTypographyEditor({ c: c }: { c: CustomTypographyView }) {
           items={includeCurrentFontVariant(c.face.faces, c.face)}
           value={fontVariantKey(c.face.weight, c.face.italic)}
           onOpenChange={c.face.onOpenChange}
-          onChange={(variantKey?) => {
+          onChange={(variantKey: string) => {
             let variant = parseFontVariantKey(variantKey);
             variant !== undefined &&
               c.face.onChange(variant.weight, variant.italic);

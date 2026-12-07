@@ -106,7 +106,7 @@ function getElementInspector(
         return {
           value: rawValue,
         };
-      let resolvedValue: string = replaceCssVariables(
+      let resolvedValue: string | null = replaceCssVariables(
         rawValue,
         element.varValues ?? {},
       );

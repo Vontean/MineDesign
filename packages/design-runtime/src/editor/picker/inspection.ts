@@ -78,8 +78,7 @@ function sameStringSet(
   );
 }
 async function getPickerFontFaces(
-  // 调用方 session.tsx 把该句柄标成 HTMLIFrameElement（见汇报）；无法与 PreviewHandle 同时成立，暂保留动态类型。
-  webContents: Dynamic,
+  webContents: PreviewHandle,
 ): Promise<PickerFontFace[] | null> {
   try {
     // 注入脚本固定返回 { family, weight, style } 数组。

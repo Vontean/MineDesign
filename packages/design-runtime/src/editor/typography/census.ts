@@ -1,8 +1,5 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { parseStyleDeclarations } from "../css/declarations";
 import { svgShapeTags } from "../inspector/style-metadata";
 import { findSvgShaft } from "../svg/arrow-properties";
@@ -445,9 +442,7 @@ function summarizeFontSizeUsage(
     );
   return roleByFontSize;
 }
-// session.tsx 用可选参数比较 [...collectColorTokens()] 的条目（形如 [颜色, 次数]）；
-// 返回值收紧后该处会因 `[string, number] | undefined` 报错，故这里保留动态类型，待调用方补标注后收紧。
-function collectColorTokens(html: string, knownTokens?: Set<string>): Dynamic {
+function collectColorTokens(html: string, knownTokens?: Set<string>): Map<string, number> {
   let entries: Map<string, string> = new Map(),
     value = /(--[\w-]+)\s*:\s*([^;"'>}]+)/g,
     colorMatch: RegExpExecArray | null;
@@ -502,13 +497,14 @@ function resolveColorToken(entries: Map<string, string>, tokenName: string): str
   }
   return null;
 }
-// 调用方会把可能为 null 的背景色直接传进来（见 selection-quick-actions），这里保留动态类型以承接该既有用法。
-function normalizeHexColor(color: Dynamic): string | null {
+// 调用方会把可能为 null 的背景色直接传进来（见 selection-quick-actions），类型如实标注；缺失时与原来一样抛错。
+function normalizeHexColor(color: string | null): string | null {
   let value: number,
     green: number,
     blue: number,
     count: number = 1,
-    hexMatch = HEX_COLOR_PATTERN.exec(color.trim());
+    // 保持原实现：调用方可能传 null，缺失时与原来一样抛错。
+    hexMatch = HEX_COLOR_PATTERN.exec(color!.trim());
   if (hexMatch) {
     let hexValue = hexMatch[1];
     hexValue.length <= 4 &&
@@ -520,7 +516,7 @@ function normalizeHexColor(color: Dynamic): string | null {
     blue = parseInt(hexValue.slice(4, 6), 16);
     hexValue.length === 8 && (count = parseInt(hexValue.slice(6, 8), 16) / 255);
   } else {
-    let rgbaMatch = TypographyCensusRgbaPattern.exec(color.trim());
+    let rgbaMatch = TypographyCensusRgbaPattern.exec(color!.trim());
     if (
       !rgbaMatch ||
       ((value = +rgbaMatch[1]),

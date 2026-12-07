@@ -147,12 +147,13 @@ function getNoteFormattingState(
 }
 function noteFormattingRefusal(
   format: string,
-  // 调用方传标注文字样式（接口没有索引签名），保留宽类型；messages 实际收到的是 string。
-  knownState?: Dynamic,
+  knownState?: NoteFormattingKnownState,
   ownerDocument = document,
+  // 调用方传入 words（string | undefined），未传时取这里的默认提示对象。
   messages: Dynamic = NotesFormattingStyledNestsConfig,
 ): string {
-  if (knownState[format]) return messages.styled(format);
+  // 调用方只以 "bold" 或 "italic" 调用；保持原实现，knownState 缺失时与原来一样抛错。
+  if (knownState![format as keyof NoteFormattingKnownState]) return messages.styled(format);
   let formatState = getNoteFormattingState(ownerDocument, knownState);
   return (format === "bold" ? formatState.inBold : formatState.inItalic)
     ? ""

@@ -1,5 +1,4 @@
 /** Restored application module; prepare first, initialize in original order. */
-import { type Dynamic } from "../../runtime-types";
 import { UndoElementsTest } from "../undo/elements";
 
 /** 一条「属性 → 值」的样式编辑；null 表示清除。 */
@@ -168,10 +167,9 @@ function isSafeBackgroundStyle(property: string, value: string): string | null {
     ? null
     : trimmed;
 }
-// 返回类型留待 insert.tsx 接受可空值后改为 Array<[string, string | null]>。
 function normalizeStyleEdits(
   edits: ReadonlyArray<readonly [string, string | null | undefined]>,
-): Dynamic {
+): Array<[string, string | null]> {
   let normalized: Array<[string, string | null]> = [];
   for (let [prop, rawValue] of edits) {
     if (!CssEditValidationSubscribers.has(prop)) continue;

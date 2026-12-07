@@ -1,6 +1,6 @@
 /** Restored application module; prepare first, initialize in original order. */
-import { type Dynamic } from "../../runtime-types";
 import type { StyleDeclaration } from "../../contracts/editor-model";
+import type { ParsedCssNumberValue } from "../../contracts/css-editor";
 import { isUnsafeCssProperty, normalizeCssProperty, parseStyleDeclarations, serializeStyleDeclarations } from "./declarations";
 
 /** 样式值的分类结果。 */
@@ -154,8 +154,7 @@ function getCssVariableNames(cssText?: string): string[] {
     variableNames.includes(match[1]) || variableNames.push(match[1]);
   return variableNames;
 }
-// 返回类型留待调用方 element.ts 收窄后改为 string | null：它把结果直接赋给 string。
-function replaceCssVariables(source: string, variableValues: Record<string, string>): Dynamic {
+function replaceCssVariables(source: string, variableValues: Record<string, string>): string | null {
   let text = "",
     index = 0;
   for (; index < source.length; ) {
@@ -199,8 +198,7 @@ function replaceCssVariables(source: string, variableValues: Record<string, stri
   }
   return text;
 }
-// 返回类型留待调用方 css-number-row 收窄空值后改为 ParsedCssNumber | null。
-function parseCssNumber(cssText?: unknown): Dynamic {
+function parseCssNumber(cssText?: unknown): ParsedCssNumberValue | null {
   // 调用方传的是待解析的 CSS 文本或空值；非字符串时与原来一样抛错。
   let trimmedText = (cssText as string ?? "").trim(),
     match = /^(-?\d*\.?\d+)([a-z%]*)$/i.exec(trimmedText);
@@ -250,8 +248,7 @@ function roundCssNumber(amount?: number, unit?: string): number {
     ? Math.round(amount!)
     : Math.round(amount! * 100) / 100;
 }
-// 返回类型留待调用方 background-editor 收窄 solidCss 后改为 string。
-function describeColorValue(colorValue?: string): Dynamic {
+function describeColorValue(colorValue?: string): string {
   // 保持原实现：调用方已确认有颜色值，缺失时与原来一样抛错。
   let trimmedColor = colorValue!.trim(),
     namedColor = CssValuesWhiteBlackRedConfig[trimmedColor.toLowerCase()];
@@ -276,17 +273,18 @@ function describeColorValue(colorValue?: string): Dynamic {
     /^rgba?\(\s*(\d{1,3})\s*[,\s]\s*(\d{1,3})\s*[,\s]\s*(\d{1,3})\s*(?:[,/]\s*([\d.]+%?)\s*)?\)$/i.exec(
       trimmedColor,
     );
-  if (!rgbMatch) return colorValue;
+  // 调用方已确认有颜色值，缺失时与原来一样抛错。
+  if (!rgbMatch) return colorValue!;
   let channels = [rgbMatch[1], rgbMatch[2], rgbMatch[3]].map(
     (channelText: string): number => parseInt(channelText, 10),
   );
-  if (channels.some((channel: number): boolean => channel > 255)) return colorValue;
+  if (channels.some((channel: number): boolean => channel > 255)) return colorValue!;
   let hexColor = `#${channels.map((channel: number): string => channel.toString(16).padStart(2, "0")).join("")}`;
   if (rgbMatch[4] != null) {
     let alpha = rgbMatch[4].endsWith("%")
       ? parseFloat(rgbMatch[4]) / 100
       : parseFloat(rgbMatch[4]);
-    if (!Number.isFinite(alpha) || alpha < 0 || alpha > 1) return colorValue;
+    if (!Number.isFinite(alpha) || alpha < 0 || alpha > 1) return colorValue!;
     alpha < 1 &&
       (hexColor += Math.round(alpha * 255)
         .toString(16)

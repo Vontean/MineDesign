@@ -358,7 +358,7 @@ const DcEditorModel = class ModelClass {
           !getCssRuleProperty(css, "body", property),
       ) &&
       backgroundProps.some(
-        (property: string): boolean =>
+        (property: string): string =>
           getCssRuleProperty(css, "html", property),
       )
         ? updateCssRuleProperties(

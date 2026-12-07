@@ -229,14 +229,15 @@ export async function placeToolElementAtPoint(deps: PlaceToolElementAtPointDepen
               finishDeferredTextInput("edit", textInput);
             return;
           }
-          let fontStyleEdits: Array<[string, string]> =
+          let fontStyleEdits: Array<[string, string | null]> =
             typeof firstTextFont == "string" && firstTextFont
               ? normalizeStyleEdits([
                   ["font-family", firstTextFont.replace(/"/g, "'")],
                 ])
               : [];
           if (fontStyleEdits.length > 0) {
-            let fontFamilyValue: string = fontStyleEdits[0][1];
+            // 参数是字符串，normalizeStyleEdits 不会产出 null 值。
+            let fontFamilyValue: string = fontStyleEdits[0][1]!;
             html = html.replace(
               /style="([^"]*)"/,
               (match: string, styleAttr: string): string =>
@@ -322,7 +323,7 @@ export async function placeToolElementAtPoint(deps: PlaceToolElementAtPointDepen
           );
         if (tool === "text") {
           let previewFrame = deps.getPreviewFrame(),
-            textSink: { readonly typed: unknown; readonly until: unknown } | null =
+            textSink: { readonly typed: string; readonly until: number } | null =
               previewFrame && insertedTids && insertedTids.length > 0 && textInput !== null
                 ? attachDeferredTextSink(textInput, {
                     key: (typed?: unknown): void =>

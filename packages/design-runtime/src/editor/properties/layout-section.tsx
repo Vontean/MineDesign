@@ -138,7 +138,7 @@ function LayoutSection({
                       ? uiMessage("inspector.layoutSection.giveItAFixedWidth")
                       : undefined,
     resetTranslateEdits = (
-      axis: string,
+      axis: "x" | "y",
       force: boolean = false,
     ): LayoutCommit[] => {
       if (!isAbsolute && !force) return [];

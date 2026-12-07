@@ -1,7 +1,4 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { getKnownWebFont, TypographyFontCatalogItems, TypographyFontCatalogSerifSansSerifPattern } from "../../fonts/font-catalog";
 
 /** 字重/斜体的一个可用变体。 */
@@ -83,8 +80,8 @@ function fontVariantLabel(weight: number, italic: boolean): string {
 function fontVariantKey(weight: number, italic: boolean): string {
   return String(normalizeFontWeightHundreds(weight)) + (italic ? "i" : "");
 }
-// 下拉的 onChange 把 key 标成可选（string | undefined），而正则只接受字符串；调用方传入的始终是 string。
-function parseFontVariantKey(key: Dynamic): FontVariant | undefined {
+// 下拉的 onChange 把 key 标成可选（string | undefined），调用方已按 string 传入。
+function parseFontVariantKey(key: string): FontVariant | undefined {
   let value = /^([1-9]00)(i?)$/.exec(key);
   return value
     ? {

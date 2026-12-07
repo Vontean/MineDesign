@@ -28,8 +28,11 @@ const undoStepOverlayAttribute = "data-mc-undo-steps";
 const heldUndoStepOverlayAttribute = "data-mc-undo-steps-held";
 const undoStepPointerState: WeakMap<Element, Set<number>> = new WeakMap();
 // 该对象会整体展开到未类型化的属性面板上；精确形状会让那些文件里原本被 any
-// 掩盖的 props 不匹配报错，故保留动态边界（见最终汇报）。
-var undoStepOverlayProps: Dynamic;
+// 掩盖的 props 不匹配报错，故按实际赋值的属性标注。
+var undoStepOverlayProps: {
+  "data-mc-undo-steps": string;
+  onPointerDownCapture(event: React.PointerEvent<Element>): void;
+};
 // 有未类型化调用处把返回值与函数分支放进同一三元表达式；精确的 string
 // 会让那里原本被 any 掩盖的联合类型报错，故保留动态边界（见最终汇报）。
 function joinClassNames(...classNames: Dynamic[]): Dynamic {

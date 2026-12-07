@@ -1,7 +1,4 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { parseStyleDeclarations } from "../css/declarations";
 import { InspectorComputedDataPattern, normalizeInspectorComputedData } from "../inspector/computed-data";
 import { displayFontFamily } from "./font-family";
@@ -207,11 +204,12 @@ function readTypographyMetrics(
       return unitless ? parseFloat(unitless[1]) : undefined;
     },
     // 计算样式里 font-weight 既可能是关键字，也可能是数字字符串；运行时由 Number.parseFloat 统一解析。
-    readWeight = (weightText?: Dynamic): number | undefined => {
+    readWeight = (weightText?: string | number | null): number | undefined => {
       if (weightText == null) return;
       if (weightText === "bold") return 700;
       if (weightText === "normal") return 400;
-      let numericWeight = Number.parseFloat(weightText);
+      // 运行时 Number.parseFloat 对数字同样按其字符串形式解析。
+      let numericWeight = Number.parseFloat(weightText as string);
       return Number.isFinite(numericWeight) ? numericWeight : undefined;
     },
     value = readStyle("font-style") ?? fallbackMetrics.fontStyle ?? "normal";

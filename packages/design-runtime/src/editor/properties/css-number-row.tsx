@@ -269,7 +269,8 @@ function PropertyCssNumberRow({
         onCommit(state.prop, formattedValue);
     },
     fallbackNumber = isFallbackUnit
-      ? roundCssNumber(displayNumber.value, displayNumber.unit)
+      // isFallbackUnit 为 true 时 displayNumber 必然非空。
+      ? roundCssNumber(displayNumber!.value, displayNumber!.unit)
       : (spec?.scrubFrom ?? 0),
     { start: startScrub, live: liveValue } = useLiveStyleScrub({
       value: currentNumber ?? fallbackNumber ?? 0,

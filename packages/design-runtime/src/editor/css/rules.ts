@@ -1,5 +1,4 @@
 /** Restored application module; prepare first, initialize in original order. */
-import { type Dynamic } from "../../runtime-types";
 import type { StyleDeclaration, UtilityRule } from "../../contracts/editor-model";
 import { getStyleProperty, parseStyleDeclarations } from "./declarations";
 import { resolveCssVariable } from "./inheritance";
@@ -357,12 +356,11 @@ function getUnconditionalCssDeclarations(
       }),
     );
 }
-// 返回类型留待 dc-editor-model 的布尔断言调整后改为 string。
 function getCssRuleProperty(
   css: string,
   selector: string | undefined,
   prop: string,
-): Dynamic {
+): string {
   return (
     getCssRuleProperties(css, selector, [prop.toLowerCase()])
       .filter((entry: CssRuleProperty) => !entry.rule.cond)

@@ -4,7 +4,7 @@ import { useUiLocale } from '../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import type { ReactElement } from "react";
 import type { Artboard, SessionSelection } from "../contracts/canvas";
-import type { Point } from "../contracts/geometry";
+import type { Point, PreviewHandle } from "../contracts/geometry";
 import type { DcPropsState } from "./components/use-dc-props";
 import type { ImportAttributes } from "./components/imports";
 import type { FinishedTextEdit } from "./session/text-edit";
@@ -899,7 +899,7 @@ function DesignEditorSession({
       [],
     ),
     refreshPickerFontFaces = (0, React.useCallback)(
-      (previewFrame?: HTMLIFrameElement | null) => {
+      (previewFrame: PreviewHandle) => {
         let requestedSelectionSequence = selectionSequenceRef.current;
         getPickerFontFaces(previewFrame).then(
           (fontFaces?) => {
@@ -3337,7 +3337,7 @@ function DesignEditorSession({
       let rankedArtboardColors = serializedSelectedTemplate
         ? [...collectColorTokens(serializedSelectedTemplate, activeColorTokenNames)]
             .sort(
-              (earlierColorUsage?, laterColorUsage?) =>
+              (earlierColorUsage, laterColorUsage) =>
                 laterColorUsage[1] - earlierColorUsage[1],
             )
             .slice(0, maxArtboardColorTokens)
