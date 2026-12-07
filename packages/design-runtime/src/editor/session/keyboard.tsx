@@ -19,58 +19,36 @@ import { foreignArtboardPasteContext } from "../inspector/editor";
 import { hasBlockingEditorOverlay } from "../text/typing-target";
 import { isPreviewMessage } from "../../platform/file-content";
 import { normalizePasteStamp } from "../inspector/editor";
-import { type Dynamic } from "../../runtime-types";
-import type { ElementPasteTarget } from "../../canvas/design-canvas/element-paste-target";
-import type { PreviewFrame, Ref } from "./selection-state";
-import type { SessionSelection } from "../../contracts/canvas";
+import type {
+  EditorKeyboardDependencies,
+  ForwardedKeyRouter,
+  FrameKeyMessage,
+  FrameKeyPayload,
+  KeyboardTarget,
+  RouteFrameKeyMessageDependencies,
+} from "../../contracts/session-editor";
 
-/** 转发给预览帧的快捷键路由：返回真值表示预览帧已处理。 */
-interface ForwardedKeyRouter {
-  (action: "capture-element-paste-target"): ElementPasteTarget | undefined;
-  (
-    action: string,
-    payload?: { stamp: unknown; seen: unknown; elementTarget?: ElementPasteTarget },
-    didSelectionChange?: boolean,
-    nudge?: { dx: number; dy: number; repeat: boolean },
-  ): unknown;
-}
 
-interface RouteFrameKeyMessageDependencies {
-  readonly active: boolean;
-  readonly readOnly: boolean;
-  readonly routeForwardedKey: ForwardedKeyRouter | undefined;
-  readonly pendingElementPasteTarget: Ref<ElementPasteTarget | undefined>;
-  readonly deleteSelectionAndAnnounce: (verb: string) => unknown;
-  readonly deleteSelection: () => unknown;
-  readonly queueSelectionDeletion: () => unknown;
-  readonly copySelectionHtml: (options?: { inTabOnly?: boolean }) => unknown;
-  readonly pasteClipboardElementsRef: Ref<(options?: { inTabOnly?: boolean; seen?: unknown }) => unknown>;
-  readonly duplicateSelection: () => unknown;
-  readonly flipSelection: (axis: "horizontal" | "vertical", fromFrame?: boolean) => unknown;
-  readonly groupSelection: () => unknown;
-  readonly ungroupSelection: () => unknown;
-  readonly selectSiblings: () => unknown;
-  readonly applyAutoLayoutToSelection: () => unknown;
-  readonly isInspectorOpen: boolean;
-  readonly setInspectorOpen: (next: boolean | ((wasOpen?: boolean) => boolean)) => void;
-  readonly hasInspectorProvider: boolean;
-  readonly isEditorActiveRef: Ref<boolean>;
-  readonly isEditorMountedRef: Ref<boolean>;
-  readonly hasPendingPickerHighlight: () => boolean;
-  readonly previewFrameRef: Ref<PreviewFrame | null>;
-}
+
+
+
+
+
+
 
 /** 画板预览转发键盘消息时运行：根据消息类型执行删除、撤销重做、面板切换、焦点区域、批注、缩放、参考线、翻转、分组和复制剪切粘贴等快捷操作。 */
-export function routeFrameKeyMessage(deps: RouteFrameKeyMessageDependencies, message?: Dynamic): Dynamic {
+export function routeFrameKeyMessage(deps: RouteFrameKeyMessageDependencies, message: FrameKeyMessage | undefined): void {
       if (
         !deps.active ||
-        !isPreviewMessage(message, deps.previewFrameRef.current)
+        // 保持原实现：缺失时与原来一样抛错。
+        !isPreviewMessage(message!, deps.previewFrameRef.current)
       )
         return;
-      let keyPayload: Dynamic = message.data?.[DcEditorEvtValue],
-        isFrameFocused: Dynamic =
-          (document as Dynamic).activeElement === deps.previewFrameRef.current,
-        hasUserActivation: Dynamic =
+      // 保持原实现：缺失时与原来一样抛错。
+      let keyPayload: FrameKeyPayload | undefined = message!.data?.[DcEditorEvtValue],
+        isFrameFocused: boolean =
+          document.activeElement === deps.previewFrameRef.current,
+        hasUserActivation: boolean =
           isFrameFocused && navigator.userActivation?.isActive === true;
       if (keyPayload?.type === "deleteSelection") {
         if (deps.readOnly) return;
@@ -90,7 +68,7 @@ export function routeFrameKeyMessage(deps: RouteFrameKeyMessageDependencies, mes
         hasUserActivation &&
           keyPayload.typing !== true &&
           emitEditorEvent("panel-toggle-key");
-        deps.setInspectorOpen(deps.hasInspectorProvider ? false : (wasOpen?: Dynamic): Dynamic => !wasOpen);
+        deps.setInspectorOpen(deps.hasInspectorProvider ? false : (wasOpen?: boolean): boolean => !wasOpen);
         return;
       }
       if (keyPayload?.type === "clipboardKey" && keyPayload.key === "F6") {
@@ -152,9 +130,9 @@ export function routeFrameKeyMessage(deps: RouteFrameKeyMessageDependencies, mes
           (deps.readOnly && keyPayload.key !== "c")
         )
           return;
-        let pasteStamp: Dynamic = normalizePasteStamp(keyPayload),
-          pasteText: Dynamic = boundedPasteText(keyPayload),
-          isClipboardMark: Dynamic =
+        let pasteStamp: string | null = normalizePasteStamp(keyPayload),
+          pasteText: string = boundedPasteText(keyPayload),
+          isClipboardMark: boolean =
             (keyPayload.key === "c" || keyPayload.key === "x") &&
             pasteStamp != null &&
             typeof keyPayload.mark == "boolean";
@@ -162,7 +140,7 @@ export function routeFrameKeyMessage(deps: RouteFrameKeyMessageDependencies, mes
           claimClipboardMark(pasteStamp, pasteText);
           return;
         }
-        let state: Dynamic = {
+        let state: { text: string; stamp: string | null; hasImage: boolean; artboards: unknown } = {
           text: keyPayload.key === "v" ? pasteText : "",
           stamp: pasteStamp,
           hasImage: false,
@@ -179,7 +157,7 @@ export function routeFrameKeyMessage(deps: RouteFrameKeyMessageDependencies, mes
           const elementTarget = deps.pendingElementPasteTarget.current ??
             deps.routeForwardedKey?.("capture-element-paste-target");
           deps.pendingElementPasteTarget.current = undefined;
-          afterClipboardSettled((): Dynamic => {
+          afterClipboardSettled((): void => {
             !deps.isEditorMountedRef.current ||
               !deps.isEditorActiveRef.current ||
               deps.routeForwardedKey?.(
@@ -220,109 +198,61 @@ export function routeFrameKeyMessage(deps: RouteFrameKeyMessageDependencies, mes
       }
     }
 
-interface EditorKeyboardDependencies {
-  readonly active: boolean;
-  readonly readOnly: boolean;
-  readonly selectionRef: Ref<SessionSelection | null>;
-  readonly rootName: string;
-  readonly lastContextMenuShortcutTimeRef: Ref<number>;
-  readonly getPreviewFrame: () => PreviewFrame | null | undefined;
-  readonly canvasTools: boolean;
-  readonly chooseEditorTool: (tool: string, shouldToggleTool?: boolean) => void;
-  readonly hasPendingPickerHighlight: () => boolean;
-  readonly routeForwardedKey: ForwardedKeyRouter | undefined;
-  readonly selectParents: () => unknown;
-  readonly modelRef: Ref<{
-    state(templateName: string): { model: { isTextEditable(tid: number): boolean } } | null | undefined;
-  }>;
-  readonly selectChildren: () => unknown;
-  readonly selectAdjacentSiblings: (direction: "prev" | "next") => unknown;
-  readonly applyAutoLayoutToSelection: () => unknown;
-  readonly toolRef: Ref<string>;
-  readonly flipSelection: (axis: "horizontal" | "vertical", fromFrame?: boolean) => unknown;
-  readonly nudgeSelection: (deltaX: number, deltaY: number) => unknown;
-  readonly reorderSelection: (step: number, toEnd?: boolean) => unknown;
-  readonly isPickerDraggingRef: Ref<boolean>;
-  readonly isPickerBoxSelectingRef: Ref<boolean>;
-  readonly setTool: (tool: string) => void;
-  readonly foreignSelection: { html: string } | null;
-  readonly pendingSelectionRef: Ref<{ seq: number } | null>;
-  readonly selectionSequenceRef: Ref<number>;
-  readonly clearedSelectionSequenceRef: Ref<number>;
-  readonly advanceSelectionSequence: () => number;
-  readonly clearSelectionRef: () => void;
-  readonly foreignClipboardExpiryRef: Ref<number>;
-  readonly setSelection: (selection: SessionSelection | null) => void;
-  readonly setForeignSelection: (selection: { html: string } | null) => void;
-  /** 传给无障碍播报的大纲结构，内部形态由 accessibility/announcements 解释。 */
-  readonly rootOutline: Dynamic;
-  readonly deleteSelection: () => unknown;
-  readonly queuePickerAction: (action: (didSelectionChange?: boolean) => unknown) => unknown;
-  readonly queueSelectionDeletion: () => unknown;
-  readonly stepUndoRedo: (direction: "undo" | "redo") => unknown;
-  readonly copySelectionStyles: () => unknown;
-  readonly pasteSelectionStyles: () => unknown;
-  readonly pickColorForSelection: (selection: SessionSelection) => unknown;
-  readonly copySelectionHtml: (options?: { inTabOnly?: boolean }) => unknown;
-  readonly deleteSelectionAndAnnounce: (verb: string) => unknown;
-  readonly pendingPasteTimeoutRef: Ref<ReturnType<typeof setTimeout> | undefined>;
-  readonly isEditorMountedRef: Ref<boolean>;
-  readonly isEditorActiveRef: Ref<boolean>;
-  readonly pasteClipboardElementsRef: Ref<(options?: { inTabOnly?: boolean; seen?: unknown }) => unknown>;
-  readonly duplicateSelection: () => unknown;
-  readonly runAfterSelectionLoaded: (action: () => unknown) => unknown;
-  readonly selectSiblings: () => unknown;
-  readonly toggleSelectionBold: () => unknown;
-  readonly ungroupSelection: () => unknown;
-  readonly groupSelection: () => unknown;
-}
+
 
 /** 修饰键变化时同步拖动手势的 Ctrl/Alt 状态；keyup 与 keydown 共用。 */
-export function syncPickerModifierKeys(deps: EditorKeyboardDependencies, keyEvent?: Dynamic): Dynamic {
+export function syncPickerModifierKeys(deps: EditorKeyboardDependencies, keyEvent: KeyboardEvent | undefined): void {
   if (
     !deps.active ||
-    keyEvent.repeat ||
-    (keyEvent.key !== "Control" && keyEvent.key !== "Alt") ||
+    // 保持原实现：缺失时与原来一样抛错。
+    keyEvent!.repeat ||
+    (keyEvent!.key !== "Control" && keyEvent!.key !== "Alt") ||
     !deps.isPickerDraggingRef.current
   )
     return;
-  let previewFrame: Dynamic = deps.getPreviewFrame();
+  let previewFrame = deps.getPreviewFrame();
   previewFrame &&
     pickerDragModifiers(
       previewFrame,
-      keyEvent.altKey,
-      keyEvent.ctrlKey,
-      keyEvent.metaKey,
+      // 保持原实现：缺失时与原来一样抛错。
+      keyEvent!.altKey,
+      keyEvent!.ctrlKey,
+      keyEvent!.metaKey,
     );
 }
 
 /** 编辑器 keydown 的唯一入口：先过滤输入目标与只读态，再依次判定工具快捷键、Enter/Tab、对齐翻转、方向键、Escape 分级、删除与命令组合键，必要时转发给预览帧。 */
-export function routeEditorKeyDown(deps: EditorKeyboardDependencies, event?: Dynamic): Dynamic {
+export function routeEditorKeyDown(deps: EditorKeyboardDependencies, event: KeyboardEvent | undefined): void {
   // 依赖在事件发生时才读取，保证声明靠后的函数此时已就绪
   const { active, readOnly, selectionRef, rootName, lastContextMenuShortcutTimeRef, getPreviewFrame, canvasTools, chooseEditorTool, hasPendingPickerHighlight, routeForwardedKey, selectParents, modelRef, selectChildren, selectAdjacentSiblings, applyAutoLayoutToSelection, toolRef, flipSelection, nudgeSelection, reorderSelection, isPickerDraggingRef, isPickerBoxSelectingRef, setTool, foreignSelection, pendingSelectionRef, selectionSequenceRef, clearedSelectionSequenceRef, advanceSelectionSequence, clearSelectionRef, foreignClipboardExpiryRef, setSelection, setForeignSelection, rootOutline, deleteSelection, queuePickerAction, queueSelectionDeletion, stepUndoRedo, copySelectionStyles, pasteSelectionStyles, pickColorForSelection, copySelectionHtml, deleteSelectionAndAnnounce, pendingPasteTimeoutRef, isEditorMountedRef, isEditorActiveRef, pasteClipboardElementsRef, duplicateSelection, runAfterSelectionLoaded, selectSiblings, toggleSelectionBold, ungroupSelection, groupSelection } = deps;
   syncPickerModifierKeys(deps, event);
-  if (!active || event.defaultPrevented) return;
-  let target: Dynamic = event.target;
+  // 保持原实现：缺失时与原来一样抛错。
+  if (!active || event!.defaultPrevented) return;
+  // 原实现把 keydown 目标按带 closest 的元素读取；Document 目标同样会在这里抛错。
+  let target = event!.target as KeyboardTarget | null;
   if (
     (target &&
       (target.tagName === "INPUT" ||
         target.tagName === "TEXTAREA" ||
         target.tagName === "SELECT" ||
         target.isContentEditable)) ||
-    (event.key !== "Escape" &&
+    // 保持原实现：缺失时与原来一样抛错。
+    (event!.key !== "Escape" &&
       isPropertyEditorTarget(target)) ||
     (target !== null &&
-      !event.metaKey &&
-      !event.ctrlKey &&
-      !event.shiftKey &&
-      !event.altKey &&
+      // 保持原实现：缺失时与原来一样抛错。
+      !event!.metaKey &&
+      !event!.ctrlKey &&
+      !event!.shiftKey &&
+      !event!.altKey &&
       target.closest("[data-mega-selection-strip]") !== null)
   )
     return;
-  let isCanvasEnter: Dynamic = isCanvasEnterAction(event);
+  let isCanvasEnter: boolean = isCanvasEnterAction(event);
   if (
     (!isCanvasEnter &&
-      (event.key === "Enter" || event.key === " ") &&
+      // 保持原实现：缺失时与原来一样抛错。
+      (event!.key === "Enter" || event!.key === " ") &&
       target instanceof Element &&
       target.closest(
         "button,[role=button],[role^=menuitem],[role=radio],a[href],.tb-root," +
@@ -333,12 +263,13 @@ export function routeEditorKeyDown(deps: EditorKeyboardDependencies, event?: Dyn
     return;
   if (
     isContextMenuShortcut(event) &&
-    !event.metaKey &&
-    !event.ctrlKey &&
-    !event.altKey
+    // 保持原实现：缺失时与原来一样抛错。
+    !event!.metaKey &&
+    !event!.ctrlKey &&
+    !event!.altKey
   ) {
-    let previewFrame: Dynamic = getPreviewFrame(),
-      selectedElements: Dynamic = selectionRef.current;
+    let previewFrame = getPreviewFrame(),
+      selectedElements = selectionRef.current;
     if (
       !previewFrame ||
       !selectedElements ||
@@ -351,70 +282,80 @@ export function routeEditorKeyDown(deps: EditorKeyboardDependencies, event?: Dyn
         ) !== null)
     )
       return;
-    event.preventDefault();
+    // 保持原实现：缺失时与原来一样抛错。
+    event!.preventDefault();
     suppressNativeContextMenu(false);
     lastContextMenuShortcutTimeRef.current = Date.now();
-    event.repeat || pickerContextMenuBySelection(previewFrame);
+    // 保持原实现：缺失时与原来一样抛错。
+    event!.repeat || pickerContextMenuBySelection(previewFrame);
     return;
   }
-  let hasCommandModifier: Dynamic = event.metaKey || event.ctrlKey;
+  // 保持原实现：缺失时与原来一样抛错。
+  let hasCommandModifier: boolean = event!.metaKey || event!.ctrlKey;
   if (
     readOnly &&
     !(
-      event.key === "Escape" ||
-      event.key === "Enter" ||
-      event.key === "Tab" ||
+      // 保持原实现：缺失时与原来一样抛错。
+      event!.key === "Escape" ||
+      event!.key === "Enter" ||
+      event!.key === "Tab" ||
       (hasCommandModifier &&
-        !event.shiftKey &&
-        event.key.toLowerCase() === "c" &&
+        !event!.shiftKey &&
+        event!.key.toLowerCase() === "c" &&
         !(
           isDesktopMac &&
-          event.ctrlKey &&
-          !event.metaKey
+          // 保持原实现：缺失时与原来一样抛错。
+          event!.ctrlKey &&
+          !event!.metaKey
         ))
     )
   )
     return;
-  let hasBlockingOverlay: Dynamic = hasBlockingEditorOverlay();
-  if (!hasCommandModifier && !event.altKey && !hasBlockingOverlay) {
-    let shortcutTool: Dynamic = designToolForShortcut(
-      event.key,
-      event.shiftKey,
+  let hasBlockingOverlay: boolean = hasBlockingEditorOverlay();
+  // 保持原实现：缺失时与原来一样抛错。
+  if (!hasCommandModifier && !event!.altKey && !hasBlockingOverlay) {
+    let shortcutTool: string | null = designToolForShortcut(
+      event!.key,
+      event!.shiftKey,
     );
     if (
       shortcutTool !== null &&
       (canvasTools || !isHostOnlyDesignTool(shortcutTool))
     ) {
-      event.preventDefault();
+      // 保持原实现：缺失时与原来一样抛错。
+      event!.preventDefault();
       chooseEditorTool(shortcutTool);
       return;
     }
   }
-  if (event.key === "Enter" && !hasCommandModifier && !event.altKey) {
+  // 保持原实现：缺失时与原来一样抛错。
+  if (event!.key === "Enter" && !hasCommandModifier && !event!.altKey) {
     if (hasBlockingOverlay) return;
     if (
       !hasPendingPickerHighlight() &&
-      routeForwardedKey?.(event.shiftKey ? "parent" : "enter")
+      // 保持原实现：缺失时与原来一样抛错。
+      routeForwardedKey?.(event!.shiftKey ? "parent" : "enter")
     ) {
-      event.preventDefault();
+      event!.preventDefault();
       return;
     }
-    let selectedElements: Dynamic = selectionRef.current;
+    let selectedElements = selectionRef.current;
     if (!selectedElements || selectedElements.name !== rootName) return;
-    event.preventDefault();
-    if (event.shiftKey) {
+    // 保持原实现：缺失时与原来一样抛错。
+    event!.preventDefault();
+    if (event!.shiftKey) {
       selectParents();
       return;
     }
-    let rootTemplateState: Dynamic = modelRef.current.state(rootName),
-      singleSelectedTid: Dynamic =
+    let rootTemplateState = modelRef.current.state(rootName),
+      singleSelectedTid: number | null =
         selectedElements.tids.length === 1 ? selectedElements.tids[0] : null;
     if (
       singleSelectedTid != null &&
       !readOnly &&
       rootTemplateState?.model.isTextEditable(singleSelectedTid)
     ) {
-      let previewFrame: Dynamic = getPreviewFrame();
+      let previewFrame = getPreviewFrame();
       previewFrame &&
         startPickerTextEdit(
           previewFrame,
@@ -425,42 +366,48 @@ export function routeEditorKeyDown(deps: EditorKeyboardDependencies, event?: Dyn
     } else selectChildren();
     return;
   }
-  if (event.key === "Tab" && !hasCommandModifier && !event.altKey) {
+  // 保持原实现：缺失时与原来一样抛错。
+  if (event!.key === "Tab" && !hasCommandModifier && !event!.altKey) {
     if (
       hasBlockingOverlay ||
       activeCropElement() !== null ||
       (target != null &&
-        target !== (document as Dynamic).body &&
-        target !== (document as Dynamic).documentElement)
+        target !== document.body &&
+        target !== document.documentElement)
     )
       return;
     if (
       !hasPendingPickerHighlight() &&
-      routeForwardedKey?.(event.shiftKey ? "prev" : "next")
+      // 保持原实现：缺失时与原来一样抛错。
+      routeForwardedKey?.(event!.shiftKey ? "prev" : "next")
     ) {
-      event.preventDefault();
+      event!.preventDefault();
       return;
     }
-    let selectedElements: Dynamic = selectionRef.current;
+    let selectedElements = selectionRef.current;
     if (!selectedElements || selectedElements.name !== rootName) return;
-    event.preventDefault();
-    selectAdjacentSiblings(event.shiftKey ? "prev" : "next");
+    // 保持原实现：缺失时与原来一样抛错。
+    event!.preventDefault();
+    selectAdjacentSiblings(event!.shiftKey ? "prev" : "next");
     return;
   }
   if (
-    event.shiftKey &&
-    !event.altKey &&
-    event.key.toLowerCase() === "a" &&
+    // 保持原实现：缺失时与原来一样抛错。
+    event!.shiftKey &&
+    !event!.altKey &&
+    event!.key.toLowerCase() === "a" &&
     selectionRef.current &&
     !hasBlockingOverlay
   ) {
-    event.preventDefault();
+    // 保持原实现：缺失时与原来一样抛错。
+    event!.preventDefault();
     applyAutoLayoutToSelection();
     return;
   }
-  let flipShortcutKey: Dynamic =
-    event.shiftKey && !hasCommandModifier && !event.altKey
-      ? event.key.toLowerCase()
+  let flipShortcutKey: string =
+    // 保持原实现：缺失时与原来一样抛错。
+    event!.shiftKey && !hasCommandModifier && !event!.altKey
+      ? event!.key.toLowerCase()
       : "";
   if (
     (flipShortcutKey === "h" || flipShortcutKey === "v") &&
@@ -469,29 +416,33 @@ export function routeEditorKeyDown(deps: EditorKeyboardDependencies, event?: Dyn
     toolRef.current !== "vector" &&
     activeCropElement() === null
   ) {
-    event.preventDefault();
-    event.repeat ||
+    // 保持原实现：缺失时与原来一样抛错。
+    event!.preventDefault();
+    event!.repeat ||
       flipSelection(flipShortcutKey === "h" ? "horizontal" : "vertical");
     return;
   }
   if (
     !hasCommandModifier &&
     ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(
-      event.key,
+      // 保持原实现：缺失时与原来一样抛错。
+      event!.key,
     )
   ) {
     if (hasBlockingOverlay) return;
-    let nudgeStep: Dynamic = event.shiftKey ? 10 : 1,
-      deltaX: Dynamic =
-        event.key === "ArrowLeft"
+    // 保持原实现：缺失时与原来一样抛错。
+    let nudgeStep: number = event!.shiftKey ? 10 : 1,
+      deltaX: number =
+        event!.key === "ArrowLeft"
           ? -nudgeStep
-          : event.key === "ArrowRight"
+          : event!.key === "ArrowRight"
             ? nudgeStep
             : 0,
-      deltaY: Dynamic =
-        event.key === "ArrowUp"
+      deltaY: number =
+        // 保持原实现：缺失时与原来一样抛错。
+        event!.key === "ArrowUp"
           ? -nudgeStep
-          : event.key === "ArrowDown"
+          : event!.key === "ArrowDown"
             ? nudgeStep
             : 0;
     if (
@@ -499,91 +450,105 @@ export function routeEditorKeyDown(deps: EditorKeyboardDependencies, event?: Dyn
       routeForwardedKey?.("nudge", undefined, false, {
         dx: deltaX,
         dy: deltaY,
-        repeat: event.repeat,
+        // 保持原实现：缺失时与原来一样抛错。
+        repeat: event!.repeat,
       })
     ) {
-      event.preventDefault();
+      // 保持原实现：缺失时与原来一样抛错。
+      event!.preventDefault();
       return;
     }
     if (!selectionRef.current) return;
-    event.preventDefault();
+    // 保持原实现：缺失时与原来一样抛错。
+    event!.preventDefault();
     nudgeSelection(deltaX, deltaY) ||
       reorderSelection(
-        event.key === "ArrowUp" || event.key === "ArrowLeft" ? -1 : 1,
+        // 保持原实现：缺失时与原来一样抛错。
+        event!.key === "ArrowUp" || event!.key === "ArrowLeft" ? -1 : 1,
       );
     return;
   }
   if (
     !hasCommandModifier &&
-    (event.key === "[" || event.key === "]") &&
+    // 保持原实现：缺失时与原来一样抛错。
+    (event!.key === "[" || event!.key === "]") &&
     selectionRef.current &&
     !hasBlockingOverlay
   ) {
-    event.preventDefault();
-    reorderSelection(event.key === "[" ? -1 : 1, true);
+    // 保持原实现：缺失时与原来一样抛错。
+    event!.preventDefault();
+    reorderSelection(event!.key === "[" ? -1 : 1, true);
     return;
   }
-  if (event.key === "Escape" && hasCommandModifier && isPickerDraggingRef.current) {
+  // 保持原实现：缺失时与原来一样抛错。
+  if (event!.key === "Escape" && hasCommandModifier && isPickerDraggingRef.current) {
     isPickerDraggingRef.current = false;
-    let previewFrame: Dynamic = getPreviewFrame();
+    let previewFrame = getPreviewFrame();
     previewFrame && cancelPickerDrag(previewFrame);
     return;
   }
-  if (event.key === "Escape" && !hasCommandModifier) {
-    let wasDragging: Dynamic = isPickerDraggingRef.current;
+  // 保持原实现：缺失时与原来一样抛错。
+  if (event!.key === "Escape" && !hasCommandModifier) {
+    let wasDragging: boolean = isPickerDraggingRef.current;
     if (wasDragging) {
       isPickerDraggingRef.current = false;
-      let previewFrame: Dynamic = getPreviewFrame();
+      let previewFrame = getPreviewFrame();
       previewFrame && cancelPickerDrag(previewFrame);
     }
     if (
       isPickerBoxSelectingRef.current &&
       ((isPickerBoxSelectingRef.current = false), routeForwardedKey?.("escape"))
     ) {
-      event.preventDefault();
+      // 保持原实现：缺失时与原来一样抛错。
+      event!.preventDefault();
       return;
     }
     if (toolRef.current !== "select") {
-      event.preventDefault();
+      // 保持原实现：缺失时与原来一样抛错。
+      event!.preventDefault();
       setTool("select");
       return;
     }
-    let hasSelectionToClear: Dynamic =
+    let hasSelectionToClear: boolean =
       selectionRef.current != null ||
       foreignSelection != null ||
       pendingSelectionRef.current?.seq === selectionSequenceRef.current;
     if (!wasDragging && (hasSelectionToClear || clearedSelectionSequenceRef.current === selectionSequenceRef.current)) {
       advanceSelectionSequence();
       if (routeForwardedKey?.("deselect")) {
-        event.preventDefault();
+        // 保持原实现：缺失时与原来一样抛错。
+        event!.preventDefault();
         foreignClipboardExpiryRef.current = Date.now() + 2e3;
         clearSelectionRef();
         setSelection(null);
         setForeignSelection(null);
       } else if (hasSelectionToClear) {
-        event.preventDefault();
+        // 保持原实现：缺失时与原来一样抛错。
+        event!.preventDefault();
         clearSelectionRef();
         setSelection(null);
         setForeignSelection(null);
-        let previewFrame: Dynamic = getPreviewFrame();
+        let previewFrame = getPreviewFrame();
         previewFrame && setPickerSelection(previewFrame, null, null);
       }
     }
     return;
   }
-  let describeCurrentSelection: Dynamic = (): Dynamic =>
+  let describeCurrentSelection = (): string =>
     elementSelectionAnnouncement(
       rootOutline,
       selectionRef.current?.name === rootName ? selectionRef.current.tids : [],
     );
   if (
-    (event.key === "Delete" || event.key === "Backspace") &&
+    // 保持原实现：缺失时与原来一样抛错。
+    (event!.key === "Delete" || event!.key === "Backspace") &&
     !hasCommandModifier
   ) {
     if (hasBlockingEditorOverlay()) return;
-    let outlineRow: Dynamic = focusedOutlineRow(target);
+    let outlineRow = focusedOutlineRow(target);
     if (outlineRow != null) {
-      event.preventDefault();
+      // 保持原实现：缺失时与原来一样抛错。
+      event!.preventDefault();
       announce(
         selectionActionRefusalAnnouncement(
           outlineRow.name,
@@ -595,19 +560,21 @@ export function routeEditorKeyDown(deps: EditorKeyboardDependencies, event?: Dyn
       return;
     }
     if (hasPendingPickerHighlight()) {
-      event.preventDefault();
+      // 保持原实现：缺失时与原来一样抛错。
+      event!.preventDefault();
       deleteSelection();
       return;
     }
-    event.preventDefault();
-    queuePickerAction((didSelectionChange?: Dynamic): Dynamic => {
+    // 保持原实现：缺失时与原来一样抛错。
+    event!.preventDefault();
+    queuePickerAction((didSelectionChange?: boolean): unknown => {
       if (
         hasBlockingEditorOverlay() ||
         Date.now() < foreignClipboardExpiryRef.current
       )
         return;
       if (hasPendingPickerHighlight()) return deleteSelection();
-      let pickerDeleteAction: Dynamic =
+      let pickerDeleteAction: string | null =
         selectionRef.current != null ||
         pendingSelectionRef.current?.seq === selectionSequenceRef.current
           ? "delete"
@@ -622,60 +589,72 @@ export function routeEditorKeyDown(deps: EditorKeyboardDependencies, event?: Dyn
     return;
   }
   if (!hasCommandModifier) return;
-  let shortcutKey: Dynamic = event.key.toLowerCase(),
-    isCopyShortcut: Dynamic =
+  // 保持原实现：缺失时与原来一样抛错。
+  let shortcutKey: string = event!.key.toLowerCase(),
+    isCopyShortcut: boolean =
       shortcutKey === "c" &&
-      !event.shiftKey &&
+      // 保持原实现：缺失时与原来一样抛错。
+      !event!.shiftKey &&
       !(
         isDesktopMac &&
-        event.ctrlKey &&
-        !event.metaKey
+        // 保持原实现：缺失时与原来一样抛错。
+        event!.ctrlKey &&
+        !event!.metaKey
       );
   if (!(hasBlockingOverlay && !isCopyShortcut)) {
     if (shortcutKey === "z") {
-      event.preventDefault();
-      stepUndoRedo(event.shiftKey ? "redo" : "undo");
+      // 保持原实现：缺失时与原来一样抛错。
+      event!.preventDefault();
+      stepUndoRedo(event!.shiftKey ? "redo" : "undo");
       return;
     }
-    if (shortcutKey === "c" && event.shiftKey) {
-      copySelectionStyles() && event.preventDefault();
+    // 保持原实现：缺失时与原来一样抛错。
+    if (shortcutKey === "c" && event!.shiftKey) {
+      copySelectionStyles() && event!.preventDefault();
       return;
     }
-    if (shortcutKey === "v" && event.shiftKey) {
+    // 保持原实现：缺失时与原来一样抛错。
+    if (shortcutKey === "v" && event!.shiftKey) {
       if (hasBlockingEditorOverlay()) return;
-      event.preventDefault();
+      event!.preventDefault();
       pasteSelectionStyles();
       return;
     }
     if (
       shortcutKey === "c" &&
-      !event.shiftKey &&
+      // 保持原实现：缺失时与原来一样抛错。
+      !event!.shiftKey &&
       isDesktopMac &&
-      event.ctrlKey &&
-      !event.metaKey
+      event!.ctrlKey &&
+      !event!.metaKey
     ) {
-      let selectedElements: Dynamic = selectionRef.current;
+      let selectedElements = selectionRef.current;
       if (selectedElements && selectedElements.name === rootName) {
-        event.preventDefault();
+        // 保持原实现：缺失时与原来一样抛错。
+        event!.preventDefault();
         pickColorForSelection(selectedElements);
         return;
       }
     }
-    if (shortcutKey === "c" && !event.shiftKey) {
+    // 保持原实现：缺失时与原来一样抛错。
+    if (shortcutKey === "c" && !event!.shiftKey) {
       copySelectionHtml() != null
-        ? event.preventDefault()
+        ? event!.preventDefault()
         : foreignSelection &&
           (navigator.clipboard
             ?.writeText(foreignSelection.html)
-            .catch((): Dynamic => {}),
-          event.preventDefault());
+            .catch((): void => {}),
+          // 保持原实现：缺失时与原来一样抛错。
+          event!.preventDefault());
       return;
     }
-    if (shortcutKey === "x" && !event.shiftKey) {
+    // 保持原实现：缺失时与原来一样抛错。
+    if (shortcutKey === "x" && !event!.shiftKey) {
       if (hasBlockingEditorOverlay()) return;
-      let outlineRow: Dynamic = focusedOutlineRow(target);
+      let outlineRow = focusedOutlineRow(target);
       if (outlineRow != null) {
-        event.preventDefault();
+        // 保持原实现：缺失时与原来一样抛错。
+        event!.preventDefault();
         announce(
           selectionActionRefusalAnnouncement(
             outlineRow.name,
@@ -687,12 +666,14 @@ export function routeEditorKeyDown(deps: EditorKeyboardDependencies, event?: Dyn
         return;
       }
       if (Date.now() < foreignClipboardExpiryRef.current)
-        return void event.preventDefault();
+        // 保持原实现：缺失时与原来一样抛错。
+        return void event!.preventDefault();
       copySelectionHtml() != null &&
-        (event.preventDefault(), deleteSelectionAndAnnounce(CutValue));
+        (event!.preventDefault(), deleteSelectionAndAnnounce(CutValue));
       return;
     }
-    if (shortcutKey === "v" && !event.shiftKey) {
+    // 保持原实现：缺失时与原来一样抛错。
+    if (shortcutKey === "v" && !event!.shiftKey) {
       if (
         hasBlockingEditorOverlay() ||
         isEditingInputTarget(target)
@@ -700,32 +681,33 @@ export function routeEditorKeyDown(deps: EditorKeyboardDependencies, event?: Dyn
         return;
       clearTimeout(pendingPasteTimeoutRef.current);
       pendingPasteTimeoutRef.current = setTimeout(
-        (): Dynamic =>
-          afterClipboardSettled((): Dynamic => {
+        (): void =>
+          afterClipboardSettled((): void => {
             isEditorMountedRef.current && isEditorActiveRef.current && pasteClipboardElementsRef.current();
           }),
         100,
       );
       return;
     }
-    if (shortcutKey === "d" && !event.shiftKey && !event.altKey) {
-      event.preventDefault();
-      let hasRootSelection: Dynamic = (): Dynamic => {
-          let selectedElements: Dynamic = selectionRef.current;
+    // 保持原实现：缺失时与原来一样抛错。
+    if (shortcutKey === "d" && !event!.shiftKey && !event!.altKey) {
+      event!.preventDefault();
+      let hasRootSelection = (): boolean => {
+          let selectedElements = selectionRef.current;
           return (
             selectedElements != null &&
             selectedElements.name === rootName &&
             selectedElements.tids.length > 0
           );
         },
-        duplicateOrForward: Dynamic = (didSelectionChange?: Dynamic): Dynamic => {
+        duplicateOrForward = (didSelectionChange?: boolean): void => {
           hasRootSelection() &&
             !routeForwardedKey?.("d", undefined, didSelectionChange) &&
             duplicateSelection();
         };
       hasPendingPickerHighlight()
         ? hasRootSelection() && duplicateSelection()
-        : queuePickerAction((didSelectionChange?: Dynamic): Dynamic => {
+        : queuePickerAction((didSelectionChange?: boolean): unknown => {
             if (
               !(
                 hasBlockingEditorOverlay() ||
@@ -733,32 +715,37 @@ export function routeEditorKeyDown(deps: EditorKeyboardDependencies, event?: Dyn
               )
             ) {
               if (hasPendingPickerHighlight()) return void (hasRootSelection() && duplicateSelection());
-              runAfterSelectionLoaded((): Dynamic => duplicateOrForward(didSelectionChange)) ||
+              runAfterSelectionLoaded((): void => duplicateOrForward(didSelectionChange)) ||
                 duplicateOrForward(didSelectionChange);
             }
           });
       return;
     }
-    if (shortcutKey === "a" && !event.shiftKey) {
-      event.preventDefault();
+    // 保持原实现：缺失时与原来一样抛错。
+    if (shortcutKey === "a" && !event!.shiftKey) {
+      event!.preventDefault();
       if (!hasPendingPickerHighlight() && routeForwardedKey?.("a")) return;
       selectSiblings();
       return;
     }
-    if (shortcutKey === "b" && !event.shiftKey) {
+    // 保持原实现：缺失时与原来一样抛错。
+    if (shortcutKey === "b" && !event!.shiftKey) {
       selectionRef.current &&
         !hasBlockingOverlay &&
-        (event.preventDefault(), toggleSelectionBold());
+        // 保持原实现：缺失时与原来一样抛错。
+        (event!.preventDefault(), toggleSelectionBold());
       return;
     }
     if (shortcutKey === "g") {
-      if (!selectionRef.current || (event.preventDefault(), event.repeat))
+      // 保持原实现：缺失时与原来一样抛错。
+      if (!selectionRef.current || (event!.preventDefault(), event!.repeat))
         return;
-      event.shiftKey ? ungroupSelection() : groupSelection();
+      event!.shiftKey ? ungroupSelection() : groupSelection();
       return;
     }
-    if (event.key === "Backspace") {
-      if (!selectionRef.current || (event.preventDefault(), event.repeat))
+    // 保持原实现：缺失时与原来一样抛错。
+    if (event!.key === "Backspace") {
+      if (!selectionRef.current || (event!.preventDefault(), event!.repeat))
         return;
       ungroupSelection();
       return;

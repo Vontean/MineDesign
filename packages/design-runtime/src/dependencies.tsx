@@ -29,13 +29,23 @@ import reactDom18UmdSource from "./generated/react-dom.js?raw";
 import dcSupportSource from "./generated/support.js?raw";
 import propertyScrubberSource from "./generated/property-scrubber.js?raw";
 import { buildCaptureTemplate } from "./scripts/page-capture";
-import type { Dynamic, } from "./runtime-types";
 
-const load_react = () => (reactNamespace as Dynamic).default ?? reactNamespace;
-const load_scheduler = () => (schedulerNamespace as Dynamic).default ?? schedulerNamespace;
-const load_react_dom = () => (reactDomNamespace as Dynamic).default ?? reactDomNamespace;
-const load_react_dom_client = () => (reactDomClientNamespace as Dynamic).default ?? reactDomClientNamespace;
-const load_react_jsx_runtime = () => (reactJsxRuntimeNamespace as Dynamic).default ?? reactJsxRuntimeNamespace;
+// 打包器互操作给命名空间对象挂 default；缺失时取整个命名空间。以下装载器同此保证。
+const load_react = (): typeof reactNamespace =>
+  // 打包器互操作可能给命名空间挂 default；缺失时取命名空间本身。
+  (reactNamespace as { default?: typeof reactNamespace }).default ?? reactNamespace;
+const load_scheduler = (): typeof schedulerNamespace =>
+  // 打包器互操作可能给命名空间挂 default；缺失时取命名空间本身。
+  (schedulerNamespace as { default?: typeof schedulerNamespace }).default ?? schedulerNamespace;
+const load_react_dom = (): typeof reactDomNamespace =>
+  // 打包器互操作可能给命名空间挂 default；缺失时取命名空间本身。
+  (reactDomNamespace as { default?: typeof reactDomNamespace }).default ?? reactDomNamespace;
+const load_react_dom_client = (): typeof reactDomClientNamespace =>
+  // 打包器互操作可能给命名空间挂 default；缺失时取命名空间本身。
+  (reactDomClientNamespace as { default?: typeof reactDomClientNamespace }).default ?? reactDomClientNamespace;
+const load_react_jsx_runtime = (): typeof reactJsxRuntimeNamespace =>
+  // 打包器互操作可能给命名空间挂 default；缺失时取命名空间本身。
+  (reactJsxRuntimeNamespace as { default?: typeof reactJsxRuntimeNamespace }).default ?? reactJsxRuntimeNamespace;
 const npm_clsx_hfe = clsxNamespace["clsx"];
 const npm_clsx_Ea = clsxNamespace["clsx"];
 const initializeNpm_clsx_xh = () => {};
@@ -87,7 +97,10 @@ const npm_LabelableProvider_NR = labelableProviderNamespace["LabelableProvider"]
 const npm_useVirtualizer_m7e = reactVirtualNamespace["useVirtualizer"];
 const initializeNpm__tanstack_react_virtual_h7e = () => {};
 const npm_measureElement_mve = virtualCoreNamespace["measureElement"];
-const load_lodash_debounce = () => (lodashDebounceModule as Dynamic).default ?? lodashDebounceModule;
+// 打包器互操作给默认导入挂 default；缺失时取导入本身。
+const load_lodash_debounce = (): typeof lodashDebounceModule =>
+  // 打包器互操作可能给默认导入挂 default；缺失时取导入本身。
+  (lodashDebounceModule as { default?: typeof lodashDebounceModule }).default ?? lodashDebounceModule;
 const npm_useEventListener_bc = usehooksTsNamespace["useEventListener"];
 const npm_useEventCallback_Gpt = usehooksTsNamespace["useEventCallback"];
 const npm_useLocalStorage_QP = usehooksTsNamespace["useLocalStorage"];

@@ -74,7 +74,7 @@ interface PieceDragDependencies {
   session: {
     dragSessions: Ref<Map<string, number>>;
     editing: Ref<boolean>;
-    waitForBoundOperation(key: unknown): Promise<unknown>;
+    waitForBoundOperation(key: string): Promise<unknown>;
   };
   history: {
     boundRecordMergers: Ref<Map<string, (source: CanvasHistoryOp) => void>>;
@@ -110,7 +110,7 @@ interface ElementMoveDependencies {
   session: {
     commitPieceDrag(elementDrag: ElementDrag): Promise<CommitResult>;
     dragSessions: Ref<Map<string, number>>;
-    waitForBoundOperation(key: unknown): Promise<unknown>;
+    waitForBoundOperation(key: string): Promise<unknown>;
   };
   history: {
     boundSelections: Ref<Map<string, BoardSelection>>;
@@ -135,7 +135,7 @@ interface ObjectDropDependencies {
     hoverSession: Ref<DragHoverSession | null>;
     closeHoverTarget(): void;
     pendingSelectionCommands: Ref<number>;
-    waitForBoundOperation(key: unknown): Promise<unknown>;
+    waitForBoundOperation(key: string): Promise<unknown>;
   };
   history: {
     waitForDropHistory(targetFile: string, token: string, kind: string): Promise<void>;

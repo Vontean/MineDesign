@@ -1,43 +1,47 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 
-var CanvasImageDecodeSchedulerSubscribers: Dynamic;
-var CanvasImageDecodeSchedulerCache: Dynamic;
-var isImageDecodeQueued: Dynamic;
-function scheduleImageDecode(requester?: Dynamic, startDecode?: Dynamic): Dynamic {
+const CanvasImageDecodeSchedulerSubscribers: Set<string> = new Set();
+const CanvasImageDecodeSchedulerCache: Map<string, () => void> = new Map();
+const isImageDecodeQueued: (requester: string) => boolean = (requester: string): boolean =>
+  CanvasImageDecodeSchedulerCache.has(requester);
+function scheduleImageDecode(requester: string, startDecode: () => void): () => void {
   CanvasImageDecodeSchedulerSubscribers.has(requester) ||
   CanvasImageDecodeSchedulerSubscribers.size < 4
     ? (CanvasImageDecodeSchedulerSubscribers.add(requester), startDecode())
     : CanvasImageDecodeSchedulerCache.set(requester, startDecode);
-  return (): Dynamic => {
+  return (): void => {
     CanvasImageDecodeSchedulerCache.delete(requester);
     if (!CanvasImageDecodeSchedulerSubscribers.delete(requester)) return;
-    let nextQueued: Dynamic = CanvasImageDecodeSchedulerCache.entries().next();
+    let nextQueued = CanvasImageDecodeSchedulerCache.entries().next();
     if (nextQueued.done) return;
-    let [nextRequester, startNextDecode]: Dynamic = nextQueued.value;
+    let [nextRequester, startNextDecode] = nextQueued.value;
     CanvasImageDecodeSchedulerCache.delete(nextRequester);
     CanvasImageDecodeSchedulerSubscribers.add(nextRequester);
     startNextDecode();
   };
 }
-function isTouchSelectionStart(pointerType?: Dynamic, hasSelectionFlag?: Dynamic): Dynamic {
+function isTouchSelectionStart(pointerType: string, hasSelectionFlag: boolean): boolean {
   return pointerType === "touch" && !hasSelectionFlag;
 }
+type PointerStartEvent = Pick<PointerEvent, "pointerId" | "clientX" | "clientY"> & { isPrimary?: boolean };
+function watchPointerRelease(downEvent: PointerEvent, onRelease: (event: PointerEvent) => void, eventTarget?: EventTarget): () => void;
+// 画板交互层把 nativeEvent 声明为只含 offsetX/offsetY 的子集，运行期仍是 PointerEvent。
+function watchPointerRelease(downEvent: object, onRelease: (event: PointerEvent) => void, eventTarget?: EventTarget): () => void;
 function watchPointerRelease(
-  downEvent?: Dynamic,
-  onRelease?: Dynamic,
-  eventTarget: Dynamic = window,
-): Dynamic {
-  if (downEvent.isPrimary === false) return (): Dynamic => {};
-  let { pointerId: pointerId, clientX: startX, clientY: startY }: Dynamic = downEvent,
-    stopWatching: Dynamic = (): Dynamic => {
-      eventTarget.removeEventListener("pointerup", handlePointerUp);
-      eventTarget.removeEventListener("pointercancel", handlePointerCancel);
-      eventTarget.removeEventListener("pointerdown", handleOtherPointerDown);
+  downEvent: unknown,
+  onRelease: (event: PointerEvent) => void,
+  eventTarget: EventTarget = window,
+): () => void {
+  // 断言依据：调用方传的是 DOM 或 React 指针事件，这里按指针事件字段读取。
+  if ((downEvent as PointerStartEvent).isPrimary === false) return (): void => {};
+  let { pointerId: pointerId, clientX: startX, clientY: startY } = downEvent as PointerStartEvent,
+    stopWatching: () => void = (): void => {
+      // 断言依据：与下面注册时是同一组指针事件处理器。
+      eventTarget.removeEventListener("pointerup", handlePointerUp as EventListener);
+      eventTarget.removeEventListener("pointercancel", handlePointerCancel as EventListener);
+      eventTarget.removeEventListener("pointerdown", handleOtherPointerDown as EventListener);
     },
-    handlePointerUp: Dynamic = (upEvent?: Dynamic): Dynamic => {
+    handlePointerUp: (upEvent: PointerEvent) => void = (upEvent: PointerEvent): void => {
       upEvent.pointerId === pointerId &&
         (stopWatching(),
         !(upEvent.button != null && upEvent.button !== 0) &&
@@ -45,30 +49,36 @@ function watchPointerRelease(
             10 &&
           onRelease(upEvent));
     },
-    handlePointerCancel: Dynamic = (cancelEvent?: Dynamic): Dynamic => {
+    handlePointerCancel: (cancelEvent: PointerEvent) => void = (cancelEvent: PointerEvent): void => {
       cancelEvent.pointerId === pointerId && stopWatching();
     },
-    handleOtherPointerDown: Dynamic = (otherEvent?: Dynamic): Dynamic => {
-      otherEvent !== downEvent &&
+    handleOtherPointerDown: (otherEvent: PointerEvent) => void = (otherEvent: PointerEvent): void => {
+      // downEvent 在这里只用于身份比较。
+      otherEvent !== (downEvent as PointerStartEvent) &&
         (otherEvent.pointerType === "touch" || otherEvent.pointerId === pointerId) &&
         stopWatching();
     };
-  eventTarget.addEventListener("pointerup", handlePointerUp);
-  eventTarget.addEventListener("pointercancel", handlePointerCancel);
-  eventTarget.addEventListener("pointerdown", handleOtherPointerDown);
+  // 断言依据：DOM 对 pointerup、pointercancel、pointerdown 派发的事件是 PointerEvent。
+  eventTarget.addEventListener("pointerup", handlePointerUp as EventListener);
+  eventTarget.addEventListener("pointercancel", handlePointerCancel as EventListener);
+  eventTarget.addEventListener("pointerdown", handleOtherPointerDown as EventListener);
   return stopWatching;
 }
-function preventTouchScroll(scrollTarget?: Dynamic): Dynamic {
-  if (!scrollTarget) return (): Dynamic => {};
-  let handleTouchStart: Dynamic = (touchEvent?: Dynamic): Dynamic => {
+function preventTouchScroll(scrollTarget?: HTMLElement | null): () => void {
+  if (!scrollTarget) return (): void => {};
+  let handleTouchStart: (touchEvent: TouchEvent) => void = (touchEvent: TouchEvent): void => {
     touchEvent.cancelable && touchEvent.preventDefault();
   };
   scrollTarget.addEventListener("touchstart", handleTouchStart, {
     passive: false,
   });
-  return (): Dynamic => scrollTarget.removeEventListener("touchstart", handleTouchStart);
+  return (): void => scrollTarget.removeEventListener("touchstart", handleTouchStart);
 }
-function prefersDragGesture(pointerEvent?: Dynamic, hasSelectionFlag?: Dynamic): Dynamic {
+interface PointerGestureEvent {
+  pointerType: string;
+  shiftKey: boolean;
+}
+function prefersDragGesture(pointerEvent: PointerGestureEvent, hasSelectionFlag: boolean): boolean {
   return pointerEvent.pointerType !== "mouse" || pointerEvent.shiftKey || !hasSelectionFlag;
 }
 export {
@@ -81,11 +91,3 @@ export {
   scheduleImageDecode,
   watchPointerRelease,
 };
-export function installCanvasImageDecodeScheduler(): () => void {
-  return () => {
-    CanvasImageDecodeSchedulerSubscribers = new Set();
-    CanvasImageDecodeSchedulerCache = new Map();
-    isImageDecodeQueued = (requester?: Dynamic): Dynamic =>
-      CanvasImageDecodeSchedulerCache.has(requester);
-  };
-}

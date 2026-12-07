@@ -9,7 +9,6 @@ import {
   type UndoRedoHost,
 } from "./history";
 import type { ArtboardAddStep, ArtboardDeleteStep, CanvasHistoryOp, CanvasManifest } from "../manifest-history";
-import { installPlatformDocumentValues } from "../../platform/document-values";
 import { installPlatformFileContent, setKvClient } from "../../platform/file-content";
 
 // 文字编辑的计数与共享空集合属于别的模块，用最小替身
@@ -20,7 +19,6 @@ vi.mock("../working-state", () => ({
 vi.mock("./shared", () => ({ emptyCanvasSelectionFiles: new Set<string>() }));
 
 beforeAll(() => {
-  installPlatformDocumentValues()();
   installPlatformFileContent()();
 });
 

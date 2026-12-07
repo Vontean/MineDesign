@@ -1,20 +1,24 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type {
+  GroupLayoutCapture,
+  GroupLayoutConstraints,
+  LayoutModel,
+  UngroupedElementRect,
+} from "../../contracts/layout-group";
+
 import { CssEditValidationFontSizeFontFamilyFontWeightValues, normalizeStyleEdits, normalizeTextStyleSnapshot } from "../css/edit-validation";
 import { captureGroupLayout, LayoutGroupCaptureBackgroundColorBorderStyleBorderColorValues } from "./group-capture";
 import { computedTextMetrics, computedWidth, emptyElementHeight } from "../picker/runtime-script";
 
-const finiteOrNull: Dynamic = (candidate?: Dynamic): Dynamic =>
+const finiteOrNull = (candidate?: unknown): number | null =>
   typeof candidate == "number" &&
   Number.isFinite(candidate) &&
   Math.abs(candidate) < 1e6
     ? candidate
     : null;
-const toPx: Dynamic = (pixels?: Dynamic): Dynamic =>
+const toPx = (pixels: number): string =>
   String(Math.round(pixels)) + "px";
-const marginProperties: Dynamic = [
+const marginProperties: string[] = [
   "margin-top",
   "margin-right",
   "margin-bottom",
@@ -26,7 +30,7 @@ const marginProperties: Dynamic = [
   "margin-block-start",
   "margin-block-end",
 ];
-const insetShorthandProperties: Dynamic = [
+const insetShorthandProperties: string[] = [
   "inset-inline",
   "inset-block",
   "inset-inline-start",
@@ -34,10 +38,11 @@ const insetShorthandProperties: Dynamic = [
   "inset-block-start",
   "inset-block-end",
 ];
-function normalizeGroupedLayoutConstraints(rawConstraints?: Dynamic): Dynamic {
+function normalizeGroupedLayoutConstraints(rawConstraints?: unknown): GroupLayoutConstraints | null {
   if (rawConstraints === null || typeof rawConstraints != "object") return null;
-  let source: Dynamic = rawConstraints,
-    keys: Dynamic = [
+  // 运行时保证：上面已排除 null 与非对象值，这里是捕获脚本交付的普通对象。
+  let source = rawConstraints as Record<string, unknown>,
+    keys = [
       "widthAuto",
       "heightAuto",
       "widthPercent",
@@ -48,26 +53,28 @@ function normalizeGroupedLayoutConstraints(rawConstraints?: Dynamic): Dynamic {
       "bottom",
       "marginAuto",
     ];
+  // 运行时保证：上面的 every 已确认这九个键都是布尔值，fromEntries 的输出正好具备这些键。
   return keys.every(
-    (key?: Dynamic): Dynamic => typeof source[key] == "boolean",
+    (key: string): boolean => typeof source[key] == "boolean",
   )
     ? Object.fromEntries(
         keys.map(
-          (key?: Dynamic): Dynamic => [key, source[key] === true],
+          (key: string): [string, boolean] => [key, source[key] === true],
         ),
-      )
+      ) as GroupLayoutConstraints
     : null;
 }
 function normalizeGroupLayoutCapture(
-  captures?: Dynamic,
-  expectedCount?: Dynamic,
-): Dynamic {
+  captures?: unknown,
+  expectedCount?: number,
+): Array<GroupLayoutCapture | null> | null {
   return !Array.isArray(captures) || captures.length !== expectedCount
     ? null
-    : captures.map((entry?: Dynamic): Dynamic => {
+    : captures.map((entry?: unknown): GroupLayoutCapture | null => {
         if (entry === null || typeof entry != "object") return null;
-        let source: Dynamic = entry,
-          [left, top, width, height]: Dynamic = [
+        // 运行时保证：上面已排除 null 与非对象值，这里是捕获脚本交付的普通对象。
+        let source = entry as Record<string, unknown>,
+          [left, top, width, height] = [
             finiteOrNull(source.left),
             finiteOrNull(source.top),
             finiteOrNull(source.width),
@@ -82,36 +89,38 @@ function normalizeGroupLayoutCapture(
           height < 0
         )
           return null;
-        let position: Dynamic =
+        let position: "absolute" | "fixed" | "flow" =
             source.position === "absolute" || source.position === "fixed"
               ? source.position
               : "flow",
-          freeze: Dynamic =
+          // 运行时保证：下面的判断已确认 freeze 是非数组对象，捕获脚本只写入样式字符串。
+          freeze: Record<string, unknown> | null =
             source.freeze !== null &&
             typeof source.freeze == "object" &&
             !Array.isArray(source.freeze)
-              ? source.freeze
+              ? source.freeze as Record<string, unknown>
               : null,
-          changed: Dynamic = Array.isArray(source.changed)
+          changed: string[] = Array.isArray(source.changed)
             ? source.changed.filter(
-                (property?: Dynamic): Dynamic =>
+                (property: string): boolean =>
                   typeof property == "string" &&
                   CssEditValidationFontSizeFontFamilyFontWeightValues.includes(
                     property,
                   ),
               )
             : [],
-          carry: Dynamic = {};
+          carry: Record<string, string> = {};
+        // 运行时保证：下面的判断已确认 carry 是非数组对象。
         if (
           source.carry !== null &&
           typeof source.carry == "object" &&
           !Array.isArray(source.carry)
         )
-          for (let carryProperty of LayoutGroupCaptureBackgroundColorBorderStyleBorderColorValues as Dynamic) {
-            let carryValue: Dynamic = source.carry[carryProperty];
+          for (let carryProperty of LayoutGroupCaptureBackgroundColorBorderStyleBorderColorValues) {
+            let carryValue = (source.carry as Record<string, unknown>)[carryProperty];
             typeof carryValue == "string" && (carry[carryProperty] = carryValue);
           }
-        let zIndex: Dynamic =
+        let zIndex: number =
           typeof source.zIndex == "number" &&
           Number.isInteger(source.zIndex) &&
           source.zIndex > 0 &&
@@ -156,13 +165,13 @@ function normalizeGroupLayoutCapture(
       });
 }
 async function inspectGroupLayout(
-  webview?: Dynamic,
-  rootName?: Dynamic,
-  tids?: Dynamic,
-  ancestorTids?: Dynamic,
-  shouldCaptureTextStyles: Dynamic = true,
-): Promise<Dynamic> {
-  let script: Dynamic =
+  webview: { executeJavaScript(script: string, timeout: number): Promise<unknown> } | null,
+  rootName: string,
+  tids: number[],
+  ancestorTids: number[],
+  shouldCaptureTextStyles = true,
+): Promise<Array<GroupLayoutCapture | null> | null | undefined> {
+  let script: string =
     "(" +
     captureGroupLayout.toString() +
     ")(" +
@@ -175,7 +184,7 @@ async function inspectGroupLayout(
         : null,
       LayoutGroupCaptureBackgroundColorBorderStyleBorderColorValues,
     ]
-      .map((captureArgument?: Dynamic): Dynamic => JSON.stringify(captureArgument))
+      .map((captureArgument: unknown): string | undefined => JSON.stringify(captureArgument))
       .join(",") +
     ",{capture:" +
     computedTextMetrics.toString() +
@@ -186,27 +195,28 @@ async function inspectGroupLayout(
     "})";
   try {
     return normalizeGroupLayoutCapture(
-      await webview.executeJavaScript(script, 4e3),
+      await webview!.executeJavaScript(script, 4e3),
       tids.length,
     );
   } catch {
     return;
   }
 }
-function commonSelectedAncestor(model?: Dynamic, tids?: Dynamic): Dynamic {
-  let ancestorTid: Dynamic = tids.length > 0 ? model.parentTid(tids[0]) : null;
+function commonSelectedAncestor(model: LayoutModel, tids: number[]): number[] {
+  let ancestorTid: number | null = tids.length > 0 ? model.parentTid(tids[0]) : null;
+  // 运行时保证：循环条件里的 ancestorTid !== null 保证闭包只在有祖先时读取它。
   for (
     ;
     ancestorTid !== null &&
     !tids.every(
-      (tid: number): Dynamic => model.isWithin(ancestorTid, tid),
+      (tid: number): boolean => model.isWithin(ancestorTid!, tid),
     );
 
   )
     ancestorTid = model.parentTid(ancestorTid);
-  let chain: Dynamic = [];
+  let chain: number[] = [];
   for (
-    let cursor: Dynamic = ancestorTid;
+    let cursor: number | null = ancestorTid;
     cursor !== null;
     cursor = model.parentTid(cursor)
   )
@@ -214,55 +224,56 @@ function commonSelectedAncestor(model?: Dynamic, tids?: Dynamic): Dynamic {
   return chain;
 }
 function freezeTextStyleForLayout(
-  model?: Dynamic,
-  tid?: number,
-  layout?: Dynamic,
-): Dynamic {
+  model: LayoutModel,
+  tid: number,
+  layout: GroupLayoutCapture,
+): void {
   if (!(!layout.freeze || layout.changed.length === 0))
+    // 运行时保证：normalizeTextStyleSnapshot 只返回 [属性, 字符串值] 对，值不是字符串的条目被过滤。
     for (let [property, propertyValue] of normalizeTextStyleSnapshot(
       layout.freeze,
-    ) as Dynamic)
+    ) as Array<[string, string]>)
       layout.changed.includes(property) &&
         !model.hasAuthoredStyle(tid, property) &&
         model.setStyleProperty(tid, property, propertyValue);
 }
 function resetPositioningProperty(
-  model?: Dynamic,
-  tid?: number,
-  property?: Dynamic,
-  renderedValue?: Dynamic,
-  hadInlineInset?: Dynamic,
-): Dynamic {
-  let hadAuthoredValue: Dynamic =
+  model: LayoutModel,
+  tid: number,
+  property: string,
+  renderedValue: boolean | null | undefined,
+  hadInlineInset: boolean,
+): void {
+  let hadAuthoredValue: boolean =
     hadInlineInset || model.inlineStyleValue(tid, property) !== "";
   model.setStyleProperty(tid, property, null);
   (model.hasAuthoredStyle(tid, property) || (renderedValue === true && !hadAuthoredValue)) &&
     model.setStyleProperty(tid, property, "auto");
 }
-function layoutCarryStyle(layout?: Dynamic): Dynamic {
-  let entries: Dynamic = new Map(
+function layoutCarryStyle(layout: GroupLayoutCapture): Array<[string, string]> {
+  let entries: Map<string, string> = new Map(
     normalizeStyleEdits(Object.entries(layout.carry)).flatMap(
-      ([property, propertyValue]: Dynamic): Dynamic =>
+      ([property, propertyValue]: [string, string | null]): Array<[string, string]> =>
         propertyValue === null ? [] : [[property, propertyValue]],
     ),
   );
-  for (let group of ["border-", "radius"] as Dynamic) {
-    let groupProperties: Dynamic = Object.keys(layout.carry).filter(
-      (property?: Dynamic): Dynamic =>
+  for (let group of ["border-", "radius"]) {
+    let groupProperties: string[] = Object.keys(layout.carry).filter(
+      (property: string): boolean =>
         group === "radius"
           ? property.endsWith("-radius")
           : property.startsWith(group) && !property.endsWith("-radius"),
     );
-    if (groupProperties.some((property?: Dynamic): Dynamic => !entries.has(property)))
-      for (let property of groupProperties as Dynamic) entries.delete(property);
+    if (groupProperties.some((property: string): boolean => !entries.has(property)))
+      for (let property of groupProperties) entries.delete(property);
   }
   return [...entries];
 }
 function ungroupedElementRect(
-  model?: Dynamic,
-  tid?: number,
-  layout?: Dynamic,
-): Dynamic {
+  model: LayoutModel,
+  tid: number,
+  layout: GroupLayoutCapture,
+): UngroupedElementRect {
   if (layout.position === "flow")
     return {
       left: layout.left,
@@ -272,44 +283,44 @@ function ungroupedElementRect(
       height: layout.pinHeight > 0 ? layout.pinHeight : null,
       autoWidth: false,
     };
-  let rendered: Dynamic = layout.rendered,
-    effectiveStyle: Dynamic = (property?: Dynamic): Dynamic =>
+  let rendered = layout.rendered,
+    effectiveStyle = (property: string): string =>
       model.effectiveStyleValue(tid, property),
-    hasAuthoredStyle: Dynamic = (property?: Dynamic): Dynamic =>
+    hasAuthoredStyle = (property: string): boolean =>
       model.hasAuthoredStyle(tid, property),
-    hasInsetOnAxis: Dynamic = (axis?: Dynamic): Dynamic =>
+    hasInsetOnAxis = (axis: string): boolean =>
       effectiveStyle("inset-" + axis) !== "" ||
       (effectiveStyle("inset-" + axis + "-start") !== "" &&
         effectiveStyle("inset-" + axis + "-end") !== ""),
-    isWidthAuto: Dynamic = rendered ? rendered.widthAuto : !hasAuthoredStyle("width"),
-    isHeightAuto: Dynamic = rendered ? rendered.heightAuto : !hasAuthoredStyle("height"),
-    isHorizontallyPinned: Dynamic = rendered
+    isWidthAuto = rendered ? rendered.widthAuto : !hasAuthoredStyle("width"),
+    isHeightAuto = rendered ? rendered.heightAuto : !hasAuthoredStyle("height"),
+    isHorizontallyPinned = rendered
       ? rendered.left && rendered.right
       : (hasAuthoredStyle("left") && hasAuthoredStyle("right")) || hasInsetOnAxis("inline"),
-    isVerticallyPinned: Dynamic = rendered
+    isVerticallyPinned = rendered
       ? rendered.top && rendered.bottom
       : (hasAuthoredStyle("top") && hasAuthoredStyle("bottom")) || hasInsetOnAxis("block"),
-    hasRelativeWidth: Dynamic =
+    hasRelativeWidth: boolean =
       layout.lostWidth ||
       (isWidthAuto
         ? isHorizontallyPinned || layout.wraps
         : rendered
           ? rendered.widthPercent
           : effectiveStyle("width").includes("%")),
-    hasRelativeHeight: Dynamic =
+    hasRelativeHeight: boolean =
       layout.lostHeight ||
       (isHeightAuto
         ? isVerticallyPinned
         : rendered
           ? rendered.heightPercent
           : effectiveStyle("height").includes("%")),
-    hasAutoMargin: Dynamic = rendered
+    hasAutoMargin = rendered
       ? rendered.marginAuto
       : [
           "margin",
           ...marginProperties,
         ].some(
-          (property?: Dynamic): Dynamic => effectiveStyle(property).includes("auto"),
+          (property: string): boolean => effectiveStyle(property).includes("auto"),
         );
   return {
     left: hasAutoMargin ? layout.left : layout.left - layout.marginLeft,
@@ -321,13 +332,13 @@ function ungroupedElementRect(
   };
 }
 function restoreUngroupedLayout(
-  model?: Dynamic,
-  tid?: number,
-  layout?: Dynamic,
-  rect?: Dynamic,
-  offsetX?: Dynamic,
-  offsetY?: Dynamic,
-): Dynamic {
+  model: LayoutModel,
+  tid: number,
+  layout: GroupLayoutCapture,
+  rect: UngroupedElementRect,
+  offsetX: number,
+  offsetY: number,
+): void {
   layout.position === "flow"
     ? model.setStyleProperty(tid, "position", "absolute")
     : (layout.lostPosition ||
@@ -352,11 +363,11 @@ function restoreUngroupedLayout(
       ));
   layout.lostBoxSizing !== "" &&
     model.setStyleProperty(tid, "box-sizing", layout.lostBoxSizing);
-  for (let [property, propertyValue] of layoutCarryStyle(layout) as Dynamic)
+  for (let [property, propertyValue] of layoutCarryStyle(layout))
     model.inlineStyleValue(tid, property) === "" &&
       model.setStyleProperty(tid, property, propertyValue);
   if (rect.zeroMargins) {
-    for (let property of marginProperties as Dynamic)
+    for (let property of marginProperties)
       model.setStyleProperty(tid, property, null);
     model.setStyleProperty(tid, "margin", "0px");
   }
@@ -364,8 +375,8 @@ function restoreUngroupedLayout(
     model.setStyleProperty(tid, "width", String(rect.width) + "px");
   rect.height !== null &&
     model.setStyleProperty(tid, "height", String(rect.height) + "px");
-  let hadInsetShorthand: Dynamic = false;
-  for (let property of insetShorthandProperties as Dynamic)
+  let hadInsetShorthand = false;
+  for (let property of insetShorthandProperties)
     model.inlineStyleValue(tid, property) &&
       (model.setStyleProperty(tid, property, null), (hadInsetShorthand = true));
   model.setStyleProperty(
@@ -394,48 +405,49 @@ function restoreUngroupedLayout(
   );
 }
 function groupModelElements(
-  model?: Dynamic,
-  tids?: Dynamic,
-  layouts?: Dynamic,
-): Dynamic {
-  let elements: Dynamic = tids
-    .map((tid: number): Dynamic => model.element(tid))
-    .filter((element: Element): Dynamic => element !== null);
+  model: LayoutModel,
+  tids: number[],
+  layouts: GroupLayoutCapture[],
+): Element | null {
+  let elements = tids
+    .map((tid: number): Element | null => model.element(tid))
+    .filter((element): element is Element => element !== null);
   if (
     elements.length === 0 ||
     elements.length !== layouts.length ||
-    layouts.some((layout?: Dynamic): Dynamic => layout.position === "fixed")
+    layouts.some((layout: GroupLayoutCapture): boolean => layout.position === "fixed")
   )
     return null;
-  let parentNode: Dynamic = elements[0].parentNode;
+  let parentNode: Node | null = elements[0].parentNode;
+  // 运行时保证：循环条件里的 parentNode 判断保证闭包只在有父节点时读取它。
   for (
     ;
     parentNode &&
-    !elements.every((element: Element): Dynamic => parentNode.contains(element));
+    !elements.every((element: Element): boolean => parentNode!.contains(element));
 
   )
     parentNode = parentNode.parentNode;
-  let lastElement: Dynamic = elements[elements.length - 1];
+  let lastElement: Node = elements[elements.length - 1];
   for (
     ;
     parentNode && lastElement.parentNode && lastElement.parentNode !== parentNode;
 
   )
     lastElement = lastElement.parentNode;
-  let nextSibling: Dynamic = lastElement.nextSibling,
-    placed: Dynamic = layouts.map(
-      (layout?: Dynamic, index?: Dynamic): Dynamic => ({
+  let nextSibling: ChildNode | null = lastElement.nextSibling,
+    placed = layouts.map(
+      (layout: GroupLayoutCapture, index: number): { b: GroupLayoutCapture; p: UngroupedElementRect } => ({
         b: layout,
         p: ungroupedElementRect(model, tids[index], layout),
       }),
     ),
-    groupLeft: Dynamic = Math.floor(
-      Math.min(...placed.map((entry?: Dynamic): Dynamic => entry.b.left)),
+    groupLeft = Math.floor(
+      Math.min(...placed.map((entry): number => entry.b.left)),
     ),
-    groupTop: Dynamic = Math.floor(
-      Math.min(...placed.map((entry?: Dynamic): Dynamic => entry.b.top)),
+    groupTop = Math.floor(
+      Math.min(...placed.map((entry): number => entry.b.top)),
     ),
-    farEdge: Dynamic = (entry?: Dynamic, axis?: Dynamic): Dynamic =>
+    farEdge = (entry: { b: GroupLayoutCapture; p: UngroupedElementRect }, axis: string): number =>
       axis === "x"
         ? Math.round(entry.p.left - groupLeft) +
           entry.b.width +
@@ -446,27 +458,27 @@ function groupModelElements(
         : Math.round(entry.p.top - groupTop) +
           entry.b.height +
           (entry.p.zeroMargins ? 0 : entry.b.marginTop),
-    groupWidth: Dynamic = Math.ceil(
+    groupWidth = Math.ceil(
       Math.max(
-        ...placed.map((entry?: Dynamic): Dynamic => farEdge(entry, "x")),
+        ...placed.map((entry): number => farEdge(entry, "x")),
       ),
     ),
-    groupHeight: Dynamic = Math.ceil(
+    groupHeight = Math.ceil(
       Math.max(
-        ...placed.map((entry?: Dynamic): Dynamic => farEdge(entry, "y")),
+        ...placed.map((entry): number => farEdge(entry, "y")),
       ),
     ),
-    maxZIndex: Dynamic = Math.max(
+    maxZIndex = Math.max(
       0,
-      ...layouts.map((layout?: Dynamic): Dynamic => layout.zIndex),
+      ...layouts.map((layout: GroupLayoutCapture): number => layout.zIndex),
     ),
-    zIndexStyle: Dynamic =
+    zIndexStyle: string =
       maxZIndex > 0
         ? "; z-index: " + String(maxZIndex)
-        : layouts.some((layout?: Dynamic): Dynamic => layout.localZ)
+        : layouts.some((layout: GroupLayoutCapture): boolean => layout.localZ)
           ? "; z-index: 0"
           : "",
-    groupElement: Dynamic = model.wrapElements(
+    groupElement = model.wrapElements(
       [...tids],
       '<div data-dc-group style="box-sizing: border-box; position: absolute; margin: 0px; left: ' +
         toPx(groupLeft) +
@@ -484,7 +496,7 @@ function groupModelElements(
         groupElement.parentNode === parentNode &&
         nextSibling !== groupElement &&
         parentNode.insertBefore(groupElement, nextSibling),
-      tids.forEach((tid?: number, index?: Dynamic): Dynamic => {
+      tids.forEach((tid: number, index: number): void => {
         restoreUngroupedLayout(
           model,
           tid,

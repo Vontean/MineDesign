@@ -1,13 +1,11 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { getDcPropsJson, setDcPropsJson } from "../html/dc-props";
+import type { EditorModelEntry } from "../../contracts/editor-model";
 
-function getPendingPropKeys(source?: Dynamic, defaultValues?: Dynamic): Dynamic {
-  let propsJson: Dynamic = getDcPropsJson(source);
+function getPendingPropKeys(source: string, defaultValues: Record<string, string>): string | null {
+  let propsJson: string | null = getDcPropsJson(source);
   if (propsJson == null) return null;
-  let parsedProps: Dynamic;
+  let parsedProps: Record<string, unknown>;
   try {
     parsedProps = JSON.parse(propsJson);
   } catch {
@@ -15,12 +13,14 @@ function getPendingPropKeys(source?: Dynamic, defaultValues?: Dynamic): Dynamic 
   }
   if (parsedProps == null || typeof parsedProps != "object" || Array.isArray(parsedProps))
     return null;
-  let propsWithDefaults: Dynamic = parsedProps;
-  for (let [propName, defaultValue] of Object.entries(defaultValues) as Dynamic) {
-    let existingEntry: Dynamic = propsWithDefaults[propName],
-      existingEntryObject: Dynamic =
+  let propsWithDefaults: Record<string, unknown> = parsedProps;
+  for (let [propName, defaultValue] of Object.entries(defaultValues)) {
+    // 上面的类型判断确认这是普通对象。
+    let existingEntry = propsWithDefaults[propName],
+      existingEntryObject: Record<string, unknown> =
         existingEntry && typeof existingEntry == "object" && !Array.isArray(existingEntry)
-          ? existingEntry
+// 上面的判断保证这是普通对象。
+          ? existingEntry as Record<string, unknown>
           : {};
     propsWithDefaults[propName] = {
       ...existingEntryObject,
@@ -29,11 +29,11 @@ function getPendingPropKeys(source?: Dynamic, defaultValues?: Dynamic): Dynamic 
   }
   return setDcPropsJson(source, JSON.stringify(propsWithDefaults));
 }
-function getSavedPendingProps(source?: Dynamic, pendingProps?: Dynamic): Dynamic {
+function getSavedPendingProps(source: string, pendingProps: Record<string, string> | undefined): Record<string, string> | undefined {
   if (pendingProps === undefined) return;
-  let propsJson: Dynamic = getDcPropsJson(source);
+  let propsJson: string | null = getDcPropsJson(source);
   if (propsJson == null) return;
-  let parsedProps: Dynamic;
+  let parsedProps: Record<string, unknown>;
   try {
     parsedProps = JSON.parse(propsJson);
   } catch {
@@ -41,13 +41,15 @@ function getSavedPendingProps(source?: Dynamic, pendingProps?: Dynamic): Dynamic
   }
   if (parsedProps == null || typeof parsedProps != "object" || Array.isArray(parsedProps))
     return;
-  let propDefinitions: Dynamic = parsedProps,
-    savedDefaults: Dynamic = {};
-  for (let propName of Object.keys(pendingProps) as Dynamic) {
-    let propDefinition: Dynamic = Object.hasOwn(propDefinitions, propName)
-        ? propDefinitions[propName]
+  let propDefinitions: Record<string, unknown> = parsedProps,
+    savedDefaults: Record<string, string> = {};
+  for (let propName of Object.keys(pendingProps)) {
+    // 已确认 data-props 是普通对象。
+    let propDefinition: Record<string, unknown> | undefined = Object.hasOwn(propDefinitions, propName)
+// 上面的判断保证这是普通对象。
+        ? propDefinitions[propName] as Record<string, unknown>
         : undefined,
-      savedDefault: Dynamic =
+      savedDefault: unknown =
         propDefinition != null && typeof propDefinition == "object" && !Array.isArray(propDefinition)
           ? propDefinition.default
           : undefined;
@@ -55,17 +57,17 @@ function getSavedPendingProps(source?: Dynamic, pendingProps?: Dynamic): Dynamic
   }
   return Object.keys(savedDefaults).length > 0 ? savedDefaults : undefined;
 }
-function clearSavedPendingProps(artboard?: Dynamic): Dynamic {
-  let pendingProps: Dynamic = artboard.pendingProps,
-    savedDefaults: Dynamic = getSavedPendingProps(artboard.src, pendingProps);
+function clearSavedPendingProps(artboard: EditorModelEntry) {
+  let pendingProps = artboard.pendingProps,
+    savedDefaults = getSavedPendingProps(artboard.src, pendingProps);
   if (pendingProps === undefined || savedDefaults === undefined) return;
-  let remainingProps: Dynamic = Object.fromEntries(
+  let remainingProps = Object.fromEntries(
       Object.entries(pendingProps).filter(
-        ([propName, propValue]: Dynamic): Dynamic =>
+        ([propName, propValue]) =>
           !(Object.hasOwn(savedDefaults, propName) && savedDefaults[propName] === propValue),
       ),
     ),
-    length: Dynamic = Object.keys(remainingProps).length;
+    length = Object.keys(remainingProps).length;
   if (length === 0) {
     artboard.pendingProps = undefined;
     artboard.pendingPropsBase = undefined;

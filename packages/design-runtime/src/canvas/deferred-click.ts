@@ -1,19 +1,47 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 
+interface DeferredClickPoint {
+  x: number;
+  y: number;
+}
+interface DeferredPointerDownEvent {
+  clientX: number;
+  clientY: number;
+  pointerId: number;
+}
+interface DeferredPointerMoveEvent {
+  pointerId: number;
+  clientX: number;
+  clientY: number;
+}
+interface PendingPointerClick {
+  x: number;
+  y: number;
+  id: number;
+  what: unknown;
+  travelled: boolean;
+  asked: boolean;
+  up: boolean;
+}
+interface DeferredPointerClick {
+  down(pointerEvent: DeferredPointerDownEvent, payload?: unknown): void;
+  move(moveEvent: DeferredPointerMoveEvent): void;
+  end(hasPointerUp?: boolean): void;
+  contextmenu(): boolean;
+  clear(): void;
+}
 function createDeferredPointerClick(
-  onClick?: Dynamic,
-  threshold: Dynamic = 3,
-): Dynamic {
-  let pendingClick: Dynamic = null,
-    fireClick: Dynamic = (): Dynamic => {
-      let pending: Dynamic = pendingClick;
+  onClick?: (point: DeferredClickPoint, what: unknown) => void,
+  threshold: number = 3,
+): DeferredPointerClick {
+  let pendingClick: PendingPointerClick | null = null,
+    fireClick: () => void = (): void => {
+      let pending = pendingClick;
       pendingClick = null;
       pending !== null &&
         !pending.travelled &&
-        onClick(
+        // 保持原实现：原代码直接调用 onClick，唯一调用方总会传入。
+        onClick!(
           {
             x: pending.x,
             y: pending.y,
@@ -22,7 +50,7 @@ function createDeferredPointerClick(
         );
     };
   return {
-    down: (pointerEvent?: Dynamic, payload?: Dynamic): Dynamic => {
+    down: (pointerEvent: DeferredPointerDownEvent, payload?: unknown): void => {
       pendingClick = {
         x: pointerEvent.clientX,
         y: pointerEvent.clientY,
@@ -33,7 +61,7 @@ function createDeferredPointerClick(
         up: false,
       };
     },
-    move: (moveEvent?: Dynamic): Dynamic => {
+    move: (moveEvent: DeferredPointerMoveEvent): void => {
       pendingClick !== null &&
         !pendingClick.up &&
         moveEvent.pointerId === pendingClick.id &&
@@ -41,18 +69,18 @@ function createDeferredPointerClick(
           threshold &&
         (pendingClick.travelled = true);
     },
-    end: (hasPointerUp?: Dynamic): Dynamic => {
+    end: (hasPointerUp?: boolean): void => {
       pendingClick === null ||
         pendingClick.up ||
         ((pendingClick.up = true),
         hasPointerUp || (pendingClick.travelled = true),
         pendingClick.asked && fireClick());
     },
-    contextmenu: (): Dynamic =>
+    contextmenu: (): boolean =>
       pendingClick === null
         ? false
         : ((pendingClick.asked = true), pendingClick.up && fireClick(), true),
-    clear: (): Dynamic => {
+    clear: (): void => {
       pendingClick = null;
     },
   };

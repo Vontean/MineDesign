@@ -1,28 +1,53 @@
-import { type Dynamic } from "../../runtime-types";
+import type { PointerEvent as ReactPointerEvent } from "react";
 import { isTouchSelectionStart, watchPointerRelease } from "../image-decode-scheduler";
 import { selectionPointerDownDecision } from "../hit-testing";
-import { boardSelectionItems, hasBoardSelection } from "../../editor/selection/canvas-selection";
+import { boardSelectionItems, hasBoardSelection, type BoardSelection } from "../../editor/selection/canvas-selection";
+import type { Artboard } from "../../contracts/canvas";
 
+/** 按下画板标题时的外部依赖。 */
 type TitlePressContext = {
-  spec: Dynamic;
-  renamingFile: Dynamic;
+  spec: Artboard;
+  renamingFile: string | null;
   isSelected: boolean;
   canFocusArtboard: boolean;
   isPlaying: boolean;
   artboardPicking: boolean;
-  selectionRef: { current: Dynamic };
-  onSetMoveCommit: Dynamic;
-  onFocus: Dynamic;
-  onSelectObjects: Dynamic;
-  isEventInsideTarget: Dynamic;
-  selectArtboard: Dynamic;
-  hasSelectedElements: Dynamic;
-  beginElementMove: Dynamic;
-  beginBoardDragBound: Dynamic;
+  selectionRef: { current: BoardSelection };
+  onSetMoveCommit: ((...args: never[]) => unknown) | undefined;
+  onFocus: (file: string) => void;
+  onSelectObjects: (selection: BoardSelection, mode: "replace" | "toggle") => void;
+  isEventInsideTarget: (event: { target: EventTarget | null; currentTarget: Element }) => boolean;
+  selectArtboard: (file: string, additive: boolean) => void;
+  hasSelectedElements: () => boolean;
+  beginElementMove: (options: {
+    pointerId: number;
+    captureEl: HTMLElement;
+    clientX: number;
+    clientY: number;
+    leader: { canvas: { file: string } };
+    stillAction: () => void;
+    armWait: null;
+    heldCover: null;
+  }) => void;
+  beginBoardDragBound: (
+    event: ReactPointerEvent<HTMLElement>,
+    board: { file: string },
+    spec: Artboard,
+    selection: BoardSelection,
+    click?: unknown,
+    shouldFocus?: boolean,
+  ) => void;
 };
 
+/** 选择判定结果：现在选中、继续携带的选区与点击语义。 */
+interface PointerDownDecision {
+  selectNow: boolean;
+  carry: BoardSelection;
+  click: "toggle" | "collapse" | null;
+}
+
 /** 标题按下优先处理触摸选择、已选元素移动，再进入画板拖动。 */
-export function pressArtboardTitle(event: Dynamic, {
+export function pressArtboardTitle(event: ReactPointerEvent<HTMLElement>, {
   spec, renamingFile, isSelected, canFocusArtboard, isPlaying, artboardPicking,
   selectionRef, onSetMoveCommit, onFocus, onSelectObjects, isEventInsideTarget,
   selectArtboard, hasSelectedElements, beginElementMove, beginBoardDragBound,
@@ -39,12 +64,12 @@ export function pressArtboardTitle(event: Dynamic, {
       isSelected,
     )
   ) {
-    let touchShiftKey: Dynamic = event.shiftKey,
-      shouldFocusAfterSelect: Dynamic =
+    let touchShiftKey: boolean = event.shiftKey,
+      shouldFocusAfterSelect: boolean =
         !touchShiftKey && !event.altKey;
     watchPointerRelease(
       event.nativeEvent,
-      (): Dynamic => {
+      (): void => {
         selectArtboard(spec.file, touchShiftKey);
         canFocusArtboard &&
           shouldFocusAfterSelect &&
@@ -55,7 +80,7 @@ export function pressArtboardTitle(event: Dynamic, {
     );
     return;
   }
-  let shiftKey: Dynamic = event.shiftKey;
+  let shiftKey: boolean = event.shiftKey;
   if (
     onSetMoveCommit &&
     event.pointerType !== "touch" &&
@@ -69,7 +94,7 @@ export function pressArtboardTitle(event: Dynamic, {
     ) &&
     hasSelectedElements()
   ) {
-    let shouldFocusOnStill: Dynamic =
+    let shouldFocusOnStill: boolean =
       canFocusArtboard && !isPlaying && !artboardPicking;
     beginElementMove({
       pointerId: event.pointerId,
@@ -81,7 +106,7 @@ export function pressArtboardTitle(event: Dynamic, {
           file: spec.file,
         },
       },
-      stillAction: (): Dynamic => {
+      stillAction: (): void => {
         onSelectObjects(
           boardSelectionItems({
             file: spec.file,
@@ -95,7 +120,7 @@ export function pressArtboardTitle(event: Dynamic, {
     });
     return;
   }
-  let pressDecision: Dynamic = selectionPointerDownDecision(
+  let pressDecision: PointerDownDecision = selectionPointerDownDecision(
     selectionRef.current,
     {
       file: spec.file,

@@ -1,20 +1,53 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 
-const NotesFormattingStyledNestsConfig: Dynamic = {
-  styled: (formatLabel?: Dynamic): Dynamic =>
+/** 格式化面板读取的已知状态。 */
+export interface NoteFormattingKnownState {
+  bold?: boolean;
+  italic?: boolean;
+}
+/** 便签当前的格式状态。 */
+interface NoteFormattingState {
+  bold: boolean;
+  italic: boolean;
+  inBold: boolean;
+  inItalic: boolean;
+  allBold: boolean;
+  allItalic: boolean;
+  ul: boolean;
+  ol: boolean;
+}
+/** 拒绝格式化时给用户的提示。 */
+export interface NoteFormattingMessages {
+  styled(formatLabel: string): string;
+  nests: string;
+}
+/** 拒绝格式化提示的共享输入：可传结构化文案表，或直接传自定义提示字符串。 */
+export type NoteFormattingRefusalInput = NoteFormattingMessages | string;
+
+const NotesFormattingStyledNestsConfig: NoteFormattingMessages = {
+  styled: (formatLabel: string): string =>
     uiMessage("inspector.formatting.theWholeNoteIsAlready") + formatLabel + " (its style)",
   nests: "Bold and italic do not combine in a note",
 };
-let noteFormattingExecuting: Dynamic = false;
-const NotesFormattingHandler: Dynamic = (): Dynamic => noteFormattingExecuting;
-const NotesFormattingExecCommand: Dynamic = (
-  ownerDocument?: Dynamic,
-  command?: Dynamic,
-): Dynamic => {
+function resolveNoteFormattingMessages(
+  input?: NoteFormattingRefusalInput,
+): NoteFormattingMessages {
+  if (input === undefined || input === "") return NotesFormattingStyledNestsConfig;
+  if (typeof input === "string") {
+    return {
+      styled: (): string => input,
+      nests: input,
+    };
+  }
+  return input;
+}
+let noteFormattingExecuting = false;
+const NotesFormattingHandler = () => noteFormattingExecuting;
+const NotesFormattingExecCommand = (
+  ownerDocument: Document,
+  command: string,
+): void => {
   noteFormattingExecuting = true;
   try {
     ownerDocument.execCommand("styleWithCSS", false, "false");
@@ -23,21 +56,23 @@ const NotesFormattingExecCommand: Dynamic = (
     noteFormattingExecuting = false;
   }
 };
-const findEditableRoot: Dynamic = (node?: Dynamic): Dynamic =>
-  (node?.nodeType === 1 ? node : (node?.parentElement ?? null))?.closest(
+const findEditableRoot = (node?: Node | null): HTMLElement | null =>
+  // nodeType 为 1 保证是元素节点，可编辑根是 HTML 元素。
+  (node?.nodeType === 1 ? node as Element : (node?.parentElement ?? null))?.closest(
     '[contenteditable="true"]',
-  ) ?? null;
-const NotesFormattingGetSelection: Dynamic = (ownerDocument: Dynamic = document): Dynamic => {
-  let editableRoot: Dynamic = findEditableRoot(
+    // 可编辑根是 HTML 元素。
+  ) as HTMLElement | null ?? null;
+const NotesFormattingGetSelection = (ownerDocument = document): void => {
+  let editableRoot = findEditableRoot(
     ownerDocument.getSelection()?.anchorNode,
   );
   editableRoot && ownerDocument.activeElement !== editableRoot && editableRoot.focus();
 };
 function getNoteFormattingState(
-  ownerDocument: Dynamic = document,
-  knownState?: Dynamic,
-): Dynamic {
-  let state: Dynamic = {
+  ownerDocument = document,
+  knownState?: NoteFormattingKnownState,
+): NoteFormattingState {
+  let state: NoteFormattingState = {
       bold: false,
       italic: false,
       inBold: false,
@@ -47,8 +82,8 @@ function getNoteFormattingState(
       ul: false,
       ol: false,
     },
-    selection: Dynamic = ownerDocument.getSelection(),
-    selectedRange: Dynamic =
+    selection = ownerDocument.getSelection(),
+    selectedRange =
       selection && selection.rangeCount > 0 && !selection.isCollapsed
         ? selection.getRangeAt(0)
         : null;
@@ -62,13 +97,14 @@ function getNoteFormattingState(
     !knownState.italic &&
       ownerDocument.queryCommandState("italic") &&
       (state.italic = state.inItalic = true));
-  let editableRoot: Dynamic = null,
-    currentNode: Dynamic = selectedRange
+  let editableRoot: HTMLElement | null = null,
+    currentNode: Node | null = selectedRange
       ? selectedRange.commonAncestorContainer
       : (selection?.anchorNode ?? null);
   for (; currentNode && currentNode.nodeType !== 9; currentNode = currentNode.parentNode) {
     if (currentNode.nodeType !== 1) continue;
-    let element: Dynamic = currentNode;
+    // nodeType 为 1 保证是元素节点，便签编辑器里是 HTML 元素。
+    let element: HTMLElement = currentNode as HTMLElement;
     if (element.contentEditable === "true") {
       editableRoot = element;
       break;
@@ -85,26 +121,27 @@ function getNoteFormattingState(
             (state.ol = true);
   }
   if (editableRoot && selectedRange) {
-    let matchesSelector: Dynamic = (selector?: Dynamic): Dynamic =>
-      [...editableRoot.querySelectorAll(selector)].some(
-        (node: Node): Dynamic => selectedRange.intersectsNode(node),
+    let matchesSelector = (selector: string) =>
+      // 上面的检查保证可编辑根与选区存在。
+      [...editableRoot!.querySelectorAll(selector)].some(
+        (node: Node) => selectedRange!.intersectsNode(node),
       );
     state.bold ||= matchesSelector("b,strong");
     state.italic ||= matchesSelector("i,em");
-    let allBold: Dynamic = true,
-      allItalic: Dynamic = true,
-      allUnorderedList: Dynamic = true,
-      allOrderedList: Dynamic = true,
-      hasTextNodes: Dynamic = false,
-      textWalker: Dynamic = ownerDocument.createTreeWalker(editableRoot, 4);
+    let allBold = true,
+      allItalic = true,
+      allUnorderedList = true,
+      allOrderedList = true,
+      hasTextNodes = false,
+      textWalker = ownerDocument.createTreeWalker(editableRoot, 4);
     for (
-      let textNode: Dynamic = textWalker.nextNode();
+      let textNode = textWalker.nextNode();
       textNode;
       textNode = textWalker.nextNode()
     ) {
       if (!selectedRange.intersectsNode(textNode)) continue;
       hasTextNodes = true;
-      let parentElement: Dynamic = textNode.parentElement;
+      let parentElement = textNode.parentElement;
       allBold &&= !!parentElement?.closest("b,strong");
       allItalic &&= !!parentElement?.closest("i,em");
       allUnorderedList &&= !!parentElement?.closest("ul");
@@ -122,48 +159,52 @@ function getNoteFormattingState(
   return state;
 }
 function noteFormattingRefusal(
-  format?: Dynamic,
-  knownState?: Dynamic,
-  ownerDocument: Dynamic = document,
-  messages: Dynamic = NotesFormattingStyledNestsConfig,
-): Dynamic {
-  if (knownState[format]) return messages.styled(format);
-  let formatState: Dynamic = getNoteFormattingState(ownerDocument, knownState);
+  format: string,
+  knownState?: NoteFormattingKnownState,
+  ownerDocument = document,
+  messages: NoteFormattingRefusalInput = NotesFormattingStyledNestsConfig,
+): string {
+  let resolvedMessages: NoteFormattingMessages = resolveNoteFormattingMessages(messages);
+  // 调用方只以 "bold" 或 "italic" 调用；保持原实现，knownState 缺失时与原来一样抛错。
+  if (knownState![format as keyof NoteFormattingKnownState]) return resolvedMessages.styled(format);
+  let formatState = getNoteFormattingState(ownerDocument, knownState);
   return (format === "bold" ? formatState.inBold : formatState.inItalic)
     ? ""
     : (format === "bold" ? formatState.italic : formatState.bold)
-      ? messages.nests
+      ? resolvedMessages.nests
       : "";
 }
 function toggleNoteFormatting(
-  format?: Dynamic,
-  knownState?: Dynamic,
-  ownerDocument: Dynamic = document,
-): Dynamic {
+  format: string,
+  knownState?: NoteFormattingKnownState,
+  ownerDocument = document,
+): void {
   noteFormattingRefusal(format, knownState, ownerDocument) === "" &&
     (NotesFormattingGetSelection(ownerDocument),
     NotesFormattingExecCommand(ownerDocument, format));
 }
 function toggleNoteList(
-  listType?: Dynamic,
-  ownerDocument: Dynamic = document,
-): Dynamic {
+  listType: string,
+  ownerDocument = document,
+): void {
   NotesFormattingGetSelection(ownerDocument);
-  let selection: Dynamic = ownerDocument.getSelection(),
-    findBlock: Dynamic = (node: Node): Dynamic => {
-      let element: Dynamic =
-        node?.nodeType === 1 ? node : (node?.parentElement ?? null);
+  let selection = ownerDocument.getSelection(),
+    findBlock = (node: Node): Element | null => {
+      // nodeType 为 1 保证是元素节点。
+      let element: Element | null =
+        // nodeType 为 1 保证是元素节点。
+        node?.nodeType === 1 ? node as Element : (node?.parentElement ?? null);
       return (
         element?.closest("li") ??
         element?.closest('[contenteditable="true"] > *') ??
         null
       );
     },
-    caretOffset: Dynamic = -1;
+    caretOffset = -1;
   if (selection && selection.isCollapsed && selection.anchorNode) {
-    let currentBlock: Dynamic = findBlock(selection.anchorNode);
+    let currentBlock = findBlock(selection.anchorNode);
     if (currentBlock) {
-      let offsetRange: Dynamic = ownerDocument.createRange();
+      let offsetRange = ownerDocument.createRange();
       offsetRange.selectNodeContents(currentBlock);
       offsetRange.setEnd(selection.anchorNode, selection.anchorOffset);
       caretOffset = offsetRange.toString().length;
@@ -173,17 +214,17 @@ function toggleNoteList(
     ownerDocument,
     listType === "ul" ? "insertUnorderedList" : "insertOrderedList",
   );
-  let newBlock: Dynamic =
+  let newBlock: Element | null =
     caretOffset >= 0 && selection?.anchorNode ? findBlock(selection.anchorNode) : null;
   if (newBlock && selection) {
-    let textWalker: Dynamic = ownerDocument.createTreeWalker(newBlock, 4);
+    let textWalker = ownerDocument.createTreeWalker(newBlock, 4);
     for (
-      let textNode: Dynamic = textWalker.nextNode(), remainingOffset: Dynamic = caretOffset;
+      let textNode = textWalker.nextNode(), remainingOffset = caretOffset;
       textNode;
       textNode = textWalker.nextNode()
     ) {
-      let length: Dynamic = (textNode.nodeValue ?? "").length,
-        nonEditableAncestor: Dynamic = textNode.parentElement?.closest(
+      let length = (textNode.nodeValue ?? "").length,
+        nonEditableAncestor = textNode.parentElement?.closest(
           '[contenteditable="false"]',
         );
       if (remainingOffset <= length && !nonEditableAncestor) {

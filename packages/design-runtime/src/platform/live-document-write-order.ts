@@ -1,4 +1,3 @@
-import type { Dynamic } from '../runtime-types';
 import { DELETE_DOCUMENT, dirname } from './document-values';
 import type { PathState } from './live-document-effective';
 
@@ -69,7 +68,7 @@ export function selectNextWrite(
       continue;
     const deleteRank = pathState.pending.patch === DELETE_DOCUMENT ? 1 : 0,
       collectionIndex = collectionWriteOrder(path, context.collections),
-      collectionRank: Dynamic = deleteRank
+      collectionRank = deleteRank
         ? -collectionIndex
         : collectionIndex + (path === context.metaPath ? 0.5 : 0);
     if (

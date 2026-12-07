@@ -1,16 +1,25 @@
 /** Worker entry: disable network/storage APIs, cap console output and dispatch input. */
 import { createEditRuntime, DEFAULT_LIMITS } from "./runtime";
-import type { Dynamic } from "./types";
+import type { EditRuntime, EmitWorkerMessage, WorkerCommand } from "./types";
+interface SandboxScope {
+  postMessage(message: Parameters<EmitWorkerMessage>[0]): void;
+  setInterval(handler: (...args: unknown[]) => void, timeout?: number): number;
+  onmessage: ((event: MessageEvent<WorkerCommand | null>) => void) | null;
+  navigator: Navigator;
+  console: unknown;
+}
 try {
   Function("");
-} catch (value: Dynamic) {
+} catch (value: unknown) {
   throw Error(
     "eval is blocked in the sandbox Worker (the page CSP must allow unsafe-eval for the frame)",
   );
 }
-var sendWorkerMessage: Dynamic = (self as Dynamic).postMessage.bind(self);
-var scheduleHeartbeat: Dynamic = (self as Dynamic).setInterval.bind(self);
-var BLOCKED_WORKER_CAPABILITIES: Dynamic = [
+// 运行时保证：断言处的值在此前已由运行时检查或初始化确认。
+var sendWorkerMessage: EmitWorkerMessage = (self as SandboxScope).postMessage.bind(self);
+// 运行时保证：断言处的值在此前已由运行时检查或初始化确认。
+var scheduleHeartbeat: (handler: (...args: unknown[]) => void, timeout?: number) => number = (self as SandboxScope).setInterval.bind(self);
+var BLOCKED_WORKER_CAPABILITIES: string[] = [
   "fetch",
   "XMLHttpRequest",
   "WebSocket",
@@ -30,44 +39,46 @@ var BLOCKED_WORKER_CAPABILITIES: Dynamic = [
 ];
 for (let value of BLOCKED_WORKER_CAPABILITIES) {
   for (
-    let globalPrototype: Dynamic = self;
+    // 运行时保证：断言处的值在此前已由运行时检查或初始化确认。
+    let globalPrototype: Record<string, unknown> | null = self as Record<string, unknown>;
     globalPrototype && globalPrototype !== Object.prototype;
     globalPrototype = Object.getPrototypeOf(globalPrototype)
   )
     try {
       delete globalPrototype[value];
-    } catch (propertyDeleteError: Dynamic) {}
+    } catch (propertyDeleteError: unknown) {}
   try {
     Object.defineProperty(self, value, {
       value: undefined,
       writable: false,
       configurable: false,
     });
-  } catch (definePropertyError: Dynamic) {}
+  } catch (definePropertyError: unknown) {}
 }
 try {
-  let value: Dynamic = Object.getPrototypeOf((self as Dynamic).navigator);
+  // 运行时保证：断言处的值在此前已由运行时检查或初始化确认。
+  let value: Record<string, unknown> = Object.getPrototypeOf((self as SandboxScope).navigator);
   delete value.sendBeacon;
   delete value.serviceWorker;
   delete value.storage;
   delete value.locks;
-} catch (value: Dynamic) {}
-var consoleLogCount: Dynamic = 0;
-var createConsoleLogger: Dynamic =
-  (logLevel?: Dynamic, ..._extraArguments: Dynamic[]): Dynamic =>
-  (...consoleArguments: Dynamic[]): Dynamic => {
+} catch (value: unknown) {}
+var consoleLogCount = 0;
+var createConsoleLogger: (logLevel?: string, ..._extraArguments: unknown[]) => (...consoleArguments: unknown[]) => void =
+  (logLevel?: string, ..._extraArguments: unknown[]): ((...consoleArguments: unknown[]) => void) =>
+  (...consoleArguments: unknown[]): void => {
     if (consoleLogCount++ >= DEFAULT_LIMITS.maxLogs) return;
-    let value: Dynamic;
+    let value: string;
     try {
       value = consoleArguments
         .map(
-          (loggedValue?: Dynamic, ..._unusedArguments: Dynamic[]): Dynamic =>
+          (loggedValue?: unknown, ..._unusedArguments: unknown[]): string =>
             typeof loggedValue === "string"
               ? loggedValue
               : (JSON.stringify(loggedValue) ?? String(loggedValue)),
         )
         .join(" ");
-    } catch (serializationError: Dynamic) {
+    } catch (serializationError: unknown) {
       value = consoleArguments.map(String).join(" ");
     }
     sendWorkerMessage({
@@ -75,33 +86,35 @@ var createConsoleLogger: Dynamic =
       message: (logLevel === "log" ? "" : logLevel + ": ") + value.slice(0, 1500),
     });
   };
-(self as Dynamic).console = {
+// 运行时保证：断言处的值在此前已由运行时检查或初始化确认。
+(self as SandboxScope).console = {
   log: createConsoleLogger("log"),
   info: createConsoleLogger("log"),
   debug: createConsoleLogger("log"),
   warn: createConsoleLogger("warn"),
   error: createConsoleLogger("error"),
-  trace(): Dynamic {},
+  trace(): void {},
   table: createConsoleLogger("log"),
-  group(): Dynamic {},
-  groupEnd(): Dynamic {},
-  assert(): Dynamic {},
-  time(): Dynamic {},
-  timeEnd(): Dynamic {},
+  group(): void {},
+  groupEnd(): void {},
+  assert(): void {},
+  time(): void {},
+  timeEnd(): void {},
 };
-var editRuntime: Dynamic = createEditRuntime(sendWorkerMessage);
+var editRuntime: EditRuntime = createEditRuntime(sendWorkerMessage);
 scheduleHeartbeat(
-  (..._unusedArguments: Dynamic[]): Dynamic =>
+  (..._unusedArguments: unknown[]): void =>
     sendWorkerMessage({
       kind: "beat",
     }),
   500,
 );
-(self as Dynamic).onmessage = (
-  messageEvent?: Dynamic,
-  ..._unusedArguments: Dynamic[]
-): Dynamic => {
-  let data: Dynamic = messageEvent.data;
+// 运行时保证：断言处的值在此前已由运行时检查或初始化确认。
+(self as SandboxScope).onmessage = (
+  messageEvent: MessageEvent<WorkerCommand | null>,
+  ..._unusedArguments: unknown[]
+): void => {
+  let data: WorkerCommand | null = messageEvent.data;
   if (!data || typeof data !== "object") return;
   try {
     if (data.kind === "init")
@@ -122,7 +135,7 @@ scheduleHeartbeat(
     else if (data.kind === "view") editRuntime.view(data.id, data.req);
     else if (data.kind === "handles") editRuntime.handles(data.since, data.req);
     else if (data.kind === "end") editRuntime.end();
-  } catch (value: Dynamic) {
+  } catch (value: unknown) {
     sendWorkerMessage({
       kind: "error",
       message: ("sandbox: " + String(value)).slice(0, 500),

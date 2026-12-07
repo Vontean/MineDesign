@@ -1,4 +1,7 @@
-import type { Dynamic } from "../runtime-types";
+import type { CommentArea } from "../contracts/comment-anchor";
+import type { Rectangle } from "../contracts/geometry";
+import type { PickerEmptyHit } from "../contracts/picker-bridge";
+import type { DcEditorModelInstance } from "../contracts/editor-model";
 import { classifyElementStyleKind } from "../editor/insert/element-kinds";
 import {
   armPickerByClick, beginPickerTextPlacing, cancelPickerBox, clearPickerPart, finishExitedPickerDrag,
@@ -10,27 +13,47 @@ import { createPreviewHandle } from "../preview/evaluation";
 import { equivalentDesignImportTags } from "./compilation-cache";
 import { reactCanvasShape } from "./shape";
 
+/** 画板会话状态：选择查询只读模型。 */
+interface PickerComponentState {
+  model: DcEditorModelInstance;
+}
+
+/** 画板会话：查询模型与确保已载入。 */
+interface PickerComponentSession {
+  state(name: string): PickerComponentState | null | undefined;
+  ensureModel(name: string): Promise<unknown>;
+}
+
 interface PickerSelectionOptions {
   iframeRef: { current: HTMLIFrameElement | null };
-  componentSessionRef: { current: Dynamic };
+  componentSessionRef: { current: PickerComponentSession };
   artboardComponentId: string;
 }
 
-export function readArtboardRootTids(model: Dynamic): number[] {
+/** 按位置拾取到的画板元素：命中的元素、是否根元素、页面与可编辑文字。 */
+interface PickedArtboardElement {
+  tid: number;
+  rect: Rectangle;
+  root: boolean;
+  page: boolean;
+  text: { tid: number; rect: Rectangle } | null;
+}
+
+export function readArtboardRootTids(model: DcEditorModelInstance): number[] {
   return model.childTids(null).filter((tid: number) =>
     !SelectionActionsHelmetScHelmetPattern.test(model.tagName(tid) ?? ""),
   );
 }
 
-export function modelHasEmptyStage(model: Dynamic, roots = readArtboardRootTids(model)) {
+export function modelHasEmptyStage(model: DcEditorModelInstance, roots = readArtboardRootTids(model)): boolean {
   if (roots.length === 0) return true;
   const root = roots.length === 1 ? model.element(roots[0]) : null;
-  return root != null && pickerElementSignature(root, (element: Element) =>
+  return root != null && pickerElementSignature(root, (element: string) =>
     classifyElementStyleKind(element) === "text",
   );
 }
 
-function matchesTemplateTag(model: Dynamic, tid: number, tag: string) {
+function matchesTemplateTag(model: DcEditorModelInstance, tid: number, tag: string): boolean {
   return equivalentDesignImportTags(model.tagName(tid)?.toLowerCase() ?? "", tag);
 }
 
@@ -41,7 +64,7 @@ export function useArtboardPickerSelection({
   artboardComponentId,
 }: PickerSelectionOptions) {
   const cache: { current: { src: string; tids: number[] } | null } = (0, reactCanvasShape.useRef)(null);
-  const readTextTids = (0, reactCanvasShape.useCallback)((): number[] | null => {
+  const readTextTids: () => number[] | null = (0, reactCanvasShape.useCallback)((): number[] | null => {
     const model = componentSessionRef.current.state(artboardComponentId)?.model;
     if (!model) return null;
     const src = model.serialize();
@@ -52,7 +75,7 @@ export function useArtboardPickerSelection({
     return tids;
   }, [artboardComponentId]);
 
-  const pickAt = (0, reactCanvasShape.useCallback)(
+  const pickAt: (x: number, y: number, mode?: string, candidateTids?: number[]) => Promise<PickerEmptyHit | PickedArtboardElement | null> = (0, reactCanvasShape.useCallback)(
     async (x: number, y: number, mode = "plain", candidateTids: number[] = []) => {
       const preview = createPreviewHandle(iframeRef.current);
       if (!preview || !(await componentSessionRef.current.ensureModel(artboardComponentId))) return null;
@@ -78,7 +101,7 @@ export function useArtboardPickerSelection({
     [artboardComponentId, readTextTids],
   );
 
-  const pickIn = (0, reactCanvasShape.useCallback)(async (box: Dynamic, rootName: string) => {
+  const pickIn: (box: CommentArea, rootName: string) => Promise<number[] | null> = (0, reactCanvasShape.useCallback)(async (box: CommentArea, rootName: string) => {
     const preview = createPreviewHandle(iframeRef.current);
     if (!preview || !(await componentSessionRef.current.ensureModel(artboardComponentId))) return null;
     const picked = await pickInBox(preview, box, rootName);
@@ -92,7 +115,7 @@ export function useArtboardPickerSelection({
     return [...new Set(tids)];
   }, [artboardComponentId]);
 
-  const setShownSelection = (0, reactCanvasShape.useCallback)(
+  const setShownSelection: (tids: Iterable<number> | null, rootName: string | null, anchorTid?: number, sequence?: number) => boolean = (0, reactCanvasShape.useCallback)(
     (tids: Iterable<number> | null, rootName: string | null, anchorTid?: number, sequence?: number) => {
       const preview = createPreviewHandle(iframeRef.current);
       if (!preview) return false;
@@ -102,31 +125,31 @@ export function useArtboardPickerSelection({
     [],
   );
 
-  const clearLabelPart = (0, reactCanvasShape.useCallback)(() => {
+  const clearLabelPart: () => void = (0, reactCanvasShape.useCallback)(() => {
     const preview = createPreviewHandle(iframeRef.current);
     if (preview) clearPickerPart(preview);
   }, []);
-  const hostDrag = (0, reactCanvasShape.useCallback)((mode: string, gestureKey: string, commit?: boolean) => {
+  const hostDrag: (mode: string, gestureKey: string, commit?: boolean) => void = (0, reactCanvasShape.useCallback)((mode: string, gestureKey: string, commit?: boolean) => {
     const preview = createPreviewHandle(iframeRef.current);
     if (preview) finishExitedPickerDrag(preview, mode, gestureKey, !!commit);
   }, []);
-  const cancelBox = (0, reactCanvasShape.useCallback)((gestureKey: string) => {
+  const cancelBox: (gestureKey: string) => void = (0, reactCanvasShape.useCallback)((gestureKey: string) => {
     const preview = createPreviewHandle(iframeRef.current);
     if (preview) cancelPickerBox(preview, gestureKey);
   }, []);
-  const armedByClick = (0, reactCanvasShape.useCallback)((tool: string, options: Dynamic) => {
+  const armedByClick: (tool: string, options: unknown) => void = (0, reactCanvasShape.useCallback)((tool: string, options: unknown) => {
     const preview = createPreviewHandle(iframeRef.current);
     if (preview) armPickerByClick(preview, tool, options);
   }, []);
-  const textPlacing = (0, reactCanvasShape.useCallback)(() => {
+  const textPlacing: () => void = (0, reactCanvasShape.useCallback)(() => {
     const preview = createPreviewHandle(iframeRef.current);
     if (preview) beginPickerTextPlacing(preview);
   }, []);
-  const formatCommand = (0, reactCanvasShape.useCallback)((command: Dynamic) => {
+  const formatCommand: (command: string) => void = (0, reactCanvasShape.useCallback)((command: string) => {
     const preview = createPreviewHandle(iframeRef.current);
     if (preview) formatPickerText(preview, command);
   }, []);
-  const startTextEdit = (0, reactCanvasShape.useCallback)((tid: number, name: string, caret: Dynamic) => {
+  const startTextEdit: (tid: number, name: string, caret?: string) => void = (0, reactCanvasShape.useCallback)((tid: number, name: string, caret?: string) => {
     const preview = createPreviewHandle(iframeRef.current);
     if (preview) startPickerTextEdit(preview, name, tid, caret);
   }, []);

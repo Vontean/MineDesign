@@ -1,20 +1,22 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 import { sanitizeDesignDataLabel, sendDesignSelectionToClaude, sendOrCopyClaudePrompt, wrapUntrustedDesignData } from "./claude-handoff";
+import type { ClaudeSendSession } from "./claude-handoff";
 import { sanitizeDesignContextText } from "./context-publisher";
 import { encodeArtboardSelectionPath } from "../collaboration/selection-paths";
 import { truncateUtf16Safely } from "../platform/comments";
 
-const maxArtboardErrorPromptLength: Dynamic = 1800;
-const maxArtboardErrorFileLabelLength: Dynamic = 120;
-function artboardErrorsPromptText(problems?: Dynamic): Dynamic {
+const maxArtboardErrorPromptLength: number = 1800;
+const maxArtboardErrorFileLabelLength: number = 120;
+export interface ArtboardErrorProblem {
+  file: string;
+  messages: string[];
+}
+function artboardErrorsPromptText(problems: readonly ArtboardErrorProblem[]): string {
   return problems.flatMap(
-    (problem?: Dynamic): Dynamic =>
+    (problem: ArtboardErrorProblem): string[] =>
       problem.messages.map(
-        (message?: Dynamic): Dynamic =>
+        (message: string): string =>
           (encodeArtboardSelectionPath(problem.file) ??
             sanitizeDesignContextText(
               problem.file,
@@ -26,7 +28,7 @@ function artboardErrorsPromptText(problems?: Dynamic): Dynamic {
   ).join(`
 `);
 }
-function artboardErrorsFixRequest(speaker?: Dynamic): Dynamic {
+function artboardErrorsFixRequest(speaker: string): string {
   return (
     (speaker === "I"
       ? uiMessage("canvas.errorPrompt.oneOrMoreArtboardsOn")
@@ -35,11 +37,11 @@ function artboardErrorsFixRequest(speaker?: Dynamic): Dynamic {
   );
 }
 function artboardErrorsFallbackPrompt(
-  problems?: Dynamic,
-  canvasTitle: Dynamic = "",
-): Dynamic {
-  let promptText: Dynamic = artboardErrorsPromptText(problems),
-    titleSection: Dynamic =
+  problems: readonly ArtboardErrorProblem[],
+  canvasTitle: string = "",
+): string {
+  let promptText: string = artboardErrorsPromptText(problems),
+    titleSection: string =
       canvasTitle.trim() !== ""
         ? `
 
@@ -50,7 +52,7 @@ The canvas\u2019s title, from its saved document:
             sanitizeDesignDataLabel(canvasTitle),
           )
         : "",
-    truncationNote: Dynamic =
+    truncationNote: string =
       promptText.length > maxArtboardErrorPromptLength
         ? `
 
@@ -72,11 +74,11 @@ Only the first ` +
   );
 }
 function sendArtboardErrorsToClaude(
-  problems?: Dynamic,
-  session?: Dynamic,
-  canvasTitle: Dynamic = "",
-): Dynamic {
-  let fallbackPrompt: Dynamic = artboardErrorsFallbackPrompt(problems, canvasTitle);
+  problems: readonly ArtboardErrorProblem[],
+  session: ClaudeSendSession | null,
+  canvasTitle: string = "",
+): Promise<unknown> {
+  let fallbackPrompt: string = artboardErrorsFallbackPrompt(problems, canvasTitle);
   return session === null
     ? sendOrCopyClaudePrompt(fallbackPrompt)
     : sendDesignSelectionToClaude(

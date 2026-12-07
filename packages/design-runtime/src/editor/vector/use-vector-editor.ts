@@ -1,75 +1,133 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type { PointerEvent as ReactPointerEvent } from "react";
+import type { Point } from "../../contracts/geometry";
+import type {
+  VectorAnchor,
+  VectorContour,
+  VectorPath,
+  VectorPointSelection,
+} from "../../contracts/vector";
+import type {
+  VectorControlsVisibility,
+  VectorPathView,
+} from "../../contracts/vector-editor";
 import { reactForUseVectorEditor } from "../hooks/latest-callback";
 import { blurVectorInput, captureVectorPointer, constrainVectorPointAngle, deleteVectorAnchor, moveVectorPart, previousContourAnchor, resetVectorControl, sameVectorPath, showVectorControls, vectorHitRadius, vectorPartPoint, VectorPathEditingConstant, TOUCH_HIT_RADIUS_PX, VectorPathEditingLimit, vectorUsesCoarsePointer } from "./path-editing";
 
-function useVectorEditor(request?: Dynamic): Dynamic {
-  let [value, setRequest]: Dynamic = (0,
-    reactForUseVectorEditor.useState)([]),
-    draftRef: Dynamic = (0, reactForUseVectorEditor.useRef)([]),
-    setDraft: Dynamic = (0, reactForUseVectorEditor.useCallback)(
-      (nextRequest?: Dynamic): Dynamic => {
+/** useVectorEditor 的输入：路径、视图、工具与回调。 */
+export interface VectorEditorRequest {
+  path: VectorPath;
+  view: VectorPathView;
+  tool: "select" | "pen";
+  selected?: VectorPointSelection;
+  controls: VectorControlsVisibility;
+  readOnly?: boolean;
+  onLive: (path: VectorPath) => void;
+  onCommit: (path: VectorPath, nextPath: VectorPath, isFinal?: boolean) => void;
+  onSelect: (selection: VectorPointSelection | undefined) => void;
+  onPanStart?: (event: ReactPointerEvent<SVGElement>) => void;
+  onToolDone?: () => void;
+}
+
+/** 指针与键盘入口，直接展开到 SVG 手柄上。 */
+export interface VectorEditorHandles {
+  onPointerDown: (event: ReactPointerEvent<SVGElement>) => void;
+  onPointerMove: (event: ReactPointerEvent<SVGElement>) => void;
+  onPointerLeave: (event: ReactPointerEvent<SVGElement>) => void;
+  onPointerUp: (event: ReactPointerEvent<SVGElement>) => void;
+  onPointerCancel: (event: ReactPointerEvent<SVGElement>) => void;
+  handleKey: (event: KeyboardEvent) => boolean;
+}
+
+/** 会话状态与命令；draft 只在 pen 工具下增长。 */
+export interface VectorEditorSession {
+  handles: VectorEditorHandles;
+  draft: Point[];
+  hover: Point | undefined;
+  hitRadiusPx: number;
+  cancelSession: () => void;
+  closeDraft: () => void;
+  discardDraft: () => void;
+  cancelPenDown: () => void;
+}
+
+/** 指针按下后的拖拽现场；moved 置真后才把变化写回路径。 */
+interface VectorDragGesture {
+  sel: VectorPointSelection;
+  before: VectorPath;
+  chordOrigin: Point | undefined;
+  startModel: Point;
+  grabOffset: Point;
+  startScreen: Point;
+  pointerId: number;
+  moved: boolean;
+  lastRaw?: Point;
+}
+
+function useVectorEditor(request: VectorEditorRequest): VectorEditorSession {
+  let [value, setRequest]: [Point[], (next: Point[]) => void] = (0,
+// 保持原实现：运行时值形状由上方判断或调用方保证，断言不改变行为。
+    reactForUseVectorEditor.useState)([] as Point[]),
+    draftRef: { current: Point[] } = (0, reactForUseVectorEditor.useRef)([]),
+    setDraft: (nextRequest: Point[]) => void = (0, reactForUseVectorEditor.useCallback)(
+      (nextRequest: Point[]): void => {
         draftRef.current = nextRequest;
         setRequest(nextRequest);
       },
       [],
     ),
-    [hoveredPoint, setHoveredPoint]: Dynamic = (0,
-    reactForUseVectorEditor.useState)(undefined),
-    activePointerRef: Dynamic = (0, reactForUseVectorEditor.useRef)(
+    [hoveredPoint, setHoveredPoint]: [Point | undefined, (next: Point | undefined) => void] = (0,
+// 保持原实现：运行时值形状由上方判断或调用方保证，断言不改变行为。
+    reactForUseVectorEditor.useState)(undefined as Point | undefined),
+    activePointerRef: { current: Point | undefined } = (0, reactForUseVectorEditor.useRef)(
       undefined,
     ),
-    pointerTypeRef: Dynamic = (0, reactForUseVectorEditor.useRef)("mouse"),
-    pointerIdRef: Dynamic = (0, reactForUseVectorEditor.useRef)(
+    pointerTypeRef: { current: string } = (0, reactForUseVectorEditor.useRef)("mouse"),
+    pointerIdRef: { current: number | undefined } = (0, reactForUseVectorEditor.useRef)(
       undefined,
     ),
-    shiftKeyRef: Dynamic = (0, reactForUseVectorEditor.useRef)(false),
-    pathRef: Dynamic = (0, reactForUseVectorEditor.useRef)(
+    shiftKeyRef: { current: boolean } = (0, reactForUseVectorEditor.useRef)(false),
+    pathRef: { current: VectorPath } = (0, reactForUseVectorEditor.useRef)(
       request.path,
     );
   pathRef.current = request.path;
-  let viewRef: Dynamic = (0, reactForUseVectorEditor.useRef)(
+  let viewRef: { current: VectorPathView } = (0, reactForUseVectorEditor.useRef)(
     request.view,
   );
   viewRef.current = request.view;
-  let interactionModeRef: Dynamic = (0, reactForUseVectorEditor.useRef)(
+  let interactionModeRef: { current: "append" | "close" | undefined } = (0, reactForUseVectorEditor.useRef)(
       undefined,
     ),
-    gestureRef: Dynamic = (0, reactForUseVectorEditor.useRef)(
+    gestureRef: { current: VectorDragGesture | undefined } = (0, reactForUseVectorEditor.useRef)(
       undefined,
     ),
-    livePathRef: Dynamic = (0, reactForUseVectorEditor.useRef)(null),
-    hitRadius: Dynamic = vectorUsesCoarsePointer()
+    livePathRef: { current: VectorPath | null } = (0, reactForUseVectorEditor.useRef)(null),
+    hitRadius: number = vectorUsesCoarsePointer()
       ? TOUCH_HIT_RADIUS_PX
       : VectorPathEditingConstant,
-    getPointAtEvent: Dynamic = (0, reactForUseVectorEditor.useCallback)(
-      (point?: Dynamic, radius?: Dynamic): Dynamic => {
-        let modelRadius: Dynamic = radius / request.view.scale,
-          radiusSquared: Dynamic = modelRadius * modelRadius,
-          nearestDistance: Dynamic,
-          nearestPoint: Dynamic = radiusSquared,
-          callback: Dynamic = (
-            candidate?: Dynamic,
-            candidateIndex?: Dynamic,
-          ): Dynamic => {
-            let deltaX: Dynamic = candidate.x - point.x,
-              deltaY: Dynamic = candidate.y - point.y,
-              distanceSquared: Dynamic = deltaX * deltaX + deltaY * deltaY;
+    getPointAtEvent: (point: Point, radius: number) => VectorPointSelection | undefined = (0, reactForUseVectorEditor.useCallback)(
+      (point: Point, radius: number): VectorPointSelection | undefined => {
+        let modelRadius = radius / request.view.scale,
+          radiusSquared = modelRadius * modelRadius,
+          nearestDistance: VectorPointSelection | undefined,
+          nearestPoint = radiusSquared,
+          callback = (candidate: Point, candidateIndex: VectorPointSelection): void => {
+            let deltaX = candidate.x - point.x,
+              deltaY = candidate.y - point.y,
+              distanceSquared = deltaX * deltaX + deltaY * deltaY;
             distanceSquared <= nearestPoint && ((nearestPoint = distanceSquared), (nearestDistance = candidateIndex));
           };
         request.path.contours.forEach(
-          (contour?: Dynamic, contourIndex?: Dynamic): Dynamic => {
+          (contour: VectorContour, contourIndex: number): void => {
             contour.anchors.forEach(
-              (anchor?: Dynamic, anchorIndex?: Dynamic): Dynamic => {
+              (anchor: VectorAnchor, anchorIndex: number): void => {
                 callback(anchor, {
                   contour: contourIndex,
                   anchor: anchorIndex,
                   part: "anchor",
                 });
                 if (!(anchorIndex > 0 || contour.closed)) return;
-                let getControlPoint: Dynamic = (controlPart?: Dynamic): Dynamic =>
+                let getControlPoint = (controlPart: string): boolean =>
                   showVectorControls(
                     request.controls,
                     contour,
@@ -106,14 +164,14 @@ function useVectorEditor(request?: Dynamic): Dynamic {
       },
       [request.path, request.view.scale, request.controls, request.selected],
     ),
-    getChordOrigin: Dynamic = (0, reactForUseVectorEditor.useCallback)(
-      (selection?: Dynamic): Dynamic => {
-        let contour: Dynamic = request.path.contours[selection.contour];
+    getChordOrigin: (selection: VectorPointSelection) => Point | undefined = (0, reactForUseVectorEditor.useCallback)(
+      (selection: VectorPointSelection): Point | undefined => {
+        let contour: VectorContour | undefined = request.path.contours[selection.contour];
         if (!contour) return;
-        let anchor: Dynamic = contour.anchors[selection.anchor];
+        let anchor: VectorAnchor | undefined = contour.anchors[selection.anchor];
         if (!anchor) return;
         if (selection.part === "c" && anchor.seg.kind === "cubic") {
-          let previousAnchor: Dynamic = previousContourAnchor(
+          let previousAnchor: VectorAnchor | undefined = previousContourAnchor(
             contour,
             selection.anchor,
           );
@@ -132,7 +190,7 @@ function useVectorEditor(request?: Dynamic): Dynamic {
             x: anchor.x,
             y: anchor.y,
           };
-        let nextAnchor: Dynamic = previousContourAnchor(
+        let nextAnchor: VectorAnchor | undefined = previousContourAnchor(
           contour,
           selection.anchor,
         );
@@ -145,10 +203,10 @@ function useVectorEditor(request?: Dynamic): Dynamic {
       },
       [request.path],
     ),
-    handlePointerDown: Dynamic = (0, reactForUseVectorEditor.useCallback)(
-      (event?: Dynamic): Dynamic => {
+    handlePointerDown: (event: ReactPointerEvent<SVGElement>) => void = (0, reactForUseVectorEditor.useCallback)(
+      (event: ReactPointerEvent<SVGElement>): void => {
         if (event.button !== 0) return;
-        let modelPoint: Dynamic = request.view.toModel(
+        let modelPoint: Point = request.view.toModel(
           event.clientX,
           event.clientY,
         );
@@ -165,8 +223,8 @@ function useVectorEditor(request?: Dynamic): Dynamic {
           event.preventDefault();
           if (pointerIdRef.current !== undefined) return;
           blurVectorInput();
-          let current: Dynamic = draftRef.current,
-            firstDraftPoint: Dynamic =
+          let current: Point[] = draftRef.current,
+            firstDraftPoint: Point =
               event.shiftKey && current.length > 0
                 ? constrainVectorPointAngle(
                     current[current.length - 1],
@@ -174,8 +232,8 @@ function useVectorEditor(request?: Dynamic): Dynamic {
                   )
                 : modelPoint;
           if (current.length >= 3) {
-            let draftStart: Dynamic = current[0],
-              draftEnd: Dynamic =
+            let draftStart: Point = current[0],
+              draftEnd: number =
                 vectorHitRadius(event) / request.view.scale;
             if (
               Math.hypot(draftStart.x - firstDraftPoint.x, draftStart.y - firstDraftPoint.y) <=
@@ -200,7 +258,7 @@ function useVectorEditor(request?: Dynamic): Dynamic {
           return;
         }
         if (gestureRef.current) return;
-        let selectedPoint: Dynamic = getPointAtEvent(
+        let selectedPoint: VectorPointSelection | undefined = getPointAtEvent(
           modelPoint,
           Math.max(vectorHitRadius(event), hitRadius),
         );
@@ -215,7 +273,7 @@ function useVectorEditor(request?: Dynamic): Dynamic {
           event.currentTarget,
           event.pointerId,
         );
-        let selectedPartPoint: Dynamic = vectorPartPoint(
+        let selectedPartPoint: Point | undefined = vectorPartPoint(
           request.path,
           selectedPoint,
         );
@@ -252,14 +310,14 @@ function useVectorEditor(request?: Dynamic): Dynamic {
         getChordOrigin,
       ],
     ),
-    handlePointerMove: Dynamic = (0, reactForUseVectorEditor.useCallback)(
-      (pointerEvent?: Dynamic): Dynamic => {
-        let modelPoint: Dynamic = request.view.toModel(
+    handlePointerMove: (pointerEvent: ReactPointerEvent<SVGElement>) => void = (0, reactForUseVectorEditor.useCallback)(
+      (pointerEvent: ReactPointerEvent<SVGElement>): void => {
+        let modelPoint: Point = request.view.toModel(
           pointerEvent.clientX,
           pointerEvent.clientY,
         );
         if (request.tool === "pen") {
-          let draftPoints: Dynamic = draftRef.current;
+          let draftPoints: Point[] = draftRef.current;
           pointerTypeRef.current = pointerEvent.pointerType;
           pointerEvent.buttons === 0 && (activePointerRef.current = modelPoint);
           setHoveredPoint(
@@ -272,16 +330,16 @@ function useVectorEditor(request?: Dynamic): Dynamic {
           );
           return;
         }
-        let current: Dynamic = gestureRef.current;
+        let current: VectorDragGesture | undefined = gestureRef.current;
         if (!current || pointerEvent.pointerId !== current.pointerId) return;
         if (!current.moved) {
-          let screenDeltaX: Dynamic = pointerEvent.clientX - current.startScreen.x,
-            screenDeltaY: Dynamic = pointerEvent.clientY - current.startScreen.y;
+          let screenDeltaX = pointerEvent.clientX - current.startScreen.x,
+            screenDeltaY = pointerEvent.clientY - current.startScreen.y;
           if (Math.hypot(screenDeltaX, screenDeltaY) < VectorPathEditingLimit)
             return;
           current.moved = true;
           current.before = pathRef.current;
-          let selectedPartPoint: Dynamic = vectorPartPoint(
+          let selectedPartPoint: Point | undefined = vectorPartPoint(
             current.before,
             current.sel,
           );
@@ -292,11 +350,11 @@ function useVectorEditor(request?: Dynamic): Dynamic {
             });
           current.chordOrigin = getChordOrigin(current.sel);
         }
-        let state: Dynamic = {
+        let state: Point = {
             x: modelPoint.x + current.grabOffset.x,
             y: modelPoint.y + current.grabOffset.y,
           },
-          shouldConstrain: Dynamic = pointerEvent.shiftKey
+          shouldConstrain: Point = pointerEvent.shiftKey
             ? constrainVectorPointAngle(
                 current.chordOrigin ?? {
                   x: current.startModel.x + current.grabOffset.x,
@@ -306,7 +364,7 @@ function useVectorEditor(request?: Dynamic): Dynamic {
               )
             : state;
         current.lastRaw = state;
-        let updatedPath: Dynamic = moveVectorPart(
+        let updatedPath: VectorPath = moveVectorPart(
           current.before,
           current.sel,
           shouldConstrain,
@@ -316,39 +374,39 @@ function useVectorEditor(request?: Dynamic): Dynamic {
       },
       [request.tool, request.view, request.onLive, value, getChordOrigin],
     ),
-    handlePointerUp: Dynamic = (0, reactForUseVectorEditor.useCallback)(
-      (pointerEvent?: Dynamic): Dynamic => {
+    handlePointerUp: (pointerEvent: ReactPointerEvent<SVGElement>) => void = (0, reactForUseVectorEditor.useCallback)(
+      (pointerEvent: ReactPointerEvent<SVGElement>): void => {
         if (pointerIdRef.current === pointerEvent.pointerId) {
           pointerIdRef.current = undefined;
           interactionModeRef.current = undefined;
-          let draftPoints: Dynamic = draftRef.current,
-            firstPoint: Dynamic = draftPoints[0];
+          let draftPoints: Point[] = draftRef.current,
+            firstPoint: Point = draftPoints[0];
           if (firstPoint) {
-            let viewTransform: Dynamic = viewRef.current,
-              modelPoint: Dynamic = viewTransform.toModel(
+            let viewTransform: VectorPathView = viewRef.current,
+              modelPoint: Point = viewTransform.toModel(
                 pointerEvent.clientX,
                 pointerEvent.clientY,
               ),
-              lastPoint: Dynamic = draftPoints[draftPoints.length - 1],
-              distanceToStart: Dynamic =
+              lastPoint: Point = draftPoints[draftPoints.length - 1],
+              distanceToStart: Point =
                 pointerEvent.shiftKey && draftPoints.length > 0 && lastPoint
                   ? constrainVectorPointAngle(lastPoint, modelPoint)
                   : modelPoint,
-              pointToStart: Dynamic =
+              pointToStart: number =
                 vectorHitRadius(pointerEvent) / viewTransform.scale;
             Math.hypot(firstPoint.x - distanceToStart.x, firstPoint.y - distanceToStart.y) <=
               pointToStart && cancelGesture.current();
           }
           return;
         }
-        let current: Dynamic = gestureRef.current;
+        let current: VectorDragGesture | undefined = gestureRef.current;
         if (
           !current ||
           pointerEvent.pointerId !== current.pointerId ||
           ((gestureRef.current = undefined), !current.moved)
         )
           return;
-        let livePath: Dynamic = livePathRef.current;
+        let livePath: VectorPath | null = livePathRef.current;
         livePathRef.current = null;
         livePath &&
           !sameVectorPath(livePath, current.before) &&
@@ -356,23 +414,23 @@ function useVectorEditor(request?: Dynamic): Dynamic {
       },
       [request.onCommit],
     ),
-    cancelSession: Dynamic = (0,
-    reactForUseVectorEditor.useCallback)((): Dynamic => {
+    cancelSession: () => void = (0,
+    reactForUseVectorEditor.useCallback)(() => {
       pointerIdRef.current = undefined;
-      let current: Dynamic = gestureRef.current;
+      let current: VectorDragGesture | undefined = gestureRef.current;
       gestureRef.current = undefined;
       current &&
         ((livePathRef.current = null),
         current.moved && request.onLive(current.before));
     }, [request.onLive]);
-  (0, reactForUseVectorEditor.useEffect)((): Dynamic => {
-    let callback: Dynamic = (keyboardEvent?: Dynamic): Dynamic => {
+  (0, reactForUseVectorEditor.useEffect)(() => {
+    let callback = (keyboardEvent: KeyboardEvent): void => {
       if (keyboardEvent.key !== "Shift") return;
-      let isShiftKeyDown: Dynamic = keyboardEvent.type === "keydown";
+      let isShiftKeyDown = keyboardEvent.type === "keydown";
       shiftKeyRef.current = isShiftKeyDown;
-      let current: Dynamic = gestureRef.current;
+      let current: VectorDragGesture | undefined = gestureRef.current;
       if (current && current.moved && current.lastRaw) {
-        let shiftSelection: Dynamic = isShiftKeyDown
+        let shiftSelection: Point = isShiftKeyDown
             ? constrainVectorPointAngle(
                 current.chordOrigin ?? {
                   x: current.startModel.x + current.grabOffset.x,
@@ -381,7 +439,7 @@ function useVectorEditor(request?: Dynamic): Dynamic {
                 current.lastRaw,
               )
             : current.lastRaw,
-          updatedPath: Dynamic = moveVectorPart(
+          updatedPath: VectorPath = moveVectorPart(
             current.before,
             current.sel,
             shiftSelection,
@@ -390,7 +448,7 @@ function useVectorEditor(request?: Dynamic): Dynamic {
         request.onLive(updatedPath);
       }
       if (request.tool === "pen" && activePointerRef.current) {
-        let draftPoints: Dynamic = draftRef.current;
+        let draftPoints: Point[] = draftRef.current;
         setHoveredPoint(
           isShiftKeyDown && draftPoints.length > 0
             ? constrainVectorPointAngle(
@@ -401,42 +459,42 @@ function useVectorEditor(request?: Dynamic): Dynamic {
         );
       }
     };
-    (window as Dynamic).addEventListener("keydown", callback);
-    (window as Dynamic).addEventListener("keyup", callback);
-    return (): Dynamic => {
-      (window as Dynamic).removeEventListener("keydown", callback);
-      (window as Dynamic).removeEventListener("keyup", callback);
+    (window).addEventListener("keydown", callback);
+    (window).addEventListener("keyup", callback);
+    return () => {
+      (window).removeEventListener("keydown", callback);
+      (window).removeEventListener("keyup", callback);
     };
   }, [request.tool, request.onLive]);
-  (0, reactForUseVectorEditor.useEffect)((): Dynamic => {
+  (0, reactForUseVectorEditor.useEffect)(() => {
     request.tool !== "pen" &&
       ((pointerIdRef.current = undefined),
       draftRef.current.length > 0 && setDraft([]),
       resetInteraction());
   }, [request.tool]);
-  function resetInteraction(): Dynamic {
+  function resetInteraction() {
     setHoveredPoint(undefined);
     activePointerRef.current = undefined;
   }
-  function commitPath(items?: Dynamic, constrain?: Dynamic): Dynamic {
-    let current: Dynamic = activePointerRef.current;
+  function commitPath(items: Point[], constrain?: boolean) {
+    let current: Point | undefined = activePointerRef.current;
     if (!current || items.length === 0) {
       resetInteraction();
       return;
     }
-    let lastPoint: Dynamic = items[items.length - 1];
+    let lastPoint: Point = items[items.length - 1];
     setHoveredPoint(
       constrain && lastPoint
         ? constrainVectorPointAngle(lastPoint, current)
         : current,
     );
   }
-  function buildPath(): Dynamic {
-    let current: Dynamic = draftRef.current;
+  function buildPath() {
+    let current: Point[] = draftRef.current;
     if (current.length < 3) return;
     pointerIdRef.current = undefined;
-    let anchors: Dynamic = current.map(
-        (point?: Dynamic): Dynamic => ({
+    let anchors: VectorAnchor[] = current.map(
+        (point: Point): VectorAnchor => ({
           x: point.x,
           y: point.y,
           seg: {
@@ -444,7 +502,7 @@ function useVectorEditor(request?: Dynamic): Dynamic {
           },
         }),
       ),
-      path: Dynamic = request.path;
+      path: VectorPath = request.path;
     request.onCommit(path, {
       contours: [
         ...path.contours,
@@ -458,12 +516,12 @@ function useVectorEditor(request?: Dynamic): Dynamic {
     resetInteraction();
     request.onToolDone?.();
   }
-  let cancelGesture: Dynamic = (0, reactForUseVectorEditor.useRef)(
+  let cancelGesture: { current: () => void } = (0, reactForUseVectorEditor.useRef)(
     buildPath,
   );
   cancelGesture.current = buildPath;
-  let handleKeyboard: Dynamic = (0, reactForUseVectorEditor.useCallback)(
-    (event?: Dynamic): Dynamic => {
+  let handleKeyboard: (event: KeyboardEvent) => boolean = (0, reactForUseVectorEditor.useCallback)(
+    (event: KeyboardEvent): boolean => {
       if (request.tool === "pen") {
         if (
           event.key === "Enter" &&
@@ -484,7 +542,7 @@ function useVectorEditor(request?: Dynamic): Dynamic {
         }
         if (event.key === "Backspace" && draftRef.current.length > 0) {
           event.preventDefault();
-          let remainingDraft: Dynamic = draftRef.current.slice(0, -1);
+          let remainingDraft: Point[] = draftRef.current.slice(0, -1);
           setDraft(remainingDraft);
           interactionModeRef.current = undefined;
           commitPath(remainingDraft, event.shiftKey === true);
@@ -498,10 +556,10 @@ function useVectorEditor(request?: Dynamic): Dynamic {
         !request.readOnly
       ) {
         event.preventDefault();
-        let current: Dynamic = gestureRef.current;
+        let current: VectorDragGesture | undefined = gestureRef.current;
         cancelSession();
-        let basePath: Dynamic = current?.moved ? current.before : request.path,
-          nextPath: Dynamic =
+        let basePath: VectorPath = current?.moved ? current.before : request.path,
+          nextPath: VectorPath =
             request.selected.part === "anchor"
               ? deleteVectorAnchor(basePath, request.selected)
               : resetVectorControl(basePath, request.selected);
@@ -517,19 +575,19 @@ function useVectorEditor(request?: Dynamic): Dynamic {
     handles: {
       onPointerDown: handlePointerDown,
       onPointerMove: handlePointerMove,
-      onPointerLeave: (pointerEvent?: Dynamic): Dynamic => {
+      onPointerLeave: (pointerEvent: ReactPointerEvent<SVGElement>): void => {
         pointerEvent.pointerType === "touch"
           ? pointerTypeRef.current === "touch" && setHoveredPoint(undefined)
           : resetInteraction();
       },
       onPointerUp: handlePointerUp,
-      onPointerCancel: (pointerEvent?: Dynamic): Dynamic => {
+      onPointerCancel: (pointerEvent: ReactPointerEvent<SVGElement>): void => {
         if (pointerIdRef.current === pointerEvent.pointerId) {
           pointerIdRef.current = undefined;
           interactionModeRef.current = undefined;
           return;
         }
-        let current: Dynamic = gestureRef.current;
+        let current: VectorDragGesture | undefined = gestureRef.current;
         if (current && pointerEvent.pointerId === current.pointerId) {
           cancelSession();
           return;
@@ -542,15 +600,15 @@ function useVectorEditor(request?: Dynamic): Dynamic {
     hitRadiusPx: hitRadius,
     cancelSession: cancelSession,
     closeDraft: buildPath,
-    discardDraft: (): Dynamic => {
+    discardDraft: (): void => {
       pointerIdRef.current = undefined;
       setDraft([]);
       resetInteraction();
       request.onToolDone?.();
     },
-    cancelPenDown: (): Dynamic => {
+    cancelPenDown: (): void => {
       if (interactionModeRef.current === "append") {
-        let remainingDraft: Dynamic = draftRef.current.slice(0, -1);
+        let remainingDraft: Point[] = draftRef.current.slice(0, -1);
         setDraft(remainingDraft);
         commitPath(remainingDraft, shiftKeyRef.current);
       } else interactionModeRef.current === "close" && (pointerIdRef.current = undefined);

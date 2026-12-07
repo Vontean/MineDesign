@@ -613,6 +613,7 @@ export {
   useEditorColorSwatches,
   WebkitBackdropFilterValue,
 };
+// 保留 install（spec 例外 ② 跨模块读取：读取其他模块的 StyleSchemaShadowXYBlurConfig）
 export function installEditorPropertiesCssEffects(): () => void {
   return () => {
     

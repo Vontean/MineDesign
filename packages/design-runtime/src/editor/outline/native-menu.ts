@@ -1,12 +1,15 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { nativeContextMenuTimeout, OutlineDcOutlineConstant, OutlineDcOutlineLongSuppressDelay, OutlineDcOutlineRemoveEventListener, OutlineDcOutlineTarget } from "./dc-outline";
 
 import { set_nativeContextMenuTimeout } from "./dc-outline";
-const OutlineNativeMenuTitle1RectOvalConfig: Dynamic = {
+/** 原生菜单项：显示名与图标键。 */
+interface OutlineMenuGlyph {
+  label: string;
+  glyph: string;
+}
+
+const OutlineNativeMenuTitle1RectOvalConfig: Record<string, OutlineMenuGlyph> = {
   title1: {
     get label() { return uiMessage("inspector.nativeMenu.title"); },
     glyph: "title",
@@ -36,27 +39,27 @@ const OutlineNativeMenuTitle1RectOvalConfig: Dynamic = {
     glyph: "image",
   },
 };
-const OutlineNativeMenuLabelGlyphConfig: Dynamic = {
+const OutlineNativeMenuLabelGlyphConfig: OutlineMenuGlyph = {
   get label() { return uiMessage("inspector.nativeMenu.note"); },
   glyph: "note",
 };
-const OutlineNativeMenuVideoLabelGlyphConfig: Dynamic = {
+const OutlineNativeMenuVideoLabelGlyphConfig: OutlineMenuGlyph = {
   get label() { return uiMessage("inspector.nativeMenu.video"); },
   glyph: "image",
 };
-const OutlineNativeMenuLimit: Dynamic = 26;
-const OutlineNativeMenuReplace: Dynamic = (text: string): Dynamic =>
+const OutlineNativeMenuLimit: number = 26;
+const OutlineNativeMenuReplace = (text: string): string =>
   text.trim().replace(/\s+/g, " ");
-const OutlineNativeMenuSlice: Dynamic = (text: string): Dynamic => {
-  let value: Dynamic = OutlineNativeMenuReplace(text);
+const OutlineNativeMenuSlice = (text: string): string => {
+  let value = OutlineNativeMenuReplace(text);
   return value.length > OutlineNativeMenuLimit
     ? `${value.slice(0, OutlineNativeMenuLimit)}\u2026`
     : value;
 };
-function suppressNativeContextMenu(isLongSuppress?: Dynamic): Dynamic {
+function suppressNativeContextMenu(isLongSuppress?: boolean): void {
   nativeContextMenuTimeout != null &&
     clearTimeout(nativeContextMenuTimeout);
-  (window as Dynamic).addEventListener(
+  window.addEventListener(
     "contextmenu",
     OutlineDcOutlineTarget,
     true,

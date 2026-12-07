@@ -24,7 +24,7 @@ type DragPreview = {
   grabDx: number;
   grabDy: number;
   alt: boolean;
-  parked: boolean;
+  parked?: boolean;
 };
 
 export function hasCustomElementDescendant(element: Element, descendants: ArrayLike<Element>) {

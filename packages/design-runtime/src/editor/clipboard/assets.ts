@@ -1,46 +1,65 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { isSupportedDataImage, replaceClipboardPictureSource } from "./annotations";
 import { ClipboardArtboardsLimit, ClipboardArtboardsResolvedValue, maxAssetBytes } from "./artboards";
 import { dataUrlToBlob } from "./file-transfer";
 import { readRasterImagePixels } from "./image-validation";
+import type { ClipboardNotePlacement } from "../../contracts/clipboard";
 
-const ClipboardAssetsConstant: Dynamic = 6e4;
-const ClipboardAssetsHandler: Dynamic = (count: number): Dynamic => count * 2560 * 2560;
-const clipboardPayloadUsage: Dynamic = (clipboard?: Dynamic): Dynamic => ({
+interface ClipboardPictureUploadHooks {
+  gate(file: Blob): string | null | Promise<string | null>;
+  upload(file: Blob): Promise<{ src: string }>;
+  stored(path: string): void;
+  discard(path: string): Promise<boolean>;
+  maxPixels: number;
+  timeoutMs?: number;
+}
+type ClipboardPictureUploadPlacement = ClipboardNotePlacement & { asset?: string };
+interface ClipboardPayloadUsage {
+  count: number;
+  chars: number;
+  has(assetKey: string): boolean;
+}
+
+const ClipboardAssetsConstant = 6e4;
+const ClipboardAssetsHandler = (count: number): number => count * 2560 * 2560;
+const clipboardPayloadUsage = (clipboard: {
+  assets: Record<string, string>;
+  artboards: { src: string }[];
+  files: Record<string, string>;
+}): ClipboardPayloadUsage => ({
   count: Object.keys(clipboard.assets).length,
   chars: [
-    ...clipboard.artboards.map((artboard?: Dynamic): Dynamic => artboard.src),
+    ...clipboard.artboards.map((artboard): string => artboard.src),
     ...Object.values(clipboard.files),
     ...Object.values(clipboard.assets),
   ].reduce(
-    (total?: Dynamic, text?: Dynamic): Dynamic => total + text.length,
+    (total: number, text: string): number => total + text.length,
     0,
   ),
-  has: (assetKey?: Dynamic): Dynamic => Object.hasOwn(clipboard.assets, assetKey),
+  has: (assetKey: string): boolean => Object.hasOwn(clipboard.assets, assetKey),
 });
 async function resolveClipboardPictures(
-  placements?: Dynamic,
-  assetsByKey?: Dynamic,
-  abortState?: Dynamic,
-  uploadHooks?: Dynamic,
-): Promise<Dynamic> {
-  let blobsByKey: Dynamic = new Map(),
-    totalPixels: Dynamic = 0;
+  placements: ClipboardPictureUploadPlacement[],
+  assetsByKey: Map<string, string>,
+  abortState: AbortSignal,
+  uploadHooks: ClipboardPictureUploadHooks,
+): Promise<{ landed: ClipboardNotePlacement[]; failed: number }> {
+  let blobsByKey: Map<string, Blob> = new Map(),
+    totalPixels = 0;
+  // 运行时保证：图片条目由解析流程构造时都带 asset。
   for (let assetKey of new Set(
-    placements.map((placement?: Dynamic): Dynamic => placement.asset),
-  ) as Dynamic) {
-    let entry: Dynamic = assetsByKey.get(assetKey),
-      blob: Dynamic =
+    placements.map((placement): string | undefined => placement.asset),
+  )) {
+    // 运行时保证：assetKey 来自带 asset 的图片条目。
+    let entry = assetsByKey.get(assetKey!),
+      blob: Blob | null =
         entry === undefined
           ? null
           : dataUrlToBlob(
               entry,
               "pasted-picture-" + String(blobsByKey.size + 1),
             ),
-      pixelCount: Dynamic =
+      pixelCount: number | undefined =
         blob === null
           ? undefined
           : readRasterImagePixels(
@@ -49,43 +68,44 @@ async function resolveClipboardPictures(
     blob === null ||
       pixelCount === undefined ||
       totalPixels + pixelCount > uploadHooks.maxPixels ||
-      ((totalPixels += pixelCount), blobsByKey.set(assetKey, blob));
+      // 运行时保证：assetKey 来自带 asset 的图片条目。
+      ((totalPixels += pixelCount), blobsByKey.set(assetKey!, blob));
   }
-  let uploadedSources: Dynamic = new Map(),
-    pendingBlobs: Dynamic = [...blobsByKey],
-    uploadTimeout: Dynamic = (): Dynamic =>
+  let uploadedSources: Map<string, string> = new Map(),
+    pendingBlobs: [string, Blob][] = [...blobsByKey],
+    uploadTimeout = (): Promise<null> =>
       new Promise(
-        (resolve?: Dynamic): Dynamic =>
+        (resolve): ReturnType<typeof setTimeout> =>
           setTimeout(resolve, uploadHooks.timeoutMs ?? ClipboardAssetsConstant, null),
       ),
-    uploadWorker: Dynamic = async (): Promise<Dynamic> => {
+    uploadWorker = async (): Promise<void> => {
       for (
-        let pendingEntry: Dynamic = pendingBlobs.shift();
+        let pendingEntry = pendingBlobs.shift();
         pendingEntry !== undefined && !abortState.aborted;
         pendingEntry = pendingBlobs.shift()
       ) {
-        let [blobKey, pendingBlob]: Dynamic = pendingEntry;
+        let [blobKey, pendingBlob] = pendingEntry;
         if (
           (await Promise.resolve()
-            .then((): Dynamic => uploadHooks.gate(pendingBlob))
-            .catch((): Dynamic => "refused")) !== null ||
+            .then(() => uploadHooks.gate(pendingBlob))
+            .catch((): string => "refused")) !== null ||
           abortState.aborted
         )
           continue;
-        let uploadPromise: Dynamic = Promise.resolve()
-            .then((): Dynamic => uploadHooks.upload(pendingBlob))
+        let uploadPromise = Promise.resolve()
+            .then((): Promise<{ src: string }> => uploadHooks.upload(pendingBlob))
             .then(
-              (uploaded?: Dynamic): Dynamic =>
+              (uploaded): string | null =>
                 typeof uploaded?.src == "string" ? uploaded.src : null,
-              (): Dynamic => null,
+              (): null => null,
             ),
-          uploadedSrc: Dynamic = await Promise.race([uploadPromise, uploadTimeout()]);
+          uploadedSrc = await Promise.race([uploadPromise, uploadTimeout()]);
         if (uploadedSrc === null) {
           uploadPromise
-            .then((abandonedSrc?: Dynamic): Dynamic => {
+            .then((abandonedSrc): void => {
               abandonedSrc?.startsWith("./") && uploadHooks.discard(abandonedSrc.slice(2));
             })
-            .catch((): Dynamic => {});
+            .catch((): void => {});
           continue;
         }
         uploadedSrc.startsWith("./") && uploadHooks.stored(uploadedSrc.slice(2));
@@ -100,9 +120,10 @@ async function resolveClipboardPictures(
       uploadWorker,
     ),
   );
-  let landed: Dynamic = placements.flatMap((placement?: Dynamic): Dynamic => {
-    let entry: Dynamic = uploadedSources.get(placement.asset),
-      replaced: Dynamic =
+  let landed = placements.flatMap((placement): ClipboardNotePlacement[] => {
+    // 运行时保证：图片条目由解析流程构造时都带 asset。
+    let entry = uploadedSources.get(placement.asset!),
+      replaced =
         entry === undefined
           ? null
           : replaceClipboardPictureSource(placement, entry);
@@ -114,21 +135,23 @@ async function resolveClipboardPictures(
   };
 }
 function parseClipboardAssets(
-  clipboard?: Dynamic,
-  placements?: Dynamic,
-  usage: Dynamic = {
+  clipboard: unknown,
+  placements: { asset?: string }[],
+  usage: ClipboardPayloadUsage = {
     count: 0,
     chars: 0,
-    has: (): Dynamic => false,
+    has: (): boolean => false,
   },
-): Dynamic {
-  let entries: Dynamic = new Map(),
-    clipboardAssets: Dynamic = clipboard?.assets;
+): Map<string, string> {
+  let entries: Map<string, string> = new Map(),
+    // 参数是未知剪贴板载荷；非对象会在下面的 typeof 判断处返回空表。
+    clipboardAssets = (clipboard as { assets?: Record<string, string> } | null | undefined)?.assets;
   if (typeof clipboardAssets != "object" || clipboardAssets === null) return entries;
-  let { count: assetCount, chars: charCount }: Dynamic = usage;
-  for (let { asset: assetKey } of placements as Dynamic) {
-    if (entries.has(assetKey) || !Object.hasOwn(clipboardAssets, assetKey)) continue;
-    let assetData: Dynamic = clipboardAssets[assetKey];
+  let { count: assetCount, chars: charCount } = usage;
+  for (let { asset: assetKey } of placements) {
+    // 运行时保证：图片条目由 parseAnnotationClipboard 构造时都带 asset。
+    if (entries.has(assetKey!) || !Object.hasOwn(clipboardAssets, assetKey!)) continue;
+    let assetData = clipboardAssets[assetKey!];
     if (
       !(
         typeof assetData != "string" ||
@@ -136,7 +159,8 @@ function parseClipboardAssets(
         !isSupportedDataImage(assetData)
       )
     ) {
-      if (!usage.has(assetKey)) {
+      // 运行时保证：图片条目由解析流程构造时都带 asset。
+      if (!usage.has(assetKey!)) {
         if (
           assetCount >= ClipboardArtboardsLimit ||
           charCount + assetData.length > ClipboardArtboardsResolvedValue
@@ -145,7 +169,8 @@ function parseClipboardAssets(
         assetCount++;
         charCount += assetData.length;
       }
-      entries.set(assetKey, assetData);
+      // 运行时保证：图片条目由解析流程构造时都带 asset。
+      entries.set(assetKey!, assetData);
     }
   }
   return entries;

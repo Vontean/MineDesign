@@ -1,18 +1,30 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
-import { peerMessageMaxLength, peerChatHoldMs, peerChatFadeMs, peerChatExitDelayMs, CollaborationPeerCursorsMcChatHoldMcChatFadeMcChatExitConfig, normalizePeerMessage, peerCollaboratorIndex, peerCollaboratorToken, reactForUsePresenceComposer } from "./peer-cursors";
+import { peerMessageMaxLength, peerChatHoldMs, peerChatFadeMs, peerChatExitDelayMs, CollaborationPeerCursorsMcChatHoldMcChatFadeMcChatExitConfig, normalizePeerMessage, peerCollaboratorIndex, peerCollaboratorToken, reactForUsePresenceComposer, type PresenceReporter } from "./peer-cursors";
 import { hasBlockingOverlay } from "../editor/chrome/overlay-state";
 import { roomPeersStore } from "../platform/file-content";
+import type { CSSProperties, ChangeEvent, ReactNode } from "react";
 
-const CollaborationPresenceComposerJoin: Dynamic = (text: string): Dynamic =>
+/** 输入框的锚点（指针位置）。 */
+interface PresenceAnchorPoint {
+  x: number;
+  y: number;
+}
+/** 编辑器传入的 presence 组合器参数。 */
+interface PresenceComposerOptions {
+  reporter: () => PresenceReporter | null;
+  color: string;
+  canOpen?: (event: KeyboardEvent) => boolean;
+  idleMs?: number;
+}
+
+const CollaborationPresenceComposerJoin: (text: string) => string = (text: string): string =>
   Array.from(text)
     .slice(0, peerMessageMaxLength)
     .join("");
-function isPeerTextInput(target?: Dynamic): Dynamic {
-  let element: Dynamic = target;
+function isPeerTextInput(target?: unknown): boolean {
+  // 事件目标可能是元素；字段在下面逐个校验。
+  let element = target as { tagName?: unknown; isContentEditable?: unknown } | null | undefined;
   return (
     element != null &&
     typeof element.tagName == "string" &&
@@ -25,42 +37,51 @@ function usePresenceComposer({
   color: color,
   canOpen: canOpen,
   idleMs = peerChatHoldMs,
-}: Dynamic): Dynamic {
-  let [isOpen, setIsOpen]: Dynamic = (0,
+}: PresenceComposerOptions): ReactNode {
+  let [isOpen, setIsOpen] = (0,
     reactForUsePresenceComposer.useState)(false),
-    [isLeaving, setIsLeaving]: Dynamic = (0,
+    [isLeaving, setIsLeaving] = (0,
     reactForUsePresenceComposer.useState)(false),
-    [draft, setDraft]: Dynamic = (0,
+    [draft, setDraft] = (0,
     reactForUsePresenceComposer.useState)(""),
-    [isFading, setIsFading]: Dynamic = (0,
+    [isFading, setIsFading] = (0,
     reactForUsePresenceComposer.useState)(false),
-    closeTimerRef: Dynamic = (0, reactForUsePresenceComposer.useRef)(
+    closeTimerRef: { current: ReturnType<typeof setTimeout> | undefined } = (0, reactForUsePresenceComposer.useRef)(
       undefined,
     ),
-    [bubbleColor, setBubbleColor]: Dynamic = (0,
+    [bubbleColor, setBubbleColor] = (0,
     reactForUsePresenceComposer.useState)(""),
-    [anchorPoint, setAnchorPoint]: Dynamic = (0,
-    reactForUsePresenceComposer.useState)(null),
-    pointerRef: Dynamic = (0, reactForUsePresenceComposer.useRef)(
+    // 初始没有锚点；anchors 的类型为 PresenceAnchorPoint | null。
+    [anchorPoint, setAnchorPoint] = (0,
+    // 初始没有锚点；anchorPoint 的类型为 PresenceAnchorPoint | null。
+    reactForUsePresenceComposer.useState)(null as PresenceAnchorPoint | null),
+    pointerRef: { current: PresenceAnchorPoint | null } = (0, reactForUsePresenceComposer.useRef)(
       null,
     ),
-    isActiveRef: Dynamic = (0, reactForUsePresenceComposer.useRef)(
+    isActiveRef: { current: boolean } = (0, reactForUsePresenceComposer.useRef)(
       false,
     );
   isActiveRef.current = isOpen && !isLeaving;
-  let bubbleRef: Dynamic = (0, reactForUsePresenceComposer.useRef)(
+  let bubbleRef: { current: HTMLDivElement | null } = (0, reactForUsePresenceComposer.useRef)(
       null,
     ),
-    inputRef: Dynamic = (0, reactForUsePresenceComposer.useRef)(
+    inputRef: { current: HTMLInputElement | null } = (0, reactForUsePresenceComposer.useRef)(
       null,
     ),
-    previousFocusRef: Dynamic = (0, reactForUsePresenceComposer.useRef)(
+    previousFocusRef: { current: HTMLElement | null } = (0, reactForUsePresenceComposer.useRef)(
       null,
     ),
-    timersRef: Dynamic = (0, reactForUsePresenceComposer.useRef)(
+    timersRef: { current: ReturnType<typeof setTimeout>[] } = (0, reactForUsePresenceComposer.useRef)(
       [],
     ),
-    latestPropsRef: Dynamic = (0, reactForUsePresenceComposer.useRef)({
+    latestPropsRef: {
+      current: {
+        reporter: () => PresenceReporter | null;
+        canOpen?: (event: KeyboardEvent) => boolean;
+        idleMs: number;
+        color: string;
+      };
+    } = (0, reactForUsePresenceComposer.useRef)({
       reporter: reporter,
       canOpen: canOpen,
       idleMs: idleMs,
@@ -72,64 +93,64 @@ function usePresenceComposer({
     idleMs: idleMs,
     color: color,
   };
-  let clearTimers: Dynamic = (): Dynamic => {
-      for (let timerId of timersRef.current as Dynamic) clearTimeout(timerId);
+  let clearTimers = (): void => {
+      for (let timerId of timersRef.current) clearTimeout(timerId);
       timersRef.current = [];
     },
-    closeComposer: Dynamic = (): Dynamic => {
+    closeComposer = (): void => {
       clearTimers();
       latestPropsRef.current.reporter()?.say("");
       setIsLeaving(true);
       clearTimeout(closeTimerRef.current);
-      closeTimerRef.current = setTimeout((): Dynamic => {
+      closeTimerRef.current = setTimeout((): void => {
         setIsOpen(false);
         setIsLeaving(false);
         setDraft("");
         setIsFading(false);
       }, peerChatExitDelayMs);
-      let current: Dynamic = previousFocusRef.current;
+      let current: HTMLElement | null = previousFocusRef.current;
       previousFocusRef.current = null;
-      let activeElement: Dynamic = (document as Dynamic).activeElement;
+      let activeElement: Element | null = document.activeElement;
       (activeElement === inputRef.current ||
         activeElement === null ||
-        activeElement === (document as Dynamic).body) &&
-        (document as Dynamic).hasFocus() &&
+        activeElement === document.body) &&
+        document.hasFocus() &&
         current?.isConnected &&
         typeof current.focus == "function" &&
         current.focus();
-      (document as Dynamic).activeElement === inputRef.current &&
+      document.activeElement === inputRef.current &&
         inputRef.current?.blur();
     },
-    closeComposerRef: Dynamic = (0, reactForUsePresenceComposer.useRef)(
+    closeComposerRef: { current: () => void } = (0, reactForUsePresenceComposer.useRef)(
       closeComposer,
     );
   closeComposerRef.current = closeComposer;
-  let restartIdleTimers: Dynamic = (): Dynamic => {
+  let restartIdleTimers = (): void => {
       clearTimers();
       setIsFading(false);
-      let currentIdleMs: Dynamic = latestPropsRef.current.idleMs;
+      let currentIdleMs: number = latestPropsRef.current.idleMs;
       timersRef.current = [
-        setTimeout((): Dynamic => setIsFading(true), currentIdleMs),
+        setTimeout((): void => setIsFading(true), currentIdleMs),
         setTimeout(
-          (): Dynamic => closeComposerRef.current(),
+          (): void => closeComposerRef.current(),
           currentIdleMs + peerChatFadeMs,
         ),
       ];
     },
-    reportMessage: Dynamic = (message?: Dynamic): Dynamic => {
+    reportMessage = (message: string): void => {
       latestPropsRef.current
         .reporter()
         ?.say(normalizePeerMessage(message).trim());
     };
-  (0, reactForUsePresenceComposer.useEffect)((): Dynamic => {
-    let handlePointerMove: Dynamic = (event?: Dynamic): Dynamic => {
+  (0, reactForUsePresenceComposer.useEffect)((): (() => void) => {
+    let handlePointerMove = (event: PointerEvent): void => {
         pointerRef.current = {
           x: event.clientX,
           y: event.clientY,
         };
         isActiveRef.current && setAnchorPoint(pointerRef.current);
       },
-      handleSlashKeyDown: Dynamic = (event?: Dynamic): Dynamic => {
+      handleSlashKeyDown = (event: KeyboardEvent): void => {
         if (
           event.key !== "/" ||
           event.metaKey ||
@@ -144,23 +165,24 @@ function usePresenceComposer({
           reporter: getPresenceReporter,
           canOpen: canOpenComposer,
           color: peerColorHex,
-        }: Dynamic = latestPropsRef.current;
+        } = latestPropsRef.current;
         if (
           isPeerTextInput(event.target) ||
           (canOpenComposer !== undefined && !canOpenComposer(event))
         )
           return;
         if (isActiveRef.current) {
-          (document as Dynamic).activeElement !== inputRef.current &&
+          document.activeElement !== inputRef.current &&
             (event.preventDefault(), inputRef.current?.focus(), restartIdleTimers());
           return;
         }
         if (getPresenceReporter()?.live() !== true) return;
         event.preventDefault();
-        previousFocusRef.current = (document as Dynamic).activeElement;
-        let selfPeer: Dynamic = roomPeersStore
+        // document.activeElement 在页面上是 HTMLElement。
+        previousFocusRef.current = document.activeElement as HTMLElement | null;
+        let selfPeer = roomPeersStore
           .getSnapshot()
-          .find((peer?: Dynamic): Dynamic => peer.sameTab);
+          .find((peer): boolean => peer.sameTab);
         setBubbleColor(
           peerCollaboratorToken(
             peerCollaboratorIndex(peerColorHex, selfPeer?.peer ?? ""),
@@ -175,11 +197,11 @@ function usePresenceComposer({
         restartIdleTimers();
         inputRef.current?.focus();
       },
-      flag: Dynamic = false,
-      handleEscapeKeyDown: Dynamic = (event?: Dynamic): Dynamic => {
+      flag: boolean = false,
+      handleEscapeKeyDown = (event: KeyboardEvent): void => {
         if (event.key === "Escape") {
           if (!event.repeat) {
-            let hasModifier: Dynamic =
+            let hasModifier: boolean =
               event.metaKey ||
               event.ctrlKey ||
               event.altKey ||
@@ -199,49 +221,49 @@ function usePresenceComposer({
             event.repeat || closeComposerRef.current());
         }
       },
-      resetEscapeGuard: Dynamic = (event?: Dynamic): Dynamic => {
+      resetEscapeGuard = (event: Event & { key?: string }): void => {
         (event.type === "blur" || event.key === "Escape") && (flag = false);
       };
-    (window as Dynamic).addEventListener("pointermove", handlePointerMove, true);
-    (window as Dynamic).addEventListener("keydown", handleSlashKeyDown);
-    (window as Dynamic).addEventListener("keydown", handleEscapeKeyDown, true);
-    (window as Dynamic).addEventListener("keyup", resetEscapeGuard, true);
-    (window as Dynamic).addEventListener("blur", resetEscapeGuard);
-    return (): Dynamic => {
-      (window as Dynamic).removeEventListener("pointermove", handlePointerMove, true);
-      (window as Dynamic).removeEventListener("keydown", handleSlashKeyDown);
-      (window as Dynamic).removeEventListener("keydown", handleEscapeKeyDown, true);
-      (window as Dynamic).removeEventListener("keyup", resetEscapeGuard, true);
-      (window as Dynamic).removeEventListener("blur", resetEscapeGuard);
+    window.addEventListener("pointermove", handlePointerMove, true);
+    window.addEventListener("keydown", handleSlashKeyDown);
+    window.addEventListener("keydown", handleEscapeKeyDown, true);
+    window.addEventListener("keyup", resetEscapeGuard, true);
+    window.addEventListener("blur", resetEscapeGuard);
+    return (): void => {
+      window.removeEventListener("pointermove", handlePointerMove, true);
+      window.removeEventListener("keydown", handleSlashKeyDown);
+      window.removeEventListener("keydown", handleEscapeKeyDown, true);
+      window.removeEventListener("keyup", resetEscapeGuard, true);
+      window.removeEventListener("blur", resetEscapeGuard);
     };
   }, []);
   (0, reactForUsePresenceComposer.useEffect)(
-    (): Dynamic => (): Dynamic => {
-      for (let timerId of timersRef.current as Dynamic) clearTimeout(timerId);
+    (): (() => void) => (): void => {
+      for (let timerId of timersRef.current) clearTimeout(timerId);
       clearTimeout(closeTimerRef.current);
       latestPropsRef.current.reporter()?.say("");
     },
     [],
   );
   (0, reactForUsePresenceComposer.useLayoutEffect)(
-    (): Dynamic => {
-      let current: Dynamic = bubbleRef.current;
+    (): void => {
+      let current: HTMLDivElement | null = bubbleRef.current;
       if (!current) return;
-      let anchor: Dynamic = anchorPoint ?? {
-          x: (window as Dynamic).innerWidth / 2,
-          y: (window as Dynamic).innerHeight / 2,
+      let anchor: PresenceAnchorPoint = anchorPoint ?? {
+          x: window.innerWidth / 2,
+          y: window.innerHeight / 2,
         },
-        offsetWidth: Dynamic = current.offsetWidth,
-        offsetHeight: Dynamic = current.offsetHeight,
-        left: Dynamic = Math.max(
+        offsetWidth: number = current.offsetWidth,
+        offsetHeight: number = current.offsetHeight,
+        left: number = Math.max(
           4,
           Math.min(
             anchor.x + 10,
-            (window as Dynamic).innerWidth - offsetWidth - 4,
+            window.innerWidth - offsetWidth - 4,
           ),
         ),
-        top: Dynamic =
-          anchor.y + 16 + offsetHeight > (window as Dynamic).innerHeight - 4
+        top: number =
+          anchor.y + 16 + offsetHeight > window.innerHeight - 4
             ? Math.max(4, anchor.y - 12 - offsetHeight)
             : anchor.y + 16;
       current.style.transform =
@@ -254,10 +276,12 @@ function usePresenceComposer({
       className={"mc-cursor-chat-self"}
       data-fading={isFading ? "true" : undefined}
       data-leaving={isLeaving ? "true" : undefined}
+      // 光标气泡的自定义 CSS 变量由 peer-cursors 的样式定义。
       style={{
         ...CollaborationPeerCursorsMcChatHoldMcChatFadeMcChatExitConfig,
         "--mc-chat-hold": idleMs + "ms",
-      }}
+        // 光标气泡的自定义 CSS 变量由 peer-cursors 的样式定义。
+      } as CSSProperties}
     >
       <label
         className={"mc-cursor-chat"}
@@ -278,15 +302,15 @@ function usePresenceComposer({
           size={1}
           readOnly={isLeaving}
           value={draft}
-          onChange={(event?: Dynamic): Dynamic => {
+          onChange={(event: ChangeEvent<HTMLInputElement>): void => {
             restartIdleTimers();
-            let trimmedText: Dynamic = CollaborationPresenceComposerJoin(
+            let trimmedText: string = CollaborationPresenceComposerJoin(
               event.target.value,
             );
             setDraft(trimmedText);
             reportMessage(trimmedText);
           }}
-          onKeyDown={(event?: Dynamic): Dynamic => {
+          onKeyDown={(event): void => {
             isLeaving ||
               event.nativeEvent.isComposing ||
               (restartIdleTimers(),

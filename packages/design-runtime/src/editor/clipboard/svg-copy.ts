@@ -1,13 +1,21 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { injected_svgCapture as injected_svgCapture_r } from "../../dependencies";
 import { conversionFailedMessage as genericCopyFailureMessage } from "../accessibility/announcements";
 import { ClipboardPngCopyASwitchSet, ClipboardPngCopyDataImagePattern, ClipboardPngCopyPattern, ClipboardPngCopySubscribers, ClipboardPngCopyUrlAttributeSet as svgUrlAttributeNames, HttpWwwW3Org1999XlinkValue, svgNamespaceUriForCopy, HttpWwwW3Org2000XmlnsValue, HttpWwwW3OrgXML1998NamespaceValue } from "./png-copy";
 import { describeCaptureFailure } from "../capture/capture-warnings";
 
-function containsSvgExternalResource(cssValue?: Dynamic): Dynamic {
+interface SvgCapturePreview {
+  executeJavaScript(code: string, timeoutMs: number): Promise<unknown>;
+}
+export interface SvgCaptureReply {
+  ok: boolean;
+  softError?: string;
+  svg?: string;
+  blank?: number;
+  clipped?: boolean;
+}
+
+function containsSvgExternalResource(cssValue: string): boolean {
   return (
     cssValue.includes("\\") ||
     /(?:url|image|image-set|src)\s*\(/i.test(
@@ -15,30 +23,31 @@ function containsSvgExternalResource(cssValue?: Dynamic): Dynamic {
     )
   );
 }
-function sanitizeSvgClipboardDom(element: Element): Dynamic {
-  let blankImageCount: Dynamic = 0;
+function sanitizeSvgClipboardDom(element: Element): number {
+  let blankImageCount = 0;
   (element.localName === "title" || element.localName === "desc") &&
     (element.textContent = element.textContent ?? "");
-  for (let child of [...element.childNodes] as Dynamic)
+  for (let child of [...element.childNodes])
     if (child.nodeType === Node.CDATA_SECTION_NODE)
       child.replaceWith(
         element.ownerDocument.createTextNode(child.nodeValue ?? ""),
       );
     else if (child.nodeType === Node.ELEMENT_NODE) {
-      let childElement: Dynamic = child;
+      // 上一行的节点类型判断已保证这是元素节点。
+      let childElement = child as Element;
       if (
         childElement.namespaceURI === svgNamespaceUriForCopy &&
         ClipboardPngCopyASwitchSet.has(childElement.localName)
       ) {
-        let groupElement: Dynamic = element.ownerDocument.createElementNS(
+        let groupElement: Element = element.ownerDocument.createElementNS(
           svgNamespaceUriForCopy,
           "g",
         );
         if (childElement.localName === "switch") {
-          let switchChildren: Dynamic = [...childElement.children],
-            visibleChild: Dynamic =
+          let switchChildren: Element[] = [...childElement.children],
+            visibleChild: Element | undefined =
               switchChildren.find(
-                (candidate?: Dynamic): Dynamic =>
+                (candidate): boolean =>
                   !candidate.hasAttribute("systemLanguage") &&
                   !candidate.hasAttribute("requiredExtensions") &&
                   !candidate.hasAttribute("requiredFeatures"),
@@ -53,10 +62,10 @@ function sanitizeSvgClipboardDom(element: Element): Dynamic {
           ? childElement.remove()
           : (blankImageCount += sanitizeSvgClipboardDom(childElement));
     } else child.nodeType !== Node.TEXT_NODE && child.remove();
-  for (let attribute of [...element.attributes] as Dynamic) {
-    let localName: Dynamic = attribute.localName,
-      lowerName: Dynamic = localName.toLowerCase(),
-      isHrefAttribute: Dynamic =
+  for (let attribute of [...element.attributes]) {
+    let localName = attribute.localName,
+      lowerName = localName.toLowerCase(),
+      isHrefAttribute =
         localName === "href" &&
         (attribute.namespaceURI === null ||
           attribute.namespaceURI === HttpWwwW3Org1999XlinkValue);
@@ -88,44 +97,45 @@ function sanitizeSvgClipboardDom(element: Element): Dynamic {
     blankImageCount++;
   return blankImageCount;
 }
-function sanitizeSvgClipboard(svgText?: Dynamic): Dynamic {
-  let svgDocument: Dynamic = new DOMParser().parseFromString(
+function sanitizeSvgClipboard(svgText: string): { svg: string; blank: number } | null {
+  let svgDocument = new DOMParser().parseFromString(
       svgText,
       "image/svg+xml",
     ),
-    documentElement: Dynamic = svgDocument.documentElement;
+    documentElement = svgDocument.documentElement;
   if (
     documentElement.namespaceURI !== svgNamespaceUriForCopy ||
     documentElement.localName !== "svg" ||
     svgDocument.getElementsByTagNameNS("*", "parsererror").length > 0
   )
     return null;
-  let blankCount: Dynamic = sanitizeSvgClipboardDom(documentElement);
+  let blankCount = sanitizeSvgClipboardDom(documentElement);
   return {
     svg: new XMLSerializer().serializeToString(documentElement),
     blank: blankCount,
   };
 }
-function svgClipboardMimeTypes(hostWindow: Dynamic = window): Dynamic {
-  let ClipboardItem: Dynamic = hostWindow.ClipboardItem;
+function svgClipboardMimeTypes(hostWindow: typeof window = window): string[] {
+  let ClipboardItem = hostWindow.ClipboardItem;
   return typeof ClipboardItem?.supports == "function" &&
     ClipboardItem.supports("image/svg+xml")
     ? ["text/plain", "image/svg+xml"]
     : ["text/plain"];
 }
-function parseSvgCaptureReply(reply?: Dynamic): Dynamic {
+function parseSvgCaptureReply(reply: unknown): SvgCaptureReply {
   if (typeof reply != "object" || reply === null)
     return {
       ok: false,
       softError: "bad-reply",
     };
-  let replyRecord: Dynamic = reply;
+  // 上一行的 typeof 与非 null 判断已保证这里是可按字段读取的对象。
+  let replyRecord = reply as Record<string, unknown>;
   if (replyRecord.e === "no-selection" || replyRecord.e === "zero-size")
     return {
       ok: false,
       softError: replyRecord.e,
     };
-  let sanitized: Dynamic =
+  let sanitized =
     typeof replyRecord.s == "string" ? sanitizeSvgClipboard(replyRecord.s) : null;
   return sanitized === null
     ? {
@@ -139,17 +149,18 @@ function parseSvgCaptureReply(reply?: Dynamic): Dynamic {
       };
 }
 async function captureClipboardSvg(
-  preview?: Dynamic,
-  captureOptions?: Dynamic,
-  captureContext: Dynamic = null,
-): Promise<Dynamic> {
-  let injected_svgCapture: Dynamic = injected_svgCapture_r;
+  preview: SvgCapturePreview | null,
+  captureOptions: unknown,
+  captureContext: unknown = null,
+): Promise<SvgCaptureReply> {
+  let injected_svgCapture: string = injected_svgCapture_r;
   if (!injected_svgCapture)
     return {
       ok: false,
       softError: "bad-reply",
     };
-  let reply: Dynamic = await preview.executeJavaScript(
+  // 运行时保证：调用方先取得预览句柄再发起捕获。
+  let reply = await preview!.executeJavaScript(
     "(function(){" +
       injected_svgCapture +
       ";return window.__dcSvgCapture(" +
@@ -161,30 +172,30 @@ async function captureClipboardSvg(
   );
   return parseSvgCaptureReply(reply);
 }
-function svgCopyErrorMessage(error?: Dynamic): Dynamic {
-  let message: Dynamic = error instanceof Error ? error.message : "";
+function svgCopyErrorMessage(error: unknown): string {
+  let message: string = error instanceof Error ? error.message : "";
   return /^(executeJavaScript timed out|preview is blocked)/.test(message)
     ? describeCaptureFailure(error)
     : genericCopyFailureMessage();
 }
 async function writeClipboardSvg(
-  svgPromise?: Dynamic,
-  hostWindow: Dynamic = window,
-): Promise<Dynamic> {
-  let ClipboardItem: Dynamic = hostWindow.ClipboardItem,
-    clipboard: Dynamic = hostWindow.navigator.clipboard;
+  svgPromise: Promise<string | null>,
+  hostWindow: typeof window = window,
+): Promise<"refused" | "copied" | "no-picture"> {
+  let ClipboardItem = hostWindow.ClipboardItem,
+    clipboard = hostWindow.navigator.clipboard;
   if (
     typeof ClipboardItem != "function" ||
     typeof clipboard?.write != "function"
   )
     return "refused";
-  let svgOrNull: Dynamic = svgPromise.catch((): Dynamic => null),
-    blobPromisesByType: Dynamic = Object.fromEntries(
+  let svgOrNull = svgPromise.catch((): null => null),
+    blobPromisesByType: Record<string, Promise<Blob>> = Object.fromEntries(
       svgClipboardMimeTypes(hostWindow).map(
-        (mimeType?: Dynamic): Dynamic => [
+        (mimeType): [string, Promise<Blob>] => [
           mimeType,
           svgOrNull.then(
-            (svg?: Dynamic): Dynamic =>
+            (svg): Blob | PromiseLike<Blob> =>
               svg === null
                 ? Promise.reject(new Error("no picture"))
                 : new Blob([svg], {
@@ -194,13 +205,13 @@ async function writeClipboardSvg(
         ],
       ),
     );
-  for (let blobPromise of Object.values(blobPromisesByType) as Dynamic)
-    blobPromise.catch((): Dynamic => {});
+  for (let blobPromise of Object.values(blobPromisesByType))
+    blobPromise.catch((): void => {});
   try {
     await clipboard.write([new ClipboardItem(blobPromisesByType)]);
     return (await svgOrNull) !== null ? "copied" : "no-picture";
   } catch {
-    let svg: Dynamic = await svgOrNull;
+    let svg = await svgOrNull;
     if (svg === null) return "no-picture";
     try {
       await clipboard.write([

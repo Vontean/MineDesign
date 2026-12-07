@@ -1,21 +1,94 @@
 import { uiPropertyLabel } from '@minedesign/contracts/ui-value';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { normalizeCssUnit, parseCssNumber } from "../css/values";
 
-var InspectorPropertySchemaBackgroundFontWeightFontStyleConfig: Dynamic;
-var InspectorPropertySchemaItems: Dynamic;
-var InspectorPropertySchemaTextPattern: Dynamic;
-var InspectorPropertySchemaBackdropFilterConfig: Dynamic;
-var InspectorPropertySchemaHandler: Dynamic;
-var selectPropertySpec: Dynamic;
-var propertySpecifications: Dynamic;
-var InspectorPropertySchemaCache: Dynamic;
-var InspectorPropertySchemaCursorPointerEventsObjectFitValues: Dynamic;
-function hasTextBackgroundClip(getValue?: Dynamic): Dynamic {
+/** 属性行规范；extraSpec 可追加任意展示或拖动配置。 */
+export interface PropertySpecification {
+  prop: string;
+  label: string;
+  editor: string;
+  section?: string;
+  unit?: string;
+  options?: string[];
+  optionLabels?: Record<string, string>;
+  defaultValue?: string;
+  hint?: string;
+  longTail?: boolean;
+  min?: number;
+  max?: number;
+  step?: number;
+  scrub?: number;
+  scrubFrom?: number;
+  [extra: string]: unknown;
+}
+const InspectorPropertySchemaBackgroundFontWeightFontStyleConfig: Record<string, string> = {
+  background: "background-color",
+  "font-weight": "font-style",
+  "font-style": "text-decoration-line",
+  "backdrop-filter": "-webkit-backdrop-filter",
+};
+const InspectorPropertySchemaItems = [
+  "background-image",
+  "background-size",
+  "background-position",
+  "background-repeat",
+  "background-clip",
+  "-webkit-background-clip",
+  "-webkit-text-fill-color",
+];
+const InspectorPropertySchemaTextPattern = /^\s*text\s*$/i;
+const InspectorPropertySchemaBackdropFilterConfig: Record<string, string> = {
+  "backdrop-filter": "-webkit-backdrop-filter",
+};
+const InspectorPropertySchemaHandler = (
+  prop: string,
+  defaultLabel: string | (() => string),
+  section: string,
+  extraSpec: Partial<PropertySpecification> = {},
+): PropertySpecification => Object.defineProperties({
+  prop: prop,
+  get label() { return uiPropertyLabel(prop, typeof defaultLabel === "function" ? defaultLabel() : defaultLabel); },
+  editor: "number",
+  section: section,
+  unit: "px",
+}, Object.getOwnPropertyDescriptors(extraSpec));
+const selectPropertySpec = (
+  prop: string,
+  defaultLabel: string | (() => string),
+  section: string,
+  choices: string[],
+  extraSpec: Partial<PropertySpecification> = {},
+): PropertySpecification => Object.defineProperties({
+  prop: prop,
+  get label() { return uiPropertyLabel(prop, typeof defaultLabel === "function" ? defaultLabel() : defaultLabel); },
+  editor: "select",
+  section: section,
+  options: choices,
+}, Object.getOwnPropertyDescriptors(extraSpec));
+var propertySpecifications: PropertySpecification[];
+var InspectorPropertySchemaCache: Map<string, PropertySpecification>;
+const InspectorPropertySchemaCursorPointerEventsObjectFitValues = [
+  "cursor",
+  "pointer-events",
+  "object-fit",
+  "overflow-x",
+  "overflow-y",
+  "white-space",
+  "text-overflow",
+  "text-decoration-color",
+  "box-sizing",
+  "aspect-ratio",
+  "grid-template-columns",
+  "grid-template-rows",
+  "transition",
+  "animation",
+  "top",
+  "right",
+  "bottom",
+  "left",
+];
+function hasTextBackgroundClip(getValue: (name: string) => string | undefined): boolean {
   return (
     InspectorPropertySchemaTextPattern.test(getValue("background-clip") ?? "") ||
     InspectorPropertySchemaTextPattern.test(
@@ -23,15 +96,16 @@ function hasTextBackgroundClip(getValue?: Dynamic): Dynamic {
     )
   );
 }
-function getPropertySpecification(prop?: Dynamic): Dynamic {
-  return InspectorPropertySchemaCache.get(prop.toLowerCase());
+function getPropertySpecification(prop: string): PropertySpecification {
+  // 缓存只登记安装后的已知属性；未知属性仍返回 undefined，由调用方的假值判断兜底。
+  return InspectorPropertySchemaCache.get(prop.toLowerCase())!;
 }
 function normalizePropertyNumber(
-  prop?: Dynamic,
-  rawValue?: Dynamic,
-): Dynamic {
-  let trimmedValue: Dynamic = rawValue.trim(),
-    parsedNumber: Dynamic = parseCssNumber(trimmedValue);
+  prop: string,
+  rawValue: string,
+): string {
+  let trimmedValue = rawValue.trim(),
+    parsedNumber = parseCssNumber(trimmedValue);
   return !parsedNumber ||
     prop.startsWith("@") ||
     /^(line-height|opacity|font-weight|z-index|order|flex|flex-grow|flex-shrink)$/.test(
@@ -59,52 +133,9 @@ export {
   InspectorPropertySchemaTextPattern,
   normalizePropertyNumber,
 };
+// 保留 install（spec 例外 ③ 跨模块调用：调用其他模块的 uiMessage）
 export function installEditorInspectorPropertySchema(): () => void {
   return () => {
-    InspectorPropertySchemaBackgroundFontWeightFontStyleConfig = {
-      background: "background-color",
-      "font-weight": "font-style",
-      "font-style": "text-decoration-line",
-      "backdrop-filter": "-webkit-backdrop-filter",
-    };
-    InspectorPropertySchemaItems = [
-      "background-image",
-      "background-size",
-      "background-position",
-      "background-repeat",
-      "background-clip",
-      "-webkit-background-clip",
-      "-webkit-text-fill-color",
-    ];
-    InspectorPropertySchemaTextPattern = /^\s*text\s*$/i;
-    InspectorPropertySchemaBackdropFilterConfig = {
-      "backdrop-filter": "-webkit-backdrop-filter",
-    };
-    InspectorPropertySchemaHandler = (
-      prop?: Dynamic,
-      defaultLabel?: Dynamic,
-      section?: Dynamic,
-      extraSpec: Dynamic = {},
-    ): Dynamic => Object.defineProperties({
-      prop: prop,
-      get label() { return uiPropertyLabel(prop, typeof defaultLabel === "function" ? defaultLabel() : defaultLabel); },
-      editor: "number",
-      section: section,
-      unit: "px",
-    }, Object.getOwnPropertyDescriptors(extraSpec));
-    selectPropertySpec = (
-      prop?: Dynamic,
-      defaultLabel?: Dynamic,
-      section?: Dynamic,
-      choices?: Dynamic,
-      extraSpec: Dynamic = {},
-    ): Dynamic => Object.defineProperties({
-      prop: prop,
-      get label() { return uiPropertyLabel(prop, typeof defaultLabel === "function" ? defaultLabel() : defaultLabel); },
-      editor: "select",
-      section: section,
-      options: choices,
-    }, Object.getOwnPropertyDescriptors(extraSpec));
     propertySpecifications = [
       {
         prop: "font-family",
@@ -581,28 +612,8 @@ export function installEditorInspectorPropertySchema(): () => void {
     ];
     InspectorPropertySchemaCache = new Map(
       propertySpecifications.map(
-        (spec?: Dynamic): Dynamic => [spec.prop, spec],
+        (spec: PropertySpecification): [string, PropertySpecification] => [spec.prop, spec],
       ),
     );
-    InspectorPropertySchemaCursorPointerEventsObjectFitValues = [
-      "cursor",
-      "pointer-events",
-      "object-fit",
-      "overflow-x",
-      "overflow-y",
-      "white-space",
-      "text-overflow",
-      "text-decoration-color",
-      "box-sizing",
-      "aspect-ratio",
-      "grid-template-columns",
-      "grid-template-rows",
-      "transition",
-      "animation",
-      "top",
-      "right",
-      "bottom",
-      "left",
-    ];
   };
 }

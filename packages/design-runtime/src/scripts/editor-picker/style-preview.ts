@@ -1,12 +1,17 @@
-import type { Dynamic } from "../../runtime-types";
-
 interface StylePreviewOptions {
   overlayRoot(): HTMLElement;
   findTemplateInstances(id: string, component: string): Element[];
   isRootComponent(component: string): boolean;
   refreshChrome(): void;
   reapplyActiveGestures(): void;
-  emit(event: Dynamic): void;
+  emit(event: object): void;
+}
+
+/** 样式预览队列里的消息：只读取 name/tid 去重，其余字段原样转发。 */
+interface StylePreviewEvent {
+  name: string | null;
+  tid: number;
+  [key: string]: unknown;
 }
 
 type StyleValues = Record<string, unknown>;
@@ -29,7 +34,7 @@ export function createStylePreview(options: StylePreviewOptions) {
   let scrubbing = false;
   let held: HeldStyle | null = null;
   let eventQueued = false;
-  let pending = new Map<string, Dynamic>();
+  let pending = new Map<string, StylePreviewEvent>();
 
   function patch(key: string, elements: Element[], declarations: StyleValues) {
     if (!elements.length) return;
@@ -90,7 +95,7 @@ export function createStylePreview(options: StylePreviewOptions) {
     if (awaitingReapply && records?.some((item) => item.type && item.attributeName !== patchAttribute)) reapply();
   }
 
-  function queue(event: Dynamic) {
+  function queue(event: StylePreviewEvent) {
     pending.set(String(event.name) + "|" + event.tid, event);
     if (eventQueued) return;
     eventQueued = true;

@@ -1,30 +1,106 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { isUnsafeCssProperty } from "../css/declarations";
 import { escapeHtml } from "../html/escaping";
 
-var ClipboardHtmlSanitizationSubscribers: Dynamic;
-var ClipboardHtmlSanitizationSrcdocContenteditableFormactionSet: Dynamic;
-var urlAttributeNames: Dynamic;
-var ClipboardHtmlSanitizationAnimateSetAnimatemotionSet: Dynamic;
-var ClipboardHtmlSanitizationDataKeyframesDataDcDataOmValues: Dynamic;
-var ClipboardHtmlSanitizationSome: Dynamic;
-var ClipboardHtmlSanitizationDataKeyframesAttrPattern: Dynamic;
-var ClipboardHtmlSanitizationDynsrcLowsrcUsemapSet: Dynamic;
-var ClipboardHtmlSanitizationExpressionMozBindingPattern: Dynamic;
-var ClipboardHtmlSanitizationAZPattern: Dynamic;
-var unsafeCssPatternWithoutTemplates: Dynamic;
-var ClipboardHtmlSanitizationScriptDataDcScriptPattern: Dynamic;
-function isSafePastedTag(tagName?: Dynamic): Dynamic {
-  let normalizedTag: Dynamic = tagName.trim().toLowerCase();
+/** 在宿主文档之外的 DOM（模板正文、解析文档）上读取成员的方法集合。 */
+export interface NativeDomAccessors {
+  tagName(target: Node): string;
+  attributes(target: Node): Attr[];
+  children(target: Node): HTMLCollection;
+  childNodes(target: Node): NodeListOf<ChildNode>;
+  nodeType(target: Node): number;
+  getAttribute(target: Node, name: string): string | null;
+  removeChild(target: Node, child: Node): Node;
+  setAttribute(target: Node, name: string, value: string): void;
+  removeAttribute(target: Node, name: string): void;
+  remove(target: Node): void;
+}
+
+const ClipboardHtmlSanitizationSubscribers = new Set([
+  "script",
+  "style",
+  "link",
+  "meta",
+  "base",
+  "iframe",
+  "frame",
+  "frameset",
+  "portal",
+  "embed",
+  "object",
+  "applet",
+  "noembed",
+  "noscript",
+  "noframes",
+  "plaintext",
+  "xmp",
+  "template",
+  "foreignobject",
+  "math",
+  "annotation-xml",
+  "head",
+  "title",
+  "x-import",
+  "dc-import",
+  "helmet",
+  "sc-helmet",
+]);
+const ClipboardHtmlSanitizationSrcdocContenteditableFormactionSet = new Set([
+  "srcdoc",
+  "contenteditable",
+  "formaction",
+  "ping",
+]);
+const urlAttributeNames = new Set([
+  "href",
+  "xlink:href",
+  "src",
+  "action",
+  "poster",
+  "data",
+  "cite",
+  "background",
+  "dynsrc",
+  "lowsrc",
+  "longdesc",
+  "usemap",
+]);
+const ClipboardHtmlSanitizationAnimateSetAnimatemotionSet = new Set([
+  "animate",
+  "set",
+  "animatemotion",
+  "animatetransform",
+  "animatecolor",
+]);
+const ClipboardHtmlSanitizationDataKeyframesDataDcDataOmValues = [
+  "data-keyframes-",
+  "data-dc-",
+  "data-om-",
+  "data-dm-",
+  "data-react-",
+];
+const ClipboardHtmlSanitizationSome = (attributeName: string): boolean =>
+  ClipboardHtmlSanitizationDataKeyframesDataDcDataOmValues.some(
+    (prefix): boolean => attributeName.startsWith(prefix),
+  );
+const ClipboardHtmlSanitizationDataKeyframesAttrPattern = /^data-keyframes-attr-(.*)$/;
+const ClipboardHtmlSanitizationDynsrcLowsrcUsemapSet = new Set([
+  "dynsrc",
+  "lowsrc",
+  "usemap",
+]);
+const ClipboardHtmlSanitizationExpressionMozBindingPattern = /[<>{}\\]|\/\*|expression\s*\(|-moz-binding|behavior\s*:|javascript\s*:/i;
+const ClipboardHtmlSanitizationAZPattern = /@[a-z-]/i;
+const unsafeCssPatternWithoutTemplates = /[<>{}\\]|\/\*|expression\s*\(|-moz-binding|behavior\s*:|javascript\s*:/i;
+const ClipboardHtmlSanitizationScriptDataDcScriptPattern = /<\/?script|data-dc-script|<\/?x-dc|<\!--/i;
+function isSafePastedTag(tagName: string): boolean {
+  let normalizedTag = tagName.trim().toLowerCase();
   if (!/^[a-z][a-z0-9:-]*$/.test(normalizedTag)) return false;
-  let localName: Dynamic = normalizedTag.slice(normalizedTag.lastIndexOf(":") + 1);
+  let localName = normalizedTag.slice(normalizedTag.lastIndexOf(":") + 1);
   if (localName === "") return false;
   for (let name of (localName === normalizedTag
     ? [normalizedTag]
-    : [normalizedTag, localName]) as Dynamic)
+    : [normalizedTag, localName]))
     if (
       name.startsWith("on") ||
       ClipboardHtmlSanitizationSome(name) ||
@@ -42,7 +118,7 @@ function isSafePastedTag(tagName?: Dynamic): Dynamic {
       return false;
   return true;
 }
-function isUnsafePastedAttribute(attributeName?: Dynamic): Dynamic {
+function isUnsafePastedAttribute(attributeName: string): boolean {
   return !/^[a-z][a-z0-9-]*$/.test(attributeName) ||
     attributeName.startsWith("on") ||
     attributeName.startsWith("sc-") ||
@@ -54,10 +130,10 @@ function isUnsafePastedAttribute(attributeName?: Dynamic): Dynamic {
     ? false
     : attributeName !== "attributename";
 }
-function isSafePastedProtocol(url?: Dynamic, allowDataImage?: Dynamic): Dynamic {
-  let protocolMatch: Dynamic = /^([a-z][a-z0-9+.-]*):/.exec(url);
+function isSafePastedProtocol(url: string, allowDataImage: boolean): boolean {
+  let protocolMatch = /^([a-z][a-z0-9+.-]*):/.exec(url);
   if (!protocolMatch) return true;
-  let protocol: Dynamic = protocolMatch[1];
+  let protocol = protocolMatch[1];
   return protocol === "http" ||
     protocol === "https" ||
     protocol === "mailto" ||
@@ -67,34 +143,34 @@ function isSafePastedProtocol(url?: Dynamic, allowDataImage?: Dynamic): Dynamic 
       ? allowDataImage && url.startsWith("data:image/")
       : false;
 }
-function isSafePastedUrl(url?: Dynamic, allowDataImage: Dynamic = false): Dynamic {
-  let compactUrl: Dynamic = url.replace(/[\u0000-\u0020]/g, "").toLowerCase(),
-    delimiterIndex: Dynamic = compactUrl.search(/[:/?#]/);
+function isSafePastedUrl(url: string, allowDataImage: boolean = false): boolean {
+  let compactUrl = url.replace(/[\u0000-\u0020]/g, "").toLowerCase(),
+    delimiterIndex = compactUrl.search(/[:/?#]/);
   return (delimiterIndex === -1 ? compactUrl : compactUrl.slice(0, delimiterIndex)).includes("{{")
     ? false
     : isSafePastedProtocol(compactUrl, allowDataImage);
 }
-function isSafePastedSrcset(srcset?: Dynamic): Dynamic {
+function isSafePastedSrcset(srcset: string): boolean {
   return srcset
     .split(",")
-    .map((candidate?: Dynamic): Dynamic => candidate.trim().split(/\s+/)[0] ?? "")
+    .map((candidate): string => candidate.trim().split(/\s+/)[0] ?? "")
     .every(
-      (candidate?: Dynamic): Dynamic =>
+      (candidate): boolean =>
         candidate === "" || isSafePastedUrl(candidate, true),
     );
 }
-function removeCssStrings(css?: Dynamic): Dynamic {
+function removeCssStrings(css: string): string {
   return css.replace(
     /\\[\s\S]|"(?:\\[\s\S]|[^"\\\n\r\f])*"|'(?:\\[\s\S]|[^'\\\n\r\f])*'/g,
-    (token?: Dynamic): Dynamic => (token[0] === "\\" ? token : ""),
+    (token): string => (token[0] === "\\" ? token : ""),
   );
 }
-function decodeCssEscapes(css?: Dynamic): Dynamic {
+function decodeCssEscapes(css: string): string {
   return css.replace(
     /\\([0-9a-fA-F]{1,6})[ \t\n\r\f]?|\\([\s\S])|\\$/g,
-    (match?: Dynamic, hexCode?: Dynamic, escapedChar?: Dynamic): Dynamic => {
+    (match, hexCode, escapedChar): string => {
       if (hexCode !== undefined) {
-        let codePoint: Dynamic = parseInt(hexCode, 16);
+        let codePoint = parseInt(hexCode, 16);
         return codePoint > 0 &&
           codePoint <= 1114111 &&
           !(codePoint >= 55296 && codePoint <= 57343)
@@ -105,13 +181,13 @@ function decodeCssEscapes(css?: Dynamic): Dynamic {
     },
   );
 }
-function splitSafeCssDeclarations(css?: Dynamic): Dynamic {
-  let declarations: Dynamic = [],
-    parenDepth: Dynamic = 0,
-    quote: Dynamic = "",
-    current: Dynamic = "",
-    isEscaped: Dynamic = false;
-  for (let char of css as Dynamic) {
+function splitSafeCssDeclarations(css: string): string[] {
+  let declarations: string[] = [],
+    parenDepth = 0,
+    quote = "",
+    current = "",
+    isEscaped = false;
+  for (let char of css) {
     if (quote) {
       isEscaped
         ? (isEscaped = false)
@@ -133,28 +209,28 @@ function splitSafeCssDeclarations(css?: Dynamic): Dynamic {
   declarations.push(current);
   return declarations;
 }
-function isSafeStyleAttribute(attributeName?: Dynamic): Dynamic {
+function isSafeStyleAttribute(attributeName: string): boolean {
   return (
     /^style-[a-z][a-z-]*$/.test(attributeName) &&
     !ClipboardHtmlSanitizationScriptDataDcScriptPattern.test(attributeName)
   );
 }
-function sanitizePastedStyle(style?: Dynamic): Dynamic {
+function sanitizePastedStyle(style: string): string | null {
   if (style.length > 8192) return null;
-  let trimmedStyle: Dynamic = style.trim();
+  let trimmedStyle = style.trim();
   if (
     /^\{\{[^{}<>'"]*\}\}$/.test(trimmedStyle) &&
     !ClipboardHtmlSanitizationScriptDataDcScriptPattern.test(trimmedStyle)
   )
     return style;
-  let safeDeclarations: Dynamic = [];
-  for (let rawDeclaration of splitSafeCssDeclarations(style) as Dynamic) {
-    let declaration: Dynamic = rawDeclaration.trim();
+  let safeDeclarations: string[] = [];
+  for (let rawDeclaration of splitSafeCssDeclarations(style)) {
+    let declaration = rawDeclaration.trim();
     if (!declaration) continue;
-    let colonIndex: Dynamic = declaration.indexOf(":");
+    let colonIndex = declaration.indexOf(":");
     if (colonIndex <= 0) continue;
-    let property: Dynamic = declaration.slice(0, colonIndex).trim(),
-      cssValue: Dynamic = declaration.slice(colonIndex + 1).trim();
+    let property = declaration.slice(0, colonIndex).trim(),
+      cssValue = declaration.slice(colonIndex + 1).trim();
     if (
       !/^(?:--[A-Za-z0-9_-]+|-?[A-Za-z][A-Za-z0-9-]*)$/.test(property) ||
       isUnsafeCssProperty(property) ||
@@ -164,7 +240,7 @@ function sanitizePastedStyle(style?: Dynamic): Dynamic {
       /\\[0-9a-fA-F]{0,6}\{\{/.test(cssValue)
     )
       continue;
-    let valueWithoutTemplates: Dynamic = cssValue.replace(/\{\{[^{}<>'"]*\}\}/g, "0");
+    let valueWithoutTemplates = cssValue.replace(/\{\{[^{}<>'"]*\}\}/g, "0");
     ClipboardHtmlSanitizationExpressionMozBindingPattern.test(
       decodeCssEscapes(valueWithoutTemplates).replace(/[\u0000\t\n\r\f]/g, ""),
     ) ||
@@ -184,39 +260,44 @@ function sanitizePastedStyle(style?: Dynamic): Dynamic {
   }
   return safeDeclarations.length > 0 ? safeDeclarations.join("; ") : null;
 }
-function isPastedStylePreserved(style?: Dynamic): Dynamic {
-  let declarationCount: Dynamic = splitSafeCssDeclarations(style).filter(
-      (declaration?: Dynamic): Dynamic => declaration.trim() !== "",
+function isPastedStylePreserved(style: string): boolean {
+  let declarationCount = splitSafeCssDeclarations(style).filter(
+      (declaration): boolean => declaration.trim() !== "",
     ).length,
-    sanitizedStyle: Dynamic = sanitizePastedStyle(style);
+    sanitizedStyle = sanitizePastedStyle(style);
   return sanitizedStyle == null
     ? declarationCount === 0
     : splitSafeCssDeclarations(sanitizedStyle).length === declarationCount;
 }
-function getNativeDomAccessor(node?: Node, memberName?: Dynamic): Dynamic {
-  let prototype: Dynamic = Object.getPrototypeOf(node);
+function getNativeDomAccessor(
+  node: Node,
+  memberName: string,
+): (target: Node, ...args: string[]) => unknown {
+  let prototype: object | null = Object.getPrototypeOf(node);
   for (; prototype; ) {
-    let descriptor: Dynamic = Object.getOwnPropertyDescriptor(prototype, memberName);
+    let descriptor = Object.getOwnPropertyDescriptor(prototype, memberName);
     if (descriptor?.get) {
-      let getter: Dynamic = descriptor.get;
-      return (target?: Dynamic): Dynamic => getter.call(target);
+      let getter = descriptor.get;
+      // descriptor?.get 已保证 getter 存在。
+      return (target: Node): unknown => getter!.call(target);
     }
     if (descriptor && typeof descriptor.value == "function") {
-      let method: Dynamic = descriptor.value;
-      return (target?: Dynamic, ...args: Dynamic[]): Dynamic =>
+      let method = descriptor.value;
+      return (target: Node, ...args: string[]): unknown =>
         method.call(target, ...args);
     }
     prototype = Object.getPrototypeOf(prototype);
   }
-  return (target?: Dynamic, ...args: Dynamic[]): Dynamic => {
-    let member: Dynamic = target[memberName];
+  return (target: Node, ...args: string[]): unknown => {
+    // 运行时保证：按成员名读取节点的属性或方法。
+    let member = (target as Node & Record<string, unknown>)[memberName];
     return typeof member == "function"
       ? member.apply(target, args)
       : member;
   };
 }
-function createNativeDomAccessors(node: Node): Dynamic {
-  let accessorFor: Dynamic = (memberName?: Dynamic): Dynamic =>
+function createNativeDomAccessors(node: Node): NativeDomAccessors {
+  let accessorFor = (memberName: string): ((target: Node, ...args: never[]) => unknown) =>
     getNativeDomAccessor(node, memberName);
   return {
     tagName: accessorFor("tagName"),
@@ -229,14 +310,15 @@ function createNativeDomAccessors(node: Node): Dynamic {
     setAttribute: accessorFor("setAttribute"),
     removeAttribute: accessorFor("removeAttribute"),
     remove: accessorFor("remove"),
-  };
+    // 运行时保证：每个访问器按 DOM 成员名创建，返回该成员对应的值。
+  } as NativeDomAccessors;
 }
-function sanitizePastedDom(parent?: Dynamic, accessors?: Dynamic): Dynamic {
-  for (let child of Array.from(accessors.childNodes(parent)) as Dynamic)
+function sanitizePastedDom(parent: Node, accessors: NativeDomAccessors): void {
+  for (let child of Array.from(accessors.childNodes(parent)))
     accessors.nodeType(child) === 8 && accessors.removeChild(parent, child);
-  for (let element of Array.from(accessors.children(parent)) as Dynamic) {
-    let tagName: Dynamic = accessors.tagName(element).toLowerCase(),
-      rawTagName: Dynamic = tagName.startsWith("sc-raw-")
+  for (let element of Array.from(accessors.children(parent))) {
+    let tagName = accessors.tagName(element).toLowerCase(),
+      rawTagName = tagName.startsWith("sc-raw-")
         ? tagName.slice(7)
         : tagName;
     if (
@@ -258,16 +340,16 @@ function sanitizePastedDom(parent?: Dynamic, accessors?: Dynamic): Dynamic {
         ClipboardHtmlSanitizationAnimateSetAnimatemotionSet.has(rawTagName)) &&
       Array.from(accessors.attributes(element))
         .filter(
-          (attribute?: Dynamic): Dynamic =>
+          (attribute): boolean =>
             attribute.name.toLowerCase() === "attributename",
         )
-        .some((attribute?: Dynamic): Dynamic => !isSafePastedTag(attribute.value))
+        .some((attribute): boolean => !isSafePastedTag(attribute.value))
     ) {
       accessors.remove(element);
       continue;
     }
-    for (let attribute of Array.from(accessors.attributes(element)) as Dynamic) {
-      let attributeName: Dynamic = attribute.name.toLowerCase();
+    for (let attribute of Array.from(accessors.attributes(element))) {
+      let attributeName = attribute.name.toLowerCase();
       if (attributeName === "is") {
         accessors.remove(element);
         break;
@@ -285,7 +367,7 @@ function sanitizePastedDom(parent?: Dynamic, accessors?: Dynamic): Dynamic {
         accessors.removeAttribute(element, attribute.name);
         continue;
       }
-      let keyframesMatch: Dynamic =
+      let keyframesMatch =
         ClipboardHtmlSanitizationDataKeyframesAttrPattern.exec(attributeName);
       if (keyframesMatch != null && !isUnsafePastedAttribute(keyframesMatch[1] ?? "")) {
         accessors.removeAttribute(element, attribute.name);
@@ -296,7 +378,7 @@ function sanitizePastedDom(parent?: Dynamic, accessors?: Dynamic): Dynamic {
           accessors.removeAttribute(element, attribute.name);
           continue;
         }
-        let sanitizedStyle: Dynamic = sanitizePastedStyle(attribute.value);
+        let sanitizedStyle = sanitizePastedStyle(attribute.value);
         sanitizedStyle == null
           ? accessors.removeAttribute(element, attribute.name)
           : sanitizedStyle !== attribute.value &&
@@ -304,14 +386,14 @@ function sanitizePastedDom(parent?: Dynamic, accessors?: Dynamic): Dynamic {
         continue;
       }
       if (attributeName === "style") {
-        let sanitizedStyle: Dynamic = sanitizePastedStyle(attribute.value);
+        let sanitizedStyle = sanitizePastedStyle(attribute.value);
         sanitizedStyle == null
           ? accessors.removeAttribute(element, attribute.name)
           : sanitizedStyle !== attribute.value &&
             accessors.setAttribute(element, attribute.name, sanitizedStyle);
         continue;
       }
-      let allowDataImage: Dynamic =
+      let allowDataImage =
         attributeName === "src" ||
         attributeName === "poster" ||
         ((attributeName === "href" || attributeName === "xlink:href") &&
@@ -336,11 +418,11 @@ function sanitizePastedDom(parent?: Dynamic, accessors?: Dynamic): Dynamic {
     sanitizePastedDom(element, accessors);
   }
 }
-function sanitizePastedHtml(html: string): Dynamic {
+function sanitizePastedHtml(html: string): string {
   if (typeof DOMParser === "undefined") return escapeHtml(html);
-  let currentHtml: Dynamic = html;
-  for (let index: Dynamic = 0; index < 2; index++) {
-    let parsedDocument: Dynamic = new DOMParser().parseFromString(currentHtml, "text/html");
+  let currentHtml = html;
+  for (let index = 0; index < 2; index++) {
+    let parsedDocument = new DOMParser().parseFromString(currentHtml, "text/html");
     sanitizePastedDom(parsedDocument.body, createNativeDomAccessors(parsedDocument.body));
     currentHtml = parsedDocument.body.innerHTML;
   }
@@ -375,88 +457,3 @@ export {
   sanitizePastedStyle,
   splitSafeCssDeclarations,
 };
-export function installEditorClipboardHtmlSanitization(): () => void {
-  return () => {
-    ClipboardHtmlSanitizationSubscribers = new Set([
-      "script",
-      "style",
-      "link",
-      "meta",
-      "base",
-      "iframe",
-      "frame",
-      "frameset",
-      "portal",
-      "embed",
-      "object",
-      "applet",
-      "noembed",
-      "noscript",
-      "noframes",
-      "plaintext",
-      "xmp",
-      "template",
-      "foreignobject",
-      "math",
-      "annotation-xml",
-      "head",
-      "title",
-      "x-import",
-      "dc-import",
-      "helmet",
-      "sc-helmet",
-    ]);
-    ClipboardHtmlSanitizationSrcdocContenteditableFormactionSet = new Set([
-      "srcdoc",
-      "contenteditable",
-      "formaction",
-      "ping",
-    ]);
-    urlAttributeNames = new Set([
-      "href",
-      "xlink:href",
-      "src",
-      "action",
-      "poster",
-      "data",
-      "cite",
-      "background",
-      "dynsrc",
-      "lowsrc",
-      "longdesc",
-      "usemap",
-    ]);
-    ClipboardHtmlSanitizationAnimateSetAnimatemotionSet = new Set([
-      "animate",
-      "set",
-      "animatemotion",
-      "animatetransform",
-      "animatecolor",
-    ]);
-    ClipboardHtmlSanitizationDataKeyframesDataDcDataOmValues = [
-      "data-keyframes-",
-      "data-dc-",
-      "data-om-",
-      "data-dm-",
-      "data-react-",
-    ];
-    ClipboardHtmlSanitizationSome = (attributeName?: Dynamic): Dynamic =>
-      ClipboardHtmlSanitizationDataKeyframesDataDcDataOmValues.some(
-        (prefix?: Dynamic): Dynamic => attributeName.startsWith(prefix),
-      );
-    ClipboardHtmlSanitizationDataKeyframesAttrPattern =
-      /^data-keyframes-attr-(.*)$/;
-    ClipboardHtmlSanitizationDynsrcLowsrcUsemapSet = new Set([
-      "dynsrc",
-      "lowsrc",
-      "usemap",
-    ]);
-    ClipboardHtmlSanitizationExpressionMozBindingPattern =
-      /[<>{}\\]|\/\*|expression\s*\(|-moz-binding|behavior\s*:|javascript\s*:/i;
-    ClipboardHtmlSanitizationAZPattern = /@[a-z-]/i;
-    unsafeCssPatternWithoutTemplates =
-      /[<>{}\\]|\/\*|expression\s*\(|-moz-binding|behavior\s*:|javascript\s*:/i;
-    ClipboardHtmlSanitizationScriptDataDcScriptPattern =
-      /<\/?script|data-dc-script|<\/?x-dc|<\!--/i;
-  };
-}

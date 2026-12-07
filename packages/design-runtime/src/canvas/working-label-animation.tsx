@@ -1,53 +1,92 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../ui-locale.ts';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
+import type { ReactElement, ReactNode, RefObject } from "react";
 import { PeerCursorGlyph } from "../collaboration/peer-cursors";
 import { load_react, load_react_jsx_runtime } from "../dependencies";
-import { toModuleNamespace } from "../module-helpers";
+import { toModuleNamespace, type ModuleNamespace } from "../module-helpers";
 
-var reactCanvasWorkingLabelAnimation: Dynamic;
-var reactForClaudeWorkingLabel: Dynamic;
-var CanvasWorkingLabelAnimationHandler: Dynamic;
-var CanvasWorkingLabelAnimationPow: Dynamic;
-var pulseEnvelope: Dynamic;
-var CanvasWorkingLabelAnimationReduce: Dynamic;
-var jsxCanvasWorkingLabelAnimation: Dynamic;
+interface WorkingLabelPoint {
+  x: number;
+  y: number;
+}
+interface WorkingLabelRadii {
+  rx: number;
+  ry: number;
+}
+interface WorkingLabelStroke {
+  t0: number;
+  T: number;
+  dx: number;
+  dy: number;
+  bend: number;
+}
+interface WorkingLabelSweep {
+  from: WorkingLabelPoint;
+  rest: WorkingLabelPoint;
+  strokes: WorkingLabelStroke[];
+}
+interface WorkingLabelWander {
+  strokes: WorkingLabelStroke[];
+  rest: WorkingLabelPoint;
+}
+var reactCanvasWorkingLabelAnimation: ModuleNamespace<typeof import("react")>;
+var reactForClaudeWorkingLabel: ModuleNamespace<typeof import("react")>;
+const CanvasWorkingLabelAnimationHandler: (t: number) => number = (t: number): number =>
+  t < 0 ? 0 : t > 1 ? 1 : t;
+const CanvasWorkingLabelAnimationPow: (t: number) => number = (t: number): number => {
+  let smoothed: number = Math.pow(
+    CanvasWorkingLabelAnimationHandler(t),
+    0.86,
+  );
+  return smoothed * smoothed * smoothed * (10 + smoothed * (6 * smoothed - 15));
+};
+const pulseEnvelope: (t: number) => number = (t: number): number => {
+  let parabola: number =
+    CanvasWorkingLabelAnimationHandler(t) *
+    (1 - CanvasWorkingLabelAnimationHandler(t));
+  return 16 * parabola * parabola;
+};
+const CanvasWorkingLabelAnimationReduce: (strokeList: WorkingLabelStroke[]) => number = (strokeList: WorkingLabelStroke[]): number =>
+  strokeList.reduce(
+    (latestEnd: number, stroke: WorkingLabelStroke): number =>
+      Math.max(latestEnd, stroke.t0 + stroke.T),
+    0,
+  );
+var jsxCanvasWorkingLabelAnimation: ModuleNamespace<typeof import("react/jsx-runtime")>;
 const CanvasWorkingLabelAnimationLabel = (): string => uiMessage("canvas.workingLabelAnimation.theAgentIsWorking");
-var labelBoxWidth: Dynamic;
-var labelBoxHeight: Dynamic;
-var edgePadding: Dynamic;
-var springStiffness: Dynamic;
-var springDamping: Dynamic;
-var wanderDelayMin: Dynamic;
-var wanderDelayJitter: Dynamic;
-function createSeededRandom(seed?: Dynamic): Dynamic {
-  let state: Dynamic = seed >>> 0;
-  return (): Dynamic => {
+const labelBoxWidth: number = 176;
+const labelBoxHeight: number = 56;
+const edgePadding: number = 8;
+const springStiffness: number = 1600;
+const springDamping: number = 76;
+const wanderDelayMin: number = 12;
+const wanderDelayJitter: number = 14;
+function createSeededRandom(seed: number): () => number {
+  let state: number = seed >>> 0;
+  return (): number => {
     state = (state + 1831565813) >>> 0;
-    let mixed: Dynamic = Math.imul(state ^ (state >>> 15), state | 1);
+    let mixed: number = Math.imul(state ^ (state >>> 15), state | 1);
     mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
     return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
   };
 }
 function workingLabelPosition(
-  origin?: Dynamic,
-  strokes?: Dynamic,
-  time?: Dynamic,
-): Dynamic {
-  let x: Dynamic = origin.x,
-    y: Dynamic = origin.y;
-  for (let stroke of strokes as Dynamic) {
-    let progress: Dynamic = (time - stroke.t0) / stroke.T;
+  origin: WorkingLabelPoint,
+  strokes: WorkingLabelStroke[],
+  time: number,
+): WorkingLabelPoint {
+  let x: number = origin.x,
+    y: number = origin.y;
+  for (let stroke of strokes) {
+    let progress: number = (time - stroke.t0) / stroke.T;
     if (progress <= 0) continue;
-    let eased: Dynamic = CanvasWorkingLabelAnimationPow(progress);
+    let eased: number = CanvasWorkingLabelAnimationPow(progress);
     x += stroke.dx * eased;
     y += stroke.dy * eased;
-    let length: Dynamic = Math.hypot(stroke.dx, stroke.dy);
+    let length: number = Math.hypot(stroke.dx, stroke.dy);
     if (length > 0 && stroke.bend !== 0 && progress < 1) {
-      let bendScale: Dynamic =
+      let bendScale: number =
         (stroke.bend * pulseEnvelope(progress)) / length;
       x += -stroke.dy * bendScale;
       y += stroke.dx * bendScale;
@@ -59,19 +98,19 @@ function workingLabelPosition(
   };
 }
 function workingLabelTravel(
-  random?: Dynamic,
-  fromPoint?: Dynamic,
-  toPoint?: Dynamic,
-  startTime?: Dynamic,
-  bendSign?: Dynamic,
-): Dynamic {
-  let dx: Dynamic = toPoint.x - fromPoint.x,
-    dy: Dynamic = toPoint.y - fromPoint.y,
-    distance: Dynamic = Math.hypot(dx, dy),
-    stretch: Dynamic =
+  random: () => number,
+  fromPoint: WorkingLabelPoint,
+  toPoint: WorkingLabelPoint,
+  startTime: number,
+  bendSign: number,
+): WorkingLabelStroke[] {
+  let dx: number = toPoint.x - fromPoint.x,
+    dy: number = toPoint.y - fromPoint.y,
+    distance: number = Math.hypot(dx, dy),
+    stretch: number =
       random() < 0.75 ? 0.05 + 0.08 * random() : -(0.05 + 0.06 * random()),
-    skew: Dynamic = (random() - 0.5) * 0.1,
-    state: Dynamic = {
+    skew: number = (random() - 0.5) * 0.1,
+    state: WorkingLabelStroke = {
       t0: startTime,
       T: 0.9 + 0.25 * random() + Math.min(0.2, distance / 600),
       dx: dx * (1 + stretch) - dy * skew,
@@ -90,17 +129,17 @@ function workingLabelTravel(
   ];
 }
 function workingLabelSweep(
-  random: Dynamic,
-  { rx: rx, ry: ry }: Dynamic,
-): Dynamic {
-  let direction: Dynamic = random() < 0.65 ? 1 : -1,
-    restPoint: Dynamic = {
+  random: () => number,
+  { rx: rx, ry: ry }: WorkingLabelRadii,
+): WorkingLabelSweep {
+  let direction: number = random() < 0.65 ? 1 : -1,
+    restPoint: WorkingLabelPoint = {
       x: (random() - 0.5) * 0.3 * rx,
       y: (random() - 0.3) * 0.4 * ry,
     },
-    bendSign: Dynamic = random() < 0.7 ? direction : -direction,
-    yOffset: Dynamic = bendSign === direction ? 0 : 0.2,
-    startPoint: Dynamic = {
+    bendSign: number = random() < 0.7 ? direction : -direction,
+    yOffset: number = bendSign === direction ? 0 : 0.2,
+    startPoint: WorkingLabelPoint = {
       x: direction * (0.72 + 0.2 * random()) * rx,
       y: (0.65 - yOffset + 0.3 * random()) * ry,
     };
@@ -110,11 +149,11 @@ function workingLabelSweep(
       strokes: workingLabelTravel(random, startPoint, restPoint, 0, bendSign),
       rest: restPoint,
     };
-  let reversePoint: Dynamic = {
+  let reversePoint: WorkingLabelPoint = {
       x: restPoint.x + direction * (0.1 + 0.3 * random()) * rx,
       y: restPoint.y - (0.4 + 0.4 * random()) * ry,
     },
-    firstStroke: Dynamic = {
+    firstStroke: WorkingLabelStroke = {
       t0: 0,
       T: 0.85 + 0.2 * random(),
       dx: reversePoint.x - startPoint.x,
@@ -138,23 +177,23 @@ function workingLabelSweep(
   };
 }
 function workingLabelWander(
-  random: Dynamic,
-  fromPoint: Dynamic,
-  { rx: rx, ry: ry }: Dynamic,
-  startTime?: Dynamic,
-): Dynamic {
-  let clamp: Dynamic = (amount?: Dynamic, limit?: Dynamic): Dynamic =>
+  random: () => number,
+  fromPoint: WorkingLabelPoint,
+  { rx: rx, ry: ry }: WorkingLabelRadii,
+  startTime: number,
+): WorkingLabelWander {
+  let clamp: (amount: number, limit: number) => number = (amount: number, limit: number): number =>
       Math.min(limit, Math.max(-limit, amount)),
-    farthestPoint: Dynamic = fromPoint,
-    farthestDistance: Dynamic = -1;
-  for (let index: Dynamic = 0; index < 8 && farthestDistance < 30; index++) {
-    let angle: Dynamic = random() * 2 * Math.PI,
-      radius: Dynamic = 30 + 50 * random(),
-      candidate: Dynamic = {
+    farthestPoint: WorkingLabelPoint = fromPoint,
+    farthestDistance: number = -1;
+  for (let index: number = 0; index < 8 && farthestDistance < 30; index++) {
+    let angle: number = random() * 2 * Math.PI,
+      radius: number = 30 + 50 * random(),
+      candidate: WorkingLabelPoint = {
         x: clamp(fromPoint.x + radius * Math.cos(angle), 0.62 * rx),
         y: clamp(fromPoint.y + 0.6 * radius * Math.sin(angle), 0.5 * ry),
       },
-      candidateDistance: Dynamic = Math.hypot(candidate.x - fromPoint.x, candidate.y - fromPoint.y);
+      candidateDistance: number = Math.hypot(candidate.x - fromPoint.x, candidate.y - fromPoint.y);
     candidateDistance > farthestDistance && ((farthestDistance = candidateDistance), (farthestPoint = candidate));
   }
   return {
@@ -169,15 +208,15 @@ function workingLabelWander(
   };
 }
 function animateWorkingLabel(
-  labelElement?: Dynamic,
-  cursorElement?: Dynamic,
-  tagElement?: Dynamic,
-  prefersReducedMotion?: Dynamic,
-): Dynamic {
-  let isStatic: Dynamic = prefersReducedMotion || typeof requestAnimationFrame != "function",
-    clientWidth: Dynamic = labelElement.clientWidth,
-    clientHeight: Dynamic = labelElement.clientHeight,
-    getRadii: Dynamic = (): Dynamic => ({
+  labelElement: HTMLElement,
+  cursorElement: HTMLElement,
+  tagElement: HTMLElement,
+  prefersReducedMotion: boolean,
+): () => void {
+  let isStatic: boolean = prefersReducedMotion || typeof requestAnimationFrame != "function",
+    clientWidth: number = labelElement.clientWidth,
+    clientHeight: number = labelElement.clientHeight,
+    getRadii: () => WorkingLabelRadii = (): WorkingLabelRadii => ({
       rx: Math.max(
         0,
         (clientWidth -
@@ -193,38 +232,38 @@ function animateWorkingLabel(
           2,
       ),
     }),
-    random: Dynamic = createSeededRandom(Math.random() * 4294967296),
-    sweep: Dynamic = workingLabelSweep(random, getRadii()),
-    from: Dynamic = sweep.from,
-    strokes: Dynamic = sweep.strokes,
-    tagX: Dynamic = Number.NaN,
-    tagY: Dynamic = 0,
-    tagVelocityX: Dynamic = 0,
-    tagVelocityY: Dynamic = 0,
-    elapsed: Dynamic = 0.18,
-    lastTimestamp: Dynamic = -1,
-    frameHandle: Dynamic = 0,
-    idleTimer: Dynamic,
-    tick: Dynamic = (timestamp?: Dynamic): Dynamic => {
-      let deltaTime: Dynamic =
+    random: () => number = createSeededRandom(Math.random() * 4294967296),
+    sweep: WorkingLabelSweep = workingLabelSweep(random, getRadii()),
+    from: WorkingLabelPoint = sweep.from,
+    strokes: WorkingLabelStroke[] = sweep.strokes,
+    tagX: number = Number.NaN,
+    tagY: number = 0,
+    tagVelocityX: number = 0,
+    tagVelocityY: number = 0,
+    elapsed: number = 0.18,
+    lastTimestamp: number = -1,
+    frameHandle: number = 0,
+    idleTimer: ReturnType<typeof setTimeout> | undefined,
+    tick: (timestamp: number) => boolean = (timestamp: number): boolean => {
+      let deltaTime: number =
         lastTimestamp < 0 ? 0 : Math.min(0.05, Math.max(0, (timestamp - lastTimestamp) / 1e3));
       lastTimestamp = timestamp;
       elapsed += deltaTime;
-      let { rx: radiusX, ry: radiusY }: Dynamic = getRadii(),
-        targetOffset: Dynamic = isStatic
+      let { rx: radiusX, ry: radiusY }: WorkingLabelRadii = getRadii(),
+        targetOffset: WorkingLabelPoint = isStatic
           ? sweep.rest
           : workingLabelPosition(from, strokes, elapsed),
-        cursorX: Dynamic =
+        cursorX: number =
           edgePadding +
           radiusX +
           Math.min(radiusX, Math.max(-radiusX, targetOffset.x)),
-        cursorY: Dynamic =
+        cursorY: number =
           edgePadding +
           radiusY +
           Math.min(radiusY, Math.max(-radiusY, targetOffset.y));
       (isStatic || Number.isNaN(tagX)) && ((tagX = cursorX), (tagY = cursorY));
-      for (let remaining: Dynamic = deltaTime; remaining > 0; remaining -= 0.008) {
-        let stepTime: Dynamic = Math.min(0.008, remaining);
+      for (let remaining: number = deltaTime; remaining > 0; remaining -= 0.008) {
+        let stepTime: number = Math.min(0.008, remaining);
         tagVelocityX +=
           (springStiffness * (cursorX - tagX) -
             springDamping * tagVelocityX) *
@@ -236,7 +275,7 @@ function animateWorkingLabel(
         tagX += tagVelocityX * stepTime;
         tagY += tagVelocityY * stepTime;
       }
-      let isMoving: Dynamic =
+      let isMoving: boolean =
         !isStatic &&
         (elapsed < CanvasWorkingLabelAnimationReduce(strokes) ||
           Math.abs(cursorX - tagX) + Math.abs(cursorY - tagY) > 0.05 ||
@@ -252,17 +291,17 @@ function animateWorkingLabel(
         "translate(" + tagX.toFixed(2) + "px," + tagY.toFixed(2) + "px)";
       return isMoving;
     },
-    handleFrame: Dynamic = (timestamp?: Dynamic): Dynamic => {
+    handleFrame: (timestamp: number) => void = (timestamp: number): void => {
       frameHandle = tick(timestamp) ? requestAnimationFrame(handleFrame) : 0;
       frameHandle === 0 && scheduleWander();
     },
-    startFrames: Dynamic = (): Dynamic => {
+    startFrames: () => void = (): void => {
       lastTimestamp = -1;
       frameHandle = requestAnimationFrame(handleFrame);
     },
-    scheduleWander: Dynamic = (): Dynamic => {
+    scheduleWander: () => void = (): void => {
       idleTimer = setTimeout(
-        (): Dynamic => {
+        (): void => {
           from = workingLabelPosition(from, strokes, elapsed);
           strokes = workingLabelWander(
             random,
@@ -277,9 +316,9 @@ function animateWorkingLabel(
           1e3,
       );
     },
-    resizeObserver: Dynamic =
+    resizeObserver: ResizeObserver | null =
       typeof ResizeObserver == "function"
-        ? new ResizeObserver((): Dynamic => {
+        ? new ResizeObserver((): void => {
             clientWidth = labelElement.clientWidth;
             clientHeight = labelElement.clientHeight;
             frameHandle === 0 && ((tagX = Number.NaN), tick(lastTimestamp));
@@ -288,11 +327,18 @@ function animateWorkingLabel(
   resizeObserver?.observe(labelElement);
   tick(typeof performance == "object" ? performance.now() : 0);
   isStatic || startFrames();
-  return (): Dynamic => {
+  return (): void => {
     frameHandle !== 0 && cancelAnimationFrame(frameHandle);
     clearTimeout(idleTimer);
     resizeObserver?.disconnect();
   };
+}
+interface ClaudeWorkingLabelProps {
+  working: boolean;
+  tint: string;
+  idle: ReactNode;
+  action: ReactNode;
+  busy?: boolean;
 }
 function ClaudeWorkingLabel({
   working: working,
@@ -300,27 +346,27 @@ function ClaudeWorkingLabel({
   idle: idle,
   action: action,
   busy: busy,
-}: Dynamic): Dynamic {
+}: ClaudeWorkingLabelProps): ReactElement {
   useUiLocale();
-  let containerRef: Dynamic = (0, reactForClaudeWorkingLabel.useRef)(null),
-    cursorRef: Dynamic = (0, reactForClaudeWorkingLabel.useRef)(null),
-    tagRef: Dynamic = (0, reactForClaudeWorkingLabel.useRef)(null);
-  (0, reactForClaudeWorkingLabel.useLayoutEffect)((): Dynamic => {
-    let containerElement: Dynamic = containerRef.current,
-      cursorElement: Dynamic = cursorRef.current,
-      tagElement: Dynamic = tagRef.current;
+  let containerRef: RefObject<HTMLDivElement | null> = (0, reactForClaudeWorkingLabel.useRef)(null),
+    cursorRef: RefObject<HTMLDivElement | null> = (0, reactForClaudeWorkingLabel.useRef)(null),
+    tagRef: RefObject<HTMLDivElement | null> = (0, reactForClaudeWorkingLabel.useRef)(null);
+  (0, reactForClaudeWorkingLabel.useLayoutEffect)((): (() => void) | undefined => {
+    let containerElement: HTMLDivElement | null = containerRef.current,
+      cursorElement: HTMLDivElement | null = cursorRef.current,
+      tagElement: HTMLDivElement | null = tagRef.current;
     if (!working || !containerElement || !cursorElement || !tagElement) return;
-    let motionQuery: Dynamic =
+    let motionQuery: MediaQueryList | null =
         typeof matchMedia == "function"
           ? matchMedia("(prefers-reduced-motion: reduce)")
           : null,
-      stopAnimation: Dynamic = animateWorkingLabel(
+      stopAnimation: () => void = animateWorkingLabel(
         containerElement,
         cursorElement,
         tagElement,
         motionQuery?.matches === true,
       ),
-      handleMotionChange: Dynamic = (): Dynamic => {
+      handleMotionChange: () => void = (): void => {
         stopAnimation();
         stopAnimation = animateWorkingLabel(
           containerElement,
@@ -330,12 +376,12 @@ function ClaudeWorkingLabel({
         );
       };
     motionQuery?.addEventListener?.("change", handleMotionChange);
-    return (): Dynamic => {
+    return (): void => {
       motionQuery?.removeEventListener?.("change", handleMotionChange);
       stopAnimation();
     };
   }, [working]);
-  let tintColor: Dynamic = "var(--cds-" + tint + "-500)";
+  let tintColor: string = "var(--cds-" + tint + "-500)";
   return (
     <div
       data-kit={"claude-working-empty-state"}
@@ -392,6 +438,7 @@ export {
   workingLabelTravel,
   workingLabelWander,
 };
+// 保留 install（spec 例外 ① 懒加载：经 load_react、load_react_jsx_runtime 取得 React 运行时命名空间，须在启动注入 React 后执行）
 export function installCanvasWorkingLabelAnimation(): () => void {
   return () => {
     reactCanvasWorkingLabelAnimation = toModuleNamespace(
@@ -402,38 +449,9 @@ export function installCanvasWorkingLabelAnimation(): () => void {
       load_react(),
       1,
     );
-    CanvasWorkingLabelAnimationHandler = (t?: Dynamic): Dynamic =>
-      t < 0 ? 0 : t > 1 ? 1 : t;
-    CanvasWorkingLabelAnimationPow = (t?: Dynamic): Dynamic => {
-      let smoothed: Dynamic = Math.pow(
-        CanvasWorkingLabelAnimationHandler(t),
-        0.86,
-      );
-      return smoothed * smoothed * smoothed * (10 + smoothed * (6 * smoothed - 15));
-    };
-    pulseEnvelope = (t?: Dynamic): Dynamic => {
-      let parabola: Dynamic =
-        CanvasWorkingLabelAnimationHandler(t) *
-        (1 - CanvasWorkingLabelAnimationHandler(t));
-      return 16 * parabola * parabola;
-    };
-    CanvasWorkingLabelAnimationReduce = (strokeList?: Dynamic): Dynamic =>
-      strokeList.reduce(
-        (latestEnd?: Dynamic, stroke?: Dynamic): Dynamic =>
-          Math.max(latestEnd, stroke.t0 + stroke.T),
-        0,
-      );
     jsxCanvasWorkingLabelAnimation = toModuleNamespace(
       load_react_jsx_runtime(),
       1,
     );
-    // MineDesign: user-facing copy calls the agent "the agent", not Claude.
-    labelBoxWidth = 176;
-    labelBoxHeight = 56;
-    edgePadding = 8;
-    springStiffness = 1600;
-    springDamping = 76;
-    wanderDelayMin = 12;
-    wanderDelayJitter = 14;
   };
 }

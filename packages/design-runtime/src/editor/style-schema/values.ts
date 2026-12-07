@@ -1,28 +1,201 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { StyleSchemaNodeTypesAutoNoneValues, StyleSchemaNodeTypesBlockInlineBlockFlexValues, StyleSchemaNodeTypesBlockquoteBulletListOrderedListValues, StyleSchemaNodeTypesDefaultPointerTextValues, StyleSchemaNodeTypesFlat, StyleSchemaNodeTypesFlatValue, nodesSupportingBorderSidesAndTransform, typographyNodes, effectNodes, richDocumentLayoutNodes, StyleSchemaNodeTypesItems, StyleSchemaNodeTypesLeftCenterRightValues, StyleSchemaNodeTypesNoneLeftRightValues, StyleSchemaNodeTypesNoneSolidDashedValues, StyleSchemaNodeTypesNoneUnderlineLineThroughValues, StyleSchemaNodeTypesNoneUppercaseLowercaseValues, StyleSchemaNodeTypesNormalItalicValues, StyleSchemaNodeTypesNormalMultiplyScreenValues, StyleSchemaNodeTypesNormalTabularNumsValues, StyleSchemaNodeTypesParagraphHeadingCodeBlockValues, StyleSchemaNodeTypesSansSerifMonoValues, StyleSchemaNodeTypesSlidesIconValues, StyleSchemaNodeTypesSlidesImgValues, StyleSchemaNodeTypesSlidesShapeValues, StyleSchemaNodeTypesSlidesStackValues, StyleSchemaNodeTypesSlidesTableValues, StyleSchemaNodeTypesSlidesTextValues, StyleSchemaNodeTypesSolidDoubleDottedValues, StyleSchemaNodeTypesStaticRelativeAbsoluteValues, StyleSchemaNodeTypesTableTableCellTableHeaderValues, StyleSchemaNodeTypesVisibleHiddenClipValues, StyleSchemaNodeTypesVisibleHiddenValues } from "./node-types";
 
-var StyleSchemaValuesSansSerifMonoConfig: Dynamic;
-var StyleSchemaValuesHandler: Dynamic;
-var numberRangeSpec: Dynamic;
-var integerRangeSpec: Dynamic;
-var enumSpec: Dynamic;
-var StyleSchemaValuesKindConfig: Dynamic;
-var StyleSchemaValuesLimit: Dynamic;
-var StyleSchemaValuesClosestSideClosestCornerFarthestSideValues: Dynamic;
-var StyleSchemaValuesItems: Dynamic;
-var transformFieldSpecs: Dynamic;
-var supportedStyleProperties: Dynamic;
-var StyleSchemaValuesBoxShadowTextShadowFilterValues: Dynamic;
-var StyleSchemaValuesTransformOpacityColorValues: Dynamic;
-var StyleSchemaValuesColorBackgroundColorBackgroundGradientValues: Dynamic;
-var StyleSchemaValuesSubscribers: Dynamic;
-var effectProperties: Dynamic;
-var animatableProperties: Dynamic;
-var hoverProperties: Dynamic;
-var StyleSchemaValuesRegistry: Dynamic;
+/** 数值范围规则：len/num/int 三种，lo/hi 为闭区间。 */
+export interface StyleSchemaRangeSpec {
+  kind: "len" | "num" | "int";
+  lo: number;
+  hi: number;
+  step?: number;
+  [key: string]: unknown;
+}
+/** 取值规则保留索引签名，属性面板按字段名读取校验器。 */
+interface StyleSchemaValueSpecBase {
+  [key: string]: unknown;
+}
+/** 样式属性的取值规则；按 kind 区分范围、枚举与结构化值。 */
+export type StyleSchemaValueSpec =
+  | StyleSchemaRangeSpec
+  | ({ kind: "enum"; values: readonly string[] } & StyleSchemaValueSpecBase)
+  | ({ kind: "color" } & StyleSchemaValueSpecBase)
+  | ({ kind: "fontFamily" } & StyleSchemaValueSpecBase)
+  | ({ kind: "shadow"; spread: boolean; blur?: StyleSchemaRangeSpec } & StyleSchemaValueSpecBase)
+  | ({ kind: "gradient"; repeat?: boolean } & StyleSchemaValueSpecBase)
+  | ({ kind: "filter" } & StyleSchemaValueSpecBase)
+  | ({ kind: "transform" } & StyleSchemaValueSpecBase)
+  | ({ kind: "size" } & StyleSchemaValueSpecBase)
+  | ({ kind: "transition" } & StyleSchemaValueSpecBase)
+  | ({ kind: "animation" } & StyleSchemaValueSpecBase);
+/** styled 字段的校验规格。 */
+export interface StyleSchemaFieldSpec {
+  field: string;
+  cls: StyleSchemaRangeSpec;
+  fn?: string;
+  unit?: string;
+}
+/** 注册表里单个样式属性的配置。 */
+export interface StyleSchemaPropertyConfig {
+  v: StyleSchemaValueSpec;
+  slides?: StyleSchemaValueSpec;
+  shape?: StyleSchemaValueSpec;
+  on: readonly string[];
+  routed?: readonly string[];
+}
+
+const StyleSchemaValuesSansSerifMonoConfig: Record<string, string> = {
+  sans: "ui-sans-serif, system-ui, sans-serif",
+  serif: "ui-serif, Georgia, serif",
+  mono: "ui-monospace, Menlo, Consolas, monospace",
+  helvetica: "Helvetica Neue, Helvetica, Arial, sans-serif",
+};
+const StyleSchemaValuesHandler = (
+  minValue: number,
+  maxValue: number,
+): StyleSchemaRangeSpec => ({
+  kind: "len",
+  lo: minValue,
+  hi: maxValue,
+});
+const numberRangeSpec = (
+  minValue: number,
+  maxValue: number,
+): StyleSchemaRangeSpec => ({
+  kind: "num",
+  lo: minValue,
+  hi: maxValue,
+});
+const integerRangeSpec = (
+  minValue: number,
+  maxValue: number,
+  stepValue: number,
+): StyleSchemaRangeSpec => ({
+  kind: "int",
+  lo: minValue,
+  hi: maxValue,
+  step: stepValue,
+});
+const enumSpec = (enumValues: readonly string[]): StyleSchemaValueSpec => ({
+  kind: "enum",
+  values: enumValues,
+});
+const StyleSchemaValuesKindConfig: StyleSchemaValueSpec = {
+  kind: "color",
+};
+const StyleSchemaValuesLimit = 8;
+const StyleSchemaValuesClosestSideClosestCornerFarthestSideValues = [
+  "closest-side",
+  "closest-corner",
+  "farthest-side",
+];
+var StyleSchemaValuesItems: StyleSchemaFieldSpec[];
+var transformFieldSpecs: StyleSchemaFieldSpec[];
+const supportedStyleProperties = [
+  "fontSize",
+  "fontWeight",
+  "fontStyle",
+  "lineHeight",
+  "letterSpacing",
+  "textAlign",
+  "textTransform",
+  "textDecorationLine",
+  "textDecorationStyle",
+  "textDecorationColor",
+  "fontFamily",
+  "fontVariantNumeric",
+  "color",
+  "backgroundColor",
+  "backgroundGradient",
+  "marginTop",
+  "marginRight",
+  "marginBottom",
+  "marginLeft",
+  "paddingTop",
+  "paddingRight",
+  "paddingBottom",
+  "paddingLeft",
+  "borderWidth",
+  "borderStyle",
+  "borderColor",
+  "borderSides",
+  "borderTopWidth",
+  "borderRightWidth",
+  "borderBottomWidth",
+  "borderLeftWidth",
+  "borderRadius",
+  "borderTopLeftRadius",
+  "borderTopRightRadius",
+  "borderBottomRightRadius",
+  "borderBottomLeftRadius",
+  "opacity",
+  "boxShadow",
+  "textShadow",
+  "textStrokeWidth",
+  "textStrokeColor",
+  "filter",
+  "backdropFilter",
+  "transform",
+  "mixBlendMode",
+  "position",
+  "top",
+  "right",
+  "bottom",
+  "left",
+  "zIndex",
+  "float",
+  "display",
+  "visibility",
+  "overflow",
+  "pointerEvents",
+  "cursor",
+  "width",
+  "height",
+  "minWidth",
+  "minHeight",
+  "maxWidth",
+  "maxHeight",
+  "transition",
+  "animation",
+];
+const StyleSchemaValuesBoxShadowTextShadowFilterValues = [
+  "boxShadow",
+  "textShadow",
+  "filter",
+  "backdropFilter",
+  "mixBlendMode",
+];
+const StyleSchemaValuesTransformOpacityColorValues = [
+  "transform",
+  "opacity",
+  "color",
+  "backgroundColor",
+  "filter",
+  "boxShadow",
+];
+const StyleSchemaValuesColorBackgroundColorBackgroundGradientValues = [
+  "color",
+  "backgroundColor",
+  "backgroundGradient",
+  "borderColor",
+  "textDecorationLine",
+  "textDecorationStyle",
+  "textDecorationColor",
+  "opacity",
+  "boxShadow",
+  "textShadow",
+  "filter",
+  "cursor",
+];
+const StyleSchemaValuesSubscribers = new Set(supportedStyleProperties);
+const effectProperties = new Set(
+  StyleSchemaValuesBoxShadowTextShadowFilterValues,
+);
+const animatableProperties = new Set(
+  StyleSchemaValuesTransformOpacityColorValues,
+);
+const hoverProperties = new Set(
+  StyleSchemaValuesColorBackgroundColorBackgroundGradientValues,
+);
+var StyleSchemaValuesRegistry: Record<string, StyleSchemaPropertyConfig>;
 export {
   StyleSchemaValuesBoxShadowTextShadowFilterValues,
   StyleSchemaValuesClosestSideClosestCornerFarthestSideValues,
@@ -44,53 +217,9 @@ export {
   hoverProperties,
   StyleSchemaValuesTransformOpacityColorValues,
 };
+// 保留 install（spec 例外 ③ 跨模块调用：调用其他模块的 StyleSchemaNodeTypesFlat；并读取 typographyNodes、StyleSchemaNodeTypesNormalItalicValues 等）
 export function installEditorStyleSchemaValues(): () => void {
   return () => {
-    StyleSchemaValuesSansSerifMonoConfig = {
-      sans: "ui-sans-serif, system-ui, sans-serif",
-      serif: "ui-serif, Georgia, serif",
-      mono: "ui-monospace, Menlo, Consolas, monospace",
-      helvetica: "Helvetica Neue, Helvetica, Arial, sans-serif",
-    };
-    StyleSchemaValuesHandler = (
-      minValue?: Dynamic,
-      maxValue?: Dynamic,
-    ): Dynamic => ({
-      kind: "len",
-      lo: minValue,
-      hi: maxValue,
-    });
-    numberRangeSpec = (
-      minValue?: Dynamic,
-      maxValue?: Dynamic,
-    ): Dynamic => ({
-      kind: "num",
-      lo: minValue,
-      hi: maxValue,
-    });
-    integerRangeSpec = (
-      minValue?: Dynamic,
-      maxValue?: Dynamic,
-      stepValue?: Dynamic,
-    ): Dynamic => ({
-      kind: "int",
-      lo: minValue,
-      hi: maxValue,
-      step: stepValue,
-    });
-    enumSpec = (enumValues?: Dynamic): Dynamic => ({
-      kind: "enum",
-      values: enumValues,
-    });
-    StyleSchemaValuesKindConfig = {
-      kind: "color",
-    };
-    StyleSchemaValuesLimit = 8;
-    StyleSchemaValuesClosestSideClosestCornerFarthestSideValues = [
-      "closest-side",
-      "closest-corner",
-      "farthest-side",
-    ];
     StyleSchemaValuesItems = [
       {
         field: "blur",
@@ -167,112 +296,6 @@ export function installEditorStyleSchemaValues(): () => void {
         cls: numberRangeSpec(-60, 60),
       },
     ];
-    supportedStyleProperties = [
-      "fontSize",
-      "fontWeight",
-      "fontStyle",
-      "lineHeight",
-      "letterSpacing",
-      "textAlign",
-      "textTransform",
-      "textDecorationLine",
-      "textDecorationStyle",
-      "textDecorationColor",
-      "fontFamily",
-      "fontVariantNumeric",
-      "color",
-      "backgroundColor",
-      "backgroundGradient",
-      "marginTop",
-      "marginRight",
-      "marginBottom",
-      "marginLeft",
-      "paddingTop",
-      "paddingRight",
-      "paddingBottom",
-      "paddingLeft",
-      "borderWidth",
-      "borderStyle",
-      "borderColor",
-      "borderSides",
-      "borderTopWidth",
-      "borderRightWidth",
-      "borderBottomWidth",
-      "borderLeftWidth",
-      "borderRadius",
-      "borderTopLeftRadius",
-      "borderTopRightRadius",
-      "borderBottomRightRadius",
-      "borderBottomLeftRadius",
-      "opacity",
-      "boxShadow",
-      "textShadow",
-      "textStrokeWidth",
-      "textStrokeColor",
-      "filter",
-      "backdropFilter",
-      "transform",
-      "mixBlendMode",
-      "position",
-      "top",
-      "right",
-      "bottom",
-      "left",
-      "zIndex",
-      "float",
-      "display",
-      "visibility",
-      "overflow",
-      "pointerEvents",
-      "cursor",
-      "width",
-      "height",
-      "minWidth",
-      "minHeight",
-      "maxWidth",
-      "maxHeight",
-      "transition",
-      "animation",
-    ];
-    StyleSchemaValuesBoxShadowTextShadowFilterValues = [
-      "boxShadow",
-      "textShadow",
-      "filter",
-      "backdropFilter",
-      "mixBlendMode",
-    ];
-    StyleSchemaValuesTransformOpacityColorValues = [
-      "transform",
-      "opacity",
-      "color",
-      "backgroundColor",
-      "filter",
-      "boxShadow",
-    ];
-    StyleSchemaValuesColorBackgroundColorBackgroundGradientValues = [
-      "color",
-      "backgroundColor",
-      "backgroundGradient",
-      "borderColor",
-      "textDecorationLine",
-      "textDecorationStyle",
-      "textDecorationColor",
-      "opacity",
-      "boxShadow",
-      "textShadow",
-      "filter",
-      "cursor",
-    ];
-    StyleSchemaValuesSubscribers = new Set(supportedStyleProperties);
-    effectProperties = new Set(
-      StyleSchemaValuesBoxShadowTextShadowFilterValues,
-    );
-    animatableProperties = new Set(
-      StyleSchemaValuesTransformOpacityColorValues,
-    );
-    hoverProperties = new Set(
-      StyleSchemaValuesColorBackgroundColorBackgroundGradientValues,
-    );
     StyleSchemaValuesRegistry = {
       fontSize: {
         v: StyleSchemaValuesHandler(8, 128),

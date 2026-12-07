@@ -1,35 +1,58 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 import { sendStaggeredAnalytics } from "./health-and-analytics";
 import { isLoadingArtboardHtml } from "./design-document-adapter";
 import { isArtboardFile } from "./file-content";
 
-var DESIGN_OPEN_METRIC_EVENTS: Dynamic;
-var DESIGN_SYSTEM_MID_USAGE_RATIO: Dynamic;
-var DESIGN_SYSTEM_HIGH_USAGE_RATIO: Dynamic;
-var NON_CONTENT_HTML_TAGS: Dynamic;
-var OPAQUE_HTML_TAGS: Dynamic;
-var MAX_TELEMETRY_TAGS: Dynamic;
-var GLOBAL_COMPONENT_ATTRIBUTE_PATTERN: Dynamic;
-var IMPORT_FROM_ATTRIBUTE_PATTERN: Dynamic;
-var COMPONENT_BUNDLE_PATH_PATTERN: Dynamic;
-var DESIGN_SYSTEM_METADATA_PATTERN: Dynamic;
-var isAsciiLetterCode: Dynamic;
-var isHtmlTagNameCode: Dynamic;
-var lowercaseAsciiCode: Dynamic;
+const DESIGN_OPEN_METRIC_EVENTS: { opened: string; tokens: string; bundle: string; use: { low: string; mid: string; high: string; }; } = {
+  opened: "frame_design_opened",
+  tokens: "frame_design_ds_tokens",
+  bundle: "frame_design_ds_bundle",
+  use: {
+    low: "frame_design_ds_use_low",
+    mid: "frame_design_ds_use_mid",
+    high: "frame_design_ds_use_high",
+  },
+};
+const DESIGN_SYSTEM_MID_USAGE_RATIO = 0.1;
+const DESIGN_SYSTEM_HIGH_USAGE_RATIO = 0.3;
+const NON_CONTENT_HTML_TAGS = new Set([
+  "html",
+  "head",
+  "body",
+  "x-dc",
+  "link",
+  "meta",
+  "title",
+  "base",
+  "br",
+  "wbr",
+  "script",
+  "style",
+  "helmet",
+]);
+const OPAQUE_HTML_TAGS = new Set(["script", "style", "helmet", "svg"]);
+const MAX_TELEMETRY_TAGS = 2e3;
+const GLOBAL_COMPONENT_ATTRIBUTE_PATTERN = /\scomponent-from-global-scope\s*=\s*"([^"]*)"/i;
+const IMPORT_FROM_ATTRIBUTE_PATTERN = /\sfrom\s*=/i;
+const COMPONENT_BUNDLE_PATH_PATTERN = /(?:^|[-/])components\.m?js$|(?:^|\/)ds\/[^/]+\/.+\.m?js$/i;
+const DESIGN_SYSTEM_METADATA_PATTERN = /(?:^|\/)design-system\.json$/i;
+const isAsciiLetterCode = (characterCode: number): boolean =>
+  (characterCode | 32) >= 97 && (characterCode | 32) <= 122;
+const isHtmlTagNameCode = (characterCode: number): boolean =>
+  isAsciiLetterCode(characterCode) || (characterCode >= 48 && characterCode <= 57) || characterCode === 45;
+const lowercaseAsciiCode = (characterCode: number): number =>
+  characterCode >= 65 && characterCode <= 90 ? characterCode + 32 : characterCode;
 function findHtmlClosingTag(
-  html?: Dynamic,
-  tagName?: Dynamic,
-  startOffset?: Dynamic,
-): Dynamic {
+  html: string,
+  tagName: string,
+  startOffset: number,
+): number {
   for (
-    let closingTagOffset: Dynamic = startOffset;
+    let closingTagOffset: number = startOffset;
     (closingTagOffset = html.indexOf("</", closingTagOffset)) !== -1;
     closingTagOffset += 2
   ) {
-    let tagNameIndex: Dynamic = 0;
+    let tagNameIndex = 0;
     for (
       ;
       tagNameIndex < tagName.length &&
@@ -46,26 +69,29 @@ function findHtmlClosingTag(
   }
   return html.length;
 }
-function scanHtmlStartTags(html?: Dynamic, onTag?: Dynamic): Dynamic {
-  let length: Dynamic = html.length,
-    offset: Dynamic = 0;
+function scanHtmlStartTags(
+  html: string,
+  onTag: (tagName: string, attributes: string) => void,
+): void {
+  let length: number = html.length,
+    offset = 0;
   for (; (offset = html.indexOf("<", offset)) !== -1; ) {
     if (html.startsWith("!--", offset + 1)) {
-      let commentEnd: Dynamic = html.indexOf("-->", offset + 4);
+      let commentEnd = html.indexOf("-->", offset + 4);
       offset = commentEnd === -1 ? length : commentEnd + 3;
       continue;
     }
-    let tagNameEnd: Dynamic = offset + 1;
+    let tagNameEnd = offset + 1;
     if (tagNameEnd >= length || !isAsciiLetterCode(html.charCodeAt(tagNameEnd))) {
       offset = tagNameEnd;
       continue;
     }
     for (; tagNameEnd < length && isHtmlTagNameCode(html.charCodeAt(tagNameEnd)); )
       tagNameEnd++;
-    let tagName: Dynamic = html.slice(offset + 1, tagNameEnd).toLowerCase(),
-      tagEnd: Dynamic = tagNameEnd;
-    for (let quoteCode: Dynamic = 0; tagEnd < length; tagEnd++) {
-      let characterCode: Dynamic = html.charCodeAt(tagEnd);
+    let tagName = html.slice(offset + 1, tagNameEnd).toLowerCase(),
+      tagEnd = tagNameEnd;
+    for (let quoteCode = 0; tagEnd < length; tagEnd++) {
+      let characterCode = html.charCodeAt(tagEnd);
       if (quoteCode !== 0) characterCode === quoteCode && (quoteCode = 0);
       else if (characterCode === 34 || characterCode === 39) quoteCode = characterCode;
       else if (characterCode === 62) break;
@@ -79,14 +105,17 @@ function scanHtmlStartTags(html?: Dynamic, onTag?: Dynamic): Dynamic {
       (offset = findHtmlClosingTag(html, tagName, offset));
   }
 }
-function countDesignSystemImportTags(html?: Dynamic): Dynamic {
-  let importCount: Dynamic = 0,
-    contentTagCount: Dynamic = 0;
-  scanHtmlStartTags(html, (tagName?: Dynamic, attributes?: Dynamic): Dynamic => {
+function countDesignSystemImportTags(html: string): {
+  mounts: number;
+  elements: number;
+} {
+  let importCount = 0,
+    contentTagCount = 0;
+  scanHtmlStartTags(html, (tagName: string, attributes: string) => {
     contentTagCount++;
     if (tagName !== "x-import") return;
-    let normalizedAttributes: Dynamic = attributes.replace(/'[^']*'/g, "''"),
-      componentMatch: Dynamic = GLOBAL_COMPONENT_ATTRIBUTE_PATTERN.exec(normalizedAttributes);
+    let normalizedAttributes = attributes.replace(/'[^']*'/g, "''"),
+      componentMatch = GLOBAL_COMPONENT_ATTRIBUTE_PATTERN.exec(normalizedAttributes);
     componentMatch &&
       componentMatch[1].includes(".") &&
       !componentMatch[1].includes("{{") &&
@@ -99,10 +128,10 @@ function countDesignSystemImportTags(html?: Dynamic): Dynamic {
   };
 }
 function classifyDesignSystemUsage(
-  imports?: Dynamic,
-  contentTags?: Dynamic,
-): Dynamic {
-  let ratio: Dynamic = contentTags > 0 ? imports / contentTags : 0;
+  imports: number,
+  contentTags: number,
+): "low" | "mid" | "high" {
+  let ratio = contentTags > 0 ? imports / contentTags : 0;
   return ratio >= DESIGN_SYSTEM_HIGH_USAGE_RATIO
     ? "high"
     : ratio >= DESIGN_SYSTEM_MID_USAGE_RATIO
@@ -113,28 +142,32 @@ function computeDesignOpenMetricEvents({
   files: files,
   published: published,
   designSystems: designSystems,
-}: Dynamic): Dynamic {
-  let events: Dynamic = [DESIGN_OPEN_METRIC_EVENTS.opened];
+}: {
+  files: Record<string, string>;
+  published: string[];
+  designSystems: number;
+}): string[] {
+  let events = [DESIGN_OPEN_METRIC_EVENTS.opened];
   designSystems > 0 && events.push(DESIGN_OPEN_METRIC_EVENTS.tokens);
   [
     ...Object.keys(files).filter(
-      (filePath?: Dynamic): Dynamic => !isArtboardFile(filePath),
+      (filePath: string) => !isArtboardFile(filePath),
     ),
     ...published,
   ].some(
-    (filePath?: Dynamic): Dynamic =>
+    (filePath: string) =>
       COMPONENT_BUNDLE_PATH_PATTERN.test(filePath) ||
       DESIGN_SYSTEM_METADATA_PATTERN.test(filePath),
   ) && events.push(DESIGN_OPEN_METRIC_EVENTS.bundle);
-  let importCount: Dynamic = 0,
-    contentTagCount: Dynamic = 0;
-  for (let [filePath, fileHtml] of Object.entries(files) as Dynamic) {
+  let importCount = 0,
+    contentTagCount = 0;
+  for (let [filePath, fileHtml] of Object.entries(files)) {
     if (
       !isArtboardFile(filePath) ||
       isLoadingArtboardHtml(fileHtml)
     )
       continue;
-    let counts: Dynamic = countDesignSystemImportTags(fileHtml);
+    let counts = countDesignSystemImportTags(fileHtml);
     importCount += counts.mounts;
     contentTagCount += counts.elements;
   }
@@ -144,32 +177,42 @@ function computeDesignOpenMetricEvents({
     );
   return events;
 }
-function whenDocumentLive(doc?: Dynamic, onLive?: Dynamic): Dynamic {
+/** 设计指标读取的文档接口。 */
+interface DesignMetricDocument {
+  loadState(): string;
+  subscribeLoad(listener: () => void): () => void;
+  subscribe(listener: () => void): () => void;
+  content(): { files: Record<string, string> };
+}
+function whenDocumentLive(
+  doc: DesignMetricDocument,
+  onLive: () => void,
+): void {
   if (doc.loadState() === "live") return onLive();
-  let fired: Dynamic = false,
-    unsubscribe: Dynamic = doc.subscribeLoad((): Dynamic => {
+  let fired = false,
+    unsubscribe: () => void = doc.subscribeLoad(() => {
       fired ||
         doc.loadState() !== "live" ||
         ((fired = true), unsubscribe(), onLive());
     });
 }
 function whenPublishedBoardsReady(
-  doc?: Dynamic,
-  onReady?: Dynamic,
-  timeoutMs: Dynamic = 1e4,
-  browserRuntime: Dynamic = globalThis,
-): Dynamic {
-  let callSafely: Dynamic = (): Dynamic => {
+  doc: DesignMetricDocument,
+  onReady: () => void,
+  timeoutMs = 1e4,
+  browserRuntime: typeof globalThis = globalThis,
+): void {
+  let callSafely = () => {
     try {
       onReady();
     } catch {}
   };
-  whenDocumentLive(doc, (): Dynamic => {
-    let didNotify: Dynamic = false,
-      unsubscribe: Dynamic = (): Dynamic => {},
-      readyTimer: Dynamic,
-      fallbackTimer: Dynamic,
-      notifyReady: Dynamic = (): Dynamic => {
+  whenDocumentLive(doc, () => {
+    let didNotify = false,
+      unsubscribe = () => {},
+      readyTimer: ReturnType<typeof setTimeout> | undefined,
+      fallbackTimer: ReturnType<typeof setTimeout> | undefined,
+      notifyReady = () => {
         didNotify ||
           ((didNotify = true),
           unsubscribe(),
@@ -181,12 +224,12 @@ function whenPublishedBoardsReady(
               })
             : browserRuntime.setTimeout(callSafely, 0));
       },
-      readArtboardReadiness: Dynamic = (): Dynamic => {
+      readArtboardReadiness = () => {
         try {
-          let hasArtboards: Dynamic = false;
+          let hasArtboards = false;
           for (let [filePath, fileHtml] of Object.entries(
             doc.content().files,
-          ) as Dynamic)
+          ))
             if (isArtboardFile(filePath)) {
               if (isLoadingArtboardHtml(fileHtml))
                 return "loading";
@@ -197,10 +240,10 @@ function whenPublishedBoardsReady(
           return "in";
         }
       },
-      scheduleReadinessCheck: Dynamic = (readyDelayMs?: Dynamic): Dynamic => {
+      scheduleReadinessCheck = (readyDelayMs?: number) => {
         if (didNotify) return;
         browserRuntime.clearTimeout(readyTimer);
-        let readiness: Dynamic = readArtboardReadiness();
+        let readiness = readArtboardReadiness();
         readiness !== "none" &&
           ((fallbackTimer ??= browserRuntime.setTimeout(notifyReady, timeoutMs)),
           (readyTimer =
@@ -208,22 +251,22 @@ function whenPublishedBoardsReady(
               ? browserRuntime.setTimeout(notifyReady, readyDelayMs)
               : undefined));
       };
-    unsubscribe = doc.subscribe((): Dynamic => scheduleReadinessCheck(MAX_TELEMETRY_TAGS));
+    unsubscribe = doc.subscribe(() => scheduleReadinessCheck(MAX_TELEMETRY_TAGS));
     scheduleReadinessCheck(0);
   });
 }
 function reportDesignOpened(
-  doc?: Dynamic,
-  openOptions?: Dynamic,
-  published?: Dynamic,
-  designSystems?: Dynamic,
-  browserRuntime: Dynamic = globalThis,
-): Dynamic {
+  doc: DesignMetricDocument,
+  openOptions: { canWrite?: boolean; capture?: boolean; embedded?: boolean },
+  published: () => { published: string[]; designSystems: number },
+  designSystems: (eventName: string) => void,
+  browserRuntime: typeof globalThis = globalThis,
+): void {
   try {
     if (!openOptions.canWrite || openOptions.capture || openOptions.embedded) return;
     whenPublishedBoardsReady(
       doc,
-      (): Dynamic =>
+      () =>
         sendStaggeredAnalytics(
           computeDesignOpenMetricEvents({
             files: doc.content().files,
@@ -260,48 +303,3 @@ export {
   whenDocumentLive,
   whenPublishedBoardsReady,
 };
-export function installPlatformDesignMetrics(): () => void {
-  return () => {
-    DESIGN_OPEN_METRIC_EVENTS = {
-      opened: "frame_design_opened",
-      tokens: "frame_design_ds_tokens",
-      bundle: "frame_design_ds_bundle",
-      use: {
-        low: "frame_design_ds_use_low",
-        mid: "frame_design_ds_use_mid",
-        high: "frame_design_ds_use_high",
-      },
-    };
-    DESIGN_SYSTEM_MID_USAGE_RATIO = 0.1;
-    DESIGN_SYSTEM_HIGH_USAGE_RATIO = 0.3;
-    NON_CONTENT_HTML_TAGS = new Set([
-      "html",
-      "head",
-      "body",
-      "x-dc",
-      "link",
-      "meta",
-      "title",
-      "base",
-      "br",
-      "wbr",
-      "script",
-      "style",
-      "helmet",
-    ]);
-    OPAQUE_HTML_TAGS = new Set(["script", "style", "helmet", "svg"]);
-    MAX_TELEMETRY_TAGS = 2e3;
-    GLOBAL_COMPONENT_ATTRIBUTE_PATTERN =
-      /\scomponent-from-global-scope\s*=\s*"([^"]*)"/i;
-    IMPORT_FROM_ATTRIBUTE_PATTERN = /\sfrom\s*=/i;
-    COMPONENT_BUNDLE_PATH_PATTERN =
-      /(?:^|[-/])components\.m?js$|(?:^|\/)ds\/[^/]+\/.+\.m?js$/i;
-    DESIGN_SYSTEM_METADATA_PATTERN = /(?:^|\/)design-system\.json$/i;
-    isAsciiLetterCode = (characterCode?: Dynamic): Dynamic =>
-      (characterCode | 32) >= 97 && (characterCode | 32) <= 122;
-    isHtmlTagNameCode = (characterCode?: Dynamic): Dynamic =>
-      isAsciiLetterCode(characterCode) || (characterCode >= 48 && characterCode <= 57) || characterCode === 45;
-    lowercaseAsciiCode = (characterCode?: Dynamic): Dynamic =>
-      characterCode >= 65 && characterCode <= 90 ? characterCode + 32 : characterCode;
-  };
-}

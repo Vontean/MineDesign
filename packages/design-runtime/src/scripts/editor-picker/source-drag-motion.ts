@@ -1,4 +1,5 @@
-import type { Dynamic } from "../../runtime-types";
+import type { BreakoutFollower, FlowSlot, PositionedFollower, ResizeDimensions, SourceDragGesture } from "../../contracts/source-drag";
+import type { Point } from "../../contracts/geometry";
 
 interface DragPointer {
   clientX: number;
@@ -9,60 +10,66 @@ interface DragPointer {
   shiftKey?: boolean;
 }
 
+interface DropPosition {
+  el: Element | null;
+  tid: number | null;
+  invalid?: boolean;
+}
+
 interface MotionOptions {
   exit(copy: boolean): void;
   refreshChrome(): void;
   emit(event: object): void;
   isBreakoutModifier(event: DragPointer): boolean;
   preview: {
-    cancel(gesture: Dynamic): void;
+    cancel(gesture: SourceDragGesture): void;
     syncCopy(): void;
     positionProxy(event: DragPointer, invalid?: boolean): void;
-    hideProxy(gesture: Dynamic): void;
-    emitFlow(plan: Dynamic, clearPositioning: boolean): void;
+    hideProxy(gesture: SourceDragGesture): void;
+    emitFlow(plan: FlowSlot, clearPositioning: boolean): void;
   };
   elements: {
-    dragged(): Dynamic;
-    breakoutFollowers(gesture: Dynamic): Dynamic;
-    group(): Dynamic;
+    dragged(): Element | null;
+    breakoutFollowers(gesture: SourceDragGesture): Record<string, Element> | null;
+    group(): Element[] | null;
     mark(element: Element, group: Element[]): void;
     isRootComponent(name: string | null): boolean;
-    find(id: string, name: string | null): Dynamic[];
-    followerInstances(follower: Dynamic, name: string | null): Dynamic[];
+    find(id: string, name: string | null): Element[];
+    followerInstances(follower: PositionedFollower, name: string | null): Element[];
   };
   drop: {
-    resolve(x: number, y: number, gesture: Dynamic, element: Element, group: Dynamic): Dynamic;
+    resolve(x: number, y: number, gesture: SourceDragGesture, element: Element, group: Element[] | null): DropPosition;
     clearFlow(): void;
-    planFlow(container: Element, tid: number | null, source: Element, x: number, y: number, previous: Dynamic, preserve: boolean, group: Dynamic): Dynamic;
-    paintFlow(container: Element, source: Element, plan: Dynamic, group: Dynamic): void;
+    planFlow(container: Element, tid: number | null, source: Element, x: number, y: number, previous: FlowSlot | null, preserve: boolean, group: Element[] | null): FlowSlot;
+    paintFlow(container: Element, source: Element, plan: FlowSlot, group: Element[] | null): void;
   };
   guides: {
     clearSnap(): boolean;
     hideParent(): void;
     showParent(bounds: DOMRectReadOnly, label: string): void;
-    snapAbsolute(event: DragPointer, element: Element, dx: number, dy: number, bounds?: Dynamic): Dynamic;
+    snapAbsolute(event: DragPointer, element: Element, dx: number, dy: number, bounds?: { x: boolean; y: boolean }): Point;
     hideBox(): void;
-    ensureBox(): Dynamic;
+    ensureBox(): { box: HTMLDivElement; parent: HTMLDivElement; label: HTMLDivElement };
     cssPixels(pixels: number): number;
   };
   styles: {
-    patch(key: string, elements: Element[], styles: Dynamic): void;
+    patch(key: string, elements: Element[], styles: Record<string, string>): void;
     queue(event: object): void;
     clearPending(): void;
-    restoreResizeDimensions(style: Dynamic, gesture: Dynamic, layout: Dynamic): void;
-    inheritedText(element: Element): Dynamic;
+    restoreResizeDimensions(style: Record<string, string>, gesture: ResizeDimensions, layout: string): void;
+    inheritedText(element: Element): Record<string, unknown> | null;
   };
 }
 
 /** Calculates and paints the active source drag for one pointer sample. */
 export function createSourceDragMotion(options: MotionOptions) {
-  return function updateSourceDrag(gesture: Dynamic, event: DragPointer) {
+  return function updateSourceDrag(gesture: SourceDragGesture, event: DragPointer) {
     gesture.lastPt = {
       x: event.clientX,
       y: event.clientY,
       shift: event.shiftKey,
     };
-    var dragMode: Dynamic =
+    var dragMode =
       event.clientX < 0 ||
       event.clientY < 0 ||
       event.clientX > window.innerWidth ||
@@ -103,10 +110,10 @@ export function createSourceDragMotion(options: MotionOptions) {
         gestureKey: gesture.gestureKey,
       });
     }
-    var elementX: Dynamic = gesture.alt;
+    var elementX = gesture.alt;
     gesture.alt =
       gesture.followers || gesture.group ? false : event.altKey;
-    var elementY: Dynamic = gesture.canBreak && options.isBreakoutModifier(event);
+    var elementY = gesture.canBreak && options.isBreakoutModifier(event);
     gesture.brk = elementY;
     if (
       elementY !== document.body.hasAttribute("data-dc-editor-brk")
@@ -117,7 +124,7 @@ export function createSourceDragMotion(options: MotionOptions) {
         document.body.removeAttribute("data-dc-editor-brk");
       }
     }
-    var groupIndex: Dynamic = elementY && !!gesture.brkFollowers;
+    var groupIndex = elementY && !!gesture.brkFollowers;
     if (groupIndex) {
       gesture.alt = false;
     }
@@ -125,37 +132,39 @@ export function createSourceDragMotion(options: MotionOptions) {
       options.preview.cancel(gesture);
     }
     options.preview.syncCopy();
-    var groupBounds: Dynamic = options.elements.dragged();
+    var groupBounds = options.elements.dragged();
     if (!groupBounds) {
       if (hadSnapGuides) {
         options.refreshChrome();
       }
       return;
     }
-    var groupPosition: Dynamic = groupIndex
+    var groupPosition = groupIndex
       ? options.elements.breakoutFollowers(gesture)
       : null;
-    var groupItems: Dynamic = [];
+    var groupItems: Element[] = [];
     if (groupPosition)
+      // 运行时保证：groupPosition 非空意味着 groupIndex 已确认 brkFollowers 存在。
       for (
-        var itemIndex: Dynamic = 0;
-        itemIndex < gesture.brkFollowers.length;
+        var itemIndex = 0;
+        itemIndex < gesture.brkFollowers!.length;
         itemIndex++
       )
-        if (groupPosition[gesture.brkFollowers[itemIndex].tid]) {
-          groupItems.push(groupPosition[gesture.brkFollowers[itemIndex].tid]);
+        if (groupPosition[gesture.brkFollowers![itemIndex].tid]) {
+          groupItems.push(groupPosition[gesture.brkFollowers![itemIndex].tid]);
         }
-    var groupDragState: Dynamic =
+    var groupDragState =
       gesture.group && !elementY ? options.elements.group() : null;
     if (groupDragState && gesture.groupProxies && gesture.epoch > 0) {
+      // 运行时保证：data-dc-drag-block 是拖拽时给块级成员打上的标记。
       for (
-        var dragState: Dynamic = {}, blockIndex: Dynamic = 0;
+        var dragState: Record<string, boolean> = {}, blockIndex = 0;
         blockIndex < groupDragState.length;
         blockIndex++
       )
-        dragState[groupDragState[blockIndex].getAttribute("data-dc-drag-block")] = true;
+        dragState[groupDragState[blockIndex].getAttribute("data-dc-drag-block")!] = true;
       for (
-        var textStyle: Dynamic = 0;
+        var textStyle = 0;
         textStyle < gesture.groupProxies.length;
         textStyle++
       )
@@ -163,7 +172,7 @@ export function createSourceDragMotion(options: MotionOptions) {
           !dragState[gesture.groupProxies[textStyle].tid];
     }
     options.elements.mark(groupBounds, groupDragState || groupItems);
-    var elementPositioning: Dynamic = gesture.followers
+    var elementPositioning: DropPosition = gesture.followers
       ? {
           el: gesture.origParentStamped,
           tid: null,
@@ -202,11 +211,12 @@ export function createSourceDragMotion(options: MotionOptions) {
       options.refreshChrome();
       return;
     }
-    var nextPosition: Dynamic = elementPositioning.el === gesture.origParentStamped;
+    var nextPosition = elementPositioning.el === gesture.origParentStamped;
     if (elementPositioning.tid == null) {
       options.guides.hideParent();
     } else {
-      options.guides.showParent(elementPositioning.el.getBoundingClientRect(), "");
+      // 运行时保证：resolve 在 tid 非空时同时给出落点元素。
+      options.guides.showParent(elementPositioning.el!.getBoundingClientRect(), "");
     }
     if (gesture.mode === "abs" && nextPosition) {
       options.preview.cancel(gesture);
@@ -214,7 +224,7 @@ export function createSourceDragMotion(options: MotionOptions) {
       options.drop.clearFlow();
       options.preview.hideProxy(gesture);
       options.guides.hideBox();
-      var ancestorTransform: Dynamic = gesture.hostKey
+      var ancestorTransform = gesture.hostKey
         ? {
             x: event.clientX - gesture.startX,
             y: event.clientY - gesture.startY,
@@ -229,11 +239,11 @@ export function createSourceDragMotion(options: MotionOptions) {
               y: !gesture.bothY,
             },
           );
-      var absoluteDeltaX: Dynamic =
+      var absoluteDeltaX =
         (ancestorTransform.x * gesture.am.x) / gesture.scl;
-      var absoluteDeltaY: Dynamic =
+      var absoluteDeltaY =
         (ancestorTransform.y * gesture.am.y) / gesture.scl;
-      var absoluteStyles: Dynamic = {};
+      var absoluteStyles: Record<string, string> = {};
       if (!gesture.bothX) {
         if (gesture.useRight) {
           absoluteStyles.right =
@@ -260,7 +270,7 @@ export function createSourceDragMotion(options: MotionOptions) {
               kind: "absSame",
             };
       if (options.elements.isRootComponent(gesture.name)) {
-        var flowState: Dynamic = options.elements.find(
+        var flowState = options.elements.find(
           String(gesture.tid),
           gesture.name,
         );
@@ -279,12 +289,12 @@ export function createSourceDragMotion(options: MotionOptions) {
       });
       if (gesture.followers)
         for (
-          var candidateIndex: Dynamic = 0;
+          var candidateIndex = 0;
           candidateIndex < gesture.followers.length;
           candidateIndex++
         ) {
-          var candidateElement: Dynamic = gesture.followers[candidateIndex];
-          var candidateAbsoluteStyles: Dynamic = {};
+          var candidateElement = gesture.followers[candidateIndex];
+          var candidateAbsoluteStyles: Record<string, string> = {};
           if (candidateElement.useRight) {
             candidateAbsoluteStyles.right =
               Math.round(candidateElement.startRight - absoluteDeltaX) + "px";
@@ -327,21 +337,24 @@ export function createSourceDragMotion(options: MotionOptions) {
         !gesture.absParent ||
         gesture.absParent.el !== elementPositioning.el
       ) {
-        var dropPosition: Dynamic =
-          elementPositioning.tid != null ? getComputedStyle(elementPositioning.el) : null;
+        // 运行时保证：能走到这里说明落点有效，resolve 给出了元素。
+        var dropPosition =
+          elementPositioning.tid != null ? getComputedStyle(elementPositioning.el!) : null;
         gesture.absParent = {
-          el: elementPositioning.el,
+          // 运行时保证：能走到这里说明落点有效，resolve 给出了元素。
+          el: elementPositioning.el!,
           display: dropPosition ? dropPosition.display : "",
           needsPositioning: !!dropPosition && dropPosition.position === "static",
         };
       }
-      var elementBounds: Dynamic = elementPositioning.el.getBoundingClientRect();
-      var dragStartRect: Dynamic = gesture.startRect;
-      var parentBounds: Dynamic =
+      // 运行时保证：能走到这里说明落点有效，resolve 给出了元素。
+      var elementBounds = elementPositioning.el!.getBoundingClientRect();
+      var dragStartRect = gesture.startRect;
+      var parentBounds =
         event.clientX - gesture.grabDx - dragStartRect.left;
-      var targetBounds: Dynamic =
+      var targetBounds =
         event.clientY - gesture.grabDy - dragStartRect.top;
-      var positionDelta: Dynamic =
+      var positionDelta =
         (gesture.alt && gesture.mode !== "abs") ||
         gesture.hostKey
           ? {
@@ -349,15 +362,17 @@ export function createSourceDragMotion(options: MotionOptions) {
               y: targetBounds,
             }
           : options.guides.snapAbsolute(event, groupBounds, parentBounds, targetBounds);
-      var dragPreview: Dynamic = dragStartRect.left + positionDelta.x;
-      var previewElement: Dynamic = dragStartRect.top + positionDelta.y;
-      var previewRect: Dynamic =
+      var dragPreview = dragStartRect.left + positionDelta.x;
+      var previewElement = dragStartRect.top + positionDelta.y;
+      // 运行时保证：tid 非空时 resolve 会同时给出落点元素。
+      var previewRect =
         elementPositioning.tid != null
-          ? elementPositioning.el.clientLeft - elementPositioning.el.scrollLeft
+          ? elementPositioning.el!.clientLeft - elementPositioning.el!.scrollLeft
           : 0;
-      var previewPosition: Dynamic =
+      // 同上：tid 非空时落点元素存在。
+      var previewPosition =
         elementPositioning.tid != null
-          ? elementPositioning.el.clientTop - elementPositioning.el.scrollTop
+          ? elementPositioning.el!.clientTop - elementPositioning.el!.scrollTop
           : 0;
       gesture.absStyles = {
         left:
@@ -374,18 +389,21 @@ export function createSourceDragMotion(options: MotionOptions) {
         (options.styles.restoreResizeDimensions(
           gesture.absStyles,
           gesture,
-          gesture.absParent.display,
+          // 运行时保证：上方刚为 absParent 赋过值。
+          gesture.absParent!.display,
         ),
         groupIndex)
       )
         for (
-          var followerIndex: Dynamic = 0;
-          followerIndex < gesture.brkFollowers.length;
+          var followerIndex = 0;
+          // 运行时保证：groupIndex 已确认 brkFollowers 存在。
+          followerIndex < gesture.brkFollowers!.length;
           followerIndex++
         ) {
-          var follower: Dynamic = gesture.brkFollowers[followerIndex];
-          var followerPosition: Dynamic = groupPosition[follower.tid] || null;
-          follower.skip = !!followerPosition && followerPosition.contains(elementPositioning.el);
+          var follower = gesture.brkFollowers![followerIndex];
+          // 运行时保证：groupPosition 非空来自 groupIndex 的判定；落点元素由 resolve 给出。
+          var followerPosition = groupPosition![follower.tid] || null;
+          follower.skip = !!followerPosition && followerPosition.contains(elementPositioning.el!);
           if (!follower.skip) {
             if (follower.freezeStyle === undefined) {
               follower.freezeStyle = followerPosition
@@ -409,27 +427,28 @@ export function createSourceDragMotion(options: MotionOptions) {
             options.styles.restoreResizeDimensions(
               follower.absStyles,
               follower,
-              gesture.absParent.display,
+              // 运行时保证：进入本循环前 absParent 已赋值。
+              gesture.absParent!.display,
             );
           }
         }
-      var dragFollowers: Dynamic = groupIndex
-        ? gesture.brkFollowers
+      var dragFollowers = groupIndex
+        // 运行时保证：groupIndex 已确认 brkFollowers 存在。
+        ? gesture.brkFollowers!
             .filter(function (
-              this: Dynamic,
-              followerElement?: Dynamic,
-              ..._unusedNestedArgs: Dynamic[]
-            ): Dynamic {
+              followerElement: BreakoutFollower,
+              ..._unusedNestedArgs: unknown[]
+            ): boolean {
               return !followerElement.skip;
             })
             .map(function (
-              this: Dynamic,
-              input?: Dynamic,
-              ..._unusedNestedArgs: Dynamic[]
-            ): Dynamic {
+              input: BreakoutFollower,
+              ..._unusedNestedArgs: unknown[]
+            ): { tid: number; absStyles: Record<string, string>; freezeStyle?: Record<string, unknown> } {
               return {
                 tid: input.tid,
-                absStyles: input.absStyles,
+                // 运行时保证：filter 已排除 skip，进入这里的 follower 都赋过 absStyles。
+                absStyles: input.absStyles!,
                 freezeStyle: input.freezeStyle || undefined,
               };
             })
@@ -445,8 +464,8 @@ export function createSourceDragMotion(options: MotionOptions) {
       if (gesture.alt || gesture.hostKey) {
         options.preview.cancel(gesture);
         gesture.previewParentEl = null;
-        var followerStartRect: Dynamic = gesture.startRect;
-        var followerOffset: Dynamic = options.guides.ensureBox();
+        var followerStartRect = gesture.startRect;
+        var followerOffset = options.guides.ensureBox();
         followerOffset.box.style.display = "block";
         followerOffset.box.style.left = dragPreview + "px";
         followerOffset.box.style.top = previewElement + "px";
@@ -457,7 +476,7 @@ export function createSourceDragMotion(options: MotionOptions) {
         return;
       }
       options.guides.hideBox();
-      var dragPreviewKey: Dynamic = elementY ? "abs|brk" : "abs";
+      var dragPreviewKey = elementY ? "abs|brk" : "abs";
       if (
         !gesture.previewActive ||
         gesture.previewParentEl !== elementPositioning.el ||
@@ -476,8 +495,10 @@ export function createSourceDragMotion(options: MotionOptions) {
           position: elementPositioning.tid == null ? "root-end" : "into",
           epoch: gesture.epoch,
           absolute: true,
-          absStyles: gesture.absStyles,
-          parentNeedsPositioning: gesture.absParent.needsPositioning,
+          // 运行时保证：上方分支刚给 absStyles 赋过值。
+          absStyles: gesture.absStyles!,
+          // 同上：absParent 也在上方分支赋值。
+          parentNeedsPositioning: gesture.absParent!.needsPositioning,
           flatten:
             (!gesture.alt && !elementY && gesture.flatten) || undefined,
           freezeStyle: gesture.freezeStyle || undefined,
@@ -502,18 +523,21 @@ export function createSourceDragMotion(options: MotionOptions) {
         groupIndex)
       )
         for (
-          var selectedIndex: Dynamic = 0;
-          selectedIndex < gesture.brkFollowers.length;
+          var selectedIndex = 0;
+          // 运行时保证：groupIndex 已确认 brkFollowers 存在。
+          selectedIndex < gesture.brkFollowers!.length;
           selectedIndex++
         ) {
-          var selectedElement: Dynamic = gesture.brkFollowers[selectedIndex];
-          var selectedRect: Dynamic = groupPosition[selectedElement.tid];
+          var selectedElement = gesture.brkFollowers![selectedIndex];
+          // 运行时保证：groupPosition 非空来自 groupIndex 的判定。
+          var selectedRect = groupPosition![selectedElement.tid];
           if (!(selectedElement.skip || !selectedRect)) {
             if (options.elements.isRootComponent(gesture.name)) {
               options.styles.patch(
                 gesture.gestureKey + ":" + selectedElement.tid,
                 [selectedRect],
-                selectedElement.absStyles,
+                // 运行时保证：上方循环已为未跳过的 follower 写入 absStyles。
+                selectedElement.absStyles!,
               );
             }
             options.styles.queue({
@@ -535,20 +559,21 @@ export function createSourceDragMotion(options: MotionOptions) {
       options.styles.clearPending();
       gesture.lastPatch = null;
     }
-    var dragCommit: Dynamic =
+    var dragCommit =
       gesture.commit &&
       gesture.commit.kind === "flow" &&
       gesture.flowBox === elementPositioning.el
         ? gesture.commit.slot
         : null;
-    var dragResult: Dynamic = !!(
+    var dragResult = !!(
       dragCommit &&
       gesture.slotPt &&
       Math.abs(event.clientX - gesture.slotPt.x) < options.guides.cssPixels(4) &&
       Math.abs(event.clientY - gesture.slotPt.y) < options.guides.cssPixels(4)
     );
-    var dropSlot: Dynamic = options.drop.planFlow(
-      elementPositioning.el,
+    // 运行时保证：流式分支里落点元素已经由 resolve 给出。
+    var dropSlot = options.drop.planFlow(
+      elementPositioning.el!,
       elementPositioning.tid,
       groupBounds,
       event.clientX,
@@ -566,7 +591,8 @@ export function createSourceDragMotion(options: MotionOptions) {
     }
     gesture.flowBox = elementPositioning.el;
     options.preview.positionProxy(event);
-    options.drop.paintFlow(elementPositioning.el, groupBounds, dropSlot, groupDragState);
+    // 运行时保证：流式分支里落点元素已经由 resolve 给出。
+    options.drop.paintFlow(elementPositioning.el!, groupBounds, dropSlot, groupDragState);
     gesture.commit = {
       kind: "flow",
       slot: dropSlot,

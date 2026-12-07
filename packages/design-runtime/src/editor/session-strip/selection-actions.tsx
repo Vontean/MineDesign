@@ -1,11 +1,21 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type * as React from "react";
 import { SessionStripButton, SessionStripGroup } from "./session-strip";
 import { useTouchToolbar } from "../toolbar/layout";
+
+/** 选择工具条的尾部动作。 */
+export interface SelectionSessionActionsProps {
+  lead?: React.ReactNode;
+  onComment?: ((target: HTMLElement) => void) | null;
+  onDelete?: () => void;
+  deleteTitle?: string;
+  onOpenInspector?: () => void;
+  disabledReason?: string | Record<string, string | undefined>;
+  moreMenu?: { label?: string; open?: boolean } | null;
+  testids?: { comment?: string; delete?: string; more?: string };
+}
 
 function SelectionSessionActions({
   lead: lead,
@@ -16,10 +26,10 @@ function SelectionSessionActions({
   disabledReason: disabledReason,
   moreMenu: moreMenu,
   testids: testids,
-}: Dynamic): Dynamic {
+}: SelectionSessionActionsProps) {
   useUiLocale();
-  let touchDeleteHandler: Dynamic = useTouchToolbar() ? onDelete : undefined,
-    disabledReasons: Dynamic =
+  let touchDeleteHandler: (() => void) | undefined = useTouchToolbar() ? onDelete : undefined,
+    disabledReasons: Record<string, string | undefined> =
       typeof disabledReason == "string"
         ? {
             more: disabledReason,
@@ -32,14 +42,15 @@ function SelectionSessionActions({
     disabledReasons.more === undefined ? null : (
     <SessionStripGroup>
       {lead}
+      {/* 上方 onComment !== null 已保证按钮回调里非空。 */}
       {onComment !== null && (<SessionStripButton
           icon={"ChatAdd"}
           data-testid={testids?.comment}
           title={disabledReasons.comment ?? (uiMessage("inspector.selectionActions.commentOnThisElement"))}
           aria-label={uiMessage("inspector.selectionActions.comment")}
           disabled={disabledReasons.comment !== undefined}
-          onClick={(event?: Dynamic): Dynamic =>
-            onComment(event.currentTarget)
+          onClick={(event: React.MouseEvent<HTMLElement>): void =>
+            onComment!(event.currentTarget)
           }
         />)}
       {touchDeleteHandler !== undefined && (<SessionStripButton

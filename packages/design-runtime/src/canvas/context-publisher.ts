@@ -1,27 +1,34 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 import { getEditCount, subscribeEditCount } from "../platform/edit-count";
 import { hasRoomCapability, publishRoomPresence } from "../platform/file-content";
 
-const maxDesignContextBytes: Dynamic = 3072;
-const maxDesignContextFields: Dynamic = 20;
-const maxDesignContextSelectionItems: Dynamic = 5;
-const defaultDesignContextLabelLength: Dynamic = 60;
-const maxDesignContextValueBytes: Dynamic = 400;
-const maxDesignContextIdLength: Dynamic = 256;
-const designContextFieldNamePattern: Dynamic = /^[A-Za-z_][A-Za-z0-9_-]{0,63}$/;
-const reservedDesignContextFields: Dynamic = ["edits"];
-const designContextIdPattern: Dynamic = /^(?:[A-Za-z0-9_./#:@+!~*'()-]|%[0-9A-Fa-f]{2})*$/;
-const forbiddenDesignContextIdCodepoints: Dynamic =
+type DesignContextFieldValue = boolean | null | number | string | unknown[] | { text?: string };
+type DesignContextFields = Record<string, DesignContextFieldValue>;
+interface SanitizedDesignContextFields {
+  full: Record<string, unknown>;
+  lean: Record<string, unknown>;
+}
+interface DesignContextPublisher {
+  report(fields: DesignContextFields): void;
+  dispose(): void;
+}
+const maxDesignContextBytes: number = 3072;
+const maxDesignContextFields: number = 20;
+const maxDesignContextSelectionItems: number = 5;
+const defaultDesignContextLabelLength: number = 60;
+const maxDesignContextValueBytes: number = 400;
+const maxDesignContextIdLength: number = 256;
+const designContextFieldNamePattern: RegExp = /^[A-Za-z_][A-Za-z0-9_-]{0,63}$/;
+const reservedDesignContextFields: string[] = ["edits"];
+const designContextIdPattern: RegExp = /^(?:[A-Za-z0-9_./#:@+!~*'()-]|%[0-9A-Fa-f]{2})*$/;
+const forbiddenDesignContextIdCodepoints: RegExp =
   /[\p{Cc}\p{Co}\p{Cs}]|[^\P{Cf}\u200C\u200D]|["`<>\\\p{Zl}\p{Zp}]/u;
-const forbiddenDesignContextLabelCharacters: Dynamic =
+const forbiddenDesignContextLabelCharacters: RegExp =
   /[<>"`\\]|[^\P{Cf}\u200C\u200D]|[\p{Co}\u034F\u115F\u1160\u17B4\u17B5\u2065\u2800\u3164\uFFA0\uFFFC\uFFFD\u{16FE4}\u{1D159}]/u;
-const blankDesignContextLabelPattern: Dynamic =
+const blankDesignContextLabelPattern: RegExp =
   /^[ \u200C\u200D\p{Variation_Selector}]*$/u;
-const extendedPictographicPattern: Dynamic = /\p{Extended_Pictographic}/u;
-function isValidDesignContextId(contextId?: Dynamic): Dynamic {
+const extendedPictographicPattern: RegExp = /\p{Extended_Pictographic}/u;
+function isValidDesignContextId(contextId?: unknown): boolean {
   if (
     typeof contextId != "string" ||
     contextId.length > maxDesignContextIdLength ||
@@ -36,16 +43,16 @@ function isValidDesignContextId(contextId?: Dynamic): Dynamic {
     return false;
   }
 }
-function normalizedSingleContextCharacter(character?: Dynamic): Dynamic {
-  let normalized: Dynamic = character.normalize("NFKD");
+function normalizedSingleContextCharacter(character: string): string {
+  let normalized: string = character.normalize("NFKD");
   return [...normalized].length === 1 ? normalized : character;
 }
-function isUnicodeTagCodepoint(codepoint?: Dynamic): Dynamic {
+function isUnicodeTagCodepoint(codepoint?: number): boolean {
   return (
     codepoint !== undefined && codepoint >= 917536 && codepoint <= 917631
   );
 }
-function isForbiddenContextCodepoint(codepoint?: Dynamic): Dynamic {
+function isForbiddenContextCodepoint(codepoint: number): boolean {
   return (
     (codepoint >= 55296 && codepoint <= 57343) ||
     (codepoint & 65534) === 65534 ||
@@ -55,14 +62,14 @@ function isForbiddenContextCodepoint(codepoint?: Dynamic): Dynamic {
   );
 }
 function sanitizeDesignContextText(
-  rawText?: Dynamic,
-  limit: Dynamic = defaultDesignContextLabelLength,
-): Dynamic {
-  let text: Dynamic = "",
-    charCount: Dynamic = 0,
-    hasPendingSpace: Dynamic = false,
-    appendCharacter: Dynamic = (character?: Dynamic, nextCharacter?: Dynamic): Dynamic => {
-      let codepoint: Dynamic = character.codePointAt(0) ?? 0;
+  rawText: unknown,
+  limit: number = defaultDesignContextLabelLength,
+): string {
+  let text: string = "",
+    charCount: number = 0,
+    hasPendingSpace: boolean = false,
+    appendCharacter: (character: string, nextCharacter: string) => boolean = (character: string, nextCharacter: string): boolean => {
+      let codepoint: number = character.codePointAt(0) ?? 0;
       return codepoint <= 32 ||
         (codepoint >= 127 && codepoint <= 160) ||
         /\s/u.test(character)
@@ -81,8 +88,9 @@ function sanitizeDesignContextText(
               (charCount += 1),
               charCount > limit);
     },
-    previousCharacter: Dynamic = "";
-  for (let nextChar of rawText.normalize("NFC") as Dynamic) {
+    previousCharacter: string = "";
+  // 断言依据：调用方传的是文本内容。
+  for (let nextChar of (rawText as string).normalize("NFC")) {
     if (previousCharacter !== "" && appendCharacter(previousCharacter, nextChar)) {
       previousCharacter = "";
       break;
@@ -99,30 +107,30 @@ function sanitizeDesignContextText(
           .join("")
           .trimEnd() + "\u2026";
 }
-function sanitizeDesignContextSelection(selection?: Dynamic): Dynamic {
+function sanitizeDesignContextSelection(selection: ReadonlyArray<Record<string, unknown>>): Array<Record<string, unknown>> {
   return selection
     .filter(
-      (item?: Dynamic): Dynamic =>
+      (item: Record<string, unknown>): boolean =>
         typeof item == "object" &&
         item !== null &&
         isValidDesignContextId(item.id),
     )
     .slice(-maxDesignContextSelectionItems)
-    .map(({ id: id, kind: kind, label: label }: Dynamic): Dynamic => {
-      let selectionItem: Dynamic = {
+    .map(({ id: id, kind: kind, label: label }: Record<string, unknown>): Record<string, unknown> => {
+      let selectionItem: Record<string, unknown> = {
         id: id,
       };
       isValidDesignContextId(kind) && (selectionItem.kind = kind);
-      let sanitizedLabel: Dynamic =
+      let sanitizedLabel: string =
         typeof label == "string" ? sanitizeDesignContextText(label) : "";
       sanitizedLabel !== "" && (selectionItem.label = sanitizedLabel);
       return selectionItem;
     });
 }
-function sanitizeDesignContextFields(fields?: Dynamic): Dynamic {
-  let fullFields: Dynamic = {},
-    leanFields: Dynamic = {};
-  for (let fieldName of Object.keys(fields) as Dynamic) {
+function sanitizeDesignContextFields(fields: DesignContextFields): SanitizedDesignContextFields {
+  let fullFields: Record<string, unknown> = {},
+    leanFields: Record<string, unknown> = {};
+  for (let fieldName of Object.keys(fields)) {
     if (
       !designContextFieldNamePattern.test(fieldName) ||
       fieldName === "prototype" ||
@@ -130,7 +138,7 @@ function sanitizeDesignContextFields(fields?: Dynamic): Dynamic {
       reservedDesignContextFields.includes(fieldName)
     )
       continue;
-    let fieldValue: Dynamic = fields[fieldName];
+    let fieldValue: DesignContextFieldValue = fields[fieldName];
     if (typeof fieldValue == "boolean" || fieldValue === null)
       fullFields[fieldName] = leanFields[fieldName] = fieldValue;
     else if (typeof fieldValue == "number")
@@ -138,18 +146,19 @@ function sanitizeDesignContextFields(fields?: Dynamic): Dynamic {
         ? fieldValue
         : null;
     else if (Array.isArray(fieldValue)) {
-      let listValue: Dynamic = fieldValue;
+      let listValue: unknown[] = fieldValue;
       listValue.some(
-        (item?: Dynamic): Dynamic =>
+        (item: unknown): boolean =>
           typeof item == "object" && item !== null,
       )
-        ? (fullFields[fieldName] = sanitizeDesignContextSelection(listValue))
+        // 断言依据：上面的 some 已确认列表里有对象项，选择项随后逐项校验 id。
+        ? (fullFields[fieldName] = sanitizeDesignContextSelection(listValue as ReadonlyArray<Record<string, unknown>>))
         : (fullFields[fieldName] = leanFields[fieldName] =
             listValue
               .filter(isValidDesignContextId)
               .slice(-maxDesignContextFields));
     } else if (typeof fieldValue == "object") {
-      let textValue: Dynamic =
+      let textValue: string =
         typeof fieldValue.text == "string"
           ? sanitizeDesignContextText(fieldValue.text)
           : "";
@@ -164,24 +173,24 @@ function sanitizeDesignContextFields(fields?: Dynamic): Dynamic {
     lean: leanFields,
   };
 }
-function createDesignContextPublisher(): Dynamic {
-  let isDisabled: Dynamic = !hasRoomCapability(),
-    latestContext: Dynamic = null,
-    lastFullJson: Dynamic = "",
-    lastLeanJson: Dynamic = "",
-    lastPublishedJson: Dynamic = "",
-    isPublishing: Dynamic = false,
-    hasWarnedOverflow: Dynamic = false,
-    isDisposed: Dynamic = false,
-    flushTimer: Dynamic,
-    needsRetry: Dynamic = false,
-    unsubscribeEditCount: Dynamic = (): Dynamic => {};
+function createDesignContextPublisher(): DesignContextPublisher {
+  let isDisabled: boolean = !hasRoomCapability(),
+    latestContext: SanitizedDesignContextFields | null = null,
+    lastFullJson: string = "",
+    lastLeanJson: string = "",
+    lastPublishedJson: string = "",
+    isPublishing: boolean = false,
+    hasWarnedOverflow: boolean = false,
+    isDisposed: boolean = false,
+    flushTimer: ReturnType<typeof setTimeout> | undefined,
+    needsRetry: boolean = false,
+    unsubscribeEditCount: () => void = (): void => {};
   isDisabled ||
-    (unsubscribeEditCount = subscribeEditCount((): Dynamic => {
+    (unsubscribeEditCount = subscribeEditCount((): void => {
       flush();
     }));
-  function withEditCount(fields?: Dynamic): Dynamic {
-    let editCount: Dynamic = getEditCount();
+  function withEditCount(fields: Record<string, unknown>): Record<string, unknown> {
+    let editCount: number = getEditCount();
     return editCount > 0
       ? {
           ...fields,
@@ -189,15 +198,16 @@ function createDesignContextPublisher(): Dynamic {
         }
       : fields;
   }
-  let fitsByteLimit: Dynamic = (json?: Dynamic): Dynamic =>
+  let fitsByteLimit: (json: string) => boolean = (json: string): boolean =>
     new TextEncoder().encode(json).length <= maxDesignContextBytes;
-  function pickPublishableView(fieldSets?: Dynamic): Dynamic {
+  function pickPublishableView(fieldSets: SanitizedDesignContextFields): { view: Record<string, unknown> | null; json: string } {
+    // 三组候选字段集都是普通对象。
     for (let candidateView of [
       withEditCount(fieldSets.full),
       withEditCount(fieldSets.lean),
       fieldSets.lean,
-    ] as Dynamic) {
-      let candidateJson: Dynamic = JSON.stringify(candidateView);
+    ] as Record<string, unknown>[]) {
+      let candidateJson: string = JSON.stringify(candidateView);
       if (fitsByteLimit(candidateJson))
         return {
           view: candidateView,
@@ -209,30 +219,30 @@ function createDesignContextPublisher(): Dynamic {
       json: "",
     };
   }
-  function scheduleFlush(): Dynamic {
+  function scheduleFlush(): void {
     clearTimeout(flushTimer);
-    flushTimer = setTimeout((): Dynamic => {
+    flushTimer = setTimeout((): void => {
       flush();
     }, maxDesignContextValueBytes);
   }
-  async function flush(): Promise<Dynamic> {
+  async function flush(): Promise<void> {
     clearTimeout(flushTimer);
     flushTimer = undefined;
     if (isDisabled || isPublishing || latestContext === null) return;
     isPublishing = true;
-    let { view: view, json: json }: Dynamic = pickPublishableView(latestContext);
+    let { view: view, json: json }: { view: Record<string, unknown> | null; json: string } = pickPublishableView(latestContext);
     view === null &&
       !hasWarnedOverflow &&
       ((hasWarnedOverflow = true),
       console.warn(
         "appifact presence: context over 3 KiB \u2014 cleared, not published",
       ));
-    let fullJsonBefore: Dynamic = JSON.stringify(withEditCount(latestContext.full)),
-      leanJsonBefore: Dynamic = lastLeanJson,
-      editCountBefore: Dynamic = getEditCount();
+    let fullJsonBefore: string = JSON.stringify(withEditCount(latestContext.full)),
+      leanJsonBefore: string = lastLeanJson,
+      editCountBefore: number = getEditCount();
     try {
       if (json === lastPublishedJson) return;
-      let publishResult: Dynamic = await publishRoomPresence({
+      let publishResult: "ok" | "retry" | "off" = await publishRoomPresence({
         context: view,
       });
       publishResult === "off" &&
@@ -255,22 +265,22 @@ function createDesignContextPublisher(): Dynamic {
     }
   }
   return {
-    report(fields: Dynamic): Dynamic {
+    report(fields: DesignContextFields): void {
       if (isDisabled) return;
-      let sanitized: Dynamic = sanitizeDesignContextFields(fields),
-        fullJson: Dynamic = JSON.stringify(sanitized.full);
+      let sanitized: SanitizedDesignContextFields = sanitizeDesignContextFields(fields),
+        fullJson: string = JSON.stringify(sanitized.full);
       if (fullJson === lastFullJson) {
         needsRetry && flushTimer === undefined && flush();
         return;
       }
-      let leanJson: Dynamic = JSON.stringify(sanitized.lean),
-        isLeanOnlyChange: Dynamic = !needsRetry && latestContext !== null && leanJson === lastLeanJson;
+      let leanJson: string = JSON.stringify(sanitized.lean),
+        isLeanOnlyChange: boolean = !needsRetry && latestContext !== null && leanJson === lastLeanJson;
       latestContext = sanitized;
       lastFullJson = fullJson;
       lastLeanJson = leanJson;
       isLeanOnlyChange ? scheduleFlush() : flush();
     },
-    dispose(): Dynamic {
+    dispose(): void {
       clearTimeout(flushTimer);
       unsubscribeEditCount();
       !isDisabled &&

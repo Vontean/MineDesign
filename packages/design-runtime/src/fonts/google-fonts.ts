@@ -1,49 +1,47 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
+import type { WebFontVariantEntry } from "./font-catalog";
 
 function parseGoogleFontsRequest(
-  items?: Dynamic,
-  fontOptions?: Dynamic,
-): Dynamic {
-  let text: Dynamic = "https://fonts.googleapis.com/css2?";
+  items: string,
+  fontOptions?: Record<string, WebFontVariantEntry>,
+): string[] {
+  let text: string = "https://fonts.googleapis.com/css2?";
   if (
     typeof items != "string" ||
     items.length > 1024 ||
     items.slice(0, text.length) !== text
   )
     return [];
-  let value: Dynamic = items.slice(text.length).split("&");
-  if (value.some((queryPart?: Dynamic): Dynamic => queryPart.slice(0, 5) === "text="))
+  let value: string[] = items.slice(text.length).split("&");
+  if (value.some((queryPart: string): boolean => queryPart.slice(0, 5) === "text="))
     return [];
-  let requests: Dynamic = [];
-  for (let familyQuery of value as Dynamic) {
+  let requests: string[] = [];
+  for (let familyQuery of value) {
     if (familyQuery.slice(0, 7) !== "family=") continue;
-    let maxRequests: Dynamic = requests.length + 16,
-      familySpec: Dynamic = familyQuery.slice(7).replace(/%20| /g, "+"),
-      axisSeparator: Dynamic = familySpec.indexOf(":"),
-      familyName: Dynamic = axisSeparator < 0 ? familySpec : familySpec.slice(0, axisSeparator);
+    let maxRequests: number = requests.length + 16,
+      familySpec: string = familyQuery.slice(7).replace(/%20| /g, "+"),
+      axisSeparator: number = familySpec.indexOf(":"),
+      familyName: string = axisSeparator < 0 ? familySpec : familySpec.slice(0, axisSeparator);
     if (!/^[A-Za-z0-9][A-Za-z0-9+._-]{0,99}$/.test(familyName)) continue;
-    let variants: Dynamic = [["0", "400"]];
+    let variants: string[][] = [["0", "400"]];
     if (axisSeparator >= 0) {
-      let axisStart: Dynamic = familySpec.indexOf("@", axisSeparator),
-        axisNames: Dynamic = familySpec
+      let axisStart: number = familySpec.indexOf("@", axisSeparator),
+        axisNames: string[] = familySpec
           .slice(axisSeparator + 1, axisStart < 0 ? axisSeparator : axisStart)
           .split(","),
-        italicAxis: Dynamic = axisNames.indexOf("ital"),
-        weightAxis: Dynamic = axisNames.indexOf("wght");
+        italicAxis: number = axisNames.indexOf("ital"),
+        weightAxis: number = axisNames.indexOf("wght");
       if (
         axisStart < 0 ||
         axisNames.some(
-          (axis?: Dynamic): Dynamic => axis !== "ital" && axis !== "wght",
+          (axis: string): boolean => axis !== "ital" && axis !== "wght",
         )
       )
         continue;
       variants = [];
-      for (let variantSpec of familySpec.slice(axisStart + 1).split(";") as Dynamic) {
-        let axisValues: Dynamic = variantSpec.split(","),
-          variant: Dynamic = [
+      for (let variantSpec of familySpec.slice(axisStart + 1).split(";")) {
+        let axisValues: string[] = variantSpec.split(","),
+          variant: string[] = [
             italicAxis < 0 ? "0" : (axisValues[italicAxis] ?? ""),
             weightAxis < 0 ? "400" : (axisValues[weightAxis] ?? ""),
           ];
@@ -59,10 +57,10 @@ function parseGoogleFontsRequest(
       }
       if (variants.length === 0) continue;
     }
-    let variantKeys: Dynamic = variants.map(
-        (variant?: Dynamic): Dynamic => variant[0] + "," + variant[1],
+    let variantKeys: string[] = variants.map(
+        (variant: string[]): string => variant[0] + "," + variant[1],
       ),
-      knownVariant: Dynamic =
+      knownVariant: WebFontVariantEntry | undefined =
         fontOptions !== undefined &&
         Object.prototype.hasOwnProperty.call(
           fontOptions,
@@ -70,33 +68,33 @@ function parseGoogleFontsRequest(
         )
           ? fontOptions[familyName.replace(/\+/g, " ").toLowerCase()]
           : undefined,
-      result: Dynamic;
+      result: string[];
     if (knownVariant !== undefined) {
-      let callback: Dynamic = (
-        italic?: Dynamic,
-        weight?: Dynamic,
-      ): Dynamic =>
+      let callback: (italic: string, weight: number) => boolean = (
+        italic: string,
+        weight: number,
+      ): boolean =>
         variants.some(
-          (variant?: Dynamic): Dynamic =>
+          (variant: string[]): boolean =>
             variant[0] === italic &&
             weight >= Number(variant[1].split("..")[0]) &&
             weight <= Number(variant[1].split("..").pop()),
         );
       result = [];
-      for (let italicValue of (knownVariant.italic ? ["0", "1"] : ["0"]) as Dynamic) {
+      for (let italicValue of (knownVariant.italic ? ["0", "1"] : ["0"])) {
         if (knownVariant.wght === undefined) {
-          for (let weight of (knownVariant.statics ?? []) as Dynamic)
+          for (let weight of (knownVariant.statics ?? []))
             callback(italicValue, weight) ||
               result.push(italicValue + "," + String(weight));
           continue;
         }
-        let index: Dynamic = 0;
+        let index: number = 0;
         for (
-          let weightValue: Dynamic = knownVariant.wght[0];
+          let weightValue: number = knownVariant.wght[0];
           weightValue <= knownVariant.wght[1] + 100;
           weightValue += 100
         ) {
-          let isInRange: Dynamic =
+          let isInRange: boolean =
             weightValue <= knownVariant.wght[1] && !callback(italicValue, weightValue);
           isInRange && index === 0 && (index = weightValue);
           !isInRange &&
@@ -111,20 +109,20 @@ function parseGoogleFontsRequest(
         }
       }
     } else {
-      let callback: Dynamic = (variant?: Dynamic): Dynamic =>
+      let callback: (variant: string[]) => boolean = (variant: string[]): boolean =>
           Number(variant[1].split("..").pop()) >= 600,
-        standardVariants: Dynamic = variants.filter(
-          (variant?: Dynamic): Dynamic => variant[0] === "0",
+        standardVariants: string[][] = variants.filter(
+          (variant: string[]): boolean => variant[0] === "0",
         );
       result = standardVariants
-        .map((variant?: Dynamic): Dynamic => "1," + variant[1])
+        .map((variant: string[]): string => "1," + variant[1])
         .concat(
           standardVariants.some(callback) ? [] : ["0,700"],
           variants.some(callback) ? [] : ["1,700"],
         );
     }
-    for (let variantKey of result as Dynamic) {
-      let fontRequest: Dynamic =
+    for (let variantKey of result) {
+      let fontRequest: string =
         text + "family=" + familyName + ":ital,wght@" + variantKey + "&display=swap";
       variantKeys.indexOf(variantKey) < 0 &&
         requests.indexOf(fontRequest) < 0 &&

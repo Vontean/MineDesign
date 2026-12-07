@@ -1,30 +1,28 @@
 import { reactChromeTheme as React } from "../../editor/chrome/theme";
-import { applyHostSelectionResponse, HostValue } from "../../editor/selection/canvas-selection";
-import type { Dynamic } from "../../runtime-types";
+import { applyHostSelectionResponse, HostValue, type CanvasSelection } from "../../editor/selection/canvas-selection";
 import type { FrameSelection } from "../frame-messages";
 import { keyboardNavigationMode } from "../keyboard-navigation";
 import { isSessionCancelMessage } from "../working-state";
-import type { SessionSelection } from "../../contracts/canvas";
 
 type Ref<T> = { current: T };
 type SelectionTids = number[] | null;
 type PendingFrameCommand = { token: string; at: number };
 interface SelectionFrame {
   isReady(): boolean;
-  setShownSelection(tids: SelectionTids, name: Dynamic, token?: string, sequence?: number): boolean;
+  setShownSelection(tids: SelectionTids, name: string | null, token?: string, sequence?: number): boolean;
 }
 
 interface FrameSelectionOptions {
   readonly frames: Ref<Map<string, SelectionFrame>>;
   focusedFile: Ref<string | null>;
-  selection: Ref<Dynamic>;
+  selection: Ref<CanvasSelection>;
   selectionEpoch: Ref<number>;
   selectionGesture: Ref<{ noteSelection(file: string, tids: SelectionTids, token?: string): boolean | void } | null>;
-  sessionCancelTarget: Ref<Dynamic>;
+  sessionCancelTarget: Ref<string | null>;
   ignoreClearFromFile: Ref<string | null>;
-  componentName(file: string): Dynamic;
+  componentName(file: string): string;
   abandonSelectionGesture(): number;
-  setSelection(selection: Dynamic): void;
+  setSelection(selection: CanvasSelection): void;
   focus(file: string): Promise<unknown>;
   selectBoard(file: string, additive: boolean): void;
 }
@@ -86,7 +84,7 @@ export function useFrameSelection(options: FrameSelectionOptions) {
       receive(file: string, event: FrameSelection) {
         routeFrameSelectionEvent(bindings, file, event);
       },
-      apply(selection: SessionSelection, settings?: { repush?: Iterable<string> }) {
+      apply(selection: CanvasSelection, settings?: { repush?: Iterable<string> }) {
         commitCanvasSelection(bindings, selection, settings);
       },
       focusAndReplay(file: string) {
@@ -179,7 +177,7 @@ function sameTids(left: number[] | undefined, right: number[] | undefined) {
 
 function commitCanvasSelection(
   deps: FrameSelectionBindings,
-  nextSelection: Dynamic,
+  nextSelection: CanvasSelection,
   settings?: { repush?: Iterable<string> },
 ) {
   const previousSelection = deps.selection.current;

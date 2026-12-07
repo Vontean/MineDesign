@@ -1,12 +1,20 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../ui-locale.ts';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
+import type {
+  ChangeEvent,
+  CSSProperties,
+  FocusEvent as ReactFocusEvent,
+  FormEvent,
+  KeyboardEvent as ReactKeyboardEvent,
+  MouseEvent as ReactMouseEvent,
+  PointerEvent as ReactPointerEvent,
+  ReactNode,
+} from "react";
 import { beginArtboardResize } from "./artboard-resize";
 import { CanvasPanZoomRound, CanvasPanZoomScrollTop, reactCanvasPanZoom } from "./pan-zoom";
 import { useViewportStore, ViewportScale } from "./viewport-store";
+import type { ViewportStore } from "./viewport-store";
 import { SelectionRing } from "@minedesign/cds/components/selection-ring";
 import { Icon } from "@minedesign/cds/components/icon";
 import { load_react_jsx_runtime } from "../dependencies";
@@ -14,16 +22,72 @@ import { joinClassNames } from "../editor/chrome/overlay-state";
 import { showEditorToast } from "../editor/chrome/pending-toasts";
 import { angleBetweenPoints, resizeRotatedRect, snapRotation } from "../editor/geometry/rotation";
 import { activeResizeGuides, snapResize } from "../editor/geometry/snapping";
+import type { SnapGuide, SnapResult } from "../editor/geometry/snapping";
 import { handleNoteAutoformat, handleNoteFormattingShortcut, installNoteInputRules, moveNoteCaretToEnd, NotesAutoformatOnPasteOnDropOnDragStartConfig } from "../editor/notes/autoformat";
 import { normalizeBlocksText as normalizeNoteBlocks, renderNoteMarkdown } from "../editor/notes/blocks";
 import { DesignNoteMarkdown } from "../editor/notes/design-note-markdown";
 import { DesignNoteBoardPickerPopover } from "../editor/inspector/design-note-links";
+import type { DesignNoteBoardChoice } from "../editor/inspector/design-note-links";
 import { applyNoteMarkdownDom, normalizeNoteLineBreaks, unescapeNoteText, NotesDomJoin, serializeNoteDom } from "../editor/notes/dom";
 import { createNoteLinkEditor, NotesLinkEditingClosest, NotesLinkEditingHandler, NotesLinkEditingMin, NotesLinkEditingSize } from "../editor/notes/link-editing";
 import { toModuleNamespace } from "../module-helpers";
 import { annotationTextFit, annotationTextStyle, maxTextAnnotationWidth as noteMaxWidth, maxAnnotationDimensionLimit as noteMaxHeight, minTextAnnotationWidth as noteMinWidth, PlatformFileContentKind, maxAnnotationTextChars as noteTextLimit, PlatformFileContentMaxW, PlatformFileContentMin, normalizeAnnotationText as truncateNoteText } from "../platform/file-content";
+import type { AnnotationTextStyleSource } from "../platform/file-content";
+import type { DesignNoteSpec } from "../platform/design-notes";
+import type { ResizeHandle, Size } from "../contracts/geometry";
+import type { FacePressEvent, ObjectPressHandlers } from "./interaction-layer/press";
 
-var jsxCanvasNote: Dynamic;
+/** 便签渲染读取的标注字段。 */
+export interface CanvasNoteSpec extends AnnotationTextStyleSource {
+  id: string;
+  x: number;
+  y: number;
+  w: number;
+  text: string;
+  kind?: "note" | "title1" | "text";
+  page?: string;
+  rotate?: number;
+  maxW?: number;
+  maxH?: number;
+  spec?: DesignNoteSpec;
+}
+
+/** 已关联的画板（说明底栏的 chip）。 */
+interface LinkedNoteBoard {
+  file: string;
+  title?: string;
+}
+
+/** 便签组件参数。 */
+interface CanvasNoteProps {
+  spec: CanvasNoteSpec;
+  linkedBoards?: LinkedNoteBoard[];
+  linkableBoards?: DesignNoteBoardChoice[];
+  onToggleBoard?(file: string): void;
+  editing: boolean;
+  commenting?: boolean;
+  selected?: boolean;
+  grouped?: boolean;
+  objectPress: ObjectPressHandlers;
+  onChange(patch: Record<string, unknown>, commit: boolean): void;
+  onGesture(kind: string, isActive: boolean): void;
+  armWindowGestureEnd(kind: string, buttonMask?: number): void;
+  onTextEditing?(isEditing: boolean): void;
+  autoEdit?: boolean;
+  onMeasure?(size: Size): void;
+  snapLines?(): { lines: SnapGuide[]; threshold: number } | null;
+  onSnapGuides?(guides: SnapGuide[] | null): void;
+}
+
+/** 便签文字样式（只用到字号与填色）。 */
+interface NoteTextStyle {
+  size: number;
+  fill: string;
+  bold: boolean;
+  italic: boolean;
+}
+
+var jsxCanvasNote: typeof import("react/jsx-runtime");
 function CanvasNote({
   spec: spec,
   linkedBoards = [],
@@ -42,59 +106,59 @@ function CanvasNote({
   onMeasure: onMeasure,
   snapLines: snapLines,
   onSnapGuides: onSnapGuides,
-}: Dynamic): Dynamic {
+}: CanvasNoteProps): ReactNode {
   useUiLocale();
-  let [isEditingText, setIsEditingText]: Dynamic = (0, reactCanvasPanZoom.useState)(
+  let [isEditingText, setIsEditingText] = (0, reactCanvasPanZoom.useState)(
     autoEdit === true,
   );
-  let [boardPickerOpen, setBoardPickerOpen]: Dynamic = (0, reactCanvasPanZoom.useState)(
+  let [boardPickerOpen, setBoardPickerOpen] = (0, reactCanvasPanZoom.useState)(
     false,
   );
-  let [markdownDraft, setMarkdownDraft]: Dynamic = (0, reactCanvasPanZoom.useState)(
+  let [markdownDraft, setMarkdownDraft] = (0, reactCanvasPanZoom.useState)(
     spec.text ?? "",
   );
-  let markdownDraftRef: Dynamic = (0, reactCanvasPanZoom.useRef)(markdownDraft);
+  let markdownDraftRef: { current: string } = (0, reactCanvasPanZoom.useRef)(markdownDraft);
   markdownDraftRef.current = markdownDraft;
-  let markdownEditorRef: Dynamic = (0, reactCanvasPanZoom.useRef)(null);
+  let markdownEditorRef: { current: HTMLTextAreaElement | null } = (0, reactCanvasPanZoom.useRef)(null);
   (0, reactCanvasPanZoom.useEffect)(
-    (): Dynamic => (
+    (): (() => void) => (
       onTextEditing?.(isEditingText),
-      (): Dynamic => {
+      (): void => {
         isEditingText && onTextEditing?.(false);
       }
     ),
     [isEditingText],
   );
-  let editorRef: Dynamic = (0, reactCanvasPanZoom.useRef)(null),
-    linkEditorRef: Dynamic = (0, reactCanvasPanZoom.useRef)(null),
-    focusOutHandlerRef: Dynamic = (0, reactCanvasPanZoom.useRef)(null),
-    clearFocusOutHandler: Dynamic = (): Dynamic => {
+  let editorRef: { current: HTMLDivElement | null } = (0, reactCanvasPanZoom.useRef)(null),
+    linkEditorRef: { current: ReturnType<typeof createNoteLinkEditor> | null } = (0, reactCanvasPanZoom.useRef)(null),
+    focusOutHandlerRef: { current: ((event: Event) => void) | null } = (0, reactCanvasPanZoom.useRef)(null),
+    clearFocusOutHandler: () => void = (): void => {
       focusOutHandlerRef.current &&
-        (document as Dynamic).removeEventListener(
+        document.removeEventListener(
           "focusout",
           focusOutHandlerRef.current,
           true,
         );
       focusOutHandlerRef.current = null;
     };
-  (0, reactCanvasPanZoom.useEffect)((): Dynamic => clearFocusOutHandler, []);
-  let noteRef: Dynamic = (0, reactCanvasPanZoom.useRef)(null),
-    isTitle: Dynamic = spec.kind === "title1",
-    viewportStore: Dynamic = useViewportStore(),
-    rotation: Dynamic = spec.rotate ?? 0,
-    editingRef: Dynamic = (0, reactCanvasPanZoom.useRef)(editing);
+  (0, reactCanvasPanZoom.useEffect)((): (() => void) => clearFocusOutHandler, []);
+  let noteRef: { current: HTMLDivElement | null } = (0, reactCanvasPanZoom.useRef)(null),
+    isTitle: boolean = spec.kind === "title1",
+    viewportStore: ViewportStore = useViewportStore(),
+    rotation: number = spec.rotate ?? 0,
+    editingRef: { current: boolean } = (0, reactCanvasPanZoom.useRef)(editing);
   editingRef.current = editing;
-  let [rotationPreview, setRotationPreview]: Dynamic = (0, reactCanvasPanZoom.useState)(
+  let [rotationPreview, setRotationPreview] = (0, reactCanvasPanZoom.useState)<number | null>(
       null,
     ),
-    startRotate: Dynamic = (grip?: Dynamic, pointerEvent?: Dynamic): Dynamic => {
+    startRotate: (grip: string, pointerEvent: ReactPointerEvent<HTMLElement>) => void = (grip: string, pointerEvent: ReactPointerEvent<HTMLElement>): void => {
       if (!noteRef.current) return;
-      let bounds: Dynamic = noteRef.current.getBoundingClientRect(),
-        [centerX, centerY]: Dynamic = [
+      let bounds: DOMRect = noteRef.current.getBoundingClientRect(),
+        [centerX, centerY]: [number, number] = [
           bounds.left + bounds.width / 2,
           bounds.top + bounds.height / 2,
         ],
-        [startRotation, startAngle]: Dynamic = [
+        [startRotation, startAngle]: [number, number] = [
           rotation,
           angleBetweenPoints(
             centerX,
@@ -106,15 +170,15 @@ function CanvasNote({
       beginArtboardResize(pointerEvent, {
         src: "ann-resize",
         scale: viewportStore.get().scale,
-        sound: (): Dynamic => editingRef.current,
+        sound: (): boolean => editingRef.current,
         onGesture: onGesture,
         armWindowGestureEnd: armWindowGestureEnd,
         patchAt: (
-          deltaX?: Dynamic,
-          deltaY?: Dynamic,
-          moveEvent?: Dynamic,
-        ): Dynamic => {
-          let nextRotation: Dynamic = snapRotation(
+          deltaX: number,
+          deltaY: number,
+          moveEvent: PointerEvent,
+        ): Record<string, unknown> => {
+          let nextRotation: number = snapRotation(
             startRotation +
               angleBetweenPoints(
                 centerX,
@@ -134,95 +198,96 @@ function CanvasNote({
         restore: {
           rotate: startRotation,
         },
-        onEnd: (): Dynamic => setRotationPreview(null),
+        onEnd: (): void => setRotationPreview(null),
       });
     },
-    setNoteElement: Dynamic = (0, reactCanvasPanZoom.useCallback)(
-      (element: Element): Dynamic => (
+    setNoteElement = (0, reactCanvasPanZoom.useCallback)(
+      (element: HTMLDivElement | null): (() => void) | undefined => (
         (noteRef.current = element),
         isTitle ? viewportStore.stamp(element) : undefined
       ),
-      [viewportStore, isTitle],
+      [viewportStore, isTitle]
     ),
-    scrollRef: Dynamic = (0, reactCanvasPanZoom.useRef)(null),
-    contentRef: Dynamic = (0, reactCanvasPanZoom.useRef)(null),
-    handleTouchPointerDown: Dynamic = (event?: Dynamic): Dynamic => {
+    scrollRef: { current: HTMLDivElement | null } = (0, reactCanvasPanZoom.useRef)(null),
+    contentRef: { current: HTMLDivElement | null } = (0, reactCanvasPanZoom.useRef)(null),
+    handleTouchPointerDown: (event: ReactPointerEvent<HTMLDivElement>) => void = (event: ReactPointerEvent<HTMLDivElement>): void => {
       if (event.pointerType !== "touch") return;
-      let [touchPointerId, savedView]: Dynamic = [event.pointerId, viewportStore.get()],
-        handlePointerEnd: Dynamic = (endEvent?: Dynamic): Dynamic => {
-          if (endEvent.pointerId === touchPointerId) {
-            for (let eventName of ["pointercancel", "pointerup"] as Dynamic)
-              (window as Dynamic).removeEventListener(
+      let [touchPointerId, savedView]: [number, { x: number; y: number; scale: number }] = [event.pointerId, viewportStore.get()],
+        handlePointerEnd: (endEvent: Event) => void = (endEvent: Event): void => {
+          // pointerup/pointercancel 事件是 PointerEvent。
+          if ((endEvent as PointerEvent).pointerId === touchPointerId) {
+            for (let eventName of ["pointercancel", "pointerup"])
+              window.removeEventListener(
                 eventName,
                 handlePointerEnd,
                 true,
               );
             endEvent.type === "pointercancel" &&
-              (window as Dynamic).setTimeout(
-                (): Dynamic => viewportStore.set(savedView),
+              window.setTimeout(
+                (): void => viewportStore.set(savedView),
                 0,
               );
           }
         };
-      for (let eventName of ["pointercancel", "pointerup"] as Dynamic)
-        (window as Dynamic).addEventListener(eventName, handlePointerEnd, true);
+      for (let eventName of ["pointercancel", "pointerup"])
+        window.addEventListener(eventName, handlePointerEnd, true);
     },
-    [scrollEdges, setScrollEdges]: Dynamic = (0, reactCanvasPanZoom.useState)({
+    [scrollEdges, setScrollEdges] = (0, reactCanvasPanZoom.useState)({
       above: false,
       below: false,
     }),
-    updateScrollEdges: Dynamic = (0,
-    reactCanvasPanZoom.useCallback)((): Dynamic => {
-      let current: Dynamic = scrollRef.current;
+    updateScrollEdges: () => void = (0,
+    reactCanvasPanZoom.useCallback)((): void => {
+      let current: HTMLDivElement | null = scrollRef.current;
       if (!current) return;
-      let nextEdges: Dynamic = CanvasPanZoomScrollTop(current);
+      let nextEdges = CanvasPanZoomScrollTop(current);
       setScrollEdges(
-        (previousEdges?: Dynamic): Dynamic =>
+        (previousEdges): { above: boolean; below: boolean } =>
           previousEdges.above === nextEdges.above && previousEdges.below === nextEdges.below
             ? previousEdges
             : nextEdges,
       );
     }, []),
-    measureRef: Dynamic = (0, reactCanvasPanZoom.useRef)(null),
-    [measuredSize, setMeasuredSize]: Dynamic = (0, reactCanvasPanZoom.useState)({
+    measureRef: { current: HTMLDivElement | null } = (0, reactCanvasPanZoom.useRef)(null),
+    [measuredSize, setMeasuredSize] = (0, reactCanvasPanZoom.useState)({
       w: 0,
       h: 0,
     }),
-    [liveText, setLiveText]: Dynamic = (0, reactCanvasPanZoom.useState)(
+    [liveText, setLiveText] = (0, reactCanvasPanZoom.useState)<string | null>(
       null,
     ),
-    [contentHeight, setContentHeight]: Dynamic = (0, reactCanvasPanZoom.useState)(0),
-    [draftMaxH, setDraftMaxH]: Dynamic = (0, reactCanvasPanZoom.useState)(
+    [contentHeight, setContentHeight] = (0, reactCanvasPanZoom.useState)(0),
+    [draftMaxH, setDraftMaxH] = (0, reactCanvasPanZoom.useState)<number | null>(
       null,
     ),
-    [noteSize, setNoteSize]: Dynamic = (0, reactCanvasPanZoom.useState)({
+    [noteSize, setNoteSize] = (0, reactCanvasPanZoom.useState)({
       w: 0,
       h: 0,
     }),
-    onMeasureRef: Dynamic = (0, reactCanvasPanZoom.useRef)(onMeasure);
+    onMeasureRef: { current: ((size: Size) => void) | undefined } = (0, reactCanvasPanZoom.useRef)(onMeasure);
   onMeasureRef.current = onMeasure;
-  let isEditingRef: Dynamic = (0, reactCanvasPanZoom.useRef)(isEditingText);
+  let isEditingRef: { current: boolean } = (0, reactCanvasPanZoom.useRef)(isEditingText);
   isEditingRef.current = isEditingText;
-  (0, reactCanvasPanZoom.useLayoutEffect)((): Dynamic => {
-    let current: Dynamic = noteRef.current;
+  (0, reactCanvasPanZoom.useLayoutEffect)((): (() => void) | undefined => {
+    let current = noteRef.current;
     if (!current) return;
-    let measureNote: Dynamic = (): Dynamic => {
-        let size: Dynamic = {
+    let measureNote: () => void = (): void => {
+        let size: Size = {
           w: current.offsetWidth,
           h: current.offsetHeight,
         };
         setNoteSize(size);
         isEditingRef.current || onMeasureRef.current?.(size);
       },
-      noteObserver: Dynamic = new ResizeObserver(measureNote);
+      noteObserver = new ResizeObserver(measureNote);
     noteObserver.observe(current);
     measureNote();
-    let measureContent: Dynamic = (): Dynamic => {
+    let measureContent: () => void = (): void => {
         updateScrollEdges();
-        let [scrollElement, contentElement]: Dynamic = [measureRef.current, contentRef.current];
+        let [scrollElement, contentElement]: [HTMLDivElement | null, HTMLDivElement | null] = [measureRef.current, contentRef.current];
         scrollElement &&
           setMeasuredSize(
-            (previousSize?: Dynamic): Dynamic =>
+            (previousSize): Size =>
               previousSize.w === scrollElement.offsetWidth &&
               previousSize.h === scrollElement.offsetHeight
                 ? previousSize
@@ -233,21 +298,21 @@ function CanvasNote({
           );
         contentElement && setContentHeight(contentElement.offsetHeight);
       },
-      contentObserver: Dynamic = new ResizeObserver(measureContent);
+      contentObserver = new ResizeObserver(measureContent);
     for (let observedElement of [
       scrollRef.current,
       contentRef.current,
       measureRef.current,
-    ] as Dynamic)
+    ])
       observedElement && contentObserver.observe(observedElement);
     measureContent();
-    return (): Dynamic => {
+    return (): void => {
       noteObserver.disconnect();
       contentObserver.disconnect();
     };
   }, [updateScrollEdges, isTitle]);
-  (0, reactCanvasPanZoom.useLayoutEffect)((): Dynamic => {
-    let current: Dynamic = noteRef.current;
+  (0, reactCanvasPanZoom.useLayoutEffect)((): void => {
+    let current = noteRef.current;
     !isEditingText &&
       current &&
       onMeasureRef.current?.({
@@ -255,25 +320,25 @@ function CanvasNote({
         h: current.offsetHeight,
       });
   }, [isEditingText]);
-  (0, reactCanvasPanZoom.useEffect)((): Dynamic => {
+  (0, reactCanvasPanZoom.useEffect)((): void => {
     (!editing || !selected) && isEditingText && finishEditing();
   }, [editing, selected]);
-  (0, reactCanvasPanZoom.useEffect)((): Dynamic => {
+  (0, reactCanvasPanZoom.useEffect)((): (() => void) | undefined => {
     if (!isEditingText) return;
     if (!isTitle && spec.spec !== undefined) {
-      let initialText: Dynamic = spec.text ?? "";
+      let initialText: string = spec.text ?? "";
       setMarkdownDraft(initialText);
       markdownDraftRef.current = initialText;
       lastSavedTextRef.current = initialText;
       hasToastedRef.current = false;
-      let area: Dynamic = markdownEditorRef.current;
+      let area: HTMLTextAreaElement | null = markdownEditorRef.current;
       if (area) {
         area.focus();
         area.setSelectionRange(initialText.length, initialText.length);
       }
       return;
     }
-    let current: Dynamic = editorRef.current;
+    let current = editorRef.current;
     if (!current) return;
     isTitle
       ? ((current.textContent = unescapeNoteText(spec.text)),
@@ -281,29 +346,29 @@ function CanvasNote({
       : (applyNoteMarkdownDom(current, spec.text),
         (lastSavedTextRef.current = serializeNoteDom(current)));
     hasToastedRef.current = false;
-    let removeInputRules: Dynamic = installNoteInputRules(
+    let removeInputRules: () => void = installNoteInputRules(
         current,
-        (): Dynamic =>
+        (): NoteTextStyle | null =>
           isTitle ? null : annotationTextStyle(spec),
       ),
-      linkEditor: Dynamic = (linkEditorRef.current = createNoteLinkEditor(
+      linkEditor = (linkEditorRef.current = createNoteLinkEditor(
         current,
       ));
     current.focus();
     moveNoteCaretToEnd(current) &&
       scrollRef.current &&
       (scrollRef.current.scrollTop = scrollRef.current.scrollHeight);
-    return (): Dynamic => {
+    return (): void => {
       removeInputRules();
       linkEditor.stop();
     };
   }, [isEditingText]);
-  let lastSavedTextRef: Dynamic = (0, reactCanvasPanZoom.useRef)(""),
-    hasToastedRef: Dynamic = (0, reactCanvasPanZoom.useRef)(false),
-    finishEditing: Dynamic = (reason: Dynamic = "leave"): Dynamic => {
+  let lastSavedTextRef: { current: string } = (0, reactCanvasPanZoom.useRef)(""),
+    hasToastedRef: { current: boolean } = (0, reactCanvasPanZoom.useRef)(false),
+    finishEditing: (reason?: string) => void = (reason: string = "leave"): void => {
       if (!isTitle && spec.spec !== undefined) {
-        let currentText: Dynamic = markdownDraftRef.current,
-          nextText: Dynamic = null;
+        let currentText: string = markdownDraftRef.current,
+          nextText: string | null = null;
         if (currentText !== lastSavedTextRef.current) {
           if (currentText.length <= noteTextLimit)
             nextText = currentText;
@@ -334,17 +399,17 @@ function CanvasNote({
           );
         return;
       }
-      let current: Dynamic = editorRef.current;
+      let current = editorRef.current;
       if (!current) {
         setLiveText(null);
         return setIsEditingText(false);
       }
-      let nextText: Dynamic = null,
-        currentText: Dynamic = isTitle
+      let nextText: string | null = null,
+        currentText: string = isTitle
           ? current.innerText.replace(/\n$/, "")
           : serializeNoteDom(current);
       if (currentText !== lastSavedTextRef.current) {
-        let normalizedText: Dynamic = isTitle
+        let normalizedText: string = isTitle
           ? NotesDomJoin(
               truncateNoteText(currentText),
             )
@@ -379,24 +444,24 @@ function CanvasNote({
           true,
         );
     },
-    textStyle: Dynamic = annotationTextStyle(spec),
-    renderedText: Dynamic = (0, reactCanvasPanZoom.useMemo)(
-      (): Dynamic =>
+    textStyle: NoteTextStyle = annotationTextStyle(spec),
+    renderedText: ReactNode = (0, reactCanvasPanZoom.useMemo)(
+      (): ReactNode =>
         isTitle
           ? unescapeNoteText(spec.text)
           : renderNoteMarkdown(spec.text),
       [spec.text, isTitle],
     ),
-    fontMetrics: Dynamic = PlatformFileContentMin(textStyle.size),
+    fontMetrics = PlatformFileContentMin(textStyle.size),
     // MineDesign：便签不再有高度上限，文字按宽度换行、便签随之长高，不截断也不滚动；maxH 是拖出来的最小高度
-    maxHeight: Dynamic = isTitle ? PlatformFileContentKind(spec) : 1 / 0,
-    isOverflowing: Dynamic = !isTitle && contentHeight > maxHeight,
-    isScrollable: Dynamic = !isTitle && (isEditingText || (editing ? selected : isOverflowing));
-  (0, reactCanvasPanZoom.useLayoutEffect)((): Dynamic => {
+    maxHeight: number = isTitle ? PlatformFileContentKind(spec) : 1 / 0,
+    isOverflowing: boolean = !isTitle && contentHeight > maxHeight,
+    isScrollable: boolean | undefined = !isTitle && (isEditingText || (editing ? selected : isOverflowing));
+  (0, reactCanvasPanZoom.useLayoutEffect)((): void => {
     !isScrollable && scrollRef.current && (scrollRef.current.scrollTop = 0);
     updateScrollEdges();
   }, [isScrollable, updateScrollEdges]);
-  let textFit: Dynamic = isTitle
+  let textFit: { k: number; wrap: boolean } | null = isTitle
       ? annotationTextFit(
           measuredSize,
           textStyle.size,
@@ -404,8 +469,8 @@ function CanvasNote({
           maxHeight,
         )
       : null,
-    isScaled: Dynamic = textFit !== null && (textFit.k < 1 || textFit.wrap),
-    scaledSize: Dynamic =
+    isScaled: boolean = textFit !== null && (textFit.k < 1 || textFit.wrap),
+    scaledSize: Size | null =
       !textFit || !isScaled
         ? null
         : textFit.wrap
@@ -420,7 +485,7 @@ function CanvasNote({
               w: Math.ceil(measuredSize.w * textFit.k),
               h: Math.ceil(measuredSize.h * textFit.k),
             },
-    lineClamp: Dynamic =
+    lineClamp: number | null =
       textFit?.wrap && !isEditingText && Number.isFinite(maxHeight)
         ? Math.max(
             1,
@@ -430,41 +495,41 @@ function CanvasNote({
             ),
           )
         : null,
-    isDesignNote: Dynamic = !isTitle && spec.spec !== undefined,
-    rawTextBoxStyle: Dynamic =
+    isDesignNote: boolean = !isTitle && spec.spec !== undefined,
+    rawTextBoxStyle: CSSProperties =
       isTitle && !textFit?.wrap
         ? {
             ...NotesLinkEditingSize(spec),
             whiteSpace: "pre",
           }
         : NotesLinkEditingSize(spec),
-    textBoxStyle: Dynamic = isDesignNote
+    textBoxStyle: CSSProperties = isDesignNote
       ? {
           ...rawTextBoxStyle,
           color: "var(--mdn-text)",
         }
       : rawTextBoxStyle,
-    fadeSize: Dynamic = CanvasPanZoomRound(textStyle.size),
-    maskStops: Dynamic = [
+    fadeSize: number = CanvasPanZoomRound(textStyle.size),
+    maskStops: string[] = [
       scrollEdges.above ? "transparent" : "#000",
       "#000 " + String(scrollEdges.above ? fadeSize : 0) + "px",
       "#000 calc(100% - " + String(scrollEdges.below ? fadeSize : 0) + "px)",
       scrollEdges.below ? "transparent" : "#000",
     ],
-    maskImage: Dynamic =
+    maskImage: string | undefined =
       scrollEdges.above || scrollEdges.below
         ? "linear-gradient(to bottom, " + maskStops.join(", ") + ")"
         : undefined,
-    getContentHeight: Dynamic = (): Dynamic =>
+    getContentHeight: () => number = (): number =>
       contentRef.current?.offsetHeight ?? noteSize.h,
     // 拖到贴合文字时记为自动高度，不写 maxH
-    toMaxH: Dynamic = (height?: Dynamic): Dynamic =>
+    toMaxH: (height: number) => number | undefined = (height: number): number | undefined =>
       height <= getContentHeight() + 1
         ? undefined
         : Math.min(noteMaxHeight, Math.round(height)),
-    pressHandlers: Dynamic = {
+    pressHandlers: ObjectPressHandlers = {
       ...objectPress,
-      onPointerDown: (pressEvent?: Dynamic): Dynamic =>
+      onPointerDown: (pressEvent: FacePressEvent): void =>
         editing && !isEditingText ? objectPress.onPointerDown?.(pressEvent) : undefined,
     };
   return (
@@ -525,7 +590,7 @@ function CanvasNote({
           : {}),
       }}
       {...pressHandlers}
-      onDoubleClick={(clickEvent?: Dynamic): Dynamic => {
+      onDoubleClick={(clickEvent: ReactMouseEvent<HTMLDivElement>): void => {
         !editing || isEditingText || (clickEvent.stopPropagation(), setIsEditingText(true));
       }}
     >
@@ -599,15 +664,15 @@ function CanvasNote({
               maxLength={noteTextLimit}
               spellCheck={false}
               placeholder={uiMessage("canvas.note.doubleClickToType")}
-              onChange={(event?: Dynamic): Dynamic => {
+              onChange={(event: ChangeEvent<HTMLTextAreaElement>): void => {
                 hasToastedRef.current = false;
                 setMarkdownDraft(event.target.value);
               }}
-              onBlur={(): Dynamic => finishEditing()}
-              onPointerDown={(pointerEvent?: Dynamic): Dynamic =>
+              onBlur={(): void => finishEditing()}
+              onPointerDown={(pointerEvent: ReactPointerEvent<HTMLTextAreaElement>): void =>
                 pointerEvent.stopPropagation()
               }
-              onKeyDown={(event?: Dynamic): Dynamic => {
+              onKeyDown={(event: ReactKeyboardEvent<HTMLTextAreaElement>): void => {
                 if (event.key === "Escape" || ((event.metaKey || event.ctrlKey) && event.key === "Enter")) {
                   event.preventDefault();
                   event.stopPropagation();
@@ -621,58 +686,62 @@ function CanvasNote({
               contentEditable={true}
               {...NotesAutoformatOnPasteOnDropOnDragStartConfig}
               onFocus={clearFocusOutHandler}
-              onBlur={(blurEvent?: Dynamic): Dynamic => {
+              onBlur={(blurEvent: ReactFocusEvent<HTMLDivElement>): void => {
+                // 焦点事件由浏览器派发，relatedTarget 是文档内节点。
                 if (
-                  !NotesLinkEditingClosest(blurEvent.relatedTarget)
+                  !NotesLinkEditingClosest(blurEvent.relatedTarget as Node | null)
                 )
                   return finishEditing();
                 clearFocusOutHandler();
-                let handleLaterFocusOut: Dynamic = (focusEvent?: Dynamic): Dynamic => {
+                let handleLaterFocusOut: (focusEvent: Event) => void = (focusEvent: Event): void => {
+                  // focusout 事件是 FocusEvent，带 relatedTarget。
+                  // 焦点事件由浏览器派发，relatedTarget 是文档内节点。
                   NotesLinkEditingClosest(
-                    focusEvent.relatedTarget,
+                    (focusEvent as FocusEvent).relatedTarget as Node | null,
                   ) ||
                     (clearFocusOutHandler(),
-                    focusEvent.relatedTarget !== editorRef.current && finishEditing());
+                    (focusEvent as FocusEvent).relatedTarget !== editorRef.current && finishEditing());
                 };
                 focusOutHandlerRef.current = handleLaterFocusOut;
-                (document as Dynamic).addEventListener(
+                document.addEventListener(
                   "focusout",
                   handleLaterFocusOut,
                   true,
                 );
               }}
-              onInput={(event?: Dynamic): Dynamic => {
+              onInput={(event: FormEvent<HTMLDivElement>): void => {
                 hasToastedRef.current = false;
                 if (isTitle)
                   return setLiveText(
                     event.currentTarget.innerText.replace(/\n$/, ""),
                   );
+                // onInput 的原生事件是 InputEvent。
                 handleNoteAutoformat(
                   event.currentTarget,
-                  event.nativeEvent,
+                  event.nativeEvent as InputEvent,
                   serializeNoteDom,
                   ["ul", "ol"],
                   true,
                 );
                 normalizeNoteLineBreaks(event.currentTarget);
               }}
-              onKeyDown={(event?: Dynamic): Dynamic => {
+              onKeyDown={(event: ReactKeyboardEvent<HTMLDivElement>): void => {
                 event.key === "Escape"
                   ? (event.preventDefault(),
                     event.stopPropagation(),
                     finishEditing("escape"))
                   : !isTitle && event.key === "Enter" && event.shiftKey
                     ? (event.preventDefault(),
-                      (document as Dynamic).execCommand("insertParagraph"))
+                      document.execCommand("insertParagraph"))
                     : handleNoteFormattingShortcut(
                         event,
                         isTitle ? null : textStyle,
                       );
               }}
-              onPointerDown={(pointerEvent?: Dynamic): Dynamic =>
+              onPointerDown={(pointerEvent: ReactPointerEvent<HTMLDivElement>): void =>
                 pointerEvent.stopPropagation()
               }
-              onMouseDown={(mouseEvent?: Dynamic): Dynamic =>
+              onMouseDown={(mouseEvent: ReactMouseEvent<HTMLDivElement>): void =>
                 linkEditorRef.current?.onMouseDown(mouseEvent)
               }
               data-note-text={""}
@@ -728,16 +797,16 @@ function CanvasNote({
         <div
           className={"mdn-note-design-footer"}
           data-testid={"mega-note-design-boards-" + spec.id}
-          onPointerDown={(event?: Dynamic): Dynamic => {
+          onPointerDown={(event: ReactPointerEvent<HTMLDivElement>): void => {
             if (editing && onToggleBoard) event.stopPropagation();
           }}
-          onDoubleClick={(event?: Dynamic): Dynamic => {
+          onDoubleClick={(event: ReactMouseEvent<HTMLDivElement>): void => {
             if (editing && onToggleBoard) event.stopPropagation();
           }}
         >
           {linkedBoards.length > 0 ? (
             <>
-              {linkedBoards.map((board: Dynamic) => (
+              {linkedBoards.map((board: LinkedNoteBoard) => (
                 <span key={board.file} className={"mdn-note-design-chip"}>
                   <Icon name={"Frame"} size={"xs"} />
                   <span className={"truncate"}>{board.title}</span>
@@ -748,7 +817,7 @@ function CanvasNote({
                       aria-label={uiMessage("inspector.designNote.removeLink")}
                       title={uiMessage("inspector.designNote.removeLink")}
                       data-testid={"mega-note-unlink-" + board.file}
-                      onClick={(event?: Dynamic): Dynamic => {
+                      onClick={(event: ReactMouseEvent<HTMLButtonElement>): void => {
                         event.stopPropagation();
                         onToggleBoard(board.file);
                       }}
@@ -836,7 +905,7 @@ function CanvasNote({
           }
         >
           <ViewportScale>
-            {(viewportScale?: Dynamic): Dynamic => (
+            {(viewportScale: number): ReactNode => (
               <SelectionRing
                 frame={{
                   x: 0,
@@ -852,17 +921,17 @@ function CanvasNote({
                 angleLabel={
                   rotationPreview !== null ? String(rotationPreview) + "\xB0" : undefined
                 }
-                onGripDoubleClick={(): Dynamic => {
+                onGripDoubleClick={(): void => {
                   // 双击拖柄：高度回到刚好放下文字
                   spec.maxH !== undefined &&
                     onChange({ maxH: undefined }, true);
                 }}
                 onResizeStart={(
-                  grip?: Dynamic,
-                  pointerEvent?: Dynamic,
-                ): Dynamic => {
-                  let isBottomOnly: Dynamic = !rotation && grip.y === "bottom",
-                    startRect: Dynamic = {
+                  grip: ResizeHandle,
+                  pointerEvent: ReactPointerEvent<HTMLElement>,
+                ): void => {
+                  let isBottomOnly: boolean = !rotation && grip.y === "bottom",
+                    startRect: { x: number; y: number; w: number; h: number } = {
                       x: spec.x,
                       y: spec.y,
                       w: spec.w,
@@ -870,31 +939,31 @@ function CanvasNote({
                         ? Math.max(noteSize.h, spec.maxH ?? 0)
                         : noteSize.h,
                     },
-                    movesOrigin: Dynamic =
+                    movesOrigin: boolean =
                       !!rotation || grip.x === "left" || grip.y === "top",
-                    snapState: Dynamic = rotation
+                    snapState: { lines: SnapGuide[]; threshold: number } | null = rotation
                       ? null
                       : (snapLines?.() ?? null);
                   beginArtboardResize(pointerEvent, {
                     src: "ann-resize",
                     scale: viewportStore.get().scale,
-                    sound: (): Dynamic => editingRef.current,
+                    sound: (): boolean => editingRef.current,
                     onGesture: onGesture,
                     armWindowGestureEnd: armWindowGestureEnd,
                     patchAt: (
-                      deltaX?: Dynamic,
-                      deltaY?: Dynamic,
-                      moveEvent?: Dynamic,
-                    ): Dynamic => {
-                      let maxHeightLimit: Dynamic = noteMaxHeight,
-                        isShallowDrag: Dynamic =
+                      deltaX: number,
+                      deltaY: number,
+                      moveEvent: PointerEvent,
+                    ): Record<string, unknown> => {
+                      let maxHeightLimit: number = noteMaxHeight,
+                        isShallowDrag: boolean =
                           grip.x !== null &&
                           grip.y !== null &&
                           !rotation &&
                           Math.abs(deltaY) * viewportStore.get().scale < 6,
-                        shouldSnapY: Dynamic =
+                        shouldSnapY: boolean =
                           !isShallowDrag && !(isBottomOnly && grip.x !== null),
-                        snapped: Dynamic =
+                        snapped: SnapResult =
                           snapState && !(moveEvent.metaKey || moveEvent.ctrlKey)
                             ? snapResize(
                                 startRect,
@@ -918,11 +987,11 @@ function CanvasNote({
                           dx: snapped.dx,
                           dy: isShallowDrag ? 0 : deltaY,
                           guides: snapped.guides.filter(
-                            (guide?: Dynamic): Dynamic =>
+                            (guide: SnapGuide): boolean =>
                               guide.axis === "x",
                           ),
                         });
-                      let resizedRect: Dynamic = resizeRotatedRect(
+                      let resizedRect = resizeRotatedRect(
                           startRect,
                           rotation,
                           grip,
@@ -937,11 +1006,11 @@ function CanvasNote({
                             h: maxHeightLimit,
                           },
                         ),
-                        nextWidth: Dynamic =
+                        nextWidth: number =
                           grip.x !== null
                             ? NotesLinkEditingMin(resizedRect.w)
                             : spec.w,
-                        nextMaxH: Dynamic =
+                        nextMaxH: number | undefined =
                           grip.y === null
                             ? undefined
                             : Math.round(resizedRect.h) === Math.round(startRect.h)
@@ -953,7 +1022,7 @@ function CanvasNote({
                             ? nextMaxH
                             : null,
                         );
-                      let activeGuides: Dynamic = activeResizeGuides(
+                      let activeGuides: SnapGuide[] = activeResizeGuides(
                         {
                           x: movesOrigin ? Math.round(resizedRect.x) : spec.x,
                           y: movesOrigin ? Math.round(resizedRect.y) : spec.y,
@@ -1002,7 +1071,7 @@ function CanvasNote({
                           }
                         : {}),
                     },
-                    onEnd: (): Dynamic => {
+                    onEnd: (): void => {
                       setDraftMaxH(null);
                       onSnapGuides?.(null);
                     },
@@ -1019,6 +1088,7 @@ export {
   CanvasNote,
   jsxCanvasNote,
 };
+// 保留 install（spec 例外 ① 懒加载：经 load_react_jsx_runtime 取得 React 运行时命名空间，须在启动注入 React 后执行）
 export function installCanvasNote(): () => void {
   return () => {
     jsxCanvasNote = toModuleNamespace(

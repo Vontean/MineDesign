@@ -1,43 +1,76 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
-import { getAssetsCapability, isBlobAssetUrl, normalizeUploadedAsset } from "../../platform/image-upload";
+import { getAssetsCapability, isBlobAssetUrl, normalizeUploadedAsset, type UploadedAsset } from "../../platform/image-upload";
 
-const allowedVideoMimeTypes: Dynamic = ["video/mp4", "video/webm"];
-const maxVideoBytes: Dynamic = 20 * 1024 * 1024;
-const quicktimeMimeType: Dynamic = "video/quicktime";
-const acceptedVideoTypes: Dynamic = "video/mp4,video/webm,video/quicktime,.mov";
-const darkFrameLuminanceThreshold: Dynamic = 8;
-const videoReactProps: Dynamic = {
+/** 视频探测得到的尺寸与时长。 */
+export interface VideoMetadata {
+  width: number;
+  height: number;
+  duration: number;
+}
+
+/** 探测视频：inspect 在元数据或指定帧可用时产出结果，超时与不可播放返回字符串原因。 */
+type VideoInspect<T> = (video: HTMLVideoElement) => T | Promise<T>;
+
+/** 取探测用的跳转秒数。 */
+type VideoSeekTime = (video: HTMLVideoElement) => number;
+
+/** 截帧结果：JPEG blob 加原始尺寸与时长。 */
+export interface VideoPoster extends VideoMetadata {
+  blob: Blob;
+}
+
+interface VideoPosterOptions {
+  at?: number;
+  timeoutMs?: number;
+  maxEdge?: number;
+}
+
+interface VideoUploadOptions {
+  probed?: VideoMetadata | string;
+  probe?: (file: File) => Promise<VideoMetadata | string>;
+}
+
+/** 上传结果：宿主返回的 blob 资产，或带原因的拒绝。 */
+type VideoUploadResult =
+  | { kind: "refused"; reason: string }
+  | ({ kind: "blob" } & UploadedAsset & VideoMetadata);
+
+const allowedVideoMimeTypes: string[] = ["video/mp4", "video/webm"];
+const maxVideoBytes: number = 20 * 1024 * 1024;
+const quicktimeMimeType: string = "video/quicktime";
+const acceptedVideoTypes: string = "video/mp4,video/webm,video/quicktime,.mov";
+const darkFrameLuminanceThreshold: number = 8;
+const videoReactProps = {
   autoPlay: true,
   loop: true,
   muted: true,
   playsInline: true,
 };
-const videoHtmlAttributes: Dynamic = {
+const videoHtmlAttributes: Record<string, string> = {
   autoplay: "autoplay",
   loop: "loop",
   muted: "muted",
   playsinline: "playsinline",
 };
-const escapeHtmlAttribute: Dynamic = (text: string): Dynamic =>
+const escapeHtmlAttribute = (text: string): string =>
   text
     .replace(/&/g, "&amp;")
     .replace(/"/g, "&quot;")
     .replace(/</g, "&lt;");
-function videoMimeType(file?: Dynamic): Dynamic {
-  let declaredType: Dynamic = (file.type.split(";")[0] ?? "").trim().toLowerCase();
-  return declaredType === "" && /\.mov$/i.test(file.name ?? "")
+function videoMimeType(file: string | Blob): string {
+  // 调用处实际传入的都是文件对象；保持原实现直接读取 type。
+  let declaredType = ((file as File).type.split(";")[0] ?? "").trim().toLowerCase();
+  // 同上：调用处传的是文件对象，按 File 读取 name。
+  return declaredType === "" && /\.mov$/i.test((file as File).name ?? "")
     ? quicktimeMimeType
     : declaredType;
 }
-function isVideoFile(file?: Dynamic): Dynamic {
+function isVideoFile(file: string | Blob): boolean {
   return videoMimeType(file).startsWith("video/");
 }
-function videoUploadRefusal(file?: Dynamic): Dynamic {
-  let mimeType: Dynamic = videoMimeType(file);
+function videoUploadRefusal(file: File): "unsupported_type" | "too_large" | null {
+  let mimeType = videoMimeType(file);
   return mimeType !== quicktimeMimeType &&
     !allowedVideoMimeTypes.includes(mimeType)
     ? "unsupported_type"
@@ -45,10 +78,10 @@ function videoUploadRefusal(file?: Dynamic): Dynamic {
       ? "too_large"
       : null;
 }
-async function sniffQuicktimeFormat(file?: Dynamic): Promise<Dynamic> {
-  let mimeType: Dynamic = videoMimeType(file);
+async function sniffQuicktimeFormat(file: File): Promise<string | null> {
+  let mimeType = videoMimeType(file);
   if (mimeType !== quicktimeMimeType) return mimeType;
-  let header: Dynamic = new Uint8Array(
+  let header = new Uint8Array(
     await file.slice(0, 12).arrayBuffer(),
   );
   return header.length === 12 &&
@@ -57,20 +90,20 @@ async function sniffQuicktimeFormat(file?: Dynamic): Promise<Dynamic> {
     : null;
 }
 async function normalizeQuicktimeUpload(
-  file?: string,
-  timeoutMs: Dynamic = 8e3,
-): Promise<Dynamic> {
+  file: File,
+  timeoutMs: number = 8e3,
+): Promise<{ type: string } | "probe_timeout" | "old_quicktime"> {
   if (videoMimeType(file) !== quicktimeMimeType)
     return {
       type: videoMimeType(file),
     };
-  let clearProbeTimer: Dynamic = (): Dynamic => {},
-    timeoutPromise: Dynamic = new Promise((resolveTimeout?: Dynamic): Dynamic => {
-      let timerId: Dynamic = setTimeout(resolveTimeout, timeoutMs);
-      clearProbeTimer = (): Dynamic => clearTimeout(timerId);
+  let clearProbeTimer = (): void => {},
+    timeoutPromise = new Promise<void>((resolveTimeout: () => void): void => {
+      let timerId = setTimeout(resolveTimeout, timeoutMs);
+      clearProbeTimer = (): void => clearTimeout(timerId);
     });
   try {
-    let format: Dynamic = await Promise.race([
+    let format = await Promise.race([
       sniffQuicktimeFormat(file),
       timeoutPromise,
     ]);
@@ -87,32 +120,32 @@ async function normalizeQuicktimeUpload(
     clearProbeTimer();
   }
 }
-function withVideoProbe(
-  file?: string,
-  timeoutMs?: Dynamic,
-  inspect?: Dynamic,
-  seekTime?: Dynamic,
-): Dynamic {
+function withVideoProbe<T>(
+  file: File,
+  timeoutMs: number | undefined,
+  inspect: VideoInspect<T>,
+  seekTime?: VideoSeekTime,
+): Promise<T | string> {
   return videoMimeType(file) !== quicktimeMimeType
     ? probeVideoElement(file, timeoutMs, inspect, seekTime)
     : normalizeQuicktimeUpload(file, timeoutMs).then(
-        (normalized?: Dynamic): Dynamic =>
+        (normalized): T | string | Promise<T | string> =>
           typeof normalized == "string"
             ? normalized
             : probeVideoElement(file, timeoutMs, inspect, seekTime),
       );
 }
-function probeVideoElement(
-  file?: Dynamic,
-  timeoutMs?: Dynamic,
-  inspect?: Dynamic,
-  seekTime?: Dynamic,
-): Dynamic {
-  return new Promise((resolve?: Dynamic): Dynamic => {
-    let objectUrl: Dynamic = URL.createObjectURL(file),
-      video: Dynamic = (document as Dynamic).createElement("video"),
-      isSettled: Dynamic = false,
-      settle: Dynamic = (outcome?: Dynamic): Dynamic => {
+function probeVideoElement<T>(
+  file: File,
+  timeoutMs: number | undefined,
+  inspect: VideoInspect<T>,
+  seekTime?: VideoSeekTime,
+): Promise<T | string> {
+  return new Promise((resolve: (outcome: T | string) => void): void => {
+    let objectUrl = URL.createObjectURL(file),
+      video = document.createElement("video"),
+      isSettled = false,
+      settle = (outcome: T | string): void => {
         isSettled ||
           ((isSettled = true),
           clearTimeout(timeoutId),
@@ -121,26 +154,26 @@ function probeVideoElement(
           URL.revokeObjectURL(objectUrl),
           resolve(outcome));
       },
-      timeoutId: Dynamic = setTimeout(
-        (): Dynamic => settle("probe_timeout"),
+      timeoutId = setTimeout(
+        (): void => settle("probe_timeout"),
         timeoutMs,
       ),
-      isInspecting: Dynamic = false,
-      inspectVideo: Dynamic = (): Dynamic => {
+      isInspecting = false,
+      inspectVideo = (): void => {
         isInspecting ||
           isSettled ||
           ((isInspecting = true),
           Promise.resolve()
-            .then((): Dynamic => inspect(video))
-            .then(settle, (): Dynamic => settle("probe_timeout")));
+            .then((): T | Promise<T> => inspect(video))
+            .then(settle, (): void => settle("probe_timeout")));
       };
     video.muted = true;
     video.playsInline = true;
     video.preload = "auto";
-    video.onerror = (): Dynamic => settle("unplayable");
+    video.onerror = (): void => settle("unplayable");
     seekTime
-      ? ((video.onloadeddata = (): Dynamic => {
-          let seekTarget: Dynamic = seekTime(video);
+      ? ((video.onloadeddata = (): void => {
+          let seekTarget = seekTime(video);
           Number.isFinite(seekTarget) && seekTarget > 0
             ? (video.currentTime = seekTarget)
             : inspectVideo();
@@ -150,7 +183,7 @@ function probeVideoElement(
     video.src = objectUrl;
   });
 }
-function videoMetadata(video?: Dynamic): Dynamic {
+function videoMetadata(video: HTMLVideoElement): VideoMetadata | "unplayable" {
   return video.videoWidth > 0 && video.videoHeight > 0
     ? {
         width: video.videoWidth,
@@ -159,20 +192,20 @@ function videoMetadata(video?: Dynamic): Dynamic {
       }
     : "unplayable";
 }
-function probeVideoFile(file?: string, timeoutMs: Dynamic = 6e3): Dynamic {
+function probeVideoFile(file: File, timeoutMs: number = 6e3): Promise<VideoMetadata | string> {
   return withVideoProbe(file, timeoutMs, videoMetadata);
 }
-function videoFrameLuminance(video?: Dynamic): Dynamic {
+function videoFrameLuminance(video: HTMLVideoElement): number {
   try {
-    let canvas: Dynamic = (document as Dynamic).createElement("canvas");
+    let canvas = document.createElement("canvas");
     canvas.width = 32;
     canvas.height = 18;
-    let context2d: Dynamic = canvas.getContext("2d");
+    let context2d = canvas.getContext("2d");
     if (context2d === null) return 255;
     context2d.drawImage(video, 0, 0, 32, 18);
-    let data: Dynamic = context2d.getImageData(0, 0, 32, 18).data,
-      luminanceSum: Dynamic = 0;
-    for (let offset: Dynamic = 0; offset < data.length; offset += 4)
+    let data = context2d.getImageData(0, 0, 32, 18).data,
+      luminanceSum = 0;
+    for (let offset = 0; offset < data.length; offset += 4)
       luminanceSum +=
         0.2126 * (data[offset] ?? 0) +
         0.7152 * (data[offset + 1] ?? 0) +
@@ -182,8 +215,11 @@ function videoFrameLuminance(video?: Dynamic): Dynamic {
     return 255;
   }
 }
-function captureVideoPoster(file?: Dynamic, posterOptions: Dynamic = {}): Dynamic {
-  let getSeekTime: Dynamic = (video?: Dynamic): Dynamic =>
+function captureVideoPoster(
+  file: File,
+  posterOptions: VideoPosterOptions = {},
+): Promise<VideoPoster | string> {
+  let getSeekTime = (video: HTMLVideoElement): number =>
     posterOptions.at ??
     (Number.isFinite(video.duration) && video.duration > 0
       ? Math.min(0.1, video.duration / 2)
@@ -191,29 +227,29 @@ function captureVideoPoster(file?: Dynamic, posterOptions: Dynamic = {}): Dynami
   return withVideoProbe(
     file,
     posterOptions.timeoutMs ?? 8e3,
-    async (video?: Dynamic): Promise<Dynamic> => {
-      let metadata: Dynamic = videoMetadata(video);
+    async (video: HTMLVideoElement): Promise<VideoPoster | string> => {
+      let metadata = videoMetadata(video);
       if (typeof metadata == "string") return metadata;
-      let targetTime: Dynamic = Math.min(1, metadata.duration / 2);
+      let targetTime = Math.min(1, metadata.duration / 2);
       posterOptions.at === undefined &&
         targetTime > video.currentTime &&
         videoFrameLuminance(video) < darkFrameLuminanceThreshold &&
-        (await new Promise((resolve?: Dynamic): Dynamic => {
-          video.onseeked = (): Dynamic => resolve();
+        (await new Promise<void>((resolve: () => void): void => {
+          video.onseeked = (): void => resolve();
           video.currentTime = targetTime;
         }));
-      let scale: Dynamic = Math.min(
+      let scale = Math.min(
           1,
           (posterOptions.maxEdge ?? 1920) / Math.max(metadata.width, metadata.height),
         ),
-        canvas: Dynamic = (document as Dynamic).createElement("canvas");
+        canvas = document.createElement("canvas");
       canvas.width = Math.max(1, Math.round(metadata.width * scale));
       canvas.height = Math.max(1, Math.round(metadata.height * scale));
-      let context2d: Dynamic = canvas.getContext("2d");
+      let context2d = canvas.getContext("2d");
       if (context2d === null) return "probe_timeout";
       context2d.drawImage(video, 0, 0, canvas.width, canvas.height);
-      let blob: Dynamic = await new Promise(
-        (resolve?: Dynamic): Dynamic =>
+      let blob: Blob | null = await new Promise(
+        (resolve: (blob: Blob | null) => void): void =>
           canvas.toBlob(resolve, "image/jpeg", 0.85),
       );
       return blob === null
@@ -227,33 +263,33 @@ function captureVideoPoster(file?: Dynamic, posterOptions: Dynamic = {}): Dynami
   );
 }
 async function uploadVideo(
-  file?: string,
-  uploadOptions: Dynamic = {},
-): Promise<Dynamic> {
-  let refused: Dynamic = (reason?: Dynamic): Dynamic => ({
+  file: File,
+  uploadOptions: VideoUploadOptions = {},
+): Promise<VideoUploadResult> {
+  let refused = (reason: string): VideoUploadResult => ({
       kind: "refused",
       reason: reason,
     }),
-    refusal: Dynamic = videoUploadRefusal(file);
+    refusal = videoUploadRefusal(file);
   if (refusal !== null) return refused(refusal);
-  let normalized: Dynamic = await normalizeQuicktimeUpload(file);
+  let normalized = await normalizeQuicktimeUpload(file);
   if (typeof normalized == "string") return refused(normalized);
-  let probed: Dynamic =
+  let probed =
     uploadOptions.probed ??
     (await (uploadOptions.probe ?? probeVideoFile)(file).catch(
-      (): Dynamic => "probe_timeout",
+      (): string => "probe_timeout",
     ));
   if (typeof probed == "string") return refused(probed);
-  let dimensions: Dynamic = {
+  let dimensions: VideoMetadata = {
       width: probed.width,
       height: probed.height,
       duration: probed.duration,
     },
-    assets: Dynamic = await getAssetsCapability();
+    assets = await getAssetsCapability();
   if (assets === null || typeof assets.upload != "function")
     return refused("unavailable");
   try {
-    let uploaded: Dynamic = normalizeUploadedAsset(
+    let uploaded = normalizeUploadedAsset(
       await assets.upload.call(assets, file, {
         type: normalized.type,
       }),
@@ -265,15 +301,16 @@ async function uploadVideo(
           ...uploaded,
           ...dimensions,
         };
-  } catch (uploadError: Dynamic) {
-    let errorCode: Dynamic =
+  } catch (uploadError) {
+    let errorCode =
       typeof uploadError == "object" && uploadError !== null
-        ? String(uploadError.code ?? "")
+        // 上一行已确认是非空对象，按未知字段读取错误码。
+        ? String((uploadError as { code?: unknown }).code ?? "")
         : "";
     return refused(errorCode || "upload_failed");
   }
 }
-function videoUploadFailureMessage(reason?: Dynamic): Dynamic {
+function videoUploadFailureMessage(reason?: string): string {
   switch (reason) {
     case "unsupported_type":
       return uiMessage("inspector.videoUpload.onlyMp4MovAndWebm");
@@ -296,15 +333,18 @@ function videoUploadFailureMessage(reason?: Dynamic): Dynamic {
       return uiMessage("inspector.videoUpload.theVideoCouldnTBe");
   }
 }
-function uploadedVideoHtml(src?: Dynamic, videoProps?: Dynamic): Dynamic {
+function uploadedVideoHtml(
+  src: string,
+  videoProps: { style?: string; label?: string; width: number; height: number },
+): string {
   if (!isBlobAssetUrl(src)) return "";
-  let mediaAttributes: Dynamic = Object.entries(videoHtmlAttributes)
-      .map(([name, attributeValue]: Dynamic): Dynamic => `${name}="${attributeValue}"`)
+  let mediaAttributes = Object.entries(videoHtmlAttributes)
+      .map(([name, attributeValue]): string => `${name}="${attributeValue}"`)
       .join(" "),
-    styleAttribute: Dynamic = videoProps.style
+    styleAttribute = videoProps.style
       ? ` style="${escapeHtmlAttribute(videoProps.style)}"`
       : "",
-    labelAttribute: Dynamic = videoProps.label
+    labelAttribute = videoProps.label
       ? ` aria-label="${escapeHtmlAttribute(videoProps.label)}"`
       : "";
   return `<video src="${escapeHtmlAttribute(src)}"${labelAttribute} ${mediaAttributes} width="${String(Math.round(videoProps.width))}" height="${String(Math.round(videoProps.height))}"${styleAttribute}></video>`;

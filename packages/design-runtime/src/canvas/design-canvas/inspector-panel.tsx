@@ -13,7 +13,7 @@ import { selectionFromArtboards } from "../../editor/selection/canvas-selection"
 import { hasBlockingEditorOverlay } from "../../editor/text/typing-target";
 import { ToolbarPrimitivesComponent } from "../../editor/toolbar/primitives";
 import { Icon } from "@minedesign/cds/components/icon";
-import type { Dynamic } from "../../runtime-types";
+import type { CanvasSelection } from "../../editor/selection/canvas-selection";
 
 type Ref<T> = { current: T };
 type SetOpen = (next: boolean | ((previous: boolean) => boolean)) => void;
@@ -151,7 +151,7 @@ export function InspectorPanelToggle({ open, toggle }: { open: boolean; toggle(m
       shortcut={"cmd+\\"}
       pressed={open}
       id={inspectorToggleId}
-      onClick={(event: MouseEvent) => toggle(event.detail === 0)}
+      onClick={(event: React.MouseEvent<HTMLElement>) => toggle(event.detail === 0)}
     />
   );
 }
@@ -182,7 +182,7 @@ interface InspectorEntryOptions {
   leaveFullscreen(): void;
   beginEditing(): void;
   clearFramePick(): void;
-  setSelection(selection: Dynamic): void;
+  setSelection(selection: CanvasSelection): void;
   focusArtboard(file: string): Promise<boolean>;
   commentsTabSelected: boolean;
   setCommentsTabSelected(selected: boolean): void;
@@ -191,10 +191,7 @@ interface InspectorEntryOptions {
 
 export function useInspectorEntryPoints(options: InspectorEntryOptions) {
   const { editing, open, selectedFile, setOpen, abandonSelectionGesture, clearFramePick, focusArtboard, setCommentsTabSelected } = options;
-  const [tab, setTab] = npm_useLocalStorage_QP(DcEditorModeKey, null) as unknown as [
-    string | null,
-    (value: string | null | ((previous: string | null) => string | null)) => void,
-  ];
+  const [tab, setTab] = npm_useLocalStorage_QP<string | null>(DcEditorModeKey, null);
   const focusEpoch: Ref<number> = React.useRef(0);
   React.useEffect(() => { focusEpoch.current++; }, [open, tab]);
   const showTweaks = React.useCallback((file: string) => {

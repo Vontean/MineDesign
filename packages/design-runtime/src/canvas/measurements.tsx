@@ -1,15 +1,13 @@
 import { useUiLocale } from '../ui-locale.ts';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
+import type { ReactElement } from "react";
 import type { ChromeMeasure } from "./frame-payloads";
 import { jsxCanvasNote } from "./note";
 import { initializeCdsIndex } from "@minedesign/cds/index";
 import { load_react } from "../dependencies";
 import { toModuleNamespace } from "../module-helpers";
 
-var reactCanvasMeasurements: Dynamic;
+var reactCanvasMeasurements: typeof import("react") & { default: typeof import("react") };
 /**
  * 测距叠层：在画板坐标里画线段与数值标注，线宽和字号按画布缩放反向补偿。
  * labelProps 让可编辑的标注接收鼠标事件；hiddenLabel 是正在编辑、由编辑层接管的标注。
@@ -19,7 +17,7 @@ function MeasurementOverlay({ m: m, scale: scale, labelProps: labelExtra, hidden
   scale: number;
   labelProps?: (index: number) => (Record<string, unknown> & { style?: Record<string, unknown> }) | null;
   hiddenLabel?: number;
-}): Dynamic {
+}): ReactElement {
   useUiLocale();
   return (
     <jsxCanvasNote.Fragment>
@@ -37,7 +35,7 @@ function MeasurementOverlay({ m: m, scale: scale, labelProps: labelExtra, hidden
         height={1}
       >
         {m.lines.map(
-          (line?: Dynamic, lineIndex?: Dynamic): Dynamic =>
+          (line: ChromeMeasure["lines"][number], lineIndex: number): ReactElement =>
             (() => {
               const _Component = "line";
               const _props = {
@@ -60,7 +58,7 @@ function MeasurementOverlay({ m: m, scale: scale, labelProps: labelExtra, hidden
         )}
       </svg>
       {m.labels.map(
-        (label?: Dynamic, labelIndex?: Dynamic): Dynamic =>
+        (label: ChromeMeasure["labels"][number], labelIndex: number): ReactElement | null =>
           labelIndex === hiddenLabel ? null : (() => {
             const extra = labelExtra?.(labelIndex) ?? null;
             const LabelElement = "div";
@@ -100,6 +98,7 @@ export {
   MeasurementOverlay,
   reactCanvasMeasurements,
 };
+// 保留 install（spec 例外 ① 懒加载：经 load_react 取得 React 运行时命名空间，须在启动注入 React 后执行；并调用 initializeCdsIndex）
 export function installCanvasMeasurements(): () => void {
   return () => {
     reactCanvasMeasurements = toModuleNamespace(

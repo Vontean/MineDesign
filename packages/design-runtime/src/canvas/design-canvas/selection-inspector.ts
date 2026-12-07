@@ -1,38 +1,88 @@
 import { useDesignSystems } from "../../design-system/store";
 import { reactChromeTheme as React } from "../../editor/chrome/theme";
 import { InspectorComputedDataItems, normalizeInspectorComputedData } from "../../editor/inspector/computed-data";
+import type { InspectorComputedData } from "../../editor/inspector/computed-data";
 import { InspectorPropertySchemaItems } from "../../editor/inspector/property-schema";
 import { inspectPickerSelection } from "../../editor/picker/bridge";
 import { getPickerFontFaces } from "../../editor/picker/inspection";
 import { updateElementSessionState, useElementSessionState } from "../../editor/session/element-state";
 import { updateTypographyCensus } from "../../editor/typography/census-store";
 import { createPreviewHandle } from "../../preview/evaluation";
-import type { Dynamic } from "../../runtime-types";
+import type { CanvasArtboardEntry, CanvasPageCensus, CanvasSelectionNode } from "../../contracts/canvas-artboard-entry";
+import type { CanvasSelection, ElementSelectionEntry } from "../../editor/selection/canvas-selection";
 
 export const selectionColorLimit = 48;
 
+/** 属性面板读取的选中元素摘要。 */
+export interface SelectionInspectorSeed {
+  [key: string]: unknown;
+  epoch: number;
+  color: string | null;
+  fontSize: string | null;
+  fontFamily: string | null;
+  background: string | null;
+  stroke: string | null;
+  more: Record<string, string>;
+  imageSrc: string | null;
+  href: string | null;
+  list: string;
+  fontSizes: (string | null)[];
+  fonts: string[];
+  webfonts: string[];
+  sizes: string[];
+  sizeRoles: Record<string, Record<string, number>>;
+  sizeFamilies: Record<string, string>;
+  colors: string[];
+  artboardColors: string[];
+}
+
+/** 选中元素普查结果与属性面板初始值。 */
+export interface SelectionInspectorProbe {
+  text: number;
+  shape: number;
+  box: number;
+  image: number;
+  other: number;
+  line: number;
+  primaryTag: string;
+  primaryText: { file: string; tid: number } | null;
+  primaryEditable: boolean;
+  probeEl: { file: string; tid: number; kind: string } | null;
+  seed: SelectionInspectorSeed;
+}
+
+/** 归一化的计算样式加上被检查元素键，供面板判断数据是否属于当前探针。 */
+type ComputedStyleView = InspectorComputedData & { key: string };
+
+/** 已加载的字体集合；签名用于判断是否需要刷新面板。 */
+interface FontFaceView {
+  key: string;
+  signature: string;
+  faces: { family: string; weight: string | number; style: string }[];
+}
+
 /** 选择变化时计算（useMemo）：汇总选中元素的标签、文字、样式、字体与颜色普查，生成属性面板使用的 probe 与 seed。 */
 function deriveSelectionInspectorProbe(
-  selection: Dynamic,
-  artboardEntries: Map<string, Dynamic>,
+  selection: CanvasSelection,
+  artboardEntries: Map<string, CanvasArtboardEntry>,
   selectionSource: (file: string) => string,
   selectionEpoch: number,
   artboardColorsRef: { current: string[] },
-): Dynamic {
+): SelectionInspectorProbe | null {
   if (selection.elements.size === 0) return null;
-  let textCount: Dynamic = 0,
-    shapeCount: Dynamic = 0,
-    boxCount: Dynamic = 0,
-    imageCount: Dynamic = 0,
-    otherCount: Dynamic = 0,
-    lineCount: Dynamic = 0,
-    moreStyles: Dynamic = {},
-    primaryTag: Dynamic = "",
-    imageSrc: Dynamic = null,
-    linkHref: Dynamic = null,
-    fontSizes: Dynamic = [],
-    listKind: Dynamic = "none",
-    styleProperties: Dynamic = [
+  let textCount = 0,
+    shapeCount = 0,
+    boxCount = 0,
+    imageCount = 0,
+    otherCount = 0,
+    lineCount = 0,
+    moreStyles: Record<string, string> = {},
+    primaryTag = "",
+    imageSrc: string | null = null,
+    linkHref: string | null = null,
+    fontSizes: (string | null)[] = [],
+    listKind = "none",
+    styleProperties: string[] = [
       "font-weight",
       "font-style",
       "text-decoration-line",
@@ -66,21 +116,21 @@ function deriveSelectionInspectorProbe(
       "background",
       ...InspectorPropertySchemaItems,
     ],
-    primaryTextRef: Dynamic = null,
-    isPrimaryEditable: Dynamic = false,
-    primaryElement: Dynamic = null,
-    textColor: Dynamic = null,
-    fontSize: Dynamic = null,
-    fontFamily: Dynamic = null,
-    background: Dynamic = null,
-    stroke: Dynamic = null,
-    pageFonts: Dynamic = [];
-  for (let [file, selectedEntry] of selection.elements as Dynamic) {
-    let entry: Dynamic = artboardEntries.get(file),
-      describedNodes: Dynamic = entry?.describeTids(selectedEntry.tids) ?? [],
-      isPrimaryFile: Dynamic = file === selection.primary,
-      fileSource: Dynamic = selectionSource(file);
-    for (let node of describedNodes as Dynamic) {
+    primaryTextRef: { file: string; tid: number } | null = null,
+    isPrimaryEditable = false,
+    primaryElement: { file: string; tid: number; kind: string } | null = null,
+    textColor: string | null = null,
+    fontSize: string | null = null,
+    fontFamily: string | null = null,
+    background: string | null = null,
+    stroke: string | null = null,
+    pageFonts: string[] = [];
+  for (let [file, selectedEntry] of selection.elements) {
+    let entry: CanvasArtboardEntry | undefined = artboardEntries.get(file),
+      describedNodes: CanvasSelectionNode[] = entry?.describeTids(selectedEntry.tids) ?? [],
+      isPrimaryFile: boolean = file === selection.primary,
+      fileSource: string = selectionSource(file);
+    for (let node of describedNodes) {
       if (
         isPrimaryFile &&
         primaryElement == null &&
@@ -92,8 +142,8 @@ function deriveSelectionInspectorProbe(
         (primaryTag = node.tag),
         entry)
       ) {
-        for (let styleProperty of styleProperties as Dynamic) {
-          let styleValue: Dynamic = entry.readInlineStyle(
+        for (let styleProperty of styleProperties) {
+          let styleValue: string | null | undefined = entry.readInlineStyle(
             fileSource,
             node.tid,
             styleProperty,
@@ -155,9 +205,9 @@ function deriveSelectionInspectorProbe(
             ) || null));
       if (node.kind === "shape" || node.kind === "box") {
         node.kind === "shape" && shapeCount++;
-        let nonNoneOrNull: Dynamic = (paintValue?: Dynamic): Dynamic =>
+        let nonNoneOrNull = (paintValue?: string | null): string | null =>
             paintValue && paintValue !== "none" ? paintValue : null,
-          nodeAttrs: Dynamic =
+          nodeAttrs: Record<string, string> | null | undefined =
             isPrimaryFile && entry
               ? entry.readAttrs(fileSource, node.tid)
               : null;
@@ -254,7 +304,7 @@ function deriveSelectionInspectorProbe(
 }
 
 function collectInspectorCensus(
-  entries: Map<string, Dynamic>,
+  entries: Map<string, CanvasArtboardEntry>,
   selectedFiles: ReadonlyMap<string, unknown>,
   primaryFonts: string[],
 ) {
@@ -270,7 +320,7 @@ function collectInspectorCensus(
   const allColors = new Map<string, number>();
   const selectedColors = new Map<string, number>();
   const sizeRoles: Record<string, Record<string, number>> = {};
-  const sizeFamilies: Record<string, Dynamic> = {};
+  const sizeFamilies: Record<string, string> = {};
   for (const [file, entry] of entries) {
     const census = entry.pageCensus();
     for (const font of census.fonts) addFont(font);
@@ -306,8 +356,8 @@ function collectInspectorCensus(
 }
 
 interface SelectionInspectorOptions {
-  selection: Dynamic;
-  artboardEntriesRef: { current: Map<string, Dynamic> };
+  selection: CanvasSelection;
+  artboardEntriesRef: { current: Map<string, CanvasArtboardEntry> };
   selectionSource: (file: string) => string;
   selectionEpoch: number;
 }
@@ -344,13 +394,13 @@ export function useCanvasSelectionInspector({
   }, [selectionProbe]);
 
   const contrastRef = useRef(undefined);
-  const [computedStyle, setComputedStyle] = useState(null);
-  const lastInspectedKey = useRef(null);
+  const [computedStyle, setComputedStyle] = useState<ComputedStyleView | null>(null);
+  const lastInspectedKey = useRef<string | null>(null);
   const probeElement = selectionProbe?.probeEl;
   const probeFile = probeElement?.file ?? null;
   const selectedTid = selectionProbe &&
     [...selection.elements.values()].reduce(
-      (count: number, entry: Dynamic) => count + entry.count,
+      (count: number, entry: ElementSelectionEntry) => count + entry.count,
       0,
     ) === 1 ? (probeElement?.tid ?? null) : null;
   useEffect(() => {
@@ -360,7 +410,7 @@ export function useCanvasSelectionInspector({
     }
   }, [probeFile, selectedTid]);
 
-  const [fontFaces, setFontFaces] = useState(null);
+  const [fontFaces, setFontFaces] = useState<FontFaceView | null>(null);
   const [fontFaceRequest, refreshFontFaces] = useState(0);
   useEffect(() => {
     if (!probeElement) return;
@@ -377,11 +427,12 @@ export function useCanvasSelectionInspector({
     inspectPickerSelection(
       preview, tid, selectionSource(file), InspectorComputedDataItems,
       { afterPaint, srgb: true, ground },
-    ).then((result: Dynamic) => {
+    ).then((result) => {
       if (active) {
         setComputedStyle({
           key,
-          ...normalizeInspectorComputedData(kind, result, { ground }),
+          // 运行时保证：normalizeInspectorComputedData 把 null 当作空数据；非空断言不生成代码。
+          ...normalizeInspectorComputedData(kind, result!, { ground }),
         });
       }
     });
@@ -397,12 +448,12 @@ export function useCanvasSelectionInspector({
 
     const key = file + ":" + String(tid);
     let active = true;
-    getPickerFontFaces(preview).then((faces: Dynamic) => {
+    getPickerFontFaces(preview).then((faces) => {
       if (!active || !faces) return;
       const signature = key + "\n" + faces.map(
-        (face: Dynamic) => face.family + "|" + face.weight + "|" + face.style,
+        (face) => face.family + "|" + face.weight + "|" + face.style,
       ).join("\n");
-      setFontFaces((previous: Dynamic) =>
+      setFontFaces((previous: FontFaceView | null) =>
         previous?.signature === signature ? previous : { key, signature, faces },
       );
     });
@@ -411,13 +462,13 @@ export function useCanvasSelectionInspector({
 
   const variableNames = useMemo(
     () => [...new Set(designSystems.flatMap(
-      (system: Dynamic) => system.colors.map((color: Dynamic) => "--" + color.name),
+      (system) => system.colors.map((color) => "--" + color.name),
     ))],
     [designSystems],
   );
-  const [variablesByFile, setVariablesByFile] = useState(() => new Map());
-  const updateDefinedVariables = useCallback((file: string, variables: Dynamic) => {
-    setVariablesByFile((previous: Map<string, Dynamic>) => {
+  const [variablesByFile, setVariablesByFile] = useState<Map<string, Set<string>>>(() => new Map());
+  const updateDefinedVariables = useCallback((file: string, variables: Set<string> | undefined) => {
+    setVariablesByFile((previous: Map<string, Set<string>>) => {
       if (previous.get(file) === variables) return previous;
       const next = new Map(previous);
       if (variables === undefined) next.delete(file);

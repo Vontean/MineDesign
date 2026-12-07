@@ -11,76 +11,78 @@ import { reorderArtboardsOnPages } from "../../platform/file-content";
 import { shouldStoreArtboardByReference } from "../../platform/design-document-adapter";
 import { stackingAnnouncement } from "../../editor/accessibility/announcements";
 import { supportsClipboardImages } from "../../editor/clipboard/png-copy";
-import { type Dynamic } from "../../runtime-types";
 import { uiMessage } from "@minedesign/contracts/ui-messages";
 import { existingThumbnailMessage, fitArtboardsLabel, loosePiecePlaybackMessage, loosePieceRenameHint, oversizedThumbnailMessage, singleArtboardPngCopyMessage, singleArtboardSvgCopyMessage, staticArtboardPlaybackMessage } from "./messages";
 import { emptyCanvasSelectionFiles } from "./shared";
 import type { CanvasAnnotation } from "../../contracts/canvas";
 import type { Artboard } from "../../contracts/canvas";
+import type { BoardSelection, CanvasSelection } from "../../editor/selection/canvas-selection";
+import type { OutlineContextMenuState, OutlineMenuSourceItem } from "../../contracts/outline";
+import type { FlipAxis } from "../../editor/geometry/flip-elements";
 
 interface ArtboardMenuOptions {
-  readonly doc: Dynamic;
-  readonly selection: Dynamic;
-  readonly camera: Dynamic;
-  readonly editing: Dynamic;
-  readonly readOnly: Dynamic;
-  readonly playingFile: Dynamic;
-  readonly focusArtboard: Dynamic;
-  readonly renameInCanvas: Dynamic;
-  readonly duplicateObjects: Dynamic;
-  readonly expandArtboard: Dynamic;
-  readonly revealArtboard: Dynamic;
-  readonly openInlinePlayback: Dynamic;
-  readonly reorderArtboards: Dynamic;
-  readonly deleteArtboards: Dynamic;
-  readonly downloadsWithheld: Dynamic;
-  readonly copyPng: Dynamic;
-  readonly copySvg: Dynamic;
+  readonly doc: { content(): { files: Record<string, string | undefined> } };
+  readonly selection: { current: CanvasSelection };
+  readonly camera: { get(): { scale: number } };
+  readonly editing: { current: boolean };
+  readonly readOnly: { current: boolean };
+  readonly playingFile: { current: string | null };
+  readonly focusArtboard: { current(file: string): unknown };
+  readonly renameInCanvas: { current: ((file: string) => void) | null | undefined };
+  readonly duplicateObjects: { current(selection: BoardSelection): unknown };
+  readonly expandArtboard: { current(file: string): void };
+  readonly revealArtboard: { current(box: { x: number; y: number; w: number; h: number }): void };
+  readonly openInlinePlayback: (file: string | null) => void;
+  readonly reorderArtboards: (files: ReadonlySet<string>, order: "front" | "back") => unknown;
+  readonly deleteArtboards: (files: ReadonlySet<string>) => unknown;
+  readonly downloadsWithheld: boolean;
+  readonly copyPng: (file: string) => unknown;
+  readonly copySvg: (file: string) => unknown;
   copyReference(file: string): void;
-  readonly selectArtboard: Dynamic;
-  readonly promptRename: Dynamic;
-  readonly copyBoardsAndNotes: Dynamic;
-  readonly setCover: Dynamic;
-  readonly pasteMenuItem: Dynamic;
-  readonly manifest: Dynamic;
-  readonly imageClipboardEnabled: Dynamic;
+  readonly selectArtboard: (file: string, additive: boolean) => void;
+  readonly promptRename: (file: string) => void;
+  readonly copyBoardsAndNotes: (files: ReadonlySet<string>, notes: ReadonlySet<string>) => void;
+  readonly setCover: (file: string) => void;
+  readonly pasteMenuItem: () => OutlineMenuSourceItem;
+  readonly manifest: { readonly current: { artboards: Artboard[]; pages?: readonly { id: string }[]; cover?: unknown; annotations?: CanvasAnnotation[] } };
+  readonly imageClipboardEnabled: boolean;
 }
 
 interface AnnotationMenuOptions {
-  readonly selection: Dynamic;
-  readonly flipRefusal: Dynamic;
-  readonly flipSelection: Dynamic;
-  readonly editing: Dynamic;
-  readonly selectBoardsAndNotes: Dynamic;
-  readonly duplicateObjects: Dynamic;
-  readonly deleteBoardsAndNotes: Dynamic;
-  readonly flipNotes: Dynamic;
-  readonly copyBoardsAndNotes: Dynamic;
-  readonly pasteMenuItem: Dynamic;
-  readonly manifest: Dynamic;
+  readonly selection: { current: CanvasSelection };
+  readonly flipRefusal: () => string | undefined;
+  readonly flipSelection: { current(axis: string): unknown };
+  readonly editing: { current: boolean };
+  readonly selectBoardsAndNotes: (selection: BoardSelection, mode: "replace" | "toggle") => void;
+  readonly duplicateObjects: { current(selection: BoardSelection): unknown };
+  readonly deleteBoardsAndNotes: { current(selection: BoardSelection): unknown };
+  readonly flipNotes: { current(notes: ReadonlySet<string>, axis: string): unknown };
+  readonly copyBoardsAndNotes: (files: ReadonlySet<string>, notes: ReadonlySet<string>) => void;
+  readonly pasteMenuItem: () => OutlineMenuSourceItem;
+  readonly manifest: { readonly current: { annotations?: CanvasAnnotation[] } };
 }
 
 /** 打开画板右键菜单时运行：生成复制（含 PNG/SVG）、重命名、设为缩略图、编辑、画布或全屏播放、新窗口打开、层级与删除等菜单项。 */
-function buildArtboardContextMenu(deps: ArtboardMenuOptions, artboardFile?: Dynamic, renameOnCanvas: Dynamic = false): Dynamic {
-        let selection: Dynamic = deps.selection.current,
-          isInSelection: Dynamic = selection.artboards.has(artboardFile),
-          targetFiles: Dynamic = isInSelection
+function buildArtboardContextMenu(deps: ArtboardMenuOptions, artboardFile: string, renameOnCanvas: boolean = false): OutlineMenuSourceItem[] {
+        let selection: CanvasSelection = deps.selection.current,
+          isInSelection: boolean = selection.artboards.has(artboardFile),
+          targetFiles: ReadonlySet<string> = isInSelection
             ? selection.artboards
             : new Set([artboardFile]);
         isInSelection || deps.selectArtboard(artboardFile, false);
-        let targetCount: Dynamic = targetFiles.size,
-          countSuffix: Dynamic =
+        let targetCount: number = targetFiles.size,
+          countSuffix: string =
             targetCount > 1 ? " " + String(targetCount) + " artboards" : "",
-          readOnlyReason: Dynamic = deps.editing.current
+          readOnlyReason: string | undefined = deps.editing.current
             ? undefined
             : ViewOnlyYouCanInspectThisMessage(),
-          canEdit: Dynamic = (): Dynamic => deps.editing.current && true,
-          manifest: Dynamic = deps.manifest.current,
-          artboard: Dynamic = manifest.artboards.find(
-            (item?: Dynamic): Dynamic => item.file === artboardFile,
+          canEdit = (): boolean => deps.editing.current && true,
+          manifest = deps.manifest.current,
+          artboard: Artboard | undefined = manifest.artboards.find(
+            (item: Artboard) => item.file === artboardFile,
           ),
-          isPlaying: Dynamic = deps.playingFile.current === artboardFile,
-          playDisabledReason: Dynamic = isPlaying
+          isPlaying: boolean = deps.playingFile.current === artboardFile,
+          playDisabledReason: string | undefined = isPlaying
             ? undefined
             : artboard?.frameless
               ? loosePiecePlaybackMessage()
@@ -92,7 +94,7 @@ function buildArtboardContextMenu(deps: ArtboardMenuOptions, artboardFile?: Dyna
             get label() { return uiMessage("canvas.designCanvas.copy", { countSuffix: String(countSuffix) }); },
             hotkey: "cmd+c",
             disabledReason: undefined,
-            onClick: (): Dynamic => {
+            onClick: () => {
               deps.copyBoardsAndNotes(
                 targetFiles,
                 isInSelection ? selection.notes : emptyCanvasSelectionFiles,
@@ -113,7 +115,7 @@ function buildArtboardContextMenu(deps: ArtboardMenuOptions, artboardFile?: Dyna
                     : targetCount > 1
                       ? singleArtboardPngCopyMessage()
                       : undefined,
-                  onClick: (): Dynamic => deps.copyPng(artboardFile),
+                  onClick: () => deps.copyPng(artboardFile),
                 },
                 {
                   get label() { return uiMessage("canvas.designCanvas.copyAsSVG"); },
@@ -122,7 +124,7 @@ function buildArtboardContextMenu(deps: ArtboardMenuOptions, artboardFile?: Dyna
                     : targetCount > 1
                       ? singleArtboardSvgCopyMessage()
                       : undefined,
-                  onClick: (): Dynamic => deps.copySvg(artboardFile),
+                  onClick: () => deps.copySvg(artboardFile),
                 },
               ]
             : []),
@@ -135,7 +137,7 @@ function buildArtboardContextMenu(deps: ArtboardMenuOptions, artboardFile?: Dyna
               KeyboardEditActionsCutCopyPasteConfig.duplicate
                 .shortcut,
             disabledReason: readOnlyReason,
-            onClick: (): Dynamic => {
+            onClick: () => {
               canEdit() &&
                 deps.duplicateObjects.current({
                   files: targetFiles,
@@ -146,7 +148,7 @@ function buildArtboardContextMenu(deps: ArtboardMenuOptions, artboardFile?: Dyna
             },
           },
           ...["front", "back"].map(
-            (order?: Dynamic, index?: Dynamic): Dynamic => ({
+            (order: string, index: number): OutlineMenuSourceItem => ({
               label:
                 KeyboardEditActionsCutCopyPasteConfig[order].label,
               hotkey:
@@ -158,13 +160,15 @@ function buildArtboardContextMenu(deps: ArtboardMenuOptions, artboardFile?: Dyna
                 (reorderArtboardsOnPages(
                   manifest.artboards,
                   targetFiles,
-                  order,
+                  // 运行时保证：这个菜单只在 front / back 两个方向上生成。
+                  order as "front" | "back",
                   manifest.pages,
                 ) === null
                   ? stackingAnnouncement(order, false)
                   : undefined),
-              onClick: (): Dynamic => {
-                canEdit() && deps.reorderArtboards(targetFiles, order);
+              onClick: () => {
+                // 运行时保证：这个菜单只在 front / back 两个方向上生成。
+                canEdit() && deps.reorderArtboards(targetFiles, order as "front" | "back");
               },
             }),
           ),
@@ -176,10 +180,10 @@ function buildArtboardContextMenu(deps: ArtboardMenuOptions, artboardFile?: Dyna
               (renameOnCanvas && artboard?.frameless
                 ? loosePieceRenameHint()
                 : undefined),
-            onClick: (): Dynamic => {
+            onClick: () => {
               if (!canEdit()) return;
               if (!renameOnCanvas) return void deps.promptRename(artboardFile);
-              let scale: Dynamic = deps.camera.get().scale;
+              let scale: number = deps.camera.get().scale;
               artboard &&
                 deps.revealArtboard.current({
                   x: artboard.x,
@@ -203,14 +207,14 @@ function buildArtboardContextMenu(deps: ArtboardMenuOptions, artboardFile?: Dyna
                   ? oversizedThumbnailMessage()
                   : undefined
               : ViewOnlyYouCanInspectThisMessage(),
-            onClick: (): Dynamic => {
+            onClick: () => {
               canEdit() && deps.setCover(artboardFile);
             },
           },
           {
             get label() { return isPlaying ? (deps.editing.current ? (uiMessage("canvas.designCanvas.edit")) : ("Stop")) : (uiMessage("canvas.designCanvas.playOnCanvas")); },
             disabledReason: playDisabledReason,
-            onClick: (): Dynamic => {
+            onClick: () => {
               isPlaying
                 ? deps.editing.current || deps.readOnly.current
                   ? deps.focusArtboard.current(artboardFile)
@@ -221,7 +225,7 @@ function buildArtboardContextMenu(deps: ArtboardMenuOptions, artboardFile?: Dyna
           {
             get label() { return artboard?.is_interactive === true && !artboard.frameless ? (uiMessage("canvas.designCanvas.playFullScreen")) : (uiMessage("canvas.designCanvas.openFullWindow")); },
             disabledReason: undefined,
-            onClick: (): Dynamic => {
+            onClick: () => {
               deps.expandArtboard.current(artboardFile);
             },
           },
@@ -236,7 +240,7 @@ function buildArtboardContextMenu(deps: ArtboardMenuOptions, artboardFile?: Dyna
                   hotkey: "backspace",
                 }),
             disabledReason: readOnlyReason,
-            onClick: (): Dynamic => {
+            onClick: () => {
               canEdit() && deps.deleteArtboards(targetFiles);
             },
           },
@@ -244,25 +248,25 @@ function buildArtboardContextMenu(deps: ArtboardMenuOptions, artboardFile?: Dyna
       }
 
 /** 打开画布说明或图形右键菜单时运行：生成复制、水平/垂直翻转与删除等菜单项，只读时禁用。 */
-function buildAnnotationContextMenu(deps: AnnotationMenuOptions, annotationId?: Dynamic): Dynamic {
-        let selection: Dynamic = deps.selection.current,
-          isInSelection: Dynamic = selection.notes.has(annotationId),
-          targetSelection: Dynamic = {
+export function buildAnnotationContextMenu(deps: AnnotationMenuOptions, annotationId: string): OutlineMenuSourceItem[] {
+        let selection: CanvasSelection = deps.selection.current,
+          isInSelection: boolean = selection.notes.has(annotationId),
+          targetSelection: BoardSelection = {
             files: emptyBoardSelection.files,
             notes: isInSelection ? selection.notes : new Set([annotationId]),
           };
         !isInSelection && deps.editing.current && deps.selectBoardsAndNotes(targetSelection, "replace");
-        let noteCount: Dynamic = targetSelection.notes.size,
-          targetFiles: Dynamic = isInSelection
+        let noteCount: number = targetSelection.notes.size,
+          targetFiles: ReadonlySet<string> = isInSelection
             ? selection.artboards
             : emptyCanvasSelectionFiles,
-          objectCount: Dynamic = noteCount + targetFiles.size,
-          targetAnnotations: Dynamic = (deps.manifest.current.annotations ?? []).filter(
-            (annotation: CanvasAnnotation): Dynamic => targetSelection.notes.has(annotation.id),
+          objectCount: number = noteCount + targetFiles.size,
+          targetAnnotations: CanvasAnnotation[] = (deps.manifest.current.annotations ?? []).filter(
+            (annotation: CanvasAnnotation) => targetSelection.notes.has(annotation.id),
           ),
-          flipRefusal: Dynamic = (axis?: Dynamic): Dynamic => {
+          flipRefusal = (axis: FlipAxis): string | undefined => {
             if (isInSelection && selection.elements.size > 0) return;
-            let flipResult: Dynamic = flipAnnotations(
+            let flipResult = flipAnnotations(
               targetAnnotations,
               axis,
             );
@@ -275,20 +279,24 @@ function buildAnnotationContextMenu(deps: AnnotationMenuOptions, annotationId?: 
             disabledReason: deps.editing.current
               ? undefined
               : ViewOnlyYouCanInspectThisMessage(),
-            onClick: (): Dynamic => {
+            onClick: () => {
               deps.editing.current && deps.copyBoardsAndNotes(targetFiles, targetSelection.notes);
             },
           },
           deps.pasteMenuItem(),
           {
-            get label() { return KeyboardEditActionsCutCopyPasteConfig.duplicate.label + objectCount > 1 ? " " + String(objectCount) + " objects" : ""; },
+            get label() {
+              return objectCount > 1
+                ? uiMessage("canvas.designCanvas.duplicateObjects", { count: objectCount })
+                : KeyboardEditActionsCutCopyPasteConfig.duplicate.label;
+            },
             hotkey:
               KeyboardEditActionsCutCopyPasteConfig.duplicate
                 .shortcut,
             disabledReason: deps.editing.current
               ? undefined
               : ViewOnlyYouCanInspectThisMessage(),
-            onClick: (): Dynamic => {
+            onClick: () => {
               deps.editing.current &&
                 deps.duplicateObjects.current({
                   files: targetFiles,
@@ -298,19 +306,20 @@ function buildAnnotationContextMenu(deps: AnnotationMenuOptions, annotationId?: 
           },
           ...(!(isInSelection && selection.elements.size > 0) &&
           targetAnnotations.every(
-            (annotation: CanvasAnnotation): Dynamic => annotation.kind === undefined,
+            (annotation: CanvasAnnotation) => annotation.kind === undefined,
           )
             ? []
             : ["horizontal", "vertical"]
           ).map(
-            (axis?: Dynamic, index?: Dynamic): Dynamic => ({
+            (axis: string, index: number): OutlineMenuSourceItem => ({
               get label() { return uiMessage(axis === "horizontal" ? "canvas.designCanvas.flipHorizontal" : "canvas.designCanvas.flipVertical"); },
               separatorBefore: index === 0,
               hotkey: axis === "horizontal" ? "shift+h" : "shift+v",
               disabledReason: deps.editing.current
-                ? ((isInSelection ? deps.flipRefusal() : undefined) ?? flipRefusal(axis))
+                // 运行时保证：这个菜单只在 horizontal / vertical 两个方向上生成。
+                ? ((isInSelection ? deps.flipRefusal() : undefined) ?? flipRefusal(axis as FlipAxis))
                 : ViewOnlyYouCanInspectThisMessage(),
-              onClick: (): Dynamic => {
+              onClick: () => {
                 isInSelection
                   ? deps.flipSelection.current(axis)
                   : deps.flipNotes.current(targetSelection.notes, axis);
@@ -330,7 +339,7 @@ function buildAnnotationContextMenu(deps: AnnotationMenuOptions, annotationId?: 
             disabledReason: deps.editing.current
               ? undefined
               : ViewOnlyYouCanInspectThisMessage(),
-            onClick: (): Dynamic => {
+            onClick: () => {
               deps.editing.current && deps.deleteBoardsAndNotes.current(targetSelection);
             },
           },
@@ -339,8 +348,8 @@ function buildAnnotationContextMenu(deps: AnnotationMenuOptions, annotationId?: 
 
 type MenuSource = { kind: "artboard"; file: string } | { kind: "object"; id: string } | { kind: "canvas" };
 type MenuPosition = { x: number; y: number; keyboard?: boolean };
-interface CanvasMenuOptions extends ArtboardMenuOptions, AnnotationMenuOptions {
-  annotations: Dynamic[];
+interface CanvasMenuOptions extends ArtboardMenuOptions, Omit<AnnotationMenuOptions, "manifest"> {
+  annotations?: unknown[];
   exportPicking: { current: boolean };
   isTextEditing: { current: (() => boolean) | null };
   focusCanvas(): void;
@@ -364,13 +373,14 @@ export function useCanvasContextMenus(options: CanvasMenuOptions) {
   ], [options.pasteMenuItem]);
   const annotationCache = useRef(new Map());
   const annotationRows = useMemo(() =>
-    reconcileAnnotationOutline(options.annotations ?? [], annotationCache.current), [options.annotations]);
-  const [menu, setMenu] = useState(null);
+    // 运行时保证：标注行只读取标注都有的 id 与可缺省的展示字段。
+    reconcileAnnotationOutline((options.annotations ?? []) as { id: string; kind?: string; text: string; alt?: string; video?: string; spec?: unknown }[], annotationCache.current), [options.annotations]);
+  const [menu, setMenu] = useState<OutlineContextMenuState | null>(null);
   const open = useCallback((source: MenuSource, position: MenuPosition) => {
     if (options.exportPicking.current || options.isTextEditing.current?.() === true ||
         (source.kind !== "object" && options.selection.current.elements.size > 1)) return;
 
-    let items: Dynamic[];
+    let items: OutlineMenuSourceItem[];
     let subject: string;
     if (source.kind === "artboard") {
       items = artboardMenu(source.file, true);
@@ -378,7 +388,7 @@ export function useCanvasContextMenus(options: CanvasMenuOptions) {
         ?? source.file.replace(/\.dc\.html$/, "");
     } else if (source.kind === "object") {
       items = annotationMenu(source.id);
-      subject = annotationRows.find((annotation: CanvasAnnotation) => annotation.id === source.id)?.label ?? "Object";
+      subject = annotationRows.find((annotation: { id: string; label: string }) => annotation.id === source.id)?.label ?? "Object";
     } else {
       options.focusCanvas();
       items = emptyMenu();

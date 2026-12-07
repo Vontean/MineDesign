@@ -1,21 +1,32 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 
-function buildDirectiveMap(templateNodes?: Dynamic): Dynamic {
-  let isDirectiveTag: Dynamic = (tagName?: Dynamic): Dynamic =>
+/** 大纲里参与指令映射的节点。 */
+interface DirectiveTemplateNode {
+  tag?: string;
+  tid: number;
+  children: DirectiveTemplateNode[];
+}
+
+/** 一条 sc-if / sc-for 指令的映射。 */
+interface DirectiveEntry {
+  kind: "if" | "for";
+  kids: number[];
+  countKids: number[];
+}
+
+function buildDirectiveMap(templateNodes?: DirectiveTemplateNode[]): Record<number, DirectiveEntry> {
+  let isDirectiveTag = (tagName?: string): boolean =>
       tagName === "sc-if" || tagName === "sc-for",
-    collectDirectiveIds: Dynamic = (nodes?: Dynamic): Dynamic =>
+    collectDirectiveIds = (nodes: DirectiveTemplateNode[]): number[] =>
       nodes.flatMap(
-        (node?: Dynamic): Dynamic =>
+        (node: DirectiveTemplateNode): number[] =>
           isDirectiveTag(node.tag) ? collectDirectiveIds(node.children) : [node.tid],
       ),
-    directiveMap: Dynamic = {},
-    visitNodes: Dynamic = (nodes?: Dynamic, isInsideLoop?: Dynamic): Dynamic => {
-      for (let node of nodes as Dynamic) {
+    directiveMap: Record<number, DirectiveEntry> = {},
+    visitNodes = (nodes: DirectiveTemplateNode[], isInsideLoop: boolean): void => {
+      for (let node of nodes) {
         if (isDirectiveTag(node.tag)) {
-          let directiveIds: Dynamic = collectDirectiveIds(node.children);
+          let directiveIds = collectDirectiveIds(node.children);
           directiveIds.length > 0 &&
             (directiveMap[node.tid] = {
               kind: node.tag === "sc-if" ? "if" : "for",
@@ -24,15 +35,16 @@ function buildDirectiveMap(templateNodes?: Dynamic): Dynamic {
                 ? []
                 : node.children
                     .filter(
-                      (child?: Dynamic): Dynamic => !isDirectiveTag(child.tag),
+                      (child: DirectiveTemplateNode): boolean => !isDirectiveTag(child.tag),
                     )
-                    .map((child?: Dynamic): Dynamic => child.tid),
+                    .map((child: DirectiveTemplateNode): number => child.tid),
             });
         }
         visitNodes(node.children, isInsideLoop || node.tag === "sc-for");
       }
     };
-  visitNodes(templateNodes, false);
+  // 调用方总是传入大纲根节点。
+  visitNodes(templateNodes!, false);
   return directiveMap;
 }
 export {

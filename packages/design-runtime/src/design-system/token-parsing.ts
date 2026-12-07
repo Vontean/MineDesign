@@ -1,59 +1,63 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
+import type {
+  DesignSystemColor,
+  DesignSystemModel,
+  DesignSystemSource,
+  DesignSystemTheme,
+  DesignSystemTokenEntry,
+} from "../contracts/design-system";
 import { boundedDesignSystemText, createDesignSystemModel, designSystemName, DesignSystemTypeDeclarationsRgbaHslaPattern, groupColorTokens, normalizeColorTokenName, normalizeCssColor } from "./type-declarations";
 import { parseTypographyStyles } from "./typography-parsing";
 
 function parseColorDesignSystem(
-  designSystemSource?: Dynamic,
-  metadata: Dynamic = {},
-  statsOut?: Dynamic,
-): Dynamic {
-  let colorSection: Dynamic = designSystemSource?.color;
+  designSystemSource?: DesignSystemSource,
+  metadata: { title?: unknown; url?: string } = {},
+  statsOut?: { total?: number; unresolved?: number; truncated?: number },
+): DesignSystemModel | undefined {
+  let colorSection = designSystemSource?.color;
   if (
     typeof colorSection != "object" ||
     colorSection === null ||
     !Array.isArray(colorSection.tokens)
   )
     return;
-  let themes: Dynamic = Array.isArray(colorSection.themes)
-      ? colorSection.themes.map((theme?: Dynamic): Dynamic => theme)
+  let themes: Array<DesignSystemTheme | null | undefined> = Array.isArray(colorSection.themes)
+      ? colorSection.themes.map((theme): DesignSystemTheme | null | undefined => theme)
       : [],
-    themeIds: Dynamic = themes
+    themeIds: string[] = themes
       .map(
-        (theme?: Dynamic): Dynamic =>
+        (theme: DesignSystemTheme | null | undefined): string | undefined =>
           typeof theme?.id == "string" ? theme.id.toLowerCase() : undefined,
       )
-      .filter((themeId?: Dynamic): Dynamic => themeId !== undefined),
-    themeIndexById: Dynamic = new Map();
-  themeIds.forEach((themeId?: Dynamic, themeIndex?: Dynamic): Dynamic => {
+      .filter((themeId: string | undefined): themeId is string => themeId !== undefined),
+    themeIndexById: Map<string, number> = new Map();
+  themeIds.forEach((themeId: string, themeIndex: number): void => {
     themeIndexById.has(themeId) || themeIndexById.set(themeId, themeIndex);
   });
-  let rawTokenValues: Dynamic = new Map();
-  for (let tokenEntry of colorSection.tokens as Dynamic) {
-    let tokenRecord: Dynamic = tokenEntry,
-      tokenName: Dynamic = normalizeColorTokenName(tokenRecord?.name);
+  let rawTokenValues: Map<string, string> = new Map();
+  for (let tokenEntry of colorSection.tokens) {
+    let tokenRecord: DesignSystemTokenEntry | null | undefined = tokenEntry,
+      tokenName = normalizeColorTokenName(tokenRecord?.name);
     if (tokenName === undefined || rawTokenValues.has(tokenName)) continue;
-    let rawValue: Dynamic = tokenRecord?.value,
-      defaultValue: Dynamic = typeof rawValue == "string" ? rawValue : undefined;
+    let rawValue = tokenRecord?.value,
+      defaultValue: string | undefined = typeof rawValue == "string" ? rawValue : undefined;
     if (
       typeof rawValue == "object" &&
       rawValue !== null &&
       !Array.isArray(rawValue)
     ) {
-      let themeValuesById: Dynamic = new Map(
-          Object.entries(rawValue).map(
-            ([themeKey, themeColor]: Dynamic): Dynamic => [
+      let themeValuesById: Map<string, unknown> = new Map(
+          Object.entries(rawValue as Record<string, unknown>).map(
+            ([themeKey, themeColor]): [string, unknown] => [
               themeKey.toLowerCase(),
               themeColor,
             ],
           ),
         ),
-        bestThemeIndex: Dynamic = 1 / 0;
-      for (let [themeId, themeColor] of themeValuesById as Dynamic) {
+        bestThemeIndex = 1 / 0;
+      for (let [themeId, themeColor] of themeValuesById) {
         if (typeof themeColor != "string") continue;
-        let entry: Dynamic = themeIndexById.get(themeId);
+        let entry = themeIndexById.get(themeId);
         (entry !== undefined
           ? entry < bestThemeIndex
           : bestThemeIndex === 1 / 0 && defaultValue === undefined) &&
@@ -62,24 +66,24 @@ function parseColorDesignSystem(
     }
     rawTokenValues.set(tokenName, typeof defaultValue == "string" ? defaultValue.trim() : "");
   }
-  let resolveColor: Dynamic = (colorText?: Dynamic, depth?: Dynamic): Dynamic => {
-      let referencedName: Dynamic = /^\{(.+)\}$/.exec(colorText)?.[1];
+  let resolveColor = (colorText: string, depth: number): string | undefined => {
+      let referencedName = /^\{(.+)\}$/.exec(colorText)?.[1];
       if (referencedName === undefined) return normalizeCssColor(colorText);
-      let entry: Dynamic = rawTokenValues.get(
+      let entry = rawTokenValues.get(
         normalizeColorTokenName(referencedName) ?? "",
       );
       return entry !== undefined && depth < 16
         ? resolveColor(entry, depth + 1)
         : undefined;
     },
-    resolvedColors: Dynamic = new Map(),
-    state: Dynamic = {
+    resolvedColors: Map<string, string> = new Map(),
+    state = {
       total: rawTokenValues.size,
       unresolved: 0,
       truncated: 0,
     };
-  for (let [tokenName, rawColor] of rawTokenValues as Dynamic) {
-    let resolvedColor: Dynamic = resolveColor(rawColor, 0);
+  for (let [tokenName, rawColor] of rawTokenValues) {
+    let resolvedColor = resolveColor(rawColor, 0);
     resolvedColor === undefined
       ? state.unresolved++
       : resolvedColors.size >= 600
@@ -87,30 +91,31 @@ function parseColorDesignSystem(
         : resolvedColors.set(tokenName, resolvedColor);
   }
   statsOut !== undefined && Object.assign(statsOut, state);
-  let colorNames: Dynamic = [...rawTokenValues]
+  let colorNames: string[] = [...rawTokenValues]
       .filter(
-        ([tokenName, rawColor]: Dynamic): Dynamic =>
+        ([tokenName, rawColor]: [string, string]): boolean =>
           resolvedColors.has(tokenName) ||
           DesignSystemTypeDeclarationsRgbaHslaPattern.test(rawColor),
       )
-      .map(([tokenName]: Dynamic): Dynamic => tokenName),
-    colorGroups: Dynamic = groupColorTokens(colorNames).flatMap(
-      (group?: Dynamic): Dynamic =>
+      .map(([tokenName]: [string, string]): string => tokenName),
+    colorGroups: DesignSystemColor[] = groupColorTokens(colorNames).flatMap(
+      (group: { label: string; names: string[] }): DesignSystemColor[] =>
         group.names.flatMap(
-          (tokenName?: Dynamic): Dynamic =>
+          (tokenName: string): DesignSystemColor[] =>
             resolvedColors.has(tokenName)
               ? [
                   {
                     name: tokenName,
-                    value: resolvedColors.get(tokenName),
+                    // has 已确认这个 token 有解析结果。
+                    value: resolvedColors.get(tokenName)!,
                     group: group.label,
                   },
                 ]
               : [],
         ),
     ),
-    defaultTheme: Dynamic = themes.find(
-      (theme?: Dynamic): Dynamic => typeof theme?.id == "string",
+    defaultTheme = themes.find(
+      (theme: DesignSystemTheme | null | undefined): boolean => typeof theme?.id == "string",
     );
   return createDesignSystemModel(
     boundedDesignSystemText(metadata.title, 80) ??
@@ -121,12 +126,12 @@ function parseColorDesignSystem(
   );
 }
 function parseCompleteDesignSystem(
-  designSystemSource?: Dynamic,
-  metadata: Dynamic = {},
-  statsOut?: Dynamic,
-): Dynamic {
-  let colorSystem: Dynamic = parseColorDesignSystem(designSystemSource, metadata, statsOut),
-    typographyStyles: Dynamic = parseTypographyStyles(designSystemSource);
+  designSystemSource?: DesignSystemSource,
+  metadata: { title?: unknown; url?: string } = {},
+  statsOut?: { total?: number; unresolved?: number; truncated?: number },
+): DesignSystemModel | undefined {
+  let colorSystem = parseColorDesignSystem(designSystemSource, metadata, statsOut),
+    typographyStyles = parseTypographyStyles(designSystemSource);
   return typographyStyles.length === 0
     ? colorSystem
     : colorSystem !== undefined

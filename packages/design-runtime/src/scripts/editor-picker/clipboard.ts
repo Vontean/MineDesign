@@ -1,6 +1,30 @@
-import type { Dynamic } from "../../runtime-types";
-
 import { isMediaFile } from "./media-files";
+
+/** 编辑器发出的剪贴板事件：复制/剪切键，或带文件的粘贴。 */
+interface ClipboardEmitEvent {
+  type: "clipboardKey" | "filePaste";
+  key?: "c" | "x" | "v";
+  text?: string;
+  files?: File[];
+  stamp?: string;
+  mark?: boolean;
+  foreignArtboards?: number;
+}
+/** 解码后的编辑器剪贴板标记。 */
+interface ClipboardMarker {
+  stamp: string | null;
+  foreignArtboards: number;
+}
+/** 剪贴板 HTML 里内嵌标记的 JSON 结构；字段来自本文件写入的载荷。 */
+interface ClipboardPayload {
+  appifact?: number;
+  kind?: string;
+  data?: {
+    stamp?: unknown;
+    artboards?: unknown;
+    annotations?: unknown;
+  };
+}
 
 interface ClipboardOptions {
   overlayRoot(): HTMLElement;
@@ -8,7 +32,7 @@ interface ClipboardOptions {
   isReadOnly(): boolean;
   selection(): { templateIds: (number | string)[]; componentName: string | null };
   findInstances(templateId: number | string, componentName: string | null): Element[];
-  emit(event: Dynamic): void;
+  emit(event: ClipboardEmitEvent): void;
 }
 
 export function createPickerClipboard(options: ClipboardOptions) {
@@ -17,9 +41,9 @@ export function createPickerClipboard(options: ClipboardOptions) {
   let clipboardSink: HTMLTextAreaElement | null = null;
   let clipboardPreviousFocus: Element | null = null;
   function createClipboardSink(
-    this: Dynamic,
-    ..._unusedArgs: Dynamic[]
-  ): Dynamic {
+    this: unknown,
+    ..._unusedArgs: unknown[]
+  ): void {
     removeClipboardSink();
     clipboardPreviousFocus = document.activeElement;
     clipboardSink = document.createElement("textarea");
@@ -38,9 +62,9 @@ export function createPickerClipboard(options: ClipboardOptions) {
     setTimeout(removeClipboardSink, 0);
   }
   function removeClipboardSink(
-    this: Dynamic,
-    ..._unusedArgs: Dynamic[]
-  ): Dynamic {
+    this: unknown,
+    ..._unusedArgs: unknown[]
+  ): void {
     if (clipboardSink) {
       const clipboardElement = clipboardSink;
       const previousFocus = clipboardPreviousFocus;
@@ -60,16 +84,17 @@ export function createPickerClipboard(options: ClipboardOptions) {
         } catch {}
     }
   }
-  var clipboardDataAttribute: Dynamic = "data-appifact-object";
-  var clipboardMarkerPattern: Dynamic = /data-appifact-object="([A-Za-z0-9+\/=]+)"/;
-  var maxClipboardHtmlSize: Dynamic = 34 * 1024 * 1024;
+  var clipboardDataAttribute = "data-appifact-object";
+  var clipboardMarkerPattern = /data-appifact-object="([A-Za-z0-9+\/=]+)"/;
+  var maxClipboardHtmlSize = 34 * 1024 * 1024;
   function shouldHandleClipboard(
-    this: Dynamic,
-    clipboardEvent?: Dynamic,
-    ..._unusedArgs: Dynamic[]
-  ): Dynamic {
+    this: unknown,
+    clipboardEvent: ClipboardEvent,
+    ..._unusedArgs: unknown[]
+  ): boolean {
     if (!clipboardEvent.isTrusted || !options.canHandle()) return false;
-    var eventTarget: Dynamic = clipboardEvent.target;
+    // 保持原实现：预览内事件目标通常是 HTML 元素；非 HTML 元素读取 isContentEditable 得到 undefined，与原来一致。
+    var eventTarget = clipboardEvent.target as HTMLElement | null;
     return eventTarget && eventTarget === clipboardSink
       ? true
       : !(
@@ -81,26 +106,27 @@ export function createPickerClipboard(options: ClipboardOptions) {
         );
   }
   function selectionClipboardText(
-    this: Dynamic,
-    ..._unusedArgs: Dynamic[]
-  ): Dynamic {
+    this: unknown,
+    ..._unusedArgs: unknown[]
+  ): string {
     const { templateIds, componentName } = options.selection();
     for (
-      var labels: Dynamic = [], templateIndex: Dynamic = 0;
+      var labels: string[] = [], templateIndex = 0;
       templateIndex < templateIds.length && labels.length < 200;
       templateIndex++
     )
       for (
-        var instances: Dynamic = options.findInstances(
+        var instances = options.findInstances(
             templateIds[templateIndex],
             componentName,
           ),
-          instanceIndex: Dynamic = 0;
+          instanceIndex = 0;
         instanceIndex < instances.length;
         instanceIndex++
       ) {
-        var instanceElement: Dynamic = instances[instanceIndex];
-        var instanceText: Dynamic = (
+        // 保持原实现：模板实例是组件渲染出的元素；非 HTML 元素读取 innerText 得到 undefined，继续走 getAttribute。
+        var instanceElement = instances[instanceIndex] as HTMLElement;
+        var instanceText = (
           instanceElement.innerText ||
           instanceElement.getAttribute("alt") ||
           instanceElement.getAttribute("aria-label") ||
@@ -119,11 +145,11 @@ export function createPickerClipboard(options: ClipboardOptions) {
       .slice(0, 2e4);
   }
   function onEditorCopyCut(
-    this: Dynamic,
-    event?: Dynamic,
-    ..._unusedArgs: Dynamic[]
-  ): Dynamic {
-    var clipboardWasFocused: Dynamic =
+    this: unknown,
+    event: ClipboardEvent,
+    ..._unusedArgs: unknown[]
+  ): void {
+    var clipboardWasFocused =
       clipboardSink !== null && event.target === clipboardSink;
     if (
       !shouldHandleClipboard(event) ||
@@ -135,12 +161,12 @@ export function createPickerClipboard(options: ClipboardOptions) {
       }
       return;
     }
-    var clipboardAction: Dynamic = event.type === "cut" ? "x" : "c";
-    var clipboardStamp: Dynamic =
+    var clipboardAction: "c" | "x" = event.type === "cut" ? "x" : "c";
+    var clipboardStamp: string | null =
       Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
-    var clipboardText: Dynamic = selectionClipboardText() || " ";
+    var clipboardText = selectionClipboardText() || " ";
     try {
-      var encodedData: Dynamic = btoa(
+      var encodedData = btoa(
         unescape(
           encodeURIComponent(
             JSON.stringify({
@@ -153,8 +179,9 @@ export function createPickerClipboard(options: ClipboardOptions) {
           ),
         ),
       );
-      event.clipboardData.setData("text/plain", clipboardText);
-      event.clipboardData.setData(
+      // 运行时保证：copy/cut 事件由浏览器在预览文档内派发，必然带 clipboardData。
+      event.clipboardData!.setData("text/plain", clipboardText);
+      event.clipboardData!.setData(
         "text/html",
         "<span " +
           clipboardDataAttribute +
@@ -187,24 +214,24 @@ export function createPickerClipboard(options: ClipboardOptions) {
     lastClipboardEventAt = 0;
   }
   function decodeEditorClipboard(
-    this: Dynamic,
-    clipboardData?: Dynamic,
-    ..._unusedArgs: Dynamic[]
-  ): Dynamic {
+    this: unknown,
+    clipboardData: DataTransfer,
+    ..._unusedArgs: unknown[]
+  ): ClipboardMarker | null {
     try {
-      var htmlText: Dynamic = clipboardData.getData("text/html") || "";
-      var markerMatch: Dynamic =
+      var htmlText = clipboardData.getData("text/html") || "";
+      var markerMatch =
         htmlText.length > maxClipboardHtmlSize ? null : clipboardMarkerPattern.exec(htmlText);
       if (!markerMatch) return null;
-      var decodedPayload: Dynamic = JSON.parse(
+      var decodedPayload: ClipboardPayload = JSON.parse(
         new TextDecoder().decode(
           Uint8Array.from(
             atob(markerMatch[1]),
             function (
-              this: Dynamic,
-              byte?: Dynamic,
-              ..._unusedNestedArgs: Dynamic[]
-            ): Dynamic {
+              this: unknown,
+              byte: string,
+              ..._unusedNestedArgs: unknown[]
+            ): number {
               return byte.charCodeAt(0);
             },
           ),
@@ -218,22 +245,22 @@ export function createPickerClipboard(options: ClipboardOptions) {
         !decodedPayload.data
       )
         return null;
-      var stamp: Dynamic = decodedPayload.data.stamp;
-      var validStamp: Dynamic =
+      var stamp = decodedPayload.data.stamp;
+      var validStamp =
         typeof stamp == "string" && stamp.length > 0 && stamp.length <= 64
           ? stamp
           : null;
-      var foreignArtboardCount: Dynamic =
+      var foreignArtboardCount =
         decodedPayload.kind === "design-artboards"
           ? Math.min(
               [decodedPayload.data.artboards, decodedPayload.data.annotations].reduce(function (
-                this: Dynamic,
-                totalCount?: Dynamic,
-                payloadEntries?: Dynamic,
-                ..._unusedNestedArgs: Dynamic[]
-              ): Dynamic {
+                this: unknown,
+                totalCount: number,
+                payloadEntries: unknown,
+                ..._unusedNestedArgs: unknown[]
+              ): number {
                 return (
-                  totalCount + ((Array as Dynamic).isArray(payloadEntries) ? payloadEntries.length : 0)
+                  totalCount + (Array.isArray(payloadEntries) ? payloadEntries.length : 0)
                 );
               }, 0),
               999,
@@ -250,16 +277,16 @@ export function createPickerClipboard(options: ClipboardOptions) {
     }
   }
   function onEditorPaste(
-    this: Dynamic,
-    event?: Dynamic,
-    ..._unusedArgs: Dynamic[]
-  ): Dynamic {
+    this: unknown,
+    event: ClipboardEvent,
+    ..._unusedArgs: unknown[]
+  ): void {
     if (shouldHandleClipboard(event) && (cancelPendingPaste(), !options.isReadOnly())) {
       for (
-        var clipboardData: Dynamic = event.clipboardData,
-          files: Dynamic = [],
-          mediaFileCount: Dynamic = 0,
-          fileIndex: Dynamic = 0;
+        var clipboardData: DataTransfer | null = event.clipboardData,
+          files: File[] = [],
+          mediaFileCount = 0,
+          fileIndex = 0;
         clipboardData && clipboardData.files && fileIndex < clipboardData.files.length;
         fileIndex++
       ) {
@@ -268,13 +295,13 @@ export function createPickerClipboard(options: ClipboardOptions) {
           mediaFileCount++;
         }
       }
-      var plainText: Dynamic = clipboardData
+      var plainText = clipboardData
         ? String(clipboardData.getData("text/plain") || "")
         : "";
-      var decodedSelection: Dynamic = clipboardData ? decodeEditorClipboard(clipboardData) : null;
+      var decodedSelection = clipboardData ? decodeEditorClipboard(clipboardData) : null;
       event.preventDefault();
       event.stopPropagation();
-      var pastePayload: Dynamic = mediaFileCount
+      var pastePayload: ClipboardEmitEvent = mediaFileCount
         ? {
             type: "filePaste",
             files: files,

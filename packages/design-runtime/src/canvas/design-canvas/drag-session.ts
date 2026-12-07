@@ -60,7 +60,7 @@ export interface CanvasDragSessionDependencies {
   };
   session: {
     pendingSelectionCommands: Ref<number>;
-    waitForBoundOperation: (key: unknown) => Promise<unknown>;
+    waitForBoundOperation: (key: string) => Promise<unknown>;
     runSelectionCommand: (timeoutMs: number) => () => void;
     hostGesturing: Ref<boolean>;
   };

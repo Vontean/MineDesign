@@ -623,6 +623,7 @@ export {
 };
 
 /** 等图标常量所在模块求值完成后填入边框样式图标；返回清理函数。 */
+// 保留 install（spec 例外 ② 跨模块读取：读取其他模块的 strokeSolidIcon、strokeDashedIcon、strokeDottedIcon）
 export function installPropertiesQuickPanels(): () => void {
   return () => {
     borderStyleGlyphs = {

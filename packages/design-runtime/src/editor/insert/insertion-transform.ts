@@ -5,10 +5,23 @@ import type {
   PreviewHandle,
 } from "../../contracts/geometry";
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
-import { defaultInsertionPoint, insertHtmlIntoModel } from "./targets";
+import type { InsertPlacement } from "../../contracts/session-editor";
+import { defaultInsertionPoint, insertHtmlIntoModel, type InsertionModel } from "./targets";
+
+/** 插入会话提供的模型状态。 */
+interface InsertionSessionState {
+  model: InsertionModel;
+  liveStampsStale?: boolean;
+}
+
+/** 测量插入容器与提交插入的会话接口。 */
+interface InsertionSession {
+  state(): InsertionSessionState | null | undefined;
+  measure(templateId: number, clientX: number, clientY: number): Promise<AffineTransform | null>;
+  live(): boolean;
+  replaced?(placement: InsertPlacement | string): number[] | null | Promise<number[] | null>;
+  mutate(insert: (state: InsertionSessionState) => number[]): Promise<number[]>;
+}
 
 function measureInsertionContainerTransform(
   componentName: string,
@@ -28,6 +41,7 @@ function measureInsertionContainerTransform(
     ),
     containerElement: Element | null = null;
   for (let index = 0; index < namedElements.length && !containerElement; index++)
+    // 运行时保证：循环下标小于 namedElements.length，取到的是元素。
     value(namedElements[index]!) === componentName &&
       !namedElements[index]!.closest("[data-dc-editor-overlay]") &&
       (containerElement = namedElements[index]!);
@@ -67,6 +81,7 @@ function measureInsertionContainerTransform(
         let elementBoundsRect = element.getBoundingClientRect();
         return [elementBoundsRect.left, elementBoundsRect.top];
       }),
+      // 运行时保证：measurementElements 固定放入 4 个测量元素。
       firstBounds = elementBounds[0]!,
       secondBounds = elementBounds[1]!,
       thirdBounds = elementBounds[2]!,
@@ -75,6 +90,7 @@ function measureInsertionContainerTransform(
       Math.abs(fourthBounds[1]! - (secondBounds[1]! + thirdBounds[1]! - firstBounds[1]!)) > 1
       ? null
       : [
+          // 同上：测量结果固定 4 项，逐项读取。
           firstBounds[0]!,
           firstBounds[1]!,
           (secondBounds[0]! - firstBounds[0]!) / 100,
@@ -84,6 +100,7 @@ function measureInsertionContainerTransform(
         ];
   } finally {
     for (let index = 0; index < measurementElements.length; index++)
+      // 运行时保证：循环下标小于 measurementElements.length。
       measurementElements[index]!.parentNode &&
         measurementElements[index]!.parentNode!.removeChild(measurementElements[index]!);
   }
@@ -175,46 +192,46 @@ async function requestInsertionContainerTransform(
   }
 }
 async function placeElementAtMeasuredPoint(
-  session?: Dynamic,
-  point?: Dynamic,
-  makePlacement?: Dynamic,
-): Promise<Dynamic> {
-  let [clientX, clientY]: Dynamic = [
+  session: InsertionSession,
+  point: { x: number; y: number },
+  makePlacement: (left: number, top: number) => string,
+): Promise<number[] | null> {
+  let [clientX, clientY] = [
       Math.round(point.x),
       Math.round(point.y),
     ],
-    initialPlacement: Dynamic = makePlacement(clientX, clientY),
-    currentState: Dynamic = session.state(),
-    initialTarget: Dynamic = currentState
+    initialPlacement: string = makePlacement(clientX, clientY),
+    currentState: InsertionSessionState | null | undefined = session.state(),
+    initialTarget: InsertPlacement | null = currentState
       ? defaultInsertionPoint(
           currentState.model,
           initialPlacement,
         )
       : null,
-    containerTemplateId: Dynamic =
+    containerTemplateId: number | null | undefined =
       initialTarget?.position === "into" ? initialTarget.targetTid : null,
-    containerElement: Dynamic =
+    containerElement: Element | null =
       currentState && containerTemplateId != null
         ? currentState.model.element(containerTemplateId)
         : null,
-    containerTransform: Dynamic =
+    containerTransform: AffineTransform | null =
       containerElement &&
       containerTemplateId != null &&
       !currentState?.liveStampsStale
         ? await session.measure(containerTemplateId, clientX, clientY)
         : null;
   if (!session.live()) return null;
-  let replacementResult: Dynamic = session.replaced?.(initialPlacement);
+  let replacementResult: number[] | null | Promise<number[] | null> | undefined = session.replaced?.(initialPlacement);
   if (replacementResult) return replacementResult;
-  let containerPoint: Dynamic = containerTransform
+  let containerPoint: ContainerPoint | null = containerTransform
     ? insertionPointInContainer(containerTransform, clientX, clientY)
     : null;
-  return session.mutate((sessionState?: Dynamic): Dynamic => {
-    let value: Dynamic = defaultInsertionPoint(
+  return session.mutate((sessionState: InsertionSessionState): number[] => {
+    let value: InsertPlacement = defaultInsertionPoint(
         sessionState.model,
         initialPlacement,
       ),
-      container: Dynamic =
+      container: boolean =
         containerPoint != null &&
         containerElement != null &&
         value.position === "into" &&
@@ -223,7 +240,8 @@ async function placeElementAtMeasuredPoint(
     return insertHtmlIntoModel(
       sessionState,
       container
-        ? makePlacement(containerPoint.left, containerPoint.top)
+        // 运行时保证：container 为真时上方已确认 containerPoint 非空。
+        ? makePlacement(containerPoint!.left, containerPoint!.top)
         : initialPlacement,
       value,
     );

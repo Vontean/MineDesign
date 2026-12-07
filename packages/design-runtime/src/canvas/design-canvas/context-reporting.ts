@@ -1,7 +1,11 @@
-import type { Dynamic } from '../../runtime-types';
 import { reactChromeTheme as React } from '../../editor/chrome/theme';
 import { setEmbedPresenceListener } from '../../platform/file-content';
 import { reportDesignContextSnapshot } from './host';
+
+type ContextSnapshot = Parameters<typeof reportDesignContextSnapshot>[0];
+import type { CanvasSelection } from '../../editor/selection/canvas-selection';
+import type { CanvasArtboardEntry } from '../../contracts/canvas-artboard-entry';
+import type { Artboard } from '../../contracts/canvas';
 
 /** 发布画布上下文，并在宿主请求或视口尺寸变化时重新发布。 */
 export function useDesignContextReporting({
@@ -10,12 +14,24 @@ export function useDesignContextReporting({
   selectedFileIds, inUseFiles, selection, dirty, problems, getProblems, artboardEntriesRef,
   designContextPublisherRef, canvasContainerRef,
 }: {
-  canvasScale: Dynamic; canvasViewport: Dynamic; page: Dynamic; activePageId: Dynamic;
-  activePageTitle: Dynamic; selectionChangeTick: Dynamic; modelChangeTick: Dynamic;
-  fullscreenView: Dynamic; editing: Dynamic; selectedFileIds: Dynamic;
-  inUseFiles: Dynamic; selection: Dynamic; dirty: Dynamic; problems: Dynamic; getProblems: () => Dynamic;
-  artboardEntriesRef: Dynamic; designContextPublisherRef: Dynamic;
-  canvasContainerRef: Dynamic;
+  canvasScale: ContextSnapshot["camera"];
+  canvasViewport: ContextSnapshot["measureViewport"];
+  page: ContextSnapshot["page"];
+  activePageId: string;
+  activePageTitle: string;
+  selectionChangeTick: number;
+  modelChangeTick: number;
+  fullscreenView: ContextSnapshot["fullscreenView"];
+  editing: boolean;
+  selectedFileIds: ContextSnapshot["selectedFiles"];
+  inUseFiles: ContextSnapshot["inUseFiles"];
+  selection: ContextSnapshot["selection"];
+  dirty: ContextSnapshot["dirty"];
+  problems: ContextSnapshot["problems"];
+  getProblems: () => ContextSnapshot["problems"];
+  artboardEntriesRef: ContextSnapshot["artboardEntries"];
+  designContextPublisherRef: ContextSnapshot["publisher"];
+  canvasContainerRef: { current: HTMLElement | null };
 }) {
   const report = (0, React.useCallback)(() => reportDesignContextSnapshot({
     selection, camera: canvasScale, measureViewport: canvasViewport,

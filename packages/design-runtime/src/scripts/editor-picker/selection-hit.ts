@@ -129,7 +129,7 @@ export function createSelectionHit(options: SelectionHitOptions) {
     return editableDepth < 0 ? null : chain[editableDepth];
   }
 
-  function resolveTextPickTarget(selected: Element, hit: Element, textIds: number[]) {
+  function resolveTextPickTarget(selected: Element, hit: Element, textIds?: number[]) {
     if (!Array.isArray(textIds) || !textIds.length) return null;
     const ids = new Set(textIds.map(String));
     const isTextHit = (element: Element) => ids.has(String(parseInt(element.getAttribute("data-dc-tpl")!, 10)));
@@ -172,18 +172,19 @@ export function createSelectionHit(options: SelectionHitOptions) {
     };
   }
 
-  function classifyForeignHit(element: Element) {
+  function classifyForeignHit(element: Element | null) {
     const outer = elements.findOuterComponentHost();
+    // 保持原实现：调用方保证元素存在，缺失时与原来一样抛错。
     const foreign = element !== document.body &&
       element !== document.documentElement &&
-      !(outer && element.contains(outer)) &&
-      !element.querySelector("[data-dc-tpl]") &&
-      !element.closest("[data-dc-editor-overlay]") &&
-      !element.closest("[data-dc-tpl]");
+      !(outer && element!.contains(outer)) &&
+      !element!.querySelector("[data-dc-tpl]") &&
+      !element!.closest("[data-dc-editor-overlay]") &&
+      !element!.closest("[data-dc-tpl]");
     return foreign ? "foreign" : "artboard";
   }
 
-  function resolvePickTarget(element: Element, mode: PickMode, selectedIds?: number[]) {
+  function resolvePickTarget(element: Element | null, mode: PickMode, selectedIds?: number[]) {
     const target = resolveHitTarget(element, mode, selectedIds, null);
     return target && typeof target !== "string" && elements.belongsToOuterComponent(target.hit) ? target : null;
   }

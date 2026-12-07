@@ -1,21 +1,48 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { useUiLocale } from '../../ui-locale.ts';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
-import { ComponentsSelectionPointsComponent } from "@minedesign/cds/components/selection-points";
+import type * as React from "react";
+import { ComponentsSelectionPointsComponent, type SegmentedControlSide } from "@minedesign/cds/components/selection-points";
 import { Tooltip } from "@minedesign/cds/tooltip/tooltip";
 import { load_react, load_react_jsx_runtime } from "../../dependencies";
 import { joinClassNames } from "./overlay-state";
 import { jsxForPanelResizeGrip, reactChromePanelShell } from "./panel-shell";
-import { startPanelResizeGesture } from "./panel-width";
+import { startPanelResizeGesture, type PanelResizeGesture } from "./panel-width";
 import { EditorTooltip } from "../properties/tooltip";
 import { toModuleNamespace } from "../../module-helpers";
 
-var jsxChromeResizeGrip: Dynamic;
-var reactChromeResizeGrip: Dynamic;
-var ChromeResizeGripCurrentState: Dynamic;
+interface PanelWidthGripProps {
+  width: number;
+  min: number;
+  max: number;
+  defaultWidth: number;
+  gesture: PanelResizeGesture;
+  label?: string;
+  className?: string;
+}
+
+interface PanelResizeGripProps {
+  name: string;
+  label: string;
+  now: number;
+  min: number;
+  max: number;
+  valueText: string;
+  side?: SegmentedControlSide;
+  gesture: PanelResizeGesture;
+  disabled?: boolean;
+  unavailableTip?: string;
+  onHome?: () => void;
+  onEnd?: () => void;
+  onReset?: () => void;
+  className?: string;
+  grabClassName?: string;
+  grabTargetClassName?: string;
+}
+
+var jsxChromeResizeGrip: typeof import("react/jsx-runtime") & { default: typeof import("react/jsx-runtime") };
+var reactChromeResizeGrip: typeof import("react") & { default: typeof import("react") };
+var ChromeResizeGripCurrentState: (() => HTMLElement | null) | null;
 function PanelWidthGrip({
   width: width,
   min: minWidth,
@@ -24,11 +51,11 @@ function PanelWidthGrip({
   gesture: gesture,
   label = uiMessage("inspector.resizeGrip.resizePanel"),
   className: className,
-}: Dynamic): Dynamic {
+}: PanelWidthGripProps) {
   useUiLocale();
-  let createResizeTo: Dynamic =
-    (targetWidth?: Dynamic): Dynamic =>
-    (): Dynamic => {
+  let createResizeTo =
+    (targetWidth: number) =>
+    (): void => {
       gesture.onResizeStart("keys");
       gesture.onResize(width - targetWidth, "keys");
       gesture.onResizeEnd(true, "keys");
@@ -70,36 +97,36 @@ function PanelResizeGrip({
   className: className,
   grabClassName = "justify-center pointer-coarse:flex",
   grabTargetClassName: grabTargetClassName,
-}: Dynamic): Dynamic {
+}: PanelResizeGripProps) {
   useUiLocale();
-  let isInlineStart: Dynamic = side === "inline-start",
-    gestureRef: Dynamic = (0, reactChromePanelShell.useRef)(gesture);
+  let isInlineStart = side === "inline-start",
+    gestureRef = (0, reactChromePanelShell.useRef)(gesture);
   gestureRef.current = gesture;
-  let isDisabledRef: Dynamic = (0, reactChromePanelShell.useRef)(isDisabled);
+  let isDisabledRef = (0, reactChromePanelShell.useRef)(isDisabled);
   isDisabledRef.current = isDisabled;
-  let [isGripActive, setIsGripActive]: Dynamic = (0, reactChromePanelShell.useState)(
+  let [isGripActive, setIsGripActive] = (0, reactChromePanelShell.useState)(
       false,
     ),
-    [isFocused, setIsFocused]: Dynamic = (0, reactChromePanelShell.useState)(
+    [isFocused, setIsFocused] = (0, reactChromePanelShell.useState)(
       false,
     ),
-    [isTooltipDismissed, setIsTooltipDismissed]: Dynamic = (0, reactChromePanelShell.useState)(
+    [isTooltipDismissed, setIsTooltipDismissed] = (0, reactChromePanelShell.useState)(
       false,
     ),
-    tipId: Dynamic = (0, reactChromePanelShell.useId)(),
-    activeSourceRef: Dynamic = (0, reactChromePanelShell.useRef)(null),
-    cancelGestureRef: Dynamic = (0, reactChromePanelShell.useRef)(null);
+    tipId = (0, reactChromePanelShell.useId)(),
+    activeSourceRef: { current: string | null } = (0, reactChromePanelShell.useRef)(null),
+    cancelGestureRef: { current: ((committed?: boolean) => void) | null } = (0, reactChromePanelShell.useRef)(null);
   (0, reactChromePanelShell.useEffect)(
-    (): Dynamic => (): Dynamic => cancelGestureRef.current?.(true),
+    () => (): void => cancelGestureRef.current?.(true),
     [],
   );
-  let recentResizeEndsRef: Dynamic = (0, reactChromePanelShell.useRef)([
+  let recentResizeEndsRef: { current: (boolean | undefined)[] } = (0, reactChromePanelShell.useRef)([
       false,
       false,
     ]),
-    resizeGesture: Dynamic = (0, reactChromePanelShell.useMemo)(
-      (): Dynamic => ({
-        onResizeStart: (source: Dynamic = "keys"): Dynamic => {
+    resizeGesture: PanelResizeGesture = (0, reactChromePanelShell.useMemo)(
+      (): PanelResizeGesture => ({
+        onResizeStart: (source = "keys") => {
           isDisabledRef.current ||
             (activeSourceRef.current === source &&
               (cancelGestureRef.current
@@ -111,15 +138,15 @@ function PanelResizeGrip({
               setIsGripActive(true),
               gestureRef.current.onResizeStart(source)));
         },
-        onResize: (delta?: Dynamic, source: Dynamic = "keys"): Dynamic => {
+        onResize: (delta: number, source = "keys") => {
           activeSourceRef.current === source &&
             gestureRef.current.onResize(delta, source);
         },
         onResizeEnd: (
-          committed?: Dynamic,
-          source: Dynamic = "keys",
-          endContext?: Dynamic,
-        ): Dynamic => {
+          committed?: boolean,
+          source = "keys",
+          endContext?: PointerEvent,
+        ) => {
           activeSourceRef.current === source &&
             ((activeSourceRef.current = null),
             (cancelGestureRef.current = null),
@@ -131,8 +158,8 @@ function PanelResizeGrip({
       }),
       [],
     ),
-    startPointerResize: Dynamic = (event?: Dynamic, pointerMode?: Dynamic): Dynamic => {
-      let pointerSource: Dynamic = "pointer:" + event.pointerId;
+    startPointerResize = (event: React.PointerEvent<HTMLElement>, pointerMode?: string): void => {
+      let pointerSource = "pointer:" + event.pointerId;
       if (
         isDisabledRef.current ||
         (activeSourceRef.current !== null && activeSourceRef.current !== pointerSource)
@@ -143,7 +170,7 @@ function PanelResizeGrip({
           event.preventDefault();
         return;
       }
-      let cancelResize: Dynamic = startPanelResizeGesture(
+      let cancelResize = startPanelResizeGesture(
         event,
         isInlineStart ? "x" : "y",
         resizeGesture,
@@ -151,15 +178,15 @@ function PanelResizeGrip({
       );
       activeSourceRef.current === pointerSource && (cancelGestureRef.current = cancelResize);
     },
-    runKeyAction: Dynamic = (action?: Dynamic): Dynamic => {
+    runKeyAction = (action?: () => void): void => {
       !isDisabled && activeSourceRef.current === null && action?.();
     },
-    disabledTip: Dynamic = isDisabled ? unavailableTip : undefined;
-  (0, reactChromePanelShell.useEffect)((): Dynamic => {
+    disabledTip = isDisabled ? unavailableTip : undefined;
+  (0, reactChromePanelShell.useEffect)(() => {
     isDisabled || setIsTooltipDismissed(false);
   }, [isDisabled]);
-  let isTooltipOpen: Dynamic = disabledTip !== undefined && isFocused && !isTooltipDismissed,
-    gripElement: Dynamic = (
+  let isTooltipOpen = disabledTip !== undefined && isFocused && !isTooltipDismissed,
+    gripElement = (
       <ComponentsSelectionPointsComponent
         side={side}
         aria-label={label}
@@ -173,16 +200,16 @@ function PanelResizeGrip({
         onResizeStart={resizeGesture.onResizeStart}
         onResize={resizeGesture.onResize}
         onResizeEnd={resizeGesture.onResizeEnd}
-        onPointerDown={(event?: Dynamic): Dynamic => startPointerResize(event, "all")}
-        onFocus={(): Dynamic => {
+        onPointerDown={(event: React.PointerEvent<HTMLElement>): void => startPointerResize(event, "all")}
+        onFocus={() => {
           setIsFocused(true);
           setIsTooltipDismissed(false);
         }}
-        onBlur={(): Dynamic => setIsFocused(false)}
-        onDoubleClick={(): Dynamic => {
+        onBlur={(): void => setIsFocused(false)}
+        onDoubleClick={() => {
           !recentResizeEndsRef.current[0] && !recentResizeEndsRef.current[1] && runKeyAction(onReset);
         }}
-        onKeyDown={(event?: Dynamic): Dynamic => {
+        onKeyDown={(event: React.KeyboardEvent<Element>) => {
           if (
             event.metaKey ||
             event.ctrlKey ||
@@ -191,7 +218,7 @@ function PanelResizeGrip({
             (event.key !== "Home" && event.key !== "End")
           )
             return;
-          let keyAction: Dynamic = isDisabled
+          let keyAction = isDisabled
             ? undefined
             : event.key === "Home"
               ? onHome
@@ -216,7 +243,7 @@ function PanelResizeGrip({
     <jsxForPanelResizeGrip.Fragment>
       {isDisabled ? (null) : (<div
           data-kit={name + "-grab"}
-          onPointerDown={(event?: Dynamic): Dynamic =>
+          onPointerDown={(event: React.PointerEvent<HTMLElement>): void =>
             startPointerResize(event, isInlineStart ? "all" : "touch")
           }
           aria-hidden={"true"}
@@ -239,7 +266,7 @@ function PanelResizeGrip({
         content={disabledTip ?? ""}
         side={isInlineStart ? "left" : "top"}
         open={isTooltipOpen}
-        onOpenChange={(isOpen?: Dynamic): Dynamic => {
+        onOpenChange={(isOpen: boolean) => {
           !isOpen && isTooltipOpen && setIsTooltipDismissed(true);
         }}
       >
@@ -271,6 +298,7 @@ export {
   PanelWidthGrip,
   reactChromeResizeGrip,
 };
+// 保留 install（spec 例外 ① 懒加载：经 load_react_jsx_runtime、load_react 取得 React 运行时命名空间，须在启动注入 React 后执行）
 export function installEditorChromeResizeGrip(): () => void {
   return () => {
     jsxChromeResizeGrip = toModuleNamespace(

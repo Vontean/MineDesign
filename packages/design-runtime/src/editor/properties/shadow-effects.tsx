@@ -376,6 +376,7 @@ export {
   ShadowEffectRow,
   useEffectPopover,
 };
+// 保留 install（spec 例外 ② 跨模块读取：读取其他模块的 PropertiesStyleBagItems、styleRangeFieldValue）
 export function installEditorPropertiesShadowEffects(): () => void {
   return () => {
     PropertiesShadowEffectsFromEntriesValue = Object.fromEntries(

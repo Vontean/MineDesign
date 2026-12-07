@@ -1,13 +1,18 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { getStyleProperty } from "../css/declarations";
 import { HtmlTagNormalizationSubscribers } from "../html/tag-normalization";
 import { SelectionActionsHelmetScHelmetPattern } from "../selection/actions";
 
-function parseAuthoredInsets(styleText?: Dynamic): Dynamic {
-  let state: Dynamic = {
+/** 元素按 inset / margin 简写解析出的四边值。 */
+interface AuthoredInsets {
+  inset: Record<BoxSide, string>;
+  margin: Record<BoxSide, string>;
+}
+
+type BoxSide = "top" | "right" | "bottom" | "left";
+
+function parseAuthoredInsets(styleText: string): AuthoredInsets {
+  let state: AuthoredInsets = {
     inset: {
       top: "auto",
       right: "auto",
@@ -21,11 +26,11 @@ function parseAuthoredInsets(styleText?: Dynamic): Dynamic {
       left: "0",
     },
   };
-  for (let declaration of styleText.split(";") as Dynamic) {
-    let colonIndex: Dynamic = declaration.indexOf(":"),
-      propertyName: Dynamic =
+  for (let declaration of styleText.split(";")) {
+    let colonIndex = declaration.indexOf(":"),
+      propertyName =
         colonIndex < 0 ? "" : declaration.slice(0, colonIndex).trim().toLowerCase(),
-      valueTokens: Dynamic =
+      valueTokens: string[] =
         colonIndex < 0
           ? []
           : declaration
@@ -34,12 +39,17 @@ function parseAuthoredInsets(styleText?: Dynamic): Dynamic {
               .trim()
               .toLowerCase()
               .split(/\s+/),
-      sideName: Dynamic = /^(?:margin-)?(top|right|bottom|left)$/.exec(
+      // 运行时保证：正则只捕获四个方向名之一，捕获失败时为 undefined。
+      sideName = /^(?:margin-)?(top|right|bottom|left)$/.exec(
         propertyName,
-      )?.[1],
-      axisName: Dynamic = /^(?:inset|margin)-(inline|block)$/.exec(propertyName)?.[1],
-      boxKind: Dynamic =
-        /^(inset|margin)(-inline|-block)?$/.exec(propertyName)?.[1] ??
+      )?.[1] as BoxSide | undefined,
+      axisName = /^(?:inset|margin)-(inline|block)$/.exec(propertyName)?.[1],
+      // 运行时保证：正则只捕获 inset / margin 之一，其余情况按下方前缀判断回退。
+      boxKind: "inset" | "margin" | null =
+        /^(inset|margin)(-inline|-block)?$/.exec(propertyName)?.[1] as
+          | "inset"
+          | "margin"
+          | undefined ??
         (sideName == null
           ? null
           : propertyName.startsWith("margin-")
@@ -69,14 +79,14 @@ function parseAuthoredInsets(styleText?: Dynamic): Dynamic {
   return state;
 }
 function isUnconstrainedAbsoluteElement(
-  element?: Dynamic,
-  allowConstrainedChildren?: Dynamic,
-): Dynamic {
-  let styleText: Dynamic = element.getAttribute("style") ?? "",
-    positionValue: Dynamic = getStyleProperty(styleText, "position").trim();
+  element: Element,
+  allowConstrainedChildren?: boolean,
+): boolean {
+  let styleText: string = element.getAttribute("style") ?? "",
+    positionValue: string = getStyleProperty(styleText, "position").trim();
   if (positionValue !== "absolute" && positionValue !== "fixed") return false;
-  let { inset: insets, margin: margins }: Dynamic = parseAuthoredInsets(styleText),
-    isFullSpanOnSide: Dynamic = (side?: Dynamic): Dynamic =>
+  let { inset: insets, margin: margins }: AuthoredInsets = parseAuthoredInsets(styleText),
+    isFullSpanOnSide = (side: BoxSide): boolean =>
       /^0(px)?$/.test(insets[side]) &&
       /^100(%|vw|vh)$/.test(
         getStyleProperty(
@@ -84,12 +94,12 @@ function isUnconstrainedAbsoluteElement(
           side === "left" ? "width" : "height",
         ).trim(),
       ),
-    isFullBleed: Dynamic = isFullSpanOnSide("left") && isFullSpanOnSide("top"),
-    isConstrainedOnAxis: Dynamic = (startSide?: Dynamic, endSide?: Dynamic): Dynamic =>
+    isFullBleed = isFullSpanOnSide("left") && isFullSpanOnSide("top"),
+    isConstrainedOnAxis = (startSide: BoxSide, endSide: BoxSide): boolean =>
       ((insets[startSide] !== "auto" && insets[endSide] !== "auto") || isFullBleed) &&
       !(margins[startSide] === "auto" && margins[endSide] === "auto"),
-    hasContentChildren: Dynamic = [...element.children].some(
-      (child?: Dynamic): Dynamic =>
+    hasContentChildren = [...element.children].some(
+      (child: Element): boolean =>
         !SelectionActionsHelmetScHelmetPattern.test(child.tagName) &&
         !HtmlTagNormalizationSubscribers.has(
           child.tagName.toLowerCase(),

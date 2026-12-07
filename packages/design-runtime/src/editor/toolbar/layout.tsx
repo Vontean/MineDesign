@@ -1,51 +1,71 @@
 import { useUiLocale } from '../../ui-locale.ts';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type * as React from "react";
+import type { Density } from "@minedesign/cds/contracts/ui";
 import { reactCanvasMeasurements } from "../../canvas/measurements";
 import { load_react_jsx_runtime } from "../../dependencies";
 import { reactToolbarPrimitives, ToolbarPrimitivesLabel, ToolbarPrimitivesMediaQuery } from "./primitives";
 import { toModuleNamespace } from "../../module-helpers";
 
-var jsxToolbarLayout: Dynamic;
-var ToolbarLayoutLimit: Dynamic;
-var ToolbarLayoutConstant: Dynamic;
-var touchPinWidthThreshold: Dynamic;
-var ToolbarLayoutLabel: Dynamic;
-var visibleToolbarContentSelector: Dynamic;
-var ToolbarLayoutPresentationNoneGroupSet: Dynamic;
-var ToolbarLayoutMatches: Dynamic;
-var ToolbarLayoutHasAttribute: Dynamic;
-var minYieldContentWidth: Dynamic;
-function useToolbarMediaQuery(query?: Dynamic): Dynamic {
-  let value: Dynamic = (0, reactToolbarPrimitives.useCallback)(
-    (listener?: Dynamic): Dynamic => {
-      if (typeof matchMedia != "function") return (): Dynamic => {};
-      let mediaQuery: Dynamic = matchMedia(query);
+var jsxToolbarLayout: typeof import("react/jsx-runtime") & { default: typeof import("react/jsx-runtime") };
+
+/** 工具栏可见性判断的选项。 */
+interface ToolbarVisibilityOptions {
+  skip?: (element: Element) => boolean;
+  pinFixed?: boolean;
+}
+const ToolbarLayoutLimit = 1e3;
+const ToolbarLayoutConstant = 896;
+const touchPinWidthThreshold = 1072;
+const ToolbarLayoutLabel = "[hidden], [aria-hidden='true'], [data-quiet], [data-tb-paddle], [data-tb-fade], .tb-divider";
+const visibleToolbarContentSelector = "button, input, select, textarea, a[href], img, svg, video, canvas, [data-cds]:not([data-cds='Surface']), [data-tb-status], [data-tb-shows]";
+const ToolbarLayoutPresentationNoneGroupSet = new Set([
+  "presentation",
+  "none",
+  "group",
+  "toolbar",
+  "separator",
+  "region",
+]);
+const ToolbarLayoutMatches = (element: Element): boolean =>
+  element.matches(".tb-sync-dot, [data-tb-save]");
+const ToolbarLayoutHasAttribute = (
+  element: Element,
+  attributeName: string,
+  enabled: boolean,
+): void => {
+  enabled !== element.hasAttribute(attributeName) &&
+    element.toggleAttribute(attributeName, enabled);
+};
+const minYieldContentWidth = 48;
+function useToolbarMediaQuery(query: string): boolean {
+  let value = (0, reactToolbarPrimitives.useCallback)(
+    (listener: (event: MediaQueryListEvent) => void): (() => void) => {
+      if (typeof matchMedia != "function") return (): void => {};
+      let mediaQuery = matchMedia(query);
       mediaQuery.addEventListener("change", listener);
-      return (): Dynamic => mediaQuery.removeEventListener("change", listener);
+      return (): void => mediaQuery.removeEventListener("change", listener);
     },
     [query],
   );
   return (0, reactToolbarPrimitives.useSyncExternalStore)(
     value,
-    (): Dynamic =>
+    () =>
       typeof matchMedia == "function" && matchMedia(query).matches,
-    (): Dynamic => false,
+    () => false,
   );
 }
-function useTouchToolbar(): Dynamic {
+function useTouchToolbar() {
   return useToolbarMediaQuery(ToolbarPrimitivesMediaQuery);
 }
-function usePhoneCanvas(): Dynamic {
+function usePhoneCanvas() {
   return useToolbarMediaQuery(ToolbarPrimitivesLabel);
 }
 function hasVisibleToolbarContent(
-  element?: Dynamic,
-  visibilityOptions: Dynamic = {},
-): Dynamic {
-  let attribute: Dynamic = element.getAttribute("role");
+  element: Element,
+  visibilityOptions: ToolbarVisibilityOptions = {},
+): boolean {
+  let attribute = element.getAttribute("role");
   if (
     visibilityOptions.skip?.(element) ||
     (visibilityOptions.pinFixed && element.classList.contains("tb-pin-scroll"))
@@ -61,20 +81,21 @@ function hasVisibleToolbarContent(
       !ToolbarLayoutPresentationNoneGroupSet.has(attribute))
   )
     return true;
-  for (let value of element.childNodes as Dynamic)
+  for (let value of element.childNodes as NodeListOf<ChildNode>)
     if (
       (value.nodeType === 3 && value.textContent?.trim()) ||
-      (value.nodeType === 1 && hasVisibleToolbarContent(value, visibilityOptions))
+      // 运行时保证：nodeType === 1 即元素节点。
+      (value.nodeType === 1 && hasVisibleToolbarContent(value as Element, visibilityOptions))
     )
       return true;
   return false;
 }
 function visibleToolbarSeatCount(
-  element?: Dynamic,
-  visibilityOptions?: Dynamic,
-): Dynamic {
-  let index: Dynamic = 0;
-  for (let value of element.children as Dynamic)
+  element: Element,
+  visibilityOptions?: ToolbarVisibilityOptions,
+): number {
+  let index = 0;
+  for (let value of element.children)
     index += value.matches("[data-tb-seat], .contents")
       ? visibleToolbarSeatCount(value, visibilityOptions)
       : hasVisibleToolbarContent(value, visibilityOptions)
@@ -82,19 +103,19 @@ function visibleToolbarSeatCount(
         : 0;
   return index;
 }
-function updateToolbarEmptySlots(element: Element): Dynamic {
-  let state: Dynamic = {
+function updateToolbarEmptySlots(element: Element) {
+  let state = {
     pinFixed: element.hasAttribute("data-pin-fixed"),
   };
   for (let value of element.querySelectorAll(
     ".tb-slot, .tb-tail, .tb-publish",
-  ) as Dynamic)
+  ))
     ToolbarLayoutHasAttribute(
       value,
       "data-tb-empty",
       !hasVisibleToolbarContent(value, state),
     );
-  for (let value of element.querySelectorAll(".tb-tail") as Dynamic)
+  for (let value of element.querySelectorAll(".tb-tail"))
     ToolbarLayoutHasAttribute(
       value,
       "data-tb-only-dot",
@@ -103,64 +124,64 @@ function updateToolbarEmptySlots(element: Element): Dynamic {
         skip: ToolbarLayoutMatches,
       }),
     );
-  for (let value of element.querySelectorAll(".tb-publish") as Dynamic)
+  for (let value of element.querySelectorAll(".tb-publish"))
     ToolbarLayoutHasAttribute(
       value,
       "data-tb-has-save",
       [...value.querySelectorAll("[data-tb-save]")].some(
-        (childElement?: Dynamic): Dynamic => hasVisibleToolbarContent(childElement, state),
+        (childElement: Element): boolean => hasVisibleToolbarContent(childElement, state),
       ),
     );
-  for (let value of element.querySelectorAll(".tb-card") as Dynamic)
+  for (let value of element.querySelectorAll(".tb-card"))
     ToolbarLayoutHasAttribute(
       value,
       "data-tb-empty",
       !hasVisibleToolbarContent(value, state),
     );
-  let startCard: Dynamic = element.querySelector(".tb-card-start");
+  let startCard = element.querySelector(".tb-card-start");
   if (startCard) {
-    let index: Dynamic = 0;
+    let index = 0;
     for (let value of startCard.querySelectorAll(
       ".tb-scroll > .tb-slot",
-    ) as Dynamic)
+    ))
       index += visibleToolbarSeatCount(value, state);
     ToolbarLayoutHasAttribute(startCard, "data-tb-floor", index >= 3);
   }
 }
-function updateToolbarPinnedWords(element: Element): Dynamic {
-  let scrollContainer: Dynamic = element.querySelector(".tb-scroll");
+function updateToolbarPinnedWords(element: Element) {
+  let scrollContainer = element.querySelector(".tb-scroll");
   if (!scrollContainer) return;
   if (!scrollContainer.querySelector(".tb-lock-words"))
     return scrollContainer.removeAttribute("data-tb-lock-words");
   if (scrollContainer.scrollLeft > 1 && !scrollContainer.hasAttribute("data-tb-lock-words"))
     return;
-  let yieldContainer: Dynamic = scrollContainer.querySelector(".tb-yields"),
-    value: Dynamic = yieldContainer ? "yield" : "";
+  let yieldContainer = scrollContainer.querySelector(".tb-yields"),
+    value = yieldContainer ? "yield" : "";
   scrollContainer.getAttribute("data-tb-lock-words") !== value &&
     scrollContainer.setAttribute("data-tb-lock-words", value);
-  let hasOverflow: Dynamic =
+  let hasOverflow =
     yieldContainer != null &&
     yieldContainer.clientWidth < minYieldContentWidth &&
     yieldContainer.scrollWidth > yieldContainer.clientWidth;
   (scrollContainer.scrollWidth > scrollContainer.clientWidth + 1 || hasOverflow) &&
     scrollContainer.removeAttribute("data-tb-lock-words");
 }
-function toolbarDensity(density: Dynamic = "compact"): Dynamic {
+function toolbarDensity(density: Density = "compact"): Density {
   return useTouchToolbar() ? "comfortable" : density;
 }
-function useToolbarOverlaySize(): Dynamic {
-  let [value, setOverlayHeight]: Dynamic = (0,
+function useToolbarOverlaySize(): [number, React.Dispatch<React.SetStateAction<HTMLElement | null>>, number] {
+  let [value, setOverlayHeight]: [number, React.Dispatch<React.SetStateAction<number>>] = (0,
     reactCanvasMeasurements.useState)(0),
-    [isOverlayVisible, setOverlayVisible]: Dynamic = (0, reactCanvasMeasurements.useState)(
+    [isOverlayVisible, setOverlayVisible]: [number, React.Dispatch<React.SetStateAction<number>>] = (0, reactCanvasMeasurements.useState)(
       0,
     ),
-    [toolbarRoot, setToolbarRoot]: Dynamic = (0, reactCanvasMeasurements.useState)(
+    [toolbarRoot, setToolbarRoot]: [HTMLElement | null, React.Dispatch<React.SetStateAction<HTMLElement | null>>] = (0, reactCanvasMeasurements.useState)<HTMLElement | null>(
       null,
     );
-  (0, reactCanvasMeasurements.useLayoutEffect)((): Dynamic => {
-    let overlayRoot: Dynamic = null;
+  (0, reactCanvasMeasurements.useLayoutEffect)(() => {
+    let overlayRoot = null;
     for (
-      let parentElement: Dynamic = toolbarRoot?.parentElement;
+      let parentElement = toolbarRoot?.parentElement;
       parentElement && !overlayRoot;
       parentElement = parentElement.parentElement
     )
@@ -170,25 +191,25 @@ function useToolbarOverlaySize(): Dynamic {
       setOverlayVisible(0);
       return;
     }
-    let overlayElement: Dynamic = overlayRoot,
-      callback: Dynamic = (): Dynamic => {
+    let overlayElement = overlayRoot,
+      callback = () => {
         if (!overlayElement.hasAttribute("data-tb-overlay")) {
           setOverlayHeight(0);
           setOverlayVisible(0);
           return;
         }
-        let bounds: Dynamic = overlayElement.getBoundingClientRect();
+        let bounds = overlayElement.getBoundingClientRect();
         setOverlayHeight(
           Math.max(
             0,
             Math.round(bounds.bottom - toolbarRoot.getBoundingClientRect().top),
           ),
         );
-        let cards: Dynamic = [...overlayElement.querySelectorAll(".tb-card")]
-          .map((card?: Dynamic): Dynamic => card.getBoundingClientRect())
-          .filter((card?: Dynamic): Dynamic => card.width > 0)
+        let cards: number[] = [...overlayElement.querySelectorAll(".tb-card")]
+          .map((card: Element): DOMRect => card.getBoundingClientRect())
+          .filter((card: DOMRect): boolean => card.width > 0)
           .flatMap(
-            (rect?: Dynamic): Dynamic => [
+            (rect: DOMRect): number[] => [
               rect.left - bounds.left,
               bounds.right - rect.right,
             ],
@@ -200,7 +221,7 @@ function useToolbarOverlaySize(): Dynamic {
         );
       };
     callback();
-    let resizeObserver: Dynamic =
+    let resizeObserver =
       typeof MutationObserver === "undefined"
         ? null
         : new MutationObserver(callback);
@@ -208,26 +229,26 @@ function useToolbarOverlaySize(): Dynamic {
       attributes: true,
       attributeFilter: ["data-tb-overlay"],
     });
-    let mutationObserver: Dynamic =
+    let mutationObserver =
       typeof ResizeObserver === "undefined"
         ? null
         : new ResizeObserver(callback);
     mutationObserver?.observe(overlayElement);
     mutationObserver?.observe(toolbarRoot);
-    return (): Dynamic => {
+    return () => {
       resizeObserver?.disconnect();
       mutationObserver?.disconnect();
     };
   }, [toolbarRoot]);
   return [value, setToolbarRoot, isOverlayVisible];
 }
-function toolbarOverlayHeight(element: Element): Dynamic {
+function toolbarOverlayHeight(element: Element) {
   return (
     parseFloat(getComputedStyle(element).getPropertyValue("--tb-overlay-h")) ||
     0
   );
 }
-function ToolbarDivider(): Dynamic {
+function ToolbarDivider(): React.JSX.Element {
   useUiLocale();
   return (
     <span
@@ -261,37 +282,12 @@ export {
   useTouchToolbar,
   visibleToolbarSeatCount,
 };
+// 保留 install（spec 例外 ① 懒加载：经 load_react_jsx_runtime 取得 React 运行时命名空间，须在启动注入 React 后执行）
 export function installEditorToolbarLayout(): () => void {
   return () => {
     jsxToolbarLayout = toModuleNamespace(
       load_react_jsx_runtime(),
       1,
     );
-    ToolbarLayoutLimit = 1e3;
-    ToolbarLayoutConstant = 896;
-    touchPinWidthThreshold = 1072;
-    ToolbarLayoutLabel =
-      "[hidden], [aria-hidden='true'], [data-quiet], [data-tb-paddle], [data-tb-fade], .tb-divider";
-    visibleToolbarContentSelector =
-      "button, input, select, textarea, a[href], img, svg, video, canvas, [data-cds]:not([data-cds='Surface']), [data-tb-status], [data-tb-shows]";
-    ToolbarLayoutPresentationNoneGroupSet = new Set([
-      "presentation",
-      "none",
-      "group",
-      "toolbar",
-      "separator",
-      "region",
-    ]);
-    ToolbarLayoutMatches = (element: Element): Dynamic =>
-      element.matches(".tb-sync-dot, [data-tb-save]");
-    ToolbarLayoutHasAttribute = (
-      element?: Dynamic,
-      attributeName?: Dynamic,
-      enabled?: Dynamic,
-    ): Dynamic => {
-      enabled !== element.hasAttribute(attributeName) &&
-        element.toggleAttribute(attributeName, enabled);
-    };
-    minYieldContentWidth = 48;
   };
 }

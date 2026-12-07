@@ -1,16 +1,31 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { getEditorEventRuntime } from "../events/runtime";
 
-var ModelFileEchoesCache: Dynamic;
-var ModelFileEchoesConstant: Dynamic;
-var ModelFileEchoesRegistry: Dynamic;
-var expectedChangesByProject: Dynamic;
-var ModelFileEchoesResolvedValue: Dynamic;
-var landedChangesByProject: Dynamic;
-function normalizeSmartPunctuation(text: string): Dynamic {
+/** 文件变更事件里本模块读取的字段。 */
+interface FilesChangedEvent {
+  projectPath?: string;
+  source?: string;
+}
+
+/** 刚写过文件的回响记录。 */
+interface FileEcho {
+  n: number;
+  expires: number;
+}
+
+/** 一次预期中的文件变更。 */
+interface ExpectedChange {
+  t: number;
+  landed: boolean;
+}
+
+const ModelFileEchoesCache: Map<string | undefined, FileEcho> = new Map();
+const ModelFileEchoesConstant = 5e3;
+const ModelFileEchoesRegistry: { hot?: { dispose(unsubscribe: () => void): void } } = {};
+const expectedChangesByProject: Map<string | undefined, Map<string, ExpectedChange>> = new Map();
+const ModelFileEchoesResolvedValue = 10 * 6e4;
+const landedChangesByProject: Map<string | undefined, Map<string, number>> = new Map();
+function normalizeSmartPunctuation(text: string) {
   return text
     .replace(/[\u2018\u2019\u201A\u201B\u2039\u203A]/g, "'")
     .replace(/[\u201C\u201D\u201E\u201F\u00AB\u00BB]/g, '"')
@@ -23,9 +38,9 @@ function normalizeSmartPunctuation(text: string): Dynamic {
     )
     .replace(/#/g, "");
 }
-function normalizeProjectFilePath(filePath: string): Dynamic {
-  let segments: Dynamic = [];
-  for (let segment of filePath.split("/") as Dynamic)
+function normalizeProjectFilePath(filePath: string) {
+  let segments: string[] = [];
+  for (let segment of filePath.split("/"))
     if (!(segment === "" || segment === ".")) {
       if (segment === "..") {
         segments.pop();
@@ -33,25 +48,25 @@ function normalizeProjectFilePath(filePath: string): Dynamic {
       }
       segments.push(segment);
     }
-  let fileName: Dynamic = segments.pop();
+  let fileName = segments.pop();
   return fileName === undefined
     ? ""
     : [...segments, normalizeSmartPunctuation(fileName)].join("/");
 }
-function expectLocalFileEcho(filePath?: string, count: Dynamic = 1): Dynamic {
-  let now: Dynamic = Date.now(),
-    entry: Dynamic = ModelFileEchoesCache.get(filePath),
-    pendingCount: Dynamic = entry && entry.expires > now ? entry.n : 0;
+function expectLocalFileEcho(filePath?: string, count = 1) {
+  let now = Date.now(),
+    entry = ModelFileEchoesCache.get(filePath),
+    pendingCount = entry && entry.expires > now ? entry.n : 0;
   ModelFileEchoesCache.set(filePath, {
     n: pendingCount + count,
     expires: now + ModelFileEchoesConstant,
   });
 }
-function consumeLocalFileEcho(filePath: string): Dynamic {
-  let entry: Dynamic = ModelFileEchoesCache.get(filePath);
+function consumeLocalFileEcho(filePath: string) {
+  let entry = ModelFileEchoesCache.get(filePath);
   entry && (entry.n--, entry.n <= 0 && ModelFileEchoesCache.delete(filePath));
 }
-function normalizeEchoPath(path: string): Dynamic {
+function normalizeEchoPath(path: string) {
   return path
     .replace(/^(?:\.\/)+/, "")
     .replace(/\/(?:\.\/)+/g, "/")
@@ -59,44 +74,49 @@ function normalizeEchoPath(path: string): Dynamic {
     .replace(/\/+$/, "");
 }
 function markExpectedFileChange(
-  projectPath?: Dynamic,
-  ...changedPaths: Dynamic[]
-): Dynamic {
-  let entry: Dynamic = expectedChangesByProject.get(projectPath);
+  projectPath?: string,
+  ...changedPaths: string[]
+) {
+  let entry = expectedChangesByProject.get(projectPath);
   entry || ((entry = new Map()), expectedChangesByProject.set(projectPath, entry));
-  let now: Dynamic = Date.now(),
-    recordExpectedChange: Dynamic = (changedPath?: Dynamic): Dynamic =>
-      entry.set(changedPath, {
+  // 右侧赋值后 entry 一定有值。
+  let now = Date.now(),
+    recordExpectedChange = (changedPath: string): Map<string, ExpectedChange> =>
+// 保持原实现：上面的检查/调用约定保证非空，缺失时与原来一样抛错。
+      entry!.set(changedPath, {
         t: now,
-        landed: entry.get(changedPath)?.landed ?? false,
+// 保持原实现：上面的检查/调用约定保证非空，缺失时与原来一样抛错。
+        landed: entry!.get(changedPath)?.landed ?? false,
       });
   changedPaths.length === 0 && recordExpectedChange("");
-  for (let changedPath of changedPaths as Dynamic) changedPath && recordExpectedChange(changedPath);
+  for (let changedPath of changedPaths) changedPath && recordExpectedChange(changedPath);
 }
 function markLandedFileChange(
-  projectPath?: Dynamic,
-  ...landedPaths: Dynamic[]
-): Dynamic {
+  projectPath?: string,
+  ...landedPaths: string[]
+) {
   if (!landedPaths.some(Boolean)) return;
-  let entry: Dynamic = landedChangesByProject.get(projectPath);
+  let entry = landedChangesByProject.get(projectPath);
   entry || ((entry = new Map()), landedChangesByProject.set(projectPath, entry));
-  let now: Dynamic = Date.now(),
-    expectedEntries: Dynamic = expectedChangesByProject.get(projectPath);
-  for (let landedPath of landedPaths as Dynamic) {
+  // 上面的赋值保证 entry 存在。
+  let now = Date.now(),
+    expectedEntries = expectedChangesByProject.get(projectPath);
+  for (let landedPath of landedPaths) {
     if (!landedPath) continue;
-    let expectedChange: Dynamic = expectedEntries?.get(landedPath);
+    let expectedChange = expectedEntries?.get(landedPath);
     expectedChange && (expectedChange.landed = true);
-    entry.set(normalizeEchoPath(landedPath), now);
+    // 上面的赋值保证 entry 存在。
+    entry!.set(normalizeEchoPath(landedPath), now);
   }
 }
 function markLocalFileChange(
-  projectPath?: Dynamic,
-  ...changedPaths: Dynamic[]
-): Dynamic {
+  projectPath?: string,
+  ...changedPaths: string[]
+) {
   markExpectedFileChange(projectPath, ...changedPaths);
   markLandedFileChange(projectPath, ...changedPaths);
   if (!changedPaths.some(Boolean)) {
-    let emptyPathChange: Dynamic = expectedChangesByProject.get(projectPath)?.get("");
+    let emptyPathChange = expectedChangesByProject.get(projectPath)?.get("");
     emptyPathChange && (emptyPathChange.landed = true);
   }
 }
@@ -116,20 +136,15 @@ export {
   normalizeProjectFilePath,
   normalizeSmartPunctuation,
 };
+// 保留 install（spec 例外 ③ 跨模块调用：调用其他模块的 getEditorEventRuntime）
 export function installEditorModelFileEchoes(): () => void {
   return () => {
-    ModelFileEchoesCache = new Map();
-    ModelFileEchoesConstant = 5e3;
-    ModelFileEchoesRegistry = {};
-    expectedChangesByProject = new Map();
-    ModelFileEchoesResolvedValue = 10 * 6e4;
-    landedChangesByProject = new Map();
     {
-      let unsubscribe: Dynamic = getEditorEventRuntime().onOmEvent(
+      let unsubscribe: () => void = getEditorEventRuntime().onOmEvent(
         "files-changed",
-        (event?: Dynamic): Dynamic => {
-          let payload: Dynamic = event,
-            projectPath: Dynamic = payload?.projectPath;
+        (event?: FilesChangedEvent) => {
+          let payload = event,
+            projectPath = payload?.projectPath;
           projectPath &&
             (payload?.source === "fanout" || payload?.source === "user-import") &&
             markLocalFileChange(projectPath);

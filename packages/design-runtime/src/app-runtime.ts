@@ -1,4 +1,3 @@
-import { installModuleHelpers } from "./module-helpers";
 import { installPlatformTheme } from "./platform/theme";
 import { installPlatformCdsIsland } from "./platform/cds-island";
 import { installEditorAttributeValidation } from "./editor/attribute-validation";
@@ -12,11 +11,6 @@ import { installEditorChromeFocus } from "./editor/chrome/focus";
 import { installEditorChromePopover } from "./editor/chrome/popover";
 import { installEditorChromeToast } from "./editor/chrome/toast";
 import { installPlatformPublish } from "./platform/publish";
-import { installPlatformDocumentTheme } from "./platform/document-theme";
-import { installPlatformDocumentCompilation } from "./platform/document-compilation";
-import { installPlatformImageUpload } from "./platform/image-upload";
-import { installPlatformBlobCache } from "./platform/blob-cache";
-import { installPlatformEditCount } from "./platform/edit-count";
 import { installPlatformSha256 } from "./platform/sha256";
 import { installPlatformFileContent } from "./platform/file-content";
 import { installPlatformRateLimiter } from "./platform/rate-limiter";
@@ -24,79 +18,47 @@ import { installEditorAccessibilityAnnouncer } from "./editor/accessibility/anno
 import { installEditorColorContrastCopy } from "./editor/color/contrast-copy";
 import { installEditorColorContrastUi } from "./editor/color/contrast-ui";
 import { installEditorColorPickerPrimitives } from "./editor/color/picker-primitives";
-import { installEditorInspectorComputedData } from "./editor/inspector/computed-data";
 import { installEditorTypographyCensusStore } from "./editor/typography/census-store";
-import { installCanvasViewportMemory } from "./canvas/viewport-memory";
 import { installPlatformHealthAndAnalytics } from "./platform/health-and-analytics";
 import { installExportPdfTextEncoding } from "./export/pdf/text-encoding";
-import { installPlatformDocumentValues } from "./platform/document-values";
-import { installDesignSystemPaths } from "./design-system/paths";
 import { installDesignSystemPublishedFiles } from "./design-system/published-files";
 import { installPlatformExternalFiles } from "./platform/external-files";
 import { installDesignSystemTypeDeclarations } from "./design-system/type-declarations";
 import { installDesignSystemStore } from "./design-system/store";
 import { installPlatformDesignSource } from "./platform/design-source";
 import { installEditorChromePendingToasts } from "./editor/chrome/pending-toasts";
-import { installPlatformMigrationState } from "./platform/migration-state";
 import { installPlatformMigrationInput } from "./platform/migration-input";
 import { installPlatformDesignDocumentAdapter } from "./platform/design-document-adapter";
-import { installPlatformIdleScheduler } from "./platform/idle-scheduler";
 import { installEditorChromeSaveStatus } from "./editor/chrome/save-status";
-import { installPlatformSaveEvents } from "./platform/save-events";
 import { installCollaborationPeerCursors } from "./collaboration/peer-cursors";
 import { installCollaborationPeerSelections } from "./collaboration/peer-selections";
-import { installEditorHtmlTagNormalization } from "./editor/html/tag-normalization";
-import { installEditorTypographyFontCatalog } from "./fonts/font-catalog";
-import { installEditorCssValues } from "./editor/css/values";
-import { installEditorCssShorthand } from "./editor/css/shorthand";
 import { installEditorInspectorPropertySchema } from "./editor/inspector/property-schema";
-import { installEditorSvgArrows } from "./editor/svg/arrows";
 import { installEditorHtmlAuthoring } from "./editor/html/authoring";
-import { installEditorModelDomText } from "./editor/model/dom-text";
-import { installEditorModelLabels } from "./editor/model/labels";
 import { installEditorTypographyFontVariants } from "./editor/typography/font-variants";
 import { installEditorInspectorStyleMetadata } from "./editor/inspector/style-metadata";
-import { installEditorInspectorSelection } from "./editor/inspector/selection";
-import { installEditorTypographyCensus } from "./editor/typography/census";
-import { installEditorClipboardHtmlSanitization } from "./editor/clipboard/html-sanitization";
-import { installEditorClipboardLayoutSnapshots } from "./editor/clipboard/layout-snapshots";
 import { installEditorClipboardTemplateFlattening } from "./editor/clipboard/template-flattening";
-import { installEditorCssEditValidation } from "./editor/css/edit-validation";
-import { installEditorPickerHiddenTags } from "./editor/picker/hidden-tags";
-import { installEditorPickerBridge } from "./editor/picker/bridge";
 import { installCanvasViewportStore } from "./canvas/viewport-store";
 import { installCollaborationSelectionPaths } from "./collaboration/selection-paths";
-import { installEditorSessionErrors } from "./editor/session/errors";
-import { installPlatformFeatureFlags } from "./platform/feature-flags";
 import { installEditorClipboardNative } from "./editor/clipboard/native";
-import { installEditorClipboardState } from "./editor/clipboard/state";
 import { installEditorLinksNavigation } from "./editor/links/navigation";
 import { installEditorNotesInlineMarkdown } from "./editor/notes/inline-markdown";
 import { installEditorNotesBlocks } from "./editor/notes/blocks";
-import { installEditorStyleSchemaNodeTypes } from "./editor/style-schema/node-types";
 import { installEditorStyleSchemaValues } from "./editor/style-schema/values";
 import { installEditorStyleSchemaValidation } from "./editor/style-schema/validation";
 import { installEditorStyleSchemaColorAndFont } from "./editor/style-schema/color-and-font";
 import { installEditorStyleSchemaShadow } from "./editor/style-schema/shadow";
 import { installEditorStyleSchemaGradient } from "./editor/style-schema/gradient";
 import { installEditorStyleSchemaStructuredValues } from "./editor/style-schema/structured-values";
-import { installEditorClipboardImageValidation } from "./editor/clipboard/image-validation";
 import { installEditorClipboardArtboards } from "./editor/clipboard/artboards";
-import { installEditorClipboardAnnotations } from "./editor/clipboard/annotations";
-import { installEditorClipboardFileTransfer } from "./editor/clipboard/file-transfer";
 import { installExportDeliveryUi } from "./export/delivery-ui";
 import { installEditorClipboardTrustDialog } from "./editor/clipboard/trust-dialog";
 import { installEditorKeyboardEditActions } from "./editor/keyboard/edit-actions";
 import { installEditorChromeScrollbar } from "./editor/chrome/scrollbar";
-import { installEditorChromeToolIcons } from "./editor/chrome/tool-icons";
 import { installEditorKeyboardFind } from "./editor/keyboard/find";
-import { installEditorKeyboardPaste } from "./editor/keyboard/paste";
 import { installEditorOutlineGlyphs } from "./editor/outline/glyphs";
 import { installEditorOutlineDcOutline } from "./editor/outline/dc-outline";
 import { installEditorOutlineAnnotations } from "./editor/outline/annotations";
 import { installEditorModelFileEchoes } from "./editor/model/file-echoes";
-import { installEditorModelThreeWayMerge } from "./editor/model/three-way-merge";
-import { installEditorModelModelState } from "./editor/model/model-state";
 import { installEditorTextTypingTarget } from "./editor/text/typing-target";
 import { installEditorInsertElementKinds } from "./editor/insert/element-kinds";
 import { installCanvasWorkingLabelAnimation } from "./canvas/working-label-animation";
@@ -104,10 +66,8 @@ import { installPlatformClaudeActivity } from "./platform/claude-activity";
 import { installCanvasWorkingState } from "./canvas/working-state";
 import { installEditorAccessibilityAnnouncements } from "./editor/accessibility/announcements";
 import { installEditorClipboardWorkingFiles } from "./editor/clipboard/working-files";
-import { installEditorClipboardPngCopy } from "./editor/clipboard/png-copy";
 import { installEditorVectorToolState } from "./editor/vector/tool-state";
 import { installCanvasPanZoom } from "./canvas/pan-zoom";
-import { installEditorNotesAutoformat } from "./editor/notes/autoformat";
 import { installEditorNotesLinkEditing } from "./editor/notes/link-editing";
 import { installCanvasNote } from "./canvas/note";
 import { installCanvasMeasurements } from "./canvas/measurements";
@@ -117,18 +77,14 @@ import { installEditorToolbarPrimitives } from "./editor/toolbar/primitives";
 import { installEditorToolbarLayout } from "./editor/toolbar/layout";
 import { installCanvasPendingArtboards } from "./canvas/pending-artboards";
 import { installEditorHooksLatestCallback } from "./editor/hooks/latest-callback";
-import { installEditorVectorPathParsing } from "./editor/vector/path-parsing";
 import { installEditorVectorPathEditor } from "./editor/vector/path-editor";
 import { installEditorMediaVideoPlayback } from "./editor/media/video-playback";
-import { installEditorSvgLayout } from "./editor/svg/layout";
-import { installCanvasImageDecodeScheduler } from "./canvas/image-decode-scheduler";
 import { installCanvasAnnotationShapeStyle } from "./canvas/annotation-shape-style";
 import { installCanvasShape } from "./canvas/shape";
 import { installEditorHooksAlternateCursor } from "./editor/hooks/alternate-cursor";
 import { installEditorHooksElementAndDismissal } from "./editor/hooks/element-and-dismissal";
 import { installEditorCodeScriptLiterals } from "./editor/code/script-literals";
 import { installEditorCodeDesignColorTokens } from "./editor/code/design-color-tokens";
-import { installEditorFeedbackAttachments } from "./editor/feedback/attachments";
 import { installEditorInspectorContextPart2 } from "./editor/inspector/context-part-2";
 import { installEditorPropertiesPrimitives } from "./editor/properties/primitives";
 import { installEditorChromeRoot } from "./editor/chrome/root";
@@ -163,23 +119,18 @@ import { installEditorTypographySpacing } from "./editor/typography/spacing";
 import { installEditorSessionTouchAndHistory } from "./editor/session/touch-and-history";
 import { installEditorInspectorPopoverPosition } from "./editor/inspector/popover-position";
 import { installEditorInspectorColorPick } from "./editor/inspector/color-pick";
-import { installEditorModelSelectionRelocation } from "./editor/model/selection-relocation";
 import { installEditorInspectorEditor } from "./editor/inspector/editor";
 import { installEditorChromeToolSelector } from "./editor/chrome/tool-selector";
 import { installEditorTools } from "./editor/tools";
 import { installCanvasSelectionChrome } from "./canvas/selection-chrome";
 import { installPropertiesQuickPanels } from "./properties/quick-panels";
-import { installAssetsImagePreviews } from "./assets/image-previews";
 import { installEditorPrimaryModifier } from "./editor/primary-modifier";
-import { installCanvasContentSnapshots } from "./canvas/content-snapshots";
 import { installCanvasArtboardFrame } from "./canvas/artboard-frame";
 import { installCanvasLayoutGuides } from "./canvas/layout-guides";
 import { installCanvasSpacePan } from "./canvas/space-pan";
-import { installCanvasKeyboardActivation } from "./canvas/keyboard-activation";
 import { installPropertiesAnnotationQuickActions } from "./properties/annotation-quick-actions";
 import { installExportArtboardMenu } from "./export/artboard-menu";
 import { installCanvasInteractionGeometry } from "./canvas/interaction-geometry";
-import { installCanvasHitTesting } from "./canvas/hit-testing";
 import { installCanvasInteractionLayer } from "./canvas/interaction-layer";
 import { installCanvasChrome } from "./canvas/chrome";
 import { installCanvasCreationPrompt } from "./canvas/creation-prompt";
@@ -191,34 +142,21 @@ import { installCanvasErrorNotices } from "./canvas/error-notices";
 import { installCanvasErrorReporting } from "./canvas/error-reporting";
 import { installFindBar } from "./find/bar";
 import { installFindController } from "./find/controller";
-import { installFindTextRanges } from "./find/text-ranges";
-import { installFindHighlights } from "./find/highlights";
-import { installCanvasPlaceLink } from "./canvas/place-link";
 import { installCanvasDialogs } from "./canvas/dialogs";
 import { installCanvasZoom } from "./canvas/zoom";
 import { installExportPicker } from "./export/picker";
 import { installCanvasEmptyNotice } from "./canvas/empty-notice";
 import { installCanvasKeyboardFocus } from "./canvas/keyboard-focus";
-import { installFindCanvasAdapter } from "./find/canvas-adapter";
 import { installCanvasKeyRouting } from "./canvas/key-routing";
 import { installCanvasKeyboardNavigation } from "./canvas/keyboard-navigation";
 import { installCanvasPhoneVisibility } from "./canvas/phone-visibility";
 import { installAssetsImagePlacement } from "./canvas/image-placement";
 import { installCanvasDesignCanvas } from "./canvas/design-canvas";
 import { installApplicationDesignCover } from "./application/design-cover";
-import { installPlatformDesignMetrics } from "./platform/design-metrics";
-import { installPlatformSyncHealth } from "./platform/sync-health";
-import { installPlatformLiveDocument } from "./platform/live-document";
 import { installApplicationBootstrap } from "./application/bootstrap";
-import { installPlatformIndexState } from "./platform/index-state";
-import { installPlatformBootReader } from "./platform/boot-reader";
-import { installPlatformFilesPublisher } from "./platform/files-publisher";
-import { installPlatformSnapshotDatabase } from "./platform/snapshot-database";
 import { installPlatformDesignFilesPort } from "./platform/design-files-port";
-import { installPlatformDesignIndex } from "./platform/design-index";
 import { installPlatformFilesDesignDocument } from "./platform/files-design-document";
 import { installPlatformDatabaseCodec } from "./platform/database-codec";
-import { installPlatformDatabaseConversion } from "./platform/database-conversion";
 import { installApplicationDesignBootstrap } from "./application/design-bootstrap";
 import { installFastEditSandbox } from "./fast-edit/sandbox";
 import { installFastEditSandboxAdapter } from "./fast-edit/sandbox-adapter";
@@ -246,7 +184,6 @@ export function createDesignRuntime(
   runtimeOptions: { boot?: boolean } = {},
 ): void {
   const initializers = [
-    installModuleHelpers(),
     installCdsTooltipTooltip(),
     installPlatformTheme(),
     installPlatformCdsIsland(),
@@ -261,11 +198,6 @@ export function createDesignRuntime(
     installEditorChromePopover(),
     installEditorChromeToast(),
     installPlatformPublish(),
-    installPlatformDocumentTheme(),
-    installPlatformDocumentCompilation(),
-    installPlatformImageUpload(),
-    installPlatformBlobCache(),
-    installPlatformEditCount(),
     installPlatformSha256(),
     installPlatformFileContent(),
     installPlatformRateLimiter(),
@@ -273,79 +205,47 @@ export function createDesignRuntime(
     installEditorColorContrastCopy(),
     installEditorColorContrastUi(),
     installEditorColorPickerPrimitives(),
-    installEditorInspectorComputedData(),
     installEditorTypographyCensusStore(),
-    installCanvasViewportMemory(),
     installPlatformHealthAndAnalytics(),
     installExportPdfTextEncoding(),
-    installPlatformDocumentValues(),
-    installDesignSystemPaths(),
     installDesignSystemPublishedFiles(),
     installPlatformExternalFiles(),
     installDesignSystemTypeDeclarations(),
     installDesignSystemStore(),
     installPlatformDesignSource(),
     installEditorChromePendingToasts(),
-    installPlatformMigrationState(),
     installPlatformMigrationInput(),
     installPlatformDesignDocumentAdapter(),
-    installPlatformIdleScheduler(),
     installEditorChromeSaveStatus(),
-    installPlatformSaveEvents(),
     installCollaborationPeerCursors(),
     installCollaborationPeerSelections(),
-    installEditorHtmlTagNormalization(),
-    installEditorTypographyFontCatalog(),
-    installEditorCssValues(),
-    installEditorCssShorthand(),
     installEditorInspectorPropertySchema(),
-    installEditorSvgArrows(),
     installEditorHtmlAuthoring(),
-    installEditorModelDomText(),
-    installEditorModelLabels(),
     installEditorTypographyFontVariants(),
     installEditorInspectorStyleMetadata(),
-    installEditorInspectorSelection(),
-    installEditorTypographyCensus(),
-    installEditorClipboardHtmlSanitization(),
-    installEditorClipboardLayoutSnapshots(),
     installEditorClipboardTemplateFlattening(),
-    installEditorCssEditValidation(),
-    installEditorPickerHiddenTags(),
-    installEditorPickerBridge(),
     installCanvasViewportStore(),
     installCollaborationSelectionPaths(),
-    installEditorSessionErrors(),
-    installPlatformFeatureFlags(),
     installEditorClipboardNative(),
-    installEditorClipboardState(),
     installEditorLinksNavigation(),
     installEditorNotesInlineMarkdown(),
     installEditorNotesBlocks(),
-    installEditorStyleSchemaNodeTypes(),
     installEditorStyleSchemaValues(),
     installEditorStyleSchemaValidation(),
     installEditorStyleSchemaColorAndFont(),
     installEditorStyleSchemaShadow(),
     installEditorStyleSchemaGradient(),
     installEditorStyleSchemaStructuredValues(),
-    installEditorClipboardImageValidation(),
     installEditorClipboardArtboards(),
-    installEditorClipboardAnnotations(),
-    installEditorClipboardFileTransfer(),
     installExportDeliveryUi(),
     installEditorClipboardTrustDialog(),
     installEditorKeyboardEditActions(),
     installEditorChromeScrollbar(),
-    installEditorChromeToolIcons(),
     installEditorKeyboardFind(),
-    installEditorKeyboardPaste(),
     installEditorOutlineGlyphs(),
     installEditorOutlineDcOutline(),
     installEditorOutlineAnnotations(),
     installEditorModelFileEchoes(),
-    installEditorModelThreeWayMerge(),
-    installEditorModelModelState(),
     installEditorTextTypingTarget(),
     installEditorInsertElementKinds(),
     installCanvasWorkingLabelAnimation(),
@@ -353,10 +253,8 @@ export function createDesignRuntime(
     installCanvasWorkingState(),
     installEditorAccessibilityAnnouncements(),
     installEditorClipboardWorkingFiles(),
-    installEditorClipboardPngCopy(),
     installEditorVectorToolState(),
     installCanvasPanZoom(),
-    installEditorNotesAutoformat(),
     installEditorNotesLinkEditing(),
     installCanvasNote(),
     installCanvasMeasurements(),
@@ -366,18 +264,14 @@ export function createDesignRuntime(
     installEditorToolbarLayout(),
     installCanvasPendingArtboards(),
     installEditorHooksLatestCallback(),
-    installEditorVectorPathParsing(),
     installEditorVectorPathEditor(),
     installEditorMediaVideoPlayback(),
-    installEditorSvgLayout(),
-    installCanvasImageDecodeScheduler(),
     installCanvasAnnotationShapeStyle(),
     installCanvasShape(),
     installEditorHooksAlternateCursor(),
     installEditorHooksElementAndDismissal(),
     installEditorCodeScriptLiterals(),
     installEditorCodeDesignColorTokens(),
-    installEditorFeedbackAttachments(),
     installEditorInspectorContextPart2(),
     installEditorPropertiesPrimitives(),
     installEditorChromeRoot(),
@@ -412,23 +306,18 @@ export function createDesignRuntime(
     installEditorSessionTouchAndHistory(),
     installEditorInspectorPopoverPosition(),
     installEditorInspectorColorPick(),
-    installEditorModelSelectionRelocation(),
     installEditorInspectorEditor(),
     installEditorChromeToolSelector(),
     installEditorTools(),
     installCanvasSelectionChrome(),
     installPropertiesQuickPanels(),
-    installAssetsImagePreviews(),
     installEditorPrimaryModifier(),
-    installCanvasContentSnapshots(),
     installCanvasArtboardFrame(),
     installCanvasLayoutGuides(),
     installCanvasSpacePan(),
-    installCanvasKeyboardActivation(),
     installPropertiesAnnotationQuickActions(),
     installExportArtboardMenu(),
     installCanvasInteractionGeometry(),
-    installCanvasHitTesting(),
     installCanvasInteractionLayer(),
     installCanvasChrome(),
     installCanvasCreationPrompt(),
@@ -440,34 +329,21 @@ export function createDesignRuntime(
     installCanvasErrorReporting(),
     installFindBar(),
     installFindController(),
-    installFindTextRanges(),
-    installFindHighlights(),
-    installCanvasPlaceLink(),
     installCanvasDialogs(),
     installCanvasZoom(),
     installExportPicker(),
     installCanvasEmptyNotice(),
     installCanvasKeyboardFocus(),
-    installFindCanvasAdapter(),
     installCanvasKeyRouting(),
     installCanvasKeyboardNavigation(),
     installCanvasPhoneVisibility(),
     installAssetsImagePlacement(),
     installCanvasDesignCanvas(),
     installApplicationDesignCover(),
-    installPlatformDesignMetrics(),
-    installPlatformSyncHealth(),
-    installPlatformLiveDocument(),
     installApplicationBootstrap(),
-    installPlatformIndexState(),
-    installPlatformBootReader(),
-    installPlatformFilesPublisher(),
-    installPlatformSnapshotDatabase(),
     installPlatformDesignFilesPort(),
-    installPlatformDesignIndex(),
     installPlatformFilesDesignDocument(),
     installPlatformDatabaseCodec(),
-    installPlatformDatabaseConversion(),
     installApplicationDesignBootstrap(),
     installFastEditSandbox(),
     installFastEditSandboxAdapter(),

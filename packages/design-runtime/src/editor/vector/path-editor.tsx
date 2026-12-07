@@ -1,8 +1,9 @@
 import { useUiLocale } from '../../ui-locale.ts';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type { PointerEvent as ReactPointerEvent } from "react";
+import type { Point } from "../../contracts/geometry";
+import type { VectorAnchor, VectorContour, VectorPath, VectorPointSelection } from "../../contracts/vector";
+import type { VectorPathView } from "../../contracts/vector-editor";
 import { focusCanvasDocument } from "../../canvas/focus";
 import { load_react_jsx_runtime } from "../../dependencies";
 import { reactForVectorPathEditor } from "../hooks/latest-callback";
@@ -13,12 +14,43 @@ import { showVectorControls } from "./path-editing";
 import { deleteVectorAnchorKeepingCurve } from "./path-parsing";
 import { useVectorEditor } from "./use-vector-editor";
 import { toModuleNamespace } from "../../module-helpers";
-import type { SessionSelection } from "../../contracts/canvas";
 
-var jsxVectorPathEditor: Dynamic;
-var VectorPathEditorConstant: Dynamic;
-var TOUCH_CONTROL_PADDING_PX: Dynamic;
-var AppifactPenAnchorClaimKey: Dynamic;
+/** jsx 运行时命名空间；由 install 阶段注入。 */
+var jsxVectorPathEditor: Record<string, unknown>;
+const VectorPathEditorConstant = 10;
+const TOUCH_CONTROL_PADDING_PX = 20;
+const AppifactPenAnchorClaimKey = "appifact-pen-anchor-claim";
+/** 一个锚点手柄：唯一 key、屏幕坐标与光标形状。 */
+interface VectorPathHandleItem {
+  key: string;
+  s: Point;
+  cursor: string;
+}
+/** 一次指针拖拽的收尾句柄。 */
+interface VectorPathGesture {
+  end(reason?: string): void;
+}
+/** document.activeElement 需要的最小形状；IFRAME 分支必有 blur。 */
+interface VectorPathActiveElement {
+  tagName: string;
+  blur(): void;
+}
+/** keydown 的 target 只需读标签名与 contentEditable。 */
+interface VectorPathKeyTarget {
+  tagName?: string;
+  isContentEditable?: boolean;
+}
+/** 路径编辑层：渲染锚点手柄，并把指针手势交给编辑会话。 */
+export interface VectorPathEditorProps {
+  path: VectorPath;
+  scale: number;
+  origin: Point;
+  onLive: (path: VectorPath) => void;
+  onCommit: (path: VectorPath, nextPath: VectorPath, isFinal?: boolean) => void;
+  onCancel: () => void;
+  onGesture?: (active: boolean) => void;
+  testId?: string;
+}
 function VectorPathEditor({
   path: path,
   scale: scale,
@@ -28,34 +60,35 @@ function VectorPathEditor({
   onCancel: onCancel,
   onGesture: onGesture,
   testId: testId,
-}: Dynamic): Dynamic {
+}: VectorPathEditorProps) {
   useUiLocale();
-  let [value, setSelected]: Dynamic = (0,
-    reactForVectorPathEditor.useState)(undefined),
-    editorRef: Dynamic = (0, reactForVectorPathEditor.useRef)(null),
-    pathRef: Dynamic = (0, reactForVectorPathEditor.useRef)(path);
+  let [value, setSelected]: [VectorPointSelection | undefined, (next: VectorPointSelection | undefined) => void] = (0,
+// 保持原实现：运行时值形状由上方判断或调用方保证，断言不改变行为。
+    reactForVectorPathEditor.useState)(undefined as VectorPointSelection | undefined),
+    editorRef: { current: SVGSVGElement | null } = (0, reactForVectorPathEditor.useRef)(null),
+    pathRef: { current: VectorPath } = (0, reactForVectorPathEditor.useRef)(path);
   pathRef.current = path;
-  let livePathRef: Dynamic = (0, reactForVectorPathEditor.useRef)(null),
-    committedPathRef: Dynamic = (0, reactForVectorPathEditor.useRef)(null),
-    hoveredPointRef: Dynamic = (0, reactForVectorPathEditor.useRef)(null),
-    selectedPoint: Dynamic = value,
-    selectedAnchor: Dynamic = selectedPoint
+  let livePathRef: { current: VectorPath | null } = (0, reactForVectorPathEditor.useRef)(null),
+    committedPathRef: { current: VectorPath | null } = (0, reactForVectorPathEditor.useRef)(null),
+    hoveredPointRef: { current: Point | null } = (0, reactForVectorPathEditor.useRef)(null),
+    selectedPoint = value,
+    selectedAnchor = selectedPoint
       ? path.contours[selectedPoint.contour]?.anchors[selectedPoint.anchor]
       : undefined;
   if (selectedPoint && path !== committedPathRef.current && path !== livePathRef.current) {
-    let current: Dynamic = hoveredPointRef.current;
+    let current: Point | null = hoveredPointRef.current;
     if (
       current &&
       (!selectedAnchor ||
         Math.abs(selectedAnchor.x - current.x) > 0.25 ||
         Math.abs(selectedAnchor.y - current.y) > 0.25)
     ) {
-      let part: Dynamic = selectedPoint.part;
+      let part = selectedPoint.part;
       selectedPoint = undefined;
       path.contours.forEach(
-        (contour?: Dynamic, contourIndex?: Dynamic): Dynamic =>
+        (contour: VectorContour, contourIndex: number): void =>
           contour.anchors.forEach(
-            (anchor?: Dynamic, anchorIndex?: Dynamic): Dynamic => {
+            (anchor: VectorAnchor, anchorIndex: number) => {
               Math.abs(anchor.x - current.x) <= 0.25 &&
                 Math.abs(anchor.y - current.y) <= 0.25 &&
                 (selectedPoint = {
@@ -70,16 +103,17 @@ function VectorPathEditor({
           ),
       );
     } else selectedAnchor || (selectedPoint = undefined);
-    let selectedCandidate: Dynamic = selectedPoint;
+    let selectedCandidate = selectedPoint;
     selectedCandidate
-      ? (selectedCandidate.contour !== value.contour ||
-          selectedCandidate.anchor !== value.anchor ||
-          selectedCandidate.part !== value.part) &&
+      // selectedCandidate 非空即说明它来自进入本块时的 value，value 必然存在。
+      ? (selectedCandidate.contour !== value!.contour ||
+          selectedCandidate.anchor !== value!.anchor ||
+          selectedCandidate.part !== value!.part) &&
         setSelected(selectedCandidate)
       : setSelected(undefined);
   }
-  let selectedPointState: Dynamic = selectedPoint,
-    selectedAnchorState: Dynamic = selectedPointState
+  let selectedPointState = selectedPoint,
+    selectedAnchorState = selectedPointState
       ? path.contours[selectedPointState.contour]?.anchors[selectedPointState.anchor]
       : undefined;
   hoveredPointRef.current = selectedAnchorState
@@ -89,19 +123,19 @@ function VectorPathEditor({
       }
     : null;
   committedPathRef.current = path;
-  let viewportRef: Dynamic = (0, reactForVectorPathEditor.useRef)({
+  let viewportRef: { current: { left: number; top: number } } = (0, reactForVectorPathEditor.useRef)({
       left: 0,
       top: 0,
     }),
-    viewTransform: Dynamic = (0, reactForVectorPathEditor.useMemo)(
-      (): Dynamic => ({
+    viewTransform: VectorPathView = (0, reactForVectorPathEditor.useMemo)(
+      (): VectorPathView => ({
         scale: scale,
-        toScreen: (point?: Dynamic): Dynamic => ({
+        toScreen: (point: Point): Point => ({
           x: (point.x - origin.x) * scale,
           y: (point.y - origin.y) * scale,
         }),
-        toModel: (screenX?: Dynamic, screenY?: Dynamic): Dynamic => {
-          let canvasBounds: Dynamic = editorRef.current?.getBoundingClientRect();
+        toModel: (screenX: number, screenY: number): Point => {
+          let canvasBounds: DOMRect | undefined = editorRef.current?.getBoundingClientRect();
           return {
             x:
               origin.x +
@@ -114,36 +148,37 @@ function VectorPathEditor({
       }),
       [scale, origin.x, origin.y],
     ),
-    interactionRef: Dynamic = (0, reactForVectorPathEditor.useRef)({});
-  (0, reactForVectorPathEditor.useEffect)((): Dynamic => {
-    let handleSelectionChange: Dynamic = (selection?: Dynamic): Dynamic => {
-      selection.detail !== interactionRef.current && setSelected(undefined);
+    interactionRef: { current: object } = (0, reactForVectorPathEditor.useRef)({});
+  (0, reactForVectorPathEditor.useEffect)(() => {
+    let handleSelectionChange: (selection: Event) => void = (selection: Event): void => {
+      // detail 是本模块用 CustomEvent 派发的交互令牌。
+      (selection as CustomEvent<object>).detail !== interactionRef.current && setSelected(undefined);
     };
-    (window as Dynamic).addEventListener(
+    (window).addEventListener(
       AppifactPenAnchorClaimKey,
       handleSelectionChange,
     );
-    return (): Dynamic =>
-      (window as Dynamic).removeEventListener(
+    return () =>
+      (window).removeEventListener(
         AppifactPenAnchorClaimKey,
         handleSelectionChange,
       );
   }, []);
-  let editorSession: Dynamic = useVectorEditor({
+  let editorSession = useVectorEditor({
       path: path,
-      onLive: (liveSelection?: Dynamic): Dynamic => {
+      onLive: (liveSelection: VectorPath): void => {
         livePathRef.current = liveSelection;
         onLive(liveSelection);
       },
-      onCommit: (committedSelection?: Dynamic, committedPath?: Dynamic): Dynamic => {
+      onCommit: (committedSelection: VectorPath, committedPath: VectorPath): void => {
         livePathRef.current = committedPath;
         onCommit(committedSelection, committedPath);
       },
       tool: "select",
       selected: selectedPointState,
-      onSelect: (selection: SessionSelection): Dynamic => {
+      onSelect: (selection: VectorPointSelection | undefined) => {
         selection &&
-          (window as Dynamic).dispatchEvent(
+          (window).dispatchEvent(
             new CustomEvent(AppifactPenAnchorClaimKey, {
               detail: interactionRef.current,
             }),
@@ -153,9 +188,9 @@ function VectorPathEditor({
       view: viewTransform,
       controls: "selected",
     }),
-    { handles: pointerHandlers }: Dynamic = editorSession,
-    gestureRef: Dynamic = (0, reactForVectorPathEditor.useRef)(null),
-    interactionHandlers: Dynamic = (0, reactForVectorPathEditor.useRef)({
+    { handles: pointerHandlers } = editorSession,
+    gestureRef: { current: VectorPathGesture | null } = (0, reactForVectorPathEditor.useRef)(null),
+    interactionHandlers: { current: { onCancel: () => void; onGesture?: (active: boolean) => void } } = (0, reactForVectorPathEditor.useRef)({
       onCancel: onCancel,
       onGesture: onGesture,
     });
@@ -164,15 +199,16 @@ function VectorPathEditor({
     onGesture: onGesture,
   };
   (0, reactForVectorPathEditor.useEffect)(
-    (): Dynamic => (): Dynamic => gestureRef.current?.end("cancel"),
+    (): (() => void) => (): void => gestureRef.current?.end("cancel"),
     [],
   );
-  (0, reactForVectorPathEditor.useEffect)((): Dynamic => {
-    let activeSelection: Dynamic = selectedPointState;
+  (0, reactForVectorPathEditor.useEffect)(() => {
+    let activeSelection = selectedPointState;
     if (!activeSelection) return;
-    let handleKeyDown: Dynamic = (event?: Dynamic): Dynamic => {
+    let handleKeyDown = (event: KeyboardEvent): void => {
       if (event.key !== "Delete" && event.key !== "Backspace") return;
-      let target: Dynamic = event.target;
+      // keydown 在文档内触发，target 是具备 tagName/isContentEditable 的节点。
+      let target: VectorPathKeyTarget | null = event.target as VectorPathKeyTarget | null;
       if (
         (target &&
           (target.tagName === "INPUT" ||
@@ -181,7 +217,7 @@ function VectorPathEditor({
         hasBlockingEditorOverlay()
       )
         return;
-      let nextSelection: Dynamic =
+      let nextSelection: VectorPath | null =
         activeSelection.part === "anchor"
           ? deleteVectorAnchorKeepingCurve(
               pathRef.current,
@@ -198,72 +234,73 @@ function VectorPathEditor({
           (livePathRef.current = nextSelection),
           onCommit(pathRef.current, nextSelection, true)));
     };
-    (window as Dynamic).addEventListener("keydown", handleKeyDown, true);
-    return (): Dynamic =>
-      (window as Dynamic).removeEventListener("keydown", handleKeyDown, true);
+    (window).addEventListener("keydown", handleKeyDown, true);
+    return () =>
+      (window).removeEventListener("keydown", handleKeyDown, true);
   }, [selectedPointState?.contour, selectedPointState?.anchor, selectedPointState?.part, onCommit]);
-  let callback: Dynamic = (pointerDownEvent?: Dynamic): Dynamic => {
+  let callback = (pointerDownEvent: ReactPointerEvent<SVGElement>): void => {
       if (pointerDownEvent.button !== 0 || gestureRef.current) return;
       pointerDownEvent.stopPropagation();
-      let activeElement: Dynamic = (document as Dynamic).activeElement;
+      // document.activeElement 是元素；只在 IFRAME 分支调用 blur，该分支必然有 blur。
+      let activeElement: VectorPathActiveElement | null = (document).activeElement as VectorPathActiveElement | null;
       activeElement &&
         activeElement.tagName === "IFRAME" &&
         activeElement.blur();
       focusCanvasDocument();
       pointerHandlers.onPointerDown(pointerDownEvent);
-      let pointerId: Dynamic = pointerDownEvent.pointerId,
-        handlePointerCancel: Dynamic = (pointerEvent?: Dynamic): Dynamic => {
+      let pointerId: number = pointerDownEvent.pointerId,
+        handlePointerCancel: (pointerEvent: PointerEvent) => void = (pointerEvent: PointerEvent): void => {
           pointerEvent.pointerId === pointerId && gestureRef.current?.end("cancel");
         };
       gestureRef.current = {
-        end: (endReason?: Dynamic): Dynamic => {
+        end: (endReason?: string): void => {
           gestureRef.current = null;
-          (window as Dynamic).removeEventListener("pointerup", handlePointerCancel);
-          (window as Dynamic).removeEventListener("pointercancel", handlePointerCancel);
+          (window).removeEventListener("pointerup", handlePointerCancel);
+          (window).removeEventListener("pointercancel", handlePointerCancel);
           endReason === "cancel" &&
             (editorSession.cancelSession(), interactionHandlers.current.onCancel());
           interactionHandlers.current.onGesture?.(false);
         },
       };
-      (window as Dynamic).addEventListener("pointerup", handlePointerCancel);
-      (window as Dynamic).addEventListener("pointercancel", handlePointerCancel);
+      (window).addEventListener("pointerup", handlePointerCancel);
+      (window).addEventListener("pointercancel", handlePointerCancel);
       onGesture?.(true);
     },
-    handlePointerUp: Dynamic = (pointerEvent?: Dynamic): Dynamic => {
+    handlePointerUp: (pointerEvent: ReactPointerEvent<SVGElement>) => void = (pointerEvent: ReactPointerEvent<SVGElement>): void => {
       pointerHandlers.onPointerUp(pointerEvent);
       gestureRef.current?.end("up");
     },
-    handlePointerCancelEvent: Dynamic = (pointerEvent?: Dynamic): Dynamic => {
+    handlePointerCancelEvent: (pointerEvent: ReactPointerEvent<SVGElement>) => void = (pointerEvent: ReactPointerEvent<SVGElement>): void => {
       pointerHandlers.onPointerCancel(pointerEvent);
       gestureRef.current?.end("cancel");
     },
-    state: Dynamic = {
+    state = {
       onPointerDown: callback,
       onPointerMove: pointerHandlers.onPointerMove,
       onPointerUp: handlePointerUp,
       onPointerCancel: handlePointerCancelEvent,
     },
-    controlPadding: Dynamic =
+    controlPadding =
       editorSession.hitRadiusPx === TOUCH_CONTROL_PADDING_PX
         ? TOUCH_CONTROL_PADDING_PX
         : VectorPathEditorConstant,
-    items: Dynamic = [],
-    [minX, minY, maxX, maxY]: Dynamic = [
+    items: VectorPathHandleItem[] = [],
+    [minX, minY, maxX, maxY] = [
       1 / 0,
       1 / 0,
       -1 / 0,
       -1 / 0,
     ];
   path.contours.forEach(
-    (contour?: Dynamic, contourIndex?: Dynamic): Dynamic =>
+    (contour: VectorContour, contourIndex: number): void =>
       contour.anchors.forEach(
-        (anchor?: Dynamic, anchorIndex?: Dynamic): Dynamic => {
-          let renderControl: Dynamic = (
-            controlPoint?: Dynamic,
-            hoverPoint?: Dynamic,
-            cursor?: Dynamic,
-          ): Dynamic => {
-            let screenPoint: Dynamic = viewTransform.toScreen(hoverPoint);
+        (anchor: VectorAnchor, anchorIndex: number) => {
+          let renderControl = (
+            controlPoint: string,
+            hoverPoint: Point,
+            cursor: string,
+          ): void => {
+            let screenPoint: Point = viewTransform.toScreen(hoverPoint);
             [minX, minY, maxX, maxY] = [
               Math.min(minX, screenPoint.x),
               Math.min(minY, screenPoint.y),
@@ -312,7 +349,7 @@ function VectorPathEditor({
         },
       ),
   );
-  let canvasRect: Dynamic = items.length
+  let canvasRect = items.length
     ? {
         left: minX - controlPadding - 2,
         top: minY - controlPadding - 2,
@@ -353,7 +390,7 @@ function VectorPathEditor({
           controls={"selected"}
         />
         {items.map(
-          ({ key: key, s: s, cursor: cursor }: Dynamic): Dynamic => (
+          ({ key: key, s: s, cursor: cursor }: VectorPathHandleItem) => (
             <circle
               key={key}
               data-pen-part={key}
@@ -381,14 +418,12 @@ export {
   VectorPathEditorConstant,
   TOUCH_CONTROL_PADDING_PX,
 };
+// 保留 install（spec 例外 ① 懒加载：经 load_react_jsx_runtime 取得 React 运行时命名空间，须在启动注入 React 后执行）
 export function installEditorVectorPathEditor(): () => void {
   return () => {
     jsxVectorPathEditor = toModuleNamespace(
       load_react_jsx_runtime(),
       1,
     );
-    VectorPathEditorConstant = 10;
-    TOUCH_CONTROL_PADDING_PX = 20;
-    AppifactPenAnchorClaimKey = "appifact-pen-anchor-claim";
   };
 }

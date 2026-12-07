@@ -1,4 +1,6 @@
+import type { AnnotationInspectorSettings } from "../editor/inspector/annotation";
 import { setDeviceSafeArea, type DeviceChromeLayout } from "./device-chrome-layout";
+import type { Rectangle } from "../contracts/geometry";
 import { useUiLocale } from '../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 import { artboardLoadErrorMessage, artboardLoadErrorMessages, emptyArtboardErrors } from "./artboard-errors";
@@ -24,7 +26,7 @@ import { useArtboardElementMoves } from "./artboard-element-moves";
 import { useArtboardCrop } from "./artboard-crop";
 import { useArtboardFrameMessages } from "./frame-messages";
 import { usePreviewHotUpdates } from "./preview-hot-updates";
-import { SelectionChromeOverlay } from "./selection-chrome";
+import { SelectionChromeOverlay, type SelectionCropSession, type SelectionGripGesture } from "./selection-chrome";
 import { SpacingMeasureLayer, type SpacingCommit, type SpacingRemeasure } from "./spacing-edit";
 import { reactCanvasShape, reactDomCanvasShape } from "./shape";
 import { useViewportMinScale, useViewportScale, ViewportScaleThreshold } from "./viewport-store";
@@ -50,20 +52,18 @@ type EditSessionOptions = Parameters<typeof useArtboardEditSession>[0];
 type ArtboardHistoryOptions = Parameters<typeof useArtboardHistory>[0];
 
 /** 画板选择框绘制的可见状态；由画板预览消息驱动，在画布根节点上绘制。 */
-interface ArtboardSelectionCrop {
-  onDone(commit: boolean): void;
-}
+type ArtboardSelectionCrop = SelectionCropSession;
 
 interface ArtboardSelectionChromeProps {
   slot: HTMLElement | null;
   live: boolean;
   interactive: boolean;
-  onGripDown?: (...args: never[]) => unknown;
+  onGripDown?: (gesture: SelectionGripGesture, event: React.PointerEvent<Element>) => void;
   onContextMenu?: (event: { preventDefault(): void; stopPropagation(): void; clientX: number; clientY: number }) => void;
   sinkRef: { current: ((chrome: SelectionChrome | null) => void) | null };
   crop?: ArtboardSelectionCrop | null;
-  onPenPreview?: ForwardedCallback;
-  onPenCommit?: ForwardedCallback;
+  onPenPreview: (tid: number, path: string | null) => void;
+  onPenCommit: (tid: number, bounds: Rectangle, d: string) => void;
   onPenGesture?: ForwardedCallback;
   vectorEdit: boolean;
   board?: (ArtboardBox & { component?: unknown }) | null;
@@ -121,7 +121,7 @@ interface ArtboardFrameProps {
   onPreviewDropNotice(file: string, video: boolean): void;
   onReadyGen?(file: string, generation: number): void;
   dsVarNames?: unknown;
-  onDefinedVars?(file: string, variables: string[] | undefined): void;
+  onDefinedVars?(file: string, variables: Set<string> | undefined): void;
   onBlockedChange?(file: string, blocked: boolean): void;
   onProblemsChange?(file: string, problems: string[]): void;
   exitGuardRef: { current: unknown };
@@ -154,7 +154,7 @@ interface ArtboardFrameProps {
   onTextEditEnded?(...args: unknown[]): unknown;
   keyboardSkipsContent: boolean;
   artboardSettings?: unknown;
-  canvasObject?: unknown;
+  canvasObject?: AnnotationInspectorSettings | null;
   outlineArtboards?: unknown;
   presentPropsTick?: number;
   onPresentPropsHandled?(...args: unknown[]): unknown;
@@ -223,7 +223,8 @@ function ArtboardSelectionChrome({
           {spacingEditable && reactCanvasShape.createElement(SpacingMeasureLayer, {
             measure: selectionChrome.measure,
             scale,
-            onCommit: onSpacingCommit,
+            // 保持原实现：没有 onCommit 时提交会与原来一样抛错。
+          onCommit: onSpacingCommit!,
             onFocusTarget: onSpacingFocusTarget,
             onRemeasure: onSpacingRemeasure,
           })}
@@ -256,6 +257,7 @@ export {
   ArtboardFrame,
   ArtboardSelectionChrome,
 };
+// 保留 install（spec 例外 ④ 宿主 API：访问宿主 API document、window、performance 等；并调用 useToast、useArtboardPreviewLifecycle 等、读取 reactCanvasShape、emptyArtboardErrors 等）
 export function installCanvasArtboardFrame(): () => void {
   return () => {
     ArtboardFrame = (0, reactCanvasShape.memo)(function (
@@ -348,7 +350,7 @@ export function installCanvasArtboardFrame(): () => void {
           onPlaceHandled: onPlaceHandled,
         } = props,
         showInlineTweakControls = false;
-      const mediaSinkRef = (0, reactCanvasShape.useRef)(null);
+      const mediaSinkRef: { current: ((chrome: SelectionChrome | null) => void) | null } = (0, reactCanvasShape.useRef)(null);
       const activeMediaRef = (0, reactCanvasShape.useRef)(null);
       const {
         iframeRef, srcdoc, readyGeneration, displayedGeneration, frameReady, scheduledToBoot,
@@ -489,7 +491,7 @@ export function installCanvasArtboardFrame(): () => void {
           [artboardComponentId, previewFile],
         ),
         readAttributes = (0, reactCanvasShape.useCallback)(
-          (componentName: string, attributeOptions: unknown) => {
+          (componentName: string, attributeOptions: number) => {
             let componentState = resolveComponentState(componentName);
             return !componentState || !componentState.model.element(attributeOptions)
               ? null
@@ -498,9 +500,10 @@ export function installCanvasArtboardFrame(): () => void {
           [resolveComponentState],
         ),
         listKindOf = (0, reactCanvasShape.useCallback)(
-          (componentName: string) =>
+          (componentName: number) =>
             getTextListKind(
-              resolveComponentState(artboardComponentId)?.model.element(componentName),
+              // 保持原实现：元素缺失时与原来一样在读取标签名时抛错。
+              resolveComponentState(artboardComponentId)?.model.element(componentName)!,
             ),
           [resolveComponentState, artboardComponentId],
         ),
@@ -510,7 +513,7 @@ export function installCanvasArtboardFrame(): () => void {
           },
           [artboardComponentId],
         ),
-        outlineRef = (0, reactCanvasShape.useRef)(null),
+        outlineRef: { current: Promise<unknown> | null } = (0, reactCanvasShape.useRef)(null),
         ensureOutline = (0,
         reactCanvasShape.useCallback)(() => {
           let activeOutline = outlineRef.current;
@@ -528,7 +531,7 @@ export function installCanvasArtboardFrame(): () => void {
           return componentState;
         }, [artboardComponentId]),
         readInlineStyle = (0, reactCanvasShape.useCallback)(
-          (componentName: string, styleName: string, styleContext: unknown) => {
+          (componentName: string, styleName: number, styleContext: string) => {
             let componentState = resolveComponentState(componentName);
             return !componentState || !componentState.model.element(styleName)
               ? null
@@ -772,7 +775,7 @@ export function installCanvasArtboardFrame(): () => void {
         readyGeneration > 0 && onReadyGen?.(previewFile, readyGeneration);
       }, [readyGeneration]);
       let [definedVariables, setDefinedVariables] = (0,
-      reactCanvasShape.useState)(undefined) as [string[] | undefined, (next: string[] | undefined | ((previous: string[] | undefined) => string[] | undefined)) => void];
+      reactCanvasShape.useState)(undefined) as [Set<string> | undefined, (next: Set<string> | undefined | ((previous: Set<string> | undefined) => Set<string> | undefined)) => void];
       (0, reactCanvasShape.useEffect)(() => {
         panelMounted && setSessionEpoch((observedVariables: number) => observedVariables + 1);
       }, [panelMounted]);
@@ -790,9 +793,9 @@ export function installCanvasArtboardFrame(): () => void {
           return observePickerCssVariables(
             previewHandle,
             variableNames,
-            (nextVariables: string[]) =>
+            (nextVariables: Set<string>) =>
               setDefinedVariables(
-                (previousVariables?: string[]) =>
+                (previousVariables?: Set<string>) =>
                   sameStringSet(previousVariables, nextVariables) ? previousVariables : nextVariables,
               ),
           );
@@ -862,7 +865,7 @@ export function installCanvasArtboardFrame(): () => void {
       const cropGestureRef = (0, reactCanvasShape.useRef)(handleCropPointerDown);
       cropGestureRef.current = handleCropPointerDown;
       let handlePenPreview = (0, reactCanvasShape.useCallback)(
-          (point: unknown, penOptions: unknown) => {
+          (point: number, penOptions: string | null) => {
             let previewHandle = createPreviewHandle(
               iframeRef.current,
             );
@@ -872,7 +875,7 @@ export function installCanvasArtboardFrame(): () => void {
           [],
         ),
         handlePenCommit = (0, reactCanvasShape.useCallback)(
-          (point: unknown, penOptions: unknown, gestureContext: unknown) => {
+          (point: number, penOptions: Rectangle, gestureContext: string) => {
             let previewHandle = createPreviewHandle(
               iframeRef.current,
             );
@@ -971,7 +974,7 @@ export function installCanvasArtboardFrame(): () => void {
         actions?.openProps();
         actions?.selectTid(tid);
       }, []);
-      const measureKey = (value: ChromeMeasure) => value && Array.isArray(value.lines) && Array.isArray(value.labels)
+      const measureKey = (value: ChromeMeasure | null) => value && Array.isArray(value.lines) && Array.isArray(value.labels)
         ? JSON.stringify([
           value.lines.map((line) => [Math.round(line.x1), Math.round(line.y1), Math.round(line.x2), Math.round(line.y2)]),
           value.labels.map((label) => label.text),

@@ -1,9 +1,8 @@
 import { useUiLocale } from '../../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type * as React from "react";
+import type { ContrastResult, HsvaColor, ReadableShade } from "../../contracts/color";
 import { Icon } from "@minedesign/cds/components/icon";
 import { TabsTabsRootListTabConfig } from "@minedesign/cds/tabs/tabs";
 import { announce, reactAccessibilityAnnouncer } from "../accessibility/announcer";
@@ -12,24 +11,31 @@ import { evaluateColorContrast } from "./contrast";
 import { findReadableShade } from "./oklch";
 import { alphaCheckerboardBackground, colorSliderPosition, hsvaToRgbaCss, hsvaToRgbaHex, hsvaToRgbHex, jsxColorPickerPrimitives, parseHsvaColor, pickEyeDropperColor, supportsEyeDropper, trackColorPickerDrag } from "./picker-primitives";
 
-const ColorPickerConstant: Dynamic = 440;
-const ColorPickerLabel: Dynamic = "w-64 p-4";
+const ColorPickerConstant = 440;
+const ColorPickerLabel = "w-64 p-4";
+/** 颜色来源切换：主题或自定义。 */
+interface ColorHexInputProps {
+  value?: string;
+  onChange: (value: string) => void;
+  className?: string;
+}
 function ColorHexInput({
   value: source,
   onChange: onChange,
   className = "mb-2",
-}: Dynamic): Dynamic {
+}: ColorHexInputProps): React.JSX.Element {
   useUiLocale();
-  let containerRef: Dynamic = (0, reactAccessibilityAnnouncer.useRef)(null),
-    handleValueChange: Dynamic = (nextValue?: Dynamic): Dynamic => {
-      let activeElement: Dynamic = (document as Dynamic).activeElement,
-        popoverElement: Dynamic =
+  let containerRef: { current: HTMLDivElement | null } = (0, reactAccessibilityAnnouncer.useRef)(null),
+    handleValueChange = (nextValue: string): void => {
+      let activeElement = (document).activeElement,
+        popoverElement: Element | null | undefined =
           containerRef.current?.closest('[data-mc-popover], [role="dialog"]') ??
           containerRef.current?.parentElement;
       activeElement instanceof HTMLElement &&
         popoverElement &&
         popoverElement.contains(activeElement) &&
-        !containerRef.current.contains(activeElement) &&
+        // 保持原实现：容器已挂载，缺失时与原来一样抛错。
+        !containerRef.current!.contains(activeElement) &&
         activeElement.blur();
       onChange(nextValue);
     };
@@ -37,12 +43,12 @@ function ColorHexInput({
     <TabsTabsRootListTabConfig.Root
       ref={containerRef}
       value={source}
-      onValueChange={(nextValue?: Dynamic): Dynamic => handleValueChange(nextValue)}
+      onValueChange={(nextValue: string): void => handleValueChange(nextValue)}
     >
       <TabsTabsRootListTabConfig.List
         aria-label={uiMessage("inspector.picker.source")}
         className={className}
-        onMouseDown={(event?: Dynamic): Dynamic => event.preventDefault()}
+        onMouseDown={(event: React.MouseEvent<Element>): void => event.preventDefault()}
       >
         <TabsTabsRootListTabConfig.Tab value={"system"}>
           {uiMessage("inspector.picker.theme")}
@@ -54,6 +60,19 @@ function ColorHexInput({
     </TabsTabsRootListTabConfig.Root>
   );
 }
+/** 取色器属性：当前颜色、是否不透明与提交回调。 */
+interface ColorPickerProps {
+  value?: string;
+  unset?: boolean;
+  opaque?: boolean;
+  onChange: (value: string) => void;
+  onPickEnd?: (value: string) => void;
+  contrast?: unknown;
+}
+/** 拖动中的色阶建议。 */
+interface ColorPickerDragState {
+  shade: ReadableShade | undefined;
+}
 function ColorPicker({
   value: colorValue,
   unset: unset,
@@ -61,58 +80,58 @@ function ColorPicker({
   onChange: onChange,
   onPickEnd: onPickEnd,
   contrast: contrast,
-}: Dynamic): Dynamic {
+}: ColorPickerProps): React.JSX.Element {
   useUiLocale();
-  let applyOpaque: Dynamic = (color?: Dynamic): Dynamic =>
+  let applyOpaque = (color: HsvaColor): HsvaColor =>
       opaque
         ? {
             ...color,
             a: 1,
           }
         : color,
-    [hsva, setHsva]: Dynamic = (0,
+    [hsva, setHsva]: [HsvaColor, React.Dispatch<React.SetStateAction<HsvaColor>>] = (0,
     reactAccessibilityAnnouncer.useState)(
-      (): Dynamic => applyOpaque(parseHsvaColor(colorValue)),
+      (): HsvaColor => applyOpaque(parseHsvaColor(colorValue)),
     ),
-    hsvaRef: Dynamic = (0, reactAccessibilityAnnouncer.useRef)(hsva);
+    hsvaRef: { current: HsvaColor } = (0, reactAccessibilityAnnouncer.useRef)(hsva);
   hsvaRef.current = hsva;
-  let isCancelingRef: Dynamic = (0, reactAccessibilityAnnouncer.useRef)(
+  let isCancelingRef: { current: boolean } = (0, reactAccessibilityAnnouncer.useRef)(
       false,
     ),
-    [hexText, setHexText]: Dynamic = (0,
+    [hexText, setHexText]: [string, React.Dispatch<React.SetStateAction<string>>] = (0,
     reactAccessibilityAnnouncer.useState)(
-      (): Dynamic => hsvaToRgbHex(hsva),
+      () => hsvaToRgbHex(hsva),
     ),
-    [alphaText, setAlphaText]: Dynamic = (0,
+    [alphaText, setAlphaText]: [string, React.Dispatch<React.SetStateAction<string>>] = (0,
     reactAccessibilityAnnouncer.useState)(
-      (): Dynamic => Math.round(hsva.a * 100).toString(),
+      () => Math.round(hsva.a * 100).toString(),
     ),
-    hexInputRef: Dynamic = (0, reactAccessibilityAnnouncer.useRef)(null),
-    alphaInputRef: Dynamic = (0, reactAccessibilityAnnouncer.useRef)(null),
-    isUnsetRef: Dynamic = (0, reactAccessibilityAnnouncer.useRef)(
+    hexInputRef: { current: HTMLInputElement | null } = (0, reactAccessibilityAnnouncer.useRef)(null),
+    alphaInputRef: { current: HTMLInputElement | null } = (0, reactAccessibilityAnnouncer.useRef)(null),
+    isUnsetRef: { current: boolean } = (0, reactAccessibilityAnnouncer.useRef)(
       unset ?? false,
     );
   isUnsetRef.current = unset ?? false;
-  let isOpaqueRef: Dynamic = (0, reactAccessibilityAnnouncer.useRef)(
+  let isOpaqueRef: { current: boolean } = (0, reactAccessibilityAnnouncer.useRef)(
     opaque ?? false,
   );
   isOpaqueRef.current = opaque ?? false;
-  let onPickEndRef: Dynamic = (0, reactAccessibilityAnnouncer.useRef)(
+  let onPickEndRef: { current: ((value: string) => void) | undefined } = (0, reactAccessibilityAnnouncer.useRef)(
     onPickEnd,
   );
   onPickEndRef.current = onPickEnd;
-  let contrastRef: Dynamic = (0, reactAccessibilityAnnouncer.useRef)(
+  let contrastRef: { current: unknown } = (0, reactAccessibilityAnnouncer.useRef)(
     contrast,
   );
   contrastRef.current = contrast;
-  let commitPick: Dynamic = (0, reactAccessibilityAnnouncer.useCallback)(
-      (hexColor?: Dynamic, shouldAnnounce?: Dynamic): Dynamic => {
+  let commitPick = (0, reactAccessibilityAnnouncer.useCallback)(
+      (hexColor: string, shouldAnnounce?: boolean): void => {
         onPickEndRef.current?.(hexColor);
-        let current: Dynamic = contrastRef.current;
+        let current: unknown = contrastRef.current;
         !shouldAnnounce ||
           current === undefined ||
-          announce((): Dynamic => {
-            let results: Dynamic = evaluateColorContrast(
+          announce((): string | null => {
+            let results = evaluateColorContrast(
               hexColor,
               current,
             );
@@ -123,12 +142,12 @@ function ColorPicker({
       },
       [],
     ),
-    isHexEditedRef: Dynamic = (0, reactAccessibilityAnnouncer.useRef)(false),
-    lastEmittedRef: Dynamic = (0, reactAccessibilityAnnouncer.useRef)(colorValue),
-    syncFromValue: Dynamic = (0, reactAccessibilityAnnouncer.useCallback)(
-      (cssColor?: Dynamic): Dynamic => {
+    isHexEditedRef: { current: boolean } = (0, reactAccessibilityAnnouncer.useRef)(false),
+    lastEmittedRef: { current: string | undefined } = (0, reactAccessibilityAnnouncer.useRef)(colorValue),
+    syncFromValue = (0, reactAccessibilityAnnouncer.useCallback)(
+      (cssColor: string | undefined): void => {
         lastEmittedRef.current = cssColor;
-        let parsed: Dynamic = applyOpaque(parseHsvaColor(cssColor));
+        let parsed: HsvaColor = applyOpaque(parseHsvaColor(cssColor));
         hsvaToRgbaHex(parsed) !==
           hsvaToRgbaHex(hsvaRef.current) &&
           (setHsva(parsed),
@@ -138,31 +157,31 @@ function ColorPicker({
       },
       [],
     );
-  (0, reactAccessibilityAnnouncer.useEffect)((): Dynamic => {
+  (0, reactAccessibilityAnnouncer.useEffect)(() => {
     if (colorValue === lastEmittedRef.current) return;
-    let activeElement: Dynamic = (document as Dynamic).activeElement;
+    let activeElement = (document).activeElement;
     activeElement === hexInputRef.current ||
       activeElement === alphaInputRef.current ||
       syncFromValue(colorValue);
   }, [colorValue, syncFromValue]);
-  let handleBlur: Dynamic = (event?: Dynamic, didCommit?: Dynamic): Dynamic => {
+  let handleBlur = (event: React.FocusEvent<HTMLInputElement>, didCommit?: boolean): void => {
       if (didCommit) return;
-      let relatedTarget: Dynamic = event.relatedTarget;
+      let relatedTarget: EventTarget | null = event.relatedTarget;
       (relatedTarget !== null &&
         (relatedTarget === hexInputRef.current ||
           relatedTarget === alphaInputRef.current)) ||
         (colorValue !== lastEmittedRef.current && syncFromValue(colorValue));
     },
-    applyColor: Dynamic = (0, reactAccessibilityAnnouncer.useCallback)(
-      (color?: Dynamic): Dynamic => {
-        let nextColor: Dynamic = isOpaqueRef.current
+    applyColor = (0, reactAccessibilityAnnouncer.useCallback)(
+      (color: HsvaColor): boolean => {
+        let nextColor: HsvaColor = isOpaqueRef.current
             ? {
                 ...color,
                 a: 1,
               }
             : color,
-          nextHex: Dynamic = hsvaToRgbaHex(nextColor),
-          hasChanged: Dynamic =
+          nextHex: string = hsvaToRgbaHex(nextColor),
+          hasChanged: boolean =
             nextHex !== hsvaToRgbaHex(hsvaRef.current);
         setHsva(nextColor);
         hsvaRef.current = nextColor;
@@ -174,9 +193,9 @@ function ColorPicker({
       },
       [onChange],
     ),
-    commitColor: Dynamic = (0, reactAccessibilityAnnouncer.useCallback)(
-      (color?: Dynamic): Dynamic => {
-        let nextColor: Dynamic = isOpaqueRef.current
+    commitColor = (0, reactAccessibilityAnnouncer.useCallback)(
+      (color: HsvaColor): boolean => {
+        let nextColor: HsvaColor = isOpaqueRef.current
           ? {
               ...color,
               a: 1,
@@ -194,68 +213,68 @@ function ColorPicker({
       },
       [applyColor, commitPick],
     ),
-    createFinishPick: Dynamic = (0, reactAccessibilityAnnouncer.useCallback)(
-      (): Dynamic =>
-        (shouldAnnounce?: Dynamic): Dynamic => {
+    createFinishPick = (0, reactAccessibilityAnnouncer.useCallback)(
+      (): ((shouldAnnounce?: boolean) => void) =>
+        (shouldAnnounce?: boolean): void => {
           commitPick(hsvaToRgbaHex(hsvaRef.current), shouldAnnounce);
         },
       [commitPick],
     ),
-    cleanupsRef: Dynamic = (0, reactAccessibilityAnnouncer.useRef)(
+    cleanupsRef: { current: Set<() => void> } = (0, reactAccessibilityAnnouncer.useRef)(
       new Set(),
     ),
-    [dragState, setDragState]: Dynamic = (0,
-    reactAccessibilityAnnouncer.useState)(undefined),
-    isDragging: Dynamic = dragState !== undefined,
-    fixButtonRef: Dynamic = (0, reactAccessibilityAnnouncer.useRef)(null),
-    fixAppliedRef: Dynamic = (0, reactAccessibilityAnnouncer.useRef)(false),
-    restoreFocus: Dynamic = (shouldRestore?: Dynamic): Dynamic => {
+    [dragState, setDragState]: [ColorPickerDragState | undefined, React.Dispatch<React.SetStateAction<ColorPickerDragState | undefined>>] = (0,
+    reactAccessibilityAnnouncer.useState)<ColorPickerDragState | undefined>(undefined),
+    isDragging = dragState !== undefined,
+    fixButtonRef: { current: HTMLButtonElement | null } = (0, reactAccessibilityAnnouncer.useRef)(null),
+    fixAppliedRef: { current: boolean } = (0, reactAccessibilityAnnouncer.useRef)(false),
+    restoreFocus = (shouldRestore?: boolean): void => {
       shouldRestore || hexInputRef.current?.focus();
     };
   (0, reactAccessibilityAnnouncer.useEffect)(
-    (): Dynamic => (): Dynamic => {
-      for (let cleanup of cleanupsRef.current as Dynamic) cleanup();
+    () => () => {
+      for (let cleanup of cleanupsRef.current) cleanup();
       cleanupsRef.current.clear();
     },
     [],
   );
-  let startDrag: Dynamic = (event?: Dynamic, onMove?: Dynamic): Dynamic => {
+  let startDrag = (event: React.PointerEvent<Element>, onMove: (clientX: number, clientY: number, bounds: DOMRect) => boolean): void => {
       if (event.button !== 0) return;
-      fixButtonRef.current?.contains((document as Dynamic).activeElement) &&
+      fixButtonRef.current?.contains((document).activeElement) &&
         restoreFocus(event.pointerType === "touch");
       setDragState(
-        (previousState?: Dynamic): Dynamic =>
+        (previousState: ColorPickerDragState | undefined): ColorPickerDragState =>
           previousState ?? {
             shade: readableShade,
           },
       );
-      let finishPick: Dynamic = createFinishPick(),
-        flag: Dynamic = false,
-        stopTracking: Dynamic = (): Dynamic => {},
-        finishDrag: Dynamic = (shouldCommit?: Dynamic): Dynamic => {
+      let finishPick = createFinishPick(),
+        flag = false,
+        stopTracking = (): void => {},
+        finishDrag = (shouldCommit?: boolean): void => {
           cleanupsRef.current.delete(cancelDrag);
           cleanupsRef.current.size === 0 && setDragState(undefined);
           stopTracking();
           flag && ((flag = false), finishPick(shouldCommit));
         },
-        cancelDrag: Dynamic = (): Dynamic => finishDrag(false);
+        cancelDrag = (): void => finishDrag(false);
       stopTracking = trackColorPickerDrag(
         event,
         (
-          clientX?: Dynamic,
-          clientY?: Dynamic,
-          bounds?: Dynamic,
-        ): Dynamic => {
+          clientX: number,
+          clientY: number,
+          bounds: DOMRect,
+        ): void => {
           onMove(clientX, clientY, bounds) && (flag = true);
         },
-        (): Dynamic => finishDrag(true),
+        () => finishDrag(true),
       );
       cleanupsRef.current.add(cancelDrag);
     },
-    handleAreaPointerDown: Dynamic = (event?: Dynamic): Dynamic =>
+    handleAreaPointerDown = (event: React.PointerEvent<Element>): void =>
       startDrag(
         event,
-        (clientX?: Dynamic, clientY?: Dynamic, bounds?: Dynamic): Dynamic =>
+        (clientX: number, clientY: number, bounds: DOMRect): boolean =>
           applyColor({
             ...hsvaRef.current,
             s: colorSliderPosition(clientX, bounds),
@@ -270,48 +289,48 @@ function ColorPicker({
               ),
           }),
       ),
-    handleHuePointerDown: Dynamic = (event?: Dynamic): Dynamic =>
+    handleHuePointerDown = (event: React.PointerEvent<Element>): void =>
       startDrag(
         event,
-        (clientX?: Dynamic, clientY?: Dynamic, bounds?: Dynamic): Dynamic =>
+        (clientX: number, clientY: number, bounds: DOMRect): boolean =>
           applyColor({
             ...hsvaRef.current,
             h: colorSliderPosition(clientX, bounds) * 360,
           }),
       ),
-    handleAlphaPointerDown: Dynamic = (event?: Dynamic): Dynamic =>
+    handleAlphaPointerDown = (event: React.PointerEvent<Element>): void =>
       startDrag(
         event,
-        (clientX?: Dynamic, clientY?: Dynamic, bounds?: Dynamic): Dynamic =>
+        (clientX: number, clientY: number, bounds: DOMRect): boolean =>
           applyColor({
             ...hsvaRef.current,
             a: colorSliderPosition(clientX, bounds),
           }),
       ),
-    handleEyeDropper: Dynamic = async (): Promise<Dynamic> => {
-      let pickedColor: Dynamic = await pickEyeDropperColor();
+    handleEyeDropper = async (): Promise<void> => {
+      let pickedColor: string | null = await pickEyeDropperColor();
       pickedColor &&
         commitColor({
           ...parseHsvaColor(pickedColor),
           a: hsvaRef.current.a,
         });
     },
-    commitHexText: Dynamic = (): Dynamic => {
+    commitHexText = (): boolean => {
       if (isCancelingRef.current) {
         isCancelingRef.current = false;
         return false;
       }
       if (isUnsetRef.current && !isHexEditedRef.current) return false;
-      let trimmedHex: Dynamic = hexText.trim();
+      let trimmedHex: string = hexText.trim();
       if (
         /^#?(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(
           trimmedHex,
         )
       ) {
-        let parsedHex: Dynamic = parseHsvaColor(
+        let parsedHex: HsvaColor = parseHsvaColor(
             trimmedHex.startsWith("#") ? trimmedHex : "#" + trimmedHex,
           ),
-          length: Dynamic = trimmedHex.replace(/^#/, "").length;
+          length: number = trimmedHex.replace(/^#/, "").length;
         return commitColor(
           length === 4 || length === 8
             ? parsedHex
@@ -324,12 +343,12 @@ function ColorPicker({
       setHexText(hsvaToRgbHex(hsva));
       return false;
     },
-    commitAlphaText: Dynamic = (): Dynamic => {
+    commitAlphaText = (): boolean => {
       if (isCancelingRef.current) {
         isCancelingRef.current = false;
         return false;
       }
-      let alphaPercent: Dynamic = parseFloat(alphaText);
+      let alphaPercent = parseFloat(alphaText);
       return isNaN(alphaPercent) ||
         Math.round(alphaPercent) === Math.round(hsva.a * 100)
         ? (setAlphaText(Math.round(hsva.a * 100).toString()), false)
@@ -338,46 +357,46 @@ function ColorPicker({
             a: Math.max(0, Math.min(1, alphaPercent / 100)),
           });
     },
-    opaqueCss: Dynamic = hsvaToRgbaCss({
+    opaqueCss = hsvaToRgbaCss({
       ...hsva,
       a: 1,
     }),
-    hexWithAlpha: Dynamic = hsvaToRgbaHex(hsva),
-    contrastKey: Dynamic =
+    hexWithAlpha = hsvaToRgbaHex(hsva),
+    contrastKey =
       contrast === undefined ? undefined : JSON.stringify(contrast),
-    stableContrast: Dynamic = (0, reactAccessibilityAnnouncer.useMemo)(
-      (): Dynamic => contrast,
+    stableContrast: unknown = (0, reactAccessibilityAnnouncer.useMemo)(
+      (): unknown => contrast,
       [contrastKey],
     ),
-    contrastResults: Dynamic = (0, reactAccessibilityAnnouncer.useMemo)(
-      (): Dynamic =>
+    contrastResults: ContrastResult[] | undefined = (0, reactAccessibilityAnnouncer.useMemo)(
+      (): ContrastResult[] | undefined =>
         stableContrast === undefined
           ? undefined
           : evaluateColorContrast(hexWithAlpha, stableContrast),
       [stableContrast, hexWithAlpha],
     ),
-    readableShade: Dynamic = (0, reactAccessibilityAnnouncer.useMemo)(
-      (): Dynamic =>
+    readableShade: ReadableShade | undefined = (0, reactAccessibilityAnnouncer.useMemo)(
+      (): ReadableShade | undefined =>
         stableContrast === undefined || isDragging
           ? undefined
           : findReadableShade(hexWithAlpha, stableContrast),
       [stableContrast, hexWithAlpha, isDragging],
     ),
-    shownShade: Dynamic = dragState !== undefined ? dragState.shade : readableShade,
-    hasAdvice: Dynamic = contrastResults !== undefined && shownShade !== undefined;
-  (0, reactAccessibilityAnnouncer.useLayoutEffect)((): Dynamic => {
+    shownShade: ReadableShade | undefined = dragState !== undefined ? dragState.shade : readableShade,
+    hasAdvice = contrastResults !== undefined && shownShade !== undefined;
+  (0, reactAccessibilityAnnouncer.useLayoutEffect)(() => {
     fixAppliedRef.current &&
       ((fixAppliedRef.current = false), hasAdvice || hexInputRef.current?.focus());
   }, [hasAdvice]);
-  let useReadableShade: Dynamic = (shouldRestore?: Dynamic): Dynamic => {
+  let useReadableShade = (shouldRestore?: boolean): void => {
       readableShade !== undefined &&
         (commitColor(parseHsvaColor(readableShade.css)), restoreFocus(shouldRestore));
     },
-    markFixGone: Dynamic = (): Dynamic => {
+    markFixGone = (): void => {
       fixAppliedRef.current = true;
     },
-    sentenceId: Dynamic = (0, reactAccessibilityAnnouncer.useId)(),
-    describedBy: Dynamic = contrastResults === undefined ? undefined : sentenceId;
+    sentenceId: string = (0, reactAccessibilityAnnouncer.useId)(),
+    describedBy: string | undefined = contrastResults === undefined ? undefined : sentenceId;
   return (
     <div className={"flex w-full min-w-56 flex-col"}>
       <div
@@ -464,23 +483,24 @@ function ColorPicker({
             value={hexText}
             aria-label={uiMessage("inspector.picker.hexColor")}
             aria-describedby={describedBy}
-            onChange={(event?: Dynamic): Dynamic => {
+            onChange={(event: React.ChangeEvent<HTMLInputElement>): void => {
               isHexEditedRef.current = true;
               setHexText(event.target.value);
             }}
-            onFocus={(): Dynamic => {
+            onFocus={() => {
               isHexEditedRef.current = false;
             }}
-            onBlur={(event?: Dynamic): Dynamic =>
+            onBlur={(event: React.FocusEvent<HTMLInputElement>): void =>
               handleBlur(event, commitHexText())
             }
-            onKeyDown={(event?: Dynamic): Dynamic => {
+            onKeyDown={(event: React.KeyboardEvent<HTMLInputElement>): void => {
               event.key === "Enter"
-                ? event.target.blur()
+                // 运行时保证：输入框的键盘事件目标是 HTMLInputElement。
+                ? (event.target as HTMLInputElement).blur()
                 : event.key === "Escape" &&
                   ((isCancelingRef.current = true),
                   setHexText(hsvaToRgbHex(hsva)),
-                  event.target.blur());
+                  (event.target as HTMLInputElement).blur());
               event.stopPropagation();
             }}
           />
@@ -494,19 +514,20 @@ function ColorPicker({
                 value={alphaText}
                 aria-label={uiMessage("inspector.picker.alphaPercent")}
                 aria-describedby={describedBy}
-                onChange={(event?: Dynamic): Dynamic =>
+                onChange={(event: React.ChangeEvent<HTMLInputElement>): void =>
                   setAlphaText(event.target.value)
                 }
-                onBlur={(event?: Dynamic): Dynamic =>
+                onBlur={(event: React.FocusEvent<HTMLInputElement>): void =>
                   handleBlur(event, commitAlphaText())
                 }
-                onKeyDown={(event?: Dynamic): Dynamic => {
+                onKeyDown={(event: React.KeyboardEvent<HTMLInputElement>): void => {
                   event.key === "Enter"
-                    ? event.target.blur()
+                    // 运行时保证：输入框的键盘事件目标是 HTMLInputElement。
+                    ? (event.target as HTMLInputElement).blur()
                     : event.key === "Escape" &&
                       ((isCancelingRef.current = true),
                       setAlphaText(Math.round(hsva.a * 100).toString()),
-                      event.target.blur());
+                      (event.target as HTMLInputElement).blur());
                   event.stopPropagation();
                 }}
               />
@@ -521,9 +542,10 @@ function ColorPicker({
           {...(hasAdvice
             ? {
                 fix: {
-                  css: shownShade.css,
-                  ratio: shownShade.ratio,
-                  ground: shownShade.ground.label,
+                  // 运行时保证：hasAdvice 已表示 shownShade 与 contrastResults 都存在。
+                  css: shownShade!.css,
+                  ratio: shownShade!.ratio,
+                  ground: shownShade!.ground.label,
                   onUse: useReadableShade,
                 },
                 fixHeld: isDragging,

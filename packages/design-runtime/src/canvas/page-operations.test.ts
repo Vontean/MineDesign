@@ -10,12 +10,10 @@ import {
   retargetCanvasPageHistory,
 } from "./page-operations";
 import type { ArtboardDeleteStep, CanvasManifest } from "./manifest-history";
-import { installPlatformDocumentValues } from "../platform/document-values";
 import { installPlatformFileContent } from "../platform/file-content";
 
 // 页数上限由 file-content 的初始化函数提供
 beforeAll(() => {
-  installPlatformDocumentValues()();
   installPlatformFileContent()();
 });
 

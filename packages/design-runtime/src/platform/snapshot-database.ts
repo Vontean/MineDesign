@@ -1,42 +1,70 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
+import type { DataRecord } from "../contracts/storage";
 import { resolveDatabaseCapability } from "./database-adapter";
+import type {
+  DatabaseCapability,
+  DatabaseCollectionSnapshot,
+  DatabaseDocumentReference,
+  DatabaseDocumentSnapshot,
+  DatabaseLease,
+  DatabaseSnapshotMetadata,
+} from "./database-adapter";
 import { stringifyCanonicalIndex } from "./index-state";
 import { migrationMetadataPath } from "./project-paths";
 import { sha256 } from "./sha256";
 
-var MAX_PUBLISH_BUNDLE_BYTES: Dynamic;
-var PUBLISH_BUNDLE_EXPIRY_MS: Dynamic;
-var MAX_SNAPSHOT_COLLECTION_DOCS: Dynamic;
-var readPortVersion: Dynamic;
-var SNAPSHOT_MAX_CACHE_RETRIES: Dynamic;
-var SNAPSHOT_CACHE_RETRY_DELAY_MS: Dynamic;
-function hashCanonicalIndex(index?: Dynamic): Dynamic {
+const MAX_PUBLISH_BUNDLE_BYTES = 15 * 1024 * 1024;
+const PUBLISH_BUNDLE_EXPIRY_MS = 5 * 6e4;
+const MAX_SNAPSHOT_COLLECTION_DOCS = 1e3;
+const SNAPSHOT_MAX_CACHE_RETRIES = 5;
+const SNAPSHOT_CACHE_RETRY_DELAY_MS = 400;
+/** 发布索引里记录的元数据：版本与按路径索引的文档、文件哈希。 */
+export interface PublishedIndexMetadata {
+  v: 1 | 2;
+  documents: Record<string, unknown>;
+  files: Record<string, { sha256?: string } | undefined>;
+}
+/** 快照适配器读到的一条记录：路径与整篇数据。 */
+export interface SnapshotDatabaseEntry {
+  path: string;
+  data: DataRecord;
+}
+/** 快照数据库适配器：按集合列举、按路径读写，并支持租约与订阅。 */
+export interface SnapshotDatabaseAdapter {
+  list(collectionPath: string): Promise<SnapshotDatabaseEntry[]>;
+  get(documentPath: string): Promise<SnapshotDatabaseEntry | null>;
+  update(documentPath: string, changes: DataRecord): Promise<void>;
+  set(documentPath: string, data: DataRecord): Promise<void>;
+  acquire(documentPath: string, leaseOptions?: unknown): Promise<DatabaseLease | "unsupported">;
+  watch(collectionPath: string, onChange: (paths?: string[]) => void): () => void;
+}
+function hashCanonicalIndex(index?: unknown): Promise<string> {
   return sha256(
     stringifyCanonicalIndex(index === undefined ? null : index),
   );
 }
-function parsePublishedIndexMetadata(text?: Dynamic): Dynamic {
+function parsePublishedIndexMetadata(text: string | null): PublishedIndexMetadata | null {
   if (text === null) return null;
   try {
-    let value: Dynamic = JSON.parse(text),
-      callback: Dynamic = (candidate?: Dynamic): Dynamic =>
+    let value: { v?: unknown; documents?: unknown; files?: unknown } | null = JSON.parse(text),
+      callback = (candidate?: unknown): boolean =>
         typeof candidate == "object" && candidate !== null && !Array.isArray(candidate);
+    // 运行时保证：v 已限定为 1/2，documents 与 files 已由 callback 确认是非数组对象。
     return value !== null &&
       (value.v === 1 || value.v === 2) &&
       callback(value.documents) &&
       callback(value.files)
-      ? value
+      ? (value as PublishedIndexMetadata)
       : null;
   } catch {
     return null;
   }
 }
-async function readServerSnapshot(readSnapshot?: Dynamic): Promise<Dynamic> {
-  for (let index: Dynamic = 0; ; index++) {
-    let value: Dynamic = await readSnapshot();
+async function readServerSnapshot<T extends { metadata?: DatabaseSnapshotMetadata }>(
+  readSnapshot: () => Promise<T>,
+): Promise<T> {
+  for (let index = 0; ; index++) {
+    let value: T = await readSnapshot();
     if (
       value.metadata?.fromCache !== true &&
       value.metadata?.hasPendingWrites !== true
@@ -49,23 +77,23 @@ async function readServerSnapshot(readSnapshot?: Dynamic): Promise<Dynamic> {
           code: "not_authoritative",
         },
       );
-    await new Promise((resolve?: Dynamic): Dynamic => {
+    await new Promise<void>((resolve) => {
       setTimeout(resolve, SNAPSHOT_CACHE_RETRY_DELAY_MS);
     });
   }
 }
-function createSnapshotDatabaseAdapter(database?: Dynamic): Dynamic {
+function createSnapshotDatabaseAdapter(database: DatabaseCapability): SnapshotDatabaseAdapter {
   return {
-    async list(collectionPath: Dynamic): Promise<Dynamic> {
-      let value: Dynamic = await readServerSnapshot(
-          (): Dynamic =>
+    async list(collectionPath: string): Promise<SnapshotDatabaseEntry[]> {
+      let value: DatabaseCollectionSnapshot = await readServerSnapshot(
+          () =>
             database
               .collection(collectionPath)
               .limit(MAX_SNAPSHOT_COLLECTION_DOCS)
               .get(),
         ),
-        items: Dynamic = [];
-      for (let doc of value.docs as Dynamic)
+        items: SnapshotDatabaseEntry[] = [];
+      for (let doc of value.docs)
         doc.exists &&
           items.push({
             path: collectionPath + "/" + doc.id,
@@ -75,9 +103,9 @@ function createSnapshotDatabaseAdapter(database?: Dynamic): Dynamic {
           });
       return items;
     },
-    async get(documentPath: Dynamic): Promise<Dynamic> {
-      let value: Dynamic = await readServerSnapshot(
-        (): Dynamic => database.doc(documentPath).get(),
+    async get(documentPath: string): Promise<SnapshotDatabaseEntry | null> {
+      let value: DatabaseDocumentSnapshot = await readServerSnapshot(
+        () => database.doc(documentPath).get(),
       );
       return value.exists
         ? {
@@ -88,20 +116,20 @@ function createSnapshotDatabaseAdapter(database?: Dynamic): Dynamic {
           }
         : null;
     },
-    async update(documentPath: Dynamic, changes: Dynamic): Promise<Dynamic> {
+    async update(documentPath: string, changes: DataRecord): Promise<void> {
       await database.doc(documentPath).update({
         ...changes,
       });
     },
-    async set(documentPath: Dynamic, data: Dynamic): Promise<Dynamic> {
+    async set(documentPath: string, data: DataRecord): Promise<void> {
       await database.doc(documentPath).set({
         ...data,
       });
     },
-    async acquire(documentPath: Dynamic, leaseOptions: Dynamic): Promise<Dynamic> {
-      let value: Dynamic = database.doc(documentPath);
+    async acquire(documentPath: string, leaseOptions?: unknown): Promise<DatabaseLease | "unsupported"> {
+      let value: DatabaseDocumentReference = database.doc(documentPath);
       if (typeof value.acquire != "function") return "unsupported";
-      let lease: Dynamic = await value.acquire(leaseOptions);
+      let lease: DatabaseLease = await value.acquire(leaseOptions);
       return {
         acquired: lease.acquired === true,
         ...(typeof lease.expiresAt == "string"
@@ -111,15 +139,15 @@ function createSnapshotDatabaseAdapter(database?: Dynamic): Dynamic {
           : {}),
       };
     },
-    watch(collectionPath: Dynamic, onChange: Dynamic): Dynamic {
-      let flag: Dynamic = true,
-        value: Dynamic,
-        callback: Dynamic = (snapshot?: Dynamic): Dynamic => {
+    watch(collectionPath: string, onChange: (paths?: string[]) => void) {
+      let flag = true,
+        value: (() => void) | undefined,
+        callback = (snapshot: DatabaseCollectionSnapshot): string[] | undefined => {
           try {
             return snapshot
               .docChanges?.()
               .map(
-                (change?: Dynamic): Dynamic => collectionPath + "/" + change.doc.id,
+                (change) => collectionPath + "/" + change.doc.id,
               );
           } catch {
             return;
@@ -130,15 +158,15 @@ function createSnapshotDatabaseAdapter(database?: Dynamic): Dynamic {
           .collection(collectionPath)
           .limit(MAX_SNAPSHOT_COLLECTION_DOCS)
           .onSnapshot(
-            (snapshot?: Dynamic): Dynamic => {
+            (snapshot: DatabaseCollectionSnapshot) => {
               flag ? (flag = false) : onChange(callback(snapshot));
             },
-            (): Dynamic => {},
+            () => {},
           );
       } catch {
         value = undefined;
       }
-      return (): Dynamic => {
+      return () => {
         try {
           value?.();
         } catch {}
@@ -146,8 +174,8 @@ function createSnapshotDatabaseAdapter(database?: Dynamic): Dynamic {
     },
   };
 }
-async function getSnapshotDatabaseAdapter(): Promise<Dynamic> {
-  let value: Dynamic = await resolveDatabaseCapability();
+async function getSnapshotDatabaseAdapter(): Promise<SnapshotDatabaseAdapter | null> {
+  let value: DatabaseCapability | null = await resolveDatabaseCapability();
   return value === null ? null : createSnapshotDatabaseAdapter(value);
 }
 export {
@@ -158,18 +186,9 @@ export {
   MAX_SNAPSHOT_COLLECTION_DOCS,
   parsePublishedIndexMetadata,
   PUBLISH_BUNDLE_EXPIRY_MS,
-  readPortVersion,
+  // 迁移元数据文件路径；导出别名，不在求值时读取 project-paths
+  migrationMetadataPath as readPortVersion,
   readServerSnapshot,
   SNAPSHOT_CACHE_RETRY_DELAY_MS,
   SNAPSHOT_MAX_CACHE_RETRIES,
 };
-export function installPlatformSnapshotDatabase(): () => void {
-  return () => {
-    MAX_PUBLISH_BUNDLE_BYTES = 15 * 1024 * 1024;
-    PUBLISH_BUNDLE_EXPIRY_MS = 5 * 6e4;
-    MAX_SNAPSHOT_COLLECTION_DOCS = 1e3;
-    readPortVersion = migrationMetadataPath;
-    SNAPSHOT_MAX_CACHE_RETRIES = 5;
-    SNAPSHOT_CACHE_RETRY_DELAY_MS = 400;
-  };
-}

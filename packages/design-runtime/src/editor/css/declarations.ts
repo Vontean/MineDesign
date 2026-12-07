@@ -1,32 +1,30 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type { StyleDeclaration } from "../../contracts/editor-model";
 import { camelToKebabCss } from "../html/tag-normalization";
 
-const CssDeclarationsAZaZPattern: Dynamic = /^-?[A-Za-z_][\w-]*$/;
-const CssDeclarationsBehaviorMozBindingPattern: Dynamic = /^(?:behavior|-moz-binding)$|<\/?script|data-dc-script|<\/?x-dc|<\!--/i;
-function normalizeCssProperty(property?: Dynamic): Dynamic {
+const CssDeclarationsAZaZPattern = /^-?[A-Za-z_][\w-]*$/;
+const CssDeclarationsBehaviorMozBindingPattern = /^(?:behavior|-moz-binding)$|<\/?script|data-dc-script|<\/?x-dc|<\!--/i;
+function normalizeCssProperty(property: string): string {
   return property.startsWith("--")
     ? property
     : CssDeclarationsAZaZPattern.test(property)
       ? camelToKebabCss(property).toLowerCase()
       : property.toLowerCase();
 }
-function isUnsafeCssProperty(property?: Dynamic): Dynamic {
+function isUnsafeCssProperty(property: string): boolean {
   return (
     CssDeclarationsBehaviorMozBindingPattern.test(property) ||
     CssDeclarationsBehaviorMozBindingPattern.test(normalizeCssProperty(property))
   );
 }
-function splitCssTokens(css?: Dynamic, separator?: Dynamic): Dynamic {
-  let tokens: Dynamic = [],
-    parenDepth: Dynamic = 0,
-    braceDepth: Dynamic = 0,
-    quoteChar: Dynamic = null,
-    text: Dynamic = "";
-  for (let position: Dynamic = 0; position < css.length; position++) {
-    let char: Dynamic = css[position];
+function splitCssTokens(css: string, separator: string): string[] {
+  let tokens: string[] = [],
+    parenDepth = 0,
+    braceDepth = 0,
+    quoteChar: string | null = null,
+    text = "";
+  for (let position = 0; position < css.length; position++) {
+    let char = css[position];
     if (quoteChar) {
       text += char;
       char === quoteChar && css[position - 1] !== "\\" && (quoteChar = null);
@@ -54,16 +52,16 @@ function splitCssTokens(css?: Dynamic, separator?: Dynamic): Dynamic {
   tokens.push(text);
   return tokens;
 }
-function parseStyleDeclarations(style?: Dynamic): Dynamic {
+function parseStyleDeclarations(style?: string | null): StyleDeclaration[] {
   if (!style) return [];
-  let declarations: Dynamic = [];
-  for (let part of splitCssTokens(style, ";") as Dynamic) {
-    let trimmed: Dynamic = part.trim();
+  let declarations: StyleDeclaration[] = [];
+  for (let part of splitCssTokens(style, ";")) {
+    let trimmed = part.trim();
     if (!trimmed) continue;
-    let colonIndex: Dynamic = trimmed.indexOf(":");
+    let colonIndex = trimmed.indexOf(":");
     if (colonIndex <= 0) continue;
-    let propName: Dynamic = trimmed.slice(0, colonIndex).trim(),
-      propValue: Dynamic = trimmed.slice(colonIndex + 1).trim();
+    let propName = trimmed.slice(0, colonIndex).trim(),
+      propValue = trimmed.slice(colonIndex + 1).trim();
     !propName ||
       !propValue ||
       isUnsafeCssProperty(propName) ||
@@ -74,15 +72,15 @@ function parseStyleDeclarations(style?: Dynamic): Dynamic {
   }
   return declarations;
 }
-function serializeStyleDeclarations(declarations?: Dynamic): Dynamic {
+function serializeStyleDeclarations(declarations: StyleDeclaration[]): string {
   return declarations
-    .map((declaration?: Dynamic): Dynamic => `${declaration.prop}: ${declaration.value}`)
+    .map((declaration: StyleDeclaration): string => `${declaration.prop}: ${declaration.value}`)
     .join("; ");
 }
-function getStyleProperty(style?: Dynamic, property?: Dynamic): Dynamic {
-  let declarations: Dynamic = parseStyleDeclarations(style),
-    normalizedProperty: Dynamic = normalizeCssProperty(property);
-  for (let index: Dynamic = declarations.length - 1; index >= 0; index--)
+function getStyleProperty(style: string | null | undefined, property: string): string {
+  let declarations: StyleDeclaration[] = parseStyleDeclarations(style),
+    normalizedProperty = normalizeCssProperty(property);
+  for (let index = declarations.length - 1; index >= 0; index--)
     if (declarations[index].prop === normalizedProperty)
       return declarations[index].value;
   return "";

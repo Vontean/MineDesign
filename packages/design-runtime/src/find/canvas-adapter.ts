@@ -1,7 +1,18 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
+import type { Rectangle } from "../contracts/geometry";
+import type { CanvasView } from "../contracts/geometry";
+import type {
+  FindAnchor,
+  FindAnnotation,
+  FindCanvasAdapter,
+  FindCanvasEnvironment,
+  FindCameraGlide,
+  FindRevealOptions,
+  FindScrollEntry,
+  FindSource,
+  FindStatus,
+  FindTextSource,
+} from "../contracts/find";
 import { sortArtboardsInReadingOrder } from "../canvas/navigation";
 import { CanvasPanZoomRound } from "../canvas/pan-zoom";
 import { parseDcHtmlDocument } from "../editor/html/dc-document";
@@ -13,23 +24,24 @@ import { classifyTextRangeVisibility, rangeCanvasRect, revealTextRange } from ".
 import { collapseFindWhitespace, findRenderedTextRanges, findTextOffsets } from "./text-ranges";
 import { isLoadingArtboardHtml } from "../platform/design-document-adapter";
 import { annotationTextStyle, annotationVisibleBounds, designPageId, isShapeAnnotation } from "../platform/file-content";
-import type { CanvasAnnotation } from "../contracts/canvas";
 import type { Artboard } from "../contracts/canvas";
 
-var findExcludedEditorSelector: Dynamic;
-var findFrameProbeTimeoutMs: Dynamic;
-var findFrameCaptureTimeoutMs: Dynamic;
-var findViewportRestoreTimeoutMs: Dynamic;
-var findViewportTransformTolerance: Dynamic;
-var findArtboardTitle: Dynamic;
-var waitForFindReveal: Dynamic;
-var textRunCacheLimit: Dynamic;
-var cachedDesignTextRuns: Dynamic;
-function normalizedElementBox(element?: Dynamic, box?: Dynamic): Dynamic {
-  let value: Dynamic = element.clientWidth || 1,
-    elementHeight: Dynamic = element.clientHeight || 1,
-    clampedX: Dynamic = Math.min(Math.max(box.x, 0), value),
-    clampedY: Dynamic = Math.min(Math.max(box.y, 0), elementHeight);
+const findExcludedEditorSelector: string = "[data-dc-editor-overlay],[data-dc-editor-overlay-root],[data-omelette-chrome],[data-omelette-injected],[data-dc-editor-drag-proxy],[data-dc-editor-copy-sink]";
+const findFrameProbeTimeoutMs: number = 8e3;
+const findFrameCaptureTimeoutMs: number = 3e3;
+const findViewportRestoreTimeoutMs: number = 600;
+const findViewportTransformTolerance: number = 8;
+const findArtboardTitle: (artboard: Artboard) => string = (artboard: Artboard): string =>
+  artboard.title ?? artboard.file.replace(/\.dc\.html$/, "");
+const waitForFindReveal: (milliseconds: number) => Promise<void> = (milliseconds: number): Promise<void> =>
+  new Promise<void>((resolve) => setTimeout(resolve, milliseconds));
+const textRunCacheLimit: number = 200;
+const cachedDesignTextRuns: Map<string, { src: string; runs: string[] }> = new Map();
+function normalizedElementBox(element: HTMLElement, box: Rectangle): Rectangle {
+  let value = element.clientWidth || 1,
+    elementHeight = element.clientHeight || 1,
+    clampedX = Math.min(Math.max(box.x, 0), value),
+    clampedY = Math.min(Math.max(box.y, 0), elementHeight);
   return {
     x: clampedX / value,
     y: clampedY / elementHeight,
@@ -37,68 +49,69 @@ function normalizedElementBox(element?: Dynamic, box?: Dynamic): Dynamic {
     h: (Math.min(Math.max(box.y + box.h, clampedY), elementHeight) - clampedY) / elementHeight,
   };
 }
-function annotationTextLines(annotation?: Dynamic): Dynamic {
+function annotationTextLines(annotation: FindAnnotation): string[] {
   if (annotation.kind === "title1")
     return unescapeNoteText(annotation.text).split(`
 `);
-  let callback: Dynamic = (note?: Dynamic): Dynamic =>
+  let callback = (note: string): string =>
     NotesBlocksHandler(note)
-      .map((noteLine?: Dynamic): Dynamic => noteLine.text)
+      .map((noteLine): string => noteLine.text)
       .join("");
+  // 普通笔记的块由 parser 产出，这里只读取文本字段。
   return parseNoteBlocks(annotation.text).flatMap(
-    (source?: Dynamic): Dynamic =>
+    (source): string[] =>
       source.kind === "p"
         ? [callback(source.text)]
         : source.items.map(callback),
   );
 }
 function canRevealFindMatch(
-  settled?: Dynamic,
-  target?: Dynamic,
-  range?: Dynamic,
-): Dynamic {
+  settled: boolean,
+  target: unknown,
+  range: unknown,
+): boolean {
   return settled || !target || !range;
 }
 function revealFindMatchAfterTextEdit(
-  event?: Dynamic,
-  textEditOpen?: Dynamic,
-  reveal?: Dynamic,
-  settle?: Dynamic,
-  commit?: Dynamic,
-): Dynamic {
+  event: { target?: { isContentEditable?: boolean } | null },
+  textEditOpen: boolean,
+  reveal: () => void,
+  settle: (callback: () => void) => void,
+  commit: () => void,
+): void {
   if (textEditOpen || event.target?.isContentEditable !== true)
     return reveal();
-  settle((): Dynamic => {
+  settle((): void => {
     reveal();
     commit();
   });
 }
 function revealFindMatchAfterSettle(
-  needsSettle?: Dynamic,
-  reveal?: Dynamic,
-  settle?: Dynamic,
-  commit?: Dynamic,
-): Dynamic {
+  needsSettle: boolean,
+  reveal: () => void,
+  settle: (callback: () => void) => void,
+  commit: () => void,
+): void {
   if (!needsSettle) return reveal();
-  settle((): Dynamic => {
+  settle((): void => {
     reveal();
     commit();
   });
 }
 function runFindRevealAfterSettle(
-  needsSettle?: Dynamic,
-  signal?: Dynamic,
-  settle?: Dynamic,
-  reveal?: Dynamic,
-): Dynamic {
+  needsSettle: boolean,
+  signal: AbortSignal,
+  settle: (callback: () => void) => void,
+  reveal: () => void,
+): Promise<boolean> | undefined {
   if (!needsSettle) {
     reveal();
     return;
   }
   return new Promise(
-    (notify?: Dynamic): Dynamic =>
-      settle((): Dynamic => {
-        let flag: Dynamic = false;
+    (notify): void =>
+      settle((): void => {
+        let flag = false;
         try {
           signal.aborted || (reveal(), (flag = true));
         } finally {
@@ -108,35 +121,35 @@ function runFindRevealAfterSettle(
   );
 }
 function createCanvasFindAdapter(
-  environment?: Dynamic,
-  timeoutMs: Dynamic = findViewportRestoreTimeoutMs,
-): Dynamic {
-  let values: Dynamic = new Set(),
-    entries: Dynamic = new Map(),
-    activeSubscriptions: Dynamic = new Set(),
-    value: Dynamic = null,
-    text: Dynamic = "",
-    previousText: Dynamic = "",
-    matchedIds: Dynamic = new Set(),
-    scrollEntries: Dynamic = new Map(),
-    callback: Dynamic = (scrollTarget?: Dynamic): Dynamic =>
+  environment: FindCanvasEnvironment,
+  timeoutMs = findViewportRestoreTimeoutMs,
+): FindCanvasAdapter {
+  let values: Set<() => void> = new Set(),
+    entries: Map<string, Set<() => void>> = new Map(),
+    activeSubscriptions: Set<Document> = new Set(),
+    value: string | null = null,
+    text = "",
+    previousText = "",
+    matchedIds: Set<string> = new Set(),
+    scrollEntries: Map<Element | Window, FindScrollEntry> = new Map(),
+    callback = (scrollTarget: Element | Window): [number, number] =>
       "scrollY" in scrollTarget
         ? [scrollTarget.scrollX, scrollTarget.scrollY]
         : [scrollTarget.scrollLeft, scrollTarget.scrollTop],
-    getScrollContainer: Dynamic = (target?: Dynamic): Dynamic =>
+    getScrollContainer = (target: Element | Window): boolean =>
       ("scrollY" in target
         ? target.document.documentElement
         : target
       ).getClientRects().length !== 0,
-    revealRange: Dynamic = (
-      range?: Dynamic,
-      revealOptions?: Dynamic,
-      isReleased?: Dynamic,
-    ): Dynamic =>
+    revealRange = (
+      range: Range | StaticRange,
+      revealOptions: FindRevealOptions,
+      isReleased: () => boolean,
+    ): void =>
       revealTextRange(range, {
         ...revealOptions,
-        onScroll: (scrollTarget?: Dynamic): Dynamic => {
-          let isWindowTarget: Dynamic =
+        onScroll: (scrollTarget: Element | Window): void => {
+          let isWindowTarget =
             "scrollY" in scrollTarget || scrollTarget === revealOptions.card;
           scrollEntries.set(scrollTarget, {
             from:
@@ -147,11 +160,11 @@ function createCanvasFindAdapter(
           });
         },
       }),
-    releaseScrollEntries: Dynamic = (
-      range: Dynamic = null,
-      forceRelease: Dynamic = false,
-    ): Dynamic => {
-      for (let [scrollTarget, scrollState] of [...scrollEntries] as Dynamic)
+    releaseScrollEntries = (
+      range: Range | StaticRange | null = null,
+      forceRelease = false,
+    ): void => {
+      for (let [scrollTarget, scrollState] of [...scrollEntries])
         try {
           if (
             "scrollY" in scrollTarget
@@ -187,87 +200,89 @@ function createCanvasFindAdapter(
           scrollEntries.delete(scrollTarget);
         }
     },
-    notifySubscribers: Dynamic = (): Dynamic => {
+    notifySubscribers = (): void => {
       releaseScrollEntries(null, true);
       matchedIds.clear();
-      for (let unsubscribe of [...values] as Dynamic) unsubscribe();
+      for (let unsubscribe of [...values]) unsubscribe();
     },
-    findInRange: Dynamic = (
-      element?: Element,
-      limit?: Dynamic,
-      query: Dynamic = text,
-    ): Dynamic => {
+    findInRange = (
+      element: Element | null | undefined,
+      limit?: number,
+      query = text,
+    ): Array<Range | StaticRange> | null => {
       if (!element) return null;
       try {
         return findRenderedTextRanges(element, query, {
           limit: limit,
-          skip: (node?: Dynamic): Dynamic =>
+          skip: (node: Element): boolean =>
             node.matches(findExcludedEditorSelector),
         });
       } catch {
         return null;
       }
     },
-    getElementBody: Dynamic = (fileKey: string): Dynamic => {
+    getElementBody = (fileKey: string): HTMLElement | null => {
       try {
         return environment.frame(fileKey)?.contentDocument?.body ?? null;
       } catch {
         return null;
       }
     },
-    extractText: Dynamic = (
-      lines?: Dynamic,
-      query: Dynamic = text,
-    ): Dynamic =>
+    extractText = (
+      lines?: string[] | null,
+      query = text,
+    ): null[] =>
       (lines ?? []).flatMap(
-        (line?: Dynamic): Dynamic =>
+        (line: string): null[] =>
           findTextOffsets(line, query).map(
-            (): Dynamic => null,
+            (): null => null,
           ),
       ),
-    findTitleElement: Dynamic = (fileKey: string): Dynamic => {
-      for (let element of (environment
+    findTitleElement = (fileKey: string): Element | null => {
+      for (let element of environment
         .canvasRoot()
-        ?.querySelectorAll("[data-mega-artboard]") ?? []) as Dynamic)
+        ?.querySelectorAll("[data-mega-artboard]") ?? [])
         if (element.getAttribute("data-mega-artboard") === fileKey)
           return element.querySelector("[data-mega-title-text]");
       return null;
     },
-    findAnnotationElement: Dynamic = (annotationId?: Dynamic): Dynamic => {
-      for (let element of (environment
+    findAnnotationElement = (annotationId: string): Element | null => {
+      for (let element of environment
         .canvasRoot()
-        ?.querySelectorAll("[data-mega-annotation]") ?? []) as Dynamic)
+        ?.querySelectorAll("[data-mega-annotation]") ?? [])
         if (element.getAttribute("data-mega-annotation") === annotationId)
           return element;
       return null;
     },
-    searchCanvas: Dynamic = async (
-      query?: Dynamic,
-      searchOptions?: Dynamic,
-    ): Promise<Dynamic> => {
-      let pageId: Dynamic = environment.pageId();
+    searchCanvas = async (
+      query: string,
+      searchOptions: AbortSignal,
+    ): Promise<FindSource[]> => {
+      let pageId = environment.pageId();
       query !== text && ((previousText = pageId), matchedIds.clear(), releaseScrollEntries());
       text = query;
       if (query === "") return [];
-      let manifest: Dynamic = environment.manifest(),
-        windowFile: Dynamic = environment.windowFile(),
-        hasWindowFile: Dynamic = windowFile !== null,
-        pageIds: Dynamic =
+      let manifest = environment.manifest(),
+        windowFile = environment.windowFile(),
+        hasWindowFile = windowFile !== null,
+        pageIds: string[] =
           manifest.pages && manifest.pages.length > 0
-            ? manifest.pages.map((page?: Dynamic): Dynamic => page.id)
+            ? manifest.pages.map((page): string => page.id)
             : [""],
-        items: Dynamic = [],
-        remainingCapacity: Dynamic = (): Dynamic => 1001 - items.length,
-        appendResults: Dynamic = (
-          source?: Dynamic,
-          resultOptions?: Dynamic,
-        ): Dynamic => {
-          let resultKey: Dynamic =
+        items: FindSource[] = [],
+        remainingCapacity = (): number => 1001 - items.length,
+        appendResults = (
+          source:
+            | { page: string; kind: "note"; id: string }
+            | { page: string; kind: "name" | "text"; file: string },
+          resultOptions: Array<Range | StaticRange | null>,
+        ): void => {
+          let resultKey =
             source.kind === "note" ? source.id : source.file;
           resultOptions
             .slice(0, remainingCapacity())
-            .forEach((range?: Dynamic, rangeIndex?: Dynamic): Dynamic => {
-              let resultId: Dynamic = [
+            .forEach((range, rangeIndex): void => {
+              let resultId = [
                 source.page,
                 source.kind,
                 resultKey,
@@ -283,38 +298,38 @@ function createCanvasFindAdapter(
                 });
             });
         },
-        searchStartedAt: Dynamic = performance.now(),
-        activePageId: Dynamic = pageIds.includes(previousText) ? previousText : pageId;
+        searchStartedAt = performance.now(),
+        activePageId = pageIds.includes(previousText) ? previousText : pageId;
       for (let pageCandidate of [
         activePageId,
-        ...pageIds.filter((otherPageId?: Dynamic): Dynamic => otherPageId !== activePageId),
-      ] as Dynamic) {
-        let isCurrentPage: Dynamic = pageCandidate === pageId,
-          artboards: Dynamic = manifest.artboards
+        ...pageIds.filter((otherPageId): boolean => otherPageId !== activePageId),
+      ]) {
+        let isCurrentPage = pageCandidate === pageId,
+          artboards: FindAnchor[] = manifest.artboards
             .filter(
-              (board?: Dynamic): Dynamic =>
+              (board: Artboard): boolean =>
                 designPageId(board, manifest.pages) === pageCandidate &&
                 !(hasWindowFile && board.frameless),
             )
             .map(
-              (annotation: CanvasAnnotation): Dynamic => ({
+              (annotation: Artboard): FindAnchor => ({
                 ...annotation,
                 board: annotation,
                 note: undefined,
               }),
             ),
-          windowEntries: Dynamic = hasWindowFile
+          windowEntries: FindAnchor[] = hasWindowFile
             ? []
             : (manifest.annotations ?? [])
                 .filter(
-                  (annotation?: Dynamic): Dynamic =>
+                  (annotation: FindAnnotation): boolean =>
                     !isShapeAnnotation(annotation) &&
                     annotation.text !== "" &&
                     designPageId(annotation, manifest.pages) ===
                       pageCandidate,
                 )
                 .map(
-                  (annotation: CanvasAnnotation): Dynamic => ({
+                  (annotation: FindAnnotation): FindAnchor => ({
                     ...annotationVisibleBounds(annotation),
                     note: annotation,
                     board: undefined,
@@ -323,7 +338,8 @@ function createCanvasFindAdapter(
         for (let { board: board, note: note } of sortArtboardsInReadingOrder([
           ...artboards,
           ...windowEntries,
-        ]) as Dynamic) {
+          // 排序只读取矩形的 x/y/w/h，画板与窗口文本条目都按这些字段构造。
+        ] as Artboard[]) as FindAnchor[]) {
           if (searchOptions.aborted || remainingCapacity() <= 0) return items;
           note &&
             appendResults(
@@ -352,7 +368,7 @@ function createCanvasFindAdapter(
                 ? findInRange(findTitleElement(board.file), remainingCapacity())
                 : null) ?? extractText([findArtboardTitle(board)]),
             );
-          let hasTextResults: Dynamic =
+          let hasTextResults: boolean =
             isCurrentPage && (!hasWindowFile || board?.file === windowFile);
           board &&
             appendResults(
@@ -375,35 +391,41 @@ function createCanvasFindAdapter(
       }
       return items;
     },
-    waitForFrame: Dynamic = (fileKey?: string, waitOptions?: Dynamic): Dynamic =>
-      new Promise((resolveFrame?: Dynamic): Dynamic => {
-        let frameWindow: Dynamic = environment.frame(fileKey);
+    waitForFrame = (
+      fileKey: string,
+      waitOptions: AbortSignal,
+    ): Promise<HTMLIFrameElement | null> =>
+      new Promise((resolveFrame): void => {
+        let frameWindow = environment.frame(fileKey);
         if (frameWindow !== null || waitOptions.aborted)
           return resolveFrame(waitOptions.aborted ? null : frameWindow);
-        let cancelProbe: Dynamic = (): Dynamic => {
+        let cancelProbe = (): void => {
             clearTimeout(probeTimer);
             waitOptions.removeEventListener("abort", cancelProbe);
             entries.get(fileKey)?.delete(cancelProbe);
             resolveFrame(waitOptions.aborted ? null : environment.frame(fileKey));
           },
-          probeTimer: Dynamic = setTimeout(cancelProbe, findFrameProbeTimeoutMs);
+          probeTimer = setTimeout(cancelProbe, findFrameProbeTimeoutMs);
         waitOptions.addEventListener("abort", cancelProbe);
         entries.set(fileKey, (entries.get(fileKey) ?? new Set()).add(cancelProbe));
       }),
-    waitUntil: Dynamic = async (
-      condition?: Dynamic,
-      waitOptions?: Dynamic,
-      frameTimeoutMs: Dynamic = findFrameCaptureTimeoutMs,
-    ): Promise<Dynamic> => {
-      let deadline: Dynamic = performance.now() + frameTimeoutMs;
+    waitUntil = async (
+      condition: () => boolean,
+      waitOptions: AbortSignal,
+      frameTimeoutMs = findFrameCaptureTimeoutMs,
+    ): Promise<boolean> => {
+      let deadline = performance.now() + frameTimeoutMs;
       for (; !condition(); ) {
         if (waitOptions.aborted || performance.now() > deadline) return false;
         await waitForFindReveal(50);
       }
       return !waitOptions.aborted;
     },
-    updateRange: Dynamic = (source?: Dynamic, element?: Dynamic): Dynamic => {
-      let range: Dynamic = source.range;
+    updateRange = (
+      source: FindSource,
+      element: Element | null | undefined,
+    ): Range | StaticRange | null => {
+      let range = source.range;
       try {
         if (
           range !== null &&
@@ -413,21 +435,21 @@ function createCanvasFindAdapter(
         )
           return range;
       } catch {}
-      let ranges: Dynamic =
+      let ranges =
         findInRange(element, source.index + 1, source.query) ?? [];
       source.range = ranges[Math.min(source.index, ranges.length - 1)] ?? null;
       return source.range;
     },
-    isVisible: Dynamic = (element: Element): Dynamic =>
+    isVisible = (element: Element | null): boolean =>
       element !== null &&
       element.clientWidth > 0 &&
       element.getClientRects().length > 0,
-    revealInWindow: Dynamic = async (
-      source?: Dynamic,
-      revealOptions?: Dynamic,
-    ): Promise<Dynamic> => {
-      let windowFile: Dynamic = environment.windowFile(),
-        frameWindow: Dynamic =
+    revealInWindow = async (
+      source: FindTextSource,
+      revealOptions: AbortSignal,
+    ): Promise<boolean> => {
+      let windowFile = environment.windowFile(),
+        frameWindow: Window | null =
           windowFile === null || windowFile === source.file
             ? null
             : (environment.frame(windowFile)?.contentWindow ?? null);
@@ -435,10 +457,10 @@ function createCanvasFindAdapter(
         !scrollEntries.has(frameWindow) &&
         scrollEntries.set(frameWindow, {
           from: [0, 0],
-          free: (): Dynamic => environment.scrollsItself(windowFile),
+          free: (): boolean => environment.scrollsItself(windowFile),
           owed: false,
         });
-      let revealResult: Dynamic = environment.showInWindow(
+      let revealResult = environment.showInWindow(
         source.page,
         source.file,
         revealOptions,
@@ -446,14 +468,14 @@ function createCanvasFindAdapter(
       if (
         (revealResult !== undefined && !(await revealResult)) ||
         !(await waitUntil(
-          (): Dynamic => environment.windowFile() === source.file,
+          (): boolean => environment.windowFile() === source.file,
           revealOptions,
         )) ||
         (await waitForFrame(source.file, revealOptions)) === null
       )
         return true;
       await waitForFindReveal(50);
-      let elementRange: Dynamic =
+      let elementRange: Range | StaticRange | null =
         revealOptions.aborted || environment.windowFile() !== source.file
           ? null
           : updateRange(source, getElementBody(source.file));
@@ -464,19 +486,19 @@ function createCanvasFindAdapter(
             {
               viewport: true,
             },
-            (): Dynamic => environment.scrollsItself(source.file),
+            (): boolean => environment.scrollsItself(source.file),
           ),
           !isVisible(environment.frame(source.file)) ||
             classifyTextRangeVisibility(elementRange) !== "never");
     },
-    revealFileRange: Dynamic = async (
-      source?: Dynamic,
-      revealOptions?: Dynamic,
-    ): Promise<Dynamic> => {
-      let fileEntry: Dynamic = environment
+    revealFileRange = async (
+      source: FindTextSource,
+      revealOptions: AbortSignal,
+    ): Promise<boolean> => {
+      let fileEntry = environment
         .manifest()
         .artboards.find(
-          (candidate?: Dynamic): Dynamic => candidate.file === source.file,
+          (candidate: Artboard): boolean => candidate.file === source.file,
         );
       if (!fileEntry) return true;
       environment.showsTextMatchesOnCanvas() &&
@@ -487,7 +509,7 @@ function createCanvasFindAdapter(
       )
         return revealInWindow(source, revealOptions);
       if (source.page !== environment.pageId()) {
-        let pageRevealResult: Dynamic = environment.showPage(
+        let pageRevealResult = environment.showPage(
           source.page,
           fileEntry.file,
           revealOptions,
@@ -496,14 +518,14 @@ function createCanvasFindAdapter(
         value = fileEntry.file;
       }
       environment.panTo(fileEntry);
-      let frameElement: Dynamic = await waitForFrame(fileEntry.file, revealOptions);
+      let frameElement = await waitForFrame(fileEntry.file, revealOptions);
       if (
         value === fileEntry.file &&
         frameElement !== null &&
         environment.editorOn !== undefined
       ) {
-        let paintResult: Dynamic = await waitUntil(
-          (): Dynamic => environment.editorOn?.(fileEntry.file) === true,
+        let paintResult = await waitUntil(
+          (): boolean => environment.editorOn?.(fileEntry.file) === true,
           revealOptions,
           timeoutMs,
         );
@@ -512,7 +534,7 @@ function createCanvasFindAdapter(
         frameElement = environment.frame(fileEntry.file);
         paintResult && notifySubscribers();
       }
-      let textRange: Dynamic =
+      let textRange: Range | StaticRange | null =
         frameElement === null ? null : updateRange(source, getElementBody(fileEntry.file));
       if (frameElement === null || textRange === null || !isVisible(frameElement))
         return true;
@@ -522,14 +544,14 @@ function createCanvasFindAdapter(
           {
             viewport: true,
           },
-          (): Dynamic => environment.scrollsItself(fileEntry.file),
+          (): boolean => environment.scrollsItself(fileEntry.file),
         );
-      let sourceBox: Dynamic =
+      let sourceBox: Rectangle | null =
         classifyTextRangeVisibility(textRange) === "shown"
           ? rangeCanvasRect(textRange)
           : null;
       if (sourceBox === null) return false;
-      let normalizedBox: Dynamic = normalizedElementBox(frameElement, sourceBox);
+      let normalizedBox = normalizedElementBox(frameElement, sourceBox);
       environment.panTo(
         {
           x: fileEntry.x + normalizedBox.x * fileEntry.w,
@@ -541,55 +563,55 @@ function createCanvasFindAdapter(
       );
       return true;
     },
-    findSourceById: Dynamic = (sourceId?: Dynamic): Dynamic =>
+    findSourceById = (sourceId: string | undefined): FindAnnotation | undefined =>
       (environment.manifest().annotations ?? []).find(
-        (source?: Dynamic): Dynamic => source.id === sourceId,
+        (source: FindAnnotation): boolean => source.id === sourceId,
       ),
-    findSourceBounds: Dynamic = (source?: Dynamic): Dynamic => {
-      let manifest: Dynamic = environment.manifest();
+    findSourceBounds = (source: FindSource): Artboard | Rectangle | null => {
+      let manifest = environment.manifest();
       if (source.kind === "name")
         return (
           manifest.artboards.find(
-            (sourceEntry?: Dynamic): Dynamic => sourceEntry.file === source.file,
+            (sourceEntry: Artboard): boolean => sourceEntry.file === source.file,
           ) ?? null
         );
-      let annotation: Dynamic = findSourceById(source.id);
+      let annotation = findSourceById(source.id);
       return annotation ? annotationVisibleBounds(annotation) : null;
     },
-    revealSource: Dynamic = async (
-      source?: Dynamic,
-      revealOptions?: Dynamic,
-    ): Promise<Dynamic> => {
+    revealSource = async (
+      source: FindSource,
+      revealOptions: AbortSignal,
+    ): Promise<boolean> => {
       if (environment.windowFile() !== null) return true;
-      let sourceBounds: Dynamic = findSourceBounds(source);
+      let sourceBounds = findSourceBounds(source);
       if (sourceBounds === null) return true;
-      let getSourceElement: Dynamic = (): Dynamic =>
+      let getSourceElement = (): Element | null =>
         source.kind === "note"
           ? findAnnotationElement(source.id)
           : findTitleElement(source.file);
       if (source.page !== environment.pageId()) {
-        let pageReveal: Dynamic = environment.showPage(
+        let pageReveal = environment.showPage(
           source.page,
           undefined,
           revealOptions,
         );
         if (pageReveal !== undefined && !(await pageReveal)) return true;
-        await waitUntil((): Dynamic => getSourceElement() !== null, revealOptions);
+        await waitUntil((): boolean => getSourceElement() !== null, revealOptions);
       }
       if (revealOptions.aborted) return true;
-      let sourceElementForNote: Dynamic = getSourceElement(),
-        sourceRange: Dynamic = updateRange(
+      let sourceElementForNote = getSourceElement(),
+        sourceRange: Range | StaticRange | null = updateRange(
           source,
           source.kind === "note"
             ? sourceElementForNote?.querySelector("[data-note-text]")
             : sourceElementForNote,
         ),
-        sourceEntry: Dynamic =
+        sourceEntry =
           source.kind === "note" ? findSourceById(source.id) : undefined,
-        sourceElement: Dynamic = sourceEntry
+        sourceElement: Element | null | undefined = sourceEntry
           ? sourceElementForNote?.querySelector("[data-note-scroll]")
           : null,
-        keepSourceVisible: Dynamic = (): Dynamic =>
+        keepSourceVisible = (): boolean =>
           sourceElement == null ||
           /auto|scroll/.test(
             sourceElement.ownerDocument.defaultView?.getComputedStyle(sourceElement)
@@ -612,14 +634,14 @@ function createCanvasFindAdapter(
           },
           keepSourceVisible,
         );
-      let isRangeHidden: Dynamic =
+      let isRangeHidden: boolean =
         sourceRange !== null &&
         sourceElementForNote !== null &&
         classifyTextRangeVisibility(sourceRange, {
           within: sourceElementForNote,
         }) === "never";
       if (isRangeHidden && source.kind === "note") return false;
-      let rangeRectangle: Dynamic =
+      let rangeRectangle: Rectangle | null =
         sourceRange === null || isRangeHidden
           ? null
           : rangeCanvasRect(sourceRange);
@@ -630,8 +652,8 @@ function createCanvasFindAdapter(
     };
   return {
     search: searchCanvas,
-    async reveal(source: Dynamic, revealOptions: Dynamic): Promise<Dynamic> {
-      let flag: Dynamic = true;
+    async reveal(source: FindSource, revealOptions: AbortSignal): Promise<boolean> {
+      let flag = true;
       try {
         flag = await (source.kind === "text"
           ? revealFileRange(source, revealOptions)
@@ -642,11 +664,11 @@ function createCanvasFindAdapter(
       !flag && !revealOptions.aborted && matchedIds.add(source.key);
       return flag || revealOptions.aborted;
     },
-    paint(ranges: Dynamic, highlightIndex: Dynamic): Dynamic {
-      let rangesByDocument: Dynamic = new Map();
-      for (let { range: range } of ranges as Dynamic)
+    paint(ranges: FindSource[], highlightIndex: number): void {
+      let rangesByDocument: Map<Document, Array<Range | StaticRange>> = new Map();
+      for (let { range: range } of ranges)
         try {
-          let document: Dynamic = range?.startContainer.ownerDocument;
+          let document = range?.startContainer.ownerDocument;
           range &&
             document &&
             range.startContainer.isConnected &&
@@ -654,13 +676,13 @@ function createCanvasFindAdapter(
         } catch {
           continue;
         }
-      let selectedRange: Dynamic = ranges[highlightIndex]?.range ?? null,
-        documents: Dynamic = new Set(rangesByDocument.keys());
+      let selectedRange = ranges[highlightIndex]?.range ?? null,
+        documents: Set<Document> = new Set(rangesByDocument.keys());
       for (let document of new Set([
         ...activeSubscriptions,
         ...rangesByDocument.keys(),
-      ]) as Dynamic) {
-        let entry: Dynamic = rangesByDocument.get(document);
+      ])) {
+        let entry = rangesByDocument.get(document);
         try {
           entry
             ? applyFindHighlights(
@@ -675,9 +697,9 @@ function createCanvasFindAdapter(
       }
       activeSubscriptions = documents;
     },
-    clear(): Dynamic {
+    clear(): void {
       releaseScrollEntries();
-      for (let document of activeSubscriptions as Dynamic)
+      for (let document of activeSubscriptions)
         try {
           clearFindHighlights(document);
         } catch {}
@@ -687,33 +709,33 @@ function createCanvasFindAdapter(
       value = null;
       environment.keepRunning(null);
     },
-    subscribe(subscriber: Dynamic): Dynamic {
+    subscribe(subscriber: () => void): () => void {
       values.add(subscriber);
-      return (): Dynamic => {
+      return (): void => {
         values.delete(subscriber);
       };
     },
-    describe(source: Dynamic): Dynamic {
-      let manifest: Dynamic = environment.manifest(),
-        label: Dynamic =
+    describe(source: FindSource): string | undefined {
+      let manifest = environment.manifest(),
+        label =
           source.page === environment.pageId()
             ? ""
             : (manifest.pages?.find(
-                (board?: Dynamic): Dynamic => board.id === source.page,
+                (board): boolean => board.id === source.page,
               )?.name ?? ""),
-        artboard: Dynamic =
+        artboard: Artboard | undefined =
           source.kind === "note"
             ? undefined
             : manifest.artboards.find(
-                (annotation?: Dynamic): Dynamic => annotation.file === source.file,
+                (annotation: Artboard): boolean => annotation.file === source.file,
               ),
-        note: Dynamic =
+        note: FindAnnotation | undefined =
           source.kind === "note"
             ? (manifest.annotations ?? []).find(
-                (annotation: CanvasAnnotation): Dynamic => annotation.id === source.id,
+                (annotation: FindAnnotation): boolean => annotation.id === source.id,
               )
             : undefined,
-        labelSuffix: Dynamic = artboard
+        labelSuffix: string | undefined = artboard
           ? (/^artboard\b/i.test(findArtboardTitle(artboard))
               ? ""
               : "Artboard ") + findArtboardTitle(artboard)
@@ -729,48 +751,54 @@ function createCanvasFindAdapter(
           : label + ", " + labelSuffix;
     },
     changed: notifySubscribers,
-    frameBooted(fileKey: string): Dynamic {
-      for (let releaseCallback of [...(entries.get(fileKey) ?? [])] as Dynamic) releaseCallback();
+    frameBooted(fileKey: string): void {
+      for (let releaseCallback of [...(entries.get(fileKey) ?? [])]) releaseCallback();
       notifySubscribers();
     },
   };
 }
-function findRestoreCamera(camera?: Dynamic, glide?: Dynamic): Dynamic {
+function findRestoreCamera(
+  camera: CanvasView,
+  glide: FindCameraGlide | null,
+): CanvasView {
   return glide !== null && isCompatibleFindCameraGlide(camera, glide)
     ? glide.from
     : camera;
 }
 function isCompatibleFindCameraGlide(
-  camera?: Dynamic,
-  glide?: Dynamic,
-): Dynamic {
+  camera: CanvasView,
+  glide: FindCameraGlide,
+): boolean {
   if (
     camera.scale !== glide.from.scale ||
     glide.to.scale !== glide.from.scale
   )
     return false;
-  let value: Dynamic = glide.to.x - glide.from.x,
-    deltaY: Dynamic = glide.to.y - glide.from.y,
-    deltaX: Dynamic = camera.x - glide.from.x,
-    deltaCameraY: Dynamic = camera.y - glide.from.y,
-    distance: Dynamic = Math.hypot(value, deltaY),
-    tolerance: Dynamic = 0.5 / camera.scale,
-    minProjection: Dynamic =
+  let value = glide.to.x - glide.from.x,
+    deltaY = glide.to.y - glide.from.y,
+    deltaX = camera.x - glide.from.x,
+    deltaCameraY = camera.y - glide.from.y,
+    distance = Math.hypot(value, deltaY),
+    tolerance = 0.5 / camera.scale,
+    minProjection =
       distance === 0
         ? Math.hypot(deltaX, deltaCameraY)
         : Math.abs(value * deltaCameraY - deltaY * deltaX) / distance,
-    projection: Dynamic =
+    projection =
       distance === 0 ? 0 : (value * deltaX + deltaY * deltaCameraY) / distance;
   return minProjection <= tolerance && projection >= -tolerance && projection <= distance + tolerance;
 }
-function designFileTextRuns(file?: string, source?: Dynamic): Dynamic {
+function designFileTextRuns(
+  file: string,
+  source: string | undefined,
+): string[] | null {
   if (source === undefined || isLoadingArtboardHtml(source))
     return null;
-  let entry: Dynamic = cachedDesignTextRuns.get(file);
+  let entry = cachedDesignTextRuns.get(file);
   if (entry?.src === source) return entry.runs;
   try {
-    let value: Dynamic = parseDcHtmlDocument(source),
-      textRuns: Dynamic = (
+    let value = parseDcHtmlDocument(source),
+      textRuns: string[] = (
         value
           ? new DcEditorModel(value.template)
           : new DcEditorModel(source, {
@@ -779,7 +807,7 @@ function designFileTextRuns(file?: string, source?: Dynamic): Dynamic {
       )
         .textRuns()
         .map(
-          (line?: Dynamic): Dynamic =>
+          (line: string): string =>
             collapseFindWhitespace(line).trim(),
         );
     cachedDesignTextRuns.delete(file);
@@ -787,7 +815,7 @@ function designFileTextRuns(file?: string, source?: Dynamic): Dynamic {
       src: source,
       runs: textRuns,
     });
-    for (let fileKey of cachedDesignTextRuns.keys() as Dynamic) {
+    for (let fileKey of cachedDesignTextRuns.keys()) {
       if (cachedDesignTextRuns.size <= textRunCacheLimit) break;
       cachedDesignTextRuns.delete(fileKey);
     }
@@ -817,19 +845,3 @@ export {
   textRunCacheLimit,
   waitForFindReveal,
 };
-export function installFindCanvasAdapter(): () => void {
-  return () => {
-    findExcludedEditorSelector =
-      "[data-dc-editor-overlay],[data-dc-editor-overlay-root],[data-omelette-chrome],[data-omelette-injected],[data-dc-editor-drag-proxy],[data-dc-editor-copy-sink]";
-    findFrameProbeTimeoutMs = 8e3;
-    findFrameCaptureTimeoutMs = 3e3;
-    findViewportRestoreTimeoutMs = 600;
-    findViewportTransformTolerance = 8;
-    findArtboardTitle = (artboard: Artboard): Dynamic =>
-      artboard.title ?? artboard.file.replace(/\.dc\.html$/, "");
-    waitForFindReveal = (milliseconds?: Dynamic): Dynamic =>
-      new Promise((resolve?: Dynamic): Dynamic => setTimeout(resolve, milliseconds));
-    textRunCacheLimit = 200;
-    cachedDesignTextRuns = new Map();
-  };
-}

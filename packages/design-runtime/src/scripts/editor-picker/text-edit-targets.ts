@@ -1,17 +1,21 @@
-import type { Dynamic } from "../../runtime-types";
-
-interface ScriptTextTarget {
+export interface ScriptTextTarget {
   start: number;
   end: number;
   quote: string;
   value: string;
 }
 
-interface ReopenedScript {
+export interface ReopenedScript {
   start: number;
   end: number;
   text: string;
   from: string;
+}
+
+interface PreviousTextEdit {
+  text?: string;
+  scriptTarget?: ScriptTextTarget | null;
+  propTarget?: { prop: string; value: string } | null;
 }
 
 export function resolveTextSeed(
@@ -19,7 +23,7 @@ export function resolveTextSeed(
   seed: string | null | undefined,
   scriptValues: ScriptTextTarget[],
   props: Record<string, unknown>,
-  previousEdit: Dynamic,
+  previousEdit: PreviousTextEdit | null | undefined,
 ) {
   let text = "";
   let scriptTarget: ScriptTextTarget | null = null;
@@ -32,7 +36,8 @@ export function resolveTextSeed(
     const token = /^\s*\{\{\s*([A-Za-z_$][\w$]*)\s*\}\}\s*$/.exec(seed)?.[1];
     if (token && Object.prototype.hasOwnProperty.call(props, token) && props[token] === text) {
       if (previousEdit?.propTarget?.prop === token && previousEdit.propTarget.value === text &&
-          previousEdit.text.length <= 16384) text = previousEdit.text;
+          // 运行时保证：propTarget 存在说明上次编辑结果带有 text。
+          previousEdit.text!.length <= 16384) text = previousEdit.text!;
       propTarget = { prop: token, value: text };
     } else {
       let match: ScriptTextTarget | null = null;
@@ -50,9 +55,11 @@ export function resolveTextSeed(
         scriptTarget = { start: match.start, end: match.end, quote: match.quote, value: text };
         const previous = previousEdit?.scriptTarget;
         if (previous) {
-          reopen = { start: previous.start, end: previous.end, text: previousEdit.text, from: text };
+          // 运行时保证：scriptTarget 存在说明上次编辑结果带有 text。
+          reopen = { start: previous.start, end: previous.end, text: previousEdit.text!, from: text };
           if (match.start === previous.start && match.end === previous.end && previous.value === text) {
-            reopen.from = text = previousEdit.text;
+            // 同上：此时上次编辑结果来自同一次文本编辑。
+            reopen.from = text = previousEdit.text!;
           }
         }
       }
@@ -78,8 +85,10 @@ export function plainTextFromDom(element: Element) {
   function read(parent: Node) {
     for (const child of parent.childNodes) {
       if (child.nodeType === Node.TEXT_NODE) {
+        // 运行时保证：nodeType 为 TEXT_NODE 时 nodeValue 是字符串。
         parts.push(child.nodeValue!);
       } else if (child.nodeType === Node.ELEMENT_NODE) {
+        // 运行时保证：nodeType 为 ELEMENT_NODE 时 child 是 Element。
         const tag = (child as Element).tagName;
         if (tag === "BR") {
           parts.push(child.nextSibling || child.previousSibling ? "\n" : "");

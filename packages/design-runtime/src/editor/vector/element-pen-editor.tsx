@@ -1,32 +1,42 @@
 import { useUiLocale } from '../../ui-locale.ts';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type { ReactElement } from "react";
+import type { ChromePen } from "../../canvas/frame-payloads";
+import type { Point, Rectangle } from "../../contracts/geometry";
+import type { VectorPath, VectorPathBounds } from "../../contracts/vector";
+import type { VectorPenPathState } from "../../contracts/vector-editor";
 import { reactForVectorPathEditor } from "../hooks/latest-callback";
 import { simplifyVectorPath } from "./annotation-pen-editor";
 import { VectorPathEditor } from "./path-editor";
 import { mapVectorPath, serializeVectorPath, serializeVectorPathBounds } from "./path-parsing";
 import { maxCanvasItemDimension as MAX_CANVAS_ITEM_DIMENSION } from "../../platform/file-content";
 
-const VectorElementPenEditorLimit: Dynamic = 24e3;
-const VectorElementPenEditorXYConfig: Dynamic = {
+const VectorElementPenEditorLimit = 24e3;
+const VectorElementPenEditorXYConfig = {
   x: 0,
   y: 0,
 };
+/** 画板元素钢笔编辑：把元素内的笔画作为锚点编辑，并回写预览与提交。 */
+export interface ElementPenEditorProps {
+  pen: ChromePen;
+  scale: number;
+  onPreview: (tid: number, path: string | null) => void;
+  onCommitStroke: (tid: number, bounds: Rectangle, d: string) => void;
+  onGesture?: (active: boolean) => void;
+}
 function ElementPenEditor({
   pen: pen,
   scale: scale,
   onPreview: onPreview,
   onCommitStroke: onCommitStroke,
   onGesture: onGesture,
-}: Dynamic): Dynamic {
+}: ElementPenEditorProps): ReactElement {
   useUiLocale();
-  let pathSignature: Dynamic =
+  let pathSignature =
       pen.d + "|" + [pen.x, pen.y, pen.w, pen.h, pen.vbW, pen.vbH].join(","),
-    [pathState, setPathState]: Dynamic = (0,
+    [pathState, setPathState]: [VectorPenPathState, (next: VectorPenPathState | ((previous: VectorPenPathState) => VectorPenPathState)) => void] = (0,
     reactForVectorPathEditor.useState)(
-      (): Dynamic => ({
+      (): VectorPenPathState => ({
         source: pathSignature,
         path: elementVectorPath(pen),
       }),
@@ -36,28 +46,28 @@ function ElementPenEditor({
       source: pathSignature,
       path: elementVectorPath(pen),
     });
-  let animationFrameRef: Dynamic = (0, reactForVectorPathEditor.useRef)(0),
-    tid: Dynamic = pen.tid,
-    previewRef: Dynamic = (0, reactForVectorPathEditor.useRef)(
+  let animationFrameRef: { current: number } = (0, reactForVectorPathEditor.useRef)(0),
+    tid: number = pen.tid,
+    previewRef: { current: (tid: number, path: string | null) => void } = (0, reactForVectorPathEditor.useRef)(
       onPreview,
     );
   previewRef.current = onPreview;
   (0, reactForVectorPathEditor.useEffect)(
-    (): Dynamic => (): Dynamic => {
+    () => () => {
       cancelAnimationFrame(animationFrameRef.current);
       previewRef.current(tid, null);
     },
     [tid],
   );
-  let callback: Dynamic = (path: string): Dynamic => {
+  let callback = (path: VectorPath): void => {
       cancelAnimationFrame(animationFrameRef.current);
-      animationFrameRef.current = requestAnimationFrame((): Dynamic => {
+      animationFrameRef.current = requestAnimationFrame(() => {
         onPreview(
           pen.tid,
           serializeVectorPath(
             mapVectorPath(
               path,
-              (point?: Dynamic): Dynamic => ({
+              (point: Point) => ({
                 x: ((point.x - pen.x) * pen.vbW) / pen.w,
                 y: ((point.y - pen.y) * pen.vbH) / pen.h,
               }),
@@ -67,7 +77,7 @@ function ElementPenEditor({
         );
       });
     },
-    cancelEditing: Dynamic = (): Dynamic => {
+    cancelEditing = (): void => {
       cancelAnimationFrame(animationFrameRef.current);
       setPathState({
         source: pathSignature,
@@ -75,14 +85,14 @@ function ElementPenEditor({
       });
       onPreview(pen.tid, null);
     },
-    serializeStroke: Dynamic = (
-      candidatePath?: Dynamic,
-      includeClose: Dynamic = false,
-    ): Dynamic => {
-      let serializedStroke: Dynamic = serializeVectorPathBounds(
+    serializeStroke = (
+      candidatePath: VectorPath,
+      includeClose = false,
+    ): VectorPathBounds | null => {
+      let serializedStroke: VectorPathBounds | null = serializeVectorPathBounds(
         mapVectorPath(
           candidatePath,
-          (point?: Dynamic): Dynamic => ({
+          (point: Point) => ({
             x: point.x * pen.kx,
             y: point.y * pen.ky,
           }),
@@ -105,10 +115,10 @@ function ElementPenEditor({
       scale={scale}
       origin={VectorElementPenEditorXYConfig}
       onGesture={onGesture}
-      onLive={(livePath?: Dynamic): Dynamic => {
+      onLive={(livePath: VectorPath) => {
         serializeStroke(livePath) &&
           (setPathState(
-            (previousState?: Dynamic): Dynamic => ({
+            (previousState: VectorPenPathState): VectorPenPathState => ({
               ...previousState,
               path: livePath,
             }),
@@ -116,15 +126,15 @@ function ElementPenEditor({
           callback(livePath));
       }}
       onCommit={(
-        committedPath?: Dynamic,
-        commitOptions?: Dynamic,
-        isFinal?: Dynamic,
-      ): Dynamic => {
+        committedPath: VectorPath,
+        commitOptions: VectorPath,
+        isFinal?: boolean,
+      ) => {
         cancelAnimationFrame(animationFrameRef.current);
-        let committedStroke: Dynamic = serializeStroke(commitOptions, isFinal);
+        let committedStroke: VectorPathBounds | null = serializeStroke(commitOptions, isFinal);
         if (!committedStroke) return cancelEditing();
         setPathState(
-          (nextState?: Dynamic): Dynamic => ({
+          (nextState: VectorPenPathState): VectorPenPathState => ({
             ...nextState,
             path: commitOptions,
           }),
@@ -144,7 +154,7 @@ function ElementPenEditor({
     />
   );
 }
-function elementVectorPath(bounds?: Dynamic): Dynamic {
+function elementVectorPath(bounds: ChromePen): VectorPath {
   return simplifyVectorPath(
     bounds.d,
     {

@@ -29,61 +29,129 @@ import { canvasShapeReact as React } from "../../canvas/shape";
 import { resolveTextListState } from "../text/list-state";
 import { startPickerTextEdit } from "../picker/bridge";
 import { textContrastGround } from "../inspector/editor";
-import { type Dynamic } from "../../runtime-types";
+import type { ReactNode } from "react";
+import type { LayoutCommit, LayoutStyleRow } from "../properties/layout-section";
+import type { AppearanceEdit, AppearanceRow, VisibleInspectorProperties } from "../properties/appearance-section";
+import type { CssEffectRow } from "../properties/css-effects";
+import type { PropertyActionItem } from "../properties/primitives";
+import type { SessionSelection } from "../../contracts/canvas";
+import type { PreviewTarget, Ref } from "./selection-state";
+import type { TypographySessionModel } from "../typography/session-model";
 import { uiMessage } from "@minedesign/contracts/ui-messages";
+
+type InspectorSectionRow = CssEffectRow & {
+  readonly companionMixed?: boolean;
+  readonly [key: string]: unknown;
+};
+
+interface InspectorSectionView {
+  readonly id: string;
+  readonly title: string;
+  readonly rows: InspectorSectionRow[];
+  readonly shadowTarget?: "box" | "text" | "shape";
+  readonly dropShadowReason?: string;
+}
+
+interface InspectedSelectionView {
+  readonly sections: Array<{ readonly rows: InspectorSectionRow[] }>;
+  readonly advanced: Array<{
+    readonly prop: string;
+    readonly mixed?: boolean;
+    readonly value?: string | null;
+  }>;
+}
+
+/** 模板状态实际模型具备这些方法；入口的 SessionModel 只声明了其中一部分。 */
+interface InspectorTemplateStateView {
+  readonly model: {
+    tagName(tid: number): string | null;
+    element(tid: number): Element | null;
+    isTextEditable(tid: number): boolean;
+    classSources(...args: unknown[]): unknown;
+    anyHasInlineDecl?(tids: number[], property: string): boolean;
+    classOnlyStyleAttr?(tid: number): string;
+  };
+}
+
+interface TextListStateView {
+  readonly value: string;
+  readonly mixed: boolean;
+  readonly off: string | null;
+  readonly live: boolean;
+}
+
+type InspectorPropertyRow = LayoutStyleRow | AppearanceRow | CssEffectRow;
+
+interface PropertyRowOverrides {
+  readonly onCommit?: (prop: string, value: unknown) => void;
+  readonly onCommitMany?: (edits: AppearanceEdit[]) => void;
+  readonly trailing?: ReactNode;
+  readonly extraMenuItems?: PropertyActionItem[];
+}
+
+interface TextListConfig {
+  withRow(rows: readonly InspectorSectionRow[]): ReactNode;
+  addItems: PropertyActionItem[];
+}
 
 interface InspectorSectionContext {
   readonly view: {
-    readonly embed: Dynamic;
-    readonly installGen: Dynamic;
-    readonly nonDcFile: Dynamic;
-    readonly readOnly: Dynamic;
-    readonly getPreviewFrame: Dynamic;
-    readonly previewFrameRef: Dynamic;
+    readonly embed: boolean;
+    readonly installGen: unknown;
+    readonly nonDcFile: boolean;
+    readonly readOnly: boolean;
+    readonly getPreviewFrame: () => PreviewTarget | null | undefined;
+    readonly previewFrameRef: Ref<HTMLIFrameElement | null>;
   };
   readonly selection: {
-    readonly rootName: Dynamic;
-    readonly selectionScopeKey: Dynamic;
-    readonly detachedTextStyleSelectionKey: Dynamic;
-    readonly inspectorTemplateState: Dynamic;
-    readonly selection: Dynamic;
-    readonly selectionParentDisplay: Dynamic;
-    readonly existingSelectedTids: Dynamic;
-    readonly isExternalTemplateSelection: Dynamic;
-    readonly isLoopDrivenSelection: Dynamic;
-    readonly inspectedSelection: Dynamic;
-    readonly selectionTypography: Dynamic;
-    readonly isComponentSelection: Dynamic;
-    readonly pendingTextState: Dynamic;
-    readonly computedSelectionStyle: Dynamic;
+    readonly rootName: string;
+    readonly selectionScopeKey: string;
+    readonly detachedTextStyleSelectionKey: string;
+    readonly inspectorTemplateState: InspectorTemplateStateView | null | undefined;
+    readonly selection: SessionSelection | null;
+    readonly selectionParentDisplay: string | undefined;
+    readonly existingSelectedTids: number[];
+    readonly isExternalTemplateSelection: boolean;
+    readonly isLoopDrivenSelection: boolean;
+    readonly inspectedSelection: InspectedSelectionView | null;
+    readonly selectionTypography: TypographySessionModel | null;
+    readonly isComponentSelection: boolean;
+    readonly pendingTextState: unknown;
+    readonly computedSelectionStyle: Record<string, string>;
   };
   readonly actions: {
-    readonly setDetachedTextStyleSelectionKey: Dynamic;
-    readonly scheduleInspectorRefresh: Dynamic;
-    readonly editSelectionProperties: Dynamic;
-    readonly setForceShownProperties: Dynamic;
+    readonly setDetachedTextStyleSelectionKey: (key: string | null) => void;
+    readonly scheduleInspectorRefresh: () => void;
+    readonly editSelectionProperties: (edits: readonly unknown[]) => unknown;
+    readonly setForceShownProperties: (update: (current: ReadonlySet<string>) => Set<string>) => void;
   };
   readonly properties: {
-    readonly visibleInspectorProperties: Dynamic;
-    readonly isInspectorPropertyShown: Dynamic;
-    readonly getAddPropertyItems: Dynamic;
-    readonly renderInspectorPropertyRow: Dynamic;
-    readonly renderInspectorPropertyRows: Dynamic;
-    readonly componentPropsPanel: Dynamic;
-    readonly inspectorSections: Dynamic;
-    readonly forceShownProperties: Dynamic;
+    readonly visibleInspectorProperties: VisibleInspectorProperties;
+    isInspectorPropertyShown(row: InspectorPropertyRow): boolean;
+    getAddPropertyItems(rows: readonly InspectorPropertyRow[], includeVisible?: boolean): PropertyActionItem[];
+    renderInspectorPropertyRow(row: InspectorPropertyRow, overrides?: PropertyRowOverrides): ReactNode;
+    renderInspectorPropertyRows(
+      rows: readonly InspectorPropertyRow[],
+      footer?: ReactNode,
+      extraMenuItems?: PropertyActionItem[],
+    ): ReactNode;
+    readonly componentPropsPanel: ReactNode;
+    readonly inspectorSections: InspectorSectionView[];
+    readonly forceShownProperties: ReadonlySet<string>;
   };
 }
 
 /** 渲染属性面板时对每个分区运行：按分区 id 渲染布局、外观、文字、媒体、效果或通用属性分区，并接上对应的提交回调与只读禁用说明。 */
-export function renderInspectorSection(deps: InspectorSectionContext, section?: Dynamic): Dynamic {
-                    if (section.id === "sizing" || section.id === "size")
+export function renderInspectorSection(deps: InspectorSectionContext, section: unknown): ReactNode {
+                    // 保持原实现：类型声明与运行时不一致，断言不改变运行时行为。
+                    if ((section as InspectorSectionView).id === "sizing" || (section as InspectorSectionView).id === "size")
                       return (() => {
                         const SizingFragment =
                           React.default.Fragment;
                         const sizingProps = {
                           children: [
-                            section.id === deps.properties.inspectorSections[0]?.id && (
+                            // 保持原实现：类型声明与运行时不一致，断言不改变运行时行为。
+                            (section as InspectorSectionView).id === deps.properties.inspectorSections[0]?.id && (
                               <div
                                 className={cn(
                                   "py-0.5",
@@ -97,7 +165,7 @@ export function renderInspectorSection(deps: InspectorSectionContext, section?: 
                                   rows={
                                     deps.selection.inspectedSelection
                                       ? deps.selection.inspectedSelection.sections.flatMap(
-                                          (subsection?: Dynamic): Dynamic =>
+                                          (subsection: { readonly rows: InspectorSectionRow[] }): InspectorSectionRow[] =>
                                             subsection.rows,
                                         )
                                       : []
@@ -107,7 +175,7 @@ export function renderInspectorSection(deps: InspectorSectionContext, section?: 
                                   multi={deps.selection.existingSelectedTids.length > 1}
                                   standaloneTranslate={
                                     !!deps.selection.inspectedSelection?.advanced.some(
-                                      (row?: Dynamic): Dynamic =>
+                                      (row: { readonly prop: string; readonly mixed?: boolean; readonly value?: string | null }): boolean =>
                                         row.prop === "translate" &&
                                         (row.mixed ||
                                           ((row.value ?? "").trim() !==
@@ -119,7 +187,7 @@ export function renderInspectorSection(deps: InspectorSectionContext, section?: 
                                               .trim()
                                               .split(/\s+/)
                                               .every(
-                                                (token?: Dynamic): Dynamic =>
+                                                (token: string): boolean =>
                                                   parseCssNumber(
                                                     token,
                                                   )?.value === 0,
@@ -137,85 +205,96 @@ export function renderInspectorSection(deps: InspectorSectionContext, section?: 
                                       ? "Set Position to Absolute first \u2014 a mounted component ignores margins, so it aligns only by its offsets and never to a centre"
                                       : undefined
                                   }
-                                  onCommitMany={(edits?: Dynamic): Dynamic =>
+                                  onCommitMany={(edits: LayoutCommit[]): unknown =>
                                     deps.actions.editSelectionProperties(edits)
                                   }
                                 />
                               </div>
                             ),
-                            section.id === deps.properties.inspectorSections[0]?.id && deps.properties.componentPropsPanel,
+                            // 保持原实现：类型声明与运行时不一致，断言不改变运行时行为。
+                            (section as InspectorSectionView).id === deps.properties.inspectorSections[0]?.id && deps.properties.componentPropsPanel,
                             (() => {
                               const LayoutSectionView =
                                 InspectorLayoutSection;
                               const layoutProps = {
-                                sec: section,
+                                // 保持原实现：类型声明与运行时不一致，断言不改变运行时行为。
+                                sec: section as InspectorSectionView,
                                 selKey: deps.selection.selectionScopeKey,
                                 isNested: deps.selection.isExternalTemplateSelection,
                                 readOnly: deps.view.readOnly,
                                 renderRows: deps.properties.renderInspectorPropertyRows,
                                 renderRow: deps.properties.renderInspectorPropertyRow,
                                 addItemsFor: deps.properties.getAddPropertyItems,
-                                onCommitMany: (edits?: Dynamic): Dynamic =>
+                                onCommitMany: (edits: LayoutCommit[]): unknown =>
                                   deps.actions.editSelectionProperties(edits),
                               } as const;
-                              const layoutKey = section.id;
+                              // 保持原实现：类型声明与运行时不一致，断言不改变运行时行为。
+                              const layoutKey = (section as InspectorSectionView).id;
                               return <LayoutSectionView key={layoutKey} {...layoutProps} />;
                             })(),
                           ],
                         } as const;
-                        const sizingKey = section.id;
+                        // 保持原实现：类型声明与运行时不一致，断言不改变运行时行为。
+                        const sizingKey = (section as InspectorSectionView).id;
                         return <SizingFragment key={sizingKey} {...sizingProps} />;
                       })();
-                    if (section.id === "appearance")
+                    // 保持原实现：类型声明与运行时不一致，断言不改变运行时行为。
+                    if ((section as InspectorSectionView).id === "appearance")
                       return (() => {
                         const AppearanceSectionView =
                           InspectorAppearanceSection;
                         const appearanceProps = {
-                          sec: section,
+                          // 保持原实现：类型声明与运行时不一致，断言不改变运行时行为。
+                          sec: section as InspectorSectionView,
                           selKey: deps.selection.selectionScopeKey,
                           isNested: deps.selection.isExternalTemplateSelection,
                           readOnly: deps.view.readOnly,
                           rows: deps.properties.visibleInspectorProperties,
-                          onCommitMany: (edits?: Dynamic): Dynamic => {
+                          onCommitMany: (edits: AppearanceEdit[]): void => {
                             deps.actions.editSelectionProperties(edits);
                             deps.actions.scheduleInspectorRefresh();
                           },
                           fillInline: deps.selection.inspectorTemplateState
-                            ? deps.selection.inspectorTemplateState.model.anyHasInlineDecl(
+                            // 保持原实现：缺失时与原来一样抛错。
+                            ? deps.selection.inspectorTemplateState!.model.anyHasInlineDecl!(
                                 deps.selection.existingSelectedTids,
                                 "background",
                               ) ||
-                              deps.selection.inspectorTemplateState.model.anyHasInlineDecl(
+                              // 保持原实现：缺失时与原来一样抛错。
+                              deps.selection.inspectorTemplateState!.model.anyHasInlineDecl!(
                                 deps.selection.existingSelectedTids,
                                 "background-color",
                               )
                             : true,
                           hasInline: deps.selection.inspectorTemplateState
-                            ? (prop?: Dynamic): Dynamic =>
-                                deps.selection.inspectorTemplateState.model.anyHasInlineDecl(
+                            ? (prop: string): boolean =>
+                                // 保持原实现：缺失时与原来一样抛错。
+                                deps.selection.inspectorTemplateState!.model.anyHasInlineDecl!(
                                   deps.selection.existingSelectedTids,
                                   prop,
                                 )
                             : undefined,
                           uaBorder: deps.selection.inspectorTemplateState
                             ? deps.selection.existingSelectedTids.some(
-                                (tid: number): Dynamic =>
+                                (tid: number): boolean =>
                                   /^(button|input|select|textarea|hr|fieldset|iframe)$/.test(
-                                    deps.selection.inspectorTemplateState.model.tagName(tid) ?? "",
+                                    // 保持原实现：缺失时与原来一样抛错。
+                                    deps.selection.inspectorTemplateState!.model.tagName(tid) ?? "",
                                   ),
                               )
                             : undefined,
                           classHasBorder: deps.selection.inspectorTemplateState
                             ? deps.selection.existingSelectedTids.some(
-                                (tid: number): Dynamic =>
+                                (tid: number): boolean =>
                                   expandCssDeclarations(
                                     parseStyleDeclarations(
-                                      deps.selection.inspectorTemplateState.model.classOnlyStyleAttr(
+                                      // 保持原实现：缺失时与原来一样抛错。
+                                      deps.selection.inspectorTemplateState!.model.classOnlyStyleAttr!(
                                         tid,
                                       ),
                                     ),
                                   ).some(
-                                    (declaration?: Dynamic): Dynamic =>
+                                    (declaration: { readonly prop: string; readonly value: string }): boolean =>
                                       (/^border(-(top|right|bottom|left))?-style$/.test(
                                         declaration.prop,
                                       ) &&
@@ -232,25 +311,29 @@ export function renderInspectorSection(deps: InspectorSectionContext, section?: 
                               )
                             : undefined,
                         } as const;
-                        const appearanceKey = section.id;
+                        // 保持原实现：类型声明与运行时不一致，断言不改变运行时行为。
+                        const appearanceKey = (section as InspectorSectionView).id;
                         return <AppearanceSectionView key={appearanceKey} {...appearanceProps} />;
                       })();
-                    if (deps.selection.isExternalTemplateSelection && !section.rows.some(deps.properties.isInspectorPropertyShown)) return null;
-                    let attachedStyle: Dynamic =
-                        section.id === "text" &&
+                    // 保持原实现：类型声明与运行时不一致，断言不改变运行时行为。
+                    if (deps.selection.isExternalTemplateSelection && !(section as InspectorSectionView).rows.some(deps.properties.isInspectorPropertyShown)) return null;
+                    let attachedStyle: boolean =
+                        (section as InspectorSectionView).id === "text" &&
                         deps.selection.selectionTypography !== null &&
                         deps.selection.selectionTypography.matchedName !== null &&
                         deps.selection.detachedTextStyleSelectionKey !== deps.selection.selectionScopeKey,
-                      textListConfig: Dynamic =
-                        section.id === "text" && !deps.selection.isComponentSelection
-                          ? ((): Dynamic => {
-                              let firstTid: Dynamic = deps.selection.existingSelectedTids[0],
-                                listState: Dynamic = resolveTextListState(
+                      textListConfig: TextListConfig | null =
+                        // 保持原实现：类型声明与运行时不一致，断言不改变运行时行为。
+                        (section as InspectorSectionView).id === "text" && !deps.selection.isComponentSelection
+                          ? ((): TextListConfig => {
+                              let firstTid: number | undefined = deps.selection.existingSelectedTids[0],
+                                listState: TextListStateView = resolveTextListState(
                                   deps.selection.inspectorTemplateState
                                     ? deps.selection.existingSelectedTids.map(
-                                        (tid: number): Dynamic =>
+                                        (tid: number): string =>
                                           getTextListKind(
-                                            deps.selection.inspectorTemplateState.model.element(tid),
+                                            // 保持原实现：缺失时与原来一样抛错。
+                                            deps.selection.inspectorTemplateState!.model.element(tid)!,
                                           ),
                                       )
                                     : [],
@@ -258,26 +341,27 @@ export function renderInspectorSection(deps: InspectorSectionContext, section?: 
                                   deps.selection.isExternalTemplateSelection ? undefined : firstTid,
                                   firstTid !== undefined &&
                                     !!deps.selection.inspectorTemplateState &&
-                                    deps.selection.inspectorTemplateState.model.isTextEditable(firstTid),
+                                    // 保持原实现：缺失时与原来一样抛错。
+                                    deps.selection.inspectorTemplateState!.model.isTextEditable(firstTid),
                                 ),
-                                listOffReason: Dynamic = deps.selection.isExternalTemplateSelection
+                                listOffReason: string | null = deps.selection.isExternalTemplateSelection
                                   ? null
                                   : listState.off,
-                                isListPanelOpen: Dynamic = deps.properties.forceShownProperties.has(
+                                isListPanelOpen: boolean = deps.properties.forceShownProperties.has(
                                   TextListValue,
                                 ),
-                                showListSelect: Dynamic =
+                                showListSelect: boolean =
                                   listState.value !== "none" ||
                                   listState.mixed ||
                                   isListPanelOpen,
-                                changeListKind: Dynamic = (
-                                  listKind?: Dynamic,
-                                ): Dynamic => {
-                                  let tag: Dynamic = listKindToTag(
+                                changeListKind = (
+                                  listKind?: string,
+                                ): void => {
+                                  let tag: string | null = listKindToTag(
                                       listKind,
                                       listState.value,
                                     ),
-                                    previewFrame: Dynamic = deps.view.getPreviewFrame();
+                                    previewFrame = deps.view.getPreviewFrame();
                                   tag === null ||
                                     !previewFrame ||
                                     listState.off !== null ||
@@ -296,13 +380,13 @@ export function renderInspectorSection(deps: InspectorSectionContext, section?: 
                                       firstTid,
                                     ));
                                 },
-                                closeListPanel: Dynamic = (): Dynamic =>
-                                  deps.actions.setForceShownProperties((openPanels?: Dynamic): Dynamic => {
-                                    let values: Dynamic = new Set(openPanels);
+                                closeListPanel = (): void =>
+                                  deps.actions.setForceShownProperties((openPanels: ReadonlySet<string>): Set<string> => {
+                                    let values: Set<string> = new Set(openPanels);
                                     values.delete(TextListValue);
                                     return values;
                                   }),
-                                listSelect: Dynamic = showListSelect ? (
+                                listSelect: ReactNode = showListSelect ? (
                                   <TypographyVariantSelect
                                     key={`${deps.selection.selectionScopeKey}|textlist`}
                                     value={listState.value}
@@ -317,50 +401,49 @@ export function renderInspectorSection(deps: InspectorSectionContext, section?: 
                                       listOffReason === null &&
                                       !deps.selection.isExternalTemplateSelection &&
                                       !deps.view.readOnly
-                                        ? (): Dynamic => changeListKind("none")
+                                        ? (): void => changeListKind("none")
                                         : isListPanelOpen
                                           ? closeListPanel
                                           : undefined
                                     }
                                   />
                                 ) : null,
-                                addListItem: Dynamic =
+                                addListItem: { readonly label: string; readonly onSelect: () => void } | null =
                                   showListSelect || listOffReason !== null
                                     ? null
                                     : {
                                         get label() { return uiMessage("inspector.session.list"); },
-                                        onSelect: (): Dynamic => {
+                                        onSelect: (): void => {
                                           deps.actions.setForceShownProperties(
-                                            (openPanels?: Dynamic): Dynamic =>
+                                            (openPanels: ReadonlySet<string>): Set<string> =>
                                               new Set(openPanels).add(
                                                 TextListValue,
                                               ),
                                           );
                                           setTimeout(
-                                            (): Dynamic =>
-                                              (document as Dynamic)
-                                                .querySelector(
-                                                  '[data-testid="dc-text-list"] [role="radio"][data-checked]',
-                                                )
-                                                ?.focus(),
+                                            (): void =>
+                                              (document.querySelector(
+                                                '[data-testid="dc-text-list"] [role="radio"][data-checked]',
+                                              // 选择器指向可聚焦的按钮，运行时是 HTMLElement。
+                                              ) as HTMLElement | null)?.focus(),
                                             60,
                                           );
                                         },
                                       },
-                                textAlignIndex: Dynamic = (
-                                  rows?: Dynamic,
-                                ): Dynamic => {
-                                  let alignIndex: Dynamic = rows.findIndex(
-                                    (row?: Dynamic): Dynamic =>
+                                textAlignIndex = (
+                                  rows: readonly InspectorSectionRow[],
+                                ): number => {
+                                  let alignIndex: number = rows.findIndex(
+                                    (row: InspectorSectionRow): boolean =>
                                       row.prop === "text-align",
                                   );
                                   return alignIndex < 0
                                     ? rows.length
                                     : alignIndex;
                                 },
-                                renderRowsWithList: Dynamic = (
-                                  rows?: Dynamic,
-                                ): Dynamic => (
+                                renderRowsWithList = (
+                                  rows: readonly InspectorSectionRow[],
+                                ): ReactNode => (
                                   <jsxInspectorEditor.Fragment>
                                     {deps.properties.renderInspectorPropertyRows(
                                       rows.slice(0, textAlignIndex(rows)),
@@ -371,16 +454,18 @@ export function renderInspectorSection(deps: InspectorSectionContext, section?: 
                                     )}
                                   </jsxInspectorEditor.Fragment>
                                 ),
-                                addItems: Dynamic = [
+                                addItems: PropertyActionItem[] = [
                                   ...deps.properties.getAddPropertyItems(
-                                    section.rows.slice(
+                                    // 保持原实现：类型声明与运行时不一致，断言不改变运行时行为。
+                                    (section as InspectorSectionView).rows.slice(
                                       0,
-                                      textAlignIndex(section.rows),
+                                      textAlignIndex((section as InspectorSectionView).rows),
                                     ),
                                   ),
                                   ...(addListItem ? [addListItem] : []),
                                   ...deps.properties.getAddPropertyItems(
-                                    section.rows.slice(textAlignIndex(section.rows)),
+                                    // 保持原实现：类型声明与运行时不一致，断言不改变运行时行为。
+                                    (section as InspectorSectionView).rows.slice(textAlignIndex((section as InspectorSectionView).rows)),
                                   ),
                                 ];
                               return {
@@ -389,28 +474,32 @@ export function renderInspectorSection(deps: InspectorSectionContext, section?: 
                               };
                             })()
                           : null,
-                      sectionElement: Dynamic = (() => {
+                      sectionElement: ReactNode = (() => {
                         const SectionView = PropertySection;
                         const sectionProps = {
-                          title: section.title,
-                          iconColumn: section.id === "text",
+                          // 保持原实现：类型声明与运行时不一致，断言不改变运行时行为。
+                          title: (section as InspectorSectionView).title,
+                          iconColumn: (section as InspectorSectionView).id === "text",
                           actions: deps.selection.isExternalTemplateSelection ? undefined : (
                             <PropertyActions
-                              section={section.title}
-                              data-testid={`dc-add-${section.id}`}
+                              // 保持原实现：类型声明与运行时不一致，断言不改变运行时行为。
+                              section={(section as InspectorSectionView).title}
+                              data-testid={`dc-add-${(section as InspectorSectionView).id}`}
                               items={
                                 textListConfig
                                   ? textListConfig.addItems
-                                  : deps.properties.getAddPropertyItems(section.rows)
+                                  // 保持原实现：类型声明与运行时不一致，断言不改变运行时行为。
+                                  : deps.properties.getAddPropertyItems((section as InspectorSectionView).rows)
                               }
                               disabled={deps.view.readOnly}
                             />
                           ),
                           children:
-                            section.id === "text" ? (
-                              ((): Dynamic => {
-                                let attachedToStyle: Dynamic = attachedStyle,
-                                  styleSelect: Dynamic =
+                            // 保持原实现：类型声明与运行时不一致，断言不改变运行时行为。
+                            (section as InspectorSectionView).id === "text" ? (
+                              ((): ReactNode => {
+                                let attachedToStyle: boolean = attachedStyle,
+                                  styleSelect: ReactNode =
                                     deps.selection.selectionTypography !== null && !deps.selection.isComponentSelection ? (
                                       <TypographyStyleSelect
                                         key={`${deps.selection.selectionScopeKey}|textstyle`}
@@ -418,15 +507,15 @@ export function renderInspectorSection(deps: InspectorSectionContext, section?: 
                                         attached={attachedToStyle}
                                         disabled={deps.selection.isExternalTemplateSelection || deps.view.readOnly}
                                         onApply={(
-                                          edits?: Dynamic,
-                                        ): Dynamic => {
+                                          edits: Array<readonly [string, string | null | undefined]>,
+                                        ): void => {
                                           deps.actions.setDetachedTextStyleSelectionKey(null);
                                           deps.actions.editSelectionProperties(
                                             edits.map(
                                               ([
                                                 prop,
                                                 propValue,
-                                              ]: Dynamic): Dynamic => ({
+                                              ]: readonly [string, string | null | undefined]): { prop: string; value: string | null } => ({
                                                 prop: prop,
                                                 value: propValue ?? null,
                                               }),
@@ -434,32 +523,34 @@ export function renderInspectorSection(deps: InspectorSectionContext, section?: 
                                           );
                                           deps.actions.scheduleInspectorRefresh();
                                         }}
-                                        onDetach={(): Dynamic =>
+                                        onDetach={(): void =>
                                           deps.actions.setDetachedTextStyleSelectionKey(deps.selection.selectionScopeKey)
                                         }
                                       />
                                     ) : null,
-                                  visibleRows: Dynamic = attachedToStyle
-                                    ? section.rows.filter(
-                                        (row?: Dynamic): Dynamic =>
+                                  visibleRows: readonly InspectorSectionRow[] = attachedToStyle
+                                    // 保持原实现：类型声明与运行时不一致，断言不改变运行时行为。
+                                    ? (section as InspectorSectionView).rows.filter(
+                                        (row: InspectorSectionRow): boolean =>
                                           !InspectorEditorFontFamilyFontWeightFontSizeSet.has(
                                             row.prop,
                                           ) ||
                                           !!row.mixed ||
                                           !!row.companionMixed,
                                       )
-                                    : section.rows,
-                                  lineHeightRow: Dynamic = visibleRows.find(
-                                    (row?: Dynamic): Dynamic =>
+                                    // 保持原实现：类型声明与运行时不一致，断言不改变运行时行为。
+                                    : (section as InspectorSectionView).rows,
+                                  lineHeightRow = visibleRows.find(
+                                    (row: InspectorSectionRow): boolean =>
                                       row.prop === "line-height",
                                   ),
-                                  letterSpacingRow: Dynamic = visibleRows.find(
-                                    (row?: Dynamic): Dynamic =>
+                                  letterSpacingRow = visibleRows.find(
+                                    (row: InspectorSectionRow): boolean =>
                                       row.prop === "letter-spacing",
                                   ),
-                                  renderTextRows: Dynamic = (
-                                    rows?: Dynamic,
-                                  ): Dynamic =>
+                                  renderTextRows = (
+                                    rows: readonly InspectorSectionRow[],
+                                  ): ReactNode =>
                                     textListConfig
                                       ? textListConfig.withRow(rows)
                                       : deps.properties.renderInspectorPropertyRows(rows);
@@ -470,12 +561,12 @@ export function renderInspectorSection(deps: InspectorSectionContext, section?: 
                                       {renderTextRows(visibleRows)}
                                     </jsxInspectorEditor.Fragment>
                                   );
-                                let rowsBeforeSpacing: Dynamic = visibleRows.slice(
+                                let rowsBeforeSpacing: readonly InspectorSectionRow[] = visibleRows.slice(
                                     0,
                                     visibleRows.indexOf(lineHeightRow),
                                   ),
-                                  rowsAfterSpacing: Dynamic = visibleRows.filter(
-                                    (row?: Dynamic): Dynamic =>
+                                  rowsAfterSpacing: readonly InspectorSectionRow[] = visibleRows.filter(
+                                    (row: InspectorSectionRow): boolean =>
                                       row !== lineHeightRow &&
                                       row !== letterSpacingRow &&
                                       !rowsBeforeSpacing.includes(row),
@@ -497,38 +588,44 @@ export function renderInspectorSection(deps: InspectorSectionContext, section?: 
                               })()
                             ) : (
                               <jsxInspectorEditor.Fragment>
-                                {deps.properties.renderInspectorPropertyRows(section.rows)}
-                                {section.id === "media" &&
-                                  section.title === "Video" &&
+                                {/* 保持原实现：类型声明与运行时不一致，断言不改变运行时行为。 */}
+                                {deps.properties.renderInspectorPropertyRows((section as InspectorSectionView).rows)}
+                                {(section as InspectorSectionView).id === "media" &&
+                                  (section as InspectorSectionView).title === "Video" &&
                                   !deps.selection.isExternalTemplateSelection &&
                                   deps.selection.selection?.tids.length === 1 && (<VideoSeekControl
                                       key={deps.selection.selectionScopeKey + "|scrub"}
-                                      gen={deps.view.installGen}
-                                      find={(): Dynamic =>
+                                      // installGen 在安装时写入自增序号；保持原实现按数字透传。
+                                      gen={deps.view.installGen as number}
+                                      find={(): Element | null =>
                                         findPreviewMediaElement(
                                           deps.view.previewFrameRef.current?.contentDocument,
                                           DcTplAttribute,
-                                          deps.selection.selection.tids[0],
-                                          deps.selection.selection.name,
+                                          // 保持原实现：缺失时与原来一样抛错。
+                                          deps.selection.selection!.tids[0],
+                                          deps.selection.selection!.name,
                                         )
                                       }
                                     />)}
                               </jsxInspectorEditor.Fragment>
                             ),
                         } as const;
-                        const sectionKey = section.id;
+                        // 保持原实现：类型声明与运行时不一致，断言不改变运行时行为。
+                        const sectionKey = (section as InspectorSectionView).id;
                         return <SectionView key={sectionKey} {...sectionProps} />;
                       })();
-                    return section.id === "effects" &&
+                    // 保持原实现：类型声明与运行时不一致，断言不改变运行时行为。
+                    return (section as InspectorSectionView).id === "effects" &&
                       !deps.selection.isExternalTemplateSelection &&
                       !deps.selection.isComponentSelection &&
                       !deps.view.readOnly
                       ? (() => {
                           const EffectsSectionView = CssEffectsSection;
                           const effectsProps = {
-                            rows: section.rows,
-                            shadowTarget: section.shadowTarget,
-                            dropShadowReason: section.dropShadowReason,
+                            // 保持原实现：类型声明与运行时不一致，断言不改变运行时行为。
+                            rows: (section as InspectorSectionView).rows,
+                            shadowTarget: (section as InspectorSectionView).shadowTarget,
+                            dropShadowReason: (section as InspectorSectionView).dropShadowReason,
                             onCommitMany: deps.actions.editSelectionProperties,
                             renderRows: deps.properties.renderInspectorPropertyRows,
                             addItemsFor: deps.properties.getAddPropertyItems,

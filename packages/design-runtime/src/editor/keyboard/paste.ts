@@ -1,37 +1,65 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { hasBlockingOverlay } from "../chrome/overlay-state";
 import { isEditingInputTarget } from "./find";
 
+/** 图片粘贴被拒绝时通知的接收方。 */
+type ImagePasteRefusal =
+  | { to: "chrome" }
+  | { to: "nobody"; say: string }
+  | { to: "canvas" };
+
 const KeyboardPasteLabel = (): string => uiMessage("inspector.paste.theImageWasnTPasted");
 const imagePasteFailureMessage = (): string => uiMessage("inspector.paste.theImageWasnTPasted2");
-var KeyboardPasteReplace: Dynamic;
-var KeyboardPasteJoinValue: Dynamic;
-var menuAndListboxSelector: Dynamic;
-var menuTriggerGroupSelector: Dynamic;
-var RoleSwitchValue: Dynamic;
-var KeyboardPasteSubscribers: Dynamic;
+const KeyboardPasteReplace = (message: string): string =>
+  message.replace(uiMessage("inspector.paste.theImage"), uiMessage("inspector.paste.theVideo"));
+const KeyboardPasteJoinValue: string = [
+  "button",
+  "summary",
+  '[role="button"]',
+  '[role="checkbox"]',
+  '[role="radio"]',
+  '[role="switch"]',
+  '[role="tab"]',
+  '[role="menuitem"]',
+  '[role="menuitemcheckbox"]',
+  '[role="menuitemradio"]',
+  '[role="option"]',
+  '[role="combobox"]',
+]
+  .map((selector: string): string => selector + ':not([aria-disabled="true"])')
+  .join(", ");
+const menuAndListboxSelector = '[role="menu"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="listbox"], [role="option"]';
+const menuTriggerGroupSelector = '[role="tablist"], [role="radiogroup"], [aria-haspopup="menu"], [aria-haspopup="listbox"]';
+const RoleSwitchValue = '[role="switch"]';
+const KeyboardPasteSubscribers = new Set([
+  "ArrowUp",
+  "ArrowDown",
+  "ArrowLeft",
+  "ArrowRight",
+  "Home",
+  "End",
+  "Enter",
+  " ",
+]);
 function imagePasteRefusal(
-  target?: Dynamic,
-  isImagePaste?: Dynamic,
-  typedText: Dynamic = "",
-  mediaKind: Dynamic = "image",
-): Dynamic {
-  let targetElement: Dynamic = target,
-    isTextEntry: Dynamic =
+  target?: (EventTarget & Partial<HTMLElement>) | null,
+  isImagePaste?: boolean,
+  typedText: string = "",
+  mediaKind: string = "image",
+): ImagePasteRefusal {
+  let targetElement: (EventTarget & Partial<HTMLElement>) | null | undefined = target,
+    isTextEntry: boolean =
       targetElement != null &&
       (targetElement.tagName === "TEXTAREA" || targetElement.isContentEditable === true),
-    isTypingSurface: Dynamic =
+    isTypingSurface: boolean =
       isTextEntry ||
       targetElement?.closest?.("[data-note-typing-strip],[data-link-mode]") != null;
   if ((isTextEntry || targetElement?.tagName === "INPUT") && typedText.trim() !== "")
     return {
       to: "chrome",
     };
-  let localizeMessage: Dynamic = (message?: Dynamic): Dynamic =>
+  let localizeMessage: (message: string) => string = (message: string): string =>
     mediaKind === "video" ? KeyboardPasteReplace(message) : message;
   return hasBlockingOverlay(targetElement?.ownerDocument ?? document)
     ? isImagePaste
@@ -55,43 +83,53 @@ function imagePasteRefusal(
           to: isEditingInputTarget(target) ? "chrome" : "canvas",
         };
 }
-function isControlTarget(target?: Dynamic): Dynamic {
-  let targetElement: Dynamic = target;
+function isControlTarget(target?: (EventTarget & Partial<HTMLElement>) | null): boolean {
+  let targetElement: (EventTarget & Partial<HTMLElement>) | null | undefined = target;
   return (
     targetElement != null &&
     typeof targetElement.matches == "function" &&
     targetElement.matches(KeyboardPasteJoinValue)
   );
 }
-function shouldKeepLocalKeyboardEvent(event?: Dynamic): Dynamic {
-  if (event.defaultPrevented) return true;
-  let target: Dynamic = event.target;
+function shouldKeepLocalKeyboardEvent(event?: KeyboardEvent): boolean {
+  // 调用方来自键盘事件；保持原实现，缺失时与原来一样抛错。
+  if (event!.defaultPrevented) return true;
+// 保持原实现：缺失时与原来一样抛错。
+  let target: (EventTarget & Partial<HTMLElement>) | null = event!.target;
   return target == null ||
     typeof target.closest != "function" ||
-    event.metaKey ||
-    event.ctrlKey
+// 保持原实现：缺失时与原来一样抛错。
+    event!.metaKey ||
+    event!.ctrlKey
     ? false
     : target.closest(menuAndListboxSelector) != null
       ? true
-      : event.shiftKey || event.altKey
+// 保持原实现：缺失时与原来一样抛错。
+      : event!.shiftKey || event!.altKey
         ? false
-        : (event.key === "Enter" &&
+// 保持原实现：缺失时与原来一样抛错。
+        : (event!.key === "Enter" &&
               target.closest('button, [role="button"]') != null) ||
-            ((event.key === "Enter" || event.key === " ") &&
+// 保持原实现：缺失时与原来一样抛错。
+            ((event!.key === "Enter" || event!.key === " ") &&
               target.closest(RoleSwitchValue) != null)
           ? true
-          : KeyboardPasteSubscribers.has(event.key) &&
+// 保持原实现：缺失时与原来一样抛错。
+          : KeyboardPasteSubscribers.has(event!.key) &&
             target.closest(menuTriggerGroupSelector) != null;
 }
-function isCanvasEnterAction(event?: Dynamic): Dynamic {
-  return event.key !== "Enter" ||
-    event.repeat ||
-    event.metaKey ||
-    event.ctrlKey ||
-    event.altKey ||
-    !(event.target instanceof Element)
+function isCanvasEnterAction(event?: KeyboardEvent): boolean {
+  // 调用方来自键盘事件；保持原实现，缺失时与原来一样抛错。
+  return event!.key !== "Enter" ||
+// 保持原实现：缺失时与原来一样抛错。
+    event!.repeat ||
+    event!.metaKey ||
+    event!.ctrlKey ||
+    event!.altKey ||
+    !(event!.target instanceof Element)
     ? false
-    : event.target.matches(
+// 保持原实现：缺失时与原来一样抛错。
+    : event!.target.matches(
         '[data-posture="sheet"] [data-testid="dc-mode-pro"][aria-selected="true"]',
       );
 }
@@ -109,40 +147,3 @@ export {
   RoleSwitchValue,
   shouldKeepLocalKeyboardEvent,
 };
-export function installEditorKeyboardPaste(): () => void {
-  return () => {
-    KeyboardPasteReplace = (message?: Dynamic): Dynamic =>
-      message.replace(uiMessage("inspector.paste.theImage"), uiMessage("inspector.paste.theVideo"));
-    KeyboardPasteJoinValue = [
-      "button",
-      "summary",
-      '[role="button"]',
-      '[role="checkbox"]',
-      '[role="radio"]',
-      '[role="switch"]',
-      '[role="tab"]',
-      '[role="menuitem"]',
-      '[role="menuitemcheckbox"]',
-      '[role="menuitemradio"]',
-      '[role="option"]',
-      '[role="combobox"]',
-    ]
-      .map((selector?: Dynamic): Dynamic => selector + ':not([aria-disabled="true"])')
-      .join(", ");
-    menuAndListboxSelector =
-      '[role="menu"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="listbox"], [role="option"]';
-    menuTriggerGroupSelector =
-      '[role="tablist"], [role="radiogroup"], [aria-haspopup="menu"], [aria-haspopup="listbox"]';
-    RoleSwitchValue = '[role="switch"]';
-    KeyboardPasteSubscribers = new Set([
-      "ArrowUp",
-      "ArrowDown",
-      "ArrowLeft",
-      "ArrowRight",
-      "Home",
-      "End",
-      "Enter",
-      " ",
-    ]);
-  };
-}

@@ -1,17 +1,15 @@
 import { useUiLocale } from '../../ui-locale.ts';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import type * as React from "react";
 import { ChromeContextMenuConstant, ContextMenu, type ContextMenuPoint } from "@minedesign/cds/menu/context-menu";
 import { renderMenuItems } from "@minedesign/cds/menu/menu";
+import type { MenuEntry, MenuItems } from "@minedesign/cds/contracts/ui";
 import { useEscapeReleaseSuppression, usePopoverDismissal } from "./popover";
 
 interface EditorMenuProps {
   at: ContextMenuPoint | null;
   onClose(): void;
-  items?: Dynamic;
+  items: MenuItems;
   minWidth?: number;
   owner?: string;
   label?: string;
@@ -33,10 +31,10 @@ function ChromeContextMenuIsConnected(element: HTMLElement | null): void {
     });
 }
 
-function normalizeEditorMenuItems(items?: Dynamic): React.ReactNode {
+function normalizeEditorMenuItems(items: MenuItems): React.ReactNode {
   return renderMenuItems(
     items.map(
-      (item?: Dynamic): Dynamic =>
+      (item): MenuEntry | "separator" =>
         item === "separator" || !item.disabledReason
           ? item
           : {

@@ -21,7 +21,7 @@ export interface SelectionModel {
   inlineStyleValue(tid: number, property: string): string;
   effectiveStyleValue(tid: number, property: string): string;
   classOnlyStyleAttr(tid: number): string;
-  attributes(tid: number): Record<string, string>;
+  attributes(tid: number): Record<string, string | undefined>;
   setStyleProperty(tid: number, property: string, value: string | null): unknown;
   setAttribute(tid: number, name: string, value: string | null): unknown;
   /** 把元素移到参照元素的内部或前后；位置不合法时返回 false。 */

@@ -1,30 +1,38 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { StyleSchemaColorAndFontCall, validateFontFamily, validateStyleColor } from "./color-and-font";
 import { validateStyleGradient } from "./gradient";
 import { StyleSchemaNodeTypesLinearEaseEaseInValues } from "./node-types";
 import { validateStyleShadows } from "./shadow";
 import { getPropertyValidationClass, isStyleObject, validateOptionalStyleNumber, validateStyleEnum, validateStyleNumber } from "./validation";
-import { StyleSchemaValuesHandler, numberRangeSpec, integerRangeSpec, StyleSchemaValuesItems, transformFieldSpecs, StyleSchemaValuesTransformOpacityColorValues } from "./values";
+import { StyleSchemaValuesHandler, numberRangeSpec, integerRangeSpec, StyleSchemaValuesItems, transformFieldSpecs, StyleSchemaValuesTransformOpacityColorValues, type StyleSchemaFieldSpec, type StyleSchemaRangeSpec } from "./values";
 
-var pixelLengthRange: Dynamic;
-var percentLengthRange: Dynamic;
-var transitionDurationRange: Dynamic;
-var transitionDelayRange: Dynamic;
-var range200To10000: Dynamic;
-var range0To5000: Dynamic;
-var integerRange1To1000: Dynamic;
-var range0To100: Dynamic;
-function validateStyleFields(fieldDefinitions?: Dynamic, styleObject?: Dynamic): Dynamic {
+/** 过渡值的校验结果。 */
+interface StyleSchemaTransitionValue {
+  properties: string[];
+  duration: number;
+  delay: number;
+  easing: string;
+}
+
+var pixelLengthRange: StyleSchemaRangeSpec;
+var percentLengthRange: StyleSchemaRangeSpec;
+var transitionDurationRange: StyleSchemaRangeSpec;
+var transitionDelayRange: StyleSchemaRangeSpec;
+var range200To10000: StyleSchemaRangeSpec;
+var range0To5000: StyleSchemaRangeSpec;
+var integerRange1To1000: StyleSchemaRangeSpec;
+var range0To100: StyleSchemaRangeSpec;
+function validateStyleFields(
+  fieldDefinitions: readonly StyleSchemaFieldSpec[],
+  styleObject?: unknown,
+): Record<string, number> | undefined {
   if (!isStyleObject(styleObject)) return;
-  let value: Dynamic = Object.create(null),
-    index: Dynamic = 0;
-  for (let fieldDefinition of fieldDefinitions as Dynamic) {
+  let value: Record<string, number> = Object.create(null),
+    index = 0;
+  for (let fieldDefinition of fieldDefinitions) {
     if (!StyleSchemaColorAndFontCall(styleObject, fieldDefinition.field))
       continue;
-    let fieldValue: Dynamic = validateStyleNumber(
+    let fieldValue = validateStyleNumber(
       fieldDefinition.cls,
       styleObject[fieldDefinition.field],
     );
@@ -34,13 +42,15 @@ function validateStyleFields(fieldDefinitions?: Dynamic, styleObject?: Dynamic):
   }
   return index > 0 ? value : undefined;
 }
-function validateStyleLength(lengthValue?: Dynamic): Dynamic {
+function validateStyleLength(
+  lengthValue?: unknown,
+): { px: number } | { pct: number } | undefined {
   if (!isStyleObject(lengthValue)) return;
-  let value: Dynamic = StyleSchemaColorAndFontCall(lengthValue, "px"),
-    hasPercent: Dynamic = StyleSchemaColorAndFontCall(lengthValue, "pct");
+  let value = StyleSchemaColorAndFontCall(lengthValue, "px"),
+    hasPercent = StyleSchemaColorAndFontCall(lengthValue, "pct");
   if (value === hasPercent) return;
   if (value) {
-    let pixelValue: Dynamic = validateStyleNumber(
+    let pixelValue = validateStyleNumber(
       pixelLengthRange,
       lengthValue.px,
     );
@@ -50,7 +60,7 @@ function validateStyleLength(lengthValue?: Dynamic): Dynamic {
           px: pixelValue,
         };
   }
-  let percentValue: Dynamic = validateStyleNumber(
+  let percentValue = validateStyleNumber(
     percentLengthRange,
     lengthValue.pct,
   );
@@ -60,14 +70,16 @@ function validateStyleLength(lengthValue?: Dynamic): Dynamic {
         pct: percentValue,
       };
 }
-function validateStyleTransition(transition?: Dynamic): Dynamic {
+function validateStyleTransition(
+  transition?: unknown,
+): StyleSchemaTransitionValue | undefined {
   if (!isStyleObject(transition)) return;
-  let value: Dynamic,
-    properties: Dynamic = transition.properties;
+  let value: string[],
+    properties: unknown = transition.properties;
   if (properties === undefined || properties === "all")
     value = [...StyleSchemaValuesTransformOpacityColorValues];
   else {
-    let propertyNames: Dynamic = Array.isArray(properties)
+    let propertyNames: unknown[] = Array.isArray(properties)
       ? properties
       : [properties];
     if (
@@ -76,9 +88,9 @@ function validateStyleTransition(transition?: Dynamic): Dynamic {
         StyleSchemaValuesTransformOpacityColorValues.length
     )
       return;
-    let items: Dynamic = [];
-    for (let propertyName of propertyNames as Dynamic) {
-      let validatedProperty: Dynamic = validateStyleEnum(
+    let items: string[] = [];
+    for (let propertyName of propertyNames) {
+      let validatedProperty = validateStyleEnum(
         StyleSchemaValuesTransformOpacityColorValues,
         propertyName,
       );
@@ -87,17 +99,17 @@ function validateStyleTransition(transition?: Dynamic): Dynamic {
     }
     value = items;
   }
-  let duration: Dynamic = validateOptionalStyleNumber(
+  let duration = validateOptionalStyleNumber(
       transitionDurationRange,
       transition.duration,
       200,
     ),
-    delay: Dynamic = validateOptionalStyleNumber(
+    delay = validateOptionalStyleNumber(
       transitionDelayRange,
       transition.delay,
       0,
     ),
-    easing: Dynamic =
+    easing =
       transition.easing === undefined
         ? "ease"
         : validateStyleEnum(
@@ -113,11 +125,11 @@ function validateStyleTransition(transition?: Dynamic): Dynamic {
     };
 }
 function validateStyleValue(
-  propertyName?: Dynamic,
-  propertyValue?: Dynamic,
-  nodeType?: Dynamic,
-): Dynamic {
-  let value: Dynamic = getPropertyValidationClass(
+  propertyName: string,
+  propertyValue?: unknown,
+  nodeType?: string,
+): unknown {
+  let value = getPropertyValidationClass(
     propertyName,
     nodeType,
   );
@@ -169,6 +181,7 @@ export {
   validateStyleTransition,
   validateStyleValue,
 };
+// 保留 install（spec 例外 ③ 跨模块调用：调用其他模块的 StyleSchemaValuesHandler、numberRangeSpec、integerRangeSpec）
 export function installEditorStyleSchemaStructuredValues(): () => void {
   return () => {
     pixelLengthRange = StyleSchemaValuesHandler(

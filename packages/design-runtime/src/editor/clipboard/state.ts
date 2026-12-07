@@ -1,53 +1,122 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { readClipboardObject } from "./native";
 import { maxAnnotations as maxAnnotationCount } from "../../platform/file-content";
+import type { ClipboardArtboardClip, ClipboardNotePlacement, ClipboardSnapshot } from "../../contracts/clipboard";
 
-var DesignElementsKey: Dynamic;
-var DesignArtboardsKey: Dynamic;
-var ClipboardStateResolvedValue: Dynamic;
-var ClipboardStateIsArray: Dynamic;
-var ClipboardStateHandler: Dynamic;
-var ClipboardStateCurrentState: Dynamic;
-var ClipboardStateConstant: Dynamic;
-var ClipboardStateAlias: Dynamic;
-var ClipboardStateBufferRendition: Dynamic;
-var ClipboardStateSliceValue: Dynamic;
-var ClipboardStateFilterValue: Dynamic;
-var ClipboardStateSequenceCounter: Dynamic;
-var localClipboardSequence: Dynamic;
-var ClipboardStateDeferredTasks: Dynamic;
-var ClipboardStateDelayMs: Dynamic;
-var ClipboardStateObservedElements: Dynamic;
-var ClipboardStateLimit: Dynamic;
-var hasPendingClipboardMarks: Dynamic;
-var ClipboardStateGeneration: Dynamic;
-var ClipboardStateMarkMaxAgeMs: Dynamic;
-var ClipboardStateArtboardItems: Dynamic;
-var ClipboardStateArtboardAnnotations: Dynamic;
-var ClipboardStateNowValue: Dynamic;
-var ClipboardStateArtboardStamp: Dynamic;
-var ClipboardStateArtboardRendition: Dynamic;
-var ClipboardStateReplace: Dynamic;
-function clipboardObjectStamp(clipboardObject?: Dynamic): Dynamic {
+interface ClipboardObject {
+  kind?: string;
+  data?: Record<string, unknown>;
+}
+interface ClipboardMark {
+  at: number;
+  seq: number;
+  mark: { stamp: string | null; rendition: string | null } | null;
+  droppedAt: number;
+  markable: boolean;
+}
+interface ClipboardDeferredTask {
+  until: number;
+  run: () => void;
+  timer: ReturnType<typeof setTimeout>;
+}
+interface ClipboardBufferOptions {
+  stamp?: string | null;
+  rendition?: string | null;
+  inTabOnly?: boolean;
+}
+interface ClipboardStampOptions {
+  stamp?: string | null;
+  rendition?: string | null;
+}
+interface ClipboardMarkOptions {
+  markable?: boolean;
+}
+interface ClipboardMarkHandle {
+  write(buffer: string | null): void;
+  drop(): void;
+}
+type ClipboardSourceKind = "artboards" | "foreign-artboards" | "image" | "text" | "nothing" | "buffer";
+interface ClipboardSourceState {
+  buffer: string | null;
+  bufferStamp: string | null;
+  bufferRendition: string | null;
+  unmirroredAt: number;
+  artboardClip: boolean;
+  artboardClipAt: number;
+  artboardClipStamp: string | null;
+  artboardClipRendition: string | null;
+  supersededStamps: unknown[];
+}
+
+const DesignElementsKey = "design-elements";
+const DesignArtboardsKey = "design-artboards";
+const ClipboardStateResolvedValue = 34 * 1024 * 1024;
+const ClipboardStateIsArray = (candidate: unknown): boolean =>
+  typeof candidate == "object" &&
+  candidate !== null &&
+  // 上面的 typeof 与非 null 判断已保证这里有 artboards 字段可读。
+  Array.isArray((candidate as { artboards?: unknown }).artboards) &&
+  (candidate as { artboards: unknown[] }).artboards.length > 0;
+const ClipboardStateHandler = (count: unknown): number =>
+  typeof count == "number" &&
+  Number.isInteger(count) &&
+  count > 0 &&
+  count <= maxAnnotationCount
+    ? count
+    : 0;
+var ClipboardStateCurrentState: string | null = null;
+let ClipboardStateConstant = 0;
+var ClipboardStateAlias: string | null = null;
+var ClipboardStateBufferRendition: string | null = null;
+let ClipboardStateSliceValue: string[] = [];
+let ClipboardStateFilterValue: ClipboardMark[] = [];
+let ClipboardStateSequenceCounter = 0;
+let localClipboardSequence = 0;
+let ClipboardStateDeferredTasks: ClipboardDeferredTask[] = [];
+const ClipboardStateDelayMs = 3e3;
+const ClipboardStateObservedElements: WeakSet<object> = new WeakSet();
+const ClipboardStateLimit = 2e3;
+const hasPendingClipboardMarks = (
+  untilSequence: number,
+  now: number = Date.now(),
+): boolean =>
+  ClipboardStateFilterValue.some(
+    (mark): boolean =>
+      mark.droppedAt === 0 &&
+      mark.seq <= untilSequence &&
+      now - mark.at < ClipboardStateMarkMaxAgeMs,
+  );
+let ClipboardStateGeneration = 0;
+const ClipboardStateMarkMaxAgeMs = 3e4;
+var ClipboardStateArtboardItems: ClipboardArtboardClip[] | null = null;
+let ClipboardStateArtboardAnnotations: ClipboardNotePlacement[] = [];
+let ClipboardStateNowValue = 0;
+var ClipboardStateArtboardStamp: string | null = null;
+var ClipboardStateArtboardRendition: string | null = null;
+const ClipboardStateReplace: (text: string) => string = (text: string): string =>
+  text.replace(
+    /\r\n?/g,
+    `
+`,
+  );
+function clipboardObjectStamp(clipboardObject?: ClipboardObject | null): string | null {
   if (clipboardObject?.kind !== DesignElementsKey && clipboardObject?.kind !== DesignArtboardsKey)
     return null;
-  let stamp: Dynamic = clipboardObject.data?.stamp;
+  let stamp = clipboardObject.data?.stamp;
   return typeof stamp == "string" && stamp.length > 0 && stamp.length <= 64
     ? stamp
     : null;
 }
-function readBoundedClipboardObject(event?: Dynamic): Dynamic {
-  return (event.clipboardData?.getData("text/html") ?? "").length >
+function readBoundedClipboardObject(event: ClipboardEvent | undefined): ClipboardObject | null | undefined {
+  // 运行时保证：粘贴事件处理器只在事件存在时调用本函数。
+  return (event!.clipboardData?.getData("text/html") ?? "").length >
     ClipboardStateResolvedValue
     ? undefined
     : readClipboardObject(event);
 }
-function readArtboardClipboard(clipboardObject?: Dynamic): Dynamic {
+function readArtboardClipboard(clipboardObject?: ClipboardObject | null): Record<string, unknown> | undefined {
   if (clipboardObject?.kind !== DesignArtboardsKey) return;
-  let data: Dynamic = clipboardObject.data;
+  let data = clipboardObject.data;
   return ClipboardStateIsArray(data) ||
     (Array.isArray(data?.annotations) && data.annotations.length > 0) ||
     ClipboardStateHandler(data?.leftOut) > 0 ||
@@ -55,61 +124,63 @@ function readArtboardClipboard(clipboardObject?: Dynamic): Dynamic {
     ? data
     : undefined;
 }
-function expireClipboardMarks(now?: Dynamic): Dynamic {
+function expireClipboardMarks(now: number): void {
   ClipboardStateFilterValue = ClipboardStateFilterValue.filter(
-    (mark?: Dynamic): Dynamic =>
+    (mark): boolean =>
       mark.droppedAt > 0
         ? now - mark.droppedAt < ClipboardStateLimit
         : now - mark.at < ClipboardStateMarkMaxAgeMs,
   );
   runDeferredClipboardTasks();
 }
-function runDeferredClipboardTasks(): Dynamic {
-  let readyTasks: Dynamic = ClipboardStateDeferredTasks.filter(
-    (task?: Dynamic): Dynamic => !hasPendingClipboardMarks(task.until),
+function runDeferredClipboardTasks(): void {
+  let readyTasks = ClipboardStateDeferredTasks.filter(
+    (task): boolean => !hasPendingClipboardMarks(task.until),
   );
   if (readyTasks.length !== 0) {
     ClipboardStateDeferredTasks = ClipboardStateDeferredTasks.filter(
-      (task?: Dynamic): Dynamic => !readyTasks.includes(task),
+      (task): boolean => !readyTasks.includes(task),
     );
-    for (let task of readyTasks as Dynamic) {
+    for (let task of readyTasks) {
       clearTimeout(task.timer);
       setTimeout(task.run, 0);
     }
   }
 }
-function afterClipboardSettled(run?: Dynamic, onTimeout?: Dynamic): Dynamic {
-  let sequence: Dynamic = ClipboardStateSequenceCounter;
+function afterClipboardSettled(run: () => void, onTimeout?: () => void): void {
+  let sequence = ClipboardStateSequenceCounter;
   if (!hasPendingClipboardMarks(sequence)) return run();
-  let state: Dynamic = {
+  let state: ClipboardDeferredTask = {
     until: sequence,
     run: run,
-    timer: setTimeout((): Dynamic => {
+    timer: setTimeout((): void => {
       ClipboardStateDeferredTasks = ClipboardStateDeferredTasks.filter(
-        (task?: Dynamic): Dynamic => task !== state,
+        (task): boolean => task !== state,
       );
       onTimeout?.();
     }, ClipboardStateDelayMs),
   };
   ClipboardStateDeferredTasks.push(state);
 }
-function isClipboardSettling(): Dynamic {
+function isClipboardSettling(): boolean {
   return hasPendingClipboardMarks(ClipboardStateSequenceCounter);
 }
-function markConsumedClipboardStamp(stamp?: Dynamic): Dynamic {
-  ClipboardStateObservedElements.add(stamp);
+function markConsumedClipboardStamp(stamp?: object): void {
+  // 运行时保证：调用方传入的是粘贴事件对象，WeakSet 以对象为键。
+  ClipboardStateObservedElements.add(stamp!);
 }
-function isClipboardStampConsumed(stamp?: Dynamic): Dynamic {
-  return ClipboardStateObservedElements.has(stamp);
+function isClipboardStampConsumed(stamp?: object): boolean {
+  // 运行时保证：调用方传入的是粘贴事件对象，WeakSet 以对象为键。
+  return ClipboardStateObservedElements.has(stamp!);
 }
-function clipboardGeneration(): Dynamic {
+function clipboardGeneration(): number {
   return ClipboardStateGeneration;
 }
-function clearClipboardStamps(): Dynamic {
+function clearClipboardStamps(): void {
   for (let stamp of [
     ClipboardStateAlias,
     ClipboardStateArtboardStamp,
-  ] as Dynamic)
+  ])
     stamp &&
       (ClipboardStateSliceValue = [stamp, ...ClipboardStateSliceValue].slice(
         0,
@@ -120,10 +191,10 @@ function clearClipboardStamps(): Dynamic {
   ClipboardStateArtboardStamp = null;
   ClipboardStateArtboardRendition = null;
 }
-function getElementClipboard(): Dynamic {
+function getElementClipboard(): string | null {
   return ClipboardStateCurrentState;
 }
-function setElementClipboard(buffer?: Dynamic, copyOptions?: Dynamic): Dynamic {
+function setElementClipboard(buffer: string | null, copyOptions?: ClipboardBufferOptions): void {
   ClipboardStateGeneration++;
   clearClipboardStamps();
   localClipboardSequence = ++ClipboardStateSequenceCounter;
@@ -138,11 +209,11 @@ function setElementClipboard(buffer?: Dynamic, copyOptions?: Dynamic): Dynamic {
   ClipboardStateArtboardItems = null;
   ClipboardStateArtboardAnnotations = [];
 }
-function markLocalElementClipboard(buffer?: Dynamic): Dynamic {
+function markLocalElementClipboard(buffer: string | null): void {
   ClipboardStateCurrentState === buffer &&
     (ClipboardStateConstant = Date.now());
 }
-function rememberClipboardStamp(stamp?: Dynamic): Dynamic {
+function rememberClipboardStamp(stamp: string | null | undefined): void {
   stamp &&
     (ClipboardStateSliceValue = [stamp, ...ClipboardStateSliceValue].slice(
       0,
@@ -150,10 +221,10 @@ function rememberClipboardStamp(stamp?: Dynamic): Dynamic {
     ));
 }
 function mirrorArtboardClipboardStamp(
-  stamp?: Dynamic,
-  rendition?: Dynamic,
-  now: Dynamic = Date.now(),
-): Dynamic {
+  stamp: string | null,
+  rendition: string | null,
+  now: number = Date.now(),
+): void {
   ClipboardStateArtboardItems == null ||
     ClipboardStateArtboardStamp != null ||
     now - ClipboardStateNowValue > 2e3 ||
@@ -161,19 +232,19 @@ function mirrorArtboardClipboardStamp(
     (ClipboardStateArtboardRendition = rendition || null));
 }
 function claimClipboardMark(
-  stamp?: Dynamic,
-  rendition?: Dynamic,
-  now: Dynamic = Date.now(),
-): Dynamic {
+  stamp: string | null,
+  rendition: string | null,
+  now: number = Date.now(),
+): boolean {
   expireClipboardMarks(now);
-  let hasFreshLocalBuffer: Dynamic =
+  let hasFreshLocalBuffer: boolean =
       ClipboardStateCurrentState != null &&
       ClipboardStateConstant !== 0 &&
       now - ClipboardStateConstant <= 2e3,
-    pendingMark: Dynamic = ClipboardStateFilterValue.find(
-      (mark?: Dynamic): Dynamic => mark.mark == null && mark.markable,
+    pendingMark = ClipboardStateFilterValue.find(
+      (mark): boolean => mark.mark == null && mark.markable,
     ),
-    claimedMark: Dynamic =
+    claimedMark =
       pendingMark && !(hasFreshLocalBuffer && localClipboardSequence > pendingMark.seq)
         ? pendingMark
         : undefined;
@@ -181,11 +252,11 @@ function claimClipboardMark(
     !claimedMark &&
     pendingMark.droppedAt > 0 &&
     (ClipboardStateFilterValue = ClipboardStateFilterValue.filter(
-      (mark?: Dynamic): Dynamic => mark !== pendingMark,
+      (mark): boolean => mark !== pendingMark,
     ));
   return claimedMark && claimedMark.droppedAt > 0
     ? ((ClipboardStateFilterValue = ClipboardStateFilterValue.filter(
-        (mark?: Dynamic): Dynamic => mark !== claimedMark,
+        (mark): boolean => mark !== claimedMark,
       )),
       rememberClipboardStamp(stamp),
       false)
@@ -202,8 +273,8 @@ function claimClipboardMark(
           true)
         : false;
 }
-function startClipboardMark(markOptions?: Dynamic): Dynamic {
-  let state: Dynamic = {
+function startClipboardMark(markOptions?: ClipboardMarkOptions): ClipboardMarkHandle {
+  let state: ClipboardMark = {
     at: Date.now(),
     seq: ++ClipboardStateSequenceCounter,
     mark: null,
@@ -213,13 +284,13 @@ function startClipboardMark(markOptions?: Dynamic): Dynamic {
   ClipboardStateGeneration++;
   expireClipboardMarks(state.at);
   ClipboardStateFilterValue = ClipboardStateFilterValue.filter(
-    (mark?: Dynamic): Dynamic => mark.droppedAt === 0,
+    (mark): boolean => mark.droppedAt === 0,
   );
   ClipboardStateFilterValue.push(state);
   return {
-    write: (buffer?: Dynamic): Dynamic => {
+    write: (buffer: string | null): void => {
       ClipboardStateFilterValue = ClipboardStateFilterValue.filter(
-        (mark?: Dynamic): Dynamic => mark !== state,
+        (mark): boolean => mark !== state,
       );
       setElementClipboard(buffer, {
         inTabOnly: true,
@@ -228,18 +299,18 @@ function startClipboardMark(markOptions?: Dynamic): Dynamic {
       });
       runDeferredClipboardTasks();
     },
-    drop: (): Dynamic => {
+    drop: (): void => {
       state.mark == null && state.markable
         ? (state.droppedAt = Date.now())
         : ((ClipboardStateFilterValue = ClipboardStateFilterValue.filter(
-            (mark?: Dynamic): Dynamic => mark !== state,
+            (mark): boolean => mark !== state,
           )),
           rememberClipboardStamp(state.mark?.stamp));
       runDeferredClipboardTasks();
     },
   };
 }
-function sameClipboardText(text?: string, otherText?: Dynamic): Dynamic {
+function sameClipboardText(text: string, otherText: string | null | undefined): boolean {
   return (
     otherText != null &&
     otherText !== "" &&
@@ -247,15 +318,15 @@ function sameClipboardText(text?: string, otherText?: Dynamic): Dynamic {
   );
 }
 function resolveClipboardSource(
-  source?: Dynamic,
-  clipboard?: Dynamic,
-  now?: Dynamic,
-): Dynamic {
-  let isTextOnly: Dynamic = clipboard.stamp == null && !clipboard.hasImage,
-    isSupersededStamp: Dynamic =
+  source: ClipboardSourceState,
+  clipboard: ClipboardSnapshot,
+  now: number,
+): ClipboardSourceKind {
+  let isTextOnly: boolean = clipboard.stamp == null && !clipboard.hasImage,
+    isSupersededStamp: boolean =
       clipboard.stamp != null &&
       (source.supersededStamps ?? []).includes(clipboard.stamp),
-    isRecent: Dynamic = (timestamp?: Dynamic): Dynamic =>
+    isRecent = (timestamp: number): boolean =>
       now - timestamp < ClipboardStateMarkMaxAgeMs;
   return source.artboardClip
     ? (clipboard.stamp != null && clipboard.stamp === source.artboardClipStamp) ||
@@ -292,9 +363,9 @@ function resolveClipboardSource(
               : "nothing";
 }
 function getActiveClipboardSource(
-  clipboard?: Dynamic,
-  now: Dynamic = Date.now(),
-): Dynamic {
+  clipboard: ClipboardSnapshot,
+  now: number = Date.now(),
+): ClipboardSourceKind {
   return resolveClipboardSource(
     {
       buffer: ClipboardStateCurrentState,
@@ -311,24 +382,24 @@ function getActiveClipboardSource(
     now,
   );
 }
-function clearClipboardBuffers(): Dynamic {
+function clearClipboardBuffers(): void {
   clearClipboardStamps();
   ClipboardStateCurrentState = null;
   ClipboardStateConstant = 0;
   ClipboardStateArtboardItems = null;
   ClipboardStateArtboardAnnotations = [];
 }
-function getArtboardClipboard(): Dynamic {
+function getArtboardClipboard(): ClipboardArtboardClip[] | null {
   return ClipboardStateArtboardItems;
 }
-function getAnnotationClipboard(): Dynamic {
+function getAnnotationClipboard(): ClipboardNotePlacement[] {
   return ClipboardStateArtboardItems == null ? [] : ClipboardStateArtboardAnnotations;
 }
 function setArtboardClipboard(
-  artboards?: Dynamic,
-  stampOptions?: Dynamic,
-  annotations: Dynamic = [],
-): Dynamic {
+  artboards: ClipboardArtboardClip[],
+  stampOptions?: ClipboardStampOptions,
+  annotations: ClipboardNotePlacement[] = [],
+): void {
   (artboards.length === 0 && annotations.length === 0) ||
     (ClipboardStateGeneration++,
     clearClipboardStamps(),
@@ -395,57 +466,3 @@ export {
   setElementClipboard,
   startClipboardMark,
 };
-export function installEditorClipboardState(): () => void {
-  return () => {
-    DesignElementsKey = "design-elements";
-    DesignArtboardsKey = "design-artboards";
-    ClipboardStateResolvedValue = 34 * 1024 * 1024;
-    ClipboardStateIsArray = (candidate?: Dynamic): Dynamic =>
-      typeof candidate == "object" &&
-      candidate !== null &&
-      Array.isArray(candidate.artboards) &&
-      candidate.artboards.length > 0;
-    ClipboardStateHandler = (count: number): Dynamic =>
-      typeof count == "number" &&
-      Number.isInteger(count) &&
-      count > 0 &&
-      count <= maxAnnotationCount
-        ? count
-        : 0;
-    ClipboardStateCurrentState = null;
-    ClipboardStateConstant = 0;
-    ClipboardStateAlias = null;
-    ClipboardStateBufferRendition = null;
-    ClipboardStateSliceValue = [];
-    ClipboardStateFilterValue = [];
-    ClipboardStateSequenceCounter = 0;
-    localClipboardSequence = 0;
-    ClipboardStateDeferredTasks = [];
-    ClipboardStateDelayMs = 3e3;
-    ClipboardStateObservedElements = new WeakSet();
-    ClipboardStateLimit = 2e3;
-    hasPendingClipboardMarks = (
-      untilSequence?: Dynamic,
-      now: Dynamic = Date.now(),
-    ): Dynamic =>
-      ClipboardStateFilterValue.some(
-        (mark?: Dynamic): Dynamic =>
-          mark.droppedAt === 0 &&
-          mark.seq <= untilSequence &&
-          now - mark.at < ClipboardStateMarkMaxAgeMs,
-      );
-    ClipboardStateGeneration = 0;
-    ClipboardStateMarkMaxAgeMs = 3e4;
-    ClipboardStateArtboardItems = null;
-    ClipboardStateArtboardAnnotations = [];
-    ClipboardStateNowValue = 0;
-    ClipboardStateArtboardStamp = null;
-    ClipboardStateArtboardRendition = null;
-    ClipboardStateReplace = (text: string): Dynamic =>
-      text.replace(
-        /\r\n?/g,
-        `
-`,
-      );
-  };
-}

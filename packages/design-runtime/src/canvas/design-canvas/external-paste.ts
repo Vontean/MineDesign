@@ -72,7 +72,7 @@ export function createExternalPasteController() {
     if (!ClipboardStateIsArray(clipboardPayload)) {
       const parsedNotes: ParsedAnnotationPaste = parseAnnotationPaste(
         clipboardPayload,
-        (notes: CanvasAnnotation[]): CanvasAnnotation[] =>
+        (notes: CanvasAnnotation[]): boolean =>
           ClipboardPastePlanningAnnotations(
             document.readManifest(),
             notes.map(

@@ -5,15 +5,63 @@ import { isEmbedFrozen } from "../../platform/file-content";
 import { isVideoFile } from "../../editor/media/video-upload";
 import { probeVideoFile } from "../../editor/media/video-upload";
 import { trackEmbeddedWrite } from "../../platform/file-content";
-import { type Dynamic } from "../../runtime-types";
+import type { StoredDesignFile, DesignVideoUpload, ProbedVideo } from "../file-uploads";
 import { uploadDesignFile } from "../working-state";
 import { uploadDesignVideo } from "../working-state";
 import { videoUploadFailureMessage } from "../../editor/media/video-upload";
 import { videoUploadRefusal } from "../../editor/media/video-upload";
 
+type Ref<T> = { current: T };
+
+/** 面板上选中视频的身份：地址与同名元素序号。 */
+interface VideoIdentity {
+  src: string;
+  nth: number;
+  of: number;
+}
+
+/** 画板句柄中替换图片与视频、查询视频身份的方法。 */
+interface MediaArtboardEntry {
+  replaceImageFor(tid: number, edits: Record<string, string | null>): Promise<boolean>;
+  videoKey(tid: number): VideoIdentity | null;
+  replaceVideoFor(identity: VideoIdentity, video: { src: string; width: number; height: number }): Promise<string>;
+}
+
+/** 选中元素的探针：所属画板文件与模板序号。 */
+interface MediaProbeElement {
+  file: string;
+  tid: number;
+}
+
+/** 属性面板的选区探针；调用方仅在 probeEl 存在时触发替换。 */
+interface MediaSelectionProbe {
+  readonly probeEl: MediaProbeElement | null;
+  readonly seed: { readonly imageSrc?: string | null; [key: string]: unknown };
+}
+
+/** 当前拾取目标的身份；选中变化后用来丢弃过期的替换结果。 */
+interface FramePickIdentity {
+  identity: string;
+}
+
+interface ReplacementImageDeps {
+  readonly artboardEntriesRef: Ref<ReadonlyMap<string, MediaArtboardEntry>>;
+  readonly showRejection: (message: string) => void;
+  readonly selectionProbe: MediaSelectionProbe;
+  readonly framePickState?: FramePickIdentity | null;
+  readonly framePickStateRef: Ref<FramePickIdentity | null>;
+}
+
+interface ReplacementVideoDeps {
+  readonly artboardEntriesRef: Ref<ReadonlyMap<string, MediaArtboardEntry>>;
+  readonly showRejection: (message: string) => void;
+  readonly selectionProbe: MediaSelectionProbe;
+  readonly dropTargetRef: Ref<string | null>;
+}
+
 /** 属性面板点击替换图片时运行：打开文件选择框，上传所选图片并替换选中图片元素的地址。 */
-export function pickReplacementImage(deps: { readonly artboardEntriesRef: Dynamic; readonly showRejection: Dynamic; readonly selectionProbe: Dynamic; readonly framePickState: Dynamic; readonly framePickStateRef: Dynamic }): Dynamic {
-  let probeEl: Dynamic = deps.selectionProbe.probeEl;
+export function pickReplacementImage(deps: ReplacementImageDeps): void {
+  let probeEl: MediaProbeElement | null = deps.selectionProbe.probeEl;
   if (!probeEl) return;
   if (
     /\{\{/.test(
@@ -23,22 +71,20 @@ export function pickReplacementImage(deps: { readonly artboardEntriesRef: Dynami
     return deps.showRejection(
       "This image comes from the design's script \u2014 change it in Properties.",
     );
-  let documentIdentity: Dynamic = deps.framePickState?.identity,
-    fileInput: Dynamic = (
-      document as Dynamic
-    ).createElement("input");
+  let documentIdentity: string | undefined = deps.framePickState?.identity,
+    fileInput: HTMLInputElement = document.createElement("input");
   fileInput.type = "file";
   fileInput.accept = "image/*";
   fileInput.hidden = true;
-  (document as Dynamic).body.appendChild(
+  document.body.appendChild(
     fileInput,
   );
   fileInput.addEventListener(
     "cancel",
-    (): Dynamic => fileInput.remove(),
+    (): void => fileInput.remove(),
   );
-  fileInput.onchange = (): Dynamic => {
-    let pickedFile: Dynamic =
+  fileInput.onchange = (): void => {
+    let pickedFile: File | undefined =
       fileInput.files?.[0];
     fileInput.remove();
     pickedFile &&
@@ -50,7 +96,7 @@ export function pickReplacementImage(deps: { readonly artboardEntriesRef: Dynami
         ).then(
           ({
             src: src,
-          }: Dynamic): Dynamic =>
+          }: StoredDesignFile): boolean | Promise<boolean> | null =>
             isEmbedFrozen() ||
             deps.framePickStateRef.current?.identity !==
               documentIdentity
@@ -68,7 +114,7 @@ export function pickReplacementImage(deps: { readonly artboardEntriesRef: Dynami
         ),
       )
         .then(
-          (placed?: Dynamic): Dynamic => {
+          (placed?: unknown): void => {
             placed === false &&
               deps.showRejection(
                 "That image could not be placed here.",
@@ -76,7 +122,7 @@ export function pickReplacementImage(deps: { readonly artboardEntriesRef: Dynami
           },
         )
         .catch(
-          (): Dynamic =>
+          (): void =>
             deps.showRejection(
               "Image upload failed.",
             ),
@@ -86,10 +132,10 @@ export function pickReplacementImage(deps: { readonly artboardEntriesRef: Dynami
 }
 
 /** 属性面板点击替换视频时运行：打开文件选择框，校验与探测视频、上传后替换选中视频元素，并播报结果。 */
-export function pickReplacementVideo(deps: { readonly artboardEntriesRef: Dynamic; readonly showRejection: Dynamic; readonly selectionProbe: Dynamic; readonly dropTargetRef: Dynamic }): Dynamic {
-  let probeEl: Dynamic = deps.selectionProbe.probeEl;
+export function pickReplacementVideo(deps: ReplacementVideoDeps): void {
+  let probeEl: MediaProbeElement | null = deps.selectionProbe.probeEl;
   if (!probeEl) return;
-  let videoKey: Dynamic =
+  let videoKey: VideoIdentity | null =
     deps.artboardEntriesRef.current
       .get(probeEl.file)
       ?.videoKey(probeEl.tid) ?? null;
@@ -101,22 +147,20 @@ export function pickReplacementVideo(deps: { readonly artboardEntriesRef: Dynami
     return deps.showRejection(
       "This video's file comes from the design's data, so it can't be replaced here.",
     );
-  let fileInput: Dynamic = (
-    document as Dynamic
-  ).createElement("input");
+  let fileInput: HTMLInputElement = document.createElement("input");
   fileInput.type = "file";
   fileInput.accept =
     VideoMp4VideoWebmVideoQuicktimeMovValue;
   fileInput.hidden = true;
-  (document as Dynamic).body.appendChild(
+  document.body.appendChild(
     fileInput,
   );
   fileInput.addEventListener(
     "cancel",
-    (): Dynamic => fileInput.remove(),
+    (): void => fileInput.remove(),
   );
-  fileInput.onchange = (): Dynamic => {
-    let pickedFile: Dynamic =
+  fileInput.onchange = (): void => {
+    let pickedFile: File | undefined =
       fileInput.files?.[0];
     fileInput.remove();
     if (!pickedFile) return;
@@ -124,7 +168,7 @@ export function pickReplacementVideo(deps: { readonly artboardEntriesRef: Dynami
       return deps.showRejection(
         "Pick a video file to replace a video.",
       );
-    let refusal: Dynamic = videoUploadRefusal(pickedFile);
+    let refusal: "unsupported_type" | "too_large" | null = videoUploadRefusal(pickedFile);
     if (refusal !== null)
       return deps.showRejection(
         CanvasWorkingStateReplace(
@@ -137,11 +181,11 @@ export function pickReplacementVideo(deps: { readonly artboardEntriesRef: Dynami
       "Uploading video",
     );
     trackEmbeddedWrite(
-      (async (): Promise<Dynamic> => {
-        let probe: Dynamic = await probeVideoFile(
+      (async (): Promise<boolean> => {
+        let probe: ProbedVideo | string = await probeVideoFile(
           pickedFile,
         ).catch(
-          (): Dynamic => "probe_timeout",
+          (): string => "probe_timeout",
         );
         if (typeof probe == "string") {
           deps.showRejection(
@@ -153,7 +197,7 @@ export function pickReplacementVideo(deps: { readonly artboardEntriesRef: Dynami
           );
           return false;
         }
-        let upload: Dynamic = await uploadDesignVideo(
+        let upload: DesignVideoUpload = await uploadDesignVideo(
           pickedFile,
           probe,
         );
@@ -167,24 +211,24 @@ export function pickReplacementVideo(deps: { readonly artboardEntriesRef: Dynami
           );
           return false;
         }
-        let getFrameEntry: Dynamic =
-            (): Dynamic =>
+        let getFrameEntry: () => MediaArtboardEntry | undefined =
+            () =>
               probeEl.file ===
               deps.dropTargetRef.current
                 ? undefined
                 : deps.artboardEntriesRef.current.get(
                     probeEl.file,
                   ),
-          frameEntry: Dynamic = getFrameEntry();
+          frameEntry: MediaArtboardEntry | undefined = getFrameEntry();
         for (
-          let index: Dynamic = 0;
+          let index: number = 0;
           !frameEntry &&
           index < 240 &&
           !isEmbedFrozen();
           index++
         ) {
-          await new Promise(
-            (resolve?: Dynamic): Dynamic =>
+          await new Promise<void>(
+            (resolve: () => void): ReturnType<typeof setTimeout> =>
               setTimeout(resolve, 250),
           );
           frameEntry = getFrameEntry();
@@ -197,9 +241,10 @@ export function pickReplacementVideo(deps: { readonly artboardEntriesRef: Dynami
           );
           return false;
         }
-        let replaceResult: Dynamic =
+        let replaceResult: string =
           await frameEntry.replaceVideoFor(
-            videoKey,
+            // 运行时保证：上面已确认 videoKey 不为 null，闭包内保持不变。
+            videoKey as VideoIdentity,
             {
               src: upload.src,
               width: probe.width,

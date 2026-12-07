@@ -1,4 +1,30 @@
-import type { Dynamic } from "../../runtime-types";
+import type {
+  DecomposedPose,
+  EditorLineGeometry,
+  GroupBox,
+  GroupFrame,
+  GroupGesture,
+  GroupResizeLimits,
+  GroupMemberCommit,
+  ParsedTransform,
+  PositioningAnchors,
+  PositioningAxis,
+  ResizeDirections,
+  ResizeCommitEvent,
+  ResizeGesture,
+  RotationGesture,
+  RotationRecord,
+  StylePreviewEvent,
+  StyleRevertEvent,
+  TransformElement,
+  TransformGesture,
+  SelectionMember,
+  TransformMember,
+  TransformOrigin,
+  TransformTarget,
+  TransformMatrix,
+} from "../../contracts/element-transform";
+import type { Point, Rectangle } from "../../contracts/geometry";
 import {
   ancestorTransformSigns,
   decomposedElementTransform,
@@ -29,17 +55,17 @@ interface TransformOptions {
   canStart(): boolean;
   selection: {
     read(): { tids: number[]; name: string | null };
-    members(): Dynamic[] | null;
-    findInstances(tid: string, name: string | null): Dynamic[];
+    members(): SelectionMember[] | null;
+    findInstances(tid: string, name: string | null): Element[];
   };
   elements: {
-    outerSvg(element: Dynamic): Dynamic;
-    firstRendered(instances: Dynamic[]): Dynamic;
+    outerSvg(element: Element): Element;
+    firstRendered(instances: Element[]): Element | null;
     componentName(element: Element): string | null;
-    unwrap(element: Dynamic): Dynamic;
+    unwrap(element: Element): Element;
     viewportScale(element: Element | null): number;
     parentScale(element: Element | null): number;
-    editableLine(element: Dynamic): Dynamic;
+    editableLine(element: Element): EditorLineGeometry | null;
     isRoot(componentName: string | null): boolean;
   };
   styles: {
@@ -53,7 +79,7 @@ interface TransformOptions {
   refreshChrome(): void;
 }
 
-export function unionMemberBounds(members: readonly { r: Pick<DOMRectReadOnly, "left" | "top" | "right" | "bottom"> }[]) {
+export function unionMemberBounds(members: readonly { r: Pick<DOMRectReadOnly, "left" | "top" | "right" | "bottom"> }[]): Rectangle {
   let left = Infinity;
   let top = Infinity;
   let right = -Infinity;
@@ -68,28 +94,28 @@ export function unionMemberBounds(members: readonly { r: Pick<DOMRectReadOnly, "
 }
 
 export function createElementTransform(options: TransformOptions) {
-  let transformGesture: Dynamic = null;
-  let rotationHistory: Dynamic[] = [];
+  let transformGesture: TransformGesture | null = null;
+  let rotationHistory: RotationRecord[] = [];
 
   function resolveSelectionAnchors(
-    this: Dynamic,
-    stored?: Dynamic,
-    members?: Dynamic,
-    ..._unusedArgs: Dynamic[]
-  ): Dynamic {
+    this: unknown,
+    stored: RotationRecord,
+    members: SelectionMember[],
+    ..._unusedArgs: unknown[]
+  ): GroupBox | null {
     if (stored.anchors.length !== members.length) return null;
     for (
-      var sumX: Dynamic = 0,
-        sumY: Dynamic = 0,
-        candidates: Dynamic = [],
-        anchorIndex: Dynamic = 0;
+      var sumX = 0,
+        sumY = 0,
+        candidates: { x: number; y: number; tol: number }[] = [],
+        anchorIndex = 0;
       anchorIndex < stored.anchors.length;
       anchorIndex++
     ) {
       for (
-        var anchor: Dynamic = stored.anchors[anchorIndex],
-          member: Dynamic = null,
-          memberIndex: Dynamic = 0;
+        var anchor = stored.anchors[anchorIndex],
+          member: SelectionMember | null = null,
+          memberIndex = 0;
         memberIndex < members.length;
         memberIndex++
       )
@@ -97,7 +123,7 @@ export function createElementTransform(options: TransformOptions) {
           member = members[memberIndex];
           break;
         }
-      var tolerance: Dynamic = 0.6 + 1.2 * (member && member.scl > 0 ? member.scl : 1);
+      var tolerance = 0.6 + 1.2 * (member && member.scl > 0 ? member.scl : 1);
       if (
         !member ||
         member.deg !== anchor.deg ||
@@ -105,7 +131,7 @@ export function createElementTransform(options: TransformOptions) {
         Math.abs(member.r.height - anchor.h) > tolerance
       )
         return null;
-      var candidate: Dynamic = {
+      var candidate = {
         x: member.r.left + member.r.width / 2 - anchor.dx,
         y: member.r.top + member.r.height / 2 - anchor.dy,
         tol: tolerance,
@@ -115,11 +141,11 @@ export function createElementTransform(options: TransformOptions) {
       sumY += candidate.y;
     }
     for (
-      var center: Dynamic = {
+      var center = {
           x: sumX / candidates.length,
           y: sumY / candidates.length,
         },
-        candidateIndex: Dynamic = 0;
+        candidateIndex = 0;
       candidateIndex < candidates.length;
       candidateIndex++
     )
@@ -136,10 +162,10 @@ export function createElementTransform(options: TransformOptions) {
     };
   }
   function storedSelectionTransform(
-    this: Dynamic,
-    members?: Dynamic,
-    ..._unusedArgs: Dynamic[]
-  ): Dynamic {
+    this: unknown,
+    members: SelectionMember[],
+    ..._unusedArgs: unknown[]
+  ): GroupBox | null {
     if (
       rotationHistory.length &&
       rotationHistory[0].key !==
@@ -148,11 +174,11 @@ export function createElementTransform(options: TransformOptions) {
       rotationHistory = [];
     }
     for (
-      var historyIndex: Dynamic = rotationHistory.length - 1;
+      var historyIndex = rotationHistory.length - 1;
       historyIndex >= 0;
       historyIndex--
     ) {
-      var restored: Dynamic = resolveSelectionAnchors(
+      var restored = resolveSelectionAnchors(
         rotationHistory[historyIndex],
         members,
       );
@@ -161,9 +187,9 @@ export function createElementTransform(options: TransformOptions) {
     return null;
   }
   function transformTargetInstances(
-    this: Dynamic,
-    ..._unusedArgs: Dynamic[]
-  ): Dynamic {
+    this: unknown,
+    ..._unusedArgs: unknown[]
+  ): TransformTarget | null {
     if (
       !options.canStart() ||
       transformGesture ||
@@ -171,49 +197,50 @@ export function createElementTransform(options: TransformOptions) {
     )
       return null;
     const selection = options.selection.read();
-    var instances: Dynamic = options.selection.findInstances(String(selection.tids[0]), selection.name);
+    var instances: Element[] = options.selection.findInstances(String(selection.tids[0]), selection.name);
     if (instances.length === 0) return null;
-    for (var index: Dynamic = 0; index < instances.length; index++)
+    for (var index = 0; index < instances.length; index++)
       instances[index] = options.elements.outerSvg(instances[index]);
     return {
-      el: options.elements.firstRendered(instances) || instances[0],
+      // 运行时保证：outerSvg 返回组件渲染出的 HTML 或 SVG 元素。
+      el: (options.elements.firstRendered(instances) || instances[0]) as TransformElement,
       els: instances,
     };
   }
   function beginResize(
-    this: Dynamic,
-    direction?: Dynamic,
-    pointerX?: Dynamic,
-    pointerY?: Dynamic,
-    ..._unusedArgs: Dynamic[]
-  ): Dynamic {
+    this: unknown,
+    direction: string,
+    pointerX: number,
+    pointerY: number,
+    ..._unusedArgs: unknown[]
+  ): void {
     if (/^(n|s|e|w|nw|ne|sw|se)$/.test(direction)) {
       if (options.selection.read().tids.length > 1) {
         beginGroupTransform(direction, pointerX, pointerY);
         return;
       }
-      var target: Dynamic = transformTargetInstances();
+      var target = transformTargetInstances();
       if (target) {
-        var element: Dynamic = target.el;
-        var computed: Dynamic = getComputedStyle(element);
-        var inline: Dynamic = element.style;
-        var isPositioned: Dynamic =
+        var element = target.el;
+        var computed = getComputedStyle(element);
+        var inline = element.style;
+        var isPositioned =
           computed.position === "absolute" || computed.position === "fixed";
-        var bounds: Dynamic = element.getBoundingClientRect();
-        var pose: Dynamic = decomposedElementTransform(element);
-        var anchors: Dynamic = positioningAnchors(inline);
-        var plain: Dynamic = !pose || pose.plain;
-        var viewportScale: Dynamic = plain
+        var bounds = element.getBoundingClientRect();
+        var pose: DecomposedPose | null = decomposedElementTransform(element);
+        var anchors: PositioningAxis = positioningAnchors(inline);
+        var plain = !pose || pose.plain;
+        var viewportScale = plain
           ? options.elements.viewportScale(element)
           : options.elements.parentScale(element);
-        var layoutSize: Dynamic = plain
+        var layoutSize: { w: number; h: number } = plain
           ? {
               w: bounds.width / viewportScale,
               h: bounds.height / viewportScale,
             }
           : elementLayoutDimensions(element, computed);
-        var origin: Dynamic = fractionalTransformOrigin(computed, layoutSize);
-        var grip: Dynamic = transformedResizeDirections(
+        var origin: TransformOrigin = fractionalTransformOrigin(computed, layoutSize);
+        var grip: ResizeDirections = transformedResizeDirections(
           direction,
           pose,
           ancestorTransformSigns(element),
@@ -221,7 +248,8 @@ export function createElementTransform(options: TransformOptions) {
         transformGesture = {
           el: element,
           els: target.els,
-          tid: parseInt(element.getAttribute("data-dc-tpl"), 10),
+          // 运行时保证：可变换元素由组件渲染并始终带模板 id 属性。
+          tid: parseInt(element.getAttribute("data-dc-tpl")!, 10),
           name: options.elements.componentName(element),
           dir: grip.dir,
           west: grip.west,
@@ -235,7 +263,8 @@ export function createElementTransform(options: TransformOptions) {
           w0: layoutSize.w,
           h0: layoutSize.h,
           plain: plain,
-          m: plain ? identityTransformMatrix : pose.m,
+          // 运行时保证：plain 为 false 时 pose 来自 decomposedElementTransform，一定存在。
+          m: plain ? identityTransformMatrix : pose!.m,
           grip: grip,
           fx: origin.fx,
           fy: origin.fy,
@@ -272,45 +301,48 @@ export function createElementTransform(options: TransformOptions) {
     }
   }
   function beginRotation(
-    this: Dynamic,
-    pointerX?: Dynamic,
-    pointerY?: Dynamic,
-    ..._unusedArgs: Dynamic[]
-  ): Dynamic {
+    this: unknown,
+    pointerX: number,
+    pointerY: number,
+    ..._unusedArgs: unknown[]
+  ): void {
     if (options.selection.read().tids.length > 1) {
       beginGroupTransform(null, pointerX, pointerY);
       return;
     }
-    var target: Dynamic = transformTargetInstances();
+    var target = transformTargetInstances();
     if (target) {
-      var element: Dynamic = target.el;
-      var pose: Dynamic = decomposedElementTransform(element);
-      var parsed: Dynamic =
+      var element = target.el;
+      var pose: DecomposedPose | null = decomposedElementTransform(element);
+      var parsed: ParsedTransform | null =
         pose && (element.style.transform || pose.m.none)
           ? parseTransformFunctions(element.style.transform)
           : null;
       if (!(!parsed || options.elements.editableLine(element))) {
-        var computed: Dynamic = getComputedStyle(element);
-        var bounds: Dynamic = element.getBoundingClientRect();
-        var layoutSize: Dynamic = elementLayoutDimensions(element, computed);
-        var origin: Dynamic = fractionalTransformOrigin(computed, layoutSize);
-        var parentScale: Dynamic = options.elements.parentScale(element);
-        var centerOffsetX: Dynamic = (0.5 - origin.fx) * layoutSize.w;
-        var centerOffsetY: Dynamic = (0.5 - origin.fy) * layoutSize.h;
-        var ancestorSigns: Dynamic = ancestorTransformSigns(element);
-        var pivotX: Dynamic =
+        var computed = getComputedStyle(element);
+        var bounds = element.getBoundingClientRect();
+        var layoutSize: { w: number; h: number } = elementLayoutDimensions(element, computed);
+        var origin: TransformOrigin = fractionalTransformOrigin(computed, layoutSize);
+        var parentScale = options.elements.parentScale(element);
+        var centerOffsetX = (0.5 - origin.fx) * layoutSize.w;
+        var centerOffsetY = (0.5 - origin.fy) * layoutSize.h;
+        var ancestorSigns = ancestorTransformSigns(element);
+        var pivotX =
           bounds.left +
           bounds.width / 2 -
-          parentScale * ancestorSigns.x * (pose.m.a * centerOffsetX + pose.m.c * centerOffsetY);
-        var pivotY: Dynamic =
+          // 运行时保证：parsed 非空说明 pose 也非空。
+          parentScale * ancestorSigns.x * (pose!.m.a * centerOffsetX + pose!.m.c * centerOffsetY);
+        var pivotY =
           bounds.top +
           bounds.height / 2 -
-          parentScale * ancestorSigns.y * (pose.m.b * centerOffsetX + pose.m.d * centerOffsetY);
+          // 运行时保证：同上，parsed 非空说明 pose 也非空。
+          parentScale * ancestorSigns.y * (pose!.m.b * centerOffsetX + pose!.m.d * centerOffsetY);
         transformGesture = {
           rotate: true,
           el: element,
           els: target.els,
-          tid: parseInt(element.getAttribute("data-dc-tpl"), 10),
+          // 运行时保证：可变换元素由组件渲染并始终带模板 id 属性。
+          tid: parseInt(element.getAttribute("data-dc-tpl")!, 10),
           name: options.elements.componentName(element),
           gestureKey: "g" + Date.now(),
           tf: parsed,
@@ -326,38 +358,40 @@ export function createElementTransform(options: TransformOptions) {
     }
   }
   function beginGroupTransform(
-    this: Dynamic,
-    direction?: Dynamic,
-    pointerX?: Dynamic,
-    pointerY?: Dynamic,
-    ..._unusedArgs: Dynamic[]
-  ): Dynamic {
+    this: unknown,
+    direction: string | null,
+    pointerX: number,
+    pointerY: number,
+    ..._unusedArgs: unknown[]
+  ): void {
     if (options.canStart() && !transformGesture) {
-      var members: Dynamic = options.selection.members();
+      var members = options.selection.members();
       if (members) {
         options.svgRollback.clear();
         for (
-          var stored: Dynamic = storedSelectionTransform(members),
-            bounds: Dynamic = stored ? null : unionMemberBounds(members),
-            groupBox: Dynamic = stored || {
+          var stored = storedSelectionTransform(members),
+            bounds: Rectangle | null = stored ? null : unionMemberBounds(members),
+            groupBox: GroupBox = stored || {
               c: {
-                x: bounds.x + bounds.w / 2,
-                y: bounds.y + bounds.h / 2,
+                // 运行时保证：stored 为空时 bounds 来自 unionMemberBounds，一定非空。
+                x: bounds!.x + bounds!.w / 2,
+                y: bounds!.y + bounds!.h / 2,
               },
-              w: bounds.w,
-              h: bounds.h,
+              w: bounds!.w,
+              h: bounds!.h,
               deg: 0,
             },
-            hasMovableMember: Dynamic = false,
-            memberMinimums: Dynamic = [],
-            memberIndex: Dynamic = 0;
+            hasMovableMember = false,
+            memberMinimums: { w: number; h: number; min: { w: number; h: number } }[] = [],
+            memberIndex = 0;
           memberIndex < members.length;
           memberIndex++
         ) {
-          var member: Dynamic = members[memberIndex];
-          var element: Dynamic = member.el;
-          var computed: Dynamic = member.cs;
-          var memberBounds: Dynamic = member.r;
+          // 进入变换会话的成员对象会在下面补齐全套会话字段。
+          var member = members[memberIndex] as TransformMember;
+          var element = member.el;
+          var computed = member.cs;
+          var memberBounds = member.r;
           member.c0 = {
             x: memberBounds.left + memberBounds.width / 2,
             y: memberBounds.top + memberBounds.height / 2,
@@ -381,7 +415,8 @@ export function createElementTransform(options: TransformOptions) {
             member.startLeft = parseFloat(element.style.left) || 0;
             member.startTop = parseFloat(element.style.top) || 0;
             member.shaft = member.sep.shaft;
-            member.svgSnapshot = snapshotSvgLine(element, member.shaft);
+            // 运行时保证：可编辑线条的成员挂在 svg 宿主上，el 就是该主机。
+            member.svgSnapshot = snapshotSvgLine(element as SVGSVGElement, member.shaft);
             member.p0 = {
               x: memberBounds.left + (member.sep.px / member.sep.vbW) * memberBounds.width,
               y: memberBounds.top + (member.sep.py / member.sep.vbH) * memberBounds.height,
@@ -394,23 +429,24 @@ export function createElementTransform(options: TransformOptions) {
             member.startBack = member.sep.startBack;
             continue;
           }
-          var plain: Dynamic = !member.pose || member.pose.plain;
+          var plain = !member.pose || member.pose.plain;
           member.s = plain
             ? options.elements.viewportScale(member.pe)
             : options.elements.parentScale(element);
-          var layoutSize: Dynamic = plain
+          var layoutSize: { w: number; h: number } = plain
             ? {
                 w: memberBounds.width / member.s,
                 h: memberBounds.height / member.s,
               }
             : elementLayoutDimensions(element, computed);
-          var origin: Dynamic = fractionalTransformOrigin(computed, layoutSize);
+          var origin: TransformOrigin = fractionalTransformOrigin(computed, layoutSize);
           member.w0 = layoutSize.w;
           member.h0 = layoutSize.h;
           member.fx = origin.fx;
           member.fy = origin.fy;
-          member.m = plain ? identityTransformMatrix : member.pose.m;
-          member.rot = plain ? 0 : member.pose.rot;
+          // 运行时保证：plain 为 false 时 member.pose 一定存在。
+          member.m = plain ? identityTransformMatrix : member.pose!.m;
+          member.rot = plain ? 0 : member.pose!.rot;
           member.boxDx =
             computed.boxSizing === "border-box"
               ? 0
@@ -440,9 +476,9 @@ export function createElementTransform(options: TransformOptions) {
           }
         }
         for (
-          var lockAspectRatio: Dynamic = groupBox.deg !== 0,
-            rotationBlocked: Dynamic = false,
-            rotationIndex: Dynamic = 0;
+          var lockAspectRatio = groupBox.deg !== 0,
+            rotationBlocked = false,
+            rotationIndex = 0;
           rotationIndex < members.length;
           rotationIndex++
         ) {
@@ -461,7 +497,7 @@ export function createElementTransform(options: TransformOptions) {
             (direction ? lockAspectRatio && direction.length < 2 : rotationBlocked)
           )
         ) {
-          var limits: Dynamic = getGroupResizeLimits(
+          var limits: GroupResizeLimits = getGroupResizeLimits(
             {
               x: 0,
               y: 0,
@@ -494,23 +530,24 @@ export function createElementTransform(options: TransformOptions) {
             a0: Math.atan2(pointerY - groupBox.c.y, pointerX - groupBox.c.x),
             lastDeg: null,
             previewed: false,
-          };
+            // 运行时保证：rotate 是 !direction 的布尔值，两个分组变体覆盖 true/false。
+          } as GroupGesture;
         }
       }
     }
   }
   function reapplyGroupTransforms(
-    this: Dynamic,
-    gesture?: Dynamic,
-    ..._unusedArgs: Dynamic[]
-  ): Dynamic {
+    this: unknown,
+    gesture: GroupGesture,
+    ..._unusedArgs: unknown[]
+  ): void {
     for (
-      var index: Dynamic = 0;
+      var index = 0;
       index < gesture.members.length;
       index++
     ) {
-      var member: Dynamic = gesture.members[index];
-      var instances: Dynamic = member.el.isConnected
+      var member = gesture.members[index];
+      var instances: Element[] = member.el.isConnected
         ? [member.el]
         : options.selection.findInstances(String(member.tid), gesture.name);
       if (member.lastPatch) {
@@ -521,31 +558,32 @@ export function createElementTransform(options: TransformOptions) {
         );
       }
       if (member.last && instances[0]) {
-        var line: Dynamic = options.elements.editableLine(instances[0]);
+        var line = options.elements.editableLine(instances[0]);
         if (line) {
-          applySvgEndpointGeometry(instances[0], line.shaft, member.last);
+          // 运行时保证：线条成员的实例是 svg 宿主元素。
+          applySvgEndpointGeometry(instances[0] as SVGSVGElement, line.shaft, member.last);
         }
       }
     }
   }
   function pointInGroupCoordinates(
-    this: Dynamic,
-    group?: Dynamic,
-    point?: Dynamic,
-    ..._unusedArgs: Dynamic[]
-  ): Dynamic {
-    var unrotated: Dynamic = rotatePointAround(point, group.c, -group.deg);
+    this: unknown,
+    group: GroupFrame,
+    point: Point,
+    ..._unusedArgs: unknown[]
+  ): Point {
+    var unrotated: Point = rotatePointAround(point, group.c, -group.deg);
     return {
       x: unrotated.x - group.c.x,
       y: unrotated.y - group.c.y,
     };
   }
   function pointFromGroupCoordinates(
-    this: Dynamic,
-    group?: Dynamic,
-    point?: Dynamic,
-    ..._unusedArgs: Dynamic[]
-  ): Dynamic {
+    this: unknown,
+    group: GroupFrame,
+    point: Point,
+    ..._unusedArgs: unknown[]
+  ): Point {
     return rotatePointAround(
       {
         x: group.c.x + point.x,
@@ -556,18 +594,19 @@ export function createElementTransform(options: TransformOptions) {
     );
   }
   function updateGroupTransform(
-    this: Dynamic,
-    pointerX?: Dynamic,
-    pointerY?: Dynamic,
-    snap?: Dynamic,
-    ..._unusedArgs: Dynamic[]
-  ): Dynamic {
-    var gesture: Dynamic = transformGesture;
-    var initialBox: Dynamic = gesture.f0;
-    var horizontalScale: Dynamic = 1;
-    var mapPoint: Dynamic;
+    this: unknown,
+    pointerX: number,
+    pointerY: number,
+    snap?: boolean,
+    ..._unusedArgs: unknown[]
+  ): void {
+    // 运行时保证：只有分组手势会调用本函数。
+    var gesture = transformGesture as GroupGesture;
+    var initialBox = gesture.f0;
+    var horizontalScale = 1;
+    var mapPoint: (input: Point) => Point;
     if (gesture.rotate) {
-      var angle: Dynamic = snapRotationAngle(
+      var angle: number = snapRotationAngle(
         initialBox.deg +
           ((Math.atan2(pointerY - initialBox.c.y, pointerX - initialBox.c.x) - gesture.a0) *
             180) /
@@ -582,14 +621,15 @@ export function createElementTransform(options: TransformOptions) {
         deg: angle,
       };
       mapPoint = function (
-        this: Dynamic,
-        input?: Dynamic,
-        ..._unusedNestedArgs: Dynamic[]
-      ): Dynamic {
-        return rotatePointAround(input, initialBox.c, gesture.lastDeg);
+        this: unknown,
+        input: Point,
+        ..._unusedNestedArgs: unknown[]
+      ): Point {
+        // 上一行刚写入 lastDeg，此处必为数字。
+        return rotatePointAround(input, initialBox.c, gesture.lastDeg!);
       };
     } else {
-      var pointerOffset: Dynamic = pointInGroupCoordinates(
+      var pointerOffset: Point = pointInGroupCoordinates(
         {
           c: {
             x: gesture.x0,
@@ -602,15 +642,16 @@ export function createElementTransform(options: TransformOptions) {
           y: pointerY,
         },
       );
-      var localBox: Dynamic = {
+      var localBox: Rectangle = {
         x: -initialBox.w / 2,
         y: -initialBox.h / 2,
         w: initialBox.w,
         h: initialBox.h,
       };
-      var resizedBox: Dynamic = resizeBoxDimensions(
+      var resizedBox: Rectangle = resizeBoxDimensions(
         localBox,
-        gesture.dir,
+        // 运行时保证：进入缩放分支时 dir 已由 beginResize 写入。
+        gesture.dir!,
         pointerOffset.x,
         pointerOffset.y,
         snap || gesture.lock,
@@ -628,35 +669,38 @@ export function createElementTransform(options: TransformOptions) {
         deg: initialBox.deg,
       };
       mapPoint = function (
-        this: Dynamic,
-        input?: Dynamic,
-        ..._unusedNestedArgs: Dynamic[]
-      ): Dynamic {
+        this: unknown,
+        input: Point,
+        ..._unusedNestedArgs: unknown[]
+      ): Point {
         return pointFromGroupCoordinates(
           initialBox,
           scalePointBetweenBoxes(pointInGroupCoordinates(initialBox, input), localBox, resizedBox),
         );
       };
     }
-    var scaleX: Dynamic = horizontalScale;
-    var scaleY: Dynamic = gesture.rotate ? 1 : gesture.ky;
-    var radians: Dynamic = ((gesture.lastDeg || 0) * Math.PI) / 180;
+    var scaleX = horizontalScale;
+    // 运行时保证：非旋转分支已在上面写入 ky。
+    var scaleY = gesture.rotate ? 1 : gesture.ky!;
+    var radians = ((gesture.lastDeg || 0) * Math.PI) / 180;
     gesture.previewed = true;
-    for (var index: Dynamic = 0; index < gesture.members.length; index++) {
-      var member: Dynamic = gesture.members[index];
+    for (var index = 0; index < gesture.members.length; index++) {
+      var member = gesture.members[index];
       if (!member.still) {
         if (!member.el.isConnected) {
-          var replacement: Dynamic = options.selection.findInstances(
+          var replacement = options.selection.findInstances(
             String(member.tid),
             gesture.name,
           )[0];
-          var replacementLine: Dynamic =
+          var replacementLine =
             replacement && member.sep ? options.elements.editableLine(options.elements.outerSvg(replacement)) : null;
           if (replacement && (!member.sep || replacementLine)) {
-            member.el = options.elements.outerSvg(replacement);
+            // 运行时保证：替换实例来自组件渲染，仍是 HTML/SVG 元素。
+            member.el = options.elements.outerSvg(replacement) as TransformElement;
             if (replacementLine) {
               member.shaft = replacementLine.shaft;
-              member.svgSnapshot.svg = member.el;
+              // 运行时保证：线条成员的宿主是 svg 元素。
+              member.svgSnapshot.svg = member.el as SVGSVGElement;
               member.svgSnapshot.shaft = member.shaft;
             }
           }
@@ -664,13 +708,14 @@ export function createElementTransform(options: TransformOptions) {
         if (member.sep) {
           member.last = resizeLineFromEndpoints(member, mapPoint(member.p0), mapPoint(member.q0));
           member.c1 = mapPoint(member.c0);
-          applySvgEndpointGeometry(member.el, member.shaft, member.last);
+          // 运行时保证：线条成员的宿主是 svg 元素。
+          applySvgEndpointGeometry(member.el as SVGSVGElement, member.shaft, member.last);
           continue;
         }
-        var styles: Dynamic = {};
-        var nextWidth: Dynamic = member.w0;
-        var nextHeight: Dynamic = member.h0;
-        var nextMatrix: Dynamic = member.m;
+        var styles: Record<string, string> = {};
+        var nextWidth = member.w0;
+        var nextHeight = member.h0;
+        var nextMatrix: TransformMatrix = member.m;
         if (!gesture.rotate && member.sizable) {
           if (gesture.west || gesture.east || member.turned) {
             nextWidth = member.w0 * scaleX;
@@ -683,12 +728,13 @@ export function createElementTransform(options: TransformOptions) {
         }
         if (gesture.rotate && member.tf) {
           nextMatrix = rotateMatrix(member.m, radians);
-          member.deg1 = normalizeDegrees(Math.round(member.tf.deg + gesture.lastDeg));
+          // 运行时保证：旋转分支上一行已写入 lastDeg。
+          member.deg1 = normalizeDegrees(Math.round(member.tf.deg + gesture.lastDeg!));
           styles.transform = serializeRotatedTransform(member.tf, member.deg1);
         }
         if (member.movable) {
           member.c1 = mapPoint(member.c0);
-          var compensation: Dynamic = transformOriginCompensation(
+          var compensation: Point = transformOriginCompensation(
             member.m,
             nextMatrix,
             member.fx,
@@ -698,8 +744,8 @@ export function createElementTransform(options: TransformOptions) {
             nextWidth,
             nextHeight,
           );
-          var offsetX: Dynamic = (member.c1.x - member.c0.x) / member.s - compensation.x;
-          var offsetY: Dynamic = (member.c1.y - member.c0.y) / member.s - compensation.y;
+          var offsetX = (member.c1.x - member.c0.x) / member.s - compensation.x;
+          var offsetY = (member.c1.y - member.c0.y) / member.s - compensation.y;
           if (member.anc.useRight) {
             styles.right = Math.round(member.anc.startRight - offsetX) + "px";
           } else {
@@ -725,20 +771,20 @@ export function createElementTransform(options: TransformOptions) {
     options.refreshChrome();
   }
   function finishGroupTransform(
-    this: Dynamic,
-    gesture?: Dynamic,
-    commit?: Dynamic,
-    ..._unusedArgs: Dynamic[]
-  ): Dynamic {
+    this: unknown,
+    gesture: GroupGesture,
+    commit?: boolean,
+    ..._unusedArgs: unknown[]
+  ): void {
     if (!gesture.previewed) {
       options.refreshChrome();
       return;
     }
-    var patchedMembers: Dynamic = gesture.members.filter(function (
-      this: Dynamic,
-      member?: Dynamic,
-      ..._unusedNestedArgs: Dynamic[]
-    ): Dynamic {
+    var patchedMembers = gesture.members.filter(function (
+      this: unknown,
+      member: TransformMember,
+      ..._unusedNestedArgs: unknown[]
+    ): boolean {
       return !!member.lastPatch;
     });
     if (
@@ -750,11 +796,11 @@ export function createElementTransform(options: TransformOptions) {
       commit = false;
     }
     if (!commit) {
-      for (var restoreIndex: Dynamic = 0; restoreIndex < gesture.members.length; restoreIndex++)
+      for (var restoreIndex = 0; restoreIndex < gesture.members.length; restoreIndex++)
         if (gesture.members[restoreIndex].last) {
           restoreSvgLine(gesture.members[restoreIndex].svgSnapshot);
         }
-      for (var revertIndex: Dynamic = 0; revertIndex < patchedMembers.length; revertIndex++)
+      for (var revertIndex = 0; revertIndex < patchedMembers.length; revertIndex++)
         options.emit({
           type: "styleRevert",
           tid: patchedMembers[revertIndex].tid,
@@ -767,11 +813,11 @@ export function createElementTransform(options: TransformOptions) {
       return;
     }
     for (
-      var committedMembers: Dynamic = [], index: Dynamic = 0;
+      var committedMembers: GroupMemberCommit[] = [], index = 0;
       index < gesture.members.length;
       index++
     ) {
-      var committedMember: Dynamic = gesture.members[index];
+      var committedMember = gesture.members[index];
       if (committedMember.last)
         committedMembers.push({
           tid: committedMember.tid,
@@ -781,14 +827,15 @@ export function createElementTransform(options: TransformOptions) {
             width: committedMember.last.w,
             height: committedMember.last.h,
             d: committedMember.last.d,
-            isArrow: committedMember.sep.isArrow,
-            unitScale: committedMember.sep.unitScale,
-            paint: committedMember.sep.paint,
-            svgPaint: committedMember.sep.svgPaint,
+            // 运行时保证：last 只在线条成员上写入，此时 sep 一定存在。
+            isArrow: committedMember.sep!.isArrow,
+            unitScale: committedMember.sep!.unitScale,
+            paint: committedMember.sep!.paint,
+            svgPaint: committedMember.sep!.svgPaint,
           },
         });
       else if (committedMember.lastPatch) {
-        var styles: Dynamic = {};
+        var styles: Record<string, string> = {};
         for (var property in committedMember.lastPatch)
           if (property !== "transform") {
             styles[property] = committedMember.lastPatch[property];
@@ -803,8 +850,8 @@ export function createElementTransform(options: TransformOptions) {
     }
     options.svgRollback.retain(
       gesture.members
-        .filter((member: Dynamic) => !!member.last)
-        .map((member: Dynamic) => member.svgSnapshot),
+        .filter((member: TransformMember) => !!member.last)
+        .map((member: TransformMember) => member.svgSnapshot),
     );
     if (committedMembers.length) {
       options.emit({
@@ -815,8 +862,8 @@ export function createElementTransform(options: TransformOptions) {
         members: committedMembers,
       });
     }
-    var liveBox: Dynamic = gesture.live;
-    var angle: Dynamic = normalizeDegrees(liveBox.deg);
+    var liveBox = gesture.live;
+    var angle = normalizeDegrees(liveBox.deg);
     if (angle !== 0) {
       rotationHistory.push({
         key: gesture.name + "|" + options.selection.read().tids.join(","),
@@ -824,14 +871,14 @@ export function createElementTransform(options: TransformOptions) {
         h: liveBox.h,
         deg: angle,
         anchors: gesture.members.map(function (
-          this: Dynamic,
-          member?: Dynamic,
-          ..._unusedNestedArgs: Dynamic[]
-        ): Dynamic {
-          var bounds: Dynamic = options.elements.unwrap(
+          this: unknown,
+          member: TransformMember,
+          ..._unusedNestedArgs: unknown[]
+        ): { tid: number; dx: number; dy: number; w: number; h: number; deg: number } {
+          var bounds: DOMRect = options.elements.unwrap(
             member.el,
           ).getBoundingClientRect();
-          var transform: Dynamic = member.pose
+          var transform: DecomposedPose | null = member.pose
             ? decomposedElementTransform(member.el)
             : null;
           return {
@@ -851,14 +898,14 @@ export function createElementTransform(options: TransformOptions) {
     options.refreshChrome();
   }
   function previewElementTransform(
-    this: Dynamic,
-    gesture?: Dynamic,
-    styles?: Dynamic,
-    ..._unusedArgs: Dynamic[]
-  ): Dynamic {
+    this: unknown,
+    gesture: ResizeGesture | RotationGesture,
+    styles: Record<string, string>,
+    ..._unusedArgs: unknown[]
+  ): void {
     if (options.elements.isRoot(gesture.name)) {
       gesture.lastPatch = gesture.extra
-        ? (Object as Dynamic).assign({}, styles, gesture.extra)
+        ? Object.assign({}, styles, gesture.extra)
         : styles;
       options.styles.patch(
         gesture.gestureKey,
@@ -866,7 +913,7 @@ export function createElementTransform(options: TransformOptions) {
         gesture.lastPatch,
       );
     }
-    var event: Dynamic = {
+    var event: StylePreviewEvent = {
       type: "stylePreview",
       tid: gesture.tid,
       name: gesture.name,
@@ -880,13 +927,13 @@ export function createElementTransform(options: TransformOptions) {
     options.refreshChrome();
   }
   function updateRotation(
-    this: Dynamic,
-    pointerX?: Dynamic,
-    pointerY?: Dynamic,
-    snap?: Dynamic,
-    ..._unusedArgs: Dynamic[]
-  ): Dynamic {
-    var gesture: Dynamic = transformGesture;
+    this: unknown,
+    pointerX: number,
+    pointerY: number,
+    snap?: boolean,
+    ..._unusedArgs: unknown[]
+  ): void {
+    var gesture = transformGesture;
     if (!(!gesture || !gesture.rotate)) {
       if (gesture.group) {
         updateGroupTransform(pointerX, pointerY, snap);
@@ -902,7 +949,8 @@ export function createElementTransform(options: TransformOptions) {
         snap,
       );
       previewElementTransform(gesture, {
-        transform: serializeRotatedTransform(gesture.tf, gesture.lastDeg),
+        // 运行时保证：上一行已写入 lastDeg。
+        transform: serializeRotatedTransform(gesture.tf, gesture.lastDeg!),
       });
     }
   }
@@ -916,34 +964,36 @@ export function createElementTransform(options: TransformOptions) {
     previewElementTransform(gesture, updateElementResize(gesture, x, y, preserveRatio));
   }
   function finishTransformGesture(
-    this: Dynamic,
-    commit?: Dynamic,
-    ..._unusedArgs: Dynamic[]
-  ): Dynamic {
+    this: unknown,
+    commit?: boolean,
+    ..._unusedArgs: unknown[]
+  ): void {
     if (transformGesture) {
-      var gesture: Dynamic = transformGesture;
+      var gesture: TransformGesture = transformGesture;
       transformGesture = null;
       options.styles.clearPending();
-      (document as Dynamic).body.style.cursor =
+      // 运行时保证：预览文档一定有 body。
+      document.body!.style.cursor =
         options.activeTool() === "select" ? "" : "crosshair";
       if (gesture.group) {
         finishGroupTransform(gesture, commit);
         return;
       }
-      var previewed: Dynamic = gesture.rotate
+      var previewed = gesture.rotate
         ? gesture.lastDeg != null
         : gesture.lastW != null;
       if (
         previewed &&
         (gesture.rotate
           ? gesture.lastDeg === normalizeDegrees(Math.round(gesture.deg0))
-          : Math.round(gesture.lastW) === Math.round(gesture.w0) &&
-            Math.round(gesture.lastH) === Math.round(gesture.h0))
+          // 运行时保证：previewed 为 true 说明缩放已写入 lastW/lastH。
+          : Math.round(gesture.lastW!) === Math.round(gesture.w0) &&
+            Math.round(gesture.lastH!) === Math.round(gesture.h0))
       ) {
         commit = false;
       }
       if (!commit && previewed) {
-        var revert: Dynamic = {
+        var revert: StyleRevertEvent = {
           type: "styleRevert",
           tid: gesture.tid,
           name: gesture.name,
@@ -964,7 +1014,7 @@ export function createElementTransform(options: TransformOptions) {
           angle: gesture.lastDeg,
         });
       else if (commit && previewed) {
-        var resize: Dynamic = {
+        var resize: ResizeCommitEvent = {
           type: "resize",
           tid: gesture.tid,
           name: gesture.name,
@@ -974,10 +1024,11 @@ export function createElementTransform(options: TransformOptions) {
           resize.crop = true;
         }
         if (gesture.west || gesture.east) {
-          resize.width = Math.round(gesture.lastW - gesture.boxDx);
+          // 运行时保证：previewed 为 true 说明缩放已写入 lastW/lastH 与盒差。
+          resize.width = Math.round(gesture.lastW! - gesture.boxDx!);
         }
         if (gesture.north || gesture.south) {
-          resize.height = Math.round(gesture.lastH - gesture.boxDy);
+          resize.height = Math.round(gesture.lastH! - gesture.boxDy!);
         }
         if (gesture.lastLeft != null) {
           resize.left = Math.round(gesture.lastLeft);
@@ -1001,7 +1052,8 @@ export function createElementTransform(options: TransformOptions) {
     if (gesture?.lastPatch) {
       options.styles.patch(
         gesture.gestureKey,
-        gesture.els?.length ? gesture.els : [gesture.el],
+        // 运行时保证：带 lastPatch 的只有单元素手势，el 一定存在。
+        gesture.els?.length ? gesture.els : [gesture.el!],
         gesture.lastPatch,
       );
     }

@@ -1,5 +1,4 @@
 import { uiMessage } from "@minedesign/contracts/ui-messages";
-import type { Dynamic } from "../../runtime-types";
 
 /**
  * 画布的提示文案。

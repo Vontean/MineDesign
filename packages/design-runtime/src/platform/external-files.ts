@@ -1,38 +1,58 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 import { sameOriginFileFetcher, setDeclarationReferences } from "../design-system/type-declarations";
 import { encodeStorePathSegment, FilesValue, isFullProjectPath, isProjectTextFilePath, isTypeDeclarationPath, maxDeclarationFileBytes as maxDeclarationFileBytes, ProjectValue } from "./file-content";
-import { PlatformFileReferencesLimit as maxProjectTextFiles, maxDeclarationFiles, PlatformFileReferencesResolvedValue as maxReferencedFileBytes } from "./file-references";
+import { PlatformFileReferencesLimit as maxProjectTextFiles, maxDeclarationFiles, PlatformFileReferencesResolvedValue as maxReferencedFileBytes, type FileReference, type FileReferenceList } from "./file-references";
 
-var publishedSupportFileReferences: Dynamic;
-var publishedReferencePaths: Dynamic;
-var parseFileReferencesValue: Dynamic;
-var PlatformExternalFilesProjectWoffPattern: Dynamic;
-var reservedProjectPaths: Dynamic;
-var externalFileReferences: Dynamic;
-var publishedDeclarationReferences: Dynamic;
-var usedStorePathSegments: Dynamic;
-var referenceStore: Dynamic;
-function getAllFileReferencePaths(): Dynamic {
+interface PublishedFontReferences extends FileReferenceList {
+  types?: FileReference[];
+}
+interface ExternalReference {
+  ref: string;
+  bytes: number;
+}
+interface SavedFileReferenceRecord {
+  path: string;
+  kind: "text";
+  dataRef?: string;
+  dataBytes?: number;
+  contentType?: string;
+}
+interface FileReferenceStore {
+  set(path: string, record: SavedFileReferenceRecord): Promise<unknown>;
+}
+
+let publishedSupportFileReferences: FileReference[] = [];
+let publishedReferencePaths: string[] = [];
+let parseFileReferencesValue: FileReferenceList = [];
+const PlatformExternalFilesProjectWoffPattern = /^project\/ds\/[^/]+\/.+\.(woff2|woff|ttf|otf)$/i;
+var reservedProjectPaths: Set<string>;
+let externalFileReferences: FileReference[] = [];
+let publishedDeclarationReferences: FileReference[] = [];
+let usedStorePathSegments: Set<string> = new Set();
+var referenceStore: FileReferenceStore | undefined;
+function getAllFileReferencePaths(): string[] {
   return [
     ...publishedReferencePaths,
-    ...parseFileReferencesValue.map((reference?: Dynamic): Dynamic => reference.path),
+    ...parseFileReferencesValue.map((reference: FileReference): string => reference.path),
     ...externalFileReferences.map(
-      (reference?: Dynamic): Dynamic => reference.path,
+      (reference: FileReference): string => reference.path,
     ),
   ];
 }
-function parseFontFileReferences(publishedFiles?: Dynamic): Dynamic {
-  let textReferences: Dynamic = [];
+function parseFontFileReferences(
+  publishedFiles?: unknown,
+): PublishedFontReferences {
+  let textReferences: PublishedFontReferences = [];
   if (publishedFiles === null || typeof publishedFiles != "object" || Array.isArray(publishedFiles))
     return textReferences;
-  let droppedCount: Dynamic = 0,
-    declarationReferences: Dynamic = [];
-  for (let [fullPath, fileMetadata] of Object.entries(publishedFiles) as Dynamic) {
-    let relativePath: Dynamic = fullPath.slice(ProjectValue.length),
-      fileBytes: Dynamic = fileMetadata?.size;
+  let droppedCount = 0,
+    declarationReferences: FileReference[] = [];
+  // 发布文件表由 _files.json 写出，条目带 size。
+  for (let [fullPath, fileMetadata] of Object.entries(
+    publishedFiles as Record<string, { size?: unknown }>,
+  )) {
+    let relativePath: string = fullPath.slice(ProjectValue.length),
+      fileBytes = fileMetadata?.size;
     if (
       !(
         !isFullProjectPath(fullPath) ||
@@ -93,19 +113,22 @@ function parseFontFileReferences(publishedFiles?: Dynamic): Dynamic {
   );
 }
 function setExternalFileReferences(
-  referencesByPath?: Dynamic,
-  fetchFile?: Dynamic,
-  existingStorePathSegments?: Dynamic,
-): Dynamic {
+  referencesByPath: Iterable<[string, ExternalReference]>,
+  fetchFile?: Parameters<typeof setDeclarationReferences>[1],
+  existingStorePathSegments?: Iterable<unknown> | null | undefined,
+): void {
   fetchFile ??= sameOriginFileFetcher();
-  usedStorePathSegments = new Set(existingStorePathSegments);
+  // 传入的是已占用存储片段（字符串）。
+  usedStorePathSegments = new Set(
+    existingStorePathSegments as Iterable<string> | null | undefined,
+  );
   externalFileReferences = [...referencesByPath]
     .sort(
-      ([earlierPath]: Dynamic, [laterPath]: Dynamic): Dynamic =>
+      ([earlierPath]: [string, ExternalReference], [laterPath]: [string, ExternalReference]) =>
         earlierPath < laterPath ? -1 : earlierPath > laterPath ? 1 : 0,
     )
     .map(
-      ([filePath, reference]: Dynamic): Dynamic => ({
+      ([filePath, reference]: [string, ExternalReference]): FileReference => ({
         path: filePath,
         file: reference.ref.startsWith("blob:")
           ? reference.ref
@@ -122,41 +145,42 @@ function setExternalFileReferences(
     fetchFile,
   );
 }
-function getExternalFileReferences(): Dynamic {
+function getExternalFileReferences(): { path: string; ref: string }[] {
   return externalFileReferences.map(
-    (reference?: Dynamic): Dynamic => ({
+    (reference: FileReference): { path: string; ref: string } => ({
       path: reference.path,
       ref: reference.file.replace(/^\//, ""),
     }),
   );
 }
-function setFileReferenceStore(store?: Dynamic): Dynamic {
+function setFileReferenceStore(store?: FileReferenceStore): void {
   referenceStore = store;
 }
 async function saveExternalFileReference(
-  filePath?: Dynamic,
-  dataRef?: Dynamic,
-  dataBytes?: Dynamic,
-  contentType?: Dynamic,
-  isPathTaken?: Dynamic,
-): Promise<Dynamic> {
+  filePath: string,
+  dataRef: string | undefined,
+  dataBytes: number | undefined,
+  contentType: string | undefined,
+  isPathTaken: (path: string) => boolean,
+): Promise<"no-store" | "taken" | "written"> {
   if (referenceStore === undefined) return "no-store";
-  let normalizedStorePathSegment: Dynamic = encodeStorePathSegment(
+  let normalizedStorePathSegment: string = encodeStorePathSegment(
     filePath,
   ).toLowerCase();
   return isPathTaken(filePath) ||
     externalFileReferences.some(
-      (reference?: Dynamic): Dynamic =>
+      (reference: FileReference) =>
         reference.path.toLowerCase() === filePath.toLowerCase(),
     ) ||
     [...usedStorePathSegments].some(
-      (storedSegment?: Dynamic): Dynamic => storedSegment.toLowerCase() === normalizedStorePathSegment,
+      (storedSegment: string) => storedSegment.toLowerCase() === normalizedStorePathSegment,
     )
     ? "taken"
     : (usedStorePathSegments.add(
         encodeStorePathSegment(filePath),
       ),
-      await referenceStore.set(
+      // 函数开头已排除 undefined；此处显式带上引用以保留收窄。
+      await (referenceStore as FileReferenceStore).set(
         FilesValue + "/" + encodeStorePathSegment(filePath),
         {
           path: filePath,
@@ -168,18 +192,18 @@ async function saveExternalFileReference(
       ),
       "written");
 }
-function getTypeDeclarationReferences(): Dynamic {
-  let externalDeclarations: Dynamic = externalFileReferences.filter(
-    (reference?: Dynamic): Dynamic =>
+function getTypeDeclarationReferences(): FileReference[] {
+  let externalDeclarations: FileReference[] = externalFileReferences.filter(
+    (reference: FileReference): boolean =>
       isTypeDeclarationPath(reference.path) &&
       !((reference.bytes ?? 0) > maxDeclarationFileBytes),
   );
   return [
     ...externalDeclarations,
     ...publishedDeclarationReferences.filter(
-      (publishedReference?: Dynamic): Dynamic =>
+      (publishedReference: FileReference): boolean =>
         !externalDeclarations.some(
-          (externalReference?: Dynamic): Dynamic => externalReference.path === publishedReference.path,
+          (externalReference: FileReference) => externalReference.path === publishedReference.path,
         ),
     ),
   ].slice(0, maxDeclarationFiles);
@@ -216,19 +240,12 @@ export function set_PlatformExternalFilesResolvedValue_2(publishedTypes: any): a
   publishedDeclarationReferences = publishedTypes;
   return publishedTypes;
 }
+// 保留 install（spec 例外 ② 跨模块读取：保留路径由其他模块的 ProjectValue 拼成）
 export function installPlatformExternalFiles(): () => void {
   return () => {
-    publishedSupportFileReferences = [];
-    publishedReferencePaths = [];
-    parseFileReferencesValue = [];
-    PlatformExternalFilesProjectWoffPattern =
-      /^project\/ds\/[^/]+\/.+\.(woff2|woff|ttf|otf)$/i;
     reservedProjectPaths = new Set([
       ProjectValue + "manifest.json",
       ProjectValue + "design-system.json",
     ]);
-    externalFileReferences = [];
-    publishedDeclarationReferences = [];
-    usedStorePathSegments = new Set();
   };
 }

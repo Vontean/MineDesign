@@ -1,32 +1,54 @@
 /** Restored injected script; compiled as an isolated IIFE before insertion into a preview. */
-import type { Dynamic } from "../runtime-types";
-(document as Dynamic).addEventListener(
+/** manifest 里每条资源：base64 数据、MIME，可选 gzip。 */
+interface BundleManifestEntry {
+  data: string;
+  mime: string;
+  compressed?: boolean;
+}
+/** 外链资源表的一条记录。 */
+interface BundleExternalResource {
+  uuid: string;
+  id: string;
+}
+/** 父子窗口 relay 的消息字段；只在字符串校验通过后读取。 */
+interface BundleRelayMessage {
+  __bundler_need?: unknown;
+  __bundler_page?: unknown;
+  __bundler_text?: unknown;
+}
+/** 资源加载失败事件的目标：元素身上带有 src/href。 */
+interface ResourceTarget extends Element {
+  src?: string;
+  href?: string;
+}
+document.addEventListener(
   "DOMContentLoaded",
   async function (
-    this: Dynamic,
-    ..._extraArguments: Dynamic[]
-  ): Promise<Dynamic> {
-    const value_loading: Dynamic = (document as Dynamic).getElementById(
+    this: unknown,
+    ..._extraArguments: unknown[]
+  ): Promise<void> {
+    const value_loading = document.getElementById(
       "__bundler_loading",
     );
     function helper_setStatus(
-      this: Dynamic,
-      textContent?: Dynamic,
-      ..._statusArgs: Dynamic[]
-    ): Dynamic {
+      this: unknown,
+      textContent: string,
+      ..._statusArgs: unknown[]
+    ): void {
       if (value_loading) value_loading.textContent = textContent;
     }
-    const value_FONT_MIME: Dynamic =
+    const value_FONT_MIME =
       /^(font[/]|application[/](x-)?font-|application[/]vnd\.ms-fontobject)/i;
-    const value_MIME_TOKEN: Dynamic = /^[\w.+-]+[/][\w.+-]+$/;
+    const value_MIME_TOKEN = /^[\w.+-]+[/][\w.+-]+$/;
     function helper_toBase64(
-      this: Dynamic,
-      bytes?: Dynamic,
-      ..._encodingArgs: Dynamic[]
-    ): Dynamic {
-      let text: Dynamic = "";
-      for (let index: Dynamic = 0; index < bytes.length; index += 0x8000) {
-        text += String.fromCharCode.apply(
+      this: unknown,
+      bytes: Uint8Array,
+      ..._encodingArgs: unknown[]
+    ): string {
+      let text = "";
+      for (let index = 0; index < bytes.length; index += 0x8000) {
+        // 运行时保证：String.fromCharCode 是 Function，apply 接受字节切片的类数组参数。
+        text += (String.fromCharCode as Function).apply(
           null,
           bytes.subarray(index, index + 0x8000),
         );
@@ -35,13 +57,13 @@ import type { Dynamic } from "../runtime-types";
     }
 
     // Error sink persists across replaceWith since it's on window, not the DOM.
-    (window as Dynamic).addEventListener(
+    window.addEventListener(
       "error",
       function (
-        this: Dynamic,
-        event?: Dynamic,
-        ..._fontArgs: Dynamic[]
-      ): Dynamic {
+        this: unknown,
+        event: ErrorEvent,
+        ..._fontArgs: unknown[]
+      ): void {
         // Failed resource loads (CSP-blocked links, scripts, images) fire plain
         // events at the element — warn only; real JS errors carry message/error.
         if (
@@ -52,16 +74,16 @@ import type { Dynamic } from "../runtime-types";
         ) {
           console.warn(
             "[bundle] resource failed to load:",
-            event.target.tagName,
-            String(event.target.src || event.target.href || ""),
+            // 运行时保证：资源加载失败事件的目标是元素；非元素时字段读取得到 undefined，与原来一致。
+            (event.target as ResourceTarget).tagName,
+            String((event.target as ResourceTarget).src || (event.target as ResourceTarget).href || ""),
           );
           return;
         }
-        var value_p: Dynamic =
-          (document as Dynamic).body || (document as Dynamic).documentElement;
-        var value_d: Dynamic =
-          (document as Dynamic).getElementById("__bundler_err") ||
-          value_p.appendChild((document as Dynamic).createElement("div"));
+        var value_p = document.body || document.documentElement;
+        var value_d: HTMLElement =
+          document.getElementById("__bundler_err") ||
+          value_p.appendChild(document.createElement("div"));
         value_d.id = "__bundler_err";
         value_d.style.cssText =
           "position:fixed;bottom:12px;left:12px;right:12px;font:12px/1.4 ui-monospace,monospace;background:#2a1215;color:#ff8a80;padding:10px 14px;border-radius:8px;border:1px solid #5c2b2e;z-index:99999;white-space:pre-wrap;max-height:40vh;overflow:auto";
@@ -78,10 +100,10 @@ import type { Dynamic } from "../runtime-types";
       true,
     );
     try {
-      const element: Dynamic = (document as Dynamic).querySelector(
+      const element = document.querySelector(
         'script[type="__bundler/manifest"]',
       );
-      const templateScript: Dynamic = (document as Dynamic).querySelector(
+      const templateScript = document.querySelector(
         'script[type="__bundler/template"]',
       );
       if (!element || !templateScript) {
@@ -94,8 +116,10 @@ import type { Dynamic } from "../runtime-types";
         );
         return;
       }
-      const value_manifest: Dynamic = JSON.parse(element.textContent);
-      let value_template: Dynamic = JSON.parse(templateScript.textContent);
+      // 运行时保证：写页面时 manifest 脚本的内容就是 JSON 文本。
+      const value_manifest: Record<string, BundleManifestEntry> = JSON.parse(element.textContent!);
+      // 运行时保证：同上，template 脚本的内容是 JSON 文本。
+      let value_template: string = JSON.parse(templateScript.textContent!);
 
       // Nested page bundles (iframe targets). Each ships ONCE, in the ROOT
       // document's manifest; frame srcs carry an about:blank#<uuid> marker
@@ -106,14 +130,15 @@ import type { Dynamic } from "../runtime-types";
       // loads at any depth on any host, including a file:// download's
       // opaque origins (where a blob minted by one document cannot be
       // navigated to by another).
-      const pageOrderScript: Dynamic = (document as Dynamic).querySelector(
+      const pageOrderScript = document.querySelector(
         'script[type="__bundler/page_order"]',
       );
-      const value_pageOrder: Dynamic = pageOrderScript
-        ? JSON.parse(pageOrderScript.textContent)
+      const value_pageOrder: string[] = pageOrderScript
+        ? // 运行时保证：page_order 脚本的内容是 JSON 数组文本。
+          JSON.parse(pageOrderScript.textContent!)
         : [];
-      const value_pageSet: Dynamic = new Set(value_pageOrder);
-      const state: Dynamic = {};
+      const value_pageSet: Set<string> = new Set(value_pageOrder);
+      const state: Record<string, string> = {};
 
       // ── Nested-page text protocol (parent-chain relay) ──
       // Page bundles ship once, in the ROOT document's manifest. Every
@@ -142,17 +167,17 @@ import type { Dynamic } from "../runtime-types";
       // contexts such as a sandboxed preview iframe) — location.origin is
       // computed from the URL and stays 'https://…' even when the document
       // is sandboxed, which would misgate every opaque chain.
-      const value_OWN_TARGET: Dynamic = /^https?:[/][/]/.test(
-        (window as Dynamic).origin || "",
+      const value_OWN_TARGET: string = /^https?:[/][/]/.test(
+        window.origin || "",
       )
-        ? (window as Dynamic).origin
+        ? window.origin
         : "*";
       function helper_trustedOrigin(
-        this: Dynamic,
-        event?: Dynamic,
-        ..._originCheckArgs: Dynamic[]
-      ): Dynamic {
-        if (event.origin === (window as Dynamic).origin) return true; // https chains; opaque==opaque
+        this: unknown,
+        event: MessageEvent,
+        ..._originCheckArgs: unknown[]
+      ): boolean {
+        if (event.origin === window.origin) return true; // https chains; opaque==opaque
         // file:// trees: Chrome serializes the file document's origin as
         // 'file://' while the blob: documents it mints serialize as 'null',
         // so the two legitimate shapes can never string-match — accept the
@@ -161,89 +186,90 @@ import type { Dynamic } from "../runtime-types";
         // separately.
         return (
           (event.origin === "null" &&
-            ((window as Dynamic).origin === "file://" ||
-              (window as Dynamic).location.protocol === "file:")) ||
-          (/^file:/.test(event.origin) && (window as Dynamic).origin === "null")
+            (window.origin === "file://" ||
+              window.location.protocol === "file:")) ||
+          (/^file:/.test(event.origin) && window.origin === "null")
         );
       }
       // Non-empty only in the root document (nested bundles ship an empty
       // island), so it doubles as the root marker: the root answers from
       // local text and treats a miss as authoritative — never relaying to
       // its (possibly foreign) parent.
-      const value_isPageRoot: Dynamic = value_pageOrder.length > 0;
-      const resourceUrlsById: Dynamic = {};
-      const __resourceBlobs: Dynamic = {};
-      const value_UUID_SHAPE: Dynamic =
+      const value_isPageRoot: boolean = value_pageOrder.length > 0;
+      const resourceUrlsById: Record<string, string> = {};
+      const __resourceBlobs: Record<string, Blob> = {};
+      const value_UUID_SHAPE =
         /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-      const waitingFramesByPageId: Dynamic = {}; // uuid -> [{el, frag}] awaiting text for own frames
-      const waitingChildrenByPageId: Dynamic = {}; // uuid -> [childWindow] awaiting text to pass down
+      const waitingFramesByPageId: Record<string, { el: HTMLIFrameElement; frag: string }[]> = {}; // uuid -> [{el, frag}] awaiting text for own frames
+      const waitingChildrenByPageId: Record<string, MessageEventSource[]> = {}; // uuid -> [childWindow] awaiting text to pass down
       function helper_mountPage(
-        this: Dynamic,
-        frame?: Dynamic,
-        fragment?: Dynamic,
-        __bundler_text?: Dynamic,
-        ..._mountArgs: Dynamic[]
-      ): Dynamic {
-        const u2: Dynamic = new Blob([__bundler_text], {
+        this: unknown,
+        frame: HTMLIFrameElement,
+        fragment: string,
+        __bundler_text: string,
+        ..._mountArgs: unknown[]
+      ): void {
+        const u2 = new Blob([__bundler_text], {
           type: "text/html",
         });
-        const value_u: Dynamic = URL.createObjectURL(u2);
+        const value_u = URL.createObjectURL(u2);
         __resourceBlobs[value_u] = u2;
         frame.src = value_u + fragment;
       }
       function helper_deliverPage(
-        this: Dynamic,
-        __bundler_page?: Dynamic,
-        __bundler_text?: Dynamic,
-        ..._deliveryArgs: Dynamic[]
-      ): Dynamic {
-        const value_frames: Dynamic = waitingFramesByPageId[__bundler_page];
+        this: unknown,
+        __bundler_page: string,
+        __bundler_text: string,
+        ..._deliveryArgs: unknown[]
+      ): void {
+        const value_frames = waitingFramesByPageId[__bundler_page];
         delete waitingFramesByPageId[__bundler_page];
         if (value_frames)
-          for (const value_f of value_frames as Dynamic)
+          for (const value_f of value_frames)
             helper_mountPage(value_f.el, value_f.frag, __bundler_text);
-        const value_relays: Dynamic = waitingChildrenByPageId[__bundler_page];
+        const value_relays = waitingChildrenByPageId[__bundler_page];
         delete waitingChildrenByPageId[__bundler_page];
         if (value_relays) {
-          for (const value_cw of value_relays as Dynamic) {
+          for (const value_cw of value_relays) {
             try {
-              value_cw.postMessage(
+              // 运行时保证：relay 只登记 ownFrameWindows 里的子窗口，来源是 Window。
+              (value_cw as Window).postMessage(
                 {
                   __bundler_page: __bundler_page,
                   __bundler_text: __bundler_text,
                 },
                 value_OWN_TARGET,
               );
-            } catch (value_err: Dynamic) {
+            } catch (value_err: unknown) {
               /* gone */
             }
           }
         }
       }
       function helper_ownFrameWindows(
-        this: Dynamic,
-        ..._requestArgs: Dynamic[]
-      ): Dynamic {
-        const items: Dynamic = [];
-        for (const value_f of (Array as Dynamic).from(
-          (document as Dynamic).querySelectorAll("iframe"),
-        ) as Dynamic) {
+        this: unknown,
+        ..._requestArgs: unknown[]
+      ): MessageEventSource[] {
+        const items: MessageEventSource[] = [];
+        for (const value_f of Array.from(
+          document.querySelectorAll("iframe"),
+        )) {
           try {
             if (value_f.contentWindow) items.push(value_f.contentWindow);
-          } catch (value_err: Dynamic) {
+          } catch (value_err: unknown) {
             /* detached */
           }
         }
         return items;
       }
-      (window as Dynamic).addEventListener(
+      window.addEventListener(
         "message",
         function (
-          this: Dynamic,
-          event?: Dynamic,
-          ..._messageArgs: Dynamic[]
-        ): Dynamic {
-          const data: Dynamic = event.data;
+          this: unknown,
+          event: MessageEvent,
+          ..._messageArgs: unknown[]
+        ): void {
+          const data: BundleRelayMessage = event.data;
           if (!data || typeof data !== "object" || !event.source) return;
           // Origin gate first; the structural checks below (own-child-frames
           // for requests, direct-parent + solicited-uuid for replies, the
@@ -258,25 +284,26 @@ import type { Dynamic } from "../runtime-types";
           ) {
             // Requests are honored only for this document's own child frames.
             if (helper_ownFrameWindows().indexOf(event.source) < 0) return;
-            const __bundler_page: Dynamic = data.__bundler_need;
-            const __bundler_text: Dynamic = state[__bundler_page];
+            const __bundler_page = data.__bundler_need;
+            const __bundler_text = state[__bundler_page];
             if (typeof __bundler_text === "string") {
               try {
-                event.source.postMessage(
+                // 运行时保证：上一行已确认来源在本文档的 ownFrameWindows 里，是窗口。
+                (event.source as Window).postMessage(
                   {
                     __bundler_page: __bundler_page,
                     __bundler_text: __bundler_text,
                   },
                   value_OWN_TARGET,
                 );
-              } catch (value_err: Dynamic) {
+              } catch (value_err: unknown) {
                 /* gone */
               }
               return;
             }
-            if (value_isPageRoot || (window as Dynamic).parent === window)
+            if (value_isPageRoot || window.parent === window)
               return; // authoritative miss
-            const value_waiting: Dynamic = waitingChildrenByPageId[__bundler_page];
+            const value_waiting = waitingChildrenByPageId[__bundler_page];
             if (value_waiting) {
               if (value_waiting.indexOf(event.source) < 0)
                 value_waiting.push(event.source);
@@ -285,9 +312,9 @@ import type { Dynamic } from "../runtime-types";
             // Never-answered uuids would otherwise accumulate forever under a
             // request spray; past the cap (far above any real page count) new
             // relays are dropped rather than remembered.
-            if ((Object as Dynamic).keys(waitingChildrenByPageId).length >= 128) return;
+            if (Object.keys(waitingChildrenByPageId).length >= 128) return;
             waitingChildrenByPageId[__bundler_page] = [event.source];
-            (window as Dynamic).parent.postMessage(
+            window.parent.postMessage(
               {
                 __bundler_need: __bundler_page,
               },
@@ -305,8 +332,8 @@ import type { Dynamic } from "../runtime-types";
             // Text is accepted only from the direct parent — the document
             // that minted this one.
             if (
-              event.source !== (window as Dynamic).parent ||
-              (window as Dynamic).parent === window
+              event.source !== window.parent ||
+              window.parent === window
             )
               return;
             if (
@@ -318,46 +345,46 @@ import type { Dynamic } from "../runtime-types";
           }
         },
       );
-      const value_uuids: Dynamic = (Object as Dynamic).keys(value_manifest);
+      const value_uuids: string[] = Object.keys(value_manifest);
       helper_setStatus("Unpacking " + value_uuids.length + " assets...");
       await Promise.all(
         value_uuids.map(
           async (
-            __bundler_page?: Dynamic,
-            ..._resourceArgs: Dynamic[]
-          ): Promise<Dynamic> => {
-            const value_entry: Dynamic = value_manifest[__bundler_page];
+            __bundler_page: string,
+            ..._resourceArgs: unknown[]
+          ): Promise<void> => {
+            const value_entry = value_manifest[__bundler_page];
             try {
-              const value_binaryStr: Dynamic = atob(value_entry.data);
-              const value_bytes: Dynamic = new Uint8Array(
+              const value_binaryStr = atob(value_entry.data);
+              const value_bytes = new Uint8Array(
                 value_binaryStr.length,
               );
               for (
-                let index: Dynamic = 0;
+                let index = 0;
                 index < value_binaryStr.length;
                 index++
               )
                 value_bytes[index] = value_binaryStr.charCodeAt(index);
-              let value_finalBytes: Dynamic = value_bytes;
+              let value_finalBytes = value_bytes;
               if (value_entry.compressed) {
                 if (typeof DecompressionStream !== "undefined") {
-                  const value_ds: Dynamic = new DecompressionStream("gzip");
-                  const value_writer: Dynamic = value_ds.writable.getWriter();
-                  const value_reader: Dynamic = value_ds.readable.getReader();
+                  const value_ds = new DecompressionStream("gzip");
+                  const value_writer = value_ds.writable.getWriter();
+                  const value_reader = value_ds.readable.getReader();
                   value_writer.write(value_bytes);
                   value_writer.close();
-                  const items: Dynamic = [];
-                  let index: Dynamic = 0;
+                  const items: Uint8Array[] = [];
+                  let index = 0;
                   while (true) {
-                    const { done: value_done, value: value_value }: Dynamic =
+                    const { done: value_done, value: value_value } =
                       await value_reader.read();
                     if (value_done) break;
                     items.push(value_value);
                     index += value_value.length;
                   }
                   value_finalBytes = new Uint8Array(index);
-                  let writeOffset: Dynamic = 0;
-                  for (const value_chunk of items as Dynamic) {
+                  let writeOffset = 0;
+                  for (const value_chunk of items) {
                     value_finalBytes.set(value_chunk, writeOffset);
                     writeOffset += value_chunk.length;
                   }
@@ -388,18 +415,18 @@ import type { Dynamic } from "../runtime-types";
                     ? helper_toBase64(value_finalBytes)
                     : value_entry.data);
               } else {
-                const value_blob: Dynamic = new Blob([value_finalBytes], {
+                const value_blob = new Blob([value_finalBytes], {
                   type: value_entry.mime,
                 });
                 resourceUrlsById[__bundler_page] = URL.createObjectURL(value_blob);
                 __resourceBlobs[resourceUrlsById[__bundler_page]] = value_blob;
               }
-            } catch (value_err: Dynamic) {
+            } catch (value_err: unknown) {
               console.error(
                 "Failed to decode asset " + __bundler_page + ":",
                 value_err,
               );
-              const value_blob: Dynamic = new Blob([], {
+              const value_blob = new Blob([], {
                 type: value_entry.mime,
               });
               resourceUrlsById[__bundler_page] = URL.createObjectURL(value_blob);
@@ -408,25 +435,26 @@ import type { Dynamic } from "../runtime-types";
           },
         ),
       );
-      const externalResourcesScript: Dynamic = (document as Dynamic).querySelector(
+      const externalResourcesScript = document.querySelector(
         'script[type="__bundler/ext_resources"]',
       );
-      const value_extResources: Dynamic = externalResourcesScript
-        ? JSON.parse(externalResourcesScript.textContent)
+      const value_extResources: BundleExternalResource[] = externalResourcesScript
+        ? // 运行时保证：ext_resources 脚本的内容是 JSON 数组文本。
+          JSON.parse(externalResourcesScript.textContent!)
         : [];
-      const externalResourceUrls: Dynamic = {};
-      for (const value_entry of value_extResources as Dynamic) {
+      const externalResourceUrls: Record<string, string> = {};
+      for (const value_entry of value_extResources) {
         if (resourceUrlsById[value_entry.uuid])
           externalResourceUrls[value_entry.id] = resourceUrlsById[value_entry.uuid];
       }
 
       // Artifact-host CSP (connect-src 'self') refuses fetch() of blob: URLs —
       // consumers read these Blobs directly. Survives the swap like the error sink.
-      (window as Dynamic).__resourceBlobs = __resourceBlobs;
+      window.__resourceBlobs = __resourceBlobs;
       helper_setStatus("Rendering...");
       // Page uuids have no blob here — they ride inside about:blank#<uuid>
       // frame markers the pass below resolves after the swap.
-      for (const __bundler_page of value_uuids as Dynamic) {
+      for (const __bundler_page of value_uuids) {
         if (value_pageSet.has(__bundler_page)) continue;
         value_template = value_template
           .split(__bundler_page)
@@ -444,14 +472,14 @@ import type { Dynamic } from "../runtime-types";
       // — is left alone too; the attribute is then the author's to drop.)
       value_template = value_template.replace(
         /<[a-z][^>]*>/gi,
-        (tag?: Dynamic, ..._replacementArgs: Dynamic[]): Dynamic =>
+        (tag: string, ..._replacementArgs: unknown[]): string =>
           /\s(?:src|href|srcset|poster|data|xlink:href)="blob:/i.test(tag)
             ? tag
                 .replace(/\s+integrity="[^"]*"/gi, "")
                 .replace(/\s+crossorigin="[^"]*"/gi, "")
             : tag,
       );
-      const value_resourceScript: Dynamic =
+      const value_resourceScript: string =
         "<script>window.__resources = " +
         JSON.stringify(externalResourceUrls).replace(/<\//g, "<\\/") +
         ";</" +
@@ -461,10 +489,11 @@ import type { Dynamic } from "../runtime-types";
       // (synthesizing one if the source HTML omitted it) but may carry
       // attributes through, so match the full opening tag. slice() rather than
       // replace() keeps us clear of $-pattern substitution in resourceScript.
-      const value_headOpen: Dynamic = value_template.match(/<head[^>]*>/i);
+      const value_headOpen = value_template.match(/<head[^>]*>/i);
       if (value_headOpen) {
-        const value_i: Dynamic =
-          value_headOpen.index + value_headOpen[0].length;
+        // 运行时保证：能匹配到 <head> 时 index 一定存在。
+        const value_i: number =
+          value_headOpen.index! + value_headOpen[0].length;
         value_template =
           value_template.slice(0, value_i) +
           value_resourceScript +
@@ -475,11 +504,11 @@ import type { Dynamic } from "../runtime-types";
       // DOMParser/replaceWith are inert per spec — re-create each with
       // createElement so they execute, awaiting onload for src scripts to
       // preserve ordering (React before ReactDOM before Babel before text/babel).
-      const value_doc: Dynamic = new DOMParser().parseFromString(
+      const value_doc = new DOMParser().parseFromString(
         value_template,
         "text/html",
       );
-      (document as Dynamic).documentElement.replaceWith(
+      document.documentElement.replaceWith(
         value_doc.documentElement,
       );
 
@@ -489,24 +518,24 @@ import type { Dynamic } from "../runtime-types";
       // unanswered request leaves the frame on about:blank, the same
       // degraded state as a refused embed.
       {
-        const value_MARKER: Dynamic =
+        const value_MARKER =
           /^about:blank#([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(#.*)?$/;
-        const items: Dynamic = [];
-        for (const value_el of (Array as Dynamic).from(
-          (document as Dynamic).querySelectorAll("iframe"),
-        ) as Dynamic) {
-          const value_m: Dynamic = value_MARKER.exec(
+        const items: string[] = [];
+        for (const value_el of Array.from(
+          document.querySelectorAll("iframe"),
+        )) {
+          const value_m = value_MARKER.exec(
             value_el.getAttribute("src") || "",
           );
           if (!value_m) continue;
-          const __bundler_text: Dynamic = state[value_m[1]];
+          const __bundler_text = state[value_m[1]];
           if (typeof __bundler_text === "string") {
             helper_mountPage(value_el, value_m[2] || "", __bundler_text);
           } else if (
-            (window as Dynamic).parent !== window &&
+            window.parent !== window &&
             !value_isPageRoot
           ) {
-            const value_had: Dynamic = waitingFramesByPageId[value_m[1]];
+            const value_had = waitingFramesByPageId[value_m[1]];
             (waitingFramesByPageId[value_m[1]] = value_had || []).push({
               el: value_el,
               frag: value_m[2] || "",
@@ -514,8 +543,8 @@ import type { Dynamic } from "../runtime-types";
             if (!value_had) items.push(value_m[1]);
           }
         }
-        for (const __bundler_page of items as Dynamic) {
-          (window as Dynamic).parent.postMessage(
+        for (const __bundler_page of items) {
+          window.parent.postMessage(
             {
               __bundler_need: __bundler_page,
             },
@@ -523,12 +552,12 @@ import type { Dynamic } from "../runtime-types";
           );
         }
       }
-      const value_dead: Dynamic = (Array as Dynamic).from(
-        (document as Dynamic).scripts,
+      const value_dead = Array.from(
+        document.scripts,
       );
-      for (const value_old of value_dead as Dynamic) {
-        const value_s: Dynamic = (document as Dynamic).createElement("script");
-        for (const value_a of value_old.attributes as Dynamic)
+      for (const value_old of value_dead) {
+        const value_s = document.createElement("script");
+        for (const value_a of value_old.attributes)
           value_s.setAttribute(value_a.name, value_a.value);
         value_s.textContent = value_old.textContent;
         // text/babel scripts with a src: read and inline. transformScriptTags
@@ -539,18 +568,18 @@ import type { Dynamic } from "../runtime-types";
           (value_s.type === "text/babel" || value_s.type === "text/jsx") &&
           value_s.src
         ) {
-          const value_pre: Dynamic = __resourceBlobs[value_s.src.split("#")[0]];
+          const value_pre = __resourceBlobs[value_s.src.split("#")[0]];
           value_s.textContent = value_pre
             ? await value_pre.text()
             : await (await fetch(value_s.src)).text();
           value_s.removeAttribute("src");
         }
-        const value_p: Dynamic = value_s.src
+        const value_p: Promise<unknown> | null = value_s.src
           ? new Promise(function (
-              this: Dynamic,
-              onerror?: Dynamic,
-              ..._scriptArgs: Dynamic[]
-            ): Dynamic {
+              this: unknown,
+              onerror: (value?: unknown) => void,
+              ..._scriptArgs: unknown[]
+            ): void {
               value_s.onload = value_s.onerror = onerror;
             })
           : null;
@@ -560,13 +589,14 @@ import type { Dynamic } from "../runtime-types";
       // Babel standalone auto-transforms type=text/babel on DOMContentLoaded,
       // which fired before we swapped the document. Trigger manually if present.
       if (
-        (window as Dynamic).Babel &&
-        typeof (window as Dynamic).Babel.transformScriptTags === "function"
+        window.Babel &&
+        typeof window.Babel.transformScriptTags === "function"
       ) {
-        (window as Dynamic).Babel.transformScriptTags();
+        window.Babel.transformScriptTags();
       }
-    } catch (value_err: Dynamic) {
-      helper_setStatus("Error unpacking: " + value_err.message);
+    } catch (value_err: unknown) {
+      // 保持原实现：解包失败按 Error 读取 message，与原来一样。
+      helper_setStatus("Error unpacking: " + (value_err as Error).message);
       console.error("Bundle unpack error:", value_err);
     }
   },

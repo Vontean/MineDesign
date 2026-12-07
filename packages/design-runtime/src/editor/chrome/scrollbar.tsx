@@ -1,49 +1,68 @@
 import { useUiLocale } from '../../ui-locale.ts';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type * as React from "react";
 import { load_react, load_react_jsx_runtime } from "../../dependencies";
 import { joinClassNames } from "./overlay-state";
 import { toModuleNamespace } from "../../module-helpers";
 
-var reactChromeScrollbar: Dynamic;
-var jsxChromeScrollbar: Dynamic;
-var ChromeScrollbarLabel: Dynamic;
-var ChromeScrollbarConstant: Dynamic;
-var scrollbarRightInset: Dynamic;
-var scrollbarMinThumbHeight: Dynamic;
-var ChromeScrollbarDelayMs: Dynamic;
-var ChromeScrollbarClassNames: Dynamic;
-function getScrollbarMetrics(scroller?: Dynamic, isExplicitTarget?: Dynamic): Dynamic {
+/** 浮动滚动条一次测量得到的几何信息。 */
+interface ScrollbarMetrics {
+  top: number;
+  height: number;
+  right: number;
+  overflows: boolean;
+  trackTop: number;
+}
+
+/** 拖动滑块时的起点与指针。 */
+interface ScrollbarDragState {
+  startY: number;
+  startTop: number;
+  pointerId: number;
+}
+
+interface FloatingScrollbarProps {
+  target?: { current: HTMLElement | null };
+  className?: string;
+}
+
+var reactChromeScrollbar: typeof import("react") & { default: typeof import("react") };
+var jsxChromeScrollbar: typeof import("react/jsx-runtime") & { default: typeof import("react/jsx-runtime") };
+const ChromeScrollbarLabel = "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
+const ChromeScrollbarConstant = 6;
+const scrollbarRightInset = 2;
+const scrollbarMinThumbHeight = 24;
+const ChromeScrollbarDelayMs = 800;
+const ChromeScrollbarClassNames = "rounded-full bg-alpha-3 hover:bg-alpha-4 data-[dragging]:bg-alpha-4 transition-opacity duration-150 motion-reduce:transition-none touch-none";
+function getScrollbarMetrics(scroller: HTMLElement, isExplicitTarget?: boolean): ScrollbarMetrics {
   let {
       scrollHeight: scrollHeight,
       clientHeight: clientHeight,
       scrollTop: scrollTop,
-    }: Dynamic = scroller,
-    overflows: Dynamic = scrollHeight > clientHeight + 1,
-    trackHeight: Dynamic = clientHeight,
-    thumbHeight: Dynamic = overflows
+    } = scroller,
+    overflows = scrollHeight > clientHeight + 1,
+    trackHeight = clientHeight,
+    thumbHeight = overflows
       ? Math.max(
           scrollbarMinThumbHeight,
           Math.round((clientHeight / scrollHeight) * trackHeight),
         )
       : 0,
-    maxThumbTop: Dynamic = trackHeight - thumbHeight,
-    thumbTop: Dynamic = overflows
+    maxThumbTop = trackHeight - thumbHeight,
+    thumbTop = overflows
       ? Math.round((scrollTop / (scrollHeight - clientHeight)) * maxThumbTop)
       : 0,
-    thumbRight: Dynamic = scrollbarRightInset,
-    trackTop: Dynamic = 0;
+    thumbRight = scrollbarRightInset,
+    trackTop = 0;
   if (isExplicitTarget) {
-    let offsetParent: Dynamic = scroller.offsetParent;
+    let offsetParent = scroller.offsetParent;
     thumbRight =
       (offsetParent ? offsetParent.clientWidth : scroller.offsetWidth) -
       (scroller.offsetLeft + scroller.offsetWidth) +
       scrollbarRightInset;
     trackTop = scroller.offsetTop;
   } else {
-    let computedStyle: Dynamic = getComputedStyle(scroller);
+    let computedStyle = getComputedStyle(scroller);
     thumbRight =
       scrollbarRightInset - (parseFloat(computedStyle.paddingRight) || 0);
     thumbTop -= clientHeight - (parseFloat(computedStyle.paddingBottom) || 0);
@@ -59,37 +78,40 @@ function getScrollbarMetrics(scroller?: Dynamic, isExplicitTarget?: Dynamic): Dy
 function FloatingScrollbar({
   target: target,
   className: className,
-}: Dynamic): Dynamic {
+}: FloatingScrollbarProps) {
   useUiLocale();
-  let rootRef: Dynamic = (0, reactChromeScrollbar.useRef)(null),
-    thumbRef: Dynamic = (0, reactChromeScrollbar.useRef)(null),
-    [metrics, setMetrics]: Dynamic = (0, reactChromeScrollbar.useState)(null),
-    [isVisible, setIsVisible]: Dynamic = (0, reactChromeScrollbar.useState)(false),
-    [isDragging, setIsDragging]: Dynamic = (0, reactChromeScrollbar.useState)(false),
-    isHoveringRef: Dynamic = (0, reactChromeScrollbar.useRef)(false),
-    dragStateRef: Dynamic = (0, reactChromeScrollbar.useRef)(null),
-    hideTimerRef: Dynamic = (0, reactChromeScrollbar.useRef)(null),
-    scheduleHide: Dynamic = (0, reactChromeScrollbar.useCallback)((): Dynamic => {
+  let rootRef: { current: HTMLDivElement | null } = (0, reactChromeScrollbar.useRef)(null),
+    thumbRef: { current: HTMLDivElement | null } = (0, reactChromeScrollbar.useRef)(null),
+    // 初始没有测量结果；之后由 scheduleMeasure 写入 ScrollbarMetrics。
+    [metrics, setMetrics]: [ScrollbarMetrics | null, (next: ScrollbarMetrics | null | ((previous: ScrollbarMetrics | null) => ScrollbarMetrics | null)) => void] = (0, reactChromeScrollbar.useState)(null as ScrollbarMetrics | null),
+    [isVisible, setIsVisible] = (0, reactChromeScrollbar.useState)(false),
+    [isDragging, setIsDragging] = (0, reactChromeScrollbar.useState)(false),
+    isHoveringRef = (0, reactChromeScrollbar.useRef)(false),
+    dragStateRef: { current: ScrollbarDragState | null } = (0, reactChromeScrollbar.useRef)(null),
+    hideTimerRef: { current: ReturnType<typeof setTimeout> | null } = (0, reactChromeScrollbar.useRef)(null),
+    scheduleHide = (0, reactChromeScrollbar.useCallback)((): void => {
       hideTimerRef.current && clearTimeout(hideTimerRef.current);
-      hideTimerRef.current = setTimeout((): Dynamic => {
+      hideTimerRef.current = setTimeout((): void => {
         hideTimerRef.current = null;
         !isHoveringRef.current && !dragStateRef.current && setIsVisible(false);
       }, ChromeScrollbarDelayMs);
     }, []);
-  (0, reactChromeScrollbar.useEffect)((): Dynamic => {
-    let isExplicitTarget: Dynamic = target !== undefined,
-      scrollerElement: Dynamic = isExplicitTarget
-        ? target.current
+  (0, reactChromeScrollbar.useEffect)(() => {
+    // isExplicitTarget 就是 target !== undefined，取目标时按原实现直接读取。
+    let isExplicitTarget = target !== undefined,
+      scrollerElement = isExplicitTarget
+        // isExplicitTarget 就是 target !== undefined；保持原实现直接读取。
+        ? target!.current
         : (rootRef.current?.parentElement ?? null);
     if (!scrollerElement) return;
-    let frameId: Dynamic = 0,
-      scheduleMeasure: Dynamic = (): Dynamic => {
+    let frameId = 0,
+      scheduleMeasure = (): void => {
         frameId ||
-          (frameId = requestAnimationFrame((): Dynamic => {
+          (frameId = requestAnimationFrame((): void => {
             frameId = 0;
-            let nextMetrics: Dynamic = getScrollbarMetrics(scrollerElement, isExplicitTarget);
+            let nextMetrics = getScrollbarMetrics(scrollerElement, isExplicitTarget);
             setMetrics(
-              (previousMetrics?: Dynamic): Dynamic =>
+              (previousMetrics: ScrollbarMetrics | null): ScrollbarMetrics | null =>
                 previousMetrics &&
                 previousMetrics.top === nextMetrics.top &&
                 previousMetrics.height === nextMetrics.height &&
@@ -101,16 +123,17 @@ function FloatingScrollbar({
             );
           }));
       },
-      handleScroll: Dynamic = (): Dynamic => {
+      handleScroll = (): void => {
         scheduleMeasure();
         setIsVisible(true);
         scheduleHide();
       },
-      handlePointerOver: Dynamic = (event?: Dynamic): Dynamic => {
-        let eventTarget: Dynamic = event.target,
-          nearestScrollbar: Dynamic =
+      handlePointerOver = (event: PointerEvent): void => {
+        // 指针事件目标按元素处理：保持原实现，非元素目标与原来一样按可选链取到 null。
+        let eventTarget = event.target as Element | null,
+          nearestScrollbar =
             eventTarget?.closest?.("[data-kit=overlay-scrollbar]") ?? null,
-          isOwnScroller: Dynamic =
+          isOwnScroller =
             (nearestScrollbar && nearestScrollbar !== rootRef.current
               ? null
               : (eventTarget?.closest?.("[data-overlay-scroller]") ?? null)) ===
@@ -120,7 +143,7 @@ function FloatingScrollbar({
           ? (scheduleMeasure(), setIsVisible(true))
           : dragStateRef.current || setIsVisible(false);
       },
-      handlePointerLeave: Dynamic = (): Dynamic => {
+      handlePointerLeave = (): void => {
         isHoveringRef.current = false;
         dragStateRef.current || scheduleHide();
       };
@@ -130,12 +153,12 @@ function FloatingScrollbar({
     });
     scrollerElement.addEventListener("pointerover", handlePointerOver);
     scrollerElement.addEventListener("pointerleave", handlePointerLeave);
-    let resizeObserver: Dynamic =
+    let resizeObserver =
       typeof ResizeObserver == "function"
         ? new ResizeObserver(scheduleMeasure)
         : null;
     resizeObserver?.observe(scrollerElement);
-    let mutationObserver: Dynamic =
+    let mutationObserver =
       typeof MutationObserver == "function"
         ? new MutationObserver(scheduleMeasure)
         : null;
@@ -146,7 +169,7 @@ function FloatingScrollbar({
     });
     scrollerElement.addEventListener("input", scheduleMeasure);
     scheduleMeasure();
-    return (): Dynamic => {
+    return (): void => {
       scrollerElement.removeAttribute("data-overlay-scroller");
       scrollerElement.removeEventListener("scroll", handleScroll);
       scrollerElement.removeEventListener("pointerover", handlePointerOver);
@@ -158,13 +181,13 @@ function FloatingScrollbar({
       hideTimerRef.current && clearTimeout(hideTimerRef.current);
     };
   }, [target, scheduleHide]);
-  let getScrollTarget: Dynamic = (): Dynamic =>
+  let getScrollTarget = (): HTMLElement | null =>
       target !== undefined
         ? target.current
         : (rootRef.current?.parentElement ?? null),
-    handleThumbPointerDown: Dynamic = (event?: Dynamic): Dynamic => {
+    handleThumbPointerDown = (event: React.PointerEvent<HTMLDivElement>): void => {
       if (event.button !== 0) return;
-      let scrollTarget: Dynamic = getScrollTarget();
+      let scrollTarget = getScrollTarget();
       if (scrollTarget) {
         event.preventDefault();
         event.stopPropagation();
@@ -180,21 +203,21 @@ function FloatingScrollbar({
         setIsVisible(true);
       }
     },
-    handleThumbPointerMove: Dynamic = (event?: Dynamic): Dynamic => {
-      let current: Dynamic = dragStateRef.current,
-        activeScrollTarget: Dynamic = getScrollTarget();
+    handleThumbPointerMove = (event: React.PointerEvent<HTMLDivElement>): void => {
+      let current = dragStateRef.current,
+        activeScrollTarget = getScrollTarget();
       if (!current || !activeScrollTarget || event.pointerId !== current.pointerId)
         return;
-      let { scrollHeight: targetScrollHeight, clientHeight: targetClientHeight }: Dynamic = activeScrollTarget,
-        currentThumbHeight: Dynamic = metrics?.height ?? scrollbarMinThumbHeight,
-        maxThumbTravel: Dynamic = targetClientHeight - currentThumbHeight;
+      let { scrollHeight: targetScrollHeight, clientHeight: targetClientHeight } = activeScrollTarget,
+        currentThumbHeight = metrics?.height ?? scrollbarMinThumbHeight,
+        maxThumbTravel = targetClientHeight - currentThumbHeight;
       maxThumbTravel <= 0 ||
         (activeScrollTarget.scrollTop =
           current.startTop +
           ((event.clientY - current.startY) * (targetScrollHeight - targetClientHeight)) / maxThumbTravel);
     },
-    handleThumbPointerUp: Dynamic = (event?: Dynamic): Dynamic => {
-      let current: Dynamic = dragStateRef.current;
+    handleThumbPointerUp = (event: React.PointerEvent<HTMLDivElement>): void => {
+      let current = dragStateRef.current;
       !current ||
         event.pointerId !== current.pointerId ||
         ((dragStateRef.current = null),
@@ -203,17 +226,17 @@ function FloatingScrollbar({
           event.currentTarget.releasePointerCapture(event.pointerId),
         isHoveringRef.current || scheduleHide());
     },
-    handleThumbPointerEnter: Dynamic = (): Dynamic => {
+    handleThumbPointerEnter = (): void => {
       isHoveringRef.current = true;
       setIsVisible(true);
     },
-    handleThumbPointerLeave: Dynamic = (): Dynamic => {
+    handleThumbPointerLeave = (): void => {
       isHoveringRef.current = false;
       dragStateRef.current || scheduleHide();
     },
-    isThumbVisible: Dynamic = isVisible && metrics?.overflows === true,
-    hasExplicitTarget: Dynamic = target !== undefined,
-    thumbElement: Dynamic = metrics ? (
+    isThumbVisible = isVisible && metrics?.overflows === true,
+    hasExplicitTarget = target !== undefined,
+    thumbElement = metrics ? (
       <div
         ref={thumbRef}
         data-kit={"overlay-scrollbar-thumb"}
@@ -266,6 +289,7 @@ export {
   jsxChromeScrollbar,
   reactChromeScrollbar,
 };
+// 保留 install（spec 例外 ① 懒加载：经 load_react、load_react_jsx_runtime 取得 React 运行时命名空间，须在启动注入 React 后执行）
 export function installEditorChromeScrollbar(): () => void {
   return () => {
     reactChromeScrollbar = toModuleNamespace(
@@ -276,13 +300,5 @@ export function installEditorChromeScrollbar(): () => void {
       load_react_jsx_runtime(),
       1,
     );
-    ChromeScrollbarLabel =
-      "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
-    ChromeScrollbarConstant = 6;
-    scrollbarRightInset = 2;
-    scrollbarMinThumbHeight = 24;
-    ChromeScrollbarDelayMs = 800;
-    ChromeScrollbarClassNames =
-      "rounded-full bg-alpha-3 hover:bg-alpha-4 data-[dragging]:bg-alpha-4 transition-opacity duration-150 motion-reduce:transition-none touch-none";
   };
 }

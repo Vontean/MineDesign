@@ -4,7 +4,9 @@ import { setPickerSelection } from "../picker/bridge";
 import { uiMessage } from "@minedesign/contracts/ui-messages";
 import { validateAttributeEdit } from "../attribute-validation";
 import type { SessionSelection } from "../../contracts/canvas";
-import type { PreviewFrame, Ref } from "./selection-state";
+import type { PreviewFrame, PreviewTarget, Ref } from "./selection-state";
+import type { EditorModelEntry } from "../../contracts/editor-model";
+type TemplateState = EditorModelEntry;
 
 /** 链接编辑读取的模板模型；只声明本模块用到的方法。 */
 interface LinkEditModel {
@@ -16,11 +18,7 @@ interface LinkEditModel {
 }
 
 /** 模板的编辑状态：模型加撤销栈与路径。 */
-interface LinkEditTemplateState {
-  model: LinkEditModel;
-  readonly path: string;
-  readonly redo: unknown;
-}
+type LinkEditTemplateState = import("../../contracts/editor-model").EditorModelEntry;
 
 /** 链接编辑读取的打字静默调度器。 */
 interface LinkEditQuietScheduler {
@@ -50,14 +48,9 @@ export interface LinkEditDependencies {
   readonly view: {
     readonly onTextEditEndedRef: Ref<(() => void) | undefined>;
     readonly didAdoptTextEditModelRef: Ref<boolean>;
-    readonly finishOpenTextEditRef: Ref<
-      (
-        shouldClassifyEdit?: boolean,
-        onResolveEditedTid?: (tid: number | null) => void,
-      ) => Promise<unknown>
-    >;
+    readonly finishOpenTextEditRef: Ref<(shouldClassifyEdit?: boolean, onResolveEditedTid?: (tid: number | null | undefined) => void) => Promise<string | boolean | undefined>>;
     readonly typingQuietScheduler: LinkEditQuietScheduler;
-    readonly getPreviewFrame: () => PreviewFrame | null | undefined;
+    readonly getPreviewFrame: () => PreviewTarget | null | undefined;
     readonly previewFrameRef: Ref<PreviewFrame | null>;
   };
   readonly history: {
@@ -68,8 +61,8 @@ export interface LinkEditDependencies {
     ) => unknown;
     readonly revokeUndoEdit: (
       state: LinkEditTemplateState,
-      didPushUndo: unknown,
-      previousRedoEntries: unknown,
+      didPushUndo: boolean,
+      previousRedoEntries: import("../undo/history").UndoEntry[],
     ) => unknown;
   };
   readonly selection: {
@@ -156,7 +149,8 @@ export async function commitLinkEditResult(
     );
     const unwrappedElements = docState.model.unwrapElement(tid);
     if (!unwrappedElements) {
-      deps.history.revokeUndoEdit(docState, undoEntry, redo);
+      // 运行时保证：撤销条目在写回路径里是布尔标记。
+      deps.history.revokeUndoEdit(docState, undoEntry as boolean, redo);
       return;
     }
     docState.model.restamp();

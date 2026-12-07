@@ -9,6 +9,13 @@ import {
   type DesignPage,
 } from "./manifest-history";
 
+/** 页面操作只读取画板文件名、页面与批注 id；带几何的画板清单同样满足。 */
+export interface CanvasPageManifest {
+  artboards: readonly { file: string }[];
+  pages?: readonly DesignPage[];
+  annotations?: readonly { id: string }[];
+}
+
 /** 删除一页前对它所含对象的快照。 */
 export interface PageDeleteSnapshot {
   spec: DesignPage;
@@ -31,7 +38,7 @@ export interface PageDeleteConfirmation {
  * 删除一页前，记下这一页的规格、位置与页内画板、批注。
  * 页面不存在或只剩这一页时返回 null（最后一页不能删）。
  */
-export function canvasPageDeleteSnapshot(manifest: CanvasManifest, pageId: string): PageDeleteSnapshot | null {
+export function canvasPageDeleteSnapshot(manifest: CanvasPageManifest, pageId: string): PageDeleteSnapshot | null {
   const pages = manifest.pages ?? [];
   const pageIndex = pages.findIndex((page) => page.id === pageId);
   if (pageIndex < 0 || pages.length < 2) return null;
@@ -48,12 +55,12 @@ export function canvasPageDeleteSnapshot(manifest: CanvasManifest, pageId: strin
  * 页面里还没被这次删除带走的对象（等待确认期间新出现的）。
  * 页面不存在或只剩这一页时两项都为空。
  */
-export function remainingCanvasPageObjects(
-  manifest: CanvasManifest,
+export function remainingCanvasPageObjects<Board extends { file: string }>(
+  manifest: Omit<CanvasPageManifest, "artboards"> & { artboards: readonly Board[] },
   pageId: string,
   deletedFiles: Set<string>,
   deletedNotes: Set<string>,
-): { artboards: CanvasArtboard[]; notes: string[] } {
+): { artboards: Board[]; notes: string[] } {
   const snapshot = canvasPageDeleteSnapshot(manifest, pageId);
   return snapshot
     ? {

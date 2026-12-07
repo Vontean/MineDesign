@@ -1,41 +1,115 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { dataUrlToBytes } from "../capture/capture-warnings";
 import { downloadsCapabilityDeclared } from "../../platform/host-downloads";
 import { capabilityTimeoutMs, hasCapabilityLoader, requestHostCapability } from "../../platform/host-capabilities";
 
-var svgNamespaceUriForCopy: Dynamic;
-var HttpWwwW3Org1999XlinkValue: Dynamic;
-var HttpWwwW3OrgXML1998NamespaceValue: Dynamic;
-var HttpWwwW3Org2000XmlnsValue: Dynamic;
-var ClipboardPngCopySubscribers: Dynamic;
-var ClipboardPngCopyASwitchSet: Dynamic;
-var ClipboardPngCopyPattern: Dynamic;
-var ClipboardPngCopyDataImagePattern: Dynamic;
-var ClipboardPngCopyUrlAttributeSet: Dynamic;
-function supportsClipboardImages(hostWindow: Dynamic = window): Dynamic {
+const svgNamespaceUriForCopy = "http://www.w3.org/2000/svg";
+const HttpWwwW3Org1999XlinkValue = "http://www.w3.org/1999/xlink";
+const HttpWwwW3OrgXML1998NamespaceValue = "http://www.w3.org/XML/1998/namespace";
+const HttpWwwW3Org2000XmlnsValue = "http://www.w3.org/2000/xmlns/";
+const ClipboardPngCopySubscribers = new Set([
+  "svg",
+  "g",
+  "defs",
+  "symbol",
+  "use",
+  "title",
+  "desc",
+  "rect",
+  "circle",
+  "ellipse",
+  "line",
+  "polyline",
+  "polygon",
+  "path",
+  "text",
+  "tspan",
+  "textPath",
+  "image",
+  "marker",
+  "clipPath",
+  "mask",
+  "pattern",
+  "linearGradient",
+  "radialGradient",
+  "stop",
+  "filter",
+  "feBlend",
+  "feColorMatrix",
+  "feComponentTransfer",
+  "feComposite",
+  "feConvolveMatrix",
+  "feDiffuseLighting",
+  "feDisplacementMap",
+  "feDistantLight",
+  "feDropShadow",
+  "feFlood",
+  "feFuncA",
+  "feFuncB",
+  "feFuncG",
+  "feFuncR",
+  "feGaussianBlur",
+  "feMerge",
+  "feMergeNode",
+  "feMorphology",
+  "feOffset",
+  "fePointLight",
+  "feSpecularLighting",
+  "feSpotLight",
+  "feTile",
+  "feTurbulence",
+]);
+const ClipboardPngCopyASwitchSet = new Set(["a", "switch"]);
+const ClipboardPngCopyPattern = /^\s*#/;
+const ClipboardPngCopyDataImagePattern = /^\s*data:image\/(?:png|jpeg|gif|webp|avif|bmp)[;,]/i;
+const ClipboardPngCopyUrlAttributeSet = new Set([
+  "src",
+  "srcset",
+  "srcdoc",
+  "imagesrcset",
+  "attributionsrc",
+  "action",
+  "formaction",
+  "poster",
+  "background",
+  "ping",
+  "lowsrc",
+  "dynsrc",
+  "longdesc",
+  "codebase",
+  "classid",
+  "archive",
+  "data",
+  "manifest",
+  "cite",
+  "usemap",
+  "icon",
+  "profile",
+  "itemtype",
+  "http-equiv",
+  "content",
+]);
+function supportsClipboardImages(hostWindow: typeof window = window): boolean {
   return (
     typeof hostWindow.ClipboardItem == "function" &&
     typeof hostWindow.navigator.clipboard?.write == "function"
   );
 }
 async function allowsClipboardImages(
-  timeoutMs: Dynamic = capabilityTimeoutMs,
-): Promise<Dynamic> {
+  timeoutMs: number = capabilityTimeoutMs,
+): Promise<boolean> {
   if (
     !hasCapabilityLoader() ||
     !downloadsCapabilityDeclared()
   )
     return true;
-  let timeoutHandle: Dynamic;
+  let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
   try {
-    let promise: Dynamic = new Promise(
-        (resolve?: Dynamic): Dynamic =>
+    let promise = new Promise<string>(
+        (resolve): ReturnType<typeof setTimeout> =>
           (timeoutHandle = setTimeout(resolve, timeoutMs, "late")),
       ),
-      outcome: Dynamic = await Promise.race([
+      outcome = await Promise.race([
         requestHostCapability("downloads"),
         promise,
       ]);
@@ -46,28 +120,28 @@ async function allowsClipboardImages(
     clearTimeout(timeoutHandle);
   }
 }
-function pngDataUrlToBlob(dataUrl?: Dynamic): Dynamic {
+function pngDataUrlToBlob(dataUrl: string): Blob {
   return new Blob([dataUrlToBytes(dataUrl)], {
     type: "image/png",
   });
 }
 async function writeClipboardPng(
-  pngPromise?: Dynamic,
-  hostWindow: Dynamic = window,
-): Promise<Dynamic> {
-  let ClipboardItem: Dynamic = hostWindow.ClipboardItem,
-    clipboard: Dynamic = hostWindow.navigator.clipboard;
+  pngPromise: Promise<Blob | null>,
+  hostWindow: typeof window = window,
+): Promise<"refused" | "copied" | "no-picture"> {
+  let ClipboardItem = hostWindow.ClipboardItem,
+    clipboard = hostWindow.navigator.clipboard;
   if (
     typeof ClipboardItem != "function" ||
     typeof clipboard?.write != "function"
   )
     return "refused";
-  let pngOrNull: Dynamic = pngPromise.catch((): Dynamic => null),
-    rejectingPromise: Dynamic = pngOrNull.then(
-      (blob?: Dynamic): Dynamic =>
+  let pngOrNull = pngPromise.catch((): null => null),
+    rejectingPromise = pngOrNull.then(
+      (blob): Blob | PromiseLike<Blob> =>
         blob ?? Promise.reject(new Error("no picture")),
     );
-  rejectingPromise.catch((): Dynamic => {});
+  rejectingPromise.catch((): void => {});
   try {
     await clipboard.write([
       new ClipboardItem({
@@ -76,7 +150,7 @@ async function writeClipboardPng(
     ]);
     return (await pngOrNull) !== null ? "copied" : "no-picture";
   } catch {
-    let blob: Dynamic = await pngOrNull;
+    let blob = await pngOrNull;
     if (!blob) return "no-picture";
     try {
       await clipboard.write([
@@ -105,94 +179,3 @@ export {
   supportsClipboardImages,
   writeClipboardPng,
 };
-export function installEditorClipboardPngCopy(): () => void {
-  return () => {
-    svgNamespaceUriForCopy = "http://www.w3.org/2000/svg";
-    HttpWwwW3Org1999XlinkValue = "http://www.w3.org/1999/xlink";
-    HttpWwwW3OrgXML1998NamespaceValue = "http://www.w3.org/XML/1998/namespace";
-    HttpWwwW3Org2000XmlnsValue = "http://www.w3.org/2000/xmlns/";
-    ClipboardPngCopySubscribers = new Set([
-      "svg",
-      "g",
-      "defs",
-      "symbol",
-      "use",
-      "title",
-      "desc",
-      "rect",
-      "circle",
-      "ellipse",
-      "line",
-      "polyline",
-      "polygon",
-      "path",
-      "text",
-      "tspan",
-      "textPath",
-      "image",
-      "marker",
-      "clipPath",
-      "mask",
-      "pattern",
-      "linearGradient",
-      "radialGradient",
-      "stop",
-      "filter",
-      "feBlend",
-      "feColorMatrix",
-      "feComponentTransfer",
-      "feComposite",
-      "feConvolveMatrix",
-      "feDiffuseLighting",
-      "feDisplacementMap",
-      "feDistantLight",
-      "feDropShadow",
-      "feFlood",
-      "feFuncA",
-      "feFuncB",
-      "feFuncG",
-      "feFuncR",
-      "feGaussianBlur",
-      "feMerge",
-      "feMergeNode",
-      "feMorphology",
-      "feOffset",
-      "fePointLight",
-      "feSpecularLighting",
-      "feSpotLight",
-      "feTile",
-      "feTurbulence",
-    ]);
-    ClipboardPngCopyASwitchSet = new Set(["a", "switch"]);
-    ClipboardPngCopyPattern = /^\s*#/;
-    ClipboardPngCopyDataImagePattern =
-      /^\s*data:image\/(?:png|jpeg|gif|webp|avif|bmp)[;,]/i;
-    ClipboardPngCopyUrlAttributeSet = new Set([
-      "src",
-      "srcset",
-      "srcdoc",
-      "imagesrcset",
-      "attributionsrc",
-      "action",
-      "formaction",
-      "poster",
-      "background",
-      "ping",
-      "lowsrc",
-      "dynsrc",
-      "longdesc",
-      "codebase",
-      "classid",
-      "archive",
-      "data",
-      "manifest",
-      "cite",
-      "usemap",
-      "icon",
-      "profile",
-      "itemtype",
-      "http-equiv",
-      "content",
-    ]);
-  };
-}

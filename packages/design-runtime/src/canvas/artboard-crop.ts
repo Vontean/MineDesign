@@ -1,10 +1,9 @@
 import { uiMessage } from "@minedesign/contracts/ui-messages";
-import { type Dynamic } from "../runtime-types";
 import { inlineImagePreview } from "../assets/image-previews";
 import { announce } from "../editor/accessibility/announcer";
 import { normalizeStyleEdits } from "../editor/css/edit-validation";
 import { DcTplAttribute } from "../editor/html/authoring";
-import { cropFromObjectStyles, imageCropStyleEdits, MediaObjectCropEvery, MediaObjectCropSupports, MediaObjectCropZoom, ThisBrowserCanTZoomAPictureMessage, YouCanTCropAnyFurtherAtMessage } from "../editor/media/object-crop";
+import { cropFromObjectStyles, imageCropStyleEdits, MediaObjectCropEvery, MediaObjectCropSupports, MediaObjectCropZoom, ThisBrowserCanTZoomAPictureMessage, YouCanTCropAnyFurtherAtMessage, type ObjectCropStyles } from "../editor/media/object-crop";
 import { holdPickerStyle, patchPickerStyle, repostPickerChrome, setPickerScrubbing, unpatchPickerStyle } from "../editor/picker/bridge";
 import { CropIsNotAvailableHereForMessage, SessionElementStateGet, SessionElementStateUnloadedTurnedAutoConfig, updateElementSessionState } from "../editor/session/element-state";
 import { createPreviewHandle } from "../preview/evaluation";
@@ -14,21 +13,54 @@ import { focusCanvasDocument } from "./focus";
 import { parseSelectionChromePayload, type ArtboardBox, type SelectionChrome } from "./frame-payloads";
 import { updateDropGhostDemand } from "./working-state";
 import { reactCanvasShape } from "./shape";
+import type { AnnotationCrop } from "../contracts/canvas";
+import type { Size } from "../contracts/geometry";
+import type { EditorModelEntry } from "../contracts/editor-model";
+import type { SetStateAction } from "react";
+import type { ChromeRing, ImageCrop } from "./frame-payloads";
+
+type CropStyleEdits = ReadonlyArray<readonly [string, string | null]>;
+interface SelectedMedia {
+  tid: number;
+  tids: Set<number>;
+  token: string;
+  el: Element;
+  live: AnnotationCrop;
+  wrote: string;
+  at: { frame: Size; natural: Size };
+  closed?: "dropped" | "wrote" | "held";
+}
+interface SelectedMediaView {
+  tid: number;
+  live: AnnotationCrop;
+  src: string | null;
+  noZoom: string | undefined;
+}
+interface CropModelView {
+  tid: number;
+  live: AnnotationCrop;
+  src: string | null;
+  zoomDisabledReason: string | undefined;
+  onLive(liveCrop: AnnotationCrop, frame: Size, naturalSize: Size): void;
+  onDone(cropState?: boolean): void;
+  onGesture(gesture: unknown): void;
+  onSideStart: ArtboardCropPointerHandler;
+}
 
 interface ArtboardCropOptions {
   previewFile: string;
   iframeRef: { current: HTMLIFrameElement | null };
   artboardComponentId: string;
-  activeMediaRef: { current: Dynamic };
-  resolveComponentState(component: string): Dynamic;
+  activeMediaRef: { current: ChromeRing | null | undefined };
+  resolveComponentState(component: string): EditorModelEntry | null;
   hasObjectViewBox(tid: number): boolean;
   applyStyleEdit(element: Element): number;
-  setStyleProperty(element: Element, edits: Dynamic): Promise<string>;
+  setStyleProperty(element: Element, edits: CropStyleEdits): Promise<false | "applied" | "applied-dirty" | "applied-failed" | "refused">;
   showToast(message: string): void;
   canEdit: boolean;
   displayedGeneration: number;
   panelMounted: boolean;
-  onHostGesture?: (type: "element-crop", gesture: Dynamic) => void;
+  onHostGesture?: (type: "element-crop", gesture: unknown) => void;
   startSideGesture: ArtboardCropPointerHandler;
 }
 
@@ -48,16 +80,16 @@ export function useArtboardCrop({
   onHostGesture,
   startSideGesture,
 }: ArtboardCropOptions) {
-  let [selectedMediaSnapshot, setSelectedMedia]: Dynamic = (0, reactCanvasShape.useState)(
+  let [selectedMediaSnapshot, setSelectedMedia] = (0, reactCanvasShape.useState)<SelectedMediaView | null>(
       null,
     ),
-    selectedMediaRef: Dynamic = (0, reactCanvasShape.useRef)(null),
-    cropActiveRef: Dynamic = (0, reactCanvasShape.useRef)(false),
-    lastCropChangeRef: Dynamic = (0, reactCanvasShape.useRef)(0),
-    readCropState: Dynamic = (0,
-    reactCanvasShape.useCallback)((): Dynamic => {
-      let [selectedMedia, currentState]: Dynamic = [selectedMediaRef.current, resolveComponentState(artboardComponentId)],
-        cropTid: Dynamic = parseInt(
+    selectedMediaRef: { current: SelectedMedia | null } = (0, reactCanvasShape.useRef)(null),
+    cropActiveRef: { current: boolean } = (0, reactCanvasShape.useRef)(false),
+    lastCropChangeRef: { current: number } = (0, reactCanvasShape.useRef)(0),
+    readCropState: () => number | null = (0,
+    reactCanvasShape.useCallback)((): number | null => {
+      let [selectedMedia, currentState]: [SelectedMedia | null, EditorModelEntry | null] = [selectedMediaRef.current, resolveComponentState(artboardComponentId)],
+        cropTid: number = parseInt(
           selectedMedia?.el.getAttribute(DcTplAttribute) ?? "",
           10,
         );
@@ -68,23 +100,23 @@ export function useArtboardCrop({
         ? cropTid
         : null;
     }, [artboardComponentId, resolveComponentState]);
-  let finishCrop: Dynamic = (0, reactCanvasShape.useCallback)(
-      (cropState?: Dynamic): Dynamic => {
-        let selectedMedia: Dynamic = selectedMediaRef.current;
+  let finishCrop: (cropState?: boolean) => void = (0, reactCanvasShape.useCallback)(
+      (cropState?: boolean): void => {
+        let selectedMedia: SelectedMedia | null = selectedMediaRef.current;
         if (!selectedMedia) return;
-        let isCropActive: Dynamic = readCropState() !== null;
+        let isCropActive: boolean = readCropState() !== null;
         selectedMediaRef.current = null;
         setSelectedMedia(null);
         updateElementSessionState(previewFile, {
           cropping: null,
         });
-        let previewHandle: Dynamic = createPreviewHandle(
+        let previewHandle = createPreviewHandle(
           iframeRef.current,
         );
         previewHandle && setPickerScrubbing(previewHandle, false);
-        let finishWrite: Dynamic = (): Dynamic => {
+        let finishWrite: () => void = (): void => {
             if (previewHandle)
-              for (let tid of selectedMedia.tids as Dynamic)
+              for (let tid of selectedMedia.tids)
                 unpatchPickerStyle(
                   previewHandle,
                   artboardComponentId,
@@ -92,14 +124,14 @@ export function useArtboardCrop({
                   selectedMedia.token,
                 );
           },
-          normalizedEdits: Dynamic = normalizeStyleEdits(
+          normalizedEdits = normalizeStyleEdits(
             imageCropStyleEdits(
               selectedMedia.at.frame,
               selectedMedia.at.natural,
               selectedMedia.live,
             ),
           ),
-          didWrite: Dynamic = JSON.stringify(normalizedEdits) !== selectedMedia.wrote;
+          didWrite: boolean = JSON.stringify(normalizedEdits) !== selectedMedia.wrote;
         cropState &&
           didWrite &&
           !isCropActive &&
@@ -118,30 +150,31 @@ export function useArtboardCrop({
           target: null,
         });
         setStyleProperty(selectedMedia.el, normalizedEdits)
-          .then((mutationStatus?: Dynamic): Dynamic => {
+          .then((mutationStatus): void => {
             mutationStatus === "applied" || mutationStatus === "applied-dirty"
               ? announce("Cropped.", {
                   ifIdle: true,
                 })
               : finishWrite();
           }, finishWrite)
-          .finally((): Dynamic => {
+          .finally((): void => {
             cropActiveRef.current = false;
             previewHandle && repostPickerChrome(previewHandle);
           });
       },
       [previewFile, artboardComponentId, readCropState, setStyleProperty, showToast],
     ),
-    canEditRef: Dynamic = (0, reactCanvasShape.useRef)(canEdit);
+    canEditRef: { current: boolean } = (0, reactCanvasShape.useRef)(canEdit);
   canEditRef.current = canEdit;
-  let toggleCrop: Dynamic = (0, reactCanvasShape.useCallback)(
-      (tid?: number, isLive: Dynamic = false): Dynamic => {
+  let toggleCrop: (tid: number, isLive?: boolean) => void = (0, reactCanvasShape.useCallback)(
+      (tid: number, isLive: boolean = false): void => {
         if (selectedMediaRef.current) return finishCrop(true);
-        let activeMedia: Dynamic = activeMediaRef.current,
-          tagName: Dynamic = resolveComponentState(artboardComponentId)
+        // 断言依据：activeMediaRef 只在拿到带 media 的选中框时赋值；view 是画板回报里解析好的裁剪样式。
+        let activeMedia: (ChromeRing & { media: ImageCrop & { view: ObjectCropStyles } }) | null | undefined = activeMediaRef.current as (ChromeRing & { media: ImageCrop & { view: ObjectCropStyles } }) | null | undefined,
+          tagName: string | undefined = resolveComponentState(artboardComponentId)
             ?.model.tagName(tid)
             ?.toLowerCase(),
-          previewHandle: Dynamic = createPreviewHandle(
+          previewHandle = createPreviewHandle(
             iframeRef.current,
           );
         if (
@@ -155,14 +188,14 @@ export function useArtboardCrop({
           (tagName !== "img" && tagName !== "video")
         )
           return;
-        let element: Dynamic = resolveComponentState(artboardComponentId)?.model.element(tid);
+        let element: Element | null | undefined = resolveComponentState(artboardComponentId)?.model.element(tid);
         if (!element) return;
-        let { media: media }: Dynamic = activeMedia,
-          cropState: Dynamic = {
+        let { media: media }: { media: ImageCrop & { view: ObjectCropStyles } } = activeMedia,
+          cropState: Size = {
             w: activeMedia.w * (1 - media.inset[0] - media.inset[2]),
             h: activeMedia.h * (1 - media.inset[1] - media.inset[3]),
           },
-          cropGeometry: Dynamic = MediaObjectCropEvery(
+          cropGeometry: AnnotationCrop = MediaObjectCropEvery(
             cropState,
             media,
             cropFromObjectStyles(
@@ -172,12 +205,12 @@ export function useArtboardCrop({
             ),
           );
         isLive
-          ? ((document as Dynamic).activeElement instanceof HTMLElement &&
-              (document as Dynamic).activeElement.tagName === "IFRAME" &&
-              (document as Dynamic).activeElement.blur(),
-            (window as Dynamic).focus())
+          ? (document.activeElement instanceof HTMLElement &&
+              document.activeElement.tagName === "IFRAME" &&
+              document.activeElement.blur(),
+            window.focus())
           : focusCanvasDocument();
-        let cropToken: Dynamic = "crop-" + String(Date.now());
+        let cropToken: string = "crop-" + String(Date.now());
         setPickerScrubbing(previewHandle, true);
         patchPickerStyle(
           previewHandle,
@@ -189,7 +222,7 @@ export function useArtboardCrop({
               media,
               cropGeometry,
             ).map(
-              ([property, propertyValue]: Dynamic): Dynamic => [
+              ([property, propertyValue]: [string, string | null]): [string, string] => [
                 property,
                 propertyValue ?? "none",
               ],
@@ -217,9 +250,9 @@ export function useArtboardCrop({
             },
           },
         };
-        let imageSource: Dynamic =
+        let imageSource: string | undefined =
             resolveComponentState(artboardComponentId)?.model.attributes(tid)?.src,
-          supportsCropZoom: Dynamic = MediaObjectCropSupports()
+          supportsCropZoom: string | undefined = MediaObjectCropSupports()
             ? undefined
             : ThisBrowserCanTZoomAPictureMessage();
         setSelectedMedia({
@@ -238,9 +271,9 @@ export function useArtboardCrop({
       },
       [previewFile, artboardComponentId, resolveComponentState, canEdit, finishCrop],
     ),
-    readCropEnabled: Dynamic = (0,
-    reactCanvasShape.useCallback)((): Dynamic => {
-      let [selectedMedia, previewHandle, currentCropTid]: Dynamic = [
+    readCropEnabled: () => boolean = (0,
+    reactCanvasShape.useCallback)((): boolean => {
+      let [selectedMedia, previewHandle, currentCropTid]: [SelectedMedia | null, ReturnType<typeof createPreviewHandle>, number | null] = [
         selectedMediaRef.current,
         createPreviewHandle(iframeRef.current),
         readCropState(),
@@ -266,7 +299,7 @@ export function useArtboardCrop({
                   selectedMedia.at.natural,
                   selectedMedia.live,
                 ).map(
-                  ([property, propertyValue]: Dynamic): Dynamic => [
+                  ([property, propertyValue]: [string, string | null]): [string, string] => [
                     property,
                     propertyValue ?? "none",
                   ],
@@ -275,7 +308,7 @@ export function useArtboardCrop({
               selectedMedia.token,
             ),
             setSelectedMedia(
-              (media?: Dynamic): Dynamic =>
+              (media: SelectedMediaView | null): SelectedMediaView | null =>
                 media && {
                   ...media,
                   tid: currentCropTid,
@@ -286,40 +319,40 @@ export function useArtboardCrop({
             })),
           true);
     }, [previewFile, artboardComponentId, readCropState]),
-    readCropEnabledRef: Dynamic = (0, reactCanvasShape.useRef)(readCropEnabled);
+    readCropEnabledRef: { current: () => boolean } = (0, reactCanvasShape.useRef)(readCropEnabled);
   readCropEnabledRef.current = readCropEnabled;
-  let finishCropRef: Dynamic = (0, reactCanvasShape.useRef)(finishCrop);
+  let finishCropRef: { current: (cropState?: boolean) => void } = (0, reactCanvasShape.useRef)(finishCrop);
   finishCropRef.current = finishCrop;
-  let toggleCropRef: Dynamic = (0, reactCanvasShape.useRef)(toggleCrop);
+  let toggleCropRef: { current: (tid: number, isLive?: boolean) => void } = (0, reactCanvasShape.useRef)(toggleCrop);
   toggleCropRef.current = toggleCrop;
   (0, reactCanvasShape.useEffect)(
-    (): Dynamic => (): Dynamic => finishCropRef.current(false),
+    (): (() => void) => (): void => finishCropRef.current(false),
     [],
   );
-  (0, reactCanvasShape.useEffect)((): Dynamic => {
+  (0, reactCanvasShape.useEffect)((): void => {
     canEdit || finishCropRef.current(false);
   }, [canEdit]);
   (0, reactCanvasShape.useEffect)(
-    (): Dynamic => (): Dynamic => finishCropRef.current(false),
+    (): (() => void) => (): void => finishCropRef.current(false),
     [displayedGeneration],
   );
-  (0, reactCanvasShape.useEffect)((): Dynamic => {
+  (0, reactCanvasShape.useEffect)((): void => {
     panelMounted !== true && finishCropRef.current(true);
   }, [panelMounted]);
-  let cropModel: Dynamic = (0, reactCanvasShape.useMemo)(
-      (): Dynamic =>
+  let cropModel: CropModelView | null = (0, reactCanvasShape.useMemo)(
+      (): CropModelView | null =>
         selectedMediaSnapshot && {
           tid: selectedMediaSnapshot.tid,
           live: selectedMediaSnapshot.live,
           src: selectedMediaSnapshot.src,
           zoomDisabledReason: selectedMediaSnapshot.noZoom,
           onLive: (
-            liveCrop?: Dynamic,
-            frame?: Dynamic,
-            naturalSize?: Dynamic,
-          ): Dynamic => {
-            let selectedMedia: Dynamic = selectedMediaRef.current,
-              previewHandle: Dynamic = createPreviewHandle(
+            liveCrop: AnnotationCrop,
+            frame: Size,
+            naturalSize: Size,
+          ): void => {
+            let selectedMedia: SelectedMedia | null = selectedMediaRef.current,
+              previewHandle = createPreviewHandle(
                 iframeRef.current,
               );
             if (!(!selectedMedia || !previewHandle || !readCropEnabled())) {
@@ -340,7 +373,7 @@ export function useArtboardCrop({
                 natural: naturalSize,
               };
               setSelectedMedia(
-                (cropState?: Dynamic): Dynamic =>
+                (cropState: SelectedMediaView | null): SelectedMediaView | null =>
                   cropState && {
                     ...cropState,
                     live: liveCrop,
@@ -356,7 +389,7 @@ export function useArtboardCrop({
                     naturalSize,
                     liveCrop,
                   ).map(
-                    ([property, propertyValue]: Dynamic): Dynamic => [
+                    ([property, propertyValue]: [string, string | null]): [string, string] => [
                       property,
                       propertyValue ?? "none",
                     ],
@@ -367,7 +400,7 @@ export function useArtboardCrop({
             }
           },
           onDone: finishCrop,
-          onGesture: (gesture?: Dynamic): Dynamic =>
+          onGesture: (gesture: unknown): void =>
             onHostGesture?.("element-crop", gesture),
           onSideStart: startSideGesture,
         },

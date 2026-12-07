@@ -8,29 +8,33 @@ import {
 import { announce } from "../../editor/accessibility/announcer";
 import { reactChromeTheme as React } from "../../editor/chrome/theme";
 import { ClipboardFileTransferRegistry } from "../../editor/clipboard/file-transfer";
+import type { ClipboardSnapshot } from "../../contracts/clipboard";
 import { getActiveClipboardSource, getAnnotationClipboard, getArtboardClipboard, getElementClipboard, startClipboardMark } from "../../editor/clipboard/state";
 import type { CanvasAnnotation } from "../../contracts/canvas";
 import { flipAnnotations } from "../../editor/geometry/flip-annotations";
 import { isApplePlatform, keyboardShortcutLabel } from "../../editor/keyboard/shortcuts";
 import { canvasBoardSelection, boardSelectionCount, emptyBoardSelection, emptyCanvasSelection, selectionFromBoards } from "../../editor/selection/canvas-selection";
+import type { CanvasSelection } from "../../editor/selection/canvas-selection";
 import { hasBlockingEditorOverlay, hasHeldUndoOverlay } from "../../editor/text/typing-target";
-import type { Dynamic } from "../../runtime-types";
 import type { CanvasManifest, HistoryDirection } from "../manifest-history";
 import { canvasSelectionsEqual, hasActiveUserGesture } from "./shared";
 import type { ElementPasteTarget } from "./element-paste-target";
+import type { PasteArtboardClip, PasteNoteClip, PastePoint } from "./external-paste-shared";
 import { pointerCoordinates } from "../paste-placement";
 import { selectionNavigationScope, sessionAllowsMutation } from "../working-state";
 
 type Ref<T> = { current: T };
 type Axis = "horizontal" | "vertical";
 type Nudge = { dx: number; dy: number; repeat: boolean };
-type ClipboardInfo = { seen: { artboards?: unknown; text: string; stamp: unknown; hasImage: boolean }; elementTarget?: ElementPasteTarget };
+type ClipboardInfo = { seen: ClipboardSnapshot; elementTarget?: ElementPasteTarget };
 type Navigate = { kind: "enter" | "parent" | "next" | "prev" | "all" } | ({ kind: "nudge" } & Nudge);
 type InlineHistory = { busy(): boolean; undo(): string; redo(): string };
+type ClipboardMark = ReturnType<typeof startClipboardMark>;
+type ClipboardPointer = { x: number; y: number; overAnnotation?: boolean };
 
 interface CanvasCommandOptions {
   focusedFile: Ref<string | null>;
-  selection: Ref<Dynamic>;
+  selection: Ref<CanvasSelection>;
   readonly manifest: Ref<CanvasManifest>;
   readonly editing: Ref<boolean>;
   readonly gesturing: Ref<boolean>;
@@ -43,7 +47,7 @@ interface CanvasCommandOptions {
   escape(): boolean;
   navigate(command: Navigate): void;
   abandonSelectionGesture(): void;
-  applySelection(selection: Dynamic): void;
+  applySelection(selection: CanvasSelection): void;
   afterSelectionEdits(run: () => void, onCancel?: () => void): void;
   hasRecentFrameCommand(): boolean;
   history: {
@@ -52,18 +56,18 @@ interface CanvasCommandOptions {
     prepare(direction: HistoryDirection): void;
   };
   clipboard: {
-    copyElements(mark?: Dynamic): boolean;
-    pointer(): { x: number; y: number; overAnnotation?: boolean } | null;
+    copyElements(mark?: ClipboardMark): boolean;
+    pointer(): ClipboardPointer | null;
     elementTarget(): ElementPasteTarget;
-    pasteBoards(boards: Dynamic, annotations: Dynamic, point: Dynamic): void;
-    pasteAtPointer(pointer: Dynamic): void;
+    pasteBoards(boards: PasteArtboardClip[], annotations: PasteNoteClip[], point: PastePoint | null): void;
+    pasteAtPointer(pointer: ClipboardPointer): void;
   };
-  deleteElements(message: Dynamic, settings?: { elementsOnly: boolean }): boolean;
+  deleteElements(message: string, settings?: { elementsOnly: boolean }): boolean;
   deleteSelection(): void;
   duplicate(settings: { elementsOnly?: boolean }): boolean;
   flip(axis: Axis, settings: { elementsOnly?: boolean; then?(message?: string, includeDirection?: boolean): boolean }): void;
-  report(message: Dynamic): void;
-  say(message: Dynamic): void;
+  report(message: string): void;
+  say(message: string): void;
 }
 
 /** 让跨画板变更在提交或超时时释放命令占用。 */
@@ -301,7 +305,7 @@ function duplicateSelection(options: CanvasCommandOptions, fromPreview: boolean)
   return true;
 }
 
-function announceOutsideSelection(options: CanvasCommandOptions, message: Dynamic) {
+function announceOutsideSelection(options: CanvasCommandOptions, message: string) {
   const focused = document.activeElement;
   if (focused instanceof HTMLElement && focused.tagName === "IFRAME") focused.blur();
   window.focus();

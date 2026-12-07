@@ -7,7 +7,7 @@ import { normalizeArtboardErrorMessages, reuseEqualStringArray } from "./artboar
 import { routeFrameGesture, type FrameGestureOptions } from "./frame-gesture-events";
 import { normalizeArtboardMeasuredSize, type ArtboardBox } from "./frame-payloads";
 
-interface TextFormatState {
+export interface TextFormatState {
   formats: {
     bold: boolean;
     italic: boolean;

@@ -4,17 +4,72 @@ import { firstRenderedInstance, isRenderedElement, textContentBounds, type Eleme
 import { expandedSvgBounds, outerSvgElement } from "./element-query";
 import { ancestorTransformInfo } from "./element-transform-geometry";
 import { hasOnlyMatchingSvgContent, resolveSelectedSvgElement, resolveSingleContentSvg } from "./svg-line-geometry";
-import type { Dynamic } from "../../runtime-types";
+import type {
+  EditableLine,
+  MediaCropChrome,
+  PenChrome,
+  SelectionChromeBox,
+  SelectionChromeTransform,
+  TransformMember,
+} from "../../contracts/selection-chrome";
 
 const selectionStamp = "data-dc-editor-selected";
 const hoverStamp = "data-dc-editor-hover";
 const chromeOverlays = "[data-dc-editor-overlay-root],[data-dc-editor-overlay]";
 
+interface ChromeRing {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  k: string;
+  rot?: number;
+  rotatable?: boolean;
+  deg?: number;
+  media?: MediaCropChrome;
+  group?: boolean;
+  noResize?: boolean;
+  noRotate?: "none" | "layout" | null;
+  aspectLock?: boolean;
+  component?: boolean;
+}
+
+interface ChromeStroke {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+}
+
+interface MeasureLine {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  ext?: unknown;
+}
+
+interface MeasureLabel {
+  x: number;
+  y: number;
+  text: string;
+  axis: "x" | "y";
+  span?: [number, number];
+  src?: Record<string, unknown>;
+}
+
+interface Measurement {
+  lines: MeasureLine[];
+  labels: MeasureLabel[];
+  pair?: Array<number | null>;
+  boxes: Array<{ x: number; y: number; w: number; h: number }>;
+}
+
 interface SelectionChromeOptions {
   isVisible(): boolean;
   isArtboardHovered(): boolean;
   isGroupDragging(): boolean;
-  readTransform(): Dynamic;
+  readTransform(): SelectionChromeTransform | null;
   transformActive(): boolean;
   endpointActive(): boolean;
   isTextPartSelected(): boolean;
@@ -24,14 +79,14 @@ interface SelectionChromeOptions {
   /** 屏幕像素换算为画板像素（画布缩放）。 */
   cssPixels(pixels: number): number;
   busyDrops(): Record<string, number> | null;
-  readGuides(): Dynamic;
+  readGuides(): Array<{ axis: "x" | "y"; pos: number }> | null;
   findOuterComponentHost(): Element | null;
-  isNestedComponentImport(element: Element): boolean;
-  editableLine(element: Element): Dynamic;
+  isNestedComponentImport(element: Element | null): boolean;
+  editableLine(element: Element): EditableLine | null;
   svgBounds(element: Element): ElementBounds;
-  rotatedPose(element: Element, rect: Pick<DOMRect, "left" | "top" | "width" | "height">): Dynamic;
+  rotatedPose(element: Element, rect: Pick<DOMRect, "left" | "top" | "width" | "height">): SelectionChromeBox | null;
   onResize: ResizeObserverCallback;
-  emit(event: Dynamic): void;
+  emit(event: object): void;
 }
 
 interface ClipAxes { x: boolean; y: boolean }
@@ -40,7 +95,7 @@ function validRect(rect: Pick<DOMRect, "width" | "height">) {
   return rect.width > 0 && rect.height > 0;
 }
 
-function lineFits(line: Dynamic, clip: ClipAxes) {
+function lineFits(line: { x1: number; y1: number; x2: number; y2: number }, clip: ClipAxes) {
   return !(clip.x && (Math.min(line.x1, line.x2) < 0 || Math.max(line.x1, line.x2) > innerWidth)) &&
     !(clip.y && (Math.min(line.y1, line.y2) < 0 || Math.max(line.y1, line.y2) > innerHeight));
 }
@@ -81,7 +136,7 @@ export function createSelectionChrome(options: SelectionChromeOptions) {
     observed = elements;
   }
 
-  function emit(rings: Dynamic[], stroke: Dynamic, measure?: Dynamic, artboard?: boolean, pen?: Dynamic) {
+  function emit(rings: ChromeRing[], stroke: ChromeStroke | null, measure?: Measurement | null, artboard?: boolean, pen?: PenChrome | null) {
     const payload = {
       type: "chrome",
       rings,
@@ -107,11 +162,11 @@ export function createSelectionChrome(options: SelectionChromeOptions) {
     );
   }
 
-  function selectedSvg(element: Element, members: Dynamic) {
+  function selectedSvg(element: Element, members?: readonly TransformMember[] | null) {
     return resolveSelectedSvgElement(element, members, outerSvgElement, options.editableLine);
   }
 
-  let measureLabels: Array<{ x: number; y: number; text: string; axis: "x" | "y" }> = [];
+  let measureLabels: MeasureLabel[] = [];
   let measureLines: Array<{ x1: number; y1: number; x2: number; y2: number }> = [];
   let measureHoverBox: { l: number; t: number; r: number; b: number } | null = null;
   let lastPointer: { x: number; y: number } | null = null;
@@ -252,7 +307,7 @@ export function createSelectionChrome(options: SelectionChromeOptions) {
       }
       if (line.x1 !== line.x2 || line.y1 !== line.y2) lines.push(line);
     }
-    const labels = guides.labels.filter(({ x, y }: Dynamic) =>
+    const labels = guides.labels.filter(({ x, y }: MeasureLabel) =>
       !(clip.x && (x < 0 || x > innerWidth)) && !(clip.y && (y < 0 || y > innerHeight)),
     );
     if (!lines.length) return null;
@@ -265,14 +320,15 @@ export function createSelectionChrome(options: SelectionChromeOptions) {
       : labels.map(() => ({ reason: "multiple" as const }));
     const separate = referenceElement != null && isHoverReference &&
       !referenceElement.contains(firstSelected) && !firstSelected.contains(referenceElement);
-    labels.forEach((label: Dynamic, index: number) => {
-      const main = guides.lines.find((line: Dynamic) => !line.ext && (label.axis === "x"
+    labels.forEach((label: MeasureLabel, index: number) => {
+      const main = guides.lines.find((line: MeasureLine) => !line.ext && (label.axis === "x"
         ? line.y1 === label.y && line.y2 === label.y && line.x1 <= label.x && line.x2 >= label.x
         : line.x1 === label.x && line.x2 === label.x && line.y1 <= label.y && line.y2 >= label.y));
       if (main) label.span = label.axis === "x" ? [main.x1, main.x2] : [main.y1, main.y2];
       label.src = sources[index];
       // 两个分开的元素之间、可编辑的测距线才留通道：中间是空白，不会挡住别的悬停目标。
-      if (main && separate && "parts" in label.src) measureLines.push(main);
+      // src 在此前一行刚被赋值为 sources[index]，必有对象。
+      if (main && separate && "parts" in label.src!) measureLines.push(main);
     });
     if (separate && reference) {
       measureHoverBox = { l: reference.left, t: reference.top, r: reference.right, b: reference.bottom };
@@ -298,7 +354,7 @@ export function createSelectionChrome(options: SelectionChromeOptions) {
     return { lines, labels, ...(pair ? { pair } : null), boxes };
   }
 
-  function buildMeasurement(clip: ClipAxes, members: Dynamic) {
+  function buildMeasurement(clip: ClipAxes, members?: readonly TransformMember[] | null) {
     measureLabels = [];
     measureLines = [];
     if (!options.canMeasure()) {
@@ -363,31 +419,32 @@ export function createSelectionChrome(options: SelectionChromeOptions) {
     }
     const scrolling = document.scrollingElement || document.documentElement;
     const clip = { x: scrolling.scrollLeft > 0, y: scrolling.scrollTop > 0 };
-    const rings: Dynamic[] = [];
+    const rings: ChromeRing[] = [];
     const nextObserved: Element[] = [];
     const members = transform?.group ? transform.members : null;
     let transformRingAdded = false;
 
-    function appendRing(rect: Pick<DOMRect, "left" | "top" | "width" | "height">, kind: string, pose: Dynamic, component: boolean) {
+    function appendRing(rect: Pick<DOMRect, "left" | "top" | "width" | "height">, kind: string, pose: SelectionChromeBox | null, component: boolean) {
       const { x, y, w, h, clipped } = clipRings(rect, clip);
       if (w <= 0 || h <= 0) return;
       const transforming = options.transformActive();
       const k = kind === "grip" && clipped && !transforming && !options.endpointActive() ? "sel" : kind;
-      const ring: Dynamic = { x, y, w, h, k };
+      const ring: ChromeRing = { x, y, w, h, k };
       if (pose?.rot && (!clipped || transforming)) {
         Object.assign(ring, { x: pose.x, y: pose.y, w: pose.w, h: pose.h, rot: pose.rot });
       }
+      // grip 只在存在变换描述时设置，其余 kind 不会进入下面的读取。
       if (k === "grip") {
-        if (transform.rotatable) {
+        if (transform!.rotatable) {
           ring.rotatable = true;
-          if (transform.deg != null) ring.deg = transform.deg;
+          if (transform!.deg != null) ring.deg = transform!.deg;
         }
-        if (transform.media) ring.media = transform.media;
-        if (transform.group) {
+        if (transform!.media) ring.media = transform!.media;
+        if (transform!.group) {
           ring.group = true;
-          if (transform.noResize) ring.noResize = true;
-          if (transform.noRotate) ring.noRotate = transform.noRotate;
-          if (transform.aspectLock) ring.aspectLock = true;
+          if (transform!.noResize) ring.noResize = true;
+          if (transform!.noRotate) ring.noRotate = transform!.noRotate;
+          if (transform!.aspectLock) ring.aspectLock = true;
         }
       }
       if (component) ring.component = true;
@@ -410,11 +467,13 @@ export function createSelectionChrome(options: SelectionChromeOptions) {
         if (target === transform.el) {
           kind = transform.pen ? "sel" : "grip";
           transformRingAdded = true;
-        } else if (selected && resolveSingleContentSvg(target, transform.el, hasOnlyMatchingSvgContent) !== target) {
+        // 变换描述的 el 在描述生成时一定写入。
+        } else if (selected && resolveSingleContentSvg(target, transform.el!, hasOnlyMatchingSvgContent) !== target) {
           continue;
         }
       }
-      const pose = kind === "grip" ? transform.box : textPart ? null : options.rotatedPose(target, rect);
+      // kind 为 grip 时上面的 transform 分支已确认存在变换描述。
+      const pose = kind === "grip" ? transform!.box : textPart ? null : options.rotatedPose(target, rect);
       appendRing(rect, kind, pose, options.isNestedComponentImport(target));
     }
 
@@ -430,12 +489,14 @@ export function createSelectionChrome(options: SelectionChromeOptions) {
       }
     }
     if (transform && !transform.stroke && !transformRingAdded) {
+      // 外层条件已确认 transform 存在，其 el 在描述生成时一定写入。
       appendRing({ left: transform.x, top: transform.y, width: transform.w, height: transform.h },
-        transform.pen ? "sel" : "grip", transform.box, options.isNestedComponentImport(transform.el));
+        transform!.pen ? "sel" : "grip", transform!.box, options.isNestedComponentImport(transform!.el!));
     }
     observe(nextObserved);
-    const stroke = transform?.stroke && (options.endpointActive() || lineFits(transform.stroke, clip))
-      ? transform.stroke : null;
+    // 可选链已排除空值，后两项只在 stroke 存在时读取。
+    const stroke = transform?.stroke && (options.endpointActive() || lineFits(transform!.stroke, clip))
+      ? transform!.stroke : null;
     emit(rings, stroke, marked.length ? buildMeasurement(clip, members) : null,
       options.isArtboardHovered() && visible, transform?.pen || null);
   }

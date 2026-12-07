@@ -23,9 +23,52 @@ import {
   PlatformFileContentRectOvalLineConfig as defaultShapeDimensions,
   PlatformFileContentSMLConfig as textSizes,
 } from "../../platform/file-content";
-import type { Dynamic } from "../../runtime-types";
 import { getNoteVariant, setNoteVariant } from "../../editor/note-variant";
-import type { CanvasAnnotation } from "../../contracts/canvas";
+import type { PenAnnotation } from "../../contracts/canvas";
+import type { CanvasSelection, BoardSelection } from "../../editor/selection/canvas-selection";
+import type { CanvasManifest } from "../manifest-history";
+
+type Ref<T> = { current: T };
+
+/** addAnnotation 的可选项：bound 关联一次绑定操作，quiet 与 keepTool 决定提示与工具。 */
+interface AddAnnotationOptions {
+  bound?: unknown;
+  quiet?: boolean;
+  keepTool?: boolean;
+}
+
+/** 一条标注历史步骤；索引由记录清单历史的实现补齐。 */
+interface AnnotationHistoryEntry {
+  kind: "ann-add" | "ann-delete";
+  spec: { id: string; [key: string]: unknown };
+  index?: number;
+}
+
+interface CanvasAnnotationCommandOptions {
+  documentStateRef: Ref<CanvasManifest>;
+  persistCanvasState(manifest: CanvasManifest): void;
+  supportsLoadState: boolean;
+  savePageSelection(): { page?: string };
+  recordHistory(step: AnnotationHistoryEntry, bound?: unknown): void;
+  finishBoundOperationRef: Ref<Map<unknown, () => void>>;
+  boundSelectionsRef: Ref<Map<unknown, BoardSelection>>;
+  selectDefaultTool(): void;
+  reportRejection(message: string): void;
+  abandonSelectionGesture(): void;
+  clearFrameSelection(): void;
+  setSelection(selection: CanvasSelection): void;
+  announce(message: string): void;
+}
+
+interface CanvasAnnotationCommands {
+  addAnnotationAtPoint(x: unknown, y: unknown): void;
+  // addAnnotation 返回新说明的 id；drop 侧按 id 读取（原先按说明对象声明，属既有声明与实现不符）。
+  addAnnotationRef: Ref<(annotation: object, options?: AddAnnotationOptions) => string | null>;
+  addPenAnnotation(stroke: unknown): void;
+  addShape(kind: unknown, geometry: unknown, context: unknown): void;
+  deleteAnnotation(id: unknown, boundId?: unknown): boolean;
+  duplicateAnnotation(id: string, x: number, y: number, boundId?: unknown, quiet?: boolean): boolean;
+}
 
 export function useCanvasAnnotationCommands({
   documentStateRef,
@@ -41,11 +84,11 @@ export function useCanvasAnnotationCommands({
   clearFrameSelection,
   setSelection,
   announce,
-}: Dynamic) {
+}: CanvasAnnotationCommandOptions): CanvasAnnotationCommands {
   const { useCallback, useRef } = React;
 
-  const addAnnotation = useCallback(
-    (annotation: CanvasAnnotation, options: Dynamic = {}) => {
+  const addAnnotation: (annotation: object, options?: AddAnnotationOptions) => string | null = useCallback(
+    (annotation: object, options: AddAnnotationOptions = {}) => {
       const annotations = documentStateRef.current.annotations ?? [];
       if (annotations.length >= annotationLimit) {
         reportRejection(
@@ -65,7 +108,8 @@ export function useCanvasAnnotationCommands({
         id: createAnnotationId(
           annotations,
           supportsLoadState,
-          annotationKindCategory(annotation),
+          // 运行时保证：各调用点给出的标注草稿都带可选 kind 字段。
+          annotationKindCategory(annotation as Parameters<typeof annotationKindCategory>[0]),
         ),
       };
       recordHistory({ kind: "ann-add", spec: item }, options.bound);
@@ -87,14 +131,15 @@ export function useCanvasAnnotationCommands({
     },
     [persistCanvasState, clearFrameSelection, reportRejection, abandonSelectionGesture],
   );
-  const addAnnotationRef = useRef(addAnnotation);
+  const addAnnotationRef: Ref<(annotation: object, options?: AddAnnotationOptions) => string | null> = useRef(addAnnotation);
   addAnnotationRef.current = addAnnotation;
 
-  const addAnnotationAtPoint = useCallback(
-    (x: number, y: number) => {
+  const addAnnotationAtPoint: (x: unknown, y: unknown) => void = useCallback(
+    (x: unknown, y: unknown) => {
       addAnnotation({
-        x: Math.round(x),
-        y: Math.round(y),
+        // 运行时保证：interaction-layer 在画布内放置说明时传入数字坐标。
+        x: Math.round(x as number),
+        y: Math.round(y as number),
         w: defaultNoteWidth,
         text: "",
         // 设计说明：跟随明暗文档主题，不写便签填色，先不关联画板，在属性面板里设置
@@ -107,11 +152,11 @@ export function useCanvasAnnotationCommands({
     [addAnnotation],
   );
 
-  const duplicateAnnotation = useCallback(
-    (id: string, x: number, y: number, boundId?: Dynamic, quiet = false) => {
+  const duplicateAnnotation: (id: string, x: number, y: number, boundId?: unknown, quiet?: boolean) => boolean = useCallback(
+    (id: string, x: number, y: number, boundId?: unknown, quiet = false) => {
       const trackSelection = quiet && boundId !== undefined;
       const source = (documentStateRef.current.annotations ?? []).find(
-        (item: Dynamic) => item.id === id,
+        (item) => item.id === id,
       );
       if (!source) {
         if (trackSelection) {
@@ -127,8 +172,9 @@ export function useCanvasAnnotationCommands({
       const { id: sourceId, ...annotation } = source;
       const left = Math.round(x);
       const top = Math.round(y);
+      // 运行时保证：line/arrow 标注都带 x/y/x2/y2 数字坐标。
       const endpoints = annotation.kind === "line" || annotation.kind === "arrow"
-        ? { x2: annotation.x2 + left - annotation.x, y2: annotation.y2 + top - annotation.y }
+        ? { x2: (annotation.x2 as number) + left - (annotation.x as number), y2: (annotation.y2 as number) + top - (annotation.y as number) }
         : {};
       const newId = addAnnotation(
         { ...annotation, x: left, y: top, ...endpoints },
@@ -145,17 +191,18 @@ export function useCanvasAnnotationCommands({
     [addAnnotation],
   );
 
-  const addShape = useCallback(
-    (kind: Dynamic, geometry: Dynamic, context: Dynamic) => {
+  const addShape: (kind: unknown, geometry: unknown, context: unknown) => void = useCallback(
+    (kind: unknown, geometry: unknown, context: unknown) => {
       selectDefaultTool();
       const savedPageSelection = savePageSelection();
       if (kind === "text") {
+        // 运行时保证：interaction-layer 在文本工具下传入矩形落点。
         addAnnotation({
           kind: "title1",
           size: textSizes.m,
           bold: false,
-          x: geometry.x,
-          y: geometry.y,
+          x: (geometry as { x: number }).x,
+          y: (geometry as { y: number }).y,
           w: defaultNoteWidth,
           text: "",
           ...savedPageSelection,
@@ -163,51 +210,58 @@ export function useCanvasAnnotationCommands({
         return;
       }
       if (kind === "rect" || kind === "oval") {
-        const [width, height] = geometry.w > 0 || geometry.h > 0
-          ? [geometry.w, geometry.h]
+        // 运行时保证：interaction-layer 在矩形/椭圆工具下传入 Rectangle。
+        const [width, height] = (geometry as { w: number }).w > 0 || (geometry as { h: number }).h > 0
+          ? [(geometry as { w: number }).w, (geometry as { h: number }).h]
           : defaultShapeDimensions[kind];
         const clampDimension = (dimension: number) =>
           Math.min(maxShapeDimension, Math.max(minShapeDimension, dimension));
         addAnnotation({
           kind,
-          x: geometry.x,
-          y: geometry.y,
+          x: (geometry as { x: number }).x,
+          y: (geometry as { y: number }).y,
           w: clampDimension(width),
           h: clampDimension(height),
           ...savedPageSelection,
         });
         return;
       }
+      // 运行时保证：其余分支对应直线/箭头/画笔工具，落点与方向由 interaction-layer 按协议传入。
       addAnnotation({
         kind,
-        ...annotationLineEndpoints(kind, geometry, context),
+        ...annotationLineEndpoints(
+          kind as Parameters<typeof annotationLineEndpoints>[0],
+          geometry as Parameters<typeof annotationLineEndpoints>[1],
+          context as Parameters<typeof annotationLineEndpoints>[2],
+        ),
         ...savedPageSelection,
       });
     },
     [addAnnotation],
   );
 
-  const addPenAnnotation = useCallback(
-    (stroke: Dynamic) => {
+  const addPenAnnotation: (stroke: unknown) => void = useCallback(
+    (stroke: unknown) => {
       addAnnotation(
-        { kind: "pen", ...stroke, ...savePageSelection() },
+        // 运行时保证：freehandDrawingAnnotation 返回 pen 标注的几何与路径字段。
+        { kind: "pen", ...(stroke as Partial<PenAnnotation>), ...savePageSelection() },
         { keepTool: true },
       );
     },
     [addAnnotation],
   );
 
-  const deleteAnnotation = useCallback(
-    (id: string, boundId?: Dynamic) => {
+  const deleteAnnotation: (id: unknown, boundId?: unknown) => boolean = useCallback(
+    (id: unknown, boundId?: unknown) => {
       const annotations = documentStateRef.current.annotations ?? [];
-      const index = annotations.findIndex((item: Dynamic) => item.id === id);
+      const index = annotations.findIndex((item) => item.id === id);
       if (index < 0) return false;
 
       const item = annotations[index];
       recordHistory({ kind: "ann-delete", spec: item, index }, boundId);
       persistCanvasState({
         ...documentStateRef.current,
-        annotations: annotations.filter((entry: Dynamic) => entry.id !== id),
+        annotations: annotations.filter((entry) => entry.id !== id),
       });
       const message = item.kind === "image"
         ? item.video !== undefined ? videoDeleted() : imageDeleted()

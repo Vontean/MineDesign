@@ -1,7 +1,7 @@
 import { consumeKey } from "./keyboard-shortcuts";
 
 interface KeyTextSession {
-  el: HTMLElement;
+  el: HTMLElement | SVGElement;
   svg?: Element | null;
   importTarget?: unknown;
 }

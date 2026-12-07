@@ -1,46 +1,86 @@
-import type { Dynamic } from "../runtime-types";
+import type { DcEditorModelInstance } from "../contracts/editor-model";
 import { extractVisibleElementText } from "./content-snapshots";
 import { reactCanvasShape } from "./shape";
 import { getDesignSystemColorVariables } from "../design-system/store";
 import { isTextCapableElement } from "../editor/insert/element-kinds";
 import { collectColorTokens, collectFontFamilies, collectFontSizeFamilyUsage, collectFontSizes, collectGoogleFontFamilies, collectTypographyRoles } from "../editor/typography/census";
 
+/** 画板组件的编辑会话状态：本模块只读模型与 stamp 代次。 */
+interface ComponentContentState {
+  model: DcEditorModelInstance;
+  stampGen?: number;
+}
+
+/** 一个可描述元素的视图条目；words 接收快照字数上限。 */
+interface ElementDescription {
+  path: string;
+  kind: string;
+  words(visits?: number): string;
+}
+
+/** 元素选择描述：模板序号、元素种类与可编辑标记。 */
+interface ElementDescriptionEntry {
+  tid: number;
+  kind: string;
+  tag: string;
+  editable: boolean;
+}
+
+/** 页面排版统计：字体、字号、颜色与角色。 */
+interface PageCensus {
+  fonts: string[];
+  webfonts: string[];
+  sizes: string[];
+  colors: Map<string, number>;
+  roles: Map<string, Map<string, number>>;
+  families: Map<string, string>;
+}
+
+/** 缓存的页面统计及其失效依据。 */
+interface PageCensusEntry {
+  model: DcEditorModelInstance;
+  stamp: number;
+  gen: number;
+  tokens: Set<string>;
+  census: PageCensus;
+}
+
 interface ArtboardContentOptions {
   artboardComponentId: string;
   iframeRef: { current: HTMLIFrameElement | null };
   frameUpdateCountRef: { current: number };
-  resolveComponentState(component: string): Dynamic;
+  resolveComponentState(component: string): ComponentContentState | null | undefined;
 }
 
 /** Read selection descriptions, preview content and the current typography/color census. */
 export function useArtboardContentReaders({
   artboardComponentId, iframeRef, frameUpdateCountRef, resolveComponentState,
 }: ArtboardContentOptions) {
-  const describeSelectionTids: Dynamic = (0, reactCanvasShape.useCallback)(
-      (tids: number[]): Dynamic => {
-        let componentState: Dynamic = resolveComponentState(artboardComponentId);
+  const describeSelectionTids: (tids: number[]) => ElementDescription[] = (0, reactCanvasShape.useCallback)(
+      (tids: number[]): ElementDescription[] => {
+        let componentState = resolveComponentState(artboardComponentId);
         if (!componentState) return [];
-        let descriptions: Dynamic = [];
-        for (let tid of tids as Dynamic) {
-          let describedElement: Dynamic = componentState.model.element(tid);
+        let descriptions: ElementDescription[] = [];
+        for (let tid of tids) {
+          let describedElement: Element | null = componentState.model.element(tid);
           if (!describedElement) continue;
-          let ancestorPath: Dynamic = [];
-          for (let ancestorTid: Dynamic = tid; ancestorTid !== null; ) {
-            let parentTid: Dynamic = componentState.model.parentTid(ancestorTid);
+          let ancestorPath: number[] = [];
+          for (let ancestorTid: number | null = tid; ancestorTid !== null; ) {
+            let parentTid: number | null = componentState.model.parentTid(ancestorTid);
             ancestorPath.unshift(
               componentState.model.childTids(parentTid).indexOf(ancestorTid),
             );
             ancestorTid = parentTid;
           }
-          let tagName: Dynamic =
+          let tagName: string =
               componentState.model.tagName(tid)?.toLowerCase() ?? "",
-            extractText: Dynamic = (element: Element): Dynamic =>
+            extractText: (visits?: number) => string = (element?: number): string =>
               tagName === "img"
                 ? (describedElement.getAttribute("alt") ?? "")
                 : extractVisibleElementText(describedElement, {
                     visits: element,
                   }),
-            elementKind: Dynamic = isTextCapableElement(
+            elementKind = isTextCapableElement(
               describedElement,
               componentState.model.isTextEditable(tid),
             );
@@ -54,18 +94,19 @@ export function useArtboardContentReaders({
       },
       [resolveComponentState, artboardComponentId],
     ),
-    describeTids: Dynamic = (0, reactCanvasShape.useCallback)(
-      (tids: number[]): Dynamic => {
-        let componentState: Dynamic = resolveComponentState(artboardComponentId);
+    describeTids: (tids: number[]) => ElementDescriptionEntry[] = (0, reactCanvasShape.useCallback)(
+      (tids: number[]): ElementDescriptionEntry[] => {
+        let componentState = resolveComponentState(artboardComponentId);
         return componentState
           ? tids
               .filter(
-                (tid: number): Dynamic =>
+                (tid: number): boolean =>
                   componentState.model.element(tid) != null,
               )
-              .map((tid: number): Dynamic => {
-                let element: Dynamic = componentState.model.element(tid),
-                  isTextEditable: Dynamic = componentState.model.isTextEditable(tid);
+              .map((tid: number): ElementDescriptionEntry => {
+                // filter 已保证同一 tid 的元素存在。
+                let element: Element = componentState.model.element(tid)!,
+                  isTextEditable: boolean = componentState.model.isTextEditable(tid);
                 return {
                   tid: tid,
                   kind: isTextCapableElement(
@@ -80,8 +121,8 @@ export function useArtboardContentReaders({
       },
       [resolveComponentState, artboardComponentId],
     ),
-  holdsDeck: Dynamic = (0,
-    reactCanvasShape.useCallback)((): Dynamic => {
+  holdsDeck: () => boolean = (0,
+    reactCanvasShape.useCallback)((): boolean => {
       if (resolveComponentState(artboardComponentId)?.model.findDeckStage() != null) return true;
       try {
         return (
@@ -92,20 +133,20 @@ export function useArtboardContentReaders({
         return false;
       }
     }, [resolveComponentState, artboardComponentId]),
-    pageFonts: Dynamic = (0,
-    reactCanvasShape.useCallback)((): Dynamic => {
-      let componentState: Dynamic = resolveComponentState(artboardComponentId);
+    pageFonts: () => string[] = (0,
+    reactCanvasShape.useCallback)((): string[] => {
+      let componentState = resolveComponentState(artboardComponentId);
       return componentState
         ? collectFontFamilies(componentState.model.serialize())
         : [];
     }, [resolveComponentState, artboardComponentId]),
-    pageCensusRef: Dynamic = (0, reactCanvasShape.useRef)(null),
-    pageCensus: Dynamic = (0,
-    reactCanvasShape.useCallback)((): Dynamic => {
-      let componentState: Dynamic = resolveComponentState(artboardComponentId),
-        cachedCensus: Dynamic = pageCensusRef.current,
-        stampGeneration: Dynamic = componentState?.stampGen ?? -1,
-        colorVariables: Dynamic = getDesignSystemColorVariables();
+    pageCensusRef: { current: PageCensusEntry | null } = (0, reactCanvasShape.useRef)(null),
+    pageCensus: () => PageCensus = (0,
+    reactCanvasShape.useCallback)((): PageCensus => {
+      let componentState = resolveComponentState(artboardComponentId),
+        cachedCensus = pageCensusRef.current,
+        stampGeneration: number = componentState?.stampGen ?? -1,
+        colorVariables = getDesignSystemColorVariables();
       if (
         cachedCensus &&
         componentState &&
@@ -115,8 +156,8 @@ export function useArtboardContentReaders({
         cachedCensus.tokens === colorVariables
       )
         return cachedCensus.census;
-      let serializedModel: Dynamic = componentState ? componentState.model.serialize() : "",
-        censusState: Dynamic = {
+      let serializedModel: string = componentState ? componentState.model.serialize() : "",
+        censusState: PageCensus = {
           fonts: componentState ? collectFontFamilies(serializedModel) : [],
           webfonts: componentState
             ? collectGoogleFontFamilies(serializedModel)

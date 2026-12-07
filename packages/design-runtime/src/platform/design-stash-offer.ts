@@ -1,5 +1,3 @@
-import type { Dynamic } from '../runtime-types';
-
 interface StashEdit {
   path: string;
   base: string | null;
@@ -9,10 +7,18 @@ interface CrashStash {
   edits: StashEdit[];
   [key: string]: unknown;
 }
+export interface StashPrompt {
+  files: number;
+  changedSince: number;
+  at: number;
+  restore(): void;
+  discard(): void;
+  whenAnswered(listener: () => void): void;
+}
 interface CrashStashOfferOptions {
   latestFileSha(path: string): string | null;
   canRestore(): boolean;
-  show(offer: Dynamic): void;
+  show(offer: StashPrompt): void;
   restore(stash: CrashStash): void;
   discard(): void;
 }

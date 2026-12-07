@@ -1,21 +1,24 @@
 import { initializeDesignKeyboardBindings } from "../../application/document-root";
 import { reactChromeTheme as React } from "../../editor/chrome/theme";
 import { emptyCanvasSelection, selectionFromArtboards } from "../../editor/selection/canvas-selection";
+import type { CanvasSelection } from "../../editor/selection/canvas-selection";
+import type { CanvasView } from "../../contracts/geometry";
 import { runFindRevealAfterSettle } from "../../find/canvas-adapter";
 import { embedMemoryPrefix } from "../../platform/file-content";
-import type { Dynamic } from "../../runtime-types";
 import { currentCanvasPlaceFragment, resolveCanvasPlaceAction } from "../navigation";
+import type { PlaceSelection } from "../navigation";
 import { classifyPlaceLink, createPlaceLinkReporter, observeGotoAnchorMessages, rememberPlaceLink } from "../place-link";
 import { recallCanvasView } from "../viewport-memory";
+import type { CanvasManifest } from "../manifest-history";
 
 type Ref<T> = { current: T };
 
 interface CanvasPlaceOptions {
-  selection: Dynamic;
+  selection: PlaceSelection;
   fullscreenViewFile: string | null;
   activePage: string;
   allowPlaybackFragment: boolean;
-  manifest: Ref<Dynamic>;
+  manifest: Ref<CanvasManifest>;
   activePageRef: Ref<string>;
   fullscreenFile: Ref<string | null>;
   editing: Ref<boolean>;
@@ -23,12 +26,12 @@ interface CanvasPlaceOptions {
   isTextEditing: Ref<(() => boolean) | null>;
   restoringPage: Ref<boolean>;
   placeActive: Ref<boolean>;
-  camera: { set(view: Dynamic, exact: boolean): void };
-  settle: Dynamic;
+  camera: { set(view: CanvasView, exact: boolean): void };
+  settle: (callback: () => void) => void;
   resetSelectionGesture(): void;
   prepareFramePick(): void;
   setPendingFocus(pending: boolean): void;
-  setSelection(selection: Dynamic): void;
+  setSelection(selection: CanvasSelection): void;
   openPage(page: string, artboard?: string): void;
   showArtboard(file: string): void;
   focusArtboard(file: string): void;
@@ -46,6 +49,7 @@ function navigateToCanvasPlace(options: CanvasPlaceOptions, pending: Ref<AbortCo
   if (action === null) return null;
   pending.current?.abort();
   if (action.do === "nothing") return action.lands;
+  const resolved = action;
 
   function restoreView(page: string) {
     const savedView = recallCanvasView(page);
@@ -59,41 +63,46 @@ function navigateToCanvasPlace(options: CanvasPlaceOptions, pending: Ref<AbortCo
     options.setPendingFocus(false);
     options.resetSelectionGesture();
     options.prepareFramePick();
-    switch (action.do) {
+    switch (resolved.do) {
       case "play":
-        options.playArtboard(action.file);
+        options.playArtboard(resolved.file);
         return;
       case "page":
-        if (action.id === options.activePageRef.current) {
+        if (resolved.id === options.activePageRef.current) {
           options.setSelection(emptyCanvasSelection);
         } else {
-          options.openPage(action.id);
-          if (!action.camera) restoreView(action.id);
+          options.openPage(resolved.id);
+          if (!resolved.camera) restoreView(resolved.id);
         }
         return;
       case "window":
-        if (action.page !== options.activePageRef.current) {
-          options.openPage(action.page, action.file);
+        if (resolved.page !== options.activePageRef.current) {
+          options.openPage(resolved.page, resolved.file);
         } else {
           options.setSelection(emptyCanvasSelection);
-          options.showArtboard(action.file);
-          options.focusArtboard(action.file);
+          options.showArtboard(resolved.file);
+          options.focusArtboard(resolved.file);
         }
         return;
-      default:
-        if (action.page !== options.activePageRef.current) {
-          options.openPage(action.page, action.focus ? action.file : undefined);
-          if (!action.camera) restoreView(action.page);
+      case "artboard":
+        if (resolved.page !== options.activePageRef.current) {
+          options.openPage(resolved.page, resolved.focus ? resolved.file : undefined);
+          if (!resolved.camera) restoreView(resolved.page);
         } else {
-          if (action.focus) options.focusArtboard(action.file);
-          if (action.camera) options.showArtboard(action.file);
+          if (resolved.focus) options.focusArtboard(resolved.file);
+          if (resolved.camera) options.showArtboard(resolved.file);
         }
-        options.setSelection(selectionFromArtboards(new Set([action.file])));
+        options.setSelection(selectionFromArtboards(new Set([resolved.file])));
+        return;
+      default: {
+        const exhaustive: never = resolved;
+        return exhaustive;
+      }
     }
   }
 
-  const targetPage = action.do === "page" ? action.id : action.page;
-  const needsPageChange = action.do === "window" || action.do === "play" || targetPage !== options.activePageRef.current;
+  const targetPage = resolved.do === "page" ? resolved.id : resolved.page;
+  const needsPageChange = resolved.do === "window" || resolved.do === "play" || targetPage !== options.activePageRef.current;
   if (needsPageChange) initializeDesignKeyboardBindings();
   const controller = new AbortController();
   pending.current = controller;
@@ -115,7 +124,7 @@ export function useCanvasPlaceNavigation(options: CanvasPlaceOptions) {
   const latest = React.useRef(options);
   latest.current = options;
   const pending: Ref<AbortController | null> = React.useRef(null);
-  const reporter = React.useRef(null);
+  const reporter = React.useRef<ReturnType<typeof createPlaceLinkReporter> | null>(null);
 
   React.useEffect(() => {
     if (embedMemoryPrefix() !== "") return;

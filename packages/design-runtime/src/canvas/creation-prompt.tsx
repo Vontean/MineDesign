@@ -1,9 +1,7 @@
 import { useUiLocale } from '../ui-locale.ts';
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
+import type { ReactElement } from "react";
 import { CanvasWorkingLabelAnimationLabel, ClaudeWorkingLabel } from "./working-label-animation";
 import { Button } from "@minedesign/cds/button/button";
 import { initializeCdsIndex } from "@minedesign/cds/index";
@@ -25,21 +23,48 @@ const designCreationTips: Array<() => string> = [
   () => uiMessage("canvas.creationPrompt.dragAnArtboardByIts"),
   () => uiMessage("canvas.creationPrompt.selectAnyElementToComment"),
 ];
-var jsx_xu: Dynamic;
-var AddArtboardPromptButton: Dynamic;
-var CreationWorkingAnnouncement: Dynamic;
-function designCreationTipIndex(elapsedMs?: Dynamic): Dynamic {
+var jsx_xu: typeof import("react/jsx-runtime");
+const AddArtboardPromptButton: (onAddClick?: () => void, isTucked?: boolean) => ReactElement = (
+  onAddClick?: () => void,
+  isTucked: boolean = false,
+): ReactElement => (
+  <span
+    data-tucked={isTucked || undefined}
+    className={
+      isTucked ? "sr-only has-[:focus-visible]:not-sr-only" : "contents"
+    }
+  >
+    <Button
+      variant={"secondary"}
+      className={"pointer-events-auto"}
+      data-testid={"dc-empty-page-add"}
+      onClick={onAddClick}
+    >
+      {uiMessage("canvas.creationPrompt.addAnArtboard")}
+    </Button>
+  </span>
+);
+const CreationWorkingAnnouncement: () => ReactElement = (): ReactElement => (
+  <span className={"sr-only"} data-testid={"dc-creation-working"}>
+    {CanvasWorkingLabelAnimationLabel()}
+  </span>
+);
+function designCreationTipIndex(elapsedMs: number): number {
   return elapsedMs < 3e3
     ? -1
     : Math.floor((elapsedMs - 3e3) / 5e3) % designCreationTips.length;
 }
-function timeUntilNextDesignCreationTip(elapsedMs?: Dynamic): Dynamic {
+function timeUntilNextDesignCreationTip(elapsedMs: number): number {
   return elapsedMs < 3e3 ? 3e3 - elapsedMs : 5e3 - ((elapsedMs - 3e3) % 5e3);
+}
+interface EmptyCanvasPromptProps {
+  sentence: string;
+  onAdd: () => void;
 }
 function EmptyCanvasPrompt({
   sentence: sentence,
   onAdd: onAdd,
-}: Dynamic): Dynamic {
+}: EmptyCanvasPromptProps): ReactElement {
   useUiLocale();
   return (
     <jsx_xu.Fragment>
@@ -48,15 +73,22 @@ function EmptyCanvasPrompt({
     </jsx_xu.Fragment>
   );
 }
+interface BusyCanvasPromptProps {
+  prompt: boolean;
+  tucked?: boolean;
+  sentence: string;
+  busy: boolean;
+  onAdd: () => void;
+}
 function BusyCanvasPrompt({
   prompt: prompt,
   tucked = false,
   sentence: sentence,
   busy: busy,
   onAdd: onAdd,
-}: Dynamic): Dynamic {
+}: BusyCanvasPromptProps): ReactElement {
   useUiLocale();
-  let value: Dynamic = useClaudeActivity() === "working";
+  let value: boolean = useClaudeActivity() === "working";
   return (
     <ClaudeWorkingLabel
       working={value}
@@ -76,6 +108,15 @@ function BusyCanvasPrompt({
     />
   );
 }
+interface DesignCreationPromptProps {
+  tip: number;
+  card?: boolean;
+  prompt: boolean;
+  tucked?: boolean;
+  sentence: string;
+  busy: boolean;
+  onAdd: () => void;
+}
 function DesignCreationPrompt({
   tip: tip,
   card = false,
@@ -84,10 +125,10 @@ function DesignCreationPrompt({
   sentence: sentence,
   busy: busy,
   onAdd: onAdd,
-}: Dynamic): Dynamic {
+}: DesignCreationPromptProps): ReactElement {
   useUiLocale();
-  let value: Dynamic = useHostDrawsClaudeTips(),
-    peerBadge: Dynamic = (
+  let value: boolean = useHostDrawsClaudeTips(),
+    peerBadge = (
       <PeerBadge
         tint={"violet"}
         label={
@@ -180,37 +221,13 @@ export {
   jsx_xu,
   timeUntilNextDesignCreationTip,
 };
+// 保留 install（spec 例外 ① 懒加载：经 load_react_jsx_runtime 取得 React 运行时命名空间，须在启动注入 React 后执行；并调用 initializeCdsIndex）
 export function installCanvasCreationPrompt(): () => void {
   return () => {
     initializeCdsIndex();
     jsx_xu = toModuleNamespace(
       load_react_jsx_runtime(),
       1,
-    );
-    AddArtboardPromptButton = (
-      onAddClick?: Dynamic,
-      isTucked: Dynamic = false,
-    ): Dynamic => (
-      <span
-        data-tucked={isTucked || undefined}
-        className={
-          isTucked ? "sr-only has-[:focus-visible]:not-sr-only" : "contents"
-        }
-      >
-        <Button
-          variant={"secondary"}
-          className={"pointer-events-auto"}
-          data-testid={"dc-empty-page-add"}
-          onClick={onAddClick}
-        >
-          {uiMessage("canvas.creationPrompt.addAnArtboard")}
-        </Button>
-      </span>
-    );
-    CreationWorkingAnnouncement = (): Dynamic => (
-      <span className={"sr-only"} data-testid={"dc-creation-working"}>
-        {CanvasWorkingLabelAnimationLabel()}
-      </span>
     );
   };
 }

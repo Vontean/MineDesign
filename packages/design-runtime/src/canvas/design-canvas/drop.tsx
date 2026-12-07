@@ -93,9 +93,9 @@ interface DropCommonDeps {
   readonly artboardEntries: Ref<ReadonlyMap<string, DragArtboardEntry>>;
   readonly showDragToast: (message: string) => void;
   readonly playingFile: Ref<string | null>;
-  readonly addAnnotation: Ref<(spec: PlacedCanvasNote, options: { quiet: true }) => CanvasAnnotation | null>;
+  readonly addAnnotation: Ref<(spec: PlacedCanvasNote, options: { quiet: true }) => string | null>;
   readonly pendingPictures: Ref<PendingPicture[]>;
-  readonly findDropArtboard: (x: number, y: number, hint?: string | null) => Artboard | null;
+  readonly findDropArtboard: (x: number, y: number, hint?: string | null) => Artboard | null | undefined;
   readonly canvasTool: Ref<string>;
   readonly clearFramePick: () => void;
   readonly manifest: Ref<CanvasManifest>;
@@ -142,7 +142,7 @@ function resolveDropTarget(
   targetHint: string | null | undefined,
   missingMessage: string,
 ): DropTargetResolution {
-  const artboard: Artboard | null = deps.findDropArtboard(dropX, dropY, targetHint);
+  const artboard: Artboard | null | undefined = deps.findDropArtboard(dropX, dropY, targetHint);
   if (artboard != null && artboard.file === deps.playingFile.current) {
     deps.showDragToast(
       uiMessage("canvas.designCanvas.nothingAddedThatArtboardIs"),
@@ -153,7 +153,8 @@ function resolveDropTarget(
     deps.showDragToast(missingMessage);
     return { kind: "stop" };
   }
-  return { kind: "ready", artboard };
+  // 运行时保证：落点解析结果允许缺省画板，调用方按可空处理。
+  return { kind: "ready", artboard: artboard as Artboard | null };
 }
 
 /** 占位幽灵的登记表：一次只结算一次，取消时结算所有未落下的占位。 */
@@ -196,7 +197,7 @@ function adoptCanvasSelection(
   deps: DropCommonDeps,
   state: DropSelectionState,
   pageId: string,
-  items: CanvasAnnotation[],
+  items: string[],
 ): CanvasSelection | null {
   if (
     (deps.selection.current === state.sel ||
@@ -523,7 +524,7 @@ export function placeDroppedImages(
             focus: deps.focusedFile.current,
             dropped: null,
           };
-        let placedNotes: CanvasAnnotation[] = [];
+        let placedNotes: string[] = [];
         let nextX = 0,
           nextY = 0,
           placedCount = 0,
@@ -600,7 +601,7 @@ export function placeDroppedImages(
                 );
                 return finishUpload();
               }
-              const createdNote: CanvasAnnotation | null = deps.addAnnotation.current(
+              const createdNote: string | null = deps.addAnnotation.current(
                 {
                   kind: "image",
                   x: pendingPicture.x,
@@ -917,7 +918,7 @@ export function placeDroppedVideos(
             : uiMessage("canvas.designCanvas.uploadingVideo"),
         );
       let landedCount = 0;
-      const items: CanvasAnnotation[] = [];
+      const items: string[] = [];
       for (let fileIndex = 0; fileIndex < uploadFiles.length; fileIndex++) {
         const probeResult = probeResults[fileIndex];
         const placement = placements[fileIndex];
@@ -974,7 +975,7 @@ export function placeDroppedVideos(
           const videoSrc: string | null = validatedVideoSrc(
               videoUpload.src,
             );
-          const createdNote: CanvasAnnotation | null =
+          const createdNote: string | null =
               posterSrc === null || videoSrc === null
                 ? null
                 : deps.addAnnotation.current(

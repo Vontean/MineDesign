@@ -1,37 +1,50 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../runtime-types";
 import { buildColorModeScript, cdsRootAttributes } from "./document-theme";
 
-var documentDataElementId: Dynamic;
-var documentAppElementId: Dynamic;
-var documentStyleElementId: Dynamic;
-var documentModeElementId: Dynamic;
-var emulatorShimMetaName: Dynamic;
-var capabilityMetaName: Dynamic;
-var defaultCapabilitiesJson: Dynamic;
-var maxCompiledDocumentBytes: Dynamic;
-var deferThumbnailAttribute: Dynamic;
-var DbValue: Dynamic;
-function emulatorBuildMetaName(): Dynamic {
+/** 编译页面所需的分片；存储侧以 Record 传入，字段由编译流程保证。 */
+interface CompiledPageParts {
+  title: string;
+  capabilities?: string;
+  readme: string;
+  readmeMeta: string;
+  css: string;
+  js: string;
+  emulator: boolean;
+  emulatorShim?: string;
+  colorMode?: string;
+  [key: string]: unknown;
+}
+
+const documentDataElementId = "appifact-doc";
+const documentAppElementId = "appifact-app";
+const documentStyleElementId = "appifact-style";
+const documentModeElementId = "appifact-mode";
+const emulatorShimMetaName: string = ["appifact", "emulator", "shim"].join("-");
+const capabilityMetaName = "appifact-capabilities";
+const defaultCapabilitiesJson = '{"self":{}}';
+const maxCompiledDocumentBytes = 16 * 1024 * 1024;
+const deferThumbnailAttribute = "data-thumb-defer";
+const DbValue = "db";
+function emulatorBuildMetaName() {
   return ["appifact", "emulator", "build"].join("-");
 }
-function escapeHtmlAttribute(attribute?: Dynamic): Dynamic {
+function escapeHtmlAttribute(attribute: string): string {
   return attribute
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
     .replaceAll('"', "&quot;");
 }
-function escapeHtmlComment(comment?: Dynamic): Dynamic {
+function escapeHtmlComment(comment: string): string {
   return comment
     .replaceAll("-->", "--\u200B>")
     .replaceAll("--!>", "--\u200B!>");
 }
-function safeInlineJson(jsonValue?: Dynamic): Dynamic {
+function safeInlineJson(jsonValue: unknown): string {
   return JSON.stringify(jsonValue).replaceAll("<", "\\u003c");
 }
-function buildDocumentHtmlAttributes(serializedCapabilities?: Dynamic): Dynamic {
+function buildDocumentHtmlAttributes(
+  serializedCapabilities: string,
+): string {
   return (
     'lang="en" ' +
     cdsRootAttributes +
@@ -39,31 +52,32 @@ function buildDocumentHtmlAttributes(serializedCapabilities?: Dynamic): Dynamic 
   );
 }
 function compileArtifactDocument(
-  pageParts?: Dynamic,
-  serializedDocument?: Dynamic,
-): Dynamic {
+  pageParts: Record<string, unknown>,
+  serializedDocument?: string,
+): string {
+  // pageParts 来自 readCompiledPageParts 或调用方提供的同形 Record，按已确认的字段类型读取。
   return [
     "<!doctype html>",
     "<html " +
       buildDocumentHtmlAttributes(
-        pageParts.capabilities ?? defaultCapabilitiesJson,
+        (pageParts as CompiledPageParts).capabilities ?? defaultCapabilitiesJson,
       ) +
       ">",
     "<head>",
     '<meta charset="utf-8">',
-    "<title>" + escapeHtmlAttribute(pageParts.title) + "</title>",
+    "<title>" + escapeHtmlAttribute((pageParts as CompiledPageParts).title) + "</title>",
     "<\!-- README",
-    escapeHtmlComment(pageParts.readme),
+    escapeHtmlComment((pageParts as CompiledPageParts).readme),
     "-->",
     '<meta name="README" content="' +
-      escapeHtmlAttribute(pageParts.readmeMeta) +
+      escapeHtmlAttribute((pageParts as CompiledPageParts).readmeMeta) +
       '">',
     '<meta name="' +
       capabilityMetaName +
       '" content="' +
-      escapeHtmlAttribute(pageParts.capabilities ?? defaultCapabilitiesJson) +
+      escapeHtmlAttribute((pageParts as CompiledPageParts).capabilities ?? defaultCapabilitiesJson) +
       '">',
-    ...(pageParts.emulator
+    ...((pageParts as CompiledPageParts).emulator
       ? [
           '<meta name="' +
             emulatorBuildMetaName() +
@@ -74,17 +88,17 @@ function compileArtifactDocument(
     '<script id="' +
       documentModeElementId +
       '">' +
-      buildColorModeScript(pageParts.colorMode) +
+      buildColorModeScript((pageParts as CompiledPageParts).colorMode) +
       "<\/script>",
-    ...(pageParts.emulator && pageParts.emulatorShim !== undefined
+    ...((pageParts as CompiledPageParts).emulator && (pageParts as CompiledPageParts).emulatorShim !== undefined
       ? [
           '<script id="' + emulatorShimMetaName + '">',
-          pageParts.emulatorShim,
+          (pageParts as CompiledPageParts).emulatorShim,
           "<\/script>",
         ]
       : []),
     '<style id="' + documentStyleElementId + '">',
-    pageParts.css,
+    (pageParts as CompiledPageParts).css,
     "</style>",
     "</head>",
     "<body>",
@@ -99,7 +113,7 @@ function compileArtifactDocument(
         ]
       : []),
     '<script id="' + documentAppElementId + '">',
-    pageParts.js,
+    (pageParts as CompiledPageParts).js,
     "<\/script>",
     "</body>",
     "</html>",
@@ -107,8 +121,10 @@ function compileArtifactDocument(
   ].join(`
 `);
 }
-function readEmbeddedDocument(document?: Dynamic): Dynamic {
-  let dataElement: Dynamic = document.getElementById(documentDataElementId);
+function readEmbeddedDocument(
+  document: Document,
+): Record<string, unknown> | undefined {
+  let dataElement = document.getElementById(documentDataElementId);
   if (dataElement)
     try {
       return JSON.parse(dataElement.textContent ?? "");
@@ -116,9 +132,9 @@ function readEmbeddedDocument(document?: Dynamic): Dynamic {
       return;
     }
 }
-function readCompiledPageParts(document?: Dynamic): Dynamic {
-  let scriptElement: Dynamic = document.getElementById(documentAppElementId),
-    styleElement: Dynamic = document.getElementById(documentStyleElementId);
+function readCompiledPageParts(document: Document): CompiledPageParts {
+  let scriptElement = document.getElementById(documentAppElementId),
+    styleElement = document.getElementById(documentStyleElementId);
   if (!scriptElement || !styleElement)
     throw new Error(
       "page anatomy missing (#" +
@@ -127,10 +143,11 @@ function readCompiledPageParts(document?: Dynamic): Dynamic {
         documentStyleElementId +
         ") \u2014 this page was not assembled by the appifact compile step, so it cannot safely re-render itself.",
     );
-  let readme: Dynamic = "";
-  for (let headNode of Array.from(document.head.childNodes) as Dynamic)
+  let readme = "";
+  for (let headNode of Array.from(document.head.childNodes))
     if (headNode.nodeType === 8) {
-      let commentText: Dynamic = headNode.data;
+      // nodeType 8 是注释节点，因此可以读 data。
+      let commentText = (headNode as Comment).data;
       if (
         commentText.startsWith(` README
 `) &&
@@ -141,16 +158,16 @@ function readCompiledPageParts(document?: Dynamic): Dynamic {
         break;
       }
     }
-  let readmeMeta: Dynamic =
+  let readmeMeta =
       document.querySelector('meta[name="README"]')?.getAttribute("content") ??
       "",
-    isEmulator: Dynamic =
+    isEmulator: boolean =
       document.querySelector(
         'meta[name="' + emulatorBuildMetaName() + '"]',
       ) !== null,
-    emulatorShimElement: Dynamic = document.getElementById(emulatorShimMetaName),
-    trimSurroundingNewlines: Dynamic = (sourceText?: Dynamic): Dynamic => {
-      let text: Dynamic = sourceText ?? "";
+    emulatorShimElement = document.getElementById(emulatorShimMetaName),
+    trimSurroundingNewlines = (sourceText?: string | null): string => {
+      let text: string = sourceText ?? "";
       return text.startsWith(`
 `) &&
         text.endsWith(`
@@ -158,14 +175,14 @@ function readCompiledPageParts(document?: Dynamic): Dynamic {
         ? text.slice(1, -1)
         : text;
     },
-    serializedCapabilities: Dynamic =
+    serializedCapabilities: string =
       document
         .querySelector('meta[name="' + capabilityMetaName + '"]')
         ?.getAttribute("content") ?? defaultCapabilitiesJson,
-    colorModeScript: Dynamic =
+    colorModeScript: string =
       document.getElementById(documentModeElementId)?.textContent ?? "",
-    explicitColorMode: Dynamic = ["light", "dark"].find(
-      (mode?: Dynamic): Dynamic =>
+    explicitColorMode: string | undefined = ["light", "dark"].find(
+      (mode: string): boolean =>
         colorModeScript === buildColorModeScript(mode),
     );
   return {
@@ -184,8 +201,10 @@ function readCompiledPageParts(document?: Dynamic): Dynamic {
       : {}),
   };
 }
-function detectDocumentStorageMode(document?: Dynamic): Dynamic {
-  let serializedCapabilities: Dynamic =
+function detectDocumentStorageMode(
+  document: Document,
+): "db" | "page" | "files" {
+  let serializedCapabilities: string =
     document
       .querySelector('meta[name="' + capabilityMetaName + '"]')
       ?.getAttribute("content") ?? "";
@@ -195,9 +214,9 @@ function detectDocumentStorageMode(document?: Dynamic): Dynamic {
       ? "page"
       : "files";
 }
-function hasDatabaseCapability(serializedCapabilities?: Dynamic): Dynamic {
+function hasDatabaseCapability(serializedCapabilities: string): boolean {
   try {
-    let capabilities: Dynamic = JSON.parse(serializedCapabilities);
+    let capabilities: unknown = JSON.parse(serializedCapabilities);
     return (
       typeof capabilities == "object" &&
       capabilities !== null &&
@@ -229,17 +248,3 @@ export {
   readEmbeddedDocument,
   safeInlineJson,
 };
-export function installPlatformDocumentCompilation(): () => void {
-  return () => {
-    documentDataElementId = "appifact-doc";
-    documentAppElementId = "appifact-app";
-    documentStyleElementId = "appifact-style";
-    documentModeElementId = "appifact-mode";
-    emulatorShimMetaName = ["appifact", "emulator", "shim"].join("-");
-    capabilityMetaName = "appifact-capabilities";
-    defaultCapabilitiesJson = '{"self":{}}';
-    maxCompiledDocumentBytes = 16 * 1024 * 1024;
-    deferThumbnailAttribute = "data-thumb-defer";
-    DbValue = "db";
-  };
-}
