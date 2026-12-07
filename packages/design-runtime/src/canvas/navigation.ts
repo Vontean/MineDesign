@@ -60,10 +60,10 @@ interface LaunchState {
 }
 
 /** 当前位置片段读取的选区。 */
-interface PlaceSelection {
+export interface PlaceSelection {
   artboards: Iterable<string>;
-  elements: Map<string, unknown>;
-  notes: Set<string>;
+  elements: ReadonlyMap<string, unknown>;
+  notes: ReadonlySet<string>;
 }
 
 const artboardFragmentPrefix: string = "artboard-";

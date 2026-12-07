@@ -1,21 +1,24 @@
 import { initializeDesignKeyboardBindings } from "../../application/document-root";
 import { reactChromeTheme as React } from "../../editor/chrome/theme";
 import { emptyCanvasSelection, selectionFromArtboards } from "../../editor/selection/canvas-selection";
+import type { CanvasSelection } from "../../editor/selection/canvas-selection";
+import type { CanvasView } from "../../contracts/geometry";
 import { runFindRevealAfterSettle } from "../../find/canvas-adapter";
 import { embedMemoryPrefix } from "../../platform/file-content";
-import type { Dynamic } from "../../runtime-types";
 import { currentCanvasPlaceFragment, resolveCanvasPlaceAction } from "../navigation";
+import type { PlaceSelection } from "../navigation";
 import { classifyPlaceLink, createPlaceLinkReporter, observeGotoAnchorMessages, rememberPlaceLink } from "../place-link";
 import { recallCanvasView } from "../viewport-memory";
+import type { CanvasManifest } from "../manifest-history";
 
 type Ref<T> = { current: T };
 
 interface CanvasPlaceOptions {
-  selection: Dynamic;
+  selection: PlaceSelection;
   fullscreenViewFile: string | null;
   activePage: string;
   allowPlaybackFragment: boolean;
-  manifest: Ref<Dynamic>;
+  manifest: Ref<CanvasManifest>;
   activePageRef: Ref<string>;
   fullscreenFile: Ref<string | null>;
   editing: Ref<boolean>;
@@ -23,12 +26,12 @@ interface CanvasPlaceOptions {
   isTextEditing: Ref<(() => boolean) | null>;
   restoringPage: Ref<boolean>;
   placeActive: Ref<boolean>;
-  camera: { set(view: Dynamic, exact: boolean): void };
-  settle: Dynamic;
+  camera: { set(view: CanvasView, exact: boolean): void };
+  settle: (callback: () => void) => void;
   resetSelectionGesture(): void;
   prepareFramePick(): void;
   setPendingFocus(pending: boolean): void;
-  setSelection(selection: Dynamic): void;
+  setSelection(selection: CanvasSelection): void;
   openPage(page: string, artboard?: string): void;
   showArtboard(file: string): void;
   focusArtboard(file: string): void;

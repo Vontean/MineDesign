@@ -24,7 +24,7 @@ interface FrameKeyListenerRegistry {
 /** 键盘步进停点的状态：编辑/起步停点与所属画板。 */
 interface StepChordState {
   editing: string | null;
-  began: string;
+  began: string | null;
   frame(file: string): HTMLIFrameElement | null;
   inside(): string | null;
   stopOf(stop: string): HTMLElement | null;
@@ -44,7 +44,7 @@ interface ArtboardKeyRoutingOptions {
   pageOwnsKeys(file: string): boolean;
   subscribe(listener: () => void): () => void;
   textEditIn(): string | null;
-  editBeganFromStop(): string;
+  editBeganFromStop(): string | null;
   walkInside(): string | null;
   stopOf(stop: string): HTMLElement | null;
 }
@@ -130,7 +130,7 @@ function frameStepChordOwner(
   frame: Element | null,
   stepState: StepChordState,
 ): (() => HTMLElement | null) | null {
-  let activeStop: string = stepState.editing ?? stepState.began;
+  let activeStop: string | null = stepState.editing ?? stepState.began;
   if (activeStop === null || stepState.frame(activeStop) !== frame) return null;
   let wasBegunFromStop: boolean = stepState.began === activeStop,
     // 运行时保证：画板帧元素是 HTMLElement（iframe）。

@@ -19,78 +19,18 @@ import { fitArtboardHeightToContent } from "./artboards";
 import { copyArtboardAsPng, copyArtboardAsSvg } from "./clipboard";
 import { captureArtboardPngsForExport, exportArtboardAsPng, exportArtboardSourceZip, producePdfExport, producePngExport, runWithPlayPreviewClosed } from "./export";
 import type { Dynamic } from "../../runtime-types";
-import type { CanvasArtboard, CanvasManifest } from "../manifest-history";
-import type { ExportArtboard } from "../../contracts/export";
-import type { Artboard } from "../../contracts/canvas";
-
-type Ref<T> = { current: T };
-type Setter<T> = (value: T | ((previous: T) => T)) => void;
-type PrintableArtboard = CanvasArtboard & ExportArtboard;
-type PageContents = { artboards: PrintableArtboard[] };
-interface ExportManifest extends CanvasManifest {
-  artboards: PrintableArtboard[];
-}
-
-interface ExportArtboardEntry {
-  flushPending(): Promise<unknown>;
-  isReady(): boolean;
-  isBlocked(): boolean;
-  previewFrameRef: Ref<HTMLIFrameElement | null>;
-}
-
-interface CanvasExportOptions {
-  assets: Dynamic;
-  doc: Dynamic;
-  filePath: string;
-  canvasDocumentState: ExportManifest;
-  artboardEntriesRef: Ref<Map<string, ExportArtboardEntry>>;
-  documentStateRef: Ref<ExportManifest>;
-  activePageIdRef: Ref<string>;
-  activePageId: Dynamic;
-  pagesRef: Ref<NonNullable<CanvasManifest["pages"]>>;
-  activePageContents: PageContents;
-  activePageContentsRef: Ref<PageContents>;
-  fullExportEnabled: boolean;
-  captureRules: Dynamic;
-  phoneCanvas: boolean;
-  embedded: boolean;
-  editable: boolean;
-  editableRef: Ref<boolean>;
-  commenting: boolean;
-  fullscreenActiveRef: Ref<boolean>;
-  fullscreenFileRef: Ref<string | null>;
-  fullscreenView: Dynamic;
-  fullscreenViewRef: Ref<Dynamic>;
-  setFullscreenView: Setter<Dynamic>;
-  playingFile: string | null;
-  playingFileRef: Ref<string | null>;
-  setPlayingFile: Setter<string | null>;
-  setPhoneViewRef: Ref<Dynamic>;
-  navigateAfterEdits: Dynamic;
-  resetCanvasViewRef: Ref<() => void>;
-  exportPickingRef: Ref<boolean>;
-  exportChromeHeightRef: Ref<number>;
-  restoreCameraRef: Ref<() => void>;
-  setCanvasTool: Setter<string>;
-  canvasToolRef: Ref<string>;
-  bumpToolReset: Setter<number>;
-  updateArtboardSettings: Dynamic;
-  findHomeFocusElement: (file: string | null) => HTMLElement | null;
-  focusedFileRef: Ref<string | null>;
-  canvasContainerRef: Ref<HTMLElement | null>;
-  selectionRef: Ref<Dynamic>;
-  landingFileRef: Ref<Dynamic>;
-  cameraController: Dynamic;
-  handleFramePick: () => void;
-  setSelectedFile: Setter<string | null>;
-  setBoardSelection: (selection: typeof emptyBoardSelection, mode: "replace") => void;
-  getArtboardTitle: (file: string) => string;
-  showToast: (...args: Dynamic[]) => Dynamic;
-  hideToast: (id: Dynamic) => void;
-  artboardFrameReadyTimeoutMs: number;
-  canvasExportSettleTimeoutMs: number;
-  emptyCanvasNoteSet: Set<string>;
-}
+import type { ExportPicker } from "../../export/picker";
+import type { ExportResultEvent } from "../../export/host-registry";
+import type { FullscreenView } from "./playback";
+import type {
+  CanvasExportOptions,
+  ExportManifest,
+  PrintableArtboard,
+  PrintableValidation,
+  Ref,
+  Setter,
+  ShowToast,
+} from "../../contracts/canvas-export-commands";
 
 export function useCanvasExportCommands({
   assets,
@@ -145,26 +85,27 @@ export function useCanvasExportCommands({
   canvasExportSettleTimeoutMs,
   emptyCanvasNoteSet,
 }: CanvasExportOptions) {
-  const [exporting, setExporting]: Dynamic = React.useState(
+  const [exporting, setExporting] = React.useState(
     false,
   );
-  const exportingRef: Dynamic = React.useRef(false);
-  const setExportBusy: Dynamic = React.useCallback(
-    (input?: Dynamic): Dynamic => {
+  const exportingRef = React.useRef(false);
+  const setExportBusy: (input: boolean) => void = React.useCallback(
+    (input: boolean): void => {
       exportingRef.current = input;
       setExporting(input);
     },
     [],
   );
-  const downloadsWithheld: Dynamic = useDownloadsWithheld();
-  const [mountedExportFiles, setMountedExportFiles]: Dynamic = React.useState(
+  // 保持原实现：宿主未回应时 hook 返回 undefined，下游只按真值判断，这里按布尔值暴露。
+  const downloadsWithheld: boolean = useDownloadsWithheld() as boolean;
+  const [mountedExportFiles, setMountedExportFiles] = React.useState(
     emptyCanvasNoteSet,
   );
-  React.useEffect((): Dynamic => {
+  React.useEffect(() => {
     exporting || setMountedExportFiles(emptyCanvasNoteSet);
   }, [exporting]);
-  const waitForExportFrame = React.useCallback(
-    async (file: string) => {
+  const waitForExportFrame: (file: string) => Promise<HTMLIFrameElement | null> = React.useCallback(
+    async (file: string): Promise<HTMLIFrameElement | null> => {
       const readyFrame = () => {
         const entry = artboardEntriesRef.current.get(file);
         return entry?.isReady() ? entry.previewFrameRef.current : null;
@@ -194,11 +135,11 @@ export function useCanvasExportCommands({
     },
     [phoneCanvas, embedded, handleFramePick],
   );
-  const printableArtboards = React.useMemo(
+  const printableArtboards: PrintableArtboard[] = React.useMemo(
     () => activePageContents.artboards.filter((artboard) => !artboard.frameless),
     [activePageContents],
   );
-  const describeScope = React.useCallback((count: number, scope: Dynamic) => {
+  const describeScope: (count: number, scope: "whole" | "one") => ReturnType<typeof describeExportScope> = React.useCallback((count: number, scope: "whole" | "one") => {
     const manifest = documentStateRef.current;
     const activePage = activePageIdRef.current;
     const otherPages = pagesRef.current.filter((page) =>
@@ -211,24 +152,24 @@ export function useCanvasExportCommands({
       otherPages,
     });
   }, []);
-  const picker: Dynamic = useExportPicker({
+  const picker: ExportPicker = useExportPicker({
     artboards: printableArtboards,
-    enter: (): Dynamic => {
+    enter: () => {
       fullscreenFileRef.current !== null ? restoreCameraRef.current() : setPlayingFile(null);
       canvasToolRef.current !== "select" &&
         (setCanvasTool("select"),
-        bumpToolReset((previousView?: Dynamic): Dynamic => previousView + 1));
-      const previousCamera: Dynamic = cameraController.get(),
-        startingPage: Dynamic = activePageIdRef.current;
+        bumpToolReset((previousView: number): number => previousView + 1));
+      const previousCamera = cameraController.get(),
+        startingPage = activePageIdRef.current;
       setBoardSelection(emptyBoardSelection, "replace");
       exportChromeHeightRef.current = exportPickerChromeHeight;
       resetCanvasViewRef.current();
-      return (): Dynamic => {
+      return () => {
         exportChromeHeightRef.current = 0;
         !(activePageIdRef.current !== startingPage || playingFileRef.current !== null) &&
           (fullscreenFileRef.current !== null
             ? setFullscreenView(
-                (previousView?: Dynamic): Dynamic =>
+                (previousView: FullscreenView | null): FullscreenView | null =>
                   previousView && {
                     ...previousView,
                     prev: previousCamera,
@@ -237,12 +178,12 @@ export function useCanvasExportCommands({
             : cameraController.set(previousCamera, true));
       };
     },
-    onLapse: (): Dynamic =>
+    onLapse: () =>
       showToast(
         uiMessage("canvas.designCanvas.noArtboardWasChosenIn"),
       ),
     onStage: reportExportDeliveryEvent,
-    homeFocus: (): Dynamic =>
+    homeFocus: () =>
       findHomeFocusElement(focusedFileRef.current) ??
       canvasContainerRef.current?.querySelector(
         "[data-mega-title-text]:not([inert])",
@@ -255,24 +196,24 @@ export function useCanvasExportCommands({
       end: endPicking,
       pick: pickArtboards,
       leave: leavePicking,
-    }: Dynamic = picker;
-  const picking: Dynamic = picker.session !== null;
+    } = picker;
+  const picking = picker.session !== null;
   exportPickingRef.current = picking;
-  const exportBusy: Dynamic = exporting || picking;
-  const isExportBusy: Dynamic = React.useCallback(
-    (): Dynamic => exportingRef.current || isPickerOpen(),
+  const exportBusy = exporting || picking;
+  const isExportBusy = React.useCallback(
+    () => exportingRef.current || isPickerOpen(),
     [isPickerOpen],
   );
-  const withPlayPreviewClosed: Dynamic = React.useCallback(
-    (...args: Parameters<typeof runWithPlayPreviewClosed> extends [unknown, ...infer Rest] ? Rest : never): Dynamic => runWithPlayPreviewClosed({
+  const withPlayPreviewClosed = React.useCallback(
+    (...args: Parameters<typeof runWithPlayPreviewClosed> extends [unknown, ...infer Rest] ? Rest : never) => runWithPlayPreviewClosed({
       view: { container: canvasContainerRef, setPlayingFile: setPlayingFile, playingFile: playingFileRef, navigateAfterEdits: navigateAfterEdits, restoreCamera: restoreCameraRef, fullscreenFile: fullscreenFileRef, setFullscreenView: setFullscreenView, fullscreenView: fullscreenViewRef, landingFile: landingFileRef },
       artboards: { entries: artboardEntriesRef, pageContents: activePageContentsRef },
       picker: { isOpen: isPickerOpen, fullExportEnabled: fullExportEnabled },
     }, ...args),
     [navigateAfterEdits, fullExportEnabled, isPickerOpen],
   );
-  const selectExportTargets: Dynamic = React.useCallback(
-    (input?: Dynamic, options?: Dynamic): Dynamic =>
+  const selectExportTargets: (input: { files: Iterable<string> }, options?: string) => void = React.useCallback(
+    (input: { files: Iterable<string> }, options?: string): void =>
       pickArtboards(input.files, options === "toggle"),
     [pickArtboards],
   );
@@ -280,23 +221,23 @@ export function useCanvasExportCommands({
     const artboard = printableArtboards.find((candidate: PrintableArtboard) => candidate.file === file);
     return artboard ? React.createElement(ExportArtboardPickTarget, { artboard, picker }) : null;
   }
-  const canPickArtboards: Dynamic = !embedded && !phoneCanvas && !commenting && printableArtboards.length > 1;
-  const textEncoding: Dynamic = fullExportEnabled ? "unicode" : "winansi";
-  const taggedPdf: Dynamic = fullExportEnabled;
-  const leaveExportPicker: Dynamic = React.useCallback((): Dynamic => {
+  const canPickArtboards = !embedded && !phoneCanvas && !commenting && printableArtboards.length > 1;
+  const textEncoding = fullExportEnabled ? "unicode" : "winansi";
+  const taggedPdf = fullExportEnabled;
+  const leaveExportPicker = React.useCallback(() => {
     leavePicking() &&
       showToast(
         uiMessage("canvas.designCanvas.leavingThatViewCancelledThe"),
       );
   }, [leavePicking, showToast]);
-  React.useEffect((): Dynamic => {
+  React.useEffect(() => {
     leaveExportPicker();
   }, [activePageId, leaveExportPicker]);
-  React.useEffect((): Dynamic => {
+  React.useEffect(() => {
     if (fullscreenView != null || playingFile != null || commenting) leaveExportPicker();
   }, [fullscreenView, playingFile, commenting, leaveExportPicker]);
-  const fitArtboardsToContent: Dynamic = React.useCallback(
-    (...args: Parameters<typeof fitArtboardHeightToContent> extends [unknown, ...infer Rest] ? Rest : never): Dynamic => fitArtboardHeightToContent({
+  const fitArtboardsToContent = React.useCallback(
+    (...args: Parameters<typeof fitArtboardHeightToContent> extends [unknown, ...infer Rest] ? Rest : never) => fitArtboardHeightToContent({
       artboards: { getTitle: getArtboardTitle, editable: editableRef, entries: artboardEntriesRef, updateSettings: updateArtboardSettings, manifest: documentStateRef, pageContents: activePageContentsRef },
       capture: { waitForFrame: waitForExportFrame },
       execution: { setBusy: setExportBusy, isBusy: isExportBusy, withPreviewClosed: withPlayPreviewClosed },
@@ -312,23 +253,23 @@ export function useCanvasExportCommands({
       withPlayPreviewClosed,
     ],
   );
-  const canFitArtboard: Dynamic = React.useCallback(
-    (input?: Dynamic): Dynamic => {
+  const canFitArtboard: (input: string) => boolean = React.useCallback(
+    (input: string): boolean => {
       if (!fullExportEnabled || embedded || !editable) return false;
       const artboard = documentStateRef.current.artboards.find((candidate) => candidate.file === input);
       return artboard !== undefined && needsPagedExport(artboard);
     },
     [editable, fullExportEnabled, embedded],
   );
-  const renderFitAction: Dynamic = React.useCallback(
+  const renderFitAction = React.useCallback(
     (
-      items?: Dynamic,
-      options?: Dynamic,
-      context?: Dynamic,
-      keepToastUntilFit: Dynamic = false,
-    ): Dynamic => {
-      const titleCharacters: Dynamic = [...getArtboardTitle(items[0] ?? "")],
-        label: Dynamic =
+      items: string[],
+      options: boolean | undefined,
+      context: () => void,
+      keepToastUntilFit: boolean = false,
+    ) => {
+      const titleCharacters = [...getArtboardTitle(items[0] ?? "")],
+        label =
           items.length > 1
             ? uiMessage("canvas.designCanvas.fit2") + String(items.length) + " frames to content"
             : options
@@ -339,7 +280,7 @@ export function useCanvasExportCommands({
                 '" to content'
               : uiMessage("canvas.designCanvas.fitHeightToContent");
       keepToastUntilFit ||
-        (window as Dynamic).setTimeout(
+        (window).setTimeout(
           context,
           canvasExportSettleTimeoutMs,
         );
@@ -351,8 +292,8 @@ export function useCanvasExportCommands({
     },
     [fitArtboardsToContent],
   );
-  const exportArtboardPng: Dynamic = React.useCallback(
-    (...args: Parameters<typeof exportArtboardAsPng> extends [unknown, ...infer Rest] ? Rest : never): Dynamic => exportArtboardAsPng({
+  const exportArtboardPng = React.useCallback(
+    (...args: Parameters<typeof exportArtboardAsPng> extends [unknown, ...infer Rest] ? Rest : never) => exportArtboardAsPng({
       capture: { artboardEntries: artboardEntriesRef, waitForFrame: waitForExportFrame, describeScope: describeScope, canFitArtboard: canFitArtboard, renderFitAction: renderFitAction, manifest: canvasDocumentState, rules: captureRules },
       execution: { setExportBusy: setExportBusy, downloadsWithheld: downloadsWithheld, exportBusy: exportBusy },
       feedback: { hideToast: hideToast, showToast: showToast },
@@ -370,8 +311,8 @@ export function useCanvasExportCommands({
       showToast,
     ],
   );
-  const copyArtboardPng: Dynamic = React.useCallback(
-    (...args: Parameters<typeof copyArtboardAsPng> extends [unknown, ...infer Rest] ? Rest : never): Dynamic => copyArtboardAsPng({
+  const copyArtboardPng = React.useCallback(
+    (...args: Parameters<typeof copyArtboardAsPng> extends [unknown, ...infer Rest] ? Rest : never) => copyArtboardAsPng({
       capture: { artboardEntries: artboardEntriesRef, waitForFrame: waitForExportFrame, canFitArtboard: canFitArtboard, renderFitAction: renderFitAction, pageContents: activePageContentsRef, rules: captureRules },
       execution: { setExportBusy: setExportBusy, downloadsWithheld: downloadsWithheld, isExportBusy: isExportBusy },
       feedback: { hideToast: hideToast, showToast: showToast },
@@ -388,8 +329,8 @@ export function useCanvasExportCommands({
       showToast,
     ],
   );
-  const copyArtboardSvg: Dynamic = React.useCallback(
-    (...args: Parameters<typeof copyArtboardAsSvg> extends [unknown, ...infer Rest] ? Rest : never): Dynamic => copyArtboardAsSvg({
+  const copyArtboardSvg = React.useCallback(
+    (...args: Parameters<typeof copyArtboardAsSvg> extends [unknown, ...infer Rest] ? Rest : never) => copyArtboardAsSvg({
       capture: { artboardEntries: artboardEntriesRef, waitForFrame: waitForExportFrame, canFitArtboard: canFitArtboard, renderFitAction: renderFitAction, pageContents: activePageContentsRef, rules: captureRules },
       execution: { setExportBusy: setExportBusy, downloadsWithheld: downloadsWithheld, isExportBusy: isExportBusy },
       feedback: { hideToast: hideToast, showToast: showToast },
@@ -406,8 +347,8 @@ export function useCanvasExportCommands({
       showToast,
     ],
   );
-  const exportArtboardHtmlZip: Dynamic = React.useCallback(
-    (...args: Parameters<typeof exportArtboardSourceZip> extends [unknown, ...infer Rest] ? Rest : never): Dynamic => exportArtboardSourceZip({
+  const exportArtboardHtmlZip = React.useCallback(
+    (...args: Parameters<typeof exportArtboardSourceZip> extends [unknown, ...infer Rest] ? Rest : never) => exportArtboardSourceZip({
       document: { assets: assets, doc: doc, manifest: documentStateRef },
       capture: { artboardEntries: artboardEntriesRef },
       execution: { setExportBusy: setExportBusy, downloadsWithheld: downloadsWithheld, exportBusy: exportBusy },
@@ -426,20 +367,20 @@ export function useCanvasExportCommands({
     importerReady: fullExportEnabled,
     showToast,
   });
-  const exportArtboardPdf: Dynamic = React.useCallback(
-    async (input?: Dynamic): Promise<Dynamic> => {
+  const exportArtboardPdf: (input: string) => Promise<void> = React.useCallback(
+    async (input: string): Promise<void> => {
       if (exportBusy) return;
       if (downloadsWithheld) {
         showToast(downloadsWithheldMessage);
         return;
       }
-      const artboard: Dynamic = canvasDocumentState.artboards.find(
-        (candidate?: Dynamic): Dynamic => candidate.file === input,
+      const artboard: PrintableArtboard | undefined = canvasDocumentState.artboards.find(
+        (candidate: PrintableArtboard) => candidate.file === input,
       );
       if (artboard) {
         setExportBusy(true);
         try {
-          const iframe: Dynamic = await waitForExportFrame(input);
+          const iframe = await waitForExportFrame(input);
           if (!iframe || iframe.getBoundingClientRect().width === 0) {
             showToast(
               artboardEntriesRef.current.get(input)?.isBlocked()
@@ -451,12 +392,13 @@ export function useCanvasExportCommands({
             );
             return;
           }
-          let toastId: Dynamic;
+          let toastId: string | undefined;
           await exportPdfWithFeedback(
             [artboard],
+            // 未补：orchestration 把 resolveFile 声明为返回 Promise，但这里同步返回已就绪的 iframe；导出时 await 两者等价，属声明与实现不符，已在汇报登记。
             (): Dynamic => iframe,
             artboard.title ?? exportBaseFileName(input),
-            (...toastArgs: Dynamic[]): Dynamic =>
+            (...toastArgs: unknown[]) =>
               (toastId = showToast(...toastArgs)),
             {
               rules: captureRules,
@@ -467,14 +409,14 @@ export function useCanvasExportCommands({
             {
               eligible: canFitArtboard,
               action: (
-                files?: Dynamic,
-                options?: Dynamic,
-                context?: Dynamic,
-              ): Dynamic =>
+                files: string[],
+                options: boolean,
+                context: boolean,
+              ) =>
                 renderFitAction(
                   files,
                   options,
-                  (): Dynamic =>
+                  () =>
                     toastId !== undefined && hideToast(toastId),
                   context,
                 ),
@@ -500,9 +442,9 @@ export function useCanvasExportCommands({
       showToast,
     ],
   );
-  const validatePrintableArtboards: Dynamic = React.useCallback(
-    (input?: Dynamic, options: Dynamic = 2): Dynamic => {
-      const candidates: Dynamic = input
+  const validatePrintableArtboards: (input?: ReadonlySet<string>, options?: number) => PrintableValidation = React.useCallback(
+    (input?: ReadonlySet<string>, options: number = 2): PrintableValidation => {
+      const candidates: PrintableArtboard[] = input
         ? selectedExportableArtboards(
             activePageContentsRef.current.artboards,
             input,
@@ -523,8 +465,8 @@ export function useCanvasExportCommands({
           reason: noExportableArtboardsMessage,
           stopped: false,
         };
-      const blockedArtboard: Dynamic = candidates.find(
-        (artboard: Artboard): Dynamic =>
+      const blockedArtboard: PrintableArtboard | undefined = candidates.find(
+        (artboard: PrintableArtboard) =>
           artboardEntriesRef.current.get(artboard.file)?.isBlocked(),
       );
       return blockedArtboard
@@ -544,14 +486,14 @@ export function useCanvasExportCommands({
     },
     [printableArtboards],
   );
-  const exportPagePdf: Dynamic = React.useCallback(
-    async (input?: Dynamic): Promise<Dynamic> => {
+  const exportPagePdf: (input?: ReadonlySet<string>) => Promise<void> = React.useCallback(
+    async (input?: ReadonlySet<string>): Promise<void> => {
       if (exportBusy) return;
       if (downloadsWithheld) {
         showToast(downloadsWithheldMessage);
         return;
       }
-      const validation: Dynamic = validatePrintableArtboards(input);
+      const validation = validatePrintableArtboards(input);
       if (!validation.ok) {
         showToast(validation.reason);
         validation.stopped &&
@@ -562,10 +504,10 @@ export function useCanvasExportCommands({
       }
       setExportBusy(true);
       try {
-        let toastId: Dynamic;
+        let toastId: string | undefined;
         await withPlayPreviewClosed(
           validation.printable,
-          (): Dynamic =>
+          () =>
             exportPdfWithFeedback(
               validation.printable,
               waitForExportFrame,
@@ -575,7 +517,7 @@ export function useCanvasExportCommands({
                     100,
                   ) || "design") + "-selection"
                 : document.title || "design",
-              (...toastArgs: Dynamic[]): Dynamic =>
+              (...toastArgs: unknown[]) =>
                 (toastId = showToast(...toastArgs)),
               {
                 rules: captureRules,
@@ -586,14 +528,14 @@ export function useCanvasExportCommands({
               {
                 eligible: canFitArtboard,
                 action: (
-                  files?: Dynamic,
-                  options?: Dynamic,
-                  context?: Dynamic,
-                ): Dynamic =>
+                  files: string[],
+                  options: boolean,
+                  context: boolean,
+                ) =>
                   renderFitAction(
                     files,
                     options,
-                    (): Dynamic =>
+                    () =>
                       toastId !== undefined && hideToast(toastId),
                     context,
                   ),
@@ -620,12 +562,12 @@ export function useCanvasExportCommands({
       withPlayPreviewClosed,
     ],
   );
-  const pdfDelivery: Dynamic = React.useRef({
+  const pdfDelivery = React.useRef({
     notes: [],
     refused: false,
   });
-  const producePdf: Dynamic = React.useCallback(
-    (...args: Parameters<typeof producePdfExport> extends [unknown, ...infer Rest] ? Rest : never): Dynamic => producePdfExport({
+  const producePdf = React.useCallback(
+    (...args: Parameters<typeof producePdfExport> extends [unknown, ...infer Rest] ? Rest : never) => producePdfExport({
       selection: { focusedFile: focusedFileRef, current: selectionRef, fullscreenFile: fullscreenFileRef, printableArtboards: printableArtboards },
       picker: { chooseArtboards: chooseArtboards, endPicking: endPicking, canPickArtboards: canPickArtboards, fullExportEnabled: fullExportEnabled, validatePrintableArtboards: validatePrintableArtboards },
       execution: { exporting: exportingRef, setExportBusy: setExportBusy, isExportBusy: isExportBusy, withPlayPreviewClosed: withPlayPreviewClosed },
@@ -652,9 +594,9 @@ export function useCanvasExportCommands({
       withPlayPreviewClosed,
     ],
   );
-  const reportPdfResult: Dynamic = React.useCallback(
-    (input?: Dynamic): Dynamic => {
-      const { notes, refused }: Dynamic =
+  const reportPdfResult = React.useCallback(
+    (input: ExportResultEvent): void => {
+      const { notes, refused } =
         pdfDelivery.current;
       reportExportOutcome(
         classifyPdfDelivery(input, refused),
@@ -674,13 +616,13 @@ export function useCanvasExportCommands({
     },
     [showToast],
   );
-  const pngDelivery: Dynamic = React.useRef({
+  const pngDelivery = React.useRef({
     notes: [],
     refused: false,
   });
-  const pngBatchRef: Dynamic = React.useRef(null);
-  const capturePngs: Dynamic = React.useCallback(
-    (...args: Parameters<typeof captureArtboardPngsForExport> extends [unknown, ...infer Rest] ? Rest : never): Dynamic => captureArtboardPngsForExport({
+  const pngBatchRef = React.useRef(null);
+  const capturePngs = React.useCallback(
+    (...args: Parameters<typeof captureArtboardPngsForExport> extends [unknown, ...infer Rest] ? Rest : never) => captureArtboardPngsForExport({
       capture: { artboardEntries: artboardEntriesRef, waitForFrame: waitForExportFrame, describeScope: describeScope, rules: captureRules },
       execution: { setExportBusy: setExportBusy },
       picker: { endPicking: endPicking },
@@ -689,8 +631,8 @@ export function useCanvasExportCommands({
     }, ...args),
     [endPicking, waitForExportFrame, captureRules, describeScope, setExportBusy, showToast],
   );
-  const producePng: Dynamic = React.useCallback(
-    (...args: Parameters<typeof producePngExport> extends [unknown, ...infer Rest] ? Rest : never): Dynamic => producePngExport({
+  const producePng = React.useCallback(
+    (...args: Parameters<typeof producePngExport> extends [unknown, ...infer Rest] ? Rest : never) => producePngExport({
       selection: { focusedFile: focusedFileRef, current: selectionRef, fullscreenFile: fullscreenFileRef, printableArtboards: printableArtboards, pageContents: activePageContentsRef },
       picker: { chooseArtboards: chooseArtboards, endPicking: endPicking, canPickArtboards: canPickArtboards },
       execution: { exporting: exportingRef, setExportBusy: setExportBusy, isExportBusy: isExportBusy },
@@ -713,9 +655,9 @@ export function useCanvasExportCommands({
       showToast,
     ],
   );
-  const reportPngResult: Dynamic = React.useCallback(
-    (input?: Dynamic): Dynamic => {
-      const { notes, refused }: Dynamic =
+  const reportPngResult = React.useCallback(
+    (input: ExportResultEvent): void => {
+      const { notes, refused } =
         pngDelivery.current;
       reportExportOutcome(
         classifyImageDelivery(input, refused),
@@ -735,8 +677,8 @@ export function useCanvasExportCommands({
     },
     [showToast],
   );
-  const reportDelivery: Dynamic = React.useCallback(
-    (input?: Dynamic): Dynamic =>
+  const reportDelivery = React.useCallback(
+    (input: ExportResultEvent): void =>
       input.format === "pdf"
         ? reportPdfResult(input)
         : input.format === "png"
@@ -769,7 +711,7 @@ export function useCanvasExportCommands({
                     printableArtboards.length === 0 ||
                     (fullscreenView !== null &&
                       !printableArtboards.some(
-                        (input?: Dynamic): Dynamic =>
+                        (input: PrintableArtboard) =>
                           input.file === fullscreenView.file,
                       )),
                 },

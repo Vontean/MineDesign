@@ -11,7 +11,7 @@ import { isLoadingArtboardHtml } from "../../platform/design-document-adapter";
 import { canvasMetadataFile, getKvClient, projectFileKey } from "../../platform/file-content";
 import { errorMessage } from "../../platform/rate-limiter";
 import { createPreviewHandle } from "../../preview/evaluation";
-import type { Dynamic } from "../../runtime-types";
+import type { ExportLibraries } from "../../export/asset-resolver";
 import type { CanvasManifest } from "../manifest-history";
 
 interface ArtboardExportEntry {
@@ -21,7 +21,7 @@ interface ArtboardExportEntry {
 }
 
 interface CanvasHtmlExportOptions {
-  assets: Dynamic;
+  assets: ExportLibraries;
   doc: { content(): { files: Record<string, unknown> } };
   filePath: string;
   artboards: { current: Map<string, ArtboardExportEntry> };

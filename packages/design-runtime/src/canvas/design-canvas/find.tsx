@@ -6,70 +6,89 @@ import { McFindAttribute, isEditingInputTarget } from "../../editor/keyboard/fin
 import { canRevealFindMatch, designFileTextRuns, findRestoreCamera, runFindRevealAfterSettle } from "../../find/canvas-adapter";
 import { initializeDesignKeyboardBindings } from "../../application/document-root";
 import { isArtboardInViewport } from "../viewport-store";
+import type { ViewportScreen, ViewportStore } from "../viewport-store";
 import { recallCanvasView } from "../viewport-memory";
-import { type Dynamic } from "../../runtime-types";
+import type { CanvasView, Rectangle } from "../../contracts/geometry";
+import type { CanvasSelection } from "../../editor/selection/canvas-selection";
+import type { FindCameraGlide, FindCanvasEnvironment, FindCanvasManifest, FindNavigationOrigin } from "../../contracts/find";
 import { defaultCanvasCamera } from "./playback";
+
+type Ref<T> = { current: T };
+
+/** 作品文档：当前文件表与变更订阅。 */
+interface FindDocument {
+  content(): { files: Record<string, string> };
+  subscribe(listener: () => void): () => void;
+}
+
+/** 画板句柄里查找需要的预览帧与就绪状态。 */
+interface FindArtboardEntry {
+  isReady(): boolean;
+  isBlocked(): boolean;
+  previewFrameRef: { current: HTMLIFrameElement | null };
+}
 
 /** 页面或画板变化时计算（useMemo）：为查找栏提供画板文本、显示匹配项所需的平移与聚焦，以及关闭后恢复视口。 */
 interface FindCanvasDependencies {
-  readonly doc: Dynamic;
-  readonly camera: Dynamic;
-  readonly canvasRoot: Dynamic;
-  readonly viewport: Dynamic;
-  readonly frames: Dynamic;
-  readonly isTextEditing: Dynamic;
-  readonly playingFile: Dynamic;
-  readonly settle: Dynamic;
-  readonly restoringPage: Dynamic;
-  readonly openPage: Dynamic;
-  readonly fullscreenActive: Dynamic;
-  readonly fullscreenFile: Dynamic;
-  readonly expandArtboard: Dynamic;
-  readonly showArtboard: Dynamic;
-  readonly keepRunning: Dynamic;
-  readonly cameraMovement: Dynamic;
-  readonly navigationOrigin: Dynamic;
-  readonly manifest: Dynamic;
-  readonly page: Dynamic;
-  readonly phoneCanvas: Dynamic;
+  readonly doc: FindDocument;
+  readonly camera: ViewportStore;
+  readonly canvasRoot: Ref<HTMLElement | null>;
+  readonly viewport: () => ViewportScreen;
+  readonly frames: Ref<ReadonlyMap<string, FindArtboardEntry>>;
+  readonly isTextEditing: Ref<(() => boolean) | null>;
+  readonly playingFile: Ref<string | null>;
+  readonly settle: (callback: () => void) => void;
+  readonly restoringPage: Ref<boolean>;
+  readonly openPage: (page: string, target?: string) => void;
+  readonly fullscreenActive: Ref<boolean>;
+  readonly fullscreenFile: Ref<string | null>;
+  readonly expandArtboard: Ref<(file: string, view?: CanvasView) => void>;
+  readonly showArtboard: Ref<(file: string) => void>;
+  readonly keepRunning: (file: string | null) => void;
+  readonly cameraMovement: Ref<FindCameraGlide | null>;
+  readonly navigationOrigin: FindNavigationOrigin;
+  readonly manifest: Ref<FindCanvasManifest>;
+  readonly page: Ref<string>;
+  readonly phoneCanvas: boolean;
 }
 
-function buildFindCanvasAdapter(deps: FindCanvasDependencies) {
+function buildFindCanvasAdapter(deps: FindCanvasDependencies): FindCanvasEnvironment {
   return {
-    manifest: (): Dynamic => deps.manifest.current,
-    pageId: (): Dynamic => deps.page.current,
-    windowFile: (): Dynamic => deps.fullscreenFile.current,
-    showsTextMatchesOnCanvas: (): Dynamic => !deps.phoneCanvas,
-    scrollsItself: (file: string): Dynamic =>
+    manifest: (): FindCanvasManifest => deps.manifest.current,
+    pageId: (): string => deps.page.current,
+    windowFile: (): string | null => deps.fullscreenFile.current,
+    showsTextMatchesOnCanvas: (): boolean => !deps.phoneCanvas,
+    scrollsItself: (file: string): boolean =>
       file === deps.fullscreenFile.current || file === deps.playingFile.current,
-    frame: (file: string): Dynamic => {
-      let entry: Dynamic = deps.frames.current.get(file);
+    frame: (file: string): HTMLIFrameElement | null => {
+      let entry: FindArtboardEntry | undefined = deps.frames.current.get(file);
       return entry != null && entry.isReady() && !entry.isBlocked()
         ? entry.previewFrameRef.current
         : null;
     },
-    canvasRoot: (): Dynamic => deps.canvasRoot.current,
-    storedText: (file: string): Dynamic =>
+    canvasRoot: (): Element | null | undefined => deps.canvasRoot.current,
+    storedText: (file: string): string[] | null =>
       designFileTextRuns(file, deps.doc.content().files[file]),
     keepRunning: deps.keepRunning,
     showPage: (
-      pageId?: string,
-      target?: Dynamic,
-      revealContext?: Dynamic,
-    ): Dynamic => (
+      pageId: string,
+      target?: string,
+      revealContext?: AbortSignal,
+    ): boolean | Promise<boolean> | undefined => (
       initializeDesignKeyboardBindings(),
       runFindRevealAfterSettle(
         deps.isTextEditing.current?.() === true,
-        revealContext,
+        // 运行时保证：查找控制器查找时总带 AbortSignal。
+        revealContext as AbortSignal,
         deps.settle,
-        (): Dynamic => {
+        (): void => {
           deps.openPage(pageId, target);
           deps.restoringPage.current = false;
           deps.navigationOrigin.showedPage(pageId, deps.camera.get());
         },
       )
     ),
-    editorOn: (file: string): Dynamic => {
+    editorOn: (file: string): boolean => {
       try {
         return (
           deps.frames.current
@@ -83,11 +102,11 @@ function buildFindCanvasAdapter(deps: FindCanvasDependencies) {
       }
     },
     showInWindow: (
-      pageId?: string,
-      target?: Dynamic,
-      revealContext?: Dynamic,
-    ): Dynamic => {
-      let canReveal: Dynamic = canRevealFindMatch(
+      pageId: string,
+      target: string,
+      revealContext?: AbortSignal,
+    ): boolean | Promise<boolean> | undefined => {
+      let canReveal: boolean = canRevealFindMatch(
         pageId !== deps.page.current,
         deps.fullscreenActive.current,
         target === deps.fullscreenFile.current,
@@ -95,10 +114,11 @@ function buildFindCanvasAdapter(deps: FindCanvasDependencies) {
       canReveal && initializeDesignKeyboardBindings();
       return runFindRevealAfterSettle(
         canReveal && deps.isTextEditing.current?.() === true,
-        revealContext,
+        // 运行时保证：查找控制器查找时总带 AbortSignal。
+        revealContext as AbortSignal,
         deps.settle,
-        (): Dynamic => {
-          let isOtherPage: Dynamic = pageId !== deps.page.current;
+        (): void => {
+          let isOtherPage: boolean = pageId !== deps.page.current;
           if (
             !(
               isOtherPage &&
@@ -108,7 +128,7 @@ function buildFindCanvasAdapter(deps: FindCanvasDependencies) {
             )
           ) {
             if (!deps.fullscreenActive.current) {
-              let openPlan: Dynamic = deps.navigationOrigin.opensWindow(
+              let openPlan: "page" | "canvas" | "fit" = deps.navigationOrigin.opensWindow(
                 pageId,
                 isOtherPage,
                 deps.camera.get(),
@@ -130,10 +150,10 @@ function buildFindCanvasAdapter(deps: FindCanvasDependencies) {
         },
       );
     },
-    panTo: (targetRect?: Dynamic, isRestoring?: Dynamic): Dynamic =>
-      deps.camera.glide((currentCamera?: Dynamic): Dynamic => {
+    panTo: (targetRect: Rectangle, isRestoring?: boolean): void =>
+      deps.camera.glide((currentCamera: CanvasView): CanvasView => {
         deps.navigationOrigin.pansFrom(currentCamera, deps.cameraMovement.current);
-        let nextCamera: Dynamic = isArtboardInViewport(
+        let nextCamera: CanvasView = isArtboardInViewport(
             isRestoring === true
               ? {
                   ...currentCamera,
@@ -146,7 +166,7 @@ function buildFindCanvasAdapter(deps: FindCanvasDependencies) {
             targetRect,
             deps.viewport(),
           ),
-          commitCamera: Dynamic = (camera?: Dynamic): Dynamic => (
+          commitCamera: (camera: CanvasView) => CanvasView = (camera: CanvasView): CanvasView => (
             (deps.cameraMovement.current =
               isRestoring === true
                 ? null
@@ -156,16 +176,16 @@ function buildFindCanvasAdapter(deps: FindCanvasDependencies) {
                   }),
             camera
           ),
-          findBarRect: Dynamic = (document as Dynamic)
+          findBarRect: DOMRect | undefined = document
             .querySelector("[" + McFindAttribute + "]")
             ?.getBoundingClientRect(),
-          canvasRect: Dynamic = deps.canvasRoot.current?.getBoundingClientRect();
+          canvasRect: DOMRect | undefined = deps.canvasRoot.current?.getBoundingClientRect();
         if (!findBarRect || !canvasRect) return commitCamera(nextCamera);
-        let screenLeft: Dynamic =
+        let screenLeft: number =
             canvasRect.left + (targetRect.x - nextCamera.x) * nextCamera.scale,
-          screenTop: Dynamic =
+          screenTop: number =
             canvasRect.top + (targetRect.y - nextCamera.y) * nextCamera.scale,
-          isCoveredByFindBar: Dynamic =
+          isCoveredByFindBar: boolean =
             screenLeft < findBarRect.right &&
             screenLeft + targetRect.w * nextCamera.scale > findBarRect.left &&
             screenTop < findBarRect.bottom + 8 &&
@@ -181,10 +201,10 @@ function buildFindCanvasAdapter(deps: FindCanvasDependencies) {
             : nextCamera,
         );
       }),
-    toCanvas: (screenRect?: Dynamic): Dynamic => {
+    toCanvas: (screenRect: Rectangle): Rectangle => {
       deps.camera.halt();
-      let entry: Dynamic = deps.camera.get(),
-        canvasBounds: Dynamic = deps.canvasRoot.current?.getBoundingClientRect();
+      let entry: CanvasView = deps.camera.get(),
+        canvasBounds: DOMRect | undefined = deps.canvasRoot.current?.getBoundingClientRect();
       return {
         x: entry.x + (screenRect.x - (canvasBounds?.left ?? 0)) / entry.scale,
         y: entry.y + (screenRect.y - (canvasBounds?.top ?? 0)) / entry.scale,
@@ -195,42 +215,55 @@ function buildFindCanvasAdapter(deps: FindCanvasDependencies) {
   };
 }
 
+/** 图层键盘手势里查找需要的入口。 */
+interface FindSelectionGesture {
+  editBeganFromStop(): string | null;
+  readonly insideRef: Ref<string | null>;
+}
+
+/** 画板帧生命周期事件，交给查找路由记录。 */
+interface FindLifecycle {
+  booted: unknown;
+  seen: unknown;
+  gone: unknown;
+}
+
 interface CanvasFindOptions {
-  doc: Dynamic;
-  camera: Dynamic;
-  canvasRoot: Dynamic;
-  viewport: Dynamic;
-  frames: Dynamic;
-  manifest: Dynamic;
+  doc: FindDocument;
+  camera: ViewportStore;
+  canvasRoot: Ref<HTMLElement | null>;
+  viewport: () => ViewportScreen;
+  frames: Ref<ReadonlyMap<string, FindArtboardEntry>>;
+  manifest: Ref<FindCanvasManifest>;
   activePage: string;
-  page: Dynamic;
-  restoringPage: Dynamic;
-  openPage: Dynamic;
-  playingFile: Dynamic;
+  page: Ref<string>;
+  restoringPage: Ref<boolean>;
+  openPage: (page: string, target?: string) => void;
+  playingFile: Ref<string | null>;
   inlinePlayback: string | null;
-  fullscreenActive: Dynamic;
-  fullscreenFile: Dynamic;
+  fullscreenActive: Ref<boolean>;
+  fullscreenFile: Ref<string | null>;
   fullscreenViewFile: string | null;
-  expandArtboard: Dynamic;
-  showArtboard: Dynamic;
+  expandArtboard: Ref<(file: string, view?: CanvasView) => void>;
+  showArtboard: Ref<(file: string) => void>;
   phoneCanvas: boolean;
-  isTextEditing: Dynamic;
-  settle: Dynamic;
+  isTextEditing: Ref<(() => boolean) | null>;
+  settle: (callback: () => void) => void;
   enabled: boolean;
-  focusedFile: Dynamic;
-  isSteppingEnabled: Dynamic;
-  selection: Dynamic;
-  phoneView: Dynamic;
-  hostGesture: Dynamic;
-  activeDrag: Dynamic;
-  selectionGesture: Dynamic;
-  stopOf: Dynamic;
-  lifecycle: Dynamic;
+  focusedFile: Ref<string | null>;
+  isSteppingEnabled: Ref<boolean>;
+  selection: Ref<CanvasSelection>;
+  phoneView: Ref<unknown>;
+  hostGesture: Ref<boolean>;
+  activeDrag: Ref<unknown>;
+  selectionGesture: Ref<FindSelectionGesture | null>;
+  stopOf: (stop: string) => HTMLElement | null;
+  lifecycle: Ref<FindLifecycle>;
   mountedExportFiles: Set<string>;
-  canvasRevision: Dynamic;
-  selectionRevision: Dynamic;
-  modelRevision: Dynamic;
-  handleFramePick: Dynamic;
+  canvasRevision: number;
+  selectionRevision: number;
+  modelRevision: number;
+  handleFramePick: () => void;
 }
 
 export function useCanvasFind(options: CanvasFindOptions) {
@@ -279,7 +312,7 @@ export function useCanvasFind(options: CanvasFindOptions) {
     }
   }, []);
 
-  const subscribe = React.useCallback((changed: () => void) => doc.subscribe(changed), [doc]);
+  const subscribe: (changed: () => void) => () => void = React.useCallback((changed: () => void) => doc.subscribe(changed), [doc]);
   const keyRouting = useArtboardKeyRouting({
     host, enabled,
     onEnter: () => settle(() => {}),
