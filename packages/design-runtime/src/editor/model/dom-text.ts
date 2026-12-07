@@ -1,27 +1,27 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 
-const isDirectiveElement = (node?: Dynamic) =>
+// nodeType 为 ELEMENT_NODE 时是元素节点。
+const isDirectiveElement = (node: Node | null | undefined): boolean =>
   node?.nodeType === Node.ELEMENT_NODE &&
-  /^(sc-if|sc-for)$/i.test(node.tagName);
-const directiveParent = (node: Node): Dynamic => {
-  let parentNode: Dynamic = node.parentNode;
+// 上面的 nodeType 检查保证这是元素节点。
+  /^(sc-if|sc-for)$/i.test((node as Element).tagName);
+const directiveParent = (node: Node): Node | null => {
+  let parentNode: Node | null = node.parentNode;
   for (; isDirectiveElement(parentNode); )
-    parentNode = parentNode.parentNode;
+    // 循环条件已确认父节点存在。
+    parentNode = parentNode!.parentNode;
   return parentNode;
 };
 var ModelDomTextSubscribers: Set<string>;
 var ModelDomTextSplitValue: string[];
-var fontInheritanceProperties: Dynamic;
-var ModelDomTextH1H2H3Config: Dynamic;
+var fontInheritanceProperties: string[];
+var ModelDomTextH1H2H3Config: Record<string, string>;
 const ModelDomTextButtonInputPattern = /^(button|input|select|textarea)$/;
-var ModelDomTextRegistry: Dynamic;
+var ModelDomTextRegistry: Record<string, string>;
 function editorAssert(
-  condition?: Dynamic,
+  condition?: unknown,
   message?: string,
-  ...details: Dynamic[]
+  ...details: unknown[]
 ) {
   condition || console.error(`[dc-editor] ${message}`, ...details);
 }
@@ -35,28 +35,31 @@ function hasOnlyDirectText(element: Element) {
   }
   return hasText;
 }
-function elementTextPreview(element?: Element, maxLength = 40) {
+function elementTextPreview(element: Element, maxLength = 40) {
   let text = "",
-    collectPreview: Dynamic = (parent?: Dynamic) => {
-      for (let childNode of parent.childNodes as Dynamic) {
+    collectPreview = (parent: Element): void => {
+      // 下面的分支已确认 node 是元素节点。
+      for (let childNode of parent.childNodes) {
         if (text.length >= maxLength) return;
         if (childNode.nodeType === Node.TEXT_NODE) {
-          let trimmedText: Dynamic = (childNode.nodeValue ?? "").trim();
+          let trimmedText = (childNode.nodeValue ?? "").trim();
           trimmedText && (text += (text ? " " : "") + trimmedText);
         } else
           childNode.nodeType === Node.ELEMENT_NODE &&
-            !/^(style|script|template|sc-helmet)$/i.test(childNode.tagName) &&
-            collectPreview(childNode);
+// 上面的 nodeType 检查保证这是元素节点。
+            !/^(style|script|template|sc-helmet)$/i.test((childNode as Element).tagName) &&
+// 上面的 nodeType 检查保证这是元素节点。
+            collectPreview(childNode as Element);
       }
     };
   collectPreview(element);
   return text;
 }
 function siblingsSeparatedOnlyByWhitespace(
-  startNode?: Dynamic,
-  endNode?: Dynamic,
+  startNode: Node,
+  endNode: Node | null,
 ) {
-  let nextSibling: Dynamic = startNode.nextSibling;
+  let nextSibling: Node | null = startNode.nextSibling;
   for (; nextSibling && nextSibling !== endNode; ) {
     if (
       nextSibling.nodeType !== Node.TEXT_NODE ||
@@ -67,23 +70,28 @@ function siblingsSeparatedOnlyByWhitespace(
   }
   return nextSibling === endNode;
 }
-function nextDirectiveSibling(node: Node): Dynamic {
-  let cursor: Dynamic = node;
+function nextDirectiveSibling(node: Node): Node | null {
+  let cursor: Node = node;
   for (;;) {
+    // 循环条件已确认父节点存在且是指令元素。
     for (; !cursor.nextSibling && isDirectiveElement(cursor.parentNode); )
-      cursor = cursor.parentNode;
-    let nextSibling: Dynamic = cursor.nextSibling;
-    for (; isDirectiveElement(nextSibling) && nextSibling.firstChild; )
-      nextSibling = nextSibling.firstChild;
+// 保持原实现：上面的检查/调用约定保证非空，缺失时与原来一样抛错。
+      cursor = cursor.parentNode!;
+    let nextSibling = cursor.nextSibling;
+    // 指令元素已确认是元素节点。
+    for (; isDirectiveElement(nextSibling) && (nextSibling as Element).firstChild; )
+// 上面的 nodeType 检查保证这是元素节点。
+      nextSibling = (nextSibling as Element).firstChild;
     if (!isDirectiveElement(nextSibling)) return nextSibling;
-    cursor = nextSibling;
+    // 上面刚确认它是指令元素，节点非空。
+    cursor = nextSibling!;
   }
 }
 function directiveSiblingsAdjacent(
-  startNode?: Dynamic,
-  endNode?: Dynamic,
+  startNode: Node,
+  endNode: Node | null,
 ) {
-  let cursor: Dynamic = nextDirectiveSibling(startNode);
+  let cursor = nextDirectiveSibling(startNode);
   for (; cursor && cursor !== endNode; ) {
     if (
       cursor.nodeType !== Node.TEXT_NODE ||

@@ -1,7 +1,4 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { parseComponentImport } from "../components/imports";
 import { componentTextOptions } from "../components/text-edits";
 import { getStyleProperty, normalizeCssProperty, parseStyleDeclarations, serializeStyleDeclarations } from "../css/declarations";
@@ -15,25 +12,44 @@ import { containsTemplateText, directiveParent, directiveSiblingsAdjacent, edito
 import { detectContainerLayout, isImportedIcon, labelToElementKind, readableTagName, slideElementLabel, tagIcon } from "./labels";
 import { regenerateArrowHeadIds } from "../svg/arrows";
 import { buildGoogleFontsUrl } from "../../fonts/font-catalog";
+import type {
+  DeckStage,
+  EditorModelOptions,
+  HelmetAsset,
+  HelmetAssets,
+  ImportTextEntry,
+  ImportTextTarget,
+  InheritedTextStyle,
+  OutlineEntry,
+  PageFill,
+  PageSheets,
+  PageTextCache,
+  SlideAnchor,
+  StyleDeclaration,
+  StyleDeclarationWithSource,
+  TextEditEntry,
+  UtilityRule,
+} from "../../contracts/editor-model";
+import type { ComponentImport, ImportAttributes } from "../components/imports";
 
-const ModelDcEditorModelStyleScriptPattern: Dynamic = /^(style|script|template|title|noscript|textarea|helmet|sc-helmet|sc-raw-script|sc-raw-style)$/i;
-const ModelDcEditorModelAbbrCitePattern: Dynamic = /^(a|abbr|b|bdi|bdo|cite|code|em|font|i|kbd|label|mark|q|s|samp|small|span|strong|sub|sup|time|u|var)$/i;
-const DcEditorModel: Dynamic = class ModelClass {
-  tpl: Dynamic;
-  byTid: Dynamic = new Map();
-  classRuleCache: Dynamic = null;
-  pageTextCache: Dynamic;
-  serialized: Dynamic = null;
-  edits: Dynamic = null;
-  raw: Dynamic;
-  constructor(template: Dynamic, modelOptions: Dynamic) {
+const ModelDcEditorModelStyleScriptPattern = /^(style|script|template|title|noscript|textarea|helmet|sc-helmet|sc-raw-script|sc-raw-style)$/i;
+const ModelDcEditorModelAbbrCitePattern = /^(a|abbr|b|bdi|bdo|cite|code|em|font|i|kbd|label|mark|q|s|samp|small|span|strong|sub|sup|time|u|var)$/i;
+const DcEditorModel = class ModelClass {
+  tpl: HTMLTemplateElement;
+  byTid: Map<number, Element> = new Map();
+  classRuleCache: UtilityRule[] | null = null;
+  pageTextCache: PageTextCache | null | undefined;
+  serialized: string | null = null;
+  edits: MutationObserver | null = null;
+  raw: boolean;
+  constructor(template: string, modelOptions?: EditorModelOptions) {
     this.raw = modelOptions?.raw ?? false;
-    this.tpl = (document as Dynamic).createElement("template");
+    this.tpl = document.createElement("template");
     this.tpl.innerHTML = this.raw
       ? template
       : toParserHtml(template);
     typeof MutationObserver !== "undefined" &&
-      ((this.edits = new MutationObserver((): Dynamic => {
+      ((this.edits = new MutationObserver((): void => {
         this.serialized = null;
       })),
       this.edits.observe(this.tpl.content, {
@@ -43,37 +59,38 @@ const DcEditorModel: Dynamic = class ModelClass {
         characterData: true,
       }));
     this.restamp();
-    for (let element of this.byTid.values() as Dynamic)
+    for (let element of this.byTid.values())
       isImportedIcon(element) &&
         !element.hasAttribute("data-uneditable") &&
         element.setAttribute("data-uneditable", "");
   }
-  rebuild(template: Dynamic): Dynamic {
+  rebuild(template: string): ModelClass {
     return new ModelClass(template, {
       raw: this.raw,
     });
   }
-  rootText(): Dynamic {
+  rootText(): string {
     return [...this.tpl.content.childNodes]
       .map(
-        (node: Node): Dynamic =>
+        (node: Node): string =>
           node.nodeType === 3 ? (node.nodeValue ?? "") : "",
       )
       .join("");
   }
-  textRuns(): Dynamic {
-    let runs: Dynamic = [],
-      text: Dynamic = "",
-      flushText: Dynamic = (): Dynamic => {
+  textRuns(): string[] {
+    let runs: string[] = [],
+      text = "",
+      flushText = (): void => {
         text.trim() !== "" && runs.push(text);
         text = "";
       },
-      collectText: Dynamic = (parent?: Dynamic): Dynamic => {
-        for (let child of parent.childNodes as Dynamic) {
+      collectText = (parent: Node): void => {
+        for (let child of parent.childNodes) {
           child.nodeType === Node.TEXT_NODE &&
             (text += child.nodeValue ?? "");
           if (child.nodeType !== Node.ELEMENT_NODE) continue;
-          let childElement: Dynamic = child;
+          // 上面的分支已确认这是元素节点。
+          let childElement = child as Element;
           ModelDcEditorModelStyleScriptPattern.test(childElement.tagName) ||
             childElement.hasAttribute("hidden") ||
             (ModelDcEditorModelAbbrCitePattern.test(childElement.tagName)
@@ -85,116 +102,118 @@ const DcEditorModel: Dynamic = class ModelClass {
     flushText();
     return runs;
   }
-  element(tid: number): Dynamic {
+  element(tid: number): Element | null {
     return this.byTid.get(tid) ?? null;
   }
-  elementsByAttr(attributeName: Dynamic, attributeValue: Dynamic): Dynamic {
-    let matches: Dynamic = [];
-    for (let candidate of this.byTid.values() as Dynamic)
+  elementsByAttr(attributeName: string, attributeValue: string): Element[] {
+    let matches: Element[] = [];
+    for (let candidate of this.byTid.values())
       candidate.getAttribute(attributeName) === attributeValue && matches.push(candidate);
     return matches;
   }
-  isUneditable(tid: number): Dynamic {
-    let element: Dynamic = this.element(tid);
+  isUneditable(tid: number): boolean {
+    let element = this.element(tid);
     return element
       ? element.hasAttribute("data-uneditable") ||
           element.tagName.toLowerCase() === "deck-stage"
       : false;
   }
-  targetParentLocked(tid: number, position: Dynamic): Dynamic {
+  targetParentLocked(tid: number | null, position: string): boolean {
     if (tid == null) return false;
-    let element: Dynamic = this.element(tid);
+    let element = this.element(tid);
     if (!element) return false;
-    let targetParent: Dynamic =
+    let targetParent: Element | null =
       position === "into" ? element : element.parentElement;
     return targetParent
       ? targetParent.tagName.toLowerCase() === "deck-stage" ||
           targetParent.hasAttribute("data-uneditable")
       : false;
   }
-  isLoopDriven(tid: number): Dynamic {
-    let current: Dynamic = this.element(tid);
+  isLoopDriven(tid: number): boolean {
+    let current: Element | null = this.element(tid);
     for (; current; ) {
       if (current.tagName.toLowerCase() === "sc-for") return true;
       current = current.parentElement;
     }
     return false;
   }
-  elementCount(): Dynamic {
+  elementCount(): number {
     return this.byTid.size;
   }
-  sameSkeleton(other: Dynamic): Dynamic {
+  sameSkeleton(other: ModelClass): boolean {
     if (this.byTid.size !== other.elementCount()) return false;
-    for (let [tid, element] of this.byTid as Dynamic)
+    for (let [tid, element] of this.byTid)
       if (other.element(tid)?.tagName !== element.tagName) return false;
     return true;
   }
-  survivesReparse(): Dynamic {
-    let html: Dynamic = this.serialize();
+  survivesReparse(): boolean {
+    let html = this.serialize();
     return this.rebuild(html).serialize() === html;
   }
-  serialize(): Dynamic {
+  serialize(): string {
     if (
       this.edits !== null &&
       this.edits.takeRecords().length === 0 &&
       this.serialized !== null
     )
       return this.serialized;
-    let templateClone: Dynamic = this.tpl.cloneNode(true);
+    // cloneNode(true) 复制模板时保持 HTMLTemplateElement 的 content 结构。
+    let templateClone = this.tpl.cloneNode(true) as HTMLTemplateElement;
     for (let templateNode of templateClone.content.querySelectorAll(
       `[${DcTplAttribute}]`,
-    ) as Dynamic)
+    ))
       templateNode.removeAttribute(DcTplAttribute);
-    let html: Dynamic = fromParserHtml(templateClone.innerHTML);
+    let html: string = fromParserHtml(templateClone.innerHTML);
     this.edits !== null && (this.serialized = html);
     return html;
   }
-  snapshot(): Dynamic {
-    let skippedTags: Dynamic = new Set(["SCRIPT", "STYLE", "NOSCRIPT"]),
-      lines: Dynamic = [],
-      appendElement: Dynamic = (element?: Dynamic, depth?: Dynamic): Dynamic => {
-        let indent: Dynamic = "  ".repeat(depth),
-          tagName: Dynamic = this.raw
+  snapshot(): string {
+    let skippedTags = new Set(["SCRIPT", "STYLE", "NOSCRIPT"]),
+      lines: string[] = [],
+      appendElement = (element: Element, depth: number): void => {
+        let indent = "  ".repeat(depth),
+          tagName: string = this.raw
             ? element.tagName.toLowerCase()
             : readableTagName(element.tagName.toLowerCase()),
-          openTag: Dynamic = `${indent}<${tagName}`;
-        for (let attribute of element.attributes as Dynamic)
+          openTag = `${indent}<${tagName}`;
+        for (let attribute of element.attributes)
           attribute.name !== DcTplAttribute &&
             (openTag += ` ${attribute.name}="${attribute.value.replace(/"/g, "&quot;").replace(/\n/g, " ")}"`);
         lines.push(`${openTag}>`);
         if (skippedTags.has(element.tagName)) lines.push(`${indent}  \u2026`);
         else {
-          let isPreformatted: Dynamic = element.closest("pre, textarea") != null;
-          for (let childNode of element.childNodes as Dynamic)
+          let isPreformatted = element.closest("pre, textarea") != null;
+          for (let childNode of element.childNodes)
             if (childNode.nodeType === Node.ELEMENT_NODE)
-              appendElement(childNode, depth + 1);
+              // 分支已确认这是元素节点。
+              appendElement(childNode as Element, depth + 1);
             else if (childNode.nodeType === Node.TEXT_NODE) {
-              let text: Dynamic = childNode.nodeValue ?? "";
+              let text = childNode.nodeValue ?? "";
               if (isPreformatted)
                 for (let line of text.split(`
-`) as Dynamic)
+`))
                   lines.push(`${indent}  ${line}`);
               else {
-                let collapsedText: Dynamic = text.replace(/\s+/g, " ").trim();
+                let collapsedText = text.replace(/\s+/g, " ").trim();
                 collapsedText && lines.push(`${indent}  ${collapsedText}`);
               }
             }
         }
         lines.push(`${indent}</${tagName}>`);
       };
-    for (let rootChild of this.tpl.content.children as Dynamic)
+    for (let rootChild of this.tpl.content.children)
       appendElement(rootChild, 0);
     return lines.join(`
 `);
   }
   setStyleProperty(
     tid: number,
-    property: Dynamic,
-    propertyValue: Dynamic,
-  ): Dynamic {
-    let element: Dynamic = this.element(tid);
+    property: string,
+    propertyValue: string | null | undefined,
+  ): boolean {
+    let element = this.element(tid);
     if (!element) return false;
-    let nextStyle: Dynamic = setStyleProperty(
+    let nextStyle: string = setStyleProperty(
       expandShorthandForProperty(
         element.getAttribute("style"),
         property,
@@ -208,8 +227,8 @@ const DcEditorModel: Dynamic = class ModelClass {
       : element.setAttribute("style", nextStyle);
     return true;
   }
-  setInlineStyleAttr(tid: number, style: Dynamic): Dynamic {
-    let element: Dynamic = this.element(tid);
+  setInlineStyleAttr(tid: number, style: string): boolean {
+    let element = this.element(tid);
     return element
       ? (style === ""
           ? element.removeAttribute("style")
@@ -217,8 +236,8 @@ const DcEditorModel: Dynamic = class ModelClass {
         true)
       : false;
   }
-  setText(tid: number, text: string): Dynamic {
-    let element: Dynamic = this.element(tid);
+  setText(tid: number, text: string): boolean {
+    let element = this.element(tid);
     return !element ||
       (element.tagName !== "TEXTAREA" &&
         !hasOnlyDirectText(element))
@@ -230,15 +249,15 @@ const DcEditorModel: Dynamic = class ModelClass {
   setAttribute(
     tid: number,
     name: string,
-    attributeValue: Dynamic,
-  ): Dynamic {
-    let element: Dynamic = this.element(tid);
+    attributeValue: string | null | undefined,
+  ): boolean {
+    let element = this.element(tid);
     if (!element) return false;
-    let attributeName: Dynamic = /[A-Z]/.test(name)
+    let attributeName = /[A-Z]/.test(name)
       ? ScCamelValue +
         name.replace(
           /[A-Z]/g,
-          (char?: Dynamic): Dynamic => "-" + char.toLowerCase(),
+          (char: string): string => "-" + char.toLowerCase(),
         )
       : name;
     attributeValue == null || attributeValue === ""
@@ -246,50 +265,52 @@ const DcEditorModel: Dynamic = class ModelClass {
       : element.setAttribute(attributeName, attributeValue);
     return true;
   }
-  pageFillStageTid(): Dynamic {
-    let firstTid: Dynamic = this.childTids(null).find(
-        (tid: number): Dynamic =>
+  pageFillStageTid(): number | null {
+    let firstTid = this.childTids(null).find(
+        (tid: number): boolean =>
           !/^(helmet|sc-helmet|script|style|template)$/i.test(
             this.tagName(tid) ?? "",
           ),
       ),
-      stage: Dynamic = firstTid == null ? null : this.element(firstTid);
+      stage = firstTid == null ? null : this.element(firstTid);
     if (
       !stage ||
       stage.tagName.toLowerCase() !== "section" ||
       !(stage.getAttribute("class") ?? "").split(/\s+/).includes("stage")
     )
       return null;
-    let readStageStyle: Dynamic = (property?: Dynamic): Dynamic =>
+    let readStageStyle = (property: string): string =>
       getStyleProperty(
         stage.getAttribute("style"),
         property,
       ).replace(/\s/g, "");
+    // stage 非空意味着 firstTid 已定义。
     return readStageStyle("width") === "100%" &&
       readStageStyle("height") === "100vh" &&
       (readStageStyle("background") || readStageStyle("background-color"))
-      ? firstTid
+// stage 非空意味着 firstTid 已定义。
+      ? firstTid!
       : null;
   }
-  pageSheets(): Dynamic {
-    let styles: Dynamic = [
+  pageSheets(): PageSheets {
+    let styles: Element[] = [
       ...this.tpl.content.querySelectorAll("sc-helmet style"),
     ];
     return {
       styles: styles,
       css: styles
-        .map((style?: Dynamic): Dynamic => style.textContent ?? "")
+        .map((style: Element): string => style.textContent ?? "")
         .join(HtmlAuthoringCss),
     };
   }
-  pageFill(): Dynamic {
-    let stageTid: Dynamic = this.pageFillStageTid(),
-      { css: css }: Dynamic = this.pageSheets(),
-      readBackground: Dynamic = (selector?: Dynamic, property?: Dynamic): Dynamic =>
+  pageFill(): PageFill {
+    let stageTid = this.pageFillStageTid(),
+      { css: css } = this.pageSheets(),
+      readBackground = (selector: string, property: string): string =>
         stageTid != null
           ? this.inlineStyleValue(stageTid, property)
           : getCssRuleProperty(css, selector, property),
-      fill: Dynamic = {
+      fill: PageFill = {
         background: readBackground("body", "background"),
         backgroundColor: readBackground("body", "background-color"),
         vars: {},
@@ -304,47 +325,47 @@ const DcEditorModel: Dynamic = class ModelClass {
     for (let colorValue of [
       fill.background,
       fill.backgroundColor,
-    ] as Dynamic) {
-      let resolvedColor: Dynamic =
+    ]) {
+      let resolvedColor: string =
         colorValue && resolveCssVariable(css, "body", colorValue);
       resolvedColor && (fill.vars[colorValue] = resolvedColor);
     }
     return fill;
   }
-  setPageFill(declarations: Dynamic): Dynamic {
-    let stageTid: Dynamic = this.pageFillStageTid();
+  setPageFill(declarations: StyleDeclaration[]): boolean {
+    let stageTid = this.pageFillStageTid();
     if (stageTid != null) {
-      let hasChanged: Dynamic = false;
-      for (let declaration of declarations as Dynamic)
+      let hasChanged = false;
+      for (let declaration of declarations)
         this.inlineStyleValue(stageTid, declaration.prop) !==
           (declaration.value ?? "") &&
           this.setStyleProperty(stageTid, declaration.prop, declaration.value) &&
           (hasChanged = true);
       return hasChanged;
     }
-    let backgroundProps: Dynamic = ["background", "background-color"],
-      { styles: styleElements, css: css }: Dynamic = this.pageSheets();
+    let backgroundProps = ["background", "background-color"],
+      { styles: styleElements, css: css } = this.pageSheets();
     if (
       styleElements.some(
-        (style?: Dynamic): Dynamic =>
+        (style: Element): unknown =>
           stripCssNestedContent(style.textContent ?? ""),
       )
     )
       return false;
-    let updatedCss: Dynamic =
+    let updatedCss: string =
       backgroundProps.every(
-        (property?: Dynamic): Dynamic =>
+        (property: string): boolean =>
           !getCssRuleProperty(css, "body", property),
       ) &&
       backgroundProps.some(
-        (property?: Dynamic): Dynamic =>
+        (property: string): boolean =>
           getCssRuleProperty(css, "html", property),
       )
         ? updateCssRuleProperties(
             css,
             "html",
             backgroundProps.map(
-              (property?: Dynamic): Dynamic => ({
+              (property: string): { prop: string; value: null } => ({
                 prop: property,
                 value: null,
               }),
@@ -359,43 +380,43 @@ const DcEditorModel: Dynamic = class ModelClass {
       declarations,
       backgroundProps,
     );
-    let cssParts: Dynamic = updatedCss.split(HtmlAuthoringCss);
+    let cssParts = updatedCss.split(HtmlAuthoringCss);
     if (updatedCss === css || cssParts.length !== Math.max(1, styleElements.length))
       return false;
     if (styleElements.length === 0) {
-      let helmet: Dynamic = (document as Dynamic).createElement(
+      let helmet = document.createElement(
           "sc-helmet",
         ),
-        styleElement: Dynamic = (document as Dynamic).createElement("style");
+        styleElement = document.createElement("style");
       styleElement.textContent = cssParts[0];
       helmet.appendChild(styleElement);
       this.tpl.content.appendChild(helmet);
     } else
-      cssParts.forEach((partCss?: Dynamic, index?: Dynamic): Dynamic => {
+      cssParts.forEach((partCss: string, index: number): void => {
         styleElements[index].textContent !== partCss &&
           (styleElements[index].textContent = partCss);
       });
     this.classRuleCache = null;
     return true;
   }
-  trailingHelmet(): Dynamic {
-    let lastElementChild: Dynamic = this.tpl.content.lastElementChild;
+  trailingHelmet(): Element | null {
+    let lastElementChild = this.tpl.content.lastElementChild;
     return lastElementChild &&
       lastElementChild.tagName.toLowerCase() === "sc-helmet" &&
       lastElementChild !== this.tpl.content.firstElementChild
       ? lastElementChild
       : null;
   }
-  ensureWebfontLink(fontFamily: Dynamic): Dynamic {
-    let fontUrl: Dynamic = buildGoogleFontsUrl(fontFamily),
-      familyParam: Dynamic = fontFamily.trim().replace(/\s+/g, "+"),
-      familyPattern: Dynamic = new RegExp(
+  ensureWebfontLink(fontFamily: string): boolean {
+    let fontUrl: string = buildGoogleFontsUrl(fontFamily),
+      familyParam = fontFamily.trim().replace(/\s+/g, "+"),
+      familyPattern = new RegExp(
         "[?&]family=" + familyParam.replace(/\+/g, "\\+") + "(?:[:&]|$)",
         "i",
       );
     for (let linkElement of this.tpl.content.querySelectorAll(
       'link[rel="stylesheet"]',
-    ) as Dynamic)
+    ))
       if (
         familyPattern.test(
           (linkElement.getAttribute("href") ?? "").replace(/%20/gi, "+"),
@@ -405,26 +426,26 @@ const DcEditorModel: Dynamic = class ModelClass {
     this.appendHelmetLink(fontUrl);
     return true;
   }
-  appendHelmetLink(href: Dynamic): Dynamic {
-    let helmet: Dynamic = this.trailingHelmet();
+  appendHelmetLink(href: string): void {
+    let helmet: Element | null = this.trailingHelmet();
     helmet ||
-      ((helmet = (document as Dynamic).createElement("sc-helmet")),
+      ((helmet = document.createElement("sc-helmet")),
       this.tpl.content.appendChild(helmet));
-    let linkElement: Dynamic = (document as Dynamic).createElement("link");
+    let linkElement = document.createElement("link");
     linkElement.setAttribute("rel", "stylesheet");
     linkElement.setAttribute("href", href);
     helmet.appendChild(linkElement);
   }
-  helmetAssets(): Dynamic {
-    let content: Dynamic = this.tpl.content,
-      helmets: Dynamic = [...content.children].filter(
-        (element: Element): Dynamic =>
+  helmetAssets(): HelmetAssets {
+    let content = this.tpl.content,
+      helmets: Element[] = [...content.children].filter(
+        (element: Element): boolean =>
           element.tagName.toLowerCase() === "sc-helmet",
       ),
-      assets: Dynamic = [],
-      hasOtherContent: Dynamic =
+      assets: HelmetAsset[] = [],
+      hasOtherContent =
         content.querySelectorAll("sc-helmet").length !== helmets.length,
-      allowedLinkAttributes: Dynamic = new Set([
+      allowedLinkAttributes = new Set([
         "rel",
         "href",
         "crossorigin",
@@ -432,16 +453,16 @@ const DcEditorModel: Dynamic = class ModelClass {
         DcTplAttribute,
       ]);
     for (let helmetChild of helmets.flatMap(
-      (helmet?: Dynamic): Dynamic => [...helmet.children],
-    ) as Dynamic) {
-      let tagName: Dynamic = helmetChild.tagName.toLowerCase(),
-        relValues: Dynamic = (helmetChild.getAttribute("rel") ?? "")
+      (helmet: Element): Element[] => [...helmet.children],
+    )) {
+      let tagName = helmetChild.tagName.toLowerCase(),
+        relValues = (helmetChild.getAttribute("rel") ?? "")
           .toLowerCase()
           .split(/\s+/);
       if (tagName === "style") {
-        let cssText: Dynamic = helmetChild.textContent ?? "";
+        let cssText = helmetChild.textContent ?? "";
         [...helmetChild.attributes].some(
-          (attribute?: Dynamic): Dynamic =>
+          (attribute: Attr): boolean =>
             attribute.name !== DcTplAttribute,
         ) || !stripLeadingCssAtRules(cssText)
           ? (hasOtherContent = true)
@@ -450,11 +471,11 @@ const DcEditorModel: Dynamic = class ModelClass {
               css: cssText,
             });
       } else if (tagName === "link" && relValues.includes("stylesheet")) {
-        let href: Dynamic = helmetChild.getAttribute("href") ?? "";
+        let href = helmetChild.getAttribute("href") ?? "";
         href === "" ||
         relValues.length !== 1 ||
         [...helmetChild.attributes].some(
-          (attribute?: Dynamic): Dynamic => !allowedLinkAttributes.has(attribute.name),
+          (attribute: Attr): boolean => !allowedLinkAttributes.has(attribute.name),
         )
           ? (hasOtherContent = true)
           : assets.push({
@@ -463,90 +484,90 @@ const DcEditorModel: Dynamic = class ModelClass {
       } else
         (tagName === "link"
           ? !relValues.every(
-              (relValue?: Dynamic): Dynamic =>
+              (relValue: string): boolean =>
                 /^(preconnect|dns-prefetch|icon|)$/.test(relValue),
             )
           : tagName !== "title" && tagName !== "meta") && (hasOtherContent = true);
     }
     for (let strayElement of content.querySelectorAll(
       'style, script, link[rel~="stylesheet" i]',
-    ) as Dynamic)
+    ))
       strayElement.closest("sc-helmet") || (hasOtherContent = true);
     return {
       assets: assets,
       atomics: helmets.some(
-        (helmet?: Dynamic): Dynamic => helmet.hasAttribute("data-dc-atomics"),
+        (helmet: Element): boolean => helmet.hasAttribute("data-dc-atomics"),
       ),
       other: hasOtherContent,
     };
   }
-  carryHelmet(assets: Dynamic): Dynamic {
-    let hasOnlyTemplateAttribute: Dynamic = (element: Element): Dynamic =>
+  carryHelmet(assets: HelmetAsset[]): boolean {
+    let hasOnlyTemplateAttribute = (element: Element): boolean =>
         [...element.attributes].every(
-          (attribute?: Dynamic): Dynamic =>
+          (attribute: Attr): boolean =>
             attribute.name === DcTplAttribute,
         ),
-      existingCss: Dynamic = new Set(
+      existingCss = new Set(
         this.pageSheets()
           .styles.filter(hasOnlyTemplateAttribute)
           .map(
-            (style?: Dynamic): Dynamic =>
+            (style: Element): string =>
               (style.textContent ?? "").trim(),
           ),
       ),
-      existingLinks: Dynamic = new Set(
+      existingLinks = new Set(
         [
           ...this.tpl.content.querySelectorAll('link[rel~="stylesheet" i]'),
-        ].map((element: Element): Dynamic => element.getAttribute("href")),
+        ].map((element: Element): string | null => element.getAttribute("href")),
       ),
-      newAssets: Dynamic = [];
-    for (let asset of assets as Dynamic) {
-      let assetKey: Dynamic =
+      newAssets: HelmetAsset[] = [];
+    for (let asset of assets) {
+      let assetKey: string =
           "css" in asset ? asset.css.trim() : asset.link,
-        knownKeys: Dynamic = "css" in asset ? existingCss : existingLinks;
+        knownKeys: Set<string | null> = "css" in asset ? existingCss : existingLinks;
       assetKey === "" ||
         knownKeys.has(assetKey) ||
         (knownKeys.add(assetKey), newAssets.push(asset));
     }
-    if (!newAssets.some((asset?: Dynamic): Dynamic => "css" in asset)) {
-      for (let asset of newAssets as Dynamic)
+    if (!newAssets.some((asset: HelmetAsset): boolean => "css" in asset)) {
+      for (let asset of newAssets)
         "link" in asset && this.appendHelmetLink(asset.link);
       return true;
     }
-    let helmets: Dynamic = [...this.tpl.content.children].filter(
-        (helmet?: Dynamic): Dynamic =>
+    let helmets: Element[] = [...this.tpl.content.children].filter(
+        (helmet: Element): boolean =>
           helmet.tagName.toLowerCase() === "sc-helmet",
       ),
-      contentIndexes: Dynamic = (helmet?: Dynamic): Dynamic =>
+      contentIndexes = (helmet: Element): number[] =>
         [...helmet.children].flatMap(
-          (child?: Dynamic, index?: Dynamic): Dynamic =>
+          (child: Element, index: number): number[] =>
             /^(link|meta|script)$/i.test(child.tagName) ? [] : [index],
         ),
-      allHelmets: Dynamic = [...this.tpl.content.querySelectorAll("sc-helmet")],
-      canHostCss: Dynamic = (candidateHelmet?: Dynamic, childCount?: Dynamic): Dynamic =>
+      allHelmets: Element[] = [...this.tpl.content.querySelectorAll("sc-helmet")],
+      canHostCss = (candidateHelmet: Element | null, childCount: number): boolean =>
         newAssets.every(
-          (asset?: Dynamic, offset?: Dynamic): Dynamic =>
+          (asset: HelmetAsset, offset: number): boolean =>
             "link" in asset ||
             !allHelmets.some(
-              (otherHelmet?: Dynamic): Dynamic =>
+              (otherHelmet: Element): boolean =>
                 otherHelmet !== candidateHelmet &&
                 contentIndexes(otherHelmet).includes(childCount + offset),
             ),
         ),
-      trailing: Dynamic = this.trailingHelmet(),
-      targetHelmet: Dynamic =
+      trailing = this.trailingHelmet(),
+      targetHelmet: Element | null =
         helmets.find(
-          (helmet?: Dynamic): Dynamic =>
+          (helmet: Element): boolean =>
             (helmet !== trailing || contentIndexes(helmet).length > 0) &&
             canHostCss(helmet, helmet.children.length),
         ) ?? null;
     if (!targetHelmet) {
       if (!canHostCss(null, 0)) return false;
-      targetHelmet = (document as Dynamic).createElement("sc-helmet");
+      targetHelmet = document.createElement("sc-helmet");
       this.tpl.content.insertBefore(targetHelmet, this.tpl.content.firstChild);
     }
-    for (let asset of newAssets as Dynamic) {
-      let node: Dynamic = (document as Dynamic).createElement(
+    for (let asset of newAssets) {
+      let node: Element = document.createElement(
         "css" in asset ? "style" : "link",
       );
       "css" in asset
@@ -558,23 +579,23 @@ const DcEditorModel: Dynamic = class ModelClass {
     this.classRuleCache = null;
     return true;
   }
-  ensureHelmetAtomics(): Dynamic {
+  ensureHelmetAtomics(): boolean {
     if (this.tpl.content.querySelector("sc-helmet[data-dc-atomics]"))
       return false;
-    let helmet: Dynamic =
+    let helmet: Element | null =
       [...this.tpl.content.children].find(
-        (element: Element): Dynamic =>
+        (element: Element): boolean =>
           element.tagName.toLowerCase() === "sc-helmet",
       ) ?? null;
     helmet ||
-      ((helmet = (document as Dynamic).createElement("sc-helmet")),
+      ((helmet = document.createElement("sc-helmet")),
       this.tpl.content.insertBefore(helmet, this.tpl.content.firstChild));
     helmet.setAttribute("data-dc-atomics", "");
     return true;
   }
-  findDeckStage(targetTid: Dynamic): Dynamic {
-    let isDeckStage: Dynamic = (element: Element): Dynamic => {
-        let tagName: Dynamic = element.tagName.toLowerCase();
+  findDeckStage(targetTid?: number): DeckStage | null {
+    let isDeckStage = (element: Element): boolean => {
+        let tagName = element.tagName.toLowerCase();
         return (
           (tagName === "x-import" &&
             element.getAttribute("component-from-global-scope") ===
@@ -582,43 +603,43 @@ const DcEditorModel: Dynamic = class ModelClass {
           tagName === "deck-stage"
         );
       },
-      isSlideTag: Dynamic = (tagName?: Dynamic): Dynamic =>
+      isSlideTag = (tagName: string): boolean =>
         tagName !== "template" &&
         tagName !== "script" &&
         tagName !== "style" &&
         tagName !== "sc-helmet",
-      describeDeckStage: Dynamic = (
-        mountTid?: Dynamic,
-        mountElement?: Dynamic,
-      ): Dynamic => ({
+      describeDeckStage = (
+        mountTid: number,
+        mountElement: Element,
+      ): DeckStage => ({
         mountTid: mountTid,
         slideEls: [...mountElement.children].filter(
-          (child?: Dynamic): Dynamic =>
+          (child: Element): boolean =>
             isSlideTag(child.tagName.toLowerCase()),
         ),
         slideTids: this.childTids(mountTid).filter(
-          (slideTid?: Dynamic): Dynamic =>
+          (slideTid: number): boolean =>
             isSlideTag(this.element(slideTid)?.tagName.toLowerCase() ?? ""),
         ),
       });
     if (targetTid !== undefined) {
-      let element: Dynamic = this.element(targetTid);
+      let element = this.element(targetTid);
       return element && isDeckStage(element) ? describeDeckStage(targetTid, element) : null;
     }
-    for (let [tid, element] of this.byTid as Dynamic)
+    for (let [tid, element] of this.byTid)
       if (isDeckStage(element)) return describeDeckStage(tid, element);
     return null;
   }
-  speakerNotesJson(): Dynamic {
-    let element: Dynamic = this.tpl.content.querySelector(
+  speakerNotesJson(): string[] | null {
+    let element = this.tpl.content.querySelector(
       "script#speaker-notes",
     );
     if (!element) return null;
     try {
-      let notes: Dynamic = JSON.parse(element.textContent ?? "[]");
+      let notes: unknown = JSON.parse(element.textContent ?? "[]");
       return Array.isArray(notes)
         ? notes.map(
-            (note?: Dynamic): Dynamic =>
+            (note: unknown): string =>
               typeof note == "string" ? note : "",
           )
         : null;
@@ -626,28 +647,28 @@ const DcEditorModel: Dynamic = class ModelClass {
       return null;
     }
   }
-  speakerNotes(tid: number): Dynamic {
-    let deckStage: Dynamic = this.findDeckStage(tid),
-      jsonNotes: Dynamic = this.speakerNotesJson();
+  speakerNotes(tid: number): string[] | null {
+    let deckStage = this.findDeckStage(tid),
+      jsonNotes = this.speakerNotesJson();
     if (deckStage) {
-      let attributeNotes: Dynamic = deckStage.slideEls.map(
-        (element: Element): Dynamic =>
+      let attributeNotes = deckStage.slideEls.map(
+        (element: Element): string | null =>
           element.getAttribute("data-speaker-notes"),
       );
-      if (attributeNotes.some((note?: Dynamic): Dynamic => note !== null))
+      if (attributeNotes.some((note: string | null): boolean => note !== null))
         return attributeNotes.map(
-          (note?: Dynamic, index?: Dynamic): Dynamic =>
+          (note: string | null, index: number): string =>
             note ?? jsonNotes?.[index] ?? "",
         );
     }
     return jsonNotes;
   }
-  syncSpeakerNotesJson(tid: number): Dynamic {
-    let element: Dynamic = this.tpl.content.querySelector(
+  syncSpeakerNotesJson(tid: number): void {
+    let element = this.tpl.content.querySelector(
       "script#speaker-notes",
     );
     if (!element) return;
-    let notes: Dynamic = this.speakerNotes(tid);
+    let notes = this.speakerNotes(tid);
     notes !== null &&
       (element.textContent =
         `
@@ -658,20 +679,20 @@ const DcEditorModel: Dynamic = class ModelClass {
         `
 `);
   }
-  setSpeakerNote(element: Element, note: Dynamic): Dynamic {
+  setSpeakerNote(element: Element, note: string): boolean {
     return element.getAttribute("data-speaker-notes") === note
       ? false
       : (element.setAttribute("data-speaker-notes", note), true);
   }
-  attributes(tid: number): Dynamic {
-    let element: Dynamic = this.element(tid);
+  attributes(tid: number): ImportAttributes {
+    let element = this.element(tid);
     if (!element) return {};
-    let result: Dynamic = {};
+    let result: ImportAttributes = {};
     for (let { name: attributeName, value: attributeValue } of [
       ...element.attributes,
-    ] as Dynamic) {
+    ]) {
       if (attributeName === DcTplAttribute || attributeName === "style") continue;
-      let exposedName: Dynamic = attributeName.startsWith(ScCamelValue)
+      let exposedName: string = attributeName.startsWith(ScCamelValue)
         ? kebabToCamelCase(
             attributeName.slice(ScCamelValue.length),
           )
@@ -680,8 +701,8 @@ const DcEditorModel: Dynamic = class ModelClass {
     }
     return result;
   }
-  removeElement(tid: number): Dynamic {
-    let element: Dynamic = this.element(tid);
+  removeElement(tid: number): boolean {
+    let element = this.element(tid);
     return element
       ? (element.remove(),
         editorAssert(
@@ -691,77 +712,80 @@ const DcEditorModel: Dynamic = class ModelClass {
         true)
       : false;
   }
-  restamp(): Dynamic {
+  restamp(): void {
     this.byTid.clear();
     this.classRuleCache = null;
-    let index: Dynamic = 0,
-      stampNode: Dynamic = (node: Node): Dynamic => {
+    let index = 0,
+      stampNode = (node: Node): void => {
         if (node.nodeType === Node.ELEMENT_NODE) {
-          let element: Dynamic = node;
+          // 分支已确认这是元素节点。
+          let element = node as Element;
           element.setAttribute(DcTplAttribute, String(index));
           this.byTid.set(index, element);
           index++;
           if (this.raw && element.tagName === "NOSCRIPT") return;
         }
-        for (let child of node.childNodes as Dynamic) stampNode(child);
+        for (let child of node.childNodes) stampNode(child);
       };
     stampNode(this.tpl.content);
   }
-  parentTid(tid: number): Dynamic {
-    let parentElement: Dynamic = this.element(tid)?.parentElement;
+  parentTid(tid: number): number | null {
+    let parentElement = this.element(tid)?.parentElement;
     if (!parentElement) return null;
-    let attribute: Dynamic = parentElement.getAttribute(DcTplAttribute);
+    let attribute = parentElement.getAttribute(DcTplAttribute);
     return attribute == null ? null : parseInt(attribute, 10);
   }
-  childTids(tid: Dynamic): Dynamic {
-    let container: Dynamic =
+  childTids(tid: number | null): number[] {
+    let container: Element | DocumentFragment | null =
       tid == null ? this.tpl.content : this.element(tid);
     if (!container) return [];
-    let tids: Dynamic = [];
-    for (let child of container.children as Dynamic) {
-      let attribute: Dynamic = child.getAttribute(DcTplAttribute);
+    let tids: number[] = [];
+    for (let child of container.children) {
+      let attribute = child.getAttribute(DcTplAttribute);
       attribute != null && tids.push(parseInt(attribute, 10));
     }
     return tids;
   }
-  wrapElements(tids: number[], wrapperHtml: Dynamic): Dynamic {
-    let elements: Dynamic = tids
-        .map((tid: number): Dynamic => this.element(tid))
-        .filter((element: Element): Dynamic => element != null),
-      topLevelElements: Dynamic = elements
+  wrapElements(tids: number[], wrapperHtml: string): Element | null {
+    let elements: Element[] = tids
+        .map((tid: number): Element | null => this.element(tid))
+        .filter((element): element is Element => element != null),
+      topLevelElements: Element[] = elements
         .filter(
-          (element: Element): Dynamic =>
+          (element: Element): boolean =>
             !elements.some(
-              (other?: Dynamic): Dynamic =>
+              (other: Element): boolean =>
                 other !== element && other.contains(element),
             ),
         )
         .sort(
-          (first?: Dynamic, second?: Dynamic): Dynamic =>
+          (first: Element, second: Element): number =>
             first.compareDocumentPosition(second) &
             Node.DOCUMENT_POSITION_FOLLOWING
               ? -1
               : 1,
         );
     if (topLevelElements.length === 0) return null;
-    let parentNode: Dynamic = topLevelElements[0].parentNode;
+    let parentNode: Node | null = topLevelElements[0].parentNode;
+    // 循环条件已确认 parentNode 非空。
     for (
       ;
       parentNode &&
       !topLevelElements.every(
-        (element: Element): Dynamic => parentNode.contains(element),
+// 保持原实现：上面的检查/调用约定保证非空，缺失时与原来一样抛错。
+        (element: Element): boolean => parentNode!.contains(element),
       );
 
     )
       parentNode = parentNode.parentNode;
     if (!parentNode) return null;
-    for (let element of topLevelElements as Dynamic)
+    for (let element of topLevelElements)
       for (
-        let parentElement: Dynamic = element.parentElement;
+        let parentElement: Element | null = element.parentElement;
         parentElement && parentElement !== parentNode;
         parentElement = parentElement.parentElement
       ) {
-        let ancestorTag: Dynamic = parentElement.tagName.toLowerCase();
+        let ancestorTag = parentElement.tagName.toLowerCase();
         if (
           /^(sc-for|sc-if|svg|deck-stage|x-import|dc-import)$/.test(
             ancestorTag,
@@ -775,20 +799,20 @@ const DcEditorModel: Dynamic = class ModelClass {
       (parentNode.tagName.toLowerCase() === "deck-stage" ||
         parentNode.hasAttribute("data-uneditable")) &&
       !topLevelElements.every(
-        (element: Element): Dynamic => element.parentNode === parentNode,
+        (element: Element): boolean => element.parentNode === parentNode,
       )
     )
       return null;
-    let anchor: Dynamic = topLevelElements[0];
+    let anchor: Node = topLevelElements[0];
     for (; anchor.parentNode && anchor.parentNode !== parentNode; )
       anchor = anchor.parentNode;
-    let wrapperTemplate: Dynamic = (document as Dynamic).createElement("template");
+    let wrapperTemplate = document.createElement("template");
     wrapperTemplate.innerHTML = this.raw
       ? wrapperHtml
       : toParserHtml(wrapperHtml);
-    let firstElementChild: Dynamic = wrapperTemplate.content.firstElementChild;
+    let firstElementChild = wrapperTemplate.content.firstElementChild;
     if (!firstElementChild) return null;
-    let container: Dynamic = parentNode;
+    let container: Node | null = parentNode;
     for (
       ;
       container instanceof Element &&
@@ -799,28 +823,28 @@ const DcEditorModel: Dynamic = class ModelClass {
     if (container instanceof Element) {
       if (container.namespaceURI !== "http://www.w3.org/1999/xhtml")
         return null;
-      let parentTag: Dynamic = readableTagName(
+      let parentTag: string = readableTagName(
         container.tagName.toLowerCase(),
       );
       if (
         !canContainHtmlTag(parentTag, firstElementChild.tagName)
       ) {
         if (!canContainHtmlTag(parentTag, "span")) return null;
-        let spanElement: Dynamic =
+        let spanElement =
           firstElementChild.ownerDocument.createElement("span");
-        for (let attribute of [...firstElementChild.attributes] as Dynamic)
+        for (let attribute of [...firstElementChild.attributes])
           spanElement.setAttribute(attribute.name, attribute.value);
         firstElementChild = spanElement;
       }
     }
     parentNode.insertBefore(firstElementChild, anchor);
-    for (let element of topLevelElements as Dynamic)
+    for (let element of topLevelElements)
       firstElementChild.appendChild(element);
     return firstElementChild;
   }
-  wrapTextRuns(tid: number, includeInlineElements: Dynamic): Dynamic {
-    let element: Dynamic = this.element(tid),
-      tagName: Dynamic = this.tagName(tid) ?? "";
+  wrapTextRuns(tid: number, includeInlineElements: boolean): Element[] {
+    let element = this.element(tid),
+      tagName = this.tagName(tid) ?? "";
     if (
       !element ||
       element.namespaceURI !== "http://www.w3.org/1999/xhtml" ||
@@ -830,61 +854,67 @@ const DcEditorModel: Dynamic = class ModelClass {
       tagName === "dc-import"
     )
       return [];
-    let hasText: Dynamic = (node: Node): Dynamic =>
+    let hasText = (node: Node): boolean =>
         node.nodeType === 3 && (node.nodeValue ?? "").trim() !== "",
-      isDroppableEdge: Dynamic = (node: Node): Dynamic =>
+      isDroppableEdge = (node: Node): boolean =>
         (node.nodeType === 3 && !hasText(node)) ||
         node.nodeType === 8,
-      isInlineElement: Dynamic = (node?: Dynamic): Dynamic =>
+      // 下面的分支已确认 node 是元素节点。
+      isInlineElement = (node: Node): boolean =>
         includeInlineElements &&
         node.nodeType === 1 &&
         HtmlTagNormalizationSubscribers.has(
-          node.tagName.toLowerCase(),
+// 上面的 nodeType 检查保证这是元素节点。
+          (node as Element).tagName.toLowerCase(),
         ) &&
-        [...node.querySelectorAll("*")].every(
-          (descendant?: Dynamic): Dynamic =>
+// 上面的 nodeType 检查保证这是元素节点。
+        [...(node as Element).querySelectorAll("*")].every(
+          (descendant: Element): boolean =>
             HtmlTagNormalizationSubscribers.has(
               descendant.tagName.toLowerCase(),
             ),
         ),
-      runs: Dynamic = [],
-      currentRun: Dynamic = [],
-      flushRun: Dynamic = (): Dynamic => {
+      runs: Node[][] = [],
+      currentRun: Node[] = [],
+      flushRun = (): void => {
         for (; currentRun.length > 0 && isDroppableEdge(currentRun[currentRun.length - 1]); )
           currentRun.pop();
         currentRun.some(hasText) && runs.push(currentRun);
         currentRun = [];
       };
-    for (let childNode of [...element.childNodes] as Dynamic)
+    for (let childNode of [...element.childNodes])
       hasText(childNode) ||
       isInlineElement(childNode) ||
       (isDroppableEdge(childNode) && currentRun.length > 0)
         ? currentRun.push(childNode)
         : flushRun();
     flushRun();
-    let wrappers: Dynamic = [];
-    for (let run of runs as Dynamic) {
-      let firstNode: Dynamic = run[0];
+    let wrappers: Element[] = [];
+    for (let run of runs) {
+      let firstNode = run[0];
       if (firstNode.nodeType === 3) {
-        let leadingWhitespace: Dynamic = /^\s*/.exec(firstNode.nodeValue ?? "")![0]
+        // 正则总能匹配到（可能为空串），首项一定存在。
+        let leadingWhitespace = /^\s*/.exec(firstNode.nodeValue ?? "")![0]
           .length;
-        leadingWhitespace > 0 && (run[0] = firstNode.splitText(leadingWhitespace));
+        // nodeType 为 3 时是 Text，可调用 splitText。
+        leadingWhitespace > 0 && (run[0] = (firstNode as Text).splitText(leadingWhitespace));
       }
-      let lastNode: Dynamic = run[run.length - 1];
+      let lastNode = run[run.length - 1];
       if (lastNode.nodeType === 3) {
-        let lastText: Dynamic = lastNode.nodeValue ?? "",
-          trailingWhitespace: Dynamic =
+        let lastText = lastNode.nodeValue ?? "",
+          trailingWhitespace =
             lastText.length - lastText.replace(/\s+$/, "").length;
-        trailingWhitespace > 0 && lastNode.splitText(lastText.length - trailingWhitespace);
+        // nodeType 为 3 时是 Text，可调用 splitText。
+        trailingWhitespace > 0 && (lastNode as Text).splitText(lastText.length - trailingWhitespace);
       }
-      let span: Dynamic = element.ownerDocument.createElement("span");
+      let span = element.ownerDocument.createElement("span");
       element.insertBefore(span, run[0]);
-      for (let node of run as Dynamic) span.appendChild(node);
+      for (let node of run) span.appendChild(node);
       wrappers.push(span);
     }
-    for (let childElement of [...element.children] as Dynamic) {
+    for (let childElement of [...element.children]) {
       if (!/^(sc-if|sc-for)$/.test(childElement.tagName.toLowerCase())) continue;
-      let childTid: Dynamic = parseInt(
+      let childTid = parseInt(
         childElement.getAttribute("data-dc-tpl") ?? "-1",
         10,
       );
@@ -892,65 +922,67 @@ const DcEditorModel: Dynamic = class ModelClass {
     }
     return wrappers;
   }
-  unwrapElement(tid: number): Dynamic {
-    let element: Dynamic = this.element(tid),
-      parent: Dynamic = element?.parentNode;
+  unwrapElement(tid: number): Element[] | null {
+    let element = this.element(tid),
+      parent: ParentNode | null | undefined = element?.parentNode;
     if (!element || !parent) return null;
-    let children: Dynamic = [...element.children];
+    let children: Element[] = [...element.children];
     for (; element.firstChild; )
       parent.insertBefore(element.firstChild, element);
     element.remove();
     return children;
   }
-  isWithin(ancestorTid: Dynamic, descendantTid: Dynamic): Dynamic {
-    let ancestor: Dynamic = this.element(ancestorTid),
-      current: Dynamic = this.element(descendantTid);
+  isWithin(ancestorTid: number, descendantTid: number): boolean {
+    let ancestor = this.element(ancestorTid),
+      current: Element | null = this.element(descendantTid);
     for (; current; ) {
       if (current === ancestor) return true;
       current = current.parentElement;
     }
     return false;
   }
-  duplicateElement(tid: number): Dynamic {
-    let element: Dynamic = this.element(tid);
+  duplicateElement(tid: number): Element | null {
+    let element = this.element(tid);
     if (!element || !element.parentNode) return null;
-    let copy: Dynamic = element.cloneNode(true);
+    // 元素节点的 cloneNode(true) 仍是元素节点。
+    let copy = element.cloneNode(true) as Element;
     element.parentNode.insertBefore(copy, element.nextSibling);
     regenerateArrowHeadIds(this.tpl.content, [copy]);
     return copy;
   }
-  subtreeHtml(tid: number): Dynamic {
-    let element: Dynamic = this.element(tid);
+  subtreeHtml(tid: number): string | null {
+    let element = this.element(tid);
     if (!element) return null;
-    let copy: Dynamic = element.cloneNode(true);
+    // 元素节点的 cloneNode(true) 仍是元素节点。
+    let copy = element.cloneNode(true) as Element;
     copy.removeAttribute(DcTplAttribute);
     for (let node of copy.querySelectorAll(
       `[${DcTplAttribute}]`,
-    ) as Dynamic)
+    ))
       node.removeAttribute(DcTplAttribute);
-    let template: Dynamic = (document as Dynamic).createElement("template");
+    let template = document.createElement("template");
     template.content.appendChild(copy);
     return fromParserHtml(template.innerHTML);
   }
-  deckSlides(deckIndex: Dynamic): Dynamic {
-    let deck: Dynamic = [
+  deckSlides(deckIndex: number): Element[] | null {
+    let deck = [
       ...this.tpl.content.querySelectorAll(
         'x-import[component-from-global-scope="deck-stage"], deck-stage',
       ),
     ][deckIndex];
     return deck
       ? [...deck.children].filter(
-          (child?: Dynamic): Dynamic =>
+          (child: Element): boolean =>
             !/^(template|script|style)$/i.test(child.tagName),
         )
       : null;
   }
-  resolveSlideAnchor(anchor: Dynamic): Dynamic {
-    let slides: Dynamic = this.deckSlides(anchor.deck);
+  resolveSlideAnchor(anchor: SlideAnchor): Element | null {
+    let slides = this.deckSlides(anchor.deck);
     if (!slides) return null;
     if (anchor.label != null) {
-      let labelMatches: Dynamic = slides.filter(
-        (element: Element): Dynamic =>
+      let labelMatches = slides.filter(
+        (element: Element): boolean =>
           element.getAttribute("data-label") === anchor.label,
       );
       if (labelMatches.length === 1) return labelMatches[0];
@@ -959,26 +991,26 @@ const DcEditorModel: Dynamic = class ModelClass {
       ? null
       : (slides[anchor.index] ?? null);
   }
-  topLevelTags(html: string): Dynamic {
-    let template: Dynamic = (document as Dynamic).createElement("template");
+  topLevelTags(html: string): string[] {
+    let template = document.createElement("template");
     template.innerHTML = this.raw ? html : toParserHtml(html);
     return [...template.content.children].map(
-      (child?: Dynamic): Dynamic =>
+      (child: Element): string =>
         readableTagName(child.tagName.toLowerCase()),
     );
   }
-  insertHtml(html: string, targetTid: Dynamic, position: Dynamic): Dynamic {
-    let template: Dynamic = (document as Dynamic).createElement("template");
+  insertHtml(html: string, targetTid: number | null, position: string): Element[] | null {
+    let template = document.createElement("template");
     template.innerHTML = this.raw ? html : toParserHtml(html);
-    let inserted: Dynamic = [...template.content.children];
+    let inserted: Element[] = [...template.content.children];
     if (inserted.length === 0) return null;
-    let content: Dynamic = template.content;
+    let content = template.content;
     if (position === "root-end" || targetTid == null) {
       this.tpl.content.insertBefore(content, this.trailingHelmet());
       regenerateArrowHeadIds(this.tpl.content, inserted);
       return inserted;
     }
-    let target: Dynamic = this.element(targetTid);
+    let target = this.element(targetTid);
     if (!target) return null;
     if (position === "into") {
       if (!canContainHtmlChildren(target.tagName)) return null;
@@ -990,7 +1022,7 @@ const DcEditorModel: Dynamic = class ModelClass {
     else return null;
     editorAssert(
       inserted.every(
-        (node: Node): Dynamic => this.tpl.content.contains(node),
+        (node: Node): boolean => this.tpl.content.contains(node),
       ),
       `insertHtml(${targetTid}, ${position}) did not land in the template`,
     );
@@ -999,11 +1031,11 @@ const DcEditorModel: Dynamic = class ModelClass {
   }
   isRenderedInPlace(
     tid: number,
-    referenceTid: Dynamic,
-    position: Dynamic,
-  ): Dynamic {
-    let element: Dynamic = this.element(tid),
-      reference: Dynamic = referenceTid == null ? null : this.element(referenceTid);
+    referenceTid: number | null,
+    position: string,
+  ): boolean {
+    let element = this.element(tid),
+      reference = referenceTid == null ? null : this.element(referenceTid);
     return !element || !reference || element === reference
       ? false
       : position === "before"
@@ -1015,9 +1047,9 @@ const DcEditorModel: Dynamic = class ModelClass {
               directiveSiblingsAdjacent(element, null)
             : false;
   }
-  isInPlace(tid: number, referenceTid: Dynamic, position: Dynamic): Dynamic {
-    let element: Dynamic = this.element(tid),
-      reference: Dynamic = referenceTid == null ? null : this.element(referenceTid);
+  isInPlace(tid: number, referenceTid: number | null, position: string): boolean {
+    let element = this.element(tid),
+      reference = referenceTid == null ? null : this.element(referenceTid);
     return !element || !reference || element === reference
       ? false
       : position === "before"
@@ -1029,34 +1061,35 @@ const DcEditorModel: Dynamic = class ModelClass {
               siblingsSeparatedOnlyByWhitespace(element, null)
             : false;
   }
-  blockEls(tids: number[]): Dynamic {
-    let elements: Dynamic = tids.map(
-      (tid: number): Dynamic => this.element(tid),
+  blockEls(tids: number[]): Element[] | null {
+    let elements: (Element | null)[] = tids.map(
+      (tid: number): Element | null => this.element(tid),
     );
     if (
       elements.length === 0 ||
-      elements.some((element: Element): Dynamic => !element) ||
+      elements.some((element: Element | null): boolean => !element) ||
       new Set(elements).size !== elements.length
     )
       return null;
-    let sorted: Dynamic = elements.sort(
-      (first?: Dynamic, second?: Dynamic): Dynamic =>
+    // 上面的检查排除了 null 元素。
+    let sorted: Element[] = (elements as Element[]).sort(
+      (first: Element, second: Element): number =>
         first.compareDocumentPosition(second) &
         Node.DOCUMENT_POSITION_FOLLOWING
           ? -1
           : 1,
     );
-    for (let count: Dynamic = 1; count < sorted.length; count++)
+    for (let count = 1; count < sorted.length; count++)
       if (sorted[count - 1].contains(sorted[count])) return null;
     return sorted;
   }
   blockInPlace(
-    blocks: Dynamic,
-    reference: Dynamic,
-    position: Dynamic,
-  ): Dynamic {
+    blocks: Element[],
+    reference: Element,
+    position: string,
+  ): boolean {
     if (blocks.includes(reference)) return false;
-    for (let count: Dynamic = 1; count < blocks.length; count++)
+    for (let count = 1; count < blocks.length; count++)
       if (
         !directiveSiblingsAdjacent(
           blocks[count - 1],
@@ -1064,8 +1097,8 @@ const DcEditorModel: Dynamic = class ModelClass {
         )
       )
         return false;
-    let firstBlock: Dynamic = blocks[0],
-      lastBlock: Dynamic = blocks[blocks.length - 1];
+    let firstBlock = blocks[0],
+      lastBlock = blocks[blocks.length - 1];
     return position === "before"
       ? directiveSiblingsAdjacent(lastBlock, reference)
       : position === "after"
@@ -1077,41 +1110,45 @@ const DcEditorModel: Dynamic = class ModelClass {
   }
   isBlockInPlace(
     tids: number[],
-    referenceTid: Dynamic,
-    position: Dynamic,
-  ): Dynamic {
-    let blocks: Dynamic = this.blockEls(tids),
-      reference: Dynamic = referenceTid == null ? null : this.element(referenceTid);
+    referenceTid: number | null,
+    position: string,
+  ): boolean {
+    let blocks = this.blockEls(tids),
+      reference = referenceTid == null ? null : this.element(referenceTid);
     return (
       !!blocks && !!reference && this.blockInPlace(blocks, reference, position)
     );
   }
   moveBlockRelative(
     tids: number[],
-    referenceTid: Dynamic,
-    position: Dynamic,
-  ): Dynamic {
+    referenceTid: number,
+    position: string,
+  ): boolean {
     if (!this.canMoveBlockRelative(tids, referenceTid, position)) return false;
-    let blocks: Dynamic = this.blockEls(tids),
-      reference: Dynamic = this.element(referenceTid),
-      newParent: Dynamic,
-      beforeNode: Dynamic;
+    // canMoveBlockRelative 已确认块、参考元素与父节点存在；beforeNode 只是与元素列表比较。
+    let blocks = this.blockEls(tids)!,
+// 保持原实现：上面的检查/调用约定保证非空，缺失时与原来一样抛错。
+      reference: Element = this.element(referenceTid)!,
+      newParent: Node,
+      beforeNode: Node | null;
     if (position === "into") {
       newParent = reference;
       beforeNode = null;
     } else
       for (
-        newParent = reference.parentNode,
+// 保持原实现：上面的检查/调用约定保证非空，缺失时与原来一样抛错。
+        newParent = reference.parentNode!,
           beforeNode = position === "before" ? reference : reference.nextSibling;
-        beforeNode && blocks.includes(beforeNode);
+// 上面的 nodeType 检查保证这是元素节点。
+        beforeNode && blocks.includes(beforeNode as Element);
 
       )
         beforeNode = beforeNode.nextSibling;
-    for (let block of blocks as Dynamic)
+    for (let block of blocks)
       newParent.insertBefore(block, beforeNode);
     editorAssert(
       blocks.every(
-        (block?: Dynamic): Dynamic => block.parentNode === newParent,
+        (block: Element): boolean => block.parentNode === newParent,
       ),
       `moveBlockRelative(${tids.join(",")} ${position} ${referenceTid}) did not land together`,
     );
@@ -1119,45 +1156,45 @@ const DcEditorModel: Dynamic = class ModelClass {
   }
   canMoveBlockRelative(
     tids: number[],
-    referenceTid: Dynamic,
-    position: Dynamic,
-  ): Dynamic {
-    let blocks: Dynamic = this.blockEls(tids);
+    referenceTid: number | null,
+    position: string,
+  ): boolean {
+    let blocks = this.blockEls(tids);
     if (!blocks || position === "root-end" || referenceTid == null) return false;
-    let reference: Dynamic = this.element(referenceTid);
+    let reference = this.element(referenceTid);
     if (
       !reference ||
-      blocks.some((block?: Dynamic): Dynamic => block.contains(reference)) ||
+      blocks.some((block: Element): boolean => block.contains(reference)) ||
       this.blockInPlace(blocks, reference, position)
     )
       return false;
     if (position === "into")
       return blocks.every(
-        (block?: Dynamic): Dynamic =>
+        (block: Element): boolean =>
           canContainHtmlTag(reference.tagName, block.tagName),
       );
     if (!reference.parentNode) return false;
-    let parentTagName: Dynamic =
+    let parentTagName: string | null =
       reference.parentNode instanceof Element
         ? reference.parentNode.tagName
         : null;
     return (
       parentTagName == null ||
       blocks.every(
-        (block?: Dynamic): Dynamic =>
+        (block: Element): boolean =>
           canContainHtmlTag(parentTagName, block.tagName),
       )
     );
   }
   canMoveRelative(
     tid: number,
-    referenceTid: Dynamic,
-    position: Dynamic,
-  ): Dynamic {
-    let element: Dynamic = this.element(tid);
+    referenceTid: number | null,
+    position: string,
+  ): boolean {
+    let element = this.element(tid);
     if (!element) return false;
     if (position === "root-end" || referenceTid == null) return true;
-    let reference: Dynamic = this.element(referenceTid);
+    let reference = this.element(referenceTid);
     return !reference ||
       reference === element ||
       this.isWithin(tid, referenceTid) ||
@@ -1169,16 +1206,19 @@ const DcEditorModel: Dynamic = class ModelClass {
   }
   moveRelative(
     tid: number,
-    referenceTid: Dynamic,
-    position: Dynamic,
-  ): Dynamic {
+    referenceTid: number | null,
+    position: string,
+  ): boolean {
     if (!this.canMoveRelative(tid, referenceTid, position)) return false;
-    let element: Dynamic = this.element(tid);
+    // canMoveRelative 已确认元素存在。
+    let element = this.element(tid)!;
     if (position === "root-end" || referenceTid == null) {
       this.tpl.content.insertBefore(element, this.trailingHelmet());
       return true;
     }
-    let reference: Dynamic = this.element(referenceTid);
+    // canMoveRelative 已确认参考元素存在。
+    let reference = this.element(referenceTid)!;
+    // canMoveRelative 已确认参考元素的父节点存在。
     position === "into"
       ? (reference.appendChild(element),
         editorAssert(
@@ -1186,8 +1226,10 @@ const DcEditorModel: Dynamic = class ModelClass {
           `moveRelative(${tid} into ${referenceTid}) did not land in the target`,
         ))
       : position === "before"
-        ? reference.parentNode.insertBefore(element, reference)
-        : reference.parentNode.insertBefore(element, reference.nextSibling);
+// 保持原实现：上面的检查/调用约定保证非空，缺失时与原来一样抛错。
+        ? reference.parentNode!.insertBefore(element, reference)
+// 保持原实现：上面的检查/调用约定保证非空，缺失时与原来一样抛错。
+        : reference.parentNode!.insertBefore(element, reference.nextSibling);
     (position === "before" || position === "after") &&
       editorAssert(
         element.parentNode === reference.parentNode,
@@ -1195,18 +1237,18 @@ const DcEditorModel: Dynamic = class ModelClass {
       );
     return true;
   }
-  helmetClassRules(): Dynamic {
+  helmetClassRules(): UtilityRule[] {
     if (this.classRuleCache) return this.classRuleCache;
-    let text: Dynamic = "";
+    let text = "";
     for (let style of this.tpl.content.querySelectorAll(
       "sc-helmet style",
-    ) as Dynamic)
+    ))
       text +=
         (style.textContent ?? "") +
         `
 `;
-    let rules: Dynamic = parseUtilityClasses(text),
-      hasAtomics: Dynamic = !!this.tpl.content.querySelector(
+    let rules: UtilityRule[] = parseUtilityClasses(text),
+      hasAtomics = !!this.tpl.content.querySelector(
         "sc-helmet[data-dc-atomics]",
       );
     this.classRuleCache = hasAtomics
@@ -1214,21 +1256,21 @@ const DcEditorModel: Dynamic = class ModelClass {
       : rules;
     return this.classRuleCache;
   }
-  ancestorClassesOf(element: Element): Dynamic {
-    let classNames: Dynamic = new Set(),
-      parentElement: Dynamic = element.parentElement;
+  ancestorClassesOf(element: Element): Set<string> {
+    let classNames = new Set<string>(),
+      parentElement: Element | null = element.parentElement;
     for (; parentElement; ) {
-      let attribute: Dynamic = parentElement.getAttribute("class");
+      let attribute = parentElement.getAttribute("class");
       if (attribute)
-        for (let className of attribute.split(/\s+/) as Dynamic)
+        for (let className of attribute.split(/\s+/))
           className && classNames.add(className);
       parentElement = parentElement.parentElement;
     }
     return classNames;
   }
-  effectiveStyleFor(element: Element): Dynamic {
-    let inlineStyle: Dynamic = element.getAttribute("style") ?? "",
-      classes: Dynamic = (element.getAttribute("class") ?? "").trim();
+  effectiveStyleFor(element: Element): string {
+    let inlineStyle = element.getAttribute("style") ?? "",
+      classes = (element.getAttribute("class") ?? "").trim();
     return classes === ""
       ? inlineStyle
       : serializeStyleDeclarations(
@@ -1237,9 +1279,9 @@ const DcEditorModel: Dynamic = class ModelClass {
   }
   effectiveDeclsFor(
     element: Element,
-    classes: Dynamic,
-    inlineStyle: Dynamic,
-  ): Dynamic {
+    classes: string,
+    inlineStyle: string,
+  ): StyleDeclarationWithSource[] {
     return mergeAuthoredStyle(
       this.helmetClassRules(),
       classes.split(/\s+/),
@@ -1247,51 +1289,51 @@ const DcEditorModel: Dynamic = class ModelClass {
       this.ancestorClassesOf(element),
     );
   }
-  inlineStyleValue(tid: number, property: Dynamic): Dynamic {
-    let element: Dynamic = this.element(tid);
+  inlineStyleValue(tid: number, property: string): string {
+    let element = this.element(tid);
     return element
       ? getStyleProperty(element.getAttribute("style"), property)
       : "";
   }
-  inlineStyleAttr(tid: number): Dynamic {
+  inlineStyleAttr(tid: number): string {
     return this.element(tid)?.getAttribute("style") ?? "";
   }
-  anyHasInlineDecl(tids: number[], property: Dynamic): Dynamic {
-    let normalizedProperty: Dynamic = normalizeCssProperty(property);
-    return tids.some((tid: number): Dynamic => {
-      let declarations: Dynamic = parseStyleDeclarations(
+  anyHasInlineDecl(tids: number[], property: string): boolean {
+    let normalizedProperty: string = normalizeCssProperty(property);
+    return tids.some((tid: number): boolean => {
+      let declarations: StyleDeclaration[] = parseStyleDeclarations(
         this.inlineStyleAttr(tid),
       );
       return (
         declarations.some(
-          (declaration?: Dynamic): Dynamic => declaration.prop === normalizedProperty,
+          (declaration: StyleDeclaration): boolean => declaration.prop === normalizedProperty,
         ) ||
         expandCssDeclarations(declarations).some(
-          (declaration?: Dynamic): Dynamic => declaration.prop === normalizedProperty,
+          (declaration: StyleDeclaration): boolean => declaration.prop === normalizedProperty,
         )
       );
     });
   }
-  hasAuthoredStyle(tid: number, property: Dynamic): Dynamic {
-    let normalizedProperty: Dynamic = normalizeCssProperty(property);
+  hasAuthoredStyle(tid: number, property: string): boolean {
+    let normalizedProperty: string = normalizeCssProperty(property);
     return expandCssDeclarations(
       parseStyleDeclarations(this.effectiveStyleAttr(tid)),
-    ).some((declaration?: Dynamic): Dynamic => declaration.prop === normalizedProperty);
+    ).some((declaration: StyleDeclaration): boolean => declaration.prop === normalizedProperty);
   }
-  effectiveStyleAttr(tid: number): Dynamic {
-    let element: Dynamic = this.element(tid);
+  effectiveStyleAttr(tid: number): string {
+    let element = this.element(tid);
     return element ? this.effectiveStyleFor(element) : "";
   }
-  effectiveStyleValue(tid: number, property: Dynamic): Dynamic {
+  effectiveStyleValue(tid: number, property: string): string {
     return getStyleProperty(
       this.effectiveStyleAttr(tid),
       property,
     );
   }
-  classSources(tid: number): Dynamic {
-    let element: Dynamic = this.element(tid);
+  classSources(tid: number): Record<string, string> {
+    let element = this.element(tid);
     if (!element) return {};
-    let classes: Dynamic = (element.getAttribute("class") ?? "").trim();
+    let classes = (element.getAttribute("class") ?? "").trim();
     return classes === ""
       ? {}
       : getCssPropertySources(
@@ -1302,26 +1344,26 @@ const DcEditorModel: Dynamic = class ModelClass {
           ),
         );
   }
-  classOnlyStyleAttr(tid: number): Dynamic {
-    let element: Dynamic = this.element(tid);
+  classOnlyStyleAttr(tid: number): string {
+    let element = this.element(tid);
     if (!element) return "";
-    let classes: Dynamic = (element.getAttribute("class") ?? "").trim();
+    let classes = (element.getAttribute("class") ?? "").trim();
     return classes === ""
       ? ""
       : serializeStyleDeclarations(
           this.effectiveDeclsFor(element, classes, ""),
         );
   }
-  inferDisplayValue(tid: number): Dynamic {
-    let element: Dynamic = this.element(tid);
+  inferDisplayValue(tid: number): string | null {
+    let element = this.element(tid);
     if (!element) return null;
-    let inlineProps: Dynamic = new Set(
+    let inlineProps = new Set(
         parseStyleDeclarations(
           element.getAttribute("style"),
-        ).map((declaration?: Dynamic): Dynamic => declaration.prop),
+        ).map((declaration: StyleDeclaration): string => declaration.prop),
       ),
-      hasAny: Dynamic = (...props: Dynamic[]): Dynamic =>
-        props.some((prop?: Dynamic): Dynamic => inlineProps.has(prop));
+      hasAny = (...props: string[]): boolean =>
+        props.some((prop: string): boolean => inlineProps.has(prop));
     return hasAny(
       "grid",
       "grid-template",
@@ -1352,73 +1394,74 @@ const DcEditorModel: Dynamic = class ModelClass {
           ? "inline"
           : null;
   }
-  attribute(tid: number, name: string): Dynamic {
+  attribute(tid: number, name: string): string | null {
     return this.element(tid)?.getAttribute(name) ?? null;
   }
-  takeMarkerAttr(attributeName: Dynamic, scopeTid: Dynamic): Dynamic {
-    let scope: Dynamic = scopeTid != null ? this.element(scopeTid) : null,
-      firstTid: Dynamic = null;
-    for (let [tid, element] of this.byTid as Dynamic)
+  takeMarkerAttr(attributeName: string, scopeTid?: number | null): number | null {
+    let scope = scopeTid != null ? this.element(scopeTid) : null,
+      firstTid: number | null = null;
+    for (let [tid, element] of this.byTid)
       (scope && !scope.contains(element)) ||
         (element.hasAttribute(attributeName) &&
           (firstTid == null && (firstTid = tid),
           element.removeAttribute(attributeName)));
     return firstTid;
   }
-  tagName(tid: number): Dynamic {
-    let element: Dynamic = this.element(tid);
+  tagName(tid: number): string | null {
+    let element = this.element(tid);
     if (!element) return null;
-    let rawTag: Dynamic = element.tagName.toLowerCase();
+    let rawTag = element.tagName.toLowerCase();
     return rawTag === "sc-helmet"
       ? "helmet"
       : readableTagName(rawTag);
   }
-  text(tid: number): Dynamic {
-    let element: Dynamic = this.element(tid);
+  text(tid: number): string | null {
+    let element = this.element(tid);
     return element &&
       (element.tagName === "TEXTAREA" ||
         hasOnlyDirectText(element))
       ? (element.textContent ?? "")
       : null;
   }
-  setInnerHtml(tid: number, html: string): Dynamic {
-    let element: Dynamic = this.element(tid);
+  setInnerHtml(tid: number, html: string): boolean {
+    let element = this.element(tid);
     if (!element) return false;
     this.classRuleCache = null;
     element.innerHTML = html;
-    for (let descendant of element.querySelectorAll("*") as Dynamic) {
+    for (let descendant of element.querySelectorAll("*")) {
       descendant.removeAttribute(DcTplAttribute);
-      for (let attribute of [...descendant.attributes] as Dynamic)
+      for (let attribute of [...descendant.attributes])
         attribute.name.startsWith("data-dc-editor-") &&
           descendant.removeAttribute(attribute.name);
     }
     return true;
   }
-  setTagName(tid: number, tagName: Dynamic): Dynamic {
-    let element: Dynamic = this.element(tid);
+  setTagName(tid: number, tagName: string): boolean {
+    let element = this.element(tid);
     if (!element || element.tagName.toLowerCase() === tagName) return false;
-    let replacement: Dynamic = (document as Dynamic).createElement(tagName);
-    for (let attribute of element.attributes as Dynamic)
+    let replacement = document.createElement(tagName);
+    for (let attribute of element.attributes)
       replacement.setAttribute(attribute.name, attribute.value);
     for (; element.firstChild; ) replacement.appendChild(element.firstChild);
     element.replaceWith(replacement);
     this.byTid.set(tid, replacement);
     return true;
   }
-  innerTemplateHtml(tid: number): Dynamic {
-    let element: Dynamic = this.element(tid);
+  innerTemplateHtml(tid: number): string {
+    let element = this.element(tid);
     if (!element) return "";
-    let copy: Dynamic = element.cloneNode(true);
+    // 元素节点的 cloneNode(true) 仍是元素节点。
+    let copy = element.cloneNode(true) as Element;
     for (let node of copy.querySelectorAll(
       `[${DcTplAttribute}]`,
-    ) as Dynamic)
+    ))
       node.removeAttribute(DcTplAttribute);
     return fromParserHtml(copy.innerHTML);
   }
-  isTextEditable(tid: number): Dynamic {
-    let element: Dynamic = this.element(tid);
+  isTextEditable(tid: number): boolean {
+    let element = this.element(tid);
     if (!element) return false;
-    let tagName: Dynamic = this.tagName(tid) ?? "";
+    let tagName = this.tagName(tid) ?? "";
     return !canContainHtmlChildren(tagName) ||
       tagName === "helmet" ||
       tagName === "x-import" ||
@@ -1429,9 +1472,9 @@ const DcEditorModel: Dynamic = class ModelClass {
       : isInlineTextContainer(element) &&
           !isIconOnlyElement(element);
   }
-  textEditables(): Dynamic {
-    let entries: Dynamic = [];
-    for (let [tid, element] of this.byTid as Dynamic)
+  textEditables(): TextEditEntry[] {
+    let entries: TextEditEntry[] = [];
+    for (let [tid, element] of this.byTid)
       this.isTextEditable(tid) &&
         entries.push(
           containsTemplateText(element)
@@ -1445,11 +1488,11 @@ const DcEditorModel: Dynamic = class ModelClass {
         );
     return entries;
   }
-  isOutlineRow(tid: number): Dynamic {
-    let tagName: Dynamic = this.tagName(tid);
+  isOutlineRow(tid: number): boolean {
+    let tagName = this.tagName(tid);
     return tagName != null && this.outlineListsTag(tagName);
   }
-  outlineListsTag(tagName: Dynamic): Dynamic {
+  outlineListsTag(tagName: string): boolean {
     return tagName === "helmet"
       ? false
       : !(
@@ -1461,40 +1504,45 @@ const DcEditorModel: Dynamic = class ModelClass {
             tagName === "template")
         );
   }
-  importTextTargets(tid: number, importOptions: Dynamic): Dynamic {
-    let element: Dynamic = this.element(tid);
+  importTextTargets(tid: number, importOptions: { has(words: string): boolean }): ImportTextTarget[] {
+    let element = this.element(tid);
     if (!element || this.isLoopDriven(tid)) return [];
-    let ownTexts: Dynamic = [],
-      deepTexts: Dynamic = [],
-      collectTexts: Dynamic = (
-        parent?: Dynamic,
-        isDeep?: Dynamic,
-      ): Dynamic => {
-        for (let child of parent.childNodes as Dynamic)
+    let ownTexts: string[] = [],
+      deepTexts: string[] = [],
+      collectTexts = (
+        parent: Element,
+        isDeep: boolean,
+      ): void => {
+        // 下面的分支已确认 node 是元素节点。
+        for (let child of parent.childNodes)
           child.nodeType === Node.TEXT_NODE
             ? (isDeep ? deepTexts : ownTexts).push(child.nodeValue ?? "")
             : child.nodeType === Node.ELEMENT_NODE &&
-              collectTexts(child, true);
+// 上面的 nodeType 检查保证这是元素节点。
+              collectTexts(child as Element, true);
       };
     collectTexts(element, false);
-    ownTexts.filter((text: string): Dynamic => text.trim() !== "")
+    ownTexts.filter((text: string): boolean => text.trim() !== "")
       .length > 1 && deepTexts.push(...ownTexts);
+    // 元素存在时 tagName 非空；attributes 只收录字符串属性值。
     return componentTextOptions(
       {
-        tag: this.tagName(tid),
+// 保持原实现：上面的检查/调用约定保证非空，缺失时与原来一样抛错。
+        tag: this.tagName(tid)!,
         text: this.text(tid),
         ownText: ownTexts.join(""),
         deepText: deepTexts,
-        attrs: this.attributes(tid),
+// 上面的判断保证这是普通对象。
+        attrs: this.attributes(tid) as Record<string, string>,
       },
       importOptions,
     );
   }
-  importTexts(importOptions: Dynamic): Dynamic {
-    let entries: Dynamic = [];
-    for (let [tid, element] of this.byTid as Dynamic) {
+  importTexts(importOptions: { has(words: string): boolean }): ImportTextEntry[] {
+    let entries: ImportTextEntry[] = [];
+    for (let [tid, element] of this.byTid) {
       if (element.tagName.toLowerCase() !== "x-import") continue;
-      let targets: Dynamic = this.importTextTargets(tid, importOptions);
+      let targets = this.importTextTargets(tid, importOptions);
       targets.length > 0 &&
         entries.push({
           tid: tid,
@@ -1503,34 +1551,34 @@ const DcEditorModel: Dynamic = class ModelClass {
     }
     return entries;
   }
-  outline(): Dynamic {
-    let shortenText: Dynamic = (text: string): Dynamic => {
-        let collapsed: Dynamic = text.trim().replace(/\s+/g, " ");
+  outline(): OutlineEntry[] {
+    let shortenText = (text: string): string => {
+        let collapsed = text.trim().replace(/\s+/g, " ");
         return collapsed.length > 26 ? `${collapsed.slice(0, 26)}\u2026` : collapsed;
       },
-      buildOutlineNode: Dynamic = (element: Element): Dynamic => {
-        let attribute: Dynamic = element.getAttribute(
+      buildOutlineNode = (element: Element): OutlineEntry | null => {
+        let attribute = element.getAttribute(
           DcTplAttribute,
         );
         if (attribute == null) return null;
-        let tid: Dynamic = parseInt(attribute, 10),
-          tag: Dynamic =
+        let tid = parseInt(attribute, 10),
+          tag: string =
             this.tagName(tid) ?? element.tagName.toLowerCase();
         if (!this.outlineListsTag(tag)) return null;
-        let userLabel: Dynamic = element.getAttribute("data-om-label"),
-          isImport: Dynamic = tag === "x-import" || tag === "dc-import",
-          style: Dynamic = this.effectiveStyleFor(element),
-          icon: Dynamic = tagIcon(tag),
-          layout: Dynamic = detectContainerLayout(
+        let userLabel: string | null = element.getAttribute("data-om-label"),
+          isImport = tag === "x-import" || tag === "dc-import",
+          style = this.effectiveStyleFor(element),
+          icon: string | undefined = tagIcon(tag),
+          layout: string | null = detectContainerLayout(
             element,
             style,
           ),
-          isEditableText: Dynamic =
+          isEditableText =
             !layout &&
             tag !== "sc-if" &&
             tag !== "sc-for" &&
             this.isTextEditable(tid),
-          kind: Dynamic = "group";
+          kind = "group";
         isImport
           ? (kind = "Component")
           : tag === "sc-if"
@@ -1550,22 +1598,22 @@ const DcEditorModel: Dynamic = class ModelClass {
                             (element.textContent ?? "").trim() !== "") ||
                           isEditableText) &&
                         (kind = "Text");
-        let component: Dynamic = isImport
+        let component: ComponentImport | null = isImport
             ? parseComponentImport(
                 tag,
                 this.attributes(tid),
               )
             : null,
-          label: Dynamic = userLabel || component?.name || kind,
-          glyph: Dynamic = labelToElementKind(kind, layout),
-          authoredLabel: Dynamic =
+          label = userLabel || component?.name || kind,
+          glyph: string | undefined = labelToElementKind(kind, layout),
+          authoredLabel =
             element.getAttribute("data-label") ||
             element.getAttribute("data-screen-label") ||
             element.getAttribute("aria-label") ||
             element.getAttribute("label") ||
             "",
-          slideLabel: Dynamic = slideElementLabel(element),
-          detail: Dynamic;
+          slideLabel: string | null = slideElementLabel(element),
+          detail: string | undefined;
         if (component) detail = userLabel ? component.ref : component.scope;
         else if (isImport)
           detail =
@@ -1578,10 +1626,10 @@ const DcEditorModel: Dynamic = class ModelClass {
               ?.replace(/(\.dc)?\.[a-z]+(\?.*)?$/i, "") ||
             undefined;
         else if (slideLabel) {
-          let titleElement: Dynamic = element.querySelector(
+          let titleElement = element.querySelector(
               "h1, h2, h3, [data-title]",
             ),
-            sourceText: Dynamic =
+            sourceText: string =
               authoredLabel ||
               (titleElement?.textContent ?? "") ||
               (hasOnlyDirectText(element)
@@ -1592,35 +1640,35 @@ const DcEditorModel: Dynamic = class ModelClass {
             : slideLabel;
         } else if (authoredLabel) detail = shortenText(authoredLabel);
         else if (hasOnlyDirectText(element) || isEditableText) {
-          let ownText: Dynamic = (element.textContent ?? "").trim();
+          let ownText = (element.textContent ?? "").trim();
           ownText && (detail = `\u201C${shortenText(ownText)}\u201D`);
         } else if (
           element.children.length > 0 &&
           tag !== "sc-if" &&
           tag !== "sc-for"
         ) {
-          let handle: Dynamic = this.handleOf(element),
-            previewText: Dynamic = handle.startsWith("<")
+          let handle = this.handleOf(element),
+            previewText = handle.startsWith("<")
               ? elementTextPreview(element)
               : "";
           handle.startsWith("<")
             ? previewText && (detail = `\u201C${shortenText(previewText)}\u201D`)
             : (detail = handle);
         }
-        let isHidden: Dynamic =
+        let isHidden =
             getStyleProperty(
               element.getAttribute("style"),
               "display",
             ).trim() === "none",
-          isLocked: Dynamic =
+          isLocked =
             element.parentElement?.tagName.toLowerCase() === "deck-stage" ||
             element.parentElement?.hasAttribute("data-uneditable") ===
               true ||
             element.hasAttribute("data-uneditable") ||
             tag === "deck-stage",
-          childNodes: Dynamic = [];
-        for (let childElement of element.children as Dynamic) {
-          let childNode: Dynamic = buildOutlineNode(childElement);
+          childNodes: OutlineEntry[] = [];
+        for (let childElement of element.children) {
+          let childNode = buildOutlineNode(childElement);
           childNode && childNodes.push(childNode);
         }
         return {
@@ -1662,19 +1710,19 @@ const DcEditorModel: Dynamic = class ModelClass {
             : {}),
         };
       },
-      nodes: Dynamic = [];
-    for (let rootElement of this.tpl.content.children as Dynamic) {
-      let node: Dynamic = buildOutlineNode(rootElement);
+      nodes: OutlineEntry[] = [];
+    for (let rootElement of this.tpl.content.children) {
+      let node = buildOutlineNode(rootElement);
       node && nodes.push(node);
     }
     return nodes;
   }
-  isTextual(tid: number): Dynamic {
-    let element: Dynamic = this.element(tid);
+  isTextual(tid: number): boolean {
+    let element = this.element(tid);
     if (!element) return false;
     if (ModelDomTextSubscribers.has(this.tagName(tid) ?? ""))
       return true;
-    for (let child of element.childNodes as Dynamic)
+    for (let child of element.childNodes)
       if (
         child.nodeType === Node.TEXT_NODE &&
         (child.nodeValue ?? "").trim() !== ""
@@ -1682,55 +1730,59 @@ const DcEditorModel: Dynamic = class ModelClass {
         return true;
     return false;
   }
-  handleOf(element: Element): Dynamic {
-    let id: Dynamic = (element.getAttribute("id") ?? "").trim(),
-      className: Dynamic = (element.getAttribute("class") ?? "")
+  handleOf(element: Element): string {
+    let id = (element.getAttribute("id") ?? "").trim(),
+      className = (element.getAttribute("class") ?? "")
         .replace(/\{\{[\s\S]*?\}\}/g, " ")
         .split(/\s+/)
         .find(
-          (name: string): Dynamic =>
+          (name: string): boolean =>
             /^[\w-]+$/.test(name) &&
             !HtmlAuthoringSubscribers.has(name),
         ),
-      handle: Dynamic = /^[\w-]+$/.test(id)
+      handle = /^[\w-]+$/.test(id)
         ? "#" + id
         : className
           ? "." + className
           : `<${readableTagName(element.tagName.toLowerCase())}>`;
     return handle.length > 28 ? handle.slice(0, 27) + "\u2026" : handle;
   }
-  typeTextRules(css: Dynamic, tagName: Dynamic): Dynamic {
+  typeTextRules(css: string, tagName: string): StyleDeclaration[] {
     this.pageTextCache?.css !== css &&
       (this.pageTextCache = {
         css: css,
         byTag: new Map(),
       });
-    let entry: Dynamic = this.pageTextCache.byTag.get(tagName);
+    // 下面的分支会保证缓存与 entry 有值。
+    let entry: StyleDeclaration[] | undefined = this.pageTextCache!.byTag.get(tagName);
+    // 右侧赋值后 entry 一定有值。
     entry ||
       ((entry = getUnconditionalCssDeclarations(
         css,
         tagName,
         ModelDomTextSplitValue,
       )),
-      this.pageTextCache.byTag.set(tagName, entry));
-    return entry;
+// 保持原实现：上面的检查/调用约定保证非空，缺失时与原来一样抛错。
+      this.pageTextCache!.byTag.set(tagName, entry!));
+    // 上面的赋值保证 entry 有值。
+    return entry!;
   }
-  inheritedTextStyle(tid: number): Dynamic {
-    let element: Dynamic = this.element(tid);
+  inheritedTextStyle(tid: number): InheritedTextStyle[] {
+    let element = this.element(tid);
     if (!element) return [];
-    let { css: css }: Dynamic = this.pageSheets(),
-      coveredProps: Dynamic = new Set(),
-      inherited: Dynamic = [],
-      isNeutral: Dynamic = (cssValue?: Dynamic): Dynamic =>
+    let { css: css } = this.pageSheets(),
+      coveredProps = new Set<string>(),
+      inherited: InheritedTextStyle[] = [],
+      isNeutral = (cssValue: string): boolean =>
         /^(|inherit|unset)$/i.test(cssValue),
-      collectFrom: Dynamic = (
-        declarations?: Dynamic,
-        source?: Dynamic,
-        sourceTid: Dynamic = null,
-      ): Dynamic => {
-        let entries: Dynamic = new Map(
+      collectFrom = (
+        declarations: StyleDeclaration[],
+        source: string | null,
+        sourceTid: number | null = null,
+      ): void => {
+        let entries = new Map<string, { v: string; i: number }>(
             declarations.map(
-              (declaration?: Dynamic, index?: Dynamic): Dynamic => [
+              (declaration: StyleDeclaration, index: number): [string, { v: string; i: number }] => [
                 declaration.prop,
                 {
                   v: declaration.value.trim(),
@@ -1739,10 +1791,10 @@ const DcEditorModel: Dynamic = class ModelClass {
               ],
             ),
           ),
-          fontEntry: Dynamic = entries.get("font"),
-          fontIndex: Dynamic = fontEntry && !isNeutral(fontEntry.v) ? fontEntry.i : -1;
-        for (let prop of ModelDomTextSplitValue as Dynamic) {
-          let propEntry: Dynamic = entries.get(prop);
+          fontEntry = entries.get("font"),
+          fontIndex = fontEntry && !isNeutral(fontEntry.v) ? fontEntry.i : -1;
+        for (let prop of ModelDomTextSplitValue) {
+          let propEntry = entries.get(prop);
           if (
             coveredProps.has(prop) ||
             !propEntry ||
@@ -1751,13 +1803,15 @@ const DcEditorModel: Dynamic = class ModelClass {
               fontInheritanceProperties.includes(prop))
           )
             continue;
-          let longhandsOverrideFont: Dynamic =
+          // 前面的比较已确认该长属性存在。
+          let longhandsOverrideFont =
             prop === "font" &&
             fontInheritanceProperties.some(
-              (longhand?: Dynamic): Dynamic =>
+              (longhand: string): boolean =>
                 coveredProps.has(longhand) ||
                 ((entries.get(longhand)?.i ?? -1) > fontIndex &&
-                  !isNeutral(entries.get(longhand).v)),
+// 保持原实现：上面的检查/调用约定保证非空，缺失时与原来一样抛错。
+                  !isNeutral(entries.get(longhand)!.v)),
             );
           coveredProps.add(prop);
           !longhandsOverrideFont &&
@@ -1771,15 +1825,15 @@ const DcEditorModel: Dynamic = class ModelClass {
             });
         }
         if (fontIndex >= 0)
-          for (let prop of fontInheritanceProperties as Dynamic)
+          for (let prop of fontInheritanceProperties)
             coveredProps.add(prop);
       };
     for (
-      let ancestor: Dynamic = element;
+      let ancestor: Element | null = element;
       ancestor;
       ancestor = ancestor.parentElement
     ) {
-      let tagName: Dynamic = readableTagName(
+      let tagName: string = readableTagName(
         ancestor.tagName.toLowerCase(),
       );
       if (
@@ -1787,7 +1841,7 @@ const DcEditorModel: Dynamic = class ModelClass {
         ModelDomTextButtonInputPattern.test(tagName)
       )
         return [];
-      let ancestorTid: Dynamic = parseInt(
+      let ancestorTid = parseInt(
         ancestor.getAttribute(DcTplAttribute) ?? "",
         10,
       );
@@ -1808,15 +1862,16 @@ const DcEditorModel: Dynamic = class ModelClass {
       )
         ? ModelDomTextH1H2H3Config[tagName]
         : ""
-      ).split(" ") as Dynamic)
+      ).split(" "))
         coveredProps.add(inheritedProp);
       tagName === "a" && ancestor.hasAttribute("href") && coveredProps.add("color");
     }
-    for (let selector of ["body", "html"] as Dynamic)
+    for (let selector of ["body", "html"])
       collectFrom(this.typeTextRules(css, selector), selector);
     return inherited;
   }
 };
+export type DcEditorModelInstance = InstanceType<typeof DcEditorModel>;
 export {
   DcEditorModel,
   ModelDcEditorModelAbbrCitePattern,

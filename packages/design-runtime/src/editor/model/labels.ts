@@ -1,8 +1,5 @@
 import { uiMessage } from '@minedesign/contracts/ui-messages';
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
 import { getStyleProperty } from "../css/declarations";
 import { HtmlTagNormalizationFromEntriesValue } from "../html/tag-normalization";
 import { ModelDomTextRegistry } from "./dom-text";
@@ -32,19 +29,19 @@ const ModelLabelsSubscribers = new Set([
   "Conditional group",
   "Repeating group",
 ]);
-function readableTagName(tagName?: Dynamic): Dynamic {
+function readableTagName(tagName: string): string {
   return Object.hasOwn(HtmlTagNormalizationFromEntriesValue, tagName)
     ? HtmlTagNormalizationFromEntriesValue[tagName]
     : tagName;
 }
-function tagIcon(tagName?: Dynamic): Dynamic {
+function tagIcon(tagName: string): string | undefined {
   return Object.hasOwn(ModelDomTextRegistry, tagName)
     ? ModelDomTextRegistry[tagName]
     : undefined;
 }
-function detectContainerLayout(element?: Dynamic, computedStyle?: Dynamic): Dynamic {
+function detectContainerLayout(element: Element, computedStyle: string | null): "column" | "row" | "grid" | null {
   if (element.children.length === 0) return null;
-  let display: Dynamic = (
+  let display: string = (
     getStyleProperty(computedStyle, "display") ?? ""
   ).trim();
   return display === "flex" || display === "inline-flex"
@@ -57,7 +54,7 @@ function detectContainerLayout(element?: Dynamic, computedStyle?: Dynamic): Dyna
       ? "grid"
       : null;
 }
-function labelToElementKind(label?: Dynamic, fallbackKind?: Dynamic): Dynamic {
+function labelToElementKind(label: string, fallbackKind?: string | null): string | undefined {
   if (ModelLabelsTextHeadingParagraphSet.has(label)) return "text";
   if (label === "Link") return "link";
   if (label === "Image") return "image";
@@ -68,8 +65,8 @@ function labelToElementKind(label?: Dynamic, fallbackKind?: Dynamic): Dynamic {
   if (label === "Line") return "line";
   if (ModelLabelsSubscribers.has(label)) return fallbackKind ?? "frame";
 }
-function isImportedIcon(element: Element): Dynamic {
-  let tagName: Dynamic = element.tagName.toLowerCase();
+function isImportedIcon(element: Element): boolean {
+  let tagName = element.tagName.toLowerCase();
   return tagName !== "x-import" && tagName !== "dc-import"
     ? false
     : (
@@ -82,39 +79,39 @@ function isImportedIcon(element: Element): Dynamic {
         .toLowerCase()
         .includes("deck-stage");
 }
-function slideElementLabel(element: Element): Dynamic {
-  let slideAttribute: Dynamic = (element.getAttribute("data-deck-slide") ?? "").trim();
+function slideElementLabel(element: Element): string | null {
+  let slideAttribute = (element.getAttribute("data-deck-slide") ?? "").trim();
   if (/^\d+$/.test(slideAttribute)) return uiMessage("inspector.labels.slideNumber", { number: String(parseInt(slideAttribute, 10) + 1) });
-  let parentElement: Dynamic = element.parentElement;
+  let parentElement = element.parentElement;
   if (!parentElement || parentElement.tagName.toLowerCase() !== "deck-stage")
     return null;
-  let ignoredTagPattern: Dynamic =
+  let ignoredTagPattern =
       /^(template|script|style|sc-raw-script|sc-raw-style|sc-helmet)$/,
-    index: Dynamic = 0;
-  for (let child of parentElement.children as Dynamic)
+    index = 0;
+  for (let child of parentElement.children)
     if (!ignoredTagPattern.test(child.tagName.toLowerCase())) {
       if (child === element) return uiMessage("inspector.labels.slideNumber", { number: String(index + 1) });
       index++;
     }
   return null;
 }
-function isDeckStageElement(element: Element): Dynamic {
-  let tagName: Dynamic = element.tagName.toLowerCase();
+function isDeckStageElement(element: Element): boolean {
+  let tagName = element.tagName.toLowerCase();
   return (
     tagName === "deck-stage" ||
     (tagName === "x-import" &&
       element.getAttribute("component-from-global-scope") === "deck-stage")
   );
 }
-function getDropContainer(targetElement?: Dynamic, dropPosition?: Dynamic): Dynamic {
+function getDropContainer(targetElement?: Element | null, dropPosition?: string): { w: number; h: number; slide: Element } | null {
   if (!targetElement || dropPosition === "root-end") return null;
-  let container: Dynamic =
+  let container: Element | null =
     dropPosition === "into" ? targetElement : (targetElement.parentElement ?? null);
   if (!container) return null;
-  let parentElement: Dynamic = container.parentElement,
-    grandparentElement: Dynamic = parentElement?.parentElement ?? null,
-    deckElement: Dynamic = null,
-    slideElement: Dynamic = null;
+  let parentElement = container.parentElement,
+    grandparentElement = parentElement?.parentElement ?? null,
+    deckElement: Element | null = null,
+    slideElement: Element | null = null;
   parentElement && isDeckStageElement(parentElement)
     ? ((deckElement = parentElement), (slideElement = container))
     : parentElement &&

@@ -1,48 +1,81 @@
 /** Restored application module; prepare first, initialize in original order. */
-import {
-  type Dynamic,
-} from "../../runtime-types";
+import type { DcEditorModelInstance } from "./dc-editor-model";
 import { DcTplAttribute } from "../html/authoring";
+
+/** 重定位用的元素索引。 */
+interface RelocationIndex {
+  n: number;
+  parent: (number | null)[];
+  depth: number[];
+  end: number[];
+  own: string[];
+  exact: string[];
+  key: string[];
+  sig(id: number): string;
+  bare(id: number): boolean;
+  withSource(signature: string, tagName: string, subtreeSize: number): number[];
+  tag(id: number): string;
+  kids(id: number): number[];
+}
+
+/** 前后两份模型的索引与签名对应关系。 */
+interface ModelRelocationPair {
+  prev: RelocationIndex;
+  now: RelocationIndex;
+  to(id: number): number | null;
+  head: number;
+  tail: number;
+}
+
+/** 一处选择或文字编辑位置。 */
+interface ModelSelectionState {
+  name?: string;
+  tids: number[];
+  seq?: number;
+}
 
 const ModelSelectionRelocationLimit = 2e4;
 const maxRelocationTextLength = 1024;
-const ModelSelectionRelocationImul = (text: string): Dynamic => {
-  let hash: Dynamic = 2166136261;
-  for (let index: Dynamic = 0; index < text.length; index++)
+const ModelSelectionRelocationImul = (text: string): string => {
+  let hash = 2166136261;
+  for (let index = 0; index < text.length; index++)
     hash = Math.imul(hash ^ text.charCodeAt(index), 16777619);
   return "\\#" + text.length + "#" + (hash >>> 0).toString(36);
 };
-const ModelSelectionRelocationReplace = (text: string): Dynamic =>
+const ModelSelectionRelocationReplace = (text: string): string =>
   text.length > maxRelocationTextLength
     ? ModelSelectionRelocationImul(text)
     : text.replace(
         /[\u0000-\u0004\\]/g,
-        (char?: Dynamic): Dynamic => "\\" + char.charCodeAt(0),
+        (char: string): string => "\\" + char.charCodeAt(0),
       );
-var ModelSelectionRelocationElementCache: Dynamic;
+var ModelSelectionRelocationElementCache: WeakMap<
+  DcEditorModelInstance,
+  { nowModel: DcEditorModelInstance; pair: ModelRelocationPair }
+>;
 let ModelSelectionRelocationConstant = 0;
-const ModelSelectionRelocationMap = (ids?: Dynamic): Dynamic =>
+const ModelSelectionRelocationMap = (ids: (number | null)[]): (number | null)[] =>
   ids.map(
-    (id: string): Dynamic =>
+    (id: number | null): number | null =>
       id != null && ids.indexOf(id) !== ids.lastIndexOf(id)
         ? null
         : id,
   );
-const ModelSelectionRelocationIncludes = (text: string): Dynamic =>
+const ModelSelectionRelocationIncludes = (text: string): string =>
   text.includes("") ? text.slice(text.indexOf("")) : "";
-function indexModelForRelocation(model?: Dynamic): Dynamic {
-  let elementCount: Dynamic = model.elementCount(),
-    parentIds: Dynamic = [],
-    depths: Dynamic = [],
-    tagNames: Dynamic = [],
-    ownSignatures: Dynamic = [],
-    exactSignatures: Dynamic = [],
-    isPreformatted: Dynamic = [],
-    keys: Dynamic = [],
-    subtreeEnds: Dynamic = new Array(elementCount).fill(0);
-  for (let index: Dynamic = 0; index < elementCount; index++) {
-    let parentId: Dynamic = model.parentTid(index),
-      element: Dynamic = model.element(index);
+function indexModelForRelocation(model: DcEditorModelInstance): RelocationIndex {
+  let elementCount = model.elementCount(),
+    parentIds: (number | null)[] = [],
+    depths: number[] = [],
+    tagNames: string[] = [],
+    ownSignatures: string[] = [],
+    exactSignatures: string[] = [],
+    isPreformatted: boolean[] = [],
+    keys: string[] = [],
+    subtreeEnds: number[] = new Array(elementCount).fill(0);
+  for (let index = 0; index < elementCount; index++) {
+    let parentId = model.parentTid(index),
+      element = model.element(index);
     parentIds.push(parentId);
     depths.push(parentId == null ? 0 : depths[parentId] + 1);
     tagNames.push(element?.tagName ?? "");
@@ -54,24 +87,24 @@ function indexModelForRelocation(model?: Dynamic): Dynamic {
           parentId +
           ": not numbered in document order",
       );
-    let ownSignature: Dynamic = ModelSelectionRelocationReplace(tagNames[index]);
-    for (let attribute of (element ? [...element.attributes] : []) as Dynamic)
+    let ownSignature = ModelSelectionRelocationReplace(tagNames[index]);
+    for (let attribute of (element ? [...element.attributes] : []))
       attribute.name !== DcTplAttribute &&
         (ownSignature +=
           "" +
           ModelSelectionRelocationReplace(attribute.name) +
           "=" +
           ModelSelectionRelocationReplace(attribute.value));
-    let exactSignature: Dynamic = ownSignature;
+    let exactSignature = ownSignature;
     isPreformatted.push(
       /^(pre|textarea)$/i.test(tagNames[index]) ||
         (parentId != null && isPreformatted[parentId]),
     );
     if (element && !/^(style|script)$/i.test(tagNames[index])) {
-      let text: Dynamic = "",
-        childElementCount: Dynamic = 0,
-        flushText: Dynamic = (): Dynamic => {
-          let normalizedText: Dynamic = isPreformatted[index]
+      let text = "",
+        childElementCount = 0,
+        flushText = (): void => {
+          let normalizedText = isPreformatted[index]
             ? text
             : text.replace(/[ \t\n\f\r]+/g, " ").replace(/^ | $/g, "");
           normalizedText !== "" &&
@@ -80,7 +113,7 @@ function indexModelForRelocation(model?: Dynamic): Dynamic {
               "" + ModelSelectionRelocationReplace(normalizedText) + "" + childElementCount));
           text = "";
         };
-      for (let childNode of [...element.childNodes] as Dynamic)
+      for (let childNode of [...element.childNodes])
         childNode.nodeType === 3
           ? (text += childNode.nodeValue ?? "")
           : childNode.nodeType === 1 && (flushText(), childElementCount++);
@@ -90,35 +123,38 @@ function indexModelForRelocation(model?: Dynamic): Dynamic {
     exactSignatures.push(exactSignature);
     keys.push(depths[index] + "" + exactSignature);
   }
-  for (let id: Dynamic = elementCount - 1; id >= 0; id--) {
+  for (let id = elementCount - 1; id >= 0; id--) {
     subtreeEnds[id] = Math.max(subtreeEnds[id], id + 1);
+    // 已判断父节点非空，索引可用。
     parentIds[id] != null &&
-      (subtreeEnds[parentIds[id]] = Math.max(
-        subtreeEnds[parentIds[id]],
+// 上面的条件已确认父节点非空。
+      (subtreeEnds[parentIds[id]!] = Math.max(
+// 上面的条件已确认父节点非空。
+        subtreeEnds[parentIds[id]!],
         subtreeEnds[id],
       ));
   }
-  let signatureCache: Dynamic = new Map(),
-    getSubtreeSignature: Dynamic = (id: string): Dynamic => {
-      let signature: Dynamic = signatureCache.get(id);
+  let signatureCache = new Map<number, string>(),
+    getSubtreeSignature = (id: number): string => {
+      let signature = signatureCache.get(id);
       if (signature == null) {
         signature = "";
-        for (let descendantId: Dynamic = id; descendantId < subtreeEnds[id]; descendantId++)
+        for (let descendantId = id; descendantId < subtreeEnds[id]; descendantId++)
           signature +=
             depths[descendantId] - depths[id] + "" + exactSignatures[descendantId] + "\0";
         signatureCache.set(id, signature);
       }
       return signature;
     },
-    isBareSubtree: Dynamic = (id: string): Dynamic => {
-      for (let descendantId: Dynamic = id; descendantId < subtreeEnds[id]; descendantId++)
+    isBareSubtree = (id: number): boolean => {
+      for (let descendantId = id; descendantId < subtreeEnds[id]; descendantId++)
         if (
           ownSignatures[descendantId] !== ModelSelectionRelocationReplace(tagNames[descendantId])
         )
           return false;
       return true;
     },
-    withSourceCache: Dynamic = new Map();
+    withSourceCache = new Map<string, Map<string, number[]>>();
   return {
     n: elementCount,
     parent: parentIds,
@@ -130,37 +166,37 @@ function indexModelForRelocation(model?: Dynamic): Dynamic {
     sig: getSubtreeSignature,
     bare: isBareSubtree,
     withSource: (
-      signature?: Dynamic,
-      tagName?: Dynamic,
-      subtreeSize?: Dynamic,
-    ): Dynamic => {
-      let cacheKey: Dynamic = tagName + " " + subtreeSize,
-        bucketsBySignature: Dynamic = withSourceCache.get(cacheKey);
+      signature: string,
+      tagName: string,
+      subtreeSize: number,
+    ): number[] => {
+      let cacheKey = tagName + " " + subtreeSize,
+        bucketsBySignature = withSourceCache.get(cacheKey);
       if (!bucketsBySignature) {
         bucketsBySignature = new Map();
-        for (let index: Dynamic = 0; index < elementCount; index++) {
+        for (let index = 0; index < elementCount; index++) {
           if (subtreeEnds[index] - index !== subtreeSize || tagNames[index] !== tagName)
             continue;
-          let bucket: Dynamic = bucketsBySignature.get(getSubtreeSignature(index));
+          let bucket = bucketsBySignature.get(getSubtreeSignature(index));
           bucket ? bucket.push(index) : bucketsBySignature.set(getSubtreeSignature(index), [index]);
         }
         withSourceCache.set(cacheKey, bucketsBySignature);
       }
       return bucketsBySignature.get(signature) ?? [];
     },
-    tag: (id: string): Dynamic => tagNames[id] ?? "",
-    kids: (id: string): Dynamic => model.childTids(id),
+    tag: (id: number): string => tagNames[id] ?? "",
+    kids: (id: number): number[] => model.childTids(id),
   };
 }
 function buildModelSignatureLookup(
-  previousIndex?: Dynamic,
-  currentIndex?: Dynamic,
-): Dynamic {
-  let lookupCache: Dynamic = new Map();
-  return (id?: Dynamic): Dynamic => {
+  previousIndex: RelocationIndex,
+  currentIndex: RelocationIndex,
+): (id: number) => number | null {
+  let lookupCache = new Map<number, number | null>();
+  return (id: number): number | null => {
     if (!lookupCache.has(id)) {
-      let signature: Dynamic = previousIndex.sig(id),
-        candidates: Dynamic =
+      let signature = previousIndex.sig(id),
+        candidates: number[] =
           (previousIndex.bare(id)
             ? []
             : previousIndex.withSource(
@@ -177,15 +213,16 @@ function buildModelSignatureLookup(
             : [];
       lookupCache.set(id, candidates.length === 1 ? candidates[0] : null);
     }
-    return lookupCache.get(id);
+    // 缓存项在上面已经写入。
+    return lookupCache.get(id)!;
   };
 }
-function getModelRelocationPair(previousModel?: Dynamic, currentModel?: Dynamic): Dynamic {
-  let cachedEntry: Dynamic = ModelSelectionRelocationElementCache.get(previousModel);
+function getModelRelocationPair(previousModel: DcEditorModelInstance, currentModel: DcEditorModelInstance): ModelRelocationPair {
+  let cachedEntry = ModelSelectionRelocationElementCache.get(previousModel);
   if (cachedEntry?.nowModel === currentModel) return cachedEntry.pair;
-  let previousIndex: Dynamic = indexModelForRelocation(previousModel),
-    currentIndex: Dynamic = indexModelForRelocation(currentModel),
-    headLength: Dynamic = 0;
+  let previousIndex = indexModelForRelocation(previousModel),
+    currentIndex = indexModelForRelocation(currentModel),
+    headLength = 0;
   for (
     ;
     headLength < previousIndex.n &&
@@ -194,7 +231,7 @@ function getModelRelocationPair(previousModel?: Dynamic, currentModel?: Dynamic)
 
   )
     headLength++;
-  let tailLength: Dynamic = 0;
+  let tailLength = 0;
   for (
     ;
     tailLength < previousIndex.n &&
@@ -203,7 +240,7 @@ function getModelRelocationPair(previousModel?: Dynamic, currentModel?: Dynamic)
 
   )
     tailLength++;
-  let pair: Dynamic = {
+  let pair: ModelRelocationPair = {
     prev: previousIndex,
     now: currentIndex,
     to: buildModelSignatureLookup(previousIndex, currentIndex),
@@ -217,62 +254,65 @@ function getModelRelocationPair(previousModel?: Dynamic, currentModel?: Dynamic)
   return pair;
 }
 function relocateModelElementIds(
-  previousModel?: Dynamic,
-  currentModel?: Dynamic,
-  elementIds?: Dynamic,
-): Dynamic {
+  previousModel: unknown,
+  currentModel: unknown,
+  elementIds: number[],
+): (number | null)[] {
   if (previousModel === currentModel) return [...elementIds];
   try {
-    let uniqueIds: Dynamic = [...new Set(elementIds)],
-      relocatedIds: Dynamic = ModelSelectionRelocationMap(
-        matchModelElementIds(previousModel, currentModel, uniqueIds),
+    // 传进来的是 DcEditorModel 的窄视图，运行时是同一模型实例。
+    let uniqueIds: number[] = [...new Set(elementIds)],
+      relocatedIds = ModelSelectionRelocationMap(
+// 传入的是 DcEditorModel 的窄视图，运行时是同一模型实例。
+        matchModelElementIds(previousModel as DcEditorModelInstance, currentModel as DcEditorModelInstance, uniqueIds),
       );
     return elementIds.map(
-      (id: string): Dynamic => relocatedIds[uniqueIds.indexOf(id)],
+      (id: number): number | null => relocatedIds[uniqueIds.indexOf(id)],
     );
-  } catch (error: Dynamic) {
+  } catch (error) {
     ModelSelectionRelocationConstant++;
     console.warn(
       "[dc-editor] the selection could not be followed, so it is dropped:",
       error,
     );
-    return elementIds.map((): Dynamic => null);
+    return elementIds.map((): null => null);
   }
 }
 function matchModelElementIds(
-  previousModel?: Dynamic,
-  currentModel?: Dynamic,
-  elementIds?: Dynamic,
-): Dynamic {
+  previousModel: DcEditorModelInstance,
+  currentModel: DcEditorModelInstance,
+  elementIds: number[],
+): (number | null)[] {
   if (
     previousModel.elementCount() > ModelSelectionRelocationLimit ||
     currentModel.elementCount() > ModelSelectionRelocationLimit
   )
-    return elementIds.map((): Dynamic => null);
+    return elementIds.map((): null => null);
+  // 缓存项由 has/set 保证存在，下面的读取可以直接解包。
   let {
       prev: previousIndex,
       now: currentIndex,
       to: lookupBySignature,
       head: headLength,
       tail: tailLength,
-    }: Dynamic = getModelRelocationPair(previousModel, currentModel),
-    sizeDelta: Dynamic = currentIndex.n - previousIndex.n,
-    findMatchingSubtrees: Dynamic = (
-      sourceIndex?: Dynamic,
-      sourceId?: Dynamic,
-      targetIndex?: Dynamic,
-      targetParentId?: Dynamic,
-    ): Dynamic => {
-      let subtreeSize: Dynamic = sourceIndex.end[sourceId] - sourceId,
-        matches: Dynamic = [];
+    } = getModelRelocationPair(previousModel, currentModel),
+    sizeDelta = currentIndex.n - previousIndex.n,
+    findMatchingSubtrees = (
+      sourceIndex: RelocationIndex,
+      sourceId: number,
+      targetIndex: RelocationIndex,
+      targetParentId: number,
+    ): number[] => {
+      let subtreeSize = sourceIndex.end[sourceId] - sourceId,
+        matches: number[] = [];
       for (
-        let candidateId: Dynamic = targetParentId + 1;
+        let candidateId = targetParentId + 1;
         candidateId + subtreeSize <= targetIndex.end[targetParentId];
         candidateId++
       ) {
         if (targetIndex.end[candidateId] - candidateId !== subtreeSize) continue;
-        let isMatch: Dynamic = true;
-        for (let index: Dynamic = 0; isMatch && index < subtreeSize; index++)
+        let isMatch = true;
+        for (let index = 0; isMatch && index < subtreeSize; index++)
           isMatch =
             targetIndex.exact[candidateId + index] ===
               sourceIndex.exact[sourceId + index] &&
@@ -282,12 +322,13 @@ function matchModelElementIds(
       }
       return matches;
     },
-    alignedIdCache: Dynamic = new Map(),
-    getAlignedId: Dynamic = (id: string): Dynamic => (
+    alignedIdCache = new Map<number, number | null>(),
+    getAlignedId = (id: number): number | null => (
       alignedIdCache.has(id) || alignedIdCache.set(id, computeAlignedId(id)),
-      alignedIdCache.get(id)
+// 缓存项由 has/set 保证存在。
+      alignedIdCache.get(id)!
     ),
-    computeAlignedId: Dynamic = (id: string): Dynamic => {
+    computeAlignedId = (id: number): number | null => {
       if (
         !(
           id <= headLength &&
@@ -298,8 +339,8 @@ function matchModelElementIds(
         )
       )
         return null;
-      let isOwnUnchanged: Dynamic = currentIndex.own[id] === previousIndex.own[id],
-        movedMatches: Dynamic = findMatchingSubtrees(previousIndex, id, currentIndex, id);
+      let isOwnUnchanged = currentIndex.own[id] === previousIndex.own[id],
+        movedMatches = findMatchingSubtrees(previousIndex, id, currentIndex, id);
       if (movedMatches.length > 0)
         return movedMatches.length === 1 && !isOwnUnchanged && !previousIndex.bare(id)
           ? movedMatches[0]
@@ -310,7 +351,7 @@ function matchModelElementIds(
       )
         return null;
       for (
-        let descendantId: Dynamic = id + 1;
+        let descendantId = id + 1;
         descendantId < currentIndex.end[id];
         descendantId++
       )
@@ -321,7 +362,7 @@ function matchModelElementIds(
           return null;
       if (!isOwnUnchanged) {
         for (
-          let descendantId: Dynamic = id + 1;
+          let descendantId = id + 1;
           descendantId < previousIndex.end[id];
           descendantId++
         )
@@ -333,7 +374,7 @@ function matchModelElementIds(
       }
       return id;
     },
-    relocateByPosition: Dynamic = (id?: Dynamic): Dynamic => {
+    relocateByPosition = (id: number): number | null => {
       if (
         previousIndex.end[id] <= headLength &&
         currentIndex.end[id] === previousIndex.end[id]
@@ -341,7 +382,7 @@ function matchModelElementIds(
         return id;
       if (previousIndex.n - id > tailLength) return null;
       for (
-        let ancestorId: Dynamic = previousIndex.parent[id];
+        let ancestorId = previousIndex.parent[id];
         ancestorId != null;
         ancestorId = previousIndex.parent[ancestorId]
       )
@@ -349,19 +390,20 @@ function matchModelElementIds(
           return null;
       return id + sizeDelta;
     },
-    relocateByAncestor: Dynamic = (id?: Dynamic): Dynamic => {
+    relocateByAncestor = (id: number): number | null => {
       for (
-        let ancestorId: Dynamic = id;
+        let ancestorId: number | null = id;
         ancestorId != null;
         ancestorId = previousIndex.parent[ancestorId]
       )
         if (previousIndex.kids(ancestorId).length >= 2 && lookupBySignature(ancestorId) != null)
-          return lookupBySignature(ancestorId) + (id - ancestorId);
+          // 上面的判断已确认返回值非空。
+          return lookupBySignature(ancestorId)! + (id - ancestorId);
       return null;
     };
-  return elementIds.map((id?: Dynamic): Dynamic => {
+  return elementIds.map((id: number): number | null => {
     if (!(id >= 0 && id < previousIndex.n)) return null;
-    let relocatedId: Dynamic =
+    let relocatedId: number | null =
       relocateByPosition(id) ?? relocateByAncestor(id) ?? getAlignedId(id);
     return relocatedId != null &&
       /^(style|script)$/i.test(previousIndex.tag(id)) &&
@@ -372,23 +414,23 @@ function matchModelElementIds(
   });
 }
 function unchangedAncestorRelocation(
-  { prev: prev, now: now }: Dynamic,
-  elementId?: Dynamic,
-): Dynamic {
-  let isUniqueSubtree: Dynamic = (id?: Dynamic): Dynamic =>
+  { prev: prev, now: now }: { prev: RelocationIndex; now: RelocationIndex },
+  elementId: number,
+): boolean {
+  let isUniqueSubtree = (id: number): boolean =>
       prev.withSource(
         prev.sig(id),
         prev.tag(id),
         prev.end[id] - id,
       ).length === 1,
-    ancestorId: Dynamic = prev.parent[elementId] ?? null;
+    ancestorId: number | null = prev.parent[elementId] ?? null;
   for (
     ;
     ancestorId !== null && (prev.kids(ancestorId).length < 2 || !isUniqueSubtree(ancestorId));
 
   )
     ancestorId = prev.parent[ancestorId] ?? null;
-  let anchorId: Dynamic = ancestorId ?? elementId;
+  let anchorId = ancestorId ?? elementId;
   return (
     isUniqueSubtree(anchorId) &&
     anchorId < now.n &&
@@ -397,20 +439,20 @@ function unchangedAncestorRelocation(
   );
 }
 function hasSameModelPrefix(
-  { prev: prev, now: now }: Dynamic,
-  elementId?: Dynamic,
-): Dynamic {
+  { prev: prev, now: now }: { prev: RelocationIndex; now: RelocationIndex },
+  elementId: number,
+): boolean {
   if (elementId >= now.n) return false;
-  let previousOwnSignatures: Dynamic = new Set(
+  let previousOwnSignatures = new Set(
     prev.own.map(ModelSelectionRelocationIncludes),
   );
-  for (let index: Dynamic = 0; index <= elementId; index++) {
+  for (let index = 0; index <= elementId; index++) {
     if (
       prev.depth[index] !== now.depth[index] ||
       prev.tag(index) !== now.tag(index)
     )
       return false;
-    let ownSignature: Dynamic = ModelSelectionRelocationIncludes(now.own[index]);
+    let ownSignature = ModelSelectionRelocationIncludes(now.own[index]);
     if (
       ownSignature !== "" &&
       ownSignature !== ModelSelectionRelocationIncludes(prev.own[index]) &&
@@ -421,10 +463,10 @@ function hasSameModelPrefix(
   return true;
 }
 function relocateTextElementId(
-  previousModel?: Dynamic,
-  currentModel?: Dynamic,
-  elementId?: Dynamic,
-): Dynamic {
+  previousModel: DcEditorModelInstance,
+  currentModel: DcEditorModelInstance,
+  elementId: number,
+): number | null {
   try {
     if (
       Math.max(previousModel.elementCount(), currentModel.elementCount()) >
@@ -432,7 +474,7 @@ function relocateTextElementId(
     )
       return null;
     ModelSelectionRelocationElementCache.delete(previousModel);
-    let pair: Dynamic = getModelRelocationPair(previousModel, currentModel);
+    let pair = getModelRelocationPair(previousModel, currentModel);
     return Number.isInteger(elementId) && elementId >= 0 && elementId < pair.prev.n
       ? unchangedAncestorRelocation(pair, elementId)
         ? elementId
@@ -440,9 +482,10 @@ function relocateTextElementId(
           pair.to(elementId) ??
           (hasSameModelPrefix(pair, elementId) ? elementId : null))
       : null;
-  } catch (error: Dynamic) {
+  } catch (error) {
     ModelSelectionRelocationConstant++;
     console.warn(
+// 保持原实现：上面的检查/调用约定保证非空，缺失时与原来一样抛错。
       "[dc-editor] could not work out where the typed text belongs, so it is treated as having no certain place:",
       error,
     );
@@ -450,63 +493,78 @@ function relocateTextElementId(
   }
 }
 function relocateTextEditTarget(
-  previousModel?: Dynamic,
-  currentModel?: Dynamic,
-  elementId?: Dynamic,
-  canEditText: Dynamic = (model?: Dynamic, id?: Dynamic): Dynamic =>
-    model.isTextEditable(id),
-): Dynamic {
-  let relocatedId: Dynamic = previousModel
-    ? relocateTextElementId(previousModel, currentModel, elementId)
+  previousModel: unknown,
+  currentModel: unknown,
+  elementId: number,
+  canEditText: (model: DcEditorModelInstance, id: number) => boolean =
+    (model: DcEditorModelInstance, id: number): boolean =>
+      model.isTextEditable(id),
+): { into: DcEditorModelInstance; tid: number } {
+  // 传进来的是 DcEditorModel 的窄视图（shown() 也可能是 null）。
+  let relocatedId: number | null = previousModel
+// 传入的是 DcEditorModel 的窄视图，运行时是同一模型实例。
+    ? relocateTextElementId(previousModel as DcEditorModelInstance, currentModel as DcEditorModelInstance, elementId)
     : elementId;
-  return previousModel && (relocatedId === null || !canEditText(currentModel, relocatedId))
+  // 传进来的是 DcEditorModel 的窄视图（shown() 也可能是 null）。
+  return previousModel && (relocatedId === null || !canEditText(currentModel as DcEditorModelInstance, relocatedId))
     ? {
-        into: previousModel,
+// 传入的是 DcEditorModel 的窄视图，运行时是同一模型实例。
+        into: previousModel as DcEditorModelInstance,
         tid: elementId,
       }
     : {
-        into: currentModel,
+// 传入的是 DcEditorModel 的窄视图，运行时是同一模型实例。
+        into: currentModel as DcEditorModelInstance,
         tid: relocatedId ?? elementId,
       };
 }
 function relocateSingleElementId(
-  previousModel?: Dynamic,
-  currentModel?: Dynamic,
-  elementId?: Dynamic,
-): Dynamic {
+  previousModel: unknown,
+  currentModel: unknown,
+  elementId: number | null,
+): number | null {
+  // 传进来的是 DcEditorModel 的窄视图（shown() 也可能是 null）。
   return previousModel
-    ? (ModelSelectionRelocationElementCache.delete(previousModel),
-      relocateModelElementIds(previousModel, currentModel, [elementId])[0] ?? null)
+// 传入的是 DcEditorModel 的窄视图，运行时是同一模型实例。
+    ? (ModelSelectionRelocationElementCache.delete(previousModel as DcEditorModelInstance),
+// 保持原实现：上面的检查/调用约定保证非空，缺失时与原来一样抛错。
+      relocateModelElementIds(previousModel, currentModel, [elementId!])[0] ?? null)
     : elementId;
 }
 function relocateSelectedTextElement(
-  previousModel?: Dynamic,
-  currentModel?: Dynamic,
-  selectedId?: Dynamic,
-  textEditId?: Dynamic,
-): Dynamic {
-  let textEditTarget: Dynamic =
-    textEditId === null ? null : relocateTextEditTarget(previousModel, currentModel, textEditId);
+  previousModel: unknown,
+  currentModel: unknown,
+  selectedId: number | null,
+  textEditId: unknown,
+): number | null {
+  // finishOpenTextEdit 回传的是 picker 编辑落点 tid（number 或 null）。
+  let textEditTarget =
+// 保持原实现：上面的检查/调用约定保证非空，缺失时与原来一样抛错。
+    textEditId === null ? null : relocateTextEditTarget(previousModel, currentModel, textEditId as number);
   if (textEditTarget && textEditId === selectedId)
     return textEditTarget.into === currentModel ? textEditTarget.tid : null;
-  let relocatedSelectedId: Dynamic = relocateSingleElementId(previousModel, currentModel, selectedId);
+  let relocatedSelectedId = relocateSingleElementId(previousModel, currentModel, selectedId);
+  // 传进来的是 DcEditorModel 的窄视图，运行时是同一模型实例。
   return relocatedSelectedId !== null &&
     textEditTarget?.into === currentModel &&
-    !currentModel.element(relocatedSelectedId)?.contains(currentModel.element(textEditTarget.tid) ?? null)
+// 传入的是 DcEditorModel 的窄视图，运行时是同一模型实例。
+    !(currentModel as DcEditorModelInstance).element(relocatedSelectedId)?.contains((currentModel as DcEditorModelInstance).element(textEditTarget!.tid) ?? null)
     ? null
     : relocatedSelectedId;
 }
 function relocateSelectionRef(
-  selectionRef?: Dynamic,
-  ownerName?: Dynamic,
-  previousModel?: Dynamic,
-  currentModel?: Dynamic,
-): Dynamic {
-  let current: Dynamic = selectionRef.current;
+  selectionRef: { current: ModelSelectionState | null },
+  ownerName: string,
+  previousModel: unknown,
+  currentModel: unknown,
+): ModelSelectionState | null | undefined {
+  let current = selectionRef.current;
   if (current?.name !== ownerName || previousModel === currentModel) return;
-  let relocatedIds: Dynamic = previousModel
-    ? relocateModelElementIds(previousModel, currentModel, current.tids).filter(
-        (id: string): Dynamic => id != null,
+  // 上面的条件已确认 current 非空。
+  let relocatedIds: number[] = previousModel
+// 保持原实现：上面的检查/调用约定保证非空，缺失时与原来一样抛错。
+    ? relocateModelElementIds(previousModel, currentModel, current!.tids).filter(
+        (id: number | null): id is number => id != null,
       )
     : [];
   selectionRef.current =
@@ -519,48 +577,51 @@ function relocateSelectionRef(
   return selectionRef.current;
 }
 function latestSelectionSequence(
-  currentSelection?: Dynamic,
-  candidateSelection?: Dynamic,
-  expectedSeq?: Dynamic,
-): Dynamic {
+  currentSelection: ModelSelectionState | null,
+  candidateSelection: ModelSelectionState | null,
+  expectedSeq: number,
+): ModelSelectionState | null {
   return candidateSelection?.seq === expectedSeq ? candidateSelection : currentSelection;
 }
 function isOtherSelection(
-  selection?: Dynamic,
-  ownerName?: Dynamic,
-  elementId?: Dynamic,
-): Dynamic {
+  selection: ModelSelectionState | null | undefined,
+  ownerName: string | null | undefined,
+  elementId: number,
+): boolean {
+  // 保持原实现：null 才短路，undefined 时访问属性与原来一样抛错。
   return (
     selection === null ||
-    (selection.name === ownerName &&
-      !(selection.tids.length === 1 && selection.tids[0] === elementId))
+// 保持原实现：上面的检查/调用约定保证非空，缺失时与原来一样抛错。
+    (selection!.name === ownerName &&
+// 保持原实现：上面的检查/调用约定保证非空，缺失时与原来一样抛错。
+      !(selection!.tids.length === 1 && selection!.tids[0] === elementId))
   );
 }
 function deferSelectionClear(
-  selectionRef?: Dynamic,
-  token?: Dynamic,
-  onClear?: Dynamic,
-  delayMs?: Dynamic,
-): Dynamic {
-  let clearIfCurrent: Dynamic = (clearToken?: Dynamic): Dynamic => {
+  selectionRef: { current: unknown },
+  token: unknown,
+  onClear: () => void,
+  delayMs?: number | null,
+): void {
+  let clearIfCurrent = (clearToken: unknown): void => {
     clearToken !== token ||
       selectionRef.current !== clearIfCurrent ||
       ((selectionRef.current = null), onClear());
   };
   selectionRef.current = clearIfCurrent;
-  delayMs != null && setTimeout((): Dynamic => clearIfCurrent(token), delayMs);
+  delayMs != null && setTimeout((): void => clearIfCurrent(token), delayMs);
 }
 function modelSelectionIdentityGuard(
-  model?: Dynamic,
-  elementIds?: Dynamic,
-): Dynamic {
-  let elements: Dynamic = elementIds.map(
-    (id: string): Dynamic => model.element(id),
+  model: DcEditorModelInstance,
+  elementIds: number[],
+): (currentModel: DcEditorModelInstance) => boolean {
+  let elements = elementIds.map(
+    (id: number): Element | null => model.element(id),
   );
-  return (currentModel?: Dynamic): Dynamic =>
+  return (currentModel: DcEditorModelInstance): boolean =>
     currentModel === model &&
     elementIds.every(
-      (id?: string, index?: Dynamic): Dynamic =>
+      (id: number, index: number): boolean =>
         model.element(id) === elements[index],
     );
 }
